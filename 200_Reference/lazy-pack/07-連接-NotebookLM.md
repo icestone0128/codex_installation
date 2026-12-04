@@ -798,7 +798,9 @@ For the full source rules from the original document, read `references/framework
    - Put the framework declaration as the first line inside the wrapper.
    - After the file content, include the NotebookLM conversion steps.
 
-4. If the user asks to modify an existing framework document, edit the document directly when it is available and writable. Remind the user that NotebookLM can sync from the modified document.
+4. Check the deliverable before handing it over: save it as a file and run `python3 scripts/check_framework.py <file> --expect soul|body|both`. Fix every ERROR until it prints `FRAMEWORK VALID`. Write each section's content under its header, before the next heading of the same or higher level; a section holding only `[...]` counts as empty.
+
+5. If the user asks to modify an existing framework document, edit it in place only when it is available and writable, and follow the global irreversible-action rules first: back up an existing file (including any Obsidian vault note) to `{{SYNC_ROOT}}/backups/`, and show the diff and get consent before changing content the user already relies on. For Google Docs use the local `google-workspace` MCP. Remind the user that NotebookLM can sync from the modified document.
 
 ## Required Declarations
 
@@ -842,14 +844,34 @@ When creating NotebookLM framework sources for presentation analysis or presenta
 - Require valid YAML: two-space indentation, quoted string values, and no blank fields when a professional inference can be made.
 - If the user asks for generated slide content, remove source item numbering and avoid naming specific fonts unless the user explicitly asks for font names.
 
+## Saving And Delivering
+
+- Save the file in the current project's `100_Todo/drafts/<task>/`; for a NotebookLM download or when there is no project, use `~/Documents/NotebookLM/docs/`. Do not leave the only copy in an Agent sandbox.
+- The conversion steps below assume the content appears as a NotebookLM chat answer (its 儲存至記事 button). When an Agent produced the file outside NotebookLM, there is no such button: tell the teacher to add the text between the two markers as a NotebookLM source (貼上文字, or upload it as a `.md`／`.txt` file), or to put it into a Google Doc and add that from Drive. The Agent uploads or creates the Google Doc itself only when the user asks, through the `gemini-notebook-mcp` MCP or the local `google-workspace` MCP.
+- The YAML shape in `references/framework-spec.md` (`global_design_specification`, `slide_planning`) is what NotebookLM outputs under that Body Framework. It is not the `global_design`／`slides` style file that `presentation-workflow` lints and uploads.
+
 ## NotebookLM Conversion Steps
 
-After producing framework content, include these steps unless the user explicitly asks for content only:
+When the teacher will paste the content into NotebookLM chat (or asks for these steps), include them unless the user explicitly asks for content only:
 
 1. 點擊下方「儲存至記事 (Save to Note)」。
 2. 進入記事後選擇「轉換成來源」。
 3. 進入記事後選擇「匯出至 Google 文件」。
 4. 於目標筆記本點擊「新增來源」，從 Google 雲端硬碟匯入該文件；之後可修改文件並讓 NotebookLM 同步。
+
+## Stopping Conditions And Acceptance
+
+- Stop and ask when the role, audience or required output structure is missing and would change the framework.
+- Accepted only when `check_framework.py` prints `FRAMEWORK VALID` with the expected kinds, and the reply says where the file was saved.
+
+## Agent Execution Notes
+
+- Shared steps: the same declarations, wrapper, `python3 scripts/check_framework.py` and saving location in all three Agents; the script resolves relative to this skill folder and only reads the file.
+- Codex adapter: write the file in the project folder and run the script in the terminal; use the configured `gemini-notebook-mcp`／`google-workspace` MCP only for a requested upload.
+- Claude adapter: write the file with the file tools and run the script with Bash; same MCP rule.
+- AntiGravity adapter: write the file in the workspace and run the script in its terminal; same MCP rule from its MCP config.
+- Fallback: without a file system or terminal, deliver the content in chat and state that the check was not run.
+- Verification: the script's last line and the saved file path.
 AGENT_LAZYPACK_NOTEBOOKLM_ARCHITECTURE_SKILL_MD_0E95F5A366
 
 # notebooklm-architecture/agents/openai.yaml
@@ -1017,6 +1039,319 @@ After producing framework content, guide the teacher to turn it into a NotebookL
 If changes are needed later, edit the document directly and sync it in NotebookLM.
 AGENT_LAZYPACK_NOTEBOOKLM_ARCHITECTURE_REFERENCES_FRAMEWORK_SPEC_MD_496FAB806B
 
+# notebooklm-architecture/scripts/check_framework.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/notebooklm-architecture/scripts/check_framework.py")"
+cat > "{{SYNC_ROOT}}/skills/notebooklm-architecture/scripts/check_framework.py" <<'AGENT_LAZYPACK_NOTEBOOKLM_ARCHITECTURE_SCRIPTS_CHECK_FRAMEWORK_PY_B5D1EDF593'
+"""Check a NotebookLM framework deliverable before handing it over.
+
+  python3 scripts/check_framework.py <交付檔.md> [--expect soul|body|both]
+
+檢查：有成對的 ---檔案內容開始---／---檔案內容結束---、每段第一行是固定宣告句、沒有留下 [名稱]／
+[framework content] 佔位字、靈魂框架四個段落齊全且有內容、格式框架至少一個有內容的段落或 code fence。
+段落內容寫在段落下面、下一個同級或更高級標題之前；只有 [..] 不算內容。
+通過回 0；不通過回 1；讀不到檔或用法錯回 2。只讀，不改檔。
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import re
+import sys
+
+START = "---檔案內容開始---"
+END = "---檔案內容結束---"
+KINDS = {"靈魂": "soul", "格式": "body"}
+TAILS = {"靈魂": "決定AI的角色定位與思考邏輯", "格式": "按照以下的結構與格式要求做輸出"}
+DECLARATION = re.compile(r"^此為\s*(?P<name>.*?)\s*(?P<kind>靈魂|格式)框架\s*[,，]\s*勾選此資料則(?P<tail>.+?)。$")
+SOUL_SECTIONS = ("身分設定", "邏輯約束", "知識處理態度", "對話風格")
+LEFTOVERS = ("[名稱]", "[framework content]")
+BRACKET_SECTION = re.compile(r"^\s*(#{1,6}\s*)?(?:\d+[.、]\s*)?(\*\*)?\[([^\[\]]+)\](?!\()\s*[:：]?\s*(?:\*\*)?\s*[:：]?\s*(.*)$")
+KNOWN_SECTIONS = ("身分設定", "邏輯約束", "知識處理態度", "對話風格", "結構比例", "視覺格式", "編號規範")
+HEADING = re.compile(r"^\s*(#{1,6})\s+(\S.*)$")
+FENCE = re.compile(r"^\s*(```|~~~)")
+
+
+def blocks(text: str) -> tuple[list[tuple[int, list[str]]], list[str]]:
+    found: list[tuple[int, list[str]]] = []
+    errors: list[str] = []
+    current: list[str] | None = None
+    started = 0
+    for number, line in enumerate(text.splitlines(), 1):
+        mark = line.strip()
+        if mark == START:
+            if current is not None:
+                errors.append(f"第 {number} 行：前一段還沒結束又出現開始標記。")
+            current, started = [], number
+        elif mark == END:
+            if current is None:
+                errors.append(f"第 {number} 行：結束標記前面沒有開始標記。")
+            else:
+                found.append((started, current))
+                current = None
+        elif current is not None:
+            current.append(line)
+    if current is not None:
+        errors.append(f"第 {started} 行開始的段落沒有結束標記。")
+    if not found and not errors:
+        errors.append(f"找不到 {START}／{END} 包住的框架內容。")
+    return found, errors
+
+
+def has_text(value: str) -> bool:
+    """去掉 [..] 之後還有文字或數字才算內容（只剩 **、冒號或佔位字不算）。"""
+    return bool(re.search(r"[^\W_]", re.sub(r"\[[^\[\]]*\]", "", value)))
+
+
+def sections(lines: list[str]) -> tuple[dict[str, bool], bool]:
+    """回傳（[段落名] -> 是否有內容, 段落以外是否有帶內容的 markdown 標題段落或 code fence）。"""
+    result: dict[str, bool] = {}
+    current: str | None = None
+    level = 7  # 目前段落的標題層級；不是標題寫法的段落當 7，任何標題都會結束它
+    in_heading = False
+    other_content = False
+    fenced = False
+    blank_before = True
+    for line in lines:
+        text = line.strip()
+        if FENCE.match(line):
+            fenced = not fenced
+            blank_before = False
+            continue
+        bracket = None if fenced else BRACKET_SECTION.match(line)
+        heading = None if fenced else HEADING.match(line)
+        if bracket:
+            name = bracket.group(3).strip()
+            # 段落內容也可能用 [題號] 開頭：只有固定段落名、標題／粗體寫法，或前面空一行且上一段已有內容時才算新段落。
+            starts = (name in KNOWN_SECTIONS or bracket.group(1) or bracket.group(2) or current is None
+                      or (blank_before and result[current]))
+            if not starts:
+                bracket = None
+        if bracket:
+            current, in_heading = bracket.group(3).strip(), False
+            level = len(bracket.group(1).strip()) if bracket.group(1) else 7
+            result[current] = result.get(current, False) or has_text(bracket.group(4))
+        elif heading:
+            in_heading = True
+            if current is not None and len(heading.group(1)) <= level:
+                current = None
+        elif text:
+            if current is not None and has_text(text):
+                result[current] = True
+            if (in_heading or fenced) and re.search(r"[^\W_]", text):
+                other_content = True
+        blank_before = not text
+    return result, other_content
+
+
+def check(text: str, expect: str | None = None) -> tuple[list[str], list[str]]:
+    found, errors = blocks(text)
+    kinds: list[str] = []
+    for started, lines in found:
+        where = f"第 {started} 行的框架"
+        body = [line for line in lines if line.strip()]
+        if not body:
+            errors.append(f"{where}是空的。")
+            continue
+        for leftover in LEFTOVERS:
+            if any(leftover in line for line in lines):
+                errors.append(f"{where}還留著佔位字 {leftover}。")
+        match = DECLARATION.match(body[0].strip())
+        if not match or re.sub(r"\s", "", match["tail"]) != TAILS[match["kind"]]:
+            errors.append(f"{where}第一行不是固定宣告句（見 SKILL.md〈Required Declarations〉）。")
+            continue
+        if re.sub(r"[\W_]+", "", match["name"]) in ("", "名稱", "框架名稱"):
+            errors.append(f"{where}沒有框架名稱。")
+        kind = KINDS[match["kind"]]
+        kinds.append(kind)
+        first = next(index for index, line in enumerate(lines) if line.strip())
+        named, other_content = sections(lines[first + 1:])
+        for name, filled in named.items():
+            if not filled:
+                errors.append(f"{where}的 [{name}] 段落沒有內容（只有 [..]、符號，或內容寫在下一個標題之後都不算）。")
+        if kind == "soul":
+            for name in SOUL_SECTIONS:
+                if name not in named:
+                    errors.append(f"{where}（靈魂框架）缺少 [{name}]。")
+        elif not any(named.values()) and not other_content:
+            errors.append(f"{where}（格式框架）沒有任何帶內容的段落，例如 [結構比例]、[視覺格式]、[編號規範]。")
+    wanted = {"soul": ["soul"], "body": ["body"], "both": ["soul", "body"]}.get(expect or "", [])
+    for kind in wanted:
+        if kind not in kinds:
+            errors.append(f"預期要有{'靈魂' if kind == 'soul' else '格式'}框架，檔案裡沒有。")
+    return errors, kinds
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("deliverable", type=Path)
+    parser.add_argument("--expect", choices=("soul", "body", "both"), help="這次應該交出哪一種框架")
+    args = parser.parse_args()
+    try:
+        text = args.deliverable.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"讀取失敗：{error}", file=sys.stderr)
+        return 2
+    errors, kinds = check(text, args.expect)
+    for error in errors:
+        print(f"ERROR：{error}")
+    print("FRAMEWORK INVALID" if errors else f"FRAMEWORK VALID kinds={','.join(kinds)}")
+    return int(bool(errors))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_NOTEBOOKLM_ARCHITECTURE_SCRIPTS_CHECK_FRAMEWORK_PY_B5D1EDF593
+
+# notebooklm-architecture/tests/test_check_framework.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/notebooklm-architecture/tests/test_check_framework.py")"
+cat > "{{SYNC_ROOT}}/skills/notebooklm-architecture/tests/test_check_framework.py" <<'AGENT_LAZYPACK_NOTEBOOKLM_ARCHITECTURE_TESTS_TEST_CHECK_FRAMEWORK_PY_3CD446F8C0'
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+import check_framework as checker  # noqa: E402
+
+SOUL = """---檔案內容開始---
+此為 國中數學提問教練 靈魂框架, 勾選此資料則決定 AI 的角色定位與思考邏輯。
+
+[身分設定]
+你是國中數學提問教練。
+
+## [邏輯約束]
+先問一題再給提示。
+
+**[知識處理態度]**
+只依已勾選的來源回答。
+
+[對話風格]：語氣溫和，一次一問。
+---檔案內容結束---
+"""
+BODY = """---檔案內容開始---
+此為 講義 格式框架, 勾選此資料則按照以下的結構與格式要求做輸出。
+
+[結構比例]
+觀念 40%，練習 60%。
+
+[編號規範]
+題號用阿拉伯數字。
+---檔案內容結束---
+"""
+
+
+class FrameworkTests(unittest.TestCase):
+    def errors(self, text, expect=None):
+        return checker.check(text, expect)[0]
+
+    def test_good_pair(self):
+        self.assertEqual(checker.check("前言\n" + SOUL + "\n" + BODY + "\n步驟", "both"), ([], ["soul", "body"]))
+
+    def test_fullwidth_comma_accepted(self):
+        self.assertEqual(self.errors(SOUL.replace("框架, 勾選", "框架，勾選")), [])
+
+    def test_documented_declarations_pass_once_named(self):
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        lines = re.findall(r"^此為 \[名稱\].+。$", text, re.M)
+        self.assertEqual(len(lines), 2)
+        for line in lines:
+            self.assertTrue(checker.DECLARATION.match(line.replace("[名稱]", "測試")), line)
+            block = f"{checker.START}\n{line}\n[結構比例]\n內容\n{checker.END}\n"
+            self.assertTrue(any("[名稱]" in error for error in self.errors(block)), line)
+
+    def test_unfilled_wrapper_template_fails(self):
+        spec = (SKILL / "references" / "framework-spec.md").read_text(encoding="utf-8")
+        block = re.search(r"```text\n(---檔案內容開始---.*?)```", spec, re.S).group(1)
+        self.assertTrue(self.errors(block))
+
+    def test_no_wrapper_and_unclosed(self):
+        self.assertTrue(any("找不到" in error for error in self.errors("[身分設定]\n你是老師")))
+        self.assertTrue(any("沒有結束標記" in error for error in self.errors(SOUL.replace(checker.END, ""))))
+        self.assertTrue(any("沒有開始標記" in error for error in self.errors(SOUL.replace(checker.START, ""))))
+
+    def test_wrong_or_misplaced_declaration(self):
+        self.assertTrue(any("宣告句" in error for error in self.errors(SOUL.replace("此為", "這是", 1))))
+        swapped = SOUL.replace("決定 AI 的角色定位與思考邏輯", "按照以下的結構與格式要求做輸出")
+        self.assertTrue(any("宣告句" in error for error in self.errors(swapped)))
+        late = SOUL.replace(checker.START + "\n", checker.START + "\n先寫一段\n")
+        self.assertTrue(any("宣告句" in error for error in self.errors(late)))
+
+    def test_soul_missing_or_empty_section(self):
+        self.assertTrue(any("缺少 [對話風格]" in error for error in self.errors(SOUL.replace("[對話風格]：語氣溫和，一次一問。", ""))))
+        empty = SOUL.replace("你是國中數學提問教練。", "")
+        self.assertTrue(any("[身分設定] 段落沒有內容" in error for error in self.errors(empty)))
+
+    def test_section_inside_code_fence_does_not_count(self):
+        fenced = SOUL.replace("[身分設定]\n你是國中數學提問教練。", "```\n[身分設定]\n你是教練\n```")
+        self.assertTrue(any("缺少 [身分設定]" in error for error in self.errors(fenced)))
+
+    def test_body_needs_content(self):
+        bare = f"{checker.START}\n此為 空 格式框架, 勾選此資料則按照以下的結構與格式要求做輸出。\n{checker.END}\n"
+        self.assertTrue(any("沒有任何帶內容" in error for error in self.errors(bare)))
+        headed = bare.replace(checker.END, "### 1. 全域設計規範\n氛圍用三個形容詞。\n" + checker.END)
+        self.assertEqual(self.errors(headed), [])
+
+    def test_bold_colon_and_following_heading_do_not_fill_empty_section(self):
+        for empty in ("**[知識處理態度]：**", "**[知識處理態度]**:", "[知識處理態度]\n**"):
+            text = SOUL.replace("**[知識處理態度]**\n只依已勾選的來源回答。", empty)
+            self.assertTrue(any("[知識處理態度] 段落沒有內容" in error for error in self.errors(text)), empty)
+        for heading in ("## 備註", "### 備註"):
+            text = SOUL.replace("你是國中數學提問教練。\n", f"\n{heading}\n其他說明。\n")
+            self.assertTrue(any("[身分設定] 段落沒有內容" in error for error in self.errors(text)), heading)
+
+    def test_subheading_under_heading_section_counts(self):
+        text = SOUL.replace("## [邏輯約束]\n", "## [邏輯約束]\n### 順序\n")
+        self.assertEqual(self.errors(text), [])
+
+    def test_content_lines_starting_with_brackets(self):
+        for content in ("題號格式如下：\n[題號]\n[題幹]", "[題號] 用阿拉伯數字。", "如下\n\n[題號]\n後面接 [題幹] 文字"):
+            self.assertEqual(self.errors(BODY.replace("題號用阿拉伯數字。", content)), [], content)
+        nested = SOUL.replace("你是國中數學提問教練。", "[角色]\n你是國中數學提問教練。")
+        self.assertEqual(self.errors(nested), [])
+
+    def test_placeholder_only_section_fails(self):
+        for content in ("[請填寫]", "[題號]\n[題幹]"):
+            text = BODY.replace("題號用阿拉伯數字。", content)
+            self.assertTrue(any("[編號規範] 段落沒有內容" in error for error in self.errors(text)), content)
+
+    def test_custom_empty_section_after_blank_line_fails(self):
+        text = BODY.replace("題號用阿拉伯數字。", "題號用阿拉伯數字。\n\n[輸出章節]")
+        self.assertTrue(any("[輸出章節] 段落沒有內容" in error for error in self.errors(text)))
+
+    def test_bracketed_name_placeholders(self):
+        for name in ("【名稱】", "［名稱］", "(名稱)", "〔框架名稱〕"):
+            text = SOUL.replace("國中數學提問教練 靈魂", f"{name} 靈魂")
+            self.assertTrue(any("框架名稱" in error for error in self.errors(text)), name)
+
+    def test_body_with_only_spec_yaml_fence(self):
+        spec = (SKILL / "references" / "framework-spec.md").read_text(encoding="utf-8")
+        shape = re.search(r"```yaml\n.*?```", spec, re.S).group(0)
+        head = f"{checker.START}\n此為 簡報 格式框架, 勾選此資料則按照以下的結構與格式要求做輸出。\n"
+        self.assertEqual(self.errors(f"{head}{shape}\n{checker.END}\n"), [])
+        self.assertTrue(self.errors(f"{head}```yaml\n```\n{checker.END}\n"))
+
+    def test_expect_both(self):
+        self.assertTrue(any("格式框架" in error for error in self.errors(SOUL, "both")))
+
+    def test_cli_exit_codes(self):
+        script = str(SKILL / "scripts" / "check_framework.py")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "f.md"
+            run = lambda: subprocess.run([sys.executable, script, str(path)], capture_output=True, text=True)
+            self.assertEqual(run().returncode, 2)
+            path.write_text(SOUL, encoding="utf-8")
+            self.assertIn("FRAMEWORK VALID kinds=soul", run().stdout)
+            path.write_text("沒有包裝", encoding="utf-8")
+            self.assertEqual(run().returncode, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_NOTEBOOKLM_ARCHITECTURE_TESTS_TEST_CHECK_FRAMEWORK_PY_3CD446F8C0
+
 test -f "{{SYNC_ROOT}}/skills/notebooklm-architecture/SKILL.md" && echo "notebooklm-architecture installed for Codex, Claude, and AntiGravity"
 
 # ---- presentation-workflow ----
@@ -1082,9 +1417,9 @@ copies carry this lookup mechanism, never the private workflow or style library.
    - Combine `global_design` and `slides`.
    - Put style values in quoted strings.
    - Use page keys such as `p1`, `p2`, `p3`.
-   - Lint before handing it over: `python3 scripts/check_notebooklm_yaml.py style_spec_<name>.yaml --pages <N>` (style-only files: `--style-only`). Fix every ERROR; WARN lines are usually missing quotes or hex codes.
+   - Lint before handing it over: `python3 scripts/check_notebooklm_yaml.py style_spec_<name>.yaml --pages <N>` (style-only files without `slides`: `--style-only`; one of the two is required). Fix every ERROR, including unfilled `[...]` template placeholders, duplicate keys and unquoted values cut off at ` #`; WARN lines are usually missing quotes, hex codes or a leftover bracket.
 6. Generate or revise in NotebookLM (see 〈NotebookLM 操作路線〉):
-   - Add the YAML file as a source and prompt NotebookLM to follow it.
+   - Add the linted `.txt` upload copy as a source (NotebookLM rejects `.yaml`) and prompt NotebookLM to follow it.
    - After generation, review slide by slide and update only the pages that need improvement.
 7. Preserve the best version:
    - Lock slides that already work.
@@ -1093,9 +1428,11 @@ copies carry this lookup mechanism, never the private workflow or style library.
 ## NotebookLM 操作路線
 
 - 先唯讀確認登入：`nlm login --check`。失效時要本人同意才跑一次可視的 `nlm login`，不讀取或要求貼出 Cookie（安裝與信任邊界見 LazyPack Item 07）。
-- 有 `gemini-notebook-mcp` MCP 時：`source_add`（`source_type=file` 加入 YAML 檔）→ `studio_create`（`artifact_type=slides`，提示詞用下方範本）→ `studio_status` 等完成 → `download_artifact`。沒有 MCP 時用 `nlm` CLI 做同樣的步驟。
-- 成品放 `~/Documents/NotebookLM/slides/`。MCP 只會寫進 `NOTEBOOKLM_DOWNLOAD_DIR`，檔案跑到 `~/Downloads/gemini-notebook` 代表該 Agent 沒設這個變數，搬過去並提醒使用者補設定。
-- 會上傳到 NotebookLM 的來源先確認沒有學生個資或不能外流的內容。
+- 上傳前：確認來源沒有學生個資或不能外流的內容，並取得使用者同意把這些檔案送進 NotebookLM；生成會用掉額度。
+- NotebookLM 不收 `.yaml`／`.yml`。先跑 `python3 scripts/check_notebooklm_yaml.py style_spec_<name>.yaml --pages <N> --upload-copy`，只上傳它印出的 `UPLOAD_COPY`（`style_spec_<name>.yaml.txt`），提示詞裡寫這個來源檔名。改過 YAML 就重跑一次再上傳。
+- 有 `gemini-notebook-mcp` MCP 時：`source_add`（`source_type=file`、`file_path=<UPLOAD_COPY>`、`wait=true`）→ `studio_create`（`artifact_type=slide_deck`、`language=zh-TW`、`focus_prompt` 用 [notebooklm-yaml-style.md](references/notebooklm-yaml-style.md)〈NotebookLM Usage Prompt〉；使用者同意設定後才帶 `confirm=true`）→ `studio_status` 等完成 → `download_artifact`（`artifact_type=slide_deck`、`output_path=slides/<name>.pdf`；要 PPTX 加 `slide_deck_format=pptx` 並改副檔名）。
+- 沒有 MCP 時用 `nlm` CLI：`nlm source add <notebook-id> --file <UPLOAD_COPY> --wait` → `nlm slides create <notebook-id> --language zh-TW --focus "<提示詞>" --confirm`（同樣要先取得同意）→ `nlm studio status <notebook-id>` → `nlm download slide-deck <notebook-id> --format pdf --output ~/Documents/NotebookLM/slides/<name>.pdf`。
+- 成品放 `~/Documents/NotebookLM/slides/`。MCP 的 `output_path` 是相對於 `NOTEBOOKLM_DOWNLOAD_DIR`；檔案跑到 `~/Downloads/gemini-notebook` 代表該 Agent 沒設這個變數，搬過去並提醒使用者補設定。
 
 ## NotebookLM YAML Pattern
 
@@ -1142,7 +1479,7 @@ Default process:
 
 When analyzing an existing presentation:
 
-1. Read it: extract text (`markitdown` or the `doc-to-md` skill) and render pages. Before rendering a `.pptx` or `.pdf`, apply the global font rule (`core-rules.md`〈文件轉圖、截圖與列印的字型〉): use the document's own fonts when installed, otherwise the closest local font, and note substitutions.
+1. Read it: extract text (`markitdown` or the `doc-to-md` skill) and render pages. Before rendering a `.pptx` or `.pdf`, apply the global font rule (`core-rules.md`〈文件轉圖、截圖與列印的字型〉): use the document's own fonts when installed, otherwise the closest local font, and note substitutions (check and render tools: `knowledge/文件轉圖字型.md`〈工具〉).
 2. Identify the deck's intended audience, purpose, and narrative.
 3. Check whether slide titles communicate meaning or only label topics.
 4. Inspect page density, visual hierarchy, layout consistency, and image relevance.
@@ -1180,7 +1517,7 @@ After NotebookLM produces a first draft:
 For a YAML request, return:
 
 - a short explanation of the design direction
-- a complete YAML block that passes `check_notebooklm_yaml.py`
+- a complete YAML block that passes `check_notebooklm_yaml.py` (save it to the project's `100_Todo/drafts/<task>/`, not an Agent sandbox)
 - a NotebookLM usage prompt
 - optional revision prompts
 
@@ -1204,7 +1541,7 @@ For analysis, return:
 
 - Stop and ask when the page count, audience or output format would change the result and is missing.
 - NotebookLM login fails twice: stop and report; do not loop logins.
-- A YAML deliverable is accepted only when `check_notebooklm_yaml.py` prints `NOTEBOOKLM YAML VALID` and the page keys match the planned count.
+- A YAML deliverable is accepted only when `check_notebooklm_yaml.py --pages <N>` (or `--style-only`) prints `NOTEBOOKLM YAML VALID`.
 - A NotebookLM deck is accepted only after slide-by-slide review of the downloaded file in `~/Documents/NotebookLM/slides/`.
 
 ## Agent Execution Notes
@@ -1213,7 +1550,7 @@ For analysis, return:
 - Codex adapter: use the `gemini-notebook-mcp` MCP server configured for Codex (LazyPack Item 07); render decks for analysis with the in-app tools or the shared `soffice`/`pdftoppm` route.
 - Claude adapter: use the `gemini-notebook-mcp` MCP tools when connected, otherwise the `nlm` CLI; for `.pptx` analysis the `pptx` skill or the shared render route.
 - AntiGravity adapter: use its `gemini-notebook-mcp` entry in the AntiGravity MCP config, otherwise the `nlm` CLI.
-- Fallback: when no NotebookLM route works, deliver the linted YAML plus the usage prompt for the user to paste into NotebookLM themselves.
+- Fallback: when no NotebookLM route works, deliver the linted YAML, its `.txt` upload copy and the usage prompt for the user to add in NotebookLM themselves.
 - Verification: the same lint result, downloaded file location and slide-by-slide review in every Agent.
 AGENT_LAZYPACK_PRESENTATION_WORKFLOW_SKILL_MD_0E95F5A366
 
@@ -1238,8 +1575,10 @@ Use this reference to create a YAML style specification for NotebookLM slide gen
 YAML works as a design instruction file for NotebookLM. Instead of typing a cramped prompt into a custom field, save the style instructions as a source file and tell NotebookLM:
 
 ```text
-請依照 style_spec_[style-name].yaml 的規範設計簡報。
+請依照 style_spec_[style-name].yaml.txt 的規範設計簡報。
 ```
+
+NotebookLM does not accept `.yaml` uploads: keep the working file as `.yaml` and upload the `.yaml.txt` copy written by `check_notebooklm_yaml.py --upload-copy`.
 
 This lets NotebookLM read a richer design context and makes style versions reusable.
 
@@ -1331,7 +1670,7 @@ slides:
 ## NotebookLM Usage Prompt
 
 ```text
-請根據已選取的原始資料，並嚴格依照 style_spec_[style-name].yaml 的 global_design 與 slides 規範生成簡報。
+請根據已選取的原始資料，並嚴格依照 style_spec_[style-name].yaml.txt 的 global_design 與 slides 規範生成簡報。
 請維持繁體中文，避免補造來源沒有提供的事實。
 ```
 
@@ -1444,11 +1783,14 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/presentation-workflow/scripts/check_no
 cat > "{{SYNC_ROOT}}/skills/presentation-workflow/scripts/check_notebooklm_yaml.py" <<'AGENT_LAZYPACK_PRESENTATION_WORKFLOW_SCRIPTS_CHECK_NOTEBOOKLM_YAML_PY_C2758FF7CE'
 """Lint a NotebookLM YAML style specification before adding it as a source.
 
-  python3 scripts/check_notebooklm_yaml.py style_spec_<name>.yaml [--pages N]
-  python3 scripts/check_notebooklm_yaml.py style_spec_<name>.yaml --style-only   # 只有 global_design 的風格檔
+  python3 scripts/check_notebooklm_yaml.py style_spec_<name>.yaml --pages N [--upload-copy]
+  python3 scripts/check_notebooklm_yaml.py style_spec_<name>.yaml --style-only [--upload-copy]   # 只有 global_design 的風格檔
 
-檢查：YAML 能解析、global_design 必要欄位都有值（沒加引號的 #色碼 會被 YAML 當成註解而變空值）、
-slides 的頁碼 key 從 p1 連續且等於宣告頁數、每頁必要欄位齊全。ERROR 回 1；WARN 建議修正。
+檢查：YAML 能解析且沒有重複的 key、global_design 必要欄位都有值（沒加引號的 #色碼 會被 YAML 當成註解而變空值）、
+沒有被行內「 #」截斷的未加引號值、沒有留下範本的 [佔位字]、slides 的頁碼 key 從 p1 連續且等於宣告頁數、每頁必要欄位齊全。
+ERROR 回 1；WARN 建議修正；讀不到檔、缺 PyYAML 或用法錯回 2。--style-only 的檔案不可含 slides。
+
+NotebookLM 不收 .yaml／.yml 上傳；--upload-copy 在通過時另寫一份 <檔名>.txt，只上傳那一份。
 """
 from __future__ import annotations
 
@@ -1460,7 +1802,8 @@ import sys
 try:
     import yaml
 except ImportError:
-    raise SystemExit("需要 PyYAML；請使用已配置 PyYAML 的共享 Python runtime。")
+    print("需要 PyYAML；請使用已配置 PyYAML 的共享 Python runtime。", file=sys.stderr)
+    raise SystemExit(2)
 
 GLOBAL_REQUIRED = {
     "color_scheme": ("background", "text", "accent", "secondary"),
@@ -1468,8 +1811,66 @@ GLOBAL_REQUIRED = {
     "layout_rules": ("navigation", "image_style", "layout_design", "decorative_elements"),
 }
 SLIDE_REQUIRED = ("type", "layout_style", "visual_description", "content")
-HEX = re.compile(r"#[0-9A-Fa-f]{3}(?:[0-9A-Fa-f]{3})?\b")
+HEX = re.compile(r"#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})(?![0-9A-Za-z_])")
 UNQUOTED = re.compile(r"^\s*[\w-]+:\s+([^\s'\"\[{|>&*!#-][^#]*?)\s*$")
+BRACKET = re.compile(r"\[[^\[\]]*\]")
+PLAIN_LITERAL = re.compile(r"-?\d+(\.\d+)?|true|false|null|~", re.I)
+KEY_THEN_COMMENT = re.compile(r"^(\s*)(?:-\s+)?[^\s#'\"\[\]{}-][^#'\"]*?:\s+#")
+ITEM_THEN_COMMENT = re.compile(r"^(\s*)-\s+#")
+
+
+class UniqueKeyLoader(yaml.SafeLoader):
+    """PyYAML 預設讓後面的重複 key 蓋掉前面的（整頁會無聲消失），這裡改成報錯。"""
+
+
+def _unique_mapping(loader: UniqueKeyLoader, node: yaml.MappingNode, deep: bool = False) -> dict:
+    seen: set[str] = set()
+    for key_node, _ in node.value:
+        if isinstance(key_node, yaml.ScalarNode) and key_node.value != "<<":
+            if key_node.value in seen:
+                raise yaml.constructor.ConstructorError(
+                    None, None, f"重複的 key {key_node.value!r}（第 {key_node.start_mark.line + 1} 行）", key_node.start_mark
+                )
+            seen.add(key_node.value)
+    return yaml.SafeLoader.construct_mapping(loader, node, deep=deep)
+
+
+UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_mapping)
+
+
+def load_spec(text: str) -> object:
+    return yaml.load(text, Loader=UniqueKeyLoader)
+
+
+def placeholders(value: object, where: str = "") -> tuple[list[str], list[str], list[str]]:
+    """回傳（整個值只有 [佔位字] 的位置, 值裡夾著 [..] 的位置, 自我參照別名的位置）。"""
+    whole: list[str] = []
+    partial: list[str] = []
+    cycles: list[str] = []
+    done: set[int] = set()
+    open_nodes: set[int] = set()
+
+    def visit(node: object, at: str) -> None:
+        if isinstance(node, str):
+            if BRACKET.search(node):
+                # 括號外只剩標點（例如多一個句號）仍然是沒填的佔位字。
+                (partial if re.search(r"[^\W_]", BRACKET.sub("", node)) else whole).append(at)
+            return
+        if not isinstance(node, (dict, list)):
+            return
+        if id(node) in open_nodes:
+            cycles.append(at)
+            return
+        if id(node) in done:
+            return
+        open_nodes.add(id(node))
+        for key, child in node.items() if isinstance(node, dict) else enumerate(node):
+            visit(child, f"{at}.{key}" if at else str(key))
+        open_nodes.discard(id(node))
+        done.add(id(node))
+
+    visit(value, where)
+    return whole, partial, cycles
 
 
 def empty(value: object) -> bool:
@@ -1477,7 +1878,9 @@ def empty(value: object) -> bool:
         return True
     if isinstance(value, str):
         return not value.strip()
-    if isinstance(value, (list, dict)):
+    if isinstance(value, list):
+        return all(empty(item) for item in value)
+    if isinstance(value, dict):
         return not value
     return False
 
@@ -1487,6 +1890,14 @@ def check(data: object, pages: int | None, style_only: bool) -> tuple[list[str],
     warnings: list[str] = []
     if not isinstance(data, dict):
         return ["根節點必須是 mapping（global_design 與 slides）。"], []
+    checked = {key: value for key, value in data.items() if not (style_only and key == "slides")}
+    whole, partial, cycles = placeholders(checked)
+    if cycles:
+        return [f"{where} 是指向自己的 YAML 別名，改成直接寫值。" for where in cycles], []
+    if style_only and "slides" in data:
+        errors.append("--style-only 只給只有 global_design 的風格檔；這個檔含 slides，改用 --pages <N> 檢查整份。")
+    errors.extend(f"{where} 還是範本佔位字（整個值是 [..]），要換成實際內容。" for where in whole)
+    warnings.extend(f"{where} 裡有 [..]，確認不是沒填完的佔位字。" for where in partial)
     design = data.get("global_design")
     if not isinstance(design, dict):
         errors.append("缺少 global_design mapping。")
@@ -1534,37 +1945,95 @@ def check(data: object, pages: int | None, style_only: bool) -> tuple[list[str],
             if empty(slide.get(field)):
                 errors.append(f"slides.{key}.{field} 是空的。")
         content = slide.get("content")
-        if isinstance(content, dict) and empty(content.get("title")) and empty(content.get("generation_prompt")):
+        if not empty(content) and not isinstance(content, dict):
+            errors.append(f"slides.{key}.content 要寫成 mapping（title 或 generation_prompt）。")
+        elif isinstance(content, dict) and empty(content.get("title")) and empty(content.get("generation_prompt")):
             errors.append(f"slides.{key}.content 要有 title 或 generation_prompt。")
     return errors, warnings
 
 
+def scalar_tokens(text: str) -> tuple[list[yaml.ScalarToken], set[int]]:
+    """回傳所有純量 token，以及屬於多行字串內部的行號（0 起算；那些行不是 YAML 語法）。"""
+    tokens = [token for token in yaml.scan(text, Loader=yaml.SafeLoader) if isinstance(token, yaml.ScalarToken)]
+    inside: set[int] = set()
+    for token in tokens:
+        last = token.end_mark.line - (1 if token.end_mark.column == 0 else 0)
+        inside.update(range(token.start_mark.line + 1, last + 1))
+    return tokens, inside
+
+
+def truncated_lines(text: str) -> list[int]:
+    """未加引號的值後面接「 #」時，# 之後會被 YAML 當註解丟掉。回傳這種行號（1 起算）。"""
+    tokens, inside = scalar_tokens(text)
+    lines = text.split("\n")
+    found: set[int] = set()
+    for token in tokens:
+        if token.style is None and not PLAIN_LITERAL.fullmatch(token.value):
+            row, column = token.end_mark.line, token.end_mark.column
+            if row < len(lines) and re.match(r"[ \t]+#", lines[row][column:]):
+                found.add(row + 1)
+    for row, line in enumerate(lines):
+        if row in inside:
+            continue
+        key = KEY_THEN_COMMENT.match(line)
+        match = key or ITEM_THEN_COMMENT.match(line)
+        if not match:
+            continue
+        indent = len(match.group(1))
+        following = next((item for item in lines[row + 1:] if item.strip() and not item.lstrip().startswith("#")), "")
+        deeper = len(following) - len(following.lstrip())
+        nested = following and (deeper > indent or (key and deeper == indent and following.lstrip().startswith("- ")))
+        if not nested:
+            found.add(row + 1)
+    return sorted(found)
+
+
 def unquoted_lines(text: str) -> list[int]:
+    _, inside = scalar_tokens(text)
     lines = []
-    for number, line in enumerate(text.splitlines(), 1):
-        match = UNQUOTED.match(line)
-        if match and not re.fullmatch(r"-?\d+(\.\d+)?|true|false|null|~", match.group(1), re.I):
+    for number, line in enumerate(text.split("\n"), 1):
+        if number - 1 in inside:
+            continue
+        match = UNQUOTED.match(line.rstrip("\r"))
+        if match and not PLAIN_LITERAL.fullmatch(match.group(1)):
             lines.append(number)
     return lines
+
+
+def stale_notice(spec: Path) -> None:
+    copy = spec.with_name(spec.name + ".txt")
+    if copy.exists():
+        print(f"沒有更新上傳副本；{copy.name} 是舊版，不要上傳。")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("spec", type=Path)
-    parser.add_argument("--pages", type=int, help="預定頁數；給了就檢查 slides 頁數相符")
+    parser.add_argument("--pages", type=int, help="預定頁數（完整規格必填）；slides 頁數要相符")
     parser.add_argument("--style-only", action="store_true", help="只檢查 global_design")
+    parser.add_argument("--upload-copy", action="store_true", help="通過時另寫 <檔名>.txt 供上傳 NotebookLM")
     args = parser.parse_args()
+    if args.pages is None and not args.style_only:
+        parser.error("完整規格要帶 --pages <預定頁數>；只有 global_design 的風格檔用 --style-only")
     try:
         text = args.spec.read_text(encoding="utf-8-sig")
-        data = yaml.safe_load(text)
-    except OSError as error:
+        data = load_spec(text)
+    except (OSError, UnicodeDecodeError) as error:
         print(f"讀取失敗：{error}", file=sys.stderr)
+        if args.upload_copy:
+            stale_notice(args.spec)
         return 2
-    except yaml.YAMLError as error:
-        print(f"ERROR：YAML 解析失敗（縮排或引號）：{error}")
+    except (yaml.YAMLError, ValueError, OverflowError, RecursionError) as error:
+        print(f"ERROR：YAML 解析失敗（縮排、引號、不存在的日期或巢狀過深）：{error}")
         print("NOTEBOOKLM YAML INVALID")
+        if args.upload_copy:
+            stale_notice(args.spec)
         return 1
     errors, warnings = check(data, args.pages, args.style_only)
+    cut = truncated_lines(text)
+    if cut:
+        shown = "、".join(str(number) for number in cut[:8]) + ("…" if len(cut) > 8 else "")
+        errors.append(f"第 {shown} 行沒加引號的值被「 #」截斷（# 之後被當註解丟掉）；整個值加雙引號，真的是註解就移到獨立一行。")
     loose = unquoted_lines(text)
     if loose:
         shown = "、".join(str(number) for number in loose[:8]) + ("…" if len(loose) > 8 else "")
@@ -1574,6 +2043,17 @@ def main() -> int:
     for warning in warnings:
         print(f"WARN：{warning}")
     print("NOTEBOOKLM YAML INVALID" if errors else "NOTEBOOKLM YAML VALID；仍要在 NotebookLM 生成後逐頁檢查。")
+    if args.upload_copy:
+        copy = args.spec.with_name(args.spec.name + ".txt")
+        if errors:
+            stale_notice(args.spec)
+        else:
+            try:
+                copy.write_text(text, encoding="utf-8")
+            except OSError as error:
+                print(f"寫入上傳副本失敗：{error}", file=sys.stderr)
+                return 2
+            print(f"UPLOAD_COPY={copy}")
     return int(bool(errors))
 
 
@@ -1633,11 +2113,18 @@ slides:
 """
 
 
+def run(path: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(SKILL / "scripts" / "check_notebooklm_yaml.py"), str(path), *args],
+                          capture_output=True, text=True)
+
+
 class TemplateTests(unittest.TestCase):
-    def test_reference_template_has_no_errors(self):
+    def test_unfilled_reference_template_fails_only_on_placeholders(self):
         data = yaml.safe_load(yaml_blocks("notebooklm-yaml-style.md")[0])
         errors, _ = lint.check(data, pages=3, style_only=False)
-        self.assertEqual(errors, [])
+        self.assertTrue(errors)
+        self.assertTrue(all("佔位字" in error for error in errors), errors)
+        self.assertTrue(any(error.startswith("slides.p1.content.title ") for error in errors), errors)
 
     def test_style_extraction_example_is_style_only(self):
         data = yaml.safe_load(yaml_blocks("style-extraction-workflow.md")[0])
@@ -1669,14 +2156,139 @@ class RuleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "style.yaml"
             path.write_text(GOOD.replace('"右下角頁碼"', "右下角頁碼"), encoding="utf-8")
-            result = subprocess.run([sys.executable, str(SKILL / "scripts" / "check_notebooklm_yaml.py"), str(path), "--pages", "2"],
-                                    capture_output=True, text=True)
+            result = run(path, "--pages", "2")
             self.assertEqual(result.returncode, 0, result.stdout)
             self.assertIn("沒加引號", result.stdout)
             path.write_text("global_design: [broken", encoding="utf-8")
-            broken = subprocess.run([sys.executable, str(SKILL / "scripts" / "check_notebooklm_yaml.py"), str(path)],
-                                    capture_output=True, text=True)
+            broken = run(path, "--pages", "2")
             self.assertEqual(broken.returncode, 1)
+
+    def test_duplicate_page_key_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "style.yaml"
+            path.write_text(GOOD.replace("  p2:", "  p1:"), encoding="utf-8")
+            result = run(path, "--pages", "1")
+            self.assertEqual(result.returncode, 1, result.stdout)
+            self.assertIn("重複的 key 'p1'", result.stdout)
+
+    def test_content_must_be_mapping(self):
+        errors, _ = lint.check(yaml.safe_load(GOOD.replace('content: {title: "分數加法"}', 'content: "分數加法"')), 2, False)
+        self.assertTrue(any("p1.content" in error and "mapping" in error for error in errors), errors)
+
+    def test_placeholder_group_fails_and_inline_bracket_warns(self):
+        errors, _ = lint.check(yaml.safe_load(GOOD.replace('"溫暖, 清楚, 有活力"', '"[形容詞1], [形容詞2], [形容詞3]"')), 2, False)
+        self.assertTrue(any("atmosphere" in error for error in errors), errors)
+        errors, warnings = lint.check(yaml.safe_load(GOOD.replace('"左文右圖"\n    visual', '"左文右圖 [重點] 框"\n    visual')), 2, False)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("layout_style" in warning for warning in warnings), warnings)
+
+    def test_list_of_blank_strings_is_empty(self):
+        errors, _ = lint.check(yaml.safe_load(GOOD.replace('["扁平插畫"]', '["", " "]')), 2, False)
+        self.assertTrue(any("image_style" in error for error in errors), errors)
+
+    def test_pages_required_unless_style_only(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "style.yaml"
+            path.write_text(GOOD, encoding="utf-8")
+            self.assertEqual(run(path).returncode, 2)
+            path.write_text(GOOD.split("slides:")[0], encoding="utf-8")
+            self.assertEqual(run(path, "--style-only").returncode, 0)
+
+    def test_unreadable_input_returns_two(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "style.yaml"
+            self.assertEqual(run(path, "--pages", "2").returncode, 2)
+            path.write_bytes(b"\xff\xfe\x00")
+            result = run(path, "--pages", "2")
+            self.assertEqual(result.returncode, 2)
+            self.assertNotIn("Traceback", result.stderr)
+
+    def test_upload_copy_only_when_valid(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "style_spec_x.yaml"
+            copy = Path(folder) / "style_spec_x.yaml.txt"
+            path.write_text(GOOD, encoding="utf-8")
+            self.assertEqual(run(path, "--pages", "3", "--upload-copy").returncode, 1)
+            self.assertFalse(copy.exists())
+            result = run(path, "--pages", "2", "--upload-copy")
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertIn("UPLOAD_COPY=", result.stdout)
+            self.assertEqual(copy.read_text(encoding="utf-8"), GOOD)
+            path.write_text(GOOD.replace('"封面"', '""'), encoding="utf-8")
+            stale = run(path, "--pages", "2", "--upload-copy")
+            self.assertEqual(stale.returncode, 1)
+            self.assertIn("舊版", stale.stdout)
+            self.assertEqual(copy.read_text(encoding="utf-8"), GOOD)
+
+    def cli(self, text, *args, name="style.yaml"):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / name
+        path.write_text(text, encoding="utf-8")
+        result = run(path, *(args or ("--pages", "2")))
+        self.assertNotIn("Traceback", result.stderr)
+        return result, path
+
+    def test_inline_hash_truncation_is_error(self):
+        cases = [
+            GOOD.replace('"左側大標，右側插畫"', "背景滿版 #2150DB，右側插畫"),
+            GOOD.replace('["扁平插畫"]', '\n      - 使用 #2150DB 框\n      - "圖表"'),
+            GOOD.replace('["扁平插畫"]', '\n      - #2150DB 框\n      - "圖表"'),
+            GOOD.replace('    secondary: "#0F766E"', '    secondary: "#0F766E"\n    highlight: #B8A3E8'),
+        ]
+        for text in cases:
+            result, _ = self.cli(text)
+            self.assertEqual(result.returncode, 1, text)
+            self.assertIn("截斷", result.stdout)
+
+    def test_real_comments_and_block_text_are_not_truncation(self):
+        text = GOOD.replace('    secondary: "#0F766E"', '    # 註解\n    secondary: "#0F766E"  # 次要')
+        text = text.replace("  color_scheme:", "  color_scheme: # 色彩")
+        text = text.replace('["扁平插畫"]', '# 清單\n    - "扁平插畫"')
+        text = text.replace('"左側大標，右側插畫"', '|\n      左側: 大標 #重點\n      - #右側\n      右側: 插畫')
+        result, _ = self.cli(text)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("沒加引號", result.stdout)
+
+    def test_stale_copy_notice_when_yaml_breaks(self):
+        result, path = self.cli(GOOD, "--pages", "2", "--upload-copy")
+        self.assertEqual(result.returncode, 0)
+        for broken, code in ((GOOD + "  bad: [\n", 1), (GOOD + "x: 2026-13-01\n", 1)):
+            path.write_text(broken, encoding="utf-8")
+            again = run(path, "--pages", "2", "--upload-copy")
+            self.assertEqual(again.returncode, code)
+            self.assertIn("舊版", again.stdout)
+        path.write_bytes(b"\xff\xfe\x00")
+        self.assertIn("舊版", run(path, "--pages", "2", "--upload-copy").stdout)
+
+    def test_style_only_rejects_file_with_slides(self):
+        result, path = self.cli(GOOD.replace('"分數加法"', '"[簡報大標題]"'), "--style-only", "--upload-copy")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertFalse(path.with_name(path.name + ".txt").exists())
+
+    def test_bad_values_do_not_traceback(self):
+        for extra in ("x: 2026-13-01\n", "x: &a [*a]\n", "x: " + "[" * 3000 + "]" * 3000 + "\n"):
+            result, _ = self.cli(GOOD + extra)
+            self.assertEqual(result.returncode, 1, extra[:30])
+
+    def test_shared_alias_is_fine(self):
+        result, _ = self.cli(GOOD + 'x: &a ["共用"]\ny: *a\n')
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_hex_next_to_chinese(self):
+        errors, warnings = lint.check(yaml.safe_load(GOOD.replace('"#F8F6EF"', '"米白#F8F6EF底"')), 2, False)
+        self.assertEqual((errors, warnings), ([], []))
+        self.assertTrue(lint.check(yaml.safe_load(GOOD.replace('"#F8F6EF"', '"#F8F6"')), 2, False)[1])
+
+    def test_placeholder_with_punctuation_is_error(self):
+        errors, _ = lint.check(yaml.safe_load(GOOD.replace('"左側大標，右側插畫"', '"[詳細描述畫面如何構成]。"')), 2, False)
+        self.assertTrue(any("visual_description" in error for error in errors), errors)
+
+    def test_missing_pyyaml_returns_two(self):
+        result = subprocess.run([sys.executable, "-I", "-S", "-B", str(SKILL / "scripts" / "check_notebooklm_yaml.py"), "x.yaml", "--pages", "1"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("PyYAML", result.stderr)
 
 
 if __name__ == "__main__":

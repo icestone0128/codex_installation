@@ -45,6 +45,7 @@
 
 ## Next action
 
+- **12-05 週六技能自我檢查提案（等 Arry 決定）**：① `voice-reply` 本機 runner（BreezyVoice／Ming／自訂指令）改成先寫暫存再換上：現況 BreezyVoice 給非 `.wav` 的 `--out` 會失敗、Ming／自訂 runner 沒寫檔時舊檔會被當成新成品；上一版修改在自訂 runner 累積型附檔有中度問題已退回，草稿在 `100_Todo/drafts/技能自我檢查/20261205/退回的修改/`。② `landing-page` CMS 模式交付關卡（A 級未修）：要先定兩種輸出模式的資料夾配置。③ `h3local`（ComfyUI、ultralytics）更新：確認 12-01 起開著的 ComfyUI 沒在算圖並關掉後跑 `media_kit.py install h3local --yes`（模型下載 0 GB）。④ 要不要全域安裝 `@playwright/cli`、並整份跟進上游新指令。⑤ `obsidian-weekly-knowledge-refresh-secondbrain` 拿掉 `disable-model-invocation` 與 `allowed-tools`；Codex 的 vault automation 提示詞點名本技能。⑥ `landing-page` 與 `visual-prompt-kit` 的銷售頁路由重疊；`productivity-coach` 課程原檔 `00_ENGINE.md` 禁讀全域記憶和技能本文有出入。⑦ `vcswap`、`loratrain` 只更新套件也要 `--yes`。報告在同資料夾。
 - **12-04 Engineering Methods 上游**：三項提案都已處理（implement-spec 子代理改用 `$tdd`、`writing-for-agents` 改回模型可自行載入、GitLab 的 `glab` 指令已補但本機沒裝 glab 未實跑）；兩個核對單位 A／B 級待修 0。核對報告 `100_Todo/drafts/上游深度核對/20261204-engineering/`。
 - **12-02 外部教材深度核對**：A／B 級已全修（Arry 07:07 指示）；`.system (1)` 衝突副本 12-03 已移到垃圾桶（Arry 同意）；12-03 Arry 指示「全部執行」：兩條 readmoo 一行指令放行已移除，core-rules 新增〈語音輸入的理解〉、〈不可逆操作邊界〉加「被擋下不換寫法」、命令列 Codex 改 `gpt-6.2-sol`：`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-02）〉。
 - **12-01 mathruffian 後續（要實機或環境）**：iPad／iPhone 實機觸控檢查 math-practice-kit 範本；第一個用 Supabase 的專案上 GitHub 後看 RLS CI 範本實跑結果再定案（本機沒有 Docker）；netlify CLI 草稿部署扣不扣點等下次真的部署時看用量頁。

@@ -881,8 +881,8 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.24.0"
-  last-updated: "2026-11-29"
+  version: "0.24.1"
+  last-updated: "2026-12-05"
 ---
 
 # 影音素材工具箱
@@ -965,10 +965,10 @@ python3 "$K" install acestep                 # 只限 Apple Silicon Mac；只列
 python3 "$K" install qwenedit                # 本機改圖，只限 Apple Silicon Mac；同樣先只列下載量（約 30GB），同意後加 --yes
 python3 "$K" install qwenimage               # 本機生圖（Qwen-Image 2.1，不能商用），只限 Apple Silicon Mac；先只列下載量（約 33GB），同意後加 --yes
 python3 "$K" install h3local                 # 本機 H3，只限 Apple Silicon Mac、64GB；先只列下載量（約 47GB），同意後加 --yes，裝完試做 1 秒
-python3 "$K" install h3motion                # H3 附加：舞蹈與打鬥白模（單人或多人）、動作 LoRA、換角色 LoRA（約 8.3GB，照上游下載清單）；要先有 h3local
-python3 "$K" install h3facerefine            # H3 附加：遠景小臉修補（約 23.5GB）；要先有 h3local
-python3 "$K" install vcswap                  # 台詞換字（約 1.2GB 套件，第一次跑另下載 MMS_FA 1.26GB、不能營利）；要先有 breezyvoice、separator、ming
-python3 "$K" install loratrain               # 角色 LoRA 訓練（AI Toolkit 約 3GB，另把 Qwen-Image 2.1 合成單檔多佔 14GB）；要先有 qwenimage
+python3 "$K" install h3motion                # H3 附加：舞蹈與打鬥白模（單人或多人）、動作 LoRA、換角色 LoRA（約 8.3GB，照上游下載清單）；要先有 h3local；同意後加 --yes
+python3 "$K" install h3facerefine            # H3 附加：遠景小臉修補（約 23.5GB）；要先有 h3local；同意後加 --yes
+python3 "$K" install vcswap                  # 台詞換字（約 1.2GB 套件，第一次跑另下載 MMS_FA 1.26GB、不能營利）；要先有 breezyvoice、separator、ming；同意後加 --yes
+python3 "$K" install loratrain               # 角色 LoRA 訓練（AI Toolkit 約 3GB，另把 Qwen-Image 2.1 合成單檔多佔 14GB）；要先有 qwenimage；同意後加 --yes
 python3 "$K" install upscale                 # 影片放大，只限 Apple Silicon Mac、macOS 26 以上；先只列下載量（約 13GB），同意後加 --yes；要 Xcode 命令列工具與 brew 的 cmake、ffmpeg
 python3 "$K" status
 ```
@@ -1030,6 +1030,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 本機生圖用 Qwen-Image 2.1（官方權重，載入時量化成 8-bit），預設 50 步照上游；只能非商業使用，營利用途不用，交付寫明。要角色長相穩定時照上游練角色 LoRA（`lora-dataset`＋`lora-train`，生圖加 `--lora`，不烘進模型），見 [references/components.md](references/components.md)〈角色 LoRA 訓練〉。`image` 只畫新圖，要沿用某張圖裡的人或物改用 `edit`。ACE-Step 伺服器開著時會停下來。
 - 本機 H3（Apple Silicon、64GB）：節點圖照上游 `h3_shot.py`，預設 DMAD 4 步，只有骨架舞蹈、群舞、含淚的細膩表情、Combat LoRA 拉滿才加 `--full14`（2026-11-26 決定照上游，這台實測 4 步和 14 步畫面幾乎一樣、快約 45%）。短劇的模糊檢查必過：`film_mac.py run` 的 h3 自審發現 4 步鏡 p10 < 1.00，會自動改 14 步重拍（2026-12-02 Arry 規定，見 [references/film-mac.md](references/film-mac.md)〈模糊檢查必過〉）。寬高要是 32 的倍數。提示詞用上游官方六段格式，範本、編號規則、實測與踩坑都在 [references/h3-local.md](references/h3-local.md)。上游其他 H3 工具一律經 `h3_upstream.py` 跑（送出前把 NVIDIA 權重與注意力節點換成 Mac 可用的），不自己重寫節點圖；舞蹈與打鬥用白模動作參考，換角色用 `h3_edit`，遠景小臉在放大前用 `face_refine`。授權排除美國、歐盟、英國、南韓，公開要標示 AI 生成。
 - 影片放大照上游的分法（2026-11-26 決定）：近景、中景 `--shot near`／`medium` 用 Apple 內建放大（上游用 RTX VSR，秒級、不改表演；這台只有 4 倍，放大後再縮到 1080p）；全景、舞蹈 `--shot wide`／`dance` 用 FlashVSR+ turbo 2 倍（上游用 FlashVSR v1.1；這台實測 FlashVSR+ 較快、較不改臉），一樣要逐鏡看有沒有多畫細節。字幕不要先燒進低解析度的鏡頭再放大（字會糊）；遠景小臉放大救不回來，要在拍攝階段處理。細節見 [references/components.md](references/components.md)〈影片放大〉。
+- 輸出檔已經存在時不拿舊檔交差：`edit`、`image`、`voice-design --out` 做成功才把舊檔移到旁邊的 `_prev/` 換上新的，失敗就不動舊檔並以非 0 結束（mflux 本身不覆蓋，會另存 `_1`）。`tts --out` 只收 `.wav`；`tts --text` 遇到同名舊檔，只有紀錄證明就是這個檔、台詞與參考聲音內容都相同才沿用，否則做成功後舊檔移到 `_prev/`。`--jobs` 批次續跑：只有檔案仍是紀錄的那一份、而台詞或參考聲音內容改了才重做；沒有紀錄、舊格式紀錄、事後被換過的檔一律保留（內容不符時印「注意」，要重做先把檔移走）。`voice-design --film` 照上游沿用既有的角色參考音，要重做先刪檔。
 - 本機改圖只改現有的圖，不從文字生成新圖；什麼時候走這條、怎麼驗收照 `image-generator`〈本機改圖〉。`edit` 裝好後完全離線、不在 PNG 寫入提示詞；ACE-Step 伺服器開著時會停下來（記憶體不夠兩個一起跑）。細節見 [references/components.md](references/components.md)〈本機改圖〉。
 - 做影片前照全域規則跑 `video-tool-evaluation`；本 skill 的元件在 catalog 裡各有一列。
 
@@ -1488,7 +1489,7 @@ python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一�
 - Mac 上的差異：
   - `finger_sheet.py` 要 `ultralytics`（AGPL-3.0）。上游只在遠景小臉修補的安裝裡把它裝進 H3 venv，所以 `media_kit.py install h3local` 現在也會裝（只在本機審片用），自審用 H3 的 Python 跑它；舊的安裝沒有它時，自審會說要重跑 `install h3local` 補裝。它用 Windows 反斜線組模型路徑，`film_mac_site` 的啟動修補把它換成 `$MEDIA_KIT_HOME/film-mac/airoot/tools/models/yolo/yolo11x-pose.pt`，第一次執行時 ultralytics 從官方 GitHub 下載（118 MB）。
   - 上游範本把 `h3_shot.py` 的輸出收起來不印，提示詞警告（動作不到 50 字、說話鏡沒分拍、超過 12 秒、尾幀＝首幀）原本看不到；`film_mac_tools/h3_shot.py` 把 `WARN`／`ERROR` 存到每一鏡的 `h3_lint.txt`，自審收進報告。
-  - `pron_guard.py` 讀它旁邊的規則檔。`film_mac` 把上游的規則加上這台自己的 `$MEDIA_KIT_HOME/film-mac/pron_guard_rules.local.json`（同樣的 `{"rules": [...]}` 格式；使用者每指出一個念錯的字就加一條）寫進 tools 資料夾，上游副本不動、`git pull` 不會卡住。
+  - `pron_guard.py` 讀它旁邊的規則檔。`film_mac` 把上游的規則加上這台自己的 `$MEDIA_KIT_HOME/film-mac/pron_guard_rules.local.json`（同樣的 `{"rules": [...]}` 格式；使用者每指出一個念錯的字就加一條）寫進 tools 資料夾，上游副本不動、`git pull` 不會卡住。上游 2026-12-02 起，配音輸入的自動換字只套用標了 `"auto": true`（布林值）的規則；沒標的只在自審列「輸入沒換」讓人看語境決定。
   - `flashcheck.py` 的成片模式要 `{"shots": {鏡號: {start, dur}}}`，對決的 `out/h3/timeline.json` 是清單，自審先轉成 `out/review/qa/flash_timeline.json`（直接給清單會報錯）。
   - `gap_check.py` 拿接回後的人聲和原唱比，只在用 `splice_resing.py` 接回時才有意義：自審找片資料夾裡 `{"base","out","windows"}` 的接歌設定，`out` 是這首歌時才比，`GAP_VOCALS` 指向接好那首分出來的人聲軌。整首換成另一個版本（例如 YuE 的第二名）不是接歌，不比。
   - `voice_diff.py` 只認 `<BATTLE_FILMS>/*/battle/` 這種結構；自審把同層有 `battle.json` 的資料夾（加上 `BATTLE_PREV_DIRS` 列的）連結成這個結構再跑。
@@ -1586,7 +1587,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/h3-local.md" <<'AGENT_LAZ
 ```bash
 K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
 python3 "$K" install h3local          # 列出下載量（約 47GB）與授權，exit 3
-python3 "$K" install h3local --yes    # 使用者同意後才加；裝完試做 256×160、1 秒
+python3 "$K" install h3local --yes    # 使用者同意後才加；裝完試做 256×160、1 秒；8189 的 ComfyUI 還開著時會停下來（試做會送給舊程式）
 ```
 
 - 要 Apple Silicon、統一記憶體 64GB（只在 64GB 實測過）、`uv`、`git`，硬碟約 50GB。
@@ -2185,10 +2186,12 @@ the shanshiba-workflow repos (mathruffian-dot); the runner itself is rewritten.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -2252,13 +2255,82 @@ def save_wav(path: Path, tensor) -> None:
     sf.write(str(path), tensor.squeeze(0).cpu().numpy(), SAMPLE_RATE, subtype="PCM_16")
 
 
+def sha256_of(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def last_record(log: Path, name: str) -> dict | None:
+    """The newest log record for this take. A run killed mid-write can leave half a character or half a line at the
+    end; that line is ignored instead of stopping the whole batch."""
+    last = None
+    if log.exists():
+        for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(rec, dict) and rec.get("name") == name:
+                last = rec
+    return last
+
+
+def append_record(log: Path, record: dict) -> None:
+    broken = log.exists() and log.stat().st_size > 0 and not log.read_bytes().endswith(b"\n")
+    with open(log, "a", encoding="utf-8") as f:
+        f.write(("\n" if broken else "") + json.dumps(record, ensure_ascii=False) + "\n")
+
+
+def existing_take(dest: Path, job: dict, log: Path, single: bool) -> tuple[str, str]:
+    """What to do with a file already at dest: ("keep", note) or ("redo", why). job carries text, ref_text and
+    ref_sha256 (the reference clip's content, so a renamed film folder changes nothing and a re-recorded clip does).
+
+    A single --text call keeps the file only when the log proves it is this very output made from the same words and
+    reference; otherwise old audio would be handed back as the new line. A batch (--jobs) resumes and must never
+    destroy a take somebody chose: it redoes a line only when the file is still the one the log recorded and the
+    words or the reference changed. Files without a record, records from before the hashes, and files replaced after
+    they were recorded are all kept."""
+    rec = last_record(log, dest.stem)
+    complete = bool(rec) and all(rec.get(k) for k in ("out_sha256", "ref_sha256"))
+    changed = bool(rec) and (rec.get("text") != job["text"]
+                             or any(rec.get(k) not in (None, job[k]) for k in ("ref_text", "ref_sha256")))
+    ours = complete and rec["out_sha256"] == sha256_of(dest)
+    if single:
+        if ours and not changed and rec.get("ref_text") == job["ref_text"]:
+            return "keep", ""
+        return "redo", "是別的台詞、別的參考聲音，或來源不明的舊檔"
+    if ours:
+        return ("redo", "的台詞或參考聲音改了") if changed else ("keep", "")
+    if not changed:
+        return "keep", ""
+    why = "紀錄之後被換過" if complete else "的紀錄是舊格式"
+    return "keep", f"注意：{dest.name} {why}，而台詞或參考聲音和紀錄不同；保留現有的檔。要重做就先把它移走再跑。"
+
+
+def keep_previous(dest: Path) -> Path:
+    """Move an existing take into _prev/ beside it (never deleted)."""
+    folder = dest.parent / "_prev"
+    folder.mkdir(exist_ok=True)
+    stamp, n = time.strftime("%Y%m%d-%H%M%S"), 0
+    while True:
+        old = folder / f"{dest.stem}.{stamp}{f'-{n}' if n else ''}{dest.suffix}"
+        if not old.exists():
+            break
+        n += 1
+    dest.rename(old)
+    return old
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--home", required=True, help="BreezyVoice home: code/, model/ live here")
     ap.add_argument("--text")
     ap.add_argument("--ref-audio")
     ap.add_argument("--ref-text")
-    ap.add_argument("--out", help="output wav (single job); with --seeds >1 the seed is added to the name")
+    ap.add_argument("--out", help="output .wav (single job); with --seeds >1 the seed is added to the name")
     ap.add_argument("--seeds", type=int, default=1)
     ap.add_argument("--jobs", help="JSON job list")
     ap.add_argument("--threads", type=int, default=os.cpu_count() or 4)
@@ -2278,6 +2350,8 @@ def main() -> int:
             ap.error("single job needs --text, --ref-audio, --ref-text and --out (or use --jobs)")
         base = Path.cwd()
         out_path = Path(args.out).expanduser().resolve()
+        if out_path.suffix.lower() != ".wav":
+            ap.error(f"--out 要是 .wav（這個程式只寫 WAV）：{out_path.name}；要別的格式先做成 .wav 再用 ffmpeg 轉")
         out_dir = out_path.parent
         default_seeds = args.seeds
         jobs = [{"name": out_path.stem, "text": args.text, "ref_audio": args.ref_audio, "ref_text": args.ref_text}]
@@ -2302,6 +2376,7 @@ def main() -> int:
     print(f"[load] {time.time() - t0:.1f}s device={'cuda' if torch.cuda.is_available() else 'cpu'} threads={torch.get_num_threads()}", flush=True)
 
     prompts: dict = {}
+    hashes: dict = {}
     log = out_dir / "breezyvoice_log.jsonl"
     written = []
     for job in jobs:
@@ -2315,20 +2390,38 @@ def main() -> int:
         seeds = int(job.get("seeds", default_seeds))
         for seed in range(1, seeds + 1):
             name = job["name"] if seeds == 1 else f"{job['name']}_s{seed}"
-            dest = out_dir / f"{name}.wav"
+            suffix = out_path.suffix if not args.jobs else ".wav"
+            dest = out_dir / f"{name}{suffix}"
+            if ref_audio not in hashes:
+                hashes[ref_audio] = sha256_of(Path(ref_audio))
+            why = None
             if dest.exists():
-                print(f"[skip] {dest.name}", flush=True)
-                written.append(str(dest))
-                continue
+                same = {"text": job["text"], "ref_text": ref_text, "ref_sha256": hashes[ref_audio]}
+                action, why = existing_take(dest, same, log, single=not args.jobs)
+                if action == "keep":
+                    if why:
+                        print(why, flush=True)
+                    print(f"[skip] {dest.name}", flush=True)
+                    written.append(str(dest))
+                    continue
             torch.manual_seed(seed)
             t = time.time()
             result = voice.inference_zero_shot_no_normalize(tagged, prompt_text, speech)
-            save_wav(dest, result["tts_speech"])
+            # written aside first: a take that fails leaves whatever is at dest where it is
+            out_dir.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix=".bv-new-", dir=out_dir) as aside:
+                new = Path(aside) / dest.name
+                save_wav(new, result["tts_speech"])
+                digest = sha256_of(new)
+                if dest.exists():
+                    print(f"[old] {dest.name} {why or '已經有檔'}，移到 {keep_previous(dest)}", flush=True)
+                new.replace(dest)
             seconds = result["tts_speech"].shape[1] / SAMPLE_RATE
             record = {"name": name, "seed": seed, "file": str(dest), "text": job["text"], "tts_input": tagged,
+                      "ref_audio": str(ref_audio), "ref_text": ref_text,
+                      "ref_sha256": hashes[ref_audio], "out_sha256": digest,
                       "gen_s": round(time.time() - t, 2), "audio_s": round(seconds, 2)}
-            with open(log, "a", encoding="utf-8") as f:
-                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            append_record(log, record)
             print(f"[ok] {dest.name} {record['audio_s']}s audio in {record['gen_s']}s", flush=True)
             written.append(str(dest))
     print(f"[done] {len(written)} file(s), total {time.time() - t0:.0f}s", flush=True)
@@ -5761,6 +5854,7 @@ MiniMax H3 cloud video is a separate script: minimax_h3.py; local H3 on Apple Si
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import hashlib
 import json
@@ -6184,6 +6278,12 @@ def component_status(home: Path) -> dict:
                       and bool(state.get("qwenimage", {}).get("smoke")),
                       "path": str(qwen_image_dir(home)), "apple_silicon": apple_silicon()},
     }
+    # the upstream copy is shared: installing vcswap or h3facerefine pulls it too, so show what is on disk now,
+    # not what the install record said when that component was installed
+    up = home / "h3" / "upstream"
+    if up.exists():
+        for name in ("h3local", "vcswap"):
+            out[name]["upstream"] = git_head(up)
     version = blender_version()
     out["blender"] = {"installed": bool(version), "version": version}
     return out
@@ -6205,6 +6305,47 @@ def cmd_detect(args: argparse.Namespace) -> int:
     if missing:
         print("缺少必要工具：" + "、".join(missing) + "（uv 與 ffmpeg 由 LazyPack Item 34 安裝）")
     return 0
+
+
+# ---------------------------------------------------------------- outputs
+
+def keep_previous(dst: Path) -> Path | None:
+    """Move an existing output into _prev/ beside it (never deleted); a subfolder, so *.png / *.wav globs skip it."""
+    if not dst.exists():
+        return None
+    folder = dst.parent / "_prev"
+    folder.mkdir(exist_ok=True)
+    stamp, n = time.strftime("%Y%m%d-%H%M%S"), 0
+    while True:
+        old = folder / f"{dst.stem}.{stamp}{f'-{n}' if n else ''}{dst.suffix}"
+        if not old.exists():
+            break
+        n += 1
+    os.replace(dst, old)
+    print(f"原本的 {dst.name} 移到 {old}", flush=True)
+    return old
+
+
+@contextlib.contextmanager
+def pending_path(dst: Path):
+    """Where a new render goes before it replaces dst: the same name inside a throwaway folder beside it. The file
+    must not exist (mflux never overwrites, it writes <name>_1 beside an existing file, and the old file would then
+    pass for the new one), and whatever a failed run leaves goes with the folder, out of reach of *.png globs."""
+    folder = Path(tempfile.mkdtemp(prefix=".new-", dir=dst.parent))
+    try:
+        yield folder / dst.name
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def begin_smoke(home: Path, component: str, sample: Path) -> None:
+    """Remove the previous smoke output (the runners skip an existing take; a smoke test must come from this install)
+    and the record that it passed, so a failed smoke test leaves the component not installed."""
+    sample.unlink(missing_ok=True)
+    state = load_state(home)
+    if "smoke" in state.get(component, {}):
+        del state[component]["smoke"]
+        (home / STATE_FILE).write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 # ---------------------------------------------------------------- installers
@@ -6329,6 +6470,7 @@ def install_breezyvoice(home: Path, dry: bool) -> dict:
             "torch": run([py, "-c", "import torch; print(torch.__version__)"])}
     print("BreezyVoice 試念一句（第一次會下載 g2pW 注音模型約 600MB，CPU 可能要幾分鐘）…", flush=True)
     sample = home / "breezyvoice" / "smoke" / "smoke.wav"
+    begin_smoke(home, "breezyvoice", sample)
     rc = tts(home, text="今天天氣真好，我們去公園散步。", ref_audio=str(code / "data" / "example.wav"),
              ref_text=EXAMPLE_REF_TEXT, out=str(sample), seeds=1)
     if rc != 0 or not sample.exists():
@@ -6427,6 +6569,7 @@ def install_breezetts(home: Path, dry: bool) -> dict:
             "mlx_audio": run([py, "-c", "import importlib.metadata as m; print(m.version('mlx-audio'))"])}
     print("Breeze TTS 2 試做一句（用文字描述設計聲音）…", flush=True)
     sample = root / "smoke" / "smoke.wav"
+    begin_smoke(home, "breezetts", sample)
     if voice_design(home, description="A friendly young Taiwanese woman speaking Taiwanese Mandarin, warm and clear.",
                     text="大家好，今天天氣真好。", out=str(sample)) != 0 or not sample.exists():
         raise SystemExit("STOP：Breeze TTS 2 試做失敗；看上面的錯誤訊息。")
@@ -6708,6 +6851,11 @@ def install_h3local(home: Path, dry: bool) -> dict:
     for tool in ("uv", "git"):
         if not shutil.which(tool):
             raise SystemExit(f"STOP：找不到 {tool}（LazyPack Item 34 會安裝）。")
+    sys.path.insert(0, str(HERE))
+    import h3_local
+    if h3_local.server_up():
+        raise SystemExit(f"STOP：127.0.0.1:{h3_local.PORT} 的 ComfyUI 還開著。它跑的是更新前的程式，裝完的試做會送給它，"
+                         "等於沒測到新版。確認沒有鏡頭在跑，關掉它再重跑 install h3local。")
     root.mkdir(parents=True, exist_ok=True)
     if (comfy / ".git").exists():
         step(["git", "-C", comfy, "pull", "--ff-only"])
@@ -7303,6 +7451,9 @@ def cmd_stems(args: argparse.Namespace) -> int:
 
 def tts(home: Path, *, text: str | None = None, ref_audio: str | None = None, ref_text: str | None = None,
         out: str | None = None, seeds: int = 1, jobs: str | None = None) -> int:
+    if out and not jobs and Path(out).suffix.lower() != ".wav":
+        print(f"STOP：--out 要是 .wav（BreezyVoice 只寫 WAV）：{Path(out).name}")
+        return 2
     root = home / "breezyvoice"
     py, code = venv_python(root / "venv"), root / "code"
     if not (py.exists() and (code / "single_inference.py").exists()):
@@ -7385,6 +7536,7 @@ def voice_design(home: Path, *, description: str | None = None, text: str | None
         print("STOP：ACE-Step 伺服器還開著，兩個大模型一起跑記憶體不夠；先 media_kit.py song-server stop。")
         return 1
     work = Path(tempfile.mkdtemp(prefix="breeze_"))
+    single = None   # --out of a single clip: rendered in the work folder, then moved over whatever was there
     if film:
         fdir = Path(film).expanduser().resolve()
         cfgj = json.loads((fdir / "film.json").read_text(encoding="utf-8"))
@@ -7405,8 +7557,12 @@ def voice_design(home: Path, *, description: str | None = None, text: str | None
             print("要給 --description、--text、--out，或 --film <片資料夾>。")
             return 2
         dst = Path(out).expanduser().resolve()
+        if dst.suffix.lower() != ".wav":   # the runner writes WAV only; never touch a same-named .wav behind the caller's back
+            shutil.rmtree(work, ignore_errors=True)
+            print(f"STOP：--out 要是 .wav（Breeze TTS 2 只寫 WAV）：{dst.name}")
+            return 2
         jobs = [{"name": dst.stem, "text": text, "instruction": description, "seed": seed, "cfg": cfg}]
-        out_dir = dst.parent
+        single, out_dir = dst, work / "single"
     sys.path.insert(0, str(HERE))
     from breeze_tts import design_gaps
     gaps = design_gaps(jobs)
@@ -7421,15 +7577,25 @@ def voice_design(home: Path, *, description: str | None = None, text: str | None
     t0 = time.time()
     done = subprocess.run([str(py), str(HERE / "breeze_tts.py"), "--home", str(root), "--jobs", str(spec)], env=env,
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+    made = False
+    if single:
+        fresh = out_dir / f"{single.stem}.wav"   # breeze_tts.py names the file <job name>.wav
+        if done.returncode == 0 and fresh.exists():
+            single.parent.mkdir(parents=True, exist_ok=True)
+            keep_previous(single)
+            shutil.move(str(fresh), str(single))
+            made = True
     shutil.rmtree(work, ignore_errors=True)
     ok = 0
     for line in done.stdout.splitlines():
         if line.startswith("TAKE "):
             t = json.loads(line[5:])
             ok += bool(t.get("ok"))
+            if single and made:
+                t["file"] = str(single)
             print((f"[ok] {t['file']}" + (" （已存在，略過）" if t.get("skipped") else f"  {t['seconds']}s  音長 {t['audio_seconds']}s"))
                   if t.get("ok") else f"[fail] {t['name']}：{t['error']}", flush=True)
-    if done.returncode != 0 or ok < len(jobs):
+    if done.returncode != 0 or ok < len(jobs) or (single and not made):
         print((done.stdout + done.stderr)[-1200:])
         print("STOP：Breeze TTS 2 有工作沒做完。")
         return 1
@@ -7907,29 +8073,32 @@ def edit(home: Path, *, images: list[str], prompt: str, out: str, fast: bool = F
         width, height = fit_size(*size)
     dst = Path(out).expanduser().resolve()
     dst.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [exe, "--model", model, "--base-model", QWEN_EDIT_BASE, "--image-paths", *srcs, "--prompt", prompt,
-           "--width", str(width), "--height", str(height), "--output", dst,
-           "--no-exif"]   # mflux writes the prompt into the PNG by default; prompts can carry private details
-    if fast:
-        # Baking the LoRA into the q4 weights kept only 57% of it (mflux warns); applied at run time it is
-        # whole and no slower. Even so, 4 steps over-saturate colours and can ghost the edit (2026-11-26 test),
-        # so it is opt-in for quick drafts and 20 steps stays the default.
-        cmd += ["--steps", str(steps or 4), "--guidance", "1.0", "--lora", qwen_lightning(home), "1.0", "--no-bake-lora"]
-    else:
-        cmd += ["--steps", str(steps or 20)]
-    if seed is not None:
-        cmd += ["--seed", str(seed)]
-    # Everything is on disk, so stay offline: a private photo edit never needs the network.
-    env = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
-    print(f"本機改圖：{width}×{height}，{'快速 4 步（Lightning）' if fast else f'標準 {steps or 20} 步'}…", flush=True)
-    t0 = time.time()
-    done = subprocess.run([str(c) for c in cmd], env=env, capture_output=True, text=True)
-    if done.returncode != 0 or not dst.exists():
-        print((done.stdout + done.stderr)[-1500:])
-        print(f"STOP：改圖失敗（exit {done.returncode}）。")
-        return done.returncode or 1
-    print(f"[ok] {dst}  {time.time() - t0:.0f}s")
-    return 0
+    with pending_path(dst) as new:
+        cmd = [exe, "--model", model, "--base-model", QWEN_EDIT_BASE, "--image-paths", *srcs, "--prompt", prompt,
+               "--width", str(width), "--height", str(height), "--output", new,
+               "--no-exif"]   # mflux writes the prompt into the PNG by default; prompts can carry private details
+        if fast:
+            # Baking the LoRA into the q4 weights kept only 57% of it (mflux warns); applied at run time it is
+            # whole and no slower. Even so, 4 steps over-saturate colours and can ghost the edit (2026-11-26 test),
+            # so it is opt-in for quick drafts and 20 steps stays the default.
+            cmd += ["--steps", str(steps or 4), "--guidance", "1.0", "--lora", qwen_lightning(home), "1.0", "--no-bake-lora"]
+        else:
+            cmd += ["--steps", str(steps or 20)]
+        if seed is not None:
+            cmd += ["--seed", str(seed)]
+        # Everything is on disk, so stay offline: a private photo edit never needs the network.
+        env = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
+        print(f"本機改圖：{width}×{height}，{'快速 4 步（Lightning）' if fast else f'標準 {steps or 20} 步'}…", flush=True)
+        t0 = time.time()
+        done = subprocess.run([str(c) for c in cmd], env=env, capture_output=True, text=True)
+        if done.returncode != 0 or not new.exists():
+            print((done.stdout + done.stderr)[-1500:])
+            print(f"STOP：改圖失敗（exit {done.returncode}）。")
+            return done.returncode or 1
+        keep_previous(dst)
+        os.replace(new, dst)
+        print(f"[ok] {dst}  {time.time() - t0:.0f}s")
+        return 0
 
 
 def image(home: Path, *, prompt: str, out: str, width: int = 1024, height: int = 1024, steps: int | None = None,
@@ -7949,26 +8118,29 @@ def image(home: Path, *, prompt: str, out: str, width: int = 1024, height: int =
     width, height = max(256, width // 16 * 16), max(256, height // 16 * 16)
     dst = Path(out).expanduser().resolve()
     dst.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [exe, "--model", model, "--base-model", QWEN_IMAGE_BASE, "-q", "8", "--prompt", prompt,
-           "--width", str(width), "--height", str(height), "--steps", str(steps or QWEN_IMAGE_STEPS),
-           "--output", dst, "--no-exif"]   # no prompt in the PNG
-    if seed is not None:
-        cmd += ["--seed", str(seed)]
-    for spec in loras or []:   # PATH or PATH:SCALE; not baked in, so a small character LoRA keeps all of its update
-        path, _, scale = spec.rpartition(":") if spec.rpartition(":")[2].replace(".", "", 1).isdigit() else (spec, "", "1.0")
-        cmd += ["--lora", str(Path(path).expanduser().resolve()), scale]
-    if loras:
-        cmd += ["--no-bake-lora"]
-    env = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
-    print(f"本機生圖（Qwen-Image 2.1）：{width}×{height}，{steps or QWEN_IMAGE_STEPS} 步…", flush=True)
-    t0 = time.time()
-    done = subprocess.run([str(c) for c in cmd], env=env, capture_output=True, text=True)
-    if done.returncode != 0 or not dst.exists():
-        print((done.stdout + done.stderr)[-1500:])
-        print(f"STOP：生圖失敗（exit {done.returncode}）。")
-        return done.returncode or 1
-    print(f"[ok] {dst}  {time.time() - t0:.0f}s  （{QWEN_IMAGE_LICENSE}）")
-    return 0
+    with pending_path(dst) as new:
+        cmd = [exe, "--model", model, "--base-model", QWEN_IMAGE_BASE, "-q", "8", "--prompt", prompt,
+               "--width", str(width), "--height", str(height), "--steps", str(steps or QWEN_IMAGE_STEPS),
+               "--output", new, "--no-exif"]   # no prompt in the PNG
+        if seed is not None:
+            cmd += ["--seed", str(seed)]
+        for spec in loras or []:   # PATH or PATH:SCALE; not baked in, so a small character LoRA keeps all of its update
+            path, _, scale = spec.rpartition(":") if spec.rpartition(":")[2].replace(".", "", 1).isdigit() else (spec, "", "1.0")
+            cmd += ["--lora", str(Path(path).expanduser().resolve()), scale]
+        if loras:
+            cmd += ["--no-bake-lora"]
+        env = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
+        print(f"本機生圖（Qwen-Image 2.1）：{width}×{height}，{steps or QWEN_IMAGE_STEPS} 步…", flush=True)
+        t0 = time.time()
+        done = subprocess.run([str(c) for c in cmd], env=env, capture_output=True, text=True)
+        if done.returncode != 0 or not new.exists():
+            print((done.stdout + done.stderr)[-1500:])
+            print(f"STOP：生圖失敗（exit {done.returncode}）。")
+            return done.returncode or 1
+        keep_previous(dst)
+        os.replace(new, dst)
+        print(f"[ok] {dst}  {time.time() - t0:.0f}s  （{QWEN_IMAGE_LICENSE}）")
+        return 0
 
 
 def upscale(home: Path, *, src: str, out: str, shot: str, width: int = 1920, height: int = 1080) -> int:
@@ -8087,7 +8259,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("components", nargs="+", choices=COMPONENTS + ["all"])
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--yes", action="store_true",
-                   help="drama3、breezetts、music3、yue2、acestep、qwenedit、qwenimage、upscale、h3local 下載量大，使用者同意後才加")
+                   help="drama3、breezetts、music3、yue2、acestep、qwenedit、qwenimage、upscale、h3local、h3motion、h3facerefine、vcswap、loratrain 下載量大，使用者同意後才加")
     p.set_defaults(func=cmd_install)
     sub.add_parser("status").set_defaults(func=cmd_status)
     p = sub.add_parser("sfx", help="找音效")
@@ -12298,6 +12470,397 @@ class QaNeverRunsTemplateCopies(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SMALL_FIXES_PY_A7F9328179
+
+# media-asset-kit/tests/test_stale_outputs.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_stale_outputs.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_stale_outputs.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_STALE_OUTPUTS_PY_F5F468EDB6'
+"""Regression tests for the 2026-12-05 self-check: an older file at the output path never passes for a new one
+(local edit/image, a single designed voice, a single BreezyVoice line, install smoke tests), and install h3local
+does not run its smoke test against a ComfyUI that is still running the previous code."""
+import contextlib
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import breezyvoice_tts as bv  # noqa: E402
+import h3_local  # noqa: E402
+import media_kit as kit  # noqa: E402
+
+
+def quiet(fn, *a, **kw):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        result = fn(*a, **kw)
+    return result, buf.getvalue()
+
+
+def touch(path: Path, text: str = "x") -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+class LocalImageNeverReturnsTheOldFile(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        home = self.home = self.root / "home"
+        for exe in ("mflux-generate-qwen-edit", "mflux-generate-qwen-2.1"):
+            touch(kit.venv_bin(home / "mflux" / "venv", exe))
+        (kit.qwen_model_dir(home) / "transformer").mkdir(parents=True)
+        (kit.qwen_image_dir(home) / "transformer").mkdir(parents=True)
+        self.src = touch(self.root / "in.png")
+        self.dst = touch(self.root / "out" / "pic.png", "old")
+        self.rc = 0
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def mflux(self, cmd, **kw):
+        """Like mflux: never overwrites, writes <name>_1 beside an existing file."""
+        out = Path(cmd[cmd.index("--output") + 1])
+        if self.rc == 0:
+            while out.exists():
+                out = out.with_name(f"{out.stem}_1{out.suffix}")
+            out.write_text("new", encoding="utf-8")
+        return subprocess.CompletedProcess(cmd, self.rc, "", "")
+
+    def run_it(self, which):
+        with mock.patch.object(kit, "apple_silicon", lambda: True), mock.patch.object(kit, "ace_health", lambda: None), \
+                mock.patch.object(kit.subprocess, "run", self.mflux):
+            if which == "edit":
+                return quiet(kit.edit, self.home, images=[str(self.src)], prompt="p", out=str(self.dst),
+                             width=512, height=512)
+            return quiet(kit.image, self.home, prompt="p", out=str(self.dst))
+
+    def test_success_puts_the_new_picture_at_out_and_keeps_the_old(self):
+        for which in ("edit", "image"):
+            self.dst.write_text("old", encoding="utf-8")
+            code, _ = self.run_it(which)
+            self.assertEqual(code, 0)
+            self.assertEqual(self.dst.read_text(encoding="utf-8"), "new")
+            self.assertIn("old", [p.read_text(encoding="utf-8") for p in (self.dst.parent / "_prev").iterdir()])
+            self.assertEqual(sorted(p.name for p in self.dst.parent.iterdir()), ["_prev", "pic.png"])
+
+    def test_failure_leaves_the_old_picture_and_reports_failure(self):
+        self.rc = 1
+        for which in ("edit", "image"):
+            code, text = self.run_it(which)
+            self.assertEqual(code, 1)
+            self.assertIn("STOP", text)
+            self.assertEqual(self.dst.read_text(encoding="utf-8"), "old")
+
+    def test_a_half_written_picture_is_not_left_for_globs_to_find(self):
+        def broken(cmd, **kw):
+            Path(cmd[cmd.index("--output") + 1]).write_text("half", encoding="utf-8")
+            return subprocess.CompletedProcess(cmd, 1, "", "")
+
+        def killed(cmd, **kw):
+            Path(cmd[cmd.index("--output") + 1]).write_text("half", encoding="utf-8")
+            raise KeyboardInterrupt
+
+        for runner in (broken, killed):
+            self.mflux = runner
+            for which in ("edit", "image"):
+                with contextlib.suppress(KeyboardInterrupt):
+                    self.run_it(which)
+                self.assertEqual([p.name for p in self.dst.parent.rglob("*")], ["pic.png"])
+
+    def test_two_moves_never_collide(self):
+        for n in range(3):
+            self.dst.write_text(str(n), encoding="utf-8")
+            quiet(kit.keep_previous, self.dst)
+        self.assertEqual(sorted(p.read_text(encoding="utf-8") for p in (self.dst.parent / "_prev").iterdir()),
+                         ["0", "1", "2"])
+
+
+class SingleDesignedVoice(unittest.TestCase):
+    def run_design(self, out: Path, rc: int = 0, film: str | None = None):
+        home = out.parent / "home"
+        touch(kit.venv_python(home / "mlx-audio" / "venv"))
+        touch(home / "breeze-tts2" / "model" / "config.json")
+
+        def runner(cmd, **kw):   # like breeze_tts.py: an existing take is skipped
+            spec_path = Path(cmd[cmd.index("--jobs") + 1])
+            spec = json.loads(spec_path.read_text(encoding="utf-8"))
+            lines = []
+            for job in spec["jobs"]:
+                dest = (spec_path.parent / spec["out_dir"]) / f"{job['name']}.wav"
+                skipped = dest.exists()
+                if not skipped and rc == 0:
+                    touch(dest, "new")
+                lines.append("TAKE " + json.dumps({"name": job["name"], "ok": rc == 0, "skipped": skipped,
+                                                   "file": str(dest), "seconds": 1, "audio_seconds": 1, "error": "boom"}))
+            return subprocess.CompletedProcess(cmd, rc, "\n".join(lines), "")
+
+        with mock.patch.object(kit, "apple_silicon", lambda: True), mock.patch.object(kit, "ace_health", lambda: None), \
+                mock.patch.object(kit.subprocess, "run", runner):
+            if film:
+                return quiet(kit.voice_design, home, film=film)
+            return quiet(kit.voice_design, home, description="A young woman, warm voice.", text="hi", out=str(out))
+
+    def test_existing_clip_is_replaced_not_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = touch(Path(tmp) / "ref_a.wav", "old")
+            code, text = self.run_design(out)
+            self.assertEqual(code, 0, text)
+            self.assertEqual(out.read_text(encoding="utf-8"), "new")
+            self.assertNotIn("已存在", text)
+            self.assertIn(str(out.resolve()), text)
+
+    def test_non_wav_out_is_refused_and_a_same_named_wav_stays(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            other = touch(Path(tmp) / "n.wav", "someone else's")
+            code, text = self.run_design(Path(tmp) / "n.mp3")
+            self.assertEqual(code, 2, text)
+            self.assertEqual(other.read_text(encoding="utf-8"), "someone else's")
+            self.assertFalse((Path(tmp) / "_prev").exists())
+
+    def test_film_mode_keeps_existing_reference_voices_without_any_record(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "film.json").write_text(json.dumps({"chars": {"a": {
+                "voice_design": "A young woman, warm voice.", "voice_sample": "新的樣本句"}}}), encoding="utf-8")
+            picked = touch(folder / "out" / "voice" / "ref_a.wav", "picked by the user")
+            code, text = self.run_design(folder / "unused.wav", film=str(folder))
+            self.assertEqual(code, 0, text)
+            self.assertEqual(picked.read_text(encoding="utf-8"), "picked by the user")
+            self.assertFalse((picked.parent / "_prev").exists())
+
+    def test_failure_keeps_the_old_clip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = touch(Path(tmp) / "ref_a.wav", "old")
+            code, _ = self.run_design(out, rc=1)
+            self.assertEqual(code, 1)
+            self.assertEqual(out.read_text(encoding="utf-8"), "old")
+
+
+class BreezyVoiceExistingTake(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name).resolve()
+        self.ref = touch(self.root / "ref.wav", "voice A")
+        self.fail = False
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_main(self, argv: list[str]):
+        def infer(*a):
+            if self.fail:
+                raise RuntimeError("synthesis died")
+            return {"tts_speech": types.SimpleNamespace(shape=(1, 22050))}
+
+        fake_voice = types.SimpleNamespace(
+            frontend=types.SimpleNamespace(text_normalize_new=lambda t, split=False: t),
+            inference_zero_shot_no_normalize=infer)
+        modules = {
+            "torch": types.SimpleNamespace(set_num_threads=lambda n: None, get_num_threads=lambda: 1,
+                                           manual_seed=lambda n: None,
+                                           cuda=types.SimpleNamespace(is_available=lambda: False)),
+            "torchaudio": types.SimpleNamespace(set_audio_backend=None),
+            "g2pw": types.SimpleNamespace(G2PWConverter=lambda: types.SimpleNamespace()),
+            "single_inference": types.SimpleNamespace(CustomCosyVoice=lambda m: fake_voice,
+                                                      get_bopomofo_rare=lambda t, g: t),
+        }
+        (self.root / "home" / "code").mkdir(parents=True, exist_ok=True)
+        (self.root / "home" / "model").mkdir(parents=True, exist_ok=True)
+        cwd = os.getcwd()
+        try:
+            with mock.patch.dict(sys.modules, modules), mock.patch.object(bv, "load_wav_16k", lambda p: None), \
+                    mock.patch.object(bv, "save_wav", lambda p, t: p.write_text("new", encoding="utf-8")), \
+                    mock.patch.object(sys, "argv", ["bv", "--home", str(self.root / "home"), *argv]):
+                return quiet(bv.main)
+        finally:
+            os.chdir(cwd)
+
+    def single(self, text: str, out: str = "line.wav"):
+        return self.run_main(["--text", text, "--ref-audio", str(self.ref), "--ref-text", "r",
+                              "--out", str(self.root / out)])
+
+    def batch(self, text: str, folder: str = "film", ref_text: str = "r"):
+        base = self.root / folder
+        base.mkdir(exist_ok=True)
+        if not (base / "ref.wav").exists():
+            (base / "ref.wav").write_text("voice A", encoding="utf-8")
+        spec = base / "jobs.json"
+        spec.write_text(json.dumps({"out_dir": "bv", "jobs": [
+            {"name": "a", "text": text, "ref_audio": "ref.wav", "ref_text": ref_text}]}), encoding="utf-8")
+        return self.run_main(["--jobs", str(spec)])[1]
+
+    def read(self, rel: str) -> str:
+        return (self.root / rel).read_text(encoding="utf-8")
+
+    def test_unknown_old_file_is_not_returned_as_the_new_line(self):
+        touch(self.root / "line.wav", "old")
+        code, text = self.single("第一句")
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.read("line.wav"), "new")
+        self.assertEqual([p.read_text(encoding="utf-8") for p in (self.root / "_prev").iterdir()], ["old"])
+
+    def test_same_words_are_kept_and_changed_words_are_redone(self):
+        self.single("第一句")
+        self.assertIn("[skip]", self.single("第一句")[1])
+        changed = self.single("第二句")[1]
+        self.assertNotIn("[skip]", changed)
+        self.assertIn("[ok]", changed)
+
+    def test_non_wav_out_is_refused_before_anything_moves(self):
+        touch(self.root / "n.wav", "unrelated")
+        touch(self.root / "n.mp3", "old mp3")
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:
+            self.single("句", "n.mp3")
+        self.assertEqual(stop.exception.code, 2)
+        self.assertEqual((self.read("n.wav"), self.read("n.mp3")), ("unrelated", "old mp3"))
+        self.assertFalse((self.root / "_prev").exists())
+        code, text = quiet(kit.tts, self.root / "nohome", text="句", ref_audio=str(self.ref), ref_text="r",
+                           out=str(self.root / "n.mp3"))
+        self.assertEqual(code, 2, text)
+
+    def test_a_failed_redo_leaves_the_file_at_out(self):
+        touch(self.root / "line.wav", "old")
+        self.fail = True
+        with self.assertRaises(RuntimeError):
+            self.single("第一句")
+        self.assertEqual(self.read("line.wav"), "old")
+        self.assertEqual(sorted(p.name for p in self.root.iterdir()), ["home", "line.wav", "ref.wav"])
+
+    def test_new_reference_content_under_the_same_path_is_redone(self):
+        self.single("第一句")
+        self.ref.write_text("voice B", encoding="utf-8")
+        self.assertNotIn("[skip]", self.single("第一句")[1])
+        self.batch("一")
+        (self.root / "film" / "ref.wav").write_text("voice B", encoding="utf-8")
+        self.assertIn("[old]", self.batch("一"))
+
+    def test_a_file_someone_else_wrote_is_not_this_runs_take(self):
+        self.single("第一句")
+        (self.root / "line.wav").write_text("overwritten", encoding="utf-8")
+        self.assertNotIn("[skip]", self.single("第一句")[1])
+        self.assertEqual(self.read("line.wav"), "new")
+
+    def test_batch_keeps_a_replaced_take_even_when_the_words_changed(self):
+        self.batch("一")
+        (self.root / "film" / "bv" / "a.wav").write_text("picked by the user", encoding="utf-8")
+        self.assertNotIn("注意", self.batch("一"))
+        changed = self.batch("二")
+        self.assertIn("注意", changed)
+        self.assertIn("[skip]", changed)
+        self.assertEqual(self.read("film/bv/a.wav"), "picked by the user")
+        self.assertFalse((self.root / "film" / "bv" / "_prev").exists())
+
+    def test_batch_redoes_its_own_take_when_the_words_change(self):
+        self.batch("一")
+        self.assertIn("[skip]", self.batch("一"))
+        self.assertIn("[old]", self.batch("二"))
+
+    def test_renaming_the_film_folder_redoes_nothing(self):
+        self.batch("一")
+        os.rename(self.root / "film", self.root / "片 改名")
+        again = self.batch("一", folder="片 改名")
+        self.assertIn("[skip]", again)
+        self.assertNotIn("[old]", again)
+
+    def test_batch_keeps_takes_with_no_record(self):
+        touch(self.root / "film" / "bv" / "a.wav", "made upstream or by hand")
+        self.assertIn("[skip]", self.batch("一"))
+        self.assertEqual(self.read("film/bv/a.wav"), "made upstream or by hand")
+        self.assertFalse((self.root / "film" / "bv" / "_prev").exists())
+
+    def test_batch_keeps_takes_with_only_old_format_records(self):
+        old = {"name": "a", "seed": 1, "file": "/gone/bv/a.wav", "text": "一"}
+        for extra in ({}, {"ref_audio": "/gone/ref.wav", "ref_text": "r"}):
+            touch(self.root / "film" / "bv" / "a.wav", "long film take")
+            touch(self.root / "film" / "bv" / "breezyvoice_log.jsonl",
+                  json.dumps({**old, **extra}, ensure_ascii=False) + "\n")
+            same, changed = self.batch("一"), self.batch("改過的詞")
+            self.assertIn("[skip]", same)
+            self.assertNotIn("注意", same)
+            self.assertIn("[skip]", changed)
+            self.assertIn("注意", changed)
+            self.assertEqual(self.read("film/bv/a.wav"), "long film take")
+            self.assertFalse((self.root / "film" / "bv" / "_prev").exists())
+
+    def test_half_a_character_at_the_end_of_the_log(self):
+        self.batch("一")
+        log = self.root / "film" / "bv" / "breezyvoice_log.jsonl"
+        with open(log, "ab") as f:
+            f.write('{"name": "b", "text": "中'.encode("utf-8")[:-1])
+        self.assertIn("[skip]", self.batch("一"))
+        self.assertIn("[old]", self.batch("二"))
+        self.assertIn("[skip]", self.batch("二"))   # the record appended after the broken line is readable
+
+
+class SmokeTestsComeFromThisInstall(unittest.TestCase):
+    def check(self, installer, runner_name, rel):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            sample = touch(home / rel, "old")
+            component = "breezetts" if rel.startswith("breeze-tts2") else "breezyvoice"
+            kit.save_state(home, component, {"smoke": str(sample)})
+            seen = []
+
+            def fake(*a, **kw):   # a runner that does nothing but "succeed", as a skip does
+                seen.append(sample.exists())
+                return 0
+
+            with mock.patch.object(kit, "step", lambda *a, **k: None), mock.patch.object(kit, runner_name, fake), \
+                    mock.patch.object(kit, "hf_repo_gb", lambda r: 0.0), mock.patch.object(kit, "run", lambda *a, **k: "v"), \
+                    mock.patch.object(kit, "unified_memory_gb", lambda: 64.0), \
+                    mock.patch.object(kit, "git_head", lambda p: "abc"), \
+                    mock.patch.object(kit, "write_text_stub", lambda p: p), \
+                    mock.patch.object(kit.shutil, "which", lambda n: "/usr/bin/" + n):
+                with self.assertRaises(SystemExit):
+                    quiet(installer, home, False)
+            self.assertEqual(seen, [False])
+            # the smoke test failed, so the component no longer counts as installed
+            self.assertNotIn("smoke", kit.load_state(home)[component])
+
+    def test_breeze_tts(self):
+        self.check(kit.install_breezetts, "voice_design", "breeze-tts2/smoke/smoke.wav")
+
+    def test_breezyvoice(self):
+        self.check(kit.install_breezyvoice, "tts", "breezyvoice/smoke/smoke.wav")
+
+
+class H3InstallWithRunningServer(unittest.TestCase):
+    def test_stops_before_touching_anything(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(h3_local, "server_up", lambda: True), \
+                mock.patch.object(kit, "unified_memory_gb", lambda: 64.0), \
+                mock.patch.object(kit, "hf_files_gb", lambda *a: 0.0), \
+                mock.patch.object(kit, "step", lambda *a, **k: calls.append(a)), \
+                mock.patch.object(kit.shutil, "which", lambda n: "/usr/bin/" + n):
+            with self.assertRaises(SystemExit) as stop:
+                quiet(kit.install_h3local, Path(tmp), False)
+            self.assertIn("8189", str(stop.exception))
+        self.assertEqual(calls, [])
+
+
+class StatusShowsTheUpstreamCopyOnDisk(unittest.TestCase):
+    def test_a_later_pull_is_not_hidden_by_the_old_record(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / "h3" / "upstream").mkdir(parents=True)
+            kit.save_state(home, "h3local", {"upstream": "old1111"})
+            with mock.patch.object(kit, "git_head", lambda p: "new2222"), \
+                    mock.patch.object(kit, "blender_version", lambda: None):
+                status = kit.component_status(home)
+            self.assertEqual(status["h3local"]["upstream"], "new2222")
+            self.assertEqual(status["vcswap"]["upstream"], "new2222")
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_STALE_OUTPUTS_PY_F5F468EDB6
 
 test -f "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md" && echo "media-asset-kit installed for Codex, Claude, and AntiGravity"
 ````

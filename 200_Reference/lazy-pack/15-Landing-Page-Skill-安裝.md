@@ -174,7 +174,8 @@ Cross-agent landing page skill adapted from "引導式 Landing Page 生成 by �
 
 - Runs a structured interview for course, event, service, product, or signup landing pages.
 - Converts complete existing landing page copy into CMS-ready HTML while preserving the original copy.
-- Generates `generated-pages/<slug>/index.html`.
+- Generates `index.html` in the page output folder (`100_Todo/projects/<slug>/` when the project has `100_Todo/`, otherwise `generated-pages/<slug>/`).
+- Checks guided-mode output with `scripts/check_page.py` before delivery.
 - Saves `answers.json` for future rewrites or restyling.
 - Saves `design-system.md` documenting the chosen visual direction.
 - Supports optional countdown sections.
@@ -184,13 +185,13 @@ Cross-agent landing page skill adapted from "引導式 Landing Page 生成 by �
 
 ### Guided Generation Mode
 
-Use this when the user has only a rough offer, product, course, event, or signup goal. Codex asks structured questions, proposes a visual direction, and generates a complete single-page HTML landing page.
+Use this when the user has only a rough offer, product, course, event, or signup goal. The Agent asks structured questions, proposes a visual direction, and generates a complete single-page HTML landing page.
 
 ### CMS HTML Layout Mode
 
-Use this when the user already has full landing page copy and wants HTML for a CMS or HTML preview workflow. Codex preserves the supplied copy, maps image placeholders, chooses section layout patterns, and outputs embedded-style or inline-style HTML in parts.
+Use this when the user already has full landing page copy and wants HTML for a CMS or HTML preview workflow. The Agent preserves the supplied copy, maps image placeholders, chooses section layout patterns, and outputs embedded-style or inline-style HTML in parts.
 
-## Codex Usage
+## Usage
 
 Ask naturally, for example:
 
@@ -215,18 +216,23 @@ landing-page/
 │   ├── cms-html-mode.md
 │   ├── uupm-integration.md
 │   └── fallback-design-rules.md
-└── templates/
-    ├── base.html
-    └── countdown.js
+├── templates/
+│   ├── base.html
+│   └── countdown.js
+├── scripts/
+│   └── check_page.py
+└── tests/
+    └── test_check_page.py
 ```
 
 ## Installation
 
-Copy this folder to the Codex global skills folder:
+Install into the shared skills folder `{{SYNC_ROOT}}/skills/landing-page/` by running the "內建 Skill 完整安裝內容" block in `{{SETUP_REPO}}/200_Reference/lazy-pack/15-Landing-Page-Skill-安裝.md`.
+
+Tests:
 
 ```bash
-mkdir -p "{{SYNC_ROOT}}/skills/landing-page"
-Use `{{SETUP_REPO}}/200_Reference/lazy-pack/15-Landing-Page-Skill-安裝.md` and run the "內建 Skill 完整安裝內容" block to create `{{SYNC_ROOT}}/skills/landing-page/`.
+python3 -B -m unittest discover -s tests
 ```
 
 若 skill metadata 沒有立即刷新，分別開啟新的 Codex、Claude、AntiGravity session；確認三個原生入口都解析到共享 package 後再判斷安裝失敗。
@@ -243,7 +249,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/landing-page/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/landing-page/SKILL.md" <<'AGENT_LAZYPACK_LANDING_PAGE_SKILL_MD_0E95F5A366'
 ---
 name: landing-page
-description: "建立、改寫或轉換 landing page、銷售頁、報名頁、課程頁、活動頁、產品頁時使用。觸發：$landing-page。"
+description: "觸發：$landing-page、銷售頁、報名頁、課程頁、活動頁、產品頁；建立、改寫或把文案轉成 landing page 時使用。"
 metadata:
   short-description: Landing page generator and CMS HTML layout
 ---
@@ -268,17 +274,18 @@ Explicit invocation uses the installed name `$landing-page`. Do not use an unins
 5. If the user is stuck, offer 3 draft options based only on the answers already collected.
 6. Do not install optional design tools automatically. If a tool such as UUPM is unavailable, continue with fallback design rules.
 7. Do not auto-deploy, wire payments, collect secrets, or create production forms. CTA links are plain links unless the user provides a safe target URL.
-8. When output files are written, keep them under `generated-pages/<slug>/` in the active project unless the user chooses another folder.
+8. When output files are written, keep them in one folder per page. If the active project already has `100_Todo/`, use `100_Todo/projects/<slug>/` (global output-location rule); otherwise use `generated-pages/<slug>/`. The user may choose another folder. Never leave the deliverable only in an Agent scratch directory. Below, `<out>` means that folder.
 9. After generating HTML for a local app or page, use available browser verification when practical, or report the exact file path for preview.
 
 ## Source Files
 
-- `references/question-bank.md`: the guided 17-question interview and examples.
+- `references/question-bank.md`: the guided staged interview (A positioning, B content, C countdown and CTA) and examples.
 - `references/cms-html-mode.md`: existing-copy to CMS-ready HTML workflow, including copy-preservation, image placeholders, layout patterns, and inline-style constraints.
 - `references/fallback-design-rules.md`: design rules to use when no external design system is available.
-- `references/uupm-integration.md`: optional UUPM-compatible workflow. Treat this as optional and Codex-adapted.
+- `references/uupm-integration.md`: optional UUPM-compatible workflow. Treat this as optional; it applies to Codex, Claude, and AntiGravity alike.
 - `templates/base.html`: single-page landing page skeleton.
-- `templates/countdown.js`: countdown behavior for countdown-enabled pages.
+- `templates/countdown.js`: countdown behavior for countdown-enabled pages. In `ended-state` it also greys out the CTA links (`cta-primary`, `nav-cta`, `cta-compact`), so keep those class names on signup buttons.
+- `scripts/check_page.py`: required delivery check for guided mode (see step 6).
 
 ## Workflow
 
@@ -292,7 +299,7 @@ Use guided generation mode by default when the user has only a rough idea, offer
 
 Use fast mode when the user says they will paste everything at once. In fast mode, classify the pasted content into the same answer structure and ask only for missing critical fields.
 
-Use restyle mode when the user asks to revise an existing generated page. First look for `generated-pages/<slug>/answers.json`; if it exists, reuse it and ask only what should change.
+Use restyle mode when the user asks to revise an existing generated page. First look for `<out>/answers.json` (check both `100_Todo/projects/<slug>/` and `generated-pages/<slug>/`); if it exists, reuse it and ask only what should change.
 
 Use CMS HTML layout mode when any of these are true:
 
@@ -411,7 +418,7 @@ For CMS HTML layout mode:
 For guided generation mode, create:
 
 ```text
-generated-pages/<slug>/
+<out>/
 ├── index.html
 ├── answers.json
 └── design-system.md
@@ -422,7 +429,7 @@ generated-pages/<slug>/
 For CMS HTML layout mode, default to conversational part-by-part HTML output. If the user asks for files, create:
 
 ```text
-generated-pages/<slug>/
+<out>/
 ├── cms-html/
 │   ├── part-01.html
 │   ├── part-02.html
@@ -437,9 +444,18 @@ generated-pages/<slug>/
 Before final response:
 
 - Confirm `SKILL.md` support files were available if the skill package is being maintained.
-- Confirm generated `index.html` exists.
-- In CMS HTML layout mode, confirm each generated part preserves the source copy for that part and follows the selected CMS output mode.
-- If a browser tool is available and the output is local, preview the page and check for blank rendering, obvious overlap, broken anchors, and mobile width issues.
+- In guided mode, run the delivery check from this skill folder and fix every `ERROR` before reporting the page as done (exit 0 pass, 1 errors, 2 layout not verified). Because the commands run from the skill folder, replace `<out>` with the absolute path of the output folder; a project-relative path is not found from there.
+
+Guided mode (checks unfilled placeholders, required files and sections, anchors, images, countdown settings; `--render` opens the page at desktop and mobile width, measures overflow and headings, and saves screenshots):
+
+```bash
+python-tools-python -B scripts/check_page.py "<out>" --render --shots "<out>/preview"
+```
+
+CMS HTML layout mode has no script gate yet: confirm each generated part preserves the source copy for that part and follows the selected CMS output mode, using the self-check list in `references/cms-html-mode.md`, and report that this was checked by reading, not by script.
+
+- Open the screenshots and look at them yourself; the script cannot judge overlap, contrast, or taste. A font `WARN` means the capture may use a substitute font: check `{{SYNC_ROOT}}/knowledge/文件轉圖字型.md` before judging the typography.
+- Agent adapters: Codex, Claude, and AntiGravity all run the same guided-mode script. If `python-tools-python` is not on `PATH`, source `~/.config/agent-tools/python-tools.env` first. If it still cannot open a browser, run without `--render`, preview with the active Agent's browser tool, and report the layout as not script-verified.
 - Report exact output paths and any verification not performed.
 
 ## Out Of Scope
@@ -679,9 +695,9 @@ AGENT_LAZYPACK_LANDING_PAGE_REFERENCES_CMS_HTML_MODE_MD_324B53764B
 # landing-page/references/fallback-design-rules.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/landing-page/references/fallback-design-rules.md")"
 cat > "{{SYNC_ROOT}}/skills/landing-page/references/fallback-design-rules.md" <<'AGENT_LAZYPACK_LANDING_PAGE_REFERENCES_FALLBACK_DESIGN_RULES_MD_E13A009BBA'
-# Fallback Design Rules — Codex fallback design mode
+# Fallback Design Rules — shared fallback design mode
 
-UUPM 未安裝或失敗時，Codex 直接依使用者答案產生視覺方向。沒有產業資料庫、沒有 anti-pattern 清單，但遵守以下三條鐵律不會難看。
+UUPM 未安裝或失敗時，Agent（Codex、Claude、AntiGravity 相同）直接依使用者答案產生視覺方向。沒有產業資料庫、沒有 anti-pattern 清單，但遵守以下三條鐵律不會難看。
 
 ---
 
@@ -1164,8 +1180,8 @@ After the positioning questions, check only non-destructive signals:
 ```bash
 if command -v uipro >/dev/null 2>&1; then
   echo "UUPM_COMMAND_AVAILABLE"
-elif [ -d "$HOME/.codex/skills/ui-ux-pro-max" ]; then
-  echo "UUPM_CODEX_SKILL_AVAILABLE"
+elif [ -d "{{SYNC_ROOT}}/skills/ui-ux-pro-max" ]; then
+  echo "UUPM_SHARED_SKILL_AVAILABLE"
 else
   echo "UUPM_NOT_AVAILABLE"
 fi
@@ -1207,8 +1223,10 @@ Prefer a documented `uipro` command if present. If the only available integratio
 The upstream source-oriented flow expects a design-system Markdown output similar to `design-system/MASTER.md`. In the shared workflow, save or copy the chosen design summary into:
 
 ```text
-generated-pages/<slug>/design-system.md
+<out>/design-system.md
 ```
+
+`<out>` is the output folder defined in `SKILL.md` Operating Rules.
 
 ## 5. Parse Design-System Markdown
 
@@ -1303,6 +1321,630 @@ Use fallback mode when:
 - Browser or shell verification is unavailable.
 AGENT_LAZYPACK_LANDING_PAGE_REFERENCES_UUPM_INTEGRATION_MD_8CE0D8B781
 
+# landing-page/scripts/check_page.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/landing-page/scripts/check_page.py")"
+cat > "{{SYNC_ROOT}}/skills/landing-page/scripts/check_page.py" <<'AGENT_LAZYPACK_LANDING_PAGE_SCRIPTS_CHECK_PAGE_PY_675ED38098'
+#!/usr/bin/env python3
+"""交付前檢查 landing-page 的輸出資料夾；有 ERROR 就以 1 結束。
+
+引導模式：<dir>/index.html、answers.json、design-system.md
+CMS 模式：<dir>/cms-html/part-*.html、source-copy.md、layout-plan.md、design-system.md
+結束代碼：0 通過、1 有錯誤、2 要求 --render 但這台沒辦法開瀏覽器（未驗證）。
+"""
+
+from __future__ import annotations
+
+import argparse
+import html as htmllib
+import json
+import re
+import sys
+import tempfile
+from datetime import datetime
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import unquote
+
+SECTIONS = ["hero", "hook", "about", "learn", "audience", "info", "pricing", "cta-final", "speaker", "faq"]
+SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+PLACEHOLDER = re.compile(r"\{\{[^{}]*\}\}")
+SKIP_PHRASES = ["以下略", "其餘同上", "請自行補上"]
+FRAMEWORKS = re.compile(r"tailwind|bootstrap|bulma", re.I)  # 只比對載入的資源網址
+IMG_COMMENT = re.compile(r"^\s*\[IMG-[A-Za-z0-9-]+\]\s*\|[^|]+\|[^|]+$")
+DEADLINE = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,3})?)?(Z|[+-]\d\d:\d\d)$")  # 瀏覽器讀得懂的寫法
+MEDIA = {"img", "iframe", "video", "audio", "svg", "picture", "canvas", "object", "embed"}
+INLINE = {"a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "del", "dfn", "em", "font", "i", "ins", "kbd", "mark", "q",
+          "rp", "rt", "ruby", "s", "samp", "small", "span", "strong", "sub", "sup", "time", "u", "var", "wbr"}
+CTA_CLASSES = {"cta-primary", "cta-compact", "nav-cta"}
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
+class Page(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.stack: list[tuple[str, str]] = []
+        self.ids: list[str] = []
+        self.links: list[dict] = []
+        self.open_link: dict | None = None
+        self.imgs: list[tuple[dict, bool]] = []
+        self.texts: list[str] = []
+        self.blocks: list[str] = [""]  # 以區塊元素為界的可見文字
+        self.attr_texts: list[tuple[str, str, str]] = []  # (來源, 文字, 前面的圖片註解)
+        self.assets: list[str] = []
+        self.css: list[str] = []
+        self.countdowns: dict[str, dict] = {}
+        self.sections: dict[str, dict] = {}
+        self.scripts: list[str] = []
+        self.styles = 0
+        self.inline_media = False
+        self.last_comment = ""
+
+    def cut(self):
+        if self.blocks[-1]:
+            self.blocks.append("")
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: (v or "") for k, v in attrs}
+        if tag not in INLINE:
+            self.cut()
+        if a.get("id"):
+            self.ids.append(a["id"])
+            if tag == "section":
+                self.sections[a["id"]] = {"body": "", "media": False}
+            if a["id"] in ("countdown-big", "countdown-sticky"):
+                self.countdowns[a["id"]] = a
+        if tag == "a":
+            self.open_link = {"href": a.get("href", ""), "classes": set(a.get("class", "").split()), "text": ""}
+            self.links.append(self.open_link)
+        comment = self.last_comment if IMG_COMMENT.match(self.last_comment) else ""
+        if tag == "img":
+            self.imgs.append((a, bool(comment)))
+        if tag in MEDIA:
+            for _, sid in self.stack:
+                if sid in self.sections:
+                    self.sections[sid]["media"] = True
+        for key in ("alt", "title", "aria-label", "placeholder", "value"):
+            if a.get(key, "").strip() and (key != "value" or (tag == "input" and a.get("type") in ("button", "submit"))):
+                self.attr_texts.append((f"<{tag} {key}>", a[key], comment))
+        if tag == "script" and a.get("src"):
+            self.assets.append(a["src"])
+        if tag == "link" and a.get("href"):
+            self.assets.append(a["href"])
+        if tag == "style":
+            self.styles += 1
+        if a.get("style"):
+            self.css.append(a["style"])
+        if "@media" in a.get("style", ""):
+            self.inline_media = True
+        if tag != "img":
+            self.last_comment = ""
+        if tag not in VOID:
+            self.stack.append((tag, a.get("id", "")))
+
+    def handle_endtag(self, tag):
+        if tag not in INLINE:
+            self.cut()
+        if tag == "a":
+            self.open_link = None
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                del self.stack[i:]
+                return
+
+    def handle_comment(self, data):
+        self.last_comment = data.strip()
+
+    def handle_data(self, data):
+        tags = [t for t, _ in self.stack]
+        if "script" in tags:
+            self.scripts.append(data)
+            return
+        if "style" in tags:
+            self.css.append(data)
+            return
+        if "title" in tags:
+            if data.strip():
+                self.attr_texts.append(("<title>", data, ""))
+            return
+        self.blocks[-1] += data
+        if not data.strip():
+            return
+        self.last_comment = ""
+        self.texts.append(data.strip())
+        if self.open_link is not None:
+            self.open_link["text"] += data.strip()
+        if not ({"h1", "h2", "h3"} & set(tags)):
+            for _, sid in self.stack:
+                if sid in self.sections:
+                    self.sections[sid]["body"] += data.strip()
+
+
+def parse(html: str) -> Page:
+    page = Page()
+    page.feed(html)
+    page.close()
+    return page
+
+
+def squash(text: str) -> str:
+    return re.sub(r"\s+", "", text)
+
+
+def read(path: Path, errors: list[str]) -> str | None:
+    try:
+        return path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        errors.append(f"{path.name} 不是 UTF-8 編碼")
+    except OSError as exc:
+        errors.append(f"讀不到 {path.name}：{exc.strerror}")
+    return None
+
+
+def require_text(root: Path, name: str, errors: list[str]) -> None:
+    if not (root / name).is_file():
+        errors.append(f"缺 {name}")
+        return
+    text = read(root / name, errors)
+    if text is not None and not text.strip():
+        errors.append(f"{name} 內容是空的")
+
+
+def check_common(name: str, html: str, page: Page, base: Path, root: Path, errors: list[str]) -> None:
+    for found in sorted(set(PLACEHOLDER.findall(html))):
+        errors.append(f"{name}: 範本佔位符沒填 {found}")
+    for attrs, _ in page.imgs:
+        src = attrs.get("src", "").strip()
+        if not src:
+            errors.append(f"{name}: <img> 沒有 src")
+        elif re.match(r"^(https?:|//)", src, re.I):
+            if not src.isascii():
+                errors.append(f"{name}: 圖片網址含非 ASCII 字元 {src}")
+        elif not src.lower().startswith("data:"):
+            local = unquote(re.split(r"[?#]", src)[0])
+            target = (base / local).resolve()
+            if Path(local).is_absolute() or re.match(r"^[A-Za-z][\w+.-]*:", local) or not target.is_relative_to(root.resolve()):
+                errors.append(f"{name}: 圖片指到輸出資料夾外面，別人打不開 {src}")
+            elif not target.is_file():
+                errors.append(f"{name}: 找不到本機圖片 {src}")
+        if "alt" not in attrs:
+            errors.append(f"{name}: <img> 沒有 alt（{src}）")
+
+
+def load_answers(root: Path, errors: list[str]) -> dict:
+    path = root / "answers.json"
+    if not path.is_file():
+        errors.append("缺 answers.json")
+        return {}
+    text = read(path, errors)
+    if text is None:
+        return {}
+    try:
+        data = json.loads(text)
+    except ValueError as exc:
+        errors.append(f"answers.json 不是合法 JSON：{exc}")
+        return {}
+    if not isinstance(data, dict):
+        errors.append("answers.json 最外層必須是物件")
+        return {}
+    missing = [k for k in ("product", "content", "countdown", "cta") if not isinstance(data.get(k), dict)]
+    if missing:
+        errors.append(f"answers.json 缺區塊：{', '.join(missing)}")
+        return {}
+    if not isinstance(data["content"].get("hero"), dict):
+        errors.append("answers.json: content.hero 必須是物件")
+        return {}
+    if not isinstance(data["countdown"].get("enabled"), bool):
+        errors.append("answers.json: countdown.enabled 必須是 true 或 false")
+        return {}
+    return data
+
+
+def check_guided(root: Path, errors: list[str], warnings: list[str]) -> None:
+    require_text(root, "design-system.md", errors)
+    answers = load_answers(root, errors)
+    index = root / "index.html"
+    if not index.is_file():
+        errors.append("缺 index.html")
+        return
+    html = read(index, errors)
+    if html is None:
+        return
+    page = parse(html)
+    check_common("index.html", html, page, root, root, errors)
+    if "countdown.js 內容注入這裡" in html:
+        errors.append("index.html: countdown.js 沒有注入（佔位註解還在）")
+    for sid in SECTIONS:
+        if sid not in page.sections:
+            errors.append(f"index.html: 缺必要區塊 #{sid}")
+    for sid, info in page.sections.items():
+        if not info["body"] and not info["media"]:
+            errors.append(f"index.html: 區塊 #{sid} 除了標題沒有內容")
+    for dup in sorted({i for i in page.ids if page.ids.count(i) > 1}):
+        errors.append(f"index.html: id 重複 {dup}")
+    for link in page.links:
+        href = link["href"]
+        if href.startswith("#") and len(href) > 1 and href[1:] not in page.ids:
+            errors.append(f"index.html: 錨點 {href} 沒有對應的 id")
+        if link["classes"] & CTA_CLASSES:
+            if not href.strip():
+                errors.append("index.html: CTA 連結是空的")
+            elif href.strip() == "#":
+                warnings.append("index.html: CTA 連結仍是 #，按了不會去任何地方")
+    if not answers:
+        return
+    slug = str(answers["product"].get("slug", ""))
+    if not SLUG.match(slug):
+        errors.append(f"answers.json: slug 必須是小寫英數與連字號，現在是 {slug!r}")
+    text = squash("".join(page.texts))
+    title, label = answers["content"]["hero"].get("title"), answers["cta"].get("text")
+    for key, value in (("content.hero.title", title), ("cta.text", label)):
+        if not value:
+            errors.append(f"answers.json: {key} 是空的")
+        elif squash(str(value)) not in text:
+            errors.append(f"index.html: 找不到 {key} 的文字「{value}」")
+    href = str(answers["cta"].get("href", ""))
+    if not any("cta-primary" in x["classes"] and x["href"] == href and squash(x["text"]) == squash(str(label))
+               for x in page.links):
+        errors.append(f"index.html: 沒有任何 cta-primary 連結的文字與網址同時符合 answers.json（{label} → {href}）")
+    for link in page.links:
+        if link["classes"] & CTA_CLASSES and link["href"] != href:
+            warnings.append(f"index.html: CTA 網址和 answers.json 不同：{link['href']}")
+    if "testimonials" in page.sections and not answers["content"].get("testimonials"):
+        errors.append("index.html: 有見證區塊，但 answers.json 沒有任何見證")
+    check_countdown(answers["countdown"], page, errors, warnings)
+
+
+def check_countdown(countdown: dict, page: Page, errors: list[str], warnings: list[str]) -> None:
+    if not countdown["enabled"]:
+        if page.countdowns:
+            errors.append(f"index.html: countdown 沒啟用，但頁面還有 {', '.join(page.countdowns)}")
+        return
+    if not page.countdowns:
+        errors.append("index.html: countdown 已啟用，但頁面沒有倒數元件")
+    if not any("getElementById('countdown-big')" in s or 'getElementById("countdown-big")' in s for s in page.scripts):
+        errors.append("index.html: countdown 已啟用，但沒有倒數腳本")
+    deadline = str(countdown.get("deadline", ""))
+    try:
+        if not DEADLINE.match(deadline):
+            raise ValueError
+        parsed = datetime.fromisoformat(deadline.replace("Z", "+00:00"))
+    except ValueError:
+        errors.append(f"answers.json: countdown.deadline 要是含時區的 ISO 8601（YYYY-MM-DDTHH:MM:SS+08:00），現在是 {deadline!r}")
+    else:
+        if parsed.timestamp() <= datetime.now().timestamp():
+            warnings.append(f"倒數截止時間已經過了：{deadline}")
+    on_zero = countdown.get("onZero")
+    if on_zero not in ("hide", "ended-state"):
+        errors.append("answers.json: countdown.onZero 只能是 hide 或 ended-state")
+    for element, attrs in page.countdowns.items():
+        for name, expected in (("data-deadline", deadline), ("data-onzero", on_zero)):
+            if name not in attrs:
+                errors.append(f"index.html: #{element} 缺 {name}")
+            elif attrs[name] != expected:
+                errors.append(f"index.html: #{element} 的 {name} {attrs[name]!r} 和 answers.json 不一致")
+
+
+def inline_markdown(line: str) -> str:
+    kept: list[str] = []
+
+    def keep(match):
+        kept.append(match.group(1))
+        return f"\x00{len(kept) - 1}\x00"
+
+    line = re.sub(r"\\([!-/:-@\[-`{-~])", keep, line.rstrip().removesuffix("\\"))  # 反斜線跳脫先保護
+    line = re.sub(r"!\[[^\]]*\](\([^)]*\)|\[[^\]]*\])", "", line)
+    line = re.sub(r"\[([^\]]*)\](\([^)]*\)|\[[^\]]*\])", r"\1", line)
+    line = re.sub(r"<((?:https?://|mailto:)[^<>\s]+|[^<>\s@]+@[^<>\s]+)>", r"\1", line)
+    line = re.sub(r"</?[A-Za-z][^<>]*>", "", line)
+    line = re.sub(r"(\*\*|__|~~|`)", "", line)
+    line = re.sub(r"(?<![A-Za-z0-9*])\*(?!\s)([^*]+?)\*(?![A-Za-z0-9*])", r"\1", line)
+    line = re.sub(r"(?<!\w)_(?!\s)([^_]+?)_(?!\w)", r"\1", line)
+    line = htmllib.unescape(line)
+    return re.sub("\x00(\\d+)\x00", lambda m: kept[int(m.group(1))], line).strip()
+
+
+def source_units(markdown: str) -> list[tuple[str, str]]:
+    """原文拆成 (文字, 保留清單編號的寫法)。表格一格一個單位。"""
+    rows = re.sub(r"<!--.*?-->", "", markdown, flags=re.S).splitlines()
+    delimiter = re.compile(r"^\s*\|?(\s*:?-+:?\s*\|)+(\s*:?-+:?)?\s*$")
+    table: set[int] = set()
+    for i, row in enumerate(rows):
+        if "|" in row and delimiter.match(row) and i and "|" in rows[i - 1]:
+            table.add(i - 1)
+            j = i + 1
+            while j < len(rows) and "|" in rows[j] and rows[j].strip():
+                table.add(j)
+                j += 1
+    units: list[tuple[str, str]] = []
+    fenced = False
+    for i, raw in enumerate(rows):
+        line = raw.strip()
+        if re.match(r"^(```|~~~)", line):
+            fenced = not fenced
+            continue
+        if fenced:
+            if line:
+                units.append((line, line))
+            continue
+        number = ""
+        while True:  # 引用、清單、標題記號可以層層相疊
+            found = re.match(r"^(>\s*|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+|#{1,6}(\s+|$))", line)
+            if not found or re.match(r"^([-*_])(\s*\1){2,}$", line):
+                break
+            if line[0].isdigit():
+                number = found.group(0)
+            if line[0] == "#":
+                line = re.sub(r"\s+#+$", "", line)
+            line = line[found.end():]
+        if (not line or re.match(r"^([-*_])(\s*\1){2,}$", line) or re.match(r"^(=+|-+)$", line)
+                or delimiter.match(line) and "|" in line or re.match(r"^\[[^\]]+\]:\s*\S+", line)):
+            continue
+        if i in table or line.startswith("|"):
+            cells = re.split(r"(?<!\\)\|", re.sub(r"^\||(?<!\\)\|$", "", line))
+        else:
+            cells = [line]
+        for cell in cells:
+            text = inline_markdown(cell.strip())
+            if text:
+                units.append((text, number + text))
+    return units
+
+
+def match_blocks(blocks: list[str], units: list[tuple[str, str]], allow: set[str]):
+    """每段 HTML 區塊必須由完整的原文行組成（可併行、可把一行拆到相鄰區塊）。
+
+    回傳 (原文沒有或多出次數的文字, 沒用到的原文行索引, 順序是否有變)。
+    """
+    lines = [tuple({squash(u), squash(marked)}) for u, marked in units]
+    used = [False] * len(lines)
+    extra: list[str] = []
+    reordered: list[int] = []
+    i, expected = 0, 0
+
+    def attempt(i: int, j: int):
+        left, right, b, n = "", "", i, j
+        while not (left and left == right):
+            if len(left) <= len(right):
+                if b >= len(blocks):
+                    return None
+                left += blocks[b]
+                b += 1
+            else:
+                if n >= len(lines) or used[n]:
+                    return None
+                options = [v for v in lines[n] if left.startswith(right + v) or (right + v).startswith(left)]
+                if not options:
+                    return None
+                right += max(options, key=len)
+                n += 1
+            if not (left.startswith(right) or right.startswith(left)):
+                return None
+        return b, n
+
+    while i < len(blocks):
+        order = sorted(range(len(lines)), key=lambda j: (j < expected, j))
+        for j in order:
+            if used[j]:
+                continue
+            found = attempt(i, j)
+            if found:
+                end, stop = found
+                for k in range(j, stop):
+                    used[k] = True
+                if j < expected:
+                    reordered.append(j)
+                i, expected = end, stop
+                break
+        else:
+            if blocks[i] not in allow:
+                extra.append(blocks[i])
+            i += 1
+    return extra, [k for k, done in enumerate(used) if not done], reordered
+
+
+def css_strings(css: str) -> list[str]:
+    found = []
+    for value in re.findall(r"(?<![\w-])content\s*:\s*((?:\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|[^;}\"'])+)", css):
+        for double, single in re.findall(r"\"((?:\\.|[^\"\\])*)\"|'((?:\\.|[^'\\])*)'", value):
+            text = re.sub(r"\\([0-9a-fA-F]{1,6})\s?", lambda m: chr(min(int(m.group(1), 16), 0x10FFFF)), double or single)
+            if any(c.isalnum() for c in text):
+                found.append(re.sub(r"\\(.)", r"\1", text))
+    return found
+
+
+def check_cms(root: Path, args, errors: list[str], warnings: list[str]) -> None:
+    for name in ("source-copy.md", "layout-plan.md", "design-system.md"):
+        require_text(root, name, errors)
+    parts = sorted((root / "cms-html").glob("part-*.html"),
+                   key=lambda p: [int(n) for n in re.findall(r"\d+", p.stem)])
+    if not parts:
+        errors.append("cms-html/ 沒有任何 part-*.html")
+        return
+    source = (read(root / "source-copy.md", errors) or "") if (root / "source-copy.md").is_file() else ""
+    units = source_units(source)
+    allow = {squash(a) for a in args.allow}
+    whole = allow | {squash(v) for unit in units for v in unit}
+    blocks: list[str] = []
+    styles = 0
+    for part in parts:
+        html = read(part, errors)
+        if html is None:
+            continue
+        page = parse(html)
+        check_common(part.name, html, page, part.parent, root, errors)
+        styles += page.styles
+        own = [squash(b) for b in page.blocks if squash(b)]
+        blocks.extend(own)
+        if not own and not page.imgs:
+            errors.append(f"{part.name}: 沒有任何文案或圖片，是空的")
+        css = "\n".join(page.css)
+        assets = page.assets + re.findall(r"@import\s+(?:url\()?\s*[\"']?([^\"')\s;]+)", css)
+        if any(FRAMEWORKS.search(url) for url in assets):
+            errors.append(f"{part.name}: CMS 模式不可以用 CSS framework")
+        if "```" in html:
+            errors.append(f"{part.name}: HTML 裡有 Markdown code fence")
+        for phrase in SKIP_PHRASES:
+            if phrase in html and phrase not in source:
+                errors.append(f"{part.name}: 出現省略字樣「{phrase}」")
+        for attrs, commented in page.imgs:
+            if not commented:
+                errors.append(f"{part.name}: 圖片前缺 <!-- [IMG-Name] | ratio | role --> 註解（{attrs.get('src', '')}）")
+        hidden = page.attr_texts + [("CSS content", s, "") for s in css_strings(css)]
+        for where, value, comment in hidden:
+            ok = set(whole)
+            if comment:  # alt 可以照圖片註解寫：名稱、角色，或「<名稱> visual」
+                name, _, role = [c.strip() for c in comment.split("|", 2)]
+                short = name.strip("[]").removeprefix("IMG-")
+                ok |= {squash(x) for x in (role, name, name.strip("[]"), f"{short} visual")}
+            if squash(value) and squash(value) not in ok:
+                errors.append(f"{part.name}: {where} 有原文沒有的文字：「{value.strip()[:60]}」")
+        if args.cms_mode == "inline" and (page.styles or page.inline_media):
+            errors.append(f"{part.name}: inline 模式不可以有 <style> 或 @media")
+    if args.cms_mode == "embedded" and not styles:
+        errors.append("embedded 模式找不到任何 <style>")
+    if not units:
+        errors.append("source-copy.md 沒有可比對的文案")
+        return
+    extra, unused, reordered = match_blocks(blocks, units, allow)
+    for block in extra:
+        errors.append(f"HTML 有原文沒有的文字，或出現次數比原文多：「{block[:60]}」（使用者確認要加的用 --allow）")
+    if args.partial:
+        warnings.append("--partial：只查了多寫的文字，沒有查原文是否全部放進來")
+        return
+    for k in unused:
+        errors.append(f"原文遺漏或被改寫：「{units[k][0][:60]}」")
+    for k in reordered:
+        warnings.append(f"順序和原文不同（要使用者同意）：「{units[k][0][:40]}」")
+
+
+MEASURE = """() => {
+  const vw = document.documentElement.clientWidth, bad = [];
+  const scroller = el => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    if (['auto','scroll'].includes(getComputedStyle(p).overflowX)) return true; } return false; };
+  for (const el of document.body.querySelectorAll('*')) {
+    if (['SCRIPT','STYLE'].includes(el.tagName)) continue;
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    if (!r.width || cs.visibility === 'hidden') continue;
+    const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+    const range = document.createRange(); range.selectNodeContents(el);
+    const right = own ? Math.max(r.right, range.getBoundingClientRect().right) : r.right;
+    const clipped = own && ['hidden','clip'].includes(cs.overflowX) && el.scrollWidth > el.clientWidth + 1;
+    if (((right > vw + 1 || r.left < -1) && !scroller(el)) || clipped)
+      bad.push(el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + '「' + el.textContent.trim().slice(0, 24) + '」');
+  }
+  const size = s => { const e = document.querySelector(s); return e ? parseFloat(getComputedStyle(e).fontSize) : 0; };
+  const family = getComputedStyle(document.body).fontFamily.split(',')[0].trim();
+  return { bad: bad.slice(0, 8), overflow: document.documentElement.scrollWidth - vw,
+    h1: size('h1'), body: size('body'), text: document.body.innerText.trim().length,
+    broken: [...document.images].filter(i => !i.naturalWidth).map(i => i.getAttribute('src')),
+    family, fontOk: document.fonts.check('16px ' + family, '測A') &&
+      [...document.fonts].some(f => f.family.replace(/"/g, '') === family.replace(/"/g, '') && f.status === 'loaded') };
+}"""
+
+
+def render(files: list[Path], shots: Path, errors: list[str], warnings: list[str]) -> bool:
+    """用本機瀏覽器開頁面、量版面並截圖。回傳 False 代表沒辦法驗證。"""
+    try:
+        from playwright.sync_api import Error, sync_playwright
+    except ImportError:
+        print("UNVERIFIED 沒有 Python playwright；改用 python-tools-python 執行本腳本")
+        return False
+    try:
+        shots.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        print(f"UNVERIFIED --shots 不能當資料夾：{shots}（{exc.strerror}）")
+        return False
+    with sync_playwright() as p:
+        try:
+            try:
+                browser = p.chromium.launch(channel="chrome")
+            except Error:
+                browser = p.chromium.launch()
+        except Error as exc:
+            print(f"UNVERIFIED 開不了瀏覽器：{str(exc).splitlines()[0]}")
+            return False
+        for path in files:
+            for label, width, height in (("desktop", 1280, 800), ("mobile", 375, 812)):
+                tab = browser.new_page(viewport={"width": width, "height": height})
+                try:
+                    crashes: list[str] = []
+                    tab.on("pageerror", lambda e: crashes.append(str(e)))
+                    tab.goto(path.resolve().as_uri(), wait_until="load", timeout=30000)
+                    try:
+                        tab.wait_for_load_state("networkidle", timeout=10000)
+                    except Error:
+                        warnings.append(f"{path.name} {label}: 網路資源 10 秒內沒有載完")
+                    tab.evaluate("document.fonts.ready.then(() => true)")
+                    m = tab.evaluate(MEASURE)
+                    shot = shots / f"{path.stem}-{label}.png"
+                    tab.screenshot(path=str(shot), full_page=True)
+                    print(f"SHOT {shot}")
+                except (Error, OSError) as exc:
+                    errors.append(f"{path.name} {label}: 開頁失敗 {str(exc).splitlines()[0]}")
+                    continue
+                finally:
+                    tab.close()
+                where = f"{path.name} {label}({width}px)"
+                errors.extend(f"{where}: 頁面腳本錯誤 {c}" for c in crashes)
+                if not m["text"]:
+                    errors.append(f"{where}: 畫面是空的")
+                if m["overflow"] > 1 or m["bad"]:
+                    errors.append(f"{where}: 內容超出畫面 {m['overflow']}px {' '.join(m['bad'])}")
+                if m["h1"] and m["h1"] <= m["body"]:
+                    errors.append(f"{where}: h1 字級 {m['h1']}px 沒有大於內文，標題樣式被蓋掉")
+                errors.extend(f"{where}: 圖片載不出來 {src}" for src in m["broken"])
+                if not m["fontOk"]:
+                    warnings.append(f"{where}: 指定字型 {m['family']} 沒有以網頁字型載入，截圖可能是替代字型")
+        browser.close()
+    return True
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("folder", type=Path, help="輸出資料夾（含 index.html 或 cms-html/）")
+    parser.add_argument("--mode", choices=["auto", "guided", "cms"], default="auto")
+    parser.add_argument("--cms-mode", choices=["embedded", "inline"], help="CMS 輸出模式；both 請分資料夾各查一次")
+    parser.add_argument("--partial", action="store_true", help="CMS 分段還沒做完：不要求原文全部出現")
+    parser.add_argument("--allow", action="append", default=[], help="使用者確認可以加的原文以外文字，可重複")
+    parser.add_argument("--render", action="store_true", help="用本機瀏覽器量桌面與手機版面並截圖（只限引導模式）")
+    parser.add_argument("--shots", type=Path, help="截圖資料夾；預設是系統暫存資料夾")
+    args = parser.parse_args(argv)
+    root = args.folder
+    if not root.is_dir():
+        print(f"ERROR 找不到資料夾 {root}")
+        return 1
+    mode = args.mode
+    if mode == "auto":
+        mode = "cms" if (root / "cms-html").is_dir() else "guided"
+    errors: list[str] = []
+    warnings: list[str] = []
+    verified = True
+    if mode == "guided":
+        check_guided(root, errors, warnings)
+        if args.render and (root / "index.html").is_file():
+            shots = args.shots or Path(tempfile.mkdtemp(prefix="landing-page-shots-"))
+            verified = render([root / "index.html"], shots, errors, warnings)
+    else:
+        if args.cms_mode is None:
+            errors.append("CMS 模式要指定 --cms-mode embedded 或 inline")
+        check_cms(root, args, errors, warnings)
+        if args.render:
+            print("UNVERIFIED CMS 分段不是完整頁面，請貼進 CMS 預覽確認版面")
+            verified = False
+    for item in warnings:
+        print(f"WARN {item}")
+    for item in errors:
+        print(f"ERROR {item}")
+    print(f"{mode}: errors={len(errors)} warnings={len(warnings)}")
+    if errors:
+        return 1
+    return 0 if verified else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_LANDING_PAGE_SCRIPTS_CHECK_PAGE_PY_675ED38098
+
 # landing-page/templates/base.html
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/landing-page/templates/base.html")"
 cat > "{{SYNC_ROOT}}/skills/landing-page/templates/base.html" <<'AGENT_LAZYPACK_LANDING_PAGE_TEMPLATES_BASE_HTML_690B81FAD8'
@@ -1337,18 +1979,45 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/base.html" <<'AGENT_LAZYPACK_
       --shadow-hover: 0 8px 24px rgba(0, 0, 0, 0.10);
     }
 
+    /* Tailwind CDN 的 preflight 會在這個 style 之後注入並把標題字級歸零，
+       所以元素樣式一律加父層選擇器提高優先序。 */
     html { scroll-behavior: smooth; }
-    body {
+    html body {
       font-family: var(--font-body);
       color: var(--color-text);
       background: var(--color-bg);
       line-height: 1.7;
     }
 
-    h1, h2, h3 { font-family: var(--font-headline); font-weight: 700; line-height: 1.25; }
-    h1 { font-size: clamp(2rem, 5vw, 3.5rem); }
-    h2 { font-size: clamp(1.5rem, 3.5vw, 2.25rem); margin-bottom: 1rem; }
-    h3 { font-size: 1.25rem; margin-bottom: 0.75rem; }
+    body h1, body h2, body h3 { font-family: var(--font-headline); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance; }
+    body h1 { font-size: clamp(2rem, 5vw, 3.5rem); margin-bottom: 1rem; }
+    body h2 { font-size: clamp(1.5rem, 3.5vw, 2.25rem); margin-bottom: 1rem; }
+    body h3 { font-size: 1.25rem; margin-bottom: 0.75rem; }
+    #hero p { margin-bottom: 2rem; }
+    #learn ul, #audience ul, #speaker ul { list-style: disc; padding-left: 1.25rem; }
+    section[id], #top { scroll-margin-top: 7rem; }
+
+    .site-nav {
+      position: sticky; top: 0; z-index: 40;
+      background: var(--color-bg);
+      border-bottom: 1px solid var(--color-border);
+    }
+    .nav-inner {
+      max-width: 1024px; margin: 0 auto; padding: 0.75rem 1.5rem;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.5rem;
+    }
+    .nav-brand { font-weight: 700; color: var(--color-text); text-decoration: none; }
+    .site-nav .nav-links { display: flex; flex-wrap: wrap; gap: 1.25rem; font-size: 0.95rem; }
+    .nav-links a { color: var(--color-text); text-decoration: none; }
+    .nav-cta {
+      background: var(--color-cta); color: #fff; padding: 0.4rem 1rem;
+      border-radius: 6px; font-weight: 600; text-decoration: none; white-space: nowrap;
+    }
+    @media (max-width: 767px) {
+      .site-nav .nav-links { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; gap: 1rem; }
+    }
+    body:has(#countdown-sticky) { padding-bottom: 5rem; }
+    a.cta-ended { background: #9a9a9a !important; cursor: default; pointer-events: none; box-shadow: none; transform: none; }
 
     .container-tight { max-width: 672px; margin: 0 auto; padding: 0 1.5rem; }
     .container-wide { max-width: 896px; margin: 0 auto; padding: 0 1.5rem; }
@@ -1724,11 +2393,21 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/countdown.js" <<'AGENT_LAZYPA
         stickyEl.innerHTML = '<span style="width:100%;text-align:center;">本次活動已結束</span>';
         stickyEl.classList.add('visible');
       }
+      disableCtas();
     }
   }
 
-  // 滾動偵測：滾過 Hero 才顯示 sticky
-  if (heroEl && stickyEl) {
+  // 結束狀態：報名按鈕變灰且不能再點
+  function disableCtas() {
+    document.querySelectorAll('a.cta-primary, a.nav-cta, a.cta-compact').forEach(function (a) {
+      a.removeAttribute('href');
+      a.setAttribute('aria-disabled', 'true');
+      a.classList.add('cta-ended');
+    });
+  }
+
+  // 滾動偵測：滾過 Hero 才顯示 sticky（已過期就不用偵測，保持結束訊息）
+  if (heroEl && stickyEl && deadline > Date.now()) {
     var observer = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         stickyEl.classList.toggle('visible', !entry.isIntersecting);
@@ -1745,6 +2424,339 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/templates/countdown.js" <<'AGENT_LAZYPA
   }
 })();
 AGENT_LAZYPACK_LANDING_PAGE_TEMPLATES_COUNTDOWN_JS_E64F359D7F
+
+# landing-page/tests/test_check_page.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/landing-page/tests/test_check_page.py")"
+cat > "{{SYNC_ROOT}}/skills/landing-page/tests/test_check_page.py" <<'AGENT_LAZYPACK_LANDING_PAGE_TESTS_TEST_CHECK_PAGE_PY_20F76AB36D'
+"""check_page.py 與範本、countdown.js 的測試：python3 -B -m unittest discover -s tests"""
+
+import contextlib
+import importlib.util
+import io
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("check_page", ROOT / "scripts" / "check_page.py")
+check_page = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(check_page)
+
+ANSWERS = {
+    "product": {"slug": "demo-page"},
+    "content": {"hero": {"title": "三十天寫完一頁"}, "testimonials": []},
+    "countdown": {"enabled": False},
+    "cta": {"text": "立即報名", "href": "https://example.com"},
+}
+
+
+def page_html(extra=""):
+    body = "".join(
+        f'<section id="{s}"><h2>{s}</h2><p>內容</p></section>' for s in check_page.SECTIONS if s != "hero"
+    )
+    return (
+        '<!DOCTYPE html><html><body><a href="#faq">FAQ</a>'
+        '<section id="hero"><h1>三十天寫完一頁</h1>'
+        '<a class="cta-primary" href="https://example.com">立即報名</a></section>'
+        f"{body}{extra}</body></html>"
+    )
+
+
+def run(*args):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = check_page.main([str(a) for a in args])
+    return code, out.getvalue()
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def put(self, name, text):
+        path = self.dir / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+
+class Guided(Base):
+    def build(self, html=None, answers=None):
+        self.put("index.html", html or page_html())
+        self.put("answers.json", json.dumps(answers or ANSWERS, ensure_ascii=False))
+        self.put("design-system.md", "fallback")
+
+    def assert_fails(self, needle):
+        code, out = run(self.dir)
+        self.assertEqual(code, 1, out)
+        self.assertIn(needle, out)
+
+    def test_good_page_passes(self):
+        self.build()
+        self.assertEqual(run(self.dir)[0], 0, run(self.dir)[1])
+
+    def test_unfilled_template_fails(self):
+        self.build((ROOT / "templates" / "base.html").read_text(encoding="utf-8"))
+        self.assert_fails("佔位符沒填 {{title}}")
+        self.assert_fails("countdown.js 沒有注入")
+
+    def test_missing_files_fail(self):
+        self.assert_fails("缺 index.html")
+        self.assert_fails("缺 answers.json")
+
+    def test_broken_anchor_image_and_empty_section(self):
+        self.build(page_html('<a href="#nope">x</a><img src="a.png" alt="a"><section id="x"><h2>x</h2></section>'))
+        self.assert_fails("錨點 #nope")
+        self.assert_fails("找不到本機圖片 a.png")
+        self.assert_fails("#x 除了標題沒有內容")
+
+    def test_invented_testimonials(self):
+        self.build(page_html('<section id="testimonials"><p>很棒</p></section>'))
+        self.assert_fails("沒有任何見證")
+
+    def test_countdown_needs_timezone_and_script(self):
+        answers = dict(ANSWERS, countdown={"enabled": True, "deadline": "2030-01-01T00:00:00", "onZero": "x"})
+        self.build(answers=answers)
+        for needle in ("沒有倒數元件", "沒有倒數腳本", "含時區", "onZero"):
+            self.assert_fails(needle)
+
+
+def filled_template(deadline="2999-01-01T00:00:00+08:00"):
+    html = (ROOT / "templates" / "base.html").read_text(encoding="utf-8")
+    html = re.sub(r"\{\{#if speaker\.photo\}\}.*?\{\{/if\}\}", "", html, flags=re.S)
+    html = re.sub(r"[ \t]*<!-- \{\{TESTIMONIALS_START\}\}.*?\{\{TESTIMONIALS_END\}\} -->", "", html, flags=re.S)
+    html = re.sub(r"<!-- \{\{COUNTDOWN_\w+\}\}.*?-->", "", html)
+    html = html.replace("/* countdown.js 內容注入這裡 */", (ROOT / "templates" / "countdown.js").read_text(encoding="utf-8"))
+    values = {"hero.title": "三十天寫完一頁", "cta.text": "立即報名", "cta.href": "https://example.com",
+              "countdown.deadline": deadline, "countdown.onZero": "ended-state"}
+    return re.sub(r"\{\{([^{}]*)\}\}", lambda m: values.get(m.group(1), "<li>內容</li>" if re.search(
+        r"items|Items|fit|cards|paragraphs", m.group(1)) else "內容"), html)
+
+
+class Filled(Base):
+    DEADLINE = "2999-01-01T00:00:00+08:00"
+
+    def build(self, html, deadline=DEADLINE, **changes):
+        answers = dict(ANSWERS, countdown={"enabled": True, "deadline": deadline, "onZero": "ended-state"}, **changes)
+        self.put("index.html", html)
+        self.put("answers.json", json.dumps(answers, ensure_ascii=False))
+        self.put("design-system.md", "d")
+
+    def assert_fails(self, needle, *args):
+        code, out = run(self.dir, *args)
+        self.assertEqual(code, 1, out)
+        self.assertIn(needle, out)
+
+    def test_filled_template_with_countdown_passes(self):
+        self.build(filled_template())
+        code, out = run(self.dir)
+        self.assertEqual(code, 0, out)
+
+    def test_countdown_attributes(self):
+        good = filled_template()
+        for html, needle in (
+            (re.sub(r' data-deadline="[^"]*"', "", good), "缺 data-deadline"),
+            (re.sub(r' data-onzero="[^"]*"', "", good), "缺 data-onzero"),
+            (re.sub(r'data-deadline="[^"]*"', "data-deadline='2000-01-01T00:00:00+08:00'", good), "不一致"),
+            (good.replace('data-onzero="ended-state"', 'data-onzero="hide"'), "不一致"),
+        ):
+            self.build(html)
+            self.assert_fails(needle)
+        self.build(filled_template("2030-01-01T00+08:00"), "2030-01-01T00+08:00")
+        self.assert_fails("含時區")
+
+    def test_cta_link_required(self):
+        self.build(filled_template().replace('class="cta-primary"', 'class="x"'))
+        self.assert_fails("沒有任何 cta-primary")
+        self.build(filled_template(), cta={"text": "立即報名", "href": "https://other.example"})
+        self.assert_fails("沒有任何 cta-primary")
+
+    def test_media_only_section_and_image_paths(self):
+        self.build(filled_template().replace("</body>", '<section id="v"><iframe src="https://example.com"></iframe></section>'
+                                             '<img src="HTTPS://example.com/a.png" alt="a"></body>'))
+        code, out = run(self.dir)
+        self.assertEqual(code, 0, out)
+        self.build(filled_template().replace("</body>", '<img src="/etc/hosts" alt="a"></body>'))
+        self.assert_fails("輸出資料夾外面")
+
+    def test_bad_input_reports_instead_of_traceback(self):
+        self.build(filled_template())
+        self.put("answers.json", "[]")
+        self.assert_fails("最外層必須是物件")
+        self.build(filled_template(), content={"hero": "x"})
+        self.assert_fails("content.hero 必須是物件")
+        self.build(filled_template())
+        (self.dir / "index.html").write_bytes("中文".encode("big5"))
+        self.assert_fails("不是 UTF-8")
+
+
+class Render(Base):
+    PAGE = ("<!DOCTYPE html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+            "<style>body{font:16px sans-serif}h1{font-size:32px}</style><h1>標題</h1><p>內文</p>")
+
+    def setUp(self):
+        if importlib.util.find_spec("playwright") is None:
+            self.skipTest("沒有 playwright")
+        super().setUp()
+
+    def render(self, html, shots="shots"):
+        self.put("index.html", html)
+        errors, warnings = [], []
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            done = check_page.render([self.dir / "index.html"], self.dir / shots, errors, warnings)
+        if not done and "開不了瀏覽器" in out.getvalue():
+            self.skipTest("開不了瀏覽器")
+        return done, errors
+
+    def test_overflow_and_screenshots(self):
+        self.assertEqual(self.render(self.PAGE), (True, []))
+        self.assertTrue((self.dir / "shots" / "index-mobile.png").is_file())
+        done, errors = self.render(self.PAGE + "<div style='width:2000px'>寬</div>")
+        self.assertTrue(any("超出畫面" in e for e in errors), errors)
+
+    def test_shots_pointing_at_file(self):
+        self.put("afile", "x")
+        self.assertFalse(self.render(self.PAGE, "afile")[0])
+
+
+class Cms(Base):
+    SOURCE = "# 標題\n\n- 第一點 **重要**\n- 第二點\n\n[報名](https://example.com)\n"
+    GOOD = (
+        "<style>.a{}</style><section><h1>標題</h1><ul><li>第一點 <strong>重要</strong></li><li>第二點</li></ul>"
+        '<!-- [IMG-Hero] | 16:9 | main --><img src="https://placehold.co/16x9?text=IMG" alt="Hero visual">'
+        '<a href="https://example.com">報名</a></section>'
+    )
+
+    def build(self, html):
+        self.put("source-copy.md", self.SOURCE)
+        self.put("layout-plan.md", "p")
+        self.put("design-system.md", "d")
+        self.put("cms-html/part-01.html", html)
+
+    def test_good_parts_pass(self):
+        self.build(self.GOOD)
+        code, out = run(self.dir, "--cms-mode", "embedded")
+        self.assertEqual(code, 0, out)
+
+    def test_dropped_and_invented_copy(self):
+        self.build(self.GOOD.replace("<li>第二點</li>", "<li>保證三天見效</li>"))
+        code, out = run(self.dir, "--cms-mode", "embedded")
+        self.assertEqual(code, 1)
+        self.assertIn("原文遺漏或被改寫：「第二點」", out)
+        self.assertIn("出現次數比原文多：「保證三天見效」", out)
+
+    def check(self, source, html, *args):
+        self.build("<style></style>" + html)
+        self.put("source-copy.md", source)
+        return run(self.dir, "--cms-mode", "embedded", *args)
+
+    def test_recombined_or_repeated_copy_is_invented(self):
+        source = "限量 100 名\n\n本課程不保證收入\n"
+        base = "<p>限量 100 名</p><p>本課程不保證收入</p>"
+        for added in ("<p>保證收入</p>", "<p>10</p>", "<p>限量 100 名</p>"):
+            code, out = self.check(source, base + added)
+            self.assertEqual(code, 1, out)
+
+    def test_hidden_copy(self):
+        for html in ('<img src="https://x.co/a" alt="保證月入十萬">', "<title>限時五折</title>",
+                     '<style>.a:after{content:"保證退費"}</style>', '<a aria-label="保證退費"></a>'):
+            code, out = self.check("標題\n", "<p>標題</p>" + html)
+            self.assertEqual(code, 1, out)
+            self.assertIn("原文沒有的文字", out)
+        code, out = self.check("標題\n", '<p>標題</p><style>li:before{content:"\\2022"}</style>'
+                               '<!-- [IMG-Hero] | 16:9 | Main visual --><img src="https://x.co/a" alt="Hero visual">')
+        self.assertEqual(code, 0, out)
+
+    def test_legal_markdown(self):
+        for source, html in (
+            ("大標題\n===\n\n內文\n", "<h1>大標題</h1><p>內文</p>"),
+            ("> - 第一點\n> ## 小標\n", "<blockquote><ul><li>第一點</li></ul><h2>小標</h2></blockquote>"),
+            ("甲\n\n* * *\n\n乙\n", "<p>甲</p><hr><p>乙</p>"),
+            ("方案 | 價格\n--- | ---\n基本 | 100\n",
+             "<table><tr><th>方案</th><th>價格</th></tr><tr><td>基本</td><td>100</td></tr></table>"),
+            ("請看 <https://example.com>\n", '<p>請看 <a href="https://example.com">https://example.com</a></p>'),
+            ("價格\\*含稅\n\nA &amp; B\n", "<p>價格*含稅</p><p>A &amp; B</p>"),
+            ("第一行\n第二行\n\n方案：基本\n\n1. 步驟\n", "<p>第一行\n第二行</p><h3>方案：</h3><p>基本</p><p>1. 步驟</p>"),
+        ):
+            code, out = self.check(source, html)
+            self.assertEqual(code, 0, source + out)
+
+    def test_empty_part_and_new_tailwind(self):
+        self.build("")
+        code, out = run(self.dir, "--cms-mode", "inline", "--partial")
+        self.assertEqual(code, 1, out)
+        code, out = self.check("標題\n", '<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script><p>標題</p>')
+        self.assertIn("framework", out)
+
+    def test_dropped_line_hidden_inside_longer_line(self):
+        self.build("<style></style><p>名額有限，今天截止</p>")
+        self.put("source-copy.md", "今天截止\n\n名額有限，今天截止\n")
+        code, out = run(self.dir, "--cms-mode", "embedded")
+        self.assertEqual(code, 1, out)
+        self.assertIn("原文遺漏或被改寫：「今天截止」", out)
+
+    def test_skip_phrase_framework_comment_inline(self):
+        self.build('<script src="https://cdn.tailwindcss.com"></script><p>以下略</p><img src="https://x.co/a" alt="">'
+                   "<style></style>")
+        code, out = run(self.dir, "--cms-mode", "inline", "--partial")
+        self.assertEqual(code, 1)
+        for needle in ("framework", "省略字樣", "註解", "inline 模式"):
+            self.assertIn(needle, out)
+
+    def test_cms_mode_required(self):
+        self.build(self.GOOD)
+        self.assertEqual(run(self.dir)[0], 1)
+
+
+class Template(unittest.TestCase):
+    def test_template_styles_nav_and_beats_preflight(self):
+        html = (ROOT / "templates" / "base.html").read_text(encoding="utf-8")
+        for needle in (".site-nav {", "position: sticky", "body h1 {", "html body {", "a.cta-ended"):
+            self.assertIn(needle, html)
+
+
+NODE = r"""
+const fs = require('fs'), vm = require('vm');
+function run(deadline, onZero) {
+  const el = attrs => ({attrs: {...attrs}, innerHTML: '', removed: false, classes: new Set(),
+    getAttribute(k) { return this.attrs[k] ?? null; }, setAttribute(k, v) { this.attrs[k] = v; },
+    removeAttribute(k) { delete this.attrs[k]; }, remove() { this.removed = true; },
+    get classList() { const c = this.classes; return {add: x => c.add(x), toggle: () => {}}; },
+    querySelectorAll() { return []; }, querySelector() { return null; }});
+  const big = el({'data-deadline': deadline, 'data-onzero': onZero}), cta = el({href: 'https://example.com'});
+  vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), {Date, console, String, Math, isNaN,
+    setInterval: () => 1, clearInterval() {}, IntersectionObserver: class { observe() {} },
+    document: {getElementById: id => id === 'countdown-big' ? big : null, querySelectorAll: () => [cta]}});
+  return {href: cta.attrs.href ?? null, ended: cta.classes.has('cta-ended'), removed: big.removed, html: big.innerHTML};
+}
+console.log(JSON.stringify([run('2000-01-01T00:00:00+08:00', 'ended-state'),
+  run('2999-01-01T00:00:00+08:00', 'ended-state'), run('2000-01-01T00:00:00+08:00', 'hide')]));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "沒有 node")
+class Countdown(unittest.TestCase):
+    def test_zero_states(self):
+        done = subprocess.run(["node", "-e", NODE, str(ROOT / "templates" / "countdown.js")],
+                              capture_output=True, text=True, check=True)
+        ended, running, hidden = json.loads(done.stdout)
+        self.assertEqual((ended["href"], ended["ended"]), (None, True))
+        self.assertIn("本次活動已結束", ended["html"])
+        self.assertEqual((running["href"], running["ended"]), ("https://example.com", False))
+        self.assertTrue(hidden["removed"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_LANDING_PAGE_TESTS_TEST_CHECK_PAGE_PY_20F76AB36D
 
 test -f "{{SYNC_ROOT}}/skills/landing-page/SKILL.md" && echo "landing-page installed for Codex, Claude, and AntiGravity"
 ````
