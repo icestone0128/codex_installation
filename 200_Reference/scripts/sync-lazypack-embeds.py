@@ -386,6 +386,7 @@ SECTIONS = {
     "63-AI-Study-Commander-Skill-安裝.md": ["ai-study-commander"],
     "64-Homework-Grader-Skill-安裝.md": ["homework-grader"],
     "65-Question-Bank-Builder-Skill-安裝.md": ["question-bank-builder"],
+    "66-Mock-Exam-Builder-Skill-安裝.md": ["mock-exam-builder"],
 }
 
 SINGLE_BLOCKS = {

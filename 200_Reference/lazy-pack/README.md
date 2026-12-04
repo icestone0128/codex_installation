@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-12-04 更新：新增 [[66-Mock-Exam-Builder-Skill-安裝]]（`mock-exam-builder` 0.1.0，模擬卷，各科）：照會考卷型與各題位全國通過率排藍圖、品質關卡、樣卷盲改、題本與答案卷、參考等級換算；卷型、通過率與字句指紋取自 `alenhu2005/taiwan-cap-exam`（MIT）。[[65-Question-Bank-Builder-Skill-安裝]] 0.3.0 內附五科官方課綱（國中與高中學習內容，同一來源，MIT），新增 `bank.py curriculum`（`--stage 高中` 可建學測、分科等高中題庫），高中內容不擋、國中題庫只提醒；[[62-Math-Practice-Kit-Skill-安裝]] 0.3.2 加上指向模擬卷技能的一行。
+
 2026-12-03 更新：[[39-Coach-Skill-安裝]] 加入第五個教練 DiSC Coach（`disc-insight-coach`，外部 DiSC 課程提供給購課學員的課後助教）。和其他四個教練一樣只公開安裝器與驗證器；驗證器多檢查它的題庫、風格檢測與單元對照三個 reference 檔。課程內容不內嵌，其他購課學員照 Item 39 新增的〈其他購課學員怎麼裝 DiSC Coach〉放入自己取得的套件。
 
 2026-12-03 更新（二）：新增 [[65-Question-Bank-Builder-Skill-安裝]]（`question-bank-builder` 0.1.0，題庫建置，各科通用）：依來源順序蒐集歷屆試題、整理成固定格式題庫、程式算卷面藍圖與出題率、做有佐證題號的題型卡，交給出卷、批改與讀書規劃技能。[[62-Math-Practice-Kit-Skill-安裝]] 0.3.1 加上指向它的一行。
@@ -481,6 +483,7 @@ Coach Skill 的五個成員都屬擁有者的私人 Skill：`future-coach` 含�
 | 62 | `ai-study-commander` | [[63-AI-Study-Commander-Skill-安裝]] | 可直接安裝；純對話，不需要外部套件。各科讀書作戰計畫（戰場總覽、80/20 戰情室、SOP、逆推番茄鐘排程）與錯題本質透視拆解 |
 | 63 | `homework-grader` | [[64-Homework-Grader-Skill-安裝]] | 可直接安裝；批改作業：考卷作答痕跡判讀（老師紅筆分開）、練習批改、作業與規準批改、證明題與學生畫圖的批改；答案等價由程式判斷，看不清不猜、低信心標需覆核；Item 34 的 sympy、Pillow；不需要 API key |
 | 64 | `question-bank-builder` | [[65-Question-Bank-Builder-Skill-安裝]] | 可直接安裝；各科題庫建置：依來源順序蒐集歷屆試題（下載前先問）、整理成固定格式題庫、程式算卷面藍圖與出題率、做有佐證題號的題型卡並試產驗卡；只用 Python 標準函式庫；不需要 API key |
+| 65 | `mock-exam-builder` | [[66-Mock-Exam-Builder-Skill-安裝]] | 建議先安裝 Item 65（官方課綱與題庫）；各科模擬卷：照會考卷型與 113～115 題位通過率排藍圖、品質關卡（洩答、撞題指紋、答案分布、各科規則）、樣卷盲改、題本與答案卷 HTML／PDF＋QR、考完換算參考等級；數學卷交 Item 62 產生 Word；Item 34 的 qrcode、playwright（選用）；不需要 API key |
 
 ## 共用前置條件
 
