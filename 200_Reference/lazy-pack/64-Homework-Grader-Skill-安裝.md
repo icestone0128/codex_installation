@@ -9,6 +9,8 @@
 - 考卷或測驗照片的作答痕跡判讀：每題學生寫了什麼（圈選、寫了一半的算式、草稿、劃掉重寫、空白），把老師的紅筆與分數分開，推測學生停在哪一步。
 - 練習批改：題目、正確答案、解題步驟、學生答案、白板手寫截圖、遊戲誤解事件 → 對錯、第一個錯的步驟、錯因、誤解代碼、回饋。
 - 作業批改與規準批改：照片＋答案詳解或評分規準，逐題對錯或給分；會考非選 0～3 級分；證明題逐行檢查「敘述＋理由」；學生畫的函數圖、統計圖、尺規作圖、三視圖依關鍵特徵檢核。
+- 寫作測驗（2026-12-04 新增）：會考寫作 0～6 級分整體評分，四個向度只當證據，卡在兩級之間取低並標需覆核；判讀要點是自己寫的，給分時對照官方規準與樣卷。
+- 單選題選錯的選項（2026-12-04 新增，各科）：`choice_errors.py` 把學生選的錯誤選項對到卷子的誘答說明，官方題目再附全國與待加強學生選這個選項的比例。
 
 答案是否等價由程式判斷（分數、小數、根式、選項代號、含變數式子、方程式解集合、不等式、座標、單位），不靠 AI 心算；看不清楚就判「無法判讀」，不猜；信心低的標「需覆核」留給人確認。紅筆用程式疊在原圖上，不用生圖模型改學生的字。輸出固定格式的 `GRADING.json` 與給學生看的摘要。
 
@@ -41,6 +43,7 @@ python-tools-python -m pytest -q "{{SYNC_ROOT}}/skills/homework-grader/tests"
 - 判讀考卷：「這張考卷學生寫了什麼？老師的紅筆分開標」。
 - 批改練習：「批改這份練習紀錄和白板截圖，找出第一個錯的步驟」。
 - 規準批改：「依這份規準幫這題非選給 0～3 級分，每條判準引用學生寫的那一行」。
+- 寫作測驗：「照會考寫作規準幫這篇作文給級分，四個向度各寫證據」。
 
 ## 授權與來源
 
@@ -94,8 +97,8 @@ name: homework-grader
 description: "觸發：批改作業、改考卷、批改練習、判讀考卷上學生寫了什麼、找哪一步錯、規準給分、證明與畫圖批改。逐題判讀並寫回饋。"
 metadata:
   short-description: "判讀考卷作答痕跡、批改練習與作業、規準給分、證明與畫圖批改"
-  version: "0.1.1"
-  last-updated: "2026-11-30"
+  version: "0.2.0"
+  last-updated: "2026-12-04"
 ---
 
 # 批改作業（homework-grader）
@@ -107,7 +110,8 @@ metadata:
 - 考卷或測驗照片：判讀每題學生留下了什麼（模式 A），給錯題四步流程與 `ai-study-commander` 拆解用。
 - 錯題網站送回的練習作答、白板截圖、遊戲誤解事件（模式 B）。
 - 一般作業或考卷照片＋答案詳解，逐題對錯、紅筆、回饋（模式 C）。
-- 非選題、簡答、作文依評分規準給分（模式 D）；證明題（D1）；學生自己畫的圖（D2）。
+- 非選題、簡答、作文依評分規準給分（模式 D）；證明題（D1）；學生自己畫的圖（D2）；會考寫作測驗 0～6 級分（D3）。
+- 單選題選錯的選項代表哪一種錯誤想法：對卷子的誘答說明，官方題目再對全國選答比例（`choice_errors.py`，各科）。
 
 ## 什麼時候不用
 
@@ -128,6 +132,7 @@ metadata:
 | D 規準批改 | 非選題照片或文字＋評分規準 | `references/rubric-grading.md` |
 | D1 證明題 | 幾何或代數證明（敘述＋理由） | `references/rubric-grading.md`＋`references/proof-reasons.md` |
 | D2 學生畫的圖 | 函數圖、統計圖、尺規作圖、三視圖、展開圖 | `references/drawing-checks.md` |
+| D3 寫作測驗 | 會考寫作（引導寫作）手寫稿或文字，0～6 級分整體評分 | `references/writing-test.md` |
 
 每個模式都輸出同一種 `GRADING.json`（`references/grading-json.md`）；錯因與誤解代碼都查 `references/misconceptions.md`。
 
@@ -177,7 +182,8 @@ metadata:
 | `vote.py` | 多次判讀合併：多數決、平手取保守、算信心、標需覆核；`--out` 存檔 |
 | `redpen.py` | 紅筆疊在照片上，原圖雜湊不變；座標不合理就把文字列在圖下方。圈線預設量筆跡避字：壓到字就收緊成圓角框、改畫側邊直線，再不行就不圈；標籤、底線、勾叉也避字，標籤離得遠就畫引導線或配編號（`--no-ring-avoid` 全部回到舊畫法） |
 | `mask_photo.py` | 遮蔽姓名、座號、學號、班級、簽名區域，並去掉 EXIF |
-| `make_report.py` | `--check` 檢查 `GRADING.json`（含規準分數不是任何一級、超過滿分）；`--out` 檢查通過才存檔；產生 `GRADING.md` 與可列印的 `feedback.html` |
+| `choice_errors.py` | 單選題選錯時：學生選的選項對到卷子 `distractor_notes`（「(B) …」）；題目來自題庫（`source: bank:<id>`）或就是官方試卷（`--year`）時，加上全國與待加強學生選這個錯誤選項的百分比、在錯誤選項裡排第幾；`--write` 寫回 `chosen`、`distractor_note`、`trap_stats`，不改對錯與誤解代碼 |
+| `make_report.py` | `--check` 檢查 `GRADING.json`（含規準分數不是任何一級、超過滿分；寫作測驗要 `holistic: true`、級分 0～6 整數）；`--out` 檢查通過才存檔；產生 `GRADING.md` 與可列印的 `feedback.html` |
 | `mathparse.py` | 上面幾支共用的算式剖析（不經過 eval） |
 
 測試：`python-tools-python -m pytest tests -q`。
@@ -197,6 +203,7 @@ metadata:
 - 照片看不清、題號對不上或學生作答被遮住：停在判讀，對應題目標 `unreadable`，請使用者補拍或補資料。
 - 沒有答案詳解，自己算的兩種方法不一致：那一題不判，標需覆核。
 - 模式 D 沒有規準、使用者也沒確認暫定判準：只轉寫與列證據，不給分。
+- 模式 D3 手寫看不清的字超過全文約 5%，或關鍵句看不清：不給級分，標需覆核。
 - `make_report.py --check` 有 ERROR：修到沒有才存檔、才產生報告。
 - 需覆核的題目留給人確認；不要為了湊完整而改成確定。
 
@@ -220,6 +227,8 @@ metadata:
 - **錯題只說「錯」不夠**：沒有完整過程也要依鉛筆痕跡推測停在哪一步，標推測；推不出就明說。
 - **網站的 `looksRight` 不可信**：那是字串比對，「27/18」和「3/2」它判不同，一律重判。
 - **紅筆圖不能拿來再判讀**：疊上去的批註和卷面原有的紅筆看起來一樣；再判讀一律用原圖。卷面已有很多紅筆時，`redpen.py --color` 換顏色區分。
+- **寫作級分擠在中間**：AI 判作文常把 6 級分壓成 5、把 2 級分抬成 3。用官方同年樣卷校準，四個向度只是證據、級分不是加總（`holistic: true`）。
+- **單選題只寫「錯」**：非數學科幾乎都是單選題，對錯本身沒資訊量；跑 `choice_errors.py`，把「選了哪個、這是哪種誤解、全國多少人也這樣錯」寫進回饋。
 - **解方程式驗步驟要從題目開始**：只把學生寫的行丟給 `check_steps.py`，第一行本身就錯時抓不到。
 
 ## 隱私與安全
@@ -347,7 +356,7 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/grading-json.md" <<'AGENT
 | :-- | :-- | :-- |
 | `format` | 是 | 固定 `homework-grader/grading` |
 | `version` | 是 | 固定 `1`；欄位只增不改名，改意思時加 1 |
-| `mode` | 是 | `A`、`B`、`C`、`D`、`D1`、`D2`；同一份裡有好幾種模式時寫 `mixed`，這時每一題都要有自己的 `mode` |
+| `mode` | 是 | `A`、`B`、`C`、`D`、`D1`、`D2`、`D3`；同一份裡有好幾種模式時寫 `mixed`，這時每一題都要有自己的 `mode` |
 | `subject` | 否 | 例如 `數學` |
 | `source` | 否 | `{kind: photo｜practice-record｜text, files: [檔名], note}`；檔名只寫檔名，不寫含個資的資料夾 |
 | `key_source` | 是 | 正解從哪裡來：`answer-key`（使用者給的詳解）、`practice.json`、`rubric`、`self-computed`（自己算，要兩種方法或程式驗過）、`mixed` |
@@ -382,6 +391,8 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/grading-json.md" <<'AGENT
 | `first_error` | 答錯時 | `{line, quote, why, fix}`：`line` 是 `transcription` 的第幾行（從 1 起），`quote` 必須逐字出現在那一行；對不上時刪掉 `line`、`quote`，只留文字 |
 | `stopped_at` | 沒寫完時 | `{step, basis, inferred: true}`：停在哪一步、依據哪一行痕跡；一律標推測 |
 | `error_category` | 答錯時 | `觀念不清`、`條件漏看`、`計算失誤`、`題意誤解`、`方法選錯` 五選一（錯題拆解卡同一組）；判斷不了寫 `null` 並在 `review_reason` 說明 |
+| `holistic`、`levels` | 模式 D3 | 整體評分寫 `holistic: true`（級分不是向度加總）；`levels` 是整題允許的級分，例如寫作 `[0, 1, 2, 3, 4, 5, 6]`，`--check` 擋中間值 |
+| `chosen`、`distractor_note`、`trap_stats` | 單選答錯時（`choice_errors.py` 寫入） | 學生選的選項字母；卷子對這個錯誤選項寫的誘答說明；官方選答統計 `{bank_id, pct_all, pct_low, rank, is_top_trap, pass_rate}`。學習診斷在沒有 `misconception` 時用 `distractor_note` 當誤解名稱 |
 | `misconception` | 否 | 固定寫成物件 `{code, label, unit, source}` 或 `null`，不用字串或陣列。`code` 用 `references/misconceptions.md` 的英文蛇形代碼（和 math-practice-kit 遊戲同一套），`label` 是中文名稱，`unit` 是課綱代碼或「待查」，`source` 是 `pool`（沿用現有代碼）或 `new`（這次新增，要回寫代碼表）。一題只放一個誤解 |
 | `feedback` | 是 | 給學生看的一兩句，80 字內；答對具體稱讚一處，答錯只點一個關鍵與一個修正方向，不給完整答案 |
 | `confidence` | 是 | 0～1；這一題整體判定的把握 |
@@ -854,6 +865,104 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/trace-reading.md" <<'AGEN
 - 沒有轉寫姓名、座號、學號、班級、簽名或日期簽章。
 - 錯題的 `error_category` 依 `misconceptions.md`〈五類錯因怎麼選〉選，沒有過程的標推測。
 AGENT_LAZYPACK_HOMEWORK_GRADER_REFERENCES_TRACE_READING_MD_58BF71576F
+
+# homework-grader/references/writing-test.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/references/writing-test.md")"
+cat > "{{SYNC_ROOT}}/skills/homework-grader/references/writing-test.md" <<'AGENT_LAZYPACK_HOMEWORK_GRADER_REFERENCES_WRITING_TEST_MD_8C25F8636C'
+# 模式 D3：寫作測驗（會考 0～6 級分）
+
+## 適用範圍
+
+- 會考寫作測驗，或照會考規準練習的作文（引導寫作）。
+- 段考作文有學校自己的規準時，改走模式 D，用學校的規準。
+
+## 規準從哪裡來
+
+- 官方規準在心測中心網站「成績計算 → 各科等級示例 → 寫作測驗」的〈寫作測驗評分規準一覽表〉；歷年的各級分樣卷與樣卷說明在「歷屆試題」各年頁面。
+- 規準原文、樣卷影像、樣卷說明都不複製進技能，也不貼進 `GRADING.json`；本檔只寫判讀要點（自己的話），給分時要對照官方原文。
+- 專案已下載的位置寫在專案的題庫說明裡（例如 `cap-official/_rubric/`、`cap-official/<年>/` 的級分樣卷）。
+
+## 四個向度（只是找證據，不加總）
+
+| 向度 | 看什麼 |
+| :-- | :-- |
+| 立意取材 | 有沒有回應題目要的任務；選的材料是否切題、具體；有沒有往下說明，讓主旨更清楚 |
+| 結構組織 | 開頭、發展、收束是否齊全；段落之間怎麼接；有沒有前後矛盾、跳接或虎頭蛇尾 |
+| 遣詞造句 | 用詞是否準確；句子是否通順；句型有沒有變化；有沒有重複、累贅的句子 |
+| 錯別字、格式與標點 | 錯字多寡、標點用法、分段與格式；看它影不影響讀懂 |
+
+會考是**整體評分**：閱卷時看哪一級的整體描述最符合這篇，四個向度沒有固定比重，錯別字也不是一個字扣幾分。所以 `score` 是一個 0～6 的級分，不是四個向度的總和；`GRADING.json` 要寫 `holistic: true`。
+
+## 先篩 0 級分
+
+下面幾種沒辦法判斷寫作能力，給 0 級分並寫明是哪一種：完全沒寫、只寫題目、只抄題目或引導文字、整篇用詩的形式寫、內容和題目完全無關。和題目只是部分相關（例如只寫到一半的任務）不算 0 級分，在立意取材往下調。
+
+## 判讀步驟
+
+1. **讀題目、列任務清單**：把題目要求拆成任務（例如 115 年「想賦予什麼事物新面貌」「怎麼做」「結合經驗或見聞」「寫感受想法」），等一下逐項標「有發展／只帶一句／沒寫」：
+   - 有發展：寫了好幾句，有具體的人事物、過程或理由。
+   - 只帶一句：提到了，但一兩句就結束（例如外觀只寫「小小的」）。
+   - 沒寫：完全沒碰到，或只寫別人的例子、沒寫題目要的「我」。
+   - 拆法：照題目明寫的問句或條件拆，一個問句一項。同一段內容只能算進一項，不重複計分；但題目的兩項本來就可以一起回答時（例如「受什麼原因影響」和「反映什麼現象」），寫在同一段裡也算兩項都有回答，要看實際寫到多少。
+   - 「選一個詞、一個物品」這類選擇本身只看有沒有明確或讀得出來的選擇，不算進發展數；選了題目沒允許的多個，在立意取材註明。
+   - 只列例子、沒有說明（例如只抄幾個標題、沒講它們用了什麼手法）算「只帶一句」。
+2. **讀全文**：先完整讀一次，不邊讀邊給分。手寫看不清的字標「（？）」，不算錯字；看不清的字超過全文約 5% 或關鍵句看不清，整題標需覆核。
+3. **0 級分篩檢**。
+4. **四個向度逐一找證據**：每個向度至少寫一個具體證據（第幾段、短短引幾個字），並寫這個向度「比較像幾級」。
+5. **決定整體級分**：選整體最符合的那一級，不是四個向度平均。
+   - 先用任務清單設上限：任務都有發展才可能到 5、6；有任何一項只帶一句，最多 4；多數任務只帶一句，最多 3；題目要的「我」沒寫（只寫別人的例子）或缺一半以上的任務，最多 3，零星片段就是 2。
+   - 上限以內，看四個向度：以多數向度成立的那一級為主，再看最弱的向度有沒有嚴重到拉低一級（例如結構明顯不完整）。四個向度 2 比 2 打平時取低的那一級，並標需覆核。
+   - 優先順序：上限只往下壓，不往上拉；上限以內由四個向度決定；相鄰級分表用來說明為什麼是這一級、以及向度打平時往哪邊判，不推翻前面兩步。
+   - 全文很短（約 100 字以內）時，遣詞造句和錯別字向度不參加多數決，只看立意取材與結構組織。
+   - 卡在兩級之間，取低的那一級並標需覆核（`needs_review: true`），理由寫出兩邊各差在哪裡。
+6. **對照樣卷**：同一年題目有官方樣卷時，拿判定的級分和上下一級各一篇比，確認沒有整體偏高或偏低；換年份的樣卷只能比寫作能力，不能比內容。沒有同年樣卷時，用別年的官方樣卷比寫作能力（專案有下載時，例如 `cap-official/<年>/` 的各級分樣卷，挑判定級分和下一級各一篇）；完全沒有樣卷時 `confidence` 不超過 0.6，回報寫明「未用樣卷校準」，並把判成 5 和 3 的作文逐條對照相鄰級分表的往下條件，任何一條成立就標需覆核。
+7. **寫回饋**：一個做得好的地方、一個最值得先改的地方，再附一句示範改寫（改學生自己的句子，不代寫整段）。
+
+## 相鄰級分怎麼分（判讀要點）
+
+| 分界 | 往上一級的關鍵 | 往下一級的關鍵 |
+| :-- | :-- | :-- |
+| 6 和 5 | 材料不只交代，還進一步發揮、讓主旨更突出；用詞精準、句型多變；錯誤極少 | 說明到位但沒有更深一層；轉折偶爾不順 |
+| 5 和 4 | 結構完整、句子通順，每個任務都有具體發展，說明主旨清楚 | 段落清楚不代表到 5：有任務只帶一句、開頭結尾是不針對這篇材料的套語（例如「人生中處處都有選擇」）、感受或想法很少、冗長句和贅字多到讀起來不流暢（不是偶有一兩處），就是 4 |
+| 4 和 3 | 材料能用來說明主旨，大致連貫 | 材料選得不太合適或寫得不夠；結構鬆散；用詞常不恰當；錯誤開始妨礙理解 |
+| 3 和 2 | 至少有一個任務寫出幾句具體內容，看得出在完成題目 | 每個任務都只帶一句、整段一逗到底、錯字密集或成語誤用多，就是 2；只寫別人的例子而沒有自己的回應也是 2 |
+| 2 和 1 | 有好幾句讀得懂、切題的內容（不論分幾段） | 只有一兩句，或幾乎讀不出要說什麼 |
+
+## 錯字與格式怎麼看
+
+- 錯字的密度是自己訂的參考，不是官方標準：每一百字錯 1 個以下算很少；1～2 個算有一些；3 個以上，或錯在關鍵詞上讓人讀不懂，算多。同一個錯字重複出現算一次，但要寫在證據裡（例如「震憾」錯三次）。
+- 下面這些記在「錯別字、格式與標點」向度，單獨出現不會拉低整體級分，很多才會：題目說不必訂題卻寫了標題、直式稿寫阿拉伯數字、標點落在行首、頓號當逗號、一逗到底、段首沒有空兩格。
+- 簡體字當錯字看待；插入符號補的字照補上後的句子讀。
+- 成語用錯、詞語搭配錯是「遣詞造句」的問題，不是錯字；同一個字寫錯才記在錯別字。
+
+## 校準紀錄
+
+- 2026-12-04：用 110、115 年官方樣卷各 6 篇（每個級分一篇）盲測。12 篇裡 9 篇和官方相同，3 篇差一級，而且都偏高（兩篇 4 級分判成 5、一篇 2 級分判成 3），整批沒有判出 4 級分。原因是段落清楚、任務都有碰到就給高一級；因此加了〈任務清單〉上限、相鄰級分表的往下條件與打平取低的規則。
+- 2026-12-04（保留測試）：改版後換 113、114 年官方樣卷的 2～5 級分各一篇（8 篇，沒有用來修改指引）盲測。7 篇和官方相同，1 篇差一級（5 級分判成 4：題目兩項任務本來就可以一起回答，被算成「只帶一句」而壓了上限），於是補了〈任務清單〉的拆法說明。兩輪合計 20 篇：16 篇相同、20 篇都在一級以內。
+
+## GRADING.json 寫法
+
+```json
+{"id": "W1", "mode": "D3", "holistic": true, "score": 4, "max": 6, "levels": [0, 1, 2, 3, 4, 5, 6],
+ "verdict": "correct", "criteria": [
+   {"id": "立意取材", "score": 4, "max": 6, "levels": [0, 1, 2, 3, 4, 5, 6], "evidence": "第二段「…」", "why": "材料切題但說明停在表面"},
+   {"id": "結構組織", "score": 4, "max": 6, "levels": [0, 1, 2, 3, 4, 5, 6], "evidence": "第三段開頭", "why": "…"},
+   {"id": "遣詞造句", "score": 3, "max": 6, "levels": [0, 1, 2, 3, 4, 5, 6], "evidence": "「…」", "why": "…"},
+   {"id": "錯別字格式標點", "score": 4, "max": 6, "levels": [0, 1, 2, 3, 4, 5, 6], "evidence": "錯字 3 個：…", "why": "…"}],
+ "feedback": "…", "confidence": 0.6, "needs_review": true, "review_reason": "4、5 級之間", "evidence": "四個向度"}
+```
+
+- `verdict`：寫作沒有對錯，有給級分寫 `correct`；空白卷 `blank`；看不清 `unreadable`（不給級分）。
+- `error_category` 可省略；要給學習診斷時，把最弱的向度寫在 `misconception.label`（例如「結構組織：轉折不清」）。
+
+## Gotchas
+
+- **長就給高分**：字數多不等於材料發揮得好；要看有沒有往下說明、有沒有回應題目。
+- **詞藻華麗就給高分**：用詞要「準確」，堆砌成語、修辭卻不切文意，遣詞造句反而要往下調。
+- **4 和 2 被抬高一級**：實測最常見的偏差是把 4 判成 5、把 2 判成 3（段落清楚、每個任務都提到一句，就以為夠了）。先用任務清單設上限，再看向度；每一批都盡量用官方樣卷校準。
+- **一個錯字扣一點**：會考是整體評分，錯字看的是多寡和影不影響閱讀。
+- **改學生的作文**：回饋只示範改寫一句，不代寫段落，也不把學生作文上傳到外部服務。
+AGENT_LAZYPACK_HOMEWORK_GRADER_REFERENCES_WRITING_TEST_MD_8C25F8636C
 
 # homework-grader/scripts/check_answer.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/scripts/check_answer.py")"
@@ -2061,6 +2170,166 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_HOMEWORK_GRADER_SCRIPTS_CHECK_STEPS_PY_76AEED8241
 
+# homework-grader/scripts/choice_errors.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/scripts/choice_errors.py")"
+cat > "{{SYNC_ROOT}}/skills/homework-grader/scripts/choice_errors.py" <<'AGENT_LAZYPACK_HOMEWORK_GRADER_SCRIPTS_CHOICE_ERRORS_PY_CB0B3C5619'
+#!/usr/bin/env python3
+"""單選題選錯的選項代表什麼：對到卷子的誘答說明，官方題目再加上全國選答比例。只用標準函式庫。
+
+  python3 choice_errors.py --grading GRADING.json [--paper paper.json] [--bank <題庫資料夾>] [--year 115] [--write]
+
+- `--paper`：卷子（mock-exam-builder／math-practice-kit 格式）。每題的 `distractor_notes` 寫成「(A) 沒有除以時間」，
+  學生選了 A 就把這句當成誤解說明；題目的 `source` 是 `bank:115-07` 時，到題庫找官方選答比例。
+- `--bank`：question-bank-builder 題庫（題目要有 `options_pct`，會考 111 年起的試題分析才有）。
+- `--year`：學生寫的是那一年的官方試卷本身（批改結果的題號就是官方題號），題庫 id 用 `<年>-<兩位題號>`。
+- 不加 `--write` 只印結果；加了就寫回 GRADING.json 每一題：`chosen`、`distractor_note`、`trap_stats`
+  （`pct_all`／`pct_low` 是這個錯誤選項在全體／待加強考生的選答百分比，`rank` 是它在錯誤選項裡排第幾，
+  `is_top_trap` 表示它是全國最多人選的錯誤選項）。不改 `verdict`、不改 `misconception`。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+LETTER_RE = re.compile(r"(?<![A-Za-z])([A-Ea-e])(?![A-Za-z])")
+
+
+def letter(final) -> str | None:
+    """「（C）15」「C」「c」→ C；複選（B、C）或看不出來回傳 None。"""
+    hits = {h.upper() for h in LETTER_RE.findall(str(final or ""))}
+    return hits.pop() if len(hits) == 1 else None
+
+
+def item_key(raw_id) -> str:
+    s = str(raw_id).strip()
+    m = re.match(r"^0*(\d+)$", s)
+    return m.group(1) if m else s
+
+
+def paper_index(paper: dict | None) -> dict[str, dict]:
+    idx: dict[str, dict] = {}
+    for sec in (paper or {}).get("sections") or []:
+        if sec.get("type") not in (None, "choice"):
+            continue
+        for q in sec.get("questions") or []:
+            if q.get("num") is not None:
+                idx[str(q["num"])] = q
+    return idx
+
+
+def notes_by_letter(q: dict) -> dict[str, str]:
+    out = {}
+    for n in q.get("distractor_notes") or []:
+        m = re.match(r"^\s*[（(]\s*([A-Ea-e])\s*[)）]\s*(.+)$", str(n))
+        if m:
+            out[m.group(1).upper()] = m.group(2).strip()
+    return out
+
+
+def load_bank(bank: Path | None) -> dict[str, dict]:
+    if not bank:
+        return {}
+    data = bank / "data"
+    out = {}
+    for p in sorted(data.glob("questions_*.json")):
+        for q in json.loads(p.read_text(encoding="utf-8")):
+            if q.get("id"):
+                out[str(q["id"])] = q
+    return out
+
+
+def trap_stats(bq: dict, chosen: str) -> dict | None:
+    op, ans = bq.get("options_pct") or {}, str(bq.get("answer") or "")
+    if chosen not in op or chosen == ans:
+        return None
+    wrong = sorted(((k, v.get("全體", 0)) for k, v in op.items() if k != ans), key=lambda kv: -kv[1])
+    rank = [k for k, _ in wrong].index(chosen) + 1
+    return {"bank_id": bq.get("id"), "pct_all": op[chosen].get("全體"), "pct_low": op[chosen].get("待加強"),
+            "rank": rank, "is_top_trap": rank == 1, "pass_rate": bq.get("pass_rate")}
+
+
+def analyse(grading: dict, paper: dict | None, bank: dict[str, dict], year: int | None) -> list[dict]:
+    idx = paper_index(paper)
+    out = []
+    for it in grading.get("items") or []:
+        if it.get("verdict") != "incorrect":
+            continue
+        key = item_key(it.get("id"))
+        q = idx.get(key) or {}
+        ch = letter(it.get("final"))
+        row = {"id": it.get("id"), "chosen": ch, "answer": q.get("answer")}
+        if not ch:
+            row["note"] = "看不出選了哪個選項（複選、塗改或不是選擇題）"
+            out.append(row)
+            continue
+        dn = notes_by_letter(q).get(ch)
+        if dn:
+            row["distractor_note"] = dn
+        bid = None
+        src = str(q.get("source") or "")
+        if src.startswith("bank:"):
+            bid = src[5:]
+        elif year and key.isdigit():
+            bid = f"{year}-{int(key):02d}"
+        if bid and bid in bank:
+            ts = trap_stats(bank[bid], ch)
+            if ts:
+                row["trap_stats"] = ts
+        out.append(row)
+    return out
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="單選題選錯的選項代表什麼")
+    ap.add_argument("--grading", required=True)
+    ap.add_argument("--paper")
+    ap.add_argument("--bank")
+    ap.add_argument("--year", type=int)
+    ap.add_argument("--write", action="store_true")
+    a = ap.parse_args(argv)
+    gpath = Path(a.grading)
+    try:
+        grading = json.loads(gpath.read_text(encoding="utf-8"))
+        paper = json.loads(Path(a.paper).read_text(encoding="utf-8")) if a.paper else None
+    except (OSError, json.JSONDecodeError) as e:
+        print(f"ERROR 讀不到檔案：{e}")
+        return 2
+    rows = analyse(grading, paper, load_bank(Path(a.bank) if a.bank else None), a.year)
+    for r in rows:
+        bits = [f"{r['id']}\t選 {r.get('chosen') or '?'}（正解 {r.get('answer') or '?'}）"]
+        if r.get("distractor_note"):
+            bits.append(f"誘答：{r['distractor_note']}")
+        ts = r.get("trap_stats")
+        if ts:
+            bits.append(f"全國 {ts['pct_all']}% 選這個（待加強 {ts['pct_low']}%），錯誤選項第 {ts['rank']} 名"
+                        + ("，最常見的錯" if ts["is_top_trap"] else ""))
+        if r.get("note"):
+            bits.append(r["note"])
+        print("\t".join(bits))
+    print(f"CHOICE_ERRORS items={len(rows)} with_note={sum(1 for r in rows if r.get('distractor_note'))} "
+          f"with_stats={sum(1 for r in rows if r.get('trap_stats'))}")
+    if a.write:
+        by_id = {str(r["id"]): r for r in rows}
+        for it in grading.get("items") or []:
+            r = by_id.get(str(it.get("id")))
+            if not r or not r.get("chosen"):
+                continue
+            it["chosen"] = r["chosen"]
+            for k in ("distractor_note", "trap_stats"):
+                if r.get(k):
+                    it[k] = r[k]
+        gpath.write_text(json.dumps(grading, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"OK 寫回 {gpath}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_HOMEWORK_GRADER_SCRIPTS_CHOICE_ERRORS_PY_CB0B3C5619
+
 # homework-grader/scripts/make_report.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/scripts/make_report.py")"
 cat > "{{SYNC_ROOT}}/skills/homework-grader/scripts/make_report.py" <<'AGENT_LAZYPACK_HOMEWORK_GRADER_SCRIPTS_MAKE_REPORT_PY_E370D1DA71'
@@ -2096,12 +2365,12 @@ from pathlib import Path
 VERDICTS = ("correct", "incorrect", "unreadable", "blank")
 VERDICT_ZH = {"correct": "對", "incorrect": "錯", "unreadable": "看不清", "blank": "空白"}
 CATEGORIES = ("觀念不清", "條件漏看", "計算失誤", "題意誤解", "方法選錯")
-MODES = ("A", "B", "C", "D", "D1", "D2", "mixed")
+MODES = ("A", "B", "C", "D", "D1", "D2", "D3", "mixed")
 PII_KEYS = {"name", "student_name", "姓名", "seat", "seat_no", "座號", "student_id", "學號", "class", "班級",
             "signature", "簽名"}
 REVIEW_THRESHOLD = 0.7
 FEEDBACK_MAX = 80
-ITEM_MODES = ("A", "B", "C", "D", "D1", "D2")
+ITEM_MODES = ("A", "B", "C", "D", "D1", "D2", "D3")
 ISO_TZ = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$")
 CODE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
@@ -2216,6 +2485,13 @@ def check(doc: dict) -> tuple[list[str], list[str]]:
         elif len(fb) > FEEDBACK_MAX:
             warnings.append(f"{tag}：feedback {len(fb)} 字，超過 {FEEDBACK_MAX} 字")
         mode = it.get("mode") or doc.get("mode")
+        if mode == "D3" and it.get("verdict") not in ("unreadable", "blank"):
+            if not it.get("holistic"):
+                errors.append(f"{tag}：寫作測驗（D3）是整體評分，要寫 holistic: true")
+            if it.get("score") is not None and it.get("score") not in (it.get("levels") or [0, 1, 2, 3, 4, 5, 6]):
+                errors.append(f"{tag}：寫作測驗級分要是 0～6 的整數（現在是 {it.get('score')!r}）")
+            if not it.get("criteria"):
+                warnings.append(f"{tag}：寫作測驗沒有四個向度的證據（criteria）")
         if mode == "A" and not it.get("marks"):
             warnings.append(f"{tag}：模式 A 沒有 marks（作答痕跡）")
         check_scores(it, tag, errors, warnings)
@@ -2292,7 +2568,18 @@ def check_scores(it: dict, tag: str, errors: list, warnings: list) -> None:
             errors.append(f"{tag}：score={score} 是負數")
         if imax is not None and (not _num(imax) or score > imax):
             errors.append(f"{tag}：score={score} 超過 max={imax}")
-        if complete and score != total:
+        levels = it.get("levels")
+        if levels is not None:
+            allowed = [lv.get("score") if isinstance(lv, dict) else lv for lv in levels] if isinstance(levels, list) else []
+            if not allowed or not all(_num(v) for v in allowed):
+                errors.append(f"{tag}：levels 要是允許分數的串列，例如寫作測驗 [0, 1, 2, 3, 4, 5, 6]")
+            elif score not in allowed:
+                errors.append(f"{tag}：score={score} 不是規準的任何一級（{allowed}），不給中間值")
+        if it.get("holistic"):
+            # 整體評分（例如會考寫作 1～6 級分）：各向度只是證據，總級分不是加總
+            if levels is None and imax is None:
+                warnings.append(f"{tag}：整體評分的題目沒有 levels 也沒有 max，檢查不了級分範圍")
+        elif complete and score != total:
             warnings.append(f"{tag}：score={score} 和各向度加總 {total} 不同")
 
 
@@ -4353,6 +4640,71 @@ def test_cli_exit_codes(tmp_path):
     assert out.returncode == 0 and json.loads(out.stdout)["ok"]
 AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_CHECK_STEPS_PY_1D311393B6
 
+# homework-grader/tests/test_choice_errors.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/tests/test_choice_errors.py")"
+cat > "{{SYNC_ROOT}}/skills/homework-grader/tests/test_choice_errors.py" <<'AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_CHOICE_ERRORS_PY_D2D56273D4'
+"""choice_errors.py：選錯的選項對到誘答說明與官方選答比例。"""
+import json
+from pathlib import Path
+
+from choice_errors import analyse, letter, main
+
+GRADING = {"format": "homework-grader/grading", "version": 1, "mode": "C", "items": [
+    {"id": "1", "final": "（B）", "verdict": "incorrect"},
+    {"id": "2", "final": "A", "verdict": "correct"},
+    {"id": "03", "final": "d", "verdict": "incorrect"},
+    {"id": "4", "final": "B、C", "verdict": "incorrect"},
+]}
+PAPER = {"meta": {"subject": "自然"}, "sections": [{"type": "choice", "questions": [
+    {"num": 1, "answer": "A", "source": "bank:115-18", "distractor_notes": ["(B) 以為會浮的物體也能用排水法", "(C) 把質量當體積"]},
+    {"num": 2, "answer": "A", "source": "self"},
+    {"num": 3, "answer": "C", "source": "self", "distractor_notes": ["(D) 只看最後一段"]},
+    {"num": 4, "answer": "A", "source": "self"},
+]}]}
+BANK_Q = {"id": "115-18", "answer": "A", "pass_rate": 0.6, "options_pct": {
+    "A": {"全體": 60.0, "待加強": 20.0}, "B": {"全體": 32.2, "待加強": 48.0},
+    "C": {"全體": 5.0, "待加強": 20.0}, "D": {"全體": 2.8, "待加強": 12.0}}}
+
+
+def test_letter():
+    assert letter("（C）15") == "C"
+    assert letter("c") == "C"
+    assert letter("B、C") is None
+    assert letter("") is None
+
+
+def test_analyse_notes_and_stats():
+    rows = {r["id"]: r for r in analyse(GRADING, PAPER, {"115-18": BANK_Q}, None)}
+    assert set(rows) == {"1", "03", "4"}  # 只看答錯的題目
+    r1 = rows["1"]
+    assert r1["chosen"] == "B" and r1["distractor_note"].startswith("以為會浮")
+    assert r1["trap_stats"]["is_top_trap"] and r1["trap_stats"]["pct_low"] == 48.0
+    assert rows["03"]["distractor_note"] == "只看最後一段" and "trap_stats" not in rows["03"]
+    assert rows["4"]["chosen"] is None and "看不出" in rows["4"]["note"]
+
+
+def test_year_maps_official_paper(tmp_path):
+    bank = {"115-18": BANK_Q}
+    g = {"items": [{"id": "18", "final": "C", "verdict": "incorrect"}]}
+    rows = analyse(g, None, bank, 115)
+    assert rows[0]["trap_stats"]["rank"] == 2 and not rows[0]["trap_stats"]["is_top_trap"]
+
+
+def test_cli_write_keeps_verdict(tmp_path):
+    gp, pp = tmp_path / "GRADING.json", tmp_path / "paper.json"
+    gp.write_text(json.dumps(GRADING, ensure_ascii=False), "utf-8")
+    pp.write_text(json.dumps(PAPER, ensure_ascii=False), "utf-8")
+    bank = tmp_path / "bank" / "data"
+    bank.mkdir(parents=True)
+    (bank / "questions_115.json").write_text(json.dumps([BANK_Q], ensure_ascii=False), "utf-8")
+    assert main(["--grading", str(gp), "--paper", str(pp), "--bank", str(tmp_path / "bank"), "--write"]) == 0
+    out = json.loads(gp.read_text("utf-8"))
+    it = out["items"][0]
+    assert it["verdict"] == "incorrect" and it["chosen"] == "B" and it["trap_stats"]["bank_id"] == "115-18"
+    assert "misconception" not in it
+    assert "chosen" not in out["items"][1]  # 答對的不動
+AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_CHOICE_ERRORS_PY_D2D56273D4
+
 # homework-grader/tests/test_images.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/tests/test_images.py")"
 cat > "{{SYNC_ROOT}}/skills/homework-grader/tests/test_images.py" <<'AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_IMAGES_PY_349E5CC5D7'
@@ -4704,6 +5056,36 @@ def test_malformed_input_exits_2_without_traceback(tmp_path):
         assert res.returncode == 2, (name, res.returncode, res.stderr)
         assert "Traceback" not in res.stderr, (name, res.stderr)
     assert _run_check(tmp_path, json.dumps(GOOD).encode()).returncode == 0
+
+
+def _writing_doc(score=4, holistic=True, levels=(0, 1, 2, 3, 4, 5, 6), criteria=None):
+    doc = copy.deepcopy(GOOD)
+    doc["mode"] = "D3"
+    crit = criteria if criteria is not None else [
+        {"id": d, "label": d, "score": 4, "max": 6, "levels": list(range(0, 7)), "evidence": "第二段", "why": "…"}
+        for d in ("立意取材", "結構組織", "遣詞造句", "錯別字格式標點")]
+    it = {"id": "W1", "final": "全文", "verdict": "correct", "feedback": "…", "confidence": 0.7, "needs_review": False,
+          "evidence": "四個向度", "score": score, "max": 6, "criteria": crit}
+    if holistic:
+        it["holistic"] = True
+    if levels is not None:
+        it["levels"] = list(levels)
+    doc["items"] = [it]
+    return doc
+
+
+def test_writing_holistic_level_is_not_a_sum():
+    errs, warns = check(_writing_doc(score=4))
+    assert errs == [], errs
+    assert not any("加總" in w for w in warns)  # 四向度 4+4+4+4 不等於 4 級分是正常的
+
+
+def test_writing_level_rules():
+    assert any("holistic" in e for e in errors_of(_writing_doc(holistic=False)))
+    assert any("不是規準的任何一級" in e for e in errors_of(_writing_doc(score=4.5)))
+    assert any("0～6" in e for e in errors_of(_writing_doc(score=7, levels=None)))
+    errs, warns = check(_writing_doc(criteria=[]))
+    assert errs == [] and any("四個向度" in w for w in warns)
 AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_MAKE_REPORT_PY_E104167CD3
 
 # homework-grader/tests/test_redpen_ring.py

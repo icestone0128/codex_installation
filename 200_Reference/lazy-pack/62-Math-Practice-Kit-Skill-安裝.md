@@ -172,7 +172,7 @@ name: math-practice-kit
 description: "觸發：段考或小考出題（各科，數學可驗算）、雙向細目表、證明題、情境題、熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
   short-description: "各科出題（Word 題目卷＋答案卷＋雙向細目表）與練習小遊戲；數學另有 SymPy 驗答案、證明題、熟練練習與理解型遊戲"
-  version: "0.4.0"
+  version: "0.4.1"
   last-updated: "2026-12-04"
 ---
 
@@ -19394,6 +19394,9 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/exam-paper.md" <<'AGENT
 - `meta.subject` 寫科目；課綱代碼用 `python3 ../question-bank-builder/scripts/bank.py lookup --subject <科目> --code …` 查，`make_exam_docx.py --verify-codes` 會改讀 `question-bank-builder` 內附的官方課綱。
 - 沒有 SymPy 驗答案：每題寫清楚 `solution`（為什麼對、其他選項錯在哪），出完蓋住答案自己重解，或把題目卷交給另一個 Agent 盲測。
 - 簡答、作文的小題寫 `rubric`（照該科的評分向度）；要整份仿會考卷改用 `mock-exam-builder`。
+- **誘答照真實錯誤寫**：題庫有官方選項分析時，先跑 `python3 ../question-bank-builder/scripts/bank.py traps <題庫> --code <代碼>`，把吸走最多待加強學生的錯誤想法寫成一個誘答；每個誘答在 `distractor_notes` 寫「(B) 以為…」，批改時 `homework-grader` 的 `choice_errors.py` 會把學生選的錯誤選項對回這句。各科常見的誘答熱點見 `../question-bank-builder/references/subjects.md`〈會考 111～115 年實測題型規律〉。
+- **題組與材料**：英語、國文的會考約一半是題組，社會、自然約兩成，段考卷也照這個比例放；材料（短文、圖表、地圖、實驗數據）自己寫或標出處，題目要回到材料找答案，不能只靠背。
+- **代碼太粗的科目寫細項**：英語文法題、國文閱讀題在題目加 `subtopic`（例如「現在完成式」「文言文意」），學習診斷才分得出哪一點弱。只考探究能力的自然題寫 `content_none: true` 和 `perf`。
 - 題目裡不要用半形大括號 `{…}`（會被當成數學式），要用就改全形「｛｝」。
 ## 兩種用法
 
@@ -20054,7 +20057,9 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/minigames.md" <<'AGENT_
 
 ## 各科都可以用
 
-八型小遊戲只看題目、選項與答案，不做數學運算，所以國文（字音字形、詞義、修辭）、英語（單字、句型、詞性配對）、社會（年代排序、地名配對、概念是非）、自然（名詞配對、實驗步驟排序）都能用。素材有 `question-bank-builder` 題庫時用 `bank.py query` 找；誤解代碼用英文蛇形寫法自訂，和 `homework-grader` 的誤解代碼表對齊（表上沒有的寫進回報，之後補表）。
+八型小遊戲只看題目、選項與答案，不做數學運算，所以國文（字音字形、詞義、修辭）、英語（單字、句型、詞性配對）、社會（年代排序、地名配對、概念是非）、自然（名詞配對、實驗步驟排序）都能用。
+
+依會考誘答熱點挑（規律見 `../question-bank-builder/references/subjects.md`〈會考 111～115 年實測題型規律〉）：英語字彙是待加強學生最常亂猜的題型，用配對題、記憶翻牌練單字與片語；國文形近字、依語境用詞用是非題或選擇題，錯的選項照 `bank.py traps` 的錯誤選項寫；社會年代、制度用排序題；自然的操縱、應變、控制變因用分類進框（`references/sort-bins.md`）。素材有 `question-bank-builder` 題庫時用 `bank.py query` 找；誤解代碼用英文蛇形寫法自訂，和 `homework-grader` 的誤解代碼表對齊（表上沒有的寫進回報，之後補表）。
 
 ## 流程
 

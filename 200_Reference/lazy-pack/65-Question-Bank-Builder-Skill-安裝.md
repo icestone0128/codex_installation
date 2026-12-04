@@ -10,6 +10,7 @@
 - 題庫格式：每題的答案、學習內容與學習表現代碼、冊別、難度、題組、全國通過率（有公布才填）、材料類型都放固定欄位，各科共用同一種格式。
 - 出題統計：卷面藍圖、出題最多的代碼、每年都出現的代碼、各冊比重、通過率分布，一律由程式算出，報告裡的數字都找得到出處。
 - 題型卡：把同一種考法抽成可以重複出題的規則（題幹骨架、可替換的變數、誘答規則與對應迷思、難度、評分規準），每張卡有佐證題號，並試產 1 題交給另一個 Agent 獨立驗證；和原題連續 20 字相同會被擋下。
+- 誘答熱點（2026-12-04 新增）：題庫有官方選項分析時，`bank.py traps` 找出吸走最多待加強學生的錯誤選項，給出題、批改與觀念頁用；`subtopic`（細項）給代碼太粗的科目，`content_none` 給官方寫「學習內容：無」的探究題；`new --fill-missing` 在匯入程式先產生題目時補設定檔。各科會考卷型與題型規律已用官方 103～115 年資料核對。
 - 國中與高中都能建：內附國文、英語、數學、社會、自然的官方課綱（國中第四學習階段，以及高中第五學習階段的學習內容），`bank.py curriculum` 匯入；學測、分科等高中題庫用 `--stage 高中`，高中內容不擋。
 
 只產出題庫、分析報告與題型卡，交給其他技能使用：出卷交給 [[62-Math-Practice-Kit-Skill-安裝]]（數學），批改交給 [[64-Homework-Grader-Skill-安裝]]，讀書規劃交給 [[63-AI-Study-Commander-Skill-安裝]]。
@@ -51,7 +52,7 @@ python3 "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/bank.py" check /tmp/
 ## 授權與來源
 
 - 流程、格式與程式都是自己寫的。卷面藍圖、必考清單、題幹骨架與模板卡的想法參考一個沒有授權檔的國中數學會考題庫 repo，只取想法，沒有使用其程式或文字。
-- 各科會考卷型的起點參考 `alenhu2005/taiwan-cap-exam`（MIT）的整理，以自己的話重寫，並要求建題庫時用官方題本核對。
+- 各科會考卷型的起點參考 `alenhu2005/taiwan-cap-exam`（MIT）的整理，以自己的話重寫，並已用官方題本核對；內附英語課綱缺的 5 個代碼依行政院公報原文補上。
 
 <!-- BEGIN EMBEDDED_SKILLS -->
 
@@ -145,7 +146,7 @@ name: question-bank-builder
 description: "觸發：建題庫、整理歷屆考題或考古題、分析出題規律或出題率、做題型卡；會考、學測、段考各科都可用。"
 metadata:
   short-description: "各科蒐集歷屆考題、整理成固定格式題庫、分析出題規律並做題型卡，交給出卷、批改與讀書規劃技能"
-  version: "0.4.0"
+  version: "0.5.0"
   last-updated: "2026-12-04"
 ---
 
@@ -181,9 +182,9 @@ metadata:
 | 讀入 | 專案 `AGENTS.md` | 題庫放哪、找題來源的優先順序 |
 | 交出 | 整份模擬卷（`mock-exam-builder`，各科） | `data/questions_*.json`（出題率、撞題比對）、`題型卡/cards.json`、`data/grade_cutoffs.json`（考完換算參考等級）；它也讀本技能內附的官方課綱 |
 | 交出 | 數學單題與小考（`math-practice-kit`） | `data/questions_*.json`、`題型卡/cards.json`（骨架、誘答規則、難度、`target_pass_rate`） |
-| 交出 | 批改（`homework-grader` 模式 D） | `data/rubrics.json`、題型卡的 `rubric` 與 `common_errors` |
-| 交出 | 各科出題、練習與觀念頁（`math-practice-kit`、`math-concept-page`） | `bank.py query` 找例題與陷阱、`bank.py lookup` 查代碼敘述；數學另有它們自己的查題工具 |
-| 交出 | 學習紀錄診斷（`learning-diagnosis`） | 題目的代碼、難度、通過率（診斷時對回每題考什麼） |
+| 交出 | 批改（`homework-grader` 模式 D） | `data/rubrics.json`、題型卡的 `rubric` 與 `common_errors`；單選題的常見錯誤選項用 `bank.py traps` |
+| 交出 | 各科出題、練習與觀念頁（`math-practice-kit`、`math-concept-page`） | `bank.py query` 找例題與陷阱、`bank.py traps` 找誘答熱點、`bank.py lookup` 查代碼敘述；數學另有它們自己的查題工具 |
+| 交出 | 學習紀錄診斷（`learning-diagnosis`） | 題目的代碼、`perf`、`subtopic`、難度、通過率（診斷時對回每題考什麼；代碼太粗時看細項，官方沒有學習內容的題目看學習表現） |
 | 交出 | 讀書規劃（`ai-study-commander`） | `命題分析報告.md` 第七節：各等第目標要先練的骨架與代碼 |
 | 交出 | 數學觀念頁與查題（`math-concept-page` 的 `content_repo.py`） | 數學題庫沿用既有欄位，所以照樣讀得到 |
 
@@ -226,12 +227,13 @@ metadata:
 
 | 指令 | 做什麼 |
 | :-- | :-- |
-| `new <題庫> --subject --exam [--grades] [--strands]` | 建空題庫骨架；資料夾已有檔案就停 |
+| `new <題庫> --subject --exam [--grades] [--strands] [--fill-missing]` | 建空題庫骨架；資料夾已有檔案就停，`--fill-missing` 只補缺的設定檔（匯入程式先產生題目時用），既有檔案不動 |
 | `curriculum --subject <科目> [--stage 高中] --out <檔>` | 用內附官方課綱（國文、英語、數學、社會、自然，`assets/curriculum/`；國中用第四學習階段，`--stage 高中` 用第五學習階段的學習內容）建 `curriculum.json`；保留已填的冊別章節，覆寫前自動備份 |
-| `query <題庫> [--code] [--book] [--difficulty] [--type] [--year] [--keyword] [--json]` | 各科查題：例題、陷阱、難度、通過率；出題、觀念頁、診斷技能用在其他科時從這裡找素材 |
+| `query <題庫> [--code] [--subtopic] [--book] [--difficulty] [--type] [--year] [--keyword] [--json]` | 各科查題：例題、陷阱、難度、通過率；`--code` 也比對學習表現代碼；出題、觀念頁、診斷技能用在其他科時從這裡找素材 |
+| `traps <題庫> [--code] [--years] [--min-low 35] [--min-all 25] [--json]` | 誘答熱點：從官方選項分析（`options_pct`）找出吸走最多待加強或全體考生的錯誤選項，只輸出題號、代碼與比例；出題的誘答設計、批改的常見錯誤、觀念頁先講哪個誤解都從這裡拿 |
 | `lookup --subject <科目> --code <代碼>` | 查課綱代碼的官方敘述，不需要題庫（國中、高中都查） |
-| `check <題庫>` | 必填欄位、id 重複、答案格式、易中難、課綱代碼與冊別、分科、題組題號、通過率範圍、題目圖存在、非選有沒有規準；連題型卡一起查。國中題庫用到高中代碼只提醒、不擋（2026-12-04 Arry：高中內容不需要擋）；`stage` 是高中的題庫不提醒 |
-| `stats <題庫> [--years 113-115 \| --last N] [--top N] [--include-mock] [--md] [--json]` | 卷面藍圖（難度依題型分開）、分科題數、出題最多的代碼（同分全列）、每年都出現的代碼、各冊題數、通過率分布；預設只算官方試題 |
+| `check <題庫>` | 必填欄位、id 重複、答案格式、易中難、課綱代碼與冊別、分科、題組題號、通過率範圍、題目圖存在、非選有沒有規準、`subtopic` 格式；官方學習內容為「無」的題目（`content_none`）有學習表現就只提醒；連題型卡一起查。國中題庫用到高中代碼只提醒、不擋（2026-12-04 Arry：高中內容不需要擋）；`stage` 是高中的題庫不提醒 |
+| `stats <題庫> [--years 113-115 \| --last N] [--top N] [--include-mock] [--md] [--json]` | 卷面藍圖（難度依題型分開）、分科題數、出題最多的代碼（同分全列）、每年都出現的代碼、細項（`subtopic`）、只考學習表現的題目、各冊題數、通過率分布；預設只算官方試題 |
 | `cards <題庫> [--copy-len 20]` | 題型卡必填欄位、佐證題號存在、誘答至少 3 條、非選要有 `rubric.levels`、和原題連續 20 字相同就報錯 |
 
 測試：在技能資料夾執行 `python3 -m unittest discover -s scripts/tests`。
@@ -267,6 +269,9 @@ metadata:
 - **題組位置照印象寫**：要從題本文字（例如「回答第 X～Y 題」）判斷，每年都看（數學 113、114 年是第 24～25 題，115 年是第 23～25 題，外部資料常說成固定兩題）。`stats` 顯示「未標記」只代表還沒建 groups 檔，不代表沒有題組。
 - **課綱代碼的轉貼網頁很多**（學校、補習班、出版社）：只能當線索。國中五科直接用 `bank.py curriculum` 匯入內附的官方課綱（國家教育研究院原檔整理，附雜湊）；其他學段才自己找教育部或國教院的領綱，在 `curriculum.json` 的 `說明` 寫核對狀態。
 - **二手來源的數字常互相矛盾**（新聞、補習班對分科比例、題數的說法不同）：題本還沒進來前，規律只能寫成「預備稿」，每條標出處等級（官方／多個二手一致／單一二手／推論）；題本進來後一律以 `stats` 重算的為準。等級門檻也常被轉載，要回官方公告核對，沒核對的標「轉載未核對」。
+- **官方寫「學習內容：無」就硬塞代碼**：會考自然 111–115 年有 28 題只考探究能力，官方命題依據的學習內容是「無」。照官方留空、填 `content_none: true` 和學習表現，不要自己挑一個看起來相關的學習內容。
+- **內附課綱以為完整**：2026-12-04 發現上游整理的英語課綱缺 5 個代碼（編號跳號），已依行政院公報補上（`assets/curriculum/英語.json` 的 `patched`）。匯入後 `check` 報「不在課綱對照表」時，先查是不是內附檔漏收，再查題目標錯。
+- **代碼太粗就照代碼診斷**：英語所有文法題都是 Ad-IV-1、字彙題都是 Ac-IV-4，國文閱讀多半是 Ad-IV-2。這些科目整理題庫時加 `subtopic`（細項），診斷與出題才分得出是哪個文法點。
 - **試產題的正解字母容易偏一邊**（實測照一張卡試產 300 題，C 佔了一半）：卡片的 `quality_checks` 要寫選項怎麼排，讓四個字母都會出現。
 
 ## 隱私與著作權
@@ -6469,6 +6474,11 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/assets/curriculum/英語.json"
    "text": "句子的發音、重音及語調。"
   },
   {
+   "code": "Ab-IV-2",
+   "official_code": "Ab-Ⅳ-2",
+   "text": "歌謠、韻文的節奏與音韻。"
+  },
+  {
    "code": "Ab-IV-3",
    "official_code": "Ab-Ⅳ-3",
    "text": "字母拼讀規則（含字母拼讀的精熟能力、字彙拼寫的輔助）。"
@@ -6509,6 +6519,11 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/assets/curriculum/英語.json"
    "text": "常見的圖表。"
   },
   {
+   "code": "Ae-IV-3",
+   "official_code": "Ae-Ⅳ-3",
+   "text": "公共場所廣播(如捷運、車站、機場廣播)。"
+  },
+  {
    "code": "Ae-IV-4",
    "official_code": "Ae-Ⅳ-4",
    "text": "簡易賀卡、書信、電子郵件。"
@@ -6522,6 +6537,11 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/assets/curriculum/英語.json"
    "code": "Ae-IV-6",
    "official_code": "Ae-Ⅳ-6",
    "text": "簡易故事的背景、人物、事件和結局。"
+  },
+  {
+   "code": "Ae-IV-7",
+   "official_code": "Ae-Ⅳ-7",
+   "text": "敘述者的觀點、態度、及寫作目的。"
   },
   {
    "code": "Ae-IV-8",
@@ -6678,6 +6698,10 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/assets/curriculum/英語.json"
    "text": "能以簡易的英語描述圖片。"
   },
   {
+   "code": "2-IV-11",
+   "text": "能參與簡易的英語短劇表演。"
+  },
+  {
    "code": "2-IV-12",
    "text": "能以簡易的英語參與引導式討論。"
   },
@@ -6744,6 +6768,10 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/assets/curriculum/英語.json"
   {
    "code": "3-IV-14",
    "text": "能快速閱讀了解文章重點，並有效應用於廣泛閱讀中。"
+  },
+  {
+   "code": "3-IV-15",
+   "text": "能分析及判斷文章內容，了解敘述者的觀點、態度及寫作目的。"
   },
   {
    "code": "3-IV-16",
@@ -7123,6 +7151,19 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/assets/curriculum/英語.json"
    "code": "D-Ⅴ-8",
    "text": "資訊的評估，及任務的規劃與完成。"
   }
+ ],
+ "patched": [
+  {
+   "date": "2026-12-04",
+   "codes": [
+    "Ab-IV-2",
+    "Ae-IV-3",
+    "Ae-IV-7",
+    "2-IV-11",
+    "3-IV-15"
+   ],
+   "reason": "上游整理檔缺這 5 個代碼（編號跳號；會考 111–115 官方試題分析用到 Ae-IV-7、3-IV-15），依行政院公報 eg024068 第五章《十二年國民基本教育課程綱要語文領域－英語文》原文補上"
+  }
  ]
 }
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_ASSETS_CURRICULUM_JSON_EBB9B5DB4F
@@ -7274,7 +7315,7 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/bank-schema.md" <<'
 | `num` | 是 | 卷面題號（整數） |
 | `type` | 是 | `choice`（單選）、`essay`（非選）、`writing`（寫作）、`listening`（聽力單選） |
 | `answer` | 是 | 單選寫一個字母 A～E；非選寫參考答案或「見規準」 |
-| `codes` | 是 | 學習內容代碼陣列，至少一個，要在 `curriculum.json` 裡 |
+| `codes` | 是 | 學習內容代碼陣列，至少一個，要在 `curriculum.json` 裡；官方寫「無」時留空並填 `content_none`（見下） |
 | `book` | 是 | 冊別，例如 `B1`（七上）…`B6`（九下）；國小或段考用學校冊別 |
 | `difficulty` | 是 | `易`／`中`／`難`；有全國通過率時依通過率分，沒有時依解題步數與觀念數判斷並在 `notes` 註明 |
 | `perf` | 建議 | 學習表現代碼陣列 |
@@ -7289,6 +7330,11 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/bank-schema.md" <<'
 | `rubric` | 非選建議 | 評分規準在哪（`rubrics.json` 的鍵或官方 PDF 檔名） |
 | `source` | 非官方必填 | 沒有這欄＝官方歷屆試題；模擬卷、自編題寫出處，例如 `翰林第3次模擬`、`self` |
 | `notes` | 選填 | 判讀、核對與爭議的說明 |
+| `content_none` | 官方寫「無」才填 | `true`：官方命題依據的學習內容是「無」，只考學習表現（例如自然的探究能力題）。這時 `codes` 留空陣列、`perf` 至少一個；`check` 只提醒 |
+| `subtopic` | 選填 | 細項：代碼太粗時再細分，例如英語 Ad-IV-1 下的「現在完成式」、國文 Ab-IV-1 下的「形近字」。一段文字；同一科的寫法要一致，學習診斷會依「代碼＋細項」分開判斷 |
+| `options_pct` | 有官方選項分析才填 | 各選項的選答百分比，例如 `{"A": {"全體": 80.3, "精熟": 98.7, "基礎": 88.2, "待加強": 41.8}, …}`；`traps` 指令讀它找誘答熱點 |
+| `pass_by_level`、`discrimination` | 有官方試題分析才填 | 各程度通過率 `{"精熟": 0.99, "基礎": 0.88, "待加強": 0.42}`、鑑別度 |
+| `form` | 選填 | 外部或人工的題型標記（例如「圖表判讀」）；來源寫在 `notes` 或 `sources.md`，不是官方分類時要註明 |
 
 範例（假資料）：
 
@@ -7450,7 +7496,7 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/sources.md" <<'AGEN
 1. **專案自己指定的來源**：專案 `AGENTS.md` 有〈題庫來源優先順序〉之類的規定就照它，前一層找得到合用的就不往下。
 2. **已經有的題庫**：題庫根底下已有這個考試＋科目的資料夾，就從缺的地方補，不重建。數學會考已有完整題庫時直接跳到分析或題型卡。
 3. **官方來源**（上網時第一優先）：
-   - 國中教育會考（國立臺灣師範大學心理與教育測驗研究發展中心，cap.rcpet.edu.tw）：歷屆試題、參考答案、非選擇題與寫作測驗評分規準（含各級分樣卷說明）、等級加權分數門檻；有公布的試題分析（各題通過率等）。
+   - 國中教育會考（國立臺灣師範大學心理與教育測驗研究發展中心，cap.rcpet.edu.tw）：歷屆試題、參考答案、非選擇題與寫作測驗評分規準（含各級分樣卷說明）、等級加權分數門檻；有公布的試題分析（各題通過率等）。111 年起每科另有逐題「試題分析」PDF：題目、評量目標、學習表現與學習內容代碼（官方命題依據）、精熟／基礎／待加強通過率、各選項選答比例，直接當代碼與誘答的依據，不用自己標；103～110 年沒有，代碼要自己對。歷屆檔案多放在 Google Drive 分享連結，年份頁是 `exam/<年>/<年>exam.html`。
    - 108 課綱各領域課程綱要（教育部、國家教育研究院公布的正式版）：學習表現與學習內容代碼。國中國文、英語、數學、社會、自然已內附在技能的 `assets/curriculum/`（國教院原檔整理，附下載日期與 SHA-256），用 `bank.py curriculum` 匯入，不用再找。
    - 高中：大學入學考試中心（ceec.edu.tw）公布的學測、分科測驗歷屆試題、參考答案、非選擇題評分原則與試題分析。
    - 教科書出版社公開的單元表、進度表（冊別章節對照用）。
@@ -7467,6 +7513,7 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/sources.md" <<'AGEN
 | 課綱領綱 | `curriculum.json` | 停在代碼對照：不憑記憶寫代碼 |
 | 冊別章節（教科書版本） | `book`、`chapter` | 用領綱的年級，冊別留空並標註 |
 | 試題分析（通過率） | `pass_rate`、等第分析 | 省略 `pass_rate`，難度改用解題步數判斷並註明 |
+| 逐題試題分析（代碼、選項比例） | `codes`、`perf`、`topic`（評量目標）、`options_pct`、`pass_by_level`、`content_none` | 代碼照領綱自己對、選項比例留空（`traps` 不能用） |
 | 等級門檻 | `grade_cutoffs.json` | 報告不做等級換算 |
 | 聽力音檔 | `listening` 題 | 聽力題只收文字，不做聽力題型卡 |
 
@@ -7529,22 +7576,35 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/references/subje
 cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/subjects.md" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_REFERENCES_SUBJECTS_MD_EC6AF0BE93'
 # 各科差異
 
-流程與格式各科相同，差在材料、題型與要特別小心的地方。會考卷型以第三方整理的 113～115 年題本為起點，**建題庫時用官方題本實際核對**，以官方為準並寫進 `BANK.json` 的 `notes`。
+流程與格式各科相同，差在材料、題型與要特別小心的地方。下表的會考卷型已用心測中心 103～115 年官方題本、參考答案與試題分析核對（2026-12-04）；之後新的年份仍以官方為準，寫進 `BANK.json` 的 `notes`。
 
-| 科目 | 會考卷型（待官方核對） | 常見材料 `stimulus` | 題型卡重點 | 特別注意 |
+| 科目 | 會考卷型（官方核對） | 常見材料 `stimulus` | 題型卡重點 | 特別注意 |
 | :-- | :-- | :-- | :-- | :-- |
 | 數學 | 25 題單選＋2 題非選（0～3 級分） | 圖形、統計圖、表格、對話 | 數值可換、誘答對應計算錯誤；非選兩小題分工 | 已有完整會考題庫與 `math-practice-kit`，通常只需要分析或補卡；答案用 SymPy 驗 |
-| 國文 | 42 題單選（單題＋題組） | 文字（白話、文言、圖表閱讀） | 骨架看閱讀動作：文意理解、推論、修辭、字音字形；題組引文規格 | 引文有著作權：題型卡只寫文本類型與篇幅，不貼原文 |
-| 寫作測驗 | 1 題引導寫作，一至六級分 | 文字、圖片、圖表材料 | `writing` 卡：引導方式、評分向度、各級分樣子 | 規準照官方名稱；官方樣卷只摘要特徵 |
-| 英語 | 閱讀單選（單題＋題組）；另有聽力 | 文字、表格、廣告、對話 | 閱讀骨架：主旨、細節、推論、字義；題組文本類型 | 聽力沒有音檔就不做 `listening` 卡；單字難度對照國中常用字表 |
-| 社會 | 單選，歷史、地理、公民穿插（單題＋題組） | 地圖、統計圖、史料、新聞 | 骨架：資料判讀、概念轉譯（學生自己推出概念名稱）、因果推論 | 分科代碼前綴（歷、地、公）；時事題材要附可查證來源與日期 |
-| 自然 | 單選（單題＋題組） | 實驗、統計圖、表格、圖片 | 骨架：讀圖、變因判斷、推論原因、單位換算 | 計算題答案用程式驗；實驗情境要合理可做 |
+| 國文 | 42 題單選（約 23 題單題＋19 題題組，111 年起；103～110 年 48 題） | 文字（白話、文言、圖表閱讀） | 骨架看閱讀動作：文意理解、推論、修辭、字音字形；題組引文規格 | 引文有著作權：題型卡只寫文本類型與篇幅，不貼原文 |
+| 寫作測驗 | 1 題引導寫作，一至六級分（完全離題、只寫題目、只抄題目或引導文、用詩歌體、空白給 0 級分） | 文字、圖片、圖表材料 | `writing` 卡：引導方式、評分向度、各級分樣子 | 規準照官方名稱；官方樣卷只摘要特徵 |
+| 英語 | 閱讀 43 題單選（約 19～21 題單題、1 題看圖、22～24 題題組，111 年起；103～110 年 40～41 題）；聽力 21 題另卷 | 文字、表格、廣告、對話 | 閱讀骨架：主旨、細節、推論、字義；題組文本類型 | 聽力沒有音檔就不做 `listening` 卡；單字難度對照國中常用字表 |
+| 社會 | 54 題單選，歷史、地理、公民穿插（約 4 組題組、11 題，111 年起；103～110 年 63 題） | 地圖、統計圖、史料、新聞 | 骨架：資料判讀、概念轉譯（學生自己推出概念名稱）、因果推論 | 分科代碼前綴（歷、地、公）；時事題材要附可查證來源與日期 |
+| 自然 | 50 題單選（約 4 組題組、8～9 題，111 年起；103～110 年 54 題） | 實驗、統計圖、表格、圖片 | 骨架：讀圖、變因判斷、推論原因、單位換算 | 計算題答案用程式驗；實驗情境要合理可做 |
 
 分科的科目建題庫時加 `--strands`：自然 `生物,理化,地科,跨科`、社會 `歷史,地理,公民,跨科`；`stats` 會多一張〈分科題數〉表。
 
 高中（學測、分科測驗、高中段考）：格式與流程一樣，`new --stage 高中`、`curriculum --stage 高中`（內附的是第五學習階段學習內容，沒有學習表現）；卷型、題數與通過率以大考中心公布的為準，寫進 `BANK.json` 的 `notes`。分科的科目同樣用 `--strands`。
 
 國小、段考：沒有統一卷型與通過率，卷型以使用者提供的考卷或學校公告為準，`difficulty` 依解題步數判斷並註明；`book` 用學校實際使用的冊別。
+
+## 會考 111～115 年實測題型規律（出題、觀念頁、批改共用）
+
+這一節是各科題型規律的主版本：`math-concept-page`、`math-practice-kit`、`homework-grader`、`learning-diagnosis` 用到時都指回這裡。數字來自官方試題分析（111～115 年，各科 210～270 題）；建好題庫後用 `bank.py stats`、`bank.py traps` 可以重算或往後更新。
+
+| 科目 | 主要考什麼 | 誘答熱點（某個錯誤選項吸走大量待加強學生） | 代碼粗細與診斷 |
+| :-- | :-- | :-- | :-- |
+| 國文 | 閱讀為主：現代文本 Ad-IV-2、古文 Ad-IV-4、圖表輔助說明 Bc-IV-3、韻文 Ad-IV-3；學習表現多是 5-IV-3（理解內容、形式與寫作特色）；題組約 43% | 標點效果、依語境選詞、字形，以及文言與白話的文意 | 很粗：閱讀題多半同一個代碼，題庫要加 `subtopic`（例如「標點」「形近字」「文言文意」） |
+| 英語 | 單題考字彙（Ac-IV-4）與文法（Ad-IV-1）約一半；題組考細節、字義猜測、主旨與作者目的、推論、克漏字；題組約 53% | 文法單題與字彙單題；待加強學生在字彙題最常接近亂猜 | 很粗：所有文法題同一個代碼，`subtopic` 寫文法點（例如「現在完成式」「關係代名詞」） |
+| 社會 | 範圍最廣：5 年用了約 147 個學習內容代碼，單一代碼最多 8 次；歷史、地理、公民各約三分之一；學習表現以「用知識解析現象」和「用圖表、地圖、年表呈現並解釋」為主 | 概念理解與因果推論；人口金字塔、水資源成因、親屬關係、投票原則這類材料判讀 | 很細：單一代碼樣本少，診斷看主題（代碼前段，例如 `地Ac`）或分科 |
+| 自然 | 理化約一半、生物與地科各約四分之一；學習表現以「把知識連結到現象與數據並推論」為主；有約 1 成題目官方寫「學習內容：無」，只考探究能力 | 遺傳比例、排水法、電功率與電費、氣壓與風、血糖恆定圖表、光合與呼吸、濃度、操縱變因、細胞分裂 | 很細，另有只考學習表現的題目：診斷看主題，探究題用 `perf`（`content_none`） |
+
+共同：四科全是單選（寫作另考），材料判讀（圖表、地圖、實驗數據、非連續文本）是共同主軸。單選題的價值在「選錯哪個選項代表哪種誤解」：題庫有官方選項分析時用 `bank.py traps`，出題時把誘答對到誤解（`distractor_notes`），批改時用 `homework-grader` 的 `choice_errors.py`。
 
 ## 題目數量不夠時
 
@@ -7560,12 +7620,14 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/bank.py" <<'AGENT_LAZY
 """題庫建置工具（question-bank-builder）。只用標準函式庫。
 
 指令：
-  new   <題庫資料夾> --subject 自然 --exam 會考 [--grades 7-9] [--strands 生物,理化,地科,跨科]
-                                                                  建立空題庫骨架（資料夾已有檔案就停）
+  new   <題庫資料夾> --subject 自然 --exam 會考 [--grades 7-9] [--strands 生物,理化,地科,跨科] [--fill-missing]
+                                                                  建立空題庫骨架（資料夾已有檔案就停；--fill-missing 只補缺的檔案）
   curriculum --subject 自然 --out <題庫>/data/curriculum.json     用技能內附的官方課綱（國文、英語、數學、社會、自然）
                                                                   建課綱對照；保留已填的冊別章節，覆寫前自動備份
-  query <題庫資料夾> [--code A,B] [--book B3] [--difficulty 中] [--type choice] [--year 115] [--keyword 字] [--json]
+  query <題庫資料夾> [--code A,B] [--subtopic 細項] [--book B3] [--difficulty 中] [--type choice] [--year 115] [--keyword 字] [--json]
                                                                   查題（給出題、觀念頁、診斷用）
+  traps <題庫資料夾> [--code A,B] [--years 111-115] [--min-low 35] [--min-all 25] [--json]
+                                                                  誘答熱點：官方選項分析裡吸走最多人的錯誤選項（出題、批改、觀念頁用）
   lookup --subject 自然 --code Ba-IV-1,po-IV-1                    查課綱代碼的官方敘述（不需要題庫，國中高中都查）
   check <題庫資料夾>                                              檢查題目、題組、課綱代碼與題型卡；有 ERROR 結束碼 1
                                                                   （國中題庫用到高中代碼只提醒；BANK.json stage 是高中時不提醒）
@@ -7730,7 +7792,17 @@ def check_questions(bank: Path, rep: Report) -> list[dict]:
             if k not in q or q[k] in ("", None, []):
                 if k == "year" and q.get("source"):
                     continue
+                if k == "codes" and q.get("content_none"):
+                    if q.get("perf"):
+                        rep.warn(f"{where}：官方命題依據的學習內容是「無」（content_none），只用學習表現 {','.join(q['perf'])} 追蹤")
+                    else:
+                        rep.err(f"{where}：content_none 的題目至少要有一個學習表現代碼（perf）")
+                    continue
                 rep.err(f"{where}：缺少 {k}")
+        if q.get("content_none") and q.get("codes"):
+            rep.err(f"{where}：content_none 的題目不該再填學習內容代碼")
+        if "subtopic" in q and not (isinstance(q["subtopic"], str) and q["subtopic"].strip()):
+            rep.err(f"{where}：subtopic 要是一段文字（例如「現在完成式」），不用就整欄拿掉")
         qid = q.get("id")
         if qid:
             if qid in seen:
@@ -7923,6 +7995,9 @@ def compute_stats(bank: Path, years_spec: str | None, last: int | None, include_
         }
     code_count = collections.Counter(c for q in sel for c in (q.get("codes") or []))
     perf_count = collections.Counter(c for q in sel for c in (q.get("perf") or []))
+    subtopic_count = collections.Counter(f"{'、'.join(q.get('codes') or q.get('perf') or ['—'])}｜{q['subtopic']}"
+                                         for q in sel if q.get("subtopic"))
+    content_none = [q for q in sel if q.get("content_none")]
 
     def top_with_ties(counter: collections.Counter) -> list[tuple[str, int]]:
         ranked = counter.most_common()
@@ -7969,6 +8044,9 @@ def compute_stats(bank: Path, years_spec: str | None, last: int | None, include_
         "top_perf": [{"code": c, "count": n, "desc": str(perfs.get(c, ""))} for c, n in top_with_ties(perf_count)],
         "strands": dict(collections.Counter(q.get("strand") for q in sel if q.get("strand"))),
         "every_year_codes": [{"code": c, "desc": desc(c)} for c in every_year],
+        "subtopics": [{"subtopic": k, "count": n} for k, n in subtopic_count.most_common()],
+        "content_none": {"count": len(content_none),
+                         "perf": dict(collections.Counter(c for q in content_none for c in q.get("perf") or []).most_common())},
         "books": dict(sorted(book_count.items(), key=lambda kv: str(kv[0]))),
         "chapters": dict(chapter_count.most_common()),
         "pass_rate": pass_rate,
@@ -7999,6 +8077,13 @@ def stats_markdown(s: dict) -> str:
     out += [f"| {r['code']} | {r['count']} | {r['desc'][:40]} |" for r in s["top_codes"]]
     out += ["", f"## 每年都出現的學習內容（{len(s['every_year_codes'])} 個）", ""]
     out += [f"- {r['code']}　{r['desc'][:40]}" for r in s["every_year_codes"]] or ["- （只選了一年，或沒有）"]
+    if s.get("subtopics"):
+        out += ["", "## 細項（subtopic）", "", "| 代碼｜細項 | 次數 |", "| :-- | --: |"]
+        out += [f"| {r['subtopic']} | {r['count']} |" for r in s["subtopics"][: s["top"] * 2]]
+    if (s.get("content_none") or {}).get("count"):
+        cn = s["content_none"]
+        out += ["", f"## 只考學習表現的題目（官方學習內容為「無」）：{cn['count']} 題", ""]
+        out += [f"- {k}　{v} 題" for k, v in cn["perf"].items()]
     out += ["", "## 各冊題數", "", "| 冊 | 題數 |", "| :-- | --: |"]
     out += [f"| {b} | {n} |" for b, n in s["books"].items()]
     if s["pass_rate"]:
@@ -8011,9 +8096,17 @@ def stats_markdown(s: dict) -> str:
 
 def cmd_new(a) -> int:
     bank = Path(a.bank)
-    if bank.exists() and any(bank.iterdir()):
-        print(f"ERROR {bank} 已經有檔案，不覆寫")
+    fill = getattr(a, "fill_missing", False)
+    if bank.exists() and any(bank.iterdir()) and not fill:
+        print(f"ERROR {bank} 已經有檔案，不覆寫；匯入程式先產生了題目時，用 --fill-missing 只補缺的設定檔")
         return 1
+    made: list[str] = []
+
+    def write_new(path: Path, text: str) -> None:
+        if path.exists():
+            return  # --fill-missing: never overwrite
+        path.write_text(text, encoding="utf-8")
+        made.append(str(path.relative_to(bank)))
     (bank / "data").mkdir(parents=True, exist_ok=True)
     (bank / "raw").mkdir(exist_ok=True)
     (bank / "題型卡").mkdir(exist_ok=True)
@@ -8029,15 +8122,16 @@ def cmd_new(a) -> int:
         "copyright": "試題著作權屬原出題單位；只供自己讀書與練習，不公開、不進 Git",
         "notes": "",
     }
-    (bank / "BANK.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    (bank / "data" / "curriculum.json").write_text(
-        json.dumps({"說明": "", "學習表現": {}, "學習內容": {}, "冊別章節": {}}, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8")
-    (bank / "題型卡" / "cards.json").write_text("[]\n", encoding="utf-8")
-    (bank / "sources.md").write_text(
-        "# 資料來源\n\n| 資料 | 年份 | 網址或位置 | 取得日期 | 授權或使用限制 |\n| :-- | :-- | :-- | :-- | :-- |\n",
-        encoding="utf-8")
-    print(f"OK 建立 {bank}（BANK.json、sources.md、data/curriculum.json、題型卡/cards.json、raw/）")
+    write_new(bank / "BANK.json", json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
+    write_new(bank / "data" / "curriculum.json",
+              json.dumps({"說明": "", "學習表現": {}, "學習內容": {}, "冊別章節": {}}, ensure_ascii=False, indent=2) + "\n")
+    write_new(bank / "題型卡" / "cards.json", "[]\n")
+    write_new(bank / "sources.md",
+              "# 資料來源\n\n| 資料 | 年份 | 網址或位置 | 取得日期 | 授權或使用限制 |\n| :-- | :-- | :-- | :-- | :-- |\n")
+    if fill:
+        print(f"OK 補建 {bank}：{'、'.join(made) or '沒有缺的檔案'}（既有檔案不動）")
+    else:
+        print(f"OK 建立 {bank}（BANK.json、sources.md、data/curriculum.json、題型卡/cards.json、raw/）")
     return 0
 
 
@@ -8108,7 +8202,9 @@ def cmd_query(a) -> int:
     want = {norm_code(c) for c in (a.code or "").split(",") if c.strip()}
     out = []
     for q in items:
-        if want and not want & {norm_code(c) for c in q.get("codes") or []}:
+        if want and not want & {norm_code(c) for c in (q.get("codes") or []) + (q.get("perf") or [])}:
+            continue
+        if a.subtopic and a.subtopic not in str(q.get("subtopic") or ""):
             continue
         if a.book and q.get("book") != a.book:
             continue
@@ -8120,8 +8216,9 @@ def cmd_query(a) -> int:
             continue
         if a.keyword and a.keyword not in json.dumps(q, ensure_ascii=False):
             continue
-        out.append({k: q.get(k) for k in ("id", "year", "num", "type", "codes", "book", "chapter", "topic", "difficulty",
-                                           "pass_rate", "skeleton", "trap", "img", "source") if q.get(k) not in (None, "", [])})
+        out.append({k: q.get(k) for k in ("id", "year", "num", "type", "codes", "perf", "subtopic", "book", "chapter", "topic",
+                                           "difficulty", "pass_rate", "skeleton", "trap", "img", "source")
+                    if q.get(k) not in (None, "", [])})
     out = out[: a.limit]
     if a.json:
         print(json.dumps(out, ensure_ascii=False, indent=1))
@@ -8130,6 +8227,57 @@ def cmd_query(a) -> int:
             print(f"{q['id']}\t{','.join(q.get('codes') or [])}\t{q.get('difficulty', '')}\t{q.get('topic', '')}"
                   + (f"\t陷阱：{q['trap']}" if q.get("trap") else ""))
         print(f"QUERY matched={len(out)}")
+    return 0
+
+
+def find_traps(items: list[dict], codes: set[str], years: set[int] | None, min_low: float, min_all: float) -> list[dict]:
+    """官方選項分析（options_pct：各選項在全體／精熟／基礎／待加強的選答百分比）裡的誘答熱點。"""
+    out = []
+    for q in items:
+        op, ans = q.get("options_pct") or {}, str(q.get("answer") or "")
+        if not op or len(ans) != 1 or not is_official(q):
+            continue
+        if years and q.get("year") not in years:
+            continue
+        if codes and not codes & {norm_code(c) for c in (q.get("codes") or []) + (q.get("perf") or [])}:
+            continue
+        wrong = {k: v for k, v in op.items() if k != ans and isinstance(v, dict)}
+        if not wrong:
+            continue
+        k_low = max(wrong, key=lambda k: wrong[k].get("待加強", 0))
+        k_all = max(wrong, key=lambda k: wrong[k].get("全體", 0))
+        low, allp = wrong[k_low].get("待加強", 0), wrong[k_all].get("全體", 0)
+        if low < min_low and allp < min_all:
+            continue
+        out.append({"id": q.get("id"), "codes": q.get("codes") or [], "perf": q.get("perf") or [],
+                    "subtopic": q.get("subtopic"), "topic": q.get("topic"), "answer": ans, "pass_rate": q.get("pass_rate"),
+                    "trap_low": {"option": k_low, "pct": low}, "trap_all": {"option": k_all, "pct": allp},
+                    "trap_basic": {"option": k_all, "pct": wrong[k_all].get("基礎")}, "trap": q.get("trap")})
+    out.sort(key=lambda r: -max(r["trap_low"]["pct"], r["trap_all"]["pct"]))
+    return out
+
+
+def cmd_traps(a) -> int:
+    """誘答熱點：給出題（誘答設計）、批改（常見錯誤選項）、觀念頁（先講哪個誤解）用；只輸出題號與統計，不輸出題目文字。"""
+    rep = Report()
+    items = load_questions(Path(a.bank), rep)
+    if not any(q.get("options_pct") for q in items):
+        print("ERROR 題庫沒有 options_pct（官方選項分析）；會考 111 年起的試題分析才有")
+        return 1
+    years = None
+    if a.years:
+        avail = sorted({q["year"] for q in items if isinstance(q.get("year"), int)})
+        years = set(parse_years(a.years, avail, None))
+    codes = {norm_code(c) for c in (a.code or "").split(",") if c.strip()}
+    out = find_traps(items, codes, years, a.min_low, a.min_all)[: a.limit]
+    if a.json:
+        print(json.dumps(out, ensure_ascii=False, indent=1))
+    else:
+        for r in out:
+            print(f"{r['id']}\t{','.join(r['codes'] or r['perf'])}\t答 {r['answer']}\t通過率 {r['pass_rate']}\t"
+                  f"待加強最常選 {r['trap_low']['option']} {r['trap_low']['pct']}%\t全體最常錯選 {r['trap_all']['option']} {r['trap_all']['pct']}%"
+                  f"\t{r.get('topic') or ''}")
+        print(f"TRAPS matched={len(out)}")
     return 0
 
 
@@ -8195,6 +8343,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--grades", default="")
     p.add_argument("--strands", default="", help="分科或主軸，逗號分隔，例如 生物,理化,地科,跨科")
     p.add_argument("--stage", default="國中", choices=["國小", "國中", "高中"], help="學段（高中題庫的第五學習階段代碼是正常內容）")
+    p.add_argument("--fill-missing", action="store_true", help="資料夾已有題目（例如匯入程式先產生）時，只補缺的設定檔，不覆寫")
     p.set_defaults(func=cmd_new)
     p = sub.add_parser("curriculum", help="把官方課綱轉成題庫用的 curriculum.json")
     p.add_argument("--subject", help="國文、英語、數學、社會、自然（用技能內附的官方課綱）")
@@ -8204,7 +8353,8 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_curriculum)
     p = sub.add_parser("query", help="依代碼、冊別、難度、題型、年份、關鍵字查題")
     p.add_argument("bank")
-    p.add_argument("--code")
+    p.add_argument("--code", help="學習內容或學習表現代碼，逗號分隔")
+    p.add_argument("--subtopic", help="細項關鍵字（題目有 subtopic 欄位時）")
     p.add_argument("--book")
     p.add_argument("--difficulty")
     p.add_argument("--type")
@@ -8214,6 +8364,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--include-mock", action="store_true")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_query)
+    p = sub.add_parser("traps", help="誘答熱點：官方選項分析裡吸走最多人的錯誤選項")
+    p.add_argument("bank")
+    p.add_argument("--code", help="學習內容或學習表現代碼，逗號分隔")
+    p.add_argument("--years")
+    p.add_argument("--min-low", type=float, default=35, help="待加強學生選同一個錯誤選項的百分比門檻")
+    p.add_argument("--min-all", type=float, default=25, help="全體考生選同一個錯誤選項的百分比門檻")
+    p.add_argument("--limit", type=int, default=30)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_traps)
     p = sub.add_parser("lookup", help="查課綱代碼的官方敘述（不需要題庫）")
     p.add_argument("--subject", required=True)
     p.add_argument("--code", required=True, help="逗號分隔")
@@ -8287,7 +8446,7 @@ def run(*argv):
     return code, buf.getvalue()
 
 
-class BankTest(unittest.TestCase):
+class _Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.bank = Path(self.tmp.name) / "cap-science"
@@ -8318,6 +8477,8 @@ class BankTest(unittest.TestCase):
         c.update(extra)
         return c
 
+
+class BankTest(_Base):
     def test_new_refuses_existing(self):
         code, out = run("new", str(self.bank), "--subject", "自然", "--exam", "會考")
         self.assertEqual(code, 1)
@@ -8474,6 +8635,88 @@ class BankTest(unittest.TestCase):
         self.assertIn("共 2 題", out)
         code, out = run("stats", str(self.bank), "--years", "115", "--include-mock")
         self.assertIn("共 3 題", out)
+
+class NewFieldsTest(_Base):
+    """0.5.0：content_none、subtopic、new --fill-missing、traps。"""
+
+    def test_content_none_with_perf_only_warns(self):
+        self.write("questions_115.json", [q("115-01", 115, 1, codes=[], content_none=True, perf=["pe-IV-2"])])
+        code, out = run("check", str(self.bank))
+        self.assertEqual(code, 0, out)
+        self.assertIn("content_none", out)
+        self.assertIn("pe-IV-2", out)
+
+    def test_content_none_needs_perf_and_no_codes(self):
+        self.write("questions_115.json", [q("115-01", 115, 1, codes=[], content_none=True, perf=[]),
+                                          q("115-02", 115, 2, content_none=True)])
+        code, out = run("check", str(self.bank))
+        self.assertEqual(code, 1)
+        self.assertIn("至少要有一個學習表現", out)
+        self.assertIn("不該再填學習內容代碼", out)
+
+    def test_missing_codes_still_errors_without_flag(self):
+        self.write("questions_115.json", [q("115-01", 115, 1, codes=[])])
+        code, out = run("check", str(self.bank))
+        self.assertEqual(code, 1)
+        self.assertIn("缺少 codes", out)
+
+    def test_subtopic_validation_stats_and_query(self):
+        self.write("questions_115.json", [q("115-01", 115, 1, subtopic="比熱"), q("115-02", 115, 2, "Bb-IV-2", "B2", subtopic=" ")])
+        code, out = run("check", str(self.bank))
+        self.assertEqual(code, 1)
+        self.assertIn("subtopic 要是一段文字", out)
+        self.write("questions_115.json", [q("115-01", 115, 1, subtopic="比熱"), q("115-02", 115, 2, "Bb-IV-2", "B2", subtopic="熱平衡")])
+        code, out = run("stats", str(self.bank), "--years", "114-115")
+        self.assertEqual(code, 0, out)
+        self.assertIn("細項（subtopic）", out)
+        self.assertIn("Ba-IV-1｜比熱", out)
+        code, out = run("query", str(self.bank), "--subtopic", "熱平衡", "--json")
+        rows = json.loads(out)
+        self.assertEqual([r["id"] for r in rows], ["115-02"])
+
+    def test_query_matches_perf_code(self):
+        self.write("questions_115.json", [q("115-01", 115, 1, codes=[], content_none=True, perf=["pe-IV-2"])])
+        code, out = run("query", str(self.bank), "--code", "pe-IV-2", "--json")
+        self.assertEqual([r["id"] for r in json.loads(out)], ["115-01"])
+
+    def test_stats_lists_content_none(self):
+        self.write("questions_115.json", [q("115-01", 115, 1, codes=[], content_none=True, perf=["pe-IV-2"]), q("115-02", 115, 2)])
+        code, out = run("stats", str(self.bank), "--years", "115")
+        self.assertIn("只考學習表現的題目", out)
+        self.assertIn("pe-IV-2", out)
+
+    def test_new_fill_missing_keeps_existing(self):
+        (self.bank / "BANK.json").write_text('{"schema": "question-bank-builder/1", "subject": "自然", "notes": "keep"}', "utf-8")
+        (self.bank / "sources.md").unlink()
+        code, out = run("new", str(self.bank), "--subject", "自然", "--exam", "會考", "--fill-missing")
+        self.assertEqual(code, 0, out)
+        self.assertIn("sources.md", out)
+        self.assertIn('"keep"', (self.bank / "BANK.json").read_text("utf-8"))
+        self.assertTrue((self.bank / "sources.md").exists())
+        code, out = run("new", str(self.bank), "--subject", "自然", "--exam", "會考", "--fill-missing")
+        self.assertIn("沒有缺的檔案", out)
+
+    def test_traps(self):
+        op = {"A": {"全體": 20.0, "待加強": 45.0}, "B": {"全體": 60.0, "待加強": 30.0},
+              "C": {"全體": 15.0, "待加強": 15.0}, "D": {"全體": 5.0, "待加強": 10.0}}
+        calm = {"A": {"全體": 5.0, "待加強": 20.0}, "B": {"全體": 85.0, "待加強": 50.0},
+                "C": {"全體": 5.0, "待加強": 15.0}, "D": {"全體": 5.0, "待加強": 15.0}}
+        self.write("questions_115.json", [q("115-01", 115, 1, options_pct=op, topic="能判讀溫度圖"),
+                                          q("115-02", 115, 2, "Bb-IV-2", "B2", options_pct=calm)])
+        code, out = run("traps", str(self.bank), "--json")
+        self.assertEqual(code, 0, out)
+        rows = json.loads(out)
+        self.assertEqual([r["id"] for r in rows], ["115-01"])
+        self.assertEqual(rows[0]["trap_low"], {"option": "A", "pct": 45.0})
+        self.assertNotIn("text", rows[0])
+        code, out = run("traps", str(self.bank), "--code", "Bb-IV-2")
+        self.assertIn("matched=0", out)
+
+    def test_traps_needs_option_analysis(self):
+        code, out = run("traps", str(self.bank))
+        self.assertEqual(code, 1)
+        self.assertIn("options_pct", out)
+
 
 
 if __name__ == "__main__":

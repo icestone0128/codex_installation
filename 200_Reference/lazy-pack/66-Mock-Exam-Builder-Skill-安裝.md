@@ -10,6 +10,7 @@
 - 品質關卡：洩答、極端字、數值選項排序、課綱範圍（高中內容在國中卷只提醒，高中卷不提醒）、和官方試題字句撞題（只用雜湊指紋，不含試題文字）、誘答說明、答案字母分布、正解是唯一最長選項、否定問法、情境題比例，以及數學、社會、自然、寫作各自的規則。
 - 非選與寫作：評分規準加 3／2／1 分（寫作 6／4／2 級分）樣卷，樣卷要交給批改技能盲改、改回原本的級分才算通過。
 - 輸出：題本與答案卷分開的 HTML／PDF，紙本卷頭可以印 QR Code；數學卷交給 [[62-Math-Practice-Kit-Skill-安裝]] 產生 Word 並用 SymPy 驗答案。
+- 補強卷讀學習診斷（2026-12-04）：診斷的細項變成題位的 `subtopic_hint`，只考探究能力的學習表現變成 `perf_hint`；只考學習表現的題目（`content_none`）檢查時只提醒。
 - 考完換算參考等級：數學用加權分數（選擇 85％＋非選 15％），其他科用答對題數；題數不到正式卷一半就不換算。
 
 題庫與題型卡來自 [[65-Question-Bank-Builder-Skill-安裝]]，樣卷盲改與考完批改交給 [[64-Homework-Grader-Skill-安裝]]。
@@ -147,7 +148,7 @@ name: mock-exam-builder
 description: "觸發：會考模擬卷、照考古題卷型出模擬卷、依等第出卷（C 到 B）、依弱點出補強卷；整份卷含答案規準樣卷，各科。"
 metadata:
   short-description: "依官方卷型與題位通過率排藍圖、出整份模擬卷（各科），跑品質關卡、樣卷盲改、輸出題本與答案卷並換算參考等級"
-  version: "0.2.0"
+  version: "0.2.1"
   last-updated: "2026-12-04"
 ---
 
@@ -180,7 +181,7 @@ metadata:
 | 交出／借用 | `math-practice-kit` | `paper.json` 就是它的出題規格：數學卷用它的 `make_exam_docx.py` 驗答案並產生 Word |
 | 交出 | `homework-grader` | 非選的 `rubric` 與 `samples`（先盲改驗證樣卷，考完再用同一份規準批改） |
 | 交出 | 作答網站（之後做） | `paper.json`、題本 PDF 卷頭的 QR Code |
-| 讀入 | `learning-diagnosis` | `DIAGNOSIS.json` 的 `next_paper.focus_codes`：`plan --focus-file` 出補強卷 |
+| 讀入 | `learning-diagnosis` | `DIAGNOSIS.json` 的 `next_paper`：`focus_codes`／`counts` 放進題位的 `codes_hint`，`subtopics` 變成 `subtopic_hint`（同代碼底下的細項輪流放），`focus_perf`／`counts_perf` 變成 `perf_hint`（探究能力題，學習內容可為「無」） |
 | 交出 | `learning-diagnosis`、`ai-study-commander` | 考完的 `paper.json`（每題代碼、難度、目標通過率）＋批改結果，給診斷與下一輪讀書計畫 |
 
 ## 需要的輸入
@@ -215,7 +216,7 @@ metadata:
 | 指令 | 做什麼 |
 | :-- | :-- |
 | `forms` | 列出內附卷型（`assets/forms.json`：各科 115 年題數、題組位置、時間、各題位 113～115 平均通過率、品質門檻） |
-| `plan` | 產生藍圖：題位目標通過率＝官方同題號平均＋難度位移；有題庫時依出題率建議代碼與題型卡；縮小版用 `--choices N [--essays M]`（平均抽題位、保留前易後難與第一組題組）；補強卷用 `--focus-file DIAGNOSIS.json` 或 `--focus-codes A-7-3,S-8-8`（預設 6 成題位放弱點代碼，`--focus-share` 調） |
+| `plan` | 產生藍圖：題位目標通過率＝官方同題號平均＋難度位移；有題庫時依出題率建議代碼與題型卡；縮小版用 `--choices N [--essays M]`（平均抽題位、保留前易後難與第一組題組）；補強卷用 `--focus-file DIAGNOSIS.json` 或 `--focus-codes A-7-3,S-8-8`（預設 6 成題位放弱點代碼，`--focus-share` 調；診斷有細項或學習表現時，題位另帶 `subtopic_hint`、`perf_hint`） |
 | `check [--partial]` | 品質關卡：單題（洩答、極端字、數值排序、課綱範圍、撞題指紋、誘答說明…）與全卷（答案分布、正解最長、否定問法、情境比例、各科規則、和藍圖比難度） |
 | `score` | 考完換算參考等級：加權分數或答對題數兩種門檻都支援；題數不到官方一半就不換算 |
 | `render [--pdf]` | 題本與答案卷 HTML／PDF；題組引導語依科目自動印；非選留作答空間 |
@@ -1362,6 +1363,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/paper-schema.md" <<'AGE
 | `options_are_images` | 四個選項都是圖時寫 `true`（社會、自然正式卷每卷都有幾題） |
 | `hidden_concept` | 社會轉譯型題幹：學生要自己推出的概念名稱，這個詞不能出現在題幹、材料、選項 |
 | `bridge` | 混合考點題：說明兩個概念怎麼一起用到（`codes` 有兩個不同主題的代碼時） |
+| `subtopic` | 選填：代碼底下的細項（例如英語 Ad-IV-1 的「現在完成式」）；藍圖題位有 `subtopic_hint` 時照寫，學習診斷會依「代碼＋細項」分開判斷 |
+| `content_none` | 只考探究能力、官方命題依據沒有學習內容時寫 `true`：`codes` 留空、`perf` 至少一個（藍圖題位有 `perf_hint` 時用它）；`check` 只提醒 |
 
 ## 非選題與樣卷
 
@@ -1728,15 +1731,25 @@ def shrink(slots: list[dict], n_choice: int, n_essay: int | None) -> list[dict]:
     return out + keep
 
 
+FOCUS_EXTRA: dict = {"perf": set(), "subtopics": {}}
+
+
 def load_focus(a) -> tuple[list[str], dict[str, int]]:
-    """補強卷的弱點代碼：--focus-codes 或 learning-diagnosis 的 DIAGNOSIS.json（next_paper.focus_codes 與 counts）。"""
+    """補強卷的弱點代碼：--focus-codes 或 learning-diagnosis 的 DIAGNOSIS.json（next_paper 的 focus_codes、counts；
+    0.2.0 起另讀 focus_perf／counts_perf（只考學習表現的探究能力）與 subtopics（代碼底下的細項））。"""
     codes: list[str] = []
     counts: dict[str, int] = {}
+    FOCUS_EXTRA["perf"], FOCUS_EXTRA["subtopics"] = set(), {}
     if a.focus_file:
         d = load_json(Path(a.focus_file))
         np_ = d.get("next_paper") or {}
         codes += [norm_code(c) for c in np_.get("focus_codes") or []]
         counts = {norm_code(k): int(v) for k, v in (np_.get("counts") or {}).items() if isinstance(v, (int, float)) and v > 0}
+        perf = [norm_code(c) for c in np_.get("focus_perf") or []]
+        codes += perf
+        counts.update({norm_code(k): int(v) for k, v in (np_.get("counts_perf") or {}).items() if isinstance(v, (int, float)) and v > 0})
+        FOCUS_EXTRA["perf"] = set(perf)
+        FOCUS_EXTRA["subtopics"] = {norm_code(k): list(v) for k, v in (np_.get("subtopics") or {}).items() if v}
     if a.focus_codes:
         codes += [norm_code(c) for c in a.focus_codes.split(",") if c.strip()]
     seen: list[str] = []
@@ -1854,10 +1867,19 @@ def cmd_plan(a) -> int:
         # 補強題位：照難度由易到難輪流放弱點代碼，易題先確認基本功
         targets = sorted(choice_slots, key=lambda s: -(s.get("target_p") or 0))[:k]
         seq = focus_sequence(focus, focus_counts, k)
+        sub_i: dict[str, int] = collections.defaultdict(int)
         for code, s in zip(seq, sorted(targets, key=lambda s: s["num"])):
-            s["codes_hint"] = [code]
             s["focus"] = True
             s.pop("card_hint", None)
+            if code in FOCUS_EXTRA["perf"]:  # 探究能力：官方學習內容可為「無」，題目寫 perf 與 content_none
+                s.pop("codes_hint", None)
+                s["perf_hint"] = [code]
+                continue
+            s["codes_hint"] = [code]
+            subs = FOCUS_EXTRA["subtopics"].get(code)
+            if subs:  # 代碼底下的細項輪流放（例如同一個文法代碼底下的「現在完成式」）
+                s["subtopic_hint"] = subs[sub_i[code] % len(subs)]
+                sub_i[code] += 1
         notes.append(f"補強卷：{k} 個題位（約 {a.focus_share:.0%}）放弱點代碼 {'、'.join(focus)}，其餘照出題率")
     if a.target:
         notes.append(forms["targets"][a.target]["note"])
@@ -2012,7 +2034,12 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
             rep.err(f"{where}：difficulty 要是 易／中／難")
         codes = [norm_code(c) for c in q.get("codes") or []]
         if not codes and kind != "writing":
-            rep.err(f"{where}：沒有學習內容代碼")
+            if q.get("content_none") and q.get("perf"):
+                rep.warn(f"{where}：只考學習表現（content_none），學習內容留空")
+            else:
+                rep.err(f"{where}：沒有學習內容代碼（只考探究能力的題目寫 content_none: true 和 perf）")
+        if "subtopic" in q and not (isinstance(q["subtopic"], str) and q["subtopic"].strip()):
+            rep.err(f"{where}：subtopic 要是一段文字，不用就拿掉")
         for c in codes:
             if c in senior_codes or re.search(r"-V(?:[a-z]|-)", c):
                 if meta.get("stage") != "高中":
@@ -2796,6 +2823,36 @@ class PaperTest(unittest.TestCase):
         self.assertIn(hints.count("A-7-3"), (4, 5))  # 6:2 分到 6 個題位＝4.5:1.5，餘數相同，4:2 或 5:1 都合理
         self.assertGreaterEqual(hints.count("S-8-8"), 1)
         self.assertGreater(hints.count("A-7-3"), hints.count("S-8-8"))
+
+    def test_plan_focus_perf_and_subtopics(self):
+        diag = self.dir / "DIAGNOSIS.json"
+        diag.write_text(json.dumps({"next_paper": {"focus_codes": ["Ad-IV-1"], "counts": {"Ad-IV-1": 4},
+                                                   "subtopics": {"Ad-IV-1": ["現在完成式", "比較級"]},
+                                                   "focus_perf": ["3-IV-15"], "counts_perf": {"3-IV-15": 2}}},
+                                   ensure_ascii=False), "utf-8")
+        bp = self.dir / "bp.json"
+        code, out = run("plan", "--form", "cap-英語", "--focus-file", diag, "--choices", 10, "--out", bp)
+        self.assertEqual(code, 0, out)
+        slots = [s for s in json.loads(bp.read_text("utf-8"))["slots"] if s.get("focus")]
+        self.assertEqual(len(slots), 6)
+        subs = [s["subtopic_hint"] for s in slots if s.get("codes_hint") == ["Ad-IV-1"]]
+        self.assertEqual(len(subs), 4)
+        self.assertEqual(set(subs), {"現在完成式", "比較級"})
+        perf = [s for s in slots if s.get("perf_hint") == ["3-IV-15"]]
+        self.assertEqual(len(perf), 2)
+        self.assertTrue(all("codes_hint" not in s for s in perf))
+
+    def test_content_none_item_accepted_with_perf(self):
+        p = good_paper()
+        q = p["sections"][0]["questions"][2]
+        q["codes"], q["content_none"], q["perf"] = [], True, ["n-IV-4"]
+        code, out = self.check(p)
+        self.assertEqual(code, 0, out)
+        self.assertIn("content_none", out)
+        q.pop("perf")
+        code, out = self.check(p)
+        self.assertEqual(code, 1)
+        self.assertIn("content_none: true 和 perf", out)
 
     def test_math_essay_division(self):
         p = good_paper()

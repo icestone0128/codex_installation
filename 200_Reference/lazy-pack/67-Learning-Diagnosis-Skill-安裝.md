@@ -8,6 +8,7 @@
 
 - 讀批改結果（[[64-Homework-Grader-Skill-安裝]] 的 `GRADING.json`）、同資料夾的卷子（[[66-Mock-Exam-Builder-Skill-安裝]]、[[62-Math-Practice-Kit-Skill-安裝]] 的 `paper.json`）、練習遊戲匯出的誤解紀錄，以及錯題流程的學習紀錄總表。
 - 依學習內容代碼判斷狀態（弱點、待觀察、已掌握、資料不足）與走勢；基礎題答錯權重較高；樣本少不下重話；看不清與需覆核的題目不算對錯，太多就整科暫停。
+- 代碼粗細不同的科目（0.2.0）：英語、國文用「代碼＋細項」分開判斷；社會、自然的代碼樣本少時合併到主題（代碼前段）再判斷，主題是弱點時答錯過的代碼也進補強卷；官方沒有學習內容的探究題改用學習表現追蹤。
 - 找出跨考卷與練習一直出現的誤解；遊戲誤解要靠批改紀錄的單元對回代碼，對不到就提醒，不猜。
 - 產出固定格式的 `DIAGNOSIS.json`：補強卷代碼與題數（模擬卷技能 `plan --focus-file` 直接讀）、依錯因建議交給哪個技能、照「隔天、一週後、考前」排的複習日；另產出給人看的報告。
 
@@ -67,13 +68,13 @@ name: learning-diagnosis
 description: "觸發：學習紀錄診斷、孩子哪裡弱、彙整考卷與練習紀錄、有沒有進步、一直犯的錯、下一步練什麼、補強卷考哪些代碼；各科。"
 metadata:
   short-description: "彙整批改結果、考卷、練習遊戲與錯題總表，依學習內容代碼找出弱點、持續的誤解與走勢，產出補強卷代碼、建議行動與複習日"
-  version: "0.1.0"
+  version: "0.2.0"
   last-updated: "2026-12-04"
 ---
 
 # 學習紀錄診斷（learning-diagnosis）
 
-只做一件事：把一個學生**已經有的學習紀錄**彙整起來，依學習內容代碼判斷哪裡弱、哪種錯一直出現、有沒有進步，產出固定格式的 `DIAGNOSIS.json` 與給人看的 `學習診斷報告.md`，交給出卷、練習與讀書規劃技能。各科都可以。
+只做一件事：把一個學生**已經有的學習紀錄**彙整起來，依學習內容代碼（代碼太粗時再分細項；只考探究能力的題目用學習表現）判斷哪裡弱、哪種錯一直出現、有沒有進步，產出固定格式的 `DIAGNOSIS.json` 與給人看的 `學習診斷報告.md`，交給出卷、練習與讀書規劃技能。各科都可以。
 
 > 狀態（2026-12-04）：先行建置，只用假資料測過。錯題入口網站的「考卷」頁籤做好、累積真實紀錄後再實測並修正（Arry 指示）。
 
@@ -96,11 +97,11 @@ metadata:
 | 方向 | 對象 | 交接的東西 |
 | :-- | :-- | :-- |
 | 讀入 | `homework-grader` | `GRADING*.json`：每題對錯、錯因五類、誤解代碼（`misconception.unit` 是學習內容代碼）、規準分數、需覆核 |
-| 讀入 | `mock-exam-builder`、`math-practice-kit` | 同一個資料夾的 `paper.json`：每題的學習內容代碼、難度、目標通過率 |
+| 讀入 | `mock-exam-builder`、`math-practice-kit` | 同一個資料夾的 `paper.json`：每題的學習內容代碼、學習表現、細項（`subtopic`）、`content_none`、難度、目標通過率 |
 | 讀入 | `math-practice-kit` | 練習遊戲匯出的 `我的誤解紀錄-<日期>.json`（第一次就對、沒看提示也對、誤解次數） |
 | 讀入 | 錯題四步流程 | `學習紀錄總表.json`（`progress_table.py` 產生）：每個代碼的錯題數、最近一次錯、錯因 |
 | 讀入 | `question-bank-builder` | `bank.py lookup` 查代碼的官方敘述（報告要寫單元名稱時） |
-| 交出 | `mock-exam-builder` | `DIAGNOSIS.json` 的 `next_paper.focus_codes` 與 `counts`：`plan --focus-file DIAGNOSIS.json` 出補強卷 |
+| 交出 | `mock-exam-builder` | `DIAGNOSIS.json` 的 `next_paper`（`focus_codes`、`counts`、`subtopics`、`focus_perf`、`counts_perf`）：`plan --focus-file DIAGNOSIS.json` 出補強卷，細項與學習表現會變成題位提示 |
 | 交出 | `math-concept-page`、`math-practice-kit`、`ai-study-commander`、`code-animation-video` | `actions`：依主要錯因建議交給誰、做什麼 |
 
 ## 需要的輸入
@@ -114,7 +115,7 @@ metadata:
 1. **找紀錄**：確認資料夾與科目；紀錄裡不能有姓名、學號（`GRADING.json` 本來就沒有；誤解紀錄的暱稱工具會丟掉）。
 2. **跑診斷**：`python3 scripts/diagnose.py run <資料夾...> --out-dir <輸出資料夾> [--subject 數學] [--exam-date 2026-12-20]`。
 3. **看警告**：每一條 `WARN` 都處理或寫進回報：誤解寫成字串、對不到單元的誤解（用 `--unit-map` 補）、沒有 `paper.json`、需覆核的題目、小樣本。
-4. **讀報告、寫結論**：照 `references/rules.md` 解讀狀態（弱點、待觀察、已掌握、資料不足）與走勢；結論一律附數字（答對幾題中幾題、加權失分、幾個日期出現）。
+4. **讀報告、寫結論**：照 `references/rules.md` 解讀狀態（弱點、待觀察、已掌握、資料不足）與走勢；單一代碼樣本少時看〈主題〉表（社會、自然常見），英語國文看細項；結論一律附數字（答對幾題中幾題、加權失分、幾個日期出現）。
 5. **交接**：要出補強卷就交 `mock-exam-builder plan --focus-file <輸出>/DIAGNOSIS.json`；`actions` 列的技能照建議接；`python3 scripts/diagnose.py check <輸出>/DIAGNOSIS.json` 要 `errors=0`。
 
 ## 工具（`scripts/diagnose.py`，只用標準函式庫）
@@ -143,7 +144,7 @@ metadata:
 
 - 每個結論都找得到 `DIAGNOSIS.json` 裡的數字；沒有心算、沒有估計值。
 - 看不清、需覆核的題目沒有算進對錯；誤解對不到單元時有警告，沒有自己猜代碼。
-- `next_paper.focus_codes` 只來自「弱點」或「待觀察」，不含「資料不足」。
+- `next_paper.focus_codes` 只來自「弱點」或「待觀察」，或標了 `via_theme` 的主題補救代碼（本身資料不足、主題是弱點、而且答錯過）；其他「資料不足」不放。
 - 輸出沒有姓名、暱稱、學號。
 
 ## Gotchas
@@ -153,6 +154,9 @@ metadata:
 - **只看答對率**：基礎題答錯比難題答錯嚴重。工具用難度加權（易 3、中 2、難 1；非選依失分比例），報告排序看加權失分與優先度，不只看百分比。
 - **自訂輸出格式**：下游讀不到。補強卷建議一律放 `next_paper`（`focus_codes`、`counts`），不要另寫一份自己的 JSON。
 - **小樣本下重話**：一科只有幾題時不要說「最弱」，照工具標「待觀察」。
+- **英語國文只看代碼**：官方代碼太粗（所有文法題都是 Ad-IV-1），照代碼只會得到「文法弱」。卷子或題庫要有 `subtopic`，診斷才分得出是哪個文法點；沒有細項時報告要寫明「代碼太粗，看不出細項」。
+- **社會自然的代碼樣本太少就說沒問題**：單一代碼常常只考一兩次，「資料不足」不等於沒問題；看〈主題〉表，主題是弱點時工具會把答錯過的代碼一起放進補強卷（`via_theme`）。
+- **探究能力題被當成「未標代碼」丟掉**：官方學習內容是「無」的題目（自然 111–115 年 28 題）要在卷子寫 `content_none: true` 和 `perf`，工具才會用學習表現追蹤。
 - **把改善中的代碼當弱點**：走勢改善、最近一次答對、沒有持續誤解的代碼，工具標「待觀察」，補強卷只放少量複測。
 
 ## 隱私
@@ -219,6 +223,9 @@ cat > "{{SYNC_ROOT}}/skills/learning-diagnosis/references/diagnosis-schema.md" <
 ```
 
 - `status` 只有 `弱點`、`待觀察`、`已掌握`、`資料不足`。
+- 0.2.0 起 `codes[]` 每列另有 `subtopic`（細項，沒有是 `null`）、`kind`（`學習內容`／`學習表現`）、`theme`（主題）、`theme_status`、`via_theme`（主題補救才有，狀態一定是「資料不足」）。同一個代碼有不同細項時會有多列。
+- 0.2.0 起每科另有 `themes[]`：`{"code": "地Ac", "attempts": 5, "correct": 1, "accuracy": 0.2, "weighted_miss": 9.0, "status": "弱點", "trend": "資料不足", …}`。
+- 0.2.0 起 `next_paper` 另有 `subtopics`（`{"Ad-IV-1": ["現在完成式"]}`，鍵一定在 `focus_codes` 裡）、`focus_perf`、`counts_perf`（只考學習表現的探究能力，例如 `["pe-IV-1"]`）。舊的讀取端只讀 `focus_codes`／`counts` 也照樣能用。
 - 缺的值是 `null`，不填估計值。
 - 最外層的 `next_paper` 給 `mock-exam-builder plan --focus-file` 讀；它取 `--subject`，或批改題數最多的那一科。
 - 版本規則：欄位只增不改名；改意思時 `version` 加 1。
@@ -234,7 +241,7 @@ cat > "{{SYNC_ROOT}}/skills/learning-diagnosis/references/input-formats.md" <<'A
 | 紀錄 | `format` | 產生者 | 用到的欄位 |
 | :-- | :-- | :-- | :-- |
 | 批改結果 | `homework-grader/grading` | `homework-grader` | `subject`、`graded_at`（日期）、`items[].id`、`verdict`、`needs_review`、`error_category`、`misconception{code,label,unit}`、`score`、`max` |
-| 卷子 | 沒有 `format`，有 `meta` 與 `sections` | `mock-exam-builder`、`math-practice-kit` | `meta.subject`；每題 `num`、`codes`、`difficulty`、`estimated_p`／`target_p`／`target_pass_rate` |
+| 卷子 | 沒有 `format`，有 `meta` 與 `sections` | `mock-exam-builder`、`math-practice-kit` | `meta.subject`；每題 `num`、`codes`、`perf`、`subtopic`、`content_none`、`difficulty`、`estimated_p`／`target_p`／`target_pass_rate`（`perf`、`subtopic`、`content_none` 也可以寫在批改結果的那一題，批改結果優先） |
 | 練習遊戲 | `math-practice-kit/mistake-log`（第 1 版） | `math-practice-kit` 的 `my-log.html` 或小遊戲結算 | `range.to`／`exportedAt`（日期）、`games[].attempts`、`correct`、`firstTry{items,correct,independent}`、`mistakes[{code,label,count}]`、`replays` |
 | 錯題總表 | `mistake-workflow/progress-table` | 錯題四步流程 `progress_table.py` | `rows[].code`、`unit`（判斷科目）、`case_count`、`last_wrong_date`、`error_counts` |
 
@@ -280,6 +287,12 @@ cat > "{{SYNC_ROOT}}/skills/learning-diagnosis/references/rules.md" <<'AGENT_LAZ
 - 非選題：`2 ×（滿分 − 得分）÷ 滿分`。
 - 錯題總表的每一題錯題：2。
 
+## 計分單位（0.2.0）
+
+- 一題記在它的**學習內容代碼**；題目有 `subtopic`（細項）時記在「代碼＋細項」，例如英語 `Ad-IV-1｜現在完成式` 和 `Ad-IV-1｜比較級` 分開判斷。英語、國文的官方代碼很粗（所有文法題都是 Ad-IV-1），不分細項會只得到「文法弱」。
+- 官方命題依據的學習內容是「無」（`content_none`，例如自然的探究能力題）或題目只有學習表現時，記在**學習表現代碼**（`kind: 學習表現`），例如 `pe-IV-1`。這類單位不放進 `focus_codes`，放 `focus_perf`。
+- 一個代碼都沒有的題目歸「未標代碼」，不算進任何結論。
+
 ## 代碼的狀態
 
 | 狀態 | 條件 |
@@ -290,6 +303,12 @@ cat > "{{SYNC_ROOT}}/skills/learning-diagnosis/references/rules.md" <<'AGENT_LAZ
 | 待觀察 | 其他 |
 
 整科批改不到 8 題時，「弱點」「已掌握」都改成「待觀察」。
+
+## 主題合併（0.2.0）
+
+- 主題＝代碼第一個「-」前面那段：`地Ac-IV-2` → `地Ac`、`Eb-IV-8` → `Eb`、`pe-IV-1` → `pe`。一題在同一主題只算一次（兩個代碼同主題不重複算）。
+- 主題用和代碼相同的狀態規則判斷，列在 `themes`。社會、自然的代碼很細（會考 5 年用了 113～147 個代碼，單一代碼最多考 8 次），單一代碼常常「資料不足」，主題才看得出弱點。
+- **主題補救**：代碼本身「資料不足」、但所屬主題是「弱點」，而且這個代碼答錯過（考卷、錯題本或練習），就標 `via_theme: true` 一起放進補強卷，排在代碼本身是弱點或待觀察的後面；狀態仍寫「資料不足」，不改成弱點。
 
 ## 走勢
 
@@ -302,7 +321,7 @@ cat > "{{SYNC_ROOT}}/skills/learning-diagnosis/references/rules.md" <<'AGENT_LAZ
 ## 優先度與補強卷
 
 - 優先度＝加權失分＋2 ×（這個代碼上的持續誤解數）＋1（最近一次答錯）＋0.5 ×（練習遊戲裡對到這個代碼的誤解次數）－2（走勢改善且最近一次答對）。
-- 補強卷代碼：狀態是弱點或待觀察的代碼，依優先度取前 `--focus-n` 個（預設 4）；題數分配 `--paper-items`（預設 10）：每個代碼先 1 題，剩下的一題一題給「優先度 ÷（已分到題數＋1）」最大的代碼，兩個以上代碼時一個代碼最多一半；小科目每個代碼 2 題。
+- 補強卷代碼：狀態是弱點或待觀察的計分單位，加上主題補救的代碼，依優先度取前 `--focus-n` 個（預設 4）；同一個代碼的不同細項各算一個單位，題數加總到代碼，細項列在 `subtopics`；學習表現單位放 `focus_perf`／`counts_perf`；題數分配 `--paper-items`（預設 10）：每個代碼先 1 題，剩下的一題一題給「優先度 ÷（已分到題數＋1）」最大的代碼，兩個以上代碼時一個代碼最多一半；小科目每個代碼 2 題。
 - 需覆核的題目超過那一科所有題目的兩成：那一科 `blocked: true`，不給補強卷代碼。
 - 答錯卻沒有學習內容代碼的題目（沒有 `paper.json`、`unit` 也不是代碼）：報告會提醒補資料，不算進任何代碼的結論。
 
@@ -327,7 +346,7 @@ cat > "{{SYNC_ROOT}}/skills/learning-diagnosis/references/rules.md" <<'AGENT_LAZ
 
 ## 實測後要調的地方
 
-這些門檻是先行設定，網站做好後用真實紀錄校準：8 題的小科目門檻、±25 個百分點的走勢門檻、易中難的權重、持續誤解的「最近兩個日期」。
+這些門檻是先行設定，網站做好後用真實紀錄校準：8 題的小科目門檻、±25 個百分點的走勢門檻、易中難的權重、持續誤解的「最近兩個日期」、主題的切法（代碼前段）與主題補救要不要也算「待觀察」的主題。
 AGENT_LAZYPACK_LEARNING_DIAGNOSIS_REFERENCES_RULES_MD_249D0B1C1B
 
 # learning-diagnosis/scripts/diagnose.py
@@ -493,14 +512,20 @@ def load_grading(p: Path, g: dict, st: Store, since: str | None, subject_filter:
         elif isinstance(mis, str) and mis.strip():
             mlabel = mis.strip()
             st.warn(f"{src} 第 {it.get('id')} 題：misconception 是字串「{mlabel}」不是物件；先用中文名稱對回代碼")
+        if not mcode and not mlabel and it.get("distractor_note"):
+            mlabel = str(it["distractor_note"]).strip()  # homework-grader choice_errors.py：選錯的選項對到的誘答說明
         codes = [norm_code(c) for c in (it.get("codes") or q.get("codes") or []) if c]
         if not codes and is_code(munit):
             codes = [norm_code(munit)]
+        perf = [norm_code(c) for c in (it.get("perf") or q.get("perf") or []) if c]
+        subtopic = str(it.get("subtopic") or q.get("subtopic") or "").strip() or None
         verdict = it.get("verdict")
         review = verdict == "unreadable" or bool(it.get("needs_review"))
         rec = {
             "subject": subject, "date": d, "source": src, "kind": "exam", "id": str(it.get("id")),
-            "codes": codes, "difficulty": q.get("difficulty"), "target_p": target_p(q),
+            "codes": codes, "perf": perf, "subtopic": subtopic,
+            "content_none": bool(q.get("content_none") or it.get("content_none")),
+            "difficulty": q.get("difficulty"), "target_p": target_p(q),
             "verdict": verdict, "review": review, "category": it.get("error_category"),
             "mis_code": mcode, "mis_label": mlabel, "unit_raw": munit, "score": it.get("score"), "max": it.get("max"),
         }
@@ -667,87 +692,62 @@ def analyse_subject(subject: str, st: Store, today: date, exam: date | None, foc
             why = f"批改紀錄的 unit 寫「{m['unit_raw']}」，不是課綱代碼" if m.get("unit_raw") else "批改紀錄沒有 unit"
             st.warn(f"誤解 {m['code'] or m['label']} 對不到學習內容代碼（{why}）；用 bank.py lookup 查到代碼後以 --unit-map 補")
 
-    # 代碼
-    codes: dict[str, dict] = {}
+    # 代碼（計分單位＝學習內容代碼＋細項；官方沒有學習內容的題目改用學習表現代碼）
+    codes: dict[tuple, dict] = {}
 
-    def slot(c: str) -> dict:
-        return codes.setdefault(c, {"code": c, "attempts": 0, "correct": 0, "weighted_miss": 0.0, "history": [],
-                                    "categories": collections.Counter(), "misconceptions": collections.Counter(),
-                                    "cases": 0, "practice_mistakes": 0, "last_wrong": None})
+    def new_slot(code: str, sub: str | None, kind: str) -> dict:
+        return {"code": code, "subtopic": sub, "kind": kind, "attempts": 0, "correct": 0, "weighted_miss": 0.0,
+                "history": [], "categories": collections.Counter(), "misconceptions": collections.Counter(),
+                "cases": 0, "practice_mistakes": 0, "last_wrong": None}
+
+    def slot(code: str, sub: str | None = None, kind: str = "學習內容") -> dict:
+        return codes.setdefault((code, sub), new_slot(code, sub, kind))
+
+    def add_attempt(s: dict, r: dict, ok: bool) -> None:
+        s["attempts"] += 1
+        s["correct"] += ok
+        s["history"].append((r["date"] or "", ok))
+        if not ok:
+            s["weighted_miss"] += miss_weight(r)
+            s["last_wrong"] = max(filter(None, [s["last_wrong"], r["date"]]), default=None)
+            if r["category"]:
+                s["categories"][r["category"]] += 1
+            if r["mis_code"]:
+                s["misconceptions"][r["mis_code"]] += 1
+
+    themes: dict[str, dict] = {}
     for r in graded:
-        for c in r["codes"] or ["未標代碼"]:
-            s = slot(c)
-            ok = is_correct(r)
-            s["attempts"] += 1
-            s["correct"] += ok
-            s["history"].append((r["date"] or "", ok))
-            if not ok:
-                s["weighted_miss"] += miss_weight(r)
-                s["last_wrong"] = max(filter(None, [s["last_wrong"], r["date"]]), default=None)
-                if r["category"]:
-                    s["categories"][r["category"]] += 1
-                if r["mis_code"]:
-                    s["misconceptions"][r["mis_code"]] += 1
+        ok = is_correct(r)
+        keys = unit_keys(r)
+        for code, sub, kind in keys:
+            add_attempt(slot(code, sub, kind), r, ok)
+        for th in {theme_of(c) for c, _, _ in keys if c != "未標代碼"}:  # 一題在同一主題只算一次
+            add_attempt(themes.setdefault(th, new_slot(th, None, "主題")), r, ok)
     for cs in [c for c in st.cases if c["subject"] == subject and c["code"]]:
-        s = slot(cs["code"])
-        s["cases"] += cs["cases"]
-        s["weighted_miss"] += 2 * cs["cases"]
-        s["last_wrong"] = max(filter(None, [s["last_wrong"], cs["last_wrong"]]), default=None)
-        for k, n in (cs["error_counts"] or {}).items():
-            s["categories"][k] += n
+        for s in (slot(cs["code"]), themes.setdefault(theme_of(cs["code"]), new_slot(theme_of(cs["code"]), None, "主題"))):
+            s["cases"] += cs["cases"]
+            s["weighted_miss"] += 2 * cs["cases"]
+            s["last_wrong"] = max(filter(None, [s["last_wrong"], cs["last_wrong"]]), default=None)
+            for k, n in (cs["error_counts"] or {}).items():
+                s["categories"][k] += n
     for m in mis.values():
         if m["unit"]:
             for o in m["occurrences"]:
                 if o["kind"] == "practice":
-                    s = slot(m["unit"])
-                    s["practice_mistakes"] += o["count"]
-                    s["misconceptions"][m["code"]] += o["count"]
+                    for s in (slot(m["unit"]), themes.setdefault(theme_of(m["unit"]), new_slot(theme_of(m["unit"]), None, "主題"))):
+                        s["practice_mistakes"] += o["count"]
+                        s["misconceptions"][m["code"]] += o["count"]
     persistent_codes = {m["code"] for m in mis.values() if m["persistent"] and m["code"]}
+    out_themes = sorted((judge(s, persistent_codes, small, today, exam) for s in themes.values()),
+                        key=lambda c: (-c["priority"], c["code"]))
+    theme_status = {th["code"]: th["status"] for th in out_themes}
     out_codes = []
     for s in codes.values():
-        hist = sorted(s["history"])
-        by_date: dict[str, list[bool]] = collections.defaultdict(list)
-        for d, ok in hist:
-            by_date[d].append(ok)
-        ds = sorted(by_date)
-        trend_word = "資料不足"
-        if len(ds) >= 2:
-            first = sum(by_date[ds[0]]) / len(by_date[ds[0]])
-            last = sum(by_date[ds[-1]]) / len(by_date[ds[-1]])
-            if first == last == 0:
-                trend_word = "一直沒對"
-            elif first == last == 1:
-                trend_word = "一直都對"
-            else:
-                trend_word = "改善" if last - first >= 0.25 else "退步" if first - last >= 0.25 else "持平"
-        evidence = s["attempts"] + s["cases"]
-        acc = s["correct"] / s["attempts"] if s["attempts"] else None
-        last_ok = hist[-1][1] if hist else None
-        pers = sorted(c for c in s["misconceptions"] if c in persistent_codes)
-        if evidence < MIN_EVIDENCE:
-            status = "資料不足"
-        elif pers or (((acc is not None and acc <= 0.5) or s["weighted_miss"] >= 4)
-                      and not (trend_word == "改善" and last_ok)):
-            status = "弱點"
-        elif acc is not None and acc >= 0.8 and last_ok:
-            status = "已掌握"
-        else:
-            status = "待觀察"
-        if small and status in ("弱點", "已掌握"):
-            status = "待觀察"  # 整科題數太少：不下弱點或已掌握的結論
-        priority = round(s["weighted_miss"] + 2 * len(pers) + (1 if last_ok is False else 0)
-                         + 0.5 * s["practice_mistakes"] - (2 if trend_word == "改善" and last_ok else 0), 2)
-        out_codes.append({
-            "code": s["code"], "attempts": s["attempts"], "correct": s["correct"],
-            "accuracy": round(acc, 3) if acc is not None else None, "weighted_miss": round(s["weighted_miss"], 2),
-            "cases": s["cases"], "practice_mistakes": s["practice_mistakes"],
-            "last_wrong": s["last_wrong"], "trend": trend_word, "status": status, "priority": priority,
-            "error_categories": dict(s["categories"].most_common()),
-            "misconceptions": [c for c, _ in s["misconceptions"].most_common()],
-            "persistent_misconceptions": pers,
-            "review": review_dates(s, by_date, today, exam),
-        })
-    out_codes.sort(key=lambda c: (-c["priority"], c["code"]))
+        c = judge(s, persistent_codes, small, today, exam)
+        c["theme"] = theme_of(s["code"]) if s["code"] != "未標代碼" else None
+        c["theme_status"] = theme_status.get(c["theme"])
+        out_codes.append(c)
+    out_codes.sort(key=lambda c: (-c["priority"], c["code"], c.get("subtopic") or ""))
 
     # 練習
     practice = []
@@ -764,18 +764,42 @@ def analyse_subject(subject: str, st: Store, today: date, exam: date | None, foc
 
     cats = collections.Counter(r["category"] for r in graded if not is_correct(r) and r["category"])
     weak = [c for c in out_codes if c["status"] in ("弱點", "待觀察") and c["code"] != "未標代碼"]
+    # 主題補救：單一代碼樣本太少（資料不足），但所屬主題整體是弱點，而且這個代碼答錯過
+    rescued = [c for c in out_codes if c["status"] == "資料不足" and c["code"] != "未標代碼"
+               and c["theme_status"] == "弱點" and (c["attempts"] - c["correct"] + c["cases"] + c["practice_mistakes"]) > 0]
+    for c in rescued:
+        c["via_theme"] = True
+    weak += rescued
     if blocked:
         weak = []
-    focus = [c["code"] for c in weak][:focus_n]
-    counts = {c["code"]: 2 for c in weak[:focus_n]} if small else allocate(weak[:focus_n], paper_items)
+    sel = weak[:focus_n]
+    nums = [2] * len(sel) if small else allocate(sel, paper_items)
+    focus, counts, focus_perf, counts_perf, subtopics = [], {}, [], {}, {}
+    for c, n in zip(sel, nums):
+        if c["kind"] == "學習表現":
+            if c["code"] not in focus_perf:
+                focus_perf.append(c["code"])
+            if n > 0:
+                counts_perf[c["code"]] = counts_perf.get(c["code"], 0) + n
+        else:
+            if c["code"] not in focus:
+                focus.append(c["code"])
+            if n > 0:
+                counts[c["code"]] = counts.get(c["code"], 0) + n
+            if c.get("subtopic"):
+                subtopics.setdefault(c["code"], []).append(c["subtopic"])
     actions = []
-    for c in weak[:focus_n]:
+    for c in sel:
         cat = next(iter(c["error_categories"]), None)
         skill, how = ACTIONS.get(cat, ("ai-study-commander", "本質透視拆解這個代碼的錯題，找出卡住的地方"))
         if subject != "數學" and cat == "計算失誤":
             how = "練「蓋住答案重算、對單位」的檢查習慣；math-practice-kit 的八型小遊戲（各科可用）出幾題同型題"
-        actions.append({"code": c["code"], "main_error": cat, "skill": skill, "how": how,
-                        "misconceptions": c["persistent_misconceptions"]})
+        if c["kind"] == "學習表現":
+            skill, how = ("math-concept-page", "探究能力（不綁課本單元）：做變因、數據判讀或實驗設計的觀念頁，"
+                          "再用 math-practice-kit 的分類進框或拖拉遊戲練「找操縱、應變、控制變因」")
+        actions.append({"code": c["code"], "subtopic": c.get("subtopic"), "kind": c["kind"], "main_error": cat,
+                        "skill": skill, "how": how, "misconceptions": c["persistent_misconceptions"],
+                        "via_theme": bool(c.get("via_theme"))})
     for m in [m for m in mis.values() if m["persistent"]]:
         game = ("對應這個誤解的理解型遊戲或八型小遊戲" if subject == "數學"
                 else "八型小遊戲或分類進框（各科可用），把這個誤解做成誘答")
@@ -800,28 +824,101 @@ def analyse_subject(subject: str, st: Store, today: date, exam: date | None, foc
                     "accuracy": round(sum(is_correct(r) for r in graded) / len(graded), 3) if graded else None,
                     "needs_review": len(review), "trend": trend},
         "codes": out_codes,
+        "themes": out_themes,
         "misconceptions": sorted(mis.values(), key=lambda m: (not m["persistent"], -m["total"])),
         "error_categories": dict(cats.most_common()),
         "practice": practice,
         "blocked": blocked,
         "next_paper": {"subject": subject, "focus_codes": focus, "counts": counts, "blocked": blocked,
-                       "rationale": [f"{c['code']}：{c['status']}，答對 {c['correct']}/{c['attempts']}，加權失分 {c['weighted_miss']}"
+                       "subtopics": subtopics, "focus_perf": focus_perf, "counts_perf": counts_perf,
+                       "rationale": [f"{label_of(c)}：{c['status']}"
+                                     + ("（主題 " + str(c["theme"]) + " 整體是弱點）" if c.get("via_theme") else "")
+                                     + f"，答對 {c['correct']}/{c['attempts']}，加權失分 {c['weighted_miss']}"
                                      + (f"，持續的誤解 {'、'.join(c['persistent_misconceptions'])}" if c["persistent_misconceptions"] else "")
-                                     for c in weak[:focus_n]]},
+                                     for c in sel]},
         "actions": actions,
         "notes": notes,
     }
 
 
-def allocate(weak: list[dict], total: int) -> dict[str, int]:
-    """依優先度分配補強卷題數：每個代碼先 1 題，剩下的一題一題給「優先度 ÷（已分到題數＋1）」最大的代碼；
-    有兩個以上代碼時，一個代碼最多分到一半，留題目給其他弱點。"""
+def unit_keys(r: dict) -> list[tuple]:
+    """一題記在哪些計分單位：學習內容代碼（＋細項）；沒有學習內容時用學習表現代碼；都沒有就是「未標代碼」。"""
+    if r["codes"]:
+        return [(c, r.get("subtopic"), "學習內容") for c in r["codes"]]
+    if r.get("perf"):
+        return [(c, r.get("subtopic"), "學習表現") for c in r["perf"]]
+    return [("未標代碼", None, "學習內容")]
+
+
+def theme_of(code: str) -> str:
+    """主題＝代碼第一個「-」前面那段：地Ac-IV-2 → 地Ac、Eb-IV-8 → Eb、pe-IV-1 → pe、N-7-9 → N。"""
+    m = re.match(r"^([^-]+)-", str(code))
+    return m.group(1) if m else str(code)
+
+
+def label_of(c: dict) -> str:
+    s = c["code"] + (f"｜{c['subtopic']}" if c.get("subtopic") else "")
+    return s + ("（學習表現）" if c.get("kind") == "學習表現" else "")
+
+
+def judge(s: dict, persistent_codes: set, small: bool, today: date, exam: date | None) -> dict:
+    """一個計分單位（代碼、代碼＋細項，或主題）的走勢、狀態與優先度；規則見 references/rules.md。"""
+    hist = sorted(s["history"])
+    by_date: dict[str, list[bool]] = collections.defaultdict(list)
+    for d, ok in hist:
+        by_date[d].append(ok)
+    ds = sorted(by_date)
+    trend_word = "資料不足"
+    if len(ds) >= 2:
+        first = sum(by_date[ds[0]]) / len(by_date[ds[0]])
+        last = sum(by_date[ds[-1]]) / len(by_date[ds[-1]])
+        if first == last == 0:
+            trend_word = "一直沒對"
+        elif first == last == 1:
+            trend_word = "一直都對"
+        else:
+            trend_word = "改善" if last - first >= 0.25 else "退步" if first - last >= 0.25 else "持平"
+    evidence = s["attempts"] + s["cases"]
+    acc = s["correct"] / s["attempts"] if s["attempts"] else None
+    last_ok = hist[-1][1] if hist else None
+    pers = sorted(c for c in s["misconceptions"] if c in persistent_codes)
+    if evidence < MIN_EVIDENCE:
+        status = "資料不足"
+    elif pers or (((acc is not None and acc <= 0.5) or s["weighted_miss"] >= 4)
+                  and not (trend_word == "改善" and last_ok)):
+        status = "弱點"
+    elif acc is not None and acc >= 0.8 and last_ok:
+        status = "已掌握"
+    else:
+        status = "待觀察"
+    if small and status in ("弱點", "已掌握"):
+        status = "待觀察"  # 整科題數太少：不下弱點或已掌握的結論
+    priority = round(s["weighted_miss"] + 2 * len(pers) + (1 if last_ok is False else 0)
+                     + 0.5 * s["practice_mistakes"] - (2 if trend_word == "改善" and last_ok else 0), 2)
+    out = {
+        "code": s["code"], "attempts": s["attempts"], "correct": s["correct"],
+        "accuracy": round(acc, 3) if acc is not None else None, "weighted_miss": round(s["weighted_miss"], 2),
+        "cases": s["cases"], "practice_mistakes": s["practice_mistakes"],
+        "last_wrong": s["last_wrong"], "trend": trend_word, "status": status, "priority": priority,
+        "error_categories": dict(s["categories"].most_common()),
+        "misconceptions": [c for c, _ in s["misconceptions"].most_common()],
+        "persistent_misconceptions": pers,
+    }
+    if s.get("kind") != "主題":
+        out["subtopic"] = s.get("subtopic")
+        out["kind"] = s.get("kind", "學習內容")
+        out["review"] = review_dates(s, by_date, today, exam)
+    return out
+
+
+def allocate(weak: list[dict], total: int) -> list[int]:
+    """依優先度分配補強卷題數（回傳和 weak 同順序的題數）：每個單位先 1 題，剩下的一題一題給
+    「優先度 ÷（已分到題數＋1）」最大的；有兩個以上單位時，一個最多分到一半，留題目給其他弱點。"""
     if not weak or total <= 0:
-        return {}
-    weak = weak[:total]
-    n = len(weak)
+        return [0] * len(weak)
+    n = min(len(weak), total)
     cap = total if n == 1 else -(-total // 2)
-    pr = [max(c["priority"], 0.5) for c in weak]
+    pr = [max(c["priority"], 0.5) for c in weak[:n]]
     counts = [1] * n
     for _ in range(total - n):
         open_ = [i for i in range(n) if counts[i] < cap]
@@ -829,7 +926,7 @@ def allocate(weak: list[dict], total: int) -> dict[str, int]:
             break
         i = max(open_, key=lambda i: pr[i] / (counts[i] + 1))
         counts[i] += 1
-    return {c["code"]: k for c, k in zip(weak, counts)}
+    return counts + [0] * (len(weak) - n)
 
 
 def review_dates(s: dict, by_date: dict, today: date, exam: date | None) -> dict | None:
@@ -884,7 +981,8 @@ def report(d: dict) -> str:
             for t in o["trend"]:
                 es = f"{t['essay_points']}/{t['essay_max']}" if "essay_max" in t else "—"
                 out.append(f"| {fmt(t['date'])} | {t['source']} | {t['graded']} | {t['accuracy']} | {es} | {t.get('weighted_score', '—')} |")
-        out += ["", "### 學習內容代碼", "", "| 代碼 | 狀態 | 答對 | 加權失分 | 走勢 | 主要錯因 | 持續的誤解 | 下次複習 |",
+        out += ["", "### 學習內容代碼（有細項的分開算；只考學習表現的題目記在學習表現代碼）", "",
+                "| 代碼 | 狀態 | 答對 | 加權失分 | 走勢 | 主要錯因 | 持續的誤解 | 下次複習 |",
                 "| :-- | :-- | :-- | --: | :-- | :-- | :-- | :-- |"]
         for c in x["codes"]:
             rv = (c["review"] or {}).get("next") if c["review"] else None
@@ -893,8 +991,14 @@ def report(d: dict) -> str:
             later = [s for s in ((c["review"] or {}).get("slots") or []) if not s["done"] and s["date"] != (c["review"] or {}).get("next")]
             if rv and later:
                 rv += "；之後 " + "、".join(f"{s['slot']} {s['date']}" for s in later)
-            out.append(f"| {c['code']} | {c['status']} | {c['correct']}/{c['attempts']} | {c['weighted_miss']} | {c['trend']} | "
+            st_txt = c["status"] + ("（主題弱點）" if c.get("via_theme") else "")
+            out.append(f"| {label_of(c)} | {st_txt} | {c['correct']}/{c['attempts']} | {c['weighted_miss']} | {c['trend']} | "
                        f"{next(iter(c['error_categories']), '—')} | {'、'.join(c['persistent_misconceptions']) or '—'} | {fmt(rv)} |")
+        if x.get("themes"):
+            out += ["", "### 主題（代碼前段相同的合在一起；單一代碼樣本少時看這裡）", "",
+                    "| 主題 | 狀態 | 答對 | 加權失分 | 走勢 |", "| :-- | :-- | :-- | --: | :-- |"]
+            out += [f"| {th['code']} | {th['status']} | {th['correct']}/{th['attempts']} | {th['weighted_miss']} | {th['trend']} |"
+                    for th in x["themes"]]
         if x["misconceptions"]:
             out += ["", "### 誤解", ""]
             for m in x["misconceptions"]:
@@ -911,8 +1015,12 @@ def report(d: dict) -> str:
         out += ["", "### 下一份補強卷", ""]
         if np.get("blocked"):
             out.append("- 先覆核需覆核的題目再重跑；這一科暫時不給補強卷代碼")
-        elif np["focus_codes"]:
-            out.append("- 代碼與題數：" + "、".join(f"{k} {v} 題" for k, v in np["counts"].items()))
+        elif np["focus_codes"] or np.get("focus_perf"):
+            if np["counts"]:
+                out.append("- 代碼與題數：" + "、".join(f"{k} {v} 題" + (f"（細項：{'、'.join(np['subtopics'][k])}）" if k in np.get("subtopics", {}) else "")
+                                                for k, v in np["counts"].items()))
+            if np.get("counts_perf"):
+                out.append("- 學習表現（探究能力，不綁單元）與題數：" + "、".join(f"{k} {v} 題" for k, v in np["counts_perf"].items()))
             out += [f"- {r}" for r in np["rationale"]]
             out.append(f"- 出卷：`mock-exam-builder` 的 `plan --focus-file DIAGNOSIS.json`（或 `--focus-codes {','.join(np['focus_codes'])}`）")
         else:
@@ -920,7 +1028,7 @@ def report(d: dict) -> str:
         if x["actions"]:
             out += ["", "### 建議交給誰", ""]
             for ac in x["actions"]:
-                who = ac.get("code") or ac.get("misconception")
+                who = (label_of(ac) if ac.get("code") else ac.get("misconception"))
                 out.append(f"- {who}：`{ac['skill']}` — {ac['how']}")
         out.append("")
     if d["warnings"]:
@@ -939,7 +1047,8 @@ def cmd_run(a) -> int:
         print(f"OK {od / 'DIAGNOSIS.json'}、{od / '學習診斷報告.md'}")
         for s, x in d["subjects"].items():
             print(f"SUBJECT {s} graded={x['overall']['graded']} weak={sum(c['status'] == '弱點' for c in x['codes'])} "
-                  f"focus={','.join(x['next_paper']['focus_codes']) or '-'}")
+                  f"focus={','.join(x['next_paper']['focus_codes']) or '-'}"
+                  + (f" perf={','.join(x['next_paper']['focus_perf'])}" if x["next_paper"].get("focus_perf") else ""))
         for w in d["warnings"]:
             print(f"WARN {w}")
     else:
@@ -960,6 +1069,21 @@ def cmd_check(a) -> int:
             for c in x.get("codes") or []:
                 if c.get("status") not in ("弱點", "待觀察", "已掌握", "資料不足"):
                     errs.append(f"{s} {c.get('code')}：status 不對")
+                if c.get("via_theme") and c.get("status") != "資料不足":
+                    errs.append(f"{s} {c.get('code')}：via_theme 只用在「資料不足」但主題是弱點的代碼")
+                if c.get("kind") not in (None, "學習內容", "學習表現"):
+                    errs.append(f"{s} {c.get('code')}：kind 要是 學習內容 或 學習表現")
+            np_ = x.get("next_paper") or {}
+            rows = {(c.get("code"), c.get("kind")) for c in x.get("codes") or []}
+            for code in np_.get("focus_codes") or []:
+                if (code, "學習內容") not in rows and (code, None) not in rows:
+                    errs.append(f"{s}：focus_codes 的 {code} 不在 codes")
+            for code in np_.get("focus_perf") or []:
+                if (code, "學習表現") not in rows:
+                    errs.append(f"{s}：focus_perf 的 {code} 不是學習表現單位")
+            for code in (np_.get("subtopics") or {}):
+                if code not in (np_.get("focus_codes") or []):
+                    errs.append(f"{s}：subtopics 的 {code} 不在 focus_codes")
         if re.search(r'"(name|player|姓名|學號|座號)"\s*:', json.dumps(d, ensure_ascii=False)):
             errs.append("輸出出現姓名、暱稱或學號欄位")
     for e in errs:
@@ -1222,6 +1346,121 @@ class DiagnoseTest(unittest.TestCase):
     def test_since_filter(self):
         d, _ = self.diagnose("--since", "2026-11-25")
         self.assertEqual(self.code_row(d, "A-7-3")["attempts"], 2)
+
+def grading(subject, day, verdicts):
+    return {"format": "homework-grader/grading", "version": 1, "mode": "C", "subject": subject, "key_source": "answer-key",
+            "graded_at": f"{day}T20:00:00+08:00",
+            "items": [item(i + 1, v, "觀念不清" if v == "incorrect" else None) for i, v in enumerate(verdicts)]}
+
+
+def paper_items(subject, qs):
+    return {"meta": {"subject": subject, "title": "t"}, "sections": [{"title": "選擇", "type": "choice", "questions": [
+        dict({"num": i + 1, "difficulty": "中", "answer": "A", "options": ["1", "2", "3", "4"]}, **q) for i, q in enumerate(qs)]}]}
+
+
+class UnitsTest(unittest.TestCase):
+    """0.2.0：細項、只考學習表現的題目、主題合併。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "records"
+        self.out = Path(self.tmp.name) / "out"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, rel, obj):
+        p = self.root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(obj, ensure_ascii=False), "utf-8")
+
+    def run_diag(self, *extra):
+        code, out = run("run", self.root, "--out-dir", self.out, "--today", "2026-12-04", *extra)
+        self.assertEqual(code, 0, out)
+        code2, out2 = run("check", self.out / "DIAGNOSIS.json")
+        self.assertEqual(code2, 0, out2)
+        return json.loads((self.out / "DIAGNOSIS.json").read_text("utf-8"))
+
+    def test_subtopics_split_a_coarse_code(self):
+        qs = [{"codes": ["Ad-IV-1"], "subtopic": "現在完成式"}] * 3 + [{"codes": ["Ad-IV-1"], "subtopic": "比較級"}] * 3
+        for k, day in enumerate(("2026-11-20", "2026-12-01")):
+            self.write(f"e{k}/paper.json", paper_items("英語", qs))
+            self.write(f"e{k}/GRADING.json", grading("英語", day, ["incorrect"] * 3 + ["correct"] * 3))
+        d = self.run_diag()
+        rows = {(c["code"], c["subtopic"]): c for c in d["subjects"]["英語"]["codes"]}
+        self.assertEqual(rows[("Ad-IV-1", "現在完成式")]["status"], "弱點")
+        self.assertEqual(rows[("Ad-IV-1", "比較級")]["status"], "已掌握")
+        np_ = d["next_paper"]
+        self.assertEqual(np_["focus_codes"], ["Ad-IV-1"])
+        self.assertEqual(np_["subtopics"], {"Ad-IV-1": ["現在完成式"]})
+        md = (self.out / "學習診斷報告.md").read_text("utf-8")
+        self.assertIn("Ad-IV-1｜現在完成式", md)
+
+    def test_performance_only_items(self):
+        qs = [{"codes": [], "perf": ["pe-IV-1"], "content_none": True}] * 3 + [{"codes": ["Eb-IV-8"]}] * 3
+        for k, day in enumerate(("2026-11-20", "2026-12-01")):
+            self.write(f"s{k}/paper.json", paper_items("自然", qs))
+            self.write(f"s{k}/GRADING.json", grading("自然", day, ["incorrect"] * 3 + ["correct"] * 3))
+        d = self.run_diag()
+        x = d["subjects"]["自然"]
+        pe = next(c for c in x["codes"] if c["code"] == "pe-IV-1")
+        self.assertEqual((pe["kind"], pe["status"]), ("學習表現", "弱點"))
+        self.assertFalse(any(c["code"] == "未標代碼" for c in x["codes"]))
+        self.assertEqual(x["next_paper"]["focus_perf"], ["pe-IV-1"])
+        self.assertNotIn("pe-IV-1", x["next_paper"]["focus_codes"])
+        act = next(a for a in x["actions"] if a.get("code") == "pe-IV-1")
+        self.assertIn("探究能力", act["how"])
+
+    def test_theme_rescue_for_sparse_codes(self):
+        # 地Ac 主題下五個代碼各考一次、錯四個：單一代碼都資料不足，主題整體是弱點
+        codes = ["地Ac-IV-1", "地Ac-IV-2", "地Ac-IV-3", "地Ac-IV-4", "地Ac-IV-5", "公Ba-IV-1", "公Ba-IV-1", "公Ba-IV-1"]
+        self.write("g/paper.json", paper_items("社會", [{"codes": [c]} for c in codes]))
+        self.write("g/GRADING.json", grading("社會", "2026-12-01",
+                                             ["incorrect"] * 4 + ["correct"] + ["correct"] * 3))
+        d = self.run_diag()
+        x = d["subjects"]["社會"]
+        th = next(t for t in x["themes"] if t["code"] == "地Ac")
+        self.assertEqual(th["status"], "弱點")
+        self.assertEqual((th["attempts"], th["correct"]), (5, 1))
+        rescued = [c for c in x["codes"] if c.get("via_theme")]
+        self.assertEqual(sorted(c["code"] for c in rescued), ["地Ac-IV-1", "地Ac-IV-2", "地Ac-IV-3", "地Ac-IV-4"])
+        self.assertTrue(all(c["status"] == "資料不足" for c in rescued))
+        self.assertTrue(set(x["next_paper"]["focus_codes"]) <= {c["code"] for c in rescued})
+        self.assertNotIn("地Ac-IV-5", x["next_paper"]["focus_codes"])  # 答對的不救
+
+    def test_theme_counts_an_item_once(self):
+        self.write("g/paper.json", paper_items("社會", [{"codes": ["地Ac-IV-1", "地Ac-IV-2"]}] * 8))
+        self.write("g/GRADING.json", grading("社會", "2026-12-01", ["correct"] * 8))
+        d = self.run_diag()
+        th = next(t for t in d["subjects"]["社會"]["themes"] if t["code"] == "地Ac")
+        self.assertEqual(th["attempts"], 8)
+
+    def test_distractor_note_becomes_misconception_label(self):
+        for k, day in enumerate(("2026-11-20", "2026-12-01")):
+            self.write(f"n{k}/paper.json", paper_items("自然", [{"codes": ["Ab-IV-3"]}] * 8))
+            g = grading("自然", day, ["incorrect"] + ["correct"] * 7)
+            g["items"][0]["misconception"] = None
+            g["items"][0]["distractor_note"] = "以為會浮的物體也能用排水法"
+            self.write(f"n{k}/GRADING.json", g)
+        d = self.run_diag()
+        m = d["subjects"]["自然"]["misconceptions"][0]
+        self.assertEqual(m["label"], "以為會浮的物體也能用排水法")
+        self.assertTrue(m["persistent"])
+
+    def test_check_rejects_bad_focus(self):
+        self.write("g/paper.json", paper_items("社會", [{"codes": ["公Ba-IV-1"]}] * 8))
+        self.write("g/GRADING.json", grading("社會", "2026-12-01", ["incorrect"] * 8))
+        run("run", self.root, "--out-dir", self.out, "--today", "2026-12-04")
+        d = json.loads((self.out / "DIAGNOSIS.json").read_text("utf-8"))
+        d["subjects"]["社會"]["next_paper"]["focus_perf"] = ["公Ba-IV-1"]
+        d["subjects"]["社會"]["next_paper"]["subtopics"] = {"地Aa-IV-1": ["x"]}
+        bad = self.out / "bad.json"
+        bad.write_text(json.dumps(d, ensure_ascii=False), "utf-8")
+        code, out = run("check", bad)
+        self.assertEqual(code, 1)
+        self.assertIn("不是學習表現單位", out)
+        self.assertIn("subtopics", out)
+
 
 
 if __name__ == "__main__":
