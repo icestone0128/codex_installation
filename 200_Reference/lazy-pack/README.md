@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-12-04 更新（二）：新增 [[67-Learning-Diagnosis-Skill-安裝]]（`learning-diagnosis` 0.1.0，學習紀錄診斷，先行建置）。[[61-Math-Concept-Page-Skill-安裝]] 0.3.0 與 [[62-Math-Practice-Kit-Skill-安裝]] 0.4.0 擴充為各科適用（名稱不變；觀念頁右欄可放對照表、時間軸、實驗流程，出題 Word 卷與八型小遊戲各科可用，數學專用的驗算與遊戲引擎不變）；[[66-Mock-Exam-Builder-Skill-安裝]] 0.2.0 加補強卷（讀診斷結果）與數學非選分工檢查；[[65-Question-Bank-Builder-Skill-安裝]] 0.4.0 加各科查題 `query` 與課綱查詢 `lookup`；[[63-AI-Study-Commander-Skill-安裝]] 1.4.2 的段考模擬卷改交模擬卷技能。
+
 2026-12-04 更新：新增 [[66-Mock-Exam-Builder-Skill-安裝]]（`mock-exam-builder` 0.1.0，模擬卷，各科）：照會考卷型與各題位全國通過率排藍圖、品質關卡、樣卷盲改、題本與答案卷、參考等級換算；卷型、通過率與字句指紋取自 `alenhu2005/taiwan-cap-exam`（MIT）。[[65-Question-Bank-Builder-Skill-安裝]] 0.3.0 內附五科官方課綱（國中與高中學習內容，同一來源，MIT），新增 `bank.py curriculum`（`--stage 高中` 可建學測、分科等高中題庫），高中內容不擋、國中題庫只提醒；[[62-Math-Practice-Kit-Skill-安裝]] 0.3.2 加上指向模擬卷技能的一行。
 
 2026-12-03 更新：[[39-Coach-Skill-安裝]] 加入第五個教練 DiSC Coach（`disc-insight-coach`，外部 DiSC 課程提供給購課學員的課後助教）。和其他四個教練一樣只公開安裝器與驗證器；驗證器多檢查它的題庫、風格檢測與單元對照三個 reference 檔。課程內容不內嵌，其他購課學員照 Item 39 新增的〈其他購課學員怎麼裝 DiSC Coach〉放入自己取得的套件。
@@ -478,12 +480,13 @@ Coach Skill 的五個成員都屬擁有者的私人 Skill：`future-coach` 含�
 | 57 | 其他內容製作類 skills | 對應序號文件 | 視需求安裝 |
 | 58 | `soil-motion-deck` | [[59-SOIL-Motion-Deck-Skill-安裝]] | 可直接安裝技能包；完整製作需先安裝 Items 21／26／37／51（SOIL 簡報、HyperFrames／工具評估、voice-reply、code-animation-video）；Node.js 22 以上、FFmpeg、Python 3.10 以上；npm 於新簡報資料夾安裝 PptxGenJS；Windows 用 PowerPoint，macOS／Linux 用 LibreOffice＋Poppler 預覽 |
 | 59 | `rap-battle` | [[60-Rap-Battle-Skill-安裝]] | 可直接安裝技能包；完整製作需先安裝 Items 09／50／53（聲音路由、上游副本與 Colab 關卡、唱詞歌），以及本機 runtime、Colab 單元或統一記憶體 64GB 的 Apple Silicon Mac（Item 53 的 Mac 本機元件） |
-| 60 | `math-concept-page` | [[61-Math-Concept-Page-Skill-安裝]] | 可直接安裝；國中數學觀念教學頁（一頁一重點、可拖滑桿、離線可開）、一題教學、幾何配圖、教材 repo 查詢；Python 3.10、Node.js，Item 34 的 playwright／cairosvg；不需要 API key |
-| 61 | `math-practice-kit` | [[62-Math-Practice-Kit-Skill-安裝]] | 需先安裝 Item 61（幾何配圖與教材查詢的唯一版本）；國中數學出題（Word＋雙向細目表＋SymPy 驗答案）、八型小遊戲、六款單人理解型遊戲與誤解紀錄匯出；Item 34 的 python-docx、LibreOffice、Node.js；不需要 API key |
+| 60 | `math-concept-page` | [[61-Math-Concept-Page-Skill-安裝]] | 可直接安裝；觀念教學頁（2026-12-04 起各科可用；數學另有滑桿繪圖與幾何配圖）（一頁一重點、可拖滑桿、離線可開）、一題教學、幾何配圖、教材 repo 查詢；Python 3.10、Node.js，Item 34 的 playwright／cairosvg；不需要 API key |
+| 61 | `math-practice-kit` | [[62-Math-Practice-Kit-Skill-安裝]] | 需先安裝 Item 61（幾何配圖與教材查詢的唯一版本）；出題（各科 Word＋雙向細目表；數學另有 SymPy 驗答案）、八型小遊戲、六款單人理解型遊戲與誤解紀錄匯出；Item 34 的 python-docx、LibreOffice、Node.js；不需要 API key |
 | 62 | `ai-study-commander` | [[63-AI-Study-Commander-Skill-安裝]] | 可直接安裝；純對話，不需要外部套件。各科讀書作戰計畫（戰場總覽、80/20 戰情室、SOP、逆推番茄鐘排程）與錯題本質透視拆解 |
 | 63 | `homework-grader` | [[64-Homework-Grader-Skill-安裝]] | 可直接安裝；批改作業：考卷作答痕跡判讀（老師紅筆分開）、練習批改、作業與規準批改、證明題與學生畫圖的批改；答案等價由程式判斷，看不清不猜、低信心標需覆核；Item 34 的 sympy、Pillow；不需要 API key |
 | 64 | `question-bank-builder` | [[65-Question-Bank-Builder-Skill-安裝]] | 可直接安裝；各科題庫建置：依來源順序蒐集歷屆試題（下載前先問）、整理成固定格式題庫、程式算卷面藍圖與出題率、做有佐證題號的題型卡並試產驗卡；只用 Python 標準函式庫；不需要 API key |
 | 65 | `mock-exam-builder` | [[66-Mock-Exam-Builder-Skill-安裝]] | 建議先安裝 Item 65（官方課綱與題庫）；各科模擬卷：照會考卷型與 113～115 題位通過率排藍圖、品質關卡（洩答、撞題指紋、答案分布、各科規則）、樣卷盲改、題本與答案卷 HTML／PDF＋QR、考完換算參考等級；數學卷交 Item 62 產生 Word；Item 34 的 qrcode、playwright（選用）；不需要 API key |
+| 66 | `learning-diagnosis` | [[67-Learning-Diagnosis-Skill-安裝]] | 建議搭配 Items 64、66；學習紀錄診斷：彙整批改結果、卷子、練習遊戲與錯題總表，依學習內容代碼找弱點、持續的誤解與走勢，產出補強卷代碼、建議交給哪個技能與複習日；只用 Python 標準函式庫；不需要 API key（先行建置，待真實紀錄校準） |
 
 ## 共用前置條件
 

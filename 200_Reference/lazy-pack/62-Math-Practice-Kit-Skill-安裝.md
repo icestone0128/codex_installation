@@ -169,14 +169,23 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/SKILL.md" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SKILL_MD_0E95F5A366'
 ---
 name: math-practice-kit
-description: "觸發：國中數學段考或小考出題、雙向細目表、證明題、生活情境題、計算熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
+description: "觸發：段考或小考出題（各科，數學可驗算）、雙向細目表、證明題、情境題、熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
-  short-description: "國中數學出題（Word 題目卷＋答案卷＋雙向細目表、證明題）、熟練練習與單人練習／理解小遊戲"
-  version: "0.3.2"
+  short-description: "各科出題（Word 題目卷＋答案卷＋雙向細目表）與練習小遊戲；數學另有 SymPy 驗答案、證明題、熟練練習與理解型遊戲"
+  version: "0.4.0"
   last-updated: "2026-12-04"
 ---
 
-# 國中數學出題與單人練習遊戲（math-practice-kit）
+# 出題與單人練習遊戲（math-practice-kit）
+
+原本只做國中數學；2026-12-04 起各科都可用（Arry 決定：題庫蒐集與分類已由 `question-bank-builder` 負責各科，所以出題與練習擴充到各科）。名稱沿用，不改名。數學專用的部分（SymPy 驗答案、證明題、數學式、幾何圖、理解型遊戲引擎、熟練練習）照舊只給數學。
+
+| 模式 | 適用科目 |
+| :-- | :-- |
+| A 段考／小考出題、B 情境非選題 | 各科（數學多了 SymPy 驗答案、證明題與原生數學式） |
+| C 重點小遊戲（八型） | 各科（字音字形、單字配對、年代排序、概念是非…） |
+| D 理解型單人遊戲 | 數學；其中分類進框（sort-bins）各科可用，內容包照 `references/sort-bins.md` 寫 |
+| E 熟練練習 | 數學（內建內容是數與式的計算） |
 
 兩類工作放在同一個 skill，但各有自己的模式，接到任務先判斷是哪一種，只讀那個模式的 references：
 
@@ -203,6 +212,8 @@ metadata:
 ## 什麼時候不用
 
 - 觀念教學頁、一題教學、單純畫幾何圖 → `math-concept-page`。
+- 仿會考或照考古題卷型的整份模擬卷（藍圖、品質關卡、樣卷盲改、參考等級）、依弱點出補強卷 → `mock-exam-builder`。分流：一般段考、小考卷（自己定題數、配分、Bloom）在本 skill 出。
+- 整理學習紀錄、找弱點 → `learning-diagnosis`。
 - 對戰、全班同步、老師開房間的多人遊戲：這個 skill 只做單人版。
 - 需要 API key、Wayground、雲端部署或 GitHub token 的流程：不走這些路線。要上線分享屬於對外發布，先問使用者，再交給 `netlify-deploy`。
 - 自動批改學生作答、成績分析：不在範圍內，也不讀任何學生資料。
@@ -244,8 +255,8 @@ python-tools-python ../math-concept-page/scripts/geometry_renderer.py spec.json 
 
 ## 共用流程
 
-1. **範圍與課綱**：用 `content_repo.py curriculum --code …` 查學習內容與學習表現的實際代碼與敘述，不憑記憶寫代碼。
-2. **找真實素材**：`questions` 找同代碼的題目（例題、難度參考）、`concepts` 與 `notes` 找這個單元學生真的會犯的錯（`trap`、觀念補強的審題筆記）。誘答選項、遊戲的誤解代碼都從這裡來。引用題庫題目時寫題號，不改寫成自己出的。有裝第二來源 `math-classroom-kit` 時，八上根式到十字交乘、九上相似應用與圓這幾節再用 `classroom_kit.py quiz`／`homework`／`rubrics` 找換數字題、作業與 0～3 分評分範例（`../math-concept-page/references/content-sources.md`〈第二來源〉）。題目或題型不夠時，照 `references/item-sources.md` 的順序往下找（專案 `AGENTS.md` 指定的題庫來源，最後才上網並註明網址與年份），改編一律改寫或換數字。
+1. **範圍與課綱**：數學用 `content_repo.py curriculum --code …`；其他科用 `python3 ../question-bank-builder/scripts/bank.py lookup --subject <科目> --code …`（內附五科官方課綱）。查學習內容與學習表現的實際代碼與敘述，不憑記憶寫代碼；Word 卷的 `meta.subject` 寫科目，`--verify-codes` 會照科目選查詢方式。
+2. **找真實素材**：其他科有 `question-bank-builder` 題庫時，用 `bank.py query <題庫> --code … --json` 找同代碼的題目、難度與陷阱（`trap`），誘答與遊戲的誤解從這裡來；沒有題庫時照 `references/item-sources.md` 往下找。數學：`questions` 找同代碼的題目（例題、難度參考）、`concepts` 與 `notes` 找這個單元學生真的會犯的錯（`trap`、觀念補強的審題筆記）。誘答選項、遊戲的誤解代碼都從這裡來。引用題庫題目時寫題號，不改寫成自己出的。有裝第二來源 `math-classroom-kit` 時，八上根式到十字交乘、九上相似應用與圓這幾節再用 `classroom_kit.py quiz`／`homework`／`rubrics` 找換數字題、作業與 0～3 分評分範例（`../math-concept-page/references/content-sources.md`〈第二來源〉）。題目或題型不夠時，照 `references/item-sources.md` 的順序往下找（專案 `AGENTS.md` 指定的題庫來源，最後才上網並註明網址與年份），改編一律改寫或換數字。
 3. **做**：照該模式的 reference。
 4. **自己驗算**：每一題答案、每一條詳解、遊戲裡每一條判斷規則，都用 Python（sympy）或第二種解法驗一次；遊戲內容包要跑它的自動測試。
 5. **看成品**：Word 轉 PDF 再轉圖逐頁看；遊戲用本機伺服器在瀏覽器實際玩一輪（見下方三個 Agent 做法）。
@@ -263,6 +274,8 @@ python-tools-python ../math-concept-page/scripts/geometry_renderer.py spec.json 
 ## Gotchas
 
 各模式自己的坑寫在對應 reference 的 Gotchas／踩坑段落；以下是跨模式都會踩的。
+
+- 非數學科的 Word 卷：大括號 `{…}` 會被當成數學式解析，國文、英文題目要用大括號時改用全形「｛｝」；`check` 欄位（SymPy）只對數學有用，非數學科沒有自動驗答案，要蓋住答案重解或交給另一個 Agent 盲測。
 
 - 課綱代碼不要憑記憶：這個版本的二次函數在九下（B6），和很多人的印象不同。實測時連根式的學習表現都曾被記錯（是 n-IV-5 不是 n-IV-2）。`make_exam_docx.py --verify-codes` 會逐一核對。
 - 使用者說「修訂版 Bloom」或「六個層次」就用 `bloom_levels: 6`（記憶、理解、應用、分析、評鑑、創造）；沒指定時用台灣段考常見的四級（評鑑、創造併入分析），並在回報說明用了哪一種。
@@ -19375,6 +19388,13 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/exam-paper.md" <<'AGENT
 
 改寫自 mathruffian-dot 的 jh-math-exam（MIT），版面與流程已改成本 skill 自己的固定腳本。
 
+
+## 其他科的段考、小考卷
+
+- `meta.subject` 寫科目；課綱代碼用 `python3 ../question-bank-builder/scripts/bank.py lookup --subject <科目> --code …` 查，`make_exam_docx.py --verify-codes` 會改讀 `question-bank-builder` 內附的官方課綱。
+- 沒有 SymPy 驗答案：每題寫清楚 `solution`（為什麼對、其他選項錯在哪），出完蓋住答案自己重解，或把題目卷交給另一個 Agent 盲測。
+- 簡答、作文的小題寫 `rubric`（照該科的評分向度）；要整份仿會考卷改用 `mock-exam-builder`。
+- 題目裡不要用半形大括號 `{…}`（會被當成數學式），要用就改全形「｛｝」。
 ## 兩種用法
 
 | 用法 | 什麼時候 | 產出 |
@@ -20032,6 +20052,10 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/minigames.md" <<'AGENT_
 
 要把一堆卡片分進幾個類別（例如方程式的圖形、點在哪個象限）時，不在這八型裡做，用遊戲範本 `sort-bins`（`references/sort-bins.md`）：類別一定互斥、開局前程式檢查，打包後一樣是單檔。
 
+## 各科都可以用
+
+八型小遊戲只看題目、選項與答案，不做數學運算，所以國文（字音字形、詞義、修辭）、英語（單字、句型、詞性配對）、社會（年代排序、地名配對、概念是非）、自然（名詞配對、實驗步驟排序）都能用。素材有 `question-bank-builder` 題庫時用 `bank.py query` 找；誤解代碼用英文蛇形寫法自訂，和 `homework-grader` 的誤解代碼表對齊（表上沒有的寫進回報，之後補表）。
+
 ## 流程
 
 1. 從教材整理重點清單：一個重點＝一個可以獨立檢核的知識單元，一份教材通常 3～10 個。先給使用者確認。
@@ -20445,6 +20469,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/sort-bins.md" <<'AGENT_
 
 路徑相對於 skill 資料夾。本範本由本 skill 自行撰寫；「把方程式分進幾個框」的想法來自公開的七下教學頁，那一版的框會重疊，這裡改成互斥並用程式檢查。
 
+
+**各科可用**：引擎只檢查「每張卡屬於哪個框、框互斥」，不做數學運算；生物分類、詞性、朝代、氣候類型、物質三態都能做成內容包，一樣要寫獨立驗算（用卡片文字對照一份自己整理的答案表）與誤解代碼。
 ## 它在做什麼
 
 一回合 8 張卡片，孩子把每張卡放進它所屬的框：可以拖（Pointer Events），也可以先點卡片、再點框（點選只是拖曳的替代，程式不會替孩子放）。鍵盤也行：Tab 到卡片按 Enter 選取（`aria-pressed`），再 Tab 到框按 Enter 放進去；畫面重畫後焦點留在原來的卡或框（卡片放走了就移到下一張）。放對就留在框裡；放錯卡片回到卡片匣，回饋說出是哪一種誤解，句子帶這張卡的數字或代入算式。同一張卡錯兩次自動給第一層提示（不扣分）。提示按一次升一層：①判斷方向 ②這張卡的關鍵關係 ③框出正確的框。每張卡 10 分，錯一次扣 3、提示一層扣 2，放對最低 4 分。
@@ -23912,7 +23938,8 @@ AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_CHECK_PROOF_PY_90A1EC950B
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/make_exam_docx.py")"
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/make_exam_docx.py" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_MAKE_EXAM_DOCX_PY_6D6941D013'
 #!/usr/bin/env python3
-"""make_exam_docx.py — 用一份 JSON 規格產生國中數學「題目卷」與「答案卷（含詳解＋雙向細目表）」Word 檔。
+"""make_exam_docx.py — 用一份 JSON 規格產生「題目卷」與「答案卷（含詳解＋雙向細目表）」Word 檔。各科都可以用（meta.subject）；
+數學另有原生方程式與 SymPy 驗答案。非數學科的課綱代碼用 ../question-bank-builder/assets/curriculum/ 的官方課綱核對。
 
 數學式寫在大括號裡（例：{frac(3,4)}、{x^2}、{sqrt(2)}、{cases(x+y=7; x-y=1)}），
 腳本轉成 Word 原生方程式（OMML），不是圖片也不是純文字。圖只接受 PNG／JPEG。
@@ -24665,7 +24692,7 @@ def load_spec(path: Path, rep: Report, variant: int = 0):
                 if word:
                     rep.err(figure_gap_msg(where, word))
                 code_sets = [(q.get("codes"), q.get("perf"))] + [(p.get("codes"), p.get("perf")) for p in q.get("parts", [])]
-                for codes, perf in code_sets:
+                for codes, perf in (code_sets if meta.get("subject", "數學") == "數學" else []):
                     for code in codes or []:
                         if not CODE_RE.match(str(code)):
                             rep.warn(f"{where}：學習內容代碼「{code}」格式不像 N-8-1；請用 content_repo.py curriculum 查")
@@ -24804,9 +24831,18 @@ def check_distribution(items, meta, rep: Report):
     return lines, bloom_rows, total
 
 
-def lookup_codes(codes, script_dir: Path):
-    """用 content_repo.py curriculum --code 查每個代碼的敘述；回傳 {代碼: 敘述或 None}，找不到工具回傳 None。
+def lookup_codes(codes, script_dir: Path, subject: str = "數學"):
+    """數學：用 content_repo.py curriculum --code 查每個代碼的敘述。其他科：讀 question-bank-builder 內附的官方課綱。
+    回傳 {代碼: 敘述或 None}，找不到工具或課綱檔回傳 None。
     curriculum 的輸出是一行一個代碼：「A-7-5  [B2 第1章 …]  敘述」或「a-IV-4  敘述」。"""
+    if subject != "數學":
+        cur = script_dir.parent.parent / "question-bank-builder" / "assets" / "curriculum" / f"{'國文' if subject in ('寫作', '寫作測驗') else subject}.json"
+        if not cur.is_file():
+            return None
+        raw = json.loads(cur.read_text(encoding="utf-8"))
+        norm = lambda c: str(c).replace("Ⅳ", "IV").replace("Ⅴ", "V").strip()
+        table = {norm(c["code"]): c.get("text", "") for key in ("content", "performance", "senior_high") for c in raw.get(key) or []}
+        return {code: table.get(norm(code)) for code in codes}
     tool = script_dir.parent.parent / "math-concept-page" / "scripts" / "content_repo.py"
     if not tool.is_file():
         return None
@@ -24824,7 +24860,7 @@ def lookup_codes(codes, script_dir: Path):
 
 def verify_codes(descs, rep: Report):
     if descs is None:
-        rep.warn("找不到 ../math-concept-page/scripts/content_repo.py，略過課綱代碼核對")
+        rep.warn("找不到課綱查詢工具（數學：../math-concept-page/scripts/content_repo.py；其他科：../question-bank-builder/assets/curriculum/），略過課綱代碼核對")
         return
     for code, desc in sorted(descs.items()):
         if desc is None:
@@ -25617,8 +25653,11 @@ def run_answer_checks(raw, rep: Report, out: list | None = None):
             rep.err(f"驗答案 {where}：{msg}")
         elif status == "warn":
             rep.warn(f"{where}：{msg}")
-        else:
+        elif (raw.get("meta") or {}).get("subject", "數學") == "數學":
             rep.warn(f"{where}：未自動驗證（沒有 check 欄位，請自己用 Python 驗算）")
+    skipped = sum(1 for _, st, _ in results if st == "skip")
+    if skipped and (raw.get("meta") or {}).get("subject", "數學") != "數學":
+        rep.warn(f"{skipped} 題選擇題沒有自動驗答案（非數學科沒有 SymPy 驗算）：請蓋住答案自己重解一次，或交給另一個 Agent 盲測")
     return sum(1 for _, st, _ in results if st == "ok")
 
 
@@ -25655,7 +25694,7 @@ def structure_errors(raw) -> list:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="用 JSON 規格產生國中數學題目卷與答案卷（Word，原生方程式）。"
+    ap = argparse.ArgumentParser(description="用 JSON 規格產生題目卷與答案卷（Word；各科可用，數學有原生方程式）。"
                                              "JSON 格式見本檔開頭說明。")
     ap.add_argument("spec", type=Path)
     ap.add_argument("--out-dir", type=Path)
@@ -25709,7 +25748,7 @@ def main():
     dist_lines, bloom_rows, total = check_distribution(items, meta, rep)
     all_codes = sorted({str(c) for it in items for c in (it["codes"] or []) + (it["perf"] or [])})
     if args.verify_codes or (meta["_rows"] == "codes" and all_codes):
-        descs = lookup_codes(all_codes, Path(__file__).resolve().parent)
+        descs = lookup_codes(all_codes, Path(__file__).resolve().parent, meta.get("subject", "數學"))
         meta["_code_desc"] = descs or {}
         if args.verify_codes:
             verify_codes(descs, rep)

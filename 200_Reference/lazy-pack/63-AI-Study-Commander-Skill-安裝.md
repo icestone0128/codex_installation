@@ -59,8 +59,8 @@ name: ai-study-commander
 description: "觸發：AI 讀書總司令、讀書作戰計畫、考前排程、讀書方法、怎麼背、錯題本、80/20 戰情室、SOP 戰術圖鑑、本質透視拆解。"
 metadata:
   short-description: "把各科的考試範圍、作業與錯題變成可執行的讀書計畫；卡住的題目拆到本質；各科讀書方法與教練做法"
-  version: "1.4.1"
-  last-updated: "2026-11-29"
+  version: "1.4.2"
+  last-updated: "2026-12-04"
 ---
 
 # AI 讀書總司令（ai-study-commander）
@@ -81,7 +81,7 @@ metadata:
 ## 什麼時候不要用
 
 - 只問一題答案或一個名詞：直接回答，不套作戰計畫。
-- 要的是成品本身（解說影片、互動教學頁、考卷、小遊戲）：交給專門做那種成品的技能。本 skill 負責規劃與拆解。
+- 要的是成品本身（解說影片、互動教學頁、考卷、小遊戲）：交給專門做那種成品的技能。本 skill 負責規劃與拆解。正式的模擬卷交給 `mock-exam-builder`；整理學習紀錄、找出弱點交給 `learning-diagnosis`，它的診斷結果可以當本 skill 排讀書計畫的輸入。
 - 主題是拖延、焦慮或工作卡點，不是讀書規劃：用 `productivity-coach`。
 
 ## 需要的資訊
@@ -456,6 +456,8 @@ cat > "{{SYNC_ROOT}}/skills/ai-study-commander/references/各科教練做法.md"
 6. **考一考**：出五題（給年代問事件、給事件問年代、排順序、算間隔、換民國年），學生答完再對。
 
 ## 段考仿真模擬卷
+
+在對話裡陪學生快速出一份練習卷時照這裡做。要做成正式的卷子（照題庫卷型排藍圖、品質關卡、非選樣卷盲改、題本與答案卷 PDF、考完換算參考等級）時，交給 `mock-exam-builder`：舊卷先用 `question-bank-builder` 整理成題庫，再用 `mock-exam-builder` 的 `plan --form bank` 出卷。
 
 - 輸入：學校以前的段考考卷＋這次的範圍。
 - 做法：

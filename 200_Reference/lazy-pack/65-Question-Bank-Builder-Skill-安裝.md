@@ -145,7 +145,7 @@ name: question-bank-builder
 description: "觸發：建題庫、整理歷屆考題或考古題、分析出題規律或出題率、做題型卡；會考、學測、段考各科都可用。"
 metadata:
   short-description: "各科蒐集歷屆考題、整理成固定格式題庫、分析出題規律並做題型卡，交給出卷、批改與讀書規劃技能"
-  version: "0.3.0"
+  version: "0.4.0"
   last-updated: "2026-12-04"
 ---
 
@@ -182,6 +182,8 @@ metadata:
 | 交出 | 整份模擬卷（`mock-exam-builder`，各科） | `data/questions_*.json`（出題率、撞題比對）、`題型卡/cards.json`、`data/grade_cutoffs.json`（考完換算參考等級）；它也讀本技能內附的官方課綱 |
 | 交出 | 數學單題與小考（`math-practice-kit`） | `data/questions_*.json`、`題型卡/cards.json`（骨架、誘答規則、難度、`target_pass_rate`） |
 | 交出 | 批改（`homework-grader` 模式 D） | `data/rubrics.json`、題型卡的 `rubric` 與 `common_errors` |
+| 交出 | 各科出題、練習與觀念頁（`math-practice-kit`、`math-concept-page`） | `bank.py query` 找例題與陷阱、`bank.py lookup` 查代碼敘述；數學另有它們自己的查題工具 |
+| 交出 | 學習紀錄診斷（`learning-diagnosis`） | 題目的代碼、難度、通過率（診斷時對回每題考什麼） |
 | 交出 | 讀書規劃（`ai-study-commander`） | `命題分析報告.md` 第七節：各等第目標要先練的骨架與代碼 |
 | 交出 | 數學觀念頁與查題（`math-concept-page` 的 `content_repo.py`） | 數學題庫沿用既有欄位，所以照樣讀得到 |
 
@@ -226,6 +228,8 @@ metadata:
 | :-- | :-- |
 | `new <題庫> --subject --exam [--grades] [--strands]` | 建空題庫骨架；資料夾已有檔案就停 |
 | `curriculum --subject <科目> [--stage 高中] --out <檔>` | 用內附官方課綱（國文、英語、數學、社會、自然，`assets/curriculum/`；國中用第四學習階段，`--stage 高中` 用第五學習階段的學習內容）建 `curriculum.json`；保留已填的冊別章節，覆寫前自動備份 |
+| `query <題庫> [--code] [--book] [--difficulty] [--type] [--year] [--keyword] [--json]` | 各科查題：例題、陷阱、難度、通過率；出題、觀念頁、診斷技能用在其他科時從這裡找素材 |
+| `lookup --subject <科目> --code <代碼>` | 查課綱代碼的官方敘述，不需要題庫（國中、高中都查） |
 | `check <題庫>` | 必填欄位、id 重複、答案格式、易中難、課綱代碼與冊別、分科、題組題號、通過率範圍、題目圖存在、非選有沒有規準；連題型卡一起查。國中題庫用到高中代碼只提醒、不擋（2026-12-04 Arry：高中內容不需要擋）；`stage` 是高中的題庫不提醒 |
 | `stats <題庫> [--years 113-115 \| --last N] [--top N] [--include-mock] [--md] [--json]` | 卷面藍圖（難度依題型分開）、分科題數、出題最多的代碼（同分全列）、每年都出現的代碼、各冊題數、通過率分布；預設只算官方試題 |
 | `cards <題庫> [--copy-len 20]` | 題型卡必填欄位、佐證題號存在、誘答至少 3 條、非選要有 `rubric.levels`、和原題連續 20 字相同就報錯 |
@@ -7560,6 +7564,9 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/bank.py" <<'AGENT_LAZY
                                                                   建立空題庫骨架（資料夾已有檔案就停）
   curriculum --subject 自然 --out <題庫>/data/curriculum.json     用技能內附的官方課綱（國文、英語、數學、社會、自然）
                                                                   建課綱對照；保留已填的冊別章節，覆寫前自動備份
+  query <題庫資料夾> [--code A,B] [--book B3] [--difficulty 中] [--type choice] [--year 115] [--keyword 字] [--json]
+                                                                  查題（給出題、觀念頁、診斷用）
+  lookup --subject 自然 --code Ba-IV-1,po-IV-1                    查課綱代碼的官方敘述（不需要題庫，國中高中都查）
   check <題庫資料夾>                                              檢查題目、題組、課綱代碼與題型卡；有 ERROR 結束碼 1
                                                                   （國中題庫用到高中代碼只提醒；BANK.json stage 是高中時不提醒）
   stats <題庫資料夾> [--years 113-115 | --last 3] [--top 10]
@@ -8092,6 +8099,62 @@ def cmd_curriculum(a) -> int:
     return 0
 
 
+def cmd_query(a) -> int:
+    """各科查題：依代碼、冊別、難度、題型、年份、關鍵字找題，給出題、觀念頁、診斷用。"""
+    rep = Report()
+    items = load_questions(Path(a.bank), rep)
+    if not a.include_mock:
+        items = [q for q in items if is_official(q)]
+    want = {norm_code(c) for c in (a.code or "").split(",") if c.strip()}
+    out = []
+    for q in items:
+        if want and not want & {norm_code(c) for c in q.get("codes") or []}:
+            continue
+        if a.book and q.get("book") != a.book:
+            continue
+        if a.difficulty and q.get("difficulty") != a.difficulty:
+            continue
+        if a.type and q.get("type") != a.type:
+            continue
+        if a.year and str(q.get("year")) != str(a.year):
+            continue
+        if a.keyword and a.keyword not in json.dumps(q, ensure_ascii=False):
+            continue
+        out.append({k: q.get(k) for k in ("id", "year", "num", "type", "codes", "book", "chapter", "topic", "difficulty",
+                                           "pass_rate", "skeleton", "trap", "img", "source") if q.get(k) not in (None, "", [])})
+    out = out[: a.limit]
+    if a.json:
+        print(json.dumps(out, ensure_ascii=False, indent=1))
+    else:
+        for q in out:
+            print(f"{q['id']}\t{','.join(q.get('codes') or [])}\t{q.get('difficulty', '')}\t{q.get('topic', '')}"
+                  + (f"\t陷阱：{q['trap']}" if q.get("trap") else ""))
+        print(f"QUERY matched={len(out)}")
+    return 0
+
+
+def cmd_lookup(a) -> int:
+    """查課綱代碼的官方敘述（不需要題庫）：用技能內附的五科官方課綱，國中與高中都查。"""
+    src = SKILL_DIR / "assets" / "curriculum" / f"{a.subject}.json"
+    if not src.exists():
+        print(f"ERROR 沒有內附 {a.subject} 的課綱；科目是 {'、'.join(CURRICULUM_SUBJECTS)}")
+        return 1
+    raw = load_json(src)
+    table = {}
+    for kind, key in (("學習內容", "content"), ("學習表現", "performance"), ("高中學習內容", "senior_high")):
+        for c in raw.get(key) or []:
+            table[norm_code(c["code"])] = (kind, c.get("text", ""))
+    found = 0
+    for code in [c.strip() for c in a.code.split(",") if c.strip()]:
+        hit = table.get(norm_code(code))
+        if hit:
+            found += 1
+            print(f"{norm_code(code)}\t{hit[0]}\t{hit[1]}")
+        else:
+            print(f"{code}\t查不到")
+    return 0 if found else 1
+
+
 def cmd_check(a) -> int:
     bank = Path(a.bank)
     rep = Report()
@@ -8139,6 +8202,22 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", required=True, help="通常是 <題庫>/data/curriculum.json")
     p.add_argument("--stage", default="國中", choices=["國中", "高中"], help="高中：用內附檔的第五學習階段學習內容")
     p.set_defaults(func=cmd_curriculum)
+    p = sub.add_parser("query", help="依代碼、冊別、難度、題型、年份、關鍵字查題")
+    p.add_argument("bank")
+    p.add_argument("--code")
+    p.add_argument("--book")
+    p.add_argument("--difficulty")
+    p.add_argument("--type")
+    p.add_argument("--year")
+    p.add_argument("--keyword")
+    p.add_argument("--limit", type=int, default=20)
+    p.add_argument("--include-mock", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_query)
+    p = sub.add_parser("lookup", help="查課綱代碼的官方敘述（不需要題庫）")
+    p.add_argument("--subject", required=True)
+    p.add_argument("--code", required=True, help="逗號分隔")
+    p.set_defaults(func=cmd_lookup)
     p = sub.add_parser("check")
     p.add_argument("bank")
     p.add_argument("--copy-len", type=int, default=20)
@@ -8375,6 +8454,19 @@ class BankTest(unittest.TestCase):
         code, out = run("check", str(hs))
         self.assertNotIn("第五學習階段", out)
         self.assertNotIn("不在課綱對照表", out)
+
+    def test_query_and_lookup(self):
+        code, out = run("query", str(self.bank), "--code", "Bb-IV-2", "--json")
+        self.assertEqual(code, 0, out)
+        hits = json.loads(out)
+        self.assertEqual({h["id"] for h in hits}, {"114-02", "115-02"})
+        code, out = run("query", str(self.bank), "--difficulty", "難")
+        self.assertIn("114-02", out)
+        self.assertIn("QUERY matched=1", out)
+        code, out = run("lookup", "--subject", "自然", "--code", "Ba-IV-1,XX-IV-9")
+        self.assertEqual(code, 0)
+        self.assertIn("學習內容", out)
+        self.assertIn("XX-IV-9\t查不到", out)
 
     def test_stats_excludes_mock_by_default(self):
         self.write("questions_M01.json", [q("M01-01", 115, 1, source="模擬卷")])

@@ -177,16 +177,18 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/SKILL.md" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_SKILL_MD_0E95F5A366'
 ---
 name: math-concept-page
-description: "觸發：國中數學觀念教學頁、把單元做成互動網頁、可拖滑桿的教學頁、不會的題目請你教、幾何或統計配圖、先備知識鏈。"
+description: "觸發：觀念教學頁（各科，數學可拖滑桿）、把單元做成互動網頁、不會的題目請你教、幾何或統計配圖、先備知識鏈。"
 metadata:
-  short-description: "國中數學觀念做成一頁一重點、可操作的離線教學網頁；一題教學；幾何與統計配圖"
-  version: "0.2.1"
-  last-updated: "2026-12-01"
+  short-description: "各科觀念做成一頁一重點的離線教學網頁、一題教學；數學另有可拖滑桿的繪圖、幾何與統計配圖"
+  version: "0.3.0"
+  last-updated: "2026-12-04"
 ---
 
-# 國中數學觀念教學頁（math-concept-page）
+# 觀念教學頁（math-concept-page）
 
-把國中數學的觀念、單元或一題不會的題目，做成可以直接用瀏覽器打開的教學頁：一頁一個重點，左邊講觀念、右邊是學生可以拖、可以切換的圖。也負責兩個數學 skill 共用的幾何與統計配圖、教材查詢工具。
+把一個觀念、單元或一題不會的題目，做成可以直接用瀏覽器打開的教學頁：一頁一個重點，左邊講觀念、右邊是圖、表或可以操作的東西。也負責數學共用的幾何與統計配圖、數學教材查詢工具。
+
+原本只做國中數學；2026-12-04 起各科都可用（Arry 決定：題庫蒐集與分類已由 `question-bank-builder` 負責各科）。名稱沿用。A 單元教學頁、B 一題教學各科可用，其他科的右欄寫法與素材查詢見 `references/other-subjects.md`；C 幾何配圖、`SV` 繪圖、滑桿與鏡頭、等號鏈驗算、`content_repo.py` 是數學專用。
 
 ## 什麼時候用
 
@@ -199,7 +201,7 @@ metadata:
 - 出段考卷、生活情境題、證明題、做小遊戲或練習遊戲 → `math-practice-kit`（它出題與做遊戲需要的圖仍會呼叫本 skill 的腳本）；批改作業或考卷 → `homework-grader`。本 skill 只做觀念頁與配圖。
 - 一般簡報或 .pptx → `soil-general-deck`、`soil-html-deck` 等簡報 skill；有旁白的解說影片 → `code-animation-video`。
 - 需要 NotebookLM、API key 或付費服務的流程：本 skill 不走這些路線。
-- 高中的內容：版型可以用，但課綱查詢與題庫只涵蓋國中，範圍要另外由使用者提供。國小可以做（有分數條樣板），課綱代碼的處理見 `references/elementary.md`。
+- 高中的內容：版型可以用；課綱用 `../question-bank-builder/scripts/bank.py lookup`（含高中學習內容），數學教材查詢 `content_repo.py` 只涵蓋國中。國小可以做（有分數條樣板），課綱代碼的處理見 `references/elementary.md`。
 
 ## 需要的輸入
 
@@ -226,7 +228,7 @@ Python 一律用三個 Agent 共用的 `python-tools-python`（shell 沒載入�
 ## 流程（A、B 模式）
 
 0. **讀使用者給的教材**：給的是 PDF、掃描檔或照片時，先用 `doc-to-md` 轉成 Markdown 再讀，不要直接用讀檔工具硬讀中文 PDF；轉不出來或有亂碼就照實說哪幾頁讀不到，不猜內容。
-1. **釘死範圍**：章節名稱照教材原文；每節要教的重點細到一頁一個；寫下「這次不教什麼」。課綱代碼與敘述用 `content_repo.py curriculum --code …` 查，不憑記憶；要放「先複習」頁時用 `prereq --code …` 看先備鏈，標「推測」的先對課本目錄。
+1. **釘死範圍**（其他科照 `references/other-subjects.md` 查課綱與素材，下面的 `content_repo.py`、`classroom_kit.py` 只給數學）：章節名稱照教材原文；每節要教的重點細到一頁一個；寫下「這次不教什麼」。課綱代碼與敘述用 `content_repo.py curriculum --code …` 查，不憑記憶；要放「先複習」頁時用 `prereq --code …` 看先備鏈，標「推測」的先對課本目錄。
 2. **先找既有內容**：`content_repo.py slides --book <冊> --keyword <單元>` 看使用者的複習簡報有沒有現成的頁；有就以它為起點改寫、補互動，不要從零重寫。再用 `concepts`、`notes` 找這個單元的常見錯誤，用 `questions` 找例題與類題；題目不夠時照 `content-sources.md`〈題型或題目不足時〉的順序找。單元在第二來源涵蓋的那幾節時，也用 `classroom_kit.py lesson <小節>` 看逐節上課的排頁、操作活動與教師備註當參考。
 3. **開骨架**：`python3 scripts/new_deck.py --out <資料夾> --title … --chapters "章名::4-1 平行,4-2 平行四邊形"`（要離線再加 `--mathjax-local`）。
 4. **寫章節檔**：格式照 `references/page-spec.md`；圖形工具見 `references/toolkit.md`；每頁挑互動時看 `references/interaction-patterns.md`。第一次教的新觀念照 `references/lesson-flow.md` 的十階段排頁並在每頁標 `phase`，考前複習用其中五段；B 模式照 `references/one-problem.md` 排 3～6 頁。有 `code-animation-video` 做的解說影片時，用投影片的 `animation` 欄位嵌入（預設看完解答才解鎖）。要給上課老師的提醒寫進選填的 `teacherNote`（按 N 才顯示，不是保密）；工具列內建抽籤與倒數計時（`page-spec.md`〈老師備忘與課堂工具〉）。
@@ -5205,6 +5207,46 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/references/one-problem.md" <<'AGEN
 - 類題要真的和原題同一個觀念，不是同一章隨便挑。題目引用題庫時寫上題號（例如 `113-05`），不改寫成自己出的。
 - 原題如果有歧義或題目本身有誤，直接指出來，不硬解。
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_REFERENCES_ONE_PROBLEM_MD_533AF86F67
+
+# math-concept-page/references/other-subjects.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/references/other-subjects.md")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/references/other-subjects.md" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_REFERENCES_OTHER_SUBJECTS_MD_8D1DDAEC78'
+# 其他科的觀念頁（國文、英語、社會、自然；高中也可）
+
+引擎、版型、`verify_deck.js`、`check_in_browser.py`、一頁一重點、排頁流程都一樣；差別在右欄放什麼、素材從哪裡查。數學專用的部分（`SV` 繪圖、`plot.js`、`lens.js`、幾何配圖、等號鏈驗算、`content_repo.py`）其他科不用。
+
+## 素材與課綱
+
+- 課綱代碼與敘述：`python3 ../question-bank-builder/scripts/bank.py lookup --subject <科目> --code …`（內附五科官方課綱，國中與高中學習內容都查得到）。
+- 例題、常錯處：有 `question-bank-builder` 題庫時用 `bank.py query <題庫> --code … --json`，`trap` 欄位就是「最常錯的幾件事」頁的素材；沒有題庫就照使用者給的課本、講義與考卷。
+- 課文、詩文、時事材料：有著作權的長篇文章只引用必要的句子並標出處，不整篇貼。
+
+## 右欄放什麼
+
+`visual(h)` 用 `h.innerHTML` 放任何 HTML；沒有圖可畫時也不要讓右欄空著。
+
+| 科目 | 適合的右欄 | 互動（選用） |
+| :-- | :-- | :-- |
+| 國文 | 例句拆解表（本體／喻詞／喻體）、文言與白話對照、字形字音比較表、段落結構圖 | 按鈕揭曉答案欄、點句子標出修辭 |
+| 英語 | 句型拆解（主詞／動詞／受詞色塊）、單字家族表、時態時間線、易混字對照 | 切換「肯定／否定／疑問」句型、點單字看詞性 |
+| 社會 | 時間軸、地圖加標註（用授權清楚的底圖或自己畫的 SVG）、因果鏈、制度比較表 | 切換年代顯示、點地區看說明 |
+| 自然 | 實驗流程圖（變因標顏色）、數據表加統計圖、能量或物質流向圖、構造示意 | 切換變因看結果、按鈕揭曉推論 |
+
+寫法提醒：
+
+- 表格的短欄位（例如「本體」「詞性」）加 `white-space:nowrap`，不然右欄窄時會被擠成一字一行。
+- 字級至少 18px，投影時才看得清楚；一張表不超過 5 列、4 欄，太多就拆成兩頁。
+- 互動要回答一個問題（`interaction-patterns.md` 開頭的判準）；只有「顯示答案」也可以，不必硬做滑桿。
+- 用了按鈕就在 `visual` 裡綁事件（`h.querySelector('.reveal').onclick = …`），驗證器會執行每一頁的 `visual()`。
+
+## 一題教學（B 模式）
+
+錯題拆解卡是各科共用格式，照 `one-problem.md` 排 3～6 頁：考點 → 原理 → 陷阱 → 正解路線 → 變形題。數學以外沒有「每一步驗算」，改成每個判斷都寫出依據（課文哪一句、哪個定義、圖表哪一格）。
+
+## 驗收
+
+和數學一樣：`verify_deck.js` 全綠、`check_in_browser.py` 的 `BROWSER_CHECK errors=0`，並逐張看截圖（字有沒有擠、表格欄位有沒有斷字）。
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_REFERENCES_OTHER_SUBJECTS_MD_8D1DDAEC78
 
 # math-concept-page/references/page-spec.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/references/page-spec.md")"

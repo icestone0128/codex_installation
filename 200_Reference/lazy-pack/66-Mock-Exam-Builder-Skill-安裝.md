@@ -144,10 +144,10 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/SKILL.md" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SKILL_MD_0E95F5A366'
 ---
 name: mock-exam-builder
-description: "觸發：出模擬卷、會考模擬考、段考模擬卷、依等第出卷（C 到 B）、仿會考整份考卷含答案規準樣卷；各科。"
+description: "觸發：會考模擬卷、照考古題卷型出模擬卷、依等第出卷（C 到 B）、依弱點出補強卷；整份卷含答案規準樣卷，各科。"
 metadata:
   short-description: "依官方卷型與題位通過率排藍圖、出整份模擬卷（各科），跑品質關卡、樣卷盲改、輸出題本與答案卷並換算參考等級"
-  version: "0.1.1"
+  version: "0.2.0"
   last-updated: "2026-12-04"
 ---
 
@@ -160,11 +160,13 @@ metadata:
 - 「出一份仿會考的數學模擬卷，第 1～4 冊」「出一份會考社會模擬考，難度高」。
 - 「七上段考快到了，照學校考古題的卷型出一份模擬卷」。
 - 「孩子會考大概 C，出一份練到 B 的卷子」「考完幫我換算等級」。
+- 「依這次診斷的弱點出一份補強卷」（讀 `learning-diagnosis` 的 `DIAGNOSIS.json`）。
 
 ## 什麼時候不用
 
 - 蒐集歷屆題、建題庫、分析出題率、做題型卡 → `question-bank-builder`（本技能讀它的產出）。
-- 數學單題、類題、練習小遊戲、雙向細目表的 Word 段考卷 → `math-practice-kit`（數學卷的 Word 與 SymPy 驗算本來就交給它）。
+- 一般的段考卷或小考卷（老師式的雙向細目表、Bloom 層次，自己定題數與配分）、單題、類題、練習小遊戲 → `math-practice-kit`（各科都可以；數學卷的 Word 與 SymPy 驗算本來就交給它）。分流：要照官方或考古題的卷型排藍圖、對準等第、做品質關卡與樣卷盲改、換算參考等級，才用本技能。
+- 整理學習紀錄、找弱點 → `learning-diagnosis`（本技能讀它的結果出補強卷）。
 - 批改學生寫完的卷子 → `homework-grader`。
 - 讀書計畫、錯題拆解 → `ai-study-commander`。
 - 英語聽力（要音檔）。
@@ -178,7 +180,8 @@ metadata:
 | 交出／借用 | `math-practice-kit` | `paper.json` 就是它的出題規格：數學卷用它的 `make_exam_docx.py` 驗答案並產生 Word |
 | 交出 | `homework-grader` | 非選的 `rubric` 與 `samples`（先盲改驗證樣卷，考完再用同一份規準批改） |
 | 交出 | 作答網站（之後做） | `paper.json`、題本 PDF 卷頭的 QR Code |
-| 交出 | `ai-study-commander` | 考完的答對題號與參考等級，排下一輪讀書計畫 |
+| 讀入 | `learning-diagnosis` | `DIAGNOSIS.json` 的 `next_paper.focus_codes`：`plan --focus-file` 出補強卷 |
+| 交出 | `learning-diagnosis`、`ai-study-commander` | 考完的 `paper.json`（每題代碼、難度、目標通過率）＋批改結果，給診斷與下一輪讀書計畫 |
 
 ## 需要的輸入
 
@@ -212,7 +215,7 @@ metadata:
 | 指令 | 做什麼 |
 | :-- | :-- |
 | `forms` | 列出內附卷型（`assets/forms.json`：各科 115 年題數、題組位置、時間、各題位 113～115 平均通過率、品質門檻） |
-| `plan` | 產生藍圖：題位目標通過率＝官方同題號平均＋難度位移；有題庫時依出題率建議代碼與題型卡；縮小版用 `--choices N [--essays M]`（平均抽題位、保留前易後難與第一組題組） |
+| `plan` | 產生藍圖：題位目標通過率＝官方同題號平均＋難度位移；有題庫時依出題率建議代碼與題型卡；縮小版用 `--choices N [--essays M]`（平均抽題位、保留前易後難與第一組題組）；補強卷用 `--focus-file DIAGNOSIS.json` 或 `--focus-codes A-7-3,S-8-8`（預設 6 成題位放弱點代碼，`--focus-share` 調） |
 | `check [--partial]` | 品質關卡：單題（洩答、極端字、數值排序、課綱範圍、撞題指紋、誘答說明…）與全卷（答案分布、正解最長、否定問法、情境比例、各科規則、和藍圖比難度） |
 | `score` | 考完換算參考等級：加權分數或答對題數兩種門檻都支援；題數不到官方一半就不換算 |
 | `render [--pdf]` | 題本與答案卷 HTML／PDF；題組引導語依科目自動印；非選留作答空間 |
@@ -1451,7 +1454,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/quality-gates.md" <<'AG
 
 ## 各科額外規則
 
-- **數學**：第 1～3 題不包情境；20 題以上時選項不是單一數字的題目 ≥ 40%；課本老題型（梯子靠牆、雞兔同籠、轉盤、骰子展開圖…）全卷 ≤ 2 次；同一族畢氏數（3-4-5、5-12-13…的倍數）≤ 2 題。
+- **數學**：兩題非選一題數量規律或資料、一題幾何（完整卷才硬性要求），最後一小題要說理或判斷（提醒）；第 1～3 題不包情境；20 題以上時選項不是單一數字的題目 ≥ 40%；課本老題型（梯子靠牆、雞兔同籠、轉盤、骰子展開圖…）全卷 ≤ 2 次；同一族畢氏數（3-4-5、5-12-13…的倍數）≤ 2 題。
 - **社會**：單題要標 `strand`；20 題以上時三科各 25%～42%、同科連續 ≤ 7 題、換科 ≥ 10 次；轉譯型題幹（`hidden_concept`）建議約六成；四個選項都是圖的題目建議 ≥ 2。
 - **自然**：每題標 `strand`；生物 20%～32%、理化 46%～60%、地球科學 16%～28%；四個選項都是圖的題目建議 ≥ 3。
 - **英語**：只做閱讀；正解最長與長短差的上限放寬（題組選項天生長短不一）；第 1 題通常看圖作答。
@@ -1725,6 +1728,42 @@ def shrink(slots: list[dict], n_choice: int, n_essay: int | None) -> list[dict]:
     return out + keep
 
 
+def load_focus(a) -> tuple[list[str], dict[str, int]]:
+    """補強卷的弱點代碼：--focus-codes 或 learning-diagnosis 的 DIAGNOSIS.json（next_paper.focus_codes 與 counts）。"""
+    codes: list[str] = []
+    counts: dict[str, int] = {}
+    if a.focus_file:
+        d = load_json(Path(a.focus_file))
+        np_ = d.get("next_paper") or {}
+        codes += [norm_code(c) for c in np_.get("focus_codes") or []]
+        counts = {norm_code(k): int(v) for k, v in (np_.get("counts") or {}).items() if isinstance(v, (int, float)) and v > 0}
+    if a.focus_codes:
+        codes += [norm_code(c) for c in a.focus_codes.split(",") if c.strip()]
+    seen: list[str] = []
+    for c in codes:
+        if c not in seen:
+            seen.append(c)
+    return seen, counts
+
+
+def focus_sequence(focus: list[str], counts: dict[str, int], k: int) -> list[str]:
+    """把 k 個補強題位照診斷建議的題數比例分給各代碼（沒有題數就平均輪流）。"""
+    w = [max(counts.get(c, 0), 0) for c in focus]
+    if not any(w):
+        return [focus[i % len(focus)] for i in range(k)]
+    raw = [k * x / sum(w) for x in w]
+    base = [int(x) for x in raw]
+    for i in sorted(range(len(raw)), key=lambda i: raw[i] - base[i], reverse=True)[: k - sum(base)]:
+        base[i] += 1
+    seq: list[str] = []
+    while len(seq) < k:            # 交錯排，避免同一代碼連在一起
+        for i, c in enumerate(focus):
+            if base[i] > 0:
+                seq.append(c)
+                base[i] -= 1
+    return seq[:k]
+
+
 def cmd_plan(a) -> int:
     forms = load_forms()
     books = parse_books(a.books)
@@ -1808,6 +1847,18 @@ def cmd_plan(a) -> int:
             notes.append(f"建議代碼依題庫 {years[0]}～{years[-1]} 年官方試題的出題率抽（範圍 {','.join(books) or '全冊'}，同代碼重複時降權）；只是起點")
     else:
         notes.append("沒有給題庫：題位只有題型、題組、難度與目標通過率，代碼與題型卡要自己依範圍分配")
+    focus, focus_counts = load_focus(a)
+    if focus:
+        choice_slots = [s for s in slots if s["type"] == "choice"]
+        k = max(1, round(len(choice_slots) * a.focus_share))
+        # 補強題位：照難度由易到難輪流放弱點代碼，易題先確認基本功
+        targets = sorted(choice_slots, key=lambda s: -(s.get("target_p") or 0))[:k]
+        seq = focus_sequence(focus, focus_counts, k)
+        for code, s in zip(seq, sorted(targets, key=lambda s: s["num"])):
+            s["codes_hint"] = [code]
+            s["focus"] = True
+            s.pop("card_hint", None)
+        notes.append(f"補強卷：{k} 個題位（約 {a.focus_share:.0%}）放弱點代碼 {'、'.join(focus)}，其餘照出題率")
     if a.target:
         notes.append(forms["targets"][a.target]["note"])
     choice = [s for s in slots if s["type"] == "choice"]
@@ -2218,6 +2269,14 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
             hidden = sum(1 for q in choice if q.get("hidden_concept"))
             if n >= 20 and hidden < R["hidden_concept_min"] * n:
                 rep.warn(f"轉譯型題幹（填 hidden_concept，讓學生自己推出概念）只有 {hidden} 題，官方風格約六成")
+    if subject == "數學" and len(essays) == 2:
+        geo = ["幾何" if any(re.match(r"[SG]-", norm_code(c)) for c in q.get("codes") or []) else "數量" for q in essays]
+        if sorted(geo) != ["幾何", "數量"]:
+            need(f"兩題非選都偏{geo[0]}；會考數學非選通常一題數量規律或資料、一題幾何")
+        for q in essays:
+            last = (q.get("parts") or [{}])[-1]
+            if not re.search(r"說明|理由|判斷|是否|為什麼|解釋|證明", str(last.get("text", "")) + str(q.get("stem", "")) if len(q.get("parts") or []) < 2 else str(last.get("text", ""))):
+                rep.warn(f"非選第 {q.get('num')} 題：最後一小題通常要說理或判斷（寫「說明理由」「判斷是否」）")
     if subject == "數學":
         for q in choice[:3]:
             if q.get("context") not in (None, "學科知識"):
@@ -2475,6 +2534,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--time", type=int, default=0, help="--form bank 時的作答分鐘")
     p.add_argument("--choices", type=int, default=0, help="縮小版：選擇題題數")
     p.add_argument("--essays", type=int, default=None, help="縮小版：非選題題數（預設照卷型）")
+    p.add_argument("--focus-codes", help="補強卷：弱點學習內容代碼，逗號分隔")
+    p.add_argument("--focus-file", help="補強卷：learning-diagnosis 產生的 DIAGNOSIS.json")
+    p.add_argument("--focus-share", type=float, default=0.6, help="補強題位比例（預設 0.6）")
     p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_plan)
     p = sub.add_parser("check")
@@ -2712,6 +2774,42 @@ class PaperTest(unittest.TestCase):
         run("plan", "--form", "cap-數學", "--bank", bank, "--books", "B1-B2", "--out", bp)
         hints = {c for s in json.loads(bp.read_text("utf-8"))["slots"] for c in s.get("codes_hint", [])}
         self.assertEqual(hints, {"N-7-9"})
+
+    def test_plan_focus_from_diagnosis(self):
+        diag = self.dir / "DIAGNOSIS.json"
+        diag.write_text(json.dumps({"next_paper": {"focus_codes": ["A-7-3", "S-8-8"]}}), "utf-8")
+        bp = self.dir / "bp.json"
+        code, out = run("plan", "--form", "cap-數學", "--focus-file", diag, "--focus-codes", "A-7-3,N-7-9", "--out", bp)
+        self.assertEqual(code, 0, out)
+        slots = [s for s in json.loads(bp.read_text("utf-8"))["slots"] if s.get("focus")]
+        self.assertEqual(len(slots), 15)  # 25 題 × 0.6
+        self.assertEqual({s["codes_hint"][0] for s in slots}, {"A-7-3", "S-8-8", "N-7-9"})
+        self.assertIn("補強卷", out)
+
+    def test_plan_focus_follows_diagnosis_counts(self):
+        diag = self.dir / "DIAGNOSIS.json"
+        diag.write_text(json.dumps({"next_paper": {"focus_codes": ["A-7-3", "S-8-8"], "counts": {"A-7-3": 6, "S-8-8": 2}}}), "utf-8")
+        bp = self.dir / "bp.json"
+        run("plan", "--form", "cap-數學", "--focus-file", diag, "--choices", 10, "--out", bp)
+        hints = [s["codes_hint"][0] for s in json.loads(bp.read_text("utf-8"))["slots"] if s.get("focus")]
+        self.assertEqual(len(hints), 6)
+        self.assertIn(hints.count("A-7-3"), (4, 5))  # 6:2 分到 6 個題位＝4.5:1.5，餘數相同，4:2 或 5:1 都合理
+        self.assertGreaterEqual(hints.count("S-8-8"), 1)
+        self.assertGreater(hints.count("A-7-3"), hints.count("S-8-8"))
+
+    def test_math_essay_division(self):
+        p = good_paper()
+        e1 = p["sections"][1]["questions"][0]
+        e2 = copy.deepcopy(e1)
+        e2["num"] = 2
+        e2["parts"][-1]["text"] = "求 B 杯的糖量。"
+        p["sections"][1]["questions"].append(e2)
+        code, out = self.check(p)
+        self.assertIn("一題幾何", out)
+        self.assertIn("非選第 2 題：最後一小題通常要說理", out)
+        e2["codes"] = ["S-8-8"]
+        code, out = self.check(p)
+        self.assertNotIn("一題幾何", out)
 
     def test_bank_original_requires_private(self):
         p = good_paper()
