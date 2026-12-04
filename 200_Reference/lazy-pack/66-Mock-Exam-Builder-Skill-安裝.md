@@ -54,6 +54,7 @@ python3 "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/workflow.py" init /tmp/m
 - 段考模擬卷：「照學校考古題的卷型出一份七上國文段考模擬卷」（先用題庫建置整理考古題）。
 - 學測模擬卷：「出一份學測數學A 模擬卷，分幾次寫完」。
 - 國小段考：「出一份國小三年級數學期中考」。
+- 指定範圍（0.4.0）：「出一份八上數學段考卷，範圍 B3」——`paper.py plan --scope <SCOPE.json>` 只從範圍內取代碼與題型卡，`check` 在段考卷型把範圍外的題判錯誤（會考、學測卷型只提醒）；範圍檔由 Item 65 的 `scope.py` 產生。
 - 考完換算：「這份卷子答對 18 題、非選 4 分，換算參考等級」（只有會考）。
 
 ## 著作權與資料
@@ -161,8 +162,8 @@ name: mock-exam-builder
 description: "觸發：會考或學測模擬卷、段考卷（國小國中高中）、照卷型出卷、依等第或弱點出卷、分批接著出卷；含規準樣卷與 PDF。"
 metadata:
   short-description: "依會考、學測、段考卷型排藍圖、出整份卷（國小到高中各科），跑分階段品質關卡、樣卷盲改、排版成正式卷或段考卷 PDF 並換算參考等級"
-  version: "0.3.0"
-  last-updated: "2026-12-04"
+  version: "0.4.0"
+  last-updated: "2026-12-05"
 ---
 
 # 模擬卷（mock-exam-builder）
@@ -199,7 +200,7 @@ metadata:
 
 ## 需要的輸入
 
-學習階段（國小、國中、高中）、科目、考試（會考模擬／學測模擬／段考／小考）、範圍冊別、難度等級（會考、中、高、極難、學測、段考）或等第目標（C-B、B-A、A-A++，只限會考）、題數（完整卷、縮小版或段考區塊）、用途（自己印來練、放網站）、題庫位置（專案 `AGENTS.md` 會寫）。缺了問一句；看得出來的不問。
+學習階段（國小、國中、高中）、科目、考試（會考模擬／學測模擬／段考／小考）、範圍冊別（或出題範圍檔，見第 2 步）、難度等級（會考、中、高、極難、學測、段考）或等第目標（C-B、B-A、A-A++，只限會考）、題數（完整卷、縮小版或段考區塊）、用途（自己印來練、放網站）、題庫位置（專案 `AGENTS.md` 會寫）。缺了問一句；看得出來的不問。
 
 ## 流程
 
@@ -216,7 +217,7 @@ metadata:
 ### 步驟
 
 1. **範圍**：確認上面的輸入；`python3 scripts/paper.py forms` 看卷型（`cap-*` 會考、`gsat-*` 學測、`school-*` 段考通用、`bank` 照學校題庫）。
-2. **開卷與藍圖**：一次寫完的小卷用 `python3 scripts/paper.py plan --form <卷型> … --out <卷資料夾>/blueprint.json`；整份卷或要分批寫，用 `python3 scripts/workflow.py init <卷資料夾> --form <卷型> [--subject 數學] [--stage 國小] [--books …] [--level …] [--target C-B] [--blocks 是非:10x2,選擇:10x3] [--bank <題庫>] [--baseline <baseline.json>]`，之後每一步看 `NEXT.md`。會考卷型的題位目標通過率＝官方同題號平均＋難度位移；學測、段考沒有題位通過率，依基準檔或學習階段預設比例排前易後難。
+2. **開卷與藍圖**：使用者指定範圍（「八上自然 1-1～2-3」「社會七上」「只考 Ba-IV」「這幾張題型卡」）時，先用 `question-bank-builder` 的 `scope.py resolve` 做 `SCOPE.json`，`plan`／`workflow.py init` 加 `--scope <檔>`：建議代碼與題型卡只從範圍內取，藍圖 `meta.scope` 記範圍；`check`（或 `--scope`）對範圍外的代碼段考與學校卷型判 ERROR、會考與學測卷型判 WARN（規格與語意見 `../question-bank-builder/references/scope.md`）。一次寫完的小卷用 `python3 scripts/paper.py plan --form <卷型> … --out <卷資料夾>/blueprint.json`；整份卷或要分批寫，用 `python3 scripts/workflow.py init <卷資料夾> --form <卷型> [--subject 數學] [--stage 國小] [--books …] [--level …] [--target C-B] [--blocks 是非:10x2,選擇:10x3] [--bank <題庫>] [--baseline <baseline.json>]`，之後每一步看 `NEXT.md`。會考卷型的題位目標通過率＝官方同題號平均＋難度位移；學測、段考沒有題位通過率，依基準檔或學習階段預設比例排前易後難。
 3. **寫題**：照 `references/workflow.md`〈寫一題的順序〉盲寫，格式照 `references/paper-schema.md`，各科要點讀 `references/subject-guides.md`。每題填 `originality`（範本 `assets/originality-record.json`），時事題填 `current_context`，需要圖的題目寫 `visual`（先寫資料、用資料解一次題）。分批：`workflow.py expand` 一批 2～4 題骨架 → 填好 → `save-batch`；或每寫 3～5 題跑 `paper.py check <paper.json> --partial`。
 4. **非選與寫作**：寫規準與樣卷（會考非選 3／2／1 分、寫作 6／4／2 級分；學測與段考照自己的配分），交給 `homework-grader` 模式 D 盲改，結果寫進 `sample_check`。
 5. **全卷檢查**：`python3 scripts/paper.py check <paper.json> [--bank <題庫>] [--blueprint <藍圖>]` 要 `errors=0`，WARN 都看過。它同時跑 `gates.py` 的分學習階段關卡（規則見 `references/quality-gates.md` 與 `references/originality-and-sourcing.md`）；有 workflow 時改用 `workflow.py auto-review`（必改／建議改／可接受）。
@@ -12995,11 +12996,13 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/paper.py" <<'AGENT_LAZYPAC
 
 指令：
   forms                                                   列出內附卷型（assets/forms.json：會考 cap-*、學測 gsat-*、段考 school-*）
-  plan  --form cap-數學 [--bank <題庫>] [--books B1-B4] [--level 會考|中|高|極難] [--target C-B]
-        [--last 3] [--seed 1] --out blueprint.json          產生卷面藍圖：每個題位的題型、題組、難度、目標通過率、建議代碼與題型卡
+  plan  --form cap-數學 [--bank <題庫>] [--books B1-B4] [--scope <SCOPE.json 或範圍規格>] [--level 會考|中|高|極難] [--target C-B]
+        [--last 3] [--seed 1] --out blueprint.json          產生卷面藍圖：每個題位的題型、題組、難度、目標通過率、建議代碼與題型卡；
+                                                          --scope 時建議代碼與題型卡只從範圍內取，藍圖 meta.scope 記範圍摘要
         （學測、段考卷型交給 workflow.py 排題位，可加 --subject、--stage、--blocks、--total、--baseline）
-  check <paper.json> [--bank <題庫>] [--blueprint <藍圖>] [--copy-len 20] [--stage 國小|國中|高中]
-        [--fingerprints <指紋檔>] [--skip-gates]           品質關卡（含 gates.py 的分學習階段關卡）；有 ERROR 結束碼 1
+  check <paper.json> [--bank <題庫>] [--blueprint <藍圖>] [--scope <範圍>] [--copy-len 20] [--stage 國小|國中|高中]
+        [--fingerprints <指紋檔>] [--skip-gates]           品質關卡（含 gates.py 的分學習階段關卡）；有 ERROR 結束碼 1；
+                                                          範圍外的代碼：段考與學校卷型 ERROR，會考與學測卷型 WARN
   score --cutoffs <grade_cutoffs.json> --choice-correct N --choice-total N
         [--essay-points P --essay-total T] [--year 115] [--official-choice 25]
                                                           換算參考等級（加權分數或答對題數兩種門檻都支援）
@@ -13123,6 +13126,70 @@ def bank_cards(bank: Path) -> list[dict]:
     return load_json(p) if p.exists() else []
 
 
+# ───────────── 出題範圍（question-bank-builder 的 scope.py） ─────────────
+
+def scope_module():
+    """question-bank-builder 的範圍工具；沒裝就回 None。"""
+    return optional_module("scope", QBB_SCRIPTS)
+
+
+def load_scope_arg(spec, bank=None):
+    """--scope 的 SCOPE.json、範圍規格，或藍圖裡的範圍摘要 → Scope 物件。"""
+    mod = scope_module()
+    if mod is None:
+        raise ValueError(f"找不到 question-bank-builder 的 scope.py（{QBB_SCRIPTS}）；先安裝 question-bank-builder")
+    try:
+        return mod.load_scope(spec, bank=bank)
+    except mod.ScopeError as e:
+        raise ValueError(str(e)) from e
+
+
+def books_scope(books: list[str], subject: str, stage: str | None, bank=None):
+    """--books 照舊可用：能換成範圍（數學、社會國中有冊別預設表）就換，換不了回 None（沿用舊的冊別篩法）。"""
+    mod = scope_module()
+    if mod is None or not books or not subject:
+        return None
+    try:
+        return mod.load_scope({"subject": subject, "stage": stage or "國中", "books": books}, bank=bank)
+    except (mod.ScopeError, ValueError):
+        return None
+
+
+UNCERTAIN_WEIGHT = 0.25   # 建議代碼時，範圍裡冊別不確定的代碼降權
+
+
+def scope_brief(sc, origin: str) -> dict:
+    b = sc.brief()
+    b["origin"] = origin
+    return b
+
+
+def scope_level(form_key: str, meta: dict) -> str:
+    """範圍外的代碼：段考與學校卷型（school-*、bank）是 error，會考與學測卷型是 warn。"""
+    k = str(form_key or "")
+    if k.startswith("school-") or k == "bank" or k.startswith("bank:"):
+        return "error"
+    if re.search(r"段考|小考", str(meta.get("exam") or "")):
+        return "error"
+    return "warn"
+
+
+def scope_fallback_hints(slots: list[dict], sc, seed: int, kinds=("choice", "essay", "multi", "fill", "mixed", "truefalse")) -> int:
+    """題庫裡沒有範圍內的題目時：建議代碼從範圍的代碼平均輪流放（確定的代碼優先）。"""
+    pool = sorted(sc.codes - sc.uncertain) or sorted(sc.codes)
+    if not pool:
+        return 0
+    rng = random.Random(seed)
+    rng.shuffle(pool)
+    n = 0
+    for s in slots:
+        if s.get("codes_hint") or (s.get("item_type") or s.get("type")) not in kinds:
+            continue
+        s["codes_hint"] = [pool[n % len(pool)]]
+        n += 1
+    return n
+
+
 def cmd_forms(a) -> int:
     forms = load_forms()
     for key, f in forms["forms"].items():
@@ -13146,18 +13213,25 @@ def plan_via_workflow(a, level: str) -> int:
         slots = wf.slots_from_layout(prof)
         wf.assign_difficulty(slots, prof, level)
         books = parse_books(a.books) or list(prof.get("scope") or [])
+        sc, origin, more = wf.pick_scope(getattr(a, "scope", None), parse_books(a.books), prof, a.bank)
+        notes += more
+        if sc and not parse_books(a.books) and sc.books:
+            books = list(sc.books)
         bpath = wf.baseline_path(a.baseline, a.bank)
         if bpath:
             notes += wf.apply_baseline(slots, bpath, level)
         if a.bank:
-            notes += wf.bank_hints(slots, Path(a.bank), books, a.seed, a.last)
+            notes += wf.bank_hints(slots, Path(a.bank), books, a.seed, a.last, scope=sc)
+        elif sc:
+            n = scope_fallback_hints(slots, sc, a.seed)
+            notes.append(f"沒有給題庫：{n} 個題位的建議代碼從範圍（{sc.label}）平均輪流放")
         slots = wf.finalize_slots(slots, prof)
-    except wf.WorkflowError as e:
+    except (wf.WorkflowError, ValueError) as e:
         print(f"ERROR {e}")
         return 1
     meta = {"subject": prof["subject"], "books": books, "level": level, "target": None, "seed": a.seed}
     with tempfile.TemporaryDirectory() as td:
-        wf.write_blueprint(Path(td), prof, slots, meta, notes)
+        wf.write_blueprint(Path(td), prof, slots, meta, notes, scope=scope_brief(sc, origin) if sc else None)
         bp = load_json(Path(td) / wf.BLUEPRINT)
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(bp, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -13315,24 +13389,51 @@ def cmd_plan(a) -> int:
                          f"{'＋' if shift >= 0 else '－'}{abs(shift):.2f}，限制在 {clamp[0]}～{clamp[1]}")
         if books:
             notes.append("限定冊別時，題位難度仍照全範圍的官方題位推估；範圍越小越不準")
+    # 出題範圍：--scope（SCOPE.json 或範圍規格），或把 --books 換成範圍（數學、社會國中有冊別預設表時）
+    sc, scope_origin = None, None
+    try:
+        if getattr(a, "scope", None):
+            sc, scope_origin = load_scope_arg(a.scope, bank=a.bank), "scope"
+            if not books and sc.books:
+                books = list(sc.books)
+        elif books:
+            sc = books_scope(books, subject, a.stage, a.bank)
+            scope_origin = "books" if sc else None
+    except ValueError as e:
+        print(f"ERROR {e}")
+        return 1
+    if sc and subject and sc.subject != {"寫作": "國文"}.get(subject, subject):
+        print(f"ERROR 範圍是{sc.subject}，卷型是{subject}")
+        return 1
+    if sc and scope_origin == "scope":
+        notes.append(f"出題範圍：{sc.summary()}；建議代碼與題型卡只從範圍內取")
+    elif sc:
+        notes.append(f"--books 換成範圍（{sc.label}，冊別預設表推得，依教材目錄為準）")
     rng = random.Random(a.seed)
     if a.bank:
         bank = Path(a.bank)
         qs = [q for q in bank_questions(bank) if not q.get("source") and isinstance(q.get("year"), int)]
         years = sorted({q["year"] for q in qs})[-a.last:]
-        qs = [q for q in qs if q["year"] in years and (not books or q.get("book") in books)]
-        grades = {7 + (int(b[1:]) - 1) // 2 for b in books if re.fullmatch(r"B[1-6]", b)}
+        if sc and sc.years and set(sc.years) & {q["year"] for q in qs}:
+            years = sorted(set(sc.years) & {q["year"] for q in qs})
+        if sc:
+            qs = [q for q in qs if q["year"] in years]
+            in_scope = sc.contains
+            cards = [c for c in bank_cards(bank) if c.get("id") in set(sc.cards)]
+        else:
+            qs = [q for q in qs if q["year"] in years and (not books or q.get("book") in books)]
+            grades = {7 + (int(b[1:]) - 1) // 2 for b in books if re.fullmatch(r"B[1-6]", b)}
 
-        def in_scope(code: str) -> bool:
-            m = re.match(r"[A-Z]-(\d)-", code)  # 數學代碼的第二段是年級：7→第1、2冊，8→第3、4冊，9→第5、6冊
-            return not grades or not m or int(m.group(1)) in grades
+            def in_scope(code: str) -> bool:
+                m = re.match(r"[A-Z]-(\d)-", code)  # 數學代碼的第二段是年級：7→第1、2冊，8→第3、4冊，9→第5、6冊
+                return not grades or not m or int(m.group(1)) in grades
+            cards = [c for c in bank_cards(bank) if not books or not c.get("books") or set(c["books"]) & set(books)]
         by_diff: dict = collections.defaultdict(list)
         for q in qs:
             for c in q.get("codes") or []:
                 if in_scope(c):
                     by_diff[(q.get("type"), q.get("difficulty"))].append(c)
         allc = [c for q in qs for c in q.get("codes") or [] if in_scope(c)]
-        cards = [c for c in bank_cards(bank) if not books or not c.get("books") or set(c["books"]) & set(books)]
         used: collections.Counter = collections.Counter()
         for s in slots:
             pool = by_diff.get(("choice" if s["type"] == "choice" else "essay", s.get("difficulty"))) or allc
@@ -13340,14 +13441,25 @@ def cmd_plan(a) -> int:
                 continue
             w = collections.Counter(pool)
             keys = list(w)
-            code = rng.choices(keys, weights=[w[k] / (1 + used[k]) for k in keys])[0]
+            soft = {k: (UNCERTAIN_WEIGHT if sc and k in sc.uncertain else 1.0) for k in keys}
+            code = rng.choices(keys, weights=[w[k] * soft[k] / (1 + used[k]) for k in keys])[0]
             used[code] += 1
             s["codes_hint"] = [code]
             hint = [c["id"] for c in cards if code in (c.get("codes") or []) and c.get("difficulty") == s.get("difficulty")]
+            if not hint and sc:
+                hint = [c["id"] for c in cards if code in (c.get("codes") or [])]
             if hint:
                 s["card_hint"] = hint[:3]
-        if years:
-            notes.append(f"建議代碼依題庫 {years[0]}～{years[-1]} 年官方試題的出題率抽（範圍 {','.join(books) or '全冊'}，同代碼重複時降權）；只是起點")
+        if sc and not allc:
+            n = scope_fallback_hints(slots, sc, a.seed)
+            notes.append(f"題庫 {years[0] if years else ''}～{years[-1] if years else ''} 年沒有範圍內代碼的試題："
+                         f"{n} 個題位的建議代碼從範圍平均輪流放")
+        elif years:
+            notes.append(f"建議代碼依題庫 {years[0]}～{years[-1]} 年官方試題的出題率抽（範圍 {sc.label if sc else (','.join(books) or '全冊')}，"
+                         "同代碼重複時降權" + ("，冊別不確定的代碼也降權" if sc and sc.uncertain else "") + "）；只是起點")
+    elif sc:
+        n = scope_fallback_hints(slots, sc, a.seed)
+        notes.append(f"沒有給題庫：{n} 個題位的建議代碼從範圍（{sc.label}）平均輪流放；題型卡要自己找")
     else:
         notes.append("沒有給題庫：題位只有題型、題組、難度與目標通過率，代碼與題型卡要自己依範圍分配")
     focus, focus_counts = load_focus(a)
@@ -13380,6 +13492,8 @@ def cmd_plan(a) -> int:
           "time_minutes": time_minutes, "seed": a.seed, "difficulty_counts": dict(counts),
           "mean_target_p": round(sum(tps) / len(tps), 3) if tps else None,
           "official_mean_band": mean_band, "pass_rate_note": forms["pass_rate_note"], "notes": notes, "slots": slots}
+    if sc:
+        bp["meta"] = {"scope": scope_brief(sc, scope_origin)}
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(bp, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"OK 藍圖 {a.out}：{len(slots)} 個題位（選擇 {len(choice)}），難度 "
@@ -13512,8 +13626,45 @@ def lint_other(q: dict, sec: dict, kind: str, form: dict, meta: dict, k_opts: in
     return [m for m in errs if not any(d in m for d in dup)], [m for m in warns if not any(d in m for d in dup)]
 
 
+def paper_scope(paper: dict, blueprint: dict | None, explicit=None, paper_path: Path | None = None,
+                bank: Path | None = None):
+    """這份卷的出題範圍：--scope ＞ 藍圖 meta.scope ＞ paper.json meta.scope_file。回傳 (Scope, 來源) 或 (None, None)。"""
+    if explicit is not None:
+        return (explicit, "scope") if not isinstance(explicit, (str, Path, dict)) else (load_scope_arg(explicit, bank), "scope")
+    brief = ((blueprint or {}).get("meta") or {}).get("scope")
+    if isinstance(brief, dict) and brief.get("codes") is not None:
+        return load_scope_arg(brief), brief.get("origin") or "scope"
+    f = (paper.get("meta") or {}).get("scope_file")
+    if f:
+        return load_scope_arg(str(resolve_near(f, paper_path))), "scope"
+    return None, None
+
+
+def check_scope_codes(paper: dict, rep: Report, sc, origin: str | None) -> None:
+    """題目的學習內容代碼在範圍外：段考與學校卷型 ERROR，會考與學測卷型 WARN；--books 換算的範圍只提醒。"""
+    meta = paper.get("meta") or {}
+    level = "warn" if origin == "books" else scope_level(meta.get("form", ""), meta)
+    tail = "（範圍是 --books 用冊別預設表換算的，只提醒；要嚴格檢查用 --scope）" if origin == "books" else ""
+    for sec, q in all_questions(paper):
+        codes = list(q.get("codes") or [])
+        for p in q.get("parts") or []:
+            codes += [c for c in p.get("codes") or [] if c not in codes]
+        out = sc.out_of_scope(codes)
+        if out:
+            kind = item_kind(sec, q)
+            msg = f"{KIND_LABEL.get(kind, kind)}第 {q.get('num')} 題：{'、'.join(out)} 不在出題範圍（{sc.label}）{tail}"
+            (rep.err if level == "error" else rep.warn)(msg)
+
+
 def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | None, copy_len: int, partial: bool,
-                extra_fingerprints: list | None = None) -> None:
+                extra_fingerprints: list | None = None, scope=None, paper_path: Path | None = None) -> None:
+    try:
+        sc, origin = paper_scope(paper, blueprint, scope, paper_path, bank)
+    except ValueError as e:
+        rep.err(f"出題範圍讀不到：{e}")
+        sc, origin = None, None
+    if sc is not None:
+        check_scope_codes(paper, rep, sc, origin)
     forms = load_forms()
     G = forms["gates"]
     meta = paper.get("meta") or {}
@@ -13934,7 +14085,7 @@ def cmd_check(a) -> int:
         bank = None
     bpath = Path(a.blueprint) if a.blueprint else resolve_near(meta.get("blueprint"), src)
     bp = load_json(bpath) if bpath and bpath.exists() else None
-    check_paper(paper, rep, bank, bp, a.copy_len, a.partial, a.fingerprints)
+    check_paper(paper, rep, bank, bp, a.copy_len, a.partial, a.fingerprints, scope=getattr(a, "scope", None), paper_path=src)
     if not a.skip_gates:
         gates = optional_module("gates")
         if gates is None:
@@ -14240,12 +14391,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--blocks", help="school-* 卷型的區塊，例如 是非:10x2,選擇:10x3")
     p.add_argument("--total", type=float, help="總分")
     p.add_argument("--baseline", help="question-bank-builder 的 分析/baseline.json（或題庫資料夾）")
+    p.add_argument("--scope", help="出題範圍（question-bank-builder scope.py 的 SCOPE.json 或範圍規格）：建議代碼與題型卡只從範圍內取")
     p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_plan)
     p = sub.add_parser("check")
     p.add_argument("paper")
     p.add_argument("--bank")
     p.add_argument("--blueprint")
+    p.add_argument("--scope", help="出題範圍（SCOPE.json 或範圍規格）；沒給就讀藍圖的 meta.scope 或 paper.json 的 meta.scope_file")
     p.add_argument("--copy-len", type=int, default=20)
     p.add_argument("--partial", action="store_true", help="只跑單題檢查（每寫完一批就跑）")
     p.add_argument("--stage", choices=("國小", "國中", "高中"), help="覆寫 meta.stage")
@@ -15151,6 +15304,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/workflow.py" <<'AGENT_LAZY
 流程：規劃 → 骨架 → 撰寫 → 自檢 → 審查 → 盲測 → 排版 → 完成（advance 逐步檢查完成條件）
 
   init <卷資料夾> --form <卷型> [--subject 數學] [--stage 國小] [--level 中] [--blocks 是非:10x2,選擇:10x3]
+       [--scope <SCOPE.json 或範圍規格>]   出題範圍：建議代碼只從範圍內取，save-batch 與 auto-review 檢查範圍外的代碼
   status <卷資料夾>                       進度與 NEXT.md
   advance <卷資料夾> [--skip 盲測 --reason …] 依序檢查每步的完成條件，停在第一個還沒完成的地方
   skeleton <卷資料夾> --slot S1-3           一個題位的題目骨架
@@ -15527,21 +15681,58 @@ def assign_difficulty(slots: list[dict], prof: dict, level: str) -> None:
             s["difficulty"] = "易" if i < n_easy else ("難" if i >= n - n_hard else "中")
 
 
-def bank_hints(slots: list[dict], bank: Path, books: list[str], seed: int, last: int = 3) -> list[str]:
-    """有題庫時，依最近幾年的出題率給每個題位建議代碼與題型卡（同代碼重複時降權）。"""
+def pick_scope(spec, books: list[str], prof: dict, bank) -> tuple:
+    """出題範圍：--scope 優先；沒有時把 --books 換成範圍（數學、社會國中有冊別預設表才換得了）。回傳 (Scope, 來源, notes)。"""
+    notes: list[str] = []
+    if spec:
+        sc = paper.load_scope_arg(spec, bank=bank)
+        origin = "scope"
+    else:
+        sc = paper.books_scope(books, prof.get("subject") or "", prof.get("stage"), bank) if books else None
+        origin = "books" if sc else None
+    if sc is None:
+        return None, None, notes
+    want = {"寫作": "國文"}.get(prof.get("subject") or "", prof.get("subject") or "")
+    if want and sc.subject != want:
+        raise WorkflowError(f"範圍是{sc.subject}，卷子是{prof.get('subject')}")
+    if origin == "scope":
+        notes.append(f"出題範圍：{sc.summary()}")
+    else:
+        notes.append(f"--books 換成範圍（{sc.label}，冊別預設表推得，依教材目錄為準；範圍外的代碼只提醒）")
+    return sc, origin, notes
+
+
+def bank_hints(slots: list[dict], bank: Path, books: list[str], seed: int, last: int = 3, scope=None) -> list[str]:
+    """有題庫時，依最近幾年的出題率給每個題位建議代碼與題型卡（同代碼重複時降權）；有範圍時只從範圍內取。"""
     qs = [q for q in paper.bank_questions(bank) if not q.get("source") and isinstance(q.get("year"), int)]
     if not qs:
+        if scope is not None:
+            n = paper.scope_fallback_hints(slots, scope, seed)
+            return [f"題庫沒有有年份的試題：{n} 個題位的建議代碼從範圍平均輪流放"]
         return ["題庫沒有有年份的試題，沒有建議代碼"]
     years = sorted({q["year"] for q in qs})[-last:]
-    qs = [q for q in qs if q["year"] in years and (not books or q.get("book") in books)]
+    if scope is not None and scope.years and set(scope.years) & {q["year"] for q in qs}:
+        years = sorted(set(scope.years) & {q["year"] for q in qs})
+    if scope is not None:
+        qs = [q for q in qs if q["year"] in years]
+    else:
+        qs = [q for q in qs if q["year"] in years and (not books or q.get("book") in books)]
     pools: dict = collections.defaultdict(list)
     for q in qs:
         kind = "choice" if q.get("type") in ("choice", None) else q.get("type")
         for c in q.get("codes") or []:
+            if scope is not None and not scope.contains(c):
+                continue
             pools[(kind, q.get("difficulty"))].append(c)
             pools[(kind, None)].append(c)
             pools[(None, None)].append(c)
-    cards = [c for c in paper.bank_cards(bank) if not books or not c.get("books") or set(c["books"]) & set(books)]
+    if scope is not None:
+        cards = [c for c in paper.bank_cards(bank) if c.get("id") in set(scope.cards)]
+        if not pools:
+            n = paper.scope_fallback_hints(slots, scope, seed)
+            return [f"題庫 {years[0]}～{years[-1]} 年沒有範圍內代碼的試題：{n} 個題位的建議代碼從範圍平均輪流放"]
+    else:
+        cards = [c for c in paper.bank_cards(bank) if not books or not c.get("books") or set(c["books"]) & set(books)]
     rng = random.Random(seed)
     used: collections.Counter = collections.Counter()
     for s in slots:
@@ -15551,13 +15742,18 @@ def bank_hints(slots: list[dict], bank: Path, books: list[str], seed: int, last:
             continue
         freq = collections.Counter(pool)
         keys = sorted(freq)
-        code = rng.choices(keys, weights=[freq[c] / (1 + used[c]) for c in keys])[0]
+        # 範圍裡冊別不確定的代碼降權，先出確定在範圍內的
+        soft = {c: (paper.UNCERTAIN_WEIGHT if scope is not None and c in scope.uncertain else 1.0) for c in keys}
+        code = rng.choices(keys, weights=[freq[c] * soft[c] / (1 + used[c]) for c in keys])[0]
         used[code] += 1
         s["codes_hint"] = [code]
         hint = [c["id"] for c in cards if code in (c.get("codes") or []) and c.get("difficulty") in (None, s.get("difficulty"))]
+        if not hint and scope is not None:
+            hint = [c["id"] for c in cards if code in (c.get("codes") or [])]
         if hint:
             s["card_hint"] = hint[:3]
-    return [f"建議代碼依題庫 {years[0]}～{years[-1]} 年的出題率抽，只是起點"]
+    return [f"建議代碼依題庫 {years[0]}～{years[-1]} 年的出題率抽" + (f"（只取範圍 {scope.label} 內的代碼）" if scope is not None else "")
+            + "，只是起點"]
 
 
 def baseline_path(spec: str | None, bank: str | None) -> Path | None:
@@ -15691,7 +15887,7 @@ def finalize_slots(slots: list[dict], prof: dict) -> list[dict]:
     return slots
 
 
-def write_blueprint(d: Path, prof: dict, slots: list[dict], meta: dict, notes: list[str]) -> None:
+def write_blueprint(d: Path, prof: dict, slots: list[dict], meta: dict, notes: list[str], scope: dict | None = None) -> None:
     """非會考卷型也寫一份和 paper.py plan 同格式的藍圖，paper.py check --blueprint 可以直接用。"""
     secs = prof["sections"]
     rows = []
@@ -15708,6 +15904,8 @@ def write_blueprint(d: Path, prof: dict, slots: list[dict], meta: dict, notes: l
           "mean_target_p": None, "official_mean_band": None,
           "pass_rate_note": "這個卷型沒有題位通過率；易中難是依卷型或學習階段預設比例排的（前易後難），只是起點。",
           "notes": notes, "slots": rows}
+    if scope:
+        bp["meta"] = {"scope": scope}
     write_json(d / BLUEPRINT, bp)
 
 
@@ -15767,6 +15965,14 @@ def write_next(d: Path, st: dict, *, todo: str | None = None, command: str | Non
              f"- 題位：已寫 {pr['written']}／{pr['slots']}，有骨架 {pr['skeleton']}／{pr['slots']}，還差 {pr['slots'] - pr['written']} 題"]
     if pr["open_batches"]:
         lines.append("- 待存的骨架批次：" + "、".join(f"{b['file']}（{len(b['slots'])} 題）" for b in pr["open_batches"]))
+    sc = st.get("scope")
+    if sc:
+        how = "只提醒" if sc.get("origin") == "books" or paper.scope_level(prof.get("form_label") or prof.get("key"), meta) == "warn" \
+            else "會被 save-batch 與 auto-review 擋下"
+        lines.append(f"- 範圍：{sc.get('label')}（{len(sc.get('codes') or [])} 個學習內容代碼"
+                     + (f"，{len(sc.get('uncertain') or [])} 個冊別不確定" if sc.get("uncertain") else "")
+                     + f"）：每題的代碼只用範圍內的，範圍外的代碼{how}"
+                     + (f"；範圍檔 {meta['scope_file']}" if meta.get("scope_file") else ""))
     lines += ["", "## 下一步", f"- {todo}"]
     if command:
         lines.append(f"- 指令：`{command}`（在 mock-exam-builder 技能資料夾執行）")
@@ -15791,7 +15997,7 @@ def write_next(d: Path, st: dict, *, todo: str | None = None, command: str | Non
 # ───────────── init / status ─────────────
 
 def init(d: Path, form: str, *, subject=None, stage=None, level=None, target=None, title=None, books=None, bank=None,
-         blocks=None, time=None, total=None, seed=1, choices=0, essays=None, force=False, baseline=None) -> dict:
+         blocks=None, time=None, total=None, seed=1, choices=0, essays=None, force=False, baseline=None, scope=None) -> dict:
     d = Path(d)
     if (d / STATE).exists() and not force:
         raise WorkflowError(f"{d / STATE} 已經存在；要重來加 --force（paper.json 不會被刪）")
@@ -15806,18 +16012,27 @@ def init(d: Path, form: str, *, subject=None, stage=None, level=None, target=Non
         target = None
     books_list = paper.parse_books(books)
     own_blueprint = not (prof["has_position_p"] or prof["key"] == "bank")
+    try:
+        sc, sc_origin, more = pick_scope(scope, books_list, prof, bank)
+    except ValueError as e:
+        raise WorkflowError(str(e)) from e
+    notes += more
+    if sc is not None and not books_list:
+        books_list = list(sc.books) or [sc.label]
     if not books_list:
         if prof.get("scope"):
             books_list = list(prof["scope"])
         elif prof["key"].startswith("cap-"):
             books_list = [f"B{i}" for i in range(1, 7)]
         else:
-            notes.append("沒有給 --books（範圍，例如 B3 或「第3～4單元」）：paper.json 的 meta.books 要補上，否則自檢會擋")
+            notes.append("沒有給 --books 或 --scope（範圍，例如 B3 或「第3～4單元」）：paper.json 的 meta.books 要補上，否則自檢會擋")
+    brief = paper.scope_brief(sc, sc_origin) if sc is not None else None
     if prof["has_position_p"] or prof["key"] == "bank":
         argv = ["plan", "--form", "bank" if prof["key"] == "bank" else prof["key"], "--out", str(d / BLUEPRINT),
                 "--level", level, "--seed", str(seed)]
+        scope_arg = str(scope) if isinstance(scope, (str, Path)) else None
         for flag, val in (("--target", target), ("--bank", bank), ("--books", books), ("--time", time),
-                          ("--choices", choices or None), ("--essays", essays)):
+                          ("--choices", choices or None), ("--essays", essays), ("--scope", scope_arg)):
             if val not in (None, "", 0):
                 argv += [flag, str(val)]
         buf = io.StringIO()
@@ -15826,6 +16041,9 @@ def init(d: Path, form: str, *, subject=None, stage=None, level=None, target=Non
         if code:
             raise WorkflowError("paper.py plan 失敗：" + buf.getvalue().strip())
         bp = read_json(d / BLUEPRINT)
+        if sc is not None and not isinstance(scope, (str, Path)) and scope is not None:
+            bp.setdefault("meta", {})["scope"] = brief   # 範圍是 dict 或 Scope 物件時，plan 沒拿到，補記
+            write_json(d / BLUEPRINT, bp)
         if prof["key"] == "bank":
             prof["time_minutes"] = prof["time_minutes"] or bp.get("time_minutes") or 0
         slots = finalize_slots(slots_from_blueprint(bp, prof), prof)
@@ -15846,7 +16064,10 @@ def init(d: Path, form: str, *, subject=None, stage=None, level=None, target=Non
         if bpath:
             notes += apply_baseline(slots, bpath, level)
         if bank:
-            notes += bank_hints(slots, Path(bank), books_list, seed)
+            notes += bank_hints(slots, Path(bank), books_list, seed, scope=sc)
+        elif sc is not None:
+            n = paper.scope_fallback_hints(slots, sc, seed)
+            notes.append(f"沒有給題庫：{n} 個題位的建議代碼從範圍（{sc.label}）平均輪流放")
         slots = finalize_slots(slots, prof)
     subject_name = prof["subject"]
     meta = {"subject": subject_name, "exam": EXAM_LABEL.get(prof["exam"], prof["exam"]), "stage": prof["stage"],
@@ -15857,12 +16078,18 @@ def init(d: Path, form: str, *, subject=None, stage=None, level=None, target=Non
         meta["total_score"] = prof["total_score"]
     if bank:
         meta["bank"] = str(Path(bank))
+    if brief:
+        meta["scope_label"] = brief.get("label")
+        if isinstance(scope, (str, Path)):
+            meta["scope_file"] = str(Path(scope).resolve())
     if own_blueprint:
-        write_blueprint(d, prof, slots, meta, notes)
+        write_blueprint(d, prof, slots, meta, notes, scope=brief)
     st = {"schema": "mock-exam-builder/workflow-state/1", "created_at": now(), "updated_at": now(),
           "form": prof["form_label"], "profile": prof, "meta": meta, "slots": slots, "batches": [],
           "steps": {"規劃": {"status": "done", "at": now()}}, "current_step": "骨架", "skips": {}, "evidence": [],
           "notes": notes}
+    if brief:
+        st["scope"] = brief
     add_evidence(st, d, f"init --form {form}", "info", f"{len(slots)} 個題位、{len(prof['sections'])} 個區塊")
     save_state(d, st)
     write_next(d, st)
@@ -15872,7 +16099,7 @@ def init(d: Path, form: str, *, subject=None, stage=None, level=None, target=Non
 def cmd_init(a) -> int:
     st = init(Path(a.dir), a.form, subject=a.subject, stage=a.stage, level=a.level, target=a.target, title=a.title,
               books=a.books, bank=a.bank, blocks=a.blocks, time=a.time, total=a.total, seed=a.seed,
-              choices=a.choices, essays=a.essays, force=a.force, baseline=a.baseline)
+              choices=a.choices, essays=a.essays, force=a.force, baseline=a.baseline, scope=a.scope)
     prof = st["profile"]
     print(f"OK {a.dir}：{prof['form_label']}（{prof['stage']}・{prof['exam']}・{st['meta']['subject']}），"
           f"{len(st['slots'])} 個題位，作答 {prof.get('time_minutes')} 分鐘" +
@@ -15981,6 +16208,8 @@ def skeleton_item(st: dict, slot: dict) -> dict:
             if slot.get(k) not in (None, [], "")}
     info["section"] = prof["sections"][slot["section"]]["title"]
     info["guide"] = guide_for(prof, slot, kind)
+    if st.get("scope"):
+        info["guide"] += f"；學習內容代碼只用範圍（{st['scope'].get('label')}）內的"
     q["_slot"] = info
     return q
 
@@ -16253,10 +16482,22 @@ def written_index(pp: dict) -> dict[str, dict]:
     return {q.get("slot"): q for sec in pp.get("sections") or [] for q in sec.get("questions") or [] if q.get("slot")}
 
 
+def scope_of_state(st: dict):
+    """workflow-state.json 記的範圍摘要 → (Scope, 嚴重度)；沒有範圍回傳 (None, None)。"""
+    brief = st.get("scope")
+    if not brief:
+        return None, None
+    sc = paper.load_scope_arg(brief)
+    level = "warn" if brief.get("origin") == "books" else paper.scope_level(
+        st["profile"].get("form_label") or st["profile"].get("key"), st.get("meta") or {})
+    return sc, level
+
+
 def lint_batch(st: dict, items: list[dict], groups: list[dict], pp: dict | None = None, *,
-               replace: bool = False) -> Result:
+               replace: bool = False, scope_check: bool = True) -> Result:
     res = Result()
     prof = st["profile"]
+    sc, sc_level = scope_of_state(st) if scope_check else (None, None)
     seen: set[str] = set()
     existing = written_index(pp or {})
     known_groups = {g.get("id") for g in (pp or {}).get("groups") or []} | {g.get("id") for g in groups}
@@ -16281,6 +16522,11 @@ def lint_batch(st: dict, items: list[dict], groups: list[dict], pp: dict | None 
             res.err(m)
         for m in w:
             res.warn(m)
+        if sc is not None:
+            codes = list(q.get("codes") or []) + [c for p in q.get("parts") or [] for c in p.get("codes") or []]
+            out = sc.out_of_scope(codes)
+            if out:
+                (res.err if sc_level == "error" else res.warn)(f"{sid}：{'、'.join(out)} 不在出題範圍（{sc.label}）")
         g = q.get("group") or slot.get("group")
         if g:
             by_group[g].append(sid)
@@ -16705,7 +16951,8 @@ def auto_review(d: Path, *, gates_module="auto") -> dict:
         findings.append({"source": source, "level": level, "message": msg, "slots": locate(msg, st, source)})
 
     idx = written_index(pp)
-    lint = lint_batch(st, list(idx.values()), [], {"groups": pp.get("groups") or []}, replace=True)
+    # 範圍外的代碼由 paper.py check（讀藍圖的 meta.scope）回報，這裡不重複
+    lint = lint_batch(st, list(idx.values()), [], {"groups": pp.get("groups") or []}, replace=True, scope_check=False)
     for m in lint.errors:
         add("lint", "必改", m)
     for m in lint.warnings:
@@ -17308,6 +17555,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--target", help="會考卷型的等第目標 C-B、B-A、A-A++")
     p.add_argument("--title")
     p.add_argument("--books", help="範圍冊別，例如 B1-B4")
+    p.add_argument("--scope", help="出題範圍（question-bank-builder scope.py 的 SCOPE.json 或範圍規格）")
     p.add_argument("--bank", help="題庫資料夾（建議代碼、題型卡、--form bank 的卷型；有 分析/baseline.json 時用它的題位通過率）")
     p.add_argument("--baseline", help="題庫基準 baseline.json（或題庫資料夾）：題位目標通過率用它")
     p.add_argument("--blocks", help="段考卷型的區塊：題型:題數x每題配分，例如 是非:10x2,選擇:10x3,填充:10x2,計算:5x6")
@@ -20210,6 +20458,221 @@ class Cli(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_SAFE_RENDER_PY_9877A05062
+
+# mock-exam-builder/scripts/tests/test_scope.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_scope.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_scope.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_SCOPE_PY_D19B36DA20'
+"""出題範圍（question-bank-builder 的 scope.py）接到 paper.py plan／check 與 workflow.py 的測試。
+
+用暫存資料夾裡的小型假課綱（數學代碼，敘述是自己寫的）與假題庫，不依賴真實題庫。
+執行：python3 -m unittest discover -s scripts/tests（在技能資料夾）
+"""
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS))
+import paper  # noqa: E402
+import workflow  # noqa: E402
+from test_workflow import fill_batch  # noqa: E402
+
+HAVE_SCOPE = paper.scope_module() is not None
+CUR = {"content": [
+    {"code": "N-7-3", "text": "負數四則（自編說明）", "grade": 7},
+    {"code": "N-7-9", "text": "比例（自編說明）", "grade": 7},
+    {"code": "A-7-3", "text": "一元一次方程式（自編說明）", "grade": 7},
+    {"code": "A-8-1", "text": "乘法公式（自編說明）", "grade": 8},
+    {"code": "S-9-2", "text": "相似三角形（自編說明）", "grade": 9},
+], "performance": [{"code": "n-IV-1", "text": "理解數"}]}
+
+
+def run(mod, *argv):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = mod.main([str(x) for x in argv])
+    return code, buf.getvalue()
+
+
+def choice(num, codes, **extra):
+    q = {"num": num, "stem": f"自編測試題第 {num} 題，依題意作答。", "options": ["甲案", "乙案", "丙案", "丁案"], "answer": "B",
+         "codes": list(codes), "difficulty": "中", "context": "學科知識", "process": "應用", "source": "self",
+         "solution": "說明", "distractor_notes": ["(A) 誤解一", "(C) 誤解二", "(D) 誤解三"]}
+    q.update(extra)
+    return q
+
+
+@unittest.skipUnless(HAVE_SCOPE, "沒有 question-bank-builder 的 scope.py")
+class ScopeTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        cur = self.root / "math-curriculum.json"
+        cur.write_text(json.dumps(CUR, ensure_ascii=False), "utf-8")
+        self.spec = self.root / "scope-spec.json"
+        self.spec.write_text(json.dumps({"subject": "數學", "codes": ["N-7-9", "A-7-3"], "label": "比例與方程式",
+                                         "curriculum": str(cur)}, ensure_ascii=False), "utf-8")
+        self.bank = self.root / "bank"
+        (self.bank / "data").mkdir(parents=True)
+        (self.bank / "題型卡").mkdir()
+        (self.bank / "BANK.json").write_text(json.dumps({"subject": "數學", "exam": "會考"}, ensure_ascii=False), "utf-8")
+        qs = []
+        for y in (113, 114, 115):
+            for n, (code, card) in enumerate((("N-7-9", "MATH-C90"), ("A-7-3", "MATH-C91"), ("A-8-1", "MATH-C92"),
+                                               ("S-9-2", "MATH-C93")), 1):
+                qs.append({"id": f"{y}-{n:02d}", "year": y, "num": n, "type": "choice", "answer": "A", "codes": [code],
+                           "book": "B1", "difficulty": "中", "skeleton": card, "text": f"自編{y}-{n}"})
+            (self.bank / "data" / f"questions_{y}.json").write_text(json.dumps(qs[-4:], ensure_ascii=False), "utf-8")
+        cards = [{"id": cid, "kind": "choice", "skeleton": f"測試骨架{cid}", "codes": [code], "difficulty": "中"}
+                 for cid, code in (("MATH-C90", "N-7-9"), ("MATH-C91", "A-7-3"), ("MATH-C92", "A-8-1"), ("MATH-C93", "S-9-2"))]
+        (self.bank / "題型卡" / "cards.json").write_text(json.dumps(cards, ensure_ascii=False), "utf-8")
+        self._gates = workflow.load_gates
+        workflow.load_gates = lambda: None
+
+    def tearDown(self):
+        workflow.load_gates = self._gates
+        self.tmp.cleanup()
+
+    def blueprint(self, path):
+        return json.loads(Path(path).read_text("utf-8"))
+
+    # ── plan ──
+    def test_plan_hints_only_from_scope(self):
+        bp = self.root / "bp.json"
+        code, out = run(paper, "plan", "--form", "cap-數學", "--bank", self.bank, "--scope", self.spec, "--out", bp)
+        self.assertEqual(code, 0, out)
+        d = self.blueprint(bp)
+        hints = {c for s in d["slots"] for c in s.get("codes_hint", [])}
+        self.assertEqual(hints, {"N-7-9", "A-7-3"})
+        cards = {c for s in d["slots"] for c in s.get("card_hint", [])}
+        self.assertEqual(cards, {"MATH-C90", "MATH-C91"})
+        meta = d["meta"]["scope"]
+        self.assertEqual(sorted(meta["codes"]), ["A-7-3", "N-7-9"])
+        self.assertEqual(meta["origin"], "scope")
+        self.assertEqual(meta["label"], "比例與方程式")
+        self.assertIn("出題範圍", out)
+
+    def test_plan_without_bank_uses_scope_codes(self):
+        bp = self.root / "bp.json"
+        code, out = run(paper, "plan", "--form", "cap-數學", "--scope", self.spec, "--choices", 6, "--out", bp)
+        self.assertEqual(code, 0, out)
+        hints = [c for s in self.blueprint(bp)["slots"] for c in s.get("codes_hint", [])]
+        self.assertTrue(hints)
+        self.assertTrue(set(hints) <= {"N-7-9", "A-7-3"})
+
+    def test_plan_school_form_via_workflow(self):
+        bp = self.root / "bp.json"
+        code, out = run(paper, "plan", "--form", "school-國中", "--subject", "數學", "--blocks", "選擇:6x5",
+                        "--bank", self.bank, "--scope", self.spec, "--out", bp)
+        self.assertEqual(code, 0, out)
+        d = self.blueprint(bp)
+        self.assertTrue({c for s in d["slots"] for c in s.get("codes_hint", [])} <= {"N-7-9", "A-7-3"})
+        self.assertEqual(d["meta"]["scope"]["label"], "比例與方程式")
+
+    def test_plan_subject_mismatch(self):
+        other = self.root / "sci.json"
+        other.write_text(json.dumps({"subject": "自然", "codes": ["Ba-IV-1"]}, ensure_ascii=False), "utf-8")
+        code, out = run(paper, "plan", "--form", "cap-數學", "--scope", other, "--out", self.root / "bp.json")
+        self.assertEqual(code, 1)
+        self.assertIn("範圍是自然", out)
+
+    # ── check ──
+    def paper_json(self, form, exam, codes2=("S-9-2",)):
+        p = {"meta": {"subject": "數學", "exam": exam, "title": "範圍測試", "books": ["B1", "B2"], "form": form,
+                      "time_minutes": 30},
+             "sections": [{"title": "選擇題", "type": "choice", "questions": [choice(1, ["N-7-9"]), choice(2, list(codes2))]}]}
+        f = self.root / f"paper-{form}.json"
+        f.write_text(json.dumps(p, ensure_ascii=False), "utf-8")
+        return f
+
+    def test_check_level_by_form(self):
+        f = self.paper_json("school-國中", "段考")
+        code, out = run(paper, "check", f, "--scope", self.spec, "--skip-gates", "--partial")
+        self.assertIn("ERROR 選擇第 2 題：S-9-2 不在出題範圍（比例與方程式）", out)
+        f = self.paper_json("cap-數學", "會考模擬")
+        code, out = run(paper, "check", f, "--scope", self.spec, "--skip-gates", "--partial")
+        self.assertIn("WARN  選擇第 2 題：S-9-2 不在出題範圍", out)
+        self.assertNotIn("ERROR 選擇第 2 題：S-9-2", out)
+        f = self.paper_json("cap-數學", "小考")                 # 會考卷型拿來出小考：照段考擋
+        code, out = run(paper, "check", f, "--scope", self.spec, "--skip-gates", "--partial")
+        self.assertIn("ERROR 選擇第 2 題：S-9-2 不在出題範圍", out)
+        f = self.paper_json("school-國中", "段考", codes2=("A-7-3",))
+        code, out = run(paper, "check", f, "--scope", self.spec, "--skip-gates", "--partial")
+        self.assertNotIn("不在出題範圍", out)
+
+    def test_check_reads_blueprint_scope(self):
+        bp = self.root / "bp.json"
+        run(paper, "plan", "--form", "bank", "--bank", self.bank, "--scope", self.spec, "--out", bp)
+        f = self.paper_json("bank", "段考")
+        code, out = run(paper, "check", f, "--blueprint", bp, "--skip-gates", "--partial")
+        self.assertIn("ERROR 選擇第 2 題：S-9-2 不在出題範圍", out)
+
+    def test_books_converted_scope_only_warns(self):
+        bp = self.root / "bp.json"
+        code, out = run(paper, "plan", "--form", "cap-數學", "--bank", self.bank, "--books", "B1-B2", "--out", bp)
+        self.assertEqual(code, 0, out)
+        d = self.blueprint(bp)
+        self.assertEqual(d["meta"]["scope"]["origin"], "books")       # 用內附預設表換算
+        self.assertNotIn("A-8-1", {c for s in d["slots"] for c in s.get("codes_hint", [])})
+        f = self.paper_json("school-國中", "段考")
+        code, out = run(paper, "check", f, "--blueprint", bp, "--skip-gates", "--partial")
+        self.assertIn("WARN  選擇第 2 題：S-9-2 不在出題範圍", out)
+        self.assertIn("只提醒", out)
+
+    # ── workflow ──
+    def test_workflow_carries_scope(self):
+        d = self.root / "卷"
+        code, out = run(workflow, "init", d, "--form", "school-國中", "--subject", "數學", "--blocks", "選擇:4x10",
+                        "--bank", self.bank, "--scope", self.spec)
+        self.assertEqual(code, 0, out)
+        st = json.loads((d / "workflow-state.json").read_text("utf-8"))
+        self.assertEqual(st["scope"]["label"], "比例與方程式")
+        self.assertEqual(st["meta"]["scope_label"], "比例與方程式")
+        self.assertTrue(st["meta"]["scope_file"].endswith("scope-spec.json"))
+        nxt = (d / "NEXT.md").read_text("utf-8")
+        self.assertIn("範圍：比例與方程式", nxt)
+        self.assertIn("擋下", nxt)
+        self.assertEqual(self.blueprint(d / "blueprint.json")["meta"]["scope"]["label"], "比例與方程式")
+        run(workflow, "expand", d, "--count", 4)
+        b = d / "batches" / "batch-01.json"
+        self.assertIn("範圍（比例與方程式）", json.loads(b.read_text("utf-8"))["questions"][0]["_slot"]["guide"])
+        fill_batch(b, 1)
+        data = json.loads(b.read_text("utf-8"))
+        data["questions"][1]["codes"] = ["S-9-2"]
+        b.write_text(json.dumps(data, ensure_ascii=False), "utf-8")
+        code, out = run(workflow, "save-batch", d, b)
+        self.assertEqual(code, 1, out)
+        self.assertIn("S1-2：S-9-2 不在出題範圍（比例與方程式）", out)
+        data["questions"][1]["codes"] = ["A-7-3"]
+        b.write_text(json.dumps(data, ensure_ascii=False), "utf-8")
+        code, out = run(workflow, "save-batch", d, b)
+        self.assertEqual(code, 0, out)
+        pp = json.loads((d / "paper.json").read_text("utf-8"))
+        self.assertEqual(pp["meta"]["scope_label"], "比例與方程式")
+        pp["sections"][0]["questions"][0]["codes"] = ["A-8-1"]          # 存檔後手改成範圍外：auto-review 要抓到
+        (d / "paper.json").write_text(json.dumps(pp, ensure_ascii=False), "utf-8")
+        rep = workflow.auto_review(d, gates_module=None)
+        msgs = [m for i in rep["items"] for m in i["must_fix"]]
+        hits = [m for m in msgs if "A-8-1 不在出題範圍" in m]
+        self.assertEqual(len(hits), 1, msgs)                               # paper.py 報一次，不重複
+
+    def test_workflow_cap_form_scope_warns(self):
+        d = self.root / "會考卷"
+        code, out = run(workflow, "init", d, "--form", "cap-數學", "--bank", self.bank, "--scope", self.spec, "--choices", 4,
+                        "--essays", 0)
+        self.assertEqual(code, 0, out)
+        self.assertIn("只提醒", (d / "NEXT.md").read_text("utf-8"))
+        hints = {c for s in json.loads((d / "workflow-state.json").read_text("utf-8"))["slots"] for c in s.get("codes_hint", [])}
+        self.assertTrue(hints <= {"N-7-9", "A-7-3"})
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_SCOPE_PY_D19B36DA20
 
 # mock-exam-builder/scripts/tests/test_workflow.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_workflow.py")"

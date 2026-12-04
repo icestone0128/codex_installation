@@ -4,7 +4,7 @@
 
 ## 這個 Item 解決什麼
 
-安裝 math-practice-kit，處理兩類國中數學工作：
+安裝 math-practice-kit，處理兩類工作（原本只做國中數學；2026-12-04 起各科可用，2026-12-05 的 0.5.0 加上題型卡驅動：`card_items.py` 照 Item 65 的題型卡出題、非數學科做結構檢查與原題指紋比對、匯出盲測包交給另一個 Agent 獨立作答，並把題型卡做成選錯會說出錯誤想法的選擇題小遊戲；分類進框補自然、社會、國文、英語內容，熟練練習補自然公式計算與社會時差、匯率）：
 
 - **出題**：段考或小考題目卷、答案卷（含詳解）與雙向細目表，輸出 Word，數學式是 Word 原生方程式；選擇題用 SymPy 自動驗答案；Bloom 四級或六級；也能出生活情境非選題、分析題與平行卷。
 - **單人練習與理解遊戲**：八型小遊戲（選擇、填充、配對、是非、排序、翻牌，以及暖身「哪一個不一樣」「估一估」，單一 HTML 檔、雙擊就能玩），以及七款理解型遊戲：拖拉解題板（可先選規則）、連線消除、坐標平面（含單人座標軍艦棋）、十字交乘、根式湊數、數學密碼關、熟練練習（本機模式，不連任何後端，可打包成單檔）。
@@ -54,6 +54,8 @@ python3 "$SK/scripts/new_game.py" --list
 - 情境題：「出 5 題生活情境非選題，各兩小題，含詳解」。
 - 小遊戲：「把這份講義每個重點做成一個小遊戲」。
 - 理解遊戲：「做一個一步一步拖卡片解方程式的遊戲，做錯要告訴我錯在哪」。
+- 照題型卡出題：「照題型卡 SOC-C21 出 5 題，先盲測再做成小遊戲」（需要 Item 65 建好的題庫）。
+- 各科熟練練習：「密度、電費、時差算到熟」。
 
 ## 授權與來源
 
@@ -171,31 +173,33 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/SKILL.md" <<'AGENT_LAZYPACK_MATH_P
 name: math-practice-kit
 description: "觸發：段考或小考出題（各科，數學可驗算）、雙向細目表、證明題、情境題、熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
-  short-description: "各科出題（Word 題目卷＋答案卷＋雙向細目表）與練習小遊戲；數學另有 SymPy 驗答案、證明題、熟練練習與理解型遊戲"
-  version: "0.4.1"
-  last-updated: "2026-12-04"
+  short-description: "各科出題（Word 題目卷＋答案卷＋雙向細目表）、照題型卡出題與盲測、練習小遊戲、分類進框與熟練練習；數學另有 SymPy 驗答案、證明題與拖拉解題等理解型遊戲"
+  version: "0.5.1"
+  last-updated: "2026-12-05"
 ---
 
 # 出題與單人練習遊戲（math-practice-kit）
 
-原本只做國中數學；2026-12-04 起各科都可用（Arry 決定：題庫蒐集與分類已由 `question-bank-builder` 負責各科，所以出題與練習擴充到各科）。名稱沿用，不改名。數學專用的部分（SymPy 驗答案、證明題、數學式、幾何圖、理解型遊戲引擎、熟練練習）照舊只給數學。
+原本只做國中數學；2026-12-04 起各科都可用（Arry 決定：題庫蒐集與分類已由 `question-bank-builder` 負責各科，所以出題與練習擴充到各科）。名稱沿用，不改名。數學專用的部分（SymPy 驗答案、證明題、數學式、幾何圖、拖拉解題板等理解型遊戲）照舊只給數學；其他科出選擇題時用 `question-bank-builder` 的題型卡驅動（`scripts/card_items.py`：結構檢查、原題指紋、另一個 Agent 盲測），分類進框與熟練練習也有其他科的內容。
 
 | 模式 | 適用科目 |
 | :-- | :-- |
-| A 段考／小考出題、B 情境非選題 | 各科（數學多了 SymPy 驗答案、證明題與原生數學式） |
-| C 重點小遊戲（八型） | 各科（字音字形、單字配對、年代排序、概念是非…） |
-| D 理解型單人遊戲 | 數學；其中分類進框（sort-bins）各科可用，內容包照 `references/sort-bins.md` 寫 |
-| E 熟練練習 | 數學（內建內容是數與式的計算） |
+| A 段考／小考出題、B 情境非選題 | 各科（數學多了 SymPy 驗答案、證明題與原生數學式；其他科照題型卡出題，`card_items.py` 做結構檢查與盲測） |
+| C 重點小遊戲（八型） | 各科（字音字形、單字配對、年代排序、概念是非…；題型卡可直接做成選擇題小遊戲） |
+| D 理解型單人遊戲 | 數學全部；分類進框（sort-bins）另有自然（實驗變因）、社會（法律責任）、國文（造字法則）、英語（動詞後接形式）內容 |
+| E 熟練練習 | 數學（整數、分數、方程式、乘法公式）、自然（密度、濃度、電費、熱量、平均速率）、社會（時差、匯率） |
 
 兩類工作放在同一個 skill，但各有自己的模式，接到任務先判斷是哪一種，只讀那個模式的 references：
 
 | 模式 | 觸發例 | 讀 | 主要工具 |
 | :-- | :-- | :-- | :-- |
-| A 段考／小考出題 | 「出一份七上一元一次方程式 10 題小考，附雙向細目表」「出三題全等證明：理由填空、排序、找錯」 | `references/exam-paper.md`（證明題、數線與統計圖附圖都在裡面） | `scripts/make_exam_docx.py`（JSON 規格 → 題目卷＋答案卷；`meta.bloom_levels` 4 或 6、`blueprint_rows: codes` 用學習內容當列、`time_minutes`；小題可各自標 `codes`；題目加 `proof` 印兩欄證明表；`--check --verify-codes` 先檢查；`--review-report` 另出審題報告） |
+| A 段考／小考出題 | 「出一份七上一元一次方程式 10 題小考，附雙向細目表」「出三題全等證明：理由填空、排序、找錯」「照題型卡 SCI-C03 出 5 題自然」 | `references/exam-paper.md`（證明題、數線與統計圖附圖都在裡面）；照題型卡出各科選擇題再讀 `references/card-items.md` | `scripts/make_exam_docx.py`（JSON 規格 → 題目卷＋答案卷；`meta.bloom_levels` 4 或 6、`blueprint_rows: codes` 用學習內容當列、`time_minutes`；小題可各自標 `codes`；題目加 `proof` 印兩欄證明表；`--check --verify-codes` 先檢查；`--review-report` 另出審題報告）；`scripts/card_items.py`（題型卡 → 規格骨架 `scaffold`、結構檢查與原題指紋 `check`、盲測包 `blind`／`compare`、小遊戲 `minigame`、題組併進題幹 `export`） |
 | B 生活情境非選題 | 「出 5 題跟時事有關的情境題，含詳解」 | `references/context-questions.md` | `scripts/make_exam_docx.py` |
-| C 重點小遊戲 | 「把這份講義每個重點做成一個小遊戲」「上課前來個暖身」 | `references/minigames.md` | `assets/minigames/` 八型單檔：選擇、填充、配對、是非、排序、翻牌，以及暖身兩型「哪一個不一樣」「估一估」；雙擊就能玩 |
-| D 理解型單人遊戲 | 「做一個一步一步拖卡片解方程式的遊戲」「應用題列式練習」「做比例式連線消除」「坐標平面描點、畫直線的遊戲」「二次函數頂點、平移的遊戲」「十字交乘練習」「把方程式分類進框」「做一個單人闖關解謎」 | `references/game-design.md`，再看 `step-board.md`（T3 拖拉解題板，`?mode=rule` 先選規則再填下一行，`?content=word-problem` 應用題列式）／`chain-match.md`（T7 連線消除）／`coord-plane.md`（坐標平面 15 關，第一關是數對座位；另有九下二次函數 4 關）／`sort-bins.md`（分類進框：卡片放進互斥的類別框）／`cross-factor.md`（八上十字交乘）／`solo-puzzle.md`（T5 闖關，範例 `radical-make.md` 根式湊數、`cipher-quest.md` 數學密碼關） | `assets/games/`（本機模式，不連任何後端）、`scripts/new_game.py`、`scripts/check_game.py`、`scripts/bundle_single.py` |
-| E 熟練練習 | 「整數四則算太慢，做大量練習」「分數、解方程式、乘法公式計時練習，會自己升級」 | `references/fluency-drill.md` | `new_game.py fluency-drill`：一回合 10 題隨機題、數字鍵作答、計時，又對又快升級、錯太多退一級；內建整數、分數、一元一次方程式、乘法公式 |
+| C 重點小遊戲 | 「把這份講義每個重點做成一個小遊戲」「上課前來個暖身」「把題型卡做成練習遊戲」 | `references/minigames.md` | `assets/minigames/` 八型單檔：選擇、填充、配對、是非、排序、翻牌，以及暖身兩型「哪一個不一樣」「估一估」；雙擊就能玩；非數學內容加 `math: false`；題型卡用 `card_items.py minigame` |
+| D 理解型單人遊戲 | 「做一個一步一步拖卡片解方程式的遊戲」「應用題列式練習」「做比例式連線消除」「坐標平面描點、畫直線的遊戲」「二次函數頂點、平移的遊戲」「十字交乘練習」「把方程式分類進框」「做一個單人闖關解謎」 | `references/game-design.md`，再看 `step-board.md`（T3 拖拉解題板，`?mode=rule` 先選規則再填下一行，`?content=word-problem` 應用題列式）／`chain-match.md`（T7 連線消除）／`coord-plane.md`（坐標平面 15 關，第一關是數對座位；另有九下二次函數 4 關）／`sort-bins.md`（分類進框：卡片放進互斥的類別框；`?content=var-role`、`law-type`、`hanzi-type`、`verb-form` 是自然、社會、國文、英語）／`cross-factor.md`（八上十字交乘）／`solo-puzzle.md`（T5 闖關，範例 `radical-make.md` 根式湊數、`cipher-quest.md` 數學密碼關） | `assets/games/`（本機模式，不連任何後端）、`scripts/new_game.py`、`scripts/check_game.py`、`scripts/bundle_single.py` |
+| E 熟練練習 | 「整數四則算太慢，做大量練習」「分數、解方程式、乘法公式計時練習，會自己升級」「密度、電費、時差算到熟」 | `references/fluency-drill.md` | `new_game.py fluency-drill`：一回合 10 題隨機題、數字鍵作答、計時，又對又快升級、錯太多退一級；內建整數、分數、一元一次方程式、乘法公式，自然 `?pack=science-calc`、社會 `?pack=social-calc`（打小數） |
+
+出題範圍：使用者指定範圍時，先用 `question-bank-builder` 的 `scope.py resolve` 做 `SCOPE.json`；`card_items.py scaffold --scope <檔> --n 10`（沒給 `--card` 時從範圍內的題型卡依新制出題頻率分配）、`card_items.py check --scope`、`make_exam_docx.py --scope`（範圍外代碼 ERROR，雙向細目表只列範圍內代碼）。規格、語意與各科冊別對照的可靠度見 `../question-bank-builder/references/scope.md`。
 
 `python3 scripts/new_game.py --list` 列出所有範本；`new_game.py <範本> <目的地> --slug <代碼>` 複製一份新的（目的地已存在就停，不覆寫）；同一個網站再加遊戲用 `--add`，共用同一份 `my-log.html`。網站根目錄的入口頁 `index.html`（每個遊戲、打包的單檔版與 `my-log.html` 的連結）建網站與 `--add` 後自動重做；一個資料夾放好幾個小遊戲時，用 `new_game.py --index <資料夾>` 做入口頁。已有自己寫的 `index.html` 就不動。
 
@@ -218,7 +222,7 @@ metadata:
 - 需要 API key、Wayground、雲端部署或 GitHub token 的流程：不走這些路線。要上線分享屬於對外發布，先問使用者，再交給 `netlify-deploy`。
 - 自動批改學生作答、成績分析：不在範圍內，也不讀任何學生資料。
 - 批改作業、改考卷、證明題與畫圖題的批改 → `homework-grader`（本 skill 只出題、寫模範答案與 0～3 分規準）。
-- 蒐集歷屆試題建題庫、分析出題規律、做題型卡 → `question-bank-builder`；它的 `題型卡/cards.json`（骨架、誘答規則、難度）可以當本 skill 出題的題型來源。
+- 蒐集歷屆試題建題庫、分析出題規律、做題型卡 → `question-bank-builder`；它的 `題型卡/cards.json`（骨架、誘答規則、難度）是本 skill `card_items.py` 出題的題型來源（卡片與題庫只讀）。
 - 一整份仿會考模擬卷（題位難度照官方通過率、品質關卡、樣卷盲改、參考等級換算）→ `mock-exam-builder`；它的 `paper.json` 就是本 skill 的出題規格，數學卷仍由本 skill 的 `make_exam_docx.py` 驗答案並產生 Word。
 
 ## 相依：math-concept-page
@@ -235,7 +239,7 @@ python3 ../math-concept-page/scripts/classroom_kit.py raids --pool analysis --js
 python-tools-python ../math-concept-page/scripts/geometry_renderer.py spec.json out/fig/   # 幾何圖，以及數線、統計圖、樹狀圖、三視圖、展開圖
 ```
 
-`content_repo.py`、`new_game.py`、`bundle_single.py`、`check_proof.py` 只用標準函式庫，`python3` 就能跑；`make_exam_docx.py`、`check_items.py`、`check_game.py` 需要 python-docx、SymPy、playwright，一律用 `python-tools-python`。
+`content_repo.py`、`new_game.py`、`bundle_single.py`、`check_proof.py` 與 `card_items.py` 的 scaffold、blind、compare、minigame、export 只用標準函式庫，`python3` 就能跑；`make_exam_docx.py`、`check_items.py`、`check_game.py`、`card_items.py check` 需要 python-docx、SymPy、playwright，一律用 `python-tools-python`。
 
 找不到 `../math-concept-page/` 時停下來，請使用者先安裝它（LazyPack Item 61），不要自己複製一份幾何腳本。Python 用三個 Agent 共用的 `python-tools-python`（shell 沒載入時先 `source ~/.config/agent-tools/python-tools.env`）。
 
@@ -257,7 +261,7 @@ python-tools-python ../math-concept-page/scripts/geometry_renderer.py spec.json 
 
 1. **範圍與課綱**：數學用 `content_repo.py curriculum --code …`；其他科用 `python3 ../question-bank-builder/scripts/bank.py lookup --subject <科目> --code …`（內附五科官方課綱）。查學習內容與學習表現的實際代碼與敘述，不憑記憶寫代碼；Word 卷的 `meta.subject` 寫科目，`--verify-codes` 會照科目選查詢方式。
 2. **找真實素材**：其他科有 `question-bank-builder` 題庫時，用 `bank.py query <題庫> --code … --json` 找同代碼的題目、難度與陷阱（`trap`），誘答與遊戲的誤解從這裡來；沒有題庫時照 `references/item-sources.md` 往下找。數學：`questions` 找同代碼的題目（例題、難度參考）、`concepts` 與 `notes` 找這個單元學生真的會犯的錯（`trap`、觀念補強的審題筆記）。誘答選項、遊戲的誤解代碼都從這裡來。引用題庫題目時寫題號，不改寫成自己出的。有裝第二來源 `math-classroom-kit` 時，八上根式到十字交乘、九上相似應用與圓這幾節再用 `classroom_kit.py quiz`／`homework`／`rubrics` 找換數字題、作業與 0～3 分評分範例（`../math-concept-page/references/content-sources.md`〈第二來源〉）。題目或題型不夠時，照 `references/item-sources.md` 的順序往下找（專案 `AGENTS.md` 指定的題庫來源，最後才上網並註明網址與年份），改編一律改寫或換數字。
-3. **做**：照該模式的 reference。
+3. **做**：照該模式的 reference。其他科的選擇題照題型卡出：`card_items.py scaffold` 產生骨架（每題位帶卡號、answer_rule、目標通過率、每個錯誤選項要照哪一條誘答寫），自己寫題後 `check`，再用 `blind`／`compare` 交給沒看過答案的另一個 Agent 盲測（`references/card-items.md`）。
 4. **自己驗算**：每一題答案、每一條詳解、遊戲裡每一條判斷規則，都用 Python（sympy）或第二種解法驗一次；遊戲內容包要跑它的自動測試。
 5. **看成品**：Word 轉 PDF 再轉圖逐頁看；遊戲用本機伺服器在瀏覽器實際玩一輪（見下方三個 Agent 做法）。
 6. **交付**：說清楚檔案在哪、怎麼開、題數與配分（或遊戲玩法）、引用了哪些題號、還沒驗到的部分。
@@ -275,7 +279,7 @@ python-tools-python ../math-concept-page/scripts/geometry_renderer.py spec.json 
 
 各模式自己的坑寫在對應 reference 的 Gotchas／踩坑段落；以下是跨模式都會踩的。
 
-- 非數學科的 Word 卷：大括號 `{…}` 會被當成數學式解析，國文、英文題目要用大括號時改用全形「｛｝」；`check` 欄位（SymPy）只對數學有用，非數學科沒有自動驗答案，要蓋住答案重解或交給另一個 Agent 盲測。
+- 非數學科的 Word 卷：大括號 `{…}` 會被當成數學式解析，國文、英文題目要用大括號時改用全形「｛｝」；`check` 欄位（SymPy）只對數學有用，非數學科沒有自動驗答案：跑 `card_items.py check`（結構與原題指紋），再用 `card_items.py blind`／`compare` 交給另一個 Agent 盲測。盲測答對但寫了註記的題目也要看：實測抓到的都是答對卻有疑慮的題目（數據換算後其實看得出趨勢、兩個選項只差一個詞、例字的造字法有爭議）。
 
 - 課綱代碼不要憑記憶：這個版本的二次函數在九下（B6），和很多人的印象不同。實測時連根式的學習表現都曾被記錯（是 n-IV-5 不是 n-IV-2）。`make_exam_docx.py --verify-codes` 會逐一核對。
 - 使用者說「修訂版 Bloom」或「六個層次」就用 `bloom_levels: 6`（記憶、理解、應用、分析、評鑑、創造）；沒指定時用台灣段考常見的四級（評鑑、創造併入分析），並在回報說明用了哪一種。
@@ -302,7 +306,7 @@ python-tools-python ../math-concept-page/scripts/geometry_renderer.py spec.json 
 
 ## 驗收
 
-- 出題：題目卷與答案卷都打開看過；每題答案驗算過；雙向細目表的代碼來自 `curriculum_108.json`，配分加總正確；題目卷不洩題。證明題的兩欄表沒有被擠爛，`check_proof.py` 每一步都通過；完整證明附 0～3 分規準。
+- 出題：題目卷與答案卷都打開看過；每題答案驗算過；雙向細目表的代碼來自 `curriculum_108.json`，配分加總正確；題目卷不洩題。照題型卡出的題目：`card_items.py check` 是 errors=0，盲測 `compare` 沒有不一致、空白或改過沒重測的題目，作答者的註記都看過、處理過。證明題的兩欄表沒有被擠爛，`check_proof.py` 每一步都通過；完整證明附 0～3 分規準。
 - 遊戲：本機伺服器下能玩完一輪、沒有 console error；每條誤解規則都能被觸發並顯示錯在哪；隨機題的自動測試通過。熟練練習至少跑完一回合，看得到結算與升降級。
 - 回報寫明產出位置、開啟方式、引用的題號、仍未驗證的部分。
 
@@ -315,9 +319,9 @@ AGENT_LAZYPACK_MATH_PRACTICE_KIT_SKILL_MD_0E95F5A366
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/agents/openai.yaml")"
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/agents/openai.yaml" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
-  display_name: "國中數學出題與單人練習遊戲"
-  short_description: "國中數學段考出題（Word＋雙向細目表、證明題）、情境題、熟練練習、重點小遊戲、拖拉解題與坐標平面"
-  default_prompt: "用 $math-practice-kit 幫我出國中數學（年級、單元）的小考，或把教材做成單人練習小遊戲。"
+  display_name: "出題與單人練習遊戲（各科）"
+  short_description: "各科段考小考出題（Word＋雙向細目表）、照題型卡出題與盲測、重點小遊戲、分類進框與熟練練習；數學另有證明題與拖拉解題"
+  default_prompt: "用 $math-practice-kit 幫我出（科目、年級、單元或題型卡）的小考，或把教材做成單人練習小遊戲。"
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_AGENTS_OPENAI_YAML_DEB9755D27
 
 # math-practice-kit/assets/exam-sample-check-fail.json
@@ -7109,10 +7113,10 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-dr
 // 熟練練習：學生端（本 skill 自行撰寫，共用 shared/ 的本機紀錄與身分工具）
 // 網址參數：?pack=<內容 id>（固定練習內容）、?level=<1 起算>（指定起始等級）、?timer=off（不顯示碼錶，仍記錄秒數）、
 //           ?ns=class（改用班級-座號，預設暱稱）、?debug=1（自動化測試用）
-// 操作：只用畫面上的數字鍵（點選），不叫出手機鍵盤；桌機也可以直接打數字、-、/、Enter。
+// 操作：只用畫面上的數字鍵（點選），不叫出手機鍵盤；桌機也可以直接打數字、-、/（小數內容是 .）、Enter。
 import { getBackend, logEvent } from '../../shared/backend.js';
 import { parsePlayer, remember, recall, queryParam } from '../../shared/identity.js';
-import { GAME_ID, ROUND, newSeed, makeItem, judge, roundSummary, nextLevel, itemScore, ratInput, ratMath } from './engine.js';
+import { GAME_ID, ROUND, newSeed, makeItem, judge, roundSummary, nextLevel, itemScore, ratMath, decText, inputText } from './engine.js';
 import { renderMath, escapeHtml } from './render-math.js';
 import { PACKS, getPack, DEFAULT_PACK, kindLabel } from './content/index.js';
 
@@ -7131,6 +7135,9 @@ const S = {
 const pack = () => getPack(S.packId);
 const lv = () => pack().levels[S.level];
 const levelKey = () => `level:${S.packId}:${S.player}`;
+const isDec = () => !!pack().decimal;
+// 答案顯示：小數內容寫小數，其他用分數記號
+const showAnswer = (r) => (isDec() ? decText(r).replace('-', '−') : renderMath(ratMath(r)));
 const log = (kind, payload) => logEvent({ game: GAME_ID, room: null, player: S.player, kind, payload: { v: 1, pack: S.packId, level: S.level + 1, ...payload } });
 
 function toast(msg, ms = 2200) {
@@ -7181,6 +7188,12 @@ function startRound() {
   clearTimeout(S.autoNext);
   Object.assign(S, { index: 0, results: [], score: 0, roundStart: Date.now(), summary: null, lastPrompt: '' });
   log('round_start', { ns, target: lv().target });
+  // 小數內容：分數線那一顆換成小數點
+  const k = $('#keypad [data-key="slash"], #keypad [data-key="dot"]');
+  k.dataset.key = isDec() ? 'dot' : 'slash';
+  k.textContent = isDec() ? '.' : '／';
+  k.setAttribute('aria-label', isDec() ? '小數點' : '分數線');
+  $('#prompt').classList.toggle('wordy', !!pack().wordy);
   show('screen-play');
   clearInterval(S.tick);
   S.tick = setInterval(updateClock, 250);
@@ -7202,7 +7215,8 @@ function press(key) {
   let s = S.input;
   if (/^\d$/.test(key)) { if (s.replace(/\D/g, '').length < 9) s += key; }
   else if (key === 'neg') s = s.startsWith('-') ? s.slice(1) : '-' + s;
-  else if (key === 'slash') { if (/\d$/.test(s) && !s.includes('/')) s += '/'; else toast('先輸入分子，再按分數線'); }
+  else if (key === 'slash') { if (/\d$/.test(s) && !s.includes('/') && !s.includes('.')) s += '/'; else toast('先輸入分子，再按分數線'); }
+  else if (key === 'dot') { if (!isDec()) return; if (s.includes('.') || s.includes('/')) toast('一個數只能有一個小數點'); else s += /\d$/.test(s) ? '.' : '0.'; }
   else if (key === 'back') s = s.slice(0, -1);
   else if (key === 'clear') s = '';
   else if (key === 'ok') return submit();
@@ -7213,13 +7227,13 @@ function submit() {
   if (S.answered) return;
   if (!S.input || S.input === '-') { toast('先用數字鍵輸入答案'); return; }
   const r = judge(S.item, S.input);
-  if (r.invalid) { toast('看不懂這個答案：分數寫成 3／4，負號放最前面'); return; }
+  if (r.invalid) { toast(isDec() ? '看不懂這個答案：小數點後最多 4 位，負號放最前面' : '看不懂這個答案：分數寫成 3／4，負號放最前面'); return; }
   const ms = Date.now() - S.itemStart;
   S.answered = true;
   const res = { ok: r.ok, err: r.err, ms };
   S.results.push(res);
   S.score += itemScore(res, lv().target);
-  log('answer', { item: S.item.uid, step: `第${S.level + 1}級`, ok: r.ok, err: r.ok ? null : r.err, errLabel: r.ok ? null : kindLabel(r.err, S.packId), answer: S.input, expected: ratInput(S.item.answer), ms });
+  log('answer', { item: S.item.uid, step: `第${S.level + 1}級`, ok: r.ok, err: r.ok ? null : r.err, errLabel: r.ok ? null : kindLabel(r.err, S.packId), answer: S.input, expected: inputText(S.item.answer, isDec()), ms });
   const sec = (ms / 1000).toFixed(1);
   if (r.ok) {
     S.feedback = { type: 'ok', html: `答對！${sec} 秒${ms / 1000 <= lv().target ? '（在目標時間內 +2）' : ''}` };
@@ -7228,7 +7242,7 @@ function submit() {
   } else {
     const why = r.err === 'not_simplest' ? '值是對的，但要約到最簡（分數要約分，分母是 1 就寫成整數）。' : r.why || '和正確答案不一樣，一步一步再算一次。';
     S.feedback = { type: 'err', html: `<span class="tag">${escapeHtml(kindLabel(r.err, S.packId))}</span>${renderMath(why)}`
-      + `<span class="explain">正確答案：${renderMath(ratMath(S.item.answer))}　${renderMath(S.item.explain || '')}</span>` };
+      + `<span class="explain">正確答案：${showAnswer(S.item.answer)}　${renderMath(S.item.explain || '')}</span>` };
   }
   render();
 }
@@ -7308,13 +7322,14 @@ $('#again-btn').addEventListener('click', startRound);
 $('#menu-btn').addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('pack'); u.searchParams.delete('level'); location.href = u.pathname + u.search; });
 document.addEventListener('keydown', (e) => {
   if ($('#screen-play').classList.contains('hidden') || e.target.closest?.('input')) return;
-  const map = { '-': 'neg', '/': 'slash', Backspace: 'back', Escape: 'clear', Enter: 'ok' };
+  const map = { '-': 'neg', '/': 'slash', '.': 'dot', Backspace: 'back', Escape: 'clear', Enter: 'ok' };
   const key = /^\d$/.test(e.key) ? e.key : map[e.key];
   if (key) { e.preventDefault(); press(key); }
 });
 
 // ?debug=1：把狀態與操作掛到 window.__fluency（和按鍵走同一段程式），供瀏覽器自動化測試
-if (queryParam('debug') === '1') window.__fluency = { S, PACKS, press, submit, next, startRound, judge, ratInput, kindLabel: (k) => kindLabel(k, S.packId) };
+// ratInput 依目前內容給「用數字鍵打得出來」的字串（小數內容是小數），check_game.py 拿它輸入正解與誘答
+if (queryParam('debug') === '1') window.__fluency = { S, PACKS, press, submit, next, startRound, judge, ratInput: (r) => inputText(r, isDec()), kindLabel: (k) => kindLabel(k, S.packId) };
 initStart();
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_APP_JS_BC257B5AD5
 
@@ -7327,6 +7342,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-dr
 // 一回合 ROUND.size 題，同一個等級；答完看正確率與每題秒數的中位數決定升級、維持或降級。
 // 學生用畫面上的數字鍵輸入答案（整數、負數、分數 a/b），不用手機鍵盤，也不是選擇題：要自己算出來。
 // 答錯時比對內容檔列的常見錯法（traps），回報誤解代碼；值對但沒約到最簡記 not_simplest。
+// 內容包寫 decimal: true（自然、社會的公式計算）時，數字鍵的分數線換成小數點，答案可以打小數；wordy: true 的題目是一段文字，字小一點、靠左。
 
 export const GAME_ID = 'fluency-drill';
 export const ROUND = { size: 10, up: 0.9, down: 0.6 };   // 正確率 ≥ up 而且夠快才升級；< down 降一級
@@ -7385,25 +7401,54 @@ export const KINDS = {
   not_simplest: '答案沒有約到最簡',
   other: '其他計算錯誤',
 };
-// 學生輸入：整數、負數、a/b（分母是正整數）；看不懂回傳 null
-export function parseAnswer(text) {
-  const s = String(text ?? '').trim().replace(/[−–—]/g, '-').replace(/\s+/g, '');
+// 學生輸入：整數、負數、a/b（分母是正整數）；opts.decimal 時另收小數（2.5、-0.75，小數點後最多 4 位）。看不懂回傳 null
+// 小數一律算最簡（2.50 和 2.5 都對）；places 是小數點後打了幾位（整數、分數是 0）
+export function parseAnswer(text, opts = {}) {
+  const s = String(text ?? '').trim().replace(/[−–—]/g, '-').replace(/\s+/g, '').replace(/[．。]/g, '.');
+  if (opts.decimal) {
+    const d = s.match(/^(-)?(\d{1,7})\.(\d{1,4})$/);
+    if (d) {
+      const k = d[3].length;
+      return { ...rat((d[1] ? -1 : 1) * Number(d[2] + d[3]), 10 ** k), simplest: true, places: k };
+    }
+  }
   const m = s.match(/^(-)?(\d{1,7})(?:\/(\d{1,7}))?$/);
   if (!m) return null;
   const a = Number(m[2]), b = m[3] ? Number(m[3]) : 1;
   if (b === 0) return null;
   const r = rat((m[1] ? -1 : 1) * a, b);
   const simplest = !m[3] || (b !== 1 && gcd(a, b) === 1 && a !== 0);
-  return { ...r, simplest };
+  return opts.decimal ? { ...r, simplest, places: 0 } : { ...r, simplest };   // 數學內容的回傳格式照舊
 }
 // 判斷一題：{ ok, err, why, value, invalid }
+// 小數內容（item.decimal）：正解一律是有限小數，要完全相等；誘答的值除不盡時（例如 15 ÷ 85），
+// 學生照四捨五入打到第幾位，和誘答在那一位的誤差不超過半格，就認成那個誘答（才診斷得出錯法）
 export function judge(item, text) {
-  const v = parseAnswer(text);
+  const v = parseAnswer(text, { decimal: !!item.decimal });
   if (!v) return { ok: false, invalid: true };
   if (ratEq(v, item.answer)) return v.simplest ? { ok: true, err: null, value: v } : { ok: false, err: 'not_simplest', value: v };
-  const t = (item.traps || []).find((x) => ratEq(x.value, v));
+  const traps = item.traps || [];
+  let t = traps.find((x) => ratEq(x.value, v));
+  if (!t && item.decimal && v.places > 0) {
+    const half = 0.5 / 10 ** v.places + 1e-9, x = v.n / v.d;
+    t = traps.find((y) => Math.abs(y.value.n / y.value.d - x) <= half);
+  }
   return { ok: false, err: t ? t.err : 'other', why: t?.why || null, value: v };
 }
+// 有理數 → 小數字串：除得盡（分母只有 2、5，而且最多 4 位）就照實寫，除不盡四捨五入到 2 位
+export function decText(r) {
+  let d = r.d, k = 0;
+  while (d % 10 === 0) { d /= 10; k++; }
+  while (d % 2 === 0 || d % 5 === 0) { d = d % 2 === 0 ? d / 2 : d / 5; k++; }
+  const exact = d === 1 && k <= 4;
+  const places = exact ? k : 2;
+  const s = (Math.abs(r.n) / r.d).toFixed(places);
+  const t = places ? s.replace(/0+$/, '').replace(/\.$/, '') : s;
+  return (r.n < 0 && Number(t) !== 0 ? '-' : '') + t;
+}
+export const isTerminating = (r) => { let d = r.d; while (d % 2 === 0) d /= 2; while (d % 5 === 0) d /= 5; return d === 1; };
+// 給數字鍵輸入的字串：小數內容寫成小數，其他寫成 a/b（和 ratInput 相同）
+export const inputText = (r, decimal = false) => (decimal ? decText(r) : ratInput(r));
 // 誘答清理：拿掉等於正解的、值重複的（先出現的留下）
 export function cleanTraps(answer, traps) {
   const out = [];
@@ -7412,10 +7457,17 @@ export function cleanTraps(answer, traps) {
 }
 
 // 出一題：內容檔的 level.make(rng) 回傳 { prompt, answer, params, traps, explain }
+// 內容包寫 decimal: true 時，題目可以用小數作答；誘答再拿掉「打成小數後和正解或前一個誘答一樣」的
 export function makeItem(pack, levelIndex, seed) {
   const lv = pack.levels[levelIndex];
   const it = lv.make(mulberry32(seed));
-  return { ...it, traps: cleanTraps(it.answer, it.traps || []), uid: `${pack.id}:${levelIndex + 1}:${seed}`, level: levelIndex, levelId: lv.id };
+  const decimal = !!pack.decimal;
+  let traps = cleanTraps(it.answer, it.traps || []);
+  if (decimal) {
+    const seen = new Set([decText(it.answer)]);
+    traps = traps.filter((t) => { const k = decText(t.value); if (seen.has(k)) return false; seen.add(k); return true; });
+  }
+  return { ...it, traps, decimal, uid: `${pack.id}:${levelIndex + 1}:${seed}`, level: levelIndex, levelId: lv.id };
 }
 
 // ---------- 計分與升降級 ----------
@@ -7449,7 +7501,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-dr
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>熟練練習</title>
-  <meta name="description" content="大量隨機題、計時、答得又對又快就升級：整數四則、分數運算、解一元一次方程式、乘法公式。答錯會說出是哪一種常見錯法。">
+  <meta name="description" content="大量隨機題、計時、答得又對又快就升級：整數四則、分數運算、解一元一次方程式、乘法公式，以及自然公式計算、社會時差與匯率。答錯會說出是哪一種常見錯法。">
   <link rel="stylesheet" href="../../shared/base.css">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -7587,6 +7639,8 @@ h2 { font-size: 22px; margin: 0 0 12px; }
 .play { max-width: 560px; margin: 8px auto; display: grid; gap: 12px; }
 .meta { font-size: 15px; }
 .prompt { font-size: 30px; font-weight: 600; text-align: center; min-height: 64px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px 6px; overflow-wrap: anywhere; }
+/* 文字題（自然、社會的公式計算）：一段文字，字小一點、靠左 */
+.prompt.wordy { font-size: 20px; font-weight: 500; text-align: left; justify-content: flex-start; line-height: 1.55; }
 .answer-box { min-height: 72px; border: 2px solid var(--line); border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 30px; background: var(--bg); }
 .answer-box.err { border-color: var(--red); }
 .answer-box.ok { border-color: var(--ok); }
@@ -7613,7 +7667,7 @@ h2 { font-size: 22px; margin: 0 0 12px; }
 .move.down { background: var(--warn-soft); color: var(--warn); }
 .errs { margin: 12px 0; padding: 10px 14px; border-radius: 12px; background: var(--warn-soft); color: var(--warn); }
 .errs ul { margin: 4px 0 0; padding-left: 20px; }
-@media (max-width: 520px) { .prompt { font-size: 24px; } .chip { font-size: 13px; padding: 2px 8px; } .answer-box { font-size: 26px; } }
+@media (max-width: 520px) { .prompt { font-size: 24px; } .prompt.wordy { font-size: 18px; } .chip { font-size: 13px; padding: 2px 8px; } .answer-box { font-size: 26px; } }
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_STYLE_CSS_B7E5F512A6
 
 # math-practice-kit/assets/games/site/games/fluency-drill/content/equation.js
@@ -7903,9 +7957,12 @@ import integer from './integer.js';
 import fraction from './fraction.js';
 import equation from './equation.js';
 import formula from './formula.js';
+import scienceCalc from './science-calc.js';
+import socialCalc from './social-calc.js';
 import { KINDS } from '../engine.js';
 
-export const PACKS = [integer, fraction, equation, formula];
+// 數學四個；自然、社會各一個（decimal：數字鍵改成小數點；card、cardRefs：對到哪一張題型卡、哪一條誘答）
+export const PACKS = [integer, fraction, equation, formula, scienceCalc, socialCalc];
 export const DEFAULT_PACK = PACKS[0].id;
 export const getPack = (id) => PACKS.find((p) => p.id === id) || null;
 
@@ -8035,6 +8092,377 @@ const power = {
 export const levels = [addSub, mulDiv, mixed, power];
 export default { id, title, unit, kinds, levels };
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_CONTENT_INTEGER_JS_468C652FC7
+
+# math-practice-kit/assets/games/site/games/fluency-drill/content/science-calc.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/content/science-calc.js")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/content/science-calc.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_CONTENT_SCIENCE_CALC_JS_D4E82278B9'
+// 國中自然 用公式計算（題型卡 SCI-C07「用公式或守恆關係計算」；本 skill 自行撰寫）。
+// 五個等級：密度 → 重量百分濃度 → 電功率與電費（度數）→ 熱量（比熱）→ 平均速率。
+// 答案一律是有限小數（數字照公式挑過），學生用數字鍵打小數；單位寫在題目裡，答案只打數字。
+// 誘答都是一種真的錯法算出來的值（單位沒換、分母用錯、公式放反、沒用溫度變化量、速率直接平均），
+// 除不盡的誘答照四捨五入比對（engine.js 的 judge）。params 給測試用另一種算法重算。
+import { R, randInt, pick, decText, isTerminating } from '../engine.js';
+
+export const id = 'science-calc';
+export const title = '自然公式計算';
+export const unit = '國中自然 公式與單位（題型卡 SCI-C07）';
+export const decimal = true;     // 數字鍵的分數線換成小數點
+export const wordy = true;       // 題目是一段文字
+export const card = 'SCI-C07';
+export const kinds = {
+  unit_not_converted: '單位沒有換算就代入',
+  solvent_as_solution: '濃度的分母用了溶劑（應該用溶液）',
+  ratio_inverted: '公式的分子分母放反',
+  delta_missed: '溫度沒用變化量（直接用末溫）',
+  average_of_speeds: '平均速率用兩段速率直接平均',
+};
+// 誤解代碼對到題型卡：D 是 distractors 第幾條，E 是 common_errors 第幾條；只寫卡號表示卡片沒有逐條列出
+export const cardRefs = {
+  unit_not_converted: 'SCI-C07-D1', solvent_as_solution: 'SCI-C07-D2', ratio_inverted: 'SCI-C07-E3',
+  delta_missed: 'SCI-C07', average_of_speeds: 'SCI-C07',
+};
+
+const q = (n, d = 1) => R(n, d);
+const D = (r) => decText(r);                 // 題目裡的數字照小數寫
+const tenth = (x) => R(Math.round(x * 10), 10);
+
+// ---------- 1. 密度 ----------
+const DENS = [0.8, 0.9, 1.2, 1.5, 2.5, 2.7, 4, 7.9, 8.9, 0.6];
+const density = {
+  id: 'sci-density', title: '密度', target: 25,
+  make(rng) {
+    const form = pick(rng, ['dv', 'kg', 'liter', 'mass']);
+    const d = tenth(pick(rng, DENS));          // 密度 g/cm³（有理數）
+    if (form === 'liter') {
+      const dl = tenth(pick(rng, [0.8, 0.9, 1.2, 1.5, 1.1, 1.3]));
+      const L = R(randInt(rng, 1, 8), 2);       // 0.5～4 L
+      const M = R(dl.n * L.n * 1000, dl.d * L.d);
+      return { prompt: `某液體 ${D(L)} L 的質量是 ${D(M)} g，這種液體的密度是多少 g/cm^3？`, answer: dl, params: { form, M, L },
+        traps: [{ value: R(M.n * L.d, M.d * L.n), err: 'unit_not_converted', why: `體積要先換成 cm³：${D(L)} L ＝ ${D(R(L.n * 1000, L.d))} cm³。` }],
+        explain: `${D(L)} L ＝ ${D(R(L.n * 1000, L.d))} cm^3，密度 ＝ ${D(M)} ÷ ${D(R(L.n * 1000, L.d))} ＝ ${D(dl)} g/cm^3` };
+    }
+    const V = 10 * randInt(rng, 1, 20);         // 10～200 cm³
+    const M = R(d.n * V, d.d);                  // 質量 g
+    if (form === 'dv') {
+      return { prompt: `某物體的質量是 ${D(M)} g、體積是 ${V} cm^3，它的密度是多少 g/cm^3？`, answer: d, params: { form, M, V },
+        traps: [{ value: R(V * M.d, M.n), err: 'ratio_inverted', why: '密度＝質量÷體積，不是體積÷質量。' }],
+        explain: `密度 ＝ 質量 ÷ 體積 ＝ ${D(M)} ÷ ${V} ＝ ${D(d)} g/cm^3` };
+    }
+    if (form === 'kg') {
+      const Vk = 100 * randInt(rng, 1, 5);      // 100～500 cm³，質量換成 kg 會是好寫的小數
+      const Mk = R(d.n * Vk, d.d);              // g
+      const kg = R(Mk.n, Mk.d * 1000);
+      return { prompt: `某物體的質量是 ${D(kg)} kg、體積是 ${Vk} cm^3，它的密度是多少 g/cm^3？`, answer: d, params: { form: 'kg', kg, V: Vk },
+        traps: [{ value: R(kg.n, kg.d * Vk), err: 'unit_not_converted', why: `質量要先換成公克：${D(kg)} kg ＝ ${D(Mk)} g。` },
+          { value: R(Vk * kg.d * 1, kg.n * 1000), err: 'ratio_inverted', why: '密度＝質量÷體積，不是體積÷質量。' }],
+        explain: `${D(kg)} kg ＝ ${D(Mk)} g，密度 ＝ ${D(Mk)} ÷ ${Vk} ＝ ${D(d)} g/cm^3` };
+    }
+    return { prompt: `某物體的密度是 ${D(d)} g/cm^3、體積是 ${V} cm^3，它的質量是多少 g？`, answer: M, params: { form: 'mass', d, V },
+      traps: [{ value: R(V * d.d, d.n), err: 'ratio_inverted', why: '質量＝密度×體積，不是體積÷密度。' }],
+      explain: `質量 ＝ 密度 × 體積 ＝ ${D(d)} × ${V} ＝ ${D(M)} g` };
+  },
+};
+
+// ---------- 2. 重量百分濃度 ----------
+const conc = {
+  id: 'sci-conc', title: '重量百分濃度', target: 25,
+  make(rng) {
+    for (;;) {
+      const T = pick(rng, [50, 80, 100, 120, 125, 150, 200, 250, 300, 400, 500]);
+      const c = pick(rng, [4, 5, 8, 10, 12, 15, 20, 25, 30, 40, 50]);
+      if ((T * c) % 100) continue;
+      const s = (T * c) / 100, w = T - s;
+      if (rng() < 0.6) {
+        return { prompt: `把 ${s} g 的糖完全溶在 ${w} g 的水中，糖水的重量百分濃度是多少 %？`, answer: q(c), params: { form: 'pct', s, w },
+          traps: [{ value: R(s * 100, w), err: 'solvent_as_solution', why: `濃度的分母是溶液 ${s} ＋ ${w} ＝ ${T} g，不是水的 ${w} g。` },
+            { value: R(w * 100, s), err: 'ratio_inverted', why: '濃度＝溶質÷溶液×100%，分子是溶質（糖）。' }],
+          explain: `濃度 ＝ ${s} ÷ (${s} ＋ ${w}) × 100% ＝ ${s} ÷ ${T} × 100% ＝ ${c}%` };
+      }
+      return { prompt: `${T} g、重量百分濃度 ${c}% 的食鹽水中，含有食鹽多少 g？`, answer: q(s), params: { form: 'solute', T, c },
+        traps: [{ value: R(T * c, 100 - c), err: 'solvent_as_solution', why: `${T} g 是整杯食鹽水（溶液）的質量，不是水的質量：食鹽 ＝ ${T} × ${c}%。` }],
+        explain: `食鹽 ＝ 溶液 × 濃度 ＝ ${T} × ${c}% ＝ ${s} g` };
+    }
+  },
+};
+
+// ---------- 3. 電功率與電費 ----------
+const power = {
+  id: 'sci-power', title: '電功率、度數與電費', target: 30,
+  make(rng) {
+    const form = pick(rng, ['kwh', 'days', 'cost']);
+    const P = pick(rng, [400, 500, 600, 800, 1000, 1200, 1500, 2000]);   // W
+    if (form === 'kwh') {
+      const mins = pick(rng, [15, 30, 45, 60, 90, 120]);
+      const E = R(P * mins, 60000);
+      return { prompt: `一台 ${P} W 的電器連續使用 ${mins} 分鐘，耗電多少度？（1 度 ＝ 1 kWh）`, answer: E, params: { form, P, mins },
+        traps: [{ value: R(P * mins, 60), err: 'unit_not_converted', why: `功率要先換成 kW：${P} W ＝ ${D(R(P, 1000))} kW。` },
+          { value: R(P * mins, 1000), err: 'unit_not_converted', why: `時間要先換成小時：${mins} 分鐘 ＝ ${D(R(mins, 60))} 小時。` }],
+        explain: `${D(R(P, 1000))} kW × ${D(R(mins, 60))} h ＝ ${D(E)} 度` };
+    }
+    if (form === 'days') {
+      const h = R(pick(rng, [1, 2, 4, 6, 8]), 2);   // 每天 0.5～4 小時
+      const n = pick(rng, [10, 20, 30]);
+      const E = R(P * h.n * n, 1000 * h.d);
+      return { prompt: `一台 ${P} W 的電器每天使用 ${D(h)} 小時，${n} 天共耗電多少度？`, answer: E, params: { form, P, h, n },
+        traps: [{ value: R(P * h.n * n, h.d), err: 'unit_not_converted', why: `功率要先換成 kW：${P} W ＝ ${D(R(P, 1000))} kW。` }],
+        explain: `${D(R(P, 1000))} kW × ${D(h)} h × ${n} 天 ＝ ${D(E)} 度` };
+    }
+    const t = pick(rng, [1, 2, 3, 4, 5, 6]);
+    const price = R(pick(rng, [4, 5, 6, 7, 8, 10]), 2);   // 每度 2～5 元
+    const cost = R(P * t * price.n, 1000 * price.d);
+    return { prompt: `一台 ${P} W 的電暖器使用 ${t} 小時，每度電 ${D(price)} 元，電費是多少元？`, answer: cost, params: { form, P, t, price },
+      traps: [{ value: R(P * t * price.n, price.d), err: 'unit_not_converted', why: `功率要先換成 kW：${P} W ＝ ${D(R(P, 1000))} kW，用電 ${D(R(P * t, 1000))} 度。` }],
+      explain: `${D(R(P, 1000))} kW × ${t} h ＝ ${D(R(P * t, 1000))} 度，${D(R(P * t, 1000))} × ${D(price)} ＝ ${D(cost)} 元` };
+  },
+};
+
+// ---------- 4. 熱量 ----------
+const heat = {
+  id: 'sci-heat', title: '熱量與比熱', target: 30,
+  make(rng) {
+    const form = pick(rng, ['water', 'metal', 'kg', 'rise']);
+    const T1 = 5 * randInt(rng, 3, 7);          // 15～35 ℃
+    const dT = 5 * randInt(rng, 2, 10);         // 10～50 ℃
+    const T2 = T1 + dT;
+    if (form === 'water' || form === 'metal') {
+      const m = pick(rng, [50, 100, 150, 200, 250, 300, 400]);
+      const sh = form === 'water' ? q(1) : R(pick(rng, [1, 2, 5]), 10);   // 其他物質的比熱 0.1、0.2、0.5 cal/g℃（題目不說是哪一種，數字才不會和真實物質對不上）
+      const H = R(m * sh.n * dT, sh.d);
+      const what = form === 'water' ? '的水' : `的某物質（比熱 ${D(sh)} cal/g℃）`;
+      const tail = form === 'water' ? '（水的比熱是 1 cal/g℃）' : '';
+      return { prompt: `把 ${m} g ${what}從 ${T1}℃ 加熱到 ${T2}℃，需要吸收多少 cal 的熱量？${tail}`, answer: H, params: { form, m, sh, T1, T2 },
+        traps: [{ value: R(m * sh.n * T2, sh.d), err: 'delta_missed', why: `要用溫度變化量 ${T2} − ${T1} ＝ ${dT}℃，不是末溫 ${T2}℃。` }],
+        explain: `H ＝ m × s × ΔT ＝ ${m} × ${D(sh)} × ${dT} ＝ ${D(H)} cal` };
+    }
+    if (form === 'kg') {
+      const kg = R(pick(rng, [1, 2, 5, 4]), 10);   // 0.1、0.2、0.4、0.5 kg
+      const dT2 = 5 * randInt(rng, 2, 8);
+      const H = R(kg.n * 1000 * dT2, kg.d);
+      return { prompt: `${D(kg)} kg 的水溫度上升 ${dT2}℃，吸收了多少 cal 的熱量？（水的比熱是 1 cal/g℃）`, answer: H, params: { form, kg, dT: dT2 },
+        traps: [{ value: R(kg.n * dT2, kg.d), err: 'unit_not_converted', why: `比熱的單位是 cal/g℃，質量要換成公克：${D(kg)} kg ＝ ${D(R(kg.n * 1000, kg.d))} g。` }],
+        explain: `${D(kg)} kg ＝ ${D(R(kg.n * 1000, kg.d))} g，H ＝ ${D(R(kg.n * 1000, kg.d))} × 1 × ${dT2} ＝ ${D(H)} cal` };
+    }
+    const m = pick(rng, [50, 100, 200, 250, 400, 500]);
+    const rise = 5 * randInt(rng, 1, 8);
+    const H = m * rise;
+    return { prompt: `${m} g 的水吸收了 ${H} cal 的熱量，水溫上升多少 ℃？（水的比熱是 1 cal/g℃）`, answer: q(rise), params: { form: 'rise', m, H },
+      traps: [{ value: R(m, H), err: 'ratio_inverted', why: `溫度變化 ＝ 熱量 ÷ (質量 × 比熱)，是 ${H} ÷ ${m}，不是 ${m} ÷ ${H}。` }],
+      explain: `ΔT ＝ H ÷ (m × s) ＝ ${H} ÷ (${m} × 1) ＝ ${rise}℃` };
+  },
+};
+
+// ---------- 5. 平均速率 ----------
+const speed = {
+  id: 'sci-speed', title: '平均速率', target: 35,
+  make(rng) {
+    const form = pick(rng, ['hours', 'minutes', 'meters']);
+    for (;;) {
+      if (form === 'meters') {
+        const d1 = pick(rng, [60, 100, 120, 150, 200]), d2 = pick(rng, [60, 100, 120, 150, 200]);
+        const t1 = pick(rng, [10, 12, 15, 20, 25, 30]), t2 = pick(rng, [10, 12, 15, 20, 25, 30, 40, 50]);
+        const ans = R(d1 + d2, t1 + t2);
+        const avg = R(d1 * t2 + d2 * t1, 2 * t1 * t2);
+        // 答案要除得盡、最多兩位小數，直接平均的誤答要和答案不同
+        if (t1 === t2 || !isTerminating(ans) || !/^\d+(\.\d{1,2})?$/.test(decText(ans)) || D(avg) === D(ans)) continue;
+        return { prompt: `小華先跑 ${d1} m 用了 ${t1} 秒，接著又跑 ${d2} m 用了 ${t2} 秒。全程的平均速率是多少 m/s？`, answer: ans, params: { form, d1, t1, d2, t2 },
+          traps: [{ value: avg, err: 'average_of_speeds', why: `平均速率 ＝ 總距離 ÷ 總時間 ＝ ${d1 + d2} ÷ ${t1 + t2}，不是兩段速率相加除以 2。` }],
+          explain: `(${d1} ＋ ${d2}) ÷ (${t1} ＋ ${t2}) ＝ ${D(ans)} m/s` };
+      }
+      const v1 = 2 * randInt(rng, 2, 30), v2 = 2 * randInt(rng, 2, 30);
+      if (v1 === v2) continue;
+      if (form === 'hours') {
+        const t1 = randInt(rng, 1, 3), t2 = randInt(rng, 1, 3);
+        if (t1 === t2) continue;
+        const d1 = v1 * t1, d2 = v2 * t2, ans = R(d1 + d2, t1 + t2);
+        if (!isTerminating(ans) || !/^\d+(\.\d)?$/.test(decText(ans))) continue;
+        return { prompt: `一輛車先用 ${t1} 小時行駛 ${d1} 公里，接著又用 ${t2} 小時行駛 ${d2} 公里。全程的平均速率是多少 km/h？`, answer: ans, params: { form, d1, t1, d2, t2 },
+          traps: [{ value: R(v1 + v2, 2), err: 'average_of_speeds', why: `平均速率 ＝ 總距離 ÷ 總時間 ＝ ${d1 + d2} ÷ ${t1 + t2}，不是 ${v1} 和 ${v2} 直接平均。` }],
+          explain: `(${d1} ＋ ${d2}) ÷ (${t1} ＋ ${t2}) ＝ ${D(ans)} km/h` };
+      }
+      const m1 = pick(rng, [15, 20, 30, 40, 45, 60]), m2 = pick(rng, [15, 20, 30, 40, 45, 60]);
+      const k1 = R(v1 * m1, 60), k2 = R(v2 * m2, 60);
+      if (k1.d !== 1 || k2.d !== 1 || m1 === m2) continue;
+      const dist = k1.n + k2.n, ans = R(dist * 60, m1 + m2);
+      if (!isTerminating(ans) || !/^\d+(\.\d)?$/.test(decText(ans))) continue;
+      return { prompt: `小芬騎腳踏車，先用 ${m1} 分鐘騎了 ${k1.n} 公里，接著又用 ${m2} 分鐘騎了 ${k2.n} 公里。全程的平均速率是多少 km/h？`, answer: ans, params: { form, d1: k1.n, m1, d2: k2.n, m2 },
+        traps: [{ value: R(dist, m1 + m2), err: 'unit_not_converted', why: `時間要換成小時：${m1 + m2} 分鐘 ＝ [frac:${m1 + m2}|60] 小時，答案的單位是 km/h。` },
+          { value: R(v1 + v2, 2), err: 'average_of_speeds', why: '平均速率 ＝ 總距離 ÷ 總時間，不是兩段速率直接平均。' }],
+        explain: `總時間 ${m1 + m2} 分鐘 ＝ [frac:${m1 + m2}|60] 小時，${dist} ÷ [frac:${m1 + m2}|60] ＝ ${dist} × 60 ÷ ${m1 + m2} ＝ ${D(ans)} km/h` };
+    }
+  },
+};
+
+export const levels = [density, conc, power, heat, speed];
+export default { id, title, unit, decimal, wordy, card, kinds, cardRefs, levels };
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_CONTENT_SCIENCE_CALC_JS_D4E82278B9
+
+# math-practice-kit/assets/games/site/games/fluency-drill/content/social-calc.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/content/social-calc.js")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/fluency-drill/content/social-calc.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_CONTENT_SOCIAL_CALC_JS_06FF0014BB'
+// 國中社會 時差與匯率（題型卡 SOC-C22「依規則或數據推算數值、日期或變化方向」；本 skill 自行撰寫）。
+// 時差：經度每差 15 度，標準時間差 1 小時；越往東的地方越早迎接新的一天（東邊的時鐘比較快）。城市都用所在時區的標準經線，
+//       題目註明不考慮日光節約時間。東經寫正、西經寫負：經度差＝兩地經度相減（一東一西就是兩個度數相加）。
+// 匯率：「1 外幣兌換 r 元新臺幣」；外幣 → 新臺幣用乘、新臺幣 → 外幣用除。
+//       1 美元能換到的新臺幣變多＝新臺幣貶值（買美國的東西要多付新臺幣、手上的新臺幣換到的美元變少）。
+// 方向題用正負號作答（多付寫正數、少付寫負數），學生用數字鍵的負號鍵。
+import { R, randInt, pick, gcd } from '../engine.js';
+
+export const id = 'social-calc';
+export const title = '時差與匯率';
+export const unit = '國中社會 時區與匯率（題型卡 SOC-C22）';
+export const decimal = true;     // 匯率換算的誤答可能除不盡，學生打小數也認得出錯法
+export const wordy = true;
+export const card = 'SOC-C22';
+export const kinds = {
+  longitude_diff: '經度差換算時差算錯（一東一西要相加、每 15 度 1 小時）',
+  time_direction: '東西方向的時間加減弄反（東邊的時間比較快）',
+  date_line_missed: '過了午夜沒有換日期',
+  rate_direction: '匯率換算的乘除弄反',
+  currency_direction: '升值、貶值的方向判斷反了',
+};
+// 誤解代碼對到題型卡：D 是 distractors 第幾條，E 是 common_errors 第幾條；只寫卡號表示卡片沒有逐條列出
+export const cardRefs = {
+  longitude_diff: 'SOC-C22-D3', time_direction: 'SOC-C22', date_line_missed: 'SOC-C22-E2',
+  rate_direction: 'SOC-C22', currency_direction: 'SOC-C22-D1',
+};
+
+// 所在時區的標準經線（東經為正、西經為負）
+const CITIES = [
+  { name: '臺北', lon: 120 }, { name: '東京', lon: 135 }, { name: '雪梨', lon: 150 }, { name: '曼谷', lon: 105 },
+  { name: '杜拜', lon: 60 }, { name: '莫斯科', lon: 45 }, { name: '開羅', lon: 30 }, { name: '倫敦', lon: 0 },
+  { name: '紐約', lon: -75 }, { name: '芝加哥', lon: -90 }, { name: '洛杉磯', lon: -120 }, { name: '檀香山', lon: -150 },
+];
+const lonText = (lon) => (lon > 0 ? `東經 ${lon} 度` : lon < 0 ? `西經 ${-lon} 度` : '經度 0 度');
+const city = (c) => `${c.name}（${lonText(c.lon)}）`;
+const NOTE = '不考慮日光節約時間';
+function twoCities(rng) {
+  for (;;) {
+    const a = pick(rng, CITIES), b = pick(rng, CITIES);
+    if (a !== b) return [a, b];
+  }
+}
+// 常見的經度差算錯：一東一西卻相減、同一邊卻相加
+const wrongDeg = (a, b) => ((a.lon > 0) !== (b.lon > 0) && a.lon && b.lon ? Math.abs(Math.abs(a.lon) - Math.abs(b.lon)) : Math.abs(a.lon) + Math.abs(b.lon));
+const mod24 = (h) => ((h % 24) + 24) % 24;
+
+// ---------- 1. 兩地相差幾小時 ----------
+const diffHours = {
+  id: 'soc-tz-diff', title: '經度差與時差', target: 20,
+  make(rng) {
+    const [a, b] = twoCities(rng);
+    const deg = Math.abs(a.lon - b.lon), ans = deg / 15;
+    const wd = wrongDeg(a, b);
+    return { prompt: `${city(a)}和${city(b)}的標準時間相差幾小時？`, answer: R(ans), params: { lonA: a.lon, lonB: b.lon },
+      traps: [
+        { value: R(wd, 15), err: 'longitude_diff', why: (a.lon > 0) !== (b.lon > 0) && a.lon && b.lon ? '一個在東經、一個在西經，經度差是兩個度數相加。' : '兩地在同一邊（都是東經或都是西經），經度差是兩個度數相減。' },
+        { value: R(deg), err: 'longitude_diff', why: `經度差 ${deg} 度還要除以 15：每 15 度差 1 小時。` },
+      ],
+      explain: `經度差 ${deg} 度，${deg} ÷ 15 ＝ ${ans} 小時` };
+  },
+};
+
+// ---------- 2. 同一天的當地時間 ----------
+const localTime = {
+  id: 'soc-tz-time', title: '換算當地時間（同一天）', target: 25,
+  make(rng) {
+    for (;;) {
+      const [a, b] = twoCities(rng);
+      const shift = (b.lon - a.lon) / 15;     // b 比 a 快幾小時（負的是慢）
+      const h = randInt(rng, 0, 23), ans = h + shift;
+      if (ans < 0 || ans > 23) continue;
+      return { prompt: `${city(a)}是 ${h} 時的時候，${city(b)}是幾時？（24 小時制，同一天，${NOTE}）`, answer: R(ans), params: { lonA: a.lon, lonB: b.lon, h },
+        traps: [
+          { value: R(mod24(h - shift)), err: 'time_direction', why: `${b.name}在${a.name}的${shift > 0 ? '東' : '西'}邊，時間比較${shift > 0 ? '快（要加）' : '慢（要減）'}。` },
+          { value: R(mod24(h + Math.sign(shift) * wrongDeg(a, b) / 15)), err: 'longitude_diff', why: `兩地經度差是 ${Math.abs(b.lon - a.lon)} 度，相差 ${Math.abs(shift)} 小時。` },
+        ],
+        explain: `${b.name}比${a.name}${shift > 0 ? '快' : '慢'} ${Math.abs(shift)} 小時：${h} ${shift > 0 ? '＋' : '−'} ${Math.abs(shift)} ＝ ${ans} 時` };
+    }
+  },
+};
+
+// ---------- 3. 跨日 ----------
+const crossDay = {
+  id: 'soc-tz-day', title: '跨日的日期與時間', target: 30,
+  make(rng) {
+    for (;;) {
+      const [a, b] = twoCities(rng);
+      const shift = (b.lon - a.lon) / 15;
+      const h = randInt(rng, 0, 23), raw = h + shift;
+      if (raw >= 0 && raw <= 23) continue;      // 一定要跨過午夜
+      const d = randInt(rng, 2, 27), dayB = raw < 0 ? d - 1 : d + 1, hB = mod24(raw);
+      if (rng() < 0.5) {
+        return { prompt: `${city(a)}是 12 月 ${d} 日 ${h} 時的時候，${city(b)}是 12 月幾日？（${NOTE}）`, answer: R(dayB), params: { form: 'day', lonA: a.lon, lonB: b.lon, h, d },
+          traps: [
+            { value: R(d), err: 'date_line_missed', why: `${a.name}的 ${h} 時${shift > 0 ? '加' : '減'} ${Math.abs(shift)} 小時已經${raw < 0 ? '退回前一天' : '過了午夜'}，日期要跟著換。` },
+            { value: R(raw < 0 ? d + 1 : d - 1), err: 'time_direction', why: `${b.name}在${a.name}的${shift > 0 ? '東' : '西'}邊，時間比較${shift > 0 ? '快' : '慢'}，日期往${shift > 0 ? '後' : '前'}算。` },
+          ],
+          explain: `${h} ${shift > 0 ? '＋' : '−'} ${Math.abs(shift)} ＝ ${raw}，${raw < 0 ? '不到 0 時，退回前一天' : '超過 24 時，進到下一天'}：12 月 ${dayB} 日 ${hB} 時` };
+      }
+      return { prompt: `${city(a)}是 12 月 ${d} 日 ${h} 時的時候，${city(b)}是幾時？（24 小時制，${NOTE}）`, answer: R(hB), params: { form: 'hour', lonA: a.lon, lonB: b.lon, h },
+        traps: [
+          { value: R(mod24(h - shift)), err: 'time_direction', why: `${b.name}在${a.name}的${shift > 0 ? '東' : '西'}邊，時間比較${shift > 0 ? '快（要加）' : '慢（要減）'}。` },
+          { value: R(raw), err: 'date_line_missed', why: `${raw < 0 ? `${raw} 時不存在：加 24，退回前一天` : `${raw} 時超過 24：減 24，進到下一天`}。` },
+        ],
+        explain: `${h} ${shift > 0 ? '＋' : '−'} ${Math.abs(shift)} ＝ ${raw}，${raw < 0 ? '加 24' : '減 24'} 得 ${hB} 時（日期是 12 月 ${dayB} 日）` };
+    }
+  },
+};
+
+// ---------- 4. 匯率換算 ----------
+const RATES = [
+  { cur: '美元', r: R(30) }, { cur: '美元', r: R(31) }, { cur: '美元', r: R(32) }, { cur: '美元', r: R(65, 2) },
+  { cur: '日圓', r: R(1, 5) }, { cur: '日圓', r: R(1, 4) }, { cur: '歐元', r: R(35) }, { cur: '歐元', r: R(36) },
+];
+const rText = (r) => (r.d === 1 ? String(r.n) : String(r.n / r.d));
+const exchange = {
+  id: 'soc-fx', title: '匯率換算', target: 25,
+  make(rng) {
+    const { cur, r } = pick(rng, RATES);
+    const k = cur === '日圓' ? 1000 * randInt(rng, 1, 20) : 10 * randInt(rng, 1, 50);   // 外幣金額
+    const ntd = R(k * r.n, r.d);
+    if (rng() < 0.5) {
+      return { prompt: `1 ${cur}可兌換 ${rText(r)} 元新臺幣。${k} ${cur}可以換到多少元新臺幣？`, answer: ntd, params: { form: 'toNTD', k, r },
+        traps: [{ value: R(k * r.d, r.n), err: 'rate_direction', why: `外幣換成新臺幣要乘：每 1 ${cur}換 ${rText(r)} 元，${k} ${cur}是 ${k} × ${rText(r)}。` }],
+        explain: `${k} × ${rText(r)} ＝ ${ntd.n / ntd.d} 元新臺幣` };
+    }
+    return { prompt: `1 ${cur}可兌換 ${rText(r)} 元新臺幣。${ntd.n / ntd.d} 元新臺幣可以換到多少${cur}？`, answer: R(k), params: { form: 'toFX', ntd, r },
+      traps: [{ value: R(ntd.n * r.n, ntd.d * r.d), err: 'rate_direction', why: `新臺幣換成外幣要除：${ntd.n / ntd.d} ÷ ${rText(r)}。` }],
+      explain: `${ntd.n / ntd.d} ÷ ${rText(r)} ＝ ${k} ${cur}` };
+  },
+};
+
+// ---------- 5. 升值貶值的影響（用正負號作答） ----------
+const fxChange = {
+  id: 'soc-fx-change', title: '升值、貶值的影響', target: 35,
+  make(rng) {
+    for (;;) {
+      const r1 = randInt(rng, 28, 33), r2 = randInt(rng, 28, 33);
+      if (r1 === r2) continue;
+      const trend = r2 > r1 ? '新臺幣貶值' : '新臺幣升值';
+      const form = pick(rng, ['import', 'export', 'travel']);
+      if (form === 'travel') {
+        const L = (r1 * r2) / gcd(r1, r2);            // 兩個匯率的最小公倍數：換得的美元都是整數
+        const n = L * (L < 1000 ? randInt(rng, 2, 10) : randInt(rng, 1, 3));
+        const ans = n / r2 - n / r1;
+        return { prompt: `1 美元兌換新臺幣的匯率由 ${r1} 元變成 ${r2} 元。同樣拿 ${n} 元新臺幣換美元，現在換到的美元比以前多還是少？（多寫正數、少寫負數，單位：美元）`,
+          answer: R(ans), params: { form, r1, r2, n },
+          traps: [{ value: R(-ans), err: 'currency_direction', why: `1 美元要換的新臺幣${r2 > r1 ? '變多' : '變少'}，是${trend}，同樣的新臺幣換到的美元${r2 > r1 ? '變少' : '變多'}。` }],
+          explain: `以前 ${n} ÷ ${r1} ＝ ${n / r1}，現在 ${n} ÷ ${r2} ＝ ${n / r2}，相差 ${ans}（${trend}）` };
+      }
+      const P = 10 * randInt(rng, 5, 200);
+      const ans = P * (r2 - r1);
+      const who = form === 'import' ? `臺灣的商店向美國買一批 ${P} 美元的貨，現在要付的新臺幣比以前多還是少？（多付寫正數、少付寫負數，單位：元）`
+        : `臺灣的工廠賣出一批 ${P} 美元的貨，收到的美元換成新臺幣，比以前多還是少？（多寫正數、少寫負數，單位：元）`;
+      return { prompt: `1 美元兌換新臺幣的匯率由 ${r1} 元變成 ${r2} 元。${who}`, answer: R(ans), params: { form, r1, r2, P },
+        traps: [{ value: R(-ans), err: 'currency_direction', why: `1 美元能換的新臺幣${r2 > r1 ? '變多' : '變少'}，是${trend}：同樣 ${P} 美元，換算的新臺幣${r2 > r1 ? '變多' : '變少'}。` }],
+        explain: `${P} × (${r2} − ${r1}) ＝ ${ans} 元（${trend}）` };
+    }
+  },
+};
+
+export const levels = [diffHours, localTime, crossDay, exchange, fxChange];
+export default { id, title, unit, decimal, wordy, card, kinds, cardRefs, levels };
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_FLUENCY_DRILL_CONTENT_SOCIAL_CALC_JS_06FF0014BB
 
 # math-practice-kit/assets/games/site/games/radical-make/LICENSE-math-classroom-kit.txt
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/radical-make/LICENSE-math-classroom-kit.txt")"
@@ -9086,7 +9514,7 @@ AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_RADICAL_MAKE_CONTENT_IN
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/sort-bins/app.js")"
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/sort-bins/app.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_SORT_BINS_APP_JS_AEB9A16279'
 // 分類進框（單人離線版）：畫面與操作。本 skill 自行撰寫；共用 shared/ 的本機紀錄與身分工具。
-// 網址參數：?content=<內容 id>（line-type｜point-place）、?ns=class（改用班級-座號，預設暱稱）、?debug=1（自動化測試用）
+// 網址參數：?content=<內容 id>（content/index.js 的 PACKS：line-type｜point-place｜var-role｜law-type｜hanzi-type｜verb-form）、?ns=class（改用班級-座號，預設暱稱）、?debug=1（自動化測試用）
 // 操作：把卡片拖進框，或先點卡片、再點框（點選只是拖曳的替代，程式不會替孩子把卡片放進正確的框）。
 // 放錯：卡片回到卡片匣，說出是哪一種誤解；同一張卡錯兩次自動給第一層提示。拖曳寫法（Pointer Events、拖影清除、
 // 放開後補發的 click）和 cross-factor/app.js 相同。
@@ -9162,8 +9590,8 @@ function newRound(seed = newSeed()) {
   S.roundNo++;
   Object.assign(S, { playing: true, placed: {}, sel: null, errors: {}, hintLvl: {}, hintsUsed: {}, hintCard: null, reveal: null, wrongBin: null, score: 0, tally: {}, feedback: null });
   $('#p-title').textContent = `${S.pack.title}　第 ${S.roundNo} 回`;
-  $('#p-intro').textContent = S.pack.intro;
-  log('round_start', { seed: S.round.seed, cards: S.round.cards.map((c) => c.text) });
+  $('#p-intro').textContent = S.round.intro ? `${S.pack.intro}\n${S.round.intro}` : S.pack.intro;   // 這一回合專用的說明（例如實驗步驟）接在後面
+  log('round_start', { seed: S.round.seed, cards: S.round.cards.map((c) => c.text), ...(S.round.intro ? { intro: S.round.intro } : {}) });
   show('screen-play');
   render();
 }
@@ -9388,7 +9816,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/sort-bins/
 //   { id, title, grade, intro, hint,
 //     bins: [{ id, label, note?, has(value) }],         // has 判斷卡片屬不屬於這個框；所有框兩兩互斥、合起來涵蓋每張卡片
 //     kinds: { 代碼: '中文' },                            // 這個內容會用到的誤解代碼
-//     cards(rng) → [{ text, value }],                    // 一回合的卡片（只用 rng 出題）
+//     cards(rng) → [{ text, value }],                    // 一回合的卡片（只用 rng 出題）；也可以回傳 { intro, cards }：
+//                                                       // intro 是這一回合專用的說明（例如兩個實驗的步驟），畫面接在內容說明後面
 //     diagnose(value, binId, card) → { err, msg },       // 放錯框時是哪一種誤解；msg 帶這張卡的數字
 //     why(value, card) → '放對時的一句說明',
 //     hint2(value, card) → '第二層提示（這張卡的關鍵關係）' }
@@ -9416,6 +9845,13 @@ export function shuffle(arr, rng = Math.random) {
 }
 export const nonzero = (rng, lo, hi) => { for (;;) { const v = randInt(rng, lo, hi); if (v !== 0) return v; } };
 export const num = (n) => (n < 0 ? `−${-n}` : String(n));
+
+// ---------- 發牌 ----------
+// 內容包的 cards(rng) 回傳卡片陣列，或 { intro, cards }（這一回合專用的說明）；統一成 { intro, cards }
+export function dealCards(pack, rng) {
+  const r = pack.cards(rng);
+  return Array.isArray(r) ? { intro: null, cards: r } : { intro: r?.intro || null, cards: Array.isArray(r?.cards) ? r.cards : [] };
+}
 
 // ---------- 類別互斥檢查 ----------
 // 這張卡片被哪些框接受（照 bins 的順序）
@@ -9447,7 +9883,7 @@ export function packProblems(pack, seeds = 200) {
   const filled = new Set();
   const overlaps = new Map();
   for (let s = 1; s <= seeds; s++) {
-    const cards = pack.cards(mulberry32(s));
+    const cards = dealCards(pack, mulberry32(s)).cards;
     for (const p of cardProblems(pack, cards)) {
       const key = `${p.kind}:${p.card}`;
       if (!overlaps.has(key)) overlaps.set(key, p.kind === 'overlap' ? `類別不互斥：「${p.card}」同時屬於 ${p.bins.join('、')}`
@@ -9473,13 +9909,13 @@ export function packProblems(pack, seeds = 200) {
 // ---------- 一回合 ----------
 // 照種子出一回合；卡片不互斥（或不屬於任何框）就丟錯，畫面不開局
 export function makeRound(pack, seed) {
-  const raw = pack.cards(mulberry32(seed));
+  const { intro, cards: raw } = dealCards(pack, mulberry32(seed));
   const bad = cardProblems(pack, raw);
   if (bad.length) {
     const p = bad[0];
     throw new Error(p.kind === 'overlap' ? `類別不互斥：「${p.card}」同時屬於 ${p.bins.join('、')}` : p.kind === 'none' ? `「${p.card}」不屬於任何一個框` : `卡片重複：「${p.card}」`);
   }
-  return { seed: seed >>> 0, cards: raw.map((c, i) => ({ id: `c${i}`, text: c.text, value: c.value, bin: binsOf(pack, c.value)[0] })) };
+  return { seed: seed >>> 0, intro, cards: raw.map((c, i) => ({ id: `c${i}`, text: c.text, value: c.value, bin: binsOf(pack, c.value)[0] })) };
 }
 
 // 把卡片放進某個框：{ ok, err, msg }
@@ -9602,7 +10038,7 @@ h2 { font-size: 22px; margin: 0 0 12px; }
 .card {
   display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 6px 14px;
   border: 2px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink);
-  font: inherit; font-size: 20px; font-weight: 600; box-shadow: 0 2px 0 var(--line); white-space: nowrap;
+  font: inherit; font-size: 20px; font-weight: 600; box-shadow: 0 2px 0 var(--line); max-width: 100%; text-align: center; overflow-wrap: anywhere;
   cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .card.selected { border-color: var(--accent); background: var(--blue-soft); transform: translateY(-3px); box-shadow: 0 4px 0 var(--accent); }
@@ -9622,7 +10058,9 @@ h2 { font-size: 22px; margin: 0 0 12px; }
 .bin.reveal { animation: pulse 1s ease-in-out infinite; outline: 3px solid var(--warn); outline-offset: 2px; }
 @keyframes pulse { 50% { outline-color: transparent; } }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip-in { padding: 2px 10px; border-radius: 10px; background: var(--ok-soft); color: var(--ok); font-weight: 600; font-size: 16px; white-space: nowrap; }
+.chip-in { padding: 2px 10px; border-radius: 10px; background: var(--ok-soft); color: var(--ok); font-weight: 600; font-size: 16px; max-width: 100%; overflow-wrap: anywhere; }
+/* 文字長的卡片（實驗變因、法律案例）在手機寬會換行，不撐出橫向捲動；短的數學卡片照樣一行 */
+#p-intro { white-space: pre-line; }
 
 .feedback { margin-top: 12px; padding: 10px 14px; border-radius: 12px; font-size: 17px; }
 .feedback.ok { background: var(--ok-soft); color: var(--ok); }
@@ -9655,6 +10093,105 @@ h2 { font-size: 22px; margin: 0 0 12px; }
 .card:focus-visible, .bin:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_SORT_BINS_STYLE_CSS_8D5BA54B1E
 
+# math-practice-kit/assets/games/site/games/sort-bins/content/hanzi-type.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/sort-bins/content/hanzi-type.js")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/sort-bins/content/hanzi-type.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_SORT_BINS_CONTENT_HANZI_TYPE_JS_FD225777F8'
+// 國文 造字法則：象形、指事、會意、形聲（題型卡 CHI-C07「判斷造字法則」；本 skill 自行撰寫）。
+// 例字只收國中課本常見、《說文解字》與教育部字典說法一致的字；學界有爭議的字（例如 寸、旦、家、好、亦聲字 婚、娶；
+// 「聞」說文是形聲，但甲骨文像人附耳傾聽，有會意的說法，2026-12-05 盲測指出後拿掉）一律不放。
+// 四個框互斥：一個字只歸一種造字法。判準照題型卡 answer_rule：
+//   象形＝畫出具體物形；指事＝用符號，或在象形字上加符號表示抽象意思；
+//   會意＝合兩個以上的字表示新意思，部件都不表音；形聲＝一個表意的形符加一個表音的聲符。
+import { shuffle } from '../engine.js';
+
+const TYPE = { picto: '象形', ind: '指事', comp: '會意', phono: '形聲' };
+// how：為什麼是這一類（回饋用）；h2：第二層提示（只指出要看哪裡，不說答案）
+const CHARS = [
+  { ch: '日', type: 'picto', how: '畫出太陽的圓形', h2: '古字是一個圓圈中間一點，像什麼東西？' },
+  { ch: '月', type: 'picto', how: '畫出缺了一角的月亮', h2: '古字像天上的哪一樣東西？' },
+  { ch: '山', type: 'picto', how: '畫出三座山峰並列', h2: '三個尖峰像什麼？' },
+  { ch: '目', type: 'picto', how: '畫出眼睛（古字是橫著的眼睛）', h2: '把字橫過來看，像身體的哪個部位？' },
+  { ch: '門', type: 'picto', how: '畫出左右兩扇門板', h2: '左右兩半像不像兩扇門板？' },
+  { ch: '舟', type: 'picto', how: '畫出一條小船', h2: '古字像水上的哪一種交通工具？' },
+  { ch: '魚', type: 'picto', how: '畫出魚的頭、身體和尾巴（下面四點是魚尾，不是「火」）', h2: '下面四點是不是「火」？想想古字的魚尾。' },
+  { ch: '馬', type: 'picto', how: '畫出馬的頭、鬃毛、腿和尾巴', h2: '下面四點是馬身上的哪個部位？' },
+  { ch: '鳥', type: 'picto', how: '畫出鳥的頭、羽毛和爪子', h2: '整個字是一隻動物的樣子，還是幾個字拼起來？' },
+  { ch: '龜', type: 'picto', how: '畫出烏龜的頭、殼、腳和尾巴；筆畫多，但只是一個物形', h2: '筆畫很多，拆得出兩個以上獨立的字嗎？' },
+  { ch: '上', type: 'ind', how: '在一條基準橫線的上方加一個記號，表示「上面」', h2: '長橫線是基準，短的那一畫在它的上面還是下面？' },
+  { ch: '下', type: 'ind', how: '在一條基準橫線的下方加一個記號，表示「下面」', h2: '長橫線是基準，短的那一畫在哪裡？' },
+  { ch: '三', type: 'ind', how: '用三條橫畫這個符號表示數目', h2: '三條橫畫是在畫一樣東西，還是當作記號？' },
+  { ch: '本', type: 'ind', how: '在「木」的下方加一短畫，指出樹根', h2: '「本」比「木」多了哪一畫？那一畫在樹的哪個位置？' },
+  { ch: '末', type: 'ind', how: '在「木」的上方加一短畫，指出樹梢', h2: '「末」比「木」多了哪一畫？那一畫在樹的哪個位置？' },
+  { ch: '刃', type: 'ind', how: '在「刀」的鋒口加一點，指出刀口', h2: '「刃」比「刀」多了一點，那一點是一個字嗎？' },
+  { ch: '朱', type: 'ind', how: '在「木」的中間加一短畫，指出樹心', h2: '「朱」是「木」中間多了一畫，那一畫指的是哪裡？' },
+  { ch: '亦', type: 'ind', how: '在「大」（張開手腳的人）兩腋下加兩點，指出腋下（「亦」是「腋」的本字）', h2: '「大」像一個人，兩旁的點指出人身上的哪裡？' },
+  { ch: '休', type: 'comp', how: '「人」靠在「木」旁，合起來表示休息；兩個部件都不表音', h2: '拆成「亻」和「木」，兩個都表示意思嗎？「休」的讀音像哪一個？' },
+  { ch: '明', type: 'comp', how: '「日」和「月」合起來表示光明；兩個部件都不表音', h2: '拆成「日」和「月」，「明」的讀音像其中哪一個嗎？' },
+  { ch: '林', type: 'comp', how: '兩個「木」合起來表示樹林', h2: '兩棵樹放在一起表示什麼？有沒有部件表音？' },
+  { ch: '森', type: 'comp', how: '三個「木」合起來表示樹木茂密', h2: '三棵樹放在一起表示什麼？有沒有部件表音？' },
+  { ch: '炎', type: 'comp', how: '兩個「火」疊起來表示火光很旺', h2: '兩個「火」合在一起表示什麼？' },
+  { ch: '看', type: 'comp', how: '「手」放在「目」上方遠望，合起來表示看', h2: '上面是手、下面是眼睛，合起來在做什麼動作？' },
+  { ch: '信', type: 'comp', how: '「人」說的「言」要誠實，合起來表示信用', h2: '拆成「亻」和「言」，讀音像其中哪一個嗎？' },
+  { ch: '男', type: 'comp', how: '在「田」裡出「力」的人，合起來表示男子', h2: '拆成「田」和「力」，兩個都表示意思嗎？' },
+  { ch: '鳴', type: 'comp', how: '「鳥」張「口」叫，合起來表示鳥叫', h2: '拆成「口」和「鳥」，「鳴」的讀音像其中哪一個嗎？' },
+  { ch: '伐', type: 'comp', how: '「人」拿著「戈」，合起來表示砍伐、攻打', h2: '拆成「亻」和「戈」，合起來是什麼動作？' },
+  { ch: '取', type: 'comp', how: '「又」（手）拿著「耳」，合起來表示拿取', h2: '拆成「耳」和「又」（手），讀音像其中哪一個嗎？' },
+  { ch: '析', type: 'comp', how: '用「斤」（斧頭）劈「木」，合起來表示分開', h2: '拆成「木」和「斤」（斧頭），合起來是什麼動作？' },
+  { ch: '河', type: 'phono', form: '氵（水）', sound: '可', how: '「氵」表示和水有關，「可」表示讀音', h2: '拆成「氵」和「可」，哪一個和讀音有關？' },
+  { ch: '江', type: 'phono', form: '氵（水）', sound: '工', how: '「氵」表示和水有關，「工」表示讀音', h2: '拆成「氵」和「工」，哪一個和讀音有關？' },
+  { ch: '湖', type: 'phono', form: '氵（水）', sound: '胡', how: '「氵」表示和水有關，「胡」表示讀音', h2: '拆成「氵」和「胡」，哪一個和讀音有關？' },
+  { ch: '松', type: 'phono', form: '木', sound: '公', how: '「木」表示是樹，「公」表示讀音', h2: '拆成「木」和「公」，哪一個和讀音有關？' },
+  { ch: '柏', type: 'phono', form: '木', sound: '白', how: '「木」表示是樹，「白」表示讀音', h2: '拆成「木」和「白」，哪一個和讀音有關？' },
+  { ch: '銅', type: 'phono', form: '金', sound: '同', how: '「金」表示是金屬，「同」表示讀音', h2: '拆成「金」和「同」，哪一個和讀音有關？' },
+  { ch: '晴', type: 'phono', form: '日', sound: '青', how: '「日」表示和天氣有關，「青」表示讀音', h2: '拆成「日」和「青」，哪一個和讀音有關？' },
+  { ch: '姑', type: 'phono', form: '女', sound: '古', how: '「女」表示是女性，「古」表示讀音', h2: '拆成「女」和「古」，哪一個和讀音有關？' },
+  { ch: '問', type: 'phono', form: '口', sound: '門', how: '「口」表示用嘴發問，「門」表示讀音（不是站在門口問）', h2: '「問」和「門」讀音像不像？' },
+  { ch: '抱', type: 'phono', form: '扌（手）', sound: '包', how: '「扌」表示用手，「包」表示讀音', h2: '「抱」和「包」讀音像不像？' },
+  { ch: '眼', type: 'phono', form: '目', sound: '艮', how: '「目」表示和眼睛有關，「艮」表示讀音', h2: '拆成「目」和「艮」，哪一個和讀音有關？' },
+  { ch: '語', type: 'phono', form: '言', sound: '吾', how: '「言」表示和說話有關，「吾」表示讀音', h2: '「語」和「吾」讀音像不像？' },
+];
+const CODE = { phono: 'phono_missed', ind: 'indicative_missed', picto: 'picto_missed', comp: 'compound_missed' };
+const WRONG = {
+  phono: { comp: '會意字的部件都只表意；這個字有一個部件表音，所以是形聲。', picto: '它是由形符和聲符兩部分組成，不是畫一個物形。', ind: '它沒有加指示記號，是形符加聲符。' },
+  ind: { picto: '它不是單純畫出物形，而是在字上加了記號指出位置或意思。', comp: '加上去的是記號，不是另一個字，所以不是合兩個字的會意。', phono: '加上去的記號不表音，也不是聲符。' },
+  picto: { comp: '整個字是一個物形，不是拆成幾個獨立的字合起來。', ind: '它沒有另外加指示記號，整個字就是畫出來的物形。', phono: '它沒有表音的聲符，是畫出來的物形。' },
+  comp: { picto: '它是兩個以上的字組合而成，不是畫單一物形。', ind: '組成它的是完整的字，不是加在字上的記號。', phono: '它的部件都不表音，讀音和部件不同，是會意不是形聲。' },
+};
+
+export default {
+  id: 'hanzi-type', title: '造字法則', grade: '國中國文 文字（題型卡 CHI-C07）',
+  intro: '每張卡片是一個字，放進它的造字法則。四個框不會重疊：每個字只有一種正確的造字法。',
+  hint: '先問：是畫一個東西（象形）、在字上加記號（指事）、兩個字合出新意思（會意），還是一半表意一半表音（形聲）？拆開後念念看部件的讀音。',
+  card: 'CHI-C07',
+  bins: [
+    { id: 'picto', label: '象形', note: '畫出具體物形', has: (v) => v.type === 'picto' },
+    { id: 'ind', label: '指事', note: '用符號或加記號表意', has: (v) => v.type === 'ind' },
+    { id: 'comp', label: '會意', note: '合兩字以上，部件不表音', has: (v) => v.type === 'comp' },
+    { id: 'phono', label: '形聲', note: '形符表意＋聲符表音', has: (v) => v.type === 'phono' },
+  ],
+  kinds: {
+    phono_missed: '形聲字沒看出聲符',
+    indicative_missed: '指事字沒看出指示記號',
+    picto_missed: '象形字誤拆成幾個字',
+    compound_missed: '會意字誤判成單一圖形或形聲',
+  },
+  // 誤解代碼對到題型卡 CHI-C07 的四條誘答（distractors 第 1～4 條）
+  cardRefs: { phono_missed: 'CHI-C07-D1', indicative_missed: 'CHI-C07-D2', picto_missed: 'CHI-C07-D3', compound_missed: 'CHI-C07-D4' },
+  // 一回合 8 張：四種造字法各 2 字
+  cards(rng) {
+    const out = [];
+    for (const type of ['picto', 'ind', 'comp', 'phono']) out.push(...shuffle(CHARS.filter((c) => c.type === type), rng).slice(0, 2));
+    return shuffle(out.map((c) => ({ text: c.ch, value: c })), rng);
+  },
+  diagnose(v, binId) {
+    const lead = v.type === 'phono' ? `「${v.ch}」：「${v.form}」表意、「${v.sound}」表音` : `「${v.ch}」：${v.how}`;
+    return { err: CODE[v.type], msg: `${lead}，是${TYPE[v.type]}字。${WRONG[v.type][binId]}` };
+  },
+  why: (v) => `對！「${v.ch}」：${v.how}，是${TYPE[v.type]}字。`,
+  hint2: (v) => `「${v.ch}」：${v.h2}`,
+};
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_SORT_BINS_CONTENT_HANZI_TYPE_JS_FD225777F8
+
 # math-practice-kit/assets/games/site/games/sort-bins/content/index.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/sort-bins/content/index.js")"
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/sort-bins/content/index.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_SORT_BINS_CONTENT_INDEX_JS_61F43549E8'
@@ -9663,8 +10200,13 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/sort-bins/
 // my-log.html 會載入這支取 kindLabel(代碼, 內容id) 顯示誤解的中文。
 import lineType from './line-type.js';
 import pointPlace from './point-place.js';
+import varRole from './var-role.js';
+import lawType from './law-type.js';
+import hanziType from './hanzi-type.js';
+import verbForm from './verb-form.js';
 
-export const PACKS = [lineType, pointPlace];
+// 數學兩個；其他科四個（每個內容檔的 card、cardRefs 寫它對到哪一張題型卡、哪一條誘答）
+export const PACKS = [lineType, pointPlace, varRole, lawType, hanziType, verbForm];
 export const DEFAULT_PACK = PACKS[0].id;
 export const getPack = (id) => PACKS.find((p) => p.id === id) || null;
 
@@ -9675,6 +10217,84 @@ export function kindLabel(code, packId) {
   return code;
 }
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_SORT_BINS_CONTENT_INDEX_JS_61F43549E8
+
+# math-practice-kit/assets/games/site/games/sort-bins/content/law-type.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/sort-bins/content/law-type.js")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/sort-bins/content/law-type.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_SORT_BINS_CONTENT_LAW_TYPE_JS_24F75EAEE9'
+// 社會（公民）法律責任的類型：民事、刑事、行政（題型卡 SOC-C21「依案例判斷法律責任類型與處理途徑」；本 skill 自行撰寫）。
+// 同一件事常常同時有好幾種責任（例如酒駕撞傷人），所以每張卡都寫出「這一個後果」是什麼、由誰決定，判斷的是這個後果的類型：
+//   民事責任：私人之間的權利義務，後果是賠償、返還、履行契約、違約金（由當事人請求，法院以民事判決）。
+//   刑事責任：觸犯刑法，經檢察官偵查起訴、法院判處刑罰（刑法第 33 條主刑：死刑、無期徒刑、有期徒刑、拘役、罰金）。
+//   行政責任：違反行政法上的義務，由行政機關處罰（行政罰法：罰鍰、沒入、勒令停工停業、吊扣證照等）。
+// 「罰金」是刑罰、「罰鍰」是行政罰，是這張卡最常見的混淆（SOC-C21 誘答第 1 條）。
+import { shuffle } from '../engine.js';
+
+const TYPE = { civil: '民事責任', crim: '刑事責任', admin: '行政責任' };
+const WHO = {
+  civil: '是當事人之間要求賠償、還錢或履行約定',
+  crim: '是觸犯刑法、由檢察官起訴、法院判處刑罰',
+  admin: '是行政機關（警察、衛生局、縣市政府、監理機關…）對違規的處罰',
+};
+// key：卡片上決定類型的那幾個字（第二層提示與回饋都會引用）
+const CASES = [
+  { type: 'civil', text: '不小心打破鄰居的窗戶，鄰居要他賠償修理費。', key: '賠償修理費' },
+  { type: 'civil', text: '借錢到期不還，朋友到法院請求判決他還錢。', key: '請求判決他還錢' },
+  { type: 'civil', text: '網購的商品寄來就是壞的，買家要求賣家退貨退款。', key: '退貨退款' },
+  { type: 'civil', text: '租約到期房客不搬，房東請求法院判決房客遷出。', key: '判決房客遷出' },
+  { type: 'civil', text: '小芳騎腳踏車撞傷路人，法院判她賠償醫藥費。', key: '賠償醫藥費' },
+  { type: 'civil', text: '承包商延誤完工，依合約付給屋主違約金。', key: '違約金' },
+  { type: 'crim', text: '在超商偷竊商品，經檢察官起訴，法院判處拘役。', key: '判處拘役' },
+  { type: 'crim', text: '在網路散布不實傳言毀損他人名譽，法院判處罰金。', key: '判處罰金' },
+  { type: 'crim', text: '酒駕被移送法辦，法院依公共危險罪判處有期徒刑。', key: '判處有期徒刑' },
+  { type: 'crim', text: '幫詐騙集團領取被害人的匯款，被檢察官起訴。', key: '檢察官起訴' },
+  { type: 'crim', text: '持刀恐嚇鄰居，法院依恐嚇罪判處有期徒刑。', key: '恐嚇罪' },
+  { type: 'crim', text: '故意放火燒毀別人的機車，被檢察官偵查起訴。', key: '檢察官偵查起訴' },
+  { type: 'admin', text: '騎機車闖紅燈，被警察開單處以罰鍰。', key: '警察開單處以罰鍰' },
+  { type: 'admin', text: '餐廳廚房衛生檢查不合格，被衛生局處以罰鍰。', key: '衛生局處以罰鍰' },
+  { type: 'admin', text: '在禁菸的公園裡吸菸，被稽查人員開罰鍰。', key: '開罰鍰' },
+  { type: 'admin', text: '建商沒有申請許可就施工，被縣政府勒令停工。', key: '勒令停工' },
+  { type: 'admin', text: '汽車違規停在紅線上，被拖吊並處以罰鍰。', key: '拖吊並處以罰鍰' },
+  { type: 'admin', text: '駕駛人違規記點累計太多，被監理機關吊扣駕照。', key: '吊扣駕照' },
+];
+const PAIR = (a, b) => [a, b].sort().join('+');
+
+export default {
+  id: 'law-type', title: '法律責任的類型', grade: '國中公民 法律（題型卡 SOC-C21）',
+  intro: '每張卡片是一件事和它的後果，依「這個後果」放進它屬於的法律責任。三個框不會重疊：每張卡片只有一個正確的框。',
+  hint: '先看後果是誰決定的：當事人要求賠償或還錢是民事；檢察官起訴、法院判刑是刑事；行政機關開罰鍰、勒令停工、吊扣證照是行政。',
+  card: 'SOC-C21',
+  bins: [
+    { id: 'civil', label: '民事責任', note: '賠償、還錢、履行約定', has: (v) => v.type === 'civil' },
+    { id: 'crim', label: '刑事責任', note: '檢察官起訴、法院判刑（含罰金）', has: (v) => v.type === 'crim' },
+    { id: 'admin', label: '行政責任', note: '行政機關處罰（罰鍰、停工、吊照）', has: (v) => v.type === 'admin' },
+  ],
+  kinds: {
+    admin_criminal_mix: '行政罰和刑罰搞混（罰鍰不是罰金）',
+    civil_criminal_mix: '民事糾紛和刑事犯罪搞混',
+    civil_admin_mix: '民事賠償和行政處罰搞混',
+  },
+  // 誤解代碼對到題型卡：D 是 distractors 第幾條；只寫卡號表示卡片沒有逐條列出
+  cardRefs: { admin_criminal_mix: 'SOC-C21-D1', civil_criminal_mix: 'SOC-C21-D2', civil_admin_mix: 'SOC-C21' },
+  cards(rng) {
+    // 一回合 8 張：三種責任各 2～3 張（哪一種只有 2 張每回合不同）
+    const out = [], counts = shuffle([3, 3, 2], rng);
+    ['civil', 'crim', 'admin'].forEach((type, i) => out.push(...shuffle(CASES.filter((c) => c.type === type), rng).slice(0, counts[i])));
+    return shuffle(out.map((c) => ({ text: c.text, value: { type: c.type, key: c.key } })), rng);
+  },
+  diagnose(v, binId) {
+    const pair = PAIR(v.type, binId);
+    const err = pair === PAIR('admin', 'crim') ? 'admin_criminal_mix' : pair === PAIR('civil', 'crim') ? 'civil_criminal_mix' : 'civil_admin_mix';
+    const extra = err === 'admin_criminal_mix'
+      ? (v.type === 'admin' ? '罰鍰是行政機關的處罰，不是法院判的刑罰。' : '法院判的罰金、拘役、徒刑都是刑罰，不是行政機關開的罰鍰。')
+      : err === 'civil_criminal_mix'
+        ? (v.type === 'civil' ? '這是私人之間的權利義務，由當事人請求，不必檢察官起訴。' : '這是觸犯刑法的犯罪，由檢察官追訴，不只是雙方之間的賠償。')
+        : (v.type === 'civil' ? '這是向對方要求賠償或履行，不是政府機關的處罰。' : '這是政府機關對違規的處罰，不是當事人之間的賠償。');
+    return { err, msg: `「${v.key}」${WHO[v.type]}，屬於${TYPE[v.type]}，不是${TYPE[binId]}。${extra}` };
+  },
+  why: (v) => `對！「${v.key}」${WHO[v.type]}，屬於${TYPE[v.type]}。`,
+  hint2: (v, c) => `${c.text}：看「${v.key}」——這個後果是誰提出或決定的？`,
+};
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_SORT_BINS_CONTENT_LAW_TYPE_JS_24F75EAEE9
 
 # math-practice-kit/assets/games/site/games/sort-bins/content/line-type.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/sort-bins/content/line-type.js")"
@@ -9857,6 +10477,189 @@ export default {
     : `${pt(p)}：${sideText(p)}。`),
 };
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_SORT_BINS_CONTENT_POINT_PLACE_JS_0208FB974C
+
+# math-practice-kit/assets/games/site/games/sort-bins/content/var-role.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/sort-bins/content/var-role.js")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/sort-bins/content/var-role.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_SORT_BINS_CONTENT_VAR_ROLE_JS_FDAA6E49BD'
+// 自然 實驗的操縱、應變、控制變因（題型卡 SCI-C03「實驗設計與變因」；本 skill 自行撰寫）。
+// 一回合抽兩個實驗，各出操縱變因 1 張、應變變因 1 張、控制變因 2 張；兩個實驗的步驟放在這一回合的說明裡。
+// 三個框互斥，依國中自然「探究與實作」的定義：實驗中刻意改成不同的那一個因素是操縱變因；
+// 隨著操縱變因改變、最後記錄或量測的結果是應變變因；各組刻意保持相同的其他條件是控制變因。
+// 每個實驗的說明都寫出「分別改成…」（操縱）、「記錄／量…」（應變）與「同樣／各…」（控制），卡片的正確框只看說明就能判斷。
+import { shuffle } from '../engine.js';
+
+const ROLE = { m: '操縱變因', r: '應變變因', c: '控制變因' };
+// 每個變因：name 卡片上的名稱、clue 說明裡判斷它的那幾個字（第二層提示用）
+const EXPS = [
+  { tag: '糖溶解', text: '小安把同樣大小的方糖分別放進 20℃、40℃、60℃ 的水中，每杯水都是 100 mL、都不攪拌，記錄方糖完全溶解要幾秒。',
+    m: { name: '水溫', clue: '分別放進 20℃、40℃、60℃ 的水' },
+    r: { name: '方糖完全溶解的秒數', clue: '記錄方糖完全溶解要幾秒' },
+    c: [{ name: '每杯的水量', clue: '每杯水都是 100 mL' }, { name: '方糖大小', clue: '同樣大小的方糖' }, { name: '是否攪拌', clue: '都不攪拌' }] },
+  { tag: '豆苗照光', text: '三盆同品種的綠豆苗放在同一個房間，每天各澆 50 mL 的水，分別每天照光 2、6、10 小時，一週後量每盆豆苗長高幾公分。',
+    m: { name: '每天照光的時數', clue: '分別每天照光 2、6、10 小時' },
+    r: { name: '豆苗長高的公分數', clue: '一週後量每盆豆苗長高幾公分' },
+    c: [{ name: '每天澆水量', clue: '每天各澆 50 mL 的水' }, { name: '豆苗品種', clue: '同品種的綠豆苗' }, { name: '房間溫度', clue: '放在同一個房間' }] },
+  { tag: '單擺', text: '小凱用同一顆鐵球做單擺，每次都從同樣的角度放手，把擺線長度分別調成 20、40、60 公分，記錄來回擺動 10 次所需的時間。',
+    m: { name: '擺線長度', clue: '擺線長度分別調成 20、40、60 公分' },
+    r: { name: '擺動 10 次的時間', clue: '記錄來回擺動 10 次所需的時間' },
+    c: [{ name: '擺錘的質量', clue: '用同一顆鐵球' }, { name: '放手的角度', clue: '每次都從同樣的角度放手' }] },
+  { tag: '種子發芽', text: '四個盤子各放 20 顆同品種的綠豆種子，每天澆一樣多的水，分別放在 5℃、15℃、25℃、35℃ 的環境，五天後數每盤有幾顆發芽。',
+    m: { name: '環境溫度', clue: '分別放在 5℃、15℃、25℃、35℃ 的環境' },
+    r: { name: '發芽的種子數', clue: '五天後數每盤有幾顆發芽' },
+    c: [{ name: '每盤的種子數', clue: '各放 20 顆' }, { name: '種子品種', clue: '同品種的綠豆種子' }, { name: '每天的澆水量', clue: '每天澆一樣多的水' }] },
+  { tag: '斜面小車', text: '小芸讓同一台玩具車每次都從斜面上同樣的高度放開，斜面的傾斜角度不變，只把斜面分別鋪上木板、毛巾、砂紙，量小車滑到地面後再滑行的距離。',
+    m: { name: '斜面鋪的材質', clue: '把斜面分別鋪上木板、毛巾、砂紙' },
+    r: { name: '小車在地面滑行的距離', clue: '量小車滑到地面後再滑行的距離' },
+    c: [{ name: '放開的高度', clue: '每次都從斜面上同樣的高度放開' }, { name: '玩具車', clue: '同一台玩具車' }, { name: '斜面的傾斜角度', clue: '斜面的傾斜角度不變' }] },
+  { tag: '水蒸發', text: '三個相同的盤子各倒入 50 mL 的水，放在同一個房間，分別用電風扇吹強風、吹弱風、不吹風，記錄盤中的水完全蒸發要幾小時。',
+    m: { name: '風的強弱', clue: '分別用電風扇吹強風、吹弱風、不吹風' },
+    r: { name: '水完全蒸發的時間', clue: '記錄盤中的水完全蒸發要幾小時' },
+    c: [{ name: '盤中的水量', clue: '各倒入 50 mL 的水' }, { name: '盤子的大小', clue: '三個相同的盤子' }, { name: '房間的溫度', clue: '放在同一個房間' }] },
+  { tag: '電磁鐵', text: '小哲用同一根鐵釘和同一顆電池做電磁鐵，在鐵釘上分別纏繞 10、20、30 圈漆包線，數每次能吸起幾根同樣的迴紋針。',
+    m: { name: '線圈的圈數', clue: '分別纏繞 10、20、30 圈漆包線' },
+    r: { name: '吸起的迴紋針數', clue: '數每次能吸起幾根' },
+    c: [{ name: '使用的電池', clue: '同一顆電池' }, { name: '鐵釘', clue: '同一根鐵釘' }, { name: '迴紋針的種類', clue: '同樣的迴紋針' }] },
+  { tag: '燭火', text: '小晴點燃三根同樣的蠟燭，點燃 1 分鐘後分別用 250 mL、500 mL、1000 mL 的玻璃杯倒蓋住，記錄燭火熄滅要幾秒。',
+    m: { name: '玻璃杯的容積', clue: '分別用 250 mL、500 mL、1000 mL 的玻璃杯' },
+    r: { name: '燭火熄滅的秒數', clue: '記錄燭火熄滅要幾秒' },
+    c: [{ name: '蠟燭的種類', clue: '三根同樣的蠟燭' }, { name: '蓋杯前燃燒的時間', clue: '點燃 1 分鐘後' }] },
+];
+
+const card = (e, role, v) => ({ text: `【${e.tag}】${v.name}`, value: { tag: e.tag, role, name: v.name, clue: v.clue, m: e.m.name, r: e.r.name } });
+
+export default {
+  id: 'var-role', title: '實驗的變因', grade: '國中自然 探究（題型卡 SCI-C03）',
+  intro: '先讀下面兩個實驗，再把每張卡片放進它在那個實驗裡的角色。三個框不會重疊：每張卡片只有一個正確的框。',
+  hint: '先找實驗裡「分別」改成不同的那一個（操縱變因），再找最後「記錄、量、數」的結果（應變變因）；各組都一樣的條件是控制變因。',
+  card: 'SCI-C03',
+  bins: [
+    { id: 'm', label: '操縱變因', note: '刻意改成不同的那一個因素', has: (v) => v.role === 'm' },
+    { id: 'r', label: '應變變因', note: '跟著改變、要記錄或量的結果', has: (v) => v.role === 'r' },
+    { id: 'c', label: '控制變因', note: '各組保持相同的條件', has: (v) => v.role === 'c' },
+  ],
+  kinds: {
+    manip_resp_swap: '操縱變因和應變變因搞反',
+    control_as_manip: '把保持相同的條件當成刻意改變的因素',
+    manip_as_control: '沒看出哪一個因素被刻意改變',
+    result_control_mix: '要量的結果和保持相同的條件搞混',
+  },
+  // 誤解代碼對到題型卡：D 是 distractors 第幾條，E 是 common_errors 第幾條；只寫卡號表示卡片沒有逐條列出
+  cardRefs: { manip_resp_swap: 'SCI-C03-E2', control_as_manip: 'SCI-C03-D1', manip_as_control: 'SCI-C03', result_control_mix: 'SCI-C03-D3' },
+  cards(rng) {
+    const pickTwo = shuffle(EXPS, rng).slice(0, 2);
+    const out = [];
+    for (const e of pickTwo) {
+      out.push(card(e, 'm', e.m), card(e, 'r', e.r));
+      for (const v of shuffle(e.c, rng).slice(0, 2)) out.push(card(e, 'c', v));
+    }
+    return { intro: pickTwo.map((e) => `【${e.tag}】${e.text}`).join('\n'), cards: shuffle(out, rng) };
+  },
+  diagnose(v, binId, c) {
+    const t = c.text;
+    if ((v.role === 'm' && binId === 'r') || (v.role === 'r' && binId === 'm')) {
+      return { err: 'manip_resp_swap', msg: v.role === 'm'
+        ? `${t} 是實驗刻意改成不同的（${v.clue}），是操縱變因；跟著改變、最後量出來的是「${v.r}」。`
+        : `${t} 是最後記錄、量出來的結果（${v.clue}），是應變變因；刻意改成不同的是「${v.m}」。` };
+    }
+    if (v.role === 'c' && binId === 'm') return { err: 'control_as_manip', msg: `${t} 在每一組都一樣（${v.clue}），是控制變因；這個實驗只刻意改變「${v.m}」，其他條件都要保持相同才比得出差別。` };
+    if (v.role === 'm' && binId === 'c') return { err: 'manip_as_control', msg: `${t} 各組並不一樣（${v.clue}），它就是這個實驗刻意改變的因素，是操縱變因。` };
+    return { err: 'result_control_mix', msg: v.role === 'c'
+      ? `${t} 是實驗前就設定好、各組相同的條件（${v.clue}），是控制變因；要記錄的結果是「${v.r}」。`
+      : `${t} 是實驗最後才記錄的結果（${v.clue}），各組會不一樣，是應變變因，不是保持相同的條件。` };
+  },
+  why: (v, c) => `對！${c.text}：說明寫「${v.clue}」，是${ROLE[v.role]}。`,
+  hint2: (v, c) => `${c.text}：回頭看【${v.tag}】的說明，找「${v.clue}」這幾個字。`,
+};
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_SORT_BINS_CONTENT_VAR_ROLE_JS_FDAA6E49BD
+
+# math-practice-kit/assets/games/site/games/sort-bins/content/verb-form.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/sort-bins/content/verb-form.js")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/sort-bins/content/verb-form.js" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_SORT_BINS_CONTENT_VERB_FORM_JS_CBF0795F62'
+// 英語 動詞後面接什麼形式（題型卡 ENG-C05「動詞後接的形式」；本 skill 自行撰寫）。
+// 四個框互斥：只收國中課本的固定接法，而且只有一種接法的動詞。
+//   接 V-ing：enjoy、finish、keep、mind、practice、avoid、quit、consider
+//   接 to V：want、decide、hope、plan、agree、refuse、promise、learn、expect
+//   使役（受詞＋原形）：let、make
+//   感官（受詞＋原形或 V-ing）：see、hear、watch、notice
+// 兩種都可以或意思會變的動詞（like、love、start、begin、stop、remember、forget、try、help）、
+// 有其他常見用法容易誤會的（have 使役 vs have to、feel like V-ing）一律不放，照 ENG-C05 的 quality_checks「前面的動詞只有一種正確接法」。
+import { shuffle } from '../engine.js';
+
+const BIN = { ing: '接 V-ing', to: '接 to V', bare: '使役：受詞＋原形', sense: '感官：受詞＋原形或 V-ing' };
+// ex：正確的例句；frame：同一句挖空（第二層提示用，只給語境、不給形式）
+const VERBS = [
+  { v: 'enjoy', bin: 'ing', ex: 'We enjoy singing together after school.', frame: 'We enjoy ＿ (sing) together after school.' },
+  { v: 'finish', bin: 'ing', ex: 'Did you finish doing your homework?', frame: 'Did you finish ＿ (do) your homework?' },
+  { v: 'keep', bin: 'ing', ex: 'The baby kept crying all night.', frame: 'The baby kept ＿ (cry) all night.' },
+  { v: 'mind', bin: 'ing', ex: 'Would you mind opening the window?', frame: 'Would you mind ＿ (open) the window?' },
+  { v: 'practice', bin: 'ing', ex: 'She practices playing the piano every day.', frame: 'She practices ＿ (play) the piano every day.' },
+  { v: 'avoid', bin: 'ing', ex: 'You should avoid eating too much sugar.', frame: 'You should avoid ＿ (eat) too much sugar.' },
+  { v: 'quit', bin: 'ing', ex: 'My dad quit smoking last year.', frame: 'My dad quit ＿ (smoke) last year.' },
+  { v: 'consider', bin: 'ing', ex: 'They are considering moving to Tainan.', frame: 'They are considering ＿ (move) to Tainan.' },
+  { v: 'want', bin: 'to', ex: 'I want to visit Japan someday.', frame: 'I want ＿ (visit) Japan someday.' },
+  { v: 'decide', bin: 'to', ex: 'Tom decided to join the basketball team.', frame: 'Tom decided ＿ (join) the basketball team.' },
+  { v: 'hope', bin: 'to', ex: 'We hope to see you again soon.', frame: 'We hope ＿ (see) you again soon.' },
+  { v: 'plan', bin: 'to', ex: 'They plan to go camping this weekend.', frame: 'They plan ＿ (go) camping this weekend.' },
+  { v: 'agree', bin: 'to', ex: 'Mom agreed to buy me a new bike.', frame: 'Mom agreed ＿ (buy) me a new bike.' },
+  { v: 'refuse', bin: 'to', ex: 'He refused to answer the question.', frame: 'He refused ＿ (answer) the question.' },
+  { v: 'promise', bin: 'to', ex: 'Amy promised to call me tonight.', frame: 'Amy promised ＿ (call) me tonight.' },
+  { v: 'learn', bin: 'to', ex: 'My little brother is learning to swim.', frame: 'My little brother is learning ＿ (swim).' },
+  { v: 'expect', bin: 'to', ex: 'We expect to arrive at noon.', frame: 'We expect ＿ (arrive) at noon.' },
+  { v: 'let', bin: 'bare', ex: 'Mom lets me play games on Sundays.', frame: 'Mom lets me ＿ (play) games on Sundays.' },
+  { v: 'make', bin: 'bare', ex: 'The sad movie made her cry.', frame: 'The sad movie made her ＿ (cry).' },
+  { v: 'see', bin: 'sense', ex: 'I saw a cat jump (或 jumping) over the wall.', frame: 'I saw a cat ＿ (jump) over the wall.' },
+  { v: 'hear', bin: 'sense', ex: 'We heard the baby cry (或 crying).', frame: 'We heard the baby ＿ (cry).' },
+  { v: 'watch', bin: 'sense', ex: 'They watched the kids play (或 playing) in the park.', frame: 'They watched the kids ＿ (play) in the park.' },
+  { v: 'notice', bin: 'sense', ex: 'Did you notice him leave (或 leaving) the room?', frame: 'Did you notice him ＿ (leave) the room?' },
+];
+const OBJ = (b) => b === 'bare' || b === 'sense';
+
+export default {
+  id: 'verb-form', title: '動詞後面接什麼', grade: '國中英語 文法（題型卡 ENG-C05）',
+  intro: '每張卡片是一個動詞，放進它後面要接的形式。四個框不會重疊：卡片上的動詞都只有一種正確接法。',
+  hint: '先問：這個動詞後面要不要先接一個人（受詞）？要的話分使役（叫某人做）和感官（看到、聽到某人做）；不用的話分接 V-ing 還是 to V。',
+  card: 'ENG-C05',
+  bins: [
+    { id: 'ing', label: BIN.ing, note: '後面直接接動名詞', has: (v) => v.bin === 'ing' },
+    { id: 'to', label: BIN.to, note: '後面直接接不定詞', has: (v) => v.bin === 'to' },
+    { id: 'bare', label: BIN.bare, note: '叫、讓某人做', has: (v) => v.bin === 'bare' },
+    { id: 'sense', label: BIN.sense, note: '看到、聽到某人做', has: (v) => v.bin === 'sense' },
+  ],
+  kinds: {
+    ing_as_to: '只接 V-ing 的動詞配了 to V',
+    to_as_ing: '只接 to V 的動詞配了 V-ing',
+    bare_infinitive: '照中文直接接原形動詞',
+    sense_causative_mix: '使役動詞和感官動詞搞混',
+    object_pattern_missed: '使役、感官動詞後面沒先接受詞',
+  },
+  // 誤解代碼對到題型卡：D 是 distractors 第幾條；只寫卡號表示卡片沒有逐條列出
+  cardRefs: { ing_as_to: 'ENG-C05-D2', to_as_ing: 'ENG-C05', bare_infinitive: 'ENG-C05-D1', sense_causative_mix: 'ENG-C05', object_pattern_missed: 'ENG-C05' },
+  // 一回合 8 張：接 V-ing 與接 to V 合計 5 張（3＋2 或 2＋3）、使役 1 張、感官 2 張
+  cards(rng) {
+    const [a, b] = shuffle([3, 2], rng);
+    const take = (bin, n) => shuffle(VERBS.filter((x) => x.bin === bin), rng).slice(0, n);
+    const out = [...take('ing', a), ...take('to', b), ...take('bare', 1), ...take('sense', 2)];
+    return shuffle(out.map((x) => ({ text: x.v, value: x })), rng);
+  },
+  diagnose(v, binId) {
+    let err;
+    if (OBJ(v.bin) && OBJ(binId)) err = 'sense_causative_mix';
+    else if (OBJ(v.bin)) err = 'object_pattern_missed';
+    else if (OBJ(binId)) err = 'bare_infinitive';
+    else err = v.bin === 'ing' ? 'ing_as_to' : 'to_as_ing';
+    const why = {
+      sense_causative_mix: v.bin === 'bare' ? `${v.v} 是使役動詞（叫、讓某人做），受詞後面只接原形。` : `${v.v} 是感官動詞（看到、聽到某人做），受詞後面接原形或 V-ing 都可以。`,
+      object_pattern_missed: `${v.v} 後面要先接受詞（人），再接${v.bin === 'bare' ? '原形動詞' : '原形或 V-ing'}，不是直接接 V-ing 或 to V。`,
+      bare_infinitive: `${v.v} 後面不是「受詞＋原形」，要直接接 ${v.bin === 'ing' ? 'V-ing' : 'to V'}。`,
+      ing_as_to: `${v.v} 只能接 V-ing，不能接 to V。`,
+      to_as_ing: `${v.v} 只能接 to V，不能接 V-ing。`,
+    }[err];
+    return { err, msg: `${why}例：${v.ex}` };
+  },
+  why: (v) => `對！${v.v} ${{ ing: '後面直接接 V-ing', to: '後面直接接 to V', bare: '是使役動詞，受詞後面接原形', sense: '是感官動詞，受詞後面接原形或 V-ing' }[v.bin]}。例：${v.ex}`,
+  hint2: (v) => `${v.v}：這一句空格要填什麼形式？「${v.frame}」`,
+};
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_SITE_GAMES_SORT_BINS_CONTENT_VERB_FORM_JS_CBF0795F62
 
 # math-practice-kit/assets/games/site/games/step-board/app.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/site/games/step-board/app.js")"
@@ -13597,7 +14400,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/games/tests/fluency-drill/e
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  GAME_ID, ROUND, mulberry32, parseAnswer, judge, makeItem, roundSummary, nextLevel, itemScore, ratInput, median, KINDS,
+  GAME_ID, ROUND, mulberry32, parseAnswer, judge, makeItem, roundSummary, nextLevel, itemScore, ratInput, median, KINDS, decText, inputText,
 } from '../../site/games/fluency-drill/engine.js';
 import { PACKS, getPack, kindLabel } from '../../site/games/fluency-drill/content/index.js';
 import { renderMath } from '../../site/games/fluency-drill/render-math.js';
@@ -13630,6 +14433,19 @@ const SOLVE = {
   'fm-diffsq': ({ B, b }) => Q((B + b) * (B - b)),
   'fm-coef': (p) => (p.form === 'sq' ? Q(2 * p.s * p.a) : Q(-(p.a ** 2))),
   'fm-pxq': ({ p, q }) => Q(2 * p * q),
+  // 自然公式計算（SCI-C07）：照公式從 params 重算
+  'sci-density': (p) => ({ dv: () => qd(p.M, Q(p.V)), kg: () => qd(qm(p.kg, Q(1000)), Q(p.V)), liter: () => qd(p.M, qm(p.L, Q(1000))), mass: () => qm(p.d, Q(p.V)) }[p.form]()),
+  'sci-conc': (p) => (p.form === 'pct' ? qm(Q(p.s, p.s + p.w), Q(100)) : Q(p.T * p.c, 100)),
+  'sci-power': (p) => ({ kwh: () => qm(Q(p.P, 1000), Q(p.mins, 60)), days: () => qm(qm(Q(p.P, 1000), p.h), Q(p.n)), cost: () => qm(qm(Q(p.P, 1000), Q(p.t)), p.price) }[p.form]()),
+  'sci-heat': (p) => ({ water: () => qm(qm(Q(p.m), p.sh), Q(p.T2 - p.T1)), metal: () => qm(qm(Q(p.m), p.sh), Q(p.T2 - p.T1)), kg: () => qm(qm(p.kg, Q(1000)), Q(p.dT)), rise: () => Q(p.H, p.m) }[p.form]()),
+  'sci-speed': (p) => (p.form === 'minutes' ? qd(Q(p.d1 + p.d2), Q(p.m1 + p.m2, 60)) : Q(p.d1 + p.d2, p.t1 + p.t2)),
+  // 時差與匯率（SOC-C22）：時差一律先換成 UTC 再換回當地（和內容檔的「經度差 ÷ 15」是不同算法）
+  'soc-tz-diff': ({ lonA, lonB }) => Q(Math.abs(lonA / 15 - lonB / 15)),
+  'soc-tz-time': ({ lonA, lonB, h }) => Q((((h - lonA / 15 + lonB / 15) % 24) + 24) % 24),
+  'soc-tz-day': (p) => { const t = p.form === 'day' ? p.d * 24 + p.h - p.lonA / 15 + p.lonB / 15 : p.h - p.lonA / 15 + p.lonB / 15;
+    return p.form === 'day' ? Q(Math.floor(t / 24)) : Q(((t % 24) + 24) % 24); },
+  'soc-fx': (p) => (p.form === 'toNTD' ? qm(Q(p.k), p.r) : qd(p.ntd, p.r)),
+  'soc-fx-change': (p) => (p.form === 'travel' ? qs(Q(p.n, p.r2), Q(p.n, p.r1)) : qs(Q(p.P * p.r2), Q(p.P * p.r1))),
 };
 
 test('引擎：解析輸入', () => {
@@ -13640,6 +14456,24 @@ test('引擎：解析輸入', () => {
   assert.equal(parseAnswer('0').n, 0);
   assert.equal(parseAnswer('0/5').simplest, false);
   for (const bad of ['', '-', '3/', '/4', '3/0', '1.5', 'x', '3//4', '--3']) assert.equal(parseAnswer(bad), null, bad);
+});
+
+test('引擎：小數內容（decimal）可以打小數，除不盡的誘答照四捨五入認得', () => {
+  assert.deepEqual(parseAnswer('2.70', { decimal: true }), { n: 27, d: 10, simplest: true, places: 2 });
+  assert.deepEqual(parseAnswer('-0.75', { decimal: true }), { n: -3, d: 4, simplest: true, places: 2 });
+  for (const bad of ['.5', '1.', '1.23456', '1.2.3', '1/2.5']) assert.equal(parseAnswer(bad, { decimal: true }), null, bad);
+  assert.equal(decText({ n: 27, d: 10 }), '2.7');
+  assert.equal(decText({ n: 5, d: 3 }), '1.67');
+  assert.equal(decText({ n: -3, d: 8 }), '-0.375');
+  assert.equal(inputText({ n: -7, d: 3 }), '-7/3');
+  assert.equal(inputText({ n: 3, d: 8 }, true), '0.375');
+  const item = { answer: { n: 15, d: 1 }, traps: [{ value: { n: 300, d: 17 }, err: 'solvent_as_solution', why: 'w' }], decimal: true };
+  assert.equal(judge(item, '15').ok, true);
+  assert.equal(judge(item, '15.0').ok, true);
+  assert.equal(judge(item, '17.65').err, 'solvent_as_solution');
+  assert.equal(judge(item, '17.6').err, 'solvent_as_solution');
+  assert.equal(judge(item, '17.7').err, 'other');
+  assert.equal(judge({ ...item, decimal: false }, '17.65').invalid, true, '數學內容照舊不收小數');
 });
 
 test('引擎：判斷、最簡、誘答', () => {
@@ -13675,7 +14509,7 @@ test('引擎：計分、中位數與升降級', () => {
 });
 
 test('內容清單與中文標籤', () => {
-  assert.deepEqual(PACKS.map((p) => p.id), ['integer', 'fraction', 'equation', 'formula']);
+  assert.deepEqual(PACKS.map((p) => p.id), ['integer', 'fraction', 'equation', 'formula', 'science-calc', 'social-calc']);
   assert.equal(getPack('nope'), null);
   assert.equal(kindLabel('not_simplest'), KINDS.not_simplest);
   for (const p of PACKS) {
@@ -13690,6 +14524,8 @@ test('內容清單與中文標籤', () => {
 for (const pack of PACKS) {
   test(`${pack.id}：每級 ${N} 個固定種子，答案獨立重算、誘答不等於答案、每個誤解代碼都出現`, () => {
     const seen = new Set();
+    const dec = !!pack.decimal;
+    const typed = (r) => inputText(r, dec);   // 用數字鍵打得出來的寫法（小數內容是小數）
     pack.levels.forEach((lv, li) => {
       const prompts = new Set();
       for (let seed = 1; seed <= N; seed++) {
@@ -13702,14 +14538,18 @@ for (const pack of PACKS) {
         const want = SOLVE[lv.id](it.params);
         assert.ok(same(it.answer, want), `${lv.id} seed ${seed}：答案 ${JSON.stringify(it.answer)}，獨立重算 ${JSON.stringify(want)}（${it.prompt}）`);
         assert.ok(Math.abs(it.answer.n) <= 20000 && it.answer.d <= 400, `${lv.id} seed ${seed} 數字太大`);
-        assert.equal(judge(it, ratInput(it.answer)).ok, true, `${lv.id} seed ${seed} 正解輸入不被接受`);
+        assert.equal(judge(it, typed(it.answer)).ok, true, `${lv.id} seed ${seed} 正解輸入 ${typed(it.answer)} 不被接受`);
+        if (dec) {
+          const back = parseAnswer(decText(it.answer), { decimal: true });
+          assert.ok(back && same(back, it.answer), `${lv.id} seed ${seed}：答案 ${decText(it.answer)} 不是有限小數（${it.prompt}）`);
+        }
         if (it.answer.d > 1) assert.equal(judge(it, ratInput({ n: it.answer.n * 2, d: it.answer.d * 2 })).err, 'not_simplest');
         for (const t of it.traps) {
           assert.ok(!same(t.value, it.answer), `${lv.id} seed ${seed} 誘答等於答案`);
           assert.ok(pack.kinds[t.err], `代碼 ${t.err} 沒有登記在 ${pack.id}.kinds`);
           assert.ok(t.why && t.why.length > 4, '誘答要有一句說明');
-          const r = judge(it, ratInput(t.value));
-          if (r.err !== 'not_simplest') assert.equal(r.err, t.err, `${lv.id} seed ${seed} 輸入誘答 ${ratInput(t.value)} 應回報 ${t.err}`);
+          const r = judge(it, typed(t.value));
+          if (r.err !== 'not_simplest') assert.equal(r.err, t.err, `${lv.id} seed ${seed} 輸入誘答 ${typed(t.value)} 應回報 ${t.err}（${it.prompt}）`);
           seen.add(t.err);
         }
         assert.equal(new Set(it.traps.map((t) => `${t.value.n}/${t.value.d}`)).size, it.traps.length, '誘答的值重複');
@@ -13720,6 +14560,16 @@ for (const pack of PACKS) {
     for (const k of Object.keys(pack.kinds)) assert.ok(seen.has(k), `${pack.id} 的代碼 ${k} 從未出現`);
   });
 }
+
+test('自然、社會內容：誤解代碼對到題型卡（cardRefs），數字鍵是小數點', () => {
+  for (const id of ['science-calc', 'social-calc']) {
+    const P = getPack(id);
+    assert.equal(P.decimal, true);
+    assert.match(P.card, /^(SCI|SOC)-C\d{2}$/);
+    assert.deepEqual(Object.keys(P.cardRefs).sort(), Object.keys(P.kinds).sort());
+    for (const [k, ref] of Object.entries(P.cardRefs)) assert.ok(ref === P.card || new RegExp(`^${P.card}-[DE]\\d$`).test(ref), `${id} ${k} → ${ref}`);
+  }
+});
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_FLUENCY_DRILL_ENGINE_TEST_MJS_49C907B7F2
 
 # math-practice-kit/assets/games/tests/mylog/mylog.test.mjs
@@ -14319,11 +15169,47 @@ const pointBin = (text) => {
   const [x, y] = text.replace(/−/g, '-').replace(/[()\s]/g, '').split(',').map(Number);
   return x === 0 || y === 0 ? 'axis' : x > 0 ? (y > 0 ? 'q1' : 'q4') : y > 0 ? 'q2' : 'q3';
 };
-const independent = { 'line-type': (c) => lineBin(parseEq(c.text)), 'point-place': (c) => pointBin(c.text) };
+// ---------- 其他科：自己整理的答案表（不 import 內容包的資料），用卡片文字對照 ----------
+// 自然 SCI-C03：每個實驗的每個變因是哪一種（m 操縱、r 應變、c 控制），照實驗說明逐一判斷
+const VAR_ROLE = {
+  糖溶解: { 水溫: 'm', 方糖完全溶解的秒數: 'r', 每杯的水量: 'c', 方糖大小: 'c', 是否攪拌: 'c' },
+  豆苗照光: { 每天照光的時數: 'm', 豆苗長高的公分數: 'r', 每天澆水量: 'c', 豆苗品種: 'c', 房間溫度: 'c' },
+  單擺: { 擺線長度: 'm', '擺動 10 次的時間': 'r', 擺錘的質量: 'c', 放手的角度: 'c' },
+  種子發芽: { 環境溫度: 'm', 發芽的種子數: 'r', 每盤的種子數: 'c', 種子品種: 'c', 每天的澆水量: 'c' },
+  斜面小車: { 斜面鋪的材質: 'm', 小車在地面滑行的距離: 'r', 放開的高度: 'c', 玩具車: 'c', 斜面的傾斜角度: 'c' },
+  水蒸發: { 風的強弱: 'm', 水完全蒸發的時間: 'r', 盤中的水量: 'c', 盤子的大小: 'c', 房間的溫度: 'c' },
+  電磁鐵: { 線圈的圈數: 'm', 吸起的迴紋針數: 'r', 使用的電池: 'c', 鐵釘: 'c', 迴紋針的種類: 'c' },
+  燭火: { 玻璃杯的容積: 'm', 燭火熄滅的秒數: 'r', 蠟燭的種類: 'c', 蓋杯前燃燒的時間: 'c' },
+};
+const varRoleBin = (c) => { const m = c.text.match(/^【(.+?)】(.+)$/); return m ? VAR_ROLE[m[1]]?.[m[2]] : undefined; };
+// 社會 SOC-C21：依卡片寫的後果判斷（行政機關處罰／法院判刑或檢察官追訴／當事人請求賠償），三組關鍵字要剛好一組命中
+const LAW_RULES = { admin: /罰鍰|勒令|吊扣/, crim: /判處|起訴|罰金|拘役|有期徒刑/, civil: /賠償|還錢|退款|遷出|違約金/ };
+const lawBin = (c) => { const hit = Object.keys(LAW_RULES).filter((k) => LAW_RULES[k].test(c.text)); return hit.length === 1 ? hit[0] : `ambiguous:${hit.join('+')}`; };
+// 國文 CHI-C07：課本與《說文》一致的歸類
+const HANZI = { picto: '日月山目門舟魚馬鳥龜', ind: '上下三本末刃朱亦', comp: '休明林森炎看信男鳴伐取析', phono: '河江湖松柏銅晴姑問抱眼語' };
+const hanziBin = (c) => Object.keys(HANZI).find((k) => HANZI[k].includes(c.text));
+// 英語 ENG-C05：國中課本的固定接法（只收一種接法的動詞）
+const VERB = {
+  ing: ['enjoy', 'finish', 'keep', 'mind', 'practice', 'avoid', 'quit', 'consider'],
+  to: ['want', 'decide', 'hope', 'plan', 'agree', 'refuse', 'promise', 'learn', 'expect'],
+  bare: ['let', 'make'],
+  sense: ['see', 'hear', 'watch', 'notice'],
+};
+const verbBin = (c) => Object.keys(VERB).find((k) => VERB[k].includes(c.text));
+const independent = {
+  'line-type': (c) => lineBin(parseEq(c.text)), 'point-place': (c) => pointBin(c.text),
+  'var-role': varRoleBin, 'law-type': lawBin, 'hanzi-type': hanziBin, 'verb-form': verbBin,
+};
+// 答案表的每一項都要在回合裡出現過（內容包和答案表的字不一致時會被抓到）
+const TABLE_ITEMS = {
+  'var-role': Object.entries(VAR_ROLE).flatMap(([t, vs]) => Object.keys(vs).map((n) => `【${t}】${n}`)),
+  'hanzi-type': [...Object.values(HANZI).join('')],
+  'verb-form': Object.values(VERB).flat(),
+};
 
 test('game id 與內容清單', () => {
   assert.match(GAME_ID, /^[a-z0-9-]{2,40}$/);
-  assert.deepEqual(PACKS.map((p) => p.id), ['line-type', 'point-place']);
+  assert.deepEqual(PACKS.map((p) => p.id), ['line-type', 'point-place', 'var-role', 'law-type', 'hanzi-type', 'verb-form']);
   assert.equal(DEFAULT_PACK, 'line-type');
   assert.equal(getPack('nope'), null);
   assert.equal(kindLabel('hv_swap', 'line-type'), '水平線和鉛垂線搞反');
@@ -14353,7 +15239,8 @@ for (const pack of PACKS) {
           const w = judge(pack, c, b.id);
           assert.equal(w.ok, false);
           assert.ok(pack.kinds[w.err], `「${c.text}」放進 ${b.id} 的代碼 ${w.err} 沒有登記`);
-          assert.ok(w.msg.includes(c.text) || w.msg.includes('代入'), `說明沒有帶這張卡：${w.msg}`);
+          // 說明要帶這張卡：卡片文字、代入算式，或（案例卡）決定類型的那幾個字 value.key
+          assert.ok(w.msg.includes(c.text) || w.msg.includes('代入') || (c.value?.key && w.msg.includes(c.value.key)), `說明沒有帶這張卡：${w.msg}`);
           seen.add(w.err);
         }
       }
@@ -14369,7 +15256,7 @@ for (const pack of PACKS) {
       assert.equal(hs.length, 3);
       assert.equal(new Set(hs).size, 3);
       assert.ok(hs.every((h) => typeof h === 'string' && h.length >= 8));
-      assert.ok(hs[1].includes(c.text), '第二層要帶這張卡');
+      assert.ok(hs[1].includes(c.text) || hs[1].includes(`「${c.text}」`), '第二層要帶這張卡');
       assert.ok(hs[2].includes(pack.bins.find((b) => b.id === c.bin).label), '第三層要說出正確的框');
     }
   });
@@ -14404,6 +15291,43 @@ test('計分：每張 10 分，錯一次扣 3、提示一層扣 2，最低 4 分
   assert.equal(cardScore({}), 10);
   assert.equal(cardScore({ errors: 1, hints: 1 }), 5);
   assert.equal(cardScore({ errors: 5 }), 4);
+});
+
+test('其他科內容包：誤解代碼都對到題型卡（cardRefs），答案表每一項都出現過', () => {
+  for (const id of ['var-role', 'law-type', 'hanzi-type', 'verb-form']) {
+    const P = getPack(id);
+    assert.match(P.card, /^(SCI|SOC|CHI|ENG)-C\d{2}$/, `${id} 沒有寫題型卡號 card`);
+    for (const k of Object.keys(P.kinds)) {
+      const ref = P.cardRefs?.[k];
+      assert.ok(ref && (ref === P.card || new RegExp(`^${P.card}-[DE]\\d$`).test(ref)), `${id} 的代碼 ${k} 沒有對到 ${P.card}（cardRefs：${ref}）`);
+    }
+    assert.deepEqual(Object.keys(P.cardRefs).sort(), Object.keys(P.kinds).sort(), `${id} 的 cardRefs 和 kinds 不一致`);
+    const labels = Object.values(P.kinds);
+    for (const a of labels) for (const b of labels) if (a !== b) assert.ok(!b.includes(a), `${id}：中文「${a}」是「${b}」的一部分，回饋裡分不出來`);
+    const seen = new Set();
+    for (let s = 1; s <= N; s++) for (const c of makeRound(P, s).cards) seen.add(c.text);
+    for (const t of TABLE_ITEMS[id] || []) assert.ok(seen.has(t), `${id}：答案表的「${t}」從來沒有出現（內容包和答案表的字不一致？）`);
+    if (id === 'law-type') assert.ok(seen.size >= 18, `law-type 只有 ${seen.size} 張不同的案例`);
+  }
+});
+
+test('實驗的變因：每一回合都有兩個實驗的說明，卡片的實驗都在說明裡', () => {
+  const P = getPack('var-role');
+  for (let s = 1; s <= N; s++) {
+    const R = makeRound(P, s);
+    assert.ok(R.intro && R.intro.split('\n').length === 2, `seed ${s} 沒有兩個實驗的說明`);
+    const tags = new Set(R.cards.map((c) => c.text.match(/^【(.+?)】/)[1]));
+    assert.equal(tags.size, 2);
+    for (const t of tags) assert.ok(R.intro.includes(`【${t}】`), `seed ${s} 說明裡沒有【${t}】`);
+    // 每個實驗剛好一個操縱、一個應變、兩個控制
+    for (const t of tags) {
+      const roles = R.cards.filter((c) => c.text.startsWith(`【${t}】`)).map((c) => c.bin).sort().join('');
+      assert.equal(roles, 'ccmr', `seed ${s}【${t}】的角色是 ${roles}`);
+    }
+    // 第二層提示引用的字真的在說明裡
+    for (const c of R.cards) assert.ok(R.intro.includes(c.value.clue), `seed ${s}：提示的「${c.value.clue}」不在實驗說明裡`);
+  }
+  assert.equal(makeRound(getPack('line-type'), 1).intro, null, '數學內容沒有回合說明（照舊）');
 });
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_SORT_BINS_ENGINE_TEST_MJS_069DC41920
 
@@ -15064,7 +15988,8 @@ const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 const TOKEN = /\[(frac|sqrt|seg):([^\]]*)\]/g;
 const SUP = /\^(?:\{([^}]*)\}|(−?\d+|[a-zA-Z]))/g;
-const inline = (s) => esc(s).replace(/-/g, '−').replace(SUP, (_, a, b) => `<sup>${a ?? b}</sup>`);
+// GAME.math === false（國文、英語、社會這類非數學內容）：只跳脫 HTML，不把 - 換成 −、不把 ^ 當上標（well-known、V-ing 照原樣顯示）
+const inline = (s) => (GAME.math === false ? esc(s) : esc(s).replace(/-/g, '−').replace(SUP, (_, a, b) => `<sup>${a ?? b}</sup>`));
 // 數學記號轉成 HTML（只用在題目、選項、回饋這些數學文字上）
 function m(text) {
   const s = String(text ?? '');
@@ -15585,7 +16510,8 @@ const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 const TOKEN = /\[(frac|sqrt|seg):([^\]]*)\]/g;
 const SUP = /\^(?:\{([^}]*)\}|(−?\d+|[a-zA-Z]))/g;
-const inline = (s) => esc(s).replace(/-/g, '−').replace(SUP, (_, a, b) => `<sup>${a ?? b}</sup>`);
+// GAME.math === false（國文、英語、社會這類非數學內容）：只跳脫 HTML，不把 - 換成 −、不把 ^ 當上標（well-known、V-ing 照原樣顯示）
+const inline = (s) => (GAME.math === false ? esc(s) : esc(s).replace(/-/g, '−').replace(SUP, (_, a, b) => `<sup>${a ?? b}</sup>`));
 // 數學記號轉成 HTML（只用在題目、選項、回饋這些數學文字上）
 function m(text) {
   const s = String(text ?? '');
@@ -16067,7 +16993,8 @@ const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 const TOKEN = /\[(frac|sqrt|seg):([^\]]*)\]/g;
 const SUP = /\^(?:\{([^}]*)\}|(−?\d+|[a-zA-Z]))/g;
-const inline = (s) => esc(s).replace(/-/g, '−').replace(SUP, (_, a, b) => `<sup>${a ?? b}</sup>`);
+// GAME.math === false（國文、英語、社會這類非數學內容）：只跳脫 HTML，不把 - 換成 −、不把 ^ 當上標（well-known、V-ing 照原樣顯示）
+const inline = (s) => (GAME.math === false ? esc(s) : esc(s).replace(/-/g, '−').replace(SUP, (_, a, b) => `<sup>${a ?? b}</sup>`));
 // 數學記號轉成 HTML（只用在題目、選項、回饋這些數學文字上）
 function m(text) {
   const s = String(text ?? '');
@@ -16397,7 +17324,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/minigames/mcq.html" <<'AGEN
 <title>選擇題小遊戲</title>
 <!--
   單檔選擇題小遊戲：CSS／JS 都在這個檔案裡，不連任何外部網址，可以直接雙擊開啟（file://），也可以放在任何靜態伺服器。
-  改內容：只改下面「題目資料區」的 GAME 物件。每個錯誤選項寫一個誤解代碼 err 和一句診斷 why。
+  改內容：只改下面「題目資料區」的 GAME 物件。每個錯誤選項寫一個誤解代碼 err 和一句診斷 why（選錯時顯示這個選項自己的那一句）。
+  非數學內容寫 math: false（- 和 ^ 照原樣顯示）；題幹可以用 \n 換行（材料、實驗步驟逐行列出）。題型卡出的題目用 card_items.py minigame 產生。
   數學記號：[frac:分子|分母]、[sqrt:被開方數]、[seg:AB]、x^2、x^{10}；ASCII 減號 - 會自動顯示成 −。不支援巢狀（分數裡再放根號）。
   題型概念參考 teaching-minigames（MIT, mathruffian-dot），程式為重寫。
 -->
@@ -16452,6 +17380,7 @@ sup { font-size: .65em; line-height: 0; }
 /* 選擇題專用 */
 .options { display: grid; gap: 10px; }
 .opt { text-align: left; font-size: 19px; }
+.question, .review li { white-space: pre-line; }   /* 題幹的 \n 換行（材料、實驗步驟逐行列出），結算的回顧也照樣換行 */
 .opt.correct { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
 .opt.wrong { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
 </style>
@@ -16485,6 +17414,7 @@ const GAME = {
   title: '重點 1：解一元一次方程式的下一步',
   intro: '選出正確的下一步。選錯時會說明錯在哪裡。',
   shuffleQuestions: false,       // true＝題目順序隨機；選項一律隨機排列
+  // math: false,                // 非數學內容（國文、英語、社會…）：不把 - 換成 −、不把 ^ 當上標；省略＝true
   misconceptions: {              // 誤解代碼 → 給學生看的中文名稱（結算時統計）
     sign_not_flipped: '移項沒有變號',
     order_swap: '減法前後對調',
@@ -16533,7 +17463,8 @@ const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 const TOKEN = /\[(frac|sqrt|seg):([^\]]*)\]/g;
 const SUP = /\^(?:\{([^}]*)\}|(−?\d+|[a-zA-Z]))/g;
-const inline = (s) => esc(s).replace(/-/g, '−').replace(SUP, (_, a, b) => `<sup>${a ?? b}</sup>`);
+// GAME.math === false（國文、英語、社會這類非數學內容）：只跳脫 HTML，不把 - 換成 −、不把 ^ 當上標（well-known、V-ing 照原樣顯示）
+const inline = (s) => (GAME.math === false ? esc(s) : esc(s).replace(/-/g, '−').replace(SUP, (_, a, b) => `<sup>${a ?? b}</sup>`));
 // 數學記號轉成 HTML（只用在題目、選項、回饋這些數學文字上）
 function m(text) {
   const s = String(text ?? '');
@@ -16967,7 +17898,8 @@ const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 const TOKEN = /\[(frac|sqrt|seg):([^\]]*)\]/g;
 const SUP = /\^(?:\{([^}]*)\}|(−?\d+|[a-zA-Z]))/g;
-const inline = (s) => esc(s).replace(/-/g, '−').replace(SUP, (_, a, b) => `<sup>${a ?? b}</sup>`);
+// GAME.math === false（國文、英語、社會這類非數學內容）：只跳脫 HTML，不把 - 換成 −、不把 ^ 當上標（well-known、V-ing 照原樣顯示）
+const inline = (s) => (GAME.math === false ? esc(s) : esc(s).replace(/-/g, '−').replace(SUP, (_, a, b) => `<sup>${a ?? b}</sup>`));
 // 數學記號轉成 HTML（只用在題目、選項、回饋這些數學文字上）
 function m(text) {
   const s = String(text ?? '');
@@ -17432,7 +18364,8 @@ const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 const TOKEN = /\[(frac|sqrt|seg):([^\]]*)\]/g;
 const SUP = /\^(?:\{([^}]*)\}|(−?\d+|[a-zA-Z]))/g;
-const inline = (s) => esc(s).replace(/-/g, '−').replace(SUP, (_, a, b) => `<sup>${a ?? b}</sup>`);
+// GAME.math === false（國文、英語、社會這類非數學內容）：只跳脫 HTML，不把 - 換成 −、不把 ^ 當上標（well-known、V-ing 照原樣顯示）
+const inline = (s) => (GAME.math === false ? esc(s) : esc(s).replace(/-/g, '−').replace(SUP, (_, a, b) => `<sup>${a ?? b}</sup>`));
 // 數學記號轉成 HTML（只用在題目、選項、回饋這些數學文字上）
 function m(text) {
   const s = String(text ?? '');
@@ -17869,7 +18802,8 @@ const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 const TOKEN = /\[(frac|sqrt|seg):([^\]]*)\]/g;
 const SUP = /\^(?:\{([^}]*)\}|(−?\d+|[a-zA-Z]))/g;
-const inline = (s) => esc(s).replace(/-/g, '−').replace(SUP, (_, a, b) => `<sup>${a ?? b}</sup>`);
+// GAME.math === false（國文、英語、社會這類非數學內容）：只跳脫 HTML，不把 - 換成 −、不把 ^ 當上標（well-known、V-ing 照原樣顯示）
+const inline = (s) => (GAME.math === false ? esc(s) : esc(s).replace(/-/g, '−').replace(SUP, (_, a, b) => `<sup>${a ?? b}</sup>`));
 // 數學記號轉成 HTML（只用在題目、選項、回饋這些數學文字上）
 function m(text) {
   const s = String(text ?? '');
@@ -18333,7 +19267,8 @@ const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 const TOKEN = /\[(frac|sqrt|seg):([^\]]*)\]/g;
 const SUP = /\^(?:\{([^}]*)\}|(−?\d+|[a-zA-Z]))/g;
-const inline = (s) => esc(s).replace(/-/g, '−').replace(SUP, (_, a, b) => `<sup>${a ?? b}</sup>`);
+// GAME.math === false（國文、英語、社會這類非數學內容）：只跳脫 HTML，不把 - 換成 −、不把 ^ 當上標（well-known、V-ing 照原樣顯示）
+const inline = (s) => (GAME.math === false ? esc(s) : esc(s).replace(/-/g, '−').replace(SUP, (_, a, b) => `<sup>${a ?? b}</sup>`));
 // 數學記號轉成 HTML（只用在題目、選項、回饋這些數學文字上）
 function m(text) {
   const s = String(text ?? '');
@@ -18633,6 +19568,134 @@ init('是非題');
 </body>
 </html>
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_MINIGAMES_TF_HTML_C04055582C
+
+# math-practice-kit/references/card-items.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/references/card-items.md")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/card-items.md" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_CARD_ITEMS_MD_871C2AD714'
+# 題型卡出題：骨架、結構檢查、盲測與小遊戲（card_items.py）
+
+路徑相對於 skill 資料夾。題型卡是 `question-bank-builder` 做的 `題型卡/cards.json`（格式見 `../question-bank-builder/references/card-schema.md`）：每張卡是一種考法的規則（骨架、正解規則、誘答與對應迷思、目標通過率），不是題目。這份說明管「照卡出新題」：國文、英語、社會、自然沒有 SymPy 可以驗答案，改靠結構檢查、原題指紋與另一個 Agent 盲測；數學卡的題目照舊交給 `check_items.py`。
+
+## 目錄
+
+- 流程
+- 規格欄位
+- check 檢查什麼
+- 盲測（三個 Agent 的做法）
+- 做成小遊戲
+- 題組與 Word
+- 踩坑
+
+## 流程
+
+```bash
+source ~/.config/agent-tools/python-tools.env
+QB=<專案>/200_Reference/question-banks          # 題庫只讀
+python3 scripts/card_items.py scaffold --bank $QB/cap-science --card SCI-C03 --n 5 --out <工作資料夾>/spec.json
+#   → 把每個「<待填…>」換成自己寫的題目（照卡、不看官方原題）
+python-tools-python scripts/card_items.py check <工作資料夾>/spec.json
+python3 scripts/card_items.py blind <工作資料夾>/spec.json --out <工作資料夾>/blind
+#   → 交給沒看過答案的另一個 Agent 作答（下一節），它把答案寫進 blind/作答.json
+python3 scripts/card_items.py compare <工作資料夾>/spec.json <工作資料夾>/blind/作答.json --packet <工作資料夾>/blind --write
+python3 scripts/card_items.py minigame --bank $QB/cap-science --cards SCI-C03 --spec <工作資料夾>/spec.json --out <工作資料夾>/games
+python-tools-python scripts/check_game.py <工作資料夾>/games/card-sci-c03.html
+python-tools-python scripts/make_exam_docx.py <工作資料夾>/spec.json --check        # 要出 Word 時（各科都可以）
+```
+
+- 找卡：看題庫的 `題型卡/cards.json`（每張的卡號、骨架、誘答）或 `命題分析報告.md`；scaffold 給了不存在的卡號會列出可用的卡號。題目的 `skeleton` 欄位就是它屬於哪張卡，學生錯的題目可以這樣對回卡片。
+- 一次可以給好幾張卡（`--card SCI-C03,SCI-C07`）；`--n` 是每張卡幾題（題組卡是幾組）；`--seed` 換正解字母的排法。
+- 使用者指定範圍時改用 `--scope <SCOPE.json>`（不給 `--card`，`--n` 是總題數，依新制出題頻率分給範圍內的卡），`check` 會擋範圍外的代碼；範圍怎麼寫見 `../question-bank-builder/references/scope.md`。
+- 非選、寫作、聽力卡（`kind` 是 essay、writing、listening）不走這支：照 `exam-paper.md` 寫小題與 0～3 分規準。
+- 成品放專案 `100_Todo/projects/<任務名>/`；試做放暫存資料夾。題庫與卡片一律只讀。
+
+## 規格欄位
+
+規格就是 `make_exam_docx.py` 的 JSON（各科都能直接出 Word），每題多下面這些欄位（`make_exam_docx.py` 會略過不認得的欄位；和 `mock-exam-builder` 的 `paper.json` 同名的欄位意思相同）：
+
+| 欄位 | 誰填 | 意思 |
+| :-- | :-- | :-- |
+| `num` | scaffold | 題號（盲測與比對用） |
+| `card` | scaffold | 卡號，例如 `SCI-C03` |
+| `skeleton`、`answer_rule` | scaffold | 卡片的骨架名稱與正解規則（照它寫題；不進盲測包） |
+| `target_pass_rate`、`difficulty` | scaffold | 卡片的目標通過率與難度；題組小題用 `sub_items` 的難度 |
+| `codes`、`perf`、`subtopic`、`content_none` | scaffold | 卡片的學習內容、學習表現、細項；只考探究的卡 `content_none: true` |
+| `unit` | scaffold | 雙向細目表的列，預設用骨架名稱 |
+| `answer` | scaffold 先排好 | 正解字母：各字母題數相差不超過 1、不連續三題同字母；選項位置可以自己調，調了三個欄位一起改 |
+| `distractor_rules` | scaffold 先指定 | `{錯誤選項字母: 誤解代碼}`。代碼 `<卡號>-D<第幾條>` 是卡片 `distractors` 的第幾條；卡片誘答沒有對到的錯法用 `<卡號>-E<第幾條>`（`common_errors`）。scaffold 依序輪流指定，每條誘答都會輪到；寫題時可以換成更貼切的那一條 |
+| `distractor_notes` | 自己寫 | 每個錯誤選項一句「(B) 以為…」：這個選項背後的錯誤想法。`homework-grader` 的 `choice_errors.py` 批改時讀它，小遊戲選錯時顯示它 |
+| `stem`、`options`、`solution`、`bloom` | 自己寫 | 題幹（可用 `\n` 換行）、四個選項、詳解、認知層次 |
+| `explain` | 選填 | 小遊戲答完顯示的說明；沒寫就用 `solution` 第一行，自動拿掉「選 (B)」這類字母（遊戲會打亂選項） |
+| `group` | scaffold | 題組小題掛在哪一組；材料寫在最外層 `groups[].stimulus_text` |
+
+`meta.card_items` 記題庫路徑、產生日期、種子，以及每張卡的參考資料（`stem_pattern`、`stimulus`、`variables`、每條誘答的代碼、規則與迷思、`quality_checks`），寫題時看這裡就好，不用另外開卡片檔。`compare --write` 寫入的 `meta.blind_test` 和 `mock-exam-builder` 的 `gates.py` 讀的是同一個欄位。
+
+寫題時照卡的 `quality_checks`（例如「四個選項長度與句型相近」「依現行法條核對」「例字避開有爭議的字」）自己逐條核對；這些是寫作判斷，程式只擋得住下一節列的那幾種。
+
+## check 檢查什麼
+
+`python-tools-python scripts/card_items.py check <spec.json>`（要 python-docx 與 SymPy，`python3` 跑會停下來說明）。ERROR 一律修到 0 才做盲測：
+
+| 檢查 | 結果 |
+| :-- | :-- |
+| 還有 `<待填` 的欄位 | ERROR，列出欄位路徑 |
+| 卡號不在題庫的 `cards.json` | ERROR |
+| 選項不是剛好 4 個、有空白選項、選項重複（去空白、全形半形、英文大小寫都算同一個） | ERROR |
+| `answer` 不是剛好一個 A～D | ERROR |
+| 錯誤選項沒有 `distractor_rules`、代碼不是這張卡的寫法、超出卡片誘答（或 common_errors）的條數、正解也標了規則 | ERROR |
+| 兩個錯誤選項用同一條規則 | WARN（每個誘答最好對準不同的迷思） |
+| 錯誤選項沒有 `distractor_notes` | WARN |
+| 正解明顯最長（比最長的誘答多 30% 而且多 4 字以上） | ERROR |
+| 3 題以上時，正解是最長選項的題目超過一半 | ERROR（盲測抓過這種洩答：看長度就猜得到） |
+| 4 題以上時，同一個字母的正解超過一半 | ERROR；8 題以上有字母一次都沒有、連續三題同字母是 WARN |
+| 題幹或題組材料寫「如圖」「圖中」「圖(一)」卻沒有 `figure` | ERROR（沿用 `make_exam_docx.py` 的判斷，「例如圖書館」這類日常用語不算） |
+| 題組小題數不在卡片 `sub_items` 的範圍（標「選用」的小題可以不出；沒有逐題編號的卡是 2～7 題）、題組沒有材料、`nums` 和掛上去的題號不同 | ERROR |
+| 和題庫原題太像（`question-bank-builder` 的 `fingerprint.py`：中文 4 字片段、英文 5 字片段、選文 30 字段） | 超過門檻 ERROR（不可照抄官方題）、接近門檻 WARN |
+| 數學卡（`MATH-…`）的題目 | 交給 `check_items.py`：驗不過 ERROR，沒有 `check` 欄位 WARN「未自動驗證」 |
+
+- 原題指紋：題庫有 `指紋/fingerprints.json` 就用它，沒有就當場用 `fingerprint.build` 算（只在記憶體與系統暫存，不寫進題庫）；`--fingerprints <檔>` 可以另外指定（例如合併了官方會考指紋的檔）。指紋只抓得到字面相同，抓不到改寫：寫題時本來就不看官方原題。
+- `--json` 輸出 `errors`、`warnings`、`measures`（正解字母序列、各字母題數、正解是最長選項的題號）。
+- check 通過不代表題目沒問題：題意歧義、兩個都對、知識有爭議這些要靠盲測。
+
+## 盲測（三個 Agent 的做法）
+
+`blind` 產生的資料夾只有三個檔：`題本.md`（題幹、選項、題組材料、附圖；不含答案、詳解、卡號、誘答規則、難度、代碼）、`作答.json`（空白作答表）、`packet.json`（每題的雜湊）。作答的 Agent 必須「沒看過答案」：不是寫題的這個對話，也不能讀規格檔。
+
+- **共用步驟**：把盲測資料夾的路徑交給另一個 Agent，提示寫明「只讀寫這個資料夾，不要開其他檔案；每題選一個答案寫進作答.json 的 answers；兩個都對、條件不足、題意不清、看長短或句型就猜得到，寫進 notes」。它寫完後跑 `compare`。
+- **Codex adapter**：`codex exec -m gpt-6.2-sol -c model_reasoning_effort=high -s workspace-write -C <盲測資料夾> "<提示>"`（`-C` 讓它只在盲測資料夾裡工作）。
+- **Claude adapter**：開一個子代理（Agent／Task 工具），提示裡只給盲測資料夾的路徑，不給規格檔；或在盲測資料夾裡跑 `claude -p --model claude-opus-5-5 --effort xhigh "<提示>"`。
+- **AntiGravity adapter**：在盲測資料夾裡跑 `agy -p "<提示>" --model gemini-4-neon-high`。
+- **Fallback**：三個都不能用時，把 `題本.md` 交給使用者或另一個人作答，答案照 `作答.json` 的格式填；回報寫明盲測是誰做的。
+- **Verification**：`compare` 印出每題 `MISMATCH`（答案不同）、空白、作答者的註記，最後一行 `BLIND 一致 x/y`。不一致或空白時結束碼 1：先檢查題目有沒有歧義、兩個都對或條件不足，修題後重做盲測包、換一個沒看過的 Agent 再答。加 `--packet <盲測資料夾>` 時，做盲測包之後改過的題目標 `STALE`，那一題不算數（結束碼 1）。答對但有註記的題目要看一遍：2026-12-05 實測，答對的題目註記抓到三個真問題（換算成每 100 mL 後其實看得出趨勢、兩個選項只差一個詞、「聞」的甲骨文有會意的說法）。
+- `--write` 把結果寫進規格的 `meta.blind_test`：`answers`、`agreement`、`mismatch`、`stale`、`unresolved`、`notes`。
+
+答案字母相同只證明「這個人和出題的人想的一樣」，不證明題目好：作答者的 notes 常常比一致率更有用。另外兩種實測抓到、check 擋不住的洩答：正解是「和其他三個選項各只差一處」的中心選項（看共同點就猜得到）、正解多一句「和…不同」的補充說明。
+
+## 做成小遊戲
+
+`minigame` 每張卡做一個選擇題小遊戲（`assets/minigames/mcq.html`，經 `new_game.py` 複製，`GAME.id` 是 `card-<卡號小寫>`）：
+
+- 題目來源：卡片的試產題（`sample`，四選一格式才放；`--no-sample` 不放）＋規格裡這張卡、沒有待填欄位的題目。題組小題的題幹前面會接上材料。
+- 每個錯誤選項的 `err` 是誤解代碼 `<卡號>-D<誘答序號>`（例 `SCI-C03-D1`；用 common_errors 的是 `-E<序號>`），`why` 是那個選項背後的錯誤想法：規格題目取 `distractor_notes`，試產題從 `rationale` 找（認得「(A)…對應誘答1」「A …對應第 1 條」「（誘答 2）」「對應「迷思原文」」，迷思原文用字相似度比對）；認不出的記成 `<卡號>-X`「題型卡沒有列出的錯誤想法」並在輸出寫 NOTE。要精確就把試產題抄進規格、自己寫 `distractor_rules`。
+- `GAME.misconceptions` 的中文是卡片迷思去掉統計註記（「115-23 待加強學生 44% 選此」）後的那句；同一張卡兩條迷思一樣或互相包含時加上「（誘答 n）」區分。
+- 非數學卡寫 `math: false`：`-` 不會變成 −、`^` 不會變上標。題幹的 `\n` 照樣換行。
+- 作答紀錄照 `references/mistake-log.md` 的格式（`code` 就是卡號加誘答序號），結算可以下載；資料夾另有 `misconceptions.json`（代碼 → 卡號、規則、迷思原文），給診斷時對回卡片。
+- 輸出資料夾已有同名檔案就停（不覆寫）；做完重做資料夾的入口頁 `index.html`。
+- 驗收：每個檔案跑 `python-tools-python scripts/check_game.py <檔案>.html`，看截圖（作答畫面選錯一個，回饋要有那個迷思的中文與那一句說明）。
+
+## 題組與 Word
+
+- 題組卡（`kind: group`）的 scaffold 每組照 `sub_items` 開小題，材料寫在 `groups[].stimulus_text`（和 `mock-exam-builder` 的 `paper.json` 同一種寫法）。
+- `make_exam_docx.py` 不認得 `groups`：要出 Word 先跑 `python3 scripts/card_items.py export <spec.json> --out <exam.json>`，把每組材料併進該組第一小題的題幹（「閱讀下文，回答第 a～b 題。」開頭），再對 `exam.json` 跑 `make_exam_docx.py`。
+- 非數學科出 Word 的其他規則（大括號改全形、`meta.subject`、`--verify-codes`）照 `exam-paper.md`〈其他科的段考、小考卷〉。
+
+## 踩坑
+
+- 卡片的誘答是好幾道官方題的錯法合在一起，主題各不相同（例如 SOC-C21 有行政罰、民事途徑、中央地方立法、告訴乃論四種）：一題通常只用得到其中兩三條。scaffold 的輪流指定只是起點，寫題時改成最貼切的那一條；真的對不到就用 common_errors 的 E 代碼，不要硬套。
+- 卡片的例字、案例要沒有爭議：國文造字法則只用《說文》與課本說法一致的字（「聞」說文是形聲，但甲骨文像人附耳傾聽，有會意的說法，盲測就被指出來）；社會法律題依現行法條，交通裁決這類有特殊救濟程序的避免入題。
+- 實驗題的數據要讓「不能下結論」真的不能下：只有水量不同時，作答者換算成每 100 mL 就看得出趨勢；改成攪拌方式不同（沒有任何兩組只差要探討的因素）才乾淨。
+- 改了題目之後舊的盲測結果不算數：`compare --packet` 會標 STALE，重做盲測包給另一個沒看過的 Agent。
+- 指紋比對要題庫在本機；題庫在 Google Drive 上還沒同步完時會讀不到，check 會說明而不是默默略過。
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_CARD_ITEMS_MD_871C2AD714
 
 # math-practice-kit/references/chain-match.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/references/chain-match.md")"
@@ -19392,7 +20455,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/exam-paper.md" <<'AGENT
 ## 其他科的段考、小考卷
 
 - `meta.subject` 寫科目；課綱代碼用 `python3 ../question-bank-builder/scripts/bank.py lookup --subject <科目> --code …` 查，`make_exam_docx.py --verify-codes` 會改讀 `question-bank-builder` 內附的官方課綱。
-- 沒有 SymPy 驗答案：每題寫清楚 `solution`（為什麼對、其他選項錯在哪），出完蓋住答案自己重解，或把題目卷交給另一個 Agent 盲測。
+- 沒有 SymPy 驗答案：每題寫清楚 `solution`（為什麼對、其他選項錯在哪）。題庫有題型卡時照卡出：`scripts/card_items.py scaffold` 產生骨架、`check` 做結構檢查（選項重複、每個誘答對到卡片規則、正解位置與長度洩答、「如圖」沒附圖、原題指紋）、`blind`／`compare` 交給沒看過答案的另一個 Agent 盲測，做法見 `card-items.md`。沒有題型卡時，出完蓋住答案自己重解，或把題目卷交給另一個 Agent 盲測。
 - 簡答、作文的小題寫 `rubric`（照該科的評分向度）；要整份仿會考卷改用 `mock-exam-builder`。
 - **誘答照真實錯誤寫**：題庫有官方選項分析時，先跑 `python3 ../question-bank-builder/scripts/bank.py traps <題庫> --code <代碼>`，把吸走最多待加強學生的錯誤想法寫成一個誘答；每個誘答在 `distractor_notes` 寫「(B) 以為…」，批改時 `homework-grader` 的 `choice_errors.py` 會把學生選的錯誤選項對回這句。各科常見的誘答熱點見 `../question-bank-builder/references/subjects.md`〈會考 111～115 年實測題型規律〉。
 - **題組與材料**：英語、國文的會考約一半是題組，社會、自然約兩成，段考卷也照這個比例放；材料（短文、圖表、地圖、實驗數據）自己寫或標出處，題目要回到材料找答案，不能只靠背。
@@ -19709,7 +20772,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/fluency-drill.md" <<'AG
 
 ## 它在做什麼
 
-一回合 10 題，同一個等級的隨機題。學生用畫面上的數字鍵（0～9、負號、分數線、刪除、清除、送出）輸入答案，不叫出手機鍵盤，也不是選擇題，要自己算出來。答對自動跳下一題；答錯會說出是哪一種常見錯法、正確答案與一句算法，再按「下一題」。
+一回合 10 題，同一個等級的隨機題。學生用畫面上的數字鍵（0～9、負號、分數線、刪除、清除、送出；自然、社會的內容分數線換成小數點）輸入答案，不叫出手機鍵盤，也不是選擇題，要自己算出來。答對自動跳下一題；答錯會說出是哪一種常見錯法、正確答案與一句算法，再按「下一題」。
 
 回合結束看兩件事決定下一回合：
 
@@ -19736,8 +20799,18 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/fluency-drill.md" <<'AG
 | `fraction` | 七上 分數四則（N-7-3） | 異分母加減（15）→ 乘除（15）→ 含負數的混合運算（25） | `add_across`、`div_no_flip`、`flip_wrong`、`frac_sign`、`order_ops` |
 | `equation` | 七上 解一元一次方程式（A-7-3） | 一步（10）→ ax＋b＝c（15）→ 兩邊都有 x（25）→ 含括號（25） | `sign_not_flipped`、`frac_inverted`、`divide_wrong`、`distribute_partial` |
 | `formula` | 八上 乘法公式（A-8-1） | 和差的平方速算（15）→ 平方差速算（15）→ 展開填係數（15）→ (px＋q)² 的 x 項係數（20） | `square_missing_middle`、`middle_not_doubled`、`middle_sign`、`diff_square_sign`、`coef_forgot` |
+| `science-calc` | 自然 公式計算（題型卡 SCI-C07） | 密度（25）→ 重量百分濃度（25）→ 電功率、度數與電費（30）→ 熱量與比熱（30）→ 平均速率（35） | `unit_not_converted`（→ SCI-C07-D1）、`solvent_as_solution`（→ D2）、`ratio_inverted`（比值前後項對調 → E3）、`delta_missed`（用末溫不用溫度變化）、`average_of_speeds`（兩段速率直接平均） |
+| `social-calc` | 社會 時差與匯率（SOC-C22） | 經度差與時差（20）→ 換算當地時間（25）→ 跨日的日期與時間（30）→ 匯率換算（25）→ 升值、貶值的影響（35） | `longitude_diff`（一東一西要相加、每 15 度 1 小時 → D3）、`time_direction`（東邊時間比較快）、`date_line_missed`（過午夜沒換日期 → E2）、`rate_direction`（乘除弄反）、`currency_direction`（升貶方向 → D1） |
 
 每個內容都另有兩個共用代碼：`not_simplest`（值對了但沒約到最簡）、`other`（不是列出的常見錯法）。目標秒數是給國中生的起點，實際用過幾次後依孩子的速度在內容檔改 `target`。
+
+自然、社會兩個內容（`decimal: true`、`wordy: true`）：
+
+- 題目是一段文字（字小一點、靠左），單位寫在題目裡，答案只打數字；數字鍵的分數線換成小數點，答案可以打小數（小數點後最多 4 位，2.50 和 2.5 都對）。
+- 正解一律是有限小數（數字照公式挑過）；誘答除不盡時（例如濃度 15 ÷ 85），學生照四捨五入打到第幾位，和誘答在那一位的誤差不超過半格，就認成那個誘答，所以 17.6、17.65 都診斷得出「分母用了溶劑」。
+- `science-calc`：密度含 kg、L 的換算；濃度分「求百分濃度」與「求溶質質量」；電費含 W 換 kW、分鐘換小時；熱量含末溫陷阱、kg 換 g、反求溫度變化；平均速率有小時、分鐘、公尺秒三種。
+- `social-calc`：城市用所在時區的標準經線（臺北東經 120、東京 135、倫敦 0、紐約西經 75…），題目註明不考慮日光節約時間；跨日題問日期或時間；匯率寫清楚「1 外幣兌換幾元新臺幣」；升貶值題用正負號作答（多付寫正數、少付寫負數），方向錯就是 `currency_direction`。
+- 兩個內容都寫了 `card`、`cardRefs`：每個誤解代碼對到題型卡的第幾條誘答（D）或常見錯法（E），只寫卡號表示卡片沒有逐條列出。
 
 ## 建立與檢查
 
@@ -19745,6 +20818,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/fluency-drill.md" <<'AG
 python3 scripts/new_game.py fluency-drill <目的地> --slug <代碼>
 node --test <目的地>/tests/<代碼>/
 python-tools-python scripts/check_game.py <目的地> --game <代碼> --query "pack=fraction" --rounds 2 --then my-log.html --out <目的地>/check-output
+python-tools-python scripts/check_game.py <目的地> --game <代碼> --query "pack=science-calc" --rounds 2      # 小數點鍵也會真的點
 python3 scripts/bundle_single.py <目的地>/games/<代碼> <目的地>/<代碼>.html && python-tools-python scripts/check_game.py <目的地>/<代碼>.html
 ```
 
@@ -19773,8 +20847,10 @@ export default { id, title, unit, kinds, levels };
 
 - 題目文字用 render-math 記號：`[frac:3|4]`、`x^2`；負數放在運算後面要加括號（用 `paren`），減號用 −。
 - 答案一律是有理數 `R(n, d)`；學生可以輸入整數、負數、`a/b`。值對但不是最簡會記 `not_simplest`。
+- 用小數作答的內容在內容檔加 `export const decimal = true`（並放進 default 物件）：答案要是有限小數；題目是一段文字時加 `wordy = true`。題目裡的數字用 `decText(R(…))` 寫成小數。
+- 其他科的內容加 `card`、`cardRefs`（每個誤解代碼對到題型卡的哪一條），測試會檢查格式和 `kinds` 一致。
 - 每個誘答要是真的錯法算出來的值；等於答案或彼此重複的誘答會被 `cleanTraps` 拿掉。
-- 測試：在 `tests/<代碼>/engine.test.mjs` 的 `SOLVE` 補上這個等級怎麼從 `params` 獨立算答案（不准 import 內容檔的計算），清單斷言的 id 一併改。測試會跑每級 1000 個種子：答案獨立重算一致、正解輸入被接受、誘答輸入回報自己的代碼、每個代碼至少出現一次、題目至少 30 種（三回合不重複）。
+- 測試：在 `tests/<代碼>/engine.test.mjs` 的 `SOLVE` 補上這個等級怎麼從 `params` 獨立算答案（不准 import 內容檔的計算；時差用「先換成 UTC 再換回當地」這種不同的算法），清單斷言的 id 一併改。測試會跑每級 1000 個種子：答案獨立重算一致、正解輸入被接受、誘答輸入回報自己的代碼（小數內容用打得出來的小數輸入）、每個代碼至少出現一次、題目至少 30 種（三回合不重複）；小數內容另外檢查答案是有限小數。
 
 ## 踩坑
 
@@ -19783,6 +20859,8 @@ export default { id, title, unit, kinds, levels };
 - 速度的門檻用中位數，不用平均：一題發呆不會讓整回合不能升級。
 - 熟練練習是「練快」，不是「學會」：孩子還在學的單元先用拖拉解題板或觀念頁，正確率穩定之後再來計時。容易焦慮的孩子加 `?timer=off`。
 - 預設暱稱登入；雙擊伺服器版會整頁空白，要用伺服器或打包檔。
+- 小數內容的正解一定要除得盡：用 `isTerminating` 篩，不要只看 `decText` 的字串（除不盡的值會被四捨五入成兩位，看起來像對的）。
+- 時差題的城市要寫標準經線並註明不考慮日光節約時間；匯率題的「誰兌換誰」寫在題目最前面。
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_FLUENCY_DRILL_MD_7E9E2B960E
 
 # math-practice-kit/references/game-design.md
@@ -19925,8 +21003,8 @@ python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --keyword 
 ├─ 坐標、描點、方程式的圖形、交點 …………………………………………… 坐標平面（coord-plane，含單人座標軍艦棋）
 │     └─ 剛開始學數對（還沒有坐標軸） ……………………………………………… coord-plane 第一關「數對座位」（?level=seat）
 │     └─ 二次函數的頂點、對稱軸、開口、平移 …………………………………… coord-plane ?group=quadratic
-├─ 把一堆東西歸到幾個類別（圖形種類、象限、數的種類） ……………… 分類進框（sort-bins；類別必須互斥）
-├─ 已經會算，要練快、練穩（整數、分數、方程式、乘法公式） ……… 熟練練習（fluency-drill：計時、自動升降級）
+├─ 把一堆東西歸到幾個類別（圖形種類、象限、實驗變因、造字法、法律責任） …… 分類進框（sort-bins；類別必須互斥；各科都可以）
+├─ 已經會算，要練快、練穩（整數、分數、方程式、乘法公式；自然公式、時差匯率） … 熟練練習（fluency-drill：計時、自動升降級）
 ├─ 規則固定、解可由系統驗證、適合慢慢想（對稱、三視圖、拼圖） …… T5 單人闖關解謎（已有範例：`radical-make` 根式湊數、`cipher-quest` 密碼關；新題材照 `solo-puzzle.md` 寫）
 ├─ 只想快速檢核一個重點、題目量少、明天就要用 ……………………… 八型小遊戲中的六型基本題（單檔 HTML）
 └─ 上課前 2～3 分鐘暖身、開放討論或估算感 ………………………………… 暖身兩型：哪一個不一樣、估一估
@@ -19943,7 +21021,7 @@ python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --keyword 
 | 十字交乘 | 八上因式分解的程序練習 | 不是二次三項式的因式分解 | `references/cross-factor.md` |
 | 八型小遊戲 | 一個重點一個小遊戲；記憶、理解、迷思澄清、暖身 | 要評量建構能力 | `references/minigames.md` |
 
-**範本已有的內容先用，不要重寫。** step-board 內建 `linear-equation`（七上一元一次方程式：移項、合併、係數化為 1）、`proportion`（比例式求未知數）、`poly-division`（八上多項式除法）、`word-problem`（七上應用題列式）；chain-match 內建 `math/ratio`（比例式）；coord-plane 的 15 關涵蓋七下第 2 章大部分內容（第一關是數對座位），另有九下二次函數 4 關；fluency-drill 內建整數、分數、一元一次方程式、乘法公式四個內容；sort-bins 內建 `line-type`（方程式圖形分類）與 `point-place`（點在哪個象限或坐標軸上）。需求和內建題型一致時，從內建內容改（數字範圍、提示用語、誤解代碼、拿掉用不到的步驟），並在 `?content=` 指定它；只有題型不同（例如去括號、分數方程式、聯立方程式）才另寫新內容。判斷不了時，先打開內建內容檔看它的步驟拆法和 `kinds`，和需求逐條對照。
+**範本已有的內容先用，不要重寫。** step-board 內建 `linear-equation`（七上一元一次方程式：移項、合併、係數化為 1）、`proportion`（比例式求未知數）、`poly-division`（八上多項式除法）、`word-problem`（七上應用題列式）；chain-match 內建 `math/ratio`（比例式）；coord-plane 的 15 關涵蓋七下第 2 章大部分內容（第一關是數對座位），另有九下二次函數 4 關；fluency-drill 內建整數、分數、一元一次方程式、乘法公式四個數學內容，另有自然 `science-calc`（密度、濃度、電費、熱量、平均速率）與社會 `social-calc`（時差、匯率）；sort-bins 內建 `line-type`（方程式圖形分類）、`point-place`（點在哪個象限或坐標軸上），另有自然 `var-role`（實驗變因）、社會 `law-type`（法律責任）、國文 `hanzi-type`（造字法則）、英語 `verb-form`（動詞後接形式）。其他科的內容包都寫了 `card`、`cardRefs`，誤解代碼對到題型卡。需求和內建題型一致時，從內建內容改（數字範圍、提示用語、誤解代碼、拿掉用不到的步驟），並在 `?content=` 指定它；只有題型不同（例如去括號、分數方程式、聯立方程式）才另寫新內容。判斷不了時，先打開內建內容檔看它的步驟拆法和 `kinds`，和需求逐條對照。
 
 建立方式都一樣：`python3 scripts/new_game.py <範本> <目的地> --slug <代碼>`；同一個網站再加遊戲用 `--add`。目的地放專案工作資料夾（例如 `100_Todo/projects/<任務名>/`），不要放在 skill 資料夾裡。
 
@@ -20057,9 +21135,11 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/minigames.md" <<'AGENT_
 
 ## 各科都可以用
 
-八型小遊戲只看題目、選項與答案，不做數學運算，所以國文（字音字形、詞義、修辭）、英語（單字、句型、詞性配對）、社會（年代排序、地名配對、概念是非）、自然（名詞配對、實驗步驟排序）都能用。
+八型小遊戲只看題目、選項與答案，不做數學運算，所以國文（字音字形、詞義、修辭）、英語（單字、句型、詞性配對）、社會（年代排序、地名配對、概念是非）、自然（名詞配對、實驗步驟排序）都能用。非數學內容在 `GAME` 加 `math: false`：`-` 不會變成 −、`^` 不會變上標（well-known、V-ing 照原樣顯示），八個檔案都認得這個欄位。選擇題的題幹可以用 `\n` 換行，材料、實驗步驟逐行列出。
 
-依會考誘答熱點挑（規律見 `../question-bank-builder/references/subjects.md`〈會考 111～115 年實測題型規律〉）：英語字彙是待加強學生最常亂猜的題型，用配對題、記憶翻牌練單字與片語；國文形近字、依語境用詞用是非題或選擇題，錯的選項照 `bank.py traps` 的錯誤選項寫；社會年代、制度用排序題；自然的操縱、應變、控制變因用分類進框（`references/sort-bins.md`）。素材有 `question-bank-builder` 題庫時用 `bank.py query` 找；誤解代碼用英文蛇形寫法自訂，和 `homework-grader` 的誤解代碼表對齊（表上沒有的寫進回報，之後補表）。
+依會考誘答熱點挑（規律見 `../question-bank-builder/references/subjects.md`〈會考 111～115 年實測題型規律〉）：英語字彙是待加強學生最常亂猜的題型，用配對題、記憶翻牌練單字與片語；國文形近字、依語境用詞用是非題或選擇題，錯的選項照 `bank.py traps` 的錯誤選項寫；社會年代、制度用排序題；要分類的（自然的操縱、應變、控制變因，國文造字法則，社會法律責任，英語動詞後接形式）用分類進框，四個都已有內容包（`references/sort-bins.md`）。
+
+**題型卡直接做成選擇題小遊戲**：`python3 scripts/card_items.py minigame --bank <題庫> --cards <卡號,…> [--spec <規格>] --out <資料夾>`，每張卡一個 `mcq.html`，題目是卡片的試產題加上規格裡這張卡寫好的題目；選錯時顯示那個選項背後的錯誤想法，誤解代碼是 `<卡號>-D<誘答序號>`（例 `SCI-C03-D1`），另寫 `misconceptions.json` 對回卡片。做法與限制見 `references/card-items.md`〈做成小遊戲〉。素材有 `question-bank-builder` 題庫時用 `bank.py query` 找；誤解代碼用英文蛇形寫法自訂，和 `homework-grader` 的誤解代碼表對齊（表上沒有的寫進回報，之後補表）。
 
 ## 流程
 
@@ -20093,11 +21173,11 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/minigames.md" <<'AGENT_
 
 ## 資料怎麼填
 
-共通欄位：`id`（這台裝置記紀錄用，每個檔案要不同）、`title`、`intro`、`misconceptions`（代碼→中文，結算時統計，也寫進匯出的誤解紀錄）。
+共通欄位：`id`（這台裝置記紀錄用，每個檔案要不同）、`title`、`intro`、`misconceptions`（代碼→中文，結算時統計，也寫進匯出的誤解紀錄）、`math`（選填，非數學內容寫 `false`）。
 
 | 類型 | 題目欄位 |
 |---|---|
-| 選擇題 | `questions: [{ q, options: [{ text, ok:true } 或 { text, err, why }], explain }]`；選項自動打亂 |
+| 選擇題 | `questions: [{ q, options: [{ text, ok:true } 或 { text, err, why }], explain }]`；選項自動打亂；選錯時顯示那個選項自己的 `why`（每個錯誤選項各寫各的錯誤想法） |
 | 填充題 | `questions: [{ q, answers:[可接受寫法…], numeric?, show?, wrong:[{ match, err?, why }], hint?, explain }]` |
 | 配對題 | `pairs: [{ left, right }]`、`decoys: [{ text, err, why }]`、`leftHead`、`rightHead` |
 | 是非題 | `statements: [{ text, answer: true/false, err, explain }]`；`err` 在孩子判斷錯時記一次 |
@@ -20145,7 +21225,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/minigames.md" <<'AGENT_
 - 雙擊開啟時，Chrome 裡所有 `file://` 頁面共用同一份 localStorage，`GAME.id` 重複會互相覆蓋紀錄。Safari 無痕模式會擋 localStorage，範本已包 try/catch，只是不記紀錄。
 - HTML5 拖放在 iPhone／iPad 觸控上不會動，排序題用「點一張再點另一張交換」與 ▲▼。
 - 不要答完自動跳下一題：孩子來不及讀回饋，範本都用「下一題」按鈕。
-- 六型以上共用的工具區塊（樣式、`m()`、誤解紀錄）在每個檔案裡各有一份；改共用部分時八個檔案要一起改。
+- 六型以上共用的工具區塊（樣式、`m()`、誤解紀錄）在每個檔案裡各有一份；改共用部分時八個檔案要一起改（2026-12-04 加的 `math: false` 就是八個一起改）。
+- 英文、國文題目沒寫 `math: false` 時，連字號會被換成數學減號（「well−known」），`x^2` 這類寫法會變上標。
 - 給同一個 Wi-Fi 的平板開：在檔案所在資料夾執行 `python3 -m http.server 8000`，平板開 `http://<電腦的區網 IP>:8000/<檔名>.html`。需要 QR Code 時用離線工具產生，不要用線上產生器。
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_MINIGAMES_MD_11DB31D349
 
@@ -20253,6 +21334,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/mistake-log.md" <<'AGEN
 - 先看每個遊戲 `mistakes` 前一、兩名的 `code`，回到那個單元的觀念說明與題庫（`../math-concept-page/scripts/content_repo.py`）找對應的觀念與題目。
 - `steps` 裡首次正確率最低的那一步，是下一輪要先補的步驟；`independentRate` 比 `rate` 低很多的步驟，代表孩子要靠提示才做得出來，也算還沒學會。
 - `items[].example` 是孩子實際的答案，可以直接拿來當講解的例子。
+- 題型卡出的遊戲：`card_items.py minigame` 的小遊戲代碼是 `<卡號>-D<誘答序號>`（或 `-E<常見錯法序號>`），同資料夾的 `misconceptions.json` 對回卡片的誘答規則與迷思；分類進框、熟練練習的其他科內容用英文代碼，內容檔的 `cardRefs` 寫它對到哪一張卡的哪一條。拿這些去 `question-bank-builder` 的題型卡找同一種考法再出題。
 - 次數很少（1～2 次）的代碼先觀察，不要急著下結論。
 
 ## 踩坑
@@ -20475,7 +21557,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/sort-bins.md" <<'AGENT_
 路徑相對於 skill 資料夾。本範本由本 skill 自行撰寫；「把方程式分進幾個框」的想法來自公開的七下教學頁，那一版的框會重疊，這裡改成互斥並用程式檢查。
 
 
-**各科可用**：引擎只檢查「每張卡屬於哪個框、框互斥」，不做數學運算；生物分類、詞性、朝代、氣候類型、物質三態都能做成內容包，一樣要寫獨立驗算（用卡片文字對照一份自己整理的答案表）與誤解代碼。
+**各科可用**：引擎只檢查「每張卡屬於哪個框、框互斥」，不做數學運算；生物分類、詞性、朝代、氣候類型、物質三態都能做成內容包，一樣要寫獨立驗算（用卡片文字對照一份自己整理的答案表）與誤解代碼。已有自然、社會、國文、英語各一個（下面〈內建內容〉），誤解代碼都對到 `question-bank-builder` 的題型卡。
+
 ## 它在做什麼
 
 一回合 8 張卡片，孩子把每張卡放進它所屬的框：可以拖（Pointer Events），也可以先點卡片、再點框（點選只是拖曳的替代，程式不會替孩子放）。鍵盤也行：Tab 到卡片按 Enter 選取（`aria-pressed`），再 Tab 到框按 Enter 放進去；畫面重畫後焦點留在原來的卡或框（卡片放走了就移到下一張）。放對就留在框裡；放錯卡片回到卡片匣，回饋說出是哪一種誤解，句子帶這張卡的數字或代入算式。同一張卡錯兩次自動給第一層提示（不扣分）。提示按一次升一層：①判斷方向 ②這張卡的關鍵關係 ③框出正確的框。每張卡 10 分，錯一次扣 3、提示一層扣 2，放對最低 4 分。
@@ -20486,7 +21569,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/sort-bins.md" <<'AGENT_
 |---|---|
 | `engine.js` | 純邏輯：亂數、互斥檢查（`binsOf`、`cardProblems`、`packProblems`）、出一回合（`makeRound`，不互斥就丟錯）、判斷（`judge`）、三層提示（`hintsFor`）、計分 |
 | `content/index.js` | 內容清單 `PACKS`、`kindLabel`（my-log 也會用它顯示中文） |
-| `content/line-type.js`、`content/point-place.js` | 內建兩個內容 |
+| `content/line-type.js`、`content/point-place.js` | 數學兩個內容 |
+| `content/var-role.js`、`law-type.js`、`hanzi-type.js`、`verb-form.js` | 自然、社會、國文、英語各一個內容 |
 | `app.js`、`index.html`、`style.css` | 畫面：卡片匣、框、回饋、提示、結算 |
 
 ## 內建內容
@@ -20495,12 +21579,23 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/sort-bins.md" <<'AGENT_
 |---|---|---|---|
 | `line-type` | 方程式圖形分類（七下 2-3） | 水平線（含 y = 0）、鉛垂線（含 x = 0）、斜線通過原點、斜線不通過原點 | `hv_swap`、`hv_as_slant`（只有一個字母卻當斜線）、`slant_as_hv`、`origin_check` |
 | `point-place` | 點在哪裡（七下 2-1） | 第一～第四象限、坐標軸上（含原點） | `quadrant_order`、`x_sign`、`y_sign`、`both_sign`、`axis_point` |
+| `var-role` | 實驗的變因（自然，題型卡 SCI-C03） | 操縱變因、應變變因、控制變因 | `manip_resp_swap`（→ SCI-C03-E2）、`control_as_manip`（→ D1）、`manip_as_control`（→ 卡片未列）、`result_control_mix`（→ D3） |
+| `law-type` | 法律責任的類型（社會，SOC-C21） | 民事責任、刑事責任、行政責任 | `admin_criminal_mix`（罰鍰不是罰金 → D1）、`civil_criminal_mix`（→ D2）、`civil_admin_mix`（→ 卡片未列） |
+| `hanzi-type` | 造字法則（國文，CHI-C07） | 象形、指事、會意、形聲 | `phono_missed`（→ D1）、`indicative_missed`（→ D2）、`picto_missed`（→ D3）、`compound_missed`（→ D4） |
+| `verb-form` | 動詞後面接什麼（英語，ENG-C05） | 接 V-ing、接 to V、使役（受詞＋原形）、感官（受詞＋原形或 V-ing） | `ing_as_to`（→ D2）、`to_as_ing`、`bare_infinitive`（照中文接原形 → D1）、`sense_causative_mix`、`object_pattern_missed`（後三個卡片未列） |
 
 `line-type` 會出 `y = 0`、`x = 0`、`3y = 6` 這類「看起來像別的」卡片：y = 0 過原點，但只有 y，所以只屬於水平線。網址 `?content=point-place` 換內容；不加時開始畫面讓孩子選。
 
+其他科四個內容的設計：
+
+- `var-role`：一回合抽兩個實驗（共 8 個實驗：糖溶解、豆苗照光、單擺、種子發芽、斜面小車、水蒸發、電磁鐵、燭火），每個實驗出操縱 1、應變 1、控制 2 張卡，卡片寫成「【實驗】變因」；兩個實驗的步驟是這一回合的說明（`cards()` 回傳 `{ intro, cards }`）。說明裡一定寫出「分別改成…」「記錄、量…」「同樣、各…」，正確的框只看說明就能判斷；第二層提示指出說明裡的那幾個字。
+- `law-type`：同一件事常常同時有好幾種責任，所以每張卡寫出「這一個後果」是什麼、誰決定的（賠償修理費、判處拘役、衛生局處以罰鍰…），依後果分類；回饋引用決定類型的那幾個字（`value.key`）。罰金是刑罰（刑法第 33 條）、罰鍰是行政罰（行政罰法）。
+- `hanzi-type`：只收課本常見、《說文》與教育部字典說法一致的字，有爭議的字不放（寸、旦、家、好、亦聲字，以及甲骨文有會意說法的「聞」）。
+- `verb-form`：只收一種接法的動詞；兩種都可以或意思會變的（like、start、stop、remember、try、help）和容易誤會的（have 使役 vs have to、feel like）不放。每個動詞有一句例句，第二層提示給同一句挖空。
+
 ## 新增一個內容
 
-在 `content/` 加一個檔案，`export default` 一個物件，再到 `content/index.js` 加一行 import 並放進 `PACKS`：
+在 `content/` 加一個檔案，`export default` 一個物件，再到 `content/index.js` 加一行 import 並放進 `PACKS`（其他科另加 `card: '<卡號>'` 與 `cardRefs: { 代碼: '<卡號>-D<n>' | '<卡號>-E<n>' | '<卡號>' }`，說明每個誤解代碼對到題型卡的第幾條誘答、第幾條常見錯法，或卡片沒有逐條列出）：
 
 ```js
 export default {
@@ -20516,7 +21611,8 @@ export default {
 
 - `has` 是唯一的對錯依據：一張卡的正確框＝唯一一個 `has` 為真的框。框的定義寫成互斥（例如「斜線、通過原點」而不是「通過原點」），框的 `note` 寫清楚邊界情況（「含 y = 0」）。
 - `diagnose` 每一種放錯都要回傳登記過的代碼與說明；一種代碼只對準一種誤解。
-- 改完跑 `node --test tests/<代碼>/`：互斥檢查（400 回合）、每張卡用卡片文字獨立驗算一次正確框、每個放錯回報登記的代碼、每個代碼至少觸發一次、三層提示。新內容要在測試的 `independent` 加一個不靠內容包係數的驗算函式。
+- 這一回合需要專用說明（例如兩個實驗的步驟）時，`cards(rng)` 回傳 `{ intro, cards }`，畫面把 `intro` 接在內容說明後面（換行照留）；只回傳陣列就照舊。
+- 改完跑 `node --test tests/<代碼>/`：互斥檢查（400 回合）、每張卡用卡片文字獨立驗算一次正確框、每個放錯回報登記的代碼、每個代碼至少觸發一次、三層提示。新內容要在測試的 `independent` 加一個不靠內容包係數的驗算函式（其他科用自己整理的答案表，或像 `law-type` 用關鍵字規則；答案表的每一項都要在回合裡出現過，`TABLE_ITEMS` 會檢查）；放錯的說明要帶卡片文字，案例卡可以改帶 `value.key`。其他科的內容另外檢查 `cardRefs` 和 `kinds` 一致、格式對、中文名稱彼此不包含。
 
 ## 瀏覽器實測
 
@@ -20539,6 +21635,8 @@ python3 scripts/bundle_single.py <目的地>/games/<代碼> <目的地>/<代碼>
 - 不要用 HTML5 拖放：iPhone、iPad 的觸控不支援；範本用 Pointer Events，並保留點選。
 - 框的名稱就是規則，不要寫成會讓兩框同時成立的說法；有疑問時先寫進 `has`，讓 `packProblems` 去找反例。
 - 卡片文字要用 −（不是 -）與 `x = 0` 這類標準寫法；新內容的測試要從文字獨立解析，不要只拿內容包自己的係數驗自己。
+- 文字長的卡片（案例、實驗變因）在手機寬會自動換行，不會撐出橫向捲動；卡片還是盡量控制在 25 字內，一回合 8 張才看得完。
+- 分類的依據要寫在卡片或說明裡：同一個量在不同實驗可以是不同的變因、同一件事可以同時有民事和刑事責任，卡片沒寫清楚就不互斥（程式抓不到這種「語意上的重疊」，要自己檢查）。
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_REFERENCES_SORT_BINS_MD_ADDF8EE3EB
 
 # math-practice-kit/references/step-board.md
@@ -20993,6 +22091,1071 @@ def main() -> None:
 if __name__ == '__main__':
     main()
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_BUNDLE_SINGLE_PY_AB746C9DA1
+
+# math-practice-kit/scripts/card_items.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/card_items.py")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/card_items.py" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_CARD_ITEMS_PY_00410F7D83'
+#!/usr/bin/env python3
+"""card_items.py — 用 question-bank-builder 的題型卡（題型卡/cards.json）出各科選擇題、盲測、做成小遊戲。
+
+規格就是 make_exam_docx.py 的 JSON（各科都能出 Word），每題多幾個題型卡欄位；欄位、檢查項目與三個 Agent 的盲測做法見
+references/card-items.md。卡片與題庫只讀，不改；不把官方原題寫進規格或小遊戲（check 會用原題指紋擋）。
+
+子命令：
+  scaffold --bank <題庫> (--card <卡號>[,<卡號>…] | --scope <SCOPE.json>) [--n 5] [--seed 1] --out <spec.json> [--grade 九年級] [--points 4]
+      產生規格骨架：每個題位帶卡號、骨架、answer_rule、目標通過率，正解字母先排好（平均、不連續三題同字母），
+      有 --scope 沒有 --card 時，--n 是總題數，從範圍內的題型卡依新制（111 年起）出題頻率分配；題位的代碼只留範圍內的，
+      每個錯誤選項先指定要照卡片的哪一條誘答寫（distractor_rules，代碼 <卡號>-D<第幾條>）。題組卡（kind=group）
+      每組照 sub_items 開小題，材料寫在 groups[].stimulus_text。「<待填…>」都要換成自己寫的內容。
+  check <spec.json> [--bank <題庫>] [--fingerprints <指紋檔> …] [--scope <SCOPE.json>] [--json]
+      結構檢查（非數學科沒有 SymPy 驗算，靠這一關）：待填欄位、四個選項不重複、剛好一個正解、每個錯誤選項都標了卡片的
+      誘答規則、正解位置分布、正解不要總是最長的選項、「如圖」沒附圖、題組小題數，以及原題指紋（和官方原題太像是 ERROR）；
+      有範圍（--scope 或 meta.scope_file）時，範圍外的學習內容代碼是 ERROR。
+      數學卡的題目照舊交給 check_items.py（SymPy）。要 python-docx 與 SymPy：用 python-tools-python 執行。
+  blind <spec.json> --out <資料夾>
+      盲測包：題本.md（不含答案、詳解、卡號、誘答規則）、作答.json（空白作答表）、packet.json（每題雜湊）。
+      交給「沒看過答案的另一個 Agent」作答，三個 Agent 的做法見 references/card-items.md〈盲測〉。
+  compare <spec.json> <作答.json> [--packet <資料夾>] [--write]
+      比對盲測作答；列出不一致、空白與作答者註記看不懂的題目（不一致或空白時結束碼 1）。
+      --write 把結果寫進 spec 的 meta.blind_test（mock-exam-builder 的 gates.py 讀同一個欄位）。
+  minigame --bank <題庫> --cards <卡號,…> [--spec <spec.json> …] [--no-sample] --out <資料夾>
+      每張卡一個選擇題小遊戲（assets/minigames/mcq.html）：卡片的試產題＋規格裡這張卡寫好的題目；
+      選錯時顯示那個選項背後的錯誤想法，誤解代碼是 <卡號>-D<誘答序號>（例 SCI-C03-D1），照 mistake-log 格式記錄。
+      另寫 misconceptions.json（代碼 → 卡片的誘答規則與迷思），並重做資料夾的入口頁。
+  export <spec.json> --out <exam.json> [--force]
+      給 make_exam_docx.py 用：題組材料併進該組第一小題的題幹（make_exam_docx.py 不認得 groups）。
+
+結束碼：0 通過；1 有 ERROR（或盲測不一致）；2 輸出檔已存在。
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as _dt
+import difflib
+import hashlib
+import json
+import random
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent
+SKILL = SCRIPTS.parent
+QBB = SKILL.parent / "question-bank-builder" / "scripts"
+MEB = SKILL.parent / "mock-exam-builder" / "scripts"
+LETTERS = "ABCD"
+TODO = "<待填"
+# 誤解代碼：<卡號>-D<distractors 第幾條>，或 <卡號>-E<common_errors 第幾條>（卡片的誘答沒有對到這個錯法時）
+CODE_RE = re.compile(r"^([A-Z]+-[A-Z]\d{2})-([DE])(\d+)$")
+FORMAT = "math-practice-kit/card-items"
+# 盲測包只放這些欄位（白名單：答案、詳解、卡號、誘答規則、難度、代碼一律不進）
+BLIND_KEEP = ("num", "stem", "options", "group", "table")
+SUBJECT_FROM_PREFIX = {"CHI": "國文", "ENG": "英語", "MATH": "數學", "SOC": "社會", "SCI": "自然"}
+
+
+class CardError(Exception):
+    pass
+
+
+# ───────────── 共用 ─────────────
+
+def load_json(p: Path):
+    return json.loads(Path(p).read_text(encoding="utf-8"))
+
+
+def write_json(p: Path, data) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def load_cards(bank: Path) -> dict[str, dict]:
+    p = Path(bank) / "題型卡" / "cards.json"
+    if not p.exists():
+        raise CardError(f"找不到題型卡：{p}（先用 question-bank-builder 做卡）")
+    data = load_json(p)
+    cards = data.get("cards", data) if isinstance(data, dict) else data
+    return {c["id"]: c for c in cards if isinstance(c, dict) and c.get("id")}
+
+
+def bank_subject(bank: Path) -> str:
+    p = Path(bank) / "BANK.json"
+    return str(load_json(p).get("subject") or "") if p.exists() else ""
+
+
+def card_subject(card_id: str) -> str:
+    return SUBJECT_FROM_PREFIX.get(card_id.split("-")[0], "")
+
+
+def is_math(card_id: str) -> bool:
+    return card_id.startswith("MATH-")
+
+
+def dcode(card_id: str, i: int) -> str:
+    """卡片第 i 條誘答（1 起算）的誤解代碼。"""
+    return f"{card_id}-D{i}"
+
+
+def iter_questions(spec: dict):
+    """逐題 (位置說明, section, 題目)；只看選擇題。"""
+    for sec in spec.get("sections") or []:
+        if sec.get("type") != "choice":
+            continue
+        for k, q in enumerate(sec.get("questions") or [], 1):
+            if isinstance(q, dict):
+                yield f"{sec.get('title', '選擇題')} 第 {q.get('num', k)} 題", sec, q
+
+
+def options_of(q: dict) -> list[str]:
+    o = q.get("options")
+    if isinstance(o, dict):
+        return [str(o.get(x, "")) for x in LETTERS]
+    return [str(x) for x in o] if isinstance(o, list) else []
+
+
+def norm_opt(s: str) -> str:
+    """比較選項是否重複：去空白、全形轉半形、英文不分大小寫。"""
+    s = "".join(chr(ord(c) - 0xFEE0) if 0xFF01 <= ord(c) <= 0xFF5E else c for c in str(s))
+    return re.sub(r"\s+", "", s).lower()
+
+
+def shown_len(s: str) -> int:
+    """選項印出來的長度（去空白、去數學標記的大括號）。"""
+    return len(re.sub(r"[\s{}]", "", str(s)))
+
+
+def todo_fields(obj, path="") -> list[str]:
+    out = []
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            out += todo_fields(v, f"{path}.{k}" if path else k)
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            out += todo_fields(v, f"{path}[{i}]")
+    elif isinstance(obj, str) and TODO in obj:
+        out.append(path)
+    return out
+
+
+def note_letter(n: str) -> tuple[str | None, str]:
+    m = re.match(r"^\s*[（(]\s*([A-Da-d])\s*[)）]\s*(.*)$", str(n), re.S)
+    return (m.group(1).upper(), m.group(2).strip()) if m else (None, str(n).strip())
+
+
+def clean_misconception(text: str) -> str:
+    """卡片的迷思描述去掉統計註記（「115-23 待加強學生 44% 選此」「（111-19 通過率…）」），留給學生看的那句。"""
+    s = re.sub(r"[（(][^（）()]*\d[^（）()]*[)）]", "", str(text or ""))
+    parts = [p.strip() for p in re.split(r"[；;]", s)]
+    keep = [p for p in parts if p and not re.search(r"\d{3}-\d{2}|%|通過率|待加強", p)]
+    return re.sub(r"[，、。\s]+$", "", "；".join(keep) or s.strip())
+
+
+def letters_free(text: str) -> str:
+    """詳解改成小遊戲的說明：選項會打亂，拿掉「故選 D」「正解 A」「(B)」這類字母。"""
+    s = str(text or "")
+    s = re.sub(r"[，,]?\s*(?:故|所以)?\s*(?:選|正解(?:是|為)?|答案(?:是|為)?)\s*[（(]?[A-D][)）]?", "", s)
+    s = re.sub(r"[（(][A-D][)）]", "", s)
+    return re.sub(r"\s{2,}", " ", s).strip(" ，,；;")
+
+
+def spec_hash(q: dict) -> str:
+    return hashlib.sha256(json.dumps(q, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+
+
+class Report:
+    def __init__(self):
+        self.errors: list[str] = []
+        self.warns: list[str] = []
+        self.notes: list[str] = []
+        self.measures: dict = {}
+
+    def err(self, m):
+        self.errors.append(m)
+
+    def warn(self, m):
+        self.warns.append(m)
+
+    def note(self, m):
+        self.notes.append(m)
+
+    def emit(self, title: str, as_json: bool) -> int:
+        if as_json:
+            print(json.dumps({"errors": self.errors, "warnings": self.warns, "notes": self.notes, "measures": self.measures},
+                             ensure_ascii=False, indent=1))
+        else:
+            for m in self.notes:
+                print(f"NOTE  {m}")
+            for m in self.errors:
+                print(f"ERROR {m}")
+            for m in self.warns:
+                print(f"WARN  {m}")
+            print(f"{title} errors={len(self.errors)} warnings={len(self.warns)}")
+        return 1 if self.errors else 0
+
+
+# ───────────── 出題範圍（question-bank-builder 的 scope.py） ─────────────
+
+def scope_module():
+    if str(QBB) not in sys.path:
+        sys.path.insert(0, str(QBB))
+    try:
+        import scope  # noqa: E402  question-bank-builder 的範圍工具（只用標準函式庫）
+        return scope
+    except ImportError as e:
+        raise CardError(f"找不到 question-bank-builder 的 scope.py（{QBB}）：先安裝 question-bank-builder") from e
+
+
+def load_scope(path, bank=None):
+    mod = scope_module()
+    try:
+        return mod.load_scope(path, bank=bank)
+    except mod.ScopeError as e:
+        raise CardError(f"出題範圍讀不到：{e}") from e
+
+
+def allocate(total: int, weights: dict[str, float]) -> dict[str, int]:
+    """最大餘數法：total 題照權重分給各張卡（權重全 0 就平均）。"""
+    keys = list(weights)
+    if not keys or total <= 0:
+        return {}
+    w = [max(0.0, float(weights[k])) for k in keys]
+    if not any(w):
+        w = [1.0] * len(keys)
+    raw = [total * x / sum(w) for x in w]
+    base = [int(x) for x in raw]
+    for i in sorted(range(len(keys)), key=lambda i: (raw[i] - base[i], w[i]), reverse=True)[: total - sum(base)]:
+        base[i] += 1
+    return {k: n for k, n in zip(keys, base) if n > 0}
+
+
+# ───────────── scaffold ─────────────
+
+def answer_plan(n: int, rng: random.Random) -> list[str]:
+    """n 題的正解字母：各字母題數相差不超過 1，不連續三題同一個字母。"""
+    for _ in range(200):
+        seq = (LETTERS * (n // 4 + 1))[:n]
+        seq = list(seq)
+        rng.shuffle(seq)
+        if all(not (seq[i] == seq[i - 1] == seq[i - 2]) for i in range(2, n)):
+            return seq
+    return seq
+
+
+def card_ref(card: dict) -> dict:
+    """寫進 meta.card_items.cards 的參考資料（照卡寫題時看；不進盲測包）。"""
+    keep = ("kind", "skeleton", "subtopic", "codes", "perf", "difficulty", "target_pass_rate", "stem_pattern", "stimulus",
+            "variables", "answer_rule", "quality_checks", "sub_items")
+    ref = {k: card[k] for k in keep if card.get(k) not in (None, "", [])}
+    ref["distractors"] = [{"code": dcode(card["id"], i), "rule": d.get("rule", ""), "misconception": d.get("misconception", "")}
+                          for i, d in enumerate(card.get("distractors") or [], 1)]
+    if card.get("common_errors"):   # 卡片誘答沒有對到的錯法，distractor_rules 用 E 代碼
+        ref["common_errors"] = [{"code": f"{card['id']}-E{i}", "text": e} for i, e in enumerate(card["common_errors"], 1)]
+    return ref
+
+
+def scope_codes(card: dict, scope=None) -> list[str]:
+    """題位的學習內容代碼：沒有範圍就用卡片的；有範圍就用範圍內的（卡片沒列、但這張卡範圍內的題目用過的代碼也算）。"""
+    if scope is None:
+        return list(card.get("codes") or [])
+    row = scope.card(card["id"]) or {}
+    if row.get("in_scope_codes"):
+        return list(row["in_scope_codes"])
+    return [c for c in card.get("codes") or [] if scope.contains(c)]
+
+
+def slot(card: dict, num: int, ans: str, picks: list[int], extra: dict | None = None, scope=None) -> dict:
+    cid = card["id"]
+    wrong = [x for x in LETTERS if x != ans]
+    rules = {w: dcode(cid, i) for w, i in zip(wrong, picks)}
+    dist = card.get("distractors") or []
+    opts = [f"{TODO}：正解，照 answer_rule>" if x == ans else
+            f"{TODO}：誘答，照 {rules[x]}「{dist[picks[wrong.index(x)] - 1].get('rule', '')}」>" for x in LETTERS]
+    q = {
+        "num": num, "card": cid, "skeleton": card.get("skeleton", ""), "answer_rule": card.get("answer_rule", ""),
+        "unit": card.get("skeleton", ""), "bloom": f"{TODO}：記憶／理解／應用／分析>",
+        "codes": scope_codes(card, scope), "perf": card.get("perf") or [],
+        "difficulty": card.get("difficulty", ""),
+        "stem": f"{TODO}：照 stem_pattern 寫，不抄官方原題>",
+        "options": opts, "answer": ans, "distractor_rules": rules,
+        "distractor_notes": [f"({w}) {TODO}：這個選項背後的錯誤想法，例：{clean_misconception(dist[picks[wrong.index(w)] - 1].get('misconception', ''))}>"
+                             for w in wrong],
+        "solution": f"{TODO}：為什麼正解對、每個誘答錯在哪（照 answer_rule 一步一步）>",
+        "source": f"自編（題型卡 {cid}）",
+    }
+    if card.get("target_pass_rate"):
+        q["target_pass_rate"] = card["target_pass_rate"]
+    if card.get("subtopic"):
+        q["subtopic"] = card["subtopic"]
+    if card.get("content_none_ok"):
+        q["content_none"] = True
+    if extra:
+        q.update(extra)
+    return q
+
+
+def scope_counts(sc, cards: dict, total: int) -> tuple[dict[str, int], list[str]]:
+    """範圍內的題型卡依新制出題頻率（範圍內的題數）分配 total 題；題組卡換算成組數。"""
+    notes, weights = [], {}
+    for cid in sc.cards:
+        c, row = cards.get(cid), sc.card(cid) or {}
+        if not c:
+            continue
+        if c.get("kind") not in ("choice", "group"):
+            notes.append(f"{cid} 是 {c.get('kind')} 卡，card_items 不出，略過")
+            continue
+        if len(c.get("distractors") or []) < 3:
+            notes.append(f"{cid} 的誘答規則不到 3 條，略過")
+            continue
+        weights[cid] = (row.get("freq_new_in_scope") or 0, row.get("freq_new") or 0)
+    if not weights:
+        raise CardError(f"範圍（{sc.label}）內沒有可以出選擇題的題型卡（要 choice 或 group、誘答至少 3 條）")
+    if any(w[0] for w in weights.values()):
+        weights = {k: w[0] for k, w in weights.items()}   # 新制範圍內的題數
+    elif any(w[1] for w in weights.values()):
+        notes.append("範圍內的卡在新制都沒有範圍內的題目：改用這些卡新制的總題數分配")
+        weights = {k: w[1] for k, w in weights.items()}
+    else:
+        notes.append("範圍內的卡新制都沒有出過題：平均分配")
+        weights = {k: 1 for k in weights}
+    alloc = allocate(total, weights)
+    counts = {}
+    for cid, k in alloc.items():
+        c = cards[cid]
+        counts[cid] = max(1, round(k / len(c.get("sub_items") or [{}, {}]))) if c["kind"] == "group" else k
+    return counts, notes
+
+
+def cmd_scaffold(a) -> int:
+    bank = Path(a.bank).expanduser().resolve()
+    cards = load_cards(bank)
+    sc = load_scope(a.scope, bank=bank) if a.scope else None
+    notes: list[str] = []
+    if a.card:
+        ids = [x.strip() for x in a.card.split(",") if x.strip()]
+        counts = {cid: a.n for cid in ids}
+    elif sc is not None:
+        counts, notes = scope_counts(sc, cards, a.n)
+        ids = list(counts)
+    else:
+        raise CardError("要給 --card（卡號）或 --scope（從範圍內的題型卡依出題頻率分配）")
+    missing = [x for x in ids if x not in cards]
+    if missing:
+        raise CardError(f"題庫沒有這些卡：{missing}（可用的卡：{', '.join(sorted(cards))[:300]}…）")
+    if sc is not None:
+        outside = [x for x in ids if x not in sc.cards]
+        if outside:
+            raise CardError(f"這些卡不在範圍（{sc.label}）內：{outside}；範圍內的卡：{', '.join(sc.cards)[:300]}")
+    out = Path(a.out).expanduser()
+    if out.exists() and not a.force:
+        print(f"ERROR 已存在：{out}（不覆寫；要蓋掉加 --force）", file=sys.stderr)
+        return 2
+    rng = random.Random(a.seed)
+    questions, groups, refs = [], [], {}
+    plan_n = 0
+    for cid in ids:
+        c = cards[cid]
+        if c.get("kind") not in ("choice", "group"):
+            raise CardError(f"{cid} 是 {c.get('kind')} 卡：card_items 只出選擇題與題組；非選、寫作照 references/exam-paper.md")
+        if len(c.get("distractors") or []) < 3:
+            raise CardError(f"{cid} 的誘答規則不到 3 條，沒辦法每個錯誤選項各對一條")
+        refs[cid] = card_ref(c)
+        if sc is not None:
+            refs[cid]["codes"] = scope_codes(c, sc)
+        if c["kind"] == "group":
+            subs = c.get("sub_items") or [{}, {}]
+            plan_n += counts[cid] * len(subs)
+        else:
+            plan_n += counts[cid]
+    letters = answer_plan(plan_n, rng)
+    num = 0
+    for cid in ids:
+        c = cards[cid]
+        k = len(c["distractors"])
+        rot = 0
+        reps = counts[cid]
+        for g in range(reps):
+            subs = (c.get("sub_items") or [{}, {}]) if c["kind"] == "group" else [None]
+            gid = f"G{len(groups) + 1}" if c["kind"] == "group" else None
+            nums = []
+            for sub in subs:
+                num += 1
+                nums.append(num)
+                picks = [((rot + j) % k) + 1 for j in range(3)]
+                rot += 3
+                extra = {}
+                if gid:
+                    extra["group"] = gid
+                    if isinstance(sub, dict):
+                        if sub.get("skeleton"):
+                            extra["sub_item"] = sub.get("skeleton")
+                        if sub.get("difficulty"):
+                            extra["difficulty"] = sub.get("difficulty")
+                questions.append(slot(c, num, letters[num - 1], picks, extra, scope=sc))
+            if gid:
+                groups.append({"id": gid, "card": cid, "nums": nums, "stimulus_text": f"{TODO}：照 stimulus 寫材料，有出處就註明>",
+                               "source": "self"})
+    subj = a.subject or bank_subject(bank) or card_subject(ids[0])
+    spec = {
+        "meta": {
+            "subject": subj, "grade": a.grade, "exam_name": "題型卡練習", "scope": "題型卡 " + "、".join(f"{i} {cards[i].get('skeleton', '')}" for i in ids),
+            "total_points": a.points * len(questions), "bloom_levels": 4, "blueprint_rows": "unit",
+            "file_stem": "card-" + "-".join(ids),
+            "card_items": {"format": FORMAT, "version": 1, "bank": str(bank), "made": _dt.date.today().isoformat(), "seed": a.seed,
+                           "how": "把每個以「＜待填」開頭的欄位換成自己寫的內容；每個錯誤選項照 distractor_rules 指定的那一條誘答寫（要換成別條：D 是卡片 distractors 第幾條、E 是 common_errors 第幾條）；"
+                                  "選項位置可以調，調了就一起改 answer、distractor_rules、distractor_notes。寫完跑 card_items.py check。",
+                           "cards": refs},
+        },
+        "sections": [{"title": "一、選擇題", "type": "choice", "points_each": a.points, "questions": questions}],
+    }
+    if groups:
+        spec["groups"] = groups
+    if sc is not None:
+        spec["meta"]["card_items"]["scope"] = sc.summary()
+        if a.scope and Path(a.scope).exists():
+            spec["meta"]["scope_file"] = str(Path(a.scope).resolve())
+        if not a.card:
+            spec["meta"]["scope"] = sc.label
+            spec["meta"]["file_stem"] = "card-scope"
+    write_json(out, spec)
+    for n in notes:
+        print(f"NOTE {n}")
+    if sc is not None and not a.card:
+        print("範圍內的題型卡分配（依新制出題頻率）：" + "、".join(f"{cid} {k}{'組' if cards[cid]['kind'] == 'group' else '題'}"
+                                                   for cid, k in counts.items()))
+    print(f"OK {out}：{len(questions)} 題（卡 {', '.join(ids)}；題組 {len(groups)} 組），正解字母 {''.join(letters)}")
+    print("下一步：把每個「<待填…>」換成自己寫的題目，再跑 python-tools-python scripts/card_items.py check", out)
+    return 0
+
+
+# ───────────── check ─────────────
+
+def fingerprint_index(bank: Path | None, extra: list[str], rep: Report):
+    sys.path.insert(0, str(QBB))
+    try:
+        import fingerprint  # noqa: E402  question-bank-builder 的原題指紋（只用標準函式庫）
+    except ImportError:
+        rep.err(f"找不到 question-bank-builder 的 fingerprint.py（{QBB}）：沒辦法比對原題，先安裝 question-bank-builder")
+        return None, None
+    paths = [str(Path(p).expanduser()) for p in extra]
+    tmp = None
+    if bank and not paths:
+        built = bank / "指紋" / "fingerprints.json"
+        if built.exists():
+            paths = [str(built)]
+        else:
+            try:
+                data, _ = fingerprint.build(bank, passages=True)
+            except (OSError, ValueError) as e:
+                rep.err(f"讀不到題庫 {bank} 的題目，沒辦法比對原題（{e}）；題庫在 Google Drive 上就等同步完再跑")
+                return None, None
+            tmp = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
+            json.dump(data, tmp, ensure_ascii=False)
+            tmp.close()
+            paths = [tmp.name]
+    if not paths:
+        rep.warn("沒有題庫也沒有 --fingerprints：沒比對原題（規格的 meta.card_items.bank 或 --bank 擇一）")
+        return None, None
+    try:
+        return fingerprint, fingerprint.load_index(paths, None)
+    finally:
+        if tmp:
+            Path(tmp.name).unlink(missing_ok=True)
+
+
+def figure_checker(rep: Report):
+    """沿用 make_exam_docx.py 的「如圖」判斷（它要 python-docx）。"""
+    sys.path.insert(0, str(SCRIPTS))
+    try:
+        import make_exam_docx  # noqa: E402
+        return make_exam_docx.figure_gap
+    except (ImportError, SystemExit):
+        rep.err("要用 python-tools-python 執行 check（沿用 make_exam_docx.py 的「如圖」判斷需要 python-docx）")
+        return None
+
+
+def check_spec(spec: dict, bank: Path | None, fps: list[str] | None = None, scope=None, spec_path: Path | None = None) -> Report:
+    rep = Report()
+    meta = spec.get("meta") or {}
+    if scope is None and meta.get("scope_file"):
+        f = Path(meta["scope_file"])
+        scope = f if f.is_absolute() or spec_path is None else spec_path.parent / f
+    sc = None
+    if scope is not None:
+        try:
+            sc = scope if hasattr(scope, "out_of_scope") else load_scope(scope)
+        except CardError as e:
+            rep.err(str(e))
+    ci = (spec.get("meta") or {}).get("card_items") or {}
+    if bank is None and ci.get("bank"):
+        bank = Path(ci["bank"])
+    cards = {}
+    if bank:
+        try:
+            cards = load_cards(bank)
+        except CardError as e:
+            rep.err(str(e))
+    elif ci.get("cards"):
+        cards = {k: {"id": k, **v} for k, v in ci["cards"].items()}
+    todo = todo_fields(spec)
+    if todo:
+        rep.err(f"還有 {len(todo)} 個待填欄位：{'、'.join(todo[:8])}{'…' if len(todo) > 8 else ''}")
+    figure_gap = figure_checker(rep)
+    fp_mod, fp_idx = fingerprint_index(bank, fps or [], rep)
+    groups = {g.get("id"): g for g in spec.get("groups") or [] if isinstance(g, dict)}
+    qs = list(iter_questions(spec))
+    if not qs:
+        rep.err("規格裡沒有選擇題（sections[].type = choice）")
+    seq, longest, math_qs = [], [], []
+    for where, sec, q in qs:
+        cid = str(q.get("card") or "")
+        card = cards.get(cid)
+        if not cid:
+            rep.err(f"{where}：沒有 card（卡號）")
+        elif cards and not card:
+            rep.err(f"{where}：題庫沒有卡 {cid}")
+        opts = options_of(q)
+        if len(opts) != 4:
+            rep.err(f"{where}：選項要剛好 4 個，現在 {len(opts)} 個")
+        if any(not o.strip() for o in opts):
+            rep.err(f"{where}：有空白的選項")
+        normed = [norm_opt(o) for o in opts]
+        dup = sorted({opts[i] for i in range(len(opts)) if normed.count(normed[i]) > 1})
+        if dup:
+            rep.err(f"{where}：選項重複 {dup}")
+        ans = re.sub(r"[()（）\s]", "", str(q.get("answer", ""))).upper()
+        if len(ans) != 1 or ans not in LETTERS[:max(len(opts), 1)]:
+            rep.err(f"{where}：answer 要剛好一個 A～D 的字母，現在「{q.get('answer')}」")
+            ans = ""
+        else:
+            seq.append(ans)
+        if not str(q.get("stem") or "").strip():
+            rep.err(f"{where}：沒有題幹 stem")
+        if not q.get("solution"):
+            rep.warn(f"{where}：沒有 solution（答案卷只會有答案）")
+        # 每個錯誤選項都要標卡片的誘答規則
+        rules = q.get("distractor_rules") if isinstance(q.get("distractor_rules"), dict) else {}
+        nd = {"D": len((card or {}).get("distractors") or []), "E": len((card or {}).get("common_errors") or [])}
+        used = []
+        for x in LETTERS[:len(opts)]:
+            r = str(rules.get(x) or "")
+            if x == ans:
+                if r:
+                    rep.err(f"{where}：正解 {x} 不應該有誘答規則（{r}）；調過選項位置要一起改 distractor_rules")
+                continue
+            m = CODE_RE.match(r)
+            if not r:
+                rep.err(f"{where}：錯誤選項 ({x}) 沒有標卡片的誘答規則（distractor_rules.{x}，寫 {cid or '<卡號>'}-D<第幾條> 或 -E<第幾條>）")
+            elif not m or m.group(1) != cid:
+                rep.err(f"{where}：({x}) 的誘答規則「{r}」不是這張卡的寫法（{cid}-D<第幾條> 或 {cid}-E<第幾條>）")
+            elif card and not 1 <= int(m.group(3)) <= nd[m.group(2)]:
+                what = "誘答（distractors）" if m.group(2) == "D" else "常見錯法（common_errors）"
+                rep.err(f"{where}：({x}) 的「{r}」超出範圍：{cid} 只有 {nd[m.group(2)]} 條{what}")
+            else:
+                used.append(r)
+        if len(used) != len(set(used)):
+            rep.warn(f"{where}：兩個錯誤選項用了同一條誘答規則（{used}）；每個誘答最好對準不同的迷思")
+        notes = {note_letter(n)[0] for n in q.get("distractor_notes") or []}
+        miss = [x for x in LETTERS[:len(opts)] if x != ans and x not in notes]
+        if ans and miss:
+            rep.warn(f"{where}：distractor_notes 少了 {miss}（批改時 homework-grader 靠它說出學生選錯的想法）")
+        # 正解是不是最長
+        if ans and len(opts) == 4:
+            lens = [shown_len(o) for o in opts]
+            mine = lens[LETTERS.index(ans)]
+            others = [L for i, L in enumerate(lens) if LETTERS[i] != ans]
+            if mine > max(others):
+                longest.append(q.get("num"))
+                if mine >= 1.3 * max(others) and mine - max(others) >= 4:
+                    rep.err(f"{where}：正解 ({ans}) 明顯比其他選項長（{mine} 字，其他最長 {max(others)} 字），看長度就猜得到；"
+                             "把誘答寫得一樣完整，或把正解精簡")
+        # 「如圖」沒附圖（題組看材料）
+        if figure_gap:
+            word = figure_gap(q)
+            g = groups.get(q.get("group")) if q.get("group") else None
+            if not word and g and not g.get("figure") and not q.get("figure"):
+                word = figure_gap({"stem": g.get("stimulus_text", "")})
+            if word:
+                rep.err(f"{where}：題目提到圖（「{word}」）卻沒有附圖；補 figure，或改寫成不用看圖的題目")
+        if card and card.get("target_pass_rate") and not q.get("target_pass_rate"):
+            rep.warn(f"{where}：沒有 target_pass_rate（卡片 {cid} 給 {card['target_pass_rate']}）")
+        if sc is not None:
+            outside = sc.out_of_scope(q.get("codes") or [])
+            if outside:
+                rep.err(f"{where}：{'、'.join(outside)} 不在出題範圍（{sc.label}）")
+        if is_math(cid):
+            math_qs.append(q)
+        # 原題指紋
+        if fp_idx is not None and not todo_fields(q):
+            g = groups.get(q.get("group")) if q.get("group") else None
+            text = "\n".join([str((g or {}).get("stimulus_text") or ""), fp_mod.item_text(q)])
+            over, near = fp_mod.match_text(text, fp_idx)
+            if over:
+                hits = "、".join("{} {} {} 段".format(h["id"], h["kind"], h["hits"]) for h in over[:3])
+                rep.err(f"{where}：和官方原題太像（{hits}），不可照抄官方題：換情境、換材料、換問法")
+            elif near:
+                hits = "、".join("{} {} 段".format(h["id"], h["hits"]) for h in near[:3])
+                rep.warn(f"{where}：和原題有部分字面相同（{hits}），看一下是不是抄到原題的句子")
+    # 全份：正解位置
+    n = len(seq)
+    if n:
+        counts = {x: seq.count(x) for x in LETTERS}
+        rep.measures["answers"] = "".join(seq)
+        rep.measures["answer_counts"] = counts
+        top = max(counts.values())
+        if n >= 4 and top > n / 2:
+            rep.err(f"正解分布太集中 {counts}：{n} 題裡同一個字母超過一半，學生猜得到；調換幾題的選項順序")
+        elif 2 <= n <= 3 and len(set(seq)) == 1:
+            rep.warn(f"{n} 題的正解都是 {seq[0]}")
+        if n >= 8 and min(counts.values()) == 0:
+            rep.warn(f"正解分布 {counts}：{n} 題卻有字母一次都沒有")
+        run = 1
+        for i in range(1, n):
+            run = run + 1 if seq[i] == seq[i - 1] else 1
+            if run == 3:
+                rep.warn(f"正解連續三題都是 {seq[i]}（第 {i - 1}～{i + 1} 題）")
+        rep.measures["answer_longest"] = longest
+        if n >= 3 and len(longest) > n / 2:
+            rep.err(f"正解是最長選項的題目太多：第 {longest} 題（{len(longest)}／{n}）。盲測抓過這種洩答：讓誘答和正解一樣完整，"
+                     "或讓最長的選項輪流是誘答")
+        elif longest:
+            rep.note(f"正解剛好是最長選項的題目：{longest}（{len(longest)}／{n}，不超過一半就不算洩答）")
+    # 題組小題數
+    for gid, g in groups.items():
+        members = [q for _, _, q in qs if q.get("group") == gid]
+        card = cards.get(str(g.get("card") or (members[0].get("card") if members else "")))
+        if not str(g.get("stimulus_text") or "").strip() and not g.get("figure"):
+            rep.err(f"題組 {gid}：沒有材料（stimulus_text）")
+        lo, hi = 2, 7
+        subs = (card or {}).get("sub_items") or []
+        if subs and all(isinstance(s, dict) and "no" in s for s in subs):
+            optional = [s for s in subs if re.match(r"^\s*選用", str(s.get("skeleton", "")))]
+            lo, hi = max(2, len(subs) - len(optional)), len(subs)
+        if not lo <= len(members) <= hi:
+            rep.err(f"題組 {gid}（{(card or {}).get('id', '')}）有 {len(members)} 小題，這張卡的題組要 {lo}～{hi} 小題")
+        nums = [q.get("num") for q in members]
+        if g.get("nums") and list(g["nums"]) != nums:
+            rep.err(f"題組 {gid}：nums {g['nums']} 和掛上這個題組的題號 {nums} 不一樣")
+    for _, _, q in qs:
+        if q.get("group") and q["group"] not in groups:
+            rep.err(f"第 {q.get('num')} 題掛在題組 {q['group']}，但 groups 沒有這一組")
+    # 數學卡：照舊交給 check_items.py（SymPy）
+    if math_qs:
+        try:
+            import check_items  # noqa: E402
+            res = check_items.check_spec({"sections": [{"title": "數學卡", "type": "choice", "questions": math_qs}]})
+        except (ImportError, RuntimeError) as e:
+            rep.err(f"數學卡的題目要用 check_items.py（SymPy）驗：{e}")
+            res = []
+        for where, status, msg in res:
+            if status == "fail":
+                rep.err(f"（SymPy）{where}：{msg}")
+            elif status == "skip":
+                rep.warn(f"（SymPy）{where}：{msg}")
+    rep.measures["items"] = n
+    if sc is not None:
+        rep.measures["scope"] = sc.label
+    return rep
+
+
+def cmd_check(a) -> int:
+    spec = load_json(Path(a.spec))
+    rep = check_spec(spec, Path(a.bank).expanduser().resolve() if a.bank else None, a.fingerprints,
+                     scope=Path(a.scope) if a.scope else None, spec_path=Path(a.spec))
+    return rep.emit("CARD-ITEMS-CHECK", a.json)
+
+
+# ───────────── blind／compare ─────────────
+
+def cmd_blind(a) -> int:
+    spec_path = Path(a.spec)
+    spec = load_json(spec_path)
+    todo = todo_fields(spec)
+    if todo:
+        print(f"ERROR 還有待填欄位（{'、'.join(todo[:5])}）：寫完並通過 check 再做盲測", file=sys.stderr)
+        return 1
+    out = Path(a.out).expanduser()
+    if out.exists() and any(out.iterdir()):
+        print(f"ERROR 已存在而且不是空的：{out}（不覆寫）", file=sys.stderr)
+        return 2
+    groups = {g.get("id"): g for g in spec.get("groups") or []}
+    items, md, shown = [], [], set()
+    meta = spec.get("meta") or {}
+    md += [f"# {meta.get('subject', '')}題目（盲測用題本）", "",
+           "你是第一次看到這些題目的作答者。只讀這個資料夾，不要打開其他檔案。每題選一個答案（A～D），寫進同資料夾的「作答.json」：",
+           "answers 填字母；覺得有兩個選項都對、條件不夠、題意不清或看不懂，寫在 notes（寫哪裡、為什麼）。", ""]
+    (out / "fig").mkdir(parents=True, exist_ok=True)
+    for where, _, q in iter_questions(spec):
+        item = {k: q[k] for k in BLIND_KEEP if k in q}
+        g = groups.get(q.get("group")) if q.get("group") else None
+        if g and g.get("id") not in shown:
+            shown.add(g.get("id"))
+            md += [f"> 題組（第 {g.get('nums', ['?'])[0]}～{g.get('nums', ['?'])[-1]} 題）", ">",
+                   "> " + str(g.get("stimulus_text") or "").replace("\n", "\n> "), ""]
+        for fig in [q.get("figure")] + ([g.get("figure")] if g else []):
+            if isinstance(fig, dict) and fig.get("path"):
+                src = (spec_path.parent / fig["path"]).resolve()
+                if src.exists():
+                    shutil.copy2(src, out / "fig" / src.name)
+                    item.setdefault("figures", []).append(f"fig/{src.name}")
+        md.append(f"**{q.get('num')}.** " + str(q.get("stem") or "").replace("\n", "  \n"))
+        for f in item.get("figures", []):
+            md.append(f"![附圖]({f})")
+        if isinstance(q.get("table"), list):
+            rows = q["table"]
+            md += ["", "| " + " | ".join(map(str, rows[0])) + " |", "|" + "---|" * len(rows[0])]
+            md += ["| " + " | ".join(map(str, r)) + " |" for r in rows[1:]]
+        md.append("")
+        for x, o in zip(LETTERS, options_of(q)):
+            md.append(f"- ({x}) {o}")
+        md.append("")
+        items.append({**item, "hash": spec_hash(q)})
+    if not any((out / "fig").iterdir()):
+        (out / "fig").rmdir()
+    (out / "題本.md").write_text("\n".join(md), encoding="utf-8")
+    write_json(out / "作答.json", {"agent": "", "answers": {str(i["num"]): "" for i in items}, "notes": {},
+                                  "how": "answers 每題填 A～D；兩個都對、條件不足、看不懂寫在 notes（題號: 說明）"})
+    write_json(out / "packet.json", {"format": FORMAT + "/blind", "spec": str(spec_path.resolve()), "made": _dt.datetime.now().isoformat(timespec="seconds"),
+                                     "items": [{"num": i["num"], "hash": i["hash"]} for i in items]})
+    print(f"OK {out}：題本.md、作答.json、packet.json（{len(items)} 題，不含答案、詳解、卡號、誘答規則）")
+    print("下一步：交給沒看過答案的另一個 Agent 只讀這個資料夾作答（做法見 references/card-items.md〈盲測〉），再跑 compare")
+    return 0
+
+
+def normalizer():
+    sys.path.insert(0, str(MEB))
+    try:
+        import workflow  # noqa: E402  mock-exam-builder 盲測比對用的答案正規化
+        return lambda v: workflow.normalize_answer("choice", v)
+    except Exception:  # noqa: BLE001 沒有 mock-exam-builder 時用同樣的規則
+        return lambda v: str(v or "").strip().upper().strip("()（）")
+
+
+def read_answers(p: Path) -> tuple[dict, dict, str]:
+    data = load_json(p)
+    if isinstance(data, list):
+        ans = {str(r.get("num")): r.get("answer", "") for r in data if isinstance(r, dict)}
+        notes = {str(r.get("num")): r.get("note", "") for r in data if isinstance(r, dict) and r.get("note")}
+        return ans, notes, ""
+    if isinstance(data, dict) and isinstance(data.get("answers"), dict):
+        return ({str(k): v for k, v in data["answers"].items()}, {str(k): v for k, v in (data.get("notes") or {}).items() if v},
+                str(data.get("agent") or ""))
+    if isinstance(data, dict):
+        return {str(k): v for k, v in data.items()}, {}, ""
+    raise CardError("作答檔要是 {\"answers\": {題號: 字母}, \"notes\": {…}} 或 {題號: 字母}")
+
+
+def cmd_compare(a) -> int:
+    spec_path = Path(a.spec)
+    spec = load_json(spec_path)
+    ans, notes, agent = read_answers(Path(a.answers))
+    norm = normalizer()
+    changed = set()
+    if a.packet:
+        pk = load_json(Path(a.packet) / "packet.json")
+        old = {str(i["num"]): i["hash"] for i in pk.get("items", [])}
+        changed = {str(q.get("num")) for _, _, q in iter_questions(spec) if old.get(str(q.get("num"))) not in (None, spec_hash(q))}
+    rows, mism, blank = [], [], []
+    for _, _, q in iter_questions(spec):
+        n = str(q.get("num"))
+        key, got = norm(q.get("answer")), norm(ans.get(n, ""))
+        rec = {"num": q.get("num"), "key": key, "blind": got, "match": bool(got) and got == key, "note": str(notes.get(n, "")).strip(),
+               "stale": n in changed}
+        rows.append(rec)
+        if rec["stale"]:
+            rec["match"] = False
+            print(f"STALE 第 {n} 題在做盲測包之後改過，這一題的盲測結果不算數：重做盲測包，再請沒看過答案的 Agent 作答")
+        elif not got:
+            blank.append(n)
+            print(f"WARN  第 {n} 題：盲測沒作答" + (f"；註記：{rec['note']}" if rec["note"] else ""))
+        elif not rec["match"]:
+            mism.append(n)
+            print(f"MISMATCH 第 {n} 題：答案 {key}，盲測 {got}" + (f"；註記：{rec['note']}" if rec["note"] else "")
+                  + "。先檢查題目有沒有歧義、兩個都對或條件不足，修題後重做盲測")
+        elif rec["note"]:
+            print(f"NOTE  第 {n} 題：答對，但作答者註記「{rec['note']}」，看一下題意是不是不清楚")
+    agree = sum(r["match"] for r in rows)
+    stale = [str(r["num"]) for r in rows if r["stale"]]
+    print(f"BLIND 一致 {agree}/{len(rows)}，不一致 {len(mism)} 題，空白 {len(blank)} 題，改過要重測 {len(stale)} 題"
+          + (f"（作答者：{agent}）" if agent else ""))
+    if a.write:
+        spec.setdefault("meta", {})["blind_test"] = {
+            "agent": agent, "compared_at": _dt.datetime.now().isoformat(timespec="seconds"),
+            "answers": {str(r["num"]): r["blind"] for r in rows}, "agreement": f"{agree}/{len(rows)}",
+            "mismatch": mism, "stale": stale,
+            "unresolved": sorted(set(mism + blank + stale), key=lambda x: int(x) if x.isdigit() else 0),
+            "notes": {str(r["num"]): r["note"] for r in rows if r["note"]},
+        }
+        write_json(spec_path, spec)
+        print(f"已寫進 {spec_path} 的 meta.blind_test")
+    return 1 if mism or blank or stale else 0
+
+
+# ───────────── minigame ─────────────
+
+def sample_question(card: dict) -> dict | None:
+    """卡片的試產題 → 小遊戲的一題；認不出結構（題組的特殊格式）就略過。"""
+    s = card.get("sample") or {}
+    opts = s.get("options")
+    if not (isinstance(opts, list) and len(opts) == 4 and s.get("stem") and str(s.get("answer", "")).upper() in LETTERS):
+        return None
+    stem = str(s["stem"])
+    if s.get("stimulus"):
+        stem = f"{s['stimulus']}\n\n{stem}"
+    return {"stem": stem, "options": [str(o) for o in opts], "answer": str(s["answer"]).upper(), "rationale": str(s.get("rationale") or "")}
+
+
+def map_rationale(card: dict, sq: dict) -> dict[str, tuple[str | None, str]]:
+    """從試產題的 rationale 找出每個錯誤選項對到第幾條誘答：(代碼或 None, 那一句說明)。
+    認得的寫法：「(A)…對應誘答1」「A …對應第 1 條」「對應「迷思原文」」「（誘答 2）」，選項用字母或選項文字指認。"""
+    cid, dist = card["id"], card.get("distractors") or []
+    wrong = [x for x in LETTERS if x != sq["answer"]]
+    out: dict[str, tuple[str | None, str]] = {}
+    clauses = [c.strip() for c in re.split(r"[；;。]", sq["rationale"]) if c.strip()]
+    texts = sorted(((sq["options"][LETTERS.index(x)], x) for x in wrong), key=lambda t: -len(t[0]))
+    for cl in clauses:
+        letters = set(re.findall(r"[（(]([A-D])[)）]", cl))
+        lead = re.match(r"^\s*((?:[A-D][、，,和與及]\s*)*[A-D])(?![A-Za-z])", cl)
+        if lead:
+            letters |= set(re.findall(r"[A-D]", lead.group(1)))
+        if not letters:
+            rest = cl
+            for t, x in texts:
+                if len(t) >= 2 and t in rest:
+                    letters.add(x)
+                    rest = rest.replace(t, "")
+        letters &= set(wrong)
+        if not letters:
+            continue
+        idx = None
+        m = re.search(r"誘答\s*(\d)|第\s*(\d)\s*條", cl)
+        if m:
+            idx = int(m.group(1) or m.group(2))
+        else:
+            best = 0.0
+            for q in re.findall(r"「([^」]{4,})」", cl):
+                for i, d in enumerate(dist, 1):
+                    mis = clean_misconception(d.get("misconception", ""))
+                    # 字面包含，或用字相似度 ≥ 0.6（rationale 常把迷思換幾個字寫，例如「民事與其他途徑混淆」）
+                    r = 1.0 if (q in mis or mis in q or q in d.get("rule", "")) else difflib.SequenceMatcher(None, q, mis).ratio()
+                    if r >= 0.6 and r > best:
+                        best, idx = r, i
+        code = dcode(cid, idx) if idx and 1 <= idx <= len(dist) else None
+        why = re.sub(r"[，,]?\s*對應(?:第\s*\d\s*條|誘答\s*\d|「[^」]*」)", "", cl)
+        why = re.sub(r"[（(]誘答\s*\d[)）]", "", why)
+        why = re.sub(r"^\s*(?:[（(]?[A-D][)）]?[、，,和與及]?\s*)+", "", why).strip(" ，,")
+        for x in letters:
+            if x not in out or (out[x][0] is None and code):
+                out[x] = (code, why)
+    return out
+
+
+def game_question(card: dict, stem: str, options: list[str], answer: str, rules: dict, whys: dict, explain: str,
+                  labels: dict) -> dict:
+    opts = []
+    for x, o in zip(LETTERS, options):
+        if x == answer:
+            opts.append({"text": o, "ok": True})
+            continue
+        code = rules.get(x) or f"{card['id']}-X"
+        if code.endswith("-X"):
+            labels.setdefault(code, "題型卡沒有列出的錯誤想法")
+        why = whys.get(x) or labels.get(code) or "這個選項不對。"
+        opts.append({"text": o, "err": code, "why": why})
+    return {"q": stem, "options": opts, "explain": explain}
+
+
+def card_labels(card: dict) -> dict[str, str]:
+    """誤解代碼 → 給學生看的中文：D 取 distractors 的迷思、E 取 common_errors；彼此重複或互相包含時加上序號區分。"""
+    out = {}
+    rows = [(dcode(card["id"], i), clean_misconception(d.get("misconception", "")) or clean_misconception(d.get("rule", "")), f"誘答 {i}")
+            for i, d in enumerate(card.get("distractors") or [], 1)]
+    rows += [(f"{card['id']}-E{i}", clean_misconception(e), f"常見錯法 {i}") for i, e in enumerate(card.get("common_errors") or [], 1)]
+    for code, lab, tag in rows:
+        lab = lab or tag
+        if any(lab in v or v in lab for v in out.values()):
+            lab = f"{lab}（{tag}）"
+        out[code] = lab
+    return out
+
+
+def build_game(card: dict, subject: str, specs: list[tuple[dict, Path]], use_sample: bool, rep: Report) -> dict:
+    cid = card["id"]
+    labels = card_labels(card)
+    questions = []
+    if use_sample:
+        sq = sample_question(card)
+        if sq:
+            mp = map_rationale(card, sq)
+            rules = {x: v[0] for x, v in mp.items() if v[0]}
+            whys = {x: v[1] or (labels.get(v[0]) if v[0] else "") for x, v in mp.items()}
+            unmapped = [x for x in LETTERS if x != sq["answer"] and x not in rules]
+            if unmapped:
+                rep.note(f"{cid} 試產題的 {unmapped} 從 rationale 認不出對到哪一條誘答，記成 {cid}-X（要精確就把試產題抄進規格、寫 distractor_rules）")
+            first = re.split(r"[。]", sq["rationale"])[0]
+            questions.append(game_question(card, sq["stem"], sq["options"], sq["answer"], rules, whys, letters_free(first) + "。", labels))
+        else:
+            rep.note(f"{cid} 的試產題不是四選一的格式，沒有放進小遊戲")
+    for spec, path in specs:
+        groups = {g.get("id"): g for g in spec.get("groups") or []}
+        for where, _, q in iter_questions(spec):
+            if q.get("card") != cid:
+                continue
+            if todo_fields(q):
+                rep.warn(f"{path.name} {where} 還有待填欄位，沒有放進小遊戲")
+                continue
+            g = groups.get(q.get("group")) if q.get("group") else None
+            stem = f"{g['stimulus_text']}\n\n{q['stem']}" if g and g.get("stimulus_text") else str(q["stem"])
+            ans = str(q.get("answer", "")).upper()
+            whys = {}
+            for n in q.get("distractor_notes") or []:
+                x, t = note_letter(n)
+                if x:
+                    whys[x] = t
+            explain = q.get("explain") or letters_free(" ".join(str(s) for s in (q.get("solution") if isinstance(q.get("solution"), list) else [q.get("solution") or ""])).split("\n")[0])
+            questions.append(game_question(card, stem, options_of(q), ans, dict(q.get("distractor_rules") or {}), whys, explain, labels))
+    used = {o["err"] for q in questions for o in q["options"] if o.get("err")}
+    misc = {k: v for k, v in labels.items() if k in used}
+    if len(questions) < 3:
+        rep.warn(f"{cid} 只有 {len(questions)} 題（小遊戲建議至少 3 題）：在規格多寫幾題這張卡再跑")
+    return {
+        "id": "card-" + cid.lower(), "title": f"題型練習 {cid}：{card.get('skeleton', '')}",
+        "intro": f"選出正確答案。選錯時會說出那個選項背後的錯誤想法（題型卡 {cid}）。",
+        "shuffleQuestions": False, "math": subject == "數學", "misconceptions": misc, "questions": questions,
+    }
+
+
+DATA_START = "/* ==================== 題目資料區：複製檔案後只改這一段 ==================== */"
+DATA_END = "/* ==================== 題目資料區結束 ==================== */"
+
+
+def cmd_minigame(a) -> int:
+    bank = Path(a.bank).expanduser().resolve()
+    cards = load_cards(bank)
+    ids = [x.strip() for x in a.cards.split(",") if x.strip()]
+    bad = [x for x in ids if x not in cards]
+    if bad:
+        raise CardError(f"題庫沒有這些卡：{bad}")
+    out = Path(a.out).expanduser()
+    specs = [(load_json(Path(p)), Path(p)) for p in a.spec or []]
+    subject = bank_subject(bank) or card_subject(ids[0])
+    rep = Report()
+    mapping = {}
+    for cid in ids:
+        game = build_game(cards[cid], subject, specs, not a.no_sample, rep)
+        slug = game["id"]
+        dest = out / f"{slug}.html"
+        if dest.exists():
+            rep.err(f"已存在：{dest}（不覆寫；換一個資料夾）")
+            continue
+        p = subprocess.run([sys.executable, str(SCRIPTS / "new_game.py"), "mcq", str(dest), "--slug", slug],
+                           capture_output=True, text=True)
+        if p.returncode:
+            rep.err(f"{cid}：new_game.py 失敗：{(p.stderr or p.stdout).strip()[:300]}")
+            continue
+        html = dest.read_text(encoding="utf-8")
+        i, j = html.index(DATA_START), html.index(DATA_END)
+        data = json.dumps(game, ensure_ascii=False, indent=2).replace("</", "<\\/")
+        html = html[:i] + DATA_START + f"\n// 由 card_items.py minigame 產生（題型卡 {cid}）；誤解代碼 <卡號>-D<誘答序號>，對照 misconceptions.json\nconst GAME = {data};\n" + html[j:]
+        dest.write_text(html, encoding="utf-8")
+        for code, lab in game["misconceptions"].items():
+            m = CODE_RE.match(code)
+            if m and m.group(2) == "D":
+                d = (cards[cid].get("distractors") or [])[int(m.group(3)) - 1]
+                mapping[code] = {"card": cid, "label": lab, "rule": d.get("rule", ""), "misconception": d.get("misconception", "")}
+            else:
+                mapping[code] = {"card": cid, "label": lab, "common_error": (cards[cid].get("common_errors") or [""] * 9)[int(m.group(3)) - 1] if m else ""}
+        rep.note(f"{dest}：{len(game['questions'])} 題，誤解代碼 {sorted(game['misconceptions'])}")
+    if mapping:
+        mp = out / "misconceptions.json"
+        old = load_json(mp) if mp.exists() else {}
+        old.update(mapping)
+        write_json(mp, old)
+        p = subprocess.run([sys.executable, str(SCRIPTS / "new_game.py"), "--index", str(out)], capture_output=True, text=True)
+        rep.note((p.stdout or p.stderr).strip())
+    return rep.emit("CARD-ITEMS-MINIGAME", False)
+
+
+# ───────────── export ─────────────
+
+def cmd_export(a) -> int:
+    spec = load_json(Path(a.spec))
+    out = Path(a.out).expanduser()
+    if out.exists() and not a.force:
+        print(f"ERROR 已存在：{out}（不覆寫；要蓋掉加 --force）", file=sys.stderr)
+        return 2
+    groups = {g.get("id"): g for g in spec.get("groups") or []}
+    done = set()
+    for _, _, q in iter_questions(spec):
+        g = groups.get(q.get("group")) if q.get("group") else None
+        if g and g["id"] not in done:
+            done.add(g["id"])
+            nums = g.get("nums") or [q.get("num")]
+            q["stem"] = f"閱讀下文，回答第 {nums[0]}～{nums[-1]} 題。\n{g.get('stimulus_text', '')}\n\n{q.get('stem', '')}"
+            if g.get("figure") and not q.get("figure"):
+                q["figure"] = g["figure"]
+    spec.pop("groups", None)
+    write_json(out, spec)
+    print(f"OK {out}：題組 {len(done)} 組的材料已併進第一小題（給 make_exam_docx.py）")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="題型卡驅動出題：骨架、結構檢查、盲測、小遊戲（見 references/card-items.md）")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("scaffold", help="產生規格骨架")
+    p.add_argument("--bank", required=True)
+    p.add_argument("--card", help="卡號，多張用逗號（有 --scope 時可以省略）")
+    p.add_argument("--scope", help="出題範圍（SCOPE.json 或範圍規格）：沒給 --card 時從範圍內的題型卡依新制出題頻率分配 --n 題")
+    p.add_argument("--n", type=int, default=5, help="每張卡幾題（題組卡是幾組）；--scope 沒給 --card 時是總題數")
+    p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--out", required=True)
+    p.add_argument("--grade", default="九年級")
+    p.add_argument("--subject", default="")
+    p.add_argument("--points", type=int, default=4)
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(func=cmd_scaffold)
+    p = sub.add_parser("check", help="結構檢查＋原題指紋")
+    p.add_argument("spec")
+    p.add_argument("--bank")
+    p.add_argument("--scope", help="出題範圍：範圍外的學習內容代碼是 ERROR（沒給就讀 meta.scope_file）")
+    p.add_argument("--fingerprints", nargs="*", default=[])
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_check)
+    p = sub.add_parser("blind", help="盲測包")
+    p.add_argument("spec")
+    p.add_argument("--out", required=True)
+    p.set_defaults(func=cmd_blind)
+    p = sub.add_parser("compare", help="比對盲測作答")
+    p.add_argument("spec")
+    p.add_argument("answers")
+    p.add_argument("--packet")
+    p.add_argument("--write", action="store_true")
+    p.set_defaults(func=cmd_compare)
+    p = sub.add_parser("minigame", help="做成選擇題小遊戲")
+    p.add_argument("--bank", required=True)
+    p.add_argument("--cards", required=True)
+    p.add_argument("--spec", nargs="*", default=[])
+    p.add_argument("--no-sample", action="store_true")
+    p.add_argument("--out", required=True)
+    p.set_defaults(func=cmd_minigame)
+    p = sub.add_parser("export", help="題組材料併進題幹，給 make_exam_docx.py")
+    p.add_argument("spec")
+    p.add_argument("--out", required=True)
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(func=cmd_export)
+    a = ap.parse_args()
+    try:
+        return a.func(a)
+    except CardError as e:
+        print(f"ERROR {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_CARD_ITEMS_PY_00410F7D83
 
 # math-practice-kit/scripts/check_game.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/check_game.py")"
@@ -21503,7 +23666,7 @@ def auto_fluency(page, c: Check, rounds: int):
     def type_keys(text):
         page.click('#keypad [data-key="clear"]')
         for ch in text:
-            page.click('#keypad [data-key="%s"]' % {'-': 'neg', '/': 'slash'}.get(ch, ch))
+            page.click('#keypad [data-key="%s"]' % {'-': 'neg', '/': 'slash', '.': 'dot'}.get(ch, ch))   # 小數內容的分數線換成小數點
 
     for r in range(rounds):
         tried = False
@@ -23952,13 +26115,15 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/make_exam_docx.py" <<'AGEN
 執行（三 Agent 共用 Python runtime，已含 python-docx 與 lxml，不需安裝任何套件）：
   source ~/.config/agent-tools/python-tools.env
   python-tools-python scripts/make_exam_docx.py <spec.json> [--out-dir DIR] [--force]
-                      [--check] [--separate-blueprint] [--verify-codes] [--variant K]
+                      [--check] [--separate-blueprint] [--verify-codes] [--variant K] [--scope SCOPE.json]
 
   --out-dir DIR          輸出資料夾（預設：spec.json 所在資料夾）
   --force                輸出檔已存在時覆寫（沒加就停下來報錯，exit 2，一個檔都不寫）
   --check                只做檢查（數學式語法、圖檔、配分、答案分布、Bloom 比例），不寫檔
   --separate-blueprint   雙向細目表另存一份 <stem>_雙向細目表.docx，不附在答案卷後面
   --verify-codes         用 ../math-concept-page/scripts/content_repo.py curriculum 核對每個課綱代碼真的存在
+  --scope FILE           出題範圍（question-bank-builder 的 scope.py：SCOPE.json 或範圍規格）：範圍外的學習內容代碼是 ERROR；
+                         雙向細目表只列範圍內的代碼，並列出範圍內還沒出到的代碼。沒給時讀 meta.scope_file（相對於規格檔）
   --variant K            每個題位改用第 K 個變體（variants），出一份同型換數字的平行卷，檔名加「_變體K」
   --review-report        另出 <stem>_審題報告.docx：把這次跑過的檢查（SymPy 驗答案、Bloom 與答案分布、課綱代碼核對、
                          洩題掃描、所有 WARN／ERROR）整理成給老師看的報告。規格有 ERROR 時題目卷與答案卷不寫，
@@ -24863,6 +27028,40 @@ def lookup_codes(codes, script_dir: Path, subject: str = "數學"):
     return out
 
 
+def load_scope_file(spec_file: Path, path_or_none, meta: dict, rep: Report):
+    """出題範圍：--scope 或 meta.scope_file → question-bank-builder 的 Scope 物件；沒有範圍回傳 None。"""
+    target = path_or_none or meta.get("scope_file")
+    if not target:
+        return None
+    p = Path(target)
+    if not p.is_absolute() and not path_or_none:
+        p = spec_file.parent / p
+    qbb = Path(__file__).resolve().parent.parent.parent / "question-bank-builder" / "scripts"
+    if str(qbb) not in sys.path:
+        sys.path.insert(0, str(qbb))
+    try:
+        import scope as scope_mod  # noqa: E402  question-bank-builder 的範圍工具（只用標準函式庫）
+    except ImportError:
+        rep.err(f"找不到 question-bank-builder 的 scope.py（{qbb}）：沒辦法檢查出題範圍，先安裝 question-bank-builder")
+        return None
+    try:
+        return scope_mod.load_scope(p)
+    except scope_mod.ScopeError as e:
+        rep.err(f"出題範圍讀不到：{e}")
+        return None
+
+
+def check_scope(items, sc, rep: Report):
+    """每一題（非選每個小題）的學習內容代碼都要在範圍內。"""
+    bad = 0
+    for it in items:
+        out = sc.out_of_scope(it["codes"] or [])
+        if out:
+            bad += 1
+            rep.err(f"{it['label'] or it['unit']}：{'、'.join(map(str, out))} 不在出題範圍（{sc.label}）")
+    return bad
+
+
 def verify_codes(descs, rep: Report):
     if descs is None:
         rep.warn("找不到課綱查詢工具（數學：../math-concept-page/scripts/content_repo.py；其他科：../question-bank-builder/assets/curriculum/），略過課綱代碼核對")
@@ -25434,6 +27633,7 @@ def meta_lines(w, q, bloom, codes, perf, source=None):
 
 def add_blueprint(w: Writer, bp):
     meta, items, bloom_rows, dist_lines, total = bp
+    scope = meta.get("_scope")
     w.para("雙向細目表", bold=True, size=w.size + 2, align=WD_ALIGN_PARAGRAPH.CENTER, after=2)
     head = f"{meta.get('school_year','')}學年度第{meta.get('semester','')}學期　{meta.get('grade','')}{meta.get('subject','數學')}科{meta.get('exam_name','')}"
     w.para(head, size=w.size - 2, align=WD_ALIGN_PARAGRAPH.CENTER, after=0 if meta.get("scope") else 6)
@@ -25481,7 +27681,8 @@ def add_blueprint(w: Writer, bp):
     for i, u in enumerate(units, 1):
         put(i, 0, row_label(u), align=WD_ALIGN_PARAGRAPH.LEFT)
         if has_codes:
-            codes = list(dict.fromkeys(c for it in items if it["unit"] == u for c in it["codes"]))
+            codes = list(dict.fromkeys(c for it in items if it["unit"] == u for c in it["codes"]
+                                       if scope is None or scope.contains(c)))
             put(i, 1, "\n".join(codes))  # 一個代碼一行，避免在連字號處斷開
         for k, b in enumerate(levels):
             put(i, off + k, cell([it for it in items if row_key(it) == u and it["bloom"] == b]))
@@ -25499,7 +27700,14 @@ def add_blueprint(w: Writer, bp):
     put(r + 2, off + nl, "100%")
     rule = "一題有多個學習內容時歸在第一個代碼；" if mode == "codes" else ""
     w.para(f"格內寫法：分數(題數)；非選每個小題算一題。{rule}※ 表示和目標比例差超過 10 個百分點。",
-           size=w.size - 3, color="666666", before=2, after=8)
+           size=w.size - 3, color="666666", before=2, after=8 if scope is None else 2)
+    if scope is not None:
+        used = {str(c) for it in items for c in it["codes"] or []}
+        missing = [c for c in sorted(scope.codes) if c not in used]
+        line = f"出題範圍：{scope.label}（{len(scope.codes)} 個學習內容代碼，這份卷出到 {len(scope.codes) - len(missing)} 個）"
+        if missing:
+            line += "；還沒出到：" + "、".join(missing[:15]) + ("…" if len(missing) > 15 else "")
+        w.para(line, size=w.size - 3, color="666666", after=8)
 
     w.para("逐題對照", bold=True, before=6, after=4, keep=True)
     cols2 = ["題號", "單元", "認知層次", "配分", "課綱代碼", "答案"]
@@ -25709,6 +27917,7 @@ def main():
     ap.add_argument("--verify-codes", action="store_true", help="用 content_repo.py 核對課綱代碼")
     ap.add_argument("--variant", type=int, default=0, help="改用每個題位的第 k 個變體出一份平行卷（k 從 1 起算）")
     ap.add_argument("--review-report", action="store_true", help="另出一份審題報告 docx（檢查結果整理給老師看）")
+    ap.add_argument("--scope", type=Path, help="出題範圍（SCOPE.json 或範圍規格）：範圍外的代碼是 ERROR，細目表只列範圍內代碼")
     args = ap.parse_args()
 
     rep = Report()
@@ -25751,6 +27960,11 @@ def main():
     check_results = []
     verified = run_answer_checks(raw, rep, check_results)
     dist_lines, bloom_rows, total = check_distribution(items, meta, rep)
+    sc = load_scope_file(args.spec.resolve(), args.scope, meta, rep)
+    if sc is not None:
+        meta["_scope"] = sc
+        nbad = check_scope(items, sc, rep)
+        print(f"出題範圍：{sc.label}（{len(sc.codes)} 個學習內容代碼）；範圍外 {nbad} 題")
     all_codes = sorted({str(c) for it in items for c in (it["codes"] or []) + (it["perf"] or [])})
     if args.verify_codes or (meta["_rows"] == "codes" and all_codes):
         descs = lookup_codes(all_codes, Path(__file__).resolve().parent, meta.get("subject", "數學"))
@@ -25874,8 +28088,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/new_game.py" <<'AGENT_LAZY
   cross-factor 十字交乘（八上因式分解）
   radical-make 根式湊數（T5 單人闖關）
   cipher-quest 數學密碼關（T5 單人闖關）
-  fluency-drill 熟練練習（大量隨機題、計時、又對又快就升級；整數、分數、一元一次方程式、乘法公式）
-  sort-bins    分類進框（把卡片拖進互斥的類別框；內建方程式圖形分類、點在哪裡）
+  fluency-drill 熟練練習（大量隨機題、計時、又對又快就升級；整數、分數、一元一次方程式、乘法公式；自然公式計算、社會時差與匯率）
+  sort-bins    分類進框（把卡片拖進互斥的類別框；內建方程式圖形分類、點在哪裡；實驗變因、法律責任、造字法則、動詞後接形式）
   以上八個是 ES modules，要用 http 伺服器開；或用 bundle_single.py 打包成單一 HTML 再雙擊。
   mcq fill match tf order memory   六型單檔小遊戲；odd estimate   兩型暖身（哪一個不一樣、估一估）。都可直接雙擊開。
 
@@ -25921,8 +28135,8 @@ BOARD_TEMPLATES = {
     "cross-factor": "十字交乘（八上）：先提公因數再把卡片放進十字圖，診斷乘積、正負號、上下排列錯誤",
     "radical-make": "根式湊數（T5 闖關）：兩兩合成湊出目標，選結果時診斷根式誤解，可退一步",
     "cipher-quest": "數學密碼關（T5 闖關）：圖形、等差入侵者、直線攔截、偏移四道鎖，答案唯一",
-    "fluency-drill": "熟練練習：一回合 10 題隨機題、計時，又對又快就升級（整數、分數、方程式、乘法公式，可加內容包）",
-    "sort-bins": "分類進框：把卡片拖進（或點選放進）互斥的類別框，放錯說出誤解；開局前檢查類別不重疊（?content=point-place）",
+    "fluency-drill": "熟練練習：一回合 10 題隨機題、計時，又對又快就升級（整數、分數、方程式、乘法公式；自然 science-calc、社會 social-calc 打小數；可加內容包）",
+    "sort-bins": "分類進框：把卡片拖進（或點選放進）互斥的類別框，放錯說出誤解；開局前檢查類別不重疊（?content=point-place；其他科 var-role、law-type、hanzi-type、verb-form）",
 }
 MINI_TEMPLATES = {
     "mcq": "選擇題（每個錯誤選項對準一個誤解）",
@@ -26174,8 +28388,8 @@ def report_board(template: str, root: Path, slug: str, added: list[str]) -> None
     print(f'  python3 -m http.server 8000 --bind 127.0.0.1 --directory "{root}"')
     extra = {"step-board": "（加 ?mode=rule 是先選規則模式；?content=word-problem 是應用題列式）",
              "coord-plane": "（加 ?group=quadratic 只顯示二次函數關卡）",
-             "fluency-drill": "（加 ?pack=fraction 指定內容、?level=2 指定等級、?timer=off 不顯示碼錶）",
-             "sort-bins": "（加 ?content=point-place 換成「點在哪裡」）"}.get(template, "")
+             "fluency-drill": "（加 ?pack=fraction 指定內容（自然 science-calc、社會 social-calc）、?level=2 指定等級、?timer=off 不顯示碼錶）",
+             "sort-bins": "（加 ?content=point-place 換成「點在哪裡」；自然 var-role、社會 law-type、國文 hanzi-type、英語 verb-form）"}.get(template, "")
     print(f"  瀏覽器開 http://127.0.0.1:8000/games/{slug}/" + extra)
     print(f"  誤解紀錄：http://127.0.0.1:8000/my-log.html（同一個網址與連接埠底下的所有遊戲）")
     print("  預設用暱稱登入；要用「班級-座號」加 ?ns=class。")
@@ -26321,6 +28535,311 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_NEW_GAME_PY_655874801C
+
+# math-practice-kit/scripts/tests/test_card_items.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_card_items.py")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_card_items.py" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CARD_ITEMS_PY_A814458652'
+"""card_items.py：骨架、結構檢查（各種 ERROR）、原題指紋、盲測包與比對、小遊戲、題組匯出。
+
+用一個暫存的假題庫（自己寫的題目與題型卡，不含任何官方試題）。check 沿用 make_exam_docx.py 的「如圖」判斷，
+需要 python-docx：用 python-tools-python -m unittest discover -s scripts/tests 執行；缺 python-docx 時 check 那幾個略過。
+"""
+from __future__ import annotations
+
+import copy
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+CARD_ITEMS = SCRIPTS / 'card_items.py'
+HAVE_DOCX = importlib.util.find_spec('docx') is not None
+
+# 假題庫的「原題」：自己寫的一段話（拿來測原題指紋，不是官方試題）
+BANK_TEXT = ('海邊小鎮的燈塔管理員每天傍晚記錄潮水高度與風向，連續觀察三十天後發現漲潮時間每天大約延後五十分鐘，'
+             '於是他推測潮汐和月亮的位置有關。下列何者最能支持他的推測？')
+CARD = {
+    'id': 'SCI-C90', 'kind': 'choice', 'skeleton': '測試用骨架', 'codes': ['Bb-IV-3'], 'perf': ['tr-IV-1'], 'difficulty': '中',
+    'target_pass_rate': [0.5, 0.7], 'evidence': ['115-01', '115-02'], 'stem_pattern': '描述實驗，問哪兩組可以比較',
+    'answer_rule': '只差要探討的那一個因素的兩組',
+    'distractors': [
+        {'rule': '兩個條件同時不同', 'misconception': '忘了控制其他變因；115-01 待加強學生 40% 選此'},
+        {'rule': '比的是另一個因素', 'misconception': '沒找出要探討的因素'},
+        {'rule': '只看一組', 'misconception': '沒有對照組就下結論'},
+        {'rule': '記錄錯的量', 'misconception': '應變變因選錯'},
+    ],
+    'common_errors': ['只看要探討的因素', '把應變變因當操縱變因'],
+    'sample': {'source': 'self', 'stem': '測試題幹：哪兩組可以比較？', 'options': ['甲和丙', '甲和乙', '乙和丁', '只看丁'], 'answer': 'B',
+               'rationale': '甲、乙只差水溫，故選 B。(A) 兩個條件同時不同，對應誘答1；C 比的是另一個因素，對應第 2 條；只看丁（誘答 3）。'},
+}
+GROUP_CARD = {
+    'id': 'SCI-G90', 'kind': 'group', 'skeleton': '測試題組', 'codes': ['Bb-IV-3'], 'difficulty': '中', 'evidence': ['115-03', '115-04'],
+    'stem_pattern': '一段實驗材料，三小題', 'answer_rule': '回到材料找答案',
+    'distractors': [{'rule': 'r1', 'misconception': 'm1'}, {'rule': 'r2', 'misconception': 'm2'}, {'rule': 'r3', 'misconception': 'm3'}],
+    'sub_items': [{'no': 1, 'skeleton': '讀步驟'}, {'no': 2, 'skeleton': '推論'}, {'no': 3, 'skeleton': '選用：計算'}],
+}
+ESSAY_CARD = {'id': 'SCI-E90', 'kind': 'essay', 'skeleton': '非選', 'codes': [], 'difficulty': '難', 'evidence': ['115-N1', '115-N2'],
+              'stem_pattern': 'x', 'answer_rule': 'y'}
+
+
+def run(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(CARD_ITEMS), *args], capture_output=True, text=True, timeout=120)
+
+
+def make_bank(root: Path) -> Path:
+    bank = root / 'bank'
+    (bank / 'data').mkdir(parents=True)
+    (bank / '題型卡').mkdir()
+    (bank / 'BANK.json').write_text(json.dumps({'subject': '自然'}, ensure_ascii=False), encoding='utf-8')
+    rows = [{'id': '115-01', 'year': 115, 'num': 1, 'type': 'choice', 'answer': 'A', 'text': BANK_TEXT},
+            {'id': '115-02', 'year': 115, 'num': 2, 'type': 'choice', 'answer': 'B', 'text': '另一題自己寫的題目，內容和第一題完全不同，用來確認指紋只留各題獨有的片段。'}]
+    (bank / 'data' / 'questions_115.json').write_text(json.dumps(rows, ensure_ascii=False), encoding='utf-8')
+    (bank / '題型卡' / 'cards.json').write_text(json.dumps([CARD, GROUP_CARD, ESSAY_CARD], ensure_ascii=False), encoding='utf-8')
+    return bank
+
+
+def filled(spec: dict) -> dict:
+    """把骨架的待填欄位填成一份合格的題目（每題文字都不同、選項長度相近、正解不是最長）。"""
+    s = copy.deepcopy(spec)
+    s['meta']['card_items']['how'] = '已填'
+    for k, q in enumerate(s['sections'][0]['questions'], 1):
+        q['bloom'] = '應用'
+        q['stem'] = f'第 {k} 題：小明做了四組實驗，想知道光照會不會影響豆苗長高，他應該比較哪兩組（題目 {k}）？'
+        q['options'] = [f'選項{x}{k}號：甲組和乙組比較' for x in 'ABCD']
+        q['options'][ 'ABCD'.index(q['answer'])] = f'正解{k}號：甲組和丙組比較'
+        q['distractor_notes'] = [f'({x}) 這個選項的錯誤想法 {k}' for x in 'ABCD' if x != q['answer']]
+        q['solution'] = f'只差光照的兩組，第 {k} 題'
+    for g in s.get('groups') or []:
+        g['stimulus_text'] = '自己寫的實驗材料：三杯水分別放在不同溫度，記錄時間。'
+    return s
+
+
+class CardItemsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.bank = make_bank(self.root)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def scaffold(self, card='SCI-C90', n=4, name='spec.json', seed=1):
+        out = self.root / name
+        p = run('scaffold', '--bank', str(self.bank), '--card', card, '--n', str(n), '--seed', str(seed), '--out', str(out))
+        self.assertEqual(p.returncode, 0, p.stderr + p.stdout)
+        return out, json.loads(out.read_text(encoding='utf-8'))
+
+    def write(self, spec, name='filled.json') -> Path:
+        p = self.root / name
+        p.write_text(json.dumps(spec, ensure_ascii=False), encoding='utf-8')
+        return p
+
+    # ---------- scaffold ----------
+    def test_scaffold_slots(self):
+        out, spec = self.scaffold(n=8)
+        qs = spec['sections'][0]['questions']
+        self.assertEqual(len(qs), 8)
+        letters = [q['answer'] for q in qs]
+        self.assertTrue(max(letters.count(x) for x in 'ABCD') - min(letters.count(x) for x in 'ABCD') <= 1, letters)
+        self.assertFalse(any(letters[i] == letters[i - 1] == letters[i - 2] for i in range(2, 8)), letters)
+        used = set()
+        for q in qs:
+            self.assertEqual(q['card'], 'SCI-C90')
+            self.assertEqual(q['answer_rule'], CARD['answer_rule'])
+            self.assertEqual(q['target_pass_rate'], [0.5, 0.7])
+            self.assertEqual(sorted(q['distractor_rules']), sorted(x for x in 'ABCD' if x != q['answer']))
+            for code in q['distractor_rules'].values():
+                self.assertRegex(code, r'^SCI-C90-D[1-4]$')
+                used.add(code)
+            self.assertIn('<待填', q['stem'])
+        self.assertEqual(len(used), 4, '四條誘答都要輪到')
+        ref = spec['meta']['card_items']['cards']['SCI-C90']
+        self.assertEqual(ref['distractors'][0]['code'], 'SCI-C90-D1')
+        self.assertEqual(ref['common_errors'][1], {'code': 'SCI-C90-E2', 'text': '把應變變因當操縱變因'})
+        self.assertEqual(spec['meta']['total_points'], 8 * 4)
+        self.assertEqual(run('scaffold', '--bank', str(self.bank), '--card', 'SCI-C90', '--out', str(out)).returncode, 2, '不覆寫')
+
+    def test_scaffold_refuses_essay_and_unknown(self):
+        p = run('scaffold', '--bank', str(self.bank), '--card', 'SCI-E90', '--out', str(self.root / 'e.json'))
+        self.assertEqual(p.returncode, 1)
+        self.assertIn('只出選擇題與題組', p.stderr)
+        p = run('scaffold', '--bank', str(self.bank), '--card', 'NOPE-C01', '--out', str(self.root / 'e.json'))
+        self.assertEqual(p.returncode, 1)
+
+    def test_scaffold_group(self):
+        _, spec = self.scaffold(card='SCI-G90', n=1)
+        self.assertEqual(len(spec['groups']), 1)
+        self.assertEqual(spec['groups'][0]['nums'], [1, 2, 3])
+        self.assertTrue(all(q['group'] == 'G1' for q in spec['sections'][0]['questions']))
+
+    # ---------- check ----------
+    @unittest.skipUnless(HAVE_DOCX, '需要 python-docx（python-tools-python）')
+    def test_check_todo_then_pass(self):
+        out, spec = self.scaffold()
+        p = run('check', str(out))
+        self.assertEqual(p.returncode, 1)
+        self.assertIn('待填欄位', p.stdout)
+        p = run('check', str(self.write(filled(spec))))
+        self.assertEqual(p.returncode, 0, p.stdout)
+        self.assertIn('errors=0', p.stdout)
+
+    @unittest.skipUnless(HAVE_DOCX, '需要 python-docx（python-tools-python）')
+    def test_check_item_errors(self):
+        _, spec = self.scaffold()
+        s = filled(spec)
+        qs = s['sections'][0]['questions']
+        q0, q1, q2, q3 = qs
+        q0['options'][1] = q0['options'][2]                     # 選項重複
+        wrong = next(x for x in 'ABCD' if x != q1['answer'])
+        del q1['distractor_rules'][wrong]                       # 錯誤選項沒標規則
+        q2['distractor_rules'][q2['answer']] = 'SCI-C90-D1'      # 正解也標了規則
+        w3 = next(x for x in 'ABCD' if x != q3['answer'])
+        q3['distractor_rules'][w3] = 'SCI-C90-D9'                # 超出範圍
+        q3['stem'] = '如圖，哪兩組可以比較？'                     # 提到圖卻沒附圖
+        out = run('check', str(self.write(s))).stdout
+        self.assertIn('選項重複', out)
+        self.assertIn(f'({wrong}) 沒有標卡片的誘答規則', out)
+        self.assertIn('不應該有誘答規則', out)
+        self.assertIn('超出範圍', out)
+        self.assertIn('題目提到圖', out)
+
+    @unittest.skipUnless(HAVE_DOCX, '需要 python-docx（python-tools-python）')
+    def test_check_answer_key_and_longest(self):
+        _, spec = self.scaffold()
+        s = filled(spec)
+        for q in s['sections'][0]['questions']:                  # 全部改成 B，而且正解明顯最長
+            old = q['answer']
+            q['options'][0], q['options'][1] = '短的誘答', '這是一個寫得特別完整而且明顯比其他選項長很多的正確答案'
+            q['options'][2], q['options'][3] = '短的誘答二', '短的誘答三'
+            q['answer'] = 'B'
+            q['distractor_rules'] = {'A': 'SCI-C90-D1', 'C': 'SCI-C90-D2', 'D': 'SCI-C90-D3'}
+            q['distractor_notes'] = ['(A) x', '(C) y', '(D) z']
+            del old
+        out = run('check', str(self.write(s))).stdout
+        self.assertIn('正解分布太集中', out)
+        self.assertIn('明顯比其他選項長', out)
+        self.assertIn('正解是最長選項的題目太多', out)
+        # E 代碼（common_errors）可以用；超出範圍不行
+        s2 = filled(spec)
+        q = s2['sections'][0]['questions'][0]
+        w = next(x for x in 'ABCD' if x != q['answer'])
+        q['distractor_rules'][w] = 'SCI-C90-E2'
+        self.assertEqual(run('check', str(self.write(s2, 'e2.json'))).returncode, 0)
+        q['distractor_rules'][w] = 'SCI-C90-E3'
+        self.assertIn('常見錯法', run('check', str(self.write(s2, 'e3.json'))).stdout)
+
+    @unittest.skipUnless(HAVE_DOCX, '需要 python-docx（python-tools-python）')
+    def test_check_fingerprint_blocks_copied_bank_text(self):
+        _, spec = self.scaffold()
+        s = filled(spec)
+        s['sections'][0]['questions'][0]['stem'] = BANK_TEXT
+        p = run('check', str(self.write(s)))
+        self.assertEqual(p.returncode, 1)
+        self.assertIn('和官方原題太像', p.stdout)
+        self.assertIn('115-01', p.stdout)
+
+    @unittest.skipUnless(HAVE_DOCX, '需要 python-docx（python-tools-python）')
+    def test_check_group_count(self):
+        _, spec = self.scaffold(card='SCI-G90', n=1)
+        s = filled(spec)
+        self.assertEqual(run('check', str(self.write(s))).returncode, 0)
+        s['sections'][0]['questions'] = s['sections'][0]['questions'][:1]    # 只剩 1 小題
+        s['groups'][0]['nums'] = [1]
+        out = run('check', str(self.write(s, 'g1.json'))).stdout
+        self.assertIn('這張卡的題組要 2～3 小題', out)
+
+    # ---------- blind／compare ----------
+    def test_blind_and_compare(self):
+        _, spec = self.scaffold()
+        sp = self.write(filled(spec))
+        self.assertEqual(run('blind', str(self.write(spec, 'todo.json')), '--out', str(self.root / 'x')).returncode, 1, '有待填不做盲測包')
+        pk = self.root / 'packet'
+        p = run('blind', str(sp), '--out', str(pk))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        book = (pk / '題本.md').read_text(encoding='utf-8')
+        packet = (pk / 'packet.json').read_text(encoding='utf-8')
+        for leak in ('SCI-C90', 'distractor', '錯誤想法', '只差光照', '測試用骨架', 'answer_rule'):
+            self.assertNotIn(leak, book + packet, f'盲測包洩漏「{leak}」')
+        sheet = json.loads((pk / '作答.json').read_text(encoding='utf-8'))
+        self.assertEqual(sorted(sheet['answers']), ['1', '2', '3', '4'])
+        key = {str(q['num']): q['answer'] for q in json.loads(sp.read_text(encoding='utf-8'))['sections'][0]['questions']}
+        sheet['answers'] = dict(key)
+        sheet['notes'] = {'2': '選項 A 也說得通'}
+        ans = self.root / 'answers.json'
+        ans.write_text(json.dumps(sheet, ensure_ascii=False), encoding='utf-8')
+        p = run('compare', str(sp), str(ans), '--packet', str(pk), '--write')
+        self.assertEqual(p.returncode, 0, p.stdout)
+        self.assertIn('BLIND 一致 4/4', p.stdout)
+        self.assertIn('選項 A 也說得通', p.stdout)
+        bt = json.loads(sp.read_text(encoding='utf-8'))['meta']['blind_test']
+        self.assertEqual(bt['answers'], key)
+        self.assertEqual(bt['unresolved'], [])
+        # 不一致 → 結束碼 1；改過題目 → 這題不算數
+        sheet['answers']['3'] = next(x for x in 'ABCD' if x != key['3'])
+        ans.write_text(json.dumps(sheet, ensure_ascii=False), encoding='utf-8')
+        p = run('compare', str(sp), str(ans))
+        self.assertEqual(p.returncode, 1)
+        self.assertIn('MISMATCH 第 3 題', p.stdout)
+        s = json.loads(sp.read_text(encoding='utf-8'))
+        s['sections'][0]['questions'][0]['stem'] += '（改過）'
+        sp.write_text(json.dumps(s, ensure_ascii=False), encoding='utf-8')
+        sheet['answers'] = dict(key)
+        ans.write_text(json.dumps(sheet, ensure_ascii=False), encoding='utf-8')
+        p = run('compare', str(sp), str(ans), '--packet', str(pk))
+        self.assertEqual(p.returncode, 1)
+        self.assertIn('STALE 第 1 題', p.stdout)
+
+    # ---------- minigame ----------
+    def test_minigame(self):
+        _, spec = self.scaffold()
+        sp = self.write(filled(spec))
+        out = self.root / 'games'
+        p = run('minigame', '--bank', str(self.bank), '--cards', 'SCI-C90', '--spec', str(sp), '--out', str(out))
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        html = (out / 'card-sci-c90.html').read_text(encoding='utf-8')
+        game = json.loads(re.search(r'const GAME = (\{.*?\n\});', html, re.S).group(1))
+        self.assertEqual(game['id'], 'card-sci-c90')
+        self.assertIs(game['math'], False, '自然不是數學：不轉換 - 和 ^')
+        self.assertEqual(len(game['questions']), 1 + 4, '試產題＋規格 4 題')
+        sample = game['questions'][0]
+        errs = {o['text']: o.get('err') for o in sample['options']}
+        self.assertEqual(errs, {'甲和丙': 'SCI-C90-D1', '甲和乙': None, '乙和丁': 'SCI-C90-D2', '只看丁': 'SCI-C90-D3'})
+        self.assertNotRegex(sample['explain'], r'選\s*B', '說明不能留選項字母（選項會打亂）')
+        for q in game['questions']:
+            self.assertEqual(sum(1 for o in q['options'] if o.get('ok')), 1)
+            for o in q['options']:
+                if not o.get('ok'):
+                    self.assertRegex(o['err'], r'^SCI-C90-[DE]\d$')
+                    self.assertTrue(o['why'])
+                    self.assertIn(o['err'], game['misconceptions'])
+        self.assertEqual(game['misconceptions']['SCI-C90-D1'], '忘了控制其他變因', '去掉統計註記')
+        mp = json.loads((out / 'misconceptions.json').read_text(encoding='utf-8'))
+        self.assertEqual(mp['SCI-C90-D1']['rule'], '兩個條件同時不同')
+        self.assertTrue((out / 'index.html').exists())
+        p = run('minigame', '--bank', str(self.bank), '--cards', 'SCI-C90', '--out', str(out))
+        self.assertEqual(p.returncode, 1, '已存在不覆寫')
+
+    # ---------- export ----------
+    def test_export_group(self):
+        _, spec = self.scaffold(card='SCI-G90', n=1)
+        sp = self.write(filled(spec))
+        out = self.root / 'exam.json'
+        self.assertEqual(run('export', str(sp), '--out', str(out)).returncode, 0)
+        ex = json.loads(out.read_text(encoding='utf-8'))
+        self.assertNotIn('groups', ex)
+        first = ex['sections'][0]['questions'][0]['stem']
+        self.assertTrue(first.startswith('閱讀下文，回答第 1～3 題。\n自己寫的實驗材料'), first)
+        self.assertEqual(run('export', str(sp), '--out', str(out)).returncode, 2)
+
+
+if __name__ == '__main__':
+    unittest.main()
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CARD_ITEMS_PY_A814458652
 
 # math-practice-kit/scripts/tests/test_check_field_type.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_check_field_type.py")"
@@ -27861,6 +30380,154 @@ class DocstringMatchesCoordPlane(unittest.TestCase):
 if __name__ == '__main__':
     unittest.main()
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_NEW_GAME_PY_8503F61055
+
+# math-practice-kit/scripts/tests/test_scope.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_scope.py")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_scope.py" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_SCOPE_PY_D19B36DA20'
+"""出題範圍（question-bank-builder 的 scope.py）接到 make_exam_docx.py 與 card_items.py 的測試。
+
+用暫存資料夾裡的小型假課綱與假題庫（自己編的代碼敘述、題目與題型卡，不是官方資料）。make_exam_docx.py 與 card_items check
+要 python-docx：用 python-tools-python -m unittest discover -s scripts/tests 執行；缺 python-docx 時那幾個略過。
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+MAKE = SCRIPTS / "make_exam_docx.py"
+CARD_ITEMS = SCRIPTS / "card_items.py"
+QBB = SCRIPTS.parent.parent / "question-bank-builder" / "scripts"
+HAVE_DOCX = importlib.util.find_spec("docx") is not None
+HAVE_SCOPE = (QBB / "scope.py").exists()
+CUR = {"content": [
+    {"code": "Ba-IV-1", "text": "能量形式（自編說明）"}, {"code": "Bb-IV-1", "text": "熱與溫度（自編說明）"},
+    {"code": "Ka-IV-1", "text": "聲音（自編說明）"}, {"code": "Ia-IV-1", "text": "地表變動（自編說明）"},
+], "performance": [{"code": "po-IV-1", "text": "觀察"}]}
+
+
+def card(cid, codes, n_dist=3, kind="choice"):
+    return {"id": cid, "kind": kind, "skeleton": f"骨架{cid}", "codes": codes, "difficulty": "中", "evidence": ["115-01", "115-02"],
+            "stem_pattern": "自編題幹規則", "answer_rule": "自編正解規則",
+            "distractors": [{"rule": f"規則{i}", "misconception": f"迷思{i}"} for i in range(1, n_dist + 1)]}
+
+
+def run(script: Path, *args) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(script), *map(str, args)], capture_output=True, text=True, timeout=300)
+
+
+@unittest.skipUnless(HAVE_SCOPE, "沒有 question-bank-builder 的 scope.py")
+class _Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        cur = self.root / "curriculum.json"
+        cur.write_text(json.dumps(CUR, ensure_ascii=False), "utf-8")
+        self.scope = self.root / "scope.json"
+        self.scope.write_text(json.dumps({"subject": "自然", "codes": ["Ba-IV-*", "Bb-IV-1", "Ka-IV-1"], "label": "能量與聲音",
+                                          "curriculum": str(cur)}, ensure_ascii=False), "utf-8")
+        self.bank = self.root / "bank"
+        (self.bank / "data").mkdir(parents=True)
+        (self.bank / "題型卡").mkdir()
+        (self.bank / "BANK.json").write_text(json.dumps({"subject": "自然", "exam": "會考"}, ensure_ascii=False), "utf-8")
+        qs = [{"id": f"115-{n:02d}", "year": 115, "num": n, "type": "choice", "answer": "A", "codes": [code],
+               "book": "未判定", "difficulty": "中", "skeleton": cid, "text": f"自編題目{n}"}
+              for n, (code, cid) in enumerate([("Ba-IV-1", "SCI-C91")] * 6 + [("Ka-IV-1", "SCI-C92")] * 2
+                                               + [("Ia-IV-1", "SCI-C93")] * 5, 1)]
+        (self.bank / "data" / "questions_115.json").write_text(json.dumps(qs, ensure_ascii=False), "utf-8")
+        cards = [card("SCI-C91", ["Ba-IV-1"]), card("SCI-C92", ["Ka-IV-1", "Ia-IV-1"]), card("SCI-C93", ["Ia-IV-1"]),
+                 card("SCI-C94", ["Bb-IV-1"], n_dist=2), card("SCI-E91", ["Ba-IV-1"], kind="essay")]
+        (self.bank / "題型卡" / "cards.json").write_text(json.dumps(cards, ensure_ascii=False), "utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+
+class CardItemsScopeTest(_Base):
+    def test_scaffold_distributes_by_frequency(self):
+        out = self.root / "spec.json"
+        r = run(CARD_ITEMS, "scaffold", "--bank", self.bank, "--scope", self.scope, "--n", 8, "--out", out)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        spec = json.loads(out.read_text("utf-8"))
+        qs = spec["sections"][0]["questions"]
+        self.assertEqual(len(qs), 8)
+        by = {}
+        for q in qs:
+            by[q["card"]] = by.get(q["card"], 0) + 1
+        self.assertEqual(by, {"SCI-C91": 6, "SCI-C92": 2})               # 新制範圍內 6：2；C93 不在範圍
+        self.assertTrue(all(q["codes"] in (["Ba-IV-1"], ["Ka-IV-1"]) for q in qs))   # 部分在範圍的卡只留範圍內代碼
+        self.assertIn("SCI-E91 是 essay 卡", r.stdout)
+        self.assertIn("SCI-C94 的誘答規則不到 3 條", r.stdout)
+        self.assertEqual(spec["meta"]["scope"], "能量與聲音")
+        self.assertTrue(spec["meta"]["scope_file"].endswith("scope.json"))
+        self.assertEqual(spec["meta"]["card_items"]["cards"]["SCI-C92"]["codes"], ["Ka-IV-1"])
+
+    def test_scaffold_card_outside_scope(self):
+        r = run(CARD_ITEMS, "scaffold", "--bank", self.bank, "--scope", self.scope, "--card", "SCI-C93", "--out", self.root / "x.json")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("不在範圍", r.stderr)
+        r = run(CARD_ITEMS, "scaffold", "--bank", self.bank, "--out", self.root / "x.json")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("--card", r.stderr)
+
+    @unittest.skipUnless(HAVE_DOCX, "沒有 python-docx")
+    def test_check_flags_out_of_scope(self):
+        out = self.root / "spec.json"
+        run(CARD_ITEMS, "scaffold", "--bank", self.bank, "--scope", self.scope, "--n", 2, "--out", out)
+        spec = json.loads(out.read_text("utf-8"))
+        spec["sections"][0]["questions"][0]["codes"] = ["Ia-IV-1"]
+        out.write_text(json.dumps(spec, ensure_ascii=False), "utf-8")
+        r = run(CARD_ITEMS, "check", out, "--json")                       # 讀 meta.scope_file
+        res = json.loads(r.stdout)
+        self.assertTrue(any("Ia-IV-1 不在出題範圍（能量與聲音）" in m for m in res["errors"]), res["errors"])
+        self.assertEqual(res["measures"]["scope"], "能量與聲音")
+
+
+@unittest.skipUnless(HAVE_DOCX, "沒有 python-docx")
+class MakeExamScopeTest(_Base):
+    def spec(self, codes2):
+        s = {"meta": {"subject": "自然", "grade": "八年級", "exam_name": "範圍測試", "total_points": 8, "file_stem": "scope-test"},
+             "sections": [{"title": "一、選擇題", "type": "choice", "points_each": 4, "questions": [
+                 {"unit": "能量", "bloom": "理解", "codes": ["Ba-IV-1"], "perf": ["po-IV-1"], "stem": "自編題目一，依題意作答。",
+                  "options": ["甲", "乙", "丙", "丁"], "answer": "A", "solution": "說明"},
+                 {"unit": "聲音", "bloom": "應用", "codes": codes2, "stem": "自編題目二，依題意作答。",
+                  "options": ["子", "丑", "寅", "卯"], "answer": "B", "solution": "說明"}]}]}
+        p = self.root / "exam.json"
+        p.write_text(json.dumps(s, ensure_ascii=False), "utf-8")
+        return p
+
+    def test_out_of_scope_is_error(self):
+        r = run(MAKE, self.spec(["Ia-IV-1"]), "--check", "--scope", self.scope)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("ERROR 選2：Ia-IV-1 不在出題範圍（能量與聲音）", r.stdout)
+
+    def test_blueprint_lists_scope_codes(self):
+        p = self.spec(["Ka-IV-1"])
+        r = run(MAKE, p, "--scope", self.scope, "--separate-blueprint", "--out-dir", self.root / "out")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("出題範圍：能量與聲音", r.stdout)
+        import docx  # noqa: E402
+        text = "\n".join(par.text for par in docx.Document(str(self.root / "out" / "scope-test_雙向細目表.docx")).paragraphs)
+        self.assertIn("出題範圍：能量與聲音（3 個學習內容代碼，這份卷出到 2 個）；還沒出到：Bb-IV-1", text)
+
+    def test_meta_scope_file(self):
+        p = self.spec(["Ia-IV-1"])
+        s = json.loads(p.read_text("utf-8"))
+        s["meta"]["scope_file"] = "scope.json"                          # 相對於規格檔
+        p.write_text(json.dumps(s, ensure_ascii=False), "utf-8")
+        r = run(MAKE, p, "--check")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("不在出題範圍", r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_SCOPE_PY_D19B36DA20
 
 test -f "{{SYNC_ROOT}}/skills/math-practice-kit/SKILL.md" && echo "math-practice-kit installed for Codex, Claude, and AntiGravity"
 ````

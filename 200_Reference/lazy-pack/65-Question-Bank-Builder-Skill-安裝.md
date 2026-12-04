@@ -48,6 +48,7 @@ python3 "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/bank.py" check /tmp/
 - 建新題庫：「建會考社會科的題庫，先列要下載哪些檔案給我確認」。
 - 只做分析：「用現有的數學題庫，整理近三屆的卷面藍圖、出題率和每年必考單元」。
 - 做題型卡：「把自然科的讀圖題整理成題型卡，之後要照卡出模擬題」。
+- 指定出題範圍（0.9.0）：「範圍是八上數學」「社會七上，只留確定的代碼」「自然 1-1 到 2-3（先用課本目錄建教材目錄檔）」——`scope.py` 把冊別、年級、分科、課綱代碼、題型卡或課本單元解析成 `SCOPE.json`，模擬卷、出題練習與觀念頁技能都照它取材，出完題再檢查有沒有超出範圍。數學代碼有官方年級；社會有預設排冊（標不確定）；自然、國文、英語照冊別出題要先建教材目錄檔。
 
 ## 著作權
 
@@ -152,8 +153,8 @@ name: question-bank-builder
 description: "觸發：建題庫、整理考古題、分析出題規律、做題型卡、量考卷卷面、原題指紋；國小到高中，會考學測段考各科。"
 metadata:
   short-description: "各科蒐集歷屆考題（會考、學測、段考）、整理成固定格式題庫、分析出題規律與卷型基準、量測考卷卷面、做原題指紋與題型卡，交給出卷、批改與讀書規劃技能"
-  version: "0.8.0"
-  last-updated: "2026-12-04"
+  version: "0.9.0"
+  last-updated: "2026-12-05"
 ---
 
 # 題庫建置（question-bank-builder）
@@ -172,6 +173,7 @@ metadata:
 - 「把學測近五年數學A整理成題庫」「學測自然的多選題答對率」→ `scripts/ceec_import.py`；「這個段考題庫的卷型基準給出卷用」「下一批該做哪些題型卡」→ `scripts/official_baseline.py`。
 - 「這疊補習班模擬卷（或學校段考卷）平均多長、幾個題組、圖表多不多、讀得完嗎」「我出的卷子和真卷比起來太薄嗎」→ `scripts/corpus.py`。
 - 「這份卷子有沒有抄到歷屆題」「題庫要做指紋給出卷檢查用」→ `scripts/fingerprint.py`。
+- 出題、出卷、做觀念頁前要先定範圍（「八上自然 1-1～2-3」「社會七上」「數學 B3、B4」「只考 Ba-IV」「這幾張題型卡」），或要檢查題目有沒有超出範圍 → `scripts/scope.py`（下面〈出題範圍〉）。
 
 ## 什麼時候不用
 
@@ -199,6 +201,7 @@ metadata:
 | 交出 | 學習紀錄診斷（`learning-diagnosis`） | 題目的代碼、`perf`、`subtopic`、難度、通過率（診斷時對回每題考什麼；代碼太粗時看細項，官方沒有學習內容的題目看學習表現） |
 | 交出 | 讀書規劃（`ai-study-commander`） | `命題分析報告.md` 第七節：各等第目標要先練的骨架與代碼 |
 | 交出 | 數學觀念頁與查題（`math-concept-page` 的 `content_repo.py`） | 數學題庫沿用既有欄位，所以照樣讀得到 |
+| 交出 | 出題範圍（`mock-exam-builder`、`math-practice-kit`、`math-concept-page` 共用） | `scope.py resolve` 產生的 `SCOPE.json`（範圍內的代碼、題型卡、可用題數）；Python API `load_scope`，見 `references/scope.md` |
 
 收尾時在回報最後寫一段〈交接〉：每個產出檔的路徑、給哪個技能、還缺什麼。
 
@@ -241,12 +244,23 @@ metadata:
 | :-- | :-- |
 | `new <題庫> --subject --exam [--grades] [--strands] [--fill-missing]` | 建空題庫骨架；資料夾已有檔案就停，`--fill-missing` 只補缺的設定檔（匯入程式先產生題目時用），既有檔案不動 |
 | `curriculum --subject <科目> [--stage 高中] --out <檔>` | 用內附官方課綱（國文、英語、數學、社會、自然，`assets/curriculum/`；國中用第四學習階段，`--stage 高中` 用第五學習階段的學習內容）建 `curriculum.json`；保留已填的冊別章節，覆寫前自動備份 |
-| `query <題庫> [--code] [--subtopic] [--book] [--difficulty] [--type] [--year] [--keyword] [--json]` | 各科查題：例題、陷阱、難度、通過率；`--code` 也比對學習表現代碼；出題、觀念頁、診斷技能用在其他科時從這裡找素材 |
+| `query <題庫> [--code] [--subtopic] [--book] [--difficulty] [--type] [--year] [--keyword] [--scope <範圍>] [--json]` | 各科查題：例題、陷阱、難度、通過率；`--code` 也比對學習表現代碼；`--scope` 只回範圍內的題目；出題、觀念頁、診斷技能用在其他科時從這裡找素材 |
 | `traps <題庫> [--code] [--years] [--min-low 35] [--min-all 25] [--json]` | 誘答熱點：從官方選項分析（`options_pct`）找出吸走最多待加強或全體考生的錯誤選項，只輸出題號、代碼與比例；出題的誘答設計、批改的常見錯誤、觀念頁先講哪個誤解都從這裡拿 |
 | `lookup --subject <科目> --code <代碼>` | 查課綱代碼的官方敘述，不需要題庫（國中、高中都查） |
 | `check <題庫>` | 必填欄位、id 重複、依題型檢查答案格式（單選、多選、選填格、段考填充、混合題、是非）、配分與 `rate_kind`、易中難、課綱代碼與冊別、分科、題組題號、通過率範圍、題目圖存在、非選與混合題有沒有規準、`subtopic` 格式；官方學習內容為「無」的題目（`content_none`）有學習表現就只提醒；國小題庫沒有課綱對照時缺代碼只提醒；連題型卡一起查（多選卡要誘答、混合題卡要 `rubric.levels`）。國中題庫用到高中代碼只提醒、不擋（2026-12-04 Arry：高中內容不需要擋）；`stage` 是高中的題庫不提醒 |
 | `stats <題庫> [--years 113-115 \| --last N] [--top N] [--include-mock] [--md] [--json]` | 卷面藍圖（難度依題型分開）、分科題數、出題最多的代碼（同分全列）、每年都出現的代碼、題型卡（依題目的 `skeleton` 算每張卡的題數、各年題數、平均與待加強通過率）、細項（`subtopic`）、只考學習表現的題目、各冊題數、通過率分布；預設只算官方試題；學測多選等打星號的題是得分率，報告會另外標出 |
 | `cards <題庫> [--copy-len 20]` | 題型卡必填欄位、佐證題號存在、誘答至少 3 條、非選要有 `rubric.levels`、和原題連續 20 字相同就報錯 |
+
+## 出題範圍（`scripts/scope.py`，只用標準函式庫）
+
+範圍規格（`subject` 必填；`codes`、`toc` 單元、`cards`、`keywords` 是來源取聯集，`books`、`grades`、`strands` 是篩選取交集，最後扣 `exclude_codes`）解析成 `SCOPE.json`，每個代碼寫為什麼在範圍內。代碼對冊別依可靠度：教材目錄檔 ＞ 數學代碼年級＋上下學期預設表 ＞ 社會主題預設表；自然、國文、英語照冊別篩要教材目錄檔（自然可改用 `strands`）。格式、語意、預設表依據、教材目錄檔與各技能用法都在 `references/scope.md`（唯一主版本）。
+
+| 指令 | 做什麼 |
+| :-- | :-- |
+| `resolve [<規格>] [--subject --books --codes --strands --toc --units --cards …] [--bank] --out SCOPE.json` | 規格 → SCOPE.json（代碼、不確定的代碼、範圍內題型卡、各年可用題數） |
+| `show <範圍> [--why]`、`check <範圍> (--codes \| --file <題目檔>)` | 摘要；範圍外的代碼（有就結束碼 1） |
+| `toc new／suggest／check` | 使用者課本的教材目錄檔（放專案）：範本、單元名稱對課綱的候選代碼、檢查 |
+| `defaults --subject [--derive <題庫>]` | 內附預設表（`assets/scope-defaults.json`）與依據；從題庫重新歸納（只印） |
 
 ## 會考官方檔案匯入（`scripts/cap_import.py`）
 
@@ -344,6 +358,7 @@ metadata:
 - **二手來源的數字常互相矛盾**（新聞、補習班對分科比例、題數的說法不同）：題本還沒進來前，規律只能寫成「預備稿」，每條標出處等級（官方／多個二手一致／單一二手／推論）；題本進來後一律以 `stats` 重算的為準。等級門檻也常被轉載，要回官方公告核對，沒核對的標「轉載未核對」。
 - **官方寫「學習內容：無」就硬塞代碼**：會考自然 111–115 年有 28 題只考探究能力，官方命題依據的學習內容是「無」。照官方留空、填 `content_none: true` 和學習表現，不要自己挑一個看起來相關的學習內容。
 - **內附課綱以為完整**：2026-12-04 發現上游整理的英語課綱缺 5 個代碼（編號跳號），已依行政院公報補上（`assets/curriculum/英語.json` 的 `patched`）。匯入後 `check` 報「不在課綱對照表」時，先查是不是內附檔漏收，再查題目標錯。
+- **出題範圍的冊別預設當成事實**：數學上下學期、社會主題排冊、自然分科都是預設或推論（`uncertain`），只有教材目錄檔與數學代碼年級可靠；自然、國文、英語照冊別篩會報錯要教材目錄，這是對的，不要改用印象補（`references/scope.md`〈踩坑〉）。
 - **代碼太粗就照代碼診斷**：英語所有文法題都是 Ad-IV-1、字彙題都是 Ac-IV-4，國文閱讀多半是 Ad-IV-2。這些科目整理題庫時加 `subtopic`（細項），診斷與出題才分得出是哪個文法點。
 - **學測多選是部分給分**：每個選項分開判斷，錯 k 個得 (n−2k)/n 倍配分、最低 0；官方統計表上這類題（題號前打星號）是得分率，不是答對率。題庫用 `rate_kind` 分開，別和單選答對率直接平均；規則每年回試題本封面核對。
 - **選填答案是「格」、學測數學選項是 (1)～(5)**：選填 `answer` 寫 `{"13-1": "5", "13-2": "-"}`，整題每格都對才得分；學測數學 `answer` 直接寫數字（`"135"`），英文文意選填從 (A)～(J) 選仍是單選。
@@ -372,7 +387,7 @@ metadata:
 
 ## 來源與授權
 
-流程與格式以自己的話整理。`assets/curriculum/` 的國中五科官方課綱取自 `alenhu2005/taiwan-cap-exam`（MIT，衍生自 `niansia/taiwan-exam`），內容原樣保留（只把出處雜湊欄位 `sha256` 改名為 `source_fingerprint`），授權與出處見 `LICENSE-taiwan-cap-exam`、`NOTICE-taiwan-cap-exam`；課綱文字本身是教育部發布、國家教育研究院公布的課程綱要。卷面藍圖、每年必考清單、題幹骨架與模板卡、由錨點生成規準的想法，參考一個沒有授權檔的國中數學會考題庫 repo，只取想法，沒有使用其程式或文字；各科會考卷型的起點參考 `alenhu2005/taiwan-cap-exam`（MIT）的整理，以自己的話重寫並要求用官方題本核對。題庫資料不收進技能。學測匯入、官方基準、單元對照與待研究清單（`ceec_import.py`、`official_baseline.py`），以及語料量測與原題指紋（`corpus.py`、`fingerprint.py`）的做法參考 `alenhu2005/taiwan-cap-exam`（MIT，© 2026 niansia、alenhu2005）的學測下載與答對率匯入、卷型輪廓與難度分布、單元對照、待研究清單、卷面量測、圖像清單、縮圖總覽、通過率分段、校準、稽核與指紋程式，程式與文字為重寫；學測檔案網址取自其整理，使用前實測；不搬它的考試包目錄、發布與打包機制，也不搬移使用者原檔。
+流程與格式以自己的話整理。`assets/curriculum/` 的國中五科官方課綱取自 `alenhu2005/taiwan-cap-exam`（MIT，衍生自 `niansia/taiwan-exam`），內容原樣保留（只把出處雜湊欄位 `sha256` 改名為 `source_fingerprint`），授權與出處見 `LICENSE-taiwan-cap-exam`、`NOTICE-taiwan-cap-exam`；課綱文字本身是教育部發布、國家教育研究院公布的課程綱要。卷面藍圖、每年必考清單、題幹骨架與模板卡、由錨點生成規準的想法，參考一個沒有授權檔的國中數學會考題庫 repo，只取想法，沒有使用其程式或文字；各科會考卷型的起點參考 `alenhu2005/taiwan-cap-exam`（MIT）的整理，以自己的話重寫並要求用官方題本核對。題庫資料不收進技能。出題範圍（`scope.py`、`assets/scope-defaults.json`、`references/scope.md`）是自己寫的：數學的上下學期預設表由本機會考數學題庫題目的冊別標記（上游教材 repo 的標記）統計、自然的分科預設表由本機會考自然題庫與題型卡的分科標記統計，社會的主題預設表依內附課綱的主題順序判斷，都只是預設，不是官方對照。學測匯入、官方基準、單元對照與待研究清單（`ceec_import.py`、`official_baseline.py`），以及語料量測與原題指紋（`corpus.py`、`fingerprint.py`）的做法參考 `alenhu2005/taiwan-cap-exam`（MIT，© 2026 niansia、alenhu2005）的學測下載與答對率匯入、卷型輪廓與難度分布、單元對照、待研究清單、卷面量測、圖像清單、縮圖總覽、通過率分段、校準、稽核與指紋程式，程式與文字為重寫；學測檔案網址取自其整理，使用前實測；不搬它的考試包目錄、發布與打包機制，也不搬移使用者原檔。
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SKILL_MD_0E95F5A366
 
 # question-bank-builder/agents/openai.yaml
@@ -383,6 +398,1790 @@ interface:
   short_description: "各科蒐集歷屆考題、整理成題庫、分析出題規律並做題型卡"
   default_prompt: "用 $question-bank-builder 幫我把會考自然科的歷屆題整理成題庫，分析出題規律並做題型卡。"
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_AGENTS_OPENAI_YAML_DEB9755D27
+
+# question-bank-builder/assets/scope-defaults.json
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/assets/scope-defaults.json")"
+cat > "{{SYNC_ROOT}}/skills/question-bank-builder/assets/scope-defaults.json" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_ASSETS_SCOPE_DEFAULTS_JSON_965D2ABC14'
+{
+ "schema": "question-bank-builder/scope-defaults/1",
+ "updated": "2026-12-05",
+ "note": "代碼對冊別（分科）的預設表，不是官方規定；scope.py 在沒有教材目錄檔時才用。依可靠度：教材目錄 > 這份預設表。uncertain 是 true 的條目只是推估：books 列的是所有可能的冊別。",
+ "數學": {
+  "kind": "books",
+  "method": "代碼本身的年級（官方）＋上下學期：統計題庫題目標的冊別；只算和代碼年級一致的標記（3 題以上、七成五以上在同一冊才算確定）。題庫沒有的代碼：同主題字母、同年級的前後代碼都在同一冊就用它（標不確定），否則年級的兩冊都列",
+  "derived_from": "本機會考數學題庫 103～115 年 358 題的冊別標記（取自上游教材 repo 的標記，不是官方）；scope.py defaults --subject 數學 --derive <題庫> 可重算",
+  "codes": {
+   "N-7-1": {
+    "books": [
+     "B1"
+    ],
+    "uncertain": true,
+    "basis": "題庫 1 題：B1 1"
+   },
+   "N-7-2": {
+    "books": [
+     "B1"
+    ],
+    "uncertain": false,
+    "basis": "題庫 13 題：B1 13"
+   },
+   "N-7-3": {
+    "books": [
+     "B1",
+     "B2"
+    ],
+    "uncertain": true,
+    "basis": "題庫 10 題：B1 7、B2 3"
+   },
+   "N-7-4": {
+    "books": [
+     "B1"
+    ],
+    "uncertain": false,
+    "basis": "題庫 4 題：B1 4"
+   },
+   "N-7-5": {
+    "books": [
+     "B1"
+    ],
+    "uncertain": false,
+    "basis": "題庫 11 題：B1 11"
+   },
+   "N-7-6": {
+    "books": [
+     "B1"
+    ],
+    "uncertain": true,
+    "basis": "題庫 2 題：B1 2"
+   },
+   "N-7-7": {
+    "books": [
+     "B1"
+    ],
+    "uncertain": false,
+    "basis": "題庫 4 題：B1 4"
+   },
+   "N-7-8": {
+    "books": [
+     "B1"
+    ],
+    "uncertain": false,
+    "basis": "題庫 7 題：B1 7"
+   },
+   "N-7-9": {
+    "books": [
+     "B2"
+    ],
+    "uncertain": false,
+    "basis": "題庫 17 題：B1 1、B2 16"
+   },
+   "S-7-1": {
+    "books": [
+     "B2"
+    ],
+    "uncertain": true,
+    "basis": "題庫沒有這個代碼；同主題前後代碼都在 B2，推估"
+   },
+   "S-7-2": {
+    "books": [
+     "B2"
+    ],
+    "uncertain": true,
+    "basis": "題庫 1 題：B2 1"
+   },
+   "S-7-3": {
+    "books": [
+     "B1",
+     "B2",
+     "B3"
+    ],
+    "uncertain": true,
+    "basis": "題庫 1 題：B3 1，和代碼年級 7 不同；年級的兩冊與題庫標記都列"
+   },
+   "S-7-4": {
+    "books": [
+     "B2"
+    ],
+    "uncertain": false,
+    "basis": "題庫 8 題：B2 8"
+   },
+   "S-7-5": {
+    "books": [
+     "B2"
+    ],
+    "uncertain": false,
+    "basis": "題庫 3 題：B2 3"
+   },
+   "G-7-1": {
+    "books": [
+     "B2"
+    ],
+    "uncertain": false,
+    "basis": "題庫 7 題：B2 6、B4 1（7 年級以外的標記不算）"
+   },
+   "A-7-1": {
+    "books": [
+     "B1",
+     "B2"
+    ],
+    "uncertain": true,
+    "basis": "題庫 7 題：B1 4、B2 3"
+   },
+   "A-7-2": {
+    "books": [
+     "B1"
+    ],
+    "uncertain": true,
+    "basis": "題庫沒有這個代碼；同主題前後代碼都在 B1，推估"
+   },
+   "A-7-3": {
+    "books": [
+     "B1"
+    ],
+    "uncertain": false,
+    "basis": "題庫 5 題：B1 5"
+   },
+   "A-7-4": {
+    "books": [
+     "B1",
+     "B2"
+    ],
+    "uncertain": true,
+    "basis": "題庫 3 題：B1 2、B2 1"
+   },
+   "A-7-5": {
+    "books": [
+     "B2"
+    ],
+    "uncertain": false,
+    "basis": "題庫 10 題：B1 1、B2 9"
+   },
+   "A-7-6": {
+    "books": [
+     "B2"
+    ],
+    "uncertain": false,
+    "basis": "題庫 6 題：B2 6"
+   },
+   "A-7-7": {
+    "books": [
+     "B2"
+    ],
+    "uncertain": true,
+    "basis": "題庫沒有這個代碼；同主題前後代碼都在 B2，推估"
+   },
+   "A-7-8": {
+    "books": [
+     "B2"
+    ],
+    "uncertain": false,
+    "basis": "題庫 14 題：B2 14"
+   },
+   "D-7-1": {
+    "books": [
+     "B2"
+    ],
+    "uncertain": false,
+    "basis": "題庫 8 題：B2 7、B4 1（7 年級以外的標記不算）"
+   },
+   "D-7-2": {
+    "books": [
+     "B2"
+    ],
+    "uncertain": false,
+    "basis": "題庫 4 題：B2 4"
+   },
+   "N-8-1": {
+    "books": [
+     "B3"
+    ],
+    "uncertain": false,
+    "basis": "題庫 11 題：B3 11"
+   },
+   "N-8-2": {
+    "books": [
+     "B3"
+    ],
+    "uncertain": false,
+    "basis": "題庫 3 題：B3 3"
+   },
+   "N-8-3": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": false,
+    "basis": "題庫 4 題：B1 1、B4 3（8 年級以外的標記不算）"
+   },
+   "N-8-4": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": false,
+    "basis": "題庫 8 題：B4 8"
+   },
+   "N-8-5": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": true,
+    "basis": "題庫 2 題：B4 2"
+   },
+   "N-8-6": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": true,
+    "basis": "題庫 1 題：B4 1"
+   },
+   "S-8-1": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": true,
+    "basis": "題庫沒有這個代碼；同主題前後代碼都在 B4，推估"
+   },
+   "S-8-2": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": false,
+    "basis": "題庫 10 題：B4 10"
+   },
+   "S-8-3": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": false,
+    "basis": "題庫 4 題：B4 4"
+   },
+   "S-8-4": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": true,
+    "basis": "題庫 2 題：B4 2"
+   },
+   "S-8-5": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": false,
+    "basis": "題庫 5 題：B4 5"
+   },
+   "S-8-6": {
+    "books": [
+     "B3"
+    ],
+    "uncertain": false,
+    "basis": "題庫 3 題：B3 3"
+   },
+   "S-8-7": {
+    "books": [
+     "B3"
+    ],
+    "uncertain": true,
+    "basis": "題庫 1 題：B3 1"
+   },
+   "S-8-8": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": false,
+    "basis": "題庫 9 題：B4 6、B5 2、B6 1（8 年級以外的標記不算）"
+   },
+   "S-8-9": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": false,
+    "basis": "題庫 5 題：B4 5"
+   },
+   "S-8-10": {
+    "books": [
+     "B3",
+     "B4",
+     "B5"
+    ],
+    "uncertain": true,
+    "basis": "題庫 1 題：B5 1，和代碼年級 8 不同；年級的兩冊與題庫標記都列"
+   },
+   "S-8-11": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": true,
+    "basis": "題庫沒有這個代碼；同主題前後代碼都在 B4，推估"
+   },
+   "S-8-12": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": true,
+    "basis": "題庫沒有這個代碼；同主題前後代碼都在 B4，推估"
+   },
+   "G-8-1": {
+    "books": [
+     "B3",
+     "B4"
+    ],
+    "uncertain": true,
+    "basis": "題庫沒有這個代碼；依代碼年級 8，上下學期都可能"
+   },
+   "A-8-1": {
+    "books": [
+     "B3"
+    ],
+    "uncertain": false,
+    "basis": "題庫 5 題：B3 5"
+   },
+   "A-8-2": {
+    "books": [
+     "B3"
+    ],
+    "uncertain": true,
+    "basis": "題庫沒有這個代碼；同主題前後代碼都在 B3，推估"
+   },
+   "A-8-3": {
+    "books": [
+     "B3"
+    ],
+    "uncertain": false,
+    "basis": "題庫 8 題：B3 8"
+   },
+   "A-8-4": {
+    "books": [
+     "B3"
+    ],
+    "uncertain": true,
+    "basis": "題庫沒有這個代碼；同主題前後代碼都在 B3，推估"
+   },
+   "A-8-5": {
+    "books": [
+     "B3"
+    ],
+    "uncertain": false,
+    "basis": "題庫 6 題：B3 6"
+   },
+   "A-8-6": {
+    "books": [
+     "B3"
+    ],
+    "uncertain": true,
+    "basis": "題庫沒有這個代碼；同主題前後代碼都在 B3，推估"
+   },
+   "A-8-7": {
+    "books": [
+     "B3"
+    ],
+    "uncertain": false,
+    "basis": "題庫 10 題：B3 10"
+   },
+   "F-8-1": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": false,
+    "basis": "題庫 6 題：B1 2、B2 1、B4 3（8 年級以外的標記不算）"
+   },
+   "F-8-2": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": true,
+    "basis": "題庫 1 題：B4 1"
+   },
+   "D-8-1": {
+    "books": [
+     "B3",
+     "B4"
+    ],
+    "uncertain": true,
+    "basis": "題庫沒有這個代碼；依代碼年級 8，上下學期都可能"
+   },
+   "N-9-1": {
+    "books": [
+     "B5"
+    ],
+    "uncertain": true,
+    "basis": "題庫 2 題：B2 1、B5 1（9 年級以外的標記不算）"
+   },
+   "S-9-1": {
+    "books": [
+     "B5"
+    ],
+    "uncertain": true,
+    "basis": "題庫沒有這個代碼；同主題前後代碼都在 B5，推估"
+   },
+   "S-9-2": {
+    "books": [
+     "B5"
+    ],
+    "uncertain": false,
+    "basis": "題庫 11 題：B4 1、B5 10（9 年級以外的標記不算）"
+   },
+   "S-9-3": {
+    "books": [
+     "B5"
+    ],
+    "uncertain": false,
+    "basis": "題庫 4 題：B5 4"
+   },
+   "S-9-4": {
+    "books": [
+     "B5"
+    ],
+    "uncertain": false,
+    "basis": "題庫 6 題：B4 1、B5 5（9 年級以外的標記不算）"
+   },
+   "S-9-5": {
+    "books": [
+     "B5"
+    ],
+    "uncertain": false,
+    "basis": "題庫 5 題：B5 5"
+   },
+   "S-9-6": {
+    "books": [
+     "B5"
+    ],
+    "uncertain": false,
+    "basis": "題庫 10 題：B5 10"
+   },
+   "S-9-7": {
+    "books": [
+     "B5"
+    ],
+    "uncertain": false,
+    "basis": "題庫 9 題：B4 1、B5 8（9 年級以外的標記不算）"
+   },
+   "S-9-8": {
+    "books": [
+     "B5"
+    ],
+    "uncertain": false,
+    "basis": "題庫 5 題：B5 5"
+   },
+   "S-9-9": {
+    "books": [
+     "B5"
+    ],
+    "uncertain": false,
+    "basis": "題庫 5 題：B5 5"
+   },
+   "S-9-10": {
+    "books": [
+     "B5"
+    ],
+    "uncertain": false,
+    "basis": "題庫 4 題：B5 4"
+   },
+   "S-9-11": {
+    "books": [
+     "B4",
+     "B5",
+     "B6"
+    ],
+    "uncertain": true,
+    "basis": "題庫 6 題：B3 1、B4 5，和代碼年級 9 不同；年級的兩冊與題庫標記都列"
+   },
+   "S-9-12": {
+    "books": [
+     "B6"
+    ],
+    "uncertain": true,
+    "basis": "題庫 1 題：B6 1"
+   },
+   "S-9-13": {
+    "books": [
+     "B6"
+    ],
+    "uncertain": false,
+    "basis": "題庫 8 題：B6 8"
+   },
+   "F-9-1": {
+    "books": [
+     "B6"
+    ],
+    "uncertain": true,
+    "basis": "題庫沒有這個代碼；同主題前後代碼都在 B6，推估"
+   },
+   "F-9-2": {
+    "books": [
+     "B6"
+    ],
+    "uncertain": false,
+    "basis": "題庫 14 題：B6 14"
+   },
+   "D-9-1": {
+    "books": [
+     "B6"
+    ],
+    "uncertain": true,
+    "basis": "題庫 2 題：B6 2"
+   },
+   "D-9-2": {
+    "books": [
+     "B6"
+    ],
+    "uncertain": false,
+    "basis": "題庫 6 題：B6 6"
+   },
+   "D-9-3": {
+    "books": [
+     "B6"
+    ],
+    "uncertain": false,
+    "basis": "題庫 9 題：B6 9"
+   }
+  }
+ },
+ "自然": {
+  "kind": "strands",
+  "method": "推論：統計題庫題目的分科（strand）與只寫一個分科的題型卡；每個代碼 2 題以上、七成五以上同一科才算確定，沒有資料的代碼用同主題字首（例如 Eb）的統計（4 題以上、九成同一科才算確定）",
+  "derived_from": "本機會考自然題庫 103～115 年 682 題與題型卡的分科標記；scope.py defaults --subject 自然 --derive <題庫> 可重算",
+  "codes": {
+   "Aa-IV-1": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 3"
+   },
+   "Aa-IV-2": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 2"
+   },
+   "Aa-IV-3": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Aa 題庫 理化 8"
+   },
+   "Aa-IV-4": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 2"
+   },
+   "Ab-IV-2": {
+    "strands": [
+     "理化",
+     "地科"
+    ],
+    "uncertain": true,
+    "basis": "題庫 理化 1、地科 1"
+   },
+   "Ab-IV-3": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 6"
+   },
+   "Ab-IV-4": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": true,
+    "basis": "題庫 理化 1"
+   },
+   "Ba-IV-1": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Ba 題庫 理化 6"
+   },
+   "Ba-IV-3": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Ba 題庫 理化 6"
+   },
+   "Ba-IV-5": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Ba 題庫 理化 6"
+   },
+   "Ba-IV-7": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 3"
+   },
+   "Bb-IV-3": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 3"
+   },
+   "Bb-IV-5": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Bb 題庫 理化 4"
+   },
+   "Bc-IV-1": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 5"
+   },
+   "Bc-IV-3": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 3"
+   },
+   "Da-IV-1": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 3"
+   },
+   "Da-IV-2": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 2"
+   },
+   "Da-IV-4": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 3"
+   },
+   "Db-IV-1": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 1；同主題 Db 題庫 生物 10"
+   },
+   "Db-IV-2": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 4"
+   },
+   "Db-IV-3": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 1；同主題 Db 題庫 生物 10"
+   },
+   "Db-IV-6": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 3"
+   },
+   "Db-IV-7": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 1；同主題 Db 題庫 生物 10"
+   },
+   "Dc-IV-1": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 3"
+   },
+   "Dc-IV-2": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 2"
+   },
+   "Dc-IV-4": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 3"
+   },
+   "Dc-IV-5": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 3"
+   },
+   "Ea-IV-1": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": true,
+    "basis": "題庫 理化 1"
+   },
+   "Ea-IV-2": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": true,
+    "basis": "題庫 生物 1"
+   },
+   "Eb-IV-2": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 2"
+   },
+   "Eb-IV-3": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Eb 題庫 理化 21"
+   },
+   "Eb-IV-4": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 3"
+   },
+   "Eb-IV-5": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 2"
+   },
+   "Eb-IV-6": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 2"
+   },
+   "Eb-IV-7": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Eb 題庫 理化 21"
+   },
+   "Eb-IV-8": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 3"
+   },
+   "Eb-IV-11": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 4"
+   },
+   "Eb-IV-13": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 3"
+   },
+   "Fa-IV-1": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 2"
+   },
+   "Fa-IV-2": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": true,
+    "basis": "題庫 地科 1"
+   },
+   "Fa-IV-3": {
+    "strands": [
+     "地科",
+     "理化"
+    ],
+    "uncertain": true,
+    "basis": "題庫 地科 3、理化 1"
+   },
+   "Fa-IV-4": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 2"
+   },
+   "Fb-IV-1": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 4"
+   },
+   "Fb-IV-3": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 3"
+   },
+   "Fb-IV-4": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 5"
+   },
+   "Fc-IV-1": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": true,
+    "basis": "題庫 生物 1"
+   },
+   "Ga-IV-1": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 1；同主題 Ga 題庫 生物 7"
+   },
+   "Ga-IV-3": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 1；同主題 Ga 題庫 生物 7"
+   },
+   "Ga-IV-4": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 2"
+   },
+   "Ga-IV-6": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 3"
+   },
+   "Gb-IV-1": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": true,
+    "basis": "題庫 生物 1"
+   },
+   "Gc-IV-1": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 8"
+   },
+   "Gc-IV-2": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 1；同主題 Gc 題庫 生物 9"
+   },
+   "Hb-IV-2": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 3"
+   },
+   "Ia-IV-1": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 2"
+   },
+   "Ia-IV-2": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 1；同主題 Ia 題庫 地科 6"
+   },
+   "Ia-IV-3": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 3"
+   },
+   "Ib-IV-1": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 1；同主題 Ib 題庫 地科 11"
+   },
+   "Ib-IV-2": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 3"
+   },
+   "Ib-IV-3": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 2"
+   },
+   "Ib-IV-4": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 2"
+   },
+   "Ib-IV-6": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 3"
+   },
+   "Ic-IV-3": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 1；同主題 Ic 題庫 地科 5"
+   },
+   "Ic-IV-4": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 4"
+   },
+   "Id-IV-1": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 1；同主題 Id 題庫 地科 4"
+   },
+   "Id-IV-3": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 3"
+   },
+   "Ja-IV-1": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 2"
+   },
+   "Ja-IV-2": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 2"
+   },
+   "Jb-IV-1": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 2"
+   },
+   "Jb-IV-4": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 3"
+   },
+   "Jc-IV-1": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 2"
+   },
+   "Jc-IV-3": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Jc 題庫 理化 10"
+   },
+   "Jc-IV-4": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 3"
+   },
+   "Jc-IV-5": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Jc 題庫 理化 10"
+   },
+   "Jc-IV-7": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 3"
+   },
+   "Jd-IV-1": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Jd 題庫 理化 7"
+   },
+   "Jd-IV-2": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 4"
+   },
+   "Jd-IV-3": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Jd 題庫 理化 7"
+   },
+   "Jd-IV-6": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Jd 題庫 理化 7"
+   },
+   "Je-IV-1": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 2"
+   },
+   "Je-IV-3": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 2"
+   },
+   "Jf-IV-1": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 2"
+   },
+   "Jf-IV-2": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 3"
+   },
+   "Jf-IV-3": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Jf 題庫 理化 7"
+   },
+   "Jf-IV-4": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Jf 題庫 理化 7"
+   },
+   "Ka-IV-1": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Ka 題庫 理化 10"
+   },
+   "Ka-IV-2": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Ka 題庫 理化 10"
+   },
+   "Ka-IV-5": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 3"
+   },
+   "Ka-IV-8": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Ka 題庫 理化 10"
+   },
+   "Ka-IV-9": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 2"
+   },
+   "Ka-IV-11": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 2"
+   },
+   "Kc-IV-1": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Kc 題庫 理化 13"
+   },
+   "Kc-IV-2": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 1；同主題 Kc 題庫 理化 13"
+   },
+   "Kc-IV-4": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 4"
+   },
+   "Kc-IV-5": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 2"
+   },
+   "Kc-IV-6": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 2"
+   },
+   "Kc-IV-7": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 3"
+   },
+   "La-IV-1": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": true,
+    "basis": "題庫 生物 1"
+   },
+   "Lb-IV-1": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 2"
+   },
+   "Lb-IV-2": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 1；同主題 Lb 題庫 生物 4"
+   },
+   "Lb-IV-3": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 1；同主題 Lb 題庫 生物 4"
+   },
+   "Mc-IV-6": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 3"
+   },
+   "Mc-IV-7": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 2"
+   },
+   "Md-IV-4": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 4"
+   },
+   "INc-IV-1": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": true,
+    "basis": "題庫 理化 1"
+   },
+   "INc-IV-2": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": true,
+    "basis": "題庫 理化 1"
+   },
+   "INc-IV-4": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": true,
+    "basis": "題庫 地科 1"
+   },
+   "INa-IV-4": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": true,
+    "basis": "題庫 理化 1"
+   },
+   "INa-IV-5": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": true,
+    "basis": "題庫 理化 1"
+   },
+   "INg-IV-4": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": true,
+    "basis": "題庫 理化 1"
+   }
+  },
+  "prefixes": {
+   "Aa": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 8"
+   },
+   "Ab": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": true,
+    "basis": "題庫 理化 8、地科 1"
+   },
+   "Ba": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 6"
+   },
+   "Bb": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 4"
+   },
+   "Bc": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 8"
+   },
+   "Da": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 8"
+   },
+   "Db": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 10"
+   },
+   "Dc": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 11"
+   },
+   "Ea": {
+    "strands": [
+     "理化",
+     "生物"
+    ],
+    "uncertain": true,
+    "basis": "題庫 理化 1、生物 1"
+   },
+   "Eb": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 21"
+   },
+   "Fa": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": true,
+    "basis": "題庫 地科 8、理化 1"
+   },
+   "Fb": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 12"
+   },
+   "Fc": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": true,
+    "basis": "題庫 生物 1"
+   },
+   "Ga": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 7"
+   },
+   "Gb": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": true,
+    "basis": "題庫 生物 1"
+   },
+   "Gc": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 9"
+   },
+   "Hb": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": true,
+    "basis": "題庫 地科 3"
+   },
+   "INa": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": true,
+    "basis": "題庫 理化 2"
+   },
+   "INc": {
+    "strands": [
+     "理化",
+     "地科"
+    ],
+    "uncertain": true,
+    "basis": "題庫 理化 2、地科 1"
+   },
+   "INg": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": true,
+    "basis": "題庫 理化 1"
+   },
+   "Ia": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 6"
+   },
+   "Ib": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 11"
+   },
+   "Ic": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 5"
+   },
+   "Id": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 4"
+   },
+   "Ja": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 4"
+   },
+   "Jb": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 5"
+   },
+   "Jc": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 10"
+   },
+   "Jd": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 7"
+   },
+   "Je": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 4"
+   },
+   "Jf": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 7"
+   },
+   "Ka": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 10"
+   },
+   "Kc": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 13"
+   },
+   "La": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": true,
+    "basis": "題庫 生物 1"
+   },
+   "Lb": {
+    "strands": [
+     "生物"
+    ],
+    "uncertain": false,
+    "basis": "題庫 生物 4"
+   },
+   "Mc": {
+    "strands": [
+     "理化"
+    ],
+    "uncertain": false,
+    "basis": "題庫 理化 5"
+   },
+   "Md": {
+    "strands": [
+     "地科"
+    ],
+    "uncertain": false,
+    "basis": "題庫 地科 4"
+   }
+  }
+ },
+ "社會": {
+  "kind": "books-by-theme",
+  "method": "依內附課綱的主題順序與文字判斷（不是官方的年級對照）：歷史六組各一冊；地理、公民課綱看不出年級，標不確定並列所有可能的冊別",
+  "themes": {
+   "歷B": {
+    "books": [
+     "B1"
+    ],
+    "uncertain": false,
+    "basis": "主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組；推估一學期一組，依課綱順序排冊別"
+   },
+   "歷C": {
+    "books": [
+     "B1"
+    ],
+    "uncertain": false,
+    "basis": "主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組；推估一學期一組，依課綱順序排冊別"
+   },
+   "歷D": {
+    "books": [
+     "B1"
+    ],
+    "uncertain": false,
+    "basis": "主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組；推估一學期一組，依課綱順序排冊別"
+   },
+   "歷E": {
+    "books": [
+     "B2"
+    ],
+    "uncertain": false,
+    "basis": "主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組；推估一學期一組，依課綱順序排冊別"
+   },
+   "歷F": {
+    "books": [
+     "B2"
+    ],
+    "uncertain": false,
+    "basis": "主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組；推估一學期一組，依課綱順序排冊別"
+   },
+   "歷G": {
+    "books": [
+     "B2"
+    ],
+    "uncertain": false,
+    "basis": "主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組；推估一學期一組，依課綱順序排冊別"
+   },
+   "歷H": {
+    "books": [
+     "B3"
+    ],
+    "uncertain": false,
+    "basis": "主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組；推估一學期一組，依課綱順序排冊別"
+   },
+   "歷I": {
+    "books": [
+     "B3"
+    ],
+    "uncertain": false,
+    "basis": "主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組；推估一學期一組，依課綱順序排冊別"
+   },
+   "歷J": {
+    "books": [
+     "B3"
+    ],
+    "uncertain": false,
+    "basis": "主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組；推估一學期一組，依課綱順序排冊別"
+   },
+   "歷K": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": false,
+    "basis": "主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組；推估一學期一組，依課綱順序排冊別"
+   },
+   "歷L": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": false,
+    "basis": "主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組；推估一學期一組，依課綱順序排冊別"
+   },
+   "歷M": {
+    "books": [
+     "B4"
+    ],
+    "uncertain": false,
+    "basis": "主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組；推估一學期一組，依課綱順序排冊別"
+   },
+   "歷N": {
+    "books": [
+     "B5"
+    ],
+    "uncertain": false,
+    "basis": "主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組；推估一學期一組，依課綱順序排冊別"
+   },
+   "歷O": {
+    "books": [
+     "B5"
+    ],
+    "uncertain": false,
+    "basis": "主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組；推估一學期一組，依課綱順序排冊別"
+   },
+   "歷P": {
+    "books": [
+     "B5"
+    ],
+    "uncertain": false,
+    "basis": "主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組；推估一學期一組，依課綱順序排冊別"
+   },
+   "歷Q": {
+    "books": [
+     "B6"
+    ],
+    "uncertain": false,
+    "basis": "主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組；推估一學期一組，依課綱順序排冊別"
+   },
+   "歷R": {
+    "books": [
+     "B6"
+    ],
+    "uncertain": false,
+    "basis": "主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組；推估一學期一組，依課綱順序排冊別"
+   },
+   "歷A": {
+    "books": [
+     "B1"
+    ],
+    "uncertain": true,
+    "basis": "主題 A（紀年與分期）是歷史的基本概念，課綱排在臺灣史主題 B 之前；年級與冊別課綱沒寫，推估七上開頭"
+   },
+   "地A": {
+    "books": [
+     "B1",
+     "B2"
+    ],
+    "uncertain": true,
+    "basis": "主題 A 是臺灣的地理與基本概念（經緯度、海陸分布、地形、氣候、水資源、人口、產業、區域），課綱排在最前面；推估七年級，哪一冊要教材目錄"
+   },
+   "地B": {
+    "books": [
+     "B3",
+     "B4",
+     "B5",
+     "B6"
+    ],
+    "uncertain": true,
+    "basis": "主題 B 是世界各區域（課綱寫到東北亞、東南亞和南亞、漠南非洲、歐洲、南美洲、大洋洲等）；推估八、九年級，哪一冊要教材目錄"
+   },
+   "地C": {
+    "books": [
+     "B1",
+     "B2",
+     "B3",
+     "B4",
+     "B5",
+     "B6"
+    ],
+    "uncertain": true,
+    "basis": "主題 C（地名、農業與飲食）是議題探究，課綱看不出年級；要教材目錄"
+   },
+   "公A": {
+    "books": [
+     "B1",
+     "B2",
+     "B3",
+     "B4",
+     "B5",
+     "B6"
+    ],
+    "uncertain": true,
+    "basis": "公民的學習內容是議題式提問，課綱看不出年級與冊別；要教材目錄"
+   },
+   "公B": {
+    "books": [
+     "B1",
+     "B2",
+     "B3",
+     "B4",
+     "B5",
+     "B6"
+    ],
+    "uncertain": true,
+    "basis": "公民的學習內容是議題式提問，課綱看不出年級與冊別；要教材目錄"
+   },
+   "公C": {
+    "books": [
+     "B1",
+     "B2",
+     "B3",
+     "B4",
+     "B5",
+     "B6"
+    ],
+    "uncertain": true,
+    "basis": "公民的學習內容是議題式提問，課綱看不出年級與冊別；要教材目錄"
+   },
+   "公D": {
+    "books": [
+     "B1",
+     "B2",
+     "B3",
+     "B4",
+     "B5",
+     "B6"
+    ],
+    "uncertain": true,
+    "basis": "公民的學習內容是議題式提問，課綱看不出年級與冊別；要教材目錄"
+   }
+  }
+ }
+}
+AGENT_LAZYPACK_QUESTION_BANK_BUILDER_ASSETS_SCOPE_DEFAULTS_JSON_965D2ABC14
 
 # question-bank-builder/assets/curriculum/國文.json
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/assets/curriculum/國文.json")"
@@ -7934,6 +9733,193 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/corpus-analysis.md"
 做法參考 alenhu2005/taiwan-cap-exam（MIT，© 2026 niansia、alenhu2005）的 analyze_current_form_literacy.py、analyze_current_chinese_natural_form.py、analyze_recent_math_form.py、analyze_pdf_visuals.py、build_visual_queue.py、build_pdf_contact_sheets.py、analyze_stimulus_ecology.py、analyze_historical_content.py、analyze_writing_source_corpus.py、analyze_mock_bundle.py、analyze_mock_exam_dataset.py、ingest_gsat_bundle.py、summarize_four_band_reference.py、writer_calibration.py、audit_exam_pack.py、pack_verification.py、build_cap_fingerprints.py、build_official_passage_fingerprints.py 與 current-form-literacy-load.md；文字為重寫。
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_REFERENCES_CORPUS_ANALYSIS_MD_F6D9141AC4
 
+# question-bank-builder/references/scope.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/references/scope.md")"
+cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/scope.md" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_REFERENCES_SCOPE_MD_1E554AE6C9'
+# 出題範圍（scope.py，question-bank-builder/scope/1）
+
+使用者出題時說的範圍——「八上自然 1-1～2-3」「社會七上」「數學 B3、B4」「只考 Ba-IV 能量的形式」「這幾張題型卡」——先寫成一份**範圍規格**，用 `scripts/scope.py resolve` 解析成 `SCOPE.json`。出題、出卷、做觀念頁的工具都讀同一份 `SCOPE.json` 取材，出題後再用它檢查有沒有超出範圍。本檔是範圍功能的唯一主版本；`mock-exam-builder`、`math-practice-kit`、`math-concept-page` 的 SKILL.md 只放指標。
+
+## 目錄
+
+- 範圍規格
+- 語意：來源、篩選、扣除
+- 代碼對冊別：可靠度與各科做到哪裡
+- 教材目錄檔
+- SCOPE.json
+- 指令
+- Python API
+- 各技能怎麼用
+- 例子
+- 踩坑
+
+## 範圍規格
+
+JSON 檔，或用 `resolve` 的參數組出來（參數蓋過檔案裡的同名欄位）。檔案裡的相對路徑（`toc.file`、`bank`、`curriculum`）照規格檔所在資料夾解析。
+
+| 欄位 | 必填 | 寫法 | 角色 |
+| :-- | :-- | :-- | :-- |
+| `subject` | 是 | 國文、英語、數學、社會、自然；也接受 英文、寫作（→國文）、理化／生物／地科（→自然＋分科）、歷史／地理／公民（→社會＋分科） | — |
+| `stage` | | `國中`（預設）、`高中`、`國小` | 國小沒有內附課綱，要給 `curriculum` |
+| `label` | | 給人看的名稱，例如「八上自然 1-1～2-3」；沒寫就自動組 | — |
+| `codes` | | 精確代碼 `Bb-IV-1`、萬用字 `Ba-IV-*`、主題字頭 `歷B*`；學習表現代碼（`po-IV-1`）另外記，只限制「只考學習表現」的題目 | 來源 |
+| `toc` | | `{"file": 教材目錄檔, "units": ["1-1～2-3", "3-1"]}`；只給 `file` 不給 `units` 時，教材目錄只當冊別對照 | 來源（有 `units`）／冊別對照 |
+| `cards` | | 題型卡號，要搭配題庫（`--bank` 或 `bank`） | 來源 |
+| `keywords` | | 比對課綱敘述（例如「電流」） | 來源 |
+| `subtopics` | | 細項（例如「現在完成式」「字彙」），比對題目與題型卡的 `subtopic`（包含即可） | 沒有其他來源時是來源；否則是題目與題型卡的篩選 |
+| `books` | | `B1`～`B6`、`七上`～`九下`、`第3冊`，範圍 `B3-B4`、`七上～八上`；國小 `一上`～`六下` 是 B1～B12 | 篩選 |
+| `grades` | | `7`、`8-9`、`八年級` | 篩選 |
+| `strands` | | 自然 生物／理化／地科（高中另有 物理、化學）；社會 歷史／地理／公民；數學 數與量、空間與形狀、坐標幾何、代數、函數、資料與不確定性 | 篩選 |
+| `exclude_codes` | | 同 `codes` 的寫法 | 最後扣掉 |
+| `years` | | `111-115`、`[113, 115]` | 只影響取用題庫題目（可用題數、`filter_questions`、出卷的建議代碼） |
+| `uncertain` | | `include`（預設）或 `exclude` | 冊別或分科不確定的代碼要不要留 |
+| `perf_only` | | `true`／`false` | 只考學習表現（官方學習內容是「無」）的題目與題型卡算不算在內 |
+| `bank` | | 題庫資料夾 | 列題型卡與各年可用題數 |
+| `curriculum` | | 自己提供的課綱檔（官方格式 `content` 陣列，或題庫的 `curriculum.json`） | 國小、其他沒有內附的學段 |
+
+## 語意：來源、篩選、扣除
+
+1. **來源取聯集**：`codes`、`toc` 的單元、`cards`、`keywords` 列到的代碼全部收進來；沒有任何來源但有 `subtopics` 時，用題庫裡細項相符的題型卡與題目的代碼當來源。
+2. **沒有來源時**從全科課綱（依 `stage`）開始。
+3. **篩選取交集**：`books`、`grades`、`strands` 依序篩掉不符合的代碼。
+4. **扣掉** `exclude_codes`；`uncertain: exclude` 時再扣掉不確定的代碼。
+5. `SCOPE.json` 的每個代碼都有 `why`（每一條來源與篩選的理由），被扣掉的列在 `excluded`（含原因）；`scope.py show <檔> --why` 一次看完。
+
+細節：
+
+- **不確定（uncertain）**：代碼對冊別或分科是預設或推論、而且可能的冊別不完全落在要的範圍內時標 `uncertain: true`（例如預設表推估 B3、但同年級的 B4 也可能，而範圍只有 B3；數學會把代碼年級的兩冊都算進「可能的冊別」）；預設表只猜了一冊、沒有別的候選（例如歷史主題 A 推估七上）也一律標不確定。教材目錄裡還沒確認（`confirmed: false`）的單元，代碼也標不確定。預設 `include` 是寬鬆的一邊：檢查時不會誤擋；出卷給建議代碼時不確定的代碼降權。
+- **只考學習表現的題目**（`content_none`，例如自然的探究題）：沒寫 `perf_only` 時，只有範圍純粹由冊別、年級、分科（或整科）決定才算在內；點名了代碼、教材目錄單元、題型卡、關鍵字或細項就不算（避免「只考 Ba-IV」卻撈進所有探究題）。點名的題型卡本身只考學習表現時照樣算。
+- **題目在不在範圍內**（`filter_questions`）：題目的每個學習內容代碼都要在範圍內；有 `years`、`subtopics` 一起篩；只用題型卡定範圍（來源只有 `cards`）時，題目還要屬於那幾張卡（題目的 `skeleton`）。
+- **題型卡**：`full` 代碼全在範圍內、`partial` 只有部分在（`out_codes` 列出範圍外的代碼，出題時只用範圍內的那部分；卡片的 `codes` 只列佐證題的代碼，所以這張卡在範圍內的題目用過、卡片沒列的代碼也算，記在 `from_questions`，一起放進 `in_scope_codes`）、`perf_only` 只考學習表現、`listed_out` 點名了但代碼都不在範圍。有 `subtopics` 時，有細項的卡要細項相符。每張卡附 `freq_new`（新制 111 年起的題數）與 `freq_new_in_scope`（其中在範圍內的題數）。
+- **檢查範圍外**（`out_of_scope`）：只看學習內容代碼；學習表現代碼不受範圍限制（規格點名學習表現時才限）。
+
+## 代碼對冊別：可靠度與各科做到哪裡
+
+依可靠度用第一個有的：
+
+1. **教材目錄檔**（使用者學校的課本版本，放在專案，不放技能）：最準。教材目錄有的冊別一律照它，沒有的冊別才退回預設表。
+2. **數學**：代碼本身的年級是官方的（`N-8-1` 是八年級）；上下學期用預設表 `assets/scope-defaults.json` 的 `數學`，從會考數學題庫 103～115 年 358 題的冊別標記（上游教材 repo 的標記，不是官方）統計：只算和代碼年級一致的標記，3 題以上、七成五以上在同一冊才算確定；題庫沒有的代碼，同主題字母、同年級的前後代碼都在同一冊就用它（標不確定），否則年級的兩冊都列。`grades` 篩選先看官方代碼年級（確定），再看預設表（例如 `S-9-11` 證明的意義，題庫題目多標在 B4，算八年級時標不確定）。
+3. **社會**：預設表的 `社會` 依內附課綱的主題順序與文字判斷，不是官方對照：
+   - 歷史：主題 D、G、J、M、P、R 的條目都寫「從主題某或某挑選適當課題深入探究」（R 只接 Q），把歷史分成六組，推估一學期一組（B、C、D→B1；E、F、G→B2；H、I、J→B3；K、L、M→B4；N、O、P→B5；Q、R→B6）；主題 A（紀年與分期）推估七上開頭，標不確定。
+   - 地理：主題 A（臺灣與基本概念）推估七年級（B1、B2，不確定）；主題 B（世界各區域）推估八、九年級（B3～B6，不確定）；主題 C（地名、農業與飲食）看不出年級（B1～B6，不確定）。
+   - 公民：課綱是議題式提問，看不出年級，全部 B1～B6、不確定。所以「社會七上」會把整個公民標成不確定的候選，要準就給教材目錄，或寫 `uncertain: exclude` 只留歷史。
+4. **自然、國文、英語**：沒有官方的年級對照，也不從記憶補；`books`／`grades` 篩選會報錯並說明「需要教材目錄檔才能照冊別篩」。自然可以退而用 `strands`：預設表的 `自然` 是推論，統計會考自然題庫 682 題的分科標記與只寫一個分科的題型卡（每個代碼 2 題以上、七成五以上同一科才算確定；沒有資料的代碼用同主題字首，例如 `Eb`，4 題以上、九成同一科才算確定；連字首都沒資料的代碼三科都算、標不確定）。國文、英語的冊別範圍主要靠教材目錄（課次、文法點、字彙）與 `subtopics`、`cards`。
+5. **高中**：數學代碼年級（10～12）是官方的，`grades` 可用；冊別要教材目錄。自然高中代碼的第一個字母是分科（P 物理、C 化學、B 生物、E 地科，`理化` 等於物理＋化學）。
+6. **國小**：沒有內附課綱，`stage: 國小` 要用 `curriculum` 指定自己整理的課綱檔（照教育部領綱原文抄，國小數學的代碼表寫法見 `math-concept-page/references/elementary.md`）；數學代碼年級可用，冊別兩冊都算、標不確定。
+
+`python3 scripts/scope.py defaults --subject 數學|社會|自然` 印出預設表與依據；`--derive <題庫>` 從題庫重新歸納數學（冊別）與自然（分科）的表，只印不寫，要更新內附檔時再人工核對後替換。
+
+## 教材目錄檔
+
+使用者的課本版本，放在專案（例如 `200_Reference/` 或 `100_Todo/drafts/<任務>/`），不放技能。只放單元編號、單元名稱、自己寫的關鍵字與課綱代碼，**不抄課本內文**。
+
+```json
+{
+  "schema": "question-bank-builder/toc/1",
+  "subject": "自然", "stage": "國中", "version": "某版本（115 學年）", "made": "2026-12-05",
+  "note": "…",
+  "units": [
+    {"book": "B3", "unit": "1-1", "title": "單元名稱", "keywords": ["密度"], "codes": ["Ea-IV-1"],
+     "suggested_codes": [{"code": "Ea-IV-1", "text": "…", "score": 0.71}], "confirmed": true}
+  ]
+}
+```
+
+流程：
+
+1. `scope.py toc new --subject 自然 --version <版本名> --book 八上 [--units 1-1,1-2,2-1] --out <檔>`：產生範本；同一個檔再跑一次 `--book 八下` 會加在後面（同一冊不覆寫）。
+2. 照課本目錄填每個單元的 `title`，可加 `keywords`；單元不夠就照格式加。
+3. `scope.py toc suggest <檔> [--top 5] [--min 0.15] [--all]`：單元名稱與關鍵字對課綱敘述做字詞比對（中文用雙字詞重疊、以課綱裡少見的字詞加重，關鍵字整段出現再加分；數學另外把預設表排在這一冊的代碼排前面），候選寫進 `suggested_codes`。寫檔前自動備份成 `<檔>.bak.<時間>`。
+4. Agent 或使用者逐單元確認：對的代碼搬到 `codes`（可以自己加減），`confirmed` 改成 `true`。國文、英語的單元名稱常是課名，比對效果差，代碼多半要自己填。
+5. `scope.py toc check <檔>`：代碼要在課綱裡、單元編號不重複、`title` 已填、`confirmed` 的單元要有代碼是 ERROR；沒有代碼、還沒確認的單元是 WARN。
+
+範圍裡的單元寫法：`1-1`、`1-1～2-3`（照檔案裡的順序取區間）、`B3:1-1～B3:2-3` 或 `八上 1-1`（加冊別）、`第2章`／`2-*`／`2`（整章，找不到同名單元時才當章號）、`B3`／`八上`（整冊）。同一個單元編號出現在好幾冊時要加冊別，否則報錯。
+
+## SCOPE.json
+
+| 欄位 | 內容 |
+| :-- | :-- |
+| `schema` | `question-bank-builder/scope/1` |
+| `made`、`file`、`label`、`subject`、`stage`、`curriculum` | 產生日期、這個檔的位置、名稱、科目、學段、用的課綱 |
+| `spec` | 正規化後的規格（路徑都是絕對路徑）；`load_scope` 配合別的題庫時用它重新解析 |
+| `codes` | `[{code, text, why: [...], uncertain, books?, strands?, grade?}]`，照課綱順序 |
+| `perf`、`uncertain`、`excluded` | 點名的學習表現、不確定的代碼、被扣掉的代碼與原因 |
+| `books`、`strands`、`years`、`subtopics`、`perf_only`、`card_only`、`listed_cards`、`sources` | 解析後的篩選與旗標 |
+| `cards` | 有題庫時：`[{id, kind, skeleton, subtopic, difficulty, coverage, in_scope_codes, out_codes, from_questions?, freq_new, freq_new_in_scope}]` |
+| `bank` | 有題庫時：`{path, name, subject, available: {年: 題數}, total, new_system, perf_only}`（只算官方題目） |
+| `notes` | 提醒：不確定的代碼有幾個（社會另分歷史、地理、公民）、教材目錄缺代碼的單元、沒對到的關鍵字… |
+
+## 指令
+
+| 指令 | 做什麼 |
+| :-- | :-- |
+| `resolve [<規格>] [--subject] [--stage] [--codes] [--books] [--grades] [--strands] [--toc --units] [--cards] [--subtopics] [--keywords] [--exclude] [--years] [--uncertain] [--curriculum] [--bank] [--label] [--out SCOPE.json] [--json]` | 規格 → SCOPE.json；印摘要（代碼依字首分組，`？` 是不確定）；範圍是空的結束碼 1 |
+| `show <SCOPE.json 或規格> [--bank] [--why]` | 摘要；`--why` 逐個代碼列理由與被排除的原因 |
+| `check <SCOPE.json 或規格> (--codes A,B \| --file <題目檔>) [--json]` | 範圍外的代碼；題目檔可以是 `paper.json`、出題規格、題庫 `questions_*.json`（找每個有 `codes` 的題目與小題）；有範圍外結束碼 1 |
+| `toc new／suggest／check` | 教材目錄檔，見上節 |
+| `defaults --subject [--derive <題庫>]` | 內附預設表與依據；重新歸納 |
+
+`bank.py query <題庫> --scope <SCOPE.json 或規格>`：只回範圍內的題目（其他條件照舊再篩）。
+
+## Python API
+
+其他技能 import（`sys.path` 加 `question-bank-builder/scripts`），介面維持穩定：
+
+```python
+import scope
+sc = scope.load_scope("SCOPE.json", bank=None)   # SCOPE.json、範圍規格（當場解析）、範圍摘要 dict 都可以
+sc.codes                 # 學習內容代碼集合
+sc.contains("Ba-IV-1")   # 學習表現代碼一律 True（除非規格點名學習表現）
+sc.cards                 # 範圍內的卡號（不含 listed_out）；sc.card(卡號) 取那一列
+sc.filter_questions(qs)  # 範圍內的題目
+sc.out_of_scope(codes)   # 範圍外的學習內容代碼（照原寫法）
+sc.summary()             # 一行摘要
+sc.brief()               # 給藍圖、出題規格記的摘要（load_scope 讀得回來）
+sc.uncertain、sc.books、sc.years、sc.subtopics、sc.label、sc.subject
+```
+
+`load_scope(..., bank=題庫)`：範圍檔是用別的題庫（或沒有題庫）解析的，就用檔裡的 `spec` 配合這個題庫重新解析（題型卡與可用題數才對）。錯誤一律丟 `scope.ScopeError`（訊息可以直接給使用者看）。
+
+## 各技能怎麼用
+
+| 技能 | 用法 | 範圍外怎麼處理 |
+| :-- | :-- | :-- |
+| `question-bank-builder` | `bank.py query --scope` 找範圍內的例題與陷阱 | — |
+| `mock-exam-builder` | `paper.py plan --scope <檔>`：題位的建議代碼、題型卡只從範圍內取（題庫近幾年沒有範圍內的題目就從範圍代碼平均輪流放；不確定的代碼降權），藍圖 `meta.scope` 記範圍摘要（含 `origin`）。`--books` 照舊可用：數學、社會國中換成範圍（`origin: books`），換不了沿用舊的冊別篩法。`workflow.py init --scope`：狀態檔記範圍、`paper.json` 的 `meta.scope_file`／`scope_label`、`NEXT.md` 提醒範圍、骨架的寫法提示寫明只用範圍內代碼 | `paper.py check --scope`（或讀藍圖的 `meta.scope`、`paper.json` 的 `meta.scope_file`）：段考與學校卷型（`school-*`、`--form bank`，以及 `meta.exam` 是段考、小考）ERROR，會考與學測卷型 WARN；`--books` 換算的範圍一律只提醒。`save-batch` 同樣擋；`auto-review` 由 `paper.py check` 報一次 |
+| `math-practice-kit` | `card_items.py scaffold --scope <檔> --n 10`：沒給 `--card` 時，從範圍內的選擇題與題組卡依新制範圍內題數分配總題數（題組卡換算成組數），題位代碼用那張卡的 `in_scope_codes`，規格寫 `meta.scope_file`；給了 `--card` 但卡不在範圍就報錯 | `card_items.py check --scope`（或 `meta.scope_file`）ERROR；`make_exam_docx.py --scope`（或 `meta.scope_file`，相對於規格檔）ERROR，雙向細目表只列範圍內代碼並寫出範圍內還沒出到的代碼 |
+| `math-concept-page` | `card_deck.py --bank <題庫> --scope <檔> [--top N]`：沒給 `--cards` 時用範圍內的題型卡（依範圍內題數排序） | 給了 `--cards` 但卡不在範圍：印提醒 |
+
+`paper.json` 與出題規格的 `meta.scope` 仍是印在卷子上的範圍文字（字串），範圍檔另外記在 `meta.scope_file`；藍圖的 `meta.scope` 才是範圍摘要。
+
+## 例子
+
+```bash
+S=<question-bank-builder>/scripts; QB=<專案>/200_Reference/question-banks
+# 數學 B3、B4
+python3 $S/scope.py resolve --subject 數學 --books B3-B4 --bank $QB/cap-math --out <工作夾>/SCOPE.json
+# 社會七上（地理、公民會標不確定）
+python3 $S/scope.py resolve --subject 社會 --books 七上 --bank $QB/cap-social --out <工作夾>/SCOPE.json
+# 只考 Ba-IV 能量的形式（理化）
+python3 $S/scope.py resolve --subject 自然 --codes 'Ba-IV-*' --strands 理化 --bank $QB/cap-science --out <工作夾>/SCOPE.json
+# 八上自然 1-1～2-3：先做教材目錄
+python3 $S/scope.py toc new --subject 自然 --version <版本名> --book 八上 --units 1-1,1-2,2-1,2-2,2-3 --out <專案>/200_Reference/教材目錄-自然.json
+python3 $S/scope.py toc suggest <教材目錄>   # 填好單元名稱後
+python3 $S/scope.py toc check <教材目錄>     # 確認代碼後
+python3 $S/scope.py resolve --subject 自然 --toc <教材目錄> --units '1-1～2-3' --bank $QB/cap-science --out <工作夾>/SCOPE.json
+# 這幾張題型卡，只要字彙
+python3 $S/scope.py resolve --subject 英語 --cards ENG-C02,ENG-C03 --subtopics 字彙 --bank $QB/cap-english --out <工作夾>/SCOPE.json
+```
+
+## 踩坑
+
+- **把預設表當事實**：數學的上下學期、社會的主題排冊、自然的分科都是預設或推論，只有教材目錄（與數學代碼年級）可靠。回報範圍時照實說哪些代碼是不確定的，不要寫成確定。
+- **自然、國文、英語直接用冊別篩**：會報錯，這是對的；不要為了過關改用其他科的對照或憑印象寫代碼，請使用者提供課本目錄（只要單元名稱）做教材目錄檔，或改用 `strands`、`codes`、`subtopics`、`cards`。
+- **點名代碼卻撈進一堆探究題**：自然有一成題目只考學習表現；點名代碼時預設不算，要算就寫 `perf_only: true`。
+- **社會七上的範圍很大**：公民的冊別看不出來，會整科列成不確定。出段考卷前先問有沒有教材目錄；沒有就寫 `uncertain: exclude`（只出歷史）或在回報講清楚。
+- **用舊的 SCOPE.json 配新的題庫**：`load_scope(..., bank=)` 會用檔裡的規格重新解析；教材目錄檔搬走了就解析不了，範圍檔與教材目錄要放在一起。
+- **把範圍檔路徑寫進 `meta.scope`**：那是印在卷子上的文字，範圍檔寫 `meta.scope_file`。
+AGENT_LAZYPACK_QUESTION_BANK_BUILDER_REFERENCES_SCOPE_MD_1E554AE6C9
+
 # question-bank-builder/references/sources.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/references/sources.md")"
 cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/sources.md" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_REFERENCES_SOURCES_MD_D7A433B4D7'
@@ -8082,8 +10068,8 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/bank.py" <<'AGENT_LAZY
                                                                   建立空題庫骨架（資料夾已有檔案就停；--fill-missing 只補缺的檔案）
   curriculum --subject 自然 --out <題庫>/data/curriculum.json     用技能內附的官方課綱（國文、英語、數學、社會、自然）
                                                                   建課綱對照；保留已填的冊別章節，覆寫前自動備份
-  query <題庫資料夾> [--code A,B] [--subtopic 細項] [--book B3] [--difficulty 中] [--type choice] [--year 115] [--keyword 字] [--json]
-                                                                  查題（給出題、觀念頁、診斷用）
+  query <題庫資料夾> [--code A,B] [--subtopic 細項] [--book B3] [--difficulty 中] [--type choice] [--year 115] [--keyword 字]
+        [--scope <SCOPE.json 或範圍規格>] [--json]                  查題（給出題、觀念頁、診斷用）；--scope 只回範圍內的題目（scope.py）
   traps <題庫資料夾> [--code A,B] [--years 111-115] [--min-low 35] [--min-all 25] [--json]
                                                                   誘答熱點：官方選項分析裡吸走最多人的錯誤選項（出題、批改、觀念頁用）
   lookup --subject 自然 --code Ba-IV-1,po-IV-1                    查課綱代碼的官方敘述（不需要題庫，國中高中都查）
@@ -8740,6 +10726,17 @@ def cmd_query(a) -> int:
     items = load_questions(Path(a.bank), rep)
     if not a.include_mock:
         items = [q for q in items if is_official(q)]
+    if getattr(a, "scope", None):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import scope as scope_mod  # 同資料夾的範圍工具（只用標準函式庫）
+        try:
+            sc = scope_mod.load_scope(a.scope, bank=Path(a.bank))
+        except scope_mod.ScopeError as e:
+            print(f"ERROR {e}")
+            return 1
+        items = sc.filter_questions(items)
+        if not a.json:
+            print(f"SCOPE {sc.summary()}")
     want = {norm_code(c) for c in (a.code or "").split(",") if c.strip()}
     out = []
     for q in items:
@@ -8904,6 +10901,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--keyword")
     p.add_argument("--limit", type=int, default=20)
     p.add_argument("--include-mock", action="store_true")
+    p.add_argument("--scope", help="SCOPE.json 或範圍規格（scope.py）：只回範圍內的題目")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_query)
     p = sub.add_parser("traps", help="誘答熱點：官方選項分析裡吸走最多人的錯誤選項")
@@ -14325,6 +16323,1607 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_OFFICIAL_BASELINE_PY_5791803579
 
+# question-bank-builder/scripts/scope.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/scope.py")"
+cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/scope.py" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_SCOPE_PY_276A175475'
+#!/usr/bin/env python3
+"""出題範圍（question-bank-builder/scope/1）。只用標準函式庫。
+
+使用者出題時指定範圍（「八上自然 1-1～2-3」「社會七上」「數學 B3、B4」「只考 Ba-IV 能量的形式」「這幾張題型卡」），
+這支工具把範圍規格解析成一份 SCOPE.json：範圍內的學習內容代碼（每個都寫為什麼在範圍內）、範圍內的題型卡、各年可用題數。
+出題、出卷、做觀念頁的工具（mock-exam-builder、math-practice-kit、math-concept-page）都讀同一份 SCOPE.json 取材，
+出題後再用它檢查有沒有超出範圍。格式、語意與代碼對冊別的可靠度見 references/scope.md。
+
+子命令：
+  resolve [<規格.json>] [--subject 自然] [--stage 國中|高中|國小] [--codes 'Ba-IV-*,Bb-IV-1'] [--books 八上]
+          [--grades 8] [--strands 理化] [--toc <教材目錄檔>] [--units '1-1～2-3,3-1'] [--cards SCI-C03]
+          [--subtopics 現在完成式] [--keywords 電流] [--exclude 'Ba-IV-5'] [--years 111-115]
+          [--uncertain include|exclude] [--bank <題庫>] [--label 標題] [--out SCOPE.json] [--json]
+                                    規格 → SCOPE.json（沒給 --out 就印摘要）
+  show <SCOPE.json 或規格> [--bank <題庫>]          人看得懂的摘要
+  check <SCOPE.json 或規格> (--codes A,B | --file <題目檔>) [--json]
+                                    列出範圍外的代碼；有就結束碼 1（題目檔可以是 paper.json、出題規格、題庫 questions_*.json）
+  toc new --subject 自然 --version <版本名> --book B3 [--units 1-1,1-2,2-1] --out <教材目錄檔>
+  toc suggest <教材目錄檔> [--top 5] [--min 0.15] [--all]
+  toc check <教材目錄檔>
+  defaults --subject 數學|社會|自然 [--derive <題庫>]   看內附的代碼對冊別（分科）預設表；--derive 從題庫重新歸納（只印不寫）
+
+Python API（其他技能 import，介面維持穩定）：
+  load_scope(path_or_dict, bank=None) -> Scope
+  Scope.codes（集合）、.contains(code)、.cards（卡號清單）、.filter_questions(qs)、.out_of_scope(codes)、.summary()、.brief()
+  resolve(spec, bank=None, base=None) -> dict（SCOPE.json 的內容）
+"""
+from __future__ import annotations
+
+# 只用標準函式庫
+import argparse
+import collections
+import datetime as _dt
+import fnmatch
+import json
+import math
+import re
+import sys
+import time
+from pathlib import Path
+
+SKILL_DIR = Path(__file__).resolve().parents[1]
+CURRICULUM_DIR = SKILL_DIR / "assets" / "curriculum"
+DEFAULTS_FILE = SKILL_DIR / "assets" / "scope-defaults.json"
+SCOPE_SCHEMA = "question-bank-builder/scope/1"
+TOC_SCHEMA = "question-bank-builder/toc/1"
+DEFAULTS_SCHEMA = "question-bank-builder/scope-defaults/1"
+SUBJECTS = ("國文", "英語", "數學", "社會", "自然")
+STAGES = ("國小", "國中", "高中")
+NEW_YEAR = 111  # 108 課綱新制會考從 111 年開始
+# 科目別名：（課綱科目, 自動加上的分科篩選）
+SUBJECT_ALIAS = {
+    "英文": ("英語", None), "國語": ("國文", None), "國語文": ("國文", None), "寫作": ("國文", None), "寫作測驗": ("國文", None),
+    "理化": ("自然", "理化"), "生物": ("自然", "生物"), "地科": ("自然", "地科"), "地球科學": ("自然", "地科"),
+    "自然科學": ("自然", None), "歷史": ("社會", "歷史"), "地理": ("社會", "地理"), "公民": ("社會", "公民"),
+}
+STRANDS = {
+    "自然": ("生物", "理化", "地科", "跨科"),
+    "社會": ("歷史", "地理", "公民"),
+    "數學": ("數與量", "空間與形狀", "坐標幾何", "代數", "函數", "資料與不確定性", "關係"),
+}
+SENIOR_SCI = {"P": "物理", "C": "化學", "B": "生物", "E": "地科"}   # 高中自然代碼的第一個字母
+MATH_STRAND = {"N": "數與量", "S": "空間與形狀", "G": "坐標幾何", "A": "代數", "F": "函數", "D": "資料與不確定性", "R": "關係"}
+SOCIAL_STRAND = {"歷": "歷史", "地": "地理", "公": "公民"}
+JH_BOOKS = {"七上": 1, "七下": 2, "八上": 3, "八下": 4, "九上": 5, "九下": 6}
+EL_BOOKS = {f"{g}{h}": 2 * i + (1 if h == "上" else 2) for i, g in enumerate("一二三四五六") for h in ("上", "下")}
+SH_BOOKS = {"高一上": 1, "高一下": 2, "高二上": 3, "高二下": 4, "高三上": 5, "高三下": 6}
+CN_NUM = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10, "十一": 11, "十二": 12}
+GRADE_START = {"國小": 1, "國中": 7, "高中": 10}
+RANGE_SEP = re.compile(r"\s*[～~至到]\s*")
+LIST_SEP = re.compile(r"\s*[,，、;；]\s*")
+PLACEHOLDER = "<待填"
+PERF_RE = re.compile(r"^(?:[a-z]|\d|[社歷地公]\d)")   # 學習表現代碼（n-IV-1、po-IV-1、1-IV-1、社1a-IV-1）
+
+
+class ScopeError(Exception):
+    """使用者可以照訊息修正的錯誤（CLI 印 ERROR，結束碼 1）。"""
+
+
+# ───────────── 共用 ─────────────
+
+def norm_code(code) -> str:
+    """課綱原檔印全形羅馬數字（Ⅳ、Ⅴ），題庫多半寫 ASCII（IV、V）；比對前統一。"""
+    return str(code).replace("Ⅳ", "IV").replace("Ⅴ", "V").replace("Ⅲ", "III").replace("Ⅱ", "II").replace("Ⅰ", "I").strip()
+
+
+def is_perf(code) -> bool:
+    """學習表現代碼（不是學習內容）：小寫字母或數字開頭，或「社／歷／地／公」後面接數字。"""
+    return bool(PERF_RE.match(norm_code(code)))
+
+
+def load_json(p):
+    return json.loads(Path(p).read_text(encoding="utf-8"))
+
+
+def write_json(p: Path, data) -> None:
+    p = Path(p)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def as_list(v) -> list:
+    """規格欄位可以寫陣列或逗號（頓號）分隔的字串。"""
+    if v is None or v == "":
+        return []
+    if isinstance(v, (list, tuple, set)):
+        out = []
+        for x in v:
+            out += as_list(x) if isinstance(x, str) and LIST_SEP.search(x) else [x]
+        return [x for x in out if x not in (None, "")]
+    if isinstance(v, (int, float)):
+        return [v]
+    return [x for x in LIST_SEP.split(str(v).strip()) if x]
+
+
+def today() -> str:
+    return _dt.date.today().isoformat()
+
+
+def subject_alias(subject: str) -> tuple[str, str | None]:
+    s = str(subject or "").strip()
+    if s in SUBJECTS:
+        return s, None
+    if s in SUBJECT_ALIAS:
+        return SUBJECT_ALIAS[s]
+    raise ScopeError(f"科目「{subject}」不認得；用 {'、'.join(SUBJECTS)}（也接受 英文、理化、生物、地科、歷史、地理、公民）")
+
+
+def code_grade(code: str, grades: dict | None = None) -> int | None:
+    """數學代碼的第二段是年級（N-7-1 → 7）；課綱檔有 grade 欄位時用它。"""
+    c = norm_code(code)
+    if grades and c in grades:
+        return grades[c]
+    m = re.match(r"^[A-Z]-(\d{1,2})-", c)
+    return int(m.group(1)) if m else None
+
+
+def grade_books(grade: int, stage: str) -> list[str]:
+    start = GRADE_START.get(stage, 7)
+    k = grade - start
+    if k < 0:
+        return []
+    return [f"B{2 * k + 1}", f"B{2 * k + 2}"]
+
+
+def book_num(b: str) -> int:
+    m = re.fullmatch(r"B(\d{1,2})", str(b))
+    return int(m.group(1)) if m else 0
+
+
+def book_label(b: str, stage: str = "國中") -> str:
+    n = book_num(b)
+    names = {"國中": JH_BOOKS, "國小": EL_BOOKS, "高中": SH_BOOKS}.get(stage, JH_BOOKS)
+    for k, v in names.items():
+        if v == n:
+            return k
+    return b
+
+
+def parse_book_token(tok: str, stage: str) -> int:
+    t = str(tok).strip().upper().replace(" ", "")
+    m = re.fullmatch(r"B?(\d{1,2})", t)
+    if m:
+        return int(m.group(1))
+    m = re.fullmatch(r"第([0-9一二三四五六七八九十]+)冊", t)
+    if m:
+        v = m.group(1)
+        return int(v) if v.isdigit() else CN_NUM.get(v, 0)
+    names = dict(JH_BOOKS)
+    if stage == "國小":
+        names = dict(EL_BOOKS)
+    elif stage == "高中":
+        names = dict(SH_BOOKS)
+    if t in names:
+        return names[t]
+    for prefix in ("國", "國中", "高中", "國小"):
+        if t.startswith(prefix) and t[len(prefix):] in names:
+            return names[t[len(prefix):]]
+    raise ScopeError(f"冊別「{tok}」看不懂；寫 B1～B6、七上～九下、第3冊，範圍寫 B3-B4 或 七上～八上")
+
+
+def parse_books(v, stage: str = "國中") -> list[str]:
+    """B3、八上、第3冊、B3-B4、七上～八上 → ['B3', 'B4']（依序、不重複）。"""
+    out: list[int] = []
+    for tok in as_list(v):
+        tok = str(tok).strip()
+        parts = RANGE_SEP.split(tok)
+        if len(parts) == 1:
+            m = re.fullmatch(r"[Bb]?(\d{1,2})\s*-\s*[Bb]?(\d{1,2})", tok)
+            parts = [m.group(1), m.group(2)] if m else parts
+        if len(parts) == 2:
+            a, b = parse_book_token(parts[0], stage), parse_book_token(parts[1], stage)
+            if a > b:
+                a, b = b, a
+            out += list(range(a, b + 1))
+        elif len(parts) == 1:
+            out.append(parse_book_token(parts[0], stage))
+        else:
+            raise ScopeError(f"冊別範圍「{tok}」看不懂")
+    return [f"B{n}" for n in dict.fromkeys(out) if n > 0]
+
+
+def parse_grades(v) -> list[int]:
+    out: list[int] = []
+    for tok in as_list(v):
+        t = str(tok).strip().replace("年級", "").replace("年", "")
+        parts = RANGE_SEP.split(t)
+        if len(parts) == 1 and re.fullmatch(r"\d{1,2}-\d{1,2}", t):
+            parts = t.split("-")
+        vals = []
+        for p in parts:
+            p = p.strip()
+            if p.isdigit():
+                vals.append(int(p))
+            elif p in CN_NUM:
+                vals.append(CN_NUM[p])
+            else:
+                raise ScopeError(f"年級「{tok}」看不懂；寫 7、8、9（或 七年級、7-9）")
+        out += list(range(min(vals), max(vals) + 1)) if len(vals) == 2 else vals
+    return list(dict.fromkeys(out))
+
+
+def parse_years(v) -> list[int]:
+    if isinstance(v, (list, tuple)) and all(isinstance(x, int) for x in v):
+        return sorted(set(v))
+    out: set[int] = set()
+    for tok in as_list(v):
+        t = str(tok).strip()
+        m = re.fullmatch(r"(\d{2,4})\s*[-～~至到]\s*(\d{2,4})", t)
+        if m:
+            out.update(range(int(m.group(1)), int(m.group(2)) + 1))
+        elif t.isdigit():
+            out.add(int(t))
+        else:
+            raise ScopeError(f"年份「{tok}」看不懂；寫 111-115 或 113,114")
+    return sorted(out)
+
+
+# ───────────── 課綱與預設表 ─────────────
+
+def load_curriculum(subject: str, stage: str = "國中", path=None) -> dict:
+    """回傳 {"content": {代碼: 敘述}, "order": [代碼…], "perf": {代碼: 敘述}, "grade": {代碼: 年級}, "source": 說明}。
+    path 可以是官方課綱格式（content 陣列）或題庫的 curriculum.json（學習內容物件）。"""
+    if path:
+        raw = load_json(path)
+        src = str(path)
+    else:
+        if stage == "國小":
+            raise ScopeError(
+                f"國小課綱沒有內附（assets/curriculum/ 只有國中與高中）：要補{subject}國小學習內容（第一～三學習階段）的課綱檔，"
+                "格式同 assets/curriculum/<科目>.json 的 content（[{\"code\": \"N-5-3\", \"text\": \"照領綱原文\"}]），"
+                "放在專案裡，用規格的 curriculum 欄位（或 --curriculum）指定；國小數學的代碼表寫法另見 "
+                "math-concept-page/references/elementary.md。代碼與敘述照教育部領綱原文抄，不憑記憶補。")
+        p = CURRICULUM_DIR / f"{subject}.json"
+        if not p.exists():
+            raise ScopeError(f"沒有內附{subject}的課綱（{p}）")
+        raw = load_json(p)
+        src = f"內附官方課綱 assets/curriculum/{subject}.json"
+    content: dict[str, str] = {}
+    grades: dict[str, int] = {}
+    perf: dict[str, str] = {}
+    if isinstance(raw, dict) and isinstance(raw.get("content"), list):
+        rows = raw.get("senior_high") if stage == "高中" and not path else raw["content"]
+        if stage == "高中" and not path and not rows:
+            raise ScopeError(f"{subject} 的內附課綱沒有高中（第五學習階段）清單")
+        for c in rows or []:
+            code = norm_code(c["code"])
+            content[code] = c.get("text", "")
+            if "grade" in c:
+                grades[code] = int(c["grade"])
+        if stage != "高中" or path:
+            perf = {norm_code(p["code"]): p.get("text", "") for p in raw.get("performance") or []}
+    elif isinstance(raw, dict) and isinstance(raw.get("學習內容"), dict):
+        for k, v in raw["學習內容"].items():
+            code = norm_code(k)
+            content[code] = v.get("desc", "") if isinstance(v, dict) else str(v)
+            if isinstance(v, dict) and v.get("grade"):
+                grades[code] = int(v["grade"])
+        perf = {norm_code(k): str(v) for k, v in (raw.get("學習表現") or {}).items()}
+    else:
+        raise ScopeError(f"{src} 不是課綱格式（要有 content 陣列，或 學習內容 物件）")
+    if not content:
+        raise ScopeError(f"{src} 沒有任何學習內容代碼")
+    return {"content": content, "order": list(content), "perf": perf, "grade": grades, "source": src}
+
+
+def load_defaults(path=None) -> dict:
+    p = Path(path) if path else DEFAULTS_FILE
+    if not p.exists():
+        return {}
+    d = load_json(p)
+    return d if isinstance(d, dict) else {}
+
+
+def social_theme(code: str) -> tuple[str, str] | None:
+    """歷Ba-IV-1 → ('歷B', '歷Ba')；歷A-IV-1 → ('歷A', '歷A')。"""
+    m = re.match(r"^([歷地公])([A-Z])([a-z]?)-", norm_code(code))
+    if not m:
+        return None
+    return m.group(1) + m.group(2), m.group(1) + m.group(2) + m.group(3)
+
+
+def code_prefix(code: str) -> str:
+    return norm_code(code).split("-")[0]
+
+
+class Mapper:
+    """代碼 → 冊別／分科，依可靠度：教材目錄 > 數學代碼年級＋上下學期預設表 > 社會主題預設表；自然、國文、英語沒有冊別預設。"""
+
+    def __init__(self, subject: str, stage: str, cur: dict, defaults: dict, toc: dict | None = None):
+        self.subject, self.stage, self.cur, self.defaults = subject, stage, cur, defaults
+        self.toc_map: dict[str, dict[str, bool]] = collections.defaultdict(dict)   # 代碼 → {冊別: 已確認}
+        self.toc_books: set[str] = set()
+        self.toc_name = ""
+        if toc:
+            self.toc_name = toc.get("version") or toc.get("_path", "")
+            for u in toc.get("units") or []:
+                b = str(u.get("book") or "")
+                self.toc_books.add(b)
+                for c in u.get("codes") or []:
+                    prev = self.toc_map[norm_code(c)].get(b, False)
+                    self.toc_map[norm_code(c)][b] = prev or bool(u.get("confirmed"))
+
+    # 冊別：回傳 (候選冊別, 不確定, 依據)；沒有任何對照時回傳 None。
+    # 教材目錄有的冊別一律照教材目錄；教材目錄沒有的冊別才用預設表。
+    def books(self, code: str, wanted: list[str]) -> tuple[list[str], bool, str] | None:
+        c = norm_code(code)
+        if not self.toc_books:
+            return self.default_books(c)
+        hit = self.toc_map.get(c) or {}
+        toc_part = (sorted(hit, key=book_num), not all(hit.values()) if hit else False,
+                    f"教材目錄（{self.toc_name}）" + ("" if all(hit.values()) else "，單元還沒確認") if hit
+                    else f"教材目錄（{self.toc_name}）沒有把這個代碼排進任何單元")
+        if set(wanted) <= self.toc_books:
+            return toc_part
+        dflt = self.default_books(c)
+        if dflt is None:
+            return toc_part if hit else None
+        extra = [b for b in dflt[0] if b not in self.toc_books]
+        books = sorted(set(toc_part[0]) | set(extra), key=book_num)
+        basis = toc_part[2] + (f"；教材目錄以外的冊別：{dflt[2]}" if extra else "")
+        return books, (toc_part[1] if toc_part[0] else False) or (dflt[1] if extra else False), basis
+
+    def default_books(self, c: str) -> tuple[list[str], bool, str] | None:
+        if self.subject == "數學" and self.stage == "國中":
+            row = ((self.defaults.get("數學") or {}).get("codes") or {}).get(c)
+            if row:
+                return list(row["books"]), bool(row.get("uncertain")), f"預設表（{row.get('basis', '')}；依教材目錄為準）"
+            g = code_grade(c, self.cur.get("grade"))
+            if g:
+                return grade_books(g, self.stage), True, f"代碼年級 {g}（預設表沒有這個代碼，上下學期都可能）"
+        if self.subject == "數學" and self.stage == "國小":
+            g = code_grade(c, self.cur.get("grade"))
+            if g:
+                return grade_books(g, self.stage), True, f"代碼年級 {g}（國小沒有上下學期預設，兩冊都算）"
+        if self.subject == "社會" and self.stage == "國中":
+            th = social_theme(c)
+            table = (self.defaults.get("社會") or {}).get("themes") or {}
+            row = (table.get(th[1]) or table.get(th[0])) if th else None
+            if row:
+                return list(row["books"]), bool(row.get("uncertain")), f"主題預設表（{row.get('basis', '')}；依教材目錄為準）"
+        return None
+
+    def toc_unconfirmed(self, code: str, books: list[str]) -> bool:
+        """教材目錄裡這個代碼只出現在還沒確認的單元（就這幾冊而言）。"""
+        hit = self.toc_map.get(norm_code(code)) or {}
+        got = [hit[b] for b in books if b in hit]
+        return bool(got) and not any(got)
+
+    def has_books(self, wanted: list[str]) -> bool:
+        if self.toc_books and set(wanted) <= self.toc_books:
+            return True
+        return (self.subject == "數學" and self.stage in ("國中", "國小")) or (self.subject == "社會" and self.stage == "國中")
+
+    # 分科：回傳 (分科, 不確定, 依據)
+    def strands(self, code: str) -> tuple[list[str], bool, str] | None:
+        c = norm_code(code)
+        if self.subject == "社會":
+            s = SOCIAL_STRAND.get(c[:1])
+            return ([s], False, "代碼字首（官方）") if s else None
+        if self.subject == "數學":
+            s = MATH_STRAND.get(c[:1])
+            return ([s], False, "代碼主題字母（官方）") if s else None
+        if self.subject == "自然":
+            if self.stage == "高中":
+                s = SENIOR_SCI.get(c[:1])
+                return ([s], False, "高中代碼字首（官方）") if s else (["跨科"], True, "高中代碼字首看不出分科")
+            tab = self.defaults.get("自然") or {}
+            row = (tab.get("codes") or {}).get(c)
+            if row:
+                return list(row["strands"]), bool(row.get("uncertain")), f"推論（{row.get('basis', '')}）"
+            row = (tab.get("prefixes") or {}).get(code_prefix(c))
+            if row:
+                return list(row["strands"]), True if row.get("uncertain") else False, f"推論（同主題 {code_prefix(c)}：{row.get('basis', '')}）"
+            return ["生物", "理化", "地科"], True, "推論不出來（題庫沒有這個主題的題目），三科都算"
+        return None
+
+
+def plausible_books(code: str, books: list[str], subject: str, stage: str, cur: dict) -> set[str]:
+    """不確定的對照：預設表列的候選冊別，數學再加上代碼年級的兩冊（預設表只列一冊時也可能在另一冊）。"""
+    out = set(books)
+    g = code_grade(code, cur.get("grade")) if subject == "數學" else None
+    if g:
+        out |= set(grade_books(g, stage))
+    return out
+
+
+def unc_in(code: str, books: list[str], unc: bool, wanted: list[str], subject: str, stage: str, cur: dict) -> bool:
+    """預設表不確定的對照，在這個範圍裡算不算不確定：可能的冊別全在範圍內才算確定；只猜了一冊（沒有別的候選）一律不確定。"""
+    if not unc:
+        return False
+    plaus = plausible_books(code, books, subject, stage, cur)
+    return len(plaus) == 1 or not plaus <= set(wanted)
+
+
+def strand_wanted(subject: str, stage: str, strands: list[str]) -> set[str]:
+    want = set(strands)
+    if subject == "自然" and stage == "高中" and "理化" in want:
+        want |= {"物理", "化學"}
+    return want
+
+
+# ───────────── 題庫 ─────────────
+
+def load_bank(bank) -> dict:
+    b = Path(bank)
+    if not (b / "data").is_dir():
+        raise ScopeError(f"找不到題庫 {b}（要有 data/questions_*.json）")
+    qs = []
+    for p in sorted((b / "data").glob("questions_*.json")):
+        try:
+            d = load_json(p)
+        except (OSError, json.JSONDecodeError) as e:
+            raise ScopeError(f"讀不到 {p}（{e}）；題庫在 Google Drive 上就等同步完再跑") from e
+        if isinstance(d, list):
+            qs += [q for q in d if isinstance(q, dict)]
+    cp = b / "題型卡" / "cards.json"
+    cards = []
+    if cp.exists():
+        d = load_json(cp)
+        cards = d.get("cards", []) if isinstance(d, dict) else d
+    meta = load_json(b / "BANK.json") if (b / "BANK.json").exists() else {}
+    return {"path": str(b.resolve()), "questions": qs, "cards": [c for c in cards if isinstance(c, dict) and c.get("id")],
+            "meta": meta}
+
+
+# ───────────── 教材目錄 ─────────────
+
+def load_toc(path) -> dict:
+    p = Path(path)
+    if not p.exists():
+        raise ScopeError(f"找不到教材目錄檔 {p}（用 scope.py toc new 產生範本）")
+    d = load_json(p)
+    if not isinstance(d, dict) or d.get("schema") != TOC_SCHEMA or not isinstance(d.get("units"), list):
+        raise ScopeError(f"{p} 不是教材目錄格式（schema 要是 {TOC_SCHEMA}，要有 units 陣列）")
+    d["_path"] = str(p.resolve())
+    return d
+
+
+def split_unit_ref(tok: str, books: set[str]) -> tuple[str | None, str]:
+    """「B3:1-1」「八上 1-1」「B3 1-1」→ ('B3', '1-1')；沒有冊別回傳 (None, 原字串)。"""
+    t = str(tok).strip()
+    m = re.match(r"^(B\d{1,2}|[七八九][上下]|[一二三四五六][上下])\s*[:：\s]\s*(.+)$", t, re.I)
+    if m:
+        try:
+            b = f"B{parse_book_token(m.group(1), '國中' if m.group(1)[0] in '七八九' else '國小')}"
+        except ScopeError:
+            b = m.group(1).upper()
+        return b, m.group(2).strip()
+    return None, t
+
+
+def toc_select(toc: dict, refs: list[str]) -> list[dict]:
+    """依單元寫法挑出教材目錄的單元：1-1、1-1～2-3、B3:1-1～B3:2-3、第2章／2-*（整章）、B3（整冊）。"""
+    units = toc["units"]
+    books = {str(u.get("book")) for u in units}
+    picked: list[int] = []
+
+    def find(book, uid, *, chapter=False):
+        hits = []
+        for i, u in enumerate(units):
+            if book and str(u.get("book")) != book:
+                continue
+            un = str(u.get("unit") or "")
+            if chapter:
+                if un == uid or un.startswith(uid + "-") or un.startswith(uid + "."):
+                    hits.append(i)
+            elif un == uid:
+                hits.append(i)
+        return hits
+
+    for tok in refs:
+        tok = str(tok).strip()
+        if not tok:
+            continue
+        bk = None
+        whole = []
+        if re.fullmatch(r"[Bb]\d{1,2}(\s*-\s*[Bb]\d{1,2})?|([七八九一二三四五六][上下])(\s*[～~至到]\s*[七八九一二三四五六][上下])?|第.+冊", tok):
+            try:
+                whole = parse_books(tok, "國小" if tok[0] in "一二三四五六" else "國中")
+            except ScopeError:
+                whole = []
+        if whole:   # 整冊
+            if not all(b in books for b in whole):
+                raise ScopeError(f"教材目錄沒有 {'、'.join(b for b in whole if b not in books)}")
+            picked += [i for i, u in enumerate(units) if str(u.get("book")) in whole]
+            continue
+        parts = RANGE_SEP.split(tok)
+        if len(parts) == 2:
+            b1, a = split_unit_ref(parts[0], books)
+            b2, z = split_unit_ref(parts[1], books)
+            bk = b1 or b2
+            ia, iz = find(b1 or bk, a), find(b2 or bk, z)
+            if len(ia) != 1 or len(iz) != 1:
+                bad = a if len(ia) != 1 else z
+                n = len(ia) if len(ia) != 1 else len(iz)
+                raise ScopeError(f"教材目錄找不到單元「{bad}」" if n == 0 else
+                                 f"單元「{bad}」在好幾冊都有；加冊別，例如 B3:{bad}")
+            lo, hi = sorted((ia[0], iz[0]))
+            picked += list(range(lo, hi + 1))
+            continue
+        bk, uid = split_unit_ref(tok, books)
+        hits = find(bk, uid)
+        if len(hits) > 1:
+            raise ScopeError(f"單元「{uid}」在好幾冊都有；加冊別，例如 B3:{uid}")
+        if not hits:   # 整章：第2章、2-*、只寫章號
+            m = re.fullmatch(r"第?(\d+)(?:章|課|單元)?|(\d+)-\*", uid)
+            if m:
+                hits = find(bk, m.group(1) or m.group(2), chapter=True)
+                if len({str(units[i].get("book")) for i in hits}) > 1:
+                    raise ScopeError(f"「{uid}」在好幾冊都有；加冊別，例如 B3:{uid}")
+        if not hits:
+            raise ScopeError(f"教材目錄找不到單元「{tok}」（{toc.get('_path', '')}）")
+        picked += hits
+    return [units[i] for i in dict.fromkeys(picked)]
+
+
+# ───────────── 解析規格 ─────────────
+
+SPEC_KEYS = ("subject", "stage", "label", "codes", "books", "grades", "strands", "toc", "cards", "subtopics", "keywords",
+             "exclude_codes", "years", "uncertain", "perf_only", "bank", "curriculum")
+
+
+def normalize_spec(spec: dict, base: Path | None = None) -> dict:
+    if not isinstance(spec, dict):
+        raise ScopeError("範圍規格要是 JSON 物件")
+    unknown = [k for k in spec if k not in SPEC_KEYS and not k.startswith("_")]
+    if unknown:
+        raise ScopeError(f"範圍規格有不認得的欄位 {unknown}；可以用的欄位：{', '.join(SPEC_KEYS)}")
+    if not spec.get("subject"):
+        raise ScopeError("範圍規格要有 subject（科目）")
+    subject, alias_strand = subject_alias(spec["subject"])
+    stage = spec.get("stage") or "國中"
+    if stage not in STAGES:
+        raise ScopeError(f"stage 只能是 {'、'.join(STAGES)}")
+
+    def absolute(p):
+        if not p:
+            return p
+        q = Path(str(p)).expanduser()
+        if not q.is_absolute() and base is not None:
+            q = Path(base) / q
+        return str(q.resolve())
+
+    out = {"subject": subject, "stage": stage}
+    if spec.get("label"):
+        out["label"] = str(spec["label"])
+    out["codes"] = [norm_code(c) for c in as_list(spec.get("codes"))]
+    out["books"] = parse_books(spec.get("books"), stage)
+    out["grades"] = parse_grades(spec.get("grades"))
+    strands = [str(s) for s in as_list(spec.get("strands"))]
+    if alias_strand and alias_strand not in strands:
+        strands.append(alias_strand)
+    if strands:
+        allowed = set(STRANDS.get(subject, ())) | ({"物理", "化學"} if subject == "自然" and stage == "高中" else set())
+        bad = [s for s in strands if s not in allowed]
+        if bad:
+            raise ScopeError(f"{subject}沒有分科 {bad}" + (f"；可用 {'、'.join(sorted(allowed))}" if allowed else "（這科不分科）"))
+    out["strands"] = strands
+    toc = spec.get("toc")
+    if toc:
+        if isinstance(toc, str):
+            toc = {"file": toc}
+        if not isinstance(toc, dict) or not toc.get("file"):
+            raise ScopeError("toc 要寫成 {\"file\": 教材目錄檔, \"units\": [\"1-1～2-3\"]}")
+        out["toc"] = {"file": absolute(toc["file"]), "units": [str(u) for u in as_list(toc.get("units"))]}
+    out["cards"] = [str(c).strip() for c in as_list(spec.get("cards"))]
+    out["subtopics"] = [str(s) for s in as_list(spec.get("subtopics"))]
+    out["keywords"] = [str(s) for s in as_list(spec.get("keywords"))]
+    out["exclude_codes"] = [norm_code(c) for c in as_list(spec.get("exclude_codes"))]
+    out["years"] = parse_years(spec.get("years")) if spec.get("years") not in (None, "", []) else []
+    pol = spec.get("uncertain") or "include"
+    if pol not in ("include", "exclude"):
+        raise ScopeError("uncertain 只能是 include（不確定的代碼也算在範圍內，預設）或 exclude")
+    out["uncertain"] = pol
+    out["perf_only"] = None if spec.get("perf_only") is None else bool(spec["perf_only"])
+    if spec.get("bank"):
+        out["bank"] = absolute(spec["bank"])
+    if spec.get("curriculum"):
+        out["curriculum"] = absolute(spec["curriculum"])
+    keep = {k: v for k, v in out.items() if v not in ([], None, "")}
+    keep.update({"subject": subject, "stage": stage, "uncertain": pol})
+    if out["perf_only"] is not None:
+        keep["perf_only"] = out["perf_only"]
+    return keep
+
+
+def match_patterns(patterns: list[str], universe: list[str]) -> dict[str, list[str]]:
+    """每個寫法（精確代碼、萬用字 Ba-IV-*、主題字頭 歷B*）→ 符合的代碼。"""
+    out = {}
+    for pat in patterns:
+        p = norm_code(pat)
+        if any(ch in p for ch in "*?["):
+            out[pat] = [c for c in universe if fnmatch.fnmatchcase(c, p)]
+        else:
+            out[pat] = [c for c in universe if c == p]
+    return out
+
+
+def auto_label(sp: dict) -> str:
+    parts = []
+    if sp.get("books"):
+        parts.append("、".join(book_label(b, sp["stage"]) for b in sp["books"]))
+    if sp.get("grades"):
+        parts.append("、".join(f"{g} 年級" for g in sp["grades"]))
+    parts.append(sp["subject"] if sp["stage"] == "國中" else f"{sp['stage']}{sp['subject']}")
+    if sp.get("toc", {}).get("units"):
+        parts.append("、".join(sp["toc"]["units"]))
+    if sp.get("strands"):
+        parts.append("、".join(sp["strands"]))
+    if sp.get("codes"):
+        parts.append("、".join(sp["codes"][:4]) + ("…" if len(sp["codes"]) > 4 else ""))
+    if sp.get("keywords"):
+        parts.append("關鍵字 " + "、".join(sp["keywords"]))
+    if sp.get("cards"):
+        parts.append("題型卡 " + "、".join(sp["cards"][:4]) + ("…" if len(sp["cards"]) > 4 else ""))
+    if sp.get("subtopics"):
+        parts.append("細項 " + "、".join(sp["subtopics"]))
+    if sp.get("exclude_codes"):
+        parts.append("不含 " + "、".join(sp["exclude_codes"]))
+    return " ".join(parts)
+
+
+def resolve(spec: dict, bank=None, base=None, *, defaults=None, curriculum=None) -> dict:
+    """範圍規格 → SCOPE.json 的內容。語意：codes、toc（有 units）、cards、keywords 是「來源」（取聯集；沒有來源時
+    subtopics 也是來源）；books、grades、strands 是「篩選」（和來源取交集；只有篩選時從全科課綱開始）；最後扣掉 exclude_codes。"""
+    sp = normalize_spec(spec, Path(base) if base else None)
+    if bank:
+        sp["bank"] = str(Path(bank).expanduser().resolve())
+    subject, stage = sp["subject"], sp["stage"]
+    cur = load_curriculum(subject, stage, sp.get("curriculum") or curriculum)
+    dft = defaults if isinstance(defaults, dict) else load_defaults(defaults)
+    universe = cur["order"]
+    content = cur["content"]
+    notes: list[str] = []
+    toc = load_toc(sp["toc"]["file"]) if sp.get("toc") else None
+    if toc and toc.get("subject") and subject_alias(toc["subject"])[0] != subject:
+        raise ScopeError(f"教材目錄是{toc['subject']}，範圍是{subject}")
+    bk = load_bank(sp["bank"]) if sp.get("bank") else None
+    if bk and bk["meta"].get("subject") and subject_alias(bk["meta"]["subject"])[0] != subject:
+        notes.append(f"題庫 {Path(bk['path']).name} 的科目是{bk['meta']['subject']}，範圍是{subject}；題目與題型卡可能對不上")
+    mapper = Mapper(subject, stage, cur, dft, toc)
+    rows: dict[str, dict] = {}
+    perf: set[str] = set()
+    sources: list[str] = []
+
+    def add(code: str, why: str, uncertain: bool = False):
+        c = norm_code(code)
+        r = rows.setdefault(c, {"code": c, "text": content.get(c, ""), "why": [], "uncertain": None})
+        r["why"].append(why)
+        # 多個來源時：只要有一個來源確定，就算確定
+        r["uncertain"] = uncertain if r["uncertain"] is None else (r["uncertain"] and uncertain)
+
+    # ── 來源
+    if sp.get("codes"):
+        sources.append("codes")
+        content_pats = [p for p in sp["codes"] if not is_perf(p)]
+        perf_pats = [p for p in sp["codes"] if is_perf(p)]
+        for pat, hits in match_patterns(content_pats, universe).items():
+            if not hits:
+                raise ScopeError(f"代碼「{pat}」在{subject}課綱（{stage}）找不到；用 bank.py lookup 查，或寫萬用字（例如 Ba-IV-*）")
+            for c in hits:
+                add(c, f"代碼 {pat}")
+        if perf_pats:
+            perf_universe = list(cur["perf"])
+            for pat, hits in match_patterns(perf_pats, perf_universe).items():
+                if not hits:
+                    raise ScopeError(f"學習表現「{pat}」在{subject}課綱找不到")
+                perf.update(hits)
+            notes.append(f"學習表現 {'、'.join(sorted(perf))}：只考學習表現的題目（content_none）限這幾個")
+    if toc and sp["toc"].get("units"):
+        sources.append("toc")
+        picked = toc_select(toc, sp["toc"]["units"])
+        empty = []
+        for u in picked:
+            codes = [norm_code(c) for c in u.get("codes") or []]
+            if not codes:
+                empty.append(f"{u.get('book')}:{u.get('unit')}")
+                continue
+            for c in codes:
+                if c not in content:
+                    notes.append(f"教材目錄單元 {u.get('book')}:{u.get('unit')} 的代碼 {c} 不在課綱，略過（toc check 會列出）")
+                    continue
+                add(c, f"教材目錄 {u.get('book')} {u.get('unit')}〈{u.get('title', '')}〉" + ("" if u.get("confirmed") else "（還沒確認）"),
+                    uncertain=not u.get("confirmed"))
+        if empty:
+            notes.append(f"教材目錄有 {len(empty)} 個單元沒有代碼（{'、'.join(empty[:6])}{'…' if len(empty) > 6 else ''}）："
+                         "先跑 scope.py toc suggest，確認後搬到 codes")
+    card_index = {c["id"]: c for c in (bk or {}).get("cards") or []}
+    if sp.get("cards"):
+        sources.append("cards")
+        if not bk:
+            raise ScopeError("用題型卡定範圍要給題庫（--bank 或規格的 bank）")
+        missing = [c for c in sp["cards"] if c not in card_index]
+        if missing:
+            raise ScopeError(f"題庫 {Path(bk['path']).name} 沒有題型卡 {missing}")
+        for cid in sp["cards"]:
+            card = card_index[cid]
+            if sp.get("subtopics") and card.get("subtopic") and not any(s in str(card["subtopic"]) for s in sp["subtopics"]):
+                notes.append(f"題型卡 {cid} 的細項是「{card['subtopic']}」，不符合 subtopics，不列入")
+                continue
+            codes = [norm_code(c) for c in card.get("codes") or [] if not is_perf(c)]
+            for c in codes:
+                if c in content:
+                    add(c, f"題型卡 {cid}〈{card.get('skeleton', '')}〉")
+                else:
+                    notes.append(f"題型卡 {cid} 的代碼 {c} 不在{subject}課綱（{stage}），略過")
+            if not codes:
+                notes.append(f"題型卡 {cid} 只考學習表現（沒有學習內容代碼），算在範圍內")
+    if sp.get("keywords"):
+        sources.append("keywords")
+        for kw in sp["keywords"]:
+            hits = [c for c in universe if kw in content[c]]
+            if not hits:
+                notes.append(f"關鍵字「{kw}」在課綱敘述裡找不到")
+            for c in hits:
+                add(c, f"課綱敘述有「{kw}」")
+    if not sources and sp.get("subtopics"):
+        sources.append("subtopics")
+        if not bk:
+            raise ScopeError("只用細項（subtopics）定範圍要給題庫：細項寫在題庫題目與題型卡上")
+        got = 0
+        for card in bk["cards"]:
+            if any(s in str(card.get("subtopic") or "") for s in sp["subtopics"]):
+                for c in card.get("codes") or []:
+                    if norm_code(c) in content:
+                        add(c, f"細項（題型卡 {card['id']}〈{card.get('subtopic')}〉）")
+                        got += 1
+        for q in bk["questions"]:
+            if any(s in str(q.get("subtopic") or "") for s in sp["subtopics"]):
+                for c in q.get("codes") or []:
+                    if norm_code(c) in content:
+                        add(c, f"細項（題目 {q.get('id')}〈{q.get('subtopic')}〉）")
+                        got += 1
+        if not got:
+            raise ScopeError(f"題庫裡沒有細項含「{'、'.join(sp['subtopics'])}」的題目或題型卡")
+    if not sources:
+        for c in universe:
+            add(c, f"{subject}全科課綱（{stage}）")
+        if not any(sp.get(k) for k in ("books", "grades", "strands")):
+            notes.append("沒有給任何來源或篩選：範圍是整科")
+    else:
+        for r in rows.values():   # 同一個代碼被好幾個來源列到時，why 會有好幾條
+            r["why"] = list(dict.fromkeys(r["why"]))
+
+    # ── 篩選（和來源取交集）
+    dropped: list[dict] = []
+
+    def drop(code, why):
+        dropped.append({"code": code, "why": why})
+        rows.pop(code, None)
+
+    wanted_books = list(sp.get("books") or [])
+    grade_books_wanted: list[str] = []
+    for g in sp.get("grades") or []:
+        grade_books_wanted += grade_books(g, stage)
+    if sp.get("books"):
+        if not mapper.has_books(wanted_books):
+            raise ScopeError(_needs_toc_msg(subject, stage, wanted_books, mapper))
+        if mapper.toc_books and not set(wanted_books) <= mapper.toc_books:
+            notes.append(f"教材目錄只有 {'、'.join(sorted(mapper.toc_books, key=book_num))}；"
+                         f"{'、'.join(b for b in wanted_books if b not in mapper.toc_books)} 改用預設表")
+        for c in list(rows):
+            r = mapper.books(c, wanted_books)
+            if r is None:
+                drop(c, f"冊別：{subject}沒有這個代碼的冊別對照")
+                continue
+            books, unc, basis = r
+            inter = [b for b in books if b in wanted_books]
+            if not inter:
+                drop(c, f"冊別：{'、'.join(books) or '無'}，不在 {'、'.join(wanted_books)}（{basis}）")
+                continue
+            u = unc_in(c, books, unc, wanted_books, subject, stage, cur) or mapper.toc_unconfirmed(c, inter)
+            rows[c]["why"].append(f"冊別 {'、'.join(inter)}：{basis}" + (f"（候選 {'、'.join(books)}）" if u else ""))
+            rows[c]["uncertain"] = bool(rows[c]["uncertain"]) or u
+            rows[c]["books"] = books
+    if sp.get("grades"):
+        math_grade = subject == "數學"
+        if not math_grade and not mapper.has_books(grade_books_wanted):
+            raise ScopeError(_needs_toc_msg(subject, stage, grade_books_wanted, mapper, grades=sp["grades"]))
+        for c in list(rows):
+            g = code_grade(c, cur["grade"]) if math_grade else None
+            if g is not None and g in sp["grades"]:
+                rows[c]["why"].append(f"年級 {g}：代碼年級（官方）")
+                rows[c]["grade"] = g
+                continue
+            r = mapper.books(c, grade_books_wanted) if mapper.has_books(grade_books_wanted) else None
+            if r and set(r[0]) & set(grade_books_wanted):
+                books, unc, basis = r
+                rows[c]["why"].append(f"年級 {'、'.join(map(str, sp['grades']))}：{basis}"
+                                      + ("（代碼年級是 %s，只是教材常排在這裡）" % g if g is not None else ""))
+                rows[c]["uncertain"] = (bool(rows[c]["uncertain"]) or g is not None
+                                        or unc_in(c, books, unc, grade_books_wanted, subject, stage, cur))
+                rows[c]["books"] = books
+                continue
+            drop(c, f"年級：不在 {'、'.join(map(str, sp['grades']))} 年級" + (f"（代碼年級 {g}）" if g is not None else ""))
+    if sp.get("strands"):
+        want = strand_wanted(subject, stage, sp["strands"])
+        for c in list(rows):
+            r = mapper.strands(c)
+            if r is None:
+                drop(c, f"分科：{subject}的代碼 {c} 看不出分科")
+                continue
+            strands, unc, basis = r
+            inter = [s for s in strands if s in want]
+            if not inter:
+                drop(c, f"分科：{'、'.join(strands)}，不在 {'、'.join(sp['strands'])}（{basis}）")
+                continue
+            u = unc and not set(strands) <= want
+            rows[c]["why"].append(f"分科 {'、'.join(inter)}：{basis}")
+            rows[c]["uncertain"] = bool(rows[c]["uncertain"]) or u
+            rows[c]["strands"] = strands
+    # ── 扣掉
+    if sp.get("exclude_codes"):
+        for pat, hits in match_patterns(sp["exclude_codes"], list(rows)).items():
+            if not hits:
+                notes.append(f"exclude_codes「{pat}」沒有對到範圍內的代碼")
+            for c in hits:
+                drop(c, f"exclude_codes {pat}")
+    if sp["uncertain"] == "exclude":
+        for c in [c for c, r in rows.items() if r.get("uncertain")]:
+            drop(c, "冊別或分科不確定，規格寫 uncertain: exclude")
+    for r in rows.values():
+        r["uncertain"] = bool(r["uncertain"])
+    ordered = [rows[c] for c in universe if c in rows]
+    uncertain = [r["code"] for r in ordered if r["uncertain"]]
+    if uncertain:
+        by = collections.Counter(SOCIAL_STRAND.get(c[:1], "") for c in uncertain) if subject == "社會" else None
+        detail = f"（{'、'.join(f'{k} {v}' for k, v in by.items() if k)}）" if by else ""
+        notes.append(f"{len(uncertain)} 個代碼的冊別或分科不確定{detail}，標 uncertain；要準就給教材目錄（scope.py toc new），"
+                     "或規格寫 uncertain: exclude 只留確定的")
+    # 只考學習表現（官方學習內容是「無」）的題目與題型卡：沒寫 perf_only 時，只有範圍純粹由冊別、年級、分科（或整科）決定才算在內
+    perf_only = sp.get("perf_only")
+    if perf_only is None:
+        perf_only = not sources
+    if not ordered:
+        notes.append("範圍內一個代碼都沒有：檢查篩選條件")
+    out = {
+        "schema": SCOPE_SCHEMA, "made": today(), "spec": sp,
+        "label": sp.get("label") or auto_label(sp),
+        "subject": subject, "stage": stage, "curriculum": cur["source"],
+        "codes": ordered, "perf": sorted(perf), "uncertain": uncertain, "excluded": dropped,
+        "strands": sp.get("strands") or [], "books": sp.get("books") or [], "years": sp.get("years") or [],
+        "subtopics": sp.get("subtopics") or [], "perf_only": perf_only,
+        "card_only": sources == ["cards"], "listed_cards": sp.get("cards") or [],
+        "sources": sources, "notes": notes, "cards": [],
+    }
+    if bk:
+        scope = Scope(out)
+        out["cards"] = card_rows(scope, bk, sp)
+        scope = Scope(out)
+        out["bank"] = bank_summary(scope, bk)
+        if not out["cards"]:
+            notes.append("範圍內沒有題型卡")
+    else:
+        notes.append("沒有給題庫：沒有列題型卡與可用題數（--bank）")
+    return out
+
+
+def _needs_toc_msg(subject, stage, wanted, mapper, grades=None) -> str:
+    what = f"{'、'.join(map(str, grades))} 年級" if grades else "、".join(wanted)
+    base = f"{subject}（{stage}）沒有官方或預設的代碼對冊別，照冊別（{what}）篩要教材目錄檔：" \
+           f"scope.py toc new --subject {subject} --version <版本名> --book {wanted[0] if wanted else 'B1'} --out <檔>，" \
+           "填單元名稱後 toc suggest、確認代碼，再在規格寫 toc: {\"file\": <檔>}"
+    if mapper.toc_books:
+        base += f"（目前的教材目錄只有 {'、'.join(sorted(mapper.toc_books, key=book_num))}）"
+    if subject == "自然":
+        base += "；也可以改用 strands（生物、理化、地科，代碼對分科是從題庫歸納的推論）或 codes（例如 Ba-IV-*）"
+    elif subject in ("國文", "英語"):
+        base += "；也可以改用 subtopics（細項，例如 現在完成式）、cards（題型卡）或 codes"
+    return base
+
+
+def card_rows(scope: "Scope", bk: dict, sp: dict) -> list[dict]:
+    """題型卡和範圍的交集：full（代碼全在範圍內）、partial（部分在）、perf_only（只考學習表現）、listed_out（點名但代碼都不在）。"""
+    listed = set(sp.get("cards") or [])
+    freq_new: collections.Counter = collections.Counter()
+    freq_in: collections.Counter = collections.Counter()
+    seen_in: dict[str, set] = collections.defaultdict(set)   # 卡號 → 範圍內題目用到的代碼（卡片的 codes 只列佐證題的代碼）
+    for q in bk["questions"]:
+        sk = q.get("skeleton")
+        if not sk or q.get("source"):
+            continue
+        inside_q = scope.question_in(q, use_years=False, use_cards=False)
+        if inside_q:
+            seen_in[sk].update(norm_code(c) for c in q.get("codes") or [] if not is_perf(c))
+        if not isinstance(q.get("year"), int) or q["year"] < NEW_YEAR:
+            continue
+        freq_new[sk] += 1
+        if inside_q:
+            freq_in[sk] += 1
+    rows = []
+    for card in bk["cards"]:
+        cid = card["id"]
+        codes = [norm_code(c) for c in card.get("codes") or [] if not is_perf(c)]
+        inside = [c for c in codes if c in scope.codes]
+        outside = [c for c in codes if c not in scope.codes]
+        extra = sorted(seen_in.get(cid, set()) - set(inside))
+        if listed and cid not in listed:
+            continue
+        if scope.subtopics and not any(s in str(card.get("subtopic") or "") for s in scope.subtopics):
+            continue
+        if codes:
+            cov = "full" if not outside else "partial" if inside or extra else ("listed_out" if cid in listed else None)
+        else:
+            if not scope.perf_only and cid not in listed:
+                continue
+            if scope.strands and card.get("strands") and not set(card["strands"]) & set(scope.strands) and cid not in listed:
+                continue
+            if scope.perf and not {norm_code(p) for p in card.get("perf") or []} & scope.perf and cid not in listed:
+                continue
+            cov = "perf_only"
+        if cov is None:
+            continue
+        row = {"id": cid, "kind": card.get("kind"), "skeleton": card.get("skeleton", ""),
+               "subtopic": card.get("subtopic"), "difficulty": card.get("difficulty"),
+               "coverage": cov, "in_scope_codes": inside + extra, "out_codes": outside,
+               "freq_new": freq_new.get(cid, 0), "freq_new_in_scope": freq_in.get(cid, 0)}
+        if extra:
+            row["from_questions"] = extra   # 卡片沒列、但這張卡範圍內的題目用過的代碼
+        rows.append(row)
+    order = {"full": 0, "partial": 1, "perf_only": 2, "listed_out": 3}
+    rows.sort(key=lambda r: (order[r["coverage"]], -r["freq_new_in_scope"], -r["freq_new"], r["id"]))
+    return rows
+
+
+def bank_summary(scope: "Scope", bk: dict) -> dict:
+    by_year: collections.Counter = collections.Counter()
+    perf_only = 0
+    official = [q for q in bk["questions"] if not q.get("source")]
+    hits = scope.filter_questions(official)
+    for q in hits:
+        by_year[q.get("year") if isinstance(q.get("year"), int) else "未標年份"] += 1
+        if not [c for c in q.get("codes") or [] if not is_perf(c)]:
+            perf_only += 1
+    return {"path": bk["path"], "name": Path(bk["path"]).name, "subject": bk["meta"].get("subject"),
+            "available": {str(k): v for k, v in sorted(by_year.items(), key=lambda kv: str(kv[0]))},
+            "total": len(hits), "perf_only": perf_only, "new_system": sum(v for k, v in by_year.items()
+                                                                           if isinstance(k, int) and k >= NEW_YEAR)}
+
+
+# ───────────── Scope 物件（給其他技能用的 API） ─────────────
+
+class Scope:
+    """解析好的範圍。codes 是學習內容代碼的集合；學習表現代碼不受範圍限制（除非規格點名學習表現）。"""
+
+    def __init__(self, data: dict, source: str | None = None):
+        if data.get("schema") != SCOPE_SCHEMA:
+            raise ScopeError(f"不是範圍檔（schema 要是 {SCOPE_SCHEMA}）")
+        self.data = data
+        self.source = source or data.get("file")
+        self.subject = data.get("subject", "")
+        self.stage = data.get("stage", "國中")
+        self.label = data.get("label", "")
+        rows = data.get("codes") or []
+        self.rows = {norm_code(r["code"] if isinstance(r, dict) else r): (r if isinstance(r, dict) else {"code": r})
+                     for r in rows}
+        self.codes: set[str] = set(self.rows)
+        self.perf: set[str] = {norm_code(c) for c in data.get("perf") or []}
+        self.uncertain: set[str] = {norm_code(c) for c in data.get("uncertain") or []} | {
+            c for c, r in self.rows.items() if r.get("uncertain")}
+        self.card_rows: list[dict] = [c if isinstance(c, dict) else {"id": c} for c in data.get("cards") or []]
+        self.cards: list[str] = [c["id"] for c in self.card_rows if c.get("coverage") != "listed_out"]
+        self.years: set[int] = set(data.get("years") or [])
+        self.subtopics: list[str] = list(data.get("subtopics") or [])
+        self.strands: list[str] = list(data.get("strands") or [])
+        self.books: list[str] = list(data.get("books") or [])
+        self.perf_only: bool = bool(data.get("perf_only", True))
+        self.card_only: bool = bool(data.get("card_only"))
+        self.listed_cards: list[str] = list(data.get("listed_cards") or [])
+
+    def contains(self, code) -> bool:
+        c = norm_code(code)
+        if is_perf(c):
+            return not self.perf or c in self.perf
+        return c in self.codes
+
+    def out_of_scope(self, codes) -> list[str]:
+        """範圍外的學習內容代碼（照原本的寫法回傳，不重複）；學習表現代碼不算。"""
+        out = []
+        for c in codes or []:
+            if not str(c).strip() or is_perf(c):
+                continue
+            if norm_code(c) not in self.codes and c not in out:
+                out.append(c)
+        return out
+
+    def question_in(self, q: dict, *, use_years: bool = True, use_cards: bool = True) -> bool:
+        if use_years and self.years and isinstance(q.get("year"), int) and q["year"] not in self.years:
+            return False
+        if self.subtopics and not any(s in str(q.get("subtopic") or "") for s in self.subtopics):
+            return False
+        if use_cards and self.card_only and q.get("skeleton") not in set(self.listed_cards):
+            return False
+        codes = [c for c in q.get("codes") or [] if not is_perf(c)]
+        if not codes:
+            listed = bool(self.listed_cards) and q.get("skeleton") in set(self.listed_cards)
+            if not (q.get("content_none") and (self.perf_only or listed)):
+                return False
+            if self.strands and q.get("strand") and q["strand"] not in strand_wanted(self.subject, self.stage, self.strands):
+                return False
+            if self.perf and not {norm_code(p) for p in q.get("perf") or []} & self.perf:
+                return False
+            return True
+        return all(norm_code(c) in self.codes for c in codes)
+
+    def filter_questions(self, qs) -> list[dict]:
+        """範圍內的題目：每個學習內容代碼都在範圍內；只考學習表現（content_none）的題目預設算在內；
+        有 years、subtopics 就一起篩；只用題型卡定範圍時，題目要屬於那幾張卡（skeleton）。"""
+        return [q for q in qs or [] if isinstance(q, dict) and self.question_in(q)]
+
+    def card(self, cid: str) -> dict | None:
+        return next((c for c in self.card_rows if c.get("id") == cid), None)
+
+    def summary(self) -> str:
+        n_unc = len(self.uncertain & self.codes)
+        full = sum(1 for c in self.card_rows if c.get("coverage") == "full")
+        part = sum(1 for c in self.card_rows if c.get("coverage") == "partial")
+        po = sum(1 for c in self.card_rows if c.get("coverage") == "perf_only")
+        s = f"{self.label}（{self.subject}・{self.stage}）：{len(self.codes)} 個學習內容代碼"
+        if n_unc:
+            s += f"（{n_unc} 個冊別或分科不確定）"
+        if self.card_rows:
+            s += f"，題型卡 {len(self.cards)} 張（全在範圍 {full}、部分 {part}" + (f"、只考學習表現 {po}" if po else "") + "）"
+        bank = self.data.get("bank")
+        if isinstance(bank, dict) and bank.get("total") is not None:
+            s += f"，題庫可用 {bank['total']} 題"
+        return s
+
+    def brief(self) -> dict:
+        """給藍圖、出題規格記的範圍摘要（load_scope 也讀得回來）。"""
+        return {"schema": SCOPE_SCHEMA, "file": str(self.source) if self.source else None, "label": self.label,
+                "summary": self.summary(), "subject": self.subject, "stage": self.stage,
+                "codes": sorted(self.codes), "uncertain": sorted(self.uncertain & self.codes), "perf": sorted(self.perf),
+                "cards": list(self.cards), "books": self.books, "strands": self.strands, "years": sorted(self.years),
+                "subtopics": self.subtopics, "perf_only": self.perf_only, "card_only": self.card_only,
+                "listed_cards": self.listed_cards}
+
+    def to_dict(self) -> dict:
+        return self.data
+
+
+def load_scope(path_or_dict, bank=None) -> Scope:
+    """讀範圍：SCOPE.json、範圍規格（當場解析）、藍圖裡的範圍摘要（brief），或已經是 Scope。
+    給 bank 而且範圍檔是用別的題庫（或沒有題庫）解析的：用檔裡的規格配合這個題庫重新解析（題型卡、可用題數才對）。"""
+    if isinstance(path_or_dict, Scope):
+        return path_or_dict
+    src = None
+    if isinstance(path_or_dict, (str, Path)):
+        src = Path(path_or_dict).expanduser()
+        if not src.exists():
+            raise ScopeError(f"找不到範圍檔 {src}")
+        try:
+            data = load_json(src)
+        except json.JSONDecodeError as e:
+            raise ScopeError(f"{src} 不是合法 JSON（{e}）") from e
+        base = src.resolve().parent
+    elif isinstance(path_or_dict, dict):
+        data, base = path_or_dict, None
+    else:
+        raise ScopeError("load_scope 要給檔案路徑或 dict")
+    if not isinstance(data, dict):
+        raise ScopeError("範圍檔要是 JSON 物件")
+    if data.get("schema") != SCOPE_SCHEMA:
+        data = resolve(data, bank=bank, base=base)
+    elif bank and data.get("spec"):
+        want = str(Path(bank).expanduser().resolve())
+        if (data.get("bank") or {}).get("path") != want:
+            data = resolve(data["spec"], bank=want)
+            data["notes"].append(f"用範圍檔的規格配合題庫 {Path(want).name} 重新解析")
+    return Scope(data, source=str(src.resolve()) if src else data.get("file"))
+
+
+# ───────────── 範圍外檢查 ─────────────
+
+def walk_items(obj, where: str = "") -> list[tuple[str, list[str]]]:
+    """從任何 JSON（paper.json、出題規格、題庫 questions_*.json）找出有 codes 的題目與小題。"""
+    out = []
+    if isinstance(obj, dict):
+        if isinstance(obj.get("codes"), list):
+            name = obj.get("id") or obj.get("slot") or obj.get("label") or obj.get("num")
+            out.append((f"{where}{name if name is not None else ''}".strip() or "（未命名）", list(obj["codes"])))
+        for k, v in obj.items():
+            if k in ("codes", "_slot", "card_items", "scope", "meta"):
+                continue
+            if isinstance(v, (dict, list)):
+                label = where
+                if k == "parts" and (obj.get("id") or obj.get("num") is not None):
+                    label = f"{where}{obj.get('id') or obj.get('num')} 小題 "
+                out += walk_items(v, label)
+    elif isinstance(obj, list):
+        for x in obj:
+            out += walk_items(x, where)
+    return out
+
+
+def check_codes(scope: Scope, items: list[tuple[str, list[str]]]) -> list[dict]:
+    bad = []
+    for where, codes in items:
+        out = scope.out_of_scope(codes)
+        if out:
+            bad.append({"where": where, "codes": out})
+    return bad
+
+
+# ───────────── 教材目錄（toc new／suggest／check） ─────────────
+
+def cjk_tokens(text: str) -> list[str]:
+    """中文用雙字詞（相鄰兩字），英文與數字用整個字。"""
+    toks = []
+    for run in re.findall(r"[㐀-鿿]+", str(text)):
+        if len(run) == 1:
+            continue
+        toks += [run[i:i + 2] for i in range(len(run) - 1)]
+    toks += [w.lower() for w in re.findall(r"[A-Za-z]{2,}", str(text))]
+    return toks
+
+
+def suggest_codes(title: str, keywords: list[str], cur: dict, *, top: int = 5, min_score: float = 0.15,
+                  prior: dict[str, float] | None = None) -> list[dict]:
+    texts = cur["content"]
+    df: collections.Counter = collections.Counter()
+    toks_of = {}
+    for c, t in texts.items():
+        ts = set(cjk_tokens(t))
+        toks_of[c] = ts
+        df.update(ts)
+    n = len(texts)
+    unit = set(cjk_tokens(title))
+    for k in keywords:
+        unit |= set(cjk_tokens(k))
+    unit = {t for t in unit if df.get(t)}
+    if not unit:
+        return []
+    idf = {t: math.log((n + 1) / (df[t] + 0.5)) for t in unit}
+    total = sum(idf.values())
+    scored = []
+    for c, ts in toks_of.items():
+        hit = unit & ts
+        s = sum(idf[t] for t in hit) / total if total else 0.0
+        for k in keywords:
+            if len(k) >= 2 and k in texts[c]:
+                s += 0.3
+        if prior:
+            s *= prior.get(c, 1.0)
+        if s >= min_score and hit:
+            scored.append((round(min(s, 1.0), 3), c))
+    scored.sort(key=lambda x: (-x[0], cur["order"].index(x[1])))
+    return [{"code": c, "text": texts[c], "score": s} for s, c in scored[:top]]
+
+
+def toc_template(book: str, units: list[str]) -> list[dict]:
+    return [{"book": book, "unit": u, "title": f"{PLACEHOLDER}：單元名稱（照課本目錄抄名稱，不抄內文）>", "keywords": [],
+             "codes": [], "suggested_codes": [], "confirmed": False} for u in units]
+
+
+def cmd_toc_new(a) -> int:
+    subject, _ = subject_alias(a.subject)
+    stage = a.stage or "國中"
+    books = parse_books(a.book, stage)
+    if len(books) != 1:
+        raise ScopeError("--book 一次給一冊（例如 B3 或 八上）；其他冊再跑一次 toc new（同一個 --out 會加在後面）")
+    book = books[0]
+    units = [u for u in as_list(a.units)] if a.units else ["1-1", "1-2", "2-1", "2-2"]
+    out = Path(a.out)
+    if out.exists():
+        d = load_toc(out)
+        if subject_alias(d.get("subject", subject))[0] != subject:
+            raise ScopeError(f"{out} 是{d.get('subject')}的教材目錄，不能加{subject}")
+        if any(str(u.get("book")) == book for u in d["units"]):
+            raise ScopeError(f"{out} 已經有 {book} 的單元；不覆寫（要重來就換一個檔名）")
+        d.pop("_path", None)
+        d["units"] += toc_template(book, units)
+        write_json(out, d)
+        print(f"OK {out}：加上 {book}（{book_label(book, stage)}）{len(units)} 個單元範本")
+    else:
+        d = {"schema": TOC_SCHEMA, "subject": subject, "stage": stage, "version": a.version, "made": today(),
+             "note": "使用者學校的課本版本：只放單元編號、單元名稱、自己寫的關鍵字與課綱代碼；不抄課本內文。"
+                     "填好 title 後跑 scope.py toc suggest，確認 suggested_codes 後搬到 codes 並把 confirmed 改成 true。",
+             "units": toc_template(book, units)}
+        write_json(out, d)
+        print(f"OK {out}：{subject} {a.version} {book}（{book_label(book, stage)}）{len(units)} 個單元範本")
+    print("下一步：照課本目錄填每個單元的 title（可加 keywords），單元不夠就照格式加；再跑 scope.py toc suggest", out)
+    return 0
+
+
+def backup(path: Path) -> Path:
+    bk = path.with_name(path.name + ".bak." + time.strftime("%Y%m%d-%H%M%S"))
+    bk.write_bytes(path.read_bytes())
+    return bk
+
+
+def cmd_toc_suggest(a) -> int:
+    p = Path(a.file)
+    toc = load_toc(p)
+    subject, _ = subject_alias(toc.get("subject", ""))
+    stage = toc.get("stage") or "國中"
+    cur = load_curriculum(subject, stage, toc.get("curriculum"))
+    dft = load_defaults()
+    mapper = Mapper(subject, stage, cur, dft)
+    done = skipped = 0
+    for u in toc["units"]:
+        title = str(u.get("title") or "")
+        if PLACEHOLDER in title or not title.strip():
+            skipped += 1
+            continue
+        if u.get("confirmed") and not a.all:
+            continue
+        prior = None
+        if subject == "數學":   # 數學：預設表把這一冊的代碼排前面
+            prior = {}
+            for c in cur["order"]:
+                r = mapper.books(c, [str(u.get("book"))])
+                prior[c] = 1.0 if r and str(u.get("book")) in r[0] else 0.5
+        sug = suggest_codes(title, [str(k) for k in u.get("keywords") or []], cur, top=a.top, min_score=a.min, prior=prior)
+        u["suggested_codes"] = sug
+        done += 1
+        print(f"{u.get('book')} {u.get('unit')}〈{title}〉：" + ("、".join(f"{s['code']}({s['score']})" for s in sug) or "沒有候選（加 keywords 再試）"))
+    toc.pop("_path", None)
+    bk = backup(p)
+    write_json(p, toc)
+    print(f"BACKUP {bk}")
+    print(f"OK {p}：{done} 個單元寫了 suggested_codes；{skipped} 個單元還沒填名稱")
+    print("下一步：逐單元看 suggested_codes，對的搬到 codes（可以自己加減），把 confirmed 改成 true；再跑 scope.py toc check", p)
+    return 0
+
+
+def toc_problems(toc: dict) -> tuple[list[str], list[str]]:
+    errs, warns = [], []
+    try:
+        subject, _ = subject_alias(toc.get("subject", ""))
+    except ScopeError as e:
+        return [str(e)], []
+    stage = toc.get("stage") or "國中"
+    try:
+        cur = load_curriculum(subject, stage, toc.get("curriculum"))
+    except ScopeError as e:
+        return [str(e)], []
+    seen = set()
+    for i, u in enumerate(toc["units"]):
+        where = f"第 {i + 1} 個單元 {u.get('book', '?')}:{u.get('unit', '?')}"
+        if not u.get("book") or not re.fullmatch(r"B\d{1,2}", str(u.get("book"))):
+            errs.append(f"{where}：book 要寫 B1～B6（七上是 B1）")
+        if not str(u.get("unit") or "").strip():
+            errs.append(f"{where}：沒有 unit（單元編號，例如 1-1）")
+        key = (u.get("book"), u.get("unit"))
+        if key in seen:
+            errs.append(f"{where}：同一冊的單元編號重複")
+        seen.add(key)
+        title = str(u.get("title") or "")
+        if not title.strip() or PLACEHOLDER in title:
+            errs.append(f"{where}：title 還沒填（照課本目錄抄單元名稱）")
+        codes = [norm_code(c) for c in u.get("codes") or []]
+        for c in codes:
+            if c not in cur["content"]:
+                errs.append(f"{where}：代碼 {c} 不在{subject}課綱（{stage}）")
+        if u.get("confirmed") and not codes:
+            errs.append(f"{where}：confirmed 是 true 卻沒有 codes")
+        if not codes:
+            warns.append(f"{where}：沒有代碼" + ("（suggested_codes 有候選，確認後搬到 codes）" if u.get("suggested_codes") else
+                                              "（跑 toc suggest，或自己填）"))
+        elif not u.get("confirmed"):
+            warns.append(f"{where}：代碼還沒確認（確認後 confirmed 改成 true；沒確認的代碼在範圍裡標 uncertain）")
+    return errs, warns
+
+
+def cmd_toc_check(a) -> int:
+    toc = load_toc(a.file)
+    errs, warns = toc_problems(toc)
+    for m in errs:
+        print(f"ERROR {m}")
+    for m in warns:
+        print(f"WARN  {m}")
+    units = toc["units"]
+    conf = sum(1 for u in units if u.get("confirmed"))
+    books = sorted({str(u.get("book")) for u in units}, key=book_num)
+    print(f"TOC_CHECK units={len(units)} confirmed={conf} books={','.join(books)} errors={len(errs)} warnings={len(warns)}")
+    return 1 if errs else 0
+
+
+# ───────────── 預設表 ─────────────
+
+def derive_math(bank: dict, cur: dict) -> dict:
+    """數學：每個代碼在題庫題目上標的冊別（上游標記）統計 → 候選冊別。和代碼年級不同的標記另外看。"""
+    dist: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
+    for q in bank["questions"]:
+        b = str(q.get("book") or "")
+        if not re.fullmatch(r"B[1-6]", b):
+            continue
+        for c in q.get("codes") or []:
+            dist[norm_code(c)][b] += 1
+    rows: dict[str, dict] = {}
+    for c in cur["order"]:
+        g = code_grade(c, cur["grade"])
+        if g is None:
+            continue
+        G = grade_books(g, "國中")
+        d = dist.get(c) or collections.Counter()
+        n = sum(d.values())
+        ing = {b: k for b, k in d.items() if b in G}
+        n_in = sum(ing.values())
+        desc = "、".join(f"{b} {k}" for b, k in sorted(d.items(), key=lambda kv: book_num(kv[0])))
+        if n_in:
+            top, tc = max(ing.items(), key=lambda kv: (kv[1], -book_num(kv[0])))
+            certain = n_in >= 3 and tc / n_in >= 0.75
+            books = [top] if certain else sorted([b for b, k in ing.items() if k >= 0.25 * n_in], key=book_num)
+            basis = f"題庫 {n} 題：{desc}" + (f"（{g} 年級以外的標記不算）" if n > n_in else "")
+            rows[c] = {"books": books, "uncertain": not certain, "basis": basis, "n": n}
+        elif n:
+            keep = [b for b, k in d.items() if k >= 0.3 * n]
+            rows[c] = {"books": sorted(set(keep) | set(G), key=book_num), "uncertain": True, "n": n,
+                       "basis": f"題庫 {n} 題：{desc}，和代碼年級 {g} 不同；年級的兩冊與題庫標記都列"}
+    for c in cur["order"]:   # 題庫沒有的代碼：同主題字母、同年級的前後代碼都確定而且一致時用它，否則年級的兩冊都算
+        if c in rows or code_grade(c, cur["grade"]) is None:
+            continue
+        g = code_grade(c, cur["grade"])
+        same = [x for x in cur["order"] if x[0] == c[0] and code_grade(x, cur["grade"]) == g]
+        i = same.index(c)
+        prev = next((rows[x] for x in reversed(same[:i]) if x in rows and not rows[x]["uncertain"]), None)
+        nxt = next((rows[x] for x in same[i + 1:] if x in rows and not rows[x]["uncertain"]), None)
+        near = [r["books"] for r in (prev, nxt) if r]
+        if near and all(b == near[0] for b in near) and len(near[0]) == 1:
+            rows[c] = {"books": near[0], "uncertain": True, "n": 0,
+                       "basis": f"題庫沒有這個代碼；同主題前後代碼都在 {near[0][0]}，推估"}
+        else:
+            rows[c] = {"books": grade_books(g, "國中"), "uncertain": True, "n": 0,
+                       "basis": f"題庫沒有這個代碼；依代碼年級 {g}，上下學期都可能"}
+    return {c: rows[c] for c in cur["order"] if c in rows}
+
+
+def derive_science(bank: dict, cur: dict) -> tuple[dict, dict]:
+    """自然：每個代碼在題庫題目上的分科（strand）統計，加上只寫一個分科的題型卡；沒有資料的代碼用同主題（字首）的統計。"""
+    per: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
+    for q in bank["questions"]:
+        s = q.get("strand")
+        if s not in ("生物", "理化", "地科", "跨科"):
+            continue
+        for c in q.get("codes") or []:
+            per[norm_code(c)][s] += 1
+    for card in bank["cards"]:
+        ss = card.get("strands") or []
+        if len(ss) == 1:
+            for c in card.get("codes") or []:
+                per[norm_code(c)][ss[0]] += 1
+    pre: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
+    for c, d in per.items():
+        if c in cur["content"]:
+            pre[code_prefix(c)].update(d)
+
+    def row(d: collections.Counter, strict_n: int, strict_share: float) -> dict:
+        n = sum(d.values())
+        keep = [s for s, k in d.most_common() if k >= 0.25 * n]
+        top = d.most_common(1)[0][1] / n
+        certain = n >= strict_n and top >= strict_share and len(keep) == 1
+        return {"strands": keep, "uncertain": not certain, "n": n,
+                "basis": "題庫 " + "、".join(f"{s} {k}" for s, k in d.most_common())}
+    codes = {c: row(per[c], 2, 0.75) for c in cur["order"] if per.get(c)}
+    prefixes = {p: row(d, 4, 0.9) for p, d in sorted(pre.items())}
+    for c, r in codes.items():   # 只有 1 題、但同主題的題目都在同一科：算確定
+        pr = prefixes.get(code_prefix(c))
+        if r["uncertain"] and r["n"] < 2 and pr and not pr["uncertain"] and r["strands"] == pr["strands"]:
+            r["uncertain"] = False
+            r["basis"] += f"；同主題 {code_prefix(c)} {pr['basis']}"
+    return codes, prefixes
+
+
+def cmd_defaults(a) -> int:
+    subject, _ = subject_alias(a.subject)
+    if a.derive:
+        bk = load_bank(a.derive)
+        cur = load_curriculum(subject, "國中")
+        if subject == "數學":
+            out = {"codes": derive_math(bk, cur)}
+        elif subject == "自然":
+            codes, prefixes = derive_science(bk, cur)
+            out = {"codes": codes, "prefixes": prefixes}
+        else:
+            raise ScopeError("--derive 只做數學（冊別）與自然（分科）；社會的主題預設表是依課綱主題順序寫的，不從題庫歸納")
+        print(json.dumps(out, ensure_ascii=False, indent=1))
+        return 0
+    d = load_defaults().get(subject)
+    if not d:
+        print(f"{subject}沒有內附的預設表：照冊別篩要教材目錄檔（scope.py toc new）")
+        return 0
+    print(f"# {subject}：{d.get('kind', '')}｜{d.get('method', '')}")
+    if d.get("derived_from"):
+        print(f"# 歸納自：{d['derived_from']}")
+    for key in ("codes", "themes", "prefixes"):
+        for k, v in (d.get(key) or {}).items():
+            val = "、".join(v.get("books") or v.get("strands") or [])
+            print(f"{k}\t{val}\t{'不確定' if v.get('uncertain') else '預設'}\t{v.get('basis', '')}")
+    return 0
+
+
+# ───────────── resolve／show／check 指令 ─────────────
+
+def spec_from_args(a) -> tuple[dict, Path | None]:
+    spec: dict = {}
+    base = None
+    if a.spec:
+        p = Path(a.spec)
+        if not p.exists():
+            raise ScopeError(f"找不到規格檔 {p}")
+        spec = load_json(p)
+        base = p.resolve().parent
+        if spec.get("schema") == SCOPE_SCHEMA:
+            spec, base = dict(spec["spec"]), None
+    for key, attr in (("subject", "subject"), ("stage", "stage"), ("label", "label"), ("codes", "codes"),
+                      ("books", "books"), ("grades", "grades"), ("strands", "strands"), ("cards", "cards"),
+                      ("subtopics", "subtopics"), ("keywords", "keywords"), ("exclude_codes", "exclude"),
+                      ("years", "years"), ("uncertain", "uncertain"), ("curriculum", "curriculum")):
+        v = getattr(a, attr, None)
+        if v not in (None, ""):
+            spec[key] = v
+    if getattr(a, "toc", None):
+        spec["toc"] = {"file": str(Path(a.toc).resolve()), "units": as_list(a.units) if a.units else []}
+    elif getattr(a, "units", None):
+        if not isinstance(spec.get("toc"), dict):
+            raise ScopeError("--units 要搭配 --toc <教材目錄檔>")
+        spec["toc"]["units"] = as_list(a.units)
+    return spec, base
+
+
+def show_text(s: Scope) -> str:
+    d = s.data
+    lines = [f"# 範圍：{s.label}", f"- 科目：{s.subject}（{s.stage}）；課綱：{d.get('curriculum', '')}",
+             f"- 代碼：{len(s.codes)} 個學習內容" + (f"（{len(s.uncertain & s.codes)} 個標 uncertain）" if s.uncertain & s.codes else "")]
+    groups: dict[str, list[dict]] = collections.defaultdict(list)
+    for r in d.get("codes") or []:
+        c = r["code"] if isinstance(r, dict) else r
+        groups[re.sub(r"-.*$", "", c)].append(r if isinstance(r, dict) else {"code": c})
+    for g, rs in groups.items():
+        lines.append(f"  - {g}：" + "、".join(r["code"] + ("？" if r.get("uncertain") else "") for r in rs))
+    if s.uncertain & s.codes:
+        lines.append("  （？＝冊別或分科不確定，依教材目錄為準）")
+    if s.perf:
+        lines.append(f"- 學習表現限：{'、'.join(sorted(s.perf))}")
+    if s.card_rows:
+        lines.append(f"- 題型卡：{len(s.cards)} 張")
+        for c in s.card_rows:
+            tag = {"full": "全在範圍", "partial": "部分", "perf_only": "只考學習表現", "listed_out": "點名但代碼都不在範圍"}[c["coverage"]]
+            extra = f"；範圍外 {'、'.join(c['out_codes'])}" if c.get("out_codes") and c["coverage"] == "partial" else ""
+            if c.get("from_questions"):
+                extra += f"；卡片沒列、範圍內題目用過 {'、'.join(c['from_questions'][:4])}{'…' if len(c['from_questions']) > 4 else ''}"
+            lines.append(f"  - {c['id']}〈{c.get('skeleton', '')}〉{tag}，新制 {c.get('freq_new', 0)} 題"
+                         f"（範圍內 {c.get('freq_new_in_scope', 0)}）{extra}")
+    bank = d.get("bank")
+    if isinstance(bank, dict):
+        av = "、".join(f"{k} 年 {v}" for k, v in (bank.get("available") or {}).items())
+        lines.append(f"- 題庫 {bank.get('name')}：範圍內 {bank.get('total')} 題（新制 {bank.get('new_system')}，"
+                     f"只考學習表現 {bank.get('perf_only')}）；{av}")
+    if s.years:
+        lines.append(f"- 題庫年份：{'、'.join(map(str, sorted(s.years)))}")
+    if s.subtopics:
+        lines.append(f"- 細項：{'、'.join(s.subtopics)}")
+    for n in d.get("notes") or []:
+        lines.append(f"- NOTE {n}")
+    return "\n".join(lines) + "\n"
+
+
+def cmd_resolve(a) -> int:
+    spec, base = spec_from_args(a)
+    data = resolve(spec, bank=a.bank, base=base)
+    if a.out:
+        data["file"] = str(Path(a.out).resolve())
+        write_json(Path(a.out), data)
+    s = Scope(data)
+    if a.json:
+        print(json.dumps(data, ensure_ascii=False, indent=1))
+    else:
+        sys.stdout.write(show_text(s))
+        if a.out:
+            print(f"OK {a.out}：{s.summary()}")
+    return 0 if s.codes or s.card_rows else 1
+
+
+def cmd_show(a) -> int:
+    s = load_scope(a.scope, bank=a.bank)
+    if a.why:
+        for r in s.data.get("codes") or []:
+            print(f"{r['code']}\t{'不確定' if r.get('uncertain') else ''}\t{r.get('text', '')[:30]}\t" + "；".join(r.get("why") or []))
+        for r in s.data.get("excluded") or []:
+            print(f"（排除）{r['code']}\t{r['why']}")
+        return 0
+    sys.stdout.write(show_text(s))
+    return 0
+
+
+def cmd_check(a) -> int:
+    s = load_scope(a.scope)
+    items: list[tuple[str, list[str]]] = []
+    if a.codes:
+        items.append(("--codes", as_list(a.codes)))
+    if a.file:
+        items += walk_items(load_json(a.file))
+    if not items:
+        raise ScopeError("給 --codes 或 --file（題目檔：paper.json、出題規格、題庫 questions_*.json）")
+    bad = check_codes(s, items)
+    if a.json:
+        print(json.dumps({"scope": s.label, "checked": len(items), "out_of_scope": bad}, ensure_ascii=False, indent=1))
+    else:
+        for b in bad:
+            print(f"OUT  {b['where']}：{'、'.join(b['codes'])} 不在範圍（{s.label}）")
+        print(f"SCOPE_CHECK items={len(items)} out_of_scope={len(bad)}")
+    return 1 if bad else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="出題範圍：規格 → SCOPE.json、範圍外檢查、教材目錄檔")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("resolve", help="範圍規格 → SCOPE.json")
+    p.add_argument("spec", nargs="?", help="範圍規格 JSON（也可以全部用參數給）")
+    p.add_argument("--subject")
+    p.add_argument("--stage", choices=STAGES)
+    p.add_argument("--label")
+    p.add_argument("--codes", help="精確代碼、萬用字 Ba-IV-*、主題字頭 歷B*，逗號分隔")
+    p.add_argument("--books", help="B3、八上、B3-B4、七上～八上")
+    p.add_argument("--grades", help="7、8-9")
+    p.add_argument("--strands", help="自然：生物、理化、地科；社會：歷史、地理、公民")
+    p.add_argument("--toc", help="教材目錄檔（scope.py toc new 產生）")
+    p.add_argument("--units", help="教材目錄的單元：1-1～2-3,3-1、B3:1-1、第2章")
+    p.add_argument("--cards", help="題型卡號，逗號分隔（要 --bank）")
+    p.add_argument("--subtopics")
+    p.add_argument("--keywords", help="比對課綱敘述的關鍵字")
+    p.add_argument("--exclude", help="要扣掉的代碼（可用萬用字）")
+    p.add_argument("--years", help="只影響取用題庫題目，例如 111-115")
+    p.add_argument("--uncertain", choices=("include", "exclude"))
+    p.add_argument("--curriculum", help="自己提供的課綱檔（國小沒有內附時用）")
+    p.add_argument("--bank", help="題庫資料夾：列出範圍內的題型卡與各年可用題數")
+    p.add_argument("--out")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_resolve)
+    p = sub.add_parser("show", help="範圍摘要")
+    p.add_argument("scope")
+    p.add_argument("--bank")
+    p.add_argument("--why", action="store_true", help="逐個代碼列出為什麼在範圍內（與被排除的原因）")
+    p.set_defaults(func=cmd_show)
+    p = sub.add_parser("check", help="列出範圍外的代碼")
+    p.add_argument("scope")
+    p.add_argument("--codes")
+    p.add_argument("--file")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_check)
+    p = sub.add_parser("toc", help="教材目錄檔：new、suggest、check")
+    tsub = p.add_subparsers(dest="toc_cmd", required=True)
+    t = tsub.add_parser("new")
+    t.add_argument("--subject", required=True)
+    t.add_argument("--version", required=True, help="課本版本名稱，例如 某版本 115 學年")
+    t.add_argument("--book", required=True, help="B3 或 八上")
+    t.add_argument("--stage", choices=STAGES)
+    t.add_argument("--units", help="單元編號，逗號分隔（預設 1-1,1-2,2-1,2-2）")
+    t.add_argument("--out", required=True)
+    t.set_defaults(func=cmd_toc_new)
+    t = tsub.add_parser("suggest")
+    t.add_argument("file")
+    t.add_argument("--top", type=int, default=5)
+    t.add_argument("--min", type=float, default=0.15)
+    t.add_argument("--all", action="store_true", help="已確認的單元也重新建議")
+    t.set_defaults(func=cmd_toc_suggest)
+    t = tsub.add_parser("check")
+    t.add_argument("file")
+    t.set_defaults(func=cmd_toc_check)
+    p = sub.add_parser("defaults", help="內附的代碼對冊別（分科）預設表")
+    p.add_argument("--subject", required=True)
+    p.add_argument("--derive", help="從這個題庫重新歸納（只印，不寫進技能）")
+    p.set_defaults(func=cmd_defaults)
+    a = ap.parse_args(argv)
+    try:
+        return a.func(a)
+    except ScopeError as e:
+        print(f"ERROR {e}")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_SCOPE_PY_276A175475
+
 # question-bank-builder/scripts/tests/test_bank.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_bank.py")"
 cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_bank.py" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_BANK_PY_1AC62D1850'
@@ -16371,6 +19970,445 @@ class GsatBankTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_OFFICIAL_BASELINE_PY_880B2673FF
+
+# question-bank-builder/scripts/tests/test_scope.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_scope.py")"
+cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_scope.py" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_SCOPE_PY_D19B36DA20'
+"""scope.py 的測試：用暫存資料夾裡的小型假課綱、假預設表與假題庫（自己編的代碼敘述與題目，不是官方資料）。
+
+執行：python3 -m unittest discover -s scripts/tests（在技能資料夾）
+"""
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import bank  # noqa: E402
+import scope  # noqa: E402
+
+CURRICULA = {
+    "自然": {"content": [
+        {"code": "Aa-IV-1", "text": "物質由粒子組成的假想說明"},
+        {"code": "Ba-IV-1", "text": "能量有好幾種形式的假想說明"},
+        {"code": "Ba-IV-2", "text": "能量轉換的假想說明"},
+        {"code": "Bc-IV-1", "text": "生物消化食物的假想說明"},
+        {"code": "Ia-IV-1", "text": "地表岩石風化的假想說明"},
+        {"code": "Ka-IV-1", "text": "聲音靠振動傳播的假想說明"},
+        {"code": "Ka-IV-2", "text": "光的反射與折射的假想說明"},
+    ], "performance": [{"code": "po-IV-1", "text": "觀察現象"}], "senior_high": []},
+    "數學": {"content": [
+        {"code": "N-7-1", "text": "質數的假想說明", "grade": 7},
+        {"code": "N-7-2", "text": "比例的假想說明", "grade": 7},
+        {"code": "A-8-1", "text": "乘法公式的假想說明", "grade": 8},
+        {"code": "A-8-2", "text": "多項式名詞的假想說明", "grade": 8},
+        {"code": "S-9-1", "text": "相似形的假想說明", "grade": 9},
+    ], "performance": [{"code": "n-IV-1", "text": "理解數"}], "senior_high": []},
+    "社會": {"content": [
+        {"code": "歷Ba-IV-1", "text": "早期社會的假想說明"},
+        {"code": "歷Ha-IV-1", "text": "古代國家的假想說明"},
+        {"code": "地Aa-IV-1", "text": "座標系統的假想說明"},
+        {"code": "公Aa-IV-1", "text": "公民身分的假想說明"},
+    ], "performance": [{"code": "社1a-IV-1", "text": "發覺關係"}], "senior_high": []},
+    "英語": {"content": [
+        {"code": "Ac-IV-4", "text": "常用字詞的假想說明"},
+        {"code": "Ad-IV-1", "text": "文法句型的假想說明"},
+        {"code": "Ae-IV-5", "text": "閱讀理解的假想說明"},
+    ], "performance": [{"code": "6-IV-1", "text": "閱讀"}], "senior_high": []},
+}
+DEFAULTS = {
+    "schema": scope.DEFAULTS_SCHEMA,
+    "數學": {"codes": {
+        "N-7-1": {"books": ["B1"], "uncertain": False, "basis": "假題庫 5 題"},
+        "N-7-2": {"books": ["B2"], "uncertain": False, "basis": "假題庫 6 題"},
+        "A-8-1": {"books": ["B3"], "uncertain": False, "basis": "假題庫 4 題"},
+        "A-8-2": {"books": ["B3"], "uncertain": True, "basis": "前後代碼推估"},
+        "S-9-1": {"books": ["B4", "B5", "B6"], "uncertain": True, "basis": "題庫標記和年級不同"},
+    }},
+    "自然": {"codes": {
+        "Aa-IV-1": {"strands": ["理化"], "uncertain": False, "basis": "假題庫 3 題"},
+        "Ba-IV-1": {"strands": ["理化"], "uncertain": False, "basis": "假題庫 4 題"},
+        "Bc-IV-1": {"strands": ["生物"], "uncertain": False, "basis": "假題庫 2 題"},
+    }, "prefixes": {"Ia": {"strands": ["地科"], "uncertain": False, "basis": "假題庫 5 題"},
+                    "Ka": {"strands": ["理化"], "uncertain": False, "basis": "假題庫 6 題"}}},
+    "社會": {"themes": {
+        "歷B": {"books": ["B1"], "uncertain": False, "basis": "主題順序"},
+        "歷H": {"books": ["B3"], "uncertain": False, "basis": "主題順序"},
+        "地A": {"books": ["B1", "B2"], "uncertain": True, "basis": "推估七年級"},
+        "公A": {"books": ["B1", "B2", "B3", "B4", "B5", "B6"], "uncertain": True, "basis": "看不出年級"},
+    }},
+}
+
+
+def q(qid, year, codes, skeleton=None, **extra):
+    base = {"id": qid, "year": year, "num": int(qid.split("-")[1]), "type": "choice", "answer": "A", "codes": codes,
+            "book": "全冊", "difficulty": "中", "text": "自編題目" + qid}
+    if skeleton:
+        base["skeleton"] = skeleton
+    base.update(extra)
+    return base
+
+
+def run(*argv):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = scope.main([str(x) for x in argv])
+    return code, buf.getvalue()
+
+
+class _Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        cdir = self.root / "curriculum"
+        cdir.mkdir()
+        for subj, data in CURRICULA.items():
+            (cdir / f"{subj}.json").write_text(json.dumps(data, ensure_ascii=False), "utf-8")
+        dfile = self.root / "defaults.json"
+        dfile.write_text(json.dumps(DEFAULTS, ensure_ascii=False), "utf-8")
+        self._saved = (scope.CURRICULUM_DIR, scope.DEFAULTS_FILE)
+        scope.CURRICULUM_DIR, scope.DEFAULTS_FILE = cdir, dfile
+
+    def tearDown(self):
+        scope.CURRICULUM_DIR, scope.DEFAULTS_FILE = self._saved
+        self.tmp.cleanup()
+
+    def make_bank(self, name="sci", subject="自然", questions=None, cards=None):
+        b = self.root / name
+        (b / "data").mkdir(parents=True)
+        (b / "題型卡").mkdir()
+        (b / "BANK.json").write_text(json.dumps({"subject": subject, "exam": "會考"}, ensure_ascii=False), "utf-8")
+        by_year = {}
+        for x in questions or []:
+            by_year.setdefault(x["year"], []).append(x)
+        for y, xs in by_year.items():
+            (b / "data" / f"questions_{y}.json").write_text(json.dumps(xs, ensure_ascii=False), "utf-8")
+        (b / "題型卡" / "cards.json").write_text(json.dumps(cards or [], ensure_ascii=False), "utf-8")
+        return b
+
+
+class ParseTest(_Base):
+    def test_books_and_grades(self):
+        self.assertEqual(scope.parse_books("七上～八上"), ["B1", "B2", "B3"])
+        self.assertEqual(scope.parse_books("B3-B4"), ["B3", "B4"])
+        self.assertEqual(scope.parse_books(["第3冊", "九下"]), ["B3", "B6"])
+        self.assertEqual(scope.parse_books("三上", "國小"), ["B5"])
+        with self.assertRaises(scope.ScopeError):
+            scope.parse_books("十上")
+        self.assertEqual(scope.parse_grades("7-9"), [7, 8, 9])
+        self.assertEqual(scope.parse_grades("八年級"), [8])
+        self.assertEqual(scope.parse_years("111-113"), [111, 112, 113])
+
+    def test_perf_codes_are_not_content(self):
+        for c in ("po-IV-1", "n-IV-3", "6-IV-1", "社1a-IV-1"):
+            self.assertTrue(scope.is_perf(c), c)
+        for c in ("Ba-IV-1", "N-7-1", "歷Ba-IV-1", "INa-Ⅳ-1"):
+            self.assertFalse(scope.is_perf(c), c)
+
+    def test_unknown_field_and_subject(self):
+        with self.assertRaises(scope.ScopeError):
+            scope.resolve({"subject": "自然", "chapter": "1"})
+        with self.assertRaises(scope.ScopeError):
+            scope.resolve({"subject": "體育"})
+
+
+class ResolveTest(_Base):
+    def test_codes_source_and_strand_filter(self):
+        d = scope.resolve({"subject": "自然", "codes": ["Ba-IV-*", "Ka-IV-1"], "strands": "理化"})
+        codes = {r["code"]: r for r in d["codes"]}
+        self.assertEqual(set(codes), {"Ba-IV-1", "Ba-IV-2", "Ka-IV-1"})
+        self.assertFalse(codes["Ba-IV-1"]["uncertain"])
+        self.assertTrue(codes["Ba-IV-2"]["uncertain"])      # 沒有資料：三科都算，不確定
+        self.assertFalse(codes["Ka-IV-1"]["uncertain"])     # 同主題字首推得
+        self.assertTrue(any("代碼 Ba-IV-*" in w for w in codes["Ba-IV-1"]["why"]))
+        self.assertTrue(any(w.startswith("分科 理化") for w in codes["Ba-IV-1"]["why"]))
+        d = scope.resolve({"subject": "生物"})                # 科目別名自動加分科
+        self.assertEqual([r["code"] for r in d["codes"] if not r["uncertain"]], ["Bc-IV-1"])
+
+    def test_unknown_code_is_error(self):
+        with self.assertRaises(scope.ScopeError):
+            scope.resolve({"subject": "自然", "codes": ["Zz-IV-9"]})
+
+    def test_science_books_need_toc(self):
+        with self.assertRaises(scope.ScopeError) as cm:
+            scope.resolve({"subject": "自然", "books": "八上"})
+        self.assertIn("教材目錄", str(cm.exception))
+        self.assertIn("strands", str(cm.exception))
+        with self.assertRaises(scope.ScopeError):
+            scope.resolve({"subject": "英語", "grades": 8})
+
+    def test_math_books_and_grades(self):
+        d = scope.resolve({"subject": "數學", "books": "八上"})
+        codes = {r["code"]: r for r in d["codes"]}
+        self.assertEqual(set(codes), {"A-8-1", "A-8-2"})
+        self.assertFalse(codes["A-8-1"]["uncertain"])
+        self.assertTrue(codes["A-8-2"]["uncertain"])        # 推估的只有一冊，可能在另一冊
+        self.assertTrue(any(x["code"] == "N-7-1" for x in d["excluded"]))
+        d = scope.resolve({"subject": "數學", "books": "八上～八下"})
+        self.assertFalse({r["code"]: r for r in d["codes"]}["A-8-2"]["uncertain"])   # 年級的兩冊都在範圍內
+        self.assertIn("S-9-1", [r["code"] for r in d["codes"]])                      # 題庫標記在 B4
+        d = scope.resolve({"subject": "數學", "grades": 8})
+        codes = {r["code"]: r for r in d["codes"]}
+        self.assertEqual(set(codes), {"A-8-1", "A-8-2", "S-9-1"})
+        self.assertFalse(codes["A-8-2"]["uncertain"])       # 代碼年級是官方的
+        self.assertTrue(codes["S-9-1"]["uncertain"])
+
+    def test_social_theme_defaults_and_uncertain_policy(self):
+        d = scope.resolve({"subject": "社會", "books": "七上"})
+        codes = {r["code"]: r for r in d["codes"]}
+        self.assertEqual(set(codes), {"歷Ba-IV-1", "地Aa-IV-1", "公Aa-IV-1"})
+        self.assertFalse(codes["歷Ba-IV-1"]["uncertain"])
+        self.assertTrue(codes["地Aa-IV-1"]["uncertain"] and codes["公Aa-IV-1"]["uncertain"])
+        self.assertTrue(any("地理 1" in n and "公民 1" in n for n in d["notes"]))
+        d = scope.resolve({"subject": "社會", "books": "七上", "uncertain": "exclude"})
+        self.assertEqual([r["code"] for r in d["codes"]], ["歷Ba-IV-1"])
+        d = scope.resolve({"subject": "歷史"})
+        self.assertEqual([r["code"] for r in d["codes"]], ["歷Ba-IV-1", "歷Ha-IV-1"])
+
+    def test_exclude_keywords_label(self):
+        d = scope.resolve({"subject": "自然", "keywords": ["能量"], "exclude_codes": "Ba-IV-2"})
+        self.assertEqual([r["code"] for r in d["codes"]], ["Ba-IV-1"])
+        self.assertTrue(any(x["code"] == "Ba-IV-2" and "exclude" in x["why"] for x in d["excluded"]))
+        self.assertIn("關鍵字 能量", d["label"])
+        d = scope.resolve({"subject": "自然", "label": "我的範圍", "codes": "Aa-IV-1"})
+        self.assertEqual(d["label"], "我的範圍")
+
+    def test_elementary_needs_curriculum(self):
+        with self.assertRaises(scope.ScopeError) as cm:
+            scope.resolve({"subject": "數學", "stage": "國小", "books": "三上"})
+        self.assertIn("課綱檔", str(cm.exception))
+        cur = self.root / "國小數學.json"
+        cur.write_text(json.dumps({"content": [{"code": "N-3-1", "text": "自編三年級"}, {"code": "N-4-1", "text": "自編四年級"}]},
+                                  ensure_ascii=False), "utf-8")
+        d = scope.resolve({"subject": "數學", "stage": "國小", "books": "三上", "curriculum": str(cur)})
+        self.assertEqual([r["code"] for r in d["codes"]], ["N-3-1"])
+        self.assertTrue(d["codes"][0]["uncertain"])
+
+
+class TocTest(_Base):
+    def setUp(self):
+        super().setUp()
+        self.toc = self.root / "toc.json"
+        code, out = run("toc", "new", "--subject", "自然", "--version", "測試版", "--book", "八上",
+                        "--units", "1-1,1-2,2-1", "--out", self.toc)
+        self.assertEqual(code, 0, out)
+        code, out = run("toc", "new", "--subject", "自然", "--version", "測試版", "--book", "B4", "--units", "1-1",
+                        "--out", self.toc)
+        self.assertEqual(code, 0, out)
+
+    def fill(self, titles, codes=None, confirmed=None):
+        d = json.loads(self.toc.read_text("utf-8"))
+        for u in d["units"]:
+            key = f"{u['book']}:{u['unit']}"
+            if key in titles:
+                u["title"] = titles[key]
+            if codes and key in codes:
+                u["codes"] = codes[key]
+            if confirmed and key in confirmed:
+                u["confirmed"] = confirmed[key]
+        self.toc.write_text(json.dumps(d, ensure_ascii=False), "utf-8")
+
+    def test_new_suggest_check_resolve(self):
+        code, out = run("toc", "check", self.toc)
+        self.assertEqual(code, 1)
+        self.assertIn("title 還沒填", out)
+        self.fill({"B3:1-1": "能量的形式與轉換", "B3:1-2": "聲音的振動", "B3:2-1": "光的反射", "B4:1-1": "岩石風化"})
+        code, out = run("toc", "suggest", self.toc)
+        self.assertEqual(code, 0, out)
+        self.assertIn("BACKUP", out)
+        d = json.loads(self.toc.read_text("utf-8"))
+        sug = {f"{u['book']}:{u['unit']}": [s["code"] for s in u["suggested_codes"]] for u in d["units"]}
+        self.assertEqual(set(sug["B3:1-1"][:2]), {"Ba-IV-1", "Ba-IV-2"})
+        self.assertIn("Ka-IV-1", sug["B3:1-2"])
+        self.assertEqual(sug["B3:2-1"][0], "Ka-IV-2")
+        self.fill({}, codes={"B3:1-1": ["Ba-IV-1", "Ba-IV-2"], "B3:1-2": ["Ka-IV-1"], "B3:2-1": ["Ka-IV-2"],
+                             "B4:1-1": ["Ia-IV-1"]},
+                  confirmed={"B3:1-1": True, "B3:1-2": True, "B4:1-1": True})
+        code, out = run("toc", "check", self.toc)
+        self.assertEqual(code, 0, out)
+        self.assertIn("代碼還沒確認", out)
+        # 1-1 在兩冊都有：沒寫冊別要報錯
+        with self.assertRaises(scope.ScopeError):
+            scope.resolve({"subject": "自然", "toc": {"file": str(self.toc), "units": ["1-1～1-2"]}})
+        d = scope.resolve({"subject": "自然", "toc": {"file": str(self.toc), "units": ["B3:1-1～1-2"]}})
+        self.assertEqual([r["code"] for r in d["codes"]], ["Ba-IV-1", "Ba-IV-2", "Ka-IV-1"])
+
+    def test_units_and_books_via_toc(self):
+        self.fill({"B3:1-1": "能量", "B3:1-2": "聲音", "B3:2-1": "光", "B4:1-1": "岩石"},
+                  codes={"B3:1-1": ["Ba-IV-1"], "B3:1-2": ["Ka-IV-1"], "B3:2-1": ["Ka-IV-2"], "B4:1-1": ["Ia-IV-1"]},
+                  confirmed={"B3:1-1": True, "B3:1-2": True, "B4:1-1": True})
+        d = scope.resolve({"subject": "自然", "toc": {"file": str(self.toc), "units": ["B3:1-1～B3:1-2"]}})
+        self.assertEqual([r["code"] for r in d["codes"]], ["Ba-IV-1", "Ka-IV-1"])
+        self.assertTrue(any("教材目錄 B3 1-1" in w for w in d["codes"][0]["why"]))
+        d = scope.resolve({"subject": "自然", "toc": {"file": str(self.toc), "units": ["八上 第2章"]}})
+        self.assertEqual([(r["code"], r["uncertain"]) for r in d["codes"]], [("Ka-IV-2", True)])   # 還沒確認
+        # 教材目錄當冊別對照（最準）：自然有了教材目錄就能照冊別篩
+        d = scope.resolve({"subject": "自然", "books": "八下", "toc": {"file": str(self.toc)}})
+        self.assertEqual([r["code"] for r in d["codes"]], ["Ia-IV-1"])
+        d = scope.resolve({"subject": "自然", "books": "八上", "toc": str(self.toc)})
+        rows = {r["code"]: r for r in d["codes"]}
+        self.assertEqual(set(rows), {"Ba-IV-1", "Ka-IV-1", "Ka-IV-2"})
+        self.assertTrue(rows["Ka-IV-2"]["uncertain"])
+        with self.assertRaises(scope.ScopeError):   # 教材目錄沒有九上，自然又沒有預設表
+            scope.resolve({"subject": "自然", "books": "八上～九上", "toc": str(self.toc)})
+
+
+class BankTest(_Base):
+    def setUp(self):
+        super().setUp()
+        cards = [
+            {"id": "ENG-C01", "kind": "choice", "skeleton": "依語境選字", "subtopic": "字彙：語境", "codes": ["Ac-IV-4"]},
+            {"id": "ENG-C02", "kind": "choice", "skeleton": "時態", "subtopic": "文法：時態", "codes": ["Ad-IV-1"]},
+            {"id": "ENG-C03", "kind": "choice", "skeleton": "細節", "subtopic": "閱讀：細節", "codes": ["Ae-IV-5", "Ad-IV-1"]},
+        ]
+        qs = [q("111-01", 111, ["Ac-IV-4"], "ENG-C01", subtopic="字彙：語境"),
+              q("112-01", 112, ["Ac-IV-4"], "ENG-C01", subtopic="字彙：語境"),
+              q("112-02", 112, ["Ad-IV-1"], "ENG-C02", subtopic="文法：時態"),
+              q("113-01", 113, ["Ae-IV-5"], "ENG-C03", subtopic="閱讀：細節"),
+              q("110-01", 110, ["Ac-IV-4"], "ENG-C01", subtopic="字彙：語境")]
+        self.bank = self.make_bank("eng", "英語", qs, cards)
+
+    def test_cards_and_subtopics(self):
+        d = scope.resolve({"subject": "英語", "cards": ["ENG-C01", "ENG-C02"], "subtopics": "字彙"}, bank=self.bank)
+        self.assertEqual([r["code"] for r in d["codes"]], ["Ac-IV-4"])
+        self.assertEqual([c["id"] for c in d["cards"]], ["ENG-C01"])
+        self.assertEqual(d["cards"][0]["freq_new"], 2)
+        self.assertEqual(d["bank"]["total"], 3)                   # 110 年也算（舊年份）
+        self.assertEqual(d["bank"]["new_system"], 2)
+        self.assertTrue(any("ENG-C02" in n for n in d["notes"]))
+
+    def test_card_coverage_and_filter(self):
+        d = scope.resolve({"subject": "英語", "codes": ["Ad-IV-1"], "years": "111-113"}, bank=self.bank)
+        cov = {c["id"]: c["coverage"] for c in d["cards"]}
+        self.assertEqual(cov, {"ENG-C02": "full", "ENG-C03": "partial"})
+        sc = scope.Scope(d)
+        self.assertEqual([x["id"] for x in sc.filter_questions(scope.load_bank(self.bank)["questions"])], ["112-02"])
+        self.assertTrue(sc.contains("Ad-IV-1") and sc.contains("6-IV-1") and not sc.contains("Ac-IV-4"))
+        self.assertEqual(sc.out_of_scope(["Ad-IV-1", "Ac-IV-4", "6-IV-1"]), ["Ac-IV-4"])
+        self.assertIn("1 個學習內容代碼", sc.summary())
+
+    def test_card_codes_from_questions(self):
+        b = self.make_bank("eng2", "英語", [q("114-01", 114, ["Ac-IV-4"], "ENG-C02"), q("114-02", 114, ["Ad-IV-1"], "ENG-C02")],
+                           [{"id": "ENG-C02", "kind": "choice", "skeleton": "時態", "codes": ["Ad-IV-1"]}])
+        d = scope.resolve({"subject": "英語", "codes": "Ac-IV-4"}, bank=b)
+        row = d["cards"][0]
+        self.assertEqual((row["id"], row["coverage"]), ("ENG-C02", "partial"))   # 卡片沒列，但範圍內的題目用過
+        self.assertEqual(row["in_scope_codes"], ["Ac-IV-4"])
+        self.assertEqual(row["from_questions"], ["Ac-IV-4"])
+        self.assertEqual(row["freq_new_in_scope"], 1)
+
+    def test_perf_only_questions(self):
+        b = self.make_bank("sci", "自然", [
+            q("112-01", 112, ["Ba-IV-1"], "SCI-C01", strand="理化"),
+            q("112-02", 112, [], "SCI-C09", content_none=True, perf=["po-IV-1"], strand="生物"),
+            q("112-03", 112, [], "SCI-C09", content_none=True, perf=["po-IV-1"], strand="理化")],
+            [{"id": "SCI-C09", "kind": "choice", "skeleton": "探究", "codes": [], "perf": ["po-IV-1"], "strands": ["理化", "生物"],
+              "content_none_ok": True}])
+        d = scope.resolve({"subject": "自然", "strands": "理化"}, bank=b)       # 只有篩選：探究題算在內
+        self.assertEqual(d["bank"]["total"], 2)
+        self.assertEqual([c["coverage"] for c in d["cards"]], ["perf_only"])
+        d = scope.resolve({"subject": "自然", "codes": "Ba-IV-*"}, bank=b)       # 點名代碼：探究題不算
+        self.assertEqual(d["bank"]["total"], 1)
+        d = scope.resolve({"subject": "自然", "codes": "Ba-IV-*", "perf_only": True}, bank=b)
+        self.assertEqual(d["bank"]["total"], 3)
+
+    def test_load_scope_forms_and_rebind_bank(self):
+        spec = self.root / "spec.json"
+        spec.write_text(json.dumps({"subject": "英語", "codes": "Ad-IV-1"}, ensure_ascii=False), "utf-8")
+        s1 = scope.load_scope(spec)
+        self.assertEqual(s1.cards, [])
+        s2 = scope.load_scope(spec, bank=self.bank)
+        self.assertEqual(s2.cards, ["ENG-C02", "ENG-C03"])
+        out = self.root / "SCOPE.json"
+        code, txt = run("resolve", spec, "--out", out)
+        self.assertEqual(code, 0, txt)
+        s3 = scope.load_scope(out, bank=self.bank)          # 沒用題庫解析過：配合題庫重新解析
+        self.assertEqual(s3.cards, ["ENG-C02", "ENG-C03"])
+        s4 = scope.load_scope(s3.brief())                   # 藍圖裡的範圍摘要讀得回來
+        self.assertEqual(s4.codes, {"Ad-IV-1"})
+        self.assertEqual(s4.cards, ["ENG-C02", "ENG-C03"])
+
+    def test_bank_query_scope(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = bank.main(["query", str(self.bank), "--scope", str(self._spec()), "--json"])
+        self.assertEqual(code, 0)
+        self.assertEqual([x["id"] for x in json.loads(out.getvalue())], ["112-02"])
+
+    def _spec(self):
+        p = self.root / "q-spec.json"
+        p.write_text(json.dumps({"subject": "英語", "codes": ["Ad-IV-1"]}, ensure_ascii=False), "utf-8")
+        return p
+
+
+class CliTest(_Base):
+    def test_resolve_show_check(self):
+        out = self.root / "SCOPE.json"
+        code, txt = run("resolve", "--subject", "數學", "--books", "B3", "--out", out)
+        self.assertEqual(code, 0, txt)
+        self.assertIn("A-8-2？", txt)
+        data = json.loads(out.read_text("utf-8"))
+        self.assertEqual(data["schema"], scope.SCOPE_SCHEMA)
+        code, txt = run("show", out, "--why")
+        self.assertIn("冊別 B3", txt)
+        self.assertIn("（排除）N-7-1", txt)
+        paper = self.root / "paper.json"
+        paper.write_text(json.dumps({"meta": {"scope": "八上"}, "sections": [{"questions": [
+            {"num": 1, "codes": ["A-8-1"], "perf": ["n-IV-1"]},
+            {"num": 2, "codes": ["N-7-1"]},
+            {"num": 3, "parts": [{"label": "(1)", "codes": ["S-9-1"]}]}]}]}, ensure_ascii=False), "utf-8")
+        code, txt = run("check", out, "--file", paper)
+        self.assertEqual(code, 1)
+        self.assertIn("N-7-1", txt)
+        self.assertIn("S-9-1", txt)
+        self.assertIn("out_of_scope=2", txt)
+        code, txt = run("check", out, "--codes", "A-8-1,A-8-2")
+        self.assertEqual(code, 0, txt)
+        code, txt = run("resolve", "--subject", "自然", "--books", "B3")
+        self.assertEqual(code, 1)
+        self.assertIn("ERROR", txt)
+
+    def test_defaults_derive(self):
+        b = self.make_bank("math", "數學", [
+            q("111-01", 111, ["N-7-1"], book="B1"), q("111-02", 111, ["N-7-1"], book="B1"), q("111-03", 111, ["N-7-1"], book="B1"),
+            q("112-01", 112, ["N-7-2"], book="B2"), q("112-02", 112, ["A-8-1"], book="B3"), q("112-03", 112, ["A-8-1"], book="B4"),
+            q("112-04", 112, ["S-9-1"], book="B4")])
+        code, txt = run("defaults", "--subject", "數學", "--derive", b)
+        self.assertEqual(code, 0, txt)
+        rows = json.loads(txt)["codes"]
+        self.assertEqual(rows["N-7-1"]["books"], ["B1"])
+        self.assertFalse(rows["N-7-1"]["uncertain"])
+        self.assertTrue(rows["N-7-2"]["uncertain"])                  # 只有 1 題
+        self.assertEqual(rows["A-8-1"]["books"], ["B3", "B4"])
+        self.assertEqual(rows["S-9-1"]["books"], ["B4", "B5", "B6"])  # 和年級不同：年級兩冊與題庫標記都列
+        self.assertEqual(rows["A-8-2"]["books"], ["B3", "B4"])        # 題庫沒有、前後代碼不確定：年級兩冊
+
+
+class BundledDefaultsTest(unittest.TestCase):
+    """內附的預設表（assets/scope-defaults.json）格式正確，代碼都在內附課綱裡。"""
+
+    def test_defaults_match_curriculum(self):
+        d = scope.load_defaults()
+        self.assertEqual(d.get("schema"), scope.DEFAULTS_SCHEMA)
+        math = scope.load_curriculum("數學")
+        self.assertEqual(set(d["數學"]["codes"]), set(math["content"]))
+        for row in d["數學"]["codes"].values():
+            self.assertTrue(row["books"] and all(b in ("B1", "B2", "B3", "B4", "B5", "B6") for b in row["books"]))
+        sci = scope.load_curriculum("自然")
+        self.assertTrue(set(d["自然"]["codes"]) <= set(sci["content"]))
+        for row in d["自然"]["codes"].values():
+            self.assertTrue(set(row["strands"]) <= {"生物", "理化", "地科", "跨科"})
+        soc = scope.load_curriculum("社會")
+        themes = {scope.social_theme(c)[0] for c in soc["content"]}
+        self.assertTrue(themes <= set(d["社會"]["themes"]), themes - set(d["社會"]["themes"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_SCOPE_PY_D19B36DA20
 
 test -f "{{SYNC_ROOT}}/skills/question-bank-builder/SKILL.md" && echo "question-bank-builder installed for Codex, Claude, and AntiGravity"
 ````

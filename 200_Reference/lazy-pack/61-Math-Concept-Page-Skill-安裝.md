@@ -4,7 +4,7 @@
 
 ## 這個 Item 解決什麼
 
-安裝 math-concept-page，把國中數學的觀念、單元或一題不會的題目，做成用瀏覽器就能打開的教學頁：一頁一個重點，左邊講觀念、右邊是可以拖滑桿、切換鏡頭的圖。也提供 SVG／PNG 幾何配圖（可插入 Word、PPT），以及查詢自己教材 repo（既有簡報、題庫、課綱代碼）的工具。Item 62 的 math-practice-kit 出題與做遊戲時，會呼叫這裡的幾何配圖與教材查詢工具。
+安裝 math-concept-page，把各科（國文、英語、數學、社會、自然；國小到高中）的觀念、單元或一題不會的題目，做成用瀏覽器就能打開的教學頁：一頁一個重點，左邊講觀念、右邊是圖、表或可以操作的東西（數學可拖滑桿、切換鏡頭）。有 Item 65 題庫技能的題型卡時，`card_deck.py` 直接把題型卡變成觀念頁（每張卡：這類題在問什麼、解題路線、最常錯、試一題），右欄用九個各科通用樣板。名稱沿用，2026-12-04 起各科可用，2026-12-05（0.4.0）加上題型卡產頁。也提供 SVG／PNG 幾何配圖（可插入 Word、PPT），以及查詢自己教材 repo（既有簡報、題庫、課綱代碼）的工具。Item 62 的 math-practice-kit 出題與做遊戲時，會呼叫這裡的幾何配圖與教材查詢工具。
 
 ## 必要相依
 
@@ -56,6 +56,7 @@ python-tools-python "$SK/scripts/check_in_browser.py" /tmp/mcp-check --out /tmp/
 - 單元教學頁：「把（年級、單元）做成可以拖滑桿的教學頁」。
 - 一題教學：「這題我不會，教我」，附上題目文字或照片。
 - 幾何配圖：「畫一個直角三角形，標 a、b、c，插進這份講義」。
+- 題型卡觀念頁：「把題型卡 SCI-C03、SCI-C05 做成觀念頁」（需要 Item 65 建好的題庫）。
 
 ## 授權與來源
 
@@ -135,7 +136,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/NOTICE.md" <<'AGENT_LAZYPACK_MATH_
 
 Both sources are Copyright (c) 2026 mathruffian-dot and licensed under the MIT License; the license text is included as `LICENSE`.
 
-- `mathruffian-dot/math-review-deck` — `assets/deck/engine.js`, `style.css`, `svg.js`, `index.template.html`, `scripts/new_deck.py`, `scripts/verify_deck.js` and `examples/ch-example.js` are taken from this repository. Local changes: the asset folder moved to `assets/deck/`; `new_deck.py` copies the two new components, refuses to overwrite an existing deck without `--force`, and can bundle MathJax with `--mathjax-local`; `index.template.html` loads the two new components; `verify_deck.js` sweeps `SV.plot` parameters and `SV.lens` lenses, sweeps sliders that have no id, resets the other sliders to their declared values while sweeping one, spreads up to 240 sample points over wide ranges, and checks that the component files are loaded; `new_deck.py` adds `--ch-start` and `--start-label`; `style.css` stops the formula box from collapsing when a worked example is opened; the `svg.js` header comment now states the coordinate convention correctly; `svg.js` sets the large-arc flag of a filled angle from the swept angle and adds `SV.angleAt` (three points, interior angle unless `reflex`); `engine.js` lets a shrunk visual column show its whole content (scaled from the top, no clipping); `style.css` stacks the two columns at their natural height between 641 and 1080 px wide and caps figure height there; `index.template.html` marks the slide as a polite live region; `verify_deck.js` warns when an `SV.angle` arc sweeps past 180° during a sweep and runs the optional `check` of each `SV.lens` lens over every combination of toggle states and slider values (capped, with a note), reads each slider's declared starting value on the first draw, and reports a deck whose `svg.js` copy lacks functions of the current `assets/deck/svg.js`; `svg.js` wraps sweeps past 360° and draws a full 360° fill, and `SV.angleAt` draws a straight angle on a fixed side whichever order the sides are given; `new_deck.py` escapes quotes and backslashes in chapter and section names and keeps colons inside section names; `verify_deck.js` warns when a chapter with six or more content slides has fewer than three interactive ones, and when a chapter or shared file is newer than `index.html` (the `?v=` string was probably not changed), when a deck copy of a shared file carries an older `deck-version` header than `assets/deck/` (every shared file now starts with that header), and when slide or figure text uses glyphs that Microsoft JhengHei lacks; `style.css` keeps a lane free for the floating tool dock between 641 and 1080 px and moves the visual zoom button to the left on phones; `geometry_renderer.py` counts a failed PNG conversion as a failed figure (exit code 1), accepts the format name in any case and removes a stale PNG before converting; `new_deck.py` splits chapters on `::` or `:#rrggbb:` so chapter titles may contain a colon, rejects section entries that do not start with a section code, keeps `*/` from closing the header comment and HTML-escapes the cover texts, and records file hashes in `.deck-stamp.json`, which `verify_deck.js` compares to spot edits made after the last `?v=` change; on phones `style.css` shrinks the tool dock and keeps a lane for it; `verify_deck.js` counts button-only slides as interactive and decodes HTML entities before the glyph check. Later local changes: `style.css` lays out phones like tablets (rows at content height, page scrolls), lets slider rows wrap, turns side-by-side cards into one column and makes tables fit the column, and `engine.js` lets class-based horizontal flex rows wrap on phones when the visual column overflows; `verify_deck.js` reports unbalanced braces in formulas, `$$` blocks, formula labels and `SV.fbox` rows, sweeps only slider values reachable from `min` in `step` increments, and warns when an `SV.plot` parameter value makes a curve disappear. The workflow text and references are rewritten for the shared Codex, Claude and AntiGravity setup.
+- `mathruffian-dot/math-review-deck` — `assets/deck/engine.js`, `style.css`, `svg.js`, `index.template.html`, `scripts/new_deck.py`, `scripts/verify_deck.js` and `examples/ch-example.js` are taken from this repository. Local changes: the asset folder moved to `assets/deck/`; `new_deck.py` copies the two new components, refuses to overwrite an existing deck without `--force`, and can bundle MathJax with `--mathjax-local`; `index.template.html` loads the two new components; `verify_deck.js` sweeps `SV.plot` parameters and `SV.lens` lenses, sweeps sliders that have no id, resets the other sliders to their declared values while sweeping one, spreads up to 240 sample points over wide ranges, and checks that the component files are loaded; `new_deck.py` adds `--ch-start` and `--start-label`; `style.css` stops the formula box from collapsing when a worked example is opened; the `svg.js` header comment now states the coordinate convention correctly; `svg.js` sets the large-arc flag of a filled angle from the swept angle and adds `SV.angleAt` (three points, interior angle unless `reflex`); `engine.js` lets a shrunk visual column show its whole content (scaled from the top, no clipping); `style.css` stacks the two columns at their natural height between 641 and 1080 px wide and caps figure height there; `index.template.html` marks the slide as a polite live region; `verify_deck.js` warns when an `SV.angle` arc sweeps past 180° during a sweep and runs the optional `check` of each `SV.lens` lens over every combination of toggle states and slider values (capped, with a note), reads each slider's declared starting value on the first draw, and reports a deck whose `svg.js` copy lacks functions of the current `assets/deck/svg.js`; `svg.js` wraps sweeps past 360° and draws a full 360° fill, and `SV.angleAt` draws a straight angle on a fixed side whichever order the sides are given; `new_deck.py` escapes quotes and backslashes in chapter and section names and keeps colons inside section names; `verify_deck.js` warns when a chapter with six or more content slides has fewer than three interactive ones, and when a chapter or shared file is newer than `index.html` (the `?v=` string was probably not changed), when a deck copy of a shared file carries an older `deck-version` header than `assets/deck/` (every shared file now starts with that header), and when slide or figure text uses glyphs that Microsoft JhengHei lacks; `style.css` keeps a lane free for the floating tool dock between 641 and 1080 px and moves the visual zoom button to the left on phones; `geometry_renderer.py` counts a failed PNG conversion as a failed figure (exit code 1), accepts the format name in any case and removes a stale PNG before converting; `new_deck.py` splits chapters on `::` or `:#rrggbb:` so chapter titles may contain a colon, rejects section entries that do not start with a section code, keeps `*/` from closing the header comment and HTML-escapes the cover texts, and records file hashes in `.deck-stamp.json`, which `verify_deck.js` compares to spot edits made after the last `?v=` change; on phones `style.css` shrinks the tool dock and keeps a lane for it; `verify_deck.js` counts button-only slides as interactive and decodes HTML entities before the glyph check. Later local changes: `style.css` lays out phones like tablets (rows at content height, page scrolls), lets slider rows wrap, turns side-by-side cards into one column and makes tables fit the column, and `engine.js` lets class-based horizontal flex rows wrap on phones when the visual column overflows; `verify_deck.js` reports unbalanced braces in formulas, `$$` blocks, formula labels and `SV.fbox` rows, sweeps only slider values reachable from `min` in `step` increments, and warns when an `SV.plot` parameter value makes a curve disappear; `verify_deck.js` switches through every state that the button templates report via `window.deckTplStates` (and counts those slides as interactive), and skips equals chains next to a full-width ratio colon (`6：15＝2：5`). The workflow text and references are rewritten for the shared Codex, Claude and AntiGravity setup.
 - `mathruffian-dot/teaching-exam-skills` — `scripts/geometry_renderer.py`, `insert_to_docx.py` and `insert_to_pptx.py` come from its `jh-math-geometry` skill. Local changes: PNG output now goes through the rewritten `scripts/svg_to_image.py`, which finds the Homebrew cairo library on macOS and falls back to rsvg-convert, Playwright Chromium or LibreOffice; `geometry_renderer.py` exits 0 on `-h`/`--help`, `angle_arc` can draw the reflex side, and quadrilaterals accept `vertices`, `angle_arcs` and `reflex_angles`.
 
 ## Adapted source with a different copyright holder (MIT)
@@ -150,7 +151,7 @@ Both sources are Copyright (c) 2026 mathruffian-dot and licensed under the MIT L
 
 ## New in this package
 
-`assets/deck/plot.js`, `assets/deck/lens.js`, `scripts/content_repo.py`, `scripts/check_in_browser.py`, `scripts/svg_to_image.py`, `scripts/bump_version.py`, and `tests/`. The thirteen templates numbered 8–20 in `assets/deck/templates.js` (number line, statistics charts, probability tree, outcome grid, two-column proof, compass-and-straightedge steps, solid nets, three views, bar model, fraction bars) and the eight figure types added to `scripts/geometry_renderer.py` (`number_line`, `bar_chart`, `histogram`, `pie_chart`, `box_plot`, `prob_tree`, `three_view`, `net`) are also new code, not adapted from any upstream. The files under `references/` are written in our own words: some rewrite upstream guidance (listed above), and `lesson-flow.md`, `one-problem.md`, `content-sources.md`, `elementary.md` and `geometry.md`'s gotchas are new.
+`assets/deck/plot.js`, `assets/deck/lens.js`, `scripts/content_repo.py`, `scripts/check_in_browser.py`, `scripts/svg_to_image.py`, `scripts/bump_version.py`, `scripts/card_deck.py`, and `tests/`. The thirteen templates numbered 8–20 in `assets/deck/templates.js` (number line, statistics charts, probability tree, outcome grid, two-column proof, compass-and-straightedge steps, solid nets, three views, bar model, fraction bars), the nine subject-neutral button templates numbered 21–29 (step flow, trap pairs, quiz card, compare table, timeline, cause chain, annotated passage, variable table, sentence blocks) and the eight figure types added to `scripts/geometry_renderer.py` (`number_line`, `bar_chart`, `histogram`, `pie_chart`, `box_plot`, `prob_tree`, `three_view`, `net`) are also new code, not adapted from any upstream. The files under `references/` are written in our own words: some rewrite upstream guidance (listed above), and `lesson-flow.md`, `one-problem.md`, `content-sources.md`, `elementary.md` and `geometry.md`'s gotchas are new.
 
 ## Referenced, not bundled
 
@@ -179,20 +180,20 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/SKILL.md" <<'AGENT_LAZYPACK_MATH_C
 name: math-concept-page
 description: "觸發：觀念教學頁（各科，數學可拖滑桿）、把單元做成互動網頁、不會的題目請你教、幾何或統計配圖、先備知識鏈。"
 metadata:
-  short-description: "各科觀念做成一頁一重點的離線教學網頁、一題教學；數學另有可拖滑桿的繪圖、幾何與統計配圖"
-  version: "0.3.1"
-  last-updated: "2026-12-04"
+  short-description: "各科觀念做成一頁一重點的離線教學網頁、題型卡直接產生觀念頁、一題教學；數學另有可拖滑桿的繪圖、幾何與統計配圖"
+  version: "0.4.1"
+  last-updated: "2026-12-05"
 ---
 
 # 觀念教學頁（math-concept-page）
 
 把一個觀念、單元或一題不會的題目，做成可以直接用瀏覽器打開的教學頁：一頁一個重點，左邊講觀念、右邊是圖、表或可以操作的東西。也負責數學共用的幾何與統計配圖、數學教材查詢工具。
 
-原本只做國中數學；2026-12-04 起各科都可用（Arry 決定：題庫蒐集與分類已由 `question-bank-builder` 負責各科）。名稱沿用。A 單元教學頁、B 一題教學各科可用，其他科的右欄寫法與素材查詢見 `references/other-subjects.md`；C 幾何配圖、`SV` 繪圖、滑桿與鏡頭、等號鏈驗算、`content_repo.py` 是數學專用。
+原本只做國中數學；2026-12-04 起各科都可用（Arry 決定：題庫蒐集與分類已由 `question-bank-builder` 負責各科）。名稱沿用。各科可用的部分：A 單元教學頁、B 一題教學、`scripts/card_deck.py`（`question-bank-builder` 的題型卡直接變成觀念頁：問什麼 → 解題路線 → 最常錯 → 試一題）與九個通用的按鈕樣板（解題路線、✗／✓ 對照、單選小測、對照表、時間軸、因果鏈、短文標記、實驗變因、英語句型）；其他科的右欄寫法、素材查詢與題型卡用法見 `references/other-subjects.md`。C 幾何配圖、`SV` 繪圖、滑桿與鏡頭、等號鏈驗算、`content_repo.py` 是數學專用。
 
 ## 什麼時候用
 
-- **A 單元教學頁**：「把 8 下 4-1 平行做成教學頁」「做二次函數的互動網頁」「把這一冊做成複習網站」。
+- **A 單元教學頁**：「把 8 下 4-1 平行做成教學頁」「做二次函數的互動網頁」「把這一冊做成複習網站」。各科題庫已有題型卡時（「把國文 CHI-C10、CHI-G01 做成觀念頁」），先用 `card_deck.py` 產生再加深。
 - **B 一題教學**：「這題我不會，教我」「把這題錯題做成看得懂的解題頁」（文字、截圖或照片都可以）。
 - **C 幾何配圖**：「畫一個直角三角形標 a、b、c」「講義要一張圓心角的圖」「考卷要一張盒狀圖、樹狀圖、三視圖或展開圖」，輸出 SVG／PNG，或插進 Word、PPT。
 
@@ -215,22 +216,23 @@ metadata:
 | :-- | :-- |
 | `scripts/content_repo.py` | 查使用者的教材 repo：既有複習簡報、題庫、觀念與常見錯誤、108 課綱代碼，`prereq` 回推先備知識鏈（標出哪些是推測）；`--extra` 併上國小代碼表（`references/content-sources.md`） |
 | `scripts/classroom_kit.py` | 選用的第二來源：`math-classroom-kit` 的逐節上課教材（八上 1-1、2-2、2-3、3-1、3-2，九上 1-4、2-1、2-2）：投影片文字、選項與正解、各小題、教學備註、選擇題、作業（含附圖與課綱敘述）、評分規準（投影片與規準檔）、暖身、魔王戰題庫、步驟格鬥；課本原題只列標題（`references/content-sources.md`〈第二來源〉） |
+| `scripts/card_deck.py` | 各科：讀題庫的題型卡（`題型卡/cards.json`），每張卡產生 3～4 頁（問什麼、解題路線、最常錯、試一題）＋每章總結；`--chapters-json` 指定章與卡、`--stats` 附新制題數與通過率；只用卡片自己寫的文字與統計數字，不放官方試題原文（`references/other-subjects.md`〈從題型卡產生觀念頁〉） |
 | `scripts/new_deck.py` | 產生教學頁骨架；`--ch-start 4` 指定章號、`--start-label 開始學習` 改封面按鈕、`--theme chalk` 黑板主題、`--mathjax-local` 讓數學式離線也能排版；目的地已有章節檔時拒絕覆寫 |
 | `scripts/bump_version.py` | 把 `index.html` 裡所有 `?v=` 一起換成新的版本字串（macOS 的 sed 不吃 GNU 寫法，不用 sed），並在 `.deck-stamp.json` 記下每個章節檔、共用檔的 SHA-256（`new_deck.py` 建立時也寫）；`verify_deck.js` 比雜湊判斷換版後有沒有再改，touch 檔案騙不過；`--dry-run` 只印不寫 |
-| `assets/deck/templates.js` | 二十個常用樣板：代數磚、直式除法、十字交乘、和的平方、平方差、根式切正方形、影子相似；數線、長條圖、直方圖、圓形圖、盒狀圖、機率樹狀圖、枚舉表、兩欄證明、尺規作圖、展開圖、三視圖、線段圖、國小分數條（`references/toolkit.md`〈常用樣板〉） |
-| `scripts/verify_deck.js` | 不開瀏覽器的全面檢查：欄位、`\( \)` 成對、每個滑桿每個值、`SV.plot` 每個參數值、`SV.lens` 每個鏡頭（有 `check` 就在開關 × 滑桿值的每種組合核對讀數）、資料夾裡的共用檔是不是落後技能版本（檔頭 `deck-version`）、`svg.js` 是不是缺函式的舊副本、微軟正黑體缺字（只提醒）、角弧翻成外側大弧、樣板、`animation` 影片、總結頁連結、老師備忘 `teacherNote`、版面與 `?v=`，並逐段驗算範例裡的等號鏈（`--show-chains` 列出明細） |
-| `scripts/check_in_browser.py` | 用無頭 Chromium 逐頁截圖（預設 1280×760 再加 1024×768），抓 console 錯誤、空白右欄、右欄只剩控制列（忘了先 `draw()`，空的 svg 骨架也算沒畫）、右欄有 HTML 卻看不到任何東西、右欄內容比欄位寬（要橫向滑）、控制列的標籤或滑桿超出右欄、右欄被裁切、工具列蓋住放大鈕或內容；某一頁逾時記成問題後接著測下一頁，單頁超過 `--page-timeout`（預設 120 秒，頁面腳本卡死）就印出結果並以 1 結束；最後一行 `BROWSER_CHECK pages_ok=…/… errors=… shots=…`；鏡頭頁每個鏡頭與每個開關翻轉各截一張；實測抽籤、倒數計時面板與老師備忘（`tools-*.png`、`-note.png`） |
+| `assets/deck/templates.js` | 二十個數學樣板：代數磚、直式除法、十字交乘、和的平方、平方差、根式切正方形、影子相似；數線、長條圖、直方圖、圓形圖、盒狀圖、機率樹狀圖、枚舉表、兩欄證明、尺規作圖、展開圖、三視圖、線段圖、國小分數條（`references/toolkit.md`〈常用樣板〉）。九個各科通用的按鈕樣板：`stepFlow`、`trapPairs`、`quizCard`、`compareTable`、`timeline`、`causeChain`、`annotatePassage`、`variableTable`、`sentenceBlocks`（`toolkit.md`〈各科通用的按鈕樣板〉） |
+| `scripts/verify_deck.js` | 不開瀏覽器的全面檢查：欄位、`\( \)` 成對、每個滑桿每個值、`SV.plot` 每個參數值、`SV.lens` 每個鏡頭（有 `check` 就在開關 × 滑桿值的每種組合核對讀數）、資料夾裡的共用檔是不是落後技能版本（檔頭 `deck-version`）、`svg.js` 是不是缺函式的舊副本、微軟正黑體缺字（只提醒）、角弧翻成外側大弧、樣板、`animation` 影片、總結頁連結、老師備忘 `teacherNote`、版面與 `?v=`，並逐段驗算範例裡的等號鏈（`--show-chains` 列出明細）；按鈕樣板的每一種畫面（下一步、點選項、揭曉、切分頁）都切過去一次，這些頁也算互動頁 |
+| `scripts/check_in_browser.py` | 用無頭 Chromium 逐頁截圖（預設 1280×760 再加 1024×768），抓 console 錯誤、空白右欄、右欄只剩控制列（忘了先 `draw()`，空的 svg 骨架也算沒畫）、右欄有 HTML 卻看不到任何東西、右欄內容比欄位寬（要橫向滑）、控制列的標籤或滑桿超出右欄、右欄被裁切、工具列蓋住放大鈕或內容；某一頁逾時記成問題後接著測下一頁，單頁超過 `--page-timeout`（預設 120 秒，頁面腳本卡死）就印出結果並以 1 結束；最後一行 `BROWSER_CHECK pages_ok=…/… errors=… shots=…`；鏡頭頁每個鏡頭與每個開關翻轉各截一張；實測抽籤、倒數計時面板與老師備忘（`tools-*.png`、`-note.png`）；按鈕樣板實際點一次：單選小測點錯的再點對的、確認回饋看得到（`-quiz-wrong.png`、`-quiz.png`），其他按到最後一步或全部揭曉（`-tpl<k>.png`） |
 | `scripts/geometry_renderer.py` 等 | 幾何配圖，加上數線、統計圖、機率樹狀圖、三視圖、展開圖八種靜態圖；轉 PNG、插入 Word／PPT（`references/geometry.md`） |
 | `assets/deck/` | 引擎、樣式、`SV` 繪圖工具，以及新增的 `plot.js`（給算式就畫圖、參數變滑桿）、`lens.js`（一張圖多個重點鏡頭） |
 
-Python 一律用三個 Agent 共用的 `python-tools-python`（shell 沒載入時先 `source ~/.config/agent-tools/python-tools.env`）。`content_repo.py`、`new_deck.py`、`bump_version.py` 用一般 `python3` 也可以。
+Python 一律用三個 Agent 共用的 `python-tools-python`（shell 沒載入時先 `source ~/.config/agent-tools/python-tools.env`）。`content_repo.py`、`new_deck.py`、`card_deck.py`、`bump_version.py` 用一般 `python3` 也可以。
 
 ## 流程（A、B 模式）
 
 0. **讀使用者給的教材**：給的是 PDF、掃描檔或照片時，先用 `doc-to-md` 轉成 Markdown 再讀，不要直接用讀檔工具硬讀中文 PDF；轉不出來或有亂碼就照實說哪幾頁讀不到，不猜內容。
 1. **釘死範圍**（其他科照 `references/other-subjects.md` 查課綱與素材，下面的 `content_repo.py`、`classroom_kit.py` 只給數學）：章節名稱照教材原文；每節要教的重點細到一頁一個；寫下「這次不教什麼」。課綱代碼與敘述用 `content_repo.py curriculum --code …` 查，不憑記憶；要放「先複習」頁時用 `prereq --code …` 看先備鏈，標「推測」的先對課本目錄。
 2. **先找既有內容**：`content_repo.py slides --book <冊> --keyword <單元>` 看使用者的複習簡報有沒有現成的頁；有就以它為起點改寫、補互動，不要從零重寫。再用 `concepts`、`notes` 找這個單元的常見錯誤，用 `questions` 找例題與類題；題目不夠時照 `content-sources.md`〈題型或題目不足時〉的順序找。單元在第二來源涵蓋的那幾節時，也用 `classroom_kit.py lesson <小節>` 看逐節上課的排頁、操作活動與教師備註當參考。
-3. **開骨架**：`python3 scripts/new_deck.py --out <資料夾> --title … --chapters "章名::4-1 平行,4-2 平行四邊形"`（要離線再加 `--mathjax-local`）。
+3. **開骨架**：`python3 scripts/new_deck.py --out <資料夾> --title … --chapters "章名::4-1 平行,4-2 平行四邊形"`（要離線再加 `--mathjax-local`）。題庫有題型卡時改用 `python3 scripts/card_deck.py --bank <題庫> --cards <卡號> --out <資料夾> --stats`，骨架與每張卡的 3～4 頁一次產生，再照第 4 步加深（`references/other-subjects.md`〈從題型卡產生觀念頁〉）。使用者指定範圍時，先用 `question-bank-builder` 的 `scope.py resolve` 做 `SCOPE.json`，改給 `--scope <檔> [--top N]`：沒給 `--cards` 就用範圍內的題型卡（規格見 `../question-bank-builder/references/scope.md`）。
 4. **寫章節檔**：格式照 `references/page-spec.md`；圖形工具見 `references/toolkit.md`；每頁挑互動時看 `references/interaction-patterns.md`。第一次教的新觀念照 `references/lesson-flow.md` 的十階段排頁並在每頁標 `phase`，考前複習用其中五段；B 模式照 `references/one-problem.md` 排 3～6 頁。有 `code-animation-video` 做的解說影片時，用投影片的 `animation` 欄位嵌入（預設看完解答才解鎖）。要給上課老師的提醒寫進選填的 `teacherNote`（按 N 才顯示，不是保密）；工具列內建抽籤與倒數計時（`page-spec.md`〈老師備忘與課堂工具〉）。
 5. **驗算內容**：每個範例、每個圖上的數字都要自己算過；可計算的用 Python 或第二種方法再驗一次。圖上的讀數（角度、交點）一律從實際畫出來的線的座標算，`SV.lens` 有「保持平行」這類破壞條件開關時，給鏡頭寫 `check`（`references/toolkit.md`）。
 6. **檢查**：`node scripts/verify_deck.js <資料夾>` 必須全綠；再跑 `check_in_browser.py` 截圖，並**親自打開截圖看**每一頁（字有沒有擠、圖有沒有被裁、讀數是否正確）。
@@ -240,7 +242,7 @@ C 模式直接照 `references/geometry.md`：寫規格 → 產生 → 打開 PNG
 
 ## 瀏覽器實測的三個 Agent 做法
 
-- 共用步驟：`python-tools-python scripts/check_in_browser.py <資料夾> --out <截圖資料夾>`（預設跑 1280×760 與 1024×768 兩個尺寸），再逐張看截圖，包括 `page-NN@1024x768.png`、上下排時捲到右欄的 `-visual.png`，以及鏡頭頁的 `-lens-<鏡頭>.png` 與開關翻轉的 `-flip.png`、課堂工具的 `tools-draw`／`tools-timer`／`tools-timeup` 與備忘的 `-note.png`；手機寬度另跑 `--mobile`。要測互動就在腳本之外，用瀏覽器實際拖一次滑桿、點一次鏡頭；有破壞條件開關的鏡頭頁，關掉開關再看一次讀數是不是從圖上量出來的。
+- 共用步驟：`python-tools-python scripts/check_in_browser.py <資料夾> --out <截圖資料夾>`（預設跑 1280×760 與 1024×768 兩個尺寸），再逐張看截圖，包括 `page-NN@1024x768.png`、上下排時捲到右欄的 `-visual.png`，以及鏡頭頁的 `-lens-<鏡頭>.png` 與開關翻轉的 `-flip.png`、按鈕樣板點過之後的 `-quiz.png`、`-tpl<k>.png`、課堂工具的 `tools-draw`／`tools-timer`／`tools-timeup` 與備忘的 `-note.png`；手機寬度另跑 `--mobile`。要測互動就在腳本之外，用瀏覽器實際拖一次滑桿、點一次鏡頭；有破壞條件開關的鏡頭頁，關掉開關再看一次讀數是不是從圖上量出來的。
 - Codex adapter：用上面的腳本；需要手動操作時用 `playwright` CLI 或 Codex 的瀏覽器能力開 `http://127.0.0.1:<埠>/`。
 - Claude adapter：上面的腳本；桌面版可以再用內建瀏覽器（Browser pane）開本機伺服器的網址實際操作。
 - AntiGravity adapter：上面的腳本；或用 AntiGravity 的瀏覽器工具開同一個本機網址。
@@ -296,16 +298,16 @@ C 模式直接照 `references/geometry.md`：寫規格 → 產生 → 打開 PNG
 
 ## 授權與來源
 
-引擎、樣式、繪圖工具、骨架與驗證腳本改寫自 MIT 授權的 `math-review-deck`，幾何配圖腳本來自 MIT 授權的 `teaching-exam-skills`；`templates.js` 依 MIT 改寫自 `math-classroom-kit`，排頁流程、影片欄位與等號鏈驗算的想法也來自它；總結頁與黑板主題只取 `math-cockpit` 的想法；`plot.js`、`lens.js`、`content_repo.py`、`check_in_browser.py`、`svg_to_image.py` 為本 skill 新寫。詳見 `NOTICE.md`、`LICENSE` 與 `LICENSE-math-classroom-kit`。
+引擎、樣式、繪圖工具、骨架與驗證腳本改寫自 MIT 授權的 `math-review-deck`，幾何配圖腳本來自 MIT 授權的 `teaching-exam-skills`；`templates.js` 前七個樣板依 MIT 改寫自 `math-classroom-kit`，排頁流程、影片欄位與等號鏈驗算的想法也來自它；總結頁與黑板主題只取 `math-cockpit` 的想法；`plot.js`、`lens.js`、`content_repo.py`、`check_in_browser.py`、`svg_to_image.py`、`card_deck.py` 與 `templates.js` 其餘的樣板（含九個各科通用樣板）為本 skill 新寫。詳見 `NOTICE.md`、`LICENSE` 與 `LICENSE-math-classroom-kit`。
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_SKILL_MD_0E95F5A366
 
 # math-concept-page/agents/openai.yaml
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/agents/openai.yaml")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/agents/openai.yaml" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
-  display_name: "國中數學觀念教學頁"
-  short_description: "國中數學觀念做成可操作的離線教學網頁；一題教學；幾何與統計配圖"
-  default_prompt: "用 $math-concept-page 把國中數學（年級、單元或一題題目）做成一頁一重點、可以拖滑桿的教學頁。"
+  display_name: "觀念教學頁（各科）"
+  short_description: "各科觀念做成一頁一重點的離線教學網頁；題型卡直接產生觀念頁；一題教學；數學可拖滑桿與幾何統計配圖"
+  default_prompt: "用 $math-concept-page 把一個單元、一張題型卡或一題不會的題目（科目、年級）做成一頁一重點的教學頁。"
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_AGENTS_OPENAI_YAML_DEB9755D27
 
 # math-concept-page/assets/deck/engine.js
@@ -1729,7 +1731,7 @@ AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_PLOT_JS_ABF94A14EA
 # math-concept-page/assets/deck/style.css
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/style.css")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/style.css" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_STYLE_CSS_290054A099'
-/* deck-version: 20261201（math-concept-page 共用檔版本；改了這個檔就換成當天日期，verify_deck.js 用它找出落後的副本） */
+/* deck-version: 20261205（math-concept-page 共用檔版本；改了這個檔就換成當天日期，verify_deck.js 用它找出落後的副本） */
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
 
 :root {
@@ -2303,6 +2305,10 @@ svg .dim { fill: var(--muted); }
   .visual-host mjx-container { max-width: 100%; }
   .slide { padding: 20px; gap: 18px; }
   .nav-btn { padding: 10px 14px; font-size: 14px; }
+  /* 手機頁首：標題單行、放不下加省略號，「目錄」按鈕不被擠成直排 */
+  .topbar { gap: 10px; padding: 0 12px; }
+  .home-btn { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; padding: 0; }
+  .top-actions, .top-actions .ghost-btn { flex: none; white-space: nowrap; }
 }
 
 /* ===================== math-concept-page 新增 ===================== */
@@ -2658,8 +2664,8 @@ AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_SVG_JS_A30F30CD60
 # math-concept-page/assets/deck/templates.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/templates.js")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/templates.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_TEMPLATES_JS_33BE72D047'
-/* deck-version: 20261201（math-concept-page 共用檔版本；改了這個檔就換成當天日期，verify_deck.js 用它找出落後的副本） */
-/* templates.js — 常用數學視覺化樣板（math-concept-page 新增）
+/* deck-version: 20261204（math-concept-page 共用檔版本；改了這個檔就換成當天日期，verify_deck.js 用它找出落後的副本） */
+/* templates.js — 常用視覺化樣板：數學 20 個＋各科通用 9 個（math-concept-page 新增）
  *
  * 每個樣板都是 SV 上的一個函式，寫法和 SV.plot 一樣：visual: (h) => SV.algebraTiles(h, { … })
  *   SV.algebraTiles   代數磚：拼出長方形，長和寬就是兩個因式（因式分解、乘法）
@@ -2676,6 +2682,13 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/templates.js" <<'AGENT
  *   SV.proofTable     兩欄證明（敘述＋理由，逐步揭示）；SV.compassSteps  尺規作圖逐步（保留作圖痕跡）
  *   SV.solidNet       立體展開圖（摺起來／攤開，圓柱、圓錐看展開圖怎麼變）；SV.threeView  積木的三視圖
  *   SV.barModel       應用題線段圖；SV.fractionBar  國小分數條與分數面積模型
+ * 以下 9 個是各科通用（國文、英語、社會、自然；數學也能用）的 HTML 樣板，2026-12-04 新增（檔案最後）：
+ *   SV.stepFlow       解題路線逐步揭示（按「下一步」）；SV.trapPairs  ✗／✓ 對照卡（可附待加強學生選答率）
+ *   SV.quizCard       單選小測（點選項立刻看回饋；剛好一個正解、每個錯誤選項都要有回饋）
+ *   SV.compareTable   對照表（短欄不換行，可遮住一欄按鈕揭曉）；SV.timeline  時間軸（點事件、切換時期）
+ *   SV.causeChain     因果鏈（可標出「方向弄反」）；SV.annotatePassage  短文逐步標記
+ *   SV.variableTable  實驗變因三色表（可點一下分類）；SV.sentenceBlocks  英語句型色塊（切換句型或時態）
+ *   這 9 個用按鈕而不是滑桿：向 window.deckTplStates 報告每一種畫面，verify_deck.js 逐一切過去檢查。
  * 滑桿都有 id，verify_deck.js 會把每個滑桿從最小拖到最大；參數不合理（例如十字交乘的
  * 左欄乘起來不是 a）時直接丟出錯誤，讓驗證器在交付前擋下來。
  *
@@ -4453,6 +4466,596 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/assets/deck/templates.js" <<'AGENT
     draw();
     return { draw, state: st };
   };
+  /* =========================================================
+     以下 21～29 是各科通用的樣板（國文、英語、社會、自然；數學也能用），2026-12-04 新增，
+     不是改寫自 math-classroom-kit：解題路線、✗／✓ 對照、單選小測、對照表、時間軸、因果鏈、
+     短文逐步標記、實驗變因、英語句型色塊。
+     - 都是 HTML（不是 SVG）：內文 18px，手機寬度自動換行，不寫死總寬；最上面一列右側留 88px 給「放大」鈕。
+     - 按鈕互動：每次都重畫整塊（innerHTML），事件綁在外框上（只用 h.querySelector）；改變高度後送出
+       input 事件，讓引擎重新縮放。會跟著互動長出來的內容（回饋、下一步、揭曉）先佔好位置，版面不跳。
+     - 每個互動樣板向 window.deckTplStates(h, 名稱, 畫面數, 切換函式) 報告有幾種畫面；
+       verify_deck.js 會逐一切過去，任何一種畫面出錯都會擋下來（瀏覽器裡沒有這個函式，不影響）。
+     - 參數不合理時直接丟錯誤（例如單選題不是剛好一個正解、錯誤選項沒有回饋）。
+     ========================================================= */
+  const NT = { fs: 18, ink: '#172033', muted: '#5b6678', line: '#dce3ee', soft: '#f6f8fc',
+    ok: '#047857', okBg: '#ecfdf5', okLine: '#6ee7b7', bad: '#be123c', badBg: '#fff1f2', badLine: '#fda4af', warn: '#b45309' };
+  const NT_PAL = ['#2563eb', '#7c3aed', '#059669', '#d97706', '#e11d48', '#0891b2'];
+  const LET = 'ABCDEFGH';
+  const need = (cond, msg) => { if (!cond) throw new Error(msg); };
+  const sv = (v) => (v === undefined || v === null ? '' : String(v));
+  const plainLen = (s) => sv(s).replace(/<[^>]*>/g, '').replace(/\\\(|\\\)/g, '').replace(/&[a-z#0-9]+;/gi, 'x').length;
+  const escT = (s) => sv(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  // 送出 input 事件：引擎聽到就重新量高縮放（拖滑桿也是這樣觸發的）；驗證器的沙盒沒有 Event，略過
+  const refit = (h) => { try { if (typeof Event === 'function' && h.dispatchEvent) h.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { /* 略過 */ } };
+  function typesetThen(el, h) {
+    if (!/\\\(/.test(sv(el.innerHTML))) return;
+    const MJx = root.MathJax;
+    if (MJx && MJx.typesetPromise) MJx.typesetPromise([el]).then(() => refit(h)).catch(() => {});
+  }
+  const tplStates = (h, name, n, go) => { if (typeof root.deckTplStates === 'function') root.deckTplStates(h, name, n, go); };
+  const btnCss = (on, dis) => `font-size:16px;padding:6px 14px;${on ? 'background:var(--ct);color:#fff;' : ''}${dis ? 'opacity:.38;cursor:default;' : ''}`;
+  const ibtn = (act, label, o = {}) =>
+    `<button type="button" class="ibtn" data-act="${act}"${o.i !== undefined ? ` data-i="${o.i}"` : ''}${o.dis ? ' disabled' : ''}${o.on ? ' aria-pressed="true"' : ''} style="${btnCss(o.on, o.dis)}">${label}</button>`;
+  // 外框：最上面一列是標題（沒有標題也留一條空白給放大鈕），內容區 .ntp-body 每次重畫
+  function ntShell(h, name, title) {
+    h.innerHTML = `<div class="ntp ntp-${name}" data-tpl="${name}" style="width:100%;font-size:${NT.fs}px;line-height:1.6;color:${NT.ink};text-align:left">` +
+      `<div class="ntp-head" style="min-height:24px;padding-right:88px;font-weight:900;color:var(--ct-text,var(--ct));margin-bottom:6px">${title || ''}</div>` +
+      `<div class="ntp-body"></div></div>`;
+    return h.querySelector('.ntp-body');
+  }
+  // 事件代理：點到有 data-act 的按鈕才處理；重畫後把焦點放回同一顆按鈕（鍵盤操作不會跳走）
+  function ntBind(body, h, act, render) {
+    body.onclick = (e) => {
+      const b = e && e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+      if (!b || b.disabled) return;
+      const a = b.getAttribute('data-act'), i = b.getAttribute('data-i');
+      act(a, i === null ? null : +i);
+      render();
+      const sel = `[data-act="${a}"]` + (i === null ? '' : `[data-i="${i}"]`);
+      const f = body.querySelector && body.querySelector(sel);
+      if (f && !f.disabled && typeof f.focus === 'function') f.focus();
+    };
+  }
+  // 同一格疊放好幾種內容（只顯示一種），格子高度取最高的那種：切換時版面不跳
+  const stack = (parts, on, extra = '') => `<div style="display:grid;${extra}">` + parts.map((p, k) =>
+    `<div ${k === on ? 'class="ntp-on" ' : ''}data-layer="${k}" style="grid-area:1/1;min-width:0;visibility:${k === on ? 'visible' : 'hidden'}">${p}</div>`).join('') + '</div>';
+  const stepCtrl = (k, N) => `<div class="ictrl" style="justify-content:center">` + ibtn('reset', '↺ 從頭', { dis: k === 0 }) +
+    ibtn('prev', '‹ 上一步', { dis: k === 0 }) + `<span class="ival" style="min-width:3.2em">${k} / ${N}</span>` + ibtn('next', '下一步 ›', { dis: k >= N }) + '</div>';
+  const pctOk = (p) => p === undefined || p === null || p === '' || (typeof p === 'number' && p >= 0 && p <= 100) ||
+    (typeof p === 'string' && /^\d+(\.\d+)?(\s*[～~-]\s*\d+(\.\d+)?)?$/.test(p.trim()));
+
+  /* =========================================================
+     21. 解題路線逐步揭示：按「下一步」一條一條出現，最後可以放結論
+     opt: { steps: ['先…', { t: '再…', d: '小字補充' }], conclusion: '…', title: '…', start: 1 }
+     還沒出現的步驟先佔好位置（只看得到編號與「？」），版面不跳；走到最後一步時呼叫 window.deckAnswered()。
+     ========================================================= */
+  SVr.stepFlow = function (h, opt = {}) {
+    const steps = (opt.steps || []).map((s, i) => {
+      const o = typeof s === 'string' ? { t: s } : (s || {});
+      need(sv(o.t).trim(), `stepFlow：第 ${i + 1} 步沒有文字（steps 要寫成字串或 { t: '…', d: '…' }）`);
+      return o;
+    });
+    need(steps.length >= 1 && steps.length <= 8, `stepFlow：steps 要 1～8 步（收到 ${steps.length} 步）`);
+    const N = steps.length, start = opt.start ?? 1;
+    need(Number.isInteger(start) && start >= 0 && start <= N, `stepFlow：start 要是 0～${N} 的整數（收到 ${start}）`);
+    const st = { k: start };
+    let told = false;
+    const body = ntShell(h, 'stepFlow', opt.title);
+    function render() {
+      const rows = steps.map((s, i) => {
+        const on = i < st.k, cur = i === st.k - 1;
+        const box = on ? `border:1.5px solid ${cur ? 'var(--ct)' : NT.line};background:${cur ? 'rgba(234,88,12,0.07)' : '#fff'}` : `border:1.5px dashed ${NT.line};background:${NT.soft}`;
+        return `<li style="position:relative;display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:7px 12px;${box}">` +
+          `<span style="flex:none;width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;margin-top:1px;` +
+          `${on ? 'background:var(--ct);color:#fff' : `background:#fff;color:${NT.muted};border:1.5px solid ${NT.line}`}">${i + 1}</span>` +
+          `<span style="display:block;flex:1;min-width:0;visibility:${on ? 'visible' : 'hidden'}">${s.t}` +
+          (s.d ? `<span style="display:block;font-size:16px;color:${NT.muted}">${s.d}</span>` : '') + '</span>' +
+          (on ? '' : `<span style="position:absolute;left:54px;top:8px;color:${NT.muted};font-weight:800">？</span>`) + '</li>';
+      }).join('');
+      const done = st.k >= N;
+      const concl = opt.conclusion ? stack(['', `<div style="border-radius:12px;padding:8px 12px;background:${NT.okBg};border:1.5px solid ${NT.okLine}"><b style="color:${NT.ok}">✓ 結論</b>　${opt.conclusion}</div>`], done ? 1 : 0, 'margin-top:8px') : '';
+      body.innerHTML = `<ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px">${rows}</ol>${concl}` + stepCtrl(st.k, N);
+      if (done && !told) { told = true; callAnswered(); }
+      typesetThen(body, h);
+      refit(h);
+    }
+    ntBind(body, h, (a) => { if (a === 'next') st.k = Math.min(N, st.k + 1); else if (a === 'prev') st.k = Math.max(0, st.k - 1); else if (a === 'reset') st.k = 0; }, render);
+    render();
+    tplStates(h, 'stepFlow', N + 1, (k) => { st.k = k; render(); });
+    return { render, state: st };
+  };
+
+  /* =========================================================
+     22. ✗／✓ 對照卡：錯誤想法、為什麼錯、正確想法（可附「待加強學生約 N% 選這類」與出處）
+     opt: { items: [{ wrong: '…', why: '…', right: '…', pct: 33 或 '28～32', src: '113-17', label: '誘答 1' }],
+            fix: '整頁共用的 ✓ 正確做法', fixLabel: '正確做法', reveal: true（先只看 ✗，點卡片才出現為什麼錯與 ✓）, title }
+     每張卡至少要有 wrong；reveal 時每張卡還要有 why、right 或 src（不然點了也沒東西）。
+     ========================================================= */
+  SVr.trapPairs = function (h, opt = {}) {
+    const items = (opt.items || []).map((it, i) => {
+      need(it && sv(it.wrong).trim(), `trapPairs：第 ${i + 1} 張卡沒有 wrong（錯誤想法）`);
+      need(pctOk(it.pct), `trapPairs：第 ${i + 1} 張卡的 pct「${it.pct}」要是 0～100 的數字或「28～32」這種範圍`);
+      if (opt.reveal) need(sv(it.why).trim() || sv(it.right).trim() || sv(it.src).trim(), `trapPairs：reveal 模式下第 ${i + 1} 張卡要有 why、right 或 src，點開才有東西看`);
+      return it;
+    });
+    need(items.length >= 1 && items.length <= 5, `trapPairs：items 要 1～5 張卡（收到 ${items.length} 張）；太多就拆成兩頁`);
+    const reveal = !!opt.reveal, N = items.length;
+    const st = { open: items.map(() => !reveal) };
+    const body = ntShell(h, 'trapPairs', opt.title);
+    function render() {
+      const cards = items.map((it, i) => {
+        const on = st.open[i];
+        const pct = it.pct !== undefined && it.pct !== null && it.pct !== '' ? `<span style="font-size:15px;font-weight:800;color:#9f1239;background:${NT.badBg};border:1px solid ${NT.badLine};border-radius:999px;padding:0 9px;display:inline-block;max-width:100%">待加強學生約 ${sv(it.pct).trim()}% 選這類</span>` : '';
+        const more = (it.why ? `<span style="display:block;margin-top:3px"><b style="color:${NT.warn}">為什麼錯</b>　${it.why}</span>` : '') +
+          (it.right ? `<span style="display:block;margin-top:3px;color:${NT.ok}"><b>✓ 正確想法</b>　${it.right}</span>` : '') +
+          (it.src ? `<span style="display:block;margin-top:2px;font-size:15px;color:${NT.muted}">出處：${it.src}</span>` : '');
+        const inner = `<span style="display:block"><b style="color:${NT.bad}">✗ ${it.label || '錯誤想法'}</b>　${it.wrong}${pct ? ' ' + pct : ''}</span>` +
+          (more ? `<span style="display:block;position:relative"><span style="display:block;visibility:${on ? 'visible' : 'hidden'}">${more}</span>` +
+            (on ? '' : `<span style="position:absolute;left:0;top:4px;color:${NT.muted};font-weight:800">點這張卡，看為什麼錯 ›</span>`) + '</span>' : '');
+        const css = `display:block;width:100%;text-align:left;font:inherit;color:inherit;line-height:1.55;border:1.5px solid ${NT.badLine};border-left:6px solid ${NT.bad};border-radius:12px;background:#fff;padding:7px 12px`;
+        return reveal ? `<button type="button" data-act="open" data-i="${i}" aria-expanded="${on}" style="${css};cursor:pointer">${inner}</button>` : `<div style="${css}">${inner}</div>`;
+      }).join('');
+      const fix = opt.fix ? `<div style="margin-top:8px;border-radius:12px;padding:7px 12px;background:${NT.okBg};border:1.5px solid ${NT.okLine}"><b style="color:${NT.ok}">✓ ${opt.fixLabel || '正確做法'}</b>　${opt.fix}</div>` : '';
+      const all = st.open.every(Boolean);
+      const ctrl = reveal ? `<div class="ictrl" style="justify-content:center">${ibtn('all', '全部打開', { dis: all })}${ibtn('none', '全部蓋上', { dis: !st.open.some(Boolean) })}</div>` : '';
+      body.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px">${cards}</div>${fix}${ctrl}`;
+      typesetThen(body, h);
+      refit(h);
+    }
+    if (reveal) ntBind(body, h, (a, i) => {
+      if (a === 'open') st.open[i] = !st.open[i];
+      else if (a === 'all') st.open = items.map(() => true);
+      else if (a === 'none') st.open = items.map(() => false);
+    }, render);
+    render();
+    if (reveal) tplStates(h, 'trapPairs', N + 2, (k) => { st.open = items.map((_, i) => (k === N + 1 ? true : i === k - 1)); render(); });
+    return { render, state: st };
+  };
+
+  /* =========================================================
+     23. 單選小測：點選項立刻看到那個選項的回饋（答對：正解說明；答錯：它對應的錯誤想法）
+     opt: { q: '題目（可省略，題目放左欄範例框時就不用）', options: ['…', '…', '…', '…'], answer: 'C'（或 0 起算的索引）,
+            feedback: ['(A) 的回饋', '(B) 的回饋', '', '(D) 的回饋'], explain: '正解說明（也可以寫在 feedback 正解那一格）', title }
+       或 options: [{ t: '…', ok: true, fb: '…' }, …]（用 ok 標正解，不給 answer）
+       或 questions: [{ label: '第 1 格', q, options, answer, feedback, explain }, …]（題組：上方分頁切換，2～6 題）
+     規則：剛好一個正解、選項不重複、每個錯誤選項都有回饋、正解有說明，否則丟錯誤。答對時呼叫 window.deckAnswered()。
+     ========================================================= */
+  function quizNorm(q, where) {
+    const opts = q.options || [];
+    need(Array.isArray(opts) && opts.length >= 2 && opts.length <= 5, `${where}：options 要 2～5 個選項`);
+    let texts, okIdx, fbs;
+    if (opts.every((o) => o && typeof o === 'object')) {
+      need(q.answer === undefined, `${where}：選項寫成物件時用 ok: true 標正解，不要再給 answer`);
+      texts = opts.map((o) => sv(o.t !== undefined ? o.t : o.text));
+      const oks = opts.map((o, i) => (o.ok || o.correct ? i : -1)).filter((i) => i >= 0);
+      need(oks.length === 1, `${where}：要剛好一個正解（ok: true），現在有 ${oks.length} 個`);
+      okIdx = oks[0];
+      fbs = opts.map((o) => sv(o.fb !== undefined ? o.fb : o.feedback));
+    } else {
+      need(opts.every((o) => typeof o === 'string' || typeof o === 'number'), `${where}：options 要全部是字串，或全部是 { t, ok, fb }`);
+      texts = opts.map(sv);
+      need(q.answer !== undefined && q.answer !== null && !Array.isArray(q.answer), `${where}：要用 answer 指定唯一的正解（例如 'B'）；單選題只能有一個正解`);
+      okIdx = typeof q.answer === 'number' ? q.answer : LET.indexOf(sv(q.answer).trim().replace(/[()（）]/g, '').toUpperCase());
+      need(Number.isInteger(okIdx) && okIdx >= 0 && okIdx < texts.length && sv(q.answer).trim().length <= 3, `${where}：answer「${q.answer}」對不到任何一個選項`);
+      const fb = q.feedback || [];
+      need(Array.isArray(fb) && fb.length === texts.length, `${where}：feedback 要和 options 一樣多（每個選項一則回饋；正解那則可以留空、改寫 explain）`);
+      fbs = fb.map(sv);
+    }
+    texts.forEach((t, i) => need(t.trim(), `${where}：第 ${i + 1} 個選項是空的`));
+    need(new Set(texts.map((t) => t.trim())).size === texts.length, `${where}：有兩個選項一模一樣`);
+    fbs.forEach((f, i) => { if (i !== okIdx) need(f.trim(), `${where}：錯誤選項 (${LET[i]}) 沒有回饋；每個錯誤選項都要說它錯在哪裡（對應哪一種錯誤想法）`); });
+    const explain = sv(q.explain).trim() || fbs[okIdx].trim();
+    need(explain, `${where}：正解 (${LET[okIdx]}) 沒有說明；寫在 feedback 的那一格或 explain`);
+    return { q: sv(q.q), label: sv(q.label), texts, okIdx, fbs, explain };
+  }
+  SVr.quizCard = function (h, opt = {}) {
+    const multi = Array.isArray(opt.questions);
+    if (multi) need(opt.questions.length >= 1 && opt.questions.length <= 6, `quizCard：questions 要 1～6 題（收到 ${opt.questions.length} 題）`);
+    const qs = multi ? opt.questions.map((q, i) => quizNorm(q || {}, `quizCard 第 ${i + 1} 題`)) : [quizNorm(opt, 'quizCard')];
+    const st = { qi: 0, pick: qs.map(() => -1) };
+    let told = false;
+    const body = ntShell(h, 'quizCard', opt.title);
+    function render() {
+      const Q = qs[st.qi], p = st.pick[st.qi];
+      const solved = p === Q.okIdx;
+      const tabs = qs.length > 1 ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">` + qs.map((q, i) => {
+        const mark = st.pick[i] === q.okIdx ? ' ✓' : '';
+        return ibtn('tab', (q.label || `第 ${i + 1} 題`) + mark, { i, on: i === st.qi });
+      }).join('') + '</div>' : '';
+      const qline = Q.q ? `<div style="font-weight:800;margin-bottom:8px">${Q.q}</div>` : '';
+      const opts = Q.texts.map((t, i) => {
+        const chosen = p === i, ok = i === Q.okIdx;
+        let bd = NT.line, bg = '#fff', mark = '', col = NT.ink;
+        if (chosen && ok) { bd = NT.ok; bg = NT.okBg; mark = `<b style="color:${NT.ok};margin-left:auto;padding-left:8px">✓</b>`; }
+        else if (chosen) { bd = NT.bad; bg = NT.badBg; mark = `<b style="color:${NT.bad};margin-left:auto;padding-left:8px">✗</b>`; }
+        else if (solved) col = NT.muted;
+        return `<button type="button" data-act="pick" data-i="${i}" data-ok="${ok ? 1 : 0}" aria-pressed="${chosen}" style="display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;font:inherit;line-height:1.5;color:${col};` +
+          `background:${bg};border:1.8px solid ${bd};border-radius:12px;padding:6px 12px;cursor:pointer">` +
+          `<span style="flex:none;width:28px;height:28px;border-radius:50%;border:1.6px solid ${chosen ? bd : NT.muted};display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;margin-top:1px">${LET[i]}</span>` +
+          `<span style="flex:1;min-width:0">${t}</span>${mark}</button>`;
+      }).join('');
+      const fbBox = (inner, kind) => `<div data-fb="${kind}" style="border-radius:12px;padding:8px 12px;${kind === 'ok' ? `background:${NT.okBg};border:1.5px solid ${NT.okLine}` : kind === 'bad' ? `background:${NT.badBg};border:1.5px solid ${NT.badLine}` : `background:${NT.soft};border:1.5px dashed ${NT.line};color:${NT.muted}`}">${inner}</div>`;
+      const layers = [fbBox('先自己想一想，再點一個選項；選錯了會告訴你它錯在哪裡。', 'idle')].concat(Q.texts.map((_, i) => (i === Q.okIdx
+        ? fbBox(`<b style="color:${NT.ok}">✓ (${LET[i]}) 答對了</b>　${Q.explain}`, 'ok')
+        : fbBox(`<b style="color:${NT.bad}">✗ (${LET[i]}) 不對</b>　${Q.fbs[i]}<span style="display:block;font-size:15px;color:${NT.muted};margin-top:2px">再選一次看看。</span>`, 'bad'))));
+      body.innerHTML = tabs + qline + `<div style="display:flex;flex-direction:column;gap:7px">${opts}</div>` + stack(layers, p + 1, 'margin-top:9px');
+      if (solved && !told) { told = true; callAnswered(); }
+      typesetThen(body, h);
+      refit(h);
+    }
+    ntBind(body, h, (a, i) => { if (a === 'pick') st.pick[st.qi] = i; else if (a === 'tab') st.qi = i; }, render);
+    render();
+    const map = [];
+    qs.forEach((q, qi) => { for (let k = -1; k < q.texts.length; k++) map.push([qi, k]); });
+    tplStates(h, 'quizCard', map.length, (k) => { st.qi = map[k][0]; st.pick[st.qi] = map[k][1]; render(); });
+    return { render, state: st, answer: qs.map((q) => LET[q.okIdx]) };
+  };
+
+  /* =========================================================
+     24. 對照表：短欄位不換行（自動判斷：整欄每格 6 字以內，或用 nowrap 指定），可以遮住一欄、按鈕揭曉
+     opt: { head: ['', '本體', '喻詞', '喻體'], rows: [['例一', '…', '…', '…'], …], hide: 3（或 [2, 3]）,
+            nowrap: [0], rowHead: true（第一欄當列標題、上色）, note: '表下一行說明', title }
+     遮住的格子先佔好位置；點一格揭曉那一格，或按「全部揭曉」。建議 5 列、4 欄以內（上限 8 列、5 欄）。
+     ========================================================= */
+  SVr.compareTable = function (h, opt = {}) {
+    const head = opt.head ? opt.head.map(sv) : null;
+    const rows = (opt.rows || []).map((r) => (Array.isArray(r) ? r.map(sv) : null));
+    need(rows.length >= 1 && rows.length <= 8, `compareTable：rows 要 1～8 列（收到 ${rows.length} 列；建議 5 列以內，太多就拆成兩頁）`);
+    rows.forEach((r, i) => need(r, `compareTable：第 ${i + 1} 列要是陣列`));
+    const nc = head ? head.length : rows[0].length;
+    need(nc >= 2 && nc <= 5, `compareTable：要 2～5 欄（收到 ${nc} 欄；建議 4 欄以內）`);
+    rows.forEach((r, i) => need(r.length === nc, `compareTable：第 ${i + 1} 列有 ${r.length} 格，和${head ? '表頭' : '第 1 列'}的 ${nc} 格不一樣`));
+    const hide = opt.hide === undefined || opt.hide === null ? [] : [].concat(opt.hide);
+    hide.forEach((c) => need(Number.isInteger(c) && c >= 0 && c < nc, `compareTable：hide 的欄號 ${c} 不存在（0 起算，共 ${nc} 欄）`));
+    const cols = [...Array(nc).keys()];
+    const nowrap = opt.nowrap ? [].concat(opt.nowrap) : cols.filter((c) => rows.every((r) => plainLen(r[c]) <= 6) && (!head || plainLen(head[c]) <= 6));
+    const width = (c) => Math.max(...rows.map((r) => plainLen(r[c])), head ? plainLen(head[c]) : 0) + 1.4;
+    const rowHead = opt.rowHead !== false;
+    const st = { shown: new Set(), all: hide.length === 0 };
+    const cellKey = (r, c) => r * nc + c;
+    const body = ntShell(h, 'compareTable', opt.title);
+    const td = 'padding:6px 10px;border-top:1px solid ' + NT.line + ';vertical-align:top';
+    function render() {
+      const wcss = (c) => (nowrap.includes(c) ? `white-space:nowrap;width:${width(c).toFixed(1)}em;` : '');
+      const th = head ? '<thead><tr>' + head.map((x, c) => `<th style="padding:6px 10px;text-align:left;background:${NT.soft};font-weight:900;${wcss(c)}">${x}</th>`).join('') + '</tr></thead>' : '';
+      const tb = rows.map((r, ri) => '<tr>' + r.map((x, c) => {
+        const first = !head && ri === 0 ? wcss(c) : (nowrap.includes(c) ? 'white-space:nowrap;' : '');
+        const lead = rowHead && c === 0 ? 'font-weight:900;color:var(--ct-text,var(--ct));' : '';
+        if (!hide.includes(c) || st.all || st.shown.has(cellKey(ri, c))) return `<td style="${td};${first}${lead}">${x}</td>`;
+        return `<td style="${td};${first}${lead}position:relative"><span style="visibility:hidden">${x}</span>` +
+          `<button type="button" data-act="cell" data-i="${cellKey(ri, c)}" aria-label="揭曉這一格" style="position:absolute;inset:4px 6px;font:inherit;font-weight:900;color:var(--ct);background:#fff;border:1.6px dashed var(--ct);border-radius:9px;cursor:pointer">？</button></td>`;
+      }).join('') + '</tr>').join('');
+      const table = `<table style="border-collapse:separate;border-spacing:0;width:100%;font-size:${NT.fs}px;line-height:1.5;background:#fff;border:1.5px solid ${NT.line};border-radius:12px;overflow:hidden">${th}<tbody>${tb}</tbody></table>`;
+      const note = opt.note ? `<div style="margin-top:6px;font-size:16px;color:${NT.muted}">${opt.note}</div>` : '';
+      const all = st.all || rows.every((_, ri) => hide.every((c) => st.shown.has(cellKey(ri, c))));
+      const ctrl = hide.length ? `<div class="ictrl" style="justify-content:center">${ibtn('all', '全部揭曉', { dis: all })}${ibtn('none', '全部遮住', { dis: !st.all && st.shown.size === 0 })}</div>` : '';
+      body.innerHTML = table + note + ctrl;
+      typesetThen(body, h);
+      refit(h);
+    }
+    if (hide.length) ntBind(body, h, (a, i) => {
+      if (a === 'cell') st.shown.add(i);
+      else if (a === 'all') st.all = true;
+      else if (a === 'none') { st.all = false; st.shown.clear(); }
+    }, render);
+    render();
+    if (hide.length) {
+      const cells = [];
+      rows.forEach((_, ri) => hide.forEach((c) => cells.push(cellKey(ri, c))));
+      tplStates(h, 'compareTable', cells.length + 2, (k) => {
+        st.all = k === cells.length + 1; st.shown.clear();
+        if (k >= 1 && k <= cells.length) st.shown.add(cells[k - 1]);
+        render();
+      });
+    }
+    return { render, state: st };
+  };
+
+  /* =========================================================
+     25. 時間軸：點事件看說明，或切換時期（同時期的事件亮起來）
+     opt: { events: [{ t: 1895, label: '馬關條約', d: '說明…', era: '日治' }, …],
+            eras: [{ name: '清領', from: 1683, to: 1895, d: '說明…', color }, …], title }
+     events 2～10 個，照時間先後排；有 eras 時每個事件都要剛好落在一個時期（寫 era 指定，或用數字 t 落在 from～to）。
+     ========================================================= */
+  SVr.timeline = function (h, opt = {}) {
+    const events = (opt.events || []).map((e, i) => {
+      need(e && sv(e.t).trim() && sv(e.label).trim(), `timeline：第 ${i + 1} 個事件要有 t（時間）與 label（名稱）`);
+      return e;
+    });
+    need(events.length >= 2 && events.length <= 10, `timeline：events 要 2～10 個（收到 ${events.length} 個）`);
+    const nums = events.map((e) => (typeof e.t === 'number' ? e.t : null));
+    nums.forEach((v, i) => { if (i && v !== null && nums[i - 1] !== null) need(v >= nums[i - 1], `timeline：第 ${i + 1} 個事件（${v}）比前一個（${nums[i - 1]}）早；events 要照時間先後排`); });
+    const eras = (opt.eras || []).map((r, i) => {
+      need(r && sv(r.name).trim(), `timeline：第 ${i + 1} 個時期沒有 name`);
+      return Object.assign({ color: NT_PAL[i % NT_PAL.length] }, r);
+    });
+    need(eras.length <= 6, 'timeline：eras 最多 6 個時期');
+    need(new Set(eras.map((r) => r.name)).size === eras.length, 'timeline：時期名稱重複');
+    const eraOf = events.map((e, i) => {
+      if (!eras.length) return -1;
+      let hit;
+      if (e.era !== undefined) hit = eras.map((r, k) => (r.name === e.era ? k : -1)).filter((k) => k >= 0);
+      else hit = eras.map((r, k) => (typeof e.t === 'number' && typeof r.from === 'number' && typeof r.to === 'number' && e.t >= r.from && e.t <= r.to ? k : -1)).filter((k) => k >= 0);
+      need(hit.length === 1, `timeline：事件「${e.label}」${hit.length ? '同時落在好幾個時期' : '不在任何一個時期裡'}（寫 era: '時期名稱' 指定，或檢查 from～to）`);
+      return hit[0];
+    });
+    const st = { ev: -1, era: -1 };
+    const body = ntShell(h, 'timeline', opt.title);
+    const colorOf = (i) => (eraOf[i] >= 0 ? eras[eraOf[i]].color : 'var(--ct)');
+    function render() {
+      const tabs = eras.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">` + ibtn('era', '全部', { i: -1, on: st.era === -1 }) +
+        eras.map((r, k) => ibtn('era', r.name, { i: k, on: st.era === k })).join('') + '</div>' : '';
+      const chips = events.map((e, i) => {
+        const dim = st.era >= 0 && eraOf[i] !== st.era, cur = st.ev === i, c = colorOf(i);
+        return `<button type="button" data-act="ev" data-i="${i}" aria-pressed="${cur}" style="flex:1 1 104px;min-width:96px;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;color:inherit;text-align:center;` +
+          `background:${cur ? '#fff7ed' : 'transparent'};border:none;border-top:4px solid ${c};border-radius:0 0 12px 12px;padding:4px 6px 6px;cursor:pointer;opacity:${dim ? 0.3 : 1};position:relative">` +
+          `<span style="position:absolute;top:-11px;left:50%;margin-left:-9px;width:18px;height:18px;border-radius:50%;background:${cur ? c : '#fff'};border:3px solid ${c}"></span>` +
+          `<b style="margin-top:8px;color:${c}">${e.t}</b><span style="line-height:1.4">${e.label}</span></button>`;
+      }).join('');
+      const detail = (inner) => `<div style="border-radius:12px;padding:8px 12px;background:#fff;border:1.5px solid ${NT.line}">${inner}</div>`;
+      const layers = [detail(`<span style="color:${NT.muted}">點一個事件看說明${eras.length ? '；上面的按鈕切換時期' : ''}。</span>`)]
+        .concat(events.map((e) => detail(`<b>${e.t}｜${e.label}</b>　${e.d || ''}`)))
+        .concat(eras.map((r) => detail(`<b style="color:${r.color}">${r.name}${r.from !== undefined ? `（${r.from}～${r.to}）` : ''}</b>　${r.d || ''}`)));
+      const on = st.ev >= 0 ? 1 + st.ev : st.era >= 0 ? 1 + events.length + st.era : 0;
+      body.innerHTML = tabs + `<div style="display:flex;flex-wrap:wrap;gap:16px 0;padding-top:12px">${chips}</div>` + stack(layers, on, 'margin-top:10px');
+      typesetThen(body, h);
+      refit(h);
+    }
+    ntBind(body, h, (a, i) => { if (a === 'ev') { st.ev = st.ev === i ? -1 : i; } else if (a === 'era') { st.era = i; st.ev = -1; } }, render);
+    render();
+    tplStates(h, 'timeline', 1 + events.length + eras.length, (k) => {
+      st.ev = k >= 1 && k <= events.length ? k - 1 : -1;
+      st.era = k > events.length ? k - 1 - events.length : -1;
+      render();
+    });
+    return { render, state: st };
+  };
+
+  /* =========================================================
+     26. 因果鏈：方塊加箭頭（A → B → C），可以逐步出現，也可以標出常見的「方向弄反」
+     opt: { nodes: ['原因', { t: '中間', d: '小字' }, '結果'], dir: 'auto'|'row'|'col',
+            reveal: true（按「下一步」一個一個出現）,
+            trap: { at: 0（第 1 與第 2 個方塊之間的箭頭）, text: '常見錯誤：以為…', fix: '正確：…', label: '看常見錯誤' }, title }
+     nodes 2～6 個。dir 預設 auto：方塊 3 個以內而且每個 12 字以內才橫排，手機一律直排。
+     ========================================================= */
+  let ccUid = 0;
+  SVr.causeChain = function (h, opt = {}) {
+    const nodes = (opt.nodes || []).map((n, i) => {
+      const o = typeof n === 'string' ? { t: n } : (n || {});
+      need(sv(o.t).trim(), `causeChain：第 ${i + 1} 個方塊沒有文字`);
+      return o;
+    });
+    need(nodes.length >= 2 && nodes.length <= 6, `causeChain：nodes 要 2～6 個（收到 ${nodes.length} 個）`);
+    const N = nodes.length, trap = opt.trap || null;
+    if (trap) {
+      need(Number.isInteger(trap.at) && trap.at >= 0 && trap.at < N - 1, `causeChain：trap.at 要是 0～${N - 2}（第幾個箭頭，0 起算）`);
+      need(sv(trap.text).trim(), 'causeChain：trap 要有 text（常見錯誤是什麼）');
+    }
+    const dir = opt.dir && opt.dir !== 'auto' ? opt.dir : (N <= 3 && nodes.every((n) => plainLen(n.t) <= 12) ? 'row' : 'col');
+    need(dir === 'row' || dir === 'col', `causeChain：dir 只能是 auto、row、col（收到 ${opt.dir}）`);
+    const reveal = !!opt.reveal;
+    const st = { k: reveal ? 1 : N, flip: false };
+    const cls = 'ntp-cc' + (++ccUid);
+    const body = ntShell(h, 'causeChain', opt.title);
+    function render() {
+      let g = '';
+      nodes.forEach((n, i) => {
+        const on = i < st.k;
+        g += `<div style="${dir === 'row' ? 'flex-grow:1;flex-basis:0' : 'flex:none'};min-width:0;border:2px ${on ? 'solid' : 'dashed'} ${on ? 'var(--ct)' : NT.line};border-radius:12px;padding:7px 10px;background:${on ? '#fff' : NT.soft};text-align:center;position:relative">` +
+          `<span style="display:block;visibility:${on ? 'visible' : 'hidden'}"><b>${n.t}</b>${n.d ? `<span style="display:block;font-size:16px;color:${NT.muted}">${n.d}</span>` : ''}</span>` +
+          (on ? '' : `<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:${NT.muted};font-weight:800">？</span>`) + '</div>';
+        if (i < N - 1) {
+          const bad = trap && st.flip && st.k >= N && trap.at === i, show = i + 1 < st.k;
+          const glyph = dir === 'row' ? (bad ? '←' : '→') : (bad ? '↑' : '↓');
+          g += `<div class="ntp-arr" style="flex:none;align-self:center;font-size:28px;font-weight:900;line-height:1;color:${bad ? NT.bad : 'var(--ct)'};visibility:${show ? 'visible' : 'hidden'}">${glyph}${bad ? '<span style="font-size:16px">✗</span>' : ''}</div>`;
+        }
+      });
+      const css = `<style>.${cls}{display:flex;flex-direction:${dir === 'row' ? 'row' : 'column'};gap:6px;align-items:stretch}` +
+        `@media (max-width:640px){.${cls}{flex-direction:column !important;flex-wrap:nowrap !important}.${cls} > div{flex-basis:auto !important}.${cls} .ntp-arr{transform:${dir === 'row' ? 'rotate(90deg)' : 'none'}}}</style>`;
+      // 方塊還沒全部出現時不顯示「✓ 方向」（會先講出下一個方塊），位置先留著
+      const all = st.k >= N;
+      const trapBox = trap ? stack(['',
+        `<div style="border-radius:12px;padding:7px 12px;background:${NT.okBg};border:1.5px solid ${NT.okLine}"><b style="color:${NT.ok}">✓ 方向</b>　${trap.fix || `${nodes[trap.at].t} → ${nodes[trap.at + 1].t}`}</div>`,
+        `<div style="border-radius:12px;padding:7px 12px;background:${NT.badBg};border:1.5px solid ${NT.badLine}"><b style="color:${NT.bad}">✗ 常見錯誤：方向弄反</b>　${trap.text}</div>`], !all ? 0 : st.flip ? 2 : 1, 'margin-top:10px') : '';
+      const ctrl = (reveal || trap) ? `<div class="ictrl" style="justify-content:center">` +
+        (reveal ? ibtn('reset', '↺ 從頭', { dis: st.k <= 1 }) + ibtn('prev', '‹ 上一步', { dis: st.k <= 1 }) + `<span class="ival" style="min-width:3.2em">${st.k} / ${N}</span>` + ibtn('next', '下一步 ›', { dis: st.k >= N }) : '') +
+        (trap ? ibtn('flip', st.flip ? '回到正確方向' : (trap.label || '看常見錯誤'), { on: st.flip, dis: !all }) : '') + '</div>' : '';
+      body.innerHTML = css + `<div class="${cls}">${g}</div>` + trapBox + ctrl;
+      typesetThen(body, h);
+      refit(h);
+    }
+    if (reveal || trap) ntBind(body, h, (a) => {
+      if (a === 'next') st.k = Math.min(N, st.k + 1); else if (a === 'prev') st.k = Math.max(1, st.k - 1); else if (a === 'reset') st.k = 1;
+      else if (a === 'flip') st.flip = !st.flip;
+    }, render);
+    render();
+    if (reveal || trap) {
+      const ks = reveal ? N : 1, fs = trap ? 2 : 1;
+      tplStates(h, 'causeChain', ks * fs, (k) => { st.k = reveal ? 1 + (k % ks) : N; st.flip = Math.floor(k / ks) === 1; render(); });
+    }
+    return { render, state: st };
+  };
+
+  /* =========================================================
+     27. 短文逐步標記：按「下一步」依序把指定片段上色，並在下方出現註記
+     opt: { text: '一段純文字（不要放 HTML，600 字以內）', marks: [{ find: '要標的片段', note: '註記（可用 HTML）', color, label }],
+            start: 1, title }
+     每個 find 都要在短文裡找得到；依序往後找，和前面的標記重疊就找下一個出現的位置，找不到就丟錯誤。
+     ========================================================= */
+  SVr.annotatePassage = function (h, opt = {}) {
+    const text = sv(opt.text);
+    need(text.trim(), 'annotatePassage：要給 text（短文）');
+    need(text.length <= 600, `annotatePassage：短文有 ${text.length} 字，超過 600 字；只節錄需要的段落`);
+    need(!/<[a-z!/]/i.test(text), 'annotatePassage：text 要是純文字（不要放 HTML 標籤），強調用 marks');
+    const raw = opt.marks || [];
+    need(raw.length >= 1 && raw.length <= 8, `annotatePassage：marks 要 1～8 個（收到 ${raw.length} 個）`);
+    const used = [];
+    const marks = raw.map((m, i) => {
+      need(m && sv(m.find), `annotatePassage：第 ${i + 1} 個標記沒有 find（要標的片段）`);
+      need(sv(m.note).trim(), `annotatePassage：第 ${i + 1} 個標記「${m.find}」沒有 note（註記）`);
+      let at = text.indexOf(m.find);
+      while (at >= 0 && used.some(([a, b]) => at < b && at + m.find.length > a)) at = text.indexOf(m.find, at + 1);
+      need(at >= 0, `annotatePassage：短文裡找不到「${m.find}」${text.includes(m.find) ? '（每次出現都和前面的標記重疊）' : ''}`);
+      used.push([at, at + m.find.length]);
+      return { at, end: at + m.find.length, note: m.note, label: m.label, color: m.color || NT_PAL[i % NT_PAL.length] };
+    });
+    const M = marks.length, start = opt.start ?? 1;
+    need(Number.isInteger(start) && start >= 0 && start <= M, `annotatePassage：start 要是 0～${M} 的整數`);
+    const st = { k: start };
+    const order = marks.map((m, j) => j).sort((a, b) => marks[a].at - marks[b].at);
+    const body = ntShell(h, 'annotatePassage', opt.title);
+    function render() {
+      let out = '', pos = 0;
+      order.forEach((j) => {
+        const m = marks[j], on = j < st.k, cur = j === st.k - 1;
+        out += escT(text.slice(pos, m.at));
+        const seg = escT(text.slice(m.at, m.end));
+        out += on ? `<mark style="background:${m.color}22;color:inherit;border-bottom:3px solid ${m.color};border-radius:4px;padding:0 2px;${cur ? `box-shadow:0 0 0 2px ${m.color}55;` : ''}">${seg}<sup style="font-size:13px;font-weight:900;color:${m.color};margin-left:1px">${j + 1}</sup></mark>` : seg;
+        pos = m.end;
+      });
+      out += escT(text.slice(pos));
+      const notes = marks.map((m, j) => `<li style="display:flex;gap:8px;align-items:flex-start;visibility:${j < st.k ? 'visible' : 'hidden'}">` +
+        `<span style="flex:none;width:26px;height:26px;border-radius:50%;background:${m.color};color:#fff;font-size:15px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;margin-top:2px">${j + 1}</span>` +
+        `<span style="flex:1;min-width:0">${m.label ? `<b style="color:${m.color}">${m.label}</b>　` : ''}${m.note}</span></li>`).join('');
+      body.innerHTML = `<div style="line-height:1.9;background:#fff;border:1.5px solid ${NT.line};border-radius:12px;padding:8px 14px;white-space:pre-wrap">${out}</div>` +
+        `<ol style="list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px">${notes}</ol>` + stepCtrl(st.k, M);
+      typesetThen(body, h);
+      refit(h);
+    }
+    ntBind(body, h, (a) => { if (a === 'next') st.k = Math.min(M, st.k + 1); else if (a === 'prev') st.k = Math.max(0, st.k - 1); else if (a === 'reset') st.k = 0; }, render);
+    render();
+    tplStates(h, 'annotatePassage', M + 1, (k) => { st.k = k; render(); });
+    return { render, state: st };
+  };
+
+  /* =========================================================
+     28. 實驗變因表：操縱（橘）、應變（藍）、控制（綠）三色
+     opt: { items: [{ t: '水溫', kind: 'm' }, { t: '溶解的糖量', kind: 'r' }, { t: '水量', kind: 'c' }],
+            classify: true（學生點一下就換類別，按「對答案」看對錯）, scenario: '實驗情境一句話', title }
+     kind 可以寫 m／r／c，或「操縱」「應變」「控制」；至少要有一個操縱變因與一個應變變因，2～8 項。
+     ========================================================= */
+  const VKIND = {
+    m: { name: '操縱變因', tip: '刻意改變的', color: '#c2410c', bg: '#fff7ed' },
+    r: { name: '應變變因', tip: '跟著變、要測量的', color: '#1d4ed8', bg: '#eff6ff' },
+    c: { name: '控制變因', tip: '保持相同的', color: '#047857', bg: '#ecfdf5' },
+  };
+  const VK_ALIAS = { m: 'm', r: 'r', c: 'c', '操縱': 'm', '應變': 'r', '控制': 'c', '操縱變因': 'm', '應變變因': 'r', '控制變因': 'c' };
+  SVr.variableTable = function (h, opt = {}) {
+    const items = (opt.items || []).map((it, i) => {
+      need(it && sv(it.t).trim(), `variableTable：第 ${i + 1} 項沒有 t（變因名稱）`);
+      const k = VK_ALIAS[sv(it.kind).trim()];
+      need(k, `variableTable：「${it.t}」的 kind「${it.kind}」看不懂（m／r／c，或操縱、應變、控制）`);
+      return { t: it.t, k, d: it.d };
+    });
+    need(items.length >= 2 && items.length <= 8, `variableTable：items 要 2～8 項（收到 ${items.length} 項）`);
+    need(items.some((x) => x.k === 'm') && items.some((x) => x.k === 'r'), 'variableTable：至少要有一個操縱變因（m）與一個應變變因（r）');
+    const classify = !!opt.classify, ORD = [null, 'm', 'r', 'c'];
+    const st = { guess: items.map(() => null), checked: false };
+    const body = ntShell(h, 'variableTable', opt.title);
+    const scen = opt.scenario ? `<div style="margin-bottom:8px">${opt.scenario}</div>` : '';
+    function render() {
+      if (!classify) {
+        const colsH = ['m', 'r', 'c'].map((k) => {
+          const K = VKIND[k], list = items.filter((x) => x.k === k);
+          return `<div style="flex:1 1 150px;min-width:0;border:2px solid ${K.color};border-radius:12px;background:${K.bg};padding:6px 10px">` +
+            `<b style="color:${K.color}">${K.name}</b><span style="display:block;font-size:15px;color:${NT.muted}">${K.tip}</span>` +
+            (list.length ? list.map((x) => `<span style="display:block;margin-top:4px;background:#fff;border-radius:8px;padding:2px 8px">${x.t}${x.d ? `<span style="display:block;font-size:15px;color:${NT.muted}">${x.d}</span>` : ''}</span>`).join('') : `<span style="display:block;margin-top:4px;color:${NT.muted}">（這個實驗沒有列）</span>`) + '</div>';
+        }).join('');
+        body.innerHTML = scen + `<div style="display:flex;flex-wrap:wrap;gap:8px">${colsH}</div>`;
+        typesetThen(body, h); refit(h);
+        return;
+      }
+      const legend = `<div style="display:flex;flex-wrap:wrap;gap:6px 12px;margin-bottom:8px;font-size:16px">` +
+        ['m', 'r', 'c'].map((k) => `<span><b style="color:${VKIND[k].color}">■ ${VKIND[k].name}</b>：${VKIND[k].tip}</span>`).join('') + '</div>';
+      const chips = items.map((x, i) => {
+        const g = st.guess[i], K = g ? VKIND[g] : null, right = g === x.k;
+        const mark = st.checked ? (right ? `<b style="color:${NT.ok}">✓</b>` : `<b style="color:${NT.bad}">✗</b>`) : '';
+        return `<button type="button" data-act="cycle" data-i="${i}" style="flex:1 1 140px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;color:inherit;line-height:1.4;` +
+          `background:${K ? K.bg : '#fff'};border:2px ${K ? 'solid' : 'dashed'} ${K ? K.color : NT.line};border-radius:12px;padding:6px 8px;cursor:pointer">` +
+          `<span>${x.t}</span><span style="font-size:15px;font-weight:900;color:${K ? K.color : NT.muted}">${K ? K.name : '點一下分類'} ${mark}</span></button>`;
+      }).join('');
+      const nRight = items.filter((x, i) => st.guess[i] === x.k).length, nDone = st.guess.filter(Boolean).length;
+      const msg = st.checked ? (nRight === items.length ? `<b style="color:${NT.ok}">全對 ✓</b>　操縱變因只能有一個，其他會影響結果的都要保持相同。`
+        : `對了 ${nRight} / ${items.length}：✗ 的再點一下換類別，再按「對答案」。`) : `已分類 ${nDone} / ${items.length}；每點一下換一種：操縱 → 應變 → 控制。`;
+      body.innerHTML = scen + legend + `<div style="display:flex;flex-wrap:wrap;gap:8px">${chips}</div>` +
+        `<div style="margin-top:8px;min-height:2.6em">${msg}</div>` +
+        `<div class="ictrl" style="justify-content:center">${ibtn('check', '對答案', { dis: nDone < items.length })}${ibtn('answer', '看答案')}${ibtn('reset', '↺ 重來', { dis: nDone === 0 })}</div>`;
+      if (st.checked && nRight === items.length) callAnswered();
+      typesetThen(body, h);
+      refit(h);
+    }
+    if (classify) ntBind(body, h, (a, i) => {
+      if (a === 'cycle') { st.guess[i] = ORD[(ORD.indexOf(st.guess[i]) + 1) % ORD.length]; st.checked = false; }
+      else if (a === 'check') st.checked = true;
+      else if (a === 'answer') { st.guess = items.map((x) => x.k); st.checked = true; }
+      else if (a === 'reset') { st.guess = items.map(() => null); st.checked = false; }
+    }, render);
+    render();
+    if (classify) {
+      tplStates(h, 'variableTable', 3 + items.length, (k) => {
+        if (k === 0) { st.guess = items.map(() => null); st.checked = false; }
+        else if (k === 1) { st.guess = items.map((x) => x.k); st.checked = true; }
+        else if (k === 2) { st.guess = items.map(() => 'm'); st.checked = true; }
+        else { st.guess = items.map(() => null); st.guess[k - 3] = 'c'; st.checked = false; }
+        render();
+      });
+    }
+    return { render, state: st };
+  };
+
+  /* =========================================================
+     29. 英語句型色塊：主詞、動詞、受詞…各一個顏色，可以切換肯定／否定／疑問或不同時態
+     opt: { forms: [{ name: '肯定句', blocks: [{ t: 'She', role: 's' }, { t: 'plays', role: 'v' }, { t: 'tennis', role: 'o' }], note: '…', zh: '中文意思' }, …], title }
+     role：s 主詞、v 動詞、aux 助動詞、neg 否定、o 受詞、c 補語、adv 時間地點、q 疑問詞、conj 連接詞、x 其他、p 標點。
+     第 2 種以後的句型，和第 1 種不一樣的色塊加黃框，學生一眼看出「哪裡變了」。forms 1～6 種，每種至少 2 塊。
+     ========================================================= */
+  const ROLES = {
+    s: ['主詞', '#1d4ed8', '#dbeafe'], v: ['動詞', '#b91c1c', '#fee2e2'], aux: ['助動詞', '#a21caf', '#fae8ff'], neg: ['否定', '#be123c', '#ffe4e6'],
+    o: ['受詞', '#047857', '#d1fae5'], c: ['補語', '#0f766e', '#ccfbf1'], adv: ['時間地點', '#b45309', '#fef3c7'], q: ['疑問詞', '#6d28d9', '#ede9fe'],
+    conj: ['連接詞', '#475569', '#e2e8f0'], x: ['其他', '#475569', '#f1f5f9'], p: ['標點', '#64748b', '#ffffff'],
+  };
+  SVr.sentenceBlocks = function (h, opt = {}) {
+    const forms = (opt.forms || []).map((f, i) => {
+      need(f && sv(f.name).trim(), `sentenceBlocks：第 ${i + 1} 種句型沒有 name（例如「肯定句」）`);
+      const blocks = (f.blocks || []).map((b, j) => {
+        need(b && sv(b.t).trim(), `sentenceBlocks：「${f.name}」第 ${j + 1} 塊沒有 t`);
+        need(ROLES[b.role], `sentenceBlocks：「${f.name}」的「${b.t}」role「${b.role}」不認得（s、v、aux、neg、o、c、adv、q、conj、x、p）`);
+        return b;
+      });
+      need(blocks.length >= 2, `sentenceBlocks：「${f.name}」至少要 2 塊`);
+      return { name: f.name, blocks, note: f.note, zh: f.zh };
+    });
+    need(forms.length >= 1 && forms.length <= 6, `sentenceBlocks：forms 要 1～6 種（收到 ${forms.length} 種）`);
+    need(new Set(forms.map((f) => f.name)).size === forms.length, 'sentenceBlocks：句型名稱重複');
+    const base = new Set(forms[0].blocks.map((b) => sv(b.t).trim().toLowerCase()));
+    const st = { fi: 0 };
+    const body = ntShell(h, 'sentenceBlocks', opt.title);
+    function render() {
+      const F = forms[st.fi];
+      const tabs = forms.length > 1 ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">` + forms.map((f, i) => ibtn('form', f.name, { i, on: i === st.fi })).join('') + '</div>' : '';
+      const blocks = F.blocks.map((b) => {
+        const [nm, c, bg] = ROLES[b.role];
+        const changed = st.fi > 0 && !base.has(sv(b.t).trim().toLowerCase());
+        return `<span style="display:inline-flex;flex-direction:column;align-items:center;border:2px solid ${c};background:${bg};border-radius:10px;padding:3px 10px;min-width:2.4em;${changed ? 'box-shadow:0 0 0 3px #facc15;' : ''}">` +
+          `<span style="font-size:22px;font-weight:800;line-height:1.35;font-family:Georgia,'Times New Roman',serif">${b.t}</span>` +
+          `<span style="font-size:14px;font-weight:800;color:${c};white-space:nowrap">${nm}</span></span>`;
+      }).join('');
+      const used = [...new Set(forms.flatMap((f) => f.blocks.map((b) => b.role)))].filter((r) => r !== 'p');
+      const legend = `<div style="display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:15px">` +
+        used.map((r) => `<span style="white-space:nowrap"><b style="color:${ROLES[r][1]}">■</b> ${ROLES[r][0]}</span>`).join('') +
+        (forms.length > 1 ? `<span style="white-space:nowrap"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;box-shadow:0 0 0 3px #facc15;margin-right:4px;vertical-align:-1px"></span>和「${forms[0].name}」不一樣</span>` : '') + '</div>';
+      const notes = forms.map((f) => `<div style="border-radius:12px;padding:7px 12px;background:#fff;border:1.5px solid ${NT.line}">` +
+        (f.zh ? `<span style="display:block;color:${NT.muted}">${f.zh}</span>` : '') + (f.note ? `<span style="display:block">${f.note}</span>` : '') + '</div>');
+      const hasNote = forms.some((f) => f.note || f.zh);
+      body.innerHTML = tabs + `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start">${blocks}</div>` + legend + (hasNote ? stack(notes, st.fi, 'margin-top:10px') : '');
+      typesetThen(body, h);
+      refit(h);
+    }
+    if (forms.length > 1) ntBind(body, h, (a, i) => { if (a === 'form') st.fi = i; }, render);
+    render();
+    if (forms.length > 1) tplStates(h, 'sentenceBlocks', forms.length, (k) => { st.fi = k; render(); });
+    return { render, state: st };
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_ASSETS_DECK_TEMPLATES_JS_33BE72D047
 
@@ -5213,7 +5816,59 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/references/other-sub
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/references/other-subjects.md" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_REFERENCES_OTHER_SUBJECTS_MD_8D1DDAEC78'
 # 其他科的觀念頁（國文、英語、社會、自然；高中也可）
 
-引擎、版型、`verify_deck.js`、`check_in_browser.py`、一頁一重點、排頁流程都一樣；差別在右欄放什麼、素材從哪裡查。數學專用的部分（`SV` 繪圖、`plot.js`、`lens.js`、幾何配圖、等號鏈驗算、`content_repo.py`）其他科通常不用；只有自然的互動模擬頁適合借用 `SV` 滑桿與 `plot.js`（見〈先做哪些頁〉）。
+引擎、版型、`verify_deck.js`、`check_in_browser.py`、一頁一重點、排頁流程都一樣；差別在右欄放什麼、素材從哪裡查。各科都能用的有兩樣：`scripts/card_deck.py`（題型卡直接變觀念頁，見〈從題型卡產生觀念頁〉）與九個通用的按鈕樣板（見〈各科通用樣板〉）。數學專用的部分（`SV` 繪圖、`plot.js`、`lens.js`、幾何配圖、等號鏈驗算、`content_repo.py`）其他科通常不用；只有自然的互動模擬頁適合借用 `SV` 滑桿與 `plot.js`（見〈先做哪些頁〉）。
+
+## 從題型卡產生觀念頁
+
+題庫有 `question-bank-builder` 做好的題型卡（`<題庫>/題型卡/cards.json`）時，先用 `card_deck.py` 一次產生，再照計畫加深：
+
+```bash
+python3 scripts/card_deck.py --bank <題庫資料夾> --cards CHI-C10,CHI-G01 --out <資料夾> --stats
+python3 scripts/card_deck.py --bank <題庫資料夾> --chapters-json plan.json --title "國文：白話閱讀" --out <資料夾> --stats
+node scripts/verify_deck.js <資料夾>
+python-tools-python scripts/check_in_browser.py <資料夾> --out <截圖資料夾>      # 手機再跑一次 --mobile
+```
+
+- `--chapters-json` 給「章 → 卡號」：`[{"name": "白話閱讀", "cards": ["CHI-C10", "CHI-C11"], "page_type": "閱讀策略頁…", "practice": "…"}]`；`page_type`、`practice` 寫進章節檔檔頭與總結頁的老師備忘（按 N）。沒給就照 `--cards` 的順序每 3 張卡一章。
+- `--stats`：第 ① 頁附新制（111 年起）每年題數、平均通過率與待加強學生通過率，從題庫 `data/questions_<年>.json` 即時算；數學非選題用平均得分 ÷ 滿分。
+- 只用標準函式庫；目的地已有章節檔就拒絕（`--force` 才覆寫）。`--mathjax-local`、`--theme chalk` 照樣交給 `new_deck.py`。
+- **著作權**：頁面只放卡片上自己寫的文字（骨架、規則、迷思、試產題）與統計數字，不放官方試題原文；佐證題只列題號。
+
+每張卡 3～4 頁，每章最後一頁是重點總結（連回各卡的解題路線與最常錯）：
+
+| 頁 | phase | 左欄 | 右欄 |
+| :-- | :-- | :-- | :-- |
+| ① 這類題在問什麼 | 題目拆解 | 考的代碼、難度與佐證題號、`--stats` 的每年題數與通過率；老師備忘附課綱敘述 | `compareTable`：問法、材料（題組加小題、非選加小題分工） |
+| ② 解題路線 | 逐步解 | 標題用 `answer_rule` 的第一句（太長就寫「照這 N 步走」） | `stepFlow`：`answer_rule` 照「；」「，再」「，最後」拆步；非選題的結論是滿分要做到什麼 |
+| ③ 最常錯 | 最常錯 | 常見錯法 | `trapPairs`（點卡片翻面）：✗ 陷阱選項（`distractors.rule`）、為什麼錯（`misconception`）、待加強學生選答率與出處（迷思裡的題號與百分比）；✓ 正確做法；非選卡用 `common_errors` |
+| ④ 試一題 | 隨堂練習 | 範例框放試產題題幹（題組放材料，「｜」表格會變成表格），「顯示解答」看完整解析 | `quizCard`：每個選項的回饋取自 `rationale`，寫了「對應誘答 N」「第 N 條」的再補那一條錯誤想法；題組分頁切小題；非選卡改成 `compareTable` 遮住評分規準，先寫再揭曉 |
+
+卡片沒有 `sample` 就只有 3 頁。數學卡的算式會被等號鏈驗算：正解說明照驗，錯誤選項的解析加 ✗ 不驗；⁴～⁹ 上標改成 `<sup>`、`≈` 改成「約」。
+
+**再加深成計畫裡的頁型**：產生的是每種題型的骨幹（問什麼 → 怎麼解 → 哪裡錯 → 試一題）。照計畫加深時直接改章節檔，改完跑 `bump_version.py`：
+
+- 國文閱讀策略頁：在 ② 後面插一頁 `annotatePassage`，用一段自己寫或標出處的短文示範「先找什麼、再圈什麼」。
+- 國文知識頁、社會短單元：把 ① 的右欄換成辨別點對照表（`compareTable` 加 `hide`），或社會的 `timeline`、`causeChain`。
+- 英語文法點頁：在 ② 後面插一頁 `sentenceBlocks` 切換句型或時態。
+- 自然探究能力頁：在 ② 後面插一頁 `variableTable`（`classify: true`）；互動模擬頁照〈先做哪些頁〉用 `SV` 滑桿。
+- 數學：把 ② 的右欄換成數學樣板（`crossSteps`、`barModel`…）或 `SV.plot`。
+- 需要更多練習題時交給 `math-practice-kit` 照同一張卡出題，不要在觀念頁裡塞一整份題目。
+
+## 各科通用樣板
+
+用法和參數見 `toolkit.md`〈各科通用的按鈕樣板〉。挑法：
+
+| 樣板 | 國文 | 英語 | 社會 | 自然 |
+| :-- | :-- | :-- | :-- | :-- |
+| `SV.stepFlow` | 閱讀策略的步驟 | 閱讀題找證據的順序 | 材料判讀「先看軸、再看單位」 | 實驗步驟、推論步驟 |
+| `SV.trapPairs` | 修辭、字形的 ✗／✓ | 文法常見錯誤 | 因果倒置、時代混淆 | 迷思概念 |
+| `SV.quizCard` | 3 題小測 | 克漏字分格作答 | 史料定年 | 實驗結果推論 |
+| `SV.compareTable` | 本體／喻詞／喻體、字音字形 | 易混字、單字家族 | 制度比較 | 數據表 |
+| `SV.timeline` | 文學史 | — | 史事、朝代 | 科學史、地質年代 |
+| `SV.causeChain` | 論證結構 | — | 季風、洋流、政策影響 | 能量流動、生態 |
+| `SV.annotatePassage` | 白話、文言逐步標記 | 閱讀短文找證據 | 史料關鍵字 | 科學短文 |
+| `SV.variableTable` | — | — | — | 操縱、應變、控制變因 |
+| `SV.sentenceBlocks` | — | 句型、時態、否定疑問 | — | — |
 
 ## 素材與課綱
 
@@ -5228,10 +5883,10 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/references/other-subjects.md" <<'A
 
 | 科目 | 適合的右欄 | 互動（選用） |
 | :-- | :-- | :-- |
-| 國文 | 例句拆解表（本體／喻詞／喻體）、文言與白話對照、字形字音比較表、段落結構圖 | 按鈕揭曉答案欄、點句子標出修辭 |
-| 英語 | 句型拆解（主詞／動詞／受詞色塊）、單字家族表、時態時間線、易混字對照 | 切換「肯定／否定／疑問」句型、點單字看詞性 |
-| 社會 | 時間軸、地圖加標註（用授權清楚的底圖或自己畫的 SVG）、因果鏈、制度比較表 | 切換年代顯示、點地區看說明 |
-| 自然 | 實驗流程圖（變因標顏色）、數據表加統計圖、能量或物質流向圖、構造示意 | 切換變因看結果、按鈕揭曉推論 |
+| 國文 | 例句拆解表（本體／喻詞／喻體）、文言與白話對照、字形字音比較表、段落結構圖 | 按鈕揭曉答案欄（`compareTable` 的 `hide`）、短文逐步標記（`annotatePassage`） |
+| 英語 | 句型拆解（主詞／動詞／受詞色塊，`sentenceBlocks`）、單字家族表、時態時間線、易混字對照 | 切換「肯定／否定／疑問」句型、點單字看詞性 |
+| 社會 | 時間軸（`timeline`）、地圖加標註（用授權清楚的底圖或自己畫的 SVG）、因果鏈（`causeChain`）、制度比較表 | 切換年代顯示、點地區看說明 |
+| 自然 | 實驗流程圖（變因標顏色，`variableTable`）、數據表加統計圖、能量或物質流向圖、構造示意 | 切換變因看結果、按鈕揭曉推論 |
 
 寫法提醒：
 
@@ -5383,7 +6038,7 @@ visual: (h) => {
 - 只含數字的鏈（`3+4×2＝11`、`\\(\\frac{1}{2}+\\frac{1}{3}=\\frac{5}{6}\\)`、`\\(\\sqrt{8}\\times\\sqrt{2}=4\\)`、度數）一定核對；寫成小數的那一段容許四捨五入到它寫出的位數，`π` 也接受取 3.14 的寫法。
 - 含字母的鏈：題目、步驟或答案裡出現 `x=4`、`x=−3 或 x=2` 這種值時，代進去核對；代不進去就只核對純數字的那幾段。
 - 多行推導：下一步以 `＝` 開頭時，會接在上一步的最後一段後面一起算。所以一步寫一個等號鏈，寫完整，驗證器就幫你抓抄錯。
-- 用比號、問號、`≈`、`%`、「又」「分之」「個」這類字接起來的式子讀不準，會略過不報。`--show-chains` 會列出每一條核對過或略過的鏈。
+- 用比號（包括兩邊都是數字或字母的全形「：」，例如 `6：15＝2：5`）、問號、`≈`、`%`、「又」「分之」「個」這類字接起來的式子讀不準，會略過不報。`--show-chains` 會列出每一條核對過或略過的鏈。
 - **故意寫錯的示範**：整條加 ✗、或把錯的算式包在 `<s>…</s>` 裡；整頁都是錯誤示範時設 `phase: '錯誤分析'`，或在範例加 `check: false`。
 
 ## 重點總結頁（`summary`）
@@ -5472,7 +6127,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/references/toolkit.m
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/references/toolkit.md" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_REFERENCES_TOOLKIT_MD_CC4C241CC2'
 # 圖形工具 `SV`、`SV.plot`、`SV.lens`、常用樣板
 
-`svg.js` 定義全域的 `SV`；每個函式回傳一段 SVG 字串，用 `+` 接起來再交給章節檔裡的 `svg(vb, inner)` 包裝。`plot.js`、`lens.js` 在載入時把 `plot`、`lens` 掛到 `SV` 上；`templates.js` 掛上二十個常用樣板（見最後〈常用樣板〉與〈數線、統計、機率、證明、作圖、立體、應用題、國小〉）。
+`svg.js` 定義全域的 `SV`；每個函式回傳一段 SVG 字串，用 `+` 接起來再交給章節檔裡的 `svg(vb, inner)` 包裝。`plot.js`、`lens.js` 在載入時把 `plot`、`lens` 掛到 `SV` 上；`templates.js` 掛上二十九個樣板：二十個數學樣板（見〈常用樣板〉與〈數線、統計、機率、證明、作圖、立體、應用題、國小〉），加上九個各科通用的按鈕樣板（見〈各科通用的按鈕樣板〉）。
 
 ## 兩套座標，最常出錯
 
@@ -5763,6 +6418,46 @@ SV.barModel(h, { bars: [{ label: '妹妹', parts: [{ u: 1 }] }, { label: '姊姊
 
 自訂互動判定學生答對時，呼叫 `window.deckAnswered()`，這一頁的解說影片就會解鎖（`page-spec.md`〈解說影片〉）。`SV.barModel` 拖到正確答案時會自動呼叫。
 
+## 各科通用的按鈕樣板（國文、英語、社會、自然，數學也能用）
+
+寫法一樣是 `visual: (h) => SV.樣板名(h, { … })`，但輸出 HTML、用按鈕不用滑桿：內文 18px、手機寬度自動換行、最上面一列右側留給「放大」鈕；會跟著互動出現的內容（回饋、下一步、揭曉）先佔好位置，版面不跳。參數不合理就丟錯誤。每個按鈕樣板向 `window.deckTplStates` 報告有幾種畫面，`verify_deck.js` 逐一切過去檢查，也把這些頁算成互動頁；`check_in_browser.py` 會實際點一次（單選小測點錯的、再點對的，確認回饋看得到），截圖 `page-NN-quiz.png`、`page-NN-tpl<k>.png`。
+
+| 樣板 | 用在 | 互動 | 適合的階段 |
+| :-- | :-- | :-- | :-- |
+| `SV.stepFlow` | 解題路線、閱讀策略、實驗步驟 | 下一步／上一步／從頭；走到最後呼叫 `window.deckAnswered()` | 工作範例、逐步解 |
+| `SV.trapPairs` | ✗／✓ 對照：錯誤想法、為什麼錯、正確想法 | `reveal: true` 時點卡片才翻出為什麼錯 | 錯誤分析、最常錯 |
+| `SV.quizCard` | 單選小測、題組分頁 | 點選項立刻看回饋；答對呼叫 `window.deckAnswered()` | 隨堂練習、出場券 |
+| `SV.compareTable` | 對照表（字音字形、本體喻詞喻體、制度比較） | `hide` 遮住一欄，點「？」或「全部揭曉」 | 圖式連結、提取練習 |
+| `SV.timeline` | 時間軸（史事、朝代、科學史） | 點事件看說明、切換時期 | 圖式連結 |
+| `SV.causeChain` | 因果鏈（季風、洋流、政策影響、生態） | `reveal` 逐一出現、`trap` 切換「方向弄反」 | 關鍵觀念、錯誤分析 |
+| `SV.annotatePassage` | 短文逐步標記（閱讀策略：先找什麼、再圈什麼） | 下一步把片段上色並出現註記 | 工作範例 |
+| `SV.variableTable` | 實驗變因（操縱、應變、控制三色） | `classify: true` 點一下換類別、對答案 | 具體操作、隨堂練習 |
+| `SV.sentenceBlocks` | 英語句型色塊（主詞、動詞、受詞…） | 切換肯定／否定／疑問或時態，變了的色塊加黃框 | 圖式連結 |
+
+```js
+SV.stepFlow(h, { title: '解題路線', steps: ['先看問法', { t: '每個選項回原文找依據', d: '小字補充' }], conclusion: '正解指得出依據句', start: 1 })
+SV.trapPairs(h, { reveal: true, fix: '每個選項都回原文找依據',
+  items: [{ label: '陷阱選項', wrong: '把「某些」改成「全部」', why: '範圍說過頭', right: '核對範圍詞', pct: 33, src: '113-27' }] })
+SV.quizCard(h, { q: '…何者最恰當？', options: ['…', '…', '…', '…'], answer: 'C', feedback: ['(A) 錯在…', '(B) 錯在…', '', '(D) 錯在…'], explain: '正解說明' })
+SV.quizCard(h, { questions: [{ label: '第 1 格', options: [{ t: 'However', fb: '方向錯' }, { t: 'For example', ok: true, fb: '後面在舉例' }] }, …] })
+SV.compareTable(h, { head: ['', '本體', '喻詞', '喻體'], rows: [['例一', '時間', '像', '流水']], hide: 3, note: '先說出喻體再揭曉' })
+SV.timeline(h, { events: [{ t: 1895, label: '馬關條約', d: '割讓臺灣' }, …], eras: [{ name: '日治', from: 1895, to: 1944, d: '…' }] })
+SV.causeChain(h, { nodes: ['東北季風', '迎風面', '冬季浪大'], reveal: true, trap: { at: 0, text: '把結果當原因' } })
+SV.annotatePassage(h, { text: '一段純文字（600 字內）', marks: [{ find: '要標的片段', note: '註記', label: '線索' }] })
+SV.variableTable(h, { classify: true, scenario: '…', items: [{ t: '水溫', kind: 'm' }, { t: '溶完的時間', kind: 'r' }, { t: '水量', kind: 'c' }] })
+SV.sentenceBlocks(h, { forms: [{ name: '肯定句', blocks: [{ t: 'She', role: 's' }, { t: 'plays', role: 'v' }], zh: '她打…' }, { name: '否定句', blocks: […], note: '…' }] })
+```
+
+- `quizCard`：剛好一個正解、選項不重複、每個錯誤選項都有回饋、正解有說明（寫在 `feedback` 那一格或 `explain`），否則丟錯誤。選項寫成物件時用 `ok: true` 標正解，不給 `answer`。題組用 `questions`（1～6 題，上方分頁）。題目很長時放左欄的 `example.q`，右欄只放選項。
+- `trapPairs`：每張卡要有 `wrong`；`reveal` 時還要有 `why`、`right` 或 `src`。`pct` 是 0～100 的數字或「28～32」這種範圍。1～5 張卡。
+- `compareTable`：整欄每格 6 字以內的欄自動不換行並給固定寬度（手機上也不會被擠成一字一行）；也可以用 `nowrap: [0, 2]` 指定。1～8 列、2～5 欄（建議 5 列、4 欄以內）。
+- `timeline`：2～10 個事件照時間排；有 `eras` 時每個事件要剛好落在一個時期（寫 `era` 指定，或用數字 `t` 落在 `from`～`to`）。
+- `causeChain`：2～6 個方塊；方塊 3 個以內而且每個 12 字以內才橫排，手機一律直排。`trap.at` 是第幾個箭頭（0 起算）。
+- `annotatePassage`：`text` 是純文字；`find` 依序往後找、和前面的標記重疊就找下一個出現的位置，找不到丟錯誤。
+- `variableTable`：`kind` 寫 `m`／`r`／`c` 或「操縱」「應變」「控制」；至少一個操縱、一個應變。
+- `sentenceBlocks`：`role` 是 `s` 主詞、`v` 動詞、`aux` 助動詞、`neg` 否定、`o` 受詞、`c` 補語、`adv` 時間地點、`q` 疑問詞、`conj` 連接詞、`x` 其他、`p` 標點。
+- 自己寫的按鈕互動要讓驗證器也切得到每種畫面時，在 `visual` 裡呼叫 `if (window.deckTplStates) window.deckTplStates(h, '名稱', 畫面數, (k) => { /* 切到第 k 種並重畫 */ })`。
+
 ## 字型缺字
 
 微軟正黑體沒有 ⁴～⁹ 上標、`∼`、`≈`、`⅔`，會變方框。可以放心用的有 `²` `³` `°` `∠` `△` `≦` `≧` `√` `×`。其他次方一律寫成 MathJax，或寫「10 的 7 次方」。`verify_deck.js` 掃要點、標題、範例與圖裡的文字，用到這些字會提醒（寫在 `\\( \\)` 或公式卡 `tex` 裡的交給 MathJax，不算）；樣板的讀數用「約」不用 `≈`。HTML 實體寫法（`&asymp;`、`&#8308;`）也會被抓到。數學負號 `−` 不提醒：網頁上瀏覽器會自動找別的字型補上，`SV.plot` 的讀數也用它；只有 `geometry_renderer.py` 轉 PNG 時沒有補字，程式會自動換成 `-`（`geometry.md`）。
@@ -5882,6 +6577,897 @@ if __name__ == '__main__':
     sys.exit(main())
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_SCRIPTS_BUMP_VERSION_PY_0084AC8D45
 
+# math-concept-page/scripts/card_deck.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/scripts/card_deck.py")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/scripts/card_deck.py" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_SCRIPTS_CARD_DECK_PY_7690CEEFE8'
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""card_deck.py — 從 question-bank-builder 的題型卡直接產生各科觀念頁（只用標準函式庫）。
+
+用法：
+  python3 scripts/card_deck.py --bank <題庫資料夾> --cards CHI-C10,CHI-C14 --out <資料夾> \
+      [--title 標題] [--chapters-json <檔>] [--scope <SCOPE.json>] [--top N] [--stats] [--mathjax-local] [--theme chalk] [--force]
+
+  --bank            題庫資料夾（裡面有 BANK.json、題型卡/cards.json、data/questions_<年>.json）
+  --cards           卡號，逗號分隔；有 --chapters-json 時可以省略
+  --chapters-json   章的分法：[{"name": "白話閱讀", "cards": ["CHI-C10", "CHI-C11"],
+                                "page_type": "閱讀策略頁…", "practice": "…"}, …]
+                    沒給就照 --cards 的順序每 3 張卡一章（3 張以內就一章）
+  --scope           出題範圍（question-bank-builder 的 scope.py：SCOPE.json 或範圍規格）。沒給 --cards、--chapters-json 時
+                    用範圍內的題型卡（依新制範圍內出題數排序）；有給 --cards 時，範圍外的卡會提醒
+  --top N           配合 --scope：只取出題數最多的前 N 張卡
+  --stats           第 ① 頁附新制（111 年起）每年題數、平均與待加強通過率，從題庫即時算；
+                    數學非選題用「平均得分 ÷ 滿分」
+  --mathjax-local   交給 new_deck.py：把 MathJax 放進資料夾（第一次會下載到共用快取）
+
+每張卡 3～4 頁（照順序）：
+  ① 這類題在問什麼（題目拆解）：問法、材料、考的代碼與佐證題號；--stats 時加題數與通過率
+  ② 解題路線（逐步解）：answer_rule 拆成步驟，SV.stepFlow 按「下一步」一條一條出現
+  ③ 最常錯（最常錯）：distractors 做成 SV.trapPairs（✗ 陷阱選項、為什麼錯、待加強學生選答率與出處）；
+     非選卡用 common_errors
+  ④ 試一題（隨堂練習）：卡片的試產題 sample。選擇題用 SV.quizCard，每個選項的回饋取自 rationale
+     與它對應的誘答；題組分頁切換小題；非選題改成「先寫再揭曉」（範例框看參考答案、右欄揭曉評分規準）。
+     卡片沒有 sample 就只有 3 頁。
+  每章最後一頁是重點總結（summary），連回各卡的解題路線與最常錯。
+
+著作權：頁面只用卡片上自己寫的文字（骨架、規則、迷思、試產題）與統計數字，
+絕不放題庫裡的官方試題原文（questions 的 text、options 等）；佐證題只列題號。
+
+目的地已有章節檔時拒絕覆寫（和 new_deck.py 同一條規則），加 --force 才覆寫。
+產生後跑：node scripts/verify_deck.js <資料夾>，再跑 check_in_browser.py。
+"""
+import argparse
+import glob
+import html as htmllib
+import json
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+QBB = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'question-bank-builder', 'scripts')
+
+
+def load_scope(path, bank):
+    """question-bank-builder 的範圍工具；找不到或讀不到就結束並說明。"""
+    if QBB not in sys.path:
+        sys.path.insert(0, QBB)
+    try:
+        import scope as scope_mod  # 只用標準函式庫
+    except ImportError:
+        sys.exit('❌ 找不到 question-bank-builder 的 scope.py（%s）；先安裝 question-bank-builder' % QBB)
+    try:
+        return scope_mod.load_scope(path, bank=bank)
+    except scope_mod.ScopeError as e:
+        sys.exit('❌ 出題範圍讀不到：%s' % e)
+# 前 6 個和 new_deck.py 的章色一樣；章數多時接著用後 6 個，verify_deck.js 才不會報章色重複
+PALETTE = ['#2563eb', '#7c3aed', '#059669', '#d97706', '#e11d48', '#0891b2',
+           '#4f46e5', '#0d9488', '#c026d3', '#65a30d', '#ea580c', '#0284c7']
+LET = 'ABCDEFGH'
+NEW_YEAR = 111            # 108 課綱新制會考從 111 年開始
+PER_CHAPTER = 3
+
+# ---------------------------------------------------------------- 文字處理
+
+SUP_MAP = {'⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '−', '⁺': '+'}
+SUP_RE = re.compile('[' + ''.join(SUP_MAP) + ']+')
+
+
+def fix_glyphs(s):
+    """微軟正黑體缺字（⁴～⁹ 上標、≈、∼、⅔）改成網頁安全的寫法；只有 ² ³ 的上標保留原字。"""
+    def rep(m):
+        run = m.group(0)
+        if all(c in '²³' for c in run):
+            return run
+        return '<sup>' + ''.join(SUP_MAP[c] for c in run) + '</sup>'
+    s = SUP_RE.sub(rep, s)
+    return s.replace('≈', '約').replace('∼', '～').replace('⅔', '2/3')
+
+
+def esc(s):
+    """卡片文字是純文字：跳脫成 HTML，再處理缺字。"""
+    return fix_glyphs(htmllib.escape(str(s if s is not None else ''), quote=False))
+
+
+def plain(s):
+    return re.sub(r'<[^>]*>', '', str(s or ''))
+
+
+def strip_end(s):
+    return str(s or '').strip().rstrip('。；;，,').strip()
+
+
+def first_sentence(s, limit=60):
+    s = strip_end(s)
+    parts = split_top(s, '。；;')
+    out = parts[0] if parts else s
+    return out if len(out) <= limit else out[:limit - 1] + '…'
+
+
+def split_top(s, seps):
+    """在括號外的分隔字切開（（）與 () 裡面的不切）。"""
+    out, buf, depth = [], '', 0
+    for ch in s:
+        if ch in '（(「『【':
+            depth += 1
+        elif ch in '）)」』】':
+            depth = max(0, depth - 1)
+        if ch in seps and depth == 0:
+            if buf.strip():
+                out.append(buf.strip())
+            buf = ''
+        else:
+            buf += ch
+    if buf.strip():
+        out.append(buf.strip())
+    return out
+
+
+THEN_RE = re.compile(r'，(?=(再|然後|接著|最後|接下來|並且|之後|才)[^，]{2,})')
+
+
+def split_rule(rule, max_steps=6):
+    """answer_rule 拆成解題步驟：先照 。；切，再照「，再／然後／最後」切；只有一大句時從中間的逗號切一刀。"""
+    steps = []
+    for part in split_top(strip_end(rule), '。；;'):
+        buf, depth, i = '', 0, 0
+        while i < len(part):
+            ch = part[i]
+            if ch in '（(「':
+                depth += 1
+            elif ch in '）)」':
+                depth = max(0, depth - 1)
+            if ch == '，' and depth == 0 and THEN_RE.match(part, i):
+                steps.append(buf.strip())
+                buf = ''
+            else:
+                buf += ch
+            i += 1
+        if buf.strip():
+            steps.append(buf.strip())
+    steps = [strip_end(x) for x in steps if strip_end(x)]
+    if len(steps) == 1 and len(steps[0]) > 24:
+        commas = [i for i, ch in enumerate(steps[0]) if ch == '，']
+        mid = len(steps[0]) / 2
+        for i in sorted(commas, key=lambda k: abs(k - mid)):
+            a, b = steps[0][:i], steps[0][i + 1:]
+            if len(a) >= 8 and len(b) >= 8 and a.count('（') == a.count('）'):
+                steps = [a.strip(), b.strip()]
+                break
+    if len(steps) > max_steps:
+        steps = steps[:max_steps - 1] + ['；'.join(steps[max_steps - 1:])]
+    return steps
+
+
+EVID_RE = re.compile(r'\d{3}-(?:\d{2}|[A-Z]\d+)')
+PCT_RE = re.compile(r'待加強(?:學生)?\s*(?:約)?\s*(\d+(?:\.\d+)?)(?:\s*[～~－-]\s*(\d+(?:\.\d+)?))?\s*%')
+
+
+def split_misconception(m):
+    """迷思文字拆成（主文, 出處）：括號或分號後面帶題號（113-17）的那段當出處。"""
+    m = str(m or '').strip()
+    evid = []
+    def take(mo):
+        inner = mo.group(1)
+        if EVID_RE.search(inner):
+            evid.append(inner.strip())
+            return ''
+        return mo.group(0)
+    main = re.sub(r'（([^（）]*)）', take, m)
+    parts = [p for p in re.split(r'[；;]', main)]
+    keep = []
+    for p in parts:
+        if EVID_RE.search(p):
+            evid.append(p.strip())
+        elif p.strip():
+            keep.append(p.strip())
+    main = '；'.join(keep).strip('，, ')
+    return main, '；'.join(evid)
+
+
+def pct_of(text):
+    mo = PCT_RE.search(text or '')
+    if not mo:
+        return None
+    a, b = mo.group(1), mo.group(2)
+    return f'{a}～{b}' if b else (int(float(a)) if float(a).is_integer() else float(a))
+
+
+def text_to_html(s):
+    """試產題的題幹或材料：換行變 <br>，全形直線「｜…｜」的行組成表格，__1__ 變成空格記號。"""
+    lines = str(s or '').split('\n')
+    out, table = [], []
+    def flush():
+        if table:
+            rows = ''.join('<tr>' + ''.join(f'<td style="border:1px solid #ccd5e3;padding:2px 8px">{esc(c.strip())}</td>' for c in r) + '</tr>' for r in table)
+            out.append(f'<table style="border-collapse:collapse;margin:4px 0">{rows}</table>')
+            table.clear()
+    for ln in lines:
+        t = ln.strip()
+        if t.startswith('｜') and t.endswith('｜') and t.count('｜') >= 3:
+            table.append(t.strip('｜').split('｜'))
+            continue
+        flush()
+        if t:
+            out.append(esc(t))
+    flush()
+    h = '<br>'.join(x for x in out)
+    h = re.sub(r'<br>(<table)', r'\1', h)
+    h = re.sub(r'(</table>)<br>', r'\1', h)
+    return re.sub(r'_{2,}\s*(\d+)\s*_{2,}', r'<b style="border-bottom:2px solid;padding:0 6px">(\1)</b>', h)
+
+
+# ---------------------------------------------------------------- rationale 拆成每個選項的回饋
+
+PAREN_RE = re.compile(r'[（(]\s*([A-H])\s*[)）]')
+SEC_RE = re.compile(r'第\s*([1-9])\s*(小題|格|題)\s*[：:，,]?')
+
+
+def split_sections(text):
+    """「第 1 小題：…第 2 小題：…」或「第 1 格…」切成 {1: …, 2: …}；沒有這種標記就回傳 None。"""
+    ms = list(SEC_RE.finditer(text or ''))
+    if len(ms) < 2:
+        return None
+    out = {}
+    for k, mo in enumerate(ms):
+        end = ms[k + 1].start() if k + 1 < len(ms) else len(text)
+        n = int(mo.group(1))
+        out[n] = (out.get(n, '') + ' ' + text[mo.start():end]).strip()
+    return out
+
+
+def _ref_tokens(s, n, texts, mode):
+    """從片段開頭讀出它在講哪幾個選項（(A)、A、A、B、A～C、選項文字），回傳 (選項索引, 讀到第幾個字)。"""
+    refs, i = [], 0
+    def skip(i):
+        while i < len(s) and s[i] in ' 　、，,和與及或':
+            i += 1
+        return i
+    i = skip(i)
+    for pre in ('選項', '選了', '選'):
+        if s.startswith(pre, i) and re.match(r'\s*[（(]?[A-H]', s[i + len(pre):]):
+            i += len(pre)
+            break
+    while True:
+        j = skip(i) if refs else i       # 記號之間的「、」「和」才跳過；最後一個記號後面的「與…」是內文，不能吃掉
+        mo = PAREN_RE.match(s, j)
+        if mo and LET.index(mo.group(1)) < n:
+            refs.append(LET.index(mo.group(1)))
+            i = mo.end()
+            continue
+        if mode == 'bare':
+            mo = re.compile(r'([A-H])\s*[～~－-]\s*([A-H])(?![A-Za-z0-9])').match(s, j)
+            if mo:
+                a, b = LET.index(mo.group(1)), LET.index(mo.group(2))
+                refs.extend(k for k in range(a, b + 1) if k < n)
+                i = mo.end()
+                continue
+            mo = re.compile(r'([A-H])(?![A-Za-z0-9])').match(s, j)
+            if mo and LET.index(mo.group(1)) < n:
+                refs.append(LET.index(mo.group(1)))
+                i = mo.end()
+                continue
+        hit = None
+        for k in sorted(range(n), key=lambda k: -len(texts[k])):
+            for t in _option_keys(texts[k]):
+                if t and s.startswith(t, j):
+                    after = s[j + len(t):j + len(t) + 1]
+                    if re.match(r'[A-Za-z0-9.]', t[-1]) and after and re.match(r'[A-Za-z0-9]', after):
+                        continue
+                    hit = (k, len(t))
+                    break
+            if hit:
+                break
+        if hit:
+            refs.append(hit[0])
+            i = j + hit[1]
+            continue
+        break
+    return refs, i
+
+
+def _option_keys(t):
+    """選項在解析裡可能被怎麼稱呼：整個選項文字；開頭是數字時（3000 cal、$160.）也認前面的數字。"""
+    keys = [t]
+    mo = re.match(r'[$＄]?\d+(?:\.\d+)?', t)
+    if mo and mo.group(0) != t:
+        keys.append(mo.group(0))
+        if mo.group(0)[0] in '$＄':
+            keys.append(mo.group(0)[1:])
+    return keys
+
+
+def parse_feedback(text, options, ans):
+    """rationale（或其中一小題的那一段）拆成：正解說明、每個錯誤選項的回饋（找不到就是空字串）。"""
+    t = re.sub(r'^第\s*[1-9]\s*(小題|格|題)\s*[：:，,]?', '', str(text or '').strip())
+    n = len(options)
+    texts = [plain(o).strip() for o in options]
+    L = LET[ans]
+    paren = {mo.group(1) for mo in PAREN_RE.finditer(t)}
+    mode = 'paren' if len(paren) >= 2 and paren - {L} else 'bare'
+    cut = None
+    if mode == 'paren':
+        for mo in PAREN_RE.finditer(t):
+            if mo.group(1) != L:
+                cut = mo.start()
+                break
+    else:
+        pats = [rf'(?:故選|選|正解(?:是|為)?|答案(?:是|為)?)\s*[（(]?\s*{L}\s*[)）]?(?![A-Za-z])']
+        if texts[ans]:
+            pats.append(r'選\s*' + re.escape(texts[ans]))
+        for p in pats:
+            mo = re.search(p, t)
+            if mo:
+                nxt = re.search(r'[。；;]', t[mo.end():])
+                cut = mo.end() + (nxt.end() if nxt else len(t) - mo.end())
+                break
+        if cut is None:
+            mo = re.search(r'[。；;]', t)
+            cut = mo.end() if mo else len(t)
+    correct, rest = t[:cut].strip(), t[cut:].strip()
+    fb = [[] for _ in range(n)]
+    extra = []
+    cur = []
+    for clause in [c for c in re.split(r'[；;。]', rest) if c.strip()]:
+        # 再從「，」「、」切開：後面接著另一個選項記號時（「A 把…，C 兩者對調」）；記下每一段在原句的起點
+        frags, start = [], 0
+        for mo in re.finditer(r'[，、,]', clause):
+            refs, _ = _ref_tokens(clause[mo.end():], n, texts, mode)
+            if refs:
+                frags.append((start, clause[start:mo.start()]))
+                start = mo.end()
+        frags.append((start, clause[start:]))
+        pend, pend_at = [], None
+        for at, fr in frags:
+            refs, k = _ref_tokens(fr, n, texts, mode)
+            body = fr[k:].strip(' ，,、')
+            if refs and not body:            # 只有選項記號（「B、C 是…」被切成「B」「C 是…」）：併到下一段
+                pend += refs
+                pend_at = at if pend_at is None else pend_at
+                continue
+            if refs:
+                cur = sorted(set(pend + refs))
+                # 顯示原文：「(A)…」去掉開頭的 (A)（回饋框已經寫了）；「B、C 是…」「does 照抄…」保留主詞
+                if pend_at is not None:
+                    shown = clause[pend_at:at + len(fr)].strip(' ，,、')
+                elif PAREN_RE.match(fr.strip()) and len(cur) == 1:
+                    shown = body
+                else:
+                    shown = fr.strip(' ，,、')
+                pend, pend_at = [], None
+                for r in cur:
+                    fb[r].append(shown)
+            elif cur:
+                for r in cur:
+                    fb[r].append(fr.strip(' ，,、'))
+            else:
+                extra.append(fr.strip(' ，,、'))
+    fbs = ['，'.join(x for x in f if x).strip('，') for f in fb]
+    # 解析裡講到、卻對不上是哪個選項的說明（「等雨只接上 dry…」這種改寫過的稱呼）：給沒有回饋的錯誤選項看
+    left = '；'.join(x for x in extra if x)
+    if left:
+        fbs = [f if (f or i == ans) else '解析：' + left for i, f in enumerate(fbs)]
+    return strip_end(correct), fbs
+
+
+DREF_RE = re.compile(r'(?:誘答|第)\s*(\d)(?:\s*[、,和與]\s*(\d))?\s*(?:條)?')
+
+
+def attach_misconception(fb, distractors):
+    """回饋裡寫了「對應誘答 3」「（第 2 條）」：補上那一條誘答的錯誤想法。"""
+    if not fb:
+        return fb
+    adds = []
+    for mo in DREF_RE.finditer(fb):
+        if not (mo.group(0).startswith('誘答') or mo.group(0).endswith('條')):
+            continue
+        for g in mo.groups():
+            if g and 1 <= int(g) <= len(distractors):
+                main, _ = split_misconception(distractors[int(g) - 1].get('misconception'))
+                main = main or distractors[int(g) - 1].get('rule', '')
+                if main and main not in fb and main not in adds:
+                    adds.append(main)
+    return fb + ''.join(f'<span style="display:block;font-size:16px;color:#5b6678;margin-top:2px">對應的錯誤想法：{esc(a)}</span>' for a in adds[:2])
+
+
+# ---------------------------------------------------------------- 題庫讀取與統計
+
+def load_bank(bank):
+    def rd(p, default=None):
+        try:
+            with open(p, encoding='utf-8') as fh:
+                return json.load(fh)
+        except FileNotFoundError:
+            return default
+    meta = rd(os.path.join(bank, 'BANK.json'), {}) or {}
+    cards = rd(os.path.join(bank, '題型卡', 'cards.json'))
+    if cards is None:
+        sys.exit('❌ 找不到 %s' % os.path.join(bank, '題型卡', 'cards.json'))
+    if isinstance(cards, dict):
+        cards = cards.get('cards', [])
+    cur = rd(os.path.join(bank, 'data', 'curriculum.json'), {}) or {}
+    return meta, {c['id']: plain_fields(c) for c in cards}, cur
+
+
+# 卡片文字偶爾直接寫內部欄位名（例如題組卡「每一小題各自依對應單題型的 answer_rule 作答」），
+# 學生看不懂；讀卡時換成頁面上的說法。只換 snake_case 欄位名，不碰一般英文字（英語卡的例句）。
+FIELD_WORDS = {'answer_rule': '解題路線', 'stem_pattern': '問法', 'common_errors': '常見錯誤',
+               'quality_checks': '品質檢查', 'sub_items': '小題', 'target_pass_rate': '目標通過率'}
+FIELD_RE = re.compile(r'(?<![A-Za-z_]) ?(' + '|'.join(FIELD_WORDS) + r') ?(?![A-Za-z_])')   # 連前後空格一起換，中文裡不留空白
+
+
+def home_label(title, limit=14):
+    """左上角回封面按鈕的文字：放得下就完整顯示；太長先只留「｜」後面的部分，再不行才截斷並加「…」。"""
+    if len(title) <= limit:
+        return title
+    tail = title.split('｜', 1)[-1]
+    if len(tail) <= limit:
+        return tail
+    return title[:limit - 1] + '…'
+
+
+def plain_fields(obj):
+    if isinstance(obj, str):
+        return FIELD_RE.sub(lambda m: FIELD_WORDS[m.group(1)], obj)
+    if isinstance(obj, list):
+        return [plain_fields(x) for x in obj]
+    if isinstance(obj, dict):
+        return {k: plain_fields(v) for k, v in obj.items()}
+    return obj
+
+
+def card_stats(bank, cid):
+    """新制（111 年起）每年題數、平均通過率、待加強通過率；非選題用平均得分 ÷ 滿分。"""
+    years, qs = {}, []
+    for f in sorted(glob.glob(os.path.join(bank, 'data', 'questions_*.json'))):
+        mo = re.search(r'questions_(\d+)\.json$', f)
+        if not mo or int(mo.group(1)) < NEW_YEAR:
+            continue
+        y = int(mo.group(1))
+        years[y] = 0
+        with open(f, encoding='utf-8') as fh:
+            for q in json.load(fh):
+                if q.get('skeleton') == cid:
+                    years[y] += 1
+                    qs.append(q)
+    rate, low, essay = [], [], False
+    for q in qs:
+        mx = q.get('max_score')
+        if q.get('type') == 'essay' and mx:
+            essay = True
+            if q.get('score_mean') is not None:
+                rate.append(q['score_mean'] / mx)
+            lv = (q.get('score_by_level') or {}).get('待加強')
+            if lv is not None:
+                low.append(lv / mx)
+        else:
+            if q.get('pass_rate') is not None:
+                rate.append(q['pass_rate'])
+            lv = (q.get('pass_by_level') or {}).get('待加強')
+            if lv is not None:
+                low.append(lv)
+    avg = lambda xs: sum(xs) / len(xs) if xs else None
+    return {'n': len(qs), 'years': dict(sorted(years.items())), 'mean': avg(rate), 'low': avg(low), 'essay': essay}
+
+
+# ---------------------------------------------------------------- 每張卡的頁
+
+def _pct(v):
+    return '—' if v is None else f'{round(v * 100)}%'
+
+
+def short_list(xs, k, sep='、'):
+    xs = [str(x) for x in xs if x]
+    return sep.join(xs[:k]) + (f' 等 {len(xs)} 個' if len(xs) > k else '')
+
+
+POINT_MAX = 44     # verify_deck.js 建議要點 45 字以內
+
+
+def fit_list(prefix, xs, limit=POINT_MAX):
+    """「常見錯法：甲、乙、丙」：放得下幾個就放幾個（至少一個，太長就截斷）。"""
+    xs = [str(x) for x in xs if x]
+    out = []
+    for x in xs:
+        cand = prefix + '、'.join(out + [x])
+        if len(cand) > limit and out:
+            break
+        out.append(x)
+    text = prefix + '、'.join(out)
+    return text if len(text) <= limit else text[:limit - 1] + '…'
+
+
+def page_ask(c, stats, cur):
+    cid, skel = c['id'], c.get('skeleton', '')
+    codes, perf = c.get('codes') or [], c.get('perf') or []
+    pts = []
+    if codes:
+        pts.append('考的代碼：<b>' + esc(short_list(codes, 3)) + '</b>')
+    elif perf:
+        pts.append('考學習表現 <b>' + esc(short_list(perf, 2)) + '</b>（不綁課本單元）')
+    ev = c.get('evidence') or []
+    pts.append(f'難度{esc(c.get("difficulty", "—"))}；佐證題 ' + esc('、'.join(ev[:3])) + (f' 等 {len(ev)} 題' if len(ev) > 3 else ''))
+    rows = [['問法', esc(c.get('stem_pattern', ''))], ['材料', esc(c.get('stimulus', '') or '（卡片沒寫）')]]
+    if c.get('kind') == 'group' and c.get('sub_items'):
+        subs = []
+        for k, s in enumerate(c['sub_items'][:4], 1):
+            no = s.get('no', k)
+            subs.append(f'{no}. ' + esc(s.get('skeleton') or s.get('type') or '') + (f'（{esc(s.get("difficulty"))}）' if s.get('difficulty') else ''))
+        rows.append(['小題', '<br>'.join(subs)])
+    elif c.get('kind') == 'essay' and c.get('parts'):
+        rows.append(['小題', '<br>'.join(esc(p) for p in c['parts'][:4])])
+    if stats is not None:
+        ys = list(stats['years'])
+        if stats['n']:
+            word = '平均得分率' if stats['essay'] else '平均通過率'
+            span = f'{ys[0]}～{ys[-1]} 年依序 ' if len(ys) > 1 else f'{ys[0]} 年 '
+            pts.append(f'新制共 {stats["n"]} 題：{span}' + '、'.join(str(n) for n in stats['years'].values()) + ' 題')
+            pts.append(f'{word} {_pct(stats["mean"])}，待加強學生 {_pct(stats["low"])}' + ('（平均得分÷滿分）' if stats['essay'] else ''))
+        else:
+            pts.append('新制（111 年起）題庫裡沒有歸到這張卡的題目')
+    if len(pts) < 4:
+        pts.append('右邊先看題目給什麼、問什麼；下一頁看怎麼解。')
+    note = []
+    for code in codes[:4]:
+        d = (cur.get('學習內容') or {}).get(code)
+        d = d.get('desc') if isinstance(d, dict) else d
+        if d:
+            note.append(f'{esc(code)}：{esc(d)}')
+    for code in perf[:2]:
+        d = (cur.get('學習表現') or {}).get(code)
+        if isinstance(d, str):
+            note.append(f'{esc(code)}：{esc(d)}')
+    title = f'{skel}在問什麼' if len(skel) <= 10 else '這類題在問什麼'
+    slide = {'title': title, 'phase': '題目拆解', 'id': f'{cid}-ask', 'points': pts[:4]}
+    if note:
+        slide['teacherNote'] = '課綱：' + '<br>'.join(note)
+    return slide, ('compareTable', {'rows': rows})
+
+
+def page_route(c):
+    cid = c['id']
+    steps = split_rule(c.get('answer_rule', '')) or ['（卡片沒有寫 answer_rule）']
+    opt = {'title': '解題路線', 'steps': [esc(s) for s in steps]}
+    pts = ['按「下一步」一步一步看，每一步都要指得出依據。']
+    if c.get('distractors'):
+        pts.append(f'選完用刪去法再核對：其他選項多半是下一頁的 {min(5, len(c["distractors"]))} 種陷阱。')
+    if c.get('kind') == 'group':
+        pts.append('題組：前面的小題各自讀懂，最後一題才統整。')
+    if c.get('kind') == 'essay':
+        pts.append('非選題：每一小題都要寫出算式或理由，才拿得到分。')
+        lv = ((c.get('rubric') or {}).get('levels') or {})
+        if lv:
+            top = max(lv, key=lambda k: int(k) if str(k).isdigit() else -1)
+            opt['conclusion'] = f'滿分（{esc(top)} 級分）要做到：' + esc(lv[top])
+    first = steps[0]
+    ok = len(first) <= 20 and '（' not in first and not re.match(r'第\s*[（(]?\d', first)   # 「第(1)小題…」不適合當標題
+    title = first if ok else (f'解題路線：照這 {len(steps)} 步走' if len(steps) > 1 else '解題路線')
+    return {'title': title, 'phase': '逐步解', 'id': f'{cid}-route', 'points': pts[:4]}, ('stepFlow', opt), steps
+
+
+def page_trap(c, steps):
+    cid = c['id']
+    ds = c.get('distractors') or []
+    ce = c.get('common_errors') or []
+    fix = esc(first_sentence(steps[0] if steps else c.get('answer_rule', ''), 70))
+    if ds:
+        items = []
+        for d in ds[:5]:
+            main, src = split_misconception(d.get('misconception'))
+            it = {'label': '陷阱選項', 'wrong': esc(d.get('rule', '') or main)}
+            if main and d.get('rule'):
+                it['why'] = esc(main)
+            p = pct_of(src)
+            if p is not None:
+                it['pct'] = p
+                src = re.sub(r'\s+', ' ', PCT_RE.sub('', src, count=1)).strip()   # 百分比已經在徽章上，出處只留題號與選了什麼
+            if src:
+                it['src'] = esc(src)
+            if not (it.get('why') or it.get('src')):
+                it['why'] = '這種選項看起來說得通，但對不上題目的依據'
+            items.append(it)
+        opt = {'reveal': True, 'items': items, 'fix': fix}
+        pts = ['先看 ✗ 的陷阱，想想自己會不會選；點卡片看為什麼錯。']
+        if any('pct' in it for it in items):
+            pts.append('百分比取自會考官方選項分析：待加強學生選這類錯答的比例。')
+    else:
+        items = [{'label': '常見錯法', 'wrong': esc(x)} for x in ce[:5]] or [{'label': '常見錯法', 'wrong': '（卡片沒有列常見錯法）'}]
+        opt = {'items': items, 'fix': fix}
+        lv = ((c.get('rubric') or {}).get('levels') or {})
+        if lv:                                   # 非選卡：✓ 放滿分要做到什麼
+            top = max(lv, key=lambda k: int(k) if str(k).isdigit() else -1)
+            opt.update(fix=esc(lv[top]), fixLabel=f'滿分（{esc(top)} 級分）要做到')
+        pts = ['寫完先對照這幾種常見錯法，再看下一頁的評分規準。']
+    if ce:
+        pts.append(esc(fit_list('常見錯法：', ce[:3])))
+    head = '、'.join(ce[:2])
+    title = f'最常錯：{head}' if ce and len(head) <= 16 else f'最常錯的 {len(items)} 種陷阱'
+    return {'title': title, 'phase': '最常錯', 'id': f'{cid}-trap', 'points': pts[:4]}, ('trapPairs', opt)
+
+
+def _quiz_item(stem, options, answer, rationale, c, steps, label=None):
+    """一題選擇題 → quizCard 的一題（選項、正解、每個選項的回饋）與範例框的解析步驟。"""
+    ans = LET.index(str(answer).strip().strip('()（）').upper())
+    texts = [esc(o) for o in options]
+    correct, fbs = parse_feedback(rationale or '', [str(o) for o in options], ans)
+    first = esc(first_sentence(steps[0] if steps else c.get('answer_rule', ''), 60))
+    feedback = []
+    for i in range(len(options)):
+        if i == ans:
+            feedback.append('')
+            continue
+        f = esc(fbs[i]) if fbs[i] else f'這個選項找不到依據。回到解題路線再核對一次：{first}'
+        feedback.append(attach_misconception(f, c.get('distractors') or []))
+    explain = esc(correct) if correct else f'正解是 ({LET[ans]}) {texts[ans]}。{first}'
+    q = {'options': texts, 'answer': LET[ans], 'feedback': feedback, 'explain': explain}
+    if label:
+        q['label'] = label
+    if stem:
+        q['q'] = stem
+    sol = [('✓ ' if label is None else f'{label}：') + (esc(correct) or explain)]
+    wrong_lines = [f'✗ ({LET[i]}) {esc(fbs[i])}' for i in range(len(options)) if i != ans and fbs[i]]
+    return q, sol, wrong_lines
+
+
+def page_try(c, steps):
+    cid = c['id']
+    s = c.get('sample') or {}
+    base = {'phase': '隨堂練習', 'id': f'{cid}-try'}
+    note = '這題是照題型卡自己出的練習題，不是會考原題。'
+    if s.get('options') and s.get('answer'):                         # 單選（含只示範統整小題的題組）
+        q, sol, wrong = _quiz_item(None, s['options'], s['answer'], s.get('rationale'), c, steps)
+        q['q'] = '依左邊範例框的題目，選出答案：'
+        slide = dict(base, title='試一題：先選再看回饋', points=['題目在左邊的範例框；右邊點選項，馬上看到回饋。', '答錯了，回上一頁看它是哪一種陷阱。', note],
+                     example={'q': text_to_html(s.get('stem', '')), 'steps': (sol + wrong)[:4], 'ans': f'({q["answer"]}) {q["options"][LET.index(q["answer"])]}'})
+        return slide, ('quizCard', q)
+    items = s.get('items') or s.get('blanks')
+    if items:                                                         # 題組：小題分頁
+        secs = split_sections(s.get('rationale', '')) or {}
+        unit = '格' if s.get('blanks') else '題'
+        qs, sols = [], []
+        for k, it in enumerate(items[:6], 1):
+            if not (it.get('options') and it.get('answer')):
+                continue
+            label = f'第 {k} {unit}'
+            q, sol, _ = _quiz_item(esc(it.get('stem', '')) if it.get('stem') else None, it['options'], it['answer'],
+                                   secs.get(k, ''), c, steps, label=label)
+            qs.append(q)
+            sols += sol
+        if qs:
+            material = s.get('stimulus') or s.get('stem') or ''
+            slide = dict(base, title='試一題：題組分頁作答', points=['材料在左邊的範例框；右邊上方切換小題，點選項看回饋。', '答錯了，回上一頁看它是哪一種陷阱。', note],
+                         example={'q': text_to_html(material), 'steps': sols[:4], 'ans': '、'.join(f'{q["label"]} ({q["answer"]})' for q in qs)})
+            return slide, ('quizCard', {'questions': qs})
+    if s.get('stem') and s.get('answer'):                             # 非選：先寫再揭曉
+        ans = str(s['answer'])
+        parts = [p.strip() for p in re.split(r'(?=[（(][1-9][)）])', ans) if p.strip()] or [ans]
+        levels = []
+        rat = s.get('rationale') or ''
+        for mo in re.finditer(r'([0-9])\s*級分\s*[：:]\s*(.+?)(?=[0-9]\s*級分\s*[：:]|$)', rat, re.S):
+            levels.append([f'{mo.group(1)} 級分', esc(strip_end(mo.group(2)))])
+        if not levels:
+            lv = ((c.get('rubric') or {}).get('levels') or {})
+            levels = [[f'{k} 級分', esc(v)] for k, v in sorted(lv.items(), key=lambda kv: -int(kv[0]) if str(kv[0]).isdigit() else 0)]
+        if not levels:
+            levels = [['參考答案', '<br>'.join(esc(p) for p in parts)]]
+        slide = dict(base, title='試一題：先寫再對照規準', points=['題目在左邊的範例框，先在紙上寫出完整過程。', '按「顯示解答」看參考答案，再揭曉右邊的評分規準。', note],
+                     example={'q': text_to_html(s['stem']), 'steps': [esc(p) for p in parts][:4]})
+        return slide, ('compareTable', {'head': ['級分', '這題要做到'], 'rows': levels[:5], 'hide': 1,
+                                        'note': '先替自己打分，再按「全部揭曉」或點「？」對照。'})
+    return None, None
+
+
+# ---------------------------------------------------------------- 產生章節檔
+
+def js(v):
+    return json.dumps(v, ensure_ascii=False)
+
+
+def slide_js(sec, sec_name, d, visual):
+    keys = ['sec', 'secName', 'title', 'phase', 'id', 'points']
+    d = dict(d, sec=sec, secName=sec_name)
+    lines = [f'{k}: {js(d[k])}' for k in keys if k in d]
+    if visual:
+        name, opt = visual
+        lines.append(f'visual: (h) => SV.{name}(h, {js(opt)})')
+    for k in ('caption', 'example', 'summary', 'teacherNote'):
+        if k in d:
+            lines.append(f'{k}: {js(d[k])}')
+    return '{\n        ' + ',\n        '.join(lines) + ',\n      }'
+
+
+def build_chapter(ch, color, chap, cards, stats_of, cur, bank_label):
+    secs, slides, sum_items = [], [], []
+    for cid in chap['cards']:
+        c = cards[cid]
+        skel = c.get('skeleton', cid)
+        sec_name = skel if len(skel) <= 8 else skel[:6] + '…'      # 徽章放不下太長的名稱（會把階段標籤擠斷）；完整名稱在章名頁與 sections
+        secs.append(f'{cid} {skel}')
+        s1, v1 = page_ask(c, stats_of(cid), cur)
+        s2, v2, steps = page_route(c)
+        s3, v3 = page_trap(c, steps)
+        s4, v4 = page_try(c, steps)
+        for s, v in ((s1, v1), (s2, v2), (s3, v3), (s4, v4)):
+            if s:
+                slides.append(slide_js(cid, sec_name, s, v))
+        first = first_sentence(steps[0] if steps else '', 34)
+        sum_items.append(({'text': esc(f'{skel}：{first}'), 'to': s2['id']},
+                          {'text': esc(f'{skel}最常錯：{short_list(c.get("common_errors") or [], 2) or "看陷阱選項"}'), 'to': s3['id']},
+                          {'text': esc(f'{skel}：先看問法與材料'), 'to': s1['id']}))
+    items = [x for a, b, _ in sum_items for x in (a, b)]
+    if len(items) > 6:
+        items = [a for a, _, _ in sum_items][:6]
+    if len(items) < 3:
+        items.append(sum_items[0][2])
+    summary = {'title': '本章重點總結', 'phase': '本節總結', 'summary': items, 'caption': '點卡片回到那一頁複習。'}
+    tnote = []
+    if chap.get('page_type'):
+        tnote.append('計畫頁型：' + esc(chap['page_type']))
+    if chap.get('practice'):
+        tnote.append('練習：' + esc(chap['practice']))
+    if tnote:
+        tnote.append('要再加深：照計畫頁型改寫右欄（見 references/other-subjects.md〈從題型卡產生觀念頁〉）')
+        summary['teacherNote'] = '<br>'.join(tnote)
+    last = chap['cards'][-1]
+    slides.append(slide_js(last, '本章重點', summary, None))
+    comment = '\n'.join([
+        f'/* ============ 第 {ch} 章　{safe_comment(chap["name"])} ============',
+        f'   由 card_deck.py 從題型卡產生（{safe_comment(bank_label)}/題型卡/cards.json）：{"、".join(chap["cards"])}',
+    ] + ([f'   計畫頁型：{safe_comment(chap["page_type"])}'] if chap.get('page_type') else [])
+      + ([f'   練習：{safe_comment(chap["practice"])}'] if chap.get('practice') else []) + [
+        '   著作權：只用卡片上自己寫的骨架、規則、迷思與試產題，以及題庫統計數字；不放官方試題原文（佐證題只列題號）。',
+        '   ============================================================ */'])
+    body = (f'{comment}\nwindow.DECK = window.DECK || [];\n(function () {{\n  window.DECK.push({{\n'
+            f'    ch: {ch}, title: {js(chap["name"])}, color: {js(color)},\n'
+            f'    sections: {js(secs)},\n    slides: [\n      ' + ',\n      '.join(slides) + '\n    ],\n  });\n})();\n')
+    return body, len(slides)
+
+
+def safe_comment(s):
+    return str(s).replace('*/', '* /').replace('\n', ' ')
+
+
+def nd_safe(s):
+    """交給 new_deck.py 的 --chapters：冒號、逗號換成全形，免得被當成分隔。"""
+    return str(s).replace(':', '：').replace(',', '，').replace('\n', ' ')
+
+
+def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding='utf-8')
+        except Exception:
+            pass
+    ap = argparse.ArgumentParser(description='從題型卡產生各科觀念頁')
+    ap.add_argument('--bank', required=True, help='題庫資料夾（有 題型卡/cards.json）')
+    ap.add_argument('--cards', default='', help='卡號，逗號分隔')
+    ap.add_argument('--chapters-json', help='章的分法 JSON 檔')
+    ap.add_argument('--title', help='瀏覽器分頁與封面標題')
+    ap.add_argument('--out', required=True, help='輸出資料夾')
+    ap.add_argument('--stats', action='store_true', help='附新制每年題數與通過率')
+    ap.add_argument('--mathjax-local', action='store_true', help='交給 new_deck.py：數學式離線也能排版')
+    ap.add_argument('--theme', choices=('default', 'chalk'), default='default')
+    ap.add_argument('--ch-start', type=int, default=1)
+    ap.add_argument('--force', action='store_true', help='目的資料夾已有章節檔時仍覆寫')
+    ap.add_argument('--scope', help='出題範圍（SCOPE.json 或範圍規格）：沒給 --cards 時用範圍內的題型卡')
+    ap.add_argument('--top', type=int, default=0, help='配合 --scope：只取出題數最多的前 N 張卡')
+    a = ap.parse_args(argv)
+
+    bank = os.path.abspath(a.bank)
+    meta, cards, cur = load_bank(bank)
+    sc = load_scope(a.scope, bank) if a.scope else None
+    if sc is not None:
+        if sc.subject and meta.get('subject') and sc.subject != {'英文': '英語', '寫作': '國文'}.get(meta['subject'], meta['subject']):
+            sys.exit('❌ 範圍是%s，題庫是%s' % (sc.subject, meta.get('subject')))
+        if not a.cards.strip() and not a.chapters_json:
+            ids = [cid for cid in sc.cards if cid in cards]
+            if a.top:
+                ids = sorted(ids, key=lambda c: -((sc.card(c) or {}).get('freq_new_in_scope') or 0))[:a.top]
+            if not ids:
+                sys.exit('❌ 範圍（%s）內沒有題型卡' % sc.label)
+            a.cards = ','.join(ids)
+            print('範圍：%s；用範圍內的題型卡 %d 張：%s' % (sc.label, len(ids), '、'.join(ids)))
+            if len(ids) > 12:
+                print('⚠️ 卡片超過 12 張（%d 章以上），頁面會很長；可用 --top 或縮小範圍' % ((len(ids) + PER_CHAPTER - 1) // PER_CHAPTER))
+        else:
+            want = [x.strip() for x in a.cards.split(',') if x.strip()]
+            if a.chapters_json:
+                with open(a.chapters_json, encoding='utf-8') as fh:
+                    want += [cid for chp in json.load(fh) if isinstance(chp, dict) for cid in chp.get('cards') or []]
+            outside = [cid for cid in dict.fromkeys(want) if cid not in sc.cards]
+            if outside:
+                print('⚠️ 這些卡不在範圍（%s）內：%s' % (sc.label, '、'.join(outside)))
+    subject = meta.get('subject') or ''
+    exam = meta.get('exam') or ''
+    if a.chapters_json:
+        with open(a.chapters_json, encoding='utf-8') as fh:
+            chapters = json.load(fh)
+        if not isinstance(chapters, list) or not chapters:
+            sys.exit('❌ --chapters-json 要是非空的陣列：[{"name": "章名", "cards": ["卡號", …]}, …]')
+        for k, chp in enumerate(chapters, 1):
+            if not isinstance(chp, dict) or not chp.get('cards'):
+                sys.exit(f'❌ --chapters-json 第 {k} 章要有 cards（卡號清單）')
+            chp.setdefault('name', f'{subject}題型（{k}）')
+        wanted = [x for x in a.cards.split(',') if x.strip()]
+        listed = [cid for chp in chapters for cid in chp['cards']]
+        miss = [x.strip() for x in wanted if x.strip() not in listed]
+        if miss:
+            sys.exit('❌ --cards 裡的 %s 沒有出現在 --chapters-json 的任何一章' % '、'.join(miss))
+    else:
+        ids = [x.strip() for x in a.cards.split(',') if x.strip()]
+        if not ids:
+            sys.exit('❌ 要給 --cards 或 --chapters-json')
+        ids = list(dict.fromkeys(ids))
+        groups = [ids[i:i + PER_CHAPTER] for i in range(0, len(ids), PER_CHAPTER)]
+        chapters = []
+        for k, g in enumerate(groups, 1):
+            name = cards[g[0]]['skeleton'] if len(g) == 1 and g[0] in cards else (f'{subject}題型' + (f'（{k}）' if len(groups) > 1 else ''))
+            chapters.append({'name': name, 'cards': g})
+    unknown = [cid for chp in chapters for cid in chp['cards'] if cid not in cards]
+    if unknown:
+        sys.exit('❌ 題型卡裡沒有 %s（%s 共 %d 張卡）' % ('、'.join(unknown), os.path.join(bank, '題型卡', 'cards.json'), len(cards)))
+    dup = sorted({cid for chp in chapters for cid in chp['cards'] if sum(cid in c['cards'] for c in chapters) > 1 or chp['cards'].count(cid) > 1})
+    if dup:
+        sys.exit('❌ 同一張卡出現兩次：%s（頁面 id 會重複）' % '、'.join(dup))
+
+    out = os.path.abspath(a.out)
+    if os.path.isdir(out) and any(re.fullmatch(r'ch\d+\.js', f) for f in os.listdir(out)) and not a.force:
+        sys.exit('❌ %s 已經有章節檔，為避免蓋掉既有內容而停止；確定要重建請加 --force' % out)
+
+    title = a.title or (f'{subject}題型卡觀念頁' if subject else '題型卡觀念頁')
+    specs = [f'{nd_safe(chp["name"])}::' + ','.join(f'{cid} {nd_safe(cards[cid].get("skeleton", cid))}' for cid in chp['cards']) for chp in chapters]
+    cmd = [sys.executable, os.path.join(HERE, 'new_deck.py'), '--out', out, '--title', title,
+           '--eyebrow', '・'.join(x for x in (exam, subject, '題型卡') if x), '--cover-title', title,
+           '--sub', ' · '.join(chp['name'] for chp in chapters), '--home', home_label(title),
+           '--start-label', '開始學習', '--slides-per-section', '1', '--ch-start', str(a.ch_start),
+           '--theme', a.theme, '--chapters', *specs]
+    if a.mathjax_local:
+        cmd.append('--mathjax-local')
+    if a.force:
+        cmd.append('--force')
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8')
+    if r.returncode:
+        sys.exit('❌ new_deck.py 失敗：\n' + r.stdout + r.stderr)
+
+    stats_cache = {}
+    def stats_of(cid):
+        if not a.stats:
+            return None
+        if cid not in stats_cache:
+            stats_cache[cid] = card_stats(bank, cid)
+        return stats_cache[cid]
+
+    total = 0
+    bank_label = os.path.basename(bank)
+    for k, chp in enumerate(chapters):
+        ch = a.ch_start + k
+        src, n = build_chapter(ch, PALETTE[k % len(PALETTE)], chp, cards, stats_of, cur, bank_label)
+        with open(os.path.join(out, f'ch{ch}.js'), 'w', encoding='utf-8', newline='\n') as fh:
+            fh.write(src)
+        total += n
+    # new_deck.py 寫的雜湊是骨架的；章節檔換掉之後重記一次，verify_deck.js 才不會說「?v= 之後改過」
+    with open(os.path.join(out, 'index.html'), encoding='utf-8') as fh:
+        mo = re.search(r'\?v=([0-9A-Za-z]+)', fh.read())
+    sys.path.insert(0, HERE)
+    from bump_version import write_stamp
+    write_stamp(out, mo.group(1) if mo else 'x')
+
+    n_cards = sum(len(chp['cards']) for chp in chapters)
+    print('✅ 已從題型卡產生 %s' % out)
+    print('   %s%s：%d 張卡、%d 章、%d 頁（含總結，不含章名頁）' % (exam, subject, n_cards, len(chapters), total))
+    for k, chp in enumerate(chapters):
+        print('   第 %d 章 %s：%s' % (a.ch_start + k, chp['name'], '、'.join(chp['cards'])))
+    print('下一步：')
+    print('  node %s %s' % (os.path.join(HERE, 'verify_deck.js'), out))
+    print('  python-tools-python %s %s --out <截圖資料夾>' % (os.path.join(HERE, 'check_in_browser.py'), out))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_SCRIPTS_CARD_DECK_PY_7690CEEFE8
+
 # math-concept-page/scripts/check_in_browser.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/scripts/check_in_browser.py")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/scripts/check_in_browser.py" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_SCRIPTS_CHECK_IN_BROWSER_PY_1AEBF2FC84'
@@ -5911,6 +7497,10 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/scripts/check_in_browser.py" <<'AG
      每個尺寸都檢查右欄「圖＋控制列」有沒有被裁切（縮到下限還放不下）。
   6. （math-concept-page 新增）SV.lens 鏡頭頁：每個鏡頭各截一張 page-<i>-lens-<id>.png，
      每個開關切到相反狀態再截一張 page-<i>-lens-<id>-<開關>-flip.png，讓「破壞條件」下的讀數看得到。
+  6b.（math-concept-page 新增，2026-12-04）各科通用的按鈕樣板（[data-tpl]）：單選小測點一個錯的選項、再點正解，
+     兩次都要看得到回饋（在畫面內、沒被右欄切掉、有字），截圖 page-<i>-quiz-wrong.png、page-<i>-quiz.png；
+     解題路線、短文標記、因果鏈按「下一步」到最後、對照卡與對照表按「全部打開／揭曉」、變因表按「看答案」、
+     時間軸點第一個事件、句型色塊切到最後一種，做完再檢查一次右欄有沒有被裁切，截圖 page-<i>-tpl<k>.png。
   7. （math-concept-page 新增）課堂工具：工具列有 #dkDraw／#dkTimer 時，每個尺寸在第 1 頁實測一次：
      面板預設隱藏、按鈕打得開、焦點移進面板、整個面板在畫面內、不推動投影片；抽籤範圍設 1～2 連抽
      不重複、第三次說全部抽過、重置清空；計時設 2 秒，跑的時候工具列有倒數、時間到出現頂端橫幅；
@@ -6415,6 +8005,81 @@ def shoot_lenses(page, i, out, shots):
             page.wait_for_timeout(150)
 
 
+# ---------- math-concept-page 新增（2026-12-04）：各科通用的按鈕樣板實際點一次 ----------
+TPL_LIST_JS = r"""() => [...document.querySelectorAll('#slide [data-tpl]')].map((r) => ({
+  name: r.dataset.tpl,
+  acts: [...new Set([...r.querySelectorAll('[data-act]')].map((b) => b.dataset.act))],
+}))"""
+
+# 回饋（或說明框）看得到：有字、visibility 不是 hidden、捲到畫面內後整塊在視窗裡，而且沒有被右欄切掉
+FB_VISIBLE_JS = r"""([k, sel]) => {
+  const r = document.querySelectorAll('#slide [data-tpl]')[k];
+  const e = r && r.querySelector(sel);
+  if (!e) return '找不到回饋框';
+  e.scrollIntoView({ block: 'nearest' });
+  const b = e.getBoundingClientRect(), cs = getComputedStyle(e.closest('[data-layer]') || e);
+  if (cs.visibility === 'hidden' || !b.width || !b.height) return '回饋框是隱藏的';
+  if (!e.innerText.trim()) return '回饋框沒有字';
+  if (b.top < -1 || b.bottom > innerHeight + 1) return `回饋框在畫面外（上 ${Math.round(b.top)}、下 ${Math.round(b.bottom)}，視窗高 ${innerHeight}）`;
+  const host = e.closest('.visual-host'), hb = host.getBoundingClientRect();
+  const clip = getComputedStyle(host).overflowY === 'hidden';
+  if (clip && (b.bottom > hb.bottom + 2 || b.top < hb.top - 2)) return `回饋框被右欄切掉（回饋下緣 ${Math.round(b.bottom)}、右欄下緣 ${Math.round(hb.bottom)}）`;
+  return '';
+}"""
+
+
+def check_templates(page, i, label, out, problems, shots):
+    """各科通用的按鈕樣板：點一次主要的按鈕，看回饋或揭曉的內容看得到、右欄沒有被裁切，並截圖。"""
+    tpls = page.evaluate(TPL_LIST_JS)
+    for k, t in enumerate(tpls):
+        root = page.locator("#slide [data-tpl]").nth(k)
+        name, acts = t["name"], set(t["acts"])
+        if not acts:          # 靜態寫法（不遮欄的表格、不翻面的對照卡…）沒有按鈕可點
+            continue
+        where = f"p={i} [{label}] SV.{name}"
+        try:
+            if name == "quizCard" and "pick" in acts:
+                wrong = root.locator('[data-act="pick"][data-ok="0"]')
+                for shot_name, loc in (("quiz-wrong", wrong.first), ("quiz", root.locator('[data-act="pick"][data-ok="1"]').first)):
+                    if not loc.count():
+                        continue
+                    loc.click(timeout=5000)
+                    page.wait_for_timeout(350)
+                    why = page.evaluate(FB_VISIBLE_JS, [k, ".ntp-on [data-fb]"])
+                    if why:
+                        problems.append(f"{where} 點了選項，{why}：學生看不到回饋")
+                    shot = out / f"page-{i:02d}-{shot_name}{'' if k == 0 else k}.png"
+                    page.screenshot(path=str(shot)); shots.append(shot)
+                continue
+            if "next" in acts:
+                for _ in range(12):
+                    nxt = root.locator('[data-act="next"]')
+                    if not nxt.count() or nxt.is_disabled():
+                        break
+                    nxt.click(timeout=5000)
+                    page.wait_for_timeout(150)
+            for act in ("all", "answer", "flip"):
+                b = root.locator(f'[data-act="{act}"]')
+                if act in acts and b.count() and not b.is_disabled():
+                    b.click(timeout=5000)
+                    page.wait_for_timeout(200)
+            for act in ("ev", "form"):
+                if act in acts:
+                    b = root.locator(f'[data-act="{act}"]')
+                    (b.first if act == "ev" else b.last).click(timeout=5000)
+                    page.wait_for_timeout(200)
+                    if act == "ev":
+                        why = page.evaluate(FB_VISIBLE_JS, [k, ".ntp-on > div"])
+                        if why:
+                            problems.append(f"{where} 點了事件，說明框{why.replace('回饋框', '')}")
+            page.wait_for_timeout(250)
+            check_clip(page, i, label + f" SV.{name} 點完", problems)
+            shot = out / f"page-{i:02d}-tpl{k}.png"
+            page.screenshot(path=str(shot)); shots.append(shot)
+        except Exception as e:   # 按鈕被蓋住、點不到：寫進問題清單，接著測下一個樣板
+            problems.append(f"{where} 的按鈕點不到：{err_line(e)}")
+
+
 def err_line(e):
     """例外的第一行；訊息是空的（或只有換行）也不會再出錯。"""
     lines = [ln for ln in str(e).splitlines() if ln.strip()]
@@ -6468,6 +8133,7 @@ def check_page(page, base, i, label, suffix, first, out, a, problems, notes, sho
         shoot_lenses(page, i, out, shots)                     # math-concept-page 新增
         check_animation(page, i, out, problems, notes, shots)   # math-concept-page 新增
         check_summary(page, i, problems)                         # math-concept-page 新增
+        check_templates(page, i, label, out, problems, shots)    # math-concept-page 新增（2026-12-04）
 
 
 # math-concept-page 新增：右欄內容比欄位寬（要橫向滑才看得到）、控制列的標籤或滑桿超出右欄（被切掉）
@@ -10297,7 +11963,9 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/scripts/verify_deck.js" <<'AGENT_L
  *   [載入]   index.html 的 chN.js 標籤與實際檔案是否一致、?v= 版本號是否一致、章節檔比 index.html 新（?v= 沒換）
  *   [超綱]   --forbid 指定的詞若出現在投影片文字中就報警
  *   以下為 math-concept-page 新增：
- *   [樣板]   templates.js 的 20 個樣板（SV.algebraTiles、SV.numberLine 等）實際執行並掃過每個滑桿
+ *   [樣板]   templates.js 的 20 個樣板（SV.algebraTiles、SV.numberLine 等）實際執行並掃過每個滑桿；
+ *            各科通用的 9 個按鈕樣板（SV.quizCard、SV.stepFlow、SV.trapPairs 等）透過 window.deckTplStates
+ *            回報有幾種畫面，逐一切過去，任何一種畫面出錯都報錯；這些按鈕頁也算互動頁
  *   [影片]   animation 的 mp4／封面圖存在、是相對路徑、檔頭是 MP4、解鎖條件做得到
  *   [總結]   summary 重點總結頁的每條連結都找得到目標頁
  *   [驗算]   範例 steps 與 ans 裡用 = 接起來的算式逐段算數值核對（含字母的鏈要能代值才核對）
@@ -10596,7 +12264,8 @@ function lensCheck(l, st) {
    - 只含數字（與 + − × ÷ ( ) ^ √ π、分數）的鏈一定核對。
    - 含字母的鏈：題目、步驟或答案裡有「x=數字」可以代進去時才核對；同一個字母有好幾個值
      （例如 x=2 或 x=−3）時，任何一組代進去成立就算過。代不進去時只核對鏈裡純數字的那幾段。
-   - 前後接著比號（:）、問號、≈、∠、%、「又」「分之」「個」這類字時，算式邊界抓不準，整條略過：寧可漏查也不誤報。
+   - 前後接著比號（: 與兩邊都是數字或字母的全形「：」，例如 6：15＝2：5）、問號、≈、∠、%、「又」「分之」「個」這類字時，
+     算式邊界抓不準，整條略過：寧可漏查也不誤報。
    - 故意寫錯的示範：整條含 ✗、包在 <s>…</s>／<del>…</del> 裡、該頁 phase 是「錯誤分析」，或 example.check: false，都不檢查。 */
 const CHAIN = { numeric: 0, substituted: 0, skipped: 0 };
 const SEP = '\u0001';
@@ -10685,6 +12354,11 @@ function sideOK(ctx, isLeft) {
   const t = isLeft ? ctx.replace(/\s+$/, '') : ctx.replace(/^\s+/, '');
   if (!t) return { ok: true, cjk: false };
   const ch = isLeft ? t[t.length - 1] : t[0];
+  // 全形冒號兩邊都是數字或字母（6：15、AO：OC）是比號，不是「高：…」這種標題冒號：算式邊界抓不準，略過
+  if (ch === '：') {
+    const far = (isLeft ? t.slice(0, -1).replace(/\s+$/, '').slice(-1) : t.slice(1).replace(/^\s+/, '')[0]) || '';
+    if (/[0-9A-Za-z)）]/.test(far)) return { ok: false, cjk: false };
+  }
   if (SAFE_PUNCT.has(ch)) return { ok: true, cjk: false };
   if (isCJK(ch)) return { ok: !(isLeft ? LEFT_BAD.some((w) => t.endsWith(w)) : RIGHT_BAD.some((w) => t.startsWith(w))), cjk: true };
   return { ok: false, cjk: false };
@@ -10914,12 +12588,18 @@ sandbox.globalThis = sandbox;
 // math-concept-page 新增：引擎提供的 window.deckAnswered()（互動作答完成 → 解鎖影片）
 sandbox.window.deckAnswered = () => {};
 sandbox.deckAnswered = sandbox.window.deckAnswered;
+// math-concept-page 新增（2026-12-04）：按鈕樣板回報「有幾種畫面、怎麼切過去」，執行完 visual() 後逐一切換檢查。
+// 瀏覽器裡沒有這個函式，樣板就不回報。
+const TPL_STATES = [];
+sandbox.window.deckTplStates = (h, name, n, go) => { TPL_STATES.push({ name, n, go }); };
 vm.createContext(sandbox);
 
 // math-concept-page 新增：把真正的 templates.js 載進沙盒，掛到 SV stub 上，樣板的程式會實際執行
 const TEMPLATE_APIS = ['algebraTiles', 'longDivSteps', 'crossSteps', 'binomialSquare', 'diffSquareCut', 'squareGrid', 'shadowExplore',
   'numberLine', 'barChart', 'histogram', 'pieChart', 'boxPlot', 'probTree', 'outcomeGrid', 'proofTable', 'compassSteps',
-  'solidNet', 'threeView', 'barModel', 'fractionBar'];
+  'solidNet', 'threeView', 'barModel', 'fractionBar',
+  // 各科通用的按鈕樣板（2026-12-04）
+  'stepFlow', 'trapPairs', 'quizCard', 'compareTable', 'timeline', 'causeChain', 'annotatePassage', 'variableTable', 'sentenceBlocks'];
 for (const cand of [path.join(dir, 'templates.js'), path.join(__dirname, '..', 'assets', 'deck', 'templates.js')]) {
   if (!fs.existsSync(cand)) continue;
   try { vm.runInContext(fs.readFileSync(cand, 'utf8'), sandbox, { filename: 'templates.js' }); }
@@ -11097,7 +12777,7 @@ DECK.forEach((chap, ci) => {
     if (typeof s.visual === 'function') {
       const h = makeHost();
       SWEEP.tag = tag; SWEEP.at = '';
-      const lensBefore = lensNoCheck.length, vanishBefore = plotVanish.length, fboxBefore = fboxTex.length;
+      const lensBefore = lensNoCheck.length, vanishBefore = plotVanish.length, fboxBefore = fboxTex.length, tplBefore = TPL_STATES.length;
       // 第一次繪製：滑桿讀到 HTML 宣告的初始值；萬一 stub 仍餵到不合理的數字，
       // 先「暫記」錯誤，等用真正的 value 重跑成功就不算數。
       let firstErr = null;
@@ -11160,6 +12840,15 @@ DECK.forEach((chap, ci) => {
         }
       });
 
+      // math-concept-page（2026-12-04）：按鈕樣板的每一種畫面（下一步、點選項、揭曉、切分頁…）都切過去一次
+      const tplRegs = TPL_STATES.slice(tplBefore);
+      tplRegs.forEach((r) => {
+        if (!Number.isInteger(r.n) || r.n < 1 || typeof r.go !== 'function') { err(`${tag}：SV.${r.name} 回報的畫面數不合理（${r.n}）`); return; }
+        for (let k = 0; k < Math.min(r.n, 400); k++) {
+          SWEEP.at = `SV.${r.name} 第 ${k + 1} 種畫面 `;
+          try { r.go(k); } catch (e) { err(`${tag}：SV.${r.name} 切到第 ${k + 1} 種畫面（共 ${r.n} 種）時出錯 → ${e.message}`); break; }
+        }
+      });
       SWEEP.at = '';
       [...new Set(fboxTex.slice(fboxBefore))].forEach((tx) => braceCheck(tag, 'SV.fbox 的 tex', tx));
       plotVanish.slice(vanishBefore).forEach((m) => warn(`${tag}：SV.plot ${m}；那個值沒有意義就加 nonzero: true 或改滑桿範圍，有意義就在 readout 說明`));
@@ -11175,7 +12864,7 @@ DECK.forEach((chap, ci) => {
       // 只用按鈕、選單（onclick／addEventListener）的頁也算互動；querySelectorAll 在 stub 裡是空的，所以另看原始碼
       const clickKeys = Object.keys(h._kids || {}).filter((k) => h._kids[k] && (h._kids[k].onclick || h._kids[k].onchange || h._kids[k]._ev));
       const handlerInSrc = /<(button|select|input)\b/.test(html) && /\.(onclick|onchange|oninput)\s*=|addEventListener\s*\(/.test(String(s.visual));
-      if (hasCtrl || sliderKeys.length || clickKeys.length || h._ev || handlerInSrc) { interactive++; chapInteractive++; }
+      if (hasCtrl || sliderKeys.length || clickKeys.length || h._ev || handlerInSrc || tplRegs.length) { interactive++; chapInteractive++; }
       if (inputs.length > 2) warn(`${tag}：有 ${inputs.length} 個滑桿（建議最多 2 個）`);
 
       // viewBox 版面（同一頁重複繪製多次，只檢查不重複的尺寸）
@@ -11194,7 +12883,7 @@ DECK.forEach((chap, ci) => {
 
   // 每章至少 3 頁有互動（SKILL 驗收）；一題教學、只有幾頁的章不算
   if (chapContent >= 6 && chapInteractive < 3) {
-    warn(`${where}：${chapContent} 張內容頁只有 ${chapInteractive} 頁有互動（每章至少 3 頁；可用滑桿、SV.stepper、SV.plot、SV.lens 或樣板）`);
+    warn(`${where}：${chapContent} 張內容頁只有 ${chapInteractive} 頁有互動（每章至少 3 頁；可用滑桿、SV.stepper、SV.plot、SV.lens、樣板，或 SV.quizCard、SV.stepFlow 這類按鈕樣板）`);
   }
 
   // sections 與實際使用的 sec 是否對得起來
@@ -11378,7 +13067,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/run_verify_tests.js" <<'AGEN
  *
  *   node tests/run_verify_tests.js
  *
- * 在系統暫存資料夾組出 15 份小教學頁（第 1 份 pass 含三章），跑 verify_deck.js 檢查結果（照執行順序）：
+ * 在系統暫存資料夾組出 17 份小教學頁（第 1 份 pass 含三章），跑 verify_deck.js 檢查結果（照執行順序）：
  *   1. pass           第 1 章 chains-pass（容易讀錯的等號鏈不誤報）、第 2 章 features-pass（二十個樣板、解說影片、
  *                     重點總結頁、老師備忘）、第 3 章 geometry-pass（SV.angleAt、優角、鏡頭 check 寫對）：0 個錯誤
  *   2. chains-fail    每頁一條算錯的鏈：每頁都要報出「等號鏈」錯誤
@@ -11395,6 +13084,9 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/run_verify_tests.js" <<'AGEN
  *  14. behind         engine.js 版本較舊、style.css 沒有 deck-version：提醒；pass 和技能同版：不提醒
  *  15. stale-version  沒有 .deck-stamp.json 時章節檔比 index.html 新：提醒；index.html 較新：不提醒
  *                     （有雜湊紀錄時比 SHA-256，由 tests/test_new_deck_bump.py 測）
+ *  16. nonmath-pass   各科通用的 9 個按鈕樣板寫對：0 個錯誤、0 個提醒；第 1 章 10 頁全部算互動頁，第 2 章靜態寫法不算
+ *  17. nonmath-fail   單選題兩個正解、錯誤選項沒回饋、答案對不到、步驟是空的、表格格數不同、事件不在時期裡、
+ *                     標記找不到…，以及切到某一種畫面才出錯（deckTplStates）：每頁代號都要出現在錯誤裡
  * 另外跑 tests/svg_angle_test.js（svg.js 的角弧在瀏覽器以外直接算）與 tests/plot_parse_test.js（算式解析的邊界）。
  * 全部符合時印出 VERIFY_TESTS ok 並 exit 0。改了 verify_deck.js、svg.js 或 templates.js 之後跑一次。
  */
@@ -11557,6 +13249,18 @@ fs.utimesSync(path.join(stale, 'index.html'), later2, later2);
 const st2 = run(stale);
 expect(!st2.warns.some((l) => /比 index\.html 新/.test(l)), 'stale-version：index.html 較新時不該提醒', st2.out);
 
+// 各科通用的按鈕樣板：寫對的不報錯、算互動頁；寫錯的每一頁都擋下（含切換到某一種畫面才出錯）
+const np = run(makeDeck('nonmath-pass', ['nonmath-pass.js']));
+expect(np.code === 0, 'nonmath-pass 應該全部通過，卻有錯誤', np.out);
+expect(!np.warns.some((l) => !/比 index\.html 新/.test(l)), 'nonmath-pass 不該有任何提醒', np.out);
+expect(/互動頁 10 張/.test(np.out), 'nonmath-pass：第 1 章 10 頁按鈕樣板都要算互動頁、第 2 章靜態寫法不算（應該剛好 10 張）', np.out);
+const nf = run(makeDeck('nonmath-fail', ['nonmath-fail.js']));
+expect(nf.code === 1, 'nonmath-fail 應該 exit 1', nf.out);
+Array.from({ length: 14 }, (_, i) => 'N' + (i + 1)).forEach((k) => {
+  expect(nf.errors.some((l) => l.includes(`「${k} `)), `nonmath-fail：${k} 沒有被抓到`, nf.out);
+});
+expect(nf.errors.some((l) => l.includes('「N13 ') && /切到第 3 種畫面（共 3 種）時出錯/.test(l)), 'nonmath-fail：N13 要說明是第幾種畫面出錯', nf.out);
+
 if (process.env.KEEP_TEST_DECKS) console.log('測試教學頁保留在 ' + work);   // 除錯用：保留資料夾
 else fs.rmSync(work, { recursive: true, force: true });
 if (fails.length) {
@@ -11564,7 +13268,7 @@ if (fails.length) {
   console.log(`VERIFY_TESTS failed=${fails.length}`);
   process.exit(1);
 }
-console.log('VERIFY_TESTS ok（15 份測試教學頁：大括號、整條線消失、每章互動頁下限、?v= 沒換、字型缺字、共用檔落後、不誤報、新功能通過、算錯的鏈、寫錯的設定、翻面的角弧、對不上的讀數（含開關 × 滑桿組合）、排頁流程、舊版 svg.js、老師備忘寫錯、舊版 engine.js／style.css 都抓到；svg.js 角弧與 plot.js 解析測試通過）');
+console.log('VERIFY_TESTS ok（17 份測試教學頁：各科按鈕樣板寫對不誤報、寫錯與切換畫面出錯都擋下、大括號、整條線消失、每章互動頁下限、?v= 沒換、字型缺字、共用檔落後、不誤報、新功能通過、算錯的鏈、寫錯的設定、翻面的角弧、對不上的讀數（含開關 × 滑桿組合）、排頁流程、舊版 svg.js、老師備忘寫錯、舊版 engine.js／style.css 都抓到；svg.js 角弧與 plot.js 解析測試通過）');
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_RUN_VERIFY_TESTS_JS_5E28AA0FA4
 
 # math-concept-page/tests/svg_angle_test.js
@@ -11668,6 +13372,426 @@ if (fails.length) { fails.forEach((m) => console.log('FAIL ' + m)); console.log(
 console.log('SVG_ANGLE_TESTS ok');
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_SVG_ANGLE_TEST_JS_615D59CC87
 
+# math-concept-page/tests/test_card_deck.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_card_deck.py")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_card_deck.py" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_CARD_DECK_PY_70761938B0'
+"""card_deck.py 的回歸測試（標準函式庫＋node 即可跑；用暫存資料夾裡的假題庫，不依賴真實題庫）。
+
+  python3 -m unittest discover -s tests -p 'test_card_deck.py'
+
+1. 選擇卡、題組卡、非選卡各一張：產生的教學頁 verify_deck.js 0 錯誤 0 提醒；每張卡 4 頁＋每章總結；
+   題組分頁、非選改成「先寫再揭曉」；每個錯誤選項都有回饋
+2. 著作權：題庫裡的官方試題原文（questions 的 text、options）不會出現在章節檔，佐證題號會出現
+3. --stats：新制（111 年起）題數、平均與待加強通過率從題庫算；非選題用平均得分 ÷ 滿分；110 年以前不算
+4. 目的地已有章節檔：不加 --force 拒絕、檔案不變；--force 才覆寫
+5. --chapters-json：章名、計畫頁型寫進總結頁的老師備忘；卡號不存在、同一張卡出現兩次：報錯且不產生章節檔
+6. 小工具：rationale 拆成每個選項的回饋（(A) 標記、選 D 之後的 A／B、C、選項文字、併在一起的「B、C 是…」、
+   開頭是數字的選項）、answer_rule 拆步驟、迷思拆出處與百分比、缺字（⁸、≈）處理
+"""
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts" / "card_deck.py"
+VERIFY = ROOT / "scripts" / "verify_deck.js"
+NODE = shutil.which("node")
+sys.path.insert(0, str(ROOT / "scripts"))
+import card_deck as cd  # noqa: E402
+
+SECRET = "官方原文不能出現XYZ"
+
+CARDS = [
+    {
+        "id": "TST-C01", "kind": "choice", "skeleton": "依文本判斷原因", "codes": ["Ad-IV-2"], "perf": ["5-IV-3"],
+        "difficulty": "中", "target_pass_rate": [0.5, 0.7], "evidence": ["111-03", "112-05", "113-07", "114-09"],
+        "stem_pattern": "一段自己寫的短文，問現象最可能的原因。",
+        "stimulus": "白話短文 150 字，要有因果。",
+        "variables": "文本主題、問法。",
+        "answer_rule": "先找出題目問的現象；再回原文找造成它的句子，選唯一有依據的原因",
+        "distractors": [
+            {"rule": "把結果當成原因", "misconception": "因果倒置（112-05 待加強學生約 41% 選這類）"},
+            {"rule": "常識上合理但文本沒提", "misconception": "用常識作答；113-07 待加強 28～32% 選此"},
+            {"rule": "文中有提到但和現象無關", "misconception": "只看關鍵詞"},
+        ],
+        "quality_checks": ["正解要指得出依據句"],
+        "common_errors": ["因果倒置", "用常識作答", "只看關鍵詞"],
+        "sample": {
+            "source": "self",
+            "stem": "「小鎮把路燈換成感應式以後，夜裡的電費少了三成。」電費減少的原因最可能是下列何者？",
+            "options": ["夜裡的人變少", "路燈只在有人經過時才亮", "電價調降", "小鎮多了商店"],
+            "answer": "B",
+            "rationale": "感應式路燈沒人時不亮，用電減少，B 有依據。(A)文中沒提人數，對應誘答2；(C)電價是常識猜測，對應誘答2；(D)商店與電費無關，對應誘答3。",
+        },
+    },
+    {
+        "id": "TST-G01", "kind": "group", "skeleton": "實驗題組", "codes": [], "perf": ["po-IV-1"], "content_none_ok": True,
+        "difficulty": "中", "evidence": ["111-20", "112-21"],
+        "stem_pattern": "一個實驗情境，出兩小題：先找變因，再推論。",
+        "stimulus": "實驗步驟與一張數據表。",
+        "answer_rule": "第 1 小題找出刻意改變的量；第 2 小題逐組比較數據，再下不超出資料的結論",
+        "sub_items": [{"no": 1, "skeleton": "找操縱與應變變因", "difficulty": "易"}, {"no": 2, "skeleton": "依數據推論", "difficulty": "中"}],
+        "distractors": [{"rule": "把控制變因當操縱變因", "misconception": "變因分不清"},
+                        {"rule": "結論說得太滿", "misconception": "推論超出資料"},
+                        {"rule": "只看一組數據", "misconception": "沒有逐組比較"}],
+        "common_errors": ["變因分不清", "結論過度"],
+        "sample": {
+            "source": "self",
+            "stimulus": "小安把同樣的方糖放進不同溫度的水裡，記錄溶完的時間：\n｜水溫｜時間｜\n｜20℃｜90 秒｜\n｜60℃｜30 秒｜",
+            "items": [
+                {"stem": "操縱變因是哪一個？", "options": ["水溫", "溶完的時間", "方糖大小", "水量"], "answer": "A"},
+                {"stem": "下列推論何者最合理？", "options": ["水溫越高溶得越快", "方糖在 80℃一定 10 秒溶完", "水量會影響時間", "60℃的方糖比較小"], "answer": "A"},
+            ],
+            "rationale": "第 1 小題：刻意改變的是水溫，選 A；B 是應變變因，C、D 是控制變因。第 2 小題：兩組比較，溫度高的溶得快，選 A；B 超出資料，C 沒有改變水量，D 方糖相同。",
+        },
+    },
+    {
+        "id": "TST-E01", "kind": "essay", "skeleton": "依規則計算再判斷", "codes": ["N-7-1"], "difficulty": "難",
+        "evidence": ["111-N1", "112-N1"],
+        "stem_pattern": "給一個比率規則，第 1 小題算值，第 2 小題判斷說法對不對。",
+        "stimulus": "生活情境與一個公式。",
+        "answer_rule": "第(1)小題依規則代入；第(2)小題舉出符合條件但結論不成立的反例",
+        "parts": ["(1) 代入規則算值（保底）", "(2) 判斷並說明理由（鑑別）"],
+        "rubric": {"levels": {"3": "兩小題都對且理由完整", "2": "(1) 對，(2) 方向對但不完整", "1": "只有 (1) 對", "0": "都不對"}},
+        "common_errors": ["只舉支持的例子", "比率與數量混淆"],
+        "sample": {
+            "source": "self",
+            "stem": "退貨率＝退貨件數÷售出件數×100%。A 款售出 400 件、退貨 18 件。\n(1) A 款的退貨率是多少？\n(2) B 款退貨率較低，退貨件數一定較少嗎？",
+            "answer": "(1) 18÷400×100%＝4.5%。(2) 不一定。B 款售出 1000 件、退貨 30 件，退貨率 3%，但 30＞18。",
+            "rationale": "3 級分：兩小題都對並舉出反例。2 級分：(1) 對、(2) 反例沒驗算。1 級分：只有 (1) 對。0 級分：只寫對或不對。",
+        },
+    },
+    {
+        "id": "TST-C02", "kind": "choice", "skeleton": "指數律", "codes": ["N-7-3"], "difficulty": "易", "evidence": ["113-01", "114-01"],
+        "stem_pattern": "同底數相乘除。", "stimulus": "無。",
+        "answer_rule": "同底數相乘指數相加、相除指數相減",
+        "distractors": [{"rule": "指數相乘", "misconception": "把乘法律記錯"}, {"rule": "全部相加", "misconception": "不分乘除"},
+                        {"rule": "相乘後再減", "misconception": "記錯順序"}],
+        "common_errors": ["指數相乘", "不分乘除"],
+        "sample": {"source": "self", "stem": "5¹⁰×5³÷5⁵＝？", "options": ["5⁶", "5⁸", "5¹⁸", "5²⁵"], "answer": "B",
+                   "rationale": "由左而右：5¹⁰×5³＝5¹³，再除以 5⁵ 得 5⁸，選 (B)。(A) 指數相乘再相除；(C) 全部相加；(D) 相乘後再減。"},
+    },
+]
+
+QUESTIONS = {
+    110: [{"id": "110-01", "year": 110, "type": "choice", "skeleton": "TST-C01", "pass_rate": 0.1, "pass_by_level": {"待加強": 0.0}, "text": SECRET}],
+    111: [{"id": "111-03", "year": 111, "type": "choice", "skeleton": "TST-C01", "pass_rate": 0.6, "pass_by_level": {"待加強": 0.3},
+           "text": SECRET, "options_pct": {}},
+          {"id": "111-N1", "year": 111, "type": "essay", "skeleton": "TST-E01", "max_score": 3, "score_mean": 1.5,
+           "score_by_level": {"待加強": 0.3}, "text": SECRET}],
+    112: [{"id": "112-05", "year": 112, "type": "choice", "skeleton": "TST-C01", "pass_rate": 0.8, "pass_by_level": {"待加強": 0.5}, "text": SECRET},
+          {"id": "112-06", "year": 112, "type": "choice", "skeleton": "TST-C01", "pass_rate": 0.7, "pass_by_level": {"待加強": 0.4}, "text": SECRET}],
+}
+
+
+def make_bank(root: Path) -> Path:
+    bank = root / "bank"
+    (bank / "題型卡").mkdir(parents=True)
+    (bank / "data").mkdir()
+    (bank / "BANK.json").write_text(json.dumps({"subject": "測試科", "exam": "會考", "years": [110, 111, 112]}, ensure_ascii=False), encoding="utf-8")
+    (bank / "題型卡" / "cards.json").write_text(json.dumps(CARDS, ensure_ascii=False), encoding="utf-8")
+    for y, qs in QUESTIONS.items():
+        (bank / "data" / f"questions_{y}.json").write_text(json.dumps(qs, ensure_ascii=False), encoding="utf-8")
+    (bank / "data" / "curriculum.json").write_text(json.dumps({"學習內容": {"Ad-IV-2": {"desc": "現代散文。"}}, "學習表現": {"5-IV-3": "理解文本。"}},
+                                                              ensure_ascii=False), encoding="utf-8")
+    return bank
+
+
+def run(*args):
+    return subprocess.run([sys.executable, str(SCRIPT), *[str(a) for a in args]], capture_output=True, text=True)
+
+
+def verify(deck):
+    r = subprocess.run([NODE, str(VERIFY), str(deck)], capture_output=True, text=True)
+    return r.returncode, r.stdout + r.stderr
+
+
+def deck_json(deck: Path, ch: int):
+    """用 node 載入章節檔，把投影片（visual 換成函式原始碼）印成 JSON。"""
+    js = ("global.window={};global.SV={};require(process.argv[1]);"
+          "console.log(JSON.stringify(window.DECK,(k,v)=>typeof v==='function'?String(v):v))")
+    r = subprocess.run([NODE, "-e", js, str(deck / f"ch{ch}.js")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)[0]
+
+
+@unittest.skipUnless(NODE, "需要 node")
+class CardDeckTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="mcp-carddeck-"))
+        self.bank = make_bank(self.tmp)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_three_kinds_pass_verify(self):
+        out = self.tmp / "deck"
+        r = run("--bank", self.bank, "--cards", "TST-C01,TST-G01,TST-E01", "--out", out, "--stats")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        code, log = verify(out)
+        self.assertEqual(code, 0, log)
+        self.assertNotIn("⚠️", log)                       # 0 提醒（含 ?v= 雜湊、互動頁下限、要點字數）
+        chap = deck_json(out, 1)
+        ids = [s.get("id") for s in chap["slides"]]
+        for cid in ("TST-C01", "TST-G01", "TST-E01"):
+            for page in ("ask", "route", "trap", "try"):
+                self.assertIn(f"{cid}-{page}", ids)
+        self.assertEqual(len(chap["slides"]), 13)           # 3 張卡 × 4 頁＋總結
+        self.assertTrue(chap["slides"][-1]["summary"])
+        vis = {s["id"]: s.get("visual", "") for s in chap["slides"] if s.get("id")}
+        self.assertIn("SV.stepFlow", vis["TST-C01-route"])
+        self.assertIn("SV.trapPairs", vis["TST-C01-trap"])
+        self.assertIn("SV.quizCard", vis["TST-C01-try"])
+        self.assertIn('"questions"', vis["TST-G01-try"])    # 題組：小題分頁
+        self.assertIn("SV.compareTable", vis["TST-E01-try"])  # 非選：揭曉評分規準
+        self.assertIn('"hide": 1', vis["TST-E01-try"])
+        # 每個錯誤選項都有回饋（quizCard 自己也會擋，這裡再確認取自 rationale）
+        m = re.search(r'"feedback": (\[.*?\]), "explain"', vis["TST-C01-try"])
+        fb = json.loads(m.group(1))
+        self.assertEqual(fb[1], "")
+        self.assertTrue(fb[0].startswith("文中沒提人數"), fb[0])
+        self.assertIn("對應的錯誤想法：用常識作答", fb[0])   # 「誘答2」補上那一條迷思
+        self.assertIn("商店與電費無關", fb[3])
+        essay = next(s for s in chap["slides"] if s.get("id") == "TST-E01-try")
+        self.assertEqual(len(essay["example"]["steps"]), 2)  # (1)、(2) 兩段參考答案
+
+    def test_no_official_text_and_evidence_listed(self):
+        out = self.tmp / "deck"
+        self.assertEqual(run("--bank", self.bank, "--cards", "TST-C01,TST-E01", "--out", out, "--stats").returncode, 0)
+        src = "".join(p.read_text(encoding="utf-8") for p in out.glob("ch*.js"))
+        self.assertNotIn(SECRET, src)
+        self.assertIn("111-03", src)
+
+    def test_stats(self):
+        st = cd.card_stats(str(self.bank), "TST-C01")
+        self.assertEqual(st["n"], 3)                         # 110 年不算
+        self.assertEqual(st["years"], {111: 1, 112: 2})
+        self.assertAlmostEqual(st["mean"], 0.7)
+        self.assertAlmostEqual(st["low"], 0.4)
+        es = cd.card_stats(str(self.bank), "TST-E01")
+        self.assertTrue(es["essay"])
+        self.assertAlmostEqual(es["mean"], 0.5)              # 1.5 ÷ 3
+        self.assertAlmostEqual(es["low"], 0.1)
+        out = self.tmp / "deck"
+        self.assertEqual(run("--bank", self.bank, "--cards", "TST-C01,TST-E01", "--out", out, "--stats").returncode, 0)
+        src = (out / "ch1.js").read_text(encoding="utf-8")
+        self.assertIn("新制共 3 題：111～112 年依序 1、2 題", src)
+        self.assertIn("平均通過率 70%，待加強學生 40%", src)
+        self.assertIn("平均得分率 50%，待加強學生 10%（平均得分÷滿分）", src)
+        out2 = self.tmp / "deck2"
+        self.assertEqual(run("--bank", self.bank, "--cards", "TST-C01", "--out", out2).returncode, 0)
+        self.assertNotIn("新制共", (out2 / "ch1.js").read_text(encoding="utf-8"))
+
+    def test_refuse_overwrite(self):
+        out = self.tmp / "deck"
+        self.assertEqual(run("--bank", self.bank, "--cards", "TST-C01", "--out", out).returncode, 0)
+        (out / "ch1.js").write_text("// 我改過的內容\n", encoding="utf-8")
+        r = run("--bank", self.bank, "--cards", "TST-C01", "--out", out)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("已經有章節檔", r.stdout + r.stderr)
+        self.assertEqual((out / "ch1.js").read_text(encoding="utf-8"), "// 我改過的內容\n")
+        r = run("--bank", self.bank, "--cards", "TST-C01", "--out", out, "--force")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("TST-C01-ask", (out / "ch1.js").read_text(encoding="utf-8"))
+
+    def test_chapters_json(self):
+        plan = self.tmp / "plan.json"
+        plan.write_text(json.dumps([{"name": "閱讀:原因", "cards": ["TST-C01", "TST-C02"], "page_type": "閱讀策略頁", "practice": "換文本出 5 題"},
+                                    {"name": "非選", "cards": ["TST-E01"]}], ensure_ascii=False), encoding="utf-8")
+        out = self.tmp / "deck"
+        r = run("--bank", self.bank, "--chapters-json", plan, "--out", out)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        code, log = verify(out)
+        self.assertEqual(code, 0, log)
+        c1, c2 = deck_json(out, 1), deck_json(out, 2)
+        self.assertEqual(c1["title"], "閱讀:原因")
+        self.assertEqual(c1["sections"], ["TST-C01 依文本判斷原因", "TST-C02 指數律"])
+        self.assertIn("計畫頁型：閱讀策略頁", c1["slides"][-1]["teacherNote"])
+        self.assertNotIn("teacherNote", c2["slides"][-1])
+        self.assertNotEqual(c1["color"], c2["color"])
+        bad = self.tmp / "bad.json"
+        bad.write_text(json.dumps([{"name": "x", "cards": ["TST-C99"]}]), encoding="utf-8")
+        r = run("--bank", self.bank, "--chapters-json", bad, "--out", self.tmp / "bad")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("TST-C99", r.stdout + r.stderr)
+        self.assertFalse((self.tmp / "bad" / "ch1.js").exists())
+        r = run("--bank", self.bank, "--cards", "TST-C01,TST-C01", "--out", self.tmp / "dup")
+        self.assertEqual(r.returncode, 0)                    # --cards 重複的自動去掉
+        dup = self.tmp / "dup.json"
+        dup.write_text(json.dumps([{"name": "a", "cards": ["TST-C01"]}, {"name": "b", "cards": ["TST-C01"]}]), encoding="utf-8")
+        r = run("--bank", self.bank, "--chapters-json", dup, "--out", self.tmp / "dup2")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("出現兩次", r.stdout + r.stderr)
+
+    def test_glyphs_and_math_chain(self):
+        out = self.tmp / "deck"
+        self.assertEqual(run("--bank", self.bank, "--cards", "TST-C02", "--out", out).returncode, 0)
+        src = (out / "ch1.js").read_text(encoding="utf-8")
+        self.assertIn("5<sup>8</sup>", src)
+        self.assertNotRegex(src, "[⁴⁵⁶⁷⁸⁹]")
+        code, log = verify(out)
+        self.assertEqual(code, 0, log)
+        self.assertNotIn("沒有的字", log)
+
+
+class HelperTest(unittest.TestCase):
+    def test_parse_feedback_paren_and_misconception_number(self):
+        cor, fb = cd.parse_feedback("B 有依據。(A)沒提人數，對應誘答2；(C)常識猜測；(D)與題目矛盾。", ["甲", "乙", "丙", "丁"], 1)
+        self.assertEqual(cor, "B 有依據")
+        self.assertEqual(fb, ["沒提人數，對應誘答2", "", "常識猜測", "與題目矛盾"])   # 「與」不能被當成連接詞吃掉
+
+    def test_parse_feedback_bare_letters_after_answer(self):
+        cor, fb = cd.parse_feedback("B 到圓心 A 的距離較短，選 D。A 是把大角對大邊用反（第 1 條）；B、C 是只判斷一個圓。",
+                                    ["一", "二", "三", "四"], 3)
+        self.assertIn("B 到圓心 A", cor)                     # 「選 D」之前的幾何點名不當成選項
+        self.assertEqual(fb[0], "A 是把大角對大邊用反（第 1 條）")
+        self.assertEqual(fb[1], "B、C 是只判斷一個圓")
+        self.assertEqual(fb[2], fb[1])
+
+    def test_parse_feedback_option_text_and_numbers(self):
+        cor, fb = cd.parse_feedback("把蛋打進碗裡，選 eggs。tomatoes、potatoes 是同類食材（誘答 1）；apples 在樹上。",
+                                    ["tomatoes", "potatoes", "apples", "eggs"], 3)
+        self.assertEqual(cor, "把蛋打進碗裡，選 eggs")
+        self.assertEqual(fb[0], "tomatoes、potatoes 是同類食材（誘答 1）")
+        self.assertEqual(fb[2], "apples 在樹上")
+        cor, fb = cd.parse_feedback("H＝6000 cal，選 C；3000 用了乙的質量，4000 用初溫", ["3000 cal", "4000 cal", "6000 cal", "10000 cal"], 2)
+        self.assertEqual(fb[0], "3000 用了乙的質量")
+        self.assertEqual(fb[1], "4000 用初溫")
+        self.assertEqual(fb[3], "")                          # 解析沒提到：交給呼叫端補預設回饋
+
+    def test_split_sections(self):
+        secs = cd.split_sections("第 1 小題：選 A；B 錯。第 2 小題：選 C。")
+        self.assertEqual(sorted(secs), [1, 2])
+        self.assertTrue(secs[2].startswith("第 2 小題"))
+        self.assertIsNone(cd.split_sections("沒有小題"))
+
+    def test_split_rule(self):
+        self.assertEqual(cd.split_rule("先看問法；再回原文找依據，最後刪掉沒有依據的選項。"),
+                         ["先看問法", "再回原文找依據", "最後刪掉沒有依據的選項"])
+        self.assertEqual(cd.split_rule("先用緯度判斷南北位置，再對照世界海陸分布，只有落在範圍內的是正解"),
+                         ["先用緯度判斷南北位置", "再對照世界海陸分布，只有落在範圍內的是正解"])
+        self.assertEqual(cd.split_rule("比較（甲；乙）兩組"), ["比較（甲；乙）兩組"])   # 括號裡的分號不切
+
+    def test_misconception_and_pct(self):
+        main, src = cd.split_misconception("只讀到半句就作答（113-17 待加強學生約 33% 選和轉折相反的字）")
+        self.assertEqual(main, "只讀到半句就作答")
+        self.assertIn("113-17", src)
+        self.assertEqual(cd.pct_of(src), 33)
+        main, src = cd.split_misconception("用中文直譯；115-05、115-14 待加強學生約 28～32% 選這類")
+        self.assertEqual(main, "用中文直譯")
+        self.assertEqual(cd.pct_of(src), "28～32")
+        main, src = cd.split_misconception("111-11 待加強 22% 選 3800")
+        self.assertEqual(main, "")
+        self.assertEqual(cd.pct_of(src), 22)
+        self.assertIsNone(cd.pct_of("沒有數字"))
+
+    def test_internal_field_names_become_words(self):
+        c = cd.plain_fields({"answer_rule": "每一小題各自依對應單題型的 answer_rule 作答",
+                             "sample": {"stem": "The answer_rules list; a sample sentence."}})
+        self.assertEqual(c["answer_rule"], "每一小題各自依對應單題型的解題路線作答")
+        self.assertIn("answer_rules", c["sample"]["stem"])   # 不是完整欄位名就不換
+        self.assertIn("sample sentence", c["sample"]["stem"])
+
+    def test_home_label_not_cut_silently(self):
+        self.assertEqual(cd.home_label("數學｜數列、坐標與函數圖形"), "數學｜數列、坐標與函數圖形")
+        self.assertEqual(cd.home_label("自然｜依真實情境辨認單一原理與推論"), "依真實情境辨認單一原理與推論")
+        long = cd.home_label("非常非常長的標題沒有分隔符號一直寫下去")
+        self.assertTrue(long.endswith("…") and len(long) == 14)
+
+    def test_glyph_fix_and_table(self):
+        self.assertEqual(cd.fix_glyphs("5⁸ 與 2³ 約等於≈"), "5<sup>8</sup> 與 2³ 約等於約")
+        self.assertEqual(cd.fix_glyphs("10⁻⁴"), "10<sup>−4</sup>")
+        h = cd.text_to_html("表一\n｜路線｜人次｜\n｜甲｜2340｜\n說明 a<b")
+        self.assertIn("<table", h)
+        self.assertIn("<td", h)
+        self.assertIn("a&lt;b", h)
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_CARD_DECK_PY_70761938B0
+
+# math-concept-page/tests/test_card_deck_scope.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_card_deck_scope.py")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_card_deck_scope.py" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_CARD_DECK_SCOPE_PY_5C4DE265A3'
+"""card_deck.py --scope 的測試（出題範圍用 question-bank-builder 的 scope.py）。
+
+用暫存資料夾裡的假題庫（沿用 test_card_deck.py 的自編題型卡）與小型假課綱，不依賴真實題庫。
+  python3 -m unittest discover -s tests -p 'test_card_deck_scope.py'
+"""
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_card_deck import CARDS, NODE, QUESTIONS, ROOT, SCRIPT, VERIFY  # noqa: E402
+
+QBB = ROOT.parent / "question-bank-builder" / "scripts" / "scope.py"
+CUR = {"content": [{"code": "Ad-IV-2", "text": "現代文本閱讀（自編說明）"}, {"code": "N-7-1", "text": "質數（自編說明）"},
+                   {"code": "N-7-3", "text": "指數（自編說明）"}], "performance": [{"code": "5-IV-3", "text": "理解文本"}]}
+
+
+def run(*args):
+    return subprocess.run([sys.executable, str(SCRIPT), *[str(a) for a in args]], capture_output=True, text=True)
+
+
+@unittest.skipUnless(NODE and QBB.exists(), "需要 node 與 question-bank-builder 的 scope.py")
+class CardDeckScopeTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="mcp-carddeck-scope-"))
+        bank = self.tmp / "bank"
+        (bank / "題型卡").mkdir(parents=True)
+        (bank / "data").mkdir()
+        (bank / "BANK.json").write_text(json.dumps({"subject": "國文", "exam": "會考"}, ensure_ascii=False), encoding="utf-8")
+        (bank / "題型卡" / "cards.json").write_text(json.dumps(CARDS, ensure_ascii=False), encoding="utf-8")
+        for y, qs in QUESTIONS.items():
+            (bank / "data" / f"questions_{y}.json").write_text(json.dumps(qs, ensure_ascii=False), encoding="utf-8")
+        self.bank = bank
+        cur = self.tmp / "curriculum.json"
+        cur.write_text(json.dumps(CUR, ensure_ascii=False), encoding="utf-8")
+        self.spec = self.tmp / "scope.json"
+        self.spec.write_text(json.dumps({"subject": "國文", "codes": ["Ad-IV-2", "N-7-3"], "label": "閱讀與指數",
+                                         "curriculum": str(cur)}, ensure_ascii=False), encoding="utf-8")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_cards_from_scope(self):
+        out = self.tmp / "deck"
+        r = run("--bank", self.bank, "--scope", self.spec, "--out", out)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("用範圍內的題型卡 2 張：TST-C01、TST-C02", r.stdout)   # 依新制範圍內題數排序
+        src = (out / "ch1.js").read_text(encoding="utf-8")
+        self.assertIn("TST-C01-ask", src)
+        self.assertNotIn("TST-E01", src)                                   # 範圍外
+        self.assertNotIn("TST-G01", src)                                   # 只考學習表現的卡：點名代碼時不算
+        v = subprocess.run([NODE, str(VERIFY), str(out)], capture_output=True, text=True)
+        self.assertEqual(v.returncode, 0, v.stdout + v.stderr)
+        r = run("--bank", self.bank, "--scope", self.spec, "--top", 1, "--out", self.tmp / "deck2")
+        self.assertIn("用範圍內的題型卡 1 張：TST-C01", r.stdout)
+
+    def test_cards_outside_scope_warned(self):
+        r = run("--bank", self.bank, "--scope", self.spec, "--cards", "TST-C01,TST-E01", "--out", self.tmp / "deck")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("這些卡不在範圍（閱讀與指數）內：TST-E01", r.stdout)
+
+    def test_subject_mismatch(self):
+        other = self.tmp / "sci.json"
+        other.write_text(json.dumps({"subject": "自然", "codes": ["Ba-IV-1"]}, ensure_ascii=False), encoding="utf-8")
+        r = run("--bank", self.bank, "--scope", other, "--out", self.tmp / "deck")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("範圍是自然", r.stdout + r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_CARD_DECK_SCOPE_PY_5C4DE265A3
+
 # math-concept-page/tests/test_check_in_browser.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_check_in_browser.py")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_check_in_browser.py" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_CHECK_IN_BROWSER_PY_DE198C444B'
@@ -11689,6 +13813,8 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_check_in_browser.py" <<
 10. 用 class 寫的橫向 flex：手機由引擎改成可換行；空 svg 骨架不算有圖
 7. 工具列按鈕看不到：寫進問題清單、結束碼 1，不 traceback，其他工具照測
 6. 1024×768 與手機：工具列不可和放大鈕、控制列、右欄的圖、左欄左右重疊；把修正拿掉一定要報；div 色塊圖不誤報成只剩控制列
+11. 各科通用的按鈕樣板（nonmath-pass.js）：桌機與手機都 0 錯誤，單選小測點錯的、點對的都有截圖，下一步、
+    全部打開這類按鈕點過也有截圖；把回饋框改成永遠隱藏，一定要報「學生看不到回饋」
 """
 import shutil
 import subprocess
@@ -11940,6 +14066,29 @@ class CheckInBrowserTest(unittest.TestCase):
         code, out = run(mute, self.tmp / "mute-shots", "--viewport", "1280x760")
         self.assertEqual(code, 1, out)
         self.assertIn("時間到沒有出現提示", out)
+
+    def test_nonmath_templates_clicked(self):
+        """各科通用的按鈕樣板：點選項看得到回饋、按到最後一步不裁切；回饋框永遠隱藏時一定要報。"""
+        deck = make_deck(self.tmp / "nonmath", "nonmath-pass.js")
+        shots = self.tmp / "nonmath-shots"
+        code, out = run(deck, shots, "--viewport", "1280x760")
+        self.assertEqual(code, 0, out)
+        self.assertIn("errors=0", out)
+        names = {p.name for p in shots.glob("*.png")}
+        for want in ("page-03-quiz-wrong.png", "page-03-quiz.png", "page-04-quiz.png", "page-01-tpl0.png",
+                     "page-02-tpl0.png", "page-05-tpl0.png", "page-10-tpl0.png"):
+            self.assertIn(want, names, out)
+        self.assertNotIn("page-12-tpl0.png", names)            # 靜態寫法沒有按鈕，不點也不截
+        code, out = run(deck, self.tmp / "nonmath-mobile", "--mobile", "--pages", "3,4,7")
+        self.assertEqual(code, 0, out)
+        self.assertIn("errors=0", out)
+
+        hidden = make_deck(self.tmp / "nonmath-hidden", "nonmath-pass.js")
+        patch(hidden / "templates.js", "visibility:${k === on ? 'visible' : 'hidden'}", "visibility:hidden")
+        code, out = run(hidden, self.tmp / "nonmath-hidden-shots", "--viewport", "1280x760", "--pages", "3")
+        self.assertEqual(code, 1, out)
+        self.assertIn("p=3 [1280x760] SV.quizCard 點了選項，回饋框是隱藏的", out)
+        self.assertNotIn("Traceback", out)
 
 
 if __name__ == "__main__":
@@ -12556,6 +14705,7 @@ window.DECK = window.DECK || [];
 
       // ---- 容易讀錯的寫法：必須略過，不可以報錯 ----
       page('比例式與帶分數', ['2:3＝4:6', '1又1/2＝3/2', '3:5＝x:20'], 'x＝12'),
+      page('全形冒號的比（題型卡的寫法）', ['AO：OC = 6：15 = 2：5，所以 AO：AC = 2：7', '高：影長 = 1.5：2 = 3：4，影長 = 2.4 × 4 ÷ 3 = 3.2 公尺'], '3.2 公尺'),
       page('用中文寫的運算', ['3 乘 4＝12', '12 除以 3＝4', '3 個 5＝15', '1÷3＝3分之1'], '15'),
       page('用中文寫的次方', ['2³＝2 的 3 次方', '2 的 3 次方＝8'], '8'),
       page('空格、約等於、百分比', ['3+4＝？', '\\(1\\div3\\approx0.33\\)', '50%×2＝100%', '□＋3＝8'], '？'),
@@ -13028,6 +15178,131 @@ window.DECK = window.DECK || [];
   });
 })();
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_LAYOUT_CLIP_JS_EE3B1DD30A
+
+# math-concept-page/tests/fixtures/nonmath-fail.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/nonmath-fail.js")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/nonmath-fail.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_NONMATH_FAIL_JS_77166A8263'
+/* 回歸測試：各科通用樣板寫錯時一定要被擋下。
+   每一頁的 title 開頭是代號（N1…），測試程式檢查每個代號都出現在錯誤訊息裡。 */
+window.DECK = window.DECK || [];
+(function () {
+  const S = '1-1', N = '寫錯';
+  const base = (title, visual) => ({ sec: S, secName: N, title, points: ['回歸測試頁。'], visual });
+  const opts = ['甲', '乙', '丙', '丁'];
+
+  window.DECK.push({
+    ch: 1, title: '各科樣板寫錯', color: '#e11d48', sections: ['1-1 寫錯'],
+    slides: [
+      base('N1 單選題有兩個正解', (h) => SV.quizCard(h, { options: [{ t: '甲', ok: true, fb: 'a' }, { t: '乙', ok: true, fb: 'b' }, { t: '丙', fb: 'c' }] })),
+      base('N2 錯誤選項沒有回饋', (h) => SV.quizCard(h, { options: opts, answer: 'A', feedback: ['對', '錯在…', '', '錯在…'] })),
+      base('N3 答案不是任何一個選項', (h) => SV.quizCard(h, { options: opts, answer: 'E', feedback: ['a', 'b', 'c', 'd'] })),
+      base('N4 正解沒有說明', (h) => SV.quizCard(h, { options: opts, answer: 'B', feedback: ['a', '', 'c', 'd'] })),
+      base('N5 解題路線沒有步驟', (h) => SV.stepFlow(h, { steps: [] })),
+      base('N6 對照卡少了錯誤想法', (h) => SV.trapPairs(h, { items: [{ why: '只有理由' }] })),
+      base('N7 對照表每列格數不同', (h) => SV.compareTable(h, { head: ['a', 'b'], rows: [['1', '2'], ['3']] })),
+      base('N8 時間軸事件不在任何時期', (h) => SV.timeline(h, { events: [{ t: 1600, label: '甲' }, { t: 1700, label: '乙' }], eras: [{ name: '早期', from: 1650, to: 1750 }] })),
+      base('N9 因果鏈的陷阱箭頭不存在', (h) => SV.causeChain(h, { nodes: ['甲', '乙'], trap: { at: 1, text: '弄反' } })),
+      base('N10 短文找不到要標的片段', (h) => SV.annotatePassage(h, { text: '春天來了。', marks: [{ find: '秋天', note: '季節' }] })),
+      base('N11 實驗沒有操縱變因', (h) => SV.variableTable(h, { items: [{ t: '水溫', kind: 'c' }, { t: '時間', kind: 'r' }] })),
+      base('N12 句型色塊的詞性不認得', (h) => SV.sentenceBlocks(h, { forms: [{ name: '肯定句', blocks: [{ t: 'She', role: 'subject' }, { t: 'runs', role: 'v' }] }] })),
+      base('N13 切到某一種畫面才出錯', (h) => {
+        h.innerHTML = '<div>自訂互動</div>';
+        window.deckTplStates(h, 'custom', 3, (k) => { if (k === 2) throw new Error('第三種畫面壞了'); });
+      }),
+      base('N14 對照卡百分比不合理', (h) => SV.trapPairs(h, { items: [{ wrong: '甲', why: '乙', pct: 130 }] })),
+    ],
+  });
+})();
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_NONMATH_FAIL_JS_77166A8263
+
+# math-concept-page/tests/fixtures/nonmath-pass.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/nonmath-pass.js")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/nonmath-pass.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_NONMATH_PASS_JS_2D20F7CB25'
+/* 回歸測試：各科通用的 9 個按鈕樣板寫對時不能報錯，而且每一頁都算互動頁（第 1 章 9 張內容頁全部是按鈕互動）。
+   第 2 章是靜態寫法（compareTable 不遮欄、trapPairs 不 reveal、causeChain 不逐步、variableTable 不分類、
+   sentenceBlocks 只有一種句型）：也不能報錯。瀏覽器測試（test_check_in_browser.py）也用這份。 */
+window.DECK = window.DECK || [];
+(function () {
+  const S = '1-1', N = '各科樣板';
+  const page = (title, visual, extra) => Object.assign({ sec: S, secName: N, title, points: ['回歸測試頁：按按鈕、點選項都不能出錯。'], visual }, extra || {});
+
+  window.DECK.push({
+    ch: 1, title: '各科按鈕樣板', color: '#2563eb', sections: ['1-1 各科樣板'],
+    slides: [
+      page('解題路線一步一步出現', (h) => SV.stepFlow(h, {
+        title: '白話閱讀：照這三步',
+        steps: ['先看題目問的是「原因」「推論」還是「錯誤」', { t: '每個選項回原文找依據句', d: '找不到依據的先刪掉' }, '範圍詞說過頭的選項要小心'],
+        conclusion: '正解一定指得出原文哪一句',
+      })),
+      page('最常錯的三種想法', (h) => SV.trapPairs(h, {
+        reveal: true,
+        items: [
+          { wrong: '範圍或程度說過頭也當成對', why: '原文寫「某些」，選項改成「全部」', pct: 33, src: '113-27' },
+          { wrong: '只記得關鍵詞出現過', why: '主詞或因果被換掉了', right: '核對主詞與因果方向', pct: '28～32' },
+          { wrong: '用常識作答', right: '只認文本寫到的內容' },
+        ],
+        fix: '每個選項都回原文找依據句',
+      })),
+      page('試一題：點選項看回饋', (h) => SV.quizCard(h, {
+        q: '根據短文，投訴減少的原因最可能是下列何者？',
+        options: ['公車班次增加', '附近商店變多', '乘客能自行安排等候時間', '等車的人變少'],
+        answer: 'C',
+        feedback: ['文本沒提班次：用常識作答', '把買飲料延伸成商店變多：無據', '', '和「人數沒有明顯改變」矛盾'],
+        explain: '乘客說知道還要多久，就能先做別的事。',
+      }), { phase: '隨堂練習' }),
+      page('題組：分頁切換兩題', (h) => SV.quizCard(h, {
+        questions: [
+          { label: '第 1 格', options: [{ t: 'However', fb: '方向錯：前後不是轉折' }, { t: 'For example', ok: true, fb: '後面列出例子' }, { t: 'At first', fb: '時間順序詞，不合列舉' }] },
+          { label: '第 2 格', options: ['get', 'got', 'will get'], answer: 1, feedback: ['跟著鄰近的現在式', '', '去年夏天的事不能用未來式'], explain: '去年夏天的事用過去式。' },
+        ],
+      })),
+      page('譬喻三要素：遮住一欄', (h) => SV.compareTable(h, {
+        head: ['', '本體', '喻詞', '喻體'],
+        rows: [['例一', '時間', '像', '流水'], ['例二', '她的笑容', '是', '陽光'], ['例三', '月亮', '如', '玉盤']],
+        hide: 3, note: '先自己說出喻體，再點「？」揭曉。',
+      })),
+      page('臺灣史時間軸', (h) => SV.timeline(h, {
+        events: [
+          { t: 1624, label: '荷蘭來臺', d: '在大員建熱蘭遮城' }, { t: 1662, label: '鄭氏治臺', d: '鄭成功逐荷' },
+          { t: 1683, label: '清領開始', d: '施琅攻臺' }, { t: 1895, label: '馬關條約', d: '割讓臺灣與澎湖' }, { t: 1945, label: '戰後', d: '國民政府接收' },
+        ],
+        eras: [{ name: '荷西', from: 1624, to: 1661 }, { name: '鄭氏', from: 1662, to: 1682 }, { name: '清領', from: 1683, to: 1894 }, { name: '日治', from: 1895, to: 1944 }, { name: '戰後', from: 1945, to: 2025 }],
+      })),
+      page('因果鏈：方向不能弄反', (h) => SV.causeChain(h, {
+        nodes: ['東北季風吹向海岸', { t: '東北角在迎風面', d: '風浪直接打上岸' }, '冬季浪大'],
+        reveal: true, trap: { at: 0, text: '以為浪大才讓季風變強，把結果當原因' },
+      })),
+      page('短文逐步標記', (h) => SV.annotatePassage(h, {
+        text: '近年許多城市在公車站加裝即時到站看板。等車人數沒有明顯改變，抱怨「等太久」的投訴卻減少將近四成。',
+        marks: [{ find: '等車人數沒有明顯改變', note: '排除「人變少」的選項', label: '數據' }, { find: '投訴卻減少將近四成', note: '題目要解釋的現象' }],
+      })),
+      page('實驗變因點一下分類', (h) => SV.variableTable(h, {
+        scenario: '在不同溫度的水裡放入相同的方糖，記錄溶完的時間。',
+        classify: true,
+        items: [{ t: '水溫', kind: 'm' }, { t: '溶完的時間', kind: '應變' }, { t: '方糖大小', kind: 'c' }, { t: '水量', kind: '控制' }],
+      })),
+      page('英語句型三種寫法', (h) => SV.sentenceBlocks(h, {
+        forms: [
+          { name: '肯定句', blocks: [{ t: 'She', role: 's' }, { t: 'plays', role: 'v' }, { t: 'tennis', role: 'o' }, { t: 'every day', role: 'adv' }], zh: '她每天打網球。' },
+          { name: '否定句', blocks: [{ t: 'She', role: 's' }, { t: 'does', role: 'aux' }, { t: 'not', role: 'neg' }, { t: 'play', role: 'v' }, { t: 'tennis', role: 'o' }], note: '助動詞 does 接 not，動詞回原形' },
+          { name: '疑問句', blocks: [{ t: 'Does', role: 'aux' }, { t: 'she', role: 's' }, { t: 'play', role: 'v' }, { t: 'tennis', role: 'o' }, { t: '?', role: 'p' }], note: 'Does 移到句首' },
+        ],
+      })),
+    ],
+  });
+
+  window.DECK.push({
+    ch: 2, title: '靜態寫法', color: '#7c3aed', sections: ['2-1 靜態'],
+    slides: [
+      { sec: '2-1', secName: '靜態', title: '對照表不遮欄', points: ['靜態表格。'], visual: (h) => SV.compareTable(h, { rows: [['字音', '形聲字照聲旁唸'], ['字形', '形近字換字']] }) },
+      { sec: '2-1', secName: '靜態', title: '對照卡不翻面', points: ['靜態卡片。'], visual: (h) => SV.trapPairs(h, { items: [{ wrong: '看到喻詞就是譬喻', right: '要有本體和喻體' }] }) },
+      { sec: '2-1', secName: '靜態', title: '因果鏈直接全部顯示', points: ['靜態因果鏈。'], visual: (h) => SV.causeChain(h, { nodes: ['氣溫升高', '冰川融化', '海平面上升', '低地淹水'] }) },
+      { sec: '2-1', secName: '靜態', title: '變因三色表', points: ['靜態分類。'], visual: (h) => SV.variableTable(h, { items: [{ t: '光照', kind: 'm' }, { t: '產生的氧氣', kind: 'r' }] }) },
+      { sec: '2-1', secName: '靜態', title: '一種句型', points: ['只有肯定句。'], visual: (h) => SV.sentenceBlocks(h, { forms: [{ name: '肯定句', blocks: [{ t: 'I', role: 's' }, { t: 'am', role: 'v' }, { t: 'happy', role: 'c' }] }] }) },
+    ],
+  });
+})();
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_NONMATH_PASS_JS_2D20F7CB25
 
 # math-concept-page/tests/fixtures/tools-note.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/tools-note.js")"

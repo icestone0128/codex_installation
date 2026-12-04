@@ -4,6 +4,10 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-12-05 更新（二）：出題可以指定範圍。[[65-Question-Bank-Builder-Skill-安裝]] 0.9.0 新增 `scope.py`（冊別、年級、分科、課綱代碼萬用字、題型卡、課本單元 → `SCOPE.json`；教材目錄檔 `toc new／suggest／check`；代碼對冊別預設表，不確定的標出來），`bank.py query --scope`；[[66-Mock-Exam-Builder-Skill-安裝]] 0.4.0 的 `plan`／`check`／`workflow` 照範圍取材與檢查（段考卷型範圍外判錯誤）；[[62-Math-Practice-Kit-Skill-安裝]] 0.5.1 的 `make_exam_docx.py`、`card_items.py` 與 [[61-Math-Concept-Page-Skill-安裝]] 0.4.1 的 `card_deck.py` 都加 `--scope`。
+
+2026-12-05 更新：[[61-Math-Concept-Page-Skill-安裝]] 0.4.0 與 [[62-Math-Practice-Kit-Skill-安裝]] 0.5.0 改成由題型卡驅動、各科通用——觀念頁技能新增 `card_deck.py`（`question-bank-builder` 的題型卡直接產生觀念頁：每張卡「這類題在問什麼、解題路線、最常錯、試一題」四頁）與九個各科通用樣板（解題路線逐步揭示、✗／✓ 錯誤對照、選項各有回饋的小測、對照表、時間軸、因果鏈、短文逐步標記、實驗變因表、英語句型色塊）；練習技能新增 `card_items.py`（照題型卡出題的規格骨架、非數學科的結構檢查與原題指紋比對、盲測包與比對、做成選擇題小遊戲），分類進框補自然（實驗變因）、社會（法律責任）、國文（造字法則）、英語（動詞後接形式）內容，熟練練習補自然公式計算與社會時差、匯率。
+
 2026-12-04 更新（六）：[[65-Question-Bank-Builder-Skill-安裝]] 0.8.0 與 [[66-Mock-Exam-Builder-Skill-安裝]] 0.3.0 擴充成國小、國中、高中都能用——題庫技能新增學測官方檔案匯入（`ceec_import.py`，多選、選填、混合題）、卷型基準（`official_baseline.py`）、語料量測（`corpus.py`）與原題指紋（`fingerprint.py`）；模擬卷技能新增學測七科與段考通用卷型、可接續的出卷流程（`workflow.py`，`NEXT.md`）、分學習階段的品質關卡（`gates.py`）、正式卷與段考版面＋PDF（`layout.py`）、版面檢查與出處標記（`layout_check.py`、`safe_render.py`）、圖表地圖照片（`figure.py`、`photo.py`）。做法參考 `alenhu2005/taiwan-cap-exam`（MIT），程式與文字重寫，不帶官方試題頁或字表。
 
 2026-12-04 更新（五）：[[65-Question-Bank-Builder-Skill-安裝]] 0.7.0——會考匯入工具加上數學：數學學習內容代碼（`A-7-5` 這種年級碼）、非選擇題切圖、每年公告指引的官方評分指引寫進 `rubrics.json`、111 年起非選平均得分與各級分人數；修正 111～112 年試題分析表格（只有全體、基礎、待加強三群）讀不到各程度通過率與選項分析的問題（五科都受影響）。
@@ -488,12 +492,12 @@ Coach Skill 的五個成員都屬擁有者的私人 Skill：`future-coach` 含�
 | 57 | 其他內容製作類 skills | 對應序號文件 | 視需求安裝 |
 | 58 | `soil-motion-deck` | [[59-SOIL-Motion-Deck-Skill-安裝]] | 可直接安裝技能包；完整製作需先安裝 Items 21／26／37／51（SOIL 簡報、HyperFrames／工具評估、voice-reply、code-animation-video）；Node.js 22 以上、FFmpeg、Python 3.10 以上；npm 於新簡報資料夾安裝 PptxGenJS；Windows 用 PowerPoint，macOS／Linux 用 LibreOffice＋Poppler 預覽 |
 | 59 | `rap-battle` | [[60-Rap-Battle-Skill-安裝]] | 可直接安裝技能包；完整製作需先安裝 Items 09／50／53（聲音路由、上游副本與 Colab 關卡、唱詞歌），以及本機 runtime、Colab 單元或統一記憶體 64GB 的 Apple Silicon Mac（Item 53 的 Mac 本機元件） |
-| 60 | `math-concept-page` | [[61-Math-Concept-Page-Skill-安裝]] | 可直接安裝；觀念教學頁（2026-12-04 起各科可用；數學另有滑桿繪圖與幾何配圖）（一頁一重點、可拖滑桿、離線可開）、一題教學、幾何配圖、教材 repo 查詢；Python 3.10、Node.js，Item 34 的 playwright／cairosvg；不需要 API key |
-| 61 | `math-practice-kit` | [[62-Math-Practice-Kit-Skill-安裝]] | 需先安裝 Item 61（幾何配圖與教材查詢的唯一版本）；出題（各科 Word＋雙向細目表；數學另有 SymPy 驗答案）、八型小遊戲、六款單人理解型遊戲與誤解紀錄匯出；Item 34 的 python-docx、LibreOffice、Node.js；不需要 API key |
+| 60 | `math-concept-page` | [[61-Math-Concept-Page-Skill-安裝]] | 可直接安裝；各科觀念教學頁（一頁一重點、離線可開；題型卡直接產生觀念頁；數學另有滑桿繪圖與幾何配圖）、一題教學、幾何配圖、教材 repo 查詢；Python 3.10、Node.js，Item 34 的 playwright／cairosvg；不需要 API key |
+| 61 | `math-practice-kit` | [[62-Math-Practice-Kit-Skill-安裝]] | 需先安裝 Item 61（幾何配圖與教材查詢的唯一版本）；出題（各科 Word＋雙向細目表；照題型卡出題與盲測；數學另有 SymPy 驗答案）、八型小遊戲、單人理解型遊戲（分類進框各科可用）、熟練練習（數學、自然、社會）與誤解紀錄匯出；Item 34 的 python-docx、LibreOffice、Node.js；不需要 API key |
 | 62 | `ai-study-commander` | [[63-AI-Study-Commander-Skill-安裝]] | 可直接安裝；純對話，不需要外部套件。各科讀書作戰計畫（戰場總覽、80/20 戰情室、SOP、逆推番茄鐘排程）與錯題本質透視拆解 |
 | 63 | `homework-grader` | [[64-Homework-Grader-Skill-安裝]] | 可直接安裝；批改作業：考卷作答痕跡判讀（老師紅筆分開）、練習批改、作業與規準批改、證明題與學生畫圖的批改、會考寫作 0～6 級分、單選錯誤選項對到誘答與官方選答比例；答案等價由程式判斷，看不清不猜、低信心標需覆核；Item 34 的 sympy、Pillow；不需要 API key |
-| 64 | `question-bank-builder` | [[65-Question-Bank-Builder-Skill-安裝]] | 可直接安裝；各科題庫建置（國小到高中，會考、學測、段考）：依來源順序蒐集歷屆試題（下載前先問）、整理成固定格式題庫、程式算卷面藍圖與出題率、誘答熱點、題型卡並試產驗卡；會考（`cap_import.py`）與學測（`ceec_import.py`）官方檔案匯入、卷型基準（`official_baseline.py`）、語料量測（`corpus.py`）、原題指紋（`fingerprint.py`）；讀 PDF 需要 Item 34 的 PyMuPDF |
-| 65 | `mock-exam-builder` | [[66-Mock-Exam-Builder-Skill-安裝]] | 建議先安裝 Item 65（官方課綱、題庫、指紋與基準）；各科整份卷（國小到高中）：會考、學測、段考卷型排藍圖、可接續的出卷流程（`NEXT.md`）、分學習階段品質關卡、樣卷盲改、正式卷與段考版面 HTML／PDF＋QR＋版面檢查與出處標記、圖表地圖照片、考完換算會考參考等級；數學卷可交 Item 62 產生 Word；PDF 與照片需要 Item 34 的 playwright、PyMuPDF、Pillow 或本機 Chrome |
+| 64 | `question-bank-builder` | [[65-Question-Bank-Builder-Skill-安裝]] | 可直接安裝；各科題庫建置（國小到高中，會考、學測、段考）：依來源順序蒐集歷屆試題（下載前先問）、整理成固定格式題庫、程式算卷面藍圖與出題率、誘答熱點、題型卡並試產驗卡；會考（`cap_import.py`）與學測（`ceec_import.py`）官方檔案匯入、卷型基準（`official_baseline.py`）、語料量測（`corpus.py`）、原題指紋（`fingerprint.py`）、出題範圍（`scope.py`：冊別、分科、代碼、題型卡、課本單元）；讀 PDF 需要 Item 34 的 PyMuPDF |
+| 65 | `mock-exam-builder` | [[66-Mock-Exam-Builder-Skill-安裝]] | 建議先安裝 Item 65（官方課綱、題庫、指紋與基準）；各科整份卷（國小到高中）：會考、學測、段考卷型排藍圖（可指定範圍，段考卷範圍外判錯誤）、可接續的出卷流程（`NEXT.md`）、分學習階段品質關卡、樣卷盲改、正式卷與段考版面 HTML／PDF＋QR＋版面檢查與出處標記、圖表地圖照片、考完換算會考參考等級；數學卷可交 Item 62 產生 Word；PDF 與照片需要 Item 34 的 playwright、PyMuPDF、Pillow 或本機 Chrome |
 | 66 | `learning-diagnosis` | [[67-Learning-Diagnosis-Skill-安裝]] | 建議搭配 Items 64、66；學習紀錄診斷：彙整批改結果、卷子、練習遊戲與錯題總表，依學習內容代碼（英語國文分細項、社會自然合併主題、探究題看學習表現）找弱點、持續的誤解與走勢，產出補強卷代碼、建議交給哪個技能與複習日；只用 Python 標準函式庫；不需要 API key（先行建置，待真實紀錄校準） |
 
 ## 共用前置條件
