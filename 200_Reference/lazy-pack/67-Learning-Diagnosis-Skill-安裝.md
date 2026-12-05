@@ -68,8 +68,8 @@ name: learning-diagnosis
 description: "觸發：學習紀錄診斷、孩子哪裡弱、彙整考卷與練習紀錄、有沒有進步、一直犯的錯、下一步練什麼、補強卷考哪些代碼；各科。"
 metadata:
   short-description: "彙整批改結果、考卷、練習遊戲與錯題總表，依學習內容代碼找出弱點、持續的誤解與走勢，產出補強卷代碼、建議行動與複習日"
-  version: "0.2.0"
-  last-updated: "2026-12-04"
+  version: "0.3.0"
+  last-updated: "2026-12-05"
 ---
 
 # 學習紀錄診斷（learning-diagnosis）
@@ -241,7 +241,7 @@ cat > "{{SYNC_ROOT}}/skills/learning-diagnosis/references/input-formats.md" <<'A
 | 紀錄 | `format` | 產生者 | 用到的欄位 |
 | :-- | :-- | :-- | :-- |
 | 批改結果 | `homework-grader/grading` | `homework-grader` | `subject`、`graded_at`（日期）、`items[].id`、`verdict`、`needs_review`、`error_category`、`misconception{code,label,unit}`、`score`、`max` |
-| 卷子 | 沒有 `format`，有 `meta` 與 `sections` | `mock-exam-builder`、`math-practice-kit` | `meta.subject`；每題 `num`、`codes`、`perf`、`subtopic`、`content_none`、`difficulty`、`estimated_p`／`target_p`／`target_pass_rate`（`perf`、`subtopic`、`content_none` 也可以寫在批改結果的那一題，批改結果優先） |
+| 卷子 | 沒有 `format`，有 `meta` 與 `sections` | `mock-exam-builder`、`math-practice-kit` | `meta.subject`；每題 `num`、`codes`、`perf`、`subtopic`、`content_none`、`difficulty`、`estimated_p`／`target_p`／`target_pass_rate`（`codes`、`perf`、`subtopic`、`content_none`、`difficulty`、`estimated_p` 也可以寫在批改結果的那一題，批改結果優先；卷子不在同一個資料夾時就靠它們） |
 | 練習遊戲 | `math-practice-kit/mistake-log`（第 1 版） | `math-practice-kit` 的 `my-log.html` 或小遊戲結算 | `range.to`／`exportedAt`（日期）、`games[].attempts`、`correct`、`firstTry{items,correct,independent}`、`mistakes[{code,label,count}]`、`replays` |
 | 錯題總表 | `mistake-workflow/progress-table` | 錯題四步流程 `progress_table.py` | `rows[].code`、`unit`（判斷科目）、`case_count`、`last_wrong_date`、`error_counts` |
 
@@ -250,6 +250,7 @@ cat > "{{SYNC_ROOT}}/skills/learning-diagnosis/references/input-formats.md" <<'A
 - 卷子的批改結果和 `paper.json` 放在**同一個資料夾**；`GRADING.json` 每題的 `id` 對 `paper.json` 的題號：選擇題 `"7"`（或 `"07"`），非選題 `"非選1"`（也接受 `E1`）。
 - 對不到卷子時，題目的代碼改用 `misconception.unit`；都沒有就歸到「未標代碼」，並警告。
 - 錯題入口網站的 `records/<入口>/<日期>/grading-<題號>.json` 一題一份，也照上面的規則讀；那一題的卷子放同資料夾才有代碼與難度。
+- 錯題入口網站的試卷交卷（`<時間>__paper__<卷>.grading.json`）每題已經寫好 `codes`、`perf`、`difficulty`、`estimated_p`，不用放卷子。批改結果的 `review.status` 是 `rejected`（家長標不發還）的整份不計入。
 
 ## 練習遊戲的欄位意思
 
@@ -488,6 +489,9 @@ def target_p(q: dict) -> float | None:
 
 def load_grading(p: Path, g: dict, st: Store, since: str | None, subject_filter: str | None) -> None:
     folder = p.parent
+    if (g.get("review") or {}).get("status") == "rejected":
+        st.warn(f"{folder.name}/{p.name}：家長標了不發還（review.status: rejected），不計入")
+        return
     paper = load_json(folder / "paper.json") if (folder / "paper.json").exists() else None
     idx = paper_index(paper)
     d = day(g.get("graded_at"))
@@ -498,7 +502,7 @@ def load_grading(p: Path, g: dict, st: Store, since: str | None, subject_filter:
     subject = g.get("subject") or ((paper or {}).get("meta") or {}).get("subject") or "未標科目"
     if subject_filter and subject != subject_filter:
         return
-    if not paper:
+    if not paper and not all(isinstance(it, dict) and it.get("codes") for it in g.get("items") or []):
         st.warn(f"{folder.name}：沒有 paper.json，題目的代碼只能靠誤解的 unit，難度不明")
     src = folder.name if p.name.upper().startswith("GRADING") else f"{folder.name}/{p.stem}"
     n_items = 0
@@ -525,7 +529,9 @@ def load_grading(p: Path, g: dict, st: Store, since: str | None, subject_filter:
             "subject": subject, "date": d, "source": src, "kind": "exam", "id": str(it.get("id")),
             "codes": codes, "perf": perf, "subtopic": subtopic,
             "content_none": bool(q.get("content_none") or it.get("content_none")),
-            "difficulty": q.get("difficulty"), "target_p": target_p(q),
+            # 難度與目標通過率：批改結果那一題有寫就用它（卷子不在同一個資料夾時，例如錯題入口網站的試卷交卷），沒有才看卷子
+            "difficulty": it.get("difficulty") or q.get("difficulty"),
+            "target_p": target_p(it) if target_p(it) is not None else target_p(q),
             "verdict": verdict, "review": review, "category": it.get("error_category"),
             "mis_code": mcode, "mis_label": mlabel, "unit_raw": munit, "score": it.get("score"), "max": it.get("max"),
         }
@@ -1234,6 +1240,26 @@ class DiagnoseTest(unittest.TestCase):
         d, _ = self.diagnose()
         # A-7-3 錯了易、中、易 → 3+2+3
         self.assertEqual(self.code_row(d, "A-7-3")["weighted_miss"], 8.0)
+
+    def test_item_level_codes_and_difficulty_without_paper(self):
+        # 錯題入口網站的試卷交卷：卷子不在同一個資料夾，代碼與難度寫在批改結果的每一題（2026-12-05）
+        base = {"format": "homework-grader/grading", "version": 1, "mode": "mixed", "subject": "數學",
+                "key_source": "answer-key", "graded_at": "2026-12-02T20:00:00+08:00"}
+        a = dict(item("S1-1", "incorrect", "計算失誤"), codes=["F-9-1"], difficulty="易", mode="C")
+        b = dict(item("S3-1-(1)", "incorrect", "觀念不清", score=1, mx=5), codes=["F-9-1"], difficulty="難", mode="D")
+        self.write("2026-12-02/x__paper__p.grading.json", dict(base, items=[a, b], review={"status": "approved"}))
+        d, _ = self.diagnose()
+        # 沒有配分的看難度（易 3）；有配分的看失分比例（1/5 分 → 2 × 0.8）
+        self.assertEqual(self.code_row(d, "F-9-1")["weighted_miss"], 4.6)
+
+    def test_rejected_review_not_counted(self):
+        base = {"format": "homework-grader/grading", "version": 1, "mode": "C", "subject": "數學",
+                "key_source": "answer-key", "graded_at": "2026-12-02T20:00:00+08:00"}
+        self.write("2026-12-02/y__paper__p.grading.json",
+                   dict(base, items=[dict(item("S1-1", "incorrect", "計算失誤"), codes=["G-9-1"])], review={"status": "rejected"}))
+        d, out = self.diagnose()
+        self.assertFalse(any(c["code"] == "G-9-1" for c in d["subjects"]["數學"]["codes"]))
+        self.assertTrue(any("不發還" in w for w in d.get("warnings", [])) or "不發還" in out)
 
     def test_practice_first_try_fields(self):
         d, out = self.diagnose()

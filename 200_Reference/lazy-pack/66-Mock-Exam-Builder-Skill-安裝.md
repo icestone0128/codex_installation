@@ -162,7 +162,7 @@ name: mock-exam-builder
 description: "觸發：會考或學測模擬卷、段考卷（國小國中高中）、照卷型出卷、依等第或弱點出卷、分批接著出卷；含規準樣卷與 PDF。"
 metadata:
   short-description: "依會考、學測、段考卷型排藍圖、出整份卷（國小到高中各科），跑分階段品質關卡、樣卷盲改、排版成正式卷或段考卷 PDF 並換算參考等級"
-  version: "0.4.0"
+  version: "0.5.0"
   last-updated: "2026-12-05"
 ---
 
@@ -200,7 +200,7 @@ metadata:
 
 ## 需要的輸入
 
-學習階段（國小、國中、高中）、科目、考試（會考模擬／學測模擬／段考／小考）、範圍冊別（或出題範圍檔，見第 2 步）、難度等級（會考、中、高、極難、學測、段考）或等第目標（C-B、B-A、A-A++，只限會考）、題數（完整卷、縮小版或段考區塊）、用途（自己印來練、放網站）、題庫位置（專案 `AGENTS.md` 會寫）。缺了問一句；看得出來的不問。
+學習階段（國小、國中、高中）、科目、考試（會考模擬／學測模擬／段考／小考）、範圍冊別（或出題範圍檔，見第 2 步）、難度等級（會考、中、高、極難、學測、段考）或等第目標（C-B、B-A、A-A++，只限會考）、題數（完整卷、縮小版或段考區塊）、用途（自己印來練、放網站）、題庫位置（專案 `AGENTS.md` 會寫）。缺了問一句；看得出來的不問。唯一例外是〈流程〉第 1 步的範圍選擇，要讓使用者自己選。
 
 ## 流程
 
@@ -216,7 +216,11 @@ metadata:
 
 ### 步驟
 
-1. **範圍**：確認上面的輸入；`python3 scripts/paper.py forms` 看卷型（`cap-*` 會考、`gsat-*` 學測、`school-*` 段考通用、`bank` 照學校題庫）。
+1. **範圍：先讓使用者選**（2026-12-05 Arry 指定）。正式考試形式的模擬卷和限定範圍的卷子都在這個技能裡；開始前一定先問一句，給兩個固定選項，不替使用者決定：
+   - **限定範圍**：接著問範圍（冊別、單元、代碼或題型卡，第 2 步做成 `SCOPE.json`）和卷型（段考卷型 `school-*`，或會考／學測題型的縮小版 `cap-*`／`gsat-*` 加 `--books` 或 `--scope`）。
+   - **不限範圍，用正式考試形式**：國中用 `cap-<科目>` 全六冊會考卷型，高中用 `gsat-<科目>` 學測卷型；接著問難度或等第目標。
+
+   只有這次的要求已經明說是哪一種（點名了冊別或單元，或說了「全冊會考」「學測模擬」），才不再問，並在第一則回覆寫出照哪一種做。提問用 Agent 原生的選項介面（Claude 的提問工具、Codex 與 AntiGravity 的選項介面）；沒有就列兩個編號選項等回覆。其他輸入照〈需要的輸入〉補問；`python3 scripts/paper.py forms` 看卷型（`cap-*` 會考、`gsat-*` 學測、`school-*` 段考通用、`bank` 照學校題庫）。
 2. **開卷與藍圖**：使用者指定範圍（「八上自然 1-1～2-3」「社會七上」「只考 Ba-IV」「這幾張題型卡」）時，先用 `question-bank-builder` 的 `scope.py resolve` 做 `SCOPE.json`，`plan`／`workflow.py init` 加 `--scope <檔>`：建議代碼與題型卡只從範圍內取，藍圖 `meta.scope` 記範圍；`check`（或 `--scope`）對範圍外的代碼段考與學校卷型判 ERROR、會考與學測卷型判 WARN（規格與語意見 `../question-bank-builder/references/scope.md`）。一次寫完的小卷用 `python3 scripts/paper.py plan --form <卷型> … --out <卷資料夾>/blueprint.json`；整份卷或要分批寫，用 `python3 scripts/workflow.py init <卷資料夾> --form <卷型> [--subject 數學] [--stage 國小] [--books …] [--level …] [--target C-B] [--blocks 是非:10x2,選擇:10x3] [--bank <題庫>] [--baseline <baseline.json>]`，之後每一步看 `NEXT.md`。會考卷型的題位目標通過率＝官方同題號平均＋難度位移；學測、段考沒有題位通過率，依基準檔或學習階段預設比例排前易後難。
 3. **寫題**：照 `references/workflow.md`〈寫一題的順序〉盲寫，格式照 `references/paper-schema.md`，各科要點讀 `references/subject-guides.md`。每題填 `originality`（範本 `assets/originality-record.json`），時事題填 `current_context`，需要圖的題目寫 `visual`（先寫資料、用資料解一次題）。分批：`workflow.py expand` 一批 2～4 題骨架 → 填好 → `save-batch`；或每寫 3～5 題跑 `paper.py check <paper.json> --partial`。
 4. **非選與寫作**：寫規準與樣卷（會考非選 3／2／1 分、寫作 6／4／2 級分；學測與段考照自己的配分），交給 `homework-grader` 模式 D 盲改，結果寫進 `sample_check`。
@@ -307,6 +311,7 @@ metadata:
 
 ## Gotchas
 
+- **沒先問就自己決定範圍**：使用者只說「出一份模擬卷」，就猜成全冊會考或某個範圍，出完才發現不是要的。第 1 步一定先問「限定範圍」還是「不限範圍、用正式考試形式」。
 - **小卷子硬換算等級**：8 題的卷子也會被換成會考等級，一題就差十分。用 `score`，它在題數不到官方一半時只給答對率。
 - **難度憑感覺**：「C 到 B」只能靠猜。用 `plan` 的題位目標通過率，題目寫 `estimated_p`，`check` 會和藍圖比平均與前中後三段。
 - **沒有比對歷屆題就交卷**：`check` 會比官方會考指紋、題庫指紋（中文、英文 5 字片段、選文）與題庫原文；指紋只抓字面相同，換句話說、換數字、換情境抓不到，數學式也要人審（`references/quality-gates.md`〈要人審的〉）。
