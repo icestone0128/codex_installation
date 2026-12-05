@@ -503,11 +503,11 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/heptabase-cli/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/heptabase-cli/SKILL.md" <<'AGENT_LAZYPACK_HEPTABASE_CLI_SKILL_MD_0E95F5A366'
 ---
 name: heptabase-cli
-description: "要讀寫 Heptabase 白板、卡片、日記、標籤資料庫、AI Tutor，匯入檔案，或開啟 Heptabase 連結時使用；需桌面版執行中。"
+description: "要讀寫 Heptabase 白板、卡片、日記、標籤資料庫、Heptabase Skills、AI Tutor，匯入檔案，或開啟 Heptabase 連結時使用；需桌面版執行中。"
 allowed-tools: Bash(heptabase *) Bash(jq *) Bash(mktemp *)
 metadata:
   heptabase-cli-version-range: ">=0.10.0"
-  last-updated: "2026-11-12"
+  last-updated: "2026-12-06"
 ---
 
 # Heptabase CLI
@@ -525,10 +525,12 @@ metadata:
 - 直接讀寫 Heptabase 的資料庫檔、app storage、快取或內部端點：一律不做。CLI 做不到的事，停下來告訴使用者「不支援」。
 - 使用者沒要求時，不用 Agent 的瀏覽器開 Heptabase 連結；那需要登入，Agent 的瀏覽器通常沒有。
 - 快捷鍵、設定、行動版、價格這類手冊沒寫的問題，不憑記憶回答，請使用者查 Heptabase Help Center。
+- 使用者要做的是一般 Agent skill（給 Codex／Claude／AntiGravity 用）時，走 `codex-skill-creator`，不用 `heptabase skill create`。只有使用者明說要存成 Heptabase Skill，或這個流程本來就是處理他知識庫內容時，才用 `heptabase skill` 系列，動手前先讀手冊 `skills` 頁；不要自己提議建 Heptabase Skill。
 
 ## 前置檢查
 
 1. 跑 `heptabase --version`，需要 `>=0.10.0`。比這舊就停下來，請使用者更新 Heptabase 桌面版，不要硬用。
+   - 新版桌面版的 `--version` 印的是**桌面版 app 本身的版本**（例如 `1.119.1`），舊版印的是 CLI 自己的 0.x 版號；兩種都直接拿來和 `0.10.0` 比，所以 1.x 一定符合，不要因為數字看起來不像 CLI 版號就判成不相容。測試版會帶 `-alpha.1` 這類尾碼，比較時只看前面三段數字，而且同一版號的測試版算比正式版舊。
    - CLI 沒有自己的更新機制：PATH 上的 `heptabase` 只是 wrapper，實際執行桌面版 app 裡的 bundle，版本只隨 app 更新而變，Homebrew 管不到。
    - Windows 在 cmd／PowerShell 用 `heptabase.cmd`，POSIX shell 另有 `heptabase` shim。
 2. 除了 `system-manual`，其他指令都要桌面版開著，而且 Settings > AI Features 裡的 CLI 已打開。連不上時先跑 `heptabase start`；app 已載入完仍說 CLI 沒就緒，就是 CLI 被關掉了，只有使用者能打開，請他開好再重試。帳號也要有有效訂閱。
@@ -540,6 +542,7 @@ metadata:
 1. `heptabase space-instructions read`：讀這個空間的 Space Instructions（使用者為這個知識庫訂的長期規則）並照做。它和本次對話的要求衝突時以對話為準；和全域或專案規則衝突時先問使用者。
 2. `heptabase system-manual read concepts`：手冊入口，說明輸出與錯誤格式、Heptabase 連結、卡片、白板、標籤、Inbox 與引用出處，也列出其他頁面各在什麼時候要讀。
 3. 之後依 `concepts` 列的時機，用 `heptabase system-manual read <path>` 讀對應頁面；不帶 path 會列出全部頁面。手冊不需要開桌面版。同一頁在一個 session 內讀過就沿用，不重讀。
+   - 頁名打錯時 CLI 仍以 0 結束，`content` 開頭是 `Warning: System manual page not found`，後面接的是頁面總表而不是你要的那頁。看到這行就從總表挑正確頁名重讀，不要把總表當成那一頁的規則。
 
 不確定參數時先看 `heptabase <command> --help`，不要猜。
 
@@ -549,7 +552,7 @@ metadata:
 
 - `heptabase goal list`：根目標與底下的課程，多半一次就能回答「我在學什麼」。
 - `heptabase course list`、`heptabase course read <courseId>`：課綱裡每個 subtopic 有 `status`（`notStarted`／`inProgress`／`covered`）與 `coveredSummary`，回報進度看這兩個欄位，不從標題推測。
-- `heptabase lesson list <courseId>`、`heptabase lesson read <lessonId>`、`heptabase lesson list-messages <lessonId>`：訊息每頁最多 100 則，用 `--offset` 翻頁。
+- `heptabase lesson list <courseId>`、`heptabase lesson read <lessonId>`、`heptabase lesson list-messages <lessonId>`：沒帶 `--limit` 時一頁只回 20 則，最多可設 `--limit 100`；回傳的 `hasMore` 是 `true` 就加大 `--offset` 繼續讀，讀到 `false` 才算讀完整段對話。
 
 ## 三 Agent 執行說明
 
@@ -565,6 +568,8 @@ metadata:
 - 版本低於 0.10.0、CLI 沒打開或帳號沒有訂閱。
 - 手冊與 `--help` 都找不到對應指令：CLI 不支援，照實告訴使用者。
 - 要把使用者既有的卡片丟進垃圾桶前，先列出清單，等使用者確認。CLI 不能永久刪除卡片，要永久刪除請使用者在 app 的垃圾桶操作。
+- `heptabase tag delete` 與 `heptabase data-field delete` 是永久刪除，沒有垃圾桶也無法復原（刪標籤會連同子標籤、它的資料庫、檢視與只屬於它的屬性值一起消失）。只在使用者點名要刪哪些時才做；動手前講清楚會刪掉哪些、影響幾張卡、哪些資料救不回來，等使用者確認。
+- 改 Space Instructions（`note edit` 指令卡、`space-instructions set`）或新增、修改 Heptabase Skill，等於改使用者的長期規則：只在使用者這次明確要求時做，不自己判斷要加。
 
 ## 驗收
 
@@ -573,7 +578,7 @@ metadata:
 
 ## 維護
 
-更新本 skill 時，取上游 `heptameta/heptabase-cli-skills` 的最新版比對，用自己的話改寫要採用的部分，並把比對的 commit 記進上游來源登記表。
+更新本 skill 時，取上游 `heptameta/heptabase-cli-skills` 的最新版比對，用自己的話改寫要採用的部分，並把比對的 commit 記進上游來源登記表。單純桌面版變新不必改本檔：這裡只寫最低需要的版本，指令細節跟著每一版 CLI 內建的手冊走；只有本檔開始用到舊版沒有的指令時，才提高最低版本，frontmatter 和〈前置檢查〉要一起改。
 AGENT_LAZYPACK_HEPTABASE_CLI_SKILL_MD_0E95F5A366
 
 test -f "{{SYNC_ROOT}}/skills/heptabase-cli/SKILL.md" && echo "heptabase-cli installed for Codex, Claude, and AntiGravity"

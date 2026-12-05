@@ -458,7 +458,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 
 | route_id | Tool or decision to assess |
 |---|---|
-| `verify-hyperframes` | HyperFrames `lint` while writing and `check --json` as the gate (lint, runtime, layout, motion, contrast and craft warnings such as `line_unread`, `dead_stretch`, `film_silent`), `snapshot --review` sheets with `REVIEW.md`, `keyframes --json` for motion, first/last-frame and playback review; `validate`, `inspect` and `layout` are deprecated aliases of `check`. `snapshot` keeps frames local unless `--describe` is passed (older releases also uploaded whenever `GEMINI_API_KEY` was set), so never pass `--describe` for private or unpublished material without approval; `code-animation-video`'s `preview_frames.py` also drops the keys, or pull single frames from the render with `ffmpeg -ss <s> -i <mp4> -frames:v 1`. An output folder with no `descriptions.md` confirms nothing was sent. |
+| `verify-hyperframes` | HyperFrames `lint` while writing and `check --json` as the gate (lint, runtime, layout, motion, contrast and craft warnings such as `line_unread`, `dead_stretch`, `film_silent`, `blank_span`), `snapshot --review` sheets with `REVIEW.md`, `keyframes --json` for motion, first/last-frame and playback review; `validate`, `inspect` and `layout` are deprecated aliases of `check`. `snapshot` keeps frames local unless `--describe` is passed (older releases also uploaded whenever `GEMINI_API_KEY` was set), so never pass `--describe` for private or unpublished material without approval; `code-animation-video`'s `preview_frames.py` also drops the keys, or pull single frames from the render with `ffmpeg -ss <s> -i <mp4> -frames:v 1`. An output folder with no `descriptions.md` confirms nothing was sent. |
 | `verify-ffprobe` | Final resolution, duration, aspect ratio, frame rate, codec, video stream, and audio stream verification. |
 | `verify-remotion-ssim` | Remotion-to-HyperFrames pixel-format alignment, SSIM diff, tier threshold, and frame-strip diagnosis. |
 | `handoff-video-processing` | Subtitle cleanup, titles, cover, metadata/SEO, highlight clips, and upload-package handoff. |
@@ -1009,6 +1009,20 @@ from `runtimes.md`.
   `gsap-transforms-and-perf.md`, `website/capabilities.md` and `transitions.md` say so;
   `website/step-5-build.md` fetches the published `@hyperframes/shader-transitions`
   browser build matching the CLI version instead of copying from a repo checkout.
+- 2026-12-06 deep audit (upstream `f5b57c46a`, CLI 0.10.15): upstream's `skills/` changes
+  since `8eccfd3d3` were merged three-way into the local files (`SKILL.md` rule 5 on
+  nested layers, `references/motion.md`, `review.md`, `runtimes.md`, `storyboard.md`;
+  `scripts/plugin-cli.mjs` and its test are again byte-identical to upstream, including
+  the refusal of a home folder another account owns or can write). Local changes:
+  the work loop reads `memory --json` but never runs `memory add`/`remove` (standing
+  preferences go to the shared assistant memory, one master copy); the 11-29
+  `data-duration` note in `format.md` now says lint catches it (measured); the
+  shader note in `transitions.md` now says the released browser build uses native
+  capture on the render browser, with html2canvas as the fallback.
+  `references/media-local.md` gains a rewritten note from upstream `media-use`
+  (`d08fe4661`): render a code-drawn scene to a clip before a media treatment.
+  `scripts/literal-media-paths.test.mjs` is not bundled: it imports
+  `media-use/audio/scripts/lib/recording.mjs`, which is not installed here.
 
 ## Merged former local skills
 
@@ -1107,7 +1121,7 @@ Build what was asked: no voiceover or captions and no new aspect ratio unless th
 2. The video's length is the root's `data-duration`: overrun is cut, an early end holds the last frame.
 3. Each composition builds one paused timeline and registers it after its tweens: `window.__timelines["<data-composition-id>"] = tl`.
 4. No `Date.now()`, unseeded `Math.random()`, network fetches, timers or `repeat: -1`. Everything visible is a function of timeline time.
-5. Never tween `display`, `visibility` or `autoAlpha` on a `.clip`; animate a child.
+5. Never tween `display`, `visibility` or `autoAlpha` on a `.clip`; animate a child. Nested layers hide by `autoAlpha`, not `visibility`.
 6. No CSS `transform` on an element GSAP transforms; animate transforms, not `left`/`top`/`width`/`height`.
 7. Never `play()`, `pause()` or seek media. A `<video>` keeps its sound with `data-has-audio="true"`, else it is `muted`; music, voice, replacement sound and J/L cuts are a separate `<audio>`.
 8. Every `<audio>` has an `id` or it is left out of the mix. No `crossorigin` on media. Time the `<video>`, never its wrapper.
@@ -1128,6 +1142,7 @@ Studio edits the tags you write.
 
 ## Work loop
 
+- First, `npx hyperframes memory --json`: the person's standing preferences, kept unless this request differs. 本機：這份清單只存在這台電腦的 `~/.hyperframes/memory.json`，只讀它，不跑 `memory add`／`memory remove`；使用者說出長期偏好（「以後都」「一律」「不要再」）時，照做並告訴他這條要記到 Arry 助手的共用記憶，由主流程決定寫入位置（跨 Agent 的偏好只能有一份主版本）。
 - An existing project: `npx hyperframes timeline --json` shows what plays when; before any change, `npx hyperframes history --since mine --who <you>` shows what the person changed since your last turn: build on it (`hyperframes-cli`).
 - A new film over ~15 s that tells something: its type's file (below), then `references/story.md`: three storylines that are three different films, in words only; the person picks unless they asked for the file or no stops. Then `SPEC.md` (`references/spec.md`): every adjective as a number, the defaults banned by name, the shots by frame.
 - After your last edit: `npx hyperframes check --json`; fix every error, weigh every warning. A film: `npx hyperframes snapshot --review` and `references/review.md`, ending in `REVIEW.md`. A small edit: snapshot what you changed (`--at`, `--range`, `--composition`) and look before you reply.
@@ -52372,7 +52387,7 @@ The detail behind the contract in `SKILL.md`. Full references: `npx hyperframes 
 | `data-hidden`                                  | Hidden in preview and render; reversible                                                            |
 | `data-no-timeline`                             | On the root of a still composition: no timeline to wait for                                         |
 
-本機（2026-11-29 實測）：`data-duration` 只寫數字秒數（`"2"`），不帶單位、不寫負數；`data-track-index` 只寫整數。上游 `8c717a91a` 讓 lint 對 `"2s"` 這類值報 `invalid_data_duration`／`invalid_data_track_index` 錯誤，但這個修正晚於目前 npm 上的最新版：已發布的 lint 對 `data-duration="2s"` 仍回 0 errors，片長會和寫的不一樣，check 也不會擋。寫完自己掃一次這兩個屬性。
+本機（2026-12-06 以當天發布的 CLI 實測）：`data-duration` 只寫數字秒數（`"2"`），不帶單位、不寫負數；`data-track-index` 只寫整數。現行發布版的 lint 對 `"2s"` 這類值報 `invalid_data_duration`／`invalid_data_track_index` 並以 1 結束（2026-11-29 時的已發布版還會放行，那則暫時註記已收掉）；用專案自己釘的舊版 CLI 時，寫完仍要自己掃一次這兩個屬性。
 
 ## Lanes
 
@@ -53708,6 +53723,7 @@ Local and free (u2net, Apache-2.0; the first run downloads the model). Full guid
 - To animate it, set the start value in the element's inline `style` and tween these custom properties with finite `tl.to()` on the composition's timeline: `--hf-color-grading-` followed by `intensity`, `lut-intensity`, `blur`, `kuwahara`, `pixelate`, `ascii` or `dither` (each 0–1), `exposure` (−2 to 2) or `bloom` (0–3).
 - Compare candidate grades on one frame: `npx hyperframes grade-compare --for frame.png --grades grades.json --json`, or `--luts a.cube,b.cube`.
 - Never a CSS `filter`, SVG filter or a `.cube` stand-in for a grade on footage (contract 11).
+- 本機（2026-12-06，依上游 `media-use` `d08fe4661` 改寫）：沒有 `<img>`／`<video>` 的畫面（純文字、SVG 圖表、程式畫的場景）沒有元素可以掛 treatment。要讓它和旁邊的實拍有同樣的顆粒與暗角，先把那段時間範圍單獨算成片段：`npx hyperframes render --start <s> --end <e> -o assets/<scene>.mp4`。這個片段已經包含那段時間看得到的一切（字幕、疊加層也在內），所以拿掉原本的場景與被烤進去的每一層，換成一個 `muted` 的 `<video>`（聲音仍由原本的 `<audio>` 負責，不然會播兩次），再像實拍一樣套 treatment。多一次 render，但和 shader 的效果完全一致；只有不值得多算這一次時才用 CSS 補暗角或顆粒，並在回報說明效果不會完全相同。
 
 ## Sound
 
@@ -53981,12 +53997,13 @@ The whole-film pass (beat sheet, cuts, phone width, the craft warnings) is `revi
 
 ## Common faults
 
-| Symptom                          | Usual cause                                                                                                                                    |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Blank or frozen scene            | Timeline registered before an async build finished, `visibility` tweened on a `.clip`, or a host id that differs from its scene's timeline key |
-| Stutter or drift between renders | Layout measured in `onUpdate`, `requestAnimationFrame` or clock time; two timelines on one property                                            |
-| Jump at a cut                    | Outgoing and incoming states differ at the seam: snapshot just before and after it                                                             |
-| Ease looks off at a handoff      | Speeds don't match across the seam: mirror the ease (`power3.in` out, `power3.out` in)                                                         |
+| Symptom                            | Usual cause                                                                                                                                                                                                |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Blank or frozen scene              | Timeline registered before an async build finished, `visibility` tweened on a `.clip`, or a host id that differs from its scene's timeline key                                                             |
+| Stutter or drift between renders   | Layout measured in `onUpdate`, `requestAnimationFrame` or clock time; two timelines on one property                                                                                                        |
+| Jump at a cut                      | Outgoing and incoming states differ at the seam: snapshot just before and after it                                                                                                                         |
+| Layer left over after a scrub back | A layer gets its first `visibility` tween at or after one on a layer around it, so it keeps the value it inherited there; show and hide nested layers with `autoAlpha` (`check`: `gsap_nested_visibility`) |
+| Ease looks off at a handoff        | Speeds don't match across the seam: mirror the ease (`power3.in` out, `power3.out` in)                                                                                                                     |
 
 Studio's keyframe diamonds and motion-path handles rewrite the GSAP script in the composition file, so the person may have changed motion since you wrote it.
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_MOTION_MD_0AEFE4447B
@@ -54415,7 +54432,7 @@ You wrote the timeline, so you know what happens; the viewer sees it once, at fu
 
 ## 1. Measure, then look
 
-1. `npx hyperframes check --json`. Besides errors it warns on craft it can measure: a line on screen too briefly to read (`line_unread`), more than 3 s with nothing changing (`dead_stretch`), text under 2.6% of the frame's short side (`text_below_floor`), an empty first frame (`first_frame_empty`, the thumbnail on social players), a film over 15 s with no sound (`film_silent`). A warning is a question, not a rule: fix it, or keep it on purpose and say why in the note (a deliberate hold carries `data-hold`).
+1. `npx hyperframes check --json`. Besides errors it warns on craft it can measure: a line on screen too briefly to read (`line_unread`), more than 3 s with nothing changing (`dead_stretch`), text under 2.6% of the frame's short side (`text_below_floor`), an empty first frame (`first_frame_empty`, the thumbnail on social players), a film over 15 s with no sound (`film_silent`), 0.5 s or more with nothing visible between two hard cuts (`blank_span`). A warning is a question, not a rule: fix it, or keep it on purpose and say why in the note (a deliberate hold carries `data-hold`).
 2. `npx hyperframes snapshot --review` writes three sheets: each scene just after it starts and at its middle, plus each `data-beat`, a strip across every cut (−0.2 s to +0.2 s), and the beat frames at phone width (360 px). Open all three.
 3. Motion between the beats: `snapshot --range START,END --frames 8` around the hero move and the payoff; `keyframes --shot` for a path that must arc or land.
 4. The rendered file: `npx hyperframes audio <video> --json` shows whether sound is there, where it hits and how loud it is. You cannot hear it; say so.
@@ -54492,6 +54509,8 @@ HyperFrames seeks each frame on its own, so motion must be a function of time, n
 | Lottie / dotLottie           | After Effects exports, characters | `autoplay: false`, always set `loop`, push the instance to `window.__hfLottie`                   |
 | anime.js v4                  | Existing anime code               | `autoplay: false`, push to `window.__hfAnime`, `anime.createSeededRandom`                        |
 | Three.js, WebGPU, p5, canvas | 3D and generative                 | Draw from `e.detail.time` in an `hf-seek` listener; set `data-duration` on the root              |
+
+A WAAPI animation already running when the runtime finds it is anchored at composition 0, and a `currentTime` set on it before then is not kept. Start it later with `delay`; a paused animation keeps the `currentTime` you set.
 
 Charts and map overlays: drive them from a GSAP tween's `onUpdate`, not the library's own transitions. A real place is shown on baked imagery, not drawn (`film.md` "Maps and real places"). Heavy setup (big meshes, shader compiles) registers a `window.__hf.buildReady["<key>"]` promise. Setup awaits library promises such as `renderer.compileAsync(...)`, never `requestAnimationFrame`, the clock, its own timers or `scheduler.yield()` (`path-tracing.md`).
 
@@ -54970,7 +54989,7 @@ Use it whenever a run makes or changes a storyboard: when the person asks for on
 
 A film's shots are planned in the SHOTS line of `SPEC.md` (`spec.md`); a storyboard turns those shots into stills when the person wants to approve them first, one frame per shot, carrying its `reads` and `sound` (`storyboard-format.md`).
 
-The person sees the plan as stills on the board, comments or draws on a frame, and says go. The board is `boards/storyboard.html`, and tools that show it find its frames by the classes in § 2; boxes marked any other way (`cell` boxes, `id="frame-NN"` markers) are not found. HyperFrames Desktop and the Studio of `npx hyperframes preview` show the board in a Storyboard tab beside the preview and bring it to the front when it is written, so hand it over as that tab: with no preview running, start one and give its link, never the file's path. In that Studio, Approve copies "The storyboard is approved. Build the video from it." for the person to paste to you: that is their go.
+The person sees the plan as stills on the board, comments or draws on a frame, and says go. The board is `boards/storyboard.html`, and tools that show it find its frames by the classes in § 2; boxes marked any other way (`cell` boxes, `id="frame-NN"` markers) are not found. HyperFrames Desktop and the Studio that `preview` serves show the board in a Storyboard tab beside the preview and bring it to the front when it is written, so hand it over as that tab: with no preview running, start one with `npx hyperframes preview --background` and give its link, never the file's path. In that Studio, Approve copies "The storyboard is approved. Build the video from it." for the person to paste to you: that is their go.
 
 ## 1. The run
 
@@ -55432,7 +55451,7 @@ var tl = HyperShader.init({
 
 Shader transitions capture DOM scenes to WebGL textures via html2canvas. The canvas 2D rendering pipeline doesn't match CSS exactly.
 
-> 本機（2026-11-29 對照上游 `581134ea0`，查 npm 發布時間）：render 用的瀏覽器已是 Chrome 157 以後的版本，html-in-canvas 改用新標記。上游 main 已讓 `@hyperframes/shader-transitions` 在新標記下改用原生擷取、在頁面上合成，但這個修正晚於目前 npm 上的最新版；已發布版在這種瀏覽器偵測不到原生擷取，render 時也走 html2canvas（依上游 `capture.ts` 修正前後的原始碼判斷，未實跑轉場）。所以下面的規則在 preview 與 render 都要遵守；之後換成含此修正的版本，預覽與 render 可能走不同擷取路線，交付前一律從 render 出來的 MP4 抽轉場中間的格子來看，不以預覽畫面為準。
+> 本機（2026-12-06 更新；取代 11-29 的註記）：npm 上當天最新的 `@hyperframes/shader-transitions` 瀏覽器版已認得 Chrome 157 起的 `drawable` 標記（下載檔內容查證），所以 render 用的 Chrome 158 會走原生擷取、在頁面上合成；html2canvas 只在瀏覽器不支援原生擷取或擷取失敗時當備援，例如在一般瀏覽器開 preview。下面的規則是為了備援路線，仍要遵守，因為預覽與 render 可能走不同擷取路線：交付前一律從 render 出來的 MP4 抽轉場中間的格子來看，不以預覽畫面為準（依上游 `capture.ts` 原始碼與發布檔判斷，本輪未實跑轉場）。
 
 1. **No `transparent` keyword in gradients.** Canvas interpolates `transparent` as `rgba(0,0,0,0)` (black at zero alpha), creating dark fringes. Always use the target color at zero alpha: `rgba(200,117,51,0)` not `transparent`.
 2. **No gradient backgrounds on elements thinner than 4px.** Canvas can't match CSS gradient rendering on 1-2px elements. Use solid `background-color` on thin accent lines.
@@ -61496,7 +61515,7 @@ cat > "{{SYNC_ROOT}}/skills/hyperframes/scripts/plugin-cli.mjs" <<'AGENT_LAZYPAC
 // release in its manifest; a standalone skill install takes the newest release from npm.
 import "./lib/windows-exe-search.mjs";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -61594,12 +61613,25 @@ export function pluginVersion(pluginRoot = root, workDir = process.cwd()) {
   return undefined;
 }
 
+const statIfPresent = (path) => statSync(path, { throwIfNoEntry: false });
+
 // npm takes the package, bin links and .npmrc from the folder it starts in, so npx starts
 // in the home folder and the CLI moves into the project before it runs a command. A shared
-// folder such as the temp folder is no substitute, so there is no fallback.
-export function npmFolder(home = homedir(), pathExists = existsSync) {
-  if (home && pathExists(home)) return home;
-  throw new Error("Cannot find your home folder. Set HOME (USERPROFILE on Windows) and retry.");
+// folder such as the temp folder is no substitute, so there is no fallback, and a home
+// folder that another account owns or can write is refused.
+export function npmFolder(
+  home = homedir(),
+  statFolder = statIfPresent,
+  euid = process.geteuid?.(),
+) {
+  const stat = home && isAbsolute(home) ? statFolder(home) : undefined;
+  if (!stat?.isDirectory())
+    throw new Error("Cannot find your home folder. Set HOME (USERPROFILE on Windows) and retry.");
+  if (euid != null && (stat.uid !== euid || (stat.mode & 0o022) !== 0))
+    throw new Error(
+      `${home} belongs to another account or other accounts can write it, so npm will not start there. Run as the owner of a private home folder.`,
+    );
+  return home;
 }
 
 export function invocation(
@@ -61758,7 +61790,11 @@ test("manifest pins and standalone selectors use the same exact release syntax",
   for (const version of ["1.0.0-rc.1+build.2", "01.2.3", "1.0.0-01", "1.0.0-rc..1"]) {
     writeFileSync(join(root, "plugin.json"), JSON.stringify({ name: "hyperframes", version }));
     const select = () =>
-      invocation(["--cli-version", version, "--version"], { version: null, platform: "linux" });
+      invocation(["--cli-version", version, "--version"], {
+        version: null,
+        platform: "linux",
+        npmCwd: "/home/person",
+      });
     if (version === "1.0.0-rc.1+build.2") {
       assert.equal(pluginVersion(root), version);
       assert.ok(select().args.includes(`hyperframes@${version}`));
@@ -61888,7 +61924,14 @@ test("Windows launches npx through Node without shell argument interpretation", 
     "a & b",
   ]);
   assert.throws(
-    () => invocation([], { version: "1.2.3", platform: "win32", env: {}, pathExists: () => false }),
+    () =>
+      invocation([], {
+        version: "1.2.3",
+        platform: "win32",
+        env: {},
+        pathExists: () => false,
+        npmCwd: String.raw`C:\Users\person`,
+      }),
     /Cannot find npx/,
   );
 });
@@ -62062,12 +62105,16 @@ for (const [layout, bundle, workDir] of [
 }
 
 test("starts npx in the home folder and never falls back to a shared folder", () => {
-  assert.equal(
-    npmFolder("/home/person", () => true),
-    "/home/person",
+  const folder = (uid, mode) => () => ({ isDirectory: () => true, uid, mode });
+  assert.equal(npmFolder("/home/person", folder(501, 0o40755), 501), "/home/person");
+  assert.equal(npmFolder("/home/person", folder(501, 0o40777), null), "/home/person");
+  assert.throws(() => npmFolder("", folder(501, 0o40755), 501), /Cannot find your home folder/);
+  assert.throws(
+    () => npmFolder("/home/gone", () => undefined, 501),
+    /Cannot find your home folder/,
   );
-  assert.throws(() => npmFolder("", () => true), /Cannot find your home folder/);
-  assert.throws(() => npmFolder("/home/gone", () => false), /Cannot find your home folder/);
+  assert.throws(() => npmFolder("/home/other", folder(502, 0o40755), 501), /another account/);
+  assert.throws(() => npmFolder("/home/shared", folder(501, 0o40777), 501), /another account/);
   // Helper scripts never start npx, so they run without a home folder.
   const script = invocation(["--script", "helper.mjs"], {
     version: "1.2.3",
@@ -63728,6 +63775,15 @@ the published release the launcher resolved on 2026-11-28.
   (fixed upstream in `34a77890d`, not yet released); `references/preview-render.md`
   notes that `preview --context-detail` and the `--browser-path` group are now in the
   released CLI.
+- 2026-12-06 (upstream `f5b57c46a`, CLI 0.10.15 help checked): upstream changes merged
+  three-way (`SKILL.md` Node 22.19, preview opening Studio only the first time,
+  `clean --global`, `memory`; `references/preview-render.md` `--open`/`--no-open` and
+  1080p to 1440p; `references/conventions.md`, `references/lint-validate-inspect.md`
+  `blank_span`/`data-layout-allow-blank`, `references/cloud.md` dev setting). Local:
+  the 11-29 `text_not_painted` note is removed (0.10.15 no longer reports it; measured),
+  unattended previews pass `--no-open`, `clean --global` needs a dry-run list and the
+  person's go-ahead, `memory` is read only, and `auto`, `media-use`, `reverse`,
+  `templates`, `billing` join the consent-gated list.
 - `references/cloud.md`, `references/lambda.md`, `references/cloudrun.md`: a consent
   banner; cloud is never chosen automatically on a paid plan.
 - `references/compare-and-batch.md`, `references/unattended.md`: one-line notes.
@@ -63757,14 +63813,14 @@ description: "觸發：跑 HyperFrames CLI（init、capture、lint、check、sna
 - `HYPERFRAMES_SKIP_SKILLS=1` and `HYPERFRAMES_NO_TELEMETRY=1` are set once as global shell variables for all three Agents. If a shell does not show them (`env | grep HYPERFRAMES_`), stop and report it rather than running `init`, `update` or anything that may write skills. Still pass `--skip-skills` to every `init`.
 - Never run `update`, `skills`, `skills update` or `npx skills add …` (`skills check` only reads and is fine): they write straight into the shared skills master that all three Agents read, and would overwrite the local changes in these four skills. A missing or stale skill is reported to the maintainer, who brings the upstream copy in by hand.
 - No usage reports: do not run `events`, `feedback` (including `--search-miss` and `--file-issue`) or `telemetry enable`. Do not run `usage`: it reads the Agent's own login credentials to query plan usage.
-- Paid, account or upload routes need the person's explicit go-ahead and a `video-tool-evaluation` row first: `cloud`, `lambda`, `cloudrun`, `share`, `publish`, `auth login`, `transcribe --engine heygen`, `audio --quality best`, `snapshot --describe`, and `capture` without `--skip-vision`. The default is always the local route.
+- Paid, account or upload routes need the person's explicit go-ahead and a `video-tool-evaluation` row first: `cloud`, `lambda`, `cloudrun`, `share`, `publish`, `auth login`, `transcribe --engine heygen`, `audio --quality best`, `snapshot --describe`, and `capture` without `--skip-vision`. The 0.10 CLI also lists commands that belong to the upstream skills not installed here; `auto` sends the clip's audio to HeyGen and is billed, and `media-use`, `reverse`, `templates` and `billing` reach HeyGen or a paid plan, so they sit behind the same go-ahead（本機，2026-12-06 依 `--help` 查證）. The default is always the local route.
 - New video plans: for `init` inside a new plan, or any request that still needs tool, provider, asset, speech, motion, caption or renderer choices, invoke `video-tool-evaluation` first and validate `TOOL_EVALUATION.md`. Direct operational commands (`lint`, `check`, `snapshot`, `preview`, `render`, `doctor`, `info`) use the approved project evaluation; return to the evaluation when a request crosses a cloud, cost, download, privacy or framing boundary.
 - After `init`, replace the generated project `AGENTS.md` and `CLAUDE.md` (they point at `/media-use` and `skills update`) with the short local note in `references/init-and-scaffold.md`.
 - Four-box projects: render to `100_Todo/projects/<video-project>/01_Final_Output/<name>.mp4` with `-o`, not the CLI default `renders/`.
 
 ## Commands
 
-Run `npx hyperframes <command>` as above, never a project's own scripts or wrapper unless the person names that command. A job with no TTY pins the release with the launcher's `--cli-version <exact-version>`, taking the version from the person or from `--cli-version latest --version` at the start of that job, never from the project's files (`references/unattended.md`); record the version you used. It needs Node.js 22+ and FFmpeg. Every command has `--help`; most take `--json`, and a failure prints `✗ …`, a `Fix:` line and exits non-zero.
+Run `npx hyperframes <command>` as above, never a project's own scripts or wrapper unless the person names that command. A job with no TTY pins the release with the launcher's `--cli-version <exact-version>`, taking the version from the person or from `--cli-version latest --version` at the start of that job, never from the project's files or a floating install (`references/unattended.md`); record the version you used. It needs Node.js 22.19+ and FFmpeg. Every command has `--help`; most take `--json`, and a failure prints `✗ …`, a `Fix:` line and exits non-zero.
 
 A `--json` result may carry `_meta.updateNotice`: a newer HyperFrames release is out. The launcher already runs the newest release, so this usually concerns a project's pinned scripts; mention it once and do not run `update`.
 
@@ -63778,7 +63834,7 @@ A `--json` result may carry `_meta.updateNotice`: a newer HyperFrames release is
 | Reuse | `catalog`, `add` (`hyperframes-registry`) |
 | Media and sound（本機） | `media-treatment`, `grade-compare`, `remove-background`, `transcribe` (import only), `beats`, `normalize-audio`, `audio`: [../hyperframes/references/media-local.md](../hyperframes/references/media-local.md). Speech is `voice-reply`, never `tts` |
 | Show and ship | `preview`, `render`; with consent only: `share`, `publish` (legacy), `cloud`, `lambda`, `cloudrun` |
-| Upkeep | `doctor`, `browser`, `upgrade --check`, `clean` |
+| Upkeep | `doctor`, `browser`, `upgrade --check`, `clean` (`--global` sweeps other projects too), `memory --json` (read only, see `../hyperframes/SKILL.md` Work loop) |
 
 `captions` is not a command: transcribe through the shared route, import with `transcribe`, then read ../hyperframes/references/captions.md.
 
@@ -63787,9 +63843,9 @@ A `--json` result may carry `_meta.updateNotice`: a newer HyperFrames release is
 ## The loop
 
 1. Write, then `npx hyperframes lint` after the first pass and after structural changes.
-2. `npx hyperframes check --json` and fix every error. While a lint error remains the layout and contrast audits don't run; "0 samples" means nothing was checked. Contrast failures carry a `suggestedColor`. A finding at a single sample (an entrance in flight) is info; a 3 s+ video with no visible change fails `sweep_static`. 本機（2026-11-29 實測）：文字用透明填色、只靠看得見的 `text-shadow` 畫出字形時，目前 npm 上的已發布版 `check` 仍會報 `text_not_painted`（誤報；上游 `34a77890d` 已修，尚未發布）。先用 snapshot 確認字看得到，看得到就在交付說明記一行誤報，不要為了過關改掉設計。
+2. `npx hyperframes check --json` and fix every error. While a lint error remains the layout and contrast audits don't run; "0 samples" means nothing was checked. Contrast failures carry a `suggestedColor`. A finding at a single sample (an entrance in flight) is info; a 3 s+ video with no visible change fails `sweep_static`.
 3. `npx hyperframes snapshot` and read the PNGs (under `.hyperframes/artifacts/snapshots/`, a new folder each run): that is how you see the video. With sub-compositions, snapshot a midpoint of every scene; tiny unstyled content or a missing hero is a mount defect (`../hyperframes/references/format.md`). When a workflow expects a fixed path, pass `-o <folder>`.
-4. `npx hyperframes preview --background`, check the URL answers 200, give the person the project URL and wait, unless they asked for the file or for no stops. Passing checks alone is not a reason to render.
+4. `npx hyperframes preview --background`, check the URL answers 200, give the person the project URL and wait, unless they asked for the file or for no stops. It opens Studio the first time for a folder, then leaves the browser alone: say the changes are live at that link. 本機：無人值守或排程中加 `--no-open`，不在使用者桌面開瀏覽器。Passing checks alone is not a reason to render.
 5. Time to render (step 4): `npx hyperframes render --quality looks -o out.mp4` (`draft` while iterating, `delivery` for the final). Confirm the file is non-empty and `ffprobe` reports the root `data-duration` and the project's `data-width`/`data-height`, then look at decoded frames.
 
 "This element" or the current selection: `npx hyperframes preview --context --json --context-fields selection`; `no-selection` means ask them to click it.
@@ -63837,7 +63893,7 @@ Upstream asks for one `feedback --rating` after a verified render; this setup se
 | Unusual codec looks blank | Keep `--proxy` on (the default) |
 | Render slow on Linux | The summary's second line says `screenshot` + `software gpu`: the slow path |
 | `capture` fails or writes `BLOCKED.md` | Take nothing from its partial files; retry into a new `-o` folder |
-| Disk tight | `clean --dry-run`, then `clean`; never delete `.hyperframes` (it holds history) |
+| Disk tight | `clean --dry-run`, `clean`; `--global` for all projects; keep `.hyperframes`（本機：`--global` 會清到別的專案，先跑 `clean --global --dry-run` 把清單給使用者，同意後才執行） |
 
 ## References
 
@@ -63926,7 +63982,7 @@ npx hyperframes auth refresh            # force-refresh an OAuth token before a 
 npx hyperframes auth logout             # clear the stored credential
 ```
 
-Credential resolution order (first match wins): `HEYGEN_ACCESS_TOKEN` (an OAuth token a host app injects; never refreshed or saved), then the `hyperframes auth login` session in `~/.hyperframes/credentials` (refreshed when expired), then `HEYGEN_API_KEY`, then `HYPERFRAMES_API_KEY` set in the shell, then a key saved with `auth login --api-key`, then a key that a project's `.env` sets. A project `.env` key is used only when no login or key is saved and the shell sets none, never in place of an expired session, and the CLI names that `.env` file on stderr when it uses one. A signed-in session wins over an env key; the env key is used if HeyGen refuses to refresh the session or `HEYGEN_API_URL` points at a host app's gateway. `auth status` shows which one is in use; `auth logout` makes the env key win. `HYPERFRAMES_ENV=dev` selects the dev client, OAuth/API hosts and `~/.hyperframes/dev/credentials` together. `HYPERFRAMES_CONFIG_DIR` overrides the credentials root. `HEYGEN_API_URL` overrides the API host.
+Credential resolution order (first match wins): `HEYGEN_ACCESS_TOKEN` (an OAuth token a host app injects; never refreshed or saved), then the `hyperframes auth login` session in `~/.hyperframes/credentials` (refreshed when expired), then `HEYGEN_API_KEY`, then `HYPERFRAMES_API_KEY` set in the shell, then a key saved with `auth login --api-key`, then a key that a project's `.env` sets. A project `.env` key is used only when no login or key is saved and the shell sets none, never in place of an expired session, and the CLI names that `.env` file on stderr when it uses one. A signed-in session wins over an env key; the env key is used if HeyGen refuses to refresh the session or `HEYGEN_API_URL` points at a host app's gateway. `auth status` shows which one is in use; `auth logout` makes the env key win. `HYPERFRAMES_ENV=dev` only keeps credentials in `~/.hyperframes/dev/credentials`; the hosts and OAuth client still default to production, and come from `HEYGEN_API_URL` and `HYPERFRAMES_OAUTH_*`. `HYPERFRAMES_CONFIG_DIR` overrides the credentials root. `HEYGEN_API_URL` overrides the API host.
 
 ## The render pipeline
 
@@ -64254,7 +64310,7 @@ cat > "{{SYNC_ROOT}}/skills/hyperframes-cli/references/conventions.md" <<'AGENT_
 
 - Non-TTY mode is automatic and scaffolds the centered blank. Pass `--example` only to start from a named example. Use `--non-interactive` to force flag-only mode on a TTY.
 - Use one `HYPERFRAMES_RUN_ID` for all commands in the same verification loop.
-- When disk is tight, run `npx hyperframes clean` (`--dry-run` to list first); it removes what dead renders left and idle caches that rebuild themselves, never outputs, sources or anything a running render uses. Write disposable QC frames to a temp dir, then remove only that owned directory. Managed snapshot runs retain the newest 10 plus current/latest/rendered evidence; active captures and runs younger than 24 hours are protected. Copy intentional before/after evidence outside managed storage before it ages out. Never delete `.hyperframes` wholesale: it also holds project history.
+- When disk is tight, run `npx hyperframes clean` (`--dry-run` to list first); it removes what dead renders left and idle caches that rebuild themselves in the current project, never outputs, sources or anything a running render uses. Add `--global` to also sweep other projects, temp and debug renders, the extracted-frame cache and gone projects' history（本機：`--global` 動到這次任務以外的專案，先跑 `--global --dry-run` 給使用者看清單，同意後才執行）. Write disposable QC frames to a temp dir, then remove only that owned directory. Managed snapshot runs retain the newest 10 plus current/latest/rendered evidence; active captures and runs younger than 24 hours are protected. Copy intentional before/after evidence outside managed storage before it ages out. Never delete `.hyperframes` wholesale: it also holds project history.
 - Use `--strict`, `--strict-all`, and `--strict-variables` when the corresponding warnings, variables, or CI conditions must gate the render.
 - For `shader_unbounded_cosine_pow`, clamp the cosine to `[0, 1]` before `pow(1 - cosine, exponent)`; a lower-only `max` is insufficient. Then preview and export on the affected GPU to confirm. Lint only recognizes static shader expressions, and software rendering can miss hardware-specific invalid pixels.
 - JSON paths redact the home directory as `$HOME`; do not try to reverse the redaction.
@@ -64714,6 +64770,7 @@ Run it as `npx hyperframes check`, never through `npm run`: a tool timeout's SIG
   - `text_below_floor`: text under 2.6% of the frame's short side (28 px on 1080) held 0.5 s or more, one finding per file listing every element.
   - `first_frame_empty`: frame 0 paints nothing but the background (no text, image, video, canvas or svg), or an opaque element covers every other clip and the message names it; it is the thumbnail on social players.
   - `film_silent`: a film over 15 s with no unmuted `<audio>` or audible `<video>`.
+  - `blank_span`: nothing visible for 0.5 s or more between two hard cuts, with its time range. A blank that opens or ends the film, sits beside a fade, or shows a card, a cover or content moved off the canvas is exempt.
 - **Audio**: the clips the render mixes, in the report's `audio` section. It runs even when lint stops the browser pass. Remote sources are not fetched.
   - `audio_source_unreadable` (error): the file cannot be read as audio, so the render's mix fails and the render stops. Point `src` at a file with an audio track, or re-export it.
   - `audio_source_rejected` (error): the file has no audio track, so render stops before it starts. Point `src` at a file with audio, or remove `data-has-audio="true"` from a `<video>`.
@@ -64736,6 +64793,7 @@ Every finding carries a selector, the element's `data-*` identity, the compositi
 - `data-layout-allow-caption-zone` — intentional lower-third / caption-band copy under `--caption-zone`. Applies to the marked element and every descendant (`closest`); silences only `caption_zone_collision` (not overflow/overlap/occlusion). Prefer the narrowest wrapper that owns the intentional band copy.
 - `data-layout-ignore` — decorative element that should never be audited.
 - `data-hold` — deliberate stillness: while this element is on screen, `dead_stretch` does not count the time.
+- `data-layout-allow-blank` — on any element: the film's blank stretches are deliberate, so `blank_span` stays quiet.
 
 **Opt-in pipeline gates** (used by orchestrators; off by default):
 
@@ -64835,15 +64893,15 @@ Serve, render, and share commands.
 ## preview
 
 ```bash
-npx hyperframes preview                   # foreground on a TTY; persistent in agent shells
-npx hyperframes preview --background      # explicit persistent session
-npx hyperframes preview --foreground --json # ready JSON, then remain attached
-npx hyperframes preview --background --port 4567 # agent-safe custom port (default 3002)
+npx hyperframes preview --background      # persistent session; opens Studio the first time for this folder
+npx hyperframes preview --background --no-open # keep the browser closed
+npx hyperframes preview --background --open    # open Studio again, when the person asks to see it
+npx hyperframes preview --background --port 4567 # custom port (default 3002)
 npx hyperframes preview --selection --json # print the current Studio selection and exit
 npx hyperframes preview --context --json  # print compact agent context from Studio
 ```
 
-Hot-reloads on file changes. Opens Studio in the browser automatically — the full timeline editor, where the user can play the video and edit anything by hand before rendering. This is the review surface, not just a viewer.
+Hot-reloads on file changes. A background preview opens Studio in the default browser the first time for a project folder on this machine, so the person finds the editor, then leaves the browser alone on every later start: hand over the link and say the changes are live there (`browserOpened` in the `--json` result says which happened). Pass `--no-open` when the person or `npx hyperframes memory` says not to open their browser, and `--open` only when they ask to see it. Studio is the full timeline editor, where the user can play the video and edit anything by hand before rendering. This is the review surface, not just a viewer.
 
 When handing a project back to the user, use the Studio project URL, not the source `index.html` path:
 
@@ -64920,7 +64978,7 @@ Both `preview` and `play` can open inside an explicit Chromium-compatible browse
 | `--remote-debugging-port` | integer 1-65535 | Open a Chromium CDP endpoint on the given port. **Requires both** `--browser-path` and `--user-data-dir` — refused otherwise, so a CDP endpoint cannot leak into your main profile by accident. |
 
 ```bash
-# Open preview in an isolated Chromium profile
+# Open preview in an isolated Chromium profile, when the person asks for a window
 npx hyperframes preview --background --browser-path /usr/bin/chromium --user-data-dir /tmp/hf-profile
 
 # Same plus a CDP endpoint on :9222 (attach DevTools / Playwright / etc.)
@@ -64957,7 +65015,7 @@ npx hyperframes render --docker                       # byte-identical
 | `--format`                           | mp4, webm, mov, gif, png-sequence, hls                                                             | mp4                            | WebM/MOV render with transparency; gif for inline autoplay in GitHub PRs/READMEs/docs (two-pass palette encode, fps capped at 30 — prefer `--fps 15` — no audio, 1-bit transparency only, HDR falls back to SDR); png-sequence writes RGBA frames to a directory (AE/Nuke/Fusion ingest); hls writes an HLS VOD directory (master.m3u8 + video/audio playlists + MPEG-TS segments), SDR only, rejects `--gpu`, unavailable on lambda/cloudrun |
 | `--gif-loop`                         | 0-65535                                                                                            | 0                              | GIF loop count; `0` loops forever. Only with `--format gif`.                                                                                                                                                                                                                                                                                                                                                                                  |
 | `--hls-segment-seconds`              | 1-60                                                                                               | 4                              | HLS target segment length in whole seconds; also locks the encoder GOP so every segment starts on a keyframe. Only with `--format hls`.                                                                                                                                                                                                                                                                                                       |
-| `--resolution`                       | landscape, portrait, landscape-4k, portrait-4k, square, square-4k (+ aliases `1080p`, `4k`, `uhd`) | —                              | Supersample via Chrome `deviceScaleFactor`. Aspect ratio must match composition; scale must be an integer. Not with `--hdr`.                                                                                                                                                                                                                                                                                                                  |
+| `--resolution`                       | landscape, portrait, square, `*-1440p`, `*-4k` (+ aliases `1080p`, `1440p`, `qhd`, `4k`, `uhd`) | —                              | Supersample via Chrome `deviceScaleFactor`. Aspect ratio must match composition; the scale can be fractional (1080p → 1440p is 4/3), see the 1440p note below. Not with `--hdr`.                                                                                                                                                                                                                                                                                                                  |
 | `--crf`                              | 0-51                                                                                               | —                              | Encoder CRF (lower = higher quality). Mutually exclusive with `--video-bitrate`.                                                                                                                                                                                                                                                                                                                                                              |
 | `--video-bitrate`                    | e.g. `10M`, `5000k`                                                                                | —                              | Target bitrate. Mutually exclusive with `--crf`.                                                                                                                                                                                                                                                                                                                                                                                              |
 | `--keyframe-interval`                | seconds, e.g. `2`                                                                                  | —                              | MP4 only. A keyframe at least every N seconds.                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -64980,7 +65038,7 @@ npx hyperframes render --docker                       # byte-identical
 
 **Quality guidance:** `draft` while iterating, `looks` (the default) for the first real encode, `delivery` for final delivery. `standard` and `high` still work.
 
-The 1440p presets are `landscape-1440p` (2560×1440), `portrait-1440p` (1440×2560), and `square-1440p` (1440×1440). Aliases `1440p` and `qhd` follow the composition’s orientation. A 720p composition can upscale to 1440p at 2×, and a 4K composition can downscale to 1440p. A 1920×1080 composition cannot upscale to 1440p because 4/3 is not an integer scale; author at 1440p or render at 4K and downscale separately.
+The 1440p presets are `landscape-1440p` (2560×1440), `portrait-1440p` (1440×2560), and `square-1440p` (1440×1440). Aliases `1440p` and `qhd` follow the composition’s orientation. Any composition renders at a 1440p preset of its own shape, by any scale: a 1920×1080 composition upscales to 1440p at 4/3, a 720p one at 2×, and a 4K one downscales.
 
 **Read the summary's second line.** After the output path and size, `render` prints the capture path, GPU mode, and per-stage timings, e.g. `beginframe capture · software gpu · compile 0.7s · setup 1.1s · capture 8.1s · encode 5.8s`. `capture` is the frame loop and `setup` is calibration plus session init; the capture path reads `a|b` when parallel workers diverged, and `encode (during capture)` means the streaming encoder overlapped the loop, so do not add it to the wall time. Local GPU `auto` (the default) requests BeginFrame. If the line still says `screenshot capture` with `software gpu` on Linux, a hint under it says BeginFrame did not run (needs chrome-headless-shell, no `--resolution` upscale). It only appears when the GPU was auto-probed, never under `--docker` or `--no-browser-gpu`, where software GL is the point. Heavy compositions can stall on software GL. Do not reach for `--debug` just to learn which path ran.
 
@@ -65538,6 +65596,8 @@ Source checked: upstream commit `4ea027eb2` (2026-11-28).
   `add`, and that `vfx-magnetic` also calls `gl.texElementImage2D`, which the render
   browser (Chrome 158) no longer has; the reference shows the 2D-capture-canvas fix
   (measured with the released CLI the same day).
+- 2026-12-06: upstream `f5b57c46a` changed the two examples to `preview --background`;
+  merged unchanged.
 
 ## Merged local skill
 
@@ -65666,7 +65726,7 @@ hyperframes add data-chart
 
 ```bash
 hyperframes lint
-hyperframes preview
+hyperframes preview --background
 ```
 
 ### 4. Customize (optional)
@@ -65741,7 +65801,7 @@ tl.fromTo(
 
 ```bash
 hyperframes lint
-hyperframes preview
+hyperframes preview --background
 ```
 
 ### 5. Customize

@@ -274,8 +274,8 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKIL
 name: doc-to-md
 description: "要把 PDF、EPUB、Word／Office、掃描檔、截圖、圖片或整個資料夾轉成 Markdown，或用本機 OCR 校對掃描 PDF 時使用。"
 metadata:
-  version: "1.10.0"
-  last-updated: "2026-11-30"
+  version: "1.10.1"
+  last-updated: "2026-12-06"
 ---
 
 # doc-to-md Skill
@@ -406,8 +406,14 @@ Use `scripts/doc_md_router.py` first for normal user requests. It decides:
 - Text PDF without visual signals: run `doc_to_md.py` only.
 - Image file, or a folder holding only images: run `vlm_prep.py`, which hands
   each picture to the assistant's own image reading (a cloud model). A
-  multi-page TIFF is split into one image per page; an animated GIF keeps only
-  its first frame and the scaffold says so.
+  multi-page TIFF is split into one image per page; an animated GIF, WebP or
+  PNG keeps only its first frame and the scaffold says so. A picture that
+  would not show as OCR sees it is saved as an upright 8-bit PNG instead of
+  copied: a single TIFF or BMP (Claude's image reader rejects both), a photo
+  with an EXIF rotation, transparency (put on paper), CMYK, and 16-bit grey
+  (viewers show only its high byte; a plain conversion clips it to white). If
+  that conversion fails, the original is copied with a note and the rest of
+  the folder carries on.
 - With `--ocr force` (or `always`) an image, an image folder, or the images in a
   document-folder batch go to local OCR instead: nothing is uploaded and no
   tokens are spent. Prefer this for screenshots and photos of text that show
@@ -1368,7 +1374,7 @@ doc-to-md "old-scan.pdf" -o "<out>" --ocr always
 
 ## 圖片也能在本機辨識
 
-截圖、照片、多頁 TIFF 加 `--ocr force` 就走這裡，不交給雲端模型看圖、也不花 token；有個資的截圖優先用這條。圖片會先包成每頁一張圖的 PDF 再進同一套流程，所以頁圖、校對紀錄和鎖定規則都一樣。多頁 TIFF 每頁一頁，可配 `--pages`；動態 GIF 只辨識第一格，`報告.txt` 與 manifest 的 `source_notes` 會寫明。圖表、示意圖這類意思不在文字裡的圖，仍然走看圖流程（不加 `--ocr force`）。圖片資料夾會逐張辨識，文件資料夾批次裡的圖片也一樣。
+截圖、照片、多頁 TIFF 加 `--ocr force` 就走這裡，不交給雲端模型看圖、也不花 token；有個資的截圖優先用這條。圖片會先包成每頁一張圖的 PDF 再進同一套流程，所以頁圖、校對紀錄和鎖定規則都一樣。多頁 TIFF 每頁一頁，可配 `--pages`；動態 GIF、WebP、PNG 只辨識第一格。高度超過寬度 3 倍的長圖（例如手機長截圖）會切成每段最多 2 倍寬高的幾頁，切點優先選整列同色的空白處；不切的話頁圖依長邊縮放，1170×12000 的截圖會縮到 234 px 寬、字看不清。切了之後 `--pages` 算的是切出來的頁。這兩種情況 `報告.txt` 與 manifest 的 `source_notes` 都會寫明。橫向的超寬圖不切，字太小時先自己裁成幾張。進引擎前每張圖都先整理成白底 8 位元：手機照片依 EXIF 方向轉正（不轉的話每行字讀得出來，但行序上下顛倒，還常被判成未見疑點）、帶透明的灰階或彩色圖疊在白紙上（緊貼透明處的實心筆畫偏亮時改用黑紙，免得透明底的白字消失、整頁被判空白；淡淡的半透明底不算）、16 位元灰階依整張的最暗到最亮拉成 0–255，但先略過最亮與最暗的極少數像素（直接轉換會把 255 以上全變白；一個 65535 的熱點也不會讓整張變黑）。TIFF 一律先讀進記憶體再解碼：Pillow 13 直接從檔案讀未壓縮、帶 5–8 方向標記的灰階 TIFF 會把像素攪亂。圖表、示意圖這類意思不在文字裡的圖，仍然走看圖流程（不加 `--ocr force`）。圖片資料夾會逐張辨識，文件資料夾批次裡的圖片也一樣。
 
 ## 文字層也重新辨識
 
@@ -5104,8 +5110,124 @@ def engine_available() -> tuple[bool, str]:
     return True, ""
 
 
+ORIENTATION_TAG = 0x0112  # EXIF/TIFF "Orientation"; 1 means stored upright
+TAIL_SHARE = 0.0001       # brightest/darkest share ignored when stretching 16-bit grey
+TAIL_PIXELS = 64          # ...but at least this many pixels (or 0.5% of a small picture)
+TALL_RATIO = 3            # a picture taller than this many widths is cut into pages
+SLICE_RATIO = 2           # each cut piece is at most this many widths tall
+
+
+def upright(image):
+    """Turn a camera photo the way its Orientation tag says; else return it as is.
+
+    Phones store many pictures sideways or upside down and only set the tag.
+    The page we build from a picture is a PNG without that tag, so without this
+    step RapidOCR reads the stored pixels: it still reads each line, but lists
+    them bottom to top, and the page often passes as "未見疑點".
+    Pillow 13 already turns a TIFF while loading it and then drops the tag, so
+    call this after ``load()``; it then leaves such a TIFF alone.
+    """
+    try:
+        turn = image.getexif().get(ORIENTATION_TAG, 1)
+    except Exception:
+        return image
+    if turn not in range(2, 9):
+        return image
+    from PIL import ImageOps
+    try:
+        return ImageOps.exif_transpose(image)
+    except Exception:  # a broken tag must not stop the page; keep the stored pixels
+        return image
+
+
+def open_still(source, index: int = 0):
+    """Frame ``index`` of a picture file (path or bytes), decoded and upright.
+
+    The file is read into memory first. Opened from a path, Pillow 13 maps an
+    uncompressed grey TIFF whose Orientation is 5-8 straight from disk and
+    scrambles its pixels; decoding from memory turns it correctly.
+    """
+    from PIL import Image
+    data = source if isinstance(source, bytes) else Path(source).read_bytes()
+    picture = Image.open(io.BytesIO(data))
+    picture.seek(index)
+    picture.load()
+    turned = upright(picture)
+    return turned.copy() if turned is picture else turned
+
+
+def is_animation(picture) -> bool:
+    """True for an animated GIF, WebP or PNG; a multi-page TIFF is a document."""
+    return bool(getattr(picture, "is_animated", False)) and picture.format != "TIFF"
+
+
+def paper_for(rgba) -> tuple[int, int, int]:
+    """White paper, unless the ink that borders the transparency is light.
+
+    White captions or stickers on a clear background vanish on white and the
+    page is then read as blank, so they get black paper. Only the solid pixels
+    (alpha 128 or more) right next to a see-through one are averaged: a faint
+    full-page veil does not count, and a big white card counts by its outline
+    rather than its area, so black text beside it keeps white paper.
+    """
+    from PIL import ImageFilter, ImageStat
+    solid = rgba.getchannel("A").point(lambda a: 255 if a >= 128 else 0)
+    edge = solid.point(lambda v: 0)
+    edge.paste(solid, mask=solid.filter(ImageFilter.MinFilter(3)).point(lambda v: 255 - v))
+    if edge.getbbox() is None:  # nothing solid, or nothing see-through to show paper
+        return (255, 255, 255)
+    light = ImageStat.Stat(rgba.convert("L"), mask=edge).mean[0]
+    return (0, 0, 0) if light >= 128 else (255, 255, 255)
+
+
+def stretch_gray(image):
+    """16/32-bit grey to 8-bit "L", spreading the real range over 0..255.
+
+    A plain ``convert`` clips every value above 255 (an almost white page).
+    The darkest and brightest ``TAIL_SHARE`` of pixels (at least
+    ``TAIL_PIXELS``, at most 0.5% of a small picture) are clipped first, so a
+    few hot pixels at 65535 cannot squash the page into near black; the share
+    is small enough that a single word on a large page still sets the ink end.
+    Non-finite float values (inf, NaN) take the nearest finite extreme. A flat
+    image becomes white.
+    """
+    import math
+    from PIL import Image
+    wide = image.convert("F") if image.mode == "F" else image.convert("I").convert("F")
+    if image.mode == "F":
+        values = list(getattr(wide, "get_flattened_data", wide.getdata)())
+        finite = [v for v in values if math.isfinite(v)]
+        if not finite:
+            return Image.new("L", image.size, 255)
+        if len(finite) < len(values):
+            top, bottom = max(finite), min(finite)
+            wide.putdata([v if math.isfinite(v) else (top if v == math.inf else bottom) for v in values])
+    low, high = wide.getextrema()
+    if high <= low:
+        return Image.new("L", image.size, 255)
+    counts = wide.histogram(extrema=(low, high))
+    width = (high - low) / len(counts)
+    total = sum(counts)
+    skip = max(total * TAIL_SHARE, min(total * 0.005, TAIL_PIXELS))
+    seen, first = 0, 0
+    for first, n in enumerate(counts):
+        seen += n
+        if seen > skip:
+            break
+    seen, last = 0, len(counts) - 1
+    for last in range(len(counts) - 1, -1, -1):
+        seen += counts[last]
+        if seen > skip:
+            break
+    floor, ceiling = low + first * width, low + (last + 1) * width
+    if ceiling <= floor:
+        floor, ceiling = low, high
+    gain = 255.0 / (ceiling - floor)
+    return wide.point(lambda v: (v - floor) * gain).convert("L")  # F->L clamps to 0..255
+
+
 def ocr_ready(image):
-    """Hand RapidOCR plain 8-bit RGB or grayscale pixels on white paper.
+    """Hand RapidOCR plain 8-bit RGB or grayscale pixels on paper.
 
     rapidocr 3.10.0 reads a palette ("P") image as its index numbers and a CMYK
     image as ink values, and then finds no text; an empty result makes
@@ -5114,37 +5236,66 @@ def ocr_ready(image):
     installed version.
 
     - "RGB" and "L" without a ``transparency`` key are returned unchanged.
-    - "P", "RGBA", "LA", "PA" and any image carrying ``transparency`` (including
-      "L"/"RGB" with a tRNS colour) are composited onto white, then made RGB.
-    - 16-bit and 32-bit grey ("I;16*", "I", "F") are stretched from their own
-      min..max to 0..255 and returned as "L"; a plain ``convert`` would clip
-      everything above 255 and give an almost white page. A flat image becomes
-      white.
+    - "P", "RGBA", "LA", "PA", the premultiplied "La"/"RGBa" and any image
+      carrying ``transparency`` (including "L"/"RGB" with a tRNS colour) are
+      composited onto paper, then made RGB. The paper is white unless the ink
+      at the edge of the transparency is light (``paper_for``).
+    - 16-bit and 32-bit grey ("I;16*", "I", "F") go through ``stretch_gray``.
     - Everything else (e.g. CMYK, YCbCr) goes through Pillow's RGB conversion.
+    - A photo with an EXIF Orientation other than 1 is turned upright first;
+      a path is opened with ``open_still``.
+
+    The 16-bit rule matches what RapidOCR main added after 3.10.0 (scale to
+    8-bit before OCR) except that we also lift the darkest value to 0 and
+    ignore a tiny share of outliers. Main picks black paper for light RGBA ink
+    but always white for grey+alpha; we use one rule for every transparency.
     """
     from PIL import Image
     if isinstance(image, (str, Path)):
-        with Image.open(image) as opened:
-            opened.load()
-            image = opened.copy()
+        image = open_still(image)
     if not isinstance(image, Image.Image):
         return image
+    image = upright(image)
     if image.mode in ("RGB", "L") and "transparency" not in image.info:
         return image
     if image.mode.startswith("I;16") or image.mode in ("I", "F"):
-        wide = image.convert("F") if image.mode == "F" else image.convert("I").convert("F")
-        low, high = wide.getextrema()
-        if high <= low:
-            return Image.new("L", image.size, 255)
-        scale = 255.0 / (high - low)
-        return wide.point(lambda v: (v - low) * scale).convert("L")
+        return stretch_gray(image)
+    if image.mode == "La":  # Pillow converts premultiplied grey only to LA
+        image = image.convert("LA")
     if image.mode == "P":
         image = image.convert("RGBA")
-    if image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info:
+    if image.mode in ("RGBA", "RGBa", "LA", "PA") or "transparency" in image.info:
         rgba = image.convert("RGBA")
-        paper = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+        paper = Image.new("RGBA", rgba.size, paper_for(rgba) + (255,))
         return Image.alpha_composite(paper, rgba).convert("RGB")
     return image.convert("RGB")
+
+
+def tall_slices(frame) -> list:
+    """Cut a picture taller than ``TALL_RATIO`` widths into pieces.
+
+    Pages are rendered by their longer side, so a 1170 x 12000 phone screenshot
+    would come out 234 px wide and unreadable. Each piece is at most
+    ``SLICE_RATIO`` widths tall; a cut moves up to the nearest even-coloured
+    row in the lower half of the piece so it falls between lines of text.
+    """
+    width, height = frame.size
+    if height <= TALL_RATIO * width:
+        return [frame]
+    gray = frame.convert("L")
+    step = SLICE_RATIO * width
+    edges = [0]
+    while height - edges[-1] > step * 1.25:  # leave no sliver at the bottom
+        top = edges[-1]
+        cut = top + step
+        for y in range(top + step, top + step // 2, -1):
+            darkest, brightest = gray.crop((0, y, width, y + 1)).getextrema()
+            if brightest - darkest < 16:
+                cut = y
+                break
+        edges.append(cut)
+    edges.append(height)
+    return [frame.crop((0, a, width, b)) for a, b in zip(edges, edges[1:])]
 
 
 class Engine:
@@ -5179,27 +5330,34 @@ def open_source(path: Path):
     page per picture, so the page pipeline below reads screenshots and photos too
     and nothing leaves this computer.
 
-    A multi-page TIFF gives one page per page. An animated GIF gives only its
-    first frame, and the notes say so instead of dropping the rest silently.
+    A multi-page TIFF gives one page per page. An animated GIF, WebP or PNG
+    gives only its first frame, and a picture taller than ``TALL_RATIO`` widths
+    is cut into several pages; the notes say so instead of hiding either.
     """
     if path.suffix.lower() == ".pdf":
         return fitz.open(path), []
     from PIL import Image
+    data = path.read_bytes()
+    with Image.open(io.BytesIO(data)) as probe:
+        total = max(1, int(getattr(probe, "n_frames", 1)))
+        animated, kind = is_animation(probe), probe.format or path.suffix.lstrip(".").upper()
     doc = fitz.open()
     notes = []
-    with Image.open(path) as picture:
-        total = max(1, int(getattr(picture, "n_frames", 1)))
-        animated = path.suffix.lower() == ".gif" and total > 1
-        for index in range(1 if animated else total):
-            picture.seek(index)
-            frame = ocr_ready(picture.copy())
+    for index in range(1 if animated else total):
+        frame = ocr_ready(open_still(data, index))
+        pieces = tall_slices(frame)
+        if len(pieces) > 1:
+            where = f"第 {index + 1} 頁" if total > 1 else "這張圖"
+            notes.append(f"{where}是 {frame.width}×{frame.height} 的長圖，切成 {len(pieces)} 頁辨識"
+                         "（切點優先選空白列；跨頁的那一行要看圖確認）")
+        for piece in pieces:
             packed = io.BytesIO()
-            frame.save(packed, format="PNG")
-            shrink = min(1.0, PAGE_LIMIT / max(frame.width, frame.height))
-            page = doc.new_page(width=frame.width * shrink, height=frame.height * shrink)
+            piece.save(packed, format="PNG")
+            shrink = min(1.0, PAGE_LIMIT / max(piece.width, piece.height))
+            page = doc.new_page(width=piece.width * shrink, height=piece.height * shrink)
             page.insert_image(page.rect, stream=packed.getvalue())
     if animated:
-        notes.append(f"動態 GIF 共 {total} 格，只辨識第一格")
+        notes.append(f"動態 {kind} 共 {total} 格，只辨識第一格")
     return doc, notes
 
 
@@ -6413,24 +6571,58 @@ def _pixel_size(path: str) -> str:
         return "?"
 
 
-def _frame_count(path: str) -> int:
-    """How many pictures one file holds: a multi-page TIFF or an animated GIF has several."""
+def _probe(path: str) -> tuple[int, bool, str]:
+    """(frames, animated, format) of one picture file.
+
+    A multi-page TIFF is a document and gets one image per page; an animated
+    GIF, WebP or PNG is a clip and keeps its first frame only.
+    """
     if not HAS_PIL:
-        return 1
+        return 1, False, ""
     try:
         with Image.open(path) as picture:
-            return max(1, int(getattr(picture, "n_frames", 1)))
+            frames = max(1, int(getattr(picture, "n_frames", 1)))
+            moving = bool(getattr(picture, "is_animated", False)) and picture.format != "TIFF"
+            return frames, moving, picture.format or ""
     except Exception:
-        return 1
+        return 1, False, ""
+
+
+# Claude's image reader refuses these outright ("cannot read binary files"),
+# so a single picture in one of them is handed over as a PNG instead.
+VIEWER_UNREADABLE = {".tif", ".tiff", ".bmp"}
+
+
+def _needs_png(path: str, ext: str) -> bool:
+    """True when a copied file would show differently from what OCR sees.
+
+    That is a format the reader refuses, a photo lying on its side (EXIF
+    Orientation), transparency, and any mode other than plain RGB or grey:
+    16-bit grey shows as its high byte only (a 12-bit scan looks black) and
+    CMYK depends on the viewer.
+    """
+    if ext in VIEWER_UNREADABLE:
+        return True
+    if not HAS_PIL:
+        return False
+    try:
+        with Image.open(path) as picture:
+            if picture.getexif().get(0x0112, 1) in range(2, 9):
+                return True
+            return picture.mode not in ("RGB", "L") or "transparency" in picture.info
+    except Exception:
+        return False
 
 
 def _save_frame(source: str, index: int, target: str) -> str:
-    """Write frame ``index`` of ``source`` as a PNG and return its pixel size."""
-    with Image.open(source) as picture:
-        picture.seek(index)
-        frame = picture.copy()
-    if frame.mode not in ("RGB", "RGBA", "L", "LA"):
-        frame = frame.convert("RGBA" if "transparency" in frame.info else "RGB")
+    """Write frame ``index`` of ``source`` as an upright 8-bit PNG and return its size.
+
+    The pixels get the same preparation as the local OCR route (ocr_to_md):
+    decoded from memory, turned by EXIF, 16-bit grey stretched, transparency
+    put on paper, CMYK and palettes made RGB.
+    """
+    from ocr_to_md import ocr_ready, open_still
+    frame = ocr_ready(open_still(source, index))
     frame.save(target, format="PNG")
     return f"{frame.width}x{frame.height}"
 
@@ -6440,8 +6632,10 @@ def collect_images(input_path: str | os.PathLike, stem: str, assets_dir: str | o
 
     A multi-page TIFF becomes one PNG per page (img_NNN_p01.png …): image viewers,
     and the vision pass with them, show only its first page, so the other pages
-    used to disappear without a word. An animated GIF keeps only its first
-    frame, and the scaffold says so.
+    used to disappear without a word. An animated GIF, WebP or PNG keeps only
+    its first frame, and the scaffold says so. A picture that would not show
+    as OCR sees it (``_needs_png``) is saved as PNG; if that fails, the original
+    is copied and its note says why, so one bad file does not stop the batch.
     """
     folder = _asset_folder(assets_dir, stem)
     copied = []
@@ -6449,29 +6643,63 @@ def collect_images(input_path: str | os.PathLike, stem: str, assets_dir: str | o
     for number, source in enumerate(_image_sources(input_path), 1):
         original = os.path.basename(source)
         ext = os.path.splitext(source)[1].lower()
-        frames = _frame_count(source)
-        if frames > 1 and ext != ".gif":
+        frames, moving, kind = _probe(source)
+        if frames > 1 and not moving:
             log(f"   📑 {original} 有 {frames} 頁，逐頁拆成圖檔")
+            pages, lost = [], []
             for index in range(frames):
-                slot += 1
                 name = f"img_{number:03d}_p{index + 1:02d}.png"
-                size = _save_frame(source, index, os.path.join(folder, name))
-                copied.append(_entry("image", slot, name, stem, folder, size,
-                                     orig_name=f"{original} 第 {index + 1}/{frames} 頁"))
+                try:
+                    size = _save_frame(source, index, os.path.join(folder, name))
+                except Exception as exc:
+                    lost.append(f"第 {index + 1} 頁（{type(exc).__name__}: {exc}）")
+                    continue
+                slot += 1
+                pages.append(_entry("image", slot, name, stem, folder, size,
+                                    orig_name=f"{original} 第 {index + 1}/{frames} 頁"))
+            if lost and pages:  # no entry may point at a file that was never written
+                pages[0]["note"] = f"{original} 有頁讀不出來、沒有交給 AI：" + "、".join(lost)
+                log(f"   ⚠️  {pages[0]['note']}")
+            elif lost:
+                slot += 1
+                name = f"img_{number:03d}{ext}"
+                shutil.copy2(source, os.path.join(folder, name))
+                note = "每一頁都轉不成 PNG，改附原檔，可能打不開：" + "、".join(lost)
+                pages.append(_entry("image", slot, name, stem, folder, "?", orig_name=original, note=note))
+                log(f"   ⚠️  {original}：{note}")
+            copied.extend(pages)
             continue
         slot += 1
-        if frames > 1:
+        if moving:
             name = f"img_{number:03d}.png"
-            size = _save_frame(source, 0, os.path.join(folder, name))
-            note = f"動態 GIF 共 {frames} 格，這裡只取第一格；其他格的內容沒有交給 AI"
+            note = f"動態 {kind} 共 {frames} 格，這裡只取第一格；其他格的內容沒有交給 AI"
+            try:
+                size = _save_frame(source, 0, os.path.join(folder, name))
+            except Exception as exc:
+                name = f"img_{number:03d}{ext}"
+                shutil.copy2(source, os.path.join(folder, name))
+                size = _pixel_size(os.path.join(folder, name))
+                note = f"第一格轉 PNG 失敗（{type(exc).__name__}: {exc}），改附原檔；" + note
             copied.append(_entry("image", slot, name, stem, folder, size, orig_name=original, note=note))
             log(f"   ⚠️  {original}：{note}")
             continue
+        if _needs_png(source, ext):
+            name = f"img_{number:03d}.png"
+            try:
+                size = _save_frame(source, 0, os.path.join(folder, name))
+                copied.append(_entry("image", slot, name, stem, folder, size, orig_name=original))
+                log(f"   🖼️  圖片 {original} 轉正、去透明並存為 8 位元 PNG：{name}")
+                continue
+            except Exception as exc:
+                failure = f"轉 PNG 失敗（{type(exc).__name__}: {exc}），改附原檔，可能打不開或顯示不對"
+        else:
+            failure = ""
         name = f"img_{number:03d}{ext}"
         target = os.path.join(folder, name)
         shutil.copy2(source, target)
-        copied.append(_entry("image", slot, name, stem, folder, _pixel_size(target), orig_name=original))
-        log(f"   🖼️  圖片 {original} 複製為 {name}")
+        extra = {"note": failure} if failure else {}
+        copied.append(_entry("image", slot, name, stem, folder, _pixel_size(target), orig_name=original, **extra))
+        log(f"   {'⚠️ ' if failure else '🖼️ '} 圖片 {original} 複製為 {name}" + (f"：{failure}" if failure else ""))
     return copied
 
 
@@ -7104,6 +7332,19 @@ class ChartSwitchTests(unittest.TestCase):
             self.assertNotEqual(lowered["items"][0].get("via"), "caption")
 
 
+def gray16(width: int, height: int, paper: int, ink: int, box: tuple[int, int, int, int]):
+    """A 16-bit grey picture (mode I;16) with one ink rectangle, built without numpy.
+
+    Image.paste is no help here: Pillow pastes an int into I;16 as a doubled low byte.
+    """
+    import struct
+    from PIL import Image
+    left, top, right, bottom = box
+    values = [ink if left <= x < right and top <= y < bottom else paper
+              for y in range(height) for x in range(width)]
+    return Image.frombytes("I;16", (width, height), struct.pack(f"<{len(values)}H", *values))
+
+
 VISUAL = SCRIPTS_DIR / "vlm_prep.py"
 
 
@@ -7192,6 +7433,155 @@ class PageSplitTests(unittest.TestCase):
                 self.assertTrue((root / "out" / item["rel_path"]).is_file())
             text = (root / "out" / "fax_VLM待解讀.md").read_text(encoding="utf-8")
             self.assertEqual(text.count("## 圖像 "), 3)
+
+    def test_sixteen_bit_tiff_pages_keep_their_grey_ink(self) -> None:
+        # Pillow's plain convert clipped every value above 255, so a scan with
+        # ink at 3000 of 65535 reached the vision pass as an empty white page.
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pages = []
+            for ink_at in (5, 20):
+                pages.append(gray16(40, 20, 61000, 3000, (ink_at, 5, ink_at + 10, 15)))
+            pages[0].save(root / "scan16.tif", save_all=True, append_images=pages[1:])
+            result = run_script(VISUAL, str(root / "scan16.tif"), "-o", str(root / "out"))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            manifest = json.loads((root / "out" / "scan16_manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(manifest["items"]), 2)
+            for item, ink_at in zip(manifest["items"], (5, 20)):
+                with Image.open(root / "out" / item["rel_path"]) as saved:
+                    grey = saved.convert("L")
+                    self.assertEqual(grey.getextrema(), (0, 255))
+                    self.assertEqual(grey.getpixel((ink_at + 5, 10)), 0)
+                    self.assertEqual(grey.getpixel((ink_at + 5, 1)), 255)
+
+    def test_single_twelve_bit_png_is_rewritten_as_eight_bit(self) -> None:
+        # Viewers show a 16-bit file by its high byte: 12-bit data looks black.
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            gray16(30, 10, 4000, 100, (10, 2, 20, 8)).save(root / "detector.png")
+            Image.new("RGB", (8, 8), "red").save(root / "plain.png")
+            for name in ("detector.png", "plain.png"):
+                out = root / f"out_{name}"
+                result = run_script(VISUAL, str(root / name), "-o", str(out))
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            item = json.loads((root / "out_detector.png" / "detector_manifest.json").read_text(encoding="utf-8"))["items"][0]
+            self.assertEqual((item["filename"], item["size"]), ("img_001.png", "30x10"))
+            with Image.open(root / "out_detector.png" / item["rel_path"]) as saved:
+                self.assertEqual(saved.mode, "L")
+                self.assertEqual((saved.getpixel((15, 5)), saved.getpixel((2, 2))), (0, 255))
+            plain = json.loads((root / "out_plain.png" / "plain_manifest.json").read_text(encoding="utf-8"))["items"][0]
+            copied = root / "out_plain.png" / plain["rel_path"]
+            self.assertEqual(copied.read_bytes(), (root / "plain.png").read_bytes())
+
+    def test_single_tiff_and_bmp_reach_the_reader_as_png(self) -> None:
+        # Claude's image reader rejects .tif and .bmp as binary files.
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "mixed"
+            folder.mkdir()
+            Image.new("CMYK", (12, 8), (0, 0, 0, 255)).save(folder / "a_scan.tif")
+            Image.new("RGB", (6, 4), "blue").save(folder / "b_shot.bmp")
+            Image.new("RGB", (5, 5), "red").save(folder / "c_photo.jpg")
+            result = run_script(VISUAL, str(folder), "-o", str(root / "out"))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            items = json.loads((root / "out" / "mixed_manifest.json").read_text(encoding="utf-8"))["items"]
+            self.assertEqual([(i["filename"], i["orig_name"], i["size"]) for i in items],
+                             [("img_001.png", "a_scan.tif", "12x8"), ("img_002.png", "b_shot.bmp", "6x4"),
+                              ("img_003.jpg", "c_photo.jpg", "5x5")])
+            with Image.open(root / "out" / items[0]["rel_path"]) as saved:
+                self.assertEqual((saved.mode, saved.getpixel((0, 0))), ("RGB", (0, 0, 0)))
+
+    def test_tiff_page_orientation_keeps_pixels_in_place(self) -> None:
+        # Opened from a path, Pillow 13 scrambles an uncompressed grey TIFF with
+        # Orientation 5-8; the ink must land where an upright copy has it.
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = Image.new("L", (60, 20), 255)
+            for spot in ((0, 0), (1, 0), (0, 1)):
+                first.putpixel(spot, 0)
+            tags = Image.Exif()
+            tags[0x0112] = 6  # stored lying on its side
+            first.save(root / "side.tif", save_all=True, append_images=[Image.new("L", (60, 20), 255)],
+                       exif=tags)
+            result = run_script(VISUAL, str(root / "side.tif"), "-o", str(root / "out"))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            item = json.loads((root / "out" / "side_manifest.json").read_text(encoding="utf-8"))["items"][0]
+            self.assertEqual(item["size"], "20x60")
+            with Image.open(root / "out" / item["rel_path"]) as saved:
+                grey = saved.convert("L")
+                dark = [(x, y) for y in range(grey.height) for x in range(grey.width) if grey.getpixel((x, y)) < 128]
+            self.assertEqual(dark, [(18, 0), (19, 0), (19, 1)])
+
+    def test_animated_webp_and_png_keep_first_frame(self) -> None:
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            frames = [Image.new("RGB", (16, 16), (step * 20, 0, 0)) for step in range(12)]
+            for name in ("clip.webp", "clip.png"):
+                frames[0].save(root / name, save_all=True, append_images=frames[1:], duration=40)
+                out = root / f"out_{name}"
+                result = run_script(VISUAL, str(root / name), "-o", str(out))
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                items = json.loads((out / f"clip_manifest.json").read_text(encoding="utf-8"))["items"]
+                self.assertEqual(len(items), 1, name)
+                self.assertIn("共 12 格", items[0]["note"])
+
+    def test_sideways_jpeg_clear_png_and_cmyk_are_normalised(self) -> None:
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "mixed"
+            folder.mkdir()
+            photo = Image.new("RGB", (40, 20), "white")
+            photo.paste("black", (0, 0, 8, 8))  # ink in the stored top-left corner
+            tags = Image.Exif()
+            tags[0x0112] = 8  # viewer turns it 90 degrees anticlockwise
+            photo.save(folder / "a_photo.jpg", exif=tags, quality=100)
+            clear = Image.new("RGBA", (10, 10), (0, 0, 0, 0))
+            clear.paste((0, 0, 0, 255), (0, 0, 3, 3))
+            clear.save(folder / "b_clear.png")
+            Image.new("CMYK", (6, 6), (0, 0, 0, 255)).save(folder / "c_ink.jpg")
+            Image.new("RGB", (5, 5), "red").save(folder / "d_plain.jpg")
+            result = run_script(VISUAL, str(folder), "-o", str(root / "out"))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            items = json.loads((root / "out" / "mixed_manifest.json").read_text(encoding="utf-8"))["items"]
+            self.assertEqual([i["filename"] for i in items], ["img_001.png", "img_002.png", "img_003.png", "img_004.jpg"])
+            with Image.open(root / "out" / items[0]["rel_path"]) as turned:
+                self.assertEqual(turned.size, (20, 40))
+                self.assertLess(turned.convert("L").getpixel((3, 36)), 64)   # corner moved to bottom-left
+                self.assertGreater(turned.convert("L").getpixel((16, 3)), 192)
+            with Image.open(root / "out" / items[1]["rel_path"]) as flat:
+                self.assertEqual((flat.mode, flat.getpixel((1, 1)), flat.getpixel((8, 8))),
+                                 ("RGB", (0, 0, 0), (255, 255, 255)))
+            with Image.open(root / "out" / items[2]["rel_path"]) as ink:
+                self.assertEqual(ink.mode, "RGB")
+
+    def test_one_broken_picture_does_not_stop_the_folder(self) -> None:
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "batch"
+            folder.mkdir()
+            (folder / "a_broken.tif").write_bytes(b"II*\x00not really a tiff")
+            Image.new("RGB", (7, 3), "blue").save(folder / "b_fine.bmp")
+            result = run_script(VISUAL, str(folder), "-o", str(root / "out"))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            items = json.loads((root / "out" / "batch_manifest.json").read_text(encoding="utf-8"))["items"]
+            self.assertEqual([(i["filename"], i["orig_name"]) for i in items],
+                             [("img_001.tif", "a_broken.tif"), ("img_002.png", "b_fine.bmp")])
+            self.assertIn("轉 PNG 失敗", items[0]["note"])
+            self.assertNotIn("note", items[1])
 
     def test_animated_gif_keeps_first_frame_and_says_so(self) -> None:
         from PIL import Image
@@ -7548,6 +7938,9 @@ class OCRContracts(unittest.TestCase):
         self.assertTrue(inspect_markdown(md, allow_incomplete=True)[0])
 
 
+ORIENTATION = 0x0112  # EXIF tag, written out so the test does not lean on the code under test
+
+
 def row(img):
     return [img.getpixel((x, 0)) for x in range(img.width)]
 
@@ -7630,6 +8023,77 @@ class OCRInputColours(unittest.TestCase):
         out = ocr_to_md.ocr_ready(Image.new("I;16", (2, 2), 1234))
         self.assertEqual(out.mode, "L")
         self.assertEqual(out.getextrema(), (255, 255))
+
+    def test_grey_with_alpha_sits_on_white_paper(self):
+        from PIL import Image
+        half = Image.new("LA", (3, 1))
+        half.putdata([(0, 255), (0, 0), (100, 128)])
+        out = ocr_to_md.ocr_ready(half)
+        self.assertEqual(out.mode, "RGB")
+        pixels = row(out)
+        self.assertEqual(pixels[:2], [(0, 0, 0), (255, 255, 255)])
+        self.assertTrue(all(176 <= c <= 178 for c in pixels[2]), pixels)  # 100*0.5 + 255*0.5
+
+    def test_light_ink_on_clear_background_gets_dark_paper(self):
+        # On white paper such a caption disappears and the page counts as blank.
+        from PIL import Image
+        caption = Image.new("RGBA", (4, 1), (0, 0, 0, 0))
+        caption.putpixel((1, 0), (250, 250, 250, 255))
+        self.assertEqual(row(ocr_to_md.ocr_ready(caption)),
+                         [(0, 0, 0), (250, 250, 250), (0, 0, 0), (0, 0, 0)])
+        faint = Image.new("LA", (3, 1), (0, 0))
+        faint.putpixel((0, 0), (230, 255))
+        faint.putpixel((2, 0), (20, 10))  # a dark speck that is almost see-through
+        self.assertEqual(row(ocr_to_md.ocr_ready(faint))[1], (0, 0, 0))
+
+    def test_twelve_bit_data_in_sixteen_bit_file_is_not_white(self):
+        import struct
+        from PIL import Image
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "g12.png"
+            Image.frombytes("I;16", (3, 1), struct.pack("<3H", 0, 2000, 4095)).save(path)
+            with Image.open(path) as check:
+                self.assertTrue(check.mode.startswith("I;16"), check.mode)
+            self.assertEqual(row(ocr_to_md.ocr_ready(path))[::2], [0, 255])
+
+    def test_camera_orientation_is_applied(self):
+        from PIL import Image
+        stored = Image.new("RGB", (6, 2), "white")
+        stored.putpixel((0, 0), (0, 0, 0))
+        cases = {6: ((2, 6), (1, 0)), 8: ((2, 6), (0, 5)), 3: ((6, 2), (5, 1))}
+        with TemporaryDirectory() as tmp:
+            for tag, (size, dark) in cases.items():
+                with self.subTest(tag=tag):
+                    path = Path(tmp) / f"o{tag}.png"
+                    tags = Image.Exif()
+                    tags[ORIENTATION] = tag
+                    stored.save(path, exif=tags)
+                    out = ocr_to_md.ocr_ready(path)
+                    self.assertEqual(out.size, size)
+                    self.assertEqual(out.getpixel(dark), (0, 0, 0))
+
+    def test_image_page_is_built_upright(self):
+        from PIL import Image
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "phone.jpg"
+            tags = Image.Exif()
+            tags[ORIENTATION] = 8
+            stored = Image.new("RGB", (300, 100), "white")
+            stored.paste("black", (0, 0, 40, 40))  # stored top-left corner
+            stored.save(path, exif=tags, quality=100)
+            doc, notes = ocr_to_md.open_source(path)
+            self.assertEqual((doc[0].rect.width, doc[0].rect.height), (100, 300))
+            self.assertEqual(notes, [])
+            page = ocr_to_md.render(doc[0], 300).convert("L")
+            doc.close()
+        self.assertLess(page.getpixel((10, 290)), 64)   # Orientation 8: top-left goes bottom-left
+        self.assertGreater(page.getpixel((90, 10)), 192)
+
+    def test_bad_orientation_value_keeps_pixels(self):
+        from PIL import Image
+        img = Image.new("RGB", (4, 2))
+        img.getexif()[ORIENTATION] = 42
+        self.assertIs(ocr_to_md.ocr_ready(img), img)
 
     def test_engine_converts_before_calling_rapidocr(self):
         from PIL import Image
@@ -8004,6 +8468,125 @@ def inked(size, mark=0):
     picture = Image.new("RGB", size, "white")
     ImageDraw.Draw(picture).rectangle((10 + mark * 15, 10, 60 + mark * 15, 30), fill="black")
     return picture
+
+
+def dark_spots(img):
+    grey = img.convert("L")
+    return [(x, y) for y in range(grey.height) for x in range(grey.width) if grey.getpixel((x, y)) < 128]
+
+
+class ReviewedInputCases(unittest.TestCase):
+    """Cases an independent review found after the 2026-12-06 input changes."""
+
+    def test_uncompressed_grey_tiff_with_orientation_keeps_pixels_in_place(self):
+        import struct
+        from PIL import Image
+        stored_l = Image.new("L", (60, 20), 255)
+        for spot in ((0, 0), (1, 0), (0, 1)):
+            stored_l.putpixel(spot, 0)
+        values = [0 if (x, y) in ((0, 0), (1, 0), (0, 1)) else 60000 for y in range(20) for x in range(60)]
+        stored_16 = Image.frombytes("I;16", (60, 20), struct.pack(f"<{len(values)}H", *values))
+        expected = {6: [(18, 0), (19, 0), (19, 1)], 8: [(0, 58), (0, 59), (1, 59)]}
+        with TemporaryDirectory() as tmp:
+            for label, stored in (("L", stored_l), ("I;16", stored_16)):
+                for tag, spots in expected.items():
+                    with self.subTest(mode=label, tag=tag):
+                        path = Path(tmp) / f"{label.replace(';', '')}_{tag}.tif"
+                        tags = Image.Exif()
+                        tags[ORIENTATION] = tag
+                        stored.save(path, exif=tags)
+                        out = ocr_to_md.ocr_ready(path)
+                        self.assertEqual(out.size, (20, 60))
+                        self.assertEqual(dark_spots(out), spots)
+                        doc, _ = ocr_to_md.open_source(path)
+                        self.assertEqual((doc[0].rect.width, doc[0].rect.height), (20, 60))
+                        doc.close()
+
+    def test_animated_webp_and_png_give_one_page(self):
+        from PIL import Image
+        frames = [Image.new("RGB", (16, 16), (step * 6, 0, 0)) for step in range(40)]
+        with TemporaryDirectory() as tmp:
+            for name, kind in (("clip.webp", "WEBP"), ("clip.png", "PNG")):
+                path = Path(tmp) / name
+                frames[0].save(path, save_all=True, append_images=frames[1:], duration=40)
+                doc, notes = ocr_to_md.open_source(path)
+                self.assertEqual(len(doc), 1, name)
+                doc.close()
+                self.assertEqual(notes, [f"動態 {kind} 共 40 格，只辨識第一格"])
+
+    def test_long_screenshot_is_cut_between_lines(self):
+        from PIL import Image
+        shot = Image.new("RGB", (100, 1000), "white")
+        bars = [(y, y + 12) for y in range(10, 990, 30)]  # a "line of text" every 30 px
+        for top, bottom in bars:
+            shot.paste("black", (5, top, 95, bottom))
+        pieces = ocr_to_md.tall_slices(shot)
+        self.assertGreater(len(pieces), 3)
+        self.assertEqual(sum(p.height for p in pieces), 1000)
+        cut, cuts = 0, []
+        for piece in pieces[:-1]:
+            self.assertLessEqual(piece.height, ocr_to_md.SLICE_RATIO * 100)
+            cut += piece.height
+            cuts.append(cut)
+        for y in cuts:  # no bar is split
+            self.assertFalse(any(top < y < bottom for top, bottom in bars), (y, cuts))
+        self.assertEqual(ocr_to_md.tall_slices(Image.new("RGB", (100, 300))), [ocr_to_md.tall_slices(Image.new("RGB", (100, 300)))[0]])
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "long.png"
+            shot.save(path)
+            doc, notes = ocr_to_md.open_source(path)
+            self.assertEqual(len(doc), len(pieces))
+            doc.close()
+            self.assertIn("切成", notes[0])
+
+    def test_faint_veil_and_white_card_keep_white_paper(self):
+        from PIL import Image, ImageDraw
+        veil = Image.new("RGBA", (100, 100), (255, 255, 255, 60))
+        ImageDraw.Draw(veil).rectangle((30, 45, 70, 55), fill=(0, 0, 0, 255))
+        out = ocr_to_md.ocr_ready(veil)
+        self.assertEqual((out.getpixel((50, 50)), out.getpixel((5, 5))), ((0, 0, 0), (255, 255, 255)))
+        card = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(card)
+        draw.rectangle((10, 10, 190, 140), fill=(255, 255, 255, 255))
+        draw.text((20, 150), "CAPTION", fill=(0, 0, 0, 255), font_size=30)  # text below the card
+        self.assertEqual(ocr_to_md.paper_for(card), (255, 255, 255))
+        out = ocr_to_md.ocr_ready(card)
+        self.assertEqual(out.getpixel((100, 195)), (255, 255, 255))
+        self.assertTrue(any(out.getpixel((x, y)) == (0, 0, 0) for x in range(20, 180) for y in range(150, 190)))
+
+    def test_hot_pixel_does_not_darken_the_page(self):
+        import struct
+        values = [3000 if x < 50 else 20000 for y in range(10) for x in range(100)]
+        values[0] = 65535
+        from PIL import Image
+        out = ocr_to_md.ocr_ready(Image.frombytes("I;16", (100, 10), struct.pack(f"<{len(values)}H", *values)))
+        self.assertEqual(out.getpixel((10, 5)), 0)
+        self.assertGreaterEqual(out.getpixel((80, 5)), 250)  # was 69 when the hot pixel set the top
+        size = 600
+        page = [60000] * (size * size)
+        for i in range(40):  # one short stroke: 0.01% of the page
+            page[300 * size + 100 + i] = 3000
+        out = ocr_to_md.ocr_ready(Image.frombytes("I;16", (size, size), struct.pack(f"<{len(page)}H", *page)))
+        self.assertEqual((out.getpixel((120, 300)), out.getpixel((5, 5))), (0, 255))
+
+    def test_premultiplied_modes_convert(self):
+        from PIL import Image
+        grey = Image.new("La", (2, 1))
+        grey.putpixel((0, 0), (0, 255))
+        out = ocr_to_md.ocr_ready(grey)
+        self.assertEqual((out.mode, out.getpixel((0, 0)), out.getpixel((1, 0))), ("RGB", (0, 0, 0), (255, 255, 255)))
+        colour = Image.new("RGBa", (2, 1))
+        colour.putpixel((0, 0), (0, 0, 200, 255))
+        out = ocr_to_md.ocr_ready(colour)
+        self.assertEqual((out.getpixel((0, 0)), out.getpixel((1, 0))), ((0, 0, 200), (255, 255, 255)))
+
+    def test_float_image_with_infinity_is_not_black(self):
+        from PIL import Image
+        img = Image.new("F", (4, 1))
+        img.putdata([0.0, 0.5, float("inf"), float("nan")])
+        self.assertEqual(row(ocr_to_md.ocr_ready(img)), [0, 255, 255, 0])
+        img.putdata([float("inf")] * 4)
+        self.assertEqual(row(ocr_to_md.ocr_ready(img)), [255] * 4)
 
 
 class ImageAndTextLayerRoutes(unittest.TestCase):

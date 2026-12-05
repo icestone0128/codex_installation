@@ -45,6 +45,7 @@
 
 ## Next action
 
+- **12-06 週日更新與上游核對（等 Arry 決定／動手）**：① 本人在桌面跑一次 `nlm login --check`（uv 換了 nlm 用的 Python，鑰匙圈視窗要本人按允許）；② `doc-to-md` 部署版 `~/.codex/doc-to-md/` 還是舊程式，重跑 `install.sh --with-ocr` 後本輪 EXIF 方向、16 位元 TIFF、長截圖修正才生效（11-29 同一提案）；③ `heptabase-cli`：Codex `config.toml` 開 `network_access = true`（擴權）；④ HyperFrames `memory add` 維持只讀或改成同時寫共用記憶；`code-animation-video/scripts/hf_cli.py` 的 `data-duration` 檢查是否移除（0.10.15 已會擋）；工具評估目錄是否新增 `auto` 路線（會上傳並計費，標需同意）；⑤ `plugin-cli.mjs`（與上游逐位元組相同）建議回報上游：子行程繼承 `npm_config_*` 會繞過「npx 從家目錄啟動」的保護、未檢查 `~/.npm` 快取權限、測試沿用 shell 的 `HYPERFRAMES_*` 變數；⑥ `weekly-update-check.conf` 換 Python 提醒補「逾時後舊視窗要先關掉再重跑」（改完跑 `--print-config`、`--dry-run`）；⑦ `ai-level-check` 剩 B 2：邊界案例評測流程、`agy -p` 與真人輸入無法分辨（建議維持逐則判讀）；上游 `log-sources.md` 三處過時、上游 `AUTHENTICATION.md` 把 `cookies.json` 寫成 `auth.json`，要不要開 issue。報告在 `100_Todo/drafts/上游深度核對/20261206-vendor/`、`20261206-extra/`。
 - **12-05 週六技能自我檢查提案（等 Arry 決定）**：① `voice-reply` 本機 runner（BreezyVoice／Ming／自訂指令）改成先寫暫存再換上：現況 BreezyVoice 給非 `.wav` 的 `--out` 會失敗、Ming／自訂 runner 沒寫檔時舊檔會被當成新成品；上一版修改在自訂 runner 累積型附檔有中度問題已退回，草稿在 `100_Todo/drafts/技能自我檢查/20261205/退回的修改/`。② `landing-page` CMS 模式交付關卡（A 級未修）：要先定兩種輸出模式的資料夾配置。③ `h3local`（ComfyUI、ultralytics）更新：確認 12-01 起開著的 ComfyUI 沒在算圖並關掉後跑 `media_kit.py install h3local --yes`（模型下載 0 GB）。④ 要不要全域安裝 `@playwright/cli`、並整份跟進上游新指令。⑤ `obsidian-weekly-knowledge-refresh-secondbrain` 拿掉 `disable-model-invocation` 與 `allowed-tools`；Codex 的 vault automation 提示詞點名本技能。⑥ `landing-page` 與 `visual-prompt-kit` 的銷售頁路由重疊；`productivity-coach` 課程原檔 `00_ENGINE.md` 禁讀全域記憶和技能本文有出入。⑦ `vcswap`、`loratrain` 只更新套件也要 `--yes`。報告在同資料夾。
 - **12-04 Engineering Methods 上游**：三項提案都已處理（implement-spec 子代理改用 `$tdd`、`writing-for-agents` 改回模型可自行載入、GitLab 的 `glab` 指令已補但本機沒裝 glab 未實跑）；兩個核對單位 A／B 級待修 0。核對報告 `100_Todo/drafts/上游深度核對/20261204-engineering/`。
 - **12-02 外部教材深度核對**：A／B 級已全修（Arry 07:07 指示）；`.system (1)` 衝突副本 12-03 已移到垃圾桶（Arry 同意）；12-03 Arry 指示「全部執行」：兩條 readmoo 一行指令放行已移除，core-rules 新增〈語音輸入的理解〉、〈不可逆操作邊界〉加「被擋下不換寫法」、命令列 Codex 改 `gpt-6.2-sol`：`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-02）〉。
@@ -72,4 +73,5 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
+- 2026-12-06 05:40，Claude Code（Opus 5.5），device=Mac-mini；週日排程：weekly-update-check `--apply` 0 失敗 1 警告（nlm Python 換了）；upstream-refresh vendor＋extra 深度核對 7 個單位，A 級 13 條全修（含 `upstream_status.py` compare 截斷誤判）；三輪獨立程式審查與兩輪全新 Agent 驗收後提交；LazyPack 內嵌 `0 to change`、0 version pin，Obsidian 鏡像 `diff -qr` 一致。
 - 2026-12-03 00:20，Claude Code（Opus 5.5），device=Mac-mini；收工：外部教材週三追蹤＋深度核對、A／B 級全修、core-rules 三件小改與五專案模型更新完成；各技能測試全過，`GUARDRAILS_RESULT=ok`，LazyPack 與 knowledge 內嵌 `0 to change`、0 version pin，Obsidian 鏡像一致。

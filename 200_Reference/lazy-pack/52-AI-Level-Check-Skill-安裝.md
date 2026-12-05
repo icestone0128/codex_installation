@@ -140,10 +140,10 @@ name: ai-level-check
 description: "觸發：AI 幾級了、AI 能力檢核、分析我怎麼用 AI、AI 使用報告、我是哪一型 AI 使用者、團隊雙週 AI 盤點。"
 license: MIT
 metadata:
-  version: "0.4.6"
+  version: "0.4.6+arry.1"
   upstream: "https://github.com/Raymondhou0917/ai-level-check"
   author: "Raymond Hou"
-  last-updated: "2026-09-19"
+  last-updated: "2026-12-06"
   tags: [assessment, ai-level, evidence-based, zh-tw, report]
   user-invocable: true
 ---
@@ -151,6 +151,8 @@ metadata:
 # AI 幾級了：讓 AI 讀紀錄，評估這個人怎麼用 AI
 
 > 用途：讀本機真實的 AI 對話紀錄，產出一份有證據、可追溯的 AI 使用能力報告。常見說法：幫我做 AI 能力檢核、分析我最近怎麼用 AI、跑這個月的 AI 使用報告、我是哪一型的 AI 使用者、幫團隊做雙週 AI 使用盤點。
+>
+> 不用這個技能的情況：只想學怎麼寫 prompt、只想改好某一份 prompt、要拿來做績效考核的決定、要比兩個人誰比較強。最後一種本技能明文禁止（不排名、不給百分位），直接說明並改用自己跟自己比的做法。
 
 你要產出的是一份**有證據的觀察報告**，不是評語、不是考績、不是排名。
 
@@ -206,17 +208,29 @@ metadata:
 ## 第 1 步：產出證據包
 
 ```bash
-python3 scripts/collect.py --days 14
+python3 "$SKILL_DIR/scripts/collect.py" --days 14
 ```
+
+`$SKILL_DIR` 是這個技能的資料夾（三個 Agent 的入口都指到 `{{SYNC_ROOT}}/skills/ai-level-check`）。不要在別的目錄用相對路徑 `scripts/collect.py`，會找不到檔。
+
+**證據包放哪裡**：不帶 `--out` 時寫到 `$AGENT_DATA_HOME/ai-level-check/evidence/<起日>_<迄日>/`（沒設 `AGENT_DATA_HOME` 就是 `~/.local/share/agent-tools/…`），只留在這台電腦。技能資料夾在雲端同步區，`collect.py` 會拒絕把證據包寫進去；也不要指到任何 git repo 或 Obsidian。
 
 常用參數：
 
 | 情境 | 指令 |
 | :-- | :-- |
 | 雙週檢核 | `--days 14` |
-| 指定月份 | `--since 2026-08-01 --until 2026-08-31 --out evidence/2026-08` |
+| 指定月份 | `--since 2026-08-01 --until 2026-08-31 --out ~/.local/share/agent-tools/ai-level-check/evidence/2026-08` |
 | 給主管看 | `--days 30 --no-content` |
-| 只看某一家 | `--source codex` |
+| 只看某一家 | `--source codex`（只接受 `claude-code`、`codex`、`antigravity`、`all`，打錯會直接報錯） |
+
+**跑完先核對分流，再往下讀。** 看 `metrics.md` 的「對話分流」與「驅動來源」：常跑排程或互相呼叫 CLI 的機器，`automation` 應該佔多數；如果 `automation` 是 0、`human` 卻有幾百則，代表分流規則跟不上新版紀錄格式，先停下來回報，不要拿這份數字寫報告。這台機器的已知情況（2026-12 實測，細節見 [references/log-sources.md](references/log-sources.md)〈本機實測補充〉）：
+
+- `codex_exec` 是 `codex exec` 呼叫（腳本、排程、別的 Agent 叫的），一律算 automation。
+- Claude Desktop 的排程任務算 automation；子代理逐字稿在 `<session>/subagents/` 底下，算 subagent。
+- `antigravity-cli` 多半是 `agy -p` 的一次性呼叫，但紀錄裡分不出是不是人在終端機打的，所以仍歸 human。寫報告時把 `antigravity-cli` 的案例逐則讀過：只有一則發言、內容像程式產生的指令（例如生圖或測試），就不拿來評提問行為，並在開頭寫明。
+- stderr 出現「Codex 壓縮紀錄讀不到」時，報告開頭要寫這個缺口（要 Python 3.14 以上才讀得到 `.jsonl.zst`）。
+- stderr 出現「讀到一半壞掉或截斷」或「Antigravity *.pb 檔讀不了」時也一樣寫進開頭；數字在 `summary.json` 的 `sources[]`（`unreadable_or_truncated`、`skipped_pb`、`skipped_pb_without_db`）。
 
 跑完會得到三個檔案，全部要讀：
 
@@ -387,12 +401,12 @@ python3 scripts/collect.py --days 14
 
 ## 第 7 步（團隊模式）：推進 private repo
 
-```bash
-./scripts/publish.sh --period 2026-W36 --repo git@github.com:your-org/ai-level-log.git
-```
+本機版沒有收上游的 `scripts/publish.sh`（發布腳本不在整合範圍）。要推報告時照下面做，每一步都要使用者在這次對話裡明確同意：
 
-推之前確認三件事：使用者知道這會進 git 歷史、報告版本是本人確認過的、
-`--no-content` 有沒有依照第 0 步的答案設定。
+1. 確認三件事：使用者知道報告會留在 git 歷史裡刪不掉、要推的是本人看過的那一版、`--no-content` 有照第 0 步的答案設定。
+2. 只推報告 HTML，不推證據包；路徑用 `reports/<名字或代號>/<期間>.html`，同一期已經有檔案就換期間代號（例如 `2026-W36-r2`），不覆蓋舊檔。
+3. 推之前照全域規則〈commit 與 push 的現行處理〉做檢查：掃金鑰、用 `gh repo view` 確認 repo 是 private 且擁有者正確、只 `git add` 這一個檔、暫存區只有這一個檔。
+4. 不 force push、不改寫歷史。
 
 推送屬於對外動作，**每次都要先問過**，不能因為上一期推過就自動再推。
 
@@ -400,7 +414,15 @@ python3 scripts/collect.py --days 14
 
 ## 收尾：交付前自檢
 
-逐條檢查，有一條不過就不要交：
+報告 HTML 存在使用者指定的位置；沒指定就放 `$AGENT_DATA_HOME/ai-level-check/reports/`，不放技能資料夾、git repo 或 Obsidian（報告裡有工作內容摘錄）。
+
+先跑程式檢查，FAIL 要修到通過，NOTE 逐條看過：
+
+```bash
+python3 "$SKILL_DIR/scripts/check_report.py" <報告.html>
+```
+
+它擋得住的是 [evals/report-checklist.md](evals/report-checklist.md) 裡 B1、B4、B6、E1–E3、骨架佔位沒換、引用外部資源、畫面出現 `**`；判斷題（A、C、D 類）程式看不出來，照下面逐條人工檢查，有一條不過就不要交：
 
 - [ ] 開頭 2–4 句交代了讀到什麼、缺什麼、能判斷什麼
 - [ ] 每個優點與不足都附得出案例編號，優缺點用同一套標準
@@ -18943,6 +18965,8 @@ grep -nE '百分位|PR 值|排名|勝過|總分|效率提升' reports/YYYY-Www.h
 
 有命中就人工確認那幾行是不是在講「不提供這些」。
 
+本機版另有 `scripts/check_report.py <報告.html>`：把 B1、B4、B6、E1–E3 與骨架佔位、外部資源、`**` 做成會回傳失敗代碼的檢查，交付前先跑它（見 `SKILL.md` 收尾）。B1 另外認「名次」「第 N 名」「前 N%」，只有否定詞緊貼在排名詞前面（不排名、不提供排名、沒有排名）才降成 NOTE；外部資源連相對路徑、`srcset`、`<object data>` 都算，只接受 `data:` 與 `#` 錨點（`<a href>` 是連結，不算）。
+
 ### 完整版（人工，約 10 分鐘）
 
 拿一份剛產好的報告，照 A–E 五類逐條看。有一條不過就記成 issue。
@@ -19194,6 +19218,681 @@ if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_AI_LEVEL_CHECK_EVALS_TEST_COLLECT_UTF8_PY_E79E768870
 
+# ai-level-check/evals/test_local_changes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/ai-level-check/evals/test_local_changes.py")"
+cat > "{{SYNC_ROOT}}/skills/ai-level-check/evals/test_local_changes.py" <<'AGENT_LAZYPACK_AI_LEVEL_CHECK_EVALS_TEST_LOCAL_CHANGES_PY_A46FD06B7C'
+#!/usr/bin/env python3
+"""本機修改的回歸測試（2026-12-06）：Codex／Claude／Antigravity 分流、--source、輸出位置、check_report。
+
+全部用暫存資料夾裡的假紀錄跑，HOME 也指到暫存區，不讀真實的 ~/.claude、~/.codex、~/.gemini。
+
+    python3 evals/test_local_changes.py
+"""
+import datetime as dt
+import importlib.util
+import json
+import os
+import pathlib
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.dont_write_bytecode = True  # 不在技能資料夾留下 __pycache__
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+COLLECT = ROOT / "scripts" / "collect.py"
+CHECK = ROOT / "scripts" / "check_report.py"
+DAY = "2026-09-08"
+
+
+def local_ts(hms):
+    """DAY 當天的本地時間（帶本地時區位移），TZ=UTC 或美西跑也落在同一天。"""
+    h, m, s = (int(x) for x in hms.split(":"))
+    return dt.datetime(2026, 9, 8, h, m, s).astimezone().isoformat()
+
+
+def local_epoch(hms="12:00:00"):
+    return dt.datetime.fromisoformat(local_ts(hms)).timestamp()
+
+
+def load_module(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+collect = load_module(COLLECT, "alc_collect_under_test")
+
+
+def run_collect(tmp, *extra, env_extra=None):
+    env = dict(os.environ, HOME=str(tmp))
+    env.pop("AGENT_DATA_HOME", None)
+    env.update(env_extra or {})
+    cmd = [sys.executable, "-I", str(COLLECT), "--since", DAY, "--until", DAY,
+           "--claude-root", str(tmp / "claude"), "--codex-root", str(tmp / "codex"),
+           "--antigravity-root", str(tmp / "gemini")] + list(extra)
+    return subprocess.run(cmd, capture_output=True, text=True, env=env, cwd=str(tmp))
+
+
+def write_jsonl(path, records, zst=False):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = "\n".join(json.dumps(r, ensure_ascii=False) for r in records) + "\n"
+    if zst:
+        from compression import zstd
+        with zstd.open(path, "wt", encoding="utf-8") as fh:
+            fh.write(data)
+    else:
+        path.write_text(data, encoding="utf-8")
+
+
+def codex_session(meta, text="幫我整理這份報表"):
+    return [
+        {"type": "session_meta", "timestamp": local_ts("09:00:00"), "payload": meta},
+        {"type": "response_item", "timestamp": local_ts("09:00:01"),
+         "payload": {"type": "message", "role": "user",
+                     "content": [{"type": "input_text", "text": text}]}},
+    ]
+
+
+# ---- 最小 protobuf 編碼，造 Antigravity 假對話庫用
+
+
+def varint(n):
+    out = bytearray()
+    while True:
+        b = n & 0x7F
+        n >>= 7
+        out.append(b | (0x80 if n else 0))
+        if not n:
+            return bytes(out)
+
+
+def field_bytes(fn, payload):
+    return varint((fn << 3) | 2) + varint(len(payload)) + payload
+
+
+BINARY_PAD = varint((5 << 3) | 1) + b"\x00" * 8   # 讓巢狀訊息不會被誤判成字串
+
+
+def agy_tool_step(tool, path):
+    inner = BINARY_PAD + field_bytes(2, tool.encode()) + field_bytes(3, path.encode())
+    return field_bytes(1, inner)
+
+
+def agy_user_step(text):
+    inner = BINARY_PAD + field_bytes(2, text.encode())
+    return field_bytes(1, inner)
+
+
+def make_agy_db(path, steps, ts):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(str(path))
+    con.execute("CREATE TABLE steps (idx INTEGER, step_type INTEGER, metadata BLOB, step_payload BLOB)")
+    con.execute("CREATE TABLE parent_references (idx INTEGER, data BLOB)")
+    con.execute("CREATE TABLE gen_metadata (data BLOB)")
+    con.execute("CREATE TABLE trajectory_metadata_blob (data BLOB)")
+    meta = varint(1 << 3) + varint(ts)
+    for i, step in enumerate(steps):
+        stype, payload = step[0], step[1]
+        m = meta
+        if len(step) > 2:   # 第三欄：None＝這一步沒有時間戳，數字＝自訂時間戳
+            m = b"" if step[2] is None else varint(1 << 3) + varint(step[2])
+        con.execute("INSERT INTO steps VALUES (?,?,?,?)", (i, stype, m, payload))
+    con.commit()
+    con.close()
+
+
+class CodexClassification(unittest.TestCase):
+    def test_rules(self):
+        c = collect.classify_codex
+        self.assertEqual(c({"originator": "codex_exec", "source": "exec", "thread_source": "user"}), "automation")
+        self.assertEqual(c({"originator": "Codex Desktop", "source": "vscode", "thread_source": "automation"}),
+                         "automation")
+        self.assertEqual(c({"originator": "Codex Desktop", "source": "vscode", "thread_source": "user"}), "human")
+        self.assertEqual(c({"originator": "Codex Desktop", "source": {"subagent": {"other": "guardian"}},
+                            "thread_source": "guardian_review"}), "subagent")
+        self.assertEqual(c({"originator": "codex_cli_rs"}), "human")
+
+    def test_reads_flat_archive_and_zst(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            human = {"originator": "Codex Desktop", "source": "vscode", "thread_source": "user"}
+            write_jsonl(tmp / "codex" / "sessions" / "2026" / "09" / "08" / "rollout-a.jsonl", codex_session(human))
+            write_jsonl(tmp / "codex" / "archived_sessions" / "rollout-b.jsonl", codex_session(human))
+            exec_meta = {"originator": "codex_exec", "source": "exec", "thread_source": "user"}
+            write_jsonl(tmp / "codex" / "sessions" / "2026" / "09" / "08" / "rollout-c.jsonl", codex_session(exec_meta))
+            expect_human = 2
+            if collect._zstd is not None:
+                write_jsonl(tmp / "codex" / "archived_sessions" / "rollout-d.jsonl.zst",
+                            codex_session(human), zst=True)
+                expect_human = 3
+            out = tmp / "out"
+            r = run_collect(tmp, "--source", "codex", "--out", str(out))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            s = json.loads((out / "summary.json").read_text(encoding="utf-8"))
+            self.assertEqual(s["habitats"]["human_by_source"].get("codex"), expect_human)
+            self.assertEqual(s["habitats"]["automation_by_source"].get("codex"), 1)
+
+
+class ClaudeClassification(unittest.TestCase):
+    def rec(self, ts, text, **kw):
+        r = {"type": "user", "timestamp": local_ts(ts), "entrypoint": "claude-desktop",
+             "message": {"content": text}}
+        r.update(kw)
+        return r
+
+    def test_scheduled_subagent_and_human(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            proj = tmp / "claude" / "projects" / "p"
+            write_jsonl(proj / "sched.jsonl", [self.rec("04:00:00", '<scheduled-task name="weekly">做週報</scheduled-task>')])
+            write_jsonl(proj / "sched-then-human.jsonl", [
+                self.rec("04:00:00", '<scheduled-task name="x">跑一下</scheduled-task>'),
+                self.rec("05:00:00", "這裡改一下", origin={"kind": "human"}),
+            ])
+            write_jsonl(proj / "plain.jsonl", [self.rec("10:00:00", "幫我看這段", origin={"kind": "human"})])
+            write_jsonl(proj / "plain" / "subagents" / "agent-1.jsonl",
+                        [self.rec("10:01:00", "子代理任務說明", isSidechain=True)])
+            out = tmp / "out"
+            r = run_collect(tmp, "--source", "claude-code", "--out", str(out))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            sp = json.loads((out / "summary.json").read_text(encoding="utf-8"))["session_split"]
+            self.assertEqual((sp["human"], sp["automation"], sp["subagent"]), (2, 1, 1), sp)
+
+
+class AntigravityParsing(unittest.TestCase):
+    def test_only_write_steps_count_as_writes(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            ts = 1757300000  # 2025-09-08 前後，下面用 --since/--until 包住
+            db = tmp / "gemini" / "antigravity" / "conversations" / "c1.db"
+            make_agy_db(db, [
+                (14, agy_user_step("請幫我整理這個資料夾")),
+                (15, agy_tool_step("read_file", "/work/proj/SKILL.md")),
+                (15, agy_tool_step("write_file", "/work/proj/notes.md")),
+                (15, agy_tool_step("invoke_subagent", "/work/proj/task.txt")),
+            ], ts)
+            import datetime as dt
+            day = dt.datetime.fromtimestamp(ts).date().isoformat()
+            out = tmp / "out"
+            env = dict(os.environ, HOME=str(tmp))
+            cmd = [sys.executable, "-I", str(COLLECT), "--since", day, "--until", day,
+                   "--source", "antigravity", "--antigravity-root", str(tmp / "gemini"), "--out", str(out)]
+            r = subprocess.run(cmd, capture_output=True, text=True, env=env, cwd=str(tmp))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            s = json.loads((out / "summary.json").read_text(encoding="utf-8"))
+            self.assertEqual(s["habitats"]["human_by_source"].get("antigravity"), 1)
+            self.assertEqual(s["artifacts"]["files_written"], 1, s["artifacts"])
+            self.assertEqual(s["artifacts"]["durable_write_count"], 0, "讀過 SKILL.md 不算寫入可複用資產")
+            self.assertEqual(s["behaviour_signals"]["delegate_tool_calls"], 1)
+            self.assertIn("read_file", s["human_usage"]["top_tools"])
+
+    def test_load_antigravity_keeps_two_arg_signature(self):
+        # agent-weekly-review 以 load_antigravity(since, until) 呼叫
+        import datetime as dt
+        import inspect
+        params = list(inspect.signature(collect.load_antigravity).parameters)
+        self.assertEqual(params[:2], ["since", "until"])
+        tz = dt.datetime.now().astimezone().tzinfo
+        since = dt.datetime(2000, 1, 1, tzinfo=tz)
+        with tempfile.TemporaryDirectory() as td:
+            self.assertEqual(collect.load_antigravity(since, since, td), [])
+
+
+class CliGuards(unittest.TestCase):
+    def test_unknown_source_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            r = run_collect(pathlib.Path(td), "--source", "claude", "--out", str(pathlib.Path(td) / "o"))
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("--source", r.stderr)
+            self.assertFalse((pathlib.Path(td) / "o").exists())
+
+    def test_refuses_out_inside_skill_dir(self):
+        with tempfile.TemporaryDirectory() as td:
+            target = ROOT / "evidence-should-not-exist"
+            r = run_collect(pathlib.Path(td), "--source", "codex", "--out", str(target))
+            self.assertEqual(r.returncode, 2)
+            self.assertFalse(target.exists())
+
+    def test_default_out_uses_agent_data_home(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            r = run_collect(tmp, "--source", "codex", env_extra={"AGENT_DATA_HOME": str(tmp / "data")})
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue((tmp / "data" / "ai-level-check" / "evidence" / ("%s_%s" % (DAY, DAY))
+                             / "summary.json").is_file())
+            self.assertFalse((tmp / "evidence").exists())
+
+
+GOOD_REPORT = """<!doctype html><html><head><style>.persona{color:#333}</style></head><body>
+<p>讀到 Claude Code 與 Codex 的紀錄。本報告不排名，也不給總分。</p>
+<div class="persona"><div class="code">P?SE</div><p><b>系統建築師</b></p>
+<div class="bento-axes"><p>交辦 · P</p><p>查核 · ?</p><p>沉澱 · S</p><p>動手 · E</p></div>
+<p class="disclaimer">分型描述的是使用風格，不是分數。</p></div>
+<h2>4. 工作系統與組織強度對照</h2><h3>AI 對事業背景的掌握</h3><p>尚未觀察。</p>
+<h2>5. 值得保留與制度化潛力</h2><p>目前：日常輔助；以後：可複用資產。</p>
+<a href="https://github.com/Raymondhou0917/ai-level-check">開源專案</a>
+</body></html>"""
+
+
+class CheckReport(unittest.TestCase):
+    def run_check(self, text):
+        with tempfile.TemporaryDirectory() as td:
+            p = pathlib.Path(td) / "r.html"
+            p.write_text(text, encoding="utf-8")
+            r = subprocess.run([sys.executable, "-I", str(CHECK), str(p), "--json"], capture_output=True, text=True)
+            return r.returncode, json.loads(r.stdout)
+
+    def failed(self, data):
+        return {x["rule"] for x in data["results"] if x["status"] == "FAIL"}
+
+    def test_good_report_passes(self):
+        code, data = self.run_check(GOOD_REPORT)
+        self.assertEqual(code, 0, data)
+
+    def test_each_rule_catches(self):
+        cases = {
+            "B6 沒有抄 Demo": GOOD_REPORT.replace("尚未觀察。", "林可安的案例"),
+            "B1 沒有排名或分數用語": GOOD_REPORT.replace("尚未觀察。", "你在團隊中排名第二"),
+            "B4 人物志完整": GOOD_REPORT.replace("不是分數", "很重要"),
+            "骨架填完": GOOD_REPORT.replace("尚未觀察。", "{{姓名}}"),
+            "E2 AI 對事業背景的掌握": GOOD_REPORT.replace("AI 對事業背景的掌握", "AI 的理解"),
+            "E3 成熟度寫全名": GOOD_REPORT.replace("目前：日常輔助；以後：可複用資產。", "已經在用"),
+            "單檔自包含": GOOD_REPORT.replace("</head>", '<link rel="stylesheet" href="https://x.example/a.css"></head>'),
+            "沒有 Markdown 星號": GOOD_REPORT.replace("尚未觀察。", "**重點**"),
+        }
+        for rule, text in cases.items():
+            code, data = self.run_check(text)
+            self.assertEqual(code, 1, rule)
+            self.assertIn(rule, self.failed(data), rule)
+
+    def test_template_disclaimer_wording_passes(self):
+        text = GOOD_REPORT.replace("分型描述的是使用風格，不是分數。", "分型是使用風格，不是能力高低。")
+        code, data = self.run_check(text)
+        self.assertEqual(code, 0, data)
+
+    def test_missing_persona_block_fails(self):
+        start = GOOD_REPORT.index('<div class="persona">')
+        end = GOOD_REPORT.index("<h2>4.")
+        code, data = self.run_check(GOOD_REPORT[:start] + GOOD_REPORT[end:])
+        self.assertIn("B4 人物志完整", self.failed(data))
+
+    def test_unfilled_template_fails(self):
+        r = subprocess.run([sys.executable, "-I", str(CHECK), str(ROOT / "templates" / "report-skeleton.html")],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("骨架填完", r.stdout)
+
+    def test_missing_file_exit_2(self):
+        r = subprocess.run([sys.executable, "-I", str(CHECK), "/nonexistent/none.html"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+
+
+# ---- 2026-12-06 審查後補的測試
+
+
+def claude_rec(hms, text, typ="user", **kw):
+    r = {"type": typ, "entrypoint": "cli", "message": {"content": text}}
+    if hms is not None:
+        r["timestamp"] = local_ts(hms)
+    r.update(kw)
+    return r
+
+
+def summary_of(out):
+    return json.loads((out / "summary.json").read_text(encoding="utf-8"))
+
+
+def source_entry(summary, name):
+    return next(x for x in summary["sources"] if x["name"] == name)
+
+
+class RobustReading(unittest.TestCase):
+    @unittest.skipIf(collect._zstd is None, "需要 Python 3.14 以上的 compression.zstd")
+    def test_corrupt_and_truncated_zst_are_counted_not_fatal(self):
+        from compression import zstd
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            arch = tmp / "codex" / "archived_sessions"
+            arch.mkdir(parents=True)
+            (arch / "bad.jsonl.zst").write_bytes(b"\x28\xb5\x2f\xfd not really zstd")
+            human = {"originator": "Codex Desktop", "thread_source": "user"}
+            data = ("\n".join(json.dumps(r, ensure_ascii=False) for r in codex_session(human)) + "\n") * 50
+            blob = zstd.compress(data.encode("utf-8"))
+            (arch / "cut.jsonl.zst").write_bytes(blob[:len(blob) // 2])
+            write_jsonl(arch / "ok.jsonl", codex_session(human))
+            out = tmp / "out"
+            r = run_collect(tmp, "--source", "codex", "--out", str(out))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            s = summary_of(out)
+            self.assertEqual(source_entry(s, "codex").get("unreadable_or_truncated"), 2, s["sources"])
+            self.assertIn("壞掉或截斷", r.stderr)
+
+    def test_non_object_lines_and_payloads_are_skipped(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            f = tmp / "claude" / "projects" / "p" / "a.jsonl"
+            f.parent.mkdir(parents=True)
+            f.write_text("[1,2]\nnull\n42\n\"x\"\n" + json.dumps(claude_rec("10:00:00", "幫我看這段")) + "\n",
+                         encoding="utf-8")
+            c = tmp / "codex" / "archived_sessions" / "x.jsonl"
+            c.parent.mkdir(parents=True)
+            c.write_text("\n".join([
+                "[1]",
+                json.dumps({"type": "session_meta", "payload": [1, 2]}),
+                json.dumps({"type": "event_msg", "timestamp": local_ts("09:00:00"),
+                            "payload": {"type": "token_count", "info": "oops"}}),
+                json.dumps({"type": "response_item", "timestamp": local_ts("09:00:01"), "payload": "str"}),
+            ] + [json.dumps(r) for r in codex_session({"originator": "codex_cli_rs"})]) + "\n", encoding="utf-8")
+            out = tmp / "out"
+            r = run_collect(tmp, "--source", "claude-code,codex", "--out", str(out))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            s = summary_of(out)
+            self.assertEqual(s["habitats"]["human_by_source"], {"claude-code": 1, "codex": 1})
+
+    def test_empty_files(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            for f in (tmp / "claude" / "projects" / "p" / "e.jsonl",
+                      tmp / "codex" / "archived_sessions" / "e.jsonl"):
+                f.parent.mkdir(parents=True)
+                f.write_text("", encoding="utf-8")
+            out = tmp / "out"
+            r = run_collect(tmp, "--source", "claude-code,codex", "--out", str(out))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(summary_of(out)["session_split"]["human"], 0)
+
+    def test_codex_non_string_cmd(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            recs = codex_session({"originator": "codex_cli_rs"})
+            for i, cmd in enumerate(({"a": 1}, ["pytest", "-q"], 7)):
+                recs.append({"type": "response_item", "timestamp": local_ts("09:00:0%d" % (i + 2)),
+                             "payload": {"type": "function_call", "name": "exec",
+                                         "arguments": json.dumps({"cmd": cmd})}})
+            write_jsonl(tmp / "codex" / "archived_sessions" / "c.jsonl", recs)
+            out = tmp / "out"
+            r = run_collect(tmp, "--source", "codex", "--out", str(out))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(summary_of(out)["behaviour_signals"]["verify_commands"], 1)
+
+
+class TimestampFiltering(unittest.TestCase):
+    def test_untimestamped_records_skipped_when_file_has_timestamps(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            write_jsonl(tmp / "claude" / "projects" / "p" / "a.jsonl", [
+                claude_rec("10:00:00", "第一則"),
+                claude_rec(None, "沒有時間戳的這則不算"),
+            ])
+            out = tmp / "out"
+            r = run_collect(tmp, "--source", "claude-code", "--out", str(out))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(summary_of(out)["human_usage"]["user_messages"], 1)
+
+    def test_whole_file_without_timestamps_uses_mtime(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            old = tmp / "claude" / "projects" / "p" / "old.jsonl"
+            new = tmp / "claude" / "projects" / "p" / "new.jsonl"
+            write_jsonl(old, [claude_rec(None, "很久以前")])
+            write_jsonl(new, [claude_rec(None, "期間內")])
+            os.utime(old, (0, 0))
+            os.utime(new, (local_epoch(), local_epoch()))
+            out = tmp / "out"
+            r = run_collect(tmp, "--source", "claude-code", "--out", str(out))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(summary_of(out)["human_usage"]["user_messages"], 1)
+
+    def test_antigravity_untimestamped_and_empty_steps(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            ts = int(local_epoch())
+            make_agy_db(tmp / "gemini" / "antigravity" / "conversations" / "c.db", [
+                (14, agy_user_step("真正的需求")),
+                (14, agy_user_step("<system-reminder>注入</system-reminder>")),
+                (14, agy_user_step("沒有時間戳的發言"), None),
+                (14, agy_user_step("期間外的發言"), 1_000_000_000 + 1_700_000_000 - 900_000_000),
+            ], ts)
+            out = tmp / "out"
+            r = run_collect(tmp, "--source", "antigravity", "--out", str(out))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            s = summary_of(out)
+            self.assertEqual(s["human_usage"]["user_messages"], 1, s["human_usage"])
+            self.assertEqual(s["effort"]["human_messages_by_source"], {"antigravity": 1})
+
+
+class AntigravityFiles(unittest.TestCase):
+    def test_wal_mtime_counts(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            db = tmp / "gemini" / "antigravity" / "conversations" / "w.db"
+            make_agy_db(db, [(14, agy_user_step("進行中的對話"))], int(local_epoch()))
+            os.utime(db, (0, 0))
+            wal = pathlib.Path(str(db) + "-wal")
+            wal.write_bytes(b"")
+            os.utime(wal, (local_epoch(), local_epoch()))
+            out = tmp / "out"
+            r = run_collect(tmp, "--source", "antigravity", "--out", str(out))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(summary_of(out)["habitats"]["human_by_source"].get("antigravity"), 1)
+
+    def test_pb_files_are_counted(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            conv = tmp / "gemini" / "antigravity-cli" / "conversations"
+            make_agy_db(conv / "a.db", [(14, agy_user_step("CLI 對話"))], int(local_epoch()))
+            for name in ("a.pb", "b.pb"):
+                (conv / name).write_bytes(os.urandom(64))
+                os.utime(conv / name, (local_epoch(), local_epoch()))
+            out = tmp / "out"
+            r = run_collect(tmp, "--source", "antigravity", "--out", str(out))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            e = source_entry(summary_of(out), "antigravity")
+            self.assertEqual((e.get("skipped_pb"), e.get("skipped_pb_without_db")), (2, 1), e)
+            self.assertIn(".pb", r.stderr)
+
+    def test_odd_characters_in_path_open_read_only(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            root = tmp / "we?ird#dir"
+            db = root / "antigravity" / "conversations" / "c.db"
+            make_agy_db(db, [(14, agy_user_step("路徑有怪字"))], int(local_epoch()))
+            before = sorted(p.name for p in tmp.rglob("*"))
+            tz = dt.datetime.now().astimezone().tzinfo
+            since = dt.datetime(2026, 9, 8, tzinfo=tz)
+            until = dt.datetime(2026, 9, 8, 23, 59, 59, tzinfo=tz)
+            got = collect.load_antigravity(since, until, str(root))
+            self.assertEqual(len(got), 1)
+            self.assertEqual(sorted(p.name for p in tmp.rglob("*")), before, "唯讀開檔不該多出檔案")
+
+
+class NoContent(unittest.TestCase):
+    def test_no_content_hides_titles_paths_and_commands(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            tool = {"type": "assistant", "timestamp": local_ts("10:00:01"), "entrypoint": "cli",
+                    "cwd": "/work/secretproj",
+                    "message": {"id": "m1", "content": [
+                        {"type": "tool_use", "name": "Write", "input": {"file_path": "/work/secretproj/SKILL.md"}},
+                        {"type": "tool_use", "name": "Bash",
+                         "input": {"command": "launchctl load ~/Library/LaunchAgents/secretjob.plist"}},
+                    ]}}
+            write_jsonl(tmp / "claude" / "projects" / "p" / "a.jsonl", [
+                claude_rec("10:00:00", "機密需求原句", cwd="/work/secretproj"), tool])
+            ts = int(local_epoch())
+            make_agy_db(tmp / "gemini" / "antigravity" / "conversations" / "t.db",
+                        [(14, agy_user_step("另一則"))], ts)
+            ann = tmp / "gemini" / "antigravity" / "annotations"
+            ann.mkdir(parents=True)
+            (ann / "t.pbtxt").write_text('title:"機密標題"', encoding="utf-8")
+            out = tmp / "out"
+            r = run_collect(tmp, "--source", "claude-code,antigravity", "--no-content", "--out", str(out))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            blob = "".join((out / n).read_text(encoding="utf-8") for n in ("summary.json", "metrics.md", "cases.md"))
+            for secret in ("secretproj", "secretjob", "機密標題", "機密需求原句", "launchctl"):
+                self.assertNotIn(secret, blob, secret)
+            s = summary_of(out)
+            self.assertFalse(s["content_included"])
+            self.assertEqual(s["human_usage"]["projects_count"], 1)
+            self.assertEqual(s["artifacts"]["durable_write_count"], 1)
+            self.assertIn("schedule", s["automation_gears"]["observed"])
+            # 不加 --no-content 時這些都還在
+            out2 = tmp / "out2"
+            r = run_collect(tmp, "--source", "claude-code,antigravity", "--out", str(out2))
+            blob2 = "".join((out2 / n).read_text(encoding="utf-8") for n in ("summary.json", "cases.md"))
+            self.assertIn("secretproj", blob2)
+            self.assertIn("機密標題", blob2)
+
+
+class SmallUnits(unittest.TestCase):
+    def test_redact_home_only_on_boundary(self):
+        h = collect.HOME
+        self.assertEqual(collect.redact(h + "2/x"), h + "2/x")
+        self.assertEqual(collect.redact(h + "/y"), "~/y")
+        self.assertEqual(collect.redact("cd " + h + " && ls"), "cd ~ && ls")
+        self.assertEqual(collect.redact(h), "~")
+
+    def test_scheduled_origin_rules(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            proj = tmp / "claude" / "projects" / "p"
+            # 按「立即執行」：排程提示詞帶 origin human，但沒有人回話 → automation
+            write_jsonl(proj / "run-now.jsonl", [
+                claude_rec("04:00:00", '<scheduled-task name="x">跑</scheduled-task>', origin={"kind": "human"})])
+            # 排程器送進來（task-notification）、沒有排程標籤字樣 → automation
+            write_jsonl(proj / "notif.jsonl", [
+                claude_rec("04:00:00", "請執行每週檢查", origin={"kind": "task-notification"})])
+            # 排程之後真的有人回話 → human
+            write_jsonl(proj / "reply.jsonl", [
+                claude_rec("04:00:00", '<scheduled-task name="x">跑</scheduled-task>',
+                           origin={"kind": "task-notification"}),
+                claude_rec("05:00:00", "這裡改一下", origin={"kind": "human"})])
+            out = tmp / "out"
+            r = run_collect(tmp, "--source", "claude-code", "--out", str(out))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            sp = summary_of(out)["session_split"]
+            self.assertEqual((sp["human"], sp["automation"]), (1, 2), sp)
+
+    def test_tokens_total_is_documented(self):
+        s = collect.build_summary([], dt.datetime(2026, 9, 8).astimezone(), dt.datetime(2026, 9, 8).astimezone(), [])
+        self.assertIn("tokens_total_means", s["effort"])
+
+
+class CliArgs(unittest.TestCase):
+    def test_bad_ranges_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            env = dict(os.environ, HOME=str(tmp))
+            base = [sys.executable, "-I", str(COLLECT), "--source", "codex", "--codex-root", str(tmp / "codex"),
+                    "--out", str(tmp / "o")]
+            for extra in (["--days", "0"], ["--days", "-3"], ["--cases", "-1"],
+                          ["--since", "2026-09-10", "--until", "2026-09-01"], ["--since", "2026/09/01"]):
+                r = subprocess.run(base + extra, capture_output=True, text=True, env=env, cwd=str(tmp))
+                self.assertEqual(r.returncode, 2, (extra, r.stderr))
+            self.assertFalse((tmp / "o").exists())
+
+
+class OutputGuard(unittest.TestCase):
+    def assert_refused(self, out_arg, cwd=None):
+        with tempfile.TemporaryDirectory() as td:
+            r = run_collect(pathlib.Path(td), "--source", "codex", "--out", out_arg)
+            if cwd is not None:
+                env = dict(os.environ, HOME=td)
+                r = subprocess.run([sys.executable, "-I", str(COLLECT), "--source", "codex",
+                                    "--codex-root", str(pathlib.Path(td) / "codex"), "--out", out_arg],
+                                   capture_output=True, text=True, env=env, cwd=str(cwd))
+            self.assertEqual(r.returncode, 2, (out_arg, r.stderr))
+            self.assertIn("技能資料夾", r.stderr)
+
+    def test_case_variant(self):
+        upper = ROOT.parent / ROOT.name.upper()
+        if not upper.exists():
+            self.skipTest("檔案系統分大小寫")
+        self.assert_refused(str(upper / "evidence-x"))
+        parent_up = ROOT.parent.parent / ROOT.parent.name.upper() / ROOT.name / "evidence-x"
+        if parent_up.parent.exists():
+            self.assert_refused(str(parent_up))
+        self.assertFalse((ROOT / "evidence-x").exists())
+
+    def test_symlink_and_relative(self):
+        with tempfile.TemporaryDirectory() as td:
+            link = pathlib.Path(td) / "link-to-skill"
+            link.symlink_to(ROOT, target_is_directory=True)
+            self.assert_refused(str(link / "evidence-x"))
+        self.assert_refused("evidence-x", cwd=ROOT)
+        self.assert_refused("./scripts/../evidence-x", cwd=ROOT)
+        self.assertFalse((ROOT / "evidence-x").exists())
+
+
+class CheckReportFalsePasses(unittest.TestCase):
+    run_check = CheckReport.run_check
+    failed = CheckReport.failed
+
+    def assert_fails(self, rule, text):
+        code, data = self.run_check(text)
+        self.assertEqual(code, 1, (rule, data))
+        self.assertIn(rule, self.failed(data))
+
+    def test_ranking_with_unrelated_negation_fails(self):
+        self.assert_fails("B1 沒有排名或分數用語", GOOD_REPORT.replace("尚未觀察。", "你的排名勝過九成的人，表現不錯"))
+
+    def test_more_ranking_words(self):
+        for phrase in ("你的名次很前面", "你是全組第一名", "落在前 5% 的使用者", "屬於前百分之十"):
+            self.assert_fails("B1 沒有排名或分數用語", GOOD_REPORT.replace("尚未觀察。", phrase))
+
+    def test_ranking_split_by_inline_tag(self):
+        self.assert_fails("B1 沒有排名或分數用語", GOOD_REPORT.replace("尚未觀察。", "在團隊裡<b>排</b>名第二"))
+
+    def test_block_elements_still_break_lines(self):
+        text = GOOD_REPORT.replace("尚未觀察。", "<td>安排</td><td>名單</td>")
+        code, data = self.run_check(text)
+        self.assertEqual(code, 0, data)
+
+    def test_negation_forms_are_notes(self):
+        for phrase in ("本報告不排名", "也不提供排名", "沒有排名", "不做任何排名", "不拿來排名"):
+            text = GOOD_REPORT.replace("尚未觀察。", phrase)
+            code, data = self.run_check(text)
+            self.assertEqual(code, 0, (phrase, data))
+
+    def test_persona_code_must_be_in_code_element(self):
+        text = GOOD_REPORT.replace('<div class="code">P?SE</div>', '<div class="code">待填</div>').replace(
+            "不是分數。", "不是分數。QAOC 不比 PVSE 差。")
+        self.assert_fails("B4 人物志完整", text)
+
+    def test_section5_removed_fails(self):
+        self.assert_fails("E3 成熟度寫全名",
+                          GOOD_REPORT.replace("<h2>5. 值得保留與制度化潛力</h2><p>目前：日常輔助；以後：可複用資產。</p>", ""))
+
+    def test_relative_and_other_resources_fail(self):
+        for tag in ('<img src="a.png">', '<img srcset="a.png 2x, b.png 1x">', '<object data="x.svg"></object>',
+                    '<embed src="x.swf">', '<script src="app.js"></script>', '<video poster="p.jpg"></video>',
+                    '<svg><image href="pic.png"/></svg>', '<div style="background:url(bg.png)"></div>',
+                    '<style>@import "x.css";</style>', '<link rel="stylesheet" href="local.css">'):
+            self.assert_fails("單檔自包含", GOOD_REPORT.replace("</body>", tag + "</body>"))
+
+    def test_data_uri_anchor_and_links_pass(self):
+        extra = ('<img src="data:image/png;base64,iVBORw0KGgo=">'
+                 '<svg><use href="#icon"/></svg><a href="other.html">連結</a>'
+                 '<div style="background:url(data:image/gif;base64,R0lGOD)"></div>')
+        code, data = self.run_check(GOOD_REPORT.replace("</body>", extra + "</body>"))
+        self.assertEqual(code, 0, data)
+
+    def test_comments_and_class_substrings_ignored(self):
+        text = GOOD_REPORT.replace('<div class="persona">',
+                                   '<!-- <div class="persona">舊版</div> 林可安 --><div class="persona-intro">導言</div>'
+                                   '<div class="persona">')
+        code, data = self.run_check(text)
+        self.assertEqual(code, 0, data)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_AI_LEVEL_CHECK_EVALS_TEST_LOCAL_CHANGES_PY_A46FD06B7C
+
 # ai-level-check/prompts/chat-paste.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/ai-level-check/prompts/chat-paste.md")"
 cat > "{{SYNC_ROOT}}/skills/ai-level-check/prompts/chat-paste.md" <<'AGENT_LAZYPACK_AI_LEVEL_CHECK_PROMPTS_CHAT_PASTE_MD_D8EF30B79E'
@@ -19330,16 +20029,27 @@ cat > "{{SYNC_ROOT}}/skills/ai-level-check/references/agent-adapters.md" <<'AGEN
 | 安裝時上游 commit | `d262ca67a6efa59ffb0e0a2a2843978a149e047d`（2026-09-19） |
 | 安裝日期 | 2026-10-10 |
 
-`SKILL.md`、`references/`、`templates/`、`scripts/collect.py`、`prompts/`、`evals/`、`assets/personas/` 內容為上游核心實作，僅在 `SKILL.md` frontmatter 進行正規化（將 `version`、`user-invocable`、`tags` 收入 `metadata:`）並補上本檔連結。上游 repo 內的展示網站 `docs/`、維運與安裝引導 `install/`、`.github/`、`CONTRIBUTING.md`、`CHANGELOG.md` 屬於 repo 維運與展示內容，未納入本安裝套件。
+`SKILL.md`、`references/`、`templates/`、`scripts/collect.py`、`prompts/`、`evals/`、`assets/personas/` 以上游為底。上游 repo 內的展示網站 `docs/`、維運與安裝引導 `install/`、`.github/`、`CONTRIBUTING.md`、`CHANGELOG.md`、`ROADMAP.md`、示範站產生器 `scripts/build_demo_site.py` 與發布腳本 `scripts/publish.sh` 屬於 repo 維運、展示與發布，未納入本安裝套件。
+
+### 本機改動清單（更新上游時要逐項重做或確認上游已涵蓋）
+
+| 檔案 | 改了什麼 | 何時 |
+| :-- | :-- | :-- |
+| `SKILL.md` | frontmatter 收進 `metadata:`、description 縮短（原說明移到正文「用途」與「不用這個技能的情況」）；課程與品牌學習站連結改中性描述；第 1 步改用 `$SKILL_DIR` 路徑、證據包預設位置、跑完核對分流與本機已知情況；第 7 步改成不靠 `publish.sh` 的手動流程；收尾加 `check_report.py` 與報告存放位置 | 2026-10-10、2026-12-06 |
+| `scripts/collect.py` | Codex exec／automation 分流、讀 `.jsonl.zst` 與平放封存；Claude 子代理目錄與排程任務分流；Antigravity 新工具名、只認寫檔步驟的路徑、`--antigravity-root`；`--source` 驗證；預設輸出位置與拒寫技能資料夾。理由與實測數字見 `log-sources.md`〈本機實測補充〉 | 2026-12-06 |
+| `scripts/check_report.py` | 本機新增：交付前規則自檢 | 2026-12-06 |
+| `evals/test_local_changes.py` | 本機新增：上面兩支的回歸測試（全部用暫存假紀錄） | 2026-12-06 |
+| `references/log-sources.md`、`privacy.md` | 加〈本機實測補充〉；證據包存放位置改寫 | 2026-12-06 |
+| `references/levels.md`、`automation-gears.md`、`report-design.md`、`templates/report-skeleton.html`、`prompts/chat-paste.md`、`evals/report-checklist.md` | 課程、品牌連結改中性描述或拿掉；誤判回報連結改指上游 issue 範本 | 2026-10-10 |
 
 ### 更新上游版本的做法
 
 ```bash
-git clone --depth 1 https://github.com/Raymondhou0917/ai-level-check.git /tmp/ai-level-check-upstream
-diff -r /tmp/ai-level-check-upstream/references "{{SYNC_ROOT}}/skills/ai-level-check/references"
+git clone https://github.com/Raymondhou0917/ai-level-check.git <暫存資料夾>/ai-level-check-upstream
+diff -r <暫存資料夾>/ai-level-check-upstream/references "{{SYNC_ROOT}}/skills/ai-level-check/references"
 ```
 
-比對後覆蓋 `SKILL.md`、`references/`、`templates/`、`scripts/collect.py`、`prompts/`、`evals/`；覆蓋完重新做 frontmatter 正規化，並更新本檔的版本與 commit 紀錄。更新屬於全域 skill 異動，仍須依 `AGENTS.md` 同步 LazyPack、Obsidian 懶人包鏡像與全域 Skills 索引。
+不要整份覆蓋：上面〈本機改動清單〉的每一項都會被蓋掉。逐檔比對，把上游的新內容併進本機版，再跑〈驗證〉的測試；完成後更新本檔的版本與 commit 紀錄。更新屬於全域 skill 異動，仍須依 `AGENTS.md` 同步 LazyPack、Obsidian 懶人包鏡像與全域 Skills 索引。
 
 ---
 
@@ -19358,17 +20068,17 @@ diff -r /tmp/ai-level-check-upstream/references "{{SYNC_ROOT}}/skills/ai-level-c
 
 - 觸發：`$ai-level-check`，或自然語言「幫我做 AI 能力檢核」「分析我怎麼用 AI」。
 - UI metadata 由 `agents/openai.yaml` 提供。
-- 終端機讀取本機對話紀錄路徑預設掃描 `~/.codex/` 等本機紀錄。
+- 終端機讀取本機對話紀錄路徑預設掃描 `~/.codex/sessions/`（含壓縮的 `.jsonl.zst`）與 `~/.codex/archived_sessions/`；`codex exec` 產生的對話算 automation。
 
 ### Claude adapter
 
 - 觸發：`/ai-level-check`，或自然語言命中 frontmatter description。
-- 終端機讀取本機對話紀錄路徑預設掃描 `~/.claude/projects/`。
+- 終端機讀取本機對話紀錄路徑預設掃描 `~/.claude/projects/`（含 `<session>/subagents/`）；Claude Desktop 排程任務算 automation。
 
 ### AntiGravity adapter
 
 - 觸發：自然語言命中 description；入口為 `~/.gemini/config/skills/ai-level-check`（symlink 指向共用主版本）。
-- 終端機讀取本機對話紀錄路徑預設掃描 `~/.gemini/antigravity/`。
+- 終端機讀取本機對話紀錄路徑預設掃描 `~/.gemini/antigravity/` 與 `~/.gemini/antigravity-cli/`（可用 `--antigravity-root` 改）；`antigravity-cli` 的一次性呼叫分不出人或程式，見 `SKILL.md` 第 1 步。
 
 ### Fallback
 
@@ -19376,9 +20086,13 @@ diff -r /tmp/ai-level-check-upstream/references "{{SYNC_ROOT}}/skills/ai-level-c
 
 ### 驗證
 
-- `python3 scripts/collect.py --help` 正常執行。
-- `test -f templates/report-skeleton.html` 確認模板存在。
-- 驗證 `quick_validate.py` 與 `package_claude_skill.py validate` 均無錯誤。
+在技能資料夾下執行：
+
+- 測試（上游三支是腳本式，本機新增的是 unittest，四支都直接跑，結束代碼要是 0）：`for t in evals/test_*.py; do python3 -B "$t" || echo "FAIL $t"; done`
+- `python3 scripts/collect.py --help`、`python3 scripts/check_report.py --help` 正常執行。
+- 真實執行：`python3 scripts/collect.py --days 14 --no-content --out <暫存資料夾>`，看 `metrics.md` 的對話分流合理（見 `SKILL.md` 第 1 步）。
+- `python3 scripts/check_report.py templates/report-skeleton.html` 應該 FAIL（骨架佔位沒換），證明檢查有在擋。
+- `python3 {{SYNC_ROOT}}/skills/codex-skill-creator/scripts/package_claude_skill.py validate <技能資料夾>` 無錯誤。
 AGENT_LAZYPACK_AI_LEVEL_CHECK_REFERENCES_AGENT_ADAPTERS_MD_D28064CDC9
 
 # ai-level-check/references/automation-gears.md
@@ -20065,13 +20779,15 @@ cat > "{{SYNC_ROOT}}/skills/ai-level-check/references/log-sources.md" <<'AGENT_L
 前者是 bot 的 system prompt，後者才是這個人打字的樣子。
 所有行為訊號都會跟著一起壞掉。
 
-所以 `collect.py` 的分類規則是：
+所以 `collect.py` 的分類規則是（本機版，由上而下第一條符合的為準；上游原本只有第 1、2、4、5 條）：
 
 ```
-isSidechain          → subagent
-origin.kind == human → human
-entrypoint 含 sdk / headless / print / action → automation
-其餘                  → human
+isSidechain，或檔案在 <session>/subagents/ 底下      → subagent
+有任何 origin.kind == human 的本人發言               → human
+  （<scheduled-task> 那一則本身帶 human 不算：那是按「立即執行」，內容是事先寫好的）
+有 <scheduled-task> 標籤或 origin.kind == task-notification → automation
+entrypoint 含 sdk / headless / print / action        → automation
+其餘                                                → human
 ```
 
 ### 一則 user 訊息裡不只有人打的字
@@ -20116,13 +20832,16 @@ Claude Code 會把 `<system-reminder>`、hook 輸出、CLAUDE.md 注入，
 | | `user` | 222 |
 | | `subagent` | 95 |
 
-分類規則：
+分類規則（本機版，由上而下第一條符合的為準。上游把 `thread_source == user` 排在 exec 判斷前面，
+新版 `codex exec` 也寫 `user`，照上游順序會全判成 human，原因見文末〈本機實測補充〉）：
 
 ```
 thread_source == subagent，或 source 含 subagent → subagent
+thread_source == automation                      → automation
+originator 含 exec / sdk，或 source == exec       → automation
 thread_source == user                            → human
 originator ∈ {Codex Desktop, codex_work_desktop, codex_cli_rs, codex-tui, …} → human
-originator 含 exec / sdk，或 source == exec       → automation
+其餘                                             → human
 ```
 
 ### 寫檔怎麼抓
@@ -20169,6 +20888,34 @@ parent_references 有列 → subagent
 ```
 
 Antigravity 預設是人在鍵盤前用的；排程／bot 若之後出現獨立 driver，再補 automation。
+
+---
+
+## 本機實測補充（2026-12，Arry 的 Apple Silicon Mac）
+
+上游的欄位分布量於 2026-09。三個月後在這台機器重量一次，有四處跟不上，`collect.py` 已照下面修改（本機版，對上游 `d262ca67` 的改動）：
+
+| 來源 | 發現 | 不修會怎樣 | 本機版做法 |
+| :-- | :-- | :-- | :-- |
+| Codex | `codex exec` 的 `session_meta` 改寫 `thread_source: user`（14 天內 354 則） | 上游規則先信 `user`，exec 全被算成本人操作，automation 變 0 | 先看 `originator`／`source` 是不是 exec，再看 `thread_source`；`thread_source: automation`（Codex App 自動化）也算 automation |
+| Codex | 舊紀錄會被壓成 `*.jsonl.zst`，`archived_sessions/` 改成平放一層（14 天內 76 個壓縮檔） | 上游只讀分層的 `.jsonl`，最近封存的對話整批漏掉 | 兩種排列都掃；`.zst` 用 Python 3.14 起內建的 `compression.zstd` 讀，讀不到就計數並提醒 |
+| Claude Code | 子代理逐字稿在 `<專案>/<session>/subagents/agent-*.jsonl`（14 天內 485 個檔） | 只掃第一層，子代理永遠是 0 | 加掃這一層，一律算 subagent |
+| Claude Code | Claude Desktop 的排程任務一樣是 `entrypoint: claude-desktop`，首則 user 文字以 `<scheduled-task` 開頭、整則沒有 `origin.kind: human`（14 天內約 20 則） | 被算成本人操作，排程的提示詞變成「第一次交辦」 | 有排程標籤又沒有任何真人標記時算 automation；中途有人回話的仍算 human |
+| Antigravity | 工具改名為 `read_file`、`write_file`、`edit_file`、`invoke_subagent` 等；step_type 132 跟 15 內容重複 | 新工具不計數；讀檔步驟裡的路徑也被當成「寫入」，讀過 `SKILL.md` 就變成寫了可複用資產 | 補新工具名，`invoke_subagent` 算委派；只有寫檔工具的步驟才記寫入路徑；132 不重複計 |
+
+同日審查後再補的讀取規則：
+
+- **時間戳**：三個來源都一樣，檔案裡只要有任何一筆帶時間戳，沒時間戳的紀錄就略過（無法確認落在期間內）；整個檔都沒有時間戳，才用檔案 mtime 決定要不要算。
+- **Antigravity 的 mtime**：對話庫是 WAL 模式，進行中的對話先寫進 `.db-wal`，`.db` 本身的 mtime 可能停在好幾天前；預先略過舊檔時取 `.db`、`.db-wal`、`.db-shm` 三者最新的時間。
+- **壞檔**：截斷或損毀的 `.jsonl.zst`、權限不足的檔案只用讀得到的前段，數量記在 `summary.json` 的 `sources[].unreadable_or_truncated`，並在終端機提醒。
+- **Claude 排程**：排程任務第一則的 `origin.kind` 是 `task-notification`（最近兩週動過的紀錄檔裡 40 多則），當成自動化的正向證據；按「立即執行」時那一則改帶 `human`，但內容仍是事先寫好的提示詞，不算真人標記（本機有 2 則只有這一則發言的，紀錄時間在 9–10 月，改判 automation；2026-11-23 起的 14 天分流數字不受影響）。中途真的有人回話的仍算 human。
+
+還沒解決的：
+
+- `antigravity-cli/conversations/` 另有 `*.pb` 檔（2026-12 本機 5 個，每個都有同名 `.db`）。位元組熵約 8.0，看起來是加密或壓縮過的，不是可直接解的 protobuf，所以不讀也不猜格式；期間內的數量寫在 `sources[].skipped_pb`，沒有同名 `.db` 的另記 `skipped_pb_without_db`。後者大於 0 時，報告開頭要寫明有 Antigravity CLI 對話沒讀到。
+- `antigravity-cli` 的 `trajectory_meta.source` 都是 17，紀錄裡找不到分辨 `agy -p` 一次性呼叫與互動式終端機的欄位，所以照上游原則歸 human，由分析階段讀案例判斷（見 `SKILL.md` 第 1 步）。
+
+量測方法：只讀計數與欄位名，不讀內容；腳本用 `sqlite3` 唯讀模式開 Antigravity 對話庫。
 
 ---
 
@@ -20509,8 +21256,9 @@ cat > "{{SYNC_ROOT}}/skills/ai-level-check/references/privacy.md" <<'AGENT_LAZYP
 
 ### 保存階段
 
-- 證據包（`evidence/`）預設不進 git，見 `.gitignore`。
-  進 repo 的是**報告**，不是原始紀錄。
+- 證據包預設寫到 `$AGENT_DATA_HOME/ai-level-check/evidence/`（本機資料區，不同步、不進 git）。
+  上游靠 repo 的 `.gitignore` 擋 `evidence/`；本機技能資料夾在雲端同步區又不是 repo，
+  所以 `collect.py` 會拒絕把證據包寫進技能資料夾。進 repo 的是**報告**，不是原始紀錄。
 - 報告保存期限由團隊自訂，建議不超過兩年。
 - 人離職時，該把他的報告移除。git 歷史刪不掉，
   所以更該在一開始就決定「哪些東西不進去」。
@@ -20845,6 +21593,247 @@ cat > "{{SYNC_ROOT}}/skills/ai-level-check/references/report-design.md" <<'AGENT
 - 互動元件要能用鍵盤操作。
 AGENT_LAZYPACK_AI_LEVEL_CHECK_REFERENCES_REPORT_DESIGN_MD_13ACAD0EC5
 
+# ai-level-check/scripts/check_report.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/ai-level-check/scripts/check_report.py")"
+cat > "{{SYNC_ROOT}}/skills/ai-level-check/scripts/check_report.py" <<'AGENT_LAZYPACK_AI_LEVEL_CHECK_SCRIPTS_CHECK_REPORT_PY_94A7EC11E1'
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""ai-level-check / check_report.py — 交付前的規則自檢（本機新增，2026-12-06）。
+
+把 evals/report-checklist.md 裡能用程式判斷的條目做成會擋下來的檢查。
+它只檢查「有沒有違反寫死的規則」，不判斷等級對不對；C、D 類與 A 類的語意判斷
+仍要照 checklist 人工看。只讀報告檔，不改檔、不連網。
+
+    python3 scripts/check_report.py <報告.html>
+    python3 scripts/check_report.py <報告.html> --json
+
+結束代碼：0＝全部通過（可能有 NOTE 要人看）；1＝至少一項 FAIL；2＝檔案讀不到。
+"""
+
+import argparse
+import html
+import json
+import re
+import sys
+
+DEMO_MARKERS = ("林可安", "周子寧", "何柏廷", "虛構示範", "demo-banner")
+# 排名或給分用語。用正規表示式寫，才接得住「第一名」「前 5%」這類變形。
+RANKING_PATTERNS = [re.compile(p) for p in (
+    r"百分位", r"PR\s*值", r"排名", r"名次", r"勝過", r"總分", r"效率提升",
+    r"第\s*[一二三四五六七八九十百\d]+\s*名", r"前\s*\d+(?:\.\d+)?\s*[%％]", r"前百分之",
+)]
+# 只有緊貼在排名詞前面的否定句型才算「不排名」聲明；同一行別處有「不」不算。
+NEGATED_BEFORE = re.compile(
+    r"(?:不|沒有|無|未|非|禁止|不是)"
+    r"(?:提供|給出|給|做|作|進行|打|列出|列|顯示|包含|計算|使用|涉及|含|拿來|用來|用於|作為)?"
+    r"(?:任何|個人)?(?:的)?\s*$")
+AXES = ("交辦", "查核", "沉澱", "動手")
+# 骨架原句是「分型是使用風格，不是能力高低」；SKILL 的說法是「風格不是分數」，兩種都算。
+STYLE_NOT_SCORE = ("不是分數", "不是能力高低", "不是能力的高低")
+MATURITY = ("一次性用法", "日常輔助", "可複用資產", "制度化流程")
+PERSONA_CODE = re.compile(r"(?<![A-Za-z])[PQ?？][VA?？][SO?？][EC?？](?![A-Za-z])")
+# 區塊元素換成斷行，其他標籤（<b>、<span>…）直接拿掉，「<b>排</b>名」才會接回「排名」。
+BLOCK_TAGS = {
+    "address", "article", "aside", "blockquote", "br", "caption", "dd", "details", "dialog",
+    "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3",
+    "h4", "h5", "h6", "header", "hr", "li", "main", "nav", "ol", "p", "pre", "section",
+    "summary", "table", "tbody", "td", "tfoot", "th", "thead", "tr", "ul", "body", "html",
+    "head", "title", "svg", "img", "option", "select", "textarea", "button", "label", "legend",
+}
+TAG_RE = re.compile(r"<\s*/?\s*([A-Za-z][\w:-]*)[^>]*>|<![^>]*>")
+# 會讓瀏覽器去抓東西的屬性。<a>／<area> 的 href 是連結，不算資源。
+RES_ATTR = re.compile(
+    r"""(?<![\w:-])(src|srcset|data|href|xlink:href|poster|background)\s*=\s*"""
+    r"""(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""", re.I)
+CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)""", re.I)
+CSS_IMPORT = re.compile(r"""@import\s+(?:url\(\s*)?["']?([^"')\s;]+)""", re.I)
+OPEN_TAG = re.compile(r"<([A-Za-z][\w:-]*)\b([^>]*)>")
+LINK_TAGS = {"a", "area"}
+
+
+def strip_comments(raw):
+    return re.sub(r"<!--.*?-->", "", raw, flags=re.S)
+
+
+def visible_text(raw):
+    """去掉註解、style、script 與標籤，留下讀者看得到的字。"""
+    t = strip_comments(raw)
+    t = re.sub(r"<(style|script)\b.*?</\1\s*>", " ", t, flags=re.S | re.I)
+
+    def tag(m):
+        name = (m.group(1) or "").lower()
+        return "\n" if name in BLOCK_TAGS else ""
+    t = TAG_RE.sub(tag, t)
+    return html.unescape(t)
+
+
+def has_class(attrs, cls):
+    m = re.search(r"""\bclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", attrs, re.I)
+    if not m:
+        return False
+    value = next(g for g in m.groups() if g is not None)
+    return cls in value.split()
+
+
+def element_by_class(raw, cls, start=0):
+    """回傳第一個 class 含整字 cls 的元素（到對應的結束標籤為止）；找不到回傳空字串。"""
+    for m in OPEN_TAG.finditer(raw, start):
+        if not has_class(m.group(2), cls):
+            continue
+        tag = m.group(1).lower()
+        depth = 0
+        pat = re.compile(r"<(/?)%s\b[^>]*>" % re.escape(tag), re.I)
+        for mm in pat.finditer(raw, m.start()):
+            if mm.group(0).endswith("/>"):
+                continue
+            depth += -1 if mm.group(1) else 1
+            if depth == 0:
+                return raw[m.start():mm.end()]
+        return raw[m.start():]
+    return ""
+
+
+def persona_block(body):
+    """class 整字是 persona 的元素原始碼（呼叫端先去掉註解）；找不到回傳空字串。"""
+    return element_by_class(body, "persona")
+
+
+def ranking_hits(line):
+    """回傳 (未否定的命中, 有否定的命中)。"""
+    bad, neg = [], []
+    for pat in RANKING_PATTERNS:
+        for m in pat.finditer(line):
+            (neg if NEGATED_BEFORE.search(line[max(0, m.start() - 12):m.start()]) else bad).append(m.group(0))
+    return bad, neg
+
+
+def _external(value):
+    v = (value or "").strip()
+    if not v:
+        return False
+    low = v.lower()
+    return not (low.startswith("data:") or low.startswith("#") or low == "about:blank")
+
+
+def external_refs(body):
+    """單檔報告不能引用任何外部檔案：網址、相對路徑都不行，只接受 data: 與 # 錨點。"""
+    found = []
+    code = re.sub(r"<script\b[^>]*>.*?</script\s*>", lambda m: m.group(0)[:m.group(0).find(">") + 1],
+                  body, flags=re.S | re.I)
+    for m in OPEN_TAG.finditer(code):
+        tag, attrs = m.group(1).lower(), m.group(2)
+        for am in RES_ATTR.finditer(attrs):
+            name = am.group(1).lower()
+            value = next((g for g in am.groups()[1:] if g is not None), "")
+            if name in ("href", "xlink:href") and tag in LINK_TAGS:
+                continue
+            if name == "data" and tag != "object":
+                continue
+            if name == "srcset":
+                rest = re.sub(r"data:\S+", "", value)
+                rest = re.sub(r"\s\d+(?:\.\d+)?[wx]\b", "", rest)
+                if rest.replace(",", "").strip():
+                    found.append("%s srcset=%s" % (tag, value[:40]))
+                continue
+            if _external(value):
+                found.append("%s %s=%s" % (tag, name, value[:40]))
+    for m in CSS_URL.finditer(code):
+        value = next((g for g in m.groups() if g is not None), "")
+        if _external(value):
+            found.append("url(%s)" % value[:40])
+    for m in CSS_IMPORT.finditer(code):
+        if _external(m.group(1)):
+            found.append("@import %s" % m.group(1)[:40])
+    return found
+
+
+def check(raw):
+    results = []
+
+    def add(rule, ok, msg, level="FAIL"):
+        results.append({"rule": rule, "status": "PASS" if ok else level, "detail": msg})
+
+    body = strip_comments(raw)
+    text = visible_text(raw)
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+
+    left = sorted(set(re.findall(r"\{\{[^}]{0,40}\}\}", body)))
+    add("骨架填完", not left, "還有沒換掉的佔位：%s" % "、".join(left[:8]) if left else "沒有 {{…}} 佔位")
+
+    demo = [w for w in DEMO_MARKERS if w in body]
+    add("B6 沒有抄 Demo", not demo, "出現示範人物或標記：%s" % "、".join(demo) if demo else "沒有示範人物")
+
+    bad, noted = [], []
+    for ln in lines:
+        b, n = ranking_hits(ln)
+        if b:
+            bad.append(ln[:60])
+        elif n:
+            noted.append(ln[:60])
+    add("B1 沒有排名或分數用語", not bad,
+        "這幾行像在排名或給分：%s" % "／".join(bad[:3]) if bad else "沒有未否定的排名用語")
+    if noted:
+        add("B1 否定句要人看一眼", False, "出現在否定句裡（多半是「不排名」聲明）：%s" % "／".join(noted[:3]), "NOTE")
+
+    block = persona_block(body)
+    btext = visible_text(block) if block else ""
+    missing = []
+    if not block:
+        missing.append("class=persona 區塊")
+    else:
+        code_el = element_by_class(block, "code")
+        if not (code_el and PERSONA_CODE.search(visible_text(code_el))):
+            missing.append("class=code 元素裡的四字母代號（可含 ?）")
+        miss_axes = [a for a in AXES if a not in btext]
+        if miss_axes:
+            missing.append("四軸格缺 %s" % "、".join(miss_axes))
+        if not ("風格" in btext and any(x in btext for x in STYLE_NOT_SCORE)):
+            missing.append("「風格不是分數」聲明")
+    add("B4 人物志完整", not missing, "缺：%s" % "；".join(missing) if missing else "代號、四軸與聲明都在")
+
+    add("E1 組織強度對照", "組織強度" in text, "第 4 節要有工作主題 × 組織強度對照表")
+    add("E2 AI 對事業背景的掌握", "事業背景" in text, "要有獨立的「AI 對事業背景的掌握」，沒讀到也要寫尚未觀察")
+    has_s5 = "值得保留" in text or "制度化潛力" in text
+    has_m = any(m in text for m in MATURITY)
+    add("E3 成熟度寫全名", has_s5 and has_m,
+        "第 5 節（值得保留與制度化潛力）要在，並寫一次性用法／日常輔助／可複用資產／制度化流程其中之一"
+        if not (has_s5 and has_m) else "第 5 節在，成熟度用了全名")
+
+    ext = external_refs(body)
+    add("單檔自包含", not ext, "引用了外部資源：%s" % "、".join(ext[:3]) if ext
+        else "沒有外部或相對路徑的 script／css／圖片")
+
+    stars = [ln[:60] for ln in lines if "**" in ln]
+    add("沒有 Markdown 星號", not stars, "畫面上出現 **：%s" % "／".join(stars[:3]) if stars else "沒有 **")
+    return results
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="ai-level-check 報告交付前的規則自檢（只讀）")
+    ap.add_argument("report", help="報告 HTML 檔")
+    ap.add_argument("--json", action="store_true", help="輸出 JSON")
+    args = ap.parse_args(argv)
+    try:
+        with open(args.report, encoding="utf-8") as fh:
+            raw = fh.read()
+    except (OSError, UnicodeDecodeError) as exc:
+        print("讀不到報告：%s" % exc, file=sys.stderr)
+        return 2
+    results = check(raw)
+    failed = [r for r in results if r["status"] == "FAIL"]
+    if args.json:
+        print(json.dumps({"ok": not failed, "results": results}, ensure_ascii=False, indent=2))
+    else:
+        for r in results:
+            print("%-4s %s：%s" % (r["status"], r["rule"], r["detail"]))
+        print("結果：%s（FAIL %d 項）" % ("通過" if not failed else "不通過", len(failed)))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_AI_LEVEL_CHECK_SCRIPTS_CHECK_REPORT_PY_94A7EC11E1
+
 # ai-level-check/scripts/collect.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/ai-level-check/scripts/collect.py")"
 cat > "{{SYNC_ROOT}}/skills/ai-level-check/scripts/collect.py" <<'AGENT_LAZYPACK_AI_LEVEL_CHECK_SCRIPTS_COLLECT_PY_AA9ECFD639'
@@ -20857,7 +21846,7 @@ ai-level-check / collect.py
 只用 Python 3 標準庫，不裝套件、不連網、不上傳。
 
     python3 scripts/collect.py --days 14
-    python3 scripts/collect.py --since 2026-08-01 --until 2026-08-31 --out evidence/2026-08
+    python3 scripts/collect.py --since 2026-08-01 --until 2026-08-31 --out <本機私人資料夾>/2026-08
     python3 scripts/collect.py --days 30 --no-content     # 只出計數，不出任何原文
     python3 scripts/collect.py --days 14 --source codex
     python3 scripts/collect.py --days 14 --source antigravity
@@ -20883,6 +21872,21 @@ ai-level-check / collect.py
        獨立列成 LV4–LV5 的實作證據。
 
 3. 預設去識別化：家目錄、Email、電話、常見金鑰格式在寫檔前就遮掉。
+
+本機修改（Arry 版，2026-12-06，對上游 d262ca67 的改動；理由見
+references/log-sources.md〈本機實測補充〉）：
+  - Codex：exec 驅動與 thread_source=automation 判成 automation（新版 codex exec
+    也寫 thread_source=user）；讀壓縮後的 *.jsonl.zst 與平放的 archived_sessions。
+  - Claude Code：掃 <session>/subagents/*.jsonl；排程任務（首則 <scheduled-task …>）
+    沒有任何真人標記時判成 automation。
+  - Antigravity：認新版工具名；只有寫檔工具步驟裡的路徑才算寫入；可用
+    --antigravity-root 指定根目錄。
+  - --source 打錯直接報錯；預設輸出到技能資料夾以外的本機資料區，
+    而且拒絕寫進技能資料夾（大小寫不同、符號連結、相對路徑都擋）。
+  - 審查後補強（同日）：壞掉或截斷的紀錄檔只計數不崩潰；非物件的 JSON 行略過；
+    沒時間戳的紀錄不繞過期間過濾（整檔都沒有才看 mtime）；--no-content 連標題、
+    路徑、專案名、齒輪指令摘錄都不出；Antigravity 看 -wal／-shm 的 mtime、
+    *.pb 讀不了就計數；排程任務按「立即執行」不算真人標記。
 """
 
 import argparse
@@ -20894,8 +21898,19 @@ import re
 import sqlite3
 import sys
 from collections import Counter
+from pathlib import Path
+
+try:  # Python 3.14 起標準庫內建；舊版讀不到 .zst 就略過並計數
+    from compression import zstd as _zstd
+except ImportError:  # pragma: no cover - 依直譯器版本
+    _zstd = None
+# 壞掉或截斷的 .zst 會拋 ZstdError（不是 OSError 的子類別），要一起攔
+_READ_ERRORS = (OSError, EOFError, ValueError) + (
+    (_zstd.ZstdError,) if _zstd is not None and hasattr(_zstd, "ZstdError") else ())
 
 HOME = os.path.expanduser("~")
+SKILL_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+KNOWN_SOURCES = ("claude-code", "codex", "antigravity")
 
 # ---------------------------------------------------------------- 去識別化
 
@@ -20911,10 +21926,16 @@ REDACT_RULES = [
 ]
 
 
+# 只換掉「家目錄本身」：後面接的若還是帳號名字元（家目錄是 /Users/alice 時的 /Users/alice2），那是別的目錄，不能變成 ~2。
+HOME_RE = re.compile(re.escape(HOME) + r"(?![A-Za-z0-9_.\-])")
+
+
 def redact(text):
     if not text:
         return ""
-    text = text.replace(HOME, "~")
+    if not isinstance(text, str):
+        text = str(text)
+    text = HOME_RE.sub("~", text)
     for pat, rep in REDACT_RULES:
         text = pat.sub(rep, text)
     return text
@@ -21005,6 +22026,7 @@ ARTIFACT_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 DELEGATE_TOOLS = {
     "Agent", "Task", "SendMessage",                                  # Claude Code
     "spawn_agent", "wait_agent", "list_agents", "followup_task",     # Codex
+    "invoke_subagent",                                               # Antigravity（2026-12 本機）
 }
 
 HUMAN, AUTOMATION, SUBAGENT = "human", "automation", "subagent"
@@ -21016,6 +22038,15 @@ AGY_TOOLS = {
     "find_by_name", "write_to_file", "call_mcp_tool", "list_dir",
     "manage_task", "search_web", "task_notification", "read_resource",
     "browser_subagent", "generate_image",
+    # 2026-12 本機實測新版工具名（step_type 15）
+    "read_file", "write_file", "edit_file", "multi_replace_file_content",
+    "invoke_subagent", "send_message", "read_url_content", "open_browser_url",
+}
+# 只有這幾種步驟裡出現的路徑才算「寫入」。讀檔步驟的路徑若也算進來，
+# 讀過 SKILL.md 就會被當成寫了可複用資產，變成假的 LV4 證據。
+AGY_WRITE_TOOLS = {
+    "write_to_file", "replace_file_content", "multi_replace_file_content",
+    "write_file", "edit_file",
 }
 
 EFFORT_NOTE = (
@@ -21091,10 +22122,11 @@ def cmd_action(cmd):
     return (cmd or "").split("<<")[0][:240]
 
 
-def scan_gears(sessions):
+def scan_gears(sessions, with_content=True):
     """掃五種自動化齒輪的痕跡。只回答「有沒有做過」，不回答「做得好不好」。
 
     掃的三個面都是已經蒐集好的資料，不額外讀任何檔案。
+    with_content=False（--no-content）時不留指令摘錄與路徑，只留工具名與「在哪看到」。
     """
     found = {g["key"]: {"seen_in": set(), "evidence": []} for g in AUTOMATION_GEARS}
 
@@ -21109,6 +22141,8 @@ def scan_gears(sessions):
                 if not (pat and text and pat.search(text)):
                     continue
                 slot["seen_in"].add(s.kind)
+                if field != "tool" and not with_content:
+                    break   # 指令與路徑是原文，--no-content 時不寫進證據
                 if len(slot["evidence"]) < 5:
                     item = "%s：`%s`" % (label, excerpt(text, 120))
                     if item not in slot["evidence"]:
@@ -21311,111 +22345,195 @@ def proto_unix_ts(blob):
     return found
 
 
-def iter_jsonl(path):
+def _open_text(path):
+    if path.endswith(".zst"):
+        if _zstd is None:
+            raise OSError("zstd unavailable")
+        return _zstd.open(path, "rt", encoding="utf-8", errors="ignore")
+    return open(path, "r", encoding="utf-8", errors="ignore")
+
+
+# 讀到一半壞掉（截斷、損毀的 .zst、權限）的檔案數，依來源分。讀到的前段仍會用。
+READ_SKIPPED = Counter()
+
+
+def iter_jsonl(path, source=None):
+    """逐行讀 JSON 物件。不是物件的行（[1,2]、null、數字）直接跳過。"""
     try:
-        with open(path, "r", encoding="utf-8", errors="ignore") as fh:
+        with _open_text(path) as fh:
             for line in fh:
                 line = line.strip()
                 if not line:
                     continue
                 try:
-                    yield json.loads(line)
+                    d = json.loads(line)
                 except Exception:
                     continue
-    except OSError:
+                if isinstance(d, dict):
+                    yield d
+    except _READ_ERRORS:
+        if source:
+            READ_SKIPPED[source] += 1
         return
+
+
+def file_mtime(path):
+    """檔案 mtime（本地時區 datetime）；讀不到回傳 None。"""
+    try:
+        return dt.datetime.fromtimestamp(os.path.getmtime(path)).astimezone()
+    except (OSError, OverflowError, ValueError):
+        return None
+
+
+def _str_or_none(v):
+    return v if isinstance(v, str) and v else None
 
 
 # ---------------------------------------------------------------- Claude Code
 
 # entrypoint 是最乾淨的分流依據：sdk-* 是程式驅動的，cli / *-desktop 是人在打字。
 CC_AUTOMATION_ENTRY = ("sdk", "headless", "print", "action")
+# Claude Desktop 的排程任務也是 entrypoint=claude-desktop，首則 user 文字以這個標籤開頭，
+# 而且整則對話沒有任何 origin.kind=human（2026-12 本機實測 30 則）。
+CC_SCHEDULED_PREFIX = "<scheduled-task"
 
 
-def classify_claude(entrypoint, sidechain, human_marked):
+def classify_claude(entrypoint, sidechain, human_marked, scheduled=False):
     if sidechain:
         return SUBAGENT
     ep = (entrypoint or "").lower()
     if human_marked:
         return HUMAN
+    if scheduled:
+        return AUTOMATION
     if any(k in ep for k in CC_AUTOMATION_ENTRY):
         return AUTOMATION
     return HUMAN
 
 
+def _claude_user_texts(content):
+    if isinstance(content, str):
+        return [content]
+    if isinstance(content, list):
+        return [b.get("text") or "" for b in content
+                if isinstance(b, dict) and b.get("type") == "text"]
+    return []
+
+
+def _claude_record(sess, d, ts, st):
+    """處理一筆 user／assistant 紀錄。st 是這則對話的旗標（sidechain、scheduled、hit）。"""
+    typ = d.get("type")
+    st["hit"] = True
+    sess.touch(ts)
+    sess.cwd = sess.cwd or _str_or_none(d.get("cwd"))
+    if d.get("isSidechain"):
+        st["sidechain"] = True
+    msg = d.get("message")
+    if not isinstance(msg, dict):
+        return
+    if typ == "assistant":
+        if isinstance(msg.get("model"), str) and msg["model"]:
+            sess.models[msg["model"]] += 1
+        mid = msg.get("id")
+        if mid and mid not in sess._usage_ids:
+            sess._usage_ids.add(mid)
+            add_usage(sess, msg.get("usage") or {})
+    # isMeta＝harness 代寫的 user turn（Skill prompt 本體、圖片說明、
+    # 排程喚醒、「Continue from where you left off.」）；isCompactSummary＝
+    # context 用盡後的續接摘要。兩者都以 user 身分寫入，但不是本人打的字。
+    if typ == "user" and (d.get("isMeta") or d.get("isCompactSummary")):
+        return
+    origin = d.get("origin") or {}
+    okind = origin.get("kind") if isinstance(origin, dict) else None
+    # origin.kind=task-notification 是排程器送進來的（2026-12 本機實測：排程任務的
+    # 第一則都是這個），當成自動化的正向證據。
+    if typ == "user" and okind == "task-notification":
+        st["scheduled"] = True
+    is_sched_msg = typ == "user" and any(
+        (x or "").lstrip().startswith(CC_SCHEDULED_PREFIX)
+        for x in _claude_user_texts(msg.get("content")))
+    if is_sched_msg:
+        st["scheduled"] = True
+    # 排程任務的提示詞是事先寫好的。按「立即執行」時這一則會帶 origin.kind=human，
+    # 但內容不是當下打的字，所以不算真人標記；之後真的有人回話才算。
+    marked = okind == "human" and not is_sched_msg
+    content = msg.get("content")
+    if isinstance(content, str):
+        if typ == "user":
+            cleaned = clean_user_text(content)
+            if cleaned:
+                sess.user_msgs.append((ts, cleaned))
+                sess.human_marked += 1 if marked else 0
+        return
+    if not isinstance(content, list):
+        return
+    # 一則 user 訊息常同時含真人輸入與系統附加的 <system-reminder>，
+    # 必須逐 block 過濾，不能整包接起來當成使用者說的話。
+    for blk in content:
+        if not isinstance(blk, dict):
+            continue
+        bt = blk.get("type")
+        if bt == "text" and typ == "user":
+            cleaned = clean_user_text(blk.get("text"))
+            if cleaned:
+                sess.user_msgs.append((ts, cleaned))
+                sess.human_marked += 1 if marked else 0
+        elif bt == "tool_use":
+            name = blk.get("name") or "unknown"
+            if not isinstance(name, str):
+                name = "unknown"
+            sess.tools[name] += 1
+            sess.tool_seq.append(name)
+            inp = blk.get("input") or {}
+            if not isinstance(inp, dict):
+                continue
+            if name == "Bash" and isinstance(inp.get("command"), str):
+                sess.bash_cmds.append(inp["command"])
+            fp = inp.get("file_path") or inp.get("path") or inp.get("notebook_path")
+            if name in ARTIFACT_TOOLS and isinstance(fp, str):
+                sess.note_write(fp)
+
+
 def load_claude_code(root, since, until):
     sessions = []
-    for path in glob.glob(os.path.join(root, "projects", "*", "*.jsonl")):
+    # 新版 Claude Code 把子代理逐字稿放在 <session>/subagents/agent-*.jsonl，
+    # 只掃第一層會讓子代理永遠是 0。
+    paths = ([(p, False) for p in glob.glob(os.path.join(root, "projects", "*", "*.jsonl"))]
+             + [(p, True) for p in glob.glob(
+                 os.path.join(root, "projects", "*", "*", "subagents", "*.jsonl"))])
+    for path, nested_sub in paths:
         sid = os.path.splitext(os.path.basename(path))[0]
         sess = Session(sid, "claude-code", path)
-        entrypoint, sidechain, hit = None, False, False
-        for d in iter_jsonl(path):
+        entrypoint = None
+        st = {"sidechain": nested_sub, "scheduled": False, "hit": False}
+        # 沒有時間戳的紀錄先暫放：檔案裡只要有任何一筆帶時間戳，它們就略過；
+        # 整檔都沒有時間戳，才改用檔案 mtime 判斷要不要算進這個期間。
+        pending, any_ts = [], False
+        for d in iter_jsonl(path, "claude-code"):
             typ = d.get("type")
-            if d.get("entrypoint") and not entrypoint:
+            if d.get("entrypoint") and not entrypoint and isinstance(d["entrypoint"], str):
                 entrypoint = d["entrypoint"]
             if typ not in ("user", "assistant"):
                 continue
             ts = parse_ts(d.get("timestamp"))
-            if ts and not (since <= ts <= until):
+            if ts is None:
+                if not any_ts:
+                    pending.append(d)
                 continue
-            hit = True
-            sess.touch(ts)
-            sess.cwd = sess.cwd or d.get("cwd")
-            if d.get("isSidechain"):
-                sidechain = True
-            msg = d.get("message")
-            if not isinstance(msg, dict):
+            if not any_ts:
+                any_ts, pending = True, []
+            if not (since <= ts <= until):
                 continue
-            if typ == "assistant":
-                if msg.get("model"):
-                    sess.models[msg["model"]] += 1
-                mid = msg.get("id")
-                if mid and mid not in sess._usage_ids:
-                    sess._usage_ids.add(mid)
-                    add_usage(sess, msg.get("usage") or {})
-            # isMeta＝harness 代寫的 user turn（Skill prompt 本體、圖片說明、
-            # 排程喚醒、「Continue from where you left off.」）；isCompactSummary＝
-            # context 用盡後的續接摘要。兩者都以 user 身分寫入，但不是本人打的字。
-            if typ == "user" and (d.get("isMeta") or d.get("isCompactSummary")):
-                continue
-            origin = d.get("origin") or {}
-            marked = isinstance(origin, dict) and origin.get("kind") == "human"
-            content = msg.get("content")
-            if isinstance(content, str):
-                if typ == "user":
-                    cleaned = clean_user_text(content)
-                    if cleaned:
-                        sess.user_msgs.append((ts, cleaned))
-                        sess.human_marked += 1 if marked else 0
-                continue
-            if not isinstance(content, list):
-                continue
-            # 一則 user 訊息常同時含真人輸入與系統附加的 <system-reminder>，
-            # 必須逐 block 過濾，不能整包接起來當成使用者說的話。
-            for blk in content:
-                if not isinstance(blk, dict):
-                    continue
-                bt = blk.get("type")
-                if bt == "text" and typ == "user":
-                    cleaned = clean_user_text(blk.get("text"))
-                    if cleaned:
-                        sess.user_msgs.append((ts, cleaned))
-                        sess.human_marked += 1 if marked else 0
-                elif bt == "tool_use":
-                    name = blk.get("name") or "unknown"
-                    sess.tools[name] += 1
-                    sess.tool_seq.append(name)
-                    inp = blk.get("input") or {}
-                    if not isinstance(inp, dict):
-                        continue
-                    if name == "Bash" and isinstance(inp.get("command"), str):
-                        sess.bash_cmds.append(inp["command"])
-                    fp = inp.get("file_path") or inp.get("path") or inp.get("notebook_path")
-                    if name in ARTIFACT_TOOLS and isinstance(fp, str):
-                        sess.note_write(fp)
-        if hit and (sess.user_msgs or sess.tools):
+            _claude_record(sess, d, ts, st)
+        if not any_ts and pending:
+            mt = file_mtime(path)
+            if mt is not None and since <= mt <= until:
+                for d in pending:
+                    _claude_record(sess, d, None, st)
+                sess.touch(mt)
+        if st["hit"] and (sess.user_msgs or sess.tools):
             sess.driver = entrypoint or "unknown"
-            sess.kind = classify_claude(entrypoint, sidechain, sess.human_marked)
+            sess.kind = classify_claude(entrypoint, st["sidechain"], sess.human_marked, st["scheduled"])
             sessions.append(sess)
     return sessions
 
@@ -21439,101 +22557,149 @@ def classify_codex(meta):
     src = meta.get("source")
     if isinstance(src, dict) and "subagent" in src:
         return SUBAGENT
-    if thread == "user":
-        return HUMAN
+    # 2026-12 本機實測：Codex App 的自動化寫 thread_source=automation；
+    # codex exec 新版也寫 thread_source=user（354 則），所以 exec 要先判，不能先信 user。
+    if thread == "automation":
+        return AUTOMATION
     orig = str(meta.get("originator") or "").lower()
-    if orig in CODEX_HUMAN_ORIGINATORS:
-        return HUMAN
     if "exec" in orig or "sdk" in orig or src == "exec":
         return AUTOMATION
+    if thread == "user":
+        return HUMAN
+    if orig in CODEX_HUMAN_ORIGINATORS:
+        return HUMAN
     return HUMAN
+
+
+CODEX_SKIPPED = {"compressed_unreadable": 0}
+
+
+def codex_paths(root):
+    """sessions/ 依日期分層；archived_sessions/ 新版是平放。兩邊都有壓縮後的 .jsonl.zst。"""
+    pats = [("sessions", "*", "*", "*"), ("archived_sessions", "*", "*", "*"), ("archived_sessions",)]
+    out = []
+    for parts in pats:
+        for ext in ("*.jsonl", "*.jsonl.zst"):
+            out += glob.glob(os.path.join(root, *parts, ext))
+    return sorted(set(out))
+
+
+def _codex_command(args):
+    """從 function_call 的 arguments 取出指令字串；不是字串（dict 等）就丟掉，list 接成一行。"""
+    if not isinstance(args, str):
+        return ""
+    try:
+        parsed = json.loads(args)
+    except Exception:
+        return args
+    if not isinstance(parsed, dict):
+        return args
+    cmd = parsed.get("cmd") or parsed.get("command") or ""
+    if isinstance(cmd, list):
+        cmd = " ".join(str(x) for x in cmd)
+    return cmd if isinstance(cmd, str) else ""
+
+
+def _codex_record(sess, typ, p, ts, st):
+    """處理一筆非 session_meta 的紀錄。"""
+    if typ == "turn_context":
+        sess.cwd = sess.cwd or _str_or_none(p.get("cwd"))
+        if isinstance(p.get("model"), str) and p["model"]:
+            sess.models[p["model"]] += 1
+        return
+    if typ == "event_msg":
+        if p.get("type") == "token_count":
+            info = p.get("info")
+            total = info.get("total_token_usage") if isinstance(info, dict) else None
+            if isinstance(total, dict) and total:
+                sess.tokens_in = (total.get("input_tokens") or 0) + (
+                    total.get("cache_write_input_tokens") or 0)
+                sess.tokens_out = (
+                    (total.get("output_tokens") or 0)
+                    + (total.get("reasoning_output_tokens") or 0)
+                )
+                sess.tokens_cache_read = total.get("cached_input_tokens") or 0
+                sess.tokens_available = True
+        return
+    if typ != "response_item":
+        return
+    st["hit"] = True
+    sess.touch(ts)
+    pt = p.get("type")
+    if pt == "message" and p.get("role") == "user":
+        content = p.get("content")
+        for c in content if isinstance(content, list) else []:
+            if not (isinstance(c, dict) and c.get("type") in ("input_text", "text")):
+                continue
+            raw = c.get("text") or ""
+            if not isinstance(raw, str) or CODEX_INJECT_PAT.match(raw.strip()):
+                continue
+            cleaned = clean_user_text(raw)
+            if cleaned:
+                sess.user_msgs.append((ts, cleaned))
+    elif pt in ("function_call", "custom_tool_call"):
+        name = p.get("name") or "unknown"
+        if not isinstance(name, str):
+            name = "unknown"
+        sess.tools[name] += 1
+        sess.tool_seq.append(name)
+        cmd = _codex_command(p.get("arguments") or p.get("input") or "")
+        if cmd:
+            sess.bash_cmds.append(cmd)
+            # Codex 寫檔走 apply_patch，檔名在 *** Add File: / *** Update File: 後面。
+            # cmd 是 JSON 解出來的字串，裡面的換行可能還是字面上的 \n，
+            # 用 \S+ 會把後面的 diff 內容一起吃進檔名，所以排除反斜線。
+            for m in re.finditer(r"\*\*\* (?:Add|Update) File:\s*([^\s\\]+)", cmd):
+                sess.note_write(m.group(1))
+            for m in re.finditer(
+                    r"(?:>|>>|tee)\s+(\S+\.(?:md|py|ts|tsx|js|json|ya?ml|sh|html|css))", cmd):
+                sess.note_write(m.group(1))
+    elif pt == "image_generation_call":
+        sess.tools["image_generation"] += 1
+        sess.tool_seq.append("image_generation")
 
 
 def load_codex(root, since, until):
     sessions = []
-    paths = (glob.glob(os.path.join(root, "sessions", "*", "*", "*", "*.jsonl"))
-             + glob.glob(os.path.join(root, "archived_sessions", "*", "*", "*", "*.jsonl")))
+    paths = codex_paths(root)
     for path in paths:
-        sid = os.path.splitext(os.path.basename(path))[0]
+        if path.endswith(".zst") and _zstd is None:
+            CODEX_SKIPPED["compressed_unreadable"] += 1
+            continue
+        mt = file_mtime(path)
+        if mt is None or mt < since:  # 期間開始前就沒再動過的檔，不用打開
+            continue
+        base = os.path.basename(path)
+        sid = base[:-len(".jsonl.zst")] if base.endswith(".jsonl.zst") else os.path.splitext(base)[0]
         sess = Session(sid, "codex", path)
-        meta, hit = {}, False
-        for d in iter_jsonl(path):
+        meta, st = {}, {"hit": False}
+        pending, any_ts = [], False   # 沒時間戳的紀錄，規則同 Claude Code
+        for d in iter_jsonl(path, "codex"):
             typ = d.get("type")
-            p = d.get("payload") or {}
+            p = d.get("payload")
+            if not isinstance(p, dict):
+                p = {}
             if typ == "session_meta":
                 meta = p
-                sess.cwd = sess.cwd or p.get("cwd")
-                if p.get("model"):
+                sess.cwd = sess.cwd or _str_or_none(p.get("cwd"))
+                if isinstance(p.get("model"), str) and p["model"]:
                     sess.models[p["model"]] += 1
                 continue
             ts = parse_ts(d.get("timestamp"))
-            if ts and not (since <= ts <= until):
+            if ts is None:
+                if not any_ts:
+                    pending.append((typ, p))
                 continue
-            if typ == "turn_context":
-                sess.cwd = sess.cwd or p.get("cwd")
-                if p.get("model"):
-                    sess.models[p["model"]] += 1
+            if not any_ts:
+                any_ts, pending = True, []
+            if not (since <= ts <= until):
                 continue
-            if typ == "event_msg":
-                pt = (p.get("type") or "")
-                if pt == "token_count":
-                    info = p.get("info") or {}
-                    total = info.get("total_token_usage") or {}
-                    if total:
-                        sess.tokens_in = (total.get("input_tokens") or 0) + (
-                            total.get("cache_write_input_tokens") or 0)
-                        sess.tokens_out = (
-                            (total.get("output_tokens") or 0)
-                            + (total.get("reasoning_output_tokens") or 0)
-                        )
-                        sess.tokens_cache_read = total.get("cached_input_tokens") or 0
-                        sess.tokens_available = True
-                continue
-            if typ == "token_usage_record":
-                continue
-            if typ != "response_item":
-                continue
-            hit = True
-            sess.touch(ts)
-            pt = p.get("type")
-            if pt == "message" and p.get("role") == "user":
-                for c in p.get("content") or []:
-                    if not (isinstance(c, dict) and c.get("type") in ("input_text", "text")):
-                        continue
-                    raw = c.get("text") or ""
-                    if CODEX_INJECT_PAT.match(raw.strip()):
-                        continue
-                    cleaned = clean_user_text(raw)
-                    if cleaned:
-                        sess.user_msgs.append((ts, cleaned))
-            elif pt in ("function_call", "custom_tool_call"):
-                name = p.get("name") or "unknown"
-                sess.tools[name] += 1
-                sess.tool_seq.append(name)
-                args = p.get("arguments") or p.get("input") or ""
-                cmd = ""
-                if isinstance(args, str):
-                    try:
-                        parsed = json.loads(args)
-                        cmd = parsed.get("cmd") or parsed.get("command") or ""
-                        if isinstance(cmd, list):
-                            cmd = " ".join(str(x) for x in cmd)
-                    except Exception:
-                        cmd = args
-                if cmd:
-                    sess.bash_cmds.append(cmd)
-                    # Codex 寫檔走 apply_patch，檔名在 *** Add File: / *** Update File: 後面。
-                    # cmd 是 JSON 解出來的字串，裡面的換行可能還是字面上的 \n，
-                    # 用 \S+ 會把後面的 diff 內容一起吃進檔名，所以排除反斜線。
-                    for m in re.finditer(r"\*\*\* (?:Add|Update) File:\s*([^\s\\]+)", cmd):
-                        sess.note_write(m.group(1))
-                    for m in re.finditer(
-                            r"(?:>|>>|tee)\s+(\S+\.(?:md|py|ts|tsx|js|json|ya?ml|sh|html|css))", cmd):
-                        sess.note_write(m.group(1))
-            elif pt == "image_generation_call":
-                sess.tools["image_generation"] += 1
-                sess.tool_seq.append("image_generation")
-        if hit and (sess.user_msgs or sess.tools):
+            _codex_record(sess, typ, p, ts, st)
+        if not any_ts and pending and mt <= until:
+            for typ, p in pending:
+                _codex_record(sess, typ, p, None, st)
+            sess.touch(mt)
+        if st["hit"] and (sess.user_msgs or sess.tools):
             sess.kind = classify_codex(meta)
             sess.driver = str(meta.get("originator") or "unknown")
             sessions.append(sess)
@@ -21593,10 +22759,23 @@ def classify_agy(parent_rows):
     return HUMAN
 
 
+def agy_mtime(path):
+    """WAL 模式下進行中的對話先寫進 -wal，.db 本身的 mtime 會停在舊時間，三個取最新。"""
+    best = None
+    for p in (path, path + "-wal", path + "-shm"):
+        mt = file_mtime(p)
+        if mt is not None and (best is None or mt > best):
+            best = mt
+    return best
+
+
 def load_one_agy_db(path, driver, since, until, title=""):
+    # 路徑要轉成 file: URI 並跳脫；直接拼字串時，路徑裡的 ? 或 # 會把 mode=ro 擠掉，
+    # sqlite 改用讀寫模式開檔，甚至在旁邊建出空檔。
     try:
-        con = sqlite3.connect("file:%s?mode=ro" % path, uri=True, timeout=1)
-    except sqlite3.Error:
+        uri = Path(os.path.abspath(path)).as_uri() + "?mode=ro"
+        con = sqlite3.connect(uri, uri=True, timeout=1)
+    except (sqlite3.Error, ValueError):
         return None
     try:
         sid = os.path.splitext(os.path.basename(path))[0]
@@ -21617,6 +22796,7 @@ def load_one_agy_db(path, driver, since, until, title=""):
         except sqlite3.Error:
             con.close()
             return None
+        stamped = []
         for idx, stype, meta, payload in rows:
             unix = proto_unix_ts(meta)
             ts = None
@@ -21625,20 +22805,34 @@ def load_one_agy_db(path, driver, since, until, title=""):
                     ts = dt.datetime.fromtimestamp(unix[0]).astimezone()
                 except (OSError, OverflowError, ValueError):
                     ts = None
-            if ts and not (since <= ts <= until):
-                continue
-            if ts:
+            stamped.append((ts, stype, payload))
+        # 有任何步驟帶時間戳時，沒時間戳的步驟無法確認落在期間內，略過；
+        # 整個對話庫都沒有時間戳，才在後面改用檔案 mtime 判斷。
+        any_ts = any(ts is not None for ts, _, _ in stamped)
+        if not any_ts:
+            mt = agy_mtime(path)
+            if mt is None or not (since <= mt <= until):
+                con.close()
+                return None
+        for ts, stype, payload in stamped:
+            if any_ts:
+                if ts is None or not (since <= ts <= until):
+                    continue
                 hit = True
                 sess.touch(ts)
             if stype == AGY_USER_STEP:
                 raw = agy_user_text(payload)
                 cleaned = clean_user_text(raw) if raw else ""
-                sess.user_msgs.append((ts, cleaned))
-                sess.human_marked += 1
+                if cleaned:  # 濾掉系統注入後是空的，就不算一則本人發言
+                    sess.user_msgs.append((ts, cleaned))
+                    sess.human_marked += 1
             elif stype in AGY_TOOL_STEPS:
-                for name in agy_tools_in(payload):
+                found = agy_tools_in(payload)
+                writes = any(n in AGY_WRITE_TOOLS for n in found)
+                for name in sorted(found):
                     if name.startswith("__path__:"):
-                        sess.note_write(name.split(":", 1)[1])
+                        if writes:
+                            sess.note_write(name.split(":", 1)[1])
                     else:
                         sess.tools[name] += 1
                         sess.tool_seq.append(name)
@@ -21664,12 +22858,10 @@ def load_one_agy_db(path, driver, since, until, title=""):
         except sqlite3.Error:
             pass
         con.close()
-        if not hit:
-            # 步驟沒有可用時間戳時，退回檔案 mtime。
-            mtime = dt.datetime.fromtimestamp(os.path.getmtime(path)).astimezone()
-            if not (since <= mtime <= until):
-                return None
-            sess.touch(mtime)
+        if not any_ts:
+            sess.touch(agy_mtime(path))   # 前面已確認 mtime 落在期間內
+        elif not hit:
+            return None
         if sess.user_msgs or sess.tools:
             return sess
         return None
@@ -21681,27 +22873,38 @@ def load_one_agy_db(path, driver, since, until, title=""):
         return None
 
 
-def load_antigravity(since, until):
-    """有裝 Antigravity 才掃；目錄不存在就回空清單。"""
+# 讀不到的 Antigravity 檔案。antigravity-cli/conversations/ 另有 *.pb：2026-12 本機看過
+# 5 個，位元組熵約 8.0（像加密或壓縮），不是可直接解的 protobuf，所以不讀，只計數。
+AGY_SKIPPED = {"pb_unreadable": 0, "pb_without_db": 0}
+
+
+def load_antigravity(since, until, root=None):
+    """有裝 Antigravity 才掃；目錄不存在就回空清單。root 預設 ~/.gemini。"""
     sessions = []
+    AGY_SKIPPED.update(pb_unreadable=0, pb_without_db=0)
+    root = root or os.path.join(HOME, ".gemini")
     roots = [
-        (os.path.join(HOME, ".gemini", "antigravity", "conversations"),
-         os.path.join(HOME, ".gemini", "antigravity", "annotations"),
+        (os.path.join(root, "antigravity", "conversations"),
+         os.path.join(root, "antigravity", "annotations"),
          "antigravity"),
-        (os.path.join(HOME, ".gemini", "antigravity-cli", "conversations"),
-         os.path.join(HOME, ".gemini", "antigravity-cli", "annotations"),
+        (os.path.join(root, "antigravity-cli", "conversations"),
+         os.path.join(root, "antigravity-cli", "annotations"),
          "antigravity-cli"),
     ]
     for conv_dir, ann_dir, driver in roots:
         if not os.path.isdir(conv_dir):
             continue
+        for pb in glob.glob(os.path.join(conv_dir, "*.pb")):
+            mt = file_mtime(pb)
+            if mt is None or mt < since:
+                continue
+            AGY_SKIPPED["pb_unreadable"] += 1
+            if not os.path.exists(pb[:-3] + ".db"):
+                AGY_SKIPPED["pb_without_db"] += 1
         for path in glob.glob(os.path.join(conv_dir, "*.db")):
             # 檔案在期間開始前就沒再動過，跳過。結束日之後還在改的，仍要打開看步驟時間。
-            try:
-                mtime = os.path.getmtime(path)
-            except OSError:
-                continue
-            if mtime < since.timestamp():
+            mt = agy_mtime(path)
+            if mt is None or mt < since:
                 continue
             sid = os.path.splitext(os.path.basename(path))[0]
             title = agy_title(os.path.join(ann_dir, sid + ".pbtxt"))
@@ -21735,7 +22938,8 @@ def agg(sessions):
     return tools, bash, files, durable, days
 
 
-def build_summary(sessions, since, until, sources):
+def build_summary(sessions, since, until, sources, with_content=True):
+    """with_content=False（--no-content）時，專案路徑、寫入路徑、齒輪指令摘錄都只留計數。"""
     human = [s for s in sessions if s.kind == HUMAN]
     auto = [s for s in sessions if s.kind == AUTOMATION]
     sub = [s for s in sessions if s.kind == SUBAGENT]
@@ -21767,6 +22971,7 @@ def build_summary(sessions, since, until, sources):
         "generated_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
         "period": {"since": since.date().isoformat(), "until": until.date().isoformat()},
         "sources": sources,
+        "content_included": bool(with_content),
         "disclaimer": (
             "以下全部是可核對的發生次數，不是能力分數。提示詞長度、對話輪數、工具數量"
             "僅描述樣本，依 references/evidence-rules.md 不得作為能力高低的依據。"
@@ -21796,7 +23001,8 @@ def build_summary(sessions, since, until, sources):
             "active_days": len(h_days),
             "user_messages": h_msg_n,
             "platform_marked_human": sum(s.human_marked for s in human),
-            "projects": sorted({redact(s.cwd) for s in human if s.cwd})[:40],
+            "projects": sorted({redact(s.cwd) for s in human if s.cwd})[:40] if with_content else [],
+            "projects_count": len({s.cwd for s in human if s.cwd}),
             "models": dict(Counter(m for s in human for m in s.models.elements()).most_common(10)),
             "tool_calls": total_calls,
             "unique_tools": len(h_tools),
@@ -21818,7 +23024,7 @@ def build_summary(sessions, since, until, sources):
         "artifacts": {
             "files_written": len(h_files),
             "durable_write_count": len(h_durable),
-            "durable_writes": sorted(redact(p) for p in h_durable)[:60],
+            "durable_writes": sorted(redact(p) for p in h_durable)[:60] if with_content else [],
         },
         "automation_evidence": {
             "_note": (
@@ -21831,10 +23037,11 @@ def build_summary(sessions, since, until, sources):
             "distinct_entrypoints": sorted({s.driver for s in auto})[:10],
             "top_tools": dict(a_tools.most_common(10)),
             "files_written": len(a_files),
-            "durable_writes": sorted(redact(p) for p in a_durable)[:20],
+            "durable_write_count": len(a_durable),
+            "durable_writes": sorted(redact(p) for p in a_durable)[:20] if with_content else [],
             "subagent_sessions": len(sub),
         },
-        "automation_gears": scan_gears(sessions),
+        "automation_gears": scan_gears(sessions, with_content),
         "sample_description_only": {
             "_note": "只描述樣本長相，不評分。短提問不是弱點，長提問也不是能力。",
             "user_msg_len_p50": pct(0.5),
@@ -21847,7 +23054,9 @@ def build_summary(sessions, since, until, sources):
             "messages_per_session": round(h_msg_n / len(human), 1) if human else 0,
             "tokens_input": tok_in,
             "tokens_output": tok_out,
+            # 上游相容鍵：名字叫 total，實際只算模型輸出（output＋reasoning），等於 tokens_output。
             "tokens_total": tok_out,
+            "tokens_total_means": "只算模型輸出（output＋reasoning），不含輸入與 cache；與 tokens_output 相同",
             "tokens_cache_read": tok_cache,
             "tokens_from_sources": tok_sources,
             "tokens_unavailable_sources": missing_tok,
@@ -21877,7 +23086,10 @@ def score_case(s):
 
 def render_one_case(idx, s, with_content):
     out = []
-    label = (s.title or "").strip() or os.path.basename(redact(s.cwd or "")) or "未標示專案"
+    if with_content:
+        label = redact((s.title or "").strip()) or os.path.basename(redact(s.cwd or "")) or "未標示專案"
+    else:  # 標題與專案名都是原文，--no-content 時不出
+        label = "%s 對話" % s.source
     out.append("## 案例 %d：%s" % (idx, label))
     out.append("")
     out.append("- 類型：`%s`（驅動來源 `%s`）　來源：`%s`　對話 ID：`%s`"
@@ -21889,12 +23101,16 @@ def render_one_case(idx, s, with_content):
                % (s.turns, sum(s.tools.values()), len(s.tools)))
     if s.tools:
         out.append("- 主要工具：" + "、".join("%s×%d" % (k, v) for k, v in s.tools.most_common(8)))
-    if s.files_written:
+    if s.files_written and with_content:
         out.append("- 寫入檔案 %d 個：%s" % (
             len(s.files_written),
             "、".join("`%s`" % redact(p) for p in sorted(s.files_written)[:6])))
-    if s.durable_writes:
+    elif s.files_written:
+        out.append("- 寫入檔案 %d 個（--no-content，不列路徑）" % len(s.files_written))
+    if s.durable_writes and with_content:
         out.append("- 其中落在可複用位置：" + "、".join("`%s`" % redact(p) for p in sorted(s.durable_writes)[:6]))
+    elif s.durable_writes:
+        out.append("- 其中落在可複用位置 %d 個" % len(s.durable_writes))
     texts = [t for _, t in s.user_msgs]
     # 修正＝第一次交辦「之後」才發生的事。第一則本身不算修正，
     # 否則「這個連結放錯了，你檢查一下」會同時被當成交辦與修正。
@@ -21988,7 +23204,7 @@ def render_metrics(s):
           "| 其中有實際動手（有工具呼叫） | %d |" % h["sessions_with_tools"],
           "| 有紀錄的天數 | %d |" % h["active_days"],
           "| 平台明確標成「人打的」 | %d |" % h["platform_marked_human"],
-          "| 涵蓋專案 | %d |" % len(h["projects"]), ""]
+          "| 涵蓋專案 | %d |" % h.get("projects_count", len(h["projects"])), ""]
     L += ["模型：" + ("、".join("%s×%d" % (k, v) for k, v in h["models"].items()) or "紀錄未標示"), ""]
 
     ef = s.get("effort") or {}
@@ -22039,6 +23255,8 @@ def render_metrics(s):
           "（SKILL.md、scripts/、workflows/、設定檔）。" % (a["files_written"], a["durable_write_count"]), ""]
     for p in a["durable_writes"][:25]:
         L.append("- `%s`" % p)
+    if not s.get("content_included", True):
+        L.append("_本次用 --no-content，不列路徑、專案名與指令摘錄，只留計數。_")
     L.append("")
 
     au = s["automation_evidence"]
@@ -22081,58 +23299,155 @@ def render_metrics(s):
 # ---------------------------------------------------------------- main
 
 
+def _norm(p):
+    import unicodedata
+    return unicodedata.normalize("NFC", os.path.normcase(p)).casefold()
+
+
+def inside(path, parent):
+    """path 是否落在 parent 底下。
+
+    macOS 的 APFS 與雲端硬碟預設不分大小寫，`…/SKILLS/AI-LEVEL-CHECK/x` 和技能資料夾是
+    同一個地方，字串比對會被繞過；所以除了正規化後比字串，也逐層往上找已存在的祖先，
+    用 samefile 比對（符號連結、大小寫、相對路徑都會被解開）。
+    """
+    path = os.path.realpath(os.path.abspath(path))
+    parent = os.path.realpath(os.path.abspath(parent))
+    try:
+        if _norm(os.path.commonpath([path, parent])) == _norm(parent):
+            return True
+        if os.path.commonpath([_norm(path), _norm(parent)]) == _norm(parent):
+            return True
+    except ValueError:  # 不同磁碟（Windows）
+        pass
+    cur = path
+    while True:
+        if os.path.exists(cur):
+            try:
+                if os.path.samefile(cur, parent):
+                    return True
+            except OSError:
+                pass
+        nxt = os.path.dirname(cur)
+        if nxt == cur:
+            return False
+        cur = nxt
+
+
+def default_out_dir(since, until):
+    """預設放本機可重生資料區（$AGENT_DATA_HOME，未設時 ~/.local/share/agent-tools）。
+
+    上游預設寫進目前目錄的 evidence/，靠 .gitignore 擋；本機技能資料夾在雲端同步區、
+    也不是 git repo，照上游預設會把對話原句同步上雲。
+    """
+    base = os.environ.get("AGENT_DATA_HOME") or os.path.join(HOME, ".local", "share", "agent-tools")
+    return os.path.join(base, "ai-level-check", "evidence",
+                        "%s_%s" % (since.date(), until.date()))
+
+
 def main():
     ap = argparse.ArgumentParser(description="掃描本機 AI 對話紀錄，產出證據包")
     ap.add_argument("--days", type=int, help="往前抓幾天（與 --since 擇一），預設 14")
     ap.add_argument("--since", help="起始日 YYYY-MM-DD")
     ap.add_argument("--until", help="結束日 YYYY-MM-DD，預設今天")
-    ap.add_argument("--out", help="輸出目錄，預設 evidence/<起日>_<迄日>")
+    ap.add_argument("--out", help="輸出目錄，預設 $AGENT_DATA_HOME/ai-level-check/evidence/<起日>_<迄日>"
+                                  "（未設 AGENT_DATA_HOME 時是 ~/.local/share/agent-tools/…）；不可指到技能資料夾")
     ap.add_argument("--source", default="all",
                     help="claude-code,codex,antigravity 或 all（有裝才掃，沒裝就略過）")
-    ap.add_argument("--cases", type=int, default=8, help="本人案例抽樣數，預設 8")
+    ap.add_argument("--cases", type=int, default=8, help="本人案例抽樣數，預設 8（0 表示不抽）")
     ap.add_argument("--no-content", action="store_true", help="不輸出任何原文，只出計數")
     ap.add_argument("--claude-root", default=os.path.join(HOME, ".claude"))
     ap.add_argument("--codex-root", default=os.path.join(HOME, ".codex"))
+    ap.add_argument("--antigravity-root", default=os.path.join(HOME, ".gemini"),
+                    help="Antigravity 的上層目錄（底下有 antigravity/ 與 antigravity-cli/），預設 ~/.gemini")
     args = ap.parse_args()
+
+    if args.days is not None and args.days < 1:
+        ap.error("--days 至少要 1，收到：%d" % args.days)
+    if args.cases < 0:
+        ap.error("--cases 不能是負數，收到：%d" % args.cases)
+
+    def parse_day(raw, flag):
+        try:
+            return dt.date.fromisoformat(raw)
+        except ValueError:
+            ap.error("%s 要是 YYYY-MM-DD，收到：%s" % (flag, raw))
 
     tz = dt.datetime.now().astimezone().tzinfo
     until = dt.datetime.combine(
-        dt.date.fromisoformat(args.until) if args.until else dt.date.today(),
+        parse_day(args.until, "--until") if args.until else dt.date.today(),
         dt.time.max, tzinfo=tz)
     if args.since:
-        since = dt.datetime.combine(dt.date.fromisoformat(args.since), dt.time.min, tzinfo=tz)
+        since = dt.datetime.combine(parse_day(args.since, "--since"), dt.time.min, tzinfo=tz)
     else:
-        days = args.days or 14
+        days = 14 if args.days is None else args.days
         since = dt.datetime.combine(until.date() - dt.timedelta(days=days - 1), dt.time.min, tzinfo=tz)
+    if until < since:
+        ap.error("--until（%s）早於 --since（%s）" % (until.date(), since.date()))
 
-    wanted = ({x.strip() for x in args.source.split(",")}
-              if args.source != "all" else {"claude-code", "codex", "antigravity"})
+    wanted = ({x.strip() for x in args.source.split(",") if x.strip()}
+              if args.source != "all" else set(KNOWN_SOURCES))
+    unknown = sorted(wanted - set(KNOWN_SOURCES))
+    if unknown or not wanted:
+        # 打錯字不能默默掃到 0 則，那會被寫成「無法定級」。
+        ap.error("--source 只接受 %s 或 all，收到：%s"
+                 % ("、".join(KNOWN_SOURCES), "、".join(unknown) or "(空白)"))
+
+    out = os.path.abspath(os.path.expanduser(args.out or default_out_dir(since, until)))
+    if inside(out, SKILL_DIR):
+        # 技能資料夾在雲端同步區，證據包含對話原句，不能落在這裡。
+        ap.error("證據包不能寫進技能資料夾（%s）。改用 --out 指到本機私人位置，"
+                 "或不帶 --out 用預設位置。" % redact(SKILL_DIR))
+
     sessions, used = [], []
     if "claude-code" in wanted and os.path.isdir(args.claude_root):
         got = load_claude_code(args.claude_root, since, until)
         sessions += got
-        used.append({"name": "claude-code", "root": redact(args.claude_root), "sessions": len(got)})
+        entry = {"name": "claude-code", "root": redact(args.claude_root), "sessions": len(got)}
+        if READ_SKIPPED["claude-code"]:
+            entry["unreadable_or_truncated"] = READ_SKIPPED["claude-code"]
+        used.append(entry)
     if "codex" in wanted and os.path.isdir(args.codex_root):
         got = load_codex(args.codex_root, since, until)
         sessions += got
-        used.append({"name": "codex", "root": redact(args.codex_root), "sessions": len(got)})
+        entry = {"name": "codex", "root": redact(args.codex_root), "sessions": len(got)}
+        if CODEX_SKIPPED["compressed_unreadable"]:
+            entry["skipped_compressed"] = CODEX_SKIPPED["compressed_unreadable"]
+            print("  注意：%d 個 Codex 壓縮紀錄（.jsonl.zst）讀不到，需要 Python 3.14 以上；"
+                  "報告開頭要寫明這個缺口。" % CODEX_SKIPPED["compressed_unreadable"], file=sys.stderr)
+        if READ_SKIPPED["codex"]:
+            entry["unreadable_or_truncated"] = READ_SKIPPED["codex"]
+        used.append(entry)
     if "antigravity" in wanted:
-        got = load_antigravity(since, until)
-        if got or os.path.isdir(os.path.join(HOME, ".gemini", "antigravity")):
+        agy_root = args.antigravity_root
+        got = load_antigravity(since, until, agy_root)
+        if got or os.path.isdir(os.path.join(agy_root, "antigravity")) \
+                or os.path.isdir(os.path.join(agy_root, "antigravity-cli")):
             sessions += got
-            used.append({
+            entry = {
                 "name": "antigravity",
-                "root": redact(os.path.join(HOME, ".gemini", "antigravity")),
+                "root": redact(os.path.join(agy_root, "antigravity")),
                 "sessions": len(got),
-            })
+            }
+            if AGY_SKIPPED["pb_unreadable"]:
+                entry["skipped_pb"] = AGY_SKIPPED["pb_unreadable"]
+                entry["skipped_pb_without_db"] = AGY_SKIPPED["pb_without_db"]
+            used.append(entry)
+    broken = sum(e.get("unreadable_or_truncated", 0) for e in used)
+    if broken:
+        print("  注意：%d 個紀錄檔讀到一半壞掉或截斷，只用到讀得到的前段；報告開頭要寫明。" % broken,
+              file=sys.stderr)
+    if AGY_SKIPPED["pb_unreadable"]:
+        print("  注意：%d 個 Antigravity *.pb 檔讀不了（格式不明，其中 %d 個沒有同名 .db）；"
+              "報告開頭要寫明這個缺口。" % (AGY_SKIPPED["pb_unreadable"], AGY_SKIPPED["pb_without_db"]),
+              file=sys.stderr)
     if not used:
         print("找不到可讀的紀錄目錄，檢查 --claude-root / --codex-root，"
               "或見 references/log-sources.md。", file=sys.stderr)
 
-    out = args.out or os.path.join("evidence", "%s_%s" % (since.date(), until.date()))
     os.makedirs(out, exist_ok=True)
 
-    summary = build_summary(sessions, since, until, used)
+    summary = build_summary(sessions, since, until, used, not args.no_content)
     with open(os.path.join(out, "summary.json"), "w", encoding="utf-8") as fh:
         json.dump(summary, fh, ensure_ascii=False, indent=2)
     with open(os.path.join(out, "metrics.md"), "w", encoding="utf-8") as fh:

@@ -558,6 +558,8 @@ def _load_ai_level_collect(path: Path = AI_LEVEL_COLLECT):
     """Import ai-level-check's collect.py so AntiGravity uses its tested sqlite/protobuf reader."""
     if not path.is_file():
         return None
+    # exec_module writes scripts/__pycache__/ into the sibling skill folder (cloud-synced) unless bytecode is off.
+    sys.dont_write_bytecode = True
     spec = importlib.util.spec_from_file_location("ai_level_check_collect", path)
     mod = importlib.util.module_from_spec(spec)
     try:
