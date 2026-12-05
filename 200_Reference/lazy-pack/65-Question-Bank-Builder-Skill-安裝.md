@@ -153,8 +153,8 @@ name: question-bank-builder
 description: "觸發：建題庫、整理考古題、分析出題規律、做題型卡、量考卷卷面、原題指紋；國小到高中，會考學測段考各科。"
 metadata:
   short-description: "各科蒐集歷屆考題（會考、學測、段考）、整理成固定格式題庫、分析出題規律與卷型基準、量測考卷卷面、做原題指紋與題型卡，交給出卷、批改與讀書規劃技能"
-  version: "0.11.0"
-  last-updated: "2026-12-05"
+  version: "0.12.0"
+  last-updated: "2026-12-06"
 ---
 
 # 題庫建置（question-bank-builder）
@@ -173,6 +173,7 @@ metadata:
 - 「把學測近五年數學A整理成題庫」「學測自然的多選題答對率」→ `scripts/ceec_import.py`；「這個段考題庫的卷型基準給出卷用」「下一批該做哪些題型卡」→ `scripts/official_baseline.py`。
 - 「這疊補習班模擬卷（或學校段考卷）平均多長、幾個題組、圖表多不多、讀得完嗎」「我出的卷子和真卷比起來太薄嗎」→ `scripts/corpus.py`。
 - 「這份卷子有沒有抄到歷屆題」「題庫要做指紋給出卷檢查用」→ `scripts/fingerprint.py`。
+- 「內附課綱和國教院原檔對得起來嗎」「下載了新版領綱，要更新代碼表」→ `scripts/curriculum_import.py`；「把 Agent 標好的代碼、題型卡整批併進標記檔」「哪些題信心偏低要抽查」→ `scripts/labels.py`；「題型卡的試產題交給另一個 Agent 盲解並比對」→ `scripts/card_samples.py`（下面〈課綱原檔核對、整批標記與試產題盲解〉）。
 - 出題、出卷、做觀念頁前要先定範圍（「八上自然 1-1～2-3」「社會七上」「數學 B3、B4」「只考 Ba-IV」「這幾張題型卡」），或要檢查題目有沒有超出範圍 → `scripts/scope.py`（下面〈出題範圍〉）。
 
 ## 什麼時候不用
@@ -230,10 +231,10 @@ metadata:
 2. **列來源清單**：照 `references/sources.md` 的順序找；列出每份檔案的名稱、網址、大小、年份。科目差異看 `references/subjects.md`。
 3. **取得資料**：下載前問一次（檔名、來源、大小、著作權）；無人值守的執行不下載，停在〈待下載〉清單。每份資料記進 `sources.md`。
 4. **建題庫骨架**（新題庫）：`python3 scripts/bank.py new <題庫> --subject <科目> --exam <考試> [--stage 國中|高中] [--strands 生物,理化,地科,跨科]`；國文、英語、數學、社會、自然接著跑 `python3 scripts/bank.py curriculum --subject <科目> [--stage 高中] --out <題庫>/data/curriculum.json`，用技能內附的官方課綱建代碼對照（高中只有學習內容），再依教科書版本補冊別章節。
-5. **逐題整理**：照 `references/bank-schema.md` 填每一題；答案逐年和官方參考答案核對；課綱代碼用官方領綱核對；題組從題本文字判斷後寫進 `groups_*.json`；有官方通過率才填 `pass_rate`；分科的科目填 `strand`。
+5. **逐題整理**：照 `references/bank-schema.md` 填每一題；答案逐年和官方參考答案核對；課綱代碼用官方領綱核對（沒有官方代碼的年份，例如會考 102～110 年與學測，交給 Agent 標記後用 `labels.py merge` 併進 `_labels`）；題組從題本文字判斷後寫進 `groups_*.json`；有官方通過率才填 `pass_rate`；分科的科目填 `strand`。
 6. **檢查**：`python3 scripts/bank.py check <題庫>` 要 `errors=0`；每一條 WARN 都看過。
 7. **統計與分析**：`python3 scripts/bank.py stats <題庫> --last 5 --md … --json …`，照 `references/analysis-report.md` 寫 `命題分析報告.md`；數字只從 stats 來。有等級門檻（`data/grade_cutoffs.json`，會考用 `cap_import.py cutoffs` 產生）時再跑 `bank.py grades <題庫> --last 5 --md <題庫>/分析/grades-….md`，把輸出放進報告第七節（各等級要對幾題、通過率線、題型卡分層、給讀書與出卷的建議）。
-8. **題型卡**：先訂分類（每類寫可操作的判準）並把每一題歸類，再照 `references/card-schema.md` 寫 `題型卡/cards.json`；每張卡試產 1 題交給另一個 Agent 獨立作答，答案要和 `answer_rule` 一致；`python3 scripts/bank.py cards <題庫>` 要 `errors=0`；做完回填題目的 `skeleton`。
+8. **題型卡**：先訂分類（每類寫可操作的判準）並把每一題歸類，再照 `references/card-schema.md` 寫 `題型卡/cards.json`；每張卡試產 1 題，用 `card_samples.py export` 匯出不含答案的題目交給另一個 Agent 獨立作答，`compare --mark` 比對，答案要和 `answer_rule` 一致；`python3 scripts/bank.py cards <題庫>` 要 `errors=0`；做完回填題目的 `skeleton`。
 9. **交接與回報**：寫〈交接〉段落；列出缺漏（哪幾年缺答案、規準、通過率）與仍需人看的題目。
 
 只要分析時做 1、6、7、9；只補新一年做 1～7。會考五科用 `scripts/cap_import.py`、學測七科用 `scripts/ceec_import.py` 做第 2～5 步（見〈會考官方檔案匯入〉〈學測官方檔案匯入〉）；第 7 步之後跑 `scripts/official_baseline.py build` 產生 `分析/baseline.json` 交給出卷技能；題庫有題目文字時再跑 `scripts/fingerprint.py build <題庫> --passages`，讓出卷技能做撞題檢查（只有題目圖的題目做不了指紋，`build` 會列出來）。
@@ -262,6 +263,22 @@ metadata:
 | `show <範圍> [--why]`、`check <範圍> (--codes \| --file <題目檔>)` | 摘要；範圍外的代碼（有就結束碼 1） |
 | `toc new／suggest／check` | 使用者課本的教材目錄檔（放專案）：範本、單元名稱對課綱的候選代碼、檢查 |
 | `defaults --subject [--derive <題庫>]` | 內附預設表（`assets/scope-defaults.json`）與依據；從題庫重新歸納（只印） |
+
+## 課綱原檔核對、整批標記與試產題盲解（只用標準函式庫）
+
+2026-12-06 把整批標記時反覆手寫的步驟收成三支工具；結束碼都是 0＝完成（核對一致）、1＝核對有差異、2＝輸入有問題。
+
+| 指令 | 做什麼 |
+| :-- | :-- |
+| `curriculum_import.py parse <領綱.odt> --subject 科 [--stage 高中\|國中] [--kind content\|performance] [--json 檔]` | 預設高中學習內容。從國教院領綱原檔的主表逐列配對代碼與說明（代碼欄的非空段落對下一欄的段落）；羅馬數字 `Ⅴ`／`Ⅳ` 與英文字母 `V`／`IV` 都認，說明保留原文；附錄的對照段落不收，另用全文寬鬆比對數代碼 |
+| `curriculum_import.py check <領綱.odt> --subject 科 [--stage] [--kind]` | 和內附 `assets/curriculum/<科>.json` 比：原檔有、內附沒有的代碼，內附多出的代碼，說明不同，原檔主表沒說明，全文有但主表沒有；一致才結束碼 0 |
+| `curriculum_import.py patch <領綱.odt> --subject 科 [--apply]` | 只重建高中學習內容（`senior_high`），寫 `patched_senior_high`（日期、來源雜湊、新增、更正、移除）；有代碼沒說明就拒絕；預設只印差異，`--apply` 才寫，寫入前先備份內附檔 |
+| `labels.py merge --bank <題庫> --labels <_labels/名.json> --input 標記.json [--fields] [--derive-perf 111-115] [--note] [--low 0.6] [--patch-questions 102-110] [--force] [--dry-run]` | 把 Agent 標記併進標記檔：代碼、學習表現、題型卡不在題庫的課綱對照或 `cards.json` 就丟掉並列出；`--derive-perf` 取那幾年同代碼最常搭配的學習表現；記 `confidence`，低於門檻在 note 加「信心偏低，建議抽查」；`--patch-questions` 不重建直接補題目檔（已有官方代碼的題目跳過，`--force` 才蓋），社會與學測自然依代碼前綴推分科 |
+| `labels.py lowconf --labels <檔> [--years] [--below] [--out]`、`labels.py check --bank --labels` | 列出信心偏低的題號（交給另一個 Agent 複核）；檢查標記檔裡的代碼、學習表現、題型卡都存在 |
+| `card_samples.py export <題庫> [--out]` | 匯出每張卡的試產題，拿掉答案、說明與 `checked_by`；題組卡每小題一筆（`<卡號>#1`）附文章；非選、寫作卡不匯出 |
+| `card_samples.py compare <題庫> <盲解.json> [--mark] [--md]` | 正規化後比對（全形半形、空白與標點、大小寫；正解括號裡的中文說明不比；清單任一寫法對就算；混合題每一格都要對）；列出不一致與「答案一致但有意見」；`--mark` 在一致的卡補 `checked_by` |
+
+盲解檔格式：`[{"card": "GMA-F01", "answer": "34.5", "issue": ""}]`。交給另一個 Agent 時只給匯出檔，不給題型卡或題庫。
 
 ## 會考官方檔案匯入（`scripts/cap_import.py`）
 
@@ -359,7 +376,7 @@ metadata:
 - **課綱代碼的轉貼網頁很多**（學校、補習班、出版社）：只能當線索。國中五科直接用 `bank.py curriculum` 匯入內附的官方課綱（國家教育研究院原檔整理，附雜湊）；其他學段才自己找教育部或國教院的領綱，在 `curriculum.json` 的 `說明` 寫核對狀態。
 - **二手來源的數字常互相矛盾**（新聞、補習班對分科比例、題數的說法不同）：題本還沒進來前，規律只能寫成「預備稿」，每條標出處等級（官方／多個二手一致／單一二手／推論）；題本進來後一律以 `stats` 重算的為準。等級門檻也常被轉載，要回官方公告核對，沒核對的標「轉載未核對」。
 - **官方寫「學習內容：無」就硬塞代碼**：會考自然 111–115 年有 28 題只考探究能力，官方命題依據的學習內容是「無」。照官方留空、填 `content_none: true` 和學習表現，不要自己挑一個看起來相關的學習內容。
-- **內附課綱以為完整**：2026-12-04 發現上游整理的英語課綱缺 5 個代碼（編號跳號），已依行政院公報補上（`assets/curriculum/英語.json` 的 `patched`）。2026-12-05 發現高中（第五學習階段）自然只有 234 個學習內容代碼：領綱主表裡物理、生物的代碼用羅馬數字「Ⅴ」、化學、地科用英文字母「V」，當初只收到前者，另有 5 個說明誤抓自附錄的對照段落；已從同一份原檔的主表逐列重建成 426 個（`senior_high` 與 `patched_senior_high`）。轉換或比對代碼時兩種寫法都要認。同日核對其他四科：高中國文、英語、社會完整；數學原本只收到 11 年級（缺數甲、數乙 26 個 12 年級代碼），也已補上。匯入後 `check` 報「不在課綱對照表」、或 Agent 說找不到合用的代碼時，先查是不是內附檔漏收，再查題目標錯；找不到就留空，不要塞「最接近」的代碼。
+- **內附課綱以為完整**：2026-12-04 發現上游整理的英語課綱缺 5 個代碼（編號跳號），已依行政院公報補上（`assets/curriculum/英語.json` 的 `patched`）。2026-12-05 發現高中（第五學習階段）自然只有 234 個學習內容代碼：領綱主表裡物理、生物的代碼用羅馬數字「Ⅴ」、化學、地科用英文字母「V」，當初只收到前者，另有 5 個說明誤抓自附錄的對照段落；已從同一份原檔的主表逐列重建成 426 個（`senior_high` 與 `patched_senior_high`）。轉換或比對代碼時兩種寫法都要認。同日核對其他四科：高中國文、英語、社會完整；數學原本只收到 11 年級（缺數甲、數乙 26 個 12 年級代碼），也已補上。下載到新版或懷疑內附檔有缺時，用 `curriculum_import.py check` 對原檔（2026-12-06 對同一份自然原檔核對：國中學習內容 226、學習表現 20、高中 426 全部一致）。匯入後 `check` 報「不在課綱對照表」、或 Agent 說找不到合用的代碼時，先查是不是內附檔漏收，再查題目標錯；找不到就留空，不要塞「最接近」的代碼。
 - **出題範圍的冊別預設當成事實**：數學上下學期、社會主題排冊、自然分科都是預設或推論（`uncertain`），只有教材目錄檔與數學代碼年級可靠；自然、國文、英語照冊別篩會報錯要教材目錄，這是對的，不要改用印象補（`references/scope.md`〈踩坑〉）。
 - **代碼太粗就照代碼診斷**：英語所有文法題都是 Ad-IV-1、字彙題都是 Ac-IV-4，國文閱讀多半是 Ad-IV-2。這些科目整理題庫時加 `subtopic`（細項），診斷與出題才分得出是哪個文法點。
 - **學測多選是部分給分**：每個選項分開判斷，錯 k 個得 (n−2k)/n 倍配分、最低 0；官方統計表上這類題（題號前打星號）是得分率，不是答對率。題庫用 `rate_kind` 分開，別和單選答對率直接平均；規則每年回試題本封面核對。
@@ -369,6 +386,8 @@ metadata:
 - **把語料量測當題庫、把區間當目標**：`corpus.py` 只存量測值，出題與查題還是用 `bank.py`；`literacy` 的學習階段區間是估計值，卷子太薄要補真材料，不要放大字或加空白，真正擋卷的是 `calibrate` 對照真卷的下限。
 - **指紋過了就以為是原創**：指紋只抓字面相同，換句話說、換數字、換情境都抓不到，只有題目圖的題目也沒有指紋；改寫程度還是要靠連續字數比對與人審。跨欄卷子的題號與題組量不準時，對照 `sheets` 縮圖，掃描檔先用 `doc-to-md` OCR。
 - **切圖只看文字**：頁底的選項若是向量圖、沒有文字，只看文字下緣會把圖切掉（102 年自然第 18 題只剩 (A)～(D) 字母）；下一題的分數、算式比題號那行高，頂端會跑進上一題的底邊。`split_booklet` 現在把頁面上的圖形也算進下緣，並用 `trim_slivers` 切掉貼著上下邊、很薄、和主體隔一段空白的碎片；舊題庫的圖不會自己變，要重建或對那幾張圖跑 `trim_slivers`。
+- **整批標記直接手改標記檔或題目檔**：Agent 標的代碼常有不在課綱表的、題型卡號打錯的、蓋掉官方代碼的。一律經 `labels.py merge`（先 `--dry-run`），信心偏低的用 `lowconf` 列出來交給另一個 Agent 複核，不要靠印象抽查。
+- **盲解比對看字面**：「34.5（三格依序填 3、4、5）」和「34.5」、「B、D」和「BD」其實一樣，「(1,5,−4)」的括號卻是答案的一部分。用 `card_samples.py compare`，它只拿掉括號裡含中文的說明；比不一致的題目先看盲解者的意見，再決定是卡寫得不清楚還是盲解錯。
 - **試產題的正解字母容易偏一邊**（實測照一張卡試產 300 題，C 佔了一半）：卡片的 `quality_checks` 要寫選項怎麼排，讓四個字母都會出現。
 
 ## 隱私與著作權
@@ -390,7 +409,7 @@ metadata:
 
 ## 來源與授權
 
-流程與格式以自己的話整理。`assets/curriculum/` 的國中五科官方課綱取自 `alenhu2005/taiwan-cap-exam`（MIT，衍生自 `niansia/taiwan-exam`），內容原樣保留（只把出處雜湊欄位 `sha256` 改名為 `source_fingerprint`），授權與出處見 `LICENSE-taiwan-cap-exam`、`NOTICE-taiwan-cap-exam`；課綱文字本身是教育部發布、國家教育研究院公布的課程綱要。卷面藍圖、每年必考清單、題幹骨架與模板卡、由錨點生成規準的想法，參考一個沒有授權檔的國中數學會考題庫 repo，只取想法，沒有使用其程式或文字；各科會考卷型的起點參考 `alenhu2005/taiwan-cap-exam`（MIT）的整理，以自己的話重寫並要求用官方題本核對。題庫資料不收進技能。出題範圍（`scope.py`、`assets/scope-defaults.json`、`references/scope.md`）是自己寫的：數學的上下學期預設表由本機會考數學題庫題目的冊別標記（上游教材 repo 的標記）統計、自然的分科預設表由本機會考自然題庫與題型卡的分科標記統計，社會的主題預設表依內附課綱的主題順序判斷，都只是預設，不是官方對照。學測匯入、官方基準、單元對照與待研究清單（`ceec_import.py`、`official_baseline.py`），以及語料量測與原題指紋（`corpus.py`、`fingerprint.py`）的做法參考 `alenhu2005/taiwan-cap-exam`（MIT，© 2026 niansia、alenhu2005）的學測下載與答對率匯入、卷型輪廓與難度分布、單元對照、待研究清單、卷面量測、圖像清單、縮圖總覽、通過率分段、校準、稽核與指紋程式，程式與文字為重寫；學測檔案網址取自其整理，使用前實測；不搬它的考試包目錄、發布與打包機制，也不搬移使用者原檔。
+流程與格式以自己的話整理。`assets/curriculum/` 的國中五科官方課綱取自 `alenhu2005/taiwan-cap-exam`（MIT，衍生自 `niansia/taiwan-exam`），內容原樣保留（只把出處雜湊欄位 `sha256` 改名為 `source_fingerprint`），授權與出處見 `LICENSE-taiwan-cap-exam`、`NOTICE-taiwan-cap-exam`；課綱文字本身是教育部發布、國家教育研究院公布的課程綱要。卷面藍圖、每年必考清單、題幹骨架與模板卡、由錨點生成規準的想法，參考一個沒有授權檔的國中數學會考題庫 repo，只取想法，沒有使用其程式或文字；各科會考卷型的起點參考 `alenhu2005/taiwan-cap-exam`（MIT）的整理，以自己的話重寫並要求用官方題本核對。題庫資料不收進技能。出題範圍（`scope.py`、`assets/scope-defaults.json`、`references/scope.md`）是自己寫的：數學的上下學期預設表由本機會考數學題庫題目的冊別標記（上游教材 repo 的標記）統計、自然的分科預設表由本機會考自然題庫與題型卡的分科標記統計，社會的主題預設表依內附課綱的主題順序判斷，都只是預設，不是官方對照。學測匯入、官方基準、單元對照與待研究清單（`ceec_import.py`、`official_baseline.py`），以及語料量測與原題指紋（`corpus.py`、`fingerprint.py`）的做法參考 `alenhu2005/taiwan-cap-exam`（MIT，© 2026 niansia、alenhu2005）的學測下載與答對率匯入、卷型輪廓與難度分布、單元對照、待研究清單、卷面量測、圖像清單、縮圖總覽、通過率分段、校準、稽核與指紋程式，程式與文字為重寫；學測檔案網址取自其整理，使用前實測；不搬它的考試包目錄、發布與打包機制，也不搬移使用者原檔。課綱原檔核對、整批標記與試產題盲解（`curriculum_import.py`、`labels.py`、`card_samples.py`）是自己寫的，把 2026-12-05 整批標記會考、學測時的手動步驟收成工具。
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SKILL_MD_0E95F5A366
 
 # question-bank-builder/agents/openai.yaml
@@ -10335,7 +10354,7 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/card-schema.md" <<'
 
 ## 試產與驗收
 
-- 每張卡寫完，照卡試產 1 題放進 `sample`（`source` 寫 `self`），交給另一個 Agent 或出卷技能獨立作答：答案要和 `answer_rule` 算出來的一樣，每個誘答都要能說出它對應的迷思。
+- 每張卡寫完，照卡試產 1 題放進 `sample`（`source` 寫 `self`），交給另一個 Agent 或出卷技能獨立作答：答案要和 `answer_rule` 算出來的一樣，每個誘答都要能說出它對應的迷思。整批做時用 `scripts/card_samples.py export <題庫>` 匯出不含答案的題目交給另一個 Agent，作答收回後 `compare <題庫> <盲解.json> --mark` 比對並在一致的卡補 `checked_by`。
 - 數字可以換的卡：用程式產生多組（例如 200 組），以另一種算法獨立解，全部一致、選項互不相同、正解只有一個才算驗過；也用佐證題原本的數字代入，答案要和原題一樣。
 - 看試產結果的正解字母分布：四個字母都要出現、沒有一個超過一半；偏掉就在 `quality_checks` 寫清楚選項怎麼排（例如數值由小到大排、正解位置隨機）。
 - 卡片跑 `python3 scripts/bank.py cards <題庫>` 要 `errors=0`。
@@ -10455,7 +10474,7 @@ python3 scripts/official_baseline.py build <題庫根>/gsat-數學A
 
 工具不編數字，讀不到就留空並記在 `notes` 或回報的 `warnings`：
 
-- 課綱代碼：大考中心不公布逐題代碼，`build` 後 `codes` 是空的，`bank.py check` 會擋，這是對的。用 `<資料根>/_labels/gsat-<科目>.json` 整批補（每題 `codes`、`perf`、`subtopic`、`skeleton`、`book`、`strand`），格式和會考的 `_labels` 一樣；有 `codes` 後社會、自然的分科會依代碼前綴推（社會：歷、地、公；自然：P 物理、C 化學、B 生物、E 地科）。
+- 課綱代碼：大考中心不公布逐題代碼，`build` 後 `codes` 是空的，`bank.py check` 會擋，這是對的。用 `<資料根>/_labels/gsat-<科目>.json` 整批補（每題 `codes`、`perf`、`subtopic`、`skeleton`、`book`、`strand`），格式和會考的 `_labels` 一樣，Agent 標好的整批結果用 `scripts/labels.py merge` 併入（驗代碼、記信心、可直接補題目檔）；有 `codes` 後社會、自然的分科會依代碼前綴推（社會：歷、地、公；自然：P 物理、C 化學、B 生物、E 地科）。
 - 冊別：先寫「未判定」，有教科書版本再補。
 - 非選擇題的難度：大考中心沒有逐題答對率，暫填「中」並註明待判；有分數人數統計時再人工判斷。
 - 沒有統計檔：選擇題的 `difficulty` 留空，`check` 會要求補（下載統計檔或人工判斷並註明）。
@@ -13470,6 +13489,192 @@ def main(argv=None):
 if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_CAP_IMPORT_PY_F51C1FDB85
+
+# question-bank-builder/scripts/card_samples.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/card_samples.py")"
+cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/card_samples.py" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_CARD_SAMPLES_PY_2ACD792974'
+#!/usr/bin/env python3
+"""題型卡試產題的盲解（流程第 8 步「每張卡試產 1 題交給另一個 Agent 獨立作答」）：匯出不含答案的題目、比對作答。
+
+  python3 scripts/card_samples.py export <題庫> [--out 試產題.json]
+  python3 scripts/card_samples.py compare <題庫> <盲解.json> [--mark] [--md 比對.md]
+
+- export：每張卡的 `sample` 拿掉 answer、rationale、checked_by；題組卡（sample 有 `stimulus`＋`items`）每個小題一筆，
+  卡號寫成 `<卡號>#1`、`#2`，附題組文章；非選、寫作卡（kind 是 essay／writing）不匯出，盲解沒有標準答案可比。
+  把這個檔交給另一個 Agent（不能讓它讀題型卡或題庫），請它寫成 `[{"card": "...", "answer": "...", "issue": ""}]`。
+- compare：答案正規化後比（全形轉半形、去空白與「、，,;」、大小寫不分；正解括號裡含中文的說明不比，例如「34.5（三格依序填 3、4、5）」只比 34.5，座標「(1,5,−4)」的括號照比；
+  正解是清單時接起來比，或任一個寫法對就算；正解是物件（混合題各格）時每一格都要在作答裡找得到）。盲解寫「略」或空白的跳過。
+  issue 欄有寫的都列出來，答案一致也要看（常是題意可以更清楚的地方）。
+- `--mark`：答案一致的卡在 sample.checked_by 補一句「另一個 Agent 不看答案獨立作答，答案一致（日期）」；題組卡要每個小題都一致。
+
+結束碼：0＝比完（不論一致與否）；2＝輸入有問題。
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import re
+import sys
+import unicodedata
+from pathlib import Path
+
+SKIP_KINDS = {"essay", "writing"}
+OK_TEXT = "另一個 Agent 不看答案獨立作答，答案一致"
+
+
+def load_cards(bank: Path) -> list[dict]:
+    p = bank / "題型卡" / "cards.json"
+    data = json.loads(p.read_text(encoding="utf-8"))
+    return data if isinstance(data, list) else data.get("cards", [])
+
+
+def export(bank: Path) -> list[dict]:
+    out = []
+    for c in load_cards(bank):
+        s = c.get("sample") or {}
+        if not s or c.get("kind") in SKIP_KINDS:
+            continue
+        if s.get("items"):
+            for i, it in enumerate(s["items"], 1):
+                if it.get("type") in SKIP_KINDS:
+                    continue
+                out.append({"card": f"{c['id']}#{i}", "kind": it.get("type") or c.get("kind"),
+                            "stimulus": s.get("stimulus", ""), "stem": it.get("stem", ""), "options": it.get("options") or []})
+        else:
+            out.append({"card": c["id"], "kind": c.get("kind"), "stem": s.get("stem", ""), "options": s.get("options") or []})
+    return out
+
+
+def norm(x) -> str:
+    if isinstance(x, list):
+        x = "".join(map(str, x))
+    s = unicodedata.normalize("NFKC", str(x or ""))
+    s = s.replace("−", "-").replace("–", "-")
+    s = re.sub(r"[（(][^（）()]*[一-鿿][^（）()]*[）)]", "", s)   # 拿掉「（三格依序填 3、4、5）」這種說明，座標的括號留著
+    return re.sub(r"[\s、，,;；。.]", "", s).upper()
+
+
+def key_for(card: dict, sub: int | None):
+    s = card.get("sample") or {}
+    if sub is not None:
+        items = s.get("items") or []
+        return (items[sub - 1].get("answer") if 0 < sub <= len(items) else None), (items[sub - 1].get("type") if 0 < sub <= len(items) else None)
+    return s.get("answer"), card.get("kind")
+
+
+def matches(key, ans) -> bool:
+    a = norm(ans)
+    if not a:
+        return False
+    if isinstance(key, dict):
+        for v in key.values():
+            alts = v if isinstance(v, list) else [v]
+            if not any(norm(x) and norm(x) in a for x in alts):
+                return False
+        return True
+    if isinstance(key, list) and key and all(isinstance(x, str) and len(norm(x)) > 1 for x in key):
+        if any(norm(x) == a for x in key):        # 「寫法一或寫法二」
+            return True
+    return norm(key) == a
+
+
+def compare(bank: Path, blind: list[dict]) -> dict:
+    cards = {c["id"]: c for c in load_cards(bank)}
+    rows, per_card = [], {}
+    for b in blind:
+        cid, _, sub = str(b.get("card", "")).partition("#")
+        card = cards.get(cid)
+        if not card:
+            rows.append({"card": b.get("card"), "status": "unknown_card"})
+            continue
+        key, kind = key_for(card, int(sub) if sub.isdigit() else None)
+        ans = b.get("answer")
+        if kind in SKIP_KINDS or key in (None, "", "見規準") or not str(ans or "").strip() or "略" in str(ans):
+            status = "skipped"
+        else:
+            status = "same" if matches(key, ans) else "diff"
+        rows.append({"card": b.get("card"), "status": status, "key": key, "answer": ans, "issue": b.get("issue") or ""})
+        if status in ("same", "diff"):
+            per_card.setdefault(cid, []).append(status == "same")
+    summary = {k: sum(1 for r in rows if r["status"] == k) for k in ("same", "diff", "skipped", "unknown_card")}
+    return {"rows": rows, "summary": summary, "all_same_cards": sorted(c for c, v in per_card.items() if all(v))}
+
+
+def mark(bank: Path, card_ids: list[str]) -> int:
+    p = bank / "題型卡" / "cards.json"
+    raw = json.loads(p.read_text(encoding="utf-8"))
+    cards = raw if isinstance(raw, list) else raw.get("cards", [])
+    today = dt.date.today().isoformat()
+    n = 0
+    for c in cards:
+        s = c.get("sample")
+        if c["id"] in card_ids and isinstance(s, dict):
+            cb = re.sub(r"[（(]?待另一個 Agent[^；）)]*[）)]?", "", s.get("checked_by") or "").strip("；")
+            if OK_TEXT not in cb:
+                s["checked_by"] = (cb + "；" if cb else "") + f"{OK_TEXT}（{today}）"
+                n += 1
+    tmp = p.with_name(p.name + ".tmp")
+    tmp.write_text(json.dumps(raw, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    tmp.replace(p)
+    return n
+
+
+def markdown(r: dict) -> str:
+    s = r["summary"]
+    lines = ["# 試產題盲解比對", "", f"- 一致 {s['same']}、不一致 {s['diff']}、跳過 {s['skipped']}、找不到卡 {s['unknown_card']}", ""]
+    diff = [x for x in r["rows"] if x["status"] == "diff"]
+    if diff:
+        lines += ["## 不一致", "", "| 卡 | 正解 | 盲解 | 盲解者的意見 |", "| :-- | :-- | :-- | :-- |"]
+        lines += [f"| {x['card']} | {x['key']} | {x['answer']} | {x['issue']} |" for x in diff]
+        lines.append("")
+    notes = [x for x in r["rows"] if x["status"] == "same" and x["issue"]]
+    if notes:
+        lines += ["## 答案一致但有意見（看題意能不能更清楚）", ""] + [f"- {x['card']}：{x['issue']}" for x in notes] + [""]
+    return "\n".join(lines)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    e = sub.add_parser("export")
+    e.add_argument("bank")
+    e.add_argument("--out")
+    c = sub.add_parser("compare")
+    c.add_argument("bank")
+    c.add_argument("blind")
+    c.add_argument("--mark", action="store_true")
+    c.add_argument("--md")
+    a = ap.parse_args(argv)
+    try:
+        bank = Path(a.bank)
+        if a.cmd == "export":
+            out = export(bank)
+            text = json.dumps(out, ensure_ascii=False, indent=1) + "\n"
+            if a.out:
+                Path(a.out).write_text(text, encoding="utf-8")
+            else:
+                sys.stdout.write(text)
+            print(f"EXPORT items={len(out)}", file=sys.stderr)
+            return 0
+        blind = json.loads(Path(a.blind).read_text(encoding="utf-8"))
+        r = compare(bank, blind if isinstance(blind, list) else blind.get("rows", []))
+        md = markdown(r)
+        if a.md:
+            Path(a.md).write_text(md, encoding="utf-8")
+        sys.stdout.write(md)
+        s = r["summary"]
+        marked = mark(bank, r["all_same_cards"]) if a.mark else 0
+        print(f"SAMPLES same={s['same']} diff={s['diff']} skipped={s['skipped']} unknown={s['unknown_card']} marked={marked}")
+        return 0
+    except (OSError, ValueError, KeyError) as err:
+        print(f"ERROR {err}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_CARD_SAMPLES_PY_2ACD792974
 
 # question-bank-builder/scripts/ceec_import.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/ceec_import.py")"
@@ -16858,6 +17063,252 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_CORPUS_PY_BCB1F327AA
 
+# question-bank-builder/scripts/curriculum_import.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/curriculum_import.py")"
+cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/curriculum_import.py" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_CURRICULUM_IMPORT_PY_81FA106829'
+#!/usr/bin/env python3
+"""國家教育研究院領綱原檔（.odt）→ 課綱代碼與說明；和技能內附的 assets/curriculum/<科目>.json 比對、重建高中清單。
+
+  python3 scripts/curriculum_import.py parse <領綱.odt> --subject 自然 [--stage 高中|國中] [--kind content|performance] [--json 輸出.json]
+  python3 scripts/curriculum_import.py check <領綱.odt> --subject 自然 [--stage 高中|國中]
+  python3 scripts/curriculum_import.py patch <領綱.odt> --subject 自然 [--apply]      # 只重建高中（senior_high）
+
+為什麼要這支（2026-12-05）：領綱原檔裡同一張「學習內容」表，物理、生物的代碼用羅馬數字「Ⅴ」、化學、地科用英文字母
+「V」；附錄的對照段落也列代碼，但後面接的是相關說明。只認一種寫法、或從全文找「代碼＋後面那句」，都會漏收或配錯
+（當初高中自然只收到 234 個，化學、地科大部分沒進來）。
+
+做法：
+- 代碼比對前先正規化：Ⅴ→V、Ⅳ→IV、全形或其他橫線→-。
+- 只看表格：某一格的非空段落「全部」是代碼時，下一格的非空段落就是說明，兩邊數量一樣才逐一配對（代碼欄裡的空段落
+  只是對齊說明的換行）；一格裡寫成「代碼 說明」的也收。附錄裡不在這種表格結構的代碼不會被收進來。
+- `check` 另外用寬鬆比對（全文找所有代碼樣式）數一次，和表格配對的結果比，數量不同代表表格沒解析到。
+- 下載的檔案當不可信資料：只用 zipfile 讀 content.xml，不執行任何東西；content.xml 超過 50 MB 就拒絕。
+
+結束碼：0＝完成（check：完全一致）；1＝check 發現差異；2＝輸入有問題。
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import re
+import sys
+import zipfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ASSETS = HERE.parent / "assets" / "curriculum"
+T = "urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+X = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+MAX_XML = 50 * 1024 * 1024
+SUBJECTS = ("國文", "英語", "數學", "社會", "自然")
+
+# 正規化後（V、IV、-）的代碼樣式；寬鬆到能收進整個家族，不靠內附檔已有的前綴（內附檔漏掉的家族也要找得到）
+PATTERNS = {
+    ("高中", "content"): {
+        "國文": r"[A-D][a-e]?-V-\d+",
+        "英語": r"[A-E][a-e]?-V-\d+",
+        "數學": r"[NSGAFD]-1[0-2](?:[AB甲乙])?-\d+",
+        "社會": r"[歷地公][A-Z][a-z]?-V-\d+",
+        "自然": r"[A-Z]{2}[a-z]-V[abc]-\d+",
+    },
+    ("國中", "content"): {
+        "國文": r"[A-D][a-e]?-IV-\d+",
+        "英語": r"[A-E][a-e]?-IV-\d+",
+        "數學": r"[NSGAFD]-[789]-\d+",
+        "社會": r"[歷地公][A-Z][a-z]?-IV-\d+",
+        "自然": r"[A-Z]{1,2}[a-z]-IV-\d+",
+    },
+    ("國中", "performance"): {
+        "國文": r"\d-IV-\d+",
+        "英語": r"\d+-IV-\d+",
+        "數學": r"[nsgafd]-IV-\d+",
+        "社會": r"[社歷地公]\d[a-z]-IV-\d+",
+        "自然": r"[a-z]{2}-IV-\d+",
+    },
+}
+
+
+def norm(s: str) -> str:
+    return (s.replace("Ⅴ", "V").replace("Ⅳ", "IV").replace("－", "-").replace("‐", "-")
+            .replace("–", "-").replace("—", "-").replace(" ", " "))
+
+
+def odt_root(path: Path) -> ET.Element:
+    """讀 content.xml。正常的 .odt 不會有 DOCTYPE 或實體宣告：有就拒絕（防 XXE 與實體擴展）；裝了 defusedxml 就用它解析。"""
+    try:
+        with zipfile.ZipFile(path) as z:
+            info = z.getinfo("content.xml")
+            if info.file_size > MAX_XML:
+                raise ValueError(f"{path.name} 的 content.xml 太大（{info.file_size} bytes）")
+            data = z.read("content.xml")
+    except (zipfile.BadZipFile, KeyError) as exc:
+        raise ValueError(f"{path.name} 不是可讀的 .odt（{exc}）") from exc
+    if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
+        raise ValueError(f"{path.name} 的 content.xml 有 DOCTYPE 或實體宣告，不是正常的領綱檔，拒絕解析")
+    try:
+        from defusedxml.ElementTree import fromstring as safe_fromstring  # type: ignore
+    except ImportError:
+        safe_fromstring = ET.fromstring
+    return safe_fromstring(data)
+
+
+def paragraphs(cell: ET.Element) -> list[str]:
+    """段落原文（說明照官方原文保留；只有比對代碼時才正規化）。"""
+    return ["".join(p.itertext()).replace("\u00a0", " ").strip() for p in cell.iter() if p.tag in (f"{{{X}}}p", f"{{{X}}}h")]
+
+
+def parse(path: Path, subject: str, stage: str = "高中", kind: str = "content") -> tuple[dict[str, str | None], set[str]]:
+    """回傳（表格配對的 {代碼: 說明或 None}、全文寬鬆比對到的代碼集合）。"""
+    pat = PATTERNS.get((stage, kind), {}).get(subject)
+    if not pat:
+        raise ValueError(f"沒有 {stage} {kind} {subject} 的代碼樣式")
+    root = odt_root(path)
+    code_only = re.compile(f"^{pat}$")
+    code_head = re.compile(f"^({pat})\\s*(.+)$", re.S)
+    found: dict[str, str | None] = {}
+    for row in root.iter(f"{{{T}}}table-row"):
+        cells = [c for c in row if c.tag == f"{{{T}}}table-cell"]
+        paras = [paragraphs(c) for c in cells]
+        for i, ps in enumerate(paras):
+            nonempty = [p for p in ps if p]
+            codes = [norm(p) for p in nonempty if code_only.match(norm(p))]
+            if codes and len(codes) == len(nonempty):
+                descs = [p for p in paras[i + 1] if p] if i + 1 < len(paras) else []
+                for j, c in enumerate(codes):
+                    found.setdefault(c, descs[j] if len(descs) == len(codes) else None)
+                continue
+            for p in nonempty:
+                m = code_head.match(norm(p))
+                if m and not code_only.match(norm(p)):
+                    found.setdefault(m.group(1), re.sub(r"^\S+\s*", "", p).strip())
+    full = "\n".join(norm("".join(p.itertext())) for p in root.iter() if p.tag in (f"{{{X}}}p", f"{{{X}}}h"))
+    loose = set(re.findall(pat, full))
+    return found, loose
+
+
+def asset_path(subject: str) -> Path:
+    return ASSETS / f"{subject}.json"
+
+
+def asset_codes(subject: str, stage: str, kind: str) -> dict[str, str]:
+    d = json.loads(asset_path(subject).read_text(encoding="utf-8"))
+    key = "senior_high" if stage == "高中" else ("content" if kind == "content" else "performance")
+    return {norm(e["code"]): e.get("text", "") for e in d.get(key) or []}
+
+
+def compare(found: dict, loose: set, have: dict) -> dict:
+    missing = sorted(c for c in found if c not in have)
+    extra = sorted(c for c in have if c not in found)
+    text = sorted(c for c in found if c in have and found[c] and found[c] != have[c])
+    nodesc = sorted(c for c, v in found.items() if not v)
+    return {"odt_table": len(found), "odt_loose": len(loose), "asset": len(have), "missing_in_asset": missing,
+            "asset_only": extra, "text_differs": text, "no_description": nodesc,
+            "loose_not_in_table": sorted(loose - set(found))}
+
+
+def sort_key(code: str):
+    parts = re.findall(r"\d+|\D+", code)
+    return [(0, int(p)) if p.isdigit() else (1, p) for p in parts]
+
+
+def cmd_parse(a) -> int:
+    found, loose = parse(Path(a.odt), a.subject, a.stage, a.kind)
+    out = {"subject": a.subject, "stage": a.stage, "kind": a.kind, "codes": found, "loose_count": len(loose)}
+    if a.json:
+        Path(a.json).write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"PARSE table={len(found)} loose={len(loose)} no_description={sum(1 for v in found.values() if not v)}")
+    return 0
+
+
+def cmd_check(a) -> int:
+    found, loose = parse(Path(a.odt), a.subject, a.stage, a.kind)
+    r = compare(found, loose, asset_codes(a.subject, a.stage, a.kind))
+    for k in ("missing_in_asset", "asset_only", "text_differs", "no_description", "loose_not_in_table"):
+        if r[k]:
+            print(f"{k}: {len(r[k])}  {'、'.join(r[k][:12])}{' …' if len(r[k]) > 12 else ''}")
+    same = not (r["missing_in_asset"] or r["asset_only"] or r["text_differs"])
+    print(f"CHECK subject={a.subject} stage={a.stage} kind={a.kind} odt_table={r['odt_table']} odt_loose={r['odt_loose']} "
+          f"asset={r['asset']} {'identical' if same else 'differs'}")
+    if r["loose_not_in_table"]:
+        print("NOTE 寬鬆比對有、表格沒配到的代碼：多半在附錄或表格結構不同，先人工看原檔再決定要不要收")
+    return 0 if same else 1
+
+
+def cmd_patch(a) -> int:
+    path = Path(a.odt)
+    found, loose = parse(path, a.subject, "高中", "content")
+    if not found:
+        print("ERROR 原檔沒有解析到任何高中代碼", file=sys.stderr)
+        return 2
+    nodesc = [c for c, v in found.items() if not v]
+    if nodesc:
+        print(f"ERROR {len(nodesc)} 個代碼配不到說明（例如 {nodesc[0]}），不寫入；先人工看原檔的表格", file=sys.stderr)
+        return 2
+    ap = asset_path(a.subject)
+    d = json.loads(ap.read_text(encoding="utf-8"))
+    old = d.get("senior_high") or []
+    roman = any("Ⅴ" in e["code"] for e in old) or (not old and a.subject != "數學")
+    style = (lambda c: c.replace("-V", "-Ⅴ", 1)) if roman else (lambda c: c)
+    old_map = {norm(e["code"]): e.get("text", "") for e in old}
+    added = sorted((c for c in found if c not in old_map), key=sort_key)
+    removed = sorted((c for c in old_map if c not in found), key=sort_key)
+    fixed = sorted((c for c in found if c in old_map and found[c] != old_map[c]), key=sort_key)
+    print(f"PATCH subject={a.subject} senior_high {len(old)} → {len(found)}：新增 {len(added)}、說明更正 {len(fixed)}、"
+          f"原檔沒有 {len(removed)}")
+    for label, xs in (("新增", added), ("說明更正", fixed), ("原檔沒有", removed)):
+        if xs:
+            print(f"  {label}：{'、'.join(xs[:15])}{' …' if len(xs) > 15 else ''}")
+    if removed:
+        print("NOTE 內附檔有、原檔表格沒有的代碼會被拿掉；確定是誤收再加 --apply")
+    if not a.apply:
+        print("PATCH dry-run（加 --apply 才寫入；寫入前請先備份內附檔）")
+        return 0
+    d["senior_high"] = [{"code": style(c), "text": found[c]} for c in sorted(found, key=sort_key)]
+    d["patched_senior_high"] = {
+        "date": dt.date.today().isoformat(),
+        "source_fingerprint": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "why": "用 curriculum_import.py 從國教院領綱原檔的學習內容主表逐列重建（Ⅴ／V 兩種寫法都認）",
+        "added": [style(c) for c in added], "fixed_text": [style(c) for c in fixed], "removed": [style(c) for c in removed]}
+    ap.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"PATCH applied {ap}")
+    return 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("parse", "check"):
+        p = sub.add_parser(name)
+        p.add_argument("odt")
+        p.add_argument("--subject", required=True, choices=SUBJECTS)
+        p.add_argument("--stage", default="高中", choices=("高中", "國中"))
+        p.add_argument("--kind", default="content", choices=("content", "performance"))
+        if name == "parse":
+            p.add_argument("--json")
+        p.set_defaults(func=cmd_parse if name == "parse" else cmd_check)
+    p = sub.add_parser("patch", help="重建內附檔的高中學習內容（senior_high）")
+    p.add_argument("odt")
+    p.add_argument("--subject", required=True, choices=SUBJECTS)
+    p.add_argument("--apply", action="store_true")
+    p.set_defaults(func=cmd_patch)
+    a = ap.parse_args(argv)
+    if getattr(a, "stage", "高中") == "高中" and getattr(a, "kind", "content") == "performance":
+        print("ERROR 內附檔的高中只有學習內容，沒有學習表現", file=sys.stderr)
+        return 2
+    try:
+        return a.func(a)
+    except (OSError, ValueError, ET.ParseError) as err:
+        print(f"ERROR {err}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_CURRICULUM_IMPORT_PY_81FA106829
+
 # question-bank-builder/scripts/fingerprint.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/fingerprint.py")"
 cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/fingerprint.py" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_FINGERPRINT_PY_D1D2846831'
@@ -17305,6 +17756,307 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_FINGERPRINT_PY_D1D2846831
+
+# question-bank-builder/scripts/labels.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/labels.py")"
+cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/labels.py" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_LABELS_PY_CBF40E600E'
+#!/usr/bin/env python3
+"""整批標記（Agent 標的課綱代碼、題型卡、細項、分科）併進 `_labels/<名>.json`，可選擇不重建就補進題目檔。
+
+  python3 scripts/labels.py merge --bank <題庫> --labels <官方根>/_labels/<名>.json --input 標記.json \
+          [--fields codes,perf,skeleton,subtopic,strand] [--derive-perf 111-115] [--note "說明"] [--low 0.6] \
+          [--patch-questions 102-110] [--force] [--dry-run]
+  python3 scripts/labels.py lowconf --labels <…>/_labels/<名>.json [--years 102-110] [--below 0.6] [--out 清單.json]
+  python3 scripts/labels.py check --bank <題庫> --labels <…>/_labels/<名>.json
+
+標記檔格式：`{"102-01": {"codes": [...], "subtopic": "...", "confidence": 0.8, "note": "..."}}`，或外面多一層題庫名
+（`{"gsat-自然": {...}}`）。純探究題寫 `{"content_none": true, "perf": ["pe-IV-1"]}`。
+
+merge 做的事（2026-12-05 會考、學測整批標記時手寫了 5 次的步驟）：
+- 代碼要在題庫 `data/curriculum.json` 的「學習內容」裡、學習表現在「學習表現」裡、題型卡在 `題型卡/cards.json` 的 id 裡；
+  不在的丟掉並列出（不會塞「最接近」的值）。
+- `--derive-perf 111-115`：學習表現取那幾年同代碼最常搭配的（最多 2 個），寫明是推估。
+- 記下 `confidence`；低於 `--low`（預設 0.6）的在 note 加「信心偏低，建議抽查」，之後 `lowconf` 列得出來。
+- `--patch-questions 102-110`：同時改那幾年的題目檔（codes、perf、content_none、skeleton、subtopic、strand、notes），
+  不用重建（重建會重切全部題目圖）。題目已有代碼、而且和舊標記不同（多半是官方代碼）時跳過代碼並警告，`--force` 才蓋。
+  社會依代碼前綴（歷、地、公）、學測自然依 P、C、B、E 推分科。
+
+結束碼：0＝完成；2＝輸入有問題。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ID_RX = re.compile(r"^\d{3}-[A-Z]?\d+")
+LOW_MARK = "信心偏低，建議抽查"
+FIELDS = ("codes", "perf", "skeleton", "subtopic", "strand", "content_none")
+SOCIAL = {"歷": "歷史", "地": "地理", "公": "公民"}
+SCIENCE = {"P": "物理", "C": "化學", "B": "生物", "E": "地科"}
+
+
+def load(path: Path, default=None):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return default
+
+
+def save(path: Path, data) -> None:
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def years_arg(spec: str | None) -> list[int]:
+    out: list[int] = []
+    for part in (spec or "").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part:
+            a, b = part.split("-", 1)
+            out += list(range(int(a), int(b) + 1))
+        else:
+            out.append(int(part))
+    return out
+
+
+def flatten_input(data: dict, bank_name: str) -> dict:
+    """{id: {...}} 或 {題庫名: {id: {...}}}。"""
+    if data and all(ID_RX.match(k) for k in data):
+        return data
+    if bank_name in data:
+        return data[bank_name]
+    inner = [v for v in data.values() if isinstance(v, dict) and v and all(ID_RX.match(k) for k in v)]
+    if len(inner) == 1:
+        return inner[0]
+    raise ValueError(f"標記檔裡找不到題號（也沒有 {bank_name} 這一層）")
+
+
+def bank_tables(bank: Path) -> tuple[set, set, set, list[str]]:
+    cur = load(bank / "data" / "curriculum.json", {}) or {}
+    cards = load(bank / "題型卡" / "cards.json", []) or []
+    meta = load(bank / "BANK.json", {}) or {}
+    return set(cur.get("學習內容") or {}), set(cur.get("學習表現") or {}), {c.get("id") for c in cards}, meta.get("strands") or []
+
+
+def question_files(bank: Path, years: list[int]):
+    for y in years:
+        p = bank / "data" / f"questions_{y}.json"
+        if p.exists():
+            yield y, p
+
+
+def perf_pairing(bank: Path, years: list[int]) -> dict[str, Counter]:
+    pair: dict[str, Counter] = defaultdict(Counter)
+    for _, p in question_files(bank, years):
+        for q in load(p, []) or []:
+            for c in q.get("codes") or []:
+                for pf in q.get("perf") or []:
+                    pair[c][pf] += 1
+    return pair
+
+
+def strand_of(codes: list[str], strands: list[str]) -> str | None:
+    if not codes:
+        return None
+    if "歷史" in strands:
+        found = {SOCIAL.get(c[:1]) for c in codes} - {None}
+    elif "物理" in strands:
+        found = {SCIENCE.get(c[:1]) for c in codes} - {None}
+    else:
+        return None
+    return (found.pop() if len(found) == 1 else "跨科") if found else None
+
+
+def cmd_merge(a) -> int:
+    bank, labp = Path(a.bank), Path(a.labels)
+    data = flatten_input(load(Path(a.input), {}) or {}, bank.name)
+    lc, lp, cards, strands = bank_tables(bank)
+    if not lc:
+        raise ValueError(f"{bank}/data/curriculum.json 沒有學習內容（先跑 bank.py curriculum）")
+    fields = [f.strip() for f in a.fields.split(",") if f.strip()]
+    bad = [f for f in fields if f not in FIELDS]
+    if bad:
+        raise ValueError(f"不認得的欄位：{'、'.join(bad)}")
+    pair = perf_pairing(bank, years_arg(a.derive_perf)) if a.derive_perf else {}
+    lab = load(labp, {}) or {}
+    old = {k: dict(v) for k, v in lab.items()}
+    st, dropped = Counter(), []
+    for qid, v in data.items():
+        e = lab.setdefault(qid, {})
+        if v.get("content_none") and "codes" in fields:
+            perf = [p for p in v.get("perf") or [] if p in lp][:1]
+            if not perf:
+                dropped.append(f"{qid} content_none 沒有合法的學習表現")
+                continue
+            e.update({"content_none": True, "codes": [], "perf": perf})
+            st["content_none"] += 1
+        elif "codes" in fields and v.get("codes") is not None:
+            codes = [c for c in v.get("codes") or [] if c in lc]
+            dropped += [f"{qid} 代碼 {c}" for c in v.get("codes") or [] if c not in lc]
+            if codes:
+                e["codes"] = codes
+                e.pop("content_none", None)
+                if pair:
+                    perf = []
+                    for c in codes:
+                        if pair.get(c):
+                            p = pair[c].most_common(1)[0][0]
+                            if p not in perf:
+                                perf.append(p)
+                    if perf:
+                        e["perf"] = perf[:2]
+                st["codes"] += 1
+        if "perf" in fields and v.get("perf") and not v.get("content_none"):
+            perf = [p for p in v["perf"] if p in lp]
+            dropped += [f"{qid} 學習表現 {p}" for p in v["perf"] if p not in lp]
+            if perf:
+                e["perf"] = perf
+        if "skeleton" in fields and v.get("skeleton"):
+            if cards and v["skeleton"] not in cards:
+                dropped.append(f"{qid} 題型卡 {v['skeleton']}")
+            else:
+                e["skeleton"] = v["skeleton"]
+                st["skeleton"] += 1
+        for f in ("subtopic", "strand"):
+            if f in fields and v.get(f):
+                e[f] = v[f]
+        if v.get("confidence") is not None:
+            e["confidence"] = round(float(v["confidence"]), 2)
+        if a.note:
+            low = e.get("confidence") is not None and e["confidence"] < a.low
+            e["note"] = a.note + (f"；{LOW_MARK}" if low else "")
+            st["low"] += low
+        if e != old.get(qid):
+            st["changed"] += 1
+        st["items"] += 1
+    print(f"MERGE bank={bank.name} items={st['items']} changed={st['changed']} codes={st['codes']} "
+          f"content_none={st['content_none']} skeleton={st['skeleton']} low={st['low']} dropped={len(dropped)}")
+    for d in dropped[:20]:
+        print(f"  DROP {d}（不在題庫的代碼表或題型卡裡）")
+    if a.dry_run:
+        print("MERGE dry-run（沒有寫入）")
+        return 0
+    save(labp, dict(sorted(lab.items())))
+    if a.patch_questions:
+        patch_questions(bank, years_arg(a.patch_questions), data, lab, old, strands, a.force)
+    return 0
+
+
+def patch_questions(bank: Path, years: list[int], data: dict, lab: dict, old: dict, strands: list[str], force: bool) -> None:
+    n, skipped = 0, []
+    for _, p in question_files(bank, years):
+        qs = load(p, []) or []
+        for q in qs:
+            qid = q.get("id")
+            if qid not in data or qid not in lab:
+                continue
+            e = lab[qid]
+            official = q.get("codes") and q.get("codes") != (old.get(qid) or {}).get("codes")
+            if ("codes" in e or e.get("content_none")) and not (official and not force):
+                q["codes"] = e.get("codes") or []
+                q["perf"] = e.get("perf") or q.get("perf") or []
+                if e.get("content_none"):
+                    q["content_none"] = True
+                else:
+                    q.pop("content_none", None)
+                st = e.get("strand") or strand_of(q["codes"], strands)
+                if st:
+                    q["strand"] = st
+            elif official:
+                skipped.append(qid)
+            for f in ("skeleton", "subtopic"):
+                if e.get(f):
+                    q[f] = e[f]
+            if e.get("note"):
+                prev = (old.get(qid) or {}).get("note") or ""
+                notes = [x for x in (q.get("notes") or "").split("；") if x and x != LOW_MARK
+                         and x not in prev.split("；") and "課綱代碼待標" not in x]
+                notes += [x for x in e["note"].split("；") if x]
+                q["notes"] = "；".join(dict.fromkeys(notes))
+            n += 1
+        save(p, qs)
+    print(f"PATCH questions={n} years={years[0]}-{years[-1]}")
+    if skipped:
+        print(f"WARN 題目已有不同的代碼（多半是官方的），沒有覆蓋：{'、'.join(skipped[:10])}{' …' if len(skipped) > 10 else ''}（--force 才蓋）")
+
+
+def cmd_lowconf(a) -> int:
+    lab = load(Path(a.labels), {}) or {}
+    years = set(years_arg(a.years))
+    out = []
+    for qid, e in sorted(lab.items()):
+        if years and int(qid[:3]) not in years:
+            continue
+        conf = e.get("confidence")
+        note = e.get("note") or ""
+        if (conf is not None and conf < a.below) or LOW_MARK in note or "仍不確定" in note:
+            out.append(qid)
+    if a.out:
+        Path(a.out).write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    by_year = Counter(q[:3] for q in out)
+    print(f"LOWCONF count={len(out)} " + " ".join(f"{y}={n}" for y, n in sorted(by_year.items())))
+    return 0
+
+
+def cmd_check(a) -> int:
+    bank = Path(a.bank)
+    lab = load(Path(a.labels), {}) or {}
+    lc, lp, cards, _ = bank_tables(bank)
+    problems = []
+    for qid, e in sorted(lab.items()):
+        problems += [f"{qid} 代碼 {c} 不在學習內容" for c in e.get("codes") or [] if lc and c not in lc]
+        problems += [f"{qid} 學習表現 {p} 不在學習表現" for p in e.get("perf") or [] if lp and p not in lp]
+        if e.get("skeleton") and cards and e["skeleton"] not in cards:
+            problems.append(f"{qid} 題型卡 {e['skeleton']} 不在 cards.json")
+    for p in problems[:30]:
+        print(f"ERROR {p}")
+    print(f"LABELS_CHECK entries={len(lab)} errors={len(problems)}")
+    return 0 if not problems else 1
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    m = sub.add_parser("merge")
+    m.add_argument("--bank", required=True)
+    m.add_argument("--labels", required=True)
+    m.add_argument("--input", required=True)
+    m.add_argument("--fields", default="codes,skeleton,subtopic,strand")
+    m.add_argument("--derive-perf", help="例如 111-115：學習表現取這幾年同代碼最常搭配的")
+    m.add_argument("--note", help="寫進每筆標記的 note（說明是誰、怎麼標的、非官方）")
+    m.add_argument("--low", type=float, default=0.6)
+    m.add_argument("--patch-questions", help="例如 102-110：同時改這幾年的題目檔，不用重建")
+    m.add_argument("--force", action="store_true", help="題目已有不同代碼也覆蓋")
+    m.add_argument("--dry-run", action="store_true")
+    m.set_defaults(func=cmd_merge)
+    lo = sub.add_parser("lowconf")
+    lo.add_argument("--labels", required=True)
+    lo.add_argument("--years")
+    lo.add_argument("--below", type=float, default=0.6)
+    lo.add_argument("--out")
+    lo.set_defaults(func=cmd_lowconf)
+    c = sub.add_parser("check")
+    c.add_argument("--bank", required=True)
+    c.add_argument("--labels", required=True)
+    c.set_defaults(func=cmd_check)
+    a = ap.parse_args(argv)
+    try:
+        return a.func(a)
+    except (OSError, ValueError) as err:
+        print(f"ERROR {err}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_LABELS_PY_CBF40E600E
 
 # question-bank-builder/scripts/official_baseline.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/official_baseline.py")"
@@ -21342,6 +22094,177 @@ class UnitTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_CORPUS_PY_5E9EDE44D3
+
+# question-bank-builder/scripts/tests/test_curriculum_labels_samples.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_curriculum_labels_samples.py")"
+cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_curriculum_labels_samples.py" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_CURRICULUM_LABELS_SAMPLES_PY_A182C99B7A'
+"""curriculum_import.py、labels.py、card_samples.py（2026-12-06 把整批標記時手寫的步驟收成工具）。"""
+import json
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import card_samples as cs  # noqa: E402
+import curriculum_import as ci  # noqa: E402
+import labels as lb  # noqa: E402
+
+NS = ('xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+      'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" '
+      'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"')
+
+
+def cell(*paras):
+    return "<table:table-cell>" + "".join(f"<text:p>{p}</text:p>" for p in paras) + "</table:table-cell>"
+
+
+def make_odt(path: Path, rows: list[str], extra: str = "") -> Path:
+    body = "<table:table>" + "".join(f"<table:table-row>{r}</table:table-row>" for r in rows) + "</table:table>"
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><office:document-content {NS}><office:body><office:text>{body}{extra}</office:text></office:body></office:document-content>'
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("content.xml", xml)
+    return path
+
+
+class CurriculumImportTest(unittest.TestCase):
+    def test_roman_and_ascii_codes_paired_by_row(self):
+        with tempfile.TemporaryDirectory() as t:
+            odt = make_odt(Path(t) / "sci.odt", [
+                cell("物質") + cell("PKa-Ⅴc-1", "", "PKa-Ⅴc-2") + cell("波速與頻率。", "都卜勒效應。"),
+                cell("化學") + cell("CCa-Vc-1", "", "CCa-Vc-2") + cell("混合物的分離。", "化合物特性的差異。"),
+            ], extra="<text:p>附錄：CNa-Vc-2 人類活動與其他生物會相互影響。</text:p>")
+            found, loose = ci.parse(odt, "自然", "高中")
+            self.assertEqual(found["CCa-Vc-2"], "化合物特性的差異。")          # 英文字母 V 也收
+            self.assertEqual(found["PKa-Vc-1"], "波速與頻率。")               # 羅馬數字 Ⅴ 正規化成 V
+            self.assertNotIn("CNa-Vc-2", found)                              # 附錄的對照段落不收
+            self.assertIn("CNa-Vc-2", loose)                                 # 但寬鬆比對看得到
+
+    def test_doctype_rejected(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "bad.odt"
+            with zipfile.ZipFile(p, "w") as z:
+                z.writestr("content.xml", '<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><x>&a;</x>')
+            with self.assertRaises(ValueError):
+                ci.parse(p, "自然")
+
+    def test_compare_reports_missing_and_text(self):
+        r = ci.compare({"A-V-1": "甲", "A-V-2": "乙新"}, {"A-V-1", "A-V-2", "A-V-9"}, {"A-V-2": "乙舊", "A-V-3": "丙"})
+        self.assertEqual(r["missing_in_asset"], ["A-V-1"])
+        self.assertEqual(r["asset_only"], ["A-V-3"])
+        self.assertEqual(r["text_differs"], ["A-V-2"])
+        self.assertEqual(r["loose_not_in_table"], ["A-V-9"])
+
+
+def write(p: Path, obj) -> Path:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+    return p
+
+
+def mini_bank(root: Path) -> Path:
+    bank = root / "cap-social"
+    write(bank / "BANK.json", {"strands": ["歷史", "地理", "公民", "跨科"]})
+    write(bank / "data" / "curriculum.json", {"學習內容": {"地Ab-IV-1": {}, "歷Ba-IV-1": {}, "公Aa-IV-1": {}},
+                                               "學習表現": {"社1a-IV-1": {}, "地1b-IV-1": {}}})
+    write(bank / "題型卡" / "cards.json", [{"id": "SOC-C01"}, {"id": "SOC-C02"}])
+    write(bank / "data" / "questions_111.json", [
+        {"id": "111-01", "codes": ["地Ab-IV-1"], "perf": ["地1b-IV-1"]},
+        {"id": "111-02", "codes": ["地Ab-IV-1"], "perf": ["地1b-IV-1"]},
+        {"id": "111-03", "codes": ["歷Ba-IV-1"], "perf": ["社1a-IV-1"]}])
+    write(bank / "data" / "questions_105.json", [
+        {"id": "105-01", "codes": [], "notes": "舊課綱（九年一貫）時期試題；沒有官方試題分析（111 年起才有），課綱代碼待標"},
+        {"id": "105-02", "codes": ["公Aa-IV-1"], "notes": "官方"}])
+    return bank
+
+
+class LabelsTest(unittest.TestCase):
+    def test_merge_validates_derives_perf_and_patches(self):
+        with tempfile.TemporaryDirectory() as t:
+            bank = mini_bank(Path(t))
+            labp = write(Path(t) / "_labels" / "社會.json", {"105-01": {"skeleton": "SOC-C01"}})
+            inp = write(Path(t) / "in.json", {"cap-social": {
+                "105-01": {"codes": ["地Ab-IV-1", "地Zz-IV-9"], "confidence": 0.5},
+                "105-02": {"codes": ["歷Ba-IV-1"], "skeleton": "SOC-C09", "confidence": 0.9}}})
+            code = lb.main(["merge", "--bank", str(bank), "--labels", str(labp), "--input", str(inp),
+                            "--derive-perf", "111-115", "--note", "Agent 標記，非官方", "--patch-questions", "102-110"])
+            self.assertEqual(code, 0)
+            lab = json.loads(labp.read_text(encoding="utf-8"))
+            self.assertEqual(lab["105-01"]["codes"], ["地Ab-IV-1"])          # 不在代碼表的丟掉
+            self.assertEqual(lab["105-01"]["perf"], ["地1b-IV-1"])            # 同代碼最常搭配的學習表現
+            self.assertEqual(lab["105-01"]["skeleton"], "SOC-C01")           # 原本的題型卡保留
+            self.assertIn(lb.LOW_MARK, lab["105-01"]["note"])
+            self.assertNotIn("skeleton", lab["105-02"])                       # 不存在的題型卡不寫
+            qs = {q["id"]: q for q in json.loads((bank / "data" / "questions_105.json").read_text(encoding="utf-8"))}
+            self.assertEqual(qs["105-01"]["codes"], ["地Ab-IV-1"])
+            self.assertEqual(qs["105-01"]["strand"], "地理")
+            self.assertNotIn("課綱代碼待標", qs["105-01"]["notes"])
+            self.assertEqual(qs["105-02"]["codes"], ["公Aa-IV-1"])          # 已有不同代碼（官方）不覆蓋
+            out = Path(t) / "low.json"
+            lb.main(["lowconf", "--labels", str(labp), "--years", "102-110", "--out", str(out)])
+            self.assertEqual(json.loads(out.read_text(encoding="utf-8")), ["105-01"])
+            self.assertEqual(lb.main(["check", "--bank", str(bank), "--labels", str(labp)]), 0)
+
+    def test_content_none_needs_valid_perf(self):
+        with tempfile.TemporaryDirectory() as t:
+            bank = mini_bank(Path(t))
+            labp = write(Path(t) / "_labels" / "社會.json", {})
+            inp = write(Path(t) / "in.json", {"105-01": {"content_none": True, "perf": ["社1a-IV-1"]},
+                                               "105-02": {"content_none": True, "perf": ["xx"]}})
+            lb.main(["merge", "--bank", str(bank), "--labels", str(labp), "--input", str(inp)])
+            lab = json.loads(labp.read_text(encoding="utf-8"))
+            self.assertTrue(lab["105-01"]["content_none"])
+            self.assertEqual(lab["105-01"]["codes"], [])
+            self.assertNotIn("105-02", {k for k, v in lab.items() if v})
+
+
+CARDS = [
+    {"id": "GMA-F01", "kind": "fill", "sample": {"stem": "求值", "options": [], "answer": "34.5（三格依序填 3、4、5）"}},
+    {"id": "GMA-F04", "kind": "fill", "sample": {"stem": "坐標", "options": [], "answer": "(1,5,−4)（四格依序填 1、5、−、4）"}},
+    {"id": "GENG-M01", "kind": "multi", "sample": {"stem": "選出", "options": ["a", "b", "c"], "answer": ["A", "D"]}},
+    {"id": "GENG-X01", "kind": "mixed", "sample": {"stem": "填字", "answer": {"A": ["repairing", "fixing"], "B": ["waste"]}}},
+    {"id": "GSCI-G01", "kind": "group", "sample": {"stimulus": "電廠", "items": [
+        {"stem": "多少度？", "options": ["6", "60"], "answer": "E", "type": "choice"},
+        {"stem": "哪些對？", "options": ["x"], "answer": "BD", "type": "multi"}]}},
+    {"id": "GENG-W01", "kind": "writing", "sample": {"stem": "作文"}},
+    {"id": "GCHI-C01", "kind": "choice", "sample": {"stem": "字形", "options": ["a"], "answer": "B", "checked_by": "self（待另一個 Agent 盲解）"}},
+]
+
+
+class CardSamplesTest(unittest.TestCase):
+    def bank(self, t):
+        b = Path(t) / "gsat-x"
+        write(b / "題型卡" / "cards.json", CARDS)
+        return b
+
+    def test_export_hides_answers_and_splits_groups(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = cs.export(self.bank(t))
+            ids = [x["card"] for x in out]
+            self.assertIn("GSCI-G01#2", ids)
+            self.assertNotIn("GENG-W01", ids)                                 # 寫作卡不匯出
+            self.assertFalse(any("answer" in x or "checked_by" in x for x in out))
+
+    def test_compare_normalises_and_marks(self):
+        with tempfile.TemporaryDirectory() as t:
+            b = self.bank(t)
+            blind = [{"card": "GMA-F01", "answer": "34.5"}, {"card": "GMA-F04", "answer": "(1, 5, -4)"}, {"card": "GENG-M01", "answer": "AD"},
+                     {"card": "GENG-X01", "answer": "(A) fixing (B) waste"}, {"card": "GSCI-G01#1", "answer": "E"},
+                     {"card": "GSCI-G01#2", "answer": "B、D"}, {"card": "GCHI-C01", "answer": "C", "issue": "兩個答案"},
+                     {"card": "GENG-W01", "answer": "非選，略"}]
+            r = cs.compare(b, blind)
+            self.assertEqual(r["summary"], {"same": 6, "diff": 1, "skipped": 1, "unknown_card": 0})
+            self.assertEqual(r["all_same_cards"], ["GENG-M01", "GENG-X01", "GMA-F01", "GMA-F04", "GSCI-G01"])
+            self.assertEqual(cs.mark(b, r["all_same_cards"]), 5)
+            cards = {c["id"]: c for c in json.loads((b / "題型卡" / "cards.json").read_text(encoding="utf-8"))}
+            self.assertIn(cs.OK_TEXT, cards["GSCI-G01"]["sample"]["checked_by"])
+            self.assertIn("待另一個 Agent", cards["GCHI-C01"]["sample"]["checked_by"])   # 不一致的卡不標
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_CURRICULUM_LABELS_SAMPLES_PY_A182C99B7A
 
 # question-bank-builder/scripts/tests/test_fingerprint.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_fingerprint.py")"
