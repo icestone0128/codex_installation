@@ -14097,8 +14097,12 @@ def inline_type(text: str) -> tuple[str | None, float | None]:
         if sm:
             scores.append(sm.group(1))
     t2 = re.sub(r"(?<=\d)\s*\n\s*(?=分)", "", t)  # 國文：「（占2分，作答字數…）」「①占2分」「（1）…，占2分」
-    scores += [m.group(1) for m in re.finditer(r"占\s*(\d+(?:\.\d+)?)\s*分", t2)
+    scores += [m.group(1) for m in re.finditer(r"(?<!各)占\s*(\d+(?:\.\d+)?)\s*分", t2)
                if not re.search(r"題\s*[（(]\s*$", t2[max(0, m.start() - 4):m.start()])]  # 「第二題（占14 分）」是下一大題
+    for m in re.finditer(r"各占\s*(\d+(?:\.\d+)?)\s*分", t2):  # 「（「感官」與「大腦」各占2分）」：前面列幾項就乘幾
+        head = t2[t2.rfind("（", 0, m.start()) + 1:m.start()]
+        k = max(1, len(re.findall(r"「[^」]+」", head)))
+        scores.append(str(float(m.group(1)) * k))
     vals = [float(x) for x in scores]
     heads += [False] * (len(vals) - len(heads))
     for i in range(len(vals) - 1):  # 「說明理由。（4 分）」後面答案卷表頭又拆成「立場（2 分）」「理由（2 分）」：拆開的小欄不再加
@@ -20642,6 +20646,7 @@ class InlineScoreTest(unittest.TestCase):
         self.assertEqual(ce.inline_type("變化趨勢。（1 分）\n來自哪種？（擇一打勾，1 分）\n判斷理由（2 分）")[1], 4.0)
         self.assertEqual(ce.inline_type("（①占2分，10字以內；②占2\n分，10字以內）\n第二題（占8 分）")[1], 4.0)
         self.assertEqual(ce.inline_type("規則為何？（占2分，作答字數：20字以內）\n（（1）請抄錄文句，占2分）")[1], 4.0)
+        self.assertEqual(ce.inline_type("特徵？（占4分）\n路徑是什麼？（「感官」與「大腦」各占2分，作答字數：各10字）")[1], 8.0)
 
 
 class GuideSplitTest(unittest.TestCase):
