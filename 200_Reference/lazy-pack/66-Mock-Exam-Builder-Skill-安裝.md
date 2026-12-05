@@ -162,7 +162,7 @@ name: mock-exam-builder
 description: "觸發：會考或學測模擬卷、段考卷（國小國中高中）、照卷型出卷、依等第或弱點出卷、分批接著出卷；含規準樣卷與 PDF。"
 metadata:
   short-description: "依會考、學測、段考卷型排藍圖、出整份卷（國小到高中各科），跑分階段品質關卡、樣卷盲改、排版成正式卷或段考卷 PDF 並換算參考等級"
-  version: "0.5.0"
+  version: "0.6.0"
   last-updated: "2026-12-05"
 ---
 
@@ -322,7 +322,7 @@ metadata:
 - **學測照會考的習慣出**：學測社會單題依科成段（會考穿插）、數學與自然是五個選項、多選有部分給分、混合題有非選；先讀 `subject-guides.md` 當科的學測段落。
 - **段考卷型當官方數字**：`school-*` 的時間、題數、配分與易中難比例、`clock` 的作答時間都是本技能的預設或粗估，不是官方規定；照學校考古題就用 `--form bank`。
 - **一次寫完整份卷**：錯誤累積到最後才看得到，對話也會塞爆。用 `expand`、`save-batch` 分批，每存 2～3 批換新對話只讀 `NEXT.md`；狀態檔只讓工具寫，不手改。
-- **詞彙表沒下載就以為檢查過**：沒有詞彙表時只會有「未載入詞彙表」的 WARN；國中小 2,000 字與教育部字表沒有公開下載網址，要手動下載再 `vocab import`。
+- **詞彙表沒下載就以為檢查過**：沒有詞彙表時只會有「未載入詞彙表」的 WARN。`gates.py vocab fetch moe-en-2000 moe-hanzi-4808 ceec-en-6levels --yes` 一次下載並建表（2026-12-05 找到官方網址並實測：國教院英語文領綱 PDF 附錄五 → 1,991 個單字、教育部筆順學習網常用字 PDF → 4,808 字、大考中心詞彙表 → 6,554 筆）；字表放在本機 `$AGENT_DATA_HOME/exam-data/vocab/`，每台電腦各跑一次。次常用國字表（6,343 字）官方只有掃描圖，沒有文字檔，高中國文卷的次常用字檢查目前做不到。
 - **時事題只放新聞標題**：`current_context` 要寫 `relation` 與 `removal_test`，事件日要在出題日前一年內；數學卷不印網址與「資料來源：」。
 - **用生圖或描別人的圖當答案依據**：數值、長度、角度會跑掉，也可能抄到別人的圖。答案要看圖判斷的，一律寫 `visual` 讓 `figure.py` 從資料畫；只用灰階與網紋，題目不要問顏色。
 - **照片沒問就下載、地圖沒標出處**：`photo.py use` 沒有 `--yes` 只列清單；NC、ND 授權不收。縣市界線依政府資料開放授權須標出處，`render` 會在最後提示，卷末要印。
@@ -2921,10 +2921,10 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/stage-gates.json" <<'AGENT_
     "會考@國中": {"difficulty": {"mean_p": [0.56, 0.73]}}
   },
   "wordlists": [
-    {"id": "moe-en-2000", "kind": "en", "name": "國民中小學英語基本字彙（2,000 字，其中 1,200 字為國小階段）", "stages": ["國小", "國中"], "url": null, "landing": "國家教育研究院課程綱要網頁的十二年國教英語文領綱附錄", "license": "教育部公布的課綱附錄；只放在本機比對，不散布、不放進技能或 Git", "levels": "匯入檔每行「單字<Tab>級數」：1＝國小 1,200 字，2＝其餘 800 字；沒寫級數就當同一級", "note": "上游沒有這份字表的網址，待補並實測"},
+    {"id": "moe-en-2000", "kind": "en", "name": "國民中小學英語基本字彙（2,000 字，其中 1,200 字為國小階段）", "stages": ["國小", "國中"], "url": "https://www.naer.edu.tw/upload/1/16/doc/812/(%E7%99%BC%E5%B8%83%E7%89%88)%E5%9C%8B%E6%B0%91%E4%B8%AD%E5%B0%8F%E5%AD%B8%E6%9A%A8%E6%99%AE%E9%80%9A%E5%9E%8B%E9%AB%98%E7%B4%9A%E4%B8%AD%E7%AD%89%E5%AD%B8%E6%A0%A1-%E8%AA%9E%E6%96%87%E9%A0%98%E5%9F%9F-%E8%8B%B1%E8%AA%9E%E6%96%87%E8%AA%B2%E7%A8%8B%E7%B6%B1%E8%A6%81.pdf", "landing": "國家教育研究院〈十二年國民基本教育課程綱要 語文領域－英語文〉（發布版）PDF 附錄五：參考字彙表（2,000 字）", "license": "教育部公布的課綱附錄；只放在本機比對，不散布、不放進技能或 Git", "levels": "匯入檔每行「單字<Tab>級數」：1＝國小 1,200 字，2＝其餘 800 字；沒寫級數就當同一級", "note": "2026-12-05 實測：附錄五表一 1,241 條、表二 795 條（含片語與拼法變體），建表後 1,991 個單字（第 1 級 1,214、第 2 級 777）", "filename": "naer-english-curriculum.pdf", "extract": "moe-en-appendix5"},
     {"id": "ceec-en-6levels", "kind": "en", "name": "大考中心高中英文參考詞彙表（111 學年度起適用，六級）", "stages": ["高中"], "url": "https://www.ceec.edu.tw/SourceUse/ce37/4.pdf", "filename": "ceec-english-vocabulary.pdf", "size_hint": null, "license": "大學入學考試中心的著作；只放在本機比對，不散布、不放進技能或 Git", "levels": "PDF 每筆「單字 詞性 級數」，建表時讀出 1～6 級", "note": "網址取自上游；PDF 版面解析與檔案大小待實測"},
-    {"id": "moe-hanzi-4808", "kind": "hanzi", "name": "教育部常用國字標準字體表（4,808 字）", "stages": ["國小", "國中", "高中"], "url": null, "landing": "教育部國語文相關網站的標準字體表頁面", "license": "教育部公告的字表；只放在本機比對", "levels": "字表裡出現的每個中文字都算常用字", "note": "上游沒有網址，待補並實測"},
-    {"id": "moe-hanzi-6343", "kind": "hanzi", "name": "教育部次常用國字標準字體表（6,343 字）", "stages": ["高中"], "url": null, "landing": "教育部國語文相關網站的標準字體表頁面", "license": "教育部公告的字表；只放在本機比對", "levels": "高中卷把常用與次常用合起來當可用字", "note": "上游沒有網址，待補並實測"}
+    {"id": "moe-hanzi-4808", "kind": "hanzi", "name": "教育部常用國字標準字體表（4,808 字）", "stages": ["國小", "國中", "高中"], "url": "https://stroke-order.learningweb.moe.edu.tw/download/4808.pdf", "landing": "教育部《國字標準字體筆順學習網》教學資源「教育部常用字下載(.pdf)」", "license": "教育部公告的字表；只放在本機比對", "levels": "字表裡出現的每個中文字都算常用字", "note": "2026-12-05 實測：A00001～A04808 共 4,808 字（4.3 MB）；A02149 的 Unicode 欄印錯，以印出的字「汨」為準", "filename": "moe-4808.pdf", "extract": "moe-hanzi-codes"},
+    {"id": "moe-hanzi-6343", "kind": "hanzi", "name": "教育部次常用國字標準字體表（6,343 字）", "stages": ["高中"], "url": null, "landing": "教育部語文成果網〈國字標準字體楷書母稿〉次常用字索引（B 字號）", "license": "教育部公告的字表；只放在本機比對", "levels": "高中卷把常用與次常用合起來當可用字", "note": "2026-12-05 查過：官方只有逐頁掃描圖（楷書母稿網站），沒有文字檔或開放資料可下載；全字庫開放資料也沒有教育部字號分類。要用時得另外整理"}
   ]
 }
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_ASSETS_STAGE_GATES_JSON_3522F48E12
@@ -9049,7 +9049,63 @@ def parse_wordlist(text: str, kind: str) -> dict:
     return entries
 
 
-def extract_text(path: Path) -> str:
+def _pdf_pages(path: Path) -> list[str]:
+    try:
+        import pymupdf  # type: ignore
+    except ImportError:
+        try:
+            import fitz as pymupdf  # type: ignore
+        except ImportError:
+            raise SystemExit("讀 PDF 要 PyMuPDF：改用 python-tools-python 執行，或把 PDF 轉成文字檔再 vocab import")
+    with pymupdf.open(str(path)) as pdf:
+        return [pg.get_text("text") or "" for pg in pdf]
+
+
+def extract_moe_en_appendix(path: Path) -> str:
+    """十二年國教英語文領綱 PDF 的附錄五：表一（基本 1,200 字）→ 級數 1、表二（其他 800 字）→ 級數 2，
+    到表三（同一批字依主題重排）或附錄六停。回傳「單字<Tab>級數」一行一筆。"""
+    pages = _pdf_pages(path)
+    start = next((i for i, t in enumerate(pages) if "表一、基本" in t), None)
+    if start is None:
+        raise SystemExit(f"{path.name} 找不到附錄五「表一、基本 1,200 字」；不是英語文領綱 PDF？")
+    level, seen = 1, {}
+    for t in pages[start:]:
+        for raw in t.splitlines():
+            s = raw.strip()
+            if s.startswith("表三") or s.startswith("附錄六"):
+                return "".join(f"{w}\t{lv}\n" for w, lv in seen.items())
+            if not s or re.fullmatch(r"\d{1,3}", s) or s.startswith("附錄五"):
+                continue
+            if s.startswith("表一") or s.startswith("表二"):
+                level = 1 if s.startswith("表一") else 2
+                continue
+            for tok in re.sub(r"^[A-Z]-\s*", "", s).split(","):
+                tok = re.sub(r"\s+", " ", tok).strip()
+                if tok:
+                    seen.setdefault(tok, level)
+    return "".join(f"{w}\t{lv}\n" for w, lv in seen.items())
+
+
+def extract_moe_hanzi_codes(path: Path) -> str:
+    """教育部筆順學習網的「教育部常用字」PDF：每筆是「序號、字號 A0xxxx、Unicode、字」，只取字那一欄
+    （說明文字不算）。Unicode 欄和字對不上時以印出的字為準（A02149「汨」的碼欄印成 6c69，2026-12-05 以《異體字字典》核對）。"""
+    lines = [ln.strip() for t in _pdf_pages(path) for ln in t.splitlines()]
+    out = {}
+    for i, ln in enumerate(lines):
+        m = re.fullmatch(r"[AB](\d{5})", ln)
+        if m and i + 2 < len(lines) and re.fullmatch(r"[0-9a-fA-F]{4,5}", lines[i + 1]) and len(lines[i + 2]) == 1:
+            out[int(m.group(1))] = lines[i + 2]
+    if not out:
+        raise SystemExit(f"{path.name} 讀不到「字號、Unicode、字」的欄位")
+    return "".join(out[k] for k in sorted(out)) + "\n"
+
+
+EXTRACTORS = {"moe-en-appendix5": extract_moe_en_appendix, "moe-hanzi-codes": extract_moe_hanzi_codes}
+
+
+def extract_text(path: Path, how: str | None = None) -> str:
+    if how and path.suffix.lower() == ".pdf" and how in EXTRACTORS:
+        return EXTRACTORS[how](path)
     if path.suffix.lower() == ".pdf":
         try:
             import pymupdf  # type: ignore
@@ -9078,7 +9134,7 @@ def build_list(list_id: str, src: Path) -> dict:
     if list_id not in reg:
         raise SystemExit(f"沒有登錄 {list_id}；先看 vocab list")
     entry = reg[list_id]
-    entries = parse_wordlist(extract_text(src), entry.get("kind", "en"))
+    entries = parse_wordlist(extract_text(src, entry.get("extract")), entry.get("kind", "en"))
     if not entries:
         raise SystemExit(f"{src.name} 裡讀不到{'字' if entry.get('kind') == 'hanzi' else '單字'}，格式可能不對（待實測）")
     out = {"id": list_id, "kind": entry.get("kind", "en"), "name": entry.get("name"),
@@ -18625,7 +18681,7 @@ class ProfileAndCliTest(GatesBase):
         old = gates._download
         gates._download = lambda url, dest: calls.append(url) or 0
         try:
-            code, out = self.cli("vocab", "fetch", "ceec-en-6levels", "moe-hanzi-4808")
+            code, out = self.cli("vocab", "fetch", "ceec-en-6levels", "moe-hanzi-6343")   # 次常用字表官方沒有文字檔
         finally:
             gates._download = old
         self.assertEqual((code, calls), (0, []))
@@ -18661,6 +18717,44 @@ class ProfileAndCliTest(GatesBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OfficialWordlistExtractTest(unittest.TestCase):
+    """官方字表的 PDF 轉換（2026-12-05 對真實檔案實測後補）：英語文領綱附錄五、教育部常用字的字號欄。"""
+    def _pdf(self, pages: list[str], path: Path):
+        try:
+            import pymupdf
+        except ImportError:
+            self.skipTest("需要 PyMuPDF（用 python-tools-python 跑）")
+        doc = pymupdf.open()
+        for text in pages:
+            pg = doc.new_page()
+            pg.insert_text((50, 60), text, fontname="china-t", fontsize=9)
+        doc.save(str(path))
+
+    def test_english_appendix_tables_one_and_two_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "en.pdf"
+            self._pdf(["附錄四：無關\nfoo, bar",
+                       "54\n附錄五：參考字彙表（2,000 字）\n表一、基本1, 200 字（依字母排列）\nA- a/an, a few, able, apple\nB- baby, bag",
+                       "表二、其他常用800 字（依字母排列）\nA- accept, accident\nW- worm\n表三、參考字彙表（2,000 字），依主題分類\n1. People\n---adult"], p)
+            text = gates.extract_moe_en_appendix(p)
+            rows = dict(line.split("\t") for line in text.strip().splitlines())
+            self.assertEqual(rows["apple"], "1")
+            self.assertEqual(rows["accept"], "2")
+            self.assertNotIn("foo", rows)                       # 附錄五以前的不算
+            self.assertNotIn("---adult", rows)                  # 表三（同一批字依主題重排）不算
+            entries = gates.parse_wordlist(text, "en")
+            self.assertEqual(entries["baby"], 1)
+            self.assertEqual(entries["worm"], 2)
+
+    def test_hanzi_code_column_keeps_printed_character(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "4808.pdf"
+            self._pdf(["教育部4808個常用字說明：本資料「常用字」欄\n02148\nA02148\n6c5f\n江\n02149\nA02149\n6c69\n汨\n02150\nA02150\n6c60\n池"], p)
+            text = gates.extract_moe_hanzi_codes(p)
+            self.assertEqual(text.strip(), "江汨池")              # 說明文字不算；碼欄印錯時以印出的字為準
+            self.assertEqual(set(gates.parse_wordlist(text, "hanzi")), {"江", "汨", "池"})
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_GATES_PY_5FAA4AEE94
 
 # mock-exam-builder/scripts/tests/test_layout.py

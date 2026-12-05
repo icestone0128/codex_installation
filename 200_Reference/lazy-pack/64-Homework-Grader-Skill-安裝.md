@@ -97,8 +97,8 @@ name: homework-grader
 description: "觸發：批改作業、改考卷、批改練習、判讀考卷上學生寫了什麼、找哪一步錯、規準給分、證明與畫圖批改。逐題判讀並寫回饋。"
 metadata:
   short-description: "判讀考卷作答痕跡、批改練習與作業、規準給分、證明與畫圖批改"
-  version: "0.2.0"
-  last-updated: "2026-12-04"
+  version: "0.4.0"
+  last-updated: "2026-12-05"
 ---
 
 # 批改作業（homework-grader）
@@ -156,13 +156,13 @@ metadata:
 
 ### 共同步驟（每一題）
 
-1. **前處理**：照片轉正（EXIF）、必要時裁切；歪斜或反光到讀不穩就請使用者重拍。
-2. **切題與對位**（A、C）：依卷面題號切；對不上、缺題、重複的標無法對位，不猜。每一題都裁切放大再讀。
+1. **前處理（轉正）**：整頁照片先跑 `scripts/flatten_photo.py`，找紙張的四個角，把歪斜與透視拉正（EXIF 轉向一起處理），之後的判讀、紅筆座標與裁切都用轉正後的圖。找不到角（`ok: false`）就看 `--overlay` 或原圖，用 `--corners` 指定四個角再跑；轉正後是橫的或倒的用 `--rotate`。反光、對焦失敗到讀不穩才請使用者重拍。
+2. **切題與對位**（A、C）：依卷面題號切；對不上、缺題、重複的標無法對位，不猜。每一題都裁切放大再讀。一題的裁切要包含**題號、題目、學生的答案和這一題所有的算式與草稿**（寫在題目旁邊、下方空白、頁邊的都算）：從這一題的題號到下一題的題號、整個頁寬，草稿寫得更遠就再加一塊；不要只切答案欄。
 3. **痕跡分類**：學生作答／學生草稿／劃掉／空白／評分記號／分數／紅筆訂正／背面透字／塗鴉。老師或家長的筆跡不能當成學生作答。細節見 `trace-reading.md`。
 4. **只轉寫、不評分**：學生的字逐行照抄，不補不改；劃掉的不抄；看不清寫 `?`；圖寫〔圖：…〕。判讀不穩時另外再獨立轉寫一次互相核對。
 5. **抄最後答案**：先看答欄、括號，再看最後一行；照抄到 `final`。
 6. **判斷等價**：`python-tools-python scripts/check_answer.py`；不要自己心算對錯。程式回 `unreadable` 或 `needs_review` 時，核對後再定案。
-7. **答錯才找錯**：找最上面那一個錯的步驟，寫 `first_error`（第幾行、逐字引文、為什麼、怎麼改）。有等號鏈或解方程式就跑 `scripts/check_steps.py`（解方程式把題目那一行放第一行）。行號或引文對不上就只留文字。
+7. **答錯才找錯**：找最上面那一個錯的步驟，寫 `first_error`（第幾行、逐字引文、為什麼、怎麼改）。選擇題、填充題旁邊有草稿算式時也一樣：草稿照抄成 `transcription`，從草稿找第一個錯的步驟；沒有寫算式就照第 8 步推測，回饋寫明看不到過程。有等號鏈或解方程式就跑 `scripts/check_steps.py`（解方程式把題目那一行放第一行）。行號或引文對不上就只留文字。
 8. **沒寫完推測停在哪一步**：依已寫的最後一步與正解比對，寫 `stopped_at`，一律標推測，並寫依據哪一行。
 9. **錯因與誤解代碼**：錯因用錯題拆解卡五類（觀念不清／條件漏看／計算失誤／題意誤解／方法選錯）；誤解代碼用 `misconceptions.md` 的代碼，和 `math-practice-kit` 遊戲同一套。
 10. **回饋**：繁體中文、學生看得懂、80 字內；答對具體稱讚一處；答錯只點一個關鍵與一個修正方向，不給完整答案。
@@ -180,9 +180,11 @@ metadata:
 | `check_steps.py` | 等號鏈或解方程式逐行驗證，回報第一個不成立的那一行 |
 | `check_reasons.py` | 證明題理由對到 `proof-reasons.md` 的正式名稱，標缺理由、無效理由、方向用反、跳步、循環 |
 | `vote.py` | 多次判讀合併：多數決、平手取保守、算信心、標需覆核；`--out` 存檔 |
+| `flatten_photo.py` | 考卷照片轉正：找紙張四個角（OpenCV），透視拉成長方形（預設 A4 比例），去掉 EXIF／GPS；找不到角就輸出原圖並回報 `ok: false`（結束碼 3），可用 `--corners` 手動指定、`--rotate` 旋轉、`--overlay` 畫出找到的角核對 |
 | `redpen.py` | 紅筆疊在照片上，原圖雜湊不變；座標不合理就把文字列在圖下方。圈線預設量筆跡避字：壓到字就收緊成圓角框、改畫側邊直線，再不行就不圈；標籤、底線、勾叉也避字，標籤離得遠就畫引導線或配編號（`--no-ring-avoid` 全部回到舊畫法） |
 | `mask_photo.py` | 遮蔽姓名、座號、學號、班級、簽名區域，並去掉 EXIF |
 | `choice_errors.py` | 單選題選錯時：學生選的選項對到卷子 `distractor_notes`（「(B) …」）；題目來自題庫（`source: bank:<id>`）或就是官方試卷（`--year`）時，加上全國與待加強學生選這個錯誤選項的百分比、在錯誤選項裡排第幾；`--write` 寫回 `chosen`、`distractor_note`、`trap_stats`，不改對錯與誤解代碼 |
+| `agreement.py` | AI 批改準不準：`template` 產生空白的人工批改表（題號、滿分，沒有 AI 的對錯與分數），人改完 `compare` 逐題比，算對錯一致率、分數完全一致與差 1 分以內的比例、平均差、總分差，列出不一致的題目；也能比兩份 `GRADING.json`（兩個模型） |
 | `make_report.py` | `--check` 檢查 `GRADING.json`（含規準分數不是任何一級、超過滿分；寫作測驗要 `holistic: true`、級分 0～6 整數）；`--out` 檢查通過才存檔；產生 `GRADING.md` 與可列印的 `feedback.html` |
 | `mathparse.py` | 上面幾支共用的算式剖析（不經過 eval） |
 
@@ -214,10 +216,13 @@ metadata:
 - 模式 A：卷面每個痕跡不是歸到某題的 `marks`，就是在 `unassigned`；紅筆訂正沒有被當成學生作答。
 - `first_error.quote` 逐字出現在 `transcription` 那一行；`stopped_at` 標推測並寫依據。
 - 輸出沒有姓名、座號、學號、班級、簽名；要給別人的照片已經過 `mask_photo.py`。
+- 批改結果要直接發還給學生（不經人複核）之前，至少用真實作答驗一次準確度：同一份作答請人獨立改一次，`agreement.py compare` 的對錯一致率與分數差寫進回報；不一致的題目先修提示或流程。
 - 紅筆圖：`redpen.py` 結束碼 0 且回報 `input_unchanged: true`（1＝原圖被改動，紅筆圖不要用；2＝輸入有問題，看 stderr）；`ring` 是 `skipped` 的圈，回饋單文字有寫到那一步。
 
 ## Gotchas
 
+- **歪的照片直接裁**：沒轉正就裁，題目是斜的，框一題會切到上下兩題、切掉旁邊的算式。整頁照片一律先 `flatten_photo.py`，紅筆與裁切的座標都以轉正後的圖為準。
+- **只裁答案欄**：選擇題只框括號、填充題只框底線，就看不到學生寫在旁邊的算式，也找不出錯在哪一步。裁切要從題號框到下一題前、整個頁寬。
 - **紅筆字母寫在兩題中間**：最常歸錯題。用三點對位（最近的題號、那題有沒有錯誤記號、內容和那題正解是否一致），對不上就放 `unassigned`。
 - **紅筆不等於老師**：家長、補習老師也用紅筆。評分記號與分數記 `grading_mark`／`score`，紅筆寫的字和算式記 `redpen_correction`，不寫是誰。
 - **跨題的大勾不代表兩題都對**：對錯以正解比對為準，記號只當佐證。
@@ -244,7 +249,7 @@ metadata:
 - Codex adapter：用 Codex 的本機看圖工具讀照片與裁切圖；多次獨立判讀可用子代理（`spawn_agent`）各轉寫一次，不把第一次的結果給它。
 - Claude adapter：用 Read 工具讀圖片檔；多次獨立判讀可開子代理，各自裁切轉寫後回傳 JSON，再用 `vote.py` 合併。
 - AntiGravity adapter：用它的檔案或圖片檢視讀照片；沒有子代理時依序重做轉寫，第二次不參考第一次。
-- Fallback：Agent 看不到圖時，請使用者把照片附在對話裡，或先用 `doc-to-md` 的本機 OCR 轉文字（OCR 只當參考，手寫數學仍要人工核對）；沒有 `python-tools-python` 時用有 SymPy 與 Pillow 的 `python3`。
+- Fallback：沒有 OpenCV 時 `flatten_photo.py` 不能自動找角，看圖用 `--corners` 指定四個角（改用 Pillow 轉換）。Agent 看不到圖時，請使用者把照片附在對話裡，或先用 `doc-to-md` 的本機 OCR 轉文字（OCR 只當參考，手寫數學仍要人工核對）；沒有 `python-tools-python` 時用有 SymPy 與 Pillow 的 `python3`。
 - Verification：三條路徑都要產出通過 `make_report.py --check` 的 `GRADING.json`，同一份作答得到相同的 `verdict`。
 
 ## 來源與授權
@@ -800,13 +805,13 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/trace-reading.md" <<'AGEN
 ## 1. 先放大再判讀
 
 - 整張看一次只用來找題號和版面；每一題都要裁切放大再讀。整張看的時候，小字母、紅筆位置和字形都會看錯。
-- 照片有 EXIF 轉向時先轉正（`PIL.ImageOps.exif_transpose`），之後所有座標都以轉正後的畫面為準。
+- 整頁照片先用 `scripts/flatten_photo.py` 轉正（EXIF 轉向、找紙張四個角、拉正歪斜與透視），之後所有座標都以轉正後的畫面為準。自動找不到角時，看原圖估四個角用 `--corners` 再跑，跑完打開轉正圖確認題目是水平的。
 - 裁切出來的小圖是個資：只放本次執行的暫存資料夾，用完刪掉，不放進專案或共用區。
 - 嚴重歪斜、反光或對焦失敗，判讀不穩時，先請使用者重拍，不要硬讀。
 
 ## 2. 切題與對位
 
-- 依卷面印的題號切：從這一題的題號到下一題的題號之間，加上右側空白處。
+- 依卷面印的題號切：從這一題的題號到下一題的題號之間，整個頁寬（含右側空白與頁邊）。裁切要看得到題號、題目、學生的答案和這一題的所有算式與草稿；草稿寫到別處（頁尾、背面）就再切一塊，不要只切答案欄。
 - 題號對不上、缺題、同一題號出現兩次：這些題標「無法對位」（`verdict: unreadable`、`needs_review: true`），不要猜。
 - 每一個痕跡都要歸到某一題，或明確放進最外層 `unassigned`。左右空白處的草稿、上方的計算、跨兩題的大記號，對不到就放 `unassigned`，不硬塞給最近的題目。
 
@@ -845,6 +850,7 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/trace-reading.md" <<'AGEN
 - 不是一行一行寫的痕跡（寫在印好的數字上方的因數、題目算式上加的符號）用「印好的內容→學生寫的」轉寫，例如 `21→3、7`、`−(−5)→+`；箭頭左邊是卷面印的字，不是學生寫的，位置另外寫在 `marks[].where`。不要在 `transcription` 裡加自己的說明文字。
 - 選擇題的作答字形不標準（像倒三角的 D、像 3 的 B）時，在 `evidence` 寫出依據（例如「旁邊寫了 55=5×11，支持選 D」），信心降到 0.8 以下；沒有旁證就標需覆核。
 - 判讀不穩的題目，第二次獨立轉寫一次（重新裁切、不看第一次的結果）再比對；兩次不同就用 `vote.py` 合併或標需覆核。
+- 答案欄和算式最後的結果不一樣（例如算式最後寫 `= −0.6`，答案欄讀成 `0.6`）：先放大重看答案欄，負號、小數點常壓在底線或印刷字上。放大後還是不一樣，照答案欄抄 `final`，在 `evidence` 寫明兩者不同、信心降到 0.8 以下。
 
 ## 6. 正解從哪裡來
 
@@ -855,6 +861,7 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/trace-reading.md" <<'AGEN
 ## 7. 答錯與沒寫完：推測停在哪一步
 
 - 有過程的錯題：找最上面那一個錯的步驟（`first_error`），能用 `check_steps.py` 就用。
+- 錯的步驟前面有看不清的行（`?`）或字壓到印刷字：不要直接說錯在下一行。先推看不清的那一行要寫成什麼才接得上下一行（例如上一行是 `5(x − 2) = 13`，看不清的那一行是 `5x − ? = 13`，下一行是 `5x = 15`：從下一行推回去，看不清的多半是 `2`，學生乘開時漏乘了 5，錯在看不清的那一行）；推得出來就以那一行為第一個錯的步驟、`why` 寫出推論依據、信心降到 0.8 以下；推不出來就寫 `stopped_at`（推測）並標需覆核。選擇題、填充題寫在旁邊的草稿也算過程：照抄成 `transcription`，從草稿找第一個錯的步驟。
 - 過程只寫一半或只有選項：寫 `stopped_at`，依據哪一行鉛筆痕跡、可能卡在什麼，一律 `inferred: true`。例如鉛筆只寫到約分，選項卻是約分後的分子，推測把「約分後的數」當成題目要的量。
 - 誘答選項能算出錯法時，把那個算法寫出來當推測依據；推不出來就寫「看不出卡在哪一步」，不要編。
 - 完全空白：`verdict: blank`，`stopped_at: {step: "沒有作答", inferred: false}`。
@@ -963,6 +970,202 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/writing-test.md" <<'AGENT
 - **一個錯字扣一點**：會考是整體評分，錯字看的是多寡和影不影響閱讀。
 - **改學生的作文**：回饋只示範改寫一句，不代寫段落，也不把學生作文上傳到外部服務。
 AGENT_LAZYPACK_HOMEWORK_GRADER_REFERENCES_WRITING_TEST_MD_8C25F8636C
+
+# homework-grader/scripts/agreement.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/scripts/agreement.py")"
+cat > "{{SYNC_ROOT}}/skills/homework-grader/scripts/agreement.py" <<'AGENT_LAZYPACK_HOMEWORK_GRADER_SCRIPTS_AGREEMENT_PY_55DA436D76'
+#!/usr/bin/env python3
+"""AI 批改和人工批改的一致率：AI 批得準不準，用同一份作答請人也改一次再比。
+
+  python-tools-python scripts/agreement.py template GRADING.json --out 人工批改.csv
+      產生空白的人工批改表（題號、滿分、AI 讀到的答案；verdict 與 score 欄空著給人填）。
+      人填的時候不要看 AI 的對錯與分數（表上沒有），才是獨立的第二次批改。
+  python-tools-python scripts/agreement.py compare GRADING.json 人工批改.csv [--md 比對.md] [--json 比對.json]
+      逐題比：對錯一致率、分數完全一致率、差 1 分以內的比例、平均差幾分、總分差；列出不一致的題目。
+      人工那份也可以是另一份 GRADING.json（例如另一個模型的批改）。
+
+- verdict 用 correct／incorrect／blank／unreadable（也接受：對、錯、沒寫、看不清、O、X）。
+- score 空白時：選擇與填充依 verdict 當成滿分或 0 分；計算題要填分數。
+- 只比兩份都有的題目；只有一邊有的列在 missing。人工標 unreadable、或 AI 標 needs_review 的題目照樣比，另外計數。
+- 結束碼：0＝比完；2＝輸入有問題。一致率高低不影響結束碼（要不要放行由人決定）。
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+from pathlib import Path
+
+VERDICT_ALIASES = {"correct": "correct", "對": "correct", "o": "correct", "✓": "correct", "v": "correct",
+                   "incorrect": "incorrect", "錯": "incorrect", "x": "incorrect", "✗": "incorrect",
+                   "blank": "blank", "沒寫": "blank", "空白": "blank",
+                   "unreadable": "unreadable", "看不清": "unreadable", "partial": "partial", "部分": "partial"}
+FIELDS = ["id", "max", "ai_final", "verdict", "score", "note"]
+
+
+def norm_verdict(v) -> str | None:
+    s = str(v or "").strip().lower()
+    return VERDICT_ALIASES.get(s) if s else None
+
+
+def to_float(v) -> float | None:
+    try:
+        return float(str(v).strip()) if str(v).strip() != "" else None
+    except ValueError:
+        return None
+
+
+def load_grading(path: Path) -> dict[str, dict]:
+    d = json.loads(path.read_text(encoding="utf-8"))
+    items = d.get("items") if isinstance(d, dict) else None
+    if not isinstance(items, list):
+        raise ValueError(f"{path.name} 沒有 items 陣列")
+    out = {}
+    for it in items:
+        if isinstance(it, dict) and it.get("id") is not None:
+            out[str(it["id"])] = {"verdict": norm_verdict(it.get("verdict")), "score": to_float(it.get("score")),
+                                  "max": to_float(it.get("max")), "final": it.get("final"),
+                                  "needs_review": bool(it.get("needs_review"))}
+    return out
+
+
+def load_human(path: Path) -> dict[str, dict]:
+    if path.suffix.lower() == ".json":
+        return load_grading(path)
+    out = {}
+    with path.open(encoding="utf-8-sig", newline="") as fh:
+        for row in csv.DictReader(fh):
+            qid = str(row.get("id") or "").strip()
+            if not qid:
+                continue
+            v = norm_verdict(row.get("verdict"))
+            s = to_float(row.get("score"))
+            if v is None and s is None:
+                continue                              # 沒填的列當成沒改
+            out[qid] = {"verdict": v, "score": s, "max": to_float(row.get("max")), "final": None, "needs_review": False}
+    return out
+
+
+def fill_score(it: dict, mx: float | None) -> float | None:
+    if it["score"] is not None:
+        return it["score"]
+    if mx is None:
+        return None
+    return {"correct": mx, "incorrect": 0.0, "blank": 0.0}.get(it["verdict"] or "")
+
+
+def compare(ai: dict[str, dict], human: dict[str, dict]) -> dict:
+    ids = [i for i in ai if i in human]
+    rows, diffs = [], []
+    v_same = v_n = s_same = s_near = s_n = 0
+    abs_sum = 0.0
+    tot_ai = tot_h = 0.0
+    for qid in ids:
+        a, h = ai[qid], human[qid]
+        mx = a["max"] if a["max"] is not None else h["max"]
+        sa, sh = fill_score(a, mx), fill_score(h, mx)
+        row = {"id": qid, "max": mx, "ai_verdict": a["verdict"], "human_verdict": h["verdict"], "ai_score": sa,
+               "human_score": sh, "ai_needs_review": a["needs_review"]}
+        if a["verdict"] and h["verdict"]:
+            v_n += 1
+            row["verdict_same"] = a["verdict"] == h["verdict"]
+            v_same += row["verdict_same"]
+        if sa is not None and sh is not None:
+            s_n += 1
+            d = abs(sa - sh)
+            row["score_diff"] = round(sa - sh, 2)
+            s_same += d < 1e-9
+            s_near += d <= 1 + 1e-9
+            abs_sum += d
+            tot_ai += sa
+            tot_h += sh
+        if row.get("verdict_same") is False or (row.get("score_diff") not in (None, 0, 0.0)):
+            diffs.append(row)
+        rows.append(row)
+    pct = lambda a, b: round(a / b, 4) if b else None      # noqa: E731
+    return {"compared": len(ids), "verdict_n": v_n, "verdict_agreement": pct(v_same, v_n),
+            "score_n": s_n, "score_exact": pct(s_same, s_n), "score_within_1": pct(s_near, s_n),
+            "mean_abs_diff": round(abs_sum / s_n, 3) if s_n else None,
+            "total_ai": round(tot_ai, 2), "total_human": round(tot_h, 2), "total_diff": round(tot_ai - tot_h, 2),
+            "ai_needs_review": sum(1 for i in ids if ai[i]["needs_review"]),
+            "missing": {"only_ai": [i for i in ai if i not in human], "only_human": [i for i in human if i not in ai]},
+            "disagreements": diffs, "items": rows}
+
+
+def markdown(r: dict) -> str:
+    f = lambda x: "—" if x is None else f"{x:.0%}"        # noqa: E731
+    lines = ["# AI 批改與人工批改比對", "",
+             f"- 比了 {r['compared']} 題；對錯一致 {f(r['verdict_agreement'])}（{r['verdict_n']} 題有對錯）",
+             f"- 分數完全一致 {f(r['score_exact'])}、差 1 分以內 {f(r['score_within_1'])}、平均差 {r['mean_abs_diff']} 分（{r['score_n']} 題有分數）",
+             f"- 總分：AI {r['total_ai']:g}、人工 {r['total_human']:g}（差 {r['total_diff']:+g}）",
+             f"- AI 自己標「請家長看」的題目：{r['ai_needs_review']} 題", ""]
+    if r["disagreements"]:
+        lines += ["## 不一致的題目", "", "| 題 | 滿分 | AI | 人工 | 分數差 | AI 標需覆核 |", "| :-- | --: | :-- | :-- | --: | :-- |"]
+        for d in r["disagreements"]:
+            lines.append(f"| {d['id']} | {d['max'] if d['max'] is not None else '—'} | {d['ai_verdict'] or '—'} {d['ai_score'] if d['ai_score'] is not None else ''} "
+                         f"| {d['human_verdict'] or '—'} {d['human_score'] if d['human_score'] is not None else ''} "
+                         f"| {d.get('score_diff', '—')} | {'是' if d['ai_needs_review'] else ''} |")
+        lines.append("")
+    if r["missing"]["only_ai"] or r["missing"]["only_human"]:
+        lines.append(f"- 只有 AI 有：{'、'.join(r['missing']['only_ai']) or '—'}；只有人工有：{'、'.join(r['missing']['only_human']) or '—'}")
+    return "\n".join(lines) + "\n"
+
+
+def cmd_template(a) -> int:
+    ai = load_grading(Path(a.grading))
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    with a.out.open("w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=FIELDS)
+        w.writeheader()
+        for qid, it in ai.items():
+            w.writerow({"id": qid, "max": "" if it["max"] is None else f"{it['max']:g}",
+                        "ai_final": "" if a.hide_final else (it["final"] or ""), "verdict": "", "score": "", "note": ""})
+    print(f"TEMPLATE items={len(ai)} out={a.out}")
+    return 0
+
+
+def cmd_compare(a) -> int:
+    r = compare(load_grading(Path(a.grading)), load_human(Path(a.human)))
+    if not r["compared"]:
+        print("ERROR 兩份沒有共同的題號（人工表的 verdict／score 都沒填，或題號寫法不同）", file=sys.stderr)
+        return 2
+    md = markdown(r)
+    if a.md:
+        Path(a.md).write_text(md, encoding="utf-8")
+    if a.json:
+        Path(a.json).write_text(json.dumps(r, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    sys.stdout.write(md)
+    print(f"AGREEMENT compared={r['compared']} verdict={r['verdict_agreement']} score_exact={r['score_exact']} "
+          f"within1={r['score_within_1']} total_diff={r['total_diff']}")
+    return 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    t = sub.add_parser("template", help="空白的人工批改表")
+    t.add_argument("grading")
+    t.add_argument("--out", required=True, type=Path)
+    t.add_argument("--hide-final", action="store_true", help="表上不放 AI 讀到的答案（人工自己看照片讀）")
+    t.set_defaults(func=cmd_template)
+    c = sub.add_parser("compare", help="AI 和人工逐題比")
+    c.add_argument("grading", help="AI 的 GRADING.json（或網站的 .grading.json）")
+    c.add_argument("human", help="人工批改表 CSV，或另一份 GRADING.json")
+    c.add_argument("--md")
+    c.add_argument("--json")
+    c.set_defaults(func=cmd_compare)
+    a = ap.parse_args(argv)
+    try:
+        return a.func(a)
+    except (OSError, ValueError) as err:
+        print(f"ERROR {err}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_HOMEWORK_GRADER_SCRIPTS_AGREEMENT_PY_55DA436D76
 
 # homework-grader/scripts/check_answer.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/scripts/check_answer.py")"
@@ -2329,6 +2532,286 @@ def main(argv=None) -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_HOMEWORK_GRADER_SCRIPTS_CHOICE_ERRORS_PY_CB0B3C5619
+
+# homework-grader/scripts/flatten_photo.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/scripts/flatten_photo.py")"
+cat > "{{SYNC_ROOT}}/skills/homework-grader/scripts/flatten_photo.py" <<'AGENT_LAZYPACK_HOMEWORK_GRADER_SCRIPTS_FLATTEN_PHOTO_PY_EFABD36759'
+#!/usr/bin/env python3
+"""考卷照片轉正：找出紙張的四個角，把歪斜、有透視的照片拉成正面平放的樣子，再交給後面的判讀、紅筆與裁切。
+
+手機拍的考卷常常歪一邊、上寬下窄，直接裁切每一題會切得亂七八糟；先轉正，題目就會是水平的一列一列。
+做法：EXIF 轉向 → 縮小找紙張（亮而且不太有顏色的大四邊形，或邊緣圍成的四邊形）→ 四個角排成
+左上、右上、右下、左下 → 透視轉換成長方形（預設 A4 的長寬比）→ 存成去掉拍攝資訊（EXIF／GPS）的 JPEG。
+顏色與筆跡不做任何加強，判讀看到的就是學生寫的樣子。
+
+  python-tools-python scripts/flatten_photo.py 照片.jpg --out 轉正.jpg [--overlay 找角.png]
+  python-tools-python scripts/flatten_photo.py 照片1.jpg 照片2.jpg --out-dir 資料夾          # 存成 <檔名>-flat.jpg
+  python-tools-python scripts/flatten_photo.py 照片.jpg --out 轉正.jpg --corners 0.05,0.04,0.96,0.06,0.97,0.95,0.03,0.93
+  python-tools-python scripts/flatten_photo.py 照片.jpg --out 轉正.jpg --rotate 180
+
+- 找不到紙張的四個角時（紙放在白桌上、紙超出畫面），照樣輸出 EXIF 轉正後的原圖，報告寫 ok: false。
+  看圖找出四個角（相對整張照片 0～1，順序隨意）用 --corners 再跑一次，或請使用者重拍。
+- 轉正後還是橫的或倒的：用 --rotate 90／180／270（順時針）再跑一次（同時保留 --corners）。
+- 每張照片印一行 JSON 報告（--json 另外存一份）：input、output、ok、method（auto／corners／none）、
+  corners（相對原圖 0～1 的四個角）、size、rotate、orientation（portrait／landscape）、note。
+- 結束碼：0＝全部轉正；3＝有照片找不到紙張（已輸出原圖）；2＝輸入有問題。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+
+A4 = 297 / 210             # 紙張長寬比（A3、A4、B4 都是 √2 左右）
+RATIO_TOLERANCE = 0.32     # 量到的長寬比和 A4 差多少以內就套 A4（斜著拍會把長邊壓短，量到的比例偏掉很多）
+DETECT_SIDE = 900          # 找紙張時先縮到這個長邊，快又穩
+MIN_AREA, MAX_AREA = 0.18, 0.97   # 紙張佔畫面的比例；太小多半找錯，太大代表紙超出畫面、四邊都沒拍到
+MIN_ANGLE, MAX_ANGLE = 55, 125    # 四個內角的合理範圍（度）
+
+
+def open_upright(path: Path):
+    from PIL import Image, ImageOps
+    with Image.open(path) as im:
+        return ImageOps.exif_transpose(im).convert("RGB")
+
+
+def order_corners(pts) -> list[tuple[float, float]]:
+    """四個點排成左上、右上、右下、左下（不管輸入順序）。"""
+    pts = [tuple(map(float, p)) for p in pts]
+    cx = sum(p[0] for p in pts) / 4
+    cy = sum(p[1] for p in pts) / 4
+    pts.sort(key=lambda p: math.atan2(p[1] - cy, p[0] - cx))   # 畫面座標 y 向下，這樣排是順時針
+    tl = min(range(4), key=lambda i: pts[i][0] + pts[i][1])
+    return pts[tl:] + pts[:tl]
+
+
+def _angles(q) -> list[float]:
+    out = []
+    for i in range(4):
+        a, b, c = q[i - 1], q[i], q[(i + 1) % 4]
+        v1 = (a[0] - b[0], a[1] - b[1])
+        v2 = (c[0] - b[0], c[1] - b[1])
+        n = math.hypot(*v1) * math.hypot(*v2)
+        if not n:
+            return [0, 0, 0, 0]
+        cos = max(-1.0, min(1.0, (v1[0] * v2[0] + v1[1] * v2[1]) / n))
+        out.append(math.degrees(math.acos(cos)))
+    return out
+
+
+def _area(q) -> float:
+    return abs(sum(q[i][0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * q[i][1] for i in range(4))) / 2
+
+
+def _to_quad(contour):
+    import cv2
+    hull = cv2.convexHull(contour)
+    peri = cv2.arcLength(hull, True)
+    for eps in (0.01, 0.015, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08):
+        approx = cv2.approxPolyDP(hull, eps * peri, True)
+        if len(approx) == 4:
+            return [tuple(map(float, p[0])) for p in approx]
+        if len(approx) < 4:
+            return None
+    return None
+
+
+def find_page_quad(img) -> tuple[list[tuple[float, float]] | None, str]:
+    """在照片裡找紙張的四個角（像素座標，左上、右上、右下、左下）。找不到回 (None, 原因)。"""
+    try:
+        import cv2
+        import numpy as np
+    except ImportError:
+        return None, "這台電腦的 Python 沒有 OpenCV（cv2），沒辦法自動找角；看圖用 --corners 指定四個角"
+    rgb = np.asarray(img.convert("RGB"))
+    H, W = rgb.shape[:2]
+    s = min(1.0, DETECT_SIDE / max(H, W))
+    small = cv2.resize(rgb, (max(1, round(W * s)), max(1, round(H * s))), interpolation=cv2.INTER_AREA) if s < 1 else rgb
+    h, w = small.shape[:2]
+    gray = cv2.GaussianBlur(cv2.cvtColor(small, cv2.COLOR_RGB2GRAY), (7, 7), 0)
+    hsv = cv2.cvtColor(small, cv2.COLOR_RGB2HSV)
+    k = max(9, (min(h, w) // 30) | 1)
+    masks = []
+    _, otsu = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    masks.append(otsu)
+    paperish = ((hsv[..., 1] < 55) & (hsv[..., 2] > np.percentile(hsv[..., 2], 35))).astype(np.uint8) * 255
+    masks.append(paperish)
+    contours = []
+    for m in masks:
+        m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((k, k), np.uint8))   # 把字的空洞補起來
+        m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((k // 2 | 1, k // 2 | 1), np.uint8))
+        contours += cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]
+    edges = cv2.dilate(cv2.Canny(gray, 40, 120), np.ones((3, 3), np.uint8), iterations=2)
+    contours += cv2.findContours(edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)[0]
+    best, best_area, reason = None, 0.0, "找不到夠大的四邊形（紙和桌面顏色太接近，或紙超出畫面）"
+    full = float(w * h)
+    for c in contours:
+        if cv2.contourArea(c) < MIN_AREA * full:
+            continue
+        q = _to_quad(c)
+        if not q:
+            continue
+        q = order_corners(q)
+        area = _area(q) / full
+        if area > MAX_AREA:
+            reason = "紙張幾乎填滿畫面，四邊沒有拍到"
+            continue
+        if area < MIN_AREA:
+            continue
+        if not all(MIN_ANGLE <= a <= MAX_ANGLE for a in _angles(q)):
+            continue
+        if area > best_area:
+            best, best_area = q, area
+    if not best:
+        return None, reason
+    return [(x / s, y / s) for x, y in best], f"紙張佔畫面 {best_area:.0%}"
+
+
+def flatten(img, corners_px=None, ratio="a4", rotate: int = 0, max_side: int = 2400):
+    """把四個角圍起來的紙張拉成長方形。corners_px 是像素座標（順序隨意）；None 就只做旋轉。
+    回傳 (PIL Image, {"size", "orientation"})。沒有 OpenCV 時改用 Pillow 的四角轉換（近似透視，手動指定角時夠用）。"""
+    from PIL import Image
+    if corners_px:
+        q = order_corners(corners_px)
+        d = lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1])          # noqa: E731
+        w0 = max(d(q[0], q[1]), d(q[3], q[2]))
+        h0 = max(d(q[0], q[3]), d(q[1], q[2]))
+        long_, short = max(w0, h0), min(w0, h0)
+        r = None
+        if ratio == "a4" and short and abs(long_ / short - A4) <= RATIO_TOLERANCE:
+            r = A4
+        elif isinstance(ratio, (int, float)) and ratio > 0:
+            r = float(ratio)
+        if r:
+            long_ = short * r
+        ow, oh = (short, long_) if h0 >= w0 else (long_, short)
+        k = min(1.0, max_side / max(ow, oh))
+        ow, oh = max(1, round(ow * k)), max(1, round(oh * k))
+        try:
+            import cv2
+            import numpy as np
+        except ImportError:
+            (x0, y0), (x1, y1), (x2, y2), (x3, y3) = q          # Pillow QUAD 的順序：左上、左下、右下、右上
+            out = img.convert("RGB").transform((ow, oh), Image.QUAD, (x0, y0, x3, y3, x2, y2, x1, y1), Image.BICUBIC)
+        else:
+            src = np.float32(q)
+            dst = np.float32([(0, 0), (ow - 1, 0), (ow - 1, oh - 1), (0, oh - 1)])
+            m = cv2.getPerspectiveTransform(src, dst)
+            arr = cv2.warpPerspective(np.asarray(img.convert("RGB")), m, (ow, oh), flags=cv2.INTER_CUBIC,
+                                      borderMode=cv2.BORDER_REPLICATE)
+            out = Image.fromarray(arr)
+    else:
+        out = img.convert("RGB").copy()
+        out.thumbnail((max_side, max_side))
+    rotate = int(rotate) % 360
+    if rotate:
+        out = out.rotate(-rotate, expand=True)          # PIL 是逆時針，參數是順時針
+    return out, {"size": list(out.size), "orientation": "portrait" if out.height >= out.width else "landscape"}
+
+
+def parse_corners(text: str, size) -> list[tuple[float, float]]:
+    vals = [float(v) for v in str(text).replace(" ", "").split(",") if v != ""]
+    if len(vals) != 8 or not all(0 <= v <= 1 for v in vals):
+        raise ValueError("--corners 要八個 0～1 的數字：x1,y1,x2,y2,x3,y3,x4,y4")
+    w, h = size
+    pts = [(vals[i] * w, vals[i + 1] * h) for i in range(0, 8, 2)]
+    if _area(order_corners(pts)) < 0.05 * w * h:
+        raise ValueError("--corners 圍起來的範圍太小")
+    return pts
+
+
+def draw_overlay(img, corners_px, dst: Path) -> None:
+    """在原圖上畫出找到的四個角，給看圖的人核對（只存縮小版）。"""
+    from PIL import ImageDraw
+    view = img.copy()
+    k = min(1.0, 1200 / max(view.size))
+    view = view.resize((max(1, round(view.width * k)), max(1, round(view.height * k))))
+    if corners_px:
+        q = [(x * k, y * k) for x, y in order_corners(corners_px)]
+        d = ImageDraw.Draw(view)
+        d.line(q + [q[0]], fill=(230, 30, 30), width=4)
+        for i, (x, y) in enumerate(q, 1):
+            d.ellipse((x - 9, y - 9, x + 9, y + 9), outline=(230, 30, 30), width=4)
+            d.text((x + 12, y + 4), str(i), fill=(230, 30, 30))
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    view.save(dst)
+
+
+def save_jpeg(img, dst: Path, quality: int = 92) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.name + ".tmp")
+    img.save(tmp, "JPEG", quality=quality, optimize=True)       # 新存的 JPEG 不帶 EXIF／GPS
+    tmp.replace(dst)
+
+
+def process(src: Path, dst: Path, corners: str | None = None, rotate: int = 0, ratio="a4",
+            max_side: int = 2400, overlay: Path | None = None) -> dict:
+    img = open_upright(src)
+    rep = {"input": str(src), "output": str(dst), "rotate": int(rotate) % 360}
+    if corners:
+        pts = parse_corners(corners, img.size)
+        method, note = "corners", "照指定的四個角轉正"
+    else:
+        pts, note = find_page_quad(img)
+        method = "auto" if pts else "none"
+    out, info = flatten(img, pts, ratio=ratio, rotate=rotate, max_side=max_side)
+    save_jpeg(out, dst)
+    if overlay:
+        draw_overlay(img, pts, overlay)
+    w, h = img.size
+    rep.update(ok=bool(pts), method=method, note=note, **info,
+               corners=[[round(x / w, 4), round(y / h, 4)] for x, y in order_corners(pts)] if pts else None)
+    return rep
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("photos", nargs="+", type=Path)
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--out", type=Path, help="只有一張照片時：轉正後的 JPEG")
+    g.add_argument("--out-dir", type=Path, help="多張照片：存成 <資料夾>/<檔名>-flat.jpg")
+    ap.add_argument("--corners", help="手動指定四個角（相對原圖 0～1）：x1,y1,x2,y2,x3,y3,x4,y4；只能配一張照片")
+    ap.add_argument("--rotate", type=int, default=0, choices=[0, 90, 180, 270], help="轉正後再順時針轉幾度")
+    ap.add_argument("--ratio", default="a4", help="a4（預設，量到的比例接近 A4 才套）、auto（照量到的）或數字（長邊÷短邊）")
+    ap.add_argument("--max-side", type=int, default=2400)
+    ap.add_argument("--overlay", type=Path, help="把找到的四個角畫在原圖上存成 PNG（只能配一張照片）")
+    ap.add_argument("--json", type=Path, help="報告另外存成 JSON")
+    a = ap.parse_args()
+    if a.out and len(a.photos) != 1:
+        print("ERROR --out 只能配一張照片；多張用 --out-dir", file=sys.stderr)
+        return 2
+    if (a.corners or a.overlay) and len(a.photos) != 1:
+        print("ERROR --corners、--overlay 只能配一張照片", file=sys.stderr)
+        return 2
+    ratio = a.ratio if a.ratio in ("a4", "auto") else None
+    if ratio is None:
+        try:
+            ratio = float(a.ratio)
+        except ValueError:
+            print("ERROR --ratio 要是 a4、auto 或數字", file=sys.stderr)
+            return 2
+    reports, missing = [], 0
+    for src in a.photos:
+        dst = a.out or (a.out_dir / f"{src.stem}-flat.jpg")
+        try:
+            rep = process(src, dst, a.corners, a.rotate, ratio if ratio != "auto" else None, a.max_side, a.overlay)
+        except (OSError, ValueError) as err:
+            print(f"ERROR {src}：{err}", file=sys.stderr)
+            return 2
+        missing += 0 if rep["ok"] else 1
+        reports.append(rep)
+        print(json.dumps(rep, ensure_ascii=False))
+    if a.json:
+        a.json.parent.mkdir(parents=True, exist_ok=True)
+        a.json.write_text(json.dumps(reports, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 3 if missing else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_HOMEWORK_GRADER_SCRIPTS_FLATTEN_PHOTO_PY_EFABD36759
 
 # homework-grader/scripts/make_report.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/scripts/make_report.py")"
@@ -4222,6 +4705,83 @@ SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_CONFTEST_PY_E52E4DDD58
 
+# homework-grader/tests/test_agreement.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/tests/test_agreement.py")"
+cat > "{{SYNC_ROOT}}/skills/homework-grader/tests/test_agreement.py" <<'AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_AGREEMENT_PY_BD86B66B97'
+"""agreement.py：AI 與人工批改的一致率。"""
+import csv
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from agreement import compare, load_grading, load_human
+
+SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+
+GRADING = {"format": "homework-grader/grading", "version": 1, "items": [
+    {"id": "S1-1", "verdict": "correct", "score": 5, "max": 5, "final": "B"},
+    {"id": "S1-2", "verdict": "incorrect", "score": 0, "max": 5, "final": "C", "needs_review": True},
+    {"id": "S2-1", "verdict": "correct", "score": 5, "max": 5, "final": "-4"},
+    {"id": "S3-1-(1)", "verdict": "partial", "score": 3, "max": 5, "final": "x=2"},
+]}
+
+
+def write(tmp, name, obj):
+    p = tmp / name
+    p.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+    return p
+
+
+def test_template_then_compare(tmp_path):
+    g = write(tmp_path, "g.json", GRADING)
+    csvp = tmp_path / "human.csv"
+    r = subprocess.run([sys.executable, str(SCRIPTS / "agreement.py"), "template", str(g), "--out", str(csvp)],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    rows = list(csv.DictReader(csvp.open(encoding="utf-8-sig")))
+    assert [x["id"] for x in rows] == ["S1-1", "S1-2", "S2-1", "S3-1-(1)"]
+    assert all(x["verdict"] == "" and x["score"] == "" for x in rows)       # 表上沒有 AI 的對錯與分數
+    # 人工：S1-2 判對（AI 判錯）、S3-1-(1) 給 4 分、S2-1 用「對」、S1-1 只填 O
+    fill = {"S1-1": ("O", ""), "S1-2": ("對", ""), "S2-1": ("對", ""), "S3-1-(1)": ("部分", "4")}
+    with csvp.open("w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w.writeheader()
+        for x in rows:
+            x["verdict"], x["score"] = fill[x["id"]]
+            w.writerow(x)
+    out = tmp_path / "cmp.json"
+    r = subprocess.run([sys.executable, str(SCRIPTS / "agreement.py"), "compare", str(g), str(csvp), "--json", str(out)],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    res = json.loads(out.read_text(encoding="utf-8"))
+    assert res["compared"] == 4
+    assert res["verdict_agreement"] == 0.75
+    assert res["score_exact"] == 0.5                                         # S1-2 差 5 分、S3-1-(1) 差 1 分
+    assert res["score_within_1"] == 0.75
+    assert res["total_diff"] == -6
+    assert {d["id"] for d in res["disagreements"]} == {"S1-2", "S3-1-(1)"}
+    assert res["ai_needs_review"] == 1
+    assert "不一致的題目" in r.stdout
+
+
+def test_compare_two_gradings_and_missing(tmp_path):
+    other = {"items": [dict(GRADING["items"][0]), {"id": "S9-9", "verdict": "correct", "score": 1, "max": 1}]}
+    res = compare(load_grading(write(tmp_path, "a.json", GRADING)), load_human(write(tmp_path, "b.json", other)))
+    assert res["compared"] == 1 and res["verdict_agreement"] == 1.0
+    assert res["missing"]["only_human"] == ["S9-9"]
+    assert "S2-1" in res["missing"]["only_ai"]
+
+
+def test_no_common_items_is_input_error(tmp_path):
+    g = write(tmp_path, "g.json", GRADING)
+    empty = tmp_path / "h.csv"
+    empty.write_text("id,max,ai_final,verdict,score,note\nS1-1,5,B,,,\n", encoding="utf-8")
+    r = subprocess.run([sys.executable, str(SCRIPTS / "agreement.py"), "compare", str(g), str(empty)],
+                       capture_output=True, text=True)
+    assert r.returncode == 2 and "沒有共同的題號" in r.stderr
+AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_AGREEMENT_PY_BD86B66B97
+
 # homework-grader/tests/test_check_answer.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/tests/test_check_answer.py")"
 cat > "{{SYNC_ROOT}}/skills/homework-grader/tests/test_check_answer.py" <<'AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_CHECK_ANSWER_PY_9B8B28F6B3'
@@ -4704,6 +5264,145 @@ def test_cli_write_keeps_verdict(tmp_path):
     assert "misconception" not in it
     assert "chosen" not in out["items"][1]  # 答對的不動
 AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_CHOICE_ERRORS_PY_D2D56273D4
+
+# homework-grader/tests/test_flatten.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/tests/test_flatten.py")"
+cat > "{{SYNC_ROOT}}/skills/homework-grader/tests/test_flatten.py" <<'AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_FLATTEN_PY_96A41533A3'
+"""flatten_photo.py：找紙張四個角、透視轉正、找不到時退回原圖、手動角與旋轉、不留拍攝資訊。"""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from PIL import Image, ImageDraw
+
+pytest.importorskip("cv2")
+from flatten_photo import A4, find_page_quad, flatten, order_corners  # noqa: E402
+
+SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+
+
+def page(w=840, h=1188):
+    img = Image.new("RGB", (w, h), (250, 250, 247))
+    d = ImageDraw.Draw(img)
+    for i, y in enumerate(range(90, h - 120, 70)):            # 假的題目：一列一列的深色橫條
+        d.rectangle((70, y, 70 + 300 + (i * 37) % 360, y + 22), fill=(40, 40, 40))
+    d.rectangle((w - 170, 40, w - 70, 140), fill=(20, 20, 20))  # 假的 QR Code
+    return img
+
+
+def photo_of(pg, corners, size=(1500, 1800), desk=(105, 92, 80)):
+    """把 pg 貼到桌面上，四個角落在 corners（左上、右上、右下、左下，像素）。"""
+    import cv2
+    import numpy as np
+    w, h = pg.size
+    m = cv2.getPerspectiveTransform(np.float32([(0, 0), (w, 0), (w, h), (0, h)]), np.float32(corners))
+    arr = cv2.warpPerspective(np.asarray(pg), m, size, borderValue=desk)
+    return Image.fromarray(arr)
+
+
+TILTED = [(210, 160), (1290, 230), (1350, 1650), (120, 1580)]          # 歪一邊、上窄下寬
+
+
+def close(found, expected, tol):
+    return all(abs(a - c) <= tol and abs(b - d) <= tol for (a, b), (c, d) in zip(found, expected))
+
+
+def test_order_corners_any_input_order():
+    pts = [(10, 200), (200, 210), (5, 0), (190, 5)]
+    assert order_corners(pts) == [(5.0, 0.0), (190.0, 5.0), (200.0, 210.0), (10.0, 200.0)]
+
+
+def test_finds_tilted_page_corners():
+    img = photo_of(page(), TILTED)
+    q, note = find_page_quad(img)
+    assert q, note
+    assert close(q, TILTED, 18), q
+
+
+def test_finds_page_on_light_desk():
+    img = photo_of(page(), TILTED, desk=(178, 172, 160))
+    q, note = find_page_quad(img)
+    assert q, note
+    assert close(q, TILTED, 22), q
+
+
+def test_flatten_makes_a4_portrait_and_rows_horizontal():
+    img = photo_of(page(), TILTED)
+    q, _ = find_page_quad(img)
+    out, info = flatten(img, q)
+    assert info["orientation"] == "portrait"
+    assert abs(out.height / out.width - A4) < 0.01
+    # 轉正後第一列橫條左右兩端在同一高度（歪的照片左右會差幾十像素）
+    import numpy as np
+    g = np.asarray(out.convert("L"))
+    xs = [int(out.width * 0.12), int(out.width * 0.40)]
+    tops = []
+    for x in xs:
+        col = g[: out.height // 6, x]
+        dark = np.where(col < 100)[0]
+        tops.append(dark[0] if len(dark) else -1)
+    assert -1 not in tops and abs(tops[0] - tops[1]) <= out.height * 0.006, tops
+
+
+def test_no_paper_found_falls_back(tmp_path):
+    src = tmp_path / "blank.jpg"
+    Image.new("RGB", (900, 1200), (252, 252, 252)).save(src)
+    dst = tmp_path / "out.jpg"
+    r = subprocess.run([sys.executable, str(SCRIPTS / "flatten_photo.py"), str(src), "--out", str(dst)],
+                       capture_output=True, text=True)
+    assert r.returncode == 3, r.stderr
+    rep = json.loads(r.stdout.strip().splitlines()[-1])
+    assert rep["ok"] is False and rep["method"] == "none" and dst.is_file()
+
+
+def test_manual_corners_and_rotate(tmp_path):
+    src = tmp_path / "p.jpg"
+    photo_of(page(), TILTED, desk=(250, 250, 250)).save(src)        # 白桌面：自動可能找不到
+    w, h = 1500, 1800
+    rel = ",".join(f"{v:.4f}" for x, y in TILTED for v in (x / w, y / h))
+    dst = tmp_path / "flat.jpg"
+    r = subprocess.run([sys.executable, str(SCRIPTS / "flatten_photo.py"), str(src), "--out", str(dst),
+                        "--corners", rel, "--rotate", "90", "--json", str(tmp_path / "rep.json")],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    rep = json.loads((tmp_path / "rep.json").read_text(encoding="utf-8"))[0]
+    assert rep["method"] == "corners" and rep["rotate"] == 90 and rep["orientation"] == "landscape"
+    with Image.open(dst) as im:
+        assert im.width > im.height
+
+
+def test_output_has_no_exif(tmp_path):
+    src = tmp_path / "exif.jpg"
+    exif = Image.Exif()
+    exif[0x010F] = "TestCamera"
+    photo_of(page(), TILTED).save(src, exif=exif)
+    dst = tmp_path / "flat.jpg"
+    r = subprocess.run([sys.executable, str(SCRIPTS / "flatten_photo.py"), str(src), "--out", str(dst)],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    with Image.open(dst) as im:
+        assert not im.getexif()
+
+
+def test_bad_corners_rejected(tmp_path):
+    src = tmp_path / "p.jpg"
+    photo_of(page(), TILTED).save(src)
+    r = subprocess.run([sys.executable, str(SCRIPTS / "flatten_photo.py"), str(src), "--out", str(tmp_path / "o.jpg"),
+                        "--corners", "0.1,0.1,0.2"], capture_output=True, text=True)
+    assert r.returncode == 2 and "--corners" in r.stderr
+
+
+def test_pillow_fallback_without_opencv(monkeypatch):
+    img = photo_of(page(), TILTED)
+    monkeypatch.setitem(sys.modules, "cv2", None)               # 假裝沒有 OpenCV
+    q, note = find_page_quad(img)
+    assert q is None and "--corners" in note
+    out, info = flatten(img, TILTED)
+    assert info["orientation"] == "portrait" and abs(out.height / out.width - A4) < 0.01
+    assert out.getpixel((out.width // 2, out.height // 2))[0] > 200     # 中間是紙，不是桌面
+AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_FLATTEN_PY_96A41533A3
 
 # homework-grader/tests/test_images.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/tests/test_images.py")"

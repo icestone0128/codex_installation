@@ -16404,6 +16404,9 @@ _MAP_FILE = re.compile(re.escape(MAP_MARK) + r"[^/\\]*\.xlsx$", re.I)
 _MAP_GLOB = re.compile(re.escape(MAP_MARK) + r"[^/\\\s]*[*?\[][^/\\\s]*$", re.I)
 _GLOB_CHARS = "*?["
 _REPORT_TAIL = re.compile(r"_報告(?:\s*\(?\d+\)?)?\.txt$", re.I)
+# 「還原」要像受保護檔名的一部分才算（_還原、*還原.txt、${f}還原、還原(2).txt）；「氧化還原」這種一般詞彙
+# 和 JSON 的方括號、萬用字元擺在同一段文字裡不算（2026-12-05 學測自然科標記被誤擋）。
+_RESTORED_HINT = re.compile(r"(?:_|[*?\[\]$}])\s*還原|還原\s*(?:\(?\d+\)?)?\s*(?:\.[A-Za-z0-9*?]|[*?\[$])")
 
 SAFE_PROGRAMS = {
     "ls", "open", "trash", "mv", "cp", "mkdir", "stat", "test", "[", "file", "du",
@@ -16474,7 +16477,7 @@ def _wildcard_kind(t: str) -> str | None:
         return None
     if MAP_WORD.lower() in t.lower():
         return KIND_MAP
-    if "還原" in t:
+    if _RESTORED_HINT.search(t):
         return KIND_RESTORED
     for seg in t.replace("\\", "/").split("/"):
         lit = re.split(r"[*?\[$]", seg, maxsplit=1)[0]
@@ -17347,6 +17350,24 @@ class ReviewFindingsTest(Fixture):
         self.assertFalse(self.denied("printf '%s\\n' 對照表_勿上傳AI_1.xlsx"))
         self.assertTrue(self.denied(f"echo x > {self.map}"))
         self.assertTrue(self.denied("echo x_還原.txt | xargs cat"))
+
+
+class ChemistryTermTest(unittest.TestCase):
+    """「氧化還原」是一般詞彙：和 JSON 的方括號、萬用字元擺在一起，不能被當成還原檔的萬用字元寫法（2026-12-05）。"""
+
+    def test_term_inside_json_token_is_allowed(self):
+        self.assertIsNone(g._wildcard_kind('["CJa-Vc-1"],"subtopic":"氧化還原"}'))
+        self.assertIsNone(g._wildcard_kind('{"note":"還原反應","x":$y}'))
+        cmd = "python3 - <<'EOF'\nd={'114-10':{'codes':['CJa-Vc-1'],'subtopic':'氧化還原'}}\nEOF"
+        self.assertIsNone(g.check_command(cmd, "/tmp"))
+
+    def test_glob_spellings_of_restored_files_still_blocked(self):
+        for t in ("*還原.txt", "名單_還原*", "${f}還原.xlsx", "x還原(2).*", "*_還原.docx"):
+            self.assertEqual(g._wildcard_kind(t), g.KIND_RESTORED, t)
+
+    def test_restored_name_and_variable_rules_unchanged(self):
+        self.assertEqual(g.classify_path("名單_還原.xlsx"), g.KIND_RESTORED)
+        self.assertIsNotNone(g.check_command("f=名單_還原; cat ${f}.xlsx", "/tmp"))
 
 
 if __name__ == "__main__":
