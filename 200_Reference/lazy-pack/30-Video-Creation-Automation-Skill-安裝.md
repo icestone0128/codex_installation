@@ -782,8 +782,8 @@ Optional local/provider adapters add ImageMagick title cards, Pexels stock
 assets, the shared Groq-first STT route, and FFmpeg BGM ducking. Narration
 first resolves a female/male gate, then uses the shared conditional TTS route. These tools
 expand tool choice without introducing automatic 9:16 cropping; the only vertical
-type, Type 04 (mobile ad short), is chosen only when the user asks for a phone or
-vertical-platform ad.
+type, Type 04 (mobile short), is chosen only when the user asks for a phone or
+vertical-platform video, whether it promotes something or gets an idea across.
 
 ## Output Contract
 
@@ -824,7 +824,7 @@ Inside the draft folder, produce or prepare:
      that will be placed inside a new film are source material and stay here;
      only a finished video that needs editing goes to processing.
    - the user's own recording of a talk, interview or personal story that should
-     become a styled vertical short (Reels, Shorts, phone ad) also stays here:
+     become a styled vertical short (Reels, Shorts, phone promo or knowledge short) also stays here:
      it is a live-action Type 04, borrowing only the cut and transcription
      scripts from `video-processing-automation`.
 1. Read references:
@@ -845,8 +845,9 @@ Inside the draft folder, produce or prepare:
      + TTS;
    - Type 03: social science/popular knowledge video, 2-3 minutes, strong hook
      + varied layouts + visual evidence;
-   - Type 04: mobile ad short, 15-60 seconds, one audience + one stuck moment +
-     proof from real material only; it adds three gates (angle menu, asset map,
+   - Type 04: mobile short, 15-60 seconds, vertical; promotes a product, course
+     or service, or gets one idea across; one audience + one stuck moment +
+     proof from real material or sourced evidence only; it adds three gates (angle menu, asset map,
      candidate frames) described in `references/type-defaults.md`〈Type 04〉.
 3. Interview for missing inputs:
    - topic and target audience;
@@ -975,13 +976,13 @@ Inside the draft folder, produce or prepare:
   requires a local key, source tracking, and an approved asset route.
 - Do not introduce vertical reframing or crop source media unless the user
   explicitly requests it. Type 04 is 9:16 only because the user asked for a
-  phone or vertical-platform ad; otherwise ask. Inside Type 04, punching into a
+  phone or vertical-platform short; otherwise ask. Inside Type 04, punching into a
   landscape screen recording to show the action is part of that request (no
   stretching, noted in the asset map); cropping photos or people still needs a
   separate yes. For a live-action Type 04, one yes in the shooting checklist
   covers punch-ins on the user's own footage for the whole film.
-- Type 04：不編造評價、成果、購買人數或產品功能，也不放無關的圖庫畫面或假
-  介面；缺證據時提出可以實際拍或錄的替代畫面。
+- Type 04：不編造評價、成果、購買人數或產品功能，傳達知識時也不編造數據或
+  引用；不放無關的圖庫畫面或假介面；缺證據時提出可以實際拍或錄的替代畫面。
 - Keep `video-processing-automation` as the route for existing video processing. This
   skill is for creating the video itself when no video exists yet.
 
@@ -1450,7 +1451,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/s
 cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/short-video-style.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_SHORT_VIDEO_STYLE_MD_7BCCB4CBEE'
 # 短影音風格檔（直式真人短片）
 
-使用者交來自己錄的口播、對談或故事素材，要做成直式短片（Reels、Shorts、手機廣告）時，從頭到尾照這份做，不在每支片重新決定樣子。`type-defaults.md` Type 04〈真人出鏡版〉管流程、拍攝清單和腳本，這份管成片長什麼樣子。動畫版 Type 04 也沿用下面的〈品牌欄〉，讓同一個品牌的片子看起來一致。
+使用者交來自己錄的口播、對談或故事素材，要做成直式短片（Reels、Shorts、推廣或傳達知識的手機短片）時，從頭到尾照這份做，不在每支片重新決定樣子。`type-defaults.md` Type 04〈真人出鏡版〉管流程、拍攝清單和腳本，這份管成片長什麼樣子。動畫版 Type 04 也沿用下面的〈品牌欄〉，讓同一個品牌的片子看起來一致。
 
 規則量自一位 AI 教學創作者的五支真人短片（2026-12-06 逐格量測剪接、語速、響度與字幕），只取通用做法；那位創作者的標誌、名字、口號、名片卡內容一律不用。
 
@@ -1530,7 +1531,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/short-video-sty
 - 兩種收法選一種：
   - 留言行動：看著鏡頭、指向留言區，字幕排兩行（「底下留言『關鍵字』／我就把○○傳給你」），關鍵字用強調色；名片卡可以在前一兩句出現。片尾行動是 TBD 時不用這種。
   - 收在一句有力的主張上：最後一個字講完就結束，不加片尾卡、不淡出。
-- Type 04 廣告要片尾卡時：最後約 3 秒把畫面壓暗約六成，中間放兩行白字寫行動與連結說明。
+- 推廣型的短片要片尾卡時：最後約 3 秒把畫面壓暗約六成，中間放兩行白字寫行動與連結說明。
 
 ## 聲音
 
@@ -1746,26 +1747,28 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 鉤子要夠衝，用「為什麼⋯」「不是⋯而是⋯」這類句子，不要溫吞開場。
 - 片長不超過 3 分鐘。
 
-## Type 04 手機廣告短片
+## Type 04 手機短片
 
-廣告片好不好，多半在動手前就決定了，所以這一類比其他類型多三道關卡。畫面怎麼做照 HyperFrames 的 `types/launch.md` 與 `types/vertical.md`；這裡只寫那兩份沒有的。
+直式、15–60 秒、在手機上看的短片，用途有兩種：推廣一個產品、課程或服務，或傳達一個觀念、一個知識。兩種用同一套關卡、畫面、品牌欄與真人版；不一樣的地方寫在各段的「傳達知識時」。同樣是傳達知識，要橫式或 2–3 分鐘的用 Type 03。
+
+短片好不好，多半在動手前就決定了，所以這一類比其他類型多三道關卡。畫面怎麼做照 HyperFrames 的 `types/launch.md` 與 `types/vertical.md`；這裡只寫那兩份沒有的。
 
 - 尺寸：1080×1920 直式。使用者沒說手機或直式平台時先問，不自己改比例。
 - 投放平台要的是影片檔，成品就是 MP4，不必再問「只要預覽嗎」。
 - 色票與字型：不沿用 Type 01–03，照使用者的品牌色與既有視覺規範，這不算偏離預設；沒有規範時自己提的那一組，才寫進「與類型預設不同的地方」。品牌色、字型、角落標誌、名片卡與片尾行動的欄位和預設值，照 `short-video-style.md`〈品牌欄〉，動畫版和真人版用同一組。
 - 使用者的螢幕錄影、操作錄影是這支片的素材，仍然走本技能；要剪的是一支已經完成的影片，才轉 `video-processing-automation`。
-- 橫式螢幕錄影放進直式畫面時，局部放大到正在操作的那一塊（`launch.md` 的「把動作拉出來」），屬於「要做手機廣告」這個要求的一部分，不必另外問；不拉伸、不切掉游標正在用的地方，並在素材對應表註明哪幾幕放大了哪一塊。照片與人像的裁切仍照 `SKILL.md` Guardrails 先問。
+- 橫式螢幕錄影放進直式畫面時，局部放大到正在操作的那一塊（`launch.md` 的「把動作拉出來」），屬於「要做手機短片」這個要求的一部分，不必另外問；不拉伸、不切掉游標正在用的地方，並在素材對應表註明哪幾幕放大了哪一塊。照片與人像的裁切仍照 `SKILL.md` Guardrails 先問。
 - 字幕：各類共通的「一拍約 25 字」是橫式的數字；直式一拍約 1 秒（0.6–1.6 秒）、5–7 字最常見、上限約 11 字，畫面上的主張句約 8 字（`vertical.md`）。一句話照語意切成兩三拍（例如「每天多出的／半小時／其實來自這一步」），不把一整句塞進一拍；第一行字在 0.3 秒內出現，畫面上的大字卡可以代替這一拍字幕，停留也可以超過 1.6 秒。旁白語速約每秒 5.5–6 字。樣式：白色粗體放在深色半透明圓角底上，不另加描邊，每拍挑一個關鍵詞換成強調色；擺在畫面中下方約三分之二高的地方，避開平台按鈕區。燒在畫面上的字幕之外，另交一份字幕檔（SRT）給使用者上傳成平台字幕。
 - 不用 AI 生成的人物、辦公室場景或抽象人物插畫，冒充真實使用者或真實場面。
 
 ### 關卡一：切角選單（選定類型之後、寫 `SCRIPT.md` 之前）
 
-- 先補齊還不知道的資訊，一輪最多六題，對話或檔案裡已經有的不再問：要推廣的東西與希望觀眾做的事、受眾與他最常卡住的情境、片長與投放平台、品牌色與視覺規範、手上的真實素材、喜歡的一兩支參考片。`SKILL.md` 第 3 步的通用題（授權與個資、真人錄音或 AI 旁白、配樂來源）也算在這六題裡；這六項資訊都已經知道時，切角選單可以和剩下的問題同一輪交。之後每一輪提問也照六題上限；同一份素材或同一個決定底下的細項算一題，一題最多帶三個小問，再多就留到下一輪。
+- 先補齊還不知道的資訊，一輪最多六題，對話或檔案裡已經有的不再問：要推廣的東西或要傳達的觀念、希望觀眾看完做什麼或記住什麼、受眾與他最常卡住的情境、片長與投放平台、品牌色與視覺規範、手上的真實素材、喜歡的一兩支參考片。`SKILL.md` 第 3 步的通用題（授權與個資、真人錄音或 AI 旁白、配樂來源）也算在這六題裡；這六項資訊都已經知道時，切角選單可以和剩下的問題同一輪交。之後每一輪提問也照六題上限；同一份素材或同一個決定底下的細項算一題，一題最多帶三個小問，再多就留到下一輪。
 - 問素材時順便分三堆：一定要出現的、可以拆開重畫或調換順序的、完全不能碰的。規格（比例、秒數、要不要配樂與卡點、字多還是字少）在動手前一次問齊，不要做完第一版才補。
 - 使用者給了產品網址，就自己去讀上面的封面、名稱與文案，不必請他再貼一次。
 - 使用者只用形容詞描述想要的感覺（「高級一點」「有科技感」）時，請他指一支影片或一個網站的某一段當參考；看得到的效果比形容詞準。
-- 接著提 3–6 個切角。一個切角＝一個受眾＋一個具體卡關，各用一行寫出：開場畫面、痛點、怎麼解、CTA。使用者選定一個才往下寫腳本。
-- 切角講的是某個人遇到的一個困擾，不是產品目錄；寫成「這門課有哪些單元」就是走錯方向了。
+- 接著提 3–6 個切角。一個切角＝一個受眾＋一個具體卡關，各用一行寫出：開場畫面、痛點、怎麼解、CTA（傳達知識時改成看完要記住的那一句）。使用者選定一個才往下寫腳本。
+- 切角講的是某個人遇到的一個困擾，不是產品目錄；寫成「這門課有哪些單元」就是走錯方向了。傳達知識時也一樣：從某個人卡住的那一刻講起，不是把知識點條列出來。
 - 切角裡描述受眾的數字（例如「每週花三小時整理紀錄」）是受眾設定，可以照樣寫進旁白與字幕，拿來描述受眾（「如果你每週也花三小時⋯」）；要做成會跑的計時、圖表，或寫成「平均」「多數人」這類統計說法，就要有出處，照〈畫面〉的數字規則。
 
 ### 關卡二：素材對應表（和 `SCRIPT.md` 一起交）
@@ -1773,6 +1776,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 一列一幕：這一幕要讓觀眾相信什麼、用哪個素材、素材已經在手上還是要補、必要或可選。
 - 評價、成果、人數、功能只能來自使用者提供的素材。沒有就留空，改提一個可以實際拍或錄的畫面（操作錄影、作品截圖、更新紀錄），不寫「很多學員都說」這類補位的句子。
 - 對課程來說，「試聽課會教什麼」「學完能做到什麼」也算功能，一樣要有使用者的素材或確認才寫。
+- 傳達知識時，每個事實、數字和引用都要有出處，照 `research-evidence.md` 把證據表帶進 `SCRIPT.md`；查不到出處的就不放，或改寫成清楚標明的個人經驗。
 - 素材比秒數多時，刪素材，不縮短每一幕的停留時間。
 - 真實素材撐不滿信任段時，改用可以實拍的證明（例如同一份資料手動做與用產品做的計時對照，數字照錄影實際結果填），或把片長縮短、拿掉信任段；不用文字假裝有人推薦。段落比例因此改動時，在 `SCRIPT.md` 寫明，`DESIGN.md` 的「與類型預設不同的地方」再記一次。
 
@@ -1781,9 +1785,11 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 | 段 | 佔片長 | 這段做什麼 |
 | :-- | --: | :-- |
 | 卡關瞬間 | 約 10%（至少涵蓋前 3 秒） | 受眾一看就認得的卡住畫面；第一格就要有，不放 logo 或黑畫面 |
-| 問題與解法 | 約 40% | 讓人看懂卡在哪、產品怎麼解，用正在操作的畫面呈現 |
+| 問題與解法 | 約 40% | 讓人看懂卡在哪、產品或方法怎麼解，用正在操作的畫面或會動的圖解呈現 |
 | 信任（證明） | 約 35% | 使用者給的評價原句、作品或更新紀錄；沒有時用可以實拍的證明 |
 | 片尾 | 約 15% | 見下方〈片尾〉 |
+
+- 傳達知識時，「信任」段改成「例子與證據」：一個實際的例子、一次實測，或有出處的資料。
 
 - 分鏡每一幕都寫到動作：畫面上是什麼東西、它怎麼動、動完停在哪。只寫「出現書封」不夠。每一幕取一個名字（例如「卡關瞬間」「贈品登場」），之後的節奏表、候選畫面與修改都用這個名字指稱；HyperFrames 的 `STORYBOARD.md` 標題本來就是「名稱＋秒數區間」，照它寫即可。
 
@@ -1837,6 +1843,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 依序挑，用不到的就省略：有出處的數字、真實的產品封面、一句主張、清楚的 CTA、真的相容的工具圖示（用對方公開的官方圖示，不自己重畫）。每一項都要能查證，找不到出處的數字不放。
 
+- 傳達知識時，用一句話收重點；CTA 可以省略，或改成不用送東西的動作（收藏、把問題留在留言區）。
 - 不一定要 logo 片尾：最後一兩拍用一句話收主張（「差別就在這三分鐘」），畫面把主張演出來（例如兩欄計時對比停在結果、標籤換掉而資料夾還在），停 1–2 秒；或指向說明欄裡的資源（「範本放在說明欄，下載就能用」）。
 - 有 CTA 時，把觀眾要做的那個動作畫出來：留言框裡已經打好要留的關鍵字、報名卡上的按鈕亮起。片尾卡的 CTA 和貼文文案照定案那一句寫，一字不改；口播可以講得口語一點，但關鍵字、要做的動作和會拿到的東西都要和片尾卡一致。
 
@@ -1859,7 +1866,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
   - 剪輯時要從 4K 畫面裁出特寫換景別，這會裁到人像，照 `SKILL.md` Guardrails 要另外同意：在這份清單裡問一次，使用者同意就整支適用；不同意就請他每句用近景和特寫各錄一次。
   - 衣服或背景的顏色會撞到品牌色、或已知不要的顏色時，在清單裡先提醒。
 - 什麼時候開拍：`SCRIPT.md` 核准後就可以開拍，不必等 `DESIGN.md`；界線清單趁使用者拍攝的空檔問。關卡三的候選畫面用實拍素材做，素材到齊才開始。
-- 轉字幕：使用者為了公開這支廣告自己錄的口播，照 `transcribe_preferred.py` 的預設路線走，交付時寫明實際用了哪個引擎。錄音裡有其他人（來賓、學員）或講到還沒公開的資料時，先問能不能上傳雲端，不行就改用本機 faster-whisper。
+- 轉字幕：使用者為了公開這支短片自己錄的口播，照 `transcribe_preferred.py` 的預設路線走，交付時寫明實際用了哪個引擎。錄音裡有其他人（來賓、學員）或講到還沒公開的資料時，先問能不能上傳雲端，不行就改用本機 faster-whisper。
 - 成片的樣子（剪接節奏、版面、字幕、強調手法、開場與片尾畫面、聲音、品牌欄）全部照 `short-video-style.md`，從頭到尾套用；每支片的 `DESIGN.md` 只寫品牌欄的值和使用者明講的改動。
 - 開場句型：
   - 命令式的否定：「不要再花一整晚對報表」。
@@ -1880,7 +1887,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 ### 交付之後
 
-- 把這支片確認過的界線、風格、節奏與音樂決定，整理成一節「沿用規格」放進專案的 `DESIGN.md`。同一個品牌的下一支廣告先讀這一節，不從頭問。
+- 把這支片確認過的界線、風格、節奏與音樂決定，整理成一節「沿用規格」放進專案的 `DESIGN.md`。同一個品牌的下一支短片先讀這一節，不從頭問。
 
 ### 旁白文案
 
@@ -1951,18 +1958,22 @@ knowledge videos.
   改走 Pexels adapter（先寫 manifest 記作者與來源頁，再下載原檔）或 Wikimedia
   Commons（tool catalog 的 `asset-wikimedia-commons`）。
 
-## Type 04: Mobile Ad Short（手機廣告短片）
+## Type 04: Mobile Short（手機短片）
 
-Use when the user asks for a short promotional film for a product, course or
-service, meant to be watched on a phone and to make one audience take one action.
+Use when the user asks for a short vertical film meant to be watched on a phone,
+either to promote a product, course or service or to get one idea or piece of
+knowledge across. A knowledge piece that should be landscape or 2-3 minutes long
+is Type 03 instead.
 
 - Typical length: 15-60 seconds; the length follows the story, not the asset pile.
 - Aspect: 9:16 at 1080×1920 because the user named a phone or a vertical
   platform. Without that request, ask; never reframe silently (Guardrails). A
   landscape cut is planned separately, not cropped from the vertical one.
 - Core elements: one audience, one stuck moment that audience recognises, one
-  call to action, and proof built only from real material.
-- Structure: Stuck moment (opening), Problem to fix, Trust/proof, End card.
+  call to action (for knowledge: one line to remember), and proof built only
+  from real material or sourced evidence.
+- Structure: Stuck moment (opening), Problem to fix, Trust/proof (for
+  knowledge: example and evidence), End card.
 - Three gates before building, on top of the SCRIPT and DESIGN approvals: angle
   menu, scene-by-scene asset map, numbered candidate frames
   (`type-defaults.md`〈Type 04〉).
@@ -1981,7 +1992,7 @@ service, meant to be watched on a phone and to make one audience take one action
 
 Ask:
 
-1. Is this an event recap, a teaching explanation, a social knowledge video, or a mobile ad short?
+1. Is this an event recap, a teaching explanation, a social knowledge video, or a mobile short?
 2. Who will watch it?
 3. Where will it be published?
 4. What length and aspect ratio do you want?

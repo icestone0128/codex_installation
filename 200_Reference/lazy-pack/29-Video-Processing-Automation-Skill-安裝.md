@@ -823,7 +823,7 @@ for another format. 預設不做 9:16 直式版，是因為多數上架包只需
 做模糊背景填充，原畫面完整保留、不裁掉任何內容。
 
 使用者交來自己錄的口播、對談或故事素材，要做成有固定風格的直式短片
-（Reels、Shorts、手機廣告，會用到裁切推近、強調字、子母畫面）時，不在這裡做：
+（Reels、Shorts、手機短片，會用到裁切推近、強調字、子母畫面）時，不在這裡做：
 改走 `video-creation-automation` 的 Type 04 真人出鏡版，成片的樣子照它的
 `references/short-video-style.md`；那條路線只借本技能的 `smart_cut.py` 與
 `transcribe_preferred.py`。長片上架包裡順手切的精華短片照第 12 步。
