@@ -317,7 +317,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.6.1"
+  version: "0.6.2"
   last-updated: "2026-12-06"
 ---
 
@@ -439,10 +439,14 @@ Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
 - Placeholders: `{text}`, `{out}` (write a WAV there), `{ref_audio}`, `{ref_text}`, `{gender}`, `{voice}`.
 - A runner writes straight to `--out`, so its logs and side files stay beside it. It must write
   that file on every successful run: exit 0 that leaves an existing file untouched counts as
-  `<engine>-no-output:old-file-untouched`, so an older take never passes for the new line. A custom
+  `<engine>-no-output:old-file-untouched`, so an older take never passes for the new line. Because the next
+  engine writes to the same path, that old file is first copied to `_prev/` beside it (the reason shows
+  `kept=<path>`); if it cannot be copied the whole route ends with `stop=old-copy-failed` (exit 1). A custom
   runner that deliberately reuses a take after checking it is the same line sets
   `"reuses_output": true` in its engine entry; `media_kit.py tts` written out as `command` needs
-  nothing, it is treated like the default.
+  nothing, it is treated like the default (global `--home` before `tts` included). It must carry
+  `"--seeds", "1"` and no `--jobs`: otherwise nothing is written to `--out`, and the engine is skipped
+  without running as `breezyvoice-command-seeds:<N>` / `breezyvoice-command-uses-jobs`.
 - The default BreezyVoice runner (no `command`, or `command` calling `media_kit.py tts`) writes WAV only and reuses a take its log proves
   is the same line. For an `--out` that is not `.wav` it keeps the WAV master and its log beside it
   as `<out name>.breezyvoice.wav` and converts that to `--out` (needs `ffmpeg` unless `--out` has no suffix).
@@ -3222,10 +3226,79 @@ def convert_take(master: Path, final: Path, prefix: str) -> tuple[bool, str]:
         ready.unlink(missing_ok=True)
 
 
+def long_option(part: str, name: str) -> bool:
+    """part is --name or --name=value, abbreviated the way argparse accepts it."""
+    flag = part.split("=", 1)[0]
+    return len(flag) > 2 and name.startswith(flag)
+
+
+def media_kit_tts_args(command: object) -> list[str] | None:
+    """The arguments after `tts` when command is media_kit.py tts (global --home may come first), else None."""
+    parts = [str(p) for p in command] if isinstance(command, list) else []
+    for i, part in enumerate(parts):
+        if Path(part).name != "media_kit.py":
+            continue
+        rest = parts[i + 1:]
+        while rest and long_option(rest[0], "--home"):
+            rest = rest[1 if "=" in rest[0] else 2:]
+        if rest[:1] == ["tts"]:
+            return rest[1:]
+    return None
+
+
 def runs_media_kit_tts(command: object) -> bool:
     """media-asset-kit's BreezyVoice runner written out as a custom command."""
-    parts = [str(p) for p in command] if isinstance(command, list) else []
-    return any(Path(a).name == "media_kit.py" and b == "tts" for a, b in zip(parts, parts[1:]))
+    return media_kit_tts_args(command) is not None
+
+
+def media_kit_tts_problem(command: object) -> str | None:
+    """Why a written-out media_kit.py tts command cannot produce --out: with any seed count but 1 (its default
+    is 2) it writes <name>_s<N>.wav and leaves --out alone, so an older file there would pass for the new line."""
+    rest = media_kit_tts_args(command)
+    if rest is None:
+        return None
+    seeds = "2"
+    for i, part in enumerate(rest):
+        if long_option(part, "--jobs"):
+            return "command-uses-jobs (voice-reply makes one line into one file; remove \"--jobs\")"
+        if long_option(part, "--seeds"):
+            seeds = part.split("=", 1)[1] if "=" in part else "".join(rest[i + 1:i + 2])
+    if seeds.strip() != "1":
+        return f"command-seeds:{seeds} (voice-reply takes one file; put \"--seeds\", \"1\" in the command)"
+    return None
+
+
+OLD_COPY_FAILED = "-no-output:old-file-untouched old-copy-failed:"
+
+
+def stop_unsaved_take(msg: str) -> int:
+    """The old take could not be copied aside, and every later engine writes to the same path: end the route."""
+    print(f"stop=old-copy-failed reason={msg} -> the earlier file at --out was left as it is and no further engine "
+          "ran. Free disk space or fix the folder's permissions (or move that file, or choose another --out), "
+          "then rerun.", file=sys.stderr)
+    return 1
+
+
+def keep_untouched_take(target: Path) -> str:
+    """Copy a take the runner left untouched into _prev/ beside it (beside it if _prev/ cannot be used), because
+    the next engine writes to the same path. Returns the note for the failure reason (old-copy-failed ends the
+    route, see stop_unsaved_take)."""
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    error = None
+    for folder in (target.parent / "_prev", target.parent):
+        try:
+            folder.mkdir(exist_ok=True)
+            fd, name = tempfile.mkstemp(prefix=f"{target.stem}.{stamp}.old-", suffix=target.suffix, dir=folder)
+            os.close(fd)
+            try:
+                shutil.copy2(target, name)
+            except OSError:
+                Path(name).unlink(missing_ok=True)
+                raise
+            return f"kept={name}"
+        except OSError as exc:
+            error = exc
+    return f"old-copy-failed:{type(error).__name__}"
 
 
 def gpu_engine_file(
@@ -3261,6 +3334,9 @@ def gpu_engine_file(
             ["--voice", "{voice}"] if voice else ["--ref-audio", "{ref_audio}", "--ref-text", "{ref_text}"])
     if not command or not isinstance(command, list):
         return False, f"{name}-command-missing:{engines_config_path().name}"
+    problem = media_kit_tts_problem(command) if own_breezy else None
+    if problem:
+        return False, f"{name}-{problem}"
     needs_ref = any("{ref_audio}" in str(part) for part in command)
     takes_voice = bool(voice) and any("{voice}" in str(part) for part in command)
     if needs_ref and not have_ref and not takes_voice:
@@ -3303,7 +3379,7 @@ def gpu_engine_file(
             return False, f"{name}-no-output"
         if before is not None and file_signature(target) == before:
             # exit 0 but the old file is untouched: it must not pass for the new line
-            return False, f"{name}-no-output:old-file-untouched"
+            return False, f"{name}-no-output:old-file-untouched {keep_untouched_take(target)}"
         if final:
             ok, reason = convert_take(target, final, name)
             if not ok:
@@ -4428,6 +4504,8 @@ async def speak(args: argparse.Namespace) -> int:
                 picked = chosen_ref(args)
                 print(msg + (f" ref={picked[2]}" if picked and name in GPU_ENGINES else ""))
                 return 0
+            if msg.startswith(name + OLD_COPY_FAILED):
+                return stop_unsaved_take(msg)
             if args.no_fallback and not (args.engine == "auto" and switched_off(name, msg)):
                 return stop_without_fallback(msg)
             print(f"fallback=next reason={msg}", file=sys.stderr)
@@ -4458,6 +4536,8 @@ async def speak(args: argparse.Namespace) -> int:
             if ok:
                 print(msg)
                 return 0
+            if msg.startswith(name + OLD_COPY_FAILED):
+                return stop_unsaved_take(msg)
             if args.no_fallback and not (getattr(args, "clone_auto", False) and switched_off(name, msg)):
                 return stop_without_fallback(msg)
             print(f"fallback=next-clone reason={msg}", file=sys.stderr)
@@ -5328,7 +5408,7 @@ class LocalRunnerOutputTests(unittest.TestCase):
         out.write_bytes(b"OLD")
         ok, reason = self.run_engine(out, "pass")
         self.assertFalse(ok)
-        self.assertEqual(reason, "ming-no-output:old-file-untouched")
+        self.assertTrue(reason.startswith("ming-no-output:old-file-untouched kept="), reason)
         self.assertEqual(out.read_bytes(), b"OLD")
 
     def test_a_runner_declared_to_reuse_its_output_may_leave_it(self) -> None:
@@ -5349,7 +5429,7 @@ class LocalRunnerOutputTests(unittest.TestCase):
         out = self.dir / "n.mp3"
         calls: list = []
         self.config.write_text(json_dump({"breezyvoice": {"enabled": True, "command": [
-            "python3", "/x/media_kit.py", "tts", "--out", "{out}"]}}), encoding="utf-8")
+            "python3", "/x/media_kit.py", "tts", "--out", "{out}", "--seeds", "1"]}}), encoding="utf-8")
         args = Namespace(out=str(out), dry_run=False, voice_gender="female")
         (self.dir / "n.mp3.breezyvoice.wav").write_bytes(b"KEPT")
         with mock.patch.object(vr.subprocess, "run", self.fake_default(calls, write=None)), \
@@ -5357,6 +5437,83 @@ class LocalRunnerOutputTests(unittest.TestCase):
             ok, message = vr.gpu_engine_file("breezyvoice", "測試", args, str(self.ref), "參考")
         self.assertTrue(ok, message)
         self.assertEqual(out.read_bytes(), b"MP3:KEPT")
+
+    def test_global_home_before_tts_is_still_the_media_kit_runner(self) -> None:
+        for head in (["--home", "/h"], ["--home=/h"], ["--hom", "/h"]):
+            self.assertTrue(vr.runs_media_kit_tts(["python3", "/x/media_kit.py", *head, "tts", "--out", "{out}"]), head)
+        for command in (["python3", "/x/media_kit.py", "--home", "tts", "ming"],
+                        ["python3", "/x/media_kit.py", "ming"], ["python3", "/x/other.py", "--home", "/h", "tts"]):
+            self.assertFalse(vr.runs_media_kit_tts(command), command)
+
+    def written_out(self, out: Path, *tail: str):
+        calls: list = []
+        self.config.write_text(json_dump({"breezyvoice": {"enabled": True, "command": [
+            "python3", "/x/media_kit.py", "--home", "/h", "tts", "--out", "{out}", *tail]}}), encoding="utf-8")
+        args = Namespace(out=str(out), dry_run=False, voice_gender="female")
+        with mock.patch.object(vr.subprocess, "run", self.fake_default(calls, write=None)):
+            return vr.gpu_engine_file("breezyvoice", "測試", args, str(self.ref), "參考"), calls
+
+    def test_written_out_command_with_one_seed_may_reuse(self) -> None:
+        out = self.dir / "n.wav"
+        out.write_bytes(b"KEPT")
+        for tail in (["--seeds", "1"], ["--seeds=1"]):
+            (ok, message), calls = self.written_out(out, *tail)
+            self.assertTrue(ok, message)
+            self.assertEqual(len(calls), 1)
+
+    def test_several_seeds_never_pass_off_the_old_out(self) -> None:
+        out = self.dir / "n.wav"
+        out.write_bytes(b"OLD")
+        for tail, why in ((["--seeds", "2"], "command-seeds:2"), (["--seeds=3"], "command-seeds:3"),
+                          ([], "command-seeds:2"), (["--seeds", "1", "--seeds", "0"], "command-seeds:0"),
+                          (["--jobs", "j.json", "--seeds", "1"], "command-uses-jobs")):
+            (ok, reason), calls = self.written_out(out, *tail)
+            self.assertFalse(ok, tail)
+            self.assertIn(why, reason)
+            self.assertEqual(calls, [])
+        self.assertEqual(out.read_bytes(), b"OLD")
+
+    def test_an_untouched_old_take_survives_the_next_engine(self) -> None:
+        out = self.dir / "line.wav"
+        out.write_bytes(b"OLD")
+        ok, reason = self.run_engine(out, "pass")
+        self.assertFalse(ok)
+        out.write_bytes(b"NEXT ENGINE")
+        kept = list((self.dir / "_prev").iterdir())
+        self.assertEqual([p.read_bytes() for p in kept], [b"OLD"])
+        self.assertIn(f"kept={kept[0]}", reason)
+
+    def test_old_take_is_kept_beside_out_when_prev_cannot_be_used(self) -> None:
+        out = self.dir / "line.wav"
+        out.write_bytes(b"OLD")
+        (self.dir / "_prev").write_bytes(b"a file, not a folder")
+        _, reason = self.run_engine(out, "pass")
+        kept = Path(reason.split("kept=", 1)[1])
+        self.assertEqual((kept.parent, kept.read_bytes()), (self.dir, b"OLD"))
+
+    def test_an_old_take_that_cannot_be_saved_ends_the_route(self) -> None:
+        out = self.dir / "line.wav"
+        out.write_bytes(b"OLD")
+        skip = {"enabled": True, "command": [sys.executable, "-c", "pass", "{out}", "{ref_audio}"]}
+        write = {"enabled": True, "command": [sys.executable, "-c",
+                 "import sys; open(sys.argv[1], 'wb').write(b'NEXT')", "{out}", "{ref_audio}"]}
+        self.config.write_text(json_dump({"ming": skip, "breezyvoice": write}), encoding="utf-8")
+        profile = self.dir / "profile"
+        profile.mkdir()
+        (profile / "ref_voice.wav").write_bytes(b"RIFF")
+        (profile / "prompt.txt").write_text("參考", encoding="utf-8")
+        (profile / "breeze_voice.json").write_text(json_dump({"local_clone_consent": True, "voice_id": "fake-id"}), encoding="utf-8")
+        for route in (["--use", "narration", "--engine", "ming", "--ref-audio", str(self.ref), "--ref-text", "參考"],
+                      ["--breeze-profile", str(profile)]):
+            argv = ["voice_reply.py", "--voice-gender", "female", "--out", str(out), *route, "測試"]
+            err = io.StringIO()
+            with mock.patch.object(sys, "argv", argv), contextlib.redirect_stderr(err), \
+                    mock.patch.object(vr.shutil, "copy2", side_effect=OSError(28, "No space left")):
+                code = vr.asyncio.run(vr.run())
+            self.assertEqual(code, 1, err.getvalue())
+            self.assertIn("stop=old-copy-failed reason=ming-no-output:old-file-untouched", err.getvalue())
+            self.assertEqual(out.read_bytes(), b"OLD")
+            self.assertEqual(list(self.dir.glob("line.*.old-*")) + list((self.dir / "_prev").glob("*")), [])
 
     def test_linked_out_gets_the_format_its_name_asks_for(self) -> None:
         real, link = self.dir / "store.wav", self.dir / "link.mp3"

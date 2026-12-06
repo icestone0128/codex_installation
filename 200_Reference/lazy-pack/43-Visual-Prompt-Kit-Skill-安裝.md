@@ -117,17 +117,17 @@ Cover 的人物策略、輪播的文本大綱、Landing Page 的區塊與數量�
 「Concept Card」、「極簡概念圖卡」、「手繪概念圖卡」、「視覺隱喻圖卡」、
 「幫我做縮圖」、「把這篇文章做成封面」、「萃取風格」、
 「幫我萃取這張圖的風格」、「把這張圖的風格收進風格庫」、
-「Landing Page 排版」、「銷售頁 HTML」、「文案轉 HTML」、「CMS HTML」、
-「圖片配置表轉 HTML」、「第四週」、「把圖跟文案合起來」。
+「第四週」（第三週圖卡接 HTML 排版，銜接方式見 `landing-page-html`）。
 
 若使用者要的是**成品**而非 brief，先確認路由：品牌模板圖卡走 `social-cards`，
 直接生圖走 `image-generator`。
 
 銷售頁分兩條路由，不可混用：
 
-- **已有文案與圖片配置表，要把它們合成 HTML**（第四週）→ 本 skill 的 `landing-page-html`
-  版位，見「3.9 Landing Page HTML 排版」。
-- **只有一個粗略構想，要從訪談開始生出一整份新銷售頁**（含撰寫文案、CTA、倒數與部署）
+- **已有文案與圖片配置表，要把它們合成 CMS HTML** → 全域 `landing-page` skill 的 CMS HTML
+  模式負責產出分段與交付檢查。從本 skill 第三週接過來（第四週）時，經 `landing-page-html`
+  版位銜接，見「3.9 Landing Page HTML 排版」。
+- **只有一個粗略構想，要從訪談開始生出一整份新銷售頁**（含撰寫文案、CTA 與倒數；不自動部署）
   → 全域 `landing-page` skill 的引導模式。
 
 若使用者是給一張參考圖、要分析或收藏它的設計風格，走「萃取風格」流程
@@ -351,6 +351,11 @@ Logo、簽名、浮水印或額外文案。
 HTML 的版位，設計哲學固定為 **Every Section Serves Reading Flow**：每個區塊的排版型態都
 服務該區塊的閱讀停留點與轉換推進任務，不是美學裝飾。
 
+分工：分段 HTML 依全域 `landing-page` skill 的 CMS HTML 模式
+（`landing-page/references/cms-html-mode.md`）產出，合併前必須通過它的 `check_page.py`；
+本版位負責上游繼承、自動風格校準、確認紀錄、合併、圖片置換與發布詢問。銜接細節見
+`references/placements/landing-page-html.md`〈與 landing-page 的分工〉。
+
 第一階段先驗證第三週交付。`source-copy.md`、confirmed 圖片配置表、配置表列出的正式圖像與
 confirmed `visual-dna.yaml` 齊全時，前三項直接自動產生並記為 `inherited`，不得停下來提問：
 
@@ -424,11 +429,12 @@ Netlify／Firebase／GitHub Pages 部署即公開，同意閘門必須在**部�
 `briefs/knowledge-card-approval-log.md`。單畫布資訊圖交棒前必須通過
 `scripts/validate_infographic_approvals.py briefs/infographic-approval-log.md`，流程見 `references/placements/infographic.md`。
 
-`landing-page-html`（第四週）是本 skill 內部的下游，不對外交棒：它接收第三週的
+`landing-page-html`（第四週）是第三週接到全域 `landing-page` CMS 模式的銜接版位：它接收第三週的
 `source-copy.md`、`briefs/landing-page-image-counts.md`、正式圖檔路徑與 `visual-dna.yaml`，
 完整時自動繼承上游並完成完整風格校準；CMS 與排版模式仍須詢問一次，選定後持續完成。
 缺項才補確認。通過
-`scripts/validate_landing_page_html_approvals.py` 的實際檔案證據檢查後，直接輸出分段 HTML。
+`scripts/validate_landing_page_html_approvals.py` 的實際檔案證據檢查後，依 `landing-page` CMS 模式
+寫出分段 HTML 並通過其交付檢查。
 
 ## 萃取風格（把參考圖收進風格庫）
 
@@ -536,7 +542,7 @@ Netlify／Firebase／GitHub Pages 部署即公開，同意閘門必須在**部�
     CMS 與排版模式仍須詢問一次；使用者已選定時不得重問。選定後不再逐區確認或在 Part 之間
     停等。缺少完整第三週產物時，才針對無法從現有檔案推定的必要缺項走
     補缺確認流程。通過 `validate_landing_page_html_approvals.py` 後才開始分段輸出 HTML；驗證器
-    必須實查 `inherited` 所引用的上游檔案，不得把狀態字串本身當成證據。使用者提供的文案必須
+    必須實查 `inherited` 所引用的上游檔案，不得把狀態字串本身當成證據。分段 HTML 寫在任務資料夾的 `cms-html/`，合併前必須通過 `landing-page` 的 `check_page.py`。使用者提供的文案必須
     100% 保留：禁止摘要、濃縮、改寫、刪段、合併、補寫原文沒有的銷售文案，或用「以下略」
     「其餘同上」「請自行補上」取代內容。HTML 必須語義化（濫用 `<div>` 視為失敗）、禁止任何
     CSS 框架、採緊湊間距、相鄰區塊不同排版型態；圖片站位符 `src` 必須是英文 URL 並附
@@ -1117,7 +1123,7 @@ cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/references/README.md" <<'AGENT_LAZ
 | 單畫布資訊圖 | `placements/infographic.md` | 多比例資料規格、精確原生SVG疊字與圖表；用 `../scripts/validate_infographic.py` 驗證，確認紀錄用 `../scripts/validate_infographic_approvals.py` |
 | 全文章高密度知識圖卡 | `placements/high-density-knowledge-card.md` | 9:16、單張完整知識圖卡 |
 | Landing Page 圖卡（第三週） | `placements/landing-page.md` | 依既有文案分區規劃的多張圖片 |
-| Landing Page HTML 排版（第四週） | `placements/landing-page-html.md` | 文案＋圖片配置表合併成分段 CMS HTML |
+| Landing Page HTML 排版（第四週） | `placements/landing-page-html.md` | 第三週接 `landing-page` CMS 模式，再合併成完整單一 HTML |
 
 ## 共用設計系統
 
@@ -1203,11 +1209,11 @@ cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/references/handoff-contracts.md" <
 ```text
 visual-prompt-kit  →  image-generator   生圖
                    →  social-cards      圖卡組版與匯出
-                   →  landing-page      從訪談開始的全新銷售頁（含撰寫文案）
+                   →  landing-page      從訪談開始的全新銷售頁，以及既有文案轉 CMS HTML
 ```
 
-例外：**第四週的 Landing Page HTML 排版留在本 skill 內部**，由 `landing-page-html` 版位執行，
-不對外交棒。銜接契約見本檔最後一節。
+第四週的 Landing Page HTML 排版由 `landing-page-html` 版位銜接：分段 HTML 與交付檢查依
+`landing-page` 的 CMS HTML 模式。銜接契約見本檔最後一節。
 
 ## → image-generator
 
@@ -1358,10 +1364,11 @@ Brief 轉換為生圖 Prompt 時，語言指定一律**取自該系列 `visual-d
 
 使用者只要 brief、不要成品時，交付 brief 就結束。不要自作主張往下走完整條產線。
 
-## 內部銜接：第三週圖卡 → 第四週 HTML 排版
+## 銜接：第三週圖卡 → 第四週 HTML 排版
 
 `landing-page`（第三週）完成逐張正式生圖與驗收後，接續本 skill 的 `landing-page-html`
-（第四週）。這是 skill 內部銜接，不是對外交棒，因此不需要另一個下游 skill。
+（第四週）。分段 HTML 依全域 `landing-page` skill 的 CMS HTML 模式產出並通過其 `check_page.py`，
+分工見 `placements/landing-page-html.md`〈與 landing-page 的分工〉。
 
 交出的內容固定為：
 
@@ -3475,6 +3482,21 @@ cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/references/placements/landing-page
 排版型態（Z-Pattern／F-Pattern／Split-Screen／Card Grid 等）是為該區塊的閱讀停留點與轉換
 推進任務服務的功能決策，不是美學裝飾。
 
+### 與 landing-page 的分工
+
+「既有文案＋圖片配置表轉 CMS HTML」由全域 `landing-page` skill 的 CMS HTML 模式負責，因為它有
+交付檢查程式。本版位是第三週接過去的銜接層：
+
+| 工作 | 依據 |
+| --- | --- |
+| 上游繼承、自動風格校準、確認紀錄、排版型態決策 | 本檔 |
+| 分段 HTML 的寫法與檔案位置、交付檢查 | `landing-page/references/cms-html-mode.md`、`landing-page/scripts/check_page.py` |
+| 合併單一 HTML、圖片置換、發布詢問 | 本檔 |
+
+任務資料夾就是 `landing-page` 的 `<out>`。除 `source-copy.md` 外，檢查程式還要求任務資料夾根目錄有
+`layout-plan.md`（排版型態配置與 Part 計畫的副本）與 `design-system.md`（風格校準的副本）。
+兩邊寫法衝突時：分段與檢查照 `landing-page`；不在對話貼 Part、不停等「繼續」照本檔。
+
 ### 上游銜接
 
 | 上游產物 | 來源 | 在本版位的用途 |
@@ -3515,20 +3537,22 @@ cat > "{{SYNC_ROOT}}/skills/visual-prompt-kit/references/placements/landing-page
 100_Todo/projects/visual-prompt-kit/YYYY-MM-DD-{topic-slug}/
 ├── source-copy.md
 ├── visual-dna.yaml
-└── briefs/
-    ├── landing-page-image-counts.md              # 第三週產物
-    ├── landing-page-html-sections.md             # 區塊清單
-    ├── landing-page-html-placeholders.md         # 站位符命名對照
-    ├── landing-page-html-palette.md              # 5 個色彩變數
-    ├── landing-page-html-style-calibration.md    # 色彩、字體、表面、留白與圖片處理
-    ├── landing-page-html-layout-plan.md          # 排版型態配置與 Part 計畫
-    ├── landing-page-html-approval-log.md
-    └── html/
-        ├── embedded-part-01.html
-        └── inline-part-01.html
-└── site/                                          # 第四、第五階段產物
+├── layout-plan.md                                # landing-page 交付檢查要求
+├── design-system.md                              # landing-page 交付檢查要求
+├── briefs/
+│   ├── landing-page-image-counts.md              # 第三週產物
+│   ├── landing-page-html-sections.md             # 區塊清單
+│   ├── landing-page-html-placeholders.md         # 站位符命名對照
+│   ├── landing-page-html-palette.md              # 5 個色彩變數
+│   ├── landing-page-html-style-calibration.md    # 色彩、字體、表面、留白與圖片處理
+│   ├── landing-page-html-layout-plan.md          # 排版型態配置與 Part 計畫
+│   └── landing-page-html-approval-log.md
+├── cms-html/                                     # 分段 HTML
+│   ├── part-01.html                              # 單一模式
+│   └── embedded/、inline/                        # 僅 C 模式，取代上一行
+└── site/                                         # 第四、第五階段產物
     ├── index.html
-    ├── index-inline.html                          # 僅 C 模式
+    ├── index-inline.html                         # 僅 C 模式
     └── assets/images/
 ```
 
@@ -3794,7 +3818,7 @@ CMS 與排版模式是第四週唯一必要的中途詢問，可在同一次提�
 - 選 C → **先完成內嵌 `<style>` 版本的全部 Part，再開始 inline style 版本**；不可在同一個回覆中混合兩個版本。
 
 每個 Part 開頭加 HTML 註解，標註 Part 編號、範圍、模式與合併順序；依序寫入
-`briefs/html/`，生成下一段前先完成步驟 8。對話中不列出 HTML 程式碼或中間 Part。
+`cms-html/part-NN.html`（C 模式分成 `cms-html/embedded/` 與 `cms-html/inline/`），生成下一段前先完成步驟 8。對話中不列出 HTML 程式碼或中間 Part。
 
 ### 步驟 8｜每次輸出前自我檢查
 
@@ -3831,8 +3855,18 @@ CMS 與排版模式是第四週唯一必要的中途詢問，可在同一次提�
 ### 步驟 9｜確認全部 Part 已完成
 
 依 Part 計畫檢查每個檔案都存在、順序連續且自我檢查已通過，將確認紀錄寫成「所有 Part 已完成
-（共 {N} 段）」。不等待使用者指示，立即進入合併。C 模式先完成內嵌 style 全部 Part，再完成
+（共 {N} 段）」。C 模式先完成內嵌 style 全部 Part，再完成
 inline style 全部 Part，兩個版本各自檢查一次。
+
+合併前跑 `landing-page` 的交付檢查，有 `ERROR` 就修分段再跑，結束碼 0 才進入合併；
+`--cms-mode` 依步驟 4 填 `embedded`、`inline` 或 `both`（C 模式）。`<skills>` 是共享 skills 資料夾，
+任務資料夾用絕對路徑：
+
+```bash
+python3 -B "<skills>/landing-page/scripts/check_page.py" "<任務資料夾>" --cms-mode embedded
+```
+
+通過後不等待使用者指示，立即進入合併。
 
 ### 步驟 10｜合併全部 Part 並儲存
 
@@ -4055,7 +4089,7 @@ Landing Page HTML｜Part 1
     </header>
     <figure>
       <!-- [IMG-Hero] | 16:9 | Hero 主視覺，建立第一印象 -->
-      <img src="https://placehold.co/1600x900/161233/9A96B8?text=IMG-Hero" alt="Hero 主視覺" class="image-placeholder ratio-16-9">
+      <img src="https://placehold.co/1600x900/161233/9A96B8?text=IMG-Hero" alt="Hero 主視覺，建立第一印象" class="image-placeholder ratio-16-9">
     </figure>
   </div>
 </section>

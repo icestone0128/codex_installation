@@ -517,6 +517,8 @@ Collect these inputs in order:
 
 If some inputs were already provided, do not ask for them again. Acknowledge what is available and ask for the next missing item.
 
+Handoff from `visual-prompt-kit` (`landing-page-html`, week 4): follow that placement's file for inherited inputs, auto style calibration and its own approval log. Use its task folder as `<out>`, save the parts as files (this replaces the chat part-by-part output and the "繼續" stop below), and run the same delivery check before it merges the parts.
+
 ## Copy Preservation Rules
 
 The provided landing page copy is the source of truth.
@@ -1356,6 +1358,7 @@ from __future__ import annotations
 import argparse
 import html as htmllib
 import json
+import os
 import re
 import sys
 import tempfile
@@ -1779,6 +1782,22 @@ def list_parts(folder: Path) -> list[Path]:
                   key=lambda p: [int(n) for n in re.findall(r"\d+", p.stem)])
 
 
+def linked_html(folder: Path) -> str | None:
+    """Look behind a linked folder (following further links, each real folder once).
+    Returns why it has to be reported, or None when there is no HTML behind it."""
+    seen: set[str] = set()
+    failed: list[OSError] = []
+    for current, folders, files in os.walk(folder, followlinks=True, onerror=failed.append):
+        real = os.path.realpath(current)
+        if real in seen:
+            folders[:] = []
+            continue
+        seen.add(real)
+        if any(f.lower().endswith((".html", ".htm")) and not f.startswith(".") for f in files):
+            return "裡面有 HTML，這些檔案查不到：改放實體資料夾"
+    return "裡面有讀不到的資料夾，沒辦法確認有沒有 HTML" if failed else None
+
+
 def cms_sets(root: Path, args, errors: list[str], warnings: list[str]) -> list[tuple[str, list[Path]]]:
     """Which parts to check as which output mode. One mode: cms-html/part-*.html. Both: one subfolder per mode.
     Every HTML file under cms-html/ has to belong to a set, so nothing gets pasted without having been read."""
@@ -1794,8 +1813,10 @@ def cms_sets(root: Path, args, errors: list[str], warnings: list[str]) -> list[t
         folders = {args.cms_mode: top}
     covered = {p for m in split for p in list_parts(top / m)} if split else set(list_parts(top))
     for page in sorted([top, *top.rglob("*")]):
-        if page.is_symlink() and page.is_dir():   # the scan does not follow links, so nothing behind one is read
-            errors.append(f"{page.relative_to(root).as_posix()} 是連到別處的資料夾，裡面的檔案查不到：改放實體資料夾")
+        if page.is_symlink() and page.is_dir():   # parts are never read through a link, so HTML behind one is unchecked
+            reason = linked_html(page)
+            if reason:
+                errors.append(f"{page.relative_to(root).as_posix()} 是連到別處的資料夾，{reason}")
         elif page.is_file() and page.suffix.lower() in (".html", ".htm") and not page.name.startswith(".") \
                 and page not in covered:
             errors.append(f"cms-html/{page.relative_to(top).as_posix()} 不在檢查範圍：分段要叫 part-NN.html"
@@ -2506,6 +2527,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -2842,6 +2864,39 @@ class CmsBoth(Base):
         code, out = run(self.dir, "--cms-mode", "both")
         self.assertEqual(code, 1, out)
         self.assertIn("cms-html/more 是連到別處的資料夾", out)
+
+    def test_linked_folder_without_html_is_allowed(self):
+        self.both()
+        self.put("img/hero.txt", "x")
+        (self.dir / "cms-html" / "img").symlink_to(Path("..") / "img")
+        (self.dir / "img" / "loop").symlink_to(self.dir / "img")  # 自己連回自己也要停得下來
+        code, out = run(self.dir, "--cms-mode", "both")
+        self.assertEqual(code, 0, out)
+
+    def test_html_deep_behind_links_is_reported(self):
+        self.both()
+        self.put("img/hero.txt", "x")
+        self.put("far/a/b/OLD.HTM", "<p>保證退費</p>")
+        (self.dir / "img" / "back").symlink_to(self.dir / "img")
+        (self.dir / "img" / "more").symlink_to(self.dir / "far")
+        (self.dir / "cms-html" / "img").symlink_to(Path("..") / "img")
+        code, out = run(self.dir, "--cms-mode", "both")
+        self.assertEqual(code, 1, out)
+        self.assertIn("cms-html/img 是連到別處的資料夾，裡面有 HTML", out)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads everything")
+    def test_unreadable_folder_behind_link_is_reported(self):
+        self.both()
+        locked = self.dir / "img" / "locked"
+        locked.mkdir(parents=True)
+        (self.dir / "cms-html" / "img").symlink_to(Path("..") / "img")
+        locked.chmod(0)
+        try:
+            code, out = run(self.dir, "--cms-mode", "both")
+        finally:
+            locked.chmod(0o755)
+        self.assertEqual(code, 1, out)
+        self.assertIn("讀不到的資料夾", out)
 
     def test_flat_folder_cannot_be_both(self):
         self.put("cms-html/part-01.html", self.EMBEDDED)

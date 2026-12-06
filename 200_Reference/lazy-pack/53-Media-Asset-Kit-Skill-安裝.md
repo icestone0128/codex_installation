@@ -884,8 +884,8 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.24.1"
-  last-updated: "2026-12-05"
+  version: "0.24.2"
+  last-updated: "2026-12-06"
 ---
 
 # 影音素材工具箱
@@ -970,8 +970,8 @@ python3 "$K" install qwenimage               # 本機生圖（Qwen-Image 2.1，�
 python3 "$K" install h3local                 # 本機 H3，只限 Apple Silicon Mac、64GB；先只列下載量（約 47GB），同意後加 --yes，裝完試做 1 秒
 python3 "$K" install h3motion                # H3 附加：舞蹈與打鬥白模（單人或多人）、動作 LoRA、換角色 LoRA（約 8.3GB，照上游下載清單）；要先有 h3local；同意後加 --yes
 python3 "$K" install h3facerefine            # H3 附加：遠景小臉修補（約 23.5GB）；要先有 h3local；同意後加 --yes
-python3 "$K" install vcswap                  # 台詞換字（約 1.2GB 套件，第一次跑另下載 MMS_FA 1.26GB、不能營利）；要先有 breezyvoice、separator、ming；同意後加 --yes
-python3 "$K" install loratrain               # 角色 LoRA 訓練（AI Toolkit 約 3GB，另把 Qwen-Image 2.1 合成單檔多佔 14GB）；要先有 qwenimage；同意後加 --yes
+python3 "$K" install vcswap                  # 台詞換字（約 1.2GB 套件，第一次跑另下載 MMS_FA 1.26GB、不能營利）；要先有 breezyvoice、separator、ming；缺套件或檔案不完整時同意後加 --yes，只更新不用
+python3 "$K" install loratrain               # 角色 LoRA 訓練（AI Toolkit 約 3GB，另把 Qwen-Image 2.1 合成單檔多佔 14GB）；要先有 qwenimage；缺下載超過 0.5GB 或檔案不完整時同意後加 --yes，只更新不用
 python3 "$K" install upscale                 # 影片放大，只限 Apple Silicon Mac、macOS 26 以上；先只列下載量（約 13GB），同意後加 --yes；要 Xcode 命令列工具與 brew 的 cmake、ffmpeg
 python3 "$K" status
 ```
@@ -1246,7 +1246,7 @@ media-asset-kit/
 
 ```bash
 K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
-python3 "$K" install loratrain --yes                 # 要先有 qwenimage；AI Toolkit 約 3GB，另把 transformer 合成單檔多佔 14GB
+python3 "$K" install loratrain --yes                 # 要先有 qwenimage；AI Toolkit 約 3GB（缺超過 0.5GB 才需要 --yes），另把 transformer 合成單檔多佔 14GB
 python3 "$K" lora-dataset --ref chars/ya_bust.png --trigger ya_local --desc "a Taiwanese young woman of about 20 with ..." --out lora/ya_ds
 python3 "$K" lora-train --dataset lora/ya_ds --name ya_local --out lora/ya --steps 1000
 python3 "$K" image --prompt "ya_local, ..." --lora lora/ya/ya_local.safetensors --out shot.png
@@ -1277,7 +1277,7 @@ python3 "$K" image --prompt "ya_local, ..." --lora lora/ya/ya_local.safetensors 
 上游 `tools/vc_swap.py`：成片裡念錯一兩個字時不重拍，把那個字換成角色聲音念對的版本、接回原位，再整句換聲抹平接縫；每個字的時間不變，嘴型照樣對。`scripts/vc_swap_mac.py` 讓它原封不動在 Mac 上跑：
 
 ```bash
-python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" install vcswap --yes   # 要先有 breezyvoice、separator、ming；約 1.2GB 套件
+python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" install vcswap --yes   # 要先有 breezyvoice、separator、ming；約 1.2GB 套件（缺套件或檔案不完整才需要 --yes）
 python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py" job.json   # job.json 照上游 vc_swap.py 開頭說明
 ```
 
@@ -5858,6 +5858,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import csv
 import datetime as dt
 import hashlib
 import json
@@ -7047,6 +7048,94 @@ def upstream_tools(home: Path) -> Path:
     return up
 
 
+def venv_dists(venv: Path) -> tuple[set[str], list[str]]:
+    """(intact, damaged) distributions of a venv, by normalized name. Intact means every file its RECORD lists
+    is there with a recorded size, so a missing file or a half-written one counts as damaged. Reads only."""
+    found, claims, sizes = {}, {}, {}
+    for info in [*venv.glob("lib/python*/site-packages/*.dist-info"), *venv.glob("Lib/site-packages/*.dist-info")]:
+        name = re.sub(r"[-_.]+", "-", info.name[:-len(".dist-info")].rsplit("-", 1)[0]).lower()
+        files = found.setdefault(name, [])
+        try:
+            rows = list(csv.reader((info / "RECORD").read_text(encoding="utf-8").splitlines()))
+            if not rows:
+                raise ValueError("empty RECORD")
+            for row in rows:
+                if len(row) < 3 or not row[2] or row[0].endswith(".pyc"):
+                    continue
+                path = os.path.normpath(info.parent / row[0])
+                files.append(path)
+                claims.setdefault(path, set()).add(int(row[2]))   # two packages may ship the same file (cv2)
+        except (OSError, ValueError, csv.Error):
+            files.append(None)
+    for path in claims:
+        try:
+            sizes[path] = os.stat(path).st_size
+        except OSError:
+            pass
+    damaged = sorted(n for n, files in found.items()
+                     if any(f is None or sizes.get(f) not in claims[f] for f in files))
+    return set(found) - set(damaged), damaged
+
+
+def venv_deps_ok(venv: Path) -> bool:
+    """False when uv finds a dependency that never got installed (an interrupted install). True without uv."""
+    if not shutil.which("uv"):
+        return True
+    try:
+        return subprocess.run(["uv", "pip", "check", "--python", str(venv_python(venv))],
+                              capture_output=True, timeout=120).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def dist_name(text: str) -> str | None:
+    m = re.match(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)", text)
+    return re.sub(r"[-_.]+", "-", m.group(1)).lower() if m else None
+
+
+def needed_damage(venv: Path, damaged: list[str], roots: list[str]) -> list[str]:
+    """The damaged distributions the component itself needs: its own list and whatever those require (extras
+    included, to err on the side of repairing). Anything else was added by hand and is only reported."""
+    requires = {}
+    for info in [*venv.glob("lib/python*/site-packages/*.dist-info"), *venv.glob("Lib/site-packages/*.dist-info")]:
+        try:
+            head = (info / "METADATA").read_text(encoding="utf-8", errors="replace").split("\n\n", 1)[0]
+        except OSError:
+            continue
+        requires.setdefault(dist_name(info.name[:-len(".dist-info")].rsplit("-", 1)[0]), set()).update(
+            dist_name(line.split(":", 1)[1]) for line in head.splitlines() if line.startswith("Requires-Dist:"))
+    seen, queue = set(), [dist_name(r) for r in roots]
+    while queue:
+        name = queue.pop()
+        if name and name not in seen:
+            seen.add(name)
+            queue.extend(requires.get(name, ()))
+    others = [d for d in damaged if d not in seen]
+    if others:
+        print(f"  注意：清單外的套件檔案不完整：{'、'.join(others)}（這個元件用不到，不因此重建；要用就自己重裝）。")
+    return [d for d in damaged if d in seen]
+
+
+def vcswap_venv_state(home: Path) -> tuple[list[str], list[str]]:
+    """(what is still to download, damaged packages) of the vcswap venv."""
+    venv = home / "vcswap" / "venv"
+    if not venv_python(venv).exists():
+        return ["venv"], []
+    intact, damaged = venv_dists(venv)
+    damaged = needed_damage(venv, damaged, VCSWAP_PACKAGES)
+    missing = [p for p in VCSWAP_PACKAGES if p not in intact] + [d for d in damaged if d not in VCSWAP_PACKAGES]
+    if not missing and not venv_deps_ok(venv):
+        missing = ["相依套件"]
+    return missing, damaged
+
+
+def move_aside(venv: Path) -> None:
+    """A venv that cannot be repaired in place is renamed (never deleted) so a fresh one can be built."""
+    kept = venv.with_name(f"{venv.name}-broken-{int(time.time())}")
+    shutil.move(str(venv), str(kept))
+    print(f"  舊的 venv 不完整，已改名保留：{kept}；接著重建。")
+
+
 def vcswap_ready(home: Path) -> bool:
     return venv_python(home / "vcswap" / "venv").exists() and (home / "h3" / "upstream" / "tools" / "vc_swap.py").exists()
 
@@ -7060,11 +7149,21 @@ def install_vcswap(home: Path, dry: bool) -> dict:
           f"要先裝：{'、'.join(VCSWAP_NEEDS)}。")
     if missing:
         raise SystemExit(f"STOP：還沒裝 {'、'.join(missing)}；先 media_kit.py install {' '.join(missing)}。")
+    todo, damaged = vcswap_venv_state(home)
+    total = 1.2 if todo else 0.0   # packages come as one set; no per-package sizes to add up
+    state = f"缺或不完整：{'、'.join(todo)}" if todo else "venv 套件已在本機，只更新"
+    print(f"  {state}；這次要下載約 {total:.1f}GB（另有套件更新）。")
+    venv = home / "vcswap" / "venv"
+    rebuild = venv.exists() and bool(damaged or not venv_python(venv).exists())
+    if rebuild:
+        print(f"  現有的 {venv} 不完整：安裝時會改名保留（venv-broken-<時間>）再重建。")
     if dry:
-        return {"planned_gb": 1.2}
+        return {"planned_gb": total}
     root = home / "vcswap"
     root.mkdir(parents=True, exist_ok=True)
     up = upstream_tools(home)
+    if rebuild:
+        move_aside(venv)
     step(["uv", "python", "install", VCSWAP_PYTHON])
     if not venv_python(root / "venv").exists():
         step(["uv", "venv", "--python", VCSWAP_PYTHON, root / "venv"])
@@ -7122,6 +7221,62 @@ def loratrain_ready(home: Path) -> bool:
     return (root / ".venv" / "bin" / "python").exists() and (root / "models" / AITK_MERGED).exists()
 
 
+def requirement_names(path: Path) -> list[str]:
+    """Distribution names in a requirements file and the files it includes (a git+ line: the repository name)."""
+    names = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line.startswith("-r "):
+            names += requirement_names(path.parent / line[3:].strip())
+        elif "git+" in line and not line.startswith("#"):
+            names.append(line.split("/")[-1].split(".git")[0].split("@")[0])
+        elif line and not line.startswith(("#", "-")):
+            names.append(line)
+    return names
+
+
+def aitk_missing(home: Path) -> tuple[dict[str, float], bool]:
+    """({part still to download: about GB}, whether the venv has to be rebuilt). The merged transformer file is
+    made from local weights, so it is no download."""
+    root = aitk_dir(home)
+    venv = root / ".venv"
+    py = venv / "bin" / "python"
+    missing, damaged, imports = {}, [], False
+    try:
+        state = json.loads((venv / "aitk_manager_state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        state = {}
+    state = state if isinstance(state, dict) else {}
+    whole = False
+    if py.exists():
+        intact, damaged = venv_dists(venv)
+        try:
+            damaged = needed_damage(venv, damaged, ["torch", "torchvision", "torchaudio",
+                                                    *requirement_names(root / "requirements.txt")])
+        except OSError:
+            pass   # no requirements list to compare with: every damaged package counts
+        imports = subprocess.run([str(py), "-I", "-B", "-c", "import torch"], capture_output=True).returncode == 0
+        # req_hash is written by the manager only after every requirement installed
+        whole = (not damaged and imports and bool(state.get("req_hash"))
+                 and {"torch", "torchvision", "torchaudio"} <= intact and venv_deps_ok(venv))
+    if not whole:
+        missing["PyTorch 與套件"] = 2.2
+    if not all((root / ".ffmpeg" / "bin" / t).is_file() and (root / ".ffmpeg" / "bin" / t).stat().st_size
+               for t in ("ffmpeg", "ffprobe")):
+        missing["可攜 FFmpeg"] = 0.1
+    modules = root / "ui" / "node_modules"
+    try:   # npm writes this list when an install finishes
+        listed = json.loads((modules / ".package-lock.json").read_text(encoding="utf-8"))["packages"]
+        ui = bool(state.get("ui_deps_hash")) and all(
+            (root / "ui" / k / "package.json").is_file() for k, v in listed.items()
+            if k.startswith("node_modules/") and not v.get("optional") and not v.get("link"))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        ui = False
+    if not ui:
+        missing["網頁介面套件"] = 0.7
+    return missing, venv.exists() and (bool(damaged) or not imports)
+
+
 def install_loratrain(home: Path, dry: bool) -> dict:
     src = qwen_image_dir(home) / "transformer"
     print(f"角色 LoRA 訓練：AI Toolkit（{AITK_REPO}，預設分支）→ {aitk_dir(home)}，用它自己的 manager 安裝"
@@ -7129,8 +7284,14 @@ def install_loratrain(home: Path, dry: bool) -> dict:
           f"（多佔約 14GB 硬碟，不用下載）。授權：{AITK_LICENSE}。要先裝 qwenimage。")
     if not src.exists():
         raise SystemExit("STOP：還沒裝 qwenimage（media_kit.py install qwenimage），訓練要用它的權重。")
+    todo, rebuild = aitk_missing(home)
+    total = round(sum(todo.values()), 1)
+    state = f"缺或不完整：{'、'.join(todo)}" if todo else "AI Toolkit 的環境已在本機，只更新"
+    print(f"  {state}；這次要下載約 {total:.1f}GB（另有程式與套件更新）。")
+    if rebuild:
+        print(f"  現有的 {aitk_dir(home) / '.venv'} 不完整：安裝時會改名保留（.venv-broken-<時間>）再重建。")
     if dry:
-        return {"planned_gb": 3.0}
+        return {"planned_gb": total}
     root = aitk_dir(home)
     if (root / ".git").exists():
         step(["git", "-C", root, "pull", "--ff-only"])
@@ -7140,9 +7301,8 @@ def install_loratrain(home: Path, dry: bool) -> dict:
     # first time: the manager's install; afterwards its update --auto (what upstream's run_mac.zsh runs), since
     # install refuses an existing .venv. A .venv moved from another folder no longer runs: rebuild it.
     # (its python links into the repo's own .uv folder, so moving the repo breaks it)
-    if (root / ".venv").exists() and (not py.exists() or
-                                      subprocess.run([str(py), "-c", "import torch"], capture_output=True).returncode):
-        shutil.move(str(root / ".venv"), str(root / f".venv-broken-{int(time.time())}"))
+    if rebuild:
+        move_aside(root / ".venv")
     step([sys.executable, "-m", "manager", "update" if py.exists() else "install", *(["--auto"] if py.exists() else [])],
          cwd=root)
     merged = root / "models" / AITK_MERGED
@@ -7359,10 +7519,12 @@ def cmd_install(args: argparse.Namespace) -> int:
             return 1
         if name in BIG_COMPONENTS and not args.dry_run and not args.yes:
             print(f"\n=== {name}（先列計畫）===")
-            if INSTALLERS[name](home, True).get("planned_gb", 1) > 0.5:
+            planned = INSTALLERS[name](home, True).get("planned_gb", 1)
+            if planned > 0.5:
                 print("STOP：下載量大，先把上面的大小告訴使用者，同意後加 --yes 再跑。")
                 return 3
-            print("模型都已在本機，不必再下載；繼續更新程式並試做。")
+            print(f"下載量小（約 {planned:.1f}GB），不需要 --yes；直接繼續。" if planned > 0
+                  else "模型都已在本機，不必再下載；繼續更新程式並試做。")
         need, have = NEEDS_GB[name], free_gb(home)
         if name in folders and folders[name].exists():
             need = max(2.0, need - dir_size_gb(folders[name]))
@@ -11853,6 +12015,215 @@ class SubtitlesKeepHandEdits(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FILM_MAC_REVIEW_FIXES_PY_809001C764
+
+# media-asset-kit/tests/test_install_planned.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_install_planned.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_install_planned.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_INSTALL_PLANNED_PY_67F2A95A84'
+"""2026-12-06: install vcswap／loratrain ask for --yes only when something big is really missing; a missing file or a
+half-written one counts as missing. Fake venvs only: nothing is installed or downloaded."""
+import argparse
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import media_kit as kit  # noqa: E402
+
+
+def put(path: Path, text: str = "x") -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def fake_venv(venv: Path, names) -> Path:
+    put(venv / "bin" / "python")
+    site = venv / "lib" / "python3.12" / "site-packages"
+    for name in names:
+        mod = name.replace("-", "_")
+        put(site / mod / "__init__.py", "data")
+        put(site / f"{mod}-1.0.dist-info" / "RECORD", f"{mod}/__init__.py,sha256=a,4\n{mod}-1.0.dist-info/RECORD,,\n")
+    return site
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        done = mock.Mock(returncode=0)
+        for patch in (mock.patch.object(kit.subprocess, "run", return_value=done),
+                      mock.patch.object(kit.shutil, "which", return_value="/usr/bin/uv"),
+                      mock.patch.object(kit, "apple_silicon", return_value=True),
+                      mock.patch.object(kit, "component_status",
+                                        return_value={c: {"installed": True} for c in kit.VCSWAP_NEEDS})):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def planned(self, fn):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return fn(self.home, True)["planned_gb"]
+
+    def install(self, name):
+        """cmd_install without --yes, with the real (non dry-run) install replaced."""
+        real, ran = kit.INSTALLERS[name], []
+
+        def fake(home, dry):
+            if dry:
+                return real(home, True)
+            ran.append(name)
+            return {}
+        args = argparse.Namespace(home=self.home, components=[name], dry_run=False, yes=False)
+        self.output = io.StringIO()
+        with mock.patch.dict(kit.INSTALLERS, {name: fake}), contextlib.redirect_stdout(self.output), \
+                mock.patch.object(kit, "free_gb", return_value=999.0), mock.patch.object(kit, "save_state"):
+            return kit.cmd_install(args), ran
+
+
+class VcswapTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.venv = self.home / "vcswap" / "venv"
+
+    def test_nothing_there_needs_yes(self):
+        self.assertEqual(self.planned(kit.install_vcswap), 1.2)
+        self.assertEqual(self.install("vcswap"), (3, []))
+
+    def test_complete_venv_only_updates_without_yes(self):
+        fake_venv(self.venv, kit.VCSWAP_PACKAGES)
+        self.assertEqual(self.planned(kit.install_vcswap), 0)
+        self.assertEqual(self.install("vcswap"), (0, ["vcswap"]))
+
+    def test_a_missing_package_a_missing_file_and_a_short_file_count_as_missing(self):
+        site = fake_venv(self.venv, [p for p in kit.VCSWAP_PACKAGES if p != "torch"])
+        self.assertEqual(self.planned(kit.install_vcswap), 1.2)
+        site = fake_venv(self.venv, kit.VCSWAP_PACKAGES)
+        (site / "torch" / "__init__.py").write_text("da", encoding="utf-8")
+        self.assertEqual(kit.vcswap_venv_state(self.home)[1], ["torch"])
+        (site / "torch" / "__init__.py").unlink()
+        self.assertEqual(self.planned(kit.install_vcswap), 1.2)
+
+    def test_no_record_and_unmet_dependency_count_as_missing(self):
+        site = fake_venv(self.venv, kit.VCSWAP_PACKAGES)
+        with mock.patch.object(kit.subprocess, "run", return_value=mock.Mock(returncode=1)):
+            self.assertEqual(self.planned(kit.install_vcswap), 1.2)
+        (site / "numpy-1.0.dist-info" / "RECORD").unlink()
+        self.assertEqual(self.planned(kit.install_vcswap), 1.2)
+
+    def test_a_file_two_packages_ship_may_have_either_size(self):
+        site = fake_venv(self.venv, kit.VCSWAP_PACKAGES)
+        put(site / "other-1.0.dist-info" / "RECORD", "torch/__init__.py,sha256=b,9\n")
+        self.assertEqual(self.planned(kit.install_vcswap), 0)
+
+    def test_damaged_venv_is_moved_aside_before_rebuilding(self):
+        site = fake_venv(self.venv, kit.VCSWAP_PACKAGES)
+        (site / "torch" / "__init__.py").unlink()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            kit.install_vcswap(self.home, True)
+        self.assertIn("改名保留", out.getvalue())
+        self.assertEqual(list(self.venv.parent.glob("venv-broken-*")), [])
+        out = self.real_install()
+        kept = list(self.venv.parent.glob("venv-broken-*"))
+        self.assertEqual(len(kept), 1)
+        self.assertIn(str(kept[0]), out)
+
+    def real_install(self):
+        out = io.StringIO()
+        with mock.patch.object(kit, "step"), mock.patch.object(kit, "upstream_tools", return_value=self.home), \
+                mock.patch.object(kit, "run", return_value="v"), mock.patch.object(kit, "git_head", return_value="c"), \
+                contextlib.redirect_stdout(out):
+            kit.install_vcswap(self.home, False)
+        return out.getvalue()
+
+    def test_a_damaged_package_added_by_hand_does_not_rebuild_the_venv(self):
+        site = fake_venv(self.venv, [*kit.VCSWAP_PACKAGES, "mine"])
+        (site / "mine" / "__init__.py").unlink()
+        self.assertEqual(self.planned(kit.install_vcswap), 0)
+        self.assertIn("清單外的套件檔案不完整：mine", self.real_install())
+        self.assertEqual(list(self.venv.parent.glob("venv-broken-*")), [])
+
+    def test_a_damaged_dependency_of_a_listed_package_does_rebuild(self):
+        site = fake_venv(self.venv, [*kit.VCSWAP_PACKAGES, "Deep_Dep", "deeper"])
+        put(site / "torch-1.0.dist-info" / "METADATA", "Name: torch\nRequires-Dist: deep.dep>=1\n\nRequires-Dist: no\n")
+        put(site / "Deep_Dep-1.0.dist-info" / "METADATA", "Requires-Dist: deeper ; extra == 'x'\n")
+        (site / "deeper" / "__init__.py").unlink()
+        self.assertEqual(self.planned(kit.install_vcswap), 1.2)
+        self.real_install()
+        self.assertEqual(len(list(self.venv.parent.glob("venv-broken-*"))), 1)
+
+
+class LoratrainTests(Base):
+    def setUp(self):
+        super().setUp()
+        put(kit.qwen_image_dir(self.home) / "transformer" / "config.json")
+        self.root = kit.aitk_dir(self.home)
+
+    def complete(self):
+        site = fake_venv(self.root / ".venv", ["torch", "torchvision", "torchaudio"])
+        put(self.root / ".venv" / "aitk_manager_state.json", json.dumps({"req_hash": "a", "ui_deps_hash": "b"}))
+        for tool in ("ffmpeg", "ffprobe"):
+            put(self.root / ".ffmpeg" / "bin" / tool)
+        put(self.root / "ui" / "node_modules" / ".package-lock.json", json.dumps({"packages": {"node_modules/a": {}}}))
+        put(self.root / "ui" / "node_modules" / "a" / "package.json")
+        return site
+
+    def test_nothing_there_needs_yes(self):
+        self.assertEqual(self.planned(kit.install_loratrain), 3.0)
+        self.assertEqual(self.install("loratrain"), (3, []))
+
+    def test_complete_environment_needs_no_yes_even_without_the_merged_file(self):
+        self.complete()
+        self.assertEqual(self.planned(kit.install_loratrain), 0)
+        self.assertEqual(self.install("loratrain"), (0, ["loratrain"]))
+
+    def test_only_the_small_ffmpeg_missing_needs_no_yes(self):
+        self.complete()
+        (self.root / ".ffmpeg" / "bin" / "ffprobe").write_text("", encoding="utf-8")
+        self.assertEqual(self.planned(kit.install_loratrain), 0.1)
+        self.assertEqual(self.install("loratrain"), (0, ["loratrain"]))
+        self.assertIn("下載量小（約 0.1GB）", self.output.getvalue())
+        self.assertNotIn("不必再下載", self.output.getvalue())
+
+    def test_half_finished_installs_count_as_missing(self):
+        site = self.complete()
+        (self.root / "ui" / "node_modules" / "a" / "package.json").unlink()
+        self.assertEqual(self.planned(kit.install_loratrain), 0.7)
+        self.complete()
+        (self.root / ".venv" / "aitk_manager_state.json").write_text('{"ui_deps_hash": "b"}', encoding="utf-8")
+        self.assertEqual(self.planned(kit.install_loratrain), 2.2)
+        self.complete()
+        (site / "torch" / "__init__.py").write_text("d", encoding="utf-8")
+        self.assertEqual(self.planned(kit.install_loratrain), 2.2)
+        self.assertEqual(self.install("loratrain"), (3, []))
+
+    def test_hand_added_damage_is_ignored_but_a_required_one_is_announced(self):
+        site = self.complete()
+        put(self.root / "requirements.txt", "-r requirements_base.txt\n# c\n")
+        put(self.root / "requirements_base.txt", "scipy==1.0\ngit+https://github.com/x/diffusers.git@abc\n")
+        fake_venv(self.root / ".venv", ["mine", "diffusers"])
+        (site / "mine" / "__init__.py").unlink()
+        self.assertEqual(self.planned(kit.install_loratrain), 0)
+        (site / "diffusers" / "__init__.py").unlink()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(kit.install_loratrain(self.home, True)["planned_gb"], 2.2)
+        self.assertIn("改名保留", out.getvalue())
+
+    def test_torch_that_does_not_import_counts_as_missing(self):
+        self.complete()
+        with mock.patch.object(kit.subprocess, "run", return_value=mock.Mock(returncode=1)):
+            self.assertEqual(self.planned(kit.install_loratrain), 2.2)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_INSTALL_PLANNED_PY_67F2A95A84
 
 # media-asset-kit/tests/test_selfcheck_followups.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_selfcheck_followups.py")"

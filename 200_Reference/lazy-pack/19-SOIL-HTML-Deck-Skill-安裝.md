@@ -319,8 +319,10 @@ user's confirmation; save the result as a new file, never over the original.
 - Codex adapter: native image tool and in-app browser when exposed.
 - Claude adapter: `image-generator`'s shared route for images; the built-in
   browser pane or Claude in Chrome when available, otherwise the shared
-  Playwright wrapper `../playwright/scripts/playwright_cli.sh` (run from this
-  skill folder; see the `playwright` skill).
+  Playwright wrapper `../playwright/scripts/playwright_cli.sh` (path relative to
+  this skill folder; call it by absolute path from the deck's artifact folder,
+  serve the deck over `127.0.0.1` because `file:` is blocked, and get consent
+  before Enter: `references/interactive-workflow.md` step 9).
 - AntiGravity adapter: native image/browser tool when exposed, otherwise the
   shared image route and the same Playwright wrapper.
 - Fallback: open the HTML in a local browser and run the same deterministic
@@ -1329,6 +1331,13 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/interactive-workflow.md" <
    ```
 
 9. 在真瀏覽器測桌面與窄螢幕、首末頁、鍵盤換頁（含 Tab 走過每個可點元素、Enter／Space 能觸發）、slider／表單不誤換頁、焦點、觸控、hash 重載、講者備註、列印、reduced motion，以及規格 `states` 的每個狀態與重設。關閉網路後重載，檢查 console 與資產；JavaScript 停用時也要讀得到靜態意義。
+
+   用共用 Playwright 包裝腳本（`../playwright/scripts/playwright_cli.sh`，以絕對路徑呼叫）做這一步時：
+
+   - 先 `cd` 到這份簡報的產物資料夾再執行，`.playwright-cli/` 與截圖會寫在目前資料夾，不能落在共用技能資料夾。
+   - `file:` 網址會被擋。在簡報所在資料夾開 `python3 -m http.server <port> --bind 127.0.0.1`，用 `http://127.0.0.1:<port>/deck.html` 開啟，測完停掉。
+   - 按 Enter 需要使用者同意（沒帶旗標結束碼 3）。使用者的要求沒有講到鍵盤或 Enter 驗收時，先在對話問一次：要在這份本機簡報的哪些可點元素上按 Enter。使用者答應後，那些呼叫才加 `--user-approved=submit`；本文件不代表使用者同意。Tab、Space、方向鍵不需要旗標，但元素若會對外送出資料（例如連網投票），按之前同樣要先問。
+   - 排程或沒有人可以回答時，不加旗標：照做 Tab 焦點、Space、方向鍵與其他驗收，交付紀錄寫明「Enter 觸發未實跑（需使用者同意）」，不用 `eval` 或 `run-code` 代替按鍵。
 
 ## 圖片清單與 AI 圖紀錄
 
