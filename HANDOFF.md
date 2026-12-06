@@ -45,8 +45,8 @@
 
 ## Next action
 
-- **12-06 週日更新與上游核對**：七項提案已全部處理（12-06 09:08 核對）：doc-to-md 部署版已和主版本一致；Codex `network_access = true`；HyperFrames `memory add` 維持只讀、`hf_cli.py` 的 `data-duration` 檢查已移除、工具評估目錄新增 `paid-hyperframes-auto`（預設排除）；`plugin-cli.mjs` 已回報上游 heygen-com/hyperframes#9514；`weekly-update-check.conf` 的 nlm 提醒已補；ai-level-check 邊界案例改成測試、`agy -p` 維持逐則判讀。只剩：Arry 本人在桌面跑一次 `nlm login --check`（如果還沒跑）。報告在 `100_Todo/drafts/上游深度核對/20261206-vendor/`、`20261206-extra/`。
-- **12-05 週六技能自我檢查**：提案與 A／B 級 12-06 全部處理完（紀錄裡較早的未結 A／B 也核對為已修）。只剩本人動作：`productivity-coach/references/notebooklm-sources/03-coaching-engine-v3.1.md` 若傳過 NotebookLM，重新上傳新版後移除舊版。已知只能部分擋：教練對話行為、PDF 版面的部分判斷、瀏覽器點擊造成的送出。報告在 `100_Todo/drafts/技能自我檢查/20261205/`。
+- **12-06 週日更新與上游核對**：七項提案已全部處理（12-06 09:08 核對）：doc-to-md 部署版已和主版本一致；Codex `network_access = true`；HyperFrames `memory add` 維持只讀、`hf_cli.py` 的 `data-duration` 檢查已移除、工具評估目錄新增 `paid-hyperframes-auto`（預設排除）；`plugin-cli.mjs` 已回報上游 heygen-com/hyperframes#9514；`weekly-update-check.conf` 的 nlm 提醒已補；ai-level-check 邊界案例改成測試、`agy -p` 維持逐則判讀。Arry 12-06 09:46 已跑 `nlm login --check`，通過。報告在 `100_Todo/drafts/上游深度核對/20261206-vendor/`、`20261206-extra/`。
+- **12-05 週六技能自我檢查**：提案與 A／B 級 12-06 全部處理完（紀錄裡較早的未結 A／B 也核對為已修）。12-06 查過 NotebookLM 帳號下 4 個筆記本，沒有教練筆記本，沒有來源要更新；Arry 決定不建立。已知只能部分擋：教練對話行為、PDF 版面的部分判斷、瀏覽器點擊造成的送出。報告在 `100_Todo/drafts/技能自我檢查/20261205/`。
 - **12-04 Engineering Methods 上游**：三項提案都已處理（implement-spec 子代理改用 `$tdd`、`writing-for-agents` 改回模型可自行載入、GitLab 的 `glab` 指令已補但本機沒裝 glab 未實跑）；兩個核對單位 A／B 級待修 0。核對報告 `100_Todo/drafts/上游深度核對/20261204-engineering/`。
 - **12-02 外部教材深度核對**：A／B 級已全修（Arry 07:07 指示）；`.system (1)` 衝突副本 12-03 已移到垃圾桶（Arry 同意）；12-03 Arry 指示「全部執行」：兩條 readmoo 一行指令放行已移除，core-rules 新增〈語音輸入的理解〉、〈不可逆操作邊界〉加「被擋下不換寫法」、命令列 Codex 改 `gpt-6.2-sol`：`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-02）〉。
 - **12-01 mathruffian 後續（要實機或環境）**：iPad／iPhone 實機觸控檢查 math-practice-kit 範本；第一個用 Supabase 的專案上 GitHub 後看 RLS CI 範本實跑結果再定案（本機沒有 Docker）；netlify CLI 草稿部署扣不扣點等下次真的部署時看用量頁。
