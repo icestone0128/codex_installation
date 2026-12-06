@@ -823,11 +823,17 @@ Inside the draft folder, produce or prepare:
    - if the answer is no, continue. Screen recordings, product demos or clips
      that will be placed inside a new film are source material and stay here;
      only a finished video that needs editing goes to processing.
+   - the user's own recording of a talk, interview or personal story that should
+     become a styled vertical short (Reels, Shorts, phone ad) also stays here:
+     it is a live-action Type 04, borrowing only the cut and transcription
+     scripts from `video-processing-automation`.
 1. Read references:
    - read `references/source-adaptation.md`;
    - read `references/video-types.md`, then `references/type-defaults.md` for
      the chosen type;
    - read `references/gotchas.md`.
+   - for a live-action Type 04, read `references/short-video-style.md` and apply
+     it end to end; fill its brand fields from the user's own brand settings.
    - for research or data-driven claims, read `references/research-evidence.md` and carry the evidence table into SCRIPT before approval.
    - invoke the shared `video-tool-evaluation` skill and read its
      `references/tool-catalog.md`;
@@ -1439,6 +1445,106 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/research-eviden
 三Agent使用同一份表與計算；原生圖表不可用時走共享Python／SVG，仍保留精確文字及數據。計算通過不等於研究方法與因果推論已經合格，必要時由領域人員覆核。
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_RESEARCH_EVIDENCE_MD_6A34744CFB
 
+# video-creation-automation/references/short-video-style.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/short-video-style.md")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/short-video-style.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_SHORT_VIDEO_STYLE_MD_7BCCB4CBEE'
+# 短影音風格檔（直式真人短片）
+
+使用者交來自己錄的口播、對談或故事素材，要做成直式短片（Reels、Shorts、手機廣告）時，從頭到尾照這份做，不在每支片重新決定樣子。`type-defaults.md` Type 04〈真人出鏡版〉管流程、拍攝清單和腳本，這份管成片長什麼樣子。動畫版 Type 04 也沿用下面的〈品牌欄〉，讓同一個品牌的片子看起來一致。
+
+規則量自一位 AI 教學創作者的五支真人短片（2026-12-06 逐格量測剪接、語速、響度與字幕），只取通用做法；那位創作者的標誌、名字、口號、名片卡內容一律不用。
+
+## 怎麼用
+
+- 開工先找使用者自己的品牌設定（個人助手資料層或專案裡的品牌檔），把值填進〈品牌欄〉；沒有設定就照下表的預設。
+- 每支片的 `DESIGN.md` 只寫兩件事：這次〈品牌欄〉填了什麼，以及使用者明講要改的地方。其他照本檔。
+- 寫 TBD 的項目：那個位置先空著，不自己編標誌、名字、頭銜或口號；交第一版時列出還是 TBD 的項目，請使用者補。
+- 使用者給了新值（例如換品牌色）時，問清楚是只改這支，還是以後都改。以後都改，就寫回他的品牌設定，不改這份技能檔。
+
+## 品牌欄
+
+| 項目 | 預設 | 說明 |
+| :-- | :-- | :-- |
+| 角落標誌（浮水印） | TBD | 位置固定在右上角，寬約畫面的 22–25%，距上、距右各約 3–4%，全片不動 |
+| 強調色 | `#FACB5A`（金黃） | 可換；一換就整支一起換：強調字、關鍵詞、片尾關鍵字、橫條上的強調 |
+| 字幕字型 | Noto Sans TC 900，斜約 6° | 品牌有指定字型就換成它，粗細和斜度照〈字幕〉 |
+| 字幕樣式 | 底框式 | 品牌想要沒有底框的樣子才換成描邊式，整支只用一種 |
+| 名片卡（姓名、頭銜、頭像） | TBD | 第一格封面與片尾前用，見〈開場〉〈片尾〉 |
+| 片尾行動（留言關鍵字、連結、送的東西） | TBD | 只有使用者真的會送才放，條件見 `type-defaults.md` Type 04〈真人出鏡版〉 |
+| 配樂 | TBD | 有授權的淡氛圍或輕節奏，見〈聲音〉 |
+| 封面標題 | 每支片自己寫 | 見〈開場〉 |
+
+## 畫面規格
+
+- 1080×1920、30 fps；素材能錄 4K 就錄 4K，之後才有裁切推近的空間。
+- 整支彩色；只有個人故事講到過去的低潮時用黑白，回到現在再轉回彩色。
+
+## 剪接節奏
+
+- 去掉停頓與口誤，用跳剪；每分鐘約 9–25 刀，鏡頭長度的中位數 1.5–4.5 秒。
+- 每兩到四句換一次景別（近景、特寫）。沒有第二台機器就從 4K 素材裁切推近，這會裁到人像，要先取得使用者同意（在 `type-defaults.md`〈真人出鏡版〉的拍攝清單裡問一次，同意就整支適用）。
+- 語速參考：單人口播每秒約 6 字、對談約 7 字、故事約 5 字。
+
+## 版面
+
+- 胸上近景口播：人在畫面中間，眼睛在上三分之一。
+- 講到工具或結果，選一種：
+  - 全螢幕操作畫面；
+  - 子母畫面：淺色底（白到淡青綠的漸層），上方約 55% 放介面卡片、手機外框裡的操作畫面或進度條，下方偏右放去背的人像，約占畫面高的四成到一半。介面要會動：捲動、進度條長出來、卡片浮出。去背用 tool catalog 的 `asset-background-removal`。
+- 對談：輪流切單人特寫；兩人來回接話時改成上下分割，一人一半。
+- 個人故事：舊照片與影片每張停 0.5–1 秒快切，照片放在畫面中間，上下留黑。
+
+## 字幕
+
+- 幾乎整支都有字幕（量到的片子有 83–95% 的時間掛著字幕），一句一拍、單行、左右置中。一拍約 0.7–1 秒；口播和近景對談一拍 6–7 字，故事和中景對談可以到 9–11 字，最寬不超過畫面寬的三分之二。只有片尾行動那一句可以排成兩行。
+- 字高約畫面寬的 6%（1080 寬約 60–72 px，CSS 字級約 66–80 px）。
+- 兩種樣式，整支只用一種，預設底框式：
+  - 底框式：最粗的黑體，整行斜約 6°；白字放在黑色、約 65% 不透明的圓角底框上，上下各留約半個字高，左右留半個到六成字高，圓角約四分之一字高；不加描邊。
+  - 描邊式：直立的粗黑體，白字加約 2 px 深色描邊和淡陰影，不加底框。
+- 字型用 Noto Sans TC 900（`code-animation-video/scripts/fetch_fonts.py --noto` 放進來的可變字型就有這個字重）。底框式的斜度在 HTML 用 `transform: skewX(-6deg)` 加在字幕文字上；不要用 `font-style: italic`：中文字型沒有斜體字面，瀏覽器會自己把字斜過去，角度由瀏覽器決定，通常比 6° 斜。量到的底框式字形比 Noto Sans TC 窄約兩成，不要用 `scaleX` 硬壓扁去模仿。
+- 位置看構圖，同一種構圖裡高度固定，不跟著每句跳動，也都避開平台按鈕區：
+  - 胸上近景：由上往下約 61–63%，也就是下巴下方、胸口的位置；
+  - 坐姿中景：約 72%；
+  - 上下分割的對談：兩格的交界線上，約 50%；
+  - 子母畫面：人像頭頂上方，約 53–57%。
+- 強調字：重點句整拍改成強調色，字放大到約 1.4–1.5 倍。強調拍約占字幕時間的一到三成，不是每句都換；只把一個詞換色的做法在真人片裡比較少見。片尾行動那一句的關鍵字用強調色並加上『』。
+- 進場：普通字幕直接換句，不淡入、不打字機、不逐字跳出；強調拍可以從約兩三倍大、帶動態模糊，在 4 格左右（30 fps 約 0.13 秒）縮到定位，停留時可以輕微抖動。
+- 字幕的切法、時機、和畫面標題的分工，以及另交 SRT，照 `type-defaults.md` Type 04〈畫面〉。
+
+## 其他強調手法
+
+一支片合計兩到四次，不要每句都加：
+
+- 滿版橫條：畫面中段一條黑色、約八成不透明的橫條，高約畫面的 13%，白色超大字（約字幕的 2.5 倍）由右往左滑過，約 1 秒。橫條出現時，那一拍燒在畫面上的字幕先收起。
+- 貼紙：配合講到的比喻放一張小貼紙（講打怪就放傷害數字，講升級就放「LEVEL UP」），寬約畫面的 15–20%，貼在字幕正上方，停一拍。貼紙自己畫，或用授權清楚的素材。
+- 速度線：開場或情緒最高的那一句，加約 1 秒的放射狀速度線。
+
+## 開場
+
+- 第一格就有字幕（0 秒出現），不放黑畫面、不淡入。
+- 第一格可以做成封面：大標題（強調色加深色描邊）配名片卡，停不到半秒就進鉤子。名片卡內容照〈品牌欄〉，TBD 就只放標題。
+- 鉤子畫面三選一：近景配一句衝進來的強調字、速度線，或看得出情緒的表情與動作（揉眼睛、皺眉）。句型見 `type-defaults.md`〈真人出鏡版〉的開場句型。
+
+## 片尾
+
+- 兩種收法選一種：
+  - 留言行動：看著鏡頭、指向留言區，字幕排兩行（「底下留言『關鍵字』／我就把○○傳給你」），關鍵字用強調色；名片卡可以在前一兩句出現。片尾行動是 TBD 時不用這種。
+  - 收在一句有力的主張上：最後一個字講完就結束，不加片尾卡、不淡出。
+- Type 04 廣告要片尾卡時：最後約 3 秒把畫面壓暗約六成，中間放兩行白字寫行動與連結說明。
+
+## 聲音
+
+- 人聲為主，配樂很淡，或只有輕的節奏墊底。
+- 響度照 `type-defaults.md` Type 04〈節奏與聲音〉的交片標準，峰值不超過 −1 dB；量到的真人短片常超過 0 dB，不要照抄。
+
+## 交片前檢查
+
+- 交片說明列出這次〈品牌欄〉的值，以及還是 TBD 的項目。
+- 關掉聲音看一遍：每拍字幕讀得完、沒被平台按鈕蓋住，強調拍不超過三成。
+- 字幕高度有跟著構圖換（近景約 62%、中景約 72%、上下分割約 50%、子母畫面約 55%）。
+- 強調色、字型、角落標誌整支一致；峰值不超過 −1 dB。
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_SHORT_VIDEO_STYLE_MD_7BCCB4CBEE
+
 # video-creation-automation/references/source-adaptation.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/source-adaptation.md")"
 cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/source-adaptation.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_SOURCE_ADAPTATION_MD_6047167E40'
@@ -1508,7 +1614,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 - **可以覆寫**：每支片的 `DESIGN.md` 開一節「與類型預設不同的地方」，逐條寫改了哪一項、改成什麼、為什麼。沒寫到的項目照這份。使用者明講的要求永遠優先。
 - **出處**：數值與規則改寫自 `mathruffian-dot/claude-video-specs` 的三份類型規範（MIT；2026-11-28 對照 `1584c7a`），以自己的話重新整理。
-- **Type 04 出處**：改寫自外部教材的廣告短片提示詞，以及同一份直播教材裡兩個剪輯案例的做法與踩坑（2026-12-06），只取策略、關卡、界線與修改方式；畫面規則改指向 HyperFrames 既有的 `types/launch.md`、`types/vertical.md`。〈畫面〉〈片尾〉裡的字幕樣式、數字對比、比喻物件與畫出動作的 CTA，另外參考一個 AI 教學短影音頻道的實際成片（2026-12-06 下載六支逐格量測：字幕時間碼、畫面變化、響度與低頻；只取通用做法，不取角色與品牌識別）。〈真人出鏡版〉另外量測同一位創作者的五支真人短片（2026-12-06 逐格量剪接、語速、響度與字幕的位置、大小、底框、顏色和進場；字型只比對字形特徵，改用免費的 Noto Sans TC）。
+- **Type 04 出處**：改寫自外部教材的廣告短片提示詞，以及同一份直播教材裡兩個剪輯案例的做法與踩坑（2026-12-06），只取策略、關卡、界線與修改方式；畫面規則改指向 HyperFrames 既有的 `types/launch.md`、`types/vertical.md`。〈畫面〉〈片尾〉裡的字幕樣式、數字對比、比喻物件與畫出動作的 CTA，另外參考一個 AI 教學短影音頻道的實際成片（2026-12-06 下載六支逐格量測：字幕時間碼、畫面變化、響度與低頻；只取通用做法，不取角色與品牌識別）。〈真人出鏡版〉與 `short-video-style.md` 另外量測同一位創作者的五支真人短片（2026-12-06 逐格量剪接、語速、響度與字幕的位置、大小、底框、顏色和進場；字型只比對字形特徵，改用免費的 Noto Sans TC）。
 - **刻意沒照收**：TTS 引擎、語速與音調參數（旁白一律走 `voice-reply --use narration`，順序見 `knowledge/聲音生成路由.md`）；配樂在旁白下壓低的比例（照 `gotchas.md`〈Narration, Real Recordings And Music〉的本機偏好）；Unsplash 直連（理由見 `video-types.md`）。
 - 尺寸都以 1920×1080 計（Type 04 例外，見該節）。直式版另外分鏡，不從橫式裁切。
 
@@ -1646,7 +1752,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 - 尺寸：1080×1920 直式。使用者沒說手機或直式平台時先問，不自己改比例。
 - 投放平台要的是影片檔，成品就是 MP4，不必再問「只要預覽嗎」。
-- 色票與字型：不沿用 Type 01–03，照使用者的品牌色與既有視覺規範，這不算偏離預設；沒有規範時自己提的那一組，才寫進「與類型預設不同的地方」。
+- 色票與字型：不沿用 Type 01–03，照使用者的品牌色與既有視覺規範，這不算偏離預設；沒有規範時自己提的那一組，才寫進「與類型預設不同的地方」。品牌色、字型、角落標誌、名片卡與片尾行動的欄位和預設值，照 `short-video-style.md`〈品牌欄〉，動畫版和真人版用同一組。
 - 使用者的螢幕錄影、操作錄影是這支片的素材，仍然走本技能；要剪的是一支已經完成的影片，才轉 `video-processing-automation`。
 - 橫式螢幕錄影放進直式畫面時，局部放大到正在操作的那一塊（`launch.md` 的「把動作拉出來」），屬於「要做手機廣告」這個要求的一部分，不必另外問；不拉伸、不切掉游標正在用的地方，並在素材對應表註明哪幾幕放大了哪一塊。照片與人像的裁切仍照 `SKILL.md` Guardrails 先問。
 - 字幕：各類共通的「一拍約 25 字」是橫式的數字；直式一拍約 1 秒（0.6–1.6 秒）、5–7 字最常見、上限約 11 字，畫面上的主張句約 8 字（`vertical.md`）。一句話照語意切成兩三拍（例如「每天多出的／半小時／其實來自這一步」），不把一整句塞進一拍；第一行字在 0.3 秒內出現，畫面上的大字卡可以代替這一拍字幕，停留也可以超過 1.6 秒。旁白語速約每秒 5.5–6 字。樣式：白色粗體放在深色半透明圓角底上，不另加描邊，每拍挑一個關鍵詞換成強調色；擺在畫面中下方約三分之二高的地方，避開平台按鈕區。燒在畫面上的字幕之外，另交一份字幕檔（SRT）給使用者上傳成平台字幕。
@@ -1736,7 +1842,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 ### 真人出鏡版
 
-使用者（或品牌代表人）要親自出鏡時用這一節；上面的關卡、界線與片尾規則照用。字幕的切法、時機、和畫面標題的分工與 SRT 照〈畫面〉，樣式與位置改照本節「字幕」那一條。真人畫面要使用者自己錄，錄好的素材仍是這支片的原料，走本技能；去停頓與上字幕這幾步借用 `video-processing-automation` 的 `smart_cut.py` 與 `transcribe_preferred.py`。
+使用者（或品牌代表人）要親自出鏡時用這一節；上面的關卡、界線與片尾規則照用。字幕的切法、時機、和畫面標題的分工與 SRT 照〈畫面〉，字幕的樣式與位置照 `short-video-style.md`。真人畫面要使用者自己錄，錄好的素材仍是這支片的原料，走本技能；去停頓與上字幕這幾步借用 `video-processing-automation` 的 `smart_cut.py` 與 `transcribe_preferred.py`。
 
 - 先選形式：
   - 單人口播：講一個做法或觀點。
@@ -1754,31 +1860,13 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
   - 衣服或背景的顏色會撞到品牌色、或已知不要的顏色時，在清單裡先提醒。
 - 什麼時候開拍：`SCRIPT.md` 核准後就可以開拍，不必等 `DESIGN.md`；界線清單趁使用者拍攝的空檔問。關卡三的候選畫面用實拍素材做，素材到齊才開始。
 - 轉字幕：使用者為了公開這支廣告自己錄的口播，照 `transcribe_preferred.py` 的預設路線走，交付時寫明實際用了哪個引擎。錄音裡有其他人（來賓、學員）或講到還沒公開的資料時，先問能不能上傳雲端，不行就改用本機 faster-whisper。
-- 剪輯：
-  - 去掉停頓與口誤，用跳剪；鏡頭長度的中位數抓 1.5–4.5 秒。
-  - 每兩到四句換一次景別（近景、特寫），沒有第二台機器就從 4K 素材裁切推近（要先取得上面那一次同意）。
-  - 講到工具或結果時，切到全螢幕的操作畫面，或改成上半部放畫面、右下角放去背人像（tool catalog 的 `asset-background-removal`）。
-  - 關鍵句用一條滿版大字橫條或一張貼紙強調，一支片兩到四次，不要每句都加。
-  - 對談輪流切單人特寫，兩人來回接話時改成上下分割。
-  - 個人故事用舊照片與影片，每張停 0.5–1 秒快切；過去的低潮用黑白，回到現在轉成彩色。
-- 語速參考：單人口播每秒約 6 字、對談約 7 字、故事約 5 字。
-- 字幕：
-  - 幾乎整支都有字幕（量到的片子有 83–95% 的時間掛著字幕），一句一拍、單行、左右置中。一拍約 0.7–1 秒；口播和近景對談一拍 6–7 字，故事和中景對談可以到 9–11 字，最寬不超過畫面寬的三分之二。
-  - 字高約畫面寬的 6%（1080 寬約 60–72 px，CSS 字級約 66–80 px）。
-  - 下面兩種樣式選一種，整支統一：
-    - 底框式：最粗的黑體，整行斜約 6°；白字放在黑色、約 65% 不透明的圓角底框上，上下各留約半個字高，左右留半個到六成字高，圓角約四分之一字高；不加描邊。
-    - 描邊式：直立的粗黑體，白字加約 2 px 深色描邊和淡陰影，不加底框。
-  - 字型用 Noto Sans TC 900（`code-animation-video/scripts/fetch_fonts.py --noto` 放進來的可變字型就有這個字重）。底框式的斜度在 HTML 用 `transform: skewX(-6deg)` 加在字幕文字上；不要用 `font-style: italic`：中文字型沒有斜體字面，瀏覽器會自己把字斜過去，角度由瀏覽器決定，通常比 6° 斜。量到的底框式字形比 Noto Sans TC 窄約兩成，不要用 `scaleX` 硬壓扁去模仿。
-  - 位置看構圖：胸上近景放在由上往下約 61–63%，也就是下巴下方、胸口的位置；坐姿中景放低到約 72%；上下分割的對談放在兩格的交界線上（約 50%）；上半部放操作畫面、右下角放去背人像時，放在人像上方（約 53–57%）。同一種構圖裡字幕高度固定，不跟著每句跳動，也都避開平台按鈕區。
-  - 強調：重點句整拍改成金黃色（約 `#F1C948`–`#FACB5A`；描邊式可以用亮一點的檸檬黃，約 `#F7DE0E`），字放大到約 1.4–1.5 倍。強調拍約占字幕時間的一到三成，不是每句都換；只把一個詞換色的做法在真人片裡比較少見。
-  - 進場：普通字幕直接換句，不淡入、不打字機、不逐字跳出；強調拍可以從約兩三倍大、帶動態模糊，在 4 格左右（30 fps 約 0.13 秒）縮到定位，停留時可以輕微抖動。
+- 成片的樣子（剪接節奏、版面、字幕、強調手法、開場與片尾畫面、聲音、品牌欄）全部照 `short-video-style.md`，從頭到尾套用；每支片的 `DESIGN.md` 只寫品牌欄的值和使用者明講的改動。
 - 開場句型：
   - 命令式的否定：「不要再花一整晚對報表」。
   - 先講現在的成果，再翻到過去的低點：「很多人以為我⋯其實我一開始⋯」。
   - 直接送東西：「這份範本整包送你」。
   - 問出受眾常見的痛點。
 - 結尾：可以看著鏡頭、指向留言區，講「留言○○，我把⋯傳給你」。這只能用在使用者真的會送出那份東西、也安排好怎麼送的時候，送的內容寫進貼文文案。
-- 聲音以人聲為主，配樂很淡，或只有輕的節奏墊底。響度照上面〈節奏與聲音〉的交片標準，峰值不超過 −1 dB；觀察到的真人短片常超過 0 dB，不要照抄。
 
 ### 每一版交片時
 
@@ -1885,7 +1973,9 @@ service, meant to be watched on a phone and to make one audience take one action
   text, student work and changelog. No stock B-roll, no invented interface.
 - Live-action variant: when the user or a brand person appears on camera (solo
   talk, two-person interview, or personal story), follow `type-defaults.md`
-  〈真人出鏡版〉, which includes a shooting checklist to hand over before recording.
+  〈真人出鏡版〉, which includes a shooting checklist to hand over before recording;
+  the finished look (cutting, layouts, captions, emphasis, brand fields) comes
+  from `short-video-style.md`.
 
 ## Type Selection Prompt
 
