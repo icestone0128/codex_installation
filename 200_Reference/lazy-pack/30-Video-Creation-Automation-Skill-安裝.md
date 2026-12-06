@@ -781,8 +781,9 @@ assets, narration, HTML composition, and render plan.
 Optional local/provider adapters add ImageMagick title cards, Pexels stock
 assets, the shared Groq-first STT route, and FFmpeg BGM ducking. Narration
 first resolves a female/male gate, then uses the shared conditional TTS route. These tools
-expand tool choice without introducing a vertical-short preset or automatic
-9:16 cropping.
+expand tool choice without introducing automatic 9:16 cropping; the only vertical
+type, Type 04 (mobile ad short), is chosen only when the user asks for a phone or
+vertical-platform ad.
 
 ## Output Contract
 
@@ -819,7 +820,9 @@ Inside the draft folder, produce or prepare:
 0. Route first:
    - ask whether an existing video file exists;
    - if the answer is yes, stop this workflow and use `video-processing-automation`;
-   - if the answer is no, continue.
+   - if the answer is no, continue. Screen recordings, product demos or clips
+     that will be placed inside a new film are source material and stay here;
+     only a finished video that needs editing goes to processing.
 1. Read references:
    - read `references/source-adaptation.md`;
    - read `references/video-types.md`, then `references/type-defaults.md` for
@@ -835,7 +838,10 @@ Inside the draft folder, produce or prepare:
    - Type 02: teaching video, 3-8 minutes, SOIL-style explanation + animation
      + TTS;
    - Type 03: social science/popular knowledge video, 2-3 minutes, strong hook
-     + varied layouts + visual evidence.
+     + varied layouts + visual evidence;
+   - Type 04: mobile ad short, 15-60 seconds, one audience + one stuck moment +
+     proof from real material only; it adds three gates (angle menu, asset map,
+     candidate frames) described in `references/type-defaults.md`〈Type 04〉.
 3. Interview for missing inputs:
    - topic and target audience;
    - preferred length and aspect ratio;
@@ -849,6 +855,8 @@ Inside the draft folder, produce or prepare:
    - voiceover preference: human recording or the shared TTS route;
    - for TTS, ask female or male unless the user already specified it;
    - brand or style constraints.
+   - Type 04：一輪最多六題，接著交切角選單，使用者選定一個切角才往下（
+     `references/type-defaults.md`〈Type 04〉關卡一）。
 4. Create and validate `TOOL_EVALUATION.md`:
    - assess every required route ID from the shared
      `video-tool-evaluation/references/tool-catalog.md`; never silently omit a
@@ -870,6 +878,8 @@ Inside the draft folder, produce or prepare:
    - follow the type's section shares and narration copy rules in
      `references/type-defaults.md` (Type 03: label every page L1–L6);
    - keep captions concise and single-line where possible;
+   - Type 04：同時交素材對應表（每一幕用哪個真實素材、缺的要怎麼補），
+     評價、成果、人數、功能沒有素材就不寫（關卡二）；
    - do not start coding, TTS, asset generation, or rendering before the user
      confirms the script and tool evaluation.
 6. Create `DESIGN.md` and stop for confirmation:
@@ -882,6 +892,8 @@ Inside the draft folder, produce or prepare:
      evaluation;
    - do not start implementation until the user approves the design.
 7. Build the composition:
+   - Type 04：做整支之前，先交編號的候選畫面總覽圖讓使用者勾選，沒選到的不
+     做（關卡三）；
    - create or adapt `index.html` / HyperFrames composition;
    - keep media local under the draft folder, usually `assets/`;
    - if using generated images, use `image-generator` with the active Agent
@@ -918,6 +930,8 @@ Inside the draft folder, produce or prepare:
      算圖；之後要 MP4 再接著做；
    - verify output duration, audio presence, subtitle readability, and first /
      last frames；另跑 Verification 的編碼與 `pix_fmt` 檢查；
+   - 第一版預覽之後的修改照 `references/gotchas.md`〈修改回合〉：一輪只動一層，
+     每輪回報版本、做了哪些決定、還要使用者選什麼；
    - 畫面有算式、數字推導、幾何圖或函數圖（Type 02 幾乎都有）：用這一版的
      截圖逐頁做數學檢查並記錄，見 Verification 的數學那一條；沒通過就不交付。
 10. Package final output:
@@ -951,7 +965,13 @@ Inside the draft folder, produce or prepare:
   text or starting an unexpectedly large paid batch. Pexels is free but still
   requires a local key, source tracking, and an approved asset route.
 - Do not introduce vertical reframing or crop source media unless the user
-  explicitly requests it.
+  explicitly requests it. Type 04 is 9:16 only because the user asked for a
+  phone or vertical-platform ad; otherwise ask. Inside Type 04, punching into a
+  landscape screen recording to show the action is part of that request (no
+  stretching, noted in the asset map); cropping photos or people still needs a
+  separate yes.
+- Type 04：不編造評價、成果、購買人數或產品功能，也不放無關的圖庫畫面或假
+  介面；缺證據時提出可以實際拍或錄的替代畫面。
 - Keep `video-processing-automation` as the route for existing video processing. This
   skill is for creating the video itself when no video exists yet.
 
@@ -1015,6 +1035,8 @@ Inside the draft folder, produce or prepare:
   沒裝 `code-animation-video` 時，照同一份五欄逐頁寫成表格放進交付說明，並註明
   「未經腳本檢查」。
 - `DESIGN.md` 有「與類型預設不同的地方」一節（沒有不同就寫「無」）。
+- Type 04：切角是使用者選定的；素材對應表裡每一則評價、數字與功能都對得到
+  使用者給的素材；成片只用了使用者勾選的候選畫面；片尾每一項都查得到出處。
 - 個資與肖像授權：逐一看過畫面裡的人臉、名牌、名單、成績與學生作品。沒有取得
   當事人同意（未成年要監護人同意）的肖像，改用場景、手部或背影畫面，或做模糊、
   馬賽克等去識別化；檔案多、或不想讓 AI 讀到原始資料時，先用 `deid`（在本機把
@@ -1051,9 +1073,20 @@ Read before implementing any generated video.
 - 圖表照實際播放的尺寸看，字、刻度和圖例都讀得清楚嗎？
 - 文字和背景的對比夠嗎？淺底淺字、深底深字就換色。
 - 每一段動畫是在幫觀眾看懂，還是只是裝飾？只為了好看就拿掉或減弱。
-- 用 16:9 投影或全螢幕播放時，最小的字在教室後排也看得到嗎？
+- 用 16:9 投影或全螢幕播放時，最小的字在教室後排也看得到嗎？（Type 04 改問：照手機上的實際大小看，最小的字讀得到嗎？）
 
 （這八題改寫自 NTCU 工作坊的課堂操作卡。）
+
+### 修改回合（第一版預覽之後，各類型都適用；預覽前就改需求時也照同一順序，從受影響的最上層改起）
+
+- 一輪只動一層，由上往下：① 受眾與腳本 ② 分鏡與畫面選擇 ③ 視覺風格與動態 ④ 局部細節與文字減量 ⑤ 開場、停留秒數、聲音與卡點。上面那層還在改，就先不碰下面的層；改到上層時，下層已經調好的地方要重新看過。
+- 每輪回報三件事：現在是第幾版、這輪替使用者做了哪些決定、還有什麼要他選。
+- 使用者指出「哪個物件＋怎麼動＋多少」（常附截圖，例如「標題往上 40 px」「這張停久一點」），就只改那一處，回報時列出改完要看哪幾個時間點或畫面。
+- 使用者只描述看到的現象（「開頭的字一直在抖」）時，自己查出原因修掉，回報找到了哪幾個原因；不要反問他技術上為什麼。
+- 使用者說「有點太 X」時，做原版和新版之間的中間值，列一張表說明哪幾幕改、哪幾幕維持原樣，不整支重做。
+- 「久一點」「快一點」沒有刻度：請他指一段已經滿意的片段當尺，或直接提出具體秒數讓他選。
+- 每一幕用名字溝通；使用者說「第二張」「後面那個」時，先確認是哪一幕再改。
+- 使用者放寬設計（「可以不照我原本的樣子，但要保留 X」）時，守住 X，其餘可以重新設計。
 
 ## Captions
 
@@ -1465,16 +1498,17 @@ AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_SOURCE_ADAPTATION_MD_6047167
 # video-creation-automation/references/type-defaults.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.md")"
 cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_TYPE_DEFAULTS_MD_D736F862CB'
-# 三類影片的預設值
+# 四類影片的預設值
 
 寫 `SCRIPT.md` 與 `DESIGN.md` 時從這裡起手，不必每支片從零決定風格。
 
 - **可以覆寫**：每支片的 `DESIGN.md` 開一節「與類型預設不同的地方」，逐條寫改了哪一項、改成什麼、為什麼。沒寫到的項目照這份。使用者明講的要求永遠優先。
 - **出處**：數值與規則改寫自 `mathruffian-dot/claude-video-specs` 的三份類型規範（MIT；2026-11-28 對照 `1584c7a`），以自己的話重新整理。
+- **Type 04 出處**：改寫自外部教材的廣告短片提示詞，以及同一份直播教材裡兩個剪輯案例的做法與踩坑（2026-12-06），只取策略、關卡、界線與修改方式；畫面規則改指向 HyperFrames 既有的 `types/launch.md`、`types/vertical.md`。
 - **刻意沒照收**：TTS 引擎、語速與音調參數（旁白一律走 `voice-reply --use narration`，順序見 `knowledge/聲音生成路由.md`）；配樂在旁白下壓低的比例（照 `gotchas.md`〈Narration, Real Recordings And Music〉的本機偏好）；Unsplash 直連（理由見 `video-types.md`）。
-- 尺寸都以 1920×1080 計。直式版另外分鏡，不從橫式裁切。
+- 尺寸都以 1920×1080 計（Type 04 例外，見該節）。直式版另外分鏡，不從橫式裁切。
 
-## 三類共通
+## 各類共通
 
 - 字幕單行、一拍約 25 字內，太長就拆成兩拍（`gotchas.md`〈Captions〉）。
 - 字型與公式放本機，播放時不連外（`gotchas.md`〈Assets〉）。
@@ -1601,6 +1635,100 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 旁白可以比字幕多一點補充；字幕保留旁白那句話的意思。
 - 鉤子要夠衝，用「為什麼⋯」「不是⋯而是⋯」這類句子，不要溫吞開場。
 - 片長不超過 3 分鐘。
+
+## Type 04 手機廣告短片
+
+廣告片好不好，多半在動手前就決定了，所以這一類比其他類型多三道關卡。畫面怎麼做照 HyperFrames 的 `types/launch.md` 與 `types/vertical.md`；這裡只寫那兩份沒有的。
+
+- 尺寸：1080×1920 直式。使用者沒說手機或直式平台時先問，不自己改比例。
+- 投放平台要的是影片檔，成品就是 MP4，不必再問「只要預覽嗎」。
+- 色票與字型：不沿用 Type 01–03，照使用者的品牌色與既有視覺規範，這不算偏離預設；沒有規範時自己提的那一組，才寫進「與類型預設不同的地方」。
+- 使用者的螢幕錄影、操作錄影是這支片的素材，仍然走本技能；要剪的是一支已經完成的影片，才轉 `video-processing-automation`。
+- 橫式螢幕錄影放進直式畫面時，局部放大到正在操作的那一塊（`launch.md` 的「把動作拉出來」），屬於「要做手機廣告」這個要求的一部分，不必另外問；不拉伸、不切掉游標正在用的地方，並在素材對應表註明哪幾幕放大了哪一塊。照片與人像的裁切仍照 `SKILL.md` Guardrails 先問。
+- 字幕：各類共通的「一拍約 25 字」是橫式的數字；直式一行約 14 字內，畫面上的主張句約 8 字（`vertical.md`），太長就拆成兩拍。
+- 不用 AI 生成的人物、辦公室場景或抽象人物插畫，冒充真實使用者或真實場面。
+
+### 關卡一：切角選單（選定類型之後、寫 `SCRIPT.md` 之前）
+
+- 先補齊還不知道的資訊，一輪最多六題，對話或檔案裡已經有的不再問：要推廣的東西與希望觀眾做的事、受眾與他最常卡住的情境、片長與投放平台、品牌色與視覺規範、手上的真實素材、喜歡的一兩支參考片。`SKILL.md` 第 3 步的通用題（授權與個資、真人錄音或 AI 旁白、配樂來源）也算在這六題裡；這六項資訊都已經知道時，切角選單可以和剩下的問題同一輪交。
+- 問素材時順便分三堆：一定要出現的、可以拆開重畫或調換順序的、完全不能碰的。規格（比例、秒數、要不要配樂與卡點、字多還是字少）在動手前一次問齊，不要做完第一版才補。
+- 使用者給了產品網址，就自己去讀上面的封面、名稱與文案，不必請他再貼一次。
+- 使用者只用形容詞描述想要的感覺（「高級一點」「有科技感」）時，請他指一支影片或一個網站的某一段當參考；看得到的效果比形容詞準。
+- 接著提 3–6 個切角。一個切角＝一個受眾＋一個具體卡關，各用一行寫出：開場畫面、痛點、怎麼解、CTA。使用者選定一個才往下寫腳本。
+- 切角講的是某個人遇到的一個困擾，不是產品目錄；寫成「這門課有哪些單元」就是走錯方向了。
+
+### 關卡二：素材對應表（和 `SCRIPT.md` 一起交）
+
+- 一列一幕：這一幕要讓觀眾相信什麼、用哪個素材、素材已經在手上還是要補、必要或可選。
+- 評價、成果、人數、功能只能來自使用者提供的素材。沒有就留空，改提一個可以實際拍或錄的畫面（操作錄影、作品截圖、更新紀錄），不寫「很多學員都說」這類補位的句子。
+- 對課程來說，「試聽課會教什麼」「學完能做到什麼」也算功能，一樣要有使用者的素材或確認才寫。
+- 素材比秒數多時，刪素材，不縮短每一幕的停留時間。
+- 真實素材撐不滿信任段時，改用可以實拍的證明（例如同一份資料手動做與用產品做的計時對照，數字照錄影實際結果填），或把片長縮短、拿掉信任段；不用文字假裝有人推薦。段落比例因此改動時，在 `SCRIPT.md` 寫明，`DESIGN.md` 的「與類型預設不同的地方」再記一次。
+
+### 段落
+
+| 段 | 佔片長 | 這段做什麼 |
+| :-- | --: | :-- |
+| 卡關瞬間 | 約 10%（至少涵蓋前 3 秒） | 受眾一看就認得的卡住畫面；第一格就要有，不放 logo 或黑畫面 |
+| 問題與解法 | 約 40% | 讓人看懂卡在哪、產品怎麼解，用正在操作的畫面呈現 |
+| 信任（證明） | 約 35% | 使用者給的評價原句、作品或更新紀錄；沒有時用可以實拍的證明 |
+| 片尾 | 約 15% | 見下方〈片尾〉 |
+
+- 分鏡每一幕都寫到動作：畫面上是什麼東西、它怎麼動、動完停在哪。只寫「出現書封」不夠。每一幕取一個名字（例如「卡關瞬間」「贈品登場」），之後的節奏表、候選畫面與修改都用這個名字指稱；HyperFrames 的 `STORYBOARD.md` 標題本來就是「名稱＋秒數區間」，照它寫即可。
+
+### 界線清單（`SCRIPT.md` 核准之後、`DESIGN.md` 定稿之前）
+
+沒講到的界線，模型會自己挑，常挑到使用者不要的（例如沒指定底色，就做成深色加綠色）。把還沒定的項目列出來一次問完，答案寫進 `DESIGN.md` 的「不要清單」與「必用清單」：
+
+- 底色與整體色調（要「全部」一致時，連同「不要哪個顏色」一起記下）；
+- 字體；
+- 品牌人物、logo、商品圖從哪個檔案取，不自己重畫；
+- 完全不能碰的素材：記成「任何地方都不加效果」，不是只禁止某一種效果。只說「不要淡化」時，模型常改用閃光、模糊這類別的效果，一樣算碰了。「效果」指任何會改到畫素的處理（淡化、模糊、調色、加光、裁切、遮罩）；整張等比例移動、進場、停住不算，可以用；
+- 不要出現的資訊（網址、簽名、價格等）：要刪的和要加的一樣明列；
+- 不要的效果（光暈、粒子、英文小標等）。
+
+### 關卡三：候選畫面（`DESIGN.md` 核准之後、做整支之前）
+
+- 每一幕先做一到三個候選畫面，加上編號排成一張總覽圖（`code-animation-video/scripts/sheet.py`，或 HyperFrames `snapshot --review`），讓使用者勾選；沒被選到的不做成片段。
+- 總覽圖照手機上的實際大小看，每格約 360 px 寬。
+- 風格還沒定（畫法、明暗、角色長相）而使用者想比較時，先做兩三種風格各約 10 秒的小樣讓他選，選定了整支沿用。使用者說「你決定」時，直接提一組寫進 `DESIGN.md`，到候選畫面再調，不必先做小樣。
+- 勾完候選畫面，先做一段樣片（前兩三幕、約 8–15 秒，有配樂就連配樂一起）給使用者看，方向對了才做整支。樣片收到的意見寫成全片規則記進 `DESIGN.md`，後面每一幕照做，不要只修樣片那幾秒。
+
+### 畫面（HyperFrames 兩份指引之外的補充）
+
+- 截圖要看得出有人在用：游標移動、打字、選取、捲動、畫面狀態改變。整張截圖只做平移或縮放不算。
+- 每一幕都要有一件會動的事；一幕從頭到尾只有字卡靜止在畫面上，就重做那一幕。
+- 關掉聲音從頭看一遍：只靠畫面也看得懂在講什麼。整支變成字卡輪播就是失敗，畫面要靠動畫說事，字只負責補充。
+- 畫面標題與字幕分工：標題寫這一幕的結論，字幕跟著旁白；同一句話不同時出現在兩個地方。
+- 拿掉只為好看的英文小標、單元編號與重複的資訊。
+- 評價原句、等式這類要讀的長字，停到讀得完為止：用 HyperFrames `check` 的 `line_unread` 確認；不夠就延長停留或刪字，不縮小字。
+- 全片的色彩與轉場規則一致。參考片只借構圖、節奏與動效的想法，不照著做。
+
+### 節奏與聲音
+
+- 先照旁白與字幕排時間，再對音樂；有配樂時，重要的出現與切換落在拍點上（`hf beats`、`hf audio --json`）。
+- 還沒選曲就先用 120 BPM（一拍 0.5 秒）排，曲子定了再照實際拍點重排。
+- 最重要的那一句或那個畫面出現時，可以把配樂整個抽掉、留一拍空白再接下去，比加音效更醒目。
+- 使用者用感覺描述配樂（「不要太可愛，要像在講知識」）時，自己換算成具體配器並回報換了什麼（例如拿掉木琴、撥弦，改柔音鋼琴加低音），不要反問他要哪種樂器。
+
+### 片尾
+
+依序挑，用不到的就省略：有出處的數字、真實的產品封面、一句主張、清楚的 CTA、真的相容的工具圖示（用對方公開的官方圖示，不自己重畫）。每一項都要能查證，找不到出處的數字不放。
+
+### 每一版交片時
+
+- 附一張節奏表：每一段的秒數區間、這段放什麼、對應的幕名（例如「0–4 秒　卡關瞬間：問句淡入淡出」）。使用者看表就能指著某一秒說要改。
+- 逐條回報這一版改了什麼，對應到使用者上一輪的哪一句話。
+- 要同時交 16:9 與 9:16 時，先把一個比例修到定案，再做另一個；之後的修改兩個比例同步改。在直式想到的好做法（例如一次只亮一個重點），回頭也套到橫式。第二個比例沿用同一份 `SCRIPT.md` 與素材對應表，兩種版面都寫在同一份 `DESIGN.md`；候選畫面只補版面有變的幕。
+
+### 交付之後
+
+- 把這支片確認過的界線、風格、節奏與音樂決定，整理成一節「沿用規格」放進專案的 `DESIGN.md`。同一個品牌的下一支廣告先讀這一節，不從頭問。
+
+### 旁白文案
+
+- 對著選定的那一個受眾講，用第二人稱「你」。
+- 一句只講一件事；CTA 只叫觀眾做一個動作，不同時要他追蹤、留言又購買。
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_TYPE_DEFAULTS_MD_D736F862CB
 
 # video-creation-automation/references/video-types.md
@@ -1666,11 +1794,32 @@ knowledge videos.
   改走 Pexels adapter（先寫 manifest 記作者與來源頁，再下載原檔）或 Wikimedia
   Commons（tool catalog 的 `asset-wikimedia-commons`）。
 
+## Type 04: Mobile Ad Short（手機廣告短片）
+
+Use when the user asks for a short promotional film for a product, course or
+service, meant to be watched on a phone and to make one audience take one action.
+
+- Typical length: 15-60 seconds; the length follows the story, not the asset pile.
+- Aspect: 9:16 at 1080×1920 because the user named a phone or a vertical
+  platform. Without that request, ask; never reframe silently (Guardrails). A
+  landscape cut is planned separately, not cropped from the vertical one.
+- Core elements: one audience, one stuck moment that audience recognises, one
+  call to action, and proof built only from real material.
+- Structure: Stuck moment (opening), Problem to fix, Trust/proof, End card.
+- Three gates before building, on top of the SCRIPT and DESIGN approvals: angle
+  menu, scene-by-scene asset map, numbered candidate frames
+  (`type-defaults.md`〈Type 04〉).
+- Screen rules come from `hyperframes/references/types/launch.md` (real UI,
+  cursor-led action, end card) and `types/vertical.md` (safe zone, first
+  second, type size); do not restate them in this skill.
+- Asset preference: the user's own product recordings, screenshots, review
+  text, student work and changelog. No stock B-roll, no invented interface.
+
 ## Type Selection Prompt
 
 Ask:
 
-1. Is this an event recap, a teaching explanation, or a social knowledge video?
+1. Is this an event recap, a teaching explanation, a social knowledge video, or a mobile ad short?
 2. Who will watch it?
 3. Where will it be published?
 4. What length and aspect ratio do you want?
