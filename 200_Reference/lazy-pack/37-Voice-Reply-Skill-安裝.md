@@ -317,7 +317,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.6.2"
+  version: "0.6.3"
   last-updated: "2026-12-06"
 ---
 
@@ -711,9 +711,17 @@ After the last render and before sending anything, previews included:
 ```bash
 python-tools-python {{SYNC_ROOT}}/skills/voice-reply/scripts/verify_voice_delivery.py \
   --media <finished file> --script <script.txt> --engine <engine from mode=, e.g. ming> \
-  --hyperframes <project dir> --allow-cloud --loudness -16
+  --hyperframes <project dir> --loudness -16
 # without HyperFrames: --line <line.wav>@<start seconds> once per line
+# add --allow-cloud only when this voice may go to Groq (see STT route below)
 ```
+
+STT route: without `--allow-cloud` the transcript is local faster-whisper only and
+nothing is uploaded, whatever standing consent file or `STT_ALLOW_CLOUD` exists.
+`--allow-cloud` hands it to the shared route (Groq first, faster-whisper on
+failure). Pass it for a synthetic voice or the user's own voice under the standing
+consent; anyone else's voice (a recording, or a clone of it) needs the user's yes
+first, otherwise leave it out.
 
 1. Heads and tails: each line file starts and ends quiet, and near either end no
    speech comes back after a silent gap. That burst is the neighbouring sentence,
@@ -2277,7 +2285,9 @@ Inputs (all optional except that something must be checked):
   --engine NAME              apply reading-table swaps whose engine cell contains NAME (e.g. ming)
   --same-sound A=B,...       STT homophones already checked (heard=script); excuses only a difference
                              that is exactly A where the script has B, never a global replace
-  --allow-cloud              let the shared STT route use Groq (otherwise local faster-whisper)
+  --allow-cloud              hand the transcript to the shared STT route (Groq first, faster-whisper on
+                             failure). Without it the script forces local faster-whisper and nothing is
+                             uploaded, even when a standing cloud-consent file or STT_ALLOW_CLOUD is set
 
 Exit: 0 PASS, 1 FAIL, 2 usage error, 3 CHECK (only transcript differences left to look at).
 The last line is always `RESULT PASS|CHECK|FAIL listen=<n> diffs=<n>`.
@@ -2372,14 +2382,18 @@ def reading_table(path):
     return rows
 
 
+def stt_command(wav, srt, allow_cloud):
+    """The shared route uploads to Groq whenever a standing consent file exists, so without --allow-cloud
+    the engine is pinned to local faster-whisper here (2026-12-06: a preview with someone else's voice went to Groq)."""
+    cmd = [sys.executable, str(STT), str(wav), "--out", str(srt), "--language", "zh", "--traditional", "--no-silence-align"]
+    return cmd + (["--allow-cloud"] if allow_cloud else ["--engine", "faster-whisper"])
+
+
 def transcribe(media, allow_cloud):
     with tempfile.TemporaryDirectory() as tmp:
         wav, srt = Path(tmp) / "a.wav", Path(tmp) / "a.srt"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(media), "-vn", "-ac", "1", "-ar", "16000", str(wav)], check=True)
-        cmd = [sys.executable, str(STT), str(wav), "--out", str(srt), "--language", "zh", "--traditional", "--no-silence-align"]
-        if allow_cloud:
-            cmd.append("--allow-cloud")
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        r = subprocess.run(stt_command(wav, srt, allow_cloud), capture_output=True, text=True)
         engine = next((l for l in (r.stdout + r.stderr).splitlines() if "engine_used" in l), "engine_used=unknown")
         if not srt.exists():
             raise RuntimeError(f"STT failed: {(r.stderr or r.stdout).strip()[-300:]}")
@@ -2432,7 +2446,8 @@ def main(argv=None):
     ap.add_argument("--engine")
     ap.add_argument("--same-sound", default="")
     ap.add_argument("--table", default=str(DEFAULT_TABLE))
-    ap.add_argument("--allow-cloud", action="store_true")
+    ap.add_argument("--allow-cloud", action="store_true",
+                    help="use the shared Groq-first STT route; without it STT is local faster-whisper only")
     ap.add_argument("--no-stt", action="store_true")
     ap.add_argument("--loudness", type=float)
     ap.add_argument("--peak-max", type=float, default=-1.5)
@@ -4753,6 +4768,18 @@ class ReadingTable(unittest.TestCase):
         with self.assertRaises(SystemExit) as e:
             vvd.main([])
         self.assertEqual(e.exception.code, 2)
+
+
+class SttRoute(unittest.TestCase):
+    def test_without_allow_cloud_engine_is_pinned_local(self):
+        cmd = vvd.stt_command(Path("a.wav"), Path("a.srt"), False)
+        self.assertEqual(cmd[cmd.index("--engine") + 1], "faster-whisper")
+        self.assertNotIn("--allow-cloud", cmd)
+
+    def test_allow_cloud_leaves_the_engine_to_the_shared_route(self):
+        cmd = vvd.stt_command(Path("a.wav"), Path("a.srt"), True)
+        self.assertIn("--allow-cloud", cmd)
+        self.assertNotIn("--engine", cmd)
 
 
 if __name__ == "__main__":
