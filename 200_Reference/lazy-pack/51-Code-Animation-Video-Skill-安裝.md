@@ -455,6 +455,7 @@ upload package. The speaker's original human voice is retained.
 | handoff-video-processing | Titles, cover, metadata, highlights, and package | selected | The final request explicitly includes a publish-ready folder beyond the edited video itself. | Pause for title and optional highlight selection, then package only approved artifacts and notes. |
 | render-hyperframes-cloud | HyperFrames cloud, Lambda and Cloud Run rendering | excluded | Nothing is rendered by HyperFrames in this edit, and cloud rendering would upload the project and use an account or billing the user has not approved. | Local `render` is the route if a composition is added; cloud only after explicit approval of upload and cost. |
 | share-hyperframes-review | HyperFrames share and publish | excluded | Delivery is the local package; a share link would upload the edit to HeyGen and publish it beyond the user. | Hand over local files; any share needs the user's go-ahead and audience choice. |
+| paid-hyperframes-auto | HyperFrames auto (HeyGen talking-head effects) | excluded | The edit's captions come from the local transcript, and auto would send the recording's audio to HeyGen and bill an account the user has not approved. | Keep the local caption route; auto only after explicit approval of the upload and cost. |
 | account-hyperframes-media-use | Upstream HyperFrames media-use (HeyGen) | excluded | The not-installed media-use skill needs a HeyGen sign-in, credits and uploads, and the local voice, STT, cutout and SFX routes already cover this edit. | Keep the local routes; installing or using media-use is a separate maintainer and user decision. |
 | account-hyperframes-figma | Upstream HyperFrames figma | excluded | No Figma file is a source for this recording edit, and the not-installed skill would need a FIGMA_TOKEN. | Ask for exported frames if a design file becomes a source. |
 | overlap-hyperframes-slideshow | Upstream HyperFrames slideshow | excluded | The deliverable is a video package, not a presentation deck, and HTML decks belong to soil-html-deck. | Route any deck request to soil-html-deck. |
@@ -581,6 +582,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-hyperframes-measure` | HyperFrames `audio --json` (onsets, hits, loudness, silence on a file or the rendered film), `normalize-audio` (LUFS matching written into `data-volume`) and `beats` (beat grid for music cuts); local with the default `--quality local`. `audio --quality best` uploads to HeyGen and may bill: `excluded` unless the person approves. Record the measured targets (true peak, LUFS) in this row's reason. |
 | `render-hyperframes-cloud` | HyperFrames `cloud render` (HeyGen-hosted), `lambda render` (the person's AWS) and `cloudrun render` (the person's GCP). Each needs an account or billing and uploads the project. Default `excluded`; local `render` is the route. `selected` only after the person explicitly asks and approves the upload and cost, recorded in this row; sign-in, keys and one-time codes stay with the person. |
 | `share-hyperframes-review` | HyperFrames `share` (review links) and the legacy `publish`: upload the project or render to HeyGen and need `auth login`; `--public` opens it to anyone with the link. Default `excluded`; delivery is the local Studio URL or the rendered file. Any share is an outside publication that needs the person's explicit go-ahead and audience choice. |
+| `paid-hyperframes-auto` | HyperFrames `auto` (`read`, `parts`, `place`, `run`, …): turns a talking-head clip into a plan of on-screen effects written into `index.html`. `auto read` sends the clip's audio to HeyGen for a transcript when no transcript sits beside it, and `auto run` calls the HeyGen Auto service and the cut-outs on the person's plan, so it uploads and is billed. Default `excluded`; captions and emphasis come from the local routes (`stt-groq`/`stt-faster-whisper`, `caption-hyperframes-dynamic`, hand-placed effects). `selected` only after the person explicitly approves the upload and the cost, recorded in this row. |
 
 ### Upstream HyperFrames skills not installed (account, paid or overlapping)
 
@@ -697,6 +699,7 @@ REQUIRED_ROUTE_IDS = (
     "handoff-video-processing",
     "render-hyperframes-cloud",
     "share-hyperframes-review",
+    "paid-hyperframes-auto",
     "account-hyperframes-media-use",
     "account-hyperframes-figma",
     "overlap-hyperframes-slideshow",
@@ -861,8 +864,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.9.0"
-  last-updated: "2026-11-29"
+  version: "0.9.1"
+  last-updated: "2026-12-06"
 ---
 
 # 程式動畫影片
@@ -8775,15 +8778,10 @@ and upstream has no switch to turn it off except for `capture`). `cli_env()` the
 the CLI reads to an empty value instead of deleting it, so a project `.env` cannot fill it in, and
 `hf_cli.py` stops when the working folder or a project folder on the command line has a `.env`.
 
-Timing attributes (temporary guard): before `lint`, `check` and `render`, this script reads the
-project's `index.html` and `compositions/**/*.html` (or the one `.html` file named) and stops with
-exit code 1 when a `data-duration` is not a plain, non-negative number of seconds (`2s`, empty, `-3`,
-`abc`) or a `data-track-index` (or legacy `data-layer`) is not a whole number. HyperFrames' parser
-already treats those values as invalid and silently gives the clip another duration or track 0, but
-its lint only reports them from upstream commit 8c717a91a (PR #9036, `invalid_data_duration` /
-`invalid_data_track_index`); the CLI release read on 2026-11-29 (0.9.104) does not have that rule
-yet. Once `hf lint` reports those two codes itself, delete this guard (`timing_errors()` and its call
-in `main()`, plus the tests in `TimingGuardTests`).
+Timing attributes: a `data-duration` that is not a plain number of seconds, or a `data-track-index`
+that is not a whole number, is caught by the CLI's own `lint` (`invalid_data_duration`,
+`invalid_data_track_index`, exit code 1; checked 2026-12-06 on 0.10.15), so this script no longer
+reads the project for them. A version pinned below that release does not have the rule.
 
 `--cli-version latest` keeps the old `hyperframes@latest` behaviour (the newest release, never a
 version read from the project); `--cli-version <x>` or CAV_HF_CLI_VERSION pins one for an
@@ -8793,8 +8791,6 @@ unusual place).
 
 from __future__ import annotations
 
-from html.parser import HTMLParser
-import math
 import os
 from pathlib import Path
 import re
@@ -8864,103 +8860,6 @@ WHY_NOT = {
     "audio": "can send audio to a paid provider", "open": "the desktop app is not part of this setup",
     "catch-up": "the desktop app is not part of this setup", "templates": "not part of this workflow",
 }
-
-# --- temporary timing guard: remove once the CLI's lint has upstream 8c717a91a (see module doc) ---
-TIMING_COMMANDS = {"lint", "check", "render"}
-# ASCII digits only: Python's \d and float() also take full-width "２" or Arabic-Indic "٣", JavaScript does not
-_JS_DECIMAL = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
-# what JavaScript's Number() trims (WhiteSpace + LineTerminator); str.strip() also drops \x1c-\x1f and \x85
-_JS_SPACE = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a" \
-            "\u2028\u2029\u202f\u205f\u3000\ufeff"
-_JS_RADIX = re.compile(r"0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+")
-
-
-def js_number(text: str | None) -> float | None:
-    """What HyperFrames' `parseNumeric` accepts: JavaScript `Number(value)`, finite, not blank."""
-    body = None if text is None else text.strip(_JS_SPACE)
-    if not body:
-        return None
-    if _JS_RADIX.fullmatch(body):
-        return float(int(body, 0))
-    if not _JS_DECIMAL.fullmatch(body):  # also refuses "2s", "1_000", "inf", "nan" that float() takes
-        return None
-    value = float(body)
-    return value if math.isfinite(value) else None
-
-
-class _TagTimings(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.found: list[tuple[int, str, dict]] = []
-
-    def handle_starttag(self, tag, attrs):
-        names = dict(attrs)
-        if {"data-duration", "data-track-index", "data-layer"} & names.keys():
-            self.found.append((self.getpos()[0], tag, names))
-
-    handle_startendtag = handle_starttag
-
-
-def timing_problems(html: str, label: str = "<html>") -> list[str]:
-    """One line per `data-duration` / track-index value HyperFrames' parser would reject."""
-    scan = _TagTimings()
-    scan.feed(html)
-    scan.close()
-    problems = []
-    for line, tag, attrs in scan.found:
-        element = f"<{tag}" + (f' id="{attrs["id"]}"' if attrs.get("id") else "") + ">"
-        where = f"{label}:{line} {element}"
-        if "data-duration" in attrs:
-            raw = attrs["data-duration"] or ""
-            value = js_number(raw)
-            if value is None or value < 0:
-                problems.append(f'invalid_data_duration {where} data-duration="{raw}": use a plain number of '
-                                'seconds, e.g. data-duration="2" (otherwise the clip gets another duration)')
-        track_attr = "data-track-index" if "data-track-index" in attrs else "data-layer"
-        if track_attr in attrs:
-            raw = attrs[track_attr] or ""
-            value = js_number(raw)
-            if value is None or not value.is_integer():
-                problems.append(f'invalid_data_track_index {where} {track_attr}="{raw}": use a whole number, '
-                                'e.g. data-track-index="1" (otherwise the clip lands on track 0)')
-    return problems
-
-
-def timing_targets(args: list[str], cwd: Path | None = None) -> list[Path]:
-    """HTML files the CLI command will read: the named project's index + compositions, or one .html."""
-    cwd = cwd or Path.cwd()
-    named = []
-    for arg in args[1:]:
-        if arg.startswith("-"):
-            continue
-        path = (cwd / arg)
-        if path.is_dir() or (path.is_file() and path.suffix.lower() == ".html"):
-            named.append(path)
-    files: list[Path] = []
-    for root in named or [cwd]:
-        if root.is_file():
-            files.append(root)
-            continue
-        if (root / "index.html").is_file():
-            files.append(root / "index.html")
-        if (root / "compositions").is_dir():
-            files.extend(sorted((root / "compositions").rglob("*.html")))
-    return files
-
-
-def timing_errors(args: list[str], cwd: Path | None = None) -> list[str]:
-    if not args or args[0] not in TIMING_COMMANDS:
-        return []
-    problems = []
-    for path in timing_targets(args, cwd):
-        try:
-            text = path.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        problems.extend(timing_problems(text, str(path)))
-    return problems
-# --- end of temporary timing guard ---
-
 
 def launcher() -> Path:
     """The shared launcher: <skills root>/hyperframes/scripts/plugin-cli.mjs, or $CAV_HF_LAUNCHER."""
@@ -9112,15 +9011,6 @@ def main(argv: list[str] | None = None) -> int:
               + ", ".join(str(e) for e in envs) + ". Move it out of the project "
               "(keys belong in ~/.codex/secrets) and run again.", file=sys.stderr)
         return 2
-    words = [a for a in allowed if not a.startswith("-")]
-    asks_help = any(a in ("-h", "--help") for a in allowed)  # help prints usage and reads no project
-    problems = [] if asks_help else timing_errors(allowed[allowed.index(words[0]):] if words else [])
-    if problems:
-        for line in problems:
-            print(f"ERROR {line}", file=sys.stderr)
-        print(f"STOP: {len(problems)} timing attribute(s) HyperFrames would misread; fix them and run again "
-              "(hf_cli.py guard until the CLI's own lint reports these)", file=sys.stderr)
-        return 1
     command = cli_command(version) + allowed
     if dry:
         print("run=" + shlex.join(command) + "  (provider keys set empty: " + ", ".join(SECRET_KEYS)
@@ -15199,93 +15089,6 @@ class SecretTests(unittest.TestCase):
             out = subprocess.run(["node", "--input-type=module", "-e", script, module, tmp],
                                  capture_output=True, text=True, env=env)
         self.assertEqual(json.loads(out.stdout.strip().splitlines()[-1]), ["", None], out.stderr)
-
-
-class TimingGuardTests(unittest.TestCase):
-    """Temporary: stand-in for upstream lint 8c717a91a; delete with the guard once `hf lint` has it."""
-
-    PAGE = ('<!doctype html><html><body><div id="root" data-composition-id="main" data-start="0" '
-            'data-duration="5">{clips}</div><script>var s = \'<i data-duration="2s">\';</script></body></html>')
-
-    def clips(self, *pairs):
-        return "".join(f'<div id="c{i}" class="clip" data-start="0" {attrs}></div>' for i, attrs in enumerate(pairs))
-
-    def test_rejects_what_the_parser_rejects(self):
-        html = self.PAGE.format(clips=self.clips('data-duration="2s"', 'data-duration=""', 'data-duration="-3"',
-                                                 'data-duration="abc"', 'data-duration', 'data-duration="1_000"',
-                                                 'data-duration="Infinity"'))
-        found = hf_cli.timing_problems(html, "index.html")
-        self.assertEqual(len(found), 7, found)
-        self.assertTrue(all(line.startswith("invalid_data_duration index.html:1 <div id=\"c") for line in found))
-        self.assertIn('data-duration="2s"', found[0])
-
-    def test_accepts_plain_numbers_including_decimals(self):
-        html = self.PAGE.format(clips=self.clips('data-duration="2"', 'data-duration="2.5"', 'data-duration=" 0.75 "',
-                                                 'data-duration=".5"', 'data-duration="0"', 'data-duration="1e1"',
-                                                 'data-duration="2" data-track-index="3"', 'data-track-index="-1"'))
-        self.assertEqual(hf_cli.timing_problems(html), [])
-
-    def test_track_index_must_be_whole(self):
-        html = self.PAGE.format(clips=self.clips('data-track-index="1.5"', 'data-track-index="one"',
-                                                 'data-layer="2.5"', 'data-track-index="2" data-layer="x"'))
-        found = hf_cli.timing_problems(html)
-        self.assertEqual([line.split()[0] for line in found], ["invalid_data_track_index"] * 3, found)
-        self.assertIn('data-track-index="1.5"', found[0])
-        self.assertIn('data-layer="2.5"', found[2])
-
-    def test_js_number_matches_javascript_number(self):
-        for text, want in (("2", 2.0), (" 2 ", 2.0), ("2.", 2.0), ("+3", 3.0), ("0x10", 16.0), ("1e2", 100.0),
-                           ("2s", None), ("", None), ("  ", None), ("nan", None), ("inf", None), ("1e999", None),
-                           ("-0x10", None), (None, None),
-                           # Python's \d / float() take these, JavaScript Number() gives NaN (review 2026-11-29)
-                           ("\uff12", None), ("\u0663", None), ("1\uff10", None), ("\u0661.5", None),
-                           ("\x1c2", None),  # str.strip() drops \x1c, Number() does not trim it
-                           ("\u00a02\u3000", 2.0)):  # both trim no-break and ideographic spaces
-            self.assertEqual(hf_cli.js_number(text), want, text)
-
-    def test_fullwidth_and_arabic_digits_are_flagged_in_pages(self):
-        html = self.PAGE.format(clips=self.clips('data-duration="\uff12"', 'data-duration="\u0663"',
-                                                 'data-track-index="\uff11"'))
-        found = hf_cli.timing_problems(html)
-        self.assertEqual([line.split()[0] for line in found],
-                         ["invalid_data_duration", "invalid_data_duration", "invalid_data_track_index"], found)
-
-    def run_cli(self, *args, cwd=None):
-        return subprocess.run([sys.executable, str(SCRIPTS / "hf_cli.py"), *args], capture_output=True, text=True,
-                              env=dict(os.environ, CAV_HF_LAUNCHER=str(LAUNCHER)), cwd=cwd)
-
-    def test_lint_check_render_stop_with_exit_1_and_fixed_value_passes(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            frames = Path(tmp) / "compositions" / "frames"
-            frames.mkdir(parents=True)
-            (Path(tmp) / "index.html").write_text(self.PAGE.format(clips=self.clips('data-duration="5"')), encoding="utf-8")
-            bad = frames / "01-a.html"
-            bad.write_text(self.PAGE.format(clips=self.clips('data-duration="2s"')), encoding="utf-8")
-            for command in (["lint", tmp], ["check", "--json", tmp], ["render", tmp, "-q", "draft"]):
-                out = self.run_cli("--dry-run", *command)
-                self.assertEqual(out.returncode, 1, (command, out.stdout))
-                self.assertIn("01-a.html:1", out.stderr)
-                self.assertIn('data-duration="2s"', out.stderr)
-            here = self.run_cli("--dry-run", "lint", cwd=tmp)  # no folder named: the working folder is the project
-            self.assertEqual(here.returncode, 1, here.stdout)
-            snap = self.run_cli("--dry-run", "snapshot", tmp)  # only lint / check / render are guarded
-            self.assertEqual(snap.returncode, 0, snap.stderr)
-            bad.write_text(self.PAGE.format(clips=self.clips('data-duration="2"')), encoding="utf-8")
-            fixed = self.run_cli("--dry-run", "lint", tmp)
-            self.assertEqual(fixed.returncode, 0, fixed.stderr)
-            self.assertIn("run=", fixed.stdout)
-
-    def test_help_skips_the_timing_guard(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "index.html").write_text(self.PAGE.format(clips=self.clips('data-duration="2s"')),
-                                                  encoding="utf-8")
-            self.assertEqual(self.run_cli("--dry-run", "lint", tmp).returncode, 1)  # guarded without help
-            for flag in ("--help", "-h"):
-                for command in (["lint", tmp, flag], ["render", flag, tmp], ["check", flag]):
-                    out = self.run_cli("--dry-run", *command)
-                    self.assertEqual(out.returncode, 0, (command, out.stderr))
-                    self.assertNotIn("timing attribute", out.stderr)
-                    self.assertIn("run=", out.stdout)
 
 
 if __name__ == "__main__":

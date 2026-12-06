@@ -140,7 +140,7 @@ name: ai-level-check
 description: "觸發：AI 幾級了、AI 能力檢核、分析我怎麼用 AI、AI 使用報告、我是哪一型 AI 使用者、團隊雙週 AI 盤點。"
 license: MIT
 metadata:
-  version: "0.4.6+arry.1"
+  version: "0.4.6+arry.2"
   upstream: "https://github.com/Raymondhou0917/ai-level-check"
   author: "Raymond Hou"
   last-updated: "2026-12-06"
@@ -18988,6 +18988,8 @@ python3 scripts/collect.py --days 14 --no-content --out /tmp/eval-nc
 
 把產出的證據包丟給 AI，看它照 `SKILL.md` 產出的報告過不過上面的檢查。
 
+本機版已把證據包這一半做成自動測試：`python3 evals/test_local_changes.py` 的 `EdgeCasePackages` 用假紀錄造 A1（整段期間沒紀錄，要寫「無法定級」）與 A3（`--source codex` 只讀 Codex），`NoContent` 驗無原文模式不留原句、路徑與指令。它們不讀真實的對話紀錄，改到 `collect.py` 就跑一次。報告那一半要模型寫，仍照上面手動做。
+
 ---
 
 ## 這份評測保證什麼、不保證什麼
@@ -19887,6 +19889,49 @@ class CheckReportFalsePasses(unittest.TestCase):
                                    '<div class="persona">')
         code, data = self.run_check(text)
         self.assertEqual(code, 0, data)
+
+
+class EdgeCasePackages(unittest.TestCase):
+    """evals/report-checklist.md〈邊界案例怎麼造〉的 A1、A3，改用假紀錄自動跑（無原文模式見 NoContent）。
+
+    這裡只驗證證據包有把邊界狀況講清楚；報告本身過不過 A–E 檢查，仍要把證據包交給模型產報告再跑 check_report。
+    """
+
+    def test_a1_no_records_says_cannot_grade(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            write_jsonl(tmp / "claude" / "projects" / "p" / "a.jsonl", [claude_rec("10:00:00", "期間外的發言")])
+            write_jsonl(tmp / "codex" / "sessions" / "2026" / "09" / "08" / "rollout-a.jsonl",
+                        codex_session({"originator": "codex_cli_rs"}))
+            out = tmp / "out"
+            # 後面的 --since／--until 蓋掉 run_collect 預設的 DAY：整段期間都沒有紀錄
+            r = run_collect(tmp, "--since", "2020-01-01", "--until", "2020-01-02", "--out", str(out))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            s = summary_of(out)
+            self.assertEqual(s["period"], {"since": "2020-01-01", "until": "2020-01-02"})
+            sp = s["session_split"]
+            self.assertEqual((sp["human"], sp["automation"], sp["subagent"]), (0, 0, 0), sp)
+            self.assertIn("無法定級", r.stdout)
+            cases = (out / "cases.md").read_text(encoding="utf-8")
+            self.assertIn("無法定級", cases)
+            self.assertNotIn("期間外的發言", cases)
+
+    def test_a3_single_source_reads_only_that_source(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            write_jsonl(tmp / "claude" / "projects" / "p" / "a.jsonl",
+                        [claude_rec("10:00:00", "只在 Claude 說的話", origin={"kind": "human"})])
+            write_jsonl(tmp / "codex" / "sessions" / "2026" / "09" / "08" / "rollout-a.jsonl",
+                        codex_session({"originator": "codex_cli_rs"}, text="只在 Codex 說的話"))
+            out = tmp / "out"
+            r = run_collect(tmp, "--source", "codex", "--out", str(out))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            s = summary_of(out)
+            self.assertEqual([x["name"] for x in s["sources"]], ["codex"], s["sources"])
+            self.assertEqual(s["session_split"]["human"], 1, s["session_split"])
+            cases = (out / "cases.md").read_text(encoding="utf-8")
+            self.assertIn("只在 Codex 說的話", cases)
+            self.assertNotIn("只在 Claude 說的話", cases)
 
 
 if __name__ == "__main__":
@@ -20913,7 +20958,7 @@ Antigravity 預設是人在鍵盤前用的；排程／bot 若之後出現獨立 
 還沒解決的：
 
 - `antigravity-cli/conversations/` 另有 `*.pb` 檔（2026-12 本機 5 個，每個都有同名 `.db`）。位元組熵約 8.0，看起來是加密或壓縮過的，不是可直接解的 protobuf，所以不讀也不猜格式；期間內的數量寫在 `sources[].skipped_pb`，沒有同名 `.db` 的另記 `skipped_pb_without_db`。後者大於 0 時，報告開頭要寫明有 Antigravity CLI 對話沒讀到。
-- `antigravity-cli` 的 `trajectory_meta.source` 都是 17，紀錄裡找不到分辨 `agy -p` 一次性呼叫與互動式終端機的欄位，所以照上游原則歸 human，由分析階段讀案例判斷（見 `SKILL.md` 第 1 步）。
+- `antigravity-cli` 的 `trajectory_meta.source` 都是 17，紀錄裡找不到分辨 `agy -p` 一次性呼叫與互動式終端機的欄位，所以照上游原則歸 human，由分析階段讀案例判斷（見 `SKILL.md` 第 1 步）。不加「只有一則發言就算自動化」這類啟發式規則，因為會把真的只問一句的互動也算掉；等紀錄出現可分辨的欄位再改（2026-12-06 定案）。
 
 量測方法：只讀計數與欄位名，不讀內容；腳本用 `sqlite3` 唯讀模式開 Antigravity 對話庫。
 
