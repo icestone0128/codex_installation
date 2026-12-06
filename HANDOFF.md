@@ -3,6 +3,7 @@
 ## Current state
 
 - 安全防線（12-02～03）：Codex／Claude 封鎖規則補上 `git clean` 強制組合、`diskutil` 抹除、`reboot`、位置在後的 force push；AntiGravity 有共用危險指令 hook `cross-device-sync/scripts/agent-guardrails-hook.py`（註冊名 `arry-guardrails`，桌面版重開後載入）；讀金鑰與 `.env` 第二道鎖；Codex 過寬放行已清（剩 27 條，0 條整類）。`apply-agent-guardrails.py --sync-root <S>` 檢查模式必須 `GUARDRAILS_RESULT=ok`。共用資料層每週更新時做本機硬連結快照（`$AGENT_DATA_HOME/snapshots/codex_symlink/`）。每週更新排程改 04:30。命令列 Codex 改 `gpt-6.2-sol`（五個專案已同步）。細節：私有 `knowledge/upstream-sources.md` 2026-12-02 段、`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-02）〉。
+- 影片 Type 04 手機短片（12-06）：`video-creation-automation` 的 Type 04 改名「手機短片」，可推廣也可傳達知識；新增真人出鏡版與可指名的風格庫（`short-video-styles.md`：風格 A 快剪底框，分真人版與動畫版；風格 B 深藍圖解）。人名對照與品牌欄值只在私有 `knowledge/短影音品牌設定.md`（多數 TBD）。兩個全新 Agent 乾跑找出 77 條，已修（`609cf25`）。長片上架包裡的精華短片照舊不套風格（Arry 決定）。
 - 開工部署檢查（11-30）：`startup-sync` 第 10–12 步改成讀專案 `AGENTS.md` 的部署宣告加標記檔，逐項唯讀檢查（對照表 `startup-sync/references/deployment-checks.md`：Pages、Firebase、Netlify、Cloudflare Pages／Workers／D1、Apps Script、Supabase、Railway）；`project-init-sync` 與 LazyPack 10 號同步改成每項服務都問、都記。19 個專案的 AGENTS.md 已補齊部署宣告並 commit（codex_installation `c08ef35`），實測線上狀態與宣告一致。
 - doc-to-md 1.9.0（11-30，1.9.0 新增選檔視窗 `scripts/doc_md_gui.command`／`.bat`，可拖拉檔案（安裝程式選配裝 `tkinterdnd2`）；上游安裝包 1.6.1／ocr-to-md 1.0.3／內附 OCR 核心 1.1.0 改寫整合；1.8.2 補自動分流與合併模式的向量圖表開關、英文圖表標題變小標；1.8.3 把舊整合留下的逐字段落全部改寫）：`.docx` 走 router（python-docx，依標題樣式切章節、表格與清單保留），資料夾批次輸出到 `<資料夾>_md/<相對路徑>/<檔名>_<副檔名>/`；繁體原文不再被 s2twp 改詞；OCR 補上混合頁只辨識影像區、原生字保留、亂碼文字層改送 OCR、零正文判失敗、模型雜湊檢查與 `--max-side`。53 項測試通過，本機已重跑安裝器；LazyPack 18 號已重建。`codex-skill-creator` 的 `check_source_overlap.py` 11-30 修正（原本漏讀 .py 來源，1.8.0 的「重疊 0」不成立），doc-to-md 整包 22 檔重量後已全部改到 0；`install.bat` 的改寫沒在 Windows 實跑。
 - audio-to-md 選檔視窗（11-30）：`scripts/audio_md_gui.command`／`.bat`，可拖拉檔案、可勾只用本機轉錄、顯示雲端同意狀態；Mac 引擎 venv（Homebrew 3.14）沒有 Tk，安裝程式另建 `~/.codex/audio-to-md/gui-venv` 給視窗用。真滑鼠從 Finder 拖拉尚未實測。兩個技能的 Windows 啟動檔都未實跑。
@@ -45,8 +46,7 @@
 
 ## Next action
 
-- **12-06 週日更新與上游核對**：七項提案已全部處理（12-06 09:08 核對）：doc-to-md 部署版已和主版本一致；Codex `network_access = true`；HyperFrames `memory add` 維持只讀、`hf_cli.py` 的 `data-duration` 檢查已移除、工具評估目錄新增 `paid-hyperframes-auto`（預設排除）；`plugin-cli.mjs` 已回報上游 heygen-com/hyperframes#9514；`weekly-update-check.conf` 的 nlm 提醒已補；ai-level-check 邊界案例改成測試、`agy -p` 維持逐則判讀。Arry 12-06 09:46 已跑 `nlm login --check`，通過。報告在 `100_Todo/drafts/上游深度核對/20261206-vendor/`、`20261206-extra/`。
-- **12-05 週六技能自我檢查**：提案與 A／B 級 12-06 全部處理完（紀錄裡較早的未結 A／B 也核對為已修）。12-06 查過 NotebookLM 帳號下 4 個筆記本，沒有教練筆記本，沒有來源要更新；Arry 決定不建立。已知只能部分擋：教練對話行為、PDF 版面的部分判斷、瀏覽器點擊造成的送出。報告在 `100_Todo/drafts/技能自我檢查/20261205/`。
+- **Type 04 風格庫後續**：修正後還沒再請全新 Agent 乾跑，第一次拿真影片套用時一併驗收；參考影片只放暫存區（重開機會清掉），量測結果在私有 `knowledge/upstream-sources.md` 12-06 段；風格 A 底框式的字型沒認出來，要下載候選字型才能比（選做）。
 - **12-04 Engineering Methods 上游**：三項提案都已處理（implement-spec 子代理改用 `$tdd`、`writing-for-agents` 改回模型可自行載入、GitLab 的 `glab` 指令已補但本機沒裝 glab 未實跑）；兩個核對單位 A／B 級待修 0。核對報告 `100_Todo/drafts/上游深度核對/20261204-engineering/`。
 - **12-02 外部教材深度核對**：A／B 級已全修（Arry 07:07 指示）；`.system (1)` 衝突副本 12-03 已移到垃圾桶（Arry 同意）；12-03 Arry 指示「全部執行」：兩條 readmoo 一行指令放行已移除，core-rules 新增〈語音輸入的理解〉、〈不可逆操作邊界〉加「被擋下不換寫法」、命令列 Codex 改 `gpt-6.2-sol`：`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-02）〉。
 - **12-01 mathruffian 後續（要實機或環境）**：iPad／iPhone 實機觸控檢查 math-practice-kit 範本；第一個用 Supabase 的專案上 GitHub 後看 RLS CI 範本實跑結果再定案（本機沒有 Docker）；netlify CLI 草稿部署扣不扣點等下次真的部署時看用量頁。
@@ -73,5 +73,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-12-06 05:40，Claude Code（Opus 5.5），device=Mac-mini；週日排程：weekly-update-check `--apply` 0 失敗 1 警告（nlm Python 換了）；upstream-refresh vendor＋extra 深度核對 7 個單位，A 級 13 條全修（含 `upstream_status.py` compare 截斷誤判）；三輪獨立程式審查與兩輪全新 Agent 驗收後提交；LazyPack 內嵌 `0 to change`、0 version pin，Obsidian 鏡像 `diff -qr` 一致。
-- 2026-12-03 00:20，Claude Code（Opus 5.5），device=Mac-mini；收工：外部教材週三追蹤＋深度核對、A／B 級全修、core-rules 三件小改與五專案模型更新完成；各技能測試全過，`GUARDRAILS_RESULT=ok`，LazyPack 與 knowledge 內嵌 `0 to change`、0 version pin，Obsidian 鏡像一致。
+- 2026-12-06 15:20，Claude Code（Opus 5.5），device=Mac-mini；收工：Type 04 手機短片改名、真人出鏡版與風格庫（A／B），兩個全新 Agent 乾跑的 77 條已修，commit `937180d`～`609cf25` 已推送；來源比對 0 段 ≥40 字、三個影片技能驗證通過；LazyPack 與 knowledge 內嵌 `0 to change`、0 version pin，懶人包與 Arry 助手鏡像 `diff -qr` 一致。
