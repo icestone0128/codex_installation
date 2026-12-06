@@ -317,8 +317,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.6.0"
-  last-updated: "2026-12-01"
+  version: "0.6.1"
+  last-updated: "2026-12-06"
 ---
 
 # Voice Reply
@@ -437,6 +437,15 @@ Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
 ```
 
 - Placeholders: `{text}`, `{out}` (write a WAV there), `{ref_audio}`, `{ref_text}`, `{gender}`, `{voice}`.
+- A runner writes straight to `--out`, so its logs and side files stay beside it. It must write
+  that file on every successful run: exit 0 that leaves an existing file untouched counts as
+  `<engine>-no-output:old-file-untouched`, so an older take never passes for the new line. A custom
+  runner that deliberately reuses a take after checking it is the same line sets
+  `"reuses_output": true` in its engine entry; `media_kit.py tts` written out as `command` needs
+  nothing, it is treated like the default.
+- The default BreezyVoice runner (no `command`, or `command` calling `media_kit.py tts`) writes WAV only and reuses a take its log proves
+  is the same line. For an `--out` that is not `.wav` it keeps the WAV master and its log beside it
+  as `<out name>.breezyvoice.wav` and converts that to `--out` (needs `ffmpeg` unless `--out` has no suffix).
 - Ming without `command` uses `media-asset-kit`'s `media_kit.py ming`, the Apple
   Silicon runner (`media_kit.py install ming`; it converts the text to Simplified
   characters and spells out numbers before the model, because Ming misreads
@@ -3178,6 +3187,47 @@ def profile_refs(args: argparse.Namespace) -> tuple[str | None, str | None]:
     return (str(audio) if audio.is_file() else None), text
 
 
+def file_signature(path: Path) -> tuple[int, int, int, int] | None:
+    """Enough to tell whether a runner wrote the file again: None when there is no file."""
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    return info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns   # ctime: a copy that keeps mtime
+
+
+def convert_take(master: Path, final: Path, prefix: str) -> tuple[bool, str]:
+    """Turn a WAV master into --out. Converted aside first, so a failed conversion leaves --out as it was;
+    a symlinked --out stays a link."""
+    place = Path(os.path.realpath(final))
+    # the format is the one --out asks for, whatever the file a link points at is called
+    fd, tmp = tempfile.mkstemp(prefix=f".voice-reply-{prefix}-", suffix=final.suffix, dir=place.parent)
+    os.close(fd)
+    ready = Path(tmp)
+    try:
+        if final.suffix.lower() in ("", ".wav"):   # the master already is that: copy it
+            shutil.copyfile(master, ready)
+        else:
+            ok, reason = deliver_audio(master, ready, ".wav", prefix)
+            if not ok:
+                return False, reason
+        if not ready.is_file() or not ready.stat().st_size:
+            return False, f"{prefix}-no-output"
+        mask = os.umask(0)
+        os.umask(mask)
+        ready.chmod(0o666 & ~mask)   # mkstemp makes 0600; give --out the usual file mode
+        ready.replace(place)
+        return True, str(final)
+    finally:
+        ready.unlink(missing_ok=True)
+
+
+def runs_media_kit_tts(command: object) -> bool:
+    """media-asset-kit's BreezyVoice runner written out as a custom command."""
+    parts = [str(p) for p in command] if isinstance(command, list) else []
+    return any(Path(a).name == "media_kit.py" and b == "tts" for a, b in zip(parts, parts[1:]))
+
+
 def gpu_engine_file(
     name: str, text: str, args: argparse.Namespace, ref_audio: str | None, ref_text: str | None,
     require_local: bool = False, builtin_voice: str | None = None,
@@ -3194,6 +3244,11 @@ def gpu_engine_file(
     if require_local and entry.get("local") is not True:
         return False, f"{name}-not-local:{engines_config_path().name}"
     command = entry.get("command")
+    # media-asset-kit's BreezyVoice runner proves from its own log whether a file already there is this very line,
+    # so it may leave it untouched; it writes WAV only. Every other runner has to write the file on every run.
+    own_breezy = name == "breezyvoice" and (not command or runs_media_kit_tts(command))
+    # engines.json "reuses_output": true is for a custom runner that itself checks a file it leaves in place
+    may_reuse = own_breezy or entry.get("reuses_output") is True
     have_ref = bool(ref_audio and Path(ref_audio).expanduser().is_file() and ref_text)
     voice = None if have_ref else builtin_voice
     kit = Path(__file__).resolve().parents[2] / "media-asset-kit/scripts/media_kit.py"
@@ -3217,9 +3272,15 @@ def gpu_engine_file(
         return True, (f"dry-run mode={name}-file{shown} "
                       f"output={Path(args.out).expanduser() if args.out else '<temp>'}")
     keep_file = bool(args.out)
+    final = None   # set when the runner renders a WAV master that is converted to --out afterwards
     if keep_file:
         target = Path(args.out).expanduser()
         target.parent.mkdir(parents=True, exist_ok=True)
+        if own_breezy and target.is_dir():
+            return False, f"{name}-no-output:out-is-a-folder"
+        if own_breezy and target.suffix.lower() != ".wav":
+            # kept beside --out with the runner's log, under a name no other line uses
+            final, target = target, target.with_name(f"{target.name}.breezyvoice.wav")
     else:
         fd, tmp = tempfile.mkstemp(prefix=f".voice-reply-{name}-", suffix=".wav")
         os.close(fd)
@@ -3234,14 +3295,22 @@ def gpu_engine_file(
         for key, value in values.items():
             part = part.replace(key, value)
         argv.append(part)
+    before = None if may_reuse else file_signature(target)
     try:
         timeout = int(os.environ.get("VOICE_REPLY_GPU_TIMEOUT", "1800"))
         subprocess.run(argv, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=timeout)
         if not target.is_file() or target.stat().st_size == 0:
             return False, f"{name}-no-output"
+        if before is not None and file_signature(target) == before:
+            # exit 0 but the old file is untouched: it must not pass for the new line
+            return False, f"{name}-no-output:old-file-untouched"
+        if final:
+            ok, reason = convert_take(target, final, name)
+            if not ok:
+                return False, reason
         if not keep_file:
             play_file(target)
-        return True, f"mode={name}-file{shown} output={target if keep_file else '<temp>'}"
+        return True, f"mode={name}-file{shown} output={(final or target) if keep_file else '<temp>'}"
     except subprocess.TimeoutExpired:
         return False, f"{name}-timeout"
     except (OSError, subprocess.CalledProcessError) as exc:
@@ -5230,6 +5299,166 @@ class NarrationAndCloneRouteTests(unittest.TestCase):
 def json_dump(data: dict) -> str:
     import json
     return json.dumps(data, ensure_ascii=False)
+
+
+class LocalRunnerOutputTests(unittest.TestCase):
+    """2026-12-06: an old file never passes for the new line; a WAV-only runner can serve any --out."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.ref = self.dir / "ref.wav"
+        self.ref.write_bytes(b"RIFF")
+        self.config = self.dir / "engines.json"
+        patcher = mock.patch.object(vr, "engines_config_path", return_value=self.config)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def run_engine(self, out: Path, code: str | None = None, name: str = "ming", **extra):
+        entry = {"enabled": True, **extra}
+        if code is not None:
+            entry["command"] = [sys.executable, "-c", code, "{out}", "{ref_audio}"]
+        self.config.write_text(json_dump({name: entry}), encoding="utf-8")
+        args = Namespace(out=str(out), dry_run=False, voice_gender="female")
+        return vr.gpu_engine_file(name, "測試", args, str(self.ref), "參考")
+
+    def test_exit_zero_without_writing_does_not_pass_off_the_old_file(self) -> None:
+        out = self.dir / "line.wav"
+        out.write_bytes(b"OLD")
+        ok, reason = self.run_engine(out, "pass")
+        self.assertFalse(ok)
+        self.assertEqual(reason, "ming-no-output:old-file-untouched")
+        self.assertEqual(out.read_bytes(), b"OLD")
+
+    def test_a_runner_declared_to_reuse_its_output_may_leave_it(self) -> None:
+        out = self.dir / "line.wav"
+        out.write_bytes(b"CHECKED")
+        self.assertTrue(self.run_engine(out, "pass", reuses_output=True)[0])
+
+    def test_a_copy_that_keeps_mtime_counts_as_written(self) -> None:
+        out, cache = self.dir / "line.wav", self.dir / "cache.wav"
+        cache.write_bytes(b"CACHED")
+        out.write_bytes(b"CACHED")
+        for path in (out, cache):
+            os.utime(path, ns=(1_000_000_000, 1_000_000_000))
+        code = f"import shutil, sys; shutil.copy2({str(cache)!r}, sys.argv[1])"
+        self.assertTrue(self.run_engine(out, code)[0])
+
+    def test_media_kit_tts_written_as_command_is_the_default_runner(self) -> None:
+        out = self.dir / "n.mp3"
+        calls: list = []
+        self.config.write_text(json_dump({"breezyvoice": {"enabled": True, "command": [
+            "python3", "/x/media_kit.py", "tts", "--out", "{out}"]}}), encoding="utf-8")
+        args = Namespace(out=str(out), dry_run=False, voice_gender="female")
+        (self.dir / "n.mp3.breezyvoice.wav").write_bytes(b"KEPT")
+        with mock.patch.object(vr.subprocess, "run", self.fake_default(calls, write=None)), \
+                mock.patch.object(vr.shutil, "which", return_value="/usr/bin/ffmpeg"):
+            ok, message = vr.gpu_engine_file("breezyvoice", "測試", args, str(self.ref), "參考")
+        self.assertTrue(ok, message)
+        self.assertEqual(out.read_bytes(), b"MP3:KEPT")
+
+    def test_linked_out_gets_the_format_its_name_asks_for(self) -> None:
+        real, link = self.dir / "store.wav", self.dir / "link.mp3"
+        real.write_bytes(b"OLD")
+        link.symlink_to(real)
+        (ok, message), _ = self.default_breezy(link)
+        self.assertTrue(ok, message)
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(real.read_bytes(), b"MP3:WAVDATA")
+        self.assertEqual((self.dir / "link.mp3.breezyvoice.wav").read_bytes(), b"WAVDATA")
+
+    def test_folder_as_out_leaves_nothing_behind(self) -> None:
+        folder = self.dir / "adir"
+        folder.mkdir()
+        (ok, reason), calls = self.default_breezy(folder)
+        self.assertEqual((ok, reason, calls), (False, "breezyvoice-no-output:out-is-a-folder", []))
+
+    def test_rewriting_the_same_bytes_counts_as_written(self) -> None:
+        out = self.dir / "line.wav"
+        out.write_bytes(b"SAME")
+        os.utime(out, ns=(1_000_000_000, 1_000_000_000))
+        ok, _ = self.run_engine(out, "import sys; open(sys.argv[1], 'wb').write(b'SAME')")
+        self.assertTrue(ok)
+
+    def test_runner_side_files_accumulate_beside_out(self) -> None:
+        code = ("import sys, pathlib; o = pathlib.Path(sys.argv[1]); o.write_bytes(b'NEW' + o.name.encode()); "
+                "h = o.parent / 'manifest.txt'; h.write_text((h.read_text() if h.exists() else '') + o.name + '|')")
+        for line in ("a.wav", "b.wav"):
+            self.assertTrue(self.run_engine(self.dir / line, code)[0])
+        self.assertEqual((self.dir / "manifest.txt").read_text(), "a.wav|b.wav|")
+
+    def test_symlinked_and_suffixless_out_still_work_with_a_custom_runner(self) -> None:
+        real, link = self.dir / "take.wav", self.dir / "latest.wav"
+        real.write_bytes(b"OLD")
+        link.symlink_to(real)
+        write = "import sys; open(sys.argv[1], 'wb').write(b'NEWDATA')"
+        self.assertTrue(self.run_engine(link, write)[0])
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(real.read_bytes(), b"NEWDATA")
+        self.assertTrue(self.run_engine(self.dir / "v1.take", write, "breezyvoice")[0])
+        self.assertEqual((self.dir / "v1.take").read_bytes(), b"NEWDATA")
+
+    def fake_default(self, calls: list, write: bytes | None = b"WAVDATA", fail_convert: bool = False):
+        def run(argv, **_kwargs):
+            calls.append(list(argv))
+            if "--out" in argv:
+                if write is not None:
+                    Path(argv[argv.index("--out") + 1]).write_bytes(write)
+            elif fail_convert:
+                raise subprocess.CalledProcessError(1, argv)
+            else:
+                Path(argv[-1]).write_bytes(b"MP3:" + Path(argv[argv.index("-i") + 1]).read_bytes())
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        return run
+
+    def default_breezy(self, out: Path, **kwargs):
+        calls: list = []
+        with mock.patch.object(vr.subprocess, "run", self.fake_default(calls, **kwargs)), \
+                mock.patch.object(vr.shutil, "which", return_value="/usr/bin/ffmpeg"):
+            result = self.run_engine(out, name="breezyvoice")
+        return result, calls
+
+    def test_default_breezyvoice_converts_a_wav_master_for_mp3(self) -> None:
+        unrelated = self.dir / "n.wav"
+        unrelated.write_bytes(b"UNRELATED")
+        out = self.dir / "n.mp3"
+        (ok, message), calls = self.default_breezy(out)
+        self.assertTrue(ok, message)
+        self.assertIn(f"output={out}", message)
+        master = self.dir / "n.mp3.breezyvoice.wav"
+        self.assertEqual(calls[0][calls[0].index("--out") + 1], str(master))
+        self.assertEqual(out.read_bytes(), b"MP3:WAVDATA")
+        self.assertEqual(master.read_bytes(), b"WAVDATA")
+        self.assertEqual(unrelated.read_bytes(), b"UNRELATED")
+        self.assertEqual(sorted(p.name for p in self.dir.glob(".voice-reply-*")), [])
+
+    def test_default_breezyvoice_reused_master_is_converted_again(self) -> None:
+        (self.dir / "n.mp3.breezyvoice.wav").write_bytes(b"KEPT")
+        (ok, message), _ = self.default_breezy(self.dir / "n.mp3", write=None)
+        self.assertTrue(ok, message)
+        self.assertEqual((self.dir / "n.mp3").read_bytes(), b"MP3:KEPT")
+
+    def test_default_breezyvoice_reused_wav_is_success(self) -> None:
+        out = self.dir / "line.wav"
+        out.write_bytes(b"KEPT")
+        (ok, message), _ = self.default_breezy(out, write=None)
+        self.assertTrue(ok, message)
+
+    def test_default_breezyvoice_suffixless_out_gets_the_wav(self) -> None:
+        (ok, message), calls = self.default_breezy(self.dir / "bare")
+        self.assertTrue(ok, message)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual((self.dir / "bare").read_bytes(), b"WAVDATA")
+
+    def test_failed_conversion_leaves_the_old_out(self) -> None:
+        out = self.dir / "n.mp3"
+        out.write_bytes(b"OLD")
+        (ok, reason), _ = self.default_breezy(out, fail_convert=True)
+        self.assertFalse(ok)
+        self.assertTrue(reason.startswith("breezyvoice-failed"), reason)
+        self.assertEqual(out.read_bytes(), b"OLD")
+        self.assertEqual(sorted(p.name for p in self.dir.glob(".voice-reply-*")), [])
 
 
 class GenderRequiredTests(unittest.TestCase):

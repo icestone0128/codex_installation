@@ -175,7 +175,7 @@ Cross-agent landing page skill adapted from "引導式 Landing Page 生成 by �
 - Runs a structured interview for course, event, service, product, or signup landing pages.
 - Converts complete existing landing page copy into CMS-ready HTML while preserving the original copy.
 - Generates `index.html` in the page output folder (`100_Todo/projects/<slug>/` when the project has `100_Todo/`, otherwise `generated-pages/<slug>/`).
-- Checks guided-mode output with `scripts/check_page.py` before delivery.
+- Checks the saved output (both workflows) with `scripts/check_page.py` before delivery.
 - Saves `answers.json` for future rewrites or restyling.
 - Saves `design-system.md` documenting the chosen visual direction.
 - Supports optional countdown sections.
@@ -285,7 +285,7 @@ Explicit invocation uses the installed name `$landing-page`. Do not use an unins
 - `references/uupm-integration.md`: optional UUPM-compatible workflow. Treat this as optional; it applies to Codex, Claude, and AntiGravity alike.
 - `templates/base.html`: single-page landing page skeleton.
 - `templates/countdown.js`: countdown behavior for countdown-enabled pages. In `ended-state` it also greys out the CTA links (`cta-primary`, `nav-cta`, `cta-compact`), so keep those class names on signup buttons.
-- `scripts/check_page.py`: required delivery check for guided mode (see step 6).
+- `scripts/check_page.py`: required delivery check for both workflows (see step 6).
 
 ## Workflow
 
@@ -439,12 +439,22 @@ For CMS HTML layout mode, default to conversational part-by-part HTML output. If
 └── design-system.md
 ```
 
+When the user chose both output modes, keep one copy of the three `.md` files and put each version in its own folder; do not leave parts directly in `cms-html/`:
+
+```text
+<out>/cms-html/
+├── embedded/part-01.html ...
+└── inline/part-01.html ...
+```
+
+Only the parts go under `cms-html/`; preview pages belong outside it.
+
 ### 6. Verify
 
 Before final response:
 
 - Confirm `SKILL.md` support files were available if the skill package is being maintained.
-- In guided mode, run the delivery check from this skill folder and fix every `ERROR` before reporting the page as done (exit 0 pass, 1 errors, 2 layout not verified). Because the commands run from the skill folder, replace `<out>` with the absolute path of the output folder; a project-relative path is not found from there.
+- Run the delivery check from this skill folder and fix every `ERROR` before reporting the page as done (exit 0 pass, 1 errors, 2 layout not verified). Because the commands run from the skill folder, replace `<out>` with the absolute path of the output folder; a project-relative path is not found from there.
 
 Guided mode (checks unfilled placeholders, required files and sections, anchors, images, countdown settings; `--render` opens the page at desktop and mobile width, measures overflow and headings, and saves screenshots):
 
@@ -452,10 +462,16 @@ Guided mode (checks unfilled placeholders, required files and sections, anchors,
 python-tools-python -B scripts/check_page.py "<out>" --render --shots "<out>/preview"
 ```
 
-CMS HTML layout mode has no script gate yet: confirm each generated part preserves the source copy for that part and follows the selected CMS output mode, using the self-check list in `references/cms-html-mode.md`, and report that this was checked by reading, not by script.
+CMS mode, when the parts are saved as files (checks that no source copy is missing or added, no CSS framework, no skip phrases, image comments, output mode). `--cms-mode` is `embedded`, `inline`, or `both` (the two-folder layout above). Add `--partial` until the last part is written; while only the embedded version exists, check it with `--cms-mode embedded --partial`. `--allow "text"` is for wording the user approved:
+
+```bash
+python3 -B scripts/check_page.py "<out>" --cms-mode embedded
+```
+
+Parts delivered only in chat cannot be checked by the script: use the self-check list in `references/cms-html-mode.md` and report that they were checked by reading, not by script.
 
 - Open the screenshots and look at them yourself; the script cannot judge overlap, contrast, or taste. A font `WARN` means the capture may use a substitute font: check `{{SYNC_ROOT}}/knowledge/文件轉圖字型.md` before judging the typography.
-- Agent adapters: Codex, Claude, and AntiGravity all run the same guided-mode script. If `python-tools-python` is not on `PATH`, source `~/.config/agent-tools/python-tools.env` first. If it still cannot open a browser, run without `--render`, preview with the active Agent's browser tool, and report the layout as not script-verified.
+- Agent adapters: Codex, Claude, and AntiGravity all run the same script. If `python-tools-python` is not on `PATH`, source `~/.config/agent-tools/python-tools.env` first. If it still cannot open a browser, run without `--render`, preview with the active Agent's browser tool, and report the layout as not script-verified.
 - Report exact output paths and any verification not performed.
 
 ## Out Of Scope
@@ -558,6 +574,8 @@ Every output placeholder must include a comment:
 
 Do not put Chinese text inside `src` URLs.
 
+`alt`, `title`, `aria-label`, `<title>`, and CSS `content` text also count as copy: use a full source line, or for `alt` the placeholder name, its visual role from the comment, or the placeholder name without `IMG-` followed by ` visual` (for `[IMG-Pain-01]`: `Pain-01 visual`). `scripts/check_page.py` rejects anything else unless the user approved it (`--allow`).
+
 ## Style Calibration
 
 Offer three paths:
@@ -649,7 +667,7 @@ At the top of the first code block, include an HTML comment explaining:
 
 ### Both Versions
 
-Finish all embedded-style parts first. Then start the inline-style parts. Do not mix both modes in the same response.
+Finish all embedded-style parts first. Then start the inline-style parts. Do not mix both modes in the same response. When saving files, the two versions go in `cms-html/embedded/` and `cms-html/inline/`, and the delivery check runs with `--cms-mode both`.
 
 ## Part Output Format
 
@@ -1328,7 +1346,8 @@ cat > "{{SYNC_ROOT}}/skills/landing-page/scripts/check_page.py" <<'AGENT_LAZYPAC
 """交付前檢查 landing-page 的輸出資料夾；有 ERROR 就以 1 結束。
 
 引導模式：<dir>/index.html、answers.json、design-system.md
-CMS 模式：<dir>/cms-html/part-*.html、source-copy.md、layout-plan.md、design-system.md
+CMS 模式：<dir>/cms-html/part-*.html（兩版都做時分成 cms-html/embedded/ 與 cms-html/inline/）、
+source-copy.md、layout-plan.md、design-system.md
 結束代碼：0 通過、1 有錯誤、2 要求 --render 但這台沒辦法開瀏覽器（未驗證）。
 """
 
@@ -1752,14 +1771,68 @@ def css_strings(css: str) -> list[str]:
     return found
 
 
+CMS_MODES = ("embedded", "inline")
+
+
+def list_parts(folder: Path) -> list[Path]:
+    return sorted((p for p in folder.glob("part-*.html") if p.is_file()),
+                  key=lambda p: [int(n) for n in re.findall(r"\d+", p.stem)])
+
+
+def cms_sets(root: Path, args, errors: list[str], warnings: list[str]) -> list[tuple[str, list[Path]]]:
+    """Which parts to check as which output mode. One mode: cms-html/part-*.html. Both: one subfolder per mode.
+    Every HTML file under cms-html/ has to belong to a set, so nothing gets pasted without having been read."""
+    top = root / "cms-html"
+    split = [m for m in CMS_MODES if (top / m).is_dir()]
+    wanted = list(CMS_MODES) if args.cms_mode == "both" else [args.cms_mode]
+    if split:
+        folders = {m: top / m for m in CMS_MODES}
+    elif args.cms_mode == "both":
+        errors.append("兩版都要查時，分段要分開放在 cms-html/embedded/ 與 cms-html/inline/")
+        return []
+    else:
+        folders = {args.cms_mode: top}
+    covered = {p for m in split for p in list_parts(top / m)} if split else set(list_parts(top))
+    for page in sorted([top, *top.rglob("*")]):
+        if page.is_symlink() and page.is_dir():   # the scan does not follow links, so nothing behind one is read
+            errors.append(f"{page.relative_to(root).as_posix()} 是連到別處的資料夾，裡面的檔案查不到：改放實體資料夾")
+        elif page.is_file() and page.suffix.lower() in (".html", ".htm") and not page.name.startswith(".") \
+                and page not in covered:
+            errors.append(f"cms-html/{page.relative_to(top).as_posix()} 不在檢查範圍：分段要叫 part-NN.html"
+                          "（兩版時放在 embedded/ 或 inline/），預覽頁放到 cms-html/ 外面")
+    for other in split:
+        if other not in wanted and list_parts(top / other):
+            if args.partial:
+                warnings.append(f"cms-html/{other}/ 也有分段，這次沒有查")
+            else:
+                errors.append(f"cms-html/{other}/ 也有分段：兩版都做了，交付前用 --cms-mode both")
+    sets = []
+    for mode in wanted:
+        parts = list_parts(folders[mode])
+        if parts:
+            sets.append((mode, parts))
+        else:
+            errors.append(f"{folders[mode].relative_to(root).as_posix()}/ 沒有任何 part-*.html")
+    return sets
+
+
 def check_cms(root: Path, args, errors: list[str], warnings: list[str]) -> None:
+    if args.cms_mode is None:
+        errors.append("CMS 模式要指定 --cms-mode embedded、inline 或 both")
+        return
     for name in ("source-copy.md", "layout-plan.md", "design-system.md"):
         require_text(root, name, errors)
-    parts = sorted((root / "cms-html").glob("part-*.html"),
-                   key=lambda p: [int(n) for n in re.findall(r"\d+", p.stem)])
-    if not parts:
-        errors.append("cms-html/ 沒有任何 part-*.html")
-        return
+    sets = cms_sets(root, args, errors, warnings)
+    for mode, parts in sets:
+        found: list[str] = []
+        notes: list[str] = []
+        check_parts(root, mode, parts, args, found, notes)
+        label = f"[{mode}] " if args.cms_mode == "both" else ""
+        errors.extend(label + item for item in found)
+        warnings.extend(label + item for item in notes)
+
+
+def check_parts(root: Path, mode: str, parts: list[Path], args, errors: list[str], warnings: list[str]) -> None:
     source = (read(root / "source-copy.md", errors) or "") if (root / "source-copy.md").is_file() else ""
     units = source_units(source)
     allow = {squash(a) for a in args.allow}
@@ -1798,9 +1871,9 @@ def check_cms(root: Path, args, errors: list[str], warnings: list[str]) -> None:
                 ok |= {squash(x) for x in (role, name, name.strip("[]"), f"{short} visual")}
             if squash(value) and squash(value) not in ok:
                 errors.append(f"{part.name}: {where} 有原文沒有的文字：「{value.strip()[:60]}」")
-        if args.cms_mode == "inline" and (page.styles or page.inline_media):
+        if mode == "inline" and (page.styles or page.inline_media):
             errors.append(f"{part.name}: inline 模式不可以有 <style> 或 @media")
-    if args.cms_mode == "embedded" and not styles:
+    if mode == "embedded" and not styles:
         errors.append("embedded 模式找不到任何 <style>")
     if not units:
         errors.append("source-copy.md 沒有可比對的文案")
@@ -1903,7 +1976,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", type=Path, help="輸出資料夾（含 index.html 或 cms-html/）")
     parser.add_argument("--mode", choices=["auto", "guided", "cms"], default="auto")
-    parser.add_argument("--cms-mode", choices=["embedded", "inline"], help="CMS 輸出模式；both 請分資料夾各查一次")
+    parser.add_argument("--cms-mode", choices=["embedded", "inline", "both"],
+                        help="CMS 輸出模式；兩版都做用 both（分段分在 cms-html/embedded/ 與 inline/）")
     parser.add_argument("--partial", action="store_true", help="CMS 分段還沒做完：不要求原文全部出現")
     parser.add_argument("--allow", action="append", default=[], help="使用者確認可以加的原文以外文字，可重複")
     parser.add_argument("--render", action="store_true", help="用本機瀏覽器量桌面與手機版面並截圖（只限引導模式）")
@@ -1925,8 +1999,6 @@ def main(argv: list[str] | None = None) -> int:
             shots = args.shots or Path(tempfile.mkdtemp(prefix="landing-page-shots-"))
             verified = render([root / "index.html"], shots, errors, warnings)
     else:
-        if args.cms_mode is None:
-            errors.append("CMS 模式要指定 --cms-mode embedded 或 inline")
         check_cms(root, args, errors, warnings)
         if args.render:
             print("UNVERIFIED CMS 分段不是完整頁面，請貼進 CMS 預覽確認版面")
@@ -2714,6 +2786,77 @@ class Cms(Base):
     def test_cms_mode_required(self):
         self.build(self.GOOD)
         self.assertEqual(run(self.dir)[0], 1)
+
+
+class CmsBoth(Base):
+    """2026-12-06: both output modes live in their own folders and every HTML file under cms-html/ gets checked."""
+
+    EMBEDDED = '<style>.a{color:#111}</style><h1>課程標題</h1><p>第一段文案</p>'
+    INLINE = '<h1 style="color:#111">課程標題</h1><p>第一段文案</p>'
+
+    def setUp(self):
+        super().setUp()
+        self.put("source-copy.md", "# 課程標題\n\n第一段文案\n")
+        self.put("layout-plan.md", "plan")
+        self.put("design-system.md", "design")
+
+    def both(self, embedded=None, inline=None):
+        self.put("cms-html/embedded/part-01.html", embedded or self.EMBEDDED)
+        self.put("cms-html/inline/part-01.html", inline or self.INLINE)
+
+    def test_two_folders_pass_together(self):
+        self.both()
+        code, out = run(self.dir, "--cms-mode", "both")
+        self.assertEqual(code, 0, out)
+
+    def test_each_version_is_judged_by_its_own_mode_and_copy(self):
+        self.both(inline=self.EMBEDDED + "<p>保證退費</p>")
+        code, out = run(self.dir, "--cms-mode", "both")
+        self.assertEqual(code, 1, out)
+        self.assertIn("[inline] part-01.html: inline 模式不可以有", out)
+        self.assertIn("[inline] HTML 有原文沒有的文字", out)
+        self.assertNotIn("[embedded]", out)
+
+    def test_a_missing_version_fails(self):
+        self.put("cms-html/embedded/part-01.html", self.EMBEDDED)
+        code, out = run(self.dir, "--cms-mode", "both")
+        self.assertEqual(code, 1, out)
+        self.assertIn("cms-html/inline/ 沒有任何 part-*.html", out)
+        code, out = run(self.dir, "--cms-mode", "embedded")
+        self.assertEqual(code, 0, out)
+
+    def test_final_single_mode_check_cannot_skip_the_other_version(self):
+        self.both()
+        code, out = run(self.dir, "--cms-mode", "embedded")
+        self.assertEqual(code, 1, out)
+        self.assertIn("--cms-mode both", out)
+        code, out = run(self.dir, "--cms-mode", "embedded", "--partial")
+        self.assertEqual(code, 0, out)
+        self.assertIn("cms-html/inline/ 也有分段", out)
+
+    def test_linked_folder_is_reported(self):
+        self.both()
+        (self.dir / "elsewhere").mkdir()
+        self.put("elsewhere/x.html", "<p>保證退費</p>")
+        (self.dir / "cms-html" / "more").symlink_to(self.dir / "elsewhere")
+        code, out = run(self.dir, "--cms-mode", "both")
+        self.assertEqual(code, 1, out)
+        self.assertIn("cms-html/more 是連到別處的資料夾", out)
+
+    def test_flat_folder_cannot_be_both(self):
+        self.put("cms-html/part-01.html", self.EMBEDDED)
+        code, out = run(self.dir, "--cms-mode", "both")
+        self.assertEqual(code, 1, out)
+        self.assertIn("分開放在", out)
+
+    def test_html_outside_the_parts_is_reported(self):
+        self.both()
+        self.put("cms-html/part-01.html", "<p>舊版</p>")
+        self.put("cms-html/inline/preview.html", "<p>預覽</p>")
+        code, out = run(self.dir, "--cms-mode", "both")
+        self.assertEqual(code, 1, out)
+        self.assertIn("cms-html/part-01.html 不在檢查範圍", out)
+        self.assertIn("cms-html/inline/preview.html 不在檢查範圍", out)
 
 
 class Template(unittest.TestCase):
