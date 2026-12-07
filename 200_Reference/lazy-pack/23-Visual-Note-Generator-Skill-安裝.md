@@ -73,6 +73,10 @@ description: "觸發：手繪筆記、圖解筆記、白紙草圖、拍照筆記
 
 Create one finished raster visual note from one hand-drawn source. Keep the workflow portable and keep personal rendering style in a replaceable YAML Style Profile.
 
+## 個人風格優先序
+
+- 本技能不套個人風格（`core-rules.md`〈個人風格優先序〉的例外）：圖解筆記照原稿與本技能自己的 style profile。
+
 ## File Responsibilities
 
 - `SKILL.md`: trigger, routing, loading order, and ownership boundaries.

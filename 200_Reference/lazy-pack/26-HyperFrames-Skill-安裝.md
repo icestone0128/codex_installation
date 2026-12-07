@@ -1138,6 +1138,10 @@ from `runtimes.md`.
   (`d08fe4661`): render a code-drawn scene to a clip before a media treatment.
   `scripts/literal-media-paths.test.mjs` is not bundled: it imports
   `media-use/audio/scripts/lib/recording.mjs`, which is not installed here.
+- 2026-12-08 (local, from a vertical-short end-to-end test on 2026-12-06): `SKILL.md`
+  〈Keep it editable〉 gains a 本機 bullet on unique ids (a duplicate is not reported by
+  `lint` or `check`); `references/remove-background.md` gains a 本機 section: cartoons are
+  keyed by colour instead, and background left above a real person's head is cleared.
 
 ## Merged former local skills
 
@@ -1256,6 +1260,7 @@ Studio edits the tags you write.
 
 - One scene per sub-composition, short readable ids; the root holds only scene hosts, media and audio.
 - Timed elements are written in the HTML, not made by script, each with a stable `id`.
+- Ids are unique across the whole page（本機）: with a duplicate, a tween acts on whichever element comes first, and neither `lint` nor `check` reports it (CLI 0.10.15, 2026-12-06: a caption line and a card cell were both `c1l`, so the card's start opacity left the first captions half transparent). When a script writes the HTML, give each component kind its own prefix (`cap…`, `card…`, `kw…`) and scan before rendering: any count above 1 in `collections.Counter(re.findall(r'\bid="([^"]+)"', html))` is a bug.
 - Copy, brand colours and swappable media are variables (`data-var-text`, `data-var-src`, `var(--id)`).
 - One kind per track: `data-track-kind="graphics"` on scene and overlay hosts, `captions` on the one host that holds every caption group.
 - Content stays inside the 90% action-safe box, captions and key text inside 80% title-safe; Studio draws the guides, never add them.
@@ -54541,6 +54546,15 @@ Functionally equivalent to the text-behind-subject pattern above, but doesn't re
 ## When `remove-background` is NOT the right tool
 
 If a user asks for "the room **without** the person, displayed standalone" (no subject anywhere, no compositing on top), `--background-output` is wrong — its plate has a transparent hole, not a filled-in clean plate. They need an **inpainter**: LaMa, ProPainter, or E2FGVI. Tell them this command can't do it.
+
+## Cartoons and leftovers（本機）
+
+Measured on this machine on 2026-12-06 (CLI 0.10.15). There is no bundled script for the colour key; write it for the project from the steps below.
+
+- The model is made for people. On flat cartoon or Q-style art it removes parts of the subject (a whole bicycle), turns faces and white clothes semi-transparent, and leaves a grey halo by the fingers. Do not use it on illustrations.
+- For illustrations, generate the art on one flat background colour (no gradient, no shadow, a margin around the figure, for example `#8A8A8A`), take the median colour of the border, and key by colour: a pixel more than about 50 away from the background is solid; at the edge, alpha is its distance from the background divided by that of the nearby solid pixels, and the colour is un-mixed (solve C = aF + (1−a)B for F), so a dark outline keeps no grey fringe. Keying by colour instead of flood fill also clears enclosed background, such as the gaps between bicycle spokes.
+- On real footage it can keep a background object right behind the head (a shelf corner) as hair. Look above the head and shoulders; clear the light or bluish pixels in the rows above the head only, then keep the largest connected region.
+- Check every cutout over a light ground, the brand's dark colour and a dark blue, then zoom in on thin detail (spokes, fingers, ends of hair).
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_REMOVE_BACKGROUND_MD_F74F523C8D
 
 # hyperframes/references/review.md
@@ -67680,6 +67694,8 @@ Source checked: upstream commit `4ea027eb2` (2026-11-28).
 - `references/api-map.md`, `references/sequencing.md`: scene files use `assets/...`
   as the `hyperframes` contract requires, with a note that the runtime also resolves
   `../assets/...`.
+- `SKILL.md` (2026-12-08): a 本機〈個人風格優先序〉section saying a port keeps the
+  source project's colours and fonts and does not apply the maintainer's personal style.
 
 ## Removed upstream files from the old copy
 
@@ -67712,6 +67728,10 @@ HyperFrames is the container: its tracks, sub-compositions and variables are edi
 | Media | anything that outputs video or frames: Manim, After Effects, Blender, PIL, moviepy | render to a file and use it as a clip | cut, place, layer; not the pixels inside |
 
 Code that depends on wall-clock time, live physics or the network can only come in as media.
+
+## 個人風格優先序（本機）
+
+- 本技能不套個人風格（`core-rules.md`〈個人風格優先序〉的例外）：移植照原專案的顏色與字型，逐格比對。
 
 ## Plan gate（本機）
 

@@ -107,6 +107,12 @@ Use this skill as the shared image-generation workflow for Codex, Claude, and
 AntiGravity. It is a lightweight front door to the active agent's native image
 capability or an approved shared fallback, not an automatic API-key setup.
 
+## 個人風格優先序
+
+- 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
+- 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
+- 例外：選了風格庫裡的風格時，整張照該風格（`core-rules.md`〈個人風格優先序〉的例外）；沒選風格時才照上面的順序。
+
 ## Core Rule
 
 - For ordinary image creation, style exploration, or image editing, use the

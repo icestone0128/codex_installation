@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Google Flow 拍片（12-07 晚）：全域 skill `google-flow-video` 0.2.0＋LazyPack Item 68（改寫自 `mathruffian-dot/shanshiba-workflow-pure-flow`），週一 mathruffian 盤點已納入（baseline `6dda281`，ledger 已記第一次深度核對）。三個 Agent 的 chrome-devtools MCP 都連 Flow 專用 Chrome 設定檔（`~/.local/share/agent-tools/google-flow-video/chrome-profile`，本機埠 9334；照 readmoo 的專用 Chrome 做法，9333 是它的）；Mac mini 已登入，關掉重開仍是登入狀態。12-07 23:30 實拍兩鏡成功、Arry 驗收可以，實拍結果已寫回技能（flow-ui.md 重寫、響度以講話鏡為準）；之後依 Arry 指示清除測試資料：本機資料夾在垃圾桶，Flow 兩個專案已永久刪除（Flow 刪除沒有垃圾桶）。跨專案踩坑：ad_hoc note `20261207-220000-agent操作chrome用專用設定檔加固定埠.md`、`20261207-235500-刪除前沒查證就說可以救回結果是永久刪除.md`。
+- Google Flow 拍片（12-07 晚）：全域 skill `google-flow-video` 0.2.0＋LazyPack Item 68（改寫自 `mathruffian-dot/shanshiba-workflow-pure-flow`），週一 mathruffian 盤點已納入（baseline `6dda281`，ledger 已記第一次深度核對）。三個 Agent 的 chrome-devtools MCP 都連 Flow 專用 Chrome 設定檔（`~/.local/share/agent-tools/google-flow-video/chrome-profile`，本機埠 9334；照 readmoo 的專用 Chrome 做法，9333 是它的）；Mac mini 已登入，關掉重開仍是登入狀態。12-07 23:30 實拍兩鏡成功、Arry 驗收可以，實拍結果已寫回技能（flow-ui.md 重寫、響度以講話鏡為準）；之後依 Arry 指示清除測試資料：本機資料夾在垃圾桶，Flow 兩個專案已永久刪除（Flow 刪除沒有垃圾桶）。跨專案踩坑：ad_hoc note `20261207-220000-agent操作chrome用專用設定檔加固定埠.md`、`20261207-235500-刪除前沒查證就說可以救回結果是永久刪除.md`。12-08 0.2.1：登入說明補上原理（金鑰在 Mac 鑰匙圈 Chrome Safe Storage）與「第一次登入讓 Chrome 儲存密碼」，Agent 不讀鑰匙圈、不代填（`5d1ad4e`）；readmoo 執行手冊同步補上（readmoo `7c6cca0`）。
 - 12-07 mathruffian 上游與全部待辦（一整天）：上游整合、23 條提案全數修改、學測與會考指紋（學測 111～115 公開檔已下載到本機 `$AGENT_DATA_HOME/exam-data/學測/`）、niansia/taiwan-exam 第一次深度核對都已完成。核對紀錄三個群組全部 open_a=0、open_b=0。跨卷素材改成只提醒（mock-exam-builder 0.11.0）；VoxCPM2 本機不用、付費影片路線不用（記憶 ad_hoc 20261207-151000）；SFace 模型已下載。逐項見 `100_Todo/backlog.md`〈mathruffian 每週上游整合提案（12-07）〉。
 - 個人風格（12-07）：主版本 `codex_symlink/knowledge/arry-personal-style.yaml`（v4.9，視覺版 `Arry 個人風格提案.html`），色票、字型、元件格式（按鈕、卡片、標籤、標題、輸入框、進度條）都定案；已寫回七件作品並重新部署錯題網站、Jack 感恩餐會、聲音課簡報（其他 repo 的 commit 已推送）。`core-rules.md`〈個人風格優先序〉：當次指示 → 個人風格 → 技能預設；15 個輸出型技能各加兩行指標，不改輸出格式。套用腳本在 `codex_symlink/workflows/personal-style-apply/`。
 - 安全防線（12-02～03）：Codex／Claude 封鎖規則補上 `git clean` 強制組合、`diskutil` 抹除、`reboot`、位置在後的 force push；AntiGravity 有共用危險指令 hook `cross-device-sync/scripts/agent-guardrails-hook.py`（註冊名 `arry-guardrails`，桌面版重開後載入）；讀金鑰與 `.env` 第二道鎖；Codex 過寬放行已清（剩 27 條，0 條整類）。`apply-agent-guardrails.py --sync-root <S>` 檢查模式必須 `GUARDRAILS_RESULT=ok`。共用資料層每週更新時做本機硬連結快照（`$AGENT_DATA_HOME/snapshots/codex_symlink/`）。每週更新排程改 04:30。命令列 Codex 改 `gpt-6.2-sol`（五個專案已同步）。細節：私有 `knowledge/upstream-sources.md` 2026-12-02 段、`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-02）〉。
@@ -20,7 +20,7 @@
 - 三 Agent 契約：`core-rules.md` 定案三 Agent 終端機互調規格（`codex exec`、`claude -p`、`agy -p`）。本機已安裝 `antigravity-cli`（11-08 每週更新後為 1.5.3），實測指令通訊正常，納入每週更新排程。
 - 外部教材整合（11-17，commit bba92da）：`parallelization-strategy.md` 補三層隔離（子代理／組隊／worktree）與 worktree 陷阱，`subagent-strategy.md` 補委派交代清單，`coding-standards.md` 補〈先講假設，再動手〉，`agent-guardrails.md` 補〈Hook design principles〉，`codex-skill-creator` 補三條寫作規則，`startup-sync`／`shutdown-sync` 加第 0 步先列清單；LazyPack 09／10／11／16 已重建。實測：`.worktreeinclude` 會把未追蹤檔帶進 `claude --worktree`（2.1.311）、Codex `spawn_agent` 預設帶整段主線（0.169.0）。教材建議子代理改用較便宜的模型，Arry 決定維持 Opus（11-17）。
 - 資安（10-31）：全部 commit 與資料層複核完成，報告在 `100_Todo/archive/security-audit/`（不進 Git）；機密掃描器第十三輪（11-01）補三段點號密碼、10–19 字元亂碼 key、純字母 key，1 MB 分隔符長行 15 秒→0.7 秒；回歸 411／411，16 個 repo 實檔新舊比對 0 增 0 減，共用 hook。11-25 `status` 加 hook 執行權限檢查（`not-executable` 會 exit 1），回歸 415／415。
-- Drive 上的 git（11-24～25）：`startup-sync/scripts/git_index_guard.py` 會把 Drive 停在 `.lock` 檔名的 git 檔改名回去（`GIT_LOCK`），startup／shutdown-sync 也會跑 `commit_secret_scan.py status`。18 個 repo 的 22 個 lock 已修好，89 個 skill 腳本、54 個 hook 的執行權限已補回。比較報告 `codex_symlink/memories/archive/2026-11-24-drive-git-lock-殘留比較報告.md`。
+- Drive 上的 git（11-24～25）：`startup-sync/scripts/git_index_guard.py` 會把 Drive 停在 `.lock` 檔名的 git 檔改名回去（`GIT_LOCK`），startup／shutdown-sync 也會跑 `commit_secret_scan.py status`。18 個 repo 的 22 個 lock 已修好，89 個 skill 腳本、54 個 hook 的執行權限已補回。12-08 起守衛也認得 `logs/` 底下的歷程紀錄鎖檔（`f4ba5fa`，readmoo 真實鎖檔重現從 broken 變 `restored=4`）；「一個 broken 就全部不動」維持。比較報告 `codex_symlink/memories/archive/2026-11-24-drive-git-lock-殘留比較報告.md`。
 - 全域 skills 101 個、Codex 可見 98 項（12-07，description 都沒被截斷）；LazyPack 68 份序號文件，0 version pin。
 - LazyPack 去識別化（11-12，commit 3ff409c）：`Arry` 從 167 處降到 33 處，只剩 Item 09 的範例名稱「Arry 助手」；skill 主版本改成中性說法，視覺筆記的個人風格（簽名、作品集）移到私有的 `knowledge/visual-note-style-profile.yaml`，skill 會優先讀它。
 - 聲音路由（11-01 定案）：三條路線與引擎順序只寫在 `knowledge/聲音生成路由.md`。`voice-reply` 0.4.8：性別必填、克隆輸出不印私人 voice ID、機密克隆只跑標記本機的 runner、走到 ElevenLabs 先 exit 3 問 Arry；11-13 加 `--breeze-speaker-boost`；11-14 加〈Misread Words〉念錯字的讀音換字（只改送給引擎的文字、字幕留原字、依引擎記進 `knowledge/讀音換字表.md`），短劇與影片處理都指向它；11-15 補不帶提示詞聽寫與交付前專門聽換字表記過的字；11-17 定案交付前專門聽與先查表都只算〈本機紀錄〉，其他團隊的紀錄只當候選。11-17 也依 11-16 提案補 `media-asset-kit` 0.6.2（歌詞讀音看整個詞條、辭典台灣音和大陸預設不同就先換同音字）、讀音換字表收上游四筆、路由檔第 3 行改指向 skill。
@@ -33,7 +33,7 @@
 - 清理：11-12～14 的清單在 `100_Todo/archive/cleanup/`（不進 Git，要從垃圾桶還原時查這裡）。11-29 Arry 指示刪掉全部備份：`codex_symlink/backups` 760 項移到雲端硬碟垃圾桶（30 天內可救回；週六排程正在用的 1 份保留），對話暫存與 `__pycache__` 一併清掉。`codex_symlink` 不在 Git，這之前的技能改動已沒有備份可退，只能從 LazyPack 的 Git 紀錄找公開技能的舊版。
 - Colab：11-14 `colab check` 仍是 0.00 單元（10-24 也是 0），免費單元可能沒推送到帳號；本機 Colab CLI 0.7.5，有 0.8.0 可更新（每週更新會處理）。
 - Firestore：`codex-4e80b` deny-all；本 repo `firebase use codex-4e80b`。`live-wordcloud-89273` 的網頁 apiKey 建議到 Google Cloud Console 確認已限制網域。
-- 排程（11-29 改）：週一 mathruffian、週三外部教材、週五 Engineering Methods，每次都做深度核對（`upstream-refresh` 0.3.0，輪替紀錄在 `knowledge/upstream-audit-ledger.json`）；週六 06:00 `skill-selfcheck` 檢查沒有上游的技能＋`media-asset-kit`；週日 06:00 每週更新（含本機工具 HyperFrames CLI）接著跑 `vendor`、`extra` 上游核對。所有排程有變更就 commit 並推送（Arry 11-29）。chezmoi 與 Python bridge 正常；MCP 13 個（含需要登入、沒在用的 claude.ai Microsoft 365，Arry 11-27 決定不移除；門檻 12 個是建議值）。
+- 排程（11-29 改）：週一 mathruffian、週三外部教材、週五 Engineering Methods，每次都做深度核對（`upstream-refresh` 0.3.0，輪替紀錄在 `knowledge/upstream-audit-ledger.json`）；週六 06:00 `skill-selfcheck` 檢查沒有上游的技能＋`media-asset-kit`；週日 06:00 每週更新（含本機工具 HyperFrames CLI）接著跑 `vendor`、`extra` 上游核對。所有排程有變更就 commit 並推送（Arry 11-29）。chezmoi 與 Python bridge 正常；Codex 設定 14 個 MCP（12-07 加 `chrome_devtools`；含需要登入、沒在用的 claude.ai Microsoft 365，Arry 11-27 決定不移除；門檻 12 個是建議值）。
 - 11-28～29 技能補齊：film_mac 自審 22 個 bug、簡報／聲音／影像第二輪 18 項、`code-animation-video` 0.8.0 改照 HyperFrames 現行解說片流程、`voice-coach` 2.5.2 同學姓名不另外排除（不公開，Arry 決定）。逐項紀錄在 Obsidian〈全域 Skills 同步〉與駕駛艙。
 - 11-29 週日排程與後續：每週更新 0 失敗；上游 vendor／extra 9 個單位深度核對，A 12 條、B 全部修完，核對紀錄 43 個單位 A／B 都是 0 待修；提案 ①～⑧ 都已處理（doc-to-md 重裝、工具清單、nlm 鑰匙圈提醒、NotebookLM 維持 protected、`brainstorm` 0.2.0 本機視覺輔助、`code-animation-video` 0.9.0 本機音效與強拍、HyperFrames 舊參考檔改短頁、`speak-human-tw` 評測 SF 26／27、SNF 0 並規定改規則必跑評測）。報告在 `100_Todo/drafts/上游深度核對/20261129-*`，出處在 `knowledge/upstream-sources.md` 檔尾兩段。
 
@@ -49,6 +49,7 @@
 
 ## Next action
 
+- **trivial_matters_of_life 那邊收工後再同步一次 LazyPack**：12-08 06:34 收工時它仍在改技能（短影音風格、個人資產索引、12 個技能各一檔），到那時為止的修改已一併同步；它之後再改的，要在它收工時跑 `sync-lazypack-embeds.py` 與 Arry 助手鏡像。
 - **Google Flow 實拍後續（12-07）**：23:30 已實拍兩鏡成功（google-flow-video 0.2.0，Arry 23:46 看過成片：可以）。23:50 依 Arry 指示清除：本機測試片資料夾移到垃圾桶；Flow 上兩個專案（flow-test-arry 與 12月 07 - 19:47）已刪除，Flow 的刪除是永久的、沒有垃圾桶（我事先誤說可以救回，記在 ad_hoc note `20261207-235500-…`）。待 Arry：到 Flow 帳戶核對這次實際扣的點數（面板寫各 12 點、共 24 點）；決定 Flow 設定「生成前需確認」要不要改成「一律」（實測沒跳確認框）；Flow 專用視窗關掉 Chrome 同步或停用 Grammarly。還沒測：直式 9:16、MacBook Air 登入、AntiGravity 互動模式第一次按允許。
 - **個人風格後續（12-07）**：技能優先序實測、錯題網站手機平板檢查、解說動畫重算圖、排程新產生的觀念頁與遊戲是否照風格：`100_Todo/backlog.md`〈個人風格後續（12-07）〉。
 - **12-07 mathruffian 後續**：都已完成，只剩 media-asset-kit 19 條自動換字給 Arry 有空再看（`media-asset-kit/references/pronunciation-rules.md`〈12-07 自動換字複查〉），以及 4 條只影響提醒準確度的低嚴重度觀察：`100_Todo/backlog.md`〈mathruffian 每週上游整合提案（12-07）〉。
@@ -79,4 +80,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-12-08 00:10，Claude Code（Opus 5.5），device=Mac-mini；收工：google-flow-video 0.2.0＋LazyPack Item 68、三 Agent chrome-devtools MCP（Flow 專用 Chrome 9334）、週一盤點納入、實拍驗收與測試資料清除；commit 已推送，LazyPack 與鏡像見本次收工檢查。
+- 2026-12-08 06:40，Claude Code（Opus 5.5），device=Mac-mini；收工：google-flow-video 0.2.1（鑰匙圈與儲存密碼）、readmoo 鎖檔修好與手冊提交、`git_index_guard.py` 認得歷程紀錄鎖檔；LazyPack 與鏡像見本次收工檢查。

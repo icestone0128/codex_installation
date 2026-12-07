@@ -4452,11 +4452,13 @@ def main() -> int:
         return 2
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
+    # True-peak target -2 dB: AAC encoding raises it by about 0.2 dB, so -1.5 landed
+    # at about -1.3 and failed voice-reply's -1.5 delivery check (measured 2026-12-06).
     if args.no_duck:
         filter_complex = (
             f"[1:a:0]volume={args.music_volume}[music];"
             "[0:a:0][music]amix=inputs=2:duration=first:dropout_transition=2,"
-            f"loudnorm=I={args.target_lufs}:TP=-1.5:LRA=11[mix]"
+            f"loudnorm=I={args.target_lufs}:TP=-2:LRA=11[mix]"
         )
     else:
         filter_complex = (
@@ -4464,7 +4466,7 @@ def main() -> int:
             "[music][0:a:0]sidechaincompress="
             "threshold=0.025:ratio=10:attack=20:release=500[ducked];"
             "[0:a:0][ducked]amix=inputs=2:duration=first:dropout_transition=2,"
-            f"loudnorm=I={args.target_lufs}:TP=-1.5:LRA=11[mix]"
+            f"loudnorm=I={args.target_lufs}:TP=-2:LRA=11[mix]"
         )
 
     command = [
