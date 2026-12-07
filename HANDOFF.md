@@ -2,6 +2,7 @@
 
 ## Current state
 
+- Google Flow 拍片（12-07 晚）：新增全域 skill `google-flow-video` 0.1.0＋LazyPack Item 68（改寫自 `mathruffian-dot/shanshiba-workflow-pure-flow`）。三個 Agent 的 chrome-devtools MCP 都連 **Flow 專用 Chrome 設定檔**（`~/.local/share/agent-tools/google-flow-video/chrome-profile`，本機埠 9334；照 readmoo_exporter 的專用 Chrome 做法，9333 留給它）：macOS 擋 Agent 讀 Chrome 的 `DevToolsActivePort`，上游的 `--autoConnect` 連不上。Codex 原本的 `chrome_devtools` 已改成 `--browserUrl`（備份 `~/.codex/config.toml.bak-google-flow-*`）。`video-tool-evaluation` 0.3.0 新增選填列 `paid-google-flow`；週一 mathruffian 盤點已加這個 repo（baseline `6dda281`）。第一次深度核對 A3／B16 全修，48 項離線測試；跨專案踩坑與埠號分配表記在 ad_hoc note `20261207-220000-agent操作chrome用專用設定檔加固定埠.md`。
 - 12-07 mathruffian 上游與全部待辦（一整天）：上游整合、23 條提案全數修改、學測與會考指紋（學測 111～115 公開檔已下載到本機 `$AGENT_DATA_HOME/exam-data/學測/`）、niansia/taiwan-exam 第一次深度核對都已完成。核對紀錄三個群組全部 open_a=0、open_b=0。跨卷素材改成只提醒（mock-exam-builder 0.11.0）；VoxCPM2 本機不用、付費影片路線不用（記憶 ad_hoc 20261207-151000）；SFace 模型已下載。逐項見 `100_Todo/backlog.md`〈mathruffian 每週上游整合提案（12-07）〉。
 - 個人風格（12-07）：主版本 `codex_symlink/knowledge/arry-personal-style.yaml`（v4.9，視覺版 `Arry 個人風格提案.html`），色票、字型、元件格式（按鈕、卡片、標籤、標題、輸入框、進度條）都定案；已寫回七件作品並重新部署錯題網站、Jack 感恩餐會、聲音課簡報（其他 repo 的 commit 已推送）。`core-rules.md`〈個人風格優先序〉：當次指示 → 個人風格 → 技能預設；15 個輸出型技能各加兩行指標，不改輸出格式。套用腳本在 `codex_symlink/workflows/personal-style-apply/`。
 - 安全防線（12-02～03）：Codex／Claude 封鎖規則補上 `git clean` 強制組合、`diskutil` 抹除、`reboot`、位置在後的 force push；AntiGravity 有共用危險指令 hook `cross-device-sync/scripts/agent-guardrails-hook.py`（註冊名 `arry-guardrails`，桌面版重開後載入）；讀金鑰與 `.env` 第二道鎖；Codex 過寬放行已清（剩 27 條，0 條整類）。`apply-agent-guardrails.py --sync-root <S>` 檢查模式必須 `GUARDRAILS_RESULT=ok`。共用資料層每週更新時做本機硬連結快照（`$AGENT_DATA_HOME/snapshots/codex_symlink/`）。每週更新排程改 04:30。命令列 Codex 改 `gpt-6.2-sol`（五個專案已同步）。細節：私有 `knowledge/upstream-sources.md` 2026-12-02 段、`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-02）〉。
@@ -20,7 +21,7 @@
 - 外部教材整合（11-17，commit bba92da）：`parallelization-strategy.md` 補三層隔離（子代理／組隊／worktree）與 worktree 陷阱，`subagent-strategy.md` 補委派交代清單，`coding-standards.md` 補〈先講假設，再動手〉，`agent-guardrails.md` 補〈Hook design principles〉，`codex-skill-creator` 補三條寫作規則，`startup-sync`／`shutdown-sync` 加第 0 步先列清單；LazyPack 09／10／11／16 已重建。實測：`.worktreeinclude` 會把未追蹤檔帶進 `claude --worktree`（2.1.311）、Codex `spawn_agent` 預設帶整段主線（0.169.0）。教材建議子代理改用較便宜的模型，Arry 決定維持 Opus（11-17）。
 - 資安（10-31）：全部 commit 與資料層複核完成，報告在 `100_Todo/archive/security-audit/`（不進 Git）；機密掃描器第十三輪（11-01）補三段點號密碼、10–19 字元亂碼 key、純字母 key，1 MB 分隔符長行 15 秒→0.7 秒；回歸 411／411，16 個 repo 實檔新舊比對 0 增 0 減，共用 hook。11-25 `status` 加 hook 執行權限檢查（`not-executable` 會 exit 1），回歸 415／415。
 - Drive 上的 git（11-24～25）：`startup-sync/scripts/git_index_guard.py` 會把 Drive 停在 `.lock` 檔名的 git 檔改名回去（`GIT_LOCK`），startup／shutdown-sync 也會跑 `commit_secret_scan.py status`。18 個 repo 的 22 個 lock 已修好，89 個 skill 腳本、54 個 hook 的執行權限已補回。比較報告 `codex_symlink/memories/archive/2026-11-24-drive-git-lock-殘留比較報告.md`。
-- 全域 skills 96 個、Codex 可見 91 項（11-29，description 都沒被截斷）；LazyPack 64 份序號文件，0 version pin。
+- 全域 skills 101 個、Codex 可見 98 項（12-07，description 都沒被截斷）；LazyPack 68 份序號文件，0 version pin。
 - LazyPack 去識別化（11-12，commit 3ff409c）：`Arry` 從 167 處降到 33 處，只剩 Item 09 的範例名稱「Arry 助手」；skill 主版本改成中性說法，視覺筆記的個人風格（簽名、作品集）移到私有的 `knowledge/visual-note-style-profile.yaml`，skill 會優先讀它。
 - 聲音路由（11-01 定案）：三條路線與引擎順序只寫在 `knowledge/聲音生成路由.md`。`voice-reply` 0.4.8：性別必填、克隆輸出不印私人 voice ID、機密克隆只跑標記本機的 runner、走到 ElevenLabs 先 exit 3 問 Arry；11-13 加 `--breeze-speaker-boost`；11-14 加〈Misread Words〉念錯字的讀音換字（只改送給引擎的文字、字幕留原字、依引擎記進 `knowledge/讀音換字表.md`），短劇與影片處理都指向它；11-15 補不帶提示詞聽寫與交付前專門聽換字表記過的字；11-17 定案交付前專門聽與先查表都只算〈本機紀錄〉，其他團隊的紀錄只當候選。11-17 也依 11-16 提案補 `media-asset-kit` 0.6.2（歌詞讀音看整個詞條、辭典台灣音和大陸預設不同就先換同音字）、讀音換字表收上游四筆、路由檔第 3 行改指向 skill。
 - AI 影片新手課第 1–5 集都已改寫整合（11-14 第 1–3 集 commit 3f94c68、a371799；11-15 第 4–5 集 commit 9fbdf02、fd28b2e、adc810a）：`local-ai-short-film` 0.16.1（〈審片與發布前的補充〉、`licenses-and-limits.md`〈公開前逐項查核〉）、`media-asset-kit` 0.6.1（〈教材歌與修字的補充〉）；和現行規則衝突的四項 11-15 都由 Arry 決定並寫入（剪鏡尾條件、念錯修法真人錄排在 Ming 前、道具字首幀畫、局部重唱先整段換再只換人聲）。全新 Agent 驗收六輪加總複查，1 高 5 中 10 低全部修正。
@@ -48,6 +49,7 @@
 
 ## Next action
 
+- **Google Flow 實拍驗收（12-07）**：Arry 先跑 `flow_setup.py chrome`，在 Flow 專用視窗自己登入 Google（每台電腦一次，之後設定檔會記住，和 readmoo 的專用 Chrome 一樣）；之後用一支 2–3 鏡短片實測生成、點數、下載畫質、@語音與參考圖的掛法、直式 1080p 實際尺寸，有新踩坑回寫 `google-flow-video/references/pitfalls.md`。AntiGravity 第一次在互動模式用 chrome-devtools 時按允許。
 - **個人風格後續（12-07）**：技能優先序實測、錯題網站手機平板檢查、解說動畫重算圖、排程新產生的觀念頁與遊戲是否照風格：`100_Todo/backlog.md`〈個人風格後續（12-07）〉。
 - **12-07 mathruffian 後續**：都已完成，只剩 media-asset-kit 19 條自動換字給 Arry 有空再看（`media-asset-kit/references/pronunciation-rules.md`〈12-07 自動換字複查〉），以及 4 條只影響提醒準確度的低嚴重度觀察：`100_Todo/backlog.md`〈mathruffian 每週上游整合提案（12-07）〉。
 - **Type 04 風格庫後續**：修正後還沒再請全新 Agent 乾跑，第一次拿真影片套用時一併驗收；參考影片只放暫存區（重開機會清掉），量測結果在私有 `knowledge/upstream-sources.md` 12-06 段；風格 A 底框式的字型沒認出來，要下載候選字型才能比（選做）。
@@ -77,4 +79,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-12-07 20:49，Claude Code（Opus 5.5），device=Mac-mini；收工：個人風格定案並寫回七件作品、三個網站部署，15 個技能加個人風格優先序、手機短片分風格 A／B／C；commit 已推送；LazyPack 與鏡像見本次收工檢查。
+- 2026-12-07 22:30，Claude Code（Opus 5.5），device=Mac-mini；新增 google-flow-video 0.1.0＋LazyPack Item 68、三 Agent chrome-devtools MCP（Flow 專用 Chrome，9334）、週一盤點納入；commit 見本次推送。

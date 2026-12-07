@@ -213,7 +213,7 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
   last-updated: "2026-12-07"
 ---
 
@@ -270,16 +270,20 @@ Allowed statuses:
 this project. Never leave a route pending, silently omit it, or treat
 installation as authorization to use it.
 
-Two catalog rows are optional (`OPTIONAL_ROUTE_IDS` in the validator):
-`paid-seedance-kie` and `paid-magi2-kie`, marked 需付費、需帳號. A missing row
+Three catalog rows are optional (`OPTIONAL_ROUTE_IDS` in the validator):
+`paid-seedance-kie`, `paid-magi2-kie` and `paid-google-flow`, marked 需付費、需帳號
+or 需訂閱、需帳號. A missing row
 counts as `excluded`, so evaluations written before they existed stay valid;
 a present row is validated like any other. Write the ID exactly (lower case, no
 backticks, five cells): a row that only looks like one of them is rejected, not
 read as missing. `media-asset-kit`'s
 `kie_video.py submit --yes` runs only when the project's evaluation has the
 row written as `selected` (missing or `excluded` stops with exit 6 and prints
-the row to add). Write it as `selected` only after the user has the account
-and key and has agreed to the quoted price. The HyperFrames cloud and Pro
+the row to add); `google-flow-video`'s `flow_stage.py gate` checks
+`paid-google-flow` before the first Flow video that spends credits and lets
+`selected` or `fallback` through. Write a
+row as `selected` only after the user has the account (and key) and has agreed
+to the quoted price or credits. The HyperFrames cloud and Pro
 rows stay required and default to `excluded`.
 
 ## Workflow
@@ -627,12 +631,15 @@ and the ID must be written exactly (lower case, no backticks, five cells); a row
 that only resembles one is rejected instead of being read as missing.
 A paid command that uses one (`kie_video.py submit --yes`) runs only when the
 row is present and written as `selected`; a missing or `excluded` row stops it
-with exit 6.
+with exit 6. `google-flow-video` checks its row the same way with
+`flow_stage.py gate` before the first video that spends Flow credits
+(`selected` or `fallback` passes).
 
 | route_id | Tool or decision to assess |
 |---|---|
 | `paid-seedance-kie` | 需付費、需帳號（Kie.ai）. Seedance 2.5 (`bytedance/seedance-2-5`) through `media-asset-kit/scripts/kie_video.py` for the complex-action shots local H3 renders badly (catching or throwing, prying, carrying while walking, fighting), as upstream's drama workflow allows after the user agrees: one take per shot, split into shorter shots (4 s or more) instead of resending, a dialogue shot needs the speaker's reference voice and the line is re-spoken (transcribe again), no locked last frame, one speaker per shot. Needs a Kie.ai account with credits and an API key in `{{CODEX_HOME}}/secrets/kie_api_key`; the first frame and reference voice are uploaded to Kie.ai. Optional row: left out it counts as `excluded`. To use it show `kie_video.py estimate` (seconds, credits, US$; check https://kie.ai/seedance-2-5 and https://kie.ai/pricing first), get a yes, then add this row as `selected` before `submit --yes` (missing, `excluded` or `fallback` stop with exit 6). `submit --dry-run` prints the requests with no key and no network. |
 | `paid-magi2-kie` | 需付費、需帳號（Kie.ai）. MAGI-2 (1080p 25 fps only) as upstream's cloud fallback for shots H3 cannot fix: upstream measured weaker voice likeness and drifting faces while talking, clearer dance and fast chases, and poor two-person prop fights. No adapter: upstream ships no code, and on 2026-12-07 Kie.ai's MAGI-2 documentation pages returned 404 and kie.ai/pricing listed no price, so `kie_video.py submit --route magi2` stops. Optional row: left out it counts as `excluded`; record `unavailable` when it would help, and re-check the official docs and price before anyone writes an adapter. Output would need converting to 24 fps and a width that is a multiple of 16. |
+| `paid-google-flow` | 需訂閱、需帳號（Google AI Pro 或 Ultra）. Google Flow (flow.google.com) driven by `google-flow-video` in a dedicated Chrome profile the user signs in to once (`flow_setup.py chrome`, fixed loopback port, the official chrome-devtools MCP with `--browserUrl`; `--autoConnect` to the everyday Chrome is only an option and macOS blocks it; Claude in Chrome is a last resort with the user's consent): character sheets, first and last frames and the cover as Flow images (Nano Banana Pro, 0 credits at the time of writing, count locked to x 1), then each shot as a Flow video (Omni 1.2 Flash Ingredients with `@character` + `@Voice` for on-screen speech and off-screen narration; Frames with start or start+end frames for composition and transitions, no voice possible there; Veo 3.1 Lite only for Frames), one shot at a time, 4 s and at most about 12 Chinese characters per line, assembled with ffmpeg by `assemble_flow.py` (16:9 or 9:16). Spends Flow credits per video and uploads prompts and reference images to Google; the user picks each character's voice by ear and approves the credits Flow shows before every video; reCAPTCHA or unusual-activity prompts stop the run for the user. Optional row: left out it counts as `excluded`; `flow_stage.py gate` needs it `selected` (or `fallback`). Not for local or Colab H3 films (`gen-local-ai-film`, `gen-colab-ai-film`). |
 
 ### Explicit exclusions and format boundary
 
@@ -759,6 +766,7 @@ REQUIRED_ROUTE_IDS = (
 OPTIONAL_ROUTE_IDS = (
     "paid-seedance-kie",
     "paid-magi2-kie",
+    "paid-google-flow",
 )
 ALLOWED_STATUSES = {
     "selected",

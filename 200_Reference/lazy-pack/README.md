@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-12-07 更新：新增 [[68-Google-Flow-Video-Skill-安裝]]（`google-flow-video` 0.1.0，純雲端 Google Flow 拍片）：定妝照、首幀、影片與角色聲音都在 Google Flow 生成，Agent 經官方 chrome-devtools MCP 操作一個 Flow 專用的 Chrome 視窗（固定本機埠 9334；macOS 會擋 `--autoConnect` 讀 Chrome 資料夾，所以預設不連平常的 Chrome），一鏡一鏡送出、每鏡點數先問使用者，最後用 ffmpeg 組成 16:9 或 9:16 成片（有台詞的鏡 −16 LUFS、只有環境音的鏡 −24 LUFS、字幕自動換行、1fps 審查總表）。`flow_setup.py` 一次裝好三個 Agent 的 MCP、專用視窗與上游參考副本；共用的 `video-tool-evaluation` 0.3.0 新增選填列 `paid-google-flow`（Items 26、27、29、30、50、51、53 的內嵌同步更新，舊評估檔不用改）。
+
 2026-12-06 更新：[[65-Question-Bank-Builder-Skill-安裝]] 0.12.0 把整批標記時反覆手寫的步驟收成三支工具：`curriculum_import.py`（國教院領綱原檔逐列配對代碼與說明，Ⅴ／V 兩種寫法都認，`check` 對內附課綱、`patch` 重建高中學習內容）、`labels.py`（Agent 標記併進 `_labels`：驗代碼與題型卡、推學習表現、記信心並列出待抽查題、可不重建直接補題目檔）、`card_samples.py`（題型卡試產題匯出不含答案的盲解包、正規化比對、一致的卡補 `checked_by`）。
 
 2026-12-05 更新（二）：出題可以指定範圍。[[65-Question-Bank-Builder-Skill-安裝]] 0.9.0 新增 `scope.py`（冊別、年級、分科、課綱代碼萬用字、題型卡、課本單元 → `SCOPE.json`；教材目錄檔 `toc new／suggest／check`；代碼對冊別預設表，不確定的標出來），`bank.py query --scope`；[[66-Mock-Exam-Builder-Skill-安裝]] 0.4.0 的 `plan`／`check`／`workflow` 照範圍取材與檢查（段考卷型範圍外判錯誤）；[[62-Math-Practice-Kit-Skill-安裝]] 0.5.1 的 `make_exam_docx.py`、`card_items.py` 與 [[61-Math-Concept-Page-Skill-安裝]] 0.4.1 的 `card_deck.py` 都加 `--scope`。
@@ -501,6 +503,7 @@ Coach Skill 的五個成員都屬擁有者的私人 Skill：`future-coach` 含�
 | 64 | `question-bank-builder` | [[65-Question-Bank-Builder-Skill-安裝]] | 可直接安裝；各科題庫建置（國小到高中，會考、學測、段考）：依來源順序蒐集歷屆試題（下載前先問）、整理成固定格式題庫、程式算卷面藍圖與出題率、誘答熱點、題型卡並試產驗卡；會考（`cap_import.py`）與學測（`ceec_import.py`）官方檔案匯入、卷型基準（`official_baseline.py`）、語料量測（`corpus.py`）、原題指紋（`fingerprint.py`）、出題範圍（`scope.py`：冊別、分科、代碼、題型卡、課本單元）、課綱原檔核對（`curriculum_import.py`）、整批標記合併（`labels.py`）、試產題盲解比對（`card_samples.py`）；讀 PDF 需要 Item 34 的 PyMuPDF |
 | 65 | `mock-exam-builder` | [[66-Mock-Exam-Builder-Skill-安裝]] | 建議先安裝 Item 65（官方課綱、題庫、指紋與基準）；各科整份卷（國小到高中）：會考、學測、段考卷型排藍圖（可指定範圍，段考卷範圍外判錯誤）、可接續的出卷流程（`NEXT.md`）、分學習階段品質關卡、樣卷盲改、正式卷與段考版面 HTML／PDF＋QR＋版面檢查與出處標記、圖表地圖照片、考完換算會考參考等級；數學卷可交 Item 62 產生 Word；PDF 與照片需要 Item 34 的 playwright、PyMuPDF、Pillow 或本機 Chrome |
 | 66 | `learning-diagnosis` | [[67-Learning-Diagnosis-Skill-安裝]] | 建議搭配 Items 64、66；學習紀錄診斷：彙整批改結果、卷子、練習遊戲與錯題總表，依學習內容代碼（英語國文分細項、社會自然合併主題、探究題看學習表現）找弱點、持續的誤解與走勢，產出補強卷代碼、建議交給哪個技能與複習日；只用 Python 標準函式庫；不需要 API key（先行建置，待真實紀錄校準） |
+| 67 | `google-flow-video` | [[68-Google-Flow-Video-Skill-安裝]] | 可直接安裝 skill（同時內嵌 `video-tool-evaluation`）；`flow_setup.py install` 註冊三個 Agent 的 chrome-devtools MCP 並 clone 上游參考副本，`flow_setup.py chrome` 開 Flow 專用 Chrome 視窗，使用者在裡面自己登入 Google；外部依賴：Google AI Pro 或 Ultra（影片扣 Flow 點數）、Chrome 144 以上、Node.js 20 以上、ffmpeg；台詞交付前驗證選用 Item 37，上游審查工具選用 Item 34 的 numpy；說明文字為 CC BY-NC 4.0 衍生，非商業 |
 
 ## 共用前置條件
 

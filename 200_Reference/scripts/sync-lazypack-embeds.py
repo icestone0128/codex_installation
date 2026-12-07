@@ -388,6 +388,9 @@ SECTIONS = {
     "65-Question-Bank-Builder-Skill-安裝.md": ["question-bank-builder"],
     "66-Mock-Exam-Builder-Skill-安裝.md": ["mock-exam-builder"],
     "67-Learning-Diagnosis-Skill-安裝.md": ["learning-diagnosis"],
+    "68-Google-Flow-Video-Skill-安裝.md": [
+        "video-tool-evaluation", "google-flow-video",
+    ],
 }
 
 SINGLE_BLOCKS = {
