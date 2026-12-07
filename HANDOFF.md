@@ -2,6 +2,7 @@
 
 ## Current state
 
+- 12-07 mathruffian 上游與全部待辦（一整天）：上游整合、23 條提案全數修改、學測與會考指紋（學測 111～115 公開檔已下載到本機 `$AGENT_DATA_HOME/exam-data/學測/`）、niansia/taiwan-exam 第一次深度核對都已完成。核對紀錄三個群組全部 open_a=0、open_b=0。跨卷素材改成只提醒（mock-exam-builder 0.11.0）；VoxCPM2 本機不用、付費影片路線不用（記憶 ad_hoc 20261207-151000）；SFace 模型已下載。逐項見 `100_Todo/backlog.md`〈mathruffian 每週上游整合提案（12-07）〉。
 - 安全防線（12-02～03）：Codex／Claude 封鎖規則補上 `git clean` 強制組合、`diskutil` 抹除、`reboot`、位置在後的 force push；AntiGravity 有共用危險指令 hook `cross-device-sync/scripts/agent-guardrails-hook.py`（註冊名 `arry-guardrails`，桌面版重開後載入）；讀金鑰與 `.env` 第二道鎖；Codex 過寬放行已清（剩 27 條，0 條整類）。`apply-agent-guardrails.py --sync-root <S>` 檢查模式必須 `GUARDRAILS_RESULT=ok`。共用資料層每週更新時做本機硬連結快照（`$AGENT_DATA_HOME/snapshots/codex_symlink/`）。每週更新排程改 04:30。命令列 Codex 改 `gpt-6.2-sol`（五個專案已同步）。細節：私有 `knowledge/upstream-sources.md` 2026-12-02 段、`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-02）〉。
 - 影片 Type 04 手機短片（12-06）：`video-creation-automation` 的 Type 04 改名「手機短片」，可推廣也可傳達知識；新增真人出鏡版與可指名的風格庫（`short-video-styles.md`：風格 A 快剪底框，分真人版與動畫版；風格 B 深藍圖解）。人名對照與品牌欄值只在私有 `knowledge/短影音品牌設定.md`（多數 TBD）。兩個全新 Agent 乾跑找出 77 條，已修（`609cf25`）。長片上架包裡的精華短片照舊不套風格（Arry 決定）。
 - 開工部署檢查（11-30）：`startup-sync` 第 10–12 步改成讀專案 `AGENTS.md` 的部署宣告加標記檔，逐項唯讀檢查（對照表 `startup-sync/references/deployment-checks.md`：Pages、Firebase、Netlify、Cloudflare Pages／Workers／D1、Apps Script、Supabase、Railway）；`project-init-sync` 與 LazyPack 10 號同步改成每項服務都問、都記。19 個專案的 AGENTS.md 已補齊部署宣告並 commit（codex_installation `c08ef35`），實測線上狀態與宣告一致。
@@ -46,7 +47,7 @@
 
 ## Next action
 
-- **12-07 mathruffian 上游整合與 23 條提案全數修改**：上游整合（commit `dbfd0b2`）之後，Arry 指示「請全數修改」，10 個技能全部改完並通過驗收。還要 Arry 決定的有：學測指紋要不要建（公開檔 111～115 年已下載到本機；跨卷素材已依 Arry 決定改成只提醒的 0.9.0）。VoxCPM2 本機與付費路線 Arry 已決定不用；SFace 已下載：`100_Todo/backlog.md`〈mathruffian 每週上游整合提案（12-07）〉。
+- **12-07 mathruffian 後續**：都已完成，只剩 media-asset-kit 19 條自動換字給 Arry 有空再看（`media-asset-kit/references/pronunciation-rules.md`〈12-07 自動換字複查〉），以及 4 條只影響提醒準確度的低嚴重度觀察：`100_Todo/backlog.md`〈mathruffian 每週上游整合提案（12-07）〉。
 - **Type 04 風格庫後續**：修正後還沒再請全新 Agent 乾跑，第一次拿真影片套用時一併驗收；參考影片只放暫存區（重開機會清掉），量測結果在私有 `knowledge/upstream-sources.md` 12-06 段；風格 A 底框式的字型沒認出來，要下載候選字型才能比（選做）。
 - **12-04 Engineering Methods 上游**：三項提案都已處理（implement-spec 子代理改用 `$tdd`、`writing-for-agents` 改回模型可自行載入、GitLab 的 `glab` 指令已補但本機沒裝 glab 未實跑）；兩個核對單位 A／B 級待修 0。核對報告 `100_Todo/drafts/上游深度核對/20261204-engineering/`。
 - **12-02 外部教材深度核對**：A／B 級已全修（Arry 07:07 指示）；`.system (1)` 衝突副本 12-03 已移到垃圾桶（Arry 同意）；12-03 Arry 指示「全部執行」：兩條 readmoo 一行指令放行已移除，core-rules 新增〈語音輸入的理解〉、〈不可逆操作邊界〉加「被擋下不換寫法」、命令列 Codex 改 `gpt-6.2-sol`：`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-02）〉。
@@ -74,4 +75,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-12-06 15:20，Claude Code（Opus 5.5），device=Mac-mini；收工：Type 04 手機短片改名、真人出鏡版與風格庫（A／B），兩個全新 Agent 乾跑的 77 條已修，commit `937180d`～`609cf25` 已推送；來源比對 0 段 ≥40 字、三個影片技能驗證通過；LazyPack 與 knowledge 內嵌 `0 to change`、0 version pin，懶人包與 Arry 助手鏡像 `diff -qr` 一致。
+- 2026-12-07 20:45，Claude Code（Opus 5.5），device=Mac-mini；收工：mathruffian 上游整合與全部待辦完成，核對紀錄全部 0／0，commit `dbfd0b2`～`33a4f30` 已推送；LazyPack 0 to change、0 version pin，鏡像 `diff -qr` 一致。
