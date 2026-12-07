@@ -4,7 +4,7 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
-2026-12-07 更新：新增 [[68-Google-Flow-Video-Skill-安裝]]（`google-flow-video` 0.1.0，純雲端 Google Flow 拍片）：定妝照、首幀、影片與角色聲音都在 Google Flow 生成，Agent 經官方 chrome-devtools MCP 操作一個 Flow 專用的 Chrome 視窗（固定本機埠 9334；macOS 會擋 `--autoConnect` 讀 Chrome 資料夾，所以預設不連平常的 Chrome），一鏡一鏡送出、每鏡點數先問使用者，最後用 ffmpeg 組成 16:9 或 9:16 成片（有台詞的鏡 −16 LUFS、只有環境音的鏡 −24 LUFS、字幕自動換行、1fps 審查總表）。`flow_setup.py` 一次裝好三個 Agent 的 MCP、專用視窗與上游參考副本；共用的 `video-tool-evaluation` 0.3.0 新增選填列 `paid-google-flow`（Items 26、27、29、30、50、51、53 的內嵌同步更新，舊評估檔不用改）。
+2026-12-07 更新：新增 [[68-Google-Flow-Video-Skill-安裝]]（`google-flow-video` 0.2.0，已用作者帳號實拍兩鏡驗收；純雲端 Google Flow 拍片）：定妝照、首幀、影片與角色聲音都在 Google Flow 生成，Agent 經官方 chrome-devtools MCP 操作一個 Flow 專用的 Chrome 視窗（固定本機埠 9334；macOS 會擋 `--autoConnect` 讀 Chrome 資料夾，所以預設不連平常的 Chrome），一鏡一鏡送出、每鏡點數先問使用者，最後用 ffmpeg 組成 16:9 或 9:16 成片（有台詞的鏡 −16 LUFS、只有環境音的鏡 −24 LUFS、字幕自動換行、1fps 審查總表）。`flow_setup.py` 一次裝好三個 Agent 的 MCP、專用視窗與上游參考副本；共用的 `video-tool-evaluation` 0.3.0 新增選填列 `paid-google-flow`（Items 26、27、29、30、50、51、53 的內嵌同步更新，舊評估檔不用改）。
 
 2026-12-06 更新：[[65-Question-Bank-Builder-Skill-安裝]] 0.12.0 把整批標記時反覆手寫的步驟收成三支工具：`curriculum_import.py`（國教院領綱原檔逐列配對代碼與說明，Ⅴ／V 兩種寫法都認，`check` 對內附課綱、`patch` 重建高中學習內容）、`labels.py`（Agent 標記併進 `_labels`：驗代碼與題型卡、推學習表現、記信心並列出待抽查題、可不重建直接補題目檔）、`card_samples.py`（題型卡試產題匯出不含答案的盲解包、正規化比對、一致的卡補 `checked_by`）。
 

@@ -1,6 +1,8 @@
 # 68-Google Flow Video Skill 安裝
 
-> 2026-12-07 建立。把一套公開的「純雲端 Google Flow 製片」流程接進 Codex、Claude、AntiGravity：定妝照、首幀、影片與角色聲音都在 Google Flow（`flow.google.com`）生成，Agent 經官方 chrome-devtools MCP 操作一個 Flow 專用的 Chrome 視窗，一鏡一鏡送出與下載，最後在本機用 ffmpeg 組成 16:9 或 9:16 的成片。不需要顯卡、不下載模型。
+> 2026-12-07 建立。同日晚上 0.2.0：作者帳號實拍兩鏡（素材模式講話鏡＋影格模式特寫，Omni 1.2 Flash、720p、4 秒，各 12 點），依實測改寫 `references/flow-ui.md`（設定面板位置、點數規則、確認框不一定出現、@ 標記只是文字、素材切換會被帶走、下載選單與檔名規則），組裝改成以講話鏡為響度基準。
+>
+> 把一套公開的「純雲端 Google Flow 製片」流程接進 Codex、Claude、AntiGravity：定妝照、首幀、影片與角色聲音都在 Google Flow（`flow.google.com`）生成，Agent 經官方 chrome-devtools MCP 操作一個 Flow 專用的 Chrome 視窗，一鏡一鏡送出與下載，最後在本機用 ffmpeg 組成 16:9 或 9:16 的成片。不需要顯卡、不下載模型。
 
 ## 這個 Item 解決什麼
 
@@ -858,7 +860,7 @@ name: google-flow-video
 description: "觸發：用 Google Flow 做片、flow.google.com、Omni Flash 或 Veo 生片、Flow 生圖配音後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Google Flow 生成定妝照、首幀、影片與角色聲音，再用 ffmpeg 組成 16:9 或 9:16 短片"
-  version: "0.1.0"
+  version: "0.2.0"
   last-updated: "2026-12-07"
 ---
 
@@ -913,10 +915,10 @@ python3 "$S/flow_setup.py" chrome --stop          # 做完關掉專用視窗（�
 0. 先把下面 1–10 步列成清單，每做完一步勾一步；跳過的步驟留在清單上並寫原因。
 1. **工具評估**：照 `video-tool-evaluation` 在片資料夾寫 `TOOL_EVALUATION.md` 並通過驗證。要用 Flow 就在選填列 `paid-google-flow` 寫 `selected`（使用者同意方案與點數之後）。
 2. **劇本與分鏡**：照上游副本 `agent/skills/shanshiba-drama/`（Flow 版）寫劇本，產出 `shots.json`（欄位見 [references/production-flow.md](references/production-flow.md)〈shots.json〉）。每鏡標 `video_mode`：講話或畫外旁白用 `ingredients`（素材），控構圖或轉場用 `frames`（影格）。同一鏡又要鎖構圖又要講話時預設拆兩鏡；使用者堅持一鏡，就用素材模式並把運鏡寫進提示詞，先講清楚開頭構圖不保證。上游副本的 `agent/skills/flow-video/` 已改寫進本技能，不必另讀。跑 `python3 "$S/flow_stage.py" plan shots.json`，要 `errors=0`，WARN 逐條處理或說明。**人工關卡：使用者確認劇本。**
-3. **角色與聲音**：在 Flow 的「角色」建角色定妝照（`Nano Banana Pro`，數量 `x 1`）；每個說話角色先問清楚男聲或女聲、年齡，再在「選取語音」挑候選，用「對話範例」播給使用者聽，**由使用者選定**後才「新增至角色」。畫外旁白也固定一支聲音。**人工關卡：角色外觀與聲音。**
-4. **首幀與尾幀**：切「圖片」模式，比例跟片子一樣、數量 `x 1`，掛上角色生成各鏡首幀（轉場鏡另生尾幀）；確認框寫 0 點才直接按單次核准，不是 0 點照影片先問。本機圖片先 `flow_stage.py stage <圖片>` 再上傳。逐張檢查手指、分割畫面、亂碼字、服裝與光線是否一致。**人工關卡：首幀總覽。**
+3. **角色與聲音**：在 Flow 的「角色」建角色定妝照（模型預設是 Nano Banana 2.1，改成 `Nano Banana Pro`；不要按「格式」，它會用 AI 改寫提示詞）；第一次上傳照片會跳「這張圖像的使用權」同意框，要使用者授權才按。每個說話角色先問清楚男聲或女聲、年齡，再從「選取語音」的清單（只有名字、性別、特色、音高）挑 2–3 支候選給使用者，使用者能聽就請他按「試聽」，**由使用者選定**後才「新增至角色」。畫外旁白也固定一支聲音。**人工關卡：角色外觀與聲音。**
+4. **首幀與尾幀**：切「圖片」模式，比例跟片子一樣、數量 `x 1`，掛上角色生成各鏡首幀（轉場鏡另生尾幀）；設定面板寫 0 點才直接生成，不是 0 點照影片先問（數量預設 x 2，改成 x 1）。本機圖片先 `flow_stage.py stage <圖片>` 再上傳。逐張檢查手指、分割畫面、亂碼字、服裝與光線是否一致。**人工關卡：首幀總覽。**
 5. **送出前檢查**：`python3 "$S/flow_stage.py" gate --start <片資料夾>` 要通過（結束代碼 6 是工具評估沒過，照它印的列補上）。
-6. **逐鏡生片**：一次一鏡。照 `plan` 印的設定切到「影片 → 素材」或「影片 → 影格」，模型、比例、片長、數量 `x 1` 都核對一次。`@角色`、`@語音`、參考圖用左下「+ 新增素材」點選加入，`fill` 只填提示詞文字；第一次做時 `take_snapshot` 確認素材格裡看得到它們（寫法見 production-flow〈提示詞〉）。設定裡「生成前需確認」不是「一律」時，先問使用者能不能改（這是帳號設定）。按生成後 Flow 會顯示這次要扣幾點：**把點數告訴使用者，得到同意才按單次「核准」**，不按「一律核准」。介面操作與等待訊號見 [references/flow-ui.md](references/flow-ui.md)。
+6. **逐鏡生片**：一次一鏡。照 `plan` 印的設定切到「影片 → 素材」或「影片 → 影格」，模型、比例、片長、數量 `x 1` 都核對一次。`@角色`、`@語音`、參考圖用左下「+ 新增素材」點選加入，`fill` 只填提示詞文字；第一次做時 `take_snapshot` 確認素材格裡看得到它們（寫法見 production-flow〈提示詞〉）。**按「開始生成」前，把設定面板寫的「生成內容會使用 X 點」告訴使用者，得到同意才按**（實測影片不一定跳確認框，按下就開始扣）；有確認框時數字一致才按單次「核准」，不按「一律核准」。可以一次報好幾鏡的點數、一次取得同意，但仍一鏡一鏡送。介面操作與等待訊號見 [references/flow-ui.md](references/flow-ui.md)。
 7. **下載與歸檔**：照模型與方案選畫質下載，一鏡下載完才做下一鏡；`flow_stage.py latest-download` 找檔，`flow_stage.py collect --file <下載檔> --out work/<shot_id>/flow_raw.mp4 --expect-seconds <秒數>`（應該有聲音的鏡，台詞或環境音都算，加 `--expect-audio`）。打開來看；有台詞的鏡把那一句存成文字檔，對 `work/<shot_id>/flow_raw.mp4` 跑 `voice-reply` 的 `verify_voice_delivery.py --media … --script <那一句> --engine flow --allow-cloud`，念錯或被切掉就在這一鏡重抽，不要等全片組完才發現（後面幾鏡的點數就白花了）。**重抽也要再問一次點數**。
 8. **組裝與自審**：`python3 "$S/assemble_flow.py" shots.json --out-dir cut --work-dir work`（字型、字色照〈個人風格優先序〉傳參數）。看 `review_1fps*.jpg` 每一格、整片看一次（Agent 聽不到聲音：聲音交給下面的驗證與第 9 步的使用者）；有台詞就照 `voice-reply`〈Verify Before Delivery〉做第 3–5 項（`--engine flow --allow-cloud`，Flow 的聲音是合成聲音），`RESULT PASS` 才往下。可再跑上游 `tools/preflight.py` 與退件清單（production-flow〈自審〉）。後製另加的旁白（不是 Flow 片裡的聲音）走 `voice-reply --use narration`，先問男聲或女聲。
 9. **人工關卡：使用者看成片。** 要改的鏡回第 6 步重抽，其他鏡不動。
@@ -937,8 +939,9 @@ python3 "$S/flow_setup.py" chrome --stop          # 做完關掉專用視窗（�
 - **首幀只畫動作開始前的單一姿勢**：寫兩個時間點的動作會生成上下或左右分割的拼貼圖。
 - **畫面上要清楚的中文字，不交給 Flow 畫**：黑板寫明「上面沒有字」，字用字幕或後製字卡；提示詞加 `no text, no watermark`。
 - **`collect` 不會檢查念得對不對**：它只確認影像、長度與音軌數，沒音軌的鏡預設也會收（應有聲的鏡加 `--expect-audio`）。
-- **點數與每日額度以畫面為準**：上游 2026-12 寫生圖 0 點、`Nano Banana Pro` 每天約 100 次（Pro 方案），隨時會改；每次送出前讀 Flow 顯示的數字。
-- **聲音不自己挑**：Flow 的聲音口音差很多，提示詞寫「台灣口音國語」也可能跑掉；一定給使用者試聽後選。念錯照 `voice-reply`〈Misread Words〉換寫法重抽，記進 `knowledge/讀音換字表.md`（引擎欄寫 `flow`）。
+- **點數以設定面板為準，不要等確認框**：實測圖片 0 點、Omni 1.2 Flash 720p 每秒 3 點（4 秒 12 點）；確認框不一定出現，按下「開始生成」就扣。每日額度與價格隨時會改，每次送出前讀面板上的數字。
+- **提示詞裡的 `@角色`、`@Voice` 只是文字**：素材與聲音要從「+ 新增素材」掛（聲音綁在角色上就會一起帶入）；切換素材／影格模式時素材會被自動帶來帶去，每次切完逐格確認。
+- **聲音不自己挑**：Flow 的聲音清單沒有口音資訊，提示詞寫「台灣口音國語」也可能跑掉；一定讓使用者選。念錯照 `voice-reply`〈Misread Words〉換寫法重抽，記進 `knowledge/讀音換字表.md`（引擎欄寫 `flow`）。
 
 更多踩坑與出處：[references/pitfalls.md](references/pitfalls.md)。
 
@@ -987,67 +990,92 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/flow-ui.md" <<'AGENT_LA
 
 按鈕名稱照繁體中文介面寫；介面會改版，以當下畫面為準，對不上時先 `take_snapshot` 看實際標籤，不憑本檔猜。
 
-上游寫成時間：2026-12（`shanshiba-workflow-pure-flow` 初版）。
+實測：2026-12-07 作者電腦（Google AI Pro 帳號、繁體中文介面）用 chrome-devtools MCP 實拍兩鏡。標「上游」的是 `shanshiba-workflow-pure-flow` 初版的寫法、這次沒測到的。
 
 ## 入口與工作區
 
 | 項目 | 內容 |
 | :-- | :-- |
-| 網址 | `https://flow.google.com/`；每個專案是 `https://flow.google.com/project/<uuid>` |
-| 帳號 | Google AI Pro（每月約 1,000 多點 Flow 點數）或 Ultra；免費帳號能用的模型與畫質較少 |
-| 連線 | 先 `flow_setup.py chrome` 開 Flow 專用視窗；瀏覽器工具 `list_pages` 找已開的 Flow 分頁，沒有就 `new_page` 開入口網址；`take_snapshot` 確認已登入並進到工作區（2026-12-07 實測：未登入時首頁按鈕有「使用 Google Flow 建立」；登入後首頁有「Google 帳戶」按鈕、專案清單與「新增專案」。`flow_setup.py chrome` 在首頁印 `login=unknown` 是正常的，網址看不出登入狀態，要看畫面） |
-| 選單 | 下拉選單是浮層，展開後會攔住選單外的點擊；要點別的按鈕先 `press_key Escape` 或點關閉 |
+| 網址 | `https://flow.google.com/`；專案 `…/project/<uuid>`；點開一張圖或一支影片是 `…/project/<uuid>/edit/<id>`；角色頁 `…/character` |
+| 帳號 | Google AI Pro 或 Ultra；免費帳號能用的模型與畫質較少（上游） |
+| 連線 | 先 `flow_setup.py chrome` 開 Flow 專用視窗；`list_pages` 找 Flow 分頁，沒有就 `new_page` 開入口網址 |
+| 登入判讀 | 未登入：首頁有「使用 Google Flow 建立」。已登入：右上「Google 帳戶」按鈕、專案清單、「新增專案」。`flow_setup.py chrome` 在首頁印 `login=unknown` 是正常的，要看畫面 |
+| 專案 | 「新增專案」建一個，名稱預設是日期，點標題文字框可改名 |
+| 左側選單 | 所有媒體、圖像、角色、場景、上傳項目、媒體庫、工具、垃圾桶 |
+| 浮層 | 下拉選單與面板會攔住外面的點擊；要點別的按鈕先 `press_key Escape` 或點關閉 |
 
-## 三種生成
+## 設定面板（所有生成共用）
 
-| 要做什麼 | 位置 | 模型（上游建議） | 點數（上游 2026-12） |
-| :-- | :-- | :-- | :-- |
-| 角色定妝照、固定聲音 | 左側「角色」→「新角色」；聲音在角色頁「選取語音」→ 填「自訂風格」→「對話範例」試聽 →「新增至角色」 | `Nano Banana Pro` | 0 點；Pro 方案每天約 100 次 |
-| 首幀、尾幀、封面、場景圖 | 提示詞右側膠囊選「圖片」；左下「+ 新增素材」掛角色或場景 | `Nano Banana Pro`，大量草圖可用 `Nano Banana 2.1`（和 2 Lite 合計每天約 1,000 張） | 0 點 |
-| 影片 | 膠囊選「影片」，再選「素材」或「影格」 | `Omni 1.2 Flash`；影格模式也可用 `Veo 3.1 - Lite`（片長只有 4／6／8 秒） | 每次送出前確認框會寫「這會消耗 X 點」，以那個數字為準 |
+工作區底部的模型膠囊（平常顯示像「Nano Banana 2.1 ▭ x 2」，無障礙名稱是「設定觸發條件」）點開就是設定面板：
 
-每次切模式都要重看四件事：比例（16:9／9:16）、模型、片長（影片）、數量鎖在 `x 1`。`shots.json` 的 `duration_s` 要和畫面上的片長一致，`plan` 依它算台詞字數上限。
+- 「圖片」或「影片」；影片再分「素材」「影格」。
+- 「顯示比例」（16:9、9:16 等）。
+- 「選取模型系列」：圖片有 Nano Banana Pro、2 Lite、2.1；影片有 Omni 1.2 Flash、Veo 3.1 - Lite（Omni 1.1 Flash、Veo 3.1 - Fast／Quality 標「即將於 12月7日停用」）。無障礙名稱一直是「選取模型系列」，看不出目前選了哪個，要看截圖或面板上的字。
+- 數量 x 1～x 4，**預設 x 2**，每次都改回 x 1。
+- 影片：畫質 360p／720p（預設 720p）、片長滑桿 3～15 秒（每格 1 秒，**預設 8 秒**）。
+- 「思考程度」低／中／高：只有 Nano Banana 2.1 有。
+- 面板最下面寫**「生成內容會使用 X 點」**：這是送出前唯一一定看得到的點數。
+
+| 生成 | 點數（2026-12-07 實測） |
+| :-- | :-- |
+| 圖片、角色定妝照 | 0 點 |
+| 影片 Omni 1.2 Flash、720p、x 1（素材或影格都一樣） | 每秒 3 點：3 秒 9、4 秒 12、8 秒 24、9 秒 27、15 秒 60 |
+
+每次切模式都重看：比例、模型、片長、數量 x 1、點數。`shots.json` 的 `duration_s` 要和面板上的片長一致，`plan` 依它算台詞字數上限。
+
+## 角色與聲音
+
+- 左側「角色」直接進新角色頁（有 6 張範例卡、上方「返回」「完成」）。輸入區有「描述你的角色…」、「+ 新增素材」、「格式」、開始生成箭頭，下方「上傳」「從專案新增」。
+- **模型預設是 Nano Banana 2.1**，從「選取模型系列」改成 Nano Banana Pro。角色頁**沒有數量設定**，一次出 1 張。
+- **「格式」不是比例**：它是用 AI 改寫提示詞（會改成英文、加白背景、拿掉「臉要和參考照一樣」）。不要按；誤按就在生成前改回原文。
+- 第一次上傳圖片會跳「這張圖像的使用權」（確認你有權利、遵守 Google 使用限制政策，按鈕「取消」「我同意」）。這是同意條款：沒有使用者明確授權就停下。
+- 生成後用「編輯名稱」（鉛筆）命名，再按「完成」存檔。角色的主圖是上傳的第一張照片，生成的定妝照在角色的生成記錄裡。其他按鈕：「肖像」「製作身體」「重新生成」「下載圖像」。
+- **選取語音**：一份有名字的聲音清單（2026-12-07 共 30 支：男 16、女 13、無性別 1），每支只寫性別、特色、音高，**沒有語言或口音欄位**；每支有「試聽」。選一支按「新增至角色」，角色頁的聲音欄就會顯示名字。中文台詞實測可用（Achird 念「大家好，歡迎來到我的頻道！」，聽寫一字不差）。
+- 清單很長時要捲動才讀得到後半段。
 
 ## 影片的兩種模式
 
 | | 素材（Ingredients） | 影格（Frames） |
 | :-- | :-- | :-- |
 | 用在 | 人物開口講話、畫外旁白（要固定聲音） | 鎖死開頭構圖、兩張定稿圖之間的轉場、沒有對白的空景與動作特寫 |
-| 掛什麼 | 左下「+ 新增素材」點選：`@角色`、場景或道具參考圖、`@語音`，可以同時掛；沒有「開始」格，首幀只當參考圖，開頭構圖不保證 | 「開始」放首幀；要轉場再放「結束」 |
-| 聲音 | 能掛 @語音（只限 `Omni 1.2 Flash`） | 不能掛 @語音，硬送會報錯；只寫環境音並註明沒有人說話 |
-| 片長 | 用滑桿調，上游建議 4 秒（台詞約 12 字以內）；最長幾秒以畫面為準 | 依動作長短 |
-| 限制 | `Veo 3.1 - Lite` 的素材模式只有 8 秒、沒有 @語音 | — |
+| 掛什麼 | 「+ 新增素材」：分頁「全部、圖像、影片、語音、角色、虛擬化身、上傳的項目」，點項目、右邊出預覽、再按「新增至提示詞」。可同時掛角色與參考圖（實測掛角色＋首幀）。綁了聲音的角色掛上去時，素材格顯示「1 項圖像參考資料」「1 項音訊參考資料」，聲音就一起帶入 | 提示詞上方「開始」「結束」兩格，中間「交換初始和結束影格」。點空格開「選取畫面圖像」視窗，點圖就放進去 |
+| 聲音 | 能帶聲音（只限 `Omni 1.2 Flash`） | 不能掛聲音；只寫環境音並註明沒有人說話 |
+| 片長 | 3～15 秒；上游建議 4 秒（台詞約 12 字以內） | 同左 |
+| 限制 | `Veo 3.1 - Lite` 的素材模式只有 8 秒、沒有聲音（上游） | `Veo 3.1 - Lite` 影格只有 4／6／8 秒（上游） |
 
-## 送出與核准
+- **提示詞裡的 `@角色`、`@Voice` 只是文字**：`fill` 填進去不會變成連到素材的標記，素材一定要從「+ 新增素材」掛。
+- **切換素材／影格時素材會被帶來帶去**：素材切到影格，第一張圖自動放進「開始」、角色被拿掉；切回素材，「開始」那張又變成素材。每次切完逐格懸停確認。
+- **點已經掛上的素材格或已放圖的「開始」格，會直接移除**，不會先問。
+- **「選取畫面圖像」預設選中最近用過的圖**，不是你要的那張，一定要改選。
+- 送出後提示詞與素材格會被清空，下一鏡要重新設。
+- 工作區另有「Flow 代理」開關，本技能不用。
 
-1. 設定裡「生成前需確認」保持「一律」，這樣每次送出都會先跳確認框；如果不是「一律」，先問使用者能不能改（帳號設定）。
-2. 確認框寫著這次的點數，例如「要開始生成這 1 部影片嗎？這會消耗 X 點。」把 X 告訴使用者，同意後按單次「核准」。不要按「一律核准」：之後就不會再問。
-3. 圖片的確認框寫 0 點才直接按單次核准；不是 0 點就和影片一樣先問使用者。
-4. 「生成前需確認」不是「一律」、使用者也不想改時，按生成前先把介面上顯示的點數告訴使用者，同意才按。
+## 送出與點數
+
+1. 按「開始生成」前，把設定面板的「生成內容會使用 X 點」告訴使用者，同意才按。
+2. **確認框不一定會出現**：2026-12-07 實測兩鏡影片都沒有確認框，按下就開始（帳號的「生成前需確認」大概不是「一律」）。有確認框時：數字和使用者同意的一樣才按單次「核准」，不同就取消再問；絕不按「一律核准」。「生成前需確認」是帳號設定，要改先問使用者。
+3. 圖片與角色是 0 點，照常生成。
+4. 實際扣多少，請使用者在帳戶的點數頁核對（實測沒查餘額）。
 
 ## 等生成
 
-- 隔 30–45 秒 `take_snapshot` 看一次，出現「在編輯器中開啟影片」就是生完了，點進編輯器。
-- 不要用 shell 的 sleep 迴圈或很密的輪詢；Agent 有排程或等待工具時用它（例如 AntiGravity 的 schedule）。
+- 生成中的格子顯示百分比（例如 32%）；完成時變成帶播放圖示的縮圖，點進去是 `/edit/<id>`。實測 4 秒影片約 1～1.5 分鐘。
+- 沒有出現上游寫的「在編輯器中開啟影片」。
+- 隔 30–45 秒 `take_snapshot`（或用 chrome-devtools 的 `wait_for`）看一次，不要用 shell 的 sleep 迴圈或很密的輪詢。
 
-## 下載畫質
+## 下載
 
-| 模型 | 方案 | 怎麼下載 |
-| :-- | :-- | :-- |
-| `Omni 1.2 Flash` | Plus／Pro／Ultra | 「下載媒體」→「1080p 已提升畫質」（4K 要 Ultra） |
-| `Omni 1.2 Flash` | 免費 | 最高 720p |
-| `Veo 3.1 - Lite` | 都一樣 | 原生 720p |
-
-- 一次只升畫質、下載一支；介面不讓多支同時升畫質，併發容易卡住。
-- 直式片的「1080p」是不是 1080×1920，上游沒寫；`collect` 會印出寬高，收檔時核對。
-- 按了沒反應時，`list_network_requests`（只看 media 類型）可以看到影片串流網址，確認有沒有在傳。
+- 影片頁「下載媒體」選單（實測）：「270p GIF 動畫」「720p 原始大小」「1080p 已提升畫質」「4K 已提升畫質」（4K 停用、旁邊有「升級」）。
+- 選「1080p 已提升畫質」會先升畫質再自動下載（實測不到 1 分鐘、沒有標示扣點），提示寫「請勿同時進行多項畫質提升」：一次一支。
+- 檔名規則：`<Flow 自動取的英文標題，空白改底線>_<影片 ID 前 8 碼>_1080p.mp4`，存到 `~/Downloads`。16:9 的 1080p 實測是 1920×1080、24fps；設 4 秒的影片實際 3.92 秒（`collect --expect-seconds 4` 照樣通過）。直式 1080p 的實際尺寸還沒測，`collect` 會印出寬高。
+- Veo 3.1 Lite 是原生 720p（上游）。按了沒反應時用 `list_network_requests`（media 類型）看有沒有在傳。
 - 下載完用 `flow_stage.py latest-download` 找檔，再 `collect` 搬進鏡頭資料夾。
 
 ## 上傳本機圖片
 
 1. `python3 <skill>/scripts/flow_stage.py stage <圖片> --name S01.png`，印出暫存路徑。
-2. 用瀏覽器工具的 `upload_file` 傳那個暫存路徑（chrome-devtools-mcp 預設只收系統暫存資料夾；它的 `--workspace` 參數可以另外開放資料夾，本技能不開）。
-3. 傳完在素材清單**點一下新檔名**，確認右側預覽換成新圖，再「新增至提示詞」。
+2. 用瀏覽器工具的 `upload_file` 傳那個暫存路徑（chrome-devtools-mcp 預設只收系統暫存資料夾；`--workspace` 參數可以另外開放資料夾，本技能不開）。也可以從「+」選單的「上傳媒體」。
+3. 傳完在素材清單點一下新檔名，確認預覽換成新圖（角色頁點檔名就直接掛上；工作區還要再按「新增至提示詞」）。
 4. 整支片做完 `flow_stage.py clean`。
 AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_REFERENCES_FLOW_UI_MD_86B847AB0D
 
@@ -1067,6 +1095,14 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/pitfalls.md" <<'AGENT_L
 | macOS 的隱私保護不讓 Agent（含 Agent 開的終端機）讀 `~/Library/Application Support/Google/Chrome/DevToolsActivePort`，`--autoConnect` 報「macOS denied permission to read DevToolsActivePort」 | 改用 Flow 專用設定檔＋固定本機埠（`flow_setup.py chrome`、`--connect port`），不必給 Agent 完整磁碟取用權限。平常的 Chrome 從 chrome://inspect 開的遠端偵錯（實測在 9222）不回應 `/json/version`，所以也不能改用 `--browserUrl` 連它 | 本技能（2026-12-07 Mac mini、Chrome 158 實測） |
 | 專用設定檔要用自己的 `--user-data-dir`：Chrome 不讓預設設定檔用 `--remote-debugging-port` | `flow_setup.py chrome` 把設定檔放在 `GOOGLE_FLOW_VIDEO_HOME/chrome-profile` | 本技能（Chrome 158 實測，專用設定檔的 `/json/version` 正常回應） |
 | Codex 有自己的瀏覽器工具，叫它「列出分頁」時可能沒用 chrome-devtools | 指名 MCP 伺服器 `chrome_devtools` | 本技能（2026-12-07 `codex exec` 實測，第一次回報的是另一個瀏覽器） |
+| 實拍時影片沒有跳點數確認框，按「開始生成」就開始扣 | 按之前先把設定面板的「生成內容會使用 X 點」告訴使用者並取得同意 | 本技能（2026-12-07 實拍兩鏡） |
+| 提示詞裡打 `@Arry`、`@Voice` 不會變成標記 | 角色、參考圖、聲音一律從「+ 新增素材」掛；聲音綁在角色上會一起帶入 | 本技能（實拍） |
+| 切換素材／影格模式，素材格被自動帶過去（角色消失、首幀跑進「開始」） | 每次切完逐格懸停確認；「選取畫面圖像」預設選最近用過的圖，要改選 | 本技能（實拍） |
+| 角色頁的「格式」按鈕看起來像比例，其實是 AI 改寫提示詞 | 不要按；誤按就在生成前改回原文 | 本技能（實拍） |
+| 角色頁模型預設 Nano Banana 2.1、數量面板預設 x 2、片長預設 8 秒 | 每次都改成 Pro、x 1、分鏡寫的秒數 | 本技能（實拍） |
+| 第一次上傳照片會跳「這張圖像的使用權」同意框 | 使用者授權才按「我同意」 | 本技能（實拍） |
+| 專用視窗開了 Chrome 同步，平常裝的擴充功能（例如 Grammarly）也跟著進來，讀得到提示詞 | 這個視窗不開同步，或停用擴充功能 | 本技能（實拍） |
+| 有台詞的片硬把整片推到 −16 LUFS，環境音鏡把平均拉低，限制器把講話壓扁 | 有台詞時以講話鏡為準，整片只過限制器；報告看 `dialogue_lufs` | 本技能（實拍兩鏡：修正前全片 −17.4，修正後講話鏡 −16.0） |
 | 以為每次開專用視窗都要重新登入 | 不用：每台電腦登入一次，設定檔會記住；`chrome --stop` 關掉再開仍是登入狀態，Claude 與 Codex 都讀到登入後的首頁 | 本技能（2026-12-07 作者電腦實測） |
 | 其他自動化工具的專用 Chrome 常用 9333，兩個一起開會搶埠、MCP 連錯視窗 | Flow 預設用 9334；`check` 與 `chrome` 會看埠上 Chrome 的 `--user-data-dir`，是別的設定檔就停下（`owner=other`） | 本技能 |
 | chrome://inspect 開的遠端偵錯每次新連線都要使用者按允許 | 用專用設定檔的 `--remote-debugging-port`，不會跳允許 | 作者電腦實測（Chrome 156） |
@@ -1187,7 +1223,7 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/production-flow.md" <<'
 
 - **角色定妝照**：胸上或中近景單張人像（不要三視圖拼貼）；寫死年齡、臉型、髮型、眼鏡框、上衣顏色材質；結尾 `no text, no watermark`。
 - **首幀**：引用角色；動作鏡只寫動作開始前的那一個姿勢；黑板要寫明是乾淨的（例如 `chalkboard is completely blank`）；結尾 `no text, no watermark`。
-- **素材鏡（講話）**：`@角色` 用 `@Voice` 說「台詞原文」、台灣口音國語、表情與一個手勢、說完輕輕閉嘴停一下；景別與運鏡（固定機位或很慢的推近）；`no new people appear, no extra text, no cuts`。
+- **素材鏡（講話）**：（`@角色`、`@Voice` 寫在提示詞裡只是文字，方便人讀；角色與聲音一定要從「+ 新增素材」掛上）角色用固定的聲音說「台詞原文」、台灣口音國語、表情與一個手勢、說完輕輕閉嘴停一下；景別與運鏡（固定機位或很慢的推近）；`no new people appear, no extra text, no cuts`。
 - **素材鏡（畫外旁白）**：掛場景參考圖與 `@Voice`，畫面寫「沒有人入鏡」，旁白者在畫面外說「台詞原文」。
 - **影格鏡**：描述開始畫格到結束畫格之間的動作或運鏡，寫出要的環境音或動作音，加 `no cuts, no extra text, nobody speaks, no spoken dialogue`。
 
@@ -1205,7 +1241,7 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/production-flow.md" <<'
 
 ## 自審
 
-`assemble_flow.py` 已產出 1fps 審查總表與 `assemble_report.json`（每鏡響度、增益、字幕行數、全片響度與峰值）。再做：
+`assemble_flow.py` 已產出 1fps 審查總表與 `assemble_report.json`（每鏡響度、增益、字幕行數、講話鏡響度 `dialogue_lufs`、全片響度與峰值）。有台詞的片以講話鏡 −16 LUFS 為準，全片平均會被環境音鏡拉低，是正常的。再做：
 
 1. 逐格看 `review_1fps*.jpg`、整片看一次；聲音由第 2 項的驗證與使用者的成片關卡把關（Agent 聽不到）。
 2. 有台詞：`voice-reply`〈Verify Before Delivery〉第 3–5 項，例如
@@ -1235,8 +1271,9 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/scripts/assemble_flow.py" <<'AGENT
 做的事：
   - 每鏡統一畫面：16:9 → 1920x1080，9:16 → 1080x1920（比例不同就補黑邊，不裁切）、24 fps、yuv420p
   - 台詞燒成字幕（自動換行；字型、字色、底框可用參數換成個人風格）
-  - 響度：先量每鏡的整合響度，用固定增益拉到目標（有台詞的鏡 -16 LUFS、只有環境音的鏡 -24 LUFS），
-    接完再量全片、補一次固定增益，最後用限制器壓住峰值；不用 loudnorm 的動態模式，鏡與鏡之間的相對大小不變
+  - 響度：先量每鏡的整合響度，用固定增益拉到目標（有台詞的鏡 -16 LUFS、只有環境音的鏡 -24 LUFS）。
+    有台詞的片以講話鏡為準，接完只用限制器壓峰值，不再整片加增益（環境音鏡會把整片平均拉低，硬推回 -16
+    會讓限制器壓扁講話）；沒有台詞的片才把整片補到目標。不用 loudnorm 的動態模式，鏡與鏡之間的相對大小不變
   - 沒有音軌的鏡補上靜音軌，接片時不會錯位
   - 輸出 <片名>_1080p.mp4、<片名>_720p.mp4、<片名>.srt（有台詞時；上架包用）、review_1fps*.jpg（每秒一格的審查總表）、
     assemble_report.json
@@ -1511,9 +1548,15 @@ def assemble(args) -> dict:
             shutil.copyfile(font, tmp / font_name)   # ASCII relative name: avoids drawtext path issues on Windows
         align_ok = drawtext_supports_align()
         segs = []
+        spoken: list[tuple[float, float]] = []      # (seconds, LUFS) of each finished dialogue segment
         for idx, shot in enumerate(shots, 1):
             seg, info = build_shot(idx, shot, args, big, tmp, font_name, align_ok)
             segs.append(seg)
+            if info.get("dialogue"):
+                seg_lufs, _ = measure_lufs(seg)
+                if seg_lufs > SILENCE_FLOOR:
+                    info["out_lufs"] = round(seg_lufs, 2)
+                    spoken.append((info["seconds"], seg_lufs))
             report["shots"].append(info)
         (tmp / "list.txt").write_text("".join(f"file '{s.name}'\n" for s in segs), encoding="utf-8")
         joined = tmp / "joined.mp4"
@@ -1522,12 +1565,18 @@ def assemble(args) -> dict:
         lufs, _tp = measure_lufs(joined)
         out_big = args.out_dir / f"{title}_1080p.mp4"
         limit = 10 ** (args.true_peak / 20)
-        if lufs <= SILENCE_FLOOR:
+        limiter = f"alimiter=limit={limit:.4f}:level=0:attack=5:release=50"
+        if spoken:
+            total = sum(sec for sec, _ in spoken)
+            report["dialogue_lufs"] = round(10 * math.log10(sum(sec * 10 ** (l / 10) for sec, l in spoken) / total), 2)
+            af = limiter                                  # speech is already on target; only catch peaks
+            report["final_gain_db"] = 0.0
+        elif lufs <= SILENCE_FLOOR:
             af = "anull"
             report["final_gain_db"] = 0.0
         else:
             gain = max(-20.0, min(20.0, args.lufs - lufs))
-            af = f"volume={gain:.2f}dB,alimiter=limit={limit:.4f}:level=0:attack=5:release=50"
+            af = f"volume={gain:.2f}dB,{limiter}"
             report["final_gain_db"] = round(gain, 2)
         run(["ffmpeg", "-y", "-hide_banner", "-i", str(joined), "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy",
              "-af", af, "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(out_big)])
@@ -1549,7 +1598,10 @@ def assemble(args) -> dict:
     v_len, a_len = stream_seconds(out_big)
     if v_len and a_len and abs(v_len - a_len) > 0.1:
         report["warnings"].append(f"成片聲音 {a_len:.2f} 秒和畫面 {v_len:.2f} 秒差超過 0.1 秒，聲音可能錯位")
-    if report["final_lufs"] is not None and abs(report["final_lufs"] - args.lufs) > 1.0:
+    if "dialogue_lufs" in report:
+        if abs(report["dialogue_lufs"] - args.lufs) > 1.0:
+            report["warnings"].append(f"講話鏡響度 {report['dialogue_lufs']} LUFS，離目標 {args.lufs} 超過 1 LU，先聽再決定")
+    elif report["final_lufs"] is not None and abs(report["final_lufs"] - args.lufs) > 1.0:
         report["warnings"].append(f"全片響度 {report['final_lufs']} LUFS，離目標 {args.lufs} 超過 1 LU（限制器壓了很多峰值時會這樣，先聽再決定）")
     report_text = json.dumps(report, indent=2, ensure_ascii=False)
     (args.out_dir / "assemble_report.json").write_text(report_text + "\n", encoding="utf-8")
@@ -1594,7 +1646,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[ok] {args.out_dir / name}")
     for w in report["warnings"]:
         print(f"[WARN] {w}")
-    print(f"RESULT seconds={report['seconds']} lufs={report['final_lufs']} true_peak={report['final_true_peak']} "
+    print(f"RESULT seconds={report['seconds']} lufs={report['final_lufs']} dialogue_lufs={report.get('dialogue_lufs')} "
+          f"true_peak={report['final_true_peak']} "
           f"aspect={report['aspect']} shots={len(report['shots'])} warnings={len(report['warnings'])}")
     return 0
 
@@ -2522,8 +2575,6 @@ def cmd_plan(args: argparse.Namespace) -> int:
                 errors.append(tag + f"{model} 的素材模式沒有 @語音；講話鏡改用 Omni 1.2 Flash")
             if line not in prompt:
                 warns.append(tag + "台詞沒有一字不差寫進 prompt")
-            if "@voice" not in low and "@語音" not in prompt:
-                warns.append(tag + "講話鏡的 prompt 沒掛 @Voice（@語音），聲音會每鏡不同")
         limit = char_limit(secs, args.max_chars)
         n = spoken_chars(line)
         if n > limit:
@@ -2907,8 +2958,10 @@ class AssembleTests(unittest.TestCase):
         self.assertEqual(dims(out / "demo_1080p.mp4"), (1920, 1080))
         self.assertEqual(dims(out / "demo_720p.mp4"), (1280, 720))
         report = json.loads((out / "assemble_report.json").read_text(encoding="utf-8"))
-        self.assertAlmostEqual(report["final_lufs"], -16.0, delta=1.0)
+        self.assertAlmostEqual(report["dialogue_lufs"], -16.0, delta=1.0)   # speech is the anchor
+        self.assertEqual(report["final_gain_db"], 0.0)                     # no whole-film push when lines exist
         self.assertLessEqual(report["final_true_peak"], -1.0)
+        self.assertEqual(report["warnings"], [])
         by_id = {s["shot_id"]: s for s in report["shots"]}
         self.assertEqual(by_id["S02"]["target_lufs"], -24.0)      # ambient-only shot stays quieter
         self.assertIn("silence", by_id["S03"]["audio"])
@@ -3008,6 +3061,17 @@ class AssembleTests(unittest.TestCase):
                          encoding="utf-8")
         self.assertEqual(assemble_flow.main([str(shots), "--work-dir", str(work), "--out-dir", str(self.tmp / "c"),
                                              "--no-subs"]), 1)
+
+    def test_film_without_lines_is_brought_to_target(self):
+        work = self.tmp / "work"
+        clip(work / "S01" / "flow_raw.mp4", "640x360", "anoisesrc=d=3:c=pink:a=0.05")
+        shots = self.tmp / "s.json"
+        shots.write_text(json.dumps({"project": "amb", "shots": [{"shot_id": "S01"}]}), encoding="utf-8")
+        out = self.tmp / "cut"
+        self.assertEqual(assemble_flow.main([str(shots), "--work-dir", str(work), "--out-dir", str(out), "--no-subs"]), 0)
+        report = json.loads((out / "assemble_report.json").read_text(encoding="utf-8"))
+        self.assertNotIn("dialogue_lufs", report)
+        self.assertAlmostEqual(report["final_lufs"], -16.0, delta=1.0)
 
     def test_missing_clip_and_bad_title(self):
         shots, work = self.make("16:9", "640x360")
@@ -3345,7 +3409,6 @@ class PlanTests(unittest.TestCase):
         code, out, _ = call("plan", str(p))
         self.assertEqual(code, 0)
         self.assertIn("一字不差", out)
-        self.assertIn("@Voice", out)
         self.assertIn("超過", out)
         self.assertEqual(call("plan", str(p), "--strict")[0], 1)
 
