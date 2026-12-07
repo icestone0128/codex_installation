@@ -235,3 +235,14 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 ## 其他選做
 
 其餘沒有立即待辦。`local-ai-short-film` 的遠景小臉精修（上游 `tools/face_refine.py`）Arry 決定這台不下載模型，等真的要用時再評估（2026-10-25）。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
+
+## 個人風格後續（12-07）
+
+主版本 `codex_symlink/knowledge/arry-personal-style.yaml`；套用腳本 `codex_symlink/workflows/personal-style-apply/`；寫回前的備份戳記 `20261207-193133`。
+
+- 技能優先序實測：挑一個真實任務（例如用 `report-page` 或 `soil-html-deck` 做一頁），比較加指標前後是否先讀個人風格、沒定義的才用技能預設；codex-skill-creator 的校準與保留測試都還沒跑。
+- 錯題網站：手機與平板各看一次（觀念頁、遊戲、日期頁）。
+- 錯題網站的解說動畫（`01-影片`）是算好的影片，要重新算圖才會換色；要不要重算由 Arry 決定。
+- 錯題網站排程下一次自動產生觀念頁與遊戲時，確認是否照個人風格（提示詞走技能，技能已有優先序指標）。
+- 旁白人選、短片品牌標（沒有就略過）、Q 版能不能上短片：做影片時再確認，不先決定（Arry 12-07）。
+

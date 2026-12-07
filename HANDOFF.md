@@ -3,8 +3,9 @@
 ## Current state
 
 - 12-07 mathruffian 上游與全部待辦（一整天）：上游整合、23 條提案全數修改、學測與會考指紋（學測 111～115 公開檔已下載到本機 `$AGENT_DATA_HOME/exam-data/學測/`）、niansia/taiwan-exam 第一次深度核對都已完成。核對紀錄三個群組全部 open_a=0、open_b=0。跨卷素材改成只提醒（mock-exam-builder 0.11.0）；VoxCPM2 本機不用、付費影片路線不用（記憶 ad_hoc 20261207-151000）；SFace 模型已下載。逐項見 `100_Todo/backlog.md`〈mathruffian 每週上游整合提案（12-07）〉。
+- 個人風格（12-07）：主版本 `codex_symlink/knowledge/arry-personal-style.yaml`（v4.9，視覺版 `Arry 個人風格提案.html`），色票、字型、元件格式（按鈕、卡片、標籤、標題、輸入框、進度條）都定案；已寫回七件作品並重新部署錯題網站、Jack 感恩餐會、聲音課簡報（其他 repo 的 commit 已推送）。`core-rules.md`〈個人風格優先序〉：當次指示 → 個人風格 → 技能預設；15 個輸出型技能各加兩行指標，不改輸出格式。套用腳本在 `codex_symlink/workflows/personal-style-apply/`。
 - 安全防線（12-02～03）：Codex／Claude 封鎖規則補上 `git clean` 強制組合、`diskutil` 抹除、`reboot`、位置在後的 force push；AntiGravity 有共用危險指令 hook `cross-device-sync/scripts/agent-guardrails-hook.py`（註冊名 `arry-guardrails`，桌面版重開後載入）；讀金鑰與 `.env` 第二道鎖；Codex 過寬放行已清（剩 27 條，0 條整類）。`apply-agent-guardrails.py --sync-root <S>` 檢查模式必須 `GUARDRAILS_RESULT=ok`。共用資料層每週更新時做本機硬連結快照（`$AGENT_DATA_HOME/snapshots/codex_symlink/`）。每週更新排程改 04:30。命令列 Codex 改 `gpt-6.2-sol`（五個專案已同步）。細節：私有 `knowledge/upstream-sources.md` 2026-12-02 段、`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-02）〉。
-- 影片 Type 04 手機短片（12-06）：`video-creation-automation` 的 Type 04 改名「手機短片」，可推廣也可傳達知識；新增真人出鏡版與可指名的風格庫（`short-video-styles.md`：風格 A 快剪底框，分真人版與動畫版；風格 B 深藍圖解）。人名對照與品牌欄值只在私有 `knowledge/短影音品牌設定.md`（多數 TBD）。兩個全新 Agent 乾跑找出 77 條，已修（`609cf25`）。長片上架包裡的精華短片照舊不套風格（Arry 決定）。
+- 影片 Type 04 手機短片（12-06，12-07 改）：`video-creation-automation` 的風格庫 `short-video-styles.md` 改成三套：風格 A 快剪・真人、風格 B 快剪・動畫、風格 C 快剪・真人（深藍圖卡，檔案 `style-c-navy-explainer.md`）；顯示名稱與人名只在私有 `knowledge/短影音品牌設定.md`。指名風格就整支照該風格，跟個人風格無關；沒指名照個人風格。長片上架包裡的精華短片照舊不套風格。
 - 開工部署檢查（11-30）：`startup-sync` 第 10–12 步改成讀專案 `AGENTS.md` 的部署宣告加標記檔，逐項唯讀檢查（對照表 `startup-sync/references/deployment-checks.md`：Pages、Firebase、Netlify、Cloudflare Pages／Workers／D1、Apps Script、Supabase、Railway）；`project-init-sync` 與 LazyPack 10 號同步改成每項服務都問、都記。19 個專案的 AGENTS.md 已補齊部署宣告並 commit（codex_installation `c08ef35`），實測線上狀態與宣告一致。
 - doc-to-md 1.9.0（11-30，1.9.0 新增選檔視窗 `scripts/doc_md_gui.command`／`.bat`，可拖拉檔案（安裝程式選配裝 `tkinterdnd2`）；上游安裝包 1.6.1／ocr-to-md 1.0.3／內附 OCR 核心 1.1.0 改寫整合；1.8.2 補自動分流與合併模式的向量圖表開關、英文圖表標題變小標；1.8.3 把舊整合留下的逐字段落全部改寫）：`.docx` 走 router（python-docx，依標題樣式切章節、表格與清單保留），資料夾批次輸出到 `<資料夾>_md/<相對路徑>/<檔名>_<副檔名>/`；繁體原文不再被 s2twp 改詞；OCR 補上混合頁只辨識影像區、原生字保留、亂碼文字層改送 OCR、零正文判失敗、模型雜湊檢查與 `--max-side`。53 項測試通過，本機已重跑安裝器；LazyPack 18 號已重建。`codex-skill-creator` 的 `check_source_overlap.py` 11-30 修正（原本漏讀 .py 來源，1.8.0 的「重疊 0」不成立），doc-to-md 整包 22 檔重量後已全部改到 0；`install.bat` 的改寫沒在 Windows 實跑。
 - audio-to-md 選檔視窗（11-30）：`scripts/audio_md_gui.command`／`.bat`，可拖拉檔案、可勾只用本機轉錄、顯示雲端同意狀態；Mac 引擎 venv（Homebrew 3.14）沒有 Tk，安裝程式另建 `~/.codex/audio-to-md/gui-venv` 給視窗用。真滑鼠從 Finder 拖拉尚未實測。兩個技能的 Windows 啟動檔都未實跑。
@@ -47,6 +48,7 @@
 
 ## Next action
 
+- **個人風格後續（12-07）**：技能優先序實測、錯題網站手機平板檢查、解說動畫重算圖、排程新產生的觀念頁與遊戲是否照風格：`100_Todo/backlog.md`〈個人風格後續（12-07）〉。
 - **12-07 mathruffian 後續**：都已完成，只剩 media-asset-kit 19 條自動換字給 Arry 有空再看（`media-asset-kit/references/pronunciation-rules.md`〈12-07 自動換字複查〉），以及 4 條只影響提醒準確度的低嚴重度觀察：`100_Todo/backlog.md`〈mathruffian 每週上游整合提案（12-07）〉。
 - **Type 04 風格庫後續**：修正後還沒再請全新 Agent 乾跑，第一次拿真影片套用時一併驗收；參考影片只放暫存區（重開機會清掉），量測結果在私有 `knowledge/upstream-sources.md` 12-06 段；風格 A 底框式的字型沒認出來，要下載候選字型才能比（選做）。
 - **12-04 Engineering Methods 上游**：三項提案都已處理（implement-spec 子代理改用 `$tdd`、`writing-for-agents` 改回模型可自行載入、GitLab 的 `glab` 指令已補但本機沒裝 glab 未實跑）；兩個核對單位 A／B 級待修 0。核對報告 `100_Todo/drafts/上游深度核對/20261204-engineering/`。
@@ -75,4 +77,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-12-07 20:45，Claude Code（Opus 5.5），device=Mac-mini；收工：mathruffian 上游整合與全部待辦完成，核對紀錄全部 0／0，commit `dbfd0b2`～`33a4f30` 已推送；LazyPack 0 to change、0 version pin，鏡像 `diff -qr` 一致。
+- 2026-12-07 20:49，Claude Code（Opus 5.5），device=Mac-mini；收工：個人風格定案並寫回七件作品、三個網站部署，15 個技能加個人風格優先序、手機短片分風格 A／B／C；commit 已推送；LazyPack 與鏡像見本次收工檢查。
