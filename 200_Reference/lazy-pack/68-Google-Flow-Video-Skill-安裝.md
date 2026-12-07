@@ -1,6 +1,6 @@
 # 68-Google Flow Video Skill 安裝
 
-> 2026-12-07 建立。同日晚上 0.2.0：作者帳號實拍兩鏡（素材模式講話鏡＋影格模式特寫，Omni 1.2 Flash、720p、4 秒，各 12 點），依實測改寫 `references/flow-ui.md`（設定面板位置、點數規則、確認框不一定出現、@ 標記只是文字、素材切換會被帶走、下載選單與檔名規則），組裝改成以講話鏡為響度基準。
+> 2026-12-07 建立。同日晚上 0.2.0：作者帳號實拍兩鏡（素材模式講話鏡＋影格模式特寫，Omni 1.2 Flash、720p、4 秒，各 12 點），依實測改寫 `references/flow-ui.md`（設定面板位置、點數規則、確認框不一定出現、@ 標記只是文字、素材切換會被帶走、下載選單與檔名規則），組裝改成以講話鏡為響度基準。2026-12-08 0.2.1：登入說明補上原理（登入資料加密存在專用設定檔，macOS 的金鑰在鑰匙圈「Chrome Safe Storage」）與做法（第一次登入時讓 Chrome 儲存密碼，過期時點一下帳號；Agent 不讀鑰匙圈、不代填密碼）。
 >
 > 把一套公開的「純雲端 Google Flow 製片」流程接進 Codex、Claude、AntiGravity：定妝照、首幀、影片與角色聲音都在 Google Flow（`flow.google.com`）生成，Agent 經官方 chrome-devtools MCP 操作一個 Flow 專用的 Chrome 視窗，一鏡一鏡送出與下載，最後在本機用 ffmpeg 組成 16:9 或 9:16 的成片。不需要顯卡、不下載模型。
 
@@ -860,8 +860,8 @@ name: google-flow-video
 description: "觸發：用 Google Flow 做片、flow.google.com、Omni Flash 或 Veo 生片、Flow 生圖配音後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Google Flow 生成定妝照、首幀、影片與角色聲音，再用 ffmpeg 組成 16:9 或 9:16 短片"
-  version: "0.2.0"
-  last-updated: "2026-12-07"
+  version: "0.2.1"
+  last-updated: "2026-12-08"
 ---
 
 # Google Flow 雲端拍片
@@ -905,7 +905,7 @@ python3 "$S/flow_setup.py" chrome --check         # 只看：埠有沒有回應�
 python3 "$S/flow_setup.py" chrome --stop          # 做完關掉專用視窗（只關這個設定檔的 Chrome）
 ```
 
-- MCP 是官方 `chrome-devtools-mcp`（安裝當下抓最新版），關掉使用統計與 CrUX 網址回傳。預設連線方式 `--connect port`：Flow 專用的 Chrome 設定檔放在 `GOOGLE_FLOW_VIDEO_HOME/chrome-profile`，用本機固定埠開遠端偵錯（預設 9334，避開其他自動化常用的 9333；`GOOGLE_FLOW_CHROME_PORT` 可改），MCP 帶 `--browserUrl http://127.0.0.1:9334`。Agent 只看得到這個視窗，看不到平常的分頁；每台電腦只要第一次由使用者在這個視窗自己登入 Google（只登入製片帳號，Agent 不輸入密碼）；設定檔會記住登入，之後關掉再開還是登入狀態，只有 Google 讓登入過期或要求重新驗證時，`chrome` 才會停在登入頁（結束碼 3）。不用時 `chrome --stop`。設定檔含登入狀態，腳本拒絕放在雲端同步或 git 資料夾。埠上若是別的設定檔的 Chrome，`check` 印 `owner=other`，先關掉它。
+- MCP 是官方 `chrome-devtools-mcp`（安裝當下抓最新版），關掉使用統計與 CrUX 網址回傳。預設連線方式 `--connect port`：Flow 專用的 Chrome 設定檔放在 `GOOGLE_FLOW_VIDEO_HOME/chrome-profile`，用本機固定埠開遠端偵錯（預設 9334，避開其他自動化常用的 9333；`GOOGLE_FLOW_CHROME_PORT` 可改），MCP 帶 `--browserUrl http://127.0.0.1:9334`。Agent 只看得到這個視窗，看不到平常的分頁；每台電腦只要第一次由使用者在這個視窗自己登入 Google（只登入製片帳號，Agent 不輸入密碼）；設定檔會記住登入（Chrome 把登入資料加密存在設定檔裡，macOS 上的加密金鑰放在鑰匙圈的「Chrome Safe Storage」），之後關掉再開還是登入狀態，只有 Google 讓登入過期或要求重新驗證時，`chrome` 才會停在登入頁（結束碼 3）。第一次登入時 Chrome 問要不要儲存密碼，請使用者按「儲存」，之後登入過期只要點一下記住的帳號，不用打字；Agent 不從鑰匙圈讀密碼、也不代填。不用時 `chrome --stop`。設定檔含登入狀態，腳本拒絕放在雲端同步或 git 資料夾。埠上若是別的設定檔的 Chrome，`check` 印 `owner=other`，先關掉它。
 - `--connect auto` 改連平常的 Chrome（`--autoConnect`，Chrome 144 以上，要在 `chrome://inspect/#remote-debugging` 勾允許）。macOS 的隱私保護不讓 Agent 讀 Chrome 資料夾裡的 `DevToolsActivePort`，這時 `check` 會印 `remote_debugging=blocked-by-os`，auto 連不上，用 port。
 - 上游參考副本放在 `GOOGLE_FLOW_VIDEO_HOME/upstream`（預設 `$AGENT_DATA_HOME/google-flow-video/upstream`，macOS／Linux 沒設時是 `~/.local/share/agent-tools/google-flow-video/upstream`）。裡面的編劇與上架包子技能、審查工具、CC0 音效與片尾範本，做片時直接讀或執行，不另外複製成全域 skill。它是每台機器可重生的資料，不放雲端硬碟。
 - 裝完重開 Agent 或開新對話，MCP 才會出現。`check` 最後一行是 `RESULT ready=yes|no …`。
@@ -1112,6 +1112,7 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/pitfalls.md" <<'AGENT_L
 | 有台詞的片硬把整片推到 −16 LUFS，環境音鏡把平均拉低，限制器把講話壓扁 | 有台詞時以講話鏡為準，整片只過限制器；報告看 `dialogue_lufs` | 本技能（實拍兩鏡：修正前全片 −17.4，修正後講話鏡 −16.0） |
 | 以為刪除 Flow 專案會先進垃圾桶，跟使用者說「可以救回」，結果是永久刪除 | 刪除確認框寫「將永久刪除」，帳號層級沒有垃圾桶；刪之前先下載要留的檔、講清楚救不回來、得到同意才按，讀到「永久」就停下再問 | 本技能（2026-12-07 清除實拍資料時犯錯） |
 | 以為每次開專用視窗都要重新登入 | 不用：每台電腦登入一次，設定檔會記住；`chrome --stop` 關掉再開仍是登入狀態，Claude 與 Codex 都讀到登入後的首頁 | 本技能（2026-12-07 作者電腦實測） |
+| 想讓 Agent 從鑰匙圈讀出密碼、自己填進 Google 登入頁 | 不做：代輸入密碼本來就不允許，Google 也會擋被程式控制的瀏覽器登入，密碼讀出來還會變成明文。改成第一次登入時讓 Chrome 儲存密碼（加密金鑰本來就在鑰匙圈），過期時使用者點一下帳號 | 本技能（2026-12-07 和作者討論後定案） |
 | 其他自動化工具的專用 Chrome 常用 9333，兩個一起開會搶埠、MCP 連錯視窗 | Flow 預設用 9334；`check` 與 `chrome` 會看埠上 Chrome 的 `--user-data-dir`，是別的設定檔就停下（`owner=other`） | 本技能 |
 | chrome://inspect 開的遠端偵錯每次新連線都要使用者按允許 | 用專用設定檔的 `--remote-debugging-port`，不會跳允許 | 作者電腦實測（Chrome 156） |
 | 遠端偵錯會讓 Agent 看到那個 Chrome 的所有分頁 | 用只登入製片帳號的專用設定檔，不和網銀、信箱混用 | 上游 |
