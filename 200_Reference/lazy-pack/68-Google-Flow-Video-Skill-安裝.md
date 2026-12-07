@@ -61,7 +61,7 @@
 - `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s "{{SYNC_ROOT}}/skills/google-flow-video/tests"` 全部 OK（離線，用 ffmpeg 合成的假片，不連網、不開瀏覽器）。
 - `python3 "{{SYNC_ROOT}}/skills/video-tool-evaluation/scripts/validate_tool_evaluation.py" --self-test` 通過。
 
-作者電腦 2026-12-07 實測：`install` 後三個 Agent 都是 `ready`；改用 9334 埠後，`claude -p` 與 `codex exec` 都經 chrome-devtools 讀到專用視窗裡的 Flow 分頁；AntiGravity 的 `agy mcp list` 看得到 `chrome-devtools` 為 enabled（無人值守模式不能回答 MCP 權限詢問，第一次在互動模式使用時允許）。用上游 4 鏡範例分鏡與合成假片跑完 `plan`、`collect`、`assemble_flow.py`，成片 1920×1080、全片 −16.0 LUFS。
+作者電腦 2026-12-07 實測：`install` 後三個 Agent 都是 `ready`；改用 9334 埠後，`claude -p` 與 `codex exec` 都經 chrome-devtools 讀到專用視窗裡的 Flow 分頁；AntiGravity 的 `agy mcp list` 看得到 `chrome-devtools` 為 enabled（無人值守模式不能回答 MCP 權限詢問，第一次在互動模式使用時允許）。用上游 4 鏡範例分鏡與合成假片跑完 `plan`、`collect`、`assemble_flow.py`，成片 1920×1080、全片 −16.0 LUFS。在專用視窗登入一次後，`chrome --stop` 關掉再 `chrome` 重開，Claude 與 Codex 經 chrome-devtools 看到的都是登入後的 Flow 首頁（「Google 帳戶」按鈕、專案清單、「新增專案」）。
 
 ## 使用方式
 
@@ -995,7 +995,7 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/flow-ui.md" <<'AGENT_LA
 | :-- | :-- |
 | 網址 | `https://flow.google.com/`；每個專案是 `https://flow.google.com/project/<uuid>` |
 | 帳號 | Google AI Pro（每月約 1,000 多點 Flow 點數）或 Ultra；免費帳號能用的模型與畫質較少 |
-| 連線 | 先 `flow_setup.py chrome` 開 Flow 專用視窗；瀏覽器工具 `list_pages` 找已開的 Flow 分頁，沒有就 `new_page` 開入口網址；`take_snapshot` 確認已登入並進到工作區（2026-12-07 實測未登入時首頁標題是「Google Flow：輕鬆製作影片、圖像和自訂工具的 AI 創意工作室」，按鈕有「使用 Google Flow 建立」） |
+| 連線 | 先 `flow_setup.py chrome` 開 Flow 專用視窗；瀏覽器工具 `list_pages` 找已開的 Flow 分頁，沒有就 `new_page` 開入口網址；`take_snapshot` 確認已登入並進到工作區（2026-12-07 實測：未登入時首頁按鈕有「使用 Google Flow 建立」；登入後首頁有「Google 帳戶」按鈕、專案清單與「新增專案」。`flow_setup.py chrome` 在首頁印 `login=unknown` 是正常的，網址看不出登入狀態，要看畫面） |
 | 選單 | 下拉選單是浮層，展開後會攔住選單外的點擊；要點別的按鈕先 `press_key Escape` 或點關閉 |
 
 ## 三種生成
@@ -1067,6 +1067,7 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/pitfalls.md" <<'AGENT_L
 | macOS 的隱私保護不讓 Agent（含 Agent 開的終端機）讀 `~/Library/Application Support/Google/Chrome/DevToolsActivePort`，`--autoConnect` 報「macOS denied permission to read DevToolsActivePort」 | 改用 Flow 專用設定檔＋固定本機埠（`flow_setup.py chrome`、`--connect port`），不必給 Agent 完整磁碟取用權限。平常的 Chrome 從 chrome://inspect 開的遠端偵錯（實測在 9222）不回應 `/json/version`，所以也不能改用 `--browserUrl` 連它 | 本技能（2026-12-07 Mac mini、Chrome 158 實測） |
 | 專用設定檔要用自己的 `--user-data-dir`：Chrome 不讓預設設定檔用 `--remote-debugging-port` | `flow_setup.py chrome` 把設定檔放在 `GOOGLE_FLOW_VIDEO_HOME/chrome-profile` | 本技能（Chrome 158 實測，專用設定檔的 `/json/version` 正常回應） |
 | Codex 有自己的瀏覽器工具，叫它「列出分頁」時可能沒用 chrome-devtools | 指名 MCP 伺服器 `chrome_devtools` | 本技能（2026-12-07 `codex exec` 實測，第一次回報的是另一個瀏覽器） |
+| 以為每次開專用視窗都要重新登入 | 不用：每台電腦登入一次，設定檔會記住；`chrome --stop` 關掉再開仍是登入狀態，Claude 與 Codex 都讀到登入後的首頁 | 本技能（2026-12-07 作者電腦實測） |
 | 其他自動化工具的專用 Chrome 常用 9333，兩個一起開會搶埠、MCP 連錯視窗 | Flow 預設用 9334；`check` 與 `chrome` 會看埠上 Chrome 的 `--user-data-dir`，是別的設定檔就停下（`owner=other`） | 本技能 |
 | chrome://inspect 開的遠端偵錯每次新連線都要使用者按允許 | 用專用設定檔的 `--remote-debugging-port`，不會跳允許 | 作者電腦實測（Chrome 156） |
 | 遠端偵錯會讓 Agent 看到那個 Chrome 的所有分頁 | 用只登入製片帳號的專用設定檔，不和網銀、信箱混用 | 上游 |

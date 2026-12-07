@@ -49,7 +49,7 @@
 
 ## Next action
 
-- **Google Flow 實拍驗收（12-07）**：Arry 先跑 `flow_setup.py chrome`，在 Flow 專用視窗自己登入 Google（每台電腦一次，之後設定檔會記住，和 readmoo 的專用 Chrome 一樣）；之後用一支 2–3 鏡短片實測生成、點數、下載畫質、@語音與參考圖的掛法、直式 1080p 實際尺寸，有新踩坑回寫 `google-flow-video/references/pitfalls.md`。AntiGravity 第一次在互動模式用 chrome-devtools 時按允許。
+- **Google Flow 實拍驗收（12-07）**：Mac mini 已登入（12-07 22:40；關掉重開仍是登入狀態，Claude 與 Codex 都讀到）；MacBook Air 第一次用時再登入一次。接下來用一支 2–3 鏡短片實測生成、點數、下載畫質、@語音與參考圖的掛法、直式 1080p 實際尺寸，有新踩坑回寫 `google-flow-video/references/pitfalls.md`。AntiGravity 第一次在互動模式用 chrome-devtools 時按允許。
 - **個人風格後續（12-07）**：技能優先序實測、錯題網站手機平板檢查、解說動畫重算圖、排程新產生的觀念頁與遊戲是否照風格：`100_Todo/backlog.md`〈個人風格後續（12-07）〉。
 - **12-07 mathruffian 後續**：都已完成，只剩 media-asset-kit 19 條自動換字給 Arry 有空再看（`media-asset-kit/references/pronunciation-rules.md`〈12-07 自動換字複查〉），以及 4 條只影響提醒準確度的低嚴重度觀察：`100_Todo/backlog.md`〈mathruffian 每週上游整合提案（12-07）〉。
 - **Type 04 風格庫後續**：修正後還沒再請全新 Agent 乾跑，第一次拿真影片套用時一併驗收；參考影片只放暫存區（重開機會清掉），量測結果在私有 `knowledge/upstream-sources.md` 12-06 段；風格 A 底框式的字型沒認出來，要下載候選字型才能比（選做）。
