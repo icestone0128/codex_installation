@@ -181,8 +181,8 @@ name: math-concept-page
 description: "觸發：觀念教學頁（各科，數學可拖滑桿）、把單元做成互動網頁、不會的題目請你教、幾何或統計配圖、先備知識鏈。"
 metadata:
   short-description: "各科觀念做成一頁一重點的離線教學網頁、題型卡直接產生觀念頁、一題教學；數學另有可拖滑桿的繪圖、幾何與統計配圖"
-  version: "0.4.1"
-  last-updated: "2026-12-05"
+  version: "0.4.2"
+  last-updated: "2026-12-07"
 ---
 
 # 觀念教學頁（math-concept-page）
@@ -214,8 +214,8 @@ metadata:
 
 | 工具 | 用途 |
 | :-- | :-- |
-| `scripts/content_repo.py` | 查使用者的教材 repo：既有複習簡報、題庫、觀念與常見錯誤、108 課綱代碼，`prereq` 回推先備知識鏈（標出哪些是推測）；`--extra` 併上國小代碼表（`references/content-sources.md`） |
-| `scripts/classroom_kit.py` | 選用的第二來源：`math-classroom-kit` 的逐節上課教材（八上 1-1、2-2、2-3、3-1、3-2，九上 1-4、2-1、2-2）：投影片文字、選項與正解、各小題、教學備註、選擇題、作業（含附圖與課綱敘述）、評分規準（投影片與規準檔）、暖身、魔王戰題庫、步驟格鬥；課本原題只列標題（`references/content-sources.md`〈第二來源〉） |
+| `scripts/content_repo.py` | 查使用者的教材 repo：既有複習簡報、題庫、觀念與常見錯誤、108 課綱代碼，`prereq` 回推先備知識鏈（標出哪些是推測）；題目分會考／模擬卷／自編三類（`--official` 只要會考原題），`--code` 依段比對，`--with-text` 附官方題幹文字，`rubrics` 查會考非選規準，`selfcheck` 檢查題庫格式；`--extra` 併上國小代碼表（`references/content-sources.md`） |
+| `scripts/classroom_kit.py` | 選用的第二來源：`math-classroom-kit` 的逐節上課教材（八上第 1～5 章、九上第 1～3 章共 20 個單元，`lessons` 列出全部課號）：投影片文字、選項與正解、各小題、教學備註、選擇題、作業（含附圖與課綱敘述）、評分規準（投影片與規準檔）、暖身、魔王戰題庫、步驟格鬥；課本原題只列標題（`references/content-sources.md`〈第二來源〉） |
 | `scripts/card_deck.py` | 各科：讀題庫的題型卡（`題型卡/cards.json`），每張卡產生 3～4 頁（問什麼、解題路線、最常錯、試一題）＋每章總結；`--chapters-json` 指定章與卡、`--stats` 附新制題數與通過率；只用卡片自己寫的文字與統計數字，不放官方試題原文（`references/other-subjects.md`〈從題型卡產生觀念頁〉） |
 | `scripts/new_deck.py` | 產生教學頁骨架；`--ch-start 4` 指定章號、`--start-label 開始學習` 改封面按鈕、`--theme chalk` 黑板主題、`--mathjax-local` 讓數學式離線也能排版；目的地已有章節檔時拒絕覆寫 |
 | `scripts/bump_version.py` | 把 `index.html` 裡所有 `?v=` 一起換成新的版本字串（macOS 的 sed 不吃 GNU 寫法，不用 sed），並在 `.deck-stamp.json` 記下每個章節檔、共用檔的 SHA-256（`new_deck.py` 建立時也寫）；`verify_deck.js` 比雜湊判斷換版後有沒有再改，touch 檔案騙不過；`--dry-run` 只印不寫 |
@@ -5311,7 +5311,10 @@ python3 scripts/content_repo.py prereq --code A-8-7             # 先備知識�
 python3 scripts/content_repo.py --extra 國小代碼表.json curriculum --code N-5   # 併上使用者的國小代碼表（elementary.md）
 python3 scripts/content_repo.py slides --book B4 --section 4-1   # 既有複習簡報的投影片（檔案#索引、是否互動）；--keyword 只比節名與頁標題
 python3 scripts/content_repo.py slide '複習網站/ch4.js#3'        # 印出那一頁的文字：標題、要點、公式、範例、visual 原始碼
-python3 scripts/content_repo.py questions --code S-8-6 --difficulty 中 --limit 5
+python3 scripts/content_repo.py questions --code S-8-6 --difficulty 中 --limit 5   # --code 寫完整代碼是精確比對（S-8-1 不撈 S-8-10），寫 S-8、s-IV 這種前綴是整段比對
+python3 scripts/content_repo.py questions --official --with-text --keyword 乘方   # 只要會考原題，附 PDF 抽出的題幹文字
+python3 scripts/content_repo.py rubrics --qid 104-N1                # 非選評分規準：四級指引（依題號標來源：會考官方、出版社模擬卷、自編暫定）、作者拆解的判準、其他解法、常見錯誤；結束碼 1 格式有問題、2 參數錯、3 找不到、4 規準檔不存在
+python3 scripts/content_repo.py selfcheck                           # 題庫格式自檢：每題分得進三類、代碼都在課綱表、規準四級齊全
 python3 scripts/content_repo.py questions --book B1 --chapter 一元一次 --json   # 一個 JSON 陣列：含 solution、steps、trap、img_path
 python3 scripts/content_repo.py concepts --keyword 畢氏 --json   # 觀念說明、常見錯誤、相關題號
 python3 scripts/content_repo.py notes --keyword 二次函數          # 觀念補強的審題筆記（Markdown 路徑）
@@ -5344,6 +5347,8 @@ python3 scripts/content_repo.py notes --keyword 二次函數          # 觀念�
 | :-- | :-- | :-- |
 | `複習網站*/chN.js` | 六冊全冊複習簡報，格式和本 skill 的章節檔**完全相同** | 做某個單元時先找既有頁面當起點，挑頁、改寫、補互動 |
 | `會考題庫/data/questions_*.json` | 每題有 `id`、`type`（choice／essay）、`codes`（學習內容）、`perf`（學習表現）、`book`、`chapter`、`topic`、`difficulty`、`answer`、`solution`、`steps`、`trap`、`img` | 一題教學的類題、例題、小考選題、誤解設計 |
+| `會考題庫/data/text_<年>.json` | 104～115 年官方題的題幹文字（PDF 抽出，`112_Q07`、`112_NQ1`）：上標、分數、根號常掉，只能搜尋與打草稿，數字符號對照題目圖；103 年只有掃描圖 | `questions --with-text` |
+| `會考題庫/data/essay_rubrics.json` | 會考非選規準：`guide` 四級官方原文、`checkpoints` 作者拆解的二元判準（不是官方原件）、`common_errors`、`alt_paths`；`official_guide_available: false` 是官方還沒公布；`rubrics` 依題號標來源（會考官方、出版社模擬卷指引、自編暫定） | `rubrics --qid`，批改見 `homework-grader/references/rubric-grading.md` |
 | `會考題庫/data/concepts.json` | 觀念單元：`brief`（一句話）、`explain`（HTML 說明，含常見錯誤）、`questions`、`figure` | 「最常錯的幾件事」頁、遊戲的誤解代碼 |
 | `會考題庫/data/curriculum_108.json` | 學習內容與學習表現代碼、冊別章節對照 | 範圍紅線、雙向細目表的列 |
 | `會考題庫/data/templates_choice.json` | 命題模板：題幹骨架、干擾選項規則 | 出題（`math-practice-kit`） |
@@ -5365,20 +5370,21 @@ python3 scripts/content_repo.py notes --keyword 二次函數          # 觀念�
 - **不讀**：`卷子存檔/`、`backup/`、`apps_script/`、`config*.json`、任何成績、作答、照片或學生資料；也不執行那個 repo 的腳本（有些需要 API key 或會連到收卷服務）。
 - 讀簡報內容一律用 `slides`／`slide` 子指令：它們在沒有檔案與網路存取的 Node 沙盒裡只取出投影片資料。不要用 `require()`、`node 檔名` 或瀏覽器直接執行教材 repo 的檔案。
 - 不把題目、詳解或簡報內容複製進 skill、LazyPack 或任何公開位置；產出的教學頁引用題目時寫題號。
-- 題庫裡有官方會考試題（沒有 `source` 欄位的）與模擬卷、自編題（有 `source`）；要分開時加 `--official`。
-- 題庫只有題目圖檔（`img_path`），沒有題目文字。給學生自己用的本機教學頁可以把那張圖複製進教學頁資料夾（例如 `qbank/113-12.png`）並標題號與年度；要轉成文字時逐字照抄、不改寫，同樣標題號。要上網公開前先問使用者：會考試題有著作權，公開使用的範圍要確認。
+- 題庫的題目分三類（`--json` 的 `kind`，文字輸出標在每題前面）：會考原題（`official`，年份是數字）、出版社模擬卷（`mock`，有 `source`，著作權屬出版社）、自編生成題（`generated`，有 `gen`，年份欄是 M0806、SIM115 這類批次代碼，不是會考原題）。只要會考原題加 `--official`。
+- 103～110 年是舊課綱試題，`codes`／`perf` 是題庫作者對到最接近的 108 代碼；拿來畫範圍、算每年必考或對雙向細目表時，標明是近似對應。
+- 題目以圖檔為準（`img_path`）；104～115 年官方題另有 PDF 抽出的文字（`--with-text`），符號常掉，要對圖，模擬卷與自編題只有圖。給學生自己用的本機教學頁可以把那張圖複製進教學頁資料夾（例如 `qbank/113-12.png`）並標題號與年度；要轉成文字時逐字照抄、不改寫，同樣標題號。要上網公開前先問使用者：會考試題有著作權，公開使用的範圍要確認。
 
 ## 第二來源（選用）：math-classroom-kit
 
-`mathruffian-dot/math-classroom-kit` 是公開 repo，裡面有八年級、九年級幾個小節的逐節上課教材。格式是 lesson JSON，和上面的教材 repo 不同，所以用另一支 `scripts/classroom_kit.py` 查。
+`mathruffian-dot/math-classroom-kit` 是公開 repo，裡面有八上、九上的逐節上課教材。格式是 lesson JSON，和上面的教材 repo 不同，所以用另一支 `scripts/classroom_kit.py` 查。
 
-- **涵蓋範圍**：八上 1-1 和的平方、2-2 根式運算、2-3 畢氏定理、3-1 因式分解、3-2 十字交乘；九上 1-4 相似三角形的應用、2-1 點線圓、2-2 圓心角與圓周角，共 26 個小節（小節代號像 `g8-3-1a`；和的平方的課號是 `g8-sum-square`，`--section 1-1` 一樣查得到）。其他單元沒有，照常用上面的教材 repo。小節編號跨年級重複（八上 2-2 是根式、九上 2-2 是圓），`--section 2-2` 會兩冊混在一起並在最後提醒；要分開就加 `--grade 8` 或直接寫 `--section 8-2-2`。
+- **涵蓋範圍**（2026-12-03 副本）：八上 1-1～1-3 乘法公式與多項式、2-1～2-3 平方根、根式與畢氏定理、3-1～3-2 因式分解、4-1～4-3 一元二次方程式、第 5 章統計資料處理；九上 1-1～1-4 比例與相似、2-1～2-2 圓、3-1～3-2 證明與三角形的心，共 20 個單元、84 堂（課號像 `g8-3-1a`；第 5 章沒有小節，課號是 `g8-5a`～`g8-5d`，用 `--section 5` 或 `--section 8-5` 查；舊的和的平方 `g8-sum-square` 也還在，算在 `--section 1-1`）。副本會隨上游增加，以 `lessons` 列出的為準；沒有的單元照常用上面的教材 repo。小節編號跨年級重複（八上 2-2 是根式、九上 2-2 是圓），`--section 2-2` 會兩冊混在一起並在最後提醒；要分開就加 `--grade 8` 或直接寫 `--section 8-2-2`。
 - **內容**：
   - 投影片：照十階段標了 `phase`，含要點、圖解步驟、操作活動（選項與正解、隨堂各小題的題目與答案、答案形式、操作檢核）、解說與教學備註。
   - 課後檢核選擇題：每個題位 3 個換數字變體，附詳解；約一半附自繪 SVG 圖。**每題的第一個選項就是正解**（上游派題時才洗牌），拿去出卷或做小遊戲前要先洗牌。
   - 紙本作業：每題標學習內容與學習表現代碼（附敘述）、對應第幾個學習目標，附答案、解題過程、作答空間；題幹寫「如圖」的都附自繪 SVG 圖，`--json` 會一起輸出。文字輸出會提醒「題幹提到圖卻沒有附圖」的題。
   - 評分規準：先收投影片活動上的規準（出場券短答、沒有規準檔的小節只有這一份），再用 `content/written/` 的手寫題與拍照題規準檔覆蓋同一題；拍照題會印出規準管第幾小題。會考 0～3 分，附參考答案與常見錯誤。
-  - 暖身（哪一個不一樣、估一估）、魔王戰題庫（攻擊、防禦、大招、分析題；分析題有提示與理由）、步驟格鬥（起始式與每一步的規則和算式）；湊數挑戰只有完整 clone 才有，共用副本沒複製。
+  - 暖身（哪一個不一樣、估一估；上游 2026-12-02 起不再放進課堂，檔案還在，只當題目參考）、魔王戰題庫（每個單元一份，掛在單元最後一堂，用 `--section` 查最方便）（攻擊、防禦、大招、分析題；分析題有提示與理由）、步驟格鬥（起始式與每一步的規則和算式）；湊數挑戰只有完整 clone 才有，共用副本沒複製。
 - **位置**：找的順序和上面相同：`--repo` → `MATH_KIT_REPO` → 雲端共用副本（登錄表裡 `local_copy` 結尾是 `math-classroom-kit` 的 `project_copy`）→ 本機副本 `$AGENT_DATA_HOME/content-repos/math-classroom-kit`。有雲端共用副本的電腦不必 clone。沒有的話先跑 `python3 scripts/classroom_kit.py sync`，它會淺層 clone 到本機；之後也用 `sync` 做 fast-forward 更新。`path` 會印出用的是哪一份。
 
 ```bash
@@ -5389,7 +5395,8 @@ python3 scripts/classroom_kit.py homework --code A-8-4 --json      # 依課綱�
 python3 scripts/classroom_kit.py rubrics g9-1-4a                   # 0～3 分規準：投影片活動＋規準檔（--json 看完整欄位）
 python3 scripts/classroom_kit.py homework --lesson g9-2-1a --json  # 作業題含附圖 figure、作答空間 space、課綱敘述
 python3 scripts/classroom_kit.py homework --lesson g9-2-1a --limit 3 --json --require-figures   # 檢查用：列出的題目裡有題幹說「如圖」卻沒附圖的，stderr 印 MISSING_FIGURES 筆數、結束碼 1；都有圖是 0；本機副本不在是 2（KIT_REPO missing）；條件寫錯撈到 0 題是 3（NO_ROWS），不會當成通過
-python3 scripts/classroom_kit.py warmups --section 8-2-2           # 暖身投影片
+python3 scripts/classroom_kit.py warmups --section 8-2-2           # 暖身投影片（上游已不放進課堂，只當題目參考）
+python3 scripts/classroom_kit.py quiz --section 8-5 --limit 3      # 沒有小節的章（八上第 5 章統計）
 python3 scripts/classroom_kit.py raids --lesson g8-2-2d --pool analysis   # 魔王戰分析題（提示、理由、詳解）
 python3 scripts/classroom_kit.py duels --lesson g8-2-2a --limit 3  # 步驟格鬥：每一步的規則與算式
 ```
@@ -8321,9 +8328,11 @@ Subcommands
   make [--lesson ID] [--section S] [--json]
 
 --code matches one full code, case-insensitive (s-IV-1 does not match s-IV-10). --limit must be 1 or more.
---section takes 3-1 or a grade-prefixed 8-3-1. Section numbers repeat across grades (8-2-2 is
+--section takes 3-1 or a grade-prefixed 8-3-1. A chapter without sections (grade 8 chapter 5,
+lessons g8-5a..d) is section 5, or 8-5 with the grade. Section numbers repeat across grades (8-2-2 is
 radicals, 9-2-2 is circles); when one --section matches two grades without --grade, a note on
 stderr says so.
+The kit stopped putting warm-up slides into its lessons on 2026-12-02; `warmups` still lists the files.
 
 Repo location, first match wins: --repo, $MATH_KIT_REPO, the shared copy named in the
 private upstream registry ({{SYNC_ROOT}}/knowledge/upstream-watch.json, the content block
@@ -8408,10 +8417,10 @@ def load(p: Path):
 
 
 def section_of(lesson_id: str, fallback: str = "") -> str:
-    """g8-3-1a -> 3-1. An id without a section number (g8-sum-square) falls back to the file
-    name, so g8-1-1-sum-square.json -> 1-1."""
+    """g8-3-1a -> 3-1. A chapter without sections (g8-5a, 2026-11-27) -> 5. An id without a section
+    number (g8-sum-square) falls back to the file name, so g8-1-1-sum-square.json -> 1-1."""
     for name in (lesson_id, fallback):
-        m = re.match(r"g\d+-(\d+-\d+)", name or "")
+        m = re.match(r"g\d+-(\d+-\d+)", name or "") or re.match(r"g\d+-(\d+)[a-z]?$", name or "")
         if m:
             return m.group(1)
     return ""
@@ -8440,9 +8449,10 @@ def keep_lesson(lesson_id: str, a, stem: str = "") -> bool:
 
 
 def split_section(a):
-    """Accept --section 8-2-2 as --grade 8 --section 2-2."""
+    """Accept --section 8-2-2 as --grade 8 --section 2-2, and 8-5 (a chapter without sections) as
+    --grade 8 --section 5. A first number of 7-9 is a grade: junior-high books have no chapter 7-9."""
     sec = getattr(a, "section", None)
-    m = re.match(r"^(\d+)-(\d+-\d+)$", sec or "")
+    m = re.match(r"^(\d+)-(\d+-\d+)$", sec or "") or re.match(r"^([789])-(\d+)$", sec or "")
     if not m:
         return
     if getattr(a, "grade", None) and str(a.grade) != m.group(1):
@@ -8515,6 +8525,7 @@ def cmd_sync(a):
 def cmd_lessons(a):
     repo = need_repo(resolve_repo(a.repo))
     kw = a.keyword or ""
+    shown = 0
     for f in files(repo, "lessons"):
         d = load(f)
         lid = d.get("id", f.stem)
@@ -8531,6 +8542,10 @@ def cmd_lessons(a):
         extras += [n for n in ("warmups", "raids", "duels", "make")
                    if (repo / "content" / n / f"{lid}.json").exists() or (repo / "content" / n / f"{f.stem}.json").exists()]
         print(f"{lid}  {d.get('title', '')}  slides={len(slides)} (課本原題 {hidden})  有：{'、'.join(extras) or '-'}")
+        shown += 1
+    if not shown:
+        # 條件寫錯（例如沒有這個小節）時不要安靜地什麼都不印，免得以為副本沒有這個單元
+        print("lessons: 0 個課符合條件（`lessons` 不加條件看全部課號；沒有小節的章寫成 --section 5 或 8-5）", file=sys.stderr)
     return 0
 
 
@@ -8818,13 +8833,19 @@ def print_slide_rows(rows, kind):
     print(f"{kind}: {len(rows)} slide(s)")
 
 
+WARMUP_NOTE = ("注意：上游 2026-12-02 起不再把暖身頁（哪一個不一樣、估一估）放進課堂，老師覺得開頭多一頁提問會打斷節奏；"
+               "這些檔案只當題目參考，不代表上游現在的排頁。")
+
+
 def cmd_warmups(a):
     repo = need_repo(resolve_repo(a.repo))
     rows = slide_rows(repo, "warmups", a)
     if a.json:
         print(json.dumps(rows, ensure_ascii=False, indent=1))
+        print(WARMUP_NOTE, file=sys.stderr)   # stdout 保持合法 JSON
     else:
         print_slide_rows(rows, "warmups")
+        print(WARMUP_NOTE)
     return 0
 
 
@@ -8975,6 +8996,8 @@ The repo follows the layout of a 國中數學 review/quiz project:
   會考題庫/data/questions_*.json   question bank (codes, book, chapter, solution, steps, trap)
   會考題庫/data/concepts.json      concept units (brief, explain, questions)
   會考題庫/data/curriculum_108.json 108 curriculum codes and book/chapter map
+  會考題庫/data/text_<year>.json     PDF-extracted stem text of official items (104 on; symbols often lost)
+  會考題庫/data/essay_rubrics.json   會考 essay rubrics
   會考題庫/觀念補強/審題_*.md       misconception notes per unit
 
 Subcommands
@@ -8988,8 +9011,18 @@ Subcommands
                             in the same shape as curriculum_108.json's 學習內容
   slides --book B4 [--ch N] [--keyword K]       list review-deck slides (needs node)
   slide <file#index>        print one slide as text (title, points, formula, example, visual source)
-  questions [filters] [--json]                  search the question bank (--json prints one JSON array)
+  questions [filters] [--official] [--with-text] [--json]   search the question bank (--json prints one JSON
+                            array with `kind`: official 會考 / mock 模擬卷 (has source) / generated 自編 (has gen))
   concepts [--code X] [--keyword K] [--json]    search concept units
+  --code is matched by whole segments, case-insensitive: S-8-1 does not match S-8-10; a prefix such as
+                            S-8 or s-IV matches every code that starts with "S-8-"
+  rubrics --qid 104-N1 | --year 115 | --general [--json]   essay rubrics (four-level guide labelled by source:
+                            會考 official / publisher mock paper / self-made; author-split checkpoints, other
+                            solutions, common errors); exit 1 malformed, 2 bad arguments, 3 not found,
+                            4 rubric file missing; stderr `RUBRIC pending-official` (會考 guide not out yet) or
+                            `RUBRIC no-official` (self-made item, provisional rubric)
+  selfcheck                 every question sorts into official/mock/generated, every code is in
+                            curriculum_108.json, every rubric has four levels (exit 1 on any problem)
   notes [--keyword K]                           list misconception note files
 
 Repo location, first match wins: --repo, $MATH_CONTENT_REPO, the shared copy named in
@@ -9405,38 +9438,93 @@ def iter_questions(repo: Path):
             yield q
 
 
+def question_kind(q: dict) -> str:
+    """official（會考原題：年份全是數字、沒有 source 也沒有 gen）、mock（出版社模擬卷：有 source）、
+    generated（自編生成題：有 gen，年份欄是 M0806、SIM115 這類批次代碼）；都對不上回 unknown。"""
+    if q.get("gen"):
+        return "generated"
+    if q.get("source"):
+        return "mock"
+    if str(q.get("year", "")).isdigit():
+        return "official"
+    return "unknown"
+
+
+KIND_LABEL = {"official": "會考", "mock": "模擬卷", "generated": "自編", "unknown": "來源不明"}
+
+
+def code_matches(want: str, codes) -> bool:
+    """依段比對課綱代碼（不分大小寫）：完全相同算；給的是前綴（S-8、s-IV）時，代碼要以「前綴-」開頭。
+    所以 S-8-1 不會撈到 S-8-10，S-8 仍撈得到整個八年級幾何。"""
+    w = (want or "").strip().lower().rstrip("-")
+    if not w:
+        return True
+    return any(c.lower() == w or c.lower().startswith(w + "-") for c in codes)
+
+
+TEXT_WARNING = ("注意：題幹文字是 PDF 抽出的，上標、分數、根號常常掉（例如 (−3)³ 變成 (−3)3），"
+                "只能拿來搜尋與打草稿，數字和符號一律對照題目圖。")
+
+
+def question_text(repo: Path, q: dict, cache: dict):
+    """官方題的題幹文字：112-07 對 text_112.json 的 112_Q07，112-N1 對 112_NQ1；沒有就 None。"""
+    if question_kind(q) != "official":
+        return None
+    year = str(q.get("year"))
+    if year not in cache:
+        p = repo / "會考題庫/data" / f"text_{year}.json"
+        try:
+            cache[year] = load_json(p) if p.is_file() else {}
+        except (OSError, ValueError):
+            cache[year] = {}
+    num = str(q.get("id", "")).split("-", 1)[-1]
+    key = f"{year}_NQ{num[1:]}" if num.upper().startswith("N") else f"{year}_Q{num.zfill(2)}"
+    return cache[year].get(key)
+
+
 def cmd_questions(a):
     repo = need_repo(resolve_repo(a.repo))
-    hits = []
+    hits, cache = [], {}
     for q in iter_questions(repo):
-        if a.code and not any(a.code.lower() in c.lower() for c in q.get("codes", []) + q.get("perf", [])):
+        if a.code and not code_matches(a.code, q.get("codes", []) + q.get("perf", [])):
             continue
         if a.book and q.get("book") != a.book.upper():
             continue
         if a.chapter and a.chapter not in q.get("chapter", ""):
             continue
-        if a.keyword and a.keyword not in (q.get("topic", "") + q.get("solution", "")):
+        text = question_text(repo, q, cache) if a.with_text else None
+        if a.keyword and a.keyword not in (q.get("topic", "") + q.get("solution", "") + (text or "")):
             continue
         if a.difficulty and q.get("difficulty") != a.difficulty:
             continue
         if a.type and q.get("type") != a.type:
             continue
-        if a.official and q.get("source"):
-            continue  # entries with a `source` field are mock or self-made papers
-        hits.append(q)
+        kind = question_kind(q)
+        if a.official and kind != "official":
+            continue  # 模擬卷（source）、自編生成題（gen）、年份不是數字的都不算會考原題
+        hits.append((q, kind, text))
     hits = hits[: a.limit]
     if a.json:  # 一個 JSON 陣列，json.load 一次讀完
         out = []
-        for q in hits:
+        for q, kind, text in hits:
             q = dict(q)
+            q["kind"] = kind
             q["img_path"] = str(repo / "會考題庫" / q["img"]) if q.get("img") else None
+            if a.with_text:
+                q["text"] = text
             out.append(q)
         print(json.dumps(out, ensure_ascii=False, indent=1))
+        if a.with_text:
+            print(TEXT_WARNING, file=sys.stderr)
         return 0
-    for q in hits:
-        print(f"{q['id']} [{q.get('type')}/{q.get('difficulty')}] {q.get('book')} {q.get('chapter')}｜{q.get('topic')}  "
-              f"codes={','.join(q.get('codes', []))} ans={q.get('answer')}")
+    for q, kind, text in hits:
+        print(f"[{KIND_LABEL[kind]}] {q['id']} [{q.get('type')}/{q.get('difficulty')}] {q.get('book')} {q.get('chapter')}｜"
+              f"{q.get('topic')}  codes={','.join(q.get('codes', []))} ans={q.get('answer')}")
+        if a.with_text:
+            print("   " + (" ".join(text.split()) if text else "（沒有文字，只有題目圖）"))
     print(f"-- {len(hits)} shown (limit {a.limit})")
+    if a.with_text:
+        print(TEXT_WARNING)
     return 0
 
 
@@ -9444,7 +9532,7 @@ def cmd_concepts(a):
     repo = need_repo(resolve_repo(a.repo))
     found = []
     for c in load_json(repo / "會考題庫/data/concepts.json"):
-        if a.code and not any(a.code.lower() in x.lower() for x in c.get("codes", []) + c.get("perf", [])):
+        if a.code and not code_matches(a.code, c.get("codes", []) + c.get("perf", [])):
             continue
         if a.keyword and a.keyword not in c.get("name", "") + c.get("brief", ""):
             continue
@@ -9456,6 +9544,145 @@ def cmd_concepts(a):
     if a.json:
         print(json.dumps(found, ensure_ascii=False, indent=1))
     return 0
+
+
+# ---------- 會考非選評分規準（essay_rubrics.json，只讀） ----------
+LEVELS = ("l3", "l2", "l1", "l0")
+
+
+RUBRICS_MISSING = 4   # 規準檔不在（和格式壞的 1、查無題號的 3、參數錯的 2 分開）
+
+
+def load_rubrics(repo: Path) -> dict:
+    p = repo / "會考題庫/data/essay_rubrics.json"
+    if not p.is_file():
+        print(f"RUBRICS missing: {p}", file=sys.stderr)
+        sys.exit(RUBRICS_MISSING)
+    return load_json(p)
+
+
+def rubric_kind(repo: Path, qid: str) -> str:
+    """規準屬於哪一類題目，和 question_kind 同一套：先找題庫裡同一個年份欄的題目，找不到再看題號前綴
+    （數字＝會考、HL＝翰林模擬卷、其他批次代碼＝自編）。"""
+    year = str(qid).split("-", 1)[0]
+    for q in iter_questions(repo):
+        if str(q.get("year")) == year:
+            return question_kind(q)
+    if year.isdigit():
+        return "official"
+    return "mock" if year.upper().startswith("HL") else "generated"
+
+
+GUIDE_HEADING = {
+    "official": "四級指引（會考官方原文）：",
+    "mock": "四級指引（出版社模擬卷解答篇的評分指引，不是會考官方）：",
+    "generated": "四級指引（自編題沒有官方指引，這是題庫作者寫的暫定規準）：",
+    "unknown": "四級指引（來源不明，當成暫定規準）：",
+}
+
+
+def rubric_problems(r: dict) -> list:
+    """格式問題：官方指引已公布卻缺某一級、判準缺 id 或 primary_level。"""
+    probs = []
+    guide = r.get("guide") or {}
+    miss = [lv for lv in LEVELS if not str(guide.get(lv, "")).strip()]
+    if miss and r.get("official_guide_available", True):
+        probs.append("guide 缺 " + "、".join(miss))
+    for i, c in enumerate(r.get("checkpoints") or [], 1):
+        if not c.get("id") or c.get("primary_level") is None:
+            probs.append(f"checkpoints 第 {i} 條缺 id 或 primary_level")
+    return probs
+
+
+def print_rubric(r: dict, kind: str = "official"):
+    print(f"## {r.get('qid')}  {r.get('title', '')}（{KIND_LABEL.get(kind, kind)}）")
+    if r.get("answer_points"):
+        print("參考答案要點：" + str(r["answer_points"]).strip())
+    guide = r.get("guide") or {}
+    if kind == "official" and not r.get("official_guide_available", True):
+        print("四級指引（會考官方指引還沒公布，下面不是官方原文）：")
+    else:
+        print(GUIDE_HEADING.get(kind, GUIDE_HEADING["unknown"]))
+    for lv in LEVELS:
+        if guide.get(lv):
+            print(f"  {lv[1]} 級分：{guide[lv]}")
+    if r.get("checkpoints"):
+        print("逐條判準（規準資料庫作者依指引拆解，不是原件；只用來找證據，級分以四級指引為準）：")
+        for c in r["checkpoints"]:
+            print(f"  - {c.get('id')}（對應 {c.get('primary_level')} 級分）{c.get('text', '')}")
+    for alt in r.get("alt_paths") or []:
+        print(f"其他解法：{alt}")
+    for e in r.get("common_errors") or []:
+        if isinstance(e, dict):
+            print(f"常見錯誤（常見於 {e.get('level', '?')} 級分）：{e.get('text', '')}")
+        else:
+            print(f"常見錯誤：{e}")
+
+
+def cmd_rubrics(a):
+    repo = need_repo(resolve_repo(a.repo))
+    data = load_rubrics(repo)
+    if a.general:
+        g = (data.get("meta") or {}).get("general_rubric") or {}
+        if a.json:
+            print(json.dumps(g, ensure_ascii=False, indent=1))
+        else:
+            for lv in ("3", "2", "1", "0"):
+                print(f"{lv} 級分：{g.get(lv, '')}")
+        return 0
+    qs = data.get("questions") or {}
+    if a.qid and a.year:
+        print(f"注意：--qid 和 --year 同時給了，只用 --qid {a.qid}", file=sys.stderr)
+    if a.qid:
+        picked = [qs[k] for k in qs if k.lower() == a.qid.lower()]
+    elif a.year:
+        picked = [v for v in qs.values() if str(v.get("year")) == str(a.year)]
+    else:
+        print("rubrics 要給 --qid、--year 或 --general 其中一個", file=sys.stderr)
+        return 2
+    if not picked:
+        print(f"RUBRIC not found: {a.qid or a.year}", file=sys.stderr)
+        return 3
+    code = 0
+    if a.json:
+        print(json.dumps([{**r, "kind": rubric_kind(repo, r.get("qid", ""))} for r in picked], ensure_ascii=False, indent=1))
+    for r in picked:
+        kind = rubric_kind(repo, r.get("qid", ""))
+        if not a.json:
+            print_rubric(r, kind)
+        if kind == "official" and not r.get("official_guide_available", True):
+            print(f"RUBRIC pending-official {r.get('qid')}：會考官方評分指引還沒公布，照暫定判準處理、全部需覆核", file=sys.stderr)
+        elif kind in ("generated", "unknown"):
+            print(f"RUBRIC no-official {r.get('qid')}：自編題沒有官方指引，規準是暫定的，全部需覆核", file=sys.stderr)
+        probs = rubric_problems(r)
+        if probs:
+            print(f"RUBRIC malformed {r.get('qid')}：" + "；".join(probs), file=sys.stderr)
+            code = 1
+    return code
+
+
+def cmd_selfcheck(a):
+    """題庫格式自檢（每週 --sync-content 用）：每題分得進三類、代碼都在課綱表、非選規準格式完整。"""
+    repo = need_repo(resolve_repo(a.repo))
+    problems, counts = [], {"official": 0, "mock": 0, "generated": 0, "unknown": 0}
+    cur = load_json(repo / "會考題庫/data/curriculum_108.json")
+    known = {c.lower() for part in ("學習內容", "學習表現") for c in (cur.get(part) or {})}
+    for q in iter_questions(repo):
+        kind = question_kind(q)
+        counts[kind] += 1
+        if kind == "unknown":
+            problems.append(f"{q.get('id')}：分不進會考／模擬卷／自編（year={q.get('year')!r}，沒有 source、gen）")
+        bad = [c for c in q.get("codes", []) + q.get("perf", []) if c.lower() not in known]
+        if bad:
+            problems.append(f"{q.get('id')}：代碼不在 curriculum_108.json：{','.join(bad)}")
+    rub = load_rubrics(repo).get("questions") or {}
+    for qid, r in rub.items():
+        problems += [f"{qid}：{p}" for p in rubric_problems(r)]
+    print(f"SELFCHECK questions official={counts['official']} mock={counts['mock']} generated={counts['generated']} "
+          f"unknown={counts['unknown']} rubrics={len(rub)} problems={len(problems)}")
+    for p in problems[:50]:
+        print("  " + p)
+    return 1 if problems else 0
 
 
 def cmd_notes(a):
@@ -9485,15 +9712,20 @@ def main():
     for f in ("--code", "--book", "--chapter", "--keyword", "--type"):
         s.add_argument(f)
     s.add_argument("--difficulty", choices=["易", "中", "難"])
-    s.add_argument("--official", action="store_true", help="only official exam items (no `source` field)")
+    s.add_argument("--official", action="store_true",
+                   help="only official 會考 items: numeric year, no `source` (mock paper) and no `gen` (generated)")
+    s.add_argument("--with-text", action="store_true", help="add the PDF-extracted stem text of official items (symbols often lost)")
     s.add_argument("--limit", type=int, default=20); s.add_argument("--json", action="store_true")
     s = sub.add_parser("concepts"); s.add_argument("--code"); s.add_argument("--keyword")
     s.add_argument("--json", action="store_true")
     s = sub.add_parser("notes"); s.add_argument("--keyword")
+    s = sub.add_parser("rubrics"); s.add_argument("--qid"); s.add_argument("--year"); s.add_argument("--general", action="store_true")
+    s.add_argument("--json", action="store_true")
+    sub.add_parser("selfcheck")
     a = ap.parse_args()
     return {"path": cmd_path, "sync": cmd_sync, "books": cmd_books, "curriculum": cmd_curriculum,
             "slides": cmd_slides, "slide": cmd_slide, "questions": cmd_questions, "concepts": cmd_concepts,
-            "notes": cmd_notes, "prereq": cmd_prereq}[a.cmd](a)
+            "notes": cmd_notes, "prereq": cmd_prereq, "rubrics": cmd_rubrics, "selfcheck": cmd_selfcheck}[a.cmd](a)
 
 
 if __name__ == "__main__":
@@ -14105,7 +14337,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_classroom_kit.py" <<'AG
 檢查：作業題保留附圖、作答空間、目標編號與課綱敘述；題幹寫「如圖」卻沒圖會提醒；
 規準先收投影片活動、再用 written/ 覆蓋，拍照題印出管哪幾小題；lesson 印出選項、正解、各小題與圖解步驟；
 課本原題頁仍只列標題；沒有小節編號的課號改用檔名對到小節；--section 跨年級會提醒、可寫成 8-2-2；
-warmups、raids、duels 讀得到；沒有 make 資料夾時說清楚並結束碼 1；
+warmups、raids、duels 讀得到，warmups 提醒上游已停用暖身頁；沒有小節的章（g8-5a）用 --section 5 或 8-5 查得到；沒有 make 資料夾時說清楚並結束碼 1；
 --code 完全相等（不分大小寫）；--limit 要 1 以上。
 """
 import json
@@ -14167,6 +14399,12 @@ def build(root: Path, with_make=False):
         "start": [{"r": ["2"]}, "×", {"r": ["8"]}],
         "steps": [{"rule": "mul", "line": [{"r": [{"b": 0}, "×", {"b": 1}]}], "fill": [["2", "8"]]},
                   {"rule": "frac", "line": [{"f": [["3"], [{"b": 0}]]}], "fill": [["4"]]}]}]})
+    # 沒有小節的章（上游 2026-11-27 新增八上第 5 章 g8-5a～d）
+    write(root, "lessons/g8-5a.json", {"id": "g8-5a", "title": "測試第五章", "slides": []})
+    write(root, "quizzes/g8-5a.json", {"lessonId": "g8-5a", "slots": [{"id": "c5", "topic": "第五章", "variants": [
+        {"stem": "五", "options": ["甲", "乙"], "answer": 0, "explanation": "測試"}]}]})
+    write(root, "raids/g8-5d.json", {"hostLesson": "g8-5d", "section": "5", "pools": {
+        "attack": [{"id": "r5", "topic": "第五章攻擊", "stem": "五五", "options": ["x", "y"], "answer": 0}]}})
     if with_make:
         write(root, "make/g8-2-2a.json", {"slides": [{"id": "m", "phase": "挑戰", "title": "湊數", "body": "b",
                                                        "activity": {"id": "m1", "type": "make", "prompt": "湊出 6", "cards": ["1", "5"], "target": "6"}}]})
@@ -14275,6 +14513,24 @@ class ClassroomKitTest(unittest.TestCase):
         self.assertIn("homework: 1 slot(s)", out)
         self.assertEqual(err, "")
 
+    def test_chapter_without_sections(self):
+        for sec in ("5", "8-5"):
+            code, out, err = self.run_kit("lessons", "--section", sec)
+            self.assertEqual(code, 0)
+            self.assertIn("g8-5a", out, sec)
+            self.assertNotIn("g8-2-2a", out, sec)
+            code, out, _ = self.run_kit("quiz", "--section", sec)
+            self.assertIn("quiz: 1 slot(s)", out, sec)
+            code, out, _ = self.run_kit("raids", "--section", sec)
+            self.assertIn("raids: 1 item(s)", out, sec)
+        code, out, _ = self.run_kit("lessons", "--section", "2-2", "--grade", "8")
+        self.assertNotIn("g8-5a", out)
+        code, _, err = self.run_kit("lessons", "--section", "9-5")
+        self.assertEqual(code, 0)
+        self.assertIn("0 個課符合條件", err)
+        code, _, err = self.run_kit("lessons", "--section", "8-5", "--grade", "9")
+        self.assertNotEqual(code, 0)                         # 年級寫法互相矛盾要擋下
+
     def test_code_matches_exactly_and_limit_is_positive(self):
         code, out, _ = self.run_kit("homework", "--code", "n-iv-1", "--json")
         self.assertEqual(code, 0)
@@ -14292,6 +14548,10 @@ class ClassroomKitTest(unittest.TestCase):
     def test_warmups_raids_duels(self):
         code, out, _ = self.run_kit("warmups", "--section", "2-2", "--grade", "8")
         self.assertIn("你選哪張", out)
+        self.assertIn("不再把暖身頁", out)                     # 上游 2026-12-02 停用暖身頁
+        code, out, err = self.run_kit("warmups", "--section", "8-2-2", "--json")
+        self.assertEqual(len(json.loads(out)), 1)             # 提醒寫在 stderr，stdout 仍是 JSON
+        self.assertIn("不再把暖身頁", err)
         code, out, _ = self.run_kit("raids", "--pool", "analysis")
         self.assertIn("提示：測試提示", out)
         self.assertIn("理由：測試理由", out)
@@ -14335,6 +14595,187 @@ class FigureWordsTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_CLASSROOM_KIT_PY_0CB8914707
+
+# math-concept-page/tests/test_content_repo.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_content_repo.py")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_content_repo.py" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_CONTENT_REPO_PY_FF9EEB958D'
+"""content_repo.py 的回歸測試：在暫存資料夾自造一份極小的教材 repo（內容全是測試用字，不含真實題目）。
+
+  python3 -m unittest discover -s tests -p 'test_content_repo.py'
+
+檢查：--official 只收會考原題（有 source 的模擬卷、有 gen 的自編題、年份是批次代碼的都不算），--json 帶 kind；
+--code 依段比對（S-8-1 不撈 S-8-10，S-8 撈整段），concepts 同一套；--with-text 對到官方題幹文字（選擇、非選），
+其他來源是 null；rubrics 的正常、官方未公布、缺級、查無題號四種結束碼；selfcheck 抓得到分不進三類與不在課綱表的代碼。
+"""
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "content_repo.py"
+
+
+def q(qid, year, codes, **extra):
+    return {"id": qid, "year": year, "num": qid.split("-")[-1], "type": extra.pop("type", "choice"),
+            "codes": codes, "perf": [], "book": "B3", "chapter": "測試章", "topic": f"主題{qid}", "difficulty": "中",
+            "answer": "A", **extra}
+
+
+def build(root: Path, bad=False):
+    d = root / "會考題庫" / "data"
+    d.mkdir(parents=True)
+
+    def w(name, data):
+        (d / name).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    w("questions_112.json", [q("112-07", "112", ["S-8-1"]), q("112-N1", "112", ["S-8-10"], type="essay")])
+    w("questions_HL1.json", [q("HL1-01", "HL1", ["S-8-11"], source="某出版社模擬卷")])
+    w("questions_M0806.json", [q("M0806-01", "M0806", ["s-IV-1"], gen={"template": "t"}),
+                               q("M0806-02", "M0806", ["s-IV-10"], gen={"template": "t"})])
+    if bad:
+        w("questions_X1.json", [q("X1-01", "X1", ["Z-9-9"])])
+    w("text_112.json", {"112_Q07": "7. 測試選擇題文字", "112_NQ1": "1. 測試非選題文字"})
+    w("concepts.json", [{"id": "c1", "name": "一", "brief": "b", "codes": ["S-8-1"]},
+                        {"id": "c2", "name": "十", "brief": "b", "codes": ["S-8-10"]},
+                        {"id": "c3", "name": "四一", "brief": "b", "codes": ["s-IV-1"]}])
+    w("curriculum_108.json", {"學習內容": {"S-8-1": {}, "S-8-10": {}, "S-8-11": {}},
+                              "學習表現": {"s-IV-1": "x", "s-IV-10": "y"}})
+    guide = {"l3": "三", "l2": "二", "l1": "一", "l0": "零"}
+    w("essay_rubrics.json", {"meta": {"general_rubric": {"3": "通則三", "2": "通則二", "1": "通則一", "0": "通則零"}},
+                             "questions": {
+        "112-N1": {"qid": "112-N1", "year": 112, "title": "正常", "guide": guide,
+                   "checkpoints": [{"id": "c1", "text": "判準甲", "primary_level": 3}],
+                   "common_errors": [{"text": "錯法甲", "level": 2}], "official_guide_available": True},
+        "115-N1": {"qid": "115-N1", "year": 115, "title": "未公布", "guide": {}, "checkpoints": [],
+                   "official_guide_available": False},
+        "HL1-N1": {"qid": "HL1-N1", "year": "HL1", "title": "模擬卷", "guide": guide, "checkpoints": [],
+                   "official_guide_available": True},
+        "M0806-N1": {"qid": "M0806-N1", "year": "M0806", "title": "自編", "guide": {}, "checkpoints": [],
+                     "official_guide_available": False},
+        "113-N1": {"qid": "113-N1", "year": 113, "title": "缺級", "guide": {"l3": "三", "l2": "二", "l0": "零"},
+                   "checkpoints": [{"text": "沒有 id"}], "official_guide_available": True}}})
+
+
+class ContentRepoTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.repo = Path(cls.tmp.name) / "repo"
+        build(cls.repo)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def run_cr(self, *args, repo=None):
+        r = subprocess.run([sys.executable, str(SCRIPT), "--repo", str(repo or self.repo), *args],
+                           capture_output=True, text=True)
+        return r.returncode, r.stdout, r.stderr
+
+    def ids(self, *args):
+        code, out, _ = self.run_cr("questions", *args, "--json")
+        self.assertEqual(code, 0)
+        return [x["id"] for x in json.loads(out)]
+
+    def test_official_excludes_mock_and_generated(self):
+        self.assertEqual(self.ids("--official"), ["112-07", "112-N1"])
+        code, out, _ = self.run_cr("questions", "--json")
+        kinds = {x["id"]: x["kind"] for x in json.loads(out)}
+        self.assertEqual(kinds["112-07"], "official")
+        self.assertEqual(kinds["HL1-01"], "mock")
+        self.assertEqual(kinds["M0806-01"], "generated")
+        code, out, _ = self.run_cr("questions")
+        self.assertIn("[模擬卷] HL1-01", out)
+        self.assertIn("[自編] M0806-01", out)
+
+    def test_code_matches_by_segment(self):
+        self.assertEqual(self.ids("--code", "S-8-1"), ["112-07"])
+        self.assertEqual(sorted(self.ids("--code", "S-8")), ["112-07", "112-N1", "HL1-01"])
+        self.assertEqual(self.ids("--code", "s-iv-1"), ["M0806-01"])
+        code, out, _ = self.run_cr("concepts", "--code", "S-8-1", "--json")
+        self.assertEqual([c["id"] for c in json.loads(out)], ["c1"])
+        code, out, _ = self.run_cr("concepts", "--code", "S-8", "--json")
+        self.assertEqual([c["id"] for c in json.loads(out)], ["c1", "c2"])
+        code, out, _ = self.run_cr("concepts", "--code", "S-IV-1", "--json")
+        self.assertEqual([c["id"] for c in json.loads(out)], ["c3"])
+
+    def test_with_text(self):
+        code, out, err = self.run_cr("questions", "--with-text", "--json")
+        texts = {x["id"]: x["text"] for x in json.loads(out)}
+        self.assertEqual(texts["112-07"], "7. 測試選擇題文字")
+        self.assertEqual(texts["112-N1"], "1. 測試非選題文字")
+        self.assertIsNone(texts["HL1-01"])
+        self.assertIn("對照題目圖", err)
+        self.assertEqual(self.ids("--with-text", "--keyword", "非選題文字"), ["112-N1"])
+        code, out, _ = self.run_cr("questions")
+        self.assertNotIn("text", json.dumps(out))                 # 沒加旗標不印文字
+
+    def test_rubrics(self):
+        code, out, err = self.run_cr("rubrics", "--qid", "112-n1")
+        self.assertEqual(code, 0)
+        for want in ("會考官方原文", "3 級分：三", "不是原件", "c1（對應 3 級分）判準甲", "常見於 2 級分"):
+            self.assertIn(want, out)
+        code, out, err = self.run_cr("rubrics", "--qid", "115-N1")
+        self.assertEqual(code, 0)
+        self.assertIn("RUBRIC pending-official", err)
+        self.assertIn("不是官方原文", out)
+        code, _, err = self.run_cr("rubrics", "--qid", "113-N1")
+        self.assertEqual(code, 1)
+        self.assertIn("RUBRIC malformed", err)
+        self.assertIn("l1", err)
+        code, _, err = self.run_cr("rubrics", "--qid", "999-N9")
+        self.assertEqual(code, 3)
+        code, out, _ = self.run_cr("rubrics", "--general")
+        self.assertIn("0 級分：通則零", out)
+        code, out, _ = self.run_cr("rubrics", "--year", "112", "--json")
+        self.assertEqual([r["qid"] for r in json.loads(out)], ["112-N1"])
+
+    def test_rubric_source_labels_and_exit_codes(self):
+        code, out, err = self.run_cr("rubrics", "--qid", "HL1-N1")
+        self.assertEqual(code, 0)
+        self.assertIn("出版社模擬卷", out)
+        self.assertNotIn("會考官方原文", out)
+        self.assertNotIn("pending-official", err)
+        code, out, err = self.run_cr("rubrics", "--qid", "M0806-N1")
+        self.assertEqual(code, 0)
+        self.assertIn("自編題沒有官方指引", out)
+        self.assertIn("RUBRIC no-official", err)
+        self.assertNotIn("pending-official", err)
+        code, out, _ = self.run_cr("rubrics", "--qid", "HL1-N1", "--json")
+        self.assertEqual(json.loads(out)[0]["kind"], "mock")
+        code, _, err = self.run_cr("rubrics")
+        self.assertEqual(code, 2)                                  # 缺參數
+        code, out, err = self.run_cr("rubrics", "--qid", "112-N1", "--year", "113")
+        self.assertEqual(code, 0)
+        self.assertIn("只用 --qid", err)
+        self.assertIn("正常", out)
+        with tempfile.TemporaryDirectory() as d:
+            nofile = Path(d) / "repo"
+            build(nofile)
+            (nofile / "會考題庫" / "data" / "essay_rubrics.json").unlink()
+            code, _, err = self.run_cr("rubrics", "--qid", "112-N1", repo=nofile)
+            self.assertEqual(code, 4)                              # 規準檔不在，和格式壞的 1 分開
+            self.assertIn("RUBRICS missing", err)
+
+    def test_selfcheck(self):
+        code, out, _ = self.run_cr("selfcheck")
+        self.assertEqual(code, 1)                                  # 113-N1 規準缺級
+        self.assertIn("113-N1", out)
+        self.assertIn("unknown=0", out)
+        with tempfile.TemporaryDirectory() as d:
+            bad = Path(d) / "repo"
+            build(bad, bad=True)
+            code, out, _ = self.run_cr("selfcheck", repo=bad)
+            self.assertEqual(code, 1)
+            self.assertIn("X1-01：分不進", out)
+            self.assertIn("Z-9-9", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_CONTENT_REPO_PY_FF9EEB958D
 
 # math-concept-page/tests/test_geometry_renderer.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_geometry_renderer.py")"

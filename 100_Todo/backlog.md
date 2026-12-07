@@ -2,6 +2,41 @@
 
 多主題待辦、提案與長程序步驟的主版本。`HANDOFF.md` 的 Next action 只留一行指向這裡的對應段落；完成的項目直接刪除（git 保留歷史），不要打勾留著。
 
+## mathruffian 每週上游整合提案（12-07）
+
+整合已完成、已驗收，下列是規則要求只寫提案的項目，等 Arry 決定。逐條證據在 `100_Todo/drafts/上游深度核對/20261207-mathruffian/`（本機草稿，不進 Git）。
+
+- 聲音路由（要 Arry 決定）：
+  1. `voice-reply` 接受只在本機的克隆 profile（有 `gender` 與 `local_clone_consent: true`、沒有 `voice_id` 時跳過雲端克隆）。這是 voxcpm2 唯一沒修的 A 級。
+  2. 讀音換字表：上游約 50 條規則，要不要整批改寫進 `media-asset-kit`。
+- 要付費、安裝或下載：
+  3. Seedance／MAGI-2 付費影片路線。
+  4. VoxCPM2 的 Apple Silicon 加速：評估 llama.cpp-omni GGUF 與 VoxCPMANE，或改用 `VOICE_REPLY_VOXCPM2_DEVICE=auto`。
+- 新功能（新工具或新檢查程式）：
+  5. castcheck 臉孔盤點。
+  6. 剪接切點並排圖。
+  7. 出卷時用程式擋「同卷兩題互給答案」（目前只寫在 `exam-paper.md`）。
+  8. 規準一致性檢查：公開描述和批改提醒逐字一致、每個向度都有滿分舉例、描述不寫答案。
+  9. 練功坊依通過率分三層篩題。題庫副本目前沒有 `pass_rate` 欄位。
+  10. `mock-exam-builder` 的跨卷素材清單與學測指紋。
+  11. 會考非選加「訂正參考」`correction` 欄：依級分接著學生的思路寫完。
+- 改教學設計：
+  12. 觀念頁要不要照上游拿掉開頭暖身與結尾的出場券自評。上游的理由是課堂時間不夠全班打字，我們是單人自學。
+- 文件與設定小改：
+  13. `straight-a_student` 整合清單的 `cap_units` 列要不要改成「完整」。
+  14. voxcpm2 成品資料夾：在 `project-init-sync` 的 `.gitignore` 範本加音檔規則，或寫檔前用 `git check-ignore` 檢查。
+  15. LazyPack Item 32 第 5 行的路線說法改成和 SKILL〈Routing〉一致。
+  16. `knowledge/arry-voice-profiles/Arry/profile.md` 的成品路徑拿掉 `output/` 中間層，或改技能的說法，兩邊統一。
+- 判分待確認：
+  17. `homework-grader` 的最簡根式題寫 `1.0√3` 或 `5.0`，現在判「小數尾巴的 0 要拿掉」，改版前 `5.0` 判對。要不要放寬；不放寬的話要在 SKILL.md 寫明。
+- 驗收找到的低嚴重度項目（還沒修）：
+  18. 帶分數的歧義寫法：`2 (3)/4` 改版後讀成 11/4，改版前是 3/2。比較穩的做法是回「看不清」交給人看。
+  19. voxcpm2 的 `design` 會誤擋合理描述：「跟爸爸撒嬌的女兒」被當成男性說話者，因為「女兒」「太太」不在稱謂表裡；「公」也會誤抓「公主」。
+  20. voxcpm2 的 `--device` 拿掉了 `xpu`，也不接受 `cuda:N`。`VOICE_REPLY_VOXCPM2_DEVICE` 設成這兩種的機器，clone 會因為參數不合法而失敗；SKILL.md:141 的說法也要對齊。另外 voxcpm2 沒有 version 欄位。
+  21. `-(-2√3x)` 這種含字母的負負寫法擋不到：含字母時會略過整體形狀檢查，這是 12-07 高嚴重度修正的取捨。
+  23. 【中，舊有】負號寫在整個分數外面時，例如 `-(2√3+1)/2`，正確答案被判「分子分母還能約分」（`mathparse.py` `radical_issues` 的分母分支沒剝掉分子外的負號）。12-07 修過一次，但複驗發現修完後 `-(-2√3+1)/2` 這類負負寫法會被放行（`simplest_shape` 分數段找第一項只往下走加減，沒用 `_lead_neg`），所以照規則從備份還原。下次兩處一起改：分母分支剝負號，分數段改用 `_lead_neg(inner)`；測試要涵蓋 `-(2√3+1)/2`、`-(-2√3+1)/2`、`(-(-2√3+1))/2`、`-(-3√2-1)/2`、`-(-2√3-1)/3`。複驗案例腳本已經寫好，但暫存區會被清掉，案例清單以本條為準。
+  22. `mock-exam-builder` 0.7.0 的行為變更要讓舊使用者知道：不給 `--seed` 時改成隨機；會考、學測缺 `estimated_p` 判 ERROR；排版或關卡檢查出錯算必改；改版前排好的卷子要重排一次。
+
 ## Mac 本機路線全面接進 skill（11-26）
 
 Arry 11-26 15:58 指示：把所有已驗證的 Mac mini（M5 Pro 64GB）本機路線接進 skill，再逐一把沒測過的項目做完（**VoxCPM2 不再本機安裝與使用**），全部完成後改寫 LazyPack、記錄踩坑，讓其他 Mac 從 repo 安裝後就能用。GPU 一次只跑一件；每次下載前仍報檔名、來源、大小。實測細節與草稿在 `100_Todo/drafts/mac-mini-local-models/`（`可行性報告.md`、`h3_mac_test.py`、`compare/`）。

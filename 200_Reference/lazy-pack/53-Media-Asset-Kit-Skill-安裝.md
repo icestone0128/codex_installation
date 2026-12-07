@@ -890,8 +890,8 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.24.2"
-  last-updated: "2026-12-06"
+  version: "0.24.3"
+  last-updated: "2026-12-07"
 ---
 
 # 影音素材工具箱
@@ -1473,7 +1473,7 @@ python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一�
 
 - 每段跑完印出 `GATE：`（要人看什麼、下一段的指令；指令帶著這次用的 `--engines`、`--h3-size`、`--ver`、`--allow-…`）就停，不給階段也一樣；最後一段、加了 `--through-gates` 也會印最後那一關（人看完整成片、寫驗收紀錄才算交片）。只跑 `specs` 這種還沒做出要看的東西的，不印。開頭單獨的 `audio` 只重新混音，可以和 `specs h3` 或 `cut review srt` 一起跑（跟 `colab film` 的規則相同）。報告寫在 `out/review/qa/<關卡>.md`，每支工具的完整輸出在同一個資料夾。
 - 結果分三種。**要修**：上游規定要修到 0 的，有缺片、閃爍、修完還在的 STUTTER、SHAKE、BLUR、接歌的人聲破洞、黑畫面、定格、響度不合、台詞重疊、台詞被鏡尾切掉、A 最後一句或殺句之後掉到無聲、手機版超過 30 MB、`preflight` 不通過，以及沒跑成或沒檢查完的工具（印出 Traceback、沒印出它自己的總結行，或上游自己寫「不算通過」；這些工具出錯時常常也以 1 結束，跟「有找到問題」同一個代碼，不能只看結束代碼）；`run` 以 5 結束，加了 `--through-gates` 也停。**要人看**：疑似拼圖、提示詞警告、自己切鏡、顏色漂移、動作量過低、嘴部排名、手指放大表、聽寫與讀音稽核、音量破洞、`preflight` 的待簽核、問題清單與 codex-review，報告列出要開哪個檔。**通過**。
-- 人工關卡 3 交給人之前，Agent 先照上游的常退件清單（docs/04）或對決的 review-checklist 一張張看完、修完，至少看一張 100% 原尺寸全幀；送 codex-review（`local-ai-short-film` 的 production-flow〈外部審核〉，每支片第一次送審前先問使用者），問題寫進 `issues.md`；最後請人看完整成片，結果寫進 `acceptance.md`（沒量的寫「沒量」）。`preflight` 待簽核的項目，報告裡印出含 `--out` 的完整簽核指令；不帶 `--out` 簽，簽核會寫到別的資料夾、自審永遠讀不到。
+- 人工關卡 3 交給人之前，Agent 先照上游的常退件清單（docs/04）與短劇子技能的 `checklists.md`（片；`GATE：` 會印出路徑），或對決的 review-checklist 一張張看完、修完，至少看一張 100% 原尺寸全幀；送 codex-review（`local-ai-short-film` 的 production-flow〈外部審核〉，每支片第一次送審前先問使用者），問題寫進 `issues.md`；最後請人看完整成片，結果寫進 `acceptance.md`（沒量的寫「沒量」）。`preflight` 待簽核的項目，報告裡印出含 `--out` 的完整簽核指令；不帶 `--out` 簽，簽核會寫到別的資料夾、自審永遠讀不到。
 - 只審成片用到的鏡：對決照 `out/h3/timeline.json`，片照 `film.json` 的 `shots`；`amb` 階段的 `<鏡>_amb`（只用它的聲音）與舊的鏡資料夾不審；設了 `ONLY=`（上游重拍幾鏡的做法）就只審那幾鏡。鏡號直接交給 `clipcheck`、`flashcheck --clips`、`blurcheck`、`colordrift`、`stutter`。提示詞警告每鏡只看比它的 `spec.json` 新的那一份（拍的時候存的，沒有就看拍之前檢查的）；兩份都沒有（舊片、Colab 拍的片）就當場用 `--dry-run` 補查，查不了算要修。對決拍之前的提示詞檢查也只查這次要拍的鏡（沒有片，或 spec 比片新），`h3_shot.py --dry-run` 自己當掉也算錯誤、停下來。
 - 判讀上要注意的：成片的 `flashcheck.py` 加 `--thr 3`（上游逐鏡模式判定全圖閃的跳幅）和時間軸（剪接點前後 2 格不算），標頭的影格數大於 0 就要人看；短片的時間軸從 `out/post/edl.json` 轉，`framecheck.py` 也帶。`review.py` 的報告比成片舊就當沒跑（上游失敗只印 ⚠）；色度雜訊只算標 `WARN` 的鏡。片的 `review` 沒跑時，剪接關的自審等它跑完才做。BreezyVoice 念的台詞沒有比對分數，聽寫和原文不一樣就列出來。片有台詞卻找不到聲音檔，列要修。嘴部量測沒跑成、`voice_diff.py` 少了 `campplus.onnx` 聲紋模型，都列要人看（驗收紀錄寫「沒量」），不擋片。
 - STUTTER（每 4 格停一格）照上游用 `stutter.py fix` 修（光流補格，聲音不動）：原檔留在同一鏡的 `clip_before_stutter_fix.mp4`，修好的檔記在 `clip_stutter_fixed.json`（雜湊），之後重跑自審不會把原檔蓋掉；重拍出新的一條時，新的那條就是原檔。修完再查一次，還在的列為要修。
@@ -1498,7 +1498,7 @@ python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一�
 - Mac 上的差異：
   - `finger_sheet.py` 要 `ultralytics`（AGPL-3.0）。上游只在遠景小臉修補的安裝裡把它裝進 H3 venv，所以 `media_kit.py install h3local` 現在也會裝（只在本機審片用），自審用 H3 的 Python 跑它；舊的安裝沒有它時，自審會說要重跑 `install h3local` 補裝。它用 Windows 反斜線組模型路徑，`film_mac_site` 的啟動修補把它換成 `$MEDIA_KIT_HOME/film-mac/airoot/tools/models/yolo/yolo11x-pose.pt`，第一次執行時 ultralytics 從官方 GitHub 下載（118 MB）。
   - 上游範本把 `h3_shot.py` 的輸出收起來不印，提示詞警告（動作不到 50 字、說話鏡沒分拍、超過 12 秒、尾幀＝首幀）原本看不到；`film_mac_tools/h3_shot.py` 把 `WARN`／`ERROR` 存到每一鏡的 `h3_lint.txt`，自審收進報告。
-  - `pron_guard.py` 讀它旁邊的規則檔。`film_mac` 把上游的規則加上這台自己的 `$MEDIA_KIT_HOME/film-mac/pron_guard_rules.local.json`（同樣的 `{"rules": [...]}` 格式；使用者每指出一個念錯的字就加一條）寫進 tools 資料夾，上游副本不動、`git pull` 不會卡住。上游 2026-12-02 起，配音輸入的自動換字只套用標了 `"auto": true`（布林值）的規則；沒標的只在自審列「輸入沒換」讓人看語境決定。
+  - `pron_guard.py` 讀它旁邊的規則檔。`film_mac` 把上游的規則加上這台自己的 `$MEDIA_KIT_HOME/film-mac/pron_guard_rules.local.json`（同樣的 `{"rules": [...]}` 格式；使用者每指出一個念錯的字就加一條）寫進 tools 資料夾，上游副本不動、`git pull` 不會卡住。上游 2026-12-02 起，配音輸入的自動換字只套用標了 `"auto": true`（布林值）的規則；沒標的只在自審列「輸入沒換」讓人看語境決定。本機那份每次合併前先逐條檢查（正規式能編譯、有 `src` 與 `char`、`tone` 是 1–4、`tts` 是字對字），有問題的那條不放進去並印出原因，免得一條寫錯讓整個讀音自審當掉；`auto` 不是布林值也會印出來。
   - `flashcheck.py` 的成片模式要 `{"shots": {鏡號: {start, dur}}}`，對決的 `out/h3/timeline.json` 是清單，自審先轉成 `out/review/qa/flash_timeline.json`（直接給清單會報錯）。
   - `gap_check.py` 拿接回後的人聲和原唱比，只在用 `splice_resing.py` 接回時才有意義：自審找片資料夾裡 `{"base","out","windows"}` 的接歌設定，`out` 是這首歌時才比，`GAP_VOCALS` 指向接好那首分出來的人聲軌。整首換成另一個版本（例如 YuE 的第二名）不是接歌，不比。
   - `voice_diff.py` 只認 `<BATTLE_FILMS>/*/battle/` 這種結構；自審把同層有 `battle.json` 的資料夾（加上 `BATTLE_PREV_DIRS` 列的）連結成這個結構再跑。
@@ -2815,6 +2815,36 @@ def overlay_tools(home: Path, upstream_tools: Path) -> Path:
 PRON_RULES = "pron_guard_rules.json"
 
 
+def pron_rule_problems(rule) -> list[str]:
+    """Why a rule would break pron_guard.py, which reads every rule at once: one bad pattern or a missing key
+    crashes the whole check, so a local rule with a problem is left out (and named) instead. Same checks as
+    upstream's pron_guard_selftest.py ① (pattern compiles, has src and char), plus the field types pron_guard reads."""
+    if not isinstance(rule, dict):
+        return ["不是 {…} 物件"]
+    out = []
+    pattern = rule.get("match")
+    if not isinstance(pattern, str) or not pattern:
+        out.append("沒有 match")
+    else:
+        try:
+            re.compile(pattern)
+        except re.error as err:
+            out.append(f"match 不是正確的正規式：{err}")
+    for key in ("src", "char"):
+        if not isinstance(rule.get(key), str) or not rule.get(key):
+            out.append(f"沒有 {key}")
+    tone = rule.get("tone")
+    if tone is not None and (isinstance(tone, bool) or tone not in (1, 2, 3, 4)):
+        out.append("tone 要是 1–4")
+    # pron_guard.py main() reads r.get("tts", {}).items(): a key that is there but null (or a list) crashes it, so
+    # only a missing key is fine. tone may be null (it skips falsy tones); asr and auto are only tested for truth.
+    if "tts" in rule:
+        tts = rule["tts"]
+        if not (isinstance(tts, dict) and all(isinstance(k, str) and k and isinstance(v, str) for k, v in tts.items())):
+            out.append("tts 要是 {原字: 換成的字}（不用換字就整個拿掉，不要寫 null）")
+    return out
+
+
 def merge_pron_rules(home: Path, upstream_tools: Path, dst: Path) -> None:
     """pron_guard.py reads the rules file next to it. Upstream's rules plus this Mac's own
     ($MEDIA_KIT_HOME/film-mac/pron_guard_rules.local.json, same {"rules": [...]} shape; add one rule every time the user
@@ -2826,9 +2856,21 @@ def merge_pron_rules(home: Path, upstream_tools: Path, dst: Path) -> None:
     local = home / "film-mac" / "pron_guard_rules.local.json"
     if local.exists():
         try:
-            data["rules"] = list(data.get("rules", [])) + list(json.loads(local.read_text(encoding="utf-8")).get("rules", []))
+            mine = list(json.loads(local.read_text(encoding="utf-8")).get("rules", []))
         except (OSError, ValueError, AttributeError, TypeError) as err:
             print(f"[film_mac] {local} 讀不出來或格式不是 {{\"rules\": [...]}}（{err}），讀音規則只用上游的", flush=True)
+        else:
+            kept = []
+            for i, rule in enumerate(mine):
+                problems = pron_rule_problems(rule)
+                if problems:
+                    print(f"[film_mac] {local.name} 第 {i + 1} 條沒有放進去（{'；'.join(problems)}）：{rule}", flush=True)
+                    continue
+                if "auto" in rule and not isinstance(rule["auto"], bool):
+                    print(f"[film_mac] {local.name} 第 {i + 1} 條的 auto 要寫 true 或 false（現在是 {rule['auto']!r}），"
+                          "pron_guard 只認布林 true，這條配音輸入不會自動換字", flush=True)
+                kept.append(rule)
+            data["rules"] = list(data.get("rules", [])) + kept
     target = dst / PRON_RULES
     tmp = dst / f".{PRON_RULES}.{os.getpid()}.tmp"
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -3692,13 +3734,15 @@ HERE = Path(__file__).resolve().parent
 GATES = {
     "film": [
         ("frames", ["chars", "masters", "frames"],
-         "人工關卡 1：看 out/first/_sheet.jpg（臉與服裝一致、沒有多手多腳、背景沒有字、窗戶方向對）"),
+         "人工關卡 1：看 out/first/_sheet.jpg（臉與服裝一致、沒有多手多腳、背景沒有字、窗戶方向對），"
+         "並逐條對上游副本 agent/skills/shanshiba-drama/references/checklists.md 的〈角色〉〈構圖〉"),
         ("voices", ["voices"],
          "參考音關卡：聽每個角色的 out/voice/ref_<角色>.wav（性別、年齡、台灣腔、兩岸念法不同的詞），定案後不換"),
         ("h3", ["h3"],
          "人工關卡 2：看 out/review/clips_<鏡>.jpg（換臉、多出人、鏡頭漂移、手糊）與台詞聽寫"),
         ("cut", ["amb", "edl", "music", "ending", "cut", "review"],
-         "人工關卡 3：Agent 先照常退件清單審完、修完，送 codex-review，寫 out/review/qa/issues.md，"
+         "人工關卡 3：Agent 先照上游副本 docs/04 的常退件清單與 shanshiba-drama 的 checklists.md"
+         "（含〈交片前畫面與聲音細節〉）逐條審完、修完，送 codex-review，寫 out/review/qa/issues.md，"
          "再請人看完整的 out/cut/film_1080p.mp4；之後做上架包"),
     ],
     "battle": [
@@ -5057,6 +5101,14 @@ def run_seconds(entry):
     a, b = stamps.get("execution_start"), stamps.get("execution_success")
     return round((b - a) / 1000) if isinstance(a, (int, float)) and isinstance(b, (int, float)) else None
 
+def stage_tag() -> str:
+    """Name for this run's files in ComfyUI/input and its SaveVideo prefix. A timestamp alone is not unique: two runs
+    started in the same second would overwrite each other's first frame and audio (one shot rendered with another
+    shot's inputs), and the first run's cleanup would delete the second's. Upstream h3_shot.py hit this on 2026-12-02
+    and added a random suffix; same fix here."""
+    return f"t{int(time.time())}_{uuid.uuid4().hex[:8]}"
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--home", type=Path, default=default_home(), help="MEDIA_KIT_HOME")
@@ -5089,7 +5141,7 @@ def main(argv: list[str] | None = None) -> int:
     for f in [args.first_frame, *args.ref_image, *args.ref_audio]:
         if not f.is_file():
             p.error(f"file not found: {f}")
-    tag = f"t{int(time.time())}"
+    tag = stage_tag()
     inp = root / "ComfyUI" / "input"
     inp.mkdir(parents=True, exist_ok=True)
     names = {"tag": tag, "first": f"{tag}_first{args.first_frame.suffix}", "pics": [], "audios": []}
@@ -13241,6 +13293,135 @@ class StatusShowsTheUpstreamCopyOnDisk(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_STALE_OUTPUTS_PY_F5F468EDB6
+
+# media-asset-kit/tests/test_upstream_20261202.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_upstream_20261202.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_upstream_20261202.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_UPSTREAM_20261202_PY_EBB5185317'
+"""Regression tests for the 2026-12-07 deep audit of shanshiba-workflow 1e4b098 (upstream 2026-12-02 commit):
+h3_local.py staging names are unique per run, a broken local pronunciation rule is left out instead of crashing
+pron_guard, and the film gates point at the drama sub-skill's checklists.md."""
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import film_mac  # noqa: E402
+import film_mac_qa as qa  # noqa: E402
+import h3_local  # noqa: E402
+
+
+class StageTagIsUniquePerRun(unittest.TestCase):
+    def test_same_second_runs_get_different_names(self):
+        with mock.patch.object(h3_local.time, "time", lambda: 1_700_000_000.0):
+            tags = {h3_local.stage_tag() for _ in range(50)}
+        self.assertEqual(len(tags), 50)
+        self.assertTrue(all(t.startswith("t1700000000_") for t in tags))
+
+    def test_main_stages_inputs_under_the_unique_tag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / "h3" / "venv" / "bin").mkdir(parents=True)
+            (home / "h3" / "venv" / "bin" / "python").write_text("")
+            loras = home / "h3" / "ComfyUI" / "models" / "loras"
+            loras.mkdir(parents=True)
+            (loras / h3_local.DMAD_LORA).write_text("")
+            first = home / "first.png"
+            first.write_bytes(b"png")
+            seen = {}
+
+            def fake_api(path, data=None, timeout=60):
+                if path == "/prompt":
+                    seen["staged"] = sorted(p.name for p in (home / "h3" / "ComfyUI" / "input").iterdir())
+                    raise RuntimeError("stop after staging")
+                raise AssertionError(path)
+
+            with mock.patch.object(h3_local, "stage_tag", lambda: "tFIXED_abcd1234"), \
+                    mock.patch.object(h3_local, "server_up", lambda: True), \
+                    mock.patch.object(h3_local, "api", fake_api), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(RuntimeError):
+                    h3_local.main(["--home", str(home), "--first-frame", str(first), "--prompt", "x",
+                                   "--out", str(home / "out")])
+            self.assertEqual(seen["staged"], ["tFIXED_abcd1234_first.png"])
+            # cleanup removes only this run's files
+            self.assertEqual(list((home / "h3" / "ComfyUI" / "input").iterdir()), [])
+
+
+class LocalPronRulesAreChecked(unittest.TestCase):
+    UP = {"rules": [{"match": "重(拍|寫)", "char": "重", "tone": 2, "src": "上游"}]}
+
+    def merge(self, local_rules):
+        with tempfile.TemporaryDirectory() as tmp:
+            home, up, dst = Path(tmp) / "home", Path(tmp) / "up", Path(tmp) / "dst"
+            for d in (home / "film-mac", up, dst):
+                d.mkdir(parents=True)
+            (up / film_mac.PRON_RULES).write_text(json.dumps(self.UP, ensure_ascii=False), encoding="utf-8")
+            (home / "film-mac" / "pron_guard_rules.local.json").write_text(
+                json.dumps({"rules": local_rules}, ensure_ascii=False), encoding="utf-8")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                film_mac.merge_pron_rules(home, up, dst)
+            merged = json.loads((dst / film_mac.PRON_RULES).read_text(encoding="utf-8"))["rules"]
+            return merged, buf.getvalue()
+
+    def test_good_rules_are_appended_after_upstream(self):
+        good = {"match": "標(出來|了)", "char": "標", "tone": 1, "src": "使用者 12-07", "tts": {"標出來": "飆出來"},
+                "auto": False}
+        merged, out = self.merge([good])
+        self.assertEqual(merged, self.UP["rules"] + [good])
+        self.assertEqual(out, "")
+
+    def test_broken_rules_are_left_out_and_named(self):
+        bad = [
+            {"match": "重(拍", "char": "重", "src": "括號沒關"},
+            {"match": "背", "char": "背"},                          # no src: pron_guard prints r['src'][:30]
+            {"match": "背", "char": "", "src": "x"},
+            {"match": "背", "char": "背", "src": "x", "tone": 5},
+            {"match": "背", "char": "背", "src": "x", "tone": True},
+            {"match": "背", "char": "背", "src": "x", "tts": ["背書", "備書"]},
+            {"match": "背", "char": "背", "src": "x", "tts": None},   # pron_guard: r.get("tts", {}).items() on None
+            {"match": "背", "char": "背", "src": "x", "tts": "備"},
+            {"match": "背", "char": "背", "src": "x", "tts": {"背書": None}},
+            {"match": None, "char": "背", "src": "x"},
+            {"match": "背", "char": None, "src": "x"},
+            {"match": "背", "char": "背", "src": None},
+            "不是物件",
+        ]
+        merged, out = self.merge(bad)
+        self.assertEqual(merged, self.UP["rules"])
+        for n in range(1, len(bad) + 1):
+            self.assertIn(f"第 {n} 條沒有放進去", out)
+
+    def test_auto_that_is_not_a_boolean_is_reported_but_kept(self):
+        rule = {"match": "門閂", "char": "閂", "src": "x", "tts": {"門閂": "門栓"}, "auto": "true"}
+        merged, out = self.merge([rule])
+        self.assertIn(rule, merged)
+        self.assertIn("auto 要寫 true 或 false", out)
+
+    def test_problem_list_matches_upstream_keys(self):
+        # null is fine where pron_guard only tests truth (tone, asr, auto); a missing tts key is fine too
+        self.assertEqual(film_mac.pron_rule_problems({"match": "a", "char": "*", "src": "x", "tone": None,
+                                                      "asr": None, "auto": None}), [])
+        self.assertEqual(film_mac.pron_rule_problems({"match": "a", "char": "a", "src": "x", "tts": {}}), [])
+        self.assertTrue(film_mac.pron_rule_problems({"match": "a", "char": "a", "src": "x", "tts": None}))
+
+
+class FilmGatesNameTheChecklist(unittest.TestCase):
+    def test_frames_and_cut_point_at_checklists(self):
+        notes = {name: note for name, _, note in qa.GATES["film"]}
+        self.assertIn("checklists.md", notes["frames"])
+        self.assertIn("checklists.md", notes["cut"])
+        self.assertIn("docs/04", notes["cut"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_UPSTREAM_20261202_PY_EBB5185317
 
 test -f "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md" && echo "media-asset-kit installed for Codex, Claude, and AntiGravity"
 ````

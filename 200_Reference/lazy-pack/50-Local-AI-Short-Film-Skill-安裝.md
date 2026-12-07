@@ -952,8 +952,8 @@ name: local-ai-short-film
 description: "觸發：AI 短劇或短片、MiniMax H3、ComfyUI、用 Colab 跑 H3。先測 VRAM／RAM 再選本機或 Colab 版。"
 metadata:
   short-description: "先測 VRAM／RAM，再安裝對應的本機版或 Google Colab 雲端版 AI 短片工作流"
-  version: "0.26.2"
-  last-updated: "2026-11-29"
+  version: "0.26.3"
+  last-updated: "2026-12-07"
 ---
 
 # AI 短片工作流（本機或 Google Colab）
@@ -1730,6 +1730,12 @@ C:\AI\Voice\venv\Scripts\python.exe C:\AI\tools\vc_swap.py job.json
 
 **限制（上游 2026-11-07～08 實測）**：橫式片能修乾淨，直式上傳 5 次全被擋（沒給原因、沒扣點）；整個畫面會重畫，臉相似度約 0.85–0.93，有台詞的鏡要再查嘴型；不能給角色參考音。修完照常跑抽格與自審，`TOOL_EVALUATION.md` 實際用到的那一列寫明哪幾鏡用了它與實際花費，片尾工具名單也要列上。
 
+### H3 拍不好的複雜動作鏡（上游 2026-12-02）
+
+丟接東西、用工具撬開、抱重物走路、打鬥這類鏡頭，上游記錄 H3 常拍出手穿過道具、東西打到身上彈開、道具半路變形。先用免費的本機做法，細節照副本 `checklists.md`〈技術可行性〉：拆成更短的鏡、接住的那一鏡鎖尾幀、重要動作改 14 步並多抽幾個 seed、出手前的預備動作不拍。
+
+上游另外提議改送 Seedance 2.5（副本 `tools/sd25_shot.py`，經 Kie.ai，720p 約每秒 63 點）或 MAGI-2（Kie.ai），兩者都按次付費。本 skill 沒有這兩條路線的估價、花費確認與金鑰位置（`~/.codex/secrets/`）的接法，所以副本文件叫你「問使用者要不要改 Seedance」時，只能向使用者**提案**（說明哪幾鏡、為什麼、每鏡大約幾秒），不自己執行 `sd25_shot.py`，也不設 `KIE_API_KEY` 環境變數；使用者決定要用，先把它整合成有花費關卡的路線再做。用了的話，`sd25_shot.py` 只吃一個角色參考音、固定音軌只當音色參考（台詞會重念，接回後要重新聽寫）、不能鎖尾幀，這些限制照副本 `docs/03`。
+
 ## 與全域規則的接法
 
 ### 語音
@@ -1817,18 +1823,19 @@ python3 "{{SYNC_ROOT}}/skills/local-ai-short-film/scripts/table_read.py" <片資
 
 ### 外部審核（codex-review）
 
-上游子技能 `agent/skills/codex-review/`：請 Codex CLI 當外部唯讀審核者。2026-11-27 作者決定採用，模型用全域預設，不用上游指定的 `gpt-6.2-astra`。怎麼寫提問檔、意見回來怎麼處理，照子技能與它的 `references/prompt-templates.md`；本 skill 另外固定：
+上游子技能 `agent/skills/codex-review/`：請 Codex CLI 當外部唯讀審核者。2026-11-27 作者決定採用，模型照全域規則的命令列預設（`gpt-6.2-sol`、思考強度 `high`）。上游 2026-12-02 起腳本預設也改成同一組，之前是 `gpt-6.2-astra`＋medium；指令仍明寫兩個參數，副本哪天又換預設也不受影響。怎麼寫提問檔、意見回來怎麼處理，照子技能與它的 `references/prompt-templates.md`；本 skill 另外固定：
 
 - **什麼時候送**：每支片交給人看完整成片之前（人工關卡 3 之前，附台詞字卡、每秒一格總表與自審結果）；劇本定稿前可以先送一輪；改共用工具、要推送公開內容（例如 LazyPack）之前也送。台詞字卡用 `media-asset-kit` 的 `film_subs.py --cards` 從 `out/post/edl.json` 產生（鏡號、角色、台詞，同音字已換回正字）；Mac 的每秒一格總表在 `out/review/qa/framecheck/`，其他電腦照〈自審與拍攝的實測補充〉跑 `framecheck.py`。
-- **怎麼送**（Claude、AntiGravity 是主 Agent 時）：上游 `tools/codex_review.py` 只用標準函式庫，一律帶 `--model gpt-6.2-sol --effort high`（腳本預設是 medium）：
+- **怎麼送**（Claude、AntiGravity 是主 Agent 時）：上游 `tools/codex_review.py` 只用標準函式庫，一律帶 `--model gpt-6.2-sol --effort high`：
   ```bash
   python3 "$MEDIA_KIT_HOME/h3/upstream/tools/codex_review.py" --model gpt-6.2-sol --effort high \
     --ask <提問檔.md> --attach <檔案1> <檔案2> … --image <總表1.jpg> <總表2.jpg> … --name <主題> --outdir <片資料夾>/review/codex
   ```
-  `--attach`、`--image` 各寫一次、後面接全部檔案：重複寫只會留下最後一組（2026-11-27 實測，Codex 回報少看了附件）；總表分好幾張就全附。第二輪起加 `--with-prev`，Codex 才知道上一輪說過什麼；思考強度預設 medium，要更深才加 `--effort high`（一輪約 3–6 分鐘，背景執行）。Windows 的 `codex_review.cmd` 在 Mac 不用。
+  `--attach`、`--image` 各寫一次、後面接全部檔案：重複寫只會留下最後一組（2026-11-27 實測，Codex 回報少看了附件）；總表分好幾張就全附。第二輪起加 `--with-prev`，Codex 才知道上一輪說過什麼（一輪約 3–6 分鐘，背景執行）。
+- **第一輪與之後幾輪問法不同**（上游 2026-12-02，照子技能的 `prompt-templates.md`）：第一輪請它獨立把整支片掃一遍、問題一次列完；第二輪起是驗收，只請它看這次改過的鏡（附成片時間碼）和前後相接的切點，提問裡列出已經定案、不用重審的部分。每一輪都要它「從頭再掃」，上游曾因此一集送了十幾輪還收不了尾。連戲錯誤算不算擋，照「第一次看的觀眾看得出來」判斷；要放大比對才看得出的細微差異歸建議類。Windows 的 `codex_review.cmd` 在 Mac 不用。
 - **Codex 是主 Agent 時**：自己審自己不算外部審核，改由 `claude -p` 或 `agy -p` 讀同一份提問檔與附件審，提示裡寫明只回意見、不改檔。
 - **送出去的內容**（同意的問法，與 [licenses-and-limits.md](licenses-and-limits.md)〈公開前逐項查核〉一致）：每支片第一次送審前，列出這次要送出去的材料（劇本、字卡、總表、程式…）和送到哪家（Claude、AntiGravity 主控時是 OpenAI，Codex 主控時是 Anthropic 或 Google），先問使用者一次；同一支片後續的複審不再問。含個資或使用者標成機密的，先走 `deid` 或不送；不附金鑰。上游的 `voice_picks.json` 這類紀錄會帶本機絕對路徑（含使用者名稱），附上前先換成檔名，再搜一次 `/Users/`、`/private/` 確認沒有殘留。
-- **意見回來之後**：先自己重現再修；回傳 0 只代表拿到意見，不代表通過；照子技能分「擋下」與「建議」，只剩建議類才算審完。審過不等於使用者同意提交或發布。
+- **意見回來之後**：先自己重現再修；回傳 0 只代表拿到意見，不代表通過；照子技能分「擋下」與「建議」，只剩建議類才算審完；但建議類裡跟這一輪修改要求直接相關的瑕疵，一樣當擋點修完再交（副本 `checklists.md`〈交片前畫面與聲音細節〉）。審過不等於使用者同意提交或發布。
 
 ### 上架包
 

@@ -97,8 +97,8 @@ name: homework-grader
 description: "觸發：批改作業、改考卷、批改練習、判讀考卷上學生寫了什麼、找哪一步錯、規準給分、證明與畫圖批改。逐題判讀並寫回饋。"
 metadata:
   short-description: "判讀考卷作答痕跡、批改練習與作業、規準給分、證明與畫圖批改"
-  version: "0.4.0"
-  last-updated: "2026-12-05"
+  version: "0.5.0"
+  last-updated: "2026-12-07"
 ---
 
 # 批改作業（homework-grader）
@@ -161,11 +161,11 @@ metadata:
 3. **痕跡分類**：學生作答／學生草稿／劃掉／空白／評分記號／分數／紅筆訂正／背面透字／塗鴉。老師或家長的筆跡不能當成學生作答。細節見 `trace-reading.md`。
 4. **只轉寫、不評分**：學生的字逐行照抄，不補不改；劃掉的不抄；看不清寫 `?`；圖寫〔圖：…〕。判讀不穩時另外再獨立轉寫一次互相核對。
 5. **抄最後答案**：先看答欄、括號，再看最後一行；照抄到 `final`。
-6. **判斷等價**：`python-tools-python scripts/check_answer.py`；不要自己心算對錯。程式回 `unreadable` 或 `needs_review` 時，核對後再定案。
+6. **判斷等價**：`python-tools-python scripts/check_answer.py`；不要自己心算對錯。題目要求寫法就加 `--form`：最簡根式 `simplest-radical`（一律精確比對，正解有根號時寫小數近似值算錯）、最簡分數 `lowest-terms`、計算題要算出一個數 `number`（照抄題目算式 `403²`、`2+3` 值雖然相同也不算）。程式回 `unreadable` 或 `needs_review` 時，核對後再定案；`1 7` 這種數字中間有空白、看不出是一個數還是兩個數的，回 `unreadable`，回頭看原圖。
 7. **答錯才找錯**：找最上面那一個錯的步驟，寫 `first_error`（第幾行、逐字引文、為什麼、怎麼改）。選擇題、填充題旁邊有草稿算式時也一樣：草稿照抄成 `transcription`，從草稿找第一個錯的步驟；沒有寫算式就照第 8 步推測，回饋寫明看不到過程。有等號鏈或解方程式就跑 `scripts/check_steps.py`（解方程式把題目那一行放第一行）。行號或引文對不上就只留文字。
 8. **沒寫完推測停在哪一步**：依已寫的最後一步與正解比對，寫 `stopped_at`，一律標推測，並寫依據哪一行。
 9. **錯因與誤解代碼**：錯因用錯題拆解卡五類（觀念不清／條件漏看／計算失誤／題意誤解／方法選錯）；誤解代碼用 `misconceptions.md` 的代碼，和 `math-practice-kit` 遊戲同一套。
-10. **回饋**：繁體中文、學生看得懂、80 字內；答對具體稱讚一處；答錯只點一個關鍵與一個修正方向，不給完整答案。
+10. **回饋**：繁體中文、學生看得懂、80 字內；答對具體稱讚一處；答錯或只拿部分分數時，先用一句話點出他做對的那一步（引用 `transcription` 那一行），再點一個關鍵與一個修正方向，不給完整答案。
 11. **證明題（D1）**：逐行「敘述＋理由」，用 `scripts/check_reasons.py` 對到正式性質名稱，再看圖判斷缺理由、理由不適用、跳步、循環論證。
 12. **學生畫的圖（D2）**：不用程式判圖，照 `drawing-checks.md` 逐項判斷並寫證據；看不清標需覆核。
 13. **信心與覆核**：判讀不穩的題目跑 2～3 次，用 `scripts/vote.py` 合併（多數決、平手取保守）；信心低於 0.7 或看不清的標 `needs_review`，不自動定案。最後用 `make_report.py --check` 檢查並存檔。
@@ -176,7 +176,7 @@ metadata:
 
 | 工具 | 做什麼 |
 | :-- | :-- |
-| `check_answer.py` | 答案等價：選項代號（「（C）15」對「C」）、複選、分數、小數、負號、根號、最簡根式、次方、全形、隱含乘法、帶分數、LaTeX、含變數的式子、方程式、解集合、不等式、坐標、單位換算、步驟編號、多小題；`--batch` 一次判多題 |
+| `check_answer.py` | 答案等價：選項代號（「（C）15」對「C」）、複選、分數、小數、負號、根號、最簡根式（看整個算式的形狀：乘號、零項、負負、係數寫在根號後、連除都不算最簡；值精確比對，不套容差）、次方、全形、隱含乘法、帶分數（換成假分數，`1 7/16` 不會被接成 `17/16`）、LaTeX、含變數的式子、方程式、解集合、不等式、坐標、單位換算、步驟編號、多小題；`--form number` 擋照抄題目算式；`--batch` 一次判多題 |
 | `check_steps.py` | 等號鏈或解方程式逐行驗證，回報第一個不成立的那一行 |
 | `check_reasons.py` | 證明題理由對到 `proof-reasons.md` 的正式名稱，標缺理由、無效理由、方向用反、跳步、循環 |
 | `vote.py` | 多次判讀合併：多數決、平手取保守、算信心、標需覆核；`--out` 存檔 |
@@ -185,7 +185,7 @@ metadata:
 | `mask_photo.py` | 遮蔽姓名、座號、學號、班級、簽名區域，並去掉 EXIF |
 | `choice_errors.py` | 單選題選錯時：學生選的選項對到卷子 `distractor_notes`（「(B) …」）；題目來自題庫（`source: bank:<id>`）或就是官方試卷（`--year`）時，加上全國與待加強學生選這個錯誤選項的百分比、在錯誤選項裡排第幾；`--write` 寫回 `chosen`、`distractor_note`、`trap_stats`，不改對錯與誤解代碼 |
 | `agreement.py` | AI 批改準不準：`template` 產生空白的人工批改表（題號、滿分，沒有 AI 的對錯與分數），人改完 `compare` 逐題比，算對錯一致率、分數完全一致與差 1 分以內的比例、平均差、總分差，列出不一致的題目；也能比兩份 `GRADING.json`（兩個模型） |
-| `make_report.py` | `--check` 檢查 `GRADING.json`（含規準分數不是任何一級、超過滿分；寫作測驗要 `holistic: true`、級分 0～6 整數）；`--out` 檢查通過才存檔；產生 `GRADING.md` 與可列印的 `feedback.html` |
+| `make_report.py` | `--check` 檢查 `GRADING.json`（含規準分數不是任何一級、超過滿分；寫作測驗要 `holistic: true`、級分 0～6 整數）；`--out` 檢查通過才存檔；產生 `GRADING.md` 與可列印的 `feedback.html`（總分只算已評分的題目，另寫還沒評分、待確認的題數；有規準向度時附向度得分與理由） |
 | `mathparse.py` | 上面幾支共用的算式剖析（不經過 eval） |
 
 測試：`python-tools-python -m pytest tests -q`。
@@ -217,7 +217,7 @@ metadata:
 - `first_error.quote` 逐字出現在 `transcription` 那一行；`stopped_at` 標推測並寫依據。
 - 輸出沒有姓名、座號、學號、班級、簽名；要給別人的照片已經過 `mask_photo.py`。
 - 批改結果要直接發還給學生（不經人複核）之前，至少用真實作答驗一次準確度：同一份作答請人獨立改一次，`agreement.py compare` 的對錯一致率與分數差寫進回報；不一致的題目先修提示或流程。
-- 紅筆圖：`redpen.py` 結束碼 0 且回報 `input_unchanged: true`（1＝原圖被改動，紅筆圖不要用；2＝輸入有問題，看 stderr）；`ring` 是 `skipped` 的圈，回饋單文字有寫到那一步。
+- 紅筆圖：`redpen.py` 結束碼 0 且回報 `input_unchanged: true`（1＝原圖被改動，紅筆圖不要用；2＝輸入有問題，看 stderr；3＝字型缺字、換不掉，沒有產生圖：用 `--font` 換字型或改寫批註）；`glyph_fallback` 有內容（例如 ⅔ 換成 2/3）時看一眼紅筆圖，`glyph_check: skipped` 代表沒裝 fontTools、缺字沒檢查；`ring` 是 `skipped` 的圈，回饋單文字有寫到那一步。
 
 ## Gotchas
 
@@ -371,7 +371,7 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/grading-json.md" <<'AGENT
 | `runs` | 否 | 合併了幾次判讀（`vote.py` 會填） |
 | `paper_marks` | 否 | 整張卷子層級的記號，例如總分「選=60」：`{kind, text, where, note}` |
 | `unassigned` | 否 | 對不到任何一題的痕跡：草稿、跨題的大勾、背面透字、塗鴉：`{kind, where, text, note}` |
-| `summary` | 否 | `{total, correct, incorrect, blank, unreadable, needs_review, score, max}`；`make_report.py` 會重算 |
+| `summary` | 否 | `{total, correct, incorrect, blank, unreadable, needs_review, score, max, pending, no_max, unconfirmed}`；`make_report.py` 會重算。`score`／`max` 只加已經給分的題目（0 分也算）；`pending` 是有滿分卻還沒給分（`score: null`）的題數，不算進總分；`no_max` 是有分數卻沒寫滿分的題數，也不算進總分（`--check` 會警告補上 `max`）；`unconfirmed` 是有分數但 `needs_review: true` 的題數 |
 | `items` | 是 | 每題一筆，見下節 |
 
 不放姓名、座號、學號、班級、簽名；`--check` 看到這些欄位名稱會報 ERROR。
@@ -426,7 +426,7 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/grading-json.md" <<'AGENT
 
 ## 紅筆批註（redpen[]）
 
-給 `scripts/redpen.py` 用，格式見那支程式的說明：`{type: check｜cross｜circle｜underline｜note｜score, at: [x, y] 或 box: [左, 上, 右, 下], text}`。座標不可信時不要硬填，省略座標讓程式把文字列在圖下方。
+給 `scripts/redpen.py` 用，一張圖的記號控制在 4～7 個（只留最重要的錯處與一處肯定），有分數的題目在右上角空白放一個 `score`。格式見那支程式的說明：`{type: check｜cross｜circle｜underline｜note｜score, at: [x, y] 或 box: [左, 上, 右, 下], text}`。座標不可信時不要硬填，省略座標讓程式把文字列在圖下方。
 
 `box` 要框住整行字、不要切過字：太窄（寬不到 1.5%）、太矮（高不到 0.8%）、太高（超過 35%，多半框到好幾行）、面積不到 0.02% 或超過 25% 都不畫。
 `circle` 畫的時候會避開卷面筆跡：先試一般的橢圓與放大的橢圓，壓到字（包含被圈的那一行）就沿行距收成圓角框或方框、線條變細；
@@ -747,10 +747,10 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/rubric-grading.md" <<'AGE
 ## 模式 C：照片＋答案詳解
 
 1. 照模式 A 的第 1～3 節（`trace-reading.md`）放大、切題、分痕跡；不同的是正解來自使用者給的詳解（`key_source: answer-key`）。
-2. 每題的最後答案交給 `check_answer.py`；題目要求寫法時（最簡根式、最簡分數、因式分解完）加 `--form`；有單位的應用題看題目要不要求單位，要求就加 `--require-unit`。
+2. 每題的最後答案交給 `check_answer.py`；題目要求寫法時（最簡根式、最簡分數、因式分解完、計算題要算出一個數）加 `--form`；有單位的應用題看題目要不要求單位，要求就加 `--require-unit`。
 3. 答錯而有過程：轉寫、`check_steps.py`、`first_error`。
 4. 有配分：只有對錯的題目照配分給；有部分給分規準時改走模式 D 的做法給分，不自己發明部分分數。
-5. 要給學生紅筆圖：先 `mask_photo.py` 遮掉姓名區，再在遮過的圖上跑 `redpen.py`；最後 `make_report.py` 產生回饋單。
+5. 要給學生紅筆圖：先 `mask_photo.py` 遮掉姓名區，再在遮過的圖上跑 `redpen.py`；最後 `make_report.py` 產生回饋單。一張紅筆圖的記號（勾、叉、圈、底線、批註合起來）控制在 4～7 個，太多就只留最重要的錯處和一處做得好的地方；有分數或級分的題目，在那題右上角空白放一個 `score`（例如 `2/3`）。
 
 ## 模式 D：評分規準給分（會考 0～3 級分、多向度規準、其他科簡答）
 
@@ -758,9 +758,13 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/rubric-grading.md" <<'AGE
 
 - 使用者給的規準優先。
 - 數學課堂教材的規準：執行時唯讀查詢，例如 `python-tools-python ../math-concept-page/scripts/classroom_kit.py rubrics <課程 id>`；題庫、會考題與官方評分規準放在專案的題庫副本（專案 `AGENTS.md` 會寫題庫在哪），也是執行時唯讀打開。
-  - `rubrics` 只讀那一節的手寫題規準檔（`content/written/`），規準寫在投影片活動裡的（八上 3-1、3-2，九上 2-2，以及各節的出場券短答）目前查不到，會回「RUBRICS not found」。這代表查詢工具沒讀到，不代表沒有規準：照下面「找不到規準」處理，回報寫明是哪一節、哪一題。
-  - 同一題在手寫題規準檔與投影片都有規準時，以手寫題規準檔為準（上游建置時會用它換掉投影片裡的版本）。
-  - 拍照題的規準可能只管那一頁的某幾小題（上游檔案的 `items` 是第幾小題，從 0 起）；`rubrics` 目前不印這一欄，多小題的頁面要對回題目再確認規準管哪幾小題。
+  - `rubrics` 先收投影片活動上的規準，再用手寫題規準檔（`content/written/`）換掉同一題的版本（上游建置時也是這個順序），每一筆標明來自哪裡；拍照題會印出規準管第幾小題。回「RUBRICS not found」代表兩邊都沒有：照下面「找不到規準」處理，回報寫明是哪一節、哪一題。
+  - 上游 2026-12-03 起數學科拿掉了打字的出場券短答，舊副本裡才查得到的出場券規準，更新副本後會不見；以目前副本為準。
+- 會考非選：`python3 ../math-concept-page/scripts/content_repo.py rubrics --qid <年>-N<題>` 唯讀查（`--general` 看官方通則）。
+  - 輸出會標規準來自哪裡：會考題是官方原文；翰林這類模擬卷是出版社解答篇的評分指引（不是會考官方）；自編生成題沒有官方指引，是題庫作者寫的暫定規準。級分以四級指引為準；「逐條判準」是規準資料庫作者拆出來的，只拿來找證據。
+  - 判 2 級或 1 級時，對照輸出的「常見錯誤（常見於幾級分）」看學生是不是那一種。
+  - 印出 `RUBRIC pending-official`（會考官方指引還沒公布）或 `RUBRIC no-official`（自編題）的題目，照下面「找不到規準」走暫定判準，全部 `needs_review: true`；印出 `RUBRIC malformed`（結束碼 1）就停下來回報，不用那份規準給分。結束碼 3 是查無題號、4 是規準檔不在。
+  - 官方通則：只有答案、沒有計算過程或說明，給 0 級分。
 - 規準、參考解答、官方樣卷都不複製進技能，也不整段貼進 `GRADING.json`，只引用向度代碼與等級分數。
 - 找不到規準：不要自己編一套當成正式規準。可以先依參考解答寫「暫定判準」給使用者確認，`GRADING.json` 的 `key_source` 寫 `rubric`，並在 `review_reason` 寫明是暫定的，所有題目 `needs_review: true`。
 
@@ -1190,8 +1194,12 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/scripts/check_answer.py" <<'AGENT_LA
   point      坐標：「A(3,-2)」「（3，－2）」；points 是多個點的集合
   step       步驟編號：「第②步」「第 2 步」「步驟二」
   parts      多小題或複合答案：expect 是串列，每一格可以各自指定 type
---form：any（預設）、simplest-radical（最簡根式）、lowest-terms（最簡分數）、factored（因式分解完）、expanded（乘開並合併）
---tolerance：數值容差（絕對值），例如量角器、估算題
+--form：any（預設）、simplest-radical（最簡根式）、lowest-terms（最簡分數）、number（算完的一個數）、
+       factored（因式分解完）、expanded（乘開並合併）
+       simplest-radical 一律精確比對（不套容差）：正解有根號時寫小數近似值算錯；
+       number 擋「照抄題目算式」：值相同但答案還留著 + − × ÷ 次方 根號就不算（計算題用）；
+       number 不管約分（10/4 也過），要約分用 lowest-terms
+--tolerance：數值容差（絕對值），例如量角器、估算題（simplest-radical 不套用）
 --require-unit：正解有單位而學生沒寫時判錯（預設只提醒）
 
 輸出 JSON：verdict 是 correct／incorrect／unreadable／blank 其中之一；value_equal 是值相不相等，
@@ -1210,8 +1218,8 @@ from pathlib import Path
 import sympy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from mathparse import (ParseError, clean, fraction_issues, parse, parse_sympy,  # noqa: E402
-                       radical_issues, same_value, to_sympy)
+from mathparse import (ParseError, clean, exact_equal, fraction_issues, number_issues,  # noqa: E402
+                       parse, parse_sympy, radical_issues, same_value, to_sympy)
 
 VERDICTS = ("correct", "incorrect", "unreadable", "blank")
 BLANK_WORDS = {"", "空白", "沒寫", "未作答", "未答", "不會", "(空白)", "(沒寫)", "〔空白〕", "-", "—"}
@@ -1446,12 +1454,26 @@ def check_number(given: str, expect: str, form: str = "any", tolerance: float | 
         elif e_unit and not g_unit:
             unit_info["ok"] = False
             notes.append("少寫單位")
-    equal = same_value(g_val, e_val, tolerance)
+    review = approx = False
+    if form == "simplest-radical" and not g_val.free_symbols and not e_val.free_symbols:
+        # 最簡根式題精確比對，不套容差：1.618033988749895 不等於 (1+√5)/2（上游 2026-11-27 判分改寫的做法）
+        exact = exact_equal(g_val, e_val)
+        equal = exact is True
+        if exact is None:
+            review = True
+            notes.append("數值看起來相同，但程式證明不了精確相等，請人工確認")
+        elif not exact and re.search(r"\d\.\d|(?<!\d)\.\d", g_body) and not e_val.is_rational:
+            approx = True
+            notes.append("正解是根式，這裡寫的是小數近似值；要寫出根式")
+    else:
+        equal = same_value(g_val, e_val, tolerance)
     issues: list[str] = []
     if equal and form != "any":
         try:
             if form == "simplest-radical":
                 issues = radical_issues(g_body)
+            elif form == "number":
+                issues = number_issues(g_body)
             elif form == "lowest-terms":
                 issues = fraction_issues(g_body)
             elif form == "factored":
@@ -1463,7 +1485,7 @@ def check_number(given: str, expect: str, form: str = "any", tolerance: float | 
     ok = equal and not issues and not (require_unit and unit_info and not unit_info["ok"])
     if equal and issues:
         notes.append("值正確，但" + "、".join(issues))
-    if not equal and not g_val.free_symbols and not e_val.free_symbols:
+    if not equal and not review and not approx and not g_val.free_symbols and not e_val.free_symbols:
         try:
             if abs(complex(sympy.N(g_val - e_val))) < 0.05 * max(1.0, abs(complex(sympy.N(e_val)))):
                 notes.append("很接近但不相等，可能是近似值或抄寫誤差")
@@ -1471,7 +1493,8 @@ def check_number(given: str, expect: str, form: str = "any", tolerance: float | 
             pass
     return _result("correct" if ok else "incorrect", kind, given_value=_fmt(g_val), expect_value=_fmt(e_val),
                    value_equal=equal, form_ok=(not issues) if form != "any" else None,
-                   form_issues=issues or None, unit=unit_info, note="；".join(notes))
+                   form_issues=issues or None, unit=unit_info, note="；".join(notes),
+                   needs_review=review)
 
 
 def factored_issues(body: str) -> list[str]:
@@ -1888,7 +1911,7 @@ def main(argv=None) -> int:
     ap.add_argument("--type", choices=["choice", "multi", "number", "expr", "equation", "solutions",
                                        "inequality", "point", "points", "step", "parts"])
     ap.add_argument("--form", default="any",
-                    choices=["any", "simplest-radical", "lowest-terms", "factored", "expanded"])
+                    choices=["any", "simplest-radical", "lowest-terms", "number", "factored", "expanded"])
     ap.add_argument("--tolerance", type=float)
     ap.add_argument("--require-unit", action="store_true")
     ap.add_argument("--options", help='選項內容 JSON，例如 \'{"A":"12","B":"15"}\'')
@@ -3043,6 +3066,8 @@ def check_scores(it: dict, tag: str, errors: list, warnings: list) -> None:
             warnings.append(f"{tag}：向度 {cid} 沒有 max 也沒有 levels，檢查不了分數是否在規準範圍內")
         total += score
     score, imax = it.get("score"), it.get("max")
+    if _num(score) and imax is None:
+        warnings.append(f"{tag}：有 score 卻沒有 max，這題不會算進總分；補上滿分")
     if score is not None:
         if not _num(score):
             errors.append(f"{tag}：score 要是數字")
@@ -3068,11 +3093,35 @@ def check_scores(it: dict, tag: str, errors: list, warnings: list) -> None:
 
 def summarize(items: list[dict]) -> dict:
     c = Counter(it.get("verdict") for it in items)
-    scores = [it.get("score") for it in items if isinstance(it.get("score"), (int, float))]
-    maxes = [it.get("max") for it in items if isinstance(it.get("max"), (int, float))]
+    def num(x):
+        return isinstance(x, (int, float)) and not isinstance(x, bool)
+    # 只加已經給分的題目（0 分也算）：還沒評分的題目不能用滿分墊高分母，讓總分看起來像拿了 0 分
+    # 分子分母只算「有分數也有滿分」的題目；有分數卻沒寫滿分的另外算 no_max，不混進總分（否則會印出 5／5）
+    scored = [it for it in items if num(it.get("score")) and num(it.get("max"))]
+    scores = [it["score"] for it in scored]
+    maxes = [it["max"] for it in scored]
     return {"total": len(items), **{v: c.get(v, 0) for v in VERDICTS},
             "needs_review": sum(bool(it.get("needs_review")) for it in items),
-            "score": sum(scores) if scores else None, "max": sum(maxes) if maxes else None}
+            "score": sum(scores) if scores else None, "max": sum(maxes) if maxes else None,
+            "pending": sum(1 for it in items if num(it.get("max")) and it.get("score") is None),
+            "no_max": sum(1 for it in items if num(it.get("score")) and not num(it.get("max"))),
+            "unconfirmed": sum(1 for it in scored if it.get("needs_review"))}
+
+
+def score_line(s: dict) -> str:
+    """總分那一句：「已評 X／Y」，另外交代還沒評分與待確認的題數。"""
+    if s["score"] is None:
+        parts = ([f"另有 {s['pending']} 題還沒評分"] if s.get("pending") else []) + \
+                ([f"{s['no_max']} 題有分數但沒寫滿分，不算總分"] if s.get("no_max") else [])
+        return ("；" + "，".join(parts)) if parts else ""
+    line = f"；已評分的題目得 {s['score']}" + (f"／{s['max']}" if s["max"] is not None else "")
+    if s.get("unconfirmed"):                # 緊接在已評分後面：待確認的是已經給分的題目
+        line += f"（其中 {s['unconfirmed']} 題待人確認，分數不是定案）"
+    if s.get("pending"):
+        line += f"，另有 {s['pending']} 題還沒評分，不算進總分"
+    if s.get("no_max"):
+        line += f"，另有 {s['no_max']} 題有分數但沒寫滿分，不算進總分"
+    return line
 
 
 def qname(qid) -> str:
@@ -3101,9 +3150,7 @@ def build_markdown(doc: dict, title: str) -> str:
     s = summarize(items)
     out = [f"# {title}", ""]
     line = f"共 {s['total']} 題：對 {s['correct']}、錯 {s['incorrect']}、空白 {s['blank']}、看不清 {s['unreadable']}"
-    if s["score"] is not None:
-        line += f"；得分 {s['score']}" + (f"／{s['max']}" if s["max"] is not None else "")
-    out += [line + "。", ""]
+    out += [line + score_line(s) + "。", ""]
     if s["needs_review"]:
         out += [f"**有 {s['needs_review']} 題需要人確認**，下面標「需覆核」的題目先不要當成定案。", ""]
     for pm in doc.get("paper_marks", []) or []:
@@ -3159,6 +3206,7 @@ pre{margin:0;white-space:pre-wrap;font:inherit;background:#f6f7f9;border-radius:
 img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px;margin-top:6px}
 .fb{border-left:4px solid var(--bad);padding:4px 10px;margin-top:8px}
 .card.correct-card .fb{border-color:var(--ok)}
+.crit{border-collapse:collapse;width:100%;font-size:.95rem}.crit td,.crit th{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
 @media print{main{padding:0}body{font-size:12pt}}
 """
 
@@ -3179,8 +3227,9 @@ def build_html(doc: dict, title: str, images: dict, base: Path, embed: bool) -> 
              f"<title>{esc(title)}</title><style>{CSS}</style></head><body><main>",
              f"<h1>{esc(title)}</h1>",
              f"<p class=\"sum\">共 {s['total']} 題：對 {s['correct']}、錯 {s['incorrect']}、空白 {s['blank']}、看不清 {s['unreadable']}"
-             + (f"；得分 {s['score']}" + (f"／{s['max']}" if s['max'] is not None else "") if s['score'] is not None else "")
-             + "</p>"]
+             + esc(score_line(s)) + "</p>"]
+    if s["needs_review"]:
+        parts.append(f"<p class=\"sum review\">有 {s['needs_review']} 題需要人確認，標「需覆核」的題目先不要當成定案。</p>")
     for it in doc["items"]:
         v = it.get("verdict", "")
         cls = "card correct-card" if v == "correct" else "card"
@@ -3206,6 +3255,18 @@ def build_html(doc: dict, title: str, images: dict, base: Path, embed: bool) -> 
             fix = (it.get("first_error") or {}).get("fix")
             if fix:
                 parts.append(f"<div>怎麼改：{esc(str(fix))}</div>")
+        crit = [c for c in it.get("criteria") or [] if isinstance(c, dict)]
+        if crit:
+            # 規準評分說明：只列向度名稱、得分與理由，不印規準原文（rubric-grading.md 不貼規準）
+            rows = []
+            for c in crit:
+                got = "" if c.get("score") is None else str(c["score"])
+                full = f" / {c['max']}" if c.get("max") is not None else ""
+                ev = f"<br><span class=\"label\">依據：「{esc(str(c['evidence']))}」</span>" if c.get("evidence") else ""
+                rows.append(f"<tr><td>{esc(str(c.get('label') or c.get('id') or ''))}</td><td>{esc(got + full)}</td>"
+                            f"<td>{esc(str(c.get('why') or ''))}{ev}</td></tr>")
+            parts.append("<div class=\"label\">規準評分</div><table class=\"crit\"><tr><th>向度</th><th>得分</th><th>說明</th></tr>"
+                         + "".join(rows) + "</table>")
         if it.get("error_category"):
             parts.append(f"<div class=\"label\">錯因</div><div>{esc(it['error_category'])}</div>")
         if it.get("feedback"):
@@ -3429,7 +3490,7 @@ import sympy
 
 __all__ = [
     "ParseError", "clean", "parse", "to_sympy", "parse_sympy", "radical_issues",
-    "fraction_issues", "terms_of", "same_value",
+    "fraction_issues", "terms_of", "same_value", "simplest_shape", "exact_equal", "number_issues",
 ]
 
 
@@ -3485,11 +3546,20 @@ def clean(text: object) -> str:
     s = s.replace("÷", "/").replace("≧", "≥").replace("≦", "≤").replace("⩾", "≥").replace("⩽", "≤")
     s = s.replace(">=", "≥").replace("<=", "≤").replace("=<", "≤").replace("!=", "≠")
     s = s.replace("、", ",").replace("；", ";")
-    # 中文分數與帶分數：3分之1 → 1/3；2又1/3、2 1/3 → (2+1/3)
+    # 中文分數與帶分數：3分之1 → 1/3；2又1/3、2 1/3、1 1/(16) → 假分數 (7/3)、(17/16)
     s = re.sub(r"(\d+)\s*分之\s*(\d+)", r"\2/\1", s)
-    s = re.sub(r"(?<![\d.])(\d+)\s*又\s*(\d+)\s*/\s*(\d+)", r"(\1+\2/\3)", s)
-    s = re.sub(r"(?<![\w.)])(\d+)\s+(\d+)\s*/\s*(\d+)", r"(\1+\2/\3)", s)
+    s = re.sub(r"(?<![\d.])(\d+)\s*又\s*\(?(\d+)\)?\s*/\s*\(?(\d+)\)?(?![\d.])", _mixed, s)
+    s = re.sub(r"(?<![\w.)])(\d+)\s+\(?(\d+)\)?\s*/\s*\(?(\d+)\)?(?![\d.])", _mixed, s)
     return s.strip()
+
+
+def _mixed(m) -> str:
+    """帶分數換成假分數：整數部分和分數部分不會被接成一個數（1 7/16 不是 17/16）。
+    分數部分不是真分數（2 5/4、6 0/13）時寫成「整數＋分數」，值照算，寫法檢查會指出來。"""
+    whole, num, den = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    if 0 < num < den:
+        return f"({whole * den + num}/{den})"
+    return f"({whole}+{num}/{den})"
 
 
 # ───────────── 斷詞 ─────────────
@@ -3627,6 +3697,9 @@ def parse(text: str):
         raise ParseError("空白")
     if re.search(r"[=<>≤≥≠]", s):
         raise ParseError("這是關係式，不是單一算式")
+    # 帶分數已在 clean 換掉；剩下「數字 空白 數字」（1 7）看不出是 17 還是兩個數，不可默默接起來
+    if re.search(r"\d\s+\.?\d", s):
+        raise ParseError("數字之間有空白，看不出是一個數還是兩個數")
     toks = _tokens(s)
     if not toks:
         raise ParseError("空白")
@@ -3694,6 +3767,10 @@ def same_value(a, b, tolerance: float | None = None) -> bool:
     except Exception:  # noqa: BLE001 - simplify 偶爾會丟出各種錯
         pass
     syms = sorted(diff.free_symbols, key=lambda s: s.name)
+    if not syms and tolerance is None and diff.is_rational:
+        # 兩邊都是有理數（小數字面值剖析時已是精確分數）：差不是 0 就不相等，不套相對容差
+        # （上游踩坑：1e-9 相對容差讓 9999.750001 對到 9999.75）
+        return False
     if not syms:
         try:
             v = complex(sympy.N(diff, 30))
@@ -3832,7 +3909,169 @@ def radical_issues(text: str) -> list[str]:
             g = math.gcd(g, c)
         if g > 1:
             issues.append("分子分母還能約分")
+    # 上面是逐項找常見原因；再依剖析樹核對整體形狀，擋下乘號、零項、負負、係數寫在根號後、連除等寫法。
+    # 含字母或 π 的答案（2√3x、2π）不做整體形狀檢查，只用上面的逐項檢查：形狀規則是給純數值的根式寫的
+    if not issues and not any(m[0] in ("var", "pi") for m in _walk(node)) and not simplest_shape(node):
+        issues.append(_shape_reason(node))
     return sorted(set(issues), key=issues.index)
+
+
+# ───────────── 最簡根式的整體形狀（依剖析樹，不靠字串）─────────────
+# 合格：一串項相加減，或「（多項）÷ 正整數」。每一項是整數、有限小數、約分的 n/d、√r、k√r、k√r/d、(n/d)√r；
+# r 是大於 1、沒有平方因數的整數；同類方根已合併、有理數項最多一項、沒有 0 項；
+# 不接受明寫的乘號、次方、負負、分母有根號、根號裡有分數或小數、係數寫在根號後面、連續除。
+# 做法參考 math-classroom-kit shared/expr.ts 的 isSimplestRadical（MIT），以 Python 重寫成本檔的樹。
+def _term(neg=False, num=1, den=1, dec=False, rad=1):
+    return {"neg": neg, "num": num, "den": den, "dec": dec, "rad": rad}
+
+
+def _lead_neg(n) -> bool:
+    """最左邊的因數或項是不是負號：`-2√3` 剖析成「(-2) 乘 √3」，負號藏在乘法左邊。"""
+    x = _strip(n)
+    while x[0] in ("imul", "mul", "div", "add", "sub"):
+        x = _strip(x[1])
+    return x[0] == "neg"
+
+
+def _shape_term(n):
+    kind = n[0]
+    if kind == "paren":
+        return _shape_term(n[1])
+    if kind == "neg":
+        if _lead_neg(n[1]):
+            return None                      # -(-2)、-(-2√3)：還有待消去的符號
+        t = _shape_term(n[1])
+        return t and {**t, "neg": not t["neg"]}
+    if kind == "num":
+        raw = n[1]
+        if re.fullmatch(r"\d+", raw):
+            return _term(num=int(raw))
+        if re.fullmatch(r"\d*\.\d+", raw):
+            whole, frac = raw.split(".")
+            num, den = int((whole or "0") + frac), 10 ** len(frac)
+            if num and frac.endswith("0"):
+                return None                  # 1.0√3、2.50：小數尾巴的 0 還沒拿掉
+            g = math.gcd(num, den) or 1
+            return _term(num=num // g, den=den // g, dec=True)
+        return None
+    if kind == "sqrt":
+        r = _int_literal(n[1])
+        if r is None or r < 2 or not _square_free(r):
+            return None
+        return _term(rad=r)
+    if kind == "div":
+        d = _int_literal(n[2])
+        if d is None or d < 2:
+            return None                      # 分母只能是 2 以上的整數
+        a = _shape_term(n[1])
+        if not a or a["den"] != 1 or a["dec"]:
+            return None                      # 3√3/2/3、0.5/2
+        if a["num"] == 0 or math.gcd(a["num"], d) != 1:
+            return None                      # 2√3/4、(-4)/6、0/1
+        return {**a, "den": d}
+    if kind == "imul":
+        a, b = _shape_term(n[1]), _shape_term(n[2])
+        if not a or not b or a["rad"] != 1 or b["rad"] == 1:
+            return None                      # 2(3)、√3√5、√3·2
+        if b["num"] != 1 or b["den"] != 1 or b["neg"] or _strip(n[2])[0] != "sqrt":
+            return None                      # 右邊只能是單獨的 √r
+        return {**a, "rad": b["rad"]}
+    return None                              # 明寫乘號、次方、百分比、絕對值、字母、π
+
+
+def _shape_sum(n, neg, out, first=True) -> bool:
+    if n[0] == "paren":
+        inner = _strip(n)
+        if inner[0] in ("add", "sub"):
+            return False                     # √2+(√3+1)、√2-(√3+1)：多項式外面多一組括號，還要去括號
+    if n[0] in ("add", "sub"):
+        return (_shape_sum(n[1], neg, out, first)
+                and _shape_sum(n[2], (not neg) if n[0] == "sub" else neg, out, False))
+    t = _shape_term(n)
+    if not t or (not first and t["neg"]):
+        return False                         # 4-(-√3)：減負要改成加
+    out.append({**t, "neg": t["neg"] != neg})
+    return True
+
+
+def _terms_ok(ts) -> bool:
+    if any(t["num"] == 0 for t in ts):
+        return False                         # 0√3、√3+0
+    rads = [t["rad"] for t in ts]
+    return len(set(rads)) == len(rads)       # 同類方根、有理數項最多一項
+
+
+def simplest_shape(node) -> bool:
+    """整個答案是不是最簡根式的寫法（看剖析樹，不看化簡後的值）。"""
+    single = _shape_term(node)
+    if single:
+        return single["num"] != 0 or single["rad"] == 1
+    n, neg = _strip(node), False
+    if n[0] == "neg":
+        neg, n = True, _strip(n[1])
+        if _lead_neg(n):
+            return False                     # -(-2)、-(-2√3)：負號藏在第一個因數裡
+    z = _shape_term(n)
+    if z and z["num"] == 0 and z["rad"] == 1:
+        return True
+    if n[0] == "div":
+        inner = _strip(n[1])
+        if inner[0] == "neg":
+            inner = _strip(inner[1])
+            if inner[0] == "neg" or neg:
+                return False                 # -(-(…))/2、-(-(…)/2)：負負還沒化簡
+            lead = inner
+            while lead[0] in ("add", "sub"):
+                lead = _strip(lead[1])
+            if lead[0] == "neg":
+                return False                 # (-(-1-√5))/2：括號前的負號和第一項的負號還沒合併
+        if inner[0] in ("add", "sub"):
+            d = _int_literal(n[2])
+            ts: list = []
+            if d is None or d < 2 or not _shape_sum(inner, False, ts) or not _terms_ok(ts):
+                return False
+            if any(t["den"] != 1 or t["dec"] for t in ts):
+                return False                 # 分子裡不能再有分數或小數
+            g = d
+            for t in ts:
+                g = math.gcd(g, t["num"])
+            return g == 1
+    ts = []
+    return _shape_sum(n, neg, ts) and _terms_ok(ts)
+
+
+def _shape_reason(node) -> str:
+    """形狀不合格時，給學生看得懂的原因（找不到具體原因就用通稱）。"""
+    nodes = list(_walk(node))
+    if any(m[0] == "mul" for m in nodes):
+        return "還有乘號沒乘開"
+    if any(m[0] == "pow" for m in nodes):
+        return "次方還沒算"
+    if any(m[0] == "neg" and _lead_neg(m[1]) for m in nodes) or any(
+            m[0] == "sub" and _lead_neg(m[2]) for m in nodes):
+        return "負負還沒化簡（減去負數要改成加）"
+    if any(m[0] == "imul" and _strip(m[1])[0] == "sqrt" for m in nodes):
+        return "係數要寫在根號前面"
+    if any(m[0] in ("add", "sub") and any(c[0] == "paren" and _strip(c)[0] in ("add", "sub") for c in m[1:3])
+           for m in nodes):
+        return "還有括號可以去掉"
+    if any(m[0] == "num" and re.fullmatch(r"\d*\.\d*0", m[1]) and not re.fullmatch(r"[0.]+", m[1]) for m in nodes):
+        return "小數尾巴的 0 要拿掉"
+    if any(m[0] == "num" and re.fullmatch(r"[0.]+", m[1]) for m in nodes):
+        return "有等於 0 的項，可以拿掉"
+    if any(m[0] == "div" and (_int_literal(m[2]) is None or _strip(m[1])[0] == "div") for m in nodes):
+        return "分母要化成一個正整數"
+    if any(m[0] == "imul" and _strip(m[2])[0] != "sqrt" for m in nodes):
+        return "數和數相乘還沒算"
+    for m in nodes:
+        if m[0] == "div" and _int_literal(m[2]):
+            top = _signed_int(m[1])
+            if top is None:
+                t = _shape_term(m[1])
+                top = t["num"] if t and t["den"] == 1 and not t["dec"] else None
+            if top is not None and math.gcd(abs(top), _int_literal(m[2])) > 1:
+                return "分數還沒約分"            # (-4)/(6)√2、(−4√2)/6
+    return "不是最簡根式的寫法"
 
 
 def fraction_issues(text: str) -> list[str]:
@@ -3860,6 +4099,36 @@ def fraction_issues(text: str) -> list[str]:
             return ["分數還沒約分"]
         return []
     return ["不是最簡分數的寫法"]
+
+
+def exact_equal(a, b) -> bool | None:
+    """沒有字母的兩個值是否精確相等：True／False；SymPy 證明不了時回 None（交給人看）。
+    小數字面值在剖析時已是精確分數，所以 1.732050808 不等於 √3（不靠浮點容差）。"""
+    diff = a - b
+    try:
+        if sympy.simplify(sympy.radsimp(diff)) == 0:
+            return True
+        v = complex(sympy.N(diff, 50))
+    except Exception:  # noqa: BLE001 - simplify、N 偶爾會丟出各種錯
+        return None
+    if abs(v) > 1e-30:
+        return False
+    return None                              # 數值上看不出差別，卻證明不了相等（例如巢狀根號）
+
+
+def number_issues(text: str) -> list[str]:
+    """--form number：答案要是算完的一個數（整數、小數、分數、真分數的帶分數，可帶負號），不能還留著運算。
+    照抄題目算式（403²、2+3）的值也對，但還沒算。這個寫法不管約分（10/4、3/(-4) 都過）：
+    題目要求最簡分數時改用 lowest-terms。"""
+    node = _strip(parse(text))
+    if node[0] == "neg":
+        node = _strip(node[1])
+    if node[0] == "num":
+        return []
+    if node[0] == "div" and _signed_int(node[1]) is not None and _signed_int(node[2]) is not None:
+        return []
+    # 2+5/4、2 5/4（分數部分不是真分數，clean 留成「整數＋分數」）都還沒算完
+    return ["還沒算出結果（答案裡還有運算）"]
 AGENT_LAZYPACK_HOMEWORK_GRADER_SCRIPTS_MATHPARSE_PY_04FCF71C84
 
 # homework-grader/scripts/redpen.py
@@ -3902,8 +4171,14 @@ marks.json 可以是批註陣列、{"marks": […]}，或 GRADING.json（讀每�
 記號旁連編號都放不下就列在圖下方（leader: below）。貼著記號的標籤是 leader: touching。
 --no-ring-avoid（同 --no-ink-avoid）把以上全部回到舊畫法：標籤只看整塊平均筆跡（4%），記號照座標畫。
 輸出一律 PNG；--out 和 --image 是同一個檔、或 --out 已存在（沒加 --force）時拒絕執行。
+缺字檢查：畫之前先讀字型有哪些字（要 fontTools；沒有就在 JSON 寫 glyph_check: skipped，不假裝檢查過）。
+批註文字、題號，以及程式自己會畫的固定字（圖下清單的「• 第 N 題：」「（無文字）」、編號「(1)」）都查。
+字型沒有的字先換成意思相同的寫法（⅔→2/3、✗→×、≤→≦、⇒→→、上標數字→^n…，見 GLYPH_FALLBACK），
+換過的列在 JSON 的 glyph_fallback；還有換不掉的字就不輸出圖，結束碼 3，stderr 列出缺哪些字
+（換字型 --font，或改寫批註）。
 結束碼：0 完成；1 原圖跑前跑後雜湊不同（不該發生，紅筆圖不要用）；2 輸入有問題（找不到或不是圖片、
-批註讀不到或格式不對、--color 不合法、--out 已存在沒加 --force、--out 就是原圖，包含大小寫不同的同一個檔與硬連結）。
+批註讀不到或格式不對、--color 不合法、--out 已存在沒加 --force、--out 就是原圖，包含大小寫不同的同一個檔與硬連結）；
+3 字型缺字、換不掉（沒有產生 --out）。
 輸出先寫到同資料夾的暫存檔，完成後才換上 --out，中途失敗不會留下半張圖。
 """
 from __future__ import annotations
@@ -3939,6 +4214,60 @@ FONT_CANDIDATES = [
     "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
     "C:/Windows/Fonts/msjh.ttc",
 ]
+
+
+# 字型缺字時的替代寫法（意思相同、字型通常有）
+GLYPH_FALLBACK = {
+    "½": "1/2", "⅓": "1/3", "⅔": "2/3", "¼": "1/4", "¾": "3/4", "✗": "×", "✘": "×", "✓": "√", "✔": "√",
+    "∼": "~", "≤": "≦", "≥": "≧", "⩽": "≦", "⩾": "≧", "⇒": "→", "⟹": "→", "−": "-", "∶": ":", "…": "...",
+    "⁰": "^0", "¹": "^1", "²": "^2", "³": "^3", "⁴": "^4", "⁵": "^5", "⁶": "^6", "⁷": "^7", "⁸": "^8", "⁹": "^9",
+}
+
+
+def font_chars(font_path: str):
+    """字型涵蓋的字元集合；沒有 fontTools 或讀不到時回 None（呼叫端標 glyph_check: skipped）。"""
+    try:
+        from fontTools.ttLib import TTCollection, TTFont
+    except ImportError:
+        return None
+    try:
+        if font_path.lower().endswith((".ttc", ".otc")):
+            fonts = TTCollection(font_path).fonts[:1]
+        else:
+            fonts = [TTFont(font_path, lazy=True)]
+        chars = set()
+        for f in fonts:
+            for table in f["cmap"].tables:
+                chars.update(table.cmap.keys())
+        return chars
+    except Exception:  # noqa: BLE001 - 字型格式的錯很多種，一律當成沒檢查
+        return None
+
+
+# 程式自己會畫的固定字：圖下清單的「• 第 N 題：…（無文字）」、勾叉放不下時的「打勾／打叉」、編號標籤「(1)」
+FIXED_TEXT = "• 第 題：批註（無文字）打勾打叉()0123456789"
+
+
+def fix_glyphs(marks: list[dict], chars) -> tuple[list[dict], dict, set]:
+    """把批註文字裡字型沒有的字換成替代寫法；回傳（新批註、換了哪些、換不掉的字）。"""
+    fallback, missing, out = {}, set(), []
+    for m in marks:
+        text = str(m.get("text", "") or "")
+        new = []
+        for ch in text:
+            if ch.isspace() or ord(ch) in chars:
+                new.append(ch)
+            elif ch in GLYPH_FALLBACK and all(ord(c) in chars for c in GLYPH_FALLBACK[ch]):
+                fallback[ch] = GLYPH_FALLBACK[ch]
+                new.append(GLYPH_FALLBACK[ch])
+            else:
+                missing.add(ch)
+                new.append(ch)
+        out.append({**m, "text": "".join(new)} if m.get("text") is not None else m)
+    for m in marks:                          # 題號會出現在圖下清單
+        missing.update(ch for ch in str(m.get("item", "") or "") if not ch.isspace() and ord(ch) not in chars)
+    missing.update(ch for ch in FIXED_TEXT if not ch.isspace() and ord(ch) not in chars)
+    return out, fallback, missing
 
 
 def sha256(path: Path) -> str:
@@ -4521,12 +4850,26 @@ def main(argv=None) -> int:
         return 2
     hexcolor = args.color.lstrip("#")
     color = tuple(int(hexcolor[i:i + 2], 16) for i in (0, 2, 4))
+    glyph_check, glyph_fallback = "no-font", {}
+    if font:
+        chars = font_chars(font)
+        if chars is None:
+            glyph_check = "skipped"
+        else:
+            marks, glyph_fallback, missing = fix_glyphs(marks, chars)
+            if missing:
+                print("字型缺字、換不掉，沒有產生紅筆圖：" + " ".join(sorted(missing))
+                      + f"（字型 {font}；用 --font 換字型，或改寫批註）", file=sys.stderr)
+                return 3
+            glyph_check = "ok"
     try:
         report = draw_marks(image, marks, out, font, args.force, color, ring_avoid=not args.no_ring_avoid,
                             box_limits=LEGACY_BOX_LIMITS if args.legacy_box_limits else None)
     except InputError as err:
         print(err, file=sys.stderr)
         return 2
+    report["glyph_check"] = glyph_check
+    report["glyph_fallback"] = glyph_fallback
     if not font:
         report["warning"] = "找不到中文字型：只畫記號，文字都列在 text_only"
     print(json.dumps(report, ensure_ascii=False, indent=1))
@@ -5509,6 +5852,72 @@ def test_mask_rejects_bad_input(photo, tmp_path):
     assert res.returncode == 2
     with pytest.raises(SystemExit):
         mask(photo, photo, [[0.1, 0.1, 0.2, 0.2]])
+
+
+# ───── 缺字檢查（2026-12-07，triangle-geometry-8 核對 F3）─────
+def _run_redpen(photo, tmp_path, text, extra=()):
+    marks = tmp_path / "m.json"
+    marks.write_text(json.dumps([{"type": "note", "at": [0.7, 0.2], "text": text}], ensure_ascii=False), encoding="utf-8")
+    out = tmp_path / "o.png"
+    r = subprocess.run([sys.executable, str(SCRIPTS / "redpen.py"), "--image", str(photo), "--marks", str(marks),
+                        "--out", str(out), *extra], capture_output=True, text=True)
+    return r, out
+
+
+def test_fix_glyphs_replaces_and_reports():
+    from redpen import FIXED_TEXT, fix_glyphs
+    chars = {ord(c) for c in "0123456789/×x≦ 對" + FIXED_TEXT}
+    marks, fb, missing = fix_glyphs([{"type": "note", "text": "⅔ ✗ x≤5"}, {"type": "note", "text": "𝔸"}], chars)
+    assert marks[0]["text"] == "2/3 × x≦5"
+    assert fb == {"⅔": "2/3", "✗": "×", "≤": "≦"}
+    assert missing == {"𝔸"}
+
+
+def test_fix_glyphs_checks_fixed_text_and_item_labels():
+    from redpen import fix_glyphs
+    chars = {ord(c) for c in "好 第題：批註（無文字）打勾打叉()0123456789"}      # 少了「•」
+    _, _, missing = fix_glyphs([{"type": "note", "text": "好", "item": "甲"}], chars)
+    assert missing == {"•", "甲"}
+
+
+def _need_font_and_fonttools():
+    from redpen import font_chars
+    font = find_font()
+    if not font or font_chars(font) is None:
+        pytest.skip("沒有中文字型或 fontTools")
+
+
+def test_redpen_glyph_fallback_reported(photo, tmp_path):
+    _need_font_and_fonttools()
+    from redpen import font_chars
+    chars = font_chars(find_font())
+    r, out = _run_redpen(photo, tmp_path, "⅔ ✗ x≥5")
+    assert r.returncode == 0, r.stderr
+    rep = json.loads(r.stdout)
+    assert rep["glyph_check"] == "ok" and out.exists()
+    expect = {c for c in "⅔✗≥" if ord(c) not in chars}           # 字型本來就有的字不用換
+    assert set(rep["glyph_fallback"]) == expect
+
+
+def test_redpen_missing_glyph_exit_3_writes_nothing(photo, tmp_path):
+    _need_font_and_fonttools()
+    r, out = _run_redpen(photo, tmp_path, "𝔸𝔹")
+    assert r.returncode == 3
+    assert "缺字" in r.stderr and "𝔸" in r.stderr
+    assert not out.exists()
+
+
+def test_glyph_check_skipped_without_fonttools(photo, tmp_path, monkeypatch, capsys):
+    import redpen
+    if not find_font():
+        pytest.skip("沒有中文字型")
+    monkeypatch.setattr(redpen, "font_chars", lambda path: None)
+    marks = tmp_path / "m.json"
+    marks.write_text(json.dumps([{"type": "note", "at": [0.7, 0.2], "text": "好"}], ensure_ascii=False), encoding="utf-8")
+    code = redpen.main(["--image", str(photo), "--marks", str(marks), "--out", str(tmp_path / "o.png")])
+    assert code == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["glyph_check"] == "skipped" and rep["glyph_fallback"] == {}
 AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_IMAGES_PY_349E5CC5D7
 
 # homework-grader/tests/test_make_report.py
@@ -5785,6 +6194,71 @@ def test_writing_level_rules():
     assert any("0～6" in e for e in errors_of(_writing_doc(score=7, levels=None)))
     errs, warns = check(_writing_doc(criteria=[]))
     assert errs == [] and any("四個向度" in w for w in warns)
+
+
+def _scored_doc():
+    doc = copy.deepcopy(GOOD)
+    doc["mode"] = "D"
+    doc["items"] = [
+        {"id": "1", "final": "x", "verdict": "correct", "score": 3, "max": 3, "feedback": "完整", "confidence": 0.9,
+         "needs_review": False, "evidence": "e",
+         "criteria": [{"id": "plan", "label": "策略", "score": 2, "max": 2, "why": "列式正確", "evidence": "2x=10"},
+                      {"id": "calc", "label": "計算", "score": 1, "max": 1, "why": "算對"}]},
+        {"id": "2", "final": "?", "verdict": "unreadable", "score": None, "max": 3, "feedback": "看不清", "confidence": 0.3,
+         "needs_review": True, "review_reason": "看不清", "evidence": "e"},
+        {"id": "3", "final": "", "verdict": "blank", "score": 0, "max": 3, "feedback": "沒寫", "confidence": 0.9,
+         "needs_review": False, "evidence": "e"},
+    ]
+    return doc
+
+
+def test_summary_leaves_ungraded_items_out_of_the_total():
+    from make_report import summarize
+    s = summarize(_scored_doc()["items"])
+    assert (s["score"], s["max"], s["pending"], s["unconfirmed"]) == (3, 6, 1, 0)   # 0 分題算進去，null 題不算
+    md = build_markdown(_scored_doc(), "t")
+    page = build_html(_scored_doc(), "t", {}, Path("."), False)
+    for text in (md, page):
+        assert "3／9" not in text and "3／6" in text and "還沒評分" in text
+    assert "需要人確認" in page                                        # 回饋單也要有需覆核提示
+
+
+def test_unconfirmed_scores_are_flagged():
+    from make_report import summarize
+    doc = _scored_doc()
+    doc["items"][0]["needs_review"] = True
+    s = summarize(doc["items"])
+    assert s["unconfirmed"] == 1
+    assert "待人確認" in build_markdown(doc, "t")
+
+
+def test_feedback_shows_criteria_table_without_rubric_text():
+    page = build_html(_scored_doc(), "t", {}, Path("."), False)
+    assert "規準評分" in page and "策略" in page and "列式正確" in page and "2x=10" in page
+    plain = build_html(copy.deepcopy(GOOD), "t", {}, Path("."), False)
+    assert "規準評分" not in plain
+
+
+def test_score_without_max_is_not_mixed_into_total():
+    from make_report import summarize
+    items = [{"id": "1", "score": 2}, {"id": "2", "score": 3, "max": 5}]
+    s = summarize(items)
+    assert (s["score"], s["max"], s["no_max"]) == (3, 5, 1)        # 不能印出 5／5
+    doc = _scored_doc()
+    doc["items"][0].pop("max")
+    md = build_markdown(doc, "t")
+    assert "沒寫滿分" in md and "0／3" in md
+    warns = check(doc)[1]
+    assert any("沒有 max" in w for w in warns)
+
+
+def test_score_line_keeps_unconfirmed_with_scored_items():
+    import make_report
+    s = make_report.summarize([{"id": "1", "score": 2, "max": 5, "needs_review": True},
+                               {"id": "2", "score": None, "max": 5}])
+    line = make_report.score_line(s)
+    assert "得 2／5（其中 1 題待人確認" in line
+    assert line.index("待人確認") < line.index("還沒評分")
 AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_MAKE_REPORT_PY_E104167CD3
 
 # homework-grader/tests/test_redpen_ring.py
@@ -6182,6 +6656,161 @@ def test_wide_channel_far_label_gets_leader_line(tmp_path):
     assert e["ring"] != "skipped" and e.get("leader") == "line", e
     assert pressed_on_ink(p, tmp_path / "o.png") == 0 and not rep["text_only"]
 AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_REDPEN_RING_PY_D908E61A71
+
+# homework-grader/tests/test_simplest_radical_shape.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/tests/test_simplest_radical_shape.py")"
+cat > "{{SYNC_ROOT}}/skills/homework-grader/tests/test_simplest_radical_shape.py" <<'AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_SIMPLEST_RADICAL_SHAPE_PY_40FBCA9854'
+"""最簡根式的整體形狀、精確比對、帶分數與數字間空白（2026-12-07，對照 math-classroom-kit 2026-11-27 判分改寫）。"""
+import pytest
+
+from check_answer import check
+from mathparse import ParseError, clean, number_issues, parse, simplest_shape
+
+SR = {"form": "simplest-radical"}
+
+SIMPLEST = ["2√3", "3+2√2", "√6/3", "-5√2", "7", "(3+√2)/2", "2sqrt(3)", "4√6/3+√2", "(2/3)√6", "-2√2/3",
+            "(-2)/(3)√(2)", "-((2)/(3))√(2)", "(-2√(2))/(3)", "(1+2√3)/4", "(3-√5)/2", "5/2", "0", "0.0",
+            "0.5√(3)", "0.5+√3", "-(5-√(13))/(6)", "（√5＋√3）／２", "100000001√2/3-141421358/3",
+            "-(3+√2)"]   # 整個多項式前面一個負號，上游也算最簡
+NOT_SIMPLEST = ["√12", "1/√2", "√2+√2", "3+1+√2", "√13√5", "2√3/4", "(2/4)√3", "(6-3√2)/3",
+                "(2)(3)", "2(3)", "(√3)2", "√(3)2", "2(1√(3))", "-(-2)", "2⁴", "√2^2", "(1/3)√(3)(3/2)",
+                "√(3)+0/(1)", "(0)/(1)√(3)", "√3/4/0.5", "0√3", "0+√3", "√3+.0", "4-(-√(3))",
+                "(-5-(-√(13)))/(6)", "(1/2)×2√3"]
+
+
+@pytest.mark.parametrize("text", SIMPLEST)
+def test_simplest_forms_pass(text):
+    assert simplest_shape(parse(text)), text
+    assert check(text, text, **SR)["verdict"] == "correct", text
+
+
+@pytest.mark.parametrize("text", NOT_SIMPLEST)
+def test_not_simplest_forms_fail(text):
+    res = check(text, text, **SR)
+    assert res["verdict"] == "incorrect", text
+    assert res["value_equal"] is True and res["form_issues"], text
+
+
+@pytest.mark.parametrize("given,expect", [
+    ("1.618033988749895", "(1+√5)/2"),     # 浮點近似：舊版在 1e-9 容差內判對
+    ("-4√2+1.732050808", "-4√2+√3"),       # 只把一項換成近似值
+    ("2.232050808", "0.5+√3"),
+    ("√3+0.0000000001", "√3"),
+    ("1.0000000000000001√3", "√3"),
+])
+def test_decimal_approximation_is_wrong_for_radical_answers(given, expect):
+    res = check(given, expect, **SR)
+    assert res["verdict"] == "incorrect"
+    assert res["value_equal"] is False
+
+
+def test_approximation_note_and_no_tolerance():
+    res = check("1.414", "√2", form="simplest-radical", tolerance=0.01)
+    assert res["verdict"] == "incorrect" and "小數近似值" in res["note"]
+
+
+@pytest.mark.parametrize("given,expect", [("2.5", "5/2"), ("0.5+√3", "(1+2√3)/2"), ("0.5√(3)", "√3/2"),
+                                          ("√3-4√2", "-4√2+√3"), ("-(5-√(13))/(6)", "(-5+√13)/6")])
+def test_exact_decimals_and_reordered_terms_pass(given, expect):
+    assert check(given, expect, **SR)["verdict"] == "correct"
+
+
+def test_reason_messages():
+    assert "乘號" in "".join(check("(1/2)×2√3", "√3", **SR)["form_issues"])
+    assert "0" in "".join(check("0+√3", "√3", **SR)["form_issues"])
+    assert "約分" in "".join(check("(-4)/(6)√(2)", "-2√2/3", **SR)["form_issues"])
+    assert "負負" in "".join(check("4-(-√3)", "4+√3", **SR)["form_issues"])
+    assert "負負" in "".join(check("-(-2√3)", "2√3", **SR)["form_issues"])
+    assert "根號前面" in "".join(check("√(3)2", "2√3", **SR)["form_issues"])
+
+
+@pytest.mark.parametrize("given,expect,verdict", [
+    ("1 1/16", "17/16", "correct"),
+    ("１　１／１６", "17/16", "correct"),
+    ("1 1/(16)", "17/16", "correct"),
+    ("1 7/16", "17/16", "incorrect"),
+    ("1 7/(16)", "17/16", "incorrect"),       # 舊版把空白拿掉，變成 17/(16) 判對
+    ("2 5/4", "25/4", "incorrect"),
+    ("6 0/13", "60/13", "incorrect"),
+    ("-1 1/2", "-3/2", "correct"),
+    ("2又1/3", "7/3", "correct"),
+])
+def test_mixed_numbers(given, expect, verdict):
+    assert check(given, expect)["verdict"] == verdict
+    if verdict == "correct":
+        assert check(given, expect, **SR)["verdict"] == "correct"   # 帶分數在最簡根式題也算最簡
+
+
+def test_mixed_number_becomes_improper_fraction():
+    assert clean("1 1/16") == "(17/16)"
+    assert clean("2 5/4") == "(2+5/4)"
+
+
+@pytest.mark.parametrize("text", ["1 7", "12 000", "3 .5"])
+def test_digits_separated_by_space_are_unreadable(text):
+    with pytest.raises(ParseError):
+        parse(text)
+    res = check(text, "17")
+    assert res["verdict"] == "unreadable" and res["needs_review"]
+
+
+@pytest.mark.parametrize("given,verdict", [("162409", "correct"), ("403^2", "incorrect"), ("403²", "incorrect"),
+                                           ("400^2+2*400*3+9", "incorrect"), ("-7", "correct")])
+def test_form_number_rejects_copied_expression(given, verdict):
+    expect = "-7" if given == "-7" else "162409"
+    res = check(given, expect, form="number")
+    assert res["verdict"] == verdict
+    if verdict == "incorrect":
+        assert res["value_equal"] is True and "還沒算" in res["form_issues"][0]
+
+
+@pytest.mark.parametrize("text,ok", [("3/4", True), ("0.75", True), ("1 1/2", True), ("-6/8", True),
+                                     ("10/4", True), ("3/(-4)", True),          # number 不管約分，要約分用 lowest-terms
+                                     ("2 5/4", False), ("2+5/4", False), ("1/2+1/4", False), ("√9", False)])
+def test_number_issues(text, ok):
+    assert (number_issues(text) == []) is ok
+
+
+def test_rational_answers_compare_exactly_without_tolerance():
+    assert check("9999.750001", "9999.75")["verdict"] == "incorrect"      # 舊版 1e-9 相對容差會判對
+    assert check("9999.75", "39999/4")["verdict"] == "correct"
+    assert check("9999.750001", "9999.75", tolerance=0.001)["verdict"] == "correct"   # 明寫容差照用
+    assert check("3.14159265358979", "pi")["verdict"] == "correct"        # 無理數仍用數值比對
+
+
+def test_number_form_says_not_finished_for_improper_mixed():
+    for g in ("2+5/4", "2 5/4"):
+        assert "還沒算出結果" in number_issues(g)[0]
+
+
+# ───── 獨立審查（2026-12-07）找到的退化與漏洞 ─────
+@pytest.mark.parametrize("text", ["2√3x", "x√2", "2x√3", "√2a", "3√2a", "2π", "√3π", "2√3x+1"])
+def test_letters_and_pi_are_not_rejected_by_shape(text):
+    assert check(text, text, **SR)["verdict"] == "correct", text
+
+
+@pytest.mark.parametrize("text", ["x√12", "x√2+x√2", "2√3/√3x"])
+def test_letters_still_get_per_term_checks(text):
+    assert check(text, text, **SR)["verdict"] == "incorrect", text
+
+
+@pytest.mark.parametrize("text", ["(-(-1-√5))/2", "√2+(√3+1)", "√2-(√3+1)", "1.0√3", "2.50+√3",
+                                  "-(-2√3)", "-(-3√2)/2", "-(-2√3)+1", "1-(-2√3)"])
+def test_review_found_non_simplest(text):
+    res = check(text, text, **SR)
+    assert res["verdict"] == "incorrect" and res["value_equal"] is True, text
+
+
+@pytest.mark.parametrize("text", ["-(1+√5)/2", "(-1-√5)/2", "0.5√3", "0.0"])
+def test_review_kept_simplest(text):
+    assert check(text, text, **SR)["verdict"] == "correct", text
+
+
+def test_review_reason_messages():
+    assert check("√2+(√3+1)", "√2+√3+1", **SR)["form_issues"] == ["還有括號可以去掉"]
+    assert check("1.0√3", "√3", **SR)["form_issues"] == ["小數尾巴的 0 要拿掉"]
+    assert "負負" in check("(-(-1-√5))/2", "(1+√5)/2", **SR)["form_issues"][0]
+AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_SIMPLEST_RADICAL_SHAPE_PY_40FBCA9854
 
 # homework-grader/tests/test_vote.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/homework-grader/tests/test_vote.py")"

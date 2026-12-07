@@ -162,8 +162,8 @@ name: mock-exam-builder
 description: "觸發：會考或學測模擬卷、段考卷（國小國中高中）、照卷型出卷、依等第或弱點出卷、分批接著出卷；含規準樣卷與 PDF。"
 metadata:
   short-description: "依會考、學測、段考卷型排藍圖、出整份卷（國小到高中各科），跑分階段品質關卡、樣卷盲改、排版成正式卷或段考卷 PDF 並換算參考等級"
-  version: "0.6.0"
-  last-updated: "2026-12-05"
+  version: "0.7.0"
+  last-updated: "2026-12-07"
 ---
 
 # 模擬卷（mock-exam-builder）
@@ -177,6 +177,7 @@ metadata:
 - 「國小三年級數學期中考」「國中國文段考卷，選擇 20 題、閱讀題組 6 題」→ `school-國小／國中／高中`，`--blocks` 調區塊；照學校考古題的卷型 → `--form bank`。
 - 「孩子會考大概 C，出一份練到 B 的卷子」「考完幫我換算等級」「依這次診斷的弱點出一份補強卷」。
 - 「這份卷分幾次寫完」「接著上次的卷子出」→ `scripts/workflow.py`，換對話只讀卷資料夾的 `NEXT.md`。
+- 「這份卷第 3、7 題有問題，幫我改」→ **修正模式**：沒問題的題目保留不動，只把有問題的題目改好用 `save-batch --replace` 換掉（改過的題目審查紀錄自動回到待審），再重跑第 5～7 步的整卷檢查、盲測與排版；回報寫明是修正版、改了哪幾題，不當成新出的一份卷。
 - 「這題要配長條圖／臺灣縣市分級圖／三角形」→ 題目寫 `visual`，`figure.py` 畫；「社會題要一張真實照片」→ `photo.py search`，經同意才下載。
 
 ## 什麼時候不用
@@ -221,11 +222,11 @@ metadata:
    - **不限範圍，用正式考試形式**：國中用 `cap-<科目>` 全六冊會考卷型，高中用 `gsat-<科目>` 學測卷型；接著問難度或等第目標。
 
    只有這次的要求已經明說是哪一種（點名了冊別或單元，或說了「全冊會考」「學測模擬」），才不再問，並在第一則回覆寫出照哪一種做。提問用 Agent 原生的選項介面（Claude 的提問工具、Codex 與 AntiGravity 的選項介面）；沒有就列兩個編號選項等回覆。其他輸入照〈需要的輸入〉補問；`python3 scripts/paper.py forms` 看卷型（`cap-*` 會考、`gsat-*` 學測、`school-*` 段考通用、`bank` 照學校題庫）。
-2. **開卷與藍圖**：使用者指定範圍（「八上自然 1-1～2-3」「社會七上」「只考 Ba-IV」「這幾張題型卡」）時，先用 `question-bank-builder` 的 `scope.py resolve` 做 `SCOPE.json`，`plan`／`workflow.py init` 加 `--scope <檔>`：建議代碼與題型卡只從範圍內取，藍圖 `meta.scope` 記範圍；`check`（或 `--scope`）對範圍外的代碼段考與學校卷型判 ERROR、會考與學測卷型判 WARN（規格與語意見 `../question-bank-builder/references/scope.md`）。一次寫完的小卷用 `python3 scripts/paper.py plan --form <卷型> … --out <卷資料夾>/blueprint.json`；整份卷或要分批寫，用 `python3 scripts/workflow.py init <卷資料夾> --form <卷型> [--subject 數學] [--stage 國小] [--books …] [--level …] [--target C-B] [--blocks 是非:10x2,選擇:10x3] [--bank <題庫>] [--baseline <baseline.json>]`，之後每一步看 `NEXT.md`。會考卷型的題位目標通過率＝官方同題號平均＋難度位移；學測、段考沒有題位通過率，依基準檔或學習階段預設比例排前易後難。
-3. **寫題**：照 `references/workflow.md`〈寫一題的順序〉盲寫，格式照 `references/paper-schema.md`，各科要點讀 `references/subject-guides.md`。每題填 `originality`（範本 `assets/originality-record.json`），時事題填 `current_context`，需要圖的題目寫 `visual`（先寫資料、用資料解一次題）。分批：`workflow.py expand` 一批 2～4 題骨架 → 填好 → `save-batch`；或每寫 3～5 題跑 `paper.py check <paper.json> --partial`。
+2. **開卷與藍圖**：使用者指定範圍（「八上自然 1-1～2-3」「社會七上」「只考 Ba-IV」「這幾張題型卡」）時，先用 `question-bank-builder` 的 `scope.py resolve` 做 `SCOPE.json`，`plan`／`workflow.py init` 加 `--scope <檔>`：建議代碼與題型卡只從範圍內取，藍圖 `meta.scope` 記範圍；`check`（或 `--scope`）對範圍外的代碼段考與學校卷型判 ERROR、會考與學測卷型判 WARN（規格與語意見 `../question-bank-builder/references/scope.md`）。一次寫完的小卷用 `python3 scripts/paper.py plan --form <卷型> … --out <卷資料夾>/blueprint.json`；整份卷或要分批寫，用 `python3 scripts/workflow.py init <卷資料夾> --form <卷型> [--subject 數學] [--stage 國小] [--books …] [--level …] [--target C-B] [--blocks 是非:10x2,選擇:10x3] [--bank <題庫>] [--baseline <baseline.json>]`，之後每一步看 `NEXT.md`。會考卷型的題位目標通過率＝官方同題號平均＋難度位移；學測、段考沒有題位通過率，依基準檔或學習階段預設比例排前易後難。全六冊的會考數學、國文、英語，`init`（和 `paper.py plan`）會照官方 113～115 年各單元題數替題位排好 `unit`；社會、自然的 `strand`（分科）也照官方比例短段穿插排好；可以互換題位，完成卷要在範圍內（`gates.py` 的單元涵蓋關卡會擋）。不給 `--seed` 時每份卷抽籤不同，種子記在 `meta.seed`。
+3. **寫題**：照 `references/workflow.md`〈寫一題的順序〉盲寫，格式照 `references/paper-schema.md`，各科要點讀 `references/subject-guides.md`。每題填 `originality`（範本 `assets/originality-record.json`），時事題填 `current_context`，需要圖的題目寫 `visual`（先寫資料、用資料解一次題）。分批：`workflow.py expand` 一批 2～4 題骨架 → 填好 → `save-batch`（存之前自動跑這一批的格式檢查、`paper.py check --partial` 與 `gates.py` 單題關卡，有 ERROR 整批不存）；不用 workflow 的小卷，每寫 3～5 題跑 `paper.py check <paper.json> --partial`。會考、學測每題都要寫 `estimated_p`，缺了全卷檢查是 ERROR。
 4. **非選與寫作**：寫規準與樣卷（會考非選 3／2／1 分、寫作 6／4／2 級分；學測與段考照自己的配分），交給 `homework-grader` 模式 D 盲改，結果寫進 `sample_check`。
-5. **全卷檢查**：`python3 scripts/paper.py check <paper.json> [--bank <題庫>] [--blueprint <藍圖>]` 要 `errors=0`，WARN 都看過。它同時跑 `gates.py` 的分學習階段關卡（規則見 `references/quality-gates.md` 與 `references/originality-and-sourcing.md`）；有 workflow 時改用 `workflow.py auto-review`（必改／建議改／可接受）。
-6. **產生卷子**：`python-tools-python scripts/paper.py render <paper.json> --out <資料夾> --pdf [--layout official|school|plain]`：題本、答案卷、內部審查版（HTML、PDF、`layout-manifest.json`），有 `visual` 的題目自動畫圖，排完自動跑 `layout_check.py`，沒有 ERROR 的 PDF 加出處標記。數學紙本另可用 `math-practice-kit` 的 `make_exam_docx.py --check` 出 Word。**每一頁都轉圖用眼睛看**（`layout_check.py inspect <PDF> --rasters <資料夾>`）。
+5. **全卷檢查**：`python3 scripts/paper.py check <paper.json> [--bank <題庫>] [--blueprint <藍圖>]` 要 `errors=0`，WARN 都看過。它同時跑 `gates.py` 的分學習階段關卡（規則見 `references/quality-gates.md` 與 `references/originality-and-sourcing.md`）；有 workflow 時改用 `workflow.py auto-review`（必改／建議改／可接受）；任何一個檢查程式跑到一半出錯或找不到，都算全卷必改，不當作通過。手上有真卷語料或題庫時，再跑 `question-bank-builder` 的 `corpus.py calibrate <paper.json> --against <語料或題庫>`：總字數低於最薄真卷 85% 是 ERROR，卷子太薄要補真材料，不放大字或加空白。
+6. **產生卷子**：`python-tools-python scripts/paper.py render <paper.json> --out <資料夾> --pdf [--layout official|school|plain]`：題本、答案卷、內部審查版（HTML、PDF、`layout-manifest.json`），有 `visual` 的題目自動畫圖，排完自動跑 `layout_check.py`，沒有 ERROR 的 PDF 加出處標記，結果寫進輸出資料夾的 `layout-check.json`（綁 `paper.json` 的雜湊）；`workflow.py advance` 只認這一版、有跑檢查、沒有 ERROR、有 PDF 的最新紀錄，加 `--no-check`、`--legacy` 或沒加 `--pdf` 排的不算排好。數學紙本另可用 `math-practice-kit` 的 `make_exam_docx.py --check` 出 Word。**每一頁都轉圖用眼睛看**（`layout_check.py inspect <PDF> --rasters <資料夾>`）。
 7. **盲測**：`workflow.py blind-packet` 產生不含答案的盲測包，交給另一個 Agent 作答，答案不同的題目檢查有沒有歧義，修好再跑第 5 步。會考、學測一定要盲測；段考可以 `advance --skip 盲測 --reason`。
 8. **交付**：說清楚檔案在哪、題數與難度、預估平均通過率、哪些題改編或用了原題（`private`）、盲測與樣卷盲改結果、卷末圖片出處、考完怎麼用 `paper.py score` 換算參考等級。要放網站或交給別人的 PDF，先跑 `layout_check.py provenance verify <PDF> --paper paper.json`。
 
@@ -312,6 +313,7 @@ metadata:
 ## Gotchas
 
 - **沒先問就自己決定範圍**：使用者只說「出一份模擬卷」，就猜成全冊會考或某個範圍，出完才發現不是要的。第 1 步一定先問「限定範圍」還是「不限範圍、用正式考試形式」。
+- **會考卷整份擠在幾個單元**：題位只抽代碼時，曾出現 25 題裡 5 題統計機率、圓與相似形一題都沒有。全六冊的會考數學、國文、英語用 `init` 排好的 `unit`，每題保留 `unit` 欄位；`gates.py` 的單元涵蓋關卡比官方 113～115 年各單元題數，超出範圍是 ERROR（限定冊別的卷子不比）。
 - **小卷子硬換算等級**：8 題的卷子也會被換成會考等級，一題就差十分。用 `score`，它在題數不到官方一半時只給答對率。
 - **難度憑感覺**：「C 到 B」只能靠猜。用 `plan` 的題位目標通過率，題目寫 `estimated_p`，`check` 會和藍圖比平均與前中後三段。
 - **沒有比對歷屆題就交卷**：`check` 會比官方會考指紋、題庫指紋（中文、英文 5 字片段、選文）與題庫原文；指紋只抓字面相同，換句話說、換數字、換情境抓不到，數學式也要人審（`references/quality-gates.md`〈要人審的〉）。
@@ -576,7 +578,36 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
    },
    "stage": "國中",
    "exam": "會考",
-   "options_per_choice": 4
+   "options_per_choice": 4,
+   "unit_ranges": {
+    "source": "官方 113～115 年會考選擇題逐題分類的每卷題數（三年不同時上下各放寬 1 題）。數字取自 alenhu2005/taiwan-cap-exam（MIT）scripts/cap_units.py 的量測；自然的生物、理化、地球科學比例在 rules.strand_share",
+    "counts": {
+     "語文知識": [
+      6,
+      10
+     ],
+     "詩歌": [
+      2,
+      5
+     ],
+     "文言文本": [
+      9,
+      12
+     ],
+     "白話文學": [
+      5,
+      8
+     ],
+     "資訊與圖表": [
+      12,
+      16
+     ]
+    },
+    "single_only": [
+     "語文知識"
+    ],
+    "group_only": []
+   }
   },
   "cap-英語": {
    "subject": "英語",
@@ -715,7 +746,51 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
    },
    "stage": "國中",
    "exam": "會考",
-   "options_per_choice": 4
+   "options_per_choice": 4,
+   "unit_ranges": {
+    "source": "官方 113～115 年會考選擇題逐題分類的每卷題數（三年不同時上下各放寬 1 題）。數字取自 alenhu2005/taiwan-cap-exam（MIT）scripts/cap_units.py 的量測；自然的生物、理化、地球科學比例在 rules.strand_share",
+    "counts": {
+     "字彙": [
+      7,
+      12
+     ],
+     "文法": [
+      7,
+      12
+     ],
+     "實用文本": [
+      2,
+      6
+     ],
+     "圖文對話": [
+      0,
+      5
+     ],
+     "記敘文本": [
+      2,
+      6
+     ],
+     "說明文本": [
+      7,
+      11
+     ],
+     "克漏字": [
+      4,
+      6
+     ]
+    },
+    "single_only": [
+     "字彙",
+     "文法"
+    ],
+    "group_only": [
+     "實用文本",
+     "圖文對話",
+     "記敘文本",
+     "說明文本",
+     "克漏字"
+    ]
+   }
   },
   "cap-數學": {
    "subject": "數學",
@@ -801,7 +876,60 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
    },
    "stage": "國中",
    "exam": "會考",
-   "options_per_choice": 4
+   "options_per_choice": 4,
+   "unit_ranges": {
+    "source": "官方 113～115 年會考選擇題逐題分類的每卷題數（三年不同時上下各放寬 1 題）。數字取自 alenhu2005/taiwan-cap-exam（MIT）scripts/cap_units.py 的量測；自然的生物、理化、地球科學比例在 rules.strand_share",
+    "counts": {
+     "數與運算": [
+      4,
+      7
+     ],
+     "二次方根": [
+      1,
+      2
+     ],
+     "數列": [
+      0,
+      2
+     ],
+     "方程式與不等式": [
+      2,
+      5
+     ],
+     "多項式與一元二次方程式": [
+      1,
+      4
+     ],
+     "坐標與函數": [
+      2,
+      3
+     ],
+     "平面幾何": [
+      2,
+      5
+     ],
+     "相似形與三角形三心": [
+      1,
+      4
+     ],
+     "圓": [
+      1,
+      3
+     ],
+     "立體與空間": [
+      1,
+      2
+     ],
+     "統計": [
+      1,
+      2
+     ],
+     "機率": [
+      1,
+      2
+     ]
+    }
+   }
   },
   "cap-社會": {
    "subject": "社會",
@@ -2857,7 +2985,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/stage-gates.json" <<'AGENT_
     "writing": {"level": "error", "gsat_rules": false},
     "attribution": {"level": "warn"},
     "form": {"level": "warn", "full_min": null},
-    "blind": {"level": "error"}
+    "blind": {"level": "error"},
+    "units": {"level": "warn"}
   },
   "stages": {
     "國小": {
@@ -2891,6 +3020,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/stage-gates.json" <<'AGENT_
     },
     "會考": {
       "originality": {"required": "error", "min_candidates": 3},
+      "units": {"level": "error"},
       "math": {"single_decision_share": 0.2, "solution_steps": true},
       "social": {"level": "error", "theme_min": {"歷史": 4, "地理": 3, "公民": 3}},
       "science": {"theme_letters_min": 8, "subtheme_max": 6},
@@ -4105,6 +4235,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/quality-gates.md" <<'AG
 | 情境題比例 | `context` 是生活情境、社會議題、科學探究、跨領域的比例下限：國文 30%、英語 50%、數學 30%、社會 70%、自然 60%；數學上限 60% |
 | 混合考點 | 兩個不同主題代碼＋`bridge` 的題目建議 ≥ 20%（警告） |
 | 和藍圖比 | 選擇題易中難題數要和藍圖一樣；藍圖排了題組的題位要有題組；`estimated_p` 至少 5 題時平均和藍圖目標差 ≤ 0.08，至少 9 題時前中後三段各差 ≤ 0.10 |
+| 預估通過率必填 | `meta.exam` 是會考或學測時，每題選擇題都要有 `estimated_p`（缺了上一列的平均與三段比較會整個略過，所以直接擋） |
+| 單元涵蓋（`gates.py`） | 全六冊的會考數學、國文、英語完整卷：每題要有 `unit`，各單元題數在官方 113～115 年的範圍（`forms.json` 的 `unit_ranges`，例如數學「統計」1～2 題、「圓」1～3 題）；限定冊別或範圍、段考與小考不比 |
 
 完整卷才硬性要求的題數下限（小考、縮小版只提醒）：數學評鑑題 ≥ 2、自然評鑑題 ≥ 1、自然科學探究 ≥ 4。
 
@@ -4334,7 +4466,7 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 | 自檢 | lint、`paper.py check`、`gates.py` 都沒有必改 | 跑 `auto-review` | 照必改清單修題，`save-batch --replace` |
 | 審查 | `review-book.json` 每題每項都是 pass 或不適用，而且是目前版本；會考、學測的樣卷都有 `sample_check` | 同步審查手冊 | 逐題審查，填 status 與 notes |
 | 盲測 | `blind/result.json` 存在，不一致或「看不懂」的題目都寫了 `resolution` | — | `blind-packet` → 另一個 Agent 作答 → `--compare` |
-| 排版 | `readiness` 沒有錯誤，而且有比 `paper.json` 新的題本輸出（`*題本*.html／pdf` 或 `layout-manifest.json`） | 跑 `readiness` | 修好後用 `paper.py render` 或版面工具輸出 |
+| 排版 | `readiness` 沒有錯誤，而且有這一版 `paper.json` 的排版紀錄 `layout-check.json`（`paper.py render` 寫的，雜湊相同、有跑版面檢查、沒有 ERROR、有 PDF；同一版有好幾份時看最新那份）；只有題本檔、只有 HTML、`--no-check` 或 `--legacy` 排的都不算，`layout_check.py` 找不到也算 ERROR | 跑 `readiness` | 修好後用 `paper.py render` 重排 |
 | 完成 | 以上全過 | — | 照 SKILL.md 第 8 步交付 |
 
 會考、學測一定要盲測；段考可以 `advance --skip 盲測 --reason <原因>` 略過，原因會記在狀態檔，交付時要說「未經獨立盲測」。其他步驟不能略過。
@@ -4375,7 +4507,7 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 
 - `_slot` 是題位資訊（題型、題組、配分、難度、目標通過率、建議代碼、題型卡、寫法提示），存檔時拿掉；`_` 開頭的欄位都不會進 `paper.json`。
 - 一批 2～4 題最順：一次寫太多，錯誤會累積到最後才看到。題組要整組同一批，材料寫在 `groups`（`stimulus_text` 或 `stimulus_img`）。
-- `save-batch` 拒絕：缺題位、同一批重複、`paper.json` 已有該題（要換加 `--replace`）、任何 lint 錯誤。被擋時什麼都不寫，NEXT.md 會列出前幾個錯誤。
+- `save-batch` 拒絕：缺題位、同一批重複、`paper.json` 已有該題（要換加 `--replace`）、任何 lint 錯誤，以及這一批的 `paper.py check --partial` 與 `gates.py` 單題關卡的 ERROR（卷頭欄位缺漏、題組題數與連號留到自檢對整份卷再擋，批次只提醒，所以 `--replace` 只換題組的一題不會被擋；只為會考設計的檢查在其他卷型降成提醒）。被擋時什麼都不寫，NEXT.md 會列出前幾個錯誤。
 - 存檔時工具會補 `num`、`group`、`points`、`item_type`，多選答案排序去重，題組的 `nums` 依實際存了哪些題重算。
 
 ## 各題型的答案格式
@@ -4407,11 +4539,11 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 
 | 分級 | 意思 |
 | :-- | :-- |
-| 必改 | lint 錯誤、`paper.py check` 的 ERROR、`gates.py` 的 errors |
+| 必改 | lint 錯誤、`paper.py check` 的 ERROR、`gates.py` 的 errors，以及任何一個檢查程式執行失敗或找不到（沒跑完不算通過） |
 | 建議改 | 各來源的 WARN，以及下面「相容降級」的訊息 |
 | 可接受 | 沒有任何訊息 |
 
-`gates.py` 收到的是卷型、學習階段、科目，自己合併 `stage-gates.json` 與卷型的 `gates`；沒有 `gates.py` 時只跑另外兩個，結果標 `not-available`。
+`gates.py` 收到的是卷型、學習階段、科目，自己合併 `stage-gates.json` 與卷型的 `gates`；沒有 `gates.py` 或匯入失敗時結果標 `not-available`，並列一條全卷必改，自檢停在原地。
 
 相容降級：`paper.py check` 有幾條規則是照會考寫的，在其他卷型降成建議改並在 `compat_notes` 說明：四選一與 A～D 答案（學測五選項與多選由 lint 檢查）、國小代碼不在內附的國中課綱、會考寫作測驗的格式、會考數學「開頭三題不包情境」、會考數學非選的四級規準與樣卷。`paper.py` 補上各卷型的規則後，這張表就可以拿掉。
 
@@ -7532,7 +7664,7 @@ LABELS = {
     "originality": "原創", "grounding": "素材依據", "vocab": "英文詞彙", "hanzi": "國文用字",
     "curriculum": "課綱範圍", "math": "數學設計", "social": "社會", "science": "自然", "chinese": "國文",
     "english": "英語", "visual": "圖像", "writing": "寫作素材", "attribution": "出處", "form": "卷型",
-    "blind": "盲測",
+    "blind": "盲測", "units": "單元涵蓋",
 }
 SUBJECT_ALIAS = {"英文": "英語", "數學A": "數學", "數學B": "數學", "國寫": "寫作", "國綜": "國文",
                  "國文綜合": "國文", "國語": "國文", "國語文": "國文", "寫作測驗": "寫作"}
@@ -7719,6 +7851,7 @@ def build_profile(paper: dict | None = None, *, form: str | None = None, stage: 
         "p_by_position": entry.get("p_by_position"), "layout": entry.get("layout"),
         "rules": entry.get("rules") or {}, "time_minutes": entry.get("time_minutes"),
         "levels": forms.get("levels") or {}, "pass_rate_bands": forms.get("pass_rate_bands") or {},
+        "unit_ranges": entry.get("unit_ranges"),
         "gates": resolve_gates(stage, exam, entry.get("gates")),
     }
 
@@ -8944,6 +9077,58 @@ def gate_attribution(c: Ctx) -> None:
 
 # ───────────── 18. 卷型結構、19. 盲測紀錄 ─────────────
 
+FULL_BOOKS = {f"B{i}" for i in range(1, 7)}
+
+
+def books_of(v) -> set[str]:
+    """meta.books 可以是清單或字串（"B1-B6"、"B1,B3"），一律展開成冊別集合。"""
+    parts = v if isinstance(v, (list, tuple)) else re.split(r"[,，、\s]+", str(v or ""))
+    out: set[str] = set()
+    for part in (str(x).strip().upper() for x in parts):
+        m = re.fullmatch(r"B(\d+)\s*[-～~]\s*B?(\d+)", part)
+        if m:
+            out |= {f"B{i}" for i in range(int(m.group(1)), int(m.group(2)) + 1)}
+        elif part:
+            out.add(part)
+    return out
+
+
+def unit_of(q: dict) -> str:
+    return str(q.get("unit") or "").strip()
+
+
+def gate_units(c: Ctx) -> None:
+    """會考完整卷的單元涵蓋：每年都考的單元一個都不能少，也不能擠在同一單元（範圍取自官方 113～115 年逐題分類）。"""
+    ur = c.profile.get("unit_ranges") or {}
+    names = list(ur.get("counts") or {})
+    if c.exam != "會考" or not names:
+        c.measures["skipped"]["units"] = "只有會考卷型有官方單元範圍"
+        return
+    books = books_of(c.meta.get("books"))
+    if any(c.meta.get(k) for k in ("scope", "scope_label", "scope_file")) or (books and books != FULL_BOOKS):
+        c.measures["skipped"]["units"] = "限定冊別或範圍的卷子不比官方全六冊的單元題數"
+        return
+    choice = [q for t, q in c.items if t == "choice"]
+    unknown = [q.get("num") for q in choice if unit_of(q) and unit_of(q) not in names]
+    if unknown:
+        c.hard("units", f"第 {unknown[:12]} 題的 unit 不在{c.subj}的單元清單（{'、'.join(names)}）")
+    if c.partial or not c.full:
+        return
+    missing = [q.get("num") for q in choice if not unit_of(q)]
+    if missing:
+        c.hard("units", f"第 {missing[:12]} 題沒有 unit（{'、'.join(names)} 擇一）；會考完整卷要逐題標單元才能比對官方涵蓋"
+                        "（`workflow.py init` 或 `paper.py plan` 的藍圖已替每個題位排好 unit，照抄進題目）")
+        return
+    got = collections.Counter(unit_of(q) for q in choice)
+    m = {"counts": dict(got)}
+    for name, (lo, hi) in (ur.get("counts") or {}).items():
+        k = got.get(name, 0)
+        if not lo <= k <= hi:
+            c.hard("units", f"「{name}」有 {k} 題，官方 113～115 年每卷 {lo}～{hi} 題（{'要補' if k < lo else '要減'}；"
+                            "和別的題位互換單元，不用改題數）")
+    c.measures["units"] = m
+
+
 def gate_form(c: Ctx) -> None:
     if c.exam != "會考" or not c.full or c.meta.get("blueprint") or not c.profile.get("layout"):
         return
@@ -8976,7 +9161,7 @@ GATES = [
     ("math", gate_math, False), ("social", gate_social, False), ("science", gate_science, False),
     ("chinese", gate_chinese, False), ("english", gate_english, True), ("visual", gate_visual, False),
     ("writing", gate_writing, False), ("attribution", gate_attribution, False), ("form", gate_form, True),
-    ("blind", gate_blind, False),
+    ("units", gate_units, False), ("blind", gate_blind, False),
 ]
 
 
@@ -13546,6 +13731,20 @@ def cmd_plan(a) -> int:
         notes.append(f"補強卷：{k} 個題位（約 {a.focus_share:.0%}）放弱點代碼 {'、'.join(focus)}，其餘照出題率")
     if a.target:
         notes.append(forms["targets"][a.target]["note"])
+    rules = (forms["forms"].get(a.form) or {}).get("rules") or {}
+    if rules.get("strands"):
+        # 社會只排單題（題組常跨科）；自然每題都要標（paper.py check 對全卷算比例）
+        pool = [s for s in slots if s["type"] == "choice" and (subject != "社會" or not s.get("group"))]
+        k = strand_schedule(pool, rules["strands"], rules.get("strand_share") or {}, rng)
+        notes.append(f"分科（strand）照正式卷的比例與短段穿插排好：{'、'.join(f'{n}{c}' for n, c in k.items())}；可互換題位，"
+                     "不要改成整段同一科")
+    ur = (forms["forms"].get(a.form) or {}).get("unit_ranges")
+    if ur and sc is None and (not books or set(books) == {f"B{i}" for i in range(1, 7)}):
+        wf = optional_module("workflow")
+        got = wf.assign_units(slots, ur, a.seed) if wf else {}
+        if got:
+            notes.append("依官方 113～115 年單元題數排了單元（題位的 unit；可互換題位，完成卷要在範圍內）："
+                         + "、".join(f"{u}{k}" for u, k in got.items()))
     choice = [s for s in slots if s["type"] == "choice"]
     tps = [s["target_p"] for s in choice if "target_p" in s]
     counts = collections.Counter(s.get("difficulty") for s in choice)
@@ -13563,6 +13762,38 @@ def cmd_plan(a) -> int:
     for n in notes:
         print(f"NOTE {n}")
     return 0
+
+
+def strand_schedule(slots: list[dict], names: list[str], shares: dict, rng: random.Random) -> collections.Counter:
+    """分科的題位（社會的單題；自然的單題與題組）：題數照官方比例的中點，單題每段 1～4 題輪流換科，
+    題組整組同一科（正式卷是短段穿插，不是一科一大段）。"""
+    blocks: list[list[dict]] = []
+    for s in sorted(slots, key=lambda s: s["num"]):
+        if s.get("group") and blocks and blocks[-1][0].get("group") == s["group"]:
+            blocks[-1].append(s)
+        else:
+            blocks.append([s])
+    n = len(slots)
+    mid = {k: (sum(shares[k]) / 2 if k in shares else 1 / len(names)) for k in names}
+    raw = {k: n * mid[k] / sum(mid.values()) for k in names}
+    left = {k: int(raw[k]) for k in names}
+    for k in sorted(names, key=lambda k: (raw[k] - left[k], rng.random()), reverse=True)[: n - sum(left.values())]:
+        left[k] += 1
+    prev, run_left = None, 0
+    for blk in blocks:
+        if prev and run_left > 0 and left[prev] >= len(blk) and not blk[0].get("group"):
+            pick = prev
+        else:
+            cands = [k for k in names if left[k] > 0 and k != prev] or [k for k in names if left[k] > 0] or list(names)
+            top = max(left[k] for k in cands)
+            pick = rng.choice([k for k in cands if left[k] == top])
+            run_left = rng.randint(1, 4)
+        for s in blk:
+            s["strand"] = pick
+        left[pick] -= len(blk)
+        run_left -= 1
+        prev = pick
+    return collections.Counter(s["strand"] for s in slots)
 
 
 # ───────────── check ─────────────
@@ -14056,6 +14287,10 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
         singles = [q.get("strand") for q in choice if not q.get("group")]
         allq = [q.get("strand") for q in choice]
         base = singles if subject == "社會" else allq
+        if subject != "社會" and len(base) >= 20 and not all(base):
+            # 社會單題缺 strand 上面逐題擋；自然的題組題少一題沒標，比例檢查就會整個略過，所以直接擋
+            miss = [q.get("num") for q in choice if not q.get("strand")]
+            rep.err(f"第 {miss[:10]} 題沒有 strand（{'、'.join(R['strands'])}）；{subject}每一題（含題組）都要標，才算得出各科比例")
         if base and all(base):
             for s, (lo, hi) in R["strand_share"].items():
                 share = base.count(s) / len(base)
@@ -14105,6 +14340,12 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
         for f, cnt in fam.items():
             if "pythag_max" in R and cnt > R["pythag_max"]:
                 rep.err(f"畢氏數 {f} 這一族用了 {cnt} 題，最多 {R['pythag_max']} 題")
+    # 預估通過率：會考、學測逐題必填（缺了，下面和藍圖比平均與前中後段的檢查會整個略過）
+    if str(meta.get("exam", "")).startswith(("會考", "學測")):
+        miss = [q.get("num") for q in choice if not isinstance(q.get("estimated_p"), (int, float))]
+        if miss:
+            rep.err(f"選擇第 {miss[:10]}{'…' if len(miss) > 10 else ''} 題沒有 estimated_p（預估通過率）："
+                    "會考、學測要逐題估，難度曲線才比得出來")
     # 難度：和藍圖比
     if blueprint:
         want = collections.Counter(s.get("difficulty") for s in blueprint["slots"] if s["type"] == "choice")
@@ -14332,7 +14573,7 @@ def run_layout_checks(paper: dict, res: dict, *, measure: bool, stamp: bool) -> 
     rep = Report()
     lc = optional_module("layout_check")
     if lc is None:
-        rep.warn("找不到 scripts/layout_check.py，排版後沒有做版面檢查")
+        rep.err("找不到 scripts/layout_check.py（或匯入失敗），排版後沒有做版面檢查；重裝技能或修好它再重排")
         return rep
     manifests = res.get("manifests") or {}
     for role, files in (res.get("files") or {}).items():
@@ -14357,6 +14598,23 @@ def run_layout_checks(paper: dict, res: dict, *, measure: bool, stamp: bool) -> 
                 rep.errors += [f"{f.name} 出處標記：{m}" for m in s["errors"]]
                 rep.warnings += [f"{f.name} 出處標記：{m}" for m in s["warnings"]]
     return rep
+
+
+LAYOUT_RECORD = "layout-check.json"
+
+
+def write_layout_record(src: Path, outdir: Path, rep: Report, *, checked: bool, how: str,
+                        pdfs: list | None = None) -> None:
+    """排版結果紀錄：workflow.py advance 只認「同一版 paper.json、版面檢查有跑、沒有 ERROR」的輸出。"""
+    import datetime
+    import hashlib
+    outdir.mkdir(parents=True, exist_ok=True)
+    rec = {"schema": "mock-exam-builder/layout-check/1", "paper": src.name,
+           "paper_sha256": hashlib.sha256(src.read_bytes()).hexdigest(), "how": how, "checked": checked,
+           "pdfs": sorted(Path(x).name for x in pdfs or []),
+           "error_count": len(rep.errors), "warning_count": len(rep.warnings), "errors": rep.errors[:30],
+           "at": datetime.datetime.now().isoformat(timespec="seconds")}
+    (outdir / LAYOUT_RECORD).write_text(json.dumps(rec, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
 def cmd_render(a) -> int:
@@ -14391,6 +14649,8 @@ def cmd_render(a) -> int:
             print("NOTE 卷末要印圖片出處（地圖與照片的授權要求）：")
             for ln in lines:
                 print(f"NOTE   {ln}")
+    pdfs = [f["pdf"] for f in (res.get("files") or {}).values() if f.get("pdf") and Path(f["pdf"]).exists()]
+    write_layout_record(src, Path(a.out), rep, checked=not a.no_check, how="layout.py", pdfs=pdfs)
     return rep.done("RENDER")
 
 
@@ -14426,6 +14686,8 @@ def cmd_render_legacy(a) -> int:
         print(f"OK {f}")
     if re.search(r"\{(sqrt|frac|bar|angle|tri|cases)", json.dumps(paper, ensure_ascii=False)):
         print("NOTE 網頁版只轉換常見數學式（根號、分數、線段、角、三角形、次方）；正式紙本的數學卷用 math-practice-kit 的 make_exam_docx.py 產生 Word")
+    write_layout_record(src, outdir, Report(), checked=False, how="legacy",
+                        pdfs=[f for f in files if f.suffix == ".pdf"])
     return 0
 
 
@@ -14440,7 +14702,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--level")
     p.add_argument("--target")
     p.add_argument("--last", type=int, default=3)
-    p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--seed", type=int, default=None, help="建議代碼與單元的抽籤種子；不給就每份卷隨機（記在 meta.seed，接續同一份卷會沿用）")
     p.add_argument("--time", type=int, default=0, help="--form bank 時的作答分鐘")
     p.add_argument("--choices", type=int, default=0, help="縮小版：選擇題題數")
     p.add_argument("--essays", type=int, default=None, help="縮小版：非選題題數（預設照卷型）")
@@ -14489,6 +14751,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--legacy", action="store_true", help="用舊的簡易網頁（不經 layout.py）")
     p.set_defaults(func=cmd_render)
     a = ap.parse_args(argv)
+    if hasattr(a, "seed") and a.seed is None:
+        a.seed = random.SystemRandom().randint(1, 999_999)  # 每份卷不同的抽籤，避免連出幾份都是同樣的代碼與單元
     return a.func(a)
 
 
@@ -15612,7 +15876,8 @@ def resolve_profile(form_key: str, *, stage=None, subject=None, blocks=None, tim
                 "layout": f.get("layout"), "section_titles": f.get("sections") or [], "rules": f.get("rules") or {},
                 "gates": f.get("gates") or {}, "scoring": f.get("scoring") or {}, "group_leadin": f.get("group_leadin") or "",
                 "difficulty_mix": f.get("difficulty_mix"), "has_position_p": bool(f.get("p_by_position")),
-                "source": f.get("source", ""), "rules_note": f.get("rules_note", ""), "scope": f.get("scope") or []}
+                "source": f.get("source", ""), "rules_note": f.get("rules_note", ""), "scope": f.get("scope") or [],
+                "unit_ranges": f.get("unit_ranges")}
         if stage and stage != prof["stage"]:
             if f.get("block_types"):
                 raise WorkflowError(f"{form_key} 是{prof['stage']}卷型；{stage}請用 school-{stage}")
@@ -15761,6 +16026,49 @@ def pick_scope(spec, books: list[str], prof: dict, bank) -> tuple:
     else:
         notes.append(f"--books 換成範圍（{sc.label}，冊別預設表推得，依教材目錄為準；範圍外的代碼只提醒）")
     return sc, origin, notes
+
+
+def unit_targets(ur: dict, n: int) -> dict[str, int]:
+    """官方單元範圍換成 n 題的目標題數：先放下限，再往範圍中點補，最後才碰上限。"""
+    rng = {u: (int(lo), int(hi)) for u, (lo, hi) in (ur.get("counts") or {}).items()}
+    tgt = {u: lo for u, (lo, _) in rng.items()}
+    while sum(tgt.values()) < n:
+        room = [u for u, (_, hi) in rng.items() if tgt[u] < hi] or list(rng)
+        u = max(room, key=lambda x: ((rng[x][0] + rng[x][1]) / 2 - tgt[x], -list(rng).index(x)))
+        tgt[u] += 1
+    while sum(tgt.values()) > n:
+        u = max((x for x in tgt if tgt[x] > 0), key=lambda x: (tgt[x] - (rng[x][0] + rng[x][1]) / 2, list(rng).index(x)))
+        tgt[u] -= 1
+    return tgt
+
+
+def assign_units(slots: list[dict], ur: dict, seed) -> dict[str, int]:
+    """會考卷型：依官方 113～115 年單元題數替選擇題位排單元（題組整組同一個單元，單題交錯不連排）。"""
+    choice = [s for s in slots if s["type"] == "choice"]
+    if not choice:
+        return {}
+    left = unit_targets(ur, len(choice))
+    single_only, group_only = set(ur.get("single_only") or []), set(ur.get("group_only") or [])
+    rng = random.Random(f"units:{seed}")
+    order = list(left)
+    rng.shuffle(order)
+    by_group = collections.defaultdict(list)
+    for s in (x for x in choice if x.get("group")):
+        by_group[s["group"]].append(s)
+    for members in sorted(by_group.values(), key=len, reverse=True):
+        ok = [u for u in order if u not in single_only] or order
+        u = max(ok, key=lambda x: (left[x] >= len(members), x in group_only, left[x]))
+        for s in members:
+            s["unit"] = u
+        left[u] -= len(members)
+    prev = None
+    for s in sorted((s for s in choice if not s.get("group")), key=lambda s: s["num"]):
+        ok = [u for u in order if u not in group_only] or order
+        u = max(ok, key=lambda x: (left[x] > 0, x != prev, left[x]))
+        s["unit"] = u
+        left[u] -= 1
+        prev = u
+    return collections.Counter(s["unit"] for s in choice)
 
 
 def bank_hints(slots: list[dict], bank: Path, books: list[str], seed: int, last: int = 3, scope=None) -> list[str]:
@@ -15923,7 +16231,8 @@ def slots_from_blueprint(bp: dict, prof: dict) -> list[dict]:
             name = "題組" if s.get("group") else "單題"
         slot = {"type": t, "section_name": name, "section_type": t, "num": s["num"], "group": s.get("group"),
                 "difficulty": s.get("difficulty")}
-        for k in ("target_p", "official_p", "official_num", "codes_hint", "card_hint", "focus", "subtopic_hint", "perf_hint"):
+        for k in ("target_p", "official_p", "official_num", "codes_hint", "card_hint", "focus", "subtopic_hint", "perf_hint",
+                  "strand", "unit"):
             if s.get(k) is not None:
                 slot[k] = s[k]
         if t == "choice":
@@ -16627,6 +16936,55 @@ def item_hash(q: dict, groups: dict) -> str:
                    "g": {k: g.get(k) for k in ("stimulus_text", "stimulus_img")} if g else None})
 
 
+def batch_content_check(d: Path, st: dict, items: list[dict], groups: list[dict], pp: dict) -> tuple[list[str], list[str]]:
+    """存檔前就跑單題內容檢查（paper.py check --partial＋gates 單題關卡），只看這一批：洩答、極端字、課綱代碼、
+    撞題指紋、真實數據出處、原創紀錄…；趁題目還熟就修，不等整份寫完才在自檢一次爆出來。"""
+    secs = [{k: v for k, v in s.items() if k != "questions"} | {"questions": []} for s in pp["sections"]]
+    nums: dict[str, list[int]] = collections.defaultdict(list)
+    for q in items:
+        slot = slot_by_id(st, q["slot"])
+        clean = {k: v for k, v in q.items() if not k.startswith("_")} | {"num": slot["num"]}
+        kind = kind_of(slot, q)
+        if slot["type"] == "mixed" or kind != slot["type"]:
+            clean["item_type"] = kind
+        if slot.get("group"):
+            clean["group"] = slot["group"]
+            nums[slot["group"]].append(slot["num"])
+        secs[slot["section"]]["questions"].append(clean)
+    known = {g["id"]: g for g in pp.get("groups") or []} | {g["id"]: {k: v for k, v in g.items() if not k.startswith("_")}
+                                                           for g in groups}
+    trial = {"meta": dict(pp.get("meta") or {}), "sections": secs,
+             "groups": [dict(known[g], nums=sorted(n)) for g, n in nums.items() if g in known]}
+    bank = Path(st["meta"]["bank"]) if st["meta"].get("bank") and Path(st["meta"]["bank"]).exists() else None
+    rep = paper.Report()
+    errs, warns = [], []
+    try:
+        paper.check_paper(trial, rep, bank, None, 20, True, paper_path=d / PAPER)
+    except Exception as e:  # noqa: BLE001
+        return [f"paper.py check --partial 執行失敗（{type(e).__name__}: {e}），這批沒有存；修好格式再存"], []
+    g = load_gates()
+    if g is not None:
+        prof = st["profile"]
+        ask = {"form": prof["key"] if prof["key"] != "bank" else prof["form_label"], "stage": prof["stage"],
+               "subject": st["meta"]["subject"]}
+        try:
+            out = g.run_gates(trial, ask, bank=bank, base=d, partial=True)
+        except Exception as e:  # noqa: BLE001
+            return [f"gates.run_gates（批次）執行失敗（{type(e).__name__}: {e}），這批沒有存"], []
+        rep.errors += out.get("errors") or []
+        rep.warnings += out.get("warnings") or []
+    for m in rep.errors:
+        if m.startswith("meta 缺少"):  # 卷頭欄位是整份卷的事，自檢時再擋
+            continue
+        if m.startswith("題組 "):
+            # 這批只含題組的一部分（分批存、--replace 只換一題）時，題數與連號一定不對；
+            # 題組完整性改在合併後的整份卷（自檢的 paper.py check）擋，這裡只提醒
+            warns.append(f"（批次）{m}")
+            continue
+        (warns if compat_note(m, st, pp) else errs).append(m)
+    return errs, warns + rep.warnings
+
+
 def save_batch(d: Path, batch_file: str, replace: bool = False) -> Result:
     d = Path(d)
     st = load_state(d)
@@ -16635,6 +16993,10 @@ def save_batch(d: Path, batch_file: str, replace: bool = False) -> Result:
     items, groups = batch_items(read_json(bp))
     pp = read_json(d / PAPER) or new_paper(st)
     res = lint_batch(st, items, groups, pp, replace=replace)
+    if not res.errors:
+        e, w = batch_content_check(d, st, items, groups, pp)
+        res.errors += e
+        res.warnings += w
     if res.errors:
         add_evidence(st, d, f"save-batch {bp.name}", "fail", f"擋下：{len(res.errors)} 個錯誤，沒有存")
         save_state(d, st)
@@ -17023,15 +17385,18 @@ def auto_review(d: Path, *, gates_module="auto") -> dict:
     bp = read_json(d / BLUEPRINT)
     try:
         paper.check_paper(pp, rep, bank, bp, 20, False)
-    except Exception as e:  # noqa: BLE001 - paper.py 對新題型的檢查還在補，失敗不能拖垮整個審查
-        add("paper.py", "建議改", f"paper.py check 執行失敗（{type(e).__name__}: {e}）；這部分沒有檢查")
+    except Exception as e:  # noqa: BLE001 - 其他審查照跑，但沒跑完的檢查不能當作通過
+        add("paper.py", "必改", f"paper.py check 執行失敗（{type(e).__name__}: {e}）：全卷檢查沒有跑完，"
+                               "修好題目格式或回報程式問題後重跑；不能略過")
     for m in rep.errors:
         add("paper.py", "必改", m)
     for m in rep.warnings:
         add("paper.py", "建議改", m)
     g = load_gates() if gates_module == "auto" else gates_module
     gates_ran = False
-    if g is not None:
+    if g is None:
+        add("gates", "必改", "scripts/gates.py 找不到或匯入失敗：分學習階段關卡沒有跑，不能當作通過（重裝技能或修好 gates.py 再跑）")
+    else:
         try:
             # 只給卷型、學習階段、科目：gates.py 會自己合併 stage-gates.json 與卷型的 gates（考試別讀 paper.meta.exam）
             prof = st["profile"]
@@ -17046,7 +17411,7 @@ def auto_review(d: Path, *, gates_module="auto") -> dict:
             for m in out.get("warnings") or []:
                 add("gates", "建議改", m)
         except Exception as e:  # noqa: BLE001
-            add("gates", "建議改", f"gates.run_gates 執行失敗（{type(e).__name__}: {e}）")
+            add("gates", "必改", f"gates.run_gates 執行失敗（{type(e).__name__}: {e}）：分學習階段關卡沒有跑完，不能略過")
     items = []
     for s in st["slots"]:
         if s["id"] not in idx:
@@ -17085,7 +17450,7 @@ def cmd_auto_review(a) -> int:
     for n in r["compat_notes"]:
         print(f"NOTE {n}")
     if r["gates"] != "ran":
-        print("NOTE 沒有 gates.py（或匯入失敗），只跑了 lint 與 paper.py check")
+        print("NOTE 沒有 gates.py（或匯入失敗）：已列為全卷必改")
     print(f"AUTO_REVIEW 必改={s['必改']} 建議改={s['建議改']} 可接受={s['可接受']} 全卷必改={s['全卷必改']}")
     return 1 if s["必改"] or s["全卷必改"] else 0
 
@@ -17459,18 +17824,23 @@ def cmd_readiness(a) -> int:
     return readiness(Path(a.dir)).done("WORKFLOW_READINESS")
 
 
-def layout_output(d: Path) -> Path | None:
-    p = d / PAPER
-    if not p.exists():
-        return None
-    t0 = p.stat().st_mtime
-    for pat in ("**/*題本*.html", "**/*題本*.pdf", "**/layout-manifest.json"):
-        for f in d.glob(pat):
-            if BLIND in f.relative_to(d).parts:
-                continue
-            if f.stat().st_mtime >= t0:
-                return f
-    return None
+def layout_output(d: Path) -> tuple[Path | None, dict | None]:
+    """這一版 paper.json 最新的一份排版紀錄（paper.py render 寫的 layout-check.json）；沒有就回傳 (None, None)。
+    同一版排了好幾次（例如不同輸出資料夾）時取最新那份，舊的好紀錄不能蓋過新的壞紀錄。"""
+    cur = paper_sha(d)
+    if not cur:
+        return None, None
+    found = []
+    for f in d.glob("**/" + paper.LAYOUT_RECORD):
+        if BLIND in f.relative_to(d).parts:
+            continue
+        rec = read_json(f) or {}
+        if rec.get("paper_sha256") == cur:
+            found.append((str(rec.get("at") or ""), f.stat().st_mtime, f, rec))
+    if not found:
+        return None, None
+    _, _, f, rec = max(found, key=lambda x: (x[0], x[1]))
+    return f, rec
 
 
 def evaluate(d: Path, st: dict, skips: dict) -> tuple[str, str, str | None, list[str]]:
@@ -17538,10 +17908,20 @@ def evaluate(d: Path, st: dict, skips: dict) -> tuple[str, str, str | None, list
     rd = readiness(d, ar=ar)
     if rd.errors:
         return stop("排版", "排版前的就緒檢查沒過", cli("readiness", d), rd.errors[:6])
-    out = layout_output(d)
+    out, rec = layout_output(d)
+    render_cmd = f'python-tools-python scripts/paper.py render "{d / PAPER}" --out "{d / "out"}" --pdf'
     if not out:
-        return stop("排版", "就緒檢查通過：輸出題本與答案卷（比 paper.json 新的 *題本*.html／pdf 或 layout-manifest.json）",
-                    f'python3 scripts/paper.py render "{d / PAPER}" --out "{d / "out"}" --pdf')
+        return stop("排版", "就緒檢查通過：輸出題本與答案卷（paper.py render 會寫 layout-check.json；paper.json 改過要重排）",
+                    render_cmd)
+    if not rec.get("checked"):
+        return stop("排版", f"{out.parent.name}/ 的題本沒有跑版面檢查（render 加了 --no-check 或用 --legacy）；不加這兩個旗標重排",
+                    render_cmd)
+    if rec.get("error_count"):
+        return stop("排版", f"版面檢查有 {rec['error_count']} 個 ERROR（{out}）；修好再重排", render_cmd,
+                    list(rec.get("errors") or [])[:6])
+    if not rec.get("pdfs"):
+        return stop("排版", f"{out.parent.name}/ 只有 HTML、沒有 PDF：PDF 的版面檢查與出處標記沒跑；加 --pdf 重排"
+                    "（這台沒有 Playwright、PyMuPDF 或 Chrome 時先裝好，或用 python-tools-python 執行）", render_cmd)
     mark("排版")
     mark("完成")
     return "完成", "整份卷完成：照 SKILL.md 第 8 步交付（檔案、題數、預估通過率、盲測與樣卷結果）", cli("status", d), [f"輸出：{out}"]
@@ -17622,7 +18002,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--blocks", help="段考卷型的區塊：題型:題數x每題配分，例如 是非:10x2,選擇:10x3,填充:10x2,計算:5x6")
     p.add_argument("--time", type=int, help="作答分鐘（覆寫卷型）")
     p.add_argument("--total", type=float, help="總分（覆寫卷型）")
-    p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--seed", type=int, default=None, help="建議代碼與單元的抽籤種子；不給就每份卷隨機（記在 meta.seed，接續同一份卷會沿用）")
     p.add_argument("--choices", type=int, default=0, help="會考縮小版：選擇題題數")
     p.add_argument("--essays", type=int, help="會考縮小版：非選題題數")
     p.add_argument("--force", action="store_true")
@@ -17678,6 +18058,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--last", type=int, default=20)
     p.set_defaults(func=cmd_evidence)
     a = ap.parse_args(argv)
+    if hasattr(a, "seed") and a.seed is None:
+        a.seed = random.SystemRandom().randint(1, 999_999)  # 每份卷不同的抽籤，避免連出幾份都是同樣的代碼與單元
     try:
         return a.func(a)
     except WorkflowError as e:
@@ -18616,6 +18998,52 @@ class GateCases(GatesBase):
         p["groups"] = [{"id": "G1", "nums": [23, 24, 25], "stimulus_text": "材料"}]
         res = self.run_gates(p)
         self.assertFalse(self.hits(res, "卷型"))
+
+    # 20 單元涵蓋（會考完整卷）
+    MATH_UNITS = (["數與運算"] * 6 + ["二次方根", "數列"] + ["方程式與不等式"] * 3 + ["多項式與一元二次方程式"] * 2
+                  + ["坐標與函數"] * 2 + ["平面幾何"] * 3 + ["相似形與三角形三心"] * 2 + ["圓"] * 2
+                  + ["立體與空間", "統計", "機率"])
+
+    def test_units_missing_and_out_of_range(self):
+        p = ScenarioTest.cap_math(self)
+        qs = p["sections"][0]["questions"]
+        res = self.run_gates(p)
+        self.assertTrue([e for e in self.hits(res, "單元涵蓋", "errors") if "沒有 unit" in e])
+        for q in qs:
+            q["unit"] = "統計"  # 25 題全擠在統計
+        res = self.run_gates(p)
+        errs = self.hits(res, "單元涵蓋", "errors")
+        self.assertTrue([e for e in errs if "「統計」有 25 題" in e])
+        self.assertTrue([e for e in errs if "「圓」有 0 題" in e])
+        qs[0]["unit"] = "微積分"
+        res = self.run_gates(p, partial=True)
+        self.assertTrue([e for e in self.hits(res, "單元涵蓋", "errors") if "不在數學的單元清單" in e])
+
+    def test_units_official_spread_passes(self):
+        p = ScenarioTest.cap_math(self)
+        for q, u in zip(p["sections"][0]["questions"], self.MATH_UNITS):
+            q["unit"] = u
+        res = self.run_gates(p)
+        self.assertFalse(self.hits(res, "單元涵蓋"), res["errors"])
+        self.assertEqual(res["measures"]["units"]["counts"]["數與運算"], 6)
+
+    def test_units_skipped_for_limited_books_and_school(self):
+        p = ScenarioTest.cap_math(self)
+        p["meta"]["books"] = ["B1", "B2"]
+        res = self.run_gates(p)
+        self.assertFalse(self.hits(res, "單元涵蓋"))
+        self.assertIn("units", res["measures"]["skipped"])
+        p = ScenarioTest.cap_math(self)
+        p["meta"]["exam"] = "段考"
+        res = self.run_gates(p)
+        self.assertFalse(self.hits(res, "單元涵蓋"))
+        p = ScenarioTest.cap_math(self)
+        p["meta"]["scope"] = {"label": "八上第 1～2 章"}  # 手寫卷只寫 meta.scope 也算限定範圍
+        self.assertFalse(self.hits(self.run_gates(p), "單元涵蓋"))
+        p = ScenarioTest.cap_math(self)
+        p["meta"]["books"] = "B1-B6"  # 字串寫法要展開，不是拆成字元
+        self.assertTrue(self.hits(self.run_gates(p), "單元涵蓋", "errors"))
+        self.assertEqual(gates.books_of("B1-B3,B5"), {"B1", "B2", "B3", "B5"})
 
     # 19 盲測
     def test_blind_mismatch(self):
@@ -20119,12 +20547,96 @@ class PaperTest(unittest.TestCase):
         code, out = run("render", f, "--out", self.dir / "new")
         self.assertTrue((self.dir / "new" / "layout-manifest.json").exists(), out)
         self.assertIn("RENDER errors=", out)
+        out_new = out
         code, out = run("render", f, "--out", self.dir / "old", "--legacy")
         files = [x.name for x in (self.dir / "old").iterdir()]
         self.assertTrue(files and all("/" not in n for n in files))
         h = next((self.dir / "old").glob("*題本.html")).read_text("utf-8")
         self.assertNotIn("passwd", h)
         self.assertNotIn("javascript:", h)
+        # 排版紀錄：綁 paper.json 的雜湊；--legacy 沒有版面檢查
+        import hashlib
+        sha = hashlib.sha256(f.read_bytes()).hexdigest()
+        new = json.loads((self.dir / "new" / paper.LAYOUT_RECORD).read_text("utf-8"))
+        self.assertEqual((new["paper_sha256"], new["checked"]), (sha, True))
+        self.assertEqual(new["error_count"] == 0, "RENDER errors=0" in out_new)
+        old = json.loads((self.dir / "old" / paper.LAYOUT_RECORD).read_text("utf-8"))
+        self.assertFalse(old["checked"])
+
+    def test_render_without_layout_check_is_an_error(self):
+        f = self.dir / "paper.json"
+        f.write_text(json.dumps(good_paper(), ensure_ascii=False), "utf-8")
+        real = paper.optional_module
+        paper.optional_module = lambda n, extra=None: None if n == "layout_check" else real(n, extra)
+        try:
+            code, out = run("render", f, "--out", self.dir / "o")
+        finally:
+            paper.optional_module = real
+        self.assertEqual(code, 1, out)
+        rec = json.loads((self.dir / "o" / paper.LAYOUT_RECORD).read_text("utf-8"))
+        self.assertGreater(rec["error_count"], 0)
+        self.assertEqual(rec["pdfs"], [])  # 沒加 --pdf：紀錄寫明沒有 PDF
+
+    def test_plan_assigns_official_units(self):
+        out_bp = self.dir / "u.json"
+        code, out = run("plan", "--form", "cap-數學", "--out", out_bp, "--seed", 3)
+        self.assertEqual(code, 0, out)
+        bp = json.loads(out_bp.read_text("utf-8"))
+        rng = paper.load_forms()["forms"]["cap-數學"]["unit_ranges"]["counts"]
+        units = [s.get("unit") for s in bp["slots"] if s["type"] == "choice"]
+        for u, (lo, hi) in rng.items():
+            self.assertTrue(lo <= units.count(u) <= hi, (u, units))
+        code, out = run("plan", "--form", "cap-數學", "--books", "B1-B2", "--out", out_bp, "--seed", 3)
+        self.assertFalse(any(s.get("unit") for s in json.loads(out_bp.read_text("utf-8"))["slots"]))
+
+    def test_social_plan_interleaves_strands(self):
+        out_bp = self.dir / "bp.json"
+        code, out = run("plan", "--form", "cap-社會", "--out", out_bp, "--seed", 7)
+        self.assertEqual(code, 0, out)
+        bp = json.loads(out_bp.read_text("utf-8"))
+        singles = [s["strand"] for s in bp["slots"] if s["type"] == "choice" and not s.get("group")]
+        rules = paper.load_forms()["forms"]["cap-社會"]["rules"]
+        run_, longest, switches = 1, 1, 0
+        for x, y in zip(singles, singles[1:]):
+            run_ = run_ + 1 if x == y else 1
+            longest, switches = max(longest, run_), switches + (x != y)
+        self.assertLessEqual(longest, rules["max_strand_run"])
+        self.assertGreaterEqual(switches, rules["min_strand_switches"])
+        for name, (lo, hi) in rules["strand_share"].items():
+            self.assertTrue(lo <= singles.count(name) / len(singles) <= hi, singles)
+        # 自然：每題（含題組）照生物、理化、地球科學的官方比例
+        code, out = run("plan", "--form", "cap-自然", "--out", out_bp, "--seed", 7)
+        bp = json.loads(out_bp.read_text("utf-8"))
+        allq = [s.get("strand") for s in bp["slots"] if s["type"] == "choice"]
+        sci = paper.load_forms()["forms"]["cap-自然"]["rules"]["strand_share"]
+        for name, (lo, hi) in sci.items():
+            self.assertTrue(lo <= allq.count(name) / len(allq) <= hi, allq)
+
+    def test_science_strand_missing_on_group_item_blocks(self):
+        qs = [choice(i, f"第 {i} 題：觀察實驗結果，判斷第 {i} 組資料代表的意義為何？", [f"甲{i}", f"乙{i}", f"丙{i}", f"丁{i}"],
+                     "ABCD"[i % 4], codes=("Ba-IV-1",), strand="生物" if i % 4 == 0 else "理化" if i % 4 in (1, 2) else "地球科學")
+              for i in range(1, 25)]
+        qs[20]["group"], qs[21]["group"] = "G1", "G1"
+        qs[21].pop("strand")
+        p = {"meta": {"subject": "自然", "exam": "會考模擬", "title": "自然測試", "books": ["B1"], "form": "cap-自然",
+                      "time_minutes": 70},
+             "groups": [{"id": "G1", "nums": [21, 22], "stimulus_text": "某實驗把兩組種子放在不同溫度下觀察發芽。"}],
+             "sections": [{"title": "選擇題", "type": "choice", "questions": qs}]}
+        code, out = self.check(p, "--skip-gates")
+        self.assertIn("第 [22] 題沒有 strand", out)
+
+    def test_cap_and_gsat_need_estimated_p(self):
+        p = good_paper()
+        p["meta"]["exam"] = "會考模擬"
+        code, out = self.check(p, "--skip-gates")
+        self.assertIn("題沒有 estimated_p（預估通過率）", out)
+        for q in p["sections"][0]["questions"]:
+            q["estimated_p"] = 0.6
+        code, out = self.check(p, "--skip-gates")
+        self.assertNotIn("題沒有 estimated_p（預估通過率）", out)
+        p = good_paper()  # 小考、段考不強制
+        code, out = self.check(p, "--skip-gates")
+        self.assertNotIn("題沒有 estimated_p（預估通過率）", out)
 
 
 if __name__ == "__main__":
@@ -20783,6 +21295,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_workflow.py" <<
 """
 import contextlib
 import csv
+import collections
 import io
 import json
 import os
@@ -20854,12 +21367,20 @@ def fill_batch(path: Path, start: int = 1) -> None:
     path.write_text(dumps(b), "utf-8")
 
 
+class QuietGates:
+    """流程測試用：關卡都通過的假 gates 模組（真的關卡另有 test_gates.py）。"""
+
+    @staticmethod
+    def run_gates(pp, profile, *, bank=None, base=None, partial=False):
+        return {"errors": [], "warnings": [], "measures": {}}
+
+
 class WorkflowTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         self._gates = workflow.load_gates
-        workflow.load_gates = lambda: None  # 平行開發的 gates.py 不影響本測試；另有一題用假的 gates 模組
+        workflow.load_gates = lambda: QuietGates  # 流程測試不受關卡門檻影響；另有一題用會報錯的假 gates 模組
 
     def tearDown(self):
         workflow.load_gates = self._gates
@@ -20972,11 +21493,40 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("STEP 排版", out)
 
+        # 只有題本檔、沒有排版紀錄：不算排好
         (d / "out").mkdir()
-        time.sleep(0.01)
         (d / "out" / "三年級數學段考_題本.html").write_text("<html></html>", "utf-8")
-        future = time.time() + 5
-        os.utime(d / "out" / "三年級數學段考_題本.html", (future, future))
+        code, out = run("advance", d)
+        self.assertIn("STEP 排版", out)
+        # 版面檢查有 ERROR：停在排版並列出錯誤
+        bad = workflow.paper.Report()
+        bad.err("題本.pdf：第 2 頁超出版心")
+        workflow.paper.write_layout_record(d / "paper.json", d / "out", bad, checked=True, how="layout.py")
+        code, out = run("advance", d)
+        self.assertIn("STEP 排版", out)
+        self.assertIn("超出版心", out)
+        # 用 --no-check 排的：版面沒檢查，也不算
+        workflow.paper.write_layout_record(d / "paper.json", d / "out", workflow.paper.Report(), checked=False, how="layout.py")
+        code, out = run("advance", d)
+        self.assertIn("STEP 排版", out)
+        self.assertIn("沒有跑版面檢查", out)
+        # 有檢查、沒 ERROR，但只有 HTML（沒加 --pdf）：PDF 的檢查與出處標記沒跑，不算
+        workflow.paper.write_layout_record(d / "paper.json", d / "out", workflow.paper.Report(), checked=True, how="layout.py")
+        code, out = run("advance", d)
+        self.assertIn("沒有 PDF", out)
+        (d / "out" / "三年級數學段考_題本.pdf").write_bytes(b"%PDF-1.4")
+        workflow.paper.write_layout_record(d / "paper.json", d / "out", workflow.paper.Report(), checked=True, how="layout.py",
+                                           pdfs=[d / "out" / "三年級數學段考_題本.pdf"])
+        # 另一個資料夾有較新的壞紀錄：取最新那份，舊的好紀錄不能蓋過
+        bad2 = workflow.paper.Report()
+        bad2.err("題本.pdf：第 1 頁缺字")
+        workflow.paper.write_layout_record(d / "paper.json", d / "out2", bad2, checked=True, how="layout.py", pdfs=["x.pdf"])
+        rec2 = json.loads((d / "out2" / "layout-check.json").read_text("utf-8"))
+        rec2["at"] = "2999-01-01T00:00:00"
+        (d / "out2" / "layout-check.json").write_text(dumps(rec2), "utf-8")
+        code, out = run("advance", d)
+        self.assertIn("缺字", out)
+        (d / "out2" / "layout-check.json").unlink()
         code, out = run("advance", d)
         self.assertIn("STEP 完成", out)
         self.assertIn("完成", (d / "NEXT.md").read_text("utf-8"))
@@ -21185,6 +21735,83 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(workflow.blind_open(json.loads((d / "blind" / "result.json").read_text("utf-8"))), [])
 
     # ── 自動審查接 gates ──
+    def test_save_batch_runs_item_content_checks(self):
+        d = self.root / "批次內容"
+        run("init", d, "--form", "school-國中", "--subject", "數學", "--blocks", "選擇:4x25", "--books", "B1")
+        run("expand", d, "--count", 4)
+        b = d / "batches" / "batch-01.json"
+        fill_batch(b, 1)
+        raw = json.loads(b.read_text("utf-8"))
+        raw["questions"][1]["stem"] = "請閱讀下文，回答第 1～2 題。" + raw["questions"][1]["stem"]
+        b.write_text(dumps(raw), "utf-8")
+        code, out = run("save-batch", d, b)
+        self.assertEqual(code, 1, out)
+        self.assertIn("題組引導語", out)
+        self.assertFalse((d / "paper.json").exists())  # 整批不存
+        fill_batch(b, 1)
+        code, out = run("save-batch", d, b)
+        self.assertEqual(code, 0, out)
+
+    def test_replace_one_group_member_is_not_blocked(self):
+        d = self.root / "題組換題"
+        run("init", d, "--form", "school-國中", "--subject", "數學", "--blocks", "選擇:2x10,閱讀:3x10", "--books", "B1")
+        run("expand", d, "--count", 5)
+        b = d / "batches" / "batch-01.json"
+        fill_batch(b, 1)
+        code, out = run("save-batch", d, b)
+        self.assertEqual(code, 0, out)
+        raw = json.loads(b.read_text("utf-8"))
+        one = [q for q in raw["questions"] if q.get("group")][1]
+        one["stem"] += "（修正）"
+        fix = d / "batches" / "fix.json"
+        fix.write_text(dumps({"questions": [one], "groups": raw["groups"]}), "utf-8")
+        code, out = run("save-batch", d, fix, "--replace")
+        self.assertEqual(code, 0, out)  # 只換題組的一題：題數、連號在合併後的整份卷檢查
+        self.assertIn("修正", json.loads((d / "paper.json").read_text("utf-8"))["sections"][1]["questions"][1]["stem"])
+
+    def test_auto_review_blocks_when_checks_cannot_run(self):
+        d = self.root / "跑不完"
+        run("init", d, "--form", "school-國小", "--subject", "數學", "--blocks", "選擇:4x10,計算:2x30", "--books", "B1")
+        run("expand", d, "--count", 6)
+        b = d / "batches" / "batch-01.json"
+        fill_batch(b, 1)
+        run("save-batch", d, b)
+        r = workflow.auto_review(d, gates_module=None)  # gates.py 不在或匯入失敗
+        self.assertTrue(any("gates.py" in m for m in r["paper_level"]["必改"]), r["paper_level"])
+        real = workflow.paper.check_paper
+
+        def boom(*a, **k):
+            raise KeyError("sections")
+        workflow.paper.check_paper = boom
+        try:
+            r = workflow.auto_review(d, gates_module=QuietGates)
+        finally:
+            workflow.paper.check_paper = real
+        self.assertTrue(any("paper.py check 執行失敗" in m for m in r["paper_level"]["必改"]), r["paper_level"])
+
+    def test_cap_init_assigns_official_units_and_random_seed(self):
+        seeds = set()
+        for k in range(2):
+            d = self.root / f"會考英語{k}"
+            code, out = run("init", d, "--form", "cap-英語")
+            self.assertEqual(code, 0, out)
+            st = json.loads((d / "workflow-state.json").read_text("utf-8"))
+            seeds.add(st["meta"]["seed"])
+            ranges = st["profile"]["unit_ranges"]["counts"]
+            choice = [s for s in st["slots"] if s["type"] == "choice"]
+            got = collections.Counter(s["unit"] for s in choice)
+            for u, (lo, hi) in ranges.items():
+                self.assertTrue(lo <= got.get(u, 0) <= hi, (u, got))
+            self.assertTrue(all(s["unit"] in ("字彙", "文法") for s in choice if not s.get("group")))
+            for gid in {s["group"] for s in choice if s.get("group")}:
+                self.assertEqual(len({s["unit"] for s in choice if s.get("group") == gid}), 1)
+            self.assertEqual(workflow.skeleton_item(st, choice[0])["unit"], choice[0]["unit"])
+        self.assertEqual(len(seeds), 2)  # 不給 --seed 時每份卷抽籤不同
+        d = self.root / "限定冊別"
+        run("init", d, "--form", "cap-數學", "--books", "B1-B2")
+        st = json.loads((d / "workflow-state.json").read_text("utf-8"))
+        self.assertFalse(any(s.get("unit") for s in st["slots"]))  # 限定冊別不套全六冊的單元題數
+
     def test_auto_review_uses_gates_module(self):
         d = self.root / "gates"
         run("init", d, "--form", "school-國小", "--subject", "數學", "--blocks", "選擇:4x10,計算:2x30", "--books", "B1")
@@ -21197,7 +21824,7 @@ class WorkflowTest(unittest.TestCase):
             calls = []
 
             @staticmethod
-            def run_gates(pp, profile, *, bank=None, base=None):
+            def run_gates(pp, profile, *, bank=None, base=None, partial=False):
                 FakeGates.calls.append(profile)
                 return {"errors": ["選擇第 2 題：測試用的必改"], "warnings": ["全卷：測試用的建議"], "measures": {}}
         r = workflow.auto_review(d, gates_module=FakeGates)

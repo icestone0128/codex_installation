@@ -174,8 +174,8 @@ name: math-practice-kit
 description: "觸發：段考或小考出題（各科，數學可驗算）、雙向細目表、證明題、情境題、熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
   short-description: "各科出題（Word 題目卷＋答案卷＋雙向細目表）、照題型卡出題與盲測、練習小遊戲、分類進框與熟練練習；數學另有 SymPy 驗答案、證明題與拖拉解題等理解型遊戲"
-  version: "0.5.1"
-  last-updated: "2026-12-05"
+  version: "0.5.2"
+  last-updated: "2026-12-07"
 ---
 
 # 出題與單人練習遊戲（math-practice-kit）
@@ -19993,6 +19993,7 @@ repo 位置由 `content_repo.py path` 取得。下列檔案值得先翻（只看
 2. 寫第(1)小題：直接套用規則或讀表，一兩步，確認學生看懂情境。
 3. 寫第(2)小題：承接(1)的結果，加上一個判斷（夠不夠、一定嗎、可能嗎、哪個比較大、至少或最早），要學生寫出理由。
 4. 檢查兩小題的關係：(2) 要用到 (1) 的結果或同一個模型，但 (1) 錯了不應該讓 (2) 完全無法下筆。
+5. 判斷型小題（夠不夠、可不可能、誰對、哪個比較划算）的同題位變體，結論不能全部一樣：三個變體至少一個是另一種結論；整份卷的判斷題也不要全是同一個結論，免得學生用猜的就對。
 
 ### 5. 寫解析
 
@@ -20419,7 +20420,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/diagnosis-items.md" <<'
 - 每題都要把四級改寫成這一題的具體樣子（「算出對角線 14 公尺並和 14.5 比較」），不要只貼通則。
 - 判斷＋理由的題目：判斷對、理由錯，最多 1 分。
 - 自評流程：學生寫完 → 對照答案卷規準給自己打分，寫下卡在哪一級、為什麼 → 老師或家長覆核。自評和覆核差 2 分以上的題目，代表學生讀不懂規準，先講規準再講題。
-- 已經寫好的單題規準範例（找錯、說明理由、多步計算，每級都寫成那一題的具體樣子）：有裝第二來源時用 `python3 ../math-concept-page/scripts/classroom_kit.py rubrics g8-2-2a` 看，涵蓋八上根式、畢氏與九上相似應用、圓。
+- 已經寫好的單題規準範例（找錯、說明理由、多步計算，每級都寫成那一題的具體樣子）：有裝第二來源時用 `python3 ../math-concept-page/scripts/classroom_kit.py rubrics g8-2-2a` 看；八上根式、畢氏與九上相似應用、圓有手寫題規準檔，其他單元的規準寫在投影片的手寫題活動上，`rubrics <課號>` 一樣查得到。
 - 官方的逐級評分指引在教材 repo 的 `會考題庫/data/essay_rubrics.json`（位置由 `content_repo.py path` 取得；心測中心著作，只供校內教學，不對外散布）。
 
 ## 間隔複習
@@ -20544,6 +20545,7 @@ python3 $CR notes --keyword 根式               # 觀念補強筆記（每單�
 - 四個選項、只有一個正確答案；選項同型（都是數值或都是算式、單位一致）。
 - 每個干擾項對應一種可預測的錯誤（符號錯、漏最後一步、定義誤用、比例倒置、單位沒換、邊界處理錯等），在詳解裡寫出每個干擾項是怎麼錯出來的。
 - 數值選項由小排到大；不用「以上皆是」「以上皆非」。
+- 要整數、最簡根式或好算的答案時，先定答案（和必要的中間量），再反推題目裡的數字；不要隨便挑數字、再一直換到答案剛好好看，那樣容易卡很久或漏掉條件。
 - 全卷正解字母大致平均（各字母題數相差不超過 1），而且不連續兩題同一個字母。腳本會檢查並列出答案序列；要調整時連選項內容一起換位置。
 
 **非選擇題**
@@ -20551,6 +20553,8 @@ python3 $CR notes --keyword 根式               # 觀念補強筆記（每單�
 - 每大題分成 (1)(2)…小題，每小題標配分，要學生寫過程。
 - 手寫題沒有選項可看：不寫「下列何者」「以下哪一個」「何者正確」「選出」這類問法，直接問要求的量，或要學生判斷並寫理由。`check_items.py` 掃到會 WARN（「下列」「以下」後面同一句接何者、哪一個才算，例如「下列各數中何者是質數」；「化簡下列各式」「比較兩數何者較大」不算）。
 - 小題由淺到深，後一小題可以用前一小題的結果（題目寫「承(1)」）。
+- 「寫出一個……」「舉一個例子」這類開放題：題目條件要讓答案只有一個；有很多種對的答案時，答案卷不能只印一個當標準，改寫 `rubric` 說明怎樣算對（例如「寫出的式子代回去成立就給分」）。
+- 同一張卷裡，一題的答案不能出現在另一題的題幹（例如第 3 題要算出 36，第 5 題題幹卻寫著 6²＝36），兩題也不要是同一個算式換說法；出完把每題的最後答案和其他題的題幹對一遍。
 - 最後一大題建議放情境應用（應用或分析層次），寫法見 `context-questions.md`。
 - 要給學生自評時，小題加 `rubric`（四句，依序是 3、2、1、0 分的描述），答案卷會印出來，寫法見 `diagnosis-items.md`。
 
@@ -20561,7 +20565,7 @@ python3 $CR notes --keyword 根式               # 觀念補強筆記（每單�
 | kind | 用在 | 寫法 | 驗什麼 |
 | :-- | :-- | :-- | :-- |
 | `value` | 算出一個值 | `{"kind":"value","expect":"sqrt(12)+sqrt(27)"}`；有方程組加 `"solve":["2a+b=7","a+2b=8"]` | 正解的值等於 expect，另外三個不等於，四個值兩兩不同 |
-| `form` | 化成最簡根式 | `{"kind":"form","expect":"sqrt(72)"}` | 正解等於 expect 而且是最簡；誘答可以同值但不能也是最簡 |
+| `form` | 化成最簡根式 | `{"kind":"form","expect":"sqrt(72)"}` | 正解等於 expect 而且是最簡；誘答可以同值但不能也是最簡。「最簡」也看整體寫法：同類方根或整數項沒合併（`sqrt(2)+sqrt(2)`）、0 項、一項兩個根號、數和數相乘、次方沒算、連除都不算 |
 | `statement` | 下列何者正確 | `{"kind":"statement","claims":[["sqrt(2)*sqrt(8)","4"],"sqrt(2)+sqrt(8) = sqrt(10)",…]}` | 四個敘述剛好一個為真，就是正解 |
 | `relation` | 比大小 | `{"kind":"relation","a":"3sqrt(2)","b":"2sqrt(3)","means":["<","=","無法比較",">"]}` | 依真實大小，代表那個關係的選項剛好一個，就是正解 |
 
@@ -20938,7 +20942,7 @@ python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --keyword 
 - 可以讀的是教學內容：觀念、題目與詳解、觀念補強筆記（`notes` 列出的 Markdown）、複習簡報。`books` 可以先查哪一冊、哪一章在哪個簡報資料夾。
 - 不讀學生資料、作答紀錄、考卷存檔、備份、設定檔或 Apps Script；也不執行那個 repo 的腳本。
 - 查到的內容只拿來設計，不要整段複製進 skill 或遊戲檔。
-- 有裝第二來源 `math-classroom-kit` 時（八上根式、畢氏、因式分解、十字交乘，九上相似應用、圓），`python3 ../math-concept-page/scripts/classroom_kit.py lesson <小節>` 的「錯誤分析」頁與 `rubrics <小節>` 的評分備註，列的都是學生實際會寫錯的地方（用法見 `../math-concept-page/references/content-sources.md`〈第二來源〉）。
+- 有裝第二來源 `math-classroom-kit` 時（八上第 1～5 章、九上第 1～3 章，`classroom_kit.py lessons` 列出全部課號），`python3 ../math-concept-page/scripts/classroom_kit.py lesson <小節>` 的「錯誤分析」頁與 `rubrics <小節>` 的評分備註，列的都是學生實際會寫錯的地方（用法見 `../math-concept-page/references/content-sources.md`〈第二來源〉）。
 
 **代碼的寫法：**
 
@@ -24980,7 +24984,8 @@ exit code：0 全部通過（可能有未自動驗證的題目）、1 有題目�
 2. form：要求「最簡根式」的題目，誘答選項的值可以和答案相同，但寫法不是最簡。
    {"kind": "form", "expect": "sqrt(72)"}                                  # 選項 "{6sqrt(2)}"、"{sqrt(72)}"、"{3sqrt(8)}"…
    規則：正解選項等於 expect 而且是最簡根式；其他選項不能「等於 expect 又是最簡」。
-   最簡的判斷：根號內是沒有平方因數的整數、分母沒有根號、分數已約分（根號前的係數也要和分母約分，6sqrt(2)/2 不是最簡）。判斷不了時用
+   最簡的判斷：根號內是沒有平方因數的整數、分母沒有根號、分數已約分（根號前的係數也要和分母約分，6sqrt(2)/2 不是最簡），
+   整體也要化完（sqrt(2)+sqrt(2)、3+1+sqrt(2)、sqrt(3)+0、sqrt(13)sqrt(5)、2(3)、2^4、sqrt(3)/4/0.5 都不是）。判斷不了時用
    "simplest": [true, false, false, true] 直接指定。
 3. statement：「下列何者正確」，每個選項是一個可以判斷真假的敘述。
    {"kind": "statement", "claims": [["sqrt(2)*sqrt(8)", "4"], "sqrt(2)+sqrt(8) = sqrt(10)", "3sqrt(2) < 2sqrt(3)", false]}
@@ -25057,6 +25062,8 @@ def to_sympy_text(src) -> str:
     for a, b in (("√", "sqrt"), ("π", "pi"), ("×", "*"), ("÷", "/"), ("−", "-"), ("≤", "<="), ("≥", ">="),
                  ("≠", "!="), ("{", "("), ("}", ")"), ("　", " ")):
         s = s.replace(a, b)
+    # 字母後面緊接函式名（2xsqrt(3)）時 SymPy 會把 xsqrt 拆成 x·s·q·r·t：先在函式名前補乘號
+    s = re.sub(r"(?<=[A-Za-z0-9.)])(sqrt|cbrt|frac|root)\(", r"*\1(", s)
     s = re.sub(r"\b(times|cdot)\b", "*", s)
     s = re.sub(r"\bdiv\b", "/", s)
     return s
@@ -25139,9 +25146,58 @@ def _coef_not_reduced(e) -> bool:
     return False
 
 
+def _is_root(node) -> bool:
+    return isinstance(node, sp.Pow) and node.args[1].is_Rational and not node.args[1].is_Integer
+
+
+def _radical_part(term):
+    """一項裡的根號部分（用來找同類方根）；沒有根號是 1。"""
+    roots = [f for f in sp.Mul.make_args(term) if _is_root(f)]
+    for f in sp.Mul.make_args(term):
+        if isinstance(f, sp.Mul):
+            roots += [g for g in sp.Mul.make_args(f) if _is_root(g)]
+    return tuple(sorted(sp.srepr(r) for r in roots)) or (1,)
+
+
+def _structure_problem(e) -> bool:
+    """整體寫法還沒化完：同類方根或有理數項沒合併、0 項、一項裡兩個根號、數和數相乘、次方沒算、連除、
+    除以小數、負負。evaluate=False 的樹已經會把 -(-2) 直接算成 2，這種寫法擋不到（規格檔是自己寫的，影響小）。
+    做法參考 math-classroom-kit shared/expr.ts 2026-11-27 改寫的最簡根式判斷（MIT）。"""
+    for node in sp.preorder_traversal(e):
+        if isinstance(node, sp.Add):
+            parts = [_radical_part(t) for t in node.args]
+            if len(set(parts)) < len(parts):
+                return True                                         # √2+√2、3+1+√2
+            if any(t.is_zero or (isinstance(t, sp.Mul) and any(f.is_zero for f in t.args)) for t in node.args):
+                return True                                         # √3+0、0·√3+1
+        elif isinstance(node, sp.Mul):
+            flat = list(sp.Mul.make_args(node))
+            for f in list(flat):
+                if isinstance(f, sp.Mul):
+                    flat += list(sp.Mul.make_args(f))
+            if any(f.is_zero for f in flat):
+                return True                                         # 0·√3
+            if sum(1 for f in sp.Mul.make_args(node) if _is_root(f)) > 1:
+                return True                                         # √13·√5
+            ints = [f for f in sp.Mul.make_args(node) if f.is_Integer and f != -1]
+            dens = [f for f in sp.Mul.make_args(node) if isinstance(f, sp.Pow) and f.args[1] == -1]
+            if len(ints) > 1 or len(dens) > 1:
+                return True                                         # 2(3)、(1/3)√3(3/2)、√3/4/0.5
+            if any(f.args[0].is_Float for f in dens):
+                return True                                         # 除以小數
+            if sum(1 for f in flat if f == -1) > 1:
+                return True                                         # 4-(-√3)
+        elif isinstance(node, sp.Pow) and node.args[1].is_Integer and node.args[1] > 1 and not node.free_symbols:
+            return True                                             # 2^4、(√2)^2、(4√5)^2
+    return False
+
+
 def is_simplest(src) -> bool:
-    """最簡根式：根號（n 次方根）內是沒有 n 次方因數的整數、分母沒有根號、分數已約分（含根號前的係數和分母）。"""
+    """最簡根式：根號（n 次方根）內是沒有 n 次方因數的整數、分母沒有根號、分數已約分（含根號前的係數和分母），
+    而且整體已化完（見 _structure_problem）。"""
     e = expr(src, evaluate=False)
+    if _structure_problem(e):
+        return False
     if _coef_not_reduced(e):
         return False
     for node in sp.preorder_traversal(e):
@@ -29569,6 +29625,79 @@ class MakeExamVariantParts(unittest.TestCase):
 if __name__ == '__main__':
     unittest.main()
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CHECK_ITEMS_ESSAY_PY_986D8305D4
+
+# math-practice-kit/scripts/tests/test_check_items_simplest.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_check_items_simplest.py")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_check_items_simplest.py" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CHECK_ITEMS_SIMPLEST_PY_DE330614E4'
+"""is_simplest 的整體形狀（2026-12-07，對照 math-classroom-kit 2026-11-27 最簡根式判分改寫）：
+同類方根或有理數項沒合併、0 項、一項兩個根號、數和數相乘、次方沒算、連除、除以小數、負負都不是最簡；
+非選題 form 的答案寫成這些樣子要擋下，選擇題誘答寫成這些樣子不能被誤判成「也是最簡」。
+
+用 python-tools-python 執行（需要 SymPy）；缺少時略過。
+"""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+try:
+    import sympy  # noqa: F401
+    import check_items
+    HAVE_SYMPY = True
+except ImportError:
+    HAVE_SYMPY = False
+
+SIMPLEST = ["2sqrt(3)", "3+2sqrt(2)", "sqrt(6)/3", "-5sqrt(2)", "7", "(3+sqrt(2))/2", "4sqrt(6)/3+sqrt(2)",
+            "frac(2,3)sqrt(6)", "-2sqrt(2)/3", "(-2)/3*sqrt(2)", "(1+2sqrt(3))/4", "(3-sqrt(5))/2", "5/2", "0",
+            "0.5+sqrt(3)", "0.5sqrt(3)", "-(5-sqrt(13))/6", "1/2+sqrt(3)", "2cbrt(3)"]
+NOT_SIMPLEST = ["sqrt(12)", "1/sqrt(2)", "sqrt(2)+sqrt(2)", "3+1+sqrt(2)", "sqrt(13)sqrt(5)", "2sqrt(3)sqrt(2)",
+                "2sqrt(3)/4", "(6-3sqrt(2))/3", "2(3)", "2*(3)", "2^4", "sqrt(2)^2", "(4sqrt(5))^2",
+                "(1/3)sqrt(3)(3/2)", "sqrt(3)/4/0.5", "sqrt(3)+0", "0sqrt(3)", "0*sqrt(3)+1", "4-(-sqrt(3))",
+                "cbrt(16)"]
+
+
+@unittest.skipUnless(HAVE_SYMPY, "需要 SymPy")
+class SimplestShapeTest(unittest.TestCase):
+    def test_simplest(self):
+        for s in SIMPLEST:
+            self.assertTrue(check_items.is_simplest(s), s)
+
+    def test_not_simplest(self):
+        for s in NOT_SIMPLEST:
+            self.assertFalse(check_items.is_simplest(s), s)
+
+    def test_essay_form_answer_with_unmerged_radicals_blocks(self):
+        part = {"answer": "sqrt(2)+sqrt(2)", "check": {"kind": "form", "expect": "sqrt(8)"}}
+        with self.assertRaises(check_items.CheckError):
+            check_items.check_part(part)
+        part = {"answer": "2sqrt(2)", "check": {"kind": "form", "expect": "sqrt(8)"}}
+        self.assertIn("最簡根式", check_items.check_part(part))
+
+    def test_choice_distractor_same_value_not_simplest_is_fine(self):
+        q = {"options": ["{2sqrt(2)}", "{sqrt(2)+sqrt(2)}", "{sqrt(8)}", "{4}"], "answer": "A",
+             "check": {"kind": "form", "expect": "sqrt(8)"}}
+        self.assertIn("form", check_items.check_one(q))
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+@unittest.skipUnless(HAVE_SYMPY, "需要 SymPy")
+class LetterBeforeFunctionTest(unittest.TestCase):
+    """2xsqrt(3) 不能被拆成 x·s·q·r·t（獨立審查 2026-12-07）。"""
+
+    def test_letter_before_sqrt(self):
+        x = sympy.Symbol("x")
+        self.assertEqual(sympy.simplify(check_items.expr("2xsqrt(3)") - 2 * x * sympy.sqrt(3)), 0)
+        self.assertEqual(check_items.expr("2xsqrt(3)").free_symbols, {x})
+        self.assertTrue(check_items.equal(check_items.expr("afrac(1,2)"), sympy.Symbol("a") / 2))
+        self.assertEqual(check_items.expr("2sqrt(3)"), 2 * sympy.sqrt(3))       # 原本就對的寫法不變
+        self.assertEqual(check_items.expr("sqrt(12)"), 2 * sympy.sqrt(3))
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CHECK_ITEMS_SIMPLEST_PY_DE330614E4
 
 # math-practice-kit/scripts/tests/test_check_proof_cli.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_check_proof_cli.py")"
