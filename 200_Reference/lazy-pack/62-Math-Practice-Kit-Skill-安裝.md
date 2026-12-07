@@ -209,6 +209,11 @@ metadata:
 - 要讓學生雙擊就能玩：`scripts/bundle_single.py` 把遊戲打包成單一 HTML，再對單檔跑一次 `check_game.py`；伺服器版改了要重新打包，打包檔不手改。
 - 改了 `scripts/` 的檢查程式，跑 `python-tools-python -m unittest discover -s scripts/tests`（缺 playwright 時瀏覽器那幾個會略過，回報要寫明）。
 
+## 個人風格優先序
+
+- 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
+- 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
+
 ## 練習 → 診斷閉環
 
 遊戲把每次作答寫進瀏覽器的本機紀錄；遊戲網站根目錄的 `my-log.html` 依遊戲與誤解代碼統計，匯出 `我的誤解紀錄-<日期>.json`，八型小遊戲結算時也能下載同格式。格式（`math-practice-kit/mistake-log` 第 1 版）見 `references/mistake-log.md`。把這份 JSON 交給負責診斷的人或流程（老師、家長，或讀書規劃的工具），決定下一輪要補什麼，就完成「練習 → 診斷 → 再練習」。

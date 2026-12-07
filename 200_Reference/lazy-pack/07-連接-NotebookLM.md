@@ -1369,6 +1369,11 @@ description: "觸發：簡報、規劃或健檢簡報、NotebookLM 簡報、YAML
 
 Use this skill to analyze, plan and revise presentations, and to control NotebookLM-generated decks. When the task involves NotebookLM, treat YAML as a design specification file that tells NotebookLM how to generate the deck's visual style and page-by-page structure.
 
+## 個人風格優先序
+
+- 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
+- 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
+
 ## 產出格式分派（先看這裡）
 
 這個技能負責規劃、健檢、NotebookLM YAML 與風格萃取。使用者要的成品是檔案時，交給對應的技能，把已經想好的受眾、目的、頁數與逐頁大綱一起帶過去，對方不必重做：

@@ -889,6 +889,12 @@ expand tool choice without introducing automatic 9:16 cropping; the only vertica
 type, Type 04 (mobile short), is chosen only when the user asks for a phone or
 vertical-platform video, whether it promotes something or gets an idea across.
 
+## 個人風格優先序
+
+- 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
+- 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
+- 例外：Type 04 手機短片指名了風格 A／B／C 時，整支照該風格檔，不套個人風格（見 `references/short-video-styles.md`〈怎麼選〉）。
+
 ## Output Contract
 
 In a standard four-box project that has `100_Todo/`, use the project structure
@@ -936,8 +942,11 @@ Inside the draft folder, produce or prepare:
      the chosen type;
    - read `references/gotchas.md`.
    - for Type 04, read `references/short-video-styles.md` and the chosen style
-     file, then apply it end to end; fill its brand fields from the user's own
-     brand settings, and ask once which style when the user named none.
+     file, then apply it end to end, colours, fonts and captions included,
+     without the personal style file; fill only its brand fields from the
+     user's brand settings. When the user named no style, follow the personal
+     style file's short-video setting; ask once which style only when there is
+     no such file.
    - for research or data-driven claims, read `references/research-evidence.md` and carry the evidence table into SCRIPT before approval.
    - invoke the shared `video-tool-evaluation` skill and read its
      `references/tool-catalog.md`;
@@ -1565,17 +1574,19 @@ Type 04 手機短片可以指名一套風格，從頭到尾照它做，不在每
 ## 怎麼選
 
 - 使用者用人名或作品指定風格（「用○○的風格」）：先找使用者自己的品牌設定，裡面有「誰的風格＝哪一套」的對照。查找順序：專案 `000_Agent/` 裡的品牌檔，再來是個人助手資料層 `knowledge/` 裡檔名含「品牌設定」的檔。找到後照對照選套與版本；對照裡沒有，或一個說法對到兩列，就問。
-- 使用者沒指定：問一次要哪一套，附上下表各一句說明。
+- 使用者沒指定：有個人風格設定檔（`{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`）時，照它的短片設定（`media.short_video`，含它指定的基底風格）做，不另外問；沒有設定檔才問一次要哪一套，選項一律寫成「風格 A：快剪底框・真人」這種代號加名稱，後面接一句說明；使用者的品牌設定有參考人物對照時，在每個選項最後用括號備註參考人物（例如「（參考：○○）」）。人名只從品牌設定讀，不寫進本技能。
 - 指名了風格庫裡的風格，就視同要直式手機短片；投放平台仍要問（決定用哪個安全區檢查）。
 - 一支片只用一套風格，不混用兩套的字幕、版面或強調手法。
+- 指名了風格就整支照該風格檔，連顏色、字型與字幕樣式都照，不套個人風格設定檔；個人風格設定檔只在沒指名風格時用。
 - 已指名風格時，比例、配樂份量、字幕多寡與樣式照風格檔，關卡一不再另外問。
 
 ## 目錄
 
-| 代號 | 名稱 | 適合 | 版本 | 檔案 |
-| :-- | :-- | :-- | :-- | :-- |
-| A | 快剪底框 | 口播、對談；剪得快、強調多 | 真人版、動畫版 | `style-a-fast-cut.md` |
-| B | 深藍圖解 | 講一個方法、工具或觀念；講者口播和深藍底圖卡輪流 | 真人版（圖卡段落本身就是動畫） | `style-b-navy-explainer.md` |
+| 代號 | 名稱 | 適合 | 檔案 |
+| :-- | :-- | :-- | :-- |
+| 風格 A | 快剪底框・真人 | 有真人口播或對談錄影；跳剪密、景別常換、字幕放黑色底框、重點句整拍變色 | `style-a-fast-cut.md`（真人版各節） |
+| 風格 B | 快剪底框・動畫 | 沒有真人錄影；暖白底動畫畫面一句一拍、字幕放深色圓角底框、配樂與叮聲音效鋪滿 | `style-a-fast-cut.md`〈風格 B（動畫版）〉＋`type-defaults.md` Type 04 標「（風格 B）」的條目 |
+| 風格 C | 深藍圖解 | 講一個方法、工具或觀念；講者口播和深藍底圖卡輪流、節奏比 A、B 慢 | `style-c-navy-explainer.md` |
 
 ## 規則衝突時
 
@@ -1584,7 +1595,7 @@ Type 04 手機短片可以指名一套風格，從頭到尾照它做，不在每
 1. 使用者明講的要求。
 2. 硬性界線：肖像與個資的同意、授權、事實與出處（`type-defaults.md` Type 04 關卡二、`SKILL.md` Guardrails），以及平台安全區（下一節）。
 3. 選定的風格檔。
-4. `type-defaults.md` Type 04 的共用規則。〈畫面〉〈節奏與聲音〉〈片尾〉裡標「（風格 A）」的條目只屬於風格 A，選了別的風格就不照。
+4. `type-defaults.md` Type 04 的共用規則。〈畫面〉〈節奏與聲音〉〈片尾〉裡標「（風格 B）」的條目只屬於風格 B，選了別的風格就不照。
 5. HyperFrames 的一般指引（`types/launch.md`、`types/vertical.md`、`captions.md`、`video-composition.md` 等），只用來補上面沒寫到的事。
 
 從本技能進到 HyperFrames 組裝時：Type 04 的切角、`SCRIPT.md`、`DESIGN.md` 取代 HyperFrames 的三條故事線（`story.md`）與 `SPEC.md`；畫面密度照風格檔與 Type 04（一畫面一個主角），不照 `video-composition.md` 的每幕元素數；字幕出現時間、換句方式與片尾照風格檔，不照 `captions.md`、`launch.md` 的預設。
@@ -1598,7 +1609,7 @@ Type 04 手機短片可以指名一套風格，從頭到尾照它做，不在每
 
 ## 字型做法
 
-- 兩套風格的字幕都用 Noto Sans TC 900，斜約 6°。`code-animation-video/scripts/fetch_fonts.py <草稿資料夾> --noto` 會放進 Noto Sans TC 與 Noto Serif TC 的可變字型（900 字重都有）；風格要等寬字（例如風格 B 的時間、金額）時不要加 `--no-latin`，等寬字用它放的 DM Mono。
+- 三套風格的字幕都用 Noto Sans TC 900，斜約 6°。`code-animation-video/scripts/fetch_fonts.py <草稿資料夾> --noto` 會放進 Noto Sans TC 與 Noto Serif TC 的可變字型（900 字重都有）；風格要等寬字（例如風格 C 的時間、金額）時不要加 `--no-latin`，等寬字用它放的 DM Mono。
 - 斜度在 HTML 用 `transform: skewX(-6deg)` 加在字幕文字上；不要用 `font-style: italic`：中文字型沒有斜體字面，瀏覽器會自己把字斜過去，角度由瀏覽器決定，通常比 6° 斜。
 - 參考片的斜粗黑體比 Noto Sans TC 窄約兩成，不要用 `scaleX` 硬壓扁去模仿；寬度不夠就拆拍。
 - 字高換算：字高約畫面寬的 6% 時，1080 寬約 60–72 px，CSS 字級約 66–80 px；Noto Sans TC 900 一個中文字的寬度大約等於字級。
@@ -1697,15 +1708,15 @@ AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_SOURCE_ADAPTATION_MD_6047167
 # video-creation-automation/references/style-a-fast-cut.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-a-fast-cut.md")"
 cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-a-fast-cut.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_STYLE_A_FAST_CUT_MD_5FC5FF4495'
-# 風格 A：快剪底框
+# 風格 A、風格 B：快剪底框（A 真人、B 動畫）
 
-適合口播與對談：跳剪很密、景別常換、字幕放在黑色底框上、重點句整拍變金黃。分真人版和動畫版；共用規則、品牌欄欄位與選風格的方式見 `short-video-styles.md`。
+適合口播與對談：跳剪很密、景別常換、字幕放在黑色底框上、重點句整拍變金黃。真人版是風格 A、動畫版是風格 B；共用規則、品牌欄欄位與選風格的方式見 `short-video-styles.md`。
 
 規則量自一位 AI 教學創作者近半年自己帳號發的真人短片（5 支：2 支口播、3 支對談，2026-11）與六支動畫短片（2026-11），只取通用做法；2026-12-06 下載 1080p 原片重量：剪接與字幕逐格量、語速用本機逐字稿量、配樂與音效先把人聲和伴奏分開再量。超過半年的片、別的帳號剪的合作片不採用；那位創作者的標誌、名字、口號、名片卡內容一律不用。
 
-## 動畫版
+## 風格 B（動畫版）
 
-動畫版就是 `type-defaults.md` Type 04〈畫面〉〈節奏與聲音〉〈片尾〉的做法（量自同一位創作者的動畫短片），品牌欄照下表。以下各節是真人版。
+風格 B 就是 `type-defaults.md` Type 04〈畫面〉〈節奏與聲音〉〈片尾〉的做法（量自同一位創作者的動畫短片），品牌欄照下表。以下各節是風格 A（真人版）。
 
 ## 本風格的品牌欄預設
 
@@ -1823,12 +1834,12 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-a-fast-cu
 - 配樂從頭到尾、音量固定、比人聲低約 8–10 dB；音效只配在強調手法上，一支不超過四個。
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_STYLE_A_FAST_CUT_MD_5FC5FF4495
 
-# video-creation-automation/references/style-b-navy-explainer.md
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-b-navy-explainer.md")"
-cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-b-navy-explainer.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_STYLE_B_NAVY_EXPLAINER_MD_0CFE3EA74E'
-# 風格 B：深藍圖解
+# video-creation-automation/references/style-c-navy-explainer.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-c-navy-explainer.md")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-c-navy-explainer.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_STYLE_C_NAVY_EXPLAINER_MD_DB5EB914B6'
+# 風格 C：深藍圖解
 
-適合講一個方法、工具或觀念：講者近景口播和深藍底的圖卡輪流出現，靠圖解把步驟講清楚。節奏比風格 A 慢、畫面比較安靜，強調靠畫面上的一個大關鍵詞，不靠字幕變色。共用規則、品牌欄欄位、規則衝突時的順序、安全區與字型做法見 `short-video-styles.md`。
+適合講一個方法、工具或觀念：講者近景口播和深藍底的圖卡輪流出現，靠圖解把步驟講清楚。節奏比風格 A、B 慢、畫面比較安靜，強調靠畫面上的一個大關鍵詞，不靠字幕變色。共用規則、品牌欄欄位、規則衝突時的順序、安全區與字型做法見 `short-video-styles.md`。
 
 規則量自一位知識型創作者的五支真人短片（2026-12-06 逐格量測；26–78 秒、1080×1920、30 fps），只取通用做法；那位創作者的名字、標誌、口號與內容一律不用。量到的片都是真人口播加圖卡，沒有純動畫版；使用者要整支動畫，或只錄聲音不露臉時，用本風格的深藍圖卡系統做全片，先跟使用者確認。
 
@@ -1851,7 +1862,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-b-navy-ex
 
 ## 剪接節奏
 
-- 比風格 A 慢：每分鐘約 8–17 刀，鏡頭長度的中位數 3–6 秒；第一刀落在 5–9 秒，開場那一個鏡頭把鉤子講完才切。
+- 比風格 A、B 慢：每分鐘約 8–17 刀，鏡頭長度的中位數 3–6 秒；第一刀落在 5–9 秒，開場那一個鏡頭把鉤子講完才切。
 - 停頓全部剪掉：量到的片子詞與詞之間沒有超過 0.35 秒的空白；語速約每秒 6 字。去停頓與剪口誤的做法見 `type-defaults.md`〈真人出鏡版〉。
 - 講者鏡頭用同一個機位與景別，不推近；畫面的變化靠切到圖卡、把講者畫面往下移（見〈版面〉），以及素材。
 
@@ -1889,7 +1900,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-b-navy-ex
   - 概念、名詞：白色粗襯線字（Noto Serif TC 900），放在講者頭部左上方，可以壓到頭髮；
   - 動作、結論：和字幕同款的斜粗黑體，白色加外發光，放在圖卡下方或畫面中段；
   - 代價或負面：珊瑚橘；金額、數字：金色。
-- 大約每 3–6 秒一次（量到的片 26–78 秒裡有 5–20 次），比風格 A 的強調多，但每次只亮一個詞。
+- 大約每 3–6 秒一次（量到的片 26–78 秒裡有 5–20 次），比風格 A、B 的強調多，但每次只亮一個詞。
 - 和講者下移的卡片不同時出現：同一幕先出關鍵詞、再進卡片。
 
 ## 圖卡元素
@@ -1917,8 +1928,8 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-b-navy-ex
 - 深藍圖卡占片長的三到六成，每張圖卡只有一個主角。
 - 字幕高度跟著版面換（近景與圖卡下緣不低於 y 1248、講者下移時約 45%），整句不左右跳；大關鍵詞一次只有一個詞；`npx hyperframes check` 沒有 `outside_safe_zone`。
 - 停頓剪乾淨（沒有超過約 0.35 秒的空白），峰值不超過 −1 dB。
-- 交片說明列出選了風格 B、品牌欄的值，以及還是 TBD 的項目。
-AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_STYLE_B_NAVY_EXPLAINER_MD_0CFE3EA74E
+- 交片說明列出選了風格 C、品牌欄的值，以及還是 TBD 的項目。
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_STYLE_C_NAVY_EXPLAINER_MD_DB5EB914B6
 
 # video-creation-automation/references/type-defaults.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.md")"
@@ -1929,7 +1940,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 - **可以覆寫**：每支片的 `DESIGN.md` 開一節「與類型預設不同的地方」，逐條寫改了哪一項、改成什麼、為什麼。沒寫到的項目照這份。使用者明講的要求永遠優先。
 - **出處**：數值與規則改寫自 `mathruffian-dot/claude-video-specs` 的三份類型規範（MIT；2026-11-28 對照 `1584c7a`），以自己的話重新整理。
-- **Type 04 出處**：改寫自外部教材的廣告短片提示詞，以及同一份直播教材裡兩個剪輯案例的做法與踩坑（2026-12-06），只取策略、關卡、界線與修改方式；畫面規則改指向 HyperFrames 既有的 `types/launch.md`、`types/vertical.md`。〈畫面〉〈片尾〉裡的字幕樣式、數字對比、比喻物件與畫出動作的 CTA，另外參考一個 AI 教學短影音頻道的實際成片（2026-12-06 下載六支逐格量測：字幕時間碼、畫面變化、響度與低頻；只取通用做法，不取角色與品牌識別）。〈真人出鏡版〉與風格 A（`style-a-fast-cut.md`）另外量測同一位創作者的五支真人短片（2026-12-06 逐格量剪接、語速、響度與字幕的位置、大小、底框、顏色和進場；字型只比對字形特徵，改用免費的 Noto Sans TC）。風格 B（`style-b-navy-explainer.md`）量自另一位知識型創作者的五支真人短片（2026-12-06 逐格量測，作法同上）。
+- **Type 04 出處**：改寫自外部教材的廣告短片提示詞，以及同一份直播教材裡兩個剪輯案例的做法與踩坑（2026-12-06），只取策略、關卡、界線與修改方式；畫面規則改指向 HyperFrames 既有的 `types/launch.md`、`types/vertical.md`。〈畫面〉〈片尾〉裡的字幕樣式、數字對比、比喻物件與畫出動作的 CTA，另外參考一個 AI 教學短影音頻道的實際成片（2026-12-06 下載六支逐格量測：字幕時間碼、畫面變化、響度與低頻；只取通用做法，不取角色與品牌識別）。〈真人出鏡版〉與風格 A（`style-a-fast-cut.md`）另外量測同一位創作者的五支真人短片（2026-12-06 逐格量剪接、語速、響度與字幕的位置、大小、底框、顏色和進場；字型只比對字形特徵，改用免費的 Noto Sans TC）。風格 B（`style-c-navy-explainer.md`）量自另一位知識型創作者的五支真人短片（2026-12-06 逐格量測，作法同上）。
 - **刻意沒照收**：TTS 引擎、語速與音調參數（旁白一律走 `voice-reply --use narration`，順序見 `knowledge/聲音生成路由.md`）；配樂在旁白下壓低的比例（照 `gotchas.md`〈Narration, Real Recordings And Music〉的本機偏好）；Unsplash 直連（理由見 `video-types.md`）。
 - 尺寸都以 1920×1080 計（Type 04 例外，見該節）。直式版另外分鏡，不從橫式裁切。
 
@@ -2070,7 +2081,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 ## Type 04 手機短片
 
-直式、15–60 秒、在手機上看的短片，用途有兩種：推廣一個產品、課程或服務，或傳達一個觀念、一個知識。兩種用同一套關卡、畫面、品牌欄與真人版；不一樣的地方寫在各段的「傳達知識時」。使用者可以指名一套風格（目錄在 `short-video-styles.md`），沒指名就問一次。規則衝突時的先後照 `short-video-styles.md`〈規則衝突時〉。下面〈畫面〉〈節奏與聲音〉〈片尾〉裡標「（風格 A）」的條目是風格 A 動畫版的長相，其餘每套風格都照；選了別的風格，風格檔寫到的以風格檔為準。同樣是傳達知識，要橫式或 2–3 分鐘的用 Type 03；60 秒以下的橫式知識片也用 Type 03，段落照比例縮短（風格庫的風格只有直式）。
+直式、15–60 秒、在手機上看的短片，用途有兩種：推廣一個產品、課程或服務，或傳達一個觀念、一個知識。兩種用同一套關卡、畫面、品牌欄與真人版；不一樣的地方寫在各段的「傳達知識時」。使用者可以指名一套風格（目錄在 `short-video-styles.md`），沒指名就問一次。規則衝突時的先後照 `short-video-styles.md`〈規則衝突時〉。下面〈畫面〉〈節奏與聲音〉〈片尾〉裡標「（風格 B）」的條目是風格 B（快剪底框動畫版）的長相，其餘每套風格都照；選了別的風格，風格檔寫到的以風格檔為準。同樣是傳達知識，要橫式或 2–3 分鐘的用 Type 03；60 秒以下的橫式知識片也用 Type 03，段落照比例縮短（風格庫的風格只有直式）。
 
 短片好不好，多半在動手前就決定了，所以這一類比其他類型多三道關卡。畫面怎麼做以風格檔和這一節為主，HyperFrames 的 `types/launch.md`、`types/vertical.md` 補沒寫到的事；安全區照 `vertical.md`，一定要過。
 
@@ -2080,7 +2091,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 使用者的螢幕錄影、操作錄影是這支片的素材，仍然走本技能；要剪的是一支已經完成的影片，才轉 `video-processing-automation`。
 - 橫式螢幕錄影放進直式畫面時，局部放大到正在操作的那一塊（`launch.md` 的「把動作拉出來」），屬於「要做手機短片」這個要求的一部分，不必另外問；不拉伸、不切掉游標正在用的地方，並在素材對應表註明哪幾幕放大了哪一塊。照片與人像的裁切仍照 `SKILL.md` Guardrails 先問。
 - 字幕切法（每套風格共用）：各類共通的「一拍約 25 字」是橫式的數字；直式一拍約 1 秒（0.6–1.6 秒）、5–7 字最常見、上限約 11 字，畫面上的主張句約 8 字（`vertical.md`）。一句話照語意切成兩三拍（例如「每天多出的／半小時／其實來自這一步」），不把一整句塞進一拍；第一行字在 0.3 秒內出現，畫面上的大字卡可以代替這一拍字幕，停留也可以超過 1.6 秒。旁白語速約每秒 5.5–6 字。風格檔有自己的拍長、字數或出現方式時照風格檔。燒在畫面上的字幕之外，另交一份字幕檔（SRT），讓使用者上傳成平台字幕（給搜尋與無障礙用）；平台會自動顯示字幕時，提醒使用者預設關掉，免得和燒錄字幕疊成兩份。
-- 動畫版字幕樣式（風格 A）：白色粗體放在深色半透明圓角底上，不另加描邊，每拍挑一個關鍵詞換成強調色；擺在畫面中下方約三分之二高的地方，下緣不低於安全區的 y 1248。真人版的字幕樣式與位置照風格檔。
+- 動畫版字幕樣式（風格 B）：白色粗體放在深色半透明圓角底上，不另加描邊，每拍挑一個關鍵詞換成強調色；擺在畫面中下方約三分之二高的地方，下緣不低於安全區的 y 1248。真人版的字幕樣式與位置照風格檔。
 - 不用 AI 生成的人物、辦公室場景或抽象人物插畫，冒充真實使用者或真實場面。
 
 ### 關卡一：切角選單（選定類型之後、寫 `SCRIPT.md` 之前）
@@ -2135,21 +2146,21 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 ### 畫面（HyperFrames 兩份指引之外的補充）
 
-標「（風格 A）」的條目是風格 A 動畫版的長相，選了別的風格照該風格檔；其餘每套風格都照。
+標「（風格 B）」的條目是風格 B（快剪底框動畫版）的長相，選了別的風格照該風格檔；其餘每套風格都照。
 
 - 截圖要看得出有人在用：游標移動、打字、選取、捲動、畫面狀態改變。整張截圖只做平移或縮放不算。
 - 每一幕都要有一件會動的事；一幕從頭到尾只有字卡靜止在畫面上，就重做那一幕。
 - 關掉聲音從頭看一遍：只靠畫面也看得懂在講什麼。整支變成字卡輪播就是失敗，畫面要靠動畫說事，字只負責補充。
 - 開場：前 3 秒內要出現卡關瞬間，或一組對比的前半；整組對比數字或承諾在 5 秒內講完（「同一份報表，手動要一小時，換個做法三分鐘」），接著用轉折（「可是」「其實」）帶進解法。常見畫面有兩種：受眾熟悉的生活情境加一個會跳動的時間標記（例如「23:00 還在加班」，時鐘快轉）；或一句反常識、自己點破自己的話，配滿版大字。要展示「做得出很多樣子」時，可以讓前 3 秒每 0.2–0.4 秒換一種畫風，字幕維持同一句。第一格可以從模糊在 0.3 秒內轉清楚。
-- 一個畫面只放一個主角（一張介面卡、一組數字對比、一個比喻物件），其餘留白；底色用淺色或品牌色的平塗（風格 A；其他風格照風格檔的底色）。
+- 一個畫面只放一個主角（一張介面卡、一組數字對比、一個比喻物件），其餘留白；底色用淺色或品牌色的平塗（風格 B；其他風格照風格檔的底色）。
 - 介面放進簡化的視窗框（瀏覽器框、檔案樹、資料卡片），只留這一拍要看的部分，游標看得到。
 - 快慢、前後的差別用會動的數字演出來：計時器跑秒、數字從 0 跳到結果、進度條、兩欄對比定格。數字一律來自實測或使用者的素材，畫面上同時標一行出處（例如「資料來源：官方公告（日期）」）。單次實測的數字用客觀寫法（「實測：手動 42 分鐘」），不要寫成觀眾自己一定會花的時間。
 - 抽象概念用一個日常物件比喻（例如鑰匙開門、新人第一天抱著一疊文件），比喻物件要一眼看懂，一個概念只用一個。
 - 要列好幾項時，一項一項出現，打勾或亮起；最後一格可以留一個問號卡，接下一句。
-- （風格 A）配色（量自半年內 7 支動畫短片的畫面，2026-12-06）：底用暖白 `#FCFCFC`／`#F3F3EE`，常疊一層模糊的實景照片；段落轉換用深青滿版 `#016E79`–`#00727C`，暗場用深藍黑 `#041624`；介面卡白底、圖示天藍 `#76D1F7`、勾選與重點用亮青 `#1CA4AF`；字幕關鍵詞金黃 `#F5CC5A`（和真人版的強調色同一個）。深青與金黃是參考創作者的品牌色，使用者有品牌色就換掉這兩個，其餘照用。
-- （風格 A）畫面跟著字幕換：字幕換句時，畫面同時有一個變化（新元素出現、數字跳動、截圖上的螢光筆掃過重點句），大約一秒一次；觀察到動的時間約占三到四成（參考值，不是硬上限），其餘停住讓人讀。要讀的結果（對比數字、檔案清單）停 1.5 秒以上。
-- （風格 A）截圖卡片從模糊放大進場，或從側邊滑進來（不做 3D 傾斜，照 `launch.md`）；轉場以模糊淡出淡入為主，一支片用兩三種就好。
-- （風格 A）長一點的片在角落放進度提示：小字「03 / 12」，或一排逐步打勾的標籤（✓ 畫面 ✓ 聲音 ✓ 配樂），讓人知道看到哪裡。
+- （風格 B）配色（量自半年內 7 支動畫短片的畫面，2026-12-06）：底用暖白 `#FCFCFC`／`#F3F3EE`，常疊一層模糊的實景照片；段落轉換用深青滿版 `#016E79`–`#00727C`，暗場用深藍黑 `#041624`；介面卡白底、圖示天藍 `#76D1F7`、勾選與重點用亮青 `#1CA4AF`；字幕關鍵詞金黃 `#F5CC5A`（和真人版的強調色同一個）。深青與金黃是參考創作者的品牌色，使用者有品牌色就換掉這兩個，其餘照用。
+- （風格 B）畫面跟著字幕換：字幕換句時，畫面同時有一個變化（新元素出現、數字跳動、截圖上的螢光筆掃過重點句），大約一秒一次；觀察到動的時間約占三到四成（參考值，不是硬上限），其餘停住讓人讀。要讀的結果（對比數字、檔案清單）停 1.5 秒以上。
+- （風格 B）截圖卡片從模糊放大進場，或從側邊滑進來（不做 3D 傾斜，照 `launch.md`）；轉場以模糊淡出淡入為主，一支片用兩三種就好。
+- （風格 B）長一點的片在角落放進度提示：小字「03 / 12」，或一排逐步打勾的標籤（✓ 畫面 ✓ 聲音 ✓ 配樂），讓人知道看到哪裡。
 - 角落可以放一個小小的品牌標，全片固定不動、不擋內容，位置照風格檔。說明者角色只用使用者自己品牌的角色；沒有就用介面與物件說事，不另外生成人物。
 - 畫面標題與字幕分工：標題寫這一幕的結論，字幕跟著旁白；同一整句話不同時出現在兩個地方。數字、名稱這類短標籤（例如字幕講「42 分鐘」、畫面計時器顯示 42:00）不算重複。大字卡、強調橫條或片尾卡和旁白講的是同一句時，那幾拍收起燒在畫面上的字幕，SRT 字幕檔照舊保留完整旁白。
 - 拿掉只為好看的英文小標、單元編號與重複的資訊。
@@ -2160,10 +2171,10 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 - 先照旁白與字幕排時間，再對音樂。以旁白為主的短片，配樂用持續墊底、沒有強節拍的氛圍音樂就夠了，節奏跟著旁白走，不必卡拍；改成強節拍配樂時，重要的出現與切換才落在拍點上（`npx hyperframes audio <檔> --json` 輸出的 `beats`）。
 - 要用強節拍配樂卡拍、但還沒選曲時，先用 120 BPM（一拍 0.5 秒）排，曲子定了再照實際拍點重排；墊底的氛圍音樂不需要這一步。
-- 交片響度：整體約 −14 LUFS、真峰值不超過 −1 dB，配樂固定比旁白低約 20–26 dB（`gotchas.md`〈Narration, Real Recordings And Music〉；選了風格時配樂份量照風格檔，例如風格 A 真人版只低約 8–10 dB）；用 `npx hyperframes audio <檔> --json` 量完寫進交付說明；用 HyperFrames 調音量時，`normalize-audio` 要帶 `--lufs=-14`（它的預設是 −16）。用 `mix_audio.py` 混時，它的 `--music-volume` 預設 0.16 實測會讓配樂比旁白低約 34 dB（壓低模式說話時再低約 8 dB），比任何一套風格都小聲：混之前先用 ffmpeg `ebur128` 量旁白與配樂各自的 LUFS，把配樂調到風格要的差距（壓低模式要多留約 8 dB，例如說話時要低 21 dB 就先調到低 13 LU），再用 `--music-volume 1` 混，混完再量一次。音效音量換算（2026-12-06 用 −14 LUFS 的旁白實測）：`sfx_synth.py cues` 會把整條音效軌調到 `target_lufs`，所以音效越稀疏每個越響——每 4 秒一個時 `target_lufs -14` 的峰值約比旁白平均低 10 dB，`target_lufs` 每加 6 峰值就加 6 dB，同一個 target 下音效數量減半峰值約高 3 dB；照風格要的峰值（動畫版約 −7 dB、風格 A 約 0 dB、風格 B −9～−15 dB、Type 02 段落轉換約 +7 dB）算出起點，混完聽一遍不蓋過字。
-- （風格 A）配樂從第一格鋪到最後一句（量到占片長 75–100%），約 100–115 BPM 的輕快器樂：柔的鍵盤或合成墊底，加撥弦、鐘琴這類短促的點綴音（點綴多半落在拍點上）；講話時壓低約 5–9 dB，講話時比旁白低約 16–25 dB（2026-12-06 把半年內 10 支動畫短片的人聲與伴奏分開量）。本機合成做法（實測音色重心約 790 Hz、低頻占比約 0.21，落在參考範圍）：`code-animation-video/scripts/synth_score.py --mood playful --bpm 105` → ffmpeg `bass=g=6:f=110`；混音用 `video-processing-automation/scripts/mix_audio.py --target-lufs -14`（預設會在說話時壓低配樂）；混之前先把配樂調到比旁白低約 13 LU，再用 `--music-volume 1`（見下面的交片響度）。
-- （風格 A）音效：元素彈出、卡片滑入、數字跳動的那一格配短音效，大約每 3–10 秒一個。以有音高的叮聲為主（量到 0.35–1 秒、重心約 1.2–2 kHz；用 `chime` 縮短或 `blip`，音高照配樂的調），小元素用 `pop`，噪音式的 `whoosh` 很少用，最重要的一刻才用 `impact`；音效峰值比旁白低約 3–11 dB（多半約 7 dB）、比配樂高約 12 dB；cue sheet 起點（2026-12-06 實測音色 0.40 秒、重心約 1.8 kHz，落在參考範圍）：元素出現 `{"sound": "chime", "args": {"freqs": [1046.5, 1318.51, 1567.98], "dur": 0.6, "tau": 0.25}}`（音高換成配樂調的三和弦），一般提示 `{"sound": "blip", "args": {"freq": 1318.5, "dur": 0.25}}`，小元素 `{"sound": "pop", "args": {"f0": 900, "f1": 1400}}`；用 `code-animation-video/scripts/sfx_synth.py` 的 cue sheet 一次合成，照 `sfx_timing.py` 的規則避開句子開頭、說話時再低約 6 dB。配樂本身的撥弦點綴不算音效，不要一個個另外加。
-- （風格 A）轉折句（「可是」「但是」「就像」）或大數字講完的地方，把配樂的低音抽掉 0.3–0.5 秒再回來，一支片一到三次；最重要的那一句也可以整段抽掉、留一拍空白。
+- 交片響度：整體約 −14 LUFS、真峰值不超過 −1 dB，配樂固定比旁白低約 20–26 dB（`gotchas.md`〈Narration, Real Recordings And Music〉；選了風格時配樂份量照風格檔，例如風格 A 只低約 8–10 dB）；用 `npx hyperframes audio <檔> --json` 量完寫進交付說明；用 HyperFrames 調音量時，`normalize-audio` 要帶 `--lufs=-14`（它的預設是 −16）。用 `mix_audio.py` 混時，它的 `--music-volume` 預設 0.16 實測會讓配樂比旁白低約 34 dB（壓低模式說話時再低約 8 dB），比任何一套風格都小聲：混之前先用 ffmpeg `ebur128` 量旁白與配樂各自的 LUFS，把配樂調到風格要的差距（壓低模式要多留約 8 dB，例如說話時要低 21 dB 就先調到低 13 LU），再用 `--music-volume 1` 混，混完再量一次。音效音量換算（2026-12-06 用 −14 LUFS 的旁白實測）：`sfx_synth.py cues` 會把整條音效軌調到 `target_lufs`，所以音效越稀疏每個越響——每 4 秒一個時 `target_lufs -14` 的峰值約比旁白平均低 10 dB，`target_lufs` 每加 6 峰值就加 6 dB，同一個 target 下音效數量減半峰值約高 3 dB；照風格要的峰值（風格 B 約 −7 dB、風格 A 約 0 dB、風格 C −9～−15 dB、Type 02 段落轉換約 +7 dB）算出起點，混完聽一遍不蓋過字。
+- （風格 B）配樂從第一格鋪到最後一句（量到占片長 75–100%），約 100–115 BPM 的輕快器樂：柔的鍵盤或合成墊底，加撥弦、鐘琴這類短促的點綴音（點綴多半落在拍點上）；講話時壓低約 5–9 dB，講話時比旁白低約 16–25 dB（2026-12-06 把半年內 10 支動畫短片的人聲與伴奏分開量）。本機合成做法（實測音色重心約 790 Hz、低頻占比約 0.21，落在參考範圍）：`code-animation-video/scripts/synth_score.py --mood playful --bpm 105` → ffmpeg `bass=g=6:f=110`；混音用 `video-processing-automation/scripts/mix_audio.py --target-lufs -14`（預設會在說話時壓低配樂）；混之前先把配樂調到比旁白低約 13 LU，再用 `--music-volume 1`（見下面的交片響度）。
+- （風格 B）音效：元素彈出、卡片滑入、數字跳動的那一格配短音效，大約每 3–10 秒一個。以有音高的叮聲為主（量到 0.35–1 秒、重心約 1.2–2 kHz；用 `chime` 縮短或 `blip`，音高照配樂的調），小元素用 `pop`，噪音式的 `whoosh` 很少用，最重要的一刻才用 `impact`；音效峰值比旁白低約 3–11 dB（多半約 7 dB）、比配樂高約 12 dB；cue sheet 起點（2026-12-06 實測音色 0.40 秒、重心約 1.8 kHz，落在參考範圍）：元素出現 `{"sound": "chime", "args": {"freqs": [1046.5, 1318.51, 1567.98], "dur": 0.6, "tau": 0.25}}`（音高換成配樂調的三和弦），一般提示 `{"sound": "blip", "args": {"freq": 1318.5, "dur": 0.25}}`，小元素 `{"sound": "pop", "args": {"f0": 900, "f1": 1400}}`；用 `code-animation-video/scripts/sfx_synth.py` 的 cue sheet 一次合成，照 `sfx_timing.py` 的規則避開句子開頭、說話時再低約 6 dB。配樂本身的撥弦點綴不算音效，不要一個個另外加。
+- （風格 B）轉折句（「可是」「但是」「就像」）或大數字講完的地方，把配樂的低音抽掉 0.3–0.5 秒再回來，一支片一到三次；最重要的那一句也可以整段抽掉、留一拍空白。
 - 使用者用感覺描述配樂（「不要太可愛，要像在講知識」）時，自己換算成具體配器並回報換了什麼（例如拿掉木琴、撥弦，改柔音鋼琴加低音），不要反問他要哪種樂器。
 
 ### 片尾
@@ -2171,7 +2182,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 依序挑，用不到的就省略：有出處的數字、真實的產品封面、一句主張、清楚的 CTA、真的相容的工具圖示（用對方公開的官方圖示，不自己重畫）。每一項都要能查證，找不到出處的數字不放。
 
 - 傳達知識時，用一句話收重點；CTA 可以省略，或改成不用送東西的動作（收藏、把問題留在留言區）。
-- 不一定要 logo 片尾：最後一兩拍用一句話收主張（「差別就在這三分鐘」），畫面把主張演出來（例如兩欄計時對比停在結果、標籤換掉而資料夾還在），停 1–2 秒（風格 A；風格檔另有規定時照風格檔）；或指向說明欄裡的資源（「範本放在說明欄，下載就能用」）。
+- 不一定要 logo 片尾：最後一兩拍用一句話收主張（「差別就在這三分鐘」），畫面把主張演出來（例如兩欄計時對比停在結果、標籤換掉而資料夾還在），停 1–2 秒（風格 B；風格檔另有規定時照風格檔）；或指向說明欄裡的資源（「範本放在說明欄，下載就能用」）。
 - 有 CTA 時，把觀眾要做的那個動作畫出來：留言框裡已經打好要留的關鍵字、報名卡上的按鈕亮起。片尾卡的 CTA 和貼文文案照定案那一句寫，一字不改；口播可以講得口語一點，但關鍵字、要做的動作和會拿到的東西都要和片尾卡一致。
 
 ### 真人出鏡版
@@ -2184,7 +2195,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
   - 雙人對談：要借另一個人的經驗或專業建立信任。
 - 拍攝前交給使用者一份清單，錄之前就講清楚，不要錄完才補：
   - 直式 1080×1920、30 fps；手機或相機能錄 4K 就錄 4K，之後才有裁切推近的空間。
-  - 胸上近景，眼睛在畫面上三分之一（兩套風格都用這個構圖；選定的風格檔另有構圖要求時照風格檔），鏡頭放在眼睛高度或略高，看鏡頭、不看螢幕。
+  - 胸上近景，眼睛在畫面上三分之一（真人的風格 A、C 都用這個構圖；選定的風格檔另有構圖要求時照風格檔），鏡頭放在眼睛高度或略高，看鏡頭、不看螢幕。
   - 柔光從臉的正面或斜前方來（窗光就很好）；背景有層次但不雜亂。
   - 收音用領夾或指向麥克風，靠近嘴、在安靜的房間錄。
   - 一句話一口氣講完，句與句之間停一拍，方便剪；開場那一句多錄兩三種講法。

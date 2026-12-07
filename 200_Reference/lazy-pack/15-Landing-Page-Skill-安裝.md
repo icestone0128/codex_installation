@@ -265,6 +265,11 @@ The source workflow was adapted into one shared package with native Codex, Claud
 
 Explicit invocation uses the installed name `$landing-page`. Do not use an uninstalled `$landing` alias. For restyling, use `$landing-page` with a request to read the existing `answers.json` and restyle the selected slug.
 
+## 個人風格優先序
+
+- 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
+- 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
+
 ## Operating Rules
 
 1. Use Traditional Chinese by default unless the user requests another language.

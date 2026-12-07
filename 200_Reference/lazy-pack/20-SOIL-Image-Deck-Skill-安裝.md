@@ -181,6 +181,11 @@ description: "觸發：SOIL 圖像簡報、純圖教學投影片、YAML 驅動 S
 規劃層不綁輸出格式：同一份 SOIL 核心之後也能交給 `soil-html-deck` 做互動網頁，只有出圖相關欄位屬於本技能。
 寫或搬移 YAML 前先讀 `references/soil-deck-core.md`。
 
+## 個人風格優先序
+
+- 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
+- 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
+
 ## 什麼時候用、什麼時候不用
 
 - 用：SOIL 圖像簡報、純圖教學投影片、YAML 驅動的 SOIL deck、要 baked 或 plate 的 PPTX。

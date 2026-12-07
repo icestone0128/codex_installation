@@ -152,6 +152,11 @@ editable PPTX, and HTML-only choices stay in the HTML spec. The shared vocabular
 (12 layout ids, 11 semantic structures) and the field mapping live in
 `references/soil-deck-core.md`.
 
+## 個人風格優先序
+
+- 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
+- 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
+
 ## When Not To Use
 
 - Editable PowerPoint output: `soil-general-deck`.
