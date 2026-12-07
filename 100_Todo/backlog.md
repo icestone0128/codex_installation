@@ -24,11 +24,17 @@
   - 這兩類不再列成待決事項，記憶在 `memories/extensions/ad_hoc/notes/20261207-151000-VoxCPM2本機不用與付費影片路線不用.md`。
 - SFace 模型已下載（12-07）：`face_recognition_sface_2021dec.onnx`，38,696,353 bytes，SHA-256 和 opencv_zoo 公布的值相同，放在 `$AGENT_DATA_HOME/media-asset-kit/film-mac/airoot/tools/models/`，castcheck 實跑是 `mode=auto`。
   - 學測公開檔：12-07 16:15 Arry 同意下載、不建指紋。`ceec_import.py` 從大考中心官方清單頁下載 111～115 年，共 100 個檔（試題、答案、非選評分原則；7 科，約 58 MB），全部確認是 PDF，存在本機的 `$AGENT_DATA_HOME/exam-data/學測/`，有 `MANIFEST.json`；不進 Drive、Git、技能，著作權屬大考中心。指紋還沒建，所以 mock-exam-builder 的學測原題關卡照樣提示「沒有比，不算通過」。要建時跑 `fingerprint.py build`。上游只附雜湊的學測國綜選文指紋要不要收進來，仍等 Arry 決定。
-- 範圍外看到的問題：
-  - `code-animation-video` 兩份 teachers-day-mv 範例的工具評估表，少了之後才新增的 22 個必填列。這是 12-07 之前就有的問題。
-  - question-bank-builder 的通過率分層切點（0.40）和上游（0.45）不一致，`bank.py query` 也沒有分層選項。
-  - homework-grader 要不要讀出卷時新增的 `rubric_examples`（給分舉例）。
-  - `knowledge/讀音換字表.md`（voice-reply 用的那份）沒有收這批新規則。
+- 12-07 16:19 Arry 指示「建指紋，完成所有待辦」，以下都已完成：
+  - 學測 7 科、會考 5 科題庫指紋已建（`<題庫>/指紋/fingerprints.json`），學測 7 份另外複製到 `$AGENT_DATA_HOME/exam-data/學測/指紋/`。gates 實測：抄學測原文會擋，原創文章不擋。
+  - 學測英文 70 題只有題目圖的，用本機 OCR 轉成文字（70 題全部和 PDF 對照過，3 題改用 PDF 文字層），英文指紋從 103 筆增加到 298 筆。會考英文 102 年聽力 40 題本來就沒有書面文字，沒有指紋。
+  - 上游學測國綜選文指紋（MIT，只有雜湊）已收進 mock-exam-builder 0.9.1 的內附檔。
+  - 易中難切點統一成 0.45：question-bank-builder 0.13.1、mock-exam-builder 的 `pass_rate_bands`。題庫舊標記用 `bank.py relabel` 重算 296 題（備份在 `backups/question-banks-difficulty.bak.20261207-163422/`）；24 題學測多選得分率照規定沒動。
+  - 指紋科目別名（英文＝英語等）；小題引用自己題組文章的片段，算同一個來源。
+  - homework-grader 0.6.1 讀 `rubric_examples`。
+  - code-animation-video 兩份範例補上 22 列，通過驗證。
+  - `knowledge/讀音換字表.md` 收進 41 列新規則（放〈其他團隊的紀錄〉，〈本機紀錄〉沒動）。
+  - straight-a_student 整合清單已 commit（`c467d7e`）；`個人資產索引.md` 的 Obsidian 鏡像已同步。
+- 還要 Arry 自己看的：media-asset-kit 22 條自動換字規則是 Agent 判斷的，可以再看一遍。
 
 ## Mac 本機路線全面接進 skill（11-26）
 

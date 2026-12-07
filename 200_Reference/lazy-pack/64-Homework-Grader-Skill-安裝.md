@@ -97,7 +97,7 @@ name: homework-grader
 description: "觸發：批改作業、改考卷、批改練習、判讀考卷上學生寫了什麼、找哪一步錯、規準給分、證明與畫圖批改。逐題判讀並寫回饋。"
 metadata:
   short-description: "判讀考卷作答痕跡、批改練習與作業、規準給分、證明與畫圖批改"
-  version: "0.6.0"
+  version: "0.6.1"
   last-updated: "2026-12-07"
 ---
 
@@ -185,7 +185,7 @@ metadata:
 | `mask_photo.py` | 遮蔽姓名、座號、學號、班級、簽名區域，並去掉 EXIF |
 | `choice_errors.py` | 單選題選錯時：學生選的選項對到卷子 `distractor_notes`（「(B) …」）；題目來自題庫（`source: bank:<id>`）或就是官方試卷（`--year`）時，加上全國與待加強學生選這個錯誤選項的百分比、在錯誤選項裡排第幾；`--write` 寫回 `chosen`、`distractor_note`、`trap_stats`，不改對錯與誤解代碼 |
 | `agreement.py` | AI 批改準不準：`template` 產生空白的人工批改表（題號、滿分，沒有 AI 的對錯與分數），人改完 `compare` 逐題比，算對錯一致率、分數完全一致與差 1 分以內的比例、平均差、總分差，列出不一致的題目；也能比兩份 `GRADING.json`（兩個模型） |
-| `make_report.py` | `--check` 檢查 `GRADING.json`（含規準分數不是任何一級、超過滿分；寫作測驗要 `holistic: true`、級分 0～6 整數；會考非選 0～2 級沒有 `correction` 會 WARNING）；`--out` 檢查通過才存檔；產生 `GRADING.md` 與可列印的 `feedback.html`（總分只算已評分的題目，另寫還沒評分、待確認的題數；有規準向度時附向度得分與理由；有 `correction` 時印出訂正參考） |
+| `make_report.py` | `--check` 檢查 `GRADING.json`（含規準分數不是任何一級、超過滿分；寫作測驗要 `holistic: true`、級分 0～6 整數；會考非選 0～2 級沒有 `correction` 會 WARNING；有 `rubric_examples` 時檢查給的級分有沒有對應舉例、滿分舉例的等式成不成立）；`--out` 檢查通過才存檔；產生 `GRADING.md` 與可列印的 `feedback.html`（總分只算已評分的題目，另寫還沒評分、待確認的題數；有規準向度時附向度得分與理由；有 `correction` 時印出訂正參考） |
 | `mathparse.py` | 上面幾支共用的算式剖析（不經過 eval） |
 
 測試：`python-tools-python -m pytest tests -q`。
@@ -400,6 +400,7 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/grading-json.md" <<'AGENT
 | `chosen`、`distractor_note`、`trap_stats` | 單選答錯時（`choice_errors.py` 寫入） | 學生選的選項字母；卷子對這個錯誤選項寫的誘答說明；官方選答統計 `{bank_id, pct_all, pct_low, rank, is_top_trap, pass_rate}`。學習診斷在沒有 `misconception` 時用 `distractor_note` 當誤解名稱 |
 | `misconception` | 否 | 固定寫成物件 `{code, label, unit, source}` 或 `null`，不用字串或陣列。`code` 用 `references/misconceptions.md` 的英文蛇形代碼（和 math-practice-kit 遊戲同一套），`label` 是中文名稱，`unit` 是課綱代碼或「待查」，`source` 是 `pool`（沿用現有代碼）或 `new`（這次新增，要回寫代碼表）。一題只放一個誤解 |
 | `feedback` | 是 | 給學生看的一兩句，80 字內；答對具體稱讚一處，答錯只點一個關鍵與一個修正方向，不給完整答案 |
+| `rubric_examples` | 否 | 出卷技能（`math-practice-kit`）卷子的給分舉例，從那一小題原樣抄來：4 格，依序 3、2、1、0 分，每格是字串或字串陣列（可含算式，出卷規格的 `{…}`、`frac(a,b)`、`times` 照抄），沒有的寫空字串。批改用，不印在回饋單；用法見 `rubric-grading.md`〈規準從哪裡來〉 |
 | `correction` | 會考非選 0～2 級 | 訂正參考，字串（可換行）：0 級寫完整解答，1、2 級沿用學生的符號從他寫到的地方接著寫完，3 級可省略或只寫延伸提醒；空白題（`blank`）也是 0 級，要寫完整解答；寫法見 `rubric-grading.md`〈訂正參考〉。`make_report.py` 印在回饋單與 `GRADING.md` |
 | `confidence` | 是 | 0～1；這一題整體判定的把握 |
 | `needs_review` | 是 | 要不要人確認；信心低於 0.7、`unreadable`、各次判讀不一致時一定是 `true`。讀這份檔的程式把 `verdict: unreadable` 和 `needs_review: true` 都當成「需覆核」 |
@@ -452,6 +453,8 @@ ERROR（要修到沒有）：
 - 出現姓名、座號、學號、班級這類欄位名稱。
 - 分數不合規準：向度的 `score` 不是數字、是負數、超過那個向度的 `max`，或有 `levels` 卻不是其中一級（不給中間值）；整題 `score` 是負數或超過 `max`。
 - `correction` 不是字串。
+- `rubric_examples` 不是 4 格，或某一格不是字串、字串陣列、`null`。
+- 滿分舉例（`rubric_examples` 第一格）裡的等式或不等式，相鄰兩邊都算得出數卻不成立（等號精確比對，`≈` 不驗，含字母的一邊不驗）。
 
 WARNING（看過再決定）：
 
@@ -459,6 +462,7 @@ WARNING（看過再決定）：
 - 答對卻有 `first_error`。
 - `feedback` 超過 80 字。
 - 模式 A 的題目沒有 `marks`。
+- 有 `rubric_examples`：給的級分那一格是空的（看不清的題目不檢查）；`score` 不是 3、2、1、0；`max` 不是 3；滿分舉例的式子讀不懂或證明不了是否成立。
 - 會考非選（模式 D／D1、`max: 3`、不是 `holistic`）拿 0～2 級分卻沒有 `correction`（`verdict: unreadable` 不檢查）。
 - 整題 `score` 和各向度加總不同；向度沒有 `max` 也沒有 `levels`（檢查不了範圍）。
 - 文字欄位（`question`、`final`、`feedback`、`correction`、`transcription`、`first_error`）含控制字元或看不見的字元（零寬、方向控制、軟連字號、變體選擇符、tag 字元）：逐字核對會對不上，畫面也會亂；刪掉再存。
@@ -777,7 +781,11 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/rubric-grading.md" <<'AGE
   - 判 2 級或 1 級時，對照輸出的「常見錯誤（常見於幾級分）」看學生是不是那一種。
   - 印出 `RUBRIC pending-official`（會考官方指引還沒公布）或 `RUBRIC no-official`（自編題）的題目，照下面「找不到規準」走暫定判準，全部 `needs_review: true`；印出 `RUBRIC malformed`（結束碼 1）就停下來回報，不用那份規準給分。結束碼 3 是查無題號、4 是規準檔不在。
   - 官方通則：只有答案、沒有計算過程或說明，給 0 級分。
-- 規準、參考解答、官方樣卷都不複製進技能，也不整段貼進 `GRADING.json`，只引用向度代碼與等級分數。
+- `math-practice-kit` 出的卷子（段考卷、練習卷）：讀出卷 spec／paper JSON 裡那一小題的 `rubric`（四句，依序 3、2、1、0 分的描述）與選填的 `rubric_examples`（四格，依序 3、2、1、0 分的給分舉例，每格是字串或字串陣列，可以含算式，沒有的寫空字串；格式見 `../math-practice-kit/references/exam-paper.md`〈規準一致性檢查〉）。非選小題在 `sections[].questions[].parts[]`，有變體時用變體自己的小題。
+  - 級分照 `rubric` 的描述判；`rubric_examples` 是各級分的對照樣子：判 2 級或 1 級時，看學生的作答像哪一格的舉例。舉例只是樣子，不是唯一寫法；方法不同但正確照樣給分。
+  - 把 `rubric_examples` 原樣抄進 `GRADING.json` 那一題的 `rubric_examples`（自編卷的舉例是自己寫的，不是官方規準，可以抄）。`make_report.py --check` 會檢查：格式是 4 格；給的級分有沒有對應的舉例（那一格是空的會 WARNING，要在 `review_reason` 或 `criteria` 寫明依據）；滿分舉例裡的等式、不等式要成立（不成立是 ERROR，先回頭修卷子的舉例；讀不懂的式子 WARNING，自己核對）。2、1、0 分的舉例裡可能是故意寫錯的學生原話，不驗。
+  - 舉例是批改用的，不印在回饋單或 `GRADING.md`。
+- 規準、參考解答、官方樣卷都不複製進技能，也不整段貼進 `GRADING.json`，只引用向度代碼與等級分數（上面自編卷的 `rubric_examples` 例外）。
 - 找不到規準：不要自己編一套當成正式規準。可以先依參考解答寫「暫定判準」給使用者確認，`GRADING.json` 的 `key_source` 寫 `rubric`，並在 `review_reason` 寫明是暫定的，所有題目 `needs_review: true`。
 
 ### 訂正參考（會考非選）
@@ -3037,6 +3045,7 @@ def check(doc: dict) -> tuple[list[str], list[str]]:
             if not it.get("criteria"):
                 warnings.append(f"{tag}：寫作測驗沒有四個向度的證據（criteria）")
         check_correction(it, mode, tag, errors, warnings)
+        check_rubric_examples(it, tag, errors, warnings)
         if mode == "A" and not it.get("marks"):
             warnings.append(f"{tag}：模式 A 沒有 marks（作答痕跡）")
         check_scores(it, tag, errors, warnings)
@@ -3084,6 +3093,110 @@ def check_correction(it: dict, mode, tag: str, errors: list, warnings: list) -> 
             and not (corr or "").strip()):
         warnings.append(f"{tag}：會考非選拿 {score} 級分卻沒有 correction（訂正參考）；"
                         "0 級寫完整解答，1、2 級從學生寫到的地方接著寫完")
+
+
+RUBRIC_SCORES = (3, 2, 1, 0)                 # rubric_examples 四格的順序（math-practice-kit 出卷規格）
+REL_SPLIT = re.compile(r"(<=|>=|!=|≤|≥|≠|≈|=|<|>)")
+# 只在中文字、全形與中文標點、逗號分號處斷開；其他怪符號（3@4=12）留在同一段，驗算時報讀不懂，不會被切成 4=12
+SEG_BREAK = re.compile(r"[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef，。、；：「」『』,;:]+")
+
+
+def _example_lines(cell) -> list[str]:
+    if cell is None or cell == "":
+        return []
+    return [str(x) for x in cell if x is not None and str(x).strip()] if isinstance(cell, list) else [str(cell)]
+
+
+def _expand_frac(s: str) -> str:
+    """出卷規格的 frac(a,b) → ((a)/(b))；a、b 裡可以再有括號。"""
+    out, i = [], 0
+    while True:
+        k = s.find("frac(", i)
+        if k < 0:
+            return "".join(out) + s[i:]
+        depth, j, comma = 1, k + 5, None
+        while j < len(s) and depth:
+            ch = s[j]
+            depth += (ch == "(") - (ch == ")")
+            if ch == "," and depth == 1 and comma is None:
+                comma = j
+            j += 1
+        if depth or comma is None:
+            return "".join(out) + s[i:]          # 括號不成對：原樣留著，驗算時會報讀不懂
+        out.append(s[i:k] + "((" + _expand_frac(s[k + 5:comma]) + ")/(" + _expand_frac(s[comma + 1:j - 1]) + "))")
+        i = j
+
+
+def _example_relations(line: str):
+    """一行給分舉例裡的每串「A=B<C」：回傳 [(原文, [邊…], [關係…])]。出卷規格的 {…}、times、div、cdot 先換掉。"""
+    s = _expand_frac(line)
+    s = re.sub(r"\b(?:times|cdot)\b", "*", s)
+    s = re.sub(r"\bdiv\b", "/", s)
+    s = s.replace("{", " ").replace("}", " ").replace("＝", "=").replace("＜", "<").replace("＞", ">")
+    s = s.replace("×", "*").replace("÷", "/").replace("−", "-").replace("（", "(").replace("）", ")")
+    for seg in SEG_BREAK.split(s):
+        seg = seg.strip()
+        parts = REL_SPLIT.split(seg)
+        if len(parts) >= 3:
+            yield seg, parts[::2], parts[1::2]
+
+
+def _holds(a, op: str, b) -> bool | None:
+    """a op b 成不成立：等號用精確比對（mathparse.exact_equal），不等號看 30 位數值；證明不了回 None。"""
+    import sympy
+    from mathparse import exact_equal
+    if op in ("=", "≠", "!="):
+        eq = exact_equal(a, b)
+        return None if eq is None else (eq if op == "=" else not eq)
+    try:
+        d = float(sympy.N(a - b, 30))
+    except (TypeError, ValueError):
+        return None
+    return {"<": d < 0, ">": d > 0, "<=": d <= 0, "≤": d <= 0, ">=": d >= 0, "≥": d >= 0}[op]
+
+
+def check_rubric_examples(it: dict, tag: str, errors: list, warnings: list) -> None:
+    """出卷技能的給分舉例 rubric_examples（四格依序 3、2、1、0 分，批改用）：
+    格式要對；給的級分要有對應的舉例可以對照；滿分舉例裡的等式、不等式要成立（讀不懂的式子 WARN）。"""
+    ex = it.get("rubric_examples")
+    if ex is None:
+        return
+    if not (isinstance(ex, list) and len(ex) == 4
+            and all(c is None or isinstance(c, str) or (isinstance(c, list) and all(isinstance(x, str) for x in c))
+                    for c in ex)):
+        errors.append(f"{tag}：rubric_examples 要是 4 格（依序 3、2、1、0 分的給分舉例；每格是字串或字串陣列，沒有的寫空字串）")
+        return
+    imax, score = it.get("max"), it.get("score")
+    if _num(imax) and imax != 3:
+        warnings.append(f"{tag}：rubric_examples 是 3、2、1、0 分的舉例，這題 max 卻是 {imax}；確認規準和滿分")
+    if _num(score) and it.get("verdict") != "unreadable":
+        if score in RUBRIC_SCORES:
+            if not _example_lines(ex[RUBRIC_SCORES.index(int(score))]):
+                warnings.append(f"{tag}：給 {score:g} 級分，但 rubric_examples 沒有 {score:g} 分的舉例可以對照；"
+                                "確認級分，並在 review_reason 或 criteria 寫明依據")
+        else:
+            warnings.append(f"{tag}：score={score} 對不到 rubric_examples 的 3、2、1、0 分任何一格")
+    from mathparse import ParseError, parse_sympy
+    for line in _example_lines(ex[0]):
+        for seg, sides, ops in _example_relations(line):
+            vals = []
+            for side in sides:
+                try:
+                    v = parse_sympy(side) if side.strip() else None
+                except (ParseError, ValueError, TypeError, ZeroDivisionError):
+                    v = "bad" if re.search(r"\d", side) else None
+                vals.append(v)
+            if any(v == "bad" for v in vals if isinstance(v, str)):
+                warnings.append(f"{tag}：滿分舉例的式子「{seg}」有一邊讀不懂，程式沒辦法驗算，請自己核對")
+                continue
+            for a, op, b in zip(vals, ops, vals[1:]):
+                if a is None or b is None or op == "≈" or a.free_symbols or b.free_symbols:
+                    continue
+                ok = _holds(a, op, b)
+                if ok is None:
+                    warnings.append(f"{tag}：滿分舉例的式子「{seg}」程式證明不了是否成立，請自己核對")
+                elif not ok:
+                    errors.append(f"{tag}：滿分舉例的式子「{seg}」不成立（{a} {op} {b}）；先修正規準的舉例再拿來對照")
 
 
 def correction_label(it: dict) -> str:
@@ -6501,6 +6614,64 @@ def test_correct_item_without_score_labels_correction_as_extension():
     assert correction_label({"verdict": "incorrect"}) == "訂正參考（依你的寫法接著完成）"
     doc = _cap_doc(0, verdict="blank")                       # 空白題也是 0 級，要寫完整解答
     assert any("correction" in w for w in check(doc)[1])
+
+
+# ───── 12-07 待辦：出卷技能的給分舉例 rubric_examples ─────
+SAMPLE_EXAMPLES = [   # 和 math-practice-kit assets/exam-sample.json 非選第 1 題 (2) 同一種寫法（出卷規格的 {…}）
+    "對角線 {sqrt((7sqrt(2))^2+(7sqrt(2))^2)=sqrt(196)=14}，{14<14.5}，彩帶夠長",
+    "對角線 {sqrt(98+98)}，寫成「{sqrt(196)=13}」，所以彩帶夠",
+    "只寫出邊長 {7sqrt(2)}，沒有算對角線",
+    "只寫「夠」",
+]
+
+
+def _ex_doc(score=3, examples=None, **extra):
+    doc = _cap_doc(score, "接著……" if score < 3 else None, **extra)
+    doc["items"][0]["rubric_examples"] = copy.deepcopy(SAMPLE_EXAMPLES if examples is None else examples)
+    return doc
+
+
+def test_rubric_examples_sample_passes():
+    for score in (3, 2, 1, 0):
+        errs, warns = check(_ex_doc(score))
+        assert errs == [] and not any("rubric_examples" in w or "滿分舉例" in w for w in warns), (score, errs, warns)
+
+
+def test_rubric_examples_format_errors():
+    for bad in (["a", "b", "c"], "a", ["a", "b", "c", 3], ["a", ["b", 1], "", ""]):
+        assert any("rubric_examples 要是 4 格" in e for e in errors_of(_ex_doc(examples=bad))), bad
+    assert errors_of(_ex_doc(examples=["{1+1=2}", ["2+2", "x"], None, ""])) == []      # 字串陣列、null 都可以
+
+
+def test_score_without_matching_example_warns():
+    errs, warns = check(_ex_doc(2, examples=[SAMPLE_EXAMPLES[0], "", "x", "y"]))
+    assert errs == [] and any("沒有 2 分的舉例" in w for w in warns)
+    doc = _ex_doc(2, examples=[SAMPLE_EXAMPLES[0], "", "x", "y"], verdict="unreadable", needs_review=True)
+    assert not any("沒有 2 分的舉例" in w for w in check(doc)[1])                         # 看不清的題目不比
+    doc = _ex_doc(2)
+    doc["items"][0]["max"], doc["items"][0]["levels"] = 4, [0, 1, 2, 3, 4]
+    assert any("max 卻是 4" in w for w in check(doc)[1])
+
+
+def test_full_score_example_relations_are_verified():
+    wrong = ["{sqrt(196)=13}，{14<14.5}", "", "", ""]
+    assert any("不成立" in e and "sqrt(196)=13" in e for e in errors_of(_ex_doc(examples=wrong)))
+    assert any("不成立" in e for e in errors_of(_ex_doc(examples=["{15<14.5}", "", "", ""])))
+    ok = ["{frac(29,2)=14.5}，{14.5>14}，{3 times 4=12}，{6 div 3=2}，x = 3，約 {sqrt(2)≈1.41}", "", "", ""]
+    assert errors_of(_ex_doc(examples=ok)) == []
+    # 2、1、0 分舉例裡故意寫錯的學生原話不驗
+    assert errors_of(_ex_doc(examples=["{1+1=2}", "寫成「{sqrt(196)=13}」", "{2+2=5}", ""])) == []
+
+
+def test_unreadable_full_score_formula_warns():
+    errs, warns = check(_ex_doc(examples=["{3@4=12}", "", "", ""]))
+    assert errs == [] and any("讀不懂" in w for w in warns)
+
+
+def test_rubric_examples_are_not_printed_for_students():
+    page = build_html(_ex_doc(3), "t", {}, Path("."), False)
+    md = build_markdown(_ex_doc(3), "t")
+    assert "彩帶夠長" not in page and "彩帶夠長" not in md
 AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_MAKE_REPORT_PY_E104167CD3
 
 # homework-grader/tests/test_redpen_ring.py

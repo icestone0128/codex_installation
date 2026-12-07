@@ -968,8 +968,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.9.1"
-  last-updated: "2026-12-06"
+  version: "0.9.2"
+  last-updated: "2026-12-07"
 ---
 
 # 程式動畫影片

@@ -153,8 +153,8 @@ name: question-bank-builder
 description: "觸發：建題庫、整理考古題、分析出題規律、做題型卡、量考卷卷面、原題指紋；國小到高中，會考學測段考各科。"
 metadata:
   short-description: "各科蒐集歷屆考題（會考、學測、段考）、整理成固定格式題庫、分析出題規律與卷型基準、量測考卷卷面、做原題指紋與題型卡，交給出卷、批改與讀書規劃技能"
-  version: "0.12.0"
-  last-updated: "2026-12-06"
+  version: "0.13.1"
+  last-updated: "2026-12-07"
 ---
 
 # 題庫建置（question-bank-builder）
@@ -245,12 +245,13 @@ metadata:
 | :-- | :-- |
 | `new <題庫> --subject --exam [--grades] [--strands] [--fill-missing]` | 建空題庫骨架；資料夾已有檔案就停，`--fill-missing` 只補缺的設定檔（匯入程式先產生題目時用），既有檔案不動 |
 | `curriculum --subject <科目> [--stage 高中] --out <檔>` | 用內附官方課綱（國文、英語、數學、社會、自然，`assets/curriculum/`；國中用第四學習階段，`--stage 高中` 用第五學習階段的學習內容）建 `curriculum.json`；保留已填的冊別章節，覆寫前自動備份 |
-| `query <題庫> [--code] [--subtopic] [--book] [--difficulty] [--type] [--year] [--keyword] [--scope <範圍>] [--json]` | 各科查題：例題、陷阱、難度、通過率；`--code` 也比對學習表現代碼；`--scope` 只回範圍內的題目；出題、觀念頁、診斷技能用在其他科時從這裡找素材 |
+| `query <題庫> [--code] [--subtopic] [--book] [--difficulty] [--pass-band easy\|mid\|hard] [--rate-kind 答對率\|得分率\|通過率] [--type] [--year] [--keyword] [--scope <範圍>] [--json]` | 各科查題：例題、陷阱、難度、通過率；`--code` 也比對學習表現代碼；`--scope` 只回範圍內的題目；`--pass-band` 依全國通過率分層（easy ≥0.70、mid 0.45～0.70、hard <0.45，和 `math-concept-page` 的 `content_repo.py --pass-band` 相同）：沒有通過率的題目略過並說明，符合其他條件的題目全都沒有通過率時結束碼 3；同一題庫比例（0～1）和百分比混用時照多數換算並印警告；結果裡有得分率（學測多選）時另外提醒，`--rate-kind 答對率` 只看答對率；出題、觀念頁、診斷技能用在其他科時從這裡找素材 |
 | `traps <題庫> [--code] [--years] [--min-low 35] [--min-all 25] [--json]` | 誘答熱點：從官方選項分析（`options_pct`）找出吸走最多待加強或全體考生的錯誤選項，只輸出題號、代碼與比例；出題的誘答設計、批改的常見錯誤、觀念頁先講哪個誤解都從這裡拿 |
 | `lookup --subject <科目> --code <代碼>` | 查課綱代碼的官方敘述，不需要題庫（國中、高中都查） |
 | `check <題庫>` | 必填欄位、id 重複、依題型檢查答案格式（單選、多選、選填格、段考填充、混合題、是非）、配分與 `rate_kind`、易中難、課綱代碼與冊別、分科、題組題號、通過率範圍、題目圖存在、非選與混合題有沒有規準、`subtopic` 格式；官方學習內容為「無」的題目（`content_none`）有學習表現就只提醒；國小題庫沒有課綱對照時缺代碼只提醒；連題型卡一起查（多選卡要誘答、混合題卡要 `rubric.levels`）。國中題庫用到高中代碼只提醒、不擋（2026-12-04 Arry：高中內容不需要擋）；`stage` 是高中的題庫不提醒 |
+| `relabel <題庫> [--protect <_overrides.json 或 _labels/*.json>]… [--write]` | 依官方 `pass_rate` 和新切點（≥0.70 易、0.45～0.70 中、<0.45 難）重算 2026-12-07 以前匯入的 `difficulty`，不用重新匯入（`_labels`、overrides 不會被蓋掉）。只動「現有標記剛好是舊切點 0.40 推出來的」題；得分率的題和匯入程式（`ceec_import.py` 用的 `cap_import.difficulty()`）一樣照新切點重算，`notes` 註明是得分率。會自動找題庫對應的官方根（BANK.json 的 `official_root` → `sources.md` 裡的 `../<名>-official/` → 會考用同層 `cap-official`、學測用同層 `ceec-official`），讀 `_overrides.json`（依題庫名或科目分段時只讀那一段）與 `_labels/<題庫名>.json`、`_labels/<科目>.json`，有寫 `difficulty` 的題一律不動；找不到 overrides 時印「沒找到 overrides，未保護」，可用 `--protect` 另外指定。沒有通過率、`notes` 寫了難度判斷的題也不動。預設只列出，`--write` 才寫回並在 `notes` 記一筆；寫入前自己先備份 `data/` |
 | `grades <題庫> [--years \| --last N] [--cutoffs] [--essay-level 3] [--md] [--json]` | 等第分析（報告第七節）：官方等級門檻 × 每題全國通過率 → 各年門檻表、每個等級平均要對幾題與可以錯幾題、「通過率線」（依通過率排序第 N 題的通過率，近幾年平均）、每張題型卡落在「拿 B 的基本盤／B 到 B++ 的主戰場／拿 A 要多拿的／A++ 才拿得到的」哪一層，以及給讀書與出卷的建議；數學依非選擇題級分（`--essay-level`）查選擇題門檻。通過率線是推估，不是官方定義 |
-| `stats <題庫> [--years 113-115 \| --last N] [--top N] [--include-mock] [--md] [--json]` | 卷面藍圖（難度依題型分開）、分科題數、出題最多的代碼（同分全列）、每年都出現的代碼、題型卡（依題目的 `skeleton` 算每張卡的題數、各年題數、平均與待加強通過率）、細項（`subtopic`）、只考學習表現的題目、各冊題數、通過率分布；預設只算官方試題；學測多選等打星號的題是得分率，報告會另外標出 |
+| `stats <題庫> [--years 113-115 \| --last N] [--top N] [--include-mock] [--md] [--json]` | 卷面藍圖（難度依題型分開）、分科題數、出題最多的代碼（同分全列）、每年都出現的代碼、題型卡（依題目的 `skeleton` 算每張卡的題數、各年題數、平均與待加強通過率）、細項（`subtopic`）、只考學習表現的題目、各冊題數、通過率分布（≥0.70、0.45～0.69、<0.45）；預設只算官方試題；學測多選等打星號的題是得分率，報告會另外標出並把分布依指標分開（`bins_by_kind`） |
 | `cards <題庫> [--copy-len 20]` | 題型卡必填欄位、佐證題號存在、誘答至少 3 條、非選要有 `rubric.levels`、和原題連續 20 字相同就報錯 |
 
 ## 出題範圍（`scripts/scope.py`，只用標準函式庫）
@@ -330,7 +331,7 @@ metadata:
 | `ingest <PDF 或資料夾> --name <語料名> [--stage] [--subject] [--exam] [--kind official\|mock\|school\|self] [--year] [--minutes] [--units] [--out]` | 逐頁量字數、圖片、向量圖形、表格；切出每題與題組引文，量題型、題幹、選項、素材種類、題目動作、科目專屬量測與推估的課綱代碼 |
 | `summary`／`coverage`／`visuals`／`sheets` | 份數與每項量測的範圍（envelope）；對課綱或自訂單元的覆蓋；每頁圖表種類與待處理圖像清單；頁面縮圖總覽 PNG（只放本機） |
 | `stimulus`／`literacy`／`form`／`history`／`writing-sources` | 素材種類與長度分布；閱讀負荷對照學習階段參考區間（估計值）；卷型（區塊、題型比例、題組、數學步數、國文文言比例）；跨年份變化；寫作材料出處類型 |
-| `bands <題庫> [--cuts 0.7,0.4]` | 依官方通過率分段，算每段題數與各程度平均通過率 |
+| `bands <題庫> [--cuts 0.7,0.45]` | 依官方通過率分段，算每段題數與各程度平均通過率 |
 | `calibrate <paper.json> --against <語料\|題庫\|基準檔> [--floor 0.85]` | 比較一份卷子和真卷：總字數低於最薄真卷的 85% 是 ERROR，其他差距是 WARN |
 | `audit <語料或題庫> [--intake 資料夾]` | 完整性稽核：原檔雜湊、題號跳號、題目圖不在、id 重複、指紋或 stats 過期、還沒進語料的 PDF |
 
@@ -338,8 +339,8 @@ metadata:
 
 | 指令 | 做什麼 |
 | :-- | :-- |
-| `build <題庫> [--passages] [--subject] [--max-owners 1]` | 每題（含題組引文）切成 4 字中文片段與 5 字英文片段，只存各題獨有片段的雜湊（不可反推題目文字），寫到 `<題庫>/指紋/fingerprints.json`；`--passages` 另做 30 字選文片段 |
-| `check <文字檔或 paper.json> --against <指紋檔>（可重複） [--min-hits 6] [--min-phrases 2]` | 列出和原題太像的題目與命中數；超過門檻 ERROR、達一半 WARN |
+| `build <題庫> [--passages] [--subject] [--max-owners 1]` | 每題（含題組引文）切成 4 字中文片段與 5 字英文片段，只存各題獨有片段的雜湊（不可反推題目文字；小題引用自己題組選文的片段和選文算同一個來源，兩邊都留），寫到 `<題庫>/指紋/fingerprints.json`；`--passages` 另做 30 字選文片段 |
+| `check <文字檔或 paper.json> --against <指紋檔>（可重複） [--subject] [--min-hits 6] [--min-phrases 2]` | 列出和原題太像的題目與命中數；超過門檻 ERROR、達一半 WARN；`--subject` 比同科時「英文」＝「英語」、數學A／B 算數學、國寫算國文（和 `mock-exam-builder` 的 `gates.py` 同一張對照表） |
 | `merge <指紋檔>… --out <檔> [--unique]` | 合併多個題庫與官方會考指紋 |
 
 測試：在技能資料夾執行 `python-tools-python -m unittest discover -s scripts/tests`（`cap_import.py`、`ceec_import.py`、`corpus.py` 的測試用自編的假版面與假卷，不需要官方檔案；系統 `python3` 沒有 PyMuPDF 時，PDF 測試會略過）。
@@ -10056,7 +10057,7 @@ python3 scripts/bank.py grades <題庫> --last 5 --md <題庫>/分析/grades-近
 
 依據優先順序：
 
-1. **有全國通過率**：通過率 ≥ 0.70 的題型多數學生會；0.40～0.69 是拉開 B 與 C 的主戰場；< 0.40 主要分出 A。把每種骨架的佐證題通過率平均，寫進題型卡的 `target_pass_rate`。
+1. **有全國通過率**：通過率 ≥ 0.70 的題型多數學生會；0.45～0.69 是拉開 B 與 C 的主戰場；< 0.45 主要分出 A。這組切點和 `bank.py query --pass-band`、`math-concept-page` 相同，是分析用的切法，不是官方標籤（心測中心、大考中心只公布連續的通過率；2026-12-07 從 0.40 統一成 0.45）。學測多選的得分率和答對率分開看。把每種骨架的佐證題通過率平均，寫進題型卡的 `target_pass_rate`。
 2. **只有等級門檻**：用加權公式算出「要拿到 B、A 大約要對幾題」，再對照難度分布，說明 C→B 要穩住哪些易、中題，B→A 要多拿哪些難題。
 4. **兩者都有**（會考 111 年起）：`bank.py grades` 把門檻題數換成「通過率線」（那一年依通過率由高到低第 N 題的通過率），題型卡的平均通過率在哪兩條線之間，就落在哪一層；第七節照它的四層寫建議。
 3. **兩者都沒有**：只用易中難分布說明，報告寫「沒有通過率與門檻，等第分析只供參考」。
@@ -10151,7 +10152,7 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/bank-schema.md" <<'
 | `answer` | 是 | 依題型，見下面〈答案格式〉 |
 | `codes` | 是 | 學習內容代碼陣列，至少一個，要在 `curriculum.json` 裡；官方寫「無」時留空並填 `content_none`（見下） |
 | `book` | 是 | 冊別，例如 `B1`（七上）…`B6`（九下）；國小或段考用學校冊別 |
-| `difficulty` | 是 | `易`／`中`／`難`；有全國通過率時依通過率分，沒有時依解題步數與觀念數判斷並在 `notes` 註明 |
+| `difficulty` | 是 | `易`／`中`／`難`；有全國通過率時依通過率分（≥ 0.70 易、0.45～0.70 中、< 0.45 難，匯入程式自動給；2026-12-07 前匯入的題庫用 0.40，用 `bank.py relabel` 重算（得分率的題也照新切點算，和匯入程式相同），或重新匯入），沒有時依解題步數與觀念數判斷並在 `notes` 註明 |
 | `perf` | 建議 | 學習表現代碼陣列 |
 | `chapter`、`topic` | 建議 | 章節名稱與一句話主題 |
 | `img` 或 `text` | 至少一個 | 題目圖的相對路徑；或題目文字（逐字照抄，不改寫） |
@@ -10625,7 +10626,7 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/corpus-analysis.md"
 
 ## 通過率分段（bands）
 
-`--cuts` 是由高到低的切點：預設 `0.7,0.4` 分成易（≥ 0.70）、中、難（< 0.40），和 `analysis-report.md` 的等第分析、`mock-exam-builder` 的 `pass_rate_bands` 一致；給三個切點（例如 `0.65,0.5,0.4`）就分成易、中、中偏難、難。每段列題數、比例、平均通過率，有 `pass_by_level` 時再列各程度（精熟、基礎、待加強，或學測的高分組、低分組）的平均通過率，當成「某程度的考生在這段題目大概答對多少」的參考。這是分析用的切法，不是官方標籤；非選題沒有通過率，不列入；新題的通過率只能估，不能拿這張表反推。
+`--cuts` 是由高到低的切點：預設 `0.7,0.45` 分成易（≥ 0.70）、中、難（< 0.45），和 `analysis-report.md` 的等第分析、`bank.py query --pass-band`、匯入時給的 `difficulty`、`math-concept-page` 的 `--pass-band` 一致（2026-12-07 從 0.4 改；`mock-exam-builder` 的 `pass_rate_bands` 是另一個技能的設定，對照時看它當時的值）；給三個切點（例如 `0.65,0.5,0.4`）就分成易、中、中偏難、難。每段列題數、比例、平均通過率，有 `pass_by_level` 時再列各程度（精熟、基礎、待加強，或學測的高分組、低分組）的平均通過率，當成「某程度的考生在這段題目大概答對多少」的參考。這是分析用的切法，不是官方標籤；非選題沒有通過率，不列入；新題的通過率只能估，不能拿這張表反推。
 
 ## 和基準比較（calibrate）
 
@@ -10658,7 +10659,7 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/corpus-analysis.md"
 
 - 中文：把題目文字去掉空白，取每一段連續 4 個漢字（遇到標點就斷開），算 SHA-1 取前 8 個十六進位字轉成整數。和 `mock-exam-builder/assets/official-item-fingerprints.json`（官方會考 113～115 年）同一種算法，所以兩種檔可以一起用。
 - 英文：小寫後取連續 5 個英文字，同樣算法，存在 `wgrams`。
-- 只留**獨有片段**：同一個片段出現在兩題以上不同文字的題目裡（多半是「下列何者」「依上文」這類常用語），就拿掉，避免誤報（`--max-owners` 可以放寬）。
+- 只留**獨有片段**：同一個片段出現在兩題以上不同文字的題目裡（多半是「下列何者」「依上文」這類常用語），就拿掉，避免誤報（`--max-owners` 可以放寬）。例外是小題引用**自己題組**選文的片段（文意選填、篇章結構的空格句，或匯入時選文連小題一起抽出來的情況），和選文算同一個來源，兩邊都保留；否則小題一補上文字，選文的這些片段也會一起被丟掉（2026-12-07 起；學測英文實測：不加這條時文意選填、篇章結構選文的英文片段從 3216 降到 1795）。
 - `--passages`：另外把 39 個漢字以上的題目與題組引文切成「連續 30 個漢字、每 10 字取一段」，存 SHA-1 前 10 碼。照抄 39 個漢字以上一定會有一段對上，用來抓整段搬選文。
 
 **格式**（`<題庫>/指紋/fingerprints.json`）：
@@ -10675,12 +10676,12 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/corpus-analysis.md"
 
 `items` 的 `subject`、`year`、`number`、`grams` 和官方會考指紋相同，`paper.py` 現有的讀法讀得懂；多的 `id`、`kind`、`wgrams` 舊程式會忽略。沒有年份的模擬卷，`year` 寫 id 前段（例如 `SIM1`）。`inputs` 記錄建檔時每個題目檔的雜湊，`audit` 用它判斷指紋是否過期。
 
-**比對門檻**（`check` 的參數）：同一題相同的片段 ≥ `--min-hits`（預設取指紋檔的 `overlap_min`，6），而且分散在 ≥ `--min-phrases` 段（預設 2）；只有一段時，這段要長到 2 倍門檻（中文約 15 個字一字不差）才算。英文用 `--min-word-hits`（預設 4）。選文長片段有 `--min-passage-hits`（預設 1）段相同就算。超過門檻是 ERROR，達到一半是 WARN（請人看）。`paper.json` 裡 `source` 是 `bank:` 的原題預設不比（已聲明是原題），`--all` 才比。
+**比對門檻**（`check` 的參數）：同一題相同的片段 ≥ `--min-hits`（預設取指紋檔的 `overlap_min`，6），而且分散在 ≥ `--min-phrases` 段（預設 2）；只有一段時，這段要長到 2 倍門檻（中文約 15 個字一字不差）才算。英文用 `--min-word-hits`（預設 4）。選文長片段有 `--min-passage-hits`（預設 1）段相同就算。超過門檻是 ERROR，達到一半是 WARN（請人看）。`--subject` 只比同一科，科目名稱先去掉考試名稱再套別名：「英文」＝「英語」、「數學A」「數學B」＝「數學」、「國寫」算國文（對照表和 `mock-exam-builder` 的 `gates.py` 相同，測試會比對兩邊）。`paper.json` 裡 `source` 是 `bank:` 的原題預設不比（已聲明是原題），`--all` 才比。
 
 **限制**：
 
 - **只抓得到字面相同，抓不到改寫**。換句話說、換數字、換情境、調換語序都抓不到；改寫程度要靠 `paper.py check` 的連續字數比對、品質關卡與人工審。
-- 只有題目圖、沒有文字的題目做不了指紋（`build` 會列出來）；要比對就先用 `doc-to-md` 轉出文字填進 `text`。
+- 只有題目圖、沒有文字的題目做不了指紋（`build` 會列出來）；要比對就先用本機的 `doc-to-md` OCR（`--ocr force`，圖不上傳）轉出文字填進 `text`，和原 PDF 文字層對照抽查，沒逐字校對的題目在 `notes` 寫「OCR 轉文字，未逐字校對」。文意選填、篇章結構這類空格題，`text` 填空格所在句（篇章結構帶前後句），空格寫成 `__題號__`。
 - 4 字片段很短，常用四字詞（成語、專有名詞）可能在新題自然出現；所以要求多段命中，單段只算很長的連續相同。
 - 指紋不存文字，也無法還原題目：雜湊截短成 32 位元，每個值對應數萬種可能的四字組合，片段順序也不保存，又只留各題獨有的片段。即使如此，指紋檔和題庫一樣只放本機或 Drive，不進 Git、不公開。
 
@@ -11032,7 +11033,10 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/bank.py" <<'AGENT_LAZY
   curriculum --subject 自然 --out <題庫>/data/curriculum.json     用技能內附的官方課綱（國文、英語、數學、社會、自然）
                                                                   建課綱對照；保留已填的冊別章節，覆寫前自動備份
   query <題庫資料夾> [--code A,B] [--subtopic 細項] [--book B3] [--difficulty 中] [--type choice] [--year 115] [--keyword 字]
-        [--scope <SCOPE.json 或範圍規格>] [--json]                  查題（給出題、觀念頁、診斷用）；--scope 只回範圍內的題目（scope.py）
+        [--pass-band easy|mid|hard] [--rate-kind 答對率|得分率|通過率]
+        [--scope <SCOPE.json 或範圍規格>] [--json]                  查題（給出題、觀念頁、診斷用）；--scope 只回範圍內的題目（scope.py）；
+                                                                  --pass-band 依通過率分層（easy ≥0.70、mid 0.45～0.70、hard <0.45），
+                                                                  都沒有通過率時結束碼 3
   traps <題庫資料夾> [--code A,B] [--years 111-115] [--min-low 35] [--min-all 25] [--json]
                                                                   誘答熱點：官方選項分析裡吸走最多人的錯誤選項（出題、批改、觀念頁用）
   lookup --subject 自然 --code Ba-IV-1,po-IV-1                    查課綱代碼的官方敘述（不需要題庫，國中高中都查）
@@ -11042,6 +11046,9 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/bank.py" <<'AGENT_LAZY
   stats <題庫資料夾> [--years 113-115 | --last 3] [--top 10]
         [--include-mock] [--md 檔案] [--json 檔案]                  算卷面藍圖、出題率、每年必考、通過率分布
   cards <題庫資料夾> [--copy-len 20]                              只檢查題型卡（含照抄原題檢查）
+  relabel <題庫資料夾> [--protect _overrides.json] [--write]       依官方通過率和新切點（0.45）重算舊的 difficulty；
+                                                                  只動由舊切點推出的題（得分率照匯入程式一樣重算）；自動讀官方根的
+                                                                  _overrides.json 與 _labels/，人工指定、沒有通過率的不動
 
 題庫資料夾的格式見 references/bank-schema.md，題型卡見 references/card-schema.md。
 數學會考題庫（data/curriculum_108.json、沒有 BANK.json）也能直接 check 與 stats。
@@ -11064,6 +11071,13 @@ OPEN_TYPES = {"essay", "writing", "mixed"}          # 要有評分規準的題�
 FILL_CELL = re.compile(r"[0-9\-±]")                 # 學測選填答案格：一格一個數字或符號
 RATE_KINDS = {"答對率", "得分率", "通過率"}
 DIFFICULTY = {"易", "中", "難"}
+# 通過率分層：easy ≥0.70、mid 0.45～0.70、hard <0.45。和 math-concept-page 的 content_repo.py --pass-band、上游
+# math-classroom-kit 練功坊相同；cap_import.difficulty() 給易中難也用這組。這是分析用的切法，不是官方標籤
+# （心測中心與大考中心只公布連續的通過率）。2026-12-07 從 0.40 統一成 0.45。
+PASS_EASY, PASS_HARD = 0.70, 0.45
+PASS_BANDS = {"easy": (PASS_EASY, None), "mid": (PASS_HARD, PASS_EASY), "hard": (None, PASS_HARD)}
+BAND_LABELS = {"easy": "≥0.70", "mid": "0.45–0.69", "hard": "<0.45"}
+RATE_FIELDS = ("pass_rate", "passRate", "correct_rate", "correctRate")   # 第一個是題庫格式的名稱，其餘是常見同義欄位
 REQUIRED_Q = ("id", "year", "num", "type", "answer", "codes", "book", "difficulty")
 REQUIRED_CARD = ("id", "kind", "skeleton", "codes", "difficulty", "evidence", "stem_pattern", "answer_rule")
 
@@ -11158,6 +11172,58 @@ def load_groups(bank: Path, rep: Report) -> dict[str, dict]:
                 rep.err(f"{p.name}：題組 id 重複 {gid}")
             groups[gid] = g
     return groups
+
+
+def band_of(p: float) -> str:
+    """0～1 的通過率落在哪一層：easy／mid／hard。"""
+    return "easy" if p >= PASS_EASY else ("mid" if p >= PASS_HARD else "hard")
+
+
+def in_band(p: float, band: str) -> bool:
+    lo, hi = PASS_BANDS[band]
+    return (lo is None or p >= lo) and (hi is None or p < hi)
+
+
+def raw_rate(q: dict):
+    """題目原始的通過率：(數字, 是否寫成帶 % 的字串)；數字或 "0.62"、"62%" 字串都讀，沒有或讀不懂時回 None。"""
+    for k in RATE_FIELDS:
+        v = q.get(k)
+        if isinstance(v, bool) or v is None:
+            continue
+        pct = isinstance(v, str) and v.strip().endswith("%")
+        try:
+            v = float(v.strip().rstrip("%")) if isinstance(v, str) else float(v)
+        except (TypeError, ValueError):
+            continue
+        if v == v and v >= 0:                       # 排除 NaN 與負數
+            return v, pct
+    return None
+
+
+def rate_survey(items: list[dict]) -> dict:
+    """整個題庫的通過率寫法：比例制（小於 1）幾題、百分比制（大於 1、不超過 100）幾題、大於 100 幾題。
+    帶 % 的字串各自換算，不算進來。多數決定整庫是哪一制（同票當比例制）；兩種都有時呼叫端印警告。"""
+    prop = pct = bad = 0
+    for q in items:
+        r = raw_rate(q)
+        if r is None or r[1]:
+            continue
+        if r[0] > 100:
+            bad += 1
+        elif r[0] > 1:
+            pct += 1
+        elif r[0] < 1:
+            prop += 1
+    return {"prop": prop, "pct": pct, "bad": bad, "scale": 100.0 if pct > prop else 1.0}
+
+
+def norm_rate(q: dict, scale: float = 1.0):
+    """換算成 0～1 的通過率；沒有、讀不懂或換算後超出 0～1 時回 None。帶 % 的字串只換算那一題。"""
+    r = raw_rate(q)
+    if r is None:
+        return None
+    v = r[0] / (100.0 if r[1] else scale)
+    return v if 0 <= v <= 1 else None
 
 
 def is_official(q: dict) -> bool:
@@ -11498,9 +11564,10 @@ def compute_stats(bank: Path, years_spec: str | None, last: int | None, include_
     rates = [q for q in sel if isinstance(q.get("pass_rate"), (int, float))]
     pass_rate = None
     if rates:
-        bins = collections.Counter(
-            "≥0.70" if q["pass_rate"] >= 0.7 else ("0.40–0.69" if q["pass_rate"] >= 0.4 else "<0.40") for q in rates
-        )
+        bins = collections.Counter(BAND_LABELS[band_of(q["pass_rate"])] for q in rates)
+        by_kind = collections.defaultdict(collections.Counter)   # 得分率（學測多選）和答對率分開數
+        for q in rates:
+            by_kind[q.get("rate_kind") or "答對率"][BAND_LABELS[band_of(q["pass_rate"])]] += 1
         by_diff = collections.defaultdict(list)
         for q in rates:
             by_diff[q.get("difficulty")].append(q["pass_rate"])
@@ -11508,6 +11575,7 @@ def compute_stats(bank: Path, years_spec: str | None, last: int | None, include_
             "count": len(rates),
             "mean": round(sum(q["pass_rate"] for q in rates) / len(rates), 3),
             "bins": dict(bins),
+            "bins_by_kind": {k: dict(v) for k, v in by_kind.items()},
             "mean_by_difficulty": {k: round(sum(v) / len(v), 3) for k, v in by_diff.items()},
             "rate_kinds": dict(collections.Counter(q.get("rate_kind") or "答對率" for q in rates)),
         }
@@ -11581,6 +11649,8 @@ def stats_markdown(s: dict) -> str:
         if set(pr.get("rate_kinds") or {}) - {"答對率", "通過率"}:
             out.append("- 指標：" + "、".join(f"{k} {v} 題" for k, v in pr["rate_kinds"].items())
                        + "（學測多選等打星號的題是得分率，和答對率混在一起平均時要留意）")
+            for k, v in (pr.get("bins_by_kind") or {}).items():
+                out.append(f"  - {k}分布：" + "、".join(f"{b} {n} 題" for b, n in v.items()))
     return "\n".join(out) + "\n"
 
 
@@ -11701,6 +11771,17 @@ def cmd_query(a) -> int:
         if not a.json:
             print(f"SCOPE {sc.summary()}")
     want = {norm_code(c) for c in (a.code or "").split(",") if c.strip()}
+    band = getattr(a, "pass_band", None)
+    want_kind = getattr(a, "rate_kind", None)
+    survey = rate_survey(items)
+    scale = survey["scale"]
+    if band and survey["prop"] and survey["pct"]:
+        print(f"PASS-BAND 警告：題庫的通過率混用比例制（{survey['prop']} 題，0～1）和百分比制（{survey['pct']} 題，大於 1）；"
+              f"這次照多數當{'百分比' if scale == 100 else '比例'}制，另一制的題目換算後超出 0～1 會被略過，請統一寫法",
+              file=sys.stderr)
+    if band and survey["bad"]:
+        print(f"PASS-BAND 略過 {survey['bad']} 題通過率大於 100 的題目，請檢查是不是寫錯", file=sys.stderr)
+    no_rate = rated = 0
     out = []
     for q in items:
         if want and not want & {norm_code(c) for c in (q.get("codes") or []) + (q.get("perf") or [])}:
@@ -11717,9 +11798,35 @@ def cmd_query(a) -> int:
             continue
         if a.keyword and a.keyword not in json.dumps(q, ensure_ascii=False):
             continue
-        out.append({k: q.get(k) for k in ("id", "year", "num", "type", "codes", "perf", "subtopic", "book", "chapter", "topic",
-                                           "difficulty", "pass_rate", "skeleton", "trap", "img", "source")
-                    if q.get(k) not in (None, "", [])})
+        if want_kind and (q.get("rate_kind") or "答對率") != want_kind:
+            continue
+        rate = norm_rate(q, scale)
+        if band:
+            if rate is None:
+                no_rate += 1
+                continue
+            rated += 1
+            if not in_band(rate, band):
+                continue
+        row = {k: q.get(k) for k in ("id", "year", "num", "type", "codes", "perf", "subtopic", "book", "chapter", "topic",
+                                      "difficulty", "pass_rate", "rate_kind", "skeleton", "trap", "img", "source")
+               if q.get(k) not in (None, "", [])}
+        if rate is not None:            # 換算成 0～1；原始值不同時保留在 pass_rate_raw
+            raw = next((q.get(k) for k in RATE_FIELDS if q.get(k) is not None), None)
+            row["pass_rate"] = round(rate, 4)
+            if raw != row["pass_rate"]:
+                row["pass_rate_raw"] = raw
+        out.append(row)
+    if band and no_rate and not rated:  # 其他條件篩不到題目時照沒加 --pass-band 一樣回 0 筆、結束碼 0
+        print(f"PASS-BAND 題庫沒有通過率資料，無法分層：符合其他條件的 {no_rate} 題都沒有 pass_rate"
+              "（段考或自編題通常沒有；拿掉 --pass-band，或改用有官方通過率的題庫）", file=sys.stderr)
+        return 3
+    if band and no_rate:
+        print(f"PASS-BAND 略過 {no_rate} 題沒有通過率的題目（只在有 pass_rate 的 {rated} 題裡分層）", file=sys.stderr)
+    scored = sum(1 for r in out if r.get("rate_kind") == "得分率")
+    if band and scored:
+        print(f"PASS-BAND 提醒：{scored} 題的 pass_rate 是得分率（學測多選等部分給分題，錯一個選項還有分），"
+              "數字通常比同難度的答對率高，和答對率不是同一把尺；只看答對率時加 --rate-kind 答對率", file=sys.stderr)
     out = out[: a.limit]
     if a.json:
         print(json.dumps(out, ensure_ascii=False, indent=1))
@@ -11818,6 +11925,157 @@ def cmd_cards(a) -> int:
     rep = Report()
     check_cards(Path(a.bank), rep, None, a.copy_len)
     return rep.print("CARDS_CHECK")
+
+
+OLD_PASS_HARD = 0.40     # 2026-12-07 以前匯入程式用的「難」切點
+
+
+def difficulty_of(p: float, hard: float = PASS_HARD) -> str:
+    return "易" if p >= PASS_EASY else ("中" if p >= hard else "難")
+
+
+def official_root(bank: Path) -> Path | None:
+    """題庫對應的官方資料根（放 _overrides.json 與 _labels/ 的地方）。依序看 BANK.json 的 official_root、
+    sources.md 裡寫的 ../<名>-official/ 路徑，最後用慣例：會考 → 同層 cap-official，學測 → 同層 ceec-official。"""
+    meta = {}
+    if (bank / "BANK.json").exists():
+        try:
+            meta = json.loads((bank / "BANK.json").read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            meta = {}
+    cands = []
+    if meta.get("official_root"):
+        cands.append((bank / str(meta["official_root"])).resolve())
+    src = bank / "sources.md"
+    if src.exists():
+        for m in re.finditer(r"\.\./([^/\s`'\"）)]+-official)/", src.read_text(encoding="utf-8")):
+            cands.append(bank.parent / m.group(1))
+    exam = str(meta.get("exam") or "")
+    if "會考" in exam or bank.name.startswith("cap-"):
+        cands.append(bank.parent / "cap-official")
+    if "學測" in exam or bank.name.startswith("gsat-"):
+        cands.append(bank.parent / "ceec-official")
+    return next((c for c in cands if (c / "_overrides.json").exists() or (c / "_labels").is_dir()), None)
+
+
+def auto_protect(bank: Path) -> tuple[set[str], list[str], list[str]]:
+    """自動找題庫對應的 _overrides.json 與 _labels/<題庫名或科目>.json，回傳 (不動的 id, 用到的檔, 警告)。
+    overrides 依題庫名或科目分段（會考依科目、學測依題庫名）時只讀那一段，沒分段就讀整份。"""
+    meta = {}
+    if (bank / "BANK.json").exists():
+        try:
+            meta = json.loads((bank / "BANK.json").read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            meta = {}
+    subject = str(meta.get("subject") or "")
+    root = official_root(bank)
+    ids: set[str] = set()
+    used, warns = [], []
+    ov = root / "_overrides.json" if root else None
+    if ov and ov.exists():
+        data = json.loads(ov.read_text(encoding="utf-8"))
+        part = data.get(bank.name, data.get(subject)) if isinstance(data, dict) else None
+        ids |= _difficulty_ids(part if isinstance(part, dict) else
+                               ({} if isinstance(data, dict) and (bank.name in data or subject in data) else data))
+        used.append(str(ov))
+    else:
+        warns.append(f"沒找到 overrides，未保護（找過：{root or '同層 cap-official／ceec-official'}；需要時用 --protect 指定）")
+    for nm in dict.fromkeys([bank.name, subject]):
+        lab = root / "_labels" / f"{nm}.json" if root and nm else None
+        if lab and lab.exists():
+            ids |= _difficulty_ids(json.loads(lab.read_text(encoding="utf-8")))
+            used.append(str(lab))
+    if root and not any("_labels" in u for u in used):
+        warns.append(f"沒找到 _labels/{bank.name}.json 或 _labels/{subject}.json，labels 未保護")
+    return ids, used, warns
+
+
+def _difficulty_ids(data) -> set[str]:
+    out: set[str] = set()
+
+    def walk(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if isinstance(v, dict) and "difficulty" in v:
+                    out.add(str(k))
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                if isinstance(v, dict) and "difficulty" in v and v.get("id"):
+                    out.add(str(v["id"]))
+                walk(v)
+    walk(data)
+    return out
+
+
+def protected_ids(paths) -> set[str]:
+    """--protect 指定的 _overrides.json、_labels/*.json 裡有寫 difficulty 的題目 id（人工指定的難度，不重算）。"""
+    out: set[str] = set()
+    for fp in paths or []:
+        out |= _difficulty_ids(json.loads(Path(fp).read_text(encoding="utf-8")))
+    return out
+
+
+def relabel_reason(q: dict, protect: set[str]) -> str | None:
+    """這題能不能依新切點重算 difficulty；能就回 None，不能就回原因。"""
+    p = q.get("pass_rate")
+    if isinstance(p, bool) or not isinstance(p, (int, float)) or not 0 <= p <= 1:
+        return "沒有通過率"
+    if str(q.get("id")) in protect:
+        return "人工指定（overrides／labels）"
+    if "難度" in str(q.get("notes") or ""):
+        return "notes 寫了難度判斷"
+    if q.get("difficulty") != difficulty_of(p, OLD_PASS_HARD):
+        return "現有標記不是由舊切點推出"
+    return None
+
+
+def cmd_relabel(a) -> int:
+    """依官方 pass_rate 與新切點（0.45）重算舊題庫的 difficulty；不重新匯入，_labels 與 overrides 不受影響。"""
+    bank = Path(a.bank)
+    protect = protected_ids(a.protect)
+    auto, used, warns = auto_protect(bank)
+    protect |= auto
+    for u in used:
+        print(f"PROTECT {u}")
+    for w in warns:
+        print(f"WARN {w}")
+    changed, skipped = [], collections.Counter()
+    for fp in question_files(bank):
+        raw = fp.read_text(encoding="utf-8")
+        data = json.loads(raw)
+        if not isinstance(data, list):
+            continue
+        dirty = False
+        for q in data:
+            if not isinstance(q, dict):
+                continue
+            new = difficulty_of(q["pass_rate"]) if isinstance(q.get("pass_rate"), (int, float)) else None
+            if new is None or new == q.get("difficulty"):
+                continue
+            why = relabel_reason(q, protect)
+            if why:
+                skipped[why] += 1
+                continue
+            changed.append((q.get("id"), q.get("difficulty"), new, q["pass_rate"]))
+            q["difficulty"] = new
+            kind = "得分率（部分給分題，和匯入程式一樣照通過率切點算）" if q.get("rate_kind") == "得分率" else "通過率"
+            note = f"difficulty 依{kind} {q['pass_rate']} 和新切點（≥0.70 易、0.45～0.70 中、<0.45 難）重算（2026-12-07，原本 0.40 切點）"
+            q["notes"] = f"{q['notes']}；{note}" if q.get("notes") else note
+            dirty = True
+        if dirty and a.write:
+            indent = None
+            m = re.match(r"\[\n( +)\{", raw)
+            if m:
+                indent = len(m.group(1))
+            fp.write_text(json.dumps(data, ensure_ascii=False, indent=indent) + ("\n" if raw.endswith("\n") else ""),
+                          encoding="utf-8")
+    for qid, old, new, pr in changed:
+        print(f"{'CHANGE' if a.write else 'WOULD'} {qid}\t{old} → {new}\t通過率 {pr}")
+    for why, n in skipped.items():
+        print(f"SKIP {why}：{n} 題（通過率落點和標記不同，但不動）")
+    print(f"RELABEL bank={bank.name} changed={len(changed)} written={'yes' if a.write and changed else 'no'}")
+    return 0
 
 
 def cmd_stats(a) -> int:
@@ -12037,6 +12295,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--subtopic", help="細項關鍵字（題目有 subtopic 欄位時）")
     p.add_argument("--book")
     p.add_argument("--difficulty")
+    p.add_argument("--pass-band", choices=list(PASS_BANDS),
+                   help="依全國通過率分層：easy ≥0.70、mid 0.45～0.70、hard <0.45（題目都沒有通過率時結束碼 3）")
+    p.add_argument("--rate-kind", choices=sorted(RATE_KINDS), help="只回這種指標的題（沒寫 rate_kind 的當答對率）")
     p.add_argument("--type")
     p.add_argument("--year")
     p.add_argument("--keyword")
@@ -12075,6 +12336,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--md")
     p.add_argument("--json")
     p.set_defaults(func=cmd_grades)
+    p = sub.add_parser("relabel", help="依官方通過率與新切點重算 difficulty（預設只列出，加 --write 才寫入）")
+    p.add_argument("bank")
+    p.add_argument("--protect", action="append",
+                   help="另外指定 _overrides.json 或 _labels/*.json（可重複）；對應官方根的 overrides 與 labels 會自動找")
+    p.add_argument("--write", action="store_true", help="真的寫回 data/questions_*.json（寫入前自己先備份 data/）")
+    p.set_defaults(func=cmd_relabel)
     p = sub.add_parser("stats")
     p.add_argument("bank")
     p.add_argument("--years")
@@ -12755,9 +13022,10 @@ def trim_slivers(path: Path, max_h: int = 30, min_gap: int = 5, edge: int = 2) -
 
 # ---------------------------------------------------------------- build
 def difficulty(p: float | None) -> str:
+    """通過率 → 易中難；切點和 bank.py 的 PASS_EASY、PASS_HARD 相同（≥0.70 易、0.45～0.70 中、<0.45 難，2026-12-07 從 0.40 改）。"""
     if p is None:
         return ""
-    return "易" if p >= 0.7 else ("中" if p >= 0.4 else "難")
+    return "易" if p >= 0.7 else ("中" if p >= 0.45 else "難")
 
 
 def overrides() -> dict:
@@ -15243,7 +15511,7 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/corpus.py" <<'AGENT_LA
   form     <語料>                                   卷型量測：區塊、題型比例、題組大小、科目專屬量測
   history  <語料或題庫>                             跨年份主題變化
   writing-sources <語料>                            寫作題與題組的素材來源類型
-  bands    <題庫> [--years 111-115] [--cuts 0.7,0.4] 通過率分段的各程度參考表
+  bands    <題庫> [--years 111-115] [--cuts 0.7,0.45] 通過率分段的各程度參考表
   calibrate <paper.json> --against <語料|題庫|基準檔> [--floor 0.85] [--ceiling 1.15]
                                                     比較一份卷子和語料或官方基準的量測差距
   audit    <語料或題庫> [--intake 資料夾]            完整性稽核（雜湊、題號連續、檔案齊全、指紋與統計是否過期）
@@ -17033,7 +17301,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("bands", cmd_bands, "通過率分段的各程度參考表")
     p.add_argument("bank")
     p.add_argument("--years")
-    p.add_argument("--cuts", default="0.7,0.4", help="由高到低的切點；兩個切點＝易中難，三個＝易、中、中偏難、難")
+    p.add_argument("--cuts", default="0.7,0.45", help="由高到低的切點；兩個切點＝易中難，三個＝易、中、中偏難、難")
     p.add_argument("--include-mock", action="store_true")
     p = add("calibrate", cmd_calibrate, "比較 paper.json 和語料或官方基準")
     p.add_argument("paper")
@@ -17395,6 +17663,21 @@ def plain_subject(s: str | None) -> str:
     return re.sub(r"^(會考|學測|分科|統測|段考)", "", str(s or ""))
 
 
+# 比對時的科目別名，和 mock-exam-builder gates.py 的 SUBJECT_ALIAS、SUBJECT_FAMILY 一致（改一邊要改另一邊）：
+# 學測叫「英文」、會考叫「英語」；數學A／B 算數學；國寫算寫作、寫作再歸到國文。
+SUBJECT_ALIAS = {"英文": "英語", "數學A": "數學", "數學B": "數學", "國寫": "寫作", "國綜": "國文",
+                 "國文綜合": "國文", "國語": "國文", "國語文": "國文", "寫作測驗": "寫作",
+                 "國語文綜合能力測驗": "國文", "國語文寫作能力測驗": "寫作"}
+SUBJECT_FAMILY = {"寫作": "國文"}
+
+
+def subject_family(s: str | None) -> str:
+    """比對用的科目：去掉考試名稱，再套別名（「學測英文」「英語」都是英語，「數學A」是數學，「國寫」是國文）。"""
+    t = plain_subject(s)
+    t = SUBJECT_ALIAS.get(t, t)
+    return SUBJECT_FAMILY.get(t, t)
+
+
 # ───────────── build ─────────────
 
 def _load(p: Path):
@@ -17448,7 +17731,8 @@ def build(bank: Path, passages: bool = False, max_owners: int = 1, subject: str 
                 skipped.append(q["id"])
                 continue
             rows.append({"kind": "item", "id": str(q["id"]), "year": year_label(q), "number": q.get("num"),
-                         "subject": plain_subject(q.get("subject")) or subject, "text": text})
+                         "subject": plain_subject(q.get("subject")) or subject, "text": text,
+                         "group": str(q["group"]) if q.get("group") else None})
     groups = []
     for fp in gfiles:
         for g in _load(fp):
@@ -17457,16 +17741,20 @@ def build(bank: Path, passages: bool = False, max_owners: int = 1, subject: str 
                 groups.append(g)
                 rows.append({"kind": "group", "id": str(g["id"]), "year": year_label(g),
                              "number": min(nums) if nums else None, "subject": subject, "text": g["stimulus_text"]})
-    # 只留「獨有」片段：同一個片段出現在不同文字的題目裡，多半是「下列何者」這類常用語，留著只會誤報
+    # 只留「獨有」片段：同一個片段出現在不同文字的題目裡，多半是「下列何者」這類常用語，留著只會誤報。
+    # 例外：小題引用自己題組選文的片段（文意選填、篇章結構的空格句）和選文算同一個來源，不算第二個擁有者，
+    # 否則小題補上文字後，選文和小題的這些片段會一起被丟掉（2026-12-07 學測英文實測：選文片段少一半）。
     owners_h, owners_w = collections.defaultdict(set), collections.defaultdict(set)
     for r in rows:
-        key = hashlib.sha256(WS.sub("", r["text"]).encode("utf-8")).hexdigest()
+        r["_key"] = hashlib.sha256(WS.sub("", r["text"]).encode("utf-8")).hexdigest()
         r["_h"] = {h for _, h in han_runs(r["text"])}
         r["_w"] = {h for _, h in word_runs(r["text"])}
-        for h in r["_h"]:
-            owners_h[h].add(key)
-        for h in r["_w"]:
-            owners_w[h].add(key)
+    by_group = {r["id"]: r for r in rows if r["kind"] == "group"}
+    for r in rows:
+        g = by_group.get(r.get("group") or "")
+        for grams, owners, gset in ((r["_h"], owners_h, g["_h"] if g else ()), (r["_w"], owners_w, g["_w"] if g else ())):
+            for h in grams:
+                owners[h].add(g["_key"] if h in gset else r["_key"])
     items = []
     for r in rows:
         grams = sorted(h for h in r["_h"] if len(owners_h[h]) <= max_owners)
@@ -17512,7 +17800,8 @@ def item_label(fp: dict, it: dict) -> str:
 
 
 def load_index(paths, subject: str | None = None) -> dict:
-    """讀一或多個指紋檔，回傳比對用的索引。subject 給了就只留同科（「會考國文」與「國文」視為同科）。"""
+    """讀一或多個指紋檔，回傳比對用的索引。subject 給了就只留同科（「會考國文」與「國文」、「英文」與「英語」、
+    「數學A」與「數學」、「國寫」與「國文」都視為同科，見 subject_family）。"""
     idx = {"han": collections.defaultdict(set), "word": collections.defaultdict(set), "passages": {},
            "min_hits": None, "min_phrases": None, "files": []}
     for p in paths:
@@ -17522,7 +17811,7 @@ def load_index(paths, subject: str | None = None) -> dict:
             if fp.get(key):
                 idx[k] = max(idx[k] or 0, int(fp[key]))
         for it in fp.get("items", []):
-            if subject and plain_subject(it.get("subject")) not in ("", plain_subject(subject)):
+            if subject and subject_family(it.get("subject")) not in ("", subject_family(subject)):
                 continue
             label = item_label(fp, it)
             for h in it.get("grams", []):
@@ -17530,7 +17819,7 @@ def load_index(paths, subject: str | None = None) -> dict:
             for h in it.get("wgrams", []):
                 idx["word"][h].add(label)
         pas = fp.get("passages") or {}
-        if pas.get("window") == PASSAGE_WINDOW and (not subject or plain_subject(fp.get("subject")) in ("", plain_subject(subject))):
+        if pas.get("window") == PASSAGE_WINDOW and (not subject or subject_family(fp.get("subject")) in ("", subject_family(subject))):
             for e in pas.get("entries", []):
                 idx["passages"][item_label(fp, e)] = set(e.get("hashes", []))
     return idx
@@ -20662,6 +20951,156 @@ class NewFieldsTest(_Base):
 
 
 
+def run2(*argv):
+    """同 run，另外收 stderr（--pass-band 的警告印在 stderr）。"""
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = bank.main(list(argv))
+    return code, out.getvalue(), err.getvalue()
+
+
+class PassBandTest(_Base):
+    """query --pass-band（2026-12-07）：easy ≥0.70、mid 0.45～0.70、hard <0.45，和 math-concept-page 相同。"""
+
+    def rated(self, rows):
+        self.write("questions_114.json", rows)
+        self.write("questions_115.json", [])
+
+    def ids(self, *argv):
+        code, out, err = run2("query", str(self.bank), "--json", *argv)
+        return code, {h["id"] for h in json.loads(out)} if code == 0 else set(), err
+
+    def test_cut_points_shared(self):
+        self.assertEqual((bank.PASS_EASY, bank.PASS_HARD), (0.70, 0.45))
+        self.assertEqual([bank.band_of(x) for x in (0.7, 0.6999, 0.45, 0.4499)], ["easy", "mid", "mid", "hard"])
+        sys.path.insert(0, str(Path(bank.__file__).resolve().parent))
+        import cap_import  # noqa: E402  匯入程式給易中難也用同一組切點
+        self.assertEqual([cap_import.difficulty(x) for x in (0.7, 0.45, 0.4499)], ["易", "中", "難"])
+
+    def test_bands_split(self):
+        self.rated([q("114-01", 114, 1, pass_rate=0.82), q("114-02", 114, 2, pass_rate=0.7),
+                    q("114-03", 114, 3, pass_rate=0.45), q("114-04", 114, 4, pass_rate=0.44), q("114-05", 114, 5)])
+        code, got, err = self.ids("--pass-band", "easy")
+        self.assertEqual((code, got), (0, {"114-01", "114-02"}))
+        self.assertIn("略過 1 題沒有通過率", err)
+        self.assertEqual(self.ids("--pass-band", "mid")[1], {"114-03"})
+        self.assertEqual(self.ids("--pass-band", "hard")[1], {"114-04"})
+
+    def test_no_rate_exits_3(self):
+        self.rated([q("114-01", 114, 1), q("114-02", 114, 2)])
+        code, out, err = run2("query", str(self.bank), "--pass-band", "mid", "--json")
+        self.assertEqual(code, 3)
+        self.assertIn("沒有通過率資料", err)
+        # 其他條件本來就篩不到題目時，照沒加 --pass-band 一樣回 0 筆、結束碼 0
+        code, out, err = run2("query", str(self.bank), "--code", "Zz-IV-9", "--pass-band", "mid", "--json")
+        self.assertEqual((code, json.loads(out)), (0, []))
+
+    def test_majority_scale_and_warning(self):
+        # 三題百分比制、一題比例制：照多數當百分比制，比例制那題（0.5 → 0.005）落到 hard，並出警告
+        self.rated([q("114-01", 114, 1, pass_rate=82), q("114-02", 114, 2, pass_rate=60),
+                    q("114-03", 114, 3, pass_rate=30), q("114-04", 114, 4, pass_rate=0.5)])
+        code, got, err = self.ids("--pass-band", "mid")
+        self.assertEqual(got, {"114-02"})
+        self.assertIn("混用比例制", err)
+        self.assertIn("百分比制", err)
+        code, out, err = run2("query", str(self.bank), "--pass-band", "easy", "--json")
+        row = json.loads(out)[0]
+        self.assertEqual((row["pass_rate"], row["pass_rate_raw"]), (0.82, 82))
+        self.assertEqual(self.ids("--pass-band", "hard")[1], {"114-03", "114-04"})
+
+    def test_out_of_range_and_percent_string(self):
+        self.rated([q("114-01", 114, 1, pass_rate=0.8), q("114-02", 114, 2, pass_rate=150),
+                    q("114-03", 114, 3, pass_rate="50%")])
+        code, got, err = self.ids("--pass-band", "easy")
+        self.assertEqual(got, {"114-01"})
+        self.assertIn("大於 100", err)
+        self.assertEqual(self.ids("--pass-band", "mid")[1], {"114-03"})
+
+    def test_score_rate_reminder_and_filter(self):
+        self.rated([q("114-01", 114, 1, pass_rate=0.6), q("114-02", 114, 2, type="multi", answer="AC",
+                                                           pass_rate=0.62, rate_kind="得分率")])
+        code, got, err = self.ids("--pass-band", "mid")
+        self.assertEqual(got, {"114-01", "114-02"})
+        self.assertIn("得分率", err)
+        self.assertIn("--rate-kind 答對率", err)
+        code, got, err = self.ids("--pass-band", "mid", "--rate-kind", "答對率")
+        self.assertEqual(got, {"114-01"})
+        self.assertNotIn("得分率", err)
+
+    def test_stats_bins_use_new_cut_and_split_kinds(self):
+        self.rated([q("114-01", 114, 1, pass_rate=0.44), q("114-02", 114, 2, pass_rate=0.45),
+                    q("114-03", 114, 3, type="multi", answer="AC", pass_rate=0.5, rate_kind="得分率")])
+        js = Path(self.tmp.name) / "s.json"
+        code, out = run("stats", str(self.bank), "--json", str(js))
+        pr = json.loads(js.read_text("utf-8"))["pass_rate"]
+        self.assertEqual(pr["bins"], {"<0.45": 1, "0.45–0.69": 2})
+        self.assertEqual(pr["bins_by_kind"], {"答對率": {"<0.45": 1, "0.45–0.69": 1}, "得分率": {"0.45–0.69": 1}})
+        self.assertIn("得分率分布", out)
+
+
+class RelabelTest(_Base):
+    """relabel（2026-12-07）：只重算由舊切點 0.40 推出的題；官方根的 overrides、labels 自動保護。"""
+
+    def setUp(self):
+        super().setUp()
+        self.write("questions_114.json", [
+            q("114-01", 114, 1, pass_rate=0.42),                                   # 要改成難
+            q("114-02", 114, 2, pass_rate=0.43, rate_kind="得分率"),                # 得分率也照匯入規則改，notes 註明
+            q("114-03", 114, 3, pass_rate=0.41, notes="難度由老師判斷"),            # notes 有難度判斷不動
+            q("114-04", 114, 4, pass_rate=0.44),                                   # overrides 指定不動
+            q("114-05", 114, 5, diff="難", pass_rate=0.60),                         # 不是由舊切點推出的標記不動
+            q("114-06", 114, 6, pass_rate=0.55),                                   # 新舊都是中
+            q("114-07", 114, 7),                                                   # 沒有通過率
+            q("114-08", 114, 8, pass_rate=0.43),                                   # _labels 指定不動
+        ])
+        self.write("groups_114.json", [])
+        self.root = Path(self.tmp.name) / "cap-official"                           # 會考題庫的慣例位置：同層 cap-official
+        (self.root / "_labels").mkdir(parents=True)
+        self.ov = self.root / "_overrides.json"
+        self.ov.write_text(json.dumps({"說明": "測試", "自然": {"114-04": {"difficulty": "中", "note": "人工"}},
+                                       "數學": {"114-06": {"difficulty": "易"}}}, ensure_ascii=False), "utf-8")
+        (self.root / "_labels" / "自然.json").write_text(json.dumps({"114-08": {"difficulty": "中"}}, ensure_ascii=False), "utf-8")
+
+    def diffs(self):
+        return {x["id"]: x["difficulty"] for x in json.loads((self.bank / "data" / "questions_114.json").read_text("utf-8"))}
+
+    def test_dry_run_then_write_with_auto_protect(self):
+        before = (self.bank / "data" / "questions_114.json").read_text("utf-8")
+        code, out = run("relabel", str(self.bank))
+        self.assertEqual(code, 0, out)
+        self.assertIn("PROTECT", out)
+        self.assertNotIn("未保護", out)
+        self.assertIn("WOULD 114-01", out)
+        self.assertIn("changed=2", out)
+        self.assertEqual((self.bank / "data" / "questions_114.json").read_text("utf-8"), before)   # 沒加 --write 不寫
+        code, out = run("relabel", str(self.bank), "--write")
+        d = self.diffs()
+        self.assertEqual((d["114-01"], d["114-02"]), ("難", "難"))
+        self.assertEqual([d[k] for k in ("114-03", "114-04", "114-05", "114-06", "114-07", "114-08")],
+                         ["中", "中", "難", "中", "中", "中"])
+        self.assertIn("人工指定", out)
+        rows = json.loads((self.bank / "data" / "questions_114.json").read_text("utf-8"))
+        self.assertIn("新切點", rows[0]["notes"])
+        self.assertIn("得分率", rows[1]["notes"])
+        self.assertIn("changed=0", run("relabel", str(self.bank))[1])                # 再跑一次不會重複改
+        self.assertEqual(run("check", str(self.bank))[0], 0)
+
+    def test_root_from_sources_md(self):
+        other = Path(self.tmp.name) / "my-official"
+        self.root.rename(other)
+        (self.bank / "sources.md").write_text("| 通過率 | 114 | `../my-official/114/通過率.pdf` | 2026-12-07 | 自用 |\n", "utf-8")
+        run("relabel", str(self.bank), "--write")
+        self.assertEqual(self.diffs()["114-04"], "中")
+
+    def test_missing_overrides_warns(self):
+        self.root.rename(Path(self.tmp.name) / "elsewhere")
+        code, out = run("relabel", str(self.bank))
+        self.assertIn("沒找到 overrides，未保護", out)
+        self.assertIn("WOULD 114-04", out)
+        code, out = run("relabel", str(self.bank), "--protect", str(Path(self.tmp.name) / "elsewhere" / "_overrides.json"))
+        self.assertNotIn("WOULD 114-04", out)
+
+
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_BANK_PY_1AC62D1850
@@ -20807,6 +21246,8 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(ci.years_arg("103-105,115"), [103, 104, 105, 115])
         self.assertEqual(ci.difficulty(0.7), "易")
         self.assertEqual(ci.difficulty(0.39), "難")
+        self.assertEqual(ci.difficulty(0.45), "中")
+        self.assertEqual(ci.difficulty(0.44), "難")
 
     def test_group_regexes(self):
         for line, nums in (("請閱讀以下短文，並回答 24～25 題：", (24, 25)), ("閱讀下列選文，回答第 44 至 45 題：", (44, 45)),
@@ -22010,6 +22451,7 @@ class BankToolsTest(unittest.TestCase):
         b = res["measures"]["bands"]
         self.assertEqual((b["易"]["count"], b["中"]["count"], b["難"]["count"]), (2, 4, 2))
         self.assertIn("精熟", b["中"]["by_level"])
+        self.assertIn("0.45", res["measures"]["cuts"])   # 預設切點 0.7,0.45（2026-12-07 從 0.4 改）
         code, res = run_json(["bands", str(self.bank), "--cuts", "0.65,0.5,0.4", "--years", "114"])
         self.assertEqual(set(res["measures"]["bands"]), {"易", "中", "中偏難", "難"})
         self.assertEqual(res["measures"]["rated"], 4)
@@ -22469,6 +22911,96 @@ class EnglishMergeTest(unittest.TestCase):
         self.assertTrue(any(lb.startswith("官方會考:113-") for lb in labels))
         over, _ = fpm.match_text(OTHER, idx)
         self.assertEqual(over, [])
+
+
+class ClozeGroupOwnerTest(unittest.TestCase):
+    """小題引用自己題組選文的句子（文意選填空格句）時，選文的片段不能因此被當成「不獨有」丟掉（2026-12-07）。"""
+    PASSAGE = ("The old lighthouse keeper climbed the spiral stairs every evening to light the lamp. "
+               "He believed that a single steady beam could guide __1__ sailors safely home through the storm. "
+               "His daughter later wrote a book about the long nights they spent watching the dark sea together.")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.bank = Path(self.tmp.name) / "demo-cloze"
+        (self.bank / "data").mkdir(parents=True)
+        (self.bank / "BANK.json").write_text(json.dumps({"subject": "英語", "exam": "學測", "stage": "高中"}), "utf-8")
+        (self.bank / "data" / "groups_114.json").write_text(json.dumps(
+            [{"id": "114-G1", "nums": [1], "stimulus_text": self.PASSAGE}]), "utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def build(self, item_text):
+        q = {"id": "114-01", "year": 114, "num": 1, "type": "choice", "answer": "A", "codes": [], "book": "B1",
+             "difficulty": "中", "group": "114-G1", "img": "x.png"}
+        if item_text:
+            q["text"] = item_text
+        (self.bank / "data" / "questions_114.json").write_text(json.dumps([q]), "utf-8")
+        data, stats = fpm.build(self.bank)
+        return {it["id"]: set(it.get("wgrams", [])) for it in data["items"]}, stats
+
+    def test_item_quoting_own_passage_keeps_both(self):
+        before, st0 = self.build(None)
+        self.assertEqual(st0["skipped_no_text"], ["114-01"])
+        sentence = "He believed that a single steady beam could guide __1__ sailors safely home through the storm."
+        after, st1 = self.build(sentence)
+        self.assertEqual(st1["skipped_no_text"], [])
+        self.assertEqual(after["114-G1"], before["114-G1"])      # 選文片段一個都沒少
+        self.assertTrue(after["114-01"])                          # 小題也有自己的片段
+        self.assertLessEqual(after["114-01"], after["114-G1"])
+
+    def test_other_items_sharing_text_still_dropped(self):
+        # 不同題組（或沒有題組）的兩題共用的片段仍然不算獨有
+        stem = "Which of the following statements is true about the passage above"
+        q = lambda i, g, t: {"id": f"114-0{i}", "year": 114, "num": i, "type": "choice", "answer": "A", "codes": [],
+                             "book": "B1", "difficulty": "中", "text": t, **({"group": g} if g else {})}
+        (self.bank / "data" / "questions_114.json").write_text(json.dumps(
+            [q(1, "114-G1", stem), q(2, None, stem + " in paragraph two")]), "utf-8")
+        data, _ = fpm.build(self.bank)
+        self.assertNotIn("114-01", {it["id"] for it in data["items"]})
+
+
+class SubjectAliasTest(unittest.TestCase):
+    """科目別名（2026-12-07）：英文＝英語、數學A／B＝數學、國寫算國文，和 mock-exam-builder gates.py 一致。"""
+
+    def test_family(self):
+        self.assertEqual({fpm.subject_family(x) for x in ("英文", "學測英文", "英語", "會考英語")}, {"英語"})
+        self.assertEqual({fpm.subject_family(x) for x in ("數學A", "數學B", "學測數學A", "數學")}, {"數學"})
+        self.assertEqual({fpm.subject_family(x) for x in ("國寫", "國綜", "國文", "寫作")}, {"國文"})
+        self.assertEqual(fpm.subject_family("社會"), "社會")
+
+    def test_matches_mock_exam_builder_gates(self):
+        gates = SKILLS / "mock-exam-builder" / "scripts" / "gates.py"
+        if not gates.exists():
+            self.skipTest("沒有 mock-exam-builder")
+        import ast
+        import re as _re
+        src = gates.read_text(encoding="utf-8")
+        for name in ("SUBJECT_ALIAS", "SUBJECT_FAMILY"):
+            m = _re.search(rf"^{name} = (\{{.*?\}})\n", src, _re.S | _re.M)
+            self.assertIsNotNone(m, name)
+            self.assertEqual(ast.literal_eval(m.group(1)), getattr(fpm, name), name)
+
+    def test_english_bank_found_with_either_name(self):
+        with tempfile.TemporaryDirectory() as d:
+            en = Path(d) / "gsat-english"
+            (en / "data").mkdir(parents=True)
+            (en / "BANK.json").write_text(json.dumps({"subject": "英文", "exam": "學測", "stage": "高中"}), "utf-8")
+            (en / "data" / "questions_114.json").write_text(json.dumps([
+                {"id": "114-01", "year": 114, "num": 1, "type": "choice", "answer": "A", "codes": [], "book": "B1",
+                 "difficulty": "中", "text": EN_Q}]), "utf-8")
+            self.assertEqual(run(["build", str(en)])[0], 0)
+            fp = en / "指紋" / "fingerprints.json"
+            for subj in ("英語", "英文", "學測英文"):
+                idx = fpm.load_index([fp], subj)
+                over, _ = fpm.match_text(EN_Q, idx)
+                self.assertTrue(over, subj)
+            self.assertFalse(fpm.load_index([fp], "數學")["word"])
+            txt = Path(d) / "probe.txt"
+            txt.write_text(EN_Q, "utf-8")
+            code, out = run(["check", str(txt), "--against", str(fp), "--subject", "英語"])
+            self.assertEqual(code, 1, out)
+            self.assertIn("gsat-english:114-01", out)
 
 
 class PaperPyCompatTest(unittest.TestCase):
