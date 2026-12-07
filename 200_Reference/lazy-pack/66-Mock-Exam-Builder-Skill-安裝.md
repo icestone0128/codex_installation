@@ -162,7 +162,7 @@ name: mock-exam-builder
 description: "觸發：會考或學測模擬卷、段考卷（國小國中高中）、照卷型出卷、依等第或弱點出卷、分批接著出卷；含規準樣卷與 PDF。"
 metadata:
   short-description: "依會考、學測、段考卷型排藍圖、出整份卷（國小到高中各科），跑分階段品質關卡、樣卷盲改、排版成正式卷或段考卷 PDF 並換算參考等級"
-  version: "0.8.0"
+  version: "0.9.0"
   last-updated: "2026-12-07"
 ---
 
@@ -225,14 +225,14 @@ metadata:
 2. **開卷與藍圖**：使用者指定範圍（「八上自然 1-1～2-3」「社會七上」「只考 Ba-IV」「這幾張題型卡」）時，先用 `question-bank-builder` 的 `scope.py resolve` 做 `SCOPE.json`，`plan`／`workflow.py init` 加 `--scope <檔>`：建議代碼與題型卡只從範圍內取，藍圖 `meta.scope` 記範圍；`check`（或 `--scope`）對範圍外的代碼段考與學校卷型判 ERROR、會考與學測卷型判 WARN（規格與語意見 `../question-bank-builder/references/scope.md`）。一次寫完的小卷用 `python3 scripts/paper.py plan --form <卷型> … --out <卷資料夾>/blueprint.json`；整份卷或要分批寫，用 `python3 scripts/workflow.py init <卷資料夾> --form <卷型> [--subject 數學] [--stage 國小] [--books …] [--level …] [--target C-B] [--blocks 是非:10x2,選擇:10x3] [--bank <題庫>] [--baseline <baseline.json>]`，之後每一步看 `NEXT.md`。會考卷型的題位目標通過率＝官方同題號平均＋難度位移；學測、段考沒有題位通過率，依基準檔或學習階段預設比例排前易後難。全六冊的會考數學、國文、英語，`init`（和 `paper.py plan`）會照官方 113～115 年各單元題數替題位排好 `unit`；社會、自然的 `strand`（分科）也照官方比例短段穿插排好；可以互換題位，完成卷要在範圍內（`gates.py` 的單元涵蓋關卡會擋）。不給 `--seed` 時每份卷抽籤不同，種子記在 `meta.seed`。
 3. **寫題**：照 `references/workflow.md`〈寫一題的順序〉盲寫，格式照 `references/paper-schema.md`，各科要點讀 `references/subject-guides.md`。每題填 `originality`（範本 `assets/originality-record.json`），時事題填 `current_context`，需要圖的題目寫 `visual`（先寫資料、用資料解一次題）。分批：`workflow.py expand` 一批 2～4 題骨架 → 填好 → `save-batch`（存之前自動跑這一批的格式檢查、`paper.py check --partial` 與 `gates.py` 單題關卡，有 ERROR 整批不存）；不用 workflow 的小卷，每寫 3～5 題跑 `paper.py check <paper.json> --partial`。會考、學測每題都要寫 `estimated_p`，缺了全卷檢查是 ERROR。
 4. **非選與寫作**：寫規準與樣卷（會考非選 3／2／1 分、寫作 6／4／2 級分；學測與段考照自己的配分），交給 `homework-grader` 模式 D 盲改，結果寫進 `sample_check`。
-5. **全卷檢查**：`python3 scripts/paper.py check <paper.json> [--bank <題庫>] [--blueprint <藍圖>]` 要 `errors=0`，WARN 都看過。它同時跑 `gates.py` 的分學習階段關卡（規則見 `references/quality-gates.md` 與 `references/originality-and-sourcing.md`）；有 workflow 時改用 `workflow.py auto-review`（必改／建議改／可接受）；任何一個檢查程式跑到一半出錯或找不到，都算全卷必改，不當作通過。另外，**學測原題**關卡把學測卷和學測歷屆題的指紋比對，指紋要先用 `question-bank-builder` 的 `ceec_import.py build` 與 `fingerprint.py build --passages` 建好、放到 `<學測資料根>/指紋/`（或設 `GSAT_FINGERPRINTS`）；沒有指紋時一定出 WARN「沒有學測題庫指紋，無法比對和學測歷屆原題太像（這一關沒有比，不算通過）」，回報要照實寫沒比到，不能說通過。只有 `--bank` 的學測題庫指紋時，比對由 `paper.py check` 做，單獨跑 `gates.py check` 只出一條說明。手上有真卷語料或題庫時，再跑 `question-bank-builder` 的 `corpus.py calibrate <paper.json> --against <語料或題庫>`：總字數低於最薄真卷 85% 是 ERROR，卷子太薄要補真材料，不放大字或加空白。
+5. **全卷檢查**：`python3 scripts/paper.py check <paper.json> [--bank <題庫>] [--blueprint <藍圖>]` 要 `errors=0`，WARN 都看過。它同時跑 `gates.py` 的分學習階段關卡（規則見 `references/quality-gates.md` 與 `references/originality-and-sourcing.md`）；有 workflow 時改用 `workflow.py auto-review`（必改／建議改／可接受）；任何一個檢查程式跑到一半出錯或找不到，都算全卷必改，不當作通過。另外有兩關跨卷檢查：**跨卷素材提醒**——每次檢查時直接讀比對範圍內其他卷的 paper.json，和這份卷比題組文章、題幹（含選項與小題）、`scenario` 標籤、圖表資料、圖檔與材料出處，只比同科、同學習階段；預設比卷資料夾上一層（出卷工作資料夾）底下所有其他卷，往下掃到底（略過 `node_modules`、`.git`、`blind/`、隱藏資料夾，排除自己）；封存資料夾或其他班的卷用 `--against <資料夾>`（可重複）或 `meta.materials_against` 加入。重複時兩份卷都出 WARN「【跨卷素材，請人工確認】本卷 題組 G1 的文章和〈卷名〉（路徑）題組 G2 有 87% 的片段相同…」，**只提醒、不擋**，由人確認要不要換素材；寫了像樣的 `reuse_reason` 就不報。**學測原題**關卡把學測卷和學測歷屆題的指紋比對，指紋要先用 `question-bank-builder` 的 `ceec_import.py build` 與 `fingerprint.py build --passages` 建好、放到 `<學測資料根>/指紋/`（或設 `GSAT_FINGERPRINTS`）；沒有指紋時一定出 WARN「沒有學測題庫指紋，無法比對和學測歷屆原題太像（這一關沒有比，不算通過）」，回報要照實寫沒比到，不能說通過。只有 `--bank` 的學測題庫指紋時，比對由 `paper.py check` 做，單獨跑 `gates.py check` 只出一條說明。手上有真卷語料或題庫時，再跑 `question-bank-builder` 的 `corpus.py calibrate <paper.json> --against <語料或題庫>`：總字數低於最薄真卷 85% 是 ERROR，卷子太薄要補真材料，不放大字或加空白。
 6. **產生卷子**：`python-tools-python scripts/paper.py render <paper.json> --out <資料夾> --pdf [--layout official|school|plain]`：題本、答案卷、內部審查版（HTML、PDF、`layout-manifest.json`），有 `visual` 的題目自動畫圖，排完自動跑 `layout_check.py`，沒有 ERROR 的 PDF 加出處標記，結果寫進輸出資料夾的 `layout-check.json`（綁 `paper.json` 的雜湊）；`workflow.py advance` 只認這一版（雜湊不含 `meta.paper_uid`；`meta.paper_uid` 是 0.8.0 開發中的版本曾自動寫入的欄位，不是題目內容，排版雜湊不算它，留著或刪掉都可以）、有跑檢查、沒有 ERROR、有 PDF 的最新紀錄，加 `--no-check`、`--legacy` 或沒加 `--pdf` 排的不算排好。數學紙本另可用 `math-practice-kit` 的 `make_exam_docx.py --check` 出 Word。**每一頁都轉圖用眼睛看**（`layout_check.py inspect <PDF> --rasters <資料夾>`）。
 7. **盲測**：`workflow.py blind-packet` 產生不含答案的盲測包，交給另一個 Agent 作答，答案不同的題目檢查有沒有歧義，修好再跑第 5 步。會考、學測一定要盲測；段考可以 `advance --skip 盲測 --reason`。
 8. **交付**：說清楚檔案在哪、題數與難度、預估平均通過率、哪些題改編或用了原題（`private`）、盲測與樣卷盲改結果、卷末圖片出處、考完怎麼用 `paper.py score` 換算參考等級。要放網站或交給別人的 PDF，先跑 `layout_check.py provenance verify <PDF> --paper paper.json`。
 
 ## 工具
 
-所有程式都在 `scripts/`。`plan`、`check`、`score`、`workflow.py`、`gates.py`、`safe_render.py` 與 `figure.py` 的畫圖只用標準函式庫；排版成 PDF、QR Code、PDF 檢查、照片整理要 `python-tools-python`（Playwright、PyMuPDF、Pillow）或本機 Chrome。測試：在技能資料夾執行 `python-tools-python -m unittest discover -s scripts/tests`（系統 `python3` 沒有 PyMuPDF 時，PDF 測試會跳過）。課綱檢查讀 `../question-bank-builder/assets/curriculum/`，題庫指紋讀 `../question-bank-builder/scripts/fingerprint.py`；沒裝 `question-bank-builder` 時請先裝。
+所有程式都在 `scripts/`。`plan`、`check`、`score`、`workflow.py`、`gates.py`、`materials.py`、`safe_render.py` 與 `figure.py` 的畫圖只用標準函式庫；排版成 PDF、QR Code、PDF 檢查、照片整理要 `python-tools-python`（Playwright、PyMuPDF、Pillow）或本機 Chrome。測試：在技能資料夾執行 `python-tools-python -m unittest discover -s scripts/tests`（系統 `python3` 沒有 PyMuPDF 時，PDF 測試會跳過）。課綱檢查讀 `../question-bank-builder/assets/curriculum/`，題庫指紋讀 `../question-bank-builder/scripts/fingerprint.py`；沒裝 `question-bank-builder` 時請先裝。
 
 ### 卷子主程式（`paper.py`）
 
@@ -240,7 +240,7 @@ metadata:
 | :-- | :-- |
 | `forms` | 列出內附卷型與學習階段、考試別（`assets/forms.json`：會考各科 115 年題數、題組位置、各題位 113～115 平均通過率；學測七科題數、題型、配分、計分；段考通用區塊） |
 | `plan` | 會考卷型：題位目標通過率＋依題庫出題率建議代碼與題型卡；縮小版 `--choices N [--essays M]`；補強卷 `--focus-file DIAGNOSIS.json` 或 `--focus-codes`。學測、段考卷型交給 `workflow.py` 排題位（`--subject`、`--stage`、`--blocks`、`--total`、`--baseline`） |
-| `check [--partial] [--stage] [--fingerprints <檔>] [--skip-gates]` | 品質關卡：單題（洩答、極端字、數值排序、課綱範圍、撞題指紋〔官方會考＋題庫指紋〕、誘答說明；多選、五選一、選填、是非、配合用 workflow 的題型檢查）、全卷（答案分布、正解最長、否定問法、情境比例、各科規則、和藍圖比難度），再加 `gates.py` 的分學習階段關卡；`meta.bank`、`meta.blueprint` 照 paper.json 所在資料夾解析 |
+| `check [--partial] [--stage] [--fingerprints <檔>] [--against <資料夾>] [--skip-gates]` | 品質關卡：單題（洩答、極端字、數值排序、課綱範圍、撞題指紋〔官方會考＋題庫指紋〕、誘答說明；多選、五選一、選填、是非、配合用 workflow 的題型檢查）、全卷（答案分布、正解最長、否定問法、情境比例、各科規則、和藍圖比難度），再加 `gates.py` 的分學習階段關卡；`meta.bank`、`meta.blueprint` 照 paper.json 所在資料夾解析 |
 | `score` | 考完換算參考等級（只有會考）：加權分數或答對題數兩種門檻；題數不到官方一半就不換算 |
 | `render [--pdf] [--layout] [--engine] [--template local] [--no-check] [--measure] [--no-provenance] [--legacy]` | 用 `layout.py` 排版、`layout_check.py` 檢查、PDF 加出處標記；`--legacy` 用舊的簡易網頁 |
 
@@ -259,9 +259,20 @@ metadata:
 | `blind-packet [--compare 作答.csv]` | 不含答案的盲測包與作答紀錄表；比對結果寫 `blind/result.json` |
 | `readiness`／`clock`／`evidence` | 排版前就緒檢查；估計作答時間；檢查與審查的證據紀錄 |
 
+### 跨卷素材提醒（`materials.py`）
+
+`python3 scripts/materials.py check <paper.json> [--against <資料夾> …]`；`paper.py check`、`gates.py check` 也接受 `--against`，workflow 的 `save-batch` 與 `auto-review` 會自動跑（讀 `meta.materials_against`）。
+
+- **只提醒**：關卡等級固定 WARN，`stage-gates.json` 把 `materials.level` 設成 error 也只出 WARN，不會擋 `save-batch`、`auto-review` 或 `paper.py check`。不判斷哪一份先出、也不判斷是不是同一份，兩份卷都會提醒；整份複製的卷也一樣只提醒。
+- **比對範圍**：預設比卷資料夾上一層（出卷工作資料夾）底下所有其他卷，往下掃到底（略過 `node_modules`、`.git`、`blind/`、隱藏資料夾，排除自己）；封存資料夾或其他班的卷用 `--against <資料夾>`（可重複）或 `meta.materials_against` 加入。先篩同科同階段，超過 200 份時只比修改時間最新的 200 份，並提醒。情境標籤要同一個 `unit` 才算重複。
+- **只讀**：不建清單、不寫 uid、不改 paper.json、不寫任何狀態檔或快取。讀不到或結構不對的卷（壞檔、權限、欄位型別不對）略過那份並提醒，其他照比；卷放在子資料夾、一份都沒比到時，提示可以加 `--against <上上一層>`；找不到其他卷時不出訊息；比對程式出錯時提醒「跨卷比對沒有跑完」。
+- **`reuse_reason`**：題目或題組寫了至少 8 個不重複的字（或 4 個中文字）的理由，就不報；純數字、同一個字重複、「一二三四」「abcdefgh」這類連號不算，照樣提醒。
+
+比對規則與門檻見 `references/quality-gates.md`〈跨卷素材提醒〉。
+
 ### 分學習階段的品質關卡（`gates.py`）
 
-`paper.py check` 會自動跑；單獨用：`gates.py check <paper.json> [--form] [--stage] [--exam] [--bank] [--partial] [--json]`、`gates.py profile --form <卷型> [--stage]`（印出合併後的門檻）。關卡：答案鍵規律、難度平衡、閱讀負荷、時事與來源、原創紀錄、素材依據、英文詞彙、國文罕用字與文言比例、課綱範圍（冊別、國小年級）、數學難度設計、各科規則、圖像規格、寫作素材、出處、盲測紀錄、單元涵蓋、學測原題指紋。門檻在 `assets/stage-gates.json`（國小、國中、高中 × 會考、學測、段考），卷型可用 forms.json 的 `gates` 覆寫。`gates.py vocab list｜fetch <id> [--yes]｜import <id> <檔案>｜show <id>`：英文詞彙表與常用字表，`fetch` 不加 `--yes` 只列檔名、來源、大小，使用者同意才下載到 `$AGENT_DATA_HOME/exam-data/vocab/`。
+`paper.py check` 會自動跑；單獨用：`gates.py check <paper.json> [--form] [--stage] [--exam] [--bank] [--partial] [--json]`、`gates.py profile --form <卷型> [--stage]`（印出合併後的門檻）。關卡：答案鍵規律、難度平衡、閱讀負荷、時事與來源、原創紀錄、素材依據、英文詞彙、國文罕用字與文言比例、課綱範圍（冊別、國小年級）、數學難度設計、各科規則、圖像規格、寫作素材、出處、盲測紀錄、單元涵蓋、跨卷素材提醒、學測原題指紋。門檻在 `assets/stage-gates.json`（國小、國中、高中 × 會考、學測、段考），卷型可用 forms.json 的 `gates` 覆寫。`gates.py vocab list｜fetch <id> [--yes]｜import <id> <檔案>｜show <id>`：英文詞彙表與常用字表，`fetch` 不加 `--yes` 只列檔名、來源、大小，使用者同意才下載到 `$AGENT_DATA_HOME/exam-data/vocab/`。
 
 ### 版面、檢查與安全輸出（`layout.py`、`layout_check.py`、`safe_render.py`）
 
@@ -324,6 +335,7 @@ metadata:
 - **學測照會考的習慣出**：學測社會單題依科成段（會考穿插）、數學與自然是五個選項、多選有部分給分、混合題有非選；先讀 `subject-guides.md` 當科的學測段落。
 - **段考卷型當官方數字**：`school-*` 的時間、題數、配分與易中難比例、`clock` 的作答時間都是本技能的預設或粗估，不是官方規定；照學校考古題就用 `--form bank`。
 - **一次寫完整份卷**：錯誤累積到最後才看得到，對話也會塞爆。用 `expand`、`save-batch` 分批，每存 2～3 批換新對話只讀 `NEXT.md`；狀態檔只讓工具寫，不手改。
+- **跨卷素材的 WARN 沒看就交卷**：這一關只提醒、不擋，看起來全過也可能和別份卷用了同一篇文章。每條「【跨卷素材，請人工確認】」都要決定換素材，或寫 `reuse_reason` 說明為什麼重用；封存的舊卷不在同一個出卷工作資料夾時，記得用 `--against` 加進來。
 - **學測卷說「已比對歷屆題」，其實沒有指紋**：沒有學測指紋時「學測原題」關卡只有 WARN「沒有學測題庫指紋，無法比對和學測歷屆原題太像（這一關沒有比，不算通過）」，不是通過。回報照實寫沒比到，或先建指紋再比。
 - **詞彙表沒下載就以為檢查過**：沒有詞彙表時只會有「未載入詞彙表」的 WARN。`gates.py vocab fetch moe-en-2000 moe-hanzi-4808 ceec-en-6levels --yes` 一次下載並建表（2026-12-05 找到官方網址並實測：國教院英語文領綱 PDF 附錄五 → 1,991 個單字、教育部筆順學習網常用字 PDF → 4,808 字、大考中心詞彙表 → 6,554 筆）；字表放在本機 `$AGENT_DATA_HOME/exam-data/vocab/`，每台電腦各跑一次。次常用國字表（6,343 字）官方只有掃描圖，沒有文字檔，高中國文卷的次常用字檢查目前做不到。
 - **時事題只放新聞標題**：`current_context` 要寫 `relation` 與 `removal_test`，事件日要在出題日前一年內；數學卷不印網址與「資料來源：」。
@@ -355,6 +367,14 @@ metadata:
 | 變更 | 舊卷會遇到什麼 | 怎麼做 |
 | :-- | :-- | :-- |
 | 學測原題 | 學測卷多一條 WARN「沒有學測題庫指紋，無法比對和學測歷屆原題太像（這一關沒有比，不算通過）」；有指紋時，和歷屆題太像是 ERROR；指紋檔壞掉、`fingerprint.py` 載入失敗算必改 | 照第 5 步建好學測指紋再比，或回報寫明沒比到 |
+
+### 0.9.0
+
+0.9.0 新增「跨卷素材提醒」：每次檢查時讀同一個出卷工作資料夾（加上 `--against`／`meta.materials_against` 指定的資料夾）裡其他卷的 paper.json 比素材。**只提醒、不會擋舊卷**，也不建清單、不寫 uid、不改任何檔案。
+
+| 舊卷會遇到什麼 | 怎麼做 |
+| :-- | :-- |
+| 和同一層別份卷重複用到文章、圖表、情境或出處時，多出 WARN「【跨卷素材，請人工確認】…」；結束碼與能不能存檔都不變 | 人工確認：換素材，或在題目／題組寫 `reuse_reason` 說明；封存的卷不在同一層時用 `--against` 加進來一起比 |
 
 ## 隱私與著作權
 
@@ -3009,6 +3029,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/stage-gates.json" <<'AGENT_
     "form": {"level": "warn", "full_min": null},
     "blind": {"level": "error"},
     "units": {"level": "warn"},
+    "materials": {"level": "warn", "passage_overlap": 0.5, "stem_overlap": 0.6, "min_grams": 8, "passage_min_shared": 15, "stem_min_shared": 20, "passage_min_han": 40, "passage_min_words": 30, "stem_min_han": 50, "stem_min_words": 40, "max_papers": 200, "generic_sources": []},
     "gsat_fingerprint": {"level": "error"}
   },
   "stages": {
@@ -3838,6 +3859,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/originality-and-sourcin
 - 出處標示
 - 難度設計紀錄
 - 各關卡在做什麼
+- 跨卷素材提醒
 - 門檻與理由
 - 詞彙表與字表
 - 上游對照表
@@ -3971,7 +3993,16 @@ python3 scripts/gates.py profile --form school-國小          # 看合併後的
 | 卷型 | 沒有藍圖時，題組數與第一個題組的位置和官方卷型比 | — | — | — | 會考完整卷 |
 | 盲測 | `meta.blind_test.answers` 和答案卷不同、還有未解決問題 | ✓ | ✓ | ✓ | — |
 | 單元涵蓋 | 每題 `unit`、各單元題數在官方範圍 | — | — | — | 會考全六冊數學、國文、英語 |
+| 跨卷素材提醒 | 比對範圍內其他卷（同科、同學習階段）用過的文章、題幹、情境、圖表、圖檔、出處（`materials.py`） | 提醒 | 提醒 | 提醒 | — |
 | 學測原題 | 學測歷屆題指紋；沒有指紋只提醒、不算通過 | — | — | — | 學測 |
+
+## 跨卷素材提醒
+
+原創紀錄只管一份卷內的換皮與機制重複；同一批卷之間重複用同一篇文章、同一張圖，靠 `materials.py` 的跨卷素材提醒（0.9.0）：
+
+- **只提醒**：一律 WARN，兩份卷都會看到，由人決定換素材或寫 `reuse_reason`。不擋卷，所以不需要判斷哪一份先出、也不需要記錄任何身分或狀態。
+- **比對範圍**：預設是卷資料夾上一層底下所有其他卷（往下掃到底，略過 `node_modules`、`.git`、`blind/`、隱藏資料夾）；`--against <資料夾>` 或 `meta.materials_against` 再加入封存或其他班的卷。
+- **`--against` 用法**：`python3 scripts/materials.py check 卷/paper.json --against ../封存/2025 --against ../../乙班`；長期要一起比的資料夾寫在 `meta.materials_against`，workflow 會自動帶入。
 
 ## 門檻與理由
 
@@ -3986,6 +4017,7 @@ python3 scripts/gates.py profile --form school-國小          # 看合併後的
 - **學測完整卷下限**（上游量測最弱一年再乘 0.85）：國綜 9,117 字、8 個題組、題組材料中位數 300 字；社會 10,802 字、材料中位數 170 字、不到 110 字的材料最多三成；自然 10,687 字；英文 2,553 字、6 個題組；國寫 942 字。
 - **時事**：事件日與發布日在出題日前 365 天內、趨勢 730 天（上游）；「近年」引用五年前資料提醒（自訂）；一則時事一組題（上游）。學測完整卷的時事題目標：自然 8、英文 6、國綜 4、社會 10 題（上游自訂的編輯目標，比官方多，所以只提醒）。題本網址：數學擋（上游的數學政策）、其他科提醒。
 - **原創**：候選數會考、學測 3 個（上游），段考 2 個（自訂：段考題量多、時間短），國小不要求紀錄（國小段考多半是基本練習）。遮數字比對連續 20 字（和 `paper.py` 的原文比對同長度）。「pass：理由」至少 8 個字（上游的作法）。三題以上的理由或詳解一字不差就提醒（上游）。同一機制超過 3 題提醒（自訂）。
+- **跨卷素材**（自訂）：文章相同片段占較短那篇 50% 且至少 15 段；兩份題幹較長、較短那份各當一次分母取大的要到 60%，相同片段至少是較短那份的一半（8～20 段）；算片段前只拿掉完整的說明句型。只提醒不擋，寧可多報一些交給人看。`reuse_reason` 至少 8 個不重複的字或 4 個中文字，連號與純數字不算。
 - **素材依據**：國文 120 字以上的題幹算有材料（上游對國綜的判斷）；英語約 80 個字、其他科 160 字（自訂）。
 - **英文詞彙**：學測單題表外字 ≤5%、閱讀材料 ≤10%、單題第六級字 ≤7%（上游量測：單題 1.9%～3.1%、閱讀 4.5%～7.3%、第六級 2.2%～5.4%），至少 40 個字才算比例（上游）。國中、國小沒有實測，沿用學測數字（國小收緊為 3%、8%）且只提醒。專有名詞、縮寫、兩個字母以下、`glossary` 與 `meta.allowed_words` 裡的字不算。
 - **國文用字**：罕用字＝不在常用字表（高中加次常用字表）。國中、高中超過 1% 提醒；國小任何一個都提醒（自訂：國小識字量有限，罕用字要換或加注音）。文言材料比例國小 ≤15%、國中 15%～50%、高中 25%～60%（自訂寬範圍，參考 108 課綱國語文領綱對文言選文比例的規定，確切數字待以官方文件核對）；段考範圍常集中在某幾課，所以至少 5 段材料才判斷。判斷文言用虛詞密度（之乎者也矣焉哉…對比的了是們這那…），判錯時在材料寫 `text_style`。
@@ -4022,6 +4054,7 @@ python3 scripts/gates.py vocab show ceec-en-6levels --words 20
 | `answer_key_patterns.py` | 答案鍵機械規律 | 字母比例與連續同字母已在 paper.py；週期、相鄰不重複、題組同序、選項庫照字母序、小卷與五選一分布本模組新增（答案鍵） |
 | `audit_corpus_overlap.py` | 對整批 PDF 與舊卷做字串初篩 | 簡化：官方指紋與題庫原文已在 paper.py；本模組新增遮數字比對。整批 PDF 語料掃描不做（要讀 PDF 語料，屬題庫匯入模組） |
 | `audit_generated_suite.py` | 遮數字後題幹相同 | 本模組新增（卷內）；跨多份卷不另做：把舊卷題目放進題庫 `data/questions_*.json` 就會一起比 |
+| `validate_cap_quality.py` 的範例情境清單、學測 `overused-generated-materials.json` | 不准再用範例與已出卷用過的情境、材料 | 改寫成跨卷素材提醒（`materials.py`，0.9.0）：不內附上游自己的範例清單，直接比使用者自己出過的卷；只提醒、不擋 |
 | `audit_item_originality.py` | 和學測歷屆 PDF 的片段相似度 | 簡化：指紋（paper.py）＋遮數字（本模組）；結構比對靠人審，寫進 `skin_swap` |
 | `audit_source_novelty.py` | 時事來源是否被歷屆卷用過 | 不做：要讀 PDF 語料；改在原創紀錄寫 `nearest` 讓人比對 |
 | `check_paper_plan.py` | 寫題前檢查藍圖 | 藍圖由 `paper.py plan` 產生，已一致；答案鍵規律改在成卷時由本模組檢查；學測藍圖屬卷型模組 |
@@ -4218,6 +4251,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/quality-gates.md" <<'AG
 - 題組與非選
 - 全卷
 - 各科額外規則
+- 跨卷素材提醒
 - 學測原題指紋
 - 沒有程式檢查、要人審的
 
@@ -4263,6 +4297,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/quality-gates.md" <<'AG
 | 和藍圖比 | 選擇題易中難題數要和藍圖一樣；藍圖排了題組的題位要有題組；`estimated_p` 至少 5 題時平均和藍圖目標差 ≤ 0.08，至少 9 題時前中後三段各差 ≤ 0.10 |
 | 預估通過率必填 | `meta.exam` 是會考或學測時，每題選擇題都要有 `estimated_p`（缺了上一列的平均與三段比較會整個略過，所以直接擋） |
 | 學測原題（`gates.py`） | 學測卷和學測歷屆題指紋比對，超過門檻 ERROR、接近門檻 WARN；沒有指紋一律 WARN，不算通過；見下方〈學測原題指紋〉 |
+| 跨卷素材提醒（`gates.py`＋`materials.py`） | 和比對範圍內其他卷的 paper.json 比素材，只提醒（WARN）、不擋；見下方〈跨卷素材提醒〉 |
 | 單元涵蓋（`gates.py`） | 全六冊的會考數學、國文、英語完整卷：每題要有 `unit`，各單元題數在官方 113～115 年的範圍（`forms.json` 的 `unit_ranges`，例如數學「統計」1～2 題、「圓」1～3 題）；限定冊別或範圍、段考與小考不比 |
 
 完整卷才硬性要求的題數下限（小考、縮小版只提醒）：數學評鑑題 ≥ 2、自然評鑑題 ≥ 1、自然科學探究 ≥ 4。
@@ -4273,6 +4308,40 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/quality-gates.md" <<'AG
 - **社會**：單題要標 `strand`；20 題以上時三科各 25%～42%、同科連續 ≤ 7 題、換科 ≥ 10 次；轉譯型題幹（`hidden_concept`）建議約六成；四個選項都是圖的題目建議 ≥ 2。
 - **自然**：每題標 `strand`；生物 20%～32%、理化 46%～60%、地球科學 16%～28%；四個選項都是圖的題目建議 ≥ 3。
 - **英語**：只做閱讀；正解最長與長短差的上限放寬（題組選項天生長短不一）；第 1 題通常看圖作答。
+
+## 跨卷素材提醒
+
+同一批或先後出好幾份卷時，學生寫第二份卷遇到讀過的文章或看過的圖，題目再新也等於洩題。`scripts/materials.py` 在每次檢查時直接讀比對範圍內其他卷的 paper.json 來比（0.9.0 起）。
+
+**只提醒、不擋**：結果一律是 WARN（`stage-gates.json` 的 `materials.level` 設成 error 也一樣；設 off 才會整關跳過），不判斷哪一份先出、也不判斷是不是同一份卷，所以兩份卷檢查時都會提醒，整份複製的卷也只提醒。不會讓 `save-batch`、`auto-review` 或 `paper.py check` 擋下。訊息格式：
+
+```
+WARN  【跨卷素材，請人工確認】本卷 題組 G1 的文章和〈八上國文B〉（八上國文B）題組 G2 有 87% 的片段相同（「清晨的漁港總是最熱鬧，阿…」）
+```
+
+**比對範圍**：
+- 預設：卷資料夾的上一層（出卷工作資料夾）底下所有其他卷資料夾，往下掃到底；略過 `node_modules`、`.git`、`blind/` 和隱藏資料夾，也排除自己。
+- 額外：`--against <資料夾>`（`materials.py check`、`paper.py check`、`gates.py check` 都接受，可重複）或 paper.json 的 `meta.materials_against`（字串或清單，相對於卷資料夾；workflow 只看這個），用來加入封存資料夾或其他班的卷。例：`python3 scripts/paper.py check 卷/paper.json --against ../封存/2025`。
+- 只比同科（英文＝英語、數學A／B＝數學、國語、國寫算國文）、同學習階段的卷。
+- 上限：先篩出同科、同學習階段的卷，超過 200 份時只比修改時間最新的 200 份（`materials.max_papers`），並出一條提醒。
+- 卷放在子資料夾（例如 `projects/八上/卷C`）、這次一份都沒比到、但上上一層還有同科同階段的卷時，出一條提示：可以加 `--against <上上一層>`（每次檢查最多一條）。
+
+**只讀**：不建清單、不寫 uid、不改 paper.json、不寫任何狀態檔或快取。讀不到某份卷的 paper.json（壞檔、權限問題），或它的結構不對（meta 是字串、sections 裡放字串、options 是數字…），就略過那份並提醒，其他卷照樣比；`--against` 指到不存在、不是資料夾或沒有讀取權限的地方，或裡面有讀不到的子資料夾，也會提醒；`meta.materials_against` 不是路徑或路徑清單時提醒並略過；`materials.py check` 的結束碼一律 0，讀不到自己的 paper.json 時印 WARN；找不到任何其他卷時不出訊息（量測值 `compared=0`）；比對程式自己出錯時提醒「跨卷比對沒有跑完」，不擋卷。
+
+**什麼算素材、怎麼算重複**：
+
+| 種類 | 從哪裡取 | 怎麼算重複 |
+| :-- | :-- | :-- |
+| 文章 | 題組的 `stimulus_text`（40 個漢字或 30 個英文字以上），每個題組只報一次 | 4 字漢字片段或 5 字英文片段的雜湊，相同片段占較短那篇的 50% 以上，而且至少 15 段相同 |
+| 題幹 | 每一題（含題組裡的題目）自己的題幹＋選項＋小題文字（50 個漢字或 40 個英文字以上） | 和文章比照上一列；兩邊都是題幹時，較長、較短那份各當一次分母取大的要到 60%，相同片段至少是較短那份的一半（8～20 段） |
+| 情境 | 題目或題組的 `scenario`（例如「夜市攤位定價」） | 去掉空白標點後完全相同，而且兩題的 `unit` 相同（有一邊沒寫 `unit` 時照樣比） |
+| 圖表 | `visual`、`visual_options` | 拿掉圖說、標題、版面寬度與位置後雜湊相同；只有軸、範圍、格線的空白坐標格或數線不算，長方形的 `width`／`height` 照算 |
+| 圖片 | `figure.path`、題組 `stimulus_img`（`visual` 畫出來的不算） | 檔案 SHA-256 相同 |
+| 出處 | `material.ref`／`url`（改寫、節錄、授權、公有領域、公開數據）、`figure.source_url` | 相同。書名號〈〉《》裡的篇名一律算；其他名稱至少 2 個字；泛稱來源（維基百科、教育部、課本、網路、新聞…）和只有網域的網址不算 |
+
+算漢字片段時先忽略空白與標點（「三字一逗號」也比得到），再拿掉完整的說明句型（例如「請根據表中資料回答下列問題」「隨機抽取部分學生進行調查」），被拿掉的地方會斷開片段；不拿掉「學生」「某校」這類常見詞，整題照抄仍會提醒。
+
+**`reuse_reason`**：在那一題或那個題組寫重用理由（至少 8 個不重複的字或 4 個不重複的中文字；純數字、同一個字重複、「一二三四」「abcdefgh」「甲乙丙丁」這類連號不算），就不報；理由不像樣時照樣提醒並說明。門檻在 `assets/stage-gates.json` 的 `materials`。
 
 ## 學測原題指紋
 
@@ -4471,6 +4540,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/workflow-automation.md"
 - 盲測
 - 排版前就緒檢查
 - 作答時間估計
+- 跨卷素材提醒
 - NEXT.md 與換對話接續
 - 三個 Agent 的做法
 
@@ -4621,6 +4691,10 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 - 還沒寫的題目用預設字數估，只提醒不擋。
 
 和卷型時間比：低於七成提醒「偏輕」，超過 95% 提醒「接近」，超過 100% 提醒「很可能寫不完」，全部寫完而且超過 1.25 倍才是錯誤。這些係數是本技能用官方卷型校過一輪的粗估（會考、學測各科的預設估計落在作答時間的七成到一成多之間），不是實測；學生實際作答的時間比任何估計都準，有就記在 `evidence`。
+
+## 跨卷素材提醒
+
+`save-batch` 的批次檢查與 `auto-review` 會跑 `gates.py` 的「跨卷素材提醒」：讀同一個出卷工作資料夾（卷資料夾的上一層）底下其他卷的 paper.json，加上 `meta.materials_against` 指定的資料夾（封存、其他班），重複用到的素材出 WARN「【跨卷素材，請人工確認】…」，歸在「建議改」，**不會擋存檔、也不會讓 advance 停在自檢**。不寫任何檔案（沒有清單、沒有 uid、不改 paper.json）。處理方式：換素材，或在題目／題組寫 `reuse_reason`；規則見 `quality-gates.md`〈跨卷素材提醒〉。
 
 ## NEXT.md 與換對話接續
 
@@ -7674,7 +7748,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/gates.py" <<'AGENT_LAZYPAC
 paper.py check 已經做的檢查（答案分布、正解最長、洩答、撞題指紋、極端字、真實數據附來源…）這裡不重做；
 這裡補的是依學習階段（國小／國中／高中）與考試（會考／學測／段考）啟用的關卡。關卡清單、門檻理由與
 上游對照表見 references/originality-and-sourcing.md，預設門檻在 assets/stage-gates.json。
-學測原題指紋（question-bank-builder fingerprint.py 格式；沒有資料只提醒、不算通過）也在這裡。
+跨卷素材提醒（materials.py：和比對範圍內其他卷的 paper.json 比素材，只提醒、不擋）與學測原題指紋
+（question-bank-builder fingerprint.py 格式；沒有資料只提醒、不算通過）也在這裡。
 
 指令：
   check <paper.json> [--form 卷型] [--stage 國小|國中|高中] [--exam 會考|學測|段考] [--bank 題庫]
@@ -7718,7 +7793,7 @@ LABELS = {
     "originality": "原創", "grounding": "素材依據", "vocab": "英文詞彙", "hanzi": "國文用字",
     "curriculum": "課綱範圍", "math": "數學設計", "social": "社會", "science": "自然", "chinese": "國文",
     "english": "英語", "visual": "圖像", "writing": "寫作素材", "attribution": "出處", "form": "卷型",
-    "blind": "盲測", "units": "單元涵蓋", "gsat_fingerprint": "學測原題",
+    "blind": "盲測", "units": "單元涵蓋", "materials": "跨卷素材，請人工確認", "gsat_fingerprint": "學測原題",
 }
 SUBJECT_ALIAS = {"英文": "英語", "數學A": "數學", "數學B": "數學", "國寫": "寫作", "國綜": "國文",
                  "國文綜合": "國文", "國語": "國文", "國語文": "國文", "寫作測驗": "寫作",
@@ -7926,6 +8001,7 @@ class Ctx:
         self.bank = Path(bank) if bank else None
         self.base = Path(base) if base else None
         self.partial = partial
+        self.against: list = []
         self.errors: list[str] = []
         self.warnings: list[str] = []
         self.measures: dict = {"stage": self.stage, "exam": self.exam, "subject": self.subject,
@@ -9209,7 +9285,25 @@ def gate_blind(c: Ctx) -> None:
     c.measures["blind"] = {"compared": len(answers), "mismatch": len(diff)}
 
 
-# ───────────── 20. 學測原題指紋 ─────────────
+# ───────────── 20. 跨卷素材提醒、21. 學測原題指紋 ─────────────
+
+def gate_materials(c: Ctx) -> None:
+    """和比對範圍內其他卷的 paper.json 比素材（materials.py）。只提醒：等級固定 WARN，設定檔設成 error 也一樣；
+    讀不到的卷略過並提醒；比對程式出錯時提醒「跨卷比對沒有跑完」，不擋卷。只讀不寫。"""
+    if c.base is None:
+        c.measures["skipped"]["materials"] = "不知道卷資料夾，沒有比對範圍"
+        return
+    try:
+        import materials  # 同資料夾
+        res = materials.check(c.paper, c.base, c.against, cfg={k: v for k, v in c.cfg("materials").items() if k != "level"})
+    except Exception as e:  # noqa: BLE001 - 只提醒的關卡，出錯也不擋
+        c.at("warn", "materials", f"跨卷比對沒有跑完（{type(e).__name__}: {e}）；這一關沒有比，不算確認過")
+        c.measures["materials"] = {"compared": 0, "failed": True}
+        return
+    for m in res["warnings"]:
+        c.at("warn", "materials", m)
+    c.measures["materials"] = {k: res.get(k) for k in ("compared", "total", "materials", "reused")}
+
 
 SUBJECT_FAMILY = {"寫作": "國文"}
 
@@ -9405,13 +9499,13 @@ GATES = [
     ("math", gate_math, False), ("social", gate_social, False), ("science", gate_science, False),
     ("chinese", gate_chinese, False), ("english", gate_english, True), ("visual", gate_visual, False),
     ("writing", gate_writing, False), ("attribution", gate_attribution, False), ("form", gate_form, True),
-    ("units", gate_units, False), ("blind", gate_blind, False),
+    ("units", gate_units, False), ("blind", gate_blind, False), ("materials", gate_materials, False),
     ("gsat_fingerprint", gate_gsat_fingerprint, False),
 ]
 
 
 def run_gates(paper: dict, profile: dict | None = None, *, bank: Path | None = None, base: Path | None = None,
-              partial: bool = False) -> dict:
+              partial: bool = False, against=()) -> dict:
     """依學習階段與卷型跑品質關卡。profile 可以只給 form／stage／exam，缺的從 forms.json 與 stage-gates.json 補。"""
     profile = dict(profile or {})
     if "gates" not in profile or not profile.get("stage") or not profile.get("exam"):
@@ -9425,6 +9519,7 @@ def run_gates(paper: dict, profile: dict | None = None, *, bank: Path | None = N
                 built[k] = v
         profile = built
     c = Ctx(paper, profile, bank, base, partial)
+    c.against = list(against or [])  # 跨卷素材另外加入比對範圍的資料夾
     if c.subj == "英語":
         c.measures["skipped"]["hanzi"] = "英語卷"
     else:
@@ -9693,7 +9788,8 @@ def cmd_check(a) -> int:
     paper = load_json(path)
     profile = build_profile(paper, form=a.form, stage=a.stage, exam=a.exam)
     bank = Path(a.bank) if a.bank else (Path(paper["meta"]["bank"]) if (paper.get("meta") or {}).get("bank") else None)
-    res = run_gates(paper, profile, bank=bank if bank and bank.exists() else None, base=path.parent, partial=a.partial)
+    res = run_gates(paper, profile, bank=bank if bank and bank.exists() else None, base=path.parent, partial=a.partial,
+                    against=a.against)
     if bank and not bank.exists():
         res["warnings"].append(f"【原創】找不到題庫 {bank}，沒有做只換數字的比對")
     if a.json:
@@ -9718,6 +9814,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--exam", choices=EXAMS)
     p.add_argument("--bank")
     p.add_argument("--partial", action="store_true", help="只跑單題的關卡（每寫完一批就跑）")
+    p.add_argument("--against", action="append", default=[], help="跨卷素材另外加入比對範圍的資料夾（封存、其他班），可重複")
     p.add_argument("--json", action="store_true", help="另外印出量測值")
     p.set_defaults(func=cmd_check)
     p = sub.add_parser("profile")
@@ -13482,6 +13579,533 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_LAYOUT_CHECK_PY_727EB3D7E6
 
+# mock-exam-builder/scripts/materials.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/materials.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/materials.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_MATERIALS_PY_F716327F74'
+#!/usr/bin/env python3
+# 想法參考 alenhu2005/taiwan-cap-exam（MIT，© 2026 niansia、alenhu2005）「不准再用範例與已審卷用過的情境」與學測 overused-generated-materials 清單；程式與文字為重寫
+"""跨卷素材提醒（mock-exam-builder 0.9.0）。只用標準函式庫；只讀不寫。
+
+同一批或先後出好幾份卷時，學生寫第二份卷遇到讀過的文章或看過的圖，題目再新也等於洩題。這支程式在每次檢查時，
+直接讀「比對範圍」內其他卷的 paper.json，抽出素材來比：題組文章、題幹（含選項與小題）、`scenario` 情境標籤、
+`visual` 圖表資料、題目圖檔、材料出處。
+
+只提醒、不擋：不判斷哪一份先出、也不判斷是不是同一份卷，重複的兩份卷檢查時都會出 WARN，交給人確認。
+不建清單、不寫 uid、不改 paper.json、不寫任何狀態檔或快取。
+
+比對範圍：
+  預設  卷資料夾的上一層（出卷工作資料夾）底下所有其他卷資料夾，往下掃到底；略過 node_modules、.git、blind/、
+        隱藏資料夾，也排除自己。
+  額外  --against <資料夾>（可以給多個）或 paper.json 的 meta.materials_against（字串或清單，相對於卷資料夾），
+        用來加入封存資料夾或其他班的卷。
+  上限  最多比修改時間最新的 200 份（MAX_PAPERS），超過時出一條 WARN 說明。
+
+指令：
+  check <paper.json> [--against 夾 …] [--json]   印出提醒；結束碼一律 0（只提醒）
+"""
+from __future__ import annotations
+
+# 只用標準函式庫
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+DEFAULTS = {"passage_overlap": 0.5, "stem_overlap": 0.6, "min_grams": 8, "passage_min_shared": 15,
+            "stem_min_shared": 20, "passage_min_han": 40, "passage_min_words": 30, "stem_min_han": 50, "stem_min_words": 40,
+            "max_papers": 200, "generic_sources": []}
+MAX_PAPERS = 200
+SKIP_DIRS = {"node_modules", ".git", "__pycache__", ".venv", "venv", ".tox", ".mypy_cache", ".pytest_cache", "blind"}
+
+TAG = re.compile(r"<[^>]+>")
+WS = re.compile(r"\s+")
+WORD = re.compile(r"[a-z][a-z']*")
+HAN = re.compile(r"[一-鿿]")
+LABEL_PUNCT = re.compile(r"[\s　，。、；：「」『』（）()《》〈〉？！?!,.:;\"'‘’“”\-—…．·/]")
+STYLE_KEYS = {"caption", "alt", "width_pt", "position", "style", "font_size", "generated", "credit", "license",
+              "source_url", "site", "retrieved_at", "title"}
+# 只有軸、範圍、格線的圖（空白坐標格、空白數線）沒有資訊量，不算一份素材；width／height 是圖形資料（例如長方形的邊長），不在這裡
+AXIS_KEYS = {"type", "kind", "xrange", "yrange", "range", "min", "max", "step", "grid", "axes", "xlabel", "ylabel",
+             "unit", "units", "ticks", "xticks", "yticks", "origin", "scale"}
+TEXT_MODES = {"改寫", "節錄", "授權", "公有領域"}
+DATA_MODES = {"公開數據", "公開數據推算"}
+# 很多卷都會引用的泛稱來源，不當成「同一份素材」
+GENERIC_SOURCES = {"維基百科", "wikipedia", "wikimediacommons", "commons", "教育部", "課本", "教科書", "網路", "網路資料",
+                   "google", "自編", "自撰", "政府資料開放平臺", "政府資料開放平台", "國家教育研究院", "新聞", "報紙"}
+# 題幹常見的完整說明句型：先拿掉再算片段，避免兩份卷共用同一套說明句型被當成同一份素材。
+# 只收完整句型，不收「學生」「某校」這類常見詞，否則整題照抄會漏抓。長的放前面。
+_PHRASES = ["請根據表中資料回答下列問題", "請根據上表回答下列問題", "請根據下表回答下列問題", "請根據圖表回答下列問題",
+            "請根據上文回答下列問題", "請根據下文回答下列問題", "請閱讀下文後回答下列問題", "閱讀下文後回答下列問題",
+            "隨機抽取部分學生進行調查", "並將調查結果整理成下表", "將調查結果整理成下表", "調查結果整理如下表",
+            "並將結果繪製成長條圖", "並將結果繪製成折線圖", "下列敘述何者正確", "下列敘述何者錯誤", "下列何者最適當",
+            "下列何者正確", "下列何者錯誤", "回答下列問題", "依題意作答", "根據上述資料"]
+COMMON_PHRASES = re.compile("|".join(sorted(_PHRASES, key=len, reverse=True)))
+SUBJECT_ALIAS = {"英文": "英語", "數學A": "數學", "數學B": "數學", "國寫": "國文", "寫作": "國文", "國綜": "國文",
+                 "國文綜合": "國文", "國語": "國文", "國語文": "國文", "寫作測驗": "國文", "國語文綜合能力測驗": "國文"}
+
+
+
+def text_of(v) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, dict):
+        return " ".join(text_of(x) for x in v.values())
+    if isinstance(v, (list, tuple)):
+        return " ".join(text_of(x) for x in v)
+    return TAG.sub("", str(v))
+
+
+def h32(piece: str) -> int:
+    return int(hashlib.sha1(piece.encode("utf-8")).hexdigest()[:8], 16)
+
+
+def grams(text: str) -> tuple[list[int], list[int]]:
+    """（4 個漢字一段的雜湊, 5 個英文字一段的雜湊），排序、去重。
+    漢字片段先拿掉常見句型，再忽略空白與標點（「三字一逗號」也比得到）；拿掉句型的地方會斷開片段。"""
+    t = COMMON_PHRASES.sub("|", text or "")
+    stream = "".join(ch if ("一" <= ch <= "鿿" or ch == "|") else "" for ch in t)
+    han = {h32(seg[i:i + 4]) for seg in stream.split("|") for i in range(len(seg) - 3)}
+    words = WORD.findall((text or "").lower().replace("’", "'"))
+    eng = {h32(" ".join(words[i:i + 5])) for i in range(len(words) - 4)}
+    return sorted(han), sorted(eng)
+
+
+def label_key(s) -> str:
+    return LABEL_PUNCT.sub("", str(s or "")).lower()
+
+
+def subject_family(s) -> str:
+    s = re.sub(r"^(會考|學測|分科|統測|段考)", "", str(s or "").strip())
+    return SUBJECT_ALIAS.get(s, s)
+
+
+def meta_of(paper) -> dict:
+    """paper.json 的 meta；結構不對（不是 dict）時當成空的。"""
+    m = paper.get("meta") if isinstance(paper, dict) else None
+    return m if isinstance(m, dict) else {}
+
+
+def as_list(v) -> list:
+    """欄位應該是清單；結構不對（字串、數字）時當成空清單。"""
+    return list(v) if isinstance(v, (list, tuple)) else []
+
+
+def stage_of(meta: dict) -> str:
+    meta = meta if isinstance(meta, dict) else {}
+    if meta.get("stage"):
+        return str(meta["stage"])
+    form = str(meta.get("form") or "")
+    if form.startswith("gsat-"):
+        return "高中"
+    for s in ("國小", "國中", "高中"):
+        if s in form:
+            return s
+    return "國中"
+
+
+def visual_hash(v) -> str | None:
+    """圖表規格去掉樣式欄位後的雜湊：資料一樣、只換圖說或寬度，仍算同一張圖。只有軸與範圍的空白圖不算。"""
+    if not isinstance(v, dict) or not v:
+        return None
+
+    def strip(x):
+        if isinstance(x, dict):
+            return {k: strip(val) for k, val in x.items() if k not in STYLE_KEYS}
+        if isinstance(x, list):
+            return [strip(val) for val in x]
+        return x
+    body = strip(v)
+    if not {k: val for k, val in body.items() if k not in AXIS_KEYS and val not in (None, "", [], {})}:
+        return None
+    raw = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def file_hash(base: Path | None, rel) -> str | None:
+    if not base or not rel or not isinstance(rel, str) or os.path.isabs(rel) or "://" in rel:
+        return None
+    root = Path(base).resolve()
+    full = (root / rel).resolve()
+    try:
+        full.relative_to(root)
+    except ValueError:
+        return None
+    if not full.is_file():
+        return None
+    return hashlib.sha256(full.read_bytes()).hexdigest()[:16]
+
+
+def preview(text: str) -> str:
+    return WS.sub("", text_of(text))[:12]
+
+
+def source_key(ref, url, generic: set[str]) -> str | None:
+    """出處的比對鍵：書名號〈〉《》包起來的篇名一律算；其他名稱至少 2 個字，泛稱來源（維基百科、教育部…）
+    和只有網域的網址不算。"""
+    titled = re.findall(r"[《〈]([^》〉]+)[》〉]", str(ref or ""))
+    if titled:
+        return "《" + "》《".join(label_key(t) for t in titled) + "》"
+    k = label_key(ref)
+    if k and k not in generic and len(k) >= 2:
+        return f"《{k}》"
+    u = str(url or "").strip()
+    m = re.match(r"https?://([^/]+)(/.*)?$", u)
+    if m and (m.group(2) or "").strip("/"):
+        host = m.group(1).lower().removeprefix("www.")
+        if not any(g in host for g in ("wikipedia.org", "wikimedia.org")) or len(m.group(2)) > 6:
+            return u.rstrip("/")
+    return None
+
+
+# ───────────── 從 paper.json 取出素材 ─────────────
+
+def item_text(q: dict) -> str:
+    opts = q.get("options")
+    opts = list(opts.values()) if isinstance(opts, dict) else as_list(opts)
+    parts = [p.get("text", "") for p in as_list(q.get("parts")) if isinstance(p, dict)]
+    return "\n".join(text_of(x) for x in [q.get("stem") or q.get("prompt") or ""] + opts + parts if x)
+
+
+def extract(paper: dict, base: Path | None = None, cfg: dict | None = None) -> list[dict]:
+    """回傳這份卷的素材清單。每筆 {kind, where, …}；kind：文章、長題幹、情境、圖表、圖片、出處。"""
+    cfg = {**DEFAULTS, **(cfg or {})}
+    generic = GENERIC_SOURCES | {label_key(x) for x in cfg.get("generic_sources") or []}
+    out: list[dict] = []
+
+    def extra_of(obj: dict) -> dict:
+        return {"reuse_reason": str(obj["reuse_reason"]).strip()} if str(obj.get("reuse_reason") or "").strip() else {}
+
+    def add_common(obj: dict, where: str) -> None:
+        extra = extra_of(obj)
+        if label_key(obj.get("scenario")):
+            out.append({"kind": "情境", "where": where, "key": label_key(obj["scenario"]),
+                        "label": str(obj["scenario"]).strip()[:30], "unit": str(obj.get("unit") or "").strip(), **extra})
+        for vis in [obj.get("visual")] + as_list(obj.get("visual_options")):
+            h = visual_hash(vis)
+            if h:
+                out.append({"kind": "圖表", "where": where, "hash": h, **extra})
+        fig = obj.get("figure") if isinstance(obj.get("figure"), dict) else {}
+        for rel in (fig.get("path"), obj.get("stimulus_img") if isinstance(obj.get("stimulus_img"), str) else None):
+            if fig.get("generated") and rel == fig.get("path"):
+                continue  # 由 visual 畫出來的圖，已經用圖表資料比過
+            h = file_hash(base, rel)
+            if h:
+                out.append({"kind": "圖片", "where": where, "hash": h, **extra})
+        k = source_key(None, fig.get("source_url"), generic)
+        if k:
+            out.append({"kind": "出處", "where": where, "key": k, "data": False, "label": k[:40], **extra})
+        mat = obj.get("material") if isinstance(obj.get("material"), dict) else {}
+        mode = mat.get("mode")
+        if mode in TEXT_MODES | DATA_MODES:
+            k = source_key(mat.get("ref"), mat.get("url"), generic)
+            if k:
+                out.append({"kind": "出處", "where": where, "key": k, "data": mode in DATA_MODES,
+                            "label": str(mat.get("ref") or mat.get("url") or "")[:40], **extra})
+
+    def add_text(kind: str, where: str, text: str, min_han: int, min_words: int, obj: dict) -> None:
+        t = text_of(text)
+        if len(HAN.findall(t)) < min_han and len(WORD.findall(t.lower())) < min_words:
+            return
+        han, eng = grams(t)
+        if len(han) + len(eng) < cfg["min_grams"]:
+            return
+        out.append({"kind": kind, "where": where, "preview": preview(t), "han": han, "words": eng, **extra_of(obj)})
+
+    for g in as_list(paper.get("groups")):
+        if not isinstance(g, dict):
+            continue
+        where = f"題組 {g.get('id')}"
+        add_text("文章", where, g.get("stimulus_text", ""), cfg["passage_min_han"], cfg["passage_min_words"], g)
+        add_common(g, where)
+    for sec in as_list(paper.get("sections")):
+        if not isinstance(sec, dict):
+            continue
+        for q in as_list(sec.get("questions")):
+            if not isinstance(q, dict):
+                continue
+            where = f"第 {q.get('num')} 題"
+            # 題組裡的題目也比自己的題幹、選項與小題（材料以外的部分）
+            add_text("長題幹", where, item_text(q), cfg["stem_min_han"], cfg["stem_min_words"], q)
+            add_common(q, where)
+    return out
+
+
+
+# ───────────── 素材比對 ─────────────
+
+def overlap(a: list, b: list, by_max: bool = False) -> tuple[float, int]:
+    if not a or not b:
+        return 0.0, 0
+    sa, sb = set(a), set(b)
+    shared = len(sa & sb)
+    return shared / (max(len(sa), len(sb)) if by_max else min(len(sa), len(sb))), shared
+
+
+def text_overlap(m: dict, o: dict, min_grams: int, by_max: bool = False) -> float:
+    """相同片段的比例（預設以較短那邊為分母）。"""
+    return text_overlap_n(m, o, min_grams, by_max)[0]
+
+
+def text_overlap_n(m: dict, o: dict, min_grams: int, by_max: bool = False) -> tuple[float, int]:
+    """（相同片段比例, 相同片段數）。"""
+    best = (0.0, 0)
+    for k in ("han", "words"):
+        if min(len(m.get(k) or []), len(o.get(k) or [])) >= min_grams:
+            best = max(best, overlap(m[k], o[k], by_max))
+    return best
+
+
+def match(m: dict, o: dict, cfg: dict) -> str | None:
+    """兩份素材是不是同一份：是就回傳理由，不是回 None。"""
+    if m["kind"] in ("文章", "長題幹") and o.get("kind") in ("文章", "長題幹"):
+        if "文章" in (m["kind"], o.get("kind")):
+            r, shared = text_overlap_n(m, o, cfg["min_grams"])
+            ok = r >= cfg["passage_overlap"] and shared >= cfg["passage_min_shared"]
+        else:
+            # 題幹對題幹：較長、較短那份各當一次分母，取大的；相同片段數門檻依較短那份的長度調整
+            r = max(text_overlap_n(m, o, cfg["min_grams"], by_max=True)[0], text_overlap_n(m, o, cfg["min_grams"])[0])
+            shared = text_overlap_n(m, o, cfg["min_grams"])[1]
+            short = min(max(len(m.get("han") or []), len(m.get("words") or [])),
+                        max(len(o.get("han") or []), len(o.get("words") or [])))
+            need = max(cfg["min_grams"], min(cfg["stem_min_shared"], (short + 1) // 2))
+            ok = r >= cfg["stem_overlap"] and shared >= need
+        return f"有 {r:.0%} 的片段相同（「{o.get('preview', '')}…」）" if ok else None
+    if m["kind"] != o.get("kind"):
+        return None
+    if m["kind"] == "情境" and m.get("key") and m["key"] == o.get("key"):
+        if m.get("unit") and o.get("unit") and m["unit"] != o["unit"]:
+            return None  # 同一個情境標籤用在不同單元（例如「夜市」用在函數與統計），不算同一份素材
+        return f"情境標籤都是「{m.get('label')}」"
+    if m["kind"] in ("圖表", "圖片") and m.get("hash") and m["hash"] == o.get("hash"):
+        return "用了同一份圖表資料" if m["kind"] == "圖表" else "用了同一個圖檔"
+    if m["kind"] == "出處" and m.get("key") and m["key"] == o.get("key"):
+        return f"材料出處相同（{m.get('label') or m['key']}）"
+    return None
+
+
+SEQUENCES = ("0123456789", "abcdefghijklmnopqrstuvwxyz", "一二三四五六七八九十", "甲乙丙丁戊己庚辛壬癸",
+             "子丑寅卯辰巳午未申酉戌亥", "ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒ")
+
+
+def reuse_ok(reason: str) -> bool:
+    """reuse_reason 要真的寫理由：至少 8 個不重複的字，或至少 4 個不重複的中文字；
+    純數字、同一個字重複、連號（「一二三四」「abcdefgh」「甲乙丙丁」這類序列）不算。"""
+    s = WS.sub("", reason or "").lower()
+    if not s or s.isdigit() or len(set(s)) == 1:
+        return False
+    if any(s in seq or seq.startswith(s) for seq in SEQUENCES) or all(ord(b) - ord(a) == 1 for a, b in zip(s, s[1:])):
+        return False
+    return len(set(s)) >= 8 or len(set(HAN.findall(s))) >= 4
+
+
+
+def iter_papers(root: Path, errors: list | None = None, max_dirs: int | None = None):
+    """root 底下所有 paper.json（不限層數），略過 node_modules、.git、隱藏資料夾、盲測資料夾。
+    讀不到的資料夾（權限）記進 errors；max_dirs 是最多走幾個資料夾（給提示用的快速掃描）。"""
+    seen = 0
+    for dirpath, dirnames, filenames in os.walk(root, onerror=(errors.append if errors is not None else None)):
+        seen += 1
+        if max_dirs is not None and seen > max_dirs:
+            return
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith("."))
+        if "paper.json" in filenames:
+            yield Path(dirpath) / "paper.json"
+
+
+# ───────────── 比對範圍 ─────────────
+
+def comparable(meta_a: dict, meta_b: dict) -> bool:
+    """只比同科、同學習階段。"""
+    a = meta_a if isinstance(meta_a, dict) else {}
+    b = meta_b if isinstance(meta_b, dict) else {}
+    return subject_family(a.get("subject")) == subject_family(b.get("subject")) and stage_of(a) == stage_of(b)
+
+
+def scope_dirs(paper: dict, base: Path, against=()) -> tuple[list[Path], list[str]]:
+    """比對範圍的根資料夾：卷資料夾的上一層，加上 --against 與 meta.materials_against。回傳 (資料夾, 提醒)。"""
+    base = Path(base).resolve()
+    notes: list[str] = []
+    extra = meta_of(paper).get("materials_against") or []
+    if isinstance(extra, str):
+        extra = [extra]
+    elif not isinstance(extra, (list, tuple)):
+        notes.append(f"meta.materials_against 要是資料夾路徑或路徑清單（現在是 {type(extra).__name__}），略過")
+        extra = []
+    roots = [base.parent]
+    for x in list(against or []) + list(extra):
+        if not isinstance(x, (str, Path)) or not str(x).strip():
+            notes.append(f"比對範圍「{x!r}」不是資料夾路徑，略過")
+            continue
+        p = Path(str(x)).expanduser()
+        roots.append((p if p.is_absolute() else base / p).resolve())
+    out = []
+    for r in roots:
+        if r not in out:
+            out.append(r)
+    return out, notes
+
+
+def _read_paper(pj: Path) -> tuple[dict | None, str | None]:
+    try:
+        other = json.loads(pj.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        return None, f"讀不到或不是 JSON（{type(e).__name__}）"
+    if not isinstance(other, dict):
+        return None, "不是卷子的格式"
+    return other, None
+
+
+def scan(paper: dict, base: Path, against=(), limit: int = MAX_PAPERS) -> tuple[list[tuple[Path, dict]], list[str], int]:
+    """讀比對範圍內其他卷的 paper.json，先篩出同科、同學習階段，再取修改時間最新的 limit 份。
+    回傳 ([(卷資料夾, paper)], 提醒, 範圍內同科同階段的份數)。只讀不寫。"""
+    base = Path(base).resolve()
+    meta = meta_of(paper)
+    found: dict[Path, float] = {}
+    roots, skipped = scope_dirs(paper, base, against)
+    default_root = base.parent
+    for root in roots:
+        if not root.is_dir():
+            skipped.append(f"比對範圍 {root} 不是資料夾，略過")
+            continue
+        if not os.access(root, os.R_OK | os.X_OK):
+            skipped.append(f"比對範圍 {root} 沒有讀取權限，略過")
+            continue
+        errors: list = []
+        for pj in iter_papers(root, errors):
+            d = pj.parent.resolve()
+            if d == base or d in found:
+                continue
+            try:
+                found[d] = pj.stat().st_mtime
+            except OSError as e:
+                skipped.append(f"{d.name}/paper.json 讀不到（{type(e).__name__}），略過")
+        if root == default_root:
+            continue  # 預設範圍（上一層）裡讀不到的資料夾常是系統或別人的資料夾，不逐一提醒；--against 指定的才回報
+        for e in errors[:5]:
+            skipped.append(f"比對範圍裡的 {getattr(e, 'filename', '') or root} 讀不到（{type(e).__name__}），裡面的卷沒有比")
+        if len(errors) > 5:
+            skipped.append(f"另外還有 {len(errors) - 5} 個資料夾讀不到")
+    out, total = [], 0
+    for d in sorted(found, key=lambda d: found[d], reverse=True):
+        other, why = _read_paper(d / "paper.json")
+        if other is None:
+            skipped.append(f"{d.name}/paper.json {why}，略過這份卷")
+            continue
+        if not comparable(meta, meta_of(other)):
+            continue
+        total += 1
+        if len(out) < max(0, int(limit)):
+            out.append((d, other))
+    return out, skipped, total
+
+
+def nested_hint(base: Path, roots: list[Path], meta: dict) -> str | None:
+    """這次比了 0 份時：上上一層還有同科同階段的卷、但不在範圍裡，就提示可以加 --against <上上一層>（快速掃描，最多 1000 個資料夾）。"""
+    grand = Path(base).resolve().parent.parent
+    if grand in roots or any(grand.is_relative_to(r) for r in roots):
+        return None
+    for pj in iter_papers(grand, [], max_dirs=1000):
+        d = pj.parent.resolve()
+        if any(d.is_relative_to(r) for r in roots):
+            continue
+        other, _ = _read_paper(pj)
+        if other is not None and comparable(meta, meta_of(other)):
+            return (f"這份卷所在的出卷工作資料夾沒有其他同科同階段的卷，但上上一層（{grand}）還有；"
+                    f"要一起比就加 --against {grand}（或寫在 meta.materials_against）")
+    return None
+
+
+def where_text(m: dict) -> str:
+    kind = {"文章": "的文章", "長題幹": "的題幹", "情境": "的情境", "圖表": "的圖表", "圖片": "的圖檔", "出處": "的材料"}
+    return f"{m['where']} {kind.get(m['kind'], '')}"
+
+
+def display(d: Path, base: Path) -> str:
+    try:
+        return os.path.relpath(d, Path(base).resolve().parent)
+    except ValueError:
+        return d.name
+
+
+def check(paper: dict, base: Path, against=(), cfg: dict | None = None) -> dict:
+    """跨卷素材提醒。回傳 {"warnings": [...], "compared": 份數, "total": 範圍內同科同階段份數, "materials": 項數,
+    "reused": 寫了 reuse_reason 而不報的項數}。一律只有提醒，沒有 errors。別份卷結構不對就略過那份並提醒。"""
+    cfg = {**DEFAULTS, **(cfg or {})}
+    meta = meta_of(paper)
+    try:
+        mats = extract(paper, base, cfg)
+    except Exception as e:  # noqa: BLE001
+        return {"warnings": [f"本卷 paper.json 的結構讀不出素材（{type(e).__name__}: {e}），跨卷比對沒有跑完"],
+                "compared": 0, "total": 0, "materials": 0, "reused": 0}
+    limit = int(cfg.get("max_papers") or MAX_PAPERS)
+    others, skipped, total = scan(paper, base, against, limit)
+    warnings = list(skipped)
+    if total > limit:
+        warnings.append(f"比對範圍內同科、同學習階段的卷有 {total} 份，只比了修改時間最新的 {limit} 份")
+    compared, reused = 0, 0
+    for d, other in others:
+        try:
+            theirs = extract(other, d, cfg)
+        except Exception as e:  # noqa: BLE001 - 別份卷結構不對：略過那份，其他照比
+            warnings.append(f"{d.name}/paper.json 的結構不對（{type(e).__name__}），略過這份卷")
+            continue
+        compared += 1
+        name = meta_of(other).get("title") or d.name
+        for m in mats:
+            hit = next(((o, why) for o in theirs for why in [match(m, o, cfg)] if why), None)
+            if not hit:
+                continue
+            o, why = hit
+            reason = m.get("reuse_reason") or o.get("reuse_reason") or ""
+            if reason and reuse_ok(reason):
+                reused += 1
+                continue
+            msg = f"本卷 {where_text(m)}和〈{name}〉（{display(d, base)}）{o.get('where')} {why}"
+            if reason:
+                msg += "；reuse_reason 不像理由（至少 8 個不重複的字或 4 個中文字，不能是數字或連號）"
+            warnings.append(msg)
+    if compared == 0:
+        hint = nested_hint(base, scope_dirs(paper, base, against)[0], meta)
+        if hint:
+            warnings.append(hint)
+    return {"warnings": warnings, "compared": compared, "total": total, "materials": len(mats), "reused": reused}
+
+
+def main(argv: list[str] | None = None) -> int:
+    """結束碼一律 0（只提醒）；讀不到自己的 paper.json 或比對出錯時印 WARN，不印 traceback。"""
+    ap = argparse.ArgumentParser(description="跨卷素材提醒（只讀，只提醒）")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("check")
+    p.add_argument("paper")
+    p.add_argument("--against", action="append", default=[], help="另外加入比對範圍的資料夾（封存、其他班），可重複")
+    p.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    src = Path(a.paper)
+    paper, why = _read_paper(src) if src.is_file() else (None, "找不到檔案")
+    if paper is None:
+        print(f"WARN  【跨卷素材，請人工確認】讀不到 {src}（{why}），跨卷比對沒有跑")
+        print("MATERIALS_CHECK 素材 0 項、比了 0 份卷 warnings=1")
+        return 0
+    try:
+        res = check(paper, src.resolve().parent, a.against)
+    except Exception as e:  # noqa: BLE001
+        res = {"warnings": [f"跨卷比對沒有跑完（{type(e).__name__}: {e}）"], "compared": 0, "total": 0, "materials": 0}
+    if a.json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    for m in res["warnings"]:
+        print(f"WARN  【跨卷素材，請人工確認】{m}")
+    print(f"MATERIALS_CHECK 素材 {res['materials']} 項、比了 {res['compared']} 份卷（範圍內同科同階段 {res['total']} 份）"
+          f" warnings={len(res['warnings'])}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_MATERIALS_PY_F716327F74
+
 # mock-exam-builder/scripts/paper.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/paper.py")"
 cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/paper.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_PAPER_PY_C0C069980B'
@@ -14645,7 +15269,8 @@ def cmd_check(a) -> int:
             rep.warn("找不到 scripts/gates.py，分學習階段的品質關卡沒有跑")
         else:
             res = gates.run_gates(paper, gates.build_profile(paper, stage=a.stage),
-                                  bank=bank, base=src.resolve().parent, partial=a.partial)
+                                  bank=bank, base=src.resolve().parent, partial=a.partial,
+                                  against=getattr(a, "against", None) or [])
             rep.errors += res["errors"]
             rep.warnings += res["warnings"]
     return rep.done("PAPER_CHECK" + ("（批次）" if a.partial else ""))
@@ -15047,6 +15672,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--partial", action="store_true", help="只跑單題檢查（每寫完一批就跑）")
     p.add_argument("--stage", choices=("國小", "國中", "高中"), help="覆寫 meta.stage")
     p.add_argument("--fingerprints", action="append", help="另外比對的指紋檔（question-bank-builder fingerprint.py build 產生），可重複")
+    p.add_argument("--against", action="append", default=[], help="跨卷素材提醒另外加入比對範圍的資料夾（封存、其他班），可重複")
     p.add_argument("--skip-gates", action="store_true", help="不跑 gates.py 的分學習階段關卡")
     p.set_defaults(func=cmd_check)
     p = sub.add_parser("score")
@@ -20852,6 +21478,342 @@ class TemplateVerify(Base):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_LAYOUT_CHECK_PY_7271A93E38
+
+# mock-exam-builder/scripts/tests/test_materials.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_materials.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_materials.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_MATERIALS_PY_4A0A755F7B'
+"""跨卷素材提醒 0.9.0（materials.py，只讀、只提醒）與 gates.py「跨卷素材」關卡的測試。
+
+執行：在技能資料夾 python-tools-python -m unittest discover -s scripts/tests -p 'test_materials*.py'
+"""
+import contextlib
+import io
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS))
+import gates  # noqa: E402
+import materials  # noqa: E402
+import paper  # noqa: E402
+import workflow  # noqa: E402
+
+PASSAGE = ("清晨的漁港總是最熱鬧，阿嬤推著小車沿著碼頭叫賣剛蒸好的饅頭，漁船一艘艘靠岸，"
+           "船員把漁獲搬上岸邊的磅秤，討價還價的聲音和海鷗的叫聲混在一起，直到太陽升高才慢慢散去。")
+OTHER = ("山上的茶園在雨後顯得格外翠綠，採茶的婦人戴著斗笠在茶樹間穿梭，指尖輕輕摘下一心二葉，"
+         "竹簍漸漸裝滿，遠處的雲霧緩緩飄過山頭，空氣裡都是新茶的香氣，讓人忘了時間。")
+ENGLISH = ("Every spring the small fishing village hosts a lantern festival where children carry paper boats "
+           "along the river bank and families share stories about the sea while old sailors teach young visitors "
+           "how to tie knots that have been passed down for many generations in the harbor community.")
+LABEL = "【跨卷素材，請人工確認】"
+
+
+def mk(title, text=None, groups=(), questions=(), **meta):
+    m = {"title": title, "subject": "國文", "exam": "段考", "form": "school-國中", "stage": "國中"}
+    m.update(meta)
+    if text is not None:
+        groups = [{"id": "G1", "stimulus_text": text}]
+    qs = list(questions) or [{"num": 1, "stem": "依題意作答。", "options": ["甲", "乙", "丙", "丁"], "answer": "A"}]
+    return {"meta": m, "groups": list(groups), "sections": [{"type": "choice", "title": "選擇題", "questions": qs}]}
+
+
+def write(d: Path, pp: dict) -> Path:
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "paper.json").write_text(json.dumps(pp, ensure_ascii=False), "utf-8")
+    return d / "paper.json"
+
+
+def snapshot(root: Path) -> dict:
+    return {str(p.relative_to(root)): (p.stat().st_mtime_ns, p.read_bytes()) for p in root.rglob("*") if p.is_file()}
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "出卷"
+        self.root.mkdir()
+        self._env = os.environ.get("AGENT_DATA_HOME")
+        os.environ["AGENT_DATA_HOME"] = str(Path(self.tmp.name) / "agent-data")
+
+    def tearDown(self):
+        if self._env is None:
+            os.environ.pop("AGENT_DATA_HOME", None)
+        else:
+            os.environ["AGENT_DATA_HOME"] = self._env
+        self.tmp.cleanup()
+
+    def warns(self, folder, pp=None, **kw):
+        d = self.root / folder if isinstance(folder, str) else folder
+        pp = pp if pp is not None else json.loads((d / "paper.json").read_text("utf-8"))
+        return materials.check(pp, d, **kw)["warnings"]
+
+
+class MaterialsTest(Base):
+    def test_same_passage_warns_in_both_papers(self):
+        write(self.root / "A", mk("八上國文A", PASSAGE))
+        write(self.root / "B", mk("八上國文B", PASSAGE))
+        wa, wb = self.warns("A"), self.warns("B")
+        self.assertEqual((len(wa), len(wb)), (1, 1))
+        self.assertTrue(wa[0].startswith("本卷 題組 G1 的文章和〈八上國文B〉（B）題組 G1 有 100% 的片段相同"), wa[0])
+        self.assertIn("〈八上國文A〉（A）", wb[0])
+
+    def test_exact_copy_is_only_a_warning(self):
+        write(self.root / "A", mk("A", PASSAGE))
+        shutil.copytree(self.root / "A", self.root / "A複本")
+        self.assertEqual(len(self.warns("A")), 1)
+        self.assertEqual(len(self.warns("A複本")), 1)
+        res = gates.run_gates(json.loads((self.root / "A複本" / "paper.json").read_text("utf-8")), {}, base=self.root / "A複本")
+        self.assertFalse([m for m in res["errors"] if "跨卷素材" in m])
+        self.assertTrue([m for m in res["warnings"] if m.startswith(LABEL)])
+
+    def test_shared_boilerplate_not_reported(self):
+        common = "某校為了解學生每天使用手機的時間，隨機抽取部分學生進行調查，並將調查結果整理成下表，請根據表中資料回答下列問題"
+        write(self.root / "A", mk("數學A", subject="數學", questions=[{"num": 1, "stem": common + "：平均每天使用時間為何？"}]))
+        write(self.root / "B", mk("數學B", subject="數學", questions=[{"num": 4, "stem": common.replace("手機", "平板") + "：中位數落在哪一組？"}]))
+        self.assertEqual(self.warns("B"), [])
+        write(self.root / "C", mk("數學C", subject="數學", questions=[{"num": 2, "stem": common + "：平均每天使用時間為何？"}]))
+        self.assertEqual(len(self.warns("C")), 1)  # 整題照抄仍提醒
+
+    def test_other_subject_or_stage_not_compared(self):
+        write(self.root / "A", mk("國中國文", PASSAGE))
+        write(self.root / "B", mk("國中數學", PASSAGE, subject="數學"))
+        write(self.root / "C", mk("高中國文", PASSAGE, stage="高中", form="school-高中"))
+        self.assertEqual(self.warns("A"), [])
+        res = materials.check(json.loads((self.root / "A" / "paper.json").read_text("utf-8")), self.root / "A")
+        self.assertEqual(res["compared"], 0)
+
+    def test_against_adds_archive_and_meta(self):
+        archive = Path(self.tmp.name) / "封存" / "去年"
+        write(archive / "期末", mk("去年期末", PASSAGE))
+        write(self.root / "A", mk("今年期中", PASSAGE))
+        w = self.warns("A")  # 範圍外：沒有比對結果，只有一條「可以加 --against <上上一層>」的提示
+        self.assertEqual(len(w), 1)
+        self.assertIn("--against", w[0])
+        self.assertEqual(len(self.warns("A", against=[str(archive.parent)])), 1)
+        pp = mk("今年期中", PASSAGE, materials_against=["../../封存"])
+        write(self.root / "A", pp)
+        self.assertEqual(len(self.warns("A", pp)), 1)
+        res = gates.run_gates(mk("今年期中", PASSAGE), {}, base=self.root / "A", against=[str(archive)])
+        self.assertTrue([m for m in res["warnings"] if m.startswith(LABEL) and "去年期末" in m])
+
+    def test_broken_paper_skipped_and_no_others(self):
+        write(self.root / "A", mk("A", PASSAGE))
+        res = materials.check(mk("A", PASSAGE), self.root / "A")
+        self.assertEqual((res["warnings"], res["compared"]), ([], 0))  # 沒有其他卷：不出訊息
+        (self.root / "壞卷").mkdir()
+        (self.root / "壞卷" / "paper.json").write_text("{壞", "utf-8")
+        write(self.root / "B", mk("B", PASSAGE))
+        w = self.warns("A")
+        self.assertEqual(len(w), 2)
+        self.assertTrue(any("壞卷/paper.json 讀不到" in x for x in w))
+
+    def test_skip_dirs_limit_and_nested(self):
+        write(self.root / "node_modules" / "x", mk("不該掃到", PASSAGE))
+        write(self.root / "B" / "blind", mk("盲測包", PASSAGE))
+        write(self.root / ".hidden" / "y", mk("隱藏", PASSAGE))
+        write(self.root / "A", mk("A", PASSAGE))
+        self.assertEqual(self.warns("A"), [])
+        write(self.root / "八上" / "期中" / "深層卷", mk("深層卷", PASSAGE))
+        self.assertEqual(len(self.warns("A")), 1)
+        for i in range(3):
+            write(self.root / f"P{i}", mk(f"P{i}", OTHER + str(i)))
+        res = materials.check(mk("A", PASSAGE), self.root / "A", cfg={"max_papers": 2})
+        self.assertTrue(any("只比了修改時間最新的 2 份" in w for w in res["warnings"]))
+
+    def test_matching_rules(self):
+        write(self.root / "A", mk("A", PASSAGE, questions=[
+            {"num": 1, "stem": "a", "material": {"mode": "改寫", "ref": "《赤壁賦》"}},
+            {"num": 2, "stem": "b", "visual": {"type": "rect", "width": 5, "height": 3}},
+            {"num": 3, "stem": "c", "visual": {"type": "coordinate", "xrange": [-5, 5]}, "material": {"mode": "改寫", "ref": "維基百科"}}]))
+        bare = PASSAGE.replace("，", "").replace("。", "")
+        b = mk("B", re.sub(r"(.{3})", r"\1，", bare), questions=[
+            {"num": 1, "stem": "c", "material": {"mode": "改寫", "ref": "赤壁賦"}},
+            {"num": 2, "stem": "d", "visual": {"type": "rect", "width": 5, "height": 3}},
+            {"num": 3, "stem": "e", "visual": {"type": "coordinate", "xrange": [-5, 5]}, "material": {"mode": "改寫", "ref": "維基百科"}}])
+        write(self.root / "B", b)
+        w = self.warns("B")
+        self.assertEqual(len(w), 3, w)  # 標點變形的文章、篇名、長方形；空白坐標格與泛稱來源不報
+        # 題組只報一次；題組內各題自己的題幹也比
+        write(self.root / "C", mk("C", groups=[{"id": "G", "stimulus_text": "短"}],
+                                  questions=[{"num": 1, "stem": "依文意作答", "group": "G", "parts": [{"text": OTHER}]}]))
+        write(self.root / "D", mk("D", groups=[{"id": "G", "stimulus_text": "短"}],
+                                  questions=[{"num": 2, "stem": OTHER, "group": "G"}]))
+        self.assertEqual(len(self.warns("D")), 1)
+
+    def test_reuse_reason(self):
+        write(self.root / "A", mk("A", PASSAGE))
+        for reason, n in (("補強卷刻意重練同一篇", 0), ("一二三四", 1), ("xxxxxxxx", 1)):
+            pp = mk("B", groups=[{"id": "G1", "stimulus_text": PASSAGE, "reuse_reason": reason}])
+            write(self.root / "B", pp)
+            w = self.warns("B", pp)
+            self.assertEqual(len(w), n, reason)
+        self.assertIn("reuse_reason 不像理由", w[0])
+
+    def test_english_variants(self):
+        write(self.root / "A", mk("E1", ENGLISH, subject="英語"))
+        for v in (ENGLISH.upper(), ENGLISH.replace(" ", "  "), ENGLISH.replace("the ", "a ")):
+            self.assertEqual(len(self.warns("B", mk("E2", v, subject="英語"))), 1)
+
+    def test_read_only(self):
+        write(self.root / "A", mk("A", PASSAGE))
+        write(self.root / "B", mk("B", PASSAGE))
+        (self.root / "壞卷").mkdir()
+        (self.root / "壞卷" / "paper.json").write_text("{壞", "utf-8")
+        before = snapshot(Path(self.tmp.name))
+        self.warns("A")
+        gates.run_gates(json.loads((self.root / "A" / "paper.json").read_text("utf-8")), {}, base=self.root / "A")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = materials.main(["check", str(self.root / "A" / "paper.json")])
+        self.assertEqual(code, 0)
+        self.assertEqual(before, snapshot(Path(self.tmp.name)))
+
+    def test_gate_is_always_warn_and_failures_do_not_block(self):
+        write(self.root / "A", mk("A", PASSAGE))
+        b = mk("B", PASSAGE)
+        res = gates.run_gates(b, {"gates": {"materials": {"level": "error"}}}, base=self.root / "B")
+        self.assertFalse([m for m in res["errors"] if "跨卷素材" in m])
+        self.assertTrue([m for m in res["warnings"] if m.startswith(LABEL)])
+        old = materials.check
+        materials.check = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("壞了"))
+        try:
+            res = gates.run_gates(b, {}, base=self.root / "B")
+        finally:
+            materials.check = old
+        self.assertFalse([m for m in res["errors"] if "跨卷素材" in m])
+        self.assertTrue([m for m in res["warnings"] if "跨卷比對沒有跑完" in m])
+
+
+class RobustnessTest(Base):
+    """審查 X5、X8～X11：結構不對的卷、沒有權限的 --against、上限先篩同科、子資料夾提示、情境標籤看單元。"""
+
+    def run_cli(self, *argv):
+        buf, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(err):
+            code = materials.main([str(x) for x in argv])
+        return code, buf.getvalue(), err.getvalue()
+
+    def test_malformed_other_papers_are_skipped(self):
+        write(self.root / "A", mk("A", PASSAGE))
+        write(self.root / "B", mk("B", PASSAGE))
+        bad = {"meta字串": {"meta": "x", "sections": []},
+               "sections字串": {"meta": {"subject": "國文", "stage": "國中"}, "sections": ["abc"]},
+               "options數字": {"meta": {"subject": "國文", "stage": "國中"},
+                             "sections": [{"questions": [{"num": 1, "stem": "x", "options": 5, "parts": "ab"}]}],
+                             "groups": [{"id": "G", "stimulus_text": 123, "visual_options": "abc"}]}}
+        for nm, content in bad.items():
+            write(self.root / nm, content)
+        w = self.warns("A")
+        self.assertTrue(any("〈B〉" in x for x in w), w)  # 其他卷照樣比
+        self.assertFalse(any("沒有跑完" in x for x in w), w)
+        res = gates.run_gates(json.loads((self.root / "A" / "paper.json").read_text("utf-8")), {}, base=self.root / "A")
+        self.assertFalse(res["errors"] and [m for m in res["errors"] if "跨卷" in m])
+        code, out, err = self.run_cli("check", self.root / "A" / "paper.json")
+        self.assertEqual((code, err), (0, ""))
+
+    def test_own_paper_problems_never_crash(self):
+        pp = mk("A", PASSAGE, materials_against=5)
+        write(self.root / "A", pp)
+        write(self.root / "B", mk("B", PASSAGE))
+        w = self.warns("A", pp)
+        self.assertTrue(any("materials_against" in x for x in w))
+        self.assertTrue(any("〈B〉" in x for x in w))
+        own_bad = {"meta": "x", "sections": ["abc"], "groups": 5}
+        self.assertEqual(materials.check(own_bad, self.root / "A")["compared"], 0)
+        (self.root / "C").mkdir()
+        (self.root / "C" / "paper.json").write_text("{壞", "utf-8")
+        for target in (self.root / "C" / "paper.json", self.root / "沒有" / "paper.json"):
+            code, out, err = self.run_cli("check", target)
+            self.assertEqual((code, err), (0, ""))
+            self.assertIn("WARN", out)
+
+    @unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0), "要能設權限")
+    def test_unreadable_against_warns(self):
+        write(self.root / "A", mk("A", PASSAGE))
+        locked = Path(self.tmp.name) / "鎖住"
+        write(locked / "x" / "舊卷", mk("舊卷", PASSAGE))
+        os.chmod(locked / "x", 0)
+        try:
+            w = self.warns("A", against=[str(locked), str(Path(self.tmp.name) / "沒有這個")])
+        finally:
+            os.chmod(locked / "x", 0o755)
+        self.assertTrue(any("讀不到" in x and "x" in x for x in w), w)
+        self.assertTrue(any("不是資料夾" in x for x in w), w)
+
+    def test_cap_applies_after_subject_filter(self):
+        write(self.root / "A", mk("A", PASSAGE))
+        write(self.root / "舊同科", mk("舊同科", PASSAGE))
+        os.utime(self.root / "舊同科" / "paper.json", (1, 1))
+        for i in range(5):
+            write(self.root / f"英{i}", mk(f"英{i}", ENGLISH, subject="英語"))
+        res = materials.check(mk("A", PASSAGE), self.root / "A", cfg={"max_papers": 2})
+        self.assertEqual((res["compared"], res["total"]), (1, 1))
+        self.assertTrue(any("〈舊同科〉" in w for w in res["warnings"]))
+        self.assertFalse(any("只比了" in w for w in res["warnings"]))
+
+    def test_nested_paper_gets_against_hint_once(self):
+        write(self.root / "卷A", mk("卷A", PASSAGE))
+        write(self.root / "八上" / "卷C", mk("卷C", PASSAGE))
+        w = self.warns(self.root / "八上" / "卷C")
+        self.assertEqual(len(w), 1)
+        self.assertIn(f"--against {self.root.resolve()}", w[0])
+        self.assertEqual(len(self.warns(self.root / "八上" / "卷C", against=[str(self.root)])), 1)
+        self.assertNotIn("--against", self.warns(self.root / "八上" / "卷C", against=[str(self.root)])[0])
+
+    def test_scenario_needs_same_unit(self):
+        write(self.root / "函數卷", mk("函數卷", subject="數學", questions=[{"num": 1, "stem": "a", "scenario": "夜市", "unit": "一次函數"}]))
+        write(self.root / "統計卷", mk("統計卷", subject="數學", questions=[{"num": 1, "stem": "b", "scenario": "夜市", "unit": "統計"}]))
+        write(self.root / "函數卷2", mk("函數卷2", subject="數學", questions=[{"num": 1, "stem": "c", "scenario": "夜市", "unit": "一次函數"}]))
+        write(self.root / "沒單元", mk("沒單元", subject="數學", questions=[{"num": 1, "stem": "d", "scenario": "夜市"}]))
+        w = self.warns("統計卷")
+        self.assertEqual([x for x in w if "函數卷" in x], [])
+        self.assertTrue(any("〈沒單元〉" in x for x in w))
+        self.assertTrue(any("〈函數卷2〉" in x for x in self.warns("函數卷")))
+
+
+class WorkflowNotBlockedTest(Base):
+    def test_save_batch_and_paper_check_not_blocked(self):
+        """真的 gates.py＋workflow.py：兩份卷用同一篇文章，save-batch 都存得進去，只有提醒；paper.json 不多欄位。"""
+        from test_workflow import fill_batch, run
+        self.assertIs(workflow.load_gates(), gates)
+        outs = []
+        for name in ("卷A", "卷B"):
+            d = self.root / name
+            code, out = run("init", d, "--form", "school-國中", "--subject", "數學", "--blocks", "閱讀:2x5", "--seed", 7)
+            self.assertEqual(code, 0, out)
+            run("expand", d, "--count", 2)
+            bf = d / "batches" / "batch-01.json"
+            fill_batch(bf, 1)
+            b = json.loads(bf.read_text("utf-8"))
+            for g in b["groups"]:
+                g["stimulus_text"] = PASSAGE
+            b["questions"][0]["stem"] = "根據上文，碼頭上最早出現的聲音是哪一種？"
+            b["questions"][1]["stem"] = "依上文，阿嬤在碼頭賣的是什麼食物？"
+            bf.write_text(json.dumps(b, ensure_ascii=False), "utf-8")
+            code, out = run("save-batch", d, bf)
+            self.assertEqual(code, 0, out)
+            outs.append(out)
+        self.assertIn(LABEL, outs[1])
+        pp = json.loads((self.root / "卷B" / "paper.json").read_text("utf-8"))
+        self.assertNotIn("paper_uid", pp["meta"])
+        self.assertFalse(list(self.root.glob("*ledger*")))
+        r = workflow.auto_review(self.root / "卷A")
+        self.assertFalse([m for it in r["items"] for m in it["must_fix"] if "跨卷素材" in m])
+        self.assertFalse([m for m in r["paper_level"]["必改"] if "跨卷素材" in m])
+        rep = paper.Report()
+        paper.check_paper(pp, rep, None, None, 20, False, paper_path=self.root / "卷B" / "paper.json")
+        self.assertFalse([m for m in rep.errors if "跨卷素材" in m])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_MATERIALS_PY_4A0A755F7B
 
 # mock-exam-builder/scripts/tests/test_paper.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_paper.py")"
