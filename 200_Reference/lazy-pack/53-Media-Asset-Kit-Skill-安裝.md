@@ -988,7 +988,7 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.25.0"
+  version: "0.25.1"
   last-updated: "2026-12-07"
 ---
 
@@ -2016,7 +2016,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/pronunciation-rules.md" <
 | `hint_only` | `true`＝只給提示（不自動換、不併進 `pron_guard`） |
 | `upstream_match` | 收窄過比對範圍的條目記下上游原本的 `match`，併進 `pron_guard` 時用來去重 |
 
-`auto` 的判斷（2026-12-07 逐條審過）：只留換的字不管有沒有跨詞都是同一個讀音的（例如凸、併、幀、資優換成同音字，跨到別的詞也不會念錯），或 `match` 已經把情境收窄到不會跨詞的（`A I` 前後緊接英文字時不換），共 22 條。其餘破音字一律只列建議。
+`auto` 的判斷（2026-12-07 逐條審過）：只留換的字不管有沒有跨詞都是同一個讀音的（例如凸、併、幀、資優換成同音字，跨到別的詞也不會念錯），或 `match` 已經把情境收窄到不會跨詞的（`A I` 前後緊接英文字時不換）。12-07 再逐條用 5 句複查，現在 19 條（見文末〈12-07 自動換字複查〉）。其餘破音字一律只列建議。
 
 **左傳、祕魯、秘魯只提示、不換**：這兩組的比對範圍收窄了三輪（排除前字、正面表列書名與國名情境），審查仍找到跨詞誤換，例如「往左傳中」（往左邊傳球再傳中）、「神秘魯國」（神秘的魯國）。所以三條都改成 `hint_only: true`、沒有 `tts`：合成時一律不換，試跑與合成前只列「念完要聽」，是書名或國名就由人手動改寫（左撰、必魯）。它們也不併進 `pron_guard`，交片前的自審照用上游原本那幾條。
 
@@ -2054,6 +2054,37 @@ python3 "$K" pron --list --engine suno        # 這個引擎會用到的規則
 - 自己這台的規則加在 `$MEDIA_KIT_HOME/film-mac/pron_guard_rules.local.json`（格式同上，`{"rules": [...]}`；沒寫 `engines` 視為 `all`）。它優先於本表：`match` 與 `char` 相同時用本機那條。寫錯的那條會被跳過並印出原因，不會讓整個自審或合成停掉。
 - 要讓所有機器都用到，改 `scripts/pron_rules.json` 並跑 `tests/test_pron_rules.py`。本表任何一條壞掉，測試與 `film_mac` 都會直接報錯。
 - `voice-reply` 路線的讀音另外記在 `knowledge/讀音換字表.md`，本表不取代它。
+
+## 12-07 自動換字複查
+
+原本標 `auto: true` 的 22 條，每條寫 5 句試跑：2 句是真的那個詞，3 句是旁例（跨詞、相鄰字、同字不同詞、人名地名）。用 `pron_rules.py --engine <引擎> --text … --json` 實跑，不合成。判斷規則：只要有一句跨詞換了、而且換完讀音會錯，就降級成 `hint_only`（不換字、只提示「念完要聽」，比照左傳、祕魯）；換成的是同音字、讀音不變的，保留 `auto`，理由寫在表裡。結果：保留 19 條，降級 3 條（道之以、朝聞道、用不著）。全部 110 句鎖在 `tests/test_auto_review_20261207.py`。
+
+| 規則 | 保留或降級 | 理由 | 代表測試句（原句 → 送進引擎；降級的列複查時的換法） |
+| :-- | :-- | :-- | :-- |
+| 首幀、的幀→爭 | 保留 | 「目的幀數」會跨詞換成「目的爭數」，但幀只有ㄓㄥ一個讀音、爭同音，讀音不變 | 應換：先看首幀的構圖 → 先看首爭的構圖；旁例：目的幀數很高 → 目的爭數很高；旁例：首頁很亮（不換） |
+| MV→M.V.（ming） | 保留 | 前後緊接英文字母時不換（MVP、MVC、AMV），沒有跨詞 | 應換：這支MV很紅 → 這支M.V.很紅；旁例：他是MVP（不換） |
+| Suno→蘇諾（ming） | 保留 | 前後緊接英文字母時不換，大寫 SUNO 不比對，沒有跨詞 | 應換：用Suno寫歌 → 用蘇諾寫歌；旁例：Sunoco加油站（不換） |
+| 裁併→裁並（h3） | 保留 | 「總裁併購」會跨詞，但併、並都念ㄅㄧㄥˋ，讀音不變 | 應換：學校裁併案 → 學校裁並案；旁例：總裁併購公司 → 總裁並購公司；旁例：裁縫店（不換） |
+| 凸出／凸起／凸向→圖 | 保留 | 「凹凸出現」「凹凸向來」會跨詞，但凸只念ㄊㄨˊ、圖同音，讀音不變 | 應換：表面凸出來 → 表面圖出來；旁例：凹凸出現在地圖 → 凹圖出現在地圖；旁例：凸透鏡（不換） |
+| 傍晚→棒晚 | 保留 | 「依傍晚霞」會跨詞，但依傍的傍也念ㄅㄤˋ、棒同音，讀音不變 | 應換：傍晚回家 → 棒晚回家；旁例：依傍晚霞 → 依棒晚霞；旁例：傍山而居（不換） |
+| A I→AI | 保留 | 英文句子裡的 A、I（前後緊接英文字）不換，沒有跨詞 | 應換：A I 很強 → AI 很強；旁例：Plan A I think（不換） |
+| 道之以→導之以 | 降級 | 「他說道之以德服人」會把說道的道（ㄉㄠˋ）換成導（ㄉㄠˇ），讀音變錯 | 應換：道之以政 → 導之以政；旁例：他說道之以德服人 → 他說導之以德服人；旁例：知道之以後（不換） |
+| 穿幫→穿邦 | 保留 | 「穿幫手套」這類跨詞，幫、邦都念ㄅㄤ，讀音不變 | 應換：鏡頭穿幫了 → 鏡頭穿邦了；旁例：穿幫手套 → 穿邦手套；旁例：穿過幫派（不換） |
+| 甘蔗→甘這 | 保留 | 蔗只出現在甘蔗、蔗糖，換字鍵是整個詞，三句旁例都沒換 | 應換：阿公種甘蔗 → 阿公種甘這；旁例：甘之如飴（不換） |
+| 阿嬤→阿罵 | 保留 | 嬤只出現在阿嬤、嬤嬤，換字鍵是整個詞，三句旁例都沒換 | 應換：阿嬤煮飯 → 阿罵煮飯；旁例：嬤嬤來了（不換） |
+| 亞馬孫→亞馬遜 | 保留 | 三字地名，旁例（亞馬遜、孫悟空、亞洲馬術）都沒換 | 應換：亞馬孫河 → 亞馬遜河；旁例：亞馬遜購物（不換） |
+| 聖筊→聖杯 | 保留 | 整個詞才換，旁例都沒換 | 應換：擲出聖筊 → 擲出聖杯；旁例：聖誕節（不換） |
+| 暴虎馮河→暴虎平河 | 保留 | 四字成語，旁例都沒換 | 應換：暴虎馮河 → 暴虎平河；旁例：馮先生（不換） |
+| 朝聞道→招聞道 | 降級 | 「王朝聞道士說法」會把王朝的朝（ㄔㄠˊ）換成招（ㄓㄠ），讀音變錯 | 應換：朝聞道夕死可矣 → 招聞道夕死可矣；旁例：王朝聞道士說法 → 王招聞道士說法；旁例：朝代（不換） |
+| 門閂→門栓 | 保留 | 整個詞才換，旁例都沒換 | 應換：門閂壞了 → 門栓壞了；旁例：門口（不換） |
+| 槓桿→槓敢 | 保留 | 整個詞才換，旗桿、桿子都沒換 | 應換：槓桿原理 → 槓敢原理；旁例：旗桿（不換） |
+| 用不著→用不着 | 降級 | 「這張圖用不著色」會把著色的著（ㄓㄨㄛˊ）換成着，繁體引擎容易念錯 | 應換：這下用不著了 → 這下用不着了；旁例：這張圖用不著色 → 這張圖用不着色；旁例：著作權（不換） |
+| 採購→採夠 | 保留 | 「開採購買」會跨詞，但購、夠都念ㄍㄡˋ，讀音不變 | 應換：負責採購 → 負責採夠；旁例：開採購買的礦 → 開採夠買的礦；旁例：購物（不換） |
+| 松柏／柏樹／柏油→博（ming、suno） | 保留 | 「高松柏樹林」會換成「高松博樹林」，但臺灣的柏本來就念ㄅㄛˊ、博同音，讀音不變；柏林、柏拉圖沒換 | 應換：松柏常青 → 松博常青；旁例：高松柏樹林 → 高松博樹林；旁例：柏林圍牆（不換） |
+| 資優→姿悠（h3） | 保留 | 「物資優先」會跨詞，但資＝姿（ㄗ）、優＝悠（ㄧㄡ）同音，讀音不變 | 應換：資優班 → 姿悠班；旁例：物資優先 → 物姿悠先；旁例：資訊（不換） |
+| 一月那場→一月，那場 | 保留 | 「十一月那場」也會加逗號，只多一個停頓、不改讀音 | 應換：一月那場雪 → 一月，那場雪；旁例：十一月那場 → 十一月，那場；旁例：星期一月光很亮（不換） |
+
+降級的三條現在合成時不換，上表「代表測試句」的換法是複查時（降級前）的結果；它們的 5 句現在都原樣送出，命中時列「念完要聽」。
 
 ## 出處
 
@@ -11214,14 +11245,12 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/pron_rules.json" <<'AGENT_LA
    "match": "道之以(政|德)",
    "char": "道",
    "tone": 3,
-   "tts": {
-    "道之以": "導之以"
-   },
-   "auto": true,
+   "auto": false,
    "engines": [
     "all"
    ],
-   "src": "《論語》道之以政的道通「導」，念三聲；配音輸入寫「導之以」"
+   "src": "《論語》道之以政的道通「導」，念三聲（可手動改寫成「導之以」）；12-07 複查：「他說道之以德服人」會跨詞把說道的道換成導、讀音變錯，所以只提示，念完要聽",
+   "hint_only": true
   },
   {
    "match": "客運",
@@ -11438,15 +11467,13 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/pron_rules.json" <<'AGENT_LA
    "match": "朝聞道",
    "char": "朝",
    "tone": 1,
-   "tts": {
-    "朝聞道": "招聞道"
-   },
    "asr": true,
-   "auto": true,
+   "auto": false,
    "engines": [
     "all"
    ],
-   "src": "朝聞道的朝念ㄓㄠ一聲（早上），不是朝代的ㄔㄠˊ；配音輸入寫「招聞道」"
+   "src": "「朝聞道」的朝念ㄓㄠ一聲（可手動改寫成「招聞道」）；12-07 複查：「王朝聞道士說法」會跨詞把王朝的朝（ㄔㄠˊ）換成招、讀音變錯，所以只提示，念完要聽",
+   "hint_only": true
   },
   {
    "match": "門閂",
@@ -11492,15 +11519,13 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/pron_rules.json" <<'AGENT_LA
    "match": "用不著",
    "char": "著",
    "tone": 2,
-   "tts": {
-    "用不著": "用不着"
-   },
    "asr": true,
-   "auto": true,
+   "auto": false,
    "engines": [
     "all"
    ],
-   "src": "用不著的著念ㄓㄠˊ；配音輸入寫「用不着」"
+   "src": "用不著的著念ㄓㄠˊ（可手動改寫成「用不着」）；12-07 複查：「這張圖用不著色」會跨詞把著色的著（ㄓㄨㄛˊ）換成着，繁體引擎容易念錯，所以只提示，念完要聽",
+   "hint_only": true
   },
   {
    "match": "出糗",
@@ -13416,6 +13441,179 @@ for s in todo:   # one call per seed, so any seed list upstream gives (not only 
     if code:
         sys.exit(f"STOP：YuE2 seed {s} 失敗（media_kit.py song exit {code}）")
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_TOOLS_YUE_SONG_PY_15BDC27D82
+
+# media-asset-kit/tests/test_auto_review_20261207.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_auto_review_20261207.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_auto_review_20261207.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_AUTO_REVIEW_20261207_PY_24407CA93F'
+"""12-07 自動換字複查 (references/pronunciation-rules.md): five sentences per rule that was auto, run through the
+same swap the TTS runners use. Two are the real word, three are neighbours (cross-word, near characters, the same
+character in another word, names). The expected text is locked here: a rule that swapped across a word and changed
+the reading was turned into hint_only, so its sentences stay as written and get a listen-after hint."""
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import pron_rules  # noqa: E402
+
+DOWNGRADED = ['朝聞道', '用不著', '道之以(政|德)']
+# (rule match, engine, sentence, text the engine is given)
+CASES = [
+    ('首幀|的幀', 'all', '先看首幀的構圖', '先看首爭的構圖'),
+    ('首幀|的幀', 'all', '把最後的幀存下來', '把最後的爭存下來'),
+    ('首幀|的幀', 'all', '目的幀數很高', '目的爭數很高'),
+    ('首幀|的幀', 'all', '首頁很亮', '首頁很亮'),
+    ('首幀|的幀', 'all', '每秒影格數', '每秒影格數'),
+    ('(?<![A-Za-z])MV(?![A-Za-z])', 'ming', '這支MV很紅', '這支M.V.很紅'),
+    ('(?<![A-Za-z])MV(?![A-Za-z])', 'ming', '拍 MV 要錢', '拍 M.V. 要錢'),
+    ('(?<![A-Za-z])MV(?![A-Za-z])', 'ming', '他是MVP', '他是MVP'),
+    ('(?<![A-Za-z])MV(?![A-Za-z])', 'ming', 'MVC架構', 'MVC架構'),
+    ('(?<![A-Za-z])MV(?![A-Za-z])', 'ming', 'AMV剪輯', 'AMV剪輯'),
+    ('(?<![A-Za-z])Suno(?![A-Za-z])', 'ming', '用Suno寫歌', '用蘇諾寫歌'),
+    ('(?<![A-Za-z])Suno(?![A-Za-z])', 'ming', 'Suno 的版本', '蘇諾 的版本'),
+    ('(?<![A-Za-z])Suno(?![A-Za-z])', 'ming', 'Sunoco加油站', 'Sunoco加油站'),
+    ('(?<![A-Za-z])Suno(?![A-Za-z])', 'ming', 'SUNO大寫', 'SUNO大寫'),
+    ('(?<![A-Za-z])Suno(?![A-Za-z])', 'ming', 'Sunos不算', 'Sunos不算'),
+    ('裁併', 'h3', '學校裁併案', '學校裁並案'),
+    ('裁併', 'h3', '兩班裁併', '兩班裁並'),
+    ('裁併', 'h3', '總裁併購公司', '總裁並購公司'),
+    ('裁併', 'h3', '裁縫店', '裁縫店'),
+    ('裁併', 'h3', '合併兩班', '合併兩班'),
+    ('凸', 'all', '表面凸出來', '表面圖出來'),
+    ('凸', 'all', '皮膚凸起一塊', '皮膚圖起一塊'),
+    ('凸', 'all', '凹凸出現在地圖', '凹圖出現在地圖'),
+    ('凸', 'all', '凸透鏡', '凸透鏡'),
+    ('凸', 'all', '凹凸向來不平', '凹圖向來不平'),
+    ('傍晚', 'all', '傍晚回家', '棒晚回家'),
+    ('傍晚', 'all', '今天傍晚下雨', '今天棒晚下雨'),
+    ('傍晚', 'all', '依傍晚霞', '依棒晚霞'),
+    ('傍晚', 'all', '傍山而居', '傍山而居'),
+    ('傍晚', 'all', '晚上回家', '晚上回家'),
+    ('(?<![A-Za-z])(?<![A-Za-z] )A I(?! ?[A-Za-z])', 'all', 'A I 很強', 'AI 很強'),
+    ('(?<![A-Za-z])(?<![A-Za-z] )A I(?! ?[A-Za-z])', 'all', '我用 A I 寫', '我用 AI 寫'),
+    ('(?<![A-Za-z])(?<![A-Za-z] )A I(?! ?[A-Za-z])', 'all', 'Plan A I think', 'Plan A I think'),
+    ('(?<![A-Za-z])(?<![A-Za-z] )A I(?! ?[A-Za-z])', 'all', 'DATA I/O', 'DATA I/O'),
+    ('(?<![A-Za-z])(?<![A-Za-z] )A I(?! ?[A-Za-z])', 'all', 'BA I 不是', 'BA I 不是'),
+    ('道之以(政|德)', 'all', '道之以政', '道之以政'),
+    ('道之以(政|德)', 'all', '子曰道之以德', '子曰道之以德'),
+    ('道之以(政|德)', 'all', '他說道之以德服人', '他說道之以德服人'),
+    ('道之以(政|德)', 'all', '知道之以後', '知道之以後'),
+    ('道之以(政|德)', 'all', '道之以為', '道之以為'),
+    ('穿幫', 'all', '鏡頭穿幫了', '鏡頭穿邦了'),
+    ('穿幫', 'all', '差點穿幫', '差點穿邦'),
+    ('穿幫', 'all', '穿過幫派', '穿過幫派'),
+    ('穿幫', 'all', '穿幫手套', '穿邦手套'),
+    ('穿幫', 'all', '幫忙穿鞋', '幫忙穿鞋'),
+    ('甘蔗', 'all', '阿公種甘蔗', '阿公種甘這'),
+    ('甘蔗', 'all', '甘蔗汁', '甘這汁'),
+    ('甘蔗', 'all', '甘之如飴', '甘之如飴'),
+    ('甘蔗', 'all', '蔗糖', '蔗糖'),
+    ('甘蔗', 'all', '甘草', '甘草'),
+    ('阿嬤', 'all', '阿嬤煮飯', '阿罵煮飯'),
+    ('阿嬤', 'all', '我阿嬤', '我阿罵'),
+    ('阿嬤', 'all', '嬤嬤來了', '嬤嬤來了'),
+    ('阿嬤', 'all', '阿媽回家', '阿媽回家'),
+    ('阿嬤', 'all', '阿姨', '阿姨'),
+    ('亞馬孫', 'all', '亞馬孫河', '亞馬遜河'),
+    ('亞馬孫', 'all', '去亞馬孫', '去亞馬遜'),
+    ('亞馬孫', 'all', '亞馬遜購物', '亞馬遜購物'),
+    ('亞馬孫', 'all', '孫悟空', '孫悟空'),
+    ('亞馬孫', 'all', '亞洲馬術', '亞洲馬術'),
+    ('聖筊', 'all', '擲出聖筊', '擲出聖杯'),
+    ('聖筊', 'all', '連三個聖筊', '連三個聖杯'),
+    ('聖筊', 'all', '聖誕節', '聖誕節'),
+    ('聖筊', 'all', '筊杯', '筊杯'),
+    ('聖筊', 'all', '神聖的筊', '神聖的筊'),
+    ('暴虎馮河', 'all', '暴虎馮河', '暴虎平河'),
+    ('暴虎馮河', 'all', '不要暴虎馮河', '不要暴虎平河'),
+    ('暴虎馮河', 'all', '馮先生', '馮先生'),
+    ('暴虎馮河', 'all', '暴虎', '暴虎'),
+    ('暴虎馮河', 'all', '河邊', '河邊'),
+    ('朝聞道', 'all', '朝聞道夕死可矣', '朝聞道夕死可矣'),
+    ('朝聞道', 'all', '子曰朝聞道', '子曰朝聞道'),
+    ('朝聞道', 'all', '王朝聞道士說法', '王朝聞道士說法'),
+    ('朝聞道', 'all', '朝代', '朝代'),
+    ('朝聞道', 'all', '聞道有先後', '聞道有先後'),
+    ('門閂', 'all', '門閂壞了', '門栓壞了'),
+    ('門閂', 'all', '拉開門閂', '拉開門栓'),
+    ('門閂', 'all', '門口', '門口'),
+    ('門閂', 'all', '閂上', '閂上'),
+    ('門閂', 'all', '開門', '開門'),
+    ('槓桿', 'all', '槓桿原理', '槓敢原理'),
+    ('槓桿', 'all', '用槓桿', '用槓敢'),
+    ('槓桿', 'all', '旗桿', '旗桿'),
+    ('槓桿', 'all', '槓上了', '槓上了'),
+    ('槓桿', 'all', '桿子', '桿子'),
+    ('用不著', 'all', '這下用不著了', '這下用不著了'),
+    ('用不著', 'all', '你用不著擔心', '你用不著擔心'),
+    ('用不著', 'all', '這張圖用不著色', '這張圖用不著色'),
+    ('用不著', 'all', '著作權', '著作權'),
+    ('用不著', 'all', '用不到', '用不到'),
+    ('採購', 'all', '負責採購', '負責採夠'),
+    ('採購', 'all', '採購清單', '採夠清單'),
+    ('採購', 'all', '開採購買的礦', '開採夠買的礦'),
+    ('採購', 'all', '購物', '購物'),
+    ('採購', 'all', '採訪', '採訪'),
+    ('松柏|柏樹|柏油', 'ming', '松柏常青', '松博常青'),
+    ('松柏|柏樹|柏油', 'ming', '柏油路', '博油路'),
+    ('松柏|柏樹|柏油', 'ming', '柏林圍牆', '柏林圍牆'),
+    ('松柏|柏樹|柏油', 'ming', '柏拉圖', '柏拉圖'),
+    ('松柏|柏樹|柏油', 'ming', '高松柏樹林', '高松博樹林'),
+    ('資優', 'h3', '資優班', '姿悠班'),
+    ('資優', 'h3', '資優生', '姿悠生'),
+    ('資優', 'h3', '物資優先', '物姿悠先'),
+    ('資優', 'h3', '資訊', '資訊'),
+    ('資優', 'h3', '優秀', '優秀'),
+    ('一月', 'all', '一月那場雪', '一月，那場雪'),
+    ('一月', 'all', '去年一月那場比賽', '去年一月，那場比賽'),
+    ('一月', 'all', '十一月那場', '十一月，那場'),
+    ('一月', 'all', '星期一月光很亮', '星期一月光很亮'),
+    ('一月', 'all', '一月份', '一月份'),
+]
+
+
+class AutoRuleReview(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        env = mock.patch.dict(os.environ, {"MEDIA_KIT_HOME": self.tmp.name})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_every_sentence_gives_the_locked_text(self):
+        for match, engine, sentence, want in CASES:
+            with self.subTest(rule=match, sentence=sentence):
+                self.assertEqual(pron_rules.apply(sentence, engine)[0], want)
+
+    def test_five_sentences_for_each_rule_that_was_auto(self):
+        per = {}
+        for match, *_ in CASES:
+            per[match] = per.get(match, 0) + 1
+        self.assertEqual(len(per), 22)
+        self.assertTrue(all(n >= 5 for n in per.values()), per)
+
+    def test_downgraded_rules_only_hint(self):
+        rules = {r["match"]: r for r in pron_rules.kit_rules()}
+        for match in DOWNGRADED:
+            r = rules[match]
+            self.assertEqual((r["auto"], r.get("hint_only"), r.get("tts")), (False, True, None))
+        kept = [m for m in {c[0] for c in CASES} if m not in DOWNGRADED]
+        self.assertEqual(len(kept), 19)
+        self.assertTrue(all(rules[m]["auto"] is True for m in kept))
+        self.assertEqual(sum(1 for r in pron_rules.kit_rules() if r["auto"]), 19)
+
+    def test_downgraded_words_get_a_listen_hint(self):
+        for sentence in ("子曰道之以德", "朝聞道夕死可矣", "你用不著擔心", "王朝聞道士說法"):
+            with self.subTest(sentence=sentence):
+                self.assertIn("念完要聽", [a["kind"] for a in pron_rules.apply(sentence, "all")[2]])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_AUTO_REVIEW_20261207_PY_24407CA93F
 
 # media-asset-kit/tests/test_blur_retake.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_blur_retake.py")"

@@ -174,7 +174,7 @@ name: math-practice-kit
 description: "觸發：段考或小考出題（各科，數學可驗算）、雙向細目表、證明題、情境題、熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
   short-description: "各科出題（Word 題目卷＋答案卷＋雙向細目表）、照題型卡出題與盲測、練習小遊戲、分類進框與熟練練習；數學另有 SymPy 驗答案、證明題與拖拉解題等理解型遊戲"
-  version: "0.6.1"
+  version: "0.6.2"
   last-updated: "2026-12-07"
 ---
 
@@ -20684,7 +20684,7 @@ python3 $CR notes --keyword 根式               # 觀念補強筆記（每單�
 4. `unit` 與課綱代碼都查過，代碼敘述對得上。
 5. 干擾項各自對應一種常見錯誤，不是隨便湊的數字。
 6. 題幹說「如圖」就一定附圖，圖上的標記和題幹一致；圖不依比例時要寫明。題幹、小題、證明的已知與求證、任何一個變體提到圖卻沒有 `figure`，腳本一律 ERROR、不寫檔（變體不沿用原題的圖，要自己帶）。
-7. 附圖數據核對（只提醒，不擋卷）：`figure` 可以另寫 `points`（畫圖用的座標，例如 `{"A": [0, 0], "B": [6, 0], "C": [0, 8]}`）與 `facts`（題目給的條件，例如 `["AB=3", "AC=4", "<BAC=90°", "M mid BC", "AB//CD", "AB perp AC"]`，寫法同證明題的 fact，另加 `AB=3` 這種長度；`°`、全形＝、∠、cm 或公分、`3/2`、`√2` 都讀得懂）。`check_items.py` 每條長度各算一個縮放倍率，取和最多條一致的倍率，比例不一致的長度逐條點名（誤差 1.5% 內算一致；只有一條長度時說明無法對照比例）；平行、垂直、角度誤差 1° 內，中點要在線段中間；不成立、只寫了一半、或條件讀不懂（「沒有自動核對」）都列成 WARN。沒寫 `points`／`facts` 的圖不核對座標，`make_exam_docx.py` 會說「N 張附圖沒寫 points／facts，未核對」。另外，同一個圖檔（`./f.png` 和 `f.png` 算同一張）被數據衝突的題目共用也會 WARN：同名的量不同值（一題 AB=6、一題 AB=9，包括變體換了數字卻沿用原圖），或沒有具名數據時兩題的數字互不包含。同一個 `group` 的題組、寫「承上」的題目、只差小題編號或多了新條件的，都不算；概念題（題目沒有數字）也不算。
+7. 附圖數據核對（只提醒，不擋卷）：`figure` 可以另寫 `points`（畫圖用的座標，例如 `{"A": [0, 0], "B": [6, 0], "C": [0, 8]}`）與 `facts`（題目給的條件，例如 `["AB=3", "AC=4", "<BAC=90°", "M mid BC", "AB//CD", "AB perp AC"]`，寫法同證明題的 fact，另加 `AB=3` 這種長度；`°`、全形＝、∠、cm 或公分、`3/2`、`√2` 都讀得懂）。`check_items.py` 每條長度各算一個縮放倍率，取和過半數一致的倍率，比例不一致的長度逐條點名（誤差 1.5% 內算一致；只有兩條而且互相矛盾、或一致的條數平手時，看不出哪一條錯，全部列出來；只有一條長度時說明無法對照比例）；平行、垂直、角度誤差 1° 內，中點要在線段中間；不成立、只寫了一半、或條件讀不懂（「沒有自動核對」）都列成 WARN。沒寫 `points`／`facts` 的圖不核對座標，`make_exam_docx.py` 會說「N 張附圖沒寫 points／facts，未核對」。另外，同一個圖檔（`./f.png`、`f.png`、`F.PNG` 算同一張）被數據衝突的題目共用也會 WARN：同名的量不同值（一題 AB=6、一題 AB=9，包括變體換了數字卻沿用原圖；同一個 `group` 或寫「承上」也照樣提醒），或沒有具名數據時兩題的數字互不包含（同一個 `group`、寫「承上」的不算）。只差小題編號或多了新條件的不算；概念題（題目沒有數字）也不算。
 7. 數學式都用大括號標記，沒有直接打 ²、√ 這類字元。
 8. 全卷：總分、各層次比例、各章節分量、正解字母分布都合理。
 9. 題目卷沒有洩題：不能出現答案、詳解、層次名稱（腳本產出後會掃描並 WARN）。
@@ -25069,7 +25069,8 @@ exit code：0 全部通過（可能有未自動驗證的題目或警告，同卷
 10. 附圖數據（figure 寫了 points 與 facts 時；位置標「（附圖）」；一律 WARN）：每條長度（"AB=3"）各算一個縮放倍率，取和
    最多條一致的倍率，不一致的長度逐條點名，只有一條長度時說明無法對照比例；平行、垂直、中點、角度要在座標上成立（長度與
    中點誤差 1.5%、角度 1°）；條件先統一寫法（°、全形、∠、cm／公分、3/2、√2）；只寫一半或讀不懂列「沒有自動核對」。
-   同一個圖檔（路徑先正規化）被數據衝突的題目共用也 WARN；同一個 group、寫「承上」、只差小題編號或多了新條件的不算。做法參考 math-classroom-kit 的 geomcheck（MIT）。
+   同一個圖檔（路徑先正規化、不分大小寫）被數據衝突的題目共用也 WARN：同名的量不同值時，同一個 group 或寫「承上」也照樣
+   提醒；只差小題編號或多了新條件的不算。兩條長度互相矛盾或平手時全部列出來，不猜哪一條錯。做法參考 math-classroom-kit 的 geomcheck（MIT）。
    「批改提醒和公開描述逐字一致」不適用：格式裡只有一份描述，舉例照位置掛在每一級底下，不重抄描述。
    做法參考 math-classroom-kit 各單元的 leakcheck、rubriccheck 檢查（MIT）。
 
@@ -25564,6 +25565,7 @@ def number_literals(seg) -> list:
     """片段裡單獨寫出的數（一條等式或不等式的某一邊、逗號隔開的一項本身就是數字或分數）；根號、次方裡的數字不算。"""
     out = []
     for part in re.split(r"<=|>=|!=|[=<>,;]", str(seg)):
+        part = re.sub(r"(\d)\s+(\d+/\d)", r"\1+\2", part)      # 帶分數「3 1/2」不能接成 31/2
         c = re.sub(r"[\s()]+", "", part)
         if c and NUM_LIT.fullmatch(c):
             v = try_value(c)
@@ -26094,7 +26096,8 @@ def _figure_data(text):
 
 
 def _fig_path(p) -> str:
-    return os.path.normcase(os.path.normpath(str(p).strip().replace("\\", "/"))) if str(p).strip() else ""
+    """路徑正規化：./f.png 與 f.png 相同，不分大小寫（F.PNG 與 f.png 也相同）。"""
+    return os.path.normpath(str(p).strip().replace("\\", "/")).lower() if str(p).strip() else ""
 
 
 def figure_checks(spec) -> list:
@@ -26103,7 +26106,8 @@ def figure_checks(spec) -> list:
     平行、垂直、中點、角度要在座標上成立（長度與中點誤差 1.5%、角度 1°）。條件先統一寫法（°、全形＝、∠、cm／公分、3/2、√2）。
     只寫了 points 或只寫了 facts、或條件讀不懂 → WARN「沒有自動核對」。
     同一個圖檔（路徑先正規化）被數據衝突的題目共用 → WARN：同名的量不同值（一題 AB=6、一題 AB=9），或沒有具名數據時兩題的數字
-    集合互不包含。同一個 group 的題組、寫「承上」的題目、只差小題編號或多了新條件的，都不算。"""
+    集合互不包含。同名的量不同值時，同一個 group 或寫「承上」也照樣提醒；只是多了新條件、只差小題編號的不算。路徑不分大小寫。
+    兩條長度互相矛盾、或一致的條數平手時，看不出哪一條錯，全部列出來。"""
     out, uses, checked = [], {}, set()
     for where, fig, text, group in _iter_figures(spec):
         w = f"{where}（附圖）"
@@ -26140,23 +26144,29 @@ def figure_checks(spec) -> list:
         elif lengths:
             ks = [d / want for _f, d, want in lengths]
             agree = [sum(abs(k2 - k) <= FIG_TOL * k for k2 in ks) for k in ks]
-            k = ks[agree.index(max(agree))]
-            for fact, d, want in lengths:
-                if abs(d - k * want) > FIG_TOL * k * want:
+            best = max(agree)
+            k = ks[agree.index(best)]
+            bad = [fact for fact, d, want in lengths if abs(d - k * want) > FIG_TOL * k * want]
+            if bad and best * 2 > len(lengths):      # 過半數一致：不一致的少數逐條點名
+                for fact in bad:
                     out.append((w, "warn", f"附圖長度「{fact}」和其他長度的比例不一致（其他長度的倍率約 {k:.3g}）；照題目的數據重畫，或改題目的數據"))
+            elif bad:                                # 兩條互相矛盾或平手：看不出哪一條錯，全部列出來
+                listed = "、".join(f"「{f}」" for f, _d, _w in lengths)
+                out.append((w, "warn", f"附圖長度 {listed} 的比例互相不一致，其中有寫錯的（程式看不出是哪一條）；照題目的數據重畫，或改題目的數據"))
     for path, rows in uses.items():
         for i, (wa, (na, sa), ga, fa) in enumerate(rows):
             for wb, (nb, sb), gb, fb in rows[i + 1:]:
-                if (ga and ga == gb) or wa == wb:
+                if wa == wb:
                     continue
                 clash = sorted(k for k in set(na) & set(nb) if na[k] != nb[k])
-                if clash:
+                if clash:                            # 同名的量不同值：同一個 group 或寫「承上」也照樣提醒
                     why = "、".join(f"{k} 一題是 {na[k]}、一題是 {nb[k]}" for k in clash[:2])
-                elif not na and not nb and not (fa or fb) and sa and sb and not (sa <= sb or sb <= sa):
+                elif not (ga and ga == gb) and not na and not nb and not (fa or fb) and sa and sb and not (sa <= sb or sb <= sa):
                     why = "兩題的數字不同"
                 else:
                     continue
-                out.append((f"{wa}（附圖）", "warn", f"圖檔「{path}」被數據不同的題目共用（{wa}、{wb}：{why}）；每組數據要有自己的圖，題組請寫同一個 group"))
+                tip = "每組數據要有自己的圖" + ("" if clash else "；確定是同一個題組就寫同一個 group")
+                out.append((f"{wa}（附圖）", "warn", f"圖檔「{path}」被數據不同的題目共用（{wa}、{wb}：{why}）；{tip}"))
     return out
 
 
@@ -31295,6 +31305,13 @@ class FigureChecks(unittest.TestCase):
         r = self.run_fig(["AB=4"])
         self.assertTrue(r and "只有一條長度" in r[0][2], r)
 
+    def test_conflicting_pair_or_tie_lists_all(self):                          # 審查 r5 第 1 條：T1、T3
+        for facts in (["AB=4", "AC=4"], ["AB=3", "AC=5"], ["AB=3", "AC=4", "BC=6", "AB=3.5"]):
+            r = self.run_fig(facts)
+            self.assertEqual(len(r), 1, (facts, r))
+            self.assertIn("互相不一致", r[0][2])
+            self.assertTrue(all(f"「{f}」" in r[0][2] for f in facts), r)
+
     def test_fact_spellings_are_normalized(self):                              # 審查 r4 第 3 條：F8～F12
         self.assertEqual(self.run_fig(["<BAC=90°"]), [])
         self.assertEqual(self.run_fig(["∠BAC＝90"]), [])
@@ -31317,7 +31334,11 @@ class FigureChecks(unittest.TestCase):
         self.assertTrue(two("如圖 AB=6，求 BC", "如圖 AB=9，求 BC", p2="./f.png"))
         self.assertEqual(two("如圖，求 BC（第 1 小題）", "如圖，求 AC（第 2 小題）"), [])
         self.assertEqual(two("如圖，AB=6，AC=8", "承上題圖，若 D 在 BC 上且 BD=4"), [])
-        self.assertEqual(two("如圖，AB=6，求 BC", "如圖，AB=9，求 BC", g1="三角形", g2="三角形"), [])
+        r = two("如圖，AB=6，求 BC", "如圖，AB=9，求 BC", g1="三角形", g2="三角形")     # 審查 r5 第 3 條：T5
+        self.assertTrue(r and "AB 一題是 6、一題是 9" in r[0][2], r)
+        self.assertEqual(two("如圖，AB=6，AC=8", "如圖，再給 D 在 BC 上", g1="三角形", g2="三角形"), [])
+        self.assertTrue(two("如圖 AB=6", "如圖 AB=9", p2="F.PNG"))                       # T6：路徑不分大小寫
+        self.assertTrue(two("如圖 AB=6，求 BC", "承上題，若 AB=9，求 BC"))                 # T4：寫承上也照樣提醒衝突
         self.assertEqual(two("如圖，邊長 3 的正方形", "如圖，邊長 3 的正方形，另一點距離 5"), [])   # 多了新條件
 
     def test_stats_for_unchecked_figures(self):                                # 審查 r4 第 7 條

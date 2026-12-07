@@ -181,7 +181,7 @@ name: math-concept-page
 description: "觸發：觀念教學頁（各科，數學可拖滑桿）、把單元做成互動網頁、不會的題目請你教、幾何或統計配圖、先備知識鏈。"
 metadata:
   short-description: "各科觀念做成一頁一重點的離線教學網頁、題型卡直接產生觀念頁、一題教學；數學另有可拖滑桿的繪圖、幾何與統計配圖"
-  version: "0.5.1"
+  version: "0.5.2"
   last-updated: "2026-12-07"
 ---
 
@@ -5774,7 +5774,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/references/lesson-flow.md" <<'AGEN
 - 同一節用了六種以上的十階段名稱（代表要走完整流程），卻少了提取練習、預測或第 10 階段（數學科是課末檢核，非數學科是出場券）→ 提醒。考前複習那種五段排法不會被提醒。
 - 數學科：`phase` 寫成「暖身」「出場券」「後設認知」→ **錯誤**（名稱不會誤判，而且是已經拍板拿掉的頁型，留著就是沒照新流程改）；標題或內容看起來像這三種頁（節的第一頁標題是「估一估」「哪一個不一樣」又沒有答案、寫著「給自己打分數」「自評量表」、要學生「用自己的話說」）→ **提醒**，因為字眼也可能出現在合法的頁（例如錯誤分析頁請學生說明錯因），要人看一眼再決定。
 - 非數學科：`phase` 寫成「後設認知」→ 錯誤；內容像自評量表 → 提醒；出場券照常。
-- 洩答與例題換情境（只提醒，字面比對判不準）：要學生先作答的頁（練習、課末檢核、類題、出場券、預測、提取練習、半完成範例）的答案（`example.ans` 與右欄 `SV.quizCard` 的正解），不能寫在**作答頁之前**同一節的頁，或**同一頁**學生看得到的地方（標題、要點、題目、圖說），也不能寫進章名、節名；和前面某頁已公布的答案一樣也提醒。作答頁**之後**公布或回顧答案是正常做法，不報：預測頁的正解本來就寫在下一頁的標題（見上方〈幾個容易做歪的地方〉）。練習頁題目裡的數字照順序和前面例題一模一樣（同一組數換情境）也提醒；x²−5x+6 和 x²−6x+5 這種數字一樣、順序不同的不算。沒標 `phase` 的頁、錯誤分析頁、`example.check: false` 的頁不比；0～9 的答案、「第 12 題」這種題號不算；cm 和公分視為同一個單位。自己用 HTML 寫的選擇題（不是 `SV.quizCard`）比不到正解。
+- 洩答與例題換情境（只提醒，字面比對判不準）：要學生先作答的頁（練習、課末檢核、類題、出場券、預測、提取練習、半完成範例）的答案（`example.ans` 與右欄 `SV.quizCard` 的正解），不能寫在同一章**作答頁之前**的頁（不同節也算，提醒會寫出是哪一節；不同節只比有辨識度的答案：先拿掉單位，兩位數、整百、像年份的數、0.5、1/2、3/4 這類常見小數與分數、√2 這種短根式都只在同一節比，和 `math-practice-kit` 的同卷互給答案用同一套辨識度），或**同一頁**學生看得到的地方（標題、要點、題目、圖說；題目寫「驗算」「是否正確」「是否成立」「對不對」的驗算型題目，或 `example.kind: 'verify'`，同一頁本來就寫著式子，不算；「檢查對錯」這種泛用說法不算驗算題），也不能寫進章名、節名；和前面某頁已公布的答案一樣也提醒。作答頁**之後**公布或回顧答案是正常做法，不報：預測頁的正解本來就寫在下一頁的標題（見上方〈幾個容易做歪的地方〉）。練習頁題目裡的數字照順序和前面例題一模一樣（同一組數換情境）也提醒；x²−5x+6 和 x²−6x+5 這種數字一樣、順序不同的不算。沒標 `phase` 的頁、錯誤分析頁、`example.check: false` 的頁不比；0～9 的答案、「第 12 題」這種題號不算，同一欄用空白隔開的數字（「12 3 4」）不會被接成 1234；cm 和公分視為同一個單位。自己用 HTML 寫的選擇題（不是 `SV.quizCard`）比不到正解。
 - 半完成範例的題目或右欄沒有「？」或 □ → 提醒要留空格。
 - 錯誤分析頁不做等號鏈驗算。
 
@@ -12318,7 +12318,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/scripts/verify_deck.js" <<'AGENT_L
  *   [影片]   animation 的 mp4／封面圖存在、是相對路徑、檔頭是 MP4、解鎖條件做得到
  *   [總結]   summary 重點總結頁的每條連結都找得到目標頁
  *   [驗算]   範例 steps 與 ans 裡用 = 接起來的算式逐段算數值核對（含字母的鏈要能代值才核對）
- *   [洩答]   作答頁（練習、課末檢核、預測…）的答案（example.ans 與 SV.quizCard 的正解）寫在作答頁之前同一節的頁、
+ *   [洩答]   作答頁（練習、課末檢核、預測…）的答案（example.ans 與 SV.quizCard 的正解）寫在同一章作答頁之前的頁、
  *            同一頁看得到的文字、章名節名，或和前面已公布的答案相同；練習題是前面例題換情境（數字照順序一樣）：
  *            都只提醒（字面比對判不準）。作答頁之後公布或回顧答案是正常做法，不報
  *   [流程]   phase 名稱拼字、預測頁不放影片、半完成範例要留空格；預測頁標題不能寫出答案；
@@ -12970,7 +12970,8 @@ const LEAK_UNITS = { cm: '公分', mm: '公釐', km: '公里', kg: '公斤', m: 
 const leakPlain = (x) => String(x === undefined || x === null ? '' : x)
   .replace(/<[^>]*>/g, ' ').replace(/\\[()[\]]/g, ' ').replace(/\\(d|t)?frac\{([^{}]*)\}\{([^{}]*)\}/g, '$2/$3')
   .replace(/\\(times|cdot)/g, '×').replace(/\\div/g, '÷').replace(/\\sqrt\{([^{}]*)\}/g, '√$1').replace(/[{}]/g, '')
-  .replace(/[＝]/g, '=').replace(/\s+/g, '')   // 不同欄位之間用「｜」接，免得前一欄結尾的數字和下一欄開頭的數字黏在一起
+  .replace(/[＝]/g, '=').replace(/(\d)\s+(?=\d)/g, '$1｜').replace(/\s+/g, '')
+  // 上一行：同一欄裡用空白隔開的數字（「12 3 4」）換成「｜」，不會黏成 1234；不同欄位之間也用「｜」接
   .replace(/(\d)(cm|mm|km|kg|m|g)(?![a-z])/gi, (_m, d, u) => d + LEAK_UNITS[u.toLowerCase()])   // 35 cm 和 35 公分 視為同一個單位
   .replace(/毫米/g, '公釐');
 // 「第 12 題」「第 3 頁」這種題號、頁碼不是答案
@@ -13005,8 +13006,11 @@ function quizAnswers(opt) {
   });
   return out;
 }
+// 驗算型題目：題幹本來就寫出待驗算的式子（「驗算 12×12＝144 是否正確」），同一頁出現答案不算洩答
+const VERIFY_Q = /驗算|是否正確|是否成立|對不對/;   // 只認明確的問法；「檢查對錯」這種泛用說法不算
 function collectLeakPage(chap, s, si, tag) {
   const ex = s.example || {};
+  const verifying = ex.kind === 'verify' || VERIFY_Q.test(leakPlain(ex.q));
   const own = [...(Array.isArray(s.points) ? s.points : []), ex.q, s.caption];
   leakPages.push({
     ch: chap.ch, chap, sec: s.sec || '', si, tag, phase: s.phase || '',
@@ -13014,10 +13018,35 @@ function collectLeakPage(chap, s, si, tag) {
     ans: (s.phase === '錯誤分析' || ex.check === false) ? '' : answerToken(ex.ans), quiz: [], shape: numberShape(ex.q),
     visible: dropNumbering(leakPlain([s.title, ...own].join('｜'))),
     // 預測頁的標題由 predictionLeak 檢查，這裡同一頁只看要點、題目與圖說
-    selfVisible: dropNumbering(leakPlain((s.phase === '預測' ? own : [s.title, ...own]).join('｜'))),
+    selfVisible: verifying ? '' : dropNumbering(leakPlain((s.phase === '預測' ? own : [s.title, ...own]).join('｜'))),
   });
   CUR_LEAK = leakPages[leakPages.length - 1];
 }
+/* 答案有沒有辨識度（和 math-practice-kit 的 check_items.strength 同一套，tests/test_strength_rule.py 鎖住兩邊一致）：
+   先拿掉後面的單位；0～9、兩位數、整百、像年份的數（100～120、1900～2100）、0.5／1.5／2.5／0.25／0.75／1/3／2/3、
+   √2 這種短根式都算弱。不同節之間只比不弱的答案（同一節照樣比）。 */
+function weakToken(tok) {
+  const raw = String(tok).replace(/｜/g, ' ').trim().replace(/\s*[^\d)√.\s]+$/, '');
+  const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
+  let m = raw.match(/^(-?)(\d+)\s+(\d+)\/(\d+)$/);                // 帶分數 3 1/2 = 7/2
+  const t = m ? `${m[1]}${parseInt(m[2], 10) * parseInt(m[4], 10) + parseInt(m[3], 10)}/${m[4]}` : raw.replace(/\s+/g, '');
+  m = t.match(/^-?\d+$/);
+  if (m) {
+    const n = Math.abs(parseInt(t, 10));
+    return n < 100 || n % 100 === 0 || (n >= 100 && n <= 120) || (n >= 1900 && n <= 2100);
+  }
+  let p = null, q = null;
+  if ((m = t.match(/^(-?\d+)\.(\d+)$/))) { q = 10 ** m[2].length; p = parseInt(m[1] + m[2], 10); }
+  else if ((m = t.match(/^(-?\d+)\/(\d+)$/))) { p = parseInt(m[1], 10); q = parseInt(m[2], 10); }
+  if (p !== null && q) {
+    const g = gcd(p, q); p /= g; q /= g;
+    if (q === 1) return weakToken(String(p));
+    return (q === 2 && Math.abs(p / q) < 3) || ((q === 3 || q === 4) && Math.abs(p / q) < 1);
+  }
+  if (t.includes('√')) return t.replace(/√(\d+)/g, 'sqrt($1)').replace(/(\d)sqrt/g, '$1*sqrt').length <= 8;
+  return false;
+}
+const disp = (t) => String(t).replace(/｜/g, ' ');   // 提醒裡照原樣顯示（「3 1/2」不會變成「3｜1/2」）
 function checkLeaksAndDuplicates() {
   const seen = new Set();
   const once = (m) => { if (!seen.has(m)) { seen.add(m); warn(m); } };
@@ -13027,15 +13056,17 @@ function checkLeaksAndDuplicates() {
     const tokens = [...new Set([p.ans, ...p.quiz].filter(Boolean))];
     tokens.forEach((tok) => {
       const desc = leakPlain([p.chap.title, ...(p.chap.sections || []), p.chap.cover || ''].join('｜'));
-      if (hasToken(desc, tok)) once(`${p.tag}：答案「${tok}」寫在章名或節名裡，學生一打開就看到了；章節名稱只寫主題`);
-      if (hasToken(p.selfVisible, tok)) once(`${p.tag}：這一頁學生看得到的文字就寫著答案「${tok}」；答案只放在解答裡`);
+      if (hasToken(desc, tok)) once(`${p.tag}：答案「${disp(tok)}」寫在章名或節名裡，學生一打開就看到了；章節名稱只寫主題`);
+      if (hasToken(p.selfVisible, tok)) once(`${p.tag}：這一頁學生看得到的文字就寫著答案「${disp(tok)}」；答案只放在解答裡`);
       leakPages.forEach((o) => {
-        if (o.ch !== p.ch || o.si >= p.si) return;   // 只看作答頁之前的頁；之後的頁公布或回顧答案是正常做法
-        if (o.sec === p.sec && hasToken(o.visible, tok)) {
-          once(`${o.tag}：學生看得到的文字寫著「${tok}」，正是後面${short(p.tag)}的答案；請人工確認是不是提前公布了答案`);
+        if (o.ch !== p.ch || o.si >= p.si) return;   // 只看同一章、作答頁之前的頁；之後的頁公布或回顧答案是正常做法
+        // 不同節的頁數字很多，弱辨識度的答案（36、12 公分、0.5、1/2、2026 年）太容易撞到，只在同一節比
+        if (hasToken(o.visible, tok) && (o.sec === p.sec || !weakToken(tok))) {
+          const where = o.sec === p.sec ? '' : `（${o.sec || '?'} 節，作答頁在 ${p.sec || '?'} 節）`;
+          once(`${o.tag}：學生看得到的文字寫著「${disp(tok)}」，正是後面${short(p.tag)}的答案${where}；請人工確認是不是提前公布了答案`);
         }
         if ([o.ans, ...o.quiz].includes(tok)) {
-          once(`${p.tag}：答案「${tok}」和前面${short(o.tag)}已公布的答案一樣；換一組數字，免得學生直接照抄`);
+          once(`${p.tag}：答案「${disp(tok)}」和前面${short(o.tag)}已公布的答案一樣；換一組數字，免得學生直接照抄`);
         }
       });
     });
@@ -13613,7 +13644,8 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/run_verify_tests.js" <<'AGEN
  *                     subject「 Math 」仍是數學、「非數學（英語）」不是；非數學科用課末檢核當第 10 階段也算
  *  19. leak-dup       練習題是例題換情境（數字照順序一樣）、答案和前面一樣、答案寫在作答頁之前的同一節別頁或同一頁、
  *                     寫進節名、SV.quizCard 的正解提前出現：只提醒；作答頁之後回顧、預測頁答案寫在下一頁標題、
- *                     題號「第 12 題」、數字順序不同的算式、個位數、3.14 裡的 14、錯誤分析頁的錯答案不誤報；cm 與公分同單位
+ *                     題號「第 12 題」、數字順序不同的算式、個位數、3.14 裡的 14、錯誤分析頁的錯答案不誤報；cm 與公分同單位；
+ *                     同一欄空白隔開的數字不黏在一起、驗算型題目同一頁不報、同一章前一節提前寫出答案要報並寫出節
  * 另外跑 tests/svg_angle_test.js（svg.js 的角弧在瀏覽器以外直接算）與 tests/plot_parse_test.js（算式解析的邊界）。
  * 全部符合時印出 VERIFY_TESTS ok 並 exit 0。改了 verify_deck.js、svg.js 或 templates.js 之後跑一次。
  */
@@ -13819,6 +13851,13 @@ expect(ld.warns.some((l) => l.includes('「Q0 ') && /「48」/.test(l)), 'leak-d
 expect(ld.warns.some((l) => l.includes('「Q2 ') && /這一頁學生看得到的文字就寫著答案「77」/.test(l)), 'leak-dup：Q2 同一頁寫出答案沒有被提醒', ld.out);
 expect(!ld.warns.some((l) => l.includes('「X2 ')), 'leak-dup：x²−5x+6 和 x²−6x+5 數字順序不同，不算換情境', ld.out);
 expect(ld.warns.some((l) => l.includes('「U1 ') && /「35公分」/.test(l)), 'leak-dup：35 cm 和答案 35 公分是同一個單位，沒有被提醒', ld.out);
+expect(!ld.warns.some((l) => /「K1 |「K2 /.test(l)), 'leak-dup：「12 3 4」不能黏成 1234', ld.out);
+expect(!ld.warns.some((l) => l.includes('「V1 ')), 'leak-dup：驗算型題目同一頁寫著式子，不該報', ld.out);
+expect(ld.warns.some((l) => l.includes('「C0 ') && /「517」/.test(l) && /1-5 節，作答頁在 1-6 節/.test(l)), 'leak-dup：前一節提前寫出答案沒有被提醒，或訊息沒寫出是哪一節', ld.out);
+expect(!ld.warns.some((l) => /「D[1-4] /.test(l) || (l.includes('「D0 ') && /「(12公分|0\.5|1\/2|2026年)」/.test(l))), 'leak-dup：12 公分、0.5、1/2、2026 年是弱辨識度，跨節不該報', ld.out);
+expect(ld.warns.some((l) => l.includes('「D0 ') && l.includes('「3 1/2」')), 'leak-dup：帶分數 3 1/2 跨節要提醒，而且照原樣顯示（不能有「｜」）', ld.out);
+expect(!ld.out.includes('｜'), 'leak-dup：提醒裡不能出現內部分隔符「｜」', ld.out);
+expect(ld.warns.some((l) => l.includes('「D6 ') && /就寫著答案「100」/.test(l)), 'leak-dup：「檢查對錯」不是驗算題，同一頁寫著答案要報', ld.out);
 expect(!pass.warns.concat(np.warns).some((l) => /提前公布|換情境|章名或節名|已公布的答案一樣/.test(l)), '通過的測試頁不該有洩答提醒', pass.out + np.out);
 
 if (process.env.KEEP_TEST_DECKS) console.log('測試教學頁保留在 ' + work);   // 除錯用：保留資料夾
@@ -15504,6 +15543,65 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_NEW_DECK_BUMP_PY_E0465536B9
 
+# math-concept-page/tests/test_strength_rule.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_strength_rule.py")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_strength_rule.py" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_STRENGTH_RULE_PY_F2FD1B3328'
+"""答案辨識度的兩份實作要一致（2026-12-07 複驗收尾）：verify_deck.js 的 weakToken（不同節的洩答只比不弱的答案）與
+math-practice-kit 的 check_items.strength（同卷互給答案的分級）。弱：0～9、兩位數、整百、像年份的數、0.5／1/2 這類常見
+小數與分數、√2 這種短根式；先拿掉單位再判斷。
+
+需要 node；同一個 skills 資料夾裡有 math-practice-kit 而且有 SymPy 時才比對 Python 那一份。
+"""
+import json
+import re
+import shutil
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[1]
+VERIFY = HERE / "scripts" / "verify_deck.js"
+KIT = HERE.parent / "math-practice-kit" / "scripts"
+# (答案, 是不是弱辨識度)
+CASES = [("36", True), ("-12", True), ("12 公分", True), ("12cm", True), ("0.5", True), ("1/2", True), ("2.5", True),
+         ("0.75", True), ("1/3", True), ("2026年", True), ("1900", True), ("115", True), ("300", True), ("√2", True),
+         ("360", False), ("1440", False), ("125 顆", False), ("2.25", False), ("7/12", False), ("14.5", False),
+         ("6√2", False), ("3.7 公斤", False), ("162409", False)]
+
+
+def js_weak():
+    src = VERIFY.read_text(encoding="utf-8")
+    m = re.search(r"function weakToken\(tok\) \{.*?\n\}", src, re.S)
+    code = m.group(0) + "\nconsole.log(JSON.stringify(%s.map(weakToken)));" % json.dumps([c for c, _ in CASES], ensure_ascii=False)
+    r = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=60)
+    return json.loads(r.stdout)
+
+
+@unittest.skipUnless(shutil.which("node"), "沒有 node")
+class StrengthRule(unittest.TestCase):
+    def test_js_rule(self):
+        self.assertEqual(js_weak(), [w for _, w in CASES])
+
+    @unittest.skipUnless((KIT / "check_items.py").is_file(), "沒有 math-practice-kit")
+    def test_python_rule_matches_js(self):
+        sys.path.insert(0, str(KIT))
+        try:
+            import check_items
+            import sympy  # noqa: F401
+        except ImportError:
+            self.skipTest("沒有 SymPy")
+        py = []
+        for ans, _ in CASES:
+            t = check_items.answer_targets({"answer": ans})[0]
+            py.append(check_items.strength(t.val, t.lit) in ("none", "weak"))
+        self.assertEqual(py, js_weak())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_STRENGTH_RULE_PY_F2FD1B3328
+
 # math-concept-page/tests/test_subject_rule.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_subject_rule.py")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_subject_rule.py" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_SUBJECT_RULE_PY_B6A11AD5B2'
@@ -16200,13 +16298,18 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/leak-dup.js" <<'AGE
            Q0 在 Q1 之前寫著 48；Q1 課末檢核用 SV.quizCard、正解選項 48 → 提醒（比得到 quizCard 的正解）
            Q2 隨堂練習的題目就寫著自己的答案 77 → 提醒（同一頁）
    1-4 節：X1 例題 x²−5x+6、X2 練習 x²−6x+5（數字一樣、順序不同）→ 不算換情境
-           U1 在 U2 之前寫「35 cm」；U2 答案 35 公分 → 提醒（cm 和公分是同一個單位） */
+           U1 在 U2 之前寫「35 cm」；U2 答案 35 公分 → 提醒（cm 和公分是同一個單位）
+   1-5 節：K1 寫「數列 12 3 4」、K2 答案 1234 → 不報（同一欄空白隔開的數字不黏在一起）
+           V1 驗算型題目「驗算 12×12＝144 是否正確」答案 144 → 同一頁不報
+   1-6 節：C1 答案 517，前一節 1-5 的 C0 已寫著 517 → 提醒，訊息寫出是哪一節
+   1-7 節：D0 寫著 12 公分、0.5、1/2、2026 年、3 1/2；1-8 節的 D1～D4（答案 12 公分、0.5、1/2、2026年）弱辨識度 → 跨節不報
+           D5 答案 3 1/2 → 跨節提醒，訊息照原樣寫「3 1/2」；D6 題目寫「算完檢查對錯」不算驗算題 → 同一頁寫著答案要報 */
 window.DECK = window.DECK || [];
 (function () {
   const fb = (h) => { h.innerHTML = SV.fbox([{ tex: 'x' }]); };
   const pg = (sec, title, phase, extra) => Object.assign({ sec, secName: '洩答', title, points: ['回歸測試頁。'], visual: fb, phase }, extra || {});
   window.DECK.push({
-    ch: 1, title: '洩答與換情境', color: '#9333ea', sections: ['1-1 洩答', '1-2 總和是 248', '1-3 預測與選擇', '1-4 結構與單位'],
+    ch: 1, title: '洩答與換情境', color: '#9333ea', sections: ['1-1 洩答', '1-2 總和是 248', '1-3 預測與選擇', '1-4 結構與單位', '1-5 空白與驗算', '1-6 跨節', '1-7 資料', '1-8 弱辨識度'],
     slides: [
       pg('1-1', 'E1 看一題', '工作範例', { example: { q: '小明有 12 包糖，每包 3 顆，共幾顆？', steps: ['12×3＝36'], ans: '36 顆' } }),
       pg('1-1', 'P1 最後檢查', '課末檢核', { example: { q: '一盒 12 枝筆，買 3 盒共幾枝？', ans: '12×3＝36 顆' } }),
@@ -16230,6 +16333,18 @@ window.DECK = window.DECK || [];
       pg('1-4', 'X2 練習', '隨堂練習', { example: { q: '解 \\(x^{2}-6x+5=0\\)', ans: 'x＝1 或 x＝5' } }),
       pg('1-4', 'U1 提示', '具體操作', { points: ['兩段合起來是 35 cm。'] }),
       pg('1-4', 'U2 練習', '隨堂練習', { example: { q: '15 公分加 20 公分', ans: '35 公分' } }),
+      pg('1-5', 'K1 數列', '具體操作', { points: ['數列 12 3 4'] }),
+      pg('1-5', 'K2 接起來', '隨堂練習', { example: { q: '把數字接起來', ans: '1234' } }),
+      pg('1-5', 'V1 驗算', '隨堂練習', { example: { q: '驗算 12×12＝144 是否正確？', ans: '正確，12×12＝144' } }),
+      pg('1-5', 'C0 補充', '具體操作', { points: ['等一下會用到 517。'] }),
+      pg('1-6', 'C1 下一節的練習', '隨堂練習', { example: { q: '500＋17？', ans: '500＋17＝517' } }),
+      pg('1-7', 'D0 資料', '具體操作', { points: ['繩長 12 公分，機率 0.5，一半是 1/2，今年 2026 年，3 1/2 杯水。'] }),
+      pg('1-8', 'D1 帶單位', '隨堂練習', { example: { q: '?', ans: '12 公分' } }),
+      pg('1-8', 'D2 小數', '隨堂練習', { example: { q: '?', ans: '0.5' } }),
+      pg('1-8', 'D3 分數', '隨堂練習', { example: { q: '?', ans: '\\(\\frac{1}{2}\\)' } }),
+      pg('1-8', 'D4 年份', '隨堂練習', { example: { q: '?', ans: '2026年' } }),
+      pg('1-8', 'D5 帶分數', '隨堂練習', { example: { q: '?', ans: '3 1/2' } }),
+      pg('1-8', 'D6 不是驗算題', '隨堂練習', { example: { q: '計算 25×4＝100，算完檢查對錯', ans: '100' } }),
     ],
   });
 })();
