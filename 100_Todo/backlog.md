@@ -23,7 +23,7 @@
   - 付費項目不用：Seedance／MAGI-2 不註冊、不儲值。
   - 這兩類不再列成待決事項，記憶在 `memories/extensions/ad_hoc/notes/20261207-151000-VoxCPM2本機不用與付費影片路線不用.md`。
 - SFace 模型已下載（12-07）：`face_recognition_sface_2021dec.onnx`，38,696,353 bytes，SHA-256 和 opencv_zoo 公布的值相同，放在 `$AGENT_DATA_HOME/media-asset-kit/film-mac/airoot/tools/models/`，castcheck 實跑是 `mode=auto`。
-  - 學測原題比對要先下載大考中心的公開檔並建好指紋；上游只附雜湊的學測國綜選文指紋要不要收進來，也等 Arry 決定。
+  - 學測公開檔：12-07 16:15 Arry 同意下載、不建指紋。`ceec_import.py` 從大考中心官方清單頁下載 111～115 年，共 100 個檔（試題、答案、非選評分原則；7 科，約 58 MB），全部確認是 PDF，存在本機的 `$AGENT_DATA_HOME/exam-data/學測/`，有 `MANIFEST.json`；不進 Drive、Git、技能，著作權屬大考中心。指紋還沒建，所以 mock-exam-builder 的學測原題關卡照樣提示「沒有比，不算通過」。要建時跑 `fingerprint.py build`。上游只附雜湊的學測國綜選文指紋要不要收進來，仍等 Arry 決定。
 - 範圍外看到的問題：
   - `code-animation-video` 兩份 teachers-day-mv 範例的工具評估表，少了之後才新增的 22 個必填列。這是 12-07 之前就有的問題。
   - question-bank-builder 的通過率分層切點（0.40）和上游（0.45）不一致，`bank.py query` 也沒有分層選項。
