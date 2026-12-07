@@ -2,7 +2,7 @@
 
 ## Current state
 
-- Google Flow 拍片（12-07 晚）：新增全域 skill `google-flow-video` 0.1.0＋LazyPack Item 68（改寫自 `mathruffian-dot/shanshiba-workflow-pure-flow`）。三個 Agent 的 chrome-devtools MCP 都連 **Flow 專用 Chrome 設定檔**（`~/.local/share/agent-tools/google-flow-video/chrome-profile`，本機埠 9334；照 readmoo_exporter 的專用 Chrome 做法，9333 留給它）：macOS 擋 Agent 讀 Chrome 的 `DevToolsActivePort`，上游的 `--autoConnect` 連不上。Codex 原本的 `chrome_devtools` 已改成 `--browserUrl`（備份 `~/.codex/config.toml.bak-google-flow-*`）。`video-tool-evaluation` 0.3.0 新增選填列 `paid-google-flow`；週一 mathruffian 盤點已加這個 repo（baseline `6dda281`）。第一次深度核對 A3／B16 全修，48 項離線測試；跨專案踩坑與埠號分配表記在 ad_hoc note `20261207-220000-agent操作chrome用專用設定檔加固定埠.md`。
+- Google Flow 拍片（12-07 晚）：全域 skill `google-flow-video` 0.2.0＋LazyPack Item 68（改寫自 `mathruffian-dot/shanshiba-workflow-pure-flow`），週一 mathruffian 盤點已納入（baseline `6dda281`，ledger 已記第一次深度核對）。三個 Agent 的 chrome-devtools MCP 都連 Flow 專用 Chrome 設定檔（`~/.local/share/agent-tools/google-flow-video/chrome-profile`，本機埠 9334；照 readmoo 的專用 Chrome 做法，9333 是它的）；Mac mini 已登入，關掉重開仍是登入狀態。12-07 23:30 實拍兩鏡成功、Arry 驗收可以，實拍結果已寫回技能（flow-ui.md 重寫、響度以講話鏡為準）；之後依 Arry 指示清除測試資料：本機資料夾在垃圾桶，Flow 兩個專案已永久刪除（Flow 刪除沒有垃圾桶）。跨專案踩坑：ad_hoc note `20261207-220000-agent操作chrome用專用設定檔加固定埠.md`、`20261207-235500-刪除前沒查證就說可以救回結果是永久刪除.md`。
 - 12-07 mathruffian 上游與全部待辦（一整天）：上游整合、23 條提案全數修改、學測與會考指紋（學測 111～115 公開檔已下載到本機 `$AGENT_DATA_HOME/exam-data/學測/`）、niansia/taiwan-exam 第一次深度核對都已完成。核對紀錄三個群組全部 open_a=0、open_b=0。跨卷素材改成只提醒（mock-exam-builder 0.11.0）；VoxCPM2 本機不用、付費影片路線不用（記憶 ad_hoc 20261207-151000）；SFace 模型已下載。逐項見 `100_Todo/backlog.md`〈mathruffian 每週上游整合提案（12-07）〉。
 - 個人風格（12-07）：主版本 `codex_symlink/knowledge/arry-personal-style.yaml`（v4.9，視覺版 `Arry 個人風格提案.html`），色票、字型、元件格式（按鈕、卡片、標籤、標題、輸入框、進度條）都定案；已寫回七件作品並重新部署錯題網站、Jack 感恩餐會、聲音課簡報（其他 repo 的 commit 已推送）。`core-rules.md`〈個人風格優先序〉：當次指示 → 個人風格 → 技能預設；15 個輸出型技能各加兩行指標，不改輸出格式。套用腳本在 `codex_symlink/workflows/personal-style-apply/`。
 - 安全防線（12-02～03）：Codex／Claude 封鎖規則補上 `git clean` 強制組合、`diskutil` 抹除、`reboot`、位置在後的 force push；AntiGravity 有共用危險指令 hook `cross-device-sync/scripts/agent-guardrails-hook.py`（註冊名 `arry-guardrails`，桌面版重開後載入）；讀金鑰與 `.env` 第二道鎖；Codex 過寬放行已清（剩 27 條，0 條整類）。`apply-agent-guardrails.py --sync-root <S>` 檢查模式必須 `GUARDRAILS_RESULT=ok`。共用資料層每週更新時做本機硬連結快照（`$AGENT_DATA_HOME/snapshots/codex_symlink/`）。每週更新排程改 04:30。命令列 Codex 改 `gpt-6.2-sol`（五個專案已同步）。細節：私有 `knowledge/upstream-sources.md` 2026-12-02 段、`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-02）〉。
@@ -79,4 +79,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-12-07 22:30，Claude Code（Opus 5.5），device=Mac-mini；新增 google-flow-video 0.1.0＋LazyPack Item 68、三 Agent chrome-devtools MCP（Flow 專用 Chrome，9334）、週一盤點納入；commit 見本次推送。
+- 2026-12-08 00:10，Claude Code（Opus 5.5），device=Mac-mini；收工：google-flow-video 0.2.0＋LazyPack Item 68、三 Agent chrome-devtools MCP（Flow 專用 Chrome 9334）、週一盤點納入、實拍驗收與測試資料清除；commit 已推送，LazyPack 與鏡像見本次收工檢查。
