@@ -97,7 +97,7 @@ name: homework-grader
 description: "觸發：批改作業、改考卷、批改練習、判讀考卷上學生寫了什麼、找哪一步錯、規準給分、證明與畫圖批改。逐題判讀並寫回饋。"
 metadata:
   short-description: "判讀考卷作答痕跡、批改練習與作業、規準給分、證明與畫圖批改"
-  version: "0.6.1"
+  version: "0.6.2"
   last-updated: "2026-12-07"
 ---
 
@@ -161,7 +161,7 @@ metadata:
 3. **痕跡分類**：學生作答／學生草稿／劃掉／空白／評分記號／分數／紅筆訂正／背面透字／塗鴉。老師或家長的筆跡不能當成學生作答。細節見 `trace-reading.md`。
 4. **只轉寫、不評分**：學生的字逐行照抄，不補不改；劃掉的不抄；看不清寫 `?`；圖寫〔圖：…〕。判讀不穩時另外再獨立轉寫一次互相核對。
 5. **抄最後答案**：先看答欄、括號，再看最後一行；照抄到 `final`。
-6. **判斷等價**：`python-tools-python scripts/check_answer.py`；不要自己心算對錯。題目要求寫法就加 `--form`：最簡根式 `simplest-radical`（一律精確比對，正解有根號時寫小數近似值算錯；答案是有理數時 `5.0`、`2.50` 照樣判對，根號前的係數寫成 `1.0√3` 要擋；細節見 `references/rubric-grading.md`〈最簡根式怎麼判〉）、最簡分數 `lowest-terms`、計算題要算出一個數 `number`（照抄題目算式 `403²`、`2+3` 值雖然相同也不算）。程式回 `unreadable` 或 `needs_review` 時，核對後再定案；`1 7` 這種數字中間有空白、看不出是一個數還是兩個數的，或 `2 (3)/4`、`2 (3/4)` 這種整數後面空一格接括號分數、看不出是帶分數還是相乘的，回 `unreadable`，回頭看原圖。
+6. **判斷等價**：`python-tools-python scripts/check_answer.py`；不要自己心算對錯。題目要求寫法就加 `--form`：最簡根式 `simplest-radical`（一律精確比對，正解有根號時寫小數近似值算錯；答案是有理數時 `5.0`、`2.50` 照樣判對，根號前的係數寫成 `1.0√3` 要擋；細節見 `references/rubric-grading.md`〈最簡根式怎麼判〉）、最簡分數 `lowest-terms`、計算題要算出一個數 `number`（照抄題目算式 `403²`、`2+3` 值雖然相同也不算）。程式回 `unreadable` 或 `needs_review` 時，核對後再定案；回 `unsupported_form: true`（巢狀根號、分母是含根號的多項式這類程式沒辦法自動化簡判斷的寫法）時判錯，`form_issues` 已附給學生的提示，把 `unsupported_form` 和 `needs_review: true` 一起抄進 `GRADING.json`，由人確認；`1 7` 這種數字中間有空白、看不出是一個數還是兩個數的，或 `2 (3)/4`、`2 (3/4)` 這種整數後面空一格接括號分數、看不出是帶分數還是相乘的，回 `unreadable`，回頭看原圖。
 7. **答錯才找錯**：找最上面那一個錯的步驟，寫 `first_error`（第幾行、逐字引文、為什麼、怎麼改）。選擇題、填充題旁邊有草稿算式時也一樣：草稿照抄成 `transcription`，從草稿找第一個錯的步驟；沒有寫算式就照第 8 步推測，回饋寫明看不到過程。有等號鏈或解方程式就跑 `scripts/check_steps.py`（解方程式把題目那一行放第一行）。行號或引文對不上就只留文字。
 8. **沒寫完推測停在哪一步**：依已寫的最後一步與正解比對，寫 `stopped_at`，一律標推測，並寫依據哪一行。
 9. **錯因與誤解代碼**：錯因用錯題拆解卡五類（觀念不清／條件漏看／計算失誤／題意誤解／方法選錯）；誤解代碼用 `misconceptions.md` 的代碼，和 `math-practice-kit` 遊戲同一套。
@@ -405,6 +405,7 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/grading-json.md" <<'AGENT
 | `confidence` | 是 | 0～1；這一題整體判定的把握 |
 | `needs_review` | 是 | 要不要人確認；信心低於 0.7、`unreadable`、各次判讀不一致時一定是 `true`。讀這份檔的程式把 `verdict: unreadable` 和 `needs_review: true` 都當成「需覆核」 |
 | `review_reason` | 否 | 為什麼要覆核 |
+| `unsupported_form` | 否 | `check_answer.py` 回 `unsupported_form: true` 時照抄：答案的寫法程式沒辦法自動化簡判斷（巢狀根號、分母是含根號的多項式），這時 `needs_review` 一定是 `true`。`make_report.py` 會把這個原因接在需覆核原因後面，印在 `GRADING.md`〈需要人確認〉和回饋單；`redpen.py` 的批註可以用它寫「請寫成最簡根式」 |
 | `evidence` | 是 | 判定依據：看到了什麼（例如「括號內鉛筆 D；旁邊 56=8×7」） |
 | `redpen` | 否 | 要疊在照片上的紅筆，見下節 |
 | `photo` | 否 | 多張照片時，這一題在哪一張（檔名或從 0 起的序號） |
@@ -453,6 +454,7 @@ ERROR（要修到沒有）：
 - 出現姓名、座號、學號、班級這類欄位名稱。
 - 分數不合規準：向度的 `score` 不是數字、是負數、超過那個向度的 `max`，或有 `levels` 卻不是其中一級（不給中間值）；整題 `score` 是負數或超過 `max`。
 - `correction` 不是字串。
+- `unsupported_form` 不是 true／false；或是 `true` 而 `needs_review` 不是 `true`。
 - `rubric_examples` 不是 4 格，或某一格不是字串、字串陣列、`null`。
 - 滿分舉例（`rubric_examples` 第一格）裡的等式或不等式，相鄰兩邊都算得出數卻不成立（等號精確比對，`≈` 不驗，含字母的一邊不驗）。
 
@@ -766,6 +768,7 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/rubric-grading.md" <<'AGE
 - 根號前的係數寫成 `1.0√3`、`2.0√3` 要擋，回饋「根號前的係數是整數，不用寫小數點」；`2.50+√3` 這種有根號的答案，小數尾巴的 0 也要拿掉。
 - 負號寫在整個分數外面算最簡：`-(2√3+1)/2`、`-(4√2+3)/6` 判對；`-(2√3+2)/2` 還能約分，判錯。
 - 負負要化簡：`-(-2√3+1)/2`、`-(-1-√5)/2`、`4-(-√3)` 判錯；含字母的答案（`-(-2√3x)`、`1-(-2√3x)`）一樣擋，`-2√3x`、`-(2√3x+1)` 不擋。
+- 程式沒辦法自動化簡判斷的寫法：根號裡還有根號（`√(3+2√2)`）、分母是含根號的多項式（`1/(√2+√3)`）。這種寫法一定不是最簡根式，判錯；`form_issues` 是具體原因加上「這種寫法程式沒辦法自動化簡判斷，請寫成最簡根式；老師會人工確認」，並回 `unsupported_form: true`、`needs_review: true`。只有單一根號的分母（`1/√2`）程式判得了，照一般規則回「分母還有根號」。
 - 帶分數 `2 3/4`、`1 1/(16)`、`2又1/3`、LaTeX 的 `2\frac{3}{4}` 換成假分數比對（`2\cdot\frac{3}{4}`、`2\times\frac{3}{4}` 照相乘）；`2 (3)/4`、`2 (3/4)`（括號裡只有一個分數）可能是帶分數也可能是相乘，回 `unreadable`＋`needs_review`，回頭看原圖再定；括號裡還有別的運算（`3 (2/3+1)`）照相乘算；多小題作答 `(1) 3 (2) 2 (3)/4` 裡的 `(3)` 不當成小題編號，第 (2) 小題就回 `unreadable`；但跳過後小題數會不夠時（`(1)3 (2)/4`），`(2)` 仍當成編號。
 
 ## 模式 D：評分規準給分（會考 0～3 級分、多向度規準、其他科簡答）
@@ -1252,7 +1255,7 @@ import sympy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mathparse import (ParseError, clean, exact_equal, fraction_issues, number_issues,  # noqa: E402
-                       parse, parse_sympy, radical_issues, same_value, to_sympy)
+                       parse, parse_sympy, radical_issues, same_value, to_sympy, UNSUPPORTED_HINT, unsupported_radical)
 
 VERDICTS = ("correct", "incorrect", "unreadable", "blank")
 BLANK_WORDS = {"", "空白", "沒寫", "未作答", "未答", "不會", "(空白)", "(沒寫)", "〔空白〕", "-", "—"}
@@ -1501,7 +1504,18 @@ def check_number(given: str, expect: str, form: str = "any", tolerance: float | 
     else:
         equal = same_value(g_val, e_val, tolerance)
     issues: list[str] = []
-    if equal and form != "any":
+    unsupported = None
+    if form == "simplest-radical" and (equal or review):
+        try:
+            unsupported = unsupported_radical(g_body)
+        except ParseError:
+            unsupported = None
+    if unsupported:
+        # 巢狀根號、分母有多項根式：逐項的原因（「同一項有兩個根號」）會誤導，改給一個具體原因加上提示；
+        # 這種寫法一定不是最簡根式，判錯，同時交給人確認（上游 classroom-kit 判錯並提示寫成最簡根式）
+        issues = [unsupported, UNSUPPORTED_HINT]
+        review = True
+    elif equal and form != "any":
         try:
             if form == "simplest-radical":
                 issues = radical_issues(g_body)
@@ -1527,7 +1541,7 @@ def check_number(given: str, expect: str, form: str = "any", tolerance: float | 
     return _result("correct" if ok else "incorrect", kind, given_value=_fmt(g_val), expect_value=_fmt(e_val),
                    value_equal=equal, form_ok=(not issues) if form != "any" else None,
                    form_issues=issues or None, unit=unit_info, note="；".join(notes),
-                   needs_review=review)
+                   needs_review=review, unsupported_form=True if unsupported else None)
 
 
 def factored_issues(body: str) -> list[str]:
@@ -1913,10 +1927,11 @@ def check_parts(given, expect_parts: list, defaults: dict) -> dict:
     else:
         verdict = "incorrect"
     needs = ambiguous or any(r.get("needs_review") for r in results)
+    unsupported = True if any(r.get("unsupported_form") for r in results) else None
     note = "從整句話裡自動抓各部分，請核對抓到的片段" if ambiguous else ""
     return _result(verdict, "parts", parts=[{"given": p, **r} for p, r in zip(pieces, results)],
                    correct_parts=sum(v == "correct" for v in verdicts), total_parts=n,
-                   needs_review=needs, note=note)
+                   needs_review=needs, note=note, unsupported_form=unsupported)
 
 
 # ───────────── 入口 ─────────────
@@ -3014,6 +3029,10 @@ def check(doc: dict) -> tuple[list[str], list[str]]:
             errors.append(f"{tag}：信心 {conf} 低於 {REVIEW_THRESHOLD}，needs_review 要是 true")
         if verdict == "unreadable" and it.get("needs_review") is not True:
             errors.append(f"{tag}：看不清的題目 needs_review 要是 true")
+        if it.get("unsupported_form") is not None and not isinstance(it.get("unsupported_form"), bool):
+            errors.append(f"{tag}：unsupported_form 要是 true／false")
+        elif it.get("unsupported_form") and it.get("needs_review") is not True:
+            errors.append(f"{tag}：unsupported_form 是 true（程式沒辦法自動判斷的寫法），needs_review 要是 true")
         if "final" not in it:
             errors.append(f"{tag}：缺 final（沒寫就填空字串）")
         fe = it.get("first_error")
@@ -3199,6 +3218,17 @@ def check_rubric_examples(it: dict, tag: str, errors: list, warnings: list) -> N
                     errors.append(f"{tag}：滿分舉例的式子「{seg}」不成立（{a} {op} {b}）；先修正規準的舉例再拿來對照")
 
 
+UNSUPPORTED_REASON = "寫法程式沒辦法自動化簡判斷（巢狀根號或分母有多項根式），要人工確認"
+
+
+def review_text(it: dict) -> str:
+    """需覆核的原因：review_reason；程式判不了的寫法（unsupported_form）一併寫出。"""
+    reasons = [str(it["review_reason"])] if it.get("review_reason") else []
+    if it.get("unsupported_form") is True:
+        reasons.append(UNSUPPORTED_REASON)
+    return "；".join(reasons) or "信心不足"
+
+
 def correction_label(it: dict) -> str:
     """回饋單上訂正參考的標題：0 級是完整解答，滿分是延伸提醒，其他是接著學生的寫法完成。"""
     score, imax = it.get("score"), it.get("max")
@@ -3373,7 +3403,7 @@ def build_markdown(doc: dict, title: str) -> str:
     if review:
         out += ["", "## 需要人確認", ""]
         for it in review:
-            out.append(f"- {qname(it.get('id'))}：{it.get('review_reason') or '信心不足'}")
+            out.append(f"- {qname(it.get('id'))}：{review_text(it)}")
     unassigned = doc.get("unassigned") or []
     if unassigned:
         out += ["", "## 對不到題目的痕跡", ""]
@@ -3434,6 +3464,8 @@ def build_html(doc: dict, title: str, images: dict, base: Path, embed: bool) -> 
         if it.get("needs_review"):
             parts.append("<span class=\"tag review\">需覆核</span>")
         parts.append("</div>")
+        if it.get("needs_review"):
+            parts.append(f"<div class=\"label review\">需覆核：{esc(review_text(it))}</div>")
         if it.get("question"):
             parts.append(f"<div class=\"label\">題目</div><div>{esc(str(it['question']))}</div>")
         work = it.get("transcription") or []
@@ -3688,6 +3720,7 @@ import sympy
 __all__ = [
     "ParseError", "clean", "parse", "to_sympy", "parse_sympy", "radical_issues",
     "fraction_issues", "terms_of", "same_value", "simplest_shape", "exact_equal", "number_issues",
+    "unsupported_radical", "UNSUPPORTED_HINT",
 ]
 
 
@@ -4063,6 +4096,21 @@ def _square_free(n: int) -> bool:
 
 
 DOUBLE_NEG = "負負還沒化簡（減去負數要改成加）"
+UNSUPPORTED_HINT = "這種寫法程式沒辦法自動化簡判斷，請寫成最簡根式；老師會人工確認"
+
+
+def unsupported_radical(text: str) -> str | None:
+    """程式沒辦法精確化簡判斷的根式寫法：根號裡還有根號（√(3+2√2)），或分母是含根號的多項式（1/(√2+√3)）。
+    回傳具體原因；不是這兩種寫法回 None。單一根號的分母（1/√2）程式判得了，不算。"""
+    node = parse(text)
+    for m in _walk(node):
+        if m[0] == "sqrt" and any(c[0] == "sqrt" for c in _walk(m[1])):
+            return "根號裡還有根號"
+        if m[0] == "div":
+            den = _strip(m[2])
+            if den[0] in ("add", "sub") and any(c[0] == "sqrt" for c in _walk(den)):
+                return "分母是含根號的多項式，還沒有理化"
+    return None
 
 
 def _has_double_neg(node) -> bool:
@@ -6672,6 +6720,31 @@ def test_rubric_examples_are_not_printed_for_students():
     page = build_html(_ex_doc(3), "t", {}, Path("."), False)
     md = build_markdown(_ex_doc(3), "t")
     assert "彩帶夠長" not in page and "彩帶夠長" not in md
+
+
+# ───── classroom-kit 5-1：unsupported_form 要一併顯示在需覆核的原因 ─────
+def _unsup_doc(**extra):
+    doc = copy.deepcopy(GOOD)
+    doc["items"] = [{"id": "5", "final": "1/(√2+√3)", "verdict": "incorrect", "error_category": "觀念不清",
+                     "stopped_at": {"step": "沒有理化", "basis": "答案", "inferred": True},
+                     "feedback": "值是對的，分母要有理化。", "confidence": 0.8, "needs_review": True,
+                     "unsupported_form": True, "evidence": "check_answer", **extra}]
+    return doc
+
+
+def test_unsupported_form_rules():
+    assert errors_of(_unsup_doc()) == []
+    assert any("unsupported_form 是 true" in e for e in errors_of(_unsup_doc(needs_review=False)))
+    assert any("true／false" in e for e in errors_of(_unsup_doc(unsupported_form="yes")))
+
+
+def test_unsupported_reason_shown_with_review():
+    md = build_markdown(_unsup_doc(review_reason="分母寫法特殊"), "t")
+    page = build_html(_unsup_doc(), "t", {}, Path("."), False)
+    assert "第 5 題：分母寫法特殊；寫法程式沒辦法自動化簡判斷" in md
+    assert "需覆核：寫法程式沒辦法自動化簡判斷" in page
+    plain = build_markdown(_unsup_doc(unsupported_form=False), "t")
+    assert "第 5 題：信心不足" in plain and "程式沒辦法" not in plain
 AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_MAKE_REPORT_PY_E104167CD3
 
 # homework-grader/tests/test_redpen_ring.py
@@ -7371,6 +7444,38 @@ def test_latex_mixed_number_shape():
                                           (r"\frac{3}{4}", "3/4")])
 def test_latex_multiplication_unchanged(given, expect):
     assert check(given, expect)["verdict"] == "correct", given
+
+
+# ───── classroom-kit 5-1：程式沒辦法精確處理的寫法（巢狀根號、分母有多項根式）─────
+from mathparse import UNSUPPORTED_HINT
+
+
+@pytest.mark.parametrize("given,expect,reason", [
+    ("√(3+2√2)", "1+√2", "根號裡還有根號"),
+    ("√(4+2√3)", "1+√3", "根號裡還有根號"),
+    ("√(2+√3)", "(√6+√2)/2", "根號裡還有根號"),
+    ("1/(√2+√3)", "√3-√2", "分母是含根號的多項式"),
+    ("(√3+1)/(√3-1)", "2+√3", "分母是含根號的多項式"),
+    ("1/(1+√2+√3)", "(2+√2-√6)/4", "分母是含根號的多項式"),
+])
+def test_unsupported_forms_are_wrong_flagged_and_reviewed(given, expect, reason):
+    res = check(given, expect, **SR)
+    assert res["verdict"] == "incorrect" and res["needs_review"] is True and res["unsupported_form"] is True
+    assert reason in res["form_issues"][0] and res["form_issues"][1] == UNSUPPORTED_HINT
+    assert "同一項有兩個根號" not in "".join(res["form_issues"])          # 舊版給的原因會誤導
+
+
+@pytest.mark.parametrize("given,expect", [("1/√2", "√2/2"), ("√12", "2√3"), ("(1+√5)/2", "(1+√5)/2"),
+                                          ("√(3+2√2)", "5")])
+def test_supported_or_wrong_value_has_no_unsupported_flag(given, expect):
+    res = check(given, expect, **SR)
+    assert "unsupported_form" not in res, given                      # 值不對（最後一個）就只是答錯
+
+
+def test_unsupported_only_for_simplest_radical_form():
+    assert "unsupported_form" not in check("1/(√2+√3)", "√3-√2")   # form any：只比值
+    res = check("(1) 1/(√2+√3) (2) 3", ["√3-√2", "3"], form="simplest-radical")
+    assert res["unsupported_form"] is True and res["needs_review"] is True
 AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_SIMPLEST_RADICAL_SHAPE_PY_40FBCA9854
 
 # homework-grader/tests/test_vote.py

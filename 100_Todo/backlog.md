@@ -34,6 +34,8 @@
   - code-animation-video 兩份範例補上 22 列，通過驗證。
   - `knowledge/讀音換字表.md` 收進 41 列新規則（放〈其他團隊的紀錄〉，〈本機紀錄〉沒動）。
   - straight-a_student 整合清單已 commit（`c467d7e`）；`個人資產索引.md` 的 Obsidian 鏡像已同步。
+- 12-07 17:08 Arry 要求「確認所有 A、B 級問題都已修復」：逐條對照 ledger，補修 taiwan-cap-exam 7 條（mock-exam-builder 0.10.0）、classroom-kit 4 條（math-practice-kit 0.6.1、math-concept-page 0.5.1、homework-grader 0.6.2），新檢查一律只給 WARN，舊卷結果不變。每一組都經獨立審查與複驗。三個群組的 ledger 現在 open_a=0、open_b=0（niansia/taiwan-exam 從沒做過深度核對）。
+  - 審查後留下的低嚴重度（不影響結束碼，只是提醒準不準）：附圖兩條長度互相矛盾時可能點名寫對的那條；「數列 12 3 4」黏成 1234、驗算題被報「寫著答案」；同 group 的同名量衝突不報；圖檔路徑大小寫不同不算同一張。
 - 還要 Arry 自己看的：media-asset-kit 22 條自動換字規則是 Agent 判斷的，可以再看一遍。
 
 ## Mac 本機路線全面接進 skill（11-26）

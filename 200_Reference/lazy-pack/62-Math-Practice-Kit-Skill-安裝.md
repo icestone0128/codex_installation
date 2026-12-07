@@ -174,7 +174,7 @@ name: math-practice-kit
 description: "觸發：段考或小考出題（各科，數學可驗算）、雙向細目表、證明題、情境題、熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
   short-description: "各科出題（Word 題目卷＋答案卷＋雙向細目表）、照題型卡出題與盲測、練習小遊戲、分類進框與熟練練習；數學另有 SymPy 驗答案、證明題與拖拉解題等理解型遊戲"
-  version: "0.6.0"
+  version: "0.6.1"
   last-updated: "2026-12-07"
 ---
 
@@ -251,7 +251,7 @@ python-tools-python ../math-concept-page/scripts/geometry_renderer.py spec.json 
 
 ## 自動驗答案與分析題
 
-- 選擇題加 `check` 欄位（`value`／`form`／`statement`／`relation`／`proof`），`make_exam_docx.py` 每次執行（含 `--check`）都會呼叫 `scripts/check_items.py` 用 SymPy 驗答案，驗不過就一個檔都不寫；沒有 `check` 的選擇題會警告「未自動驗證」。非選題的小題也可以寫 `check`（`value`／`form`）驗最後答案；非選題寫「下列何者」這類要看選項的問法會警告。同一次也會提醒「同卷互給答案」（一題的答案寫在別題題幹、兩題考同一個算式；由程式提醒、人工判斷，一律是 WARN、不擋卷，已知漏報見 `exam-paper.md`），並擋「規準一致性」（滿分要有舉例、公開描述不寫算式與答案、給分舉例的等式要成立）。格式見 `references/exam-paper.md`〈自動驗答案〉〈非選擇題〉〈規準一致性檢查〉。
+- 選擇題加 `check` 欄位（`value`／`form`／`statement`／`relation`／`proof`），`make_exam_docx.py` 每次執行（含 `--check`）都會呼叫 `scripts/check_items.py` 用 SymPy 驗答案，驗不過就一個檔都不寫；沒有 `check` 的選擇題會警告「未自動驗證」。非選題的小題也可以寫 `check`（`value`／`form`）驗最後答案；非選題寫「下列何者」這類要看選項的問法會警告。同一次也會提醒「同卷互給答案」（一題的答案寫在別題題幹、兩題考同一個算式；由程式提醒、人工判斷，一律是 WARN、不擋卷，已知漏報見 `exam-paper.md`），並擋「規準一致性」（滿分要有舉例、公開描述不寫算式與答案、給分舉例的等式要成立）；附圖寫了 `points` 與 `facts` 時會核對座標和題目數據一致，數據不同的題目共用同一張圖也會提醒（都只提醒）。格式見 `references/exam-paper.md`〈自動驗答案〉〈非選擇題〉〈規準一致性檢查〉。
 - 證明題（理由填空、步驟排序、找錯的依據、完整證明）寫在 `proof` 欄位：`scripts/check_proof.py` 把每一步代入一組具體坐標驗證，並檢查全等性質、對應邊角等理由的依據真的在前面；選擇題的四個選項也由它驗。格式見 `references/exam-paper.md`〈證明題〉，題型選擇與 0～3 分規準見 `references/diagnosis-items.md`。
 - 同一題位用 `variants` 放三題同型換數字，`--variant K` 產生平行卷，給複習與變形測試用。
 - 找錯、判斷＋理由、反推缺少的條件、多步推理這四種分析題，以及信心勾選（`layout.confidence_boxes`）、會考非選 0～3 分自評（小題的 `rubric`）、間隔複習，讀 `references/diagnosis-items.md`；它也說明怎麼從學生實際的錯挑題型。
@@ -19658,7 +19658,7 @@ python-tools-python scripts/make_exam_docx.py <工作資料夾>/spec.json --chec
 | 和題庫原題太像（`question-bank-builder` 的 `fingerprint.py`：中文 4 字片段、英文 5 字片段、選文 30 字段） | 超過門檻 ERROR（不可照抄官方題）、接近門檻 WARN |
 | 數學卡（`MATH-…`）的題目 | 交給 `check_items.py`：驗不過 ERROR，沒有 `check` 欄位 WARN「未自動驗證」 |
 
-- 原題指紋：題庫有 `指紋/fingerprints.json` 就用它，沒有就當場用 `fingerprint.build` 算（只在記憶體與系統暫存，不寫進題庫）；`--fingerprints <檔>` 可以另外指定（例如合併了官方會考指紋的檔）。指紋只抓得到字面相同，抓不到改寫：寫題時本來就不看官方原題。
+- 原題指紋：題庫有 `指紋/fingerprints.json` 就用它，沒有就當場用 `fingerprint.build` 算（只在記憶體與系統暫存，不寫進題庫）；`--fingerprints <檔>` 可以另外指定（例如合併了官方會考指紋的檔）。指紋只抓得到字面相同，抓不到改寫：寫題時本來就不看官方原題。練習題和「同一份講義已公布的例題」比（數字一樣、只換情境，或答案一樣）不在這裡做：講義就是觀念頁，例題和練習頁都在同一份 deck 裡，所以由 `math-concept-page` 的 `verify_deck.js` 檢查（只提醒）。
 - `--json` 輸出 `errors`、`warnings`、`measures`（正解字母序列、各字母題數、正解是最長選項的題號）。
 - check 通過不代表題目沒問題：題意歧義、兩個都對、知識有爭議這些要靠盲測。
 
@@ -20684,6 +20684,7 @@ python3 $CR notes --keyword 根式               # 觀念補強筆記（每單�
 4. `unit` 與課綱代碼都查過，代碼敘述對得上。
 5. 干擾項各自對應一種常見錯誤，不是隨便湊的數字。
 6. 題幹說「如圖」就一定附圖，圖上的標記和題幹一致；圖不依比例時要寫明。題幹、小題、證明的已知與求證、任何一個變體提到圖卻沒有 `figure`，腳本一律 ERROR、不寫檔（變體不沿用原題的圖，要自己帶）。
+7. 附圖數據核對（只提醒，不擋卷）：`figure` 可以另寫 `points`（畫圖用的座標，例如 `{"A": [0, 0], "B": [6, 0], "C": [0, 8]}`）與 `facts`（題目給的條件，例如 `["AB=3", "AC=4", "<BAC=90°", "M mid BC", "AB//CD", "AB perp AC"]`，寫法同證明題的 fact，另加 `AB=3` 這種長度；`°`、全形＝、∠、cm 或公分、`3/2`、`√2` 都讀得懂）。`check_items.py` 每條長度各算一個縮放倍率，取和最多條一致的倍率，比例不一致的長度逐條點名（誤差 1.5% 內算一致；只有一條長度時說明無法對照比例）；平行、垂直、角度誤差 1° 內，中點要在線段中間；不成立、只寫了一半、或條件讀不懂（「沒有自動核對」）都列成 WARN。沒寫 `points`／`facts` 的圖不核對座標，`make_exam_docx.py` 會說「N 張附圖沒寫 points／facts，未核對」。另外，同一個圖檔（`./f.png` 和 `f.png` 算同一張）被數據衝突的題目共用也會 WARN：同名的量不同值（一題 AB=6、一題 AB=9，包括變體換了數字卻沿用原圖），或沒有具名數據時兩題的數字互不包含。同一個 `group` 的題組、寫「承上」的題目、只差小題編號或多了新條件的，都不算；概念題（題目沒有數字）也不算。
 7. 數學式都用大括號標記，沒有直接打 ²、√ 這類字元。
 8. 全卷：總分、各層次比例、各章節分量、正解字母分布都合理。
 9. 題目卷沒有洩題：不能出現答案、詳解、層次名稱（腳本產出後會掃描並 WARN）。
@@ -25065,6 +25066,10 @@ exit code：0 全部通過（可能有未自動驗證的題目或警告，同卷
    科目：meta.subject 沒寫是數學；寫「非數學」「non-math」是非數學；有「數學」這個詞或英文整個字 math、mathematics 是數學
    （aftermath 不算）；其他科目不是。案例和 math-concept-page 的 verify_deck.js 共用（tests/subject_cases.json）。
 9. 變體的小題不沿用原小題的 check；原小題有 check、變體沒寫時列成 SKIP「未自動驗證」，和選擇題一樣。
+10. 附圖數據（figure 寫了 points 與 facts 時；位置標「（附圖）」；一律 WARN）：每條長度（"AB=3"）各算一個縮放倍率，取和
+   最多條一致的倍率，不一致的長度逐條點名，只有一條長度時說明無法對照比例；平行、垂直、中點、角度要在座標上成立（長度與
+   中點誤差 1.5%、角度 1°）；條件先統一寫法（°、全形、∠、cm／公分、3/2、√2）；只寫一半或讀不懂列「沒有自動核對」。
+   同一個圖檔（路徑先正規化）被數據衝突的題目共用也 WARN；同一個 group、寫「承上」、只差小題編號或多了新條件的不算。做法參考 math-classroom-kit 的 geomcheck（MIT）。
    「批改提醒和公開描述逐字一致」不適用：格式裡只有一份描述，舉例照位置掛在每一級底下，不重抄描述。
    做法參考 math-classroom-kit 各單元的 leakcheck、rubriccheck 檢查（MIT）。
 
@@ -25076,6 +25081,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import os
 import re
 import sys
 from math import gcd
@@ -25978,6 +25985,187 @@ def as_text(v) -> str:
     return "".join(str(x) for x in v if x is not None) if isinstance(v, list) else str(v if v is not None else "")
 
 
+# ══════════════════════ 附圖數據核對（2026-12-07 報告 2-6） ══════════════════════
+FIG_TOL = 0.015            # 長度、中點的相對誤差（座標常只取到小數 2 位）
+FIG_DEG = 1.0              # 角度、平行、垂直的容許誤差（度）
+FIG_UNITS = re.compile(r"(平方公分|平方公尺|公分|公尺|公里|毫米|公釐|cm|mm|km|m|度|°)$", re.I)
+SEG_LEN = re.compile(rf"^({check_proof.NAME})({check_proof.NAME})=(.+)$")
+
+
+def normalize_fact(text) -> str:
+    """附圖條件先統一寫法：全形、∠、∥、⊥、°、單位（cm、公分…）、bar(AB) 都換掉；分數與根號留給 try_value 算。"""
+    t = normalize_math(text).replace(" ", "")
+    t = t.replace("∠", "<").replace("∥", "//").replace("⊥", "perp").replace("△", "")
+    t = re.sub(r"bar\(([A-Z][0-9']*[A-Z][0-9']*)\)", r"\1", t)
+    while FIG_UNITS.search(t):
+        t = FIG_UNITS.sub("", t)
+    return t
+
+
+def _dir_deg(F, a, b):
+    (x1, y1), (x2, y2) = F.pt(a), F.pt(b)
+    return math.degrees(math.atan2(y2 - y1, x2 - x1)) % 180
+
+
+def _length_fact(F, t):
+    """「AB=3」「AB=3/2」「BC=√2」：回傳 (座標量到的長度, 題目給的長度)；不是長度條件回 None。"""
+    m = SEG_LEN.match(t)
+    if not m or re.fullmatch(rf"(?:{check_proof.NAME}){{2}}", m.group(3)):
+        return None
+    want = try_value(m.group(3))
+    if want is None:
+        raise check_proof.ProofError(f"長度「{m.group(3)}」讀不懂")
+    want = float(want)
+    if not want > 0:
+        raise check_proof.ProofError("長度要是正數")
+    d = F.dist(m.group(1), m.group(2))
+    if not math.isfinite(d):
+        raise check_proof.ProofError("座標不是有限的數")
+    return d, want
+
+
+def _fact_ok(F, t) -> bool:
+    """長度以外的一條附圖條件在座標上成不成立（t 已經 normalize_fact 過）。讀不懂丟 check_proof.ProofError。"""
+    m = re.fullmatch(rf"<((?:{check_proof.NAME}){{3}})=(.+)", t)
+    if m and not re.fullmatch(rf"<(?:{check_proof.NAME}){{3}}", m.group(2)):
+        deg = try_value(m.group(2))
+        if deg is None:
+            raise check_proof.ProofError(f"角度「{m.group(2)}」讀不懂")
+        a = check_proof.names(m.group(1))
+        return abs(F.angle(*a) - float(deg)) <= FIG_DEG
+    f = check_proof.parse_fact(t)
+    typ = f["type"]
+    if typ == "seg":
+        d1, d2 = F.dist(*f["a"]), F.dist(*f["b"])
+        return abs(d1 - d2) <= FIG_TOL * max(d1, d2)
+    if typ in ("par", "perp"):
+        diff = abs(_dir_deg(F, *f["a"]) - _dir_deg(F, *f["b"])) % 180
+        diff = min(diff, 180 - diff)
+        return (diff <= FIG_DEG) if typ == "par" else (abs(diff - 90) <= FIG_DEG)
+    if typ == "mid":
+        (x1, y1), (x2, y2) = F.pt(f["seg"][0]), F.pt(f["seg"][1])
+        mx, my = F.pt(f["m"])
+        return math.hypot(mx - (x1 + x2) / 2, my - (y1 + y2) / 2) <= FIG_TOL * F.dist(*f["seg"])
+    if typ == "ang":
+        return abs(F.angle(*f["a"]) - F.angle(*f["b"])) <= FIG_DEG
+    return bool(F.holds(f))                              # 全等、相似、角平分線：照證明題的檢查
+
+
+def _iter_figures(spec):
+    """所有附圖：(位置, figure, 這一題學生看得到的題目文字, 題組名稱)。原題、小題與每個變體都列。"""
+    for sec in spec.get("sections", []):
+        if not isinstance(sec, dict):
+            continue
+        for n, q in enumerate(sec.get("questions", []), 1):
+            if not isinstance(q, dict):
+                continue
+            where = f"{sec.get('title', '')} 第 {n} 題"
+            parts = [p for p in (q.get("parts") or []) if isinstance(p, dict)]
+            versions = [("", q, parts)]
+            for k, v in enumerate(q.get("variants") or [], 1):
+                if isinstance(v, dict):
+                    vparts = v.get("parts") or []
+                    versions.append((f"（變體 {k}）", {**q, **v, "figure": v.get("figure")},
+                                     [{**p, **(vparts[i] if i < len(vparts) and isinstance(vparts[i], dict) else {})} for i, p in enumerate(parts)]))
+            group = q.get("group")
+            for tag, cur, ps in versions:
+                text = " ".join(stem_texts(cur, ps))
+                if isinstance(cur.get("figure"), dict):
+                    yield where + tag, cur["figure"], text, group
+                for i, p in enumerate(ps, 1):
+                    if isinstance(p.get("figure"), dict):
+                        yield f"{where}{tag}{p.get('label', f'({i})')}", p["figure"], text, group
+
+
+FIG_FOLLOWUP = re.compile(r"承上|同上圖|承第|沿用.{0,4}圖|上一題的圖|同一張圖")
+NUMBERING = re.compile(r"[(（]\s*\d+\s*[)）]|第\s*\d+\s*(小題|題|頁)")
+ASSIGN = re.compile(r"(<[A-Z]{3}|[A-Z][0-9']?[A-Z][0-9']?)=(-?\d+(?:\.\d+)?)")
+
+
+def _figure_data(text):
+    """題目文字裡的數據：(具名的條件 {AB: 6, <ABC: 90}, 其他的數字集合)。小題編號、題號、頁碼不算數據。"""
+    t = normalize_fact(NUMBERING.sub(" ", str(text)))
+    named = {}
+    for m in ASSIGN.finditer(t):
+        named.setdefault(m.group(1), m.group(2))
+    rest = ASSIGN.sub(" ", t)
+    nums = {c for seg, _b, _a in math_segments(rest) for c, _v in number_literals(seg)}
+    return named, nums
+
+
+def _fig_path(p) -> str:
+    return os.path.normcase(os.path.normpath(str(p).strip().replace("\\", "/"))) if str(p).strip() else ""
+
+
+def figure_checks(spec) -> list:
+    """附圖的 points（座標）與 facts（題目給的條件，例如 "AB=6"、"AB//CD"、"M mid AB"、"<ABC=90°"）：一律 WARN（不擋卷）。
+    長度：每一條長度都算出一個縮放倍率，取和最多條一致的那個倍率，不一致的長度逐條點名；只有一條長度時說明無法核對比例。
+    平行、垂直、中點、角度要在座標上成立（長度與中點誤差 1.5%、角度 1°）。條件先統一寫法（°、全形＝、∠、cm／公分、3/2、√2）。
+    只寫了 points 或只寫了 facts、或條件讀不懂 → WARN「沒有自動核對」。
+    同一個圖檔（路徑先正規化）被數據衝突的題目共用 → WARN：同名的量不同值（一題 AB=6、一題 AB=9），或沒有具名數據時兩題的數字
+    集合互不包含。同一個 group 的題組、寫「承上」的題目、只差小題編號或多了新條件的，都不算。"""
+    out, uses, checked = [], {}, set()
+    for where, fig, text, group in _iter_figures(spec):
+        w = f"{where}（附圖）"
+        path = _fig_path(fig.get("path") or "")
+        if path:
+            uses.setdefault(path, []).append((where, _figure_data(text), group, bool(FIG_FOLLOWUP.search(str(text)))))
+        pts, facts = fig.get("points"), fig.get("facts")
+        if (pts is None and facts is None) or id(fig) in checked:     # 變體沿用的同一張圖只核對一次
+            continue
+        checked.add(id(fig))
+        if not pts or not facts:
+            out.append((w, "warn", "附圖只寫了 " + ("points" if pts else "facts") + "，沒有自動核對（兩個都要寫才核對得到）"))
+            continue
+        try:
+            F = check_proof.Figure(pts)
+            if not all(math.isfinite(x) for xy in F.p.values() for x in xy):
+                raise check_proof.ProofError("座標不是有限的數")
+        except Exception as e:  # noqa: BLE001
+            out.append((w, "warn", f"附圖的 points 讀不懂（{e}），沒有自動核對"))
+            continue
+        lengths = []
+        for fact in facts if isinstance(facts, list) else [facts]:
+            try:
+                t = normalize_fact(fact)
+                ln = _length_fact(F, t)
+                if ln:
+                    lengths.append((fact, *ln))
+                elif not _fact_ok(F, t):
+                    out.append((w, "warn", f"附圖的座標不符合題目條件「{fact}」；照題目的數據重畫，或改題目的數據"))
+            except Exception as e:  # noqa: BLE001
+                out.append((w, "warn", f"附圖條件「{fact}」沒有自動核對（{e}）"))
+        if len(lengths) == 1:
+            out.append((w, "warn", f"附圖只有一條長度「{lengths[0][0]}」，沒有別的長度可以對照比例，長度沒有自動核對"))
+        elif lengths:
+            ks = [d / want for _f, d, want in lengths]
+            agree = [sum(abs(k2 - k) <= FIG_TOL * k for k2 in ks) for k in ks]
+            k = ks[agree.index(max(agree))]
+            for fact, d, want in lengths:
+                if abs(d - k * want) > FIG_TOL * k * want:
+                    out.append((w, "warn", f"附圖長度「{fact}」和其他長度的比例不一致（其他長度的倍率約 {k:.3g}）；照題目的數據重畫，或改題目的數據"))
+    for path, rows in uses.items():
+        for i, (wa, (na, sa), ga, fa) in enumerate(rows):
+            for wb, (nb, sb), gb, fb in rows[i + 1:]:
+                if (ga and ga == gb) or wa == wb:
+                    continue
+                clash = sorted(k for k in set(na) & set(nb) if na[k] != nb[k])
+                if clash:
+                    why = "、".join(f"{k} 一題是 {na[k]}、一題是 {nb[k]}" for k in clash[:2])
+                elif not na and not nb and not (fa or fb) and sa and sb and not (sa <= sb or sb <= sa):
+                    why = "兩題的數字不同"
+                else:
+                    continue
+                out.append((f"{wa}（附圖）", "warn", f"圖檔「{path}」被數據不同的題目共用（{wa}、{wb}：{why}）；每組數據要有自己的圖，題組請寫同一個 group"))
+    return out
+
+
+def figure_stats(spec) -> tuple:
+    """(附圖總數, 寫了 points 與 facts 可以核對的張數)；make_exam_docx.py 用來說明有幾張圖沒有核對。"""
+    figs = {id(f): f for _w, f, _t, _g in _iter_figures(spec)}
+    return len(figs), sum(1 for f in figs.values() if f.get("points") and f.get("facts"))
+
+
 # ══════════════════════ 整份規格 ══════════════════════
 def merge_variant(q, v):
     """變體只沿用題位的單元、層次、代碼等設定；題幹、選項、答案、詳解、check 一律用變體自己的。"""
@@ -26067,7 +26255,7 @@ def check_spec(spec):
             out.append((f"{where}（證明）", "fail", str(e)))
         except Exception as e:  # noqa: BLE001
             out.append((f"{where}（證明）", "fail", f"證明欄位格式有誤：{type(e).__name__}: {e}"))
-    for name, fn in (("同卷互給答案", cross_item_checks), ("規準", rubric_checks)):
+    for name, fn in (("同卷互給答案", cross_item_checks), ("規準", rubric_checks), ("附圖", figure_checks)):
         try:
             out += fn(spec)
         except Exception as e:  # noqa: BLE001  檢查程式自己出錯時不擋出卷，但一定要讓人看到
@@ -26859,6 +27047,8 @@ exit code：0 成功（可能有 WARN）、1 規格有錯（ERROR）、2 輸出�
           "answer": "A",
           "solution": "第一行\\n第二行",   # 字串（\\n 分行）或字串陣列；只出現在答案卷
           "figure": {"path": "fig1.png", "width_cm": 5.5, "caption": "圖(一)", "align": "center"},
+                                        # 選填 points（座標）＋facts（題目條件，如 "AB=3"、"AB//CD"）：核對圖和數據一致，只提醒
+          "group": "題組名稱",            # 選填：同一個題組共用一張圖時寫同一個 group，不會被當成「數據不同共用一張圖」
           "table": [["x", "1", "2"], ["y", "3", "5"]],   # 選填：資料表，第一列當表頭；格內可用 \n
           "source": "改編自 103-03",     # 選填：只出現在答案卷；寫法見 references/exam-paper.md〈出處〉
           "bloom_reason": "給定兩股求斜邊",  # 選填：層次判定理由，印在答案卷詳解後
@@ -28574,6 +28764,16 @@ def run_answer_checks(raw, rep: Report, out: list | None = None):
     for tag, name in (("同卷互給答案", "同卷互給答案（答案寫在別題題幹、兩題同一個算式）"), ("（規準）", "規準一致性（滿分舉例、公開描述不寫答案、舉例等式成立）")):
         if not any(tag in w for w, _, _ in results):
             print(f"OK {name}：沒有發現問題")
+    try:
+        n_fig, n_data = check_items.figure_stats(raw)
+    except Exception:  # noqa: BLE001
+        n_fig, n_data = 0, 0
+    if n_fig and not any("（附圖）" in w for w, _, _ in results):
+        unchecked = n_fig - n_data
+        if n_data:
+            print(f"OK 附圖數據：{n_data} 張核對過，沒有發現問題" + (f"；{unchecked} 張附圖沒寫 points／facts，未核對" if unchecked else ""))
+        else:
+            print(f"附圖數據：{n_fig} 張附圖沒寫 points／facts，未核對（只檢查了有沒有被數據不同的題目共用）")
     skipped = sum(1 for _, st, _ in results if st == "skip")
     if skipped and not check_items.is_math_subject((raw.get("meta") or {}).get("subject")):
         rep.warn(f"{skipped} 題選擇題沒有自動驗答案（非數學科沒有 SymPy 驗算）：請蓋住答案自己重解一次，或交給另一個 Agent 盲測")
@@ -31011,6 +31211,145 @@ class MakeExamRuns(unittest.TestCase):
 if __name__ == '__main__':
     unittest.main()
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CROSS_AND_RUBRIC_PY_9F2257369E
+
+# math-practice-kit/scripts/tests/test_figure_checks.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_figure_checks.py")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_figure_checks.py" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_FIGURE_CHECKS_PY_02BBBFA5F2'
+"""check_items.figure_checks（2026-12-07 報告 2-6 geomcheck）：附圖寫了 points（座標）與 facts（題目給的條件）時，
+第一條長度定縮放倍率，其餘長度、平行、垂直、中點、角度要在座標上成立；讀不懂或只寫一半 → WARN「沒有自動核對」；
+同一張圖被數據不同的題目共用 → WARN。結果一律是 WARN，不擋卷。
+
+用 python-tools-python 執行（需要 SymPy）；缺少時略過。
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+try:
+    import sympy  # noqa: F401
+    import check_items
+    HAVE_SYMPY = True
+except ImportError:
+    HAVE_SYMPY = False
+
+RIGHT = {"A": [0, 0], "B": [6, 0], "C": [0, 8], "M": [3, 4]}
+
+
+def spec(*questions):
+    return {"meta": {}, "sections": [{"title": "一、選擇題", "type": "choice", "questions": list(questions)}]}
+
+
+def q(stem, figure):
+    return {"stem": stem, "options": ["1", "2", "3", "4"], "answer": "A", "figure": figure}
+
+
+@unittest.skipUnless(HAVE_SYMPY, "沒有 SymPy（用 python-tools-python 跑）")
+class FigureChecks(unittest.TestCase):
+    def run_fig(self, facts, points=RIGHT, stem="直角三角形 ABC 中，AB=3、AC=4。"):
+        return check_items.figure_checks(spec(q(stem, {"path": "f.png", "points": points, "facts": facts})))
+
+    def test_consistent_figure_passes(self):
+        self.assertEqual(self.run_fig(["AB=3", "AC=4", "BC=5", "<BAC=90", "M mid BC", "AB perp AC"]), [])
+
+    def test_wrong_length_angle_parallel_and_midpoint_warn(self):
+        for fact in ("BC=6", "<BAC=60", "AB//AC", "M mid AB", "AB=AC"):
+            r = self.run_fig(["AB=3", fact])
+            self.assertTrue(r and all(st == "warn" for _, st, _ in r) and fact in r[0][2], (fact, r))
+
+    def test_rounded_coordinates_within_tolerance(self):
+        pts = {"A": [0, 0], "B": [3.0, 0], "C": [1.5, 2.6]}          # 正三角形，座標取到小數 1 位
+        self.assertEqual(self.run_fig(["AB=6", "AC=6", "BC=6", "<ABC=60"], pts), [])
+
+    def test_unreadable_or_half_written_is_not_checked_warning(self):
+        r = self.run_fig(["AB 大約 3"])
+        self.assertTrue(r and r[0][1] == "warn" and "沒有自動核對" in r[0][2], r)
+        r = check_items.figure_checks(spec(q("AB=3", {"path": "f.png", "points": RIGHT})))
+        self.assertTrue(r and "沒有自動核對" in r[0][2], r)
+        r = check_items.figure_checks(spec(q("AB=3", {"path": "f.png", "points": {"A": [0, 0]}, "facts": ["AB=3"]})))
+        self.assertTrue(r and "沒有自動核對" in r[0][2], r)
+
+    def test_shared_figure_with_different_data_warns(self):
+        r = check_items.figure_checks(spec(q("正方形邊長 3，求面積。", {"path": "sq.png"}), q("正方形邊長 5，求周長。", {"path": "sq.png"})))
+        self.assertTrue(r and r[0][1] == "warn" and "sq.png" in r[0][2], r)
+        self.assertEqual(check_items.figure_checks(spec(q("正方形邊長 3，求面積。", {"path": "sq.png"}),
+                                                        q("正方形邊長 3，求周長。", {"path": "sq.png"}))), [])
+        self.assertEqual(check_items.figure_checks(spec(q("如圖，哪一個是銳角？", {"path": "a.png"}),
+                                                        q("如圖，哪一個是鈍角？", {"path": "a.png"}))), [])   # 概念題沒有數據
+
+    def test_variant_reusing_figure_with_new_numbers_warns(self):
+        base = {"unit": "x", "stem": "長方形長 6、寬 4。", "figure": {"path": "r.png"},
+                "parts": [{"label": "(1)", "text": "求面積", "answer": "24"}],
+                "variants": [{"stem": "長方形長 8、寬 5。", "figure": {"path": "r.png"}}]}
+        s = {"meta": {}, "sections": [{"title": "二、非選擇題", "type": "essay", "questions": [base]}]}
+        r = check_items.figure_checks(s)
+        self.assertTrue(r and "r.png" in r[0][2], r)
+
+    def test_wrong_first_length_uses_majority_scale(self):                     # 審查 r4 第 2 條：F2、F3
+        r = self.run_fig(["AB=4", "AC=4", "BC=5"])
+        self.assertEqual(len(r), 1, r)
+        self.assertIn("AB=4", r[0][2])
+        r = self.run_fig(["AB=4"])
+        self.assertTrue(r and "只有一條長度" in r[0][2], r)
+
+    def test_fact_spellings_are_normalized(self):                              # 審查 r4 第 3 條：F8～F12
+        self.assertEqual(self.run_fig(["<BAC=90°"]), [])
+        self.assertEqual(self.run_fig(["∠BAC＝90"]), [])
+        self.assertEqual(self.run_fig(["AB=3cm", "AC=4 公分"]), [])
+        self.assertEqual(self.run_fig(["AB=3/2", "AC=2"]), [])
+        sq = {"A": [0, 0], "B": [1, 0], "C": [1, 1], "D": [0, 1]}
+        self.assertEqual(self.run_fig(["AB=1", "AC=√2"], sq), [])
+        r = self.run_fig(["AB=3", "BC=√2"])
+        self.assertTrue(r and "BC=√2" in r[0][2], r)
+
+    def test_group_followup_numbering_and_path_spelling(self):                 # 審查 r4 第 4 條：F23～F28
+        def two(s1, s2, p1="f.png", p2="f.png", g1=None, g2=None):
+            a, b = q(s1, {"path": p1}), q(s2, {"path": p2})
+            if g1:
+                a["group"] = g1
+            if g2:
+                b["group"] = g2
+            return check_items.figure_checks(spec(a, b))
+        self.assertTrue(two("如圖 AB=6，求 BC", "如圖 AB=9，求 BC"))
+        self.assertTrue(two("如圖 AB=6，求 BC", "如圖 AB=9，求 BC", p2="./f.png"))
+        self.assertEqual(two("如圖，求 BC（第 1 小題）", "如圖，求 AC（第 2 小題）"), [])
+        self.assertEqual(two("如圖，AB=6，AC=8", "承上題圖，若 D 在 BC 上且 BD=4"), [])
+        self.assertEqual(two("如圖，AB=6，求 BC", "如圖，AB=9，求 BC", g1="三角形", g2="三角形"), [])
+        self.assertEqual(two("如圖，邊長 3 的正方形", "如圖，邊長 3 的正方形，另一點距離 5"), [])   # 多了新條件
+
+    def test_stats_for_unchecked_figures(self):                                # 審查 r4 第 7 條
+        s = spec(q("如圖", {"path": "a.png"}), q("如圖 AB=3", {"path": "b.png", "points": RIGHT, "facts": ["AB=3", "AC=4"]}))
+        self.assertEqual(check_items.figure_stats(s), (2, 1))
+
+    def test_only_warnings_in_check_spec(self):
+        s = spec(q("AB=3", {"path": "f.png", "points": RIGHT, "facts": ["AB=3", "BC=9"]}))
+        r = [x for x in check_items.check_spec(s) if "（附圖）" in x[0]]
+        self.assertTrue(r and all(st == "warn" for _, st, _ in r), r)
+
+
+try:
+    import docx  # noqa: F401
+    HAVE_DOCX = True
+except ImportError:
+    HAVE_DOCX = False
+
+
+@unittest.skipUnless(HAVE_SYMPY and HAVE_DOCX, "沒有 SymPy／python-docx（用 python-tools-python 跑）")
+class MakeExamFigureSummary(unittest.TestCase):
+    def test_unchecked_figures_are_counted_not_ok(self):                       # 審查 r4 第 7 條
+        scripts = Path(__file__).resolve().parents[1]
+        p = subprocess.run([sys.executable, str(scripts / "make_exam_docx.py"), str(scripts.parent / "assets" / "exam-sample.json"), "--check"],
+                           capture_output=True, text=True, timeout=180)
+        self.assertIn("1 張附圖沒寫 points／facts，未核對", p.stdout)
+        self.assertNotIn("OK 附圖數據", p.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_FIGURE_CHECKS_PY_02BBBFA5F2
 
 # math-practice-kit/scripts/tests/test_hint_logging.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_hint_logging.py")"

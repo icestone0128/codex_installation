@@ -162,7 +162,7 @@ name: mock-exam-builder
 description: "觸發：會考或學測模擬卷、段考卷（國小國中高中）、照卷型出卷、依等第或弱點出卷、分批接著出卷；含規準樣卷與 PDF。"
 metadata:
   short-description: "依會考、學測、段考卷型排藍圖、出整份卷（國小到高中各科），跑分階段品質關卡、樣卷盲改、排版成正式卷或段考卷 PDF 並換算參考等級"
-  version: "0.9.1"
+  version: "0.10.0"
   last-updated: "2026-12-07"
 ---
 
@@ -272,7 +272,7 @@ metadata:
 
 ### 分學習階段的品質關卡（`gates.py`）
 
-`paper.py check` 會自動跑；單獨用：`gates.py check <paper.json> [--form] [--stage] [--exam] [--bank] [--partial] [--json]`、`gates.py profile --form <卷型> [--stage]`（印出合併後的門檻）。關卡：答案鍵規律、難度平衡、閱讀負荷、時事與來源、原創紀錄、素材依據、英文詞彙、國文罕用字與文言比例、課綱範圍（冊別、國小年級）、數學難度設計、各科規則、圖像規格、寫作素材、出處、盲測紀錄、單元涵蓋、跨卷素材提醒、學測原題指紋。門檻在 `assets/stage-gates.json`（國小、國中、高中 × 會考、學測、段考），卷型可用 forms.json 的 `gates` 覆寫。`gates.py vocab list｜fetch <id> [--yes]｜import <id> <檔案>｜show <id>`：英文詞彙表與常用字表，`fetch` 不加 `--yes` 只列檔名、來源、大小，使用者同意才下載到 `$AGENT_DATA_HOME/exam-data/vocab/`。
+`paper.py check` 會自動跑；單獨用：`gates.py check <paper.json> [--form] [--stage] [--exam] [--bank] [--partial] [--json]`、`gates.py profile --form <卷型> [--stage]`（印出合併後的門檻）。關卡：答案鍵規律、難度平衡、閱讀負荷、時事與來源、原創紀錄、素材依據、英文詞彙、國文罕用字與文言比例、課綱範圍（冊別、國小年級）、數學難度設計、各科規則、圖像規格、寫作素材、出處、盲測紀錄、單元涵蓋、誘答設計（會考、學測的 `distractors` 分欄，只提醒）、跨卷素材提醒、學測原題指紋。門檻在 `assets/stage-gates.json`（國小、國中、高中 × 會考、學測、段考），卷型可用 forms.json 的 `gates` 覆寫。`gates.py vocab list｜fetch <id> [--yes]｜import <id> <檔案>｜show <id>`：英文詞彙表與常用字表，`fetch` 不加 `--yes` 只列檔名、來源、大小，使用者同意才下載到 `$AGENT_DATA_HOME/exam-data/vocab/`。
 
 ### 版面、檢查與安全輸出（`layout.py`、`layout_check.py`、`safe_render.py`）
 
@@ -388,6 +388,20 @@ metadata:
 | `gates.py` 難度關卡：會考完整卷沒有藍圖時，用官方題位通過率推算的易中難題數 | 同上，推算出的難題變多 | 可能多出或少掉「易中難題數」的 WARN（只是提醒） |
 | `gates.py` 難度標示和 `estimated_p` 的一致性（`stage-gates.json` 的 `label_p`，切點前後放寬 0.05） | 「中」要 0.40～0.75（原本 0.35～0.75）、「難」0.50 以下（原本 0.45）；高中「中」0.40～0.70、「難」0.50 以下 | 標「中」但 `estimated_p` 在 0.35～0.39 的題目會多一條 WARN，改標「難」或調整預估；標「難」而預估 0.45～0.49 的不再提醒 |
 
+### 0.10.0
+
+補上上游核對剩下的 7 條（都只提醒，既有的卷與範本不會因此被擋）：
+
+| 新增 | 舊卷會遇到什麼 | 怎麼做 |
+| :-- | :-- | :-- |
+| 會考題位帶官方鑑別度 `official_d`（`assets/official-discrimination.json`） | 新的 `init`／`plan` 藍圖與骨架才有；舊藍圖沒有 | 不用處理；要用就重跑 `init` |
+| 審查簿難度段 `difficulty_fields`（`estimated_d`、`shortest_route`、`decisive_steps`、`shortcut_search`） | 會考、學測卷與難題跑 `review` 時多出 WARN「…還沒填」 | 在 review-book.json 填，或寫在題目／`difficulty_design`；只提醒 |
+| 情境輪替：`init` 排 `topic_hint`，`auto-review` 看 `topic` 集中度 | 已寫題目同一類情境超過四成或連續超過 3 題，多一條「建議改」 | 換幾題的情境 |
+| 誘答分欄 `distractors`（「誘答設計」關卡） | 會考、學測卷多一條 WARN 列出還沒分欄的題號；預估選答率低於 0.05 也提醒 | 逐個錯誤選項寫 misconception、peer_concept、expected_pick_rate、ruled_out_by |
+| 詳解點名 | 會考、學測的數學卷也開始提醒「詳解沒有說明選項 (A)…」（以前只看非數學科）；五選一看到 (E)；完全沒用選項代號的詳解改成一條「程式無法核對」的提醒（取代舊的「沒有逐一說明 (A)～(D)」） | 詳解逐一寫每個選項為什麼對或錯，用 (A)、選項A、甲／乙這類代號 |
+| 會考社會七、八、九年級各至少兩成 | 會考社會完整卷可能多出年級比例或「推不出年級」的 WARN | 題目寫 `grade` 或 `book`，或調整幾題的主題年級 |
+| 存檔時的 running mean | `save-batch`、`status` 多印一行預估通過率平均與目標差距；差超過 ±0.08 是 WARN | 接下來的題目往目標調 |
+
 ## 隱私與著作權
 
 - 會考、學測試題、官方詳解與樣卷著作權屬心測中心與大考中心：原題只能放在 `private` 卷裡自己練，不放網站、不進 Git；技能不帶任何官方試題本或由它做成的版型頁。
@@ -405,7 +419,7 @@ metadata:
 
 ## 來源與授權
 
-流程、格式與程式是自己寫的。`assets/forms.json` 的會考卷型、題組位置、各題位通過率，學測卷型（`gsat-*`）的題數、題型、配分、時間與計分方式，以及 `assets/official-item-fingerprints.json`、`assets/official-gsat-fingerprints.json`（111～115 年學測國綜選文指紋；都只有雜湊、沒有試題文字），取自 `alenhu2005/taiwan-cap-exam`（MIT，© 2026 niansia、alenhu2005；衍生自 `niansia/taiwan-exam`）整理的心測中心與大考中心公開資料；學測沒有逐題位通過率，所以學測卷型沒有 `p_by_position`。`school-*` 段考卷型是本技能自訂的預設。品質關卡（`paper.py check`、`gates.py`、`assets/stage-gates.json`）、可接續的出卷流程（`workflow.py`）、版面輸出與檢查（`layout.py`、`layout_check.py`、`safe_render.py`）、圖與照片（`figure.py`、`photo.py`）的做法參考該專案的驗證、出卷流程、排版、版面檢查、出處標記、畫圖與照片程式及文件，程式與文字為重寫，逐項對照寫在各 reference 的上游對照表。`assets/maps/` 的三個地圖檔由該專案整理，原始資料為內政部國土測繪中心「直轄市、縣(市)界線」（政府資料開放授權條款第 1 版，須標示出處）與 Natural Earth 國界（公有領域），見各檔的 `.source.json`。授權與出處見 `LICENSE-taiwan-cap-exam`、`NOTICE-taiwan-cap-exam`。照藍圖自動配難度、非選規準與紙本 QR 的想法也參考一個沒有授權檔的國中數學會考題庫 repo，只取想法，沒有使用其程式或文字。
+流程、格式與程式是自己寫的。`assets/forms.json` 的會考卷型、題組位置、各題位通過率，學測卷型（`gsat-*`）的題數、題型、配分、時間與計分方式，以及 `assets/official-item-fingerprints.json`、`assets/official-gsat-fingerprints.json`（111～115 年學測國綜選文指紋；都只有雜湊、沒有試題文字）與 `assets/official-discrimination.json`（會考各題位 113～115 官方鑑別度範圍），取自 `alenhu2005/taiwan-cap-exam`（MIT，© 2026 niansia、alenhu2005；衍生自 `niansia/taiwan-exam`）整理的心測中心與大考中心公開資料；學測沒有逐題位通過率，所以學測卷型沒有 `p_by_position`。`school-*` 段考卷型是本技能自訂的預設。品質關卡（`paper.py check`、`gates.py`、`assets/stage-gates.json`）、可接續的出卷流程（`workflow.py`）、版面輸出與檢查（`layout.py`、`layout_check.py`、`safe_render.py`）、圖與照片（`figure.py`、`photo.py`）的做法參考該專案的驗證、出卷流程、排版、版面檢查、出處標記、畫圖與照片程式及文件，程式與文字為重寫，逐項對照寫在各 reference 的上游對照表。`assets/maps/` 的三個地圖檔由該專案整理，原始資料為內政部國土測繪中心「直轄市、縣(市)界線」（政府資料開放授權條款第 1 版，須標示出處）與 Natural Earth 國界（公有領域），見各檔的 `.source.json`。授權與出處見 `LICENSE-taiwan-cap-exam`、`NOTICE-taiwan-cap-exam`。照藍圖自動配難度、非選規準與紙本 QR 的想法也參考一個沒有授權檔的國中數學會考題庫 repo，只取想法，沒有使用其程式或文字。
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SKILL_MD_0E95F5A366
 
 # mock-exam-builder/agents/openai.yaml
@@ -2933,6 +2947,25 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
 }
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_ASSETS_FORMS_JSON_2EBCD1F4F6
 
+# mock-exam-builder/assets/official-discrimination.json
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/official-discrimination.json")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/official-discrimination.json" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_ASSETS_OFFICIAL_DISCRIMINATION_JSON_48EE89A5CC'
+{
+ "schema": "mock-exam-builder/official-discrimination/1",
+ "說明": "會考各科各題位官方鑑別度（D）在 113～115 年的最小值與最大值；藍圖題位的 official_d，審查估計 estimated_d 時當參考，不是門檻",
+ "出處": "alenhu2005/taiwan-cap-exam（MIT，© 2026 niansia、alenhu2005）exam_packs/會考/subjects/<科>/blueprints/difficulty-profile.json 的 discrimination_by_position，commit b0ddb9c；原始數字為心測中心公布的各題鑑別度；本檔只做最小值、最大值彙整",
+ "授權": "MIT（全文見技能根目錄 LICENSE-taiwan-cap-exam）",
+ "years": [113, 114, 115],
+ "forms": {
+  "cap-國文": [[0.33,0.44],[0.39,0.43],[0.45,0.52],[0.36,0.51],[0.44,0.55],[0.39,0.47],[0.41,0.46],[0.44,0.45],[0.48,0.62],[0.43,0.53],[0.44,0.57],[0.43,0.48],[0.4,0.59],[0.39,0.46],[0.47,0.48],[0.48,0.5],[0.38,0.56],[0.44,0.57],[0.46,0.53],[0.31,0.56],[0.48,0.54],[0.43,0.55],[0.37,0.59],[0.27,0.45],[0.46,0.49],[0.49,0.56],[0.45,0.59],[0.48,0.58],[0.38,0.59],[0.53,0.56],[0.45,0.62],[0.45,0.58],[0.5,0.59],[0.52,0.62],[0.46,0.57],[0.39,0.48],[0.49,0.53],[0.46,0.57],[0.31,0.52],[0.34,0.45],[0.35,0.51],[0.28,0.49]],
+  "cap-英語": [[0.55,0.59],[0.62,0.72],[0.65,0.69],[0.55,0.67],[0.57,0.67],[0.62,0.66],[0.62,0.65],[0.51,0.69],[0.62,0.72],[0.57,0.69],[0.59,0.63],[0.58,0.72],[0.58,0.64],[0.31,0.6],[0.44,0.6],[0.43,0.68],[0.43,0.58],[0.35,0.64],[0.36,0.65],[0.19,0.64],[0.41,0.65],[0.65,0.7],[0.66,0.7],[0.6,0.66],[0.6,0.65],[0.62,0.63],[0.61,0.69],[0.55,0.69],[0.65,0.71],[0.62,0.67],[0.57,0.65],[0.47,0.66],[0.56,0.66],[0.49,0.67],[0.54,0.69],[0.47,0.52],[0.53,0.56],[0.42,0.53],[0.53,0.61],[0.58,0.66],[0.59,0.65],[0.43,0.54],[0.6,0.66]],
+  "cap-數學": [[0.49,0.61],[0.42,0.57],[0.46,0.59],[0.45,0.61],[0.47,0.54],[0.52,0.58],[0.51,0.62],[0.56,0.6],[0.43,0.59],[0.56,0.64],[0.54,0.59],[0.41,0.61],[0.59,0.62],[0.49,0.57],[0.51,0.56],[0.49,0.6],[0.49,0.55],[0.42,0.48],[0.44,0.58],[0.28,0.57],[0.43,0.56],[0.13,0.44],[0.29,0.46],[0.36,0.52],[0.24,0.55]],
+  "cap-社會": [[0.35,0.44],[0.43,0.5],[0.48,0.49],[0.47,0.55],[0.4,0.61],[0.52,0.6],[0.44,0.51],[0.49,0.53],[0.44,0.61],[0.3,0.44],[0.35,0.5],[0.48,0.61],[0.36,0.58],[0.31,0.58],[0.46,0.54],[0.41,0.56],[0.49,0.54],[0.39,0.5],[0.39,0.56],[0.42,0.56],[0.48,0.6],[0.51,0.53],[0.47,0.5],[0.2,0.49],[0.39,0.5],[0.39,0.5],[0.55,0.61],[0.34,0.55],[0.44,0.52],[0.29,0.52],[0.56,0.65],[0.52,0.65],[0.39,0.45],[0.34,0.52],[0.46,0.58],[0.27,0.58],[0.24,0.64],[0.35,0.49],[0.43,0.55],[0.4,0.6],[0.39,0.57],[0.48,0.55],[0.44,0.58],[0.41,0.53],[0.47,0.53],[0.33,0.5],[0.46,0.51],[0.47,0.57],[0.53,0.56],[0.44,0.53],[0.45,0.51],[0.48,0.6],[0.47,0.6],[0.39,0.56]],
+  "cap-自然": [[0.49,0.56],[0.38,0.51],[0.39,0.45],[0.46,0.65],[0.47,0.5],[0.31,0.42],[0.47,0.56],[0.4,0.61],[0.5,0.57],[0.49,0.56],[0.49,0.56],[0.54,0.58],[0.57,0.65],[0.41,0.57],[0.4,0.66],[0.3,0.57],[0.53,0.57],[0.55,0.61],[0.45,0.53],[0.33,0.5],[0.34,0.58],[0.49,0.58],[0.49,0.59],[0.41,0.62],[0.39,0.52],[0.49,0.61],[0.22,0.56],[0.5,0.57],[0.36,0.62],[0.54,0.65],[0.36,0.55],[0.33,0.48],[0.37,0.57],[0.47,0.59],[0.48,0.52],[0.38,0.69],[0.32,0.48],[0.31,0.39],[0.46,0.59],[0.22,0.59],[0.22,0.54],[0.44,0.56],[0.49,0.58],[0.38,0.47],[0.47,0.57],[0.48,0.58],[0.28,0.57],[0.47,0.64],[0.46,0.53],[0.41,0.58]]
+ }
+}
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_ASSETS_OFFICIAL_DISCRIMINATION_JSON_48EE89A5CC
+
 # mock-exam-builder/assets/official-gsat-fingerprints.json
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/official-gsat-fingerprints.json")"
 cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/official-gsat-fingerprints.json" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_ASSETS_OFFICIAL_GSAT_FINGERPRINTS_JSON_D82B2CBEC8'
@@ -3047,6 +3080,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/stage-gates.json" <<'AGENT_
     "form": {"level": "warn", "full_min": null},
     "blind": {"level": "error"},
     "units": {"level": "warn"},
+    "item_design": {"level": "warn", "min_pick_rate": 0.05},
     "materials": {"level": "warn", "passage_overlap": 0.5, "stem_overlap": 0.6, "min_grams": 8, "passage_min_shared": 15, "stem_min_shared": 20, "passage_min_han": 40, "passage_min_words": 30, "stem_min_han": 50, "stem_min_words": 40, "max_papers": 200, "generic_sources": []},
     "gsat_fingerprint": {"level": "error"}
   },
@@ -3084,7 +3118,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/stage-gates.json" <<'AGENT_
       "originality": {"required": "error", "min_candidates": 3},
       "units": {"level": "error"},
       "math": {"single_decision_share": 0.2, "solution_steps": true},
-      "social": {"level": "error", "theme_min": {"歷史": 4, "地理": 3, "公民": 3}},
+      "social": {"level": "error", "theme_min": {"歷史": 4, "地理": 3, "公民": 3}, "grade_min": 0.2},
       "science": {"theme_letters_min": 8, "subtheme_max": 6},
       "chinese": {"themes": ["A", "B", "C"]},
       "english": {"group_process_min": {"擷取訊息": 3, "推論": 4, "統整解釋": 3, "應用": 1}},
@@ -4001,7 +4035,8 @@ python3 scripts/gates.py profile --form school-國小          # 看合併後的
 | 國文用字 | 罕用字、文言材料比例；沒載入字表只提醒 | 各科都看、任何罕用字都提醒 | 國文 | 國文（加次常用字） | — |
 | 課綱範圍 | 數學代碼年級不能超過範圍冊別；國小卷用到國中以上代碼提醒 | ✓ | ✓ | ✓ | 學測數學只到 11 年級 |
 | 數學設計 | 依難度與預估通過率的最少判斷數、表徵轉換、單題時間、跨概念 | 寬 | 中 | 中 | 單一判斷題比例、統計機率題上限、詳解步數（會考） |
-| 社會 | 隱藏概念不能印在題面、照片出處不印、推理動作數 | 不跑 | ✓ | ✓ | 主題廣度、三科均衡 |
+| 社會 | 隱藏概念不能印在題面、照片出處不印、推理動作數 | 不跑 | ✓ | ✓ | 主題廣度、三科均衡；會考七八九年級各兩成（提醒） |
+| 誘答設計 | `distractors` 分欄（misconception、peer_concept、expected_pick_rate、ruled_out_by）缺欄位、預估選答率低於 0.05 | — | — | — | 會考、學測（提醒） |
 | 自然 | 推理動作數 | 不跑 | ✓ | ✓ | 主題廣度、次主題上限；學測四科均衡與探究題數 |
 | 國文 | 題幹引用的字要在材料裡、推理動作數 | 不跑 | ✓ | ✓ | 會考 A／B／C 主題；學測測驗目標 B1～B5 |
 | 英語 | 推理動作數 | 不跑 | ✓ | ✓ | 會考第 1 題看圖、題組考的歷程分布 |
@@ -4111,6 +4146,11 @@ python3 scripts/gates.py vocab show ceec-en-6levels --words 20
 | `templates/inspiration-source-record.json` | 改成 `current_context` 與 `material` 欄位 |
 | `templates/math-difficulty-design-record.json` | 簡化成 `difficulty_design` |
 | `exam_packs/學測/shared-data/official-passage-fingerprints.json`、`build_official_passage_fingerprints.py` | 111～115 年學測國綜試題本的選文長片段指紋（只有雜湊） | 0.9.1 原樣收錄雜湊，轉成 `fingerprint.py` 的格式放在 `assets/official-gsat-fingerprints.json`（算法相同：30 字窗、每 10 字一段、sha1 前 10 碼；MIT，檔內寫出處與授權）；建檔腳本不收（要讀官方 PDF） |
+| `exam_packs/會考/subjects/<科>/blueprints/difficulty-profile.json` 的 `discrimination_by_position`、`cap_plan.py` 的 `official_d_113_115` | 各題位官方鑑別度範圍當審查錨點 | 0.10.0 收錄數字（MIT）：彙整成各題位 113～115 最小、最大值，放在 `assets/official-discrimination.json`；藍圖題位帶 `official_d` |
+| `cap-workflow.md` 難度段的 `estimated_d`、`shortest_route`、`decisive_steps`、`shortcut_search` | 審查時寫鑑別度預估與解法分析 | 0.10.0 改成審查簿 `difficulty_fields` 的選填欄位，缺了只提醒（上游是必填） |
+| `cap_plan.py` 的 `suggested_focus`（`FOCUS`） | 每題輪替的主題方向 | 不收清單：內容主題已由 `unit`、`strand`、代碼排；改用本技能的生活情境清單在 `init` 排 `topic_hint`，`auto-review` 看集中度（理由見 `workflow-automation.md`〈情境輪替〉） |
+| `validate_cap_quality.py` 的 `cap_distractors`、詳解點名 | 誘答分欄、詳解逐一點名，缺了 ERROR | 0.10.0 改成 `distractors` 選填欄位與詳解點名，一律 WARN（既有的卷不會突然被擋） |
+| `cap_units.py` 的社會年級比例（`cap-execution-card.md`「七、八、九年級各至少兩成」） | 會考社會年級比例 | 0.10.0 新增，只提醒；年級由題目 `grade`／`book` 或 `scope-defaults.json` 的主題冊別推 |
 
 做法參考 alenhu2005/taiwan-cap-exam（MIT，© 2026 niansia、alenhu2005）的品質關卡腳本、原創與難度相關文件；程式／文字為重寫。
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_ORIGINALITY_AND_SOURCING_MD_580A64EBE4
@@ -4205,6 +4245,10 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/paper-schema.md" <<'AGE
 | `data_hypothetical` | 題目裡的數字是假設的（例如公民經濟題的薪水、價格），寫 `true`；或在句子裡寫「某…」「假設…」 |
 | `options_are_images` | 四個選項都是圖時寫 `true`（社會、自然正式卷每卷都有幾題） |
 | `hidden_concept` | 社會轉譯型題幹：學生要自己推出的概念名稱，這個詞不能出現在題幹、材料、選項 |
+| `distractors` | 選填（會考、學測建議寫）：誘答分欄，鍵是錯誤選項字母，值是 `{"misconception": 錯誤想法, "peer_concept": 借用的相鄰概念, "expected_pick_rate": 0.15, "ruled_out_by": 確定錯的依據}`；每個錯誤選項都有 `misconception` 時可以不寫 `distractor_notes` |
+| `official_d` | 骨架自動帶入：官方同題位 113～115 年鑑別度範圍 `[最小, 最大]`（只有會考卷型），審查估計鑑別度時參考 |
+| `estimated_d`、`shortest_route`、`decisive_steps`、`shortcut_search` | 選填：預估鑑別度、最短解法、決定對錯的關鍵步驟、找過的捷徑；可以寫在題目或 `difficulty_design`，`review` 會帶進審查簿的難度段 |
+| `grade`、`book` | 選填（社會）：這題是幾年級（七年級／八年級／九年級）或哪一冊（B1～B6）的內容；代碼推不出年級時用來算會考社會的年級比例 |
 | `bridge` | 混合考點題：說明兩個概念怎麼一起用到（`codes` 有兩個不同主題的代碼時） |
 | `subtopic` | 選填：代碼底下的細項（例如英語 Ad-IV-1 的「現在完成式」）；藍圖題位有 `subtopic_hint` 時照寫，學習診斷會依「代碼＋細項」分開判斷 |
 | `content_none` | 只考探究能力、官方命題依據沒有學習內容時寫 `true`：`codes` 留空、`perf` 至少一個（藍圖題位有 `perf_hint` 時用它）；`check` 只提醒 |
@@ -4289,7 +4333,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/quality-gates.md" <<'AG
 | 數數題、純算術 | 國文、英語、社會、自然不出「共有幾個」；國文、英語、社會不出「四捨五入、約為多少」 | 要考科目概念 |
 | 真實數據附來源 | 同一句有統計數字（阿拉伯或中文數字＋單位），又有「根據、統計、調查」或年份，而且沒有「某、假設」，就要有 `data_sources` 網址與取用日期；社會科的統計圖、表格材料也算。假設的數字寫「某…」或加 `data_hypothetical: true` | 數據要可查證；改寫數字格式躲不掉 |
 | 誘答說明 | `distractor_notes` 三條，每條寫它是哪一種錯誤想法、為什麼確定錯 | 寫不出來代表題目可能有疑義 |
-| 詳解逐項 | 非數學科的詳解要逐一說明 (A)～(D)（警告） | 學生看得懂為什麼錯 |
+| 詳解逐項 | 詳解要點名每個選項，字母範圍照選項數（五選一看到 (E)）；只算三種寫法：帶括號的 (A)／全形（Ａ）；帶「選項」二字的（選項A、A選項、「B、C、D 選項都錯」這類列舉、選項一／二）；位在行首或句讀之後、加標點、後面接對錯評語的（「A. 正確」「甲對；乙錯」）。「維生素A，」「甲是乙的兩倍」「血型分 A、B」「A: Hello」不算。點到一部分時列出沒點到的；完全沒用選項代號（只用中文描述內容）時只提醒一次「程式無法核對」。會考、學測各科（含數學）與段考非數學科都檢查，一律只提醒 | 每個選項都說明為什麼對或錯，才看得出有沒有第二個答案 |
+| 誘答分欄（`gates.py`「誘答設計」） | 會考、學測卷的選擇題可以用 `distractors` 逐個錯誤選項寫 `misconception`（錯誤想法）、`peer_concept`（借用的相鄰概念）、`expected_pick_rate`（預估選答率 0～1）、`ruled_out_by`（課本定義或材料證據）；缺欄位、或預估選答率低於 0.05，都只提醒；`expected_pick_rate` 寫成百分比（大於 1、不超過 100）時換算成比例再比，並提醒改寫；寫 1 時提醒「是 100% 還是 1%」；負數、超過 100、不是數字（字串 "0.03" 讀得懂）提醒「值不合理」。多選答案寫成 "A,C" 也認得。每個錯誤選項都寫了 `misconception` 時，`distractor_notes` 可以不寫 | 沒人選的誘答沒有鑑別力；寫不出確定錯的依據，就可能有第二個答案 |
 | 撞題 | 和官方 113～115 會考指紋、以及題庫自己的指紋（`question-bank-builder` 的 `fingerprint.py build`，放 `<題庫>/指紋/`；`--fingerprints` 可再加）比對：同一題命中 ≥ 6 處而且 ≥ 2 段就擋；英文比 5 字片段；題庫做了 `--passages` 時，照抄 39 個漢字以上的選文也擋。有題庫原文時再比連續 20 字 | 指紋只抓字面相同，換句話說、換數字、換情境與數學公式要靠人審結構（gates.py 另把數字遮掉再比） |
 | 原題 | `source` 是 `bank:` 的題目，整份卷 `meta.private` 必須是 `true` | 會考試題有著作權，不能公開 |
 
@@ -4324,7 +4369,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/quality-gates.md" <<'AG
 ## 各科額外規則
 
 - **數學**：兩題非選一題數量規律或資料、一題幾何（完整卷才硬性要求），最後一小題要說理或判斷（提醒）；第 1～3 題不包情境；20 題以上時選項不是單一數字的題目 ≥ 40%；課本老題型（梯子靠牆、雞兔同籠、轉盤、骰子展開圖…）全卷 ≤ 2 次；同一族畢氏數（3-4-5、5-12-13…的倍數）≤ 2 題。
-- **社會**：單題要標 `strand`；20 題以上時三科各 25%～42%、同科連續 ≤ 7 題、換科 ≥ 10 次；轉譯型題幹（`hidden_concept`）建議約六成；四個選項都是圖的題目建議 ≥ 2。
+- **社會**：單題要標 `strand`；20 題以上時三科各 25%～42%、同科連續 ≤ 7 題、換科 ≥ 10 次；轉譯型題幹（`hidden_concept`）建議約六成；四個選項都是圖的題目建議 ≥ 2。會考社會完整卷另外看七、八、九年級的內容各至少兩成（官方 114～115，`stage-gates.json` 的 `social.grade_min`）：年級先看題目的 `grade`（七年級、8、國中二年級、國二…；「七、八年級」這種跨年級寫法不計入）或 `book`（B1～B6、第一冊～第六冊、七上～九下，可以夾在「社會八上」這類文字裡），再用學習內容代碼的主題推（question-bank-builder `scope-defaults.json`，只用沒標「不確定」的主題：歷史推得出，地理、公民推不出），推不出的題目列出來；一律只提醒。
 - **自然**：每題標 `strand`；生物 20%～32%、理化 46%～60%、地球科學 16%～28%；四個選項都是圖的題目建議 ≥ 3。
 - **英語**：只做閱讀；正解最長與長短差的上限放寬（題組選項天生長短不一）；第 1 題通常看圖作答。
 
@@ -4651,6 +4696,7 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 - 一批 2～4 題最順：一次寫太多，錯誤會累積到最後才看到。題組要整組同一批，材料寫在 `groups`（`stimulus_text` 或 `stimulus_img`）。
 - `save-batch` 拒絕：缺題位、同一批重複、`paper.json` 已有該題（要換加 `--replace`）、任何 lint 錯誤，以及這一批的 `paper.py check --partial` 與 `gates.py` 單題關卡的 ERROR（卷頭欄位缺漏、題組題數與連號留到自檢對整份卷再擋，批次只提醒，所以 `--replace` 只換題組的一題不會被擋；只為會考設計的檢查在其他卷型降成提醒）。被擋時什麼都不寫，NEXT.md 會列出前幾個錯誤。
 - 存檔時工具會補 `num`、`group`、`points`、`item_type`，多選答案排序去重，題組的 `nums` 依實際存了哪些題重算。
+- 存成功後印出已存題目的 `estimated_p` 平均，以及有目標通過率的題位平均和目標的差距（`NOTE 已存 8 題的預估通過率平均 0.62；…差 +0.03`）；差距超過 ±0.08 改成 WARN 並說偏易或偏難，不擋存檔。`status` 也會印同一行。
 
 ## 各題型的答案格式
 
@@ -4673,9 +4719,15 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 - `topics <夾> [--list …]`：分配情境類別；沒給清單用學習階段的預設（國小以家庭、校園、社區、自然觀察…為主，國中、高中加入科技、環境、公共議題…）。
 - 兩個指令也檢查**已寫題目**的 `unit`、`topic`：任何一類超過 `--max-share`（單元預設 35%、情境 30%）或連續太多題就是錯誤，避免整份卷擠在同一單元或同一種情境。
 
+## 情境輪替
+
+`init` 會依學習階段的情境清單（國小：家庭生活、校園生活…；國中：校園生活、家庭與社區、消費與理財…；高中：校園與青少年、科技與媒體…）交錯排進每個題位的 `topic_hint`，題組整組同一個，骨架帶進題目的 `topic`；`NEXT.md` 的 notes 會寫出輪替順序。`auto-review` 再看已寫題目的 `topic`，和 `distribute` 一樣以題組為單位（題組整組只算一次）：同一類情境超過四成（只算有寫情境的）或連續超過 3 個題位或題組（沒寫情境的算中斷），列為「建議改」（不擋）；`paper.json` 裡有狀態檔沒有的題位也不會中斷。
+
+沒有用上游 `cap_plan.py` 的 `suggested_focus`（`FOCUS` 清單）：那是會考社會、自然的「內容主題」（例如「七年級臺灣史・清帝國時期」），本技能已經用 `unit`、`strand` 和學習內容代碼排內容，而且它只有會考；這裡要輪替的是生活情境，國小到高中、段考到學測都適用，所以用本技能自己的情境清單。
+
 ## 審查手冊與自動審查
 
-`review` 依 `paper.json` 產生每題一筆的 `review-book.json`，檢核項依題型與考試打開：答案重解、誘答、唯一解、原創、圖表、難度、來源、學習階段、規準與樣卷、卷型習慣（只有會考與學測）。狀態是 `pending`、`pass`、`fail`、`not_applicable`；`notes` 寫實際觀察，不寫套話。每筆記著題目內容雜湊：題目或它的題組材料改過，該題回到待審，舊紀錄放在 `previous`；沒改的題目不受影響。`REVIEW.md` 是同一份內容的可列印清單。
+`review` 依 `paper.json` 產生每題一筆的 `review-book.json`（0.10.0 起每筆另有選填的難度段 `difficulty_fields`：`estimated_d`、`shortest_route`、`decisive_steps`、`shortcut_search`，會先帶入題目或 `difficulty_design` 已寫的值；會考卷型另有 `official_d` 官方同題位鑑別度範圍當參考。難題，或會考、學測卷缺這些欄位、`estimated_d` 離 `official_d` 超過 0.1，`review` 會印 WARN，不擋審查），檢核項依題型與考試打開：答案重解、誘答、唯一解、原創、圖表、難度、來源、學習階段、規準與樣卷、卷型習慣（只有會考與學測）。狀態是 `pending`、`pass`、`fail`、`not_applicable`；`notes` 寫實際觀察，不寫套話。每筆記著題目內容雜湊：題目或它的題組材料改過，該題回到待審，舊紀錄放在 `previous`；沒改的題目不受影響。`REVIEW.md` 是同一份內容的可列印清單。
 
 `auto-review` 合併三個來源並分級：
 
@@ -4690,6 +4742,8 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 相容降級：`paper.py check` 有幾條規則是照會考寫的，在其他卷型降成建議改並在 `compat_notes` 說明：四選一與 A～D 答案（學測五選項與多選由 lint 檢查）、國小代碼不在內附的國中課綱、會考寫作測驗的格式、會考數學「開頭三題不包情境」、會考數學非選的四級規準與樣卷。`paper.py` 補上各卷型的規則後，這張表就可以拿掉。
 
 ## 盲測
+
+盲測包的題目會清掉題目、小題（`parts`、子題）與選項物件層級的答案、詳解、難度、審查欄位（`answer`、`solution`、`explanation`、`answer_key`、`estimated_p`、`difficulty_fields`…）與底線開頭的欄位；圖表與表格（`figure`、`visual`、`table`、`chart`…）裡的 `unit`、`context`、`notes`、`source` 是作答要用的資料，原樣保留。
 
 1. `blind-packet <夾>`：產生 `blind/packet.json` 與 `blind/題本.md`（拿掉答案、詳解、難度、代碼、誘答說明、規準、樣卷、來源與預估通過率），以及作答紀錄表 `blind/answer-sheet.csv`（題位、題號、題型、作答、信心、看不懂或條件不足的地方、用時）。
 2. 把題本交給另一個 Agent 從頭作答，不給答案卷。多選寫成 `AC`，填充多格用 `|` 分開。
@@ -7812,7 +7866,7 @@ LABELS = {
     "originality": "原創", "grounding": "素材依據", "vocab": "英文詞彙", "hanzi": "國文用字",
     "curriculum": "課綱範圍", "math": "數學設計", "social": "社會", "science": "自然", "chinese": "國文",
     "english": "英語", "visual": "圖像", "writing": "寫作素材", "attribution": "出處", "form": "卷型",
-    "blind": "盲測", "units": "單元涵蓋", "materials": "跨卷素材，請人工確認", "gsat_fingerprint": "學測原題",
+    "blind": "盲測", "units": "單元涵蓋", "materials": "跨卷素材，請人工確認", "item_design": "誘答設計", "gsat_fingerprint": "學測原題",
 }
 SUBJECT_ALIAS = {"英文": "英語", "數學A": "數學", "數學B": "數學", "國寫": "寫作", "國綜": "國文",
                  "國文綜合": "國文", "國語": "國文", "國語文": "國文", "寫作測驗": "寫作",
@@ -8962,11 +9016,161 @@ def gate_social(c: Ctx) -> None:
             vals = [cnt.get(s, 0) for s in ("歷史", "地理", "公民")]
             if max(vals) - min(vals) > gap:
                 c.hard("social", f"歷史、地理、公民題數 {vals}，相差最多 {gap} 題")
+        if c.exam == "會考" and cfg.get("grade_min"):
+            social_grades(c, float(cfg["grade_min"]), m)
         current = sum(1 for q in c.choice + c.essays if isinstance(q.get("current_context"), dict)
                       and q["current_context"].get("freshness") in ("current_event", "recent"))
         if current and current == len(c.choice + c.essays):
             c.soft("social", "每一題都掛時事，沒有基本概念題當錨點")
     c.measures["social"] = m
+
+
+GRADE_OF_BOOK = {"B1": "七年級", "B2": "七年級", "B3": "八年級", "B4": "八年級", "B5": "九年級", "B6": "九年級"}
+CN_BOOK = {"第一冊": "B1", "第二冊": "B2", "第三冊": "B3", "第四冊": "B4", "第五冊": "B5", "第六冊": "B6",
+           "七上": "B1", "七下": "B2", "八上": "B3", "八下": "B4", "九上": "B5", "九下": "B6"}
+
+
+def social_theme_books() -> dict:
+    """question-bank-builder 的 scope-defaults.json：社會「科別＋主題字母」對應的冊別（歷史確定；地理、公民多半不確定）。"""
+    p = SKILL_DIR.parent / "question-bank-builder" / "assets" / "scope-defaults.json"
+    try:
+        return (load_json(p).get("社會") or {}).get("themes") or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def grades_in(text: str) -> set[str]:
+    """文字裡寫到的國中年級：七年級、8、國中二年級、國二、八上…；高中（高一、高二）不算。"""
+    t = str(text)
+    if re.search(r"高[一二三中]", t):
+        return set()
+    out = set()
+    for a, b in (("一", "七"), ("二", "八"), ("三", "九")):
+        if re.search(rf"國中\s*{a}|國{a}", t):
+            out.add(f"{b}年級")
+    for ch in re.findall(r"[七八九789]", t):
+        out.add({"7": "七年級", "8": "八年級", "9": "九年級"}.get(ch, ch + "年級"))
+    return out
+
+
+def book_grades(text: str) -> set[str]:
+    """冊別寫法 → 年級：B1～B6、第一冊～第六冊、七上～九下（可以夾在「社會八上」這類文字裡）。"""
+    t = str(text).strip().upper()
+    out = {GRADE_OF_BOOK[b] for b in re.findall(r"B[1-6]", t)}
+    for k, b in CN_BOOK.items():
+        if k in str(text):
+            out.add(GRADE_OF_BOOK[b])
+    return out
+
+
+def grade_of(q: dict, themes: dict) -> str | None:
+    """一題社會題是幾年級的內容：題目寫的 grade／book／books 優先，再用學習內容代碼的主題推（推出的冊別都在同一個年級才算）。"""
+    g = str(q.get("grade") or "").strip()
+    if g:
+        gs = grades_in(g)
+        # 「七、八年級」這種跨年級的寫法不計入（回 None，會列在推不出年級的題目）；「高一」不是國中
+        return gs.pop() if len(gs) == 1 else None
+    books = q.get("books") or q.get("book")
+    books = [books] if isinstance(books, str) else list(books or [])
+    grades = set()
+    for b in books:
+        grades |= book_grades(str(b))
+    if grades:
+        return grades.pop() if len(grades) == 1 else None
+    found = set()
+    for code in q.get("codes") or []:
+        s = ncode(code)
+        t = theme_letter(s, s[:1]) if s[:1] in ("歷", "地", "公") else None
+        info = themes.get(f"{s[:1]}{t[0]}") if t else None
+        if info and not info.get("uncertain"):  # scope-defaults 標成不確定的主題（地理、公民大多是）不拿來推
+            gs = {GRADE_OF_BOOK.get(b) for b in info.get("books") or []} - {None}
+            if len(gs) == 1:
+                found |= gs
+    return found.pop() if len(found) == 1 else None
+
+
+def social_grades(c: Ctx, least: float, m: dict) -> None:
+    """會考社會完整卷：七、八、九年級的內容各至少 least（官方 114～115 約各兩成以上）。推不出年級的題目列出來；只提醒。"""
+    themes = social_theme_books()
+    got, unknown = collections.Counter(), []
+    for q in c.choice:
+        g = grade_of(q, themes)
+        if g:
+            got[g] += 1
+        else:
+            unknown.append(q.get("num"))
+    known = sum(got.values())
+    m["grades"] = {"counts": dict(got), "unknown": unknown}
+    if unknown:
+        c.soft("social", f"第 {unknown[:20]}{'…' if len(unknown) > 20 else ''} 題推不出是幾年級的內容（地理、公民的課綱代碼看不出年級）；"
+                         "在題目寫 grade（七年級／八年級／九年級）或 book（B1～B6）")
+    if known < max(5, len(c.choice) // 2):
+        c.soft("social", f"能判斷年級的只有 {known}／{len(c.choice)} 題，七、八、九年級比例沒有判斷")
+        return
+    for g in ("七年級", "八年級", "九年級"):
+        share = got.get(g, 0) / known
+        if share < least:
+            c.soft("social", f"{g}的內容只有 {got.get(g, 0)}／{known} 題（{share:.0%}），會考社會七、八、九年級各至少 {least:.0%}；調整幾題的主題年級")
+
+
+DISTRACTOR_FIELDS = ("misconception", "peer_concept", "expected_pick_rate", "ruled_out_by")
+
+
+def gate_item_design(c: Ctx) -> None:
+    """誘答分欄（distractors：每個錯誤選項的 misconception、peer_concept、expected_pick_rate、ruled_out_by）。
+    會考、學測卷缺欄位提醒；預估選答率低於 min_pick_rate 提醒。一律只提醒，不擋既有的卷。"""
+    cfg = c.cfg("item_design")
+    if c.exam not in ("會考", "學測"):
+        c.measures["skipped"]["item_design"] = "只有會考、學測卷檢查誘答分欄"
+        return
+    least = float(cfg.get("min_pick_rate", 0.05))
+    missing, low, percent, odd, ambiguous = [], [], [], [], []
+    for q in c.choice:
+        opts = options_of(q)
+        if len(opts) < 3:
+            continue
+        ans = q.get("answer")
+        key = set(re.findall(r"[A-E]", "".join(ans) if isinstance(ans, list) else str(ans or "").upper()))
+        wrong = [L for L in "ABCDE"[:len(opts)] if L not in key]
+        dis = q.get("distractors") if isinstance(q.get("distractors"), dict) else {}
+        lack = [L for L in wrong if not isinstance(dis.get(L), dict)
+                or any(dis[L].get(f) in (None, "") for f in DISTRACTOR_FIELDS)]
+        if lack:
+            missing.append(q.get("num"))
+        for L in wrong:
+            r = dis.get(L) if isinstance(dis.get(L), dict) else {}
+            raw = r.get("expected_pick_rate")
+            if raw in (None, ""):
+                continue  # 沒寫：上面「還沒分欄」已經提醒
+            pick = None
+            if not isinstance(raw, bool):
+                try:
+                    pick = float(raw)  # 字串 "0.03" 也讀得懂
+                except (TypeError, ValueError):
+                    pick = None
+            if pick is None or pick != pick or pick < 0 or pick > 100:
+                odd.append(f"第 {q.get('num')} 題 ({L}) {raw!r}")
+                continue
+            if pick == 1:
+                ambiguous.append(f"第 {q.get('num')} 題 ({L})")
+                continue
+            if 1 < pick <= 100:
+                percent.append(f"第 {q.get('num')} 題 ({L}) {pick:g}")
+                pick = pick / 100  # 寫成百分比：換算成比例再比
+            if pick < least:
+                low.append(f"第 {q.get('num')} 題 ({L}) {pick:.0%}")
+    if missing:
+        c.soft("item_design", f"第 {missing[:15]}{'…' if len(missing) > 15 else ''} 題的誘答還沒分欄寫（distractors 每個錯誤選項要有 "
+                              "misconception、peer_concept、expected_pick_rate、ruled_out_by）；只提醒")
+    if odd:
+        c.soft("item_design", f"expected_pick_rate 的值不合理（要是 0～1 的比例）：{'、'.join(odd[:10])}")
+    if ambiguous:
+        c.soft("item_design", f"expected_pick_rate 寫 1：是 100% 還是 1%？請寫成比例（例如 0.01）：{'、'.join(ambiguous[:10])}")
+    if percent:
+        c.soft("item_design", f"expected_pick_rate 要寫 0～1 的比例，這些看起來是百分比、已經換算後再比：{'、'.join(percent[:10])}")
+    if low:
+        c.soft("item_design", f"預估選答率低於 {least:.0%} 的誘答：{'、'.join(low[:10])}；沒人選的誘答沒有鑑別力，換成學生真的會混淆的概念")
+    c.measures["item_design"] = {"missing": len(missing), "low_pick": len(low)}
 
 
 SCIENCE_DISC = {"P": "物理", "C": "化學", "B": "生物", "E": "地科"}
@@ -9516,7 +9720,7 @@ GATES = [
     ("context", gate_context, False), ("originality", gate_originality, False), ("grounding", gate_grounding, False),
     ("vocab", gate_vocab, False), ("hanzi", gate_hanzi, False), ("curriculum", gate_curriculum, False),
     ("math", gate_math, False), ("social", gate_social, False), ("science", gate_science, False),
-    ("chinese", gate_chinese, False), ("english", gate_english, True), ("visual", gate_visual, False),
+    ("chinese", gate_chinese, False), ("item_design", gate_item_design, False), ("english", gate_english, True), ("visual", gate_visual, False),
     ("writing", gate_writing, False), ("attribution", gate_attribution, False), ("form", gate_form, True),
     ("units", gate_units, False), ("blind", gate_blind, False), ("materials", gate_materials, False),
     ("gsat_fingerprint", gate_gsat_fingerprint, False),
@@ -14237,6 +14441,12 @@ def load_forms() -> dict:
     return load_json(FORMS)
 
 
+def load_discrimination() -> dict:
+    """assets/official-discrimination.json：會考各科各題位 113～115 官方鑑別度 [最小, 最大]。沒有檔案就回空的。"""
+    p = SKILL_DIR / "assets" / "official-discrimination.json"
+    return (load_json(p).get("forms") or {}) if p.exists() else {}
+
+
 def parse_books(spec: str | None) -> list[str]:
     if not spec:
         return []
@@ -14509,6 +14719,7 @@ def cmd_plan(a) -> int:
             return plan_via_workflow(a, a.level or {"學測": "學測"}.get(form.get("exam"), "段考"))
         subject, time_minutes, mean_band = form["subject"], form["time_minutes"], form.get("mean_p_band")
         p = form.get("p_by_position") or []
+        dvals = load_discrimination().get(a.form) or []
         slots = []
         for block in form["layout"]:
             for n in range(block["from"], block["to"] + 1):
@@ -14516,6 +14727,8 @@ def cmd_plan(a) -> int:
                 if block["type"] == "choice" and n - 1 < len(p):
                     tp = round(min(max(p[n - 1] + shift, clamp[0]), clamp[1]), 2)
                     s.update({"official_p": p[n - 1], "target_p": tp, "difficulty": band_of(tp, forms["pass_rate_bands"])})
+                    if n - 1 < len(dvals):
+                        s["official_d"] = dvals[n - 1]  # 官方同題位 113～115 鑑別度範圍，審查估計 estimated_d 時參考
                 elif block["type"] == "essay":
                     s["difficulty"] = "難"
                 slots.append(s)
@@ -14794,6 +15007,49 @@ def item_kind(sec: dict, q: dict) -> str:
     return q.get("item_type") or sec.get("type") or "choice"
 
 
+CN_OPTION = {"甲": "A", "乙": "B", "丙": "C", "丁": "D", "戊": "E", "一": "A", "二": "B", "三": "C", "四": "D", "五": "E"}
+
+
+EVAL = r"(?:正確|錯誤|不正確|不對|對|錯|有誤|無誤|符合|不符合|不符|為真|為假)"
+
+
+def named_options(sol: str, k: int) -> set[str]:
+    """詳解裡點到哪些選項代號。只算：帶括號的 (A)／（Ａ）；帶「選項」二字的（選項A、A選項、「B、C、D 選項」列舉、選項一／二）；
+    或位在行首、句首（前面是換行、空白或句讀）加標點、後面接對錯評語的（「A. 正確」「甲對；乙錯」）。
+    「維生素A，」「甲是乙的兩倍」「血型分 A、B」「A: Hello」這類不算。"""
+    import unicodedata
+    t = unicodedata.normalize("NFKC", sol or "")
+    letters = "ABCDE"[:k]
+    got: set[str] = set()
+    got |= set(re.findall(rf"\(\s*([{letters}])\s*\)", t))
+    for chain in re.findall(rf"((?:[{letters}]\s*[、,，和及與/]\s*)*[{letters}])\s*(?:這\s*\d\s*個\s*)?選項", t):
+        got |= set(re.findall(rf"[{letters}]", chain))
+    for chain in re.findall(r"選項\s*([A-E一二三四五](?:\s*[、,，和及與/]\s*[A-E一二三四五])*)", t):
+        got |= {CN_OPTION.get(x, x) for x in re.findall(r"[A-E一二三四五]", chain)}
+    boundary, after = r"(?:^|(?<=[\s；;。，,、]))", r"(?=$|[\s；;。，,、!！])"
+    got |= set(re.findall(rf"{boundary}([{letters}])\s*[.:、]\s*{EVAL}{after}", t, re.M))
+    for x in re.findall(rf"{boundary}([甲乙丙丁戊])\s*[:：]?\s*{EVAL}{after}", t, re.M):
+        got.add(CN_OPTION[x])
+    return {g for g in got if g in letters}
+
+
+def solution_naming(q: dict, k: int, subject: str, meta: dict, where: str) -> str | None:
+    """詳解點名（只提醒）：會考、學測各科（含數學）與段考非數學科都看。完全沒用選項代號時只提醒一次，不逐個列。"""
+    if subject == "數學" and not str(meta.get("exam", "")).startswith(("會考", "學測")):
+        return None
+    sol = q.get("solution") or ""
+    sol = sol if isinstance(sol, str) else "\n".join(str(x) for x in sol)
+    k = max(2, min(5, int(k or 4)))
+    got = named_options(sol, k)
+    if not got:
+        return f"{where}：詳解沒有用選項代號（(A)、選項A、甲／乙…），程式無法核對是否逐一說明每個選項；請人看一下"
+    missing = [L for L in "ABCDE"[:k] if L not in got]
+    if missing:
+        return (f"{where}：詳解沒有說明選項 {'、'.join(f'({L})' for L in missing)}；每個選項都要寫為什麼對或錯，"
+                "才看得出有沒有第二個答案")
+    return None
+
+
 def lint_other(q: dict, sec: dict, kind: str, form: dict, meta: dict, k_opts: int) -> tuple[list[str], list[str]]:
     """四選一以外的題型（多選、五選一、填充、是非、配合、混合題小題）：用 workflow.py 的單題檢查。"""
     wf = optional_module("workflow")
@@ -14981,9 +15237,16 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
                 rep.err(m)
             for m in warns:
                 rep.warn(m)
+            if kind in ("choice", "multi"):  # 五選一、多選也要點名每個選項（字母範圍照選項數）
+                naming = solution_naming(q, k_opts, subject, meta, where)
+                if naming:
+                    rep.warn(naming)
             continue
         if kind != "choice":
             continue
+        naming = solution_naming(q, len(opts) if 2 <= len(opts) <= 5 else 4, subject, meta, where)  # 字母範圍照選項數
+        if naming:
+            rep.warn(naming)
         if len(opts) != 4:
             rep.err(f"{where}：要剛好 4 個選項")
             continue
@@ -15014,12 +15277,11 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
             if vals != sorted(vals) and vals != sorted(vals, reverse=True):
                 rep.err(f"{where}：數值選項要依大小排序")
         notes = q.get("distractor_notes") or []
-        if len([n for n in notes if str(n).strip()]) < 3:
-            rep.err(f"{where}：distractor_notes 要有 3 條，寫每個誘答是哪一種錯誤想法、為什麼確定錯")
-        sol = q.get("solution") or ""
-        sol = sol if isinstance(sol, str) else "\n".join(sol)
-        if subject != "數學" and not all(re.search(rf"[（(]{L}[)）]|選項\s*{L}|{L}\s*選項", sol) for L in LETTERS):
-            rep.warn(f"{where}：詳解沒有逐一說明 (A)～(D) 四個選項")
+        wrong = [L for L in LETTERS if L != str(q.get("answer") or "").strip().upper()]
+        dis = q.get("distractors") if isinstance(q.get("distractors"), dict) else {}
+        by_field = all(str((dis.get(L) or {}).get("misconception") or "").strip() for L in wrong) if dis else False
+        if len([n for n in notes if str(n).strip()]) < 3 and not by_field:
+            rep.err(f"{where}：distractor_notes 要有 3 條，寫每個誘答是哪一種錯誤想法、為什麼確定錯")  # 訊息沿用舊版；改用 distractors 分欄也可以（見 paper-schema.md）
     if has_bank_original and not meta.get("private"):
         rep.err("卷裡有直接使用的歷屆原題（source 是 bank:），meta.private 必須是 true，而且不能放公開網站")
     for gid, g in groups.items():
@@ -16667,7 +16929,8 @@ STRIP_FROM_BLIND = {"answer", "solution", "difficulty", "codes", "perf", "target
                     "distractor_notes", "rubric", "samples", "sample_check", "source", "data_sources", "check", "bridge",
                     "hidden_concept", "unit", "topic", "subtopic", "content_none", "data_hypothetical", "minutes",
                     "expected_minutes", "answer_format", "answer_count", "process", "context", "strand", "rubric_levels",
-                    "dimensions", "slot"}
+                    "dimensions", "slot", "official_d", "estimated_d", "shortest_route", "decisive_steps",
+                    "shortcut_search", "distractors", "difficulty_design"}
 
 
 class WorkflowError(Exception):
@@ -17204,8 +17467,8 @@ def slots_from_blueprint(bp: dict, prof: dict) -> list[dict]:
             name = "題組" if s.get("group") else "單題"
         slot = {"type": t, "section_name": name, "section_type": t, "num": s["num"], "group": s.get("group"),
                 "difficulty": s.get("difficulty")}
-        for k in ("target_p", "official_p", "official_num", "codes_hint", "card_hint", "focus", "subtopic_hint", "perf_hint",
-                  "strand", "unit"):
+        for k in ("target_p", "official_p", "official_d", "official_num", "codes_hint", "card_hint", "focus", "subtopic_hint",
+                  "perf_hint", "strand", "unit"):
             if s.get(k) is not None:
                 slot[k] = s[k]
         if t == "choice":
@@ -17412,6 +17675,12 @@ def init(d: Path, form: str, *, subject=None, stage=None, level=None, target=Non
             n = paper.scope_fallback_hints(slots, sc, seed)
             notes.append(f"沒有給題庫：{n} 個題位的建議代碼從範圍（{sc.label}）平均輪流放")
         slots = finalize_slots(slots, prof)
+    # 情境輪替建議：依學習階段的情境清單交錯排進每個題位的 topic_hint（題組整組同一個）；骨架會帶進 topic
+    rotate = [s for s in slots if s.get("type") != "writing" and not s.get("topic_hint")]
+    if rotate:
+        topics = DEFAULT_TOPICS.get(prof["stage"], DEFAULT_TOPICS["國中"])
+        distribute(rotate, [(t, 1.0) for t in topics], "topic_hint", 2)
+        notes.append("情境輪替：每個題位的 topic_hint 依序輪替「" + "、".join(topics) + "」（只是建議，可以用 topics --list 改）")
     subject_name = prof["subject"]
     meta = {"subject": subject_name, "exam": EXAM_LABEL.get(prof["exam"], prof["exam"]), "stage": prof["stage"],
             "title": title or f"{prof.get('subject_label') or subject_name}{EXAM_LABEL.get(prof['exam'], prof['exam'])}",
@@ -17464,6 +17733,9 @@ def cmd_status(a) -> int:
     save_state(d, st)
     print(f"{st['meta']['title']}｜{st['form']}｜步驟 {st.get('current_step')}｜已寫 {pr['written']}／{pr['slots']}，"
           f"骨架 {pr['skeleton']}／{pr['slots']}")
+    line, off = running_mean_line(running_mean(st, read_json(d / PAPER, {}) or {}))
+    if line:
+        print(f"{'WARN ' if off else 'NOTE '} {line}")
     print(p.read_text(encoding="utf-8").split("## 下一步")[1].split("## 流程")[0].strip())
     return 0
 
@@ -17543,11 +17815,13 @@ def skeleton_item(st: dict, slot: dict) -> dict:
         q["unit"] = slot["unit"]
     if slot.get("topic_hint"):
         q["topic"] = slot["topic_hint"]
+    if slot.get("official_d"):
+        q["official_d"] = slot["official_d"]  # 官方同題位鑑別度範圍（參考，估計 estimated_d 時用）
     if slot.get("points") is not None:
         q["points"] = slot["points"]
     q["source"] = "self"
     info = {k: slot.get(k) for k in ("id", "type", "item_type", "num", "group", "points", "options", "difficulty", "target_p",
-                                      "codes_hint", "card_hint", "unit", "topic_hint", "strand", "role", "material_chars")
+                                      "official_d", "codes_hint", "card_hint", "unit", "topic_hint", "strand", "role", "material_chars")
             if slot.get(k) not in (None, [], "")}
     info["section"] = prof["sections"][slot["section"]]["title"]
     info["guide"] = guide_for(prof, slot, kind)
@@ -17958,6 +18232,37 @@ def batch_content_check(d: Path, st: dict, items: list[dict], groups: list[dict]
     return errs, warns + rep.warnings
 
 
+def running_mean(st: dict, pp: dict) -> dict | None:
+    """已存題目的 estimated_p 平均和題位目標平均（target_p）比。少於 3 題有估計時回 None。"""
+    idx = written_index(pp)
+    pairs = []
+    for s in st.get("slots") or []:
+        q = idx.get(s["id"])
+        if q and isinstance(q.get("estimated_p"), (int, float)) and isinstance(s.get("target_p"), (int, float)):
+            pairs.append((float(q["estimated_p"]), float(s["target_p"])))
+    est = [float(q["estimated_p"]) for q in idx.values() if isinstance(q.get("estimated_p"), (int, float))]
+    if len(est) < 3:
+        return None
+    out = {"n": len(est), "mean_p": round(sum(est) / len(est), 3)}
+    if pairs:
+        out.update({"compared": len(pairs), "mean_target": round(sum(t for _, t in pairs) / len(pairs), 3),
+                    "mean_est_on_target_slots": round(sum(e for e, _ in pairs) / len(pairs), 3)})
+        out["gap"] = round(out["mean_est_on_target_slots"] - out["mean_target"], 3)
+    return out
+
+
+def running_mean_line(rm: dict | None, tol: float = 0.08) -> tuple[str | None, bool]:
+    """(顯示的一行, 是否偏離太多)。"""
+    if not rm:
+        return None, False
+    line = f"已存 {rm['n']} 題的預估通過率平均 {rm['mean_p']:.2f}"
+    if "gap" in rm:
+        line += f"；有目標的 {rm['compared']} 題平均 {rm['mean_est_on_target_slots']:.2f}，目標平均 {rm['mean_target']:.2f}，差 {rm['gap']:+.2f}"
+        if abs(rm["gap"]) > tol:
+            return line + f"（超過 ±{tol:.2f}：{'偏易' if rm['gap'] > 0 else '偏難'}，接下來的題目往目標調）", True
+    return line, False
+
+
 def save_batch(d: Path, batch_file: str, replace: bool = False) -> Result:
     d = Path(d)
     st = load_state(d)
@@ -18023,6 +18328,14 @@ def save_batch(d: Path, batch_file: str, replace: bool = False) -> Result:
     save_state(d, st)
     write_next(d, st)
     res.measures.update({"written": pr["written"], "slots": pr["slots"]})
+    rm = running_mean(st, pp)
+    line, off = running_mean_line(rm)
+    if line:
+        res.measures["running_mean"] = rm
+        if off:
+            res.warn(line)  # 偏離太多：提醒，不擋存檔
+        else:
+            res.measures["running_mean_line"] = line
     return res
 
 
@@ -18053,6 +18366,8 @@ def cmd_save_batch(a) -> int:
     code = res.done("WORKFLOW_SAVE")
     if not res.errors:
         print(f"OK 已寫 {res.measures.get('written')}／{res.measures.get('slots')}；NEXT.md 已更新")
+        if res.measures.get("running_mean_line"):
+            print(f"NOTE {res.measures['running_mean_line']}")
     return code
 
 
@@ -18128,6 +18443,25 @@ def concentration(values: list[str], max_share: float, max_run: int, label: str)
         prev = v
     if longest > max_run:
         out.append(f"{label}「{who}」連續 {longest} 題，最多 {max_run} 題")
+    return out
+
+
+def topic_concentration(values: list, max_share: float, max_run: int) -> list[str]:
+    """auto-review 的情境集中度：values 每一項是一個題位或題組。比例只算有寫情境的；連續次數遇到沒寫情境的就中斷。"""
+    out = []
+    vals = [v for v in values if v]
+    if len(vals) >= 5:
+        for v, n in collections.Counter(vals).most_common():
+            if n / len(vals) > max_share:
+                out.append(f"情境「{v}」占 {n}／{len(vals)} 個題位或題組（{n / len(vals):.0%}），超過 {max_share:.0%}")
+    run, longest, prev, who = 0, 0, None, None
+    for v in values:
+        run = run + 1 if v and v == prev else (1 if v else 0)
+        if run > longest:
+            longest, who = run, v
+        prev = v
+    if longest > max_run:
+        out.append(f"情境「{who}」連續 {longest} 個題位或題組，最多 {max_run} 個")
     return out
 
 
@@ -18207,6 +18541,48 @@ def review_checks(prof: dict, kind: str, q: dict, groups: dict) -> dict:
             for name, (on, how) in rows.items()}
 
 
+DIFFICULTY_FIELDS = ("estimated_d", "shortest_route", "decisive_steps", "shortcut_search")
+DIFFICULTY_FIELD_HELP = {"estimated_d": "預估鑑別度（0～1，參考官方同題位 official_d）", "shortest_route": "會的人最短的解法",
+                         "decisive_steps": "決定對錯的關鍵步驟", "shortcut_search": "找過哪些不用懂就能猜對的捷徑、結果如何"}
+
+
+def difficulty_fields(q: dict, prev: dict | None) -> dict:
+    """審查簿難度段的選填欄位：先沿用審查簿裡已經填的，再從題目（或 difficulty_design）帶入；short_route 視為 shortest_route。"""
+    dd = q.get("difficulty_design") if isinstance(q.get("difficulty_design"), dict) else {}
+    out = {}
+    for k in DIFFICULTY_FIELDS:
+        v = (prev or {}).get(k)
+        if v in (None, "", []):
+            v = q.get(k) if q.get(k) not in (None, "", []) else dd.get(k)
+        if k == "shortest_route" and v in (None, "", []):
+            v = dd.get("short_route")
+        out[k] = v if v not in (None, []) else ""
+    return out
+
+
+def difficulty_warnings(st: dict, rows: list[dict], idx: dict) -> list[str]:
+    """難題，或會考、學測卷，難度段缺選填欄位時提醒（不擋）；estimated_d 離官方同題位範圍太遠也提醒。"""
+    exam = st["profile"].get("exam")
+    missing: dict[str, list] = collections.defaultdict(list)
+    out = []
+    for r in rows:
+        if r.get("type") == "writing":
+            continue
+        q = idx.get(r["slot"]) or {}
+        f = r.get("difficulty_fields") or {}
+        if exam in ("會考", "學測") or q.get("difficulty") == "難":
+            for k in DIFFICULTY_FIELDS:
+                if f.get(k) in (None, ""):
+                    missing[k].append(r["num"])
+        d, od = f.get("estimated_d"), r.get("official_d")
+        if isinstance(d, (int, float)) and isinstance(od, list) and len(od) == 2 and not od[0] - 0.1 <= d <= od[1] + 0.1:
+            out.append(f"第 {r['num']} 題 estimated_d {d:.2f} 離官方同題位鑑別度 {od[0]:.2f}～{od[1]:.2f} 太遠，寫下理由或調整")
+    for k, nums in missing.items():
+        out.append(f"審查簿難度段的 {k}（{DIFFICULTY_FIELD_HELP[k]}）還沒填：第 {nums[:15]}{'…' if len(nums) > 15 else ''} 題"
+                   "（難題、會考與學測卷建議填；只提醒）")
+    return out
+
+
 def sync_book(d: Path, st: dict) -> dict:
     pp = read_json(d / PAPER)
     if not pp:
@@ -18223,10 +18599,16 @@ def sync_book(d: Path, st: dict) -> dict:
         h = item_hash(q, groups)
         prev = old.get(sid)
         if prev and prev.get("content_sha256") == h:
+            prev["difficulty_fields"] = difficulty_fields(q, prev.get("difficulty_fields"))
+            if slot.get("official_d"):
+                prev["official_d"] = slot["official_d"]
             rows.append(prev)
             continue
         row = {"slot": sid, "num": slot["num"], "type": kind, "content_sha256": h,
-               "estimated_p": q.get("estimated_p"), "checks": review_checks(st["profile"], kind, q, groups)}
+               "estimated_p": q.get("estimated_p"), "difficulty_fields": difficulty_fields(q, (prev or {}).get("difficulty_fields")),
+               "checks": review_checks(st["profile"], kind, q, groups)}
+        if slot.get("official_d"):
+            row["official_d"] = slot["official_d"]
         if prev:
             row["previous"] = prev.get("checks")
             reset.append(sid)
@@ -18237,7 +18619,8 @@ def sync_book(d: Path, st: dict) -> dict:
     write_json(d / BOOK, book)
     pending = [r["slot"] for r in rows if any(c.get("status") not in ("pass", "not_applicable") for c in r["checks"].values())]
     write_review_md(d, st, pp, book)
-    return {"added": added, "reset": reset, "pending": pending, "items": len(rows)}
+    return {"added": added, "reset": reset, "pending": pending, "items": len(rows),
+            "warnings": difficulty_warnings(st, rows, written_index(pp))}
 
 
 def write_review_md(d: Path, st: dict, pp: dict, book: dict) -> None:
@@ -18258,6 +18641,11 @@ def write_review_md(d: Path, st: dict, pp: dict, book: dict) -> None:
                 continue
             box = "x" if c.get("status") == "pass" else " "
             lines.append(f"- [{box}] {names.get(k, k)}：{c.get('how', '')}" + (f"（{c['notes']}）" if c.get("notes") else ""))
+        f = r.get("difficulty_fields") or {}
+        if r.get("type") != "writing":
+            ref = f"；官方同題位鑑別度 {r['official_d'][0]:.2f}～{r['official_d'][1]:.2f}" if r.get("official_d") else ""
+            lines.append(f"- 難度段（選填，寫在 review-book.json 的 difficulty_fields）：預估通過率 {q.get('estimated_p', '—')}{ref}；"
+                         + "；".join(f"{k}：{f.get(k) or '—'}" for k in DIFFICULTY_FIELDS))
         lines.append("")
     (d / BOOK_MD).write_text("\n".join(lines), encoding="utf-8")
 
@@ -18271,6 +18659,8 @@ def cmd_review(a) -> int:
     write_next(d, st)
     print(f"OK {d / BOOK}、{d / BOOK_MD}：{r['items']} 題，待審 {len(r['pending'])} 題"
           + (f"（改過要重審：{'、'.join(r['reset'])}）" if r["reset"] else ""))
+    for m in r.get("warnings") or []:
+        print(f"WARN  {m}")
     return 0
 
 
@@ -18387,6 +18777,24 @@ def auto_review(d: Path, *, gates_module="auto") -> dict:
         except Exception as e:  # noqa: BLE001
             add("gates", "必改", f"gates.run_gates 執行失敗（{type(e).__name__}: {e}）：分學習階段關卡沒有跑完，不能略過；"
                                  f"照錯誤修好題目格式後重跑 auto-review，像程式問題就回報（0.7.0 起算必改，{paper.UPGRADE_NOTE}）")
+    # 情境輪替：已寫題目的 topic 過度集中（同一類情境太多或連續太多題）只提醒
+    # 以題組為單位算（題組整組一個情境，和 distribute 一樣）；paper.json 裡有狀態檔沒有的題位就看題目自己的題型
+    slot_map = {s["id"]: s for s in st["slots"]}
+    topics, seen_groups = [], set()
+    for q in sorted(idx.values(), key=lambda q: q.get("num") or 0):
+        slot = slot_map.get(q.get("slot"))
+        kind = kind_of(slot, q) if slot else (q.get("item_type") or ("writing" if "prompt" in q else "choice"))
+        if kind == "writing":
+            continue
+        g = q.get("group") or (slot or {}).get("group")
+        if g:
+            if g in seen_groups:
+                continue
+            seen_groups.add(g)
+        topics.append(q.get("topic"))
+    if sum(1 for t in topics if t) >= 5:
+        for m in topic_concentration(topics, 0.4, 3):
+            add("topics", "建議改", m + "（換幾題的情境；topics 指令可以重排輪替建議）")
     items = []
     for s in st["slots"]:
         if s["id"] not in idx:
@@ -18432,8 +18840,26 @@ def cmd_auto_review(a) -> int:
 
 # ───────────── 盲測 ─────────────
 
-def blind_item(q: dict) -> dict:
-    return {k: v for k, v in q.items() if k not in STRIP_FROM_BLIND and not k.startswith("_")}
+BLIND_EXTRA = {"explanation", "answer_key", "answers", "rationale", "difficulty_fields", "review", "notes",
+               "correct", "is_correct", "model_answer", "reference_answer", "scoring", "grading"}
+
+
+BLIND_NESTED = ("parts", "subquestions", "sub", "items", "questions", "options", "blanks", "statements")
+
+
+def blind_item(q):
+    """盲測用的題目：清掉題目、小題（parts、子題）、選項物件層級的答案、詳解、難度、審查欄位與底線開頭的欄位。
+    圖表與表格（figure、visual、table、chart…）裡的 unit、context、notes、source 是作答要用的資料，原樣保留，不往裡面清。"""
+    if not isinstance(q, dict):
+        return q
+    out = {}
+    for k, v in q.items():
+        if k in STRIP_FROM_BLIND or k in BLIND_EXTRA or str(k).startswith("_"):
+            continue
+        if k in BLIND_NESTED and isinstance(v, list):
+            v = [blind_item(x) if isinstance(x, dict) else x for x in v]
+        out[k] = v
+    return out
 
 
 def blind_open(br: dict) -> list[str]:
@@ -22628,6 +23054,419 @@ class PhotoTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_PHOTO_PY_1CD11ECE3F
+
+# mock-exam-builder/scripts/tests/test_review_items.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_review_items.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_review_items.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_REVIEW_ITEMS_PY_81EC4D283C'
+"""0.10.0：上游核對報告剩下的 7 條 B（#2 官方鑑別度、#27 審查簿難度段、#6 情境輪替、#35 誘答分欄、#36 詳解點名、
+#40 社會年級比例、#44 running mean）。新的檢查一律只提醒，不會擋既有的卷。
+
+執行：在技能資料夾 python-tools-python -m unittest discover -s scripts/tests -p 'test_review_items*.py'
+"""
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS))
+import gates  # noqa: E402
+import paper  # noqa: E402
+import workflow  # noqa: E402
+from test_workflow import QuietGates, fill_batch, run  # noqa: E402
+
+
+def choice(num, answer="B", **extra):
+    q = {"num": num, "stem": f"第 {num} 題的題目內容各不相同，請依題意作答。", "options": [f"甲{num}", f"乙{num}", f"丙{num}", f"丁{num}"],
+         "answer": answer, "codes": ["N-7-3"], "difficulty": "中", "context": "學科知識", "process": "應用", "source": "self",
+         "solution": "(A) 錯 (B) 對 (C) 錯 (D) 錯", "distractor_notes": ["錯一", "錯二", "錯三"], "estimated_p": 0.6}
+    q.update(extra)
+    return q
+
+
+def mk(meta, qs, groups=()):
+    m = {"title": "測試卷", "subject": "數學", "exam": "段考", "stage": "國中", "form": "school-國中", "books": ["B1"],
+         "editorial_lock": "2026-12-01"}
+    m.update(meta)
+    return {"meta": m, "groups": list(groups), "sections": [{"title": "選擇題", "type": "choice", "questions": list(qs)}]}
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self._env = os.environ.get("AGENT_DATA_HOME")
+        os.environ["AGENT_DATA_HOME"] = str(self.root / "agent-data")
+
+    def tearDown(self):
+        if self._env is None:
+            os.environ.pop("AGENT_DATA_HOME", None)
+        else:
+            os.environ["AGENT_DATA_HOME"] = self._env
+        self.tmp.cleanup()
+
+    def gates_msgs(self, pp, label, **kw):
+        res = gates.run_gates(pp, kw.pop("profile", {}), base=self.root / "x", **kw)
+        return [m for m in res["errors"] if m.startswith(f"【{label}】")], [m for m in res["warnings"] if m.startswith(f"【{label}】")]
+
+
+class OfficialDiscriminationTest(Base):
+    """#2：藍圖每個會考題位帶 official_d。"""
+
+    def test_asset_and_plan_slots(self):
+        data = json.loads((SCRIPTS.parent / "assets" / "official-discrimination.json").read_text("utf-8"))
+        self.assertIn("MIT", data["授權"])
+        forms = paper.load_forms()["forms"]
+        for key, rng in data["forms"].items():
+            self.assertEqual(len(rng), len(forms[key]["p_by_position"]), key)
+            self.assertTrue(all(0 <= lo <= hi <= 1 for lo, hi in rng))
+        out = self.root / "bp.json"
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(paper.main(["plan", "--form", "cap-數學", "--seed", "3", "--out", str(out)]), 0)
+        slots = [s for s in json.loads(out.read_text("utf-8"))["slots"] if s["type"] == "choice"]
+        self.assertEqual(slots[0]["official_d"], data["forms"]["cap-數學"][0])
+
+    def test_workflow_slot_skeleton_and_blind(self):
+        d = self.root / "會考數學"
+        code, out = run("init", d, "--form", "cap-數學", "--seed", 3)
+        self.assertEqual(code, 0, out)
+        st = json.loads((d / "workflow-state.json").read_text("utf-8"))
+        s1 = st["slots"][0]
+        self.assertTrue(s1.get("official_d"))
+        q = workflow.skeleton_item(st, s1)
+        self.assertEqual(q["official_d"], s1["official_d"])
+        self.assertNotIn("official_d", workflow.blind_item(q))
+
+
+class ReviewBookDifficultyTest(Base):
+    """#27：審查簿難度段的 estimated_d、shortest_route、decisive_steps、shortcut_search（選填、只提醒）。"""
+
+    def setUp(self):
+        super().setUp()
+        self._g = workflow.load_gates
+        workflow.load_gates = lambda: QuietGates
+
+    def tearDown(self):
+        workflow.load_gates = self._g
+        super().tearDown()
+
+    def make(self, form="school-國中", blocks="選擇:3x5"):
+        d = self.root / "卷"
+        args = ["init", d, "--form", form, "--subject", "數學", "--seed", 3, "--books", "第1～2單元"]
+        if form.startswith("school"):
+            args += ["--blocks", blocks]
+        run(*args)
+        run("expand", d, "--count", 3)
+        fill_batch(d / "batches" / "batch-01.json", 1)
+        run("save-batch", d, d / "batches" / "batch-01.json")
+        return d
+
+    def test_fields_and_warnings(self):
+        d = self.make()
+        pp = json.loads((d / "paper.json").read_text("utf-8"))
+        q = pp["sections"][0]["questions"][0]
+        q["difficulty"] = "難"
+        q["difficulty_design"] = {"short_route": "先列式再比較"}
+        workflow.write_json(d / "paper.json", pp)
+        code, out = run("review", d)
+        book = json.loads((d / "review-book.json").read_text("utf-8"))
+        row = book["items"][0]
+        self.assertEqual(set(row["difficulty_fields"]), set(workflow.DIFFICULTY_FIELDS))
+        self.assertEqual(row["difficulty_fields"]["shortest_route"], "先列式再比較")
+        self.assertIn("WARN", out)  # 難題缺欄位
+        self.assertIn("estimated_d", out)
+        self.assertIn("難度段", (d / "REVIEW.md").read_text("utf-8"))
+        for r in book["items"]:
+            r["difficulty_fields"] = {"estimated_d": 0.4, "shortest_route": "列式", "decisive_steps": "比較",
+                                      "shortcut_search": "代入選項也要算"}
+        (d / "review-book.json").write_text(json.dumps(book, ensure_ascii=False), "utf-8")
+        code, out = run("review", d)
+        self.assertNotIn("WARN", out)  # 填過的保留
+
+    def test_official_d_range_reference(self):
+        st = {"profile": {"exam": "會考"}}
+        rows = [{"slot": "S1-1", "num": 1, "type": "choice", "official_d": [0.4, 0.5],
+                 "difficulty_fields": {"estimated_d": 0.9, "shortest_route": "a", "decisive_steps": "b", "shortcut_search": "c"}}]
+        w = workflow.difficulty_warnings(st, rows, {"S1-1": {"difficulty": "中"}})
+        self.assertEqual(len(w), 1)
+        self.assertIn("離官方同題位鑑別度", w[0])
+        rows[0]["difficulty_fields"]["estimated_d"] = 0.45
+        self.assertEqual(workflow.difficulty_warnings(st, rows, {"S1-1": {"difficulty": "中"}}), [])
+
+
+class TopicRotationTest(Base):
+    """#6：init 排情境輪替建議；auto-review 檢查情境集中度（只提醒）。"""
+
+    def test_init_rotation_and_concentration(self):
+        old = workflow.load_gates
+        workflow.load_gates = lambda: QuietGates
+        try:
+            d = self.root / "段考"
+            run("init", d, "--form", "school-國中", "--subject", "數學", "--blocks", "選擇:6x5", "--seed", 3, "--books", "第1～2單元")
+            st = json.loads((d / "workflow-state.json").read_text("utf-8"))
+            hints = [s.get("topic_hint") for s in st["slots"]]
+            self.assertTrue(all(hints) and len(set(hints)) >= 3)
+            self.assertTrue(any("情境輪替" in n for n in st["notes"]))
+            run("expand", d, "--count", 6)
+            bf = d / "batches" / "batch-01.json"
+            fill_batch(bf, 1)
+            b = json.loads(bf.read_text("utf-8"))
+            for q in b["questions"]:
+                q["topic"] = "校園生活"
+            bf.write_text(json.dumps(b, ensure_ascii=False), "utf-8")
+            code, out = run("save-batch", d, bf)
+            self.assertEqual(code, 0, out)
+            r = workflow.auto_review(d)
+            self.assertTrue([m for m in r["paper_level"]["建議改"] if "情境「校園生活」" in m])
+            self.assertFalse([m for m in r["paper_level"]["必改"] if "情境" in m])
+        finally:
+            workflow.load_gates = old
+
+
+class DistractorAndSolutionTest(Base):
+    """#35 誘答分欄、#36 詳解點名：只提醒。"""
+
+    def cap(self, qs):
+        return mk({"exam": "會考模擬", "form": "cap-數學"}, qs)
+
+    def test_distractor_fields(self):
+        full = {L: {"misconception": "把面積當周長", "peer_concept": "周長", "expected_pick_rate": 0.15, "ruled_out_by": "課本定義"}
+                for L in "ACD"}
+        errs, warns = self.gates_msgs(self.cap([choice(1), choice(2, distractors=full)]), "誘答設計")
+        self.assertEqual(errs, [])
+        self.assertTrue(any("第 [1]" in w for w in warns), warns)
+        low = dict(full, C=dict(full["C"], expected_pick_rate=0.02))
+        errs, warns = self.gates_msgs(self.cap([choice(2, distractors=low)]), "誘答設計")
+        self.assertTrue(any("低於 5%" in w and "(C)" in w for w in warns), warns)
+        errs, warns = self.gates_msgs(self.cap([choice(2, distractors=full)]), "誘答設計")
+        self.assertEqual((errs, warns), ([], []))
+        errs, warns = self.gates_msgs(mk({}, [choice(1)]), "誘答設計")  # 段考不檢查
+        self.assertEqual((errs, warns), ([], []))
+        # 分欄寫了 misconception，就不用另外寫 distractor_notes
+        q = choice(3, distractors=full)
+        q.pop("distractor_notes")
+        rep = paper.Report()
+        paper.check_paper(self.cap([q]), rep, None, None, 20, True)
+        self.assertFalse([m for m in rep.errors if "distractor_notes" in m])
+
+    def test_solution_names_every_option(self):
+        q = choice(1, solution="先列式，答案是 (B)。")
+        for meta, expect in (({"exam": "會考模擬", "form": "cap-數學"}, True), ({}, False),
+                             ({"subject": "社會"}, True)):
+            rep = paper.Report()
+            paper.check_paper(mk(meta, [dict(q)]), rep, None, None, 20, True)
+            hit = [m for m in rep.warnings if "詳解沒有說明選項" in m]
+            self.assertEqual(bool(hit), expect, meta)
+            if hit:
+                self.assertIn("(A)、(C)、(D)", hit[0])
+            self.assertFalse([m for m in rep.errors if "詳解" in m])
+
+
+class ReviewFixesTest(Base):
+    """0.10.0 審查 Y 系列：題位不在狀態檔、情境以題組計、盲測巢狀欄位、詳解點名寫法、五選項、百分比、多選字串、年級寫法。"""
+
+    def setUp(self):
+        super().setUp()
+        self._g = workflow.load_gates
+        workflow.load_gates = lambda: QuietGates
+
+    def tearDown(self):
+        workflow.load_gates = self._g
+        super().tearDown()
+
+    def test_stray_slot_does_not_crash_auto_review(self):
+        d = self.root / "卷"
+        run("init", d, "--form", "school-國中", "--subject", "數學", "--blocks", "選擇:3x5", "--seed", 3, "--books", "第1～2單元")
+        run("expand", d, "--count", 3)
+        fill_batch(d / "batches" / "batch-01.json", 1)
+        run("save-batch", d, d / "batches" / "batch-01.json")
+        pp = json.loads((d / "paper.json").read_text("utf-8"))
+        pp["sections"][0]["questions"].append(dict(pp["sections"][0]["questions"][0], slot="S9-99", num=99))
+        workflow.write_json(d / "paper.json", pp)
+        workflow.auto_review(d)  # 不丟例外
+        code, out = run("advance", d)
+        self.assertEqual(code, 0, out)
+
+    def test_topic_concentration_counts_groups_once(self):
+        d = self.root / "國文"
+        run("init", d, "--form", "cap-國文", "--seed", 3)
+        st = json.loads((d / "workflow-state.json").read_text("utf-8"))
+        idx = {}
+        for s_ in st["slots"]:
+            q = workflow.skeleton_item(st, s_)
+            q.update({"slot": s_["id"], "num": s_["num"], "group": s_.get("group")})
+            idx[s_["id"]] = q
+        pp = {"meta": {}, "groups": [], "sections": [{"type": "choice", "questions": list(idx.values())}]}
+        workflow.write_json(d / "paper.json", pp)
+        r = workflow.auto_review(d, gates_module=QuietGates)
+        self.assertFalse([m for m in r["paper_level"]["建議改"] if "情境「" in m])  # init 自己的輪替不會被自己提醒
+
+    def test_blind_item_strips_nested(self):
+        q = {"num": 1, "stem": "s", "explanation": "答案是A", "answer_key": "A", "difficulty_fields": {"estimated_d": 0.4},
+             "parts": [{"label": "(1)", "text": "t", "answer": "12", "solution": "說明", "estimated_p": 0.5,
+                        "sub": [{"text": "u", "answer": "x"}]}]}
+        b = workflow.blind_item(q)
+        flat = json.dumps(b, ensure_ascii=False)
+        for k in ("explanation", "answer_key", "difficulty_fields", "answer", "solution", "estimated_p", "答案是A"):
+            self.assertNotIn(k, flat)
+        self.assertEqual(b["parts"][0]["text"], "t")
+        self.assertEqual(b["parts"][0]["sub"][0]["text"], "u")
+
+    def test_solution_naming_variants(self):
+        def warn(sol, k=4, **meta):
+            m = {"subject": "國文", "exam": "會考模擬"}
+            m.update(meta)
+            return paper.solution_naming({"solution": sol}, k, m["subject"], m, "第 1 題")
+        for ok in ("（Ａ）對（Ｂ）錯（Ｃ）錯（Ｄ）錯", "甲對；乙錯；丙錯；丁錯", "選項一正確，選項二、三、四錯誤",
+                   "(A) 正確；B、C、D 選項都錯", "A. 正確 B. 錯 C. 錯 D. 錯", ["(A) 對", "(B) 錯", "(C) 錯", "(D) 錯"]):
+            self.assertIsNone(warn(ok), ok)
+        self.assertIn("沒有用選項代號", warn("甲說法正確；乙說法把時間弄錯；丙說法…；丁說法…"))
+        self.assertIn("(B)、(C)、(D)", warn("答案是(A)"))
+        self.assertIn("(E)", warn("(A) (B) (C) (D)", k=5))
+        self.assertIsNone(warn("答案是(A)", subject="數學", exam="段考"))
+        # 五選項題經 paper.check_paper 也會檢查 (E)
+        q = choice(1, options=["a1", "b2", "c3", "d4", "e5"], solution="(A) 錯 (B) 對 (C) 錯 (D) 錯")
+        pp = mk({"subject": "國文", "exam": "學測模擬", "form": "gsat-國文綜合", "stage": "高中"}, [q])
+        pp["sections"][0]["options"] = 5
+        rep = paper.Report()
+        paper.check_paper(pp, rep, None, None, 20, True)
+        self.assertTrue([m for m in rep.warnings if "(E)" in m and "詳解" in m], rep.warnings)
+
+    def test_pick_rate_percent_and_multi_answer_string(self):
+        full = {L: {"misconception": "m", "peer_concept": "p", "expected_pick_rate": 15, "ruled_out_by": "r"} for L in "ACD"}
+        errs, warns = self.gates_msgs(mk({"exam": "會考模擬", "form": "cap-數學"}, [choice(1, distractors=full)]), "誘答設計")
+        self.assertTrue(any("百分比" in w for w in warns), warns)
+        self.assertFalse(any("低於" in w for w in warns))
+        low = dict(full, C=dict(full["C"], expected_pick_rate=2))
+        errs, warns = self.gates_msgs(mk({"exam": "會考模擬", "form": "cap-數學"}, [choice(1, distractors=low)]), "誘答設計")
+        self.assertTrue(any("低於 5%" in w for w in warns), warns)
+        two = {L: dict(full["A"], expected_pick_rate=0.2) for L in "BD"}
+        q = choice(1, answer="A,C", options=["a", "b", "c", "d", "e"], distractors=dict(two, E=dict(two["B"])))
+        errs, warns = self.gates_msgs(mk({"exam": "學測模擬", "form": "gsat-國文綜合", "stage": "高中", "subject": "國文"}, [q]), "誘答設計")
+        self.assertEqual((errs, warns), ([], []))
+
+    def test_grade_parsing(self):
+        themes = gates.social_theme_books()
+        cases = [({"grade": "國中二年級"}, "八年級"), ({"grade": "七、八年級"}, None), ({"grade": "高一"}, None),
+                 ({"book": "社會八上"}, "八年級"), ({"codes": ["地Aa-IV-1"]}, None), ({"codes": ["歷Ea-IV-1", "地Ba-IV-1"]}, "七年級"),
+                 ({"books": ["B1", "B3"]}, None), ({"grade": 9}, "九年級")]
+        for q, want in cases:
+            self.assertEqual(gates.grade_of(q, themes), want, q)
+
+
+class ReviewFixesZTest(Base):
+    """複驗 Z 系列：點名誤判、選答率不合理的值、情境連續遇到沒寫的中斷、盲測保留圖表資料。"""
+
+    def test_named_options_false_positives(self):
+        for text in ("維生素A，可以保護視力", "甲是乙的兩倍，丙對丁沒有影響", "血型分 A、B、O、AB", "A: Hello. B: Hi, how are you?",
+                     "A 型血的人較多，B 型次之", "第A段提到", "選項中只有一個正確", "甲烷是最簡單的有機物"):
+            self.assertEqual(paper.named_options(text, 4), set(), text)
+        self.assertEqual(paper.named_options("(A) 正確。", 4), {"A"})
+        self.assertEqual(paper.named_options("A. 正確\nB. 錯誤\nC. 錯\nD：不對", 4), {"A", "B", "C", "D"})
+        self.assertEqual(paper.named_options("甲對；乙錯；丙錯；丁錯", 4), {"A", "B", "C", "D"})
+
+    def test_pick_rate_odd_values(self):
+        def warns(v):
+            full = {L: {"misconception": "m", "peer_concept": "p", "expected_pick_rate": 0.2, "ruled_out_by": "r"} for L in "ACD"}
+            full["C"] = dict(full["C"], expected_pick_rate=v)
+            return self.gates_msgs(mk({"exam": "會考模擬", "form": "cap-數學"}, [choice(1, distractors=full)]), "誘答設計")
+        for v in (-0.1, 250, 100.5, "abc", True):
+            errs, w = warns(v)
+            self.assertEqual(errs, [])
+            self.assertTrue(any("值不合理" in x for x in w), (v, w))
+        self.assertTrue(any("100% 還是 1%" in x for x in warns(1)[1]))
+        self.assertTrue(any("低於 5%" in x for x in warns("0.03")[1]))  # 字串讀得懂
+        self.assertEqual(warns("0.3"), ([], []))
+
+    def test_topic_runs_break_on_missing(self):
+        msgs = workflow.topic_concentration(["甲", "甲", None, "甲", "甲", "乙", "丙", "丁"], 0.6, 3)
+        self.assertFalse([m for m in msgs if "連續" in m])
+        msgs = workflow.topic_concentration(["甲", "甲", "甲", "甲", "乙"], 0.9, 3)
+        self.assertTrue(any("連續 4 個題位或題組" in m for m in msgs))
+
+    def test_blind_keeps_figure_data(self):
+        q = {"num": 1, "stem": "s", "answer": "A", "solution": "x",
+             "visual": {"type": "table", "unit": "公斤", "context": "某市", "notes": "資料來源：自編", "source": "self"},
+             "figure": {"path": "f.png", "caption": "圖一", "source": "某機關"},
+             "parts": [{"text": "t", "answer": "1", "table": {"unit": "元", "rows": [[1, 2]]}}],
+             "options": [{"text": "a", "correct": True, "chart": {"unit": "人"}}]}
+        b = workflow.blind_item(q)
+        self.assertEqual(b["visual"]["unit"], "公斤")
+        self.assertEqual(b["visual"]["context"], "某市")
+        self.assertEqual(b["visual"]["notes"], "資料來源：自編")
+        self.assertEqual(b["figure"]["source"], "某機關")
+        self.assertEqual(b["parts"][0]["table"]["unit"], "元")
+        self.assertNotIn("answer", b["parts"][0])
+        self.assertNotIn("correct", b["options"][0])
+        self.assertEqual(b["options"][0]["chart"]["unit"], "人")
+        self.assertNotIn("answer", b)
+
+
+class SocialGradeTest(Base):
+    """#40：會考社會完整卷七、八、九年級各至少兩成；推不出年級的題目列出來（只提醒）。"""
+
+    def paper(self, codes):
+        qs = [choice(i + 1, answer="ABCD"[i % 4], codes=[c], strand={"歷": "歷史", "地": "地理", "公": "公民"}[c[0]],
+                     solution="(A) 錯 (B) 對 (C) 錯 (D) 錯") for i, c in enumerate(codes)]
+        return mk({"subject": "社會", "exam": "會考模擬", "form": "cap-社會", "books": ["B1", "B2", "B3", "B4", "B5", "B6"]}, qs)
+
+    def grade_msgs(self, pp):
+        errs, warns = self.gates_msgs(pp, "社會", profile={"form": "cap-社會"})
+        return [m for m in errs if "年級" in m], [m for m in warns if "年級" in m]
+
+    def test_grade_shares(self):
+        self.assertEqual(gates.grade_of({"codes": ["歷Ba-IV-1"]}, gates.social_theme_books()), "七年級")
+        self.assertEqual(gates.grade_of({"codes": ["公Aa-IV-1"], "book": "第五冊"}, {}), "九年級")
+        self.assertIsNone(gates.grade_of({"codes": ["公Aa-IV-1"]}, gates.social_theme_books()))
+        skewed = ["歷Ba-IV-1"] * 40 + ["歷Na-IV-1"] * 10 + ["公Aa-IV-1"] * 4
+        errs, warns = self.grade_msgs(self.paper(skewed))
+        self.assertEqual(errs, [])
+        self.assertTrue(any("八年級的內容只有 0" in w for w in warns), warns)
+        self.assertTrue(any("推不出是幾年級" in w and "51" in w for w in warns), warns)
+        even = ["歷Ba-IV-1"] * 18 + ["歷Ha-IV-1"] * 18 + ["歷Na-IV-1"] * 18
+        errs, warns = self.grade_msgs(self.paper(even))
+        self.assertEqual((errs, warns), ([], []))
+
+
+class RunningMeanTest(Base):
+    """#44：save-batch 與 status 顯示已存題目的 estimated_p 平均和目標差距，偏離太多提醒（不擋）。"""
+
+    def test_running_mean(self):
+        old = workflow.load_gates
+        workflow.load_gates = lambda: QuietGates
+        try:
+            d = self.root / "會考"
+            run("init", d, "--form", "cap-數學", "--seed", 3)
+            run("expand", d, "--count", 4)
+            bf = d / "batches" / "batch-01.json"
+            fill_batch(bf, 1)
+            code, out = run("save-batch", d, bf)
+            self.assertEqual(code, 0, out)
+            self.assertIn("預估通過率平均", out)
+            st = json.loads((d / "workflow-state.json").read_text("utf-8"))
+            pp = json.loads((d / "paper.json").read_text("utf-8"))
+            rm = workflow.running_mean(st, pp)
+            self.assertEqual(rm["n"], 4)
+            for q in pp["sections"][0]["questions"]:
+                q["estimated_p"] = 0.2
+            workflow.write_json(d / "paper.json", pp)
+            line, off = workflow.running_mean_line(workflow.running_mean(st, pp))
+            self.assertTrue(off)
+            self.assertIn("偏難", line)
+            code, out = run("status", d)
+            self.assertEqual(code, 0)
+            self.assertIn("WARN", out)
+        finally:
+            workflow.load_gates = old
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_REVIEW_ITEMS_PY_81EC4D283C
 
 # mock-exam-builder/scripts/tests/test_safe_render.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_safe_render.py")"

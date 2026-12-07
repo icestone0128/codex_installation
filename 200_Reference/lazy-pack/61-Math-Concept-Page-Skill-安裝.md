@@ -181,7 +181,7 @@ name: math-concept-page
 description: "觸發：觀念教學頁（各科，數學可拖滑桿）、把單元做成互動網頁、不會的題目請你教、幾何或統計配圖、先備知識鏈。"
 metadata:
   short-description: "各科觀念做成一頁一重點的離線教學網頁、題型卡直接產生觀念頁、一題教學；數學另有可拖滑桿的繪圖、幾何與統計配圖"
-  version: "0.5.0"
+  version: "0.5.1"
   last-updated: "2026-12-07"
 ---
 
@@ -220,7 +220,7 @@ metadata:
 | `scripts/new_deck.py` | 產生教學頁骨架；`--ch-start 4` 指定章號、`--start-label 開始學習` 改封面按鈕、`--theme chalk` 黑板主題、`--mathjax-local` 讓數學式離線也能排版；目的地已有章節檔時拒絕覆寫 |
 | `scripts/bump_version.py` | 把 `index.html` 裡所有 `?v=` 一起換成新的版本字串（macOS 的 sed 不吃 GNU 寫法，不用 sed），並在 `.deck-stamp.json` 記下每個章節檔、共用檔的 SHA-256（`new_deck.py` 建立時也寫）；`verify_deck.js` 比雜湊判斷換版後有沒有再改，touch 檔案騙不過；`--dry-run` 只印不寫 |
 | `assets/deck/templates.js` | 二十個數學樣板：代數磚、直式除法、十字交乘、和的平方、平方差、根式切正方形、影子相似；數線、長條圖、直方圖、圓形圖、盒狀圖、機率樹狀圖、枚舉表、兩欄證明、尺規作圖、展開圖、三視圖、線段圖、國小分數條（`references/toolkit.md`〈常用樣板〉）。九個各科通用的按鈕樣板：`stepFlow`、`trapPairs`、`quizCard`、`compareTable`、`timeline`、`causeChain`、`annotatePassage`、`variableTable`、`sentenceBlocks`（`toolkit.md`〈各科通用的按鈕樣板〉） |
-| `scripts/verify_deck.js` | 不開瀏覽器的全面檢查：欄位、`\( \)` 成對、排頁流程（數學科放了暖身、自評或打字出場券的頁會報錯或提醒）、每個滑桿每個值、`SV.plot` 每個參數值、`SV.lens` 每個鏡頭（有 `check` 就在開關 × 滑桿值的每種組合核對讀數）、資料夾裡的共用檔是不是落後技能版本（檔頭 `deck-version`）、`svg.js` 是不是缺函式的舊副本、微軟正黑體缺字（只提醒）、角弧翻成外側大弧、樣板、`animation` 影片、總結頁連結、老師備忘 `teacherNote`、版面與 `?v=`，並逐段驗算範例裡的等號鏈（`--show-chains` 列出明細）；按鈕樣板的每一種畫面（下一步、點選項、揭曉、切分頁）都切過去一次，這些頁也算互動頁 |
+| `scripts/verify_deck.js` | 不開瀏覽器的全面檢查：欄位、`\( \)` 成對、排頁流程（數學科放了暖身、自評或打字出場券的頁會報錯或提醒）、洩答與例題換情境（練習或 `SV.quizCard` 的答案寫在作答頁之前或同一頁、和前面已公布的答案相同、寫進章名節名，練習題數字照順序和前面例題一樣：只提醒；作答頁之後公布答案不算）、每個滑桿每個值、`SV.plot` 每個參數值、`SV.lens` 每個鏡頭（有 `check` 就在開關 × 滑桿值的每種組合核對讀數）、資料夾裡的共用檔是不是落後技能版本（檔頭 `deck-version`）、`svg.js` 是不是缺函式的舊副本、微軟正黑體缺字（只提醒）、角弧翻成外側大弧、樣板、`animation` 影片、總結頁連結、老師備忘 `teacherNote`、版面與 `?v=`，並逐段驗算範例裡的等號鏈（`--show-chains` 列出明細）；按鈕樣板的每一種畫面（下一步、點選項、揭曉、切分頁）都切過去一次，這些頁也算互動頁 |
 | `scripts/check_in_browser.py` | 用無頭 Chromium 逐頁截圖（預設 1280×760 再加 1024×768），抓 console 錯誤、空白右欄、右欄只剩控制列（忘了先 `draw()`，空的 svg 骨架也算沒畫）、右欄有 HTML 卻看不到任何東西、右欄內容比欄位寬（要橫向滑）、控制列的標籤或滑桿超出右欄、右欄被裁切、工具列蓋住放大鈕或內容；某一頁逾時記成問題後接著測下一頁，單頁超過 `--page-timeout`（預設 120 秒，頁面腳本卡死）就印出結果並以 1 結束；最後一行 `BROWSER_CHECK pages_ok=…/… errors=… shots=…`；鏡頭頁每個鏡頭與每個開關翻轉各截一張；實測抽籤、倒數計時面板與老師備忘（`tools-*.png`、`-note.png`）；按鈕樣板實際點一次：單選小測點錯的再點對的、確認回饋看得到（`-quiz-wrong.png`、`-quiz.png`），其他按到最後一步或全部揭曉（`-tpl<k>.png`） |
 | `scripts/geometry_renderer.py` 等 | 幾何配圖，加上數線、統計圖、機率樹狀圖、三視圖、展開圖八種靜態圖；轉 PNG、插入 Word／PPT（`references/geometry.md`） |
 | `assets/deck/` | 引擎、樣式、`SV` 繪圖工具，以及新增的 `plot.js`（給算式就畫圖、參數變滑桿）、`lens.js`（一張圖多個重點鏡頭） |
@@ -5774,6 +5774,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/references/lesson-flow.md" <<'AGEN
 - 同一節用了六種以上的十階段名稱（代表要走完整流程），卻少了提取練習、預測或第 10 階段（數學科是課末檢核，非數學科是出場券）→ 提醒。考前複習那種五段排法不會被提醒。
 - 數學科：`phase` 寫成「暖身」「出場券」「後設認知」→ **錯誤**（名稱不會誤判，而且是已經拍板拿掉的頁型，留著就是沒照新流程改）；標題或內容看起來像這三種頁（節的第一頁標題是「估一估」「哪一個不一樣」又沒有答案、寫著「給自己打分數」「自評量表」、要學生「用自己的話說」）→ **提醒**，因為字眼也可能出現在合法的頁（例如錯誤分析頁請學生說明錯因），要人看一眼再決定。
 - 非數學科：`phase` 寫成「後設認知」→ 錯誤；內容像自評量表 → 提醒；出場券照常。
+- 洩答與例題換情境（只提醒，字面比對判不準）：要學生先作答的頁（練習、課末檢核、類題、出場券、預測、提取練習、半完成範例）的答案（`example.ans` 與右欄 `SV.quizCard` 的正解），不能寫在**作答頁之前**同一節的頁，或**同一頁**學生看得到的地方（標題、要點、題目、圖說），也不能寫進章名、節名；和前面某頁已公布的答案一樣也提醒。作答頁**之後**公布或回顧答案是正常做法，不報：預測頁的正解本來就寫在下一頁的標題（見上方〈幾個容易做歪的地方〉）。練習頁題目裡的數字照順序和前面例題一模一樣（同一組數換情境）也提醒；x²−5x+6 和 x²−6x+5 這種數字一樣、順序不同的不算。沒標 `phase` 的頁、錯誤分析頁、`example.check: false` 的頁不比；0～9 的答案、「第 12 題」這種題號不算；cm 和公分視為同一個單位。自己用 HTML 寫的選擇題（不是 `SV.quizCard`）比不到正解。
 - 半完成範例的題目或右欄沒有「？」或 □ → 提醒要留空格。
 - 錯誤分析頁不做等號鏈驗算。
 
@@ -12317,6 +12318,9 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/scripts/verify_deck.js" <<'AGENT_L
  *   [影片]   animation 的 mp4／封面圖存在、是相對路徑、檔頭是 MP4、解鎖條件做得到
  *   [總結]   summary 重點總結頁的每條連結都找得到目標頁
  *   [驗算]   範例 steps 與 ans 裡用 = 接起來的算式逐段算數值核對（含字母的鏈要能代值才核對）
+ *   [洩答]   作答頁（練習、課末檢核、預測…）的答案（example.ans 與 SV.quizCard 的正解）寫在作答頁之前同一節的頁、
+ *            同一頁看得到的文字、章名節名，或和前面已公布的答案相同；練習題是前面例題換情境（數字照順序一樣）：
+ *            都只提醒（字面比對判不準）。作答頁之後公布或回顧答案是正常做法，不報
  *   [流程]   phase 名稱拼字、預測頁不放影片、半完成範例要留空格；預測頁標題不能寫出答案；
  *            一節用了六種以上十階段名稱時，缺提取練習、預測、課末檢核（非數學科是出場券或課末檢核）要提醒；
  *            數學科（章節沒寫 subject 或 subject 是數學）不放暖身頁、自評頁、打字的出場券：phase 寫成
@@ -12951,6 +12955,102 @@ function checkPhase(s, tag, visualHtml, math) {
   }
 }
 
+
+/* ---------- 洩答與例題換情境的資料（math-concept-page 新增，2026-12-07 報告 4-1、2-2） ----------
+   觀念頁就是這一份講義：練習頁（隨堂練習、交錯練習、課末檢核、類題、出場券）不能是前面已公布例題換個情境，
+   練習或 IRS 的答案也不能先寫在學生看得到的地方。學生看得到的文字：標題、要點、題目、圖說（解答與步驟要按「顯示解答」才看得到，不算）。
+   判斷都是字面比對，判不準，所以一律只提醒、不報錯。 */
+const leakPages = [];
+const PRACTICE = new Set(['隨堂練習', '交錯練習', '課末檢核', '類題', '出場券']);
+const WORKED = new Set(['工作範例', '半完成範例', '逐步解', '題目拆解', '圖式連結', '關鍵觀念']);
+// 學生要先自己作答、答案不能先曝光的頁（練習、IRS、預測、提取、半完成）；沒標 phase 的頁不知道用途，不比
+const ASKS = new Set([...PRACTICE, '預測', '提取練習', '半完成範例']);
+const hasToken = (hay, tok) => new RegExp('(?<![0-9.])' + tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![0-9]|\\.[0-9])').test(hay);
+const LEAK_UNITS = { cm: '公分', mm: '公釐', km: '公里', kg: '公斤', m: '公尺', g: '公克' };
+const leakPlain = (x) => String(x === undefined || x === null ? '' : x)
+  .replace(/<[^>]*>/g, ' ').replace(/\\[()[\]]/g, ' ').replace(/\\(d|t)?frac\{([^{}]*)\}\{([^{}]*)\}/g, '$2/$3')
+  .replace(/\\(times|cdot)/g, '×').replace(/\\div/g, '÷').replace(/\\sqrt\{([^{}]*)\}/g, '√$1').replace(/[{}]/g, '')
+  .replace(/[＝]/g, '=').replace(/\s+/g, '')   // 不同欄位之間用「｜」接，免得前一欄結尾的數字和下一欄開頭的數字黏在一起
+  .replace(/(\d)(cm|mm|km|kg|m|g)(?![a-z])/gi, (_m, d, u) => d + LEAK_UNITS[u.toLowerCase()])   // 35 cm 和 35 公分 視為同一個單位
+  .replace(/毫米/g, '公釐');
+// 「第 12 題」「第 3 頁」這種題號、頁碼不是答案
+const dropNumbering = (t) => t.replace(/第\d+(小題|題|頁)/g, '第□$1');
+function answerToken(ans) {
+  // 解答最後一個等號後面的值（「12 公分」這種也收）；要有數字、而且不是 0～9 的整數，太常見的不比
+  const t = leakPlain(ans).replace(/^答[:：]?/, '').replace(/[。．.，,；;！!]+$/, '');
+  if (!t) return '';
+  const last = t.split('=').pop();
+  if (!/\d/.test(last) || /^-?\d$/.test(last) || last.length > 16) return '';
+  return last;
+}
+function numberShape(q) {
+  // 照出現順序的數字（x²−5x+6 是 2,5,6，x²−6x+5 是 2,6,5，不算同一題）；至少兩個數才比
+  const nums = (leakPlain(q).match(/\d+(?:\.\d+)?/g) || []).map((n) => String(Number(n)));
+  return nums.length >= 2 ? nums.join(',') : '';
+}
+let CUR_LEAK = null;   // 正在執行 visual() 的那一頁：SV.quizCard 的正解記到這裡
+function quizAnswers(opt) {
+  const qs = opt && Array.isArray(opt.questions) ? opt.questions : [opt || {}];
+  const out = [];
+  qs.forEach((q) => {
+    const opts = Array.isArray(q.options) ? q.options : [];
+    let ok = -1;
+    if (opts.length && opts.every((o) => o && typeof o === 'object')) ok = opts.findIndex((o) => o.ok || o.correct);
+    else if (typeof q.answer === 'number') ok = q.answer;
+    else if (q.answer !== undefined && q.answer !== null) ok = 'ABCDE'.indexOf(String(q.answer).trim().replace(/[()（）]/g, '').toUpperCase());
+    const o = opts[ok];
+    const t = o && typeof o === 'object' ? (o.t !== undefined ? o.t : o.text) : o;
+    const tok = answerToken(t);
+    if (tok) out.push(tok);
+  });
+  return out;
+}
+function collectLeakPage(chap, s, si, tag) {
+  const ex = s.example || {};
+  const own = [...(Array.isArray(s.points) ? s.points : []), ex.q, s.caption];
+  leakPages.push({
+    ch: chap.ch, chap, sec: s.sec || '', si, tag, phase: s.phase || '',
+    // 故意寫錯的示範（錯誤分析頁、example.check: false）的解答不是真的答案，不拿來比
+    ans: (s.phase === '錯誤分析' || ex.check === false) ? '' : answerToken(ex.ans), quiz: [], shape: numberShape(ex.q),
+    visible: dropNumbering(leakPlain([s.title, ...own].join('｜'))),
+    // 預測頁的標題由 predictionLeak 檢查，這裡同一頁只看要點、題目與圖說
+    selfVisible: dropNumbering(leakPlain((s.phase === '預測' ? own : [s.title, ...own]).join('｜'))),
+  });
+  CUR_LEAK = leakPages[leakPages.length - 1];
+}
+function checkLeaksAndDuplicates() {
+  const seen = new Set();
+  const once = (m) => { if (!seen.has(m)) { seen.add(m); warn(m); } };
+  const short = (t) => t.replace(/^第 \d+ 章「[^」]*」 /, '');
+  leakPages.forEach((p) => {
+    if (!ASKS.has(p.phase)) return;
+    const tokens = [...new Set([p.ans, ...p.quiz].filter(Boolean))];
+    tokens.forEach((tok) => {
+      const desc = leakPlain([p.chap.title, ...(p.chap.sections || []), p.chap.cover || ''].join('｜'));
+      if (hasToken(desc, tok)) once(`${p.tag}：答案「${tok}」寫在章名或節名裡，學生一打開就看到了；章節名稱只寫主題`);
+      if (hasToken(p.selfVisible, tok)) once(`${p.tag}：這一頁學生看得到的文字就寫著答案「${tok}」；答案只放在解答裡`);
+      leakPages.forEach((o) => {
+        if (o.ch !== p.ch || o.si >= p.si) return;   // 只看作答頁之前的頁；之後的頁公布或回顧答案是正常做法
+        if (o.sec === p.sec && hasToken(o.visible, tok)) {
+          once(`${o.tag}：學生看得到的文字寫著「${tok}」，正是後面${short(p.tag)}的答案；請人工確認是不是提前公布了答案`);
+        }
+        if ([o.ans, ...o.quiz].includes(tok)) {
+          once(`${p.tag}：答案「${tok}」和前面${short(o.tag)}已公布的答案一樣；換一組數字，免得學生直接照抄`);
+        }
+      });
+    });
+  });
+  // 例題換情境：練習頁題目裡的數字（照順序）和前面已公布的例題一模一樣（同一組數，換了情境）
+  leakPages.forEach((p) => {
+    if (!PRACTICE.has(p.phase) || !p.shape) return;
+    leakPages.forEach((o) => {
+      if (o.ch === p.ch && o.si < p.si && (WORKED.has(o.phase) || !o.phase) && o.shape === p.shape) {
+        once(`${p.tag}：練習題的數字（${p.shape}）和前面的例題${short(o.tag)}一樣，像是同一題換情境；換一組數字`);
+      }
+    });
+  });
+}
+
 /* ---------- 逐檔載入 ---------- */
 const chFiles =fs.readdirSync(dir).filter((f) => /^ch\d+\.js$/.test(f))
   .sort((a, b) => parseInt(a.match(/\d+/)[0], 10) - parseInt(b.match(/\d+/)[0], 10));
@@ -13004,6 +13104,15 @@ for (const cand of [path.join(dir, 'templates.js'), path.join(__dirname, '..', '
   try { vm.runInContext(fs.readFileSync(cand, 'utf8'), sandbox, { filename: 'templates.js' }); }
   catch (e) { err(`templates.js 載入失敗 → ${e.message}`); }
   break;
+}
+
+// 洩答檢查要知道 SV.quizCard 的正解：包一層，執行 visual() 時把正解記到那一頁（不改變樣板本身的行為）
+if (SVstub && typeof SVstub.quizCard === 'function') {
+  const realQuiz = SVstub.quizCard;
+  SVstub.quizCard = function (h, opt) {
+    try { if (CUR_LEAK) quizAnswers(opt).forEach((t) => { if (!CUR_LEAK.quiz.includes(t)) CUR_LEAK.quiz.push(t); }); } catch (e) { /* 只是收集，不影響檢查 */ }
+    return realQuiz.apply(this, arguments);
+  };
 }
 
 const srcByFile = {};
@@ -13140,6 +13249,8 @@ DECK.forEach((chap, ci) => {
       allIds.set(s.id, true);
     }
     if (s.summary) summaries.push({ s, tag, ch: chap.ch, nSlides: chap.slides.length, self: si + 1 });
+    else collectLeakPage(chap, s, si, tag);
+    if (s.summary) CUR_LEAK = null;
     checkAnimation(s, tag);
     checkTeacherNote(s, tag);
     if (s.example && !s.summary) checkExampleChains(s, tag);
@@ -13311,6 +13422,9 @@ phaseBySec.forEach(({ set, math }, key) => {
   if (miss.length) warn(`${key} 節：用了 ${set.size} 種十階段名稱，像是完整流程，卻少了「${miss.join('」「')}」（見 lesson-flow.md）`);
 });
 
+/* ---------- 洩答與例題換情境（math-concept-page 新增，2026-12-07 報告 4-1、2-2；一律只提醒） ---------- */
+checkLeaksAndDuplicates();
+
 /* ---------- 重點總結頁的連結（math-concept-page 新增） ---------- */
 /* 老師備忘與課堂工具要 engine.js、style.css 兩個都是新版：只換一個，功能不會動或面板沒有樣式、直接疊在頁面上 */
 const COPY_NEW = '把技能 assets/deck/ 的 engine.js、style.css 複製過來覆蓋，再改 index.html 的 ?v= 版本號';
@@ -13474,7 +13588,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/run_verify_tests.js" <<'AGEN
  *
  *   node tests/run_verify_tests.js
  *
- * 在系統暫存資料夾組出 18 份小教學頁（第 1 份 pass 含三章），跑 verify_deck.js 檢查結果（照執行順序）：
+ * 在系統暫存資料夾組出 19 份小教學頁（第 1 份 pass 含三章），跑 verify_deck.js 檢查結果（照執行順序）：
  *   1. pass           第 1 章 chains-pass（容易讀錯的等號鏈不誤報）、第 2 章 features-pass（二十個樣板、解說影片、
  *                     重點總結頁、老師備忘）、第 3 章 geometry-pass（SV.angleAt、優角、鏡頭 check 寫對）：0 個錯誤
  *   2. chains-fail    每頁一條算錯的鏈：每頁都要報出「等號鏈」錯誤
@@ -13497,6 +13611,9 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/run_verify_tests.js" <<'AGEN
  *  18. intro-outro    數學科 phase 寫暖身、出場券、後設認知：錯誤；標題或內容像暖身、自評、打字出場券：提醒；
  *                     有答案的提取練習與課末檢核不誤判；非數學科（subject）的出場券不報、自評一樣提醒或報錯；
  *                     subject「 Math 」仍是數學、「非數學（英語）」不是；非數學科用課末檢核當第 10 階段也算
+ *  19. leak-dup       練習題是例題換情境（數字照順序一樣）、答案和前面一樣、答案寫在作答頁之前的同一節別頁或同一頁、
+ *                     寫進節名、SV.quizCard 的正解提前出現：只提醒；作答頁之後回顧、預測頁答案寫在下一頁標題、
+ *                     題號「第 12 題」、數字順序不同的算式、個位數、3.14 裡的 14、錯誤分析頁的錯答案不誤報；cm 與公分同單位
  * 另外跑 tests/svg_angle_test.js（svg.js 的角弧在瀏覽器以外直接算）與 tests/plot_parse_test.js（算式解析的邊界）。
  * 全部符合時印出 VERIFY_TESTS ok 並 exit 0。改了 verify_deck.js、svg.js 或 templates.js 之後跑一次。
  */
@@ -13687,6 +13804,23 @@ expect(!io.errors.concat(io.warns).some((l) => /「Y2 /.test(l)), 'intro-outro�
 expect(!io.warns.some((l) => /5-1 節.*少了/.test(l)), 'intro-outro：非數學科用課末檢核當第 10 階段也算，不該提醒缺階段', io.out);
 expect(!io.warns.some((l) => /phase「(暖身|出場券|後設認知)」不在/.test(l)), 'intro-outro：禁用頁型不該再重複提醒「不在清單裡」', io.out);
 
+// 洩答與例題換情境：都只提醒（字面比對判不準）
+const ld = run(makeDeck('leak-dup', ['leak-dup.js']));
+expect(ld.code === 0, 'leak-dup 只有提醒，應該 exit 0', ld.out);
+expect(ld.warns.some((l) => l.includes('「P1 ') && /數字（12,3）和前面的例題/.test(l)), 'leak-dup：P1 例題換情境沒有被提醒', ld.out);
+expect(ld.warns.some((l) => l.includes('「P1 ') && /答案「36顆」和前面/.test(l)), 'leak-dup：P1 答案和前面一樣沒有被提醒', ld.out);
+expect(ld.warns.some((l) => l.includes('「S0 ') && /「125」/.test(l)), 'leak-dup：S0 在作答頁之前寫出 P2 的答案沒有被提醒', ld.out);
+expect(!ld.warns.some((l) => l.includes('「S1 ')), 'leak-dup：S1 在作答頁之後回顧答案，不該報', ld.out);
+expect(ld.warns.some((l) => l.includes('「P4 ') && /章名或節名/.test(l)), 'leak-dup：P4 答案寫在節名沒有被提醒', ld.out);
+expect(!ld.warns.some((l) => /「P3 |「W1 |答案「3」|「14」/.test(l)), 'leak-dup：個位數、3.14 裡的 14、錯誤分析頁的錯答案不該被報', ld.out);
+expect(!ld.warns.some((l) => /「R1 |「R2 /.test(l)), 'leak-dup：預測頁答案寫在下一頁標題是規定的做法，不該報', ld.out);
+expect(!ld.warns.some((l) => /「N1 |「N2 /.test(l)), 'leak-dup：「第 12 題」是題號，不該當成答案 12', ld.out);
+expect(ld.warns.some((l) => l.includes('「Q0 ') && /「48」/.test(l)), 'leak-dup：Q1 的 SV.quizCard 正解 48 提前寫在 Q0 沒有被提醒', ld.out);
+expect(ld.warns.some((l) => l.includes('「Q2 ') && /這一頁學生看得到的文字就寫著答案「77」/.test(l)), 'leak-dup：Q2 同一頁寫出答案沒有被提醒', ld.out);
+expect(!ld.warns.some((l) => l.includes('「X2 ')), 'leak-dup：x²−5x+6 和 x²−6x+5 數字順序不同，不算換情境', ld.out);
+expect(ld.warns.some((l) => l.includes('「U1 ') && /「35公分」/.test(l)), 'leak-dup：35 cm 和答案 35 公分是同一個單位，沒有被提醒', ld.out);
+expect(!pass.warns.concat(np.warns).some((l) => /提前公布|換情境|章名或節名|已公布的答案一樣/.test(l)), '通過的測試頁不該有洩答提醒', pass.out + np.out);
+
 if (process.env.KEEP_TEST_DECKS) console.log('測試教學頁保留在 ' + work);   // 除錯用：保留資料夾
 else fs.rmSync(work, { recursive: true, force: true });
 if (fails.length) {
@@ -13694,7 +13828,7 @@ if (fails.length) {
   console.log(`VERIFY_TESTS failed=${fails.length}`);
   process.exit(1);
 }
-console.log('VERIFY_TESTS ok（18 份測試教學頁：數學科不放暖身、自評、打字出場券，各科按鈕樣板寫對不誤報、寫錯與切換畫面出錯都擋下、大括號、整條線消失、每章互動頁下限、?v= 沒換、字型缺字、共用檔落後、不誤報、新功能通過、算錯的鏈、寫錯的設定、翻面的角弧、對不上的讀數（含開關 × 滑桿組合）、排頁流程、舊版 svg.js、老師備忘寫錯、舊版 engine.js／style.css 都抓到；svg.js 角弧與 plot.js 解析測試通過）');
+console.log('VERIFY_TESTS ok（19 份測試教學頁：洩答與例題換情境只提醒，數學科不放暖身、自評、打字出場券，各科按鈕樣板寫對不誤報、寫錯與切換畫面出錯都擋下、大括號、整條線消失、每章互動頁下限、?v= 沒換、字型缺字、共用檔落後、不誤報、新功能通過、算錯的鏈、寫錯的設定、翻面的角弧、對不上的讀數（含開關 × 滑桿組合）、排頁流程、舊版 svg.js、老師備忘寫錯、舊版 engine.js／style.css 都抓到；svg.js 角弧與 plot.js 解析測試通過）');
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_RUN_VERIFY_TESTS_JS_5E28AA0FA4
 
 # math-concept-page/tests/subject_cases.json
@@ -16053,6 +16187,53 @@ window.DECK = window.DECK || [];
   });
 })();
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_LAYOUT_CLIP_JS_EE3B1DD30A
+
+# math-concept-page/tests/fixtures/leak-dup.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/leak-dup.js")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/leak-dup.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_LEAK_DUP_JS_2BD0FEC9DA'
+/* 回歸測試：洩答與例題換情境（2026-12-07 報告 4-1、2-2；都只是提醒）。
+   1-1 節：E1 工作範例 12 與 3；P1 課末檢核用同樣的 12 與 3（照順序）換情境、答案也是 36 → 提醒（數字一樣、答案和前面一樣）
+           S0 在 P2 之前就寫著 125 → 提醒（提前公布）；P2 隨堂練習答案 125；S1 在 P2 之後回顧「剛剛那題是 125」→ 不報
+           P3 隨堂練習答案 3（個位數）、別頁寫 3.14 → 不報；W1 錯誤分析頁的錯答案 14 → 不拿來比
+   1-2 節（節名寫著 248）：P4 交錯練習答案 248 → 提醒（章名節名洩答）
+   1-3 節：R1 預測頁答案 24 寫在下一頁 R2 的標題（lesson-flow 規定的做法）→ 不報；N1「第 12 題」在 N2 答案 12 之前 → 題號不算
+           Q0 在 Q1 之前寫著 48；Q1 課末檢核用 SV.quizCard、正解選項 48 → 提醒（比得到 quizCard 的正解）
+           Q2 隨堂練習的題目就寫著自己的答案 77 → 提醒（同一頁）
+   1-4 節：X1 例題 x²−5x+6、X2 練習 x²−6x+5（數字一樣、順序不同）→ 不算換情境
+           U1 在 U2 之前寫「35 cm」；U2 答案 35 公分 → 提醒（cm 和公分是同一個單位） */
+window.DECK = window.DECK || [];
+(function () {
+  const fb = (h) => { h.innerHTML = SV.fbox([{ tex: 'x' }]); };
+  const pg = (sec, title, phase, extra) => Object.assign({ sec, secName: '洩答', title, points: ['回歸測試頁。'], visual: fb, phase }, extra || {});
+  window.DECK.push({
+    ch: 1, title: '洩答與換情境', color: '#9333ea', sections: ['1-1 洩答', '1-2 總和是 248', '1-3 預測與選擇', '1-4 結構與單位'],
+    slides: [
+      pg('1-1', 'E1 看一題', '工作範例', { example: { q: '小明有 12 包糖，每包 3 顆，共幾顆？', steps: ['12×3＝36'], ans: '36 顆' } }),
+      pg('1-1', 'P1 最後檢查', '課末檢核', { example: { q: '一盒 12 枝筆，買 3 盒共幾枝？', ans: '12×3＝36 顆' } }),
+      pg('1-1', 'S0 先看看', '具體操作', { points: ['等一下的結果會是 125。'] }),
+      pg('1-1', 'P2 換你做', '隨堂練習', { example: { q: '100＋25 是多少？', ans: '100＋25＝125' } }),
+      pg('1-1', 'S1 回顧', '具體操作', { points: ['剛剛那題的結果是 125。'] }),
+      pg('1-1', 'P3 再一題', '隨堂練習', { example: { q: '1＋2 是多少？', ans: '1＋2＝3' } }),
+      pg('1-1', 'W1 錯在哪', '錯誤分析', { points: ['圓周率取 3.14。'], example: { q: '找錯', ans: '3＋4×2＝14' } }),
+      pg('1-2', 'P4 混著練', '交錯練習', { example: { q: '200＋48 是多少？', ans: '200＋48＝248' } }),
+      pg('1-3', 'R1 猜猜看：面積多少', '預測', { example: { q: '邊長 4 與 6 的長方形面積？', ans: '4×6＝24' } }),
+      pg('1-3', 'R2 答案是 24 平方公分', '工作範例'),
+      pg('1-3', 'N1 第 12 題的提示', '具體操作'),
+      pg('1-3', 'N2 練習', '隨堂練習', { example: { q: '7＋5？', ans: '7＋5＝12' } }),
+      pg('1-3', 'Q0 先想一想', '具體操作', { points: ['提示：答案是 48。'] }),
+      pg('1-3', 'Q1 選一個', '課末檢核', {
+        visual: (h) => SV.quizCard(h, { q: '6×8 是多少？', options: ['48', '36', '14', '68'], answer: 'A',
+          feedback: ['', '算成 6×6', '算成 6＋8', '位值弄錯'], explain: '6×8＝48' }),
+      }),
+      pg('1-3', 'Q2 直接寫出來', '隨堂練習', { points: ['這題答案是 77。'], example: { q: '70＋7？', ans: '70＋7＝77' } }),
+      pg('1-4', 'X1 例題', '工作範例', { example: { q: '解 \\(x^{2}-5x+6=0\\)', ans: 'x＝2 或 x＝3' } }),
+      pg('1-4', 'X2 練習', '隨堂練習', { example: { q: '解 \\(x^{2}-6x+5=0\\)', ans: 'x＝1 或 x＝5' } }),
+      pg('1-4', 'U1 提示', '具體操作', { points: ['兩段合起來是 35 cm。'] }),
+      pg('1-4', 'U2 練習', '隨堂練習', { example: { q: '15 公分加 20 公分', ans: '35 公分' } }),
+    ],
+  });
+})();
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_LEAK_DUP_JS_2BD0FEC9DA
 
 # math-concept-page/tests/fixtures/nonmath-fail.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/nonmath-fail.js")"
