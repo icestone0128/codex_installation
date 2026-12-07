@@ -46,7 +46,7 @@
 
 ## Next action
 
-- **12-07 mathruffian 每週上游整合**：5 個有變更的 repo 已整合進 7 個技能，驗收通過並已提交；23 條提案等 Arry 決定（聲音路由、付費路線、新檢查程式、觀念頁暖身與出場券、`1.0√3` 判分）：`100_Todo/backlog.md`〈mathruffian 每週上游整合提案（12-07）〉。
+- **12-07 mathruffian 上游整合與 23 條提案全數修改**：上游整合（commit `dbfd0b2`）之後，Arry 指示「請全數修改」，10 個技能全部改完並通過驗收。還要 Arry 決定的有：跨卷素材清單要不要照新設計重做、Apple 加速／SFace／學測公開檔要不要下載、Seedance 帳號：`100_Todo/backlog.md`〈mathruffian 每週上游整合提案（12-07）〉。
 - **Type 04 風格庫後續**：修正後還沒再請全新 Agent 乾跑，第一次拿真影片套用時一併驗收；參考影片只放暫存區（重開機會清掉），量測結果在私有 `knowledge/upstream-sources.md` 12-06 段；風格 A 底框式的字型沒認出來，要下載候選字型才能比（選做）。
 - **12-04 Engineering Methods 上游**：三項提案都已處理（implement-spec 子代理改用 `$tdd`、`writing-for-agents` 改回模型可自行載入、GitLab 的 `glab` 指令已補但本機沒裝 glab 未實跑）；兩個核對單位 A／B 級待修 0。核對報告 `100_Todo/drafts/上游深度核對/20261204-engineering/`。
 - **12-02 外部教材深度核對**：A／B 級已全修（Arry 07:07 指示）；`.system (1)` 衝突副本 12-03 已移到垃圾桶（Arry 同意）；12-03 Arry 指示「全部執行」：兩條 readmoo 一行指令放行已移除，core-rules 新增〈語音輸入的理解〉、〈不可逆操作邊界〉加「被擋下不換寫法」、命令列 Codex 改 `gpt-6.2-sol`：`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-02）〉。

@@ -2,7 +2,7 @@
 
 > 來源：`mathruffian-dot/voxcpm2-voice-cloner`，稽核 commit `3d151de3ce5e51762af4f28756ac47e00a867257`。本版已轉為 Codex、Claude、AntiGravity 共用，並支援 macOS Apple Silicon、CUDA 與 CPU 的全域 Skill。
 
-> 路線定位：要用已同意的克隆聲音朗讀時，主力是 [[37-Voice-Reply-Skill-安裝]] 的 `voice-reply --breeze-profile <name>`（Breeze Blue 雲端克隆），失敗或額度不足時才自動改用本 Skill 的本機 VoxCPM2。直接使用本 Skill 的情境是：只能離線處理或機密文字、建立／錄製本機 profile、聲音設計與多說話者對話。
+> 路線定位：用已同意的克隆聲音朗讀一律經 [[37-Voice-Reply-Skill-安裝]] 的 `voice-reply --breeze-profile <name>`，克隆順序是 Ming → BreezyVoice → Breeze Blue 雲端克隆 → 本 Skill 的本機 VoxCPM2 → 停止；機密或只能離線的文字加 `--engine say`，跳過雲端克隆。只在本機的 profile（有 `gender` 與 `local_clone_consent: true`、沒有 `voice_id`，用 `mark-local` 寫入）永遠不走雲端。本機 VoxCPM2 只在 `engines.json` 開啟 `voxcpm2` 的電腦才會用。直接使用本 Skill 的情境是：安裝或檢查 runtime、建立／錄製本機 profile；`design` 只用來做短劇角色的參考聲音。
 
 ## 用途
 
@@ -153,6 +153,8 @@ name: voxcpm2-voice-cloner
 description: "要安裝 VoxCPM2，或建立、錄製本機克隆 profile 時使用；用克隆聲音念稿一律經 voice-reply。"
 metadata:
   short-description: Local authorized VoxCPM2 voice cloning
+  version: "0.2.0"
+  last-updated: "2026-12-07"
 ---
 
 # VoxCPM2 Voice Cloner
@@ -163,9 +165,10 @@ Routing (2026-11-01): speaking text in a consented profile always goes through `
 
 What `voice-reply` needs before it can use a profile (checked in `voice-reply/scripts/voice_reply.py` `load_breeze_profile` and `voxcpm2_clone_file`):
 
-- `<profiles dir>/<name>/breeze_voice.json` with a non-empty `voice_id` and `gender`. Today only `breeze-voice clone` (Breeze Blue cloud clone, needs upload and credits) writes it. A profile made only with this skill's `import-voice` or recorders has `ref_voice.wav` and `prompt.txt` but no such file, so `voice-reply --breeze-profile <name>` stops with `breeze-profile-unavailable`. Tell the user that; do not write a placeholder `voice_id` to get past the check.
-- `"local_clone_consent": true` in that file, `"voxcpm2": {"enabled": true}` in `engines.json`, and this runtime's `.venv/bin/python`; otherwise the VoxCPM2 step is skipped with `voxcpm2-skipped`, `voxcpm2-off`, or `voxcpm2-unavailable`.
-- If the clone fails, `voice-reply` stops; it never switches to another person's voice.
+- `<profiles dir>/<name>/breeze_voice.json` with `gender` and either a Breeze Blue `voice_id` (written by `breeze-voice clone`, cloud upload and credits) or, for a profile that stays on this machine, `"local_clone_consent": true` and no `voice_id` (a local-only profile, voice-reply 0.7.0+). A profile made with `import-voice` or the recorders has only `ref_voice.wav` and `prompt.txt`; after the speaker agrees to local cloning, run `mark-local` (below) to write that file. Without it `voice-reply --breeze-profile <name>` stops with `breeze-profile-unavailable`. Never write a placeholder `voice_id`.
+- A local-only profile never reaches the Breeze Blue cloud clone: voice-reply runs Ming -> BreezyVoice -> this VoxCPM2 clone -> stop.
+- `"local_clone_consent": true`, `"voxcpm2": {"enabled": true}` in `engines.json`, and this runtime's `.venv/bin/python`; otherwise the VoxCPM2 step stops with `voxcpm2-skipped`, `voxcpm2-off`, or `voxcpm2-unavailable` and a `how=` hint.
+- If the clone fails, `voice-reply` stops; it never switches to another person's voice or a general TTS voice.
 
 ## Safety Gate
 
@@ -191,6 +194,7 @@ Never copy model weights, generated audio, or the runtime virtual environment in
   - **產出音檔成品** 應直接置於 `100_Todo/projects/voxcpm2-voice-cloner/` 底下，**不得建立額外的 `output/` 中間層**。
   - 執行指令前應自動將輸出變數設定為相對路徑：`export VOXCPM2_OUTPUT_DIR="100_Todo/projects/voxcpm2-voice-cloner"`。
   - 經 `voice-reply` 念稿時，輸出位置由 `voice-reply --out` 決定（它會自己傳 `--output`），這個變數不影響。
+  - 生成的語音是個人聲音資料。寫檔前，如果目的地在 Git repo 裡、而且沒有任何 `.gitignore` 規則擋住，`clone`／`design`／`dialogue` 會印 `WARN:`（用 `git check-ignore` 判斷；照樣寫檔，不擋）。看到就先在專案 `.gitignore` 加音檔規則（`project-init-sync` 的範本已有〈Generated audio〉段），除非使用者明確要公開這個檔。
 
 ## Setup
 
@@ -242,6 +246,12 @@ Import an authorized reference recording and exact transcript:
   --prompt-file /path/transcript.txt --consent
 ```
 
+Let `voice-reply` clone a profile on this machine only (no Breeze Blue clone, nothing uploaded). Run it only after the speaker agrees to local cloning; it writes `gender` and `"local_clone_consent": true` into the profile's `breeze_voice.json`, keeps any existing keys (an existing `voice_id` stays), and refuses a gender that contradicts the file:
+
+```bash
+"$PY" "$TOOL" mark-local --voice "my-voice" --voice-gender male --consent
+```
+
 Launch the local-only recording UI:
 
 ```bash
@@ -271,7 +281,7 @@ Clone an authorized voice (`voice-reply` runs this itself; run it directly only 
 
 `clone`, `design`, and `dialogue` exit non-zero when the text is empty or the model returns empty or silent audio, and print `generated_seconds=… elapsed_seconds=… rtf=…` to stderr; `dialogue` checks every profile before loading the model.
 
-Upstream commands limited by Routing above. Design a synthetic voice without cloning a real person (only for a `local-ai-short-film` character reference voice). `--voice-gender female|male` is required (know the gender before synthesis; ask if the request does not say). The wrapper puts the requested gender at the front of the description unless the description already states only that gender. It stops only when the description names a speaker title of the other gender (老奶奶、媽媽、父親、grandmother …) and none of the requested one; any other mention of the other gender (a listener such as 「對女兒說話」, a negation such as 「不要女聲」) prints `WARN:` and keeps going with the gender prefix:
+Upstream commands limited by Routing above. Design a synthetic voice without cloning a real person (only for a `local-ai-short-film` character reference voice). `--voice-gender female|male` is required (know the gender before synthesis; ask if the request does not say). The wrapper puts the requested gender at the front of the description unless the description already states only that gender. It tells the speaker from the people mentioned: a person word (女兒、太太、媽媽、奶奶、阿姨、公主 … ／ 兒子、先生、丈夫、爸爸、爺爺 …, and English titles) right after 跟、對、叫、給、被、陪 and similar words, or after *to*, *with*, *for*, *his*, *her* in English, is a listener, not the speaker; *of* and *my* are not (「the voice of an old king」, 「my grandmother's voice」 name the speaker). A person word followed by 的 or English *'s* is an owner, not the speaker (「爸爸的朋友」, 「王先生的太太」 → 太太, "the king's daughter" → daughter), unless what it owns is the voice itself (「我奶奶的聲音」, 「老奶奶的口吻對孫子說話」, "my grandmother's warm voice"); "women's" / "men's" are category words and name the speaker. A negation counts only when it modifies the person or gender word itself (「不是老奶奶」, 「不要像媽媽」, 「不要女聲」, "not a man"): that person is not the speaker. A negation of anything else (「不要太快」, 「不用背景音樂」, "no background music", "without accent", "not angry") changes nothing. 男人、女人、man、woman、grandson、granddaughter count as speakers. It stops only when the speaker is clearly the other gender (「慈祥的老奶奶」, 「溫柔的老奶奶，不要太快」 or 「an old man」 against the requested gender). A listener or owner of the other gender (「跟爸爸撒嬌的女兒」, 「溫柔的太太，叫先生吃飯」 with female), a negated person or gender word, or a description whose speaker cannot be told (both genders as speakers, 「學媽媽說話」) prints `WARN:` and keeps going with the gender prefix. 「公主」「公司」「公園」 are not read as male:
 
 ```bash
 "$PY" "$TOOL" design --voice-gender female --description "溫暖沉穩、語速自然" \
@@ -288,8 +298,10 @@ Read `references/runtime.md` for the JSON schema, device selection, output paths
 
 ## Device Rules
 
-- Default to `--device auto`. Official VoxCPM resolves `auto` as CUDA, then MPS, then CPU, and accepts only `auto`, `cpu`, `mps`, `cuda`, or `cuda:N`; the wrapper therefore offers no `xpu`.
-- On Apple Silicon, current official VoxCPM uses MPS when available and forces float32 there (lower precision glitches on MPS; `VOXCPM_MPS_DTYPE` overrides it for experiments only). The float32 model needs roughly 9 GiB of Metal memory: an 8 GB Mac runs out (see `references/runtime.md`), so `voice-reply` defaults this engine to CPU (`VOICE_REPLY_VOXCPM2_DEVICE`). On a Mac with much more memory, check `doctor` and one short `--device mps` clone before changing that default.
+> **8 GB Apple Silicon Mac: set `VOICE_REPLY_VOXCPM2_DEVICE=cpu`** (in that machine's shell profile or the job's environment). With the default `auto`, every clone first loads the model onto MPS, runs out of Metal memory (the float32 model needs about 9 GiB), and only then starts again on CPU. That costs one extra model load per clone on top of the CPU run, which already takes about 18 minutes for one short sentence, most of it loading. The extra time was not measured; expect several minutes. Macs with 16 GB or more keep `auto`.
+
+- Default to `--device auto`; the wrapper passes it to the official runtime unchanged. Official VoxCPM resolves `auto` as CUDA, then MPS, then CPU. `--device` takes `auto`, `cpu`, `mps`, `cuda`, `cuda:N` (N 0-63, ASCII digits, no leading zero), or `xpu` (checked by a validation function, case-insensitive). Official VoxCPM itself accepts only the first five; `xpu` is for a runtime patched for Intel Arc, and an unpatched runtime stops with a clear `Device 'xpu' cannot be used … Retry with --device auto` message. Any of these values can be set in `VOICE_REPLY_VOXCPM2_DEVICE`.
+- On Apple Silicon, current official VoxCPM uses MPS when available and forces float32 there (lower precision glitches on MPS; `VOXCPM_MPS_DTYPE` overrides it for experiments only). `doctor` prints `auto_device=` and, on MPS, `mps_dtype=`. The float32 model needs roughly 9 GiB of Metal memory: an 8 GB Mac runs out (see `references/runtime.md`). `voice-reply` uses `auto` by default (also when written out) and retries once on CPU only after an MPS out-of-memory error, never after a CUDA or CPU one; set `VOICE_REPLY_VOXCPM2_DEVICE=cpu` on an 8 GB Mac to skip the failed MPS attempt. Faster Apple Silicon routes (GGUF on Metal, Neural Engine) are assessed in `references/apple-acceleration.md`; none is installed.
 - The Codex workspace sandbox may hide Metal and report `mps=False`. Run the fixed runtime Python + `voice_cloner.py` entry through the approved external command rule for `doctor` and generation; do not broaden permission to arbitrary Python.
 - Use `--device cpu` only for troubleshooting or unsupported hardware; generation can be slow.
 - For a CPU-only smoke test, constrain a short request with `--steps 1 --max-len 8`; these settings verify execution only and can produce meaningless noise.
@@ -302,7 +314,7 @@ Read `references/runtime.md` for the JSON schema, device selection, output paths
 Skill tests (no runtime, model, or microphone needed):
 
 ```bash
-cd "{{SYNC_ROOT}}/skills/voxcpm2-voice-cloner" && python3 -m unittest discover -s tests
+cd "{{SYNC_ROOT}}/skills/voxcpm2-voice-cloner" && python-tools-python -m unittest discover -s tests
 ```
 
 After setup:
@@ -333,6 +345,72 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voxcpm2-voice-cloner/assets/sample_tex
 cat > "{{SYNC_ROOT}}/skills/voxcpm2-voice-cloner/assets/sample_text.txt" <<'AGENT_LAZYPACK_VOXCPM2_VOICE_CLONER_ASSETS_SAMPLE_TEXT_TXT_6D1F2EBBC6'
 今天我正在錄製一段授權的參考聲音。這段錄音會用於本機語音合成測試，我會保持自然語速、清楚發音，並完整朗讀與逐字稿相同的內容。
 AGENT_LAZYPACK_VOXCPM2_VOICE_CLONER_ASSETS_SAMPLE_TEXT_TXT_6D1F2EBBC6
+
+# voxcpm2-voice-cloner/references/apple-acceleration.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voxcpm2-voice-cloner/references/apple-acceleration.md")"
+cat > "{{SYNC_ROOT}}/skills/voxcpm2-voice-cloner/references/apple-acceleration.md" <<'AGENT_LAZYPACK_VOXCPM2_VOICE_CLONER_REFERENCES_APPLE_ACCELERATION_MD_71E9CD871D'
+# Apple Silicon 加速路線評估
+
+2026-12-07 依官方頁面整理，**沒有安裝、沒有下載、沒有實跑**。任何一條路線要動手前，先把下面〈要下載的檔案〉列給使用者，取得同意後才開始。
+
+> **8 GB 的 Apple Silicon Mac 請設 `VOICE_REPLY_VOXCPM2_DEVICE=cpu`。** 預設的 `auto` 每次克隆都會先把模型載入 MPS，記憶體不足（float32 約要 9 GiB）失敗後才改用 CPU 重來，等於每一句多載入一次模型。CPU 本身一句短句就要約 18 分鐘，大多花在載入模型；多出來的時間沒有實測，估計至少幾分鐘。16 GB 以上的 Mac 維持 `auto`。
+
+## 現況（PyTorch 路線，本技能目前用的）
+
+- `voice_cloner.py --device auto` 原樣交給官方 runtime，官方依序選 CUDA → MPS → CPU（`model/utils.py` 的 `auto_select_device`）。Apple Silicon 上選到 MPS 時一律用 float32（`pick_runtime_dtype`；`VOXCPM_MPS_DTYPE` 只給實驗用）。`doctor` 會印 `auto_device=` 與 `mps_dtype=`。
+- float32 模型約要 9 GiB Metal 記憶體：8 GB 的 Mac 會 `MPS backend out of memory`（見 `runtime.md`〈Validated Apple Silicon Result〉），只能用 CPU，一句短句約 18 分鐘，大多花在載入模型。
+- `voice-reply` 預設 `VOICE_REPLY_VOXCPM2_DEVICE=auto`（沒設，或明確寫 `auto` 都一樣）；只有官方 runtime 回報 MPS 記憶體不足時，才自動改 CPU 重試一次，CUDA 或 CPU 記憶體不足、或明確指定其他裝置時都不重試。記憶體大的 Mac（例如 64 GB）用 `auto` 就會走 MPS，不需要另外裝東西；第一次用仍要先下載約 4.6 GB 的官方權重（`openbmb/VoxCPM2`）。
+
+下面兩條路線都**不經過 PyTorch**，目的是讓 8 GB 的 Mac 也能在合理時間內念完，或讓大 Mac 更快。兩條都還沒接進 `voice_cloner.py` 或 `voice-reply`。
+
+## 路線 A：llama.cpp-omni＋VoxCPM2 GGUF（Metal）
+
+- 來源：官方 VoxCPM README〈On-Device Inference (llama.cpp-omni)〉；引擎 `https://github.com/tc-mb/llama.cpp-omni`（MIT，程式在 `tools/omni/voxcpm2/`）；權重 `https://huggingface.co/DennisHuang648/VoxCPM2-GGUF`（模型卡標 Apache-2.0，權重來自 `openbmb/VoxCPM2`，沿用原授權）。
+- 要裝的東西：Xcode Command Line Tools、`cmake`（都是 Homebrew／Apple 的一般工具），從原始碼建 `voxcpm2-cli`。CMake 在 macOS 會自動開 Metal。不需要 Python 或 PyTorch。
+- 要下載的檔案（大小取自 Hugging Face API，2026-12-07）：
+
+| 檔名 | 用途 | 大小 | SHA-256 |
+| :-- | :-- | --: | :-- |
+| `VoxCPM2-BaseLM-Q8_0.gguf` | 語言模型，8-bit（建議） | 1,727,309,920 bytes（約 1.61 GiB） | `0113177abd11303503bf0b705e1613ec5f0a8508cc74a7dfd0f99312b962a962` |
+| `VoxCPM2-Acoustic-F16.gguf` | 聲學模型（一定要） | 1,825,096,352 bytes（約 1.70 GiB） | `5bde898488ad635ff55d24da53543768fa33d5e5cdc538ce190e5ef831038e85` |
+| `VoxCPM2-BaseLM-F16.gguf` | 語言模型，全精度（Q8_0 的替代，不必兩個都抓） | 3,247,980,544 bytes（約 3.02 GiB） | `8be62e899f8f32b3c2109c99950b46671135a8f40b27b1df720f6823d36cc59e` |
+
+  建議組合 Q8_0＋Acoustic，合計約 3.3 GiB；另外 `git clone` 原始碼約 56 MB（GitHub 回報的 repo 大小）。
+- 預期速度：官方 README 寫 Q8_0 在 Apple M4 Pro／Metal 上 RTF 約 1.76（念 1 秒要算 1.76 秒），比即時慢，但不用每次載入 PyTorch。8 GB Mac 上的速度與記憶體**沒有任何公開數字**，要實測。
+- 支援的功能：一般念稿、`-r` 參考音克隆、`--prompt-wav`＋`--prompt-text` 的 Ultimate Cloning（和本技能 `clone` 的做法相同）、`(描述)文字` 的聲音設計；參數 `--cfg`（預設 2.0）、`--timesteps`（預設 10）。
+- 啟用步驟（每一步都要先取得同意）：
+  1. 報告上表的檔名、來源、大小，等使用者同意下載。
+  2. 在本機 runtime 外的工作資料夾 `git clone https://github.com/tc-mb/llama.cpp-omni.git`，`cmake -B build -DCMAKE_BUILD_TYPE=Release`，`cmake --build build --target voxcpm2-cli -j`。
+  3. 下載 Q8_0 與 Acoustic 兩個檔，放在 `$VOXCPM2_HOME/model-cache/gguf/`（不進 Google Drive、Git、LazyPack），用上表 SHA-256 核對。
+  4. 用使用者自己或已同意的 profile 跑一句短句：`build/bin/voxcpm2-cli -t "<短句>" --prompt-wav <profile>/ref_voice.wav --prompt-text "<prompt.txt 內容>" -o <暫存>.wav <BaseLM-Q8_0.gguf> <Acoustic-F16.gguf>`，記錄耗時與峰值記憶體，交給使用者試聽。
+  5. 聽過可以用，再另外提案把它接成 `voice_cloner.py` 的後端或 `voice-reply` 的克隆引擎（目前沒有這段程式；`engines.json` 的 `voxcpm2` 只會呼叫本技能的 PyTorch `clone`）。
+
+## 路線 B：VoxCPMANE2（Apple Neural Engine）
+
+- 來源：官方 VoxCPM README〈Ecosystem〉列的 `https://github.com/0seba/VoxCPMANE`（預設分支 `voxcpmane2`；GitHub 上沒有授權檔，PyPI `voxcpmane2` 標 MIT）；CoreML 權重 `https://huggingface.co/seba/VoxCPM2ANE-Preview`（模型卡沒有標授權，權重來自 `openbmb/VoxCPM2`）。重新散布前要再確認授權。
+- 要裝的東西：`uv tool install --python '>=3.10,<3.13' voxcpmane2`（Python 上限是它的套件要求；依賴含 `coremltools`、`fastapi`、`uvicorn`、`sounddevice` 等）。它是一個本機 HTTP 伺服器（`voxcpmane2-server`，預設 `localhost:8000`），附網頁試聽介面與 OpenAI 相容的 `/v1/audio/speech`。只綁 loopback，不要照 README 範例用 `--host 0.0.0.0`。
+- 要下載的檔案：第一次啟動自動從 `seba/VoxCPM2ANE-Preview` 下載編譯好的 CoreML 套件，README 寫預設組合約 3.2 GB（BaseLM 1.71 GB、ResidualLM 615 MB、Feat encoder 420 MB、LocDiT 260 MB、VAE 編解碼各約 0.1 GB 等）；整個 repo 依 Hugging Face API 是 244 個檔、3,692,159,456 bytes（約 3.44 GiB，含內建聲音快取）。M1 Mac 載入失敗時要改用 beta 版與 `--split-base-lm`，會另外從 `seba/VoxCPMANE2-Debug-Models` 下載拆開的 BaseLM。
+- 預期速度：README 的表格寫 RTF 約 0.59–1.08（依 `--lm-mode`；Ultimate Cloning 那一列 `preload` 約 0.59、預設 `single-length-16` 約 0.70），**沒寫是哪一台 Mac**。記憶體下限約等於 3.2 GB 的模型大小，`preload` 模式再多約 2.3 GB。8 GB Mac 能不能跑沒有公開數字。
+- 克隆方式和本技能不同：要先 `POST /v1/voices` 用參考音（加逐字稿就是接續式克隆）建立快取聲音，存在 `~/.cache/ane_tts`；這份快取也是聲音個資，和 profile 一樣不同步、不提交。
+- 啟用步驟（每一步都要先取得同意）：
+  1. 報告套件與約 3.2 GB 權重的來源、大小，等使用者同意。
+  2. `uv tool install --python 3.12 voxcpmane2`（3.12：套件要求 Python 低於 3.13），`voxcpmane2-server --host 127.0.0.1 --port 8000`（第一次會下載權重）。
+  3. 用已同意的 profile 建一個快取聲音（帶 `prompt_text`），念一句短句，記錄耗時與峰值記憶體，交給使用者試聽。
+  4. 聽過可以用，再另外提案接進 `voice-reply`（例如 `engines.json` 一個呼叫本機伺服器的克隆引擎）；接之前要確認伺服器只聽 loopback，文字不會離開這台電腦。
+
+## 比較與建議
+
+| | PyTorch（現況） | A：llama.cpp-omni GGUF | B：VoxCPMANE2 |
+| :-- | :-- | :-- | :-- |
+| 加速硬體 | MPS（float32）或 CPU | Metal（GPU） | Neural Engine |
+| 下載量 | 約 4.6 GB | 約 3.3 GiB（Q8_0＋Acoustic） | 約 3.2 GB |
+| 公開速度數字 | 本機 CPU 一句約 18 分鐘 | RTF 約 1.76（M4 Pro） | RTF 約 0.6–1.1（機型未寫） |
+| 8 GB Mac | MPS 記憶體不足，只能 CPU | 未知，要實測 | 未知，要實測 |
+| 和本技能的接法 | 已接 | 要寫新後端 | 要寫新引擎（HTTP） |
+| 授權 | Apache-2.0 | 引擎 MIT、權重沿用 Apache-2.0 | GitHub 無授權檔、PyPI 標 MIT |
+
+建議順序：8 GB Mac 先試 A（授權清楚、檔案最小、一支指令就能做 Ultimate Cloning）；記憶體大的 Mac 先用現況的 `auto`（MPS），有速度需求再試 B。兩條都等使用者同意下載後再實測，實測結果寫回本檔與 `runtime.md`。
+AGENT_LAZYPACK_VOXCPM2_VOICE_CLONER_REFERENCES_APPLE_ACCELERATION_MD_71E9CD871D
 
 # voxcpm2-voice-cloner/references/runtime.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voxcpm2-voice-cloner/references/runtime.md")"
@@ -393,7 +471,7 @@ A reusable profile folder looks like this (the real folder name is in `knowledge
 {{SYNC_ROOT}}/knowledge/<voice-profile-folder>/<名字>/
 ├── ref_voice.wav
 ├── prompt.txt
-├── breeze_voice.json   # written by breeze-voice clone; needed by voice-reply
+├── breeze_voice.json   # needed by voice-reply: breeze-voice clone (cloud) or voice_cloner.py mark-local (local only)
 └── profile.md
 ```
 
@@ -403,7 +481,7 @@ Generated audio belongs to the project where generation was requested:
 export VOXCPM2_OUTPUT_DIR="$PWD/100_Todo/projects/voxcpm2-voice-cloner"
 ```
 
-Keep generated audio and biometric voice material out of public Git repos, LazyPack, and Obsidian. Use `.gitignore` for project output folders unless the user explicitly wants to publish a generated audio artifact.
+Keep generated audio and biometric voice material out of public Git repos, LazyPack, and Obsidian. Use `.gitignore` for project output folders unless the user explicitly wants to publish a generated audio artifact. Before writing, `clone`, `design`, and `dialogue` run `git check-ignore` when the destination is inside a Git work tree and print `WARN:` if no rule covers the file (the file is still written). New projects from `project-init-sync` get audio rules in their `.gitignore`; older projects need the rule added by hand.
 
 ## Dialogue JSON
 
@@ -418,11 +496,12 @@ Every listed voice must already exist as a complete authorized profile.
 
 ## Device Selection
 
-- `auto`: preferred; Apple Silicon uses MPS when available.
-- `mps`: force Apple Metal acceleration.
-- `cuda`: supported NVIDIA runtime.
+- `auto`: preferred and the default; passed to the official runtime unchanged, which picks CUDA, then MPS, then CPU. `doctor` prints the expected `auto_device=`.
+- `mps`: force Apple Metal acceleration (float32 unless `VOXCPM_MPS_DTYPE` is set).
+- `cuda`, `cuda:N`: supported NVIDIA runtime, optionally one indexed GPU (N 0-63, ASCII digits, no leading zero).
 - `cpu`: slow fallback.
-- `xpu` is not offered: official VoxCPM raises `Unsupported device` for it, and the source repo's Intel Arc support is a Windows-only patch that replaces a file inside the installed package.
+- `xpu`: accepted by the wrapper for a runtime patched for Intel Arc (the source repo's Windows-only patch replaces a file inside the installed package; it is not used on macOS). Official VoxCPM raises `Unsupported device` for it, which the wrapper turns into a clear stop that suggests `--device auto`.
+- The value is checked by `device_value()` in `voice_cloner.py` instead of a fixed choice list, so `VOICE_REPLY_VOXCPM2_DEVICE` may hold any of the values above.
 
 Codex workspace sandboxing can hide Metal and make `torch.backends.mps.is_available()` return false. LazyPack Item 32〈沙盒設定〉 adds narrow Codex prefix rules (`{{CODEX_HOME}}/rules/default.rules`) for the fixed VoxCPM2 runtime interpreter and the wrapper scripts; `setup_runtime.sh` itself does not write them. Claude and AntiGravity run the same commands in their terminals; if `doctor` reports `mps=False` there, check whether that agent runs commands in a sandbox before treating MPS as unavailable. Run `doctor` and model generation through that approved external entry; do not allow arbitrary Python executables or the whole `~/.codex` tree.
 
@@ -431,7 +510,7 @@ Codex workspace sandboxing can hide Metal and make `torch.backends.mps.is_availa
 - Wrong Python: rerun `scripts/setup_runtime.sh`; do not use the system Python or Python 3.14 for this runtime.
 - `uv` cache permission error: use the setup script, which uses uv default cache; do not widen sandbox access to the whole `~/.cache` directory.
 - Missing model: the first synthesis downloads `openbmb/VoxCPM2`; obtain approval before starting the multi-GB network operation.
-- MPS failure: retry one short request with `--device cpu` and report the performance tradeoff.
+- MPS failure: retry one short request with `--device cpu` and report the performance tradeoff. Through `voice-reply` with `auto` (default or written out), an MPS out-of-memory error is retried once on CPU automatically; CUDA or CPU out-of-memory errors are not.
 - CPU smoke test: use a very short text plus `--steps 1 --max-len 8` to limit validation time; this only proves the pipeline can produce a non-silent WAV and may produce meaningless noise.
 - CPU minimum for judgment-worthy output: do not go below `--steps 4 --max-len 32`. This was user-audited as understandable but low quality; it is a floor, not a recommended final-quality setting.
 - Sandbox reports MPS false: rerun `doctor` through the approved external VoxCPM2 command prefix before treating MPS as unavailable.
@@ -1053,23 +1132,82 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from profile_audio import ReferenceAudioError, check_generated, prepare_reference  # noqa: E402
 
-DEVICES = ["auto", "cpu", "mps", "cuda"]  # official VoxCPM rejects any other device value
+# Official VoxCPM accepts auto, cpu, mps, cuda and cuda:N. xpu is accepted here for runtimes patched for
+# Intel Arc (the upstream Windows patch); an unpatched runtime rejects it and load_model explains why.
+# ASCII digits only (no full-width or other scripts), no leading zero, index 0-63.
+DEVICE_PATTERN = re.compile(r"(?:auto|cpu|mps|xpu|cuda(?::(?P<index>0|[1-9][0-9]?))?)", re.ASCII)
+MAX_CUDA_INDEX = 63
+DEVICE_HELP = "auto (default: CUDA, then MPS, then CPU), cpu, mps, cuda, cuda:N (N 0-63), or xpu (patched runtimes only)"
 GENDER_WORDS = {"female": "成年女性聲音", "male": "成年男性聲音"}
-# Speaker titles that fix the gender of the person speaking. Only these can stop a design request,
-# so a listener or a negation ("對女兒說話", "不要女聲") never blocks it.
+# Same reading as voice-reply's load_breeze_profile: hand-edited profiles may say 女 or " Male ".
+GENDER_ALIASES = {"女": "female", "女性": "female", "女聲": "female", "男": "male", "男性": "male", "男聲": "male"}
+
+
+def normalise_gender(value) -> str:
+    gender = str(value or "").strip().lower()
+    return GENDER_ALIASES.get(gender, gender)
+# Person words that fix a gender. Whether one fixes the *speaker* depends on its role in the sentence
+# (see speaker_genders): 「跟爸爸撒嬌的女兒」 is a daughter speaking to her father.
 SPEAKER_TITLES = {
-    "female": ("老奶奶", "奶奶", "外婆", "婆婆", "阿嬤", "阿姨", "媽媽", "母親", "姊姊", "姐姐", "妹妹",
-               "女士", "小姐", "少女", "女孩", "grandmother", "grandma", "mother", "mom", "aunt",
-               "sister", "lady", "girl"),
-    "male": ("老爺爺", "爺爺", "外公", "阿公", "叔叔", "伯伯", "爸爸", "父親", "哥哥", "弟弟",
-             "先生", "少年", "男孩", "grandfather", "grandpa", "father", "dad", "uncle",
-             "brother", "gentleman", "boy"),
+    "female": ("老奶奶", "老婆婆", "奶奶", "外婆", "婆婆", "阿嬤", "阿姨", "姑姑", "嬸嬸", "舅媽", "媽媽", "母親",
+               "姊姊", "姐姐", "妹妹", "女兒", "孫女", "太太", "妻子", "老婆", "媳婦", "新娘", "女士",
+               "小姐", "少女", "女孩", "女生", "女人", "公主", "皇后", "女王",
+               "grandmother", "grandma", "granddaughter", "mother", "mom", "aunt", "sister", "daughter",
+               "wife", "bride", "queen", "princess", "lady", "girl", "woman", "women"),
+    "male": ("老爺爺", "老公公", "爺爺", "外公", "阿公", "公公", "叔叔", "伯伯", "舅舅", "姑丈", "爸爸", "父親",
+             "哥哥", "弟弟", "兒子", "孫子", "先生", "丈夫", "老公", "女婿", "新郎", "少年", "男孩",
+             "男生", "男人", "王子", "國王",
+             "grandfather", "grandpa", "grandson", "father", "dad", "uncle", "brother", "son", "sons",
+             "husband", "groom", "king", "prince", "gentleman", "boy", "man", "men"),
 }
-# Any mention of a gender (also inside other words); used only to decide whether to warn.
+# A person word right after one of these is someone the speaker talks to or about, not the speaker:
+# 跟爸爸、對女兒、叫先生、被媽媽、念給孫子 ... 「和」「與」「像」「學」 are left out on purpose, because
+# 「媽媽和女兒」 may be two speakers and 「學媽媽說話」 says little about the speaker's own voice.
+LISTENER_BEFORE_ZH = re.compile(r"(?:跟|對|向|朝|給|叫|喊|替|幫|為|陪|哄|問|找|教|罵|勸|求|催|被|讓|等|想念|思念)"
+                                r"(?:著|自己|他|她|我|你|們|的)*$")
+# English: "to his daughter", "with her mom", "and her sons" are someone else. "of", "my", "your" and
+# "our" are not markers: "the voice of an old king" and "my grandmother's voice" name the speaker.
+LISTENER_BEFORE_EN = re.compile(r"(?<![a-z])(?:to|with|at|for|about|from|by|towards?|his|her|their)\s+"
+                                r"(?:(?:his|her|their|a|an|the|little|old|young|dear)\s+)*$")
+# Possessives: a person word followed by 的 (or English 's) owns what follows, so it is not the speaker
+# (「爸爸的朋友」, 「王先生的太太」, "the king's daughter") - unless what follows, up to the next person word
+# or clause break, is the voice itself (「我奶奶的聲音」, 「老奶奶的口吻對孫子說話」, "my grandmother's
+# warm voice"). "women's" / "men's" are category words ("women's choir leader") and name the speaker.
+CLAUSE_BREAK = re.compile(r"[，,。.；;：:！!？?、\n]")
+POSSESSIVE_AFTER = re.compile(r"的|'s(?![a-z])|’s(?![a-z])|s'(?![a-z])")
+VOICE_NOUNS = re.compile(r"聲音|嗓音|聲線|音色|口吻|口氣|語氣|語調|腔調|說話|講話|(?<![a-z])(?:voice|tone|accent|way of speaking|speech)(?![a-z])",
+                         re.IGNORECASE)
+CATEGORY_POSSESSIVES = {"women", "men"}
+# Negation that modifies the person word itself (「不是老奶奶」, 「不要像媽媽」, "not a girl"): that person is
+# who the speaker is not, so it is never the speaker. Negation of anything else (「不要太快」, "no background
+# music", "not angry") changes nothing.
+NEGATED_BEFORE_ZH = re.compile(r"(?:不是|不要|不像|不用|而非|並非|別用|別像|別是)(?:像|是|用|個|位|一個|一位|那種|那個)*$")
+NEGATED_BEFORE_EN = re.compile(r"(?<![a-z])(?:not|no|never|isn't|aren't|without|rather than)\s+"
+                               r"(?:(?:a|an|the|like|some|any)\s+)*$")
+# Any mention of a gender; only decides whether to warn and add the gender prefix. 「公」 alone is not
+# here (公主、公司、公園); the 公 titles are matched as whole words in SPEAKER_TITLES.
 GENDER_MENTIONS = {
-    "female": re.compile(r"女|奶奶|婆|姨|媽|母|姊|姐|妹|(?<![a-z])(?:female|woman|women|girl|lady|grandmother|grandma|mother|mom|aunt|sister)(?![a-z])", re.IGNORECASE),
-    "male": re.compile(r"男|爺|公|叔|伯|爸|父|哥|弟|(?<![a-z])(?:male|man|men|boy|gentleman|grandfather|grandpa|father|dad|uncle|brother)(?![a-z])", re.IGNORECASE),
+    "female": re.compile(r"女|奶奶|婆|姨|嬸|媽|母|姊|姐|妹|妻|太太|公主|皇后|新娘|媳婦|(?<![a-z])(?:female|woman|women|girl|lady|grandmother|grandma|mother|mom|aunt|sister|daughter|wife|bride|queen|princess)(?![a-z])", re.IGNORECASE),
+    "male": re.compile(r"男|爺|外公|阿公|公公|老公|叔|伯|舅|爸|父|哥|弟|兒子|孫子|丈夫|先生|女婿|新郎|少年|王子|國王|(?<![a-z])(?:male|man|men|boy|gentleman|grandfather|grandpa|father|dad|uncle|brother|son|husband|groom|king|prince)(?![a-z])", re.IGNORECASE),
 }
+
+
+def device_value(value: str) -> str:
+    device = value.strip().lower()
+    match = DEVICE_PATTERN.fullmatch(device)
+    if not match or (match.group("index") and int(match.group("index")) > MAX_CUDA_INDEX):
+        raise argparse.ArgumentTypeError(f"unsupported device {value!r}; use {DEVICE_HELP}")
+    return device
+
+
+def expected_auto_device(torch) -> str:
+    """What official VoxCPM picks for --device auto (model/utils.py auto_select_device): CUDA, MPS, CPU."""
+    if torch.cuda.is_available():
+        return "cuda"
+    mps = getattr(torch.backends, "mps", None)
+    if mps is not None and mps.is_available():
+        return "mps"
+    return "cpu"
 
 
 def runtime_home() -> Path:
@@ -1119,6 +1257,33 @@ def require_text(value: str, label: str = "--text") -> str:
     return text
 
 
+def warn_if_committable(destination: Path) -> None:
+    """Warn when the output lands in a Git work tree and no .gitignore rule covers it.
+
+    Generated speech is personal voice data; a project folder such as 100_Todo/projects/ is often inside a
+    repo. Outside a repo, or without git, nothing is printed.
+    """
+    import subprocess
+
+    destination = Path(os.path.abspath(os.path.expanduser(str(destination))))
+    folder = destination.parent
+    while not folder.is_dir() and folder != folder.parent:
+        folder = folder.parent
+    try:
+        top = subprocess.run(["git", "-C", str(folder), "rev-parse", "--show-toplevel"],
+                             capture_output=True, text=True, timeout=10)
+        if top.returncode != 0:
+            return
+        check = subprocess.run(["git", "-C", str(folder), "check-ignore", "-q", str(destination)],
+                               capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return
+    if check.returncode == 1:
+        print(f"WARN: {destination} is inside the Git repo {top.stdout.strip()} and no .gitignore rule covers it; "
+              "add an audio rule (for example *.wav) before committing, unless publishing this file is intended.",
+              file=sys.stderr)
+
+
 def write_generated(model, wav, destination: Path, started: float) -> None:
     import soundfile as sf
 
@@ -1127,6 +1292,7 @@ def write_generated(model, wav, destination: Path, started: float) -> None:
         duration = check_generated(wav, sample_rate)
     except ReferenceAudioError as exc:
         raise SystemExit(f"Generation failed: {exc}") from None
+    warn_if_committable(destination)
     sf.write(destination, wav, sample_rate)
     elapsed = time.time() - started
     print(f"generated_seconds={duration:.2f} elapsed_seconds={elapsed:.1f} rtf={elapsed / duration:.2f}", file=sys.stderr)
@@ -1147,12 +1313,19 @@ def load_model(device: str):
 
     print(f"Loading openbmb/VoxCPM2 on device={device}; first use may download several GB.")
     start = time.time()
-    model = VoxCPM.from_pretrained(
-        "openbmb/VoxCPM2",
-        load_denoiser=False,
-        device=device,
-        optimize=False,
-    )
+    try:
+        model = VoxCPM.from_pretrained(
+            "openbmb/VoxCPM2",
+            load_denoiser=False,
+            device=device,
+            optimize=False,
+        )
+    except ValueError as exc:
+        if "device" not in str(exc).lower():
+            raise
+        hint = (" The official runtime has no Intel XPU support; xpu works only with a runtime patched for it."
+                if device == "xpu" else "")
+        raise SystemExit(f"Device {device!r} cannot be used: {exc}{hint} Retry with --device auto.") from None
     print(f"model_loaded_seconds={time.time() - start:.1f}")
     return model
 
@@ -1171,6 +1344,10 @@ def cmd_doctor(_: argparse.Namespace) -> None:
     print(f"torch={torch.__version__}")
     print(f"cuda={torch.cuda.is_available()}")
     print(f"mps={bool(getattr(torch.backends, 'mps', None) and torch.backends.mps.is_available())}")
+    auto = expected_auto_device(torch)
+    print(f"auto_device={auto}")
+    if auto == "mps":
+        print(f"mps_dtype={os.environ.get('VOXCPM_MPS_DTYPE') or 'float32 (official default on MPS)'}")
 
 
 def cmd_list(_: argparse.Namespace) -> None:
@@ -1209,6 +1386,39 @@ def cmd_import_voice(args: argparse.Namespace) -> None:
     print(folder.resolve())
 
 
+def cmd_mark_local(args: argparse.Namespace) -> None:
+    """Let voice-reply use this profile for local clones only (no Breeze Blue voice_id needed).
+
+    Writes "gender" and "local_clone_consent": true into the profile's breeze_voice.json, keeping every
+    other key (a Breeze Blue voice_id stays as it is). voice-reply then treats a file without voice_id
+    as a local-only profile: Ming -> BreezyVoice -> VoxCPM2 -> stop, never the cloud clone.
+    """
+    require_consent(args)
+    resolve_profile(args.voice)
+    path = profile_dir(args.voice) / "breeze_voice.json"
+    data = {}
+    if path.exists():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            raise SystemExit(f"{path} is not valid JSON; fix it by hand first") from None
+        except OSError as exc:
+            raise SystemExit(f"cannot read {path}: {exc.strerror or type(exc).__name__}; fix it by hand first") from None
+        if not isinstance(data, dict):
+            raise SystemExit(f"{path} must hold a JSON object")
+    old_gender = normalise_gender(data.get("gender"))
+    if old_gender and old_gender != args.voice_gender:
+        raise SystemExit(f"{path} already says gender={old_gender}; it is the speaker's own voice, so fix it by hand if it is wrong")
+    data["gender"] = args.voice_gender
+    data["local_clone_consent"] = True
+    try:
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    except OSError as exc:
+        raise SystemExit(f"cannot write {path}: {exc.strerror or type(exc).__name__}") from None
+    kind = "Breeze Blue clone kept" if str(data.get("voice_id") or "").strip() else "local-only profile"
+    print(f"{path} ({kind})")
+
+
 def cmd_clone(args: argparse.Namespace) -> None:
     require_consent(args)
     text = require_text(args.text)
@@ -1227,29 +1437,59 @@ def cmd_clone(args: argparse.Namespace) -> None:
     write_generated(model, wav, output_path(args.output, f"{args.voice}-clone.wav"), started)
 
 
-def has_title(desc: str, gender: str) -> bool:
+def title_hits(desc: str) -> list[tuple[int, int, str]]:
+    """Person words in the description as (start, end, gender), longest match first, no overlaps."""
     lowered = desc.lower()
-    for word in SPEAKER_TITLES[gender]:
-        if word.isascii():
-            if re.search(rf"(?<![a-z]){word}(?![a-z])", lowered):
-                return True
-        elif word in desc:
-            return True
-    return False
+    words = sorted(((w, g) for g, ws in SPEAKER_TITLES.items() for w in ws), key=lambda item: -len(item[0]))
+    taken = [False] * len(desc)
+    hits = []
+    for word, gender in words:
+        pattern = rf"(?<![a-z]){re.escape(word)}(?![a-z])" if word.isascii() else re.escape(word)
+        for match in re.finditer(pattern, lowered):
+            start, end = match.span()
+            if any(taken[start:end]):
+                continue
+            taken[start:end] = [True] * (end - start)
+            hits.append((start, end, gender))
+    return sorted(hits)
+
+
+def speaker_genders(desc: str) -> tuple[set[str], set[str]]:
+    """Genders of the person words that name the speaker, and of those that name a listener or someone mentioned."""
+    speakers, mentioned = set(), set()
+    lowered = desc.lower()
+    hits = title_hits(desc)
+    for index, (start, end, gender) in enumerate(hits):
+        before = lowered[:start]
+        not_speaker = bool(LISTENER_BEFORE_ZH.search(before) or LISTENER_BEFORE_EN.search(before)
+                           or NEGATED_BEFORE_ZH.search(before) or NEGATED_BEFORE_EN.search(before))
+        owner = POSSESSIVE_AFTER.match(lowered, end)
+        if not not_speaker and owner and lowered[start:end] not in CATEGORY_POSSESSIVES:
+            # What it owns runs to the next person word or clause break.
+            stop = hits[index + 1][0] if index + 1 < len(hits) else len(desc)
+            owned = desc[owner.end():stop]
+            brk = CLAUSE_BREAK.search(owned)
+            owned = owned[:brk.start()] if brk else owned
+            # 「媽媽的，」 (nothing owned) or the voice itself: the speaker; anything else: the owner.
+            not_speaker = bool(owned.strip()) and not VOICE_NOUNS.search(owned) or (
+                not owned.strip() and not brk and index + 1 < len(hits))
+        (mentioned if not_speaker else speakers).add(gender)
+    return speakers, mentioned
 
 
 def design_prompt(description: str, gender: str, text: str) -> str:
     """Build the official "(description)text" voice-design prompt with the gender stated.
 
-    Conservative: it stops only when the description names a speaker title of the other gender
-    (奶奶, 媽媽, grandfather ...) and none of the requested gender. When the description says
-    nothing about gender, or mentions the other gender anywhere, the requested gender is put at
-    the front of the description; a mention of the other gender also prints a WARN line.
+    Conservative: it stops only when the speaker is clearly the other gender, that is a person word of
+    the other gender names the speaker and none of the requested gender does. A listener, an owner or
+    someone mentioned (「跟爸爸撒嬌的女兒」, 「叫先生吃飯」, 「爸爸的朋友」), a negated person or gender
+    (「不要女聲」, 「不是奶奶的聲音」) or an unclear speaker only prints a WARN line; the requested gender
+    then goes at the front of the description. A negation of something else (「不要太快」) changes nothing.
     """
     desc = require_text(description, "--description")
     other = "male" if gender == "female" else "female"
-    same_title, other_title = has_title(desc, gender), has_title(desc, other)
-    if other_title and not same_title:
+    speakers, _ = speaker_genders(desc)
+    if other in speakers and gender not in speakers:
         raise SystemExit(f"--description names a {other} speaker but --voice-gender is {gender}")
     other_mention = bool(GENDER_MENTIONS[other].search(desc))
     same_mention = bool(GENDER_MENTIONS[gender].search(desc))
@@ -1330,9 +1570,15 @@ def build_parser() -> argparse.ArgumentParser:
     importer.add_argument("--consent", action="store_true")
     importer.set_defaults(func=cmd_import_voice)
 
+    marker = sub.add_parser("mark-local", help="let voice-reply clone this profile on this machine only")
+    marker.add_argument("--voice", required=True, type=safe_voice_name)
+    marker.add_argument("--voice-gender", required=True, choices=sorted(GENDER_WORDS))
+    marker.add_argument("--consent", action="store_true")
+    marker.set_defaults(func=cmd_mark_local)
+
     for name in ("clone", "design", "dialogue"):
         command = sub.add_parser(name)
-        command.add_argument("--device", default="auto", choices=DEVICES)
+        command.add_argument("--device", default="auto", type=device_value, help=DEVICE_HELP)
         command.add_argument("--cfg", type=float, default=2.0)
         command.add_argument("--steps", type=int, default=10)
         command.add_argument("--max-len", type=int, default=4096)
@@ -1724,11 +1970,26 @@ class Base(unittest.TestCase):
 
 
 class ParserTests(Base):
-    def test_xpu_is_not_offered(self):
-        # Official VoxCPM resolve_runtime_device raises for anything but auto/cpu/mps/cuda.
-        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
-            vc.build_parser().parse_args(["clone", "--voice", "a", "--text", "x", "--device", "xpu"])
-        self.assertEqual(cm.exception.code, 2)
+    def parse_device(self, value):
+        return vc.build_parser().parse_args(["clone", "--voice", "a", "--text", "x", "--device", value]).device
+
+    def test_accepts_official_devices_xpu_and_indexed_cuda(self):
+        # voice-reply passes VOICE_REPLY_VOXCPM2_DEVICE straight to --device, so every value a machine may set must parse.
+        for value, want in [("auto", "auto"), ("cpu", "cpu"), ("mps", "mps"), ("cuda", "cuda"), ("cuda:0", "cuda:0"),
+                            ("cuda:12", "cuda:12"), ("cuda:63", "cuda:63"), ("xpu", "xpu"), (" MPS ", "mps"), ("CUDA:1", "cuda:1")]:
+            with self.subTest(value=value):
+                self.assertEqual(self.parse_device(value), want)
+
+    def test_rejects_unknown_devices(self):
+        for value in ("gpu", "metal", "cuda:", "cuda:x", "cuda0", "xpu:0", "", "cuda:01", "cuda:64", "cuda:99999999999",
+                      "cuda:\uff10", "cuda:\u0661", "cuda:-1", "cuda: 1"):
+            with self.subTest(value=value), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
+                self.parse_device(value)
+            self.assertEqual(cm.exception.code, 2)
+
+    def test_default_device_is_auto(self):
+        args = vc.build_parser().parse_args(["clone", "--voice", "a", "--text", "x"])
+        self.assertEqual(args.device, "auto")
 
     def test_design_requires_voice_gender(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
@@ -1776,7 +2037,8 @@ class DesignPromptTests(unittest.TestCase):
         self.assertIn("WARN", err)
 
     def test_generic_other_gender_word_warns_and_prefixes(self):
-        for desc, gender, lead in [("低沉的男聲", "female", "成年女性聲音"), ("an old man", "female", "成年女性聲音"),
+        # 男聲／female are voice words, not people, so they only warn. (「an old man」 names the speaker: see the review table.)
+        for desc, gender, lead in [("低沉的男聲", "female", "成年女性聲音"), ("male narrator", "female", "成年女性聲音"),
                                    ("female narrator", "male", "成年男性聲音")]:
             with self.subTest(desc=desc):
                 prompt, err = self.dp(desc, gender)
@@ -1795,6 +2057,135 @@ class DesignPromptTests(unittest.TestCase):
         prompt, err = self.dp("爸爸學媽媽說話", "male")
         self.assertTrue(prompt.startswith("(成年男性聲音，"))
         self.assertIn("WARN", err)
+
+    def test_speaker_and_listener_table(self):
+        # (description, requested gender, expected: "ok" no warning, "warn" goes ahead with WARN, "stop")
+        cases = [
+            ("跟爸爸撒嬌的女兒", "female", "warn"),
+            ("跟爸爸撒嬌的女兒", "male", "stop"),
+            ("溫柔的太太，叫先生吃飯", "female", "warn"),
+            ("溫柔的太太，叫先生吃飯", "male", "stop"),
+            ("溫柔的妻子", "male", "stop"),
+            ("慈祥的阿姨", "male", "stop"),
+            ("哄孫子睡覺的奶奶", "female", "warn"),
+            ("念故事給女兒聽的爸爸", "male", "warn"),
+            ("念故事給女兒聽的爸爸", "female", "stop"),
+            ("被媽媽罵的兒子", "male", "warn"),
+            ("沉穩的丈夫", "female", "stop"),
+            ("天真的公主", "female", "ok"),
+            ("在公司上班的年輕人", "female", "ok"),
+            ("公園裡散步的老奶奶", "female", "ok"),
+            ("公園裡散步的老奶奶", "male", "stop"),
+            ("a father talking to his daughter", "male", "warn"),
+            ("a father talking to his daughter", "female", "stop"),
+            ("a gentle wife", "male", "stop"),
+            ("媽媽和女兒一起唱歌", "male", "stop"),
+            ("爸爸和女兒一起唱歌", "male", "warn"),
+            ("聲音很有磁性", "male", "ok"),
+        ]
+        for desc, gender, want in cases:
+            with self.subTest(desc=desc, gender=gender):
+                if want == "stop":
+                    with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                        vc.design_prompt(desc, gender, "你好")
+                    continue
+                prompt, err = self.dp(desc, gender)
+                self.assertEqual("WARN" in err, want == "warn", err)
+                self.assertTrue(prompt.endswith(")你好"))
+
+    def test_review_table_2026_12_07(self):
+        # The independent review's 37 descriptions; its expected results are kept as written.
+        cases = [
+            ("溫柔的媽媽", "female", "ok"), ("溫柔的媽媽", "male", "stop"),
+            ("對著女兒唱搖籃曲的爸爸", "male", "warn"), ("對著女兒唱搖籃曲的爸爸", "female", "stop"),
+            ("不是奶奶的聲音，要年輕一點", "male", "warn"), ("我奶奶的聲音", "male", "stop"),
+            ("像媽媽一樣溫柔的男生", "male", "warn"), ("低沉的中年男人", "female", "stop"), ("一位老人", "female", "ok"),
+            ("王先生的太太", "female", "warn"), ("王先生的太太", "male", "stop"),
+            ("因為媽媽生病而難過的兒子", "male", "warn"), ("小姐姐", "female", "ok"), ("老公公", "male", "ok"),
+            ("公公婆婆吵架", "male", "warn"), ("新郎對新娘說", "male", "warn"), ("新郎對新娘說", "female", "stop"),
+            ("等媽媽回家的小女孩", "male", "stop"), ("想念爸爸的女兒", "male", "stop"), ("找哥哥玩的妹妹", "female", "warn"),
+            ("叫做小美的女孩", "male", "stop"), ("女王般威嚴", "male", "stop"), ("公主病的男生", "male", "warn"),
+            ("a gentle mother", "male", "stop"), ("an old man", "female", "stop"),
+            ("a man talking to his daughter", "female", "stop"), ("the voice of an old king", "female", "stop"),
+            ("my grandmother's warm voice", "male", "stop"), ("a narrator for a princess story", "male", "warn"),
+            ("Grandpa telling a story", "female", "stop"), ("a boy with his mom", "female", "stop"),
+            ("a grandson reading", "female", "stop"), ("a person speaking calmly", "female", "ok"),
+            ("a woman reading to her son", "female", "warn"), ("a woman reading to her son", "male", "stop"),
+            ("a mother and her sons", "male", "stop"), ("Like a queen", "male", "stop"),
+        ]
+        self.assertEqual(len(cases), 37)
+        for desc, gender, want in cases:
+            with self.subTest(desc=desc, gender=gender):
+                err = io.StringIO()
+                try:
+                    with contextlib.redirect_stderr(err):
+                        vc.design_prompt(desc, gender, "你好")
+                    got = "warn" if "WARN" in err.getvalue() else "ok"
+                except SystemExit:
+                    got = "stop"
+                self.assertEqual(got, want)
+
+    def test_review_table_round_2(self):
+        # The second review's 23 descriptions (negation scope, possessives, 's); expected results as written.
+        cases = [
+            ("溫柔的老奶奶，不要太快", "male", "stop"), ("慈祥的媽媽，不用背景音樂", "male", "stop"),
+            ("a gentle mother, no background music", "male", "stop"), ("a calm grandmother without accent", "male", "stop"),
+            ("不是老奶奶，是爺爺", "female", "stop"), ("not a girl, a grown man", "female", "stop"),
+            ("老奶奶的口吻對孫子說話", "male", "stop"), ("媽媽的語氣跟女兒說話", "male", "stop"),
+            ("爸爸的朋友", "female", "warn"), ("王先生的太太", "female", "warn"), ("我媽媽的聲音", "male", "stop"),
+            ("媽媽的聲音", "male", "stop"), ("奶奶的孫子", "female", "stop"), ("哥哥的女朋友", "male", "warn"),
+            ("國王的女兒", "male", "stop"), ("國王的女兒", "female", "warn"), ("the king's daughter", "male", "stop"),
+            ("a German woman", "male", "stop"), ("a human narrator", "female", "ok"),
+            ("women's choir leader", "male", "stop"), ("a man, not angry", "female", "stop"),
+            ("老公公的老婆", "male", "stop"), ("跟媽媽撒嬌的兒子，不要哭腔", "female", "stop"),
+        ]
+        self.assertEqual(len(cases), 23)
+        for desc, gender, want in cases:
+            with self.subTest(desc=desc, gender=gender):
+                err = io.StringIO()
+                try:
+                    with contextlib.redirect_stderr(err):
+                        vc.design_prompt(desc, gender, "你好")
+                    got = "warn" if "WARN" in err.getvalue() else "ok"
+                except SystemExit:
+                    got = "stop"
+                self.assertEqual(got, want)
+
+    def test_negation_of_something_else_still_stops(self):
+        for desc in ("溫柔的媽媽，不要太快", "a gentle mother, not angry", "慈祥的奶奶，不用背景音樂"):
+            with self.subTest(desc=desc), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                vc.design_prompt(desc, "male", "你好")
+
+    def test_negated_person_only_warns(self):
+        for desc, gender in [("不是奶奶的聲音", "male"), ("不要像媽媽", "male"), ("not a grandmother", "male"),
+                             ("並非爸爸", "female")]:
+            with self.subTest(desc=desc):
+                _, err = self.dp(desc, gender)
+                self.assertIn("WARN", err)
+
+    def test_possessive_names_the_second_person(self):
+        self.assertEqual(vc.speaker_genders("王先生的太太"), ({"female"}, {"male"}))
+        self.assertEqual(vc.speaker_genders("我奶奶的聲音"), ({"female"}, set()))
+        self.assertEqual(vc.speaker_genders("爸爸的朋友"), (set(), {"male"}))
+        self.assertEqual(vc.speaker_genders("老奶奶的口吻對孫子說話"), ({"female"}, {"male"}))
+        self.assertEqual(vc.speaker_genders("the king's daughter"), ({"female"}, {"male"}))
+        self.assertEqual(vc.speaker_genders("my grandmother's warm voice"), ({"female"}, set()))
+        # a clause break ends the possessive: two separate speakers
+        self.assertEqual(vc.speaker_genders("爸爸的，媽媽"), ({"male", "female"}, set()))
+
+    def test_prefix_is_added_when_speaker_gender_is_unstated(self):
+        prompt, _ = self.dp("天真的公主", "female")
+        self.assertEqual(prompt, "(天真的公主)你好")
+        prompt, _ = self.dp("在公司上班的年輕人", "female")
+        self.assertEqual(prompt, "(成年女性聲音，在公司上班的年輕人)你好")
+        prompt, _ = self.dp("跟爸爸撒嬌的女兒", "female")
+        self.assertEqual(prompt, "(成年女性聲音，跟爸爸撒嬌的女兒)你好")
+
+    def test_listener_words_are_not_speakers(self):
+        self.assertEqual(vc.speaker_genders("跟爸爸撒嬌的女兒"), ({"female"}, {"male"}))
+        self.assertEqual(vc.speaker_genders("溫柔的太太，叫先生吃飯"), ({"female"}, {"male"}))
+        self.assertEqual(vc.speaker_genders("天真的公主在公司"), ({"female"}, set()))
+        self.assertEqual(vc.speaker_genders("聲音很有磁性"), (set(), set()))
 
     def test_empty_text_or_description_stops(self):
         with self.assertRaises(SystemExit):
@@ -1899,6 +2290,207 @@ class DialogueTests(Base):
             self.run_main(["dialogue", "--script", script, "--consent", "--pause", "0.5"])
         written = self.sf.writes[-1][1]
         self.assertEqual(written.size, 2 * (SR + int(0.5 * 48000)))
+
+
+class DeviceRuntimeTests(Base):
+    def fake_torch(self, cuda=False, mps=False):
+        return types.SimpleNamespace(
+            __version__="fake",
+            cuda=types.SimpleNamespace(is_available=lambda: cuda),
+            backends=types.SimpleNamespace(mps=types.SimpleNamespace(is_available=lambda: mps)),
+        )
+
+    def test_expected_auto_device_follows_official_order(self):
+        self.assertEqual(vc.expected_auto_device(self.fake_torch(cuda=True, mps=True)), "cuda")
+        self.assertEqual(vc.expected_auto_device(self.fake_torch(mps=True)), "mps")
+        self.assertEqual(vc.expected_auto_device(self.fake_torch()), "cpu")
+
+    def test_doctor_reports_auto_device_and_mps_dtype(self):
+        fake_voxcpm = types.ModuleType("voxcpm")
+        with mock.patch.dict(sys.modules, {"torch": self.fake_torch(mps=True), "voxcpm": fake_voxcpm}), \
+                mock.patch.dict(os.environ, {"VOXCPM_MPS_DTYPE": ""}):
+            out, _ = self.run_main(["doctor"])
+        self.assertIn("auto_device=mps", out)
+        self.assertIn("mps_dtype=float32", out)
+
+    def test_auto_is_passed_to_the_official_runtime_unchanged(self):
+        seen = {}
+
+        class FakeVoxCPM:
+            @staticmethod
+            def from_pretrained(name, **kwargs):
+                seen.update(kwargs)
+                return FakeModel(tone(1))
+
+        fake = types.ModuleType("voxcpm")
+        fake.VoxCPM = FakeVoxCPM
+        with mock.patch.dict(sys.modules, {"voxcpm": fake}), contextlib.redirect_stdout(io.StringIO()):
+            vc.load_model("auto")
+        self.assertEqual(seen["device"], "auto")
+
+    def test_unsupported_device_from_runtime_is_a_clean_error(self):
+        class FakeVoxCPM:
+            @staticmethod
+            def from_pretrained(name, **kwargs):
+                raise ValueError("Unsupported device 'xpu'. Supported values are 'auto', 'cpu', 'mps', 'cuda'")
+
+        fake = types.ModuleType("voxcpm")
+        fake.VoxCPM = FakeVoxCPM
+        with mock.patch.dict(sys.modules, {"voxcpm": fake}), contextlib.redirect_stdout(io.StringIO()), \
+                self.assertRaises(SystemExit) as cm:
+            vc.load_model("xpu")
+        self.assertIn("Intel XPU", str(cm.exception.code))
+        self.assertIn("--device auto", str(cm.exception.code))
+
+
+class MarkLocalTests(Base):
+    def read(self, name="me"):
+        return json.loads((self.root / "voices" / name / "breeze_voice.json").read_text(encoding="utf-8"))
+
+    def test_writes_gender_and_consent_without_voice_id(self):
+        self.make_profile("me")
+        out, _ = self.run_main(["mark-local", "--voice", "me", "--voice-gender", "female", "--consent"])
+        self.assertEqual(self.read(), {"gender": "female", "local_clone_consent": True})
+        self.assertIn("local-only profile", out)
+
+    def test_keeps_existing_keys(self):
+        folder = self.make_profile("me")
+        (folder / "breeze_voice.json").write_text('{"voice_id": "voc_keep", "gender": "male"}', encoding="utf-8")
+        out, _ = self.run_main(["mark-local", "--voice", "me", "--voice-gender", "male", "--consent"])
+        self.assertEqual(self.read(), {"voice_id": "voc_keep", "gender": "male", "local_clone_consent": True})
+        self.assertIn("Breeze Blue clone kept", out)
+
+    def test_refuses_without_consent_or_profile_or_with_other_gender(self):
+        with self.assertRaisesRegex(SystemExit, "consent"):
+            self.run_main(["mark-local", "--voice", "me", "--voice-gender", "male"])
+        with self.assertRaisesRegex(SystemExit, "Incomplete voice profile"):
+            self.run_main(["mark-local", "--voice", "me", "--voice-gender", "male", "--consent"])
+        folder = self.make_profile("me")
+        (folder / "breeze_voice.json").write_text('{"gender": "male"}', encoding="utf-8")
+        with self.assertRaisesRegex(SystemExit, "already says gender=male"):
+            self.run_main(["mark-local", "--voice", "me", "--voice-gender", "female", "--consent"])
+        self.assertEqual(self.read(), {"gender": "male"})
+
+    def test_unreadable_or_folder_profile_file_is_a_clean_error(self):
+        folder = self.make_profile("me")
+        (folder / "breeze_voice.json").mkdir()
+        with self.assertRaisesRegex(SystemExit, "cannot read"):
+            self.run_main(["mark-local", "--voice", "me", "--voice-gender", "male", "--consent"])
+        other = self.make_profile("you")
+        target = other / "breeze_voice.json"
+        target.write_text("{}", encoding="utf-8")
+        real_read, real_write = Path.read_text, Path.write_text
+
+        def deny(real):
+            def wrapped(path, *args, **kwargs):
+                if path.name == "breeze_voice.json":
+                    raise PermissionError(13, "Permission denied")
+                return real(path, *args, **kwargs)
+            return wrapped
+
+        with mock.patch.object(Path, "read_text", deny(real_read)):
+            with self.assertRaisesRegex(SystemExit, "cannot read .*Permission denied"):
+                self.run_main(["mark-local", "--voice", "you", "--voice-gender", "male", "--consent"])
+        with mock.patch.object(Path, "write_text", deny(real_write)):
+            with self.assertRaisesRegex(SystemExit, "cannot write .*Permission denied"):
+                self.run_main(["mark-local", "--voice", "you", "--voice-gender", "male", "--consent"])
+
+    def test_stored_gender_is_normalised(self):
+        folder = self.make_profile("me")
+        for raw, flag in ((" Male ", "male"), ("女", "female"), ("女性", "female"), ("女聲", "female"),
+                          ("男", "male"), ("男性", "male"), ("男聲", "male")):
+            with self.subTest(raw=raw):
+                (folder / "breeze_voice.json").write_text(json.dumps({"gender": raw}, ensure_ascii=False), encoding="utf-8")
+                self.run_main(["mark-local", "--voice", "me", "--voice-gender", flag, "--consent"])
+                self.assertEqual(self.read(), {"gender": flag, "local_clone_consent": True})
+
+    def test_chinese_gender_that_contradicts_stops(self):
+        folder = self.make_profile("me")
+        (folder / "breeze_voice.json").write_text('{"gender": "女"}', encoding="utf-8")
+        with self.assertRaisesRegex(SystemExit, "already says gender=female"):
+            self.run_main(["mark-local", "--voice", "me", "--voice-gender", "male", "--consent"])
+        self.assertEqual(self.read(), {"gender": "女"})
+
+    def test_gender_is_required(self):
+        self.make_profile("me")
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
+            self.run_main(["mark-local", "--voice", "me", "--consent"])
+        self.assertEqual(cm.exception.code, 2)
+
+
+class GitIgnoreWarningTests(Base):
+    def git(self, *args, cwd):
+        import subprocess
+        subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+
+    def make_repo(self, ignore=None):
+        repo = self.root / "repo"
+        (repo / "100_Todo" / "projects" / "voxcpm2-voice-cloner").mkdir(parents=True)
+        self.git("init", "-q", ".", cwd=repo)
+        if ignore is not None:
+            (repo / ".gitignore").write_text(ignore, encoding="utf-8")
+        return repo / "100_Todo" / "projects" / "voxcpm2-voice-cloner"
+
+    def clone_to(self, folder):
+        self.make_profile("me")
+        with mock.patch.object(vc, "load_model", return_value=FakeModel(tone(1))):
+            return self.run_main(["clone", "--voice", "me", "--text", "你好", "--consent",
+                                  "--output", str(folder / "line.wav")])
+
+    def test_warns_when_output_in_repo_is_not_ignored(self):
+        folder = self.make_repo()
+        out, err = self.clone_to(folder)
+        self.assertIn("WARN:", err)
+        self.assertIn("no .gitignore rule", err)
+        self.assertTrue((folder / "line.wav").is_file())  # still written: a warning, not a stop
+
+    def test_silent_when_ignored(self):
+        folder = self.make_repo("*.wav\n")
+        _, err = self.clone_to(folder)
+        self.assertNotIn("WARN:", err)
+
+    def test_silent_outside_a_repo(self):
+        folder = self.root / "plain"
+        folder.mkdir()
+        _, err = self.clone_to(folder)
+        self.assertNotIn("WARN:", err)
+
+    def test_silent_when_git_is_missing(self):
+        folder = self.make_repo()
+        import subprocess
+        err, out = io.StringIO(), io.StringIO()
+        with mock.patch.object(subprocess, "run", side_effect=FileNotFoundError("git")), \
+                contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+            vc.warn_if_committable(folder / "x.wav")  # must not raise
+        self.assertEqual((out.getvalue(), err.getvalue()), ("", ""))
+
+    def warn_text(self, dest):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            vc.warn_if_committable(Path(dest))
+        return err.getvalue()
+
+    def test_relative_path_is_checked_from_the_current_folder(self):
+        folder = self.make_repo()
+        repo = folder.parents[2]
+        old = os.getcwd()
+        self.addCleanup(os.chdir, old)
+        os.chdir(repo)
+        self.assertIn("WARN:", self.warn_text("100_Todo/projects/voxcpm2-voice-cloner/a.wav"))
+        (repo / ".gitignore").write_text("/100_Todo/projects/\n", encoding="utf-8")
+        self.assertEqual(self.warn_text("100_Todo/projects/voxcpm2-voice-cloner/a.wav"), "")
+
+    def test_folder_not_created_yet_is_still_checked(self):
+        folder = self.make_repo()
+        self.assertIn("WARN:", self.warn_text(folder / "new" / "deeper" / "a.wav"))
+
+    def test_check_runs_before_writing(self):
+        folder = self.make_repo()
+        order = []
+        with mock.patch.object(vc, "warn_if_committable", side_effect=lambda p: order.append("check")), \
+                mock.patch.object(self.sf, "write", side_effect=lambda *a: order.append("write")):
+            self.clone_to(folder)
+        self.assertEqual(order, ["check", "write"])
 
 
 class ListAndImportTests(Base):

@@ -162,7 +162,7 @@ name: mock-exam-builder
 description: "觸發：會考或學測模擬卷、段考卷（國小國中高中）、照卷型出卷、依等第或弱點出卷、分批接著出卷；含規準樣卷與 PDF。"
 metadata:
   short-description: "依會考、學測、段考卷型排藍圖、出整份卷（國小到高中各科），跑分階段品質關卡、樣卷盲改、排版成正式卷或段考卷 PDF 並換算參考等級"
-  version: "0.7.0"
+  version: "0.8.0"
   last-updated: "2026-12-07"
 ---
 
@@ -192,7 +192,7 @@ metadata:
 
 | 方向 | 對象 | 交接的東西 |
 | :-- | :-- | :-- |
-| 讀入 | `question-bank-builder` | 題庫 `data/questions_*.json`（出題率、建議代碼、撞題比對）、`題型卡/cards.json`、`grade_cutoffs.json`、內附課綱；`分析/baseline.json`（`official_baseline.py`，學測與段考的題位目標）；`指紋/fingerprints.json`（`fingerprint.py`，`check` 自動讀） |
+| 讀入 | `question-bank-builder` | 題庫 `data/questions_*.json`（出題率、建議代碼、撞題比對）、`題型卡/cards.json`、`grade_cutoffs.json`、內附課綱；`分析/baseline.json`（`official_baseline.py`，學測與段考的題位目標）；`指紋/fingerprints.json`（`fingerprint.py`，`check` 自動讀；學測歷屆題的指紋放 `<學測資料根>/指紋/`，見第 5 步） |
 | 交出／借用 | `math-practice-kit` | `paper.json` 就是它的出題規格：數學卷用它的 `make_exam_docx.py` 驗答案並產生 Word |
 | 交出 | `homework-grader` | 非選的 `rubric` 與 `samples`（先盲改驗證樣卷，考完用同一份規準批改）；學測多選、選填可用 `question-bank-builder` 的 `ceec_import.score_multi`、`score_fill` |
 | 讀入 | `learning-diagnosis` | `DIAGNOSIS.json` 的 `next_paper`：`focus_codes`／`counts` 放進題位的 `codes_hint`，`subtopics` 變 `subtopic_hint`，`focus_perf`／`counts_perf` 變 `perf_hint` |
@@ -225,8 +225,8 @@ metadata:
 2. **開卷與藍圖**：使用者指定範圍（「八上自然 1-1～2-3」「社會七上」「只考 Ba-IV」「這幾張題型卡」）時，先用 `question-bank-builder` 的 `scope.py resolve` 做 `SCOPE.json`，`plan`／`workflow.py init` 加 `--scope <檔>`：建議代碼與題型卡只從範圍內取，藍圖 `meta.scope` 記範圍；`check`（或 `--scope`）對範圍外的代碼段考與學校卷型判 ERROR、會考與學測卷型判 WARN（規格與語意見 `../question-bank-builder/references/scope.md`）。一次寫完的小卷用 `python3 scripts/paper.py plan --form <卷型> … --out <卷資料夾>/blueprint.json`；整份卷或要分批寫，用 `python3 scripts/workflow.py init <卷資料夾> --form <卷型> [--subject 數學] [--stage 國小] [--books …] [--level …] [--target C-B] [--blocks 是非:10x2,選擇:10x3] [--bank <題庫>] [--baseline <baseline.json>]`，之後每一步看 `NEXT.md`。會考卷型的題位目標通過率＝官方同題號平均＋難度位移；學測、段考沒有題位通過率，依基準檔或學習階段預設比例排前易後難。全六冊的會考數學、國文、英語，`init`（和 `paper.py plan`）會照官方 113～115 年各單元題數替題位排好 `unit`；社會、自然的 `strand`（分科）也照官方比例短段穿插排好；可以互換題位，完成卷要在範圍內（`gates.py` 的單元涵蓋關卡會擋）。不給 `--seed` 時每份卷抽籤不同，種子記在 `meta.seed`。
 3. **寫題**：照 `references/workflow.md`〈寫一題的順序〉盲寫，格式照 `references/paper-schema.md`，各科要點讀 `references/subject-guides.md`。每題填 `originality`（範本 `assets/originality-record.json`），時事題填 `current_context`，需要圖的題目寫 `visual`（先寫資料、用資料解一次題）。分批：`workflow.py expand` 一批 2～4 題骨架 → 填好 → `save-batch`（存之前自動跑這一批的格式檢查、`paper.py check --partial` 與 `gates.py` 單題關卡，有 ERROR 整批不存）；不用 workflow 的小卷，每寫 3～5 題跑 `paper.py check <paper.json> --partial`。會考、學測每題都要寫 `estimated_p`，缺了全卷檢查是 ERROR。
 4. **非選與寫作**：寫規準與樣卷（會考非選 3／2／1 分、寫作 6／4／2 級分；學測與段考照自己的配分），交給 `homework-grader` 模式 D 盲改，結果寫進 `sample_check`。
-5. **全卷檢查**：`python3 scripts/paper.py check <paper.json> [--bank <題庫>] [--blueprint <藍圖>]` 要 `errors=0`，WARN 都看過。它同時跑 `gates.py` 的分學習階段關卡（規則見 `references/quality-gates.md` 與 `references/originality-and-sourcing.md`）；有 workflow 時改用 `workflow.py auto-review`（必改／建議改／可接受）；任何一個檢查程式跑到一半出錯或找不到，都算全卷必改，不當作通過。手上有真卷語料或題庫時，再跑 `question-bank-builder` 的 `corpus.py calibrate <paper.json> --against <語料或題庫>`：總字數低於最薄真卷 85% 是 ERROR，卷子太薄要補真材料，不放大字或加空白。
-6. **產生卷子**：`python-tools-python scripts/paper.py render <paper.json> --out <資料夾> --pdf [--layout official|school|plain]`：題本、答案卷、內部審查版（HTML、PDF、`layout-manifest.json`），有 `visual` 的題目自動畫圖，排完自動跑 `layout_check.py`，沒有 ERROR 的 PDF 加出處標記，結果寫進輸出資料夾的 `layout-check.json`（綁 `paper.json` 的雜湊）；`workflow.py advance` 只認這一版、有跑檢查、沒有 ERROR、有 PDF 的最新紀錄，加 `--no-check`、`--legacy` 或沒加 `--pdf` 排的不算排好。數學紙本另可用 `math-practice-kit` 的 `make_exam_docx.py --check` 出 Word。**每一頁都轉圖用眼睛看**（`layout_check.py inspect <PDF> --rasters <資料夾>`）。
+5. **全卷檢查**：`python3 scripts/paper.py check <paper.json> [--bank <題庫>] [--blueprint <藍圖>]` 要 `errors=0`，WARN 都看過。它同時跑 `gates.py` 的分學習階段關卡（規則見 `references/quality-gates.md` 與 `references/originality-and-sourcing.md`）；有 workflow 時改用 `workflow.py auto-review`（必改／建議改／可接受）；任何一個檢查程式跑到一半出錯或找不到，都算全卷必改，不當作通過。另外，**學測原題**關卡把學測卷和學測歷屆題的指紋比對，指紋要先用 `question-bank-builder` 的 `ceec_import.py build` 與 `fingerprint.py build --passages` 建好、放到 `<學測資料根>/指紋/`（或設 `GSAT_FINGERPRINTS`）；沒有指紋時一定出 WARN「沒有學測題庫指紋，無法比對和學測歷屆原題太像（這一關沒有比，不算通過）」，回報要照實寫沒比到，不能說通過。只有 `--bank` 的學測題庫指紋時，比對由 `paper.py check` 做，單獨跑 `gates.py check` 只出一條說明。手上有真卷語料或題庫時，再跑 `question-bank-builder` 的 `corpus.py calibrate <paper.json> --against <語料或題庫>`：總字數低於最薄真卷 85% 是 ERROR，卷子太薄要補真材料，不放大字或加空白。
+6. **產生卷子**：`python-tools-python scripts/paper.py render <paper.json> --out <資料夾> --pdf [--layout official|school|plain]`：題本、答案卷、內部審查版（HTML、PDF、`layout-manifest.json`），有 `visual` 的題目自動畫圖，排完自動跑 `layout_check.py`，沒有 ERROR 的 PDF 加出處標記，結果寫進輸出資料夾的 `layout-check.json`（綁 `paper.json` 的雜湊）；`workflow.py advance` 只認這一版（雜湊不含 `meta.paper_uid`；`meta.paper_uid` 是 0.8.0 開發中的版本曾自動寫入的欄位，不是題目內容，排版雜湊不算它，留著或刪掉都可以）、有跑檢查、沒有 ERROR、有 PDF 的最新紀錄，加 `--no-check`、`--legacy` 或沒加 `--pdf` 排的不算排好。數學紙本另可用 `math-practice-kit` 的 `make_exam_docx.py --check` 出 Word。**每一頁都轉圖用眼睛看**（`layout_check.py inspect <PDF> --rasters <資料夾>`）。
 7. **盲測**：`workflow.py blind-packet` 產生不含答案的盲測包，交給另一個 Agent 作答，答案不同的題目檢查有沒有歧義，修好再跑第 5 步。會考、學測一定要盲測；段考可以 `advance --skip 盲測 --reason`。
 8. **交付**：說清楚檔案在哪、題數與難度、預估平均通過率、哪些題改編或用了原題（`private`）、盲測與樣卷盲改結果、卷末圖片出處、考完怎麼用 `paper.py score` 換算參考等級。要放網站或交給別人的 PDF，先跑 `layout_check.py provenance verify <PDF> --paper paper.json`。
 
@@ -261,7 +261,7 @@ metadata:
 
 ### 分學習階段的品質關卡（`gates.py`）
 
-`paper.py check` 會自動跑；單獨用：`gates.py check <paper.json> [--form] [--stage] [--exam] [--bank] [--partial] [--json]`、`gates.py profile --form <卷型> [--stage]`（印出合併後的門檻）。關卡：答案鍵規律、難度平衡、閱讀負荷、時事與來源、原創紀錄、素材依據、英文詞彙、國文罕用字與文言比例、課綱範圍（冊別、國小年級）、數學難度設計、各科規則、圖像規格、寫作素材、出處、盲測紀錄。門檻在 `assets/stage-gates.json`（國小、國中、高中 × 會考、學測、段考），卷型可用 forms.json 的 `gates` 覆寫。`gates.py vocab list｜fetch <id> [--yes]｜import <id> <檔案>｜show <id>`：英文詞彙表與常用字表，`fetch` 不加 `--yes` 只列檔名、來源、大小，使用者同意才下載到 `$AGENT_DATA_HOME/exam-data/vocab/`。
+`paper.py check` 會自動跑；單獨用：`gates.py check <paper.json> [--form] [--stage] [--exam] [--bank] [--partial] [--json]`、`gates.py profile --form <卷型> [--stage]`（印出合併後的門檻）。關卡：答案鍵規律、難度平衡、閱讀負荷、時事與來源、原創紀錄、素材依據、英文詞彙、國文罕用字與文言比例、課綱範圍（冊別、國小年級）、數學難度設計、各科規則、圖像規格、寫作素材、出處、盲測紀錄、單元涵蓋、學測原題指紋。門檻在 `assets/stage-gates.json`（國小、國中、高中 × 會考、學測、段考），卷型可用 forms.json 的 `gates` 覆寫。`gates.py vocab list｜fetch <id> [--yes]｜import <id> <檔案>｜show <id>`：英文詞彙表與常用字表，`fetch` 不加 `--yes` 只列檔名、來源、大小，使用者同意才下載到 `$AGENT_DATA_HOME/exam-data/vocab/`。
 
 ### 版面、檢查與安全輸出（`layout.py`、`layout_check.py`、`safe_render.py`）
 
@@ -324,6 +324,7 @@ metadata:
 - **學測照會考的習慣出**：學測社會單題依科成段（會考穿插）、數學與自然是五個選項、多選有部分給分、混合題有非選；先讀 `subject-guides.md` 當科的學測段落。
 - **段考卷型當官方數字**：`school-*` 的時間、題數、配分與易中難比例、`clock` 的作答時間都是本技能的預設或粗估，不是官方規定；照學校考古題就用 `--form bank`。
 - **一次寫完整份卷**：錯誤累積到最後才看得到，對話也會塞爆。用 `expand`、`save-batch` 分批，每存 2～3 批換新對話只讀 `NEXT.md`；狀態檔只讓工具寫，不手改。
+- **學測卷說「已比對歷屆題」，其實沒有指紋**：沒有學測指紋時「學測原題」關卡只有 WARN「沒有學測題庫指紋，無法比對和學測歷屆原題太像（這一關沒有比，不算通過）」，不是通過。回報照實寫沒比到，或先建指紋再比。
 - **詞彙表沒下載就以為檢查過**：沒有詞彙表時只會有「未載入詞彙表」的 WARN。`gates.py vocab fetch moe-en-2000 moe-hanzi-4808 ceec-en-6levels --yes` 一次下載並建表（2026-12-05 找到官方網址並實測：國教院英語文領綱 PDF 附錄五 → 1,991 個單字、教育部筆順學習網常用字 PDF → 4,808 字、大考中心詞彙表 → 6,554 筆）；字表放在本機 `$AGENT_DATA_HOME/exam-data/vocab/`，每台電腦各跑一次。次常用國字表（6,343 字）官方只有掃描圖，沒有文字檔，高中國文卷的次常用字檢查目前做不到。
 - **時事題只放新聞標題**：`current_context` 要寫 `relation` 與 `removal_test`，事件日要在出題日前一年內；數學卷不印網址與「資料來源：」。
 - **用生圖或描別人的圖當答案依據**：數值、長度、角度會跑掉，也可能抄到別人的圖。答案要看圖判斷的，一律寫 `visual` 讓 `figure.py` 從資料畫；只用灰階與網紋，題目不要問顏色。
@@ -333,6 +334,27 @@ metadata:
 - **把官方空白頁放進技能或網站**：`template extract` 與密度參考值只在本機（`$AGENT_DATA_HOME/exam-data/`）；放網站的卷子用 `official` 自己畫的版面。
 - **為了過關改寫題目或湊頁面**：把「300 元」改成「三百元」躲真實數據檢查、放大題距湊頁數，都等於繞過關卡。被誤判就照訊息處理（假設情境寫「某…」或 `data_hypothetical: true`，真實數據附 `data_sources`）；`sanitize_svg` 拒絕的 SVG 改用 `figure.py` 重畫，不改成外部網址。
 - **交付 Markdown 或卷名寫難度**：下游讀不到 Markdown，一律寫 `paper.json`；「（難度高）」「C 到 B」會印在題本上，放 `meta.level`、`meta.target`。
+
+## 從舊版升級
+
+### 0.7.0
+
+0.7.0 改了下面幾種行為，0.7.0 以前出的卷或寫好的指令照舊跑會有不同結果。程式遇到這些情況時，訊息會寫怎麼處理並指回這一段。
+
+| 變更 | 舊版的樣子 | 現在怎麼做 |
+| :-- | :-- | :-- |
+| 不給 `--seed` 時隨機抽籤 | 預設種子是 1，同樣的指令每次排出一樣的藍圖 | `init`、`plan` 會印出這次抽到的種子（也記在藍圖）；要重現同一份藍圖就照抄 `--seed <數字>` |
+| 會考、學測缺 `estimated_p` 判 ERROR | 只有提醒，難度曲線比對會整個略過 | 每題補 `estimated_p`（0～1 的小數），可以先抄藍圖同題位的 `target_pass_rate` 再調；題目本身不用重寫 |
+| 排版檢查或關卡檢查本身出錯算必改 | `layout_check.py`、`gates.py` 找不到或跑到一半出錯，只給 WARN，看起來像通過 | 照訊息修好題目格式或重裝技能後重跑；不能略過，也不要加 `--no-check` 繞過 |
+| `workflow.py advance` 只認綁同一版 `paper.json` 的 `layout-check.json` | 有題本檔就算排好 | 改版前（0.7.0 以前）排好的卷子沒有 `layout-check.json`，或紀錄缺 `schema`、`pdfs` 欄位，`advance` 會說「這是舊版產生的，請重新排版」；`paper.json` 排版後改過也要重排。都用 `python-tools-python scripts/paper.py render <paper.json> --out <資料夾> --pdf` 重排 |
+
+### 0.8.0
+
+0.8.0 新增「學測原題」關卡，舊的學測卷重跑檢查時可能多出下面的訊息：
+
+| 變更 | 舊卷會遇到什麼 | 怎麼做 |
+| :-- | :-- | :-- |
+| 學測原題 | 學測卷多一條 WARN「沒有學測題庫指紋，無法比對和學測歷屆原題太像（這一關沒有比，不算通過）」；有指紋時，和歷屆題太像是 ERROR；指紋檔壞掉、`fingerprint.py` 載入失敗算必改 | 照第 5 步建好學測指紋再比，或回報寫明沒比到 |
 
 ## 隱私與著作權
 
@@ -2986,7 +3008,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/stage-gates.json" <<'AGENT_
     "attribution": {"level": "warn"},
     "form": {"level": "warn", "full_min": null},
     "blind": {"level": "error"},
-    "units": {"level": "warn"}
+    "units": {"level": "warn"},
+    "gsat_fingerprint": {"level": "error"}
   },
   "stages": {
     "國小": {
@@ -3947,6 +3970,8 @@ python3 scripts/gates.py profile --form school-國小          # 看合併後的
 | 出處 | 改寫節錄作品標出處、外來圖片記 credit 與 license | ✓ | ✓ | ✓ | — |
 | 卷型 | 沒有藍圖時，題組數與第一個題組的位置和官方卷型比 | — | — | — | 會考完整卷 |
 | 盲測 | `meta.blind_test.answers` 和答案卷不同、還有未解決問題 | ✓ | ✓ | ✓ | — |
+| 單元涵蓋 | 每題 `unit`、各單元題數在官方範圍 | — | — | — | 會考全六冊數學、國文、英語 |
+| 學測原題 | 學測歷屆題指紋；沒有指紋只提醒、不算通過 | — | — | — | 學測 |
 
 ## 門檻與理由
 
@@ -4193,6 +4218,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/quality-gates.md" <<'AG
 - 題組與非選
 - 全卷
 - 各科額外規則
+- 學測原題指紋
 - 沒有程式檢查、要人審的
 
 ## 單題
@@ -4236,6 +4262,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/quality-gates.md" <<'AG
 | 混合考點 | 兩個不同主題代碼＋`bridge` 的題目建議 ≥ 20%（警告） |
 | 和藍圖比 | 選擇題易中難題數要和藍圖一樣；藍圖排了題組的題位要有題組；`estimated_p` 至少 5 題時平均和藍圖目標差 ≤ 0.08，至少 9 題時前中後三段各差 ≤ 0.10 |
 | 預估通過率必填 | `meta.exam` 是會考或學測時，每題選擇題都要有 `estimated_p`（缺了上一列的平均與三段比較會整個略過，所以直接擋） |
+| 學測原題（`gates.py`） | 學測卷和學測歷屆題指紋比對，超過門檻 ERROR、接近門檻 WARN；沒有指紋一律 WARN，不算通過；見下方〈學測原題指紋〉 |
 | 單元涵蓋（`gates.py`） | 全六冊的會考數學、國文、英語完整卷：每題要有 `unit`，各單元題數在官方 113～115 年的範圍（`forms.json` 的 `unit_ranges`，例如數學「統計」1～2 題、「圓」1～3 題）；限定冊別或範圍、段考與小考不比 |
 
 完整卷才硬性要求的題數下限（小考、縮小版只提醒）：數學評鑑題 ≥ 2、自然評鑑題 ≥ 1、自然科學探究 ≥ 4。
@@ -4246,6 +4273,32 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/quality-gates.md" <<'AG
 - **社會**：單題要標 `strand`；20 題以上時三科各 25%～42%、同科連續 ≤ 7 題、換科 ≥ 10 次；轉譯型題幹（`hidden_concept`）建議約六成；四個選項都是圖的題目建議 ≥ 2。
 - **自然**：每題標 `strand`；生物 20%～32%、理化 46%～60%、地球科學 16%～28%；四個選項都是圖的題目建議 ≥ 3。
 - **英語**：只做閱讀；正解最長與長短差的上限放寬（題組選項天生長短不一）；第 1 題通常看圖作答。
+
+## 學測原題指紋
+
+會考有內附的官方指紋（`assets/official-item-fingerprints.json`）；學測沒有內附，要自己用公開檔建。`gates.py` 的「學測原題」關卡只在學測卷跑，用 `question-bank-builder` 的 `fingerprint.py` 比對（同一套算法：4 字漢字片段、5 字英文片段、30 字選文長片段）。
+
+**指紋從哪裡讀**：環境變數 `GSAT_FINGERPRINTS`（檔案或資料夾，可接好幾個）、學測資料根的 `指紋/*.json`（資料根是 `CEEC_DATA`，沒設就是 `$AGENT_DATA_HOME/exam-data/學測`，和 `ceec_import.py` 相同）、技能內附的 `assets/official-gsat-fingerprints.json`（目前沒有附）。只比同一科：英文＝英語、數學A／B＝數學、國寫算國文。`--bank` 指的學測題庫自己的指紋由 `paper.py check` 比，這一關不重複。
+
+**怎麼建**（在 `question-bank-builder` 資料夾）：
+
+```bash
+python3 scripts/ceec_import.py list --years 111-115 --subjects 國文,英文 --out 清單.json
+python3 scripts/ceec_import.py download --from-list 清單.json --yes   # 要使用者同意才下載
+python3 scripts/ceec_import.py build-all --years 111-115 --banks <題庫根>
+python3 scripts/fingerprint.py build <題庫根>/gsat-國文 --passages
+cp <題庫根>/gsat-國文/指紋/fingerprints.json "$AGENT_DATA_HOME/exam-data/學測/指紋/gsat-國文.json"
+```
+
+**怎麼比**：題組材料每組只比一次（抄到原題只報一條「題組 G1 的材料」），每題再比自己的題幹、選項與小題；`bank:` 原題不比。
+
+**沒有指紋時**：一律出 WARN「沒有學測題庫指紋，無法比對和學測歷屆原題太像（這一關沒有比，不算通過）」，`--json` 的量測值寫 `"status": "no-data"`。批次檢查不重複提醒，全卷檢查一定會出現。回報要照實寫沒比到。
+
+**只有 `--bank` 的學測題庫指紋時**：題庫指紋由 `paper.py check` 比；單獨跑 `gates.py check --bank <學測題庫>` 會出一條 WARN「只有 --bank 題庫（…）的學測指紋：這份指紋由 paper.py check 比對，gates.py 單獨跑時不比…」。
+
+**出錯時**：指紋資料夾裡有不是指紋格式的 JSON、`fingerprint.py` 載入失敗（語法錯誤等）或比對時出錯，這一關算檢查失敗（ERROR，必改），不印 traceback。指紋檔標的考試別不是學測（例如會考指紋）時不拿來比，出 WARN「…標的考試別不是學測，沒有拿來比」。沒裝 `question-bank-builder` 時只出 WARN（沒有比，不算通過）。
+
+指紋只抓字面相同，改寫抓不到，仍要人審（下一節）。
 
 ## 沒有程式檢查、要人審的
 
@@ -4466,7 +4519,7 @@ python3 scripts/workflow.py init <卷資料夾> --form bank --bank <學校題庫
 | 自檢 | lint、`paper.py check`、`gates.py` 都沒有必改 | 跑 `auto-review` | 照必改清單修題，`save-batch --replace` |
 | 審查 | `review-book.json` 每題每項都是 pass 或不適用，而且是目前版本；會考、學測的樣卷都有 `sample_check` | 同步審查手冊 | 逐題審查，填 status 與 notes |
 | 盲測 | `blind/result.json` 存在，不一致或「看不懂」的題目都寫了 `resolution` | — | `blind-packet` → 另一個 Agent 作答 → `--compare` |
-| 排版 | `readiness` 沒有錯誤，而且有這一版 `paper.json` 的排版紀錄 `layout-check.json`（`paper.py render` 寫的，雜湊相同、有跑版面檢查、沒有 ERROR、有 PDF；同一版有好幾份時看最新那份）；只有題本檔、只有 HTML、`--no-check` 或 `--legacy` 排的都不算，`layout_check.py` 找不到也算 ERROR | 跑 `readiness` | 修好後用 `paper.py render` 重排 |
+| 排版 | `readiness` 沒有錯誤，而且有這一版 `paper.json` 的排版紀錄 `layout-check.json`（`paper.py render` 寫的，內容雜湊相同（不看縮排，也不算 `meta.paper_uid`；`meta.paper_uid` 是 0.8.0 開發中的版本曾自動寫入的欄位，不是題目內容，排版雜湊不算它，留著或刪掉都可以）、有跑版面檢查、沒有 ERROR、有 PDF；同一版有好幾份時看最新那份）；只有題本檔、只有 HTML、`--no-check` 或 `--legacy` 排的都不算，`layout_check.py` 找不到也算 ERROR | 跑 `readiness`；沒有可用紀錄時說明是哪一種：0.7.0 以前排的（有題本或 PDF、沒有紀錄）、舊格式紀錄（缺 `schema`、`pdfs` 或 `paper_sha256`）、`paper.json` 排版後改過 | 修好後用 `paper.py render` 重排 |
 | 完成 | 以上全過 | — | 照 SKILL.md 第 8 步交付 |
 
 會考、學測一定要盲測；段考可以 `advance --skip 盲測 --reason <原因>` 略過，原因會記在狀態檔，交付時要說「未經獨立盲測」。其他步驟不能略過。
@@ -7621,6 +7674,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/gates.py" <<'AGENT_LAZYPAC
 paper.py check 已經做的檢查（答案分布、正解最長、洩答、撞題指紋、極端字、真實數據附來源…）這裡不重做；
 這裡補的是依學習階段（國小／國中／高中）與考試（會考／學測／段考）啟用的關卡。關卡清單、門檻理由與
 上游對照表見 references/originality-and-sourcing.md，預設門檻在 assets/stage-gates.json。
+學測原題指紋（question-bank-builder fingerprint.py 格式；沒有資料只提醒、不算通過）也在這裡。
 
 指令：
   check <paper.json> [--form 卷型] [--stage 國小|國中|高中] [--exam 會考|學測|段考] [--bank 題庫]
@@ -7664,10 +7718,11 @@ LABELS = {
     "originality": "原創", "grounding": "素材依據", "vocab": "英文詞彙", "hanzi": "國文用字",
     "curriculum": "課綱範圍", "math": "數學設計", "social": "社會", "science": "自然", "chinese": "國文",
     "english": "英語", "visual": "圖像", "writing": "寫作素材", "attribution": "出處", "form": "卷型",
-    "blind": "盲測", "units": "單元涵蓋",
+    "blind": "盲測", "units": "單元涵蓋", "gsat_fingerprint": "學測原題",
 }
 SUBJECT_ALIAS = {"英文": "英語", "數學A": "數學", "數學B": "數學", "國寫": "寫作", "國綜": "國文",
-                 "國文綜合": "國文", "國語": "國文", "國語文": "國文", "寫作測驗": "寫作"}
+                 "國文綜合": "國文", "國語": "國文", "國語文": "國文", "寫作測驗": "寫作",
+                 "國語文綜合能力測驗": "國文", "國語文寫作能力測驗": "寫作"}
 
 try:  # G 模組的安全輸出工具；平行開發時還沒有就用最小替代
     from safe_render import safe_asset_path  # type: ignore
@@ -9154,6 +9209,195 @@ def gate_blind(c: Ctx) -> None:
     c.measures["blind"] = {"compared": len(answers), "mismatch": len(diff)}
 
 
+# ───────────── 20. 學測原題指紋 ─────────────
+
+SUBJECT_FAMILY = {"寫作": "國文"}
+
+
+def subject_family(s) -> str:
+    s = re.sub(r"^(會考|學測|分科|統測|段考)", "", str(s or ""))
+    s = SUBJECT_ALIAS.get(s, s)
+    return SUBJECT_FAMILY.get(s, s)
+
+
+def gsat_fingerprint_files() -> list[Path]:
+    """學測原題指紋檔：環境變數 GSAT_FINGERPRINTS（檔案或資料夾，可用路徑分隔符號接好幾個）、
+    學測資料根（CEEC_DATA，或 $AGENT_DATA_HOME/exam-data/學測）的 指紋/*.json、技能內附的 assets/official-gsat-fingerprints.json。"""
+    cands: list[Path] = []
+    for part in [x for x in os.environ.get("GSAT_FINGERPRINTS", "").split(os.pathsep) if x.strip()]:
+        p = Path(part).expanduser()
+        cands += sorted(p.glob("*.json")) if p.is_dir() else [p]
+    root = Path(os.environ["CEEC_DATA"]).expanduser() if os.environ.get("CEEC_DATA") else data_root() / "學測"
+    cands += sorted((root / "指紋").glob("*.json"))
+    cands.append(SKILL_DIR / "assets" / "official-gsat-fingerprints.json")
+    out, seen = [], set()
+    for p in cands:
+        if p.is_file() and p.resolve() not in seen:
+            seen.add(p.resolve())
+            out.append(p)
+    return out
+
+
+class FingerprintModuleBroken(RuntimeError):
+    """question-bank-builder 的 fingerprint.py 存在但載入失敗（語法錯誤等）。"""
+
+
+def fingerprint_module():
+    """回傳 fingerprint 模組；沒裝 question-bank-builder 回 None；裝了但載入失敗丟 FingerprintModuleBroken。"""
+    qbb = SKILL_DIR.parent / "question-bank-builder" / "scripts"
+    if not (qbb / "fingerprint.py").exists():
+        return None
+    if str(qbb) not in sys.path:
+        sys.path.append(str(qbb))
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("qbb_fingerprint", qbb / "fingerprint.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    except Exception as e:  # noqa: BLE001
+        raise FingerprintModuleBroken(f"{qbb / 'fingerprint.py'} 載入失敗（{type(e).__name__}: {e}）") from None
+    if not (hasattr(mod, "load_index") and hasattr(mod, "match_text")):
+        raise FingerprintModuleBroken(f"{qbb / 'fingerprint.py'} 沒有 load_index／match_text，版本不對")
+    return mod
+
+
+def fingerprint_exam(fp: dict) -> str:
+    """指紋檔標的考試別：檔頭 exam，或官方會考指紋的 items[].subject 前綴（會考國文…）。"""
+    if fp.get("exam"):
+        return str(fp["exam"])
+    subs = {str(it.get("subject") or "") for it in fp.get("items") or [] if isinstance(it, dict)}
+    for kind in ("會考", "學測", "分科", "統測"):
+        if subs and all(s.startswith(kind) for s in subs):
+            return kind
+    return ""
+
+
+def gsat_index(mod, files: list[Path], subject: str) -> tuple[dict, list[str], list[str]]:
+    """只留同一科（英文＝英語、數學A／B＝數學、國寫算國文）的學測指紋，合併成 fingerprint.match_text 用的索引。
+    回傳 (索引, 不是指紋檔的檔名, 考試別不是學測而略過的檔名)。"""
+    want = subject_family(subject)
+    merged = {"han": collections.defaultdict(set), "word": collections.defaultdict(set), "passages": {},
+              "min_hits": None, "min_phrases": None, "files": []}
+    bad, other_exam = [], []
+    for p in files:
+        try:
+            fp = load_json(p)
+        except (OSError, ValueError):
+            bad.append(p.name)
+            continue
+        if not isinstance(fp, dict) or not isinstance(fp.get("items"), list) or \
+                not all(isinstance(it, dict) for it in fp["items"]):
+            bad.append(p.name)
+            continue
+        ex = fingerprint_exam(fp)
+        if ex and "學測" not in ex:
+            other_exam.append(f"{p.name}（{ex}）")
+            continue
+        names = {str(fp.get("subject") or "")} | {str(it.get("subject") or "") for it in fp["items"]}
+        hits = sorted(n for n in names if n and subject_family(n) == want)
+        try:
+            loads = [mod.load_index([p], n) for n in hits] or ([mod.load_index([p], None)] if names <= {""} else [])
+        except Exception:  # noqa: BLE001 - 欄位型別不對的檔案
+            bad.append(p.name)
+            continue
+        for idx in loads:
+            for k in ("han", "word"):
+                for h, labels in idx[k].items():
+                    merged[k][h] |= labels
+            merged["passages"].update(idx["passages"])
+            for k in ("min_hits", "min_phrases"):
+                if idx.get(k):
+                    merged[k] = max(merged[k] or 0, idx[k])
+        if loads:
+            merged["files"].append(str(p))
+    return merged, bad, other_exam
+
+
+def gsat_units(c: Ctx, mod) -> list[tuple[str, str]]:
+    """要比的文字：題組材料每組一次，每題只比自己的題幹、選項與小題；bank: 原題不比（已聲明是原題）。"""
+    units, done = [], set()
+    for _, q in c.items:
+        if str(q.get("source") or "").startswith("bank:"):
+            continue
+        gid = q.get("group")
+        if gid and gid not in done:
+            done.add(gid)
+            stim = c.stim(q)
+            if stim.strip():
+                units.append((f"題組 {gid} 的材料", stim))
+        own = mod.item_text(q) if hasattr(mod, "item_text") else c.printed(q, with_stim=False)
+        units.append((c.where(q), own))
+    return units
+
+
+def gate_gsat_fingerprint(c: Ctx) -> None:
+    """學測卷和學測歷屆原題比指紋（question-bank-builder fingerprint.py 的格式）。沒有資料時一定提醒，不當作通過。"""
+    if c.exam != "學測":
+        c.measures["skipped"]["gsat_fingerprint"] = "只有學測卷比學測原題指紋"
+        return
+    try:
+        _gsat_fingerprint(c)
+    except Exception as e:  # noqa: BLE001 - 檢查程式出錯算必改，不印 traceback
+        c.hard("gsat_fingerprint", f"學測原題比對失敗（{type(e).__name__}: {e}）；這一關沒有比完，檢查程式出錯算必改")
+        c.measures["gsat_fingerprint"] = {"status": "failed"}
+
+
+def _gsat_fingerprint(c: Ctx) -> None:
+    files = gsat_fingerprint_files()
+    bank_fp = c.bank / "指紋" / "fingerprints.json" if c.bank else None
+    bank_has = False
+    if bank_fp and bank_fp.exists():
+        try:
+            bank_json = load_json(bank_fp)
+            bank_has = isinstance(bank_json, dict) and "學測" in fingerprint_exam(bank_json)
+        except (OSError, ValueError):
+            bank_has = False
+    how = ("用 question-bank-builder：ceec_import.py build 建 gsat-<科目> 題庫 → fingerprint.py build <題庫> --passages → "
+           "把 <題庫>/指紋/fingerprints.json 複製到 <學測資料根>/指紋/gsat-<科目>.json（學測資料根預設 "
+           "$AGENT_DATA_HOME/exam-data/學測），或設環境變數 GSAT_FINGERPRINTS 指向指紋檔")
+    try:
+        mod = fingerprint_module()
+    except FingerprintModuleBroken as e:
+        c.hard("gsat_fingerprint", f"{e}；學測原題沒有比，檢查程式出錯算必改（重裝 question-bank-builder）")
+        c.measures["gsat_fingerprint"] = {"status": "failed"}
+        return
+    if mod is None:
+        if not c.partial:
+            c.at("warn", "gsat_fingerprint", "找不到 question-bank-builder 的 fingerprint.py，沒有和學測原題比對"
+                                             "（這一關沒有比，不算通過）；先安裝 question-bank-builder")
+        c.measures["gsat_fingerprint"] = {"status": "no-module"}
+        return
+    idx, bad, other_exam = gsat_index(mod, files, c.subject) if files else (None, [], [])
+    if bad:
+        c.hard("gsat_fingerprint", f"指紋資料夾裡的 {'、'.join(bad)} 不是指紋檔（不是 fingerprint.py build 產生的格式）："
+                                   "這一關檢查失敗，移走或換成正確的指紋檔再跑")
+    if other_exam:
+        c.soft("gsat_fingerprint", f"{'、'.join(other_exam)} 標的考試別不是學測，沒有拿來比；學測原題要用學測題庫建的指紋")
+    has_idx = bool(idx and (idx["han"] or idx["word"] or idx["passages"]))
+    if not has_idx:
+        c.measures["gsat_fingerprint"] = {"status": "bank-only" if bank_has else "no-data", "files": []}
+        if c.partial:
+            return
+        if bank_has:
+            c.at("warn", "gsat_fingerprint", f"只有 --bank 題庫（{c.bank.name}）的學測指紋：這份指紋由 paper.py check 比對，"
+                                             "gates.py 單獨跑時不比；要完整比對請跑 paper.py check 或 workflow.py auto-review")
+        else:
+            c.at("warn", "gsat_fingerprint", f"沒有學測題庫指紋，無法比對和學測歷屆原題太像（這一關沒有比，不算通過）。{how}")
+        return
+    over_n = near_n = 0
+    for where, text in gsat_units(c, mod):
+        over, near = mod.match_text(text, idx)
+        for r in over[:1]:
+            over_n += 1
+            c.hard("gsat_fingerprint", f"{where}：和學測原題 {r['id']} 有 {r['hits']} 個{r['kind']}相同（指紋比對）；換新材料、情境與寫法")
+        if not over:
+            for r in near[:1]:
+                near_n += 1
+                c.soft("gsat_fingerprint", f"{where}：和學測原題 {r['id']} 有 {r['hits']} 個{r['kind']}相同，接近門檻；請人看是不是太像")
+    c.measures["gsat_fingerprint"] = {"status": "compared", "files": [Path(f).name for f in idx["files"]],
+                                      "over": over_n, "near": near_n, "bank_compared_by_paper_py": bank_has}
+
+
 GATES = [
     ("answer_key", gate_answer_key, True), ("difficulty", gate_difficulty, False), ("reading", gate_reading, False),
     ("context", gate_context, False), ("originality", gate_originality, False), ("grounding", gate_grounding, False),
@@ -9162,6 +9406,7 @@ GATES = [
     ("chinese", gate_chinese, False), ("english", gate_english, True), ("visual", gate_visual, False),
     ("writing", gate_writing, False), ("attribution", gate_attribution, False), ("form", gate_form, True),
     ("units", gate_units, False), ("blind", gate_blind, False),
+    ("gsat_fingerprint", gate_gsat_fingerprint, False),
 ]
 
 
@@ -12895,6 +13140,9 @@ def density(pdf: Path, reference: dict, *, ctx: dict | None = None, tolerance: f
 # ---------- provenance ----------
 
 def paper_sha256(paper: dict) -> str:
+    """出處標記綁的 paper.json 雜湊；排除 meta.paper_uid（不是題目內容），多了這個欄位不算改過。"""
+    if isinstance(paper, dict) and "paper_uid" in (paper.get("meta") or {}):
+        paper = {**paper, "meta": {k: v for k, v in paper["meta"].items() if k != "paper_uid"}}
     raw = json.dumps(paper, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
@@ -13280,6 +13528,7 @@ DIFFICULTY = ("易", "中", "難")
 LEVELS = ("C", "B", "B+", "B++", "A", "A+", "A++")
 SCRIPTS_DIR = Path(__file__).resolve().parent
 QBB_SCRIPTS = SKILL_DIR.parent / "question-bank-builder" / "scripts"
+UPGRADE_NOTE = "見 SKILL.md〈從舊版升級〉"  # 0.7.0 起的行為變更，錯誤訊息指向同一段說明
 KIND_LABEL = {"choice": "選擇", "multi": "多選", "fill": "填充", "truefalse": "是非", "match": "配合",
               "mixed": "混合", "essay": "非選", "writing": "寫作"}
 
@@ -14345,7 +14594,9 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
         miss = [q.get("num") for q in choice if not isinstance(q.get("estimated_p"), (int, float))]
         if miss:
             rep.err(f"選擇第 {miss[:10]}{'…' if len(miss) > 10 else ''} 題沒有 estimated_p（預估通過率）："
-                    "會考、學測要逐題估，難度曲線才比得出來")
+                    "會考、學測要逐題估，難度曲線才比得出來。處理：每題補 estimated_p（0～1 的小數，例如 0.62），"
+                    "可以先抄藍圖同題位的 target_pass_rate 再依題目調整；0.7.0 以前出的卷沒有這個欄位，"
+                    f"補上就好，不用重寫題目（{UPGRADE_NOTE}）")
     # 難度：和藍圖比
     if blueprint:
         want = collections.Counter(s.get("difficulty") for s in blueprint["slots"] if s["type"] == "choice")
@@ -14573,7 +14824,8 @@ def run_layout_checks(paper: dict, res: dict, *, measure: bool, stamp: bool) -> 
     rep = Report()
     lc = optional_module("layout_check")
     if lc is None:
-        rep.err("找不到 scripts/layout_check.py（或匯入失敗），排版後沒有做版面檢查；重裝技能或修好它再重排")
+        rep.err("找不到 scripts/layout_check.py（或匯入失敗），排版後沒有做版面檢查；0.7.0 起這算必改，"
+                f"重裝技能或修好它再重排（{UPGRADE_NOTE}）")
         return rep
     manifests = res.get("manifests") or {}
     for role, files in (res.get("files") or {}).items():
@@ -14601,6 +14853,75 @@ def run_layout_checks(paper: dict, res: dict, *, measure: bool, stamp: bool) -> 
 
 
 LAYOUT_RECORD = "layout-check.json"
+LAYOUT_SCHEMA = "mock-exam-builder/layout-check/1"
+
+
+PAPER_HASH = "content-no-uid/1"
+
+
+def strip_uid(paper: dict) -> dict:
+    """拿掉 meta.paper_uid 的淺拷貝。這個欄位不是題目內容（0.8.0 開發中的版本曾自動寫入），不算進內容雜湊。"""
+    if not isinstance(paper, dict) or "paper_uid" not in (paper.get("meta") or {}):
+        return paper
+    return {**paper, "meta": {k: v for k, v in paper["meta"].items() if k != "paper_uid"}}
+
+
+def paper_content_sha(src) -> str:
+    """paper.json 的內容雜湊（判斷「排版後有沒有改過」用）：排除 meta.paper_uid，key 排序、不看縮排。
+    src 可以是路徑或已讀進來的 dict。"""
+    import hashlib
+    data = load_json(Path(src)) if not isinstance(src, dict) else src
+    raw = json.dumps(strip_uid(data), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def legacy_paper_shas(src: Path) -> set[str]:
+    """舊算法（檔案位元組）可能的雜湊：目前檔案本身，以及拿掉 paper_uid 後照工具寫法（indent=1）重寫的位元組。"""
+    import hashlib
+    src = Path(src)
+    if not src.exists():
+        return set()
+    raw = src.read_bytes()
+    out = {hashlib.sha256(raw).hexdigest()}
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except ValueError:
+        return out
+    if isinstance(data, dict) and "paper_uid" in (data.get("meta") or {}):
+        text = json.dumps(strip_uid(data), indent=1, ensure_ascii=False) + "\n"  # workflow.write_json 的寫法
+        out.add(hashlib.sha256(text.encode("utf-8")).hexdigest())
+    return out
+
+
+def paper_sha_variants(src: Path) -> set[str]:
+    """這一版 paper.json 認得的所有雜湊（新的內容雜湊＋舊的位元組雜湊），給「是不是目前版本」的判斷用。"""
+    src = Path(src)
+    if not src.exists():
+        return set()
+    out = legacy_paper_shas(src)
+    try:
+        out.add(paper_content_sha(src))
+    except ValueError:
+        pass
+    return out
+
+
+def layout_record_matches(rec: dict, src: Path) -> bool:
+    """排版紀錄是不是綁這一版 paper.json。新紀錄比內容雜湊（不含 paper_uid）；0.8.0 早期的紀錄是檔案位元組的雜湊，
+    也接受「拿掉 paper_uid 後照工具的寫法重新寫出來」的位元組，所以 paper.json 裡多了 paper_uid 不會被當成內容改過。"""
+    want = rec.get("paper_sha256")
+    src = Path(src)
+    if not want or not src.exists():
+        return False
+    if rec.get("paper_hash") == PAPER_HASH:
+        return want == paper_content_sha(src)
+    return want in legacy_paper_shas(src)
+
+
+def seed_note(seed: int) -> str:
+    """0.7.0 起沒給 --seed 就隨機抽籤：告訴使用者這次的種子，要重現就照抄。"""
+    return (f"NOTE 沒給 --seed，這次隨機抽到種子 {seed}（記在藍圖裡）；要重現同一份藍圖就加 --seed {seed}"
+            f"（0.7.0 以前預設是 1，舊指令沒寫 --seed 的結果會不同，{UPGRADE_NOTE}）")
 
 
 def write_layout_record(src: Path, outdir: Path, rep: Report, *, checked: bool, how: str,
@@ -14609,8 +14930,8 @@ def write_layout_record(src: Path, outdir: Path, rep: Report, *, checked: bool, 
     import datetime
     import hashlib
     outdir.mkdir(parents=True, exist_ok=True)
-    rec = {"schema": "mock-exam-builder/layout-check/1", "paper": src.name,
-           "paper_sha256": hashlib.sha256(src.read_bytes()).hexdigest(), "how": how, "checked": checked,
+    rec = {"schema": LAYOUT_SCHEMA, "paper": src.name,
+           "paper_sha256": paper_content_sha(src), "paper_hash": PAPER_HASH, "how": how, "checked": checked,
            "pdfs": sorted(Path(x).name for x in pdfs or []),
            "error_count": len(rep.errors), "warning_count": len(rep.warnings), "errors": rep.errors[:30],
            "at": datetime.datetime.now().isoformat(timespec="seconds")}
@@ -14753,6 +15074,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if hasattr(a, "seed") and a.seed is None:
         a.seed = random.SystemRandom().randint(1, 999_999)  # 每份卷不同的抽籤，避免連出幾份都是同樣的代碼與單元
+        print(seed_note(a.seed))
     return a.func(a)
 
 
@@ -15762,8 +16084,14 @@ def digest(obj) -> str:
 
 
 def paper_sha(d: Path) -> str | None:
+    """paper.json 的內容雜湊（不含 meta.paper_uid、不看縮排），判斷題目內容有沒有改過用。"""
     p = Path(d) / PAPER
-    return hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else None
+    if not p.exists():
+        return None
+    try:
+        return paper.paper_content_sha(p)
+    except ValueError:
+        return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
 def load_state(d: Path) -> dict:
@@ -17387,7 +17715,7 @@ def auto_review(d: Path, *, gates_module="auto") -> dict:
         paper.check_paper(pp, rep, bank, bp, 20, False)
     except Exception as e:  # noqa: BLE001 - 其他審查照跑，但沒跑完的檢查不能當作通過
         add("paper.py", "必改", f"paper.py check 執行失敗（{type(e).__name__}: {e}）：全卷檢查沒有跑完，"
-                               "修好題目格式或回報程式問題後重跑；不能略過")
+                               f"修好題目格式或回報程式問題後重跑；不能略過（0.7.0 起算必改，{paper.UPGRADE_NOTE}）")
     for m in rep.errors:
         add("paper.py", "必改", m)
     for m in rep.warnings:
@@ -17395,7 +17723,8 @@ def auto_review(d: Path, *, gates_module="auto") -> dict:
     g = load_gates() if gates_module == "auto" else gates_module
     gates_ran = False
     if g is None:
-        add("gates", "必改", "scripts/gates.py 找不到或匯入失敗：分學習階段關卡沒有跑，不能當作通過（重裝技能或修好 gates.py 再跑）")
+        add("gates", "必改", "scripts/gates.py 找不到或匯入失敗：分學習階段關卡沒有跑，不能當作通過（重裝技能或修好 gates.py 再跑；"
+                            f"0.7.0 起檢查程式出錯算必改，{paper.UPGRADE_NOTE}）")
     else:
         try:
             # 只給卷型、學習階段、科目：gates.py 會自己合併 stage-gates.json 與卷型的 gates（考試別讀 paper.meta.exam）
@@ -17411,7 +17740,8 @@ def auto_review(d: Path, *, gates_module="auto") -> dict:
             for m in out.get("warnings") or []:
                 add("gates", "建議改", m)
         except Exception as e:  # noqa: BLE001
-            add("gates", "必改", f"gates.run_gates 執行失敗（{type(e).__name__}: {e}）：分學習階段關卡沒有跑完，不能略過")
+            add("gates", "必改", f"gates.run_gates 執行失敗（{type(e).__name__}: {e}）：分學習階段關卡沒有跑完，不能略過；"
+                                 f"照錯誤修好題目格式後重跑 auto-review，像程式問題就回報（0.7.0 起算必改，{paper.UPGRADE_NOTE}）")
     items = []
     for s in st["slots"]:
         if s["id"] not in idx:
@@ -17835,12 +18165,43 @@ def layout_output(d: Path) -> tuple[Path | None, dict | None]:
         if BLIND in f.relative_to(d).parts:
             continue
         rec = read_json(f) or {}
-        if rec.get("paper_sha256") == cur:
+        if paper.layout_record_matches(rec, d / PAPER):
             found.append((str(rec.get("at") or ""), f.stat().st_mtime, f, rec))
     if not found:
         return None, None
     _, _, f, rec = max(found, key=lambda x: (x[0], x[1]))
     return f, rec
+
+
+def old_layout_record(rec: dict) -> bool:
+    """0.7.0 以前沒有排版紀錄；0.7.0 早期的紀錄沒有 schema 或 pdfs 欄位。這兩種現在都不認。"""
+    return rec.get("schema") != paper.LAYOUT_SCHEMA or "pdfs" not in rec or "paper_sha256" not in rec
+
+
+def layout_missing_hint(d: Path) -> str:
+    """找不到這一版 paper.json 的排版紀錄時，說清楚是哪一種情況、怎麼處理。"""
+    old, stale, legacy = [], [], []
+    for f in d.glob("**/" + paper.LAYOUT_RECORD):
+        if BLIND in f.relative_to(d).parts:
+            continue
+        rec = read_json(f) or {}
+        (old if old_layout_record(rec) else stale if not paper.layout_record_matches(rec, d / PAPER) else []).append(f.parent.name)
+    have_record = {f.parent.resolve() for f in d.glob("**/" + paper.LAYOUT_RECORD)}
+    for f in list(d.glob("**/layout-manifest.json")) + list(d.glob("**/*.pdf")):
+        rel = f.relative_to(d).parts
+        if BLIND in rel or f.parent.resolve() in have_record:
+            continue
+        legacy.append(f.parent.name if f.parent != d else ".")
+    if old:
+        return (f"{'、'.join(sorted(set(old)))}/layout-check.json 是舊版產生的格式（沒有 schema、pdfs 或 paper_sha256），"
+                f"現在不認：這是舊版產生的，請重新排版（paper.py render --pdf；{paper.UPGRADE_NOTE}）")
+    if stale:
+        return (f"paper.json 在排版之後改過（{'、'.join(sorted(set(stale)))}/layout-check.json 綁的是改之前的版本）："
+                "請重新排版，advance 只認綁同一版 paper.json 的紀錄")
+    if legacy:
+        return (f"{'、'.join(sorted(set(legacy)))}/ 有排好的題本或 PDF，但沒有 layout-check.json：這是 0.7.0 以前的版本排的，"
+                f"advance 只認 render 寫的排版紀錄，請重新排版（{paper.UPGRADE_NOTE}）")
+    return "就緒檢查通過：輸出題本與答案卷（paper.py render 會寫 layout-check.json；paper.json 改過要重排）"
 
 
 def evaluate(d: Path, st: dict, skips: dict) -> tuple[str, str, str | None, list[str]]:
@@ -17911,8 +18272,10 @@ def evaluate(d: Path, st: dict, skips: dict) -> tuple[str, str, str | None, list
     out, rec = layout_output(d)
     render_cmd = f'python-tools-python scripts/paper.py render "{d / PAPER}" --out "{d / "out"}" --pdf'
     if not out:
-        return stop("排版", "就緒檢查通過：輸出題本與答案卷（paper.py render 會寫 layout-check.json；paper.json 改過要重排）",
-                    render_cmd)
+        return stop("排版", layout_missing_hint(d), render_cmd)
+    if old_layout_record(rec):
+        return stop("排版", f"{out.parent.name}/layout-check.json 是舊版產生的格式（沒有 schema 或 pdfs），"
+                    f"這是舊版產生的，請重新排版（{paper.UPGRADE_NOTE}）", render_cmd)
     if not rec.get("checked"):
         return stop("排版", f"{out.parent.name}/ 的題本沒有跑版面檢查（render 加了 --no-check 或用 --legacy）；不加這兩個旗標重排",
                     render_cmd)
@@ -17974,9 +18337,9 @@ def cmd_evidence(a) -> int:
         print("OK 已記錄")
         return 0
     rows = st.get("evidence") or []
-    cur = paper_sha(d)
+    cur = paper.paper_sha_variants(d / PAPER)  # 新的內容雜湊與舊的位元組雜湊都認得
     for e in rows[-a.last:]:
-        fresh = "目前版本" if e.get("paper_sha256") == cur and cur else "舊版本"
+        fresh = "目前版本" if e.get("paper_sha256") in cur else "舊版本"
         print(f"{e['at']}｜{e['command']}｜{e['result']}｜{fresh}｜{e['summary']}")
     write_next(d, st)
     return 0
@@ -18060,6 +18423,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if hasattr(a, "seed") and a.seed is None:
         a.seed = random.SystemRandom().randint(1, 999_999)  # 每份卷不同的抽籤，避免連出幾份都是同樣的代碼與單元
+        print(paper.seed_note(a.seed))
     try:
         return a.func(a)
     except WorkflowError as e:
@@ -19184,6 +19548,363 @@ class OfficialWordlistExtractTest(unittest.TestCase):
             self.assertEqual(text.strip(), "江汨池")              # 說明文字不算；碼欄印錯時以印出的字為準
             self.assertEqual(set(gates.parse_wordlist(text, "hanzi")), {"江", "汨", "池"})
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_GATES_PY_5FAA4AEE94
+
+# mock-exam-builder/scripts/tests/test_gsat_upgrade.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_gsat_upgrade.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_gsat_upgrade.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_GSAT_UPGRADE_PY_D7F479D3C3'
+"""gates.py 的「學測原題」關卡、0.8.0 的升級提示（從舊版升級）、paper_uid 不算進排版雜湊、真的 gates＋workflow 整合。
+
+執行：在技能資料夾 python-tools-python -m unittest discover -s scripts/tests -p 'test_gsat_upgrade*.py'
+不連網；學測指紋用自己編的小題庫現做。
+"""
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS))
+import gates  # noqa: E402
+import paper  # noqa: E402
+import workflow  # noqa: E402
+
+PASSAGE = ("清晨的漁港總是最熱鬧，阿嬤推著小車沿著碼頭叫賣剛蒸好的饅頭，漁船一艘艘靠岸，"
+           "船員把漁獲搬上岸邊的磅秤，討價還價的聲音和海鷗的叫聲混在一起，直到太陽升高才慢慢散去。")
+OTHER = ("山上的茶園在雨後顯得格外翠綠，採茶的婦人戴著斗笠在茶樹間穿梭，指尖輕輕摘下一心二葉，"
+         "竹簍漸漸裝滿，遠處的雲霧緩緩飄過山頭，空氣裡都是新茶的香氣，讓人忘了時間。")
+CHART = {"type": "chart", "kind": "bar", "data": {"labels": ["甲", "乙", "丙"], "values": [12, 30, 18]}, "caption": "圖一"}
+ENGLISH = ("Every spring the small fishing village hosts a lantern festival where children carry paper boats "
+           "along the river bank and families share stories about the sea while old sailors teach young visitors "
+           "how to tie knots that have been passed down for many generations in the harbor community.")
+
+
+def mk_paper(title, groups=(), questions=(), **meta):
+    m = {"title": title, "subject": "國文", "exam": "段考", "form": "school-國中", "stage": "國中"}
+    m.update(meta)
+    qs = list(questions) or [{"num": 1, "stem": "依題意作答。", "options": ["甲", "乙", "丙", "丁"], "answer": "A"}]
+    return {"meta": m, "groups": list(groups), "sections": [{"type": "choice", "title": "選擇題", "questions": qs}]}
+
+
+def write(d: Path, pp: dict) -> Path:
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "paper.json").write_text(json.dumps(pp, ensure_ascii=False), "utf-8")
+    return d / "paper.json"
+
+
+class Base(unittest.TestCase):
+    ENV = ("AGENT_DATA_HOME", "GSAT_FINGERPRINTS", "CEEC_DATA")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "出卷"
+        self.root.mkdir()
+        self.saved = {k: os.environ.get(k) for k in self.ENV}
+        for k in self.ENV:
+            os.environ.pop(k, None)
+        os.environ["AGENT_DATA_HOME"] = str(Path(self.tmp.name) / "agent-data")
+
+    def tearDown(self):
+        for k, v in self.saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        self.tmp.cleanup()
+
+
+class RealGatesWorkflowTest(Base):
+    def test_real_gates_and_workflow(self):
+        """真的 gates.py＋workflow.py：一份段考卷存得進去、auto-review 跑得完；新卷不再自動寫 paper_uid。"""
+        from test_workflow import fill_batch, run
+        self.assertIs(workflow.load_gates(), gates)
+        d = self.root / "卷A"
+        code, out = run("init", d, "--form", "school-國中", "--subject", "數學", "--blocks", "閱讀:2x5", "--seed", 7)
+        self.assertEqual(code, 0, out)
+        run("expand", d, "--count", 2)
+        bf = d / "batches" / "batch-01.json"
+        fill_batch(bf, 1)
+        b = json.loads(bf.read_text("utf-8"))
+        for g in b["groups"]:
+            g["stimulus_text"] = PASSAGE
+        b["questions"][0]["stem"] = "根據上文，碼頭上最早出現的聲音是哪一種？"
+        b["questions"][1]["stem"] = "依上文，阿嬤在碼頭賣的是什麼食物？"
+        bf.write_text(json.dumps(b, ensure_ascii=False), "utf-8")
+        code, out = run("save-batch", d, bf)
+        self.assertEqual(code, 0, out)
+        pp = json.loads((d / "paper.json").read_text("utf-8"))
+        self.assertNotIn("paper_uid", pp["meta"])
+        self.assertFalse(list(self.root.glob("*ledger*")))
+        r = workflow.auto_review(d)
+        self.assertEqual(r["gates"], "ran")
+
+    def test_evidence_current_version_knows_both_hashes(self):
+        import hashlib
+        d = self.root / "卷"
+        write(d, mk_paper("卷"))
+        raw = hashlib.sha256((d / "paper.json").read_bytes()).hexdigest()
+        self.assertIn(raw, paper.paper_sha_variants(d / "paper.json"))
+        self.assertIn(paper.paper_content_sha(d / "paper.json"), paper.paper_sha_variants(d / "paper.json"))
+
+
+class GsatFingerprintTest(Base):
+    def gsat_paper(self, stem):
+        return mk_paper("學測英文模擬", subject="英語", exam="學測模擬", form="gsat-英文", stage="高中",
+                        questions=[{"num": 1, "stem": stem, "options": ["a", "b", "c", "d"], "answer": "A"}])
+
+    def build_fp(self, subject="英文"):
+        fpmod = gates.fingerprint_module()
+        self.assertIsNotNone(fpmod, "要有 question-bank-builder 的 fingerprint.py")
+        bank = Path(self.tmp.name) / f"gsat-{subject}"
+        (bank / "data").mkdir(parents=True)
+        (bank / "BANK.json").write_text(json.dumps({"subject": subject, "exam": "學測", "stage": "高中"}, ensure_ascii=False), "utf-8")
+        rows = [{"id": "115-01", "num": 1, "year": 115, "text": ENGLISH},
+                {"id": "115-02", "num": 2, "year": 115, "text": "Scientists measured how quickly ice melts on dark rooftops in a warm city during summer."}]
+        (bank / "data" / "questions_115.json").write_text(json.dumps(rows, ensure_ascii=False), "utf-8")
+        data, _ = fpmod.build(bank, passages=True)
+        dest = Path(self.tmp.name) / "fp" / f"gsat-{subject}.json"
+        fpmod.save_compact(dest, data)
+        return dest
+
+    def test_no_data_warns_and_is_not_a_pass(self):
+        res = gates.run_gates(self.gsat_paper("A short original stem about recycling bottles at school."), {}, base=self.root)
+        warn = [m for m in res["warnings"] if m.startswith("【學測原題】")]
+        self.assertEqual(len(warn), 1, res["warnings"])
+        self.assertIn("沒有學測題庫指紋，無法比對", warn[0])
+        self.assertEqual(res["measures"]["gsat_fingerprint"]["status"], "no-data")
+        # 批次檢查不重複提醒；會考卷不跑這關
+        res = gates.run_gates(self.gsat_paper("x y z"), {}, base=self.root, partial=True)
+        self.assertFalse([m for m in res["warnings"] if m.startswith("【學測原題】")])
+        res = gates.run_gates(mk_paper("會考", exam="會考模擬", form="cap-國文"), {}, base=self.root)
+        self.assertIn("gsat_fingerprint", res["measures"]["skipped"])
+
+    def test_copy_of_gsat_item_is_blocked(self):
+        os.environ["GSAT_FINGERPRINTS"] = str(self.build_fp().parent)
+        res = gates.run_gates(self.gsat_paper(ENGLISH), {}, base=self.root)
+        hits = [m for m in res["errors"] if m.startswith("【學測原題】")]
+        self.assertEqual(len(hits), 1, res)
+        self.assertIn("115-01", hits[0])
+        self.assertEqual(res["measures"]["gsat_fingerprint"]["status"], "compared")
+        res = gates.run_gates(self.gsat_paper("Students designed a new bus route map for their town and voted on it."), {}, base=self.root)
+        self.assertFalse([m for m in res["errors"] + res["warnings"] if m.startswith("【學測原題】")])
+
+    def test_data_root_and_subject_filter(self):
+        src = self.build_fp("數學A")  # 別科的指紋不拿來比英文卷
+        root = Path(self.tmp.name) / "ceec"
+        (root / "指紋").mkdir(parents=True)
+        (root / "指紋" / src.name).write_bytes(src.read_bytes())
+        os.environ["CEEC_DATA"] = str(root)
+        res = gates.run_gates(self.gsat_paper(ENGLISH), {}, base=self.root)
+        self.assertTrue(any("沒有學測題庫指紋" in m for m in res["warnings"]))
+        self.assertEqual(gates.subject_family("英文"), gates.subject_family("英語"))
+        self.assertEqual(gates.subject_family("學測國寫"), "國文")
+
+
+    def test_group_passage_reported_once_and_bad_inputs(self):
+        fpdir = self.build_fp().parent
+        os.environ["GSAT_FINGERPRINTS"] = str(fpdir)
+        pp = mk_paper("學測英文模擬", subject="英語", exam="學測模擬", form="gsat-英文", stage="高中",
+                      groups=[{"id": "G1", "stimulus_text": ENGLISH}],
+                      questions=[{"num": n, "stem": f"Question {n} about the text.", "group": "G1",
+                                  "options": ["a", "b", "c", "d"], "answer": "A"} for n in (1, 2, 3)])
+        res = gates.run_gates(pp, {}, base=self.root)
+        hits = [m for m in res["errors"] if m.startswith("【學測原題】")]
+        self.assertEqual(len(hits), 1, hits)
+        self.assertIn("題組 G1", hits[0])
+        # 不是指紋檔的 JSON：這一關檢查失敗（必改），不丟例外
+        junk = fpdir / "notes.json"
+        junk.write_text("[1, 2, 3]", "utf-8")
+        res = gates.run_gates(self.gsat_paper("Students designed a bus map."), {}, base=self.root)
+        self.assertTrue([m for m in res["errors"] if "notes.json 不是指紋檔" in m])
+        junk.unlink()
+
+    def test_cap_fingerprint_is_not_used_for_gsat(self):
+        fp = self.build_fp()
+        data = json.loads(fp.read_text("utf-8"))
+        data["exam"] = "會考"
+        fp.write_text(json.dumps(data, ensure_ascii=False), "utf-8")
+        os.environ["GSAT_FINGERPRINTS"] = str(fp)
+        res = gates.run_gates(self.gsat_paper(ENGLISH), {}, base=self.root)
+        self.assertFalse([m for m in res["errors"] if m.startswith("【學測原題】")])
+        self.assertTrue([m for m in res["warnings"] if "考試別不是學測" in m])
+
+    def test_broken_fingerprint_module_is_must_fix(self):
+        fake = Path(self.tmp.name) / "壞" / "mock-exam-builder"
+        qbb = fake.parent / "question-bank-builder" / "scripts"
+        qbb.mkdir(parents=True)
+        (qbb / "fingerprint.py").write_text("def load_index(:\n", "utf-8")
+        old = gates.SKILL_DIR
+        gates.SKILL_DIR = fake
+        try:
+            res = gates.run_gates(self.gsat_paper("hello"), {}, base=self.root)
+        finally:
+            gates.SKILL_DIR = old
+        self.assertTrue([m for m in res["errors"] if m.startswith("【學測原題】") and "SyntaxError" in m])
+        self.assertEqual(res["measures"]["gsat_fingerprint"]["status"], "failed")
+
+    def test_standalone_gates_with_gsat_bank_explains(self):
+        fp = self.build_fp()
+        bank = Path(self.tmp.name) / "gsat-英文"
+        (bank / "指紋").mkdir(exist_ok=True)
+        (bank / "指紋" / "fingerprints.json").write_bytes(fp.read_bytes())
+        res = gates.run_gates(self.gsat_paper(ENGLISH), {}, base=self.root, bank=bank)
+        warn = [m for m in res["warnings"] if m.startswith("【學測原題】")]
+        self.assertEqual(len(warn), 1)
+        self.assertIn("由 paper.py check 比對", warn[0])
+
+
+class UpgradeHintTest(Base):
+    def test_estimated_p_error_tells_how_to_fix(self):
+        rep = paper.Report()
+        pp = mk_paper("會考模擬", subject="數學", exam="會考模擬", form="cap-數學",
+                      questions=[{"num": 1, "stem": "計算 3+4。", "options": ["5", "6", "7", "8"], "answer": "C",
+                                  "codes": ["N-7-3"], "difficulty": "易", "context": "學科知識", "source": "self",
+                                  "solution": "3+4=7"}])
+        paper.check_paper(pp, rep, None, None, 20, False)
+        msg = next(m for m in rep.errors if "estimated_p" in m)
+        self.assertIn("target_pass_rate", msg)
+        self.assertIn("從舊版升級", msg)
+
+    def test_random_seed_note(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            workflow.main(["init", str(self.root / "s"), "--form", "school-國中", "--subject", "數學", "--blocks", "選擇:3x5"])
+        out = buf.getvalue()
+        seed = json.loads((self.root / "s" / "blueprint.json").read_text("utf-8"))["seed"]
+        self.assertIn(f"--seed {seed}", out)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            workflow.main(["init", str(self.root / "t"), "--form", "school-國中", "--subject", "數學", "--blocks", "選擇:3x5", "--seed", "5"])
+        self.assertNotIn("沒給 --seed", buf.getvalue())
+
+    def test_layout_hints_for_old_versions(self):
+        d = self.root / "卷"
+        write(d, mk_paper("卷"))
+        # 0.7.0 以前：有排好的 PDF，沒有排版紀錄
+        (d / "out").mkdir()
+        (d / "out" / "卷_題本.pdf").write_bytes(b"%PDF-1.4")
+        self.assertIn("0.7.0 以前的版本排的", workflow.layout_missing_hint(d))
+        # 0.7.0 早期的紀錄：沒有 schema、pdfs
+        sha = workflow.paper_sha(d)
+        (d / "out" / "layout-check.json").write_text(json.dumps({"paper_sha256": sha, "checked": True, "error_count": 0}), "utf-8")
+        self.assertIn("這是舊版產生的，請重新排版", workflow.layout_missing_hint(d))
+        self.assertTrue(workflow.old_layout_record(json.loads((d / "out" / "layout-check.json").read_text("utf-8"))))
+        # 新格式但 paper.json 改過
+        paper.write_layout_record(d / "paper.json", d / "out", paper.Report(), checked=True, how="layout.py", pdfs=["卷_題本.pdf"])
+        self.assertFalse(workflow.old_layout_record(json.loads((d / "out" / "layout-check.json").read_text("utf-8"))))
+        write(d, mk_paper("卷（改）"))
+        self.assertIn("paper.json 在排版之後改過", workflow.layout_missing_hint(d))
+
+    def test_adding_paper_uid_does_not_require_relayout(self):
+        """排好的卷補上 meta.paper_uid 之後跑 advance，不能要求重排（新紀錄與 0.8.0 早期的位元組紀錄都一樣）。"""
+        import hashlib
+        from test_workflow import fill_batch, run
+        old = workflow.load_gates
+        workflow.load_gates = lambda: None
+        try:
+            d = self.root / "排好的卷"
+            run("init", d, "--form", "school-國中", "--subject", "數學", "--blocks", "選擇:2x5", "--seed", 3)
+            run("expand", d, "--count", 2)
+            fill_batch(d / "batches" / "batch-01.json", 1)
+            run("save-batch", d, d / "batches" / "batch-01.json")
+            # 模擬 0.8.0 以前的卷：paper.json 沒有 paper_uid
+            pp = json.loads((d / "paper.json").read_text("utf-8"))
+            pp["meta"].pop("paper_uid", None)
+            workflow.write_json(d / "paper.json", pp)
+            workflow.auto_review(d, gates_module=type("Q", (), {"run_gates": staticmethod(
+                lambda *a, **k: {"errors": [], "warnings": [], "measures": {}})}))
+            pdf = d / "out" / "卷_題本.pdf"
+            pdf.parent.mkdir()
+            pdf.write_bytes(b"%PDF-1.4")
+            paper.write_layout_record(d / "paper.json", d / "out", paper.Report(), checked=True, how="layout.py", pdfs=[pdf])
+            # 另一份 0.8.0 早期格式的紀錄（綁檔案位元組的雜湊）
+            legacy = json.loads((d / "out" / "layout-check.json").read_text("utf-8"))
+            legacy.pop("paper_hash")
+            legacy["paper_sha256"] = hashlib.sha256((d / "paper.json").read_bytes()).hexdigest()
+            (d / "out2").mkdir()
+            (d / "out2" / "layout-check.json").write_text(json.dumps(legacy, ensure_ascii=False), "utf-8")
+            # paper.json 多了 paper_uid（0.8.0 開發中的版本曾自動寫入），照 workflow.write_json 的寫法
+            pp["meta"]["paper_uid"] = "abc123"
+            workflow.write_json(d / "paper.json", pp)
+            for rec_dir in ("out", "out2"):
+                rec = json.loads((d / rec_dir / "layout-check.json").read_text("utf-8"))
+                self.assertTrue(paper.layout_record_matches(rec, d / "paper.json"), rec_dir)
+            self.assertIsNotNone(workflow.layout_output(d)[0])
+            self.assertNotIn("排版之後改過", workflow.layout_missing_hint(d))
+            import layout_check  # PDF 出處標記綁的雜湊也不含 paper_uid
+            self.assertEqual(layout_check.paper_sha256(pp), layout_check.paper_sha256(paper.strip_uid(pp)))
+            # 真的改了內容才要重排
+            pp["sections"][0]["questions"][0]["stem"] = "改過的題幹：小華在第 1 天整理書架。"
+            workflow.write_json(d / "paper.json", pp)
+            self.assertIsNone(workflow.layout_output(d)[0])
+            self.assertIn("paper.json 在排版之後改過", workflow.layout_missing_hint(d))
+        finally:
+            workflow.load_gates = old
+
+    def test_advance_after_uid_added_stays_done(self):
+        from test_workflow import fill_batch, run
+        old = workflow.load_gates
+        workflow.load_gates = lambda: type("Q", (), {"run_gates": staticmethod(
+            lambda *a, **k: {"errors": [], "warnings": [], "measures": {}})})
+        try:
+            d = self.root / "段考"
+            run("init", d, "--form", "school-國中", "--subject", "數學", "--blocks", "選擇:2x5", "--seed", 3,
+                "--books", "第1～2單元", "--title", "七年級數學段考")
+            run("expand", d, "--count", 2)
+            fill_batch(d / "batches" / "batch-01.json", 1)
+            run("save-batch", d, d / "batches" / "batch-01.json")
+            pp = json.loads((d / "paper.json").read_text("utf-8"))
+            pp["meta"].pop("paper_uid", None)
+            workflow.write_json(d / "paper.json", pp)
+            run("advance", d)
+            run("review", d)
+            book = json.loads((d / "review-book.json").read_text("utf-8"))
+            for r in book["items"]:
+                for c in r["checks"].values():
+                    if c["status"] == "pending":
+                        c["status"], c["notes"] = "pass", "重解一致"
+            (d / "review-book.json").write_text(json.dumps(book, ensure_ascii=False), "utf-8")
+            run("advance", d, "--skip", "盲測", "--reason", "練習卷，沒有第二個 Agent")
+            pdf = d / "out" / "題本.pdf"
+            pdf.parent.mkdir(exist_ok=True)
+            pdf.write_bytes(b"%PDF-1.4")
+            paper.write_layout_record(d / "paper.json", d / "out", paper.Report(), checked=True, how="layout.py", pdfs=[pdf])
+            code, out = run("advance", d)
+            self.assertIn("STEP 完成", out)
+            pp["meta"]["paper_uid"] = "補上的身分"
+            workflow.write_json(d / "paper.json", pp)
+            code, out = run("advance", d)
+            self.assertIn("STEP 完成", out, out)
+        finally:
+            workflow.load_gates = old
+
+    def test_gates_crash_message_points_to_upgrade_notes(self):
+        class Boom:
+            @staticmethod
+            def run_gates(*a, **k):
+                raise RuntimeError("壞了")
+        from test_workflow import fill_batch, run
+        old = workflow.load_gates
+        workflow.load_gates = lambda: None
+        try:
+            d = self.root / "w"
+            run("init", d, "--form", "school-國中", "--subject", "數學", "--blocks", "選擇:2x5", "--seed", 3)
+            run("expand", d, "--count", 2)
+            fill_batch(d / "batches" / "batch-01.json", 1)
+            run("save-batch", d, d / "batches" / "batch-01.json")
+            r = workflow.auto_review(d, gates_module=Boom)
+            msg = next(m for m in r["paper_level"]["必改"] if "gates.run_gates" in m)
+            self.assertIn("從舊版升級", msg)
+        finally:
+            workflow.load_gates = old
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_GSAT_UPGRADE_PY_D7F479D3C3
 
 # mock-exam-builder/scripts/tests/test_layout.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_layout.py")"
@@ -20554,9 +21275,8 @@ class PaperTest(unittest.TestCase):
         h = next((self.dir / "old").glob("*題本.html")).read_text("utf-8")
         self.assertNotIn("passwd", h)
         self.assertNotIn("javascript:", h)
-        # 排版紀錄：綁 paper.json 的雜湊；--legacy 沒有版面檢查
-        import hashlib
-        sha = hashlib.sha256(f.read_bytes()).hexdigest()
+        # 排版紀錄：綁 paper.json 的內容雜湊（不含 meta.paper_uid）；--legacy 沒有版面檢查
+        sha = paper.paper_content_sha(f)
         new = json.loads((self.dir / "new" / paper.LAYOUT_RECORD).read_text("utf-8"))
         self.assertEqual((new["paper_sha256"], new["checked"]), (sha, True))
         self.assertEqual(new["error_count"] == 0, "RENDER errors=0" in out_new)

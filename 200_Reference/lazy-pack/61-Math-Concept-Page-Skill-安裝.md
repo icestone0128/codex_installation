@@ -181,7 +181,7 @@ name: math-concept-page
 description: "觸發：觀念教學頁（各科，數學可拖滑桿）、把單元做成互動網頁、不會的題目請你教、幾何或統計配圖、先備知識鏈。"
 metadata:
   short-description: "各科觀念做成一頁一重點的離線教學網頁、題型卡直接產生觀念頁、一題教學；數學另有可拖滑桿的繪圖、幾何與統計配圖"
-  version: "0.4.2"
+  version: "0.5.0"
   last-updated: "2026-12-07"
 ---
 
@@ -214,13 +214,13 @@ metadata:
 
 | 工具 | 用途 |
 | :-- | :-- |
-| `scripts/content_repo.py` | 查使用者的教材 repo：既有複習簡報、題庫、觀念與常見錯誤、108 課綱代碼，`prereq` 回推先備知識鏈（標出哪些是推測）；題目分會考／模擬卷／自編三類（`--official` 只要會考原題），`--code` 依段比對，`--with-text` 附官方題幹文字，`rubrics` 查會考非選規準，`selfcheck` 檢查題庫格式；`--extra` 併上國小代碼表（`references/content-sources.md`） |
+| `scripts/content_repo.py` | 查使用者的教材 repo：既有複習簡報、題庫、觀念與常見錯誤、108 課綱代碼，`prereq` 回推先備知識鏈（標出哪些是推測）；題目分會考／模擬卷／自編三類（`--official` 只要會考原題），`--code` 依段比對，`--with-text` 附官方題幹文字，`--pass-band easy|mid|hard` 依全國通過率分層（目前的資料來源沒有通過率，會說明並以結束碼 3 結束），`rubrics` 查會考非選規準，`selfcheck` 檢查題庫格式；`--extra` 併上國小代碼表（`references/content-sources.md`） |
 | `scripts/classroom_kit.py` | 選用的第二來源：`math-classroom-kit` 的逐節上課教材（八上第 1～5 章、九上第 1～3 章共 20 個單元，`lessons` 列出全部課號）：投影片文字、選項與正解、各小題、教學備註、選擇題、作業（含附圖與課綱敘述）、評分規準（投影片與規準檔）、暖身、魔王戰題庫、步驟格鬥；課本原題只列標題（`references/content-sources.md`〈第二來源〉） |
 | `scripts/card_deck.py` | 各科：讀題庫的題型卡（`題型卡/cards.json`），每張卡產生 3～4 頁（問什麼、解題路線、最常錯、試一題）＋每章總結；`--chapters-json` 指定章與卡、`--stats` 附新制題數與通過率；只用卡片自己寫的文字與統計數字，不放官方試題原文（`references/other-subjects.md`〈從題型卡產生觀念頁〉） |
 | `scripts/new_deck.py` | 產生教學頁骨架；`--ch-start 4` 指定章號、`--start-label 開始學習` 改封面按鈕、`--theme chalk` 黑板主題、`--mathjax-local` 讓數學式離線也能排版；目的地已有章節檔時拒絕覆寫 |
 | `scripts/bump_version.py` | 把 `index.html` 裡所有 `?v=` 一起換成新的版本字串（macOS 的 sed 不吃 GNU 寫法，不用 sed），並在 `.deck-stamp.json` 記下每個章節檔、共用檔的 SHA-256（`new_deck.py` 建立時也寫）；`verify_deck.js` 比雜湊判斷換版後有沒有再改，touch 檔案騙不過；`--dry-run` 只印不寫 |
 | `assets/deck/templates.js` | 二十個數學樣板：代數磚、直式除法、十字交乘、和的平方、平方差、根式切正方形、影子相似；數線、長條圖、直方圖、圓形圖、盒狀圖、機率樹狀圖、枚舉表、兩欄證明、尺規作圖、展開圖、三視圖、線段圖、國小分數條（`references/toolkit.md`〈常用樣板〉）。九個各科通用的按鈕樣板：`stepFlow`、`trapPairs`、`quizCard`、`compareTable`、`timeline`、`causeChain`、`annotatePassage`、`variableTable`、`sentenceBlocks`（`toolkit.md`〈各科通用的按鈕樣板〉） |
-| `scripts/verify_deck.js` | 不開瀏覽器的全面檢查：欄位、`\( \)` 成對、每個滑桿每個值、`SV.plot` 每個參數值、`SV.lens` 每個鏡頭（有 `check` 就在開關 × 滑桿值的每種組合核對讀數）、資料夾裡的共用檔是不是落後技能版本（檔頭 `deck-version`）、`svg.js` 是不是缺函式的舊副本、微軟正黑體缺字（只提醒）、角弧翻成外側大弧、樣板、`animation` 影片、總結頁連結、老師備忘 `teacherNote`、版面與 `?v=`，並逐段驗算範例裡的等號鏈（`--show-chains` 列出明細）；按鈕樣板的每一種畫面（下一步、點選項、揭曉、切分頁）都切過去一次，這些頁也算互動頁 |
+| `scripts/verify_deck.js` | 不開瀏覽器的全面檢查：欄位、`\( \)` 成對、排頁流程（數學科放了暖身、自評或打字出場券的頁會報錯或提醒）、每個滑桿每個值、`SV.plot` 每個參數值、`SV.lens` 每個鏡頭（有 `check` 就在開關 × 滑桿值的每種組合核對讀數）、資料夾裡的共用檔是不是落後技能版本（檔頭 `deck-version`）、`svg.js` 是不是缺函式的舊副本、微軟正黑體缺字（只提醒）、角弧翻成外側大弧、樣板、`animation` 影片、總結頁連結、老師備忘 `teacherNote`、版面與 `?v=`，並逐段驗算範例裡的等號鏈（`--show-chains` 列出明細）；按鈕樣板的每一種畫面（下一步、點選項、揭曉、切分頁）都切過去一次，這些頁也算互動頁 |
 | `scripts/check_in_browser.py` | 用無頭 Chromium 逐頁截圖（預設 1280×760 再加 1024×768），抓 console 錯誤、空白右欄、右欄只剩控制列（忘了先 `draw()`，空的 svg 骨架也算沒畫）、右欄有 HTML 卻看不到任何東西、右欄內容比欄位寬（要橫向滑）、控制列的標籤或滑桿超出右欄、右欄被裁切、工具列蓋住放大鈕或內容；某一頁逾時記成問題後接著測下一頁，單頁超過 `--page-timeout`（預設 120 秒，頁面腳本卡死）就印出結果並以 1 結束；最後一行 `BROWSER_CHECK pages_ok=…/… errors=… shots=…`；鏡頭頁每個鏡頭與每個開關翻轉各截一張；實測抽籤、倒數計時面板與老師備忘（`tools-*.png`、`-note.png`）；按鈕樣板實際點一次：單選小測點錯的再點對的、確認回饋看得到（`-quiz-wrong.png`、`-quiz.png`），其他按到最後一步或全部揭曉（`-tpl<k>.png`） |
 | `scripts/geometry_renderer.py` 等 | 幾何配圖，加上數線、統計圖、機率樹狀圖、三視圖、展開圖八種靜態圖；轉 PNG、插入 Word／PPT（`references/geometry.md`） |
 | `assets/deck/` | 引擎、樣式、`SV` 繪圖工具，以及新增的 `plot.js`（給算式就畫圖、參數變滑桿）、`lens.js`（一張圖多個重點鏡頭） |
@@ -233,7 +233,7 @@ Python 一律用三個 Agent 共用的 `python-tools-python`（shell 沒載入�
 1. **釘死範圍**（其他科照 `references/other-subjects.md` 查課綱與素材，下面的 `content_repo.py`、`classroom_kit.py` 只給數學）：章節名稱照教材原文；每節要教的重點細到一頁一個；寫下「這次不教什麼」。課綱代碼與敘述用 `content_repo.py curriculum --code …` 查，不憑記憶；要放「先複習」頁時用 `prereq --code …` 看先備鏈，標「推測」的先對課本目錄。
 2. **先找既有內容**：`content_repo.py slides --book <冊> --keyword <單元>` 看使用者的複習簡報有沒有現成的頁；有就以它為起點改寫、補互動，不要從零重寫。再用 `concepts`、`notes` 找這個單元的常見錯誤，用 `questions` 找例題與類題；題目不夠時照 `content-sources.md`〈題型或題目不足時〉的順序找。單元在第二來源涵蓋的那幾節時，也用 `classroom_kit.py lesson <小節>` 看逐節上課的排頁、操作活動與教師備註當參考。
 3. **開骨架**：`python3 scripts/new_deck.py --out <資料夾> --title … --chapters "章名::4-1 平行,4-2 平行四邊形"`（要離線再加 `--mathjax-local`）。題庫有題型卡時改用 `python3 scripts/card_deck.py --bank <題庫> --cards <卡號> --out <資料夾> --stats`，骨架與每張卡的 3～4 頁一次產生，再照第 4 步加深（`references/other-subjects.md`〈從題型卡產生觀念頁〉）。使用者指定範圍時，先用 `question-bank-builder` 的 `scope.py resolve` 做 `SCOPE.json`，改給 `--scope <檔> [--top N]`：沒給 `--cards` 就用範圍內的題型卡（規格見 `../question-bank-builder/references/scope.md`）。
-4. **寫章節檔**：格式照 `references/page-spec.md`；圖形工具見 `references/toolkit.md`；每頁挑互動時看 `references/interaction-patterns.md`。第一次教的新觀念照 `references/lesson-flow.md` 的十階段排頁並在每頁標 `phase`，考前複習用其中五段；B 模式照 `references/one-problem.md` 排 3～6 頁。有 `code-animation-video` 做的解說影片時，用投影片的 `animation` 欄位嵌入（預設看完解答才解鎖）。要給上課老師的提醒寫進選填的 `teacherNote`（按 N 才顯示，不是保密）；工具列內建抽籤與倒數計時（`page-spec.md`〈老師備忘與課堂工具〉）。
+4. **寫章節檔**：格式照 `references/page-spec.md`；圖形工具見 `references/toolkit.md`；每頁挑互動時看 `references/interaction-patterns.md`。第一次教的新觀念照 `references/lesson-flow.md` 的十階段排頁並在每頁標 `phase`，考前複習用其中五段；數學科不放開頭的暖身提問頁、結尾的自評頁與打字的出場券，第 10 階段改成有標準答案的「課末檢核」（非數學科保留出場券簡答、不放自評，章節加 `subject`）；B 模式照 `references/one-problem.md` 排 3～6 頁。有 `code-animation-video` 做的解說影片時，用投影片的 `animation` 欄位嵌入（預設看完解答才解鎖）。要給上課老師的提醒寫進選填的 `teacherNote`（按 N 才顯示，不是保密）；工具列內建抽籤與倒數計時（`page-spec.md`〈老師備忘與課堂工具〉）。
 5. **驗算內容**：每個範例、每個圖上的數字都要自己算過；可計算的用 Python 或第二種方法再驗一次。圖上的讀數（角度、交點）一律從實際畫出來的線的座標算，`SV.lens` 有「保持平行」這類破壞條件開關時，給鏡頭寫 `check`（`references/toolkit.md`）。
 6. **檢查**：`node scripts/verify_deck.js <資料夾>` 必須全綠；再跑 `check_in_browser.py` 截圖，並**親自打開截圖看**每一頁（字有沒有擠、圖有沒有被裁、讀數是否正確）。
 7. **交付**：交付或部署前，改過內容就跑 `python3 scripts/bump_version.py <資料夾>` 再跑一次 `verify_deck.js`（章節檔比 `index.html` 新時它會提醒）。說清楚資料夾在哪、怎麼打開（`references/deploy.md`）、有幾頁、哪些頁有互動。要上網分享屬於對外發布，先問使用者。
@@ -5316,9 +5316,12 @@ python3 scripts/content_repo.py questions --official --with-text --keyword 乘�
 python3 scripts/content_repo.py rubrics --qid 104-N1                # 非選評分規準：四級指引（依題號標來源：會考官方、出版社模擬卷、自編暫定）、作者拆解的判準、其他解法、常見錯誤；結束碼 1 格式有問題、2 參數錯、3 找不到、4 規準檔不存在
 python3 scripts/content_repo.py selfcheck                           # 題庫格式自檢：每題分得進三類、代碼都在課綱表、規準四級齊全
 python3 scripts/content_repo.py questions --book B1 --chapter 一元一次 --json   # 一個 JSON 陣列：含 solution、steps、trap、img_path
+python3 scripts/content_repo.py questions --code S-8 --pass-band mid   # 依全國通過率分三層：easy ≥0.7、mid 0.45～0.7、hard <0.45（目前的資料來源沒有通過率，見下方說明）
 python3 scripts/content_repo.py concepts --keyword 畢氏 --json   # 觀念說明、常見錯誤、相關題號
 python3 scripts/content_repo.py notes --keyword 二次函數          # 觀念補強的審題筆記（Markdown 路徑）
 ```
+
+**依通過率分層（`--pass-band`）**：切法照上游練功坊（easy ≥0.7、mid 0.45～0.7、hard <0.45），欄位名稱是 `pass_rate`（也接受上游常見的 `passRate`、`correct_rate`、`correctRate`；`"0.62"` 這種字串也讀）。比例還是百分比看整個題庫的多數：大於 1 的題目比小於 1 的多就當百分比制（`1` 是 1%），否則當比例制（`1` 是 100%）；兩種都有時 stderr 印警告，少數那一制的題目換算後超出 0～1 會被略過。大於 100 的值當寫錯略過並提示，不會影響整庫；`"62%"` 這種帶 % 的字串只換算那一題。`--json` 每題的 `pass_rate` 是換算後的 0～1，原始值不同時另存在 `pass_rate_raw`，同義欄位照原樣保留。沒有通過率的題目不會被分進任何一層，stderr 會說略過幾題；有符合其他條件的題目、但全都沒有通過率時，stderr 印「題庫沒有通過率資料，無法分層」，結束碼 3，不會回 0 筆假裝成功；其他條件本來就篩不到題目時，結果和沒加 `--pass-band` 一樣（0 筆、結束碼 0）。**目前的資料來源（`math_teaching_slides` 共用副本）沒有通過率**（2026-12-07 grep 0 筆），所以現在加這個旗標一定是結束碼 3；`question-bank-builder` 的會考數學題庫（`cap-math`）每題有 `pass_rate`，但檔案結構不同，`content_repo.py` 讀不到；要依實測難度挑題時用那邊的 `bank.py query <題庫> … --json`（每題帶 `pass_rate`），照上面三個門檻自己篩（`bank.py` 沒有分層旗標）。
 
 ## 先備知識鏈（`prereq`）
 
@@ -5346,7 +5349,7 @@ python3 scripts/content_repo.py notes --keyword 二次函數          # 觀念�
 | 資料 | 內容 | 用在哪 |
 | :-- | :-- | :-- |
 | `複習網站*/chN.js` | 六冊全冊複習簡報，格式和本 skill 的章節檔**完全相同** | 做某個單元時先找既有頁面當起點，挑頁、改寫、補互動 |
-| `會考題庫/data/questions_*.json` | 每題有 `id`、`type`（choice／essay）、`codes`（學習內容）、`perf`（學習表現）、`book`、`chapter`、`topic`、`difficulty`、`answer`、`solution`、`steps`、`trap`、`img` | 一題教學的類題、例題、小考選題、誤解設計 |
+| `會考題庫/data/questions_*.json` | 每題有 `id`、`type`（choice／essay）、`codes`（學習內容）、`perf`（學習表現）、`book`、`chapter`、`topic`、`difficulty`、`answer`、`solution`、`steps`、`trap`、`img`；有通過率時是 `pass_rate`（0～1） | 一題教學的類題、例題、小考選題、誤解設計 |
 | `會考題庫/data/text_<年>.json` | 104～115 年官方題的題幹文字（PDF 抽出，`112_Q07`、`112_NQ1`）：上標、分數、根號常掉，只能搜尋與打草稿，數字符號對照題目圖；103 年只有掃描圖 | `questions --with-text` |
 | `會考題庫/data/essay_rubrics.json` | 會考非選規準：`guide` 四級官方原文、`checkpoints` 作者拆解的二元判準（不是官方原件）、`common_errors`、`alt_paths`；`official_guide_available: false` 是官方還沒公布；`rubrics` 依題號標來源（會考官方、出版社模擬卷指引、自編暫定） | `rubrics --qid`，批改見 `homework-grader/references/rubric-grading.md` |
 | `會考題庫/data/concepts.json` | 觀念單元：`brief`（一句話）、`explain`（HTML 說明，含常見錯誤）、`questions`、`figure` | 「最常錯的幾件事」頁、遊戲的誤解代碼 |
@@ -5714,7 +5717,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/references/lesson-fl
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/references/lesson-flow.md" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_REFERENCES_LESSON_FLOW_MD_CEFBA8171A'
 # 排頁流程：照學習發生的順序排一節課
 
-一節新觀念要讓學生「真的學會」，頁面的順序比每頁多漂亮更重要。這份流程把一節課拆成十個階段：先把舊知識叫回來、讓錯的直覺先冒出來、動手摸過再寫成式子、看完整示範後一步一步放手給學生，最後混著練、自己檢查。每一頁都標上 `phase`，徽章會顯示階段名稱，驗證器也會依階段多做幾項檢查。
+一節新觀念要讓學生「真的學會」，頁面的順序比每頁多漂亮更重要。這份流程把一節課拆成十個階段：先把舊知識叫回來、讓錯的直覺先冒出來、動手摸過再寫成式子、看完整示範後一步一步放手給學生，最後混著練、用有答案的題目檢查自己。每一頁都標上 `phase`，徽章會顯示階段名稱，驗證器也會依階段多做幾項檢查。
 
 ## 先決定用哪一套
 
@@ -5723,7 +5726,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/references/lesson-flow.md" <<'AGEN
 | 第一次教一個新觀念（上課投影、學生自學） | 完整十階段 | 10～14 頁 |
 | 考前複習（學過了，要找回來、補漏洞） | 提取練習 → 工作範例 → 錯誤分析 → 交錯練習 → 本節總結 | 5～8 頁 |
 | 一題不會的題目 | `one-problem.md` 的精簡 5 頁 | 3～6 頁 |
-| 只補一個觀念缺口（例如錯題拆解後發現某個觀念沒懂） | 預測 → 具體操作 → 工作範例 → 出場券 | 4 頁 |
+| 只補一個觀念缺口（例如錯題拆解後發現某個觀念沒懂） | 預測 → 具體操作 → 工作範例 → 課末檢核（非數學科用出場券） | 4 頁 |
 
 判斷原則：學生**沒學過**就走完整流程，因為要先讓他們有直覺、再看示範、最後才獨立做；**學過但會錯**就從提取和錯誤分析下手，不必再從具體操作重來；**只卡一題**就用精簡 5 頁，不要為了一題撐出一整節。
 
@@ -5731,7 +5734,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/references/lesson-flow.md" <<'AGEN
 
 | # | 階段（`phase`） | 學生在做的事 | 頁面怎麼做 |
 | :-- | :-- | :-- | :-- |
-| 1 | 提取練習 | 不翻課本，回想等一下要用的舊觀念 | 右欄 `SV.fbox` 放 2～3 個快問快答，答案收在 `example` 的解答裡；只問先備，不提前教新東西 |
+| 1 | 提取練習 | 不翻課本，回想等一下要用的舊觀念 | 右欄 `SV.fbox` 放 2～3 個快問快答，答案收在 `example` 的解答裡；只問先備，不提前教新東西。每題都要有標準答案：沒有答案的「估一估」「哪一個不一樣」是暖身提問頁，數學科不放 |
 | 2 | 預測 | 還沒講之前先下判斷，讓錯的直覺現形 | 右欄列兩三種說法，`example.q` 問「哪一個對？」；正解寫在**下一頁**的標題，不放解說影片 |
 | 3 | 具體操作 | 用手拖、拼、切，先有感覺再談公式 | 樣板 `SV.algebraTiles`、`SV.diffSquareCut`、`SV.squareGrid`、`SV.shadowExplore`，或 `SV.plot`、自訂滑桿；給一個操作目標（例如 `target` 指定要拼出的多項式） |
 | 4 | 圖式連結 | 把圖上的每一塊對到算式裡的每一項 | `formula` 寫算式，右欄用同一個顏色標出對應的區塊；`SV.binomialSquare`、`SV.longDivSteps`、`SV.stepper` |
@@ -5740,9 +5743,18 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/references/lesson-flow.md" <<'AGEN
 | 7 | 隨堂練習 | 獨立做一題同類題 | 頁面上的示範換一組數字，不要剛好示範學生要交的那一題 |
 | 8 | 錯誤分析 | 讀一份寫錯的解法：哪裡錯、怎麼改、為什麼 | 右欄只給解題的架構，結果寫「？」，正解不出現在看得到的地方；這一頁驗證器不驗算（錯是故意的） |
 | 9 | 交錯練習 | 不同題型混在一起，先判斷該用哪個方法 | `example` 放 2～3 小題，混入前幾節的題型；或右欄用「狀態切換」（`interaction-patterns.md` #7） |
-| 10 | 出場券 | 用自己的話說出今天學到的，並自評 | 右欄一個開放問題＋一個自評量表；之後接一頁「本節總結」（`summary` 頁型，見 `page-spec.md`） |
+| 10 | 課末檢核（數學科） | 獨立做 1～2 題有標準答案的題目，對答案就知道今天的觀念會不會 | 選擇題用 `SV.quizCard`（每個誘答寫回饋），數值題放在 `example`、答案收在解答；也可以是一題手寫後對照解答。不放開放問題、不放自評量表；之後接一頁「本節總結」（`summary` 頁型，見 `page-spec.md`） |
+| 10 | 出場券（非數學科） | 用一兩句話寫出今天的重點 | 右欄一個簡答問題，參考答案收在解答；不放自評量表；之後接「本節總結」 |
 
-階段 1、2 讓學生知道自己原本會什麼、想錯什麼；3、4 從操作過渡到符號；5、6、7 是示範逐漸撤掉、學生逐漸接手；8、9 逼學生判斷而不是照抄步驟；10 收尾並留下可回頭複習的入口。
+階段 1、2 讓學生知道自己原本會什麼、想錯什麼；3、4 從操作過渡到符號；5、6、7 是示範逐漸撤掉、學生逐漸接手；8、9 逼學生判斷而不是照抄步驟；10 用有答案的題目收尾，接著的總結頁留下可回頭複習的入口。
+
+## 數學科不放的三種頁
+
+2026-12-07 Arry 決定照上游 `math-classroom-kit`（老師 12-02、12-03 的規定）改：數學科的觀念頁**開頭不放暖身提問頁、結尾不放「給自己打分數」的自評頁，也不放打字的出場券**（「用自己的話說」這類開放簡答）。上游的理由是全班打字太花時間、迷思改從選擇、數值與手寫題的作答整理；我們的觀念頁多半是單人自學，同樣改用有標準答案的題目收尾，學生對答案就知道自己會不會，比自評準。
+
+- 要叫回舊觀念：用第 1 階段「提取練習」，每題都有答案；不要放沒有答案的「估一估」「哪一個不一樣」。
+- 要確認學會了：用第 10 階段「課末檢核」。
+- 非數學科（國文、英語、社會、自然…）保留出場券的簡答，但同樣不放自評量表。章節要寫 `subject`（例如 `subject: '國文'`），驗證器才知道不是數學；沒寫就當數學檢查（判斷規則：寫「非數學」「non-math」「non_math」（連字號寫成 ‐ – — 也算）是非數學；有「數學」這個詞或英文整個字 math、mathematics 是數學，aftermath 不算；其他科目不是數學；和 `math-practice-kit` 共用，案例在 `tests/subject_cases.json`）。非數學科的第 10 階段用出場券或課末檢核都可以。`card_deck.py` 從非數學題庫產生的頁會自動寫上。
 
 ## 幾個容易做歪的地方
 
@@ -5759,7 +5771,9 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/references/lesson-flow.md" <<'AGEN
 
 - 預測頁放了 `animation` → 提醒移到下一頁。
 - 預測頁的標題寫出了範例解答的最後結果 → 提醒答案留到下一頁。
-- 同一節用了六種以上的十階段名稱（代表要走完整流程），卻少了提取練習、預測或出場券 → 提醒。考前複習那種五段排法不會被提醒。
+- 同一節用了六種以上的十階段名稱（代表要走完整流程），卻少了提取練習、預測或第 10 階段（數學科是課末檢核，非數學科是出場券）→ 提醒。考前複習那種五段排法不會被提醒。
+- 數學科：`phase` 寫成「暖身」「出場券」「後設認知」→ **錯誤**（名稱不會誤判，而且是已經拍板拿掉的頁型，留著就是沒照新流程改）；標題或內容看起來像這三種頁（節的第一頁標題是「估一估」「哪一個不一樣」又沒有答案、寫著「給自己打分數」「自評量表」、要學生「用自己的話說」）→ **提醒**，因為字眼也可能出現在合法的頁（例如錯誤分析頁請學生說明錯因），要人看一眼再決定。
+- 非數學科：`phase` 寫成「後設認知」→ 錯誤；內容像自評量表 → 提醒；出場券照常。
 - 半完成範例的題目或右欄沒有「？」或 □ → 提醒要留空格。
 - 錯誤分析頁不做等號鏈驗算。
 
@@ -5823,7 +5837,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/references/other-sub
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/references/other-subjects.md" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_REFERENCES_OTHER_SUBJECTS_MD_8D1DDAEC78'
 # 其他科的觀念頁（國文、英語、社會、自然；高中也可）
 
-引擎、版型、`verify_deck.js`、`check_in_browser.py`、一頁一重點、排頁流程都一樣；差別在右欄放什麼、素材從哪裡查。各科都能用的有兩樣：`scripts/card_deck.py`（題型卡直接變觀念頁，見〈從題型卡產生觀念頁〉）與九個通用的按鈕樣板（見〈各科通用樣板〉）。數學專用的部分（`SV` 繪圖、`plot.js`、`lens.js`、幾何配圖、等號鏈驗算、`content_repo.py`）其他科通常不用；只有自然的互動模擬頁適合借用 `SV` 滑桿與 `plot.js`（見〈先做哪些頁〉）。
+引擎、版型、`verify_deck.js`、`check_in_browser.py`、一頁一重點、排頁流程都一樣；只有第 10 階段不同：其他科保留出場券的簡答（不附自評量表），數學科改成課末檢核。每一章要寫 `subject: '國文'` 這類欄位，`verify_deck.js` 才不會照數學的規定擋出場券（`card_deck.py` 產生的會自動寫上；見 `lesson-flow.md`〈數學科不放的三種頁〉）。差別在右欄放什麼、素材從哪裡查。各科都能用的有兩樣：`scripts/card_deck.py`（題型卡直接變觀念頁，見〈從題型卡產生觀念頁〉）與九個通用的按鈕樣板（見〈各科通用樣板〉）。數學專用的部分（`SV` 繪圖、`plot.js`、`lens.js`、幾何配圖、等號鏈驗算、`content_repo.py`）其他科通常不用；只有自然的互動模擬頁適合借用 `SV` 滑桿與 `plot.js`（見〈先做哪些頁〉）。
 
 ## 從題型卡產生觀念頁
 
@@ -6035,7 +6049,7 @@ visual: (h) => {
 
 - 一頁對應課綱的一個概念或一種題型。整章做時每節 4～8 頁、一章 12～20 頁；只做一節（例如只做 4-1）時 6～12 頁，不必湊滿一章的頁數。
 - 章內順序：定義 → 性質或公式 → 反過來用（判別）→ 常見題型 → 最常錯的幾件事（✗／✓ 對照）。
-- **第一次教的新觀念**（上課投影、學生自學）改用 `lesson-flow.md` 的十階段：提取練習 → 預測 → 具體操作 → 圖式連結 → 工作範例 → 半完成範例 → 隨堂練習 → 錯誤分析 → 交錯練習 → 出場券，最後一頁放本節總結。**考前複習**只用其中五段（提取練習、工作範例、錯誤分析、交錯練習、本節總結）；**一題教學**用 `one-problem.md` 的精簡 5 頁。
+- **第一次教的新觀念**（上課投影、學生自學）改用 `lesson-flow.md` 的十階段：提取練習 → 預測 → 具體操作 → 圖式連結 → 工作範例 → 半完成範例 → 隨堂練習 → 錯誤分析 → 交錯練習 → 課末檢核（非數學科是出場券），最後一頁放本節總結；數學科不放暖身頁、自評頁與打字的出場券（`lesson-flow.md`〈數學科不放的三種頁〉）。**考前複習**只用其中五段（提取練習、工作範例、錯誤分析、交錯練習、本節總結）；**一題教學**用 `one-problem.md` 的精簡 5 頁。
 - 每章至少 3～5 頁有互動（`ictrl`、`stepper`、`plot` 或 `lens`）；一章 6 張內容頁以上卻不到 3 頁互動時驗證器會提醒。
 
 ## 範例的等號鏈會被驗算
@@ -6433,7 +6447,7 @@ SV.barModel(h, { bars: [{ label: '妹妹', parts: [{ u: 1 }] }, { label: '姊姊
 | :-- | :-- | :-- | :-- |
 | `SV.stepFlow` | 解題路線、閱讀策略、實驗步驟 | 下一步／上一步／從頭；走到最後呼叫 `window.deckAnswered()` | 工作範例、逐步解 |
 | `SV.trapPairs` | ✗／✓ 對照：錯誤想法、為什麼錯、正確想法 | `reveal: true` 時點卡片才翻出為什麼錯 | 錯誤分析、最常錯 |
-| `SV.quizCard` | 單選小測、題組分頁 | 點選項立刻看回饋；答對呼叫 `window.deckAnswered()` | 隨堂練習、出場券 |
+| `SV.quizCard` | 單選小測、題組分頁 | 點選項立刻看回饋；答對呼叫 `window.deckAnswered()` | 隨堂練習、課末檢核 |
 | `SV.compareTable` | 對照表（字音字形、本體喻詞喻體、制度比較） | `hide` 遮住一欄，點「？」或「全部揭曉」 | 圖式連結、提取練習 |
 | `SV.timeline` | 時間軸（史事、朝代、科學史） | 點事件看說明、切換時期 | 圖式連結 |
 | `SV.causeChain` | 因果鏈（季風、洋流、政策影響、生態） | `reveal` 逐一出現、`trap` 切換「方向弄反」 | 關鍵觀念、錯誤分析 |
@@ -7284,7 +7298,7 @@ def slide_js(sec, sec_name, d, visual):
     return '{\n        ' + ',\n        '.join(lines) + ',\n      }'
 
 
-def build_chapter(ch, color, chap, cards, stats_of, cur, bank_label):
+def build_chapter(ch, color, chap, cards, stats_of, cur, bank_label, subject=''):
     secs, slides, sum_items = [], [], []
     for cid in chap['cards']:
         c = cards[cid]
@@ -7327,6 +7341,7 @@ def build_chapter(ch, color, chap, cards, stats_of, cur, bank_label):
         '   ============================================================ */'])
     body = (f'{comment}\nwindow.DECK = window.DECK || [];\n(function () {{\n  window.DECK.push({{\n'
             f'    ch: {ch}, title: {js(chap["name"])}, color: {js(color)},\n'
+            + (f'    subject: {js(subject)},\n' if subject and subject != '數學' else '') +
             f'    sections: {js(secs)},\n    slides: [\n      ' + ',\n      '.join(slides) + '\n    ],\n  });\n})();\n')
     return body, len(slides)
 
@@ -7449,7 +7464,7 @@ def main(argv=None):
     bank_label = os.path.basename(bank)
     for k, chp in enumerate(chapters):
         ch = a.ch_start + k
-        src, n = build_chapter(ch, PALETTE[k % len(PALETTE)], chp, cards, stats_of, cur, bank_label)
+        src, n = build_chapter(ch, PALETTE[k % len(PALETTE)], chp, cards, stats_of, cur, bank_label, subject)
         with open(os.path.join(out, f'ch{ch}.js'), 'w', encoding='utf-8', newline='\n') as fh:
             fh.write(src)
         total += n
@@ -9013,6 +9028,16 @@ Subcommands
   slide <file#index>        print one slide as text (title, points, formula, example, visual source)
   questions [filters] [--official] [--with-text] [--json]   search the question bank (--json prints one JSON
                             array with `kind`: official 會考 / mock 模擬卷 (has source) / generated 自編 (has gen))
+  questions --pass-band easy|mid|hard   keep items by national pass rate (field `pass_rate`, 0-1; also read
+                            from passRate / correct_rate / correctRate): easy >= 0.7, mid 0.45-0.7, hard < 0.45.
+                            Items without a rate are dropped (count on stderr). When items match the other
+                            filters but none has a rate, stderr says so and the exit code is 3 (never an empty
+                            "success"); when nothing matches the other filters the result is the same as
+                            without --pass-band. The majority of values decides whether the bank is 0-1 or
+                            percent (1 then means 100% or 1%); a mix prints a warning, values above 100 are
+                            skipped with a note, and "62%" strings convert only that item; "0.62" is read. --json adds the converted
+                            0-1 value as pass_rate (the original value is kept as pass_rate_raw when different).
+                            The current shared copy (math_teaching_slides) has no pass rates.
   concepts [--code X] [--keyword K] [--json]    search concept units
   --code is matched by whole segments, case-insensitive: S-8-1 does not match S-8-10; a prefix such as
                             S-8 or s-IV matches every code that starts with "S-8-"
@@ -9482,10 +9507,78 @@ def question_text(repo: Path, q: dict, cache: dict):
     return cache[year].get(key)
 
 
+RATE_FIELDS = ("pass_rate", "passRate", "correct_rate", "correctRate")   # 第一個是本技能用的名稱，其餘是上游常見同義欄位
+PASS_BANDS = {"easy": (0.7, None), "mid": (0.45, 0.7), "hard": (None, 0.45)}
+
+
+def raw_rate(q: dict):
+    """題目原始的通過率：(數字, 是否寫成帶 % 的字串)；數字或 "0.62"、"62%" 這種字串都讀，沒有或讀不懂時回 None。"""
+    for k in RATE_FIELDS:
+        v = q.get(k)
+        if isinstance(v, bool) or v is None:
+            continue
+        pct = isinstance(v, str) and v.strip().endswith("%")
+        try:
+            v = float(v.strip().rstrip("%")) if isinstance(v, str) else float(v)
+        except (TypeError, ValueError):
+            continue
+        if v == v and v >= 0:                       # 排除 NaN 與負數
+            return v, pct
+    return None
+
+
+def rate_survey(questions) -> dict:
+    """看整個題庫的通過率寫法：比例制（0～1）幾題、百分比制（大於 1、不超過 100）幾題、超出範圍（大於 100）幾題。
+    帶 % 的字串各自換算，不算進來。多數決定整庫是哪一制（同票當比例制），兩種都有時呼叫端要印警告。"""
+    prop = pct = bad = 0
+    for q in questions:
+        r = raw_rate(q)
+        if r is None or r[1]:
+            continue
+        v = r[0]
+        if v > 100:
+            bad += 1
+        elif v > 1:
+            pct += 1
+        elif v < 1:
+            prop += 1
+    return {"prop": prop, "pct": pct, "bad": bad, "scale": 100.0 if pct > prop else 1.0}
+
+
+def rate_scale(questions) -> float:
+    """整庫的換算倍數：百分比制回 100、比例制回 1（見 rate_survey）。所以 pass_rate 是 1 的題目在比例制是 100%、
+    在百分比制是 1%；只有一題寫錯（例如 150）不會把整庫變成百分比制。"""
+    return rate_survey(questions)["scale"]
+
+
+def pass_rate(q: dict, scale: float = 1.0):
+    """題目的全國通過率，換算成 0～1；沒有、讀不懂或換算後超出 0～1 時回 None。帶 % 的字串只換算那一題。"""
+    r = raw_rate(q)
+    if r is None:
+        return None
+    v = r[0] / (100.0 if r[1] else scale)
+    return v if 0 <= v <= 1 else None
+
+
+def in_band(rate: float, band: str) -> bool:
+    lo, hi = PASS_BANDS[band]
+    return (lo is None or rate >= lo) and (hi is None or rate < hi)
+
+
 def cmd_questions(a):
     repo = need_repo(resolve_repo(a.repo))
     hits, cache = [], {}
-    for q in iter_questions(repo):
+    band = getattr(a, "pass_band", None)
+    no_rate = rated = 0
+    bank = list(iter_questions(repo))
+    survey = rate_survey(bank)
+    scale = survey["scale"]
+    if band and survey["prop"] and survey["pct"]:
+        print(f"PASS-BAND 警告：題庫的通過率混用比例制（{survey['prop']} 題，0～1）和百分比制（{survey['pct']} 題，大於 1）；"
+              f"這次照多數當{'百分比' if scale == 100 else '比例'}制，另一制的題目換算後超出 0～1 會被略過，請統一寫法", file=sys.stderr)
+    if band and survey["bad"]:
+        print(f"PASS-BAND 略過 {survey['bad']} 題通過率超出範圍（大於 100）的題目，請檢查是不是寫錯", file=sys.stderr)
+    for q in bank:
         if a.code and not code_matches(a.code, q.get("codes", []) + q.get("perf", [])):
             continue
         if a.book and q.get("book") != a.book.upper():
@@ -9502,12 +9595,31 @@ def cmd_questions(a):
         kind = question_kind(q)
         if a.official and kind != "official":
             continue  # 模擬卷（source）、自編生成題（gen）、年份不是數字的都不算會考原題
+        if band:
+            rate = pass_rate(q, scale)
+            if rate is None:
+                no_rate += 1
+                continue
+            rated += 1
+            if not in_band(rate, band):
+                continue
         hits.append((q, kind, text))
+    if band and no_rate and not rated:   # 其他條件篩不到題目時不在這裡結束：照沒加 --pass-band 時一樣回 0 筆、結束碼 0
+        print(f"PASS-BAND 題庫沒有通過率資料，無法分層：符合其他條件的 {no_rate} 題都沒有 pass_rate"
+              f"（{repo} 目前的資料來源沒有通過率；拿掉 --pass-band，或改用有通過率的題庫）", file=sys.stderr)
+        return 3
+    if band and no_rate:
+        print(f"PASS-BAND 略過 {no_rate} 題沒有通過率資料的題目（只在有 pass_rate 的 {rated} 題裡分層）", file=sys.stderr)
     hits = hits[: a.limit]
     if a.json:  # 一個 JSON 陣列，json.load 一次讀完
         out = []
         for q, kind, text in hits:
+            rate = pass_rate(q, scale)
             q = dict(q)
+            if rate is not None:          # 換算成 0～1 的通過率；原始值不同時保留在 pass_rate_raw，同義欄位照原樣留著
+                if "pass_rate" in q and q["pass_rate"] != rate:
+                    q["pass_rate_raw"] = q["pass_rate"]
+                q["pass_rate"] = rate
             q["kind"] = kind
             q["img_path"] = str(repo / "會考題庫" / q["img"]) if q.get("img") else None
             if a.with_text:
@@ -9518,8 +9630,10 @@ def cmd_questions(a):
             print(TEXT_WARNING, file=sys.stderr)
         return 0
     for q, kind, text in hits:
+        rate = pass_rate(q, scale)
         print(f"[{KIND_LABEL[kind]}] {q['id']} [{q.get('type')}/{q.get('difficulty')}] {q.get('book')} {q.get('chapter')}｜"
-              f"{q.get('topic')}  codes={','.join(q.get('codes', []))} ans={q.get('answer')}")
+              f"{q.get('topic')}  codes={','.join(q.get('codes', []))} ans={q.get('answer')}"
+              + (f" 通過率={rate:.2f}" if rate is not None else ""))
         if a.with_text:
             print("   " + (" ".join(text.split()) if text else "（沒有文字，只有題目圖）"))
     print(f"-- {len(hits)} shown (limit {a.limit})")
@@ -9715,6 +9829,8 @@ def main():
     s.add_argument("--official", action="store_true",
                    help="only official 會考 items: numeric year, no `source` (mock paper) and no `gen` (generated)")
     s.add_argument("--with-text", action="store_true", help="add the PDF-extracted stem text of official items (symbols often lost)")
+    s.add_argument("--pass-band", choices=list(PASS_BANDS),
+                   help="national pass rate band: easy >= 0.7, mid 0.45-0.7, hard < 0.45 (exit 3 when the bank has no pass_rate)")
     s.add_argument("--limit", type=int, default=20); s.add_argument("--json", action="store_true")
     s = sub.add_parser("concepts"); s.add_argument("--code"); s.add_argument("--keyword")
     s.add_argument("--json", action="store_true")
@@ -12202,7 +12318,10 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/scripts/verify_deck.js" <<'AGENT_L
  *   [總結]   summary 重點總結頁的每條連結都找得到目標頁
  *   [驗算]   範例 steps 與 ans 裡用 = 接起來的算式逐段算數值核對（含字母的鏈要能代值才核對）
  *   [流程]   phase 名稱拼字、預測頁不放影片、半完成範例要留空格；預測頁標題不能寫出答案；
- *            一節用了六種以上十階段名稱時，缺提取練習、預測、出場券要提醒
+ *            一節用了六種以上十階段名稱時，缺提取練習、預測、課末檢核（非數學科是出場券或課末檢核）要提醒；
+ *            數學科（章節沒寫 subject 或 subject 是數學）不放暖身頁、自評頁、打字的出場券：phase 寫成
+ *            暖身／出場券／後設認知是錯誤，標題或內容像這三種頁（估一估、給自己打分數、用自己的話說…）是提醒；
+ *            非數學科保留出場券簡答，但自評頁一樣不放
  *   [角弧]   掃滑桿與鏡頭狀態時，SV.angle 沒註明 reflex 卻畫出超過 180° 的角弧（頂點翻面）就提醒
  *   [讀數]   SV.lens 鏡頭的 check(s) 在每個滑桿值與開關狀態執行，圖上讀數和量到的值不一致就報錯
  *            （開關的開與關 × 每個滑桿取樣值的完整組合；超過 20000 種時改成每種開關組合 × 一次動一個滑桿，並註明）
@@ -12761,10 +12880,58 @@ function checkTeacherNote(s, tag) {
 }
 
 /* ---------- 排頁流程 phase（math-concept-page 新增，名稱見 references/lesson-flow.md） ---------- */
-const PHASES = ['提取練習', '預測', '具體操作', '圖式連結', '工作範例', '半完成範例', '隨堂練習', '錯誤分析', '交錯練習', '出場券', '本節總結',
-  '題目拆解', '關鍵觀念', '逐步解', '最常錯', '類題'];
-const TEN = PHASES.slice(0, 10);                 // 完整十階段（不含本節總結與一題教學）
-const phaseBySec = new Map();                    // 「第 n 章 sec」→ 用到的十階段名稱
+// 第 10 階段：數學科是「課末檢核」（有標準答案的選擇題或數值題），非數學科保留「出場券」（簡答，不附自評）
+const PHASES = ['提取練習', '預測', '具體操作', '圖式連結', '工作範例', '半完成範例', '隨堂練習', '錯誤分析', '交錯練習', '課末檢核', '出場券',
+  '本節總結', '題目拆解', '關鍵觀念', '逐步解', '最常錯', '類題'];
+const TEN = PHASES.slice(0, 11);                 // 十階段的名稱（第 10 階段兩種寫法都算；不含本節總結與一題教學）
+const phaseBySec = new Map();                    // 「第 n 章 sec」→ { set: 用到的十階段名稱, math }
+/* 科目判斷（math-practice-kit 的 check_items.is_math_subject 用同一套，測試案例共用）：沒寫是數學；寫了「非數學」「非数学」
+   「non-math」「non math」「nonmath」「non_math」（連字號用 ‐ ‑ – — 也算）是非數學；有「數學」「数学」這個詞，或英文的整個字 math、mathematics 是數學
+   （aftermath、zhmath 不算）；其他科目不是數學。 */
+function isMathSubject(subject) {
+  let raw = String(subject === undefined || subject === null ? '' : subject).toLowerCase();
+  const compact = raw.replace(/\s+/g, '');
+  if (!compact) return true;
+  raw = raw.replace(/[_\u2010\u2011\u2012\u2013\u2014\u2015]/g, '-');   // non_math、Non‐math（各種連字號）都當成 non-math
+  if (/非(數學|数学|math)/.test(compact) || /(^|[^a-z])non[\s-]*math/.test(raw)) return false;
+  return /數學|数学/.test(compact) || /(^|[^a-z])math(ematics)?(?![a-z])/.test(raw);
+}
+const isMathChap = (chap) => isMathSubject(chap.subject);
+/* 數學科不放的三種頁（2026-12-07 Arry 決定照上游 math-classroom-kit 12-02、12-03 的規定）：
+   開頭的暖身提問頁、結尾「給自己打分數」的自評頁、打字的出場券（用自己的話說）。
+   phase 明寫成這三種 → 錯誤：名稱不會誤判，而且這是已經拍板的頁型，留著就是沒照新流程改。
+   只從標題、內容的字眼判斷 → 提醒：字眼可能出現在合法的頁（例如錯誤分析頁請學生說明錯因），要人看一眼。
+   非數學科保留出場券簡答，自評頁一樣不放。 */
+const MATH_BANNED = {
+  '暖身': ['暖身提問頁', '拿掉；要叫回舊觀念就改成有標準答案的「提取練習」'],
+  '出場券': ['打字的出場券', '改成有標準答案的「課末檢核」（見 lesson-flow.md）；非數學科請在章節加 subject（例如 subject: \'國文\'）'],
+  '後設認知': ['自評頁', '拿掉；課末檢核對答案就看得出會不會'],
+};
+// 要有完整的自評說法才提醒；單獨出現「自評」兩個字（例如「可給學生自評」）不算
+const SELF_RATE = /給自己打分數|掌握了多少|自評量表|自評分數|自我評分|自我評量/;
+const WARMUP_TITLE = /暖身|估一估|哪一個不一樣/;
+const TYPED_EXIT = /出場券|用自己的話(說|寫|講|解釋)/;
+const plainText = (x) => String(x || '').replace(/<[^>]*>/g, ' ');
+function checkIntroOutro(s, tag, visualHtml, math, firstOfSec) {
+  if (s.summary) return;
+  const title = plainText(s.title);
+  const body = [title, ...(s.points || []).map(plainText), s.example ? plainText(s.example.q) : '', plainText(visualHtml)].join(' ');
+  if (math && MATH_BANNED[s.phase]) {
+    err(`${tag}：數學科觀念頁不放${MATH_BANNED[s.phase][0]}（phase「${s.phase}」）；${MATH_BANNED[s.phase][1]}`);
+    return;
+  }
+  if (!math && s.phase === '後設認知') { err(`${tag}：觀念頁不放自評頁（phase「後設認知」）；拿掉，出場券只留簡答`); return; }
+  if (SELF_RATE.test(body) && !/錯誤分析/.test(s.phase || '')) {
+    warn(`${tag}：看起來是自評頁（「${body.match(SELF_RATE)[0]}」）；觀念頁不放自評量表，${math ? '用課末檢核的對答案代替' : '出場券只留簡答'}`);
+  }
+  if (!math) return;
+  if (WARMUP_TITLE.test(title) && (firstOfSec || /暖身/.test(title)) && !(s.example && s.example.ans)) {
+    warn(`${tag}：看起來是開頭的暖身提問頁（「${title.match(WARMUP_TITLE)[0]}」，沒有標準答案）；數學科不放暖身頁，要叫回舊觀念就改成有答案的「提取練習」`);
+  }
+  if (TYPED_EXIT.test(body) && s.phase !== '錯誤分析') {
+    warn(`${tag}：看起來是打字的出場券（「${body.match(TYPED_EXIT)[0]}」）；數學科改成有標準答案的「課末檢核」`);
+  }
+}
 // 預測頁不能先公布答案：取範例解答最後一個等號後面的值，標題裡出現就提醒
 function predictionLeak(s, tag) {
   if (s.phase !== '預測' || !s.example || !s.example.ans) return;
@@ -12774,9 +12941,9 @@ function predictionLeak(s, tag) {
     warn(`${tag}：預測頁的標題已經寫出答案「${last}」，學生還沒猜就看到了；答案留到下一頁的標題`);
   }
 }
-function checkPhase(s, tag, visualHtml) {
+function checkPhase(s, tag, visualHtml, math) {
   if (s.phase === undefined) return;
-  if (!PHASES.includes(s.phase)) warn(`${tag}：phase「${s.phase}」不在 lesson-flow.md 的清單裡（打錯字？）`);
+  if (!PHASES.includes(s.phase) && !(math && MATH_BANNED[s.phase]) && s.phase !== '後設認知') warn(`${tag}：phase「${s.phase}」不在 lesson-flow.md 的清單裡（打錯字？）`);
   predictionLeak(s, tag);
   if (s.phase === '半完成範例') {
     const shown = [s.example ? s.example.q : '', visualHtml || ''].join(' ');
@@ -12959,11 +13126,12 @@ DECK.forEach((chap, ci) => {
     (s.summary ? ['sec', 'secName', 'title', 'summary'] : ['sec', 'secName', 'title', 'points', 'visual']).forEach((k) => {
       if (s[k] === undefined || s[k] === null || s[k] === '') err(`${tag}：缺少必要欄位 ${k}`);
     });
+    const firstOfSec = !secsInChapter.has(s.sec);
     if (s.sec) secsInChapter.add(s.sec);
     if (TEN.includes(s.phase)) {
       const key = `${where} ${s.sec || ''}`.trim();
-      if (!phaseBySec.has(key)) phaseBySec.set(key, new Set());
-      phaseBySec.get(key).add(s.phase);
+      if (!phaseBySec.has(key)) phaseBySec.set(key, { set: new Set(), math: isMathChap(chap) });
+      phaseBySec.get(key).set.add(s.phase);
     }
     // math-concept-page：目錄與頂端麵包屑不排版數學式，標題裡的 \( \) 會以原始碼出現
     if (/\\\(/.test(String(s.title || ''))) warn(`${tag}：title 裡有 \\( \\)，目錄與頂端會顯示原始碼；標題改用 (a+b)²、√2 這類一般文字`);
@@ -13004,7 +13172,10 @@ DECK.forEach((chap, ci) => {
       if (joined.includes(w)) err(`${tag}：出現禁用詞「${w}」（超出指定範圍）`);
     });
 
-    if (typeof s.visual !== 'function') checkPhase(s, tag, typeof s.visual === 'string' ? s.visual : '');
+    if (typeof s.visual !== 'function') {
+      checkPhase(s, tag, typeof s.visual === 'string' ? s.visual : '', isMathChap(chap));
+      checkIntroOutro(s, tag, typeof s.visual === 'string' ? s.visual : '', isMathChap(chap), firstOfSec);
+    }
     // 執行 visual()
     if (typeof s.visual === 'function') {
       const h = makeHost();
@@ -13018,7 +13189,8 @@ DECK.forEach((chap, ci) => {
       let html = h._all.join('');
       if (!html.trim() && firstErr) { err(`${tag}：visual() 執行錯誤 → ${firstErr}`); return; }
       if (!html.trim()) { err(`${tag}：visual() 沒有產生任何內容`); return; }
-      checkPhase(s, tag, html);
+      checkPhase(s, tag, html, isMathChap(chap));
+      checkIntroOutro(s, tag, html, isMathChap(chap), firstOfSec);
 
       const hasCtrl = /class="ictrl"/.test(html) || /SV\.stepper/.test(String(s.visual));
 
@@ -13129,10 +13301,13 @@ DECK.forEach((chap, ci) => {
 });
 
 /* ---------- 完整十階段缺了關鍵階段（math-concept-page 新增） ----------
-   一節用了六種以上的十階段名稱，表示要走完整流程；這時少了提取練習、預測或出場券就提醒。 */
-phaseBySec.forEach((set, key) => {
+   一節用了六種以上的十階段名稱，表示要走完整流程；這時少了提取練習、預測或第 10 階段就提醒
+   （數學科的第 10 階段是課末檢核，非數學科是出場券）。 */
+phaseBySec.forEach(({ set, math }, key) => {
   if (set.size < 6) return;
-  const miss = ['提取練習', '預測', '出場券'].filter((p) => !set.has(p));
+  // 非數學科的第 10 階段用出場券或課末檢核都算
+  const miss = ['提取練習', '預測'].filter((p) => !set.has(p));
+  if (math ? !set.has('課末檢核') : !(set.has('出場券') || set.has('課末檢核'))) miss.push(math ? '課末檢核' : '出場券（或課末檢核）');
   if (miss.length) warn(`${key} 節：用了 ${set.size} 種十階段名稱，像是完整流程，卻少了「${miss.join('」「')}」（見 lesson-flow.md）`);
 });
 
@@ -13299,13 +13474,13 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/run_verify_tests.js" <<'AGEN
  *
  *   node tests/run_verify_tests.js
  *
- * 在系統暫存資料夾組出 17 份小教學頁（第 1 份 pass 含三章），跑 verify_deck.js 檢查結果（照執行順序）：
+ * 在系統暫存資料夾組出 18 份小教學頁（第 1 份 pass 含三章），跑 verify_deck.js 檢查結果（照執行順序）：
  *   1. pass           第 1 章 chains-pass（容易讀錯的等號鏈不誤報）、第 2 章 features-pass（二十個樣板、解說影片、
  *                     重點總結頁、老師備忘）、第 3 章 geometry-pass（SV.angleAt、優角、鏡頭 check 寫對）：0 個錯誤
  *   2. chains-fail    每頁一條算錯的鏈：每頁都要報出「等號鏈」錯誤
  *   3. features-fail  樣板參數、影片、總結頁、老師備忘寫錯：每頁代號都要出現在錯誤裡
  *   4. geometry-fail  角弧翻成大弧、鏡頭讀數用加常數、沒有 check、check 丟錯、開關 × 滑桿組合才錯：各自被抓到
- *   5. flow-fail      完整流程缺提取練習、出場券，預測頁標題寫出答案：提醒；精簡排法不提醒
+ *   5. flow-fail      完整流程缺提取練習、課末檢核，預測頁標題寫出答案：提醒；精簡排法不提醒
  *   6. old-svg        資料夾裡的 svg.js 是沒有 angleAt 的舊版：報錯並提示更新
  *   7. old-engine     章節檔用了 teacherNote，資料夾裡的 engine.js 卻是舊版：報錯
  *   8. old-style-note style.css 沒有備忘樣式：報錯
@@ -13319,6 +13494,9 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/run_verify_tests.js" <<'AGEN
  *  16. nonmath-pass   各科通用的 9 個按鈕樣板寫對：0 個錯誤、0 個提醒；第 1 章 10 頁全部算互動頁，第 2 章靜態寫法不算
  *  17. nonmath-fail   單選題兩個正解、錯誤選項沒回饋、答案對不到、步驟是空的、表格格數不同、事件不在時期裡、
  *                     標記找不到…，以及切到某一種畫面才出錯（deckTplStates）：每頁代號都要出現在錯誤裡
+ *  18. intro-outro    數學科 phase 寫暖身、出場券、後設認知：錯誤；標題或內容像暖身、自評、打字出場券：提醒；
+ *                     有答案的提取練習與課末檢核不誤判；非數學科（subject）的出場券不報、自評一樣提醒或報錯；
+ *                     subject「 Math 」仍是數學、「非數學（英語）」不是；非數學科用課末檢核當第 10 階段也算
  * 另外跑 tests/svg_angle_test.js（svg.js 的角弧在瀏覽器以外直接算）與 tests/plot_parse_test.js（算式解析的邊界）。
  * 全部符合時印出 VERIFY_TESTS ok 並 exit 0。改了 verify_deck.js、svg.js 或 templates.js 之後跑一次。
  */
@@ -13402,7 +13580,7 @@ expect(!gf.errors.some((l) => /「K[13] /.test(l)), 'geometry-fail：K1、K3 只
 
 const fl = run(makeDeck('flow-fail', ['flow-fail.js']));
 expect(fl.code === 0, 'flow-fail 只有提醒，應該 exit 0', fl.out);
-expect(fl.warns.some((l) => /1-1 節.*少了「提取練習」「出場券」/.test(l)), 'flow-fail：1-1 節缺提取練習與出場券沒有被提醒', fl.out);
+expect(fl.warns.some((l) => /1-1 節.*少了「提取練習」「課末檢核」/.test(l)), 'flow-fail：1-1 節缺提取練習與課末檢核沒有被提醒', fl.out);
 expect(!fl.warns.some((l) => /1-2 節/.test(l)), 'flow-fail：1-2 節是精簡排法，不該提醒', fl.out);
 expect(has(fl.warns, 'L1', /標題已經寫出答案「12」/), 'flow-fail：L1 預測頁洩答沒有被提醒', fl.out);
 expect(!pass.warns.some((l) => /像是完整流程|標題已經寫出答案/.test(l)), '通過的測試頁不該有排頁流程提醒', pass.out);
@@ -13493,6 +13671,22 @@ Array.from({ length: 14 }, (_, i) => 'N' + (i + 1)).forEach((k) => {
 });
 expect(nf.errors.some((l) => l.includes('「N13 ') && /切到第 3 種畫面（共 3 種）時出錯/.test(l)), 'nonmath-fail：N13 要說明是第幾種畫面出錯', nf.out);
 
+// 數學科不放暖身頁、自評頁、打字的出場券；非數學科保留出場券簡答、不放自評
+const io = run(makeDeck('intro-outro', ['intro-outro.js']));
+expect(io.code === 1, 'intro-outro 有 phase 寫成禁用頁型，應該 exit 1', io.out);
+['W1', 'W2', 'W3', 'X3', 'Y1'].forEach((k) => expect(io.errors.some((l) => l.includes(`「${k} `)), `intro-outro：${k} 應該是錯誤`, io.out));
+['W4', 'W5', 'W6', 'W8', 'X2'].forEach((k) => {
+  expect(io.warns.some((l) => l.includes(`「${k} `)), `intro-outro：${k} 應該被提醒`, io.out);
+  expect(!io.errors.some((l) => l.includes(`「${k} `)), `intro-outro：${k} 只該是提醒`, io.out);
+});
+expect(io.errors.some((l) => l.includes('「W2 ') && /subject/.test(l)), 'intro-outro：W2 要提示非數學科加 subject', io.out);
+expect(!io.errors.concat(io.warns).some((l) => /「X1 |先想起來|最後檢查兩題/.test(l)), 'intro-outro：非數學科出場券、提取練習、課末檢核不該被報', io.out);
+expect(!io.warns.some((l) => /1-2 節.*少了/.test(l)), 'intro-outro：1-2 節有課末檢核，不該提醒缺階段', io.out);
+expect(!io.errors.concat(io.warns).some((l) => /「W7 /.test(l)), 'intro-outro：單獨出現「自評」兩個字（W7）不該提醒', io.out);
+expect(!io.errors.concat(io.warns).some((l) => /「Y2 /.test(l)), 'intro-outro：subject 寫「非數學（英語）」的出場券不該被報', io.out);
+expect(!io.warns.some((l) => /5-1 節.*少了/.test(l)), 'intro-outro：非數學科用課末檢核當第 10 階段也算，不該提醒缺階段', io.out);
+expect(!io.warns.some((l) => /phase「(暖身|出場券|後設認知)」不在/.test(l)), 'intro-outro：禁用頁型不該再重複提醒「不在清單裡」', io.out);
+
 if (process.env.KEEP_TEST_DECKS) console.log('測試教學頁保留在 ' + work);   // 除錯用：保留資料夾
 else fs.rmSync(work, { recursive: true, force: true });
 if (fails.length) {
@@ -13500,8 +13694,14 @@ if (fails.length) {
   console.log(`VERIFY_TESTS failed=${fails.length}`);
   process.exit(1);
 }
-console.log('VERIFY_TESTS ok（17 份測試教學頁：各科按鈕樣板寫對不誤報、寫錯與切換畫面出錯都擋下、大括號、整條線消失、每章互動頁下限、?v= 沒換、字型缺字、共用檔落後、不誤報、新功能通過、算錯的鏈、寫錯的設定、翻面的角弧、對不上的讀數（含開關 × 滑桿組合）、排頁流程、舊版 svg.js、老師備忘寫錯、舊版 engine.js／style.css 都抓到；svg.js 角弧與 plot.js 解析測試通過）');
+console.log('VERIFY_TESTS ok（18 份測試教學頁：數學科不放暖身、自評、打字出場券，各科按鈕樣板寫對不誤報、寫錯與切換畫面出錯都擋下、大括號、整條線消失、每章互動頁下限、?v= 沒換、字型缺字、共用檔落後、不誤報、新功能通過、算錯的鏈、寫錯的設定、翻面的角弧、對不上的讀數（含開關 × 滑桿組合）、排頁流程、舊版 svg.js、老師備忘寫錯、舊版 engine.js／style.css 都抓到；svg.js 角弧與 plot.js 解析測試通過）');
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_RUN_VERIFY_TESTS_JS_5E28AA0FA4
+
+# math-concept-page/tests/subject_cases.json
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/subject_cases.json")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/subject_cases.json" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_SUBJECT_CASES_JSON_7ED6886980'
+[[null, true], ["", true], [" ", true], ["數學", true], ["國中數學", true], ["數學科", true], [" 數 學 ", true], ["数学", true], ["Math", true], ["MATH ", true], ["mathematics", true], ["applied math", true], ["數學 / 理化", true], ["非數學", false], ["非 數學", false], ["非数学", false], ["非 Math", false], ["Non-Math", false], ["non math", false], ["nonmath", false], ["非數學（英語）", false], ["國文", false], ["英語", false], ["自然", false], ["社會", false], ["English", false], ["aftermath", false], ["zhmath", false], [0, false], [false, false], ["non_math", false], ["Non‐math", false], ["non‑math", false], ["Non–Math", false], ["non—math", false], ["NON_MATH", false]]
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_SUBJECT_CASES_JSON_7ED6886980
 
 # math-concept-page/tests/svg_angle_test.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/svg_angle_test.js")"
@@ -13798,6 +13998,7 @@ class CardDeckTest(unittest.TestCase):
         src = "".join(p.read_text(encoding="utf-8") for p in out.glob("ch*.js"))
         self.assertNotIn(SECRET, src)
         self.assertIn("111-03", src)
+        self.assertIn('subject: "測試科"', src)   # 非數學科寫上 subject，verify_deck.js 才不會照數學的規定擋出場券
 
     def test_stats(self):
         st = cd.card_stats(str(self.bank), "TST-C01")
@@ -14773,6 +14974,127 @@ class ContentRepoTest(unittest.TestCase):
             self.assertIn("Z-9-9", out)
 
 
+def build_rated(root: Path, rated=True, items=None):
+    """通過率用的迷你 repo：預設一題有 pass_rate、一題沒有；items 可以整組換掉。"""
+    d = root / "會考題庫" / "data"
+    d.mkdir(parents=True)
+    if items is None:
+        items = [q("110-01", "110", ["S-8-1"]), q("110-02", "110", ["S-8-1"])]
+        if rated:
+            items[0]["pass_rate"] = 0.88
+    (d / "questions_110.json").write_text(json.dumps(items, ensure_ascii=False), encoding="utf-8")
+
+
+class PassBandTest(unittest.TestCase):
+    """--pass-band（2026-12-07 提案 9；審查修正 11、12）：easy ≥0.7、mid 0.45～0.7、hard <0.45；
+    題庫沒有通過率時結束碼 3，不假裝成功；比例或百分比看整個題庫；字串也讀；--json 帶換算後的 pass_rate。"""
+
+    def run_cr(self, repo, *args):
+        r = subprocess.run([sys.executable, str(SCRIPT), "--repo", str(repo), "questions", *args],
+                           capture_output=True, text=True)
+        return r.returncode, r.stdout, r.stderr
+
+    def repo_with(self, d, items):
+        repo = Path(d) / "repo"
+        build_rated(repo, items=items)
+        return repo
+
+    def test_band_filters_rated_items_and_reports_unrated(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d) / "repo"
+            build_rated(repo)
+            code, out, err = self.run_cr(repo, "--pass-band", "easy", "--json")
+            self.assertEqual(code, 0, err)
+            self.assertEqual([x["id"] for x in json.loads(out)], ["110-01"])
+            self.assertIn("略過 1 題沒有通過率", err)
+            code, out, err = self.run_cr(repo, "--pass-band", "hard", "--json")
+            self.assertEqual((code, json.loads(out)), (0, []))         # 有通過率、只是不在這一層：照常回 0
+            code, out, _ = self.run_cr(repo)
+            self.assertIn("通過率=0.88", out)
+
+    def test_no_rate_in_bank_exits_3(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d) / "repo"
+            build_rated(repo, rated=False)
+            code, out, err = self.run_cr(repo, "--pass-band", "mid", "--json")
+            self.assertEqual(code, 3)
+            self.assertEqual(out, "")
+            self.assertIn("題庫沒有通過率資料，無法分層", err)
+
+    def test_no_match_on_other_filters_same_exit_as_without_band(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d) / "repo"
+            build_rated(repo, rated=False)
+            plain = self.run_cr(repo, "--code", "Z-9-9", "--json")
+            banded = self.run_cr(repo, "--code", "Z-9-9", "--pass-band", "easy", "--json")
+            self.assertEqual(plain[0], banded[0])
+            self.assertEqual(json.loads(banded[1]), [])
+
+    def test_bank_wide_scale_one_means_100_or_1_percent(self):
+        with tempfile.TemporaryDirectory() as d:
+            items = [q("110-01", "110", ["S-8-1"], pass_rate=1), q("110-02", "110", ["S-8-1"], pass_rate=0.5)]
+            code, out, _ = self.run_cr(self.repo_with(d, items), "--pass-band", "easy", "--json")
+            self.assertEqual([x["id"] for x in json.loads(out)], ["110-01"])     # 比例制：1 是 100%
+        with tempfile.TemporaryDirectory() as d:
+            items = [q("110-01", "110", ["S-8-1"], pass_rate=1), q("110-02", "110", ["S-8-1"], pass_rate=62)]
+            code, out, _ = self.run_cr(self.repo_with(d, items), "--pass-band", "hard", "--json")
+            got = {x["id"]: x for x in json.loads(out)}
+            self.assertEqual(list(got), ["110-01"])                               # 百分比制：1 是 1%
+            self.assertAlmostEqual(got["110-01"]["pass_rate"], 0.01)
+            self.assertEqual(got["110-01"]["pass_rate_raw"], 1)
+
+    def test_string_and_synonym_and_json_converted_rate(self):
+        with tempfile.TemporaryDirectory() as d:
+            items = [q("110-01", "110", ["S-8-1"], pass_rate="0.62"), q("110-02", "110", ["S-8-1"], passRate=0.3)]
+            code, out, _ = self.run_cr(self.repo_with(d, items), "--pass-band", "mid", "--json")
+            rows = json.loads(out)
+            self.assertEqual([x["id"] for x in rows], ["110-01"])
+            self.assertEqual(rows[0]["pass_rate"], 0.62)
+            self.assertEqual(rows[0]["pass_rate_raw"], "0.62")
+            code, out, _ = self.run_cr(self.repo_with(Path(d) / "b", items), "--pass-band", "hard", "--json")
+            rows = json.loads(out)
+            self.assertEqual((rows[0]["id"], rows[0]["pass_rate"], rows[0]["passRate"]), ("110-02", 0.3, 0.3))
+
+    def test_band_edges(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import content_repo as cr
+        self.assertTrue(cr.in_band(0.7, "easy"))
+        self.assertTrue(cr.in_band(0.45, "mid") and not cr.in_band(0.7, "mid"))
+        self.assertTrue(cr.in_band(0.4499, "hard") and not cr.in_band(0.45, "hard"))
+        self.assertIsNone(cr.pass_rate({"pass_rate": None}))
+        self.assertIsNone(cr.pass_rate({"pass_rate": True}))
+        self.assertIsNone(cr.pass_rate({"pass_rate": "abc"}))
+        self.assertEqual(cr.rate_scale([{"pass_rate": 0.4}, {"correct_rate": "73"}, {"pass_rate": 55}]), 100.0)
+        self.assertEqual(cr.rate_scale([{"pass_rate": 0.4}, {"pass_rate": 0.5}, {"pass_rate": 150}]), 1.0)
+        self.assertAlmostEqual(cr.pass_rate({"pass_rate": "62%"}, 1.0), 0.62)
+
+    def test_review_rate_cases(self):
+        """審查第二輪 D：S1 混用兩制要警告；S2 帶 % 的字串只換算那一題；S5 只有一題寫錯（150）不影響整庫；
+        S7 百分比制題庫裡的 1 是 1%。"""
+        with tempfile.TemporaryDirectory() as d:
+            items = [q("110-01", "110", ["S-8-1"], pass_rate=0.5), q("110-02", "110", ["S-8-1"], pass_rate=0.3),
+                     q("110-03", "110", ["S-8-1"], pass_rate=62)]
+            code, out, err = self.run_cr(self.repo_with(d, items), "--pass-band", "mid", "--json")
+            self.assertIn("混用比例制", err)                                                 # S1
+            self.assertEqual([x["id"] for x in json.loads(out)], ["110-01"])
+        with tempfile.TemporaryDirectory() as d:
+            items = [q("110-01", "110", ["S-8-1"], pass_rate="62%"), q("110-02", "110", ["S-8-1"], pass_rate=0.9)]
+            code, out, err = self.run_cr(self.repo_with(d, items), "--pass-band", "mid", "--json")
+            self.assertEqual([(x["id"], x["pass_rate"]) for x in json.loads(out)], [("110-01", 0.62)])   # S2
+            self.assertNotIn("混用", err)
+        with tempfile.TemporaryDirectory() as d:
+            items = [q("110-01", "110", ["S-8-1"], pass_rate=0.8), q("110-02", "110", ["S-8-1"], pass_rate=0.75),
+                     q("110-03", "110", ["S-8-1"], pass_rate=150)]
+            code, out, err = self.run_cr(self.repo_with(d, items), "--pass-band", "easy", "--json")
+            self.assertEqual(sorted(x["id"] for x in json.loads(out)), ["110-01", "110-02"])      # S5
+            self.assertIn("超出範圍", err)
+        with tempfile.TemporaryDirectory() as d:
+            items = [q("110-01", "110", ["S-8-1"], pass_rate=62), q("110-02", "110", ["S-8-1"], pass_rate=45),
+                     q("110-03", "110", ["S-8-1"], pass_rate=1)]
+            code, out, err = self.run_cr(self.repo_with(d, items), "--pass-band", "hard", "--json")
+            rows = json.loads(out)
+            self.assertEqual([(x["id"], x["pass_rate"]) for x in rows], [("110-03", 0.01)])          # S7
+
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_CONTENT_REPO_PY_FF9EEB958D
@@ -15047,6 +15369,54 @@ class NewDeckBumpTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_NEW_DECK_BUMP_PY_E0465536B9
+
+# math-concept-page/tests/test_subject_rule.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_subject_rule.py")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_subject_rule.py" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_SUBJECT_RULE_PY_B6A11AD5B2'
+"""科目判斷的兩份實作要一致（2026-12-07 審查修正 13、14）：verify_deck.js 的 isMathSubject 與
+math-practice-kit 的 check_items.is_math_subject。沒寫是數學；去空白、轉小寫後含「非數學」「非math」是非數學；
+有「數學」「数学」或英文的整個字 math、mathematics 是數學（aftermath 不算）；其他科目不是數學。
+
+需要 node；同一個 skills 資料夾裡沒有 math-practice-kit 時只測 JS 那一份。
+"""
+import json
+import re
+import shutil
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[1]
+VERIFY = HERE / "scripts" / "verify_deck.js"
+KIT = HERE.parent / "math-practice-kit" / "scripts"
+# 兩邊共用同一組案例（math-practice-kit 的測試也讀這個檔）
+CASES = [tuple(x) for x in json.loads((Path(__file__).resolve().parent / "subject_cases.json").read_text(encoding="utf-8"))]
+
+
+def js_results():
+    src = VERIFY.read_text(encoding="utf-8")
+    m = re.search(r"function isMathSubject\(subject\) \{.*?\n\}", src, re.S)
+    code = m.group(0) + "\nconsole.log(JSON.stringify(%s.map(isMathSubject)));" % json.dumps([c for c, _ in CASES], ensure_ascii=False)
+    r = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=60)
+    return json.loads(r.stdout)
+
+
+@unittest.skipUnless(shutil.which("node"), "沒有 node")
+class SubjectRule(unittest.TestCase):
+    def test_js_rule(self):
+        self.assertEqual(js_results(), [want for _, want in CASES])
+
+    @unittest.skipUnless((KIT / "check_items.py").is_file(), "沒有 math-practice-kit")
+    def test_python_rule_matches_js(self):
+        sys.path.insert(0, str(KIT))
+        import check_items
+        self.assertEqual([check_items.is_math_subject(c) for c, _ in CASES], js_results())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_SUBJECT_RULE_PY_B6A11AD5B2
 
 # math-concept-page/tests/fixtures/braces-plot.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/braces-plot.js")"
@@ -15356,7 +15726,7 @@ AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_FEATURES_PASS_JS_4EB36D4ED1
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/flow-fail.js")"
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/flow-fail.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_FLOW_FAIL_JS_F43563A32B'
 /* 回歸測試：排頁流程的兩個提醒。
-   1-1 節用了六種十階段名稱（看起來是完整流程），卻沒有提取練習與出場券 → 提醒
+   1-1 節用了六種十階段名稱（看起來是完整流程），卻沒有提取練習與課末檢核 → 提醒
    L1 預測頁的標題直接寫出範例答案 → 提醒
    1-2 節只用三種名稱（考前複習的精簡排法）→ 不提醒缺階段 */
 window.DECK = window.DECK || [];
@@ -15598,6 +15968,70 @@ window.DECK = window.DECK || [];
   ] });
 })();
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_INTERACTIVE_COUNT_JS_ED2B66489A
+
+# math-concept-page/tests/fixtures/intro-outro.js
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/intro-outro.js")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/intro-outro.js" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_INTRO_OUTRO_JS_E39A6D8D19'
+/* 回歸測試：數學科不放暖身頁、自評頁、打字的出場券（2026-12-07，照上游 math-classroom-kit 12-02、12-03 的規定）。
+   第 1 章（數學，沒寫 subject）：
+     W1 phase 暖身、W2 phase 出場券、W3 phase 後設認知 → 錯誤
+     W4 節的第一頁標題「估一估」又沒有答案 → 提醒；W5 內容寫「給自己打分數」→ 提醒；W6 題目要「用自己的話說」→ 提醒
+     W7 只寫「可以給學生自評」（單獨的「自評」兩個字）→ 不報；W8 寫「自評分數」→ 提醒
+     1-2 節走完整十階段、第 10 階段是課末檢核，第一頁是有答案的提取練習 → 不提醒缺階段、不誤判成暖身
+   第 2 章（subject: '國文'）：
+     X1 phase 出場券（簡答）→ 不報；X2 內容是自評量表 → 提醒；X3 phase 後設認知 → 錯誤
+   第 3 章（subject: ' Math '，去空白轉小寫後含 math）：Y1 phase 出場券 → 錯誤（仍是數學科）
+   第 4 章（subject: '非數學（英語）'）：Y2 phase 出場券 → 不報
+   第 5 章（subject: '社會'）：完整十階段、第 10 階段用課末檢核 → 不提醒缺階段 */
+window.DECK = window.DECK || [];
+(function () {
+  const fb = (h) => { h.innerHTML = SV.fbox([{ tex: 'x' }]); };
+  const pg = (sec, title, phase, extra) => Object.assign({ sec, secName: '流程', title, points: ['回歸測試頁。'], visual: fb },
+    phase ? { phase } : {}, extra || {});
+  window.DECK.push({
+    ch: 1, title: '數學流程', color: '#0f766e', sections: ['1-1 禁用頁', '1-2 完整'],
+    slides: [
+      pg('1-1', 'W4 估一估：這個正方形面積大約多少', null),
+      pg('1-1', 'W1 上課前先想一想', '暖身'),
+      pg('1-1', 'W2 今天學到什麼', '出場券'),
+      pg('1-1', 'W3 這節課我學會了嗎', '後設認知'),
+      pg('1-1', 'W5 回頭看看', null, { points: ['給自己打分數：1 到 5 分。'] }),
+      pg('1-1', 'W6 說說看', null, { example: { q: '用自己的話說明平方根是什麼。' } }),
+      pg('1-1', 'W7 練習題', null, { points: ['做完可以給學生自評，再對答案。'], example: { q: '5 的平方？', ans: '5²＝25' } }),
+      pg('1-1', 'W8 回頭看看', null, { points: ['自評分數：1 到 5 分。'] }),
+      pg('1-2', '先想起來：平方', '提取練習', { example: { q: '3 的平方是多少？', ans: '3²＝9' } }),
+      pg('1-2', '猜猜看', '預測'),
+      pg('1-2', '拼拼看', '具體操作'),
+      pg('1-2', '對到算式', '圖式連結'),
+      pg('1-2', '看一題', '工作範例'),
+      pg('1-2', '換你做', '隨堂練習'),
+      pg('1-2', '混著練', '交錯練習'),
+      pg('1-2', '最後檢查兩題', '課末檢核', { example: { q: '4 的平方是多少？', ans: '4²＝16' } }),
+    ],
+  });
+  window.DECK.push({
+    ch: 2, title: '國文流程', color: '#b45309', subject: '國文', sections: ['2-1 出場券'],
+    slides: [
+      pg('2-1', 'X1 出場券：一句話說出主旨', '出場券'),
+      pg('2-1', 'X2 回頭看看', null, { points: ['自評量表：我能找出主旨（1～5）。'] }),
+      pg('2-1', 'X3 我掌握了多少', '後設認知'),
+    ],
+  });
+  window.DECK.push({
+    ch: 3, title: '英文寫的科目', color: '#1d4ed8', subject: ' Math ', sections: ['3-1 數學'],
+    slides: [pg('3-1', 'Y1 今天學到什麼', '出場券')],
+  });
+  window.DECK.push({
+    ch: 4, title: '非數學', color: '#be185d', subject: '非數學（英語）', sections: ['4-1 英語'],
+    slides: [pg('4-1', 'Y2 一句話寫重點', '出場券')],
+  });
+  window.DECK.push({
+    ch: 5, title: '社會流程', color: '#4d7c0f', subject: '社會', sections: ['5-1 完整'],
+    slides: ['提取練習', '預測', '具體操作', '圖式連結', '工作範例', '隨堂練習', '課末檢核'].map((ph) => pg('5-1', 'Z ' + ph, ph,
+      { example: { q: '題目', ans: '答案' } })),
+  });
+})();
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_FIXTURES_INTRO_OUTRO_JS_E39A6D8D19
 
 # math-concept-page/tests/fixtures/layout-clip.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/layout-clip.js")"

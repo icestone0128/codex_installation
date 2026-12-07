@@ -317,8 +317,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.6.3"
-  last-updated: "2026-12-06"
+  version: "0.7.0"
+  last-updated: "2026-12-07"
 ---
 
 # Voice Reply
@@ -345,7 +345,25 @@ here. The flags that pick each route, and behaviour only this script defines:
   this machine: the chain skips the Breeze Blue cloud clone, takes `--clone-engine`
   as a usage error, and runs a GPU runner only when `engines.json` marks it
   `"local": true`. With nothing local on, it stops with
-  `stop=local-only-clone cloud=skipped`.
+  `stop=local-only-clone cloud=skipped` plus a `how=` hint for switching VoxCPM2 on.
+- Local-only profile (2026-12-07): a `breeze_voice.json` with no `voice_id` but with
+  `"gender": "female|male"` and `"local_clone_consent": true` (written by
+  `voxcpm2-voice-cloner`'s `voice_cloner.py mark-local`) never reaches the Breeze Blue
+  cloud clone: it takes the same local chain (Ming -> BreezyVoice -> VoxCPM2 -> stop,
+  `skip=breeze-clone reason=local-only-profile`). Every cloud engine with such a profile
+  is a usage error (`breeze-profile-local-only`, exit 2): `--clone-engine fish|elevenlabs`
+  and `--engine breeze|elevenlabs|edge|drama3` (cloud Drama 3), even when the file also
+  holds a Fish or ElevenLabs voice ID. Using a cloud clone needs a cloud clone of that
+  voice made first and the user's separate confirmation. A file without `voice_id` that
+  lacks either key stops with `breeze-profile-missing-voice-id` (exit 2); it never turns
+  into a general TTS voice or someone else's clone. `gender` is read with case and
+  surrounding spaces ignored (`" Female "` is female; 女／女性 and 男／男性 are read too); any
+  other value counts as no gender.
+- Gender of a cloned voice (every profile, cloud or local-only): it is the speaker's own,
+  so the profile decides. Without `--voice-gender` the profile's gender is used; a
+  `--voice-gender` that contradicts it stops with exit 2 and
+  `breeze-profile-gender-conflict:<name> profile gender=<g> but --voice-gender <g>`.
+  Only a profile with no usable `gender` takes the flag.
 - Opt-in clones (only when the user names them): `--clone-engine fish` or
   `--clone-engine elevenlabs` speaks with the `fish_voice_id` / `elevenlabs_voice_id`
   stored in the profile's `breeze_voice.json` (the user creates that clone in the
@@ -505,16 +523,28 @@ Breeze Blue voices come from two places:
 - Public catalog (`voice-reply --list-breeze-voices`): built-in defaults below.
 - Private profile (`--breeze-profile <name>`): a cloned voice the speaker has
   consented to, stored outside the skill in
-  `<profiles dir>/<name>/breeze_voice.json` (`voice_id`, `gender`). Profiles
+  `<profiles dir>/<name>/breeze_voice.json` (`voice_id`, `gender`; a local-only
+  profile has `gender` and `local_clone_consent` and no `voice_id`, see above). Profiles
   dir is `VOICE_REPLY_PROFILES_DIR`, else `~/.codex/voxcpm2-voice-cloner/voices`.
-  The local VoxCPM2 fallback runs only when the profile file also sets
+  The local VoxCPM2 step runs only when the profile file also sets
   `"local_clone_consent": true`, `engines.json` sets `"voxcpm2": {"enabled": true}`, and the
-  `voxcpm2-voice-cloner` runtime exists;
-  it is far slower than the cloud (about 18 minutes for one short sentence on
-  a MacBook Air CPU, most of it model loading). Defaults: `--device cpu`
-  (`VOICE_REPLY_VOXCPM2_DEVICE`; MPS ran out of memory) and `--steps 4`
-  (`VOICE_REPLY_VOXCPM2_STEPS`, the skill's quality floor). Tell the user
-  before waiting on it.
+  `voxcpm2-voice-cloner` runtime exists; otherwise the route stops with
+  `voxcpm2-skipped`, `voxcpm2-off` or `voxcpm2-unavailable` and a `how=` hint
+  (enable it in `engines.json`, or install the runtime with that skill's
+  `setup_runtime.sh`: the first clone downloads about 4.6 GB, so ask first).
+  It is far slower than the cloud (about 18 minutes for one short sentence on
+  a MacBook Air CPU, most of it model loading). Defaults: `--device auto`
+  (`VOICE_REPLY_VOXCPM2_DEVICE`; the official runtime picks CUDA, then MPS in
+  float32 on Apple Silicon, then CPU; any value `voice_cloner.py --device` takes,
+  such as `cpu`, `mps`, `cuda:1` or `xpu`, is passed as given). The float32 model
+  needs about 9 GiB of Metal memory, so on an 8 GB Mac MPS runs out: with `auto`
+  (the default, or written out) the clone retries once on CPU (`retry=voxcpm2-cpu
+  reason=mps-out-of-memory`), only when the runtime's error says MPS ran out of memory;
+  CUDA or CPU running out of memory, and an explicit device, stop as `voxcpm2-failed`. Set
+  `VOICE_REPLY_VOXCPM2_DEVICE=cpu` on such a Mac to skip the failed MPS attempt.
+  `WARN:` lines from `voice_cloner.py` (such as an `--out` inside a Git repo that no
+  `.gitignore` rule covers) are passed on to stderr after a successful clone. `--steps 4` (`VOICE_REPLY_VOXCPM2_STEPS`, the
+  skill's quality floor). Tell the user before waiting on it.
   Never write a private voice ID into the skill, a repo, or LazyPack. Use a
   profile only when the user asks for that person's voice by name.
 
@@ -834,6 +864,9 @@ The helper `breeze-voice` is installed next to `voice-reply`.
    Sample: one speaker, no music, WAV or MP3, 3 s or longer, 5 MB or less.
    It writes `<profiles dir>/<name>/breeze_voice.json`. For the local fallback,
    also import the same sample into `voxcpm2-voice-cloner` under the same name.
+   Without a Breeze Blue clone, a profile made in `voxcpm2-voice-cloner` becomes
+   usable here with its `voice_cloner.py mark-local --voice <name> --voice-gender
+   female|male --consent` (local-only profile: local engines only, no upload).
 5. Test: `voice-reply --breeze-profile <name> "測試我的聲音"`.
 
 ## Fish Audio Drama 3 Setup (optional)
@@ -932,6 +965,7 @@ voice-reply --engine say --dry-run "離線備援測試"  # 沒有性別：預期
 voice-reply --engine say --say-voice Meijia --dry-run "指定 say 聲音"  # 明確指定 say 聲音才可不帶性別
 voice-reply --engine say --voice-gender male --dry-run "男聲本機測試"    # 預期 mode=macos-neural voice=Chenghan
 voice-reply --engine say --voice-gender female --dry-run "女聲本機測試"  # 預期 mode=macos-neural voice=Shufen
+voice-reply --breeze-profile <只在本機的 profile> --dry-run "本機克隆測試"  # 預期 skip=breeze-clone reason=local-only-profile；VoxCPM2 沒開時 stop=local-only-clone 加 how=
 voice-reply --list-macos-voices
 voice-reply --voice-gender female --dry-run "逐家好，今仔日欲學啥物？"  # 預期 stop=taigi-ask、exit 3，不合成
 voice-reply --voice-gender female --dry-run --out /tmp/play-test.mp3 --play "存檔並播放測試"  # 預期 dry-run play=after-save
@@ -2568,6 +2602,8 @@ Narration (--use narration; 2026-11-01):
 
 Cloned voice (--breeze-profile): Ming clone -> BreezyVoice clone -> Breeze Blue clone ->
 local VoxCPM2 -> stop. --clone-engine fish|elevenlabs is opt-in only and never falls back.
+A local-only profile (breeze_voice.json with gender and local_clone_consent: true but no
+voice_id) always takes the local chain: Ming -> BreezyVoice -> VoxCPM2 -> stop.
 
 Reply (default --use reply; decided 2026-11-01): Edge-TTS -> Apple neural -> say.
 --engine elevenlabs or breeze still starts a reply there on request; Fish Audio Drama 3
@@ -2789,6 +2825,7 @@ def parse_args() -> argparse.Namespace:
             "Private voice profile name (e.g. your own consented clone). Reads "
             "<profiles dir>/<name>/breeze_voice.json and implies --engine breeze; with "
             "--engine say or local Drama 3 the clone chain skips Breeze Blue (Ming -> BreezyVoice -> VoxCPM2). "
+            "A profile with gender and local_clone_consent but no voice_id always takes that local chain. "
             "Profiles dir: VOICE_REPLY_PROFILES_DIR, else "
             "~/.codex/voxcpm2-voice-cloner/voices."
         ),
@@ -2999,12 +3036,38 @@ def load_breeze_profile(args: argparse.Namespace) -> str | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        return f"breeze-profile-unavailable:{path}:{type(exc).__name__}"
+        return (f"breeze-profile-unavailable:{path}:{type(exc).__name__} how=a profile made only on this machine "
+                "needs voxcpm2-voice-cloner `voice_cloner.py mark-local --voice <name> --voice-gender female|male "
+                "--consent` (after the speaker agrees)")
+    if not isinstance(data, dict):
+        return f"breeze-profile-unavailable:{path}:not-an-object"
     voice_id = str(data.get("voice_id", "")).strip()
-    if not voice_id:
-        return f"breeze-profile-missing-voice-id:{path}"
-    args.breeze_voice_id = args.breeze_voice_id or voice_id
-    args.voice_gender = args.voice_gender or data.get("gender")
+    gender = str(data.get("gender") or "").strip().lower()
+    gender = {"女": "female", "女性": "female", "女聲": "female", "男": "male", "男性": "male", "男聲": "male"}.get(gender, gender)
+    # A profile made only on this machine has no Breeze Blue voice_id. It may clone locally when it
+    # states the speaker's gender and their consent to local cloning; it never reaches the cloud clone.
+    local_only_profile = not voice_id and gender in ("female", "male") and data.get("local_clone_consent") is True
+    if not voice_id and not local_only_profile:
+        return (f"breeze-profile-missing-voice-id:{path} how=a local-only profile needs "
+                '"gender": "female|male" and "local_clone_consent": true (voice_cloner.py mark-local)')
+    cloud_engine = args.engine in ("breeze", "elevenlabs", "edge") or (
+        args.engine == "drama3" and args.drama3_backend != "local")
+    if local_only_profile and (args.clone_engine != "auto" or cloud_engine):
+        # The speaker agreed to cloning on this machine only: no cloud clone engine, whatever the flags say.
+        used = f"--clone-engine {args.clone_engine}" if args.clone_engine != "auto" else f"--engine {args.engine}"
+        return (f"breeze-profile-local-only:{args.breeze_profile} is a local-only profile (no Breeze Blue voice_id), "
+                f"so {used} would send the text to a cloud service. Drop it and the local chain runs. Using a cloud "
+                "clone needs a cloud clone of this voice made first and the user's separate confirmation.")
+    args.local_only_profile = local_only_profile
+    args.breeze_voice_id = args.breeze_voice_id or voice_id or None
+    # Profiles are hand-edited: " Female " means female. Anything else leaves the gender unknown (asked for).
+    profile_gender = gender if gender in ("female", "male") else None
+    if args.voice_gender and profile_gender and args.voice_gender != profile_gender:
+        # A cloned voice is the speaker's own voice, so its gender comes from the profile.
+        return (f"breeze-profile-gender-conflict:{args.breeze_profile} profile gender={profile_gender} but "
+                f"--voice-gender {args.voice_gender}. A cloned voice keeps the speaker's own gender, which the "
+                "profile decides: drop --voice-gender, or fix the profile if it is wrong.")
+    args.voice_gender = args.voice_gender or profile_gender
     if args.engine in ("elevenlabs", "edge") or (args.engine == "drama3" and args.drama3_backend != "local"):
         # These would silently become a Breeze Blue clone; the named clouds have their own flag.
         return (f"breeze-profile-engine-conflict: --engine {args.engine} is not a clone engine. Drop --engine, "
@@ -3012,8 +3075,9 @@ def load_breeze_profile(args: argparse.Namespace) -> str | None:
     # Clone chain start: auto begins at Ming; --engine breeze keeps the old Breeze-first start.
     # --engine say and local Drama 3 mean the text must stay on this machine: the same chain
     # without the Breeze Blue cloud clone (Ming -> BreezyVoice -> VoxCPM2 -> stop).
-    args.clone_local_only = args.engine == "say" or (args.engine == "drama3" and args.drama3_backend == "local")
-    if args.clone_local_only:
+    args.text_local_only = args.engine == "say" or (args.engine == "drama3" and args.drama3_backend == "local")
+    args.clone_local_only = local_only_profile or args.text_local_only
+    if args.clone_local_only and args.engine not in GPU_ENGINES:
         args.clone_start = "ming"
     else:
         args.clone_start = args.engine if args.engine in GPU_ENGINES else ("ming" if args.engine == "auto" else "breeze")
@@ -3038,15 +3102,21 @@ def voxcpm2_clone_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     tool = Path(__file__).resolve().parents[2] / "voxcpm2-voice-cloner/scripts/voice_cloner.py"
     if not python.exists() or not tool.exists():
         return False, f"voxcpm2-unavailable:{'runtime' if not python.exists() else 'skill'}"
-    command = [
-        str(python), str(tool), "clone",
-        "--voice", args.breeze_profile, "--text", text, "--consent",
-        # MPS ran out of memory on an 8 GB MacBook Air; CPU works (slowly).
-        "--device", os.environ.get("VOICE_REPLY_VOXCPM2_DEVICE", "cpu"),
-        "--steps", os.environ.get("VOICE_REPLY_VOXCPM2_STEPS", "4"),
-    ]
+    # auto = CUDA, then MPS (Apple Silicon, float32), then CPU, decided by the official runtime.
+    # An explicit VOICE_REPLY_VOXCPM2_DEVICE (cpu, mps, cuda, cuda:N, xpu) is used as given.
+    device = os.environ.get("VOICE_REPLY_VOXCPM2_DEVICE", "").strip().lower() or "auto"
+    auto = device == "auto"
+
+    def command(dev: str) -> list[str]:
+        return [
+            str(python), str(tool), "clone",
+            "--voice", args.breeze_profile, "--text", text, "--consent",
+            "--device", dev,
+            "--steps", os.environ.get("VOICE_REPLY_VOXCPM2_STEPS", "4"),
+        ]
+
     if args.dry_run:
-        return True, f"dry-run mode=voxcpm2-local-clone voice={args.breeze_profile}"
+        return True, f"dry-run mode=voxcpm2-local-clone voice={args.breeze_profile} device={device}"
     keep_file = bool(args.out)
     if keep_file:
         target = Path(args.out).expanduser()
@@ -3055,16 +3125,54 @@ def voxcpm2_clone_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         os.close(fd)
         target = Path(name)
     try:
-        subprocess.run(command + ["--output", str(target)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        try:
+            done = subprocess.run(command(device) + ["--output", str(target)], check=True,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        except subprocess.CalledProcessError as exc:
+            # The float32 model needs about 9 GiB of Metal memory, so an 8 GB Mac runs out on MPS.
+            # Only auto (default or written out) retries, once, on CPU, and only when the runtime
+            # reports that MPS ran out of memory: the same profile, just slower. CUDA or CPU running
+            # out of memory, and an explicit device, are failures.
+            if not auto or not MPS_OOM.search(exc.stderr or ""):
+                raise
+            print("retry=voxcpm2-cpu reason=mps-out-of-memory (set VOICE_REPLY_VOXCPM2_DEVICE=cpu to skip MPS)",
+                  file=sys.stderr)
+            device = "cpu"
+            done = subprocess.run(command(device) + ["--output", str(target)], check=True,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        # voice_cloner.py prints WARN: lines (for example an output file inside a Git repo that no
+        # .gitignore rule covers); they are for the user, so pass them on.
+        for line in (getattr(done, "stderr", None) or "").splitlines():
+            if line.startswith("WARN:"):
+                print(line, file=sys.stderr)
         if not keep_file:
             play_file(target)
-        return True, f"mode=voxcpm2-local-clone voice={args.breeze_profile} output={target if keep_file else '<temp>'}"
+        return True, (f"mode=voxcpm2-local-clone voice={args.breeze_profile} device={device} "
+                      f"output={target if keep_file else '<temp>'}")
     except subprocess.CalledProcessError as exc:
         tail = " ".join((exc.stderr or "").split())[-200:]
         return False, f"voxcpm2-failed:{tail}"
     finally:
         if not keep_file:
             target.unlink(missing_ok=True)
+
+
+MPS_OOM = re.compile(r"\bmps\b[^\n]*out of memory|out of memory[^\n]*\bmps\b", re.IGNORECASE)
+
+
+def voxcpm2_how(msg: str) -> str:
+    """How to switch VoxCPM2 on, for a local clone that stopped. Never a different voice."""
+    if msg.startswith("voxcpm2-off"):
+        return f' how=set "voxcpm2": {{"enabled": true}} in {engines_config_path()}'
+    if msg.startswith("voxcpm2-unavailable:runtime"):
+        return (" how=install the runtime with voxcpm2-voice-cloner/scripts/setup_runtime.sh, then enable it in "
+                "engines.json (the first clone downloads about 4.6 GB of model weights; ask before both)")
+    if msg.startswith("voxcpm2-unavailable:skill"):
+        return " how=install the voxcpm2-voice-cloner skill next to voice-reply"
+    if msg.startswith("voxcpm2-skipped:profile-lacks-local_clone_consent"):
+        return (' how=only after the speaker agrees: add "local_clone_consent": true to the profile '
+                "(voice_cloner.py mark-local)")
+    return ""
 
 
 def engines_config_path() -> Path:
@@ -4432,7 +4540,7 @@ async def speak(args: argparse.Namespace) -> int:
         print("--clone-engine needs --breeze-profile <name>.", file=sys.stderr)
         return 2
 
-    if args.clone_engine != "auto" and getattr(args, "clone_local_only", False):
+    if args.clone_engine != "auto" and getattr(args, "text_local_only", False):
         print(f"--clone-engine {args.clone_engine} is a cloud clone; text that must stay on this "
               "machine (--engine say, local Drama 3) uses Ming -> BreezyVoice -> VoxCPM2 only.", file=sys.stderr)
         return 2
@@ -4558,11 +4666,13 @@ async def speak(args: argparse.Namespace) -> int:
             print(f"fallback=next-clone reason={msg}", file=sys.stderr)
 
     if args.breeze_profile and args.clone_local_only:
-        # Text that must stay on this machine skips the Breeze Blue cloud clone: VoxCPM2 or stop.
-        print("skip=breeze-clone reason=local-only", file=sys.stderr)
+        # Text that must stay on this machine, or a profile without a Breeze Blue voice_id, skips the
+        # Breeze Blue cloud clone: VoxCPM2 or stop.
+        reason = "local-only-profile" if getattr(args, "local_only_profile", False) else "local-only"
+        print(f"skip=breeze-clone reason={reason}", file=sys.stderr)
         ok, msg = voxcpm2_clone_file(text, args)
         if not ok:
-            msg = f"{msg} stop=local-only-clone cloud=skipped"
+            msg = f"{msg} stop=local-only-clone cloud=skipped{voxcpm2_how(msg)}"
         print(msg, file=sys.stdout if ok else sys.stderr)
         return 0 if ok else 1
 
@@ -4578,6 +4688,8 @@ async def speak(args: argparse.Namespace) -> int:
             # Ming -> BreezyVoice -> Breeze cloud clone -> local VoxCPM2 clone -> stop.
             print(f"fallback=voxcpm2-local-clone reason={msg}", file=sys.stderr)
             ok, local_msg = voxcpm2_clone_file(text, args)
+            if not ok:
+                local_msg += voxcpm2_how(local_msg)
             print(local_msg, file=sys.stdout if ok else sys.stderr)
             return 0 if ok else 1
         print(f"fallback=edge reason={msg}", file=sys.stderr)
@@ -5406,6 +5518,330 @@ class NarrationAndCloneRouteTests(unittest.TestCase):
 def json_dump(data: dict) -> str:
     import json
     return json.dumps(data, ensure_ascii=False)
+
+
+class LocalOnlyProfileTests(unittest.TestCase):
+    """2026-12-07: a profile with gender and local_clone_consent but no Breeze Blue voice_id clones locally only."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name)
+        self.config = self.home / "engines.json"
+        self.config.write_text('{"ming": {"enabled": false}, "breezyvoice": {"enabled": false}}', encoding="utf-8")
+        for patcher in (mock.patch.object(vr, "engines_config_path", return_value=self.config),
+                        mock.patch.object(vr.Path, "home", return_value=self.home)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.profile = self.home / ".codex/voxcpm2-voice-cloner/voices/P"
+        self.profile.mkdir(parents=True)
+
+    def write_profile(self, data: dict) -> None:
+        (self.profile / "breeze_voice.json").write_text(json_dump(data), encoding="utf-8")
+
+    def run_guarded(self, *argv: str):
+        with mock.patch.object(vr, "breeze_file", must_not_run("breeze_file")), \
+                mock.patch.object(vr, "edge_stream", must_not_run_async("edge_stream")), \
+                mock.patch.object(vr, "edge_file", must_not_run_async("edge_file")), \
+                mock.patch.object(vr, "macos_local", must_not_run("macos_local")), \
+                mock.patch.object(vr, "elevenlabs_file", must_not_run("elevenlabs_file")):
+            return run_cli(*argv)
+
+    def test_local_only_profile_skips_breeze_and_uses_voxcpm2_with_profile_gender(self) -> None:
+        self.write_profile({"gender": "female", "local_clone_consent": True})
+        seen = {}
+
+        def local(text, args):
+            seen["gender"] = args.voice_gender
+            return True, "mode=voxcpm2-local-clone voice=P device=auto output=<temp>"
+
+        with mock.patch.object(vr, "voxcpm2_clone_file", side_effect=local):
+            code, out, err = self.run_guarded("--breeze-profile", "P", "測試")
+        self.assertEqual(code, 0, err)
+        self.assertIn("mode=voxcpm2-local-clone", out)
+        self.assertIn("skip=breeze-clone reason=local-only-profile", err)
+        self.assertEqual(seen["gender"], "female")
+
+    def test_voxcpm2_off_stops_with_how_to_enable(self) -> None:
+        self.write_profile({"gender": "male", "local_clone_consent": True})
+        with mock.patch.object(vr.subprocess, "run", must_not_run("subprocess.run")):
+            code, out, err = self.run_guarded("--breeze-profile", "P", "測試")
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertIn("voxcpm2-off:engines.json stop=local-only-clone cloud=skipped", err)
+        self.assertIn('how=set "voxcpm2": {"enabled": true}', err)
+
+    def test_runtime_missing_stops_with_how_to_install(self) -> None:
+        self.write_profile({"gender": "male", "local_clone_consent": True})
+        self.config.write_text('{"voxcpm2": {"enabled": true}}', encoding="utf-8")
+        with mock.patch.dict(os.environ, {"VOXCPM2_HOME": str(self.home / "no-runtime")}), \
+                mock.patch.object(vr.subprocess, "run", must_not_run("subprocess.run")):
+            code, _, err = self.run_guarded("--breeze-profile", "P", "測試")
+        self.assertEqual(code, 1)
+        self.assertIn("voxcpm2-unavailable:runtime", err)
+        self.assertIn("setup_runtime.sh", err)
+
+    def test_missing_gender_or_consent_is_not_a_local_profile(self) -> None:
+        for data in ({"local_clone_consent": True}, {"gender": "male"}, {"gender": "male", "local_clone_consent": "yes"},
+                     {"gender": "unknown", "local_clone_consent": True}):
+            with self.subTest(data=data):
+                self.write_profile(data)
+                code, _, err = self.run_guarded("--breeze-profile", "P", "--voice-gender", "male", "測試")
+                self.assertEqual(code, 2)
+                self.assertIn("breeze-profile-missing-voice-id", err)
+                self.assertIn("local_clone_consent", err)
+
+    def test_engine_breeze_with_local_only_profile_is_a_usage_error(self) -> None:
+        self.write_profile({"gender": "male", "local_clone_consent": True})
+        code, _, err = self.run_guarded("--breeze-profile", "P", "--engine", "breeze", "測試")
+        self.assertEqual(code, 2)
+        self.assertIn("breeze-profile-local-only", err)
+
+    def test_local_only_profile_refuses_every_cloud_engine(self) -> None:
+        """Review 2026-12-07 #1: --clone-engine fish|elevenlabs used to send the text to the cloud."""
+        self.write_profile({"gender": "female", "local_clone_consent": True,
+                            "fish_voice_id": "fishvoice123", "elevenlabs_voice_id": "elvoice12345"})
+        for extra in (("--clone-engine", "fish"), ("--clone-engine", "elevenlabs"), ("--engine", "breeze"),
+                      ("--engine", "elevenlabs"), ("--engine", "edge"), ("--engine", "drama3"),
+                      ("--engine", "say", "--clone-engine", "fish")):
+            with self.subTest(extra=extra), \
+                    mock.patch.object(vr, "drama3_file", must_not_run("drama3_file")), \
+                    mock.patch.object(vr, "named_clone_file", must_not_run("named_clone_file")), \
+                    mock.patch.object(vr, "voxcpm2_clone_file", must_not_run("voxcpm2_clone_file")):
+                code, out, err = self.run_guarded("--breeze-profile", "P", *extra, "測試")
+            self.assertEqual(code, 2)
+            self.assertEqual(out, "")
+            self.assertIn("breeze-profile-local-only:P is a local-only profile", err)
+            self.assertIn("separate confirmation", err)
+            self.assertNotIn("fishvoice123", err + out)
+
+    def test_local_only_profile_still_runs_local_engines(self) -> None:
+        self.write_profile({"gender": "female", "local_clone_consent": True})
+        for extra in ((), ("--engine", "say"), ("--engine", "ming"), ("--engine", "drama3", "--drama3-backend", "local")):
+            with self.subTest(extra=extra), mock.patch.object(
+                    vr, "voxcpm2_clone_file", mock.Mock(return_value=(True, "mode=voxcpm2-local-clone voice=P"))):
+                code, _, err = self.run_guarded("--breeze-profile", "P", *extra, "測試")
+            self.assertEqual(code, 0, err)
+
+    def test_gender_is_normalised(self) -> None:
+        """Review 2026-12-07 #2: "Female" or " male " in a hand-edited profile used to crash with KeyError."""
+        for raw, want in (("Female", "female"), (" male ", "male"), ("MALE\n", "male")):
+            self.write_profile({"gender": raw, "local_clone_consent": True})
+            seen = {}
+
+            def local(text, args):
+                seen["gender"] = args.voice_gender
+                return True, "mode=voxcpm2-local-clone voice=P"
+
+            with self.subTest(raw=raw), mock.patch.object(vr, "voxcpm2_clone_file", side_effect=local):
+                code, _, err = self.run_guarded("--breeze-profile", "P", "測試")
+            self.assertEqual(code, 0, err)
+            self.assertEqual(seen["gender"], want)
+
+    def test_cloud_profile_gender_is_normalised_too(self) -> None:
+        self.write_profile({"voice_id": "voc_cloud1", "gender": " Female "})
+        seen = {}
+
+        def breeze(text, args):
+            seen["gender"] = args.voice_gender
+            return True, "mode=breeze-file profile=P"
+
+        with mock.patch.object(vr, "breeze_file", side_effect=breeze):
+            code, _, err = run_cli("--breeze-profile", "P", "測試")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(seen["gender"], "female")
+
+    def test_voice_gender_that_contradicts_the_profile_stops(self) -> None:
+        """A cloned voice keeps the speaker's own gender: the profile decides (2026-12-07)."""
+        for data, flag in (({"gender": "female", "local_clone_consent": True}, "male"),
+                           ({"gender": " Male ", "local_clone_consent": True}, "female"),
+                           ({"voice_id": "voc_cloud1", "gender": "male"}, "female"),
+                           ({"voice_id": "voc_cloud1", "gender": "女"}, "male")):
+            self.write_profile(data)
+            with self.subTest(data=data), \
+                    mock.patch.object(vr, "voxcpm2_clone_file", must_not_run("voxcpm2_clone_file")):
+                code, out, err = self.run_guarded("--breeze-profile", "P", "--voice-gender", flag, "測試")
+            self.assertEqual(code, 2)
+            self.assertEqual(out, "")
+            want = {"女": "female"}.get(data["gender"].strip().lower(), data["gender"].strip().lower())
+            self.assertIn(f"breeze-profile-gender-conflict:P profile gender={want} but --voice-gender {flag}", err)
+            self.assertIn("the profile decides", err)
+            self.assertNotIn("voc_cloud1", err)
+
+    def test_matching_or_missing_voice_gender_uses_the_profile(self) -> None:
+        self.write_profile({"gender": "Female", "local_clone_consent": True})
+        for extra in ((), ("--voice-gender", "female")):
+            seen = {}
+
+            def local(text, args):
+                seen["gender"] = args.voice_gender
+                return True, "mode=voxcpm2-local-clone voice=P"
+
+            with self.subTest(extra=extra), mock.patch.object(vr, "voxcpm2_clone_file", side_effect=local):
+                code, _, err = self.run_guarded("--breeze-profile", "P", *extra, "測試")
+            self.assertEqual(code, 0, err)
+            self.assertEqual(seen["gender"], "female")
+
+    def test_profile_without_usable_gender_takes_the_flag(self) -> None:
+        self.write_profile({"voice_id": "voc_cloud1", "gender": "unknown"})
+        breeze = mock.Mock(return_value=(True, "mode=breeze-file profile=P"))
+        with mock.patch.object(vr, "breeze_file", breeze):
+            code, _, err = run_cli("--breeze-profile", "P", "--voice-gender", "male", "測試")
+        self.assertEqual(code, 0, err)
+
+    def test_unknown_profile_gender_asks_for_one(self) -> None:
+        self.write_profile({"voice_id": "voc_cloud1", "gender": "unknown"})
+        code, _, err = self.run_guarded("--breeze-profile", "P", "測試")
+        self.assertEqual(code, 2)
+        self.assertIn("Voice gender required", err)
+
+    def test_missing_profile_file_says_how_to_mark_it(self) -> None:
+        code, _, err = self.run_guarded("--breeze-profile", "P", "--voice-gender", "male", "測試")
+        self.assertEqual(code, 2)
+        self.assertIn("breeze-profile-unavailable", err)
+        self.assertIn("mark-local", err)
+
+    def test_profile_with_voice_id_keeps_the_cloud_clone(self) -> None:
+        self.write_profile({"voice_id": "voc_cloud1", "gender": "male", "local_clone_consent": True})
+        breeze = mock.Mock(return_value=(True, "mode=breeze-file profile=P"))
+        with mock.patch.object(vr, "breeze_file", breeze):
+            code, out, _ = run_cli("--breeze-profile", "P", "測試")
+        self.assertEqual(code, 0)
+        self.assertIn("mode=breeze-file", out)
+
+    def test_dry_run_shows_auto_device(self) -> None:
+        self.write_profile({"gender": "male", "local_clone_consent": True})
+        runtime = self.home / "rt"
+        (runtime / ".venv/bin").mkdir(parents=True)
+        (runtime / ".venv/bin/python").write_text("", encoding="utf-8")
+        self.config.write_text('{"voxcpm2": {"enabled": true}}', encoding="utf-8")
+        with mock.patch.dict(os.environ, {"VOXCPM2_HOME": str(runtime)}):
+            code, out, err = self.run_guarded("--breeze-profile", "P", "--dry-run", "測試")
+        self.assertEqual(code, 0, err)
+        self.assertIn("dry-run mode=voxcpm2-local-clone voice=P device=auto", out)
+
+    def test_mark_local_output_is_accepted(self) -> None:
+        tool = SCRIPTS_DIR.parents[1] / "voxcpm2-voice-cloner/scripts/voice_cloner.py"
+        if not tool.exists():
+            self.skipTest("voxcpm2-voice-cloner is not installed next to voice-reply")
+        (self.profile / "ref_voice.wav").write_bytes(b"RIFF")
+        (self.profile / "prompt.txt").write_text("參考", encoding="utf-8")
+        env = dict(os.environ, VOXCPM2_VOICES_DIR=str(self.profile.parent), PYTHONDONTWRITEBYTECODE="1")
+        done = subprocess.run([sys.executable, "-S", str(tool), "mark-local", "--voice", "P", "--voice-gender", "female",
+                               "--consent"], env=env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        local = mock.Mock(return_value=(True, "mode=voxcpm2-local-clone voice=P device=auto output=<temp>"))
+        with mock.patch.object(vr, "voxcpm2_clone_file", local):
+            code, _, err = self.run_guarded("--breeze-profile", "P", "測試")
+        self.assertEqual(code, 0, err)
+
+
+class Voxcpm2DeviceTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        (root / ".venv/bin").mkdir(parents=True)
+        (root / ".venv/bin/python").write_text("", encoding="utf-8")
+        config = root / "engines.json"
+        config.write_text('{"voxcpm2": {"enabled": true}}', encoding="utf-8")
+        for patcher in (mock.patch.object(vr, "engines_config_path", return_value=config),
+                        mock.patch.dict(os.environ, {"VOXCPM2_HOME": str(root)})):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        os.environ.pop("VOICE_REPLY_VOXCPM2_DEVICE", None)
+        self.out = root / "line.wav"
+        self.args = Namespace(local_clone_consent=True, breeze_profile="P", dry_run=False, out=str(self.out))
+
+    def devices(self, run: mock.Mock) -> list[str]:
+        return [c.args[0][c.args[0].index("--device") + 1] for c in run.call_args_list]
+
+    def test_default_device_is_auto(self) -> None:
+        run = mock.Mock(return_value=subprocess.CompletedProcess([], 0))
+        with mock.patch.object(vr.subprocess, "run", run):
+            ok, msg = vr.voxcpm2_clone_file("測試", self.args)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.devices(run), ["auto"])
+        self.assertIn("device=auto", msg)
+
+    def test_explicit_device_is_passed_through(self) -> None:
+        for value in ("cpu", "mps", "cuda:1", "xpu"):
+            with self.subTest(value=value), mock.patch.dict(os.environ, {"VOICE_REPLY_VOXCPM2_DEVICE": value}):
+                run = mock.Mock(return_value=subprocess.CompletedProcess([], 0))
+                with mock.patch.object(vr.subprocess, "run", run):
+                    vr.voxcpm2_clone_file("測試", self.args)
+                self.assertEqual(self.devices(run), [value])
+
+    def oom(self) -> subprocess.CalledProcessError:
+        return subprocess.CalledProcessError(1, "clone", stderr="RuntimeError: MPS backend out of memory")
+
+    def test_auto_retries_once_on_cpu_after_mps_out_of_memory(self) -> None:
+        run = mock.Mock(side_effect=[self.oom(), subprocess.CompletedProcess([], 0)])
+        err = io.StringIO()
+        with mock.patch.object(vr.subprocess, "run", run), contextlib.redirect_stderr(err):
+            ok, msg = vr.voxcpm2_clone_file("測試", self.args)
+        self.assertTrue(ok, msg)
+        self.assertEqual(self.devices(run), ["auto", "cpu"])
+        self.assertIn("device=cpu", msg)
+        self.assertIn("retry=voxcpm2-cpu reason=mps-out-of-memory", err.getvalue())
+
+    def test_explicit_device_does_not_retry(self) -> None:
+        run = mock.Mock(side_effect=[self.oom()])
+        with mock.patch.dict(os.environ, {"VOICE_REPLY_VOXCPM2_DEVICE": "mps"}), mock.patch.object(vr.subprocess, "run", run):
+            ok, msg = vr.voxcpm2_clone_file("測試", self.args)
+        self.assertFalse(ok)
+        self.assertIn("voxcpm2-failed", msg)
+        self.assertEqual(self.devices(run), ["mps"])
+
+    def run_with(self, effects, env=None):
+        run = mock.Mock(side_effect=effects)
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, env or {}), mock.patch.object(vr.subprocess, "run", run), \
+                contextlib.redirect_stderr(err):
+            ok, msg = vr.voxcpm2_clone_file("測試", self.args)
+        return ok, msg, self.devices(run), err.getvalue()
+
+    def test_cuda_or_cpu_out_of_memory_does_not_retry(self) -> None:
+        """Review 2026-12-07 #4: only MPS running out of memory under auto retries on CPU."""
+        for stderr in ("torch.OutOfMemoryError: CUDA out of memory.", "RuntimeError: out of memory",
+                       "Incomplete voice profile; text was: out of memory"):
+            with self.subTest(stderr=stderr):
+                ok, msg, devices, err = self.run_with(
+                    [subprocess.CalledProcessError(1, "clone", stderr=stderr), subprocess.CompletedProcess([], 0)])
+                self.assertFalse(ok)
+                self.assertEqual(devices, ["auto"])
+                self.assertNotIn("retry=", err)
+
+    def test_auto_written_out_retries_like_the_default(self) -> None:
+        """Review 2026-12-07 #5."""
+        for value in ("auto", " AUTO ", "   "):
+            with self.subTest(value=value):
+                ok, msg, devices, err = self.run_with([self.oom(), subprocess.CompletedProcess([], 0)],
+                                                      {"VOICE_REPLY_VOXCPM2_DEVICE": value})
+                self.assertTrue(ok, msg)
+                self.assertEqual(devices, ["auto", "cpu"])
+                self.assertIn("reason=mps-out-of-memory", err)
+
+    def test_warn_lines_from_voice_cloner_are_passed_on(self) -> None:
+        """Review 2026-12-07 #3: the .gitignore WARN of voice_cloner.py reached nobody through voice-reply."""
+        warn = "WARN: /repo/out.wav is inside the Git repo /repo and no .gitignore rule covers it; add an audio rule"
+        child = subprocess.CompletedProcess([], 0, stderr=f"Loading\n{warn}\ngenerated_seconds=1.0 rtf=2.0\n")
+        ok, msg, _, err = self.run_with([child])
+        self.assertTrue(ok, msg)
+        self.assertIn(warn, err)
+        self.assertNotIn("generated_seconds", err)
+        # after an MPS retry the WARN of the run that wrote the file is passed on
+        ok, _, devices, err = self.run_with([self.oom(), child])
+        self.assertTrue(ok)
+        self.assertEqual(devices, ["auto", "cpu"])
+        self.assertIn(warn, err)
+
+    def test_other_failures_do_not_retry(self) -> None:
+        run = mock.Mock(side_effect=[subprocess.CalledProcessError(1, "clone", stderr="Incomplete voice profile")])
+        with mock.patch.object(vr.subprocess, "run", run):
+            ok, msg = vr.voxcpm2_clone_file("測試", self.args)
+        self.assertFalse(ok)
+        self.assertEqual(self.devices(run), ["auto"])
 
 
 class LocalRunnerOutputTests(unittest.TestCase):

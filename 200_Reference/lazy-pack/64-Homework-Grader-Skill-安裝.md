@@ -97,7 +97,7 @@ name: homework-grader
 description: "觸發：批改作業、改考卷、批改練習、判讀考卷上學生寫了什麼、找哪一步錯、規準給分、證明與畫圖批改。逐題判讀並寫回饋。"
 metadata:
   short-description: "判讀考卷作答痕跡、批改練習與作業、規準給分、證明與畫圖批改"
-  version: "0.5.0"
+  version: "0.6.0"
   last-updated: "2026-12-07"
 ---
 
@@ -161,11 +161,11 @@ metadata:
 3. **痕跡分類**：學生作答／學生草稿／劃掉／空白／評分記號／分數／紅筆訂正／背面透字／塗鴉。老師或家長的筆跡不能當成學生作答。細節見 `trace-reading.md`。
 4. **只轉寫、不評分**：學生的字逐行照抄，不補不改；劃掉的不抄；看不清寫 `?`；圖寫〔圖：…〕。判讀不穩時另外再獨立轉寫一次互相核對。
 5. **抄最後答案**：先看答欄、括號，再看最後一行；照抄到 `final`。
-6. **判斷等價**：`python-tools-python scripts/check_answer.py`；不要自己心算對錯。題目要求寫法就加 `--form`：最簡根式 `simplest-radical`（一律精確比對，正解有根號時寫小數近似值算錯）、最簡分數 `lowest-terms`、計算題要算出一個數 `number`（照抄題目算式 `403²`、`2+3` 值雖然相同也不算）。程式回 `unreadable` 或 `needs_review` 時，核對後再定案；`1 7` 這種數字中間有空白、看不出是一個數還是兩個數的，回 `unreadable`，回頭看原圖。
+6. **判斷等價**：`python-tools-python scripts/check_answer.py`；不要自己心算對錯。題目要求寫法就加 `--form`：最簡根式 `simplest-radical`（一律精確比對，正解有根號時寫小數近似值算錯；答案是有理數時 `5.0`、`2.50` 照樣判對，根號前的係數寫成 `1.0√3` 要擋；細節見 `references/rubric-grading.md`〈最簡根式怎麼判〉）、最簡分數 `lowest-terms`、計算題要算出一個數 `number`（照抄題目算式 `403²`、`2+3` 值雖然相同也不算）。程式回 `unreadable` 或 `needs_review` 時，核對後再定案；`1 7` 這種數字中間有空白、看不出是一個數還是兩個數的，或 `2 (3)/4`、`2 (3/4)` 這種整數後面空一格接括號分數、看不出是帶分數還是相乘的，回 `unreadable`，回頭看原圖。
 7. **答錯才找錯**：找最上面那一個錯的步驟，寫 `first_error`（第幾行、逐字引文、為什麼、怎麼改）。選擇題、填充題旁邊有草稿算式時也一樣：草稿照抄成 `transcription`，從草稿找第一個錯的步驟；沒有寫算式就照第 8 步推測，回饋寫明看不到過程。有等號鏈或解方程式就跑 `scripts/check_steps.py`（解方程式把題目那一行放第一行）。行號或引文對不上就只留文字。
 8. **沒寫完推測停在哪一步**：依已寫的最後一步與正解比對，寫 `stopped_at`，一律標推測，並寫依據哪一行。
 9. **錯因與誤解代碼**：錯因用錯題拆解卡五類（觀念不清／條件漏看／計算失誤／題意誤解／方法選錯）；誤解代碼用 `misconceptions.md` 的代碼，和 `math-practice-kit` 遊戲同一套。
-10. **回饋**：繁體中文、學生看得懂、80 字內；答對具體稱讚一處；答錯或只拿部分分數時，先用一句話點出他做對的那一步（引用 `transcription` 那一行），再點一個關鍵與一個修正方向，不給完整答案。
+10. **回饋**：繁體中文、學生看得懂、80 字內；答對具體稱讚一處；答錯或只拿部分分數時，先用一句話點出他做對的那一步（引用 `transcription` 那一行），再點一個關鍵與一個修正方向，不給完整答案。會考非選（模式 D／D1、0～3 級分）另外寫 `correction` 訂正參考：0 級（含空白題）寫完整解答，1、2 級沿用學生的符號從他寫到的地方接著寫完，3 級可省略或只寫精簡的延伸提醒；印在回饋單，不放進紅筆圖（`references/rubric-grading.md`〈訂正參考〉）。
 11. **證明題（D1）**：逐行「敘述＋理由」，用 `scripts/check_reasons.py` 對到正式性質名稱，再看圖判斷缺理由、理由不適用、跳步、循環論證。
 12. **學生畫的圖（D2）**：不用程式判圖，照 `drawing-checks.md` 逐項判斷並寫證據；看不清標需覆核。
 13. **信心與覆核**：判讀不穩的題目跑 2～3 次，用 `scripts/vote.py` 合併（多數決、平手取保守）；信心低於 0.7 或看不清的標 `needs_review`，不自動定案。最後用 `make_report.py --check` 檢查並存檔。
@@ -176,7 +176,7 @@ metadata:
 
 | 工具 | 做什麼 |
 | :-- | :-- |
-| `check_answer.py` | 答案等價：選項代號（「（C）15」對「C」）、複選、分數、小數、負號、根號、最簡根式（看整個算式的形狀：乘號、零項、負負、係數寫在根號後、連除都不算最簡；值精確比對，不套容差）、次方、全形、隱含乘法、帶分數（換成假分數，`1 7/16` 不會被接成 `17/16`）、LaTeX、含變數的式子、方程式、解集合、不等式、坐標、單位換算、步驟編號、多小題；`--form number` 擋照抄題目算式；`--batch` 一次判多題 |
+| `check_answer.py` | 答案等價：選項代號（「（C）15」對「C」）、複選、分數、小數、負號、根號、最簡根式（看整個算式的形狀：乘號、零項、負負（含字母的答案也查）、係數寫在根號後、連除都不算最簡；負號寫在整個分數外面 `-(2√3+1)/2` 算最簡；值精確比對，不套容差）、次方、全形、隱含乘法、帶分數（換成假分數，`1 7/16` 不會被接成 `17/16`，LaTeX `2\frac{3}{4}` 也算帶分數；`2 (3)/4` 有兩種讀法，回 `unreadable`）、LaTeX、含變數的式子、方程式、解集合、不等式、坐標、單位換算、步驟編號、多小題；`--form number` 擋照抄題目算式；`--batch` 一次判多題 |
 | `check_steps.py` | 等號鏈或解方程式逐行驗證，回報第一個不成立的那一行 |
 | `check_reasons.py` | 證明題理由對到 `proof-reasons.md` 的正式名稱，標缺理由、無效理由、方向用反、跳步、循環 |
 | `vote.py` | 多次判讀合併：多數決、平手取保守、算信心、標需覆核；`--out` 存檔 |
@@ -185,7 +185,7 @@ metadata:
 | `mask_photo.py` | 遮蔽姓名、座號、學號、班級、簽名區域，並去掉 EXIF |
 | `choice_errors.py` | 單選題選錯時：學生選的選項對到卷子 `distractor_notes`（「(B) …」）；題目來自題庫（`source: bank:<id>`）或就是官方試卷（`--year`）時，加上全國與待加強學生選這個錯誤選項的百分比、在錯誤選項裡排第幾；`--write` 寫回 `chosen`、`distractor_note`、`trap_stats`，不改對錯與誤解代碼 |
 | `agreement.py` | AI 批改準不準：`template` 產生空白的人工批改表（題號、滿分，沒有 AI 的對錯與分數），人改完 `compare` 逐題比，算對錯一致率、分數完全一致與差 1 分以內的比例、平均差、總分差，列出不一致的題目；也能比兩份 `GRADING.json`（兩個模型） |
-| `make_report.py` | `--check` 檢查 `GRADING.json`（含規準分數不是任何一級、超過滿分；寫作測驗要 `holistic: true`、級分 0～6 整數）；`--out` 檢查通過才存檔；產生 `GRADING.md` 與可列印的 `feedback.html`（總分只算已評分的題目，另寫還沒評分、待確認的題數；有規準向度時附向度得分與理由） |
+| `make_report.py` | `--check` 檢查 `GRADING.json`（含規準分數不是任何一級、超過滿分；寫作測驗要 `holistic: true`、級分 0～6 整數；會考非選 0～2 級沒有 `correction` 會 WARNING）；`--out` 檢查通過才存檔；產生 `GRADING.md` 與可列印的 `feedback.html`（總分只算已評分的題目，另寫還沒評分、待確認的題數；有規準向度時附向度得分與理由；有 `correction` 時印出訂正參考） |
 | `mathparse.py` | 上面幾支共用的算式剖析（不經過 eval） |
 
 測試：`python-tools-python -m pytest tests -q`。
@@ -400,6 +400,7 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/grading-json.md" <<'AGENT
 | `chosen`、`distractor_note`、`trap_stats` | 單選答錯時（`choice_errors.py` 寫入） | 學生選的選項字母；卷子對這個錯誤選項寫的誘答說明；官方選答統計 `{bank_id, pct_all, pct_low, rank, is_top_trap, pass_rate}`。學習診斷在沒有 `misconception` 時用 `distractor_note` 當誤解名稱 |
 | `misconception` | 否 | 固定寫成物件 `{code, label, unit, source}` 或 `null`，不用字串或陣列。`code` 用 `references/misconceptions.md` 的英文蛇形代碼（和 math-practice-kit 遊戲同一套），`label` 是中文名稱，`unit` 是課綱代碼或「待查」，`source` 是 `pool`（沿用現有代碼）或 `new`（這次新增，要回寫代碼表）。一題只放一個誤解 |
 | `feedback` | 是 | 給學生看的一兩句，80 字內；答對具體稱讚一處，答錯只點一個關鍵與一個修正方向，不給完整答案 |
+| `correction` | 會考非選 0～2 級 | 訂正參考，字串（可換行）：0 級寫完整解答，1、2 級沿用學生的符號從他寫到的地方接著寫完，3 級可省略或只寫延伸提醒；空白題（`blank`）也是 0 級，要寫完整解答；寫法見 `rubric-grading.md`〈訂正參考〉。`make_report.py` 印在回饋單與 `GRADING.md` |
 | `confidence` | 是 | 0～1；這一題整體判定的把握 |
 | `needs_review` | 是 | 要不要人確認；信心低於 0.7、`unreadable`、各次判讀不一致時一定是 `true`。讀這份檔的程式把 `verdict: unreadable` 和 `needs_review: true` 都當成「需覆核」 |
 | `review_reason` | 否 | 為什麼要覆核 |
@@ -450,6 +451,7 @@ ERROR（要修到沒有）：
 - `first_error.line` 超出 `transcription` 的行數，或 `quote` 沒有逐字出現在那一行。
 - 出現姓名、座號、學號、班級這類欄位名稱。
 - 分數不合規準：向度的 `score` 不是數字、是負數、超過那個向度的 `max`，或有 `levels` 卻不是其中一級（不給中間值）；整題 `score` 是負數或超過 `max`。
+- `correction` 不是字串。
 
 WARNING（看過再決定）：
 
@@ -457,8 +459,9 @@ WARNING（看過再決定）：
 - 答對卻有 `first_error`。
 - `feedback` 超過 80 字。
 - 模式 A 的題目沒有 `marks`。
+- 會考非選（模式 D／D1、`max: 3`、不是 `holistic`）拿 0～2 級分卻沒有 `correction`（`verdict: unreadable` 不檢查）。
 - 整題 `score` 和各向度加總不同；向度沒有 `max` 也沒有 `levels`（檢查不了範圍）。
-- 文字欄位（`question`、`final`、`feedback`、`transcription`、`first_error`）含控制字元或看不見的字元（零寬、方向控制、軟連字號、變體選擇符、tag 字元）：逐字核對會對不上，畫面也會亂；刪掉再存。
+- 文字欄位（`question`、`final`、`feedback`、`correction`、`transcription`、`first_error`）含控制字元或看不見的字元（零寬、方向控制、軟連字號、變體選擇符、tag 字元）：逐字核對會對不上，畫面也會亂；刪掉再存。
 
 結束碼：0 通過、1 有 ERROR、2 輸入有問題（讀不到、不是 UTF-8 的 JSON、最外層不是物件、題目不是物件、`first_error`／`stopped_at` 不是物件、`transcription` 不是陣列、`quote` 不是字串）。分數是 `NaN` 或 `Infinity` 算「不是數字」，報 ERROR。
 
@@ -752,6 +755,15 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/rubric-grading.md" <<'AGE
 4. 有配分：只有對錯的題目照配分給；有部分給分規準時改走模式 D 的做法給分，不自己發明部分分數。
 5. 要給學生紅筆圖：先 `mask_photo.py` 遮掉姓名區，再在遮過的圖上跑 `redpen.py`；最後 `make_report.py` 產生回饋單。一張紅筆圖的記號（勾、叉、圈、底線、批註合起來）控制在 4～7 個，太多就只留最重要的錯處和一處做得好的地方；有分數或級分的題目，在那題右上角空白放一個 `score`（例如 `2/3`）。
 
+### 最簡根式怎麼判（`--form simplest-radical`）
+
+- 值一律精確比對：正解有根號，學生寫小數近似值（`1.414` 對 `√2`）算錯。
+- 整個答案只是一個數（可帶負號）時，小數尾巴多寫的 0 不擋：`5.0` 對 `5`、`2.50` 對 `5/2`、`-2.50` 判對，因為值相同，也沒有根號要化。分數裡寫小數仍然擋：`5.0/2`、`1/2.0` 回「分子、分母是整數，不用寫小數點」，`10.0/4` 回「還沒約分」，`2.0/1`、`√3/1.0` 回「分母是 1」，`−0.0/2` 回「分子是 0」，`1/2.50` 回「分母要化成一個正整數」；`(1.0+√3)/2` 回「整數項是整數，不用寫小數點」。
+- 根號前的係數寫成 `1.0√3`、`2.0√3` 要擋，回饋「根號前的係數是整數，不用寫小數點」；`2.50+√3` 這種有根號的答案，小數尾巴的 0 也要拿掉。
+- 負號寫在整個分數外面算最簡：`-(2√3+1)/2`、`-(4√2+3)/6` 判對；`-(2√3+2)/2` 還能約分，判錯。
+- 負負要化簡：`-(-2√3+1)/2`、`-(-1-√5)/2`、`4-(-√3)` 判錯；含字母的答案（`-(-2√3x)`、`1-(-2√3x)`）一樣擋，`-2√3x`、`-(2√3x+1)` 不擋。
+- 帶分數 `2 3/4`、`1 1/(16)`、`2又1/3`、LaTeX 的 `2\frac{3}{4}` 換成假分數比對（`2\cdot\frac{3}{4}`、`2\times\frac{3}{4}` 照相乘）；`2 (3)/4`、`2 (3/4)`（括號裡只有一個分數）可能是帶分數也可能是相乘，回 `unreadable`＋`needs_review`，回頭看原圖再定；括號裡還有別的運算（`3 (2/3+1)`）照相乘算；多小題作答 `(1) 3 (2) 2 (3)/4` 裡的 `(3)` 不當成小題編號，第 (2) 小題就回 `unreadable`；但跳過後小題數會不夠時（`(1)3 (2)/4`），`(2)` 仍當成編號。
+
 ## 模式 D：評分規準給分（會考 0～3 級分、多向度規準、其他科簡答）
 
 ### 規準從哪裡來
@@ -767,6 +779,19 @@ cat > "{{SYNC_ROOT}}/skills/homework-grader/references/rubric-grading.md" <<'AGE
   - 官方通則：只有答案、沒有計算過程或說明，給 0 級分。
 - 規準、參考解答、官方樣卷都不複製進技能，也不整段貼進 `GRADING.json`，只引用向度代碼與等級分數。
 - 找不到規準：不要自己編一套當成正式規準。可以先依參考解答寫「暫定判準」給使用者確認，`GRADING.json` 的 `key_source` 寫 `rubric`，並在 `review_reason` 寫明是暫定的，所有題目 `needs_review: true`。
+
+### 訂正參考（會考非選）
+
+會考非選這類 0～3 級分的題目（模式 D／D1、`max: 3`），給完級分後再寫一段 `correction`，讓學生知道怎麼訂正：
+
+- 由 Agent 寫，寫進該題的 `correction`（純文字，可換行），`make_report.py` 會印在回饋單與 `GRADING.md`，標題是「訂正參考（依你的寫法接著完成）」；0 級標「完整解答」，3 級（滿分）或答對而沒有配分的題目標「延伸提醒」。不放進紅筆圖。
+- 0 級：學生沒有可用的方向，從讀題、設未知數開始寫完整解答，最後寫「答：…」。空白題（`verdict: blank`）也是 0 級，一樣要寫完整解答，`--check` 也會檢查。
+- 1、2 級：先用一句話說他寫對到哪一步，再從那裡接著寫完；卡住或算錯的那一步，用一句話說為什麼要改。
+- 3 級：可以省略；要寫就只寫兩三句延伸提醒（這題的關鍵、常見的變化）。
+- 沿用學生的符號與解法：他設 `x` 就繼續用 `x`，他用列舉就順著列舉補完，不換成另一種解法，也不改設未知數。
+- 每一步都要看得出怎麼來的，結尾可以加一句「提醒：…」；用白話，不寫規準術語，也不貼規準原文或官方參考解答。
+- 這段和 `feedback` 分開：`feedback` 仍然只點一個關鍵、不給完整答案。
+- `make_report.py --check`：0～2 級（看不清的題目除外）沒有 `correction` 會 WARNING；`correction` 不是字串是 ERROR。
 
 ### 逐條判準
 
@@ -1804,14 +1829,27 @@ def guess_type(expect: str) -> str:
 
 
 # ───────────── 多小題、複合答案 ─────────────
-def split_subparts(text: str, n: int) -> list[str] | None:
-    s = _light(text)
-    marks = list(re.finditer(r"\(\s*(\d+)\s*\)|(?<![\d.])(\d+)\s*[.、](?!\d)", s))
+def _fraction_numerator(s: str, m) -> bool:
+    """「2 (3)/4」裡的 (3) 是括號分數的分子，不是小題編號：前面緊接「數字＋空白」、後面緊接「/」。
+    留在片段裡交給 parse，parse 會把這種寫法回成看不懂（帶分數還是相乘），只讓那一小題標覆核。"""
+    return bool(m.group(1)) and bool(re.search(r"\d\s+$", s[: m.start()])) and bool(re.match(r"\s*/", s[m.end():]))
+
+
+def _marker_sequence(marks) -> list:
     seq = []
     for m in marks:
-        num = int(m.group(1) or m.group(2))
-        if num == len(seq) + 1:
+        if int(m.group(1) or m.group(2)) == len(seq) + 1:
             seq.append(m)
+    return seq
+
+
+def split_subparts(text: str, n: int) -> list[str] | None:
+    s = _light(text)
+    every = list(re.finditer(r"\(\s*(\d+)\s*\)|(?<![\d.])(\d+)\s*[.、](?!\d)", s))
+    # 先排除像括號分數分子的編號（2 (3)/4 的 (3)）；排除後小題數不夠時，才把它們當回編號（(1)3 (2)/4）
+    seq = _marker_sequence([m for m in every if not _fraction_numerator(s, m)])
+    if len(seq) != n:
+        seq = _marker_sequence(every)
     if len(seq) == n:
         return [s[seq[i].end(): seq[i + 1].start() if i + 1 < n else len(s)].strip(" ;；,，") for i in range(n)]
     chunks = [c.strip() for c in re.split(r"[;；\n]", s) if c.strip()]
@@ -2998,6 +3036,7 @@ def check(doc: dict) -> tuple[list[str], list[str]]:
                 errors.append(f"{tag}：寫作測驗級分要是 0～6 的整數（現在是 {it.get('score')!r}）")
             if not it.get("criteria"):
                 warnings.append(f"{tag}：寫作測驗沒有四個向度的證據（criteria）")
+        check_correction(it, mode, tag, errors, warnings)
         if mode == "A" and not it.get("marks"):
             warnings.append(f"{tag}：模式 A 沒有 marks（作答痕跡）")
         check_scores(it, tag, errors, warnings)
@@ -3014,7 +3053,7 @@ HIDDEN_CHARS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u00ad\u061c\u180
 
 def _texts(it: dict):
     """學生看得到、或要逐字比對的文字欄位。"""
-    for key in ("question", "final", "feedback"):
+    for key in ("question", "final", "feedback", "correction"):
         if isinstance(it.get(key), str):
             yield key, it[key]
     for n, line in enumerate(it.get("transcription") or [], 1):
@@ -3024,6 +3063,39 @@ def _texts(it: dict):
         val = (it.get("first_error") or {}).get(key)
         if isinstance(val, str):
             yield f"first_error.{key}", val
+
+
+CORRECTION_MODES = ("D", "D1")
+
+
+def cap_levelled(it: dict, mode) -> bool:
+    """會考非選這類 0～3 級分的題目：模式 D／D1、滿分 3、不是整體評分的寫作。"""
+    return mode in CORRECTION_MODES and not it.get("holistic") and _num(it.get("max")) and it["max"] == 3
+
+
+def check_correction(it: dict, mode, tag: str, errors: list, warnings: list) -> None:
+    """訂正參考（correction）：會考非選 0～2 級要有，接著學生的寫法完成（rubric-grading.md〈訂正參考〉）。"""
+    corr = it.get("correction")
+    if corr is not None and not isinstance(corr, str):
+        errors.append(f"{tag}：correction 要是字串（訂正參考的全文，可用換行）")
+        return
+    score = it.get("score")
+    if (cap_levelled(it, mode) and _num(score) and 0 <= score <= 2 and it.get("verdict") != "unreadable"
+            and not (corr or "").strip()):
+        warnings.append(f"{tag}：會考非選拿 {score} 級分卻沒有 correction（訂正參考）；"
+                        "0 級寫完整解答，1、2 級從學生寫到的地方接著寫完")
+
+
+def correction_label(it: dict) -> str:
+    """回饋單上訂正參考的標題：0 級是完整解答，滿分是延伸提醒，其他是接著學生的寫法完成。"""
+    score, imax = it.get("score"), it.get("max")
+    if _num(score) and score == 0:
+        return "訂正參考（完整解答，照著訂正一遍）"
+    if _num(score) and _num(imax) and score >= imax:
+        return "延伸提醒"
+    if score is None and it.get("verdict") == "correct":
+        return "延伸提醒"                     # 答對、沒有配分的題目寫了 correction
+    return "訂正參考（依你的寫法接著完成）"
 
 
 def _num(v) -> bool:
@@ -3166,6 +3238,14 @@ def build_markdown(doc: dict, title: str) -> str:
             verdict += "，需覆核"
         out.append(f"| {_cell(it.get('id'))} | {_cell(it.get('final'))} | {_cell(verdict)} | {_cell(_where(it))} | "
                    f"{_cell(it.get('error_category') or '')} | {_cell(it.get('feedback'))} |")
+    corrections = [it for it in items if isinstance(it.get("correction"), str) and it["correction"].strip()]
+    if corrections:
+        out += ["", "## 訂正參考", ""]
+        for it in corrections:
+            # 放在 text 區塊裡：Markdown 會把單一換行併成一段，訂正的每一步要分行
+            out += [f"### {qname(it.get('id'))}：{correction_label(it)}", "", "```text",
+                    it["correction"].strip().replace("```", "'''"), "```", ""]
+        out.pop()
     wrong = [it for it in items if it.get("verdict") == "incorrect"]
     out += ["", "## 下一步練什麼", ""]
     if not wrong:
@@ -3206,6 +3286,7 @@ pre{margin:0;white-space:pre-wrap;font:inherit;background:#f6f7f9;border-radius:
 img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px;margin-top:6px}
 .fb{border-left:4px solid var(--bad);padding:4px 10px;margin-top:8px}
 .card.correct-card .fb{border-color:var(--ok)}
+pre.corr{background:#fffbea;border-left:4px solid var(--warn)}
 .crit{border-collapse:collapse;width:100%;font-size:.95rem}.crit td,.crit th{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
 @media print{main{padding:0}body{font-size:12pt}}
 """
@@ -3271,6 +3352,9 @@ def build_html(doc: dict, title: str, images: dict, base: Path, embed: bool) -> 
             parts.append(f"<div class=\"label\">錯因</div><div>{esc(it['error_category'])}</div>")
         if it.get("feedback"):
             parts.append(f"<div class=\"fb\">{esc(str(it['feedback']))}</div>")
+        corr = it.get("correction")
+        if isinstance(corr, str) and corr.strip():
+            parts.append(f"<div class=\"label\">{esc(correction_label(it))}</div><pre class=\"corr\">{esc(corr.strip())}</pre>")
         parts.append("</section>")
     parts.append("</main></body></html>")
     return "".join(parts)
@@ -3516,6 +3600,9 @@ def _latex(s: str) -> str:
     s = re.sub(r"\\[()\[\]]", " ", s).replace("$", " ")
     for pat, rep in _LATEX_WORDS:
         s = re.sub(pat, rep, s)
+    # LaTeX 帶分數：整數緊接 \frac{整數}{整數}（2\frac{3}{4}、2 \frac{3}{4}）沒有歧義，換成假分數；
+    # 2\cdot\frac{3}{4}、2\times\frac{3}{4} 中間有乘號（上面已換成 ·、×），x\frac{3}{4} 前面是字母，都不換
+    s = re.sub(r"(?<![\w.)}])(\d+)\s*\\[dt]?frac\s*\{\s*(\d+)\s*\}\s*\{\s*(\d+)\s*\}", _mixed, s)
     # 由內往外換：\frac{a}{b} → ((a)/(b))，\sqrt{a} → √(a)
     for _ in range(20):
         new = re.sub(r"\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}", r"((\1)/(\2))", s)
@@ -3549,7 +3636,8 @@ def clean(text: object) -> str:
     # 中文分數與帶分數：3分之1 → 1/3；2又1/3、2 1/3、1 1/(16) → 假分數 (7/3)、(17/16)
     s = re.sub(r"(\d+)\s*分之\s*(\d+)", r"\2/\1", s)
     s = re.sub(r"(?<![\d.])(\d+)\s*又\s*\(?(\d+)\)?\s*/\s*\(?(\d+)\)?(?![\d.])", _mixed, s)
-    s = re.sub(r"(?<![\w.)])(\d+)\s+\(?(\d+)\)?\s*/\s*\(?(\d+)\)?(?![\d.])", _mixed, s)
+    # 「整數 空白 (分子)/分母」（2 (3)/4）可能是帶分數，也可能是 2×3/4：不換，留給 parse 回報看不懂
+    s = re.sub(r"(?<![\w.)])(\d+)\s+(\d+)\s*/\s*\(?(\d+)\)?(?![\d.])", _mixed, s)
     return s.strip()
 
 
@@ -3700,6 +3788,9 @@ def parse(text: str):
     # 帶分數已在 clean 換掉；剩下「數字 空白 數字」（1 7）看不出是 17 還是兩個數，不可默默接起來
     if re.search(r"\d\s+\.?\d", s):
         raise ParseError("數字之間有空白，看不出是一個數還是兩個數")
+    if re.search(r"\d\s+\(\s*\d+\s*\)\s*/", s) or re.search(r"\d\s+\(\s*\d+\s*/\s*\d+\s*\)", s):
+        # 2 (3)/4、2 (3/4)：可能是帶分數，也可能是整數乘分數；括號裡還有別的運算（3 (2/3+1)）照相乘
+        raise ParseError("整數後面空一格接括號分數（例如 2 (3)/4、2 (3/4)），看不出是帶分數還是相乘")
     toks = _tokens(s)
     if not toks:
         raise ParseError("空白")
@@ -3858,6 +3949,24 @@ def _square_free(n: int) -> bool:
     return True
 
 
+DOUBLE_NEG = "負負還沒化簡（減去負數要改成加）"
+
+
+def _has_double_neg(node) -> bool:
+    """負號後面緊接著另一個負號：-(-2√3)、-(-2√3x)、1-(-x√2)、-(-2√3+1)/2。"""
+    return any((m[0] == "neg" and _lead_neg(m[1])) or (m[0] == "sub" and _lead_neg(m[2])) for m in _walk(node))
+
+
+def _trim_decimal_zeros(node):
+    """把小數尾巴的 0 拿掉（5.0 → 5、2.50 → 2.5）；全是 0 的（0.0）不動，交給零項規則。"""
+    if node[0] == "num":
+        raw = node[1]
+        if "." in raw and re.search(r"[1-9]", raw):
+            raw = raw.rstrip("0").rstrip(".")
+        return ("num", raw)
+    return (node[0],) + tuple(_trim_decimal_zeros(c) if isinstance(c, tuple) else c for c in node[1:])
+
+
 def radical_issues(text: str) -> list[str]:
     """最簡根式檢查：回傳不合格的原因（空串列代表合格）。"""
     node = parse(text)
@@ -3881,7 +3990,9 @@ def radical_issues(text: str) -> list[str]:
     denominator = None
     if body[0] == "div" and _int_literal(body[2]) is not None:
         denominator = _int_literal(body[2])
-        body = body[1]
+        body = _strip(body[1])
+        while body[0] == "neg":              # -(2√3+1)/2：負號寫在整個分子外面，約分看括號裡的各項
+            body = _strip(body[1])           # （-(-(…))/2 的負負由下面的負負檢查報，這裡只剝掉）
     terms = terms_of(body)
     radicands, plain, coeffs = [], 0, []
     for t in terms:
@@ -3898,6 +4009,9 @@ def radical_issues(text: str) -> list[str]:
                 a, b = _int_literal(m[1]), _int_literal(m[2])
                 if a is not None and b is not None and (math.gcd(a, b) > 1 or b == 1):
                     issues.append("分數還沒約分")
+    if _has_double_neg(node):
+        # 逐項檢查也看負負：含字母的答案（-(-2√3x)、1-(-2√3x)）不走下面的整體形狀檢查
+        issues.append(DOUBLE_NEG)
     clean_rads = [r for r in radicands if r is not None]
     if len(set(clean_rads)) < len(clean_rads):
         issues.append("同類方根還沒合併")
@@ -3911,7 +4025,12 @@ def radical_issues(text: str) -> list[str]:
             issues.append("分子分母還能約分")
     # 上面是逐項找常見原因；再依剖析樹核對整體形狀，擋下乘號、零項、負負、係數寫在根號後、連除等寫法。
     # 含字母或 π 的答案（2√3x、2π）不做整體形狀檢查，只用上面的逐項檢查：形狀規則是給純數值的根式寫的
-    if not issues and not any(m[0] in ("var", "pi") for m in _walk(node)) and not simplest_shape(node):
+    # 整個答案只是一個數（5.0、2.50、-2.50）時，小數尾巴的 0 不算沒化簡：先把它拿掉再看形狀。
+    # 分數（5.0/2、1/2.0）、根號係數（1.0√3）不放寬
+    single = _strip(node)
+    single = _strip(single[1]) if single[0] == "neg" else single
+    shape_node = _trim_decimal_zeros(node) if single[0] == "num" else node
+    if not issues and not any(m[0] in ("var", "pi") for m in _walk(node)) and not simplest_shape(shape_node):
         issues.append(_shape_reason(node))
     return sorted(set(issues), key=issues.index)
 
@@ -4020,11 +4139,8 @@ def simplest_shape(node) -> bool:
             inner = _strip(inner[1])
             if inner[0] == "neg" or neg:
                 return False                 # -(-(…))/2、-(-(…)/2)：負負還沒化簡
-            lead = inner
-            while lead[0] in ("add", "sub"):
-                lead = _strip(lead[1])
-            if lead[0] == "neg":
-                return False                 # (-(-1-√5))/2：括號前的負號和第一項的負號還沒合併
+            if _lead_neg(inner):
+                return False                 # (-(-1-√5))/2、-(-2√3+1)/2：括號前的負號和第一項的負號還沒合併
         if inner[0] in ("add", "sub"):
             d = _int_literal(n[2])
             ts: list = []
@@ -4040,6 +4156,37 @@ def simplest_shape(node) -> bool:
     return _shape_sum(n, neg, ts) and _terms_ok(ts)
 
 
+def _num_value(x):
+    """數字字面值（可帶負號、括號）→ 精確分數；不是單一數字回 None。"""
+    x = _strip(x)
+    sign = 1
+    while x[0] == "neg":
+        sign, x = -sign, _strip(x[1])
+    if x[0] == "num":
+        return sign * sympy.Rational(x[1])
+    return None
+
+
+def _decimal_fraction_reason(m) -> str | None:
+    """分子或分母寫成小數的分數（10.0/4、2.0/1、1/2.50、5.0/2）：說出真正的問題，不只說小數尾巴的 0。"""
+    if m[0] != "div":
+        return None
+    a, b = _num_value(m[1]), _num_value(m[2])
+    if b is not None and abs(b) == 1:
+        return "分母是 1，不用寫成分數"         # 2.0/1、√3/1.0
+    if a is not None and a == 0:
+        return "分子是 0，整個分數就是 0"       # −0.0/2、0/2
+    if a is None or b is None or not any("." in n[1] for n in _walk(m) if n[0] == "num"):
+        return None
+    if not b.is_integer:
+        return "分母要化成一個正整數"
+    if not a.is_integer:
+        return None
+    if math.gcd(int(a), int(b)) > 1:
+        return "分數還沒約分"
+    return "分數的分子、分母是整數，不用寫小數點"
+
+
 def _shape_reason(node) -> str:
     """形狀不合格時，給學生看得懂的原因（找不到具體原因就用通稱）。"""
     nodes = list(_walk(node))
@@ -4047,14 +4194,25 @@ def _shape_reason(node) -> str:
         return "還有乘號沒乘開"
     if any(m[0] == "pow" for m in nodes):
         return "次方還沒算"
-    if any(m[0] == "neg" and _lead_neg(m[1]) for m in nodes) or any(
-            m[0] == "sub" and _lead_neg(m[2]) for m in nodes):
-        return "負負還沒化簡（減去負數要改成加）"
+    if _has_double_neg(node):
+        return DOUBLE_NEG
     if any(m[0] == "imul" and _strip(m[1])[0] == "sqrt" for m in nodes):
         return "係數要寫在根號前面"
     if any(m[0] in ("add", "sub") and any(c[0] == "paren" and _strip(c)[0] in ("add", "sub") for c in m[1:3])
            for m in nodes):
         return "還有括號可以去掉"
+    def _int_decimal(x):                 # 1.0、2.00、-3.0：值是整數卻寫了小數點
+        x = _strip(x)
+        x = _strip(x[1]) if x[0] == "neg" else x
+        return x[0] == "num" and re.fullmatch(r"\d+\.0+", x[1])
+    if any(m[0] == "imul" and _strip(m[2])[0] == "sqrt" and _int_decimal(m[1]) for m in nodes):
+        return "根號前的係數是整數，不用寫小數點"   # 1.0√3、2.0√3
+    for m in nodes:
+        reason = _decimal_fraction_reason(m)
+        if reason:
+            return reason
+    if any(m[0] == "num" and re.fullmatch(r"\d+\.0+", m[1]) and not re.fullmatch(r"[0.]+", m[1]) for m in nodes):
+        return "整數項是整數，不用寫小數點"       # (1.0+√3)/2、1.0+√3
     if any(m[0] == "num" and re.fullmatch(r"\d*\.\d*0", m[1]) and not re.fullmatch(r"[0.]+", m[1]) for m in nodes):
         return "小數尾巴的 0 要拿掉"
     if any(m[0] == "num" and re.fullmatch(r"[0.]+", m[1]) for m in nodes):
@@ -5326,6 +5484,28 @@ def test_cli_bad_batch(tmp_path):
     out = subprocess.run([sys.executable, str(SCRIPT), "--batch", str(tmp_path / "missing.json")],
                          capture_output=True, text=True)
     assert out.returncode == 2
+
+
+# ───── 獨立審查（12-07 第二輪）：括號分數的分子不是小題編號 ─────
+def test_parenthesized_numerator_is_not_a_subpart_marker():
+    from check_answer import split_subparts
+    assert split_subparts("(1) 3 (2) 2 (3)/4", 2) == ["3", "2 (3)/4"]
+    res = check("(1) 3 (2) 2 (3)/4", ["3", "11/4"])
+    assert res["verdict"] == "unreadable" and res["needs_review"] is True
+    assert [p["verdict"] for p in res["parts"]] == ["correct", "unreadable"]
+
+
+def test_ordinary_subpart_markers_unchanged():
+    from check_answer import split_subparts
+    assert split_subparts("(1) 3 (2) 11/4 (3) 4", 3) == ["3", "11/4", "4"]
+    assert check("(1) 3 (2) 11/4 (3) 4", ["3", "11/4", "4"])["verdict"] == "correct"
+
+
+def test_marker_skip_does_not_swallow_subparts():
+    from check_answer import split_subparts
+    assert split_subparts("(1)3 (2)/4", 2) == ["3", "/4"]                    # (2) 是小題編號，不可吃掉
+    assert split_subparts("(1) 3 (2) 2 (3)/4", 2) == ["3", "2 (3)/4"]        # 第二輪的修正不退回
+    assert split_subparts("(1) 3 (2) 11/4 (3) 4", 3) == ["3", "11/4", "4"]
 AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_CHECK_ANSWER_PY_9B8B28F6B3
 
 # homework-grader/tests/test_check_reasons.py
@@ -6259,6 +6439,68 @@ def test_score_line_keeps_unconfirmed_with_scored_items():
     line = make_report.score_line(s)
     assert "得 2／5（其中 1 題待人確認" in line
     assert line.index("待人確認") < line.index("還沒評分")
+
+
+
+# ───── 12-07 提案 11：會考非選的訂正參考（correction）─────
+def _cap_doc(score, correction=None, mode="D", **extra):
+    doc = copy.deepcopy(GOOD)
+    doc["mode"] = mode
+    it = {"id": "21", "final": "x=4", "verdict": "incorrect" if score < 3 else "correct", "score": score, "max": 3,
+          "levels": [0, 1, 2, 3], "transcription": ["設 x 人", "3x+2=14"], "error_category": "計算失誤",
+          "stopped_at": {"step": "解 3x=12", "basis": "第 2 行", "inferred": True},
+          "feedback": "列式正確，解方程式時再檢查一次。", "confidence": 0.9, "needs_review": False, "evidence": "e", **extra}
+    if correction is not None:
+        it["correction"] = correction
+    doc["items"] = [it]
+    return doc
+
+
+def test_cap_levels_0_to_2_without_correction_warn():
+    for score in (0, 1, 2):
+        errs, warns = check(_cap_doc(score))
+        assert errs == [] and any("correction" in w for w in warns), (score, warns)
+
+
+def test_correction_present_or_full_marks_do_not_warn():
+    for doc in (_cap_doc(1, "你已經列出 3x+2=14，接著：\n3x=12\nx=4\n答：4 人"), _cap_doc(3), _cap_doc(2, "接著證 △ABC≅△DEF……", mode="D1")):
+        errs, warns = check(doc)
+        assert errs == [] and not any("correction" in w for w in warns), warns
+    assert any("correction" in w for w in check(_cap_doc(0, mode="D1"))[1])
+
+
+def test_correction_rule_skips_other_items():
+    assert not any("correction" in w for w in check(_cap_doc(1, mode="C"))[1])        # 不是規準題
+    assert not any("correction" in w for w in check(_cap_doc(1, verdict="unreadable", needs_review=True))[1])
+    doc = _cap_doc(1)
+    doc["items"][0]["max"] = 6                                                         # 不是 0～3 級分
+    doc["items"][0]["levels"] = [0, 1, 2, 3, 4, 5, 6]
+    assert not any("correction" in w for w in check(doc)[1])
+
+
+def test_correction_must_be_text():
+    assert any("correction 要是字串" in e for e in errors_of(_cap_doc(1, ["3x=12"])))
+    assert any("看不見的字元" in w for w in check(_cap_doc(1, "3x=12​"))[1])
+
+
+def test_reports_print_correction_with_label():
+    text = "你已經列出 3x+2=14，接著：\n3x=12\nx=4\n答：4 人 <b>"
+    md = build_markdown(_cap_doc(1, text), "t")
+    page = build_html(_cap_doc(1, text), "t", {}, Path("."), False)
+    assert "## 訂正參考" in md and "訂正參考（依你的寫法接著完成）" in md and "```text\n你已經列出" in md and "x=4\n答：4 人" in md
+    assert "訂正參考（依你的寫法接著完成）" in page and "&lt;b&gt;" in page and "<b>" not in page
+    assert "完整解答" in build_html(_cap_doc(0, "設 x 人……"), "t", {}, Path("."), False)
+    assert "延伸提醒" in build_markdown(_cap_doc(3, "這題的關鍵是……"), "t")
+    assert "訂正參考" not in build_markdown(_cap_doc(1), "t")
+
+
+def test_correct_item_without_score_labels_correction_as_extension():
+    from make_report import correction_label
+    assert correction_label({"verdict": "correct", "correction": "延伸……"}) == "延伸提醒"
+    assert correction_label({"verdict": "blank", "score": 0, "max": 3}).startswith("訂正參考（完整解答")
+    assert correction_label({"verdict": "incorrect"}) == "訂正參考（依你的寫法接著完成）"
+    doc = _cap_doc(0, verdict="blank")                       # 空白題也是 0 級，要寫完整解答
+    assert any("correction" in w for w in check(doc)[1])
 AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_MAKE_REPORT_PY_E104167CD3
 
 # homework-grader/tests/test_redpen_ring.py
@@ -6808,8 +7050,156 @@ def test_review_kept_simplest(text):
 
 def test_review_reason_messages():
     assert check("√2+(√3+1)", "√2+√3+1", **SR)["form_issues"] == ["還有括號可以去掉"]
-    assert check("1.0√3", "√3", **SR)["form_issues"] == ["小數尾巴的 0 要拿掉"]
+    assert check("1.0√3", "√3", **SR)["form_issues"] == ["根號前的係數是整數，不用寫小數點"]
+    assert check("2.50+√3", "2.5+√3", **SR)["form_issues"] == ["小數尾巴的 0 要拿掉"]
     assert "負負" in check("(-(-1-√5))/2", "(1+√5)/2", **SR)["form_issues"][0]
+
+
+# ───── 12-07 提案 23：負號寫在整個分數外面 ─────
+@pytest.mark.parametrize("text", ["-(2√3+1)/2", "-(1+2√3)/2", "-(2√3-1)/2", "-(4√2+1)/2", "(2√3+1)/2",
+                                  "-(4√2+3)/6", "-(2√3+3√2)/6"])
+def test_negative_outside_whole_fraction_is_simplest(text):
+    res = check(text, text, **SR)
+    assert res["verdict"] == "correct", (text, res["form_issues"])
+
+
+@pytest.mark.parametrize("text", ["-(-2√3+1)/2", "(-(-2√3+1))/2", "-(-3√2-1)/2", "-(-2√3-1)/3", "-(-2√3)/3",
+                                  "-(-1-√5)/2"])
+def test_negative_outside_fraction_with_negative_first_term(text):
+    res = check(text, text, **SR)
+    assert res["verdict"] == "incorrect" and res["value_equal"] is True, text
+    assert "負負" in "".join(res["form_issues"]), (text, res["form_issues"])
+
+
+@pytest.mark.parametrize("text", ["-(2√3+2)/2", "-(4√2+2)/2", "-2√3/4"])
+def test_negative_outside_fraction_still_needs_reduction(text):
+    res = check(text, text, **SR)
+    assert res["verdict"] == "incorrect", text
+    assert "約分" in "".join(res["form_issues"]), (text, res["form_issues"])
+
+
+# ───── 提案 21：含字母的負負 ─────
+@pytest.mark.parametrize("text", ["-(-2√3x)", "-(-x√2)", "1-(-2√3x)"])
+def test_double_negative_with_letters(text):
+    res = check(text, text, **SR)
+    assert res["verdict"] == "incorrect" and res["value_equal"] is True, text
+    assert "負負" in "".join(res["form_issues"]), (text, res["form_issues"])
+
+
+@pytest.mark.parametrize("text", ["-2√3x", "-x√2", "2√3x", "3π√2", "-(2√3x+1)"])
+def test_single_negative_with_letters_is_not_double(text):
+    assert check(text, text, **SR)["verdict"] == "correct", text
+
+
+# ───── 提案 17：答案是有理數時放寬小數尾巴的 0；根號前的係數仍擋 ─────
+@pytest.mark.parametrize("given,expect", [("5.0", "5"), ("2.50", "5/2"), ("-2.50", "-5/2"), ("0.50", "1/2")])
+def test_rational_answer_with_trailing_zero_passes(given, expect):
+    assert check(given, expect, **SR)["verdict"] == "correct", given
+
+
+@pytest.mark.parametrize("given,expect", [("1.0√3", "√3"), ("2.0√3", "2√3"), ("-3.00√2", "-3√2")])
+def test_decimal_point_on_radical_coefficient_fails(given, expect):
+    res = check(given, expect, **SR)
+    assert res["verdict"] == "incorrect" and res["value_equal"] is True
+    assert "係數" in res["form_issues"][0] and "小數點" in res["form_issues"][0]
+
+
+def test_rational_relaxation_does_not_open_other_shapes():
+    for text in ("2(3)", "-(-2)", "2⁴", "5.0+1", "(0)/(1)"):
+        assert check(text, text, **SR)["verdict"] == "incorrect", text
+
+
+# ───── 提案 18：整數＋空白＋括號分數有兩種讀法 ─────
+@pytest.mark.parametrize("given,expect", [("2 (3)/4", "11/4"), ("5 (2)/3", "17/3"), ("2 (3)/4", "3/2"),
+                                          ("1 (1)/(16)", "17/16")])
+def test_mixed_number_with_parenthesized_numerator_is_ambiguous(given, expect):
+    with pytest.raises(ParseError):
+        parse(given)
+    res = check(given, expect)
+    assert res["verdict"] == "unreadable" and res["needs_review"] is True
+
+
+@pytest.mark.parametrize("given,expect", [("2 3/4", "11/4"), ("1 7/16", "23/16"), ("1 1/(16)", "17/16"),
+                                          ("2又1/3", "7/3"), ("2又(1)/3", "7/3")])
+def test_unambiguous_mixed_numbers_unchanged(given, expect):
+    assert check(given, expect)["verdict"] == "correct"
+
+
+# ───── 獨立審查（12-07 第二輪）─────
+@pytest.mark.parametrize("given,expect", [("2 (3/4)", "11/4"), ("2 (3/4)", "3/2"), ("2 ( 3 / 4 )", "11/4")])
+def test_mixed_number_with_fraction_inside_parentheses_is_ambiguous(given, expect):
+    with pytest.raises(ParseError):
+        parse(given)
+    res = check(given, expect)
+    assert res["verdict"] == "unreadable" and res["needs_review"] is True
+
+
+@pytest.mark.parametrize("given,expect", [("(2, 3)", "(2,3)"), ("2 (x+1)", "2x+2"), ("2 (3+1)/4", "2"),
+                                          ("2(3)/4", "3/2")])
+def test_parenthesis_after_number_still_reads(given, expect):
+    assert check(given, expect)["verdict"] == "correct", given
+
+
+@pytest.mark.parametrize("text", ["5.0/2", "1/2.0", "1.0/3", "5.00/2", "-(5.0)/2"])
+def test_trailing_zero_relaxation_is_only_for_a_single_number(text):
+    res = check(text, text, **SR)
+    assert res["verdict"] == "incorrect" and res["value_equal"] is True, text
+    assert res["form_issues"] == ["分數的分子、分母是整數，不用寫小數點"], (text, res["form_issues"])
+
+
+@pytest.mark.parametrize("text,reason", [("10.0/4", "分數還沒約分"), ("2.0/1", "分母是 1，不用寫成分數"),
+                                         ("1/2.50", "分母要化成一個正整數")])
+def test_decimal_fraction_reports_the_real_problem(text, reason):
+    assert check(text, text, **SR)["form_issues"] == [reason]
+
+
+@pytest.mark.parametrize("given,expect", [("(5.0)", "5"), ("-(2.50)", "-5/2")])
+def test_single_number_in_parentheses_still_relaxed(given, expect):
+    assert check(given, expect, **SR)["verdict"] == "correct"
+
+
+def test_nested_negatives_over_denominator_do_not_report_reduction():
+    res = check("-(-(2√3+1))/2", "(2√3+1)/2", **SR)
+    assert res["verdict"] == "incorrect"
+    assert res["form_issues"] == ["負負還沒化簡（減去負數要改成加）"]
+
+
+# ───── 獨立審查（12-07 第三輪）─────
+@pytest.mark.parametrize("given,expect", [("3 (2/3+1)", "5"), ("x=3 (2/3+1)", "x=5"), ("2 (3/4+1)", "7/2")])
+def test_parenthesis_with_more_operations_is_multiplication(given, expect):
+    assert check(given, expect)["verdict"] == "correct", given
+
+
+@pytest.mark.parametrize("text,reason", [("−0.0/2", "分子是 0，整個分數就是 0"),
+                                         ("√3/1.0", "分母是 1，不用寫成分數"),
+                                         ("(1.0+√3)/2", "整數項是整數，不用寫小數點"),
+                                         ("(2.0√3+1)/2", "根號前的係數是整數，不用寫小數點"),
+                                         ("1.0+√3", "整數項是整數，不用寫小數點")])
+def test_more_precise_decimal_reasons(text, reason):
+    res = check(text, text, **SR)
+    assert res["verdict"] == "incorrect" and res["form_issues"] == [reason], (text, res["form_issues"])
+
+
+# ───── LaTeX 帶分數（12-07 驗收後）─────
+@pytest.mark.parametrize("given,expect", [(r"2\frac{3}{4}", "11/4"), (r"2 \frac{3}{4}", "11/4"),
+                                          (r"$2\dfrac{3}{4}$", "11/4"), (r"-2\frac{1}{2}", "-5/2"),
+                                          (r"2\frac{5}{4}", "13/4")])
+def test_latex_mixed_number_is_improper_fraction(given, expect):
+    assert check(given, expect)["verdict"] == "correct", given
+    assert check(given, "3/2")["verdict"] == "incorrect", given
+
+
+def test_latex_mixed_number_shape():
+    assert clean(r"2\frac{3}{4}") == "(11/4)"
+    assert check(r"2\frac{3}{4}", "11/4", **SR)["verdict"] == "correct"
+    assert check(r"2\frac{5}{4}", "13/4", form="number")["verdict"] == "incorrect"   # 分數部分不是真分數
+
+
+@pytest.mark.parametrize("given,expect", [(r"2\cdot\frac{3}{4}", "3/2"), (r"2\times\frac{3}{4}", "3/2"),
+                                          (r"x\frac{3}{4}", "3x/4"), (r"2\frac{x}{4}", "x/2"),
+                                          (r"\frac{3}{4}", "3/4")])
+def test_latex_multiplication_unchanged(given, expect):
+    assert check(given, expect)["verdict"] == "correct", given
 AGENT_LAZYPACK_HOMEWORK_GRADER_TESTS_TEST_SIMPLEST_RADICAL_SHAPE_PY_40FBCA9854
 
 # homework-grader/tests/test_vote.py

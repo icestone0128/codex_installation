@@ -174,7 +174,7 @@ name: math-practice-kit
 description: "觸發：段考或小考出題（各科，數學可驗算）、雙向細目表、證明題、情境題、熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
   short-description: "各科出題（Word 題目卷＋答案卷＋雙向細目表）、照題型卡出題與盲測、練習小遊戲、分類進框與熟練練習；數學另有 SymPy 驗答案、證明題與拖拉解題等理解型遊戲"
-  version: "0.5.2"
+  version: "0.6.0"
   last-updated: "2026-12-07"
 ---
 
@@ -251,7 +251,7 @@ python-tools-python ../math-concept-page/scripts/geometry_renderer.py spec.json 
 
 ## 自動驗答案與分析題
 
-- 選擇題加 `check` 欄位（`value`／`form`／`statement`／`relation`／`proof`），`make_exam_docx.py` 每次執行（含 `--check`）都會呼叫 `scripts/check_items.py` 用 SymPy 驗答案，驗不過就一個檔都不寫；沒有 `check` 的選擇題會警告「未自動驗證」。非選題的小題也可以寫 `check`（`value`／`form`）驗最後答案；非選題寫「下列何者」這類要看選項的問法會警告。格式見 `references/exam-paper.md`〈自動驗答案〉。
+- 選擇題加 `check` 欄位（`value`／`form`／`statement`／`relation`／`proof`），`make_exam_docx.py` 每次執行（含 `--check`）都會呼叫 `scripts/check_items.py` 用 SymPy 驗答案，驗不過就一個檔都不寫；沒有 `check` 的選擇題會警告「未自動驗證」。非選題的小題也可以寫 `check`（`value`／`form`）驗最後答案；非選題寫「下列何者」這類要看選項的問法會警告。同一次也會提醒「同卷互給答案」（一題的答案寫在別題題幹、兩題考同一個算式；由程式提醒、人工判斷，一律是 WARN、不擋卷，已知漏報見 `exam-paper.md`），並擋「規準一致性」（滿分要有舉例、公開描述不寫算式與答案、給分舉例的等式要成立）。格式見 `references/exam-paper.md`〈自動驗答案〉〈非選擇題〉〈規準一致性檢查〉。
 - 證明題（理由填空、步驟排序、找錯的依據、完整證明）寫在 `proof` 欄位：`scripts/check_proof.py` 把每一步代入一組具體坐標驗證，並檢查全等性質、對應邊角等理由的依據真的在前面；選擇題的四個選項也由它驗。格式見 `references/exam-paper.md`〈證明題〉，題型選擇與 0～3 分規準見 `references/diagnosis-items.md`。
 - 同一題位用 `variants` 放三題同型換數字，`--variant K` 產生平行卷，給複習與變形測試用。
 - 找錯、判斷＋理由、反推缺少的條件、多步推理這四種分析題，以及信心勾選（`layout.confidence_boxes`）、會考非選 0～3 分自評（小題的 `rubric`）、間隔複習，讀 `references/diagnosis-items.md`；它也說明怎麼從學生實際的錯挑題型。
@@ -1633,10 +1633,16 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/assets/exam-sample.json" <<'AGENT_
               "solution": "對角線長 {=sqrt((7sqrt(2))^2+(7sqrt(2))^2)=sqrt(196)=14}（公尺）\n彩帶長 {frac(29,2)=14.5} 公尺\n{14.5>14}，所以彩帶夠長",
               "bloom_reason": "要先把情境轉成對角線長度，再和彩帶比較並說明理由",
               "rubric": [
-                "算出對角線 14 公尺，和彩帶 14.5 公尺比較後寫出「夠」",
+                "用畢氏定理算出對角線長，和彩帶長比較後寫出結論",
                 "方法正確，但計算有小錯，或少了結論",
                 "只算出邊長或對角線，沒有和彩帶比較",
                 "空白、只寫「夠」沒有理由，或方法錯誤"
+              ],
+              "rubric_examples": [
+                "對角線 {sqrt((7sqrt(2))^2+(7sqrt(2))^2)=sqrt(196)=14}，{14<14.5}，彩帶夠長",
+                "對角線 {sqrt(98+98)}，寫成「{sqrt(196)=13}」，所以彩帶夠",
+                "只寫出邊長 {7sqrt(2)}，沒有算對角線",
+                "只寫「夠」"
               ]
             }
           ],
@@ -20417,7 +20423,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/references/diagnosis-items.md" <<'
 | 1 | 只有部分關鍵步驟正確，或過程中有重大錯誤 |
 | 0 | 空白、只寫答案沒有過程，或方法錯誤 |
 
-- 每題都要把四級改寫成這一題的具體樣子（「算出對角線 14 公尺並和 14.5 比較」），不要只貼通則。
+- 每題都要把四級改寫成這一題的具體樣子（「算出對角線長並和彩帶長比較」），不要只貼通則。描述是公開給學生看的，不寫算式和最後答案；「對角線 √196＝14，14＜14.5」這種具體作答寫進 `rubric_examples`（給分舉例，至少要有滿分那一格，等式要成立）。`make_exam_docx.py` 會擋，規則見 `exam-paper.md`〈規準一致性檢查〉。
 - 判斷＋理由的題目：判斷對、理由錯，最多 1 分。
 - 自評流程：學生寫完 → 對照答案卷規準給自己打分，寫下卡在哪一級、為什麼 → 老師或家長覆核。自評和覆核差 2 分以上的題目，代表學生讀不懂規準，先講規準再講題。
 - 已經寫好的單題規準範例（找錯、說明理由、多步計算，每級都寫成那一題的具體樣子）：有裝第二來源時用 `python3 ../math-concept-page/scripts/classroom_kit.py rubrics g8-2-2a` 看；八上根式、畢氏與九上相似應用、圓有手寫題規準檔，其他單元的規準寫在投影片的手寫題活動上，`rubrics <課號>` 一樣查得到。
@@ -20554,9 +20560,28 @@ python3 $CR notes --keyword 根式               # 觀念補強筆記（每單�
 - 手寫題沒有選項可看：不寫「下列何者」「以下哪一個」「何者正確」「選出」這類問法，直接問要求的量，或要學生判斷並寫理由。`check_items.py` 掃到會 WARN（「下列」「以下」後面同一句接何者、哪一個才算，例如「下列各數中何者是質數」；「化簡下列各式」「比較兩數何者較大」不算）。
 - 小題由淺到深，後一小題可以用前一小題的結果（題目寫「承(1)」）。
 - 「寫出一個……」「舉一個例子」這類開放題：題目條件要讓答案只有一個；有很多種對的答案時，答案卷不能只印一個當標準，改寫 `rubric` 說明怎樣算對（例如「寫出的式子代回去成立就給分」）。
-- 同一張卷裡，一題的答案不能出現在另一題的題幹（例如第 3 題要算出 36，第 5 題題幹卻寫著 6²＝36），兩題也不要是同一個算式換說法；出完把每題的最後答案和其他題的題幹對一遍。
+- 同一張卷裡，一題的答案不能出現在另一題的題幹（例如第 3 題要算出 36，第 5 題題幹卻寫著 6²＝36），兩題也不要是同一個算式換說法。這條**由程式提醒、人工判斷，不會擋卷**：`make_exam_docx.py` 每次（含 `--check`、`--variant`）都會跑 `check_items.py` 的同卷互給答案檢查，原卷與每一份變體卷各比一次，結果一律是 WARN、照常出檔；每一則都要打開兩題對一遍再決定改不改。
+  - 先統一寫法再比：全形數字與符號、上標（6²）、√196、6√2、`frac(7,12)`、千分位 1,440、× ÷ − 都換成同一種寫法；小數當精確分數比（0.5 和 1/2、14.5 和 29/2 是同一個數）。
+  - 較確定（訊息開頭「請人工確認（很可能洩答或重複）」）：別題題幹有一條等式算出這題的答案（6²＝36、6×6=36、√196=14）；有辨識度的答案（0.5、1.5、2.5、0.25、0.75、1/3、2/3 以外的小數與分數，三位數以上而且不是整百或像年份的數，較長的根式如 6√2）原樣或換個寫法寫在別題題幹；一題 `check` 裡的算式出現在另一題的題幹或 `check`（算式要有運算符號連著兩個運算元，單獨的數或分數如 1/2 不算；乘號保留：2×3+1 和 2*3+1 相同，2*3+11 和 23+11 不同）。
+  - 一般（訊息開頭「請人工確認」）：兩位數、整百、像年份的數（100～120、1900～2100）、0.5 或 3/4 這類常見小數與分數、√2 這類短根式出現在別題題幹；別題題幹的算式算出來剛好是這題的答案（例如答案 6√2、別題寫 √72）；兩題題幹都只是提到同一條算式；坐標答案整組出現在別題；兩題答案相同。看過確定只是巧合就不用改。兩題題幹給了同樣的數據（例如都寫 3/4 公尺）不報。
+  - 不比的：0～9 的整數（太常見）、同一大題的小題之間（承(1)本來就會用到前一小題的結果）、根號或次方裡面的數字（√12 裡的 12 不算答案 12），以及「民國／西元」後面的年份、「第 N 題」「第 N 頁」。元、天、年、頁、號單獨當單位時（「共 1440 元」「480 頁的書」）照常比。
+  - 答案從哪裡來：選擇題用正解選項的算式與 `check` 的值，非選小題用 `answer`（或 `check.answer`）與 `check` 的值；答案先拆掉單位（「14.5 公尺」比 14.5），坐標與逗號隔開的多個值（「(12,5)」「2,3」）整組比。答案是中文、又沒有 `check` 的小題比不到，照舊自己對一遍。
+  - 已知漏報（程式比不到，要自己看）：英文單位（「150 cm」「3.7kg」）、沒有括號的多根（「x=125,-3」）、交換律不同的算式（3+2×5 和 2×5+3）、`(1/2,3/4)` 這種分數坐標。
+  - 變體的小題不沿用原小題的 `check`（`make_exam_docx.py --variant` 與這項檢查一致）：換了數字就要自己寫一份；沒寫時列成「未自動驗證」，和選擇題一樣。
 - 最後一大題建議放情境應用（應用或分析層次），寫法見 `context-questions.md`。
-- 要給學生自評時，小題加 `rubric`（四句，依序是 3、2、1、0 分的描述），答案卷會印出來，寫法見 `diagnosis-items.md`。
+- 要給學生自評時，小題加 `rubric`（四句，依序是 3、2、1、0 分的描述），答案卷會印出來，寫法見 `diagnosis-items.md`。`rubric` 是公開給學生看的描述，只寫「要做到什麼」，不寫算式也不寫最後答案；具體的作答樣子（含算式）寫在 `rubric_examples`（四格，依序 3、2、1、0 分的給分舉例，每格是字串或字串陣列，沒有的寫空字串），答案卷印在規準後面、標「批改用」。程式檢查的規則見〈規準一致性檢查〉。
+
+**規準一致性檢查**（`check_items.py`，`make_exam_docx.py` 每次都會跑到）
+
+| 檢查 | 結果 |
+| :-- | :-- |
+| 四句描述都有內容；`rubric_examples` 是 4 格 | 不符是 ERROR |
+| 滿分有舉例：`rubric_examples` 第一格，沒寫時用小題的 `answer`／`solution`（模範答案就是滿分舉例） | 都沒有是 ERROR |
+| 數學科：公開描述不能寫算式（兩邊都算得出數的等式或不等式，含 √196＝14、6×6=36、7²=49 這些寫法；「x = 3」）或這一小題的最後答案；引號裡也算 | 算式是 ERROR；最後答案只有很確定才 ERROR（辨識度強而且單位沒有不同，或常見的數但後面接的單位和答案一樣，如「14 公尺」對答案「14 公尺」），其他（個位數、「12 分鐘」對答案 12、沒有單位的常見數）只 WARN；這一題題幹或小題題目已經給的數（例如彩帶 14.5 公尺）不算 |
+| 給分舉例裡的每條等式與不等式，相鄰兩邊都算得出數時要成立；只有 `rubric_examples`、沒有 `rubric` 也照驗 | 不成立是 ERROR；有數字卻讀不懂的式子是 WARN；近似值改寫 ≈；2、1、0 分舉例裡學生寫錯的原話放進「」不驗，滿分舉例不能用引號 |
+| 批改提醒和公開描述逐字一致 | 不適用：現在的格式只有一份描述，舉例照位置掛在每一級底下，不重抄描述，所以不會不一致 |
+
+非數學科只做前兩項與舉例的驗算（公開描述的算式與答案判斷是數學專用）。科目看 `meta.subject`：沒寫是數學；寫「非數學」「non-math」「non_math」（連字號寫成 ‐ – — 也算）是非數學；有「數學」這個詞，或英文整個字 math、mathematics 是數學（aftermath 不算）；其他科目不是數學（`math-concept-page` 的 `verify_deck.js` 用同一套，測試案例共用）。範例見 `assets/exam-sample.json` 非選第 1 題 (2)。
 
 ## 自動驗答案（`check` 欄位）
 
@@ -24969,8 +24994,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/check_items.py" <<'AGENT_L
 執行（三 Agent 共用 Python runtime，已含 SymPy）：
   source ~/.config/agent-tools/python-tools.env
   python-tools-python scripts/check_items.py <spec.json>
-make_exam_docx.py 每次執行（含 --check）都會呼叫這支，驗不過就當成 ERROR 擋下。
-exit code：0 全部通過（可能有未自動驗證的題目）、1 有題目驗不過或 check 寫錯。
+make_exam_docx.py 每次執行（含 --check）都會呼叫這支，驗不過就當成 ERROR 擋下（同卷互給答案只是提醒，不擋）。
+exit code：0 全部通過（可能有未自動驗證的題目或警告，同卷互給答案只會是警告）、1 有題目驗不過、check 寫錯或規準有 FAIL。
 
 ──────────────── check 欄位（四種） ────────────────
 答案字母一律看題目的 `answer`；`values`、`claims`、`means` 都照選項 A、B、C、D 的順序寫。
@@ -25012,6 +25037,36 @@ exit code：0 全部通過（可能有未自動驗證的題目）、1 有題目�
 
 另外，任何題目（選擇或非選、大題或小題）只要有 proof 欄位，都會做證明的基本檢查（每一步的敘述代入坐標成立、
 認得的理由找得到依據），結果列成「（證明）」那一行。
+
+7. 同卷互給答案（整份卷子一起看，不用寫任何欄位；原卷與每份變體卷各比一次；只列出有問題的，位置標「（同卷互給答案）」）：
+   比之前先統一寫法：全形數字與符號、上標 ²³、√196、6√2、frac(a,b)、千分位 1,440、× ÷ −；小數當精確分數（0.5 就是 1/2）。
+   結果一律是 WARN：程式提醒、人工判斷，不擋卷（make_exam_docx.py 照常出檔）。下面「較確定」的訊息開頭寫
+   「請人工確認（很可能洩答或重複）」，「一般」的寫「請人工確認」。
+   答案先拆掉單位（「14.5 公尺」）；坐標或逗號隔開的多個值（「(12,5)」「2,3」）整組比。
+   較確定：別題題幹有一條等式算出這題的答案（6^2=36、6²＝36、6×6=36、√196=14）；有辨識度的答案（0.5、1.5、2.5、0.25、
+         0.75、1/3、2/3 以外的小數與分數、三位數以上而且不是整百或像年份的數、較長的根式）原樣或換個寫法出現在別題題幹；
+         一題的 check（expect／solve）裡的算式出現在另一題的題幹或 check（算式要有運算符號連著兩個運算元，單獨的數或分數不算；
+         乘號保留：2×3+1 與 2*3+1 相同，2*3+11 與 23+11 不同）。
+   一般：兩位數、整百、像年份的數（100～120、1900～2100）、0.5 這類常見小數與分數、√2 這類短根式出現在別題題幹；
+         別題題幹的算式算出來就是這題的答案；兩題題幹都只是提到同一條算式；兩題答案相同。
+   不比：0～9 的整數、同一大題的小題之間、根號或次方裡面的數字，以及「民國／西元」後面的年份、「第 N 題」「第 N 頁」。
+         元、天、年、頁、號單獨當單位時照常比。
+   題幹指大題題幹、表格、證明的已知與小題題目（不含選項）。
+   已知漏報（比不到，要自己看）：英文單位（150 cm、3.7kg）、沒有括號的多根（x=125,-3）、交換律不同的算式
+   （3+2*5 與 2*5+3）、(1/2,3/4) 這種分數坐標。
+8. 規準一致性（非選小題有 rubric 時；位置標「（規準）」）：
+   rubric 是公開給學生看的四級描述（3、2、1、0 分），rubric_examples 是給分舉例（4 格，每格字串或字串陣列，批改用）。
+   FAIL：描述有空的；rubric_examples 不是 4 格；滿分沒有舉例（rubric_examples 第一格，沒寫時用小題的 answer／solution）；
+         數學科的描述寫了算式（兩邊都算得出數的等式或不等式、「x = 3」）或這一小題的最後答案；公開描述沒有引號豁免；
+         舉例裡的等式、不等式相鄰兩邊都算得出數卻不成立（只有 rubric_examples、沒有 rubric 也驗）。
+   描述裡的最後答案只有很確定才 FAIL：辨識度強而且單位沒有不同，或常見的數但後面接的單位和答案一樣（「14 公尺」對「14 公尺」）。
+   WARN：其他寫出答案的情況（個位數、單位不同如「12 分鐘」對答案 12、沒有單位的常見數）；有數字卻讀不懂的式子。
+   不算洩答：這一題題幹或小題題目已經給的數。2、1、0 分舉例裡「」引號中的學生原話不驗；滿分舉例不能用引號躲。
+   科目：meta.subject 沒寫是數學；寫「非數學」「non-math」是非數學；有「數學」這個詞或英文整個字 math、mathematics 是數學
+   （aftermath 不算）；其他科目不是。案例和 math-concept-page 的 verify_deck.js 共用（tests/subject_cases.json）。
+9. 變體的小題不沿用原小題的 check；原小題有 check、變體沒寫時列成 SKIP「未自動驗證」，和選擇題一樣。
+   「批改提醒和公開描述逐字一致」不適用：格式裡只有一份描述，舉例照位置掛在每一級底下，不重抄描述。
+   做法參考 math-classroom-kit 各單元的 leakcheck、rubriccheck 檢查（MIT）。
 
 算式寫法：SymPy 語法或和題目相同的標記都可以——sqrt(2)、frac(3,4)、2^3、5sqrt(3)（可省略乘號）、
 pi、√、×、÷、−；大括號當括號用。字母會當成未知數（等式恆等就算相等，例如 (a+b)^2 和 a^2+2ab+b^2）。
@@ -25075,10 +25130,13 @@ def expr(src, evaluate=True):
         raise CheckError(f"算式「{src}」含有不允許的字元（只能有數字、英文字母、運算符號；選項有中文時請寫 values）")
     local = {"frac": lambda a, b: a / b if evaluate else sp.Mul(a, sp.Pow(b, -1, evaluate=False), evaluate=False)}
     try:
-        return parse_expr(s, local_dict=local, evaluate=evaluate,
-                          transformations=standard_transformations + (implicit_multiplication_application, convert_xor))
+        out = parse_expr(s, local_dict=local, evaluate=evaluate,
+                         transformations=standard_transformations + (implicit_multiplication_application, convert_xor))
     except Exception as e:  # SymPy 的錯誤種類很多，統一轉成這支的錯誤訊息
         raise CheckError(f"SymPy 讀不懂「{src}」：{type(e).__name__}") from None
+    if not isinstance(out, sp.Basic):                       # 「2,3」「(12,5)」會變成 tuple：不是單一算式
+        raise CheckError(f"「{src}」不是單一個算式（像是坐標或好幾個值）；請寫成一個算式")
+    return out
 
 
 def equal(x, y) -> bool:
@@ -25368,6 +25426,558 @@ def check_part(part) -> str:
     return f"value：答案 {raw} ＝ {target}"
 
 
+# ══════════════════════ 題幹裡的算式（同卷互給答案與規準共用） ══════════════════════
+EQ_SPLIT = re.compile(r"=")
+REL_SPLIT = re.compile(r"(<=|>=|!=|=|<|>)")
+QUOTED = re.compile(r"「[^」]*」|『[^』]*』")            # 引號裡是學生的原話（可能是故意寫錯的）
+PLAIN_RUN = re.compile(r"[0-9A-Za-z.π()+\-*/^=<>!| ]*\d[0-9A-Za-z.π()+\-*/^=<>!| ]*")
+OP_IN = re.compile(r"[+\-*/^]|sqrt|cbrt|root")
+NUM_LIT = re.compile(r"\(?-?\d+(?:\.\d+)?\)?(?:/\(?\d+(?:\.\d+)?\)?)?")
+SUPS = {"⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "-"}
+WIDE = {chr(0xFF10 + i): str(i) for i in range(10)}
+WIDE.update({chr(0xFF21 + i): chr(0x41 + i) for i in range(26)})
+WIDE.update({chr(0xFF41 + i): chr(0x61 + i) for i in range(26)})
+WIDE.update({"＋": "+", "－": "-", "＝": "=", "＜": "<", "＞": ">", "＊": "*", "／": "/", "＾": "^", "．": ".", "（": "(", "）": ")",
+             "　": " ", "×": "*", "÷": "/", "−": "-", "·": "*", "⋅": "*"})
+# 只排除三種「不是算出來的量」：民國／西元後面的年份、第 N 題、第 N 頁。元、天、年、頁、號單獨當單位時照常比對
+YEAR_BEFORE = re.compile(r"(民國|西元)\s*$")
+ORDINAL_BEFORE = re.compile(r"第\s*$")
+ORDINAL_AFTER = re.compile(r"^\s*(題|頁)")
+UNIT_AFTER = re.compile(r"^\s*(平方公尺|平方公分|平方公里|立方公尺|立方公分|公尺|公分|公里|毫米|公釐|公斤|公克|毫升|公升|"
+                        r"分鐘|小時|秒|天|週|個月|年|度|元|人|個|顆|張|本|條|次|處|種|步|題|頁|倍|cm|mm|km|kg|m|g)")
+
+
+def normalize_math(src) -> str:
+    """題目文字裡的數學寫法統一成 SymPy 讀得懂的樣子：全形數字與符號、上標 ²³、√196、6√2、√(…)、frac(a,b)、
+    千分位 1,440、× ÷ −。只動數學會用到的字，中文與中文標點不動。"""
+    s = str(src if src is not None else "")
+    s = re.sub(r"([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)", lambda m: "^(" + "".join(SUPS[c] for c in m.group(1)) + ")", s)
+    s = "".join(WIDE.get(c, c) for c in s)
+    for a, b in (("{", "("), ("}", ")"), ("π", "pi"), ("≠", "!="), ("≥", ">="), ("≤", "<=")):
+        s = s.replace(a, b)
+    s = re.sub(r"√\s*(\d+(?:\.\d+)?|[A-Za-z])", r"sqrt(\1)", s)
+    s = s.replace("√", "sqrt")
+    s = re.sub(r"(?<![\d.,(])(\d{1,3}(?:,\d{3})+)(?![\d,])", lambda m: m.group(1).replace(",", ""), s)
+    s = re.sub(r"\bfrac\(([^(),]+),([^(),]+)\)", r"((\1)/(\2))", s)
+    s = re.sub(r"\b(times|cdot)\b", "*", s)
+    s = re.sub(r"\bdiv\b", "/", s)
+    s = re.sub(r"(?<=[A-Za-z0-9.)])(sqrt|cbrt|root)\(", r"*\1(", s)
+    return s
+
+
+def canon(src) -> str:
+    """比對用的寫法：統一寫法後拿掉空白，乘號一律寫成 *（2×3、2*3、2 3? 不會被當成 23）；6√2 與 6sqrt(2) 都變成 6*sqrt(2)。"""
+    s = re.sub(r"\s+", "", normalize_math(src)).lower()
+    s = re.sub(r"(?<=[0-9)])(?=[a-z(])", "*", s)
+    s = re.sub(r"(?<=\))(?=[0-9])", "*", s)
+    return s
+
+
+def math_segments(text) -> list:
+    """一段文字裡的數學片段：大括號裡的每一段，加上大括號外面含數字的純文字算式（例如「長 14.5 公尺」的 14.5）。
+    回傳 [(片段, 前文, 後文)]：前後文用來判斷「民國 115 年」「第 36 頁」這類不是答案的數，與答案後面的單位。"""
+    s, out, outside, i = str(text if text is not None else ""), [], [], 0
+    while i < len(s):
+        if s[i] == "\\" and i + 1 < len(s) and s[i + 1] in "{}":
+            outside.append(" ")
+            i += 2
+            continue
+        if s[i] == "{":
+            depth, j = 1, i + 1
+            while j < len(s) and depth:
+                depth += {"{": 1, "}": -1}.get(s[j], 0)
+                j += 1
+            seg = s[i + 1:j - 1] if not depth else s[i + 1:]
+            out.append((normalize_math(seg), "".join(outside)[-6:], s[j:j + 6]))
+            outside.append("\0")
+            i = j
+            continue
+        outside.append(s[i])
+        i += 1
+    rest = normalize_math("".join(outside))
+    for m in PLAIN_RUN.finditer(rest):
+        seg = m.group(0).strip()
+        if seg:
+            out.append((seg, rest[max(0, m.start() - 6):m.start()].replace("\0", " "), rest[m.end():m.end() + 6].replace("\0", " ")))
+    return out
+
+
+def parse_side(src):
+    """一邊算式：('num', 值)、('sym', 式子)（有未知數）、('bad', None)（讀不懂、不是單一的數，或 1/0 這種沒有意義的值）。
+    SymPy 的任何例外都接住，不讓整份檢查停下來。"""
+    t = normalize_math(src).strip()
+    if not t:
+        return "bad", None
+    try:
+        e = expr(t)
+    except Exception:  # CheckError 與 SymPy 內部的各種錯誤
+        return "bad", None
+    if not isinstance(e, sp.Expr):
+        return "bad", None
+    try:
+        if e.free_symbols:
+            return "sym", e
+        if not e.is_number or e.has(sp.zoo, sp.nan, sp.oo, -sp.oo):
+            return "bad", None
+        if e.has(sp.Float):                    # 小數當精確分數（0.5 就是 1/2），才比得到分數寫法
+            e = sp.nsimplify(e, rational=True)
+        return "num", e
+    except Exception:
+        return "bad", None
+
+
+def try_value(src):
+    """算得出一個數就回傳 SymPy 值；有未知數、讀不懂時回 None。"""
+    kind, v = parse_side(src)
+    return v if kind == "num" else None
+
+
+def safe_equal(a, b) -> bool:
+    try:
+        return bool(equal(a, b))
+    except Exception:
+        return False
+
+
+def is_math_subject(subject) -> bool:
+    """科目判斷（math-concept-page 的 verify_deck.js 用同一套，測試案例共用）：沒寫是數學；寫了「非數學」「非数学」
+    「non-math」「non math」「nonmath」「non_math」（連字號用 ‐ ‑ – — 也算）是非數學；有「數學」「数学」這個詞，或英文的整個字 math、mathematics 是數學
+    （aftermath、zhmath 不算）；其他科目不是數學。"""
+    raw = str(subject if subject is not None else "").lower()
+    compact = re.sub(r"\s+", "", raw)
+    if not compact:
+        return True
+    raw = re.sub(r"[_‐‑‒–—―]", "-", raw)                      # non_math、Non‐math（各種連字號）都當成 non-math
+    if re.search(r"非(數學|数学|math)", compact) or re.search(r"(?<![a-z])non[\s\-]*math", raw):
+        return False
+    return bool(re.search(r"數學|数学", compact) or re.search(r"(?<![a-z])math(ematics)?(?![a-z])", raw))
+
+
+def number_literals(seg) -> list:
+    """片段裡單獨寫出的數（一條等式或不等式的某一邊、逗號隔開的一項本身就是數字或分數）；根號、次方裡的數字不算。"""
+    out = []
+    for part in re.split(r"<=|>=|!=|[=<>,;]", str(seg)):
+        c = re.sub(r"[\s()]+", "", part)
+        if c and NUM_LIT.fullmatch(c):
+            v = try_value(c)
+            if v is not None:
+                out.append((c, v))
+    return out
+
+
+def strength(v, literal: str = "") -> str:
+    """答案值的辨識度：none（0～9 的整數，太常見不比）；weak（兩位數、整百、像年份的數 100～120 與 1900～2100、
+    0.5／1.5／2.5／0.25／0.75／1/3／2/3 這類常見的小數與分數、√2 這種短根式）；strong（其他三位數以上的整數、
+    其他小數與分數、較長的根式）。"""
+    try:
+        v = sp.nsimplify(v) if v.has(sp.Float) else v
+        if v.is_Integer:
+            n = abs(int(v))
+            if n < 10:
+                return "none"
+            if n < 100 or n % 100 == 0 or 100 <= n <= 120 or 1900 <= n <= 2100:
+                return "weak"
+            return "strong"
+        if v.is_Rational:
+            # 常見的小數與分數（0.5、1.5、2.5、0.25、0.75、1/3、2/3）很多題目都會用到 → 弱；其他小數與分數 → 強
+            if (v.q == 2 and abs(v) < 3) or (v.q in (3, 4) and abs(v) < 1):
+                return "weak"
+            return "strong"
+    except Exception:
+        return "none"
+    return "weak" if len(canon(literal)) <= 8 else "strong"
+
+
+def stem_texts(q, parts) -> list:
+    """學生在題目卷上看得到的題幹：大題題幹、表格、證明的已知，以及各小題的題目（不含選項、答案、詳解）。"""
+    out = [q.get("stem", "")]
+    for row in q.get("table") or []:
+        out += [str(c) for c in (row if isinstance(row, list) else [row])]
+    for owner in [q] + parts:
+        pf = owner.get("proof")
+        if isinstance(pf, dict):
+            out.append(pf.get("given", ""))
+    for p in parts:
+        out.append(p.get("text", ""))
+        for row in p.get("table") or []:
+            out += [str(c) for c in (row if isinstance(row, list) else [row])]
+    return [str(t) if t is not None else "" for t in out]
+
+
+TUPLE_ANS = re.compile(r"\(?\s*-?[0-9a-z.]+(?:\s*,\s*-?[0-9a-z.]+)+\s*\)?", re.I)
+
+
+class Target:
+    """一個最後答案：lit 寫法、val 值（含未知數的式子與坐標是 None）、unit 答案後面的單位（「14.5 公尺」的公尺）、
+    is_tuple 是坐標或多個值（「(12,5)」「2,3」）整組比對。"""
+    __slots__ = ("lit", "val", "unit", "is_tuple")
+
+    def __init__(self, lit, val, unit="", is_tuple=False):
+        self.lit, self.val, self.unit, self.is_tuple = lit, val, unit, is_tuple
+
+
+def tuple_strength(lit: str) -> str:
+    """坐標整組的辨識度：每個分量都是 0～9 的整數時太常見（none），其他一律只提醒（weak）。"""
+    vals = [try_value(x) for x in lit.strip("()").split(",")]
+    return "none" if all(v is not None and strength(v) == "none" for v in vals) else "weak"
+
+
+def answer_targets(owner, check=None, notes=None) -> list:
+    """一題（或一小題）的最後答案。答案先拆掉單位與中文；坐標或逗號隔開的多個值（「(12,5)」「2,3」）整組當一個答案；
+    「x=2 或 x=3」這種分開寫的多根各自比；再加上 check 算出的值。讀不懂的部分略過（notes 有給時記下來）。"""
+    out = []
+    chk = check if check is not None else owner.get("check")
+    raw = owner.get("answer", "")
+    if isinstance(chk, dict) and chk.get("answer") not in (None, ""):
+        raw = chk["answer"]
+    if isinstance(raw, list):
+        raw = " ".join(str(x) for x in raw)
+    shown = owner.get("answer", "")                 # 單位看印在答案卷上的 answer（check.answer 常常只寫算式）
+    base_unit = next(((UNIT_AFTER.match(a) or [None, ""])[1] for _s, _b, a in math_segments(
+        " ".join(str(x) for x in shown) if isinstance(shown, list) else shown) if a and UNIT_AFTER.match(a)), "")
+    flat = normalize_math(raw)
+    for m in TUPLE_ANS.finditer(flat):                                   # 坐標、多個值：整組比對，不拆成單一分量
+        lit = "(" + re.sub(r"[\s()]+", "", m.group(0)).lower() + ")"
+        out.append(Target(lit, None, base_unit, True))
+    if out:
+        raw = TUPLE_ANS.sub(" ", flat)
+    for seg, _before, after in math_segments(raw):
+        unit = ((UNIT_AFTER.match(after) or [None, ""])[1] if after else "") or base_unit
+        for piece in (x for x in re.split(r"[;]", seg) if x.strip()):
+            t = piece.strip()
+            m = SINGLE_ASSIGN.match(t)
+            if m:
+                t = m.group(1)
+            kind, v = parse_side(t)
+            if kind == "num":
+                out.append(Target(canon(t), v, unit))
+            elif kind == "sym":
+                out.append(Target(canon(t), None, unit))
+            elif notes is not None and re.search(r"\d", t):
+                notes.append(f"答案「{piece.strip()}」讀不懂，沒有拿來比")
+    if isinstance(chk, dict) and chk.get("kind") in ("value", "form") and chk.get("expect"):
+        try:
+            v = target_of(chk)
+            if isinstance(v, sp.Expr) and not v.free_symbols and v.is_number:
+                out.append(Target(canon(sp.sstr(v)), v, out[0].unit if out else base_unit))
+        except Exception:
+            pass
+    uniq = []
+    for t in out:                       # 同一個值只留一份（選項寫法和 check 的值常常相同）
+        if not any((t.val is not None and u.val is not None and safe_equal(t.val, u.val)) or (t.val is None and t.lit == u.lit) for u in uniq):
+            uniq.append(t)
+    return uniq
+
+
+OPERAND = r"(?:\d+(?:\.\d+)?|[a-z]|\))"
+CONNECTED = re.compile(OPERAND + r"\s*[+\-*/^]\s*(?:\(|sqrt|cbrt|root|\d|[a-z])")
+
+
+def _is_formula(c: str) -> bool:
+    """canon 後的寫法算不算「算式」：至少 5 個字、有一個運算符號連著兩個運算元、至少兩個數；
+    單獨的數或分數（1/2、3/4、(7)/(12)）不算。"""
+    if len(c) < 5 or len(re.findall(r"\d+", c)) < 2:
+        return False
+    if NUM_LIT.fullmatch(c.replace("(", "").replace(")", "")):
+        return False
+    return CONNECTED.search(c.lstrip("-")) is not None
+
+
+def formulas_of(texts, chk=None) -> tuple:
+    """(題幹裡的算式, check 的 expect 與 solve 裡的算式)，用來比對兩題是不是同一個算式。
+    比對用 canon：乘號保留，所以 2*3+11 與 23+11 不同；2×3+1 與 2*3+1 相同。"""
+    stems, checks = set(), set()
+    for t in texts:
+        for seg, _b, _a in math_segments(t):
+            for side in REL_SPLIT.split(seg)[::2]:
+                if _is_formula(canon(side)):
+                    stems.add(canon(side))
+    if isinstance(chk, dict):
+        for f in [chk.get("expect")] + list(chk.get("solve") or []):
+            if f:
+                for side in REL_SPLIT.split(normalize_math(f))[::2]:
+                    if _is_formula(canon(side)):
+                        checks.add(canon(side))
+    return stems, checks
+
+
+# ══════════════════════ 同卷互給答案（2026-12-07 提案 7） ══════════════════════
+def _essay_parts_for(q, v):
+    """非選題某個變體的小題：變體的小題依序覆蓋原小題，原小題的 check 不沿用（和 iter_essay、make_exam_docx 的 apply_variant 一致）。"""
+    parts = [p for p in (q.get("parts") or []) if isinstance(p, dict)]
+    if not v:
+        return parts
+    vparts = v.get("parts") or []
+    return [{**{kk: vv for kk, vv in p.items() if kk != "check"}, **(vparts[i] if i < len(vparts) and isinstance(vparts[i], dict) else {})}
+            for i, p in enumerate(parts)]
+
+
+def paper_versions(spec):
+    """原卷與每一份變體卷：[(卷名, [(題位, 題號鍵, 題幹文字, 答案, 算式)])]。變體卷裡沒有第 k 個變體的題目沿用原題。"""
+    secs = [s for s in spec.get("sections", []) if isinstance(s, dict)]
+    maxk = max([len(q.get("variants") or []) for s in secs for q in s.get("questions", []) if isinstance(q, dict)] or [0])
+    for k in range(maxk + 1):
+        rows = []
+        for si, sec in enumerate(secs):
+            for n, q in enumerate(sec.get("questions", []), 1):
+                if not isinstance(q, dict):
+                    continue
+                vs = q.get("variants") or []
+                v = vs[k - 1] if k and k <= len(vs) and isinstance(vs[k - 1], dict) else None
+                where = f"{sec.get('title', '')} 第 {n} 題"
+                if sec.get("type") == "choice":
+                    cur = merge_variant(q, v) if v else q
+                    opts = cur.get("options")
+                    if isinstance(opts, dict):
+                        opts = [opts.get(L, "") for L in LETTERS]
+                    ans = re.sub(r"[()（）\s]", "", str(cur.get("answer", ""))).upper()
+                    chk = cur.get("check") if isinstance(cur.get("check"), dict) else None
+                    targets = []
+                    if chk is None or chk.get("kind") in ("value", "form"):
+                        if isinstance(opts, list) and len(ans) == 1 and ans in LETTERS[:len(opts)]:
+                            targets = answer_targets({"answer": opts[LETTERS.index(ans)]}, chk or {})
+                    texts = stem_texts(cur, [])
+                    rows.append((where, (si, n), texts, targets, formulas_of(texts, chk)))  # forms = (題幹, check)
+                    continue
+                parts = _essay_parts_for(q, v)
+                cur = {**q, **({"stem": v.get("stem", q.get("stem", ""))} if v else {})}
+                texts = stem_texts(cur, parts)
+                targets, (fs, fc) = [], formulas_of(texts)
+                for p in parts:
+                    targets += answer_targets(p)
+                    fc |= formulas_of([], p.get("check"))[1]
+                rows.append((where, (si, n), texts, targets, (fs, fc)))
+        yield ("" if k == 0 else f"變體 {k} 卷"), rows
+
+
+def _is_literal_of(c, v, lit, val) -> bool:
+    return c == lit or (v is not None and NUM_LIT.fullmatch(c.replace("(", "").replace(")", "")) is not None and safe_equal(v, val))
+
+
+def _reveals(seg, lit, val):
+    """seg 是一條等式，其中一邊就是答案（寫法相同或是同值的數字、分數），另一邊是算出它的式子 → 回傳那條等式。"""
+    sides = [x for x in EQ_SPLIT.split(seg) if x.strip()]
+    if len(sides) < 2 or val is None:
+        return None
+    vals = [(canon(x), try_value(x)) for x in sides]
+    lit_hit = any(_is_literal_of(c, v, lit, val) for c, v in vals)
+    calc_hit = any(not _is_literal_of(c, v, lit, val) and OP_IN.search(c.lstrip("-")) and v is not None and safe_equal(v, val) for c, v in vals)
+    return seg.strip() if lit_hit and calc_hit else None
+
+
+def _not_an_answer(before, after) -> bool:
+    return bool(YEAR_BEFORE.search(before or "") or (ORDINAL_BEFORE.search(before or "") and ORDINAL_AFTER.match(after or "")))
+
+
+def cross_item_checks(spec) -> list:
+    """同一份卷子裡：一題的最後答案不能寫在別題的題幹（含「6²＝36」「6×6=36」「√196=14」這種把答案算給你看的等式），
+    兩題也不能考同一個算式。結果一律是 WARN（程式提醒、人工判斷，不擋卷；2026-12-07 複驗後決定）：
+    偵測邏輯分兩級，比較確定的訊息開頭是「請人工確認（很可能洩答或重複）」，其他是「請人工確認」；
+    0.5、1.5、2.5、0.25、0.75、1/3、2/3 這類常見小數與分數只在一般那一級。
+    不比：0～9 的整數、同一大題的小題之間、根號或次方裡的數字，以及「民國／西元」的年份、「第 N 題」「第 N 頁」；
+    元、頁、天、年、號單獨當單位時照常比對。
+    已知漏報：英文單位（150 cm、3.7kg）、沒有括號的多根（x=125,-3）、交換律不同的算式、(1/2,3/4) 這種分數坐標。
+    分級規則見本檔開頭第 7 點。"""
+    out, seen = [], set()
+
+    def add(where, status, msg):
+        prefix = "請人工確認（很可能洩答或重複）：" if status == "fail" else "請人工確認："
+        if (where, msg) not in seen:
+            seen.add((where, msg))
+            out.append((where, "warn", prefix + msg))
+
+    for label, rows in paper_versions(spec):
+        tag = f"（{label}，同卷互給答案）" if label else "（同卷互給答案）"
+        for wa, ka, _texts_a, targets, forms_a in rows:
+            for wb, kb, texts_b, targets_b, forms_b in rows:
+                if ka == kb:
+                    continue
+                for tg in targets:
+                    lit, val = tg.lit, tg.val
+                    if tg.is_tuple:                                   # 坐標整組比：別題題幹寫了同一組才提醒
+                        if tuple_strength(lit) != "none" and any(lit in re.sub(r"\s+", "", normalize_math(t)).lower() for t in texts_b):
+                            add(f"{wa} → {wb}{tag}", "warn", f"{wa}的答案「{lit}」整組出現在{wb}的題幹；確認不是在給答案")
+                        continue
+                    st = strength(val, lit) if val is not None else ("strong" if len(lit) >= 5 and OP_IN.search(lit) else "none")
+                    if st == "none":
+                        continue
+                    for seg, before, after in (x for t in texts_b for x in math_segments(t)):
+                        eq = _reveals(seg, lit, val)
+                        if eq:
+                            add(f"{wa} → {wb}{tag}", "fail", f"{wb}的題幹寫出「{eq}」，正是{wa}的答案；改掉其中一題的數字")
+                            continue
+                        if val is not None and val.is_Rational:
+                            whole = NUM_LIT.fullmatch(re.sub(r"[\s()]+", "", seg)) is not None
+                            hit = [c for c, v in number_literals(seg) if safe_equal(v, val)
+                                   and not (whole and _not_an_answer(before, after))]
+                        else:
+                            c = canon(seg)
+                            pos = c.find(lit) if lit else -1
+                            hit = [lit] if pos >= 0 and not re.match(r"[0-9a-z.*]", c[pos - 1:pos] or " ") \
+                                and not re.match(r"[0-9.(]", c[pos + len(lit):pos + len(lit) + 1] or " ") else []
+                        if hit:
+                            msg = f"{wa}的答案「{hit[0]}」出現在{wb}的題幹（{seg.strip()}）"
+                            add(f"{wa} → {wb}{tag}", "fail" if st == "strong" else "warn",
+                                msg + ("；學生可以直接抄，改掉其中一題的數字" if st == "strong" else "；這個數很常見，確認不是在給答案"))
+                        elif val is not None and st == "strong" and not ((forms_a[0] | forms_a[1]) & (forms_b[0] | forms_b[1])):
+                            for side in REL_SPLIT.split(seg)[::2]:
+                                c = canon(side)
+                                v2 = try_value(side) if c != lit and OP_IN.search(c.lstrip("-")) else None
+                                if v2 is not None and safe_equal(v2, val):
+                                    add(f"{wa} → {wb}{tag}", "warn", f"{wb}題幹的算式「{side.strip()}」算出來就是{wa}的答案；確認兩題不是同一個算式換說法")
+                if ka < kb:
+                    # 至少一題真的在算它（寫在 check 裡）→「很可能重複」那一級；兩題題幹都只是提到同一條式子 → 一般提醒（兩級都只是 WARN）
+                    same = sorted((forms_a[1] & (forms_b[0] | forms_b[1])) | (forms_a[0] & forms_b[1]))
+                    mention = sorted((forms_a[0] & forms_b[0]) - set(same))
+                    if same:
+                        add(f"{wa} ↔ {wb}{tag}", "fail", f"兩題考的是同一個算式「{same[0]}」；換數字或換一題")
+                    elif mention:
+                        add(f"{wa} ↔ {wb}{tag}", "warn", f"兩題題幹都有「{mention[0]}」；確認不是同一個算式換說法")
+                    same = same or mention
+                    for tg in targets:
+                        if tg.val is None or strength(tg.val, tg.lit) != "strong" or same:
+                            continue
+                        if any(t2.val is not None and safe_equal(tg.val, t2.val) for t2 in targets_b):
+                            add(f"{wa} ↔ {wb}{tag}", "warn", f"兩題的答案都是 {tg.val}；確認不是同一個算式換說法")
+    return out
+
+
+# ══════════════════════ 規準一致性（2026-12-07 提案 8） ══════════════════════
+def _example_lines(ex) -> list:
+    if ex is None or ex == "":
+        return []
+    return [str(x) for x in ex if x is not None] if isinstance(ex, list) else [str(ex)]
+
+
+def _relation_holds(a, op, b) -> bool:
+    if op == "=":
+        return safe_equal(a, b)
+    if op == "!=":
+        return not safe_equal(a, b)
+    try:
+        d = sp.N(a - b, 30)
+        if not d.is_real:
+            return False
+        if safe_equal(a, b):
+            return op in ("<=", ">=")
+        return {"<": d < 0, ">": d > 0, "<=": d < 0, ">=": d > 0}[op]
+    except Exception:
+        return False
+
+
+def _verify_relations(text, label, w, out):
+    """一段文字裡每條「A=B<C」：相鄰兩邊都算得出數時要成立；有數字卻讀不懂的一邊列成 WARN（不安靜放過）。"""
+    for seg, _b, _a in math_segments(text):
+        parts = REL_SPLIT.split(seg)
+        if len(parts) < 3:
+            continue
+        sides, ops = parts[::2], parts[1::2]
+        parsed = [parse_side(x) for x in sides]
+        for x, (kind, _v) in zip(sides, parsed):
+            if kind == "bad" and re.search(r"\d", x):
+                out.append((w, "warn", f"{label}的式子「{seg.strip()}」有一邊「{x.strip()}」讀不懂，程式沒辦法驗算，請自己核對"))
+                break
+        for (a, (ka, va)), op, (b, (kb, vb)) in zip(zip(sides, parsed), ops, zip(sides[1:], parsed[1:])):
+            if ka == "num" and kb == "num" and not _relation_holds(va, op, vb):
+                sym = {"=": "＝", "<": "＜", ">": "＞", "<=": "≤", ">=": "≥", "!=": "≠"}[op]
+                out.append((w, "fail", f"{label}的「{a.strip()}{sym}{b.strip()}」不成立（{sp.N(va, 6)}、{sp.N(vb, 6)}）；"
+                                       "近似值改寫 ≈，學生寫錯的原話放進「」（滿分舉例不能用引號）"))
+
+
+def rubric_checks(spec) -> list:
+    """非選小題的 rubric（公開給學生的四級描述，依序 3、2、1、0 分）與 rubric_examples（給分舉例，批改用）：
+    1. 四句都要有內容；滿分要有舉例：rubric_examples 第一格，沒寫時用小題的 answer／solution（模範答案）。
+    2. 數學科：公開描述不能寫算式（兩邊都算得出數的等式或不等式、「x = 3」）或這一小題的最後答案；公開描述沒有引號豁免。
+       這一題題幹或小題題目已經給的數不算洩答；描述裡的數後面接的單位和答案的單位不同時只提醒；個位數答案只提醒。
+    3. 給分舉例（只有 rubric_examples、沒有 rubric 也照驗）裡寫出的每條等式與不等式，相鄰兩邊都算得出數時要成立；
+       2、1、0 分舉例裡「」引號中的學生原話不驗，滿分舉例不能用引號躲；有數字卻讀不懂的式子列成 WARN。
+    「批改提醒和公開描述逐字一致」：現在的格式只有一份描述，舉例照位置掛在每一級底下、不重抄描述，所以不適用。"""
+    out = []
+    math = is_math_subject((spec.get("meta") or {}).get("subject"))
+    for where, stem, parts, _extra in iter_essay(spec):
+        for pw, p in parts:
+            rub, ex = p.get("rubric"), p.get("rubric_examples")
+            if rub is None and ex is None:
+                continue
+            w = f"{pw}（規準）"
+            if ex is not None and (not isinstance(ex, list) or len(ex) != 4):
+                out.append((w, "fail", "rubric_examples 要寫成 4 格（依序 3、2、1、0 分的舉例；沒有的級分寫空字串）"))
+                ex = None
+            if rub is not None:
+                if not isinstance(rub, list) or len(rub) != 4:
+                    out.append((w, "fail", "rubric 要寫成 4 句，依序是 3、2、1、0 分的描述"))
+                    rub = None
+                else:
+                    empty = [str(s) for s, d in zip((3, 2, 1, 0), rub) if not str(d if d is not None else "").strip()]
+                    if empty:
+                        out.append((w, "fail", f"{'、'.join(empty)} 分的描述是空的"))
+                    full = _example_lines(ex[0]) if ex else []
+                    if not any(x.strip() for x in full) and not str(p.get("answer") or "").strip() and not as_text(p.get("solution")).strip():
+                        out.append((w, "fail", "缺滿分的舉例：在 rubric_examples 第一格寫一份 3 分的作答，或補上小題的 answer／solution"))
+            if math and rub:
+                notes = []
+                answers = answer_targets(p, notes=notes)
+                given = [v for t in (stem, p.get("text", "")) for s, _b, _a in math_segments(t) for _c, v in number_literals(s)]
+                for score, desc in zip((3, 2, 1, 0), rub):
+                    text = str(desc if desc is not None else "")
+                    formula_hit = False
+                    for seg, _b, _a in math_segments(text):
+                        sides = [x for x in REL_SPLIT.split(seg)[::2] if x.strip()]
+                        if len(sides) < 2:
+                            continue
+                        kinds = [parse_side(x) for x in sides]
+                        letter = any(re.fullmatch(r"[A-Za-z]", x.strip()) for x in sides)
+                        nnum = sum(k == "num" for k, _ in kinds)
+                        if nnum >= 2 or (letter and nnum):
+                            formula_hit = True
+                            out.append((w, "fail", f"{score} 分的公開描述寫出算式「{seg.strip()}」；描述只寫要做到什麼，算式放進 rubric_examples"))
+                        elif any(k == "bad" and re.search(r"\d", x) for x, (k, _) in zip(sides, kinds)):
+                            out.append((w, "warn", f"{score} 分的公開描述有式子「{seg.strip()}」讀不懂；描述不寫算式，確認一下"))
+                    if formula_hit:                       # 同一句已經因為寫出算式報 ERROR，不再為寫出答案多報一次
+                        continue
+                    for tg in answers:
+                        if tg.is_tuple:
+                            if tuple_strength(tg.lit) != "none" and tg.lit in re.sub(r"\s+", "", normalize_math(text)).lower():
+                                out.append((w, "fail", f"{score} 分的公開描述寫出了答案「{tg.lit}」；答案放進 rubric_examples"))
+                            continue
+                        if tg.val is None:
+                            if len(tg.lit) >= 4 and OP_IN.search(tg.lit) and tg.lit in canon(text):
+                                out.append((w, "fail", f"{score} 分的公開描述寫出了答案「{tg.lit}」；答案放進 rubric_examples"))
+                            continue
+                        if any(safe_equal(tg.val, g) for g in given):
+                            continue                      # 題目已經給的數，不算洩答
+                        hits = []
+                        for seg, _b, after in math_segments(text):
+                            if tg.val.is_Rational:
+                                if any(safe_equal(v, tg.val) for _c, v in number_literals(seg)):
+                                    hits.append((seg.strip(), after))
+                            elif tg.lit and tg.lit in canon(seg):
+                                hits.append((seg.strip(), after))
+                        if not hits:
+                            continue
+                        seg0, after = hits[0]
+                        unit = (UNIT_AFTER.match(after or "") or [None, ""])[1]
+                        other_unit = bool(unit) and unit != tg.unit
+                        st = strength(tg.val, tg.lit)
+                        # 很確定才擋：辨識度強而且單位沒有不同；或常見的數但後面接的單位和答案一樣（「14 公尺」對答案「14 公尺」）
+                        sure = (st == "strong" and not other_unit) or (st == "weak" and bool(unit) and unit == tg.unit)
+                        weak = not sure
+                        why = ("（個位數可能只是次數，確認一下）" if st == "none" else
+                               f"（後面接「{unit}」，和答案的單位不同，可能是別的量，確認一下）" if other_unit else
+                               "（這個數很常見，確認是不是在給答案）" if weak else "")
+                        out.append((w, "warn" if weak else "fail",
+                                    f"{score} 分的公開描述寫出了最後答案「{seg0}」；描述改寫成要做到什麼（例如「算出對角線並和彩帶比較」），"
+                                    "答案放進 rubric_examples" + why))
+            for score, e in zip((3, 2, 1, 0), ex or []):
+                for line in _example_lines(e):
+                    _verify_relations(line if score == 3 else QUOTED.sub(" ", line), f"{score} 分舉例", w, out)
+    return out
+
+
+def as_text(v) -> str:
+    return "".join(str(x) for x in v if x is not None) if isinstance(v, list) else str(v if v is not None else "")
+
+
 # ══════════════════════ 整份規格 ══════════════════════
 def merge_variant(q, v):
     """變體只沿用題位的單元、層次、代碼等設定；題幹、選項、答案、詳解、check 一律用變體自己的。"""
@@ -25404,7 +26014,9 @@ def iter_essay(spec):
                 if not isinstance(v, dict):
                     continue
                 vparts = v.get("parts") or []
-                merged = [{**{key: val for key, val in qp.items() if key != "check"}, **(vparts[i] if i < len(vparts) else {})}
+                merged = [{**{key: val for key, val in qp.items() if key != "check"},
+                           **({"_base_check": True} if qp.get("check") is not None else {}),
+                           **(vparts[i] if i < len(vparts) and isinstance(vparts[i], dict) else {})}
                           for i, qp in enumerate(parts)]
                 vw = f"{where}（變體 {k}）"
                 extra = (f"變體有 {len(vparts)} 個小題，原題只有 {len(parts)} 個小題：多出來的小題不會印出也不會驗，"
@@ -25425,8 +26037,8 @@ def check_spec(spec):
             out.append((where, "ok", check_one(q)))
         except CheckError as e:
             out.append((where, "fail", str(e)))
-        except (TypeError, ValueError, AttributeError, KeyError) as e:
-            # check 欄位格式寫錯（型別不對、缺欄位）時回報成驗不過，不要整支程式 traceback
+        except Exception as e:  # noqa: BLE001
+            # check 欄位格式寫錯（型別不對、缺欄位）或 SymPy 內部錯誤時回報成驗不過，不要整支程式 traceback
             out.append((where, "fail", f"check 欄位格式有誤：{type(e).__name__}: {e}"))
     for where, stem, parts, extra in iter_essay(spec):
         if extra:
@@ -25437,12 +26049,14 @@ def check_spec(spec):
                 out.append((f"{w}（非選問法）", "warn", f"非選題用了要看選項的問法「{m.group(0)}」：手寫題沒有選項，改成直接問要求的量或要學生判斷並說明"))
         for pw, p in parts:
             if "check" not in p or p["check"] is None:
+                if p.get("_base_check"):          # 原小題有 check、變體沒寫：和選擇題一樣列「未自動驗證」
+                    out.append((f"{pw}（非選）", "skip", "變體的小題沒有自己的 check（不沿用原小題的），未自動驗證"))
                 continue
             try:
                 out.append((f"{pw}（非選）", "ok", check_part(p)))
             except CheckError as e:
                 out.append((f"{pw}（非選）", "fail", str(e)))
-            except (TypeError, ValueError, AttributeError, KeyError) as e:
+            except Exception as e:  # noqa: BLE001
                 out.append((f"{pw}（非選）", "fail", f"check 欄位格式有誤：{type(e).__name__}: {e}"))
     for where, proof in check_proof.iter_proofs(spec):
         try:
@@ -25451,6 +26065,13 @@ def check_spec(spec):
             out.append((f"{where}（證明）", "ok", msg + ("；" + "；".join(notes) if notes else "")))
         except check_proof.ProofError as e:
             out.append((f"{where}（證明）", "fail", str(e)))
+        except Exception as e:  # noqa: BLE001
+            out.append((f"{where}（證明）", "fail", f"證明欄位格式有誤：{type(e).__name__}: {e}"))
+    for name, fn in (("同卷互給答案", cross_item_checks), ("規準", rubric_checks)):
+        try:
+            out += fn(spec)
+        except Exception as e:  # noqa: BLE001  檢查程式自己出錯時不擋出卷，但一定要讓人看到
+            out.append((f"全卷（{name}）", "warn", f"{name}檢查沒有跑完（{type(e).__name__}: {e}）；這一項請自己核對，並回報這份規格"))
     return out
 
 
@@ -26187,6 +26808,8 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/make_exam_docx.py" <<'AGEN
 
 每次執行（含 --check）都會用同資料夾的 check_items.py（SymPy）驗選擇題答案：有 check 欄位的題目
 驗不過就是 ERROR；沒有 check 的選擇題 WARN「未自動驗證」。check 的寫法見 check_items.py 開頭說明。
+同一次也會跑 check_items.py 的「同卷互給答案」（一題的答案寫在別題題幹、兩題同一個算式；只提醒、不擋卷）與
+「規準一致性」（rubric／rubric_examples）檢查，規則同樣寫在 check_items.py 開頭。
 非選題小題寫了 check（value／form）也一起驗，驗不過是 ERROR；非選題用「下列何者」這類要看選項的問法是 WARN。
 題幹、小題、證明的已知與求證或任何變體寫了「如圖／右圖／下圖／附圖／圖(一)」卻沒有 figure，也是 ERROR（不寫檔）。
 
@@ -26257,7 +26880,8 @@ exit code：0 成功（可能有 WARN）、1 規格有錯（ERROR）、2 輸出�
           "parts": [
             {"label": "(1)", "bloom": "理解", "points": 4, "text": "小題題目",
              "codes": ["A-7-2"], "perf": ["a-IV-2"],   # 選填：小題自己的代碼，沒寫就沿用大題的
-             "rubric": ["3 分…", "2 分…", "1 分…", "0 分…"],  # 選填：會考式 0～3 分規準，印在答案卷
+             "rubric": ["3 分…", "2 分…", "1 分…", "0 分…"],  # 選填：會考式 0～3 分規準（公開描述，不寫算式與答案），印在答案卷
+             "rubric_examples": ["3 分的作答舉例", "", "", ""],  # 選填：給分舉例（批改用，可寫算式，等式要成立），印在規準後面
              "answer": "答案", "solution": "詳解", "bloom_reason": "選填",
              "check": {"kind": "value", "expect": "x", "solve": ["2x+1=7"]},   # 選填：SymPy 驗這一小題的答案（value／form）
              "space_lines": 5, "figure": {...}, "table": [...]}
@@ -26748,7 +27372,9 @@ def apply_variant(spec, k, rep: Report):
                 vparts = v.get("parts") or []
                 if len(vparts) > len(q["parts"]):
                     rep.err(f"{sec.get('title', '')} 第 {n} 題（變體 {k}）有 {len(vparts)} 個小題，原題只有 {len(q['parts'])} 個：多出來的小題會被丟掉")
-                merged["parts"] = [{**qp, **(vparts[i] if i < len(vparts) else {})} for i, qp in enumerate(q["parts"])]
+                # 原小題的 check 不沿用（和 check_items.iter_essay 一致）：換了數字就要自己寫一份
+                merged["parts"] = [{**{kk: vv for kk, vv in qp.items() if kk != "check"}, **(vparts[i] if i < len(vparts) else {})}
+                                   for i, qp in enumerate(q["parts"])]
             sec["questions"][n - 1] = merged
 
 
@@ -26789,7 +27415,8 @@ def check_variants(spec, mb, rep: Report):
                     vparts = v.get("parts") or []
                     if len(vparts) > len(q["parts"]):
                         rep.err(f"{where}：變體有 {len(vparts)} 個小題，原題只有 {len(q['parts'])} 個，多出來的小題會被丟掉")
-                    merged["parts"] = [{**qp, **(vparts[i] if i < len(vparts) else {})} for i, qp in enumerate(q["parts"])]
+                    merged["parts"] = [{**{kk: vv for kk, vv in qp.items() if kk != "check"}, **(vparts[i] if i < len(vparts) else {})}
+                                       for i, qp in enumerate(q["parts"])]
                 word = figure_gap(merged)
                 if word:
                     rep.err(figure_gap_msg(where, word))
@@ -26909,6 +27536,13 @@ def load_spec(path: Path, rep: Report, variant: int = 0):
                         check_figure(p.get("figure"), base, pw, rep)
                         if p.get("rubric") is not None and (not isinstance(p["rubric"], list) or len(p["rubric"]) != 4):
                             rep.err(f"{pw}：rubric 要寫成 4 句，依序是 3、2、1、0 分的描述")
+                        rex = p.get("rubric_examples")
+                        if rex is not None:
+                            if not isinstance(rex, list) or len(rex) != 4 or not all(
+                                    x is None or isinstance(x, str) or (isinstance(x, list) and all(isinstance(y, str) for y in x)) for x in rex):
+                                rep.err(f"{pw}：rubric_examples 要寫成 4 格（依序 3、2、1、0 分；每格是字串或字串陣列，沒有的寫空字串）")
+                            elif p.get("rubric") is None:
+                                rep.warn(f"{pw}：有 rubric_examples 卻沒有 rubric；舉例要掛在四級描述底下")
                         items.append({"label": "", "unit": q["unit"], "bloom": p["bloom"], "points": p["points"],
                                       "codes": p["codes"], "perf": p["perf"],
                                       "answer": "", "kind": "essay", "part": p["label"]})
@@ -26918,7 +27552,7 @@ def load_spec(path: Path, rep: Report, variant: int = 0):
                 if word:
                     rep.err(figure_gap_msg(where, word))
                 code_sets = [(q.get("codes"), q.get("perf"))] + [(p.get("codes"), p.get("perf")) for p in q.get("parts", [])]
-                for codes, perf in (code_sets if meta.get("subject", "數學") == "數學" else []):
+                for codes, perf in (code_sets if check_items.is_math_subject(meta.get("subject")) else []):
                     for code in codes or []:
                         if not CODE_RE.match(str(code)):
                             rep.warn(f"{where}：學習內容代碼「{code}」格式不像 N-8-1；請用 content_repo.py curriculum 查")
@@ -26984,6 +27618,9 @@ def walk_texts(sections):
                     yield ln, w + p["label"] + " 詳解"
                 for ln in p.get("rubric") or []:
                     yield str(ln), w + p["label"] + " 評分規準"
+                for ex in (p.get("rubric_examples") or []) if isinstance(p.get("rubric_examples"), list) else []:
+                    for ln in (ex if isinstance(ex, list) else [ex]):
+                        yield str(ln or ""), w + p["label"] + " 給分舉例"
                 if p.get("figure"):
                     yield p["figure"].get("caption", ""), w + p["label"] + " 圖說"
                 for row in p.get("table") or []:
@@ -27061,7 +27698,7 @@ def lookup_codes(codes, script_dir: Path, subject: str = "數學"):
     """數學：用 content_repo.py curriculum --code 查每個代碼的敘述。其他科：讀 question-bank-builder 內附的官方課綱。
     回傳 {代碼: 敘述或 None}，找不到工具或課綱檔回傳 None。
     curriculum 的輸出是一行一個代碼：「A-7-5  [B2 第1章 …]  敘述」或「a-IV-4  敘述」。"""
-    if subject != "數學":
+    if not check_items.is_math_subject(subject):
         cur = script_dir.parent.parent / "question-bank-builder" / "assets" / "curriculum" / f"{'國文' if subject in ('寫作', '寫作測驗') else subject}.json"
         if not cur.is_file():
             return None
@@ -27653,6 +28290,13 @@ def build_answer_paper(meta, layout, sections, base, mb, blueprint):
                                before=2, after=0, keep=True)
                         for score, desc in zip((3, 2, 1, 0), part["rubric"]):
                             w.para(f"{score} 分：{desc}", size=w.size - 2, indent=w.ind + 0.4, after=0)
+                        rex = part.get("rubric_examples") if isinstance(part.get("rubric_examples"), list) else []
+                        rows = [(sc, ln) for sc, ex in zip((3, 2, 1, 0), rex) for ln in (ex if isinstance(ex, list) else [ex]) if ln]
+                        if rows:
+                            w.para("給分舉例（批改用）", size=w.size - 2, bold=True, indent=w.ind, before=2, after=0, keep=True)
+                            for sc, ln in rows:
+                                p = w.para(indent=w.ind + 0.4, after=0)
+                                w.rich(p, f"{sc} 分舉例：{ln}", size=w.size - 2)
     if blueprint:
         w.page_break()
         add_blueprint(w, blueprint)
@@ -27913,6 +28557,9 @@ def run_answer_checks(raw, rep: Report, out: list | None = None):
     except RuntimeError as e:
         rep.warn(f"{e}；這次沒有自動驗答案")
         return 0
+    except Exception as e:  # noqa: BLE001  驗答案程式自己出錯：當成 ERROR 回報，不印 traceback
+        rep.err(f"自動驗答案的程式出錯（{type(e).__name__}: {e}）；這份規格沒有驗完，請回報")
+        return 0
     if out is not None:
         out.extend(results)
     for where, status, msg in results:
@@ -27922,10 +28569,13 @@ def run_answer_checks(raw, rep: Report, out: list | None = None):
             rep.err(f"驗答案 {where}：{msg}")
         elif status == "warn":
             rep.warn(f"{where}：{msg}")
-        elif (raw.get("meta") or {}).get("subject", "數學") == "數學":
+        elif check_items.is_math_subject((raw.get("meta") or {}).get("subject")):
             rep.warn(f"{where}：未自動驗證（沒有 check 欄位，請自己用 Python 驗算）")
+    for tag, name in (("同卷互給答案", "同卷互給答案（答案寫在別題題幹、兩題同一個算式）"), ("（規準）", "規準一致性（滿分舉例、公開描述不寫答案、舉例等式成立）")):
+        if not any(tag in w for w, _, _ in results):
+            print(f"OK {name}：沒有發現問題")
     skipped = sum(1 for _, st, _ in results if st == "skip")
-    if skipped and (raw.get("meta") or {}).get("subject", "數學") != "數學":
+    if skipped and not check_items.is_math_subject((raw.get("meta") or {}).get("subject")):
         rep.warn(f"{skipped} 題選擇題沒有自動驗答案（非數學科沒有 SymPy 驗算）：請蓋住答案自己重解一次，或交給另一個 Agent 盲測")
     return sum(1 for _, st, _ in results if st == "ok")
 
@@ -29510,7 +30160,8 @@ class EssayAnswers(unittest.TestCase):
                 {'parts': [{'text': '化簡 {sqrt(50)}。', 'answer': '{5sqrt(2)}'},
                            {'text': '解 2x+1=9。', 'answer': 'x = 4', 'check': {'kind': 'value', 'expect': 'x', 'solve': ['2x+1=9']}}]}]
         r = results(spec_with(edit))
-        self.assertEqual([st for _, st, _ in r], ['ok', 'ok', 'ok'], r)   # 變體 (1) 沒寫 check：不拿原題的 expect 去驗
+        # 變體 (1) 沒寫 check：不拿原題的 expect 去驗，列成「未自動驗證」（2026-12-07 審查第二輪 V1）
+        self.assertEqual([st for _, st, _ in r], ['ok', 'ok', 'skip', 'ok'], r)
         self.assertTrue(any('變體 1' in w for w, _, _ in r))
 
     def test_choice_only_kinds_rejected(self):
@@ -29895,6 +30546,471 @@ class OrderAndCongruence(unittest.TestCase):
 if __name__ == '__main__':
     unittest.main()
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CHECK_PROOF_RULES_PY_9490C2627D
+
+# math-practice-kit/scripts/tests/test_cross_and_rubric.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_cross_and_rubric.py")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_cross_and_rubric.py" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CROSS_AND_RUBRIC_PY_9F2257369E'
+"""check_items.py 2026-12-07（mathruffian 提案 7、8）：
+7. 同卷互給答案：一題的答案寫在別題題幹（含「6^2=36」把答案算出來的等式）、兩題考同一個算式 → ERROR；
+   兩位數、整百這類常見值出現在別題 → WARN；0～9 的整數不比；同一大題的小題之間不比；變體卷各自比。
+8. 規準一致性：滿分要有舉例（rubric_examples 第一格或小題的 answer／solution）；公開描述不能寫算式或最後答案；
+   給分舉例裡的等式要成立（「」引號裡的學生原話不驗）。make_exam_docx.py 每次都會跑到，ERROR 擋下出卷。
+
+用 python-tools-python 執行（需要 SymPy；make_exam_docx 那兩條另需 python-docx）；缺少時略過。
+"""
+from __future__ import annotations
+
+import copy
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+
+try:
+    import sympy  # noqa: F401
+    import check_items
+    HAVE_SYMPY = True
+except ImportError:
+    HAVE_SYMPY = False
+try:
+    import docx  # noqa: F401
+    HAVE_DOCX = True
+except ImportError:
+    HAVE_DOCX = False
+
+
+def choice(stem, options, answer='A', check=None):
+    q = {'unit': '2-1', 'bloom': '應用', 'codes': ['N-8-1'], 'stem': stem, 'options': options, 'answer': answer, 'solution': '…'}
+    if check:
+        q['check'] = check
+    return q
+
+
+def paper(*questions, essay=None):
+    secs = [{'title': '一、選擇題', 'type': 'choice', 'points_each': 10, 'questions': list(questions)}]
+    if essay:
+        secs.append({'title': '二、非選擇題', 'type': 'essay', 'questions': essay})
+    return {'meta': {'school_year': '115', 'semester': '一', 'grade': '八年級', 'exam_name': 't'}, 'sections': secs}
+
+
+def cross(spec):
+    return check_items.cross_item_checks(spec)
+
+
+def sure(r):
+    """跨題檢查一律只給 WARN；比較確定的那一級訊息開頭寫「請人工確認（很可能洩答或重複）」。"""
+    return bool(r) and all(st == 'warn' for _, st, _ in r) and any('很可能' in m for _, _, m in r)
+
+
+def soft(r):
+    """只有一般提醒，沒有「很可能」那一級。"""
+    return bool(r) and all(st == 'warn' and '很可能' not in m for _, st, m in r)
+
+
+SQUARE = choice('計算 {6^2} 之值為何？', ['{36}', '{12}', '{18}', '{6}'], check={'kind': 'value', 'expect': '6^2'})
+RADICAL = choice('化簡 {sqrt(72)}。', ['{6sqrt(2)}', '{sqrt(72)}', '{3sqrt(8)}', '{2sqrt(18)}'], check={'kind': 'form', 'expect': 'sqrt(72)'})
+SUM = choice('計算 {sqrt(12)+sqrt(27)} 之值為何？', ['{5sqrt(3)}', '{sqrt(39)}', '{6sqrt(3)}', '{13sqrt(3)}'],
+             check={'kind': 'value', 'expect': 'sqrt(12)+sqrt(27)'})
+PLAIN = choice('下列哪一個是質數？', ['2', '4', '6', '8'])
+
+
+@unittest.skipUnless(HAVE_SYMPY, '沒有 SymPy（用 python-tools-python 跑）')
+class CrossItem(unittest.TestCase):
+    def test_clean_paper_has_no_findings(self):
+        self.assertEqual(cross(paper(SQUARE, RADICAL, SUM, PLAIN)), [])
+
+    def test_equation_showing_the_answer_is_an_error(self):
+        leak = choice('已知 {6^2=36}，則 {6^2+1} 是多少？', ['37', '36', '35', '13'])
+        r = cross(paper(SQUARE, leak))
+        self.assertTrue(any(st == 'warn' and '很可能' in m and '6^2=36' in m and '第 1 題的答案' in m for _, st, m in r), r)
+
+    def test_distinctive_answer_in_other_stem_is_an_error(self):
+        leak = choice('一個正方形的邊長是 {6sqrt(2)}，面積是多少？', ['72', '36', '144', '18'])
+        r = cross(paper(RADICAL, leak))
+        self.assertTrue(any(st == 'warn' and '很可能' in m and '6*sqrt(2)' in m for _, st, m in r), r)
+
+    def test_decimal_answer_in_essay_stem_is_an_error(self):
+        q = choice('{29/2} 寫成小數是多少？', ['14.5', '14.2', '15', '29'], check={'kind': 'value', 'expect': '29/2'})
+        essay = [{'unit': '2-1', 'stem': '彩帶長 14.5 公尺。', 'parts': [
+            {'label': '(1)', 'bloom': '應用', 'points': 10, 'text': '夠不夠長？', 'answer': '夠'}]}]
+        r = cross(paper(q, essay=essay))
+        self.assertTrue(any(st == 'warn' and '很可能' in m and '14.5' in m for _, st, m in r), r)
+
+    def test_two_digit_answer_is_only_a_warning(self):
+        other = choice('一盒有 36 顆糖，平分給 4 人，每人幾顆？', ['9', '8', '7', '6'])
+        r = cross(paper(SQUARE, other))
+        self.assertTrue(soft(r), r)
+
+    def test_small_integers_are_ignored(self):
+        a = choice('{2+1} 等於多少？', ['3', '4', '5', '6'], check={'kind': 'value', 'expect': '2+1'})
+        b = choice('三角形有 3 個角，四邊形有幾個角？', ['4', '3', '5', '6'])
+        self.assertEqual(cross(paper(a, b)), [])
+
+    def test_number_inside_a_radical_is_not_the_answer(self):
+        a = choice('{3*4} 等於多少？', ['12', '7', '1', '34'], check={'kind': 'value', 'expect': '3*4'})
+        b = choice('化簡 {sqrt(12)}。', ['{2sqrt(3)}', '{3sqrt(2)}', '{4sqrt(3)}', '{sqrt(6)}'])
+        self.assertEqual(cross(paper(a, b)), [])
+
+    def test_same_formula_in_two_items_is_an_error(self):
+        again = choice('小明算 {sqrt(12)+sqrt(27)} 的近似值，最接近哪一個整數？', ['9', '8', '7', '10'])
+        r = cross(paper(SUM, again))
+        self.assertTrue(any(st == 'warn' and '很可能' in m and '同一個算式' in m and 'sqrt(12)+sqrt(27)' in m for _, st, m in r), r)
+
+    def test_parts_of_the_same_question_are_not_compared(self):
+        essay = [{'unit': '2-1', 'stem': '已知 {x=15}。', 'parts': [
+            {'label': '(1)', 'bloom': '應用', 'points': 5, 'text': '求 {2x+1}。', 'answer': '31', 'check': {'kind': 'value', 'expect': '2*15+1'}},
+            {'label': '(2)', 'bloom': '應用', 'points': 5, 'text': '由 (1) 的 31，求 {31+169}。', 'answer': '200'}]}]
+        self.assertEqual(cross(paper(PLAIN, essay=essay)), [])
+
+    def test_variant_papers_are_checked_separately(self):
+        base = copy.deepcopy(RADICAL)
+        base['variants'] = [{'stem': '化簡 {sqrt(50)}。', 'options': ['{5sqrt(2)}', '{sqrt(50)}', '{2sqrt(5)}', '{25sqrt(2)}'],
+                             'answer': 'A', 'solution': '…', 'check': {'kind': 'form', 'expect': 'sqrt(50)'}}]
+        other = choice('邊長 {5sqrt(2)} 的正方形面積是多少？', ['50', '25', '10', '100'])
+        r = cross(paper(base, other))
+        self.assertTrue(r and all('變體 1 卷' in w for w, _, _ in r), r)
+
+    def test_check_spec_includes_cross_findings(self):
+        leak = choice('已知 {6^2=36}，則 {6^2+1} 是多少？', ['37', '36', '35', '13'])
+        r = check_items.check_spec(paper(SQUARE, leak))
+        self.assertTrue(any('同卷互給答案' in w and st == 'warn' and '很可能' in m for w, st, m in r), r)
+
+
+def essay_with(rubric, examples=None, answer='夠', solution='對角線 {sqrt(196)=14}，比 14.5 短', check=None, subject='數學'):
+    part = {'label': '(1)', 'bloom': '分析', 'points': 10, 'text': '彩帶 14.5 公尺夠不夠拉對角線？說明理由。',
+            'answer': answer, 'solution': solution, 'rubric': rubric}
+    if examples is not None:
+        part['rubric_examples'] = examples
+    if check:
+        part['check'] = check
+    spec = paper(PLAIN, essay=[{'unit': '2-3', 'stem': '正方形花圃面積 98 平方公尺。', 'parts': [part]}])
+    spec['meta']['subject'] = subject
+    return spec
+
+
+GOOD_RUBRIC = ['用畢氏定理算出對角線長，和彩帶長比較後寫出結論', '方法正確，但計算有小錯，或少了結論',
+               '只算出邊長或對角線，沒有和彩帶比較', '空白、只寫「夠」沒有理由，或方法錯誤']
+GOOD_EXAMPLES = ['對角線 {sqrt(98+98)=sqrt(196)=14}，{14<14.5}，夠', '寫成「{sqrt(196)=13}」但結論對', '只寫邊長 {7sqrt(2)}', '只寫「夠」']
+
+
+@unittest.skipUnless(HAVE_SYMPY, '沒有 SymPy（用 python-tools-python 跑）')
+class Rubric(unittest.TestCase):
+    def test_good_rubric_passes(self):
+        self.assertEqual(check_items.rubric_checks(essay_with(GOOD_RUBRIC, GOOD_EXAMPLES)), [])
+
+    def test_full_score_example_required(self):
+        r = check_items.rubric_checks(essay_with(GOOD_RUBRIC, ['', '', '', ''], answer='', solution=''))
+        self.assertTrue(any(st == 'fail' and '滿分' in m for _, st, m in r), r)
+        # 沒寫 rubric_examples，但有模範答案：模範答案就是滿分舉例
+        self.assertEqual(check_items.rubric_checks(essay_with(GOOD_RUBRIC)), [])
+
+    def test_public_description_with_formula_fails(self):
+        bad = list(GOOD_RUBRIC)
+        bad[0] = '寫出 {sqrt(196)=14} 並和彩帶比較'
+        r = check_items.rubric_checks(essay_with(bad, GOOD_EXAMPLES))
+        self.assertTrue(any(st == 'fail' and '3 分的公開描述寫出算式' in m for _, st, m in r), r)
+
+    def test_public_description_with_final_answer_fails(self):
+        bad = list(GOOD_RUBRIC)
+        bad[0] = '算出邊長 {7sqrt(2)} 公尺'
+        r = check_items.rubric_checks(essay_with(bad, GOOD_EXAMPLES, answer='{7sqrt(2)} 公尺',
+                                                 check={'kind': 'form', 'expect': 'sqrt(98)', 'answer': '7sqrt(2)'}))
+        self.assertTrue(any(st == 'fail' and '最後答案' in m for _, st, m in r), r)
+        num = list(GOOD_RUBRIC)
+        num[0] = '算出對角線 14 公尺並比較'
+        r = check_items.rubric_checks(essay_with(num, GOOD_EXAMPLES, answer='14 公尺', check={'kind': 'value', 'expect': 'sqrt(196)', 'answer': '14'}))
+        self.assertTrue(any(st == 'fail' and '「14」' in m for _, st, m in r), r)
+
+    def test_given_data_in_description_is_fine(self):
+        ok = list(GOOD_RUBRIC)
+        ok[0] = '算出對角線長，和彩帶的 14.5 公尺比較後寫出結論'
+        self.assertEqual(check_items.rubric_checks(essay_with(ok, GOOD_EXAMPLES)), [])
+
+    def test_false_equation_in_example_fails_but_quoted_student_work_is_skipped(self):
+        bad = list(GOOD_EXAMPLES)
+        bad[0] = '對角線 {sqrt(196)=13}，夠'
+        r = check_items.rubric_checks(essay_with(GOOD_RUBRIC, bad))
+        self.assertTrue(any(st == 'fail' and '3 分舉例的「sqrt(196)＝13」' in m and '不成立' in m for _, st, m in r), r)
+        self.assertEqual(check_items.rubric_checks(essay_with(GOOD_RUBRIC, GOOD_EXAMPLES)), [])   # 2 分那句的錯寫在「」裡
+
+    def test_two_digit_answer_after_other_unit_is_only_a_warning(self):
+        # R3：答案 12，描述寫「12 分鐘內完成」：後面接的單位和答案不同，可能是別的量 → 只提醒
+        ok = list(GOOD_RUBRIC)
+        ok[0] = '在 12 分鐘內用兩種方法完成'
+        r = check_items.rubric_checks(essay_with(ok, GOOD_EXAMPLES, answer='12', check={'kind': 'value', 'expect': '3*4'}))
+        self.assertTrue(r and all(st == 'warn' for _, st, _ in r), r)
+
+    def test_examples_shape(self):
+        r = check_items.rubric_checks(essay_with(GOOD_RUBRIC, ['只有一格']))
+        self.assertTrue(any(st == 'fail' and 'rubric_examples 要寫成 4 格' in m for _, st, m in r), r)
+        r = check_items.rubric_checks(essay_with(['好', '', '尚可', '空白'], GOOD_EXAMPLES))
+        self.assertTrue(any(st == 'fail' and '2 分的描述是空的' in m for _, st, m in r), r)
+
+    def test_non_math_skips_formula_and_answer_rules(self):
+        bad = list(GOOD_RUBRIC)
+        bad[0] = '寫出 {sqrt(196)=14} 並和彩帶比較'
+        self.assertEqual(check_items.rubric_checks(essay_with(bad, GOOD_EXAMPLES, subject='自然')), [])
+
+
+def statuses(r):
+    return [st for _, st, _ in r]
+
+
+@unittest.skipUnless(HAVE_SYMPY, '沒有 SymPy（用 python-tools-python 跑）')
+class ReviewCross(unittest.TestCase):
+    """獨立審查（2026-12-07）找到的寫法：每一條都用原本會出錯的例子。"""
+
+    def test_tuple_answers_do_not_crash(self):                                  # 高 1：T1～T4
+        essay_23 = [{'unit': '2-1', 'stem': '解方程式。', 'parts': [{'label': '(1)', 'bloom': '應用', 'points': 5, 'text': '求兩根', 'answer': '2,3'}]}]
+        coord = choice('點座標？', ['(12,5)', '(1,2)', '(3,4)', '(5,6)'])
+        rub = essay_with(['寫出 12 與 13', 'b', 'c', 'd'], answer='12,13')
+        for spec in (paper(choice('有 23 人', ['1', '2', '3', '4']), essay=essay_23),
+                     paper(coord, choice('長 12 公尺', ['1', '2', '3', '4'])), rub):
+            for fn in (check_items.cross_item_checks, check_items.rubric_checks, check_items.check_spec):
+                fn(spec)                                                        # 不能丟例外
+        # 第二輪 E（T3）：坐標整組比，不拆成單一分量；別題只寫「12 公尺」不報，寫出同一組坐標才提醒
+        self.assertEqual(check_items.cross_item_checks(paper(coord, choice('長 12 公尺', ['1', '2', '3', '4']))), [])
+        r = check_items.cross_item_checks(paper(coord, choice('點 A(12,5) 在第幾象限？', ['一', '二', '三', '四'])))
+        self.assertTrue(soft(r) and '(12,5)' in r[0][2], r)
+        self.assertEqual(check_items.rubric_checks(rub), [])
+        r = check_items.rubric_checks(essay_with(['寫出 (12,13) 這組解', 'b', 'c', 'd'], answer='(12,13)'))
+        self.assertTrue(any(st == 'fail' and '(12,13)' in m for _, st, m in r), r)
+        with self.assertRaises(check_items.CheckError):
+            check_items.expr('2,3')
+
+    def test_fraction_and_decimal_spellings_are_errors(self):                    # 中 2、7：D5、D7、M2
+        f712 = choice('計算 {1/3+1/4}', ['{7/12}', '{2/7}', '{1/7}', '{1/12}'], check={'kind': 'value', 'expect': '1/3+1/4'})
+        sq = choice('計算 {1.5^2}', ['2.25', '3', '2.5', '2'], check={'kind': 'value', 'expect': '1.5^2'})
+        for a, b in ((f712, '一條繩子長 {7/12} 公尺，對折後？'), (f712, '長 7/12 公尺'), (f712, '長 {frac(7,12)} 公尺'),
+                     (sq, '邊長為 {9/4} 公尺的正方形，周長？')):
+            r = cross(paper(a, choice(b, ['1', '2', '3', '4'])))
+            self.assertTrue(sure(r), (b, r))
+
+    def test_common_decimals_and_fractions_only_warn(self):                      # 第二輪 C：D1～D3、0.5 對 1/2
+        V = lambda stem, opt, exp: choice(stem, [opt, '1', '2', '3'], check={'kind': 'value', 'expect': exp})
+        for a, b in ((V('{1/2}', '0.5', '1/2'), '一袋 0.5 公斤'), (V('{3/2}', '1.5', '3/2'), '一瓶 1.5 公升'),
+                     (V('{2/4}', '{1/2}', '2/4'), '擲硬幣出現正面的機率為 1/2'), (V('{0.25*2}', '0.5', '0.25*2'), '機率是 {1/2}，則…'),
+                     (V('{5/2}', '2.5', '5/2'), '存了 2.5 年'), (V('{1-1/4}', '{3/4}', '1-1/4'), '吃掉 3/4')):
+            r = cross(paper(a, choice(b, ['1', '2', '3', '4'])))
+            self.assertTrue(soft(r), (b, r))
+
+    def test_equations_with_times_superscript_and_root(self):                    # 中 3：D1、D4、M3、M4、M5
+        for stem in ('已知 6²＝36，則 7²？', '已知 6×6=36，則 7×7？', '已知 ６×６＝３６，則？'):
+            r = cross(paper(SQUARE, choice(stem, ['49', '36', '35', '13'])))
+            self.assertTrue(any(st == 'warn' and '很可能' in m and '題幹寫出' in m for _, st, m in r), (stem, r))
+        sq144 = choice('計算 {12^2}。', ['144', '24', '122', '124'], check={'kind': 'value', 'expect': '12^2'})
+        self.assertTrue(sure(cross(paper(sq144, choice('一盒有１４４顆糖，平分給 3 人？', ['48', '40', '50', '45'])))))
+        self.assertTrue(sure(cross(paper(RADICAL, choice('邊長 6√2 的正方形面積？', ['72', '36', '144', '18'])))))
+        r = cross(paper(choice('{14*1}', ['14', '1', '2', '3'], check={'kind': 'value', 'expect': '14*1'}),
+                        choice('已知 √196=14，求 √225', ['15', '1', '2', '3'])))
+        self.assertTrue(any(st == 'warn' and '很可能' in m and 'sqrt(196)=14' in m for _, st, m in r), r)
+        r = cross(paper(RADICAL, choice('對角線為 √72 的正方形邊長？', ['6', '36', '12', '18'])))
+        self.assertTrue(r, r)                                                   # √72 與 6√2 同值：至少提醒
+
+    def test_legit_papers_are_not_blocked(self):                                 # 中 4：D10、D11、D13、D19、F1、F2
+        cases = [
+            (choice('{100+23}', ['123', '1', '2', '3'], check={'kind': 'value', 'expect': '100+23'}), '計算 {12×3}'),
+            (choice('{200+36}', ['236', '1', '2', '3'], check={'kind': 'value', 'expect': '200+36'}), '2×36 等於多少'),
+            (choice('{400+40}', ['440', '1', '2', '3'], check={'kind': 'value', 'expect': '400+40'}), '共 1,440 人'),
+            (choice('計算 {100+15}。', ['115', '105', '125', '110'], check={'kind': 'value', 'expect': '100+15'}), '民國 115 年舉辦運動會，有 3 班？'),
+            (SQUARE, '承第 36 頁的表，{2+3} 等於？'),
+        ]
+        for a, b in cases:
+            self.assertEqual(cross(paper(a, choice(b, ['1', '2', '3', '4']))), [], b)
+        r = cross(paper(choice('{2*3+11}', ['17', '1', '2', '3'], check={'kind': 'value', 'expect': '2*3+11'}),
+                        choice('計算 {23+11}', ['34', '1', '2', '3'])))
+        self.assertFalse(any('同一個算式' in m for _, _, m in r), r)
+        r = cross(paper(choice('{1440*1}', ['1440', '1', '2', '3'], check={'kind': 'value', 'expect': '1440*1'}),
+                        choice('共 1,440 人', ['1', '2', '3', '4'])))
+        self.assertTrue(sure(r))                                      # 千分位要接回去才比得到
+
+    def test_units_are_compared_but_year_and_ordinals_are_not(self):            # 第二輪 B：Y1～Y7
+        V = lambda stem, opt, exp: choice(stem, [opt, '1', '2', '3'], check={'kind': 'value', 'expect': exp})
+        for a, b in ((V('{12*120}', '1440', '12*120'), '小明共花了 1440 元，平均每天？'), (V('{300+65}', '365', '300+65'), '一年 365 天'),
+                     (V('{12*120}', '1440', '12*120'), '共花 {1440} 元'), (V('{400+80}', '480', '400+80'), '一本 480 頁的書，每天讀 20 頁？')):
+            self.assertTrue(sure(cross(paper(a, choice(b, ['1', '2', '3', '4'])))), b)
+        r = cross(paper(choice('一本書 250 元，買 2 本？', ['500', '1', '2', '3']),
+                        essay=[{'unit': 'x', 'stem': 'x', 'parts': [{'label': '(1)', 'bloom': '應用', 'points': 5, 'text': '總價？',
+                                                                       'answer': '250 元', 'check': {'kind': 'value', 'expect': '200+50'}}]}]))
+        self.assertTrue(sure(r))                                      # Y3
+        self.assertTrue(cross(paper(V('{5/2}', '2.5', '5/2'), choice('存了 2.5 年', ['1', '2', '3', '4']))))   # Y4：小數不可能是年份
+        self.assertTrue(cross(paper(V('{100+15}', '115', '100+15'), choice('第 115 號選手', ['1', '2', '3', '4']))))  # Y5
+        for b in ('民國 115 年舉辦運動會', '西元 1440 年', '第 115 題的圖'):
+            a = V('{100+15}', '115', '100+15') if '1440' not in b else V('{12*120}', '1440', '12*120')
+            self.assertEqual(cross(paper(a, choice(b, ['1', '2', '3', '4']))), [], b)
+        self.assertEqual(cross(paper(SQUARE, choice('第 36 題', ['1', '2', '3', '4']))), [])
+
+    def test_shared_given_data_is_not_a_formula_error(self):                     # 第二輪 A：D4、D6
+        self.assertEqual(cross(paper(choice('機率 1/2', ['1', '2', '3', '4']), choice('一半是 1/2', ['1', '2', '3', '4']))), [])
+        self.assertEqual(cross(paper(choice('繩長 3/4 公尺', ['1', '2', '3', '4']), choice('另一條長 3/4 公尺', ['1', '2', '3', '4']))), [])
+        r = cross(paper(choice('已知 {12+35} 公尺', ['1', '2', '3', '4']), choice('同樣的 {12+35} 公尺', ['1', '2', '3', '4'])))
+        self.assertTrue(soft(r), r)                                             # 兩題題幹只是都提到 → 只提醒（一般）
+        self.assertFalse(check_items._is_formula('1/2') or check_items._is_formula('(7)/(12)') or check_items._is_formula('125'))
+        self.assertTrue(check_items._is_formula('12+35'))
+
+    def test_same_formula_written_differently(self):
+        r = cross(paper(choice('{2×3+1}', ['7', '6', '5', '8'], check={'kind': 'value', 'expect': '2*3+1'}),
+                        choice('計算 2*3+1 的兩倍？', ['14', '12', '10', '16'])))
+        self.assertTrue(any(st == 'warn' and '很可能' in m and '同一個算式' in m for _, st, m in r), r)
+
+    def test_answer_with_unit_is_compared(self):                                 # 中 6：M8
+        q = choice('一條彩帶長 14.5 公尺，剪掉 2 公尺剩多少？', ['12.5', '12', '13', '11'])
+        essay = [{'unit': '2-1', 'stem': '正方形花圃。', 'parts': [{'label': '(1)', 'bloom': '應用', 'points': 5, 'text': '彩帶長多少？', 'answer': '14.5 公尺'}]}]
+        r = cross(paper(q, essay=essay))
+        self.assertTrue(any(st == 'warn' and '很可能' in m and '14.5' in m for _, st, m in r), r)
+
+    def test_variant_parts_do_not_inherit_check(self):                           # 低 15：和 apply_variant 一致
+        essay = [{'unit': '2-1', 'stem': '化簡。', 'parts': [{'label': '(1)', 'bloom': '應用', 'points': 5, 'text': '化簡 {sqrt(72)}',
+                  'answer': '{6sqrt(2)}', 'check': {'kind': 'form', 'expect': 'sqrt(72)'}}],
+                  'variants': [{'parts': [{'text': '化簡 {sqrt(50)}', 'answer': '{5sqrt(2)}'}]}]}]
+        other = choice('邊長 {6sqrt(2)} 的正方形面積？', ['72', '36', '144', '18'])
+        r = cross(paper(other, essay=essay))
+        self.assertFalse(any('變體 1 卷' in w for w, _, _ in r), r)             # 變體卷的答案是 5√2，不能拿原題 check 的 6√2 來比
+        self.assertTrue(any('變體' not in w for w, _, _ in r), r)
+        parts = [p for _, _, ps, _ in check_items.iter_essay(paper(other, essay=essay)) for _, p in ps]
+        self.assertEqual([('check' in p) for p in parts], [True, False])
+
+    def test_every_cross_result_is_a_warning_including_known_misses(self):    # 複驗後：跨題檢查一律 WARN
+        V = lambda stem, opt, exp: choice(stem, [opt, '1', '2', '3'], check={'kind': 'value', 'expect': exp})
+        specs = [paper(SQUARE, choice('已知 6²＝36，則 7²？', ['49', '36', '35', '13'])),
+                 paper(SUM, choice('小明算 {sqrt(12)+sqrt(27)} 的近似值？', ['9', '8', '7', '10'])),
+                 paper(V('{12*120}', '1440', '12*120'), choice('共 1440 元', ['1', '2', '3', '4'])),
+                 # 已知漏報：英文單位、沒有括號的多根、交換律、分數坐標（文件有列），比不到也不能變成 ERROR
+                 paper(V('{100+50}', '150', '100+50'), choice('身高 150 cm 的人', ['1', '2', '3', '4'])),
+                 paper(V('{3+0.7}', '3.7', '3+0.7'), choice('重 3.7kg', ['1', '2', '3', '4'])),
+                 paper(choice('x=125,-3 時', ['1', '2', '3', '4']),
+                       essay=[{'unit': 'x', 'stem': '解', 'parts': [{'label': '(1)', 'bloom': '應用', 'points': 5, 'text': '解', 'answer': 'x=125,-3'}]}]),
+                 paper(V('{3+2*5}', '13', '3+2*5'), choice('計算 {2*5+3}', ['13', '1', '2', '3'])),
+                 paper(choice('點 (1/2,3/4) 在哪', ['1', '2', '3', '4']), choice('答案點？', ['(1/2,3/4)', '1', '2', '3']))]
+        for spec in specs:
+            r = cross(spec)
+            self.assertTrue(all(st == 'warn' and m.startswith('請人工確認') for _, st, m in r), r)
+            self.assertFalse([x for x in check_items.check_spec(spec) if x[1] == 'fail' and '同卷' in x[0]])
+
+    def test_variant_part_without_check_is_unverified(self):                     # 第二輪 V1
+        q = {'unit': '2-1', 'stem': 'x', 'parts': [{'label': '(1)', 'bloom': '應用', 'points': 5, 'text': '求 {2+3}', 'answer': '5',
+                                                   'check': {'kind': 'value', 'expect': '2+3'}}],
+             'variants': [{'parts': [{'text': '求 {4+5}'}]}]}
+        r = check_items.check_spec(paper(PLAIN, essay=[q]))
+        self.assertTrue(any('變體 1' in w and st == 'skip' and '未自動驗證' in m for w, st, m in r), r)
+
+
+@unittest.skipUnless(HAVE_SYMPY, '沒有 SymPy（用 python-tools-python 跑）')
+class ReviewRubric(unittest.TestCase):
+    def test_public_description_formula_spellings(self):                         # 中 8、9：L1、L6、L7
+        for desc in ('寫出 √196＝14 並比較', '寫出「√196＝14」並比較', '寫出 6×6=36 並比較', '寫出 7²=49'):
+            bad = list(GOOD_RUBRIC)
+            bad[0] = desc
+            r = check_items.rubric_checks(essay_with(bad, GOOD_EXAMPLES))
+            self.assertTrue(any(st == 'fail' and '寫出算式' in m for _, st, m in r), (desc, r))
+        bad = list(GOOD_RUBRIC)
+        bad[0] = '寫出「邊長是 7√2」並比較'
+        r = check_items.rubric_checks(essay_with(bad, GOOD_EXAMPLES, answer='{7sqrt(2)}', check={'kind': 'value', 'expect': 'sqrt(98)'}))
+        self.assertTrue(any(st == 'fail' and '最後答案' in m for _, st, m in r), r)
+        # 判不準的只提醒：答案 14 沒有單位、描述寫「14」（Q4、Q5 同理）
+        bad[0] = '寫出「對角線是 14」並比較'
+        r = check_items.rubric_checks(essay_with(bad, GOOD_EXAMPLES, answer='14', check={'kind': 'value', 'expect': '14'}))
+        self.assertTrue(r and statuses(r) == ['warn'], r)
+        for desc, ans in (('用題目給的 0.5 公斤算出結果並說明', '0.5'), ('寫出 3 個步驟並作答', '3 公尺')):
+            r = check_items.rubric_checks(essay_with([desc] + GOOD_RUBRIC[1:], GOOD_EXAMPLES, answer=ans))
+            self.assertTrue(r and statuses(r) == ['warn'], (desc, r))
+
+    def test_example_spellings_and_quote_rules(self):                             # 中 8、9：X4～X7、X9
+        for line in ('√196=13，夠', '對角線 √196＝13', '6×6=35', '7²=48', '「{sqrt(196)=13}」，所以夠'):
+            r = check_items.rubric_checks(essay_with(GOOD_RUBRIC, [line, '', '', '']))
+            self.assertTrue(any(st == 'fail' and '不成立' in m for _, st, m in r), (line, r))
+        r = check_items.rubric_checks(essay_with(GOOD_RUBRIC, ['{sqrt(196)=14}', '寫成「√196=13」', '「7²=48」', '']))
+        self.assertEqual(r, [])                                                 # 2、1 分的學生原話放在引號裡可以
+
+    def test_unreadable_formula_is_a_warning(self):
+        r = check_items.rubric_checks(essay_with(GOOD_RUBRIC, ['{1/0=2}', '', '', '']))
+        self.assertTrue(r and statuses(r) == ['warn'] and '讀不懂' in r[0][2], r)
+
+    def test_inequalities_are_verified(self):                                    # 低 15
+        r = check_items.rubric_checks(essay_with(GOOD_RUBRIC, ['{sqrt(196)=14<13}', '', '', '']))
+        self.assertTrue(any(st == 'fail' and '14＜13' in m for _, st, m in r), r)
+        self.assertEqual(check_items.rubric_checks(essay_with(GOOD_RUBRIC, ['14 < 14.5，夠', '', '', ''])), [])
+
+    def test_examples_without_rubric_are_still_verified(self):                    # 低 15
+        spec = essay_with(GOOD_RUBRIC, ['√196=13', '', '', ''])
+        del spec['sections'][1]['questions'][0]['parts'][0]['rubric']
+        r = check_items.rubric_checks(spec)
+        self.assertTrue(any(st == 'fail' and '不成立' in m for _, st, m in r), r)
+
+    def test_formula_and_answer_in_same_sentence_reported_once(self):           # 收尾 3：同一句只報 ERROR
+        bad = list(GOOD_RUBRIC)
+        bad[0] = '寫出 {sqrt(196)=14} 並比較'
+        r = check_items.rubric_checks(essay_with(bad, GOOD_EXAMPLES, answer='14', check={'kind': 'value', 'expect': 'sqrt(196)'}))
+        self.assertEqual(statuses(r), ['fail'], r)
+        self.assertIn('寫出算式', r[0][2])
+
+    def test_shared_subject_cases(self):                                         # 第二輪 F：和 verify_deck.js 共用案例
+        f = Path(__file__).resolve().parents[3] / 'math-concept-page' / 'tests' / 'subject_cases.json'
+        if not f.is_file():
+            self.skipTest('沒有 math-concept-page 的共用案例檔')
+        for subject, want in json.loads(f.read_text(encoding='utf-8')):
+            self.assertEqual(check_items.is_math_subject(subject), want, subject)
+
+    def test_subject_rule(self):                                                 # 低 13
+        bad = list(GOOD_RUBRIC)
+        bad[0] = '寫出 {sqrt(196)=14} 並比較'
+        for subject, blocked in (('Math', True), (' 數學 ', True), ('', True), ('非數學', False), ('國文', False)):
+            r = check_items.rubric_checks(essay_with(bad, GOOD_EXAMPLES, subject=subject))
+            self.assertEqual(any('寫出算式' in m for _, _, m in r), blocked, subject)
+
+
+@unittest.skipUnless(HAVE_SYMPY and HAVE_DOCX, '沒有 SymPy／python-docx（用 python-tools-python 跑）')
+class MakeExamRuns(unittest.TestCase):
+    def run_check(self, spec):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / 'spec.json'
+            f.write_text(json.dumps(spec, ensure_ascii=False), encoding='utf-8')
+            return subprocess.run([sys.executable, str(SCRIPTS / 'make_exam_docx.py'), str(f), '--check'],
+                                  capture_output=True, text=True, timeout=180)
+
+    def test_coordinate_answer_paper_still_builds(self):                          # 高 1：舊卷不能因為坐標答案出不了檔
+        spec = paper(choice('點 P 向右平移 2 單位後的坐標為何？原坐標 (10,5)。', ['(12,5)', '(10,7)', '(8,5)', '(10,3)']),
+                     choice('計算 {3+4}。', ['7', '1', '12', '34'], check={'kind': 'value', 'expect': '3+4'}))
+        p = self.run_check(spec)
+        self.assertNotIn('Traceback', p.stdout + p.stderr)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+
+    def test_cross_findings_only_warn_and_papers_are_written(self):              # 2026-12-07 複驗後：跨題檢查一律不擋卷
+        leak = choice('已知 {6^2=36}，則 {6^2+1} 是多少？', ['37', '36', '35', '13'])
+        spec = paper(SQUARE, leak)
+        p = self.run_check(spec)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertTrue([ln for ln in p.stdout.splitlines() if ln.startswith('WARN') and '同卷互給答案' in ln and '請人工確認' in ln], p.stdout)
+        self.assertFalse([ln for ln in p.stdout.splitlines() if ln.startswith('ERROR')], p.stdout)
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / 'spec.json'
+            f.write_text(json.dumps(spec, ensure_ascii=False), encoding='utf-8')
+            out = Path(d) / 'out'
+            p = subprocess.run([sys.executable, str(SCRIPTS / 'make_exam_docx.py'), str(f), '--out-dir', str(out)],
+                               capture_output=True, text=True, timeout=180)
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+            self.assertEqual(sorted(x.name.split('_')[-1] for x in out.glob('*.docx')), ['答案卷.docx', '題目卷.docx'], p.stdout)
+
+    def test_rubric_problem_blocks_and_clean_rubric_reports_ok(self):
+        bad = list(GOOD_EXAMPLES)
+        bad[0] = '對角線 {sqrt(196)=13}，夠'
+        p = self.run_check(essay_with(GOOD_RUBRIC, bad))
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertTrue([ln for ln in p.stdout.splitlines() if ln.startswith('ERROR') and '（規準）' in ln], p.stdout)
+        p = self.run_check(essay_with(GOOD_RUBRIC, GOOD_EXAMPLES))
+        self.assertIn('OK 規準一致性', p.stdout)
+        self.assertIn('OK 同卷互給答案', p.stdout)
+        self.assertFalse([ln for ln in p.stdout.splitlines() if ln.startswith('ERROR')], p.stdout)
+
+
+if __name__ == '__main__':
+    unittest.main()
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CROSS_AND_RUBRIC_PY_9F2257369E
 
 # math-practice-kit/scripts/tests/test_hint_logging.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_hint_logging.py")"
