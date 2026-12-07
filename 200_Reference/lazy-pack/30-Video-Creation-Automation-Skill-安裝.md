@@ -1574,7 +1574,7 @@ Type 04 手機短片可以指名一套風格，從頭到尾照它做，不在每
 ## 怎麼選
 
 - 使用者用人名或作品指定風格（「用○○的風格」）：先找使用者自己的品牌設定，裡面有「誰的風格＝哪一套」的對照。查找順序：專案 `000_Agent/` 裡的品牌檔，再來是個人助手資料層 `knowledge/` 裡檔名含「品牌設定」的檔。找到後照對照選套與版本；對照裡沒有，或一個說法對到兩列，就問。
-- 使用者沒指定：有個人風格設定檔（`{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`）時，照它的短片設定（`media.short_video`，含它指定的基底風格）做，不另外問；沒有設定檔才問一次要哪一套，選項一律寫成「風格 A：快剪底框・真人」這種代號加名稱，後面接一句說明；使用者的品牌設定有參考人物對照時，在每個選項最後用括號備註參考人物（例如「（參考：○○）」）。人名只從品牌設定讀，不寫進本技能。
+- 使用者沒指定：有個人風格設定檔（`{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`）時，照它的短片設定（`media.short_video`，含它指定的基底風格）做，不另外問；沒有設定檔才問一次要哪一套，選項一律寫成「風格 A：快剪・真人」這種代號加名稱，後面接一句說明；使用者的品牌設定有參考人物對照時，在每個選項最後用括號備註參考人物（例如「（參考：○○）」）。人名只從品牌設定讀，不寫進本技能。
 - 指名了風格庫裡的風格，就視同要直式手機短片；投放平台仍要問（決定用哪個安全區檢查）。
 - 一支片只用一套風格，不混用兩套的字幕、版面或強調手法。
 - 指名了風格就整支照該風格檔，連顏色、字型與字幕樣式都照，不套個人風格設定檔；個人風格設定檔只在沒指名風格時用。
@@ -1584,9 +1584,11 @@ Type 04 手機短片可以指名一套風格，從頭到尾照它做，不在每
 
 | 代號 | 名稱 | 適合 | 檔案 |
 | :-- | :-- | :-- | :-- |
-| 風格 A | 快剪底框・真人 | 有真人口播或對談錄影；跳剪密、景別常換、字幕放黑色底框、重點句整拍變色 | `style-a-fast-cut.md`（真人版各節） |
-| 風格 B | 快剪底框・動畫 | 沒有真人錄影；暖白底動畫畫面一句一拍、字幕放深色圓角底框、配樂與叮聲音效鋪滿 | `style-a-fast-cut.md`〈風格 B（動畫版）〉＋`type-defaults.md` Type 04 標「（風格 B）」的條目 |
-| 風格 C | 深藍圖解 | 講一個方法、工具或觀念；講者口播和深藍底圖卡輪流、節奏比 A、B 慢 | `style-c-navy-explainer.md` |
+| 風格 A | 快剪・真人 | 有真人口播或對談錄影；跳剪密、景別常換、字幕放黑色底框、重點句整拍變色 | `style-a-fast-cut.md`（真人版各節） |
+| 風格 B | 快剪・動畫 | 沒有真人錄影；暖白底動畫畫面一句一拍、字幕放深色圓角底框、配樂與叮聲音效鋪滿 | `style-a-fast-cut.md`〈風格 B（動畫版）〉＋`type-defaults.md` Type 04 標「（風格 B）」的條目 |
+| 風格 C | 快剪・真人 | 講一個方法、工具或觀念；講者口播和深藍底圖卡輪流、節奏比 A、B 慢 | `style-c-navy-explainer.md` |
+
+風格 A 和風格 C 名稱一樣，差在畫面：A 字幕放黑色底框、跳剪密；C 講者口播和深藍底圖卡輪流。問的時候靠使用者品牌設定裡的參考人物分辨。
 
 ## 規則衝突時
 
@@ -1708,7 +1710,7 @@ AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_SOURCE_ADAPTATION_MD_6047167
 # video-creation-automation/references/style-a-fast-cut.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-a-fast-cut.md")"
 cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-a-fast-cut.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_STYLE_A_FAST_CUT_MD_5FC5FF4495'
-# 風格 A、風格 B：快剪底框（A 真人、B 動畫）
+# 風格 A：快剪・真人、風格 B：快剪・動畫
 
 適合口播與對談：跳剪很密、景別常換、字幕放在黑色底框上、重點句整拍變金黃。真人版是風格 A、動畫版是風格 B；共用規則、品牌欄欄位與選風格的方式見 `short-video-styles.md`。
 
@@ -1837,7 +1839,7 @@ AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_STYLE_A_FAST_CUT_MD_5FC5FF44
 # video-creation-automation/references/style-c-navy-explainer.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-c-navy-explainer.md")"
 cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-c-navy-explainer.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_STYLE_C_NAVY_EXPLAINER_MD_DB5EB914B6'
-# 風格 C：深藍圖解
+# 風格 C：快剪・真人（深藍圖卡）
 
 適合講一個方法、工具或觀念：講者近景口播和深藍底的圖卡輪流出現，靠圖解把步驟講清楚。節奏比風格 A、B 慢、畫面比較安靜，強調靠畫面上的一個大關鍵詞，不靠字幕變色。共用規則、品牌欄欄位、規則衝突時的順序、安全區與字型做法見 `short-video-styles.md`。
 
@@ -2081,7 +2083,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 ## Type 04 手機短片
 
-直式、15–60 秒、在手機上看的短片，用途有兩種：推廣一個產品、課程或服務，或傳達一個觀念、一個知識。兩種用同一套關卡、畫面、品牌欄與真人版；不一樣的地方寫在各段的「傳達知識時」。使用者可以指名一套風格（目錄在 `short-video-styles.md`），沒指名就問一次。規則衝突時的先後照 `short-video-styles.md`〈規則衝突時〉。下面〈畫面〉〈節奏與聲音〉〈片尾〉裡標「（風格 B）」的條目是風格 B（快剪底框動畫版）的長相，其餘每套風格都照；選了別的風格，風格檔寫到的以風格檔為準。同樣是傳達知識，要橫式或 2–3 分鐘的用 Type 03；60 秒以下的橫式知識片也用 Type 03，段落照比例縮短（風格庫的風格只有直式）。
+直式、15–60 秒、在手機上看的短片，用途有兩種：推廣一個產品、課程或服務，或傳達一個觀念、一個知識。兩種用同一套關卡、畫面、品牌欄與真人版；不一樣的地方寫在各段的「傳達知識時」。使用者可以指名一套風格（目錄在 `short-video-styles.md`），沒指名就問一次。規則衝突時的先後照 `short-video-styles.md`〈規則衝突時〉。下面〈畫面〉〈節奏與聲音〉〈片尾〉裡標「（風格 B）」的條目是風格 B（快剪・動畫）的長相，其餘每套風格都照；選了別的風格，風格檔寫到的以風格檔為準。同樣是傳達知識，要橫式或 2–3 分鐘的用 Type 03；60 秒以下的橫式知識片也用 Type 03，段落照比例縮短（風格庫的風格只有直式）。
 
 短片好不好，多半在動手前就決定了，所以這一類比其他類型多三道關卡。畫面怎麼做以風格檔和這一節為主，HyperFrames 的 `types/launch.md`、`types/vertical.md` 補沒寫到的事；安全區照 `vertical.md`，一定要過。
 
@@ -2146,7 +2148,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 ### 畫面（HyperFrames 兩份指引之外的補充）
 
-標「（風格 B）」的條目是風格 B（快剪底框動畫版）的長相，選了別的風格照該風格檔；其餘每套風格都照。
+標「（風格 B）」的條目是風格 B（快剪・動畫）的長相，選了別的風格照該風格檔；其餘每套風格都照。
 
 - 截圖要看得出有人在用：游標移動、打字、選取、捲動、畫面狀態改變。整張截圖只做平移或縮放不算。
 - 每一幕都要有一件會動的事；一幕從頭到尾只有字卡靜止在畫面上，就重做那一幕。
