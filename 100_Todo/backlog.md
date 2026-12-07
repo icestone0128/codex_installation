@@ -16,12 +16,13 @@
 - 第 15 條：LazyPack Item 32 的路線說明已對齊。
 
 **還要 Arry 決定或動手的**：
-- 跨卷素材清單（第 10 條的前半）：三輪審查都還有漏洞（複製的卷資料夾被當成同一份、出卷先後的判定可以被繞過、建立時間可以被改），已經整段拿掉。重做的設計提案在草稿資料夾的 `提案-跨卷素材清單.md`。
+- 跨卷素材清單（第 10 條的前半）：三輪審查都還有漏洞（複製的卷資料夾被當成同一份、出卷先後的判定可以被繞過、建立時間可以被改），已經整段拿掉。12-07 15:08 Arry 同意照新設計重做（0.9.0），兩輪審查仍有高 1、中 3 的漏洞（複製封存卷會接收原卷的身分、forget 後有空窗、`meta.materials_ledger` 指到不存在的檔案就靜默跳過、子資料夾的卷漏比），所以還原成 0.8.0。審查員總結的原則和「只提醒、不擋」的建議，寫在 `提案-跨卷素材清單.md` 第 7、8 節，等 Arry 決定。
 - 讀音規則：左傳、祕魯、秘魯三條的比對範圍收窄了三輪，仍然會跨詞誤換，所以改成只提示、不自動換。其餘 22 條會自動換；這 22 條由 Agent 判斷，Arry 可以再看一遍。
-- 要下載或付費才能用的：
-  - VoxCPM2 的 Apple 加速，兩條路線擇一：GGUF 約 3.3 GiB，或 VoxCPMANE2 約 3.2 GB（沒有授權檔），細節在 `voxcpm2-voice-cloner/references/apple-acceleration.md`。
-  - castcheck 自動量臉孔相似度要 SFace 模型，約 37 MB。
-  - Seedance 要在 kie.ai 註冊、儲值、建 key，再把該專案 `TOOL_EVALUATION.md` 的 `paid-seedance-kie` 改成 `selected`；MAGI-2 的官方文件頁目前打不開，所以沒寫轉接程式。
+- 12-07 15:08 Arry 決定：
+  - VoxCPM2 本機不用：不下載 Apple 加速檔與權重，`engines.json` 維持關閉。
+  - 付費項目不用：Seedance／MAGI-2 不註冊、不儲值。
+  - 這兩類不再列成待決事項，記憶在 `memories/extensions/ad_hoc/notes/20261207-151000-VoxCPM2本機不用與付費影片路線不用.md`。
+- SFace 模型已下載（12-07）：`face_recognition_sface_2021dec.onnx`，38,696,353 bytes，SHA-256 和 opencv_zoo 公布的值相同，放在 `$AGENT_DATA_HOME/media-asset-kit/film-mac/airoot/tools/models/`，castcheck 實跑是 `mode=auto`。
   - 學測原題比對要先下載大考中心的公開檔並建好指紋；上游只附雜湊的學測國綜選文指紋要不要收進來，也等 Arry 決定。
 - 範圍外看到的問題：
   - `code-animation-video` 兩份 teachers-day-mv 範例的工具評估表，少了之後才新增的 22 個必填列。這是 12-07 之前就有的問題。
@@ -31,7 +32,7 @@
 
 ## Mac 本機路線全面接進 skill（11-26）
 
-Arry 11-26 15:58 指示：把所有已驗證的 Mac mini（M5 Pro 64GB）本機路線接進 skill，再逐一把沒測過的項目做完（**VoxCPM2 不再本機安裝與使用**；12-07 起已改成各機在 `engines.json` 開關，裝置預設 auto，見本檔〈mathruffian 每週上游整合提案（12-07）〉），全部完成後改寫 LazyPack、記錄踩坑，讓其他 Mac 從 repo 安裝後就能用。GPU 一次只跑一件；每次下載前仍報檔名、來源、大小。實測細節與草稿在 `100_Todo/drafts/mac-mini-local-models/`（`可行性報告.md`、`h3_mac_test.py`、`compare/`）。
+Arry 11-26 15:58 指示：把所有已驗證的 Mac mini（M5 Pro 64GB）本機路線接進 skill，再逐一把沒測過的項目做完（**VoxCPM2 不再本機安裝與使用**；2026-12-07 Arry 再次確認：本機不用，`engines.json` 維持關閉，不下載加速檔），全部完成後改寫 LazyPack、記錄踩坑，讓其他 Mac 從 repo 安裝後就能用。GPU 一次只跑一件；每次下載前仍報檔名、來源、大小。實測細節與草稿在 `100_Todo/drafts/mac-mini-local-models/`（`可行性報告.md`、`h3_mac_test.py`、`compare/`）。
 
 已完成並推送（11-26）：
 - YuE2 Mac 本機（`media-asset-kit` 0.13.0 `yue2`、`song --engine`）、動畫配樂 Music 3 優先（`code-animation-video` 0.4.9）：b8ebc57。
