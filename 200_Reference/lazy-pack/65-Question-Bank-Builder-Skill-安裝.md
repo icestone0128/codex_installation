@@ -153,7 +153,7 @@ name: question-bank-builder
 description: "觸發：建題庫、整理考古題、分析出題規律、做題型卡、量考卷卷面、原題指紋；國小到高中，會考學測段考各科。"
 metadata:
   short-description: "各科蒐集歷屆考題（會考、學測、段考）、整理成固定格式題庫、分析出題規律與卷型基準、量測考卷卷面、做原題指紋與題型卡，交給出卷、批改與讀書規劃技能"
-  version: "0.13.1"
+  version: "0.14.0"
   last-updated: "2026-12-07"
 ---
 
@@ -261,6 +261,7 @@ metadata:
 | 指令 | 做什麼 |
 | :-- | :-- |
 | `resolve [<規格>] [--subject --books --codes --strands --toc --units --cards …] [--bank] --out SCOPE.json` | 規格 → SCOPE.json（代碼、不確定的代碼、範圍內題型卡、各年可用題數） |
+| `resolve --senior-scope "10年級必修數學,11年級必修數學B類"`（或寫在 `books`） | 高中範圍字串：10／11A／11B（／12 甲乙）年級數學、自然部定必修、社會部定必修白名單（mock-exam-builder 內附）、必修國文、英文；解析不了的記在 SCOPE.json 的 `unresolved`，不報錯（2026-12-07，學測卷比範圍用） |
 | `show <範圍> [--why]`、`check <範圍> (--codes \| --file <題目檔>)` | 摘要；範圍外的代碼（有就結束碼 1） |
 | `toc new／suggest／check` | 使用者課本的教材目錄檔（放專案）：範本、單元名稱對課綱的候選代碼、檢查 |
 | `defaults --subject [--derive <題庫>]` | 內附預設表（`assets/scope-defaults.json`）與依據；從題庫重新歸納（只印） |
@@ -309,7 +310,7 @@ metadata:
 | `build --year Y --subject 科 --banks <題庫根>`、`build-all [--years] [--subjects]` | 試題本 → 區塊、題型與每題配分、逐題文字與切圖、題組（混合題組標 `mixed`）；答案表 → `answer`（多選連寫、選填是答案格物件）；統計 → `pass_rate`、`rate_kind`、`pass_by_level`、`discrimination`、`difficulty`；評分原則 → `rubrics.json`；成績標準 → `grade_cutoffs.json`；最後套 `_labels/<題庫名>.json` 與 `_overrides.json` |
 | `sections <試題本.pdf>`、`answers <答案.pdf>`、`stats <統計檔> --subject 科` | 單獨看解析結果，除錯用 |
 
-函式（給批改、出卷技能 import）：`score_multi(答案, 作答, 配分, n=5)`、`score_fill(答案格, 作答格, 配分)`。2026-12-05 對大考中心真實檔案實測（111～115 年七科）：`list`、`download`、答案表、答對率與成績標準都正常。官方統計是舊版 Excel（`.xls`），共用的 python-tools 沒有 `xlrd`，用臨時環境跑：`uv run --no-project --python 3.12 --with xlrd --with pymupdf python scripts/ceec_import.py build-all …`（不改共用環境）。答案表單科檔先用 PyMuPDF 表格偵測讀（選填題的大題號欄、沒有表頭的子題欄用文字位置配對會漏格，112～115 數學 A／B 原本每年少 1～4 格且沒有警告）。英文的文意選填、篇章結構（題號寫在文章空格裡）、混合題「47-48」共用題目、沒寫題號範圍的「本部分共有1題組」、評分原則分部分寫的版面，以及 111 年起轉置的成績標準表，2026-12-05 都已處理（細節見 `references/ceec-import.md`〈切題與評分原則的版面〉）。學測沒有官方課綱代碼，建完每題都缺 `codes`，用 `_labels/gsat-<科目>.json` 補；內附的高中自然課綱原本缺大部分化學、地科代碼，2026-12-05 已從國教院原檔補齊（見〈Gotchas〉）。
+函式（給批改、出卷技能 import）：`score_multi(答案, 作答, 配分, n=5)`、`score_fill(答案格, 作答格, 配分)`。`build` 另外記考生數（`BANK.json` 的 `sample_size`）、卷內相對難度（`relative_difficulty_percentile`），下載後探測 PDF 有沒有文字層（`MANIFEST.json` 的 `text_layer`，掃描檔要先 OCR）。2026-12-05 對大考中心真實檔案實測（111～115 年七科）：`list`、`download`、答案表、答對率與成績標準都正常。官方統計是舊版 Excel（`.xls`），共用的 python-tools 沒有 `xlrd`，用臨時環境跑：`uv run --no-project --python 3.12 --with xlrd --with pymupdf python scripts/ceec_import.py build-all …`（不改共用環境）。答案表單科檔先用 PyMuPDF 表格偵測讀（選填題的大題號欄、沒有表頭的子題欄用文字位置配對會漏格，112～115 數學 A／B 原本每年少 1～4 格且沒有警告）。英文的文意選填、篇章結構（題號寫在文章空格裡）、混合題「47-48」共用題目、沒寫題號範圍的「本部分共有1題組」、評分原則分部分寫的版面，以及 111 年起轉置的成績標準表，2026-12-05 都已處理（細節見 `references/ceec-import.md`〈切題與評分原則的版面〉）。學測沒有官方課綱代碼，建完每題都缺 `codes`，用 `_labels/gsat-<科目>.json` 補；內附的高中自然課綱原本缺大部分化學、地科代碼，2026-12-05 已從國教院原檔補齊（見〈Gotchas〉）。
 
 ## 官方基準與卷型輪廓（`scripts/official_baseline.py`）
 
@@ -317,7 +318,7 @@ metadata:
 
 | 指令 | 做什麼 |
 | :-- | :-- |
-| `build <題庫> [--years 113-115 \| --last N] [--include-mock] [--out <題庫>/分析/baseline.json] [--md 檔]` | 卷型基準：每個題位的通過率中位數、四分位距與目標、每個區塊的題數、題型、配分與前→後難度、題型比例、題組數與大小、代碼與單元次數、易中難分布、`readiness`（大考要 3 年、60 題有通過率；段考要 2 份卷、20 題） |
+| `build <題庫> [--years 113-115 \| --last N] [--include-mock] [--out <題庫>/分析/baseline.json] [--md 檔]` | 卷型基準：每個題位的通過率中位數、四分位距與目標、每個區塊的題數、題型、配分與前→後難度、題型比例、題組數與大小、代碼與單元次數、易中難分布、`readiness`（大考要 3 年、60 題有通過率；段考要 2 份卷、20 題）；學測題庫的年份混了 110 年以前（舊制）與 111 年起時印 WARN（只提醒，結束碼不變；現制卷型只用 111 年起） |
 | `units <題庫>`、`units --subject 數學 --code N-7-1,N-10-1 [--stage]` | 代碼 → 學習階段、年級、冊別候選、單元、主題；國小沒有內附課綱時只給代碼推得的資訊並提醒 |
 | `queue <題庫> [--limit 20] [--solutions 詳解 --year Y]` | 下一批該研究或做卡的題目與「做卡候選」（同代碼至少 2 題、還沒有卡） |
 | `profile <題庫> [--json 檔] [--md 檔]` | 每份卷的區塊、題號範圍、題型、配分、題組，與跨年的共同結構 |
@@ -330,7 +331,7 @@ metadata:
 | :-- | :-- |
 | `ingest <PDF 或資料夾> --name <語料名> [--stage] [--subject] [--exam] [--kind official\|mock\|school\|self] [--year] [--minutes] [--units] [--out]` | 逐頁量字數、圖片、向量圖形、表格；切出每題與題組引文，量題型、題幹、選項、素材種類、題目動作、科目專屬量測與推估的課綱代碼 |
 | `summary`／`coverage`／`visuals`／`sheets` | 份數與每項量測的範圍（envelope）；對課綱或自訂單元的覆蓋；每頁圖表種類與待處理圖像清單；頁面縮圖總覽 PNG（只放本機） |
-| `stimulus`／`literacy`／`form`／`history`／`writing-sources` | 素材種類與長度分布；閱讀負荷對照學習階段參考區間（估計值）；卷型（區塊、題型比例、題組、數學步數、國文文言比例）；跨年份變化；寫作材料出處類型 |
+| `stimulus`／`literacy`／`form`／`history`／`writing-sources`（含出處標記位置）；`ingest` 檔名看不出科目、角色時看上一層資料夾 | 素材種類與長度分布；閱讀負荷對照學習階段參考區間（估計值）；卷型（區塊、題型比例、題組、數學步數、國文文言比例）；跨年份變化；寫作材料出處類型 |
 | `bands <題庫> [--cuts 0.7,0.45]` | 依官方通過率分段，算每段題數與各程度平均通過率 |
 | `calibrate <paper.json> --against <語料\|題庫\|基準檔> [--floor 0.85]` | 比較一份卷子和真卷：總字數低於最薄真卷的 85% 是 ERROR，其他差距是 WARN |
 | `audit <語料或題庫> [--intake 資料夾]` | 完整性稽核：原檔雜湊、題號跳號、題目圖不在、id 重複、指紋或 stats 過期、還沒進語料的 PDF |
@@ -10397,6 +10398,8 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/ceec-import.md" <<'
 
 國文 111 年起分成國綜與國寫兩節：國綜進 `gsat-國文`，國寫進 `gsat-國寫`。統計表的「國文」欄只描述國綜。100～110 年的數學是舊制，放 `gsat-數學`，不和數學A、數學B 混算。
 
+用途分開：出 111 學年度起的學測模擬卷時，卷型、題幹與選項長度、材料份量、難度曲線只看 111～115 年（現制）；100～110 年（含舊制數學）只用來擴充課綱內容與題型種類，不拿來定卷型、措辭或難度分布，`official_baseline.py build` 也不要把兩個時期混在同一個 `--years` 裡。
+
 ## 網址規則
 
 網址取自上游整理，使用前要實測（大考中心改版時，頁面結構與參數會變）：
@@ -10432,6 +10435,7 @@ python3 scripts/official_baseline.py build <題庫根>/gsat-數學A
 - `build` 第一次會自動建題庫骨架（`bank.py new --stage 高中 --fill-missing`），課綱是空的就匯入內附的第五學習階段學習內容；`BANK.json` 會補上 `years` 與 `scoring`，`sources.md` 會補上用到的檔案。
 - 題目解析有疑問時，先用除錯指令單獨看：`sections <試題本.pdf>`、`answers <答案.pdf>`、`stats <統計檔> --subject 數學A`。
 - 無人值守（排程、`claude -p`、`codex exec`、`agy -p`）不加 `--yes`，停在清單。
+- **文字層探測**：`download --yes` 存完每個 PDF 會看前 3 頁抽不抽得到字，結果寫進 `MANIFEST.json` 該檔的 `text_layer`（`text`、`scanned`、`unknown`），掃描檔當場印 WARN；`build` 也會再看一次試題本、答案表、評分原則、PDF 統計表，抽不到字的列進 `warnings`。看到這則就別等解析結果，直接改走 `doc-to-md` 的 OCR（試題本）或人工抄錄（答案表，見〈官方讀不到的欄位〉）。
 
 ## 題型對照
 
@@ -10467,6 +10471,7 @@ python3 scripts/official_baseline.py build <題庫根>/gsat-數學A
 - 多選：每個選項分開判斷。全部判斷正確得滿分；有 k 個選項判斷錯，得配分的 (n−2k)/n（n 是選項數，通常 5）；算出來小於 0 或整題沒作答，都是 0 分。以 5 個選項、配分 5 分為例：錯 1 個得 3 分、錯 2 個得 1 分、錯 3 個以上 0 分。
 - 選填：一題的每一格都要對才得分，不倒扣；格子可能填數字、負號或 ±。
 - 混合題：選擇部分依那一小題的題型計分，非選部分依評分原則。
+- 統計表的附帶數字（不影響出卷）：表頭上方寫的考生人數記進 `BANK.json` 的 `sample_size`（`{"115": 人數}`；寫著「人數」「到考」「考生」的列優先，否則取 1000 以上的最大整數並跳過像西元年的數字；讀不到就不寫，回報的 `notes` 會說）。每題另有 `relative_difficulty_percentile`：同一卷有通過率的題依通過率由高到低排，最容易 0、最難 1，答對率與得分率一起排，只用來看這題在該卷裡算前段還是後段，不跨年比較。`stats <統計檔>` 除錯指令最後一行會印 `sample_size`。
 - 統計表：題號前打星號的題（多選題等部分給分的題）官方數字是得分率，其他是答對率；選填要全對才給分，數字和答對率相同。題庫用 `rate_kind` 分開，`official_baseline.py` 也分開統計，比較難度時不要直接混著平均。
 - 規則每年要回試題本封面與區塊說明核對；`build` 在試題本上看到部分給分的說明時，會把那一年記進 `BANK.json` 的 `scoring.multi.verified_in_booklet`。
 - 程式要算分時用 `ceec_import.py` 的 `score_multi(答案, 作答, 配分, n)`、`score_fill(答案格, 作答格, 配分)`。
@@ -10566,14 +10571,16 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/corpus-analysis.md"
 | `literacy <語料> [--stage] [--ref]` | 閱讀負荷：每題字數、題幹、引文、每分鐘要讀的字數，對照學習階段參考區間 | 每份卷子的量測與提醒 |
 | `form <語料>` | 卷型：區塊順序、題型比例、題組大小、選項數與長度、科目專屬量測 | 每份卷子的卷型表 |
 | `history <語料或題庫> [--include-mock]` | 跨年份的代碼、素材、題型、題目動作變化 | 每年一列＋相鄰年份的差異 |
-| `writing-sources <語料>` | 寫作題與題組材料的出處標記與來源類型 | 各類型次數（不存出處原文） |
+| `writing-sources <語料>` | 寫作題與題組材料的出處標記、來源類型與標記位置 | 各類型次數、`placement`（`獨立一行`／`段落內` 次數）；不存出處原文 |
 | `bands <題庫> [--years] [--cuts] [--include-mock]` | 依官方通過率分段，算每段題數與各程度平均通過率 | 各程度參考表 |
 | `calibrate <paper.json> --against <語料｜題庫｜基準檔> [--floor] [--ceiling] [--share-gap]` | 比較一份卷子和語料或官方基準 | 每項量測的位置；太薄是 ERROR |
 | `audit <語料或題庫> [--intake]` | 完整性稽核 | ERROR／WARN |
 
 每個指令都可以加 `--json`，輸出 `{"errors": […], "warnings": […], "measures": {…}}`；不加時照 `paper.py` 的格式印 `ERROR …`、`WARN  …`，最後一行 `<標題> errors=N warnings=M`，有 ERROR 結束碼 1。`ingest`、`sheets` 要 PyMuPDF（用 `python-tools-python` 執行），其他指令只用標準函式庫。
 
-`ingest` 沒給的資訊會從**檔名與上一層資料夾名**猜：民國年（三位數 1xx 或西元年換算）、科目（國文、英語、數學…）、學習階段（國小、國中／會考、高中／學測）、角色（檔名有「答案、詳解、評分」又沒有「試題、題本」就當答案卷，只量頁面不切題）。作答時間沒給時，從前兩頁找「作答時間 XX 分」。
+`ingest` 沒給的資訊會從**檔名與上一層資料夾名**猜：民國年（三位數 1xx 或西元年換算）、科目（國文、英語、數學…；檔名沒有時看上一層資料夾，出版社模考包常照科目分資料夾）、學習階段（國小、國中／會考、高中／學測）、角色（檔名有「答案、詳解、評分」又沒有「試題、題本」就當答案卷，只量頁面不切題；檔名兩種字都沒有、上一層資料夾叫「解析」「詳解」之類也當答案卷；檔名有「五標、級分、成績標準、答對率、鑑別度」又沒有「試題」的是 `stats`，只記頁數與雜湊，不進卷型量測）。猜不出科目時 `ingest` 會 WARN，請補 `--subject`。作答時間沒給時，從前兩頁找「作答時間 XX 分」。
+
+整包模考資料（例如出版社的學測模考包）直接把資料夾交給 `ingest`：會遞迴找 PDF、依雜湊去重、照上面規則分科分角色；**不搬移、不改名、不刪除**原檔，也不另建考試包目錄，原檔留在使用者原本的位置。
 
 ## 量測值的意思
 
@@ -10648,6 +10655,8 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/references/corpus-analysis.md"
 下限取「比較對象裡最薄那份的 85%」，所以任何一份真卷都不會被擋；它擋的是明顯縮水的卷子。
 
 ## 完整性稽核（audit）
+
+**寫作素材出處**（`writing-sources`）：語料索引以 SHA-256 為鍵，同一份 PDF 換了檔名也只算一份。只數出處標記（改寫自、節錄自、資料來源…）、標記附近字詞判斷的來源類型、材料標題（甲、乙…），以及標記是自成一行（行首就是標記，像「（改寫自…）」）還是夾在段落句子裡；不留出處前後的原文片段，要看原句就開本機 PDF。沒有文字層的寫作卷不計入，另列 WARN 要先 OCR。
 
 **語料**：索引裡同一檔案重複（ERROR）、原檔內容和記錄的雜湊不同（ERROR：索引過期，重新 ingest）、原檔不在（WARN）、沒有文字層（WARN：先用 `doc-to-md` OCR）、沒有年份、題號重複或跳號、題組的小題沒全找到、題組引文量不到。`--intake <資料夾>` 另外列出資料夾裡還沒進語料的 PDF（依雜湊比對，檔名不同也認得）。
 
@@ -10740,6 +10749,7 @@ JSON 檔，或用 `resolve` 的參數組出來（參數蓋過檔案裡的同名�
 | `perf_only` | | `true`／`false` | 只考學習表現（官方學習內容是「無」）的題目與題型卡算不算在內 |
 | `bank` | | 題庫資料夾 | 列題型卡與各年可用題數 |
 | `curriculum` | | 自己提供的課綱檔（官方格式 `content` 陣列，或題庫的 `curriculum.json`） | 國小、其他沒有內附的學段 |
+| `senior_scope` | | 高中範圍字串：`10年級必修數學`、`11年級必修數學A類`、`必修國文`、`必修英文`、`部定必修`（社會、自然）；寫在 `books` 裡也收。沒寫 `stage` 時自動當高中；解析不了的只記在 `unresolved` 與 `notes`，不報錯 | 來源 |
 
 ## 語意：來源、篩選、扣除
 
@@ -10768,7 +10778,12 @@ JSON 檔，或用 `resolve` 的參數組出來（參數蓋過檔案裡的同名�
    - 地理：主題 A（臺灣與基本概念）推估七年級（B1、B2，不確定）；主題 B（世界各區域）推估八、九年級（B3～B6，不確定）；主題 C（地名、農業與飲食）看不出年級（B1～B6，不確定）。
    - 公民：課綱是議題式提問，看不出年級，全部 B1～B6、不確定。所以「社會七上」會把整個公民標成不確定的候選，要準就給教材目錄，或寫 `uncertain: exclude` 只留歷史。
 4. **自然、國文、英語**：沒有官方的年級對照，也不從記憶補；`books`／`grades` 篩選會報錯並說明「需要教材目錄檔才能照冊別篩」。自然可以退而用 `strands`：預設表的 `自然` 是推論，統計會考自然題庫 682 題的分科標記與只寫一個分科的題型卡（每個代碼 2 題以上、七成五以上同一科才算確定；沒有資料的代碼用同主題字首，例如 `Eb`，4 題以上、九成同一科才算確定；連字首都沒資料的代碼三科都算、標不確定）。國文、英語的冊別範圍主要靠教材目錄（課次、文法點、字彙）與 `subtopics`、`cards`。
-5. **高中**：數學代碼年級（10～12）是官方的，`grades` 可用；冊別要教材目錄。自然高中代碼的第一個字母是分科（P 物理、C 化學、B 生物、E 地科，`理化` 等於物理＋化學）。
+5. **高中**：數學代碼年級（10～12）是官方的，`grades` 可用；冊別要教材目錄。自然高中代碼的第一個字母是分科（P 物理、C 化學、B 生物、E 地科，`理化` 等於物理＋化學）。高中範圍字串（`senior_scope`，學測卷型 `forms.json` 的 `scope` 就是這種寫法）照下面對到內附高中課綱（`senior_high`）：
+   - 數學：代碼第二段是年級與類別，`10年級` → `-10-`、`11年級…A類` → `-11A-`、`B類` → `-11B-`，11 年級沒寫類別兩類都算；`12年級數學甲／乙`（加深加廣）→ `-12甲-`／`-12乙-`；`高一`＝10 年級。
+   - 自然：`部定必修` → 代碼第二段 `Vc`，`選修`／`加深加廣` → `Va`；字串寫了物理、化學、生物、地科就只留那一科。年級不拿來篩（高中自然代碼不分年級）。
+   - 社會：`部定必修` → `mock-exam-builder/assets/gsat-social-required-codes.json` 的必修白名單（206 碼）；沒裝 mock-exam-builder 時整份高中社會課綱都算、標不確定。寫了歷史、地理、公民就只留那一科；選修不解析（用 `codes` 點名）。
+   - 國文、英語：內附高中課綱沒有分必修、選修，`必修國文`、`必修英文` 是整份高中清單。
+   - 解析不了（年級不是 10～12、科目字和範圍科目不同、`stage` 不是高中、11 年級寫甲乙類…）：記進 `unresolved`（`[{label, why}]`）與 `notes`，其他字串照樣解析，不丟 `ScopeError`。
 6. **國小**：沒有內附課綱，`stage: 國小` 要用 `curriculum` 指定自己整理的課綱檔（照教育部領綱原文抄，國小數學的代碼表寫法見 `math-concept-page/references/elementary.md`）；數學代碼年級可用，冊別兩冊都算、標不確定。
 
 `python3 scripts/scope.py defaults --subject 數學|社會|自然` 印出預設表與依據；`--derive <題庫>` 從題庫重新歸納數學（冊別）與自然（分科）的表，只印不寫，要更新內附檔時再人工核對後替換。
@@ -10812,12 +10827,13 @@ JSON 檔，或用 `resolve` 的參數組出來（參數蓋過檔案裡的同名�
 | `cards` | 有題庫時：`[{id, kind, skeleton, subtopic, difficulty, coverage, in_scope_codes, out_codes, from_questions?, freq_new, freq_new_in_scope}]` |
 | `bank` | 有題庫時：`{path, name, subject, available: {年: 題數}, total, new_system, perf_only}`（只算官方題目） |
 | `notes` | 提醒：不確定的代碼有幾個（社會另分歷史、地理、公民）、教材目錄缺代碼的單元、沒對到的關鍵字… |
+| `unresolved` | 解析不了的高中範圍字串 `[{label, why}]`（只提醒，不報錯） |
 
 ## 指令
 
 | 指令 | 做什麼 |
 | :-- | :-- |
-| `resolve [<規格>] [--subject] [--stage] [--codes] [--books] [--grades] [--strands] [--toc --units] [--cards] [--subtopics] [--keywords] [--exclude] [--years] [--uncertain] [--curriculum] [--bank] [--label] [--out SCOPE.json] [--json]` | 規格 → SCOPE.json；印摘要（代碼依字首分組，`？` 是不確定）；範圍是空的結束碼 1 |
+| `resolve [<規格>] [--subject] [--stage] [--codes] [--books] [--senior-scope] [--grades] [--strands] [--toc --units] [--cards] [--subtopics] [--keywords] [--exclude] [--years] [--uncertain] [--curriculum] [--bank] [--label] [--out SCOPE.json] [--json]` | 規格 → SCOPE.json；印摘要（代碼依字首分組，`？` 是不確定）；範圍是空的結束碼 1 |
 | `show <SCOPE.json 或規格> [--bank] [--why]` | 摘要；`--why` 逐個代碼列理由與被排除的原因 |
 | `check <SCOPE.json 或規格> (--codes A,B \| --file <題目檔>) [--json]` | 範圍外的代碼；題目檔可以是 `paper.json`、出題規格、題庫 `questions_*.json`（找每個有 `codes` 的題目與小題）；有範圍外結束碼 1 |
 | `toc new／suggest／check` | 教材目錄檔，見上節 |
@@ -10840,6 +10856,8 @@ sc.out_of_scope(codes)   # 範圍外的學習內容代碼（照原寫法）
 sc.summary()             # 一行摘要
 sc.brief()               # 給藍圖、出題規格記的摘要（load_scope 讀得回來）
 sc.uncertain、sc.books、sc.years、sc.subtopics、sc.label、sc.subject
+sc.unresolved            # 解析不了的高中範圍字串 [{label, why}]
+scope.is_senior_label("10年級必修數學")   # True：高中範圍字串（不是冊別）
 ```
 
 `load_scope(..., bank=題庫)`：範圍檔是用別的題庫（或沒有題庫）解析的，就用檔裡的 `spec` 配合這個題庫重新解析（題型卡與可用題數才對）。錯誤一律丟 `scope.ScopeError`（訊息可以直接給使用者看）。
@@ -10849,7 +10867,7 @@ sc.uncertain、sc.books、sc.years、sc.subtopics、sc.label、sc.subject
 | 技能 | 用法 | 範圍外怎麼處理 |
 | :-- | :-- | :-- |
 | `question-bank-builder` | `bank.py query --scope` 找範圍內的例題與陷阱 | — |
-| `mock-exam-builder` | `paper.py plan --scope <檔>`：題位的建議代碼、題型卡只從範圍內取（題庫近幾年沒有範圍內的題目就從範圍代碼平均輪流放；不確定的代碼降權），藍圖 `meta.scope` 記範圍摘要（含 `origin`）。`--books` 照舊可用：數學、社會國中換成範圍（`origin: books`），換不了沿用舊的冊別篩法。`workflow.py init --scope`：狀態檔記範圍、`paper.json` 的 `meta.scope_file`／`scope_label`、`NEXT.md` 提醒範圍、骨架的寫法提示寫明只用範圍內代碼 | `paper.py check --scope`（或讀藍圖的 `meta.scope`、`paper.json` 的 `meta.scope_file`）：段考與學校卷型（`school-*`、`--form bank`，以及 `meta.exam` 是段考、小考）ERROR，會考與學測卷型 WARN；`--books` 換算的範圍一律只提醒。`save-batch` 同樣擋；`auto-review` 由 `paper.py check` 報一次 |
+| `mock-exam-builder` | `paper.py plan --scope <檔>`：題位的建議代碼、題型卡只從範圍內取（題庫近幾年沒有範圍內的題目就從範圍代碼平均輪流放；不確定的代碼降權），藍圖 `meta.scope` 記範圍摘要（含 `origin`）。`--books` 照舊可用：數學、社會國中換成範圍（`origin: books`），換不了沿用舊的冊別篩法。`workflow.py init --scope`：狀態檔記範圍、`paper.json` 的 `meta.scope_file`／`scope_label`、`NEXT.md` 提醒範圍、骨架的寫法提示寫明只用範圍內代碼 | `paper.py check --scope`（或讀藍圖的 `meta.scope`、`paper.json` 的 `meta.scope_file`）：段考與學校卷型（`school-*`、`--form bank`，以及 `meta.exam` 是段考、小考）ERROR，會考與學測卷型 WARN；`--books` 換算的範圍一律只提醒；學測卷沒給範圍時，用 `meta.books` 裡的高中範圍字串或卷型的 `scope`（「10年級必修數學」「部定必修」…）換算範圍，範圍外只提醒，解析不了也只提醒。`save-batch` 同樣擋；`auto-review` 由 `paper.py check` 報一次 |
 | `math-practice-kit` | `card_items.py scaffold --scope <檔> --n 10`：沒給 `--card` 時，從範圍內的選擇題與題組卡依新制範圍內題數分配總題數（題組卡換算成組數），題位代碼用那張卡的 `in_scope_codes`，規格寫 `meta.scope_file`；給了 `--card` 但卡不在範圍就報錯 | `card_items.py check --scope`（或 `meta.scope_file`）ERROR；`make_exam_docx.py --scope`（或 `meta.scope_file`，相對於規格檔）ERROR，雙向細目表只列範圍內代碼並寫出範圍內還沒出到的代碼 |
 | `math-concept-page` | `card_deck.py --bank <題庫> --scope <檔> [--top N]`：沒給 `--cards` 時用範圍內的題型卡（依範圍內題數排序） | 給了 `--cards` 但卡不在範圍：印提醒 |
 
@@ -14326,6 +14344,10 @@ def download(rows: list[dict], root: Path, yes: bool) -> dict:
         files[r["url"]] = {k: r.get(k) for k in ("kind", "year", "subject", "role", "label", "title", "url")} | {
             "path": p.relative_to(root.resolve()).as_posix(), "bytes": len(data),
             "sha256": hashlib.sha256(data).hexdigest(), "downloaded": time.strftime("%Y-%m-%d")}
+        if p.suffix.lower() == ".pdf":
+            files[r["url"]]["text_layer"] = text_layer(p)
+            if files[r["url"]]["text_layer"] == "scanned":
+                print(f"WARN  {r['file']}：前幾頁抽不到文字，像掃描檔；build 會讀不到題目或答案，改用 doc-to-md OCR 或人工抄錄")
     man["files"] = sorted(files.values(), key=lambda f: (-int(f["year"]), f["path"]))
     root.mkdir(parents=True, exist_ok=True)
     man_path.write_text(json.dumps(man, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -14410,6 +14432,21 @@ def kind_of(title: str) -> str | None:
 
 def strip_score(title: str) -> str:
     return re.sub(r"[（(][^（）()]*分[）)]", "", title).strip(" ：:")
+
+
+def text_layer(pdf: Path, pages: int = 3, min_chars: int = 20) -> str:
+    """PDF 有沒有文字層：前幾頁抽得到 min_chars 個以上非空白字是 "text"，抽不到是 "scanned"（多半是掃描檔），
+    打不開或不是 PDF 是 "unknown"。只讀本機檔。"""
+    try:
+        m = ci.fitz()
+        with m.open(str(pdf)) as doc:
+            n = sum(len(re.sub(r"\s+", "", doc[i].get_text())) for i in range(min(pages, len(doc))))
+    except Exception:  # noqa: BLE001 壞檔、加密檔、假 PDF：交給後面的解析去報
+        return "unknown"
+    return "text" if n >= min_chars else "scanned"
+
+
+ROLE_LABEL = {"question": "試題本", "answer": "答案表", "scoring": "評分原則", "item_stats": "答對率統計表"}
 
 
 def booklet_text(pdf: Path) -> list[str]:
@@ -14796,6 +14833,38 @@ def map_header(cells: list[str]) -> dict:
     return idx
 
 
+COHORT_HINT = ("人數", "考生", "到考", "報考", "樣本")
+
+
+def cohort_size(rows: list[list[str]]) -> int | None:
+    """表頭（題號那一列）以上的說明列裡的考生數。寫著人數、到考、考生…的列優先；
+    都沒有時取 1000 以上的最大整數，但跳過像西元年的 1900～2100。讀不到回 None。"""
+    hinted: list[int] = []
+    other: list[int] = []
+    for r in rows:
+        cells = [norm_token(c) for c in r]
+        if any(c in HEAD["num"] for c in cells):
+            break
+        line = " ".join(c for c in cells if c)
+        vals = [int(v.replace(",", "")) for v in re.findall(r"(?<![\d.])\d[\d,]{3,}(?![\d.])", line)]
+        vals = [v for v in vals if v >= 1000]
+        (hinted if any(h in line for h in COHORT_HINT) else other).extend(vals)
+    if hinted:
+        return max(hinted)
+    other = [v for v in other if not 1900 <= v <= 2100]
+    return max(other) if other else None
+
+
+def difficulty_percentiles(questions: list[dict]) -> None:
+    """卷內相對難度：有 pass_rate 的題依通過率由高到低排（同分照題號），最容易＝0、最難＝1，
+    寫進 relative_difficulty_percentile。答對率與得分率混在一起排，只看同一卷裡的先後。"""
+    rated = [q for q in questions if isinstance(q.get("pass_rate"), (int, float))]
+    rated.sort(key=lambda q: (-q["pass_rate"], q.get("num") or 0))
+    den = max(1, len(rated) - 1)
+    for rank, q in enumerate(rated):
+        q["relative_difficulty_percentile"] = round(rank / den, 4)
+
+
 def parse_stat_rows(rows: list[list[str]]) -> tuple[dict[int, dict], list[str]]:
     """答對率表的列（每列是儲存格文字）→ {題號: {p, high, low, d, groups, starred}}；百分比自動換成 0～1。"""
     out: dict[int, dict] = {}
@@ -14911,8 +14980,9 @@ def table_sheets(path: Path) -> dict[str, list[list[str]]]:
     raise ValueError(f"{path.name}：不支援的統計檔格式")
 
 
-def stats_for(path: Path, year: int, subject: str) -> tuple[dict[int, dict], list[str]]:
-    """從統計檔取出某科的逐題統計。科目依序看：頁或工作表裡的科目標題、工作表名稱、檔名、官方工作表順序。"""
+def stats_for(path: Path, year: int, subject: str, meta: dict | None = None) -> tuple[dict[int, dict], list[str]]:
+    """從統計檔取出某科的逐題統計。科目依序看：頁或工作表裡的科目標題、工作表名稱、檔名、官方工作表順序。
+    給了 meta 時，另外把表頭上方的考生數寫進 meta["sample_size"]（讀不到是 None）。"""
     warns: list[str] = []
     sheets = table_sheets(path)
     rows_by: dict[str, list[list[str]]] = {}
@@ -14936,6 +15006,8 @@ def stats_for(path: Path, year: int, subject: str) -> tuple[dict[int, dict], lis
     if rows is None:
         return {}, warns + [f"{path.name} 裡找不到 {subject} 的表"]
     got, w2 = parse_stat_rows(rows)
+    if meta is not None:
+        meta["sample_size"] = cohort_size(rows)
     return got, warns + w2
 
 
@@ -15171,7 +15243,12 @@ def build(year: int, subject: str, root: Path, bank: Path, verbose: bool = True)
     answers = answers or transcribed_answers(root, year, subject)
     if not answers and not info.get("writing"):
         warnings.append("沒有讀到答案表（掃描檔請人工抄成 <科目>-answers-transcribed.json）")
-    stats, sw = (stats_for(files["item_stats"], year, subject) if files["item_stats"] else ({}, []))
+    for role in ("question", "answer", "scoring", "item_stats"):
+        fp = files.get(role)
+        if fp and fp.suffix.lower() == ".pdf" and text_layer(fp) == "scanned":
+            warnings.append(f"{ROLE_LABEL[role]} {fp.name} 前幾頁抽不到文字（像掃描檔）：這份的內容要改用 doc-to-md OCR 或人工抄錄")
+    smeta: dict = {}
+    stats, sw = (stats_for(files["item_stats"], year, subject, meta=smeta) if files["item_stats"] else ({}, []))
     warnings += sw
     if not files["item_stats"] and not info.get("writing"):
         warnings.append("沒有答對率與鑑別度統計檔：難度留空待判")
@@ -15312,6 +15389,7 @@ def build(year: int, subject: str, root: Path, bank: Path, verbose: bool = True)
             warnings.append(f"{qid} 沒有找到評分原則")
         common(q, notes)
         questions.append(q)
+    difficulty_percentiles(questions)
     groups_out = []
     for gi, g in enumerate(group_nums, 1):
         gid = f"{year}-G{gi}"
@@ -15346,12 +15424,15 @@ def build(year: int, subject: str, root: Path, bank: Path, verbose: bool = True)
         elif year not in cut.setdefault("未取得年份", []):
             cut["未取得年份"].append(year)
         cp.write_text(json.dumps(cut, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    update_bank_meta(bank, year, layout["multi_rule_in_booklet"])
+    update_bank_meta(bank, year, layout["multi_rule_in_booklet"], sample_size=smeta.get("sample_size"))
     record_sources(bank, year, files, root)
     rep = {"year": year, "subject": subject, "bank": str(bank), "questions": len(questions),
            "types": dict(sorted({t: sum(1 for q in questions if q["type"] == t) for t in {q["type"] for q in questions}}.items())),
            "groups": len(groups_out), "with_pass": sum(1 for q in questions if "pass_rate" in q),
-           "rubrics": len(rubrics), "booklet_items": layout["found"], "notes": msgs, "warnings": warnings}
+           "rubrics": len(rubrics), "booklet_items": layout["found"], "notes": msgs, "warnings": warnings,
+           "sample_size": smeta.get("sample_size")}
+    if files["item_stats"] and stats and smeta.get("sample_size") is None:
+        msgs.append("統計表上方沒讀到考生數：BANK.json 的 sample_size 這一年留空")
     if layout["found"] and nums and layout["found"] != max(nums):
         warnings.append(f"試題本找到 {layout['found']} 題，答案表最大題號 {max(nums)}")
     if verbose:
@@ -15359,10 +15440,13 @@ def build(year: int, subject: str, root: Path, bank: Path, verbose: bool = True)
     return rep
 
 
-def update_bank_meta(bank: Path, year: int, rule_seen: bool) -> None:
+def update_bank_meta(bank: Path, year: int, rule_seen: bool, sample_size: int | None = None) -> None:
     p = bank / "BANK.json"
     meta = qb.load_json(p) or {}
     meta["years"] = sorted(set(meta.get("years") or []) | {year})
+    if sample_size:  # 統計表上方的考生數（大考中心逐題統計的母體），{年: 人數}；不影響出卷
+        meta.setdefault("sample_size", {})[str(year)] = sample_size
+        meta["sample_size"] = dict(sorted(meta["sample_size"].items()))
     meta["built"] = time.strftime("%Y-%m-%d")
     meta.setdefault("stage", "高中")
     meta.setdefault("exam", "學測")
@@ -15475,8 +15559,10 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({str(k): v for k, v in sorted(parse_answers(Path(a.pdf)).items())}, ensure_ascii=False, indent=1))
         return 0
     if a.cmd == "stats":
-        got, warns = stats_for(Path(a.path), a.year, a.subject)
+        smeta: dict = {}
+        got, warns = stats_for(Path(a.path), a.year, a.subject, meta=smeta)
         print(json.dumps({str(k): v for k, v in sorted(got.items())}, ensure_ascii=False, indent=1))
+        print(f"sample_size {smeta.get('sample_size')}")
         for w in warns:
             print(f"WARN  {w}")
         return 0
@@ -15689,6 +15775,7 @@ SOURCE_KINDS = {
     "研究論文": re.compile(r"研究|期刊|論文|大學|學報"),
 }
 TRANSLATED = re.compile(r"譯")
+SOURCE_LEAD = re.compile(r"[\s（(【\[—－\-–～~]")
 MATERIAL_HEAD = re.compile(r"^\s*[（(]?[甲乙丙丁][)）]?\s*$|^\s*(?:材料|資料|文本)\s*[甲乙丙丁一二三四1-4]\s*(?:[：:、]|$)")
 YEAR_AD = re.compile(r"(?<!\d)(19[5-9]\d|20[0-4]\d)(?!\d)")
 YEAR_ROC = re.compile(r"民國\s*(\d{2,3})\s*年")
@@ -15720,6 +15807,7 @@ OPT_PATTERNS = (  # (樣式, 至少要幾個不同記號才算選擇題)
 BLANK = re.compile(r"_{3,}|＿{2,}|（[\s　]{2,}）|\([\s　]{3,}\)")
 ANSWER_NAME = re.compile(r"答案|解答|詳解|解析|評分|參考答|answer", re.I)
 QUESTION_NAME = re.compile(r"試題|題目|題本|試卷")
+STATS_NAME = re.compile(r"五標|級距|級分|成績標準|答對率|鑑別度|分數對應")  # 模考包裡的成績統計檔，不是試題
 SUBJECT_NAME = (("寫作", re.compile(r"國寫|寫作|作文")), ("國文", re.compile(r"國文|國綜")), ("國語", re.compile(r"國語")),
                 ("英語", re.compile(r"英語|英文|English", re.I)), ("數學", re.compile(r"數學|數A|數B")),
                 ("社會", re.compile(r"社會")), ("自然", re.compile(r"自然|理化|生物|地科")))
@@ -15931,9 +16019,20 @@ def guess_from_name(path: Path) -> dict:
         m = re.search(r"(?<!\d)(20[0-4]\d)(?!\d)", name)
         if m:
             year = int(m.group(1)) - 1911
-    subject = next((s for s, p in SUBJECT_NAME if p.search(name)), None)
+    parent = path.parent.name
+    # 科目先看檔名，檔名沒有時看上一層資料夾（出版社模考包常是「自然/題目.pdf」這種放法）
+    subject = (next((s for s, p in SUBJECT_NAME if p.search(name)), None)
+               or next((s for s, p in SUBJECT_NAME if p.search(parent)), None))
     stage = next((st for st, p in STAGE_NAME if p.search(full)), None)
-    role = "answer" if ANSWER_NAME.search(name) and not QUESTION_NAME.search(name) else "question"
+    if STATS_NAME.search(name) and not QUESTION_NAME.search(name):
+        role = "stats"
+    elif ANSWER_NAME.search(name) and not QUESTION_NAME.search(name):
+        role = "answer"
+    elif not (ANSWER_NAME.search(name) or QUESTION_NAME.search(name)) and ANSWER_NAME.search(parent) \
+            and not QUESTION_NAME.search(parent):
+        role = "answer"   # 檔名看不出來、放在「解析」「詳解」資料夾裡
+    else:
+        role = "question"
     return {"year": year, "subject": subject, "stage": stage, "role": role}
 
 
@@ -16313,8 +16412,12 @@ def measure_pdf(path: Path, *, subject: str | None, stage: str | None, minutes: 
         src.update(kinds)
         if TRANSLATED.search(near):
             src["翻譯"] += 1
+    placement = collections.Counter()  # 出處標記擺哪裡：自成一行（行首就是標記）或夾在段落句子裡；只記次數
+    for t in all_text:
+        for m in SOURCE_MARK.finditer(t):
+            placement["獨立一行" if not SOURCE_LEAD.sub("", t[:m.start()]) else "段落內"] += 1
     sources = {"markers": len(SOURCE_MARK.findall(joined)), "kinds": dict(src),
-               "materials": sum(1 for t in all_text if MATERIAL_HEAD.match(t))}
+               "materials": sum(1 for t in all_text if MATERIAL_HEAD.match(t)), "placement": dict(placement)}
     text_layer = "ok" if sum(p["chars"] for p in pages[:2]) >= 80 else "none"
     return {"pages": pages, "items": items, "groups": grecs, "sections": sections, "minutes": minutes,
             "sources": sources, "text_layer": text_layer, "page_count": len(pages)}
@@ -16391,6 +16494,8 @@ def cmd_ingest(a) -> int:
     ip.write_text(json.dumps(idx, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     warns = [f"{e['file']}：沒有文字層（掃描檔），先用 doc-to-md OCR 再量" for e in entries if e["text_layer"] == "none"]
     warns += [f"{e['file']}：讀不到（{e.get('error')}）" for e in entries if e["text_layer"] == "error"]
+    warns += [f"{e['file']}：檔名和上一層資料夾都看不出科目，用 --subject 指定" for e in entries
+              if not e.get("subject") and e["text_layer"] == "ok"]
     warns += [f"{e['file']}：題本裡沒找到題號" for e in entries
               if e["role"] == "question" and e["text_layer"] == "ok" and not e["items"]]
     if skipped:
@@ -16884,20 +16989,27 @@ def cmd_writing_sources(a) -> int:
     d, idx = load_corpus(a.corpus)
     total = collections.Counter()
     rows = []
-    for p in question_papers(idx):
+    no_text = []
+    for p in question_papers(idx):  # 語料索引以 SHA-256 為鍵，同一份 PDF 換檔名重複放也只算一次
         s = p.get("sources") or {}
         if not s.get("markers") and p.get("subject") not in ("寫作", "國寫"):
             continue
+        if p.get("text_layer") != "ok":
+            no_text.append(p["file"])
+            continue
         total.update(s.get("kinds", {}))
         rows.append({"file": p["file"], "year": p.get("year"), "markers": s.get("markers", 0),
-                     "materials": s.get("materials", 0), "kinds": s.get("kinds", {})})
+                     "materials": s.get("materials", 0), "kinds": s.get("kinds", {}),
+                     "placement": s.get("placement", {})})
     warns = [f"{r['file']}：寫作卷沒找到任何出處標記（改寫自、節錄自、資料來源…）" for r in rows if not r["markers"]]
+    warns += [f"{f}：沒有文字層，出處量不到；先用 doc-to-md OCR 成有文字的 PDF 再 ingest" for f in no_text]
     one_kind = [k for k, v in total.items() if k != "翻譯" and sum(total.values()) and v / sum(total.values()) > 0.6]
     if one_kind and len(rows) >= 3:
         warns.append(f"素材來源集中在「{one_kind[0]}」（超過六成）")
     res = outcome([], warns, corpus=str(d), papers=rows, kinds=dict(total.most_common()),
-                  note="只數出處標記與附近字詞判斷的類型，不存出處原文")
-    lines = [f"{r['file']}：出處標記 {r['markers']}、材料標題 {r['materials']}、類型 {r['kinds']}" for r in rows]
+                  note="只數出處標記、附近字詞判斷的類型與標記位置，不存出處原文")
+    lines = [f"{r['file']}：出處標記 {r['markers']}、材料標題 {r['materials']}、類型 {r['kinds']}"
+             + (f"、位置 {r['placement']}" if r["placement"] else "") for r in rows]
     return emit(res, "WRITING-SOURCES", a.json, lines)
 
 
@@ -18604,6 +18716,17 @@ def readiness(meta: dict, stage: str, years: list[int], papers: int, items: list
             "reasons": reasons, "stage": stage}
 
 
+def regime_warnings(meta: dict, years: list[int]) -> list[str]:
+    """學測 111 學年度起是現制（數學分 A／B、國綜國寫分節）；和 100～110 年混在同一個基準，卷型與難度曲線會被舊制拉偏。只提醒。"""
+    if "學測" not in str(meta.get("exam") or ""):
+        return []
+    yrs = [y for y in years if isinstance(y, int)]
+    if any(y <= 110 for y in yrs) and any(y >= 111 for y in yrs):
+        return [f"年份 {min(yrs)}～{max(yrs)} 混了 110 年以前（舊制）與 111 年起（現制）的學測；出現制模擬卷的卷型與難度"
+                "只用 111 年起（例如 --years 111-115），舊制年份只拿來擴充題型與課綱內容"]
+    return []
+
+
 def build_baseline(bank: Path, years: str | None = None, last: int | None = None, include_mock: bool = False) -> dict:
     meta = load_meta(bank)
     stage = qb.bank_stage(meta)
@@ -18687,6 +18810,7 @@ def build_baseline(bank: Path, years: str | None = None, last: int | None = None
     for r in unit_rows:
         units[r["unit"] or r["theme"] or r["code"]] += r["count"]
     groups_per_paper = [p["groups"] for p in per_paper]
+    unit_warns = list(unit_warns) + regime_warnings(meta, sel_years)
     out = {
         "schema": SCHEMA, "bank": bank.name, "subject": meta.get("subject"), "exam": meta.get("exam"), "stage": stage,
         "years": sel_years, "papers": len(papers), "item_count": total, "include_mock": include_mock,
@@ -19027,6 +19151,7 @@ cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/scope.py" <<'AGENT_LAZ
 
 子命令：
   resolve [<規格.json>] [--subject 自然] [--stage 國中|高中|國小] [--codes 'Ba-IV-*,Bb-IV-1'] [--books 八上]
+          [--senior-scope '10年級必修數學,11年級必修數學A類']
           [--grades 8] [--strands 理化] [--toc <教材目錄檔>] [--units '1-1～2-3,3-1'] [--cards SCI-C03]
           [--subtopics 現在完成式] [--keywords 電流] [--exclude 'Ba-IV-5'] [--years 111-115]
           [--uncertain include|exclude] [--bank <題庫>] [--label 標題] [--out SCOPE.json] [--json]
@@ -19319,6 +19444,91 @@ def social_theme(code: str) -> tuple[str, str] | None:
     return m.group(1) + m.group(2), m.group(1) + m.group(2) + m.group(3)
 
 
+
+# ───────────── 高中範圍字串（學測卷型的 scope：「10年級必修數學」「部定必修」…） ─────────────
+
+GSAT_SOCIAL_WHITELIST = SKILL_DIR.parent / "mock-exam-builder" / "assets" / "gsat-social-required-codes.json"
+SENIOR_LABEL_RE = re.compile(r"必修|選修|加深|加廣|部定|\d{2}\s*年級|高[一二三](?![上下])")
+SENIOR_GRADE = {"高一": 10, "高二": 11, "高三": 12}
+SENIOR_SUBJECT_WORDS = {   # 範圍字串裡的科目字 → (課綱科目, 分科字首)
+    "數學": ("數學", None), "國文": ("國文", None), "國語文": ("國文", None), "英文": ("英語", None), "英語": ("英語", None),
+    "社會": ("社會", None), "歷史": ("社會", "歷"), "地理": ("社會", "地"), "公民": ("社會", "公"),
+    "自然": ("自然", None), "物理": ("自然", "P"), "化學": ("自然", "C"), "生物": ("自然", "B"), "地球科學": ("自然", "E"),
+    "地科": ("自然", "E"),
+}
+
+
+def is_senior_label(tok) -> bool:
+    """「10年級必修數學」「11年級必修數學A類」「必修國文」「部定必修」這類高中範圍字串（不是冊別）。"""
+    t = re.sub(r"\s+", "", str(tok or ""))
+    return bool(t) and not re.fullmatch(r"高[一二三][上下]", t) and bool(SENIOR_LABEL_RE.search(t))
+
+
+def _social_required() -> set[str] | None:
+    """mock-exam-builder 內附的學測社會部定必修白名單；沒裝或讀不到回 None。"""
+    try:
+        reg = load_json(GSAT_SOCIAL_WHITELIST)
+        return {norm_code(x) for v in (reg.get("domains") or {}).values() for x in v}
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def senior_rule(label: str, subject: str, stage: str, universe: list[str]) -> tuple[list[str], str, bool] | str:
+    """一個高中範圍字串 → (代碼, 依據, 是否不確定)；看不懂就回傳原因字串（呼叫端只提醒，不報錯）。"""
+    t = re.sub(r"\s+", "", label)
+    if stage != "高中":
+        return f"這是高中範圍字串，範圍的 stage 是{stage}"
+    words = [w for w in sorted(SENIOR_SUBJECT_WORDS, key=len, reverse=True) if w in t]
+    named = SENIOR_SUBJECT_WORDS[words[0]] if words else None
+    if named and named[0] != subject:
+        return f"字串寫的是{words[0]}，範圍的科目是{subject}"
+    strand = named[1] if named else None
+    m = re.search(r"(\d+)年級", t)
+    if m and not 10 <= int(m.group(1)) <= 12:
+        return f"高中是 10～12 年級，寫的是 {m.group(1)} 年級"
+    grade = int(m.group(1)) if m else next((g for k, g in SENIOR_GRADE.items() if k in t), None)
+    m = re.search(r"([AB甲乙])類|數學([AB甲乙])", t)
+    track = (m.group(1) or m.group(2)) if m else None
+    elective = bool(re.search(r"選修|加深|加廣", t))
+    if subject == "數學":
+        if elective and grade != 12:
+            return "數學選修要寫年級與類別（例如 12年級數學甲）"
+        if grade is None:
+            segs = {"10", "11A", "11B"} if track is None else {"10", f"11{track}"}
+            basis = "沒寫年級：10 年級加 11 年級" + (f"{track} 類" if track else "（A、B 類都算）")
+        elif grade == 10:
+            segs, basis = {"10"}, "代碼第二段是 10（官方年級）"
+        elif grade == 11:
+            if track in ("甲", "乙"):
+                return "11 年級分 A、B 類，沒有甲、乙類"
+            segs = {f"11{track}"} if track else {"11A", "11B"}
+            basis = f"代碼第二段是 11{track or 'A／11B'}（官方年級與類別）"
+        else:
+            if track not in ("甲", "乙"):
+                return "12 年級數學要寫甲類或乙類（加深加廣選修）"
+            segs, basis = {f"12{track}"}, f"代碼第二段是 12{track}（加深加廣選修）"
+        hits = [c for c in universe if len(c.split("-")) >= 3 and c.split("-")[1] in segs]
+        return hits, basis, False
+    if subject == "自然":
+        mark = "-Va-" if elective else "-Vc-"
+        hits = [c for c in universe if mark in c and (strand is None or c.startswith(strand))]
+        note = "" if grade is None else "；高中自然代碼不分年級，年級沒有拿來篩"
+        return hits, ("加深加廣選修：代碼第二段是 Va" if elective else "部定必修：代碼第二段是 Vc") + note, False
+    if subject == "社會":
+        if elective:
+            return "學測社會只考部定必修；選修範圍要用 codes 點名"
+        pool = [c for c in universe if strand is None or c.startswith(strand)]
+        req = _social_required()
+        note = "" if grade is None else "；高中社會的年級要教材目錄，年級沒有拿來篩"
+        if req:
+            return [c for c in pool if c in req], f"部定必修白名單（{GSAT_SOCIAL_WHITELIST.name}）{note}", False
+        return pool, f"找不到部定必修白名單（mock-exam-builder 沒裝），整份高中社會課綱都算、標不確定{note}", True
+    if subject in ("國文", "英語"):
+        note = "內附高中課綱沒有分必修、選修，整份都算" + ("" if grade is None else "；年級沒有拿來篩")
+        return list(universe), note, False
+    return f"{subject}沒有高中範圍字串的對照"
+
+
 def code_prefix(code: str) -> str:
     return norm_code(code).split("-")[0]
 
@@ -19557,7 +19767,7 @@ def toc_select(toc: dict, refs: list[str]) -> list[dict]:
 # ───────────── 解析規格 ─────────────
 
 SPEC_KEYS = ("subject", "stage", "label", "codes", "books", "grades", "strands", "toc", "cards", "subtopics", "keywords",
-             "exclude_codes", "years", "uncertain", "perf_only", "bank", "curriculum")
+             "exclude_codes", "years", "uncertain", "perf_only", "bank", "curriculum", "senior_scope")
 
 
 def normalize_spec(spec: dict, base: Path | None = None) -> dict:
@@ -19569,7 +19779,13 @@ def normalize_spec(spec: dict, base: Path | None = None) -> dict:
     if not spec.get("subject"):
         raise ScopeError("範圍規格要有 subject（科目）")
     subject, alias_strand = subject_alias(spec["subject"])
-    stage = spec.get("stage") or "國中"
+    book_toks, senior = [], [str(x).strip() for x in as_list(spec.get("senior_scope")) if str(x).strip()]
+    for tok in as_list(spec.get("books")):   # 「10年級必修數學」這類高中範圍字串寫在 books 也收（學測卷型的 scope 就是這樣寫）
+        if is_senior_label(tok):
+            senior.append(str(tok).strip())
+        else:
+            book_toks.append(tok)
+    stage = spec.get("stage") or ("高中" if senior else "國中")
     if stage not in STAGES:
         raise ScopeError(f"stage 只能是 {'、'.join(STAGES)}")
 
@@ -19585,7 +19801,8 @@ def normalize_spec(spec: dict, base: Path | None = None) -> dict:
     if spec.get("label"):
         out["label"] = str(spec["label"])
     out["codes"] = [norm_code(c) for c in as_list(spec.get("codes"))]
-    out["books"] = parse_books(spec.get("books"), stage)
+    out["books"] = parse_books(book_toks, stage)
+    out["senior_scope"] = list(dict.fromkeys(senior))
     out["grades"] = parse_grades(spec.get("grades"))
     strands = [str(s) for s in as_list(spec.get("strands"))]
     if alias_strand and alias_strand not in strands:
@@ -19642,7 +19859,10 @@ def auto_label(sp: dict) -> str:
         parts.append("、".join(book_label(b, sp["stage"]) for b in sp["books"]))
     if sp.get("grades"):
         parts.append("、".join(f"{g} 年級" for g in sp["grades"]))
-    parts.append(sp["subject"] if sp["stage"] == "國中" else f"{sp['stage']}{sp['subject']}")
+    if sp.get("senior_scope"):
+        parts.append("、".join(sp["senior_scope"]))
+    else:
+        parts.append(sp["subject"] if sp["stage"] == "國中" else f"{sp['stage']}{sp['subject']}")
     if sp.get("toc", {}).get("units"):
         parts.append("、".join(sp["toc"]["units"]))
     if sp.get("strands"):
@@ -19754,6 +19974,21 @@ def resolve(spec: dict, bank=None, base=None, *, defaults=None, curriculum=None)
                 notes.append(f"關鍵字「{kw}」在課綱敘述裡找不到")
             for c in hits:
                 add(c, f"課綱敘述有「{kw}」")
+    unresolved: list[dict] = []
+    if sp.get("senior_scope"):
+        sources.append("senior_scope")
+        for lab in sp["senior_scope"]:
+            r = senior_rule(lab, subject, stage, universe)
+            if isinstance(r, str):
+                unresolved.append({"label": lab, "why": r})
+                notes.append(f"高中範圍「{lab}」解析不了（{r}），沒有算進範圍；只提醒")
+                continue
+            hits, basis, unc = r
+            if not hits:
+                unresolved.append({"label": lab, "why": "對不到任何代碼"})
+                notes.append(f"高中範圍「{lab}」對不到任何代碼（{basis}）；只提醒")
+            for c in hits:
+                add(c, f"高中範圍「{lab}」：{basis}", uncertain=unc)
     if not sources and sp.get("subtopics"):
         sources.append("subtopics")
         if not bk:
@@ -19882,7 +20117,7 @@ def resolve(spec: dict, bank=None, base=None, *, defaults=None, curriculum=None)
         "strands": sp.get("strands") or [], "books": sp.get("books") or [], "years": sp.get("years") or [],
         "subtopics": sp.get("subtopics") or [], "perf_only": perf_only,
         "card_only": sources == ["cards"], "listed_cards": sp.get("cards") or [],
-        "sources": sources, "notes": notes, "cards": [],
+        "sources": sources, "notes": notes, "cards": [], "unresolved": unresolved,
     }
     if bk:
         scope = Scope(out)
@@ -20007,6 +20242,8 @@ class Scope:
         self.perf_only: bool = bool(data.get("perf_only", True))
         self.card_only: bool = bool(data.get("card_only"))
         self.listed_cards: list[str] = list(data.get("listed_cards") or [])
+        self.unresolved: list[dict] = [u if isinstance(u, dict) else {"label": str(u), "why": ""}
+                                       for u in data.get("unresolved") or []]
 
     def contains(self, code) -> bool:
         c = norm_code(code)
@@ -20073,7 +20310,7 @@ class Scope:
                 "codes": sorted(self.codes), "uncertain": sorted(self.uncertain & self.codes), "perf": sorted(self.perf),
                 "cards": list(self.cards), "books": self.books, "strands": self.strands, "years": sorted(self.years),
                 "subtopics": self.subtopics, "perf_only": self.perf_only, "card_only": self.card_only,
-                "listed_cards": self.listed_cards}
+                "listed_cards": self.listed_cards, "unresolved": self.unresolved}
 
     def to_dict(self) -> dict:
         return self.data
@@ -20447,7 +20684,8 @@ def spec_from_args(a) -> tuple[dict, Path | None]:
     for key, attr in (("subject", "subject"), ("stage", "stage"), ("label", "label"), ("codes", "codes"),
                       ("books", "books"), ("grades", "grades"), ("strands", "strands"), ("cards", "cards"),
                       ("subtopics", "subtopics"), ("keywords", "keywords"), ("exclude_codes", "exclude"),
-                      ("years", "years"), ("uncertain", "uncertain"), ("curriculum", "curriculum")):
+                      ("years", "years"), ("uncertain", "uncertain"), ("curriculum", "curriculum"),
+                      ("senior_scope", "senior_scope")):
         v = getattr(a, attr, None)
         if v not in (None, ""):
             spec[key] = v
@@ -20554,6 +20792,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--label")
     p.add_argument("--codes", help="精確代碼、萬用字 Ba-IV-*、主題字頭 歷B*，逗號分隔")
     p.add_argument("--books", help="B3、八上、B3-B4、七上～八上")
+    p.add_argument("--senior-scope", dest="senior_scope",
+                   help="高中範圍字串（學測卷型的 scope），例如 '10年級必修數學,11年級必修數學A類' 或 部定必修；解析不了只提醒")
     p.add_argument("--grades", help="7、8-9")
     p.add_argument("--strands", help="自然：生物、理化、地科；社會：歷史、地理、公民")
     p.add_argument("--toc", help="教材目錄檔（scope.py toc new 產生）")
@@ -23195,6 +23435,315 @@ class ZipNameAndAnswersTest(unittest.TestCase):
         self.assertEqual(out[7], "24")
 AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_GRADES_PY_201713F189
 
+# question-bank-builder/scripts/tests/test_gsat_data.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_gsat_data.py")"
+cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_gsat_data.py" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_GSAT_DATA_PY_0450F9CF9F'
+"""學測匯入與語料的小補強（0.11 起）：
+- ceec_import：統計表上方的考生數（BANK.json sample_size）、卷內相對難度（relative_difficulty_percentile）、
+  PDF 文字層探測（download 寫進 MANIFEST、build 對掃描檔 WARN）
+- corpus：ingest 依上一層資料夾補科目與角色、成績統計檔不當試題、writing-sources 的出處位置與沒有文字層的提醒
+
+假資料全是自己編的，不含任何官方原文。
+執行（在技能資料夾）：python-tools-python -m unittest discover -s scripts/tests -p 'test_gsat_data*.py'
+"""
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import ceec_import as ce  # noqa: E402
+import corpus  # noqa: E402
+
+try:
+    import pymupdf  # type: ignore
+except ImportError:  # pragma: no cover
+    try:
+        import fitz as pymupdf  # type: ignore
+    except ImportError:
+        pymupdf = None
+
+FONT = "china-t"
+
+
+def text_pdf(path: Path, lines: list[str]) -> Path:
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    for i, t in enumerate(lines):
+        page.insert_text((50, 80 + i * 20), t, fontname=FONT, fontsize=11)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    doc.save(str(path))
+    return path
+
+
+def blank_pdf(path: Path) -> Path:
+    """只有一個方框、沒有任何文字：模擬掃描檔。"""
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.draw_rect(pymupdf.Rect(60, 60, 500, 700), color=(0, 0, 0), width=1)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    doc.save(str(path))
+    return path
+
+
+class CohortAndPercentileTest(unittest.TestCase):
+    def test_cohort_prefers_hinted_row(self):
+        rows = [["115學年度學科能力測驗 數學A 各題答對率"], ["2026年1月公布"], ["到考人數：", "123,456 人"],
+                ["題號", "P", "D"], ["1", "55", "40"]]
+        self.assertEqual(ce.cohort_size(rows), 123456)
+
+    def test_cohort_fallback_skips_western_year(self):
+        rows = [["說明 2026"], ["98765"], ["題號", "P", "D"], ["1", "55", "40"]]
+        self.assertEqual(ce.cohort_size(rows), 98765)
+        self.assertIsNone(ce.cohort_size([["說明 2026"], ["題號", "P", "D"], ["1", "55", "40"]]))
+
+    def test_cohort_ignores_rows_below_header(self):
+        rows = [["題號", "P", "D"], ["1", "55", "40"], ["人數", "54321"]]
+        self.assertIsNone(ce.cohort_size(rows))
+
+    def test_stats_for_fills_meta_and_keeps_old_signature(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = Path(t) / "115-自然-答對率鑑別度.csv"
+            c.write_text("自然 考生人數 88888\n題號,答對率,高分組,低分組,鑑別度\n1,0.62,0.9,0.3,0.6\n", encoding="utf-8")
+            meta: dict = {}
+            got, _ = ce.stats_for(c, 115, "自然", meta=meta)
+            self.assertEqual(meta["sample_size"], 88888)
+            self.assertEqual(got[1]["p"], 0.62)
+            got2, _ = ce.stats_for(c, 115, "自然")  # 不給 meta 時和以前一樣
+            self.assertEqual(got2, got)
+
+    def test_percentiles_rank_within_paper(self):
+        qs = [{"num": 1, "pass_rate": 0.8}, {"num": 2, "pass_rate": 0.3}, {"num": 3, "pass_rate": 0.8},
+              {"num": 4}, {"num": 5, "pass_rate": 0.55}]
+        ce.difficulty_percentiles(qs)
+        got = {q["num"]: q.get("relative_difficulty_percentile") for q in qs}
+        self.assertEqual(got, {1: 0.0, 3: 0.3333, 5: 0.6667, 2: 1.0, 4: None})
+
+    def test_bank_meta_sample_size(self):
+        with tempfile.TemporaryDirectory() as t:
+            bank = Path(t) / "gsat-自然"
+            bank.mkdir()
+            ce.update_bank_meta(bank, 115, False, sample_size=88888)
+            ce.update_bank_meta(bank, 114, False)  # 讀不到人數：不寫、不清掉別年
+            meta = json.loads((bank / "BANK.json").read_text("utf-8"))
+            self.assertEqual(meta["sample_size"], {"115": 88888})
+            self.assertEqual(meta["years"], [114, 115])
+
+
+@unittest.skipIf(pymupdf is None, "需要 PyMuPDF（python-tools-python）")
+class TextLayerTest(unittest.TestCase):
+    def setUp(self):
+        self.saved = ce.http_get
+
+    def tearDown(self):
+        ce.http_get = self.saved
+
+    def test_probe(self):
+        with tempfile.TemporaryDirectory() as t:
+            ok = text_pdf(Path(t) / "a.pdf", ["這是一份有文字層的假試題本，題目都是自己編的。", "1. 下列何者正確？"])
+            scan = blank_pdf(Path(t) / "b.pdf")
+            fake = Path(t) / "c.pdf"
+            fake.write_bytes(b"%PDF-1.4 not really")
+            self.assertEqual(ce.text_layer(ok), "text")
+            self.assertEqual(ce.text_layer(scan), "scanned")
+            self.assertEqual(ce.text_layer(fake), "unknown")
+
+    def test_download_records_text_layer(self):
+        with tempfile.TemporaryDirectory() as t:
+            scan_bytes = blank_pdf(Path(t) / "src.pdf").read_bytes()
+            ce.http_get = lambda url, timeout=60: scan_bytes
+            rows = [{"kind": "paper", "year": 115, "subject": "數學A", "role": "answer", "file": "ans.pdf",
+                     "url": "https://example.invalid/ans.pdf", "label": "答案", "title": "t"}]
+            root = Path(t) / "d"
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                ce.download(rows, root, yes=True)
+            man = json.loads((root / "MANIFEST.json").read_text("utf-8"))
+            self.assertEqual(man["files"][0]["text_layer"], "scanned")
+            self.assertIn("像掃描檔", buf.getvalue())
+
+    def test_build_warns_scanned_and_writes_sample_size(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t) / "data"
+            blank_pdf(root / "115" / "115學測自然試題.pdf")
+            st = root / "115" / "統計" / "115各題答對率及鑑別度.csv"
+            st.parent.mkdir(parents=True, exist_ok=True)
+            st.write_text("自然 到考人數 77777\n題號,答對率,高分組,低分組,鑑別度\n1,0.62,0.9,0.3,0.6\n", encoding="utf-8")
+            bank = Path(t) / "gsat-自然"
+            rep = ce.build(115, "自然", root, bank, verbose=False)
+            self.assertTrue(any("試題本" in w and "掃描檔" in w for w in rep["warnings"]), rep["warnings"])
+            self.assertEqual(rep["sample_size"], 77777)
+            meta = json.loads((bank / "BANK.json").read_text("utf-8"))
+            self.assertEqual(meta["sample_size"], {"115": 77777})
+
+
+@unittest.skipIf(pymupdf is None, "需要 PyMuPDF（python-tools-python）")
+class CorpusBundleTest(unittest.TestCase):
+    def test_guess_uses_parent_folder(self):
+        g = corpus.guess_from_name(Path("/x/學測模考/115自然/題目.pdf"))
+        self.assertEqual((g["subject"], g["role"], g["year"]), ("自然", "question", 115))
+        g = corpus.guess_from_name(Path("/x/社會/解析/第一回.pdf"))
+        self.assertEqual(g["role"], "answer")
+        g = corpus.guess_from_name(Path("/x/115模考/五標與級分對照.pdf"))
+        self.assertEqual(g["role"], "stats")
+        g = corpus.guess_from_name(Path("/x/試題與解析/自然.pdf"))  # 資料夾兩種都有：維持試題
+        self.assertEqual(g["role"], "question")
+        g = corpus.guess_from_name(Path("/x/國文/115國文詳解.pdf"))  # 檔名優先
+        self.assertEqual((g["subject"], g["role"]), ("國文", "answer"))
+
+    def test_ingest_warns_unknown_subject(self):
+        with tempfile.TemporaryDirectory() as t:
+            pdf = text_pdf(Path(t) / "in" / "第一回.pdf", ["一、選擇題", "1. 某班統計同學每天通勤的時間，依據下表的資料，下列哪一個敘述最合理？",
+                                                         "(A)多數同學通勤超過一小時 (B)步行的同學最多 (C)騎車的同學最少 (D)搭公車的同學最多",
+                                                         "2. 下列哪一個做法最能減少教室的用電？", "(A)隨手關燈 (B)開窗通風 (C)換新冷氣 (D)加裝窗簾"])
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = corpus.main(["ingest", str(pdf), "--name", "u", "--out", str(Path(t) / "c"), "--json"])
+            res = json.loads(buf.getvalue())
+            self.assertEqual(code, 0)
+            self.assertTrue(any("看不出科目" in w for w in res["warnings"]), res["warnings"])
+
+    def test_writing_sources_placement_and_no_text(self):
+        with tempfile.TemporaryDirectory() as t:
+            src = Path(t) / "in"
+            text_pdf(src / "115寫作模擬.pdf", ["閱讀下列兩則材料：", "甲",
+                                                "夜裡的城市很亮，看不到星星。", "（改寫自某日報社論）", "乙",
+                                                "山上的銀河很清楚，節錄自某作家散文集的一段話讓人難忘。",
+                                                "請以「看見黑暗」為題，寫一篇文章，說明你從兩則材料得到的想法，並舉出自己的生活經驗。",
+                                                "文長不限，請在答案卷上作答，標點符號要清楚正確。"])
+            blank_pdf(src / "114寫作模擬.pdf")
+            cdir = Path(t) / "c"
+            with contextlib.redirect_stdout(io.StringIO()):
+                corpus.main(["ingest", str(src), "--name", "w", "--out", str(cdir)])
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = corpus.main(["writing-sources", str(cdir), "--json"])
+            res = json.loads(buf.getvalue())
+            self.assertEqual(code, 0)
+            rows = res["measures"]["papers"]
+            self.assertEqual([r["file"] for r in rows], ["115寫作模擬.pdf"])
+            self.assertEqual(rows[0]["placement"], {"獨立一行": 1, "段落內": 1})
+            self.assertTrue(any("114寫作模擬.pdf" in w and "沒有文字層" in w for w in res["warnings"]), res["warnings"])
+            idx = json.loads((cdir / "index.json").read_text("utf-8"))
+            self.assertNotIn("夜裡的城市", json.dumps(idx, ensure_ascii=False))  # 索引不存原文
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_GSAT_DATA_PY_0450F9CF9F
+
+# question-bank-builder/scripts/tests/test_gsat_scope.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_gsat_scope.py")"
+cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_gsat_scope.py" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_GSAT_SCOPE_PY_EC5B3F68C4'
+"""scope.py 解析高中範圍字串（學測卷型的 scope：「10年級必修數學」「11年級必修數學A類」「必修國文」「部定必修」）。
+
+解析不了的字串只記在 unresolved 與 notes，不丟 ScopeError。用內附的高中課綱（assets/curriculum/*.json 的 senior_high）。
+執行（在技能資料夾）：python3 -m unittest discover -s scripts/tests -p 'test_gsat_scope*.py'
+"""
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import scope  # noqa: E402
+
+
+def sc(subject, labels, **kw):
+    return scope.load_scope(dict({"subject": subject, "books": labels}, **kw))
+
+
+class TestLabels(unittest.TestCase):
+    def test_is_senior_label(self):
+        for t in ("10年級必修數學", "11年級必修數學A類", "必修國文", "部定必修", "必修英文", "高一必修數學"):
+            self.assertTrue(scope.is_senior_label(t), t)
+        for t in ("B3", "八上", "高一上", "第3冊", "七上～八上"):
+            self.assertFalse(scope.is_senior_label(t), t)
+
+    def test_math_a_and_b(self):
+        a = sc("數學", ["10年級必修數學", "11年級必修數學A類"])
+        self.assertEqual(a.stage, "高中")
+        self.assertTrue(a.contains("N-10-1") and a.contains("F-11A-1"))
+        self.assertEqual(a.out_of_scope(["G-11B-1", "N-12甲-1", "N-10-3"]), ["G-11B-1", "N-12甲-1"])
+        b = sc("數學", ["10年級必修數學", "11年級必修數學B類"])
+        self.assertTrue(b.contains("G-11B-3"))
+        self.assertFalse(b.contains("F-11A-1"))
+        self.assertEqual(b.unresolved, [])
+        only10 = sc("數學", ["10年級必修數學"])
+        self.assertTrue(all("-10-" in c for c in only10.codes))
+
+    def test_social_uses_required_whitelist(self):
+        s = sc("社會", ["部定必修"])
+        req = scope._social_required()
+        if req is None:
+            self.skipTest("沒有 mock-exam-builder 的學測社會白名單")
+        self.assertEqual(s.codes, req & set(scope.load_curriculum("社會", "高中")["order"]))
+        self.assertFalse(s.contains("歷Zz-V-9"))
+        hist = sc("社會", ["部定必修歷史"])
+        self.assertTrue(hist.codes and all(c.startswith("歷") for c in hist.codes))
+
+    def test_science_required_is_vc(self):
+        s = sc("自然", ["部定必修"])
+        self.assertTrue(s.codes and all("-Vc-" in c for c in s.codes))
+        self.assertTrue(s.contains("PBa-Vc-1") if "PBa-Vc-1" in scope.load_curriculum("自然", "高中")["content"] else True)
+        phys = sc("自然", ["部定必修物理"])
+        self.assertTrue(all(c.startswith("P") for c in phys.codes))
+
+    def test_chinese_english_take_whole_senior_list(self):
+        for subj, lab in (("國文", "必修國文"), ("英語", "必修英文"), ("寫作", "必修國文"), ("英文", "必修英文")):
+            s = sc(subj, [lab])
+            self.assertEqual(len(s.codes), len(scope.load_curriculum(s.subject, "高中")["order"]), subj)
+
+    def test_unresolved_only_noted(self):
+        s = sc("數學", ["13年級必修數學", "必修物理", "10年級必修數學"])
+        whys = {u["label"]: u["why"] for u in s.unresolved}
+        self.assertIn("13年級必修數學", whys)
+        self.assertIn("必修物理", whys)
+        self.assertTrue(s.contains("N-10-1"))
+        self.assertTrue(any("解析不了" in n for n in s.data["notes"]))
+        empty = sc("數學", ["13年級必修"])
+        self.assertEqual(empty.codes, set())
+        self.assertEqual(len(empty.unresolved), 1)
+
+    def test_junior_stage_with_senior_label_is_not_an_error(self):
+        s = sc("數學", ["10年級必修數學"], stage="國中")
+        self.assertEqual(s.codes, set())
+        self.assertIn("stage 是國中", s.unresolved[0]["why"])
+
+    def test_senior_scope_field_and_brief_roundtrip(self):
+        s = scope.load_scope({"subject": "數學", "stage": "高中", "senior_scope": "10年級必修數學、11年級必修數學B類"})
+        self.assertIn("10年級必修數學", s.label)
+        back = scope.load_scope(s.brief())
+        self.assertEqual(back.codes, s.codes)
+
+    def test_plain_books_still_strict(self):
+        with self.assertRaises(scope.ScopeError):
+            scope.load_scope({"subject": "數學", "books": ["亂寫的冊別"]})
+
+    def test_cli_resolve(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "SCOPE.json"
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = scope.main(["resolve", "--subject", "數學", "--senior-scope", "10年級必修數學,11年級必修數學A類",
+                                   "--out", str(out)])
+            self.assertEqual(code, 0, buf.getvalue())
+            data = json.loads(out.read_text("utf-8"))
+            self.assertEqual(data["stage"], "高中")
+            self.assertEqual(data["unresolved"], [])
+            self.assertIn("senior_scope", data["sources"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_GSAT_SCOPE_PY_EC5B3F68C4
+
 # question-bank-builder/scripts/tests/test_official_baseline.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_official_baseline.py")"
 cat > "{{SYNC_ROOT}}/skills/question-bank-builder/scripts/tests/test_official_baseline.py" <<'AGENT_LAZYPACK_QUESTION_BANK_BUILDER_SCRIPTS_TESTS_TEST_OFFICIAL_BASELINE_PY_880B2673FF'
@@ -23369,6 +23918,17 @@ class GsatBankTest(unittest.TestCase):
         self.assertEqual(b["readiness"]["status"], "insufficient-data")  # 只有 18 題有通過率（大考要 60）
         unit_names = {u["unit"] for u in b["units"]}
         self.assertTrue(any(u and "實數" in u for u in unit_names))
+
+    def test_regime_mix_warning(self):
+        """0.13.2：學測基準混了 110 年以前（舊制）與 111 年起只提醒，結束碼與 readiness 不變。"""
+        self.assertFalse(any("舊制" in w for w in ob.build_baseline(self.bank, "113-115")["warnings"]))
+        (self.bank / "data" / "questions_110.json").write_text(json.dumps(gsat_year(110, 0.0), ensure_ascii=False), "utf-8")
+        b = ob.build_baseline(self.bank, "110-115")
+        self.assertTrue(any("舊制" in w and "111-115" in w for w in b["warnings"]))
+        code, out = run(ob, "build", str(self.bank), "--years", "110-115", "--out", str(Path(self.tmp.name) / "b.json"))
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN", out)
+        self.assertEqual(ob.regime_warnings({"exam": "會考"}, [109, 112]), [])
 
     def test_profile_consensus(self):
         p = ob.build_profile(self.bank)

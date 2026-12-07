@@ -35,7 +35,12 @@
   - `knowledge/讀音換字表.md` 收進 41 列新規則（放〈其他團隊的紀錄〉，〈本機紀錄〉沒動）。
   - straight-a_student 整合清單已 commit（`c467d7e`）；`個人資產索引.md` 的 Obsidian 鏡像已同步。
 - 12-07 17:08 Arry 要求「確認所有 A、B 級問題都已修復」：逐條對照 ledger，補修 taiwan-cap-exam 7 條（mock-exam-builder 0.10.0）、classroom-kit 4 條（math-practice-kit 0.6.1、math-concept-page 0.5.1、homework-grader 0.6.2），新檢查一律只給 WARN，舊卷結果不變。每一組都經獨立審查與複驗。三個群組的 ledger 現在 open_a=0、open_b=0（niansia/taiwan-exam 從沒做過深度核對）。
-  - 審查後留下的低嚴重度（不影響結束碼，只是提醒準不準）：附圖兩條長度互相矛盾時可能點名寫對的那條；「數列 12 3 4」黏成 1234、驗算題被報「寫著答案」；同 group 的同名量衝突不報；圖檔路徑大小寫不同不算同一張。
+  - 12-07 18:39 Arry 指示「剩下的部分全做完」，以下都已完成：
+    - 上面 4 條低嚴重度，加上後續審查又找到的 3 條，都已修好（math-practice-kit 0.6.2、math-concept-page 0.5.2，checkpoint commit `b6da987`）。
+    - 22 條自動換字規則用 110 句實測複查：保留 19 條，道之以、朝聞道、用不著 3 條降成只提示（media-asset-kit 0.25.1）。
+    - niansia/taiwan-exam 第一次深度核對：A 22 件、B 185 條全部修好（mock-exam-builder 0.11.0、question-bank-builder 0.14.0；新檢查只給 WARN，舊卷逐行比對結果相同；全新驗收的 1 中、6 低已修）。報告在 `drafts/上游深度核對/20261207-mathruffian/niansia__taiwan-exam.md`；straight-a 整合清單 4 列更正為「簡化」（`f1fa20b`）。
+    - ledger 三個群組全部 open_a=0、open_b=0，已經沒有沒做過深度核對的單位。
+    - 國綜題本字數區間改用和自然、社會同一份上游資料與同一套算法（11,926～12,871 字）；含封面那份量測（上限 13,319）沒有採用。
 - 還要 Arry 自己看的：media-asset-kit 22 條自動換字規則是 Agent 判斷的，可以再看一遍。
 
 ## Mac 本機路線全面接進 skill（11-26）

@@ -162,7 +162,7 @@ name: mock-exam-builder
 description: "觸發：會考或學測模擬卷、段考卷（國小國中高中）、照卷型出卷、依等第或弱點出卷、分批接著出卷；含規準樣卷與 PDF。"
 metadata:
   short-description: "依會考、學測、段考卷型排藍圖、出整份卷（國小到高中各科），跑分階段品質關卡、樣卷盲改、排版成正式卷或段考卷 PDF 並換算參考等級"
-  version: "0.10.0"
+  version: "0.11.0"
   last-updated: "2026-12-07"
 ---
 
@@ -238,7 +238,7 @@ metadata:
 
 | 指令 | 做什麼 |
 | :-- | :-- |
-| `forms` | 列出內附卷型與學習階段、考試別（`assets/forms.json`：會考各科 115 年題數、題組位置、各題位 113～115 平均通過率；學測七科題數、題型、配分、計分；段考通用區塊） |
+| `forms` | 列出內附卷型與學習階段、考試別（`assets/forms.json`：會考各科 115 年題數、題組位置、各題位 113～115 平均通過率；學測七科 115 年題數、題型、配分、計分、官方大標題，數學A／B 的單元家族；段考通用區塊） |
 | `plan` | 會考卷型：題位目標通過率＋依題庫出題率建議代碼與題型卡；縮小版 `--choices N [--essays M]`；補強卷 `--focus-file DIAGNOSIS.json` 或 `--focus-codes`。學測、段考卷型交給 `workflow.py` 排題位（`--subject`、`--stage`、`--blocks`、`--total`、`--baseline`） |
 | `check [--partial] [--stage] [--fingerprints <檔>] [--against <資料夾>] [--skip-gates]` | 品質關卡：單題（洩答、極端字、數值排序、課綱範圍、撞題指紋〔官方會考＋題庫指紋〕、誘答說明；多選、五選一、選填、是非、配合用 workflow 的題型檢查）、全卷（答案分布、正解最長、否定問法、情境比例、各科規則、和藍圖比難度），再加 `gates.py` 的分學習階段關卡；`meta.bank`、`meta.blueprint` 照 paper.json 所在資料夾解析 |
 | `score` | 考完換算參考等級（只有會考）：加權分數或答對題數兩種門檻；題數不到官方一半就不換算 |
@@ -272,7 +272,7 @@ metadata:
 
 ### 分學習階段的品質關卡（`gates.py`）
 
-`paper.py check` 會自動跑；單獨用：`gates.py check <paper.json> [--form] [--stage] [--exam] [--bank] [--partial] [--json]`、`gates.py profile --form <卷型> [--stage]`（印出合併後的門檻）。關卡：答案鍵規律、難度平衡、閱讀負荷、時事與來源、原創紀錄、素材依據、英文詞彙、國文罕用字與文言比例、課綱範圍（冊別、國小年級）、數學難度設計、各科規則、圖像規格、寫作素材、出處、盲測紀錄、單元涵蓋、誘答設計（會考、學測的 `distractors` 分欄，只提醒）、跨卷素材提醒、學測原題指紋。門檻在 `assets/stage-gates.json`（國小、國中、高中 × 會考、學測、段考），卷型可用 forms.json 的 `gates` 覆寫。`gates.py vocab list｜fetch <id> [--yes]｜import <id> <檔案>｜show <id>`：英文詞彙表與常用字表，`fetch` 不加 `--yes` 只列檔名、來源、大小，使用者同意才下載到 `$AGENT_DATA_HOME/exam-data/vocab/`。
+`paper.py check` 會自動跑；單獨用：`gates.py check <paper.json> [--form] [--stage] [--exam] [--bank] [--partial] [--json]`、`gates.py profile --form <卷型> [--stage]`（印出合併後的門檻）。關卡：答案鍵規律、難度平衡、閱讀負荷、時事與來源、原創紀錄、素材依據、英文詞彙、國文罕用字與文言比例、課綱範圍（冊別、國小年級）、數學難度設計、各科規則、圖像規格、寫作素材、出處、盲測紀錄、單元涵蓋、誘答設計（會考、學測的 `distractors` 分欄，只提醒）、跨卷素材提醒、學測原題指紋、學測卷面（和 111～115 年官方卷比結構、科別區塊、單元分布、難度配分，只提醒；延伸檢查在 `gsat_fields.py`（國綜、自然、社會、國寫的欄位與內容）、`gsat_fields_b.py`（數學、英文、跨科）、`gsat_dist.py`（分布，門檻在 `assets/gsat-distributions.json`）；見 `references/quality-gates.md`〈學測卷面〉）。門檻在 `assets/stage-gates.json`（國小、國中、高中 × 會考、學測、段考），卷型可用 forms.json 的 `gates` 覆寫。`gates.py vocab list｜fetch <id> [--yes]｜import <id> <檔案>｜show <id>`：英文詞彙表與常用字表，`fetch` 不加 `--yes` 只列檔名、來源、大小，使用者同意才下載到 `$AGENT_DATA_HOME/exam-data/vocab/`。
 
 ### 版面、檢查與安全輸出（`layout.py`、`layout_check.py`、`safe_render.py`）
 
@@ -332,7 +332,7 @@ metadata:
 - **沒寫原創紀錄就交會考／學測卷**：沒有紀錄的換皮題看起來都像原創。會考、學測每題要寫 `originality`（候選至少 3 個、`changed` 不能只有情境與數字、`skin_swap` 寫「pass：具體理由」），缺了是 ERROR；段考提醒、國小段考不要求。
 - **把國小卷當國中卷檢查**：門檻依 `meta.stage` 走，沒寫 stage 一律當國中。國小代碼不在內附課綱（只有國中、高中），`check` 只提醒一次。
 - **小考用了 cap 卷型卻被會考規則擋**：`meta.exam` 寫「小考」「段考」「練習」用段考門檻；要照會考規則寫「會考模擬」。
-- **學測照會考的習慣出**：學測社會單題依科成段（會考穿插）、數學與自然是五個選項、多選有部分給分、混合題有非選；先讀 `subject-guides.md` 當科的學測段落。
+- **學測照會考的習慣出**：學測社會單題依科成段（會考穿插）、數學與自然是五個選項、多選有部分給分、混合題有非選；先讀 `subject-guides.md` 當科的學測段落。「學測卷面」關卡會提醒自然 1～36 沒有四段單科、多選沒印「（應選 n 項）」、數A／B 代碼混用、國寫第一大題沒分兩小題這類卷面問題，但它只提醒，WARN 要逐條看。
 - **段考卷型當官方數字**：`school-*` 的時間、題數、配分與易中難比例、`clock` 的作答時間都是本技能的預設或粗估，不是官方規定；照學校考古題就用 `--form bank`。
 - **一次寫完整份卷**：錯誤累積到最後才看得到，對話也會塞爆。用 `expand`、`save-batch` 分批，每存 2～3 批換新對話只讀 `NEXT.md`；狀態檔只讓工具寫，不手改。
 - **跨卷素材的 WARN 沒看就交卷**：這一關只提醒、不擋，看起來全過也可能和別份卷用了同一篇文章。每條「【跨卷素材，請人工確認】」都要決定換素材，或寫 `reuse_reason` 說明為什麼重用；封存的舊卷不在同一個出卷工作資料夾時，記得用 `--against` 加進來。
@@ -388,6 +388,32 @@ metadata:
 | `gates.py` 難度關卡：會考完整卷沒有藍圖時，用官方題位通過率推算的易中難題數 | 同上，推算出的難題變多 | 可能多出或少掉「易中難題數」的 WARN（只是提醒） |
 | `gates.py` 難度標示和 `estimated_p` 的一致性（`stage-gates.json` 的 `label_p`，切點前後放寬 0.05） | 「中」要 0.40～0.75（原本 0.35～0.75）、「難」0.50 以下（原本 0.45）；高中「中」0.40～0.70、「難」0.50 以下 | 標「中」但 `estimated_p` 在 0.35～0.39 的題目會多一條 WARN，改標「難」或調整預估；標「難」而預估 0.45～0.49 的不再提醒 |
 
+### 0.11.0
+
+把 `niansia/taiwan-exam` 深度核對剩下的 B 級缺口全部補上（2026-12-07）。原則和 0.10.1 一樣：**新檢查都只提醒**，既有卷子的結束碼與 ERROR 不變（用 0.10.0 版和本版各跑 9 份自製學測卷與 2 份既有卷，結束碼、ERROR 行逐行相同）。
+
+| 變更 | 舊卷會遇到什麼 | 怎麼做 |
+| :-- | :-- | :-- |
+| 上游「必填審查紀錄」改成**選填欄位** | 學測完整卷多一則合併摘要「選填審查欄位有缺…（列題號）」，不會一題一則；題目字數太少的骨架卷不出內容類提醒 | 想消掉就補欄位（`references/paper-schema.md` 的學測欄位列：`decisions` 物件、`bottlenecks`、`shortcut_search`、`core_anchor`、`material.verified_on`、`evidence_span`、`vocabulary_challenge`、`targets`（社會 H／G／C／S）、`neutrality`、`scope_status`、`context_class`、`meta.reference_year`、`meta.source_sampling` 等），或回報寫明沒填 |
+| `gsat_fields.py`、`gsat_fields_b.py`、`gsat_dist.py` 的內容與分布提醒 | 國綜字形句長、語文知識題數、文言比例、出處數、核心古文配分；自然四科配分差、選項格式、(a)(b) 小題；社會主科代碼、三科合一題組、三科配分、圖表與照片；國寫兩大題份量與寫法；數學判斷數、手算時間、範圍外概念、數B 主軸與特色機制；英文各篇字數、詞彙級數、選項庫、作文提示格式；答案位置與多選選項分布；單元與題型分布等。數學與英文的延伸提醒掛在原本的【數學設計】【英語】【英文詞彙】【時事與來源】【答案鍵】下，前面寫「學測：」 | 逐條看；都是 WARN |
+| 學測範圍解析 | 學測卷（`gsat-*`）開始比出題範圍：用 `meta.books` 裡的高中範圍字串或卷型的 `scope`（10 年級、11 年級 A／B 類數學、自然與社會部定必修、必修國文、英文）。範圍外代碼只提醒；解析不了也只提醒 | 範圍外的提醒照題目改，或改 `meta.books` |
+| 學測正式卷排版（`layout.py`） | 國寫：「一、」「二、」獨占一行、材料楷書、要求段明體、每大題一頁、國寫自己的封面注意事項；國綜題組材料楷書；數學運算子半形、短算式不斷行、選填格黏前字；英文混合題簡答印作答線。`render` 的版面檢查多出「學測卷面：」系列提醒 | 重跑 `render`；新欄位 `option_layout`、`number_display`（英文第 47 題印「47-48」）、`suppress_question_display`、`answer_line`、`page_break_before`／`page_break_reason` 都是選填 |
+| `forms.json` | 學測卷型多 `gsat_position_p`（參考用）；國綜 `rules_note` 改寫成只有 115 年架構 | 不用處理 |
+| 改寫舊卷 | — | 拿舊卷改寫時，舊的原創紀錄與發布說明作廢重寫；拿掉灌水段落後篇幅不夠就回報沒做完，不再補字 |
+
+### 0.10.1
+
+補上 `niansia/taiwan-exam` 深度核對（2026-12-07）找到的學測卷面缺口。新檢查都只提醒，既有卷子的結束碼不變；有兩處是資料更正與排版修正：
+
+| 變更 | 舊卷會遇到什麼 | 怎麼做 |
+| :-- | :-- | :-- |
+| 新關卡「學測卷面」（`gates.py`） | 學測卷多出【學測卷面】WARN（各科內容見 `references/quality-gates.md`〈學測卷面〉） | 逐條看；照其他年度官方架構出的卷，混合題位置不同的提醒可以忽略，回報寫明照哪一年 |
+| `forms.json` 更正成 115 年架構：國綜 32～34 非選（6／6／8）、35～36 單選；英文 49 是六選項多選；數B 19、20 各 6 分；自然 1～36 預設多選 12 題（3／2／4／3）；英文題本用官方十個標題；數學A／B 加官方單元家族與難度門檻（`gates.difficulty`：平均 0.33～0.55，官方水準的數學卷不再被說太難） | 已經存好的 `blueprint.json`、`workflow-state.json` 不會變；用舊藍圖出的國綜卷會多一條「混合題和卷型不同」的提醒 | 要照 115 年架構就重跑 `init` |
+| `layout.py` 讀 `item_type`、印大標題 | 以前選擇區塊裡的多選與混合題的選擇小題被當成單選或非選排（說明框寫「單選題」、封面漏印多選計分、答案一覽漏掉、選擇小題多畫作答區），「第壹部分、…（占N分）」這類大標題沒印 | 重跑 `paper.py render` |
+| 答案鍵：選項庫題數少也看 | 篇章結構 4 題照 A-B-C-D 這種作答以前不會被抓到，現在多一條提醒 | 調換空格或選項順序 |
+| 學測社會骨架 | 新骨架的非選不再預設（1）小題標籤 | 舊卷不受影響 |
+| 克漏字題組 `inline_blanks: true`（`layout.py`） | 設了才生效：題本不印題幹、只印題號與選項；學測英文卷沒設時多一條提醒 | 綜合測驗、文意選填、篇章結構的題組加 `inline_blanks: true`，文章裡寫 `__11__` 這類空格編號 |
+
 ### 0.10.0
 
 補上上游核對剩下的 7 條（都只提醒，既有的卷與範本不會因此被擋）：
@@ -419,7 +445,7 @@ metadata:
 
 ## 來源與授權
 
-流程、格式與程式是自己寫的。`assets/forms.json` 的會考卷型、題組位置、各題位通過率，學測卷型（`gsat-*`）的題數、題型、配分、時間與計分方式，以及 `assets/official-item-fingerprints.json`、`assets/official-gsat-fingerprints.json`（111～115 年學測國綜選文指紋；都只有雜湊、沒有試題文字）與 `assets/official-discrimination.json`（會考各題位 113～115 官方鑑別度範圍），取自 `alenhu2005/taiwan-cap-exam`（MIT，© 2026 niansia、alenhu2005；衍生自 `niansia/taiwan-exam`）整理的心測中心與大考中心公開資料；學測沒有逐題位通過率，所以學測卷型沒有 `p_by_position`。`school-*` 段考卷型是本技能自訂的預設。品質關卡（`paper.py check`、`gates.py`、`assets/stage-gates.json`）、可接續的出卷流程（`workflow.py`）、版面輸出與檢查（`layout.py`、`layout_check.py`、`safe_render.py`）、圖與照片（`figure.py`、`photo.py`）的做法參考該專案的驗證、出卷流程、排版、版面檢查、出處標記、畫圖與照片程式及文件，程式與文字為重寫，逐項對照寫在各 reference 的上游對照表。`assets/maps/` 的三個地圖檔由該專案整理，原始資料為內政部國土測繪中心「直轄市、縣(市)界線」（政府資料開放授權條款第 1 版，須標示出處）與 Natural Earth 國界（公有領域），見各檔的 `.source.json`。授權與出處見 `LICENSE-taiwan-cap-exam`、`NOTICE-taiwan-cap-exam`。照藍圖自動配難度、非選規準與紙本 QR 的想法也參考一個沒有授權檔的國中數學會考題庫 repo，只取想法，沒有使用其程式或文字。
+流程、格式與程式是自己寫的。`assets/forms.json` 的會考卷型、題組位置、各題位通過率，學測卷型（`gsat-*`）的題數、題型、配分、時間與計分方式，以及 `assets/official-item-fingerprints.json`、`assets/official-gsat-fingerprints.json`（111～115 年學測國綜選文指紋；都只有雜湊、沒有試題文字）與 `assets/official-discrimination.json`（會考各題位 113～115 官方鑑別度範圍），取自 `alenhu2005/taiwan-cap-exam`（MIT，© 2026 niansia、alenhu2005；衍生自 `niansia/taiwan-exam`）整理的心測中心與大考中心公開資料；學測卷型的 `gsat_position_p`（111～115 年同題號通過率中位數與四分位距，只當參考、不進關卡）與 `assets/gsat-distributions.json`（學測單元、題型、題組、圖表分布門檻）取自上游 `niansia/taiwan-exam`（MIT，© 2026 niansia）的 `difficulty-profile.json` 與卷面量測；學測卷型的 `p_by_position` 仍留空。`school-*` 段考卷型是本技能自訂的預設。品質關卡（`paper.py check`、`gates.py`、`assets/stage-gates.json`）、可接續的出卷流程（`workflow.py`）、版面輸出與檢查（`layout.py`、`layout_check.py`、`safe_render.py`）、圖與照片（`figure.py`、`photo.py`）的做法參考該專案的驗證、出卷流程、排版、版面檢查、出處標記、畫圖與照片程式及文件，程式與文字為重寫，逐項對照寫在各 reference 的上游對照表。`assets/maps/` 的三個地圖檔由該專案整理，原始資料為內政部國土測繪中心「直轄市、縣(市)界線」（政府資料開放授權條款第 1 版，須標示出處）與 Natural Earth 國界（公有領域），見各檔的 `.source.json`。授權與出處見 `LICENSE-taiwan-cap-exam`、`NOTICE-taiwan-cap-exam`。`assets/gsat-social-required-codes.json`（學測社會高一、高二部定必修學習內容碼 206 個）與 `assets/forms.json` 學測數學A／B 的 `unit_families`（111～115 年官方卷逐題分類的單元家族與每卷範圍）原樣收錄自上游 `niansia/taiwan-exam`（MIT，© 2026 niansia；授權檔同 `LICENSE-taiwan-cap-exam`），「學測卷面」關卡的其他門檻也取自它對 111～115 年官方卷的量測，程式為重寫。照藍圖自動配難度、非選規準與紙本 QR 的想法也參考一個沒有授權檔的國中數學會考題庫 repo，只取想法，沒有使用其程式或文字。
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SKILL_MD_0E95F5A366
 
 # mock-exam-builder/agents/openai.yaml
@@ -436,7 +462,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json")"
 cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_ASSETS_FORMS_JSON_2EBCD1F4F6'
 {
  "schema": "mock-exam-builder/forms/1",
- "source": "卷型、題組位置與各題位通過率整理自 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 official-baseline.json 與 difficulty-profile.json，原始數字來自心測中心公布的 113～115 年試題本與各題通過率；品質門檻改寫自該專案的 validate_cap_form.py 與 validate_cap_quality.py。授權見 LICENSE-taiwan-cap-exam、NOTICE-taiwan-cap-exam。學測卷型（gsat-*）的題數、配分、時間與計分方式取自大考中心公布的資料，經同一專案的 exam_packs/學測 整理後改寫；段考通用卷型（school-*）是本技能自訂的預設。",
+ "source": "卷型、題組位置與各題位通過率整理自 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 official-baseline.json 與 difficulty-profile.json，原始數字來自心測中心公布的 113～115 年試題本與各題通過率；品質門檻改寫自該專案的 validate_cap_form.py 與 validate_cap_quality.py。授權見 LICENSE-taiwan-cap-exam、NOTICE-taiwan-cap-exam。學測卷型（gsat-*）的題數、配分、時間與計分方式取自大考中心公布的資料，經同一專案的 exam_packs/學測 整理後改寫；段考通用卷型（school-*）是本技能自訂的預設。學測卷型的 gsat_position_p（111～115 年同題號通過率中位數與四分位距）原樣收錄自 niansia/taiwan-exam 的 exam_packs/學測/subjects/*/blueprints/difficulty-profile.json（MIT，© 2026 niansia），原始數字來自大考中心公布的各題答對率與得分率；題號對不上 115 年架構的題位留 null，理由寫在各卷型的 null_positions。",
  "pass_rate_bands": {
   "易": [
    0.7,
@@ -1346,7 +1372,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
    "exam": "學測",
    "subject": "國文",
    "subject_label": "國語文綜合能力測驗",
-   "summary": "36 題（單選 1～24、多選 25～31、混合題組 32～36），90 分鐘，100 分（115 年架構）",
+   "summary": "36 題（單選 1～24、多選 25～31、混合題組 32～36：32～34 非選、35～36 單選），90 分鐘，100 分（115 年架構）",
    "time_minutes": 90,
    "total_score": 100,
    "options_per_choice": 4,
@@ -1377,24 +1403,24 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
      "points_total": 24,
      "parts": {
       "32": {
-       "item_type": "choice",
-       "points": 2
+       "item_type": "essay",
+       "points": 6
       },
       "33": {
-       "item_type": "choice",
-       "points": 2
+       "item_type": "essay",
+       "points": 6
       },
       "34": {
        "item_type": "essay",
-       "points": 6
+       "points": 8
       },
       "35": {
-       "item_type": "essay",
-       "points": 6
+       "item_type": "choice",
+       "points": 2
       },
       "36": {
-       "item_type": "essay",
-       "points": 8
+       "item_type": "choice",
+       "points": 2
       }
      }
     }
@@ -1416,7 +1442,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
    "rules": {
     "longest_correct_share": 0.33
    },
-   "rules_note": "第 1 題字音、第 2 題字形；6～24 題有 6～8 個題組（多為 2～3 題一組），30～31 是一組；第貳部分是一組 3～4 篇相關文本（必含文言或韻文），2 題單選加 3 題各含（1）（2）的非選。正解是唯一最長選項的單選題最多 8 題。111～112 年第貳部分到 37 題，以所選年度官方架構為準。",
+   "rules_note": "第 1 題字音、第 2 題字形；6～24 題有 6～8 個題組（多為 2～3 題一組），30～31 是一組；第貳部分是一組 3～4 篇相關文本（必含文言或韻文），115 年是 32～34 三題非選（各含（1）（2），6／6／8 分）在前、35～36 兩題單選在後（111～114 年單選與非選的位置、配分不同）。正解是唯一最長選項的單選題最多 8 題。111～112 年第貳部分到 37 題；本卷型只有 115 年架構，照其他年度出時自己改題位並寫 meta.reference_year（【學測卷面】會提醒）。",
    "gates": {
     "difficulty": {
      "mean_p": [
@@ -1425,7 +1451,249 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
      ]
     }
    },
-   "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；上游沒有逐題位通過率，所以 p_by_position 留空。"
+   "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；p_by_position 留空：學測官方逐題位答對率每年的題型位置不同，要用 question-bank-builder 匯入後的 分析/baseline.json（workflow.py init --baseline）才有題位目標；上游 111～115 年同題號通過率中位數（difficulty-profile.json）收在 gsat_position_p（出處寫在該欄位的 source），只供參考，不進品質關卡",
+   "gsat_position_p": {
+    "years": [
+     111,
+     112,
+     113,
+     114,
+     115
+    ],
+    "p_median": [
+     0.5,
+     0.22,
+     0.47,
+     0.81,
+     0.37,
+     0.59,
+     0.67,
+     0.7,
+     0.74,
+     0.6,
+     0.67,
+     0.49,
+     0.56,
+     0.63,
+     0.69,
+     0.38,
+     0.86,
+     0.49,
+     0.64,
+     0.49,
+     0.54,
+     0.6,
+     0.65,
+     0.46,
+     0.44,
+     0.3,
+     0.49,
+     0.56,
+     0.42,
+     0.39,
+     0.44,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    "p_iqr": [
+     [
+      0.42,
+      0.5
+     ],
+     [
+      0.18,
+      0.43
+     ],
+     [
+      0.44,
+      0.57
+     ],
+     [
+      0.55,
+      0.86
+     ],
+     [
+      0.32,
+      0.38
+     ],
+     [
+      0.35,
+      0.77
+     ],
+     [
+      0.64,
+      0.85
+     ],
+     [
+      0.59,
+      0.85
+     ],
+     [
+      0.72,
+      0.77
+     ],
+     [
+      0.54,
+      0.61
+     ],
+     [
+      0.55,
+      0.77
+     ],
+     [
+      0.44,
+      0.73
+     ],
+     [
+      0.45,
+      0.61
+     ],
+     [
+      0.48,
+      0.63
+     ],
+     [
+      0.6,
+      0.72
+     ],
+     [
+      0.36,
+      0.51
+     ],
+     [
+      0.55,
+      0.9
+     ],
+     [
+      0.33,
+      0.61
+     ],
+     [
+      0.46,
+      0.74
+     ],
+     [
+      0.49,
+      0.66
+     ],
+     [
+      0.52,
+      0.63
+     ],
+     [
+      0.46,
+      0.63
+     ],
+     [
+      0.48,
+      0.68
+     ],
+     [
+      0.3,
+      0.62
+     ],
+     [
+      0.34,
+      0.52
+     ],
+     [
+      0.21,
+      0.42
+     ],
+     [
+      0.35,
+      0.53
+     ],
+     [
+      0.55,
+      0.68
+     ],
+     [
+      0.32,
+      0.75
+     ],
+     [
+      0.36,
+      0.44
+     ],
+     [
+      0.31,
+      0.5
+     ],
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    "years_with_data": [
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     3,
+     2,
+     2,
+     2,
+     2
+    ],
+    "null_positions": [
+     {
+      "nums": [
+       33,
+       34,
+       35,
+       36
+      ],
+      "why": "上游 111～115 年只有 2 年有這個題號的答對率或得分率（其他年是非選或沒有這個題號），不足五年不收"
+     },
+     {
+      "nums": [
+       32
+      ],
+      "why": "上游 111～115 年只有 3 年有這個題號的答對率或得分率（其他年是非選或沒有這個題號），不足五年不收"
+     }
+    ],
+    "note": "凡是上游 111～115 年五年都有數字的題號都收（0.11.0 驗收後補齊，例如社會第 39 題）；五年不齊的才留空，原因寫在 null_positions。同一題號各年的題型不一定相同（例如混合題區有的年份是單選、有的是多選），metric_mix 列出混合了答對率與得分率的題號，數字只當同區段的大致難度。",
+    "use": "只當出題與審查時的參考：寫 target_pass_rate 或 estimated_p 時可對照同題號的中位數與四分位距。不參與 check 的難度關卡；p_by_position 刻意保持空白（有了它 workflow 會改走會考的題位藍圖，gates 也會拿它比對易中難題數）。",
+    "source": "niansia/taiwan-exam 的 exam_packs/學測/subjects/<科目>/blueprints/difficulty-profile.json（108 課綱段 by_question_number 的 p_median、p_q25、p_q75、count；MIT，© 2026 niansia，授權檔同 LICENSE-taiwan-cap-exam）；原始數字是大考中心公布的 111～115 年各題答對率（單選、選填）與得分率（多選）",
+    "metric_mix": {
+     "25": {
+      "answer_rate": 2,
+      "score_rate": 3
+     }
+    }
+   }
   },
   "gsat-國寫": {
    "scope": [
@@ -1502,7 +1770,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
     }
    },
    "rules_note": "第一大題的材料約 280～700 字、第二大題約 180～520 字，至少一份材料標「改寫自」出處；不用文言材料；第二大題以「請以「…」為題」出題，寫經驗、感受或想像。兩題的評量重點不同，不要都出成時事議論文。",
-   "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；上游沒有逐題位通過率，所以 p_by_position 留空。"
+   "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；p_by_position 留空：學測官方逐題位答對率每年的題型位置不同，要用 question-bank-builder 匯入後的 分析/baseline.json（workflow.py init --baseline）才有題位目標；國寫只有非選，大考中心的逐題答對率表沒有它，所以沒有 gsat_position_p"
   },
   "gsat-英文": {
    "scope": [
@@ -1609,7 +1877,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
       },
       "49": {
        "item_type": "multi",
-       "points": 4
+       "points": 4,
+       "options": 6
       },
       "50": {
        "item_type": "fill",
@@ -1633,14 +1902,16 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
     }
    ],
    "sections": [
-    "詞彙題",
-    "綜合測驗",
-    "文意選填",
-    "篇章結構",
-    "閱讀測驗",
-    "混合題",
-    "中譯英",
-    "英文作文"
+    "第壹部分、選擇題（占62分）",
+    "一、詞彙題（占10分）",
+    "二、綜合測驗（占10分）",
+    "三、文意選填（占10分）",
+    "四、篇章結構（占8分）",
+    "五、閱讀測驗（占24分）",
+    "第貳部分、混合題（占10分）",
+    "第參部分、非選擇題（占28分）",
+    "一、中譯英（占8分）",
+    "二、英文作文（占20分）"
    ],
    "scoring": {
     "choice": "答對得該題分數；答錯、沒作答或劃記超過一個選項都是 0 分",
@@ -1669,8 +1940,327 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
      ]
     }
    },
-   "rules_note": "文意選填 21～30 共用 A～J 十個選項；篇章結構 115 年起五個選項；混合題 47～48 是同一題兩格（每格一個單詞，常要改字形），49 是多選但不說幾個對，50 是從材料找片語的簡答；中譯英兩句同一主題；作文看圖寫。閱讀測驗正解是唯一最長選項的最多 4 題。",
-   "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；上游沒有逐題位通過率，所以 p_by_position 留空。"
+   "rules_note": "文意選填 21～30 共用 A～J 十個選項；篇章結構 115 年起五個選項；混合題 47～48 是同一題兩格（每格一個單詞，常要改字形），49 是六個選項 (A)～(F) 的多選、不說幾個對，50 是從材料找片語的簡答；中譯英兩句同一主題；作文看圖寫。閱讀測驗正解是唯一最長選項的最多 4 題。",
+   "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；p_by_position 留空：學測官方逐題位答對率每年的題型位置不同，要用 question-bank-builder 匯入後的 分析/baseline.json（workflow.py init --baseline）才有題位目標；上游 111～115 年同題號通過率中位數（difficulty-profile.json）收在 gsat_position_p（出處寫在該欄位的 source），只供參考，不進品質關卡",
+   "gsat_position_p": {
+    "years": [
+     111,
+     112,
+     113,
+     114,
+     115
+    ],
+    "p_median": [
+     0.73,
+     0.7,
+     0.47,
+     0.59,
+     0.57,
+     0.52,
+     0.49,
+     0.47,
+     0.29,
+     0.42,
+     0.42,
+     0.59,
+     0.52,
+     0.52,
+     0.53,
+     0.31,
+     0.61,
+     0.37,
+     0.41,
+     0.54,
+     0.36,
+     0.4,
+     0.37,
+     0.55,
+     0.49,
+     0.44,
+     0.5,
+     0.49,
+     0.5,
+     0.56,
+     0.56,
+     0.46,
+     0.47,
+     0.47,
+     0.74,
+     0.45,
+     0.56,
+     0.67,
+     0.62,
+     0.55,
+     0.65,
+     0.51,
+     0.6,
+     0.58,
+     0.47,
+     0.43,
+     null,
+     null,
+     0.55,
+     null
+    ],
+    "p_iqr": [
+     [
+      0.57,
+      0.76
+     ],
+     [
+      0.54,
+      0.74
+     ],
+     [
+      0.45,
+      0.5
+     ],
+     [
+      0.52,
+      0.61
+     ],
+     [
+      0.47,
+      0.63
+     ],
+     [
+      0.34,
+      0.54
+     ],
+     [
+      0.29,
+      0.49
+     ],
+     [
+      0.41,
+      0.47
+     ],
+     [
+      0.23,
+      0.35
+     ],
+     [
+      0.37,
+      0.45
+     ],
+     [
+      0.29,
+      0.46
+     ],
+     [
+      0.56,
+      0.7
+     ],
+     [
+      0.29,
+      0.57
+     ],
+     [
+      0.43,
+      0.58
+     ],
+     [
+      0.52,
+      0.57
+     ],
+     [
+      0.29,
+      0.38
+     ],
+     [
+      0.5,
+      0.71
+     ],
+     [
+      0.32,
+      0.4
+     ],
+     [
+      0.35,
+      0.54
+     ],
+     [
+      0.33,
+      0.62
+     ],
+     [
+      0.35,
+      0.49
+     ],
+     [
+      0.37,
+      0.59
+     ],
+     [
+      0.22,
+      0.53
+     ],
+     [
+      0.47,
+      0.56
+     ],
+     [
+      0.4,
+      0.53
+     ],
+     [
+      0.42,
+      0.44
+     ],
+     [
+      0.44,
+      0.56
+     ],
+     [
+      0.46,
+      0.59
+     ],
+     [
+      0.48,
+      0.55
+     ],
+     [
+      0.36,
+      0.58
+     ],
+     [
+      0.49,
+      0.63
+     ],
+     [
+      0.45,
+      0.54
+     ],
+     [
+      0.43,
+      0.56
+     ],
+     [
+      0.46,
+      0.5
+     ],
+     [
+      0.52,
+      0.78
+     ],
+     [
+      0.43,
+      0.52
+     ],
+     [
+      0.51,
+      0.69
+     ],
+     [
+      0.55,
+      0.68
+     ],
+     [
+      0.6,
+      0.66
+     ],
+     [
+      0.4,
+      0.69
+     ],
+     [
+      0.54,
+      0.65
+     ],
+     [
+      0.44,
+      0.52
+     ],
+     [
+      0.45,
+      0.62
+     ],
+     [
+      0.45,
+      0.63
+     ],
+     [
+      0.42,
+      0.48
+     ],
+     [
+      0.43,
+      0.48
+     ],
+     null,
+     null,
+     [
+      0.46,
+      0.55
+     ],
+     null
+    ],
+    "years_with_data": [
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     0,
+     0,
+     5,
+     0
+    ],
+    "null_positions": [
+     {
+      "nums": [
+       47,
+       48,
+       50
+      ],
+      "why": "上游 111～115 年只有 0 年有這個題號的答對率或得分率（其他年是非選或沒有這個題號），不足五年不收"
+     }
+    ],
+    "note": "凡是上游 111～115 年五年都有數字的題號都收（0.11.0 驗收後補齊，例如社會第 39 題）；五年不齊的才留空，原因寫在 null_positions。同一題號各年的題型不一定相同（例如混合題區有的年份是單選、有的是多選），metric_mix 列出混合了答對率與得分率的題號，數字只當同區段的大致難度。",
+    "use": "只當出題與審查時的參考：寫 target_pass_rate 或 estimated_p 時可對照同題號的中位數與四分位距。不參與 check 的難度關卡；p_by_position 刻意保持空白（有了它 workflow 會改走會考的題位藍圖，gates 也會拿它比對易中難題數）。",
+    "source": "niansia/taiwan-exam 的 exam_packs/學測/subjects/<科目>/blueprints/difficulty-profile.json（108 課綱段 by_question_number 的 p_median、p_q25、p_q75、count；MIT，© 2026 niansia，授權檔同 LICENSE-taiwan-cap-exam）；原始數字是大考中心公布的 111～115 年各題答對率（單選、選填）與得分率（多選）"
+   }
   },
   "gsat-數學A": {
    "scope": [
@@ -1754,7 +2344,273 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
     "pythag_max": 2
    },
    "rules_note": "選擇與選填題（1～17）題幹字數中位數不超過約 150 字；選擇題一律五個選項 (1)～(5)；多選題問法用「試選出正確的選項。」，不說幾個對；選填 13～17 至少一題答案化為最簡分數；第 17、20 題要難；附圖都是示意圖，答案不能靠量圖；題幹不寫解法步驟（不寫「先利用…再依…」）。",
-   "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；上游沒有逐題位通過率，所以 p_by_position 留空。"
+   "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；p_by_position 留空：學測官方逐題位答對率每年的題型位置不同，要用 question-bank-builder 匯入後的 分析/baseline.json（workflow.py init --baseline）才有題位目標；上游 111～115 年同題號通過率中位數（difficulty-profile.json）收在 gsat_position_p（出處寫在該欄位的 source），只供參考，不進品質關卡",
+   "unit_families": {
+    "families": {
+     "數與式": [
+      "N-10-1",
+      "N-10-2",
+      "N-10-5",
+      "N-10-7"
+     ],
+     "指數與對數": [
+      "N-10-3",
+      "N-10-4",
+      "A-11A-4",
+      "F-11A-4"
+     ],
+     "多項式函數": [
+      "A-10-1",
+      "A-10-2",
+      "F-10-1",
+      "F-10-2",
+      "F-10-3"
+     ],
+     "直線與圓": [
+      "G-10-1",
+      "G-10-2",
+      "G-10-3",
+      "G-10-4"
+     ],
+     "三角（含正餘弦定理、和角、三角函數）": [
+      "G-10-5",
+      "G-10-6",
+      "G-10-7",
+      "N-11A-1",
+      "G-11A-5",
+      "F-11A-1",
+      "F-11A-2"
+     ],
+     "數列與級數": [
+      "N-10-6"
+     ],
+     "排列組合": [
+      "D-10-1",
+      "D-10-3"
+     ],
+     "機率（含條件機率、期望值）": [
+      "D-10-4",
+      "D-11A-1",
+      "D-11A-2",
+      "D-11A-3"
+     ],
+     "數據分析": [
+      "D-10-2"
+     ],
+     "矩陣與線性變換": [
+      "A-11A-1",
+      "A-11A-2",
+      "A-11A-3",
+      "F-11A-3"
+     ],
+     "平面向量": [
+      "G-11A-1",
+      "G-11A-4",
+      "G-11A-6"
+     ],
+     "空間向量、平面與直線": [
+      "S-11A-1",
+      "G-11A-2",
+      "G-11A-3",
+      "G-11A-7",
+      "G-11A-8",
+      "G-11A-9",
+      "G-11A-10"
+     ]
+    },
+    "required": [
+     "指數與對數",
+     "多項式函數",
+     "直線與圓",
+     "三角（含正餘弦定理、和角、三角函數）",
+     "排列組合",
+     "機率（含條件機率、期望值）",
+     "數據分析",
+     "矩陣與線性變換",
+     "平面向量",
+     "空間向量、平面與直線"
+    ],
+    "caps": {
+     "數與式": 2,
+     "數列與級數": 2,
+     "排列組合": 2,
+     "機率（含條件機率、期望值）": 3,
+     "數據分析": 2
+    },
+    "floors": {},
+    "any_max": 5,
+    "own_code": "11A",
+    "own_items": [
+     6,
+     14
+    ],
+    "other_code": "11B",
+    "source": "niansia/taiwan-exam（MIT，© 2026 niansia）validate_math_layout_contract.py 對 111～115 年官方卷逐題分類的單元家族與每卷範圍；代碼表原樣收錄",
+    "note": "第貳部分題組算三題；每題依第一個對得到的代碼歸類；只提醒（gates.py【學測卷面】）"
+   },
+   "gates": {
+    "difficulty": {
+     "mean_p": [
+      0.33,
+      0.55
+     ],
+     "share": {
+      "易": [
+       0.0,
+       0.25
+      ],
+      "中": [
+       0.2,
+       0.55
+      ],
+      "難": [
+       0.3,
+       0.75
+      ]
+     }
+    }
+   },
+   "gsat_position_p": {
+    "years": [
+     111,
+     112,
+     113,
+     114,
+     115
+    ],
+    "p_median": [
+     0.78,
+     0.57,
+     0.41,
+     0.44,
+     0.35,
+     0.37,
+     0.65,
+     0.6,
+     0.44,
+     0.38,
+     0.38,
+     0.22,
+     0.67,
+     0.33,
+     0.25,
+     0.18,
+     0.06,
+     0.58,
+     null,
+     null
+    ],
+    "p_iqr": [
+     [
+      0.57,
+      0.84
+     ],
+     [
+      0.55,
+      0.59
+     ],
+     [
+      0.31,
+      0.51
+     ],
+     [
+      0.44,
+      0.56
+     ],
+     [
+      0.3,
+      0.47
+     ],
+     [
+      0.35,
+      0.44
+     ],
+     [
+      0.57,
+      0.66
+     ],
+     [
+      0.48,
+      0.66
+     ],
+     [
+      0.36,
+      0.44
+     ],
+     [
+      0.36,
+      0.45
+     ],
+     [
+      0.38,
+      0.38
+     ],
+     [
+      0.21,
+      0.28
+     ],
+     [
+      0.48,
+      0.73
+     ],
+     [
+      0.21,
+      0.38
+     ],
+     [
+      0.16,
+      0.31
+     ],
+     [
+      0.18,
+      0.2
+     ],
+     [
+      0.05,
+      0.1
+     ],
+     [
+      0.56,
+      0.64
+     ],
+     null,
+     null
+    ],
+    "years_with_data": [
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     0,
+     0
+    ],
+    "null_positions": [
+     {
+      "nums": [
+       19,
+       20
+      ],
+      "why": "上游 111～115 年只有 0 年有這個題號的答對率或得分率（其他年是非選或沒有這個題號），不足五年不收"
+     }
+    ],
+    "note": "凡是上游 111～115 年五年都有數字的題號都收（0.11.0 驗收後補齊，例如社會第 39 題）；五年不齊的才留空，原因寫在 null_positions。同一題號各年的題型不一定相同（例如混合題區有的年份是單選、有的是多選），metric_mix 列出混合了答對率與得分率的題號，數字只當同區段的大致難度。",
+    "use": "只當出題與審查時的參考：寫 target_pass_rate 或 estimated_p 時可對照同題號的中位數與四分位距。不參與 check 的難度關卡；p_by_position 刻意保持空白（有了它 workflow 會改走會考的題位藍圖，gates 也會拿它比對易中難題數）。",
+    "source": "niansia/taiwan-exam 的 exam_packs/學測/subjects/<科目>/blueprints/difficulty-profile.json（108 課綱段 by_question_number 的 p_median、p_q25、p_q75、count；MIT，© 2026 niansia，授權檔同 LICENSE-taiwan-cap-exam）；原始數字是大考中心公布的 111～115 年各題答對率（單選、選填）與得分率（多選）"
+   }
   },
   "gsat-數學B": {
    "scope": [
@@ -1807,10 +2663,12 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
        "points": 3
       },
       "19": {
-       "item_type": "essay"
+       "item_type": "essay",
+       "points": 6
       },
       "20": {
-       "item_type": "essay"
+       "item_type": "essay",
+       "points": 6
       }
      }
     }
@@ -1826,7 +2684,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
     "choice": "答對得該題分數；答錯、沒作答或劃記超過一個選項都是 0 分",
     "multi": "選項各自判定：全對得滿分；錯 k 個選項得題分×(n−2k)/n（n 是選項數），算出小於 0 或整題沒作答都記 0 分",
     "fill": "每題的空格要全部答對才給分，答錯不倒扣",
-    "essay": "第 19、20 題合計 12 分，配分標在題末，依官方評分原則部分給分"
+    "essay": "第 19、20 題各 6 分（115 年；111 年 4＋6、113 年 4＋8），配分標在題末，依官方評分原則部分給分"
    },
    "group_leadin": "{a}-{b}題為題組",
    "p_by_position": null,
@@ -1836,7 +2694,268 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
     "pythag_max": 2
    },
    "rules_note": "選擇與選填題（1～17）題幹字數中位數不超過約 150 字；選擇題一律五個選項 (1)～(5)；多選題問法用「試選出正確的選項。」，不說幾個對；選填 13～17 至少一題答案化為最簡分數；第 17、20 題要難；附圖都是示意圖，答案不能靠量圖；題幹不寫解法步驟（不寫「先利用…再依…」）。數B 資料分析 1～2 題、多項式 2 題；詳解不用數A 才有的工具（空間向量、平面方程式等）。",
-   "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；上游沒有逐題位通過率，所以 p_by_position 留空。"
+   "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；p_by_position 留空：學測官方逐題位答對率每年的題型位置不同，要用 question-bank-builder 匯入後的 分析/baseline.json（workflow.py init --baseline）才有題位目標；上游 111～115 年同題號通過率中位數（difficulty-profile.json）收在 gsat_position_p（出處寫在該欄位的 source），只供參考，不進品質關卡",
+   "unit_families": {
+    "families": {
+     "數與式": [
+      "N-10-1",
+      "N-10-2",
+      "N-10-5",
+      "N-10-7"
+     ],
+     "指數與對數": [
+      "N-10-3",
+      "N-10-4",
+      "F-11B-2"
+     ],
+     "多項式函數": [
+      "A-10-1",
+      "A-10-2",
+      "F-10-1",
+      "F-10-2",
+      "F-10-3"
+     ],
+     "直線與圓": [
+      "G-10-1",
+      "G-10-2",
+      "G-10-3",
+      "G-10-4"
+     ],
+     "三角": [
+      "G-10-5",
+      "G-10-6",
+      "G-10-7",
+      "N-11B-1",
+      "F-11B-1"
+     ],
+     "數列與級數": [
+      "N-10-6"
+     ],
+     "排列組合": [
+      "D-10-1",
+      "D-10-3"
+     ],
+     "機率": [
+      "D-10-4",
+      "D-11B-1"
+     ],
+     "數據分析": [
+      "D-10-2",
+      "D-11B-2"
+     ],
+     "矩陣": [
+      "A-11B-1"
+     ],
+     "平面向量": [
+      "G-11B-1",
+      "G-11B-2"
+     ],
+     "空間概念與球面": [
+      "S-11B-1",
+      "G-11B-4"
+     ],
+     "單點透視": [
+      "G-11B-3"
+     ],
+     "圓錐曲線": [
+      "S-11B-2"
+     ]
+    },
+    "required": [
+     "矩陣",
+     "空間概念與球面",
+     "多項式函數",
+     "直線與圓",
+     "三角",
+     "指數與對數",
+     "排列組合",
+     "機率",
+     "數據分析"
+    ],
+    "caps": {
+     "數列與級數": 2,
+     "排列組合": 2,
+     "機率": 3,
+     "矩陣": 2,
+     "空間概念與球面": 3,
+     "數據分析": 2
+    },
+    "floors": {
+     "多項式函數": 2
+    },
+    "any_max": 5,
+    "own_code": "11B",
+    "own_items": [
+     3,
+     10
+    ],
+    "other_code": "11A",
+    "source": "niansia/taiwan-exam（MIT，© 2026 niansia）validate_math_layout_contract.py 對 111～115 年官方卷逐題分類的單元家族與每卷範圍；代碼表原樣收錄",
+    "note": "第貳部分題組算三題；每題依第一個對得到的代碼歸類；只提醒（gates.py【學測卷面】）"
+   },
+   "gates": {
+    "difficulty": {
+     "mean_p": [
+      0.33,
+      0.55
+     ],
+     "share": {
+      "易": [
+       0.0,
+       0.25
+      ],
+      "中": [
+       0.2,
+       0.55
+      ],
+      "難": [
+       0.3,
+       0.75
+      ]
+     }
+    }
+   },
+   "gsat_position_p": {
+    "years": [
+     111,
+     112,
+     113,
+     114,
+     115
+    ],
+    "p_median": [
+     0.55,
+     0.68,
+     0.56,
+     0.44,
+     0.58,
+     0.53,
+     0.27,
+     0.54,
+     0.39,
+     0.46,
+     0.31,
+     0.29,
+     0.45,
+     0.36,
+     0.28,
+     0.22,
+     0.07,
+     0.64,
+     null,
+     null
+    ],
+    "p_iqr": [
+     [
+      0.52,
+      0.58
+     ],
+     [
+      0.49,
+      0.77
+     ],
+     [
+      0.55,
+      0.62
+     ],
+     [
+      0.35,
+      0.49
+     ],
+     [
+      0.45,
+      0.65
+     ],
+     [
+      0.38,
+      0.54
+     ],
+     [
+      0.23,
+      0.3
+     ],
+     [
+      0.43,
+      0.56
+     ],
+     [
+      0.35,
+      0.42
+     ],
+     [
+      0.44,
+      0.46
+     ],
+     [
+      0.29,
+      0.47
+     ],
+     [
+      0.28,
+      0.39
+     ],
+     [
+      0.44,
+      0.48
+     ],
+     [
+      0.23,
+      0.38
+     ],
+     [
+      0.25,
+      0.38
+     ],
+     [
+      0.16,
+      0.39
+     ],
+     [
+      0.03,
+      0.08
+     ],
+     [
+      0.56,
+      0.68
+     ],
+     null,
+     null
+    ],
+    "years_with_data": [
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     0,
+     0
+    ],
+    "null_positions": [
+     {
+      "nums": [
+       19,
+       20
+      ],
+      "why": "上游 111～115 年只有 0 年有這個題號的答對率或得分率（其他年是非選或沒有這個題號），不足五年不收"
+     }
+    ],
+    "note": "凡是上游 111～115 年五年都有數字的題號都收（0.11.0 驗收後補齊，例如社會第 39 題）；五年不齊的才留空，原因寫在 null_positions。同一題號各年的題型不一定相同（例如混合題區有的年份是單選、有的是多選），metric_mix 列出混合了答對率與得分率的題號，數字只當同區段的大致難度。",
+    "use": "只當出題與審查時的參考：寫 target_pass_rate 或 estimated_p 時可對照同題號的中位數與四分位距。不參與 check 的難度關卡；p_by_position 刻意保持空白（有了它 workflow 會改走會考的題位藍圖，gates 也會拿它比對易中難題數）。",
+    "source": "niansia/taiwan-exam 的 exam_packs/學測/subjects/<科目>/blueprints/difficulty-profile.json（108 課綱段 by_question_number 的 p_median、p_q25、p_q75、count；MIT，© 2026 niansia，授權檔同 LICENSE-taiwan-cap-exam）；原始數字是大考中心公布的 111～115 年各題答對率（單選、選填）與得分率（多選）"
+   }
   },
   "gsat-社會": {
    "scope": [
@@ -1973,7 +3092,387 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
      ]
     }
    },
-   "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；上游沒有逐題位通過率，所以 p_by_position 留空。"
+   "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；p_by_position 留空：學測官方逐題位答對率每年的題型位置不同，要用 question-bank-builder 匯入後的 分析/baseline.json（workflow.py init --baseline）才有題位目標；上游 111～115 年同題號通過率中位數（difficulty-profile.json）收在 gsat_position_p（出處寫在該欄位的 source），只供參考，不進品質關卡",
+   "gsat_position_p": {
+    "years": [
+     111,
+     112,
+     113,
+     114,
+     115
+    ],
+    "p_median": [
+     0.67,
+     0.49,
+     0.72,
+     0.53,
+     0.75,
+     0.79,
+     0.47,
+     0.52,
+     0.56,
+     0.61,
+     0.36,
+     0.6,
+     0.54,
+     0.52,
+     0.51,
+     0.43,
+     0.32,
+     0.56,
+     0.44,
+     0.42,
+     0.67,
+     0.64,
+     0.61,
+     0.5,
+     0.45,
+     0.7,
+     0.71,
+     0.52,
+     0.49,
+     0.46,
+     0.59,
+     0.36,
+     0.47,
+     0.58,
+     0.53,
+     0.6,
+     0.43,
+     null,
+     0.64,
+     null,
+     0.46,
+     null,
+     null,
+     null,
+     0.55,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    "p_iqr": [
+     [
+      0.6,
+      0.69
+     ],
+     [
+      0.38,
+      0.64
+     ],
+     [
+      0.68,
+      0.8
+     ],
+     [
+      0.44,
+      0.75
+     ],
+     [
+      0.69,
+      0.81
+     ],
+     [
+      0.71,
+      0.83
+     ],
+     [
+      0.42,
+      0.48
+     ],
+     [
+      0.49,
+      0.68
+     ],
+     [
+      0.43,
+      0.6
+     ],
+     [
+      0.59,
+      0.7
+     ],
+     [
+      0.33,
+      0.67
+     ],
+     [
+      0.5,
+      0.62
+     ],
+     [
+      0.43,
+      0.58
+     ],
+     [
+      0.45,
+      0.56
+     ],
+     [
+      0.44,
+      0.62
+     ],
+     [
+      0.36,
+      0.46
+     ],
+     [
+      0.31,
+      0.41
+     ],
+     [
+      0.49,
+      0.69
+     ],
+     [
+      0.35,
+      0.57
+     ],
+     [
+      0.3,
+      0.64
+     ],
+     [
+      0.37,
+      0.74
+     ],
+     [
+      0.47,
+      0.69
+     ],
+     [
+      0.39,
+      0.69
+     ],
+     [
+      0.37,
+      0.58
+     ],
+     [
+      0.3,
+      0.56
+     ],
+     [
+      0.58,
+      0.87
+     ],
+     [
+      0.58,
+      0.71
+     ],
+     [
+      0.42,
+      0.74
+     ],
+     [
+      0.38,
+      0.57
+     ],
+     [
+      0.39,
+      0.66
+     ],
+     [
+      0.4,
+      0.6
+     ],
+     [
+      0.21,
+      0.45
+     ],
+     [
+      0.35,
+      0.57
+     ],
+     [
+      0.41,
+      0.74
+     ],
+     [
+      0.41,
+      0.65
+     ],
+     [
+      0.4,
+      0.71
+     ],
+     [
+      0.41,
+      0.52
+     ],
+     null,
+     [
+      0.62,
+      0.64
+     ],
+     null,
+     [
+      0.43,
+      0.54
+     ],
+     null,
+     null,
+     null,
+     [
+      0.51,
+      0.76
+     ],
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    "years_with_data": [
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     4,
+     5,
+     3,
+     5,
+     4,
+     4,
+     4,
+     5,
+     2,
+     4,
+     4,
+     1,
+     3,
+     3,
+     3,
+     3,
+     2,
+     4,
+     1,
+     4,
+     3,
+     4,
+     2,
+     3,
+     4,
+     2,
+     2,
+     1
+    ],
+    "null_positions": [
+     {
+      "nums": [
+       49,
+       56,
+       65
+      ],
+      "why": "上游 111～115 年只有 1 年有這個題號的答對率或得分率（其他年是非選或沒有這個題號），不足五年不收"
+     },
+     {
+      "nums": [
+       46,
+       54,
+       60,
+       63,
+       64
+      ],
+      "why": "上游 111～115 年只有 2 年有這個題號的答對率或得分率（其他年是非選或沒有這個題號），不足五年不收"
+     },
+     {
+      "nums": [
+       40,
+       50,
+       51,
+       52,
+       53,
+       58,
+       61
+      ],
+      "why": "上游 111～115 年只有 3 年有這個題號的答對率或得分率（其他年是非選或沒有這個題號），不足五年不收"
+     },
+     {
+      "nums": [
+       38,
+       42,
+       43,
+       44,
+       47,
+       48,
+       55,
+       57,
+       59,
+       62
+      ],
+      "why": "上游 111～115 年只有 4 年有這個題號的答對率或得分率（其他年是非選或沒有這個題號），不足五年不收"
+     }
+    ],
+    "note": "凡是上游 111～115 年五年都有數字的題號都收（0.11.0 驗收後補齊，例如社會第 39 題）；五年不齊的才留空，原因寫在 null_positions。同一題號各年的題型不一定相同（例如混合題區有的年份是單選、有的是多選），metric_mix 列出混合了答對率與得分率的題號，數字只當同區段的大致難度。",
+    "use": "只當出題與審查時的參考：寫 target_pass_rate 或 estimated_p 時可對照同題號的中位數與四分位距。不參與 check 的難度關卡；p_by_position 刻意保持空白（有了它 workflow 會改走會考的題位藍圖，gates 也會拿它比對易中難題數）。",
+    "source": "niansia/taiwan-exam 的 exam_packs/學測/subjects/<科目>/blueprints/difficulty-profile.json（108 課綱段 by_question_number 的 p_median、p_q25、p_q75、count；MIT，© 2026 niansia，授權檔同 LICENSE-taiwan-cap-exam）；原始數字是大考中心公布的 111～115 年各題答對率（單選、選填）與得分率（多選）"
+   }
   },
   "gsat-自然": {
    "scope": [
@@ -1996,7 +3495,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
      "section": "選擇題",
      "points_each": 2,
      "options": 5,
-     "multi": 4,
+     "multi": 3,
      "strand_block": 1
     },
     {
@@ -2006,7 +3505,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
      "section": "選擇題",
      "points_each": 2,
      "options": 5,
-     "multi": 4,
+     "multi": 2,
      "strand_block": 2
     },
     {
@@ -2026,7 +3525,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
      "section": "選擇題",
      "points_each": 2,
      "options": 5,
-     "multi": 4,
+     "multi": 3,
      "strand_block": 4
     },
     {
@@ -2072,7 +3571,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
      3
     ]
    },
-   "rules_note": "第 1～36 題是四段各 9 題，物理、化學、生物、地科各占一段（順序自定，記在 meta）；多選 111～115 年是 12～19 題，這裡預設每段 4 題共 16 題。第貳部分 111～115 年最後題號 56～60、每組至少一題非選，至少兩組真的要用到兩科以上。第貳部分的題組大小與題型分配是依 115 年題數平均分的，實際自己調整。",
+   "rules_note": "第 1～36 題是四段各 9 題，物理、化學、生物、地科各占一段（順序自定，記在 meta）；多選 111～115 年是 12～19 題，這裡照 115 年預設四段 3／2／4／3 共 12 題；每題多選題幹印「（應選 n 項）」，n 要等於答案數。第壹部分 111～115 年每年有 3～6 個題組（至少 3 組、6 題以上），藍圖沒有替 1～36 排題組，寫題時自己在段內組。第貳部分 111～115 年最後題號 56～60、每組至少一題非選，至少兩組真的要用到兩科以上。第貳部分的題組大小與題型分配是依 115 年題數平均分的，實際自己調整。",
    "gates": {
     "difficulty": {
      "mean_p": [
@@ -2081,7 +3580,495 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
      ]
     }
    },
-   "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；上游沒有逐題位通過率，所以 p_by_position 留空。"
+   "source": "題數、題型、配分、作答時間與計分方式取自大考中心公布的 111 學年度起學測參考試卷架構與 115 學年度學測試題本，經 alenhu2005/taiwan-cap-exam（commit b0ddb9c，MIT；衍生自 niansia/taiwan-exam）的 exam_packs/學測/official-baseline.json、115 年版面量測檔與 references/current-gsat-*-form.md 整理後改寫；p_by_position 留空：學測官方逐題位答對率每年的題型位置不同，要用 question-bank-builder 匯入後的 分析/baseline.json（workflow.py init --baseline）才有題位目標；上游 111～115 年同題號通過率中位數（difficulty-profile.json）收在 gsat_position_p（出處寫在該欄位的 source），只供參考，不進品質關卡",
+   "gsat_position_p": {
+    "years": [
+     111,
+     112,
+     113,
+     114,
+     115
+    ],
+    "p_median": [
+     0.66,
+     0.73,
+     0.56,
+     0.58,
+     0.59,
+     0.57,
+     0.65,
+     0.7,
+     0.56,
+     0.65,
+     0.57,
+     0.5,
+     0.41,
+     0.54,
+     0.47,
+     0.65,
+     0.55,
+     0.6,
+     0.54,
+     0.62,
+     0.54,
+     0.47,
+     0.62,
+     0.56,
+     0.53,
+     0.4,
+     0.51,
+     0.62,
+     0.64,
+     0.52,
+     0.66,
+     0.59,
+     0.51,
+     0.63,
+     0.5,
+     0.5,
+     0.63,
+     null,
+     0.65,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     0.52,
+     null
+    ],
+    "p_iqr": [
+     [
+      0.49,
+      0.7
+     ],
+     [
+      0.51,
+      0.83
+     ],
+     [
+      0.54,
+      0.61
+     ],
+     [
+      0.57,
+      0.59
+     ],
+     [
+      0.49,
+      0.6
+     ],
+     [
+      0.51,
+      0.62
+     ],
+     [
+      0.59,
+      0.74
+     ],
+     [
+      0.66,
+      0.79
+     ],
+     [
+      0.35,
+      0.6
+     ],
+     [
+      0.59,
+      0.77
+     ],
+     [
+      0.57,
+      0.61
+     ],
+     [
+      0.49,
+      0.54
+     ],
+     [
+      0.34,
+      0.58
+     ],
+     [
+      0.52,
+      0.65
+     ],
+     [
+      0.45,
+      0.52
+     ],
+     [
+      0.55,
+      0.66
+     ],
+     [
+      0.52,
+      0.6
+     ],
+     [
+      0.5,
+      0.63
+     ],
+     [
+      0.41,
+      0.75
+     ],
+     [
+      0.4,
+      0.63
+     ],
+     [
+      0.5,
+      0.68
+     ],
+     [
+      0.46,
+      0.52
+     ],
+     [
+      0.58,
+      0.67
+     ],
+     [
+      0.49,
+      0.64
+     ],
+     [
+      0.46,
+      0.67
+     ],
+     [
+      0.38,
+      0.56
+     ],
+     [
+      0.32,
+      0.7
+     ],
+     [
+      0.42,
+      0.63
+     ],
+     [
+      0.5,
+      0.65
+     ],
+     [
+      0.4,
+      0.69
+     ],
+     [
+      0.55,
+      0.67
+     ],
+     [
+      0.5,
+      0.66
+     ],
+     [
+      0.48,
+      0.59
+     ],
+     [
+      0.63,
+      0.71
+     ],
+     [
+      0.44,
+      0.56
+     ],
+     [
+      0.43,
+      0.55
+     ],
+     [
+      0.62,
+      0.68
+     ],
+     null,
+     [
+      0.61,
+      0.7
+     ],
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     [
+      0.4,
+      0.55
+     ],
+     null
+    ],
+    "years_with_data": [
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     5,
+     1,
+     5,
+     2,
+     3,
+     4,
+     3,
+     4,
+     4,
+     2,
+     4,
+     4,
+     2,
+     3,
+     2,
+     4,
+     2,
+     1,
+     5,
+     3
+    ],
+    "null_positions": [
+     {
+      "nums": [
+       38,
+       54
+      ],
+      "why": "上游 111～115 年只有 1 年有這個題號的答對率或得分率（其他年是非選或沒有這個題號），不足五年不收"
+     },
+     {
+      "nums": [
+       40,
+       46,
+       49,
+       51,
+       53
+      ],
+      "why": "上游 111～115 年只有 2 年有這個題號的答對率或得分率（其他年是非選或沒有這個題號），不足五年不收"
+     },
+     {
+      "nums": [
+       41,
+       43,
+       50,
+       56
+      ],
+      "why": "上游 111～115 年只有 3 年有這個題號的答對率或得分率（其他年是非選或沒有這個題號），不足五年不收"
+     },
+     {
+      "nums": [
+       42,
+       44,
+       45,
+       47,
+       48,
+       52
+      ],
+      "why": "上游 111～115 年只有 4 年有這個題號的答對率或得分率（其他年是非選或沒有這個題號），不足五年不收"
+     }
+    ],
+    "note": "凡是上游 111～115 年五年都有數字的題號都收（0.11.0 驗收後補齊，例如社會第 39 題）；五年不齊的才留空，原因寫在 null_positions。同一題號各年的題型不一定相同（例如混合題區有的年份是單選、有的是多選），metric_mix 列出混合了答對率與得分率的題號，數字只當同區段的大致難度。",
+    "use": "只當出題與審查時的參考：寫 target_pass_rate 或 estimated_p 時可對照同題號的中位數與四分位距。不參與 check 的難度關卡；p_by_position 刻意保持空白（有了它 workflow 會改走會考的題位藍圖，gates 也會拿它比對易中難題數）。",
+    "source": "niansia/taiwan-exam 的 exam_packs/學測/subjects/<科目>/blueprints/difficulty-profile.json（108 課綱段 by_question_number 的 p_median、p_q25、p_q75、count；MIT，© 2026 niansia，授權檔同 LICENSE-taiwan-cap-exam）；原始數字是大考中心公布的 111～115 年各題答對率（單選、選填）與得分率（多選）",
+    "metric_mix": {
+     "1": {
+      "answer_rate": 4,
+      "score_rate": 1
+     },
+     "2": {
+      "answer_rate": 2,
+      "score_rate": 3
+     },
+     "3": {
+      "answer_rate": 4,
+      "score_rate": 1
+     },
+     "4": {
+      "answer_rate": 2,
+      "score_rate": 3
+     },
+     "5": {
+      "answer_rate": 2,
+      "score_rate": 3
+     },
+     "6": {
+      "answer_rate": 2,
+      "score_rate": 3
+     },
+     "7": {
+      "answer_rate": 3,
+      "score_rate": 2
+     },
+     "8": {
+      "answer_rate": 1,
+      "score_rate": 4
+     },
+     "9": {
+      "answer_rate": 3,
+      "score_rate": 2
+     },
+     "10": {
+      "answer_rate": 4,
+      "score_rate": 1
+     },
+     "11": {
+      "answer_rate": 1,
+      "score_rate": 4
+     },
+     "12": {
+      "answer_rate": 2,
+      "score_rate": 3
+     },
+     "13": {
+      "answer_rate": 4,
+      "score_rate": 1
+     },
+     "14": {
+      "answer_rate": 4,
+      "score_rate": 1
+     },
+     "16": {
+      "answer_rate": 3,
+      "score_rate": 2
+     },
+     "17": {
+      "answer_rate": 2,
+      "score_rate": 3
+     },
+     "18": {
+      "answer_rate": 3,
+      "score_rate": 2
+     },
+     "19": {
+      "answer_rate": 3,
+      "score_rate": 2
+     },
+     "20": {
+      "answer_rate": 3,
+      "score_rate": 2
+     },
+     "21": {
+      "answer_rate": 3,
+      "score_rate": 2
+     },
+     "22": {
+      "answer_rate": 3,
+      "score_rate": 2
+     },
+     "24": {
+      "answer_rate": 2,
+      "score_rate": 3
+     },
+     "25": {
+      "answer_rate": 2,
+      "score_rate": 3
+     },
+     "26": {
+      "answer_rate": 3,
+      "score_rate": 2
+     },
+     "27": {
+      "answer_rate": 2,
+      "score_rate": 3
+     },
+     "28": {
+      "answer_rate": 2,
+      "score_rate": 3
+     },
+     "29": {
+      "answer_rate": 3,
+      "score_rate": 2
+     },
+     "30": {
+      "answer_rate": 2,
+      "score_rate": 3
+     },
+     "31": {
+      "answer_rate": 2,
+      "score_rate": 3
+     },
+     "32": {
+      "answer_rate": 3,
+      "score_rate": 2
+     },
+     "33": {
+      "answer_rate": 3,
+      "score_rate": 2
+     },
+     "34": {
+      "answer_rate": 3,
+      "score_rate": 2
+     },
+     "35": {
+      "answer_rate": 1,
+      "score_rate": 4
+     },
+     "37": {
+      "answer_rate": 2,
+      "score_rate": 3
+     },
+     "39": {
+      "answer_rate": 2,
+      "score_rate": 3
+     },
+     "55": {
+      "answer_rate": 4,
+      "score_rate": 1
+     }
+    }
+   }
   },
   "school-國小": {
    "stage": "國小",
@@ -2943,9 +4930,377 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/forms.json" <<'AGENT_LAZYPA
    "評鑑"
   ]
  },
- "form_fields_note": "每個卷型至少有 stage（國小／國中／高中）、exam（會考／學測／段考）、subject、summary、time_minutes、layout；layout 每段 from～to 是題號，type 是 choice（單選）、multi（多選）、fill（填充／選填）、truefalse（是非）、match（配合）、mixed（混合題組，小題的 item_type 寫在 parts 或依 mix 分配）、essay（非選）、writing（寫作）。gates 是這個卷型覆寫的品質門檻，格式和 assets/stage-gates.json 相同（依關卡分組，例如 {\"difficulty\": {\"mean_p\": [0.45, 0.65]}}）；可省略，省略就用學習階段與考試的預設。"
+ "form_fields_note": "每個卷型至少有 stage（國小／國中／高中）、exam（會考／學測／段考）、subject、summary、time_minutes、layout；layout 每段 from～to 是題號，type 是 choice（單選）、multi（多選）、fill（填充／選填）、truefalse（是非）、match（配合）、mixed（混合題組，小題的 item_type 寫在 parts 或依 mix 分配）、essay（非選）、writing（寫作）。gates 是這個卷型覆寫的品質門檻，格式和 assets/stage-gates.json 相同（依關卡分組，例如 {\"difficulty\": {\"mean_p\": [0.45, 0.65]}}）；可省略，省略就用學習階段與考試的預設。gsat_position_p（只有學測卷型）：p_median 與 p_iqr 依題號排列（index 0 是第 1 題，只含主編號，不含另起編號的中譯英與作文），null 表示對不上 115 年架構；years_with_data 是 5 年中有數字的年數；它只是參考，不會讓卷型被當成有題位通過率。"
 }
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_ASSETS_FORMS_JSON_2EBCD1F4F6
+
+# mock-exam-builder/assets/gsat-distributions.json
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/gsat-distributions.json")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/gsat-distributions.json" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_ASSETS_GSAT_DISTRIBUTIONS_JSON_A99FE35277'
+{
+ "schema": "mock-exam-builder/gsat-distributions/1",
+ "說明": "學測卷面的分布、單元、卷型年度與難度分級門檻，給 scripts/gsat_dist.py 讀（gates.py【學測卷面】最後呼叫）。只提醒：不改任何卷的結束碼。要調整門檻改這裡，不改程式。",
+ "出處": "數字取自 niansia/taiwan-exam（MIT，© 2026 niansia）對 111～115 年學測官方卷的量測（validate_social_item_design.py、validate_math_curriculum.py、validate_math_layout_contract.py、validate_math_difficulty_design.py、current-gsat-*-form.md、current-form-literacy-load.md、difficulty-calibration.md）；欄位、程式與說明文字為重寫。",
+ "skeleton_min_chars": {"國文": 4500, "自然": 5000, "社會": 5000, "數學": 1200, "英語": 6000},
+ "skeleton_note": "題本文字（題組材料各算一次＋每題題幹、選項、小題，去空白）少於這個數就當骨架卷：分布提醒先不看（藍圖、縮小版、測試用的空殼卷不會被洗版）",
+ "reference_year": 115,
+ "reference_year_note": "forms.json 的 gsat-* 卷型只有 115 年架構；116 年以後出的模擬卷沿用 115 年架構，meta.year 寫模擬年、meta.reference_year 寫參考年 115，不需要 116 年原卷。",
+ "chinese": {
+  "group_zone": [6, 24],
+  "groups": [6, 8],
+  "group_size_max": 5,
+  "long_group_chars": 1000,
+  "long_groups_max": 2
+ },
+ "science": {
+  "part1_last": 36,
+  "part2_groups": 6,
+  "part2_group_size": [3, 6],
+  "part2_mix": {"choice": 6, "multi": 6, "essay": 8},
+  "theme_cap": 6,
+  "visual": {"cite_items_min": 8, "kinds_min": 4, "disciplines_min": 4}
+ },
+ "social": {
+  "bands": {"part1": [35, 46], "part2": [21, 29], "part2_single": [11, 19], "part2_essay": [9, 11],
+            "part2_groups": [8, 11], "total": [64, 67]},
+  "bands_note": "111～115 年第壹部分 46／45／35／42／38 題，第貳部分 21／21／29／22／27 題（單選 11～19、非選 9～11、題組 8～11 組），全卷 64～67 題",
+  "civics_themes_min": 3,
+  "breadth": {
+   "歷": {"臺灣史": ["ABCDEF", 2], "中國與東亞": ["GHIJ", 2], "世界史": ["KLMNO", 2]},
+   "地": {"地理技能": ["A", 1], "地理系統": ["B", 3], "地理視野": ["C", 2]},
+   "公": {"社會生活的組織及制度": ["B", 4]}
+  },
+  "visual": {"kinds_min": 4, "photos_min": 2, "strands_min": 3, "cite_items_min": 18, "materials_plan": [12, 15]}
+ },
+ "math": {
+  "stem_median_max": 150,
+  "stem_last": 17,
+  "context_repeat_items": 3,
+  "context_stopwords": ["試選出正確的選項", "選出正確的選項", "坐標平面上", "坐標空間中", "化為最簡分數", "最簡分數",
+                        "如圖所示", "下列敘述", "下列選項", "何者正確", "哪些正確", "所有可能", "根據題意", "依據題意",
+                        "根據上述", "非選擇題", "單選題", "正整數", "實數", "已知", "滿足", "其中", "試問", "下列",
+                        "何者", "哪些", "為何", "之值", "依題意", "作答", "回答", "試求", "求出"],
+  "context_stopchars": "的與且之是有為則若設令及和或在中上下個",
+  "forbidden_terms": ["線性獨立", "線性相依", "矩陣的秩", "特徵值", "特徵向量", "微分", "導數", "導函數", "積分", "極限"],
+  "forbidden_terms_b": ["和角公式", "空間向量", "平面方程式", "線性變換"],
+  "sports_points_re": "和局|勝方|敗方|小組賽|聯賽",
+  "context_bands": {"dated-source": [5, 8], "pure-math": [4, 20], "neutral-application": [4, 20]},
+  "context_alias": {"有出處": "dated-source", "時事": "dated-source", "純數學": "pure-math", "一般應用": "neutral-application"},
+  "context_items": 20,
+  "family_cap": {"數學A": 4, "數學B": 5},
+  "b_strands": {"數與代數": ["N-", "A-"], "函數": ["F-"], "幾何與空間": ["G-", "S-"],
+                "資料與統計": ["D-10-2", "D-11B-2"], "計數與機率": ["D-10-1", "D-10-3", "D-10-4", "D-11B-1"]},
+  "b_strand_range": [2, 6],
+  "b_distinctive": {"球面": ["S-11B-1", "G-11B-4"], "單點透視": ["G-11B-3"], "週期正弦": ["F-11B-1"],
+                    "平面向量": ["G-11B-1", "G-11B-2"], "圓錐曲線": ["S-11B-2"]},
+  "b_rotation_must": ["球面", "單點透視"],
+  "sphere_codes": ["S-11B-1", "G-11B-4"],
+  "sphere_kinds": {"距離": "distance", "路線比較": "route", "導航限制": "navigation",
+                   "distance": "distance", "route": "route", "navigation": "navigation"},
+  "cubic_code": "F-10-2",
+  "cubic_range": [1, 2],
+  "counting_code": "D-10-3",
+  "rise_p_gap": 0.2,
+  "visual": {"materials_min": 4, "sections_min": 3, "kinds_min": 2}
+ },
+ "english": {
+  "visual": {"materials_min": 3, "sections_min": 2, "kinds_min": 2, "photos_min": 1}
+ },
+ "difficulty": {
+  "levels": ["易", "中", "難"],
+  "labeled_min": 10,
+  "request_tolerance": {"points": 3, "mean_p": 0.03, "share": 0.05},
+  "note": "上游用四級（簡單／中／中偏難／難），這裡沿用本技能的三級易中難（已決定，不改）；完整卷三級都要出現"
+ },
+ "corpus_roles": {
+  "main_years": [111, 115],
+  "prototype_years": [100, 110],
+  "note": "111～115 年（108 課綱）是分布與難度的主要依據；100～110 年只看範圍與題型原型，不拿來定題數分布；共同範圍的模擬考不當數A／數B 的分布依據"
+ }
+}
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_ASSETS_GSAT_DISTRIBUTIONS_JSON_A99FE35277
+
+# mock-exam-builder/assets/gsat-social-required-codes.json
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/gsat-social-required-codes.json")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/gsat-social-required-codes.json" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_ASSETS_GSAT_SOCIAL_REQUIRED_CODES_JSON_465EA891CB'
+{
+ "收錄說明": "學測社會考科可用的高一、高二部定必修學習內容碼白名單，原樣收錄自 niansia/taiwan-exam（MIT，© 2026 niansia）references/social-required-content-codes.json；代碼本身出自國家教育研究院公布的十二年國教社會領域課程綱要（見 source）。gates.py【學測卷面】用它提醒學習表現碼或選修、自創的代碼（只提醒）。（只把來源 PDF 的雜湊欄位 sha256 改名成 source_fingerprint，和 question-bank-builder 內附課綱同一個做法）",
+ "schema_version": 1,
+ "curriculum": "108課綱",
+ "stage": "普通型高級中等學校部定必修",
+ "source": {
+  "title": "十二年國民基本教育課程綱要國民中小學暨普通型高級中等學校─社會領域",
+  "publisher": "國家教育研究院",
+  "url": "https://stv.naer.edu.tw/data/course_outline/pta_18535_6408773_60398.pdf",
+  "retrieved_at": "2026-09-10",
+  "printed_pages": {
+   "歷史": "20–21",
+   "地理": "24–26",
+   "公民與社會": "27–36"
+  },
+  "source_fingerprint": "5ad53d3db32505c11213c05fefca761c727753dbfc7b76aef91260cf8c0568f5"
+ },
+ "notes": [
+  "本檔只列學測社會考科的高一、高二部定必修學習內容編碼，不含加深加廣選修。",
+  "歷/Geographic/Civics 後接數字與小寫字母的編碼，例如歷1b-Ⅴ-2，是學習表現碼，不是學習內容碼。",
+  "延伸探究可作為情境，得分所需的學科知識仍必須回到本白名單。"
+ ],
+ "domains": {
+  "歷史": [
+   "歷A-Ⅴ-1",
+   "歷Ba-Ⅴ-1",
+   "歷Ba-Ⅴ-2",
+   "歷Bb-Ⅴ-1",
+   "歷Bb-Ⅴ-2",
+   "歷Ca-Ⅴ-1",
+   "歷Ca-Ⅴ-2",
+   "歷Cb-Ⅴ-1",
+   "歷Cb-Ⅴ-2",
+   "歷Cb-Ⅴ-3",
+   "歷Da-Ⅴ-1",
+   "歷Da-Ⅴ-2",
+   "歷Da-Ⅴ-3",
+   "歷Db-Ⅴ-1",
+   "歷Db-Ⅴ-2",
+   "歷Db-Ⅴ-3",
+   "歷E-Ⅴ-1",
+   "歷F-Ⅴ-1",
+   "歷Ga-Ⅴ-1",
+   "歷Ga-Ⅴ-2",
+   "歷Gb-Ⅴ-1",
+   "歷Gb-Ⅴ-2",
+   "歷Ha-Ⅴ-1",
+   "歷Ha-Ⅴ-2",
+   "歷Hb-Ⅴ-1",
+   "歷Hb-Ⅴ-2",
+   "歷Ia-Ⅴ-1",
+   "歷Ia-Ⅴ-2",
+   "歷Ia-Ⅴ-3",
+   "歷Ib-Ⅴ-1",
+   "歷Ib-Ⅴ-2",
+   "歷Ib-Ⅴ-3",
+   "歷J-Ⅴ-1",
+   "歷K-Ⅴ-1",
+   "歷La-Ⅴ-1",
+   "歷La-Ⅴ-2",
+   "歷La-Ⅴ-3",
+   "歷Lb-Ⅴ-1",
+   "歷Lb-Ⅴ-2",
+   "歷Lb-Ⅴ-3",
+   "歷Ma-Ⅴ-1",
+   "歷Ma-Ⅴ-2",
+   "歷Mb-Ⅴ-1",
+   "歷Mb-Ⅴ-2",
+   "歷Mb-Ⅴ-3",
+   "歷Na-Ⅴ-1",
+   "歷Na-Ⅴ-2",
+   "歷Nb-Ⅴ-1",
+   "歷Nb-Ⅴ-2",
+   "歷Nb-Ⅴ-3",
+   "歷O-Ⅴ-1"
+  ],
+  "地理": [
+   "地Aa-Ⅴ-1",
+   "地Aa-Ⅴ-2",
+   "地Aa-Ⅴ-3",
+   "地Aa-Ⅴ-4",
+   "地Aa-Ⅴ-5",
+   "地Ab-Ⅴ-1",
+   "地Ab-Ⅴ-2",
+   "地Ab-Ⅴ-3",
+   "地Ac-Ⅴ-1",
+   "地Ac-Ⅴ-2",
+   "地Ac-Ⅴ-3",
+   "地Ba-Ⅴ-1",
+   "地Ba-Ⅴ-2",
+   "地Ba-Ⅴ-3",
+   "地Ba-Ⅴ-4",
+   "地Ba-Ⅴ-5",
+   "地Bb-Ⅴ-1",
+   "地Bb-Ⅴ-2",
+   "地Bb-Ⅴ-3",
+   "地Bb-Ⅴ-4",
+   "地Bc-Ⅴ-1",
+   "地Bc-Ⅴ-2",
+   "地Bc-Ⅴ-3",
+   "地Bd-Ⅴ-1",
+   "地Bd-Ⅴ-2",
+   "地Bd-Ⅴ-3",
+   "地Bd-Ⅴ-4",
+   "地Be-Ⅴ-1",
+   "地Be-Ⅴ-2",
+   "地Be-Ⅴ-3",
+   "地Be-Ⅴ-4",
+   "地Bf-Ⅴ-1",
+   "地Bf-Ⅴ-2",
+   "地Bf-Ⅴ-3",
+   "地Bf-Ⅴ-4",
+   "地Bg-Ⅴ-1",
+   "地Bg-Ⅴ-2",
+   "地Bg-Ⅴ-3",
+   "地Bg-Ⅴ-4",
+   "地Ca-Ⅴ-1",
+   "地Ca-Ⅴ-2",
+   "地Ca-Ⅴ-3",
+   "地Ca-Ⅴ-4",
+   "地Cb-Ⅴ-1",
+   "地Cb-Ⅴ-2",
+   "地Cb-Ⅴ-3",
+   "地Cb-Ⅴ-4",
+   "地Cc-Ⅴ-1",
+   "地Cc-Ⅴ-2",
+   "地Cc-Ⅴ-3",
+   "地Cc-Ⅴ-4",
+   "地Cd-Ⅴ-1",
+   "地Cd-Ⅴ-2",
+   "地Cd-Ⅴ-3",
+   "地Cd-Ⅴ-4",
+   "地Ce-Ⅴ-1",
+   "地Ce-Ⅴ-2",
+   "地Ce-Ⅴ-3",
+   "地Ce-Ⅴ-4",
+   "地Cf-Ⅴ-1",
+   "地Cf-Ⅴ-2",
+   "地Cf-Ⅴ-3",
+   "地Cf-Ⅴ-4",
+   "地Cg-Ⅴ-1",
+   "地Cg-Ⅴ-2",
+   "地Cg-Ⅴ-3",
+   "地Cg-Ⅴ-4",
+   "地Ch-Ⅴ-1",
+   "地Ch-Ⅴ-2",
+   "地Ch-Ⅴ-3",
+   "地Ch-Ⅴ-4",
+   "地Ch-Ⅴ-5",
+   "地Ci-Ⅴ-1",
+   "地Ci-Ⅴ-2",
+   "地Ci-Ⅴ-3",
+   "地Ci-Ⅴ-4",
+   "地Ci-Ⅴ-5"
+  ],
+  "公民與社會": [
+   "公Aa-Ⅴ-1",
+   "公Aa-Ⅴ-2",
+   "公Ab-Ⅴ-1",
+   "公Ab-Ⅴ-2",
+   "公Ab-Ⅴ-3",
+   "公Ab-Ⅴ-4",
+   "公Ac-Ⅴ-1",
+   "公Ac-Ⅴ-2",
+   "公Ac-Ⅴ-3",
+   "公Ad-Ⅴ-1",
+   "公Ad-Ⅴ-2",
+   "公Bb-Ⅴ-1",
+   "公Bc-Ⅴ-1",
+   "公Bc-Ⅴ-2",
+   "公Bd-Ⅴ-1",
+   "公Be-Ⅴ-1",
+   "公Be-Ⅴ-2",
+   "公Bf-Ⅴ-1",
+   "公Bf-Ⅴ-2",
+   "公Bg-Ⅴ-1",
+   "公Bg-Ⅴ-2",
+   "公Bh-Ⅴ-1",
+   "公Bh-Ⅴ-2",
+   "公Bh-Ⅴ-3",
+   "公Bi-Ⅴ-1",
+   "公Bi-Ⅴ-2",
+   "公Bi-Ⅴ-3",
+   "公Bi-Ⅴ-4",
+   "公Bj-Ⅴ-1",
+   "公Bj-Ⅴ-2",
+   "公Bj-Ⅴ-3",
+   "公Bj-Ⅴ-4",
+   "公Bk-Ⅴ-1",
+   "公Bl-Ⅴ-1",
+   "公Bm-Ⅴ-1",
+   "公Bm-Ⅴ-2",
+   "公Bn-Ⅴ-1",
+   "公Bn-Ⅴ-2",
+   "公Bo-Ⅴ-1",
+   "公Bo-Ⅴ-2",
+   "公Bo-Ⅴ-3",
+   "公Bo-Ⅴ-4",
+   "公Bo-Ⅴ-5",
+   "公Bo-Ⅴ-6",
+   "公Bq-Ⅴ-1",
+   "公Bq-Ⅴ-2",
+   "公Bq-Ⅴ-3",
+   "公Ca-Ⅴ-1",
+   "公Ca-Ⅴ-2",
+   "公Cb-Ⅴ-1",
+   "公Cb-Ⅴ-2",
+   "公Cc-Ⅴ-1",
+   "公Cc-Ⅴ-2",
+   "公Cd-Ⅴ-1",
+   "公Cd-Ⅴ-2",
+   "公Ce-Ⅴ-1",
+   "公Ce-Ⅴ-2",
+   "公Ce-Ⅴ-3",
+   "公Ce-Ⅴ-4",
+   "公Cf-Ⅴ-1",
+   "公Cf-Ⅴ-2",
+   "公Cg-Ⅴ-1",
+   "公Cg-Ⅴ-2",
+   "公Da-Ⅴ-1",
+   "公Da-Ⅴ-2",
+   "公Da-Ⅴ-3",
+   "公Db-Ⅴ-1",
+   "公Db-Ⅴ-2",
+   "公Dc-Ⅴ-1",
+   "公Dc-Ⅴ-2",
+   "公Dd-Ⅴ-1",
+   "公Dd-Ⅴ-2",
+   "公Dd-Ⅴ-3",
+   "公De-Ⅴ-1",
+   "公De-Ⅴ-2",
+   "公Df-Ⅴ-1",
+   "公Df-Ⅴ-2",
+   "公Df-Ⅴ-3"
+  ]
+ },
+ "ceec_assessment_targets": {
+  "歷史": [
+   "H1",
+   "H2",
+   "H3",
+   "H4",
+   "H5",
+   "H6",
+   "H7",
+   "H8",
+   "H9"
+  ],
+  "地理": [
+   "G1",
+   "G2",
+   "G3",
+   "G4",
+   "G5",
+   "G6",
+   "G7",
+   "G8",
+   "G9"
+  ],
+  "公民與社會": [
+   "C1",
+   "C2",
+   "C3",
+   "C4",
+   "C5",
+   "C6",
+   "C7"
+  ],
+  "跨科": [
+   "S1",
+   "S2",
+   "S3",
+   "S4",
+   "S5"
+  ]
+ }
+}
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_ASSETS_GSAT_SOCIAL_REQUIRED_CODES_JSON_465EA891CB
 
 # mock-exam-builder/assets/official-discrimination.json
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/official-discrimination.json")"
@@ -3082,7 +5437,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/assets/stage-gates.json" <<'AGENT_
     "units": {"level": "warn"},
     "item_design": {"level": "warn", "min_pick_rate": 0.05},
     "materials": {"level": "warn", "passage_overlap": 0.5, "stem_overlap": 0.6, "min_grams": 8, "passage_min_shared": 15, "stem_min_shared": 20, "passage_min_han": 40, "passage_min_words": 30, "stem_min_han": 50, "stem_min_words": 40, "max_papers": 200, "generic_sources": []},
-    "gsat_fingerprint": {"level": "error"}
+    "gsat_fingerprint": {"level": "error"},
+    "gsat_form": {"level": "warn", "science": {"part1_last": 36, "block_size": 9, "multi_range": [12, 19], "part1_groups_min": 3, "part1_grouped_items_min": 6, "part2_stimulus_median": 175, "part2_short_chars": 120, "part2_short_max": 2, "cross_groups_min": 2}, "writing": {"min_chars": 942, "task1_parts": [[80, 4], [400, 21]]}, "chinese": {"part2_limit": {"2": 20, "4": 40}}, "english": {"span_min": {"cloze": 11, "reading": 7, "vocab_hard": 4}}, "math": {"hard_p": 0.5, "very_hard_p": 0.4, "easy_p": 0.65, "hard_points_min": 67, "very_hard_points_min": 27, "easy_points_max": 10}}
   },
   "stages": {
     "國小": {
@@ -3589,6 +5945,10 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
 - 各大題標「（占 X 分）」，題目前有說明框（`sec.directions`，沒寫就依題型自動產生一句）。
 - 數學 A／B 選項用 (1)～(5)，選填題用 `{{answer}}` 標位置，印成「題號-格號」的格子；最後一頁是參考公式（數學 A 多和角公式）。
 - 題組跨頁時，從左頁開始，讓選文與題目在攤開的對頁。
+- 國綜：題組材料用楷書，段首縮兩字（框線與內距照舊）。
+- 國寫：封面注意事項寫國寫自己的重點（共二大題、用中文作答與例外、第一大題寫答題卷正面、第二大題寫背面、黑色墨水筆約 0.5～0.7 mm、不可用鉛筆、可用修正帶、答題卷只有一張）；12 pt、行距約 20 pt。每一大題從新的一頁開始，「一、」「二、」獨占一行、沒有題號欄；題文依空行分段，「請……」「問題（…）」或含「回答下列問題」「為題」的段落是要求段（明體、齊左），其餘是材料段（楷書、整段內縮兩字）；小題標籤自動補全形冒號，印成「問題（一）：」，續行縮排六字。題本是封面＋每大題一頁，不補空白頁湊偶數。
+- 數學：「＋－＝＜＞」印成半形運算子；40 字以內的行內算式（`$…$` 包起來的）整段不斷行；選填格和它前一個字、後面的標點（「。」）不拆開。
+- 英文：混合題的填充、簡答不印劃記格；第 50 題這類簡答題（混合題、`fill`、題文有「簡答」，或題目寫 `answer_line: true`）在題目下印一條作答線；47-48 合印見下表 `number_display`。
 
 ### 段考（`school-*`）
 
@@ -3624,6 +5984,11 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
 | `visual` | 題目 | 有 `visual` 沒有 `figure` 時，先呼叫 `figure.py` 畫成 `<輸出資料夾>/figures/q<題號>.svg` |
 | `fill_format`、`slots` | 題目 | 學測選填格數：`{"num": 2, "den": 1}`（分子 2 格、分母 1 格）或 `"slots": 3` |
 | `prompt` | 寫作題 | 寫作題的引導與題目 |
+| `option_layout` | 題目 | 指定選項排法，優先於自動判斷：`row`（全部一列）、`row-4`、`row-5`、`grid-3-2`（三個一列，五個時排成 3＋2）、`grid-2`／`2x2`、`stack`（一個一列），或 `cols-N` |
+| `number_display` | 題目 | 題本上印的題號，例如英文第 47 題寫 `"47-48"`；答案卷與審查版照用 `num` |
+| `suppress_question_display` | 題目 | `true` 且有別題的 `number_display` 含這個題號時，題本不另印這題（英文第 48 題）；答案卷與審查版照常列出 |
+| `answer_line` | 題目 | 學測題本在題目下印一條作答線（`true`）或不印（`false`）；沒寫時只有英文混合題的簡答題自動印 |
+| `page_break_before`、`page_break_reason` | 題目、題組 | 手動從新的一頁開始；要寫 `page_break_reason`（為什麼要換頁），沒寫會提醒 |
 
 題幹裡的 `___`（三個以上底線）、`＿＿`、`{{blank}}` 會印成填充線。
 
@@ -3633,7 +5998,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-and-rendering.md
 - 數學科另外把 `3/4` 這類簡單斜線分數改成直式，單一字母與點名（AB、ABC）用斜體；自然科只轉上下標（例如 `H_2O`）；其他科不動 `^`、`_`，除非題目裡明寫了上面的指令。
 - 圖片：PNG、JPEG、GIF、SVG、WebP，單檔 15 MB 以內。路徑一律經 `safe_asset_path` 檢查，跳出 paper.json 資料夾（`..`、絕對路徑、網址、符號連結）就略過並出 WARN；SVG 先經 `sanitize_svg` 去掉 script、事件屬性與外部連結；圖片都內嵌在 HTML 裡，不連外。
 - 圖在題幹下方置中（最寬 62%），或 `position: right` 放題幹右側（最寬 42%）；`options_are_images` 且選項是圖檔路徑時，選項排成兩欄或四欄。
-- 選項依最長選項的寬度自動排成四欄、兩欄或一欄（五個選項：數學一欄或五欄，其他另可三欄）。
+- 選項依最長選項的寬度自動排成四欄、兩欄或一欄（五個選項：數學一欄或五欄，其他另可三欄）；要固定排法就寫 `option_layout`。短數值五選項（例如 1、2、3、4、5）放得下就排一列，不因為題幹長就拆成兩列。
+- 改了題目數值或難度，圖要重畫：圖上的標示要和新的條件一致，不可留下第二組互相矛盾的數字。
 
 ## 答案卷與內部審查版
 
@@ -3729,6 +6095,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-checks.md" <<'AG
 - 學習階段與卷型
 - inspect：PDF 機械檢查
 - contract：各科版面規則
+- 學測卷面印出（contract 第 9 項）
 - html：固定頁面 HTML
 - density：和參考密度比較
 - provenance：出處標記
@@ -3813,7 +6180,32 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-checks.md" <<'AG
 | 會考社會題本不放作答區 | 會考社會 | WARN | — |
 | 正文字級（PDF 量字、HTML 讀 CSS） | 國小 | PDF：ERROR；HTML：WARN | 同左 |
 
-「攤開的左右兩頁」以第 1 頁為右頁計算：2–3、4–5… 是對頁，3–4 要翻頁。段考常單面印，所以段考只提醒。非選題號另起（選擇 1～25、非選 1～2）時，清單題目有 `sec`（第幾大題，從 0 起）就直接用；沒有就依印出順序對回 `paper.json`。
+「攤開的左右兩頁」以第 1 頁為右頁計算：2–3、4–5… 是對頁，3–4 要翻頁。段考常單面印，所以段考只提醒。非選題號另起（選擇 1～25、非選 1～2）時，清單題目有 `sec`（第幾大題，從 0 起）就直接用；沒有就依印出順序對回 `paper.json`。英文 47-48 合印（第 47 題 `number_display`、第 48 題 `suppress_question_display`）時，第 48 題不算「沒排進版面」；只寫 `suppress_question_display`、沒有題目的 `number_display` 含 48 時照樣 ERROR。
+
+## 學測卷面印出（contract 第 9 項）
+
+學測正式卷（`gsat-*`、official 版型）在 contract 最後再看「印出來的文字與排版」。**全部只提醒**，訊息都以「學測卷面：」開頭；同一類問題在一份卷合併成一則，列出題號，不會一題一則。題文類規則只在 PDF 那一輪報（只有 HTML 時才在 HTML 那一輪報），不會重複。頁數、字數與標題順序只看完整卷（題數到卷型的完整題數）。
+
+| 科目 | 提醒什麼 |
+| :-- | :-- |
+| 各科 | 完整卷少印卷型的標題，或順序不同（例如國綜依序是「第壹部分、選擇題（占76分）」「一、單選題（占48分）」「二、多選題（占28分）」「第貳部分、混合題或非選擇題（占24分）」）；作者自己在標題寫的「占 N 分」和那一段題目配分合計不同（「第X部分」管到下一個「第X部分」為止；沒寫占分、由 layout 自動補的不比；有題目沒配分就不比） |
+| 頁數與字數 | 完整卷題本頁數離 111～115 年官方題本很遠：國綜 12 頁、自然 19～20、社會 18～20、英文 12（各容許差 1 頁）；數學內文超過 7 頁（官方 6 頁）；國寫內文超過 2 頁。PDF 內文字數低於官方下限的八成（國綜 11,926、自然 13,517、社會 13,446 字，英文 3,321 詞）時另提醒內容偏少。字數和上游 `current-form-literacy-envelope.json` 同一個基準：去掉頁首頁尾與簽名列後的所有非空白字元（中文、標點、英數字都算），區間是 111～115 年五份官方卷的最小～最大；舊版只數中文字，官方自然卷也會被誤判偏少（0.11.0 驗收發現） |
+| 國綜第貳部分 | 非選不是（1）（2）兩小題；引導句沒以「…請回答下列問題：」作結；小題沒以「（占N分，作答字數：…以內。）」作結；單選沒寫「（占2分，單選題）」 |
+| 國綜、國寫字型（PDF） | 題組材料（國寫是材料段）大多印成明體或黑體；國寫的「請回答下列問題」、問題（一）（二）印成楷書。用字數算，Chrome 把楷書轉成 Type3 字型時看不出字型名，那些字不列入，所以「沒提醒」不等於確定是楷書，還是要看頁圖 |
+| 國寫 | 問題（一）（二）的字數限制後沒接「。（占N分）」；有兩個以上問題卻沒寫「請分項回答下列問題：」；第二大題（沒有小題、用「請以…為題」）沒寫「請回答下列問題：」；PDF 最後一頁字很少（幾乎空白的續頁） |
+| 數學 | 題文寫「向量AB」或用組合箭號、組合上橫線（U+20D7、U+0305）；用 Unicode 上下標字元（₂、ⁿ）；選填格數和答案位數不合（`fill_format` 的 `num`／`den` 對答案字元數，分數答案寫 `5/12`）；混合題題末沒標「（單選題，3分）」「（非選擇題，4分）」這類題型與配分；PDF 沒有內嵌明體或 Times 類西文字型；題幹最後一行只剩一兩個字（分數、上下標的小字與選填格不算一行） |
+| 數學、自然（PDF） | 五個短數值選項沒有排成一列（題目寫了 `option_layout` 就照作者的） |
+| 自然 | 有圖表的題目或題組，圖說與題文都沒有「圖N／表N」編號；圖說有編號但題文沒有引用 |
+| 英文 | 兩篇綜合測驗合計超過 410 個英文單詞（官方兩篇排在同一頁）；47、48 沒有合印成一題（提醒怎麼寫欄位）；合印了但第 47 題題文沒同時出現 47 與 48 兩格；混合題題末沒標「（填充題，4分）」「（多選題，4分）」「（簡答題，2分）」 |
+
+`render` 排版時另外只提醒兩件事（`layout.py`）：學測英文除了大題最後一頁，內文頁留白超過四分之一（超過原本 42% 上限的仍是舊訊息）；題目或題組寫了 `page_break_before` 卻沒寫 `page_break_reason`（一份卷合併成一則）。
+
+怎麼判斷、怎麼修：
+
+- 頁數警示帶是官方題本的量測，不是目標：新卷題目不同，頁數可以不同。頁數太少先看題目與材料是不是太短；太多先看留白與圖的大小。**不要縮小字級或行距硬湊頁數**。
+- 國綜、國寫的題末格式是卷面慣例，資料模型照用 `essay`＋`parts`；小題的配分與字數寫在小題文字最後。
+- 數學向量一律寫 `\vec{AB}`（箭號）或 `\overline{AB}`（線段）；上下標寫 `x^2`、`a_1`。
+- 英文 47-48 合印：第 47 題 `number_display: "47-48"`，題文放中文指示與含 `[47]`、`[48]` 兩格的摘要句，題末「（填充題，4分）」；第 48 題寫 `suppress_question_display: true`，題幹可寫「（與第 47 題合印）」。題本只印「47-48.」一題，答案卷與審查版照常列出兩題。
 
 ## html：固定頁面 HTML
 
@@ -3878,6 +6270,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-checks.md" <<'AG
 - 表格每一格有沒有裝得下（沒框線的表尤其看不出來）。
 - 字看起來的大小與粗細（字型名稱對，字還是可能看起來太小）。
 - 正式卷的封面、作答說明文字、頁首頁尾是否照該年度官方樣式（技能不帶官方頁面，只能比本機版型）。
+- 改了題目數值或難度之後，圖上的標示（數值、頻率、相位、數量）有沒有跟著改：圖要重畫，不可以留著和題幹矛盾的舊數字。
+- 楷書、明體字型角色：PDF 裡被轉成 Type3 的字型看不出名字，程式只能抓到「明確印成明體」的材料，其餘要看頁圖。
 - 每一頁都要轉圖、以看得清楚的倍率逐頁看；縮圖總覽只是導覽。
 
 ## 上游對照
@@ -3891,6 +6285,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/layout-checks.md" <<'AG
 | `validate_reference_page_density.py`、`validate_rendered_paper.py` | `density` | 完整改寫：參考值只存數字，由使用者本機量 |
 | `pdf_provenance.py` | `provenance` | 簡化：標記寫在 PDF 本身、清作者欄；不做 Ed25519 簽章（要另管金鑰，自己印來練習用不到） |
 | `verify_fixed_template_pdf.py` | `template-verify` | 簡化：比尺寸、遮罩後的版型像素與跑出題目區的文字；不比內容串流雜湊與頁碼字形 |
+
+學測卷面印出（contract 第 9 項）的頁數、字數區間與題末格式，整理自 niansia/taiwan-exam（MIT）的學測各科卷型說明與 `validate_*_layout_contract.py`；只取規則與量測數字，程式與說明文字為重寫，上游「擋卷」的項目在這裡一律只提醒。
 
 做法參考 alenhu2005/taiwan-cap-exam（MIT，© 2026 niansia、alenhu2005）的 inspect_hosted_pdf.py、pdf_provenance.py、safe_rendering.py、validate_chinese／english／math／natural／social／writing_layout_contract.py、validate_fixed_page_html.py、validate_reference_page_density.py、validate_rendered_paper.py、verify_fixed_template_pdf.py 與 references 的 pdf-provenance.md、rendering-security-review.md、layout-fidelity.md；程式／文字為重寫。
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_LAYOUT_CHECKS_MD_B30BA1FF33
@@ -4048,6 +6444,7 @@ python3 scripts/gates.py profile --form school-國小          # 看合併後的
 | 單元涵蓋 | 每題 `unit`、各單元題數在官方範圍 | — | — | — | 會考全六冊數學、國文、英語 |
 | 跨卷素材提醒 | 比對範圍內其他卷（同科、同學習階段）用過的文章、題幹、情境、圖表、圖檔、出處（`materials.py`） | 提醒 | 提醒 | 提醒 | — |
 | 學測原題 | 學測歷屆題指紋；沒有指紋只提醒、不算通過 | — | — | — | 學測 |
+| 學測卷面 | 和 111～115 年官方卷比結構、科別區塊、應選項數、代碼白名單、單元分布、難度配分、題組份量（見 `quality-gates.md`〈學測卷面〉） | — | — | — | 學測（固定只提醒） |
 
 ## 跨卷素材提醒
 
@@ -4079,6 +6476,7 @@ python3 scripts/gates.py profile --form school-國小          # 看合併後的
 - **自然**：會考完整卷至少 8 個主題（自訂），同一次主題最多 6 題（上游量測學測每章最多 5 題，取 6）。學測物理、化學、生物、地科每科至少 8 題、題數差 ≤3、每科至少 3 個主題、標探究能力的題目至少 14 題（上游）。
 - **國文**：會考完整卷學習內容 A（文字篇章）、B（文本表述）、C（文化內涵）都要考到（自訂，對應課綱三大類）；學測國綜測驗目標 A 至少一個、B1～B5 都要有（上游）。
 - **英語**：會考題組考「擷取訊息」至少 3 題、「推論」4、「統整解釋」3、「應用」1（上游逐題整理 113～115）；單題第 1 題看圖用 `forms.json` 原有的 `picture_single_min`。
+- **學測卷面**（上游 `niansia/taiwan-exam` 對 111～115 年官方卷的量測，固定只提醒）：自然 1～36 四段各 9 題一科、多選 12～19 題（111～115 年是 18／15／19／18／12）、第壹部分至少 3 組題組 6 題、第貳部分材料中位數 175 字、不到 120 字最多 2 組、合科題組至少 2 組（官方每卷兩組）；國寫第一大題 80 字 4 分＋400 字 21 分、兩大題至少 942 字；國綜作答小題 2 分 ≤20 字、4 分 ≤40 字；數學A／B 中偏難＋難約 70 分、難約 30 分（上游以預估答對率 0.50、0.40 為界，67／27 是 ±3 的下緣），簡單題（0.65 以上）少於 10 分，單元家族範圍見 `forms.json` 的 `unit_families`；英文跨句 12、跨段 8、詞彙中偏難 5 題，各容許少一題；社會一年內時事題 180 天內 4 題、5 份材料、兩部分各 4 題。
 - **圖像**：圖寬至少 600 像素（A4 半欄約 8 公分、200 dpi 約 630 像素，取整數，自訂）。會考完整卷圖表至少數學 14、社會 20、自然 30、國文 2、英語 3 張；學測數學 4、自然 16、社會 10、英文 3 張（上游量測，比最少的一年還低）。
 
 ## 詞彙表與字表
@@ -4292,7 +6690,13 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/paper-schema.md" <<'AGE
 | 題目 | `item_type`（混合題小題或選擇區塊裡的多選）、`slot`、`points`、依題型的 `answer`（單選字母、多選字母清單、填充字串清單、是非 O／X、配合字母清單；學測數學也用字母，排版印成 (1)～(5)）、`blanks`、`answer_format`、`answer_count`、`left`（配合題）、`minutes`、`answer_area` | `workflow-automation.md`、`layout-and-rendering.md` |
 | 題目 | `originality`（範本 `assets/originality-record.json`）、`difficulty_design`、`material`、`current_context`、`reasoning_ops`、`stimulus_removal`、`text_style`（文言／白話）、`glossary`、`targets`（學測國綜 A1～A6、B1～B5） | `originality-and-sourcing.md` |
 | 題目、題組 | `visual`（圖形規格：`chart`、`table`、`map`、`geometry`、`numberline`、`coordinate`、`photo`；`render` 會用 `figure.py` 畫好填進 `figure` 或題組的 `stimulus_img`）、`visual_options`（四個選項都是圖時的四個規格）；`figure` 可帶 `caption`、`alt`、`generated`、`position`、`width_pt`、`credit`、`license`、`source_url` | `figures-and-photos.md` |
+| 題組 | `inline_blanks: true`（克漏字、文意選填、篇章結構：空格編號寫在 `stimulus_text` 裡，例如 `__11__`；題本只印題號與選項，題目的題幹〔例如「文章第 11 格」〕只出現在審查版） | `quality-gates.md`〈學測卷面〉 |
+| 題目 | `reasoning_span`（學測英文：`local`、`cross_sentence`、`cross_paragraph`、`text_visual`） | `quality-gates.md`〈學測卷面〉 |
+| 題目 | 學測數學：`scope_status`（`direct`／`defined-bridge`）、`context_class`（`pure-math`／`neutral-application`／`dated-source`）、`topic_family`、`mechanism`（數A 三次函數）、`sphere_task`（數B 球面題：`kind`、`conversion_only`） | `quality-gates.md`〈學測卷面：分布與範圍〉 |
+| meta | 學測：`reference_year`（參考的官方架構年，目前 115）、`distinctive_rotation`（數B：`previous` 前兩份卷用過的特色機制）、`difficulty_request`（使用者指定難度：`quote`、`mean_p`、`share`、`hard_points`）；學測卷沒給範圍時，`paper.py check` 用 `meta.books` 裡的高中範圍字串或卷型的 `scope`（例如「10年級必修數學」）比出題範圍，範圍外只提醒 | `quality-gates.md`〈學測卷面：分布與範圍〉 |
+| 題目（學測，延伸 B） | 數學：`difficulty_design.decisions[]` 可寫成 `{id, kind, trigger_evidence, text}`、`bottlenecks`、`near_value`／`near_value_from`、`shortcut_search`、`shortest_route`、`figure.removal_test`、`originality.nearest_diff`；英文：`vocabulary_challenge`（`band`、`cross_clause`）、`evidence_span`、`distractor_competition`；國綜：`core_classical: true`；`data_sources[]` 可加 `source_family`、`publisher`、`title`、`rights`、`verified`、`verified_facts`、`primary`；meta：`trial_feedback` | `quality-gates.md`〈學測卷面〉延伸 B |
 | 寫作題 | `material_sources`（每段材料的 `ref`、`url`）；學測國寫、段考寫作的樣卷級分照卷型 `rules.writing.samples` | `originality-and-sourcing.md` |
+| 學測國綜、自然、社會、國寫（`gsat_fields`） | 題目：`skill`（寫「語文知識」）、`core_anchor`（自然）、`hidden_concept`、`curriculum_alignment`（每個代碼一筆）、`evidence_units`（社會非選）、`neutrality`、`strand`、`targets`（社會 H／G／C／S）；小題：`parts[].model_answer`（國綜第貳部分）；題組：`cross_subject_removal`、`material.verified_on`、`material.derivation`（教學模型）、`material.stimulus_type`（史料、地圖、統計圖表、法規、照片…）；圖：`figure.grayscale_checked`；`current_context.source_type`；`data_sources[].kind`（`新聞` 等）；國寫：`source_candidates`、`material_sources[].genre`，建議材料有幾段就寫幾筆 `material_sources`；meta：`innovation_review`、`source_sampling`、`spec_read` | `quality-gates.md`〈學測卷面〉欄位與內容提醒 |
 
 `figure.generated: true` 表示由 `visual` 畫出來的：改圖請改 `visual` 再重畫，不要直接改 SVG。
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_PAPER_SCHEMA_MD_36BB9AEF35
@@ -4316,6 +6720,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/quality-gates.md" <<'AG
 - 各科額外規則
 - 跨卷素材提醒
 - 學測原題指紋
+- 學測卷面
 - 沒有程式檢查、要人審的
 
 ## 單題
@@ -4362,6 +6767,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/quality-gates.md" <<'AG
 | 預估通過率必填 | `meta.exam` 是會考或學測時，每題選擇題都要有 `estimated_p`（缺了上一列的平均與三段比較會整個略過，所以直接擋） |
 | 學測原題（`gates.py`） | 學測卷和學測歷屆題指紋比對，超過門檻 ERROR、接近門檻 WARN；沒有指紋一律 WARN，不算通過；見下方〈學測原題指紋〉 |
 | 跨卷素材提醒（`gates.py`＋`materials.py`） | 和比對範圍內其他卷的 paper.json 比素材，只提醒（WARN）、不擋；見下方〈跨卷素材提醒〉 |
+| 學測卷面（`gates.py`） | 學測完整卷和 111～115 年官方卷面比結構、科別區塊、單元分布、難度配分、題組份量，**只提醒（WARN）**；見下方〈學測卷面〉 |
 | 單元涵蓋（`gates.py`） | 全六冊的會考數學、國文、英語完整卷：每題要有 `unit`，各單元題數在官方 113～115 年的範圍（`forms.json` 的 `unit_ranges`，例如數學「統計」1～2 題、「圓」1～3 題）；限定冊別或範圍、段考與小考不比 |
 
 完整卷才硬性要求的題數下限（小考、縮小版只提醒）：數學評鑑題 ≥ 2、自然評鑑題 ≥ 1、自然科學探究 ≥ 4。
@@ -4433,6 +6839,122 @@ cp <題庫根>/gsat-國文/指紋/fingerprints.json "$AGENT_DATA_HOME/exam-data/
 
 指紋只抓字面相同，改寫抓不到，仍要人審（下一節）。
 
+## 學測卷面
+
+`gates.py` 的「學測卷面」關卡只在學測卷跑，**等級固定 WARN**：只提醒，不擋 `save-batch`、`auto-review`、`paper.py check`，也不改結束碼（0.10.1 起）。數字是上游 `niansia/taiwan-exam`（MIT）對 111～115 年學測官方卷的量測，門檻在 `assets/stage-gates.json` 的 `gsat_form`；完整卷才跑的項目寫「完整卷」。批次檢查（`--partial`）不跑。
+
+| 科目 | 提醒什麼 |
+| :-- | :-- |
+| 各科（完整卷） | 混合題各小題的題型、配分、選項數和所選卷型（`forms.json`，115 年架構）不同；照其他年度架構出的可以忽略，回報寫明照哪一年 |
+| 國寫（`gsat-國寫`，`meta.subject` 寫國文也會跑） | 不是兩大題；第一大題沒有分成問題（一）80 字 4 分、問題（二）400 字 21 分（`parts` 的 `max_chars`、`points`）；兩大題的題目與材料不到 942 字 |
+| 自然（完整卷） | 1～36 題不是四段各 9 題、每段一科（看 `strand` 或高中自然代碼，推不出科別的題號也列出）；1～36 題的多選不在 12～19 題；多選題幹沒印「（應選 n 項）」或 n 和答案數不同（全卷的多選都看）；1～36 題少於 3 個題組、6 題；第貳部分題組材料中位數不到 175 字、不到 120 字的超過 2 組；第貳部分用到兩科以上的題組少於 2 組；一年內時事題 180 天內的來源少於 2 個，或只出現在其中一個部分 |
+| 社會 | `codes` 放了學習表現碼（`歷1b-Ⅴ-2` 這種）；代碼不在高一、高二部定必修學習內容（`assets/gsat-social-required-codes.json`，206 碼）；非選印了（1）（2）小題標籤。完整卷另看：第壹部分少於 5 個題組或第貳部分少於 7 個；第壹部分的獨立單題同一科分成好幾段（依科連續成段，題組不算）；一年內時事題（`current_context.event_date` 在截稿日前一年內）180 天內至少 4 題、至少 5 份材料、兩個部分各至少 4 題 |
+| 數學A／B | 用了另一類的 11 年級代碼（數B 卷出現 `-11A-`、數A 卷出現 `-11B-`）；第 18 題題幹結尾沒有「（單選題，N分）」、19～20 題沒有「（非選擇題，N分）」。完整卷另看：預估通過率未滿 0.5 的題目配分合計少於約 67 分、未滿 0.4 的少於約 27 分、0.65 以上的達 10 分（官方預設中偏難＋難約 70、難約 30；使用者指定別的難度時以使用者為準）；單元分布（`forms.json` 的 `unit_families`：每年都考的單元缺席、單元超過上限、多項式少於 2 題、任一單元超過 5 題、帶本類 11 年級代碼的題數不在官方範圍） |
+| 英文（完整卷） | 11～46 題都沒標 `reasoning_span`（`local`／`cross_sentence`／`cross_paragraph`／`text_visual`）時提醒沒比；有標時 11～34 題跨句以上少於約 11 題、35～46 題跨句以上（跨句、跨段或圖文）少於約 7 題；詞彙題預估通過率未滿 0.5 的少於約 4 題；英文作文沒寫「120」個單詞的要求；11～34 題的題組沒設 `inline_blanks: true`（題本會逐題印題幹），或文章裡找不到空格編號 |
+| 國綜（完整卷） | 第 1 題不是字音題、第 2 題不是字形題；25～31 題印了「應選 n 項」；30～31 題不是同一個題組；第貳部分作答小題不是 2 分或 4 分，或 2 分給超過 20 字、4 分給超過 40 字 |
+| 社會、自然、國綜（完整卷） | 有題目沒寫 `reasoning_ops`：推理動作數（易至少 2、中與難至少 3）沒有核對，提醒「這一項沒有比，不算通過」 |
+
+另外，`gates.py` 的答案鍵關卡對 5 個以上選項的選項庫（篇章結構、文意選填）在題數少時也看：整串照字母順序、或連續 5 題照字母順序，只提醒（原本要 8 題以上、而且整段長度等於選項數才抓得到）。
+
+### 學測題位通過率參考（`gsat_position_p`，不是關卡）
+
+`assets/forms.json` 的學測卷型（國寫除外）有 `gsat_position_p`：111～115 年同題號的官方通過率中位數（`p_median`）與四分位距（`p_iqr`），單選、選填是答對率，多選是得分率。寫 `target_pass_rate`、估 `estimated_p` 或審查難度時，可以拿同題號的數字當起點。它**不進任何關卡**，也不讓卷型變成「有題位通過率」：`p_by_position` 仍留空，因為 `workflow.py init` 看到 `p_by_position` 會改走會考的題位藍圖（`--baseline` 會被略過），`gates.py` 的難度關卡也會拿它比易中難題數，學測卷會因此多出 ERROR。
+
+- 上游五年都有數字的題號全部收（0.11.0 驗收後補齊，例如國綜第 25 題、社會第 39、41、45 題、自然第 37、39、55 題）；五年不齊的才是 `null`，理由寫在 `null_positions`（只有幾年有答對率或得分率）。同一題號各年題型不一定相同，`metric_mix` 列出混了答對率與得分率的題號，那些數字只當同區段的大致難度。
+- 自然 1～36 題每年哪幾號是多選都不同，這段中位數混了答對率與得分率；國綜 26～31 題在 111、112 年和 113 年起差一號，只當同區段的大致難度。
+- 年份和試卷不同時數字會變，出卷用的題位目標仍以 `question-bank-builder` 匯入後的 `分析/baseline.json`（`workflow.py init --baseline`）為準。
+
+### 延伸 B：數學、英文與跨科（`scripts/gsat_fields_b.py`）
+
+【學測卷面】關卡跑完後接著跑這個模組，**全部只提醒**：ERROR 與結束碼不變，`gsat_form` 設 off 時整組不跑。提醒掛在相關關卡的標籤下，訊息以「學測：」開頭（例如【數學設計】學測：…、【時事與來源】學測：…）；那個關卡設成 off 時，它底下的這些提醒也不印。選填紀錄缺欄位時，一份卷只出一則摘要（幾題、哪些欄位、哪幾題），不一題一則；缺了不擋卷，只表示那一項沒核對。門檻是 111～115 年官方卷的量測。
+
+| 範圍 | 提醒什麼 |
+| :-- | :-- |
+| 各科（完整卷） | 單選各字母次數差超過 1 或有字母沒出現（依選項數分開算，數學的 1～5 當 A～E）；多選 4 題以上時，某個選項位置從沒當過正解或每題都是、正解個數全卷同一個數 |
+| 時事與來源（完整卷） | 時事題目標要靠趨勢（`freshness: trend`）才達到（趨勢另計）；時事題的不同來源數少於自然 5、英文 2、國綜 2；全卷資料來源只出自一個來源家族（看 `data_sources[].source_family`，沒寫就看網址網域）。不限完整卷：`data_sources` 網址是 http、取用日晚於出題日，以及紀錄欄位 `publisher`、`title`、`rights`、`verified`（或 `fact_check`）、`verified_facts`、`primary` 缺的合併摘要 |
+| 數學 | 題本印了「模擬資料」「本題情境」「並非…實際」這類聲明、數學題本或詳解印「改寫自」「摘自」「DOI」「參考來源」「出處：」、印了「照片：」「Photo:」；分數答案的選填題題幹沒有以「（化為最簡分數）」結尾，或寫成「化為最簡分數後為」；數B 標 `A-11B-1` 的題目題面沒有矩陣；判斷數低於上游門檻（預估通過率 0.4 以下要 3 個；0.40～0.64 的選擇題除了各段前兩題〔數A 1、2、7、8、18，數B 1、2、8、9、18〕要 3 個；數B 標易、中也要 3 個；數B 前三題選填另要換表徵＋檢查條件合計 2）；`meta.trial_feedback` 有值時數A 1～6 題至少 4 題有 3 個判斷；近值選項（`near_value`）超過 2 題 |
+| 數學（完整卷） | 有選項的題目（題組文＋題幹＋選項）字數中位數不到 160；3 個判斷以上的題目配分合計不到 50（每題都寫了判斷數才算）；每題 `expected_minutes` 加總不在 75～97 分鐘（每題都寫了才算）；混合題 18～20 有小題沒寫 `codes`；`decisions` 的 `id` 重複；難題 `bottlenecks` 少於 2。選填紀錄摘要：`difficulty_design`、`decisions[].kind`／`trigger_evidence`、`shortcut_search`（至少試 2 種捷徑）、難題（標難或預估通過率未滿 0.4）的 `shortest_route`、標難的 `bottlenecks`、`originality.nearest_diff`、情境題的 `current_context.outside_knowledge`、題組題的 `stimulus_removal`、有圖題的 `figure.removal_test`、用了近值的 `near_value_from` |
+| 英文 | 題本印虛構聲明或照片權利資訊；詞彙題題幹不在 12～26 個字；47、48 的答案不是一個單詞；有詳解但沒寫出答案實際印的字形（47～50 填答、1～10 正解單字）；詞彙 1～10 題答案 A～D 沒有都用到或差超過 1；`vocabulary_challenge` 十題都寫了時，跨子句判斷少於 6、簡單錨題超過 1、中偏難以上少於 4；`reasoning_ops` 寫了但 1～30 題少於 2 個、31 題起少於 3 個。有本機詞彙表（`gates.py vocab`）時另看：詞彙題正解單字第 1～4 級少於 6、第 5～6 級沒有、第 6 級超過 1、表外超過 1；文意選填十個選項表外超過 1、第 4 級以上少於 2；閱讀材料的表外字又出現在題幹或選項而沒有 glossary。選填紀錄摘要：`vocabulary_challenge`、35 題起的 `evidence_span`、有選項題的 `distractor_competition`（或 `distractors`）、`originality.nearest_diff` |
+| 英文（完整卷） | 各篇字數不在綜合測驗 175～235、文意選填 265～325、篇章結構 220～315、閱讀 285～390、混合題 340～480（可用 `gsat_form.english.passage_words` 改）；綜合測驗選項是片語或句構的少於 4 題；21～30、31～34 各題選項不是同一組 10 個、5 個；混合題材料沒有圖或表格；中譯英 `rubric` 沒寫「每個錯誤扣 0.5 分」；作文提示沒以「提示︰」開頭、沒寫第一段與第二段、超過 220 字、印了配分、不是中文；沒有一篇查證過日期的近期文章；作文沒有綁趨勢來源 |
+| 國綜（完整卷） | 沒有題目標 `core_classical: true`，或標了的題目配分不在全卷 20%～25% |
+| 國寫 | 兩大題中較長那題的題目加材料不到約 560 字、較短的不到約 290 字；兩大題都沒有綁趨勢來源（`current_context.freshness: trend`） |
+| 社會、自然、英文、國綜（完整卷） | 標難的題目缺 `bottlenecks`（合併摘要），或寫了但少於 2 個 |
+
+**要人判斷的欄位怎麼填**（程式只看有沒有寫）：
+- `bottlenecks`：難題裡學生最可能卡住、卡住就做不下去的判斷，至少兩個；只是計算量大不算。
+- `shortcut_search`：至少試兩種不用懂也能猜對的路（代特例、看選項極端值、只用一個條件），寫結果；有一種成立就改題。
+- `shortest_route`：會的人看得出的短解法；難題只能靠窮舉才做得出來時要改題。
+- `originality.nearest_diff`：和最像的那題（歷屆或題庫）比，解題結構差在哪；只換情境和數字不算差異。
+- `current_context.outside_knowledge: false`：題目用到學生沒學過的機制（制度、技術、規則）時，要在題目裡交代清楚，確認後填 false。
+- `stimulus_removal`、`figure.removal_test`：拿掉材料或圖之後哪一步做不出來；拿掉仍能作答，材料或圖就只是裝飾。圖在灰階、印出尺寸下也要看得清楚。
+- `near_value` 與 `near_value_from`：近值選項偶爾 1～2 題就好，而且要寫出是哪一種具體錯誤算出那個近值。
+- 閱讀材料的生字：不影響作答、有 `glossary` 註解，或看上下文推得出來，三者之一。
+
+### 欄位與內容提醒：國綜、自然、社會、國寫（`scripts/gsat_fields.py`）
+
+也是【學測卷面】跑完後接著跑的模組，訊息掛在【學測卷面】下，**全部只提醒**，ERROR 與結束碼不變；`gsat_form` 設 off 時不跑，`--partial` 不跑。分三層：
+
+1. **排版用字，每份卷都看**：❶、➀ 這類裝飾圈號（U+2776～2793，官方用 ①②）；『』出現在任何「」之外；題本印了命題過程字樣（命題者、命題設計、假設情境、節寫、為命題、改寫說明、自撰、編者撰、本題情境、為本題設計、課堂模型、僅供教學、教學情境、教學改寫、與實際無關、非 NASA／NOAA…數據）；自然選項以「。」結尾、自然非選小題標（1）（2）或題幹寫「38(a)」（官方標 (a)(b)）；社會選項以「。」「；」結尾。
+2. **內容與比例，只在完整卷而且題本文字夠多時看**（國綜 4,500 字、自然與社會 5,000 字以上；不到就當骨架卷，`measures.skipped.gsat_fields` 寫原因，不出提醒；國寫要兩大題、每題材料 100 字以上才看）。
+3. **選填審查欄位缺漏**：同一份卷合併成一則「選填審查欄位有缺」，列欄位、題數、題號；缺了不擋卷，只表示那一項沒核對。
+
+門檻可以在 `gsat_form.fields` 改（例如 `{"min_chars": {"國文": 3000}}`），預設值在 `gsat_fields.py` 的 `DEFAULTS`。
+
+| 科目 | 內容與比例（第 2 層） | 選填欄位（第 3 層，缺了進摘要） |
+| :-- | :-- | :-- |
+| 國綜 | 第 2 題字形題有選項不到 16 字；1～5 題掛在題組裡；3～5 題都看不出語文知識題（題幹沒有詞語、成語、填入、稱謂、排序…，可寫 `skill: 語文知識`）；1～24 題的排序題沒說是古文；25～31 題語文知識題少於 2 題；1～31 題的文言或古典題少於 15 題（推估，可寫 `text_style`）；第 6 題以後的題組材料沒印出處也沒有 `material.display`；題組材料標 `material.mode: 自撰`；詞語填空（題幹有「填入」、短文有 □）沒有出處、空格不是 2～4 格、每格不是兩個候選各用兩次、有兩個選項只差一格；全卷出處與篇名標記（改寫自、〈〉、《》）少於 30 處；`model_answer` 超過該小題字數上限；標 `core_classical: true` 的題目少於 3 題（配分占比由延伸 B 看） | 32 題以後各小題的 `parts[].model_answer`；題組題的 `stimulus_removal`；`meta.innovation_review`（`語文知識`、`白話`、`文言`、`跨文本`、`非連續`、`短答` 六區）；節錄、改寫材料的 `material.verified_on` |
+| 自然 | 單選正解是唯一最長選項超過 4 題；五選項題的選項字數差中位數超過 6；正解是「再蒐集、核對、另查資料」的超過 3 題；四科配分占比最多和最少差超過 8 個百分點（每題都推得出科別與配分才比）；一年內時事題只用到不到 3 科；一年內時事題的來源少於 4 個、同一出版者超過 2 題、來源類型少於 3 種、諾貝爾獎題材超過 1 題 | 每題 `core_anchor`；題組題 `stimulus_removal`；教學模型的 `material.derivation`；`meta.source_sampling`；一年內時事題的 `current_context.source_type`（或 `data_sources[].kind`）；公開數據材料的 `material.verified_on` |
+| 社會 | 第壹部分有獨立單題排在題組後面；主科沒有自己科別的代碼；`targets` 和主科不符（歷史 H、地理 G、公民 C，跨科 S）；三科合一題組第壹部分少於 1 組、第貳部分少於 2 組；兩題的 `originality.skin_swap` 一字不差（三題以上由【原創性】提醒）；歷、地、公配分差超過 8 個百分點或任一科不在 25%～42%；四選項題字數差超過 2 字的超過兩成；材料類型（`material.stimulus_type`、地圖、圖表、照片）少於 4 種；`data_sources` 只有新聞 | 每題 `strand`、`targets`、`curriculum_alignment`、`hidden_concept`；題組題 `stimulus_removal`；兩科以上題組的 `cross_subject_removal`；非選的 `evidence_units`；題面碰到政黨、選舉、兩岸、公投等字眼的題目的 `neutrality`；圖表與地圖的 `figure.grayscale_checked`；`meta.spec_read`；公開數據材料的 `material.verified_on` |
+| 國寫 | 題面印自擬、自撰、編者撰、模型生成（不限骨架）；第二大題沒要求寫經驗、感受、體悟或想像；沒印「請以「題目」為題」；問題（一）沒指回材料（上文、甲乙二文、根據文中…）；材料（第一個題目線索之前的文字）不在卷型的 `material_chars`（第一大題 280～700、第二大題 180～520）；兩大題都沒有行內出處（改寫自、節錄自…）；出處印了英文書名；第二大題的 `material_sources[].genre` 是公告或新聞稿 | 每大題的 `material_sources`、`source_candidates`（至少 3 個候選與淘汰理由） |
+
+**要人判斷的欄位怎麼填**（程式只看有沒有寫）：
+- `core_anchor`：這題扣在哪個核心或高頻概念（課綱學習內容），以及為什麼不是一步代公式、不是純記憶。
+- `model_answer`：先寫一份字數放得下的滿分答案，再定題幹與評分原則；同一個證據不在兩個小題重複給分，80 字的長答不要硬切成兩題。
+- `material.verified_on`：和來源逐字（國綜節錄在省略號之間要一字不差）或逐數核對過的日期；改短之後要重解一次，題幹「這一問」指的東西還在。
+- `material.derivation`：教學模型從哪些已發表的數據、用什麼假設與算式推出來。
+- `meta.source_sampling`：較舊的時事來源怎麼依年份或類型分層抽，整卷各科怎麼平衡。
+- `meta.innovation_review`：六區各用了哪些檢核機制，同一機制不要在整卷重複太多次。
+- `curriculum_alignment`：每個代碼一筆，寫考什麼、證據在題目哪裡、為什麼是必修核心。
+- `hidden_concept`：學生要自己帶入的必修概念（不印在題面）；只靠背定義就答得出來的題目要改。
+- `cross_subject_removal`：刪掉哪一科的證據就答不出來；刪了還答得出，那一科只是裝飾。
+- `evidence_units`：非選要學生寫出的證據單位與可接受的等價說法；不給沒證據的意見分。
+- `neutrality`：題幹、選項、圖、詳解沒有暗示政黨立場；牽涉法規爭議時寫出查證的法規現況與日期。判斷方式：把題目給立場相反的兩個人看，兩人都不覺得被貶低才算過。
+- `figure.grayscale_checked`：轉灰階、照印出尺寸看過，證據不靠顏色。
+- `meta.spec_read`：出卷前讀過大考中心社會考試說明的測驗目標、測驗內容、題型與配分、試題舉例四節（寫日期與版本）。
+- `source_candidates`：每大題至少比過 3 個來源，寫淘汰理由（查不到原文、太長、要專業知識才懂、權利不明、沒有作者聲音…）。
+
+### 學測卷面：分布與範圍（`scripts/gsat_dist.py`）
+
+【學測卷面】最後跑的延伸模組，**全部只提醒**，訊息掛在【學測卷面】；門檻在 `assets/gsat-distributions.json`（111～115 年官方卷的量測），要調整改那個檔。題本文字少於 `skeleton_min_chars`（國文 4500、自然 5000、社會 5000、數學 1200、英文 6000 字）的卷子當骨架卷，分布提醒先不看（數學的範圍外概念照樣看）。選填紀錄欄位缺的時候，一份卷合併成一則「選填紀錄欄位：N 題缺 …（第 … 題）；卷層級缺 …」。
+
+| 範圍 | 提醒什麼 |
+| :-- | :-- |
+| 各科 | 模擬年（`meta.year`，沒寫就看出題日換成民國年）在 116 以後卻沒寫 `meta.reference_year`，或寫了 115 以外的年：卷型只有 115 年架構，116 年以後照 115 年出，分開記模擬年與參考年，不需要 116 年原卷。全卷易、中、難三級有一級沒出現（上游分四級，這裡合成三級）。`meta.level` 不是「學測」卻沒有 `meta.difficulty_request`；寫了 `difficulty_request` 就改拿使用者的數字比：`mean_p`（數字容許 ±0.03，或寫範圍）、`share`（各級比例 ±5 個百分點）、`hard_points`（標難的配分合計 ±3 分），沒寫 `quote`（使用者原話）也提醒 |
+| 國綜 | 6～24 題的題組不在 6～8 組，或有題組超過 5 題；材料超過 1,000 字的題組多於 2 組 |
+| 自然 | 第貳部分不是 6 個題組、題組不在 3～6 題、某組沒有非選、題型不是單選 6／多選 6／非選 8（總題數是 20 時才比）；同一主題（高中代碼前兩碼，科＋主題字母）超過 6 題；圖表：引用圖表的題目少於 8 題、種類少於 4 種、物理化學生物地科有一科沒有圖 |
+| 社會 | 各段題數超出 111～115 年範圍（第壹部分 35～46、第貳部分 21～29、其中單選 11～19、非選 9～11、題組 8～11 組、全卷 64～67）；公民 A～D 主題少於 3 個；臺灣史、中國與東亞、世界史各少於 2 題，地理技能少於 1、地理系統少於 3、地理視野少於 2，公民主題 B 少於 4（看每題第一個學習內容代碼的主題字母）；圖表種類少於 4、照片或檔案影像少於 2、歷史地理公民有一科沒有圖、引用圖表的題目少於 18 題；都過了但圖表少於 12 份時提醒官方每卷約 12～15 份，不要停在下限 |
+| 數學 | 題本出現線性獨立、線性相依、矩陣的秩、特徵值、特徵向量、微分、導數、積分（賽事積分不算）、極限，數B 另有和角公式、空間向量、平面方程式、線性變換（骨架卷、部分卷也看）；同一段（單選、多選、選填）裡後面的題目比前面容易一整級（難→易）或預估通過率高 0.2 以上 |
+| 數學（完整卷） | `scope_status` 不是 `direct`／`defined-bridge`，標 `defined-bridge` 的題目請人審；1～17 題題幹字數中位數超過 150（附 P25、P75）；去掉套語後同一個 4 字現實情境出現在 3 題以上（題組算一題）；20 題都有 `context_class` 時，有出處不在 5～8 題、純數學或一般應用少於 4 題（有 `current_context` 的題目算有出處）；同一主題家族（`topic_family`，沒寫就依 `unit_families` 歸類）超過數A 4 題、數B 5 題；圖表少於 4 份、只在 3 個以下的大題、種類少於 2、混合題之前沒有圖 |
+| 數A（完整卷） | 沒有 D-10-3 計數題，或沒有一題是中或難、至少 3 個判斷、而且換一次表徵或檢查一次條件（`difficulty_design` 的 `decisions`、`representation_shifts`、`condition_checks`）；三次函數 F-10-2 不是 1～2 題，兩題時 `mechanism`（沒寫就看 `originality.chosen`）一樣 |
+| 數B（完整卷） | 五大主軸（數與代數 N、A；函數 F；幾何與空間 G、S；資料與統計 D-10-2、D-11B-2；計數與機率 D-10-1、D-10-3、D-10-4、D-11B-1；每題依第一個代碼歸一個主軸）有一軸不在 2～6 題；沒有 11B 特色機制（球面、單點透視、週期正弦、平面向量、圓錐曲線）；`meta.distinctive_rotation.previous`（前兩份卷用過的特色機制）加上這份，沒有球面或單點透視；球面題（S-11B-1、G-11B-4）的 `sphere_task` 不是距離、路線比較、導航限制，`conversion_only: true`，或 `reasoning_ops` 少於 3 步 |
+| 英文（完整卷） | 圖表少於 3 份、種類少於 2、只在 1 個大題、沒有真實照片 |
+
+圖表怎麼算：題目的 `figure`／`visual` 與題組的 `stimulus_img`／`visual` 各算一份（同一個檔案只算一次）；種類看 `visual.kind`，沒有就看 `figure.kind`，`figure` 寫了 `credit`、`source_url` 或 `license` 算照片，再不然看 `stimulus_type`（照片、地圖、表、圖）。
+
+選填紀錄欄位（程式只看格式，內容要人判斷）：
+- `scope_status`（數學每題）：`direct` 是直接考課綱內容；`defined-bridge` 是題目先把課綱外的名詞或規則定義清楚再考，要人確認定義印在題本、學生不需要先學過。
+- `context_class`（數學每題）：`pure-math`（純數學）、`neutral-application`（一般應用，不靠特定時事或出處）、`dated-source`（有出處的真實資料或時事）；也接受中文「純數學」「一般應用」「有出處」。
+- `topic_family`（數學每題，可不寫）：自己定的主題家族名稱，用來算同一家族的題數。
+- `sphere_task`（數B 球面題）：`{"kind": "距離｜路線比較｜導航限制", "conversion_only": false}`。
+- `mechanism`（數A 三次函數題）：一句話寫這題靠哪個性質解（例如「對稱中心」「切線斜率變號」）。
+- `meta.reference_year`：照哪一年的官方架構（目前只有 115）。
+- `meta.distinctive_rotation`：`{"previous": [["球面"], ["單點透視", "圓錐曲線"]]}`，同一系列前兩份數B 卷各用了哪些特色機制。
+- `meta.difficulty_request`：`{"quote": "使用者原話", "mean_p": 0.55, "share": {"難": 0.4}, "hard_points": 40}`；只有使用者要求不同難度時才寫，沒要求就照官方難度，不自己調低。
+
+### 學測卷面：印出文字與排版（`render` 的版面檢查）
+
+標題與占分、各科題末格式（國綜第貳部分、國寫、數學與英文混合題）、頁數與字數警示帶、楷書與明體字型角色、數學向量與上下標寫法、選填格位數、英文 47-48 合印與綜合測驗字數，在 `render` 之後的版面檢查（`layout_check.py contract` 第 9 項）提醒，**全部只是 WARN**，同類問題一份卷合併成一則；`paper.py check` 不報這些。規則表與怎麼修見 `references/layout-checks.md`〈學測卷面印出〉；國寫「一、」獨占一行、材料楷書、數學算式不斷行、英文作答線這些排法由 `layout.py` 自動做，見 `references/layout-and-rendering.md`〈學測〉。
+
 ## 沒有程式檢查、要人審的
 
 這些靠 `references/workflow.md` 的盲寫與審查步驟，程式擋不住：
@@ -4442,6 +6964,7 @@ cp <題庫根>/gsat-國文/指紋/fingerprints.json "$AGENT_DATA_HOME/exam-data/
 - **圖文一致**：圖的標示、比例和題幹敘述一致，灰階印出也看得清楚。
 - **難度來源**：變難要靠推理鏈、證據比較、誘答力、跨概念整合，不靠冷僻知識、繁瑣計算、長選項或文字陷阱。
 - **預估不是實測**：通過率、鑑別度都是預估，報告與答案卷都要寫「預估」。
+- **改寫舊卷**：拿舊卷改時，舊的原創紀錄（`originality`、`meta.originality`）與發布說明一律作廢重寫；拿掉灌水的段落後篇幅不夠，就在回報寫明沒做完，不要再補空話湊字數。
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_REFERENCES_QUALITY_GATES_MD_CF9E92F3BE
 
 # mock-exam-builder/references/subject-guides.md
@@ -4468,6 +6991,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/subject-guides.md" <<'A
 - **材料要用得到**：拿掉材料還答得出來，材料就是裝飾；圖表只給證據，不畫出結論。
 - **真實數據附來源**，假設情境寫「某市」「某生」；學生看得到的地方不寫「虛構」「教學情境」「自擬」。
 - **學習階段**：國小題幹短、用字在已學範圍、數字小、圖多字少；國中可以有一兩步推理的情境題；高中可以有多文本、多表徵整合。
+- **學測的年度、語料與難度**：學測卷型只有 115 年架構；116 年以後出的模擬卷照 115 年出，`meta.year` 寫模擬年、`meta.reference_year` 寫 115，不用等 116 年原卷。分布與難度只參考 111～115 年（108 課綱）的官方卷；100～110 年的題目只看範圍與題型原型，共同範圍的模擬考不拿來定數A、數B 的分布。難度照官方，使用者明確要求不同難度時才寫 `meta.difficulty_request`（原話 `quote` 加上要改的數字），沒要求就不自己調低。門檻與欄位見 `quality-gates.md`〈學測卷面：分布與範圍〉。
 
 ## 國文
 
@@ -4478,10 +7002,11 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/subject-guides.md" <<'A
 - 素材：真實作品摘錄並標出處（白話「改寫自 作者〈篇名〉」、文言印出處）；生活中的真實文件與圖表。
 
 **學測（國綜）**
-- 題型：單選 1～24（每題 2 分）、多選 25～31（每題 4 分）、混合題組 32～36（24 分）。第 1 題字音（兩個形近但不同的字，各嵌在文言或成語片語裡）、第 2 題字形；第壹部分有 6～8 個題組（多為 2～3 題），30～31 是收尾的一組。多選第一題常是文言字義比較；每年都有成語或詞語運用、虛詞語法、①②研判題、古典詩詞、臺灣主題題組。第貳部分是 3～4 篇相關文本（一定有文言或韻文），兩題單選加三題短答，每個作答小題最多 40 字、4 分，給分 4／2／0。
+- 題型：單選 1～24（每題 2 分）、多選 25～31（每題 4 分）、混合題組 32～36（24 分）。第 1 題字音（兩個形近但不同的字，各嵌在文言或成語片語裡）、第 2 題字形；第壹部分有 6～8 個題組（多為 2～3 題），30～31 是收尾的一組。多選第一題常是文言字義比較；每年都有成語或詞語運用、虛詞語法、①②研判題、古典詩詞、臺灣主題題組。第貳部分是 3～4 篇相關文本（一定有文言或韻文）：115 年是 32～34 三題短答（6／6／8 分）在前、35～36 兩題單選在後（111～114 年位置與配分不同，照所選年度）；每個作答小題 2 分（10～20 字）或 4 分（30～40 字），給分 4／2／0。
 - 習慣：每個題組都印出處；文言比例高（1～31 題建議至少 15 題用到文言或韻文）；題幹以「：」結尾；多選不印應選幾項；絕對字眼選項約一成以內；預估平均答對率不要高過 0.62（官方 0.48～0.58）。
 - 陷阱：自己寫說明文當閱讀材料；一整卷都問「依據本文何者正確」只換文章；短答要求寫到 80 字；材料多是法條、公告、辦法（官方一年最多一組）。
 - 素材：散文、科普與文化評論、文學批評、核心古文與文言小說、古典韻文；改寫要標出處。
+- 做法：1～5 題都是獨立題，3～5 題至少一題語文知識；排序題排文言；核心古文約占配分兩成到兩成五（題目標 `core_classical: true`）。第貳部分先寫字數放得下的滿分示範答案（`model_answer`），再定題幹與評分原則。節錄的選文要和原文逐字核對（省略號之間一字不差），改短後重解一次，確認題幹指的東西還在，核對日期寫在 `material.verified_on`。
 
 **段考**
 - 國小（國語）：國字注音、改錯字、造詞造句、標點、短篇閱讀；題幹一句話講清楚，閱讀材料一兩百字。
@@ -4497,9 +7022,10 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/subject-guides.md" <<'A
 - 素材：公告、廣告、菜單、手冊、地圖、漫畫對話、故事、書信、說明短文。
 
 **學測**
-- 題型：詞彙 1～10、綜合測驗 11～20（兩篇各 5 格）、文意選填 21～30（共用十個選項）、篇章結構 31～34（115 年起五個選項）、閱讀測驗 35～46（三篇各 4 題）、混合題 47～50、中譯英兩句、英文作文。混合題的 47～48 是一句摘要裡的兩格（每格一個單詞，常要改字形）、49 是多選但不說幾個對、50 是從材料找出符合意思的片語；三種都不是單選。
+- 題型：詞彙 1～10、綜合測驗 11～20（兩篇各 5 格）、文意選填 21～30（共用十個選項）、篇章結構 31～34（115 年起五個選項）、閱讀測驗 35～46（三篇各 4 題）、混合題 47～50、中譯英兩句、英文作文（作文說明用中文寫，文長至少 120 個單詞）。題本照官方印三個「部分」與十個小標題（第壹部分、選擇題（占62分）…第參部分、非選擇題（占28分））。綜合測驗、文意選填、篇章結構的題組設 `inline_blanks: true`，空格編號（`__11__`）寫在文章裡，題本只印題號與選項。跨句、跨段的題數約 12／8 題：每題寫 `reasoning_span`（local、cross_sentence、cross_paragraph、text_visual），`gates.py`「學測卷面」才比得到。混合題的 47～48 是一句摘要裡的兩格（每格一個單詞，常要改字形；題本合印成「47-48」一題，第 47 題寫 `number_display: "47-48"`、第 48 題寫 `suppress_question_display: true`，混合題題末寫「（填充題，4分）」這類題型與配分）、49 是六個選項 (A)～(F) 的多選、不說幾個對、50 是從材料找出符合意思的片語；三種都不是單選。
 - 習慣：文章長度（官方實測）約克漏字 180～230 字、文意選填 270～310、篇章結構 220～305、閱讀每篇 290～380、混合題材料 390～470；閱讀題每年有 2～4 題字義或指涉、至少一題全文題，細節真偽題不超過 4 題；中譯英兩句同一主題、每句十幾到二十多個中文字；作文看圖寫、至少 120 字；正解是唯一最長選項的閱讀題最多 4 題。
 - 陷阱：閱讀 12 題全是細節題；文意選填的十個選項詞性分配不均（每種詞性至少兩個）；文章寫出「invented data」或提到第幾題；中譯英的評分只看大意。
+- 寫法細節（`gates.py` 延伸 B 會提醒）：詞彙題題幹 12～26 個字、正解 A～D 平均；綜合測驗至少 4 題選項是片語或句構；詳解寫出答案實際印的字形；作文提示以「提示︰」開頭、全中文、220 字以內、分第一段與第二段、不印配分；混合題材料配表格或圖；學生卷不印照片權利資訊。
 - 素材：多元文類與主題，偶爾配圖表；字彙以大考中心參考詞彙表一到五級為主（`gates.py vocab` 登錄字表後才能自動檢查）。
 
 **段考**
@@ -4516,10 +7042,12 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/subject-guides.md" <<'A
 - 素材：學生生活、消費、運動、校園、社會數據；數字可以是假設的。
 
 **學測（數A、數B）**
-- 題型：數A 單選 1～6、多選 7～12；數B 單選 1～7、多選 8～12；兩者都是選填 13～17、混合題組 18～20（18 單選 3 分，19、20 非選）。選擇題一律五個選項。
+- 題型：數A 單選 1～6、多選 7～12；數B 單選 1～7、多選 8～12；兩者都是選填 13～17、混合題組 18～20（18 單選 3 分，19、20 非選；數B 115 年各 6 分），第 18 題題幹結尾印「（單選題，3分）」，19、20 題印「（非選擇題，N分）」。數A 不用數B 的 11 年級代碼（`-11B-`），數B 也不用數A 的（`-11A-`）。選擇題一律五個選項。
 - 習慣：多選題問法「試選出正確的選項」，不說幾個對，正確個數不要有規律；選填至少一題答案化為最簡分數；第 17、20 題要難；題幹不寫解法步驟（不寫「先利用…再依…」），1～17 題題幹字數中位數約 150 字以內；附圖是示意圖，答案不能靠量圖，條件寫在文字裡；同一個真實情境不要撐三題以上。數A 每份都要碰到指數對數、多項式函數、直線與圓、三角（含正餘弦定理）、排列組合、機率、數據分析、矩陣、平面向量、空間，機率最多 3 題；數B 資料分析 1～2 題、多項式 2 題，詳解不用數A 才教的工具。
 - 陷阱：誘答只是改正負號或算錯一步（至少兩個誘答要是某種錯誤算法真的算得出的數）；全卷都是物理、工程情境（最多約四分之一）；中等題只有一個判斷。
+- 寫法細節（`gates.py` 延伸 B 會提醒）：先寫 `difficulty_design` 再寫題目；分數答案的選填題結尾寫「。（化為最簡分數）」；數B 歸在矩陣單元的題目題面要真的有矩陣；近值選項只偶爾 1～2 題，而且要由具體錯誤算出；學生沒學過的外部機制寫在題目裡；題本、詳解都不印出處或「模擬資料」這類聲明；全卷手算約 80～92 分鐘。
 - 素材：純數學與數據、生活與公共議題、藝術人文的設定輪流用。
+- 分布（`gates.py` 學測卷面會提醒）：每題寫 `scope_status`（direct 或 defined-bridge）與 `context_class`，20 題裡有出處 5～8 題、純數學與一般應用各至少 4 題；同一主題家族數A 最多 4 題、數B 最多 5 題。數A 至少一題 D-10-3 計數題是中或難、三個判斷以上、要換一次表徵或檢查一次條件；三次函數 F-10-2 出 1～2 題，兩題時解法機制要不同（寫 `mechanism`）。數B 五大主軸（數與代數、函數、幾何與空間、資料與統計、計數與機率）各 2～6 題，每卷至少一個 11B 特色機制，同系列連續三卷要輪到單點透視與球面（`meta.distinctive_rotation`）；球面題考距離、路線比較或導航限制，至少三步，坐標換算只能是中間一步（`sphere_task`）。
 
 **段考**
 - 國小：數與計算、量與實測、圖形與空間、簡單統計；應用題題意短、數字小、單位清楚；是非、填充、計算都適合。
@@ -4540,6 +7068,7 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/subject-guides.md" <<'A
 - 習慣：非選題末只寫一個括號，例如「（3 分，35 字內）」；兩個作答格用表格呈現，不拆（1）（2）；每題都要用到學生帶進來的必修概念（只看材料就答得出來的是閱讀測驗）；正解寫「再蒐集資料」的題目最多 3 題；預估平均答對率不要高過 0.65（官方 0.51～0.60）。
 - 陷阱：自造的虛構小鎮當材料；整卷都在問研究方法；同一組數字出現在兩份材料。
 - 素材：真實史料、統計、地圖、法條與新聞；時事要真的影響解題。
+- 做法：出卷前讀大考中心社會考試說明的四節（測驗目標、測驗內容、題型與配分、試題舉例），記在 `meta.spec_read`。解題要用的事實都印在材料裡，不要求學生事先知道新聞；新聞之外要有一手來源。非選先列證據單位與可接受的等價說法（`evidence_units`），不給沒證據的意見分。政治中立：題幹、選項、圖、詳解不暗示政黨立場，爭議議題先查法規現況，自查結果寫在 `neutrality`。
 
 **段考**
 - 國小（社會）：家鄉與地方、臺灣、生活規範與制度；看圖、看地圖、看簡單表格。
@@ -4555,10 +7084,11 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/subject-guides.md" <<'A
 - 素材：新聞、研究、實驗紀錄；實驗數據可以假設（「某生」），宣稱真實的數據附來源。
 
 **學測**
-- 題型：選擇 1～36 是四段各 9 題，物理、化學、生物、地科各一段（順序自定），每段單選與多選混在一起（全卷多選 12～19 題），全部五個選項，每題 2 分；第貳部分 6 個題組（題號到 56～60），每組至少一題非選。
-- 習慣：多選題幹印（應選 n 項），n 是 2 或 3；第壹部分至少 3 組題組；第貳部分至少兩組真的要用到兩科以上（拿掉第二科就解不了，不是只提到名詞）；每題至少兩個環環相扣的推理，中等以上至少三個；每科分散在三個以上主題，同一主題不超過 6 題；近一年的時事材料要真的影響解題。
+- 題型：選擇 1～36 是四段各 9 題，物理、化學、生物、地科各一段（順序自定），每段單選與多選混在一起（1～36 題的多選 12～19 題，115 年 12 題），全部五個選項，每題 2 分；第貳部分 6 個題組（題號到 56～60），每組至少一題非選。
+- 習慣：多選題幹印（應選 n 項），n 是 2 或 3，要等於答案數；第壹部分至少 3 組題組；第貳部分至少兩組真的要用到兩科以上（拿掉第二科就解不了，不是只提到名詞）；每題至少兩個環環相扣的推理，中等以上至少三個；每科分散在三個以上主題，同一主題不超過 6 題；近一年的時事材料要真的影響解題。
 - 陷阱：36 題都是一兩句的單題；換一張圖、換一種生物就當新題；跨科只是在生物題裡放一個實驗室。
 - 素材：觀測資料、實驗設計、真實照片與圖表、近期的災害、能源、氣候與太空任務。
+- 做法：數據只用已發表的、由已發表數據推算的，或標明的教學模型（寫 `material.assumptions` 與推導 `material.derivation`）。時事題分散到三科以上、兩個部分都有，來源分散（不集中在同一出版者，類型至少三種，諾貝爾獎題材最多一題）；較舊來源怎麼抽樣、整卷怎麼平衡寫在 `meta.source_sampling`。
 
 **段考**
 - 國小（自然科學）：觀察、實驗步驟、生活現象；圖多字少，計算極少。
@@ -4572,7 +7102,8 @@ cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/references/subject-guides.md" <<'A
 - 評分照四個向度：立意取材、結構組織、遣詞造句、錯別字格式與標點；樣卷 6、4、2 級分各一份，交給 `homework-grader` 盲改。
 
 **學測國寫與英文作文**
-- 國寫二大題、90 分鐘、50 分：第一大題是知性統整與判斷（材料約 280～700 字；問題（一）80 字以內 4 分、問題（二）400 字以內 21 分），第二大題是情意感受與抒發（材料約 180～520 字，以「請以「…」為題」出題，寫經驗、感受或想像，25 分）。至少一份材料標「改寫自」出處；不用文言材料；兩題的評量重點不同，不要都出成時事議論文；材料是思考的起點，必須和寫作任務連得起來。
+- 國寫二大題、90 分鐘、50 分：第一大題是知性統整與判斷（材料約 280～700 字；問題（一）80 字以內 4 分、問題（二）400 字以內 21 分），第二大題是情意感受與抒發（材料約 180～520 字，以「請以「…」為題」出題，寫經驗、感受或想像，25 分）。至少一份材料標「改寫自」出處；不用文言材料；兩題的評量重點不同，不要都出成時事議論文；材料是思考的起點，必須和寫作任務連得起來。寫法：`prompt` 先放材料段，空一行再寫「請分項回答下列問題：」（第一大題）或「請回答下列問題：」（第二大題）與任務；`parts` 的標籤寫「問題（一）」，小題文字以「文長限80字以內（至多4行）。（占4分）」這種格式作結。排版會把材料印成楷書、要求段印成明體（見 `layout-and-rendering.md`〈學測〉）。
+- 國寫選材：每大題至少比過 3 個候選來源，寫淘汰理由（`source_candidates`）；第二大題要有作者聲音（散文、詩、訪談、文學非虛構），不用公告或新聞稿，中文創作優先，翻譯作品用正式中譯本與中文篇名，題本不印英文書目。兩題不要落在同一個狹窄領域或同一種聲音；作答需要的事實都在材料裡，不靠專業知識。至少一題用查證過的社會趨勢來源，情意題不寫成政策論證。
 - 英文作文看圖寫，至少 120 個單詞，依內容、組織、文法句構、字彙拼字整體評分；提示讓圖片帶細節，不要先替學生說出兩張圖差在哪。
 
 **段考**
@@ -7867,6 +10398,7 @@ LABELS = {
     "curriculum": "課綱範圍", "math": "數學設計", "social": "社會", "science": "自然", "chinese": "國文",
     "english": "英語", "visual": "圖像", "writing": "寫作素材", "attribution": "出處", "form": "卷型",
     "blind": "盲測", "units": "單元涵蓋", "materials": "跨卷素材，請人工確認", "item_design": "誘答設計", "gsat_fingerprint": "學測原題",
+    "gsat_form": "學測卷面",
 }
 SUBJECT_ALIAS = {"英文": "英語", "數學A": "數學", "數學B": "數學", "國寫": "寫作", "國綜": "國文",
                  "國文綜合": "國文", "國語": "國文", "國語文": "國文", "寫作測驗": "寫作",
@@ -8054,7 +10586,7 @@ def build_profile(paper: dict | None = None, *, form: str | None = None, stage: 
         "p_by_position": entry.get("p_by_position"), "layout": entry.get("layout"),
         "rules": entry.get("rules") or {}, "time_minutes": entry.get("time_minutes"),
         "levels": forms.get("levels") or {}, "pass_rate_bands": forms.get("pass_rate_bands") or {},
-        "unit_ranges": entry.get("unit_ranges"),
+        "unit_ranges": entry.get("unit_ranges"), "unit_families": entry.get("unit_families"),
         "gates": resolve_gates(stage, exam, entry.get("gates")),
     }
 
@@ -8165,6 +10697,22 @@ def periodic_window(seq: list[str], p: int) -> tuple[int, int]:
     return best
 
 
+def bank_order_hint(seq: list[str], labels: tuple, rows: list) -> str | None:
+    """選項庫（5 個以上選項，例如篇章結構、文意選填）照字母順序作答：題數少也看（只提醒）。
+    整串在 n ≥ 選項數−1 時單調照順序，或任 5 題連續逐一遞增／遞減。"""
+    n, m = len(seq), len(labels)
+    idx = [labels.index(x) for x in seq]
+    if n >= max(m - 1, 3):
+        steps = {b - a for a, b in zip(idx, idx[1:])}
+        if steps and (all(x > 0 for x in steps) or all(x < 0 for x in steps)):
+            return f"選項庫 {''.join(labels)} 的正解從第 {rows[0][0]} 題起照字母順序排（{'-'.join(seq)}），學生照順序填就會對；調換空格或選項順序"
+    for s in range(0, n - 4):
+        steps = {b - a for a, b in zip(idx[s:s + 5], idx[s + 1:s + 5])}
+        if steps in ({1}, {-1}):
+            return f"選項庫 {''.join(labels)} 的正解從第 {rows[s][0]} 題起連續 5 題照字母順序（{'-'.join(seq[s:s + 5])}）"
+    return None
+
+
 def gate_answer_key(c: Ctx) -> None:
     cfg = c.cfg("answer_key")
     pops: dict[tuple, list[tuple[int, str, dict]]] = collections.defaultdict(list)
@@ -8175,6 +10723,7 @@ def gate_answer_key(c: Ctx) -> None:
         if len(labels) >= 2 and len(ans) == 1 and ans in labels:
             pops[labels].append((q.get("num"), ans, q))
     found = {}
+    hard_flagged: set = set()
     for labels, rows in pops.items():
         rows.sort(key=lambda r: (r[0] is None, r[0] or 0))
         seq = [a for _, a, _ in rows]
@@ -8214,7 +10763,21 @@ def gate_answer_key(c: Ctx) -> None:
                 steps = {b - a for a, b in zip(idx, idx[1:])}
                 if steps in ({1}, {-1}):
                     c.hard("answer_key", f"正解從第 {rows[s][0]} 題起照選項字母順序排（{'-'.join(seq[s:s + m])}）")
+                    hard_flagged.update(q.get("num") for _, _, q in rows[s:s + m])
                     break
+    # 選項庫題組（同一組共用 5 個以上的同一份選項：文意選填、篇章結構）照字母順序作答：題數少也提醒；一般五選項單選不看
+    for gid in c.groups:
+        members = sorted((q for q in c.choice if q.get("group") == gid), key=lambda q: q.get("num") or 0)
+        opts = [tuple(options_of(q) or options_of(c.groups[gid])) for q in members]  # 選項只放在題組也算
+        if len(members) < 3 or len(set(opts)) != 1 or len(opts[0]) < cfg.get("bank_min_labels", 5):
+            continue
+        labels = tuple("ABCDEFGHIJ"[:len(opts[0])])
+        seq = [str(q.get("answer", "")).strip().upper() for q in members]
+        if not all(a in labels for a in seq) or any(q.get("num") in hard_flagged for q in members):
+            continue
+        hint = bank_order_hint(seq, labels, [(q.get("num"), a, q) for q, a in zip(members, seq)])
+        if hint:
+            c.soft("answer_key", f"題組 {gid}：{hint}")
     seqs: dict[tuple, str] = {}
     for gid in c.groups:
         members = sorted((q for q in c.choice if q.get("group") == gid), key=lambda q: q.get("num") or 0)
@@ -8552,10 +11115,10 @@ def gate_originality(c: Ctx) -> None:
             sols[s].append(q.get("num"))
     for text, nums in sols.items():
         if len(nums) >= cfg.get("boilerplate_items", 3):
-            c.soft("originality", f"第 {nums} 題的詳解一字不差（「{text[:20]}…」），每題要寫自己的推理")
+            c.soft("originality", f"第 {fmt_nums(nums)} 題的詳解一字不差（「{text[:20]}…」），每題要寫自己的推理")
     for text, nums in motifs.items():
         if len(nums) > cfg.get("motif_max", 3):
-            c.soft("originality", f"第 {nums} 題選了同一個機制（{text[:20]}），整份卷機制太集中")
+            c.soft("originality", f"第 {fmt_nums(nums)} 題選了同一個機制（{text[:20]}），整份卷機制太集中")
     pm = c.meta.get("originality")
     if c.full and req != "off" and (c.choice or c.essays):
         if not isinstance(pm, dict):
@@ -9102,7 +11665,7 @@ def social_grades(c: Ctx, least: float, m: dict) -> None:
     known = sum(got.values())
     m["grades"] = {"counts": dict(got), "unknown": unknown}
     if unknown:
-        c.soft("social", f"第 {unknown[:20]}{'…' if len(unknown) > 20 else ''} 題推不出是幾年級的內容（地理、公民的課綱代碼看不出年級）；"
+        c.soft("social", f"第 {fmt_nums(unknown, 20)} 題推不出是幾年級的內容（地理、公民的課綱代碼看不出年級）；"
                          "在題目寫 grade（七年級／八年級／九年級）或 book（B1～B6）")
     if known < max(5, len(c.choice) // 2):
         c.soft("social", f"能判斷年級的只有 {known}／{len(c.choice)} 題，七、八、九年級比例沒有判斷")
@@ -9160,7 +11723,7 @@ def gate_item_design(c: Ctx) -> None:
             if pick < least:
                 low.append(f"第 {q.get('num')} 題 ({L}) {pick:.0%}")
     if missing:
-        c.soft("item_design", f"第 {missing[:15]}{'…' if len(missing) > 15 else ''} 題的誘答還沒分欄寫（distractors 每個錯誤選項要有 "
+        c.soft("item_design", f"第 {fmt_nums(missing, 15)} 題的誘答還沒分欄寫（distractors 每個錯誤選項要有 "
                               "misconception、peer_concept、expected_pick_rate、ruled_out_by）；只提醒")
     if odd:
         c.soft("item_design", f"expected_pick_rate 的值不合理（要是 0～1 的比例）：{'、'.join(odd[:10])}")
@@ -9715,6 +12278,505 @@ def _gsat_fingerprint(c: Ctx) -> None:
                                       "over": over_n, "near": near_n, "bank_compared_by_paper_py": bank_has}
 
 
+# ───────────── 22. 學測卷面（只提醒） ─────────────
+# 數字取自 niansia/taiwan-exam（MIT，© 2026 niansia）對 111～115 年學測官方卷的量測（validate_*_layout_contract.py、
+# validate_social_item_design.py、validate_literacy_load.py、validate_english_difficulty_design.py、hosted_blind_review.py）；
+# 程式為重寫。這一關等級固定 WARN：只提醒，不改任何卷子的結束碼。
+
+GSAT_SOCIAL_CODES = SKILL_DIR / "assets" / "gsat-social-required-codes.json"
+GSAT_EXTRA_MODULES = ("gsat_fields", "gsat_fields_b", "gsat_dist")  # 同資料夾；每個模組提供 run(c, nums, m)，只能用 c.at("warn", "gsat_form", …)
+SOCIAL_PERF_RE = re.compile(r"^[歷地公]\d[a-z]-[ⅤV]-\d+$")
+ASK_N_RE = re.compile(r"應選\s*([0-9０-９二兩三四])\s*項")
+CN_DIGIT = {"二": 2, "兩": 2, "三": 3, "四": 4}
+PART_SCORE_RE = {"choice": re.compile(r"（單選題，\s*\d+\s*分）\s*$"), "essay": re.compile(r"（非選擇題，\s*\d+\s*分）\s*$")}
+CHAR_LIMIT_RE = re.compile(r"(\d+)\s*字(?:以內|內)")
+SPAN_WIDE = {"cross_sentence", "cross_paragraph", "text_visual"}
+SPAN_READING = {"cross_sentence", "cross_paragraph", "text_visual"}  # 上游閱讀題的跨句也算
+
+
+def fmt_nums(ns, k: int = 12) -> str:
+    """題號清單印成「1、2、3」（超過 k 個加「…」），不要直接印 Python 的 list。"""
+    ns = list(ns)
+    return "、".join(str(x) for x in ns[:k]) + ("…" if len(ns) > k else "")
+
+
+def gsat_skeleton(c: Ctx) -> str | None:
+    """學測延伸模組共用的骨架卷判斷：題本文字（題組材料各算一次＋題幹、選項、小題，去掉空白）少於門檻就不看內容類提醒。
+    門檻在 assets/gsat-distributions.json 的 skeleton_min_chars，可用 stage-gates gsat_form.skeleton_min_chars 覆寫。"""
+    need_map = {}
+    try:
+        need_map = dict(load_json(SKILL_DIR / "assets" / "gsat-distributions.json").get("skeleton_min_chars") or {})
+    except (OSError, ValueError):
+        pass
+    need_map.update(c.cfg("gsat_form").get("skeleton_min_chars") or {})
+    need = need_map.get(c.subj) or 0
+    text = [text_of(g.get("stimulus_text", "")) for g in c.groups.values()] + [c.printed(q, with_stim=False) for _, q in c.items]
+    got = len(re.sub(r"\s+", "", "".join(text)))
+    return f"題本文字只有 {got} 字（未滿 {need}），當骨架卷：內容類提醒先不看" if got < need else None
+
+
+def gsat_missing_add(c: Ctx, field: str, nums=(), paper: bool = False) -> None:
+    """延伸模組回報缺的選填欄位；gate_gsat_form 最後合併成一則提醒（跨模組也只一則）。"""
+    box = c.__dict__.setdefault("gsat_missing", {"items": {}, "paper": []})
+    if paper:
+        if field not in box["paper"]:
+            box["paper"].append(field)
+        return
+    lst = box["items"].setdefault(field, [])
+    for n in nums:
+        if n not in lst:
+            lst.append(n)
+
+
+def gsat_missing_emit(c: Ctx) -> None:
+    box = c.__dict__.pop("gsat_missing", None)
+    if not box or not (box["items"] or box["paper"]):
+        return
+    key = lambda x: (0, x, "") if isinstance(x, int) else (1, 0, str(x))  # noqa: E731
+    every = sorted({n for v in box["items"].values() for n in v}, key=key)
+    parts = []
+    if every:
+        detail = "；".join(f"{f}：第 {fmt_nums(sorted(v, key=key), 8)} 題" for f, v in box["items"].items())
+        parts.append(f"{len(every)} 題缺 {'、'.join(box['items'])}（第 {fmt_nums(every)} 題；逐欄 {detail}）")
+    if box["paper"]:
+        parts.append(f"整卷缺 {'、'.join(box['paper'])}")
+    c.at("warn", "gsat_form", f"選填審查欄位有缺（只提醒，不擋卷；缺的那一項等於沒核對）：{'；'.join(parts)}。"
+                              "各欄位寫什麼見 references/quality-gates.md〈學測卷面〉")
+
+
+def gsat_kind(c: Ctx, q: dict) -> str:
+    sec = next((t for t, x in c.items if x is q), "choice")
+    return str(q.get("item_type") or sec or "choice")
+
+
+def gsat_numbered(c: Ctx) -> dict[int, dict]:
+    """題號 → 題目；只收選擇、選填、混合區塊（英文的中譯英、作文另外從 1 編號，不收）。"""
+    out: dict[int, dict] = {}
+    for t, q in c.items:
+        if t in ("choice", "multi", "fill", "mixed") and isinstance(q.get("num"), int):
+            out.setdefault(q["num"], q)
+    return out
+
+
+def answer_letters(q: dict) -> list[str]:
+    a = q.get("answer")
+    s = "".join(map(str, a)) if isinstance(a, list) else str(a or "")
+    return sorted(set(re.findall(r"[A-J1-9]", s.upper())))
+
+
+def science_disc(q: dict) -> str | None:
+    strand = str(q.get("strand") or "").replace("地球科學", "地科")
+    if strand in SCIENCE_DISC.values():
+        return strand
+    for code in q.get("codes") or []:
+        s = ncode(code)
+        if code_stage(s) == "高中" and s[:1] in SCIENCE_DISC:
+            return SCIENCE_DISC[s[:1]]
+    return None
+
+
+def science_discs_all(q: dict) -> set[str]:
+    out = {science_disc(q)} - {None}
+    for code in q.get("codes") or []:
+        s = ncode(code)
+        if code_stage(s) == "高中" and s[:1] in SCIENCE_DISC:
+            out.add(SCIENCE_DISC[s[:1]])
+    return out
+
+
+def gsat_parts_vs_form(c: Ctx, nums: dict[int, dict], m: dict) -> None:
+    """混合題各小題的題型、配分、選項數和所選卷型（forms.json，115 年架構）不同時提醒。"""
+    diffs = []
+    for block in c.profile.get("layout") or []:
+        if block.get("type") != "mixed" or not isinstance(block.get("parts"), dict):
+            continue
+        for k, want in block["parts"].items():
+            q = nums.get(int(k)) if str(k).isdigit() else None
+            if not q:
+                continue
+            kind = gsat_kind(c, q)
+            if want.get("item_type") and kind != want["item_type"] and not (want["item_type"] == "essay" and kind == "fill"):
+                diffs.append(f"第 {k} 題是 {kind}，卷型是 {want['item_type']}")
+            if want.get("points") is not None and isinstance(q.get("points"), (int, float)) and float(q["points"]) != float(want["points"]):
+                diffs.append(f"第 {k} 題 {q['points']:g} 分，卷型 {want['points']:g} 分")
+            if want.get("options") and options_of(q) and len(options_of(q)) != want["options"]:
+                diffs.append(f"第 {k} 題 {len(options_of(q))} 個選項，卷型 {want['options']} 個")
+    if diffs:
+        c.at("warn", "gsat_form", f"混合題和 {c.profile.get('form')}（115 年架構）不同：{'；'.join(diffs[:8])}；照其他年度官方架構出的可以忽略，"
+                                  "回報寫明照哪一年")
+    m["mixed_parts_diff"] = len(diffs)
+
+
+def gsat_writing(c: Ctx, m: dict) -> None:
+    cfg = c.cfg("gsat_form").get("writing") or {}
+    tasks = sorted(c.writing, key=lambda q: q.get("num") or 0)
+    m["writing_tasks"] = len(tasks)
+    if len(tasks) != 2:
+        c.at("warn", "gsat_form", f"學測國寫是兩大題（知性、情意），現在 {len(tasks)} 題")
+    want = [tuple(x) for x in cfg.get("task1_parts") or [[80, 4], [400, 21]]]
+    if tasks:
+        parts = [p for p in tasks[0].get("parts") or [] if isinstance(p, dict)]
+        got = [(p.get("max_chars"), p.get("points")) for p in parts]
+        if got != want:
+            c.at("warn", "gsat_form", f"第一大題要分成問題（一）{want[0][0]} 字 {want[0][1]} 分、問題（二）{want[1][0]} 字 {want[1][1]} 分"
+                                      f"兩小題，現在是 {got or '沒有分小題'}（parts 的 max_chars、points）")
+    total = sum(len(squeeze(text_of(q.get("prompt") or q.get("stem") or ""))) + sum(len(squeeze(p.get("text", ""))) for p in q.get("parts") or [] if isinstance(p, dict))
+                for q in tasks) + sum(len(squeeze(g.get("stimulus_text", ""))) for g in c.groups.values())
+    m["writing_chars"] = total
+    floor = cfg.get("min_chars")
+    if floor and tasks and total < floor:
+        c.at("warn", "gsat_form", f"國寫兩大題的題目與材料只有 {total} 字，111～115 年最少的一年約 {floor} 字；補有出處的真材料，不要灌水")
+
+
+def gsat_science(c: Ctx, nums: dict[int, dict], m: dict) -> None:
+    cfg = c.cfg("gsat_form").get("science") or {}
+    last, size = cfg.get("part1_last", 36), cfg.get("block_size", 9)
+    part1 = {n: q for n, q in nums.items() if n <= last}
+    if len(part1) >= last - 2:
+        prim, unknown = [], []
+        for start in range(1, last + 1, size):
+            block = [part1[n] for n in range(start, start + size) if n in part1]
+            ds = [science_disc(q) for q in block]
+            known = collections.Counter(d for d in ds if d)
+            unknown += [q.get("num") for q, d in zip(block, ds) if not d]
+            if len(known) > 1:
+                c.at("warn", "gsat_form", f"第 {start}～{start + size - 1} 題混了 {'、'.join(known)}；學測自然 1～36 是四段各 {size} 題，"
+                                          "每段一科（物理、化學、生物、地科各一段），不穿插")
+            prim.append(known.most_common(1)[0][0] if known else None)
+        if all(prim) and len(set(prim)) < 4:
+            c.at("warn", "gsat_form", f"1～36 四段的科別是 {'、'.join(prim)}，要物理、化學、生物、地科各一段")
+        if unknown:
+            c.at("warn", "gsat_form", f"第 {fmt_nums(unknown)} 題推不出科別（寫 strand 或高中自然代碼），無法核對四段單科")
+        m["science_blocks"] = prim
+        multi = [n for n, q in part1.items() if gsat_kind(c, q) == "multi"]
+        lo, hi = cfg.get("multi_range") or [12, 19]
+        m["science_part1_multi"] = len(multi)
+        if not lo <= len(multi) <= hi:
+            c.at("warn", "gsat_form", f"1～36 題的多選有 {len(multi)} 題，111～115 年官方卷是 {lo}～{hi} 題")
+        g1 = collections.Counter(q.get("group") for q in part1.values() if q.get("group"))
+        grouped = {g: k for g, k in g1.items() if k >= 2}
+        m["science_part1_groups"] = len(grouped)
+        if len(grouped) < cfg.get("part1_groups_min", 3) or sum(grouped.values()) < cfg.get("part1_grouped_items_min", 6):
+            c.at("warn", "gsat_form", f"1～36 題只有 {len(grouped)} 個題組、{sum(grouped.values())} 題；111～115 年每年 3～6 組，至少 "
+                                      f"{cfg.get('part1_groups_min', 3)} 組共 {cfg.get('part1_grouped_items_min', 6)} 題以上（全是獨立短題，卷子會又短又簡單）")
+    fresh, recent_parts = set(), set()
+    for n, q in nums.items():
+        cc = q.get("current_context")
+        ev = parse_date(cc.get("event_date")) if isinstance(cc, dict) else None
+        if ev and 0 <= (c.lock - ev).days <= 365:
+            recent_parts.add("第壹部分" if n <= last else "第貳部分")
+            if (c.lock - ev).days <= 180:
+                fresh.add(str(cc.get("source") or cc.get("headline") or q.get("group") or n))
+    if recent_parts:
+        lack = []
+        if len(fresh) < 2:
+            lack.append(f"180 天內的來源只有 {len(fresh)} 個（至少 2 個）")
+        if len(recent_parts) < 2:
+            lack.append(f"只出現在{'、'.join(sorted(recent_parts))}（兩個部分都要有）")
+        if lack:
+            c.at("warn", "gsat_form", f"自然一年內時事題的分布不夠：{'；'.join(lack)}")
+    missing, wrong = [], []
+    for n, q in sorted(nums.items()):
+        if gsat_kind(c, q) != "multi":
+            continue
+        hit = ASK_N_RE.search(text_of(q.get("stem") or ""))
+        if not hit:
+            missing.append(n)
+            continue
+        k = hit.group(1)
+        k = CN_DIGIT.get(k) or int(k.translate(str.maketrans("０１２３４５６７８９", "0123456789")))
+        if answer_letters(q) and k != len(answer_letters(q)):
+            wrong.append(f"{n}（印 {k} 項、答案 {len(answer_letters(q))} 個）")
+    if missing:
+        c.at("warn", "gsat_form", f"多選第 {fmt_nums(missing)} 題的題幹沒印「（應選 n 項）」；學測自然每題多選都要印")
+    if wrong:
+        c.at("warn", "gsat_form", f"「應選 n 項」和答案數不同：{'、'.join(wrong[:8])}")
+    part2 = {}
+    for n, q in nums.items():
+        if n > last and q.get("group"):
+            part2.setdefault(q["group"], []).append(q)
+    if part2:
+        lens = [len(squeeze((c.groups.get(g) or {}).get("stimulus_text", ""))) for g in part2]
+        med = statistics.median(lens)
+        m["science_part2_stimulus_median"] = med
+        if med < cfg.get("part2_stimulus_median", 175):
+            c.at("warn", "gsat_form", f"第貳部分題組材料中位數 {med:.0f} 字，111～115 年至少約 {cfg.get('part2_stimulus_median', 175)} 字")
+        short = sum(1 for x in lens if x < cfg.get("part2_short_chars", 120))
+        if short > cfg.get("part2_short_max", 2):
+            c.at("warn", "gsat_form", f"第貳部分有 {short} 組材料不到 {cfg.get('part2_short_chars', 120)} 字，最多 {cfg.get('part2_short_max', 2)} 組")
+        cross = [g for g, qs in part2.items() if len(set().union(*(science_discs_all(q) for q in qs))) >= 2]
+        m["science_cross_groups"] = len(cross)
+        if len(cross) < cfg.get("cross_groups_min", 2):
+            c.at("warn", "gsat_form", f"第貳部分只有 {len(cross)} 個題組用到兩科以上（看 strand 與代碼），111～115 年每卷都有 2 組合科題組；"
+                                      "第二科要真的用在解題，不是只提到")
+
+
+def gsat_social(c: Ctx, nums: dict[int, dict], m: dict) -> None:
+    try:
+        reg = load_json(GSAT_SOCIAL_CODES)
+        allowed = {str(x) for v in (reg.get("domains") or {}).values() for x in v}
+    except (OSError, ValueError):
+        allowed = set()
+        c.at("warn", "gsat_form", f"讀不到 {GSAT_SOCIAL_CODES.name}，沒有比對學測社會必修代碼（這一項沒有比，不算通過）")
+    perf, other = [], []
+    for _, q in c.items:
+        for code in q.get("codes") or []:
+            s = re.sub(r"\s+", "", str(code)).replace("-V-", "-Ⅴ-")
+            if SOCIAL_PERF_RE.fullmatch(s):
+                perf.append(f"{q.get('num')}:{code}")
+            elif allowed and s[:1] in "歷地公" and s not in allowed:
+                other.append(f"{q.get('num')}:{code}")
+    if perf:
+        c.at("warn", "gsat_form", f"{'、'.join(perf[:8])} 是學習表現碼，不是學習內容碼；codes 只放學習內容，學習表現寫在 perf")
+    if other:
+        c.at("warn", "gsat_form", f"{'、'.join(other[:8])} 不在學測社會的高一、高二部定必修學習內容（選修、加深加廣或打錯）；"
+                                  f"學測只考必修（{GSAT_SOCIAL_CODES.name}）")
+    labeled = [q.get("num") for t, q in c.items if gsat_kind(c, q) == "essay"
+               and any(re.fullmatch(r"\s*[（(]\s*[1-9]\s*[)）]\s*", str(p.get("label") or "")) for p in q.get("parts") or [] if isinstance(p, dict))]
+    if labeled:
+        c.at("warn", "gsat_form", f"非選第 {fmt_nums(labeled)} 題印了（1）（2）小題標籤；學測社會非選不印小題標籤，兩個作答格用表格或題號分開")
+    if not c.full:
+        return
+    secs = [(t, [x for x in sec.get("questions") or [] if isinstance(x, dict)]) for sec in c.paper.get("sections") or []
+            for t in [sec.get("type")]]
+    first = next((qs for t, qs in secs if t in ("choice", "multi")), [])
+    second = [x for t, qs in secs if t == "mixed" for x in qs]
+    def n_groups(qs):
+        cnt = collections.Counter(x.get("group") for x in qs if x.get("group"))
+        return sum(1 for k in cnt.values() if k >= 2)
+    g1, g2 = n_groups(first), n_groups(second)
+    m["social_groups"] = [g1, g2]
+    if first and second and (g1 < 5 or g2 < 7):
+        c.at("warn", "gsat_form", f"題組第壹部分 {g1} 組、第貳部分 {g2} 組；111～115 年官方卷第壹部分至少 5 組、第貳部分至少 7 組")
+    runs = [x.get("strand") for x in sorted(first, key=lambda x: x.get("num") or 0) if not x.get("group") and x.get("strand")]
+    blocks = [k for i, k in enumerate(runs) if i == 0 or k != runs[i - 1]]
+    split = sorted({k for k in blocks if blocks.count(k) > 1})
+    if split:
+        c.at("warn", "gsat_form", f"第壹部分的獨立單題 {'、'.join(split)} 分成好幾段；學測社會獨立單題依科連續成段（115 年公民、歷史、地理各一段），題組才可以跨科")
+    recent, within, mats, parts = 0, 0, set(), collections.Counter()
+    for n, q in nums.items():
+        cc = q.get("current_context")
+        ev = parse_date(cc.get("event_date")) if isinstance(cc, dict) else None
+        if not ev:
+            continue
+        age = (c.lock - ev).days
+        if 0 <= age <= 365:
+            recent += 1
+            mats.add(q.get("group") or f"q{n}")
+            parts["第壹部分" if n <= 38 else "第貳部分"] += 1
+            if age <= 180:
+                within += 1
+    m["social_recent"] = {"year": recent, "180d": within, "materials": len(mats), "parts": dict(parts)}
+    if recent:
+        lack = []
+        if within < 4:
+            lack.append(f"180 天內只有 {within} 題（至少 4 題）")
+        if len(mats) < 5:
+            lack.append(f"只用了 {len(mats)} 份材料（至少 5 份）")
+        for part in ("第壹部分", "第貳部分"):
+            if parts.get(part, 0) < 4:
+                lack.append(f"{part} {parts.get(part, 0)} 題（每部分至少 4 題）")
+        if lack:
+            c.at("warn", "gsat_form", f"一年內時事題 {recent} 題的分布不夠：{'；'.join(lack)}")
+
+
+def gsat_math(c: Ctx, nums: dict[int, dict], m: dict) -> None:
+    uf = c.profile.get("unit_families") or {}
+    own, other = uf.get("own_code"), uf.get("other_code")
+    if other:
+        bad = [f"{q.get('num')}:{x}" for _, q in c.items for x in q.get("codes") or [] if f"-{other}-" in ncode(x)]
+        if bad:
+            c.at("warn", "gsat_form", f"{'、'.join(bad[:8])} 是{('數學A' if other == '11A' else '數學B')}的代碼，"
+                                      f"{c.profile.get('form')} 不考（數A、數B 的 11 年級內容不互通）")
+    cfg = c.cfg("gsat_form").get("math") or {}
+    pts, kn = {"hard": 0.0, "very_hard": 0.0, "easy": 0.0}, 0
+    for n, q in nums.items():
+        p, w = q.get("estimated_p"), q.get("points")
+        if isinstance(p, (int, float)) and isinstance(w, (int, float)):
+            kn += 1
+            pts["hard"] += w if p < cfg.get("hard_p", 0.5) else 0
+            pts["very_hard"] += w if p < cfg.get("very_hard_p", 0.4) else 0
+            pts["easy"] += w if p >= cfg.get("easy_p", 0.65) else 0
+    for n in (18, 19, 20):
+        q = nums.get(n)
+        if not q or not c.full:
+            continue
+        kind = "choice" if gsat_kind(c, q) in ("choice", "multi") else "essay"
+        if not PART_SCORE_RE[kind].search(text_of(q.get("stem") or "").strip()):
+            c.at("warn", "gsat_form", f"第 {n} 題題幹結尾要印「（{'單選題' if kind == 'choice' else '非選擇題'}，N分）」（學測數學第貳部分各小題的配分印在題末）")
+    if not c.full:
+        return
+    if kn == len(nums) and kn:
+        m["math_points"] = pts
+        lack = []
+        if pts["hard"] < cfg.get("hard_points_min", 67):
+            lack.append(f"預估通過率未滿 {cfg.get('hard_p', 0.5)} 的題目合計 {pts['hard']:g} 分（至少約 {cfg.get('hard_points_min', 67)} 分）")
+        if pts["very_hard"] < cfg.get("very_hard_points_min", 27):
+            lack.append(f"未滿 {cfg.get('very_hard_p', 0.4)} 的合計 {pts['very_hard']:g} 分（至少約 {cfg.get('very_hard_points_min', 27)} 分）")
+        if pts["easy"] >= cfg.get("easy_points_max", 10):
+            lack.append(f"{cfg.get('easy_p', 0.65)} 以上的簡單題合計 {pts['easy']:g} 分（要少於 {cfg.get('easy_points_max', 10)} 分）")
+        if lack:
+            c.at("warn", "gsat_form", f"學測數學難度比官方卷容易：{'；'.join(lack)}（官方預設中偏難＋難約 70 分、難約 30 分；"
+                                      "使用者指定別的難度時以使用者為準）")
+    fams = uf.get("families") or {}
+    if not fams:
+        return
+    owner = {code: name for name, codes in fams.items() for code in codes}
+    got, unknown, own_items = collections.Counter(), [], 0
+    for n, q in sorted(nums.items()):
+        codes = [ncode(x) for x in q.get("codes") or []]
+        fam = next((owner[x] for x in codes if x in owner), None)
+        if fam:
+            got[fam] += 1
+        else:
+            unknown.append(n)
+        if own and any(f"-{own}-" in x for x in codes):
+            own_items += 1
+    m["math_families"] = dict(got)
+    if len(unknown) > 3:
+        c.at("warn", "gsat_form", f"第 {fmt_nums(unknown)} 題的代碼對不到單元，無法核對各單元題數（每題寫高中數學學習內容代碼）")
+        return
+    lack = [x for x in uf.get("required") or [] if not got.get(x)]
+    over = [f"{x} {got[x]} 題（最多 {k}）" for x, k in (uf.get("caps") or {}).items() if got.get(x, 0) > k]
+    under = [f"{x} {got.get(x, 0)} 題（至少 {k}）" for x, k in (uf.get("floors") or {}).items() if got.get(x, 0) < k]
+    big = [f"{x} {k} 題" for x, k in got.items() if k > (uf.get("any_max") or 99)]
+    msg = []
+    if lack:
+        msg.append(f"缺 {'、'.join(lack)}（111～115 年每年都考）")
+    if over or big:
+        msg.append(f"太多：{'、'.join(over + big)}")
+    if under:
+        msg.append(f"太少：{'、'.join(under)}")
+    lo, hi = uf.get("own_items") or [0, 99]
+    if own and not lo <= own_items <= hi:
+        msg.append(f"帶 {own} 代碼的題目 {own_items} 題（官方 {lo}～{hi} 題）")
+    if msg:
+        c.at("warn", "gsat_form", f"{c.profile.get('form')} 單元分布和 111～115 年官方卷不同：{'；'.join(msg)}")
+
+
+def gsat_english(c: Ctx, nums: dict[int, dict], m: dict) -> None:
+    span = {n: q.get("reasoning_span") for n, q in nums.items()}
+    cfg = (c.cfg("gsat_form").get("english") or {}).get("span_min") or {}
+    if not any(span.get(n) for n in range(11, 47)):
+        c.at("warn", "gsat_form", "第 11～46 題都沒標 reasoning_span（local／cross_sentence／cross_paragraph／text_visual），"
+                                  "無法核對學測英文的跨句、跨段題數（官方約 12／8 題）；這一項沒有比，不算通過")
+    else:
+        wide = sum(1 for n in range(11, 35) if span.get(n) in SPAN_WIDE)
+        read = sum(1 for n in range(35, 47) if span.get(n) in SPAN_READING)
+        m["english_span"] = {"cloze_wide": wide, "reading_wide": read}
+        if wide < cfg.get("cloze", 11):
+            c.at("warn", "gsat_form", f"綜合測驗到篇章結構（11～34）只有 {wide} 題要跨句以上判斷，至少約 {cfg.get('cloze', 11)} 題")
+        if read < cfg.get("reading", 7):
+            c.at("warn", "gsat_form", f"閱讀測驗（35～46）只有 {read} 題要跨句、跨段或圖文整合，至少約 {cfg.get('reading', 7)} 題")
+    hard = sum(1 for n in range(1, 11) if isinstance((nums.get(n) or {}).get("estimated_p"), (int, float)) and nums[n]["estimated_p"] < 0.5)
+    if all(isinstance((nums.get(n) or {}).get("estimated_p"), (int, float)) for n in range(1, 11)) and hard < cfg.get("vocab_hard", 4):
+        c.at("warn", "gsat_form", f"詞彙題預估通過率未滿 0.5 的只有 {hard} 題，至少約 {cfg.get('vocab_hard', 4)} 題（難度來自語意競爭，不靠表外難字）")
+    cloze = collections.defaultdict(list)
+    for n in range(11, 35):
+        qq = nums.get(n)
+        if qq and qq.get("group"):
+            cloze[qq["group"]].append(n)
+    for gid, ns in cloze.items():
+        g = c.groups.get(gid) or {}
+        if not g.get("inline_blanks"):
+            c.at("warn", "gsat_form", f"題組 {gid}（第 {ns[0]}～{ns[-1]} 題）沒有設 inline_blanks: true：題本會逐題印題幹，官方是空格編號印在文章裡、"
+                                      "文章後面只印題號與選項")
+        else:
+            text = text_of(g.get("stimulus_text", ""))
+            lost = [n for n in ns if not re.search(rf"(?<!\d){n}(?!\d)", text)]
+            if lost:
+                c.at("warn", "gsat_form", f"題組 {gid} 的文章裡找不到第 {fmt_nums(lost)} 題的空格編號（例如 __{lost[0]}__）")
+    for q in c.writing:
+        if not re.search(r"120", text_of(q.get("prompt") or q.get("stem") or "")):
+            c.at("warn", "gsat_form", "英文作文的說明要用中文寫，並寫明文長至少 120 個單詞（words）")
+
+
+def gsat_chinese(c: Ctx, nums: dict[int, dict], m: dict) -> None:
+    stem = lambda n: text_of((nums.get(n) or {}).get("stem") or "")  # noqa: E731
+    if 1 in nums and not re.search(r"讀音|字音", stem(1)):
+        c.at("warn", "gsat_form", "第 1 題 111～115 年都是字音題（「」內的字讀音…）")
+    if 2 in nums and not re.search(r"錯別字|字形", stem(2)):
+        c.at("warn", "gsat_form", "第 2 題 111～115 年都是字形題（文句沒有錯別字…）")
+    asked = [n for n in range(25, 32) if n in nums and "應選" in stem(n)]
+    if asked:
+        c.at("warn", "gsat_form", f"國綜多選第 {fmt_nums(asked)} 題印了「應選 n 項」；國綜多選不預告正確選項數")
+    if 30 in nums and 31 in nums and (not nums[30].get("group") or nums[30].get("group") != nums[31].get("group")):
+        c.at("warn", "gsat_form", "第 30～31 題 111～115 年都是同一個題組（共用文言或韻文材料）")
+    limits = (c.cfg("gsat_form").get("chinese") or {}).get("part2_limit") or {"2": 20, "4": 40}
+    bad = []
+    for n, q in nums.items():
+        if n < 32:
+            continue
+        for p in q.get("parts") or []:
+            if not isinstance(p, dict):
+                continue
+            pt = p.get("points")
+            lim = [int(x) for x in CHAR_LIMIT_RE.findall(text_of(p.get("text", "")))] + ([p["max_chars"]] if isinstance(p.get("max_chars"), int) else [])
+            if isinstance(pt, (int, float)) and pt not in (2, 4):
+                bad.append(f"{n}{p.get('label', '')} {pt:g} 分")
+            cap = limits.get(str(int(pt))) if isinstance(pt, (int, float)) and float(pt).is_integer() else None
+            if cap and lim and max(lim) > cap:
+                bad.append(f"{n}{p.get('label', '')} {pt:g} 分卻給 {max(lim)} 字")
+    if bad:
+        c.at("warn", "gsat_form", f"國綜第貳部分小題：{'、'.join(bad[:8])}；官方每個作答小題 2 分（10～20 字）或 4 分（30～40 字）")
+
+
+def gsat_ops(c: Ctx) -> None:
+    gate = {"社會": "social", "自然": "science", "國文": "chinese"}.get(c.subj)
+    if not gate or not c.full:
+        return
+    need = c.cfg(gate).get("ops_min") or {}
+    miss = [q.get("num") for q in c.choice + c.essays if q.get("difficulty") in need and not isinstance(q.get("reasoning_ops"), list)]
+    if miss:
+        c.at("warn", "gsat_form", f"{len(miss)} 題沒寫 reasoning_ops（第 {fmt_nums(miss)} 題），推理動作數（易至少 2、中與難至少 3）"
+                                  "沒有核對；這一項沒有比，不算通過")
+
+
+def gate_gsat_form(c: Ctx) -> None:
+    """學測卷面結構與官方卷的對照（只提醒）。"""
+    if c.exam != "學測":
+        c.measures["skipped"]["gsat_form"] = "不是學測卷"
+        return
+    form = str(c.profile.get("form") or c.meta.get("form") or "")
+    label = str(c.meta.get("subject_label") or "")
+    nums = gsat_numbered(c)
+    m: dict = {}
+    try:
+        gsat_dispatch(c, form, label, nums, m)
+        for mod_name in GSAT_EXTRA_MODULES:  # 學測卷面的延伸檢查（各自一個模組，只提醒）
+            try:
+                mod = __import__(mod_name)
+            except ImportError:
+                continue
+            try:
+                mod.run(c, nums, m)
+            except Exception as e:  # noqa: BLE001
+                c.at("warn", "gsat_form", f"{mod_name} 檢查沒有跑完（{type(e).__name__}: {e}）；這部分沒有比，不算確認過")
+        gsat_missing_emit(c)
+    except Exception as e:  # noqa: BLE001 - 只提醒的關卡，出錯不擋卷
+        c.at("warn", "gsat_form", f"學測卷面檢查沒有跑完（{type(e).__name__}: {e}）；這一關沒有比，不算確認過")
+    c.measures["gsat_form"] = m
+
+
+def gsat_dispatch(c: Ctx, form: str, label: str, nums: dict[int, dict], m: dict) -> None:
+    if form == "gsat-國寫" or c.subj == "寫作" or "寫作" in label:
+        gsat_writing(c, m)
+    else:
+        if c.full:
+            gsat_parts_vs_form(c, nums, m)
+        if c.subj == "自然" and c.full:
+            gsat_science(c, nums, m)
+        elif c.subj == "社會":
+            gsat_social(c, nums, m)
+        elif c.subj == "數學":
+            gsat_math(c, nums, m)
+        elif c.subj == "英語" and c.full:
+            gsat_english(c, nums, m)
+        elif c.subj == "國文" and c.full:
+            gsat_chinese(c, nums, m)
+        gsat_ops(c)
+
+
 GATES = [
     ("answer_key", gate_answer_key, True), ("difficulty", gate_difficulty, False), ("reading", gate_reading, False),
     ("context", gate_context, False), ("originality", gate_originality, False), ("grounding", gate_grounding, False),
@@ -9723,7 +12785,7 @@ GATES = [
     ("chinese", gate_chinese, False), ("item_design", gate_item_design, False), ("english", gate_english, True), ("visual", gate_visual, False),
     ("writing", gate_writing, False), ("attribution", gate_attribution, False), ("form", gate_form, True),
     ("units", gate_units, False), ("blind", gate_blind, False), ("materials", gate_materials, False),
-    ("gsat_fingerprint", gate_gsat_fingerprint, False),
+    ("gsat_fingerprint", gate_gsat_fingerprint, False), ("gsat_form", gate_gsat_form, True),
 ]
 
 
@@ -10063,6 +13125,2131 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_GATES_PY_998A7CE804
 
+# mock-exam-builder/scripts/gsat_dist.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/gsat_dist.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/gsat_dist.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_GSAT_DIST_PY_79C57893FF'
+"""學測卷面的延伸檢查（gates.py【學測卷面】會呼叫 run）。只提醒：一律 c.at("warn", "gsat_form", …)。
+
+這個模組管「分布」：單元與題型分布、題組大小、圖表分布、卷型年度（115 年架構）、難度分級與使用者指定的難度、範圍外概念。
+門檻都在 assets/gsat-distributions.json；數字取自 niansia/taiwan-exam（MIT，© 2026 niansia）對 111～115 年學測官方卷的量測，
+程式為重寫。選填紀錄欄位（scope_status、context_class…）缺的時候，同一份卷合併成一則提醒。
+"""
+from __future__ import annotations
+
+import collections
+import json
+import re
+import statistics
+import sys
+from pathlib import Path
+
+DATA = Path(__file__).resolve().parents[1] / "assets" / "gsat-distributions.json"
+RANK = {"易": 0, "中": 1, "難": 2}
+
+
+def load_data() -> dict:
+    return json.loads(DATA.read_text(encoding="utf-8"))
+
+
+class Missing:
+    """選填紀錄欄位缺漏：同一份卷合併成一則提醒。"""
+
+    def __init__(self):
+        self.items: dict[str, list] = collections.defaultdict(list)
+        self.paper: list[str] = []
+
+    def item(self, field: str, num) -> None:
+        if num not in self.items[field]:
+            self.items[field].append(num)
+
+    def meta(self, field: str) -> None:
+        if field not in self.paper:
+            self.paper.append(field)
+
+    def flush(self, c) -> None:
+        g = sys.modules[type(c).__module__]
+        if hasattr(g, "gsat_missing_add"):  # 交給 gates 跨模組合併成一則
+            for k, v in self.items.items():
+                g.gsat_missing_add(c, k, v)
+            for k in self.paper:
+                g.gsat_missing_add(c, k, paper=True)
+            return
+        parts = []
+        if self.items:
+            nums = sorted({n for v in self.items.values() for n in v}, key=lambda x: (not isinstance(x, int), str(x) if not isinstance(x, int) else x))
+            fields = "、".join(self.items)
+            shown = "、".join(map(str, nums[:12])) + ("…" if len(nums) > 12 else "")
+            parts.append(f"{len(nums)} 題缺 {fields}（第 {shown} 題）")
+        if self.paper:
+            parts.append(f"卷層級缺 {'、'.join(self.paper)}")
+        if parts:
+            c.at("warn", "gsat_form", f"選填紀錄欄位：{'；'.join(parts)}。缺的項目沒有核對，不算通過；欄位寫法見 references/quality-gates.md〈學測卷面：分布與範圍〉")
+
+
+def helpers(c):
+    """gates.py 的共用函式（gates 可能是 __main__，從 Ctx 所在模組拿）。"""
+    return sys.modules[type(c).__module__]
+
+
+def form_of(c) -> str:
+    return str(c.profile.get("form") or c.meta.get("form") or "")
+
+
+def label_of(c) -> str:
+    f = form_of(c)
+    return "數學A" if f.endswith("數學A") or "數學A" in str(c.meta.get("subject_label") or "") else (
+        "數學B" if f.endswith("數學B") or "數學B" in str(c.meta.get("subject_label") or "") else "")
+
+
+def codes_of(g, q: dict) -> list[str]:
+    out = [g.ncode(x) for x in q.get("codes") or []]
+    for p in q.get("parts") or []:
+        if isinstance(p, dict):
+            out += [g.ncode(x) for x in p.get("codes") or [] if g.ncode(x) not in out]
+    return out
+
+
+def sections(c) -> list[tuple[str, list[dict]]]:
+    return [(str(s.get("type") or ""), [q for q in s.get("questions") or [] if isinstance(q, dict)])
+            for s in c.paper.get("sections") or [] if isinstance(s, dict)]
+
+
+def groups_in(qs: list[dict]) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = collections.defaultdict(list)
+    for q in qs:
+        if q.get("group"):
+            out[q["group"]].append(q)
+    return out
+
+
+# ───────────── 圖表統計 ─────────────
+
+STIM_KIND = (("照片", "photo"), ("相片", "photo"), ("影像", "photo"), ("地圖", "map"), ("衛星", "photo"),
+             ("表", "table"), ("圖", "chart"))
+
+
+def fig_kind(obj: dict, fig) -> str | None:
+    vis = obj.get("visual")
+    if isinstance(vis, dict) and vis.get("kind"):
+        return str(vis["kind"])
+    if isinstance(fig, dict):
+        if fig.get("kind"):
+            return str(fig["kind"])
+        if fig.get("credit") or fig.get("source_url") or fig.get("license"):
+            return "photo"
+    st = str(obj.get("stimulus_type") or "")
+    return next((k for w, k in STIM_KIND if w in st), None)
+
+
+def visual_stats(c, strand_of) -> dict:
+    """每份圖表算一次（題組共用的圖只算一份）；回傳份數、種類、照片數、引用圖的題數、出現的大題與分類。"""
+    mats: dict[str, dict] = {}
+    cite: set = set()
+    sec_index = {id(q): i for i, (_, qs) in enumerate(sections(c)) for q in qs}
+    sec_type = {id(q): t for t, qs in sections(c) for q in qs}
+    for _, q in c.items:
+        own = q.get("figure") or q.get("visual")
+        g = c.groups.get(q.get("group")) if q.get("group") else None
+        gfig = (g or {}).get("stimulus_img") or (g or {}).get("visual")
+        srcs = []
+        if own:
+            key = own.get("path") if isinstance(own, dict) and own.get("path") else (own if isinstance(own, str) else f"q{id(q)}")
+            srcs.append((str(key), q, q.get("figure")))
+        if gfig:
+            key = gfig.get("path") if isinstance(gfig, dict) and gfig.get("path") else (gfig if isinstance(gfig, str) else f"g{q.get('group')}")
+            srcs.append((str(key), g, (g or {}).get("stimulus_img")))
+        if not srcs:
+            continue
+        cite.add(id(q))
+        for key, obj, fig in srcs:
+            m = mats.setdefault(key, {"kind": fig_kind(obj, fig), "secs": set(), "strands": set(), "before_mixed": False})
+            m["secs"].add(sec_index.get(id(q), 0))
+            if sec_type.get(id(q)) != "mixed":
+                m["before_mixed"] = True
+            st = strand_of(q)
+            if st:
+                m["strands"].add(st)
+    kinds = {m["kind"] for m in mats.values() if m["kind"]}
+    return {"materials": len(mats), "kinds": kinds, "unknown_kind": sum(1 for m in mats.values() if not m["kind"]),
+            "photos": sum(1 for m in mats.values() if m["kind"] == "photo"), "cite": len(cite),
+            "secs": set().union(*(m["secs"] for m in mats.values())) if mats else set(),
+            "strands": set().union(*(m["strands"] for m in mats.values())) if mats else set(),
+            "before_mixed": any(m["before_mixed"] for m in mats.values())}
+
+
+def visual_msgs(v: dict, want: dict, who: str) -> list[str]:
+    lack = []
+    if v["materials"] < want.get("materials_min", 0):
+        lack.append(f"只有 {v['materials']} 份圖表（至少 {want['materials_min']} 份）")
+    if v["cite"] < want.get("cite_items_min", 0):
+        lack.append(f"引用圖表的題目 {v['cite']} 題（至少 {want['cite_items_min']} 題）")
+    if len(v["kinds"]) < want.get("kinds_min", 0):
+        tail = f"；{v['unknown_kind']} 份沒標種類（visual.kind 或 figure.kind）" if v["unknown_kind"] else ""
+        lack.append(f"圖表種類 {len(v['kinds'])} 種（{'、'.join(sorted(v['kinds'])) or '無'}；至少 {want['kinds_min']} 種{tail}）")
+    if v["photos"] < want.get("photos_min", 0):
+        lack.append(f"真實照片或檔案影像 {v['photos']} 張（至少 {want['photos_min']} 張；kind: photo，或 figure 寫 credit／source_url）")
+    if len(v["secs"]) < want.get("sections_min", 0):
+        lack.append(f"圖表只出現在 {len(v['secs'])} 個大題（至少 {want['sections_min']} 個）")
+    return [f"{who}：{x}" for x in lack]
+
+
+# ───────────── 國綜 ─────────────
+
+def chinese(c, g, nums: dict, d: dict, m: dict) -> None:
+    cfg = d["chinese"]
+    lo, hi = cfg["group_zone"]
+    zone = groups_in([q for n, q in nums.items() if lo <= n <= hi])
+    sizes = {gid: len(qs) for gid, qs in zone.items() if len(qs) >= 2}
+    m["chinese_zone_groups"] = sorted(sizes.values())
+    msg = []
+    big = [f"{gid} {k} 題" for gid, k in sizes.items() if k > cfg["group_size_max"]]
+    if big:
+        msg.append(f"題組太大：{'、'.join(big)}（每組多為 2～3 題，最多 {cfg['group_size_max']} 題）")
+    a, b = cfg["groups"]
+    if not a <= len(sizes) <= b:
+        msg.append(f"第 {lo}～{hi} 題有 {len(sizes)} 個題組（111～115 年 {a}～{b} 組）")
+    if msg:
+        c.at("warn", "gsat_form", f"國綜單選區題組：{'；'.join(msg)}")
+    lens = [len(g.squeeze(x.get("stimulus_text", ""))) for x in c.groups.values()]
+    long_n = sum(1 for x in lens if x > cfg["long_group_chars"])
+    if long_n > cfg["long_groups_max"]:
+        c.at("warn", "gsat_form", f"有 {long_n} 組題組材料超過 {cfg['long_group_chars']} 字；111～115 年每卷最多 {cfg['long_groups_max']} 組這麼長"
+                                  "（題組多在 250～700 字），拆短或換材料")
+    # 單篇文言 70～200 字、題組材料 250～700 字是 111～115 年的常見區間；落在區間外的比例過半才提醒
+    single = [len(g.squeeze(x.get("stimulus_text", ""))) for x in c.groups.values()
+              if str(x.get("text_style") or "") == "文言" and len(groups_in([q for q in nums.values() if q.get("group") == x.get("id")]).get(x.get("id"), [])) == 1]
+    grouped = [len(g.squeeze(x.get("stimulus_text", ""))) for gid, x in c.groups.items()
+               if sum(1 for q in nums.values() if q.get("group") == gid) >= 2]
+    off_single = [k for k in single if not 70 <= k <= 200]
+    off_group = [k for k in grouped if not 250 <= k <= 700]
+    m["chinese_len_zones"] = {"single_classical_off": len(off_single), "group_off": len(off_group)}
+    if grouped and len(off_group) * 2 > len(grouped):
+        c.at("warn", "gsat_form", f"{len(off_group)}／{len(grouped)} 組題組材料不在 250～700 字（111～115 年多數題組落在這個區間）")
+    if single and len(off_single) * 2 > len(single):
+        c.at("warn", "gsat_form", f"{len(off_single)}／{len(single)} 篇單題文言材料不在 70～200 字（111～115 年的常見長度）")
+
+
+# ───────────── 自然 ─────────────
+
+def science(c, g, nums: dict, d: dict, m: dict) -> None:
+    cfg = d["science"]
+    last = cfg["part1_last"]
+    part2 = groups_in([q for n, q in nums.items() if n > last])
+    if part2:
+        msg = []
+        if len(part2) != cfg["part2_groups"]:
+            msg.append(f"{len(part2)} 個題組（官方 {cfg['part2_groups']} 組）")
+        lo, hi = cfg["part2_group_size"]
+        odd = [f"{gid} {len(qs)} 題" for gid, qs in part2.items() if not lo <= len(qs) <= hi]
+        if odd:
+            msg.append(f"題組大小 {'、'.join(odd)}（每組 {lo}～{hi} 題）")
+        no_essay = [gid for gid, qs in part2.items() if not any(g.gsat_kind(c, q) in ("essay", "fill") for q in qs)]
+        if no_essay:
+            msg.append(f"{'、'.join(no_essay)} 沒有非選")
+        kinds = collections.Counter({"choice": "choice", "multi": "multi"}.get(g.gsat_kind(c, q), "essay")
+                                    for qs in part2.values() for q in qs)
+        want = cfg["part2_mix"]
+        if sum(kinds.values()) == sum(want.values()) and any(kinds[k] != want[k] for k in want):
+            msg.append(f"題型 單選 {kinds['choice']}、多選 {kinds['multi']}、非選 {kinds['essay']}"
+                       f"（115 年 {want['choice']}／{want['multi']}／{want['essay']}）")
+        if msg:
+            c.at("warn", "gsat_form", f"自然第貳部分：{'；'.join(msg)}")
+        m["science_part2"] = {"groups": len(part2), "mix": dict(kinds)}
+    themes = collections.Counter()
+    for q in nums.values():
+        hs = [x for x in codes_of(g, q) if g.code_stage(x) == "高中" and x[:1] in "PCBE"]
+        if hs:
+            themes[hs[0][:2]] += 1
+    over = [f"{k} {v} 題" for k, v in themes.items() if v > cfg["theme_cap"]]
+    if over:
+        c.at("warn", "gsat_form", f"同一個主題（代碼前兩碼：科＋主題字母）題數太多：{'、'.join(over)}；111～115 年同一主題最多 {cfg['theme_cap']} 題")
+    v = visual_stats(c, lambda q: g.science_disc(q))
+    m["science_visual"] = {"materials": v["materials"], "cite": v["cite"], "kinds": sorted(v["kinds"]), "discs": sorted(v["strands"])}
+    want = cfg["visual"]
+    lack = visual_msgs(v, want, "自然圖表")
+    if len(v["strands"]) < want["disciplines_min"]:
+        lack.append(f"自然圖表：只有 {'、'.join(sorted(v['strands'])) or '沒有任何科'} 有圖（物理、化學、生物、地科都要有）")
+    if lack:
+        c.at("warn", "gsat_form", "；".join(lack) + "（答案要真的靠圖，拿掉圖就答不出來）")
+
+
+# ───────────── 社會 ─────────────
+
+def social_strand(q: dict) -> str | None:
+    st = str(q.get("strand") or "")
+    if st in ("歷史", "地理", "公民"):
+        return st
+    for x in q.get("codes") or []:
+        s = str(x).strip()
+        if s[:1] in "歷地公":
+            return {"歷": "歷史", "地": "地理", "公": "公民"}[s[:1]]
+    return None
+
+
+def social(c, g, nums: dict, d: dict, m: dict) -> None:
+    cfg = d["social"]
+    secs = sections(c)
+    first = [q for t, qs in secs if t in ("choice", "multi") for q in qs]
+    second = [q for t, qs in secs if t == "mixed" for q in qs]
+    if first and second:
+        b = cfg["bands"]
+        kinds = collections.Counter("choice" if g.gsat_kind(c, q) in ("choice", "multi") else "essay" for q in second)
+        got = {"part1": len(first), "part2": len(second), "part2_single": kinds["choice"], "part2_essay": kinds["essay"],
+               "part2_groups": len(groups_in(second)), "total": len(first) + len(second)}
+        names = {"part1": "第壹部分", "part2": "第貳部分", "part2_single": "第貳部分單選", "part2_essay": "第貳部分非選",
+                 "part2_groups": "第貳部分題組", "total": "全卷"}
+        out = [f"{names[k]} {v}（{b[k][0]}～{b[k][1]}）" for k, v in got.items() if not b[k][0] <= v <= b[k][1]]
+        m["social_parts"] = got
+        if out:
+            c.at("warn", "gsat_form", f"社會各段題數超出 111～115 年範圍：{'、'.join(out)}；照 115 年骨架出的不會有這則")
+    letters: dict[str, collections.Counter] = {k: collections.Counter() for k in "歷地公"}
+    for q in nums.values():
+        for x in q.get("codes") or []:
+            s = re.sub(r"\s+", "", str(x))
+            if len(s) > 1 and s[:1] in letters and re.match(r"^[歷地公][A-Z]", s):
+                letters[s[:1]][s[1]] += 1
+                break
+    m["social_themes"] = {k: dict(v) for k, v in letters.items()}
+    civ = len([x for x in letters["公"] if x in "ABCD"])
+    msg = []
+    if sum(letters["公"].values()) and civ < cfg["civics_themes_min"]:
+        msg.append(f"公民只考到 {civ} 個主題（A～D 至少 {cfg['civics_themes_min']} 個）")
+    for pre, bands in cfg["breadth"].items():
+        if not sum(letters[pre].values()):
+            continue
+        for name, (band, need) in bands.items():
+            k = sum(v for x, v in letters[pre].items() if x in band)
+            if k < need:
+                msg.append(f"{name} {k} 題（至少 {need} 題）")
+    if msg:
+        c.at("warn", "gsat_form", f"社會單元分布偏：{'、'.join(msg)}（111～115 年每年三個歷史時空、地理技能／系統／視野與公民各主題都有題目；"
+                                  "看每題第一個學習內容代碼的主題字母）")
+    v = visual_stats(c, social_strand)
+    want = cfg["visual"]
+    m["social_visual"] = {"materials": v["materials"], "cite": v["cite"], "kinds": sorted(v["kinds"]), "photos": v["photos"]}
+    lack = visual_msgs(v, want, "社會圖表")
+    if len(v["strands"]) < want["strands_min"]:
+        lack.append(f"社會圖表：只有 {'、'.join(sorted(v['strands'])) or '沒有任何科'} 用到圖（歷史、地理、公民都要有）")
+    lo, hi = want["materials_plan"]
+    if not lack and v["materials"] < lo:
+        lack.append(f"社會圖表 {v['materials']} 份：下限只是最低標準，官方每卷約 {lo}～{hi} 份，不要剛好停在下限")
+    if lack:
+        c.at("warn", "gsat_form", "；".join(lack))
+
+
+# ───────────── 數學 ─────────────
+
+def context_texts(c, g, nums: dict) -> list[tuple[str, str]]:
+    out, done = [], set()
+    for n, q in sorted(nums.items()):
+        gid = q.get("group")
+        if gid:
+            if gid in done:
+                continue
+            done.add(gid)
+            ns = sorted(k for k, x in nums.items() if x.get("group") == gid)
+            text = g.text_of((c.groups.get(gid) or {}).get("stimulus_text", "")) + "".join(g.text_of(nums[k].get("stem") or "") for k in ns)
+            out.append((f"{ns[0]}–{ns[-1]}" if len(ns) > 1 else str(ns[0]), text))
+        else:
+            out.append((str(n), g.text_of(q.get("stem") or "")))
+    return out
+
+
+def repeated_contexts(texts: list[tuple[str, str]], cfg: dict) -> list[tuple[list[str], str]]:
+    stop = sorted(cfg["context_stopwords"], key=len, reverse=True)
+    pat = re.compile("|".join(map(re.escape, stop)) + "|[" + re.escape(cfg["context_stopchars"]) + "]")
+    owners: dict[str, set] = collections.defaultdict(set)
+    for who, text in texts:
+        clean = pat.sub(" ", re.sub(r"\s+", "", text))
+        grams = {seg[k:k + 4] for seg in re.findall(r"[一-鿿]{4,}", clean) for k in range(len(seg) - 3)}
+        for gram in grams:
+            owners[gram].add(who)
+    hits: dict[tuple, str] = {}
+    for gram, who in owners.items():
+        if len(who) >= cfg["context_repeat_items"]:
+            hits.setdefault(tuple(sorted(who, key=lambda x: int(x.split("–")[0]))), gram)
+    return [(list(k), v) for k, v in hits.items()]
+
+
+def math_family(fams: dict, codes: list[str]) -> str | None:
+    owner = {x: name for name, xs in fams.items() for x in xs}
+    return next((owner[x] for x in codes if x in owner), None)
+
+
+def b_strand(cfg: dict, codes: list[str]) -> str | None:
+    for x in codes:
+        for name, pres in cfg["b_strands"].items():
+            if any(x == p or (p.endswith("-") and x.startswith(p)) for p in pres):
+                return name
+    return None
+
+
+def math_terms(c, nums: dict, d: dict) -> None:
+    """範圍外概念（題本文字）：骨架卷、部分卷也看。"""
+    cfg = d["math"]
+    lab = label_of(c)
+    bad = []
+    terms = list(cfg["forbidden_terms"]) + (list(cfg["forbidden_terms_b"]) if lab == "數學B" else [])
+    for n, q in sorted(nums.items()):
+        text = re.sub(r"\s+", "", c.printed(q))
+        if re.search(cfg["sports_points_re"], text):
+            text = re.sub(r"積分(?:制度|總和|榜)?", "", text)
+        hit = [t for t in terms if t in text]
+        if hit:
+            bad.append(f"{n}（{'、'.join(hit)}）")
+    if bad:
+        c.at("warn", "gsat_form", f"題文用到學測範圍外的概念：第 {'、'.join(bad[:8])} 題；學測數學不考線性獨立、秩、特徵值、微積分、極限"
+                                  + ("，數B 也不用和角公式、空間向量、平面方程式、線性變換" if lab == "數學B" else ""))
+
+
+def math(c, g, nums: dict, d: dict, m: dict, miss: Missing) -> None:
+    cfg = d["math"]
+    lab = label_of(c)
+    # 難度在同一段內上升
+    gap = cfg["rise_p_gap"]
+    drops = []
+    for t, qs in sections(c):
+        if t == "mixed":
+            continue
+        seq = sorted((q for q in qs if isinstance(q.get("num"), int)), key=lambda q: q["num"])
+        for i, a in enumerate(seq):
+            for b in seq[i + 1:]:
+                ra, rb = RANK.get(a.get("difficulty")), RANK.get(b.get("difficulty"))
+                pa, pb = a.get("estimated_p"), b.get("estimated_p")
+                if (ra is not None and rb is not None and ra - rb >= 2) or \
+                        (isinstance(pa, (int, float)) and isinstance(pb, (int, float)) and pb - pa >= gap):
+                    drops.append(f"{a['num']}→{b['num']}")
+                    break
+    if drops:
+        c.at("warn", "gsat_form", f"同一段內後面的題目明顯比前面容易：{'、'.join(drops[:8])}；學測數學每段（單選、多選、選填）由易到難，換題型時才回落")
+    if not c.full:
+        return
+    # 範圍邊界紀錄 scope_status
+    bridge = []
+    for n, q in sorted(nums.items()):
+        st = q.get("scope_status")
+        if st is None:
+            miss.item("scope_status", n)
+        elif st not in ("direct", "defined-bridge"):
+            c.at("warn", "gsat_form", f"第 {n} 題 scope_status 只能寫 direct（直接考課綱內容）或 defined-bridge（題目先定義再用）")
+        elif st == "defined-bridge":
+            bridge.append(n)
+    if bridge:
+        m["math_bridge"] = bridge
+        c.at("warn", "gsat_form", f"第 {'、'.join(map(str, bridge[:12]))}{'…' if len(bridge) > 12 else ''} 題標 defined-bridge：題目先定義了課綱外的概念再考，請人確認定義寫在題本、學生不用先備知識")
+    # 題幹字數輪廓
+    stems = [len(re.sub(r"\s+", "", g.text_of(q.get("stem") or ""))) for n, q in nums.items() if n <= cfg["stem_last"]]
+    if len(stems) >= 5:
+        qs = statistics.quantiles(stems, n=4)
+        m["math_stem_chars"] = {"p25": qs[0], "median": qs[1], "p75": qs[2]}
+        if qs[1] > cfg["stem_median_max"]:
+            c.at("warn", "gsat_form", f"第 1～{cfg['stem_last']} 題題幹字數中位數 {qs[1]:.0f}（P25 {qs[0]:.0f}、P75 {qs[2]:.0f}），"
+                                      f"111～115 年官方卷不超過約 {cfg['stem_median_max']} 字")
+    # 同一現實情境重複
+    rep = repeated_contexts(context_texts(c, g, nums), cfg)
+    if rep:
+        c.at("warn", "gsat_form", "；".join(f"第 {'、'.join(w)} 題共用同一情境「{gram}」" for w, gram in rep[:3])
+             + f"：111～115 年同一個現實情境不會出現在 {cfg['context_repeat_items']} 題以上（題組算一題），換成不同情境")
+    # 情境分布 context_class
+    alias = cfg["context_alias"]
+    cls, unknown = collections.Counter(), []
+    for n, q in sorted(nums.items()):
+        v = q.get("context_class")
+        v = alias.get(v, v)
+        if v is None and isinstance(q.get("current_context"), dict):
+            v = "dated-source"
+        if v in cfg["context_bands"]:
+            cls[v] += 1
+        else:
+            unknown.append(n)
+            if q.get("context_class") is None:
+                miss.item("context_class", n)
+    m["math_context"] = dict(cls)
+    if not unknown and len(nums) == cfg["context_items"]:
+        out = [f"{k} {cls[k]} 題（{lo}～{hi}）" for k, (lo, hi) in cfg["context_bands"].items() if not lo <= cls[k] <= hi]
+        if out:
+            c.at("warn", "gsat_form", f"情境分布：{'、'.join(out)}；20 題卷大約有出處 5～8、純數學至少 4、一般應用至少 4")
+    # 主題家族上限
+    fams = (c.profile.get("unit_families") or {}).get("families") or {}
+    by_field, by_code = collections.Counter(), collections.Counter()
+    for n, q in nums.items():
+        if q.get("topic_family"):
+            by_field[str(q["topic_family"])] += 1
+        elif math_family(fams, codes_of(g, q)):
+            by_code[math_family(fams, codes_of(g, q))] += 1
+    cap = cfg["family_cap"].get(lab)
+    any_max = (c.profile.get("unit_families") or {}).get("any_max") or 99   # 超過 any_max 的 gates.py 已經提醒
+    over = [f"{k} {v} 題" for k, v in by_field.items() if cap and v > cap]
+    over += [f"{k} {v} 題" for k, v in by_code.items() if cap and cap < v <= any_max]
+    if over:
+        c.at("warn", "gsat_form", f"同一主題家族超過全卷兩成：{'、'.join(over)}（{lab}每個家族最多 {cap} 題）")
+    # 排列組合（數A）
+    if lab == "數學A":
+        cc = cfg["counting_code"]
+        cnt = [(n, q) for n, q in sorted(nums.items()) if cc in codes_of(g, q)]
+        if not cnt:
+            c.at("warn", "gsat_form", f"數A 沒有 {cc} 有系統的計數（排列組合）題")
+        else:
+            ok = False
+            for n, q in cnt:
+                dd = q.get("difficulty_design") if isinstance(q.get("difficulty_design"), dict) else None
+                if dd is None:
+                    miss.item("difficulty_design", n)
+                    continue
+                steps = len(dd.get("decisions") or []) if isinstance(dd.get("decisions"), list) else 0
+                steps = max(steps, len(q.get("reasoning_ops") or []) if isinstance(q.get("reasoning_ops"), list) else 0)
+                turns = (dd.get("representation_shifts") or 0) + (dd.get("condition_checks") or 0)
+                if q.get("difficulty") in ("中", "難") and steps >= 3 and turns >= 1:
+                    ok = True
+            if not ok and all(isinstance(q.get("difficulty_design"), dict) for _, q in cnt):
+                c.at("warn", "gsat_form", f"數A 的 {cc} 題（第 {[n for n, _ in cnt]} 題）沒有一題是中或難、至少 3 個判斷、"
+                                          "而且換一次表徵或檢查一次條件（difficulty_design 的 decisions、representation_shifts、condition_checks）")
+        cubic = [(n, q) for n, q in sorted(nums.items()) if cfg["cubic_code"] in codes_of(g, q)]
+        lo, hi = cfg["cubic_range"]
+        if not lo <= len(cubic) <= hi:
+            c.at("warn", "gsat_form", f"數A 三次函數（{cfg['cubic_code']}）{len(cubic)} 題，111～115 年每卷 {lo}～{hi} 題")
+        if len(cubic) == 2:
+            mech = [str(q.get("mechanism") or ((q.get("originality") or {}).get("chosen") if isinstance(q.get("originality"), dict) else "") or "").strip()
+                    for _, q in cubic]
+            for (n, _), x in zip(cubic, mech):
+                if not x:
+                    miss.item("mechanism", n)
+            if all(mech) and mech[0] == mech[1]:
+                c.at("warn", "gsat_form", f"兩題三次函數（第 {cubic[0][0]}、{cubic[1][0]} 題）的機制一樣（{mech[0]}），要用不同的機制")
+    # 數B：五大主軸、特色機制、球面
+    if lab == "數學B":
+        sn, unk = collections.Counter(), []
+        for n, q in sorted(nums.items()):
+            s = b_strand(cfg, codes_of(g, q))
+            if s:
+                sn[s] += 1
+            else:
+                unk.append(n)
+        m["math_b_strands"] = dict(sn)
+        lo, hi = cfg["b_strand_range"]
+        if len(unk) <= 3:
+            out = [f"{k} {sn[k]} 題" for k in cfg["b_strands"] if not lo <= sn[k] <= hi]
+            if out:
+                c.at("warn", "gsat_form", f"數B 五大主軸各要 {lo}～{hi} 題：{'、'.join(out)}（每題依第一個學習內容代碼歸一個主軸）")
+        mine = sorted({name for name, xs in cfg["b_distinctive"].items() for q in nums.values() if set(xs) & set(codes_of(g, q))})
+        m["math_b_mechanisms"] = mine
+        if not mine:
+            c.at("warn", "gsat_form", f"數B 沒有 11B 特色機制（{'、'.join(cfg['b_distinctive'])} 擇一以上），整卷只剩 10 年級共同內容")
+        rot = c.meta.get("distinctive_rotation")
+        prev = rot.get("previous") if isinstance(rot, dict) else None
+        if not isinstance(prev, list):
+            miss.meta("meta.distinctive_rotation")
+        else:
+            window = set(mine) | {str(x) for p in prev[-2:] if isinstance(p, list) for x in p}
+            lack = [x for x in cfg["b_rotation_must"] if x not in window]
+            if lack:
+                c.at("warn", "gsat_form", f"數B 連續三卷（這份＋前兩份）沒有出現 {'、'.join(lack)}；三卷內單點透視、球面各至少一次")
+        kinds = cfg["sphere_kinds"]
+        for n, q in sorted(nums.items()):
+            if not set(cfg["sphere_codes"]) & set(codes_of(g, q)):
+                continue
+            task = q.get("sphere_task")
+            kind = task.get("kind") if isinstance(task, dict) else task
+            if task is None:
+                miss.item("sphere_task", n)
+                continue
+            probs = []
+            if kinds.get(str(kind)) is None:
+                probs.append("sphere_task 要寫 距離、路線比較 或 導航限制")
+            if isinstance(task, dict) and task.get("conversion_only") is True:
+                probs.append("整題只做坐標換算")
+            ops = q.get("reasoning_ops")
+            if isinstance(ops, list) and len(ops) < 3:
+                probs.append(f"推理動作只有 {len(ops)} 步（至少 3 步）")
+            elif not isinstance(ops, list):
+                miss.item("reasoning_ops", n)
+            if probs:
+                c.at("warn", "gsat_form", f"數B 球面題第 {n} 題：{'；'.join(probs)}；球面題要考距離、路線比較或導航限制，坐標換算只能是中間一步")
+    # 圖表
+    v = visual_stats(c, lambda q: None)
+    lack = visual_msgs(v, cfg["visual"], "數學圖表")
+    if v["materials"] and not v["before_mixed"]:
+        lack.append("數學圖表：混合題之前一張圖都沒有")
+    if lack:
+        c.at("warn", "gsat_form", "；".join(lack) + "（附圖都是示意圖，答案不能靠量圖）")
+
+
+# ───────────── 英文 ─────────────
+
+def english(c, g, nums: dict, d: dict, m: dict) -> None:
+    v = visual_stats(c, lambda q: None)
+    m["english_visual"] = {"materials": v["materials"], "kinds": sorted(v["kinds"]), "photos": v["photos"]}
+    lack = visual_msgs(v, d["english"]["visual"], "英文圖表")
+    if lack:
+        c.at("warn", "gsat_form", "；".join(lack))
+
+
+# ───────────── 跨科：卷型年度、難度分級、使用者指定難度 ─────────────
+
+def sim_year(c) -> int | None:
+    """模擬年（民國）：meta.year（民國或西元），沒有就用出題日。"""
+    y = c.meta.get("year")
+    try:
+        y = int(str(y).strip()[:4]) if y not in (None, "") else None
+    except ValueError:
+        y = None
+    if y is None and c.lock_source:
+        y = c.lock.year
+    if y is None:
+        return None
+    return y - 1911 if y > 1911 else y
+
+
+def reference_year(c, d: dict, miss: Missing) -> None:
+    ry = c.meta.get("reference_year")
+    want = d["reference_year"]
+    sy = sim_year(c)
+    if ry is None:
+        if sy is not None and sy > want:
+            miss.meta(f"meta.reference_year（模擬年 {sy}，卷型是 {want} 年架構）")
+    elif str(ry) != str(want):
+        c.at("warn", "gsat_form", f"meta.reference_year 是 {ry}，但卷型（forms.json gsat-*）只有 {want} 年架構；照其他年度架構出的卷，"
+                                  f"卷面關卡仍拿 {want} 年比，回報寫明照哪一年")
+
+
+def difficulty(c, nums: dict, d: dict, m: dict) -> None:
+    cfg = d["difficulty"]
+    qs = [q for q in c.choice + c.essays if q.get("difficulty") in RANK]
+    if c.full and len(qs) >= cfg["labeled_min"]:
+        gone = [x for x in cfg["levels"] if not any(q.get("difficulty") == x for q in qs)]
+        if gone:
+            c.at("warn", "gsat_form", f"全卷沒有「{'、'.join(gone)}」的題目；易、中、難三級都要出現（上游分四級，這裡合成三級）")
+    req = c.meta.get("difficulty_request")
+    level = str(c.meta.get("level") or "")
+    if req is None:
+        if level and level != "學測":
+            c.at("warn", "gsat_form", f"meta.level 是「{level}」，和學測官方難度不同，卻沒有 meta.difficulty_request 記使用者的原話；"
+                                      "使用者沒有要求就照官方難度出，不自己調低")
+        return
+    if not isinstance(req, dict) or not str(req.get("quote") or "").strip():
+        c.at("warn", "gsat_form", "meta.difficulty_request 要寫 quote（使用者要求難度的原話），再寫要改的數字（mean_p、share、hard_points）")
+        if not isinstance(req, dict):
+            return
+    tol = cfg["request_tolerance"]
+    got_p = [q["estimated_p"] for q in nums.values() if isinstance(q.get("estimated_p"), (int, float))]
+    out = []
+    mp = req.get("mean_p")
+    if isinstance(mp, (int, float)) and got_p:
+        mean = sum(got_p) / len(got_p)
+        if abs(mean - mp) > tol["mean_p"]:
+            out.append(f"平均預估通過率 {mean:.2f}，使用者要 {mp:.2f}（容許 ±{tol['mean_p']}）")
+    elif isinstance(mp, list) and len(mp) == 2 and got_p:
+        mean = sum(got_p) / len(got_p)
+        if not mp[0] - tol["mean_p"] <= mean <= mp[1] + tol["mean_p"]:
+            out.append(f"平均預估通過率 {mean:.2f}，使用者要 {mp[0]:.2f}～{mp[1]:.2f}")
+    share = req.get("share")
+    if isinstance(share, dict) and qs:
+        cnt = collections.Counter(q.get("difficulty") for q in qs)
+        for k, want in share.items():
+            if isinstance(want, (int, float)) and abs(cnt.get(k, 0) / len(qs) - want) > tol["share"]:
+                out.append(f"「{k}」占 {cnt.get(k, 0) / len(qs):.0%}，使用者要 {want:.0%}（容許 ±{tol['share']:.0%}）")
+    hp = req.get("hard_points")
+    if isinstance(hp, (int, float)):
+        pts = sum(float(q.get("points") or 0) for q in qs if q.get("difficulty") == "難")
+        if abs(pts - hp) > tol["points"]:
+            out.append(f"「難」的題目合計 {pts:g} 分，使用者要 {hp:g} 分（容許 ±{tol['points']} 分）")
+    m["difficulty_request"] = {"checked": bool(out) or any(k in req for k in ("mean_p", "share", "hard_points")), "off": len(out)}
+    if out:
+        c.at("warn", "gsat_form", f"和使用者指定的難度不同（{str(req.get('quote') or '')[:30]}）：{'；'.join(out)}")
+
+
+def skeleton(c, g, d: dict) -> str | None:
+    """題本文字太少（藍圖、縮小版、空殼卷）就不看分布。"""
+    if hasattr(g, "gsat_skeleton"):
+        return g.gsat_skeleton(c)
+    need = (d.get("skeleton_min_chars") or {}).get(c.subj) or 0
+    text = [g.text_of(x.get("stimulus_text", "")) for x in c.groups.values()] + [c.printed(q, with_stim=False) for _, q in c.items]
+    got = len(re.sub(r"\s+", "", "".join(text)))
+    return f"題本文字只有 {got} 字（未滿 {need}），當骨架卷：分布提醒先不看" if got < need else None
+
+
+def run(c, nums: dict, m: dict) -> None:
+    g = helpers(c)
+    try:
+        d = load_data()
+    except (OSError, ValueError) as e:
+        c.at("warn", "gsat_form", f"讀不到 {DATA.name}（{type(e).__name__}），學測分布沒有比（不算通過）")
+        return
+    miss = Missing()
+    form = form_of(c)
+    if c.subj == "數學":
+        math_terms(c, nums, d)
+    writing = form == "gsat-國寫" or c.subj == "寫作"
+    if c.full or writing:
+        reference_year(c, d, miss)
+    why = None if writing else skeleton(c, g, d)
+    if why:
+        m["dist_skipped"] = why
+        c.measures["skipped"]["gsat_dist"] = why
+    elif not writing:
+        difficulty(c, nums, d, m)
+        if c.subj == "數學":
+            math(c, g, nums, d, m, miss)
+        elif c.full and c.subj == "國文":
+            chinese(c, g, nums, d, m)
+        elif c.full and c.subj == "自然":
+            science(c, g, nums, d, m)
+        elif c.full and c.subj == "社會":
+            social(c, g, nums, d, m)
+        elif c.full and c.subj == "英語":
+            english(c, g, nums, d, m)
+    miss.flush(c)
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_GSAT_DIST_PY_79C57893FF
+
+# mock-exam-builder/scripts/gsat_fields.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/gsat_fields.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/gsat_fields.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_GSAT_FIELDS_PY_A9096E84A7'
+"""學測卷面的延伸檢查（gates.py【學測卷面】會呼叫 run）。只提醒：一律 c.at("warn", "gsat_form", …)。
+
+這一支管國綜、自然、社會、國寫的「欄位與內容」：
+- 排版用字（裝飾圈號、『』當第一層、選項句號、自然小題標籤、製作說明字樣）每份卷都看；
+- 比例與內容規則（文言題數、出處標記數、配分占比、選項長度…）只在「完整卷、而且題本文字夠多」時看，
+  骨架卷與玩具卷先略過，measures 記 skipped，不出提醒；
+- 選填審查欄位（estimated 之外的紀錄，例如 core_anchor、hidden_concept、targets…）缺的時候，
+  整份卷合併成一則摘要，不一題一則。
+
+規則依據與門檻見 references/quality-gates.md〈學測卷面〉的「欄位與內容提醒（gsat_fields）」小節；
+數字取自 niansia/taiwan-exam（MIT，© 2026 niansia）對 111～115 年官方卷的量測，程式與說明為自己寫。
+"""
+from __future__ import annotations
+
+import collections
+import re
+import statistics
+
+import gates
+from gates import options_of, parse_date, squeeze, text_of
+
+DEFAULTS = {
+    "min_chars": {"國文": 4500, "自然": 5000, "社會": 5000},  # 題本文字少於這個數就當骨架卷，內容規則先不看
+    "form_option_min": 16, "classical_min": 15, "marks_min": 30, "core_items_min": 3,
+    "share_gap": 0.08, "share_band": [0.25, 0.42], "longest_key_max": 4, "spread_median_max": 6, "recheck_max": 3,
+    "spread_items_share": 0.2, "recent_disc_min": 3, "recent_sources_min": 4, "publisher_max": 2,
+    "source_types_min": 3, "nobel_max": 1, "stimulus_types_min": 4,
+    "material_chars": [[280, 700], [180, 520]],
+}
+
+CJK = re.compile(r"[㐀-䶿一-鿿]")
+DINGBAT = re.compile("[❶-➓]")
+ATTR_MARK = re.compile(r"改寫自|節錄自|摘錄自|選自|摘自|取材自|譯自|〈[^〈〉\n]{1,20}〉|《[^《》\n]{1,20}》")
+INLINE_SOURCE = re.compile(r"改寫自|節錄自|摘錄自|摘自|取材自|譯自")
+# 語文知識題的題幹線索（字音字形、詞語成語、語法虛詞、修辭、文學常識、填詞、排序、稱謂量詞、格律）
+LANG_KNOW = re.compile(r"字音|讀音|字形|錯別字|字義|詞義|詞語|成語|用法|詞性|語法|虛詞|修辭|稱謂|量詞|填入|排列順序|"
+                       r"平仄|押韻|對仗|格律|文學常識|意義前後|「」內")
+ORDERING = re.compile(r"排列順序|排序|順序最")
+CLASSICAL_HINT = re.compile(r"古文|文言")
+# 製作說明：學生卷不該看到的命題過程字樣（paper.py 的 fiction_words、grounding 的自擬字樣已經擋的不重複列）
+PRODUCTION_NOTE = re.compile(r"命題者|命題設計|假設情境|節寫|為命題|改寫說明|自撰|編者[^，。]{0,4}撰|本題情境|為本題設計|"
+                             r"課堂模型|僅供教學|教學情境|教學改寫|與實際無關|與真實無關|非\s*(?:NASA|NOAA|官方|真實)[^，。]{0,6}(?:數據|資料)")
+WRITING_FAKE = re.compile(r"自擬|自撰|編者[^，。]{0,4}撰|模型生成")  # 國寫：gate_writing 的 INVENTED_CASE_RE 沒包含的
+RECHECK = re.compile(r"再(?:蒐集|收集|查證|測量|觀測|觀察|確認)|核對|另查|查閱|更多(?:的)?(?:資料|證據|數據)")
+PAREN_NUM_LABEL = re.compile(r"^\s*[（(]\s*[0-9０-９]\s*[)）]\s*$")
+NUM_LETTER_REF = re.compile(r"\d+\s*[（(]\s*[a-z]\s*[)）]")
+POLITICAL = re.compile(r"政黨|黨派|選舉|候選人|公投|統獨|兩岸|執政黨|在野|修憲|藍綠|罷免")
+NEWS_HOST = re.compile(r"news|udn\.com|chinatimes|ltn\.com|ettoday|setn|tvbs|nownews|storm\.mg|cna\.com|yahoo|mirrormedia|businesstoday", re.I)
+WRITING_MARK = re.compile(r"問題\s*[（(]\s*一\s*[)）]|請以「|請分項回答|請回答下列問題|文長")
+REFERS_MATERIAL = re.compile(r"上文|上述|前文|本文|文中|甲、乙|甲乙|二文|兩文|兩則|材料|依據.{0,4}文|根據.{0,4}文")
+AFFECT = re.compile(r"書寫|抒發|敘述|描述|記敘|體會|體悟|感受|感觸|感思|想像|經驗|經歷|回憶|省思|見聞|心情")
+TITLE_LINE = re.compile(r"請以「[^」]{1,30}」為題")
+LATIN_IN_SOURCE = re.compile(r"(?:改寫自|節錄自|摘錄自|摘自|取材自|譯自|[《〈])[^）)\n]{0,40}[A-Za-z]{3,}")
+VOICELESS_GENRE = {"公告", "新聞稿", "新聞", "政策說明", "說明書", "簡章"}
+STRAND = {"歷史": "歷", "地理": "地", "公民": "公", "公民與社會": "公"}
+TARGET_OF = {"歷": "H", "地": "G", "公": "C"}
+FIGURE_TYPE = {"map": "地圖", "chart": "統計圖表", "table": "統計圖表", "photo": "照片"}
+
+
+def run(c, nums: dict, m: dict) -> None:
+    form = str(c.profile.get("form") or c.meta.get("form") or "")
+    label = str(c.meta.get("subject_label") or "")
+    fc = dict(DEFAULTS)
+    fc.update(c.cfg("gsat_form").get("fields") or {})
+    out: dict = {}
+    miss = Missing()
+    if form == "gsat-國寫" or c.subj == "寫作" or "寫作" in label:
+        writing(c, fc, miss, out)
+    elif c.subj in ("國文", "自然", "社會"):
+        typography(c, out)
+        why = not_ready(c, fc)
+        if why:
+            out["skipped"] = why
+            c.measures["skipped"]["gsat_fields"] = why
+        else:
+            {"國文": chinese, "自然": science, "社會": social}[c.subj](c, nums, fc, miss, out)
+            shared_records(c, miss)
+    miss.emit(c)
+    m["fields"] = out
+
+
+# ───────────── 共用 ─────────────
+
+class Missing:
+    """缺的選填審查欄位：欄位 → 題號；最後合併成一則提醒。"""
+
+    def __init__(self):
+        self.items: dict[str, list] = collections.defaultdict(list)
+        self.paper: list[str] = []
+
+    def add(self, field: str, where) -> None:
+        if where not in self.items[field]:
+            self.items[field].append(where)
+
+    def need(self, field: str) -> None:
+        if field not in self.paper:
+            self.paper.append(field)
+
+    def emit(self, c) -> None:
+        if hasattr(gates, "gsat_missing_add"):  # 交給 gates 跨模組合併成一則
+            for k, v in self.items.items():
+                gates.gsat_missing_add(c, k, v)
+            for k in self.paper:
+                gates.gsat_missing_add(c, k, paper=True)
+            return
+        if not self.items and not self.paper:
+            return
+        parts = [f"{len(v)} 題缺 {k}（第 {'、'.join(map(str, v[:10]))}{'…' if len(v) > 10 else ''} 題）" for k, v in self.items.items()]
+        if self.paper:
+            parts.append(f"整卷缺 {'、'.join(self.paper)}")
+        c.at("warn", "gsat_form", f"選填審查欄位有缺（只提醒，不擋卷）：{'；'.join(parts)}；各欄位寫什麼見 quality-gates.md〈學測卷面〉"
+                                  "「欄位與內容提醒」")
+
+
+def cjk_len(s) -> int:
+    return len(CJK.findall(text_of(s)))
+
+
+def paper_text(c) -> str:
+    """題本印出的全部文字：題組材料各算一次，加上每題題幹、選項、小題。"""
+    out = [text_of(g.get("stimulus_text", "")) for g in c.groups.values()]
+    out += [c.printed(q, with_stim=False) for _, q in c.items]
+    return "\n".join(x for x in out if x)
+
+
+def not_ready(c, fc) -> str | None:
+    if not c.full:
+        return "不是完整卷：內容與審查欄位提醒先不看"
+    if fc.get("min_chars") is not DEFAULTS["min_chars"]:  # 有覆寫門檻時照舊用自己的
+        need = gates.pick(fc.get("min_chars"), c.subj) or 0
+        got = len(squeeze(paper_text(c)))
+        return f"題本文字只有 {got} 字（未滿 {need}），當骨架卷：內容與審查欄位提醒先不看" if got < need else None
+    return gates.gsat_skeleton(c)
+
+
+def num_of(q):
+    return q.get("num") if q.get("num") is not None else "?"
+
+
+def sec_type(c, q) -> str:
+    return next((t for t, x in c.items if x is q), "choice")
+
+
+def part_of(c, q) -> str:
+    return "第貳部分" if sec_type(c, q) in ("mixed", "essay", "fill") else "第壹部分"
+
+
+def points_of(c, q):
+    p = q.get("points")
+    if isinstance(p, (int, float)) and not isinstance(p, bool):
+        return float(p)
+    sub = [x.get("points") for x in q.get("parts") or [] if isinstance(x, dict)]
+    if sub and all(isinstance(x, (int, float)) for x in sub):
+        return float(sum(sub))
+    n = q.get("num")
+    for block in c.profile.get("layout") or []:
+        if not isinstance(n, int) or not block.get("from") or not block.get("to") or not block["from"] <= n <= block["to"]:
+            continue
+        parts = block.get("parts")
+        if isinstance(parts, dict) and isinstance((parts.get(str(n)) or {}).get("points"), (int, float)):
+            return float(parts[str(n)]["points"])
+        if isinstance(block.get("points_each"), (int, float)):
+            return float(block["points_each"])
+    return None
+
+
+def key_option(q) -> str | None:
+    """單選題正解選項的文字（答案只有一個字母時）。"""
+    ls = gates.answer_letters(q)
+    opts = options_of(q)
+    if len(ls) != 1 or not opts:
+        return None
+    i = ord(ls[0]) - 65 if ls[0].isalpha() else int(ls[0]) - 1
+    return opts[i] if 0 <= i < len(opts) else None
+
+
+def is_single(c, q) -> bool:
+    return gates.gsat_kind(c, q) == "choice" and len(options_of(q)) >= 4 and len(gates.answer_letters(q)) == 1
+
+
+def first_layer_double(text: str) -> bool:
+    """把成對的「…」由內往外整段拿掉，剩下的文字裡還有『，就是拿『』當第一層。"""
+    before = None
+    while before != text:
+        before, text = text, re.sub(r"「[^「」]*」", "", text)
+    return "『" in text
+
+
+def style_of(text: str) -> str:
+    """文言／白話：先用 gates.text_style（虛詞比例），再補古典韻文（短句、幾乎沒有白話虛詞）。"""
+    chars = CJK.findall(text)
+    if len(chars) < 20:
+        return "短"
+    if gates.text_style(text) == "文言":
+        return "文言"
+    modern = sum(1 for ch in chars if ch in gates.MODERN_MARKS) / len(chars)
+    clauses = [x for x in re.split(r"[，。、；：？！\n「」『』（）]", text) if CJK.search(x)]
+    if len(clauses) >= 4 and modern <= 0.01 and statistics.mean(len(CJK.findall(x)) for x in clauses) <= 7:
+        return "文言"
+    return "白話"
+
+
+def summarize(label: str, hits: list, k: int = 10) -> str:
+    return f"{label}（第 {'、'.join(map(str, hits[:k]))}{'…' if len(hits) > k else ''} 題）"
+
+
+# ───────────── 排版用字（國綜、自然、社會，每份卷都看） ─────────────
+
+def typography(c, out: dict) -> None:
+    dingbat, double, notes = [], [], collections.defaultdict(list)
+    units = [(f"題組 {gid}", text_of(g.get("stimulus_text", ""))) for gid, g in c.groups.items()]
+    units += [(num_of(q), c.printed(q, with_stim=False)) for _, q in c.items]
+    for who, t in units:
+        if DINGBAT.search(t):
+            dingbat.append(who)
+        if first_layer_double(t):
+            double.append(who)
+        for hit in set(PRODUCTION_NOTE.findall(t)):
+            notes[hit].append(who)
+    if dingbat:
+        c.at("warn", "gsat_form", summarize("用了 ❶、➀ 這類裝飾圈號；官方卷的圈號是 ①②③（U+2460 起）", dingbat))
+    if double:
+        c.at("warn", "gsat_form", summarize("『』當成第一層引號；第一層用「」，『』只放在「」裡面", double))
+    if notes:
+        listed = "；".join(f"「{k}」{'、'.join(map(str, v[:6]))}" for k, v in notes.items())
+        c.at("warn", "gsat_form", f"題本印了命題過程的說明字樣：{listed}；出處只寫「改寫自 作者〈篇名〉」或原典名，"
+                                  "怎麼命題、怎麼簡化記在 material 或 meta，不印給學生")
+    if c.subj == "自然":
+        dot = [num_of(q) for _, q in c.items if any(o.strip().endswith("。") for o in options_of(q))]
+        if dot:
+            c.at("warn", "gsat_form", summarize("自然選項以「。」結尾；官方卷選項不加句號", dot))
+        lab = [num_of(q) for _, q in c.items if gates.gsat_kind(c, q) in ("essay", "fill")
+               and (any(PAREN_NUM_LABEL.match(str(p.get("label") or "")) for p in q.get("parts") or [] if isinstance(p, dict))
+                    or NUM_LETTER_REF.search(text_of(q.get("stem") or "")))]
+        if lab:
+            c.at("warn", "gsat_form", summarize("自然非選小題用了（1）（2）或「38(a)」；官方卷小題標 (a)(b)，題號不和小題黏在一起", lab))
+    if c.subj == "社會":
+        end = [num_of(q) for _, q in c.items if any(re.search(r"[。；]\s*$", o) for o in options_of(q))]
+        if end:
+            c.at("warn", "gsat_form", summarize("社會選項以「。」或「；」結尾；官方卷選項不加句末標點", end))
+    out["typography"] = {"dingbat": len(dingbat), "double_quote_first": len(double), "production_notes": sum(map(len, notes.values()))}
+
+
+def shared_records(c, miss: Missing) -> None:
+    """有出處的材料要記和來源核對過的日期（國綜逐字、自然社會逐數）。"""
+    for gid, g in c.groups.items():
+        mat = g.get("material")
+        if isinstance(mat, dict) and mat.get("mode") in ("改寫", "節錄", "公開數據", "公開數據推算") and not mat.get("verified_on"):
+            miss.add("material.verified_on", f"組{gid}")
+
+
+# ───────────── 國綜 ─────────────
+
+def chinese(c, nums: dict, fc: dict, miss: Missing, out: dict) -> None:
+    stem = lambda n: text_of((nums.get(n) or {}).get("stem") or "")  # noqa: E731
+    grouped = collections.Counter(q.get("group") for q in nums.values() if q.get("group"))
+
+    def knows(n) -> bool:
+        q = nums.get(n) or {}
+        return bool(q.get("language_knowledge")) or "語文知識" in str(q.get("skill") or "") or bool(LANG_KNOW.search(stem(n)))
+
+    q2 = nums.get(2)
+    if q2 and re.search(r"錯別字|字形", stem(2)):
+        short = [chr(65 + i) for i, o in enumerate(options_of(q2)) if len(squeeze(o)) < fc["form_option_min"]]
+        if short:
+            c.at("warn", "gsat_form", f"第 2 題字形題的選項 {'、'.join(short)} 不到 {fc['form_option_min']} 字；官方每句約 18～23 字，"
+                                      "錯字藏在成語或書面語裡，太短的句子一眼就看出來")
+    early = [n for n in range(1, 6) if (nums.get(n) or {}).get("group") and grouped[(nums.get(n) or {}).get("group")] >= 2]
+    if early:
+        c.at("warn", "gsat_form", f"第 {gates.fmt_nums(early)} 題掛在題組裡；國綜 1～5 題都是獨立題，題組從第 6 題以後才開始")
+    if all(n in nums for n in (3, 4, 5)) and not any(knows(n) for n in (3, 4, 5)):
+        c.at("warn", "gsat_form", "第 3～5 題看不出有語文知識題（詞語運用、填詞、稱謂、文言排序…）；官方每年至少一題，"
+                                  "題幹沒有這類字眼時可在題目寫 skill: 語文知識")
+    plain_order = [n for n in range(1, 25) if ORDERING.search(stem(n)) and not CLASSICAL_HINT.search(stem(n))]
+    if plain_order:
+        c.at("warn", "gsat_form", f"第 {gates.fmt_nums(plain_order)} 題是排序題但題幹沒說是古文；國綜的排序題排的是一段文言（「下列是一段古文…」），"
+                                  "白話句子重排不是這個題型")
+    multi = [n for n in range(25, 32) if n in nums]
+    lk = sum(1 for n in multi if knows(n))
+    if multi and lk < 2:
+        c.at("warn", "gsat_form", f"多選 25～31 題只有 {lk} 題是語文知識題（文言字義、成語、語法、文學常識），官方每年至少 2 題")
+    classical = []
+    for n in range(1, 32):
+        q = nums.get(n)
+        if not q:
+            continue
+        g = c.groups.get(q.get("group")) or {}
+        declared = q.get("text_style") or g.get("text_style")
+        if declared:
+            hit = declared == "文言"
+        else:
+            hit = "文言" in (style_of(text_of(g.get("stimulus_text", ""))), style_of(stem(n) + "\n" + "\n".join(options_of(q))))
+        if hit:
+            classical.append(n)
+    out["classical_items"] = len(classical)
+    if len(classical) < fc["classical_min"]:
+        c.at("warn", "gsat_form", f"1～31 題用文言或古典材料的只有 {len(classical)} 題（推估），至少 {fc['classical_min']} 題、目標 16～18 題；"
+                                  "判斷錯的題目寫 text_style: 文言／白話")
+    no_src = []
+    for gid, g in c.groups.items():
+        ns = sorted(q.get("num") for q in nums.values() if q.get("group") == gid and isinstance(q.get("num"), int))
+        mat = g.get("material") if isinstance(g.get("material"), dict) else {}
+        if ns and ns[0] >= 6 and not ATTR_MARK.search(text_of(g.get("stimulus_text", ""))) and not str(mat.get("display") or "").strip():
+            no_src.append(f"{gid}（{ns[0]}～{ns[-1]}）")
+        if mat.get("mode") == "自撰" and ns:
+            c.at("warn", "gsat_form", f"題組 {gid} 的材料標成自撰；國綜的文學、文言、說明與應用文材料都要取自真實作品，"
+                                      "自己寫的語感與難度都到不了官方卷")
+    if no_src:
+        c.at("warn", "gsat_form", f"題組 {'、'.join(no_src[:8])} 的材料沒印出處；白話寫「改寫自 作者〈篇名〉」，文言寫〈篇名〉或《書名》"
+                                  "（或填 material.display）")
+    for n in range(1, 25):
+        blank_fill(c, nums.get(n), fc)
+    marks = len(ATTR_MARK.findall(paper_text(c)))
+    out["source_marks"] = marks
+    if marks < fc["marks_min"]:
+        c.at("warn", "gsat_form", f"全卷的出處與篇名標記（改寫自、〈〉、《》）只有 {marks} 處，官方 111～115 年 43～68 處，至少 {fc['marks_min']} 處："
+                                  "材料與選項要大量取自真實作品")
+    # 第貳部分：滿分示範答案（先寫答案再定題幹與規準）
+    for n, q in sorted(nums.items()):
+        if n < 32 or gates.gsat_kind(c, q) not in ("essay", "fill"):
+            continue
+        for p in q.get("parts") or []:
+            if not isinstance(p, dict):
+                continue
+            tag = f"{n}{p.get('label') or ''}"
+            ans = p.get("model_answer")
+            if not str(ans or "").strip():
+                miss.add("parts[].model_answer", tag)
+                continue
+            lim = [int(x) for x in re.findall(r"(\d+)\s*字", text_of(p.get("text", "")))] + ([p["max_chars"]] if isinstance(p.get("max_chars"), int) else [])
+            if lim and len(squeeze(ans)) > min(lim):
+                c.at("warn", "gsat_form", f"第 {tag} 題的滿分示範答案 {len(squeeze(ans))} 字，超過字數上限 {min(lim)}；字數放不下就改題，不是要學生硬塞")
+    # 核心古文：配分占比與「全卷沒標」由 gsat_fields_b 提醒，這裡只看題數
+    core_items = [n for n, q in nums.items() if q.get("core_classical") is True]
+    out["core_classical_items"] = len(core_items)
+    if core_items and len(core_items) < fc["core_items_min"]:
+        c.at("warn", "gsat_form", f"標 core_classical 的題目只有 {len(core_items)} 題（第 {gates.fmt_nums(core_items)} 題）；官方每年至少 {fc['core_items_min']} 題"
+                                  "的選項或材料引用核心古文")
+    areas = ("語文知識", "白話", "文言", "跨文本", "非連續", "短答")
+    rec = c.meta.get("innovation_review") if isinstance(c.meta.get("innovation_review"), dict) else None
+    if rec is None:
+        miss.need(f"meta.innovation_review（{'、'.join(areas)}各用了哪些檢核機制）")
+    elif [k for k in areas if not str(rec.get(k) or "").strip()]:
+        c.at("warn", "gsat_form", f"meta.innovation_review 沒寫 {'、'.join(k for k in areas if not str(rec.get(k) or '').strip())}；"
+                                  "每一區寫用了哪些檢核機制、有沒有重複")
+    for n, q in nums.items():
+        if q.get("group") and not q.get("stimulus_removal"):
+            miss.add("stimulus_removal", n)
+
+
+def blank_fill(c, q, fc) -> None:
+    """詞語填空：真實作品＋出處、2～4 格、每格兩個候選各用兩次、任兩選項至少差兩格。"""
+    if not q or "填入" not in text_of(q.get("stem") or ""):
+        return
+    g = c.groups.get(q.get("group")) or {}
+    passage = text_of(g.get("stimulus_text", "")) or re.split(r"[：:]", text_of(q.get("stem") or ""), maxsplit=1)[-1]
+    slots = re.findall(r"□+", passage)
+    if not slots:
+        return
+    issues = []
+    mat = g.get("material") if isinstance(g.get("material"), dict) else (q.get("material") if isinstance(q.get("material"), dict) else {})
+    if not ATTR_MARK.search(passage) and not str(mat.get("display") or "").strip():
+        issues.append("短文沒印出處（要摘錄真實作品）")
+    if not 2 <= len(slots) <= 4:
+        issues.append(f"{len(slots)} 個空格（官方 2～4 格）")
+    rows = [[w for w in re.split(r"[／/、，,；;\s]+", re.sub(r"^\s*[（(]?[A-E][)）]?\s*", "", o)) if w] for o in options_of(q)]
+    if rows and all(len(r) == len(slots) for r in rows):
+        for i in range(len(slots)):
+            cnt = collections.Counter(r[i] for r in rows)
+            if len(cnt) != 2 or (len(rows) == 4 and set(cnt.values()) != {2}):
+                issues.append(f"第 {i + 1} 格的候選詞 {'、'.join(f'{w} {k} 次' for w, k in cnt.items())}（要恰好兩個、各出現兩次）")
+        close = [f"{chr(65 + a)}{chr(65 + b)}" for a in range(len(rows)) for b in range(a + 1, len(rows))
+                 if sum(x != y for x, y in zip(rows[a], rows[b])) < 2]
+        if close:
+            issues.append(f"選項 {'、'.join(close)} 只差一格（任兩個選項至少差兩格，才不能逐格刪去）")
+    elif rows:
+        issues.append("選項分不出每一格的詞（用「／」分隔，每個選項的詞數等於空格數）")
+    if issues:
+        c.at("warn", "gsat_form", f"第 {q.get('num')} 題詞語填空：{'；'.join(issues)}")
+
+
+# ───────────── 自然 ─────────────
+
+def science(c, nums: dict, fc: dict, miss: Missing, out: dict) -> None:
+    singles = [q for _, q in c.items if is_single(c, q)]
+    longest = []
+    for q in singles:
+        key = key_option(q)
+        lens = [len(squeeze(o)) for o in options_of(q)]
+        if key is not None and len(squeeze(key)) == max(lens) and lens.count(max(lens)) == 1:
+            longest.append(num_of(q))
+    if len(longest) > fc["longest_key_max"]:
+        c.at("warn", "gsat_form", f"自然單選有 {len(longest)} 題的正解是唯一最長的選項（第 {gates.fmt_nums(longest)} 題），最多 {fc['longest_key_max']} 題；"
+                                  "錯的選項也要寫得一樣完整")
+    spreads = [max(map(len, map(squeeze, options_of(q)))) - min(map(len, map(squeeze, options_of(q))))
+               for _, q in c.items if gates.gsat_kind(c, q) in ("choice", "multi") and len(options_of(q)) == 5]
+    if spreads:
+        med = statistics.median(spreads)
+        out["option_spread_median"] = med
+        if med > fc["spread_median_max"]:
+            c.at("warn", "gsat_form", f"五選項題的選項字數差中位數 {med:g} 字，官方至多約 {fc['spread_median_max']} 字；長短差太多會讓人用長度猜")
+    recheck = [num_of(q) for _, q in c.items if any(RECHECK.search(options_of(q)[ord(L) - 65])
+                                                    for L in gates.answer_letters(q) if L.isalpha() and ord(L) - 65 < len(options_of(q)))]
+    if len(recheck) > fc["recheck_max"]:
+        c.at("warn", "gsat_form", f"正解是「再蒐集、核對、另查資料」這類保守答案的有 {len(recheck)} 題（第 {gates.fmt_nums(recheck, 10)} 題），最多 {fc['recheck_max']} 題；"
+                                  "學生會學到挑最保守的選項")
+    share_check(c, [(gates.science_disc(q), points_of(c, q)) for q in nums.values()], ("物理", "化學", "生物", "地科"), fc, "自然四科", band=False)
+    recent = []
+    for n, q in nums.items():
+        cc = q.get("current_context")
+        ev = parse_date(cc.get("event_date")) if isinstance(cc, dict) else None
+        if ev and 0 <= (c.lock - ev).days <= 365:
+            recent.append((n, q, cc))
+    if recent:
+        discs = {gates.science_disc(q) for _, q, _ in recent} - {None}
+        if len(discs) < fc["recent_disc_min"]:
+            c.at("warn", "gsat_form", f"一年內時事題只用到 {len(discs)} 科（{'、'.join(sorted(discs)) or '推不出科別'}），官方至少 {fc['recent_disc_min']} 科")
+        sources_check(c, recent, fc, miss)
+    for n, q in nums.items():
+        if not q.get("core_anchor"):
+            miss.add("core_anchor", n)
+        if q.get("group") and not q.get("stimulus_removal"):
+            miss.add("stimulus_removal", n)
+    for gid, g in c.groups.items():
+        mat = g.get("material")
+        if isinstance(mat, dict) and mat.get("mode") == "教學模型" and not str(mat.get("derivation") or "").strip():
+            miss.add("material.derivation", f"組{gid}")
+    if not str(c.meta.get("source_sampling") or "").strip():
+        miss.need("meta.source_sampling（較舊來源怎麼抽、整卷怎麼平衡）")
+
+
+def sources_check(c, recent: list, fc: dict, miss: Missing) -> None:
+    keys, pubs, kinds, nobel = set(), collections.Counter(), set(), 0
+    for n, q, cc in recent:
+        keys.add(str(cc.get("source") or cc.get("headline") or q.get("group") or n))
+        srcs = [s for s in q.get("data_sources") or [] if isinstance(s, dict)]
+        pub = cc.get("publisher") or next((s.get("publisher") for s in srcs if s.get("publisher")), None)
+        if pub:  # 出版者、查證紀錄缺的時候由 gsat_fields_b 的來源紀錄摘要提醒
+            pubs[str(pub)] += 1
+        kind = cc.get("source_type") or next((s.get("kind") for s in srcs if s.get("kind")), None)
+        if kind:
+            kinds.add(str(kind))
+        else:
+            miss.add("current_context.source_type", n)
+        if "諾貝爾" in text_of(cc) + c.stim(q):
+            nobel += 1
+    lack = []
+    if len(keys) < fc["recent_sources_min"]:
+        lack.append(f"來源只有 {len(keys)} 個（至少 {fc['recent_sources_min']} 個）")
+    over = [f"{k} {v} 題" for k, v in pubs.items() if v > fc["publisher_max"]]
+    if over:
+        lack.append(f"同一出版者太多：{'、'.join(over)}（每家最多 {fc['publisher_max']}）")
+    if kinds and len(kinds) < fc["source_types_min"]:
+        lack.append(f"來源類型只有 {'、'.join(sorted(kinds))}（至少 {fc['source_types_min']} 種）")
+    if nobel > fc["nobel_max"]:
+        lack.append(f"諾貝爾獎題材 {nobel} 題（最多 {fc['nobel_max']}）")
+    if lack:
+        c.at("warn", "gsat_form", f"一年內時事題的來源太集中：{'；'.join(lack)}")
+
+
+def share_check(c, rows: list, names: tuple, fc: dict, label: str, band: bool) -> None:
+    """各科配分占比：最大減最小不超過 share_gap；band=True 時每科還要在 share_band 內。缺科別或配分的題就不比。"""
+    if not rows or any(d is None or p is None for d, p in rows):
+        return
+    pts = collections.Counter()
+    for d, p in rows:
+        pts[d] += p
+    total = sum(pts.values())
+    if not total:
+        return
+    share = {k: pts.get(k, 0) / total for k in names}
+    gap = max(share.values()) - min(share.values())
+    lo, hi = fc["share_band"]
+    off = [k for k, v in share.items() if band and not lo <= v <= hi]
+    if gap > fc["share_gap"] or off:
+        shown = "、".join(f"{k} {v:.0%}" for k, v in share.items())
+        tail = f"；每科要在 {lo:.0%}～{hi:.0%}" if band else ""
+        c.at("warn", "gsat_form", f"{label}配分占比 {shown}，最多和最少差 {gap:.0%}（官方差距 {fc['share_gap']:.0%} 以內{tail}）")
+
+
+# ───────────── 社會 ─────────────
+
+def social(c, nums: dict, fc: dict, miss: Missing, out: dict) -> None:
+    allq = [q for _, q in c.items if gates.gsat_kind(c, q) != "writing"]
+    first = sorted((q for q in allq if part_of(c, q) == "第壹部分" and isinstance(q.get("num"), int)), key=lambda q: q["num"])
+    seen_group = False
+    late = []
+    for q in first:
+        if q.get("group"):
+            seen_group = True
+        elif seen_group:
+            late.append(q["num"])
+    if late:
+        c.at("warn", "gsat_form", f"第壹部分的獨立單題第 {gates.fmt_nums(late)} 題排在題組後面；官方卷獨立單題都在前，題組接在後面")
+    strand_of = {}
+    for q in allq:
+        s = STRAND.get(str(q.get("strand") or ""))
+        strand_of[id(q)] = s
+        n = num_of(q)
+        if not s:
+            miss.add("strand", n)
+            continue
+        codes = [gates.ncode(x) for x in q.get("codes") or []]
+        if codes and not any(x.startswith(s) for x in codes):
+            c.at("warn", "gsat_form", f"第 {n} 題主科是{q['strand']}，代碼卻沒有任何「{s}」開頭的學習內容（{'、'.join(codes[:4])}）；主科要有自己科別的代碼")
+        tg = [str(t).strip().upper() for t in q.get("targets") or []]
+        if not tg:
+            miss.add("targets（H／G／C／S 測驗目標）", n)
+        else:
+            bad = [t for t in tg if t[:1] not in (TARGET_OF[s], "S")]
+            if bad:
+                c.at("warn", "gsat_form", f"第 {n} 題主科是{q['strand']}，測驗目標卻是 {'、'.join(bad)}（歷史用 H、地理用 G、公民用 C，跨科用 S）")
+        if not q.get("curriculum_alignment"):
+            miss.add("curriculum_alignment", n)
+        if not str(q.get("hidden_concept") or "").strip():
+            miss.add("hidden_concept", n)
+        if q.get("group") and not q.get("stimulus_removal"):
+            miss.add("stimulus_removal", n)
+        if POLITICAL.search(c.printed(q)) and not str(q.get("neutrality") or "").strip():
+            miss.add("neutrality（政治中立自查）", n)
+        if gates.gsat_kind(c, q) in ("essay", "fill") and not q.get("evidence_units"):
+            miss.add("evidence_units", n)
+    groups = collections.defaultdict(list)
+    for q in allq:
+        if q.get("group"):
+            groups[q["group"]].append(q)
+    trio = collections.Counter()
+    for gid, qs in groups.items():
+        ss = {strand_of[id(q)] for q in qs} - {None}
+        if len(ss) >= 2 and not str((c.groups.get(gid) or {}).get("cross_subject_removal") or "").strip():
+            miss.add("cross_subject_removal（題組）", f"組{gid}")
+        if ss >= {"歷", "地", "公"}:
+            trio[part_of(c, qs[0])] += 1
+    out["trio_groups"] = dict(trio)
+    if trio.get("第壹部分", 0) < 1 or trio.get("第貳部分", 0) < 2:
+        c.at("warn", "gsat_form", f"歷、地、公三科合一的題組：第壹部分 {trio.get('第壹部分', 0)} 組、第貳部分 {trio.get('第貳部分', 0)} 組；"
+                                  "官方至少 1 組與 2 組，組內各題分別以歷、地、公為主科")
+    skins = collections.defaultdict(list)
+    for q in allq:
+        rec = q.get("originality")
+        if isinstance(rec, dict) and str(rec.get("skin_swap") or "").strip():
+            skins[re.sub(r"\s+", "", str(rec["skin_swap"]))].append(num_of(q))
+    twins = [v for v in skins.values() if len(v) == 2]  # 三題以上相同已由【原創性】提醒
+    if twins:
+        c.at("warn", "gsat_form", f"第 {'、'.join(f'{a}／{b}' for a, b in twins[:6])} 題的換皮自問一字不差；學測社會每題要寫自己和最像那題的差別")
+    share_check(c, [(strand_of[id(q)], points_of(c, q)) for q in allq], ("歷", "地", "公"), fc, "歷史、地理、公民", band=True)
+    # 單選 A～D 次數的平衡由 gsat_fields_b 的答案分布提醒（差 1 以內，比上游的 1 也一致），這裡不重複
+    four = [q for q in allq if len(options_of(q)) == 4]
+    wide = [num_of(q) for q in four if max(map(len, map(squeeze, options_of(q)))) - min(map(len, map(squeeze, options_of(q)))) > 2]
+    if four and len(wide) / len(four) > fc["spread_items_share"]:
+        c.at("warn", "gsat_form", f"{len(wide)}/{len(four)} 題的四個選項字數差超過 2 字（第 {gates.fmt_nums(wide, 10)} 題），官方至少八成題目選項幾乎等長")
+    kinds = set()
+    for g in c.groups.values():
+        mat = g.get("material") if isinstance(g.get("material"), dict) else {}
+        for k in (mat.get("stimulus_type"), g.get("stimulus_type"), FIGURE_TYPE.get(str((g.get("stimulus_img") or {}).get("kind") if isinstance(g.get("stimulus_img"), dict) else ""))):
+            if k:
+                kinds.add(str(k))
+    for q in allq:
+        fig = q.get("figure")
+        if isinstance(fig, dict) and FIGURE_TYPE.get(str(fig.get("kind"))):
+            kinds.add(FIGURE_TYPE[str(fig["kind"])])
+    out["stimulus_types"] = sorted(kinds)
+    if len(kinds) < fc["stimulus_types_min"]:
+        c.at("warn", "gsat_form", f"材料類型只看得出 {len(kinds)} 種（{'、'.join(sorted(kinds)) or '沒標'}），官方至少 {fc['stimulus_types_min']} 種"
+                                  "（史料、地圖、統計圖表、法規、照片…；在 material.stimulus_type 標）")
+    news_only = []
+    for q in allq:
+        srcs = [s for s in q.get("data_sources") or [] if isinstance(s, dict)]
+        if srcs and all(str(s.get("kind") or "") == "新聞" or (not s.get("kind") and NEWS_HOST.search(str(s.get("url") or ""))) for s in srcs):
+            news_only.append(num_of(q))
+    for name, fig in [(num_of(q), q.get("figure")) for q in allq] + [(f"組{gid}", g.get("stimulus_img")) for gid, g in c.groups.items()]:
+        if isinstance(fig, dict) and fig.get("kind") in ("chart", "map") and not fig.get("grayscale_checked"):
+            miss.add("figure.grayscale_checked", name)
+    if news_only:
+        c.at("warn", "gsat_form", summarize("的 data_sources 只有新聞；新聞不能是唯一的事實來源，要再附一手來源（機關公告、統計、原始文件）", news_only))
+    if not c.meta.get("spec_read"):
+        miss.need("meta.spec_read（讀過大考社會考試說明的測驗目標、內容、題型配分、試題舉例四節）")
+
+
+# ───────────── 國寫 ─────────────
+
+def split_task(c, q) -> tuple[str, str]:
+    """（材料, 題目）：題組材料＋prompt 中第一個題目線索之前的文字是材料，其餘加上小題是題目。"""
+    prompt = text_of(q.get("prompt") or q.get("stem") or "")
+    hit = WRITING_MARK.search(prompt)
+    mat, ask = (prompt[:hit.start()], prompt[hit.start():]) if hit else (prompt, "")
+    mat = "\n".join(x for x in (c.stim(q), mat) if x)
+    ask = "\n".join([ask] + [text_of(p.get("label", "")) + text_of(p.get("text", "")) for p in q.get("parts") or [] if isinstance(p, dict)])
+    return mat, ask
+
+
+def writing(c, fc: dict, miss: Missing, out: dict) -> None:
+    tasks = sorted(c.writing, key=lambda q: q.get("num") or 0)
+    fake = collections.defaultdict(list)
+    for q in tasks:
+        for hit in set(WRITING_FAKE.findall(text_of(q.get("prompt") or q.get("stem") or "") + c.stim(q))):
+            fake[hit].append(q.get("num"))
+    if fake:
+        c.at("warn", "gsat_form", f"國寫題面印了 {'、'.join(f'「{k}」（第 {gates.fmt_nums(v)} 大題）' for k, v in fake.items())}；材料要有真實出處，不寫自擬、編者撰這類說明")
+    if len(tasks) != 2:
+        out["skipped"] = "不是兩大題"
+        return
+    split = [split_task(c, q) for q in tasks]
+    if any(cjk_len(mat) < 100 for mat, _ in split):
+        out["skipped"] = "有一大題的材料不到 100 字（骨架卷）；材料總字數由【學測卷面】另外提醒"
+        c.measures["skipped"]["gsat_fields"] = out["skipped"]
+        return
+    (m1, a1), (m2, a2) = split
+    out["material_chars"] = [cjk_len(m1), cjk_len(m2)]
+    if not AFFECT.search(a2):
+        c.at("warn", "gsat_form", "第二大題的題目沒有要求寫經驗、感受、體悟或想像（書寫、抒發、敘述、描述…）；情意題要讓學生寫自己")
+    if not TITLE_LINE.search(a2 + m2):
+        c.at("warn", "gsat_form", "第二大題沒印「請以「題目」為題」；官方情意題都訂題目")
+    p1 = next((p for p in tasks[0].get("parts") or [] if isinstance(p, dict)), None)
+    first_ask = text_of(p1.get("text", "")) if p1 else a1
+    if not REFERS_MATERIAL.search(first_ask):
+        c.at("warn", "gsat_form", "問題（一）沒有指回材料（上文、甲乙二文、根據文中…）；官方問題（一）都是讀材料後的統整")
+    layout = [b for b in c.profile.get("layout") or [] if b.get("type") == "writing"]
+    bands = [b.get("material_chars") for b in layout if b.get("material_chars")] or fc["material_chars"]
+    for i, (mat, band) in enumerate(zip((m1, m2), bands)):
+        k = cjk_len(mat)
+        if not band[0] <= k <= band[1]:
+            c.at("warn", "gsat_form", f"第{'一二'[i]}大題的材料 {k} 字（題目線索之前的文字），官方約 {band[0]}～{band[1]} 字")
+    if not any(INLINE_SOURCE.search(mat) for mat, _ in split):
+        c.at("warn", "gsat_form", "兩大題的材料都沒有行內出處（改寫自／節錄自 作者《書》或〈篇〉）；官方每年至少一份材料印出處")
+    for i, (mat, ask) in enumerate(split):
+        if LATIN_IN_SOURCE.search(mat + ask):
+            c.at("warn", "gsat_form", f"第{'一二'[i]}大題的出處印了英文書名；翻譯作品用正式中譯本與中文篇名，題本不印英文書目")
+    # 整包字數（560／290）與趨勢來源由 gsat_fields_b 提醒，這裡不重複
+    srcs2 = [s for s in tasks[1].get("material_sources") or [] if isinstance(s, dict)]
+    flat = [s.get("ref") for s in srcs2 if str(s.get("genre") or s.get("kind") or "") in VOICELESS_GENRE]
+    if flat:
+        c.at("warn", "gsat_form", f"第二大題的材料來源是公告或新聞稿（{'、'.join(map(str, flat[:3]))}）；情意題要有作者聲音的文本（散文、詩、訪談、文學非虛構）")
+    for i, q in enumerate(tasks):
+        tag = f"第{'一二'[i]}大題"
+        if not q.get("material_sources"):
+            miss.add("material_sources（逐段來源）", tag)
+        cand = q.get("source_candidates")
+        if not isinstance(cand, list) or len(cand) < 3:
+            miss.add("source_candidates（至少 3 個候選來源與淘汰理由）", tag)
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_GSAT_FIELDS_PY_A9096E84A7
+
+# mock-exam-builder/scripts/gsat_fields_b.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/gsat_fields_b.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/gsat_fields_b.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_GSAT_FIELDS_B_PY_06005262CF'
+"""學測卷面的延伸檢查 B（gates.py【學測卷面】最後呼叫 run）：數學、英文與跨科共通的欄位與內容。
+
+全部只提醒，不改 ERROR 與結束碼：每則用 c.soft(<相關關卡>, …) 輸出 WARN，該關卡設成 off 時不印；
+gsat_form 關掉時整個模組不跑。訊息一律以「學測：」開頭，標籤沿用相關關卡（數學設計、英語、英文詞彙、
+時事與來源、答案鍵、寫作素材、國文），不用【學測卷面】，所以 round 1 對「好卷沒有學測卷面提醒」的測試不受影響。
+
+選填審查紀錄缺了不一題一則：同一份卷合併成一則摘要（幾題、哪些欄位、哪幾題）。
+數字依據：上游 niansia/taiwan-exam（MIT，© 2026 niansia）對 111～115 年學測官方卷的量測；判斷與文字為自己寫。
+欄位說明見 references/quality-gates.md〈學測卷面〉的「延伸 B」與 references/paper-schema.md。
+"""
+from __future__ import annotations
+
+import collections
+import re
+import statistics
+import sys
+
+import gates as G
+
+PREFIX = "學測："
+SUBJ_GATE = {"數學": "math", "英語": "english", "社會": "social", "自然": "science", "國文": "chinese", "寫作": "writing"}
+
+FICTION_EXTRA_RE = re.compile(r"模擬資料|本題情境|並非[^。！？\n]{0,15}實際")
+SOURCE_PRINT_RE = re.compile(r"\bDOI\b|doi\.org|改寫自|摘自|取材自|節錄自|參考來源|出處[:：]", re.I)
+PHOTO_CREDIT_RE = re.compile(r"照片[:：]|圖片來源[:：]|Photo\s*:", re.I)
+FRACTION_TAIL_RE = re.compile(r"[（(]\s*化為最簡分數\s*[)）]\s*$")
+MATRIX_RE = re.compile(r"矩陣|方陣|matrix|\\begin\{[pbvBV]?matrix\}|\[\s*\[", re.I)
+SCORE_IN_PROMPT_RE = re.compile(r"[（(]\s*\d+\s*分\s*[)）]|占\s*\d+\s*分")
+LATIN_WORD_RE = re.compile(r"[A-Za-z]+(?:[-'’][A-Za-z]+)*")
+
+OPENERS = {"A": {1, 2, 7, 8, 18}, "B": {1, 2, 8, 9, 18}}   # 各段前兩題（官方段首題，判斷數門檻較低）
+EN_PASSAGE_WORDS = {"綜合測驗": [175, 235], "文意選填": [265, 325], "篇章結構": [220, 315],
+                    "閱讀測驗": [285, 390], "混合題": [340, 480]}
+EN_SECTION_OF = [(11, 20, "綜合測驗"), (21, 30, "文意選填"), (31, 34, "篇章結構"), (35, 46, "閱讀測驗"), (47, 50, "混合題")]
+SOURCE_MIN = {"自然": 5, "英語": 2, "國文": 2}
+SIMPLE_BANDS = {"簡單", "易", "easy"}
+HIGHER_BANDS = {"中偏難", "難", "medium_hard", "hard"}
+SOURCE_RECORD_FIELDS = ("publisher", "title", "rights", "verified", "verified_facts", "primary")
+
+
+# ───────────── 共用小工具 ─────────────
+
+def say(c, gate: str, msg: str) -> None:
+    c.soft(gate, PREFIX + msg)
+
+
+def nums_text(ns, k: int = 12) -> str:
+    ns = list(ns)
+    s = "、".join(str(x) for x in ns[:k])
+    return s + ("…" if len(ns) > k else "")
+
+
+class Missing:
+    """選填審查紀錄缺欄位：收齊後合併成一則摘要。"""
+
+    def __init__(self):
+        self.by_field: dict[str, list] = collections.defaultdict(list)
+
+    def add(self, field: str, num) -> None:
+        if num not in self.by_field[field]:
+            self.by_field[field].append(num)
+
+    def emit(self, c, gate: str, what: str) -> None:
+        g = sys.modules[type(c).__module__]
+        if hasattr(g, "gsat_missing_add"):  # 交給 gates 跨模組合併成一則
+            for f, ns in self.by_field.items():
+                g.gsat_missing_add(c, f, ns)
+            return
+        if not self.by_field:
+            return
+        everyone = sorted({n for ns in self.by_field.values() for n in ns}, key=lambda x: (0, x, "") if isinstance(x, int) else (1, 0, str(x)))
+        detail = "；".join(f"{f} {len(ns)} 題（第 {nums_text(ns, 8)} 題）" for f, ns in self.by_field.items())
+        say(c, gate, f"{len(everyone)} 題缺{what}的選填紀錄 {'、'.join(self.by_field)}（第 {nums_text(everyone)} 題）。逐欄：{detail}。"
+                     "這些欄位選填，缺了不擋卷，但那一項等於沒核對")
+
+
+def dd_of(q: dict) -> dict:
+    v = q.get("difficulty_design")
+    return v if isinstance(v, dict) else {}
+
+
+def field(q: dict, key: str):
+    """題目上或 difficulty_design 裡的同名欄位。"""
+    v = q.get(key)
+    return v if v not in (None, "", []) else dd_of(q).get(key)
+
+
+def blank(v) -> bool:
+    return v is None or (isinstance(v, (str, list, dict)) and not v) or (isinstance(v, str) and not v.strip())
+
+
+def minutes_of(q: dict):
+    v = dd_of(q).get("expected_minutes", q.get("expected_minutes", q.get("minutes")))
+    return v if isinstance(v, (int, float)) else None
+
+
+def printed(c, q: dict) -> str:
+    return c.printed(q)
+
+
+def answer_text(q: dict) -> str:
+    a = q.get("answer")
+    return " ".join(map(str, a)) if isinstance(a, list) else str(a or "")
+
+
+def correct_option(q: dict) -> str | None:
+    opts = G.options_of(q)
+    a = str(q.get("answer") or "").strip().upper()
+    if len(a) == 1 and a in "ABCDEFGHIJ" and "ABCDEFGHIJ".index(a) < len(opts):
+        return opts["ABCDEFGHIJ".index(a)]
+    if a.isdigit() and 1 <= int(a) <= len(opts):
+        return opts[int(a) - 1]
+    return None
+
+
+def single_letter(q: dict) -> str | None:
+    a = str(q.get("answer") or "").strip().upper()
+    if len(a) == 1 and a in "ABCDEFGHIJ":
+        return a
+    if len(a) == 1 and a in "123456789":
+        return "ABCDEFGHI"[int(a) - 1]
+    return None
+
+
+def form_name(c) -> str:
+    return f"{c.profile.get('form') or c.meta.get('form') or ''}{c.meta.get('subject_label') or ''}"
+
+
+def is_writing_paper(c) -> bool:
+    return "國寫" in form_name(c) or c.subj == "寫作" or "寫作" in str(c.meta.get("subject_label") or "")
+
+
+# ───────────── 入口 ─────────────
+
+def run(c, nums: dict, m: dict) -> None:
+    out: dict = {}
+    g = sys.modules[type(c).__module__]
+    why = None if is_writing_paper(c) or not hasattr(g, "gsat_skeleton") else g.gsat_skeleton(c)
+    if why:  # 和其他模組同一個骨架卷判斷：字數不足不出內容類提醒
+        out["skipped"] = why
+        c.measures["skipped"]["gsat_fields_b"] = why
+    elif is_writing_paper(c):
+        writing_paper(c, out)
+    else:
+        subj_gate = SUBJ_GATE.get(c.subj, "gsat_form")
+        if c.full:
+            answer_spread(c, out)
+            topicality(c, out)
+        sources(c, out)
+        if c.subj == "數學":
+            math_checks(c, nums, out)
+        elif c.subj == "英語":
+            english_checks(c, nums, out)
+        elif c.subj == "國文" and c.full:
+            core_classical(c, nums, out)
+        if c.full and c.subj != "數學":   # 數學的瓶頸併在數學紀錄摘要裡
+            miss = Missing()
+            for n, q in sorted(nums.items()):
+                if q.get("difficulty") == "難":
+                    bottlenecks(c, q, n, miss, subj_gate)
+            miss.emit(c, subj_gate, "難題瓶頸")
+    m["fields_b"] = out
+
+
+def bottlenecks(c, q: dict, n, miss: Missing, gate: str) -> None:
+    """A4#24：難題要至少兩個瓶頸（學生最可能卡住的關鍵判斷）。"""
+    b = field(q, "bottlenecks")
+    if b is None:
+        miss.add("bottlenecks", n)
+        return
+    k = len([x for x in b if str(x).strip()]) if isinstance(b, list) else b if isinstance(b, int) else 0
+    if k < 2:
+        say(c, gate, f"第 {n} 題標「難」只寫了 {k} 個 bottlenecks；難題要有兩個以上會卡住人的關鍵判斷，不然難度只是計算量")
+
+
+# ───────────── 跨科：答案分布、時事、來源 ─────────────
+
+def answer_spread(c, out: dict) -> None:
+    """A4#65：單選各字母次數最多差 1；A4#68：多選各選項被選入的次數與正解個數要分散。"""
+    pops: dict[int, list] = collections.defaultdict(list)
+    multis = []
+    for t, q in c.items:
+        kind = G.gsat_kind(c, q)
+        k = len(G.options_of(q))
+        if kind == "multi":
+            letters = [x if x.isalpha() else "ABCDEFGHI"[int(x) - 1] for x in G.answer_letters(q)]
+            if k and letters:
+                multis.append((q.get("num"), k, letters))
+        elif t in ("choice", "mixed") and kind == "choice" and k >= 2:
+            a = single_letter(q)
+            if a and "ABCDEFGHIJ".index(a) < k:
+                pops[k].append(a)
+    uneven = []
+    for k, seq in sorted(pops.items()):
+        if len(seq) < k:
+            continue
+        cnt = collections.Counter(seq)
+        vals = [cnt.get(x, 0) for x in "ABCDEFGHIJ"[:k]]
+        if max(vals) - min(vals) > 1:
+            uneven.append(f"{k} 選 1 共 {len(seq)} 題：{'、'.join(f'{x} {v} 次' for x, v in zip('ABCDEFGHIJ'[:k], vals))}")
+    out["single_spread"] = uneven
+    if uneven:
+        say(c, "answer_key", f"單選正解字母分布不平均（{'；'.join(uneven)}）；官方卷各字母次數最多差 1、每個字母都要出現，"
+                             "調換幾題的選項順序（答案鍵規律關卡的比例範圍比這個寬）")
+    if len(multis) >= 4:
+        k = max(x[1] for x in multis)
+        hit = collections.Counter(x for _, _, ls in multis for x in ls)
+        never = [x for x in "ABCDEFGHIJ"[:k] if hit.get(x, 0) == 0]
+        always = [x for x in "ABCDEFGHIJ"[:k] if hit.get(x, 0) == len(multis)]
+        sizes = collections.Counter(len(ls) for _, _, ls in multis)
+        lack = []
+        if never:
+            lack.append(f"選項 {'、'.join(never)} 從來不是正解")
+        if always:
+            lack.append(f"選項 {'、'.join(always)} 每題都是正解")
+        if len(sizes) == 1:
+            lack.append(f"{len(multis)} 題的正解個數全都是 {next(iter(sizes))} 個")
+        out["multi_spread"] = {"hits": dict(hit), "sizes": dict(sizes)}
+        if lack:
+            say(c, "answer_key", f"多選題的正解太規律：{'；'.join(lack)}；學生會照位置或個數猜，調整幾題的正解組合")
+
+
+def fresh_kind(c, q: dict) -> str | None:
+    cc = q.get("current_context")
+    if not isinstance(cc, dict):
+        return None
+    kind = cc.get("freshness")
+    if kind not in ("current_event", "recent", "trend"):
+        return None
+    cfg = c.cfg("context")
+    window = cfg.get("trend_days", 730) if kind == "trend" else cfg.get("recent_days", 365)
+    ev, pub = G.parse_date(cc.get("event_date")), G.parse_date(cc.get("published_at"))
+    if not ev or not pub or not (0 <= (c.lock - ev).days <= window and 0 <= (c.lock - pub).days <= window):
+        return None
+    return kind
+
+
+def source_keys(q: dict) -> list[str]:
+    keys = []
+    for s in q.get("data_sources") or []:
+        if isinstance(s, dict):
+            k = str(s.get("source_id") or s.get("url") or s.get("title") or "").strip()
+            if k:
+                keys.append(k)
+    cc = q.get("current_context")
+    if isinstance(cc, dict):
+        k = str(cc.get("source_id") or cc.get("url") or cc.get("source") or cc.get("headline") or "").strip()
+        if k:
+            keys.append(k)
+    return keys
+
+
+def topicality(c, out: dict) -> None:
+    """A4#53：時事題數不算趨勢；A4#54：時事題用到的不同來源數。"""
+    seen_groups, recent, trend, srcs = set(), 0, 0, set()
+    for _, q in c.items:
+        kind = fresh_kind(c, q)
+        if not kind:
+            continue
+        if kind == "trend":
+            trend += 1
+        else:
+            recent += 1
+        srcs.update(source_keys(q))
+        if q.get("group"):
+            seen_groups.add(q["group"])
+    out["topical"] = {"recent": recent, "trend": trend, "sources": len(srcs)}
+    need = G.pick(c.cfg("context").get("recent_items_min") or {}, c.subj) if c.cfg("context").get("recent_items_min") else None
+    if need and trend and recent < need <= recent + trend:
+        say(c, "context", f"時事題 {recent + trend} 題裡有 {trend} 題是趨勢（freshness: trend）；只算 current_event／recent 的話是 {recent} 題，"
+                          f"不到編輯目標 {need} 題（趨勢另計，不算時事）")
+    least = SOURCE_MIN.get(c.subj)
+    if least and recent + trend and len(srcs) < least:
+        say(c, "context", f"時事題只用了 {len(srcs)} 個不同來源（data_sources 的 url／source_id、current_context.source），"
+                          f"學測{c.subj}至少 {least} 個；不同題組換不同出處")
+
+
+def family_of(src: dict) -> str | None:
+    fam = str(src.get("source_family") or "").strip()
+    if fam:
+        return fam
+    url = str(src.get("url") or "")
+    host = re.sub(r"^https?://", "", url, flags=re.I).split("/")[0].lower().removeprefix("www.")
+    if not host:
+        return str(src.get("publisher") or "").strip() or None
+    parts = host.split(".")
+    if len(parts) >= 3 and len(parts[-1]) == 2 and parts[-2] in ("gov", "edu", "org", "com", "net", "ac", "co", "or", "go"):
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:])
+
+
+def sources(c, out: dict) -> None:
+    """A3#77 兩個不相關的來源家族；A3#78／A4#61 data_sources 的紀錄欄位、https、取用日不晚於出題日。"""
+    fams, http, late = set(), [], []
+    miss = Missing()
+    n_src = 0
+    for _, q in c.items:
+        n = q.get("num")
+        for s in q.get("data_sources") or []:
+            if not isinstance(s, dict):
+                continue
+            n_src += 1
+            fam = family_of(s)
+            if fam:
+                fams.add(fam)
+            url = str(s.get("url") or "")
+            if url.lower().startswith("http://"):
+                http.append(n)
+            got = G.parse_date(s.get("retrieved_at"))
+            if got and got > c.lock:
+                late.append(f"{n}（取用 {got}）")
+            for k in SOURCE_RECORD_FIELDS:
+                v = s.get(k)
+                if k == "verified":
+                    v = s.get("verified", s.get("fact_check"))
+                if blank(v) or v is False:
+                    miss.add(f"data_sources.{k}", n)
+    out["sources"] = {"records": n_src, "families": sorted(fams)}
+    if http:
+        say(c, "context", f"第 {nums_text(sorted(set(map(str, http))))} 題的 data_sources 網址是 http，改用 https 的正式網址（canonical）")
+    if late:
+        say(c, "context", f"data_sources 的取用日晚於出題日 {c.lock}：{'、'.join(late[:8])}；取用日要在發布日與出題日之間")
+    if c.full and n_src and len(fams) < 2:
+        say(c, "context", f"全卷的資料來源都出自同一個來源家族（{'、'.join(sorted(fams)) or '未標'}）；至少用兩個不相關的出版者，"
+                          "可在 data_sources 寫 source_family")
+    miss.emit(c, "context", "資料來源")
+
+
+# ───────────── 數學 ─────────────
+
+def math_checks(c, nums: dict, out: dict) -> None:
+    variant = "B" if ("數學B" in form_name(c) or (c.profile.get("unit_families") or {}).get("own_code") == "11B") else "A"
+    openers = OPENERS[variant]
+    printed_hits(c, nums, "math", math=True)
+    # A3#9 分數選填題的問法
+    frac = []
+    for n, q in sorted(nums.items()):
+        if G.gsat_kind(c, q) != "fill":
+            continue
+        stem = G.text_of(q.get("stem") or "").strip()
+        is_frac = str(q.get("answer_format") or "") == "fraction" or re.search(r"\d\s*/\s*\d|\\frac", answer_text(q))
+        if "化為最簡分數後為" in stem or (is_frac and not FRACTION_TAIL_RE.search(stem)):
+            frac.append(n)
+    if frac:
+        say(c, "math", f"第 {nums_text(frac)} 題是分數答案的選填題：題幹結尾寫「。（化為最簡分數）」，不要寫「化為最簡分數後為」")
+    # A3#19 數B 矩陣單元的題目要真的有矩陣
+    if variant == "B":
+        nomat = [n for n, q in sorted(nums.items()) if any(G.ncode(x) == "A-11B-1" for x in q.get("codes") or [])
+                 and not MATRIX_RE.search(printed(c, q))]
+        if nomat:
+            say(c, "math", f"第 {nums_text(nomat)} 題標了矩陣代碼 A-11B-1，題面卻沒有矩陣（「矩陣」「方陣」或排出來的矩陣）；"
+                           "代碼要對到題目真的在考的內容")
+    # A3#29、#45、#46 判斷數門檻
+    need_map = c.cfg("math").get("decisions") or {}
+    vhp, vhd = c.cfg("math").get("very_hard_p", 0.2), c.cfg("math").get("very_hard_decisions", 4)
+    fills = sorted(n for n, q in nums.items() if G.gsat_kind(c, q) == "fill")[:3]
+    short, open_fill = [], []
+    for n, q in sorted(nums.items()):
+        k = G.decisions_of(q)
+        if k is None:
+            continue
+        d, p, kind = q.get("difficulty"), q.get("estimated_p"), G.gsat_kind(c, q)
+        base = need_map.get(d, 1)
+        if isinstance(p, (int, float)) and p < vhp:
+            base = max(base, vhd)
+        if k < base:
+            continue  # 數學設計關卡已經提醒
+        want, why = base, ""
+        if isinstance(p, (int, float)):
+            if p < 0.4 and want < 3:
+                want, why = 3, f"預估通過率 {p:.2f}"
+            elif p < 0.65 and kind in ("choice", "multi") and n not in openers and want < 3:
+                want, why = 3, f"預估通過率 {p:.2f} 的選擇題、不是段首"
+        elif d == "中" and kind in ("choice", "multi") and n not in openers and want < 3:
+            want, why = 3, "標中的選擇題、不是段首"
+        if variant == "B" and d in ("易", "中") and want < 3:
+            want, why = 3, f"數B 標{d}"
+        if k < want:
+            short.append(f"{n}（{why}，{k} 個，要 3）")
+        if variant == "B" and n in fills:
+            dd = dd_of(q)
+            moves = sum(v for v in (dd.get("representation_shifts"), dd.get("condition_checks")) if isinstance(v, int))
+            if k < 3 or moves < 2:
+                open_fill.append(f"{n}（判斷 {k}、換表徵＋檢查 {moves}）")
+    if short:
+        say(c, "math", f"判斷數比官方門檻少：第 {'、'.join(short[:10])}；官方中等選擇題除了段首兩題，多半要 3 個環環相扣的判斷")
+    if open_fill:
+        say(c, "math", f"數B 前三題選填 {'、'.join(open_fill)}：每題至少 3 個判斷，換表徵（representation_shifts）加檢查條件"
+                       "（condition_checks）合計至少 2，不能直接代公式")
+    if variant == "A" and c.meta.get("trial_feedback") and c.full:
+        strong = sum(1 for n in range(1, 7) if (G.decisions_of(nums.get(n) or {}) or 0) >= 3)
+        if strong < 4:
+            say(c, "math", f"有試作回饋（meta.trial_feedback）時要收緊：數A 第 1～6 題單選只有 {strong} 題有 3 個以上判斷，至少 4 題")
+    # A3#34 近值選項
+    near = [n for n, q in nums.items() if field(q, "near_value")]
+    if len(near) > 2:
+        say(c, "math", f"第 {nums_text(sorted(near))} 題都用了近值選項（near_value）；官方只偶爾 1～2 題這樣出，其他題靠推理鏈分出高下")
+    if c.full:
+        math_full(c, nums, out, variant)
+
+
+def math_full(c, nums: dict, out: dict, variant: str) -> None:
+    # A3#28 選擇題字數中位數
+    lens = [len(G.squeeze(c.printed(q))) for n, q in sorted(nums.items()) if G.options_of(q)]
+    if lens:
+        med = statistics.median(lens)
+        out["math_choice_median"] = med
+        if med < 160:
+            say(c, "math", f"有選項的題目（題組文＋題幹＋選項）字數中位數 {med:.0f} 字，111～115 年官方卷至少約 160 字；"
+                           "偏短常代表情境或條件太單薄，回頭看是不是少了要判斷的資訊（不要灌水）")
+    # A3#43 判斷數 ≥3 的題目配分
+    ks = {n: G.decisions_of(q) for n, q in nums.items()}
+    if nums and all(v is not None for v in ks.values()):
+        pts = sum(float(q.get("points") or 0) for n, q in nums.items() if ks[n] >= 3)
+        out["three_decision_points"] = pts
+        if pts < 50:
+            say(c, "math", f"有 3 個以上判斷的題目配分合計 {pts:g} 分，官方卷至少約 50 分（全卷一半以上的分數要靠多步推理）")
+    # A3#36／A4#29 全卷手算時間
+    mins = [minutes_of(q) for q in nums.values()]
+    if nums and all(v is not None for v in mins):
+        total = sum(mins) + float(c.meta.get("shared_reading_minutes") or 0)
+        out["math_minutes"] = total
+        if not 75 <= total <= 97:
+            say(c, "math", f"每題 expected_minutes 加總 {total:g} 分鐘；學測數學全卷手算約 80～92 分鐘（容許 75～97），"
+                           f"{'太少代表題目太快就做完' if total < 75 else '太多代表考生做不完'}")
+    # A3#60 混合題組每個小題都要有代碼
+    nocode = [n for n in (18, 19, 20) if n in nums and not nums[n].get("codes")]
+    if nocode:
+        say(c, "math", f"混合題第 {nums_text(nocode)} 題沒寫 codes；第貳部分每個小題都要對到學習內容代碼")
+    # 選填審查紀錄（A3#31、#40、#41、#48、#53、#60、#63、#87、#34、A4#24）
+    miss = Missing()
+    dup = []
+    for n, q in sorted(nums.items()):
+        dd = q.get("difficulty_design")
+        hard = q.get("difficulty") == "難" or (isinstance(q.get("estimated_p"), (int, float)) and q["estimated_p"] < 0.4)
+        if not isinstance(dd, dict):
+            miss.add("difficulty_design", n)
+        else:
+            decs = dd.get("decisions")
+            if isinstance(decs, list) and decs:
+                if not all(isinstance(x, dict) and not blank(x.get("kind")) and not blank(x.get("trigger_evidence")) for x in decs):
+                    miss.add("decisions[].kind／trigger_evidence", n)
+                ids = [str(x.get("id")) for x in decs if isinstance(x, dict) and x.get("id") not in (None, "")]
+                if len(ids) != len(set(ids)):
+                    dup.append(n)
+        sc = field(q, "shortcut_search")
+        if blank(sc):
+            miss.add("shortcut_search", n)
+        elif isinstance(sc, list) and len([x for x in sc if str(x).strip()]) < 2:
+            miss.add("shortcut_search（至少試 2 種捷徑）", n)
+        if hard:
+            if blank(field(q, "shortest_route")) and blank(field(q, "short_route")):
+                miss.add("shortest_route", n)
+        if q.get("difficulty") == "難":
+            bottlenecks(c, q, n, miss, "math")
+        rec = q.get("originality")
+        if isinstance(rec, dict) and blank(rec.get("nearest_diff")):
+            miss.add("originality.nearest_diff", n)
+        cc = q.get("current_context")
+        if (isinstance(cc, dict) or q.get("data_sources")) and (not isinstance(cc, dict) or "outside_knowledge" not in cc):
+            miss.add("current_context.outside_knowledge", n)
+        if q.get("group") and G.text_of((c.groups.get(q["group"]) or {}).get("stimulus_text", "")).strip() and blank(q.get("stimulus_removal")):
+            miss.add("stimulus_removal", n)
+        fig = q.get("figure")
+        if fig and (not isinstance(fig, dict) or blank(fig.get("removal_test"))):
+            miss.add("figure.removal_test", n)
+        nv = field(q, "near_value")
+        if nv and blank(field(q, "near_value_from")):
+            miss.add("near_value_from", n)
+    if dup:
+        say(c, "math", f"第 {nums_text(dup)} 題 difficulty_design.decisions 的 id 重複；每個判斷一個 id")
+    miss.emit(c, "math", "數學難度設計")
+
+
+def printed_hits(c, nums: dict, gate: str, math: bool) -> None:
+    """A3#6 虛構聲明的其他說法、A3#80 數學卷的出處字樣、A3#143 照片權利資訊。"""
+    fiction, source, photo = [], [], []
+    for n, q in sorted(nums.items()):
+        txt = printed(c, q)
+        hit = FICTION_EXTRA_RE.search(txt)
+        if hit:
+            fiction.append(f"{n}「{hit.group(0)[:12]}」")
+        if math:
+            sol = G.text_of(q.get("solution") or "")
+            hit = SOURCE_PRINT_RE.search(txt) or SOURCE_PRINT_RE.search(sol)
+            if hit:
+                source.append(f"{n}「{hit.group(0)}」")
+        if PHOTO_CREDIT_RE.search(txt):
+            photo.append(n)
+    if fiction:
+        say(c, gate, f"題本印了虛構或模擬的聲明：{'、'.join(fiction[:8])}；不用聲明，假設情境寫「某…」就好")
+    if source:
+        say(c, gate, f"數學題本或詳解印了出處字樣：{'、'.join(source[:8])}；出處只記在 data_sources，題本與詳解都不印")
+    if photo:
+        say(c, gate, f"第 {nums_text(photo)} 題在題本印了照片權利資訊；credit／license 只記在 figure，題本不印")
+
+
+# ───────────── 英文 ─────────────
+
+def en_section(n: int) -> str | None:
+    return next((name for a, b, name in EN_SECTION_OF if a <= n <= b), None)
+
+
+def bank_words(c, nums: dict, lo: int, hi: int) -> list[str]:
+    for n in range(lo, hi + 1):
+        q = nums.get(n) or {}
+        if G.options_of(q):
+            return G.options_of(q)
+        g = c.groups.get(q.get("group")) if q.get("group") else None
+        if g and g.get("options"):
+            return G.options_of(g)
+    for n in range(lo, hi + 1):
+        q = nums.get(n) or {}
+        g = c.groups.get(q.get("group")) if q.get("group") else None
+        if g:
+            found = re.findall(r"[（(]\s*([A-J])\s*[)）]\s*([A-Za-z][A-Za-z' -]*?)(?=\s*[（(]\s*[A-J]\s*[)）]|\n|$)", G.text_of(g.get("stimulus_text", "")))
+            if found:
+                return [w.strip() for _, w in found]
+    return []
+
+
+def load_vocab(c):
+    for x in c.cfg("vocab").get("lists") or []:
+        d = G.load_list(x)
+        if d:
+            return x, d["entries"]
+    return None, None
+
+
+def word_level(text: str, entries: dict):
+    """片語取各字最高級；有任何一字不在表內回傳 None（表外）。"""
+    levels = []
+    for tok in LATIN_WORD_RE.findall(text):
+        if len(tok) <= 2 or tok.lower() in G.ALWAYS_OK:
+            continue
+        w, lv = G.resolve(tok, entries)
+        if not w:
+            return None
+        levels.append(lv if isinstance(lv, int) else 1)
+    return max(levels) if levels else 1
+
+
+def english_checks(c, nums: dict, out: dict) -> None:
+    printed_hits(c, nums, "english", math=False)
+    # A3#95 詞彙題題幹字數
+    odd = []
+    for n in range(1, 11):
+        q = nums.get(n)
+        if q:
+            k = len(G.EN_WORD_RE.findall(G.text_of(q.get("stem") or "")))
+            if k and not 12 <= k <= 26:
+                odd.append(f"{n}（{k} 字）")
+    if odd:
+        say(c, "english", f"詞彙題題幹 {'、'.join(odd)} 不在 12～26 個英文字（111～115 年官方範圍）；太短沒有語境，太長變閱讀")
+    # A3#98 47、48 答案各一個單詞
+    for n in (47, 48):
+        q = nums.get(n)
+        if q and q.get("answer") not in (None, "", []):
+            ans = q["answer"] if isinstance(q["answer"], list) else [q["answer"]]
+            if any(len(str(a).split()) != 1 for a in ans):
+                say(c, "english", f"第 {n} 題的答案要是一個單詞（現在「{answer_text(q)}」）；47、48 是同一題的兩格，每格一個字")
+    # A3#125 詳解要寫出印出來的字形
+    nosol = []
+    for n, q in sorted(nums.items()):
+        sol = G.text_of(q.get("solution") or "")
+        if not sol.strip():
+            continue
+        if 47 <= n <= 50 and G.gsat_kind(c, q) == "fill":
+            want = [str(a) for a in (q["answer"] if isinstance(q.get("answer"), list) else [q.get("answer")]) if str(a or "").strip()]
+        elif 1 <= n <= 10:
+            want = [x for x in [correct_option(q)] if x]
+        else:
+            continue
+        if want and not all(w.lower() in sol.lower() for w in want):
+            nosol.append(n)
+    if nosol:
+        say(c, "english", f"第 {nums_text(nosol)} 題的詳解沒有寫出答案實際印出來的字形（要改字形的填答、詞彙題的正解單字）")
+    # A3#127 詞彙題答案位置
+    letters = [single_letter(nums[n]) for n in range(1, 11) if n in nums]
+    if len(letters) == 10 and all(letters):
+        cnt = collections.Counter(letters)
+        vals = [cnt.get(x, 0) for x in "ABCD"]
+        if min(vals) == 0 or max(vals) - min(vals) > 1:
+            say(c, "answer_key", f"詞彙 1～10 題的正解 （{'、'.join(f'{x} {v} 次' for x, v in zip('ABCD', vals))}）：A～D 都要用到，最多和最少差不超過 1")
+    # A3#126 vocabulary_challenge、A3#128 推理步驟與紀錄
+    miss = Missing()
+    vc_rows = []
+    for n in range(1, 11):
+        q = nums.get(n)
+        if not q:
+            continue
+        vc = q.get("vocabulary_challenge")
+        if not isinstance(vc, dict):
+            miss.add("vocabulary_challenge", n)
+            continue
+        vc_rows.append((n, q, vc))
+    if len(vc_rows) == 10:
+        cross = sum(1 for n, q, vc in vc_rows if vc.get("cross_clause") is True or q.get("reasoning_span") == "cross_clause")
+        simple = sum(1 for _, _, vc in vc_rows if str(vc.get("band") or "") in SIMPLE_BANDS)
+        higher = sum(1 for _, _, vc in vc_rows if str(vc.get("band") or "") in HIGHER_BANDS)
+        out["vocab_challenge"] = {"cross_clause": cross, "simple": simple, "higher": higher}
+        lack = []
+        if cross < 6:
+            lack.append(f"要跨子句判斷的 {cross} 題（至少 6）")
+        if simple > 1:
+            lack.append(f"簡單錨題 {simple} 題（最多 1）")
+        if higher < 4:
+            lack.append(f"中偏難以上 {higher} 題（至少 4，目標 5）")
+        if lack:
+            say(c, "english", f"詞彙題的挑戰度不夠：{'；'.join(lack)}（看 vocabulary_challenge 的 cross_clause、band）")
+    few = []
+    need_by_label = c.cfg("english").get("ops_min") or {}
+    for n, q in sorted(nums.items()):
+        ops = q.get("reasoning_ops")
+        if isinstance(ops, list):
+            k = len([x for x in ops if str(x).strip()])
+            want = 3 if n >= 31 else 2
+            if k < want and k >= need_by_label.get(q.get("difficulty"), 0):
+                few.append(f"{n}（{k} 個）")
+        if n >= 35 and blank(q.get("evidence_span")):
+            miss.add("evidence_span", n)
+        if G.options_of(q) and blank(q.get("distractor_competition")) and blank(q.get("distractors")):
+            miss.add("distractor_competition", n)
+        rec = q.get("originality")
+        if isinstance(rec, dict) and blank(rec.get("nearest_diff")):
+            miss.add("originality.nearest_diff", n)
+    if few:
+        say(c, "english", f"推理步驟太少：第 {'、'.join(few[:10])} 題；每題至少 2 個，31 題起至少 3 個（reasoning_ops）")
+    if c.full:
+        english_full(c, nums, out)
+    miss.emit(c, "english", "英文命題")
+    english_vocab(c, nums, out)
+
+
+def english_full(c, nums: dict, out: dict) -> None:
+    # A3#93 各大題文章字數
+    by_group: dict[str, list[int]] = collections.defaultdict(list)
+    for n, q in nums.items():
+        if q.get("group"):
+            by_group[q["group"]].append(n)
+    bad, words = [], {}
+    rng_cfg = (c.cfg("gsat_form").get("english") or {}).get("passage_words") or EN_PASSAGE_WORDS
+    for gid, ns in sorted(by_group.items(), key=lambda kv: min(kv[1])):
+        sec = en_section(min(ns))
+        g = c.groups.get(gid) or {}
+        if not sec or sec not in rng_cfg:
+            continue
+        k = len(G.EN_WORD_RE.findall(G.text_of(g.get("stimulus_text", ""))))
+        words[gid] = k
+        lo, hi = rng_cfg[sec]
+        if k and not lo <= k <= hi:
+            bad.append(f"{sec} {gid} {k} 字（{lo}～{hi}）")
+    out["en_passage_words"] = words
+    if bad:
+        say(c, "english", f"文章字數不在 111～115 年官方範圍：{'；'.join(bad[:8])}（閱讀負荷關卡的 450 字上限對混合題太嚴，以這裡的範圍為準）")
+    # A3#111 綜合測驗片語選項
+    if all(G.options_of(nums.get(n) or {}) for n in range(11, 21)):
+        phrase = sum(1 for n in range(11, 21) if sum(" " in o.strip() for o in G.options_of(nums[n])) >= 2)
+        out["cloze_phrase_items"] = phrase
+        if phrase < 4:
+            say(c, "english", f"綜合測驗 11～20 只有 {phrase} 題的選項是片語或句構，官方每年 5～7 題，至少 4 題")
+    # A3#114 選項庫只存一次、各題一致
+    for lo, hi, size in ((21, 30, 10), (31, 34, 5)):
+        sets = {tuple(G.options_of(nums[n])) for n in range(lo, hi + 1) if n in nums and G.options_of(nums[n])}
+        if len(sets) > 1 or any(len(s) != size for s in sets):
+            say(c, "english", f"{lo}～{hi} 題要共用同一組 {size} 個選項（A～{'ABCDEFGHIJ'[size - 1]}），現在各題的選項不一樣或不是 {size} 個；"
+                              "選項庫放在題組或每題同一份")
+    # A3#140 混合題材料要有非連續文本或圖
+    q47 = nums.get(47) or {}
+    g = c.groups.get(q47.get("group")) if q47.get("group") else None
+    if q47 and not (q47.get("figure") or (g or {}).get("stimulus_img") or re.search(r"<table|\|\s*-{3}", str((g or {}).get("stimulus_text") or ""))):
+        say(c, "english", "混合題（47～50）的材料沒有圖或表格；官方每年都配非連續文本（表格、圖表、海報），放 stimulus_img 或表格")
+    # A3#106 中譯英評分原則
+    for t, q in c.items:
+        if t == "essay" and q.get("rubric") and "0.5" not in G.text_of(q.get("rubric")):
+            say(c, "english", f"中譯英第 {q.get('num')} 題的 rubric 沒寫扣分原則：每個錯誤扣 0.5 分，同樣的錯誤只扣一次")
+    # A3#108 作文提示格式
+    for q in c.writing:
+        p = G.text_of(q.get("prompt") or q.get("stem") or "")
+        cjk = len(G.CJK_RE.findall(p))
+        lack = []
+        if not re.match(r"\s*提示\s*[：︰:]", p):
+            lack.append("以「提示︰」開頭")
+        if not ("第一段" in p and "第二段" in p):
+            lack.append("寫明第一段、第二段各寫什麼")
+        if cjk > 220:
+            lack.append(f"不超過 220 字（現在 {cjk} 字）")
+        if SCORE_IN_PROMPT_RE.search(p):
+            lack.append("不印配分")
+        latin = [w for w in LATIN_WORD_RE.findall(p) if w.lower() != "words"]
+        if re.match(r"\s*[A-Za-z]", p) or len(latin) > max(20, cjk):
+            lack.append("用中文寫（主題詞才附英文）")
+        if lack:
+            say(c, "english", f"英文作文提示要{'、'.join(lack)}")
+    # A3#131、A4#57 近期文章與作文的趨勢來源
+    if not any(fresh_kind(c, q) in ("current_event", "recent") for _, q in c.items):
+        say(c, "context", "全卷沒有一篇查證過日期的近期文章（current_context.freshness 為 current_event 或 recent）；學測英文至少一篇")
+    if c.writing and not any(fresh_kind(c, q) == "trend" for q in c.writing):
+        say(c, "context", "英文作文沒有綁查證過的趨勢來源（作文題的 current_context，freshness: trend）")
+
+
+def english_vocab(c, nums: dict, out: dict) -> None:
+    """A3#120 詞彙題標的詞級數、A3#121 文意選填選項級數、A3#123 閱讀材料裡影響作答的表外字。"""
+    list_id, entries = load_vocab(c)
+    if not entries:
+        out["vocab_targets"] = "沒有詞彙表，沒比"
+        return
+    targets = [(n, correct_option(nums[n])) for n in range(1, 11) if n in nums]
+    if len(targets) == 10 and all(t for _, t in targets):
+        lv = [(n, t, word_level(t, entries)) for n, t in targets]
+        off = [t for _, t, x in lv if x is None]
+        six = [t for _, t, x in lv if x == 6]
+        low = sum(1 for _, _, x in lv if x is not None and x <= 4)
+        high = sum(1 for _, _, x in lv if x is not None and x >= 5)
+        out["vocab_targets"] = {"off": off, "level6": six, "level1_4": low, "level5_6": high}
+        lack = []
+        if low < 6:
+            lack.append(f"第 1～4 級 {low} 題（至少 6）")
+        if high < 1:
+            lack.append("沒有第 5～6 級的標的詞（至少 1）")
+        if len(six) > 1:
+            lack.append(f"第 6 級 {len(six)} 個（最多 1）：{'、'.join(six)}")
+        if len(off) > 1:
+            lack.append(f"表外字 {len(off)} 個（最多 1）：{'、'.join(off)}")
+        if lack:
+            say(c, "vocab", f"詞彙題正解單字的級數（{list_id}）：{'；'.join(lack)}")
+    bank = bank_words(c, nums, 21, 30)
+    if len(bank) >= 8:
+        lv = [(w, word_level(w, entries)) for w in bank]
+        off = [w for w, x in lv if x is None]
+        hi4 = sum(1 for _, x in lv if x is not None and x >= 4)
+        out["bank_levels"] = {"off": off, "level4_plus": hi4}
+        lack = []
+        if len(off) > 1:
+            lack.append(f"表外字 {len(off)} 個（最多 1）：{'、'.join(off[:6])}")
+        if hi4 < 2:
+            lack.append(f"第 4 級以上只有 {hi4} 個（至少 2）")
+        if lack:
+            say(c, "vocab", f"文意選填 A～J 選項（{list_id}）：{'；'.join(lack)}")
+    risky = []
+    by_group: dict[str, list] = collections.defaultdict(list)
+    for n, q in nums.items():
+        if n >= 35 and q.get("group"):
+            by_group[q["group"]].append(q)
+    for gid, qs in sorted(by_group.items()):
+        g = c.groups.get(gid) or {}
+        gloss = {str(x).lower() for x in g.get("glossary") or []} | {str(x).lower() for q in qs for x in q.get("glossary") or []}
+        asked = " ".join(G.text_of(q.get("stem") or "") + " " + " ".join(G.options_of(q)) for q in qs).lower()
+        for tok in sorted(set(G.EN_WORD_RE.findall(G.text_of(g.get("stimulus_text", ""))))):
+            low = tok.lower()
+            if len(tok) <= 3 or tok[0].isupper() or low in gloss or low in G.ALWAYS_OK:
+                continue
+            if G.resolve(tok, entries)[0] is None and re.search(rf"\b{re.escape(low)}\b", asked):
+                risky.append(f"{gid}:{tok}")
+    if risky:
+        say(c, "vocab", f"閱讀材料的表外字又出現在題幹或選項（會影響作答）：{'、'.join(risky[:10])}；加 glossary 註解、換常用字，"
+                        "或確定上下文推得出來")
+
+
+# ───────────── 國綜、國寫 ─────────────
+
+def core_classical(c, nums: dict, out: dict) -> None:
+    """A4#75：學測國綜標 core_classical 的題目配分占全卷 20%～25%。"""
+    total = sum(float(q.get("points") or 0) for _, q in c.items if isinstance(q.get("points"), (int, float)))
+    flagged = [q for _, q in c.items if q.get("core_classical") is True]
+    if not flagged:
+        say(c, "chinese", "全卷沒有題目標 core_classical: true（考核心古文的題目），核心古文配分占 20%～25% 沒有核對")
+        return
+    if total <= 0:
+        return
+    share = sum(float(q.get("points") or 0) for q in flagged) / total
+    out["core_classical_share"] = round(share, 3)
+    if not 0.20 <= share <= 0.25:
+        say(c, "chinese", f"核心古文（core_classical）的題目配分占 {share:.0%}，學測國綜約 20%～25%")
+
+
+def writing_paper(c, out: dict) -> None:
+    """A4#41 國寫兩大題材料長度；A4#57 至少一大題綁趨勢來源。"""
+    tasks = sorted(c.writing, key=lambda q: q.get("num") or 0)
+    if not tasks:
+        return
+    lens = []
+    for q in tasks:
+        k = len(G.squeeze(q.get("prompt") or q.get("stem") or ""))
+        g = c.groups.get(q.get("group")) if q.get("group") else None
+        k += len(G.squeeze((g or {}).get("stimulus_text", "")))
+        lens.append(k)
+    out["writing_material"] = lens
+    if len(lens) == 2:
+        long_, short_ = max(lens), min(lens)
+        lack = []
+        if long_ < 560:
+            lack.append(f"較長的一題 {long_} 字（至少約 560）")
+        if short_ < 290:
+            lack.append(f"較短的一題 {short_} 字（至少約 290）")
+        if lack:
+            say(c, "writing", f"國寫材料偏短：{'；'.join(lack)}；111～115 年最短的一年也有這個量，補有出處的真材料")
+    if len(tasks) == 2 and not any(fresh_kind(c, q) == "trend" for q in tasks):
+        say(c, "context", "國寫兩大題都沒有綁查證過的趨勢來源（current_context，freshness: trend）；至少一大題用近兩年的趨勢材料")
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_GSAT_FIELDS_B_PY_06005262CF
+
 # mock-exam-builder/scripts/layout.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/layout.py")"
 cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/layout.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_LAYOUT_PY_59C8B5A5CC'
@@ -10394,6 +15581,9 @@ SLASH_FRAC = re.compile(r"(?<![\w./\\])(\d{1,4}|[A-Za-z])/(\d{1,4}|[A-Za-z])(?![
 ABS_BARS = re.compile(r"\|([^|<>\n]{1,40})\|")
 CLOZE_KIND = re.compile(r"克漏字|綜合測驗|文意選填|篇章結構|cloze", re.I)
 TAG_SPLIT = re.compile(r"(<[^>]+>|&#?\w+;)")
+FULLWIDTH_OPS = str.maketrans({"＋": "+", "－": "−", "＝": "=", "＜": "<", "＞": ">"})  # 學測數學運算子印半形
+SHORT_FORMULA = re.compile(r"\$([^$\n]{1,40})\$")  # 短的行內算式整段不斷行
+OPTION_LAYOUTS = {"row": 0, "row-4": 4, "row-5": 5, "grid-3-2": 3, "grid-2": 2, "2x2": 2, "two": 2, "stack": 1, "column": 1}
 
 
 def _kit_to_tex(s: str) -> str:
@@ -10542,10 +15732,11 @@ def italicize(t: str) -> str:
 class TextCtx:
     """一次排版的文字設定：科目決定要不要轉數學式、斜體變數；dialect 決定數學式的 HTML 寫法。"""
 
-    def __init__(self, subject: str, variant: str, dialect: str):
+    def __init__(self, subject: str, variant: str, dialect: str, gsat_math: bool = False):
         self.subject, self.dialect = subject, dialect
         self.math_subject = subject.startswith(MATH_SUBJECTS) or variant.startswith(MATH_SUBJECTS)
         self.math_parse = self.math_subject or subject.startswith("自然")
+        self.gsat_math = gsat_math and self.math_subject  # 學測數學：全形運算子改半形、短算式不斷行
         self.lossy = False
 
     def blank(self) -> str:
@@ -10556,7 +15747,11 @@ class TextCtx:
             return ""
         if isinstance(s, (list, tuple)):
             s = "\n".join(str(x) for x in s)
+        if self.gsat_math:
+            s = str(s).translate(FULLWIDTH_OPS)
         t = BLANK.sub("\x02", esc(s)).replace("{{answer}}", "\x03")
+        if self.gsat_math and self.dialect == "browser":
+            t = SHORT_FORMULA.sub(lambda m: "\x04" + m.group(1) + "\x05", t)
         if self.math_parse or MARKUP.search(t):
             t = _kit_to_tex(t)
             if self.math_subject:
@@ -10569,6 +15764,7 @@ class TextCtx:
                 t = italicize(t)
         if self.dialect == "mupdf":
             t = latin_runs(t)
+        t = t.replace("\x04", '<span class="nw">').replace("\x05", "</span>")
         return t.replace("\x02", self.blank()).replace("\x03", "{{answer}}").replace("\n", "<br>")
 
 
@@ -10760,7 +15956,8 @@ def make_profile(paper: dict, layout: str, page_size: str | None = None) -> dict
                  head=13.5, family="ming", cover=True)
     elif kind == "gsat":
         p.update(body=(round(22 * MM, 2), round(30 * MM, 2), round(W - 20.5 * MM, 2), round(H - 17 * MM, 2)),
-                 size=12.0 if variant == "國寫" else 11.0, lh=1.7 if math_ else 1.5, gap=18.0 if math_ else 8.0,
+                 size=12.0 if variant == "國寫" else 11.0, lh=1.7 if math_ else (1.67 if variant == "國寫" else 1.5),
+                 gap=18.0 if math_ else 8.0,
                  head=13.0, family="ming", cover=True)
     elif kind == "school":
         small = stage == "國小"
@@ -10786,6 +15983,10 @@ def make_profile(paper: dict, layout: str, page_size: str | None = None) -> dict
     p["last_void_limit"] = 0.6
     leadin = (load_forms().get(form) or {}).get("group_leadin")
     p["leadin"] = leadin or ("第 {a} 至 {b} 題為題組" if kind == "gsat" else "請閱讀下列資料，回答第 {a}～{b} 題")
+    # 學測國文（國綜、國寫）：閱讀材料用楷書、段首縮兩字；國寫另有「一、」獨占一行、材料整段內縮的卷面
+    p["zh_material"] = kind == "gsat" and (subject.startswith("國") or variant.startswith("國"))
+    p["cn_writing"] = kind == "gsat" and (variant == "國寫" or subject in ("國寫", "國語文寫作能力測驗"))
+    p["gsat_math"] = kind == "gsat" and math_
     return p
 
 
@@ -10813,7 +16014,8 @@ CHOICE_TYPES = {"choice", "single", "multi", "multiple", "mc"}
 
 
 def qtype(sec: dict, q: dict) -> str:
-    t = str(q.get("type") or sec.get("type") or "choice")
+    # workflow 存的混合題小題與「選擇區塊裡的多選」寫在 item_type（區塊型別是 mixed／choice）
+    t = str(q.get("type") or q.get("item_type") or sec.get("type") or "choice")
     if t in ("multi", "multiple"):
         return "multi"
     if t in CHOICE_TYPES:
@@ -10826,6 +16028,7 @@ def qtype(sec: dict, q: dict) -> str:
 
 
 CN_NUM = "一二三四五六七八九十"
+CN_ASK = re.compile(r"^(?:請|問題\s*[（(])|回答下列問題|為題")  # 國寫題文裡的「要求段」
 
 
 def section_points(sec: dict) -> tuple[float | None, float | None]:
@@ -10851,7 +16054,7 @@ class Builder:
     def __init__(self, paper: dict, prof: dict, mode: str, dialect: str, images: Images, out_dir: Path):
         self.paper, self.p, self.mode, self.d, self.images, self.out_dir = paper, prof, mode, dialect, images, out_dir
         self.meta = paper.get("meta") or {}
-        self.t = TextCtx(prof["subject"], prof["variant"], dialect)
+        self.t = TextCtx(prof["subject"], prof["variant"], dialect, bool(prof.get("gsat_math")))
         self.units: list[Unit] = []
         self.blocks: list[Block] = []
         self.groups = {g.get("id"): g for g in paper.get("groups") or [] if g.get("id")}
@@ -10943,6 +16146,14 @@ class Builder:
         elif p["kind"] == "gsat" and total is not None and "分" not in title:
             score = f"（占 {_n(total)} 分）"
         out = []
+        # 沒有自己題目的大標題（學測「第壹部分、選擇題（占76分）」這類）印在第一個小節標題前
+        if p["kind"] in ("gsat", "cap"):
+            for big in sec.get("heading") or []:
+                if str(big).strip():
+                    hb = self.add(Block("heading", "", gap=4.0, keep_next=True))
+                    hb.html = f'<div class="blk heading" data-b="{hb.idx}">{esc(str(big))}</div>'
+                    hb.est_h = p["head"] * 1.5
+                    out.append(hb)
         if title:
             b = self.add(Block("heading", "", gap=4.0, keep_next=True))
             b.html = f'<div class="blk heading" data-b="{b.idx}">{esc(title)}{esc(score)}</div>'
@@ -10964,7 +16175,17 @@ class Builder:
             return ""
         a, z = qs[0].get("num"), qs[-1].get("num")
         kind = qtype(sec, qs[0])
+        kinds = {qtype(sec, q) for q in qs}
         pts = f"每題 {_n(each)} 分" if each is not None else "配分見各題"
+        if self.p["cn_writing"] and kinds == {"writing"}:
+            big = CN_NUM[len(qs) - 1] if len(qs) <= len(CN_NUM) else str(len(qs))
+            return f"說明：本測驗共{big}大題，請依各題指示用中文在答題卷上作答，不必抄題。"
+        if sec.get("type") == "mixed" or (len(kinds) > 1 and kinds - {"choice", "multi"}):
+            groups = len({q.get("group") for q in qs if q.get("group")})
+            lead = f"本部分共有 {groups} 題組，" if groups else ""
+            return f"說明：{lead}選擇題配分見各題，非選擇題配分標於題末；請在答題卷標示題號的作答區內作答。"
+        if kinds == {"choice", "multi"}:
+            return f"說明：第 {a}～{z} 題，含單選題及多選題，{pts}；多選題各選項分開計分。"
         if kind == "choice":
             n = len(qs[0].get("options") or []) or 4
             return f"說明：第 {a}～{z} 題為單選題，每題 {n} 個選項，只有一個最適當的答案；答對{pts}，答錯、不答或多選都不給分。"
@@ -10995,7 +16216,7 @@ class Builder:
             chunks.append(("", info))
         if not chunks:
             return out
-        cls_lang = " en" if p["english"] else ""
+        cls_lang = " en" if p["english"] else (" zh" if p["zh_material"] else "")
         width = p["body_w"] - 18
         for i, (para, im) in enumerate(chunks):
             pos = ("first " if i == 0 else "") + ("last" if i == len(chunks) - 1 else "")
@@ -11004,7 +16225,7 @@ class Builder:
             est = 0.0
             if para:
                 inner = f'<p class="sp{cls_lang}">{self.t.rich(para)}</p>'
-                est += self.est_text(para, width - (p["size"] * 2 if p["english"] else 0))
+                est += self.est_text(para, width - (p["size"] * 2 if p["english"] or p["zh_material"] else 0))
             if im:
                 w, h = fit_image(im, width * 0.9, None, 380)
                 inner += f'<div class="figc">{self.img(b, im, w, h, None)}</div>'
@@ -11019,10 +16240,15 @@ class Builder:
     def option_cols(self, labels: list[str], opts: list, images: list, q: dict | None = None) -> int:
         n = len(opts)
         cw = self.p["content_w"]
+        lay = str((q or {}).get("option_layout") or "").strip().lower()
+        if lay in OPTION_LAYOUTS:  # 題目指定的排法（row-5、grid-3-2、stack…）優先於自動判斷
+            return max(1, min(OPTION_LAYOUTS[lay] or n, n))
+        if re.fullmatch(r"cols?-\d", lay):
+            return max(1, min(int(lay[-1]), n))
         if self.p["kind"] == "gsat" and not (images and all(images)):
             if self.p["english"] and q and q.get("group"):  # 學測英文閱讀題組：選項逐項直排；克漏字類不在此限
                 g = self.groups.get(q["group"]) or {}
-                if not CLOZE_KIND.search(str(g.get("stimulus_type") or "")):
+                if not CLOZE_KIND.search(str(g.get("stimulus_type") or "")) and not g.get("inline_blanks"):
                     return 1
             if self.p["subject"].startswith("國") or self.p["variant"].startswith("國"):  # 學測國文最多兩兩並排
                 longest = max((text_em(strip_math(o)) for o in opts), default=0)
@@ -11103,14 +16329,28 @@ class Builder:
         kind = qtype(sec, q)
         num = q.get("num")
         b = self.add(Block("item", ""))
-        cw = p["content_w"]
+        cn_wr = p["cn_writing"] and kind == "writing"  # 學測國寫：「一、」獨占一行、沒有題號欄
+        cw = p["body_w"] if cn_wr else p["content_w"]
         stem_src = q.get("prompt") if kind == "writing" and q.get("prompt") else q.get("stem", "")
-        stem = t.rich(stem_src)
+        # 克漏字、文意選填、篇章結構：空格編號印在文章裡（題組 inline_blanks: true），題目只印題號與選項，
+        # 題幹（例如「文章第 11 格」）只留在答案卷與審查版
+        if (group and (self.groups.get(group) or {}).get("inline_blanks") and kind in ("choice", "multi")
+                and self.mode == "questions"):
+            stem_src = ""
+        stem = self.cn_writing_stem(stem_src) if cn_wr else t.rich(stem_src)
+        if "{{answer}}" in stem and p["gsat_math"] and self.d == "browser":
+            # 選填格和它前面的字、後面的標點不拆開
+            stem = re.sub(r"((?:<[^<>]+>[^<>]{0,6}</[a-z]+>)|[^\s<>;&])\{\{answer\}\}([。，、．.,；;）)]?)",
+                          r'<span class="nw">\1{{answer}}\2</span>', stem, count=1)
         if "{{answer}}" in stem:
             stem = stem.replace("{{answer}}", self.slots_html(q) if p["kind"] == "gsat" else t.blank())
-        elif kind == "fill" and p["kind"] == "gsat" and self.mode == "questions":
-            stem += "　" + self.slots_html(q)
-        est_y = 0.0
+        elif kind == "fill" and p["kind"] == "gsat" and self.mode == "questions" and not p["english"]:
+            stem += "　" + self.slots_html(q)  # 英文混合題的填充、簡答寫在答題卷，不印劃記格
+        est_y = p["L"] if cn_wr else 0.0
+        # 答案線：學測英文混合題的簡答題（題末寫「簡答題」或 answer_line: true）在題目下印一條作答線
+        aline = self.answer_line(sec, q, kind)
+        if aline:
+            stem += '<div class="aline"></div>'
         # 圖
         fig = q.get("figure")
         fig_base = Path(fig["_base"]) if isinstance(fig, dict) and fig.get("_base") else None
@@ -11125,8 +16365,12 @@ class Builder:
         sub = ""
         sub_src = []
         for part in q.get("parts") or []:
-            sub += f'<p class="sub">{esc(part.get("label", ""))} {t.rich(part.get("text", ""))}</p>'
-            sub_src.append(f'{part.get("label", "")} {part.get("text", "")}')
+            label = str(part.get("label", ""))
+            if cn_wr and label and not label.endswith(("：", ":")):
+                label += "："  # 國寫印「問題（一）：」
+            sep = "" if cn_wr else " "
+            sub += f'<p class="sub{" wr" if cn_wr else ""}">{esc(label)}{sep}{t.rich(part.get("text", ""))}</p>'
+            sub_src.append(f'{label}{sep}{part.get("text", "")}')
         if fig_html and position == "right":
             text_w = cw - fig_w - 10
             inner = (f'<table class="fr"><tr><td class="frt">{stem}{sub}</td>'
@@ -11140,6 +16384,8 @@ class Builder:
                 fx = p["num_w"] + (cw - fig_w) / 2
                 b.est_figs.append((fx, stem_h + 4, fx + fig_w, stem_h + 4 + fig_h))
                 stem_h += fig_h + 8
+        if aline:
+            stem_h += p["L"]
         pieces = [self.part(b, "題幹", inner, num, group)]
         b.est_parts.append((0, est_y, p["body_w"], est_y + stem_h))
         est_y += stem_h
@@ -11178,17 +16424,49 @@ class Builder:
             pieces.append(meta_html)
             est_y += mh
         no_style = ""
+        if cn_wr:
+            head = f"{CN_NUM[num - 1]}、" if isinstance(num, int) and 1 <= num <= len(CN_NUM) else f"{esc(num)}、"
+            b.html = f'<div class="blk item wr" data-b="{b.idx}"><p class="wno">{head}</p>{"".join(pieces)}</div>'
+            b.est_h = est_y
+            return b
+        shown_num = q.get("number_display") if self.mode == "questions" and q.get("number_display") else num
         if p["paren"] and kind in ("choice", "multi"):
-            no = f'<span class="paren">（　　）</span>{esc(num)}.'
+            no = f'<span class="paren">（　　）</span>{esc(shown_num)}.'
         else:
-            no = f"{esc(num)}."
-            if p["paren"]:  # 段考的填充、計算題不用（　　），題號欄縮回一般寬度
+            no = f"{esc(shown_num)}."
+            if shown_num != num:  # 「47-48.」比一般題號寬，題號欄跟著加寬
+                no_style = f' style="width:{_fmt(p["size"] * max(1.9, 0.5 * len(str(shown_num)) + 0.8))}pt"'
+            elif p["paren"]:  # 段考的填充、計算題不用（　　），題號欄縮回一般寬度
                 no_style = f' style="width:{_fmt(p["size"] * 1.9)}pt"'
         cls = " en" if p["english"] else ""
         b.html = (f'<div class="blk item{cls}" data-b="{b.idx}"><table class="q"><tr><td class="no"{no_style}>{no}</td>'
                   f'<td class="qb">{"".join(pieces)}</td></tr></table></div>')
         b.est_h = est_y
         return b
+
+    def cn_writing_stem(self, src) -> str:
+        """國寫題文：材料段（楷書、整段內縮兩字）和「請……」「問題……」這類要求段（明體、齊左）分開排。"""
+        paras = [x.strip() for x in re.split(r"\n\s*\n", str(src or "")) if x.strip()]
+        out, mat = [], []
+        for para in paras:
+            if CN_ASK.search(para):
+                if mat:
+                    out.append('<div class="wmat">' + "".join(mat) + "</div>")
+                    mat = []
+                out.append(f'<p class="wask">{self.t.rich(para)}</p>')
+            else:
+                mat.append(f'<p class="wp">{self.t.rich(para)}</p>')
+        if mat:
+            out.append('<div class="wmat">' + "".join(mat) + "</div>")
+        return "".join(out)
+
+    def answer_line(self, sec: dict, q: dict, kind: str) -> bool:
+        if self.mode != "questions" or self.p["kind"] != "gsat":
+            return False
+        if "answer_line" in q:
+            return bool(q.get("answer_line"))
+        return (self.p["english"] and kind == "fill" and str(sec.get("type")) == "mixed"
+                and "簡答" in str(q.get("stem") or ""))
 
     def review_meta(self, q: dict, kind: str) -> tuple[str, float]:
         rows = []
@@ -11299,6 +16577,7 @@ class Builder:
         if self.mode == "review" or not p["cover"]:
             self.header_block()
         cap_math_essay = p["kind"] == "cap" and p["math"] and self.mode == "questions"
+        writings = 0
         for si, sec in enumerate(self.paper.get("sections") or []):
             self.cur_sec = si
             heads = self.section_head(sec, si)
@@ -11312,20 +16591,38 @@ class Builder:
                 if gid and gid in self.groups and gid not in shown:
                     shown.add(gid)
                     members = [x for x in qs[i:] if x.get("group") == gid]
-                    blocks = pending + self.stimulus_units(self.groups[gid]) + [self.item_block(sec, x, gid) for x in members]
+                    blocks = pending + self.stimulus_units(self.groups[gid]) + [self.item_block(sec, x, gid) for x in members
+                                                                                if not self.hidden(x, qs)]
                     pending = []
-                    self.units.append(Unit(blocks, keep=True, facing=True))
+                    brk = bool(self.mode == "questions" and (self.groups[gid].get("page_break_before") or members[0].get("page_break_before")))
+                    self.units.append(Unit(blocks, keep=True, facing=True, break_before=brk))
                     i += len(members)
                     continue
                 kind = qtype(sec, q)
+                if self.hidden(q, qs):
+                    i += 1
+                    continue
                 blk = self.item_block(sec, q, gid if gid in self.groups else None)
                 essay_page = cap_math_essay and kind == "essay"
-                self.units.append(Unit(pending + [blk], keep=True, break_before=essay_page, fill_page=essay_page))
+                # 國寫每一大題從新的一頁開始（封面、第一大題、第二大題）；page_break_before 是手動換頁
+                wr_page = p["cn_writing"] and kind == "writing" and writings > 0 and self.mode == "questions"
+                writings += kind == "writing"
+                manual = bool(q.get("page_break_before")) and self.mode == "questions"
+                self.units.append(Unit(pending + [blk], keep=True, break_before=essay_page or wr_page or manual,
+                                       fill_page=essay_page))
                 pending = []
                 i += 1
             if pending:
                 self.units.append(Unit(pending))
         return self.units
+
+
+    def hidden(self, q: dict, qs: list[dict]) -> bool:
+        """英文 47-48 合印：第 48 題設 suppress_question_display，而且前面有題目的 number_display 含 48，題本才不另印。"""
+        if self.mode != "questions" or not q.get("suppress_question_display"):
+            return False
+        n = str(q.get("num"))
+        return any(n in re.findall(r"\d+", str(o.get("number_display") or "")) for o in qs if o is not q)
 
 
 def formula_rows(p: dict) -> list[str]:
@@ -11394,6 +16691,7 @@ def css_for(prof: dict, fonts: dict, dialect: str) -> str:
         base = f"@page{{size:{_fmt(W)}pt {_fmt(H)}pt;margin:0}}\n*{{box-sizing:border-box}}\n"
         va = "top"
     bg = "background:#fff" if dialect == "browser" else "background:transparent"
+    # 新規則接在既有行尾、不加新行：html 檢查的 ERROR 帶行號，舊卷重排後訊息要一樣
     css = base + f"""
 html,body{{margin:0;padding:0;color:#000;{bg}}}
 body{{font-family:{fam[p['family']]};font-size:{_fmt(size)}pt;line-height:{_fmt(lh)}}}
@@ -11433,7 +16731,7 @@ table.grid{{margin-top:4pt}} table.grid td{{border:0.4pt solid #999;padding:0}}
 .hd-score{{width:76pt;text-align:right}} .hd-qr{{width:62pt;text-align:right}}
 .score-box{{width:68pt;height:56pt;border:1pt solid #000;margin-left:auto}} .score-box .sl{{font-size:9pt;padding:1pt 3pt;border-bottom:0.5pt solid #000;width:30pt}}
 .formula .fbox{{border:0.75pt solid #000;padding:6pt 10pt;margin-top:4pt}} .fm{{line-height:2}}
-.slot{{font-size:8pt;border:0.6pt solid #000;padding:0 2pt;margin:0 1pt}}
+.slot{{font-size:8pt;border:0.6pt solid #000;padding:0 2pt;margin:0 1pt}} .sp.zh{{font-family:{fam['kai']};text-indent:2em}} .wno{{font-family:{fam['ming']};font-size:{_fmt(size * 1.08)}pt;margin-bottom:2pt}} .wmat{{font-family:{fam['kai']};padding-left:2em;margin:2pt 0 6pt 0}} .wmat .wp{{margin-bottom:4pt}} .wask{{font-family:{fam['ming']};margin:2pt 0}} .sub.wr{{padding-left:6em;text-indent:-6em;margin-top:3pt}} .aline{{border-bottom:0.6pt solid #000;height:{_fmt(p['L'])}pt;width:62%;margin-top:2pt}} .nw{{white-space:nowrap}}
 """
     if dialect == "browser":
         css += f"""
@@ -11692,10 +16990,36 @@ def density_warnings(pages: list[dict], prof: dict, label: str, offset: int) -> 
             continue
         void = 1 - pg["fill"]
         limit = prof["last_void_limit"] if last else prof["void_limit"]
-        if prof["kind"] in ("school", "plain") and last:
-            continue
+        if (prof["kind"] in ("school", "plain") or prof.get("cn_writing")) and last:
+            continue  # 國寫最後一頁是第二大題，本來就只占半頁左右
         if void > limit:
             out.append(f"{label}第 {i + 1 + offset} 頁下方留白 {void:.0%}（上限 {limit:.0%}）：下一題放不下，可調整圖片大小或題目順序")
+    return out
+
+
+QUARTER_VOID = 0.25
+
+
+def quarter_void_warnings(pages: list[dict], prof: dict, label: str, offset: int) -> list[str]:
+    """學測英文：除了大題最後一頁，內文頁留白不超過四分之一（超過原本上限的已由 density_warnings 提醒）。只提醒。"""
+    if prof["kind"] != "gsat" or not prof["english"]:
+        return []
+    out = []
+
+    def secs(pg):
+        return {pt.get("section") for b, _ in pg["blocks"] for pt in b.parts if pt.get("section") is not None}
+    for i, pg in enumerate(pages[:-1]):
+        void = 1 - pg["fill"]
+        if pg["fill_page"] or pg["breaks_after"] or not QUARTER_VOID < void <= prof["void_limit"]:
+            continue
+        nxt = pages[i + 1]
+        if nxt["blocks"] and nxt["blocks"][0][0].kind in ("heading", "direction"):
+            continue  # 下一頁從新的大題開始
+        a, b = secs(pg), secs(nxt)
+        if a and b and max(a) != min(b):
+            continue
+        out.append(f"{label}第 {i + 1 + offset} 頁下方留白 {void:.0%}：學測英文除了大題最後一頁，留白不超過四分之一；"
+                   "可調整題組順序或圖的大小")
     return out
 
 
@@ -11778,7 +17102,24 @@ def cap_notice(prof: dict, meta: dict, c: dict, pages_total: int) -> str:
             + '<p class="h">作答方式</p>' + li(ways))
 
 
+def gsat_writing_notice(prof: dict, meta: dict, c: dict) -> str:
+    """國寫封面的作答注意事項（自己寫的重點：大題數、用中文、正面與背面、用筆、修正、答題卷張數）。"""
+    T_ = meta.get("time_minutes")
+    n = c["writing"] or c["essay"] or 2
+    big = CN_NUM[n - 1] if 1 <= n <= len(CN_NUM) else str(n)
+    ways = [f"本測驗共{big}大題，請依各題指示作答，答案一律寫在答題卷上，寫在試題本上不計分。",
+            "請用中文作答；只有題目另外指定或引用必要的外文專有名詞時才可以寫外文。",
+            "第一大題寫在答題卷正面，第二大題寫在答題卷背面，不要寫錯面，也不必抄題。",
+            "請用黑色墨水的筆書寫（筆尖粗細約 0.5～0.7 mm 較清楚），不可以用鉛筆；需要修改時可以用修正帶（液）。",
+            "答題卷每人只有一張，不能要求補發，請先想好再下筆。"]
+    rows = [f"<p>考試時間：{esc(T_)} 分鐘</p>" if T_ else "", "<p>作答方式：</p>",
+            "".join(f'<p class="bul">・{w}</p>' for w in ways)]
+    return '<p class="nh">— 作答注意事項 —</p>' + "".join(rows)
+
+
 def gsat_notice(prof: dict, meta: dict, c: dict) -> str:
+    if prof.get("cn_writing"):
+        return gsat_writing_notice(prof, meta, c)
     T_ = meta.get("time_minutes")
     rows = [f"<p>考試時間：{esc(T_)} 分鐘</p>" if T_ else "", "<p>作答方式：</p>"]
     ways = ["選擇（填）題請用 2B 鉛筆在答題卷上劃記；修改時用橡皮擦擦乾淨，不要用修正帶（液）。",
@@ -11882,7 +17223,8 @@ def assemble(pages: list[dict], prof: dict, meta: dict, mode: str, paper: dict, 
     tail = []
     if official and formula is not None:
         tail.append({"role": "formula", "blocks": [(formula, 0.0)], "fill": round(min(1.0, formula.h / prof["body_h"]), 3)})
-    if official and (len(seq) + len(tail)) % 2 == 1:
+    # 正式卷湊成偶數頁；國寫是封面＋每大題一頁的薄冊，不補空白頁
+    if official and (len(seq) + len(tail)) % 2 == 1 and not prof.get("cn_writing"):
         seq.append({"role": "blank", "blocks": [], "fill": 0.0})
     seq += tail
     c = counts(paper)
@@ -12211,6 +17553,17 @@ def prepare_visuals(paper: dict, out_dir: Path, warn, stage: str | None = None, 
             warn(f"第 {q.get('num')} 題畫圖失敗：{exc}")
 
 
+def manual_break_warnings(paper: dict) -> list[str]:
+    """手動換頁（page_break_before）要寫 page_break_reason：換頁會在上一頁留白，之後改題時才知道還需不需要。只提醒。"""
+    bare = [str(q.get("num")) for s in paper.get("sections") or [] for q in s.get("questions") or []
+            if q.get("page_break_before") and not str(q.get("page_break_reason") or "").strip()]
+    bare += [f"題組 {g.get('id')}" for g in paper.get("groups") or []
+             if isinstance(g, dict) and g.get("page_break_before") and not str(g.get("page_break_reason") or "").strip()]
+    if not bare:
+        return []
+    return [f"{len(bare)} 處手動換頁（page_break_before）沒寫 page_break_reason（{'、'.join(bare[:12])}）：寫下為什麼要換頁"]
+
+
 def choose_engine(engine: str, pdf: bool, eng: dict) -> str:
     if not pdf and engine in ("auto", "html"):
         return "html"
@@ -12259,6 +17612,7 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
         if kind == "pymupdf":
             kind = "none"
             warnings.append("PyMuPDF 載入失敗：只輸出 HTML")
+    warnings += manual_break_warnings(paper)
     prepare_visuals(paper, out_dir, warnings.append, prof["stage"], base)
     images = Images(base, warnings.append)
     stem = safe_filename(meta.get("title") or "模擬卷")
@@ -12311,6 +17665,7 @@ def render(paper: dict, out_dir: Path, layout: str = "auto", *, pdf: bool = True
             label = {"questions": "題本", "answers": "答案卷", "review": "審查版"}[mode]
             if mode == "questions":  # 答案卷與審查版不檢查密度
                 warnings += density_warnings(pages, prof, label, 1 if layout == "official" else 0)
+                warnings += quarter_void_warnings(pages, prof, label, 1 if layout == "official" else 0)
             qr = qr_uri(meta.get("qr_url")) if mode == "questions" else None
             if mode == "questions" and meta.get("qr_url") and qr is None:
                 warnings.append("卷頭沒有 QR Code：網址不是 http／https，或這個 Python 沒有 qrcode（改用 python-tools-python）")
@@ -13150,9 +18505,9 @@ def contract(target: Path, manifest: dict, *, ctx: dict | None = None, paper: di
         if ctx["stage"] == "國小" and sizes and min(sizes) < rules["min_body_pt"]:
             res["warnings"].append(f"HTML 有小於 {rules['min_body_pt']:g} pt 的字級（{min(sizes):g} pt）；國小卷正文要夠大")
 
-    # 1. 每題都要排進版面
+    # 1. 每題都要排進版面（47-48 合印時第 48 題本來就不另印）
     for x in qs:
-        if x["key"] not in where:
+        if x["key"] not in where and not hidden_question(x["q"], paper):
             res["errors"].append(f"{x['label']}沒有排進版面清單")
 
     # 2. 選擇題不拆頁；題組依科目
@@ -13212,6 +18567,7 @@ def contract(target: Path, manifest: dict, *, ctx: dict | None = None, paper: di
                  f"{x['label']}的圖在第 {mine[0]['page']} 頁，題目在第 {'、'.join(map(str, sorted(item_pages)))} 頁")
 
     # 4. 選項排列（要 PDF）
+    short_split = []
     for key, locs in where.items():
         x = info.get(key)
         if not x or x["type"] != "choice" or not pdf_pages:
@@ -13236,6 +18592,11 @@ def contract(target: Path, manifest: dict, *, ctx: dict | None = None, paper: di
             res["warnings"].append(f"{x['label']}是閱讀題組，學測英文的閱讀選項逐項直排")
         if lay["columns"] >= 4 and longest > 12:
             res["warnings"].append(f"{x['label']}選項最長約 {longest:g} 字寬，卻四個排成一列（容易擠在一起或斷行）")
+        if (kind == "gsat" and subject in ("數學", "自然") and len(opts) == 5 and lay["columns"] < 5 and longest <= 6
+                and not x["q"].get("option_layout") and all(re.fullmatch(r"[\s\d.,+\-−$\\{}/a-z^()°%]*", o) for o in opts)):
+            short_split.append(x["num"])
+    if short_split:
+        res["warnings"].append(f"學測卷面：五個短數值選項沒有排成一列（第 {_nums(short_split)} 題）；官方短數值選項一列五個")
 
     # 5. 非選作答區（數學與段考）
     for x in qs:
@@ -13307,9 +18668,484 @@ def contract(target: Path, manifest: dict, *, ctx: dict | None = None, paper: di
             res["errors"].append(f"國小卷正文有小於 {rules['min_body_pt']:g} pt 的字（最小 {min(s for _, s in small):g} pt，"
                                  f"第 {'、'.join(sorted({str(n) for n, _ in small}))} 頁）")
 
+    # 9. 學測正式卷的印出文字與排版（只提醒）；題文類規則只在 PDF 那一輪報，HTML 與 PDF 都檢查時不重複
+    if kind == "gsat" and ctx["layout"] == "official" and paper is not None:
+        sib_pdf = Path(target).with_suffix(".pdf")
+        gsat_print_checks(res, manifest, ctx, paper, pdf_pages=pdf_pages,
+                          paper_rules=is_pdf or not sib_pdf.exists())
+
     res["measures"].update({"subject": subject, "stage": ctx["stage"], "kind": kind, "layout": ctx["layout"],
                             "strict": strict, "groups": {g: sorted(set(p)) for g, p in group_pages.items()}})
     return res
+
+
+# ---------- 學測卷面印出（contract 的延伸；全部只提醒） ----------
+# 頁數與字數區間是 111～115 年官方題本的量測（數字整理自 niansia/taiwan-exam 的卷型說明，MIT），
+# 只當警示帶：比區間少很多多半是題目或材料太短，多很多先看留白與圖的大小；不可以縮小字級硬湊頁數。
+# 字數一律用上游 current-form-literacy-envelope.json 的同一個基準：substantive_compact_chars＝去掉頁首頁尾與簽名列後，
+# 所有非空白字元（中文、標點、英數字都算），111～115 年五份官方卷的最小～最大；英文用 english_words。
+GSAT_PAGE_BANDS = {  # 卷型變體 → (總頁數下限, 上限, 字數下限, 上限, 計數單位)
+    "國文綜合": (12, 12, 11926, 12871, "字"), "自然": (19, 20, 13517, 15243, "字"), "社會": (18, 20, 13446, 15269, "字"),
+    "英文": (12, 12, 3321, 3536, "詞"), "數學A": (8, 8, None, None, ""), "數學B": (8, 8, None, None, ""),
+    "國寫": (3, 4, None, None, ""),
+}
+PAGE_FURNITURE = re.compile(r"第\s*\d+\s*頁|共\s*\d+\s*頁|請記得在答題卷上簽名|考試開始後，請先在答題卷簽名欄簽上全名"
+                            r"|^\s*-\s*\d+\s*-\s*$|\d{2,3}\s*年學測(?:模擬)?|\S{1,8}考科", re.M)
+
+
+def gsat_text_count(texts: str, unit: str) -> int:
+    """和上游同一個基準：英文數詞；其他科數去掉頁首頁尾後的非空白字元（中文、標點、英數字都算）。"""
+    if unit == "詞":
+        return len(EN_WORD.findall(texts))
+    return len(re.sub(r"\s", "", PAGE_FURNITURE.sub("", texts)))
+
+
+def gsat_text_band_warn(variant: str, count: int) -> str | None:
+    band = GSAT_PAGE_BANDS.get(variant)
+    if not band or not band[2]:
+        return None
+    _, _, clo, chi, unit = band
+    if count < clo * 0.8:
+        return f"學測卷面：題本內文約 {count:,} {unit}，官方 111～115 年約 {clo:,}～{chi:,} {unit}；內容明顯偏少，頁面多半很空"
+    return None
+PART_HEADING = re.compile(r"^第[壹貳參肆伍一二三四五]部分")
+POINTS_IN_TITLE = re.compile(r"占\s*(\d+(?:\.\d+)?)\s*分")
+MIXED_TAG = re.compile(r"[（(][^（）()]{1,8}題\s*[，,]\s*\d+\s*分[）)]")
+CN_PART_TAIL = re.compile(r"[（(]占\s*\d+\s*分\s*[，,]\s*作答字數[：:].+以內。?[）)]\s*$")
+CN_CHOICE_TAIL = re.compile(r"[（(]占\s*\d+\s*分\s*[，,]\s*[單多]選題[）)]")
+WR_PART_TAIL = re.compile(r"。\s*[（(]占\s*\d+\s*分[）)]\s*$")
+VECTOR_WORD = re.compile(r"向量\s*[A-Z]{2}|[⃗̅]")
+UNI_SCRIPT = re.compile(r"[⁰-₟²³¹]")
+FIG_NO = re.compile(r"(?:圖|表)\s*[(（]?\s*(\d{1,2}|[一二三四五六七八九十]{1,2})\s*[)）]?")
+EN_WORD = re.compile(r"[A-Za-z]+(?:['’-][A-Za-z]+)*")
+MING_LIKE = re.compile(r"ming|song|sung|明|宋|serif.*(?:tc|cjk)", re.I)
+TIMES_LIKE = re.compile(r"times|nimbus\s*rom|liberation\s*serif|termes|stix", re.I)
+
+
+def _plain(v) -> str:
+    if isinstance(v, (list, tuple)):
+        return "\n".join(_plain(x) for x in v)
+    if isinstance(v, dict):
+        return " ".join(_plain(v.get(k)) for k in ("text", "label", "stem", "caption") if v.get(k))
+    return str(v or "")
+
+
+def _nums(xs, limit: int = 12) -> str:
+    xs = [str(x) for x in xs]
+    return "、".join(xs[:limit]) + ("…" if len(xs) > limit else "")
+
+
+def _variant(ctx: dict, paper: dict) -> str:
+    form = ctx.get("form") or ""
+    v = form.split("-", 1)[1] if form.startswith("gsat-") else str(((paper or {}).get("meta") or {}).get("subject") or "")
+    return {"國綜": "國文綜合", "國文": "國文綜合", "英語": "英文", "寫作": "國寫", "國語文寫作能力測驗": "國寫"}.get(v, v)
+
+
+def _form_entry(form: str) -> dict:
+    try:
+        return (load_json(SKILL_DIR / "assets" / "forms.json").get("forms") or {}).get(form) or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _qkind(sec: dict, q: dict) -> str:
+    t = str(q.get("type") or q.get("item_type") or sec.get("type") or "choice")
+    return {"multiple": "multi", "single": "choice", "mc": "choice"}.get(t, t)
+
+
+def _q_points(sec: dict, q: dict):
+    if isinstance(q.get("points"), (int, float)):
+        return float(q["points"])
+    parts = q.get("parts") or []
+    if parts and all(isinstance(p.get("points"), (int, float)) for p in parts):
+        return float(sum(p["points"] for p in parts))
+    if isinstance(sec.get("points_each"), (int, float)):
+        return float(sec["points_each"])
+    return None
+
+
+def _sec_total(sec: dict):
+    qs = sec.get("questions") or []
+    pts = [_q_points(sec, q) for q in qs]
+    if qs and all(p is not None for p in pts):
+        return sum(pts)
+    if isinstance(sec.get("points"), (int, float)):
+        return float(sec["points"])
+    return None
+
+
+def is_full_paper(paper: dict, form: str) -> bool:
+    """題數到卷型的完整題數才算完整卷（頁數、標題這類整卷規則只對完整卷提醒）。"""
+    blocks = [b for b in _form_entry(form).get("layout") or [] if isinstance(b, dict)]
+    want = sum(int(b.get("to", 0)) - int(b.get("from", 0)) + 1 for b in blocks)
+    have = sum(len(s.get("questions") or []) for s in (paper or {}).get("sections") or [])
+    return want > 0 and have >= want
+
+
+def hidden_question(q: dict, paper: dict | None) -> bool:
+    """英文 47-48 合印：第 48 題設 suppress_question_display，且有題目的 number_display 含 48（layout.py 不另印這題）。"""
+    if not q.get("suppress_question_display"):
+        return False
+    n = str(q.get("num"))
+    return any(o is not q and n in re.findall(r"\d+", str(o.get("number_display") or ""))
+               for s in (paper or {}).get("sections") or [] for o in s.get("questions") or [])
+
+
+def printed_headings(paper: dict) -> list[tuple[int, str, bool]]:
+    """照 layout.py 的印法列出 (區塊序號, 標題文字, 是否作者自己寫了占分)。"""
+    out = []
+    for si, sec in enumerate(paper.get("sections") or []):
+        for big in sec.get("heading") or []:
+            if str(big).strip():
+                out.append((si, str(big).strip(), True))
+        title = str(sec.get("title") or "").strip()
+        if title:
+            total = _sec_total(sec)
+            own = "分" in title
+            if not own and total is not None:
+                title += f"（占{total:g}分）"
+            out.append((si, title, own))
+    return out
+
+
+def gsat_print_checks(res: dict, manifest: dict, ctx: dict, paper: dict, *, pdf_pages: dict, paper_rules: bool) -> None:
+    """學測正式卷印出來的文字與排版：標題與占分、各科題末格式、頁數、字型角色、數學與英文的卷面細節。
+    同一類問題合併成一則 WARN（列題號），不會改變任何 ERROR。"""
+    variant = _variant(ctx, paper)
+    form = ctx.get("form") or f"gsat-{variant}"
+    full = is_full_paper(paper, form)
+    secs = paper.get("sections") or []
+    groups = {g.get("id"): g for g in paper.get("groups") or [] if isinstance(g, dict)}
+    W = res["warnings"].append
+    pages = manifest.get("pages") or []
+    if paper_rules:
+        heads = printed_headings(paper)
+        # 標題：完整卷依序印出卷型的每個標題
+        want = [str(t) for t in _form_entry(form).get("sections") or [] if isinstance(t, str)]
+        if full and want:
+            got, j, miss = [re.sub(r"\s", "", h) for _, h, _ in heads], 0, []
+            for t in want:
+                k = next((i for i in range(j, len(got)) if re.sub(r"\s", "", t) in got[i]), None)
+                if k is None:
+                    miss.append(t)
+                else:
+                    j = k + 1
+            if miss:
+                W(f"學測卷面：完整卷少印或順序不同的標題 {len(miss)} 個（{'、'.join('「' + m + '」' for m in miss[:6])}）；官方依序印這些標題與占分")
+        # 標題寫的占分要等於實際配分（大標題管到下一個「第X部分」為止）
+        bad = []
+        part_at = [k for k, h in enumerate(heads) if PART_HEADING.match(h[1])]
+        for idx, (si, text, own) in enumerate(heads):
+            m = POINTS_IN_TITLE.search(text)
+            if not m or not own:
+                continue
+            if PART_HEADING.match(text):
+                later = [heads[k][0] for k in part_at if k > idx]
+                span = secs[si:max(later[0] if later else len(secs), si + 1)]
+            else:
+                span = [secs[si]]
+            tots = [_sec_total(s) for s in span]
+            if any(t is None for t in tots):
+                continue
+            real = sum(tots)
+            if abs(real - float(m.group(1))) > 0.01:
+                bad.append(f"「{text}」實際 {real:g} 分")
+        if bad:
+            W(f"學測卷面：標題寫的占分和題目配分合計不同（{'；'.join(bad[:5])}）")
+        if variant == "國文綜合":
+            _cn_part2(paper, W)
+        elif variant == "國寫":
+            _cn_writing(paper, W)
+        elif variant == "英文":
+            _english(paper, groups, W)
+        elif variant.startswith("數學"):
+            _math_text(paper, groups, W)
+        elif variant == "自然":
+            _science_figures(paper, groups, W)
+        if manifest.get("pages") and variant in GSAT_PAGE_BANDS and full:
+            lo, hi = GSAT_PAGE_BANDS[variant][:2]
+            n = len(pages)
+            body = [p for p in pages if p.get("kind") == "body" and p.get("role") not in ("formula",)]
+            if variant.startswith("數學"):
+                if len(body) > 7:
+                    W(f"學測卷面：數學題本內文 {len(body)} 頁（官方約 6 頁，超過 7 頁多半是敘述太長或圖太大）")
+            elif variant == "國寫":
+                if len(body) > 2:
+                    W(f"學測卷面：國寫題本內文 {len(body)} 頁；純文字卷官方是封面＋每大題一頁，不要有幾乎空白的續頁")
+            elif n < lo - 1 or n > hi + 1:
+                W(f"學測卷面：題本共 {n} 頁，官方 111～115 年約 {lo}{'' if lo == hi else '～' + str(hi)} 頁；"
+                  "少很多先看題目與材料是不是太短，多很多先看留白和圖，不要縮小字級硬湊")
+    # 以下要 PDF 實量
+    if not pdf_pages:
+        return
+    body_ns = [p.get("n") for p in pages if p.get("kind") == "body" and p.get("role") not in ("formula",)]
+    if variant == "國寫" and len(body_ns) > 2:
+        last = pdf_pages.get(body_ns[-1])
+        if last and len(re.sub(r"\s", "", last["text"])) < 120:
+            W(f"學測卷面：國寫第 {body_ns[-1]} 頁只有很少的字，像是幾乎空白的續頁；把前一頁收完或換材料")
+    if variant in GSAT_PAGE_BANDS and full and GSAT_PAGE_BANDS[variant][2]:
+        unit = GSAT_PAGE_BANDS[variant][4]
+        texts = "\n".join(pdf_pages[n]["text"] for n in body_ns if n in pdf_pages)
+        count = gsat_text_count(texts, unit)
+        res["measures"]["gsat_text_count"] = count
+        msg = gsat_text_band_warn(variant, count)
+        if msg:
+            W(msg)
+    fonts = res["measures"].get("fonts") or []
+    if variant.startswith("數學") and fonts:
+        miss = [nm for nm, rx in (("明體", MING_LIKE), ("Times 類西文", TIMES_LIKE)) if not any(rx.search(f) for f in fonts)]
+        if miss:
+            W(f"學測卷面：數學題本 PDF 沒有內嵌{'、'.join(miss)}字型（官方正文明體、數字與英文 Times）")
+    if variant in ("國文綜合", "國寫"):
+        _kai_roles(res, manifest, pdf_pages, variant, W)
+    if variant.startswith("數學"):
+        _math_widows(manifest, paper, pdf_pages, W)
+
+
+def _cn_part2(paper: dict, W) -> None:
+    lack2, tail, lead, choice = [], [], [], []
+    for sec in paper.get("sections") or []:
+        if sec.get("type") != "mixed" and "第貳部分" not in str(sec.get("title") or ""):
+            continue
+        for q in sec.get("questions") or []:
+            k, n = _qkind(sec, q), q.get("num")
+            if k in ("essay",):
+                parts = q.get("parts") or []
+                if len(parts) != 2:
+                    lack2.append(n)
+                if any(not CN_PART_TAIL.search(_plain(p.get("text"))) for p in parts):
+                    tail.append(n)
+                if not re.search(r"問題[：:]\s*$", _plain(q.get("stem"))):
+                    lead.append(n)
+            elif k in ("choice", "multi") and not CN_CHOICE_TAIL.search(_plain(q.get("stem"))):
+                choice.append(n)
+    bits = []
+    if lack2:
+        bits.append(f"非選不是（1）（2）兩小題（第 {_nums(lack2)} 題）")
+    if lead:
+        bits.append(f"引導句沒以「…請回答下列問題：」作結（第 {_nums(lead)} 題）")
+    if tail:
+        bits.append(f"小題沒以「（占N分，作答字數：…以內。）」作結（第 {_nums(tail)} 題）")
+    if choice:
+        bits.append(f"單選沒寫「（占2分，單選題）」（第 {_nums(choice)} 題）")
+    if bits:
+        W("學測卷面：國綜第貳部分題末格式和官方不同：" + "；".join(bits))
+
+
+def _cn_writing(paper: dict, W) -> None:
+    tail, ask = [], []
+    ws = [q for s in paper.get("sections") or [] for q in s.get("questions") or [] if _qkind(s, q) == "writing"]
+    for i, q in enumerate(ws, 1):
+        parts = q.get("parts") or []
+        prompt = _plain(q.get("prompt") or q.get("stem"))
+        for p in parts:
+            if not WR_PART_TAIL.search(_plain(p.get("text"))):
+                tail.append(f"第{i}大題{p.get('label', '')}")
+        if len(parts) >= 2 and "請分項回答下列問題" not in prompt:
+            ask.append(f"第{i}大題少「請分項回答下列問題：」")
+        elif not parts and "請回答下列問題" not in prompt and "請以" in prompt:
+            ask.append(f"第{i}大題少「請回答下列問題：」")
+    bits = []
+    if tail:
+        bits.append(f"字數限制後沒接「。（占N分）」：{_nums(tail, 6)}")
+    if ask:
+        bits.append("；".join(ask))
+    if bits:
+        W("學測卷面：國寫題文格式和官方不同：" + "；".join(bits))
+
+
+def _english(paper: dict, groups: dict, W) -> None:
+    cloze = [g for g in groups.values() if re.search(r"克漏字|綜合測驗|cloze", str(g.get("stimulus_type") or ""), re.I)]
+    if len(cloze) >= 2:
+        counts = [len(EN_WORD.findall(re.sub(r"_{2,}\s*\d+\s*_{2,}|\[\[?\d+\]?\]", " ", _plain(g.get("stimulus_text"))))) for g in cloze]
+        if sum(counts) > 410:
+            W(f"學測卷面：兩篇綜合測驗共 {sum(counts)} 個英文單詞（{'＋'.join(map(str, counts))}），官方兩篇合計不超過約 410 詞，才排得進同一頁")
+    qs = {q.get("num"): (s, q) for s in paper.get("sections") or [] if s.get("type") == "mixed" for q in s.get("questions") or []}
+    if 47 in qs and 48 in qs:
+        q47, q48 = qs[47][1], qs[48][1]
+        if hidden_question(q48, paper):
+            t = _plain(q47.get("stem"))
+            if not (re.search(r"47", t) and re.search(r"48", t)):
+                W("學測卷面：第 47-48 題合印，但第 47 題題文裡沒有同時出現 47 與 48 兩個空格")
+        else:
+            W("學測卷面：英文 47、48 兩格官方合印成一題（題號「47-48」、一句摘要含兩格、題末「（填充題，4分）」）；"
+              "要照印就在第 47 題寫 number_display: \"47-48\"、第 48 題寫 suppress_question_display: true")
+    tag = [n for n, (s, q) in qs.items() if not hidden_question(q, paper) and not MIXED_TAG.search(_plain(q.get("stem")))]
+    if tag:
+        W(f"學測卷面：混合題題末沒標題型與配分（例如「（填充題，4分）」「（多選題，4分）」「（簡答題，2分）」）：第 {_nums(sorted(tag, key=str))} 題")
+
+
+def _math_text(paper: dict, groups: dict, W) -> None:
+    vec, scr, slot, tag = [], [], [], []
+    for sec in paper.get("sections") or []:
+        for q in sec.get("questions") or []:
+            n = q.get("num")
+            text = "\n".join(_plain(q.get(k)) for k in ("stem", "options", "parts"))
+            if q.get("group") in groups:
+                text += "\n" + _plain(groups[q["group"]].get("stimulus_text"))
+            if VECTOR_WORD.search(text):
+                vec.append(n)
+            if UNI_SCRIPT.search(text):
+                scr.append(n)
+            fmt = q.get("fill_format") or ({"num": q["slots"]} if isinstance(q.get("slots"), int) else None)
+            ans = q.get("answer")
+            if _qkind(sec, q) == "fill" and isinstance(fmt, dict) and ans not in (None, ""):
+                top = int(fmt.get("num") or fmt.get("numerator") or 0)
+                bottom = int(fmt.get("den") or fmt.get("denominator") or 0)
+                if isinstance(ans, (list, tuple)):
+                    ok = len(ans) == top + bottom
+                else:
+                    a = re.sub(r"\s", "", str(ans))
+                    if bottom:
+                        pr = re.split(r"[/／]", a)
+                        ok = len(pr) == 2 and len(pr[0]) == top and len(pr[1]) == bottom
+                    else:
+                        ok = len(a) == top
+                if not ok:
+                    slot.append(n)
+            if sec.get("type") == "mixed" and not MIXED_TAG.search(_plain(q.get("stem"))):
+                tag.append(n)
+    bits = []
+    if vec:
+        bits.append(f"向量寫成「向量AB」或用組合箭號（第 {_nums(vec)} 題；改用 \\vec{{AB}}、\\overline{{AB}}）")
+    if scr:
+        bits.append(f"用了 Unicode 上下標字元（₂、ⁿ 這類，第 {_nums(scr)} 題；改用 ^、_ 寫法）")
+    if slot:
+        bits.append(f"選填格數和答案位數不合（第 {_nums(slot)} 題）")
+    if tag:
+        bits.append(f"混合題題末沒標「（單選題，3分）」「（非選擇題，4分）」這類題型與配分（第 {_nums(tag)} 題）")
+    if bits:
+        W("學測卷面：數學題文：" + "；".join(bits))
+
+
+def _science_figures(paper: dict, groups: dict, W) -> None:
+    nolabel, unref = [], []
+    for sec in paper.get("sections") or []:
+        for q in sec.get("questions") or []:
+            vis = q.get("figure") or q.get("visual")
+            g = groups.get(q.get("group")) or {}
+            text = _plain(q.get("stem")) + _plain(g.get("stimulus_text"))
+            if not vis:
+                continue
+            cap = _plain((vis or {}).get("caption")) if isinstance(vis, dict) else ""
+            m = FIG_NO.search(cap) or FIG_NO.search(text)
+            if not m:
+                nolabel.append(q.get("num"))
+            elif cap and FIG_NO.search(cap) and FIG_NO.search(cap).group(0).replace(" ", "") not in text.replace(" ", ""):
+                unref.append(q.get("num"))
+    for gid, g in groups.items():
+        vis = g.get("stimulus_img") or g.get("visual")
+        if not vis:
+            continue
+        cap = _plain(vis.get("caption")) if isinstance(vis, dict) else ""
+        text = _plain(g.get("stimulus_text"))
+        if not (FIG_NO.search(cap) or FIG_NO.search(text)):
+            nolabel.append(f"題組 {gid}")
+    bits = []
+    if nolabel:
+        bits.append(f"圖表沒有「圖N／表N」編號（{_nums(nolabel)}）")
+    if unref:
+        bits.append(f"圖說有編號但題目沒引用（第 {_nums(unref)} 題）")
+    if bits:
+        W("學測卷面：自然圖表編號：" + "；".join(bits) + "；官方每張圖表都編號、題幹寫「如圖1」")
+
+
+def _spans_in(pp: dict, box, pad: float = 1.5) -> list[dict]:
+    x0, y0, x1, y1 = box
+    out = []
+    for s in pp["spans"]:
+        cx, cy = (s["bbox"][0] + s["bbox"][2]) / 2, (s["bbox"][1] + s["bbox"][3]) / 2
+        if x0 - pad <= cx <= x1 + pad and y0 - pad <= cy <= y1 + pad:
+            out.append(s)
+    return out
+
+
+def _cjk(s: str) -> int:
+    return len(re.findall(r"[㐀-鿿]", s))
+
+
+def _lines(spans: list[dict], tol: float = 3.0) -> list[list[dict]]:
+    lines: list[list[dict]] = []
+    for sp in sorted(spans, key=lambda x: (x["bbox"][3], x["bbox"][0])):
+        if lines and abs(lines[-1][0]["bbox"][3] - sp["bbox"][3]) <= tol:
+            lines[-1].append(sp)
+        else:
+            lines.append([sp])
+    return [sorted(ln, key=lambda x: x["bbox"][0]) for ln in lines]
+
+
+def _face(font: str) -> str:
+    """kai（名稱看得出是楷書）、plain（明體、宋體、黑體這類有名字的非楷書）、unknown（Type3 等看不出來）。"""
+    if KAI_FONT.search(font):
+        return "kai"
+    if MING_LIKE.search(font) or re.search(r"hei|sans|gothic|黑|jhenghei|pingfang", font, re.I):
+        return "plain"
+    return "unknown"
+
+
+def _kai_roles(res: dict, manifest: dict, pdf_pages: dict, variant: str, W) -> None:
+    """國綜題組材料、國寫材料官方用楷書；國寫「請……回答」與問題用明體。看 PDF 每一行字實際用的字型
+    （以字數計；瀏覽器把某些字型轉成 Type3 時看不出字型名，那些字不列入判斷）。"""
+    mat = {"kai": 0, "plain": 0, "unknown": 0}
+    ask_kai = 0
+    for pg in manifest.get("pages") or []:
+        pp = pdf_pages.get(pg.get("n"))
+        if not pp:
+            continue
+        for it in pg.get("items") or []:
+            if not isinstance(it, dict) or not _bbox_ok(it.get("bbox")):
+                continue
+            mine = (variant == "國文綜合" and it.get("label") == "選文") or (variant == "國寫" and it.get("part") == "題幹")
+            if not mine:
+                continue
+            for ln in _lines([x for x in _spans_in(pp, it["bbox"]) if x["size"] >= 9]):
+                text = "".join(x["text"] for x in ln)
+                if re.search(r"題為題組|為題組", text):
+                    continue
+                ask = variant == "國寫" and re.search(r"回答下列問題|^\s*問題\s*[（(]|為題", text)
+                for x in ln:
+                    n = _cjk(x["text"])
+                    if ask:
+                        ask_kai += n if _face(x["font"]) == "kai" else 0
+                    else:
+                        mat[_face(x["font"])] += n
+    total = sum(mat.values())
+    if total >= 20 and mat["plain"] > total / 2:
+        W(f"學測卷面：{'國綜題組' if variant == '國文綜合' else '國寫'}材料大多印成明體或黑體（約 {mat['plain']}/{total} 字）；"
+          "官方材料用楷書、段首縮兩字")
+    if ask_kai >= 4:
+        W("學測卷面：國寫的「請回答下列問題」與問題（一）（二）印成楷書；官方要求段用明體")
+
+
+def _math_widows(manifest: dict, paper: dict, pdf_pages: dict, W) -> None:
+    """題幹最後一行只有一兩個字（要 PDF 實量；分數、上下標的小字不算一行）。"""
+    hit = []
+    for pg in manifest.get("pages") or []:
+        pp = pdf_pages.get(pg.get("n"))
+        if not pp:
+            continue
+        for it in pg.get("items") or []:
+            if not isinstance(it, dict) or it.get("part") != "題幹" or not _bbox_ok(it.get("bbox")):
+                continue
+            sp = _spans_in(pp, it["bbox"])
+            if not sp:
+                continue
+            big = max(s["size"] for s in sp)
+            sp = [s for s in sp if s["size"] >= big * 0.95 and not re.fullmatch(r"\d+-\d+", s["text"].strip())]
+            lines: list[list] = []
+            for s in sorted(sp, key=lambda s: (s["bbox"][3], s["bbox"][0])):
+                if lines and abs(lines[-1][0]["bbox"][3] - s["bbox"][3]) <= big * 0.4:
+                    lines[-1].append(s)
+                else:
+                    lines.append([s])
+            lines = [ln for ln in lines if ln[0]["bbox"][0] >= it["bbox"][0] - 2]
+            if len(lines) < 2:
+                continue
+            last = "".join(s["text"] for s in sorted(lines[-1], key=lambda s: s["bbox"][0]))
+            if len(re.sub(r"[\s。，、．.,：:；;]", "", last)) <= 2 and not re.match(r"^[（(]\s*\d+\s*[）)]", last.strip()):
+                hit.append(it.get("num"))
+    if hit:
+        W(f"學測卷面：題幹最後一行只剩一兩個字（第 {_nums(sorted(set(hit), key=str))} 題）；調整用字讓最後一行多幾個字")
 
 
 # ---------- html ----------
@@ -14497,6 +20333,8 @@ def books_scope(books: list[str], subject: str, stage: str | None, bank=None):
     mod = scope_module()
     if mod is None or not books or not subject:
         return None
+    if hasattr(mod, "is_senior_label") and any(mod.is_senior_label(b) for b in books):
+        stage = "高中"   # 學測卷型的 scope（「10年級必修數學」…）是高中範圍字串
     try:
         return mod.load_scope({"subject": subject, "stage": stage or "國中", "books": books}, bank=bank)
     except (mod.ScopeError, ValueError):
@@ -15080,20 +20918,63 @@ def paper_scope(paper: dict, blueprint: dict | None, explicit=None, paper_path: 
     return None, None
 
 
-def check_scope_codes(paper: dict, rep: Report, sc, origin: str | None) -> None:
-    """題目的學習內容代碼在範圍外：段考與學校卷型 ERROR，會考與學測卷型 WARN；--books 換算的範圍只提醒。"""
+def gsat_scope(paper: dict, bank: Path | None = None) -> tuple:
+    """學測卷沒給範圍時：用 meta.books 裡的高中範圍字串，或卷型（forms.json）的 scope（例如「10年級必修數學」「部定必修」），
+    交給 scope.py 解析成範圍。解析不了只提醒、不報錯。回傳 (Scope 或 None, 提醒清單)。"""
     meta = paper.get("meta") or {}
-    level = "warn" if origin == "books" else scope_level(meta.get("form", ""), meta)
-    tail = "（範圍是 --books 用冊別預設表換算的，只提醒；要嚴格檢查用 --scope）" if origin == "books" else ""
+    form = str(meta.get("form") or "")
+    if not (form.startswith("gsat-") or "學測" in str(meta.get("exam") or "")):
+        return None, []
+    prof = (load_forms().get("forms") or {}).get(form) or {}
+    mod = scope_module()
+    if mod is None:
+        return None, ["找不到 question-bank-builder 的 scope.py，學測卷沒有比出題範圍（只提醒；先安裝 question-bank-builder）"]
+    books = meta.get("books")
+    books = books if isinstance(books, list) else [x for x in re.split(r"[,，、]", str(books or "")) if x.strip()]
+    labels = [str(b) for b in books if getattr(mod, "is_senior_label", lambda _: False)(b)] or [str(x) for x in prof.get("scope") or []]
+    if not labels:
+        return None, []
+    subject = str(meta.get("subject") or prof.get("subject") or "")
+    subject = {"寫作": "國文", "英文": "英語"}.get(subject, subject)
+    what = "、".join(labels)
+    try:
+        sc = mod.load_scope({"subject": subject, "stage": "高中", "senior_scope": labels}, bank=bank)
+    except Exception as e:  # noqa: BLE001 - 舊版 scope.py 或科目不認得：只提醒
+        return None, [f"學測範圍「{what}」解析不了（{e}），沒有比出題範圍（只提醒）"]
+    warns = [f"學測範圍「{u.get('label')}」解析不了（{u.get('why')}），這部分沒有算進範圍（只提醒）"
+             for u in getattr(sc, "unresolved", []) or []]
+    if not sc.codes:
+        return None, warns + [f"學測範圍「{what}」對不到任何學習內容代碼，沒有比出題範圍（只提醒）"]
+    return sc, warns
+
+
+def check_scope_codes(paper: dict, rep: Report, sc, origin: str | None) -> None:
+    """題目的學習內容代碼在範圍外：段考與學校卷型 ERROR，會考與學測卷型 WARN；--books 換算的範圍、學測卷型 scope 換算的範圍只提醒。"""
+    meta = paper.get("meta") or {}
+    level = "warn" if origin in ("books", "gsat") else scope_level(meta.get("form", ""), meta)
+    tail = {"books": "（範圍是 --books 用冊別預設表換算的，只提醒；要嚴格檢查用 --scope）",
+            "gsat": "（範圍取自學測卷型的 scope，範圍外只提醒）"}.get(origin or "", "")
+    social = origin == "gsat" and str(meta.get("subject") or "") == "社會"
+    merged: list[tuple] = []  # 學測：整份卷合併成一則
     for sec, q in all_questions(paper):
         codes = list(q.get("codes") or [])
         for p in q.get("parts") or []:
             codes += [c for c in p.get("codes") or [] if c not in codes]
         out = sc.out_of_scope(codes)
+        if social:  # 歷／地／公 開頭的必修白名單外代碼由 gates.py【學測卷面】提醒，這裡不重複
+            out = [c for c in out if str(c).strip()[:1] not in "歷地公"]
         if out:
             kind = item_kind(sec, q)
+            if origin == "gsat":
+                merged.append((q.get("num"), out))
+                continue
             msg = f"{KIND_LABEL.get(kind, kind)}第 {q.get('num')} 題：{'、'.join(out)} 不在出題範圍（{sc.label}）{tail}"
             (rep.err if level == "error" else rep.warn)(msg)
+    if merged:
+        nums = "、".join(str(n) for n, _ in merged[:20]) + ("…" if len(merged) > 20 else "")
+        codes = sorted({c for _, out in merged for c in out})
+        rep.warn(f"{len(merged)} 題的代碼不在出題範圍（{sc.label}）：第 {nums} 題；代碼 {'、'.join(codes[:12])}"
+                 f"{'…' if len(codes) > 12 else ''}{tail}")
 
 
 def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | None, copy_len: int, partial: bool,
@@ -15102,7 +20983,15 @@ def check_paper(paper: dict, rep: Report, bank: Path | None, blueprint: dict | N
         sc, origin = paper_scope(paper, blueprint, scope, paper_path, bank)
     except ValueError as e:
         rep.err(f"出題範圍讀不到：{e}")
-        sc, origin = None, None
+        sc, origin = None, False
+    if sc is None and origin is None:   # 學測卷沒給範圍：用卷型的 scope 換算（只提醒，出錯也不擋）
+        try:
+            sc, gsat_warns = gsat_scope(paper, bank)
+        except Exception as e:  # noqa: BLE001
+            sc, gsat_warns = None, [f"學測卷的出題範圍沒有比（{type(e).__name__}: {e}）；只提醒"]
+        origin = "gsat" if sc is not None else None
+        for w in gsat_warns:
+            rep.warn(w)
     if sc is not None:
         check_scope_codes(paper, rep, sc, origin)
     forms = load_forms()
@@ -17786,7 +23675,8 @@ def skeleton_item(st: dict, slot: dict) -> dict:
         q["answer"] = ["", "", "", ""]
     elif kind == "essay":
         pts = slot.get("points")
-        q["parts"] = [{"label": "(1)", "text": "", "answer": "", "solution": ""}]
+        # 學測社會非選不印（1）（2）小題標籤（111～115 官方卷），其他卷型照舊從（1）起
+        q["parts"] = [{"label": "" if prof.get("key") == "gsat-社會" else "(1)", "text": "", "answer": "", "solution": ""}]
         if prof["exam"] == "會考" and prof["subject"] == "數學":
             q["rubric"] = ["3 分：", "2 分：", "1 分：", "0 分："]
             q["samples"] = {"3": "", "2": "", "1": ""}
@@ -18578,7 +24468,7 @@ def difficulty_warnings(st: dict, rows: list[dict], idx: dict) -> list[str]:
         if isinstance(d, (int, float)) and isinstance(od, list) and len(od) == 2 and not od[0] - 0.1 <= d <= od[1] + 0.1:
             out.append(f"第 {r['num']} 題 estimated_d {d:.2f} 離官方同題位鑑別度 {od[0]:.2f}～{od[1]:.2f} 太遠，寫下理由或調整")
     for k, nums in missing.items():
-        out.append(f"審查簿難度段的 {k}（{DIFFICULTY_FIELD_HELP[k]}）還沒填：第 {nums[:15]}{'…' if len(nums) > 15 else ''} 題"
+        out.append(f"審查簿難度段的 {k}（{DIFFICULTY_FIELD_HELP[k]}）還沒填：第 {'、'.join(map(str, nums[:15]))}{'…' if len(nums) > 15 else ''} 題"
                    "（難題、會考與學測卷建議填；只提醒）")
     return out
 
@@ -19505,6 +25395,149 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_WORKFLOW_PY_F6910788A0
+
+# mock-exam-builder/scripts/tests/test_acceptance_fixes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_acceptance_fixes.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_acceptance_fixes.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_ACCEPTANCE_FIXES_PY_8B440E8ACA'
+"""0.11.0 全新驗收的修正（2026-12-07）：字數基準、閱讀跨句、範圍外代碼合併、骨架卷與欄位摘要一則、
+選項庫只看共用選項題組、清單格式、學測題位通過率補齊。
+
+執行（在技能資料夾）：python-tools-python -m unittest discover -s scripts/tests -p 'test_acceptance*.py'
+"""
+import json
+import re
+import sys
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gates  # noqa: E402
+import layout_check  # noqa: E402
+import paper  # noqa: E402
+import test_gsat_form as F  # noqa: E402
+
+# 上游 current-form-literacy-envelope.json 的官方 111～115 年數字（substantive_compact_chars；英文 english_words）
+OFFICIAL = {"國文綜合": [11926, 12422, 12805, 12571, 12871], "自然": [13517, 15243, 14307, 13751, 15091],
+            "社會": [13446, 14282, 14498, 14193, 15269], "英文": [3439, 3403, 3382, 3321, 3536]}
+LIST_RE = re.compile(r"\[[0-9'\"]|\{'")
+
+
+class TestTextBand(unittest.TestCase):
+    def test_official_papers_never_warn(self):
+        for variant, vals in OFFICIAL.items():
+            for v in vals:
+                self.assertIsNone(layout_check.gsat_text_band_warn(variant, v), (variant, v))
+
+    def test_short_paper_warns(self):
+        self.assertIn("偏少", layout_check.gsat_text_band_warn("自然", 9000))
+
+    def test_count_includes_punctuation_and_digits_without_furniture(self):
+        text = "第 1 頁\n共 20 頁\n116年學測\n自然考科\n請記得在答題卷上簽名\n甲、乙 12 g，NaCl。\n- 1 -"
+        self.assertEqual(layout_check.gsat_text_count(text, "字"), len("甲、乙12g，NaCl。"))
+
+
+class TestReadingSpan(unittest.TestCase):
+    def test_cross_sentence_counts_for_reading(self):
+        self.assertIn("cross_sentence", gates.SPAN_READING)
+        pp = F.english_paper()
+        for q in pp["sections"][0]["questions"]:
+            if q["num"] >= 35:
+                q["reasoning_span"] = "cross_sentence"
+        self.assertFalse(any("閱讀測驗（35～46）" in w for w in F.form_warns(F.run(pp))))
+
+
+class FakeScope:
+    label = "10年級必修數學"
+
+    def out_of_scope(self, codes):
+        return [c for c in codes if "11A" in c or c.startswith("歷Z")]
+
+
+class TestScopeMerged(unittest.TestCase):
+    def test_one_summary_with_numbers(self):
+        pp = F.math_paper()
+        pp["sections"][0]["questions"][0]["codes"] = ["G-11A-2"]
+        pp["sections"][0]["questions"][4]["codes"] = ["G-11A-3"]
+        rep = paper.Report()
+        paper.check_scope_codes(pp, rep, FakeScope(), "gsat")
+        self.assertEqual(len(rep.warnings), 1, rep.warnings)
+        self.assertIn("第 1、5 題", rep.warnings[0])
+        self.assertEqual(rep.errors, [])
+
+    def test_social_whitelist_not_repeated(self):
+        pp = F.social_paper(["歷Zz-Ⅴ-9"])
+        rep = paper.Report()
+        paper.check_scope_codes(pp, rep, FakeScope(), "gsat")
+        self.assertEqual(rep.warnings, [])
+        self.assertTrue(any("部定必修" in w for w in F.form_warns(F.run(pp))))  # 由 gates 提醒一次
+
+    def test_non_gsat_origin_unchanged(self):
+        pp = F.math_paper()
+        pp["sections"][0]["questions"][0]["codes"] = ["G-11A-2"]
+        rep = paper.Report()
+        paper.check_scope_codes(pp, rep, FakeScope(), "books")
+        self.assertTrue(rep.warnings and rep.warnings[0].startswith("選擇第 1 題"))
+
+
+class TestSkeletonAndOneSummary(unittest.TestCase):
+    def test_fields_b_skips_skeleton_paper(self):
+        res = F.run(F.math_paper())  # 玩具卷，字數遠低於門檻
+        self.assertIn("gsat_fields_b", res["measures"]["skipped"])
+        self.assertFalse(any("】學測：" in w for w in res["warnings"]), res["warnings"])
+
+    def test_missing_fields_one_line_across_modules(self):
+        pp = F.math_paper()
+        prof = gates.build_profile(pp)
+        prof["gates"] = gates.deep_merge(prof["gates"], {"gsat_form": {"skeleton_min_chars": {"數學": 0}}})
+        res = gates.run_gates(pp, prof)
+        lines = [w for w in res["warnings"] if "選填" in w and "欄位" in w and "缺" in w]
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn("第 1、2、3", lines[0])
+
+
+class TestBankOrderGroupsOnly(unittest.TestCase):
+    def test_plain_five_option_singles_not_hinted(self):
+        qs = [F.q(n, options=list("甲乙丙丁戊"), answer="ABCDE"[n - 1]) for n in range(1, 6)]
+        pp = {"meta": {"form": "gsat-自然", "subject": "自然", "exam": "學測", "stage": "高中", "title": "x"},
+              "sections": [{"type": "choice", "title": "選擇", "questions": qs}]}
+        self.assertFalse(any("選項庫" in w for w in F.run(pp)["warnings"]))
+
+    def test_shared_option_group_hinted(self):
+        res = F.run(F.TestBankOrder().paper("ABCD"))
+        self.assertTrue(any("題組 G4：選項庫" in w for w in res["warnings"]))
+
+
+class TestListFormatting(unittest.TestCase):
+    def test_no_python_lists_in_messages(self):
+        papers = [F.science_paper(interleave=True, ask=False, groups=False, cross=0),
+                  F.math_paper(codes=["G-11A-2"] + F.FAMB[1:], p=0.8, marks=False),
+                  F.english_paper(span=False, opts49=5), F.chinese_paper(first="x", ask25=True, limit=60),
+                  F.writing_paper(parts=[]), F.social_paper(["歷1b-Ⅴ-2", "歷Zz-Ⅴ-9"], label="(1)")]
+        for pp in papers:
+            for w in F.run(pp)["warnings"]:
+                self.assertIsNone(LIST_RE.search(w), w)
+        self.assertEqual(gates.fmt_nums([1, 2, 3]), "1、2、3")
+        self.assertEqual(gates.fmt_nums(range(1, 15), 3), "1、2、3…")
+
+
+class TestPositionP(unittest.TestCase):
+    def test_five_year_positions_filled(self):
+        f = json.loads((SCRIPTS.parent / "assets" / "forms.json").read_text(encoding="utf-8"))["forms"]
+        soc = f["gsat-社會"]["gsat_position_p"]
+        self.assertIsNotNone(soc["p_median"][38])  # 第 39 題五年都有
+        for key in ("gsat-國文綜合", "gsat-英文", "gsat-數學A", "gsat-數學B", "gsat-社會", "gsat-自然"):
+            g = f[key]["gsat_position_p"]
+            for i, (p, y) in enumerate(zip(g["p_median"], g["years_with_data"]), 1):
+                self.assertEqual(p is None, y < 5, (key, i))
+            listed = {n for x in g["null_positions"] for n in x["nums"]}
+            self.assertEqual(listed, {i for i, p in enumerate(g["p_median"], 1) if p is None})
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_ACCEPTANCE_FIXES_PY_8B440E8ACA
 
 # mock-exam-builder/scripts/tests/test_figure.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_figure.py")"
@@ -20643,6 +26676,2282 @@ class OfficialWordlistExtractTest(unittest.TestCase):
             self.assertEqual(text.strip(), "江汨池")              # 說明文字不算；碼欄印錯時以印出的字為準
             self.assertEqual(set(gates.parse_wordlist(text, "hanzi")), {"江", "汨", "池"})
 AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_GATES_PY_5FAA4AEE94
+
+# mock-exam-builder/scripts/tests/test_gsat_dist.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_gsat_dist.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_gsat_dist.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_GSAT_DIST_PY_36292FE232'
+# 門檻取自 niansia/taiwan-exam（MIT，© 2026 niansia）對 111～115 年學測官方卷的量測；測試為自己寫
+"""gsat_dist.py（學測卷面的分布、單元、卷型年度、難度分級）與 paper.py 學測範圍比對的測試。
+
+每個檢查都測：會觸發、不會觸發、把 gsat_form 關掉（level off）時 ERROR 清單一模一樣。
+執行（在技能資料夾）：python-tools-python -m unittest discover -s scripts/tests -p 'test_gsat_dist*.py'
+"""
+import copy
+import sys
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS))
+import gates  # noqa: E402
+import gsat_dist  # noqa: E402
+import paper  # noqa: E402
+
+FILL = "這段文字只是為了讓測試卷的字數像一份完整的卷子，內容沒有意義，請勿當成材料。" * 6   # 約 200 字
+HAVE_SCOPE = paper.scope_module() is not None and hasattr(paper.scope_module(), "is_senior_label")
+
+
+def run(pp, **cfg):
+    prof = gates.build_profile(pp)
+    if cfg:
+        prof["gates"] = gates.deep_merge(prof["gates"], cfg)
+    return gates.run_gates(pp, prof)
+
+
+def warns(res):
+    return " ".join(w for w in res["warnings"] if w.startswith("【學測卷面】"))
+
+
+def same_errors(test, pp):
+    on, off = run(pp), run(pp, gsat_form={"level": "off"})
+    test.assertEqual(on["errors"], off["errors"])
+    test.assertFalse(any(w.startswith("【學測卷面】") for w in off["warnings"]))
+    return on
+
+
+def q(num, **kw):
+    out = {"num": num, "stem": f"第 {num} 題：{FILL[:60]}", "options": ["甲", "乙", "丙", "丁"], "answer": "A", "difficulty": "中"}
+    out.update(kw)
+    return out
+
+
+def meta(form, subject, **kw):
+    out = {"form": form, "subject": subject, "exam": "學測", "stage": "高中", "title": form, "year": 115}
+    out.update(kw)
+    return out
+
+
+# ───────────── 國綜 ─────────────
+
+def chinese(groups=((6, 7), (8, 9), (10, 11), (12, 13), (14, 15), (16, 17)), long_groups=0):
+    items = [q(n, stem=f"第 {n} 題：{FILL[:100]}") for n in range(1, 25)]
+    grp = [{"id": "Z", "nums": [], "stimulus_text": FILL * 4}]
+    for k, ns in enumerate(groups):
+        gid = f"C{k}"
+        grp.append({"id": gid, "nums": list(ns), "stimulus_text": FILL * (6 if k < long_groups else 3)})
+        for n in ns:
+            items[n - 1]["group"] = gid
+    multi = [q(n, item_type="multi", answer="AB") for n in range(25, 32)]
+    mixed = [{"num": n, "stem": FILL, "item_type": "essay", "parts": [{"label": "（1）", "text": "20字以內", "points": 2}]} for n in (32, 33, 34)]
+    mixed += [q(n, item_type="choice") for n in (35, 36)]
+    for i, x in enumerate(items + multi + mixed):
+        x["difficulty"] = "易中難"[i % 3]
+    return {"meta": meta("gsat-國文綜合", "國文"), "groups": grp,
+            "sections": [{"type": "choice", "title": "單選", "questions": items}, {"type": "multi", "title": "多選", "questions": multi},
+                         {"type": "mixed", "title": "混合", "questions": mixed}]}
+
+
+class TestChinese(unittest.TestCase):
+    def test_good_groups_pass(self):
+        w = warns(same_errors(self, chinese()))
+        self.assertNotIn("國綜單選區題組", w)
+        self.assertNotIn("超過 1000 字", w)
+
+    def test_too_few_and_too_big_groups(self):
+        w = warns(same_errors(self, chinese(groups=((6, 7, 8, 9, 10, 11),))))
+        self.assertIn("題組太大", w)
+        self.assertIn("有 1 個題組", w)
+
+    def test_long_groups(self):
+        self.assertIn("超過 1000 字", warns(same_errors(self, chinese(long_groups=3))))
+
+    def test_group_length_zone(self):
+        """0.11.0：題組材料多數不在 250～700 字才提醒（主控補）。"""
+        pp = chinese()
+        res = run(pp)
+        zone = res["measures"]["gsat_form"].get("chinese_len_zones", {})
+        lens = [len(x["stimulus_text"]) for x in pp["groups"] if x["id"] != "Z"]
+        off = all(not 250 <= k <= 700 for k in lens)
+        self.assertEqual("不在 250～700 字" in warns(same_errors(self, pp)), off)
+        for x in pp["groups"]:
+            x["stimulus_text"] = "測" * 900
+        self.assertIn("不在 250～700 字", warns(same_errors(self, pp)))
+        self.assertIsInstance(zone, dict)
+
+
+# ───────────── 自然 ─────────────
+
+DISC = ["物理", "化學", "生物", "地科"]
+LETTER = {"物理": "P", "化學": "C", "生物": "B", "地科": "E"}
+
+
+def science(groups=6, no_essay=False, theme_pile=False, figures=False):
+    items = []
+    for n in range(1, 37):
+        d = DISC[(n - 1) // 9]
+        code = f"{LETTER[d]}{'A' if theme_pile else 'ABC'[n % 3]}a-Vc-1"
+        it = q(n, strand=d, codes=[code], options=["甲", "乙", "丙", "丁", "戊"], difficulty="易中難"[n % 3])
+        if n in (3, 6, 12, 15, 22, 25, 30, 33):
+            it.update(item_type="multi", answer="AC", stem="下列敘述何者正確？（應選 2 項）" + FILL[:40])
+        items.append(it)
+    grp = [{"id": g, "nums": ns, "stimulus_text": FILL} for g, ns in (("A", [1, 2]), ("B", [10, 11]), ("C", [19, 20]))]
+    for g in grp:
+        for n in g["nums"]:
+            items[n - 1]["group"] = g["id"]
+    mixed, n = [], 37
+    sizes = [4, 4, 3, 3, 3, 3] if groups == 6 else [4, 4, 4, 4, 4]
+    for k, size in enumerate(sizes):
+        gid = f"M{k}"
+        grp.append({"id": gid, "nums": list(range(n, n + size)), "stimulus_text": FILL * 2})
+        for j in range(size):
+            kind = ["essay", "choice", "multi", "essay"][j]
+            if no_essay and k == 0 and kind == "essay":
+                kind = "choice"
+            mixed.append({"num": n, "stem": FILL[:50], "group": gid, "strand": DISC[k % 4], "item_type": kind,
+                          "difficulty": "中", "options": ["甲", "乙", "丙", "丁", "戊"] if kind != "essay" else None})
+            n += 1
+    if figures:
+        kinds = ["chart", "map", "table", "photo"]
+        for i, nn in enumerate((4, 5, 13, 14, 22, 23, 31, 32)):
+            items[nn - 1]["figure"] = {"path": f"fig/q{nn}.png", "kind": kinds[i % 4]}
+    return {"meta": meta("gsat-自然", "自然"), "groups": grp,
+            "sections": [{"type": "choice", "title": "選擇題", "questions": items},
+                         {"type": "mixed", "title": "混合題或非選擇題", "questions": mixed}]}
+
+
+class TestScience(unittest.TestCase):
+    def test_part2_groups_and_essay(self):
+        w = warns(same_errors(self, science(groups=5, no_essay=True)))
+        self.assertIn("自然第貳部分：5 個題組", w)
+        self.assertIn("M0 沒有非選", w)
+        self.assertNotIn("自然第貳部分", warns(run(science())))
+
+    def test_theme_cap(self):
+        self.assertIn("同一個主題", warns(same_errors(self, science(theme_pile=True))))
+        self.assertNotIn("同一個主題", warns(run(science())))
+
+    def test_visuals(self):
+        w = warns(same_errors(self, science()))
+        self.assertIn("自然圖表", w)
+        self.assertNotIn("自然圖表", warns(run(science(figures=True))))
+
+
+# ───────────── 社會 ─────────────
+
+def social(part1=38, part2=27, groups2=11, civics="ABC", figures=False):
+    strands = ["公", "歷", "地"]
+    codes = {"公": [f"公{x}a-V-1" for x in civics], "歷": ["歷A-V-1", "歷B-V-1", "歷G-V-1", "歷H-V-1", "歷K-V-1", "歷L-V-1"],
+             "地": ["地A-V-1", "地B-V-1", "地B-V-2", "地B-V-3", "地C-V-1", "地C-V-2"]}
+    first = []
+    for n in range(1, part1 + 1):
+        s = strands[(n - 1) * 3 // part1]
+        pool = codes[s]
+        first.append(q(n, codes=[pool[n % len(pool)]], difficulty="易中難"[n % 3]))
+    mixed, grp = [], []
+    per = [part2 // groups2 + (1 if i < part2 % groups2 else 0) for i in range(groups2)]
+    n = part1 + 1
+    for k, size in enumerate(per):
+        gid = f"M{k}"
+        grp.append({"id": gid, "nums": list(range(n, n + size)), "stimulus_text": FILL})
+        for j in range(size):
+            kind = "essay" if j == 0 else "choice"
+            mixed.append({"num": n, "stem": FILL[:80], "group": gid, "item_type": kind, "difficulty": "易中難"[n % 3],
+                          "codes": [codes[strands[k % 3]][j % len(codes[strands[k % 3]])]], "options": ["甲", "乙", "丙", "丁"] if kind == "choice" else None})
+            n += 1
+    if figures:
+        kinds = ["chart", "map", "table", "photo", "photo"]
+        targets = list(range(1, 19)) + [11, 21, 31]
+        for i, nn in enumerate(targets[:18]):
+            first[nn - 1]["figure"] = {"path": f"fig/q{nn}.png", "kind": kinds[i % 5]}
+    return {"meta": meta("gsat-社會", "社會"), "groups": grp,
+            "sections": [{"type": "choice", "title": "選擇題", "questions": first},
+                         {"type": "mixed", "title": "混合題或非選擇題", "questions": mixed}]}
+
+
+class TestSocial(unittest.TestCase):
+    def test_part_bands(self):
+        w = warns(same_errors(self, social(part1=30, part2=33)))
+        self.assertIn("第壹部分 30（35～46）", w)
+        self.assertNotIn("社會各段題數", warns(run(social())))
+
+    def test_civics_themes_and_breadth(self):
+        w = warns(same_errors(self, social(civics="A")))
+        self.assertIn("公民只考到 1 個主題", w)
+        self.assertNotIn("公民只考到", warns(run(social())))
+
+    def test_visuals(self):
+        w = warns(same_errors(self, social()))
+        self.assertIn("社會圖表", w)
+        good = warns(run(social(figures=True)))
+        self.assertNotIn("種類", good.split("社會圖表")[-1] if "社會圖表" in good else "")
+
+
+# ───────────── 數學 ─────────────
+
+FAMB = ["A-11B-1", "S-11B-1", "A-10-1", "A-10-2", "G-10-1", "G-10-5", "N-10-3", "D-10-1", "D-10-4", "D-10-2",
+        "G-11B-1", "N-10-1", "F-10-1", "F-11B-1", "D-11B-1", "G-11B-3", "N-10-6", "F-11B-2", "D-11B-2", "G-10-6"]
+CONTEXTS = ["純數學"] * 6 + ["一般應用"] * 6 + ["有出處"] * 6 + ["純數學", "一般應用"]
+STEMS = ["某工廠", "函數圖形", "數列遞迴", "多項式", "直線方程", "圓的半徑", "機率抽球", "骰子點數", "數據標準", "矩陣乘法",
+         "向量內積", "絕對不等", "根式化簡", "指數成長", "條件機率", "透視比例", "等比級數", "地震規模", "列聯表格", "三角測量"]
+
+
+def uniq(seed: int, k: int) -> str:
+    """每題不同的填充字（避免測試卷自己觸發「共用同一情境」）。"""
+    return "".join(chr(0x5000 + seed * 97 + i) for i in range(k))
+
+
+def mathp(form="gsat-數學B", codes=FAMB, **extra):
+    items = []
+    for n in range(1, 21):
+        kind = "choice" if n <= 12 or n == 18 else ("fill" if n <= 17 else "essay")
+        it = {"num": n, "stem": f"{STEMS[n - 1]}：{uniq(n, 70)}" + ("（單選題，3分）" if n == 18 else "（非選擇題，6分）" if n > 18 else ""),
+              "options": ["1", "2", "3", "4", "5"] if kind == "choice" else None, "answer": "A",
+              "codes": [codes[n - 1]], "difficulty": "易中難"[min(2, (n - 1) % 6 // 2)], "estimated_p": 0.4, "points": 5,
+              "scope_status": "direct", "context_class": CONTEXTS[n - 1], "reasoning_ops": ["a", "b", "c"], "item_type": kind}
+        if codes[n - 1] in ("S-11B-1", "G-11B-4"):
+            it["sphere_task"] = {"kind": "路線比較", "conversion_only": False}
+        if n >= 18:
+            it["group"] = "G1"
+        items.append(it)
+    secs = [{"type": "choice", "title": "單選", "questions": items[:6]}, {"type": "multi", "title": "多選", "questions": items[6:12]},
+            {"type": "fill", "title": "選填", "questions": items[12:17]}, {"type": "mixed", "title": "混合", "questions": items[17:]}]
+    for x in items[6:12]:
+        x["item_type"] = "multi"
+    pp = {"meta": meta(form, "數學", distinctive_rotation={"previous": [["球面"], ["單點透視"]]}),
+          "groups": [{"id": "G1", "nums": [18, 19, 20], "stimulus_text": "颱風路徑的資料如下：" + uniq(30, 60)}], "sections": secs}
+    for k, v in extra.items():
+        pp["meta"][k] = v
+    return pp
+
+
+def item(pp, n):
+    return next(x for s in pp["sections"] for x in s["questions"] if x["num"] == n)
+
+
+class TestMath(unittest.TestCase):
+    def test_forbidden_terms_even_on_partial_paper(self):
+        pp = mathp()
+        item(pp, 3)["stem"] = "設 f(x) 的導數為 g(x)，" + FILL[:40]
+        self.assertIn("範圍外的概念：第 3（導數）", warns(same_errors(self, pp)))
+        pp = mathp()
+        item(pp, 3)["stem"] = "小組賽採積分制度，勝方得 3 分，" + FILL[:40]
+        self.assertNotIn("範圍外的概念", warns(run(pp)))
+        skel = {"meta": meta("gsat-數學B", "數學"), "sections": [{"type": "choice", "title": "單選",
+                "questions": [{"num": 1, "stem": "求極限", "options": ["1", "2", "3", "4", "5"], "answer": "A"}]}]}
+        self.assertIn("極限", warns(same_errors(self, skel)))
+
+    def test_good_b_paper_has_no_dist_warning(self):
+        w = warns(same_errors(self, mathp()))
+        for key in ("選填紀錄欄位", "共用同一情境", "情境分布", "五大主軸", "特色機制", "連續三卷", "球面題"):
+            self.assertNotIn(key, w)
+
+    def test_missing_records_merge_into_one_line(self):
+        pp = mathp()
+        for s in pp["sections"]:
+            for x in s["questions"]:
+                x.pop("scope_status")
+                x.pop("context_class")
+        pp["meta"].pop("distinctive_rotation")
+        res = same_errors(self, pp)
+        lines = [w for w in res["warnings"] if "選填審查欄位有缺" in w]
+        self.assertEqual(len(lines), 1, lines)  # 0.11.0 驗收後：跨模組合併成一則
+        self.assertIn("20 題缺", lines[0])
+        self.assertIn("scope_status、context_class", lines[0])
+        self.assertIn("meta.distinctive_rotation", lines[0])
+
+    def test_bridge_and_bad_status(self):
+        pp = mathp()
+        item(pp, 4)["scope_status"] = "defined-bridge"
+        item(pp, 5)["scope_status"] = "maybe"
+        w = warns(same_errors(self, pp))
+        self.assertIn("標 defined-bridge", w)
+        self.assertIn("第 5 題 scope_status 只能寫", w)
+
+    def test_context_repeat_and_bands(self):
+        pp = mathp()
+        for n in (2, 5, 9):
+            item(pp, n)["stem"] = "颱風路徑預測顯示" + FILL[:40]
+        for n in range(1, 21):
+            item(pp, n)["context_class"] = "純數學"
+        w = warns(same_errors(self, pp))
+        self.assertIn("共用同一情境", w)
+        self.assertIn("情境分布", w)
+
+    def test_rise_within_section(self):
+        pp = mathp()
+        item(pp, 1)["difficulty"], item(pp, 4)["difficulty"] = "難", "易"
+        self.assertIn("同一段內後面的題目明顯比前面容易：1→", warns(same_errors(self, pp)))
+        self.assertNotIn("同一段內後面的題目", warns(run(mathp())))
+
+    def test_b_strands_distinctive_rotation_sphere(self):
+        codes = ["G-10-1"] * 20
+        pp = mathp(codes=codes, distinctive_rotation={"previous": [["週期正弦"], ["圓錐曲線"]]})
+        w = warns(same_errors(self, pp))
+        self.assertIn("五大主軸", w)
+        self.assertIn("沒有 11B 特色機制", w)
+        self.assertIn("連續三卷", w)
+        pp = mathp()
+        item(pp, 2)["sphere_task"] = {"kind": "坐標", "conversion_only": True}
+        item(pp, 2)["reasoning_ops"] = ["a"]
+        w = warns(run(pp))
+        self.assertIn("球面題第 2 題", w)
+        self.assertIn("只做坐標換算", w)
+        item(pp, 2)["sphere_task"] = {"kind": "路線比較", "conversion_only": False}
+        item(pp, 2)["reasoning_ops"] = ["a", "b", "c"]
+        self.assertNotIn("球面題", warns(run(pp)))
+
+    def test_stem_median(self):
+        pp = mathp()
+        for n in range(1, 18):
+            item(pp, n)["stem"] = STEMS[n - 1] + FILL
+        self.assertIn("題幹字數中位數", warns(same_errors(self, pp)))
+        self.assertNotIn("題幹字數中位數", warns(run(mathp())))
+
+    def test_visuals(self):
+        self.assertIn("數學圖表", warns(run(mathp())))
+        pp = mathp()
+        for n, k in ((2, "geometry"), (8, "coordinate"), (14, "chart"), (18, "geometry")):
+            item(pp, n)["figure"] = {"path": f"fig/q{n}.svg", "kind": k}
+        self.assertNotIn("數學圖表", warns(same_errors(self, pp)))
+
+    def test_math_a_counting_cubic_family(self):
+        codes = ["A-11A-1", "S-11A-1", "A-10-1", "A-10-2", "G-10-1", "G-10-5", "N-10-3", "D-10-1", "D-10-4", "D-10-2",
+                 "G-11A-1", "N-10-1", "F-10-1", "F-11A-1", "D-11A-1", "G-11A-2", "N-10-6", "N-10-4", "D-11A-2", "G-10-6"]
+        pp = mathp(form="gsat-數學A", codes=codes)
+        pp["meta"].pop("distinctive_rotation")
+        w = warns(same_errors(self, pp))
+        self.assertIn("沒有 D-10-3", w)
+        self.assertIn("三次函數（F-10-2）0 題", w)
+        codes2 = list(codes)
+        codes2[2], codes2[3], codes2[4] = "D-10-3", "F-10-2", "F-10-2"
+        pp = mathp(form="gsat-數學A", codes=codes2)
+        item(pp, 3)["difficulty_design"] = {"decisions": ["a", "b", "c"], "representation_shifts": 1, "condition_checks": 0}
+        item(pp, 3)["difficulty"] = "難"
+        item(pp, 4)["mechanism"] = item(pp, 5)["mechanism"] = "對稱中心"
+        w = warns(run(pp))
+        self.assertNotIn("沒有 D-10-3", w)
+        self.assertNotIn("沒有一題是中或難", w)
+        self.assertIn("機制一樣", w)
+        codes3 = list(codes)
+        for i in (0, 1, 2, 3):
+            codes3[i] = "G-11A-1"   # 加上第 11 題，平面向量 5 題：數A 每家族最多 4 題
+        self.assertIn("同一主題家族超過全卷兩成", warns(run(mathp(form="gsat-數學A", codes=codes3))))
+
+
+# ───────────── 英文 ─────────────
+
+def english(figures=False):
+    items = [q(n, options=["a", "b", "c", "d"], stem=f"Question {n}. " + "word " * 30, difficulty="易中難"[n % 3]) for n in range(1, 47)]
+    mixed = [{"num": n, "stem": "word " * 30, "item_type": "fill", "answer": "x", "difficulty": "中"} for n in (47, 48, 50)]
+    mixed.insert(2, q(49, item_type="multi", options=list("abcdef"), answer="AB"))
+    if figures:
+        items[40]["figure"] = {"path": "fig/a.png", "kind": "chart"}
+        items[44]["figure"] = {"path": "fig/b.png", "kind": "photo"}
+        mixed[3]["figure"] = {"path": "fig/c.png", "kind": "table"}
+    return {"meta": meta("gsat-英文", "英語"),
+            "sections": [{"type": "choice", "title": "選擇", "questions": items}, {"type": "mixed", "title": "混合題", "questions": mixed},
+                         {"type": "writing", "title": "英文作文", "questions": [{"num": 1, "prompt": "文長至少 120 個單詞。"}]}]}
+
+
+class TestEnglish(unittest.TestCase):
+    def test_visuals(self):
+        self.assertIn("英文圖表", warns(same_errors(self, english())))
+        self.assertNotIn("英文圖表", warns(run(english(figures=True))))
+
+
+# ───────────── 跨科 ─────────────
+
+class TestShared(unittest.TestCase):
+    def test_reference_year(self):
+        pp = social()
+        pp["meta"]["year"] = 116
+        self.assertIn("meta.reference_year（模擬年 116", warns(same_errors(self, pp)))
+        pp["meta"]["reference_year"] = 114
+        self.assertIn("meta.reference_year 是 114", warns(run(pp)))
+        pp["meta"]["reference_year"] = 115
+        self.assertNotIn("reference_year", warns(run(pp)))
+        self.assertNotIn("reference_year", warns(run(social())))   # 模擬年 115 不要求
+
+    def test_three_levels(self):
+        pp = social()
+        for s in pp["sections"]:
+            for x in s["questions"]:
+                x["difficulty"] = "中"
+        self.assertIn("全卷沒有「易、難」", warns(same_errors(self, pp)))
+        self.assertNotIn("三級都要出現", warns(run(social())))
+
+    def test_level_without_request(self):
+        pp = social()
+        pp["meta"]["level"] = "中"
+        self.assertIn("沒有 meta.difficulty_request", warns(same_errors(self, pp)))
+
+    def test_difficulty_request_numbers(self):
+        pp = mathp()
+        pp["meta"]["difficulty_request"] = {"quote": "這次出簡單一點，平均通過率 0.6", "mean_p": 0.6, "share": {"難": 0.1}}
+        w = warns(same_errors(self, pp))
+        self.assertIn("和使用者指定的難度不同", w)
+        self.assertIn("平均預估通過率 0.40，使用者要 0.60", w)
+        pp["meta"]["difficulty_request"] = {"quote": "照官方", "mean_p": 0.41}
+        self.assertNotIn("和使用者指定的難度不同", warns(run(pp)))
+        pp["meta"]["difficulty_request"] = {"mean_p": 0.41}
+        self.assertIn("要寫 quote", warns(run(pp)))
+
+    def test_skeleton_paper_is_quiet(self):
+        skel = social(part1=5, part2=4, groups2=2)
+        for s in skel["sections"]:
+            for x in s["questions"]:
+                x["stem"] = "短"
+        for g in skel["groups"]:
+            g["stimulus_text"] = "短"
+        res = run(skel)
+        self.assertIn("gsat_dist", res["measures"]["skipped"])
+
+    def test_bad_data_file_only_warns(self):
+        old = gsat_dist.DATA
+        try:
+            gsat_dist.DATA = Path("/nonexistent/gsat-distributions.json")
+            res = same_errors(self, social())
+            self.assertIn("讀不到 gsat-distributions.json", warns(res))
+        finally:
+            gsat_dist.DATA = old
+
+
+# ───────────── paper.py：學測卷的出題範圍 ─────────────
+
+@unittest.skipUnless(HAVE_SCOPE, "沒有新版 question-bank-builder scope.py")
+class TestGsatScope(unittest.TestCase):
+    def check(self, pp):
+        rep = paper.Report()
+        paper.check_paper(pp, rep, None, None, 20, False)
+        return rep
+
+    def test_math_b_out_of_scope_is_warn(self):
+        pp = mathp()
+        item(pp, 1)["codes"] = ["G-11A-2"]
+        rep = self.check(pp)
+        hit = [w for w in rep.warnings if "不在出題範圍（10年級必修數學、11年級必修數學B類）" in w]
+        self.assertEqual(len(hit), 1, rep.warnings)  # 整份卷合併成一則
+        self.assertIn("第 1 題", hit[0])
+        self.assertIn("G-11A-2", hit[0])
+        self.assertFalse(any("出題範圍" in e for e in rep.errors), rep.errors)
+        # 範圍內的代碼不提醒；比對範圍不會多出 ERROR
+        good = self.check(mathp())
+        self.assertFalse(any("不在出題範圍" in w for w in good.warnings))
+        self.assertEqual(len(rep.errors), len(good.errors))
+
+    def test_social_and_science_whitelists(self):
+        pp = social()
+        pp["sections"][0]["questions"][0]["codes"] = ["歷Zz-V-9"]
+        rep = self.check(pp)
+        # 社會必修白名單外的代碼由 gates【學測卷面】提醒，paper.py 不重複
+        self.assertFalse(any("歷Zz-V-9" in w and "不在出題範圍" in w for w in rep.warnings), rep.warnings)
+        self.assertEqual(paper.gsat_scope(pp)[0].contains("歷Zz-Ⅴ-9"), False)
+        sc, w = paper.gsat_scope(science())
+        self.assertIsNotNone(sc)
+        self.assertTrue(sc.contains("PBa-Vc-1"))
+        self.assertFalse(sc.contains("PBa-Va-1"))   # 加深加廣選修不在學測範圍
+
+    def test_unresolved_label_only_warns(self):
+        pp = mathp()
+        pp["meta"]["books"] = ["13年級必修數學"]
+        rep = self.check(pp)
+        self.assertTrue(any("學測範圍「13年級必修數學」解析不了" in w for w in rep.warnings), rep.warnings)
+        self.assertFalse(any("出題範圍讀不到" in e for e in rep.errors))
+
+    def test_explicit_books_labels_and_non_gsat_untouched(self):
+        pp = mathp()
+        pp["meta"]["books"] = ["10年級必修數學"]
+        sc, _ = paper.gsat_scope(pp)
+        self.assertFalse(sc.contains("G-11B-1"))
+        self.assertEqual(paper.gsat_scope({"meta": {"form": "cap-數學", "exam": "會考", "subject": "數學"}}), (None, []))
+        sc = paper.books_scope(["10年級必修數學", "11年級必修數學A類"], "數學", None)
+        self.assertEqual(sc.stage, "高中")
+        self.assertTrue(sc.contains("F-11A-1"))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_GSAT_DIST_PY_36292FE232
+
+# mock-exam-builder/scripts/tests/test_gsat_fields.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_gsat_fields.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_gsat_fields.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_GSAT_FIELDS_PY_13B580E065'
+"""gsat_fields.py：學測國綜、自然、社會、國寫的欄位與內容提醒（只提醒，ERROR 清單不變）。
+
+執行（在技能資料夾）：python-tools-python -m unittest discover -s scripts/tests -p 'test_gsat_fields.py'
+"""
+import copy
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SCRIPTS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS))
+import gates  # noqa: E402
+import gsat_fields  # noqa: E402
+
+CLASSIC = ("君子曰：學不可以已。青，取之於藍，而青於藍；冰，水為之，而寒於水。木直中繩，輮以為輪，其曲中規，"
+           "雖有槁暴，不復挺者，輮使之然也。故木受繩則直，金就礪則利，君子博學而日參省乎己，則知明而行無過矣。") * 3
+MODERN = "這是一段為了測試而寫的白話材料，我們在這裡描述一個人在城市裡走路的感覺，他看見很多的人和車。" * 6
+SRC = "——節錄自《荀子》〈勸學〉，參見〈師說〉"
+
+
+def run(paper):
+    return gates.run_gates(paper, gates.build_profile(paper))
+
+
+def mine(paper):
+    """這支模組自己加的提醒：有跑和沒跑的差。"""
+    with_mod = run(paper)["warnings"]
+    with mock.patch.object(gsat_fields, "run", lambda c, nums, m: None):
+        without = run(paper)["warnings"]
+    return [w for w in with_mod if w not in without]
+
+
+def joined(paper):
+    return " ".join(mine(paper))
+
+
+def same_errors(test, paper):
+    prof = gates.build_profile(paper)
+    on = gates.run_gates(paper, prof)
+    off_prof = gates.build_profile(paper)
+    off_prof["gates"] = gates.deep_merge(off_prof["gates"], {"gsat_form": {"level": "off"}})
+    off = gates.run_gates(paper, off_prof)
+    test.assertEqual(on["errors"], off["errors"])
+
+
+def opts(k=4, word="選項內容的敘述長度大致相同而且完整"):
+    return [f"{word}{chr(65 + i)}" for i in range(k)]
+
+
+def find(paper, num):
+    return next(q for s in paper["sections"] for q in s["questions"] if q.get("num") == num)
+
+
+# ───────────── 國綜 ─────────────
+
+def chinese_paper():
+    groups, items = [], []
+    spans = [(6, 8), (9, 11), (12, 14), (15, 17), (18, 20), (21, 22), (23, 24)]
+    owner = {n: f"G{i}" for i, (a, b) in enumerate(spans) for n in range(a, b + 1)}
+    for i, (a, b) in enumerate(spans):
+        groups.append({"id": f"G{i}", "nums": list(range(a, b + 1)), "stimulus_text": CLASSIC + SRC,
+                       "material": {"mode": "公有領域", "ref": "荀子〈勸學〉"}})
+    groups.append({"id": "G8", "nums": [30, 31], "stimulus_text": CLASSIC + SRC, "material": {"mode": "公有領域", "ref": "荀子"}})
+    groups.append({"id": "P2", "nums": [32, 33, 34, 35, 36], "stimulus_text": CLASSIC + SRC, "material": {"mode": "公有領域", "ref": "荀子"}})
+    for n in range(1, 25):
+        it = {"num": n, "stem": "依據上文，下列敘述最適當的是：", "options": opts(), "answer": "ABCD"[n % 4], "difficulty": "中"}
+        if n in owner:
+            it.update(group=owner[n], stimulus_removal="拿掉材料無法作答")
+        items.append(it)
+    items[0]["stem"] = "下列「」內的字，讀音前後相同的是："
+    items[1]["stem"] = "下列文句，完全沒有錯別字的是："
+    items[2]["stem"] = "下列文句「」內的詞語，使用正確的是："
+    for n in (6, 7):
+        items[n - 1]["core_classical"] = True
+    multi = []
+    for n in range(25, 32):
+        it = {"num": n, "item_type": "multi", "stem": "下列敘述，正確的是：", "options": opts(5), "answer": "AB", "difficulty": "中"}
+        if n in (25, 26, 27, 28):
+            it["core_classical"] = True
+        if n in (30, 31):
+            it.update(group="G8", stimulus_removal="拿掉材料無法作答")
+        multi.append(it)
+    multi[0]["stem"] = "下列各組「」內的詞，意義前後相同的是："
+    multi[1]["stem"] = "下列文句畫底線的成語，使用正確的是："
+    mixed = []
+    for n, pts in ((32, (2, 4)), (33, (2, 4)), (34, (4, 4))):
+        mixed.append({"num": n, "item_type": "essay", "group": "P2", "stimulus_removal": "要用甲乙兩文",
+                      "stem": "閱讀上文，請回答下列問題：",
+                      "parts": [{"label": f"（{k + 1}）", "text": f"說明理由。（占{p}分，作答字數：{p * 10}字以內。）", "points": p,
+                                 "model_answer": "君子博學而日參省乎己"} for k, p in enumerate(pts)]})
+    mixed += [{"num": n, "item_type": "choice", "group": "P2", "stimulus_removal": "要用材料", "stem": "依據上文，最適當的是：",
+               "options": opts(), "answer": "B", "difficulty": "中"} for n in (35, 36)]
+    return {"meta": {"form": "gsat-國文綜合", "subject": "國文", "exam": "學測", "stage": "高中", "title": "國綜",
+                     "innovation_review": {k: "不重複" for k in ("語文知識", "白話", "文言", "跨文本", "非連續", "短答")}},
+            "groups": groups,
+            "sections": [{"type": "choice", "title": "單選", "questions": items}, {"type": "multi", "title": "多選", "questions": multi},
+                         {"type": "mixed", "title": "混合", "questions": mixed}]}
+
+
+class TestChinese(unittest.TestCase):
+    def test_good_paper_quiet_and_errors_same(self):
+        pp = chinese_paper()
+        self.assertEqual(mine(pp), [])
+        same_errors(self, pp)
+
+    def test_form_item_short_options(self):
+        pp = chinese_paper()
+        find(pp, 2)["options"] = ["短句甲", "短句乙", "短句丙", "短句丁"]
+        self.assertIn("第 2 題字形題的選項", joined(pp))
+        same_errors(self, pp)
+
+    def test_item_three_in_group(self):
+        pp = chinese_paper()
+        find(pp, 3)["group"] = find(pp, 4)["group"] = "G0"
+        self.assertIn("1～5 題都是獨立題", joined(pp))
+
+    def test_three_to_five_without_language_item(self):
+        pp = chinese_paper()
+        find(pp, 3)["stem"] = "依據上文，下列敘述最適當的是："
+        self.assertIn("第 3～5 題看不出有語文知識題", joined(pp))
+        find(pp, 4)["skill"] = "語文知識"
+        self.assertNotIn("第 3～5 題", joined(pp))
+
+    def test_plain_ordering(self):
+        pp = chinese_paper()
+        find(pp, 4)["stem"] = "下列甲、乙、丙、丁排列順序最適當的是："
+        self.assertIn("排序題但題幹沒說是古文", joined(pp))
+        find(pp, 4)["stem"] = "下列是一段古文，甲、乙、丙、丁排列順序最適當的是："
+        self.assertNotIn("排序題", joined(pp))
+
+    def test_multi_language_items(self):
+        pp = chinese_paper()
+        find(pp, 26)["stem"] = "下列敘述，正確的是："
+        self.assertIn("多選 25～31 題只有 1 題是語文知識題", joined(pp))
+
+    def test_classical_count_and_marks(self):
+        pp = chinese_paper()
+        for g in pp["groups"]:
+            g["stimulus_text"] = MODERN
+        w = joined(pp)
+        self.assertIn("用文言或古典材料的只有 0 題", w)
+        self.assertIn("出處與篇名標記", w)
+        self.assertIn("的材料沒印出處", w)
+        for g in pp["groups"]:
+            g["text_style"] = "文言"
+        self.assertNotIn("用文言或古典材料", joined(pp))
+        same_errors(self, pp)
+
+    def test_dingbat_nested_quote_and_production_note(self):
+        pp = chinese_paper()
+        find(pp, 4)["stem"] = "關於❶、❷是否符合上文，最適當的是："
+        find(pp, 5)["stem"] = "文中『舊時』一詞，意思是："
+        pp["groups"][0]["stimulus_text"] += "（本題情境，命題者自訂）"
+        w = joined(pp)
+        self.assertIn("裝飾圈號", w)
+        self.assertIn("『』當成第一層引號", w)
+        self.assertIn("「本題情境」", w)
+        self.assertIn("「命題者」", w)
+        find(pp, 5)["stem"] = "文中「他說『舊時』」一句，意思是："
+        self.assertNotIn("『』當成第一層", joined(pp))
+
+    def test_self_written_group(self):
+        pp = chinese_paper()
+        pp["groups"][1]["material"] = {"mode": "自撰"}
+        self.assertIn("題組 G1 的材料標成自撰", joined(pp))
+
+    def test_blank_fill(self):
+        pp = chinese_paper()
+        q = find(pp, 4)
+        q["stem"] = "閱讀下文，依序填入□□內的詞語，最適當的是：春風□□，柳色□□，遊人□□。（改寫自 某人〈春遊〉）"
+        q["options"] = ["和煦／青青／如織", "和煦／蒼蒼／稀疏", "凜冽／青青／稀疏", "凜冽／蒼蒼／如織"]
+        self.assertNotIn("詞語填空", joined(pp))
+        q["options"] = ["和煦／青青／如織", "和煦／青青／稀疏", "溫暖／蒼翠／眾多", "凜冽／蒼蒼／如織"]
+        w = joined(pp)
+        self.assertIn("第 4 題詞語填空", w)
+        self.assertIn("只差一格", w)
+        q["stem"] = "依序填入□□內的詞語，最適當的是：春風□□，柳色□□，遊人□□。"
+        self.assertIn("短文沒印出處", joined(pp))
+
+    def test_review_fields_merged_into_one_summary(self):
+        pp = chinese_paper()
+        del pp["meta"]["innovation_review"]
+        for n in (32, 33):
+            for p in find(pp, n)["parts"]:
+                del p["model_answer"]
+        for n in (6, 7):
+            del find(pp, n)["stimulus_removal"]
+        pp["groups"][0]["material"] = {"mode": "節錄", "ref": "荀子〈勸學〉"}
+        w = mine(pp)
+        summary = [x for x in w if "選填審查欄位有缺" in x]
+        self.assertEqual(len(summary), 1)
+        for key in ("parts[].model_answer", "meta.innovation_review", "stimulus_removal", "material.verified_on"):
+            self.assertIn(key, summary[0])
+        same_errors(self, pp)
+
+    def test_model_answer_too_long_and_core_share(self):
+        pp = chinese_paper()
+        find(pp, 32)["parts"][0]["model_answer"] = "君子" * 15
+        for n in (25, 26, 27, 28):
+            del find(pp, n)["core_classical"]
+        w = joined(pp)
+        self.assertIn("超過字數上限 20", w)
+        self.assertIn("標 core_classical 的題目只有 2 題", w)
+
+    def test_skeleton_paper_skips_content_rules(self):
+        pp = chinese_paper()
+        for g in pp["groups"]:
+            g["stimulus_text"] = "短文。"
+        res = run(pp)
+        self.assertEqual(mine(pp), [])
+        self.assertIn("gsat_fields", res["measures"]["skipped"])
+
+
+# ───────────── 自然 ─────────────
+
+DISC = ["物理", "化學", "生物", "地科"]
+
+
+def science_paper():
+    items, grp = [], []
+    for n in range(1, 37):
+        it = {"num": n, "strand": DISC[(n - 1) // 9], "stem": "下列敘述何者正確？", "options": opts(5, "選項敘述長度一樣的內容"),
+              "answer": "ABCDE"[n % 5], "difficulty": "中", "points": 2, "core_anchor": "核心：能量守恆"}
+        items.append(it)
+    for gid, ns in (("A", (1, 2)), ("B", (10, 11)), ("C", (19, 20))):
+        grp.append({"id": gid, "nums": list(ns), "stimulus_text": MODERN * 2})
+        for n in ns:
+            items[n - 1].update(group=gid, stimulus_removal="拿掉材料無法判讀")
+    mixed = []
+    for k in range(6):
+        gid = f"M{k}"
+        ns = list(range(37 + k * 3, 40 + k * 3))
+        grp.append({"id": gid, "nums": ns, "stimulus_text": MODERN * 2})
+        for n in ns:
+            d = DISC[(n - 37) % 4]
+            mixed.append({"num": n, "stem": "說明理由。", "group": gid, "strand": d, "item_type": "essay", "difficulty": "中",
+                          "points": 2 if d in ("物理", "化學") else 2.5, "core_anchor": "高頻：密度", "stimulus_removal": "要用材料數據"})
+    return {"meta": {"form": "gsat-自然", "subject": "自然", "exam": "學測", "stage": "高中", "title": "自然",
+                     "date": "2026-12-01", "source_sampling": "較舊來源依年份分層抽樣，四科各一"},
+            "groups": grp,
+            "sections": [{"type": "choice", "title": "選擇題", "questions": items},
+                         {"type": "mixed", "title": "混合題或非選擇題", "questions": mixed}]}
+
+
+class TestScience(unittest.TestCase):
+    def test_good_paper_quiet(self):
+        pp = science_paper()
+        self.assertEqual(mine(pp), [])
+        same_errors(self, pp)
+
+    def test_longest_key_and_spread(self):
+        pp = science_paper()
+        for n in range(1, 21):
+            q = find(pp, n)
+            q["answer"] = "A"
+            q["options"] = ["這個選項寫得特別長而且非常完整詳細的敘述內容", "短", "短的", "短一點", "短短"]
+        w = joined(pp)
+        self.assertIn("正解是唯一最長的選項", w)
+        self.assertIn("選項字數差中位數", w)
+        same_errors(self, pp)
+
+    def test_option_period_and_part_labels(self):
+        pp = science_paper()
+        find(pp, 3)["options"][0] += "。"
+        find(pp, 40)["parts"] = [{"label": "（1）", "text": "寫出"}]
+        find(pp, 41)["stem"] = "回答 41(a) 的理由。"
+        w = joined(pp)
+        self.assertIn("以「。」結尾", w)
+        self.assertIn("（1）（2）或「38(a)」", w)
+
+    def test_recheck_answers_and_production_note(self):
+        pp = science_paper()
+        for n in range(4, 9):
+            q = find(pp, n)
+            q["answer"] = "A"
+            q["options"][0] = "需再蒐集更多資料才能判斷結論"
+        find(pp, 12)["stem"] = "下列敘述何者正確？（數據為課堂模型）"
+        w = joined(pp)
+        self.assertIn("保守答案的有 5 題", w)
+        self.assertIn("「課堂模型」", w)
+
+    def test_discipline_points_gap(self):
+        pp = science_paper()
+        for n in range(1, 10):
+            find(pp, n)["points"] = 4
+        self.assertIn("自然四科配分占比", joined(pp))
+
+    def test_recent_items_disciplines_and_sources(self):
+        pp = science_paper()
+        for n in (1, 2, 37):
+            find(pp, n)["current_context"] = {"freshness": "current_event", "event_date": "2026-10-01", "published_at": "2026-10-02",
+                                             "source": "同一則", "relation": "提供數據", "removal_test": "缺了算不出",
+                                             "publisher": "某報", "source_type": "新聞", "verified_on": "2026-11-01"}
+        w = joined(pp)
+        self.assertIn("一年內時事題只用到 1 科", w)
+        self.assertIn("來源只有 1 個", w)
+        self.assertIn("同一出版者太多", w)
+
+    def test_summary_and_teaching_model(self):
+        pp = science_paper()
+        del pp["meta"]["source_sampling"]
+        del find(pp, 5)["core_anchor"]
+        pp["groups"][0]["material"] = {"mode": "教學模型", "assumptions": "忽略摩擦"}
+        summary = [x for x in mine(pp) if "選填審查欄位有缺" in x]
+        self.assertEqual(len(summary), 1)
+        for key in ("core_anchor", "material.derivation", "meta.source_sampling"):
+            self.assertIn(key, summary[0])
+
+
+# ───────────── 社會 ─────────────
+
+STR = ["歷史", "地理", "公民"]
+CODE = {"歷史": "歷A-Ⅴ-1", "地理": "地Aa-Ⅴ-1", "公民": "公Aa-Ⅴ-1"}
+TGT = {"歷史": ["H1"], "地理": ["G1"], "公民": ["C1"]}
+KINDS = ["史料", "地圖", "統計圖表", "法規"]
+
+
+def social_item(n, strand, **kw):
+    out = {"num": n, "strand": strand, "codes": [CODE[strand]], "targets": TGT[strand], "stem": "依據上文，下列推論何者最適當？",
+           "options": opts(), "answer": "ABCD"[n % 4], "difficulty": "中", "points": 2, "hidden_concept": "比較利益",
+           "curriculum_alignment": {CODE[strand]: "考比較；證據在材料第二段；必修核心"}}
+    out.update(kw)
+    return out
+
+
+def social_paper():
+    singles = [social_item(n, s) for n, s in zip(range(1, 21), ["歷史"] * 7 + ["地理"] * 7 + ["公民"] * 6)]
+    grp, part1, part2 = [], [], []
+    for k, start in enumerate(range(21, 39, 3)):
+        gid = f"S{k}"
+        grp.append({"id": gid, "stimulus_text": MODERN, "cross_subject_removal": "刪掉地圖就判斷不出",
+                    "material": {"mode": "公有領域", "ref": "某史料", "stimulus_type": KINDS[k % 4]}})
+        part1 += [social_item(start + j, STR[j], group=gid, stimulus_removal="要用材料") for j in range(3)]
+    for k, start in enumerate(range(39, 66, 3)):
+        gid = f"T{k}"
+        grp.append({"id": gid, "stimulus_text": MODERN, "cross_subject_removal": "刪掉統計表就答不出",
+                    "material": {"mode": "公有領域", "ref": "某統計", "stimulus_type": KINDS[k % 4]}})
+        part2 += [social_item(start + j, STR[j], group=gid, stimulus_removal="要用材料", item_type="essay",
+                              evidence_units=["指出年份", "說明原因"], options=None, answer="說明") for j in range(3)]
+    for q in part2:
+        q.pop("options")
+    return {"meta": {"form": "gsat-社會", "subject": "社會", "exam": "學測", "stage": "高中", "title": "社會",
+                     "spec_read": "2026-12-01 讀過四節"},
+            "groups": grp,
+            "sections": [{"type": "choice", "title": "選擇題", "questions": singles + part1},
+                         {"type": "mixed", "title": "混合題或非選擇題", "questions": part2}]}
+
+
+class TestSocial(unittest.TestCase):
+    def test_good_paper_quiet(self):
+        pp = social_paper()
+        self.assertEqual(mine(pp), [])
+        same_errors(self, pp)
+
+    def test_single_after_group_and_trio(self):
+        pp = social_paper()
+        sec = pp["sections"][0]["questions"]
+        late = sec.pop(0)
+        late["num"] = 99
+        sec.append(late)
+        for q in pp["sections"][1]["questions"]:
+            q["strand"], q["codes"], q["targets"] = "歷史", [CODE["歷史"]], ["H1"]
+        w = joined(pp)
+        self.assertIn("第 99 題排在題組後面", w)
+        self.assertIn("三科合一的題組：第壹部分 6 組、第貳部分 0 組", w)
+        same_errors(self, pp)
+
+    def test_strand_code_target_mismatch(self):
+        pp = social_paper()
+        find(pp, 2)["codes"] = ["地Aa-Ⅴ-1"]
+        find(pp, 3)["targets"] = ["G2"]
+        w = joined(pp)
+        self.assertIn("代碼卻沒有任何「歷」開頭", w)
+        self.assertIn("測驗目標卻是 G2", w)
+
+    def test_summary_fields(self):
+        pp = social_paper()
+        del find(pp, 4)["strand"]
+        for k in ("targets", "curriculum_alignment", "hidden_concept"):
+            del find(pp, 5)[k]
+        del find(pp, 22)["stimulus_removal"]
+        del pp["groups"][0]["cross_subject_removal"]
+        del pp["meta"]["spec_read"]
+        find(pp, 6)["stem"] = "依據上文，兩岸政黨的主張何者正確？"
+        find(pp, 40)["evidence_units"] = []
+        pp["groups"][1]["stimulus_img"] = {"kind": "map"}
+        summary = [x for x in mine(pp) if "選填審查欄位有缺" in x]
+        self.assertEqual(len(summary), 1)
+        for key in ("strand", "targets", "curriculum_alignment", "hidden_concept", "stimulus_removal", "cross_subject_removal",
+                    "meta.spec_read", "neutrality", "evidence_units", "figure.grayscale_checked"):
+            self.assertIn(key, summary[0])
+
+    def test_twin_skin_swap(self):
+        pp = social_paper()
+        for n in (1, 2):
+            find(pp, n)["originality"] = {"skin_swap": "pass：要重新推理"}
+        self.assertIn("1／2 題的換皮自問一字不差", joined(pp))
+
+    def test_points_share_letters_spread_endings(self):
+        pp = social_paper()
+        for n in range(1, 8):
+            find(pp, n)["points"] = 6
+        for n in range(8, 20):
+            find(pp, n)["options"] = ["很長很長很長的選項內容。", "短", "短", "短"]
+        w = joined(pp)
+        self.assertIn("歷史、地理、公民配分占比", w)
+        self.assertIn("四個選項字數差超過 2 字", w)
+        self.assertIn("以「。」或「；」結尾", w)
+
+    def test_stimulus_kinds_news_and_production_note(self):
+        pp = social_paper()
+        for g in pp["groups"]:
+            g["material"]["stimulus_type"] = "史料"
+        find(pp, 1)["data_sources"] = [{"url": "https://news.example.com/a", "retrieved_at": "2026-11-01"}]
+        find(pp, 2)["stem"] = "（教學情境）依據上文推論何者最適當？"
+        w = joined(pp)
+        self.assertIn("材料類型只看得出 1 種", w)
+        self.assertIn("只有新聞", w)
+        self.assertIn("「教學情境」", w)
+
+
+# ───────────── 國寫 ─────────────
+
+M1 = "城市裡的步道越來越多，人們在下班後走進公園，有人說這是一種生活的節奏，也有人說這是逃離工作的方式。" * 11
+M2 = "雨落在窗上，像是誰在輕輕敲門，我想起小時候和祖母坐在屋簷下，看著水從瓦片邊緣一串一串滴下來。" * 7
+
+
+def writing_paper():
+    t1 = {"num": 1, "prompt": M1 + "（改寫自 某作者〈步道〉）\n請分項回答下列問題。",
+          "parts": [{"label": "問題（一）", "text": "根據上文，說明步道帶來的兩種生活態度。文長限80字以內（至多4行）", "max_chars": 80, "points": 4},
+                    {"label": "問題（二）", "text": "你認為哪一種較值得追求？文長限400字以內（至多19行）", "max_chars": 400, "points": 21}],
+          "material_sources": [{"ref": "某作者〈步道〉"}], "source_candidates": ["甲：入選", "乙：太長", "丙：重複"]}
+    t2 = {"num": 2, "prompt": M2 + "\n請以「雨後」為題，寫一篇文章，書寫你的經驗與感受。",
+          "material_sources": [{"ref": "某作者〈雨〉", "genre": "散文"}], "source_candidates": ["甲", "乙", "丙"]}
+    return {"meta": {"form": "gsat-國寫", "subject": "國文", "exam": "學測", "stage": "高中", "title": "國寫"},
+            "sections": [{"type": "writing", "title": "非選擇題", "questions": [t1, t2]}]}
+
+
+class TestWriting(unittest.TestCase):
+    def test_good_paper_quiet(self):
+        pp = writing_paper()
+        self.assertEqual(mine(pp), [])
+        same_errors(self, pp)
+
+    def test_affect_title_and_first_question(self):
+        pp = writing_paper()
+        find(pp, 2)["prompt"] = M2 + "\n談談你對這段文字的看法。"
+        find(pp, 1)["parts"][0]["text"] = "說明步道帶來的兩種生活態度。文長限80字以內"
+        w = joined(pp)
+        self.assertIn("沒有要求寫經驗、感受", w)
+        self.assertIn("沒印「請以「題目」為題」", w)
+        self.assertIn("問題（一）沒有指回材料", w)
+        same_errors(self, pp)
+
+    def test_material_length_source_and_fake_label(self):
+        pp = writing_paper()
+        find(pp, 1)["prompt"] = M1 * 2 + "（自擬材料）\n請分項回答下列問題。"
+        find(pp, 2)["prompt"] = M2 + "（Rain Songs by Someone）\n請以「雨後」為題，寫一篇文章，書寫你的經驗與感受。"
+        w = joined(pp)
+        self.assertIn("第一大題的材料", w)
+        self.assertIn("兩大題的材料都沒有行內出處", w)
+        self.assertIn("「自擬」", w)
+        find(pp, 2)["prompt"] = M2 + "（譯自 Rain Songs）\n請以「雨後」為題，寫一篇文章，書寫你的經驗與感受。"
+        self.assertIn("出處印了英文書名", joined(pp))
+
+    def test_short_task_and_voiceless_source(self):
+        pp = writing_paper()
+        find(pp, 2)["prompt"] = M2[:130] + "\n請以「雨後」為題，書寫你的經驗。"
+        find(pp, 2)["material_sources"] = [{"ref": "某機關新聞稿", "genre": "新聞稿"}]
+        w = joined(pp)
+        self.assertIn("公告或新聞稿", w)
+
+    def test_summary_fields(self):
+        pp = writing_paper()
+        for q in pp["sections"][0]["questions"]:
+            q.pop("source_candidates", None)
+        summary = [x for x in mine(pp) if "選填審查欄位有缺" in x]
+        self.assertEqual(len(summary), 1)
+        self.assertIn("source_candidates", summary[0])
+
+    def test_skeleton_writing_skipped(self):
+        pp = copy.deepcopy(writing_paper())
+        find(pp, 2)["prompt"] = "以「雨」為題寫一篇文章。"
+        self.assertEqual(mine(pp), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_GSAT_FIELDS_PY_13B580E065
+
+# mock-exam-builder/scripts/tests/test_gsat_fields_b.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_gsat_fields_b.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_gsat_fields_b.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_GSAT_FIELDS_B_PY_C4674FE131'
+# 門檻數字取自 niansia/taiwan-exam（MIT，© 2026 niansia）對 111～115 年學測官方卷的量測；測試為自己寫
+"""gsat_fields_b.py：學測卷面延伸檢查 B（數學、英文、跨科共通）。全部只提醒：開關 gsat_form，ERROR 清單一樣。
+
+執行（在技能資料夾）：python-tools-python -m unittest discover -s scripts/tests -p 'test_gsat_fields_b.py'
+"""
+import copy
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SCRIPTS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS))
+import gates  # noqa: E402
+import gsat_fields_b as B  # noqa: E402
+
+LONG = "這是一段為了測試而寫的材料文字，" * 14
+STEM_LONG = "某城市規劃一條環狀步道，沿途設有若干休息站，相鄰兩站的距離依序構成一個數列，" * 4 + "依題意作答。"
+_patch = None
+
+
+def setUpModule():
+    global _patch
+    _patch = mock.patch.object(B, "load_vocab", return_value=(None, None))  # 不依賴本機詞彙表
+    _patch.start()
+
+
+def tearDownModule():
+    _patch.stop()
+
+
+def run(paper, **cfg):
+    prof = gates.build_profile(paper)
+    # 這批的玩具卷字數比骨架卷門檻少：測內容規則時把門檻歸零（骨架卷略過另有測試）
+    cfg = gates.deep_merge({"gsat_form": {"skeleton_min_chars": {"數學": 0, "英語": 0, "國文": 0, "自然": 0, "社會": 0}}}, cfg)
+    prof["gates"] = gates.deep_merge(prof["gates"], cfg)
+    return gates.run_gates(paper, prof)
+
+
+def mine(res):
+    # 選填欄位摘要由 gates 跨模組彙整成一則【學測卷面】提醒，也算這批的輸出
+    return [w for w in res["warnings"] if "】學測：" in w]
+
+
+def summary(res):
+    """選填欄位摘要由 gates 跨模組彙整成一則【學測卷面】提醒。"""
+    lines = [w for w in res["warnings"] if "選填審查欄位有缺" in w]
+    assert len(lines) <= 1, lines
+    return lines[0] if lines else ""
+
+
+def joined(res):
+    return " ".join(mine(res))
+
+
+def same_errors(test, paper):
+    on, off = run(paper), run(paper, gsat_form={"level": "off"})
+    test.assertEqual(on["errors"], off["errors"])
+    test.assertEqual(mine(off), [])
+    return on
+
+
+def q(num, **kw):
+    out = {"num": num, "stem": "依題意作答。", "options": ["甲", "乙", "丙", "丁", "戊"], "answer": "A", "difficulty": "中"}
+    out.update(kw)
+    return out
+
+
+# ───────────── 數學 ─────────────
+
+FAMB = ["A-11B-1", "S-11B-1", "A-10-1", "A-10-1", "G-10-1", "G-10-5", "N-10-3", "D-10-1", "D-10-4", "D-10-2",
+        "G-11B-1", "N-10-1", "G-10-2", "F-11B-1", "D-11B-1", "G-11B-3", "N-10-6", "F-11B-2", "S-11B-2", "G-10-6"]
+ANS = "12345"
+
+
+def good_dd(k=3):
+    return {"decisions": [{"id": f"d{i}", "kind": "轉換", "trigger_evidence": f"條件{i}", "text": f"判斷{i}"} for i in range(k)],
+            "representation_shifts": 1, "condition_checks": 1, "expected_minutes": 4.25, "bottlenecks": ["甲", "乙"]}
+
+
+def math_paper(form="gsat-數學B", rich=True, stem=STEM_LONG):
+    items = []
+    for n in range(1, 21):
+        kind = "choice" if n <= 7 else "multi" if n <= 12 else "fill" if n <= 17 else ("choice" if n == 18 else "essay")
+        it = {"num": n, "stem": stem, "difficulty": "中", "codes": [FAMB[n - 1]], "estimated_p": 0.45, "points": 5}
+        if n == 1:
+            it["stem"] = stem + "已知矩陣 A。"
+        if kind in ("choice", "multi"):
+            it.update(options=["1", "2", "3", "4", "5"], answer=ANS[n % 5] if kind == "choice" else ["1", "3"] if n % 2 else ["2", "4", "5"])
+        if kind == "fill":
+            it.update(answer=["7"], answer_format="integer")
+        if n >= 18:
+            it.update(item_type=kind, points=3 if n == 18 else 6, difficulty="難", estimated_p=0.3)
+            it["stem"] = stem + ("（單選題，3分）" if n == 18 else "（非選擇題，6分）")
+        if rich:
+            it.update(difficulty_design=good_dd(4 if n >= 18 else 3), shortcut_search=["代特例", "看選項"], shortest_route="先化簡")
+        items.append(it)
+    return {"meta": {"form": form, "subject": "數學", "exam": "學測", "stage": "高中", "title": "數學"},
+            "sections": [{"type": "choice", "title": "單選", "questions": items[:7]},
+                         {"type": "multi", "title": "多選", "questions": items[7:12]},
+                         {"type": "fill", "title": "選填", "questions": items[12:17]},
+                         {"type": "mixed", "title": "混合", "questions": items[17:]}]}
+
+
+def item(pp, n):
+    return next(x for s in pp["sections"] for x in s["questions"] if x["num"] == n)
+
+
+class TestMath(unittest.TestCase):
+    def test_rich_paper_is_quiet(self):
+        res = same_errors(self, math_paper())
+        self.assertEqual(mine(res), [], mine(res))
+
+    def test_missing_records_merged_into_one(self):
+        res = same_errors(self, math_paper(rich=False))
+        lines = [w for w in res["warnings"] if "選填審查欄位有缺" in w]
+        self.assertEqual(len(lines), 1)  # 跨模組合併成一則（gates 彙整）
+        self.assertIn("20 題缺", lines[0])
+        self.assertIn("difficulty_design、shortcut_search", lines[0])
+        self.assertIn("shortest_route", lines[0])
+
+    def test_printed_fiction_source_photo(self):
+        pp = math_paper()
+        item(pp, 3)["stem"] = STEM_LONG + "本題情境為模擬資料。照片：某網站"
+        item(pp, 4)["solution"] = "數據改寫自某報告。"
+        w = joined(same_errors(self, pp))
+        self.assertIn("虛構或模擬的聲明", w)
+        self.assertIn("4「改寫自」", w)
+        self.assertIn("照片權利資訊", w)
+
+    def test_fraction_fill_wording(self):
+        pp = math_paper()
+        item(pp, 13).update(answer=["3/4"], answer_format="fraction")
+        self.assertIn("第 13 題是分數答案", joined(same_errors(self, pp)))
+        item(pp, 13)["stem"] = STEM_LONG + "求比值。（化為最簡分數）"
+        self.assertNotIn("分數答案", joined(run(pp)))
+
+    def test_matrix_code_without_matrix(self):
+        pp = math_paper()
+        item(pp, 1)["stem"] = STEM_LONG
+        self.assertIn("矩陣代碼 A-11B-1", joined(same_errors(self, pp)))
+        self.assertNotIn("矩陣代碼", joined(run(math_paper())))
+
+    def test_short_choice_median(self):
+        self.assertIn("字數中位數", joined(same_errors(self, math_paper(stem="依題意作答。"))))
+
+    def test_decisions_thresholds(self):
+        pp = math_paper(form="gsat-數學A")
+        for n in (1, 3):
+            item(pp, n)["difficulty_design"] = good_dd(2)
+        w = joined(same_errors(self, pp))
+        self.assertIn("第 3（預估通過率 0.45 的選擇題、不是段首，2 個，要 3）", w)
+        self.assertNotIn("第 1（", w)
+        pb = math_paper()
+        item(pb, 1)["difficulty_design"] = good_dd(2)
+        self.assertIn("1（數B 標中", joined(run(pb)))
+
+    def test_math_b_opening_fills(self):
+        pp = math_paper()
+        item(pp, 13)["difficulty_design"] = dict(good_dd(3), representation_shifts=0, condition_checks=1)
+        self.assertIn("數B 前三題選填 13", joined(same_errors(self, pp)))
+
+    def test_trial_feedback_tightens_math_a(self):
+        pp = math_paper(form="gsat-數學A")
+        for n in range(1, 4):
+            item(pp, n).update(difficulty_design=good_dd(2), estimated_p=0.7, difficulty="易")
+        pp["meta"]["trial_feedback"] = "試作 30 人"
+        self.assertIn("試作回饋", joined(same_errors(self, pp)))
+        del pp["meta"]["trial_feedback"]
+        self.assertNotIn("試作回饋", joined(run(pp)))
+
+    def test_near_value_and_three_decision_points_and_minutes(self):
+        pp = math_paper()
+        for n in range(1, 21):
+            item(pp, n)["difficulty_design"]["expected_minutes"] = 2
+        for n in (2, 3, 4):
+            item(pp, n)["difficulty_design"]["near_value"] = True
+        res = same_errors(self, pp)
+        w = joined(res)
+        self.assertIn("加總 40 分鐘", w)
+        self.assertIn("近值選項", w)
+        self.assertIn("near_value_from", summary(res))
+        pp = math_paper()
+        for n in range(3, 18):
+            item(pp, n).update(difficulty_design=dict(good_dd(2)), estimated_p=0.7, difficulty="易")
+        self.assertIn("配分合計", joined(run(pp)))
+
+    def test_mixed_codes_dup_ids_bottlenecks(self):
+        pp = math_paper()
+        item(pp, 19)["codes"] = []
+        item(pp, 20)["difficulty_design"]["bottlenecks"] = ["只有一個"]
+        item(pp, 5)["difficulty_design"]["decisions"][1]["id"] = "d0"
+        w = joined(same_errors(self, pp))
+        self.assertIn("混合題第 19 題沒寫 codes", w)
+        self.assertIn("1 個 bottlenecks", w)
+        self.assertIn("id 重複", w)
+
+    def test_single_letter_spread(self):
+        pp = math_paper()
+        for n in range(1, 8):
+            item(pp, n)["answer"] = "1"
+        item(pp, 18)["answer"] = "1"
+        self.assertIn("單選正解字母分布不平均", joined(same_errors(self, pp)))
+
+    def test_gate_level_off_hides_its_warnings(self):
+        pp = math_paper(stem="依題意作答。")
+        self.assertIn("字數中位數", joined(run(pp)))
+        self.assertNotIn("字數中位數", joined(run(pp, math={"level": "off"})))
+
+
+# ───────────── 來源與時事（跨科） ─────────────
+
+class TestSources(unittest.TestCase):
+    def test_source_records(self):
+        pp = math_paper()
+        item(pp, 2)["data_sources"] = [{"url": "http://a.example.com/x", "retrieved_at": "2026-01-02"}]
+        item(pp, 2)["current_context"] = {"freshness": "evergreen", "outside_knowledge": False}
+        pp["meta"]["editorial_lock"] = "2026-01-01"
+        res = same_errors(self, pp)
+        w = joined(res) + summary(res)
+        self.assertIn("網址是 http", w)
+        self.assertIn("取用日晚於出題日", w)
+        self.assertIn("同一個來源家族（example.com）", w)
+        self.assertIn("data_sources.publisher", w)
+        full = {"url": "https://www.stat.gov.tw/a", "retrieved_at": "2025-12-01", "publisher": "主計總處", "title": "物價",
+                "rights": "政府資料開放授權", "verified": True, "verified_facts": ["CPI 2.1%"], "primary": True}
+        other = dict(full, url="https://data.moenv.gov.tw/b", publisher="環境部")
+        item(pp, 2)["data_sources"] = [full, other]
+        self.assertNotIn("時事與來源】學測", " ".join(run(pp)["warnings"]))
+
+    def test_trend_items_counted_apart_and_source_count(self):
+        pp = english_paper()
+        pp["meta"]["editorial_lock"] = "2026-10-01"
+        cc_recent = {"freshness": "recent", "event_date": "2026-08-01", "published_at": "2026-08-02", "relation": "給數據",
+                     "removal_test": "拿掉就算不出", "source": "同一則"}
+        for n in range(35, 39):
+            item(pp, n)["current_context"] = dict(cc_recent)
+        for n in range(39, 43):
+            item(pp, n)["current_context"] = dict(cc_recent, freshness="trend")
+        w = joined(same_errors(self, pp))
+        self.assertIn("有 4 題是趨勢", w)
+        self.assertIn("只用了 1 個不同來源", w)
+
+
+# ───────────── 英文 ─────────────
+
+WORDS = "the quick brown fox jumps over a lazy dog near our quiet river bank today".split()
+
+
+def words(k):
+    return " ".join((WORDS * 40)[:k])
+
+
+def english_paper():
+    groups, items = [], []
+    plan = [("G1", 11, 15, 200), ("G2", 16, 20, 200), ("G3", 21, 30, 300), ("G4", 31, 34, 260),
+            ("G5", 35, 38, 330), ("G6", 39, 42, 330), ("G7", 43, 46, 330)]
+    for gid, a, b, k in plan:
+        groups.append({"id": gid, "stimulus_text": words(k) + " " + " ".join(f"__{n}__" for n in range(a, b + 1)), "inline_blanks": True})
+    bank = [f"word{i}" for i in range(10)]
+    four = iter("ABCD" * 8)  # 1～20、35～46 共 32 題四選一，各字母 8 次
+    for n in range(1, 47):
+        opts = ["make up", "give in", "set off", "turn on"] if 11 <= n <= 14 else ["alpha", "beta", "gamma", "delta"]
+        it = {"num": n, "stem": words(15) if n <= 10 else "", "options": opts, "answer": None, "difficulty": "中",
+              "reasoning_span": "cross_sentence" if n <= 34 else "cross_paragraph", "reasoning_ops": ["擷取", "連結", "推論"],
+              "distractor_competition": ["x", "y", "z"]}
+        if n <= 10:
+            it["vocabulary_challenge"] = {"band": "中偏難" if n <= 5 else "中", "cross_clause": n <= 7}
+        if 21 <= n <= 30:
+            it.update(options=bank, answer="ABCDEFGHIJ"[n - 21])
+        if 31 <= n <= 34:
+            it.update(options=["s1", "s2", "s3", "s4", "s5"], answer="ABCD"[n - 31])
+        if n >= 35:
+            it["evidence_span"] = "第二段"
+        if it["answer"] is None:
+            it["answer"] = next(four)
+        for gid, a, b, _ in plan:
+            if a <= n <= b:
+                it["group"] = gid
+        items.append(it)
+    groups.append({"id": "G8", "stimulus_text": words(400) + " <table><tr><td>1</td></tr></table>"})
+    mixed = [{"num": 47, "stem": "填空", "item_type": "fill", "answer": "running", "group": "G8", "evidence_span": "表格"},
+             {"num": 48, "stem": "填空", "item_type": "fill", "answer": "faster", "group": "G8", "evidence_span": "表格"},
+             {"num": 49, "stem": "選出", "item_type": "multi", "options": list("abcdef"), "answer": "AB", "group": "G8",
+              "evidence_span": "表格", "distractor_competition": ["x"]},
+             {"num": 50, "stem": "簡答", "item_type": "fill", "answer": "in the end", "group": "G8", "evidence_span": "表格"}]
+    essay = [{"num": n, "stem": "翻譯", "rubric": "每個錯誤扣 0.5 分，同樣錯誤只扣一次"} for n in (1, 2)]
+    prompt = "提示︰你的學校要辦活動。請寫一篇英文作文，文長至少 120 個單詞。第一段描述活動內容，第二段說明你的看法。"
+    return {"meta": {"form": "gsat-英文", "subject": "英語", "exam": "學測", "stage": "高中", "title": "英文"},
+            "groups": groups,
+            "sections": [{"type": "choice", "title": "選擇", "questions": items}, {"type": "mixed", "title": "混合題", "questions": mixed},
+                         {"type": "essay", "title": "中譯英", "questions": essay},
+                         {"type": "writing", "title": "英文作文", "questions": [{"num": 1, "prompt": prompt}]}]}
+
+
+class TestEnglish(unittest.TestCase):
+    def quiet(self, pp):
+        return [w for w in mine(same_errors(self, pp)) if "時事與來源" not in w]
+
+    def test_good_paper_quiet_except_topicality(self):
+        self.assertEqual(self.quiet(english_paper()), [])
+        w = joined(run(english_paper()))
+        self.assertIn("近期文章", w)
+        self.assertIn("趨勢來源", w)
+
+    def test_vocab_stem_47_answer_and_solution(self):
+        pp = english_paper()
+        item(pp, 2)["stem"] = "too short"
+        item(pp, 47)["answer"] = "ran fast"
+        item(pp, 48)["solution"] = "比較級"
+        w = joined(same_errors(self, pp))
+        self.assertIn("2（2 字）", w)
+        self.assertIn("第 47 題的答案要是一個單詞", w)
+        self.assertIn("第 48 題的詳解", w)
+
+    def test_vocab_answers_and_challenge(self):
+        pp = english_paper()
+        for n in range(1, 11):
+            item(pp, n)["answer"] = "A"
+            item(pp, n)["vocabulary_challenge"] = {"band": "簡單"}
+        w = joined(same_errors(self, pp))
+        self.assertIn("詞彙 1～10 題的正解", w)
+        self.assertIn("簡單錨題 10 題", w)
+        del item(pp, 3)["vocabulary_challenge"]
+        line = summary(run(pp))
+        self.assertIn("vocabulary_challenge：第 3 題", line)
+
+    def test_reasoning_ops_by_position(self):
+        pp = english_paper()
+        item(pp, 33).update(reasoning_ops=["擷取", "推論"], difficulty="易")
+        self.assertIn("第 33（2 個）", joined(same_errors(self, pp)))
+
+    def test_passage_words_phrases_bank_mixed(self):
+        pp = english_paper()
+        pp["groups"][0]["stimulus_text"] = words(120)
+        pp["groups"][7]["stimulus_text"] = words(400)
+        for n in range(11, 15):
+            item(pp, n)["options"] = ["alpha", "beta", "gamma", "delta"]
+        item(pp, 25)["options"] = [f"other{i}" for i in range(10)]
+        w = joined(same_errors(self, pp))
+        self.assertIn("綜合測驗 G1 120 字", w)
+        self.assertIn("只有 0 題的選項是片語", w)
+        self.assertIn("21～30 題要共用同一組 10 個選項", w)
+        self.assertIn("沒有圖或表格", w)
+
+    def test_translation_rubric_and_writing_prompt(self):
+        pp = english_paper()
+        pp["sections"][2]["questions"][0]["rubric"] = "整體給分"
+        pp["sections"][3]["questions"][0]["prompt"] = "Write an essay. 請寫英文作文（20分），至少 120 個單詞。"
+        w = joined(same_errors(self, pp))
+        self.assertIn("中譯英第 1 題的 rubric", w)
+        self.assertIn("以「提示︰」開頭", w)
+        self.assertIn("第一段、第二段", w)
+        self.assertIn("不印配分", w)
+        self.assertIn("用中文寫", w)
+
+    def test_vocab_levels_with_list(self):
+        pp = english_paper()
+        entries = {"alpha": 6, "beta": 6, "gamma": 2, "delta": 2, "fox": 1, "quick": 1, "brown": 1, "jumps": 1, "over": 1,
+                   "lazy": 3, "near": 1, "quiet": 2, "river": 1, "bank": 1, "today": 1}
+        entries.update({f"word{i}": 1 for i in range(10)})
+        pp["groups"][4]["stimulus_text"] += " a perplexing omen"
+        item(pp, 35)["options"] = ["perplexing", "beta", "gamma", "delta"]
+        with mock.patch.object(B, "load_vocab", return_value=("測試表", entries)):
+            w = joined(same_errors(self, pp))
+        self.assertIn("第 6 級 6 個", w)
+        self.assertIn("第 4 級以上只有 0 個", w)
+        self.assertIn("G5:perplexing", w)
+        self.assertNotIn("omen", w)
+
+
+# ───────────── 國綜、國寫、多選 ─────────────
+
+def chinese_paper(flag=0):
+    items = [q(n, options=["甲", "乙", "丙", "丁"], answer="ABCD"[n % 4], points=2) for n in range(1, 25)]
+    for it in items[:flag]:
+        it["core_classical"] = True
+    multi = [q(n, item_type="multi", answer=["AB", "BCD", "CE", "AD", "BE", "ACD", "DE"][n - 25], points=4) for n in range(25, 32)]
+    mixed = [{"num": n, "stem": "閱讀後回答：", "item_type": "essay", "points": 4} for n in (32, 33, 34)]
+    return {"meta": {"form": "gsat-國文綜合", "subject": "國文", "exam": "學測", "stage": "高中", "title": "國綜"},
+            "sections": [{"type": "choice", "title": "單選", "questions": items}, {"type": "multi", "title": "多選", "questions": multi},
+                         {"type": "mixed", "title": "混合", "questions": mixed}]}
+
+
+class TestChineseWriting(unittest.TestCase):
+    def test_core_classical(self):
+        self.assertIn("沒有題目標 core_classical", joined(same_errors(self, chinese_paper())))
+        self.assertIn("占 7%", joined(run(chinese_paper(flag=3))))
+        self.assertNotIn("core_classical", joined(run(chinese_paper(flag=11))))
+
+    def test_multi_spread(self):
+        pp = chinese_paper(flag=11)
+        self.assertNotIn("多選題的正解太規律", joined(run(pp)))
+        for x in pp["sections"][1]["questions"]:
+            x["answer"] = "AB"
+        w = joined(same_errors(self, pp))
+        self.assertIn("從來不是正解", w)
+        self.assertIn("每題都是正解", w)
+        self.assertIn("全都是 2 個", w)
+
+    def writing(self, p1, p2, trend=False):
+        t1 = {"num": 1, "prompt": p1}
+        if trend:
+            t1["current_context"] = {"freshness": "trend", "event_date": "2026-03-01", "published_at": "2026-03-02",
+                                     "relation": "材料", "removal_test": "沒有就寫不出"}
+        return {"meta": {"form": "gsat-國寫", "subject": "國文", "exam": "學測", "stage": "高中", "title": "國寫",
+                         "editorial_lock": "2026-10-01"},
+                "sections": [{"type": "writing", "title": "非選擇題", "questions": [t1, {"num": 2, "prompt": p2}]}]}
+
+    def test_writing_material_and_trend(self):
+        w = joined(same_errors(self, self.writing(LONG * 2, LONG)))
+        self.assertIn("較長的一題 448 字", w)
+        self.assertIn("較短的一題 224 字", w)
+        self.assertIn("趨勢來源", w)
+        self.assertEqual(mine(run(self.writing(LONG * 3, LONG * 2, trend=True))), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_GSAT_FIELDS_B_PY_C4674FE131
+
+# mock-exam-builder/scripts/tests/test_gsat_form.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_gsat_form.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_gsat_form.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_GSAT_FORM_PY_23B599BDEB'
+# 數字取自 niansia/taiwan-exam（MIT，© 2026 niansia）對 111～115 年學測官方卷的量測；測試為自己寫
+"""0.10.1：gates.py「學測卷面」關卡（只提醒）、選項庫照字母序的小族群提醒、layout.py 讀 item_type 與印大標題、
+forms.json 的 115 年資料更正、學測社會骨架不預設（1）。
+
+執行（在技能資料夾）：python-tools-python -m unittest discover -s scripts/tests -p 'test_gsat_form*.py'
+"""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS))
+import gates  # noqa: E402
+import layout  # noqa: E402
+import workflow  # noqa: E402
+
+LONG = "這是一段為了測試而寫的材料文字，" * 14
+
+
+def run(paper, **gates_cfg):
+    prof = gates.build_profile(paper)
+    if gates_cfg:
+        prof["gates"] = gates.deep_merge(prof["gates"], gates_cfg)
+    return gates.run_gates(paper, prof)
+
+
+def form_warns(res):
+    return [w for w in res["warnings"] if w.startswith("【學測卷面】")]
+
+
+def errors_without_gate(test, paper):
+    """新關卡只提醒：開關它，ERROR 清單（＝結束碼）一模一樣。"""
+    on = run(paper)
+    off = run(paper, gsat_form={"level": "off"})
+    test.assertEqual(on["errors"], off["errors"])
+    return on
+
+
+def q(num, **kw):
+    out = {"num": num, "stem": "依題意作答。", "options": ["甲", "乙", "丙", "丁", "戊"], "answer": "A", "difficulty": "中"}
+    out.update(kw)
+    return out
+
+
+# ───────────── 國寫 ─────────────
+
+def writing_paper(parts=None, prompt="閱讀材料後作答。文長限 400 字。"):
+    t1 = {"num": 1, "prompt": prompt, "parts": parts if parts is not None else [
+        {"label": "問題（一）", "text": "文長限80字以內（至多4行）", "max_chars": 80, "points": 4},
+        {"label": "問題（二）", "text": "文長限400字以內（至多19行）", "max_chars": 400, "points": 21}]}
+    t2 = {"num": 2, "prompt": "以「雨」為題寫一篇文章。"}
+    return {"meta": {"form": "gsat-國寫", "subject": "國文", "exam": "學測", "stage": "高中", "title": "國寫"},
+            "sections": [{"type": "writing", "title": "非選擇題", "questions": [t1, t2]}]}
+
+
+class TestWriting(unittest.TestCase):
+    def test_short_material_and_merged_parts_warn(self):
+        res = errors_without_gate(self, writing_paper(parts=[{"label": "一", "max_chars": 480, "points": 25}]))
+        w = " ".join(form_warns(res))
+        self.assertIn("942", w)
+        self.assertIn("問題（一）80 字 4 分", w)
+
+    def test_one_task_warns(self):
+        pp = writing_paper()
+        pp["sections"][0]["questions"] = pp["sections"][0]["questions"][:1]
+        self.assertTrue(any("兩大題" in x for x in form_warns(run(pp))))
+
+    def test_full_material_passes(self):
+        pp = writing_paper(prompt=LONG * 5)
+        self.assertEqual(form_warns(errors_without_gate(self, pp)), [])
+
+
+# ───────────── 自然 ─────────────
+
+DISC = ["物理", "化學", "生物", "地科"]
+
+
+def science_paper(*, interleave=False, ask=True, groups=True, cross=2):
+    items, grp = [], []
+    multis = {3, 6, 9, 11, 14, 20, 22, 25, 27, 30, 33, 35}
+    for n in range(1, 37):
+        d = DISC[(n - 1) % 4] if interleave else DISC[(n - 1) // 9]
+        it = q(n, strand=d)
+        if n in multis:
+            it.update(item_type="multi", answer="AC", stem="下列敘述何者正確？（應選 2 項）" if ask else "下列敘述何者正確？")
+        items.append(it)
+    if groups:
+        for gid, nums in (("A", (1, 2)), ("B", (10, 11)), ("C", (19, 20))):
+            grp.append({"id": gid, "nums": list(nums), "stimulus_text": LONG})
+            for n in nums:
+                items[n - 1]["group"] = gid
+    mixed = []
+    for k in range(6):
+        gid = f"M{k}"
+        nums = list(range(37 + k * 3, 40 + k * 3))
+        grp.append({"id": gid, "nums": nums, "stimulus_text": LONG})
+        for j, n in enumerate(nums):
+            d = DISC[k % 4]
+            if k < cross and j == 1:
+                d = DISC[(k + 1) % 4]
+            mixed.append({"num": n, "stem": "說明理由。", "group": gid, "strand": d, "item_type": "essay", "difficulty": "中"})
+    return {"meta": {"form": "gsat-自然", "subject": "自然", "exam": "學測", "stage": "高中", "title": "自然"},
+            "groups": grp,
+            "sections": [{"type": "choice", "title": "選擇題", "questions": items},
+                         {"type": "mixed", "title": "混合題或非選擇題", "questions": mixed}]}
+
+
+class TestScience(unittest.TestCase):
+    def test_good_paper_has_no_form_warning(self):
+        w = form_warns(errors_without_gate(self, science_paper()))
+        self.assertEqual([x for x in w if "reasoning_ops" not in x], [])
+
+    def test_interleaved_disciplines_warn(self):
+        w = " ".join(form_warns(errors_without_gate(self, science_paper(interleave=True))))
+        self.assertIn("第 1～9 題混了", w)
+
+    def test_missing_ask_and_mismatch(self):
+        w = " ".join(form_warns(run(science_paper(ask=False))))
+        self.assertIn("沒印「（應選 n 項）」", w)
+        pp = science_paper()
+        pp["sections"][0]["questions"][2]["stem"] = "（應選 3 項）"
+        self.assertIn("和答案數不同", " ".join(form_warns(run(pp))))
+
+    def test_no_part1_groups_and_no_cross_groups(self):
+        w = " ".join(form_warns(errors_without_gate(self, science_paper(groups=False, cross=0))))
+        self.assertIn("1～36 題只有 0 個題組", w)
+        self.assertIn("用到兩科以上", w)
+
+
+# ───────────── 社會 ─────────────
+
+def social_paper(codes, label="", n=4):
+    items = [q(i, options=["甲", "乙", "丙", "丁"], codes=list(codes)) for i in range(1, n + 1)]
+    essay = {"num": n + 1, "stem": "說明。", "parts": [{"label": label, "text": "寫出理由"}], "difficulty": "中"}
+    return {"meta": {"form": "gsat-社會", "subject": "社會", "exam": "學測", "stage": "高中", "title": "社會"},
+            "sections": [{"type": "choice", "title": "選擇題", "questions": items},
+                         {"type": "essay", "title": "非選", "questions": [essay]}]}
+
+
+class TestSocial(unittest.TestCase):
+    def test_performance_and_elective_codes_warn(self):
+        w = " ".join(form_warns(errors_without_gate(self, social_paper(["歷1b-Ⅴ-2", "歷Zz-Ⅴ-9"]))))
+        self.assertIn("學習表現碼", w)
+        self.assertIn("部定必修", w)
+
+    def test_required_code_passes_and_V_letter_ok(self):
+        self.assertEqual(form_warns(run(social_paper(["歷A-Ⅴ-1", "地Aa-V-1"]))), [])
+
+    def test_part_label_warns(self):
+        self.assertTrue(any("（1）（2）" in x for x in form_warns(run(social_paper(["歷A-Ⅴ-1"], label="(1)")))))
+
+
+# ───────────── 數學 ─────────────
+
+FAMB = ["A-11B-1", "S-11B-1", "A-10-1", "A-10-1", "G-10-1", "G-10-5", "N-10-3", "D-10-1", "D-10-4", "D-10-2",
+        "G-11B-1", "N-10-1", "G-10-2", "F-11B-1", "D-11B-1", "G-11B-3", "N-10-6", "F-11B-2", "S-11B-2", "G-10-6"]
+
+
+def math_paper(codes=FAMB, p=0.35, marks=True):
+    items = [q(n, options=["1", "2", "3", "4", "5"], answer="1", codes=[codes[n - 1]], estimated_p=p, points=5) for n in range(1, 18)]
+    mixed = [q(18, options=["1", "2", "3", "4", "5"], answer="1", item_type="choice", codes=[codes[17]], estimated_p=p, points=3,
+               stem="依上題回答。（單選題，3分）" if marks else "依上題回答。"),
+             {"num": 19, "stem": "說明。（非選擇題，6分）" if marks else "說明。", "item_type": "essay", "codes": [codes[18]], "estimated_p": p, "points": 6, "difficulty": "難"},
+             {"num": 20, "stem": "求值。（非選擇題，6分）", "item_type": "essay", "codes": [codes[19]], "estimated_p": p, "points": 6, "difficulty": "難"}]
+    return {"meta": {"form": "gsat-數學B", "subject": "數學", "exam": "學測", "stage": "高中", "title": "數B"},
+            "sections": [{"type": "choice", "title": "單選", "questions": items},
+                         {"type": "mixed", "title": "混合", "questions": mixed}]}
+
+
+class TestMath(unittest.TestCase):
+    def test_good_b_paper(self):
+        self.assertEqual(form_warns(errors_without_gate(self, math_paper())), [])
+
+    def test_a_code_in_b_paper_and_easy_paper(self):
+        codes = list(FAMB)
+        codes[0] = "G-11A-2"
+        w = " ".join(form_warns(errors_without_gate(self, math_paper(codes=codes, p=0.8))))
+        self.assertIn("G-11A-2 是數學A的代碼", w)
+        self.assertIn("比官方卷容易", w)
+        self.assertIn("缺 矩陣", w)
+
+    def test_score_marks(self):
+        w = " ".join(form_warns(run(math_paper(marks=False))))
+        self.assertIn("第 18 題題幹結尾", w)
+        self.assertIn("第 19 題題幹結尾", w)
+
+    def test_official_level_not_called_too_hard(self):
+        res = run(math_paper(p=0.42))
+        self.assertFalse(any("平均預估通過率" in x and "0.45" in x for x in res["warnings"]), res["warnings"])
+
+
+# ───────────── 英文、國綜 ─────────────
+
+def english_paper(span=True, opts49=6):
+    items = []
+    for n in range(1, 47):
+        it = q(n, options=["a", "b", "c", "d"])
+        if span:
+            it["reasoning_span"] = "cross_sentence" if n <= 34 else "cross_paragraph"
+        items.append(it)
+    mixed = [{"num": 47, "stem": "填空", "item_type": "fill", "answer": "x"}, {"num": 48, "stem": "填空", "item_type": "fill", "answer": "y"},
+             q(49, item_type="multi", options=["a", "b", "c", "d", "e", "f"][:opts49], answer="AB"),
+             {"num": 50, "stem": "簡答", "item_type": "fill", "answer": "z"}]
+    return {"meta": {"form": "gsat-英文", "subject": "英語", "exam": "學測", "stage": "高中", "title": "英文"},
+            "sections": [{"type": "choice", "title": "選擇", "questions": items}, {"type": "mixed", "title": "混合題", "questions": mixed},
+                         {"type": "writing", "title": "英文作文", "questions": [{"num": 1, "prompt": "提示：文長至少 120 個單詞。"}]}]}
+
+
+def chinese_paper(first="下列「」內的字，讀音前後相同的是", ask25=False, limit=40):
+    items = [q(n, options=["甲", "乙", "丙", "丁"]) for n in range(1, 25)]
+    items[0]["stem"], items[1]["stem"] = first, "下列文句，完全沒有錯別字的是"
+    multi = [q(n, item_type="multi", answer="AB", stem="（應選 2 項）" if ask25 and n == 25 else "選出正確的") for n in range(25, 32)]
+    multi[5]["group"] = multi[6]["group"] = "G9"
+    mixed = [{"num": n, "stem": "閱讀後回答下列問題：", "item_type": "essay",
+              "parts": [{"label": "（1）", "text": f"{limit}字以內", "points": 4}]} for n in (32, 33, 34)]
+    mixed += [q(n, options=["甲", "乙", "丙", "丁"], item_type="choice") for n in (35, 36)]
+    return {"meta": {"form": "gsat-國文綜合", "subject": "國文", "exam": "學測", "stage": "高中", "title": "國綜"},
+            "groups": [{"id": "G9", "nums": [30, 31], "stimulus_text": LONG}],
+            "sections": [{"type": "choice", "title": "單選", "questions": items}, {"type": "multi", "title": "多選", "questions": multi},
+                         {"type": "mixed", "title": "混合", "questions": mixed}]}
+
+
+class TestEnglishChinese(unittest.TestCase):
+    def test_english_span_and_49_options(self):
+        self.assertEqual([x for x in form_warns(errors_without_gate(self, english_paper())) if "詞彙題" not in x], [])
+        w = " ".join(form_warns(run(english_paper(span=False, opts49=5))))
+        self.assertIn("reasoning_span", w)
+        self.assertIn("第 49 題 5 個選項，卷型 6 個", w)
+
+    def test_chinese_positions(self):
+        self.assertEqual([x for x in form_warns(errors_without_gate(self, chinese_paper())) if "reasoning_ops" not in x], [])
+        w = " ".join(form_warns(errors_without_gate(self, chinese_paper(first="下列詞語", ask25=True, limit=60))))
+        self.assertIn("第 1 題", w)
+        self.assertIn("不預告正確選項數", w)
+        self.assertIn("4 分卻給 60 字", w)
+
+    def test_old_layout_order_is_only_a_warning(self):
+        pp = chinese_paper()
+        mixed = pp["sections"][2]["questions"]
+        mixed[0], mixed[3] = dict(mixed[3], num=32), dict(mixed[0], num=35)
+        res = errors_without_gate(self, pp)
+        self.assertTrue(any("115 年架構" in x for x in form_warns(res)))
+
+
+# ───────────── 答案鍵：選項庫 ─────────────
+
+class TestBankOrder(unittest.TestCase):
+    def paper(self, answers):
+        qs = [q(31 + i, options=list("ABCDE"), answer=a, group="G4") for i, a in enumerate(answers)]
+        return {"meta": {"form": "gsat-英文", "subject": "英語", "exam": "學測", "stage": "高中", "title": "x"},
+                "groups": [{"id": "G4", "nums": [31, 32, 33, 34], "stimulus_text": LONG}],
+                "sections": [{"type": "choice", "title": "篇章結構", "questions": qs}]}
+
+    def test_four_items_in_order_is_a_warning_not_error(self):
+        res = run(self.paper("ABCD"))
+        self.assertTrue(any("照字母順序" in w for w in res["warnings"]))
+        self.assertFalse(any("照" in e and "字母" in e for e in res["errors"]))
+
+    def test_shuffled_passes(self):
+        self.assertFalse(any("照字母順序" in w for w in run(self.paper("CAEB"))["warnings"]))
+
+    def test_hint_function(self):
+        rows = [(n, None, None) for n in range(21, 31)]
+        self.assertIn("連續 5 題", gates.bank_order_hint(list("JABCDEGIFH"), tuple("ABCDEFGHIJ"), rows))
+        self.assertIsNone(gates.bank_order_hint(list("CAJ"), tuple("ABCDEFGHIJ"), rows))
+
+
+# ───────────── 版面與資料 ─────────────
+
+class TestLayoutAndData(unittest.TestCase):
+    def test_qtype_reads_item_type(self):
+        self.assertEqual(layout.qtype({"type": "choice"}, {"item_type": "multi"}), "multi")
+        self.assertEqual(layout.qtype({"type": "mixed"}, {"item_type": "choice"}), "choice")
+        self.assertEqual(layout.qtype({"type": "mixed"}, {}), "essay")
+
+    def test_heading_and_mixed_directions_render(self):
+        pp = science_paper()
+        pp["meta"]["time_minutes"] = 110
+        pp["sections"][0]["heading"] = ["第壹部分、選擇題（占72分）"]
+        pp["sections"][0]["points_each"] = 2
+        with tempfile.TemporaryDirectory() as t:
+            res = layout.render(pp, Path(t) / "out", "official", base=Path(t), pdf=False)
+            html = Path(res["files"]["questions"]["html"]).read_text(encoding="utf-8")
+        self.assertIn("第壹部分、選擇題（占72分）", html)
+        self.assertIn("含單選題及多選題", html)
+        self.assertIn("本部分共有 6 題組", html)
+
+    def test_forms_115_corrections(self):
+        f = json.loads((SCRIPTS.parent / "assets" / "forms.json").read_text(encoding="utf-8"))["forms"]
+        cn = [b for b in f["gsat-國文綜合"]["layout"] if b["type"] == "mixed"][0]["parts"]
+        self.assertEqual([cn[str(n)]["item_type"] for n in range(32, 37)], ["essay"] * 3 + ["choice"] * 2)
+        self.assertEqual(sum(cn[str(n)]["points"] for n in range(32, 37)), 24)
+        en = f["gsat-英文"]
+        self.assertEqual([b for b in en["layout"] if b["type"] == "mixed"][0]["parts"]["49"]["options"], 6)
+        self.assertEqual(len(en["sections"]), 10)
+        mb = [b for b in f["gsat-數學B"]["layout"] if b["type"] == "mixed"][0]["parts"]
+        self.assertEqual((mb["19"]["points"], mb["20"]["points"]), (6, 6))
+        self.assertEqual(sum(b.get("multi", 0) for b in f["gsat-自然"]["layout"] if b.get("strand_block")), 12)
+        for key in ("gsat-數學A", "gsat-數學B"):
+            self.assertTrue(f[key]["unit_families"]["required"])
+
+    def test_english_headings_attach_to_sections(self):
+        f = json.loads((SCRIPTS.parent / "assets" / "forms.json").read_text(encoding="utf-8"))["forms"]["gsat-英文"]
+        slots = workflow.slots_from_layout({"layout": f["layout"], "options_per_choice": 4})
+        secs = workflow.section_plan({"section_titles": f["sections"]}, slots)
+        heads = {s["name"]: s.get("heading") for s in secs}
+        self.assertEqual(heads["詞彙題"], ["第壹部分、選擇題（占62分）"])
+        self.assertEqual(heads["中譯英"], ["第參部分、非選擇題（占28分）"])
+
+    def test_social_skeleton_has_no_part_label(self):
+        slot = {"type": "essay", "num": 40, "points": 4, "section": 0, "id": "S2-40"}
+        st = {"profile": {"key": "gsat-社會", "exam": "學測", "subject": "社會", "rules": {}, "options_per_choice": 4,
+                          "sections": [{"title": "非選擇題"}]},
+              "meta": {}}
+        self.assertEqual(workflow.skeleton_item(st, slot)["parts"][0]["label"], "")
+        st["profile"]["key"] = "cap-社會"
+        self.assertEqual(workflow.skeleton_item(st, slot)["parts"][0]["label"], "(1)")
+
+
+class TestFullSocialAndScienceRecency(unittest.TestCase):
+    def full_social(self, interleave):
+        strands = ["公民", "歷史", "地理"]
+        first = [q(n, options=["甲", "乙", "丙", "丁"], codes=["歷A-Ⅴ-1"],
+                   strand=strands[n % 3] if interleave else strands[(n - 1) // 10], reasoning_ops=["a", "b", "c"]) for n in range(1, 31)]
+        mixed = [{"num": n, "stem": "說明。", "item_type": "essay", "group": f"M{(n - 31) // 3}", "difficulty": "中",
+                  "reasoning_ops": ["a", "b", "c"]} for n in range(31, 64)]
+        return {"meta": {"form": "gsat-社會", "subject": "社會", "exam": "學測", "stage": "高中", "title": "社會"},
+                "groups": [{"id": f"M{k}", "nums": [], "stimulus_text": LONG} for k in range(11)],
+                "sections": [{"type": "choice", "title": "選擇題", "questions": first},
+                             {"type": "mixed", "title": "混合題", "questions": mixed}]}
+
+    def test_social_blocks_and_groups(self):
+        w = " ".join(form_warns(errors_without_gate(self, self.full_social(True))))
+        self.assertIn("分成好幾段", w)
+        self.assertIn("第壹部分 0 組", w)
+        self.assertNotIn("分成好幾段", " ".join(form_warns(run(self.full_social(False)))))
+
+    def test_science_recency_both_parts(self):
+        pp = science_paper()
+        pp["meta"]["editorial_lock"] = "2026-12-01"
+        for n in (1, 10):
+            pp["sections"][0]["questions"][n - 1]["current_context"] = {"event_date": "2026-11-01", "source": "甲"}
+        w = " ".join(form_warns(errors_without_gate(self, pp)))
+        self.assertIn("180 天內的來源只有 1 個", w)
+        self.assertIn("兩個部分都要有", w)
+        pp["sections"][0]["questions"][9]["current_context"]["source"] = "乙"
+        pp["sections"][1]["questions"][0]["current_context"] = {"event_date": "2026-06-01", "source": "丙"}
+        self.assertNotIn("一年內時事題的分布", " ".join(form_warns(run(pp))))
+
+
+class TestInlineBlanks(unittest.TestCase):
+    def paper(self, inline, marks=True):
+        pp = english_paper()
+        text = "The village __11__ a festival every spring, and children __12__ boats." if marks else "No blanks here at all."
+        pp["groups"] = [{"id": "C1", "nums": [11, 12], "stimulus_text": text, "inline_blanks": inline}]
+        for n in (11, 12):
+            pp["sections"][0]["questions"][n - 1].update(group="C1", stem=f"文章第 {n} 格")
+        return pp
+
+    def test_warns_until_inline_blanks_set(self):
+        self.assertTrue(any("inline_blanks" in x for x in form_warns(errors_without_gate(self, self.paper(False)))))
+        self.assertFalse(any("C1" in x for x in form_warns(run(self.paper(True)))))
+        self.assertTrue(any("找不到第 11、12 題的空格編號" in x for x in form_warns(run(self.paper(True, marks=False)))))
+
+    def test_question_booklet_hides_placeholder_stem(self):
+        pp = self.paper(True)
+        pp["meta"]["time_minutes"] = 100
+        with tempfile.TemporaryDirectory() as t:
+            res = layout.render(pp, Path(t) / "out", "official", base=Path(t), pdf=False)
+            qs = Path(res["files"]["questions"]["html"]).read_text(encoding="utf-8")
+        self.assertNotIn("文章第 11 格", qs)
+        self.assertIn('data-num="11"', qs)  # 題號與選項照印
+        pp["groups"][0]["inline_blanks"] = False
+        with tempfile.TemporaryDirectory() as t:
+            res = layout.render(pp, Path(t) / "out", "official", base=Path(t), pdf=False)
+            self.assertIn("文章第 11 格", Path(res["files"]["questions"]["html"]).read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_GSAT_FORM_PY_23B599BDEB
+
+# mock-exam-builder/scripts/tests/test_gsat_layout.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_gsat_layout.py")"
+cat > "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_gsat_layout.py" <<'AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_GSAT_LAYOUT_PY_1472766A64'
+"""學測卷面的排版與印出文字（layout.py 的國寫、國綜材料、數學、英文排法；layout_check.py 的 gsat_print_checks）。
+
+新加的檢查一律只是 WARN：每個規則測「會提醒」「不會提醒」，並確認關掉這組檢查時 ERROR 清單完全相同。
+執行（在技能資料夾）：python-tools-python -m unittest discover -s scripts/tests -p 'test_gsat_layout.py'
+"""
+import copy
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SCRIPTS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS))
+import layout  # noqa: E402
+import layout_check as lc  # noqa: E402
+
+try:
+    import pymupdf
+except ImportError:
+    pymupdf = None
+NEED_PDF = unittest.skipIf(pymupdf is None, "沒有 PyMuPDF（改用 python-tools-python 跑）")
+
+
+def builder(paper, mode="questions", dialect="browser"):
+    prof = layout.make_profile(paper, "official")
+    return layout.Builder(paper, prof, mode, dialect, layout.Images(Path("."), lambda m: None), Path(".")), prof
+
+
+def writing_paper(**over):
+    q1 = {"num": 1, "points": 25, "rubric": ["略"],
+          "prompt": "材料第一段，描寫市場的聲音與氣味。\n\n材料第二段。（改寫自 某作者〈篇名〉）\n\n請分項回答下列問題：",
+          "parts": [{"label": "問題（一）", "text": "說明作者的看法。文長限80字以內（至多4行）。（占4分）"},
+                    {"label": "問題（二）", "text": "提出你的理由。文長限400字以內（至多19行）。（占21分）"}]}
+    q2 = {"num": 2, "points": 25, "rubric": ["略"],
+          "prompt": "第二大題的材料。（改寫自 某作者《書名》）\n\n請回答下列問題：\n\n請以「轉角」為題，寫一篇文章。（占25分）"}
+    p = {"meta": {"form": "gsat-國寫", "subject": "國文", "exam": "學測", "stage": "高中", "title": "國寫"},
+         "sections": [{"title": "非選擇題（共二大題，占50分）", "type": "writing", "questions": [q1, q2]}]}
+    p.update(over)
+    return p
+
+
+class LayoutWritingTest(unittest.TestCase):
+    def test_profile_flags(self):
+        self.assertTrue(layout.make_profile(writing_paper(), "official")["cn_writing"])
+        cn = {"meta": {"form": "gsat-國文綜合", "subject": "國文", "exam": "學測"}, "sections": []}
+        prof = layout.make_profile(cn, "official")
+        self.assertTrue(prof["zh_material"])
+        self.assertFalse(prof["cn_writing"])
+        m = {"meta": {"form": "gsat-數學A", "subject": "數學", "exam": "學測"}, "sections": []}
+        self.assertTrue(layout.make_profile(m, "official")["gsat_math"])
+        self.assertFalse(layout.make_profile(m, "school")["gsat_math"])
+
+    def test_writing_number_line_and_roles(self):
+        b, _ = builder(writing_paper())
+        units = b.build()
+        html = "".join(bl.html for bl in b.blocks)
+        self.assertIn('<p class="wno">一、</p>', html)
+        self.assertIn('<p class="wno">二、</p>', html)
+        self.assertNotIn('<td class="no">1.</td>', html)
+        self.assertIn("問題（一）：說明", html)
+        self.assertIn('class="wmat"', html)
+        self.assertIn('<p class="wask">請分項回答下列問題：</p>', html)
+        self.assertIn("說明：本測驗共二大題", html)
+        items = [u for u in units if any(bl.kind == "item" for bl in u.blocks)]
+        self.assertFalse(items[0].break_before)
+        self.assertTrue(items[1].break_before)  # 第二大題換頁
+
+    def test_writing_notice_and_no_blank_page(self):
+        prof = layout.make_profile(writing_paper(), "official")
+        notice = layout.gsat_notice(prof, {"time_minutes": 90}, layout.counts(writing_paper()))
+        for key in ("共二大題", "中文", "正面", "背面", "0.5", "鉛筆", "只有一張"):
+            self.assertIn(key, notice)
+        pages = [{"blocks": [], "fill": 0.7, "fill_page": False}, {"blocks": [], "fill": 0.3, "fill_page": False}]
+        seq = layout.assemble(pages, prof, writing_paper()["meta"], "questions", writing_paper(), None, None)
+        self.assertEqual([s["role"] for s in seq], ["cover", "body", "body"])
+        # 其他學測卷仍然湊成偶數頁
+        sp = {"meta": {"form": "gsat-社會", "subject": "社會", "exam": "學測"}, "sections": []}
+        seq2 = layout.assemble(pages, layout.make_profile(sp, "official"), sp["meta"], "questions", sp, None, None)
+        self.assertEqual(seq2[-1]["role"], "blank")
+
+    def test_non_gsat_writing_unchanged(self):
+        p = writing_paper()
+        p["meta"] = {"form": "school-國中", "subject": "寫作", "exam": "段考", "stage": "國中"}
+        b, prof = builder(p)
+        b.build()
+        html = "".join(bl.html for bl in b.blocks)
+        self.assertNotIn("wno", html)
+        self.assertFalse(prof["cn_writing"])
+
+
+class LayoutChineseMathEnglishTest(unittest.TestCase):
+    def test_cn_material_kai_class(self):
+        p = {"meta": {"form": "gsat-國文綜合", "subject": "國文", "exam": "學測"},
+             "groups": [{"id": "G", "nums": [1], "stimulus_text": "材料。"}],
+             "sections": [{"type": "choice", "questions": [{"num": 1, "group": "G", "stem": "問：", "options": ["甲", "乙", "丙", "丁"]}]}]}
+        b, _ = builder(p)
+        b.build()
+        self.assertIn('class="sp zh"', "".join(bl.html for bl in b.blocks))
+        css = layout.css_for(layout.make_profile(p, "official"), layout.resolve_fonts({}), "browser")
+        self.assertIn(".sp.zh{", css)
+
+    def test_css_line_count_unchanged_for_new_rules(self):
+        # 新 CSS 接在既有行尾：舊卷 HTML 的行號（html 檢查 ERROR 會引用）不變
+        prof = layout.make_profile({"meta": {"form": "gsat-自然", "subject": "自然", "exam": "學測"}}, "official")
+        css = layout.css_for(prof, layout.resolve_fonts({}), "browser")
+        line = next(ln for ln in css.splitlines() if ln.startswith(".slot{"))
+        self.assertIn(".nw{white-space:nowrap}", line)
+
+    def test_math_typography(self):
+        p = {"meta": {"form": "gsat-數學A", "subject": "數學", "exam": "學測"},
+             "sections": [{"type": "fill", "questions": [
+                 {"num": 13, "type": "fill", "stem": "若 $x＋1＝3$，則 $a_4$ 的值為{{answer}}。", "fill_format": {"num": 2}}]}]}
+        b, _ = builder(p)
+        b.build()
+        html = b.blocks[-1].html
+        self.assertNotIn("＋", html)
+        self.assertNotIn("＝", html)
+        self.assertIn('<span class="nw">', html)
+        self.assertRegex(html, r'<span class="nw">為<span class="slots">.*?</span>。</span>')
+        # 段考數學不動
+        p2 = copy.deepcopy(p)
+        p2["meta"] = {"form": "school-國中", "subject": "數學", "exam": "段考"}
+        b2 = layout.Builder(p2, layout.make_profile(p2, "school"), "questions", "browser", layout.Images(Path("."), lambda m: None), Path("."))
+        b2.build()
+        self.assertIn("＋", "".join(bl.html for bl in b2.blocks))
+
+    def test_option_layout_override(self):
+        p = {"meta": {"form": "gsat-數學A", "subject": "數學", "exam": "學測"}, "sections": []}
+        b, _ = builder(p)
+        labs = b.labels(5)
+        opts = ["1", "2", "3", "4", "5"]
+        self.assertEqual(b.option_cols(labs, opts, [], {"option_layout": "grid-3-2"}), 3)
+        self.assertEqual(b.option_cols(labs, opts, [], {"option_layout": "stack"}), 1)
+        self.assertEqual(b.option_cols(labs, opts, [], {"option_layout": "row-5"}), 5)
+        self.assertEqual(b.option_cols(labs, opts, [], {}), 5)  # 沒指定照舊自動
+
+    def english(self, merged=True):
+        q47 = {"num": 47, "item_type": "fill", "group": "G", "stem": "依文意填入。（填充題，4分）\nIt [47] and [48]."}
+        q48 = {"num": 48, "item_type": "fill", "group": "G", "stem": "（同上）"}
+        if merged:
+            q47["number_display"] = "47-48"
+            q48["suppress_question_display"] = True
+        q50 = {"num": 50, "item_type": "fill", "group": "G", "stem": "Which phrase means X?（簡答題，2分）"}
+        return {"meta": {"form": "gsat-英文", "subject": "英語", "exam": "學測"},
+                "groups": [{"id": "G", "nums": [47, 48, 50], "stimulus_text": "Text."}],
+                "sections": [{"type": "mixed", "title": "第貳部分、混合題", "questions": [q47, q48, q50]}]}
+
+    def test_english_merge_and_answer_line(self):
+        b, _ = builder(self.english())
+        b.build()
+        html = "".join(bl.html for bl in b.blocks)
+        self.assertIn(">47-48.</td>", html)
+        self.assertNotIn(">48.</td>", html)
+        self.assertIn('class="aline"', html)
+        self.assertNotIn('class="slot"', html)  # 英文不印劃記格
+        # 沒有 number_display 時第 48 題照印
+        b2, _ = builder(self.english(merged=False))
+        b2.build()
+        self.assertIn(">48.</td>", "".join(bl.html for bl in b2.blocks))
+        # 答案卷照常列出第 48 題
+        b3, _ = builder(self.english(), mode="answers")
+        b3.build()
+        self.assertIn(">48.</td>", "".join(bl.html for bl in b3.blocks))
+
+    def test_quarter_void(self):
+        p = self.english()
+        prof = layout.make_profile(p, "official")
+
+        def page(fill, kind="item", sec=0):
+            blk = layout.Block(kind, "")
+            blk.parts = [{"part": "題幹", "num": 1, "group": None, "section": sec}] if kind == "item" else []
+            return {"blocks": [(blk, 0.0)], "fill": fill, "fill_page": False, "breaks_after": False}
+        hit = layout.quarter_void_warnings([page(0.65), page(0.9), page(0.9)], prof, "題本", 1)
+        self.assertEqual(len(hit), 1)
+        self.assertIn("四分之一", hit[0])
+        self.assertEqual(layout.quarter_void_warnings([page(0.65), page(0.9, "heading")], prof, "題本", 1), [])
+        self.assertEqual(layout.quarter_void_warnings([page(0.65, sec=0), page(0.9, sec=1)], prof, "題本", 1), [])
+        self.assertEqual(layout.quarter_void_warnings([page(0.8), page(0.9)], prof, "題本", 1), [])
+        self.assertEqual(layout.quarter_void_warnings([page(0.5), page(0.9)], prof, "題本", 1), [])  # 超過 42% 原本就有提醒
+        cn = layout.make_profile({"meta": {"form": "gsat-國文綜合", "subject": "國文", "exam": "學測"}}, "official")
+        self.assertEqual(layout.quarter_void_warnings([page(0.65), page(0.9)], cn, "題本", 1), [])
+
+    def test_manual_break(self):
+        p = {"sections": [{"questions": [{"num": 1, "page_break_before": True}, {"num": 2, "page_break_before": True,
+                                                                               "page_break_reason": "圖要和題組同頁"}]}]}
+        w = layout.manual_break_warnings(p)
+        self.assertEqual(len(w), 1)
+        self.assertIn("（1）", w[0])
+        self.assertEqual(layout.manual_break_warnings({"sections": [{"questions": [{"num": 1}]}]}), [])
+        b, _ = builder({"meta": {"form": "gsat-社會", "subject": "社會", "exam": "學測"},
+                        "sections": [{"type": "choice", "questions": [{"num": 1, "stem": "a", "options": ["1", "2"]},
+                                                                      {"num": 2, "stem": "b", "options": ["1", "2"], "page_break_before": True}]}]})
+        units = b.build()
+        self.assertTrue(units[-1].break_before)
+
+
+# ---------- layout_check.gsat_print_checks ----------
+def manifest_for(paper, n_pages=None, form=None):
+    """假的版面清單：封面＋內文頁；給 n_pages 時題目平均分到 n_pages - 1 張內文頁。"""
+    qs = [(si, q) for si, sec in enumerate(paper.get("sections") or []) for q in sec.get("questions") or []
+          if not lc.hidden_question(q, paper)]
+    body = (n_pages - 1) if n_pages else len(qs)
+    pages = [{"n": 1, "kind": "cover", "role": "cover", "items": [], "figures": [], "fill_ratio": 1.0}]
+    pages += [{"n": k + 2, "kind": "body", "role": "body", "items": [], "figures": [], "fill_ratio": 0.9} for k in range(body)]
+    for j, (si, q) in enumerate(qs):
+        pg = pages[1 + min(body - 1, j * body // max(1, len(qs)))]
+        y = 80 + 20 * len(pg["items"])
+        pg["items"].append({"num": q.get("num"), "sec": si, "part": "題幹", "group": q.get("group"), "bbox": [62, y, 537, y + 18]})
+    return {"schema": lc.MANIFEST_SCHEMA, "paper": "paper.json", "layout": "official", "form": form or paper["meta"]["form"],
+            "stage": "高中", "page_size": [595.28, 841.89], "booklet": "題本", "pages": pages}
+
+
+class GsatPrintChecksTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_contract(self, paper, manifest=None, target=None):
+        man = manifest or manifest_for(paper)
+        tgt = target or (self.dir / "卷.html")
+        if not tgt.exists() and tgt.suffix == ".html":
+            tgt.write_text("<html></html>", encoding="utf-8")
+        res = lc.contract(tgt, man, paper=paper)
+        with mock.patch.object(lc, "gsat_print_checks", lambda *a, **k: None):
+            off = lc.contract(tgt, man, paper=paper)
+        self.assertEqual(res["errors"], off["errors"])  # 新規則不動 ERROR
+        new = [w for w in res["warnings"] if w not in off["warnings"]]
+        return res, new
+
+    def cn_paper(self, good=True):
+        s1 = [{"num": n, "stem": "問：", "options": ["甲", "乙", "丙", "丁"], "points": 2} for n in range(1, 25)]
+        s2 = [{"num": n, "type": "multi", "stem": "問：", "options": list("甲乙丙丁戊"), "points": 4} for n in range(25, 32)]
+        tail = "（占3分，作答字數：40字以內。）"
+        s3 = [{"num": n, "item_type": "essay", "points": 6, "stem": "閱讀上文，請回答下列問題：",
+               "parts": [{"label": "（1）", "text": "一？" + tail}, {"label": "（2）", "text": "二？" + tail}]} for n in (32, 33)]
+        s3.append({"num": 34, "item_type": "essay", "points": 8, "stem": "閱讀上文，請回答下列問題：",
+                   "parts": [{"label": "（1）", "text": "一？（占4分，作答字數：40字以內。）"}, {"label": "（2）", "text": "二？（占4分，作答字數：80字以內。）"}]})
+        s3 += [{"num": n, "item_type": "choice", "points": 2, "stem": "下列何者正確：（占2分，單選題）", "options": list("甲乙丙丁")} for n in (35, 36)]
+        p = {"meta": {"form": "gsat-國文綜合", "subject": "國文", "exam": "學測", "stage": "高中"},
+             "sections": [{"heading": ["第壹部分、選擇題（占76分）"], "title": "一、單選題（占48分）", "type": "choice", "questions": s1},
+                          {"title": "二、多選題（占28分）", "type": "multi", "questions": s2},
+                          {"title": "第貳部分、混合題或非選擇題（占24分）", "type": "mixed", "questions": s3}]}
+        if not good:
+            p["sections"][0]["heading"] = ["第壹部分、選擇題（占70分）"]
+            p["sections"][1]["title"] = "二、複選題（占28分）"
+            s3[0]["parts"] = s3[0]["parts"][:1]
+            s3[1]["stem"] = "閱讀上文，回答下列問題。"
+            s3[1]["parts"][1]["text"] = "二？（4分）"
+            s3[3]["stem"] = "下列何者正確？"
+        return p
+
+    def gsat_warns(self, new):
+        return [w for w in new if w.startswith("學測卷面")]
+
+    def test_chinese_good_is_quiet(self):
+        p = self.cn_paper()
+        _, new = self.run_contract(p, manifest_for(p, 12))
+        self.assertEqual(self.gsat_warns(new), [], new)
+
+    def test_chinese_bad(self):
+        p = self.cn_paper(good=False)
+        _, new = self.run_contract(p, manifest_for(p, 12))
+        joined = "\n".join(new)
+        self.assertIn("二、多選題（占28分）", joined)          # 標題
+        self.assertIn("「第壹部分、選擇題（占70分）」實際 76 分", joined)  # 占分
+        self.assertIn("不是（1）（2）兩小題（第 32 題）", joined)
+        self.assertIn("請回答下列問題：」作結（第 33 題）", joined)
+        self.assertIn("作答字數", joined)
+        self.assertIn("（占2分，單選題）」（第 35 題）", joined)
+        self.assertEqual(sum("國綜第貳部分" in w for w in new), 1)  # 合併成一則
+
+    def test_page_band_only_for_full_paper(self):
+        p = self.cn_paper()
+        _, new = self.run_contract(p, manifest_for(p, 37 + 6))
+        self.assertTrue(any("頁" in w and "官方 111～115 年約 12 頁" in w for w in new))
+        part = copy.deepcopy(p)
+        part["sections"] = part["sections"][:1]
+        _, new2 = self.run_contract(part, manifest_for(part, 40))
+        self.assertFalse(any("官方 111～115 年約" in w for w in new2))
+
+    def test_html_round_skips_when_pdf_exists(self):
+        p = self.cn_paper(good=False)
+        (self.dir / "卷.pdf").write_bytes(b"%PDF-1.4\n")
+        html = self.dir / "卷.html"
+        html.write_text("<html></html>", encoding="utf-8")
+        _, new = self.run_contract(p, target=html)
+        self.assertEqual(self.gsat_warns(new), [])
+
+    def test_writing(self):
+        good = writing_paper()
+        man = manifest_for(good, 3)
+        _, new = self.run_contract(good, man)
+        self.assertEqual(self.gsat_warns(new), [], new)
+        bad = writing_paper()
+        q1, q2 = bad["sections"][0]["questions"]
+        q1["prompt"] = q1["prompt"].replace("請分項回答下列問題：", "")
+        q1["parts"][0]["text"] = "說明作者的看法（占4分）"
+        q2["prompt"] = q2["prompt"].replace("請回答下列問題：", "")
+        man = manifest_for(bad, 4)
+        _, new = self.run_contract(bad, man)
+        joined = "\n".join(new)
+        self.assertIn("。（占N分）", joined)
+        self.assertIn("請分項回答下列問題", joined)
+        self.assertIn("第2大題少「請回答下列問題：」", joined)
+        self.assertIn("國寫題本內文 3 頁", joined)
+
+    def english(self, **kw):
+        groups = [{"id": "C1", "nums": [11], "stimulus_type": "綜合測驗", "stimulus_text": "word " * kw.get("w1", 200)},
+                  {"id": "C2", "nums": [16], "stimulus_type": "綜合測驗", "stimulus_text": "word " * kw.get("w2", 200)}]
+        q47 = {"num": 47, "item_type": "fill", "stem": "填入。（填充題，4分）It [47] and [48]."}
+        q48 = {"num": 48, "item_type": "fill", "stem": "（同上）"}
+        if kw.get("merged", True):
+            q47["number_display"], q48["suppress_question_display"] = "47-48", True
+        mixed = [q47, q48, {"num": 49, "item_type": "multi", "stem": "Which ones?（多選題，4分）", "options": list("ABCDEF")},
+                 {"num": 50, "item_type": "fill", "stem": kw.get("s50", "Find the phrase.（簡答題，2分）")}]
+        return {"meta": {"form": "gsat-英文", "subject": "英語", "exam": "學測"}, "groups": groups,
+                "sections": [{"type": "choice", "title": "二、綜合測驗", "questions": [
+                    {"num": 11, "group": "C1", "stem": "", "options": list("ABCD")}, {"num": 16, "group": "C2", "stem": "", "options": list("ABCD")}]},
+                    {"type": "mixed", "title": "第貳部分、混合題", "questions": mixed}]}
+
+    def test_english(self):
+        p = self.english()
+        res, new = self.run_contract(p)
+        self.assertEqual(self.gsat_warns(new), [], new)
+        self.assertFalse(any("第 48 題沒有排進版面清單" in e for e in res["errors"]))
+        _, new = self.run_contract(self.english(w1=230, w2=200, merged=False, s50="Find the phrase."))
+        joined = "\n".join(new)
+        self.assertIn("共 430 個英文單詞", joined)
+        self.assertIn("number_display", joined)
+        self.assertIn("第 48、50 題", joined)
+
+    def test_hidden_question_needs_number_display(self):
+        p = self.english()
+        p["sections"][1]["questions"][0].pop("number_display")
+        man = manifest_for(self.english())  # 版面上第 48 題沒印
+        res = lc.contract(self.dir / "x.html", man, paper=p)
+        self.assertTrue(any("第 48 題沒有排進版面清單" in e for e in res["errors"]))
+
+    def math(self, bad=False):
+        qs = [{"num": 13, "type": "fill", "stem": "值為 {{answer}}。", "fill_format": {"num": 2}, "answer": "12"},
+              {"num": 14, "type": "fill", "stem": "值為 {{answer}}。", "fill_format": {"num": 1, "den": 2}, "answer": "5/12"}]
+        mixed = [{"num": 18, "item_type": "choice", "stem": "何者正確？（單選題，3分）", "options": list("12345")},
+                 {"num": 19, "item_type": "essay", "stem": "求最小值。（非選擇題，4分）"}]
+        if bad:
+            qs[0]["answer"] = "123"
+            qs[1]["stem"] = "向量AB 與 x₂ 的關係為 {{answer}}。"
+            mixed[1]["stem"] = "求最小值。"
+        return {"meta": {"form": "gsat-數學A", "subject": "數學", "exam": "學測"},
+                "sections": [{"type": "fill", "title": "三、選填題", "questions": qs},
+                             {"type": "mixed", "title": "第貳部分、混合題或非選擇題", "questions": mixed}]}
+
+    def test_math(self):
+        _, new = self.run_contract(self.math())
+        self.assertEqual(self.gsat_warns(new), [], new)
+        _, new = self.run_contract(self.math(bad=True))
+        self.assertEqual(len(self.gsat_warns(new)), 1)
+        w = self.gsat_warns(new)[0]
+        for key in ("向量AB", "Unicode 上下標", "選填格數和答案位數不合（第 13 題）", "第 19 題"):
+            self.assertIn(key, w)
+
+    def test_math_page_count(self):
+        full = self.math()
+        full["sections"][0]["questions"] = [dict(full["sections"][0]["questions"][0], num=n) for n in range(1, 18)]
+        full["sections"][1]["questions"] = full["sections"][1]["questions"] + [{"num": 20, "item_type": "essay", "stem": "證明。（非選擇題，8分）"}]
+        _, new = self.run_contract(full, manifest_for(full))
+        self.assertTrue(any("數學題本內文" in w for w in new))
+
+    def test_science_figures(self):
+        p = {"meta": {"form": "gsat-自然", "subject": "自然", "exam": "學測"},
+             "sections": [{"type": "choice", "questions": [
+                 {"num": 1, "stem": "如圖1所示，何者正確？", "options": list("ABCDE"), "visual": {"kind": "chart", "caption": "圖1"}},
+                 {"num": 2, "stem": "如圖所示，何者正確？", "options": list("ABCDE"), "visual": {"kind": "chart"}},
+                 {"num": 3, "stem": "依資料判斷？", "options": list("ABCDE"), "visual": {"kind": "table", "caption": "表2"}}]}]}
+        _, new = self.run_contract(p)
+        w = "\n".join(self.gsat_warns(new))
+        self.assertIn("沒有「圖N／表N」編號（2）", w)
+        self.assertIn("題目沒引用（第 3 題）", w)
+        p["sections"][0]["questions"] = p["sections"][0]["questions"][:1]
+        _, new = self.run_contract(p)
+        self.assertEqual(self.gsat_warns(new), [])
+
+    def test_points_auto_title_not_flagged(self):
+        p = self.cn_paper()
+        p["sections"][1]["title"] = "二、多選題"  # layout 會自動補（占28分）
+        _, new = self.run_contract(p, manifest_for(p, 12))
+        self.assertEqual(self.gsat_warns(new), [])
+
+    def test_not_gsat_is_quiet(self):
+        p = self.cn_paper(good=False)
+        p["meta"] = {"form": "school-高中", "subject": "國文", "exam": "段考", "stage": "高中"}
+        man = manifest_for(p, form="school-高中")
+        man["layout"] = "school"
+        _, new = self.run_contract(p, man)
+        self.assertEqual(self.gsat_warns(new), [])
+
+
+@NEED_PDF
+class GsatPdfChecksTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def pdf(self, lines):
+        doc = pymupdf.open()
+        doc.new_page()
+        page = doc.new_page()
+        font = pymupdf.Font("cjk")
+        page.insert_font(fontname="cjk", fontbuffer=font.buffer)
+        for x, y, s, size in lines:
+            page.insert_text((x, y), s, fontname="cjk", fontsize=size)
+        out = self.dir / "卷.pdf"
+        doc.save(out)
+        return out
+
+    def man(self, paper, items):
+        return {"schema": lc.MANIFEST_SCHEMA, "paper": "paper.json", "layout": "official", "form": paper["meta"]["form"],
+                "stage": "高中", "page_size": [595.0, 842.0], "booklet": "題本",
+                "pages": [{"n": 1, "kind": "cover", "role": "cover", "items": [], "figures": [], "fill_ratio": 1.0},
+                          {"n": 2, "kind": "body", "role": "body", "items": items, "figures": [], "fill_ratio": 0.9}]}
+
+    def test_math_fonts_and_widow(self):
+        p = {"meta": {"form": "gsat-數學A", "subject": "數學", "exam": "學測"},
+             "sections": [{"type": "choice", "questions": [{"num": 1, "stem": "長題幹", "options": []},
+                                                           {"num": 2, "stem": "題幹", "options": []}]}]}
+        pdf = self.pdf([(70, 120, "設某數列滿足條件，且每一項都是正整數，試求第十項的", 11),
+                        (70, 136, "值。", 11),
+                        (70, 220, "設某數列滿足條件，試求第十項的值。", 11)])
+        items = [{"num": 1, "sec": 0, "part": "題幹", "bbox": [62, 105, 537, 140]},
+                 {"num": 2, "sec": 0, "part": "題幹", "bbox": [62, 205, 537, 225]}]
+        res = lc.contract(pdf, self.man(p, items), paper=p)
+        w = "\n".join(res["warnings"])
+        self.assertIn("最後一行只剩一兩個字（第 1 題）", w)
+        self.assertNotIn("第 1、2 題", w)
+        self.assertIn("沒有內嵌明體、Times 類西文字型", w)
+
+    def test_short_numeric_options_one_row(self):
+        p = {"meta": {"form": "gsat-自然", "subject": "自然", "exam": "學測"},
+             "sections": [{"type": "choice", "questions": [{"num": 1, "stem": "值為？", "options": ["1", "2", "3", "4", "5"]}]}]}
+        two_rows = [(80, 140, "(A) 1", 11), (200, 140, "(B) 2", 11), (320, 140, "(C) 3", 11), (80, 160, "(D) 4", 11), (200, 160, "(E) 5", 11)]
+        items = [{"num": 1, "sec": 0, "part": "題幹", "bbox": [62, 105, 537, 125]},
+                 {"num": 1, "sec": 0, "part": "選項", "bbox": [62, 128, 537, 166]}]
+        res = lc.contract(self.pdf(two_rows), self.man(p, items), paper=p)
+        self.assertTrue(any("五個短數值選項沒有排成一列（第 1 題）" in w for w in res["warnings"]), res["warnings"])
+        one_row = [(80 + 90 * i, 140, f"({'ABCDE'[i]}) {i + 1}", 11) for i in range(5)]
+        res = lc.contract(self.pdf(one_row), self.man(p, items), paper=p)
+        self.assertFalse(any("短數值" in w for w in res["warnings"]))
+
+    def test_chinese_material_font(self):
+        p = {"meta": {"form": "gsat-國文綜合", "subject": "國文", "exam": "學測"},
+             "groups": [{"id": "G", "nums": [1], "stimulus_text": "材料"}],
+             "sections": [{"type": "choice", "questions": [{"num": 1, "group": "G", "stem": "問", "options": []}]}]}
+        pdf = self.pdf([(70, 120, "清晨的市場裡，攤販把剛摘下的青菜排成整齊的小山", 11),
+                        (70, 136, "老人一邊秤菜一邊和熟客聊起昨夜的雨，孩子們穿過巷口", 11)])
+        items = [{"num": None, "group": "G", "part": None, "label": "選文", "bbox": [62, 105, 537, 140]},
+                 {"num": 1, "sec": 0, "part": "題幹", "group": "G", "bbox": [62, 150, 537, 170]}]
+        res = lc.contract(pdf, self.man(p, items), paper=p)
+        self.assertTrue(any("材料大多印成明體或黑體" in w for w in res["warnings"]), res["warnings"])
+        self.assertEqual(lc._face("BiauKaiTC"), "kai")
+        self.assertEqual(lc._face("Type3 (12 0 R)"), "unknown")  # 看不出字型名的不算
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MOCK_EXAM_BUILDER_SCRIPTS_TESTS_TEST_GSAT_LAYOUT_PY_1472766A64
 
 # mock-exam-builder/scripts/tests/test_gsat_upgrade.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/mock-exam-builder/scripts/tests/test_gsat_upgrade.py")"
@@ -23238,7 +31547,7 @@ class DistractorAndSolutionTest(Base):
                 for L in "ACD"}
         errs, warns = self.gates_msgs(self.cap([choice(1), choice(2, distractors=full)]), "誘答設計")
         self.assertEqual(errs, [])
-        self.assertTrue(any("第 [1]" in w for w in warns), warns)
+        self.assertTrue(any("第 1 題的誘答" in w for w in warns), warns)
         low = dict(full, C=dict(full["C"], expected_pick_rate=0.02))
         errs, warns = self.gates_msgs(self.cap([choice(2, distractors=low)]), "誘答設計")
         self.assertTrue(any("低於 5%" in w and "(C)" in w for w in warns), warns)
