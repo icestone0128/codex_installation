@@ -2,6 +2,7 @@
 
 ## Current state
 
+- 外部教材週三核對（12-09）：上游 7 個 commit 四單位深度核對 A 級 0；整合 `arry-assistant` 0.3.1、`agent-weekly-review` 0.3.5、`verification-checklist.md`；Arry 指示四項提案全做：`media-asset-kit` 0.26.0 `ref_music_profile.py`（本機參考配樂特徵，調性沒把握印 unclear、速度只列候選）、收工檢查 `NOTE_DUPLICATES`（note 抄規則檔；開頭標「已升級到 <檔名>.md〈章節〉」的跳過）、`ai-level-check` Grok Build（原 Cursor）、note 升級標記；六輪全新 Agent 驗收後高、中 0（commit cdb6643、83ee457）。
 - Google Flow 拍片（12-07 晚）：全域 skill `google-flow-video` 0.2.0＋LazyPack Item 68（改寫自 `mathruffian-dot/shanshiba-workflow-pure-flow`），週一 mathruffian 盤點已納入（baseline `6dda281`，ledger 已記第一次深度核對）。三個 Agent 的 chrome-devtools MCP 都連 Flow 專用 Chrome 設定檔（`~/.local/share/agent-tools/google-flow-video/chrome-profile`，本機埠 9334；照 readmoo 的專用 Chrome 做法，9333 是它的）；Mac mini 已登入，關掉重開仍是登入狀態。12-07 23:30 實拍兩鏡成功、Arry 驗收可以，實拍結果已寫回技能（flow-ui.md 重寫、響度以講話鏡為準）；之後依 Arry 指示清除測試資料：本機資料夾在垃圾桶，Flow 兩個專案已永久刪除（Flow 刪除沒有垃圾桶）。跨專案踩坑：ad_hoc note `20261207-220000-agent操作chrome用專用設定檔加固定埠.md`、`20261207-235500-刪除前沒查證就說可以救回結果是永久刪除.md`。12-08 0.2.1：登入說明補上原理（金鑰在 Mac 鑰匙圈 Chrome Safe Storage）與「第一次登入讓 Chrome 儲存密碼」，Agent 不讀鑰匙圈、不代填（`5d1ad4e`）；readmoo 執行手冊同步補上（readmoo `7c6cca0`）。
 - 12-07 mathruffian 上游與全部待辦（一整天）：上游整合、23 條提案全數修改、學測與會考指紋（學測 111～115 公開檔已下載到本機 `$AGENT_DATA_HOME/exam-data/學測/`）、niansia/taiwan-exam 第一次深度核對都已完成。核對紀錄三個群組全部 open_a=0、open_b=0。跨卷素材改成只提醒（mock-exam-builder 0.11.0）；VoxCPM2 本機不用、付費影片路線不用（記憶 ad_hoc 20261207-151000）；SFace 模型已下載。逐項見 `100_Todo/backlog.md`〈mathruffian 每週上游整合提案（12-07）〉。
 - 個人風格（12-07）：主版本 `codex_symlink/knowledge/arry-personal-style.yaml`（v4.9，視覺版 `Arry 個人風格提案.html`），色票、字型、元件格式（按鈕、卡片、標籤、標題、輸入框、進度條）都定案；已寫回七件作品並重新部署錯題網站、Jack 感恩餐會、聲音課簡報（其他 repo 的 commit 已推送）。`core-rules.md`〈個人風格優先序〉：當次指示 → 個人風格 → 技能預設；15 個輸出型技能各加兩行指標，不改輸出格式。套用腳本在 `codex_symlink/workflows/personal-style-apply/`。
@@ -49,7 +50,7 @@
 
 ## Next action
 
-- **12-09 外部教材週三核對**：整合 `arry-assistant` 0.3.1、`agent-weekly-review` 0.3.5、`verification-checklist.md`；Arry 06:27 指示四項提案全做：升級成規則後 note 只留經過並標「已升級到」、`media-asset-kit` 0.26.0 新增 `ref_music_profile.py`（本機參考配樂特徵，速度附候選要用耳朵確認）、`ai-level-check` 改寫 Grok Build（原 Cursor）的紀錄位置、收工檢查新增 `NOTE_DUPLICATES`（T2 筆記抄規則檔）。`image-generator`（12-08 傍晚 `--model`）與 `video-tool-evaluation`／`video-creation-automation`（12-09 清晨另一個 session）的主版本變更尚未進 LazyPack 22、30、53 號，由那份工作收工時同步。
+- **12-09 外部教材後續**：LazyPack 53 號第 532–533 行刻意保留已提交版的影片路由兩列；`video-tool-evaluation`／`video-creation-automation`／`image-generator` 的同步由那份影片工作收工時一起做（會一併更新 53、22、30 號）。
 - **trivial_matters_of_life 那邊收工後再同步一次 LazyPack**：12-08 06:34 收工時它仍在改技能（短影音風格、個人資產索引、12 個技能各一檔），到那時為止的修改已一併同步；它之後再改的，要在它收工時跑 `sync-lazypack-embeds.py` 與 Arry 助手鏡像。
 - **Google Flow 實拍後續（12-07）**：23:30 已實拍兩鏡成功（google-flow-video 0.2.0，Arry 23:46 看過成片：可以）。23:50 依 Arry 指示清除：本機測試片資料夾移到垃圾桶；Flow 上兩個專案（flow-test-arry 與 12月 07 - 19:47）已刪除，Flow 的刪除是永久的、沒有垃圾桶（我事先誤說可以救回，記在 ad_hoc note `20261207-235500-…`）。待 Arry：到 Flow 帳戶核對這次實際扣的點數（面板寫各 12 點、共 24 點）；決定 Flow 設定「生成前需確認」要不要改成「一律」（實測沒跳確認框）；Flow 專用視窗關掉 Chrome 同步或停用 Grammarly。還沒測：直式 9:16、MacBook Air 登入、AntiGravity 互動模式第一次按允許。
 - **個人風格後續（12-07）**：技能優先序實測、錯題網站手機平板檢查、解說動畫重算圖、排程新產生的觀念頁與遊戲是否照風格：`100_Todo/backlog.md`〈個人風格後續（12-07）〉。
@@ -81,4 +82,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-12-08 06:40，Claude Code（Opus 5.5），device=Mac-mini；收工：google-flow-video 0.2.1（鑰匙圈與儲存密碼）、readmoo 鎖檔修好與手冊提交、`git_index_guard.py` 認得歷程紀錄鎖檔；LazyPack 與鏡像見本次收工檢查。
+- 2026-12-09 07:05，Claude Code（Opus 5.5），device=Mac-mini；收工：外部教材週三核對與四項提案、六輪驗收；同時段另一個 session 在改影片技能與 knowledge，其未提交檔案不在本次 commit。
