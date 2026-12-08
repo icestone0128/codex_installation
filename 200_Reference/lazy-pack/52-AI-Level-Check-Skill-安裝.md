@@ -140,10 +140,10 @@ name: ai-level-check
 description: "觸發：AI 幾級了、AI 能力檢核、分析我怎麼用 AI、AI 使用報告、我是哪一型 AI 使用者、團隊雙週 AI 盤點。"
 license: MIT
 metadata:
-  version: "0.4.6+arry.2"
+  version: "0.4.6+arry.3"
   upstream: "https://github.com/Raymondhou0917/ai-level-check"
   author: "Raymond Hou"
-  last-updated: "2026-12-06"
+  last-updated: "2026-12-09"
   tags: [assessment, ai-level, evidence-based, zh-tw, report]
   user-invocable: true
 ---
@@ -261,7 +261,7 @@ python3 "$SKILL_DIR/scripts/collect.py" --days 14
 1. **期間與筆數**：本人操作幾則、本人打出去幾則訊息、自動化幾則、子代理幾則。
    訊息數與 token 只描述樣本，必須附工作量備註，不得當成能力分數。
 2. **來源**：哪幾個 agent、哪些專案目錄。有裝 Antigravity 就要算進去；沒裝就寫沒讀到。
-3. **缺口**：沒接上的工具（ChatGPT 網頁版、Cursor、公司內部系統）要明講。
+3. **缺口**：沒接上的工具（ChatGPT 網頁版、Grok Build（原 Cursor）、公司內部系統）要明講。
    有權限不代表讀過；記憶與摘要不能當成完整對話。
 4. **這次能判斷什麼、不能判斷什麼**。
 
@@ -19948,7 +19948,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/ai-level-check/prompts/chat-paste.md")
 cat > "{{SYNC_ROOT}}/skills/ai-level-check/prompts/chat-paste.md" <<'AGENT_LAZYPACK_AI_LEVEL_CHECK_PROMPTS_CHAT_PASTE_MD_D8EF30B79E'
 # 貼上模式：給 ChatGPT／Gemini／Claude 網頁版
 
-你沒有 Claude Code、Codex 或 Cursor 時，用這份。
+你沒有 Claude Code、Codex 或 Grok Build（原 Cursor）時，用這份。
 
 **怎麼用**
 
@@ -20770,7 +20770,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/ai-level-check/references/log-sources.
 cat > "{{SYNC_ROOT}}/skills/ai-level-check/references/log-sources.md" <<'AGENT_LAZYPACK_AI_LEVEL_CHECK_REFERENCES_LOG_SOURCES_MD_366841DEBA'
 # 紀錄從哪裡來
 
-以下路徑與欄位都是在 macOS 上實際掃過驗證的（2026-09）。
+標「已支援」的路徑與欄位都是在 macOS 上實際掃過驗證的（2026-09）；標「未支援」的列只是查找起點，沒有實測。
 各家版本會變，跑出來的數字不對勁時，先回來確認欄位還在不在。
 
 ---
@@ -20783,7 +20783,7 @@ cat > "{{SYNC_ROOT}}/skills/ai-level-check/references/log-sources.md" <<'AGENT_L
 | Codex（Desktop、CLI、exec） | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` | ✅ 已支援 |
 | Codex 封存 | `~/.codex/archived_sessions/…` | ✅ 已支援 |
 | Antigravity（桌面 ＋ CLI） | `~/.gemini/antigravity/conversations/*.db`、`~/.gemini/antigravity-cli/conversations/*.db` | ✅ 已支援（有裝才掃） |
-| Cursor | `~/Library/Application Support/Cursor/`（SQLite） | ⬜ 未支援，歡迎 PR |
+| Grok Build（原 Cursor；官方 2026-11-30 公告改名，[grok.com/news/cursor-is-now-grok-build](https://grok.com/news/cursor-is-now-grok-build)） | 桌面版：上游技能 2026-09 寫的改名前位置是 `~/Library/Application Support/Cursor/`（SQLite），本機沒裝、**未實測**，改名後的資料夾名稱官方文件也沒寫；終端機版：設定與 MCP 認證在 `~/.grok/`（官方 [MCP servers](https://docs.grok.com/build/features/mcp-servers) 頁，2026-12-09 查閱），對話紀錄位置官方沒寫、未實測 | ⬜ 未支援，歡迎 PR |
 | ChatGPT 網頁版 | 無本機紀錄 | ❌ 只能走匯出檔或貼上模式 |
 | 公司內部 AI 工具 | 依實作 | ❌ 各自實作 collector |
 

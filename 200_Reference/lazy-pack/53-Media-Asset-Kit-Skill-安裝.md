@@ -996,8 +996,8 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.25.1"
-  last-updated: "2026-12-07"
+  version: "0.26.0"
+  last-updated: "2026-12-09"
 ---
 
 # 影音素材工具箱
@@ -1061,7 +1061,7 @@ metadata:
 - MiniMax：提示詞；選用首幀／尾幀圖、參考圖、參考影片、參考聲音；長度與解析度；**使用者確認過的預算**。
 - BreezyVoice：要念的台詞、一段 3–10 秒的參考聲音，以及那段聲音**一字不差**的逐字稿；參考聲音的使用權。
 - 唱詞歌（Mac 的 YuE2 或 ACE-Step）：歌詞檔（方括號段落標籤）、英文風格標籤、營利與否；ACE-Step 另要歌長秒數，選用 BPM 與調性；YuE2 的秒數是上限（預設 150），BPM 放在標籤最後。
-- 配樂（Mac 的 Music 3）：曲風、情緒走向與配器（英文較穩）、這段需要的秒數；選用 BPM 與調性；會不會公開（公開要標示 AI 生成）。
+- 配樂（Mac 的 Music 3）：曲風、情緒走向與配器（英文較穩）、這段需要的秒數；選用 BPM 與調性；會不會公開（公開要標示 AI 生成）。使用者說不出想要的感覺、改給一段喜歡的參考音樂時，先用 `ref_music_profile.py` 聽那段，把它印出的 `STYLE` 當曲風初稿；`KEY` 只有在沒標 `unclear` 時才填 `--key`（不到四個不同的音〔單獨一個和弦不算調性〕、聽不出三度音或信心低時都會標 unclear；同一組音的關係大小調常常分數很近，輸出會一起列出，分數接近時 `STYLE` 不寫大調／小調的情緒字）。`STYLE` 刻意不寫快慢：速度常被估成感覺的一半或兩倍，它會列出候選，請使用者聽過再用它給的整數填 `--bpm`。
 
 ## 安裝（共用步驟）
 
@@ -1099,6 +1099,7 @@ MiniMax 不用安裝，只要金鑰：使用者在 MiniMax 開放平台選「隨
 ```bash
 python3 "$K" sfx 關門                   # 找音效；含分類名的說法也找得到；--list-categories、--json
 python3 "$K" stems song.mp3 --out stems   # 完整品質（預設）；輸出 *(Vocals)*.wav 與 *(Instrumental)*.wav（44.1kHz）；--fast 只用於快速試聽
+python-tools-python "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/ref_music_profile.py" ref.mp3 --start 30 --duration 90   # 參考配樂特徵：速度（附候選與整數建議）、調性（附關係大小調）、明暗、低頻、音符密度、動態，最後一行 STYLE 是英文曲風關鍵字；只在本機分析，不上傳；--duration 最多 300 秒；--json
 python-tools-python "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vocal_bed.py" --stems stems --out bed.wav --source song.mp3 --keep 43.45-58.55   # 影片去人聲底軌，見 references/dialogue-bed.md
 python3 "$K" tts --text "連假要去哪裡？" --ref-audio ref.wav --ref-text "參考音逐字稿" --out line.wav   # 預設 2 個版本；給 voice-reply runner 與上游備案用，一般台詞走 voice-reply
 python3 "$K" ming --text "今天的課程有3個重點。" --voice 灵楷 --out line.wav   # 或 --ref-audio 加 --ref-text，或 --instruct 用文字描述聲音；給 voice-reply runner 與試聽用，一般台詞走 voice-reply
@@ -1159,7 +1160,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 
 ## 三 Agent adapter
 
-- 共用步驟：三個 Agent 都只呼叫 `scripts/` 裡的程式；runtime 全部在 `MEDIA_KIT_HOME`，不各自安裝。`vocal_bed.py` 需要 numpy，一律用共用 runtime 的 `python-tools-python` 執行（shell 沒載入時先 source `~/.config/agent-tools/python-tools.env`）。
+- 共用步驟：三個 Agent 都只呼叫 `scripts/` 裡的程式；runtime 全部在 `MEDIA_KIT_HOME`，不各自安裝。`vocal_bed.py`、`ref_music_profile.py` 需要 numpy，一律用共用 runtime 的 `python-tools-python` 執行（shell 沒載入時先 source `~/.config/agent-tools/python-tools.env`）。
 - Codex adapter：sandbox 要能寫 `MEDIA_KIT_HOME`、`~/.cache/uv`、`~/.cache/huggingface`，並連到 github.com、huggingface.co、pypi.org、api.minimax.io、api.kie.ai；`song` 還要能啟動並連到本機 `127.0.0.1:8001`。BreezyVoice、分離與唱詞歌是長時間工作，用背景執行並看輸出檔。
 - Claude adapter：用 Bash 執行；長時間的安裝與合成用背景執行，完成通知回來再讀結果。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
@@ -12009,6 +12010,391 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_PRON_RULES_PY_A31531B6BC
 
+# media-asset-kit/scripts/ref_music_profile.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/ref_music_profile.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/ref_music_profile.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_REF_MUSIC_PROFILE_PY_318ACF4FD0'
+#!/usr/bin/env python3
+"""Describe a reference music clip so a background-music prompt can say what "this feel" means.
+
+The user hands over a track they like ("make it sound like this") instead of an adjective.
+This script listens to a slice of it locally and reports numbers plus plain keywords:
+tempo, key and mode, brightness, low-end weight, note density and loudness movement.
+The keywords line can go into `media_kit.py score --style`; it leaves tempo out on purpose,
+because a steady pulse is often reported at half or double the felt beat. The key goes into
+`--key` only when it is not printed as unclear, and the whole-number tempo (`bpm_for_score`)
+goes into `--bpm` once a listener has picked it among the printed candidates.
+
+Only ffmpeg (to decode) and numpy are needed; nothing is uploaded and no model is downloaded.
+The estimates are rough: tempo can land on a neighbouring, half or double value (the next two
+candidates are printed so the listener can pick the one that matches the feel), and key can
+be the relative major/minor. A lone chord is not a key (a bare major triad matches the minor key
+a third above about as well), so fewer than four different notes give "unclear"; give it a
+passage with a melody. Confidence values say how
+sure each one is, and low-confidence or ambiguous items are left out of the keyword line.
+"""
+
+from __future__ import annotations
+
+import argparse
+import math
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+
+SR = 22050
+FRAME = 2048
+KEY_FRAME, KEY_HOP = 8192, 4096  # key detection needs finer frequency steps
+HOP = 512
+
+# Krumhansl-Kessler key profiles, index 0 = tonic.
+MAJOR = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
+MINOR = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17])
+NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+
+MIN_SECONDS = 4.0
+MIN_ONSET_RATE = 0.5  # attacks per second below which no tempo is reported
+KEYWORD_CONFIDENCE = 0.3
+ONSET_FLOOR = 0.1  # stationary signals measure about 0.01, real note attacks 0.8 and up
+MIN_BPM, MAX_BPM = 40, 200
+MIN_PULSE = 0.12  # autocorrelation a beat needs to count
+KEY_LOW_HZ, KEY_HIGH_HZ = 55, 2000
+MAX_FLATNESS = 0.35  # spectral flatness above this is noise-like: no key
+MAX_DURATION = 300.0
+RELATIVE_GAP = 0.1  # below this the relative major/minor is as likely: no mood word
+THIRD_RATIO = 1.5  # the mode's own third must beat the other third by this much
+PRESENT_SHARE = 0.25  # a pitch class counts as sounding at this share of the strongest one
+PRESENT_FRAMES = 0.05  # ... in at least this share of frames
+RIVAL_GAP = 0.1  # needed lead over the mediant rival (wrong reads scored under 0.09, right ones over 0.12)
+MIN_DISTINCT_NOTES = 3  # a single note, octave or open fifth does not define a mode
+MIN_KEY_NOTES = 4  # a lone triad is a chord, not a key (bare major triads read as the minor a third up)
+MIN_BAND_SHARE = 0.2  # share of energy that must sit in the key band; sub-bass hum alone gives no key
+LOW_SUSTAIN = 0.6  # share of frames the low band must keep sounding to count as a drone or pad
+
+
+class ProfileError(RuntimeError):
+    pass
+
+
+def has_audio_stream(path: Path, ffmpeg: str) -> bool:
+    """False only when ffprobe (next to ffmpeg, or on PATH) positively finds no audio stream."""
+    probe = shutil.which("ffprobe", path=str(Path(ffmpeg).parent)) or shutil.which("ffprobe")
+    if not probe:
+        return True
+    run = subprocess.run([probe, "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
+                          "-of", "csv=p=0", str(path)], capture_output=True, text=True)
+    return run.returncode != 0 or bool(run.stdout.strip())
+
+
+def decode(path: Path, start: float, duration: float, ffmpeg: str | None = None) -> np.ndarray:
+    """Mono float32 samples at SR for [start, start+duration) of any file ffmpeg can read."""
+    exe = ffmpeg or shutil.which("ffmpeg")
+    if not exe:
+        raise ProfileError("ffmpeg not found (LazyPack Item 34 installs it)")
+    if not path.is_file():
+        raise ProfileError(f"file not found: {path}")
+    cmd = [exe, "-v", "error", "-nostdin", "-ss", f"{max(0.0, start):.3f}", "-t", f"{duration:.3f}",
+           "-i", str(path), "-vn", "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"]
+    run = subprocess.run(cmd, capture_output=True)
+    if run.returncode != 0:
+        if not has_audio_stream(path, exe):
+            raise ProfileError(f"no audio track in {path.name}")
+        msg = run.stderr.decode("utf-8", "replace").strip().splitlines()
+        raise ProfileError("ffmpeg could not decode the file: " + (msg[-1] if msg else f"exit {run.returncode}"))
+    samples = np.frombuffer(run.stdout, dtype="<f4").astype(np.float64)
+    if samples.size == 0 and start > 0:
+        raise ProfileError(f"no audio after --start {start:g}s (the file is shorter than that)")
+    return samples
+
+
+def frames(y: np.ndarray, size: int = FRAME, hop: int = HOP) -> np.ndarray:
+    """Overlapping frames as a read-only view (no copy), shape (frames, size)."""
+    if len(y) < size:
+        y = np.pad(y, (0, size - len(y)))
+    return np.lib.stride_tricks.sliding_window_view(y, size)[::hop]
+
+
+def frames_spectrum(y: np.ndarray) -> np.ndarray:
+    """Magnitude spectrogram, shape (frames, bins)."""
+    return np.abs(np.fft.rfft(frames(y) * np.hanning(FRAME), axis=1))
+
+
+def onset_autocorrelation(onset: np.ndarray) -> np.ndarray | None:
+    """Normalised autocorrelation of the onset envelope, or None when it is flat."""
+    env = onset - onset.mean()
+    if not np.any(env) or len(env) < 8:
+        return None
+    ac = np.correlate(env, env, mode="full")[len(env) - 1:]
+    return ac / ac[0] if ac[0] > 0 else None
+
+
+def lag_range(ac: np.ndarray) -> tuple[int, int]:
+    fps = SR / HOP
+    return max(1, int(fps * 60 / MAX_BPM)), min(len(ac) - 2, int(np.ceil(fps * 60 / MIN_BPM)))
+
+
+def refine(ac: np.ndarray, lag: int) -> float:
+    """Sub-frame lag by parabolic interpolation, so fast tempi are not off by a whole frame."""
+    a, b, c = ac[lag - 1], ac[lag], ac[lag + 1]
+    denom = a - 2 * b + c
+    return lag + (0.5 * (a - c) / denom if denom != 0 else 0.0)
+
+
+def to_bpm(lag: float) -> float:
+    return round(float(60 * SR / HOP / lag), 1)
+
+
+def estimate_tempo(onset: np.ndarray) -> tuple[float | None, float]:
+    """(bpm, confidence 0-1) from the onset autocorrelation; None when the pulse is too weak."""
+    ac = onset_autocorrelation(onset)
+    if ac is None:
+        return None, 0.0
+    lo, hi = lag_range(ac)
+    if hi <= lo + 1:
+        return None, 0.0
+    lags = np.arange(lo, hi + 1)
+    # Mild preference for 80-160 BPM so a beat is not reported at its half or double.
+    weight = np.exp(-0.5 * (np.log2((60 * SR / HOP / lags) / 115.0) / 0.9) ** 2)
+    best = int(lags[np.argmax(ac[lags] * weight)])
+    peak = float(ac[best])
+    if peak < MIN_PULSE:
+        return None, round(max(0.0, peak), 2)
+    return to_bpm(refine(ac, best)), round(min(1.0, peak), 2)
+
+
+def tempo_candidates(onset: np.ndarray, main: float | None, count: int = 2) -> list[float]:
+    """Other tempi the listener may feel (neighbouring, half or double), strongest first.
+
+    Only real local peaks that reach MIN_PULSE and a third of the main peak are listed, each
+    refined like the main estimate and at least 8% away from it and from each other.
+    """
+    ac = onset_autocorrelation(onset)
+    if ac is None or main is None:
+        return []
+    lo, hi = lag_range(ac)
+    if hi <= lo + 1:
+        return []
+    main_strength = float(ac[lo:hi + 1].max())
+    floor = max(MIN_PULSE, main_strength / 3)
+    peaks = [lag for lag in range(lo, hi + 1)
+             if ac[lag] >= ac[lag - 1] and ac[lag] >= ac[lag + 1] and ac[lag] >= floor]
+    peaks.sort(key=lambda lag: -ac[lag])
+    chosen: list[float] = []
+    for lag in peaks:
+        bpm = to_bpm(refine(ac, lag))
+        if all(abs(bpm - c) / c > 0.08 for c in [main, *chosen]):
+            chosen.append(bpm)
+        if len(chosen) == count:
+            break
+    return chosen
+
+
+def estimate_key(y: np.ndarray) -> tuple[str | None, str | None, float, str | None, float, bool]:
+    """(tonic, 'major'|'minor', confidence, relative key, score gap to it) from chroma vs key profiles.
+
+    A key and its relative major/minor share the same notes, so they often score almost the
+    same; the relative key and the gap are returned so callers can show both and skip the
+    major/minor mood word when the gap is small. The last value says whether the third that
+    defines the mode is clearly there (an open fifth has none, so its mode is a guess).
+
+    Each pitch class is averaged over its FFT bins (low notes get fewer bins than high ones,
+    which would otherwise bias a flat spectrum toward A-C), and each frame is normalised
+    before averaging so loud passages do not decide alone. Noise-like spectra (high spectral
+    flatness) and weak or ambiguous matches return low confidence or no key.
+    """
+    # A longer window than the rest of the analysis: at 2048 samples one FFT bin (10.8 Hz) is
+    # wider than a semitone below about 180 Hz, so bass notes would smear across pitch classes.
+    spec = np.abs(np.fft.rfft(frames(y, KEY_FRAME, KEY_HOP) * np.hanning(KEY_FRAME), axis=1))
+    freqs = np.fft.rfftfreq(KEY_FRAME, 1 / SR)
+    usable = (freqs >= KEY_LOW_HZ) & (freqs <= KEY_HIGH_HZ)
+    band = spec[:, usable] ** 2
+    if band.sum() < MIN_BAND_SHARE * (spec ** 2).sum():
+        return None, None, 0.0, None, 0.0, False
+    loud = band.sum(axis=1) > band.sum(axis=1).max() * 1e-3
+    if not np.any(loud):
+        return None, None, 0.0, None, 0.0, False
+    band = band[loud]
+    flatness = float(np.mean(np.exp(np.mean(np.log(band + 1e-12), axis=1)) / (np.mean(band, axis=1) + 1e-12)))
+    if flatness > MAX_FLATNESS:
+        return None, None, 0.0, None, 0.0, False
+    midi = 69 + 12 * np.log2(freqs[usable] / 440.0)
+    pitch_class = np.mod(np.round(midi), 12).astype(int)
+    bins = np.bincount(pitch_class, minlength=12).astype(float)
+    per_frame = np.stack([np.bincount(pitch_class, weights=row, minlength=12) for row in band]) / bins
+    raw_frames = per_frame.copy()
+    per_frame /= per_frame.sum(axis=1, keepdims=True)
+    chroma = per_frame.mean(axis=0)
+    if np.allclose(chroma, chroma.mean()):
+        return None, None, 0.0, None, 0.0, False
+    scores = []
+    for mode, profile in (("major", MAJOR), ("minor", MINOR)):
+        for tonic in range(12):
+            r = np.corrcoef(chroma, np.roll(profile, tonic))[0, 1]
+            scores.append((float(r), NOTES[tonic], mode))
+    by_key = {(name, mode): r for r, name, mode in scores}
+    scores.sort(reverse=True)
+    best, second = scores[0], scores[1]
+    margin = min(1.0, (best[0] - second[0]) * 4)
+    fit = min(1.0, max(0.0, (best[0] - 0.5) / 0.3))
+    tonic = NOTES.index(best[1])
+    relative = (NOTES[(tonic + 9) % 12], "minor") if best[2] == "major" else (NOTES[(tonic + 3) % 12], "major")
+    gap = best[0] - by_key[relative]
+    major_third, minor_third = chroma[(tonic + 4) % 12], chroma[(tonic + 3) % 12]
+    own, other = (major_third, minor_third) if best[2] == "major" else (minor_third, major_third)
+    # Pitch classes that really sound: in a frame a class counts at a quarter of that frame's
+    # strongest one (leakage stays below that), and overall it must sound in some frames, so a
+    # quiet melody over a loud pad still counts while momentary leakage does not.
+    loud_in_frame = raw_frames >= PRESENT_SHARE * raw_frames.max(axis=1, keepdims=True)
+    present = loud_in_frame.mean(axis=0) >= PRESENT_FRAMES
+    distinct = int(present.sum())
+    own_index = (tonic + 4) % 12 if best[2] == "major" else (tonic + 3) % 12
+    mode_clear = bool(distinct >= MIN_DISTINCT_NOTES and present[own_index] and own >= THIRD_RATIO * other)
+    enough_notes = distinct >= MIN_KEY_NOTES
+    # Mediant rival: a major key and the minor key a major third above share two triad notes
+    # (A major / C# minor) and key profiles confuse them; a close score means "unclear".
+    rival = (NOTES[(tonic + 4) % 12], "minor") if best[2] == "major" else (NOTES[(tonic - 4) % 12], "major")
+    rival_clear = best[0] - by_key[rival] >= RIVAL_GAP
+    return (best[1], best[2], round(margin * fit, 2) if enough_notes and rival_clear else 0.0,
+            f"{relative[0]} {relative[1]}", round(float(gap), 2), mode_clear)
+
+
+def analyse(y: np.ndarray) -> dict:
+    """Numbers and keywords for mono samples at SR."""
+    seconds = len(y) / SR
+    if seconds < MIN_SECONDS:
+        raise ProfileError(f"clip too short: {seconds:.1f}s (need at least {MIN_SECONDS:.0f}s)")
+    peak = float(np.max(np.abs(y))) if len(y) else 0.0
+    if peak < 1e-4:
+        raise ProfileError("clip is silent")
+    spec = frames_spectrum(y)
+    power = spec ** 2
+    freqs = np.fft.rfftfreq(FRAME, 1 / SR)
+
+    frame_rms = np.sqrt(np.mean(frames(y) ** 2, axis=1))
+    rms_db = 20 * np.log10(np.maximum(frame_rms, 1e-9))
+    loud = rms_db[rms_db > rms_db.max() - 60]
+    dyn_range = float(np.percentile(loud, 95) - np.percentile(loud, 10))
+    total = power.sum(axis=1)
+    voiced = total > total.max() * 1e-4
+    centroid = float(np.sum((power[voiced] * freqs).sum(axis=1)) / np.sum(total[voiced]))
+    low_ratio = float(power[:, freqs < 200].sum() / power.sum())
+    low_frames = power[:, freqs < 200].sum(axis=1)
+    # Share of frames where the low band keeps sounding: a pad stays up, a kick drum only spikes.
+    low_sustain = float(np.mean(low_frames > 0.1 * np.percentile(low_frames, 95))) if low_frames.any() else 0.0
+
+    log_spec = np.log1p(spec)
+    flux = np.maximum(0.0, np.diff(log_spec, axis=0)).sum(axis=1)
+    flux = np.concatenate([[0.0], flux])
+    smooth = np.convolve(flux, np.ones(3) / 3, mode="same")
+    # Relative threshold finds the peaks; the absolute floor (a share of the average frame's
+    # log-spectrum) keeps sustained tones and steady noise from counting ripple as attacks.
+    base = float(log_spec.sum(axis=1).mean()) or 1.0
+    threshold = max(np.median(smooth) + 1.5 * np.std(smooth), np.median(smooth) + ONSET_FLOOR * base)
+    peaks = (smooth[1:-1] > smooth[:-2]) & (smooth[1:-1] >= smooth[2:]) & (smooth[1:-1] > threshold)
+    onset_rate = float(peaks.sum() / seconds)
+
+    # A pulse needs real note attacks; without them the envelope only holds framing ripple.
+    bpm, bpm_conf = estimate_tempo(smooth) if onset_rate >= MIN_ONSET_RATE else (None, 0.0)
+    tonic, mode, key_conf, relative, relative_gap, mode_clear = estimate_key(y)
+    others = tempo_candidates(smooth, bpm)
+
+    result = {
+        "seconds": round(seconds, 1),
+        "tempo_bpm": bpm,
+        "tempo_confidence": bpm_conf,
+        "tempo_alternatives": others,
+        "bpm_for_score": int(round(bpm)) if bpm else None,
+        "key": f"{tonic} {mode}" if tonic else None,
+        "key_confidence": key_conf,
+        "key_relative": relative if tonic else None,
+        "key_relative_gap": relative_gap,
+        "mode_clear": mode_clear if tonic else False,
+        "brightness_hz": round(centroid),
+        "low_end_ratio": round(low_ratio, 3),
+        "low_end_sustain": round(low_sustain, 2),
+        "onsets_per_second": round(onset_rate, 2),
+        "dynamic_range_db": round(dyn_range, 1),
+        "peak_dbfs": round(float(20 * np.log10(peak)), 1),
+    }
+    result["keywords"] = keywords(result)
+    return result
+
+
+def key_is_usable(r: dict) -> bool:
+    """Key fit for --key: confident, and the third that decides major or minor is really there."""
+    return bool(r["key"]) and r["key_confidence"] >= KEYWORD_CONFIDENCE and r["mode_clear"]
+
+
+def keywords(r: dict) -> list[str]:
+    """English style words (Music 3 prompts are steadier in English); low-confidence items are skipped."""
+    words: list[str] = []
+    # No slow/mid/upbeat word: the estimate can be half or double the felt beat, so tempo
+    # reaches the prompt only through --bpm after a listener picks it.
+    if r["tempo_bpm"] is None and r["onsets_per_second"] < MIN_ONSET_RATE:
+        words.append("free-time, no steady pulse")
+    if key_is_usable(r) and r["key_relative_gap"] >= RELATIVE_GAP:
+        words.append("warm major tonality" if r["key"].endswith("major") else "introspective minor tonality")
+    c = r["brightness_hz"]
+    words.append("dark, mellow timbre" if c < 1200 else "balanced timbre" if c < 2800 else "bright, airy timbre")
+    if r["low_end_ratio"] >= 0.45 and r["low_end_sustain"] >= LOW_SUSTAIN:
+        words.append("sustained low drone or pad underneath")
+    rate = r["onsets_per_second"]
+    words.append("sparse, spacious notes" if rate < 1.0 else "moderate activity" if rate < 3.0 else "busy, rhythmic")
+    words.append("gentle, even dynamics" if r["dynamic_range_db"] < 10 else "noticeable swells and drops")
+    return words
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("file", help="audio or video file with the reference music")
+    ap.add_argument("--start", type=float, default=0.0, help="seconds to skip first (default 0)")
+    ap.add_argument("--duration", type=float, default=90.0, help="seconds to analyse (default 90; long tracks need only a slice)")
+    ap.add_argument("--json", action="store_true", help="print JSON instead of text")
+    a = ap.parse_args(argv)
+    if not (math.isfinite(a.start) and a.start >= 0):
+        ap.error("--start must be a finite number of seconds, 0 or more")
+    if not 0 < a.duration <= MAX_DURATION:
+        ap.error(f"--duration must be between 0 and {MAX_DURATION:.0f} seconds (a slice is enough)")
+    try:
+        result = analyse(decode(Path(a.file).expanduser(), a.start, a.duration))
+    except ProfileError as exc:
+        print(f"ERROR {exc}", file=sys.stderr)
+        return 2
+    if a.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+    tempo = (f"{result['tempo_bpm']} BPM (confidence {result['tempo_confidence']})"
+             if result["tempo_bpm"] else "no steady beat")
+    if result["tempo_alternatives"]:
+        tempo += "  also possible: " + ", ".join(f"{c} BPM" for c in result["tempo_alternatives"])
+    if result["bpm_for_score"]:
+        tempo += f"  (after listening, e.g. --bpm {result['bpm_for_score']})"
+    if key_is_usable(result):
+        key = (f"{result['key']} (confidence {result['key_confidence']}; relative {result['key_relative']}, "
+               f"score gap {result['key_relative_gap']})")
+    elif result["key"]:
+        why = ("" if result["mode_clear"] and result["key_confidence"] > 0
+               else "too few different notes, no third, or a close rival key; ")
+        key = (f"unclear (best guess {result['key']}, confidence {result['key_confidence']}; {why}"
+               "do not pass as --key)")
+    else:
+        key = "unclear"
+    print(f"ANALYSED {result['seconds']}s")
+    print(f"TEMPO {tempo}")
+    print(f"KEY {key}")
+    print(f"BRIGHTNESS {result['brightness_hz']} Hz  LOW_END {result['low_end_ratio']}  "
+          f"ONSETS/s {result['onsets_per_second']}  DYNAMICS {result['dynamic_range_db']} dB  PEAK {result['peak_dbfs']} dBFS")
+    print("STYLE " + ", ".join(result["keywords"]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_REF_MUSIC_PROFILE_PY_318ACF4FD0
+
 # media-asset-kit/scripts/tool_eval_gate.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/tool_eval_gate.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/tool_eval_gate.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_TOOL_EVAL_GATE_PY_F0466A79A1'
@@ -15633,6 +16019,361 @@ class MergedIntoPronGuard(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_PRON_RULES_PY_9EC4F89528
+
+# media-asset-kit/tests/test_ref_music_profile.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_ref_music_profile.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_ref_music_profile.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_REF_MUSIC_PROFILE_PY_8091E637C2'
+"""ref_music_profile.py: tempo, key, brightness and keywords on synthetic clips, plus the ffmpeg decode path."""
+import contextlib
+import io
+import shutil
+import sys
+import tempfile
+import unittest
+import wave
+from pathlib import Path
+
+import numpy as np
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import ref_music_profile as rmp  # noqa: E402
+
+SR = rmp.SR
+
+
+def clicks(bpm: float, seconds: float = 20.0) -> np.ndarray:
+    y = np.zeros(int(SR * seconds))
+    step = 60.0 / bpm
+    burst = np.exp(-np.arange(400) / 60.0) * np.sin(2 * np.pi * 1000 * np.arange(400) / SR)
+    t = 0.0
+    while t < seconds:
+        i = int(t * SR)
+        y[i:i + 400] += burst[: len(y[i:i + 400])]
+        t += step
+    return y * 0.8
+
+
+def chord(freqs, seconds: float = 12.0) -> np.ndarray:
+    t = np.arange(int(SR * seconds)) / SR
+    return sum(np.sin(2 * np.pi * f * t) for f in freqs) / len(freqs) * 0.5
+
+
+class Tempo(unittest.TestCase):
+    def test_click_tracks_land_on_their_tempo(self):
+        for bpm in (90, 120, 140):
+            got = rmp.analyse(clicks(bpm))
+            self.assertIsNotNone(got["tempo_bpm"], bpm)
+            self.assertAlmostEqual(got["tempo_bpm"], bpm, delta=bpm * 0.04, msg=got)
+
+    def test_steady_tone_has_no_beat(self):
+        got = rmp.analyse(chord([220.0]))
+        self.assertIsNone(got["tempo_bpm"])
+        self.assertIn("free-time, no steady pulse", got["keywords"])
+
+
+def plucks_over_pad(seconds: float = 12.0) -> np.ndarray:
+    y = np.zeros(int(SR * seconds))
+    for k in range(int(seconds * 2)):
+        i = int(k * 0.5 * SR)
+        n = min(len(y) - i, SR)
+        tt = np.arange(n) / SR
+        y[i:i + n] += np.sin(2 * np.pi * [261.63, 329.63, 392.0][k % 3] * tt) * np.exp(-tt * 4) * 0.4
+    return y + chord([130.81, 196.0], seconds) * 0.4
+
+
+class TempoMusicLike(unittest.TestCase):
+    def test_sustained_chord_has_no_beat(self):
+        self.assertIsNone(rmp.analyse(chord([261.63, 329.63, 392.00, 523.25]))["tempo_bpm"])
+
+    def test_steady_noise_has_no_beat(self):
+        rng = np.random.default_rng(2)
+        self.assertIsNone(rmp.analyse(rng.standard_normal(SR * 10) * 0.2)["tempo_bpm"])
+
+    def test_plucked_notes_over_a_pad_keep_their_pulse(self):
+        got = rmp.analyse(plucks_over_pad())
+        self.assertAlmostEqual(got["tempo_bpm"], 120, delta=5, msg=got)
+        self.assertIsInstance(got["tempo_alternatives"], list)
+        for alt in got["tempo_alternatives"]:
+            self.assertGreater(abs(alt - got["tempo_bpm"]) / got["tempo_bpm"], 0.08)
+
+
+class Key(unittest.TestCase):
+    def test_c_major_triad(self):
+        got = rmp.analyse(chord([261.63, 329.63, 392.00, 523.25]))
+        self.assertEqual(got["key"], "C major", got)
+
+    def test_a_minor_triad(self):
+        got = rmp.analyse(chord([220.00, 261.63, 329.63, 440.00]))
+        self.assertEqual(got["key"], "A minor", got)
+
+
+class Timbre(unittest.TestCase):
+    def test_low_tone_is_dark_and_low_heavy(self):
+        got = rmp.analyse(chord([80.0, 120.0]))
+        self.assertLess(got["brightness_hz"], 1200)
+        self.assertGreaterEqual(got["low_end_ratio"], 0.45)
+        self.assertIn("dark, mellow timbre", got["keywords"])
+        self.assertIn("sustained low drone or pad underneath", got["keywords"])
+
+    def test_noise_is_bright(self):
+        rng = np.random.default_rng(1)
+        got = rmp.analyse(rng.standard_normal(SR * 8) * 0.2)
+        self.assertGreater(got["brightness_hz"], 2800)
+        self.assertIn("bright, airy timbre", got["keywords"])
+
+
+class Guards(unittest.TestCase):
+    def test_short_clip_is_refused(self):
+        with self.assertRaises(rmp.ProfileError):
+            rmp.analyse(chord([440.0], seconds=2.0))
+
+    def test_silence_is_refused(self):
+        with self.assertRaises(rmp.ProfileError):
+            rmp.analyse(np.zeros(SR * 10))
+
+    def test_missing_file(self):
+        with self.assertRaises(rmp.ProfileError):
+            rmp.decode(Path("/nonexistent/ref.mp3"), 0, 10, ffmpeg="/bin/echo")
+
+    def test_missing_ffmpeg(self):
+        with tempfile.NamedTemporaryFile(suffix=".wav") as f:
+            with unittest.mock.patch.object(rmp.shutil, "which", return_value=None):
+                with self.assertRaises(rmp.ProfileError):
+                    rmp.decode(Path(f.name), 0, 10)
+
+    def test_bad_duration_exits(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                rmp.main(["x.wav", "--duration", "0"])
+
+
+MAJOR_STEPS = (0, 2, 4, 5, 7, 9, 11, 12)
+MINOR_STEPS = (0, 2, 3, 5, 7, 8, 10, 12)  # natural minor
+
+
+def passage(root: int, steps, seconds: float = 12.0) -> np.ndarray:
+    """A scale melody (root in the C4 octave) over a sustained tonic triad: enough notes to imply a key."""
+    t = np.arange(int(SR * seconds)) / SR
+    tonic = 261.63 * 2 ** (root / 12)
+    third = steps[2]
+    y = sum(np.sin(2 * np.pi * tonic / 2 * 2 ** (k / 12) * t) for k in (0, third, 7)) * 0.15
+    note = int(SR * seconds / (2 * len(steps)))
+    for i, k in enumerate(list(steps) * 2):
+        a = i * note
+        tt = np.arange(note) / SR
+        y[a:a + note] += np.sin(2 * np.pi * tonic * 2 ** (k / 12) * tt) * np.exp(-tt * 3) * 0.3
+    return y
+
+
+def noise_drum(bpm: float = 120, seconds: float = 12.0) -> np.ndarray:
+    rng = np.random.default_rng(3)
+    y = np.zeros(int(SR * seconds))
+    step = int(SR * 60 / bpm)
+    for i in range(0, len(y) - 2000, step):
+        y[i:i + 2000] += rng.standard_normal(2000) * np.exp(-np.arange(2000) / 300)
+    return y * 0.5
+
+
+class ReviewFindings(unittest.TestCase):
+    """Cases from the 2026-12-09 independent review."""
+
+    def test_unpitched_sounds_get_no_confident_key(self):
+        rng = np.random.default_rng(1)
+        for name, y in (("noise", rng.standard_normal(SR * 8) * 0.2), ("drum", noise_drum()), ("click", clicks(120))):
+            got = rmp.analyse(y)
+            self.assertTrue(got["key"] is None or got["key_confidence"] < rmp.KEYWORD_CONFIDENCE, (name, got))
+            self.assertFalse(any("tonality" in k for k in got["keywords"]), (name, got))
+
+    def test_single_note_and_open_fifth_are_not_given_a_mode(self):
+        for freqs in ([220.0], [220.0, 329.63]):
+            got = rmp.analyse(chord(freqs))
+            self.assertFalse(any("tonality" in k for k in got["keywords"]), (freqs, got))
+
+    def test_relative_key_is_reported(self):
+        got = rmp.analyse(chord([261.63, 329.63, 392.00, 523.25]))
+        self.assertEqual(got["key_relative"], "A minor")
+        self.assertGreaterEqual(got["key_relative_gap"], rmp.RELATIVE_GAP)
+
+    def test_slow_steady_beats_are_found(self):
+        for bpm in (40, 50):
+            got = rmp.analyse(clicks(bpm, seconds=30))
+            self.assertIsNotNone(got["tempo_bpm"], (bpm, got))
+            self.assertAlmostEqual(got["tempo_bpm"], bpm, delta=bpm * 0.04)
+            self.assertNotIn("free-time, no steady pulse", got["keywords"])
+
+    def test_fast_tempo_is_offered_accurately(self):
+        got = rmp.analyse(clicks(180, seconds=20))
+        offered = [got["tempo_bpm"], *got["tempo_alternatives"]]
+        self.assertTrue(any(abs(b - 180) / 180 < 0.03 for b in offered), got)
+
+    def test_alternatives_are_related_to_the_main_tempo(self):
+        ratios = (0.5, 2.0, 1 / 3, 3.0, 2 / 3, 1.5)
+        for bpm in (70, 120, 140):
+            got = rmp.analyse(clicks(bpm, seconds=20))
+            for alt in got["tempo_alternatives"]:
+                ratio = alt / got["tempo_bpm"]
+                self.assertTrue(any(abs(ratio - k) / k < 0.04 for k in ratios), (bpm, got))
+
+    def test_whole_number_bpm_for_score(self):
+        got = rmp.analyse(clicks(120))
+        self.assertIsInstance(got["bpm_for_score"], int)
+        self.assertEqual(got["bpm_for_score"], round(got["tempo_bpm"]))
+
+    def test_duration_is_capped(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                rmp.main(["x.wav", "--duration", str(rmp.MAX_DURATION + 1)])
+
+    def test_frames_are_a_view_not_a_copy(self):
+        y = np.arange(SR * 5, dtype=float)
+        view = rmp.frames(y)
+        self.assertFalse(view.flags.writeable)
+        self.assertEqual(view.shape[1], rmp.FRAME)
+        self.assertEqual(view[1, 0], rmp.HOP)
+
+
+class ThirdRound(unittest.TestCase):
+    """Cases from the third acceptance round."""
+
+    def test_style_never_states_a_tempo_word(self):
+        for bpm in (60, 120, 180):
+            words = rmp.analyse(clicks(bpm, seconds=20))["keywords"]
+            self.assertFalse({"slow", "mid-tempo", "upbeat"} & set(words), (bpm, words))
+
+    def test_open_fifth_has_no_mode_word(self):
+        got = rmp.analyse(chord([261.63, 392.00]))
+        self.assertFalse(got["mode_clear"], got)
+        self.assertFalse(any("tonality" in k for k in got["keywords"]), got)
+
+    def test_major_triad_mode_is_clear(self):
+        got = rmp.analyse(chord([261.63, 329.63, 392.00]))
+        self.assertTrue(got["mode_clear"], got)
+
+    def test_kick_drum_is_not_a_drone(self):
+        y = np.zeros(SR * 12)
+        tt = np.arange(4000) / SR
+        kick = np.sin(2 * np.pi * 55 * tt) * np.exp(-tt * 25)
+        for i in range(0, len(y) - 4000, SR // 2):
+            y[i:i + 4000] += kick
+        got = rmp.analyse(y * 0.8)
+        self.assertGreaterEqual(got["low_end_ratio"], 0.45, got)
+        self.assertNotIn("sustained low drone or pad underneath", got["keywords"])
+
+    def test_low_confidence_key_prints_unclear(self):
+        y = noise_drum()
+        out = io.StringIO()
+        with unittest.mock.patch.object(rmp, "decode", return_value=y), contextlib.redirect_stdout(out):
+            self.assertEqual(rmp.main(["x.wav"]), 0)
+        self.assertRegex(out.getvalue(), r"KEY unclear")
+
+    def test_start_past_the_end_says_so(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "short.wav"
+            with wave.open(str(path), "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(SR)
+                w.writeframes((chord([440.0], seconds=5) * 32767).astype("<i2").tobytes())
+            if not shutil.which("ffmpeg"):
+                self.skipTest("ffmpeg not installed")
+            with self.assertRaisesRegex(rmp.ProfileError, "shorter"):
+                rmp.decode(path, 100, 10)
+
+
+class FourthRound(unittest.TestCase):
+    """Cases from the fourth acceptance round."""
+
+    def test_pure_fifths_get_no_mode(self):
+        for low, high in ((146.83, 220.00), (233.08, 349.23), (261.63, 392.00)):
+            got = rmp.analyse(chord([low, high]))
+            self.assertFalse(any("tonality" in k for k in got["keywords"]), (low, high, got))
+            self.assertFalse(rmp.key_is_usable(got), got)
+
+    def test_single_low_note_and_octave_get_no_key(self):
+        for freqs in ([82.41], [55.0, 110.0]):
+            got = rmp.analyse(chord(freqs))
+            self.assertFalse(rmp.key_is_usable(got), (freqs, got))
+            self.assertFalse(any("tonality" in k for k in got["keywords"]), (freqs, got))
+
+    def test_lone_triad_is_not_a_key(self):
+        for freqs in ([261.63, 329.63, 392.00], [220.00, 277.18, 329.63]):  # C major, A major triads
+            self.assertFalse(rmp.key_is_usable(rmp.analyse(chord(freqs))), freqs)
+
+    def test_melodies_over_their_chord_give_the_key_or_unclear(self):
+        right = 0
+        for root in range(12):
+            for mode, steps in (("major", MAJOR_STEPS), ("minor", MINOR_STEPS)):
+                got = rmp.analyse(passage(root, steps))
+                want = f"{rmp.NOTES[root]} {mode}"
+                if rmp.key_is_usable(got):  # a usable key must never be the wrong one
+                    self.assertEqual(got["key"], want, got)
+                    right += 1
+        self.assertGreaterEqual(right, 20)
+
+    def test_sub_bass_hum_gets_no_key(self):
+        for f in (32.70, 34.65, 36.71):
+            got = rmp.analyse(chord([f]))
+            self.assertFalse(rmp.key_is_usable(got), (f, got))
+
+    def test_infinite_start_is_refused(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                rmp.main(["x.wav", "--start", "inf"])
+
+    def test_negative_start_is_refused(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                rmp.main(["x.wav", "--start", "-5"])
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg/ffprobe not installed")
+    def test_video_without_audio_says_so(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / "silent.mp4"
+            subprocess.run([shutil.which("ffmpeg"), "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=64x64:d=2",
+                            "-an", str(video)], check=True)
+            with self.assertRaisesRegex(rmp.ProfileError, "no audio track"):
+                rmp.decode(video, 0, 10)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
+class EndToEnd(unittest.TestCase):
+    def test_wav_through_ffmpeg(self):
+        y = clicks(120, seconds=12)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "ref.wav"
+            with wave.open(str(path), "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(SR)
+                w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = rmp.main([str(path), "--duration", "10"])
+            self.assertEqual(code, 0)
+            text = out.getvalue()
+            import re
+            m = re.search(r"TEMPO ([0-9.]+) BPM", text)
+            self.assertIsNotNone(m, text)
+            self.assertAlmostEqual(float(m.group(1)), 120, delta=5)
+            self.assertIn("STYLE ", text)
+            self.assertIn("--bpm 120", text)
+            self.assertIn("KEY unclear", text)  # a click track has no real key
+
+    def test_undecodable_file_returns_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "bad.mp3"
+            bad.write_bytes(b"not audio")
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(rmp.main([str(bad)]), 2)
+
+
+import unittest.mock  # noqa: E402
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_REF_MUSIC_PROFILE_PY_8091E637C2
 
 # media-asset-kit/tests/test_selfcheck_followups.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_selfcheck_followups.py")"

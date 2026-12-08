@@ -49,7 +49,7 @@
 
 ## Next action
 
-- **12-09 外部教材週三核對（提案，等 Arry 決定）**：已整合 `arry-assistant` 0.3.1、`agent-weekly-review` 0.3.5、`verification-checklist.md`（同一錯再犯先查原因與範圍、規則減法分個人偏好與舊模型補丁、長文三輪分角度校對）。提案四項：⓪ 同一錯升級成規則後，原 note 保留經過、開頭加一行「已升級到 X」（避免兩份互相矛盾，又不丟事件經過）；① `media-asset-kit` 加本機參考配樂特徵分析（要安裝音訊分析套件）；② `ai-level-check` 的 Cursor 記錄路徑在產品改名後是否改變（交給週日 extra 核對）；③ 收工重複偵測擴到 T2 踩坑筆記與 T0 之間。另：`image-generator`（12-08 傍晚 `--model`）與 `video-creation-automation`（12-09 清晨另一個 session 正在改）的主版本變更尚未進 LazyPack 22、30 號，由那個工作收工時同步。
+- **12-09 外部教材週三核對**：整合 `arry-assistant` 0.3.1、`agent-weekly-review` 0.3.5、`verification-checklist.md`；Arry 06:27 指示四項提案全做：升級成規則後 note 只留經過並標「已升級到」、`media-asset-kit` 0.26.0 新增 `ref_music_profile.py`（本機參考配樂特徵，速度附候選要用耳朵確認）、`ai-level-check` 改寫 Grok Build（原 Cursor）的紀錄位置、收工檢查新增 `NOTE_DUPLICATES`（T2 筆記抄規則檔）。`image-generator`（12-08 傍晚 `--model`）與 `video-tool-evaluation`／`video-creation-automation`（12-09 清晨另一個 session）的主版本變更尚未進 LazyPack 22、30、53 號，由那份工作收工時同步。
 - **trivial_matters_of_life 那邊收工後再同步一次 LazyPack**：12-08 06:34 收工時它仍在改技能（短影音風格、個人資產索引、12 個技能各一檔），到那時為止的修改已一併同步；它之後再改的，要在它收工時跑 `sync-lazypack-embeds.py` 與 Arry 助手鏡像。
 - **Google Flow 實拍後續（12-07）**：23:30 已實拍兩鏡成功（google-flow-video 0.2.0，Arry 23:46 看過成片：可以）。23:50 依 Arry 指示清除：本機測試片資料夾移到垃圾桶；Flow 上兩個專案（flow-test-arry 與 12月 07 - 19:47）已刪除，Flow 的刪除是永久的、沒有垃圾桶（我事先誤說可以救回，記在 ad_hoc note `20261207-235500-…`）。待 Arry：到 Flow 帳戶核對這次實際扣的點數（面板寫各 12 點、共 24 點）；決定 Flow 設定「生成前需確認」要不要改成「一律」（實測沒跳確認框）；Flow 專用視窗關掉 Chrome 同步或停用 Grammarly。還沒測：直式 9:16、MacBook Air 登入、AntiGravity 互動模式第一次按允許。
 - **個人風格後續（12-07）**：技能優先序實測、錯題網站手機平板檢查、解說動畫重算圖、排程新產生的觀念頁與遊戲是否照風格：`100_Todo/backlog.md`〈個人風格後續（12-07）〉。
