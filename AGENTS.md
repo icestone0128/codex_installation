@@ -48,7 +48,7 @@
 
 - `AGENTS.md`、`CLAUDE.md`（只含 `@AGENTS.md`）、`HANDOFF.md`、`README.md`、`.gitignore`
 - `000_Agent/`：只保留指向 `codex_symlink` 的說明，不存放真實個人記憶或偏好。
-- `100_Todo/`：草稿、進行中專案、`backlog.md` 與封存。
+- `100_Todo/`：草稿、進行中專案、`backlog.md` 與封存；命名與歸檔規則見 `100_Todo/README.md`。
 - `200_Reference/lazy-pack/`：公開 LazyPack 發布資料夾，跟著本 repo commit／push。
 - `200_Reference/scripts/`：`sync-health.sh`（唯讀跨裝置同步健康檢查）、`check-lazypack-version-pins.py`、`sync-lazypack-embeds.py`、`verify-lazypack-embeds.py`、`weekly-update-check.sh` 與 `.conf`。
 - `200_Reference/templates/`：安全設定範本；`codex-config.template.toml` 用佔位符遮蔽金鑰，不同步真實 `{{CODEX_HOME}}/config.toml`。
