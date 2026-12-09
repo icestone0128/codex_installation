@@ -69,7 +69,6 @@ Arry 助手/
 100_Todo/archive/cleanup/
 
 # 本機封存（刻意不進 Git；2026-12-09 由 drafts 搬來，命名 archive/<類別>/<YYYYMMDD>-<名稱>/）
-100_Todo/archive/實測/
 100_Todo/archive/技能評測/
 100_Todo/archive/上游深度核對/
 100_Todo/archive/技能自我檢查/

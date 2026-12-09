@@ -45,7 +45,7 @@
 
 ## Mac 本機路線全面接進 skill（11-26）
 
-Arry 11-26 15:58 指示：把所有已驗證的 Mac mini（M5 Pro 64GB）本機路線接進 skill，再逐一把沒測過的項目做完（**VoxCPM2 不再本機安裝與使用**；2026-12-07 Arry 再次確認：本機不用，`engines.json` 維持關閉，不下載加速檔），全部完成後改寫 LazyPack、記錄踩坑，讓其他 Mac 從 repo 安裝後就能用。GPU 一次只跑一件；每次下載前仍報檔名、來源、大小。實測細節在 `100_Todo/archive/實測/20261126-mac-mini-local-models/可行性報告.md`（測試腳本 `h3_mac_test.py` 與對照圖 `compare/` 2026-12-09 已刪）。
+Arry 11-26 15:58 指示：把所有已驗證的 Mac mini（M5 Pro 64GB）本機路線接進 skill，再逐一把沒測過的項目做完（**VoxCPM2 不再本機安裝與使用**；2026-12-07 Arry 再次確認：本機不用，`engines.json` 維持關閉，不下載加速檔），全部完成後改寫 LazyPack、記錄踩坑，讓其他 Mac 從 repo 安裝後就能用。GPU 一次只跑一件；每次下載前仍報檔名、來源、大小。實測細節在 `media-asset-kit/references/components.md` 與能幹清單（原始實測報告、測試腳本與對照圖 2026-12-09 已刪）。
 
 已完成並推送（11-26）：
 - YuE2 Mac 本機（`media-asset-kit` 0.13.0 `yue2`、`song --engine`）、動畫配樂 Music 3 優先（`code-animation-video` 0.4.9）：b8ebc57。
@@ -91,7 +91,7 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - [x] 實測：`film_mac.py tool` 跑過 clipcheck、stutter、blurcheck、preflight、flashcheck、dj_redo 預演；試拍片段防呆擋下；`ai_video.py --runner h3local` 真機一段 170 秒；SOIL 內嵌檢查用最新版 PptxGenJS 實做。
 - [x] 補實跑（11-27 早上，Arry：需要的工具自己裝、接著跑沒實跑的）：裝 `opencv-python-headless`、`playwright`＋無頭 Chromium 進共用 python-tools（Item 34 安裝腳本同步，瀏覽器用 `INSTALL_PLAYWRIGHT_BROWSER=1`）；Blender 鏡位影片當 H3 `camera_video` 實測照著推鏡（269 秒）；14 步 365 秒（4 步 233–269 秒，約 1.4 倍，不是推估的 3.5 倍）；`poly_check --audio` 先擋在寫死的 `.cuda()`，啟動修補補上後跑出 DJ 錄音比對；`voice_diff` 跑通；OpenCV 燒字幕跑通並改成輸出 H.264；`record_html.py` 逐格錄網頁、重錄位元組相同。
 - [x] Blender MCP（Arry 06:22「我想要即時互動，請裝」）：`ahujasid/blender-mcp`（`mcp-for-blender`，MIT），外掛裝進 Blender 5.3 並啟用、三個 Agent 註冊 `blender`（`DISABLE_TELEMETRY=true`）；LazyPack Item 02〈Blender MCP〉與 `02-assets/blender-mcp/install.py`。實測：外掛自動開 127.0.0.1:9876、Codex `codex exec` 讀到場景；AntiGravity 無介面模式會擋 MCP 權限（互動模式會問）；終端機的 Claude CLI 06:38 Arry 重新登入後，`claude -p` 也經 MCP 讀到場景。MCP 數量變成 13 個，超過 12 個的門檻。
-- [ ] 還沒驗：Keynote／PowerPoint 實際點播簡報（要人點）。Keynote 開檔與匯出 11-27 已用 `soil-motion-deck/scripts/keynote_check.py` 驗過：要用新版 Keynote（Keynote Creator Studio，`com.apple.Keynote` 15.3）開，舊版 14.5 會說要用新版；主題字型照上游維持 Calibri＋新細明體（Arry 11-27 決定）。Arry 11-27 把 Office 字型放進 `~/Library/Fonts/Microsoft Office/` 後，Keynote 直接用得到，不用另外放；開檔的「警告」視窗剩下源石黑體 M／H「已遺失」（簡報寫的是 PowerPoint 認的舊式家族名，Keynote 讀回的實際字型是 GenSekiGothic2TW-M／-H，匯出圖和源石 H 對照一致，是誤報）與第 2 頁影片封面提示（匯出圖封面正常）。腳本 0.2.2 改成關掉警告後讀出文字實際字型並確認已安裝。測試簡報 `100_Todo/archive/實測/20261126-mac-mini-local-models/film-mac/keynote_check/soil_test.pptx` 匯出 3 頁、第 2 頁 1 個影片、4 秒、rc 0。剩下：Arry 在 Keynote 裡點播第 2 頁一次。這台沒有 PowerPoint（Office 沒裝，Arry 沒偏好）。順便修好的 SOIL 範例片段命名錯（`p03`→`p02`）在 `soil-motion-deck` 0.2.1，Keynote 檢查腳本在 0.2.2。
+- [ ] 還沒驗：Keynote／PowerPoint 實際點播簡報（要人點）。Keynote 開檔與匯出 11-27 已用 `soil-motion-deck/scripts/keynote_check.py` 驗過：要用新版 Keynote（Keynote Creator Studio，`com.apple.Keynote` 15.3）開，舊版 14.5 會說要用新版；主題字型照上游維持 Calibri＋新細明體（Arry 11-27 決定）。Arry 11-27 把 Office 字型放進 `~/Library/Fonts/Microsoft Office/` 後，Keynote 直接用得到，不用另外放；開檔的「警告」視窗剩下源石黑體 M／H「已遺失」（簡報寫的是 PowerPoint 認的舊式家族名，Keynote 讀回的實際字型是 GenSekiGothic2TW-M／-H，匯出圖和源石 H 對照一致，是誤報）與第 2 頁影片封面提示（匯出圖封面正常）。腳本 0.2.2 改成關掉警告後讀出文字實際字型並確認已安裝。測試簡報 `soil_test.pptx`（2026-12-09 已刪）匯出 3 頁、第 2 頁 1 個影片、4 秒、rc 0。剩下：Arry 在 Keynote 裡點播第 2 頁一次（要做時用新產生的 SOIL 簡報）。這台沒有 PowerPoint（Office 沒裝，Arry 沒偏好）。順便修好的 SOIL 範例片段命名錯（`p03`→`p02`）在 `soil-motion-deck` 0.2.1，Keynote 檢查腳本在 0.2.2。
 - [x] 上游 `codex-review`：Arry 11-27 06:07 決定採用，模型用全域預設 `gpt-6.1-sol`（`codex_review.py --model gpt-6.1-sol`）；交片前（人工關卡 3 之前）送一輪，接進 `local-ai-short-film` 0.23.1〈外部審核〉與 `rap-battle` 0.4.1〈自審〉。
 
 - [x] `code-animation-video` 早先整合留下的上游長重複（explainer-lessons、motion-design、review-loop、theme-json、theme 範本、theme.py docstring）11-27 改寫完，`check_source_overlap.py` 只剩授權署名的 repo 名稱。
@@ -102,12 +102,12 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - [x] 實測（Mac）：`framecheck`（23 格兩張總表，1 秒）、`colordrift`（4 鏡 0 超標）、`split_frame_check`（合成拼圖 22.3 抓到；正常首幀的講桌橫線也到 9.1，會誤報）、`pron_guard`（18 秒，沒換字的句子抓到）、Colab `colab_plan.py` 離線估算（19 鏡：1 台 15.7 分／2.3 單元、2 台 10.2 分／3.1 單元）、3D 格顯示卡對軟體算圖（13 秒對 7 秒，SSIM 平均 0.9995）、`clip_cut --keep-order`、`smart_cut --keep`、字卡改依字型名找字、`codex_frames` 附布置圖（試跑）。順便把技能用的 Colab 副本從舊版快轉到 145404c。
 - [x] 手寫 spec 原尺寸：1344×768、124 格、DMAD 4 步 1903 秒（同格數小尺寸 293 秒，約 6.5 倍；73 格是 751 秒）；放回片資料夾跑 `film_mac.py run <片> h3` 沒重拍、照新台詞收音（「作業」兩個模型都聽成「座右」，像 H3 念歪，要人聽）。改台詞要同步改 `film.json` 的 `line.text`；混著試拍尺寸時防呆會擋，加 `--allow-preview-clips`。
 - [x] 聽寫 A/B：說話與配音 31 段，上游判定 turbo／large-v3／turbo＋Metal 三組全部一致（各 13 段過），速度 167／258／25 秒；唱詞（對決測試場 `songs`）兩個模型分數相近、快歌兩個都失敗，large-v3 會幻聽出「請訂閱」字樣。`film_mac` 加選用的 `FILM_MAC_WHISPER_DEVICE=mps`（預設仍 CPU）。
-- [x] 同首歌借字：可行；上游逐字對齊在唱的人聲上每字只給 40–60 毫秒，要放寬到前後字邊界並修尾，混音聽寫不準，要人聽；Arry 11-27 試聽改後版，接縫很自然。試聽檔 `100_Todo/archive/實測/20261126-mac-mini-local-models/film-mac/借字測試_改前.wav`、`借字測試_改後.wav`（2026-12-09 Arry 同意後移到雲端硬碟垃圾桶）。
+- [x] 同首歌借字：可行；上游逐字對齊在唱的人聲上每字只給 40–60 毫秒，要放寬到前後字邊界並修尾，混音聽寫不準，要人聽；Arry 11-27 試聽改後版，接縫很自然。試聽檔 `100_Todo/drafts/mac-mini-local-models/film-mac/借字測試_改前.wav`、`借字測試_改後.wav`（2026-12-09 Arry 同意後移到雲端硬碟垃圾桶）。
 - [x] 獨立審查（全新子代理）抓到 3 個 bug 已修：`codex_frames` 加布置圖後補不出裁圖、`clip_cut --keep-order` 吃記憶體（3.4 GB → 0.53 GB）、字卡腳本會選到 `.ttc` 的錯字面；次要的 Groq 後段失敗被當 Groq 失敗、結束碼 6 原因名稱也修了。
 - [x] 補跑（Arry 08:49 問還有沒有沒跑的）：FlashVSR+ 2 倍放大原尺寸 1344×768、124 格 322 秒（Apple 放大 30 秒），畫面乾淨；3D 格拉長到 55 秒 1080p30，顯示卡 14 秒、軟體 44 秒，SSIM 0.9995。production-flow 兩處還寫「未實跑」的審片工具與 `pron_guard` 說明已改成實跑結果。
 - [x] 有用到 YuE 的流程都改用 ACE-Step 跑通（Arry 09:14「仿造上游方式」）：
   - 饒舌對決照上游 Plan C：新增 `film_mac_tools/ace_song.py`（上游 `tools/ace_song.py` 的 Mac 替身）→ `pick_song.py` → 第一名轉成 `song/` → `songs` 起的階段。16 版拍速全在 143.6 BPM（YuE2 4 首掉 3 首）。三個坑寫進 `rap-battle`〈歌〉：要用 Suno 格式的結構歌詞（只給主歌時前奏會跟著歌長變長，B 開口 7→14→27.5 秒）、B 最後一句後要有 8 小節以上伴奏（不然上游 `audio` 當掉）、歌的結構不同時照 `specs` 提示改鏡表 `at`。換歌時沿用 skill 既有規則改新檔名（覆蓋同名檔會配上舊分軌）。
-  - 對決結果：挑好的兩首從 `songs` 跑到 `srt` 全部通過（3 鏡 H3 802 秒、剪接 109 秒、自審 16 秒、字幕 19 條、成片 66.4 秒），手機版 `100_Todo/archive/實測/20261126-mac-mini-local-models/film-mac/對決迷你場_ACE-Step_phone.mp4`，要人聽（2026-12-09 Arry 指示連同其他測試片一起刪，已移到雲端硬碟垃圾桶）。
+  - 對決結果：挑好的兩首從 `songs` 跑到 `srt` 全部通過（3 鏡 H3 802 秒、剪接 109 秒、自審 16 秒、字幕 19 條、成片 66.4 秒），手機版 `100_Todo/drafts/mac-mini-local-models/film-mac/對決迷你場_ACE-Step_phone.mp4`，要人聽（2026-12-09 Arry 指示連同其他測試片一起刪，已移到雲端硬碟垃圾桶）。
   - 單首歌：`film_mac.py tool` 讓 `ace_song.py`、`yue_song.py`、`pick_song.py` 在普通資料夾也能跑，單首歌照上游流程挑（`song-vocals.md`）。實測：45 秒 100 BPM 兩版，拍速 99.4、字對率 0.73／0.81；第一名接解說動畫 MV 的歌詞對時，8 句全對上、檢查 0 錯。
   - 版本：`media-asset-kit` 0.20.3、`rap-battle` 0.4.4、`code-animation-video` 0.5.3。
 - [ ] 這台跑不了、要花錢或要 Arry 決定的（11-27 盤點）：
