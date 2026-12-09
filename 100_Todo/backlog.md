@@ -4,7 +4,7 @@
 
 ## mathruffian 每週上游整合提案（12-07）
 
-12-07 11:59 Arry 指示「請全數修改」：23 條已逐條處理，每組都經過獨立程式審查、修正再複驗，最後由全新 Agent 驗收。逐條證據在 `100_Todo/drafts/上游深度核對/20261207-mathruffian/`（本機草稿，不進 Git）。
+12-07 11:59 Arry 指示「請全數修改」：23 條已逐條處理，每組都經過獨立程式審查、修正再複驗，最後由全新 Agent 驗收。逐條證據在 `100_Todo/archive/上游深度核對/20261207-mathruffian/`（本機草稿，不進 Git）。
 
 **已完成**：
 - 第 1、4、14、16、19、20 條（聲音）：`voice-reply` 0.7.0、`voxcpm2-voice-cloner` 0.2.0、`project-init-sync` 0.2.0。
@@ -38,14 +38,14 @@
   - 12-07 18:39 Arry 指示「剩下的部分全做完」，以下都已完成：
     - 上面 4 條低嚴重度，加上後續審查又找到的 3 條，都已修好（math-practice-kit 0.6.2、math-concept-page 0.5.2，checkpoint commit `b6da987`）。
     - 22 條自動換字規則用 110 句實測複查：保留 19 條，道之以、朝聞道、用不著 3 條降成只提示（media-asset-kit 0.25.1）。
-    - niansia/taiwan-exam 第一次深度核對：A 22 件、B 185 條全部修好（mock-exam-builder 0.11.0、question-bank-builder 0.14.0；新檢查只給 WARN，舊卷逐行比對結果相同；全新驗收的 1 中、6 低已修）。報告在 `drafts/上游深度核對/20261207-mathruffian/niansia__taiwan-exam.md`；straight-a 整合清單 4 列更正為「簡化」（`f1fa20b`）。
+    - niansia/taiwan-exam 第一次深度核對：A 22 件、B 185 條全部修好（mock-exam-builder 0.11.0、question-bank-builder 0.14.0；新檢查只給 WARN，舊卷逐行比對結果相同；全新驗收的 1 中、6 低已修）。報告在 `archive/上游深度核對/20261207-mathruffian/niansia__taiwan-exam.md`；straight-a 整合清單 4 列更正為「簡化」（`f1fa20b`）。
     - ledger 三個群組全部 open_a=0、open_b=0，已經沒有沒做過深度核對的單位。
     - 國綜題本字數區間改用和自然、社會同一份上游資料與同一套算法（11,926～12,871 字）；含封面那份量測（上限 13,319）沒有採用。
 - 還要 Arry 自己看的：media-asset-kit 22 條自動換字規則是 Agent 判斷的，可以再看一遍。
 
 ## Mac 本機路線全面接進 skill（11-26）
 
-Arry 11-26 15:58 指示：把所有已驗證的 Mac mini（M5 Pro 64GB）本機路線接進 skill，再逐一把沒測過的項目做完（**VoxCPM2 不再本機安裝與使用**；2026-12-07 Arry 再次確認：本機不用，`engines.json` 維持關閉，不下載加速檔），全部完成後改寫 LazyPack、記錄踩坑，讓其他 Mac 從 repo 安裝後就能用。GPU 一次只跑一件；每次下載前仍報檔名、來源、大小。實測細節與草稿在 `100_Todo/drafts/mac-mini-local-models/`（`可行性報告.md`、`h3_mac_test.py`、`compare/`）。
+Arry 11-26 15:58 指示：把所有已驗證的 Mac mini（M5 Pro 64GB）本機路線接進 skill，再逐一把沒測過的項目做完（**VoxCPM2 不再本機安裝與使用**；2026-12-07 Arry 再次確認：本機不用，`engines.json` 維持關閉，不下載加速檔），全部完成後改寫 LazyPack、記錄踩坑，讓其他 Mac 從 repo 安裝後就能用。GPU 一次只跑一件；每次下載前仍報檔名、來源、大小。實測細節與草稿在 `100_Todo/archive/實測/20261126-mac-mini-local-models/`（`可行性報告.md`、`h3_mac_test.py`、`compare/`）。
 
 已完成並推送（11-26）：
 - YuE2 Mac 本機（`media-asset-kit` 0.13.0 `yue2`、`song --engine`）、動畫配樂 Music 3 優先（`code-animation-video` 0.4.9）：b8ebc57。
@@ -91,7 +91,7 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - [x] 實測：`film_mac.py tool` 跑過 clipcheck、stutter、blurcheck、preflight、flashcheck、dj_redo 預演；試拍片段防呆擋下；`ai_video.py --runner h3local` 真機一段 170 秒；SOIL 內嵌檢查用最新版 PptxGenJS 實做。
 - [x] 補實跑（11-27 早上，Arry：需要的工具自己裝、接著跑沒實跑的）：裝 `opencv-python-headless`、`playwright`＋無頭 Chromium 進共用 python-tools（Item 34 安裝腳本同步，瀏覽器用 `INSTALL_PLAYWRIGHT_BROWSER=1`）；Blender 鏡位影片當 H3 `camera_video` 實測照著推鏡（269 秒）；14 步 365 秒（4 步 233–269 秒，約 1.4 倍，不是推估的 3.5 倍）；`poly_check --audio` 先擋在寫死的 `.cuda()`，啟動修補補上後跑出 DJ 錄音比對；`voice_diff` 跑通；OpenCV 燒字幕跑通並改成輸出 H.264；`record_html.py` 逐格錄網頁、重錄位元組相同。
 - [x] Blender MCP（Arry 06:22「我想要即時互動，請裝」）：`ahujasid/blender-mcp`（`mcp-for-blender`，MIT），外掛裝進 Blender 5.3 並啟用、三個 Agent 註冊 `blender`（`DISABLE_TELEMETRY=true`）；LazyPack Item 02〈Blender MCP〉與 `02-assets/blender-mcp/install.py`。實測：外掛自動開 127.0.0.1:9876、Codex `codex exec` 讀到場景；AntiGravity 無介面模式會擋 MCP 權限（互動模式會問）；終端機的 Claude CLI 06:38 Arry 重新登入後，`claude -p` 也經 MCP 讀到場景。MCP 數量變成 13 個，超過 12 個的門檻。
-- [ ] 還沒驗：Keynote／PowerPoint 實際點播簡報（要人點）。Keynote 開檔與匯出 11-27 已用 `soil-motion-deck/scripts/keynote_check.py` 驗過：要用新版 Keynote（Keynote Creator Studio，`com.apple.Keynote` 15.3）開，舊版 14.5 會說要用新版；主題字型照上游維持 Calibri＋新細明體（Arry 11-27 決定）。Arry 11-27 把 Office 字型放進 `~/Library/Fonts/Microsoft Office/` 後，Keynote 直接用得到，不用另外放；開檔的「警告」視窗剩下源石黑體 M／H「已遺失」（簡報寫的是 PowerPoint 認的舊式家族名，Keynote 讀回的實際字型是 GenSekiGothic2TW-M／-H，匯出圖和源石 H 對照一致，是誤報）與第 2 頁影片封面提示（匯出圖封面正常）。腳本 0.2.2 改成關掉警告後讀出文字實際字型並確認已安裝。測試簡報 `100_Todo/drafts/mac-mini-local-models/film-mac/keynote_check/soil_test.pptx` 匯出 3 頁、第 2 頁 1 個影片、4 秒、rc 0。剩下：Arry 在 Keynote 裡點播第 2 頁一次。這台沒有 PowerPoint（Office 沒裝，Arry 沒偏好）。順便修好的 SOIL 範例片段命名錯（`p03`→`p02`）在 `soil-motion-deck` 0.2.1，Keynote 檢查腳本在 0.2.2。
+- [ ] 還沒驗：Keynote／PowerPoint 實際點播簡報（要人點）。Keynote 開檔與匯出 11-27 已用 `soil-motion-deck/scripts/keynote_check.py` 驗過：要用新版 Keynote（Keynote Creator Studio，`com.apple.Keynote` 15.3）開，舊版 14.5 會說要用新版；主題字型照上游維持 Calibri＋新細明體（Arry 11-27 決定）。Arry 11-27 把 Office 字型放進 `~/Library/Fonts/Microsoft Office/` 後，Keynote 直接用得到，不用另外放；開檔的「警告」視窗剩下源石黑體 M／H「已遺失」（簡報寫的是 PowerPoint 認的舊式家族名，Keynote 讀回的實際字型是 GenSekiGothic2TW-M／-H，匯出圖和源石 H 對照一致，是誤報）與第 2 頁影片封面提示（匯出圖封面正常）。腳本 0.2.2 改成關掉警告後讀出文字實際字型並確認已安裝。測試簡報 `100_Todo/archive/實測/20261126-mac-mini-local-models/film-mac/keynote_check/soil_test.pptx` 匯出 3 頁、第 2 頁 1 個影片、4 秒、rc 0。剩下：Arry 在 Keynote 裡點播第 2 頁一次。這台沒有 PowerPoint（Office 沒裝，Arry 沒偏好）。順便修好的 SOIL 範例片段命名錯（`p03`→`p02`）在 `soil-motion-deck` 0.2.1，Keynote 檢查腳本在 0.2.2。
 - [x] 上游 `codex-review`：Arry 11-27 06:07 決定採用，模型用全域預設 `gpt-6.1-sol`（`codex_review.py --model gpt-6.1-sol`）；交片前（人工關卡 3 之前）送一輪，接進 `local-ai-short-film` 0.23.1〈外部審核〉與 `rap-battle` 0.4.1〈自審〉。
 
 - [x] `code-animation-video` 早先整合留下的上游長重複（explainer-lessons、motion-design、review-loop、theme-json、theme 範本、theme.py docstring）11-27 改寫完，`check_source_overlap.py` 只剩授權署名的 repo 名稱。
@@ -102,12 +102,12 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - [x] 實測（Mac）：`framecheck`（23 格兩張總表，1 秒）、`colordrift`（4 鏡 0 超標）、`split_frame_check`（合成拼圖 22.3 抓到；正常首幀的講桌橫線也到 9.1，會誤報）、`pron_guard`（18 秒，沒換字的句子抓到）、Colab `colab_plan.py` 離線估算（19 鏡：1 台 15.7 分／2.3 單元、2 台 10.2 分／3.1 單元）、3D 格顯示卡對軟體算圖（13 秒對 7 秒，SSIM 平均 0.9995）、`clip_cut --keep-order`、`smart_cut --keep`、字卡改依字型名找字、`codex_frames` 附布置圖（試跑）。順便把技能用的 Colab 副本從舊版快轉到 145404c。
 - [x] 手寫 spec 原尺寸：1344×768、124 格、DMAD 4 步 1903 秒（同格數小尺寸 293 秒，約 6.5 倍；73 格是 751 秒）；放回片資料夾跑 `film_mac.py run <片> h3` 沒重拍、照新台詞收音（「作業」兩個模型都聽成「座右」，像 H3 念歪，要人聽）。改台詞要同步改 `film.json` 的 `line.text`；混著試拍尺寸時防呆會擋，加 `--allow-preview-clips`。
 - [x] 聽寫 A/B：說話與配音 31 段，上游判定 turbo／large-v3／turbo＋Metal 三組全部一致（各 13 段過），速度 167／258／25 秒；唱詞（對決測試場 `songs`）兩個模型分數相近、快歌兩個都失敗，large-v3 會幻聽出「請訂閱」字樣。`film_mac` 加選用的 `FILM_MAC_WHISPER_DEVICE=mps`（預設仍 CPU）。
-- [x] 同首歌借字：可行；上游逐字對齊在唱的人聲上每字只給 40–60 毫秒，要放寬到前後字邊界並修尾，混音聽寫不準，要人聽；Arry 11-27 試聽改後版，接縫很自然。試聽檔 `100_Todo/drafts/mac-mini-local-models/film-mac/借字測試_改前.wav`、`借字測試_改後.wav`（2026-12-09 Arry 同意後移到雲端硬碟垃圾桶）。
+- [x] 同首歌借字：可行；上游逐字對齊在唱的人聲上每字只給 40–60 毫秒，要放寬到前後字邊界並修尾，混音聽寫不準，要人聽；Arry 11-27 試聽改後版，接縫很自然。試聽檔 `100_Todo/archive/實測/20261126-mac-mini-local-models/film-mac/借字測試_改前.wav`、`借字測試_改後.wav`（2026-12-09 Arry 同意後移到雲端硬碟垃圾桶）。
 - [x] 獨立審查（全新子代理）抓到 3 個 bug 已修：`codex_frames` 加布置圖後補不出裁圖、`clip_cut --keep-order` 吃記憶體（3.4 GB → 0.53 GB）、字卡腳本會選到 `.ttc` 的錯字面；次要的 Groq 後段失敗被當 Groq 失敗、結束碼 6 原因名稱也修了。
 - [x] 補跑（Arry 08:49 問還有沒有沒跑的）：FlashVSR+ 2 倍放大原尺寸 1344×768、124 格 322 秒（Apple 放大 30 秒），畫面乾淨；3D 格拉長到 55 秒 1080p30，顯示卡 14 秒、軟體 44 秒，SSIM 0.9995。production-flow 兩處還寫「未實跑」的審片工具與 `pron_guard` 說明已改成實跑結果。
 - [x] 有用到 YuE 的流程都改用 ACE-Step 跑通（Arry 09:14「仿造上游方式」）：
   - 饒舌對決照上游 Plan C：新增 `film_mac_tools/ace_song.py`（上游 `tools/ace_song.py` 的 Mac 替身）→ `pick_song.py` → 第一名轉成 `song/` → `songs` 起的階段。16 版拍速全在 143.6 BPM（YuE2 4 首掉 3 首）。三個坑寫進 `rap-battle`〈歌〉：要用 Suno 格式的結構歌詞（只給主歌時前奏會跟著歌長變長，B 開口 7→14→27.5 秒）、B 最後一句後要有 8 小節以上伴奏（不然上游 `audio` 當掉）、歌的結構不同時照 `specs` 提示改鏡表 `at`。換歌時沿用 skill 既有規則改新檔名（覆蓋同名檔會配上舊分軌）。
-  - 對決結果：挑好的兩首從 `songs` 跑到 `srt` 全部通過（3 鏡 H3 802 秒、剪接 109 秒、自審 16 秒、字幕 19 條、成片 66.4 秒），手機版 `100_Todo/drafts/mac-mini-local-models/film-mac/對決迷你場_ACE-Step_phone.mp4`，要人聽（2026-12-09 Arry 指示連同其他測試片一起刪，已移到雲端硬碟垃圾桶）。
+  - 對決結果：挑好的兩首從 `songs` 跑到 `srt` 全部通過（3 鏡 H3 802 秒、剪接 109 秒、自審 16 秒、字幕 19 條、成片 66.4 秒），手機版 `100_Todo/archive/實測/20261126-mac-mini-local-models/film-mac/對決迷你場_ACE-Step_phone.mp4`，要人聽（2026-12-09 Arry 指示連同其他測試片一起刪，已移到雲端硬碟垃圾桶）。
   - 單首歌：`film_mac.py tool` 讓 `ace_song.py`、`yue_song.py`、`pick_song.py` 在普通資料夾也能跑，單首歌照上游流程挑（`song-vocals.md`）。實測：45 秒 100 BPM 兩版，拍速 99.4、字對率 0.73／0.81；第一名接解說動畫 MV 的歌詞對時，8 句全對上、檢查 0 錯。
   - 版本：`media-asset-kit` 0.20.3、`rap-battle` 0.4.4、`code-animation-video` 0.5.3。
 - [ ] 這台跑不了、要花錢或要 Arry 決定的（11-27 盤點）：
@@ -117,11 +117,11 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - [x] 整場 49 鏡原尺寸（Arry 11-27「今晚整場跑」）：11-27 18:43 開跑、11-28 18:56 成片，約 24 小時；`frames` 4.4 小時（雲端額度用完，9 張本機首幀用 Codex 重畫後熱換）、`h3` 47 鏡 18.9 小時、`cut` 48 分鐘、`review` 43 秒、字幕 47 條。成片 155.8 秒（`~/films/微積分之戰_原尺寸/out/cut/`），手機版已傳給 Arry。每鏡時間寫進 `h3-local.md`、整場時間與分三段跑寫進 `film-mac.md`、`rap-battle` 0.4.7（`67a4f44`）。
   - Arry 11-28 決定：這場當作已經跑通，不重拍、不重做（F10 偏色、快手勢糊掉都留著）；只要把上游的動作、審核機制與踩坑補齊，下次直接執行。
 - [x] 上游的人工關卡與自審接進 `film_mac.py`（Arry 11-28「上游有的動作、審核機制以及踩坑設定內容，你這邊就應該要做到」）：`run` 照上游關卡分段、每關自動跑上游的審片工具（`film_mac_qa.py`，報告在 `out/review/qa/<關卡>.md`），要修的停下（回傳 5），`--through-gates` 只在使用者明說時用；新增 `qa <資料夾> <關卡> [--check-only]`。Mac 補：`finger_sheet` 的 YOLO 路徑修補與 `ultralytics` 併入 `install h3local`、成片 `flashcheck` 的時間軸轉換、`gap_check` 只比重唱過的歌。微積分之戰用 `--check-only` 補跑四關（片子沒動）：閃爍 L04、頓挫 9、來回抖 22、糊邊 12、疑似拼圖 3 張皆誤報。`media-asset-kit` 0.22.0、`rap-battle` 0.5.0、`local-ai-short-film` 0.25.0，測試 14 個。
-- [x] 上游流程與審核機制再清點並全部補齊（Arry 11-28「全部一起補」）：13 個影像 repo 1150 條，缺 54、只寫在文件 40、自己文件錯 11，總表 `100_Todo/drafts/上游對照清點-20261128/總表.md`。補法：片多一個參考音關（`voices`）、對決多一個定妝關（`chars scenes` 與 `frames` 分開，Colab 同步分開）；對決拍前跑 `h3_shot.py --dry-run`；`--ver` 版本留存；`resing_lines.py` 替身、`film_subs.py`、`layout_sheet.py`；`transcribe_preferred` 預設帶 `--audio`、Groq 429／5xx 結束碼 7／8 等 17 項影片處理；SOIL／解說動畫的組裝檢查與音效對時。Arry 拍板：SOIL 與解說動畫原本不跟的項目、Colab 資料中心與多帳號維持不跟；燒字幕短版與結尾字卡不做。全新子代理獨立審查自審程式抓到 22 個錯與 8 個疑點，全部修好、補 32 個測試；修完重跑時又自己抓到兩處假通過（成片閃爍看結束代碼、拍的時候沒存提示詞警告就當成沒有警告），也修好：成片亮度跳 3 以上 211 格，抽看的都是範本的押韻特效；提示詞補查 47 鏡 100 條警告，和上游範例場相同。`media-asset-kit` 0.23.0、`rap-battle` 0.6.0、`local-ai-short-film` 0.26.0、`soil-motion-deck` 0.2.3、`code-animation-video` 0.6.1。
-- [x] 第二輪：簡報、聲音、影像其他技能的上游清點與補齊（Arry 11-28「全部清點」「照建議全部補」）：367 條，缺 69、只寫在文件 16、A 級 18，自我檢查 A 級 9，另修 LazyPack 三份安裝器的預設路徑自指與一次舊批次取代吃掉的斜線。HyperFrames 照上游 `4ea027eb2` 重建成 4 個技能，舊 11 個經 Arry 確認移到垃圾桶，加進 `vendor` 週一追蹤；共用 loader 加兩個 HyperFrames 環境變數。總表 `100_Todo/drafts/上游對照清點-20261128/第二輪/總表.md`。
+- [x] 上游流程與審核機制再清點並全部補齊（Arry 11-28「全部一起補」）：13 個影像 repo 1150 條，缺 54、只寫在文件 40、自己文件錯 11，總表 `100_Todo/archive/上游深度核對/20261128-上游對照清點/總表.md`。補法：片多一個參考音關（`voices`）、對決多一個定妝關（`chars scenes` 與 `frames` 分開，Colab 同步分開）；對決拍前跑 `h3_shot.py --dry-run`；`--ver` 版本留存；`resing_lines.py` 替身、`film_subs.py`、`layout_sheet.py`；`transcribe_preferred` 預設帶 `--audio`、Groq 429／5xx 結束碼 7／8 等 17 項影片處理；SOIL／解說動畫的組裝檢查與音效對時。Arry 拍板：SOIL 與解說動畫原本不跟的項目、Colab 資料中心與多帳號維持不跟；燒字幕短版與結尾字卡不做。全新子代理獨立審查自審程式抓到 22 個錯與 8 個疑點，全部修好、補 32 個測試；修完重跑時又自己抓到兩處假通過（成片閃爍看結束代碼、拍的時候沒存提示詞警告就當成沒有警告），也修好：成片亮度跳 3 以上 211 格，抽看的都是範本的押韻特效；提示詞補查 47 鏡 100 條警告，和上游範例場相同。`media-asset-kit` 0.23.0、`rap-battle` 0.6.0、`local-ai-short-film` 0.26.0、`soil-motion-deck` 0.2.3、`code-animation-video` 0.6.1。
+- [x] 第二輪：簡報、聲音、影像其他技能的上游清點與補齊（Arry 11-28「全部清點」「照建議全部補」）：367 條，缺 69、只寫在文件 16、A 級 18，自我檢查 A 級 9，另修 LazyPack 三份安裝器的預設路徑自指與一次舊批次取代吃掉的斜線。HyperFrames 照上游 `4ea027eb2` 重建成 4 個技能，舊 11 個經 Arry 確認移到垃圾桶，加進 `vendor` 週一追蹤；共用 loader 加兩個 HyperFrames 環境變數。總表 `100_Todo/archive/上游深度核對/20261128-上游對照清點/第二輪/總表.md`。
 - [ ] 臺語完整路線：`voice-reply` 0.5.0 目前只會停下來問；Arry 決定會做臺語教材時，再補 `聲音生成路由.md` 的臺語路線、工具清單與能幹清單登錄、Item 35 的單詞／整句供應者與授權說明。
 - [x] chezmoi source 的 loader 改動（`HYPERFRAMES_SKIP_SKILLS`、`HYPERFRAMES_NO_TELEMETRY`）：Arry 11-29 同意，`e8e3d06` 已推送。
-- [x] 上游排程改成每次都做深度核對（Arry 11-29「那些跟上游 repo 比對的排程，可以跟你這一次執行的狀況一樣」）：`upstream-refresh` 0.3.0 新增 `references/deep-audit.md`（八類逐條清點、分類與證據、抽驗、修正、實際跑功能、獨立審查）、`references/functional-smoke.md`、`scripts/audit_ledger.py`（輪替與紀錄，`knowledge/upstream-audit-ledger.json`）、`scripts/skill_hygiene.py`（全技能衛生掃描）；三個排程的提示改成沒有新 commit 也要核對。HyperFrames 改列本機工具：週日 `weekly-update-check` 更新 CLI 與官方工作流副本，同一輪接著用 `upstream-refresh` 的 `vendor` 群組深度核對與整合技能。Arry 11-29 決定所有排程都要 commit（取代 09-23 週日不 commit 的規則）。排程沒涵蓋的項目列在 `100_Todo/drafts/上游對照清點-20261128/排程沒涵蓋的項目.md`。
+- [x] 上游排程改成每次都做深度核對（Arry 11-29「那些跟上游 repo 比對的排程，可以跟你這一次執行的狀況一樣」）：`upstream-refresh` 0.3.0 新增 `references/deep-audit.md`（八類逐條清點、分類與證據、抽驗、修正、實際跑功能、獨立審查）、`references/functional-smoke.md`、`scripts/audit_ledger.py`（輪替與紀錄，`knowledge/upstream-audit-ledger.json`）、`scripts/skill_hygiene.py`（全技能衛生掃描）；三個排程的提示改成沒有新 commit 也要核對。HyperFrames 改列本機工具：週日 `weekly-update-check` 更新 CLI 與官方工作流副本，同一輪接著用 `upstream-refresh` 的 `vendor` 群組深度核對與整合技能。Arry 11-29 決定所有排程都要 commit（取代 09-23 週日不 commit 的規則）。排程沒涵蓋的項目列在 `100_Todo/archive/上游深度核對/20261128-上游對照清點/排程沒涵蓋的項目.md`。
 - [x] `code-animation-video` 的旁白解說片模式改寫到上游現行流程（Arry 11-29 決定）：0.8.0 照 hyperframes `types/explainer.md`、`film.md`、`overlays.md`、`captions.md`，新增 `explainer_build.py`、`hf_cli.py`（白名單包裝）、`voice_check.py`，`hf_official.py` 退役；本機實際渲染、獨立審查 15 個 bug 全修、123 個測試通過。週日每週更新不再抓官方工作流副本。
 - [x] 排程涵蓋補齊（Arry 11-29）：原本沒追蹤的上游併進週日（`extra` 群組 11 個 repo）；沒有上游的 23 個技能與 `media-asset-kit` 新增週六 6:00 排程 `skill-selfcheck`（`upstream-refresh/references/self-audit.md`）；`agent-dev-coach` 加進 engineering。Keynote、Colab、Kie.ai、ElevenLabs、Windows 實測、未決定的後台材料先忽略。
 - [ ] Keynote 實際點播：Arry 說之後再看。
@@ -138,7 +138,7 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 
 ## 上游比對提案（11-09）
 
-來源：shanshiba-workflow 四版 11-02～11-08 的更新。五項提案 11-09～11-13 都已納入（`local-ai-short-film` 0.11.0～0.14.9、`rap-battle` 0.1.0～0.2.2、`media-asset-kit` 0.4.2；DJ 重念工具第九版的草稿與驗收在 `100_Todo/drafts/dj-align-refresh/v9/`）。剩下：
+來源：shanshiba-workflow 四版 11-02～11-08 的更新。五項提案 11-09～11-13 都已納入（`local-ai-short-film` 0.11.0～0.14.9、`rap-battle` 0.1.0～0.2.2、`media-asset-kit` 0.4.2；DJ 重念工具第九版的草稿與驗收在 `100_Todo/archive/技能草稿/20261113-dj-align-refresh-v9/`）。剩下：
 
 1. **實跑驗證**（等每月免費單元）：用 Colab 跑一小段對決，確認解壓後的檔案時間、上傳上限、閒置收回、`caffeinate` 防睡眠、`colab pull` 與中斷紀錄、開跑前的雲端檢查（`pgrep` 加完成標記）、`batch-pull`；Windows 本機的 Ming 與 ComfyUI 0.41。
 2. **已知限制，不再修**（2026-11-13 09:44 Arry 決定 DJ 重念修到 `rap-battle` 0.2.2、`local-ai-short-film` 0.14.9 為止；實際碰到問題再處理）：

@@ -58,10 +58,6 @@ __pycache__/
 .venv/
 venv/
 
-# Regenerable OCR integration PDFs, page images and runtime evidence (kept on Drive)
-100_Todo/projects/doc-to-md/ocr-integration-validation/fixtures/
-100_Todo/projects/doc-to-md/ocr-integration-validation/runs/
-
 # Arry assistant private data lives in codex_symlink; do not recreate a repo copy
 Arry 助手/
 
@@ -72,11 +68,12 @@ Arry 助手/
 # 清理紀錄含本機完整路徑，只留本機與 Drive
 100_Todo/archive/cleanup/
 
+# 本機封存（刻意不進 Git；2026-12-09 由 drafts 搬來，命名 archive/<類別>/<YYYYMMDD>-<名稱>/）
+100_Todo/archive/實測/
+100_Todo/archive/技能評測/
+100_Todo/archive/上游深度核對/
+100_Todo/archive/技能自我檢查/
+
 # 本機草稿（刻意不進 Git；2026-12-01 Arry 決定，讓收工標記能寫入）
-100_Todo/drafts/mac-mini-local-models/
-100_Todo/drafts/speak-human-tw-eval-20261129/
-100_Todo/drafts/上游對照清點-20261128/
-100_Todo/drafts/上游深度核對/
 100_Todo/drafts/短影音風格量測-20261206/
-100_Todo/drafts/技能自我檢查/
 100_Todo/drafts/google-flow-test/

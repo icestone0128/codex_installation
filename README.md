@@ -15,9 +15,7 @@
 
 標準本地資料層：
 
-- `100_Todo/drafts/`：文字草稿、回覆草稿、文章草稿與工作中素材。
-- `100_Todo/projects/`：進行中的專案工作規劃；外部工具整合計畫放在 `100_Todo/projects/tool-integration/`。
-- `100_Todo/archive/`：已完成或封存的工作摘要。
+- `100_Todo/drafts/`、`100_Todo/projects/`、`100_Todo/archive/`：進行中的草稿、長期規劃與做完的封存；命名與歸檔規則見 `100_Todo/README.md`。外部工具整合計畫放在 `100_Todo/projects/tool-integration/`。
 - `200_Reference/writing-samples/`：寫作與語氣參考。
 - `200_Reference/templates/`：模板與安全範本；環境變數範本為 `200_Reference/templates/env.example`。
 - `200_Reference/past-work/`：歷史參考成果。
