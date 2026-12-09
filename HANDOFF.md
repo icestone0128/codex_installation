@@ -20,7 +20,7 @@
 - 資料層：每個主題一個主版本（`knowledge/agent-execution-strategy.md`〈主題主版本表〉），`check_context_budget.py` 只把關 HANDOFF 形狀與跨檔重複（11-01 拿掉所有檔案大小預算）；16 個專案三層去重已完成。Claude 自動記憶已關閉（`autoMemoryEnabled: false`），5 則已分流回共享層與 readmoo 專案。11-15 `core-rules.md` 新增〈zsh 指令寫法〉（Arry 同意升級，LazyPack Item 09 內嵌已重建）。
 - 三 Agent 契約：`core-rules.md` 定案三 Agent 終端機互調規格（`codex exec`、`claude -p`、`agy -p`）。本機已安裝 `antigravity-cli`（11-08 每週更新後為 1.5.3），實測指令通訊正常，納入每週更新排程。
 - 外部教材整合（11-17，commit bba92da）：`parallelization-strategy.md` 補三層隔離（子代理／組隊／worktree）與 worktree 陷阱，`subagent-strategy.md` 補委派交代清單，`coding-standards.md` 補〈先講假設，再動手〉，`agent-guardrails.md` 補〈Hook design principles〉，`codex-skill-creator` 補三條寫作規則，`startup-sync`／`shutdown-sync` 加第 0 步先列清單；LazyPack 09／10／11／16 已重建。實測：`.worktreeinclude` 會把未追蹤檔帶進 `claude --worktree`（2.1.311）、Codex `spawn_agent` 預設帶整段主線（0.169.0）。教材建議子代理改用較便宜的模型，Arry 決定維持 Opus（11-17）。
-- 資安（10-31）：全部 commit 與資料層複核完成，報告在 `100_Todo/archive/security-audit/`（不進 Git）；機密掃描器第十三輪（11-01）補三段點號密碼、10–19 字元亂碼 key、純字母 key，1 MB 分隔符長行 15 秒→0.7 秒；回歸 411／411，16 個 repo 實檔新舊比對 0 增 0 減，共用 hook。11-25 `status` 加 hook 執行權限檢查（`not-executable` 會 exit 1），回歸 415／415。
+- 資安（10-31）：全部 commit 與資料層複核完成，原始報告（含命中原文）12-09 已刪；機密掃描器第十三輪（11-01）補三段點號密碼、10–19 字元亂碼 key、純字母 key，1 MB 分隔符長行 15 秒→0.7 秒；回歸 411／411，16 個 repo 實檔新舊比對 0 增 0 減，共用 hook。11-25 `status` 加 hook 執行權限檢查（`not-executable` 會 exit 1），回歸 415／415。
 - Drive 上的 git（11-24～25）：`startup-sync/scripts/git_index_guard.py` 會把 Drive 停在 `.lock` 檔名的 git 檔改名回去（`GIT_LOCK`），startup／shutdown-sync 也會跑 `commit_secret_scan.py status`。18 個 repo 的 22 個 lock 已修好，89 個 skill 腳本、54 個 hook 的執行權限已補回。12-08 起守衛也認得 `logs/` 底下的歷程紀錄鎖檔（`f4ba5fa`，readmoo 真實鎖檔重現從 broken 變 `restored=4`）；「一個 broken 就全部不動」維持。比較報告 `codex_symlink/memories/archive/2026-11-24-drive-git-lock-殘留比較報告.md`。
 - 全域 skills 101 個、Codex 可見 98 項（12-07，description 都沒被截斷）；LazyPack 68 份序號文件，0 version pin。
 - LazyPack 去識別化（11-12，commit 3ff409c）：`Arry` 從 167 處降到 33 處，只剩 Item 09 的範例名稱「Arry 助手」；skill 主版本改成中性說法，視覺筆記的個人風格（簽名、作品集）移到私有的 `knowledge/visual-note-style-profile.yaml`，skill 會優先讀它。
@@ -31,7 +31,7 @@
 - 去人聲對白底軌（`media-asset-kit` 0.5.0 起，11-13）：`scripts/vocal_bed.py` 預設高品質分離、整段共用一條伴奏、要留的人聲依時間窗疊回並補償廣播式壓低；說明在 `references/dialogue-bed.md`。
 - 唱詞歌（`media-asset-kit`）：先要有付費 Suno（免費方案等於沒有，11-01 定案）；有 Kie.ai key 走 `kie_suno.py`（11-06 起可 `replace` 局部重唱；11-17 修好 4 個低級，下載檔名改成 `<歌名>+<tag>_vN`），沒有 key 才代操作網頁；沒有付費 Suno 依營利選 YuE2／ACE-Step。尚無 Kie key。YuE2 在 Windows 標準 runtime 要另外下載約 3.96 GB，先問（11-11）。
 - 短劇（`local-ai-short-film` 0.16.2，11-16 上游比對補混音 loudnorm、讀音檢查盲點與句首 AI；`rap-battle` 0.2.2）：Mac 上的上游副本 11-15 fetch 到 `82022cf`，工作目錄仍停在舊版 `0bd9a71`（runtime 不自動追 head，讀新文件用 `git show origin/HEAD:<路徑>`）。DJ 重念工具第九版（`rap-battle` 的 `scripts/dj_redo.py`）11-13 納入正式版，Arry 決定修到這版為止，剩 2 個低級為選做；草稿與驗收只留在 Git `3f04745` 的 `100_Todo/archive/技能草稿/20261113-dj-align-refresh-v9/`。換角色／換頭除了 Windows＋NVIDIA 本機 runtime，Mac mini 也能經 `media-asset-kit` 的 `h3_upstream.py h3_edit` 跑（11-26）；Colab 開機前估算、手寫 spec、`vc_swap.py` 換字、Gemini Omni 修壞鏡、同帳號第二台 Colab 都已納入；片資料夾有 `battle.json` 時走 `rap-battle`（Item 60）。
-- 清理：11-12～14 的清單在 `100_Todo/archive/cleanup/`（不進 Git，要從垃圾桶還原時查這裡）。11-29 Arry 指示刪掉全部備份：`codex_symlink/backups` 760 項移到雲端硬碟垃圾桶（30 天內可救回；週六排程正在用的 1 份保留），對話暫存與 `__pycache__` 一併清掉。`codex_symlink` 不在 Git，這之前的技能改動已沒有備份可退，只能從 LazyPack 的 Git 紀錄找公開技能的舊版。
+- 清理：11-12～14 的清單 12-09 已刪（Drive 垃圾桶 30 天到期）。11-29 Arry 指示刪掉全部備份：`codex_symlink/backups` 760 項移到雲端硬碟垃圾桶（30 天內可救回；週六排程正在用的 1 份保留），對話暫存與 `__pycache__` 一併清掉。`codex_symlink` 不在 Git，這之前的技能改動已沒有備份可退，只能從 LazyPack 的 Git 紀錄找公開技能的舊版。
 - Colab：11-14 `colab check` 仍是 0.00 單元（10-24 也是 0），免費單元可能沒推送到帳號；本機 Colab CLI 0.7.5，有 0.8.0 可更新（每週更新會處理）。
 - Firestore：`codex-4e80b` deny-all；本 repo `firebase use codex-4e80b`。`live-wordcloud-89273` 的網頁 apiKey 建議到 Google Cloud Console 確認已限制網域。
 - 排程（11-29 改）：週一 mathruffian、週三外部教材、週五 Engineering Methods，每次都做深度核對（`upstream-refresh` 0.3.0，輪替紀錄在 `knowledge/upstream-audit-ledger.json`）；週六 06:00 `skill-selfcheck` 檢查沒有上游的技能＋`media-asset-kit`；週日 06:00 每週更新（含本機工具 HyperFrames CLI）接著跑 `vendor`、`extra` 上游核對。所有排程有變更就 commit 並推送（Arry 11-29）。chezmoi 與 Python bridge 正常；Codex 設定 14 個 MCP（12-07 加 `chrome_devtools`；含需要登入、沒在用的 claude.ai Microsoft 365，Arry 11-27 決定不移除；門檻 12 個是建議值）。
@@ -72,7 +72,7 @@
 - 10-31 上游提案三項（Colab 單首唱詞歌、Colab 一般短片叫 Ming、多帳號同跑）仍要等上游支援或花 Colab 單元（11-17 重查），以及其他選做：`100_Todo/backlog.md`〈上游比對提案（10-31）〉〈其他選做〉。
 - RunPod 備案 11-22 上線（`local-ai-short-film` 0.17.0，驗收六輪後通過）；沒有實際租過機器，第一次真的用時要使用者自己註冊、儲值、建金鑰。舊草稿資料夾 11-22 已移到垃圾桶。
 - 11-09 上游提案的 Colab 實跑驗證（等免費單元；剩下的已知限制 Arry 決定不再修）：`100_Todo/backlog.md`〈上游比對提案（11-09）〉。
-- 11-12 清理保留的三類中繼資料，11-22 已逐項查過：Readmoo `runs` 與工作筆記 runtime 仍在使用，留著；Readmoo `archive_validation`（約 627 MB，4 本書 11-02～03 的舊驗證輸出）程式沒用到，11-22 Arry 同意後已移到垃圾桶。細節：`100_Todo/archive/cleanup/20261112-全專案清理/清理清單.md`〈暫時保留〉。
+- 11-12 清理保留的三類中繼資料，11-22 已逐項查過：Readmoo `runs` 與工作筆記 runtime 仍在使用，留著；Readmoo `archive_validation`（約 627 MB，4 本書 11-02～03 的舊驗證輸出）程式沒用到，11-22 Arry 同意後已移到垃圾桶。
 - 外部教材整合後續（選做）：其他長流程 skill 的第 0 步、沒實測的項目：`100_Todo/backlog.md`〈外部教材整合後續（11-17）〉。
 - 每週復盤（vault 重整 → 協作週報）11-01 起都還沒跑；11-29 週日開工提醒，Arry 決定當天不跑，下次週日再提醒，建議一次跑完、涵蓋 11-01 起。
 

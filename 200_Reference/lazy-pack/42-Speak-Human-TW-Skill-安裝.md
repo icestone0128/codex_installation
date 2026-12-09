@@ -858,7 +858,7 @@ cat > "{{SYNC_ROOT}}/skills/speak-human-tw/evals/results-v1.4.0-local-20261129.m
 - SF-09：沒有補收尾或行動呼籲，也沒留佔位。
 - SF-23：照互動模式把兩句空話列進「建議整句刪除」清單，正文與數據句逐字保留。
 
-原始輸出與逐條判分表留在專案封存區（不進技能）：`codex_installation/100_Todo/archive/技能評測/20261129-speak-human-tw/`。
+原始輸出與逐條判分表沒有保留（2026-12-09 清理專案封存區時刪除；結果以本檔為準）。
 AGENT_LAZYPACK_SPEAK_HUMAN_TW_EVALS_RESULTS_V1_4_0_LOCAL_20261129_MD_F33E02784B
 
 # speak-human-tw/evals/run-eval.md
