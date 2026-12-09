@@ -1332,6 +1332,16 @@ Rules:
 
 If there is no behavioral difference, do not add an artificial branch; run the same shared script from all three agents.
 
+## Cross-Agent CLI Calls
+
+Any agent may run a sub-task through another agent's CLI from the terminal. Always use the non-interactive (print / exec) mode and pass the needed context in the prompt; do not rely on another process's session memory.
+
+- Codex: `codex exec "<task prompt>"` (or `codex e`).
+- Claude Code: `claude -p "<task prompt>"`.
+- AntiGravity: `agy -p "<task prompt>"`; add `--dangerously-skip-permissions` for unattended autonomous runs and `-c` to continue a conversation.
+- Models and reasoning effort for these calls follow the global rules (cross-environment consistency, item 4).
+- Write every output and intermediate file to the project's shared area (the global rules' task-output locations), never only inside the called agent's private sandbox.
+
 ## Codex Sandbox And File System Connector
 
 Codex adapter only; moved from `core-rules.md`〈本機檔案權限判讀規則〉 on 2026-10-31. Claude and AntiGravity follow their own permission prompts and need no equivalent list.
