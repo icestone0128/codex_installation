@@ -1484,7 +1484,8 @@ def task_text(engine: str, prompt: str, shape: str, refs: list[str]) -> str:
     return f"Use {tool}. {finish}\n\n{SHAPES[shape]}\n\n{note}Prompt:\n{prompt}{tail}"
 
 
-def run_engine(engine: str, prompt: str, shape: str, refs: list[Path], work: Path, effort: str) -> Path | None:
+def run_engine(engine: str, prompt: str, shape: str, refs: list[Path], work: Path, effort: str,
+               model: str = "") -> Path | None:
     """Run one engine in its own scratch folder; returns the PNG or None (the log stays in the folder)."""
     log = work / f"{engine}.log"
     if engine == "codex":
@@ -1493,6 +1494,8 @@ def run_engine(engine: str, prompt: str, shape: str, refs: list[Path], work: Pat
             log.write_text("codex CLI not found", encoding="utf-8")
             return None
         cmd = [exe, "exec", "--skip-git-repo-check", "-s", "workspace-write", "-c", f"model_reasoning_effort={effort}"]
+        if model:
+            cmd += ["-m", model]
         for r in refs:
             cmd += ["-i", str(r.resolve())]
         task = task_text(engine, prompt, shape, [r.name for r in refs])
@@ -1658,6 +1661,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--engines", default="codex",
                     help="engines the user agreed to, in order (codex, gemini); the next one needs the user's say")
     ap.add_argument("--effort", default="medium", help="Codex reasoning effort")
+    ap.add_argument("--model", default="",
+                    help="Codex model for this call (e.g. gpt-6.2-astra); omit to use the Codex config default. "
+                         "Only when the user asks for a specific model.")
     ap.add_argument("--record", action="store_true",
                     help="also write <out>.ai.json with the engine, prompt and references (references/ai-image-record.md)")
     ap.add_argument("--no-overwrite", action="store_true",
@@ -1724,7 +1730,7 @@ def main(argv: list[str] | None = None) -> int:
     logs = []
     for engine in engines:
         work = Path(tempfile.mkdtemp(prefix=f"{engine}_image_"))
-        raw = run_engine(engine, prompt, a.shape, a.ref, work, a.effort)
+        raw = run_engine(engine, prompt, a.shape, a.ref, work, a.effort, a.model if engine == "codex" else "")
         got = readable_image(raw)
         ok = bool(got) and (fit(raw, out, *size) if size else place(raw, out))
         if ok:
@@ -1738,6 +1744,8 @@ def main(argv: list[str] | None = None) -> int:
                     record = write_record(out, engine=RECORD_ENGINES[engine], prompt=prompt, refs=a.ref,
                                           route="image-generator/scripts/codex_image.py",
                                           options={"shape": a.shape, "size": a.size or "",
+                                                   **({"model": a.model, "effort": a.effort}
+                                                      if a.model and engine == "codex" else {}),
                                                    **({"approval": approval[0]} if approval else {})})
                     print(f"RECORD path={record}")
                 except (OSError, ValueError) as error:

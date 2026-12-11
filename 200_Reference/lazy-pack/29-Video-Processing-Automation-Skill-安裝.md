@@ -455,8 +455,8 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 
 | route_id | Tool or decision to assess |
 |---|---|
-| `route-video-creation` | Use `video-creation-automation` when no source video exists and the work starts from an idea, script, or assets; also when the user's own recorded talk, interview or story should become a styled vertical short (live-action Type 04). |
-| `route-video-processing` | Use `video-processing-automation` when raw or finished video already exists and needs editing, captions, packaging, or enhancement; a live-action Type 04 only borrows its cut and transcription scripts and marks this row not-needed. |
+| `route-video-creation` | Use `video-creation-automation` when no source video exists and the work starts from an idea, script, or assets; also when the user's own recorded talk, interview or story should become a styled vertical short (live-action Type 04) or a styled landscape talk video (live-action Type 05). |
+| `route-video-processing` | Use `video-processing-automation` when raw or finished video already exists and needs editing, captions, packaging, or enhancement; a live-action Type 04 or Type 05 only borrows its cut and transcription scripts and marks this row not-needed. |
 | `planning-direct` | Use the calling skill's direct interview/plan when its existing gate is sufficient. |
 | `planning-video-spec-builder` | Use `video-spec-builder` when shot-level requirements, capabilities, or storyboard decisions need deeper clarification. |
 | `route-website-to-hyperframes` | Use the `hyperframes` skill's website workflow (`references/website/workflow.md`; formerly the `website-to-hyperframes` skill) when a live website is the source of brand/product evidence and capture assets; capture keeps `--skip-vision` unless uploading the captured images is approved. |
@@ -939,6 +939,9 @@ for another format. 預設不做 9:16 直式版，是因為多數上架包只需
 改走 `video-creation-automation` 的 Type 04 真人出鏡版，成片的樣子照它的
 `references/short-video-styles.md` 裡選定的風格；那條路線只借本技能的 `smart_cut.py` 與
 `transcribe_preferred.py`。長片上架包裡順手切的精華短片照第 12 步。
+同樣的素材要做成有指定風格的橫式講者片（角落口播鏡頭、章節卡、指名某套風格）時，
+改走同一個技能的 Type 05（`references/long-video-styles.md`）；只要剪掉停頓、上字幕、
+做上架包的長片，仍在這裡做。
 
 One shared package serves Codex, Claude, and AntiGravity. Project identity,
 vocabulary, and assets remain project inputs rather than global defaults.
@@ -3549,7 +3552,7 @@ def cut_video(input_mp4: Path, segments, out_mp4: Path, fade: float = 0.03):
         '-filter_complex', filter_complex,
         '-map', '[v]', '-map', '[a]',
         '-c:v', 'libx264', '-preset', 'medium', '-crf', '20',
-        '-c:a', 'aac', '-b:a', '192k',
+        '-ac', '2', '-c:a', 'aac', '-b:a', '192k',  # 單聲道＋192k 會讓 ffmpeg 9.1 的 aac 卡住
         '-movflags', '+faststart',
         str(out_mp4),
     ]
@@ -4349,7 +4352,7 @@ def main() -> int:
             "-filter_complex", build_filter(args.width, args.height, args.blur),
             "-map", "[vertical]", "-map", "0:a?",
             "-c:v", "libx264", "-crf", str(args.crf), "-preset", args.preset,
-            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+            "-ac", "2", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",  # 單聲道＋192k 會讓 ffmpeg 9.1 的 aac 卡住
             str(temp_output),
         ]
         completed = subprocess.run(command, check=False)
@@ -4486,6 +4489,8 @@ def main() -> int:
         "[mix]",
         "-c:v",
         "copy",
+        "-ac",
+        "2",  # 單聲道＋192k 會讓 ffmpeg 9.1 的 aac 卡住
         "-c:a",
         "aac",
         "-b:a",
@@ -5263,7 +5268,7 @@ def convert_to_constant_rate(source: Path, output: Path, frame_rate: str) -> Non
         "-i", str(source), "-map", "0:v:0", "-map", "0:a?",
         "-fps_mode", "cfr", "-r", frame_rate,
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
-        "-c:a", "aac", "-b:a", "192k", str(output),
+        "-ac", "2", "-c:a", "aac", "-b:a", "192k", str(output),  # 單聲道＋192k 會讓 ffmpeg 9.1 的 aac 卡住
     ], check=True)
     if not output.is_file() or not output.stat().st_size:
         raise ValueError("固定幀率前處理未產生有效檔案")
@@ -5277,7 +5282,7 @@ def extract_sample(source: Path, output: Path, start: float, seconds: float, fra
         "-map", "0:v:0", "-map", "0:a?",
         "-fps_mode", "cfr", "-r", frame_rate,
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
-        "-c:a", "aac", "-b:a", "192k", str(output),
+        "-ac", "2", "-c:a", "aac", "-b:a", "192k", str(output),  # 單聲道＋192k 會讓 ffmpeg 9.1 的 aac 卡住
     ], check=True)
     if not output.is_file() or not output.stat().st_size:
         raise ValueError("試剪樣本未產生有效檔案")

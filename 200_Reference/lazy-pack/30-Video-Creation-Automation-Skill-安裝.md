@@ -407,8 +407,8 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 
 | route_id | Tool or decision to assess |
 |---|---|
-| `route-video-creation` | Use `video-creation-automation` when no source video exists and the work starts from an idea, script, or assets; also when the user's own recorded talk, interview or story should become a styled vertical short (live-action Type 04). |
-| `route-video-processing` | Use `video-processing-automation` when raw or finished video already exists and needs editing, captions, packaging, or enhancement; a live-action Type 04 only borrows its cut and transcription scripts and marks this row not-needed. |
+| `route-video-creation` | Use `video-creation-automation` when no source video exists and the work starts from an idea, script, or assets; also when the user's own recorded talk, interview or story should become a styled vertical short (live-action Type 04) or a styled landscape talk video (live-action Type 05). |
+| `route-video-processing` | Use `video-processing-automation` when raw or finished video already exists and needs editing, captions, packaging, or enhancement; a live-action Type 04 or Type 05 only borrows its cut and transcription scripts and marks this row not-needed. |
 | `planning-direct` | Use the calling skill's direct interview/plan when its existing gate is sufficient. |
 | `planning-video-spec-builder` | Use `video-spec-builder` when shot-level requirements, capabilities, or storyboard decisions need deeper clarification. |
 | `route-website-to-hyperframes` | Use the `hyperframes` skill's website workflow (`references/website/workflow.md`; formerly the `website-to-hyperframes` skill) when a live website is the source of brand/product evidence and capture assets; capture keeps `--skip-vision` unless uploading the captured images is approved. |
@@ -871,7 +871,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/video-creation-automation/SKILL.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SKILL_MD_0E95F5A366'
 ---
 name: video-creation-automation
-description: "從零開始做影片，或把自己錄的口播做成直式風格短片時使用：選型、訪談、寫 SCRIPT.md 與 DESIGN.md、算圖、打包。"
+description: "從零開始做影片，或把口播做成直式短片、橫式講者長片時使用：選型、訪談、寫 SCRIPT.md 與 DESIGN.md、算圖、打包。"
 metadata:
   short-description: Create videos from scratch when no video exists
 ---
@@ -887,6 +887,8 @@ The only required entry difference is the first routing question:
 
 - If yes, use `video-processing-automation` instead. That skill processes raw or existing
   video into subtitles, transcript, metadata, cover, and final upload package.
+  Exception: the user's own recording that should become a styled Type 04 short
+  or Type 05 landscape talk stays here (Workflow step 0).
 - If no, continue here. This skill creates the video from idea, script, design,
 assets, narration, HTML composition, and render plan.
 
@@ -896,12 +898,15 @@ first resolves a female/male gate, then uses the shared conditional TTS route. T
 expand tool choice without introducing automatic 9:16 cropping; the only vertical
 type, Type 04 (mobile short), is chosen only when the user asks for a phone or
 vertical-platform video, whether it promotes something or gets an idea across.
+Type 05 (landscape talk) is the 16:9 type carried by a presenter: the user on
+camera or the user's own AI host.
 
 ## 個人風格優先序
 
 - 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
 - 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
-- 例外：Type 04 手機短片指名了風格 A／B／C 時，整支照該風格檔，不套個人風格（見 `references/short-video-styles.md`〈怎麼選〉）。
+- 例外：Type 04 手機短片指名了風格 A／B／C 時，整支照該風格檔，不套個人風格（見 `references/short-video-styles.md`〈怎麼選〉）；Type 05 橫式講者片指名了風格 A1／A2／B／C／D 時也一樣（見 `references/long-video-styles.md`〈怎麼選〉）。
+- Type 03 指名了風格 D（實測對決・深色圖卡）時同樣整支照風格檔（`references/type-defaults.md`〈Type 03〉的風格表）。
 
 ## Output Contract
 
@@ -940,6 +945,9 @@ Inside the draft folder, produce or prepare:
      become a styled vertical short (Reels, Shorts, phone promo or knowledge
      short) stays here: it is a live-action Type 04, borrowing only the cut and
      transcription scripts from `video-processing-automation`;
+   - the same goes for the user's own talk or screen recording that should
+     become a styled landscape video with a chosen look (corner webcam,
+     chapter cards, a named style): a live-action Type 05;
    - otherwise, when a finished video exists that needs editing or packaging,
      stop this workflow and use `video-processing-automation`;
    - screen recordings, product demos or clips that will be placed inside a new
@@ -955,6 +963,13 @@ Inside the draft folder, produce or prepare:
      user's brand settings. When the user named no style, follow the personal
      style file's short-video setting; ask once which style only when there is
      no such file.
+   - for Type 05, read `references/long-video-styles.md` and the chosen style
+     file, and apply it end to end the same way; with no style named and no
+     landscape setting in the personal style file, ask once which style.
+   - for Type 03 with a named style, read the style file listed in
+     `references/type-defaults.md`〈Type 03〉and apply it end to end the same
+     way (風格 D runs 4-5 minutes by default, not 2-3); with no style named, Type 03
+     follows 個人風格優先序 as before.
    - for research or data-driven claims, read `references/research-evidence.md` and carry the evidence table into SCRIPT before approval.
    - invoke the shared `video-tool-evaluation` skill and read its
      `references/tool-catalog.md`;
@@ -970,6 +985,10 @@ Inside the draft folder, produce or prepare:
      or service, or gets one idea across; one audience + one stuck moment +
      proof from real material or sourced evidence only; it adds three gates (angle menu, asset map,
      candidate frames) described in `references/type-defaults.md`〈Type 04〉.
+   - Type 05: landscape talk, 5-20 minutes, 16:9; one presenter (the user on
+     camera or the user's own AI host) throughout, YouTube chapters, captions
+     burned in or delivered as an upload file by style; it uses the Type 04
+     gates with the changes in `references/type-defaults.md`〈Type 05〉.
 3. Interview for missing inputs:
    - topic and target audience;
    - preferred length and aspect ratio;
@@ -979,13 +998,15 @@ Inside the draft folder, produce or prepare:
      肖像、名單、成績、學生作品，或來源不明、不確定能不能公開的圖片與音樂。
      有的話先問清楚取得了哪些同意、可以在哪裡播（只在課堂、校內，還是公開
      上網）；
-   - 只要可以在瀏覽器看的預覽（`index.html`），還是要算成 MP4（Type 04 不問，成品就是 MP4）；
+   - 只要可以在瀏覽器看的預覽（`index.html`），還是要算成 MP4（Type 04、Type 05 不問，成品就是 MP4）；
    - 使用者沒說成品放哪個專案、目前的資料夾又和這支片無關時，問要放哪個專案；
    - voiceover preference: human recording or the shared TTS route;
    - for TTS, ask female or male unless the user already specified it;
    - brand or style constraints.
    - Type 04：每一輪最多六題，接著交切角選單，使用者選定一個切角才往下（
-     `references/type-defaults.md`〈Type 04〉關卡一）。
+     `references/type-defaults.md`〈Type 04〉關卡一）。Type 05 照同一道關卡，
+     切角改法見〈Type 05〉；選了風格 B 或 D 時，同一輪確認使用者自己的 AI 形象
+     與克隆聲音已經有了、也同意用在這支片。
 4. Create and validate `TOOL_EVALUATION.md`:
    - assess every required route ID from the shared
      `video-tool-evaluation/references/tool-catalog.md`; never silently omit a
@@ -1010,8 +1031,9 @@ Inside the draft folder, produce or prepare:
    - follow the type's section shares and narration copy rules in
      `references/type-defaults.md` (Type 03: label every page L1–L6);
    - keep captions concise and single-line where possible;
-   - Type 04：同時交素材對應表（每一幕用哪個真實素材、缺的要怎麼補），
-     評價、成果、人數、功能沒有素材就不寫（關卡二）；
+   - Type 04、Type 05：同時交素材對應表（每一幕用哪個真實素材、缺的要怎麼補），
+     評價、成果、人數、功能沒有素材就不寫（關卡二）；Type 05 另附章節表
+     （章名、預估秒數，第一章 0:00）；
    - do not start coding, TTS, asset generation, or rendering before the user
      confirms the script and tool evaluation.
 6. Create `DESIGN.md` and stop for confirmation:
@@ -1024,8 +1046,8 @@ Inside the draft folder, produce or prepare:
      evaluation;
    - do not start implementation until the user approves the design.
 7. Build the composition:
-   - Type 04：做整支之前，先交編號的候選畫面總覽圖讓使用者勾選，沒選到的不
-     做（關卡三）；
+   - Type 04、Type 05：做整支之前，先交編號的候選畫面總覽圖讓使用者勾選，沒選到的不
+     做（關卡三）；Type 05 的樣片是開場前 60 秒加一個完整章節；
    - create or adapt `index.html` / HyperFrames composition;
    - keep media local under the draft folder, usually `assets/`;
    - if using generated images, use `image-generator` with the active Agent
@@ -1043,8 +1065,8 @@ Inside the draft folder, produce or prepare:
      gender is known;
    - run `voice-reply --use narration --voice-gender female|male --out ...`
      (engine order: `knowledge/聲音生成路由.md`);
-   - with no narrator engine left the male route stops, and it
-     stops with an error if neither works;
+   - when no engine in the chosen gender's route works, `voice-reply` stops
+     with an error: report it, and do not switch to another voice or gender;
    - use `voice-reply --engine say --voice-gender female|male ...` for content
      that must remain offline (the gender is required; only an explicit
      `--say-voice` runs without it);
@@ -1099,15 +1121,18 @@ Inside the draft folder, produce or prepare:
 - Do not introduce vertical reframing or crop source media unless the user
   explicitly requests it. Type 04 is 9:16 only because the user asked for a
   phone or vertical-platform short; otherwise ask. Inside Type 04, punching into a
-  landscape screen recording to show the action is part of that request (no
+  landscape screen recording to show the action is part of that request, and so is
+  zooming or cropping a Type 05 screen recording to the area being operated (no
   stretching, noted in the asset map); cropping photos or people still needs a
   separate yes. For a live-action Type 04, one yes in the shooting checklist
   covers punch-ins, moving the frame and background removal on the user's own
   footage for the whole film; when the footage is already recorded, ask for
   that yes in the first round.
-- Type 04：不編造評價、成果、購買人數或產品功能，傳達知識時也不編造數據或
+- Type 04、Type 05：不編造評價、成果、購買人數或產品功能，傳達知識時也不編造數據或
   引用；不放無關或冒充真實的圖庫畫面、假介面（風格檔允許的情境空景可以用，但
   不能當證據）；缺證據時提出可以實際拍或錄的替代畫面。
+- Type 05 的 AI 主講（風格 B、D）只用使用者自己的形象與已同意的克隆聲音；不做
+  任何其他真人的臉或聲音，參考創作者的分身與頭像也不行。
 - Keep `video-processing-automation` as the route for existing video processing. This
   skill is for creating the video itself when no video exists yet.
 
@@ -1173,6 +1198,10 @@ Inside the draft folder, produce or prepare:
 - `DESIGN.md` 有「與類型預設不同的地方」一節（沒有不同就寫「無」）。
 - Type 04：切角是使用者選定的；素材對應表裡每一則評價、數字與功能都對得到
   使用者給的素材；成片只用了使用者勾選的候選畫面；片尾每一項都查得到出處。
+- Type 05：同上的切角、素材與候選畫面三項；章節時間碼（第一個 0:00）和畫面上的
+  章名一致；交了中文字幕檔，切法照選定的風格檔；燒錄字幕與角落鏡頭照
+  `references/long-video-styles.md`〈安全區與位置〉抽格看過；AI 主講的同意紀錄
+  寫在交付說明。
 - 個資與肖像授權：逐一看過畫面裡的人臉、名牌、名單、成績與學生作品。沒有取得
   當事人同意（未成年要監護人同意）的肖像，改用場景、手部或背影畫面，或做模糊、
   馬賽克等去識別化；檔案多、或不想讓 AI 讀到原始資料時，先用 `deid`（在本機把
@@ -1325,6 +1354,7 @@ python-tools-python "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/reco
   資料夾，畫面越複雜檔案越大，長片要留意磁碟空間。
 - 轉完照 SKILL〈Verification〉跑 ffprobe，並抽看開頭、結尾與幾個轉場，確認
   動畫有跟上、沒有殘留遮罩。
+- 底片是真人錄影時（`<video>` 不受假時鐘控制）：字幕、圖卡這些疊加層另做一頁透明底的 HTML，畫面狀態寫成只由時間決定的 `draw(t)`，用 Playwright 逐格呼叫 `draw(t)` 後 `screenshot(omit_background=True)` 存成 PNG 序列，再用 ffmpeg `overlay=format=auto` 疊到底片上（2026-12-11 實測三支；直式 390 格約 1 分鐘）。
 
 ## FFmpeg
 
@@ -1332,6 +1362,8 @@ python-tools-python "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/reco
   `-map 0:v:0 -map 1:a:0`.
 - Use `afade` with `st=<seconds>` for time-based fades, not sample-based `ss`.
 - Verify audio is present in the final MP4.
+- `drawtext` 直接寫中文字串容易因跳脫字元報錯：把字寫進檔案用 `textfile=`。`drawbox` 的座標式不能用時間 `t`：要隨時間出現的色塊改用一張色塊圖加 `overlay=enable='between(t,a,b)'`。要無損中繼檔用 `-c:v ffv1`（這版 libx264 的 `-qp 0` 會失敗）。
+- 單聲道音訊用內建 `aac` 編 192k 會卡住不結束（ffmpeg 9.1，2026-12-11 實測：CPU 單核滿載、輸出檔停在 48 位元組；TTS 旁白多半是單聲道）。合音時一律加 `-ac 2`，或把單聲道的位元率降到 96k。`record_html.py --audio` 與 `video-processing-automation` 的 `clip_cut.py`、`smart_cut.py`、`mix_audio.py`、`make_vertical.py` 都已內建 `-ac 2`（2026-12-11）。卡住的 ffmpeg 不理一般的 `kill`，要 `kill -9`；沒清掉會一直占滿一顆核心。
 - For background music under speech, use the processing skill's
   `mix_audio.py`; its default route ducks music and copies the video stream
   without changing framing.
@@ -1339,6 +1371,9 @@ python-tools-python "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/reco
 ## Narration, Real Recordings And Music
 
 - 旁白一句一句依序產生（`voice-reply`、`narrate_lines.py`），不要平行送，也不要讓多個子代理同時打 Edge-TTS：服務會斷線或回傳不完整的音檔。
+- Edge-TTS 一天送到一百多句後會被限流：隨機在送出聲音前斷線（`ConnectionClosedBeforeAudio`），重試也不穩（2026-12-11 實測）。這時整組改用同一個退路引擎重產（例如 `--engine say`），不要一半 Edge 一半別的；本機 Apple 語音不吃 `--rate`，要調語速在接音時用 ffmpeg `atempo`（1.25 倍聽感還自然，1.5 倍明顯趕）。Apple 男聲原速約每秒 4 字，量測腳本把 0.25 秒內的句間空白也算進說話時間，所以要到每秒 5.2 字用 1.4 倍、6.2–6.4 字要 1.76 倍並把句間縮到 0.15 秒（2026-12-11 實測；這麼快沒有人試聽過，正式片要這個語速改用能調語速的引擎或真人錄音）。
+- 交片前的聲音驗證（`verify_voice_delivery.py`）停在 `RESULT CHECK` 時照這個順序判斷（2026-12-11 九支片實測）：① 差異是同音字（加快的合成聲音特別多，例如「交片」寫成「膠片」）：確認讀音相同後用 `--same-sound 聽到=稿子` 重跑；② 差異是漏字或多字，而且那一句底下有配樂：把那一句的原始旁白檔單獨拿去轉錄，單獨聽得到就是聽寫被配樂干擾，不是念錯；③ 單獨轉錄也不對，才是真的念錯，重產那一句。真人原音（訪談、vlog）的專有名詞常被聽寫錯，這一步只用來確認字幕稿，不要求 PASS。
+- 短旁白（一分鐘內）用單次 `loudnorm=I=-14` 常落在 −16 LUFS 上下：混音或合成之後量成片，差超過 0.5 LU 再補一道 `loudnorm`。
 
 - Place audio parts by measured speech, not by file edges. Measure where speech
   starts and ends inside each narration and recording file, then position the
@@ -1432,6 +1467,711 @@ python-tools-python "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/reco
 - Use UTF-8 for all generated files.
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_GOTCHAS_MD_DE4E8B5CD6
 
+# video-creation-automation/references/knowledge-style-d-dark-review.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/knowledge-style-d-dark-review.md")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/knowledge-style-d-dark-review.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_KNOWLEDGE_STYLE_D_DARK_REVIEW_MD_74587A02AB'
+# 風格 D：實測對決・深色圖卡（Type 03）
+
+適合沒有主講者、只有旁白配畫面的工具實測或兩方比較片：近黑底、襯線大標、左右並排的對比卡，一題一頁逐題看結果，最後給一頁「什麼情況選哪一個」。燒錄兩行字幕，正在念的那句加橘紅底塊；幾乎不放配樂。流程、關卡與證據規則照 `type-defaults.md`〈Type 03〉與 `research-evidence.md`，這份只管成片長什麼樣子，以及和 Type 03 預設不同的地方。
+
+規則量自一位創作者頻道 2026-12 的兩支實測比較片（各約 4.5 分鐘、1080p、30 fps，2026-12-10 整支逐格量），只取通用做法；那個頻道的標誌、署名、口號與內容一律不用。參考片只有兩支而且是同一系列的上下集，數字當作起點，做過第一支後再修。
+
+## 什麼時候用、什麼時候不用
+
+- 用：使用者指名這套風格（代號、名稱，或品牌設定裡對到這份的人名與作品），或直接描述這個樣子（深色底、左右對比卡的實測對決）；內容是「A 對 B 逐題實測」「一個工具過幾道關卡」這類橫式片，不出鏡、不用 AI 主講。「深色圖卡加兩方實測比較」就算描述了這個樣子。
+- 使用者只說要比較或實測、沒提樣子時不自動套：照 `SKILL.md`〈個人風格優先序〉做 Type 03，訪談時提一次有這套可選。
+- 不用：要教一個觀念或解題步驟（Type 02）；有主講者或 AI 頭像在畫面上（Type 05）；直式（Type 04）。
+- 只說「風格 D」的橫式片有兩份：不出鏡、只有旁白是這份；AI 頭像主講是 Type 05 的 `long-style-d-ai-host.md`。分不出來就問一次出不出鏡。
+
+## 和 Type 03 預設不同的地方
+
+選了這套就照下面做，衝突時這份贏過 `type-defaults.md`〈Type 03〉與〈各類共通〉；`DESIGN.md`「與類型預設不同的地方」寫一行「Type 03 風格 D，差異見風格檔」即可，另外自己多改的才逐項列。
+
+| 項目 | Type 03 預設 | 這套風格 |
+| :-- | :-- | :-- |
+| 片長 | 2–3 分鐘，不超過 3 分鐘 | 4–5 分鐘（量到 268、276 秒） |
+| 結構 | 鉤子、比喻、機制、反轉與應用、結語 | 開場、逐題實測、費用或耗時總覽、分工建議、結語（見〈結構與章節〉） |
+| 開場 | 前 3 秒丟問題或反常識說法，用 L5 純大字 | 第一句直接說誰對誰，開場頁是左右對決卡，約 19 秒 |
+| 版面 | 全片至少 5 種版面、相鄰兩頁不同；L5 用在鉤子、反轉、結語；至少一張照片 | 全片同一套深色頁框，頁內的卡片排法照題目換（見〈版面〉）；不用 L5、不要求照片；`SCRIPT.md` 每頁仍標最接近的 L 代號，多數是 L6、L4 |
+| 介面 | 底部 8 px 漸層進度條 | 不放進度條，改用細線上的頁碼 |
+| 字幕 | 單行、一拍約 25 字內、深底白字 | 兩行、一組三到四段約 35–45 字、念到的那段加底塊（見〈字幕〉）；腳本審查的「每一拍約 25 字內」改看字幕檔每段不超過約 19 字 |
+| 顏色與字型 | Type 02 色票、源石黑體 | 照〈本風格的品牌欄預設〉與〈字型做法〉 |
+| 章節 | 沒有章節表 | 和 `SCRIPT.md` 一起交章節表（頁碼、章名、時間碼），做法同 `type-defaults.md`〈Type 05〉章節結構 |
+
+## 本風格的品牌欄預設
+
+| 項目 | 預設 |
+| :-- | :-- |
+| 強調色 | 橘紅 `#E65A2A`（標題關鍵詞、字幕底塊、一方的卡片邊、訂閱鈕）；青綠 `#66B6A6`（另一方的卡片邊與名稱、結論小字） |
+| 角落標誌 | 右上角小名牌（參考片是頭像加頻道名）；TBD 時不放 |
+| 字幕 | 燒錄，兩行，照〈字幕〉 |
+| 配樂 | 不放；見〈聲音〉 |
+| 片尾行動 | 一頁置中的訂閱卡：一句問句加三顆並排按鈕（按讚分享、訂閱、小鈴鐺），中間那顆用橘紅 |
+
+構成這套風格、不跟著品牌色換的顏色：底色近黑 `#121216`（介面區約占五成以上，帶很淡的格線與點陣），卡片是比底色略亮的深灰加一條細邊，內文字米白 `#F2EEDA`，放圖的地方用白底或米白外框讓生成圖和深色底分開。兩個比較對象各用一個強調色，全片不換。
+
+## 版面
+
+- 頁框固定：左上一個橘紅小標籤（題號與主題，等寬小字）加一行襯線大標，大標裡只有一個關鍵詞上色；右上是角落標誌，標題右側可放一個細框小註（測試條件）；下方一條細線，線上左邊是片名小字、右邊是頁碼「04 / 13」；細線以下是字幕帶。
+- 開場頁：兩個對象左右各一格，中間一個「VS」小方塊，各自下面用等寬小字寫型號；再往下逐步長出本集要測的項目。
+- 實測頁：左右兩欄或上下兩列，各放一方的輸入圖、輸出圖與耗時，欄邊用該方的強調色；看得出差別的地方在圖上加小標或勾號，最下面一行寫這題的結論。
+- 數字頁：費用用表格（規格、估算金額、換算成當地幣值），耗時用橫條圖，兩方各一色。
+- 總結頁：左右兩欄「優先選甲」「優先選乙」，各四到五條使用情境，下方等寬小字附型號與實測秒數。
+- 畫面要滿：內容區大致填滿到細線為止，不學 Type 05 風格 B 的大量留白。
+
+## 結構與章節
+
+- 一頁就是一章：量到 10–13 頁、每頁約 21–27 秒（章節中位數 22、24.5 秒），頁碼和說明欄的章節時間碼同一份。使用者要的片長比 4–5 分鐘短時照樣可以用這套：每頁停留維持約 20–26 秒，頁數照片長減（兩分半約 6–7 頁：開場、結語各一頁較短，中間每題一頁，總覽與分工建議併成一頁，訂閱卡不另外算頁；驗證片 147 秒做 9 頁是每頁偏短的做法，不照它），片長寫進 `DESIGN.md`「與類型預設不同的地方」。
+- 順序：開場（約 19 秒，直接說誰對誰、這集測什麼）→ 規格或測試條件一頁（可省）→ 逐題實測，一題一頁，題目多時一題拆成「結果」「怎麼用」兩頁 → 費用、耗時總覽 → 分工建議 → 結語。
+- 章名寫成「第幾題＋題目」或一句結論；系列片在開場第一句交代上一集測了什麼，結語請觀眾回看另一集。
+
+## 剪接節奏
+
+- 沒有鏡頭剪接，只有換頁：每分鐘約 1.3–1.7 次，一頁約停 22–26 秒。
+- 頁內靠元素一步一步長出來（卡片、圖、結論列依旁白順序出現），不整頁一次到位；舊頁淡出後新頁再長，換頁時畫面會短暫只剩頁框。
+- 旁白幾乎不停：說話占 93–97%，超過 0.6 秒的停頓每分鐘約 1–3 次；語速每秒約 4.5–4.8 字。
+
+## 字幕
+
+燒錄在細線下方的字幕帶，上下各一條細線：
+
+- 白色粗黑體、字高約 36 px（1080 高），置中，最多兩行：第一行的中心在畫面高度約 89.5%（參考片量到 89–91%），第二行約 94%。
+- 一次顯示三到四段、合計約 35–45 字：前面幾段排在第一行（不超過約 34 字），最後一段獨立放第二行；短的組可以只有一行。正在念的那一段整段加橘紅底塊、字改深色，念完移到下一段；整組念完才換下一組，底塊每 2–3 秒移一次。
+- 段與段之間用半形空格隔開，不用全形標點；中文與英數之間空一個半形空格。
+
+另交上傳用字幕檔，量到的切法：一段一行、約 11–12 字（九成在 19 字內，最長約 30 字）、約 2.3–2.5 秒（九成在 4.2 秒內）；約四成的段用半形空格代替逗號，幾乎不用全形標點。燒錄字幕的「段」就是字幕檔的段。
+
+## 開場與結尾
+
+- 開場：第一句直接說誰對上誰，第二、三句說這次怎麼測、測幾題；不寒暄、不先自我介紹。
+- 結尾：分工建議念完，接一句「哪些東西還是要人親自核對」，再接訂閱卡與一句固定收尾（使用者的口號 TBD 時只留訂閱提醒）。
+
+## 聲音
+
+- 旁白：`voice-reply --use narration --voice-gender ...`，先排好整條旁白再排畫面。
+- 幾乎沒有配樂：分軌後伴奏比旁白低約 29 dB，有聲音的時間只占約 35%，說話時也沒有壓低，聽起來就是只有旁白。預設不放配樂；使用者要放時照 Type 02〈聲音〉的做法。
+- 分軌量到的短音事件每分鐘約 27 個，沒有逐一核對是不是換頁音效；預設不加音效，要加時照 Type 02〈聲音〉只放在換頁。
+- 參考片整支響度約 −16.2 LUFS、真峰值約 −1.2 dB；交片照本技能共用的 −14 LUFS、真峰值不超過 −1.5 dB。
+
+## 字型做法
+
+參考片的字型沒有辨識出來。大標用 Noto Serif TC 粗體，字幕與內文用 Noto Sans TC 粗體，型號、頁碼、耗時這類小字用等寬字（DM Mono 或同類）；`code-animation-video/scripts/fetch_fonts.py <草稿資料夾> --noto` 會放進前兩種。
+
+## 用現有工具做出這套效果
+
+2026-12-11 照這份做過三版驗證片（本機編碼實測題目、9 頁、Edge 女聲、手寫 HTML、`record_html.py` 逐格擷取），每版都用量參考片的同一支腳本量成片，再照落差修。第三版（147 秒；9 頁含較短的開場與結尾頁，所以平均每頁約 16 秒、中位數 20.7 秒）量到：
+
+| 項目 | 參考片 | 第三版 |
+| :-- | :-- | :-- |
+| 換頁（每分鐘） | 1.3–1.7 | 1.2 |
+| 一頁停留 | 22–26 秒 | 20.7 秒 |
+| 字幕第一行中心 | 89.4–91.1% | 89.5% |
+| 字幕字高 | 36 px | 36 px |
+| 說話占比 | 93–97% | 94.2% |
+| 超過 0.25 秒的停頓（每分鐘） | 3–7 次 | 3.7 次 |
+| 響度 | 交片 −14 LUFS | −14.3 LUFS |
+
+照做時直接用這組值（已實測）：
+
+- 旁白間隔：一組合成一次，組內各段之間用半形空格不用逗號；量出每組的實際起訖後，組與組隔 0.15 秒、頁與頁隔 0.5 秒。第一版用組間 0.35 秒、頁間 0.9 秒、段間逗號，停頓多到每分鐘 21.7 次、說話只占 82%。
+- 字幕帶（1920×1080 的 CSS）：`top: 928px; height: 126px`，上下各一條細線；`font-size: 42px; line-height: 50px`、兩行之間不留空隙，第一行中心落在 966 px、第二行 1016 px。`font-size` 40 px 量到字高 33 px、44 px 量到 39 px。
+- 字幕分組：旁白照短組合成（一組兩到三段、20–31 字），顯示時另外把同一頁的段重新分成三到四段一組（不超過約 45 字，第一行不超過約 34 字）。
+- 字幕掛在畫面上的時間已對上：量測腳本靠 OCR，報的「參考片 63–71%、驗證片 87%」都偏低；2026-12-11 改用逐格數字幕帶亮色與橘紅像素重量，參考片上集 97.9%、驗證片第三版 96.9%，兩邊都只在換頁時空約 0.5 秒。所以字幕幾乎全程都在，不用另外留空檔。量測腳本的 OCR 一次只讀一行，讀到約 21 字（參考片 23.5–30 字），所以先前寫的「一組 23–30 字」是低估，已照參考片畫格改成 35–45 字。
+
+畫面狀態只由時間決定（每一格用 `performance.now()` 算出該顯示什麼，不用 CSS 轉場）時，逐格擷取最穩；4,440 格連編碼約 3 分鐘。`resegment.py`、`mix_audio.py`、`transcribe_preferred.py` 在 `video-processing-automation/scripts/`，`verify_voice_delivery.py` 在 `voice-reply/scripts/`。
+
+| 效果 | 用什麼做 | 參數與注意 |
+| :-- | :-- | :-- |
+| 旁白 | `voice-reply --use narration --voice-gender ...` | 念錯字照 `voice-reply`〈Misread Words〉 |
+| 頁框、卡片、表格、橫條圖 | 手寫 HTML／SVG，一頁一個場景，`record_html.py` 逐格擷取（已實測） | 頁框做成共用元件，全片只換標籤、標題與頁碼 |
+| 實測圖 | 使用者真的跑出來的圖與數字 | 不補假的結果；示意圖在圖上標「示意」 |
+| 燒錄字幕與橘紅底塊 | 手寫 HTML：依字幕檔每段的起訖時間切換底塊 | 分組照〈字幕〉；字時間用 `transcribe_preferred.py --raw-json` |
+| 字幕檔 | 講稿切段：`resegment.py`（`--max-chars 19 --soft-chars 12 --max-dur 4.2`） | 半形空格代替逗號 |
+| 響度 | 不放配樂時不用 `mix_audio.py`（它一定要配樂檔）：旁白接成一條後用 ffmpeg `loudnorm=I=-14:TP=-2`，成片再量一次，差超過 0.5 LU 補一道（已實測） | 要放配樂才用 `mix_audio.py`，照 Type 02〈聲音〉 |
+| 驗證 | `verify_voice_delivery.py --engine <實際引擎> --loudness -14`（已實測） | 照 `voice-reply`〈Verify Before Delivery〉。旁白裡的小數（零點八六四）本機聽寫會寫成阿拉伯數字；2026-12-11 起驗證腳本會把小數、百分比換成念法再比，不再因此停在 `RESULT CHECK`。剩下的差異多半是同音字，逐條看過後放進 `--same-sound`（做法見 `gotchas.md`〈Narration, Real Recordings And Music〉） |
+
+## 交片前檢查
+
+- 每一題的圖、秒數、金額都對得到使用者的實測紀錄或有出處（`research-evidence.md`），畫面上的數字和旁白一致；有算式、數字推導（費用換算、百分比、倍數）、幾何圖或函數圖時過 `SKILL.md`〈Verification〉的數學檢查。
+- 兩個對象的強調色全片沒有對調；頁碼、章節時間碼與說明欄一致，第一個是 0:00。
+- 字幕底塊跟著旁白走，抽三處核對沒有早或晚超過約 0.3 秒；燒錄字幕可以落在畫面下方，但字幕以外要看清楚的小字（網址、價格、按鈕）不放在最下方 8%，播放控制列會蓋到。
+- 示意圖與 AI 生成圖有標示；「AI 參與」一段寫明旁白與圖怎麼做的。
+- 交片說明列出選了 Type 03 風格 D、品牌欄的值、和 Type 03 預設不同的項目（上面那張表裡這支片實際用到的），以及還是 TBD 的項目。
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_KNOWLEDGE_STYLE_D_DARK_REVIEW_MD_74587A02AB
+
+# video-creation-automation/references/long-style-a1-screen-talk.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-a1-screen-talk.md")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-a1-screen-talk.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_LONG_STYLE_A1_SCREEN_TALK_MD_83C692247E'
+# 風格 A1：螢幕教學・圓形鏡頭（Type 05）
+
+適合教一個工具或一套流程：畫面大多是螢幕操作，講者在右下角圓形鏡頭裡講，講到觀點時切回全畫面口播。最上方有一條章節進度列，章節多而短。不燒錄字幕，另交上傳用字幕檔（中文，另附英文軌）。共用規則、規則衝突時的順序、安全區與品牌欄見 `long-video-styles.md`；流程與章節結構見 `type-defaults.md`〈Type 05〉。
+
+規則量自一位 AI 教學創作者自己頻道近半年的兩支螢幕教學片（14–17 分鐘、1080p，2026-12-08～09 抽段逐格量），只取通用做法；那位創作者的名字、標誌、口號、課程與內容一律不用。
+
+## 本風格的品牌欄預設
+
+| 項目 | 預設 |
+| :-- | :-- |
+| 角落標誌、頻道名 | 參考片在左上角放帳號與頻道名（章節進度列下方）；TBD 時不放 |
+| 強調色 | 青 `#13738A`（章節進度列目前章、按鈕、標籤），亮藍 `#529BDD` 點綴 |
+| 講者鏡頭的框 | 圓形，無框線 |
+| 字幕 | 不燒錄；上傳用字幕檔照〈字幕〉 |
+| 配樂 | 輕快器樂墊底，可有可無：使用者沒要求就不放，在關卡二問一次；見〈聲音〉 |
+
+構成這套風格、不跟著品牌色換的顏色：章節圖卡深色底 `#1E272C`→`#080B0D` 漸層（量到的兩個暗色），白字；螢幕錄影保留原本的白底。
+
+## 版面
+
+量到的時間分配：螢幕錄影加角落鏡頭約 64%（56–73%），全畫面口播約 16%（12–20%），沒有講者的圖卡與全螢幕操作約 18%。
+
+- 螢幕錄影＋右下角圓形鏡頭：圓直徑約畫面寬 13%（約 250 px），貼右下角、離邊約 2%。錄影裡的字要讀得到，照 `type-defaults.md`〈Type 05〉畫面一節放大或裁到操作區。
+- 全畫面口播：胸上近景，背景有層次（書櫃、暖色檯燈），麥克風入鏡也可以；講結論、觀點、轉折時切過來。
+- 章節圖卡：深色漸層底、發光細線或光點、置中白色標題，一張卡講一個章名或一個對比（例如「顧問 vs 員工」）。
+- 重點卡（例如「這一集的重點」）：同一段畫面放大模糊當底，白色粗體大字加深色描邊，一次兩三行。
+- 螢幕上的標註：紅色手繪圈、底線與箭頭，畫出來（約 0.3–0.5 秒），講完就收。
+
+## 章節導覽
+
+- 畫面最上方一條章節進度列（高約畫面 3%）：整條依章節長度分段、每段標章名，目前章節用強調色亮起，播放到哪裡就走到哪裡。全片一直在。
+- 章節多而短：量到 13–17 章，中位數約 57 秒一章；章名寫成問題或動作，和 YouTube 章節時間碼一字不差。
+
+## 剪接節奏
+
+- 硬切每分鐘約 6 個（4–8），加上螢幕換頁與圖卡，畫面約每 3 秒有一次變化（鏡頭長度中位數約 3 秒）。
+- 講話可以留思考的停頓：超過 0.6 秒的停頓每分鐘約 3 次；去停頓用 `smart_cut.py --margin 0.5s`（每段語音前後各留 0.5 秒，所以只有超過約 1 秒的空白會被剪短）加上人工刪掉講錯重來；不要用 0.1s，會把思考停頓剪光（2026-12-11 實跑：2.5 秒的空白用 0.5s 剪成 1.06 秒、0.8 秒的不動；用 0.1s 全部剩 0.29 秒以下）。
+- 語速約每秒 6.4 字。
+
+## 字幕
+
+不燒錄。交一份上傳用中文字幕檔，量到的切法：
+
+- 每段約 1.5 秒（九成在 2.7 秒內）、約 10 字（九成在 16–17 字內，最長約 28 字），一段一行。
+- 幾乎不用標點：只在並列的詞之間用「、」，段尾不加標點；中文與英數之間空一個半形空格；數字用阿拉伯數字。
+- 整理過的稿：刪掉口語贅字與講錯重來，約保留講話字數的 88%（口語贅字每百字從 2.7 個降到 1.2 個），不改寫意思。
+- 時間貼著講話（平均早約 0.05 秒出現），段與段大多無縫接。
+- 另附英文軌：和中文同一組時間碼逐段翻譯，每段約 6 個英文字、最多約 8 個；要不要做照 `type-defaults.md`〈Type 05〉字幕一節問一次。
+
+## 開場與結尾
+
+- 開場：一句痛點問句（「每週的報表還在一格一格手動貼？」）接一句承諾（「跟著做一次，之後一鍵產生」），再用一兩句自我介紹；第一章「開場：…」約 40 秒內結束。
+- 結尾：一句收尾、謝謝收看，接一個行動（分享心得、看說明欄資源或課程）；片尾不另外做片尾卡。
+
+## 聲音
+
+- 參考兩支差異大：一支配樂鋪約 80%，一支幾乎沒有（約 11%）。有配樂時：輕快器樂、約 140 BPM（參考值）、比人聲低約 17 dB、說話時只壓約 2 dB。沒有授權音樂時，可以整支不放配樂。
+- 交片響度 −14 LUFS、真峰值不超過 −1.5 dB（參考片在 −16～−22 LUFS、真峰值頂到 0 dB，不照抄）。
+
+## 用現有工具做出這套效果
+
+2026-12-11 做過一支 38 秒的模擬驗證片。做法：手寫 HTML（畫面狀態只由時間決定）→ `record_html.py --audio` 逐格擷取 → `synth_score.py` 配樂 → `mix_audio.py --no-duck` → 用量參考片的同一支腳本量成片。講者鏡頭沒有真的錄影，用使用者自己的定裝照（一句換一張表情）代替；旁白是本機合成男聲再用 ffmpeg `atempo` 加快，不是真人或克隆聲音。螢幕畫面第一、二版是把一頁真的實測報告嵌進頁面、照時間往下捲；第三版改成真的螢幕錄影檔（做法見下方〈螢幕錄影檔路線〉），表內是第三版的數字。
+
+| 項目 | 參考片 | 驗證片 |
+| :-- | :-- | :-- |
+| 螢幕加角落鏡頭 | 64% | 68.1% |
+| 全畫面口播 | 16% | 15.3% |
+| 沒有講者的圖卡 | 18% | 16.7%（卡只停 1 秒時 6.6%） |
+| 鏡頭長度中位數 | 約 3 秒 | 3.0 秒 |
+| 剪點（每分鐘） | 約 6 個 | 13.3 個 |
+| 超過 0.6 秒的停頓（每分鐘） | 約 3 次 | 5.0 次 |
+| 語速 | 每秒 6.4 字 | 每秒 6.37 字（本機聲音 `atempo` 1.77 倍、句間 0.15 秒；1.52 倍時 5.4 字） |
+| 響度 | −14 LUFS | −13.9 LUFS |
+
+照做時要知道的事（已實測）：
+
+- 螢幕錄影檔路線（已實測）：報告頁做成獨立網頁，用 Playwright 開 `record_video_dir` 錄一支真的螢幕錄影（照旁白時間用 `mouse.wheel` 即時捲動、滑鼠跟著移動），轉成 30 fps 的 MP4；章節列、章節圖卡與講者鏡頭另外做成透明底 HTML 逐格截圖的 PNG 序列；最後 ffmpeg 把錄影墊在章節列下方（錄影高 1046 時 `pad=1920:1080:0:34`；使用者的錄影是 1920×1080 時不縮小，直接讓 34 px 的章節列蓋住最上緣，重要內容被蓋到才改用裁切）、疊上 PNG 序列與旁白。使用者給的是自己錄好的螢幕錄影檔時，從第二步開始做。
+- 章節進度列：最上方 34 px 高、依章節長度分段並標章名，目前章節用強調色；圓形鏡頭 `width: 250px; right: 38px; bottom: 22px`。
+- 章節圖卡：開講前先停約 1.7 秒、連同開講後 0.9 秒共約 2.6 秒，量到占 14.5%；只停 1 秒時只有 6.6%。這是照稿合成旁白的排法；真人連續錄影時不插定格，把圖卡整頁疊在照常進行的畫面上約 2.5 秒（聲音不停、片長不變）。
+- 真人錄影的做法順序（兩個檔：螢幕錄影、鏡頭）：先對齊兩條、只用鏡頭那條的聲音跑去停頓拿到剪點，把同一組剪點套到兩條；再用 ffmpeg 合成：一般段落把鏡頭縮成圓形疊在螢幕錄影右下角，全畫面口播的段落直接用鏡頭那條（使用者只有螢幕錄影、沒有另外的鏡頭檔時，全畫面口播省略，並在交片說明寫明）。HyperFrames 的 `border-radius` 寫法只在整支用 HyperFrames 算圖時用。
+- 片子很短又頻繁切換時剪點會偏多（38 秒量到每分鐘 12.5 個）；量測腳本會把螢幕捲動也算成變化。
+- 量測腳本會把螢幕上的字誤認成燒錄字幕（量到「字幕占 42%」），這套風格看這一欄沒有意義。
+- 沒驗到的：真的螢幕錄影與口播錄影的代理檔、去停頓、轉字幕與英文軌、紅色手繪圈。
+
+| 效果 | 用什麼做 | 參數與注意 |
+| :-- | :-- | :-- |
+| 素材檢查、代理檔 | ffprobe、ffmpeg（`type-defaults.md` Type 04〈真人出鏡版〉） | 螢幕錄影與口播都轉 30 fps H.264 代理檔再剪 |
+| 去停頓 | `video-processing-automation/scripts/smart_cut.py` | `--margin 0.5s`：保留思考停頓，只剪約 1 秒以上的空白。螢幕錄影和鏡頭是兩個檔時，先把兩條對齊合成一支（鏡頭縮成圓形疊上去、聲音用鏡頭那條）再剪，不要只剪其中一條 |
+| 逐字稿 | `video-processing-automation/scripts/transcribe_preferred.py --traditional --raw-json` | 使用者自己的口播走預設路線 |
+| 字幕檔切段 | `video-processing-automation/scripts/resegment.py`（`--max-chars 17 --soft-chars 10 --max-dur 2.7`），再人工刪口語贅字 | 不加標點，並列詞用「、」 |
+| 英文字幕 | Agent 逐段翻譯，沿用中文時間碼 | 每段 6–8 字，交片前請人抽看 |
+| 圓形角落鏡頭 | HyperFrames：口播 `<video>` 外層 `border-radius: 50%; overflow: hidden` | 直徑約 13% 寬、右下角 |
+| 章節進度列 | 手寫 HTML（依章節時間碼分段、目前章亮起） | 時間碼和說明欄同一份 |
+| 章節圖卡、重點卡 | 手寫 HTML；重點卡用同一段畫面 `filter: blur()` 當底 | 一張卡一個重點 |
+| 手繪圈與箭頭 | registry `marker-highlight`，或手寫 SVG 筆畫動畫 | 紅色、畫出來約 0.3–0.5 秒 |
+| 配樂與混音 | 有授權音樂就用；沒有時用 `code-animation-video/scripts/synth_score.py --mood playful --bpm 140`（還沒實測這個速度），或整支不放配樂（驗證片就是不放）；`mix_audio.py --no-duck --target-lufs -14` | 先把配樂固定調到比人聲低約 17 LU |
+| 驗證 | `voice-reply/scripts/verify_voice_delivery.py --loudness -14` | 真峰值不超過 −1.5 dB |
+
+## 交片前檢查
+
+- 角落鏡頭全片都是同一個圓、同一個位置；章節進度列的章名和說明欄時間碼一致。
+- 螢幕錄影裡的字在 1080p 下讀得到；私人資料打了馬賽克。
+- 字幕檔每段一行、不超過約 17 字，沒有段尾標點；英文軌（有做的話）和中文時間碼一致。
+- 交片說明列出選了風格 A1、品牌欄的值，以及還是 TBD 的項目。
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_LONG_STYLE_A1_SCREEN_TALK_MD_83C692247E
+
+# video-creation-automation/references/long-style-a2-live-talk.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-a2-live-talk.md")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-a2-live-talk.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_LONG_STYLE_A2_LIVE_TALK_MD_3E8518F34E'
+# 風格 A2：實景口播・跳剪（Type 05）
+
+適合講自己的經驗、故事或觀點：全畫面口播為主，句與句之間幾乎不留停頓的跳剪，穿插實景與示意素材；章節卡是近黑底加青綠色發光圓框。五套裡剪得最快。燒錄白字字幕，另交同一份上傳用字幕檔。共用規則見 `long-video-styles.md`；流程與章節結構見 `type-defaults.md`〈Type 05〉。
+
+規則量自一位 AI 教學創作者自己頻道的兩支實景口播片（13–16 分鐘、1080p；一支講個人經歷、一支是工具教學，2026-12-08～09 抽段逐格量）。這兩支早於量測日半年以上，是使用者同意的例外。只取通用做法；那位創作者的名字、標誌、口號與內容一律不用。
+
+## 本風格的品牌欄預設
+
+| 項目 | 預設 |
+| :-- | :-- |
+| 角落標誌、頻道名 | 參考片在右上角放頻道標誌與帳號；TBD 時不放 |
+| 強調色 | 發光青綠 `#0BECCB`（章節卡圓框、標題橫幅），青 `#3D8DA2` |
+| 講者鏡頭的框 | 全畫面為主；疊在章節卡上時用圓角矩形，教學段落的螢幕錄影用右下角圓形 |
+| 字幕 | 白字加深色陰影，不加底框；見〈字幕〉 |
+| 配樂 | 從頭鋪到尾、偏大聲；見〈聲音〉 |
+
+構成這套風格、不跟著品牌色換的顏色：章節卡深底 `#090A0B`→`#1F2020`，上面一層細斜線紋理。
+
+## 版面
+
+量到的時間分配：全畫面口播約 41%（20–63%），角落鏡頭約 32%，沒有講者的實景或示意素材約 21%。
+
+- 全畫面口播：胸上近景，居家背景有層次（書櫃、電視、暖色檯燈），看鏡頭講；換景別靠同一機位跳剪，不推近。
+- 實景與示意素材：講到事件就放當時的實拍（行車紀錄器、手機錄影、現場照片）；只要情境感時可以用授權清楚的空景，不能當證據。
+- 章節卡：深底細斜線紋理、一個發光的不規則圓框，左邊大號章節數字，旁邊粗斜體標題（例如「1｜為什麼…？」）；卡上常疊一個圓角矩形口播鏡頭（約畫面寬 20%，右下）。一張卡停約 2.5 秒（驗證片的做法，疊在照常進行的畫面上、旁白不停）；參考片沒有量章節數與章節長度，照內容一個主題一章，章節表在關卡二給使用者確認。
+- 教學段落：螢幕錄影加右下角圓形鏡頭，章節標題用左上角青綠色斜體橫幅（「優化 1：…」）。
+
+## 剪接節奏
+
+- 硬切每分鐘約 10 個（6.6–13），加上素材與圖卡，畫面約每 2.7 秒變一次（鏡頭中位數）。
+- 停頓幾乎全部剪掉：超過 0.6 秒的停頓每分鐘不到 0.5 次、超過 0.25 秒的約 1 次（參考片量到的；交片門檻看〈用現有工具做出這套效果〉：超過 0.6 秒的每分鐘不超過 1 次，有環境音的素材超過 0.25 秒的會多一些，不算不合格）。
+- 語速約每秒 5.3 字（4.7–6.0）。
+
+## 字幕
+
+- 燒錄：白字加柔和深色陰影、無底框，置中，字的中心約在畫面高 88%，字高約 49 px（1080 高），Noto Sans TC 約 700 字重、不斜（字型沒辨識，目測）；約九成以上的時間掛著字幕。
+- 一拍約 2 秒、約 10 字（九成在 14–16 字內），一行；不用標點，中文與英數之間空一個半形空格，數字用阿拉伯數字（「30 天」）。
+- 整理過的稿：刪掉口語贅字（每百字從約 1.2 個降到 0.4 個），保留講話字數的八到九成。
+- 上傳字幕檔用同一份切法（每段約 2 秒、九成在 3.3 秒內），時間貼著講話，段與段無縫接；不另附英文軌。
+- 教學段落螢幕上本來就有字很多時，字幕照樣放，但不和畫面上的大標題同時講同一句（`type-defaults.md` Type 04〈畫面〉標題與字幕分工）。
+
+## 開場與結尾
+
+- 開場二選一：故事型，一口氣列出這段時間發生的幾件事（每件一句，配實景素材）；或對比型，一句問題加一組對比（「同一件事，以前做一下午，現在十分鐘？」）。接一句承諾和自我介紹。
+- 結尾：收在一句使用者自己的主張，或請觀眾分享給需要的人；可以提課程或網站，一個就好。
+
+## 聲音
+
+- 配樂從頭鋪到尾（約 75%），約 100–107 BPM（參考值），比人聲低約 16 dB（五套裡最大聲），說話時只壓約 3 dB。
+- 交片響度 −14 LUFS、真峰值不超過 −1.5 dB（參考片約 −15 LUFS、真峰值超過 0 dB，不照抄）。
+
+## 用現有工具做出這套效果
+
+2026-12-11 用一支授權清楚的實景口播片做過一支 64 秒的驗證片（剪停頓、轉字幕、章節卡、燒字幕、配樂混音），量到剪點每分鐘 8.4 個、字幕中心 87.7%、一拍 2.1 秒約 9 字、−14.2 LUFS；標「已實測」的是那次跑通的做法。同日重做一版（60 秒）：字幕字高 48 px、中心 88.0%、剪點每分鐘 8.0 個、鏡頭長度 2.85 秒，章節卡上加了圓角講者鏡頭。教學段落的圓形鏡頭還沒做過。
+
+實測抓到、照做前要知道的事：
+
+- `smart_cut.py` 靠音量找停頓：素材有現場環境音或原本的配樂時幾乎剪不到（實測只剪掉 1.4%，超過 0.6 秒的停頓還有每分鐘 1.9 次）。這種素材先分離人聲（`media-asset-kit` 的人聲／伴奏分離），在人聲軌上跑 `silencedetect=noise=-35dB:d=0.35` 找停頓，再照同一組時間剪影片與字幕檔（已實測：混音上只找到 1 段、人聲軌上找到 8 段；每段只留 0.15 秒後，60.1 秒剪成 55.5 秒，超過 0.25 秒的停頓從每分鐘 8.0 次降到 4.3 次、超過 0.6 秒的從 2.0 次降到 0 次）。分離不了時才照逐字時間手動挑剪點，或請使用者在安靜的地方重錄。
+- `resegment.py` 切出來的字幕要人看過再用：實測 50 段裡有多處把詞切斷（地名、「盛裝」被拆到兩段），專有名詞也會聽錯。先給 `--prompt-file` 專有名詞表，切完逐段對一次，斷在詞中間的照逐字時間重切。
+- 素材本來就燒了字幕或名條時，新字幕會疊在同一帶：先問使用者要原始檔；沒有的話要放大裁掉（要使用者同意改構圖）或照 Type 04〈真人出鏡版〉的補色做法處理，名條裁不乾淨就如實告知。
+- `mix_audio.py --target-lufs -14` 實測成品是 −15.1 LUFS：混完再量一次，差超過 0.5 就補一道 `loudnorm=I=-14:TP=-2`。
+- 素材自己帶環境音樂時，量測腳本量不出「配樂比人聲低 16 dB」。改成自己算（已實測）：成片分離出的人聲軌響度，減去「配樂檔響度 + 20·log10(`--music-volume`) + 混音與正規化加的增益（成片響度 − 混音前原片響度，扣掉配樂的貢獻可忽略）」；驗證片算到 15.4 dB。`--music-volume` 要以人聲軌的響度為基準算，不要用含環境音的原片響度。
+- 有現場環境音的素材，成片用原本的聲音（分離出的人聲軌只拿來找停頓）；每個剪點前後各做 0.02 秒的淡出淡入，環境音才不會有爆點。使用者要求去掉環境音時才改用人聲軌。
+
+| 效果 | 用什麼做 | 參數與注意 |
+| :-- | :-- | :-- |
+| 去停頓、跳剪 | `video-processing-automation/scripts/smart_cut.py`（`--margin 0.1s` 起，要帶單位 s） | 剪完超過 0.6 秒的空白每分鐘不超過 1 次 |
+| 逐字稿與字幕 | `transcribe_preferred.py --traditional --raw-json` → `resegment.py`（`--max-chars 15 --soft-chars 10 --max-dur 3.3`），再刪口語贅字 | 不加標點 |
+| 燒錄字幕 | HyperFrames 字幕改成本風格樣式，或直接用 ffmpeg `subtitles` 濾鏡（已實測）：`force_style='FontName=Noto Sans TC,FontSize=19,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H70000000,BackColour=&H80000000,BorderStyle=1,Outline=0.5,Shadow=1,MarginV=26,Alignment=2'` | `FontSize=19, MarginV=26` 量到字高約 42 px、中心 87.7%；`FontSize=22, MarginV=24` 量到 48 px、88.0%（已實測），用後面這組；不要加 `original_size`（實測加了整條字幕不出現）。字型沒裝在系統時在 `subtitles=` 後面加 `:fontsdir=<字型資料夾>`，不然 libass 會不出聲地換成別的字型；燒完擷一格確認字型。`burn_subtitles_ffmpeg.py` 固定描邊、沒有陰影選項，做不出這個樣式 |
+| 章節卡 | 手寫 HTML（深底斜線紋理＋發光 SVG 圓框＋大號數字） | 圓框可以慢慢轉或呼吸 |
+| 圓角／圓形鏡頭 | HyperFrames `<video>` 外層 `border-radius`；或 ffmpeg（已實測）：章節卡做成整頁 PNG 用 `overlay=enable='between(t,起,迄)'` 疊在照常進行的畫面上，同一段畫面 `scale=384:216` 後和一張圓角白塊遮罩 `alphamerge`，再疊到卡片右下角 | 章節卡上用圓角矩形、教學段落用圓形；卡片疊在畫面上（不另外插一段靜音）時旁白不會斷 |
+| 實景素材 | 使用者自己的實拍；空景只用授權清楚的（tool catalog 的圖庫路線） | 不能當證據 |
+| 配樂與混音 | `mix_audio.py --no-duck --target-lufs -14` | 先把配樂調到比人聲低約 16 dB。沒有授權音樂時用 `code-animation-video/scripts/synth_score.py` 合成純器樂；素材自己已經有背景音樂時不再鋪配樂 |
+| 驗證 | `verify_voice_delivery.py --loudness -14` | 真峰值不超過 −1.5 dB |
+
+## 交片前檢查
+
+- 停頓剪乾淨、語速自然，沒有把句子剪斷。
+- 字幕每拍一行、約 10 字，沒有被角落鏡頭擋到；燒錄和上傳的字幕是同一份。
+- 實景素材都是使用者自己的或授權清楚的，沒有拿空景當證據。
+- 交片說明列出選了風格 A2、品牌欄的值，以及還是 TBD 的項目。
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_LONG_STYLE_A2_LIVE_TALK_MD_3E8518F34E
+
+# video-creation-automation/references/long-style-b-avatar-cards.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-b-avatar-cards.md")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-b-avatar-cards.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_LONG_STYLE_B_AVATAR_CARDS_MD_7DC7280875'
+# 風格 B：3D 分身・淺色圖卡（Type 05）
+
+適合沒有真人錄影、由使用者自己的 3D 分身主講的解說片：淺米白底、扁平插圖，一個畫面只講一件事，3D 分身在關鍵處穿插出現；章節短而多。不燒錄字幕，另交上傳用字幕檔（多數另附英文軌）。共用規則見 `long-video-styles.md`；流程、章節結構與 AI 主講版的同意規則見 `type-defaults.md`〈Type 05〉。
+
+規則量自一位創作者的 AI 分身頻道近半年五支解說片（7–10 分鐘、1080p、30 fps，2026-12-08～09 抽段逐格量），只取通用做法；那個分身的長相、名字、口號與內容一律不用。使用者要用這套，先要有自己的 3D 分身或角色與已同意的克隆聲音。
+
+## 本風格的品牌欄預設
+
+| 項目 | 預設 |
+| :-- | :-- |
+| 主講分身 | 使用者自己的 3D 或卡通分身；沒有就先問要不要做（照片與同意由使用者提供），不拿別人的角色 |
+| 強調色 | 青 `#2C9DAB`／深青 `#1E7D86`（圖示、引言卡、進度線），橘 `#DD9251` 點綴 |
+| 字幕 | 不燒錄；上傳用字幕檔照〈字幕〉 |
+| 配樂 | 輕快器樂從頭鋪到尾；見〈聲音〉 |
+| 片尾口號 | 參考片每支用同一句固定收尾（訂閱提醒＋分身自我介紹＋口號）；使用者的口號 TBD 時只留訂閱提醒 |
+
+構成這套風格、不跟著品牌色換的顏色：底色淡米白 `#F0F1EE`（約占畫面六成以上），卡片白 `#FCFCFB`，角落淡淡的青色暈染 `#DFE5E2`。
+
+## 版面
+
+- 一個畫面只講一件事：扁平圖示與插圖（電腦、雲、手機、房子、資料卡）置中，周圍大量留白；要比較時左右兩欄、中間一個等號或箭頭。
+- 3D 分身穿插出現（量到的畫面約八成五沒有真人臉，分身在開場、轉折、片尾出現）：坐在書桌前講、在場景裡做動作（搬箱子、站在機器旁），片尾和訂閱卡一起出現；講解時退到旁邊或不在畫面。另有像素風的小分身當圖示用。
+- 引用真人的話時，用去背照片加青色錯位外框，旁邊放引言卡（青底白字），右下角小字標資料來源與日期。
+- 數字、價格用大字加淡色卡片（例如「NT$29,900 起」），一次一個。
+
+## 章節導覽
+
+- 左上角章節標記「01 / 05 · 章名」，畫面最上方一條細的分段進度線，目前章節的段用強調色。
+- 章節短而多：量到 10–18 章，中位數約 35 秒一章；章名寫成問題或結論，最後一章固定是「重點整理／小任務」。
+
+## 剪接節奏
+
+- 硬切很少（每分鐘約 1 個），畫面靠圖卡元素一步一步長出來：每分鐘約 4 次換頁，一個畫面約停 8 秒（5–10 秒）。
+- 旁白照稿合成，句與句之間保留自然停頓（超過 0.6 秒的每分鐘約 2–3 次）；語速約每秒 6.2 字。
+
+## 字幕
+
+不燒錄。上傳用中文字幕檔就是講稿，量到的切法：
+
+- 每段約 2 秒（九成在 2.9 秒內）、約 12 字（九成在 17 字內，最長約 28 字），一段一行。
+- 用半形空格代替句中的逗號（約兩成的段有），幾乎不用全形標點，段尾不加標點；中文與英數之間空一個半形空格；數字用阿拉伯數字。
+- 保留講稿約九成（只拿掉重複的語助詞），時間貼著旁白，段與段無縫接。
+- 五支裡四支另附英文軌：和中文同一組時間碼逐段翻譯。
+
+## 開場與結尾
+
+- 開場：分身直接問出標題那一句；接著二選一：先講結論（「先講結論：照預設就夠用，只有一種情況值得調」），或用一則有日期與數字的新聞當鉤子，再說「這支影片會帶你看…」。
+- 結尾：一個「3 分鐘小任務」或「留一題給你」，接固定的收尾句（訂閱提醒＋分身自我介紹＋使用者的口號）。
+
+## 聲音
+
+- 旁白：`voice-reply --use narration` 用使用者已同意的克隆 profile 合成，先排好整條旁白再排畫面。
+- 配樂幾乎從頭鋪到尾（約 83%），比旁白低約 22 dB，說話時壓低約 4–5 dB（量到的五套裡壓得最多）。
+- 交片響度 −14 LUFS、真峰值不超過 −1.5 dB（參考片約 −14.6 LUFS、真峰值約 −1.2 dB）。
+
+## 用現有工具做出這套效果
+
+2026-12-11 做過一支 39 秒的模擬驗證片。做法：手寫 HTML（畫面狀態只由時間決定）→ `record_html.py --audio` 逐格擷取 → `synth_score.py` 配樂 → `mix_audio.py --no-duck` → 用量參考片的同一支腳本量成片。講者鏡頭沒有真的錄影，用使用者自己的定裝照（一句換一張表情）代替；旁白是本機合成男聲再用 ffmpeg `atempo` 加快，不是真人或克隆聲音。分身用使用者自己的 Q 版定裝照四張表情圖，在開場、兩次轉折與結尾出現。
+
+| 項目 | 參考片 | 驗證片 |
+| :-- | :-- | :-- |
+| 硬切（每分鐘） | 約 1 個 | 0 個 |
+| 一個畫面停留 | 約 8 秒 | 約 9.7 秒 |
+| 沒有分身的畫面 | 約八成五 | 84.8%（分身在開場 1.7 秒、兩次轉折各 1.1 秒、結尾 1.4 秒出現；每次跟著整句停留時是 74.2%） |
+| 燒錄字幕 | 沒有 | 沒有 |
+| 配樂占比、比旁白低 | 約 83%、22 dB | 80.7%、22.1 dB |
+| 說話時壓低 | 4–5 dB | 4.0 dB（`--no-duck` 時 0.2 dB） |
+| 超過 0.6 秒的停頓（每分鐘） | 2–3 次 | 3.7 次 |
+| 語速 | 每秒 6.2 字 | 每秒 6.17 字 |
+| 響度 | −14 LUFS | −13.9 LUFS |
+
+照做時要知道的事（已實測）：
+
+- 章節標記與進度線：最上方一條 8 px 高、依章節長度分段的線，目前章節用強調色；左上角「01 / 04 · 章名」。
+- Q 版定裝照是米白底：疊在淺色底上用 `mix-blend-mode: multiply` 還是看得出一塊方形底。改成先去背（已實測）：OpenCV `floodFill` 從四個角與邊的中點往內填（容許值 7、固定範圍），把填到的區域當透明、邊緣高斯模糊 1.2 px，存成 PNG；人物的白色衣服與眼白沒有被吃掉。
+- 配樂（已實測）：拿掉 `--no-duck`，`--music-volume` 設成 10^((旁白 − 4 − 配樂)/20)，量到說話時比旁白低 22.6 dB、壓低 4.8 dB；用 `--no-duck` 固定音量時壓低只有 0.2 dB。
+- 語速（已實測）：本機合成聲音 `atempo` 1.48 倍、句間 0.28 秒只量到每秒 5.2 字；1.76 倍、句間 0.15 秒、換頁停 0.85 秒量到 6.17 字，停頓次數也在範圍附近。換頁停頓縮到 0.45 秒時，超過 0.6 秒的停頓會變成 0 次。這麼快的合成聲音沒有人試聽過，正式片改用能調語速的引擎或真人錄音。
+- 沒驗到的：3D 分身的動作圖或影片、使用者點名的克隆聲音、英文字幕軌。
+
+| 效果 | 用什麼做 | 參數與注意 |
+| :-- | :-- | :-- |
+| 旁白 | `voice-reply --use narration --voice-gender ...`（使用者點名的克隆 profile） | 失敗就報錯，不換聲音 |
+| 3D 分身畫面 | 使用者自己的分身定裝圖 → `image-generator` 生動作圖；要會動時走 tool catalog 的影片生成路線 | 先問同意與付費；每個動作一張，重複使用 |
+| 扁平圖示與插圖 | 手寫 HTML／SVG，或 `image-generator` 生同一套畫風的去背圖示 | 全片同一種線條與顏色 |
+| 引言卡、去背剪影 | `npx hyperframes remove-background` 或 tool catalog 的去背路線；外框用 CSS 偏移的青色描邊 | 只用授權清楚的照片，標出處 |
+| 章節標記與進度線 | 手寫 HTML | 時間碼和說明欄同一份 |
+| 字幕檔 | 講稿切段：`resegment.py`（`--max-chars 17 --soft-chars 12 --max-dur 2.9`），對時用 `transcribe_preferred.py --raw-json` 的字時間 | 半形空格代替逗號 |
+| 配樂與混音 | `mix_audio.py --no-duck --target-lufs -14` | 先把配樂固定調到比旁白低約 20 LU（量到說話時低約 22 dB、空檔時低約 17 dB；`mix_audio.py` 的壓低模式約壓 8 dB，比量到的 4–5 dB 多） |
+| 驗證 | `verify_voice_delivery.py --engine <實際引擎> --loudness -14` | 照 `voice-reply`〈Verify Before Delivery〉 |
+
+## 交片前檢查
+
+- 主講分身和聲音都是使用者自己的，同意紀錄寫在交付說明；「AI 參與」一段寫明分身、旁白與配樂怎麼做的。
+- 每個畫面只有一件事；引用的照片與數字都有出處小字。
+- 字幕檔每段一行、不超過約 17 字；英文軌（有做的話）和中文時間碼一致。
+- 交片說明列出選了風格 B、品牌欄的值，以及還是 TBD 的項目。
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_LONG_STYLE_B_AVATAR_CARDS_MD_7DC7280875
+
+# video-creation-automation/references/long-style-c-card-pip.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-c-card-pip.md")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-c-card-pip.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_LONG_STYLE_C_CARD_PIP_MD_4569B3A71F'
+# 風格 C：深藍圖卡・方形鏡頭（Type 05）
+
+適合講一個方法、習慣或工具組合：深藍近黑的圖卡是主畫面，講者在右下角直角方形鏡頭裡講，重點句切成全畫面口播；章節少而長。燒錄白字字幕；參考片沒有上傳字幕檔，本技能仍照 Type 05 交一份同切法的 SRT。共用規則見 `long-video-styles.md`；流程與章節結構見 `type-defaults.md`〈Type 05〉。
+
+規則量自一位知識型創作者自己頻道近半年五支只有他一人主講的片（8–14 分鐘、1080p、30 fps，2026-12-08～09 抽段逐格量；有共同主講的片與正方形的 Podcast 系列已排除），只取通用做法；那位創作者的名字、標誌、口號與內容一律不用。
+
+## 本風格的品牌欄預設
+
+| 項目 | 預設 |
+| :-- | :-- |
+| 角落標誌、頻道名 | 參考片左上角放帳號名、右上角放頻道名加平台圖示；TBD 時不放 |
+| 強調色 | 藍 `#1263DC`（按鈕、進度條、時間軸、目前章節），偶爾用粉紅標籤強調一句；金 `#CA9644` 少量點綴 |
+| 講者鏡頭的框 | 直角方形，無框線 |
+| 字幕 | 白字、不加底框；見〈字幕〉 |
+| 配樂 | 很淡的器樂墊底；見〈聲音〉 |
+
+構成這套風格、不跟著品牌色換的顏色：深藍近黑底 `#0B0F15`→`#131822`（約占畫面六成以上），白字，卡片與框線用灰階。
+
+## 版面
+
+量到的時間分配：圖卡加角落鏡頭約 61%（60–73%），全畫面口播約 28%（19–34%），沒有講者的畫面不到一成。
+
+- 圖卡＋右下角方形鏡頭：鏡頭約畫面寬 20%（約 380×300 px），直角、放右下角、離邊約 2%（`long-video-styles.md`〈安全區與位置〉）；圖卡內容放在左邊與中間，不被鏡頭擋到。
+- 要放螢幕錄影時，錄影放在圖卡的位置（左邊與中間，四周留深藍底當框），右下角方形鏡頭照舊；整支以螢幕操作為主時，改用風格 A1 比較合適，先問使用者。
+- 全畫面口播：講到結論、觀點或轉折時切過來，背景是淺色牆面（可以有便利貼、紙張），麥克風入鏡。
+- 圖卡：深藍底上一次只放一組東西——大號數字或百分比、藍色進度條、時間軸、清單、書封；變化用畫的（進度條長出來、清單一項一項亮起）。
+- 左上角每頁一個小標（一行小字類別＋頁標題），講到哪頁就換；參考片的類別是英文小字，使用者沒要英文時用中文，不為了好看加英文（`type-defaults.md` Type 04〈畫面〉）。
+
+## 章節導覽
+
+- 開場一段「本集精華」：大約十幾秒，把片中最有感的幾句快剪在前面（五支裡兩支這樣做）。
+- 章節卡：左邊大號章節數字與「TIP 1–3」這類範圍，右邊目錄清單，目前章節亮藍色。
+- 章節少而長：量到 6–8 章，中位數約 1.5 分鐘一章；章名寫成問題或「工具 1｜…」「步驟一：…」。
+
+## 剪接節奏
+
+- 硬切每分鐘約 2.5 個（1.6–3.5），加上圖卡換頁約 6 秒一變（鏡頭長度中位數約 6 秒）。
+- 停頓剪得很乾淨：量到超過 0.6 秒的停頓每分鐘約 0.5 次，剪完不超過約 1 次；語速約每秒 5.2 字。
+
+## 字幕
+
+- 燒錄：白字、不加底框，置中，字的中心約在畫面高 92%（最下方一行），字高約 56 px（1080 高），Noto Sans TC 約 700 字重、不斜（字型沒辨識，目測）；約九成以上的時間掛著字幕，避開右下角鏡頭（字幕右緣不超過畫面寬約 74%）。
+- 一拍約 1.5–2 秒、約 10 字（九成在 14–15 字內），一行；不加標點。
+- 參考片沒有上傳字幕檔；本技能照 `type-defaults.md`〈Type 05〉仍交一份同切法的 SRT。
+
+## 開場與結尾
+
+- 開場二選一：「本集精華」快剪；或一句主張、一段個人經驗開場（「我試了三個月才發現…」），接著點出今天要解的卡關。
+- 結尾：把方法快速複習一遍（每個方法一句），請觀眾在留言分享自己的做法。
+
+## 聲音
+
+- 配樂約鋪六成的片長，很淡：比人聲低約 27 dB（五套裡最小聲），說話時壓低約 4 dB，約 90–130 BPM（參考值）。
+- 交片響度 −14 LUFS、真峰值不超過 −1.5 dB（參考片約 −14.4 LUFS、真峰值約 −1.6 dB，最接近本機標準）。
+
+## 用現有工具做出這套效果
+
+2026-12-11 做過一支 42 秒的模擬驗證片。做法：手寫 HTML（畫面狀態只由時間決定）→ `record_html.py --audio` 逐格擷取 → `synth_score.py` 配樂 → `mix_audio.py --no-duck` → 用量參考片的同一支腳本量成片。講者鏡頭沒有真的錄影，用使用者自己的定裝照（一句換一張表情）代替；旁白是本機合成男聲再用 ffmpeg `atempo` 加快，不是真人或克隆聲音。
+
+| 項目 | 參考片 | 驗證片 |
+| :-- | :-- | :-- |
+| 圖卡加角落鏡頭／全畫面口播 | 61%／28% | 73.8%／26.2% |
+| 字幕中心 | 92% | 92.6% |
+| 字幕字高 | 56 px | 57 px（第一版 51 px） |
+| 字幕一拍 | 1.5–2 秒 | 1.5 秒 |
+| 配樂占比、比人聲低 | 約六成、27 dB | 55.3%、26.2 dB |
+| 超過 0.6 秒的停頓（每分鐘） | 約 0.5 次 | 0 次 |
+| 語速 | 每秒 5.2 字 | 每秒 5.15 字（本機聲音 `atempo` 1.4 倍；1.3 倍時 4.9 字） |
+| 響度 | −14 LUFS | −13.9 LUFS |
+
+照做時要知道的事（已實測）：
+
+- 字幕字級：CSS `font-size: 71px; line-height: 88px`、字幕列 `top: 952px`，量到字高 57 px、中心 92.5%（65 px 只量到 51 px）；置中在鏡頭左邊的區域。
+- 配樂：先量旁白與配樂各自的 LUFS，`--music-volume` 設成 10^((旁白 − 25 − 配樂)/20)，配樂只做片長的六成、後面補靜音；量到比人聲低 26.2 dB。
+- 方形鏡頭 `width: 380px; height: 300px; right: 38px; bottom: 22px`；全畫面口播用硬切，不加淡入淡出。
+- 片子很短時剪點會偏多（42 秒量到每分鐘 5.7 個）；正式片照 6–8 章、每章約 1.5 分鐘排，口播切換就不會這麼密。
+- 沒驗到的：真人錄影的去停頓與轉字幕（`smart_cut.py`、`resegment.py` 的坑見 `long-style-a2-live-talk.md`）、本集精華快剪、章節卡。
+
+| 效果 | 用什麼做 | 參數與注意 |
+| :-- | :-- | :-- |
+| 去停頓 | `smart_cut.py`（`--margin 0.1s` 起，要帶單位 s） | 剪完超過 0.6 秒的空白每分鐘不超過 1 次 |
+| 逐字稿與字幕 | `transcribe_preferred.py --traditional --raw-json` → `resegment.py`（`--max-chars 14 --soft-chars 10 --max-dur 2.5`），再刪口語贅字 | 不加標點 |
+| 燒錄字幕 | HyperFrames 字幕改成本風格樣式，或 `burn_subtitles_ffmpeg.py` | 白字無底框、中心約 92%、右緣不壓到鏡頭 |
+| 方形角落鏡頭 | HyperFrames `<video>` 外層固定框（不加圓角） | 約 20% 寬、右下角 |
+| 本集精華快剪 | `video-processing-automation/scripts/clip_cut.py` 剪出金句，再接在片頭 | 十幾秒內、三到五句 |
+| 圖卡、章節卡、進度條 | 手寫 HTML（深藍底、藍色元件） | 一頁一組東西 |
+| 配樂與混音 | `mix_audio.py --no-duck --target-lufs -14` | 先把配樂固定調到比人聲低約 25 LU（量到說話時低約 27 dB、空檔時低約 23 dB；`mix_audio.py` 的壓低模式約壓 8 dB，比量到的 4 dB 多） |
+| 驗證 | `verify_voice_delivery.py --loudness -14` | 真峰值不超過 −1.5 dB |
+
+## 交片前檢查
+
+- 角落鏡頭全片同一個方框、同一個位置，沒有擋到圖卡主角或字幕。
+- 每頁圖卡只有一組東西；章節卡的目前章節亮藍，和說明欄時間碼一致。
+- 字幕每拍一行、約 10 字，停頓剪乾淨。
+- 交片說明列出選了風格 C、品牌欄的值，以及還是 TBD 的項目。
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_LONG_STYLE_C_CARD_PIP_MD_4569B3A71F
+
+# video-creation-automation/references/long-style-d-ai-host.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-d-ai-host.md")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-d-ai-host.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_LONG_STYLE_D_AI_HOST_MD_3EC729A1F1'
+# 風格 D：AI 頭像・深藍圖卡（Type 05）
+
+適合由使用者自己的 AI 頭像主講的解說或製作心得：深藍黑圖卡、金黃色標題，右下角一個圓形 AI 頭像幾乎從頭到尾都在；畫面換得最慢，靠圖卡上的元素逐步出現帶節奏。燒錄淺灰長句字幕，另交同一份上傳字幕檔。共用規則見 `long-video-styles.md`；流程、章節結構與 AI 主講版的同意規則見 `type-defaults.md`〈Type 05〉。
+
+規則量自一位教師創作者頻道近半年三支由他的 AI 頭像主講的片（6–13 分鐘、1080p、24 fps，2026-12-08～09 抽段逐格量；本人主講的直播剪輯、短劇與 MV 已排除），只取通用做法；那位創作者的頭像、名字、標誌與內容一律不用。使用者要用這套，先要有自己的 AI 頭像（本人照片、本人同意）與已同意的克隆聲音。
+
+## 本風格的品牌欄預設
+
+| 項目 | 預設 |
+| :-- | :-- |
+| 主講頭像 | 使用者自己的 AI 頭像（會講話的頭像影片）：用本人照片，或使用者自己的角色（例如 Q 版），用哪一個先問；沒有就先問要不要做，不拿別人的臉 |
+| 頭像名牌 | 頭像下方一個藍色小名牌（`#256BDC` 底、白字），寫使用者的稱呼；TBD 時不放 |
+| 角落標誌 | 參考片在右上角放頻道標誌；TBD 時不放 |
+| 強調色 | 金黃 `#DDA564`（頁標題、重點框、圖片卡外框） |
+| 字幕 | 淺灰小字、不加底框；見〈字幕〉 |
+| 配樂 | 溫和器樂從頭鋪到尾、幾乎不壓；見〈聲音〉 |
+
+構成這套風格、不跟著品牌色換的顏色：深藍黑底 `#101521`（約占畫面四分之三），卡片與框格 `#202736`，白色副標；比較圖用紅叉、綠勾徽章。
+
+## 版面
+
+- 右下角圓形 AI 頭像：直徑約畫面寬 8%（約 150 px），下方藍色名牌，量到約九成的時間都在；頭像要像在講話（嘴會動、會眨眼），不是靜態照片。這麼小的頭像不必逐字對嘴，做法見〈用現有工具做出這套效果〉。
+- 頁面：左上角金黃色粗體頁標題、下方一行白色副標；內容放中間偏左：金框圖片卡、深色框格加箭頭的流程、大號數字（例如「24」「US$ 0.45」）、對錯比較圖（紅叉、綠勾）。
+- 一頁一個重點，元素照講到的順序一個一個出現；一頁可以停很久（量到一個畫面中位數約 13 秒），靠元素逐步出現維持節奏。
+
+## 章節導覽
+
+- 畫面上沒有固定的章節列；每章換一張新的頁標題。
+- 章節數量中等：量到 8–11 章，中位數約 49 秒一章；章名寫成「原理一：…」「第 3 集：…」這類編號或問題，最後一章是總結或「這支影片怎麼用 AI 做的」說明。
+
+## 剪接節奏
+
+- 五套裡最慢：硬切每分鐘不到 1 個，畫面變化（換頁）每分鐘約 1.4–6 次。
+- AI 旁白，句與句之間的停頓比較多（超過 0.6 秒的每分鐘約 3–4 次），語速最慢，約每秒 4.5 字。用克隆聲音時照 `gotchas.md`〈Cloned Narration〉整條一次合成，停頓靠講稿的標點與分段，不要逐句分開生成；合成後量出每句的起訖再排畫面。用一般 TTS（不是克隆）逐句合成時，才照〈用現有工具做出這套效果〉寫的句間 0.4 秒、頁間 0.9 秒排。
+
+## 字幕
+
+- 燒錄：淺灰白小字（比白字暗一點，在深底上不搶畫面）、不加底框，置中，字的中心約在畫面高 94%（最下方），字高約 30 px（1080 高），Noto Sans TC 約 500 字重（字型沒辨識，目測）；約九成五的時間掛著字幕，右緣不壓到頭像。
+- 一拍很長：約 3.5–4 秒、約 17 字（九成在 21 字內），通常一整句一拍、一行。
+- 保留全形標點（約六成的段有，，。：〈〉都用），數字寫國字（「二十四個學生」）；中文與英數之間空一個半形空格。
+- 字幕就是講稿（保留約 97%），上傳字幕檔用同一份；不另附英文軌。
+
+## 開場與結尾
+
+- 開場直接切入，三選一：一句關鍵台詞（可以重複一次）、觀眾常問的一個問題，或承接上一集（「上一集講做法，這一集講為什麼」）；接著交代背景。
+- 結尾：整理重點，請觀眾看說明欄的連結或訂閱分享；講製作心得時，最後說明這支片是 AI 做的、講的是使用者自己的經驗。
+
+## 聲音
+
+- 旁白：`voice-reply --use narration` 用使用者已同意的克隆 profile，整條一次合成（`gotchas.md`〈Cloned Narration〉）。
+- 配樂從頭鋪到尾（約八成），溫和、拍子不明顯（約 86–103 BPM，參考值），比旁白低約 21 dB，說話時幾乎不壓（約 1 dB）。
+- 交片響度 −14 LUFS、真峰值不超過 −1.5 dB（參考片約 −16 LUFS、真峰值約 −2.7 dB）。
+
+## 用現有工具做出這套效果
+
+2026-12-11 做過一支 52 秒的模擬驗證片。做法：手寫 HTML（畫面狀態只由時間決定）→ `record_html.py --audio` 逐格擷取 → `synth_score.py` 配樂 → `mix_audio.py --no-duck` → 用量參考片的同一支腳本量成片。講者鏡頭沒有真的錄影，用使用者自己的定裝照（一句換一張表情）代替；旁白是本機合成男聲再用 ffmpeg `atempo` 加快，不是真人或克隆聲音。AI 頭像第一版用三張表情圖輪替，第二版改用本機影片生成做的說話循環片（見下）。
+
+| 項目 | 參考片 | 驗證片 |
+| :-- | :-- | :-- |
+| 硬切（每分鐘） | 不到 1 個 | 0 個 |
+| 換頁（每分鐘） | 1.4–6 次 | 3.4 次 |
+| 字幕中心 | 94% | 94.0% |
+| 字幕字高 | 30 px | 30 px（35 px 字級量到 22.5、46 px 量到 33） |
+| 字幕一拍 | 3.5–4 秒、約 17 字 | 4.0 秒、約 15 字（長句拆拍前 5.0 秒） |
+| 配樂占比、比旁白低、說話時壓低 | 約八成、21 dB、約 1 dB | 78.2%、21.2 dB、0.4 dB |
+| 超過 0.6 秒的停頓（每分鐘） | 3–4 次 | 3.4 次 |
+| 語速 | 每秒 4.5 字 | 量到每秒 4.3 字 |
+| 響度 | −14 LUFS | −13.9 LUFS |
+
+照做時要知道的事（已實測）：
+
+- 字級和量到的字高要看字重：這裡是字重 500 的細字，42 px 量到 30 px；Type 03 風格 D 的粗體字 42 px 量到 36 px，兩邊不能互相換算。
+- 字幕字級：CSS `font-size: 42px; line-height: 54px`（字重 500）、字幕列 `top: 988px`，量到字高 30 px、中心 94.2%。
+- 一拍長度：超過約 18 字的句子在逗號處拆成兩拍（標點留在前一拍），量到一拍 4.0 秒；不拆時 20 字以上的句子會停到 5 秒。
+- 旁白間隔：句與句隔 0.4 秒、頁與頁隔 0.9 秒，量到的停頓次數落在參考片範圍。
+- 配樂：`--music-volume` 設成 10^((旁白 − 21 − 配樂)/20)、`--no-duck`，配樂做片長的八成；量到比旁白低 21.2 dB。
+- 會講話的頭像（已實測）：`media-asset-kit/scripts/h3_local.py --first-frame <本人定裝照 768×768> --prompt <看著鏡頭自然說話、嘴巴開合、偶爾眨眼、鏡頭固定> --secs 6 --size 768 768`，本機生成一段 6.6 秒的說話片（這台 64 GB 的 Mac 約 23 分鐘，不上雲、不花點數），長相有維持住。成片先照常擷取，再用 ffmpeg 把這段循環、裁成臉部、套圓形遮罩疊到頭像位置（`-stream_loop -1`、`crop`、`scale=150:150`、`geq` 做圓形 alpha、`overlay=x=1710:y=834:shortest=1`）；量到全片每一格都偵測得到頭像。嘴型沒有對上旁白，頭像這麼小看不出來。
+- 圓形頭像 `width: 150px; right: 60px; bottom: 96px`，名牌在正下方；改用靜態表情圖輪替時，人臉偵測只在約七成的畫格認得出來。
+- 沒驗到的：使用者點名的克隆聲音、整條一次合成的旁白、逐字對嘴。
+
+| 效果 | 用什麼做 | 參數與注意 |
+| :-- | :-- | :-- |
+| 旁白 | `voice-reply --use narration --voice-gender ...`（使用者點名的克隆 profile） | 失敗就報錯，不換聲音 |
+| 會講話的頭像 | 用本人照片（或使用者自己的角色圖）做 3–5 段約 8–15 秒的說話循環片：tool catalog 的影片生成路線（`media-asset-kit` 的雲端 H3 參考模式，照片當參考圖、克隆聲音當參考聲音；或本機 H3），在整條旁白下輪流循環播放 | 頭像只占 8% 寬，嘴型不必逐字對上。要逐字對嘴就得照旁白每 4–15 秒做一段（8 分鐘約三四十段；雲端 H3 不能同時固定首幀又照指定聲音對嘴，見 `media-asset-kit` SKILL），先估算力、時間與費用再問 |
+| 圓形頭像與名牌 | HyperFrames `<video>` 外層 `border-radius: 50%`＋名牌 HTML | 約 8% 寬、右下角 |
+| 頁面、金框圖片卡、對錯徽章 | 手寫 HTML（深藍黑底、金黃標題） | 元素照講到的順序出現 |
+| 燒錄字幕 | HyperFrames 字幕改成本風格樣式，或 `burn_subtitles_ffmpeg.py` | 淺灰小字、中心約 94%、一拍一整句 |
+| 字幕檔 | 講稿依句切段：`resegment.py`（`--max-chars 21 --soft-chars 17 --max-dur 5.2`），保留標點 | 數字寫國字 |
+| 配樂與混音 | `mix_audio.py --no-duck --target-lufs -14` | 先把配樂調到比旁白低約 21 LU |
+| 驗證 | `verify_voice_delivery.py --engine <實際引擎> --loudness -14` | 照 `voice-reply`〈Verify Before Delivery〉 |
+
+## 交片前檢查
+
+- 頭像和聲音都是使用者自己的，同意紀錄寫在交付說明；「AI 參與」一段寫明頭像、旁白與配樂怎麼做的。
+- 頭像全片在同一個位置、對嘴對得上；字幕沒有壓到頭像。
+- 每頁只有一個重點，元素逐步出現；數字都有出處。
+- 交片說明列出選了風格 D、品牌欄的值，以及還是 TBD 的項目。
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_LONG_STYLE_D_AI_HOST_MD_3EC729A1F1
+
+# video-creation-automation/references/long-video-styles.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-video-styles.md")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-video-styles.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_LONG_VIDEO_STYLES_MD_7CE0FFCC4C'
+# 橫式講者風格庫（Type 05）
+
+Type 05 橫式講者影片可以指名一套風格，從頭到尾照它做。這份是目錄和各風格共用的規則；各風格的版面、講者鏡頭、章節導覽、字幕、剪接與聲音寫在各自的檔案。`type-defaults.md` Type 05 管流程、關卡、章節結構與交片，風格檔管成片長什麼樣子。
+
+## 目錄
+
+| 代號 | 名稱 | 適合 | 檔案 |
+| :-- | :-- | :-- | :-- |
+| 風格 A1 | 螢幕教學・圓形鏡頭 | 教一個工具或流程，畫面大多是螢幕操作；右下角圓形口播鏡頭，上方章節進度列，不燒錄字幕 | `long-style-a1-screen-talk.md` |
+| 風格 A2 | 實景口播・跳剪 | 講自己的經驗、故事或觀點；全畫面口播跳剪、實景素材穿插，剪得最快，白字燒錄字幕 | `long-style-a2-live-talk.md` |
+| 風格 B | 3D 分身・淺色圖卡 | 沒有真人錄影，由使用者自己的 3D 分身主講；淺色扁平插圖、章節短而多，不燒錄字幕 | `long-style-b-avatar-cards.md` |
+| 風格 C | 深藍圖卡・方形鏡頭 | 講一個方法或習慣；深藍圖卡加右下角方形口播鏡頭，章節少而長，白字燒錄字幕 | `long-style-c-card-pip.md` |
+| 風格 D | AI 頭像・深藍圖卡 | 由使用者自己的 AI 頭像主講的解說或心得；深藍圖卡、右下角圓形頭像，剪得最慢，長句燒錄字幕 | `long-style-d-ai-host.md` |
+
+同一個字母和 Type 04 的同名風格來自同一位參考創作者，但兩邊是各自量出來的不同做法：直式短片照 `short-video-styles.md`，橫式講者片照這份。A1 和 A2 是同一位創作者的兩種片型，分開成兩套。
+
+## 怎麼選
+
+- 使用者直接描述某一套的樣子（例如「章節進度列加右下角圓形鏡頭」「AI 頭像配深藍圖卡」）也算指名（要講到那一套獨有的畫面特徵；只說素材種類與要做的事，例如「戶外 vlog、剪停頓、加字幕」，算沒指定）：對得到目錄裡唯一一套就用那一套，對到兩套或對不上才問。
+- 使用者用人名或作品指定風格時，照使用者的品牌設定找對照（查找順序同 `short-video-styles.md`〈怎麼選〉）；要的是橫式講者片就選這裡的代號。同一個人對到兩套（A1、A2）時看素材：以螢幕操作為主用 A1，以真人與實景為主用 A2，拿不準就問。
+- 使用者沒指定：有個人風格設定檔（`{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`）而且有橫式長片的設定（`media.long_video`，含它指定的基底風格；聲音看 `voice.type_05`）時照它做，不另外問：版面與節奏照基底風格檔，顏色字型照設定檔，AI 主講的同意規則照下面那條；使用者已經給了真人素材、而設定檔的基底是 AI 主講（B、D）時，版面改照素材選：螢幕錄影用 A1、實景或戶外口播用 A2、棚內口播配圖卡用 C，字幕燒不燒、剪接節奏、字幕切法與配樂比人聲低多少都照選到的那份風格檔，只有顏色字型仍照設定檔，並在 `DESIGN.md`「與類型預設不同的地方」寫明；使用者只要剪停頓、上字幕、不加章節卡或圖卡時是 `video-processing-automation` 的工作。沒有這項設定才問一次要哪一套，選項寫成代號加名稱，後面接一句說明（顯示名稱從品牌設定讀，人名不寫進本技能）。
+- 一支片只用一套風格，不混用兩套的版面、講者鏡頭或字幕樣式。
+- 指名了風格就整支照該風格檔，連顏色、字型與字幕樣式都照，不套個人風格設定檔。
+- 風格 B、D 是 AI 主講：主講者只能是使用者自己的 AI 形象與已同意的克隆聲音（`type-defaults.md`〈Type 05〉AI 主講版）。使用者沒有自己的 AI 形象或分身時，先問要不要做，不拿別人的形象代替。
+- 使用者不做 AI 形象時的退路：自己錄口播或螢幕錄影，改用 A1、A2 或 C；完全不出鏡、只要旁白配畫面，就不是 Type 05，改走 Type 02 或 03，想要 B 或 D 的配色與版面時寫進 `DESIGN.md`「與類型預設不同的地方」。
+
+## 規則衝突時
+
+由上往下，前面的贏：
+
+1. 使用者明講的要求。
+2. 硬性界線：肖像與聲音的同意、授權、事實與出處（`type-defaults.md` Type 04 關卡二、`SKILL.md` Guardrails），以及下一節的安全區。
+3. 選定的風格檔。
+4. `type-defaults.md` Type 05 的共用規則。
+5. HyperFrames 的一般指引（`captions.md`、`overlays.md`、`video-composition.md` 等），只用來補上面沒寫到的事。
+
+## 安全區與位置
+
+HyperFrames 的 `check --safe-zone` 是直式平台用的，橫式 YouTube 沒有對應的檢查；交片前照下面的範圍抽格看（以下是建議值，沒有逐格量）：
+
+- 下方約 10%：滑鼠移入或暫停時會蓋上播放控制列。燒錄字幕可以放在這一帶（量到的參考片字幕中心在 88–94%），但按鈕、價格、網址這類要看清楚的字不放在最下方 8%。
+- 上方約 8%：暫停時會蓋上標題列。章節進度列放在這裡沒關係（參考片就是），重要標題往下放。
+- 片尾 5–20 秒要放 YouTube 片尾畫面（推薦影片、訂閱按鈕）時，畫面中間偏右留出約一半的空位，講者或結語放左側；不用片尾畫面就照風格檔收尾。
+- 角落鏡頭放右下角時，和畫面邊緣留約 2–3% 的距離，不壓到圖卡上的主角。
+
+## 字型做法
+
+- 參考片的字型都沒有辨識出來，全部改用 Noto Sans TC（標題、字幕），要襯線字時用 Noto Serif TC；`code-animation-video/scripts/fetch_fonts.py <草稿資料夾> --noto` 會放進可變字型。粗細照風格檔。
+- 字幕字高以 1080 高的畫面計，風格檔寫的是量到的值。
+
+## 品牌欄
+
+欄位和寫 TBD 的規則同 `short-video-styles.md`〈品牌欄〉（角落標誌、強調色、字幕字型與樣式、名片卡、片尾行動、配樂、開場標題與封面標題），另加兩欄：
+
+| 項目 | 說明 |
+| :-- | :-- |
+| 講者鏡頭的框 | 圓形、圓角或直角方形，照風格檔；使用者有固定的框色或名牌時換上 |
+| 頻道名與帳號 | 參考片放在左上或右上角；寫 TBD 時不放 |
+
+## 新增一套風格
+
+- 參考片只取那位創作者自己頻道近半年的橫式片（Shorts、直播重播、合作片不算），每套三到六支；先用分鏡縮圖確認創作者本人（或他的 AI 分身）真的在畫面裡、只有一位主講。
+- 長片整支逐格量太重，改成抽段：開頭 180 秒、中段 180 秒、結尾 120 秒（8 分鐘以內整支）。量法沿用 `short-video-styles.md`〈新增一套風格〉，另外：
+  - 版面：每 0.5 秒做一次人臉偵測（OpenCV 5 沒有 Haar，用 YuNet 模型），分全畫面主講、角落子母畫面、沒有人臉三種；3D 或卡通分身偵測不到，看分鏡縮圖估。
+  - 燒錄字幕：先看抽格總覽決定字幕區域，再每 0.5 秒用 tesseract（`chi_tra`）讀一次，字變了算新的一拍；不要讓程式自己猜字幕位置，螢幕錄影的字會被當成字幕。
+  - 上傳字幕檔：用 yt-dlp 只下載手動字幕軌（VTT），量每段秒數、字數、標點與空格、和本機逐字稿比對保留比例與口語贅字、英文軌是否同時間碼。
+  - 章節：從 info.json 讀章節數與長度；開場與結尾各讀 25–30 秒逐字稿。
+  - 顏色：每支抽 24 格用 k-means 取主色，高飽和度的另外聚類當強調色候選。
+- 寫成新的 `long-style-<代號>-<名稱>.md`，在目錄加一列；人名與風格的對照只寫在使用者自己的資料裡。
+- 風格檔要附〈用現有工具做出這套效果〉，每個效果對到一個現有工具與參數。
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_LONG_VIDEO_STYLES_MD_7CE0FFCC4C
+
 # video-creation-automation/references/optional-tools.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/optional-tools.md")"
 cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/optional-tools.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_OPTIONAL_TOOLS_MD_8D7A91A409'
@@ -1471,13 +2211,14 @@ Use the shared entrypoint unless the user provides a human recording:
 
 ```bash
 voice-reply \
+  --use narration \
   --voice-gender female \
   --file "100_Todo/drafts/<video-project-name>/narration.txt" \
   --out "100_Todo/drafts/<video-project-name>/assets/narration.mp3"
 ```
 
 Ask female or male before running the command unless the user already supplied
-the gender. Add `--use narration` for video narration (engine order: `knowledge/聲音生成路由.md`). When narration must remain offline, add `--engine say` to the same
+the gender. `--use narration` selects the video narration route (engine order: `knowledge/聲音生成路由.md`). When narration must remain offline, add `--engine say` to the same
 `--voice-gender` command; it then uses the on-device neural voice of that gender. Confirm again
 before sensitive content or an unexpectedly large paid batch.
 
@@ -1583,6 +2324,7 @@ Type 04 手機短片可以指名一套風格，從頭到尾照它做，不在每
 
 ## 怎麼選
 
+- 使用者直接描述某一套的樣子（例如「沒有真人、動畫、字幕放深色圓角底框」）也算指名：對得到目錄裡唯一一套就整支照那一套，對到兩套或對不上才問。
 - 使用者用人名或作品指定風格（「用○○的風格」）：先找使用者自己的品牌設定，裡面有「誰的風格＝哪一套」的對照。查找順序：專案 `000_Agent/` 裡的品牌檔，再來是個人助手資料層 `knowledge/` 裡檔名含「品牌設定」的檔。找到後照對照選套與版本；對照裡沒有，或一個說法對到兩列，就問。
 - 使用者沒指定：有個人風格設定檔（`{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`）時，照它的短片設定（`media.short_video`，含它指定的基底風格）做，不另外問；沒有設定檔才問一次要哪一套，選項一律寫成代號加名稱，後面接一句說明：使用者的品牌設定替風格取了顯示名稱時用那個名稱（例如「風格 A：○○快剪」），沒有才用下表的名稱並在括號備註參考人物。人名只從品牌設定讀，不寫進本技能。
 - 指名了風格庫裡的風格，就視同要直式手機短片；投放平台仍要問（決定用哪個安全區檢查）。
@@ -1614,7 +2356,7 @@ Type 04 手機短片可以指名一套風格，從頭到尾照它做，不在每
 
 ## 安全區與位置
 
-- 風格檔裡的位置數字是從參考片量到的。燒在畫面上的字、標題與帶字的卡片，交片前一律跑 `npx hyperframes check` 驗安全區（直式 1080×1920：由上往下 288–1248 px、左右 120–888 px，y 840 以下右緣縮到 780，見 `hyperframes/references/types/vertical.md`）。只發一個平台時用 `--safe-zone reels|shorts|tiktok` 只驗那一個；平台還沒定，或要多平台，就用預設。
+- 風格檔裡的位置數字是從參考片量到的。燒在畫面上的字、標題與帶字的卡片，交片前一律驗安全區：HyperFrames 專案跑 `npx hyperframes check`，用 PNG 序列疊到真人底片的做法改用瀏覽器實量（`style-c-fast-cut.md`〈實測紀錄〉）（直式 1080×1920：由上往下 288–1248 px、左右 120–888 px，y 840 以下右緣縮到 780，見 `hyperframes/references/types/vertical.md`）。只發一個平台時用 `--safe-zone reels|shorts|tiktok` 只驗那一個；平台還沒定，或要多平台，就用預設。
 - 字幕位置的百分比指整條字幕（含底框）的中心。驗不過就往安全區裡移，或少放幾個字拆成兩拍，不縮小字。
 - 置中的字條右緣超出允許範圍時，整條往左移，左緣不小於 x 120。
 - 角落標誌是裝飾，可以放在安全區外，但會被平台上方的介面部分蓋住；要確定看得到，就放到 y 288 以下。
@@ -1671,7 +2413,8 @@ Last compared: `1584c7a` on 2026-11-28.
 
 This shared Codex／Claude／AntiGravity skill keeps the useful production ideas:
 
-- three video types;
+- three video types (Type 01-03; Type 04 and Type 05 were added later from
+  other sources, listed in `type-defaults.md`);
 - environment and render readiness checks;
 - script-first and design-first approval gates;
 - practical gotchas for subtitles, assets, Playwright, ffmpeg, HTML video, and
@@ -1812,7 +2555,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-a-fast-cu
 | :-- | :-- | :-- |
 | 素材檢查、代理檔 | ffprobe、ffmpeg（`type-defaults.md`〈真人出鏡版〉剪接與組裝） | HDR 先轉 BT.709 SDR；要推近就留 1440×2560 以上 |
 | 逐字稿與 SRT | `video-processing-automation/scripts/transcribe_preferred.py --traditional --raw-json`（使用者自己的口播走預設路線；已實測本機 `--engine faster-whisper`） | 字幕一拍 0.7–0.9 秒、6–7 字，照〈字幕〉切 |
-| 去停頓、跳剪 | `video-processing-automation/scripts/smart_cut.py`（`--margin 0.1` 起） | 剪完句間超過 0.25 秒的空白一支最多 1 次（參考片量到 0–1 次） |
+| 去停頓、跳剪 | `video-processing-automation/scripts/smart_cut.py`（`--margin 0.1s` 起，要帶單位 s） | 剪完句間超過 0.25 秒的空白一支最多 1 次（參考片量到 0–1 次） |
 | 換景別（近景↔特寫） | HyperFrames 外層容器 `scale`，或 registry 的 `yt-camera-move` | 剪點上直接跳到約 1.3 倍、不做推近動畫 |
 | 子母畫面的去背人像 | `npx hyperframes remove-background <片段>.mp4 -o person.webm`（已實測：CoreML 每格約 0.11 秒，一分鐘素材約 3–4 分鐘；輸出透明 VP9） | 只對要用子母畫面的片段做；疊在 `#FDFEFD`→`#EBF7F5` 漸層底，人像高約四成、偏右下；去背後看頭頂上方有沒有留下背景物件（例如頭後的架子），清法見 `hyperframes/references/remove-background.md`〈Cartoons and leftovers（本機）〉 |
 | 手機外框、介面卡 | registry `device-frame-stage`、`scroll-feed`，或手寫 HTML 卡片 | 介面要會動：捲動、進度條長出來、卡片浮出 |
@@ -1831,6 +2574,15 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-a-fast-cu
 | 音效 | `audio-sfx-synth`：`code-animation-video/scripts/sfx_synth.py cues <cues.json>`（已實測可產出 `whoosh`、`pop`、`click`、`blip`、`riser`、`impact`）；`media_kit.py sfx` 的本機錄音只有生活與校園類，短影音音效用合成的 | 只在貼紙、滿版橫條、速度線出現的那一格放（〈聲音〉）；把時間寫成 cue sheet 一次合成，再和人聲、配樂混。起點：貼紙 `{"sound": "pop", "args": {"f0": 700, "f1": 1300}}`（實測 0.09 秒、重心約 1 kHz），橫條與速度線 `{"sound": "whoosh", "args": {"dur": 0.5, "f0": 400, "f1": 3000}}`；峰值要和人聲差不多大，音量照 `type-defaults.md` Type 04〈節奏與聲音〉的音效音量換算（一支只有兩到四個，`target_lufs` 約 −14 起，混完再量） |
 | 混音、響度 | HyperFrames 音軌，或 `video-processing-automation/scripts/mix_audio.py`；`voice-reply/scripts/verify_voice_delivery.py --loudness -14` 驗 | −14 LUFS、真峰值不超過 −1.5 dB（`mix_audio.py` 的 loudnorm 已設 `TP=-2`） |
 | 安全區與成片檢查 | `npx hyperframes check --safe-zone reels`（多平台用預設） | 沒有 `outside_safe_zone`；字幕高度照〈字幕〉 |
+
+2026-12-11 重排風格檔後，用一支授權清楚的橫式自拍口播（兩位講者）裁成直式，做過一支 12.9 秒的真人版驗證片：字幕一拍 0.86 秒、底框整條以 x 450 為中心、中心在畫面高 61.6%、鏡頭長度中位數 2.2 秒、−13.9 LUFS，安全區逐段量 0 個出界。做法：講者換人時換裁切位置、其中兩句用約 1.3 倍特寫當跳剪；字幕、封面標題與滿版橫條用透明底的 HTML 逐格截圖成 PNG 序列，再用 ffmpeg 疊到底片上（`gotchas.md`〈Playwright 擷取〉）。照做前要知道：
+
+- 橫式素材裁成直式只剩約三分之一寬，自拍近景的臉會占滿畫面；原片下方有燒錄字幕或名條時只能整帶柔化。素材要直拍、留出頭頂與胸口。
+- 滿版橫條放在畫面中段時，近景構圖會剛好蓋到眼睛；近景片把橫條放到胸口高度，或改用貼紙。
+- 字幕拍照逐字時間對，一拍中位數只有 4 字（參考 6–7 字）：短句不要再拆。
+- 素材自帶環境音時，配樂比人聲低幾 dB 量不準（量到 6.6 dB，目標 8–10 dB）。
+
+2026-12-11 第三輪改用真正直拍的授權訪談片（1080×1920）重做一支 14.4 秒的驗證片：構圖留得出頭頂與胸口，原片燒的字幕只用一條 130 px 高的柔化帶蓋掉。量到字幕一拍 0.83 秒約 5 字、鏡頭長度中位數 2.9 秒（每兩拍在全景與 1.3 倍特寫之間換一次，`crop=830:1476:125:40` 再放大回 1080×1920）、配樂比人聲低 9.7 dB（目標 8–10 dB）、−14.1 LUFS。安全區用瀏覽器實量 141 個框 0 個出界（量法見 `style-c-fast-cut.md`〈實測紀錄〉）。滿版橫條的大字改成滑進來後停在安全區內：5 個字用 124 px、左緣停在 x 140，原本 180 px 的字會一路滑出畫面右緣。
 
 ## 交片前檢查
 
@@ -1888,7 +2640,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-b-fast-cu
 
 ## 聲音
 
-- 配樂從第一格鋪到最後一句（量到占片長 75–100%），約 100–115 BPM 的輕快器樂：柔的鍵盤或合成墊底，加撥弦、鐘琴這類短促的點綴音（點綴多半落在拍點上）；講話時壓低約 5–9 dB，講話時比旁白低約 16–25 dB（2026-12-06 把半年內 10 支動畫短片的人聲與伴奏分開量）。本機合成做法（實測音色重心約 790 Hz、低頻占比約 0.21，落在參考範圍）：`code-animation-video/scripts/synth_score.py --mood playful --bpm 105` → ffmpeg `bass=g=6:f=110`；混音用 `video-processing-automation/scripts/mix_audio.py --target-lufs -14`（預設會在說話時壓低配樂）；混之前先把配樂調到比旁白低約 13 LU，再用 `--music-volume 1`（見 `type-defaults.md` Type 04〈節奏與聲音〉的交片響度）。
+- 配樂從第一格鋪到最後一句（量到占片長 75–100%），約 100–115 BPM 的輕快器樂：柔的鍵盤或合成墊底，加撥弦、鐘琴這類短促的點綴音（點綴多半落在拍點上）；講話時壓低約 5–9 dB，講話時比旁白低約 16–25 dB（2026-12-06 把半年內 10 支動畫短片的人聲與伴奏分開量）。本機合成做法（實測音色重心約 790 Hz、低頻占比約 0.21，落在參考範圍）：`code-animation-video/scripts/synth_score.py --mood playful --bpm 105` → ffmpeg `bass=g=6:f=110`；混音用 `video-processing-automation/scripts/mix_audio.py --target-lufs -14`（預設會在說話時壓低配樂）；混之前先把配樂調到比旁白低約 3 LU，再用 `--music-volume 1`（實測值，見〈用現有工具做出這套效果〉）（見 `type-defaults.md` Type 04〈節奏與聲音〉的交片響度）。
 - 音效：元素彈出、卡片滑入、數字跳動的那一格配短音效，大約每 3–10 秒一個。以有音高的叮聲為主（量到 0.35–1 秒、重心約 1.2–2 kHz；用 `chime` 縮短或 `blip`，音高照配樂的調），小元素用 `pop`，噪音式的 `whoosh` 很少用，最重要的一刻才用 `impact`；音效峰值比旁白低約 3–11 dB（多半約 7 dB）、比配樂高約 12 dB；cue sheet 起點（2026-12-06 實測音色 0.40 秒、重心約 1.8 kHz，落在參考範圍）：元素出現 `{"sound": "chime", "args": {"freqs": [1046.5, 1318.51, 1567.98], "dur": 0.6, "tau": 0.25}}`（音高換成配樂調的三和弦），一般提示 `{"sound": "blip", "args": {"freq": 1318.5, "dur": 0.25}}`，小元素 `{"sound": "pop", "args": {"f0": 900, "f1": 1400}}`；用 `code-animation-video/scripts/sfx_synth.py` 的 cue sheet 一次合成，照 `sfx_timing.py` 的規則避開句子開頭、說話時再低約 6 dB。配樂本身的撥弦點綴不算音效，不要一個個另外加。
 - 轉折句（「可是」「但是」「就像」）或大數字講完的地方，把配樂的低音抽掉 0.3–0.5 秒再回來，一支片一到三次；最重要的那一句也可以整段抽掉、留一拍空白。
 - 響度照 `type-defaults.md` Type 04〈節奏與聲音〉的交片標準：約 −14 LUFS、真峰值不超過 −1.5 dB。
@@ -1901,12 +2653,16 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-b-fast-cu
 | :-- | :-- | :-- |
 | 配樂 | `code-animation-video/scripts/synth_score.py --mood playful --bpm 105` → ffmpeg `bass=g=6:f=110`（已實測） | 份量照〈聲音〉 |
 | 音效 | `code-animation-video/scripts/sfx_synth.py cues <cues.json>`（已實測） | cue 起點照〈聲音〉，音量照 `type-defaults.md` Type 04〈節奏與聲音〉的音效音量換算 |
-| 混音、響度 | `video-processing-automation/scripts/mix_audio.py --target-lufs -14`；`voice-reply/scripts/verify_voice_delivery.py --loudness -14` 驗 | 配樂先調到比旁白低約 13 LU，再 `--music-volume 1` |
+| 混音、響度 | `video-processing-automation/scripts/mix_audio.py --target-lufs -14`；`voice-reply/scripts/verify_voice_delivery.py --loudness -14` 驗 | 配樂先調到比旁白低約 3 LU，再 `--music-volume 1`（2026-12-11 實測：調到低 13 LU 時成品配樂比旁白低 31.5 dB、幾乎聽不到；調到低 3 LU 時低 21.3 dB、說話時壓低 6.5 dB，落在本風格的 16–25 dB） |
 | 字幕底框 | HyperFrames 字幕（`caption-hyperframes-dynamic`）改成本風格的樣式 | 白字、深色半透明圓角底框、`skewX(-6deg)`、每拍一個關鍵詞換強調色 |
 | 截圖卡片模糊放大進場 | registry `soft-blur-in` | 不用在第 0 格 |
 | 螢光筆掃過截圖 | registry `marker-highlight`／`inline-highlight` | |
 | 使用者給的角色圖做動作 | `image-generator` 從那張角色圖生動作圖，指定整面單色底；去背用顏色去背，不用 `remove-background`（做法見 `hyperframes/references/remove-background.md`〈Cartoons and leftovers（本機）〉；2026-12-06 試作） | 沒有使用者自己的角色就不另外生成人物（`type-defaults.md` Type 04〈畫面〉） |
 | 安全區與成片檢查 | `npx hyperframes check`（只發一個平台時加 `--safe-zone`） | 沒有 `outside_safe_zone` |
+
+2026-12-11 重排風格檔後再做過一支 18.6 秒的動畫版驗證片（主角是使用者自己的 Q 版角色、本機合成男聲、`record_html.py` 擷取 1080×1920）：字幕一拍 0.84 秒約 5 字、整條中心在畫面高 61.6%、配樂鋪 99.5%、比旁白低 21.3 dB、說話時壓低 6.5 dB、約 105 BPM、叮聲約每 9 秒一個、−14.1 LUFS。那支不是 HyperFrames 專案，安全區改用程式逐拍量每段文字的外框（51 個外框、0 個出界）；置中的字幕第一次量到右緣 878 px，超過 y 840 以下的上限 780，整條改成以 x 450 為中心、字級 66 px 才過。
+
+照做時直接用的值（已實測）：字幕底框 `left: 450px; top: 1128px; height: 110px; padding: 0 44px; border-radius: 26px; background: rgba(4,22,36,.82); transform: translateX(-50%) skewX(-6deg)`，字 `font-size: 66px; line-height: 110px`、字重 900、關鍵詞 `#FACB5A`，一拍最多 7–8 字；旁白逐句合成後照實際長度排，句與句隔 0.12 秒、第一句前留 0.25 秒；叮聲放在元素彈出的那一格，峰值調到比旁白峰值低 7 dB。
 
 ## 交片前檢查
 
@@ -1959,7 +2715,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-c-fast-cu
 
 ## 開場
 
-- 第一格就是講者開口，同時掛一個兩行的開場標題：每行一條紅底長方形，白色粗體直立字，兩條上下相疊、中間留一點縫；字高約畫面寬的 7–8%，整塊在 x 120–888 之內（寬約七成，略偏左也可以）。
+- 第一格就是講者開口，同時掛一個兩行的開場標題：每行一條紅底長方形，白色粗體直立字，兩條上下相疊、中間留一點縫；字高約畫面寬的 7–8%，整塊在 x 120–888 之內（放不下時先刪字或拆成兩行；一行真的需要 8 個字以上才把字級降到約 70 px）（寬約七成，略偏左也可以）。
 - 標題疊在講者的胸口或下巴附近，不擋眼睛：講者在畫面偏上時放在約 50–65% 的高度，偏下時放在約 34–50%；下緣不低於 y 1248。這段時間字幕移到標題碰不到的地方：例如左上，上緣約 y 300、左緣 x 120。
 - 標題句型：一個疑問加答案（「報表老是對不起來？先做這一步」），或「可能是最○○的○○？」。停約 3–5 秒，快速淡出（約 0.2 秒），接著第一次切到圖卡。
 - 封面就用第一格：講者加開場標題。
@@ -1979,7 +2735,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-c-fast-cu
 ## 大關鍵詞
 
 - 講到概念名稱或結論時，畫面上放一個大字（約字幕的 1.5–2 倍高），停一兩拍，一次只有一個詞：
-  - 概念、名詞：白色粗襯線字（Noto Serif TC 900），放在講者頭部左上方，可以壓到頭髮；
+  - 概念、名詞：白色粗襯線字（Noto Serif TC 900），放在講者頭部左上方，可以壓到頭髮但不壓到額頭以下；頭占畫面很大（特寫）放不下時改放胸口高度（實測見〈實測紀錄〉）；
   - 動作、結論：和字幕同款的斜粗黑體，白色加外發光，放在圖卡下方或畫面中段；
   - 代價或負面：珊瑚橘；金額、數字：金色。
 - 大約每 3–6 秒一次（量到的片 26–78 秒裡有 5–20 次），比風格 A、B 的強調多，但每次只亮一個詞。
@@ -2000,15 +2756,32 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-c-fast-cu
 
 ## 聲音
 
-- 人聲為主。配樂是很淡的低沉氛圍墊底（音色偏暗，約 100–108 BPM、拍子不明顯），開場後 0.5–2 秒才進來，占片長約 65–75%；講話時壓低約 5–10 dB（多半約 6–7 dB），講話時比人聲低約 22–24 dB（2026-12-06 把 5 支 Reels 的人聲與伴奏分開量）。沒有授權音樂時用 `media_kit.py score` 做純器樂，或本機合成（2026-12-06 實測音色重心約 405 Hz、低頻占比約 0.30，接近參考片）：`code-animation-video/scripts/synth_score.py --mood calm --bpm 100` → ffmpeg `lowpass=f=700,bass=g=12:f=110`；混音用 `video-processing-automation/scripts/mix_audio.py --target-lufs -14`（預設會在說話時壓低配樂）：混之前先用 ffmpeg `ebur128` 把配樂調到比旁白低約 15 LU，再用 `--music-volume 1`。
+- 人聲為主。配樂是很淡的低沉氛圍墊底（音色偏暗，約 100–108 BPM、拍子不明顯），開場後 0.5–2 秒才進來，占片長約 65–75%；講話時壓低約 5–10 dB（多半約 6–7 dB），講話時比人聲低約 22–24 dB（2026-12-06 把 5 支 Reels 的人聲與伴奏分開量）。沒有授權音樂時用 `media_kit.py score` 做純器樂，或本機合成（2026-12-06 實測音色重心約 405 Hz、低頻占比約 0.30，接近參考片）：`code-animation-video/scripts/synth_score.py --mood calm --bpm 100` → ffmpeg `lowpass=f=700,bass=g=12:f=110`；混音用 `video-processing-automation/scripts/mix_audio.py --target-lufs -14`（預設會在說話時壓低配樂）：壓低模式下成品會比預調的差距再低約 18 dB（`type-defaults.md`〈節奏與聲音〉的實測），所以混之前只把配樂調到比旁白低約 4–5 LU（`--music-volume` = 10^((旁白 LUFS − 4.5 − 配樂 LUFS)/20)），成品才落在低 22–24 dB；調到低 15 LU 會幾乎聽不到。
 - 幾乎沒有音效（量到每分鐘不到 5 個，出現時峰值比人聲低約 9–15 dB）；圖卡出現最多配一個很輕的 `pop`（`"f0": 600, "f1": 900`）或 `click`（`"freq": 1800`），峰值比人聲低約 12 dB，音量照 `type-defaults.md` Type 04〈節奏與聲音〉的音效音量換算；可以完全不放。
 - 響度約 −14 LUFS；量到的片真峰值在 −3～−4 dB，照做即可，至少不超過 −1.5 dB（驗證器的上限）。
+
+## 實測紀錄
+
+2026-12-11 用一支授權清楚的橫式自拍口播裁成直式，做過一支 29.4 秒的驗證片（前 13 秒講者近景、後 16 秒深藍圖卡配旁白）：深藍圖卡占 55%、剪點每分鐘 8.2 個、鏡頭長度中位數 3.75 秒、字幕一拍 1.04 秒約 6 字、配樂說話時壓低 3 dB、−14.6 LUFS，安全區逐段量到 0 個出界才交。做法同風格 A 的實測紀錄（透明底 HTML 逐格截圖疊到底片）。照做前要知道：
+
+- 開場字幕移到左上時，斜 6° 會讓左緣往外多出約 4 px：`left` 設 132 px 才不會小於安全區的 x 120。
+- 米白卡片寬 740 px 置中會超出 x 888：卡片寬用 680 px。
+- 第一刀落在 13 秒（參考 5–9 秒）：素材的開場口播太長，正式片開場鉤子講完就切圖卡。
+
+2026-12-11 第三輪改用真正直拍的授權訪談片（1080×1920）重做一支 14.4 秒的驗證片（講者近景 → 深藍圖卡 → 回到講者），上面那支橫式裁切版的臉占滿畫面，不能當範例。量到：字幕一拍 1.28 秒約 6 字、剪點每分鐘 12.5 個、鏡頭長度中位數 2.9 秒、配樂比人聲低 22 dB、−14.2 LUFS。這一版補上的做法：
+
+- 字詞一個一個淡入（已實測）：一行裡每個詞包一個 `span`、各帶開始時間（逐字時間對出來的），每格依時間把不透明度 0→1、顏色由灰（150）轉白，各 0.1 秒；整行先排好位置，所以已出現的字不會移動。第一行第一個詞在第 0 格就設成白色。新的一行用 0.15 秒、6 px 的模糊淡入。
+- 安全區改用瀏覽器實量（已實測）：每 0.1 秒呼叫一次 `draw(t)`，取每個看得見的帶字元素的實際範圍（有底色的量整個框、純文字用 `Range.getBoundingClientRect()`），和 x 120–888、y 288–1248、y 840 以下右緣 780 比。第一次量到兩種出界：紅底標題 8 個字用 80 px 時右緣 804（改 70 px）、字幕行高 84 px 放在 `top: 1160px` 時下緣 1250（改 `top: 1150px`）；改完 381 個框 0 個出界。上一版寫的「0 個出界」是改 `left` 之前量的，改完沒有重量。
+- 算圖路線：字詞逐一淡入用 ASS 很難做，這套風格有真人底片時用「透明底 HTML 逐格截圖成 PNG 序列再用 ffmpeg 疊」這條（`gotchas.md`〈Playwright 擷取〉）；這條路線跑不了 `npx hyperframes check`，安全區改用上一條的瀏覽器實量，兩種檢查擇一有做就算。
+- 大關鍵詞不要壓在臉上：近景或特寫時放到胸口高度（這次 `top: 900px`），放在左上會蓋到額頭。
+- 原片自己燒了字幕時，只蓋那一行：這次在原片 y 1438–1568 疊一條 130 px 高的柔化帶（`boxblur=30:3`），來源標示那一行留著。
+- 這支素材只有 14 秒、圖卡只占四成（參考約 55%），說話幾乎沒有停頓，所以「說話時壓低配樂」量不出來。
 
 ## 交片前檢查
 
 - 開場標題第一格就有、3–5 秒內收掉，沒有擋到眼睛。
 - 深藍圖卡占片長的三到六成，每張圖卡只有一個主角。
-- 字幕高度跟著版面換（近景與圖卡下緣不低於 y 1248、講者下移時約 45%），整句不左右跳；大關鍵詞一次只有一個詞；`npx hyperframes check` 沒有 `outside_safe_zone`。
+- 字幕高度跟著版面換（近景與圖卡下緣不低於 y 1248、講者下移時約 45%），整句不左右跳；大關鍵詞一次只有一個詞；安全區檢查 0 個出界（HyperFrames 專案跑 `npx hyperframes check`，PNG 序列路線用瀏覽器實量；只發 Reels 而且照量到的 68–70% 放時用 `--safe-zone reels` 或把下緣上限換成該平台的值）。
 - 停頓剪乾淨（沒有超過約 0.35 秒的空白），真峰值不超過 −1.5 dB。
 - 交片說明列出選了風格 C、品牌欄的值，以及還是 TBD 的項目。
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_STYLE_C_FAST_CUT_MD_8E35ADE46F
@@ -2016,13 +2789,14 @@ AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_STYLE_C_FAST_CUT_MD_8E35ADE4
 # video-creation-automation/references/type-defaults.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.md")"
 cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.md" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_TYPE_DEFAULTS_MD_D736F862CB'
-# 四類影片的預設值
+# 五類影片的預設值
 
 寫 `SCRIPT.md` 與 `DESIGN.md` 時從這裡起手，不必每支片從零決定風格。
 
 - **可以覆寫**：每支片的 `DESIGN.md` 開一節「與類型預設不同的地方」，逐條寫改了哪一項、改成什麼、為什麼。沒寫到的項目照這份。使用者明講的要求永遠優先。
 - **出處**：數值與規則改寫自 `mathruffian-dot/claude-video-specs` 的三份類型規範（MIT；2026-11-28 對照 `1584c7a`），以自己的話重新整理。
 - **Type 04 出處**：改寫自外部教材的廣告短片提示詞，以及同一份直播教材裡兩個剪輯案例的做法與踩坑（2026-12-06），只取策略、關卡、界線與修改方式；畫面規則改指向 HyperFrames 既有的 `types/launch.md`、`types/vertical.md`。〈畫面〉〈片尾〉裡的字幕樣式、數字對比、比喻物件與畫出動作的 CTA，另外參考一個 AI 教學短影音頻道的實際成片（2026-12-06 下載六支逐格量測：字幕時間碼、畫面變化、響度與低頻；只取通用做法，不取角色與品牌識別）。〈真人出鏡版〉與風格 A（`style-a-fast-cut.md`）另外量測同一位創作者的五支真人短片（2026-12-06 逐格量剪接、語速、響度與字幕的位置、大小、底框、顏色和進場；字型只比對字形特徵，改用免費的 Noto Sans TC）。風格 C（`style-c-fast-cut.md`）量自另一位知識型創作者的五支真人短片（2026-12-06 逐格量測，作法同上）。
+- **Type 05 出處**：量自四位創作者自己 YouTube 頻道的橫式講者片 17 支（2026-12-08～09，1080p 原片；每支抽開頭 180 秒、中段 180 秒、結尾 120 秒逐格量剪點、人臉版面、燒錄字幕，整支量響度與章節，抽段分人聲與伴奏量配樂，本機逐字稿量語速；另分析 12 支的上傳字幕檔），只取通用做法，不取名字、標誌、口號與內容。流程與關卡沿用 Type 04。
 - **刻意沒照收**：TTS 引擎、語速與音調參數（旁白一律走 `voice-reply --use narration`，順序見 `knowledge/聲音生成路由.md`）；配樂在旁白下壓低的比例（照 `gotchas.md`〈Narration, Real Recordings And Music〉的本機偏好）；Unsplash 直連（理由見 `video-types.md`）。
 - 尺寸都以 1920×1080 計（Type 04 例外，見該節）。直式版另外分鏡，不從橫式裁切。
 
@@ -2032,6 +2806,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 字型與公式放本機，播放時不連外（`gotchas.md`〈Assets〉）。
 - 旁白稿的數字寫成國字，畫面照常寫阿拉伯數字。
 - 畫面不加陰影堆疊、毛玻璃或漸層裝飾，除非下面明寫。
+- 照 `SKILL.md`〈個人風格優先序〉把顏色、字型與元件樣式換成個人風格設定檔的值，不算偏離預設：`DESIGN.md` 開頭寫一行用了設定檔，「與類型預設不同的地方」只列使用者明講的改動和自己補的值。進度條、章節膠囊這類元件的顏色與有沒有漸層算風格值，設定檔有定義就照它；粗細、位置與要不要放照類型預設。
 
 ## Type 01 活動回顧
 
@@ -2085,6 +2860,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 時間照 SOIL 的三段分：引起動機 15–20%、維持注意 60–70%、喚起行動 15–20%。
 - 每頁只有一個主重點；同一種頁面角色（例如「定義」「例題」「迷思」）最多佔全片四分之一。
 - 每支片安排二到三個關鍵動畫：把數學結構一步步建起來（因數樹、文氏圖、坐標系）、把各觀念連成知識地圖、把算式一步一步拆開。
+- 系列課的單集可以比 3–8 分鐘長：上游作者同系列的一集約 11 分鐘（2026-12-10 抽段量），切成 19 章、每章約 34 秒，章名是一個問題或一個動作；超過 8 分鐘時照這個密度加章節，不把單頁拉長。
 
 ### 畫面
 
@@ -2101,6 +2877,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 - 一個動作 0.5–1.5 秒；逐項出現時每項間隔 0.4–0.6 秒；動作做完至少停 1.5 秒讓人看懂。說不出「這個動作讓學生多懂了什麼」就刪掉。
 - 頁長是那一頁旁白的實測長度再加 2–4 秒（照語音實際起訖量，見 `gotchas.md`〈Narration, Real Recordings And Music〉）。
+- 上游作者那集 11 分鐘課量到的節奏（2026-12-10）：一個畫面約停 9 秒（每分鐘約 6 次換頁）；語速每秒約 4.3 字，超過 0.6 秒的停頓每分鐘約 4–5 次。字幕是下方深灰圓角底框白字一行，字高約 42 px（1080 高）、中心在畫面高度約 91.5%，一拍約 11 字、約 2.5 秒；要照他現在的樣子做時用這組，否則照〈畫面〉的字幕規格。
 
 ### 數學
 
@@ -2123,6 +2900,14 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 沿用 Type 02 的字型、色票與動作節奏，另加一個亮黃 `#FFD23F`，只用在鉤子的強調字、進度條尾端與便利貼這類點綴。
 
+可指名的風格（指名了就整支照風格檔，連顏色、字型與字幕樣式都照，不套個人風格設定檔；沒指名照本節預設）：
+
+| 代號 | 名稱 | 適合 | 檔案 |
+| :-- | :-- | :-- | :-- |
+| 風格 D | 實測對決・深色圖卡 | 不出鏡的工具實測或兩方比較，預設 4–5 分鐘（使用者指定較短時照風格檔縮頁數），一題一頁；片長、結構與版面和本節預設不同 | `knowledge-style-d-dark-review.md` |
+
+代號字母和 Type 04、Type 05 同名風格來自同一位參考創作者；用人名或作品指定時，對照查使用者的品牌設定（查找順序同 `short-video-styles.md`〈怎麼選〉）。
+
 ### 結構（由淺入深）
 
 | 段 | 佔片長 | 這段做什麼 | 建議版面 |
@@ -2132,6 +2917,8 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 | 機制 | 35% | 拆開原理，多用圖解 | 多頁 L4 |
 | 反轉與應用 | 30% | 「不是 X，而是 Y」，再給幾個做法 | L5、L6、L4 |
 | 結語 | 10% | 一句金句 | L5 |
+
+五段加起來是 95–98%，剩下的留給段落之間的過場頁（L1）。
 
 ### 版面庫
 
@@ -2154,6 +2941,12 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 社群常靜音播放：字幕自己就要讀得懂。36 px 粗體、距底 50 px、寬度最多 90%、內距 18×40 px、圓角 12 px、行高 1.4，深底白字。
 - 底部進度條加粗到 8 px，從藍綠漸層到亮黃，讓人知道還剩多久。
 - 結尾可以加一句預告（「下次聊⋯」），不是必要。
+- 字幕整句出現，不逐字高亮、不在字幕裡換色；要強調的詞放到畫面上的大字或圖解，亮黃只用在本節開頭列的那幾處。
+- 另交上傳用字幕檔（SRT），文字和燒錄字幕同一份。
+
+### 聲音
+
+- 照 Type 02〈聲音〉：配樂全程鋪底、比旁白低約 20 dB，音效每分鐘 1–2 個、只放段落轉換。
 
 ### 旁白文案
 
@@ -2163,7 +2956,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 ## Type 04 手機短片
 
-直式、15–60 秒、在手機上看的短片，用途有兩種：推廣一個產品、課程或服務，或傳達一個觀念、一個知識。兩種用同一套關卡、畫面、品牌欄與真人版；不一樣的地方寫在各段的「傳達知識時」。使用者可以指名一套風格（目錄在 `short-video-styles.md`），沒指名時照該檔〈怎麼選〉。規則衝突時的先後照 `short-video-styles.md`〈規則衝突時〉。下面〈畫面〉〈節奏與聲音〉〈片尾〉每套風格都照，風格檔（`style-a-fast-cut.md`、`style-b-fast-cut.md`、`style-c-fast-cut.md`）寫到的以風格檔為準。同樣是傳達知識，要橫式或 2–3 分鐘的用 Type 03；60 秒以下的橫式知識片也用 Type 03，段落照比例縮短（風格庫的風格只有直式）。
+直式、15–60 秒、在手機上看的短片，用途有兩種：推廣一個產品、課程或服務，或傳達一個觀念、一個知識。兩種用同一套關卡、畫面、品牌欄與真人版；不一樣的地方寫在各段的「傳達知識時」。使用者可以指名一套風格（目錄在 `short-video-styles.md`），沒指名時照該檔〈怎麼選〉。規則衝突時的先後照 `short-video-styles.md`〈規則衝突時〉。下面〈畫面〉〈節奏與聲音〉〈片尾〉每套風格都照，風格檔（`style-a-fast-cut.md`、`style-b-fast-cut.md`、`style-c-fast-cut.md`）寫到的以風格檔為準。同樣是傳達知識，要橫式或 2–3 分鐘的用 Type 03；60 秒以下的橫式知識片也用 Type 03，段落照比例縮短（`short-video-styles.md` 的風格只有直式）。由使用者本人或他的 AI 分身出鏡主講的橫式片用 Type 05。
 
 短片好不好，多半在動手前就決定了，所以這一類比其他類型多三道關卡。畫面怎麼做以風格檔和這一節為主，HyperFrames 的 `types/launch.md`、`types/vertical.md` 補沒寫到的事；安全區照 `vertical.md`，一定要過。
 
@@ -2249,7 +3042,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 - 先照旁白與字幕排時間，再對音樂。以旁白為主的短片，配樂用持續墊底、沒有強節拍的氛圍音樂就夠了，節奏跟著旁白走，不必卡拍；改成強節拍配樂時，重要的出現與切換才落在拍點上（`npx hyperframes audio <檔> --json` 輸出的 `beats`）。
 - 要用強節拍配樂卡拍、但還沒選曲時，先用 120 BPM（一拍 0.5 秒）排，曲子定了再照實際拍點重排；墊底的氛圍音樂不需要這一步。
-- 交片響度：整體約 −14 LUFS、真峰值不超過 −1.5 dB（`verify_voice_delivery.py` 的上限；AAC 編碼會把真峰值推高約 0.2 dB，自己跑 loudnorm 時 `TP` 設 −2，`mix_audio.py` 已是 −2）<!-- 2026-12-08 改寫，原為「真峰值不超過 −1 dB」 -->，配樂固定比旁白低約 20–26 dB（`gotchas.md`〈Narration, Real Recordings And Music〉；選了風格時配樂份量照風格檔，例如風格 A 只低約 8–10 dB）；用 `npx hyperframes audio <檔> --json` 量完寫進交付說明；用 HyperFrames 調音量時，`normalize-audio` 要帶 `--lufs=-14`（它的預設是 −16）。用 `mix_audio.py` 混時，它的 `--music-volume` 預設 0.16 實測會讓配樂比旁白低約 34 dB（壓低模式說話時再低約 8 dB），比任何一套風格都小聲：混之前先用 ffmpeg `ebur128` 量旁白與配樂各自的 LUFS，把配樂調到風格要的差距（壓低模式要多留約 8 dB，例如說話時要低 21 dB 就先調到低 13 LU），再用 `--music-volume 1` 混，混完再量一次。音效音量換算（2026-12-06 用 −14 LUFS 的旁白實測）：`sfx_synth.py cues` 會把整條音效軌調到 `target_lufs`，所以音效越稀疏每個越響——每 4 秒一個時 `target_lufs -14` 的峰值約比旁白平均低 10 dB，`target_lufs` 每加 6 峰值就加 6 dB，同一個 target 下音效數量減半峰值約高 3 dB；照風格要的峰值（風格 B 約 −7 dB、風格 A 約 0 dB、風格 C −9～−15 dB、Type 02 段落轉換約 +7 dB）算出起點，混完聽一遍不蓋過字。
+- 交片響度：整體約 −14 LUFS、真峰值不超過 −1.5 dB（`verify_voice_delivery.py` 的上限；AAC 編碼會把真峰值推高約 0.2 dB，自己跑 loudnorm 時 `TP` 設 −2，`mix_audio.py` 已是 −2）<!-- 2026-12-08 改寫，原為「真峰值不超過 −1 dB」 -->，配樂固定比旁白低約 20–26 dB（`gotchas.md`〈Narration, Real Recordings And Music〉；選了風格時配樂份量照風格檔，例如風格 A 只低約 8–10 dB）；用 `npx hyperframes audio <檔> --json` 量完寫進交付說明；用 HyperFrames 調音量時，`normalize-audio` 要帶 `--lufs=-14`（它的預設是 −16）。用 `mix_audio.py` 混時，它的 `--music-volume` 預設 0.16 實測會讓配樂比旁白低約 34 dB（壓低模式說話時再低約 8 dB），比任何一套風格都小聲：混之前先用 ffmpeg `ebur128` 量旁白與配樂各自的 LUFS，把配樂調到風格要的差距，再用 `--music-volume 1` 混，混完再量一次。壓低模式（沒加 `--no-duck`）時成品會比調好的差距再低約 18 dB：2026-12-11 兩次實測，先調到低 3 LU 得到說話時低 21.3 dB、先調到低 4 LU 得到低 22.6 dB（壓低量 4.8–6.5 dB）；先調到低 13 LU 會變成低 31.5 dB、幾乎聽不到。加 `--no-duck` 時成品和調好的差距只差約 1 dB。<!-- 2026-12-11 改寫，原為「壓低模式要多留約 8 dB，例如說話時要低 21 dB 就先調到低 13 LU」 -->音效音量換算（2026-12-06 用 −14 LUFS 的旁白實測）：`sfx_synth.py cues` 會把整條音效軌調到 `target_lufs`，所以音效越稀疏每個越響——每 4 秒一個時 `target_lufs -14` 的峰值約比旁白平均低 10 dB，`target_lufs` 每加 6 峰值就加 6 dB，同一個 target 下音效數量減半峰值約高 3 dB；照風格要的峰值（風格 B 約 −7 dB、風格 A 約 0 dB、風格 C −9～−15 dB、Type 02 段落轉換約 +7 dB）算出起點，混完聽一遍不蓋過字。
 - 強調音效不壓在關鍵句的字上（每套風格都照）：峰值接近人聲的音效（例如風格 A 橫條與速度線的 `whoosh`）放在那句開口前的空隙，畫面上的強調手法跟著提早一點進場；空隙不夠就拿掉音效。2026-12-06 試作時，一個和人聲一樣大的 `whoosh` 正好蓋在全片最重要的那個詞上，把成片人聲分出來再聽寫，那個詞被聽成別的字。混完用 `media_kit.py stems` 分出成片的人聲聽寫一次，被蓋住的字會在這一步現形。
 - 使用者用感覺描述配樂（「不要太可愛，要像在講知識」）時，自己換算成具體配器並回報換了什麼（例如拿掉木琴、撥弦，改柔音鋼琴加低音），不要反問他要哪種樂器。
 
@@ -2291,7 +3084,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
   - 先用 ffprobe 看素材的 `color_transfer`、`pix_fmt` 與幀率：`arib-std-b67`（HLG）或 `smpte2084`（PQ）是 HDR，10-bit 也要處理。先轉成 BT.709 SDR、`yuv420p`、固定 30 fps 的 H.264 代理檔再剪，例如 `-vf zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p -r 30 -c:v libx264 -crf 18 -g 30`。這台的 ffmpeg 有 `zscale` 與 `tonemap`，但還沒用 HDR 樣本實測，先抽一格和原檔比顏色。要裁切推近時，代理檔保留 1440×2560 以上。
   - 去停頓用 `smart_cut.py`，`--margin` 從 0.1s 試起；片長不到約 70 秒可以直接剪全片，不必另外試剪。剪完用 ffmpeg `silencedetect` 或逐字稿的詞間空白檢查，空白不超過風格檔的上限。
   - 同一句的多個版本、口誤與重講：照逐字稿找出要留的那一次，用 `clip_cut.py`（tool catalog 的 `edit-ffmpeg-clip`）剪。
-  - 剪好的整條影片當 HyperFrames 的底（一個 `<video>`，關鍵格間距在一秒內），推近、下移用外層容器做，字幕與圖卡疊在上面，本機算圖。HyperFrames 不能用時，用 ffmpeg 疊 ASS 字幕與圖卡；不要用 `record_html.py`，它的假時鐘管不到 `<video>`。
+  - 剪好的整條影片當 HyperFrames 的底（一個 `<video>`，關鍵格間距在一秒內），推近、下移用外層容器做，字幕與圖卡疊在上面，本機算圖。HyperFrames 不能用，或字幕要逐詞淡入、圖卡要動時，把字幕與圖卡做成透明底 HTML 逐格截圖的 PNG 序列再用 ffmpeg 疊（`gotchas.md`〈Playwright 擷取〉，風格 A、C 已實測）；只有整行字幕時才用 ffmpeg 疊 ASS；不要用 `record_html.py`，它的假時鐘管不到 `<video>`。
   - 代理檔與中間檔放 `$AGENT_DATA_HOME/project-runtimes/<專案名>/`，成品才放回專案資料夾。
   - 螢幕錄影裡有別人的姓名或私人資料：進 HyperFrames 前先用 ffmpeg 對固定區域打馬賽克（`edit-ffmpeg-clip`）。使用者把那段列為「不能碰」時兩條規則衝突，先問他，或請他用假資料重錄。
   - 素材已經燒了字幕（別人剪過或從平台下載的片）：遮掉或模糊舊字幕會動到畫面，先問使用者（界線清單的「效果」）。不要把那一條整片補成同一個顏色，皮膚和衣服交界會留下黑塊；改成依旁邊是皮膚還是衣服分區補色，再對舊字幕那一條的固定範圍柔化（模糊）。範圍每一格都一樣，不跟著舊字幕換句閃動；範圍收窄，不切到衣服上的圖案或字。做完抽幾格前後對照給使用者看（2026-12-06 試作）。
@@ -2326,6 +3119,76 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 - 對著選定的那一個受眾講，用第二人稱「你」。
 - 一句只講一件事；CTA 只叫觀眾做一個動作，不同時要他追蹤、留言又購買。
+
+## Type 05 橫式講者影片
+
+16:9、1920×1080、5–20 分鐘，多半發 YouTube；講者從頭到尾以某種形式在場：本人全畫面口播、螢幕錄影加角落鏡頭、AI 頭像或 3D 分身。使用者可以指名一套風格（目錄在 `long-video-styles.md`，A1、A2、B、C、D）；沒指名時照該檔〈怎麼選〉。規則衝突時的先後照 `long-video-styles.md`〈規則衝突時〉；這一節每套風格都照，風格檔寫到的以風格檔為準。
+
+- 流程與關卡沿用 Type 04：關卡一（切角選單）、關卡二（素材對應表）、界線清單、關卡三（候選畫面＋樣片）照用，改的地方寫在下面。Type 04 的〈段落〉〈片尾〉〈貼文文案〉不照用，改用本節的〈章節結構〉〈結尾〉〈上架文字〉。
+- Type 04〈畫面〉照用的是：數字的出處規則、一個概念一個比喻物件、要列好幾項時一項一項出現、畫面標題與字幕分工、拿掉只為好看的英文小標。其他畫面規則（底色、版面、進場）照風格檔。
+- 切角：一個受眾＋一個卡關＋看完能做到的一件事。長片也只有一個受眾，章節是這件事的步驟或問題，不是知識點清單。
+- 樣片：開場前 60 秒加一個完整章節，有配樂就連配樂一起；方向對了才做整支。
+- 成品是 MP4，不必問「只要預覽嗎」。
+
+### 章節結構
+
+- 開場在 30 秒內丟出一個問題或直接講結論，接一句承諾（看完能做到什麼）；自我介紹放在承諾之後，一兩句就好。量到的四位都這樣開場：痛點問句加承諾、先講結論、一則有日期與數字的新聞、一句片中的關鍵台詞。
+- 章節數與長度照風格檔（量到 6–18 章、每章 35–90 秒）。每章標題寫成一個問題或一個具體動作（「步驟一：…」「為什麼…？」），第一章叫「開場：…」。
+- YouTube 章節：說明欄放章節時間碼，第一個是 0:00，至少三章、每章 10 秒以上（YouTube 自動辨識章節的條件）。畫面上的章節導覽（進度列、章節標記或章節卡）照風格檔，時間碼和畫面上的章名一字不差。
+- 片長照內容走：一個章節講完就換下一章，不為了湊時間加章節；腳本先估總長（字數 ÷ 風格檔的語速），超過使用者要的長度就刪章節，不加快語速。
+
+### 畫面（各風格共用）
+
+- 螢幕錄影要讀得到字：錄 1080p 以上、系統字級放大、關掉通知、藏起書籤列與私人資料；正在操作的地方放大或裁到操作區（這是 Type 05 螢幕錄影的預設處理，不用另外問；裁掉了哪裡寫進素材對照表），游標看得到，不把整個螢幕縮小塞進畫面。螢幕上有別人的姓名或私人資料，照 Type 04〈真人出鏡版〉打馬賽克。
+- 講者鏡頭的形狀、位置與大小照風格檔；同一支片只用一種角落鏡頭形狀。
+- 安全區照 `long-video-styles.md`〈安全區與位置〉（YouTube 播放器的控制列與片尾元素）。
+
+### 字幕
+
+- 每支都交一份上傳用的中文字幕檔（SRT）；要不要另外燒在畫面上照風格檔（A2〔有字幕版〕、C、D 燒錄；A1、B 不燒錄）。燒錄＋上傳同一份時，提醒使用者觀眾可以自己關掉 CC。
+- 字幕檔的切法照風格檔（每段秒數、字數、標點、空格）；各風格共通：一段一行、時間貼著講話（前後 0.1 秒內）、段與段無縫接、中文與英數之間空一個半形空格、數字照風格檔寫阿拉伯數字或國字。
+- 真人講者：字幕是整理過的稿，刪掉口語贅字（然後、那個、就是）與講錯重來的部分，約保留講話字數的八到九成，但不改寫意思；AI 旁白照講稿上字。
+- 英文字幕：風格檔標「另附英文軌」時問一次要不要做；要做就和中文用同一組時間碼逐段翻，每段約 6–8 個英文字，交片前請使用者或懂英文的人抽看。
+
+### 聲音
+
+- 品牌欄的配樂是 TBD 時，第一版只有人聲（`short-video-styles.md`〈品牌欄〉）；定了配樂才照風格檔的份量。
+- 配樂份量照風格檔。量到的共通做法和 Type 04 短片不同：配樂幾乎從頭鋪到尾（五到八成五的片長），比人聲低約 16–27 dB，說話時只壓低 1–5 dB。混音照 Type 04〈節奏與聲音〉的做法（先用 `ebur128` 量、把配樂調到風格要的差距，再用 `mix_audio.py --music-volume 1`；也可以不改配樂檔，直接把 `--music-volume` 設成 10^((旁白 LUFS − 差距 − 配樂 LUFS)/20)，兩種做法結果一樣。算出來大於 1 時 `mix_audio.py` 不收，改用 ffmpeg `volume` 先把配樂檔放大再用 `--music-volume 1`）。`mix_audio.py` 的壓低模式說話時約壓 8 dB，比五套量到的都多，所以 Type 05 一律加 `--no-duck`，把配樂固定在風格檔寫的差距。
+- 片長超過配樂長度時，在章節卡的地方換下一段或淡出重起，不在講話中間硬接（建議值）。
+- 交片響度約 −14 LUFS、真峰值不超過 −1.5 dB。參考片有的真峰值頂到 0 dB，不照抄。
+
+### 真人出鏡版（橫式）
+
+拍攝清單、轉字幕、去停頓、剪接與組裝、人聲驗證照 Type 04〈真人出鏡版〉，改的地方：
+
+- 橫式 1920×1080、30 fps；能錄 4K 就錄 4K，之後才有裁切推近與做角落鏡頭的空間。
+- 構圖：胸上近景，眼睛約在畫面上三分之一，頭部偏畫面中線一側，另一側留給標題或圖卡（風格檔另有構圖時照風格檔）。
+- 螢幕錄影和口播分開錄時，口播一句講完停一拍，方便和錄影對上；同時錄時，角落鏡頭的人像之後會被裁成圓形或方形，頭頂和下巴不要貼邊。
+- 長片先粗剪定章節，再逐章細剪；去停頓的上限照風格檔（實景型幾乎不留停頓，螢幕教學型可以留思考的停頓）。
+
+### AI 主講版（風格 B、D）
+
+- 主講者只能是使用者自己：AI 頭像用使用者本人照片、經本人同意生成；聲音只用 `voice-reply` 已同意的克隆 profile，使用者點名才用，失敗就報錯、不換成別人的聲音。3D 或卡通分身用使用者自己的角色設定，能不能用在影片先問。不用任何其他真人的臉或聲音。
+- 旁白照講稿合成（`voice-reply --use narration`），照 `gotchas.md`〈Cloned Narration〉整條一次生成，先排好整條旁白，再照實際長度排畫面。頭像影片走 tool catalog 的影片生成路線，做法與逐字對嘴的成本見風格 D 的工具表，先問算力與付費。
+- 「AI 參與」一段照 `SKILL.md` 第 10 步寫，片中可以像參考片一樣在片尾說明這支是 AI 做的。
+
+### 結尾
+
+- 結尾做一件事：重點複習、留一個小任務（「3 分鐘小任務」），或留一個問題請觀眾留言；最後一句行動只叫觀眾做一件事。
+- YouTube 片尾畫面（推薦影片、訂閱按鈕）要用時，最後 5–20 秒照 `long-video-styles.md`〈安全區與位置〉留位置。
+
+### 算圖與交片
+
+- 長片逐章算圖，每章算完抽第 0 格與最後一格看，最後用 ffmpeg concat 接起來，再整支量響度（建議值；一次算整支很慢，中途失敗要整支重來）。
+- 交片：MP4（照 `SKILL.md` Verification 的編碼檢查）、中文 SRT、要做的話英文 SRT、章節時間碼文字、一張節奏表（每章的秒數區間與內容）。縮圖與上架文字交給 `video-processing-automation` 的上架包流程。
+
+### 上架文字
+
+- 說明欄：兩三句講這支片能幫誰做到什麼、章節時間碼、片中提到的資源連結、「AI 參與」一段。不加片中沒講的承諾或數字。
+
+### 交付之後
+
+- 照 Type 04〈交付之後〉整理「沿用規格」，同一系列的下一支先讀它。
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_TYPE_DEFAULTS_MD_D736F862CB
 
 # video-creation-automation/references/video-types.md
@@ -2358,7 +3221,8 @@ Use for a completed activity or event that should become a short emotional recap
 Use for explaining a school or knowledge concept so viewers can understand and
 apply it.
 
-- Typical length: 3-8 minutes.
+- Typical length: 3-8 minutes; one episode of a course series may run to about
+  11 minutes when it is cut into short chapters (`type-defaults.md`〈Type 02〉).
 - Typical subjects: math, science, social studies, concept explanation.
 - Core elements: SOIL-style teaching logic, animated visual explanation, TTS or
   human narration.
@@ -2386,6 +3250,10 @@ knowledge videos.
   clear contrast, local image copies, attribution notes when required.
 - Asset preference: user-provided assets first, then licensed/free stock photos,
   then generated images if approved.
+- Named style: 風格 D（實測對決・深色圖卡）is a narration-only tool test or
+  two-way comparison, 4-5 minutes by default (shorter when the user asks; see the style file), one test per page; it is still Type 03
+  because no presenter appears (`type-defaults.md`〈Type 03〉lists it, the
+  rules are in `knowledge-style-d-dark-review.md`).
 - 不用「Unsplash 直連」：那種做法是抓搜尋頁找照片 ID、自己拼
   `images.unsplash.com` 網址，沒有正式 API，網站一改版就失效，也留不下作者與
   來源頁紀錄；搜尋結果還混著付費的 Unsplash+ 照片，不在免費授權內。圖庫照片
@@ -2397,7 +3265,8 @@ knowledge videos.
 Use when the user asks for a short vertical film meant to be watched on a phone,
 either to promote a product, course or service or to get one idea or piece of
 knowledge across. A knowledge piece that should be landscape or 2-3 minutes long
-is Type 03 instead.
+is Type 03 instead; a landscape video carried by a presenter (the user on camera
+or the user's own AI host) is Type 05.
 
 - Typical length: 15-60 seconds; the length follows the story, not the asset pile.
 - Aspect: 9:16 at 1080×1920 because the user named a phone or a vertical
@@ -2424,15 +3293,45 @@ is Type 03 instead.
   the finished look (cutting, layouts, captions, emphasis, brand fields) comes
   from the chosen style in `short-video-styles.md`.
 
+## Type 05: Landscape Talk（橫式講者影片）
+
+Use when the user wants a landscape (16:9) video, usually for YouTube, that a
+presenter carries from start to finish: the user on camera (talking head, or a
+screen recording with a corner webcam), or the user's own AI host (a cloned
+voice with an AI-made avatar or 3D character). It teaches a method, reviews a
+tool, or tells a story.
+
+- Typical length: 5-20 minutes (the measured reference films run 6-17 minutes).
+- Aspect: 16:9 at 1920×1080.
+- Core elements: one presenter present in some form throughout (corner picture-
+  in-picture, full-frame talk, AI avatar or 3D character), YouTube chapters,
+  cards or screen recordings as the main picture, captions burned in or delivered
+  as an upload file according to the style, and a music bed under the voice.
+- Structure: hook within 30 seconds (a question or the conclusion), chapters
+  that are each one question or one action, recap or a small task, one action
+  at the end.
+- Not Type 05: narration over visuals with no presenter (Type 02/03), an event
+  recap (Type 01), vertical (Type 04), or a finished video that only needs
+  editing and packaging (`video-processing-automation`).
+- Styles: `long-video-styles.md` (A1, A2, B, C, D); defaults, gates, the live-
+  action and AI-host variants are in `type-defaults.md`〈Type 05〉.
+- An AI host is always the user's own likeness and consented voice clone; never
+  build another real person's face or voice.
+
 ## Type Selection Prompt
 
 Ask:
 
-1. Is this an event recap, a teaching explanation, a social knowledge video, or a mobile short?
+1. Is this an event recap, a teaching explanation, a social knowledge video, a mobile short, or a landscape talk with a presenter?
 2. Who will watch it?
 3. Where will it be published?
 4. What length and aspect ratio do you want?
 5. What assets already exist?
+
+Type 02 and Type 03 overlap around three minutes. Choose Type 02 when viewers
+should be able to do something afterwards (steps, worked examples, practice);
+choose Type 03 when they should know and remember one thing (hook, analogy,
+reversal). When the request fits both, ask in the first interview round.
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_VIDEO_TYPES_MD_E030221008
 
 # video-creation-automation/scripts/make_title_card.py
@@ -2875,7 +3774,9 @@ def encode(frames_dir: Path, args: argparse.Namespace, ffmpeg: str) -> None:
     command += ["-c:v", "libx264", "-crf", str(args.crf), "-preset", "medium",
                 "-pix_fmt", "yuv420p", "-r", str(args.fps)]
     if args.audio:
-        command += ["-c:a", "aac", "-b:a", "192k", "-shortest"]
+        # 一律轉成雙聲道：ffmpeg 9.1 內建的 aac 編碼器遇到單聲道＋192k 會卡住不結束
+        # （2026-12-11 實測，TTS 旁白多半是單聲道）；雙聲道 1 秒就編完。
+        command += ["-ac", "2", "-c:a", "aac", "-b:a", "192k", "-shortest"]
     command += ["-movflags", "+faststart", str(args.out)]
     subprocess.run(command, check=True)
 

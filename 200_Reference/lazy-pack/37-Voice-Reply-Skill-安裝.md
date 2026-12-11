@@ -317,8 +317,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.7.0"
-  last-updated: "2026-12-07"
+  version: "0.7.1"
+  last-updated: "2026-12-11"
 ---
 
 # Voice Reply
@@ -762,7 +762,10 @@ first, otherwise leave it out.
 3. Transcript: Misread Words step 1 on the finished file, after the reading-table
    swaps recorded for `--engine`. Look at every remaining difference; an STT
    homophone already checked goes in `--same-sound heard=script`, which excuses only
-   that spot.
+   that spot. Decimals, percentages, 零/〇 and Taiwan wording that the STT route
+   rewrites (設備 heard as 裝置) are normalised on both sides before comparing. A
+   missing or extra word under music: transcribe that line's own audio file alone;
+   if it reads right there, the STT was disturbed by the music, not a misreading.
 4. Listening list: Misread Words step 7; the script prints those lines.
 5. Loudness and true peak, when `--loudness` gives the target.
 
@@ -2452,9 +2455,27 @@ def zh_number(m):
     return out
 
 
+def zh_decimal(m):
+    """2.7 -> 二點七, 0.64 -> 零點六四: the fraction is said digit by digit."""
+    whole = "零" if int(m.group(1)) == 0 else zh_number(re.match(r"\d+", m.group(1)))
+    return whole + "點" + m.group(2).translate(DIGITS)
+
+
+def regional(text):
+    """The STT route writes Taiwan wording (設備 comes back as 裝置), so put the script through the same conversion."""
+    try:
+        import opencc
+    except ImportError:
+        return text
+    return opencc.OpenCC("s2twp").convert(text)
+
+
 def norm(text):
-    t = re.sub(r"\d+", zh_number, text)          # numbers first: 3、2、1 must not merge into 321
-    return re.sub(r"[，。,.!！?？、：:；;「」『』“”\"'（）()\s…—-]", "", t).translate(DIGITS)
+    t = re.sub(r"(\d+(?:\.\d+)?)\s*[%％]", r"百分之\1", text)                     # 76% is said 百分之七十六
+    t = re.sub(r"(?<![\d.A-Za-z])(\d+)\.(\d+)(?![\d.])", zh_decimal, t)             # decimals before the dot is dropped
+    t = re.sub(r"\d+", zh_number, t)             # numbers first: 3、2、1 must not merge into 321
+    t = re.sub(r"[，。,.!！?？、：:；;「」『』“”\"'（）()\s…—-]", "", t).translate(DIGITS)
+    return t.replace("〇", "零")                 # 零 and 〇 are the same sound
 
 
 def excused(want, got, i1, i2, j1, j2, pairs):
@@ -2545,7 +2566,7 @@ def main(argv=None):
                 if a.engine.lower() in eng.lower():
                     sent = sent.replace(word, sent_as)
         pairs = {tuple(p.split("=", 1)) for p in a.same_sound.split(",") if "=" in p}   # (heard, script)
-        want, got = norm(sent), norm(heard)
+        want, got = norm(regional(sent)), norm(heard)
         for h in HALLUCINATIONS:
             if h in got:
                 print(f"   ignored STT hallucination on music: {h}")
@@ -4861,6 +4882,12 @@ class TranscriptHelpers(unittest.TestCase):
         # regression: 10 was turned digit by digit into 一〇 and failed against the script's 十
         self.assertEqual(vvd.norm("10秒"), "十秒")
         self.assertEqual(vvd.norm("24號、105人、3、2、1"), "二十四號一百零五人三二一")
+
+    def test_decimals_and_percent_read_as_spoken(self):
+        self.assertEqual(vvd.norm("只有 0.64 MB，小了 76%"), vvd.norm("只有零點六四MB，小了百分之七十六"))
+        self.assertEqual(vvd.norm("花 1.57 秒"), vvd.norm("花一點五七秒"))
+        self.assertEqual(vvd.norm("H.264"), "H二百六十四")
+        self.assertEqual(vvd.norm("二〇二六"), vvd.norm("二零二六"))
 
 
 class ReadingTable(unittest.TestCase):
