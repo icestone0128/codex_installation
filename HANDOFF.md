@@ -2,6 +2,7 @@
 
 ## Current state
 
+- Engineering Methods 上游（12-11～12）：mattpocock/skills 基準推到 26fa27a，27 個技能深度核對 A 級 8、B 級 79 全修，提案七項全做（glab、research-worker 改成結構上不能跑程式、shellcheck、`validate` 在 `python3 -I` 下可跑、teach 測驗實機瀏覽器、implement-spec 主 checkout 與續跑、`check_skips.py`）；integration-map 的「Arry 日期」改成中性的「user decision 日期」。commit d258dfa～c806327。
 - 12-09 上午整理（Claude，Arry 指示）：① `100_Todo` 統一命名與歸檔，規則在 `100_Todo/README.md`（做完的放 `archive/<類別>/<YYYYMMDD>-<名稱>/`；`upstream-refresh` 0.3.2 與週六排程的報告直接寫進 `archive/`），drafts 已清空，archive 只留核對紀錄引用的報告。② 本機與雲端暫存清理約 21 GB（共用資料層舊備份 135 項、Firebase MCP 5 GB 記錄、uv／npm／Homebrew／pip 快取）。③ MCP 預設開關：只關網頁抓取（Firecrawl）、網頁部署（Supabase、Netlify、Firebase、Cloudflare）、Blender 與重複的 Google 連接器；實測 Claude／Codex 的 MCP 開場只佔使用說明（關 4 個省約 1.1k）。④ core-rules 兩輪精簡 17.5k→15.5k，移出的內容在 `聲音生成路由.md`〈六〉、`upstream-sources.md`〈整合規則〉、`prompt-defense-baseline.md` §4.1 與相容性參考檔〈Cross-Agent CLI Calls〉。commit 9e0aa6c～0cafd54。
 - 外部教材週三核對（12-09）：上游 7 個 commit 四單位深度核對 A 級 0；整合 `arry-assistant` 0.3.1、`agent-weekly-review` 0.3.5、`verification-checklist.md`；Arry 指示四項提案全做：`media-asset-kit` 0.26.0 `ref_music_profile.py`（本機參考配樂特徵，調性沒把握印 unclear、速度只列候選）、收工檢查 `NOTE_DUPLICATES`（note 抄規則檔；開頭標「已升級到 <檔名>.md〈章節〉」的跳過）、`ai-level-check` Grok Build（原 Cursor）、note 升級標記；六輪全新 Agent 驗收後高、中 0（commit cdb6643、83ee457）。
 - Google Flow 拍片（12-07 晚）：全域 skill `google-flow-video` 0.2.0＋LazyPack Item 68（改寫自 `mathruffian-dot/shanshiba-workflow-pure-flow`），週一 mathruffian 盤點已納入（baseline `6dda281`，ledger 已記第一次深度核對）。三個 Agent 的 chrome-devtools MCP 都連 Flow 專用 Chrome 設定檔（`~/.local/share/agent-tools/google-flow-video/chrome-profile`，本機埠 9334；照 readmoo 的專用 Chrome 做法，9333 是它的）；Mac mini 已登入，關掉重開仍是登入狀態。12-07 23:30 實拍兩鏡成功、Arry 驗收可以，實拍結果已寫回技能（flow-ui.md 重寫、響度以講話鏡為準）；之後依 Arry 指示清除測試資料：本機資料夾在垃圾桶，Flow 兩個專案已永久刪除（Flow 刪除沒有垃圾桶）。跨專案踩坑：ad_hoc note `20261207-220000-agent操作chrome用專用設定檔加固定埠.md`、`20261207-235500-刪除前沒查證就說可以救回結果是永久刪除.md`。12-08 0.2.1：登入說明補上原理（金鑰在 Mac 鑰匙圈 Chrome Safe Storage）與「第一次登入讓 Chrome 儲存密碼」，Agent 不讀鑰匙圈、不代填（`5d1ad4e`）；readmoo 執行手冊同步補上（readmoo `7c6cca0`）。
@@ -86,4 +87,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-12-09 11:26，Claude Code（Opus 5.5），device=Mac-mini；收工：100_Todo 整理、暫存清理、MCP 預設開關、core-rules 兩輪精簡；trivial_matters_of_life 的影片 session 未提交的 LazyPack 10、22、26、27、29、30、50、51、53、68 號與 HANDOFF 一行不在本次 commit，由它收工處理。
+- 2026-12-12 07:05，Claude Code（Opus 5.5），device=Mac-mini；收工：Engineering Methods 上游整合、七項提案與全部高中低問題修完、LazyPack 40 中性字樣，Item 40 隔離安裝通過、LazyPack 0 to change。
