@@ -2,6 +2,18 @@
 
 多主題待辦、提案與長程序步驟的主版本。`HANDOFF.md` 的 Next action 只留一行指向這裡的對應段落；完成的項目直接刪除（git 保留歷史），不要打勾留著。
 
+## Engineering Methods 上游提案（12-11）
+
+本輪基線 `26fa27ad`；核對報告在 `100_Todo/archive/上游深度核對/20261211-engineering/`。以下都沒有動手。
+
+1. GitLab 範本的 `glab issue view … --comments` 可能和 gh 一樣在非 tty 下只印留言、不印本文。本機沒有 glab，要裝起來實測才能決定要不要改成 JSON 讀法（會安裝工具，等 Arry 同意）。
+2. research：上游 #530 記錄研究子代理會再開子代理。本輪只用文字要求「只委派一層」；要從結構上擋，需要一種能寫檔但不能派代理的代理類型，要不要新增由 Arry 決定。
+3. 要不要安裝 `shellcheck`，讓 wizard 產生的腳本可以做靜態檢查（目前只跑 `bash -n`）。
+4. `codex-skill-creator/scripts/package_claude_skill.py validate` 在 `python3 -I` 下會因為找不到 `yaml` 失敗；要不要在腳本或說明裡寫明用哪個 Python。
+5. teach 的 `assets/quiz.js` 只用 node 加 DOM 替身測過（`scripts/test_quiz.js` 全過），還沒在真瀏覽器開過一課，第一次實際用 `$teach` 時一併看鍵盤操作與報讀器。
+6. implement-spec：上游說明頁建議依賴 Git 未追蹤檔（ignored fixture、本機資料庫、憑證）的票不要在 worktree 跑。本輪寫了「改在主 checkout 由子代理做」，第二輪驗收判中等（沒寫清楚這張票怎麼合併、其他已回報分支要不要排隊、其他 worktree 會不會合到做一半的票），已拿掉；現在的做法是實作者停下來回報、主 session 問使用者怎麼驗。要不要設計完整的主 checkout 路徑，等 Arry 決定。
+7. 選做：implement-spec「跳過的測試要說明原因」目前只靠技能文字，日後可以做成讀測試報告 skipped 數的檢查腳本。
+
 ## mathruffian 每週上游整合提案（12-07）
 
 12-07 11:59 Arry 指示「請全數修改」：23 條已逐條處理，每組都經過獨立程式審查、修正再複驗，最後由全新 Agent 驗收。逐條證據在 `100_Todo/archive/上游深度核對/20261207-mathruffian/`（本機草稿，不進 Git）。
