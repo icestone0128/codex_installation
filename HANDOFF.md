@@ -51,6 +51,7 @@
 
 ## Next action
 
+- **12-12 技能自我檢查（selfcheck）**：8 個技能 A 級 4 條已修，B 級 22 條未修，報告在 `100_Todo/archive/技能自我檢查/20261212/`。提案：① media-asset-kit 的 h3local（ComfyUI cfde576→35415ae，23 個 commit，本機套了 ComfyUI-GGUF 修補，下載 0 GB）先確認相容再更新；② `film_mac.py qa --check-only` 找不到做好的片，等第一支片完成再實跑；③ `audit_ledger.py` 報告空檔與相對路徑未擋（B）。
 - **12-11 Engineering Methods 上游（26fa27a）**：已整合並深度核對 27 個技能，A 級 8 條、B 級 79 條全修；提案七項全部做完（12-12 01:30）。implement-spec 的主 checkout 路徑與續跑規則是本機新增的大段落，全新 Agent 推演十四輪每輪都還找得到新的邊角情況並已修，最後一輪修正只以單元測試與真 pytest 報告驗證；第一次實際用 `$implement-spec` 跑多票 spec 時要特別留意續跑與主 checkout 票。research-worker 換電腦要跑 `research/scripts/install_agent_types.py`（加 MCP 後也要重跑）。細節見 `100_Todo/backlog.md`〈Engineering Methods 上游提案（12-11）〉。
 - **MCP 預設開關（12-09）**：設定各機獨立，MacBook Air 換機時照 `knowledge/我的工具清單.md`〈MCP 預設開關〉調整；Claude App 的連接器開關不影響命令列 `claude -p`。
 - **12-09 外部教材後續**：LazyPack 53 號第 532–533 行刻意保留已提交版的影片路由兩列；`video-tool-evaluation`／`video-creation-automation`／`image-generator` 的同步由那份影片工作收工時一起做（會一併更新 53、22、30 號）。

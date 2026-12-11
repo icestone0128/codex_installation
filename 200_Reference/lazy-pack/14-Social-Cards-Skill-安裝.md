@@ -5518,7 +5518,17 @@ import { fileURLToPath } from 'node:url';
 import { chooseBrowser, loadPlaywright, runtimeDir } from './runtime.mjs';
 
 const skillDir = join(dirname(fileURLToPath(import.meta.url)), '..');
-const dryRun = process.argv.includes('--dry-run');
+const argv = process.argv.slice(2);
+if (argv.includes('--help') || argv.includes('-h')) {
+  console.log('用法：node scripts/setup-runtime.mjs [--dry-run]\n  （無參數）從 npm 安裝或更新 playwright 到本機執行環境；--dry-run 只建資料夾，不下載。');
+  process.exit(0);
+}
+const unknown = argv.filter((a) => a !== '--dry-run');
+if (unknown.length) {
+  console.error(`不認得的參數：${unknown.join(' ')}（只接受 --dry-run、--help）；沒有做任何事。`);
+  process.exit(2);
+}
+const dryRun = argv.includes('--dry-run');
 const dir = runtimeDir();
 
 const readme = `# social-cards 執行環境
@@ -5760,6 +5770,19 @@ test('runtime lives outside the skill folder and browser choice never downloads'
   const chrome = systemBrowserCandidates('darwin', {})[0].path;
   assert.equal(chooseBrowser(chromium, { env: {}, platform: 'darwin', exists: (p) => p === chrome }).path, chrome);
   assert.match(chooseBrowser(chromium, { env: {}, platform: 'linux', exists: none }).error, /不自動下載/);
+});
+
+test('setup-runtime 不認得的參數與 --help 不會安裝任何東西', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const script = join(SKILL, 'scripts', 'setup-runtime.mjs');
+  const empty = mkdtempSync(join(tmpdir(), 'sc-rt-'));
+  const env = { ...process.env, SOCIAL_CARDS_RUNTIME: join(empty, 'rt') };
+  const bad = spawnSync('node', [script, '--bogus'], { env, encoding: 'utf8' });
+  assert.equal(bad.status, 2);
+  const help = spawnSync('node', [script, '--help'], { env, encoding: 'utf8' });
+  assert.equal(help.status, 0);
+  assert.equal(existsSync(join(empty, 'rt')), false);
+  rmSync(empty, { recursive: true, force: true });
 });
 AGENT_LAZYPACK_SOCIAL_CARDS_TESTS_CARD_CHECKS_TEST_MJS_B84A825384
 

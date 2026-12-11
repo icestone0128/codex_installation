@@ -682,7 +682,7 @@ fit 的做法（交付前的最後手段；先照 SKILL.md 重生一次）：
   4. 最後用 check 的同一套規則驗收輸出檔。
 邊緣顏色不一致（例如圖案碰到邊）時補邊會看得出接縫：腳本會警告，交付前要看圖確認。
 
-check 用檔頭讀尺寸（PNG、JPEG 不需要 Pillow）；fit、orient 需要 Pillow
+check 先用檔頭讀尺寸；有 Pillow 時再完整解碼、套 EXIF 方向、擋單一顏色與截斷檔（沒有 Pillow 只驗檔頭並註明）；fit、orient 需要 Pillow
 （沒有時改用三 Agent 共用的 python-tools-python 執行）。結束碼：0 通過、1 不通過、2 參數或讀檔錯誤。
 """
 from __future__ import annotations
@@ -740,6 +740,34 @@ def read_size(path: Path) -> tuple[int, int]:
         return image.size
 
 
+def is_single_color(image) -> bool:
+    """每個通道的最小值＝最大值（含 alpha；16-bit 灰階不先轉 8-bit，調色盤先展開）。"""
+    if image.mode in ("P", "PA"):
+        image = image.convert("RGBA")
+    extrema = image.getextrema()
+    if extrema and isinstance(extrema[0], tuple):
+        return all(lo == hi for lo, hi in extrema)
+    return extrema[0] == extrema[1]
+
+
+def decode_check(path: Path) -> tuple[tuple[int, int] | None, list[str]]:
+    """完整解碼並套 EXIF 方向：回傳（實際顯示尺寸, 問題）。沒有 Pillow 時回傳 (None, [])。"""
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:
+        return None, []
+    try:
+        with Image.open(path) as opened:
+            image = ImageOps.exif_transpose(opened)
+            image.load()
+    except Exception as error:  # 截斷、損毀、偽造檔頭
+        return None, [f"檔案無法完整解碼（{type(error).__name__}）：截斷或損毀"]
+    problems = []
+    if is_single_color(image):
+        problems.append("整張圖是單一顏色（空白或全黑）")
+    return image.size, problems
+
+
 def check_size(width: int, height: int, min_w: int = MIN_W, min_h: int = MIN_H) -> list[str]:
     problems = []
     if width * RATIO_H != height * RATIO_W:
@@ -790,12 +818,17 @@ def cmd_check(args) -> int:
             print(f"ERROR {path}: {error}")
             worst = max(worst, 2)
             continue
-        problems = check_size(width, height, args.min_width, args.min_height)
+        shown, decode_problems = decode_check(path)
+        if shown is not None and shown != (width, height):
+            print(f"注意：{path.name} 帶 EXIF 方向，顯示尺寸 {shown[0]}×{shown[1]}（檔頭 {width}×{height}），以顯示尺寸驗收")
+            width, height = shown
+        problems = check_size(width, height, args.min_width, args.min_height) + decode_problems
         if problems:
             print(f"FAIL {path.name} {width}×{height}：" + "；".join(problems))
             worst = max(worst, 1)
         else:
-            print(f"PASS {path.name} {width}×{height}（16:9，≥ {args.min_width}×{args.min_height}）")
+            note = "" if shown is not None else "（沒有 Pillow：只驗檔頭，未解碼）"
+            print(f"PASS {path.name} {width}×{height}（16:9，≥ {args.min_width}×{args.min_height}）{note}")
     return worst
 
 
@@ -862,10 +895,9 @@ def cmd_orient(args) -> int:
         image = image.transpose(turns[args.clockwise])
     out.parent.mkdir(parents=True, exist_ok=True)
     image.save(out, "PNG")
-    lo_hi = image.convert("L").getextrema()
     print(f"原始像素 {raw_size[0]}×{raw_size[1]}，EXIF 方向 {exif_orientation}；已寫進像素並順時針轉 {args.clockwise}°")
     print(f"工作複本 {out.name}：{image.size[0]}×{image.size[1]}（不帶 EXIF 方向）")
-    if lo_hi[0] == lo_hi[1]:
+    if is_single_color(image):
         print("警告：工作複本是單一顏色（空白或全黑），不能拿來轉寫；換工具重做")
         return 1
     print("下一步：打開工作複本確認文字是正的，再開始轉寫")
@@ -946,6 +978,13 @@ def png_header(path: Path, width: int, height: int) -> None:
     path.write_bytes(vns.PNG_SIGNATURE + chunk)
 
 
+def real_png(path: Path, width: int, height: int) -> None:
+    """有內容的真 PNG（左半白、右半灰階漸層），check 會完整解碼。"""
+    image = Image.new("L", (width, height), 255)
+    image.paste(100, (width // 2, 0, width, height))
+    image.save(path, "PNG")
+
+
 def run(*argv: str) -> tuple[int, str]:
     buffer = io.StringIO()
     with redirect_stdout(buffer):
@@ -962,15 +1001,58 @@ class CheckTests(unittest.TestCase):
         cases = {(2560, 1440): 0, (3840, 2160): 0, (1024, 576): 1, (1536, 1024): 1, (1344, 768): 1, (2561, 1440): 1}
         for (w, h), expected in cases.items():
             path = self.tmp / f"{w}x{h}.png"
-            png_header(path, w, h)
+            real_png(path, w, h)
             code, out = run("check", str(path))
             self.assertEqual(code, expected, out)
         self.assertIn("小於 2560×1440", run("check", str(self.tmp / "1024x576.png"))[1])
         self.assertIn("不是剛好 16:9", run("check", str(self.tmp / "1344x768.png"))[1])
 
+    def test_truncated_fake_header_and_blank_images_fail(self):
+        fake = self.tmp / "fake.png"
+        png_header(fake, 2560, 1440)
+        code, out = run("check", str(fake))
+        self.assertEqual(code, 1, out)
+        self.assertIn("無法完整解碼", out)
+        good = self.tmp / "good.png"
+        real_png(good, 2560, 1440)
+        cut = self.tmp / "cut.png"
+        cut.write_bytes(good.read_bytes()[:3000])
+        self.assertEqual(run("check", str(cut))[0], 1)
+        blank = self.tmp / "blank.png"
+        Image.new("RGB", (2560, 1440), (0, 0, 0)).save(blank)
+        code, out = run("check", str(blank))
+        self.assertEqual(code, 1, out)
+        self.assertIn("單一顏色", out)
+
+    def test_16bit_gray_and_alpha_are_not_misjudged_as_single_color(self):
+        gray = Image.new("I;16", (2560, 1440), 1000)
+        gray.paste(60000, (0, 0, 1280, 1440))
+        p16 = self.tmp / "g16.png"
+        gray.save(p16)
+        self.assertEqual(run("check", str(p16))[0], 0)
+        rgba = Image.new("RGBA", (2560, 1440), (10, 20, 30, 255))
+        rgba.putpixel((5, 5), (10, 20, 30, 0))
+        pa = self.tmp / "alpha.png"
+        rgba.save(pa)
+        self.assertEqual(run("check", str(pa))[0], 0)
+        flat = self.tmp / "flat16.png"
+        Image.new("I;16", (2560, 1440), 40000).save(flat)
+        self.assertEqual(run("check", str(flat))[0], 1)
+
+    def test_exif_orientation_is_applied_before_checking(self):
+        path = self.tmp / "rot.jpg"
+        image = Image.new("L", (2560, 1440), 255)
+        image.paste(90, (0, 0, 1280, 1440))
+        exif = Image.Exif()
+        exif[0x0112] = 6
+        image.save(path, "JPEG", exif=exif)
+        code, out = run("check", str(path))
+        self.assertEqual(code, 1, out)
+        self.assertIn("EXIF 方向", out)
+
     def test_custom_minimum(self):
         path = self.tmp / "small.png"
-        png_header(path, 1920, 1080)
+        real_png(path, 1920, 1080)
         self.assertEqual(run("check", str(path), "--min-width", "1920", "--min-height", "1080")[0], 0)
 
     def test_padded_canvas_is_smallest_16_9_that_holds_the_image(self):
