@@ -4,15 +4,15 @@
 
 ## Engineering Methods 上游提案（12-11）
 
-本輪基線 `26fa27ad`；核對報告在 `100_Todo/archive/上游深度核對/20261211-engineering/`。以下都沒有動手。
+本輪基線 `26fa27ad`；核對報告在 `100_Todo/archive/上游深度核對/20261211-engineering/`。1–6 項 12-11 23:28 Arry 指示「執行所有提案」，當晚 5 項完成、1 項驗收未過退回：
 
-1. GitLab 範本的 `glab issue view … --comments` 可能和 gh 一樣在非 tty 下只印留言、不印本文。本機沒有 glab，要裝起來實測才能決定要不要改成 JSON 讀法（會安裝工具，等 Arry 同意）。
-2. research：上游 #530 記錄研究子代理會再開子代理。本輪只用文字要求「只委派一層」；要從結構上擋，需要一種能寫檔但不能派代理的代理類型，要不要新增由 Arry 決定。
-3. 要不要安裝 `shellcheck`，讓 wizard 產生的腳本可以做靜態檢查（目前只跑 `bash -n`）。
-4. `codex-skill-creator/scripts/package_claude_skill.py validate` 在 `python3 -I` 下會因為找不到 `yaml` 失敗；要不要在腳本或說明裡寫明用哪個 Python。
-5. teach 的 `assets/quiz.js` 只用 node 加 DOM 替身測過（`scripts/test_quiz.js` 全過），還沒在真瀏覽器開過一課，第一次實際用 `$teach` 時一併看鍵盤操作與報讀器。
-6. implement-spec：上游說明頁建議依賴 Git 未追蹤檔（ignored fixture、本機資料庫、憑證）的票不要在 worktree 跑。本輪寫了「改在主 checkout 由子代理做」，第二輪驗收判中等（沒寫清楚這張票怎麼合併、其他已回報分支要不要排隊、其他 worktree 會不會合到做一半的票），已拿掉；現在的做法是實作者停下來回報、主 session 問使用者怎麼驗。要不要設計完整的主 checkout 路徑，等 Arry 決定。
-7. 選做：implement-spec「跳過的測試要說明原因」目前只靠技能文字，日後可以做成讀測試報告 skipped 數的檢查腳本。
+1. ✅ GitLab：裝了 glab 1.138（Homebrew）。讀原始碼與實跑確認 `glab issue view --comments` 在非終端機下也會印本文（和 gh 不同），範本不用改；另依 `--help` 校正 `mr list -F json`（原本寫 `-O`，錯）、`issue create --description-file --yes`、implement-spec 的 `glab mr update --description-file`。讀留言要登入，本機未登入。
+2. ✅ research：新增 `research-worker` 代理類型（`research/assets/agents/`＋`scripts/install_agent_types.py`，已裝到這台的 `~/.claude/agents/`、`~/.codex/agents/`）。Claude 版沒有 Agent 工具；Codex 版實測 `multi_agent = false` 單獨無效，加 `multi_agent_v2 = false` 與 `[agents] enabled = false` 後子代理沒有 spawn 工具。它仍有 Bash，理論上可用 `claude -p` 繞過，只靠指示擋。換電腦要重跑安裝。
+3. ✅ shellcheck 0.12（Homebrew）：wizard 交付前跑 `shellcheck -S warning`；範本修掉 SC1087。
+4. ✅ `package_claude_skill.py`：沒有 PyYAML（如 `python3 -I`）時用保守的備援解析器，不確定和 PyYAML 一致的寫法一律報錯；128 份實檔與 270 多種刁鑽輸入（含全形空白、控制字元、特殊換行）對照 0 讀錯；PyYAML 路徑的無效日期不再噴 traceback。第二輪驗收抓到的 Unicode 空白問題已修並以 PyYAML 對照實證。
+5. ✅ teach 測驗元件在內建瀏覽器實測：洗牌、鍵盤 Enter、焦點移到回饋、正解報讀標記、`data-correct="false"`、包在 `<li>` 的選項、對錯顏色都正常。
+6. ⛔ implement-spec 主 checkout 路徑：寫了「需要 Git 未追蹤檔的票獨占地在主 checkout 由子代理做、通過才加 `Done: <ticket>` trailer」，全新 Agent 驗收兩輪都還有中等問題（第二輪：worktree 轉來的票合併後、加 trailer 前中斷，續跑會把一般合併誤當完成；續跑沒盤點遺留 worktree；保留未提交改動時新實作者被 `git status` 擋下），照規則還原成提案前的版本（跳過說不出原因就算失敗、停下來問使用者怎麼驗），被退回的版本存在 `codex_symlink/backups/implement-spec-SKILL.md.rejected.*`。下次要做的話，建議所有完成都改用同一種證據（每次合併檢查通過才寫 `Done:`），再重驗收。
+7. 選做（未做）：implement-spec「跳過的測試要說明原因」日後可做成讀測試報告 skipped 數的檢查腳本。
 
 ## mathruffian 每週上游整合提案（12-07）
 

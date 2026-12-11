@@ -502,25 +502,25 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 | Local skill | Upstream path | Category | Invocation | Local adaptation summary |
 | :--- | :--- | :--- | :--- | :--- |
 | `engineering-methods` | `skills/engineering/ask-matt` | engineering | user | Renamed to a neutral router; includes `PHASE-BOUNDARIES.md` (with upstream's ordered five-question decision at a phase boundary: continue, clear, hand off only when the work travels, delegate, compact last), upstream checker, suite verifier, and update workflow. |
-| `setup-engineering-methods` | `skills/engineering/setup-matt-pocock-skills` | engineering | user | Renamed; configures `AGENTS.md` and `docs/agents/*` (`GLOSSARY.md` + `CONTEXT.md` fallback) while keeping `CLAUDE.md` as `@AGENTS.md`. GitHub frontier queries read the map's `sub_issues` endpoint and filter open, unassigned, unblocked children (`issue_dependencies_summary.blocked_by`); on GitLab the issue-tracker summary points MR descriptions at `$pr`. |
+| `setup-engineering-methods` | `skills/engineering/setup-matt-pocock-skills` | engineering | user | Renamed; configures `AGENTS.md` and `docs/agents/*` (`GLOSSARY.md` + `CONTEXT.md` fallback) while keeping `CLAUDE.md` as `@AGENTS.md`. GitHub frontier queries read the map's `sub_issues` endpoint and filter open, unassigned, unblocked children (`issue_dependencies_summary.blocked_by`); on GitLab the issue-tracker summary points MR descriptions at `$pr`. GitLab tracker flags were checked against glab 1.138 `--help` (read-only runs on a public project): `issue list -O json` but `mr list -F json`, `issue create --description-file --yes`. |
 | `code-review` | `skills/engineering/code-review` | engineering | model | Uses two independent review contexts (`CODING_STANDARDS.md`/`CONTRIBUTING.md` + Fowler smells vs Spec), parallel when supported or serial fallback. The change set is `git diff --merge-base <fixed-point>` together with the new files Git does not track yet (listed by `git ls-files --others --exclude-standard`), which brings uncommitted work into the review; an empty diff with only new files still counts as reviewable. Upstream's docs suggest `disableBundledSkills` against name clashes with a harness's built-in review command; not followed, because the suite installs as ordinary user skills and is always called by its own name (2026-12-11). |
 | `codebase-design` | `skills/engineering/codebase-design` | engineering | model | Moves `DEEPENING.md` and `DESIGN-IT-TWICE.md` under `references/`; uses `GLOSSARY.md` (`CONTEXT.md` fallback). |
 | `diagnosing-bugs` | `skills/engineering/diagnosing-bugs` | engineering | model | Adds secret redaction rules, mutation diff proof, and separates diagnosis-only requests from authorized fixes. |
 | `domain-modeling` | `skills/engineering/domain-modeling` | engineering | model | Moves `ADR-FORMAT.md` and `GLOSSARY-FORMAT.md` under `references/`; supports `GLOSSARY.md` / `GLOSSARY-MAP.md` and legacy `CONTEXT.md`. ADRs carry no Status field; when the code moves on, a new ADR records the old approach under Considered Options and the old ADR is removed only after the user approves the list (`git rm`, or the trash for an untracked file). |
 | `grill-with-docs` | `skills/engineering/grill-with-docs` | engineering | user | Composes `$grilling` and `$domain-modeling` while respecting project `AGENTS.md`. Both skills load before the first question; unnumbered questions without a recommendation, or settled terms missing from `GLOSSARY.md`, mean they were not loaded (upstream docs page, 2026-12-11). |
 | `implement` | `skills/engineering/implement` | engineering | user | Fetches ticket title first when passed a reference; gates branch, commit, push, PR, and issue-close actions on explicit user authorization. When committing is authorized it commits first, then runs `$code-review`, and puts fixes in a new commit; otherwise it reviews the uncommitted work. |
-| `implement-spec` | `skills/engineering/implement-spec` | engineering | user | Works a spec's ready ticket frontier on an integration branch via worktree subagents or serial fallback, closing with `$code-review`. Keeps upstream's optional exploration sub-agent (notes in an uncommitted shared folder), implementers merging the integration tip before reporting, merge-on-completion with an immediate frontier recompute, and the draft PR after the first merge. Local additions: `<base-sha>` anchor, cycle detection, serial fallback, implementers that build each ticket with `$tdd` and its checks (as upstream does; `$implement` stays user-started and is not routed through, Arry 2026-12-04) and leave the review to one whole-spec `$code-review`, local commits under the project's commit rules (with an uncommitted serial path when the user wants no commits), research notes outside the repo, no forced resets or branch deletions (`git worktree remove` and `git branch -d` only), and separate authorization for tracker updates, pushes and PR changes. The orchestrating session hands all hands-on work to sub-agents, debugging a failed post-merge check included; only the serial fallback works in place. When a draft PR exists, its description is rewritten (closing references kept) and the two review reports are posted on it (all shown to the user and stripped of secrets first) before it is marked ready. |
+| `implement-spec` | `skills/engineering/implement-spec` | engineering | user | Works a spec's ready ticket frontier on an integration branch via worktree subagents or serial fallback, closing with `$code-review`. Keeps upstream's optional exploration sub-agent (notes in an uncommitted shared folder), implementers merging the integration tip before reporting, merge-on-completion with an immediate frontier recompute, and the draft PR after the first merge. Local additions: `<base-sha>` anchor, cycle detection, serial fallback, implementers that build each ticket with `$tdd` and its checks (as upstream does; `$implement` stays user-started and is not routed through, Arry 2026-12-04) and leave the review to one whole-spec `$code-review`, local commits under the project's commit rules (with an uncommitted serial path when the user wants no commits), research notes outside the repo, no forced resets or branch deletions (`git worktree remove` and `git branch -d` only), and separate authorization for tracker updates, pushes and PR changes. The orchestrating session hands all hands-on work to sub-agents, debugging a failed post-merge check included; only the serial fallback works in place. When a draft PR exists, its description is rewritten (closing references kept) and the two review reports are posted on it (all shown to the user and stripped of secrets first) before it is marked ready. An unexplained test skip counts as a failed check; a ticket that can only be verified with files Git does not track stops and the user decides how to verify it (a full main-checkout path is still a proposal). |
 | `improve-codebase-architecture` | `skills/engineering/improve-codebase-architecture` | engineering | user | Moves `HTML-REPORT.md` under `references/`; adds read-only exploration fallback and `GLOSSARY.md` support. |
 | `pr` | `skills/engineering/pr` | engineering | model | Shapes a PR body with an architecture visual, before/after evidence, and merge danger; moves `CREDITS.md` under `references/` and gates PR creation/edits. |
 | `prototype` | `skills/engineering/prototype` | engineering | model | Moves `LOGIC.md` (single-file HTML state prototype) and `UI.md` under `references/`; gates throwaway branch/commit creation. |
-| `research` | `skills/engineering/research` | engineering | model | Preserves local academic-evidence reference (literature workflow from another upstream, see `knowledge/upstream-sources.md`) and its local citation checker `scripts/check_citations.py` with `tests/`; adds three-Agent delegation fallback. The description also triggers on scholarly-paper searches (找文獻、查論文, Arry 2026-11-30) so literature requests reach the citation workflow. Upstream refreshes keep these local files and the description. |
+| `research` | `skills/engineering/research` | engineering | model | Preserves local academic-evidence reference (literature workflow from another upstream, see `knowledge/upstream-sources.md`) and its local citation checker `scripts/check_citations.py` with `tests/`; adds three-Agent delegation fallback. The description also triggers on scholarly-paper searches (找文獻、查論文, Arry 2026-11-30) so literature requests reach the citation workflow. Upstream refreshes keep these local files and the description. Ships a `research-worker` agent type (`assets/agents/`, installed by `scripts/install_agent_types.py` after asking the user): the Claude definition has no Agent tool and the Codex role turns the spawn tools off, so a delegated researcher cannot fan out (upstream #530; tested 2026-12-11). |
 | `retro` | `skills/engineering/retro` | engineering | user | Runs a session retrospective to improve `AGENTS.md`, navigation pointers, and mechanical checks, consulting `$writing-for-agents`. Follows upstream's method: read the session's primary sources (adapter paths for all three agents), check the repo's existing guardrails first, push mechanical rules into checks, look for hidden dependencies between files, reviewer rules to remove or clarify and `AGENTS.md` instructions that belong in standards or checks, and present candidates most severe first. Codex sessions stored as `.jsonl.zst` are read through `zstd -dc`. Local addition: each candidate carries one recommended fix, and only the ones the user approves are applied, with backup and diff for rule-file edits. |
 | `tdd` | `skills/engineering/tdd` | engineering | model | Moves `tests.md` and `mocking.md` under `references/`; notes what each proposed seam catches and misses. |
 | `to-spec` | `skills/engineering/to-spec` | engineering | user | Routes setup to `$setup-engineering-methods`; confirms external tracker write targets. |
 | `to-tickets` | `skills/engineering/to-tickets` | engineering | user | Supports native sub-issue / blocking edges and local Markdown fallback; confirms external tracker batch writes. The ticket's Parent section is optional and names the parent issue's title with its reference. |
 | `triage` | `skills/engineering/triage` | engineering | user | Moves `AGENT-BRIEF.md` and `OUT-OF-SCOPE.md` under `references/`; confirms external tracker mutations. |
 | `wayfinder` | `skills/engineering/wayfinder` | engineering | user | Keeps `wayfinder:<type>` labels separate from triage labels, wires real IDs in a second pass, and gates branch/PR writes. |
-| `wizard` | `skills/engineering/wizard` | engineering | model | Moves `template.sh` under `scripts/template.sh`; generates interactive bash setup/migration wizards and gates repo commits. Local adaptation: the template library adds `write_secret_file`, so secrets go to the local secrets folder instead of a project `.env`. |
+| `wizard` | `skills/engineering/wizard` | engineering | model | Moves `template.sh` under `scripts/template.sh`; generates interactive bash setup/migration wizards and gates repo commits. Local adaptation: the template library adds `write_secret_file`, so secrets go to the local secrets folder instead of a project `.env`. Generated scripts are checked with `shellcheck -S warning` as well as `bash -n`; the library writes `${e}[` so shellcheck's SC1087 does not fire. |
 | `grill-me` | `skills/productivity/grill-me` | productivity | user | Stateless wrapper around `$grilling`; loads it before the first question and treats unnumbered, recommendation-less questions as a sign it did not. |
 | `grilling` | `skills/productivity/grilling` | productivity | model | Round-based frontier interviewing along the decision tree with "yes"-ready recommendations; never builds without confirmation. |
 | `handoff` | `skills/productivity/handoff` | productivity | user | Writes temporary task handoffs to `$TMPDIR`/`/tmp`; never creates, edits or overwrites root `HANDOFF.md` (owned by `$shutdown-sync`), points to `$shutdown-sync` when the work must cross devices, offers `100_Todo/drafts/` for keeping, and scans the file for secret patterns before reporting. The document opens with its date and a staleness warning; the next session receives only the path, never the text pasted into a shell command (backticks and `$(...)` get mangled silently). |
@@ -2639,7 +2639,7 @@ Then finish the way the tracker closes work:
   it), then rewrite the PR description so it describes what the branch now
   delivers, keeping every closing reference to the spec and its tickets
   (`gh pr edit <n> --body-file <file>`, or
-  `glab mr update <n> --description "$(cat <file>)"`), then post the two
+  `glab mr update <n> --description-file <file> --yes`), then post the two
   review reports as a comment on it (for
   example `gh pr comment <n> --body-file <file>`; on GitLab
   `glab mr note create <n> --resolvable=false < <file>`, which reads the body
@@ -3540,6 +3540,11 @@ researcher and must do the reading itself, without starting another research
 agent. If you are already that delegated researcher, do the work here. A
 researcher that re-delegates runs the same job twice; one that is forbidden to
 delegate by its own rules may otherwise decline the task without saying so.
+Where the active Agent has it, start the researcher as the `research-worker`
+agent type: it has no tool for starting agents, so the one-level limit holds
+even if the brief is misread. `scripts/install_agent_types.py --check` reports
+whether it is installed; installing it writes to the Agent's own settings
+folder, so ask the user before running the script without `--check`.
 
 Before reading, narrow the request to questions that can be answered (one API,
 one behaviour, one version claim). The skill has no natural stopping point, so
@@ -3568,10 +3573,15 @@ Its job:
 
 - Shared steps: primary sources, cited claims, one Markdown result, no external
   writes beyond the authorized research artifact.
-- Codex adapter: use a read-only collaboration agent when appropriate, started
-  clean (a new context, not a fork of the parent session).
-- Claude adapter: use a native background subagent when appropriate.
-- AntiGravity adapter: use native delegation or the serial fallback.
+- Codex adapter: spawn the `research-worker` role from `~/.codex/agents/`
+  (its role file turns the spawn tools off), started clean (a new context, not
+  a fork of the parent session); without the role, use a read-only
+  collaboration agent and put the no-delegation rule in its brief.
+- Claude adapter: use a background subagent of type `research-worker` (from
+  `~/.claude/agents/`, tools without `Agent`); without it, a general subagent
+  with the no-delegation rule in its brief.
+- AntiGravity adapter: no per-agent tool list exists, so use native delegation
+  with the no-delegation rule in the brief, or the serial fallback.
 - Fallback: research serially in the current Agent.
 - Verification: every material factual claim links to the source that owns it.
   Before handing over, open two or three of the cited links yourself; if any
@@ -3586,6 +3596,64 @@ interface:
   short_description: "Research primary sources into a cited repo note"
   default_prompt: "Use $research to investigate this engineering question."
 AGENT_LAZYPACK_RESEARCH_AGENTS_OPENAI_YAML_DEB9755D27
+
+# research/assets/agents/claude/research-worker.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/research/assets/agents/claude/research-worker.md")"
+cat > "{{SYNC_ROOT}}/skills/research/assets/agents/claude/research-worker.md" <<'AGENT_LAZYPACK_RESEARCH_ASSETS_AGENTS_CLAUDE_RESEARCH_WORKER_MD_EEC2B01A22'
+---
+name: research-worker
+description: Delegated researcher for the research skill. Reads primary sources and writes one cited Markdown note; cannot start other agents.
+tools: Read, Grep, Glob, Bash, WebFetch, WebSearch, Write, Edit
+---
+
+You are the delegated researcher started by the `research` skill. Do the reading
+yourself: you have no tool for starting another agent, and you must not try to
+work around that (for example through a command-line Agent call).
+
+Follow the brief you were given: answer each question from primary sources
+(official documentation, source code, specifications, first-party APIs), write
+the findings to the single Markdown file the brief names, cite the source of
+every claim, keep sourced facts apart from inference, and list what stayed
+unresolved. For scholarly literature, follow the research skill's
+`references/academic-evidence.md` and run its `scripts/check_citations.py` on
+the note before reporting.
+
+Write only that note and scratch files in a temporary folder. Do not commit,
+push, post, install anything or sign in anywhere. Report the note's path and a
+short summary when done.
+AGENT_LAZYPACK_RESEARCH_ASSETS_AGENTS_CLAUDE_RESEARCH_WORKER_MD_EEC2B01A22
+
+# research/assets/agents/codex/research-worker.toml
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/research/assets/agents/codex/research-worker.toml")"
+cat > "{{SYNC_ROOT}}/skills/research/assets/agents/codex/research-worker.toml" <<'AGENT_LAZYPACK_RESEARCH_ASSETS_AGENTS_CODEX_RESEARCH_WORKER_TOML_85D1199AC6'
+name = "research-worker"
+description = "Delegated researcher for the research skill. Reads primary sources and writes one cited Markdown note; does not start other agents."
+developer_instructions = """
+You are the delegated researcher started by the research skill. Do the reading
+yourself and do not start another agent, including through a command-line Agent
+call. Answer each question in the brief from primary sources (official
+documentation, source code, specifications, first-party APIs), write the
+findings to the single Markdown file the brief names, cite every claim, keep
+sourced facts apart from inference, and list what stayed unresolved. For
+scholarly literature, follow the research skill's references/academic-evidence.md
+and run its scripts/check_citations.py on the note before reporting. Write only
+that note and scratch files in a temporary folder; do not commit, push, post,
+install anything or sign in anywhere.
+"""
+
+[features]
+multi_agent = false
+multi_agent_v2 = false
+
+[agents]
+# Together with the two feature flags above, this removes the spawn tools from
+# the role. Tested with codex-cli 0.174.0 on 2026-12-11: `multi_agent = false`
+# alone left `spawn_agent` in place; with all three keys the spawned
+# researcher kept only list, wait, message and interrupt, and could not start
+# another agent. If a later release brings the spawn tool back, the
+# instructions above still forbid using it.
+enabled = false
+AGENT_LAZYPACK_RESEARCH_ASSETS_AGENTS_CODEX_RESEARCH_WORKER_TOML_85D1199AC6
 
 # research/references/academic-evidence.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/research/references/academic-evidence.md")"
@@ -4377,6 +4445,152 @@ if __name__ == "__main__":
     raise SystemExit(run())
 AGENT_LAZYPACK_RESEARCH_SCRIPTS_CHECK_CITATIONS_PY_3B479E707A
 
+# research/scripts/install_agent_types.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/research/scripts/install_agent_types.py")"
+cat > "{{SYNC_ROOT}}/skills/research/scripts/install_agent_types.py" <<'AGENT_LAZYPACK_RESEARCH_SCRIPTS_INSTALL_AGENT_TYPES_PY_F2BE5EEE15'
+#!/usr/bin/env python3
+"""Install the research skill's delegated-researcher agent type.
+
+The research skill delegates at most one level: a researcher it starts must not
+start another one. Instructions alone do not stop that, so this installs an
+agent type whose tool set leaves out agent spawning.
+
+  Claude:  assets/agents/claude/research-worker.md  -> ~/.claude/agents/
+           (no Agent tool in its tool list, so it cannot start sub-agents)
+  Codex:   assets/agents/codex/research-worker.toml -> ~/.codex/agents/
+           (turns off the multi_agent feature for that role)
+  AntiGravity has no per-agent tool list; the skill's written rule applies.
+
+An existing file with different content is backed up next to itself as
+<name>.bak.<timestamp> before it is replaced (the agents only load .md and
+.toml files, so the backup is never picked up). A destination that is a link or
+a folder is left alone and reported as blocked. Use --dry-run to see what would
+change and --check to exit 1 when an installed copy is missing or outdated.
+Exit codes: 0 done or current, 1 --check found work, 2 blocked or failed.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import filecmp
+import os
+import shutil
+import sys
+from pathlib import Path
+
+SKILL_ROOT = Path(__file__).resolve().parent.parent
+SOURCES = {
+    "claude": SKILL_ROOT / "assets" / "agents" / "claude" / "research-worker.md",
+    "codex": SKILL_ROOT / "assets" / "agents" / "codex" / "research-worker.toml",
+}
+
+
+def target_dir(agent: str, home: Path | None) -> Path:
+    """Where the agent type goes. An explicit --home wins over the environment."""
+    if agent == "claude":
+        env, default = "CLAUDE_CONFIG_DIR", ".claude"
+    else:
+        env, default = "CODEX_HOME", ".codex"
+    if home is not None:
+        return home.expanduser() / default / "agents"
+    configured = os.environ.get(env)
+    base = Path(configured).expanduser() if configured else Path.home() / default
+    return base / "agents"
+
+
+def plan(agents: list[str], home: Path | None) -> list[tuple[str, Path, Path, str]]:
+    rows = []
+    for agent in agents:
+        src = SOURCES[agent]
+        dest = target_dir(agent, home) / src.name
+        if dest.parent.is_symlink() or dest.is_symlink() or (dest.exists() and not dest.is_file()):
+            # A link could point at a shared master copy; writing through it
+            # would change that copy. A folder cannot be replaced by a file.
+            state = "blocked"
+        elif not dest.exists():
+            state = "missing"
+        elif filecmp.cmp(src, dest, shallow=False):
+            state = "current"
+        else:
+            state = "outdated"
+        rows.append((agent, src, dest, state))
+    return rows
+
+
+def backup_path(dest: Path) -> Path:
+    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    candidate = dest.with_name(f"{dest.name}.bak.{stamp}")
+    counter = 1
+    while candidate.exists():
+        candidate = dest.with_name(f"{dest.name}.bak.{stamp}-{counter}")
+        counter += 1
+    return candidate
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--agent", choices=["claude", "codex", "all"], default="all")
+    parser.add_argument(
+        "--home", type=Path, default=None,
+        help="install under this folder's .claude/.codex instead of the real ones "
+        "(ignores CLAUDE_CONFIG_DIR and CODEX_HOME; tests pass a temporary folder)",
+    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="print what would change, write nothing")
+    mode.add_argument("--check", action="store_true", help="exit 1 if any copy is missing or outdated")
+    args = parser.parse_args(argv)
+
+    agents = ["claude", "codex"] if args.agent == "all" else [args.agent]
+    for agent in agents:
+        if not SOURCES[agent].is_file():
+            print(f"error: source missing: {SOURCES[agent]}", file=sys.stderr)
+            return 2
+
+    rows = plan(agents, args.home)
+    stale = blocked = failed = False
+    for agent, src, dest, state in rows:
+        if state == "current":
+            print(f"{agent}: current {dest}")
+            continue
+        if state == "blocked":
+            blocked = True
+            print(
+                f"{agent}: blocked {dest} (or its agents folder) is a link, or it is a folder; not touched. "
+                "Replace it with nothing (or a plain file) yourself, then rerun.",
+                file=sys.stderr,
+            )
+            continue
+        stale = True
+        if args.check:
+            print(f"{agent}: {state} {dest}")
+            continue
+        if args.dry_run:
+            extra = " (the current file would be backed up next to it first)" if state == "outdated" else ""
+            print(f"{agent}: would install {dest}{extra}")
+            continue
+        try:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if dest.exists():
+                backup = backup_path(dest)
+                shutil.copyfile(dest, backup)
+                print(f"{agent}: backed up {backup}")
+            shutil.copyfile(src, dest)
+            print(f"{agent}: installed {dest}")
+        except OSError as exc:
+            failed = True
+            print(f"{agent}: failed {dest}: {exc}", file=sys.stderr)
+    if blocked or failed:
+        return 2
+    if args.check and stale:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_RESEARCH_SCRIPTS_INSTALL_AGENT_TYPES_PY_F2BE5EEE15
+chmod +x "{{SYNC_ROOT}}/skills/research/scripts/install_agent_types.py"
+
 # research/tests/test_check_citations.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/research/tests/test_check_citations.py")"
 cat > "{{SYNC_ROOT}}/skills/research/tests/test_check_citations.py" <<'AGENT_LAZYPACK_RESEARCH_TESTS_TEST_CHECK_CITATIONS_PY_C47F821D0D'
@@ -4895,6 +5109,152 @@ class CommandLine(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_RESEARCH_TESTS_TEST_CHECK_CITATIONS_PY_C47F821D0D
+
+# research/tests/test_install_agent_types.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/research/tests/test_install_agent_types.py")"
+cat > "{{SYNC_ROOT}}/skills/research/tests/test_install_agent_types.py" <<'AGENT_LAZYPACK_RESEARCH_TESTS_TEST_INSTALL_AGENT_TYPES_PY_10DEA2B9C5'
+import importlib.util
+import io
+import os
+import sys
+import tempfile
+import tomllib
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SCRIPT = HERE.parent / "scripts" / "install_agent_types.py"
+spec = importlib.util.spec_from_file_location("install_agent_types", SCRIPT)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+
+def run(*args):
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        rc = mod.main(list(args))
+    return rc, buf.getvalue()
+
+
+class InstallAgentTypesTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name)
+        self._env = {k: os.environ.pop(k, None) for k in ("CLAUDE_CONFIG_DIR", "CODEX_HOME")}
+
+    def tearDown(self):
+        for k, v in self._env.items():
+            if v is not None:
+                os.environ[k] = v
+        self.tmp.cleanup()
+
+    def test_claude_agent_cannot_spawn_agents(self):
+        text = mod.SOURCES["claude"].read_text()
+        front = text.split("---")[1]
+        tools_line = next(l for l in front.splitlines() if l.startswith("tools:"))
+        tools = [t.strip() for t in tools_line.split(":", 1)[1].split(",")]
+        self.assertFalse([t for t in tools if t.startswith(("Agent", "Task"))], tools)
+        self.assertIn("Write", tools)
+
+    def test_codex_role_parses_and_turns_off_multi_agent(self):
+        data = tomllib.loads(mod.SOURCES["codex"].read_text())
+        for key in ("name", "description", "developer_instructions"):
+            self.assertTrue(data.get(key), key)
+        self.assertIs(data["features"]["multi_agent"], False)
+        self.assertIs(data["features"]["multi_agent_v2"], False)
+        self.assertIs(data["agents"]["enabled"], False)
+
+    def test_check_reports_missing_then_install_then_current(self):
+        rc, out = run("--home", str(self.home), "--check")
+        self.assertEqual(rc, 1)
+        self.assertIn("missing", out)
+        rc, out = run("--home", str(self.home), "--dry-run")
+        self.assertEqual(rc, 0)
+        self.assertFalse((self.home / ".claude" / "agents").exists())
+        rc, out = run("--home", str(self.home))
+        self.assertEqual(rc, 0)
+        self.assertTrue((self.home / ".claude" / "agents" / "research-worker.md").is_file())
+        self.assertTrue((self.home / ".codex" / "agents" / "research-worker.toml").is_file())
+        rc, out = run("--home", str(self.home), "--check")
+        self.assertEqual(rc, 0)
+        self.assertEqual(out.count("current"), 2)
+
+    def test_outdated_copy_is_backed_up_before_replacing(self):
+        dest = self.home / ".claude" / "agents" / "research-worker.md"
+        dest.parent.mkdir(parents=True)
+        dest.write_text("old")
+        rc, out = run("--home", str(self.home), "--agent", "claude")
+        self.assertEqual(rc, 0)
+        backups = list(dest.parent.glob("research-worker.md.bak.*"))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_text(), "old")
+        self.assertEqual(dest.read_text(), mod.SOURCES["claude"].read_text())
+
+    def test_explicit_home_wins_over_environment(self):
+        os.environ["CODEX_HOME"] = str(self.home / "elsewhere")
+        rc, out = run("--home", str(self.home), "--agent", "codex")
+        self.assertEqual(rc, 0)
+        self.assertTrue((self.home / ".codex" / "agents" / "research-worker.toml").is_file())
+        self.assertFalse((self.home / "elsewhere").exists())
+
+    def test_environment_used_without_home(self):
+        os.environ["CODEX_HOME"] = str(self.home / "cx")
+        self.assertEqual(mod.target_dir("codex", None), self.home / "cx" / "agents")
+        os.environ["CODEX_HOME"] = "~/cx-tilde"
+        self.assertEqual(mod.target_dir("codex", None), Path.home() / "cx-tilde" / "agents")
+
+    def test_symlink_destination_is_left_alone(self):
+        master = self.home / "shared" / "master.md"
+        master.parent.mkdir(parents=True)
+        master.write_text("master")
+        dest = self.home / ".claude" / "agents" / "research-worker.md"
+        dest.parent.mkdir(parents=True)
+        dest.symlink_to(master)
+        rc, out = run("--home", str(self.home), "--agent", "claude")
+        self.assertEqual(rc, 2)
+        self.assertEqual(master.read_text(), "master")
+        dangling = self.home / ".codex" / "agents" / "research-worker.toml"
+        dangling.parent.mkdir(parents=True)
+        dangling.symlink_to(self.home / "nowhere" / "x.toml")
+        rc, out = run("--home", str(self.home), "--agent", "codex")
+        self.assertEqual(rc, 2)
+        self.assertFalse((self.home / "nowhere").exists())
+
+    def test_linked_agents_folder_is_left_alone(self):
+        shared = self.home / "shared-agents"
+        shared.mkdir()
+        (self.home / ".claude").mkdir()
+        (self.home / ".claude" / "agents").symlink_to(shared)
+        rc, out = run("--home", str(self.home), "--agent", "claude")
+        self.assertEqual(rc, 2)
+        self.assertEqual(list(shared.iterdir()), [])
+
+    def test_folder_destination_is_blocked_not_a_traceback(self):
+        (self.home / ".claude" / "agents" / "research-worker.md").mkdir(parents=True)
+        rc, out = run("--home", str(self.home), "--agent", "claude", "--dry-run")
+        self.assertEqual(rc, 2)
+        rc, out = run("--home", str(self.home), "--agent", "claude")
+        self.assertEqual(rc, 2)
+
+    def test_backups_in_the_same_second_do_not_collide(self):
+        dest = self.home / ".claude" / "agents" / "research-worker.md"
+        dest.parent.mkdir(parents=True)
+        for content in ("v1", "v2"):
+            dest.write_text(content)
+            self.assertEqual(run("--home", str(self.home), "--agent", "claude")[0], 0)
+        saved = sorted(p.read_text() for p in dest.parent.glob("research-worker.md.bak.*"))
+        self.assertEqual(saved, ["v1", "v2"])
+
+    def test_dry_run_says_what_it_would_do(self):
+        rc, out = run("--home", str(self.home), "--dry-run")
+        self.assertEqual(rc, 0)
+        self.assertIn("would install", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_RESEARCH_TESTS_TEST_INSTALL_AGENT_TYPES_PY_10DEA2B9C5
 
 test -f "{{SYNC_ROOT}}/skills/research/SKILL.md" && echo "research installed for Codex, Claude, and AntiGravity"
 
@@ -6306,7 +6666,11 @@ away. Don't touch the library above the marker.
 
 ### 4. Verify and hand off
 
-- `bash -n <script>`; run `shellcheck` if available.
+- `bash -n <script>`, then `shellcheck -S warning <script>` (on macOS
+  `brew install shellcheck` if it is missing). Fix every warning and error it
+  reports; info-level notes such as SC2329 on library functions the script never
+  calls are expected and can stay. Without shellcheck, say in the hand-off that
+  only `bash -n` ran.
 - `chmod +x <script>`.
 - Don't run it end-to-end yourself: it opens browsers and blocks on human input.
   Trace it statically instead: every value from step 1 is captured and lands
@@ -6466,7 +6830,7 @@ ask() {
   current=$(_existing "$key" || true)
   # Readline needs the colour codes wrapped in \001..\002 to place the cursor.
   p="  $s$BOLD$e$prompt$s$RESET$e "
-  [[ -n "$current" ]] && p+="$s$DIM$e[Enter keeps current]$s$RESET$e "
+  [[ -n "$current" ]] && p+="$s$DIM${e}[Enter keeps current]$s$RESET$e "
   IFS= read -e -r -p "$p" input || rc=1
   if (( rc )) && [[ -z "$input" ]]; then return 1; fi
   [[ -z "$input" && -n "$current" ]] && input="$current"
@@ -7006,12 +7370,12 @@ cat > "{{SYNC_ROOT}}/skills/setup-engineering-methods/references/issue-tracker-g
 
 Issues and PRDs for this repo live as GitLab issues. Use the [`glab`](https://gitlab.com/gitlab-org/cli) CLI for all operations.
 
-The `glab` flags below follow the upstream suite and have not been run on the author's machine, notably `--linked-issues`/`--link-type` and `glab mr list -O json`. Before relying on one, check it with `glab <command> --help` on the installed version and adjust this file if it differs.
+The `glab` flags below were checked against `glab <command> --help` of glab 1.138 (2026-12-11); only the read-only commands were run, against a public project. glab changes its flags between releases (`issue list` takes `-O json`, `mr list` takes `-F json`), so on another version check `--help` before relying on one and adjust this file if it differs.
 
 ## Conventions
 
-- **Create an issue**: `glab issue create --title "..." --description "..."`. Use a heredoc for multi-line descriptions. Pass `--description -` to open an editor.
-- **Read an issue**: `glab issue view <number> --comments`. Use `-F json` for machine-readable output.
+- **Create an issue**: `glab issue create --title "..." --description-file <file> --yes`. Write multi-line descriptions to a file first; `--yes` skips the confirmation prompt, which an Agent without a terminal cannot answer.
+- **Read an issue**: `glab issue view <number> --comments`. Without a terminal it prints the fields, the description and then the comments, so nothing is lost; `-F json --comments` returns the issue with its notes as JSON. Reading comments needs a logged-in `glab` even on a public project (unauthenticated it fails with 401).
 - **List issues**: `glab issue list -O json` with appropriate `--label` filters.
 - **Comment on an issue**: `glab issue note <number> --message "..."`. GitLab calls comments "notes".
 - **Apply / remove labels**: `glab issue update <number> --label "..."` / `--unlabel "..."`. Multiple labels can be comma-separated or by repeating the flag.
@@ -7027,7 +7391,7 @@ Infer the repo from `git remote -v`: `glab` does this automatically when run ins
 When set to `yes`, MRs run through the same labels and states as issues, using the `glab mr` equivalents:
 
 - **Read an MR**: `glab mr view <number> --comments` and `glab mr diff <number>` for the diff.
-- **List external MRs for triage**: `glab mr list` with `-O json` (the flag is `-O`, not `-F`), then keep only MRs whose author is not a project member/owner (a contributor's MR, not a maintainer's in-flight work).
+- **List external MRs for triage**: `glab mr list -F json` (here the flag is `-F`; `glab issue list` uses `-O`), then keep only MRs whose author is not a project member/owner (a contributor's MR, not a maintainer's in-flight work).
 - **Comment / label / close**: `glab mr note`, `glab mr update --label`/`--unlabel`, `glab mr close`.
 
 Unlike GitHub, GitLab numbers issues and MRs separately, so `#42` is unambiguous once you know which surface the maintainer means.
@@ -7045,7 +7409,7 @@ Run `glab issue view <number> --comments`.
 Used by `$wayfinder`. The **map** is a single issue with **child** issues as tickets.
 
 - **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `glab issue create --label wayfinder:map`. (On GitLab tiers with native epics, an epic may hold the map instead; a labelled issue works everywhere.)
-- **Child ticket**: an issue carrying `Part of #<map>` at the top of its description, related to the map through an issue link (`glab issue create` with `--link-type relates_to` and `--linked-issues <map>`; per upstream, not run locally), and labels `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
+- **Child ticket**: an issue carrying `Part of #<map>` at the top of its description, related to the map through an issue link (`glab issue create` with `--link-type relates_to` and `--linked-issues <map>`; flags confirmed in `glab issue create --help`, not run), and labels `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
 - **Blocking**: GitLab's **native blocking link** — the canonical, UI-visible representation. Add it with the `/blocked_by #<n>` quick action, posted as a note (`glab issue note <child> --message "/blocked_by #<blocker>"`). Native blocking links are a Premium/Ultimate feature; on the free tier (or where unavailable) fall back to a `Blocked by: #<n>, #<n>` line at the top of the description. A ticket is unblocked when every blocker is closed.
 - **Frontier query**: find the map's children through its issue links (`glab api projects/:id/issues/<map>/links`) and keep the open ones labelled `wayfinder:<type>`; drop any with an open blocker — a native `is_blocked_by` link to an open issue (`glab api projects/:id/issues/<child-iid>/links`), or an open issue in the `Blocked by` line — or an assignee; first in map order wins.
 - **Claim**: `glab issue update <n> --assignee @me` — the session's first write.

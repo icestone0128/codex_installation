@@ -1772,13 +1772,17 @@ from __future__ import annotations
 
 import argparse
 import codecs
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 import re
 import sys
+import json
 import zipfile
 
-import yaml
+try:
+    import yaml
+except ImportError:  # e.g. `python3 -I` hides a user-site PyYAML
+    yaml = None
 
 
 NAME_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -1832,6 +1836,147 @@ class SkillPackageError(ValueError):
     """Raised when a skill cannot be safely validated or packaged."""
 
 
+_SIMPLE_KEY = re.compile(r"^(?P<indent> *)(?P<key>[A-Za-z][A-Za-z0-9_-]*):(?: (?P<value>.*))?$")
+_INT = re.compile(r"^[-+]?(?:0|[1-9][0-9]*)$")
+_FLOAT = re.compile(r"^[-+]?[0-9]+\.[0-9]+$")
+_DATE = re.compile(r"^([0-9]{4})-([0-9]{2})-([0-9]{2})$")
+_FLOW_LIST = re.compile(r"^\[([^\[\]{}'\"]*)\]$")
+# Plain values whose meaning differs between YAML versions or needs PyYAML's
+# full resolver (octal, hex, binary, underscores, sexagesimal, exponents,
+# inf/nan, timestamps with a time). Rejected rather than guessed.
+_AMBIGUOUS = re.compile(
+    r"^[-+]?0[0-9]"
+    r"|^[-+]?0[xXoObB]"
+    r"|^[-+]?[0-9.][0-9._]*_"
+    r"|^[-+]?[0-9][0-9_]*(?::[0-9]+)+(?:\.[0-9_]*)?$"
+    r"|^[-+]?(?:[0-9][0-9_]*)?\.[0-9_]*(?:[eE][-+]?[0-9]+)?$"
+    r"|^[-+]?[0-9][0-9_]*(?:\.[0-9_]*)?[eE][-+]?[0-9]+$"
+    r"|^[-+]?\.(?:inf|Inf|INF|nan|NaN|NAN)$"
+    r"|^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[Tt]|[ \t]+)[0-9]"
+)
+_NEEDS_PYYAML = "this YAML form needs PyYAML; run with a Python that has it"
+# Same line breaks and printable range as PyYAML's reader.
+_LINE_BREAK = re.compile("\r\n|\r|\n|\x85|\u2028|\u2029")
+_NON_PRINTABLE = re.compile("[^\x09\x0A\x0D\x20-\x7E\x85\xA0-\uD7FF\uE000-\uFFFD\U00010000-\U0010FFFF]")
+
+
+def _keyword(value: str, words: set[str]) -> bool:
+    return any(value in {word, word.capitalize(), word.upper()} for word in words)
+
+
+def _simple_scalar(raw: str, line_no: int) -> object:
+    value = raw.strip(" ")
+    if value.startswith('"'):
+        end = value.rfind('"')
+        rest = value[end + 1 :] if end > 0 else "x"
+        if end <= 0 or (rest.strip(" ") and not re.match(r"^[ ]+#", rest)):
+            raise SkillPackageError(f"frontmatter line {line_no}: unterminated double-quoted string")
+        if re.search(r"\\u[dD][89a-fA-F]", value[: end + 1]):
+            raise SkillPackageError(f"frontmatter line {line_no}: surrogate escape; {_NEEDS_PYYAML}")
+        try:
+            return json.loads(value[: end + 1])
+        except ValueError as exc:
+            raise SkillPackageError(f"frontmatter line {line_no}: unsupported double-quoted string ({exc}); {_NEEDS_PYYAML}") from exc
+    if value.startswith("'"):
+        body = re.match(r"^'((?:[^']|'')*)'(?:[ ]+#.*)?[ ]*$", value)
+        if not body:
+            raise SkillPackageError(f"frontmatter line {line_no}: unterminated single-quoted string")
+        return body.group(1).replace("''", "'")
+    value = re.sub(r"[ ]+#.*$", "", value)
+    if "\t" in value:
+        raise SkillPackageError(f"frontmatter line {line_no}: tab inside a value; {_NEEDS_PYYAML}")
+    flow = _FLOW_LIST.match(value)
+    if flow:
+        items = [item.strip(" ") for item in flow.group(1).split(",")]
+        if items == [""]:
+            return []
+        if any(not item for item in items):
+            raise SkillPackageError(f"frontmatter line {line_no}: empty item in a flow list")
+        if any("?" in item or ":" in item for item in items):
+            raise SkillPackageError(f"frontmatter line {line_no}: flow list item with ? or :; {_NEEDS_PYYAML}")
+        return [_simple_scalar(item, line_no) for item in items]
+    if (
+        value[:1] in {"[", "]", "{", "}", ",", "&", "*", "!", "|", ">", "@", "`", "%", "=", "#"}
+        or value.startswith("<<")
+        or value in {"-", "?"}
+        or value[:2] in {"- ", "? "}
+        or value.startswith("?")
+        or ": " in value
+        or value.endswith(":")
+    ):
+        raise SkillPackageError(f"frontmatter line {line_no}: {_NEEDS_PYYAML}")
+    if value in {"", "~"} or _keyword(value, {"null"}):
+        return None
+    if _keyword(value, {"true", "yes", "on"}):
+        return True
+    if _keyword(value, {"false", "no", "off"}):
+        return False
+    dated = _DATE.match(value)
+    if dated:
+        try:
+            return date(*(int(part) for part in dated.groups()))
+        except ValueError as exc:
+            raise SkillPackageError(f"frontmatter line {line_no}: invalid date {value!r}") from exc
+    if _INT.match(value):
+        return int(value)
+    if _FLOAT.match(value):
+        return float(value)
+    if _AMBIGUOUS.search(value):
+        raise SkillPackageError(f"frontmatter line {line_no}: ambiguous value {value!r}; quote it or {_NEEDS_PYYAML}")
+    return value
+
+
+def parse_simple_frontmatter(text: str) -> dict[str, object]:
+    """Parse the plain subset of YAML that skill frontmatter uses, without PyYAML.
+
+    Supports nested mappings by indentation and single-line scalars (plain,
+    single- or double-quoted). Lists, block scalars, flow collections, anchors
+    and multi-line values raise SkillPackageError instead of being misread.
+    """
+    bad = _NON_PRINTABLE.search(text)
+    if bad:
+        raise SkillPackageError(f"frontmatter has a control character U+{ord(bad.group()):04X}")
+    root: dict[str, object] = {}
+    # Each entry is (indent of the keys in that mapping, the mapping).
+    stack: list[tuple[int, dict[str, object]]] = [(0, root)]
+    pending: tuple[dict[str, object], str] | None = None
+    for line_no, line in enumerate(_LINE_BREAK.split(text), start=1):
+        if not line.strip(" \t") or line.lstrip(" \t").startswith("#"):
+            continue
+        if "\t" in line[: len(line) - len(line.lstrip(" \t"))]:
+            raise SkillPackageError(f"frontmatter line {line_no}: tabs are not allowed for indentation")
+        match = _SIMPLE_KEY.match(line)
+        if not match:
+            raise SkillPackageError(
+                f"frontmatter line {line_no}: this YAML form needs PyYAML; run with a Python that has it"
+            )
+        indent = len(match.group("indent"))
+        if pending is not None:
+            parent, pkey = pending
+            pending = None
+            if indent > stack[-1][0]:
+                child: dict[str, object] = {}
+                parent[pkey] = child
+                stack.append((indent, child))
+        while indent < stack[-1][0]:
+            stack.pop()
+        if indent != stack[-1][0]:
+            raise SkillPackageError(f"frontmatter line {line_no}: bad indentation")
+        current = stack[-1][1]
+        key = match.group("key")
+        if _keyword(key, {"null", "true", "false", "yes", "no", "on", "off"}):
+            raise SkillPackageError(f"frontmatter line {line_no}: key {key!r} is not read as text by YAML")
+        if key in current:
+            raise SkillPackageError(f"frontmatter line {line_no}: duplicate key {key!r}")
+        raw = match.group("value")
+        if raw is None or not raw.strip(" ") or raw.strip(" ").startswith("#"):
+            current[key] = None
+            pending = (current, key)
+        else:
+            current[key] = _simple_scalar(raw, line_no)
+    return root
+
+
 def load_frontmatter(skill_dir: Path) -> dict[str, object]:
     skill_md = skill_dir / "SKILL.md"
     if not skill_md.is_file():
@@ -1840,10 +1985,13 @@ def load_frontmatter(skill_dir: Path) -> dict[str, object]:
     match = re.match(r"^---\r?\n(.*?)\r?\n---(?:\r?\n|$)", content, re.DOTALL)
     if not match:
         raise SkillPackageError("SKILL.md must start with valid YAML frontmatter")
-    try:
-        frontmatter = yaml.safe_load(match.group(1))
-    except yaml.YAMLError as exc:
-        raise SkillPackageError(f"invalid YAML frontmatter: {exc}") from exc
+    if yaml is None:
+        frontmatter = parse_simple_frontmatter(match.group(1))
+    else:
+        try:
+            frontmatter = yaml.safe_load(match.group(1))
+        except (yaml.YAMLError, ValueError) as exc:
+            raise SkillPackageError(f"invalid YAML frontmatter: {exc}") from exc
     if not isinstance(frontmatter, dict):
         raise SkillPackageError("frontmatter must be a YAML mapping")
     return frontmatter
@@ -2735,6 +2883,109 @@ class SecretScanGaps(unittest.TestCase):
             self.assertEqual(3, out.count("NOTE:"))
             self.assertTrue(out.rstrip().endswith("VALID name=lesson-sheet"))
             self.assertNotIn(FAKE_GOOGLE_KEY, out + proc.stderr)
+
+
+
+class SimpleFrontmatterFallbackTest(unittest.TestCase):
+    """The parser used when PyYAML is missing (for example under `python3 -I`)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("pkg_fallback", SCRIPT)
+        cls.mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.mod)
+
+    def parse(self, text):
+        return self.mod.parse_simple_frontmatter(text)
+
+    def test_nested_mapping_and_scalars(self):
+        from datetime import date
+        got = self.parse(
+            'name: demo\n'
+            'description: "Use when: a \\"quoted\\" case"\n'
+            'license: MIT  # trailing comment\n'
+            'metadata:\n'
+            '  version: "0.1.0"\n'
+            '  last-updated: 2026-12-11\n'
+            '  tags: [a, b-c, 3]\n'
+            '  user-invocable: true\n'
+            '  note: \'it\'\'s fine\'\n'
+            'empty:\n'
+            'after: x\n'
+        )
+        self.assertEqual(got, {
+            "name": "demo",
+            "description": 'Use when: a "quoted" case',
+            "license": "MIT",
+            "metadata": {
+                "version": "0.1.0",
+                "last-updated": date(2026, 12, 11),
+                "tags": ["a", "b-c", 3],
+                "user-invocable": True,
+                "note": "it's fine",
+            },
+            "empty": None,
+            "after": "x",
+        })
+
+    # Every input either parses exactly as PyYAML does or raises; none may be
+    # read differently. Covers the cases an independent review found.
+    PARITY_CASES = (
+        "a: x:y", "a: x: y", "a: Use when: x", "a: x:", "a: x :", "a: http://x.com/a#b",
+        "a: x #c", "a: x#c", "a: 'x' #c", 'a: "x" # c', 'a: "x # y"', "a: x\u3000#c",
+        "a: 0123", "a: 00", "a: 0x1F", "a: -0x1", "a: 0b101", "a: 0o17", "a: 1_000",
+        "a: 12:30", "a: 190:20:30", "a: 1e3", "a: 1.0e3", "a: 1.0e+3", "a: +.5", "a: .5",
+        "a: .inf", "a: -.inf", "a: .NaN", "a: 1.5", "a: -0", "a: +1", "a: 0.1.0",
+        "a: 2026-12-11", "a: 2026-12-11T10:00:00", "a: 2026-12-11 10:00:00", "a: 2026-1-5",
+        "a: Yes", "a: YES", "a: yEs", "a: oN", "a: tRue", "a: nUll", "a: Null", "a: ~", "a: y",
+        "a: [a: b]", "a: [?x]", "x: [a?]", 'x: "a" # "b"', "a: [x, - y]", "a: [x, -y]", "a: [1, 2]", "a: [yes]", "a: []",
+        "a: - x", "a: ? x", "a: %x", "a: ,x", "a: ]x", "a: }x", "a: =", "a: <<", "a: !x",
+        "a:\t1", "a: x\t#c", '"a": 1', "1: x", "true: x", "null: x", "a.b: x",
+        'a: "\\ud83d\\ude00"', 'a: "\\u00e9"', "a: 'it''s'", 'a: "x"y', "a: 'x'y",
+        "a: x\u3000", "a: \u3000x", "a: x\u00a0", "a: 1\n\u3000\nb: 2", 'a: "x"\u3000',
+        "a: x\x07", "a: x\x7f", "a: x\x0cb: y", "a: x\u2028b: y", "a: x\x85b: y",
+        "a:\n  b:\n  c: 1", "a:\n  b:\nc: 1", "a:\n    b: 1\n  c: 2", "a:\n  # c\n  b: 1",
+    )
+
+    def test_parity_with_pyyaml(self):
+        try:
+            import yaml
+        except ImportError:
+            self.skipTest("PyYAML not importable in this interpreter")
+        for text in self.PARITY_CASES:
+            with self.subTest(text=text):
+                try:
+                    got = self.parse(text)
+                except self.mod.SkillPackageError:
+                    continue  # refusing is always allowed
+                self.assertEqual(repr(got), repr(yaml.safe_load(text)))
+
+    def test_unsupported_forms_fail_loudly(self):
+        for text in (
+            "description: >\n  folded\n",
+            "items:\n  - one\n",
+            "x: {a: 1}\n",
+            'x: "unterminated\n',
+            "a: 1\n  b: 2\n",
+            "a: 1\na: 2\n",
+        ):
+            with self.subTest(text=text):
+                with self.assertRaises(self.mod.SkillPackageError):
+                    self.parse(text)
+
+    def test_validate_runs_under_isolated_python(self):
+        probe = subprocess.run([sys.executable, "-I", "-c", "import yaml"], capture_output=True)
+        if probe.returncode == 0:
+            self.skipTest("PyYAML is importable even under -I here, so the fallback is not exercised")
+        with scratch() as tmp:
+            skill = make_skill(Path(tmp))
+            result = subprocess.run(
+                [sys.executable, "-I", str(SCRIPT), "validate", str(skill)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("VALID", result.stdout)
 
 if __name__ == "__main__":
     unittest.main()
