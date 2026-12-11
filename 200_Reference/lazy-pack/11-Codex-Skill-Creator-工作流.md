@@ -1926,7 +1926,7 @@ def _simple_scalar(raw: str, line_no: int) -> object:
     return value
 
 
-def parse_simple_frontmatter(text: str) -> dict[str, object]:
+def parse_simple_frontmatter(text: str) -> dict[str, object] | None:
     """Parse the plain subset of YAML that skill frontmatter uses, without PyYAML.
 
     Supports nested mappings by indentation and single-line scalars (plain,
@@ -1974,7 +1974,8 @@ def parse_simple_frontmatter(text: str) -> dict[str, object]:
             pending = (current, key)
         else:
             current[key] = _simple_scalar(raw, line_no)
-    return root
+    # PyYAML reads a frontmatter with no keys as None, not as an empty mapping.
+    return root or None
 
 
 def load_frontmatter(skill_dir: Path) -> dict[str, object]:
@@ -2960,6 +2961,10 @@ class SimpleFrontmatterFallbackTest(unittest.TestCase):
                 except self.mod.SkillPackageError:
                     continue  # refusing is always allowed
                 self.assertEqual(repr(got), repr(yaml.safe_load(text)))
+
+    def test_empty_frontmatter_is_none_like_pyyaml(self):
+        self.assertIsNone(self.parse(""))
+        self.assertIsNone(self.parse("# only a comment\n"))
 
     def test_unsupported_forms_fail_loudly(self):
         for text in (

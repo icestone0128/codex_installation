@@ -51,7 +51,7 @@
 
 ## Next action
 
-- **12-11 Engineering Methods 上游（26fa27a）**：已整合並深度核對 27 個技能，A 級 8 條、B 級 79 條全修；23:28 Arry 指示後六項提案做完五項（glab、shellcheck 已裝；`research-worker` 代理類型已裝到這台，換電腦要跑 `research/scripts/install_agent_types.py`）；implement-spec 主 checkout 路徑驗收兩輪未過，已還原成提案。見 `100_Todo/backlog.md`〈Engineering Methods 上游提案（12-11）〉。
+- **12-11 Engineering Methods 上游（26fa27a）**：已整合並深度核對 27 個技能，A 級 8 條、B 級 79 條全修；提案七項全部做完（12-12 01:30）。implement-spec 的主 checkout 路徑與續跑規則是本機新增的大段落，全新 Agent 推演十四輪每輪都還找得到新的邊角情況並已修，最後一輪修正只以單元測試與真 pytest 報告驗證；第一次實際用 `$implement-spec` 跑多票 spec 時要特別留意續跑與主 checkout 票。research-worker 換電腦要跑 `research/scripts/install_agent_types.py`（加 MCP 後也要重跑）。細節見 `100_Todo/backlog.md`〈Engineering Methods 上游提案（12-11）〉。
 - **MCP 預設開關（12-09）**：設定各機獨立，MacBook Air 換機時照 `knowledge/我的工具清單.md`〈MCP 預設開關〉調整；Claude App 的連接器開關不影響命令列 `claude -p`。
 - **12-09 外部教材後續**：LazyPack 53 號第 532–533 行刻意保留已提交版的影片路由兩列；`video-tool-evaluation`／`video-creation-automation`／`image-generator` 的同步由那份影片工作收工時一起做（會一併更新 53、22、30 號）。
 - **trivial_matters_of_life 那邊收工後再同步一次 LazyPack**：12-08 06:34 收工時它仍在改技能（短影音風格、個人資產索引、12 個技能各一檔），到那時為止的修改已一併同步；它之後再改的，要在它收工時跑 `sync-lazypack-embeds.py` 與 Arry 助手鏡像。

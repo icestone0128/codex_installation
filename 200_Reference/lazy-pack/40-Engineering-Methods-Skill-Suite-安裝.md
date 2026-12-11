@@ -502,18 +502,18 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 | Local skill | Upstream path | Category | Invocation | Local adaptation summary |
 | :--- | :--- | :--- | :--- | :--- |
 | `engineering-methods` | `skills/engineering/ask-matt` | engineering | user | Renamed to a neutral router; includes `PHASE-BOUNDARIES.md` (with upstream's ordered five-question decision at a phase boundary: continue, clear, hand off only when the work travels, delegate, compact last), upstream checker, suite verifier, and update workflow. |
-| `setup-engineering-methods` | `skills/engineering/setup-matt-pocock-skills` | engineering | user | Renamed; configures `AGENTS.md` and `docs/agents/*` (`GLOSSARY.md` + `CONTEXT.md` fallback) while keeping `CLAUDE.md` as `@AGENTS.md`. GitHub frontier queries read the map's `sub_issues` endpoint and filter open, unassigned, unblocked children (`issue_dependencies_summary.blocked_by`); on GitLab the issue-tracker summary points MR descriptions at `$pr`. GitLab tracker flags were checked against glab 1.138 `--help` (read-only runs on a public project): `issue list -O json` but `mr list -F json`, `issue create --description-file --yes`. |
+| `setup-engineering-methods` | `skills/engineering/setup-matt-pocock-skills` | engineering | user | Renamed; configures `AGENTS.md` and `docs/agents/*` (`GLOSSARY.md` + `CONTEXT.md` fallback) while keeping `CLAUDE.md` as `@AGENTS.md`. GitHub frontier queries read the map's `sub_issues` endpoint and filter open, unassigned, unblocked children (`issue_dependencies_summary.blocked_by`); on GitLab the issue-tracker summary points MR descriptions at `$pr`. GitLab tracker flags were checked against glab 1.138 `--help` (read-only runs on a public project): `issue list -O json` but `mr list -F json`, `issue create --description-file --yes`. Triage labels are created only when missing, without `--force`, so maintainers' colours and descriptions are not overwritten. |
 | `code-review` | `skills/engineering/code-review` | engineering | model | Uses two independent review contexts (`CODING_STANDARDS.md`/`CONTRIBUTING.md` + Fowler smells vs Spec), parallel when supported or serial fallback. The change set is `git diff --merge-base <fixed-point>` together with the new files Git does not track yet (listed by `git ls-files --others --exclude-standard`), which brings uncommitted work into the review; an empty diff with only new files still counts as reviewable. Upstream's docs suggest `disableBundledSkills` against name clashes with a harness's built-in review command; not followed, because the suite installs as ordinary user skills and is always called by its own name (2026-12-11). |
 | `codebase-design` | `skills/engineering/codebase-design` | engineering | model | Moves `DEEPENING.md` and `DESIGN-IT-TWICE.md` under `references/`; uses `GLOSSARY.md` (`CONTEXT.md` fallback). |
 | `diagnosing-bugs` | `skills/engineering/diagnosing-bugs` | engineering | model | Adds secret redaction rules, mutation diff proof, and separates diagnosis-only requests from authorized fixes. |
 | `domain-modeling` | `skills/engineering/domain-modeling` | engineering | model | Moves `ADR-FORMAT.md` and `GLOSSARY-FORMAT.md` under `references/`; supports `GLOSSARY.md` / `GLOSSARY-MAP.md` and legacy `CONTEXT.md`. ADRs carry no Status field; when the code moves on, a new ADR records the old approach under Considered Options and the old ADR is removed only after the user approves the list (`git rm`, or the trash for an untracked file). |
 | `grill-with-docs` | `skills/engineering/grill-with-docs` | engineering | user | Composes `$grilling` and `$domain-modeling` while respecting project `AGENTS.md`. Both skills load before the first question; unnumbered questions without a recommendation, or settled terms missing from `GLOSSARY.md`, mean they were not loaded (upstream docs page, 2026-12-11). |
 | `implement` | `skills/engineering/implement` | engineering | user | Fetches ticket title first when passed a reference; gates branch, commit, push, PR, and issue-close actions on explicit user authorization. When committing is authorized it commits first, then runs `$code-review`, and puts fixes in a new commit; otherwise it reviews the uncommitted work. |
-| `implement-spec` | `skills/engineering/implement-spec` | engineering | user | Works a spec's ready ticket frontier on an integration branch via worktree subagents or serial fallback, closing with `$code-review`. Keeps upstream's optional exploration sub-agent (notes in an uncommitted shared folder), implementers merging the integration tip before reporting, merge-on-completion with an immediate frontier recompute, and the draft PR after the first merge. Local additions: `<base-sha>` anchor, cycle detection, serial fallback, implementers that build each ticket with `$tdd` and its checks (as upstream does; `$implement` stays user-started and is not routed through, Arry 2026-12-04) and leave the review to one whole-spec `$code-review`, local commits under the project's commit rules (with an uncommitted serial path when the user wants no commits), research notes outside the repo, no forced resets or branch deletions (`git worktree remove` and `git branch -d` only), and separate authorization for tracker updates, pushes and PR changes. The orchestrating session hands all hands-on work to sub-agents, debugging a failed post-merge check included; only the serial fallback works in place. When a draft PR exists, its description is rewritten (closing references kept) and the two review reports are posted on it (all shown to the user and stripped of secrets first) before it is marked ready. An unexplained test skip counts as a failed check; a ticket that can only be verified with files Git does not track stops and the user decides how to verify it (a full main-checkout path is still a proposal). |
+| `implement-spec` | `skills/engineering/implement-spec` | engineering | user | Works a spec's ready ticket frontier on an integration branch via worktree subagents or serial fallback, closing with `$code-review`. Keeps upstream's optional exploration sub-agent (notes in an uncommitted shared folder), implementers merging the integration tip before reporting, merge-on-completion with an immediate frontier recompute, and the draft PR after the first merge. Local additions: `<base-sha>` anchor, cycle detection, serial fallback, implementers that build each ticket with `$tdd` and its checks (as upstream does; `$implement` stays user-started and is not routed through, Arry 2026-12-04) and leave the review to one whole-spec `$code-review`, local commits under the project's commit rules (with an uncommitted serial path when the user wants no commits), research notes outside the repo, no forced resets or branch deletions (`git worktree remove` and `git branch -d` only), and separate authorization for tracker updates, pushes and PR changes. The orchestrating session hands all hands-on work to sub-agents, debugging a failed post-merge check included; only the serial fallback works in place. When a draft PR exists, its description is rewritten (closing references kept) and the two review reports are posted on it (all shown to the user and stripped of secrets first) before it is marked ready. Local additions (2026-12-12): a ticket is done only when an empty commit with an `Implement-Spec-Done: <ticket>` trailer follows its passing checks on the integration branch; merges use `--no-ff` and every ticket commit starts with `<ticket>: `; run notes outside the repo (ticket states, worktree paths, implementer reports, review stage) let a resumed run rebuild state, decide every leftover with the user before running checks, and finish half-done give-ups without reverting twice; an unexplained test skip counts as a failed check (`scripts/check_skips.py` reads JUnit XML); tickets whose checks need files Git does not track run exclusively in the main checkout, still by a sub-agent; worktrees are created by the orchestrator outside the repo and any synced folder. |
 | `improve-codebase-architecture` | `skills/engineering/improve-codebase-architecture` | engineering | user | Moves `HTML-REPORT.md` under `references/`; adds read-only exploration fallback and `GLOSSARY.md` support. |
 | `pr` | `skills/engineering/pr` | engineering | model | Shapes a PR body with an architecture visual, before/after evidence, and merge danger; moves `CREDITS.md` under `references/` and gates PR creation/edits. |
 | `prototype` | `skills/engineering/prototype` | engineering | model | Moves `LOGIC.md` (single-file HTML state prototype) and `UI.md` under `references/`; gates throwaway branch/commit creation. |
-| `research` | `skills/engineering/research` | engineering | model | Preserves local academic-evidence reference (literature workflow from another upstream, see `knowledge/upstream-sources.md`) and its local citation checker `scripts/check_citations.py` with `tests/`; adds three-Agent delegation fallback. The description also triggers on scholarly-paper searches (找文獻、查論文, Arry 2026-11-30) so literature requests reach the citation workflow. Upstream refreshes keep these local files and the description. Ships a `research-worker` agent type (`assets/agents/`, installed by `scripts/install_agent_types.py` after asking the user): the Claude definition has no Agent tool and the Codex role turns the spawn tools off, so a delegated researcher cannot fan out (upstream #530; tested 2026-12-11). |
+| `research` | `skills/engineering/research` | engineering | model | Preserves local academic-evidence reference (literature workflow from another upstream, see `knowledge/upstream-sources.md`) and its local citation checker `scripts/check_citations.py` with `tests/`; adds three-Agent delegation fallback. The description also triggers on scholarly-paper searches (找文獻、查論文, Arry 2026-11-30) so literature requests reach the citation workflow. Upstream refreshes keep these local files and the description. Ships a `research-worker` agent type (`assets/agents/`, installed by `scripts/install_agent_types.py` after asking the user) that cannot start agents or programs: the Claude definition has only read and web tools (no Agent, Bash, Write or Edit) and returns its note in the report; the Codex role switches off the spawn and shell tools, plugins, apps and every MCP server named in the user's Codex config (regenerated by the installer), leaving only a file-patching tool its instructions forbid using (tested 2026-12-12). The orchestrating session clones or downloads sources before dispatch, saves the returned note and runs `check_citations.py`. Upstream #530. A shell guard was tried first and dropped: parsing shell text could always be bypassed. |
 | `retro` | `skills/engineering/retro` | engineering | user | Runs a session retrospective to improve `AGENTS.md`, navigation pointers, and mechanical checks, consulting `$writing-for-agents`. Follows upstream's method: read the session's primary sources (adapter paths for all three agents), check the repo's existing guardrails first, push mechanical rules into checks, look for hidden dependencies between files, reviewer rules to remove or clarify and `AGENTS.md` instructions that belong in standards or checks, and present candidates most severe first. Codex sessions stored as `.jsonl.zst` are read through `zstd -dc`. Local addition: each candidate carries one recommended fix, and only the ones the user approves are applied, with backup and diff for rule-file edits. |
 | `tdd` | `skills/engineering/tdd` | engineering | model | Moves `tests.md` and `mocking.md` under `references/`; notes what each proposed seam catches and misses. |
 | `to-spec` | `skills/engineering/to-spec` | engineering | user | Routes setup to `$setup-engineering-methods`; confirms external tracker write targets. |
@@ -524,7 +524,7 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 | `grill-me` | `skills/productivity/grill-me` | productivity | user | Stateless wrapper around `$grilling`; loads it before the first question and treats unnumbered, recommendation-less questions as a sign it did not. |
 | `grilling` | `skills/productivity/grilling` | productivity | model | Round-based frontier interviewing along the decision tree with "yes"-ready recommendations; never builds without confirmation. |
 | `handoff` | `skills/productivity/handoff` | productivity | user | Writes temporary task handoffs to `$TMPDIR`/`/tmp`; never creates, edits or overwrites root `HANDOFF.md` (owned by `$shutdown-sync`), points to `$shutdown-sync` when the work must cross devices, offers `100_Todo/drafts/` for keeping, and scans the file for secret patterns before reporting. The document opens with its date and a staleness warning; the next session receives only the path, never the text pasted into a shell command (backticks and `$(...)` get mangled silently). |
-| `teach` | `skills/productivity/teach` | productivity | user | Moves `*-FORMAT.md` files under `references/`; randomizes quiz answer positions and verifies generated HTML. The shuffle is done in the browser by a shared component (`assets/quiz.js`, `assets/quiz.css`, tested by `scripts/test_quiz.js`), because upstream's docs record that wording alone leaves the right answer first (2026-12-11). Local adaptation: keeps `references/GLOSSARY-FORMAT.md` and links it from the skill (upstream never linked it and deleted it as orphaned in `3e16bfa`), because `$wait-what` and the suite read `GLOSSARY.md`. For the same reason `references/LEARNING-RECORD-FORMAT.md` keeps the rule not to repeat a term already defined in `GLOSSARY.md`, which upstream dropped with the file. |
+| `teach` | `skills/productivity/teach` | productivity | user | Moves `*-FORMAT.md` files under `references/`; randomizes quiz answer positions and verifies generated HTML. The component's default wording follows `<html lang>` (Traditional Chinese for `zh`, English otherwise). The shuffle is done in the browser by a shared component (`assets/quiz.js`, `assets/quiz.css`, tested by `scripts/test_quiz.js`), because upstream's docs record that wording alone leaves the right answer first (2026-12-11). Local adaptation: keeps `references/GLOSSARY-FORMAT.md` and links it from the skill (upstream never linked it and deleted it as orphaned in `3e16bfa`), because `$wait-what` and the suite read `GLOSSARY.md`. For the same reason `references/LEARNING-RECORD-FORMAT.md` keeps the rule not to repeat a term already defined in `GLOSSARY.md`, which upstream dropped with the file. |
 | `to-questionnaire` | `skills/productivity/to-questionnaire` | productivity | user | Grills the send (recipient and decision gap) and writes `to-questionnaire-<slug>.md` (under `100_Todo/drafts/<slug>/` when that folder exists; asks before replacing an existing file); never sends or shares it. |
 | `wait-what` | `skills/productivity/wait-what` | productivity | user | Re-pitches the last message with context in ASD-STE100 Simplified Technical English using `GLOSSARY.md`. |
 | `writing-for-agents` | `skills/productivity/writing-for-agents` | productivity | model | Replaces `writing-great-skills`; moves `SKILL-MECHANICS.md` under `references/`. Model-invoked as upstream has it (Arry 2026-12-04), so `$retro` and skill-writing work can load it; `$codex-skill-creator` stays the mandatory route for creating or changing skills. |
@@ -2455,10 +2455,18 @@ serial fallback without sub-agents does the work here.
 ## 1. Anchor on the integration branch
 
 Confirm you are on the integration branch for this spec (not the default branch,
-unless the user explicitly told you to work there); create it if it does not
+unless the user explicitly told you to work there); create it from the current
+`HEAD` (after confirming with the user that this is the commit the spec should
+build on) if it does not
 exist yet, unless the user wants no commits (see below), in which case ask
-first. Note the branch name and its starting SHA as `<base-sha>` —
-`$code-review` will diff from here at the end. Check `git status` first: if
+first. Name it `<spec>/integration`, so the per-ticket branches
+`<spec>/<ticket>` can sit beside it (Git cannot create `<spec>/<ticket>` when a
+branch is named exactly `<spec>`). Tell the user once, before the first
+dispatch, that the run creates temporary worktrees outside the repository and
+removes each one after its branch is merged (after checking it for ignored
+files, see section 4 step 3), and go on with their agreement. Note the branch name and its starting SHA as `<base-sha>` —
+`$code-review` will diff from here at the end. A resumed run takes both from the
+run notes (section 2) instead of anchoring again. Check `git status` first: if
 the working tree already has changes, tracked or untracked, show them to the user and ask how to
 handle them, because the final review reads uncommitted work too and would
 mix them in.
@@ -2468,7 +2476,8 @@ the final review reads everything since `<base-sha>`. Invoking `$implement-spec`
 includes creating the integration branch and the per-ticket worktree branches,
 and local commits on them, made under the
 project's commit rules (pre-commit checks such as a secrets scan, staging an
-explicit file list and a large-file check), so tell each implementer that
+explicit file list and a large-file check, plus any checks the user's own
+rules add), so tell each implementer that
 committing on its worktree branch is part of this run. If the user does not want
 any commits, use the serial fallback and leave the changes uncommitted; ask
 whether the integration branch may still be created, and if not, work on the
@@ -2489,18 +2498,182 @@ Fetch the spec and all of its child tickets (created by `$to-tickets`) from the
 configured issue tracker. Build the dependency graph from each ticket's blocking
 edges.
 
-Keep your own list of the tickets **done in this run**: merged into the
-integration branch, or, on the no-commit serial path, finished on the working
-branch. The tracker is not enough on its own, because without authorization
-for tracker updates a finished ticket still shows as open there.
+Keep your own list of the tickets **done in this run**. The tracker is not
+enough on its own, because without authorization for tracker updates a finished
+ticket still shows as open there. On the committing paths a ticket is done only
+when its **done marker** exists: an empty commit on the integration branch (or
+the working branch from section 1) made with
+`git commit --allow-empty -m "<ticket>: checks passed" -m "Implement-Spec-Done: <ticket>"`
+(a key of its own, so a `Done:` line some implementer wrote in an ordinary
+message is never mistaken for one)
+after the project's checks passed **in the main checkout** with the ticket's
+work in it (a worktree holds only tracked files, so some tests would skip
+there). A merge, a commit that mentions the ticket, or an implementer's report
+is not enough, because a run can stop between those and the checks. On the
+no-commit serial path there are no commits, so the done list lives in the run
+notes instead.
 
-A ticket is **in flight** from the moment it is handed to an implementer until
-it is merged (or, on the serial path, finished), including the gap after its
-implementer reports and before the merge.
+Keep **run notes**: one Markdown file, never in an Agent's private sandbox, in a per-spec folder outside the repo
+(the same place as the exploration notes in section 3), so it is never
+committed. If the user's own rules want task files inside the project, use a
+folder there that Git ignores (tell the user, then add it to
+`.git/info/exclude`, a setting local to this clone), so the notes never make
+the working tree look dirty to the checks below. Each implementer writes its
+final report to `<ticket>--<branch with / replaced by _>-report.md` in that
+folder (`<ticket>--main-checkout-report.md` for a main-checkout implementer,
+`<ticket>--merge-report.md` for a merger) (you pass the folder's absolute
+path). Its first line is `status: finished` or `status: stopped`; a merger
+first writes `status: in progress` and replaces that line when it ends, and
+adds progress lines below it. This lets a resumed session read what a gone
+session was told; once you have recorded a report, move it into a
+`processed/` subfolder with the time added to its name, so a later report of
+the same name never overwrites it. It holds `<base-sha>`, the integration branch, and one line per
+ticket with its **state** and branch: `in flight` (with its worktree branch,
+or `main checkout` once its main-checkout implementer has been dispatched),
+`waiting` (a main-checkout ticket not yet dispatched, see section 4),
+`reported` (the implementer finished and its work is on its branch),
+`merged` (its work is on the integration branch, done marker still missing),
+`done`, `merge stopped: scan finding`, `giving up` (with the list of commits
+being reverted), `given up`, or
+`set aside` for a branch the user chose not to use, plus which tickets must run
+in the main checkout and whether their files were confirmed (and how the user
+said to verify a ticket when asked), every worktree path and branch (written
+before the worktree is created), the user's agreement to the temporary
+worktrees, any stash you made, and the review stage (`review started`,
+`review fixes started`, `review done`, each with the integration branch's SHA at
+that moment) once section 5 begins, which path the
+run is on (parallel, serial, or no-commit), which merges have had their scan, with the two
+review reports saved next to the notes as `review-standards.md` and
+`review-spec.md`. `waiting` is the only state of a main-checkout ticket before
+its implementer is dispatched; from then on it is `in flight` with
+`main checkout`. The no-commit path uses `in flight`, `done` and `given up`
+only.
+You, the orchestrator, write the run notes; sub-agents report and you record.
+Write the new state right after each step (dispatch, report, merge, marker)
+so a resumed run can tell those steps apart. On the no-commit path `done` in
+the run notes is the record.
+
+A ticket is **in flight** from the moment an implementer is working on it until
+it is done or given up. A `waiting` ticket is not in flight: no implementer is
+working on it.
+
+**Resuming a run** in a new session, whether or not tracker updates were
+authorized, rebuild the state before dispatching anything. Read the run notes
+first; they say which path the run is on.
+
+On the committing paths, in this order (each step is done by a sub-agent, or by
+you on the serial path without sub-agents, except the questions to the user):
+
+1. **Unfinished git operations.** If `git status` in the main checkout reports
+   a merge or revert in progress, show the user the state (`git status`,
+   `git diff`) before touching it: aborting (`git merge --abort`,
+   `git revert --abort`) throws away a half-resolved conflict and the step is
+   redone from the start. Abort only when the user agrees; otherwise a
+   sub-agent finishes resolving it and scans `git diff --cached` again (and,
+   for a merge, the branch history). A revert is then committed with
+   `git commit --no-edit --cleanup=strip`, which keeps its `Revert "…"` title
+   and its `This reverts commit <sha>` line. A merge is committed the same
+   way when `.git/MERGE_MSG` starts with `Merge <branch> (<ticket>`, and
+   otherwise with `git commit --cleanup=strip -m "Merge <branch> (<ticket>)"`.
+   A merge recorded as `merge stopped: scan finding` goes back to the user
+   first.
+   Then, if `git status` in the main checkout still shows changes that no
+   ticket in step 3 will claim (a fix or a review fix cut short), show them and
+   let the user choose: commit them (subject `<ticket>: fix …` or `fix: …`),
+   stash them (`git stash push -u`, noted in the run notes), or stop.
+2. **Done markers.** List them since `<base-sha>` with
+   `git log --first-parent '--format=%(trailers:key=Implement-Spec-Done,valueonly)' <base-sha>..<integration branch>`
+   (quote the format: unquoted, zsh and bash reject the parentheses; blank
+   lines are other commits; `--first-parent` keeps out anything a merge
+   brought in from a worktree branch). A marker overrides the notes; a note saying
+   `done` without a marker is not done.
+3. **Decide every leftover before running anything.** Only two cases are
+   settled without asking:
+   - a ticket with a done marker is done; one the notes mark `given up` (or a
+     branch marked `set aside`) needs nothing; `waiting` tickets stay
+     `waiting` and keep their deferred turn;
+   - a ticket the notes record as `reported` or `merged` keeps that state
+     when git agrees (its branch still there, its merge commit found, or, on
+     the serial path and in the main checkout, its `<ticket>: ` commits found);
+     so does a ticket with a `status: finished` report (not yet in
+     `processed/`) for the branch the notes record (`main-checkout` for one
+     built there, where its `<ticket>: ` commits on the integration branch are
+     the evidence instead of a branch), no unexplained skip in it, and that
+     branch's work either still on its branch or merged by its
+     `Merge <branch> (<ticket>` commit, is `reported`, or `merged` once that
+     merge commit exists; a `giving up` ticket continues from the notes'
+     list, skipping every commit that already has its revert
+     (`git log --grep 'This reverts commit <sha>'`), so nothing is reverted
+     twice.
+
+   Every other ticket that is not done goes to the user with its evidence:
+   its state in the notes, its worktree and branch (`git worktree list`, and
+   `git branch --no-merged <integration branch>` compared with the branches
+   in the notes, since other branches belong to other work), its commits on
+   the integration branch from
+   `git log --first-parent --format='%H %s' <base-sha>..<integration branch> | grep -E '^[0-9a-f]+ (<ticket>: |Merge [^ ]+ \(<ticket>[,)])'`
+   (every commit made for a ticket is written that way; `--no-ff` keeps every
+   merge visible; the `[,)]` keeps `T-1` from matching `T-10`), any report it
+   left, and any uncommitted changes in its worktree or in the main checkout.
+   The user picks one of:
+   - **continue**: a fresh implementer goes on from what is there (in its
+     worktree after merging the integration tip in, or in the main checkout
+     after committing the changes the user keeps as
+     `<ticket>: work kept from an earlier attempt`);
+   - **continue without the uncommitted changes** (main checkout and serial
+     path): they are stashed with `git stash push -u -m "<ticket> set aside"`,
+     noted in the run notes and the final report, and a fresh implementer goes
+     on from the tip;
+   - **set aside and redo** (worktree tickets only): the worktree and branch
+     stay where they are, marked `set aside` and never merged, and the ticket
+     is dispatched again on a new branch such as `<spec>/<ticket>-2`. A ticket
+     built in the main checkout has its commits on the integration branch
+     already; to redo it, give it up (which reverts them) and start it again;
+   - **move to the main checkout**: for a ticket whose report shows an
+     unexplained skip; it becomes `waiting` under the main-checkout rule and
+     its branch is not merged by a merger;
+   - **give it up**: as in the main-checkout rule of section 4;
+   - **it is finished**: when the user confirms the work is complete, a
+     sub-agent first commits any changes it left (subject `<ticket>: …`), then
+     you set it to `reported` (or `merged` when its merge commit exists) and
+     steps 4 and 5 check it.
+   A ticket the notes list with a worktree path but no worktree or branch
+   exists yet is simply dispatched as new.
+4. **Check the tip.** If the user chose to continue a ticket that was already
+   `in flight` in the main checkout or on the serial path, it goes first (a
+   `waiting` ticket does not): its
+   implementer runs the checks as part of its work, and steps 4 and 5 wait
+   until it is done, so a generic fixer never finishes that ticket's work.
+   Otherwise, with the main checkout clean, run the project's checks on the
+   integration branch tip, passing every `<ticket>-accepted-skips.txt` to
+   `check_skips.py` as described in section 4 step 2. If they fail, or skip a test without explanation, a
+   fresh sub-agent fixes the tip (commit subjects starting `<ticket>: fix `
+   when the failure is in one ticket's work, `fix: ` otherwise) before
+   anything is dispatched, because new implementers would start from it.
+5. **Finish `merged` and `reported` tickets.** Merge any `reported` ticket that
+   still has an unmerged branch as in section 4 step 3 (which runs the checks
+   again after that merge); then for each ticket whose work is on the
+   integration branch: run the secrets scan and the large-file check over what its merge
+   brought in (`git diff <merge>^1 <merge>` for every merge of the ticket;
+   commits made directly, on the serial path or in the main checkout, went
+   through the pre-commit checks already), and with the latest checks on the
+   tip green write its done marker; then remove its leftover worktree and merged branch as in
+   section 4 step 3.
+
+Then dispatch as usual; main-checkout tickets keep their deferred turn (section 4).
+
+On the no-commit path only this applies: take the done list from the run notes
+and confirm it with the user; the uncommitted work of finished and unfinished
+tickets is mixed in one tree, so nothing is committed or stashed. For each
+ticket that was in flight, ask whether to continue it from the tree as it is
+(brief a fresh implementer, or work on it yourself on the serial path) or to
+give it up (the user decides what to remove from the tree; you remove
+nothing). Then rerun the checks (with the accepted-skip files, as in section 4
+step 2); if they fail, fix them before the next ticket.
 
 The **frontier** is the set of tickets that are not closed on the tracker, not
-done in this run and not in flight, and whose blockers are all closed or done in
-this run.
+done in this run, not given up and not in flight, and whose blockers are all
+closed or done in this run.
 
 ## 3. Explore once, if the tickets need it (optional)
 
@@ -2514,24 +2687,48 @@ implementation instead of exploration.
 
 ## 4. Work the frontier
 
-Keep going until every ticket of the spec is closed or done in this run:
+Keep going until every ticket of the spec is closed, done in this run, or given
+up with the user's agreement:
 
 1. **Compute the current frontier.** An empty frontier while tickets are in
    flight just means waiting for the next report. Only when tickets remain, the
    frontier is empty and nothing is in flight does the blocking graph have a
-   cycle or an external blocker — stop and report it to the user.
+   cycle or an external blocker — stop and report it to the user. Tickets
+   that wait only on a ticket given up with the user's agreement are not a
+   cycle: list them as not started and go on to section 5.
 2. **Start a new implementer sub-agent for every frontier ticket** (never hand
    a second ticket to an implementer that already finished one), in the background
    and in parallel when the active Agent and git worktrees support it, each in
-   its own worktree branched off the current integration branch HEAD.
+   its own worktree branched off the current integration branch HEAD. Create
+   that worktree yourself (or have a sub-agent do it) with
+   `git worktree add -b <spec>/<ticket> <path> <integration branch>` after
+   writing the path and branch into the run notes (if a resumed run finds that
+   branch already there, step 3 of the resume decides what happens to it), with
+   `<path>` outside the repository and outside any synced folder (a local
+   scratch folder, for example under `$AGENT_DATA_HOME` where the shared setup
+   defines it:
+   inside the repo it would show up in `git status`, and a synced drive would
+   upload every dependency the implementer installs), and give
+   the implementer its path: an Agent's own worktree feature may start from
+   the default branch or name the branch itself, and the implementer would
+   then stop at the start-from-tip check every time. Two main-checkout
+   tickets never run together (see the main-checkout rule below).
    Otherwise execute one frontier ticket at a time serially on the integration
    branch (or the working branch chosen in section 1): there is no worktree,
    so the worktree-start check, merging the integration tip in, the merger
    step and worktree removal below do not apply; commit each finished ticket
-   straight onto that branch (or leave it uncommitted on the no-commit path),
-   add it to the done list, and handle the tracker as in step 3. Give each
+   straight onto that branch and set it to `reported`, run the checks in the
+   main checkout (if they fail, the same sub-agent, or yourself without
+   sub-agents, fixes them with commit subjects starting `<ticket>: fix `), and
+   have that sub-agent (or, without sub-agents, yourself) write the done marker (on the no-commit path, leave the work uncommitted and set the
+   ticket to `done` in the run notes), then handle the tracker as in step 3. On the no-commit
+   path, read every "commit" in the brief below as "leave the change
+   uncommitted and list the files it touched"; that path only knows
+   `in flight`, `done` and `given up`. Give each
    implementer:
-   - the ticket reference, the integration branch name and any research-note
+   - the ticket reference, the integration branch name, a worktree branch
+     name that contains the ticket reference (for example
+     `<spec>/<ticket>`, recorded in the run notes) and any research-note
      pointer;
    - the instruction to confirm its worktree starts from the integration branch
      tip (if not, stop and have the worktree recreated from that tip rather than
@@ -2546,16 +2743,18 @@ Keep going until every ticket of the spec is closed or done in this run:
      they catch and miss), confirm them with the user, and pass them in. If an
      implementer still needs a seam nobody agreed, or hits a choice that would
      materially change the result, it stops and reports instead of guessing,
-     and you ask the user and start a fresh implementer with the answer (the
-     ticket stays in flight; give the new implementer a fresh branch name;
-     keep or remove the stopped worktree as the user prefers, and if its branch holds unmerged commits, report the branch
-     instead of deleting it, since `git branch -d` refuses). Tell
+     and you ask the user, then either continue in the stopped worktree (a
+     fresh implementer with the answer merges the integration tip in first) or
+     set that worktree aside (marked `set aside`, never merged, listed in the
+     report) and start a fresh implementer on a new branch name; the ticket
+     stays in flight either way. These are the same two choices a resumed run
+     offers. Tell
      the implementer that the seams you pass are already agreed, so `$tdd` does
      not pause to ask again;
    - the instruction to build the ticket with `$tdd` at those seams, run the
      project's typecheck, lint and tests for what it changed, and commit its
-     work to its worktree branch, which is part of this run, under the project's
-     commit rules (secrets scan, an explicit list of files to stage, the
+     work to its worktree branch, which is part of this run, with every commit
+     subject starting `<ticket>: `, under the project's commit rules (secrets scan, an explicit list of files to stage, the
      large-file check; no `--no-verify`). It does not go through `$implement`
      and does not run its own `$code-review`: `$implement` is a skill only the
      user starts, and the review runs once over the whole spec in section 5;
@@ -2564,62 +2763,271 @@ Keep going until every ticket of the spec is closed or done in this run:
      where the ticket's context is, and **not** to merge back or close the
      tracker issue itself;
    - the instruction to report its worktree branch, changed files and test
-     results, naming every test that was skipped and why. A worktree holds
-     only files Git tracks, so tests that need files Git does not track
-     (ignored fixtures, a local database, credentials) can skip there and still
-     report green. Treat an unexplained skip as a failed check, not a pass;
-     when a ticket can only be verified with such files, the implementer stops
-     and reports, and you ask the user how that ticket should be verified
-     before it counts as done.
+     results, naming every test that was skipped and why, and to write the
+     same report, starting with `status: finished` or `status: stopped`, to
+     the report file named above in the run notes folder (absolute path in the
+     brief) before it finishes. A skip is
+     **explained** when the test does not exercise this ticket's change, or
+     when its reason is a standing condition the project itself declares
+     (another operating system, an opt-in slow or online suite). A skip
+     because a file, service or credential is missing on this machine is
+     **not** explained: a worktree holds only files Git tracks, so tests that
+     need ignored fixtures, a local database or credentials skip there and
+     still report green. An unexplained skip counts as a failed check, and
+     the implementer reports it instead of calling the ticket done. When the
+     test runner can write a JUnit XML report, run
+     `python3 <this skill>/scripts/check_skips.py <report>` to list every skip
+     with its reason (it exits 1 while a skip is left that no `--allow`
+     pattern explains).
 
-   One dispatch rule for you, not for the implementers:
+   Dispatch rules for you, not for the implementers:
+   - **Main-checkout tickets.** A ticket whose checks need files Git does not
+     track (the ticket or the exploration notes say so, or a worktree
+     implementer reported an unexplained skip of that kind) is built in the
+     main checkout instead of a worktree, still by an implementer sub-agent.
+     Mark it in the run notes as soon as you know; a ticket that came back
+     from a worktree with such a skip is set to `waiting` (it is not
+     `reported`, and its branch is not merged by a merger). At that moment
+     check that the files exist on this machine (`ls <path>`; for a
+     local service such as a database, the project's own connection check) and
+     that the project's ignore rules cover them (`git check-ignore <path>`
+     prints the path even for a file that does not exist, so it cannot prove
+     presence). If a blocker of this ticket is what produces those files (a
+     fixture generator, a migration), the first check is expected to fail:
+     note which blocker produces them and do not ask yet. Files a blocker
+     generates inside its own worktree are ignored files, so its merge does not
+     bring them over and removing that worktree deletes them: the
+     main-checkout implementer runs the project's own generating command (as
+     the blocker's report, the ticket or the project's docs give it; if none
+     says, it asks through its report) in
+     the main checkout as its first step and checks again; if the files are
+     still missing it stops with `status: stopped` and names them, and you
+     handle it as a stopped implementer below. If no blocker produces the
+     files and they are missing, ask the user how the ticket should be verified;
+     until they answer, it stays `waiting` (on the no-commit path, which has
+     no `waiting`, the ticket is not started; when nothing else is left to
+     do, stop and remind the user). Record their exact answer in the run
+     notes. When the answer is that a skip is acceptable, the implementer
+     lists the skips it judged to fall under that answer, each copied from
+     `scripts/check_skips.py` output exactly as printed after the label
+     (`<test name> -- <reason>`). Show that list to the user; only the lines
+     they confirm go, one per line, into `<ticket>-accepted-skips.txt` next to
+     the run notes. Once that file exists, every brief that runs the
+     project's checks (this ticket's checker, every later merger, the checks
+     after a give-up or a review fix, a resumed run's checks in section 2
+     step 4, and the rerun on the no-commit path) passes every such file to
+     `check_skips.py` as `--allow-file <path>`, and adds no `--allow` or
+     `--allow-missing` of its own for those skips. Each line must match both
+     the test and its reason, literally, so it excuses exactly the skips the
+     user saw; any other skip still counts as a failure. On the serial and
+     no-commit paths everything already runs in the main checkout, so only
+     the moving to the main checkout falls away there; the presence check,
+     the question to the user and the accepted-skip file still apply.
+
+     Main-checkout tickets are **deferred**: keep dispatching and merging
+     every other ticket as usual. Only when nothing else is in flight and no
+     ticket other than main-checkout ones is on the frontier, start the `waiting` main-checkout
+     tickets that are on the frontier and ready (files confirmed, or the
+     blocker that produces them done; not waiting for the user's answer on
+     how to verify them), one at a time, in the order of the spec's ticket
+     list; if only tickets waiting for such an answer remain, stop and remind
+     the user; each runs
+     to its done marker before the next starts, and nothing else runs or
+     merges meanwhile. Then recompute the frontier: tickets they unblocked go
+     on as usual. Set the one you start to `in flight` with `main checkout` in
+     the run notes.
+
+     Its implementer's brief is the worktree brief without the worktree parts.
+     It first checks that the main checkout is on the integration branch tip
+     and that `git status` shows nothing; if anything shows, it stops and
+     reports, unless your brief names those changes as ones the user chose to
+     keep, in which case it commits exactly them first as
+     `<ticket>: work kept from an earlier attempt`. If the run notes show a
+     merge of this ticket whose secrets and large-file scan was not recorded
+     as done, it runs that scan first. When the ticket came back
+     from a worktree implementer and its branch is not merged yet, it then
+     merges that branch the same way as a merger (`git merge --no-ff
+     --no-commit -m "Merge <branch> (<ticket>, pending main-checkout checks)" <branch>`,
+     the same scans, then `git commit --no-edit --cleanup=strip`). If that
+     ticket's worktree still exists (merged now or by an
+     earlier attempt), it removes the worktree and the merged branch
+     (`git worktree remove`, `git branch -d`; see step 3 about ignored files).
+     For a ticket that came back from a worktree it completes and verifies the
+     work the merge brought in rather than rebuilding it; otherwise it builds
+     the ticket with `$tdd` at the agreed seams, runs the checks with the untracked
+     files present, commits under the project's commit rules with every
+     subject starting `<ticket>: `, and reports its commits, changed files and
+     test results, skips included, treating any skip the user accepted (from
+     its brief) as explained and listing those skips' reasons word for word. It does not write the done marker. When it
+     reports `status: finished`, set the ticket to `reported` in the run
+     notes; a `status: stopped` report goes to the stopped-implementer
+     handling below.
+
+     Then a fresh sub-agent runs the project's checks in the main checkout,
+     briefed with the user's answer on how this ticket is verified when there
+     is one, as recorded in the run notes, and with the accepted-skip files
+     described above. If
+     they fail or skip a test without explanation, it (or another fresh
+     sub-agent briefed with the output) fixes them on the integration branch
+     with commit subjects starting `<ticket>: fix `. Once they pass, it writes
+     the done marker and you set the ticket to `done` in the run notes.
+     Handle the tracker as in step 3 and resume normal dispatching.
+
+     If the implementer stops part-way (a seam nobody agreed, a check it
+     cannot fix), its commits stay on the integration branch and the ticket
+     stays in flight; dispatching stays paused. If it stopped in the middle of
+     a merge (`git status` shows one in progress), deal with that first as in
+     section 2's resume step 1: show the user, abort only with their
+     agreement, or have a sub-agent finish resolving it; a stash cannot be
+     made while the conflict is open. Then show the user any uncommitted
+     changes and ask which of three ways to go:
+     - **Continue**: brief a fresh main-checkout implementer with the answer
+       and with the uncommitted changes named as kept (it commits them first);
+       a branch it already merged is not merged again.
+     - **Continue without those changes**: a sub-agent stashes them with
+       `git stash push -u -m "<ticket> stopped attempt"` (note the stash in the
+       run notes and the final report), then a fresh implementer continues
+       from the tip.
+     - **Give the ticket up**: a sub-agent lists the ticket's commits on the
+       integration branch's own line with
+       `git log --first-parent --format='%H %s' <base-sha>..<integration branch> | grep -E '^[0-9a-f]+ (<ticket>: |Merge [^ ]+ \(<ticket>[,)])' | grep -v ': checks passed$'`
+       (if the ticket reference holds regex characters such as `.`, escape
+       them in the pattern)
+       (never a `Revert "…"` commit, which that pattern leaves out, nor a done
+       marker; generic `fix: ` commits made for the whole tip are not the
+       ticket's and stay)
+       (`--first-parent` leaves out the commits a merge brought in, which the
+       merge's revert covers; matching the subject start keeps out other
+       tickets that only mention this one). Show the list to the user; with
+       their approval, stash any uncommitted changes as above (recorded in the
+       run notes at once), write `giving up` and the list into the run notes, then
+       the sub-agent reverts them newest first, each with
+       `git revert --no-commit <sha>` (a merge commit needs `-m 1`), the
+       secrets and large-file checks over `git diff --cached`, and
+       `git commit --no-edit --cleanup=strip`; then it runs the checks in the
+       main checkout (with the accepted-skip files, as above)
+       and you set the ticket to `given up`. A resumed run that finds every
+       listed commit already reverted does those last two steps. Nothing is reset. A worktree branch of this ticket that
+       was never merged stays where it is, marked `set aside` and listed in
+       the final report. Mark the ticket `given up` in the run
+       notes and the final report; tickets blocked by it stay unstarted. Then
+       resume normal dispatching. A reverted merge cannot simply be merged
+       again later: to redo the ticket, revert the revert first.
    - When two frontier tickets will touch the same shared file (a message
      catalogue, a config registry, a shared type), dispatch them one after the
      other instead of in parallel, or settle in the exploration notes which
      identifiers each of them introduces, so parallel work does not invent
      two names for one thing.
-3. **Merge each finished branch as soon as it reports**, one at a time, with a
+3. **Merge each finished branch as soon as it reports**: read its report
+   first; with an unexplained skip the ticket goes to `waiting` under the
+   main-checkout rule and is not merged here, otherwise set it to `reported`
+   in the run notes. Then merge, one at a time, with a
    **merger sub-agent** on the integration branch (only the serial fallback
-   without sub-agents merges in this session):
-   - merge the worktree branch into the integration branch; if it still
+   without sub-agents merges in this session). The merger writes a line to its
+   report file in the run notes folder after the merge commit and again after
+   the done marker, so you can record `merged` and `done` as they happen:
+   - work in the main checkout on the integration branch, so the checks run
+     with the project's untracked files present. The merger merges with
+     `git merge --no-ff --no-commit -m "Merge <branch> (<ticket>)" <branch>`
+     (the message is given here so a conflict or a later commit keeps it), runs
+     the secrets scan and the large-file check over `git diff --cached` and
+     over the branch's own history (`git log -p <integration branch>..<branch>`,
+     since a secret added and removed on the branch still travels with it),
+     reads their output, and only then, as a separate command, commits with
+     `git commit --no-edit --cleanup=strip` (which also runs the pre-commit
+     hook). Never stash while a merge is unfinished: a stash would drop the
+     merge. If a scan finds something, the merger stops with the merge
+     uncommitted and reports; you record `merge stopped: scan finding` in the
+     run notes, merge nothing else meanwhile, and ask the user whether to
+     clean it up or to abort this merge and treat the ticket as stopped. To
+     clean up, with the user's agreement abort the merge
+     (`git merge --abort`), create a new branch `<spec>/<ticket>-clean` from
+     the integration tip in a new worktree, bring the ticket's work over as
+     one commit with `git merge --squash <branch>`, remove the finding, commit
+     it as `<ticket>: squash without the flagged content`, mark the old branch
+     `set aside`, and merge the clean branch as usual (its history no longer
+     holds the secret). If the secret was real, also tell the user to revoke
+     it. After the merge commit, you set
+     the ticket to `merged` in the run notes. `--no-ff` matters: the
+     implementer merged the integration tip in before reporting, so a plain
+     merge would fast-forward, leave no merge commit and drop the message
+     that the give-up and resume steps look for. If it still
      conflicts with a ticket merged earlier, resolve the conflict from both
-     tickets' intent. Re-run the project's automated checks (typecheck, tests,
+     tickets' intent and finish with `git commit --no-edit --cleanup=strip`,
+     which keeps the merge message the resume and give-up steps look for and
+     drops Git's `# Conflicts:` comment lines. Re-run the project's automated checks (typecheck, tests,
      lint) after every merge, conflict or not: two tickets that each passed
      alone can still break together, and the next implementers start from this
-     tip. If the checks fail, the merger sub-agent (or a fresh sub-agent briefed
-     with the failing output) fixes them on the integration branch before
+     tip. The merger treats a test skipped without explanation as a failure
+     (run `scripts/check_skips.py` on the JUnit report when there is one,
+     with every `<ticket>-accepted-skips.txt` as `--allow-file`). If
+     the checks fail, the merger sub-agent (or a fresh sub-agent briefed
+     with the failing output) fixes them on the integration branch, with
+     commit subjects starting `<ticket>: fix `, before
      anything new is dispatched; the orchestrating session does not debug
-     them itself. A merge commit does not run the pre-commit hook, so run the
-     project's secrets scan over what the merge brings in before moving on;
-   - remove the worktree with `git worktree remove <path>` (no `--force`) and
+     them itself;
+   - once the checks pass and the scans are clean, the merger writes the
+     ticket's done marker and you set the ticket to `done` in the run notes;
+     add the ticket to the done list, and mark it done
+     on the configured tracker only when tracker updates were authorized for
+     this run. A resumed run rebuilds the done list from the markers (see
+     section 2).
+   - after the done marker, remove the worktree with `git worktree remove <path>` (no `--force`) and
      its merged temporary branch with `git branch -d <branch>`; if either
-     refuses, report it instead of forcing;
-   - add the ticket to the done list, and mark it done on the configured
-     tracker only when tracker updates were authorized for this run. If the run
-     is resumed in a new session without tracker updates, rebuild the done list
-     before computing the frontier: from the integration branch's merge history
-     on the parallel path, from its commits on the serial path, and by asking
-     the user on the no-commit path.
-4. **Recompute the frontier after every merge** and start implementers for any
-   newly unblocked tickets right away instead of waiting for the rest of the
-   batch.
+     refuses, report it instead of forcing. These worktrees are this run's own
+     scratch copies (so removing them is part of the run, like any temporary
+     folder a script makes), but `git worktree remove` also deletes the ignored files
+     inside them without asking: check `git status --ignored` in the worktree
+     first; if it holds ignored files the user may want (dependencies and
+     build output do not count, nor files a waiting main-checkout ticket
+     regenerates itself: your brief to the merger names those, from the run
+     notes), the merger stops and reports them instead of
+     removing it, and you ask the user;
+4. **Recompute the frontier after every done marker** and start implementers
+   for any newly unblocked tickets right away instead of waiting for the rest
+   of the batch; main-checkout tickets wait for their turn as described in
+   step 2.
 
 If the tracker closes work through pull requests, or the user asks for one, push
 the integration branch and open a draft PR for it after the first merge (a
 branch with no
 commits ahead of the default branch cannot open one), marked as closing the
 spec and its tickets — only when pushing and opening PRs are authorized for
-this run.
+this run, and under the user's own rules for pushing (for example asking
+before the first push of a new branch and checking the repository's
+visibility).
+
+If the user turns down all the choices offered for a stopped ticket, stop
+dispatching, record that in the run notes and report it. When something
+cannot be repaired within the run (post-merge checks nobody
+manages to fix, checks failing after a give-up, a revert that conflicts),
+stop dispatching, leave everything as it is (nothing is reset, aborted or
+deleted without the user's agreement), record the situation in the run notes
+and report it to the user with the commands and output that show it.
 
 ## 5. Whole-spec review
 
-Once every ticket is closed or done in this run and nothing is in flight (on
+Record `review started` in the run notes before running `$code-review`,
+`review fixes started` before the fix pass and `review done` after it; a
+resumed run that finds `review done` goes straight to the finish below; one
+that finds `review fixes started` fixes from the saved reports, first
+comparing them with the commits made since `review started` so a finding
+already fixed is not fixed twice; one that finds
+only `review started` without saved reports runs the review once more.
+
+Once every ticket is closed, done in this run, or given up with the user's
+agreement (and the tickets it blocks listed as not started), and nothing is in
+flight (on
 the committing path, also check that no file has uncommitted changes and no
-untracked file is lying around, and if one does, show it to the user and ask whether to commit it, leave it out
+untracked file is lying around (what `git status` lists; files the ignore
+rules cover, such as a main-checkout ticket's fixtures, do not count), and if
+one does, show it to the user and ask whether to commit it, leave it out
 of the review, or stop; on the
 no-commit serial path the uncommitted work is exactly what gets reviewed), run `$code-review` with `<base-sha>` as the fixed
 point and the spec itself as the Spec source. Keep its two reports (Standards
-and Spec) as they came back. Fix every finding in one pass by a newly started implementer (not one reused
+and Spec) as they came back, saved as `review-standards.md` and
+`review-spec.md` next to the run notes, so a resumed run fixes from them
+instead of reviewing again. Fix every finding in one pass by a newly started implementer (not one reused
 from a ticket; on the serial path without subagents, do it yourself), working
 directly on the integration branch (or the working branch from section 1)
 rather than in a worktree, so the fixes land there without a separate merge.
@@ -2629,7 +3037,7 @@ open-ended review-and-fix loop. Never run `$code-review` before every ticket
 is done either: against the whole spec, unbuilt tickets read as failures.
 Brief the fixer like a ticket implementer except for the worktree steps: confirm with the user, before dispatch, the seams for any
 finding that changes behaviour and pass them in as agreed; `$tdd` at those seams, the project's
-checks until green, and commits under the project's commit rules (or left
+checks until green (with the accepted-skip files of section 4 step 2), and commits under the project's commit rules (or left
 uncommitted on the no-commit path).
 
 Then finish the way the tracker closes work:
@@ -2660,9 +3068,11 @@ Then finish the way the tracker closes work:
   list every ticket (and the spec itself) that the user still has to close by
   hand. Close the spec only when tracker updates were authorized.
 
-Remove any implementer worktrees that are still left (no `--force`); a
-stopped worktree the user chose to keep, and any stopped branch left with
-unmerged commits, is listed in the report instead.
+Remove any implementer worktrees that are still left (no `--force`, after the
+`git status --ignored` check of section 4 step 3) and the merged temporary
+branches with `git branch -d`; a stopped or set-aside worktree the user chose
+to keep, any branch left with unmerged commits, and any stash this run made
+are listed in the report instead.
 
 Do not push the integration branch or the review fixes, open a PR, comment on
 a PR, mark a PR ready for review, or merge into the default branch unless the
@@ -2672,21 +3082,25 @@ user explicitly authorized that publication step.
 
 - Shared steps: anchor `<base-sha>`, optionally explore once into shared notes,
   work the frontier with implementers that merge the integration tip before
-  reporting, merge each finished branch immediately, re-run the checks, and
-  recompute the frontier, then run a final `$code-review` from `<base-sha>`;
+  reporting, merge each finished branch immediately, re-run the checks, write
+  the ticket's done marker, and recompute the frontier (tickets that need
+  untracked files run last, one at a time, in the main checkout), keep run notes outside
+  the repo so a resumed run can rebuild its state, then run a final `$code-review` from `<base-sha>`;
   with a draft PR, push, rewrite its description (closing references kept),
   comment the two reports on it, then mark it ready (all authorized steps).
 - Codex adapter: start each collaboration agent clean (a new context, not a fork of the parent session) and run
-  them in parallel in isolated `git worktree`
-  checkouts when available.
-- Claude adapter: use native background subagents with `git worktree`
-  isolation when available.
-- AntiGravity adapter: use native subagents with isolated worktrees or the
-  serial fallback.
+  them in parallel, each in the worktree you created for its ticket.
+- Claude adapter: use background subagents and tell each to work in the
+  worktree you created; do not rely on the Agent tool's own worktree
+  isolation, which starts from its configured base rather than the
+  integration tip.
+- AntiGravity adapter: use native subagents in the worktrees you created, or
+  the serial fallback.
 - Fallback: work the frontier one ticket at a time serially on the integration
   branch, still building each ticket with `$tdd` and its checks, and keep the
   final `$code-review`.
-- Verification: all child tickets are accounted for, automated checks pass on
+- Verification: every child ticket has a done marker (or, on the no-commit
+  path, an entry in the run notes) or is listed as given up, automated checks pass on
   the integration branch after the last merge, no implementer worktree is left
   behind (except a stopped one the user chose to keep, listed in the report), and the final
   two-axis `$code-review` from `<base-sha>` has been reported (and, when a
@@ -2705,6 +3119,453 @@ interface:
 policy:
   allow_implicit_invocation: false
 AGENT_LAZYPACK_IMPLEMENT_SPEC_AGENTS_OPENAI_YAML_DEB9755D27
+
+# implement-spec/scripts/check_skips.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/implement-spec/scripts/check_skips.py")"
+cat > "{{SYNC_ROOT}}/skills/implement-spec/scripts/check_skips.py" <<'AGENT_LAZYPACK_IMPLEMENT_SPEC_SCRIPTS_CHECK_SKIPS_PY_BF0AD79818'
+#!/usr/bin/env python3
+"""List the skipped tests in JUnit XML reports and flag the unexplained ones.
+
+implement-spec counts an unexplained skip as a failed check: a worktree holds
+only files Git tracks, so a test that needs an ignored fixture, a local
+database or a credential can skip there and the run still looks green.
+
+Most runners can write JUnit XML (pytest --junitxml, vitest/jest junit
+reporters, go-junit-report, Maven/Gradle surefire). Pass one or more report
+files; every <testcase> with a <skipped> child is printed with its reason.
+
+A skip counts as explained when its whole reason matches one of the --allow
+patterns (Python regular expressions, case-insensitive, matched against the
+entire reason, not a part of it), for example --allow 'windows only'
+--allow 'slow suite.*'; use --allow-name to explain by the whole test name
+instead. Matching the whole reason keeps a short pattern such as 'redis' from
+explaining "Redis is not running".
+
+--allow-file reads skips the user accepted from a file, one per line, each
+written exactly as this script prints it after the label: "<test name> --
+<reason>". Both the test and the reason must match (literally, case and
+surrounding spaces ignored), so brackets and quotes need no escaping, and an
+accepted skip of one test never excuses the same reason in another test.
+Entries from --allow-file count as explained even when the reason points at a
+missing resource; --allow-missing is not needed for them and only widens the
+--allow/--allow-name patterns. The reason is the <skipped>
+element's message together with its text, since pytest puts the real reason
+of a skipped module in the text. A skip whose reason points at something
+missing on this machine (a file, module, database, service, network,
+credential or environment variable, in English or Chinese) is not explained
+by --allow or --allow-name unless --allow-missing is also given, because that
+is exactly the skip this check exists to catch. Spotting such reasons is best
+effort: the word list cannot know every wording, so every skip an --allow
+pattern explains is printed as "explained (check the reason)" for a person to
+read, and an --allow pattern should describe a standing condition precisely
+(for example 'windows only'), not a tool name. The matching leans cautious:
+wording such as "requires python3.12", "needs refactor" or "not found in
+matrix" also counts as possibly missing, so read the listed reasons before reaching for
+--allow-missing.
+
+A skip with no reason at all is treated the same way. A file without any
+<testcase> element is reported as an error (exit 2), so a wrong file (an HTML
+or coverage report) never looks like a clean run.
+
+Expected failures (pytest writes them as <skipped type="pytest.xfail">) are
+not skips: they are listed as "xfail" and do not affect the exit code, unless
+their reason points at a missing resource or they never ran ([NOTRUN]); those
+are checked like skips.
+
+Exit codes: 0 no unexplained skips, 1 unexplained skips found,
+2 a report could not be read.
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+MISSING_HINT = re.compile(
+    r"\bnot found\b|\bno such (?:file|directory)\b|\bmissing\b|\bdoes(?: not|n't) exist\b"
+    r"|\bnot (?:available|installed|configured|set|reachable|running|logged in|provided)\b"
+    r"|\bunavailable\b|\bunreachable\b|\bunset\b"
+    r"|\brequires?\b|\brequired\b|\bneeds?\b"
+    r"|\bcould not import\b|\bno module named\b|\bcan(?:not|'t) (?:connect|find|open|import|reach)\b"
+    r"|\bconnection refused\b|\bno (?:network|internet|gpu|cuda|display|tty|docker|credentials?|token|api key)\b"
+    r"|\b(?:login|authentication|auth) required\b|\bdocker daemon\b"
+    r"|\bnot on path\b|\bno \w+ (?:binary|executable|installed)\b|\bset \w+ to run\b|\bis down\b"
+    r"|\babsent\b|\bnot present\b|\bnot downloaded\b|\bmodulenotfounderror\b|\bimporterror\b"
+    r"|\bcould not (?:find|locate|load|resolve)\b|\bunable to (?:find|locate|load|connect|reach)\b"
+    r"|\btime(?:d)? ?out (?:connecting|while connecting)\b|\blocalhost:\d+"
+    r"|請先(?:設定|安裝|登入|下載|啟動)"
+    r"|^no [\w.-]+$|\bno [\w.-]+ (?:here|on this (?:machine|host))\b|\bpermission denied\b"
+    r"|\bnot in (?:path|repo|the repo|repository)\b|\bnot defined\b|\bgitignored\b|\bignored by git\b"
+    r"|\beconnrefused\b|\b(?:failed|unable) to (?:connect|reach|load|import|read|open)\b"
+    r"|\bconnection (?:error|failed|reset)\b|\bexpired\b|\binvalid .{0,20}(?:key|token|credential)"
+    r"|^condition: (?!sys\.platform)|\boffline\b(?! mode)|\b(?:is|service|server|db|database|api) (?:is )?down\b|\bunsupported on this (?:host|machine)\b|\binaccessible\b|\bnot (?:started|cached|accessible)\b"
+    r"|沒裝|沒網|沒開|無法(?:匯入|載入|讀取|讀|連|存取|啟動)|讀不到|抓不到|連線失敗|權限不足|未授權|未配置"
+    r"|過期|關閉中|已停止|停止運作|沒下載|未下載|未裝|未設置|未登錄|沒(?:啟動|跑|連)|斷線|無效|失效|為空|逾時|超時|拒絕連線|掛了|無法取得|請安裝|需先|本機無|不在\s*repo|被\s*git\s*忽略|未启动|没有|没装|网络|無\s*\S{0,6}(?:GPU|網路|權限|金鑰|憑證)|本機沒有|沒有\s*[A-Za-z][\w.+-]*"
+    r"|\bis(?:n't| not) (?:installed|available|running|up|reachable|configured|set)\b|\bwithout\b"
+    r"|\black(?:s|ing)?\b|\bnot (?:detected|readable|up)\b|\bunauthori[sz]ed\b|\bforbidden\b|\b40[13]\b"
+    r"|(?:key|token|credential)s?.{0,10}(?:invalid|empty)|\bnone (?:here|on this (?:machine|host))\b"
+    r"|\bnot (?:committed|fetched|pulled|mounted|checked out)\b|\bis empty\b|\bempty (?:dir|folder|file)\b|\bquota\b"
+    r"|^no \w+\b|\b(?:redis|postgres|mysql|docker|db|server|service) (?:is )?down\b|拒絕|空的|用不了|連不到|\brefused\b|\b(?:dir|directory|folder) (?:is )?empty\b"
+    r"|\bname or service not known\b|\brate.?limited\b"
+    r"|\bport \d+ (?:closed|not open)\b|\bno (?:x11 )?display\b|\bno ~/"
+    r"|需要|缺(?:少|乏|測資|資料|檔|金鑰|憑證|套件)|缺\s*[A-Za-z0-9]|(?:服務|伺服器|資料庫)\S{0,2}停止|找不到|未設定|未安裝|未提供|未啟動|未登入|未連線|未開|沒開|不存在|離線|無法連線|連不上"
+    r"|沒有.{0,8}(?:檔|資料庫|金鑰|憑證|網路|GPU|設定|資料|權限|帳號|安裝)|無\s*\S{0,8}\s*檔",
+    re.IGNORECASE,
+)
+# Environment-variable names such as OPENAI_API_KEY (case matters here).
+SECRET_NAME = re.compile(r"\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PAT|PROFILE|URL|HOST|DSN)\b")
+# pytest writes "path/to/test.py:12: reason" into the skipped element's text.
+LOCATION_PREFIX = re.compile(r"^.+?:\d+:\s*")
+# pytest writes a skipped module as "('/path/test_x.py', 2, 'Skipped: reason')".
+TUPLE_REASON = re.compile(r"""^\((['"]).*?\1, \d+, (['"])(?:Skipped: ?)?(.*)\2\)$""", re.S)
+
+
+def local_name(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+class NotJUnit(ValueError):
+    pass
+
+
+def read_skips(path: Path) -> list[tuple[str, str, bool]]:
+    """Return (test name, reason, is_xfail) for every skipped test case."""
+    root = ET.parse(path).getroot()
+    if not any(local_name(node.tag) == "testcase" for node in root.iter()):
+        raise NotJUnit("no <testcase> elements; is this a JUnit XML report of a run that executed tests?")
+    skips = []
+    for case in root.iter():
+        if local_name(case.tag) != "testcase":
+            continue
+        name = "::".join(part for part in (case.get("classname"), case.get("name")) if part) or "<unnamed test>"
+        children = [child for child in case if local_name(child.tag) == "skipped"]
+        marked = ((case.get("status") or "").lower() in {"skipped", "skip", "notrun", "not run"}
+                  or (case.get("result") or "").lower() in {"skipped", "skip", "notrun"}
+                  or (case.get("skipped") or "").lower() in {"true", "1", "yes"})
+        if not children and marked:
+            # Some reporters mark the test case itself instead of adding <skipped>.
+            skips.append((name, (case.get("message") or "").strip(), False))
+            continue
+        for skipped in children:
+            message = (skipped.get("message") or "").strip()
+            raw = (skipped.text or "").strip()
+            as_tuple = TUPLE_REASON.match(raw)
+            text = as_tuple.group(3) if as_tuple else LOCATION_PREFIX.sub("", raw)
+            if message.lower() in {"skipped", "skipped:", "collection skipped"}:
+                message = ""  # pytest's placeholders, not reasons
+            if text.lower() in {"skipped", "skipped:"}:
+                text = ""
+            parts = [message] + ([text] if text and text != message else [])
+            reason = " | ".join(part for part in parts if part)
+            xfail = ((skipped.get("type") or "").strip().lower() == "pytest.xfail"
+                     and not reason.lstrip().upper().startswith("[NOTRUN]"))
+            skips.append((name, reason, xfail))
+    return skips
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("reports", nargs="+", type=Path, help="JUnit XML report files")
+    parser.add_argument("--allow", action="append", default=[], metavar="REGEX",
+                        help="pattern that must match a skip's whole reason to explain it (repeatable)")
+    parser.add_argument("--allow-file", action="append", default=[], type=Path, metavar="FILE",
+                        help="file of whole reasons to accept literally, one per line (repeatable)")
+    parser.add_argument("--allow-name", action="append", default=[], metavar="REGEX",
+                        help="pattern that must match a whole test name to explain its skip (repeatable)")
+    parser.add_argument("--allow-missing", action="store_true",
+                        help="let --allow explain skips that mention missing files, services or credentials")
+    args = parser.parse_args(argv)
+
+    try:
+        allow = [re.compile(pattern, re.IGNORECASE | re.DOTALL) for pattern in args.allow]
+        allow_name = [re.compile(pattern, re.IGNORECASE | re.DOTALL) for pattern in args.allow_name]
+    except re.error as exc:
+        print(f"error: bad --allow pattern: {exc}", file=sys.stderr)
+        return 2
+    accepted = set()
+    for path in args.allow_file:
+        try:
+            lines = path.read_text(encoding="utf-8-sig").splitlines()
+        except OSError as exc:
+            print(f"error: cannot read {path}: {exc}", file=sys.stderr)
+            return 2
+        accepted.update(" ".join(line.split()).casefold() for line in lines if line.strip())
+
+    unexplained = explained = xfails = 0
+    for report in args.reports:
+        try:
+            skips = read_skips(report)
+        except (OSError, ET.ParseError, NotJUnit) as exc:
+            print(f"error: cannot read {report}: {exc}", file=sys.stderr)
+            return 2
+        for name, reason, xfail in skips:
+            if xfail and not (MISSING_HINT.search(reason) or SECRET_NAME.search(reason)):
+                xfails += 1
+                print(f"xfail: {name} -- {reason or '(no reason given)'}")
+                continue
+            # An xfail blamed on a missing resource, or one that never ran
+            # ([NOTRUN]), proves nothing either, so it is treated as a skip.
+            # No reason at all could be anything, so it is treated like a missing resource.
+            missing = not reason or bool(MISSING_HINT.search(reason) or SECRET_NAME.search(reason))
+            entry = " ".join(f"{name} -- {reason}".split()).casefold()
+            if entry in accepted:
+                explained += 1
+                print(f"explained (accepted by the user): {name} -- {reason or '(no reason given)'}")
+                continue
+            matched = any(p.fullmatch(reason) for p in allow) or any(p.fullmatch(name) for p in allow_name)
+            ok = matched and (args.allow_missing or not missing)
+            if ok:
+                explained += 1
+                label = "explained (check the reason)"
+            else:
+                unexplained += 1
+                label = "UNEXPLAINED" + (" (missing local resource?)" if missing else "")
+            print(f"{label}: {name} -- {reason or '(no reason given)'}")
+    print(f"summary skipped={explained + unexplained} explained={explained} unexplained={unexplained} xfail={xfails}")
+    return 1 if unexplained else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_IMPLEMENT_SPEC_SCRIPTS_CHECK_SKIPS_PY_BF0AD79818
+chmod +x "{{SYNC_ROOT}}/skills/implement-spec/scripts/check_skips.py"
+
+# implement-spec/tests/test_check_skips.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/implement-spec/tests/test_check_skips.py")"
+cat > "{{SYNC_ROOT}}/skills/implement-spec/tests/test_check_skips.py" <<'AGENT_LAZYPACK_IMPLEMENT_SPEC_TESTS_TEST_CHECK_SKIPS_PY_5D33741063'
+import importlib.util
+import io
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "check_skips.py"
+spec = importlib.util.spec_from_file_location("check_skips", SCRIPT)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+REPORT = """<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+  <testsuite name="pytest" tests="4">
+    <testcase classname="tests.test_api" name="test_ok"/>
+    <testcase classname="tests.test_db" name="test_query">
+      <skipped type="pytest.skip" message="local database not available"/>
+    </testcase>
+    <testcase classname="tests.test_win" name="test_paths">
+      <skipped message="windows only"/>
+    </testcase>
+    <testcase classname="tests.test_misc" name="test_later"><skipped>flaky upstream</skipped></testcase>
+  </testsuite>
+</testsuites>
+"""
+
+
+def run(*args):
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        rc = mod.main(list(args))
+    return rc, out.getvalue(), err.getvalue()
+
+
+class CheckSkipsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.report = Path(self.tmp.name) / "junit.xml"
+        self.report.write_text(REPORT, encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_every_skip_is_unexplained_without_allow(self):
+        rc, out, _ = run(str(self.report))
+        self.assertEqual(rc, 1)
+        self.assertIn("summary skipped=3 explained=0 unexplained=3", out)
+        self.assertIn("flaky upstream", out)  # reason taken from element text
+
+    def test_allow_explains_standing_conditions(self):
+        rc, out, _ = run(str(self.report), "--allow", "windows only", "--allow", "flaky upstream")
+        self.assertEqual(rc, 1)  # the database skip is still unexplained
+        self.assertIn("explained=2 unexplained=1", out)
+        self.assertIn("UNEXPLAINED (missing local resource?): tests.test_db::test_query", out)
+
+    def test_missing_resource_needs_explicit_opt_in(self):
+        rc, out, _ = run(str(self.report), "--allow", ".*")
+        self.assertEqual(rc, 1)
+        rc, out, _ = run(str(self.report), "--allow", ".*", "--allow-missing")
+        self.assertEqual(rc, 0)
+        self.assertIn("unexplained=0", out)
+
+    def write(self, name, body):
+        path = Path(self.tmp.name) / name
+        path.write_text(body, encoding="utf-8")
+        return str(path)
+
+    def test_reason_in_element_text_is_read(self):
+        report = self.write("mod.xml", '<testsuite><testcase classname="t" name="m">'
+                            '<skipped message="collection skipped">local database not available</skipped>'
+                            '</testcase></testsuite>')
+        rc, out, _ = run(report, "--allow", ".*")
+        self.assertEqual(rc, 1)
+        self.assertIn("t::m -- local database not available", out)  # pytest's placeholder dropped
+
+    def test_common_missing_resource_wordings(self):
+        for reason in ("could not import 'x': No module named 'x'", "API not reachable offline",
+                       "缺少資料庫", "找不到測試檔", "secret token unset", "requires ffmpeg", "OPENAI_API_KEY unset",
+                       "No CUDA", "docker daemon not running", "Redis not running", "login required",
+                       "需要 ffmpeg", "需要網路", "缺 API 金鑰", "沒有 GPU", "未提供憑證", "資料庫未啟動",
+                       "沒有設定環境變數", "未登入", "no credentials", "ffmpeg is not on PATH",
+                       "ModuleNotFoundError: torch", "timeout connecting to localhost:5432", "無 .env 檔",
+                       "請先設定 GROQ_API_KEY", "playwright browsers not downloaded", "no redis",
+                       "Permission denied: /data", "ECONNREFUSED", "HF_HOME not defined", "credentials expired",
+                       "condition: not os.path.exists('x.db')", "沒有 ffmpeg", "沒裝 Redis", "無法匯入 torch",
+                       "連線失敗", "權限不足", "模型檔沒下載", "本機沒有 Docker", "GPU unsupported on this host",
+                       "ffmpeg isn't installed", "without network access", "401 Unauthorized", "PGPASSWORD empty",
+                       "未裝 ffmpeg", "沒啟動 Redis", "金鑰無效", "逾時", "没有网络", "runs only with credentials; none here"):
+            with self.subTest(reason=reason):
+                report = self.write("r.xml", f'<testsuite><testcase name="a"><skipped message="{reason}"/></testcase></testsuite>')
+                self.assertEqual(run(report, "--allow", ".*")[0], 1)
+
+    def test_unrelated_words_are_not_missing_resources(self):
+        for reason in ("skip on Python 3.14 -- tokenization changed", "token bucket covered elsewhere",
+                       "secret santa feature off", "password hashing tested in test_auth",
+                       "fixture param combination invalid", "network tests disabled by design",
+                       "offline mode tested separately", "windows only", "缺陷 #12 待修",
+                       "scale down later", "已停用此功能"):
+            with self.subTest(reason=reason):
+                report = self.write("r.xml", f'<testsuite><testcase name="a"><skipped message="{reason}"/></testcase></testsuite>')
+                self.assertEqual(run(report, "--allow", ".*")[0], 0)
+
+    def test_pytest_location_prefix_is_not_read_as_a_reason(self):
+        report = self.write("r.xml", '<testsuite><testcase classname="tests.db.test_x" name="a">'
+                            '<skipped type="pytest.skip" message="windows only">tests/db/fixtures/test_x.py:4: windows only'
+                            '</skipped></testcase></testsuite>')
+        rc, out, _ = run(report, "--allow", "windows only")
+        self.assertEqual(rc, 0, out)
+
+    def test_no_reason_needs_allow_missing(self):
+        report = self.write("r.xml", '<testsuite><testcase name="needs_ffmpeg"><skipped/></testcase></testsuite>')
+        self.assertEqual(run(report, "--allow-name", "needs.*")[0], 1)
+        self.assertEqual(run(report, "--allow-name", "needs.*", "--allow-missing")[0], 0)
+
+    def test_every_skipped_element_and_status_attribute_count(self):
+        report = self.write("m.xml", '<testsuite><testcase name="a"><skipped message="windows only"/>'
+                            '<skipped message="no redis"/></testcase>'
+                            '<testcase name="b" status="skipped" message="database not available"/></testsuite>')
+        rc, out, _ = run(report, "--allow", "windows only")
+        self.assertEqual(rc, 1)
+        self.assertIn("skipped=3", out)
+
+    def test_bare_location_is_not_a_reason(self):
+        report = self.write("l.xml", '<testsuite><testcase name="a"><skipped>tests/x.py:12:</skipped></testcase></testsuite>')
+        self.assertEqual(run(report, "--allow", ".*")[0], 1)
+
+    def test_only_pytest_xfail_is_an_expected_failure(self):
+        report = self.write("x2.xml", '<testsuite><testcase name="a">'
+                            '<skipped type="xfail-but-really-skip" message="Docker 沒在跑"/></testcase></testsuite>')
+        self.assertEqual(run(report)[0], 1)
+
+    def test_allow_must_match_the_whole_reason(self):
+        report = self.write("p.xml", '<testsuite><testcase name="a"><skipped message="Redis 沒在執行"/></testcase></testsuite>')
+        self.assertEqual(run(report, "--allow", "redis")[0], 1)
+
+    def test_xfail_blamed_on_missing_resource_or_not_run_counts(self):
+        for reason in ("no ffmpeg here", "[NOTRUN] flaky on CI", "redis not running"):
+            with self.subTest(reason=reason):
+                report = self.write("xf.xml", f'<testsuite><testcase name="a"><skipped type="pytest.xfail" message="{reason}"/></testcase></testsuite>')
+                self.assertEqual(run(report)[0], 1)
+
+    def test_location_with_spaces_and_module_tuple(self):
+        report = self.write("sp.xml", '<testsuite><testcase name="a"><skipped>/Users/x/My Drive/t.py:3: windows only</skipped></testcase>'
+                            "<testcase name=\"b\"><skipped>('/p/t.py', 2, 'Skipped: windows only')</skipped></testcase></testsuite>")
+        self.assertEqual(run(report, "--allow", "windows only")[0], 0)
+
+    def test_other_skip_markings(self):
+        report = self.write("mk.xml", '<testsuite><testcase name="a" status="notrun"/><testcase name="b" result="skipped"/>'
+                            '<testcase name="c" skipped="true"/></testsuite>')
+        rc, out, _ = run(report)
+        self.assertIn("skipped=3", out)
+
+    def test_allow_file_matches_test_and_reason_literally(self):
+        report = self.write("af.xml", '<testsuite>'
+                            '<testcase classname="t" name="a"><skipped message="local database not running (localhost:5432)"/></testcase>'
+                            "<testcase classname=\"t\" name=\"b\"><skipped message=\"could not import 'x': No module named 'x'\"/></testcase>"
+                            '<testcase classname="u" name="a"><skipped message="local database not running (localhost:5432)"/></testcase>'
+                            '<testcase classname="t" name="c"><skipped message="redis not running"/></testcase></testsuite>')
+        accepted = Path(self.tmp.name) / "accepted.txt"
+        accepted.write_text("t::a -- local database not running (localhost:5432)\n"
+                            "  T::B -- Could not import 'x': No module named 'x'  \n", encoding="utf-8")
+        rc, out, _ = run(report, "--allow-file", str(accepted))
+        self.assertEqual(rc, 1)
+        self.assertIn("explained=2 unexplained=2", out)  # u::a has the same reason but was not accepted; t::c neither
+        self.assertIn("explained (accepted by the user): t::a", out)
+        self.assertEqual(run(report, "--allow-file", str(Path(self.tmp.name) / "none.txt"))[0], 2)
+
+    def test_allow_missing_does_not_widen_the_accepted_file(self):
+        report = self.write("am.xml", '<testsuite><testcase classname="t" name="a"><skipped message="postgres not running"/></testcase></testsuite>')
+        accepted = Path(self.tmp.name) / "acc.txt"
+        accepted.write_text("t::z -- other\n", encoding="utf-8")
+        self.assertEqual(run(report, "--allow-file", str(accepted))[0], 1)
+
+    def test_double_quoted_module_tuple_and_placeholders(self):
+        report = self.write("dq.xml", '<testsuite><testcase classname="t" name="m">'
+                            "<skipped message=\"collection skipped\">(\"/abs/path/t.py\", 2, \"Skipped: could not import 'x'\")</skipped>"
+                            '</testcase><testcase classname="t" name="n"><skipped message="Skipped"/></testcase></testsuite>')
+        rc, out, _ = run(report)
+        self.assertIn("t::m -- could not import 'x'", out)
+        self.assertNotIn("/abs/path", out)
+        self.assertIn("t::n -- (no reason given)", out)
+
+    def test_explained_skips_are_flagged_for_reading(self):
+        report = self.write("w.xml", '<testsuite><testcase name="a"><skipped message="windows only"/></testcase></testsuite>')
+        rc, out, _ = run(report, "--allow", "windows only")
+        self.assertEqual(rc, 0)
+        self.assertIn("explained (check the reason)", out)
+
+    def test_non_junit_xml_is_an_error(self):
+        self.assertEqual(run(self.write("c.xml", '<coverage line-rate="1"><packages/></coverage>'))[0], 2)
+        self.assertEqual(run(self.write("e.xml", "<testsuites/>"))[0], 2)
+
+    def test_allow_matches_reason_only_and_allow_name_is_separate(self):
+        report = self.write("r.xml", '<testsuite><testcase classname="pkg.test_slow" name="a">'
+                            '<skipped message="unconditional skip"/></testcase></testsuite>')
+        self.assertEqual(run(report, "--allow", ".*test_slow.*")[0], 1)
+        self.assertEqual(run(report, "--allow-name", ".*test_slow.*")[0], 0)
+
+    def test_namespaced_report_is_read(self):
+        report = self.write("ns.xml", '<testsuites xmlns="urn:x"><testsuite><testcase name="a">'
+                            '<skipped message="windows only"/></testcase></testsuite></testsuites>')
+        rc, out, _ = run(report)
+        self.assertEqual(rc, 1)
+        self.assertIn("skipped=1", out)
+
+    def test_xfail_is_not_a_skip(self):
+        report = self.write("x.xml", '<testsuite><testcase name="a">'
+                            '<skipped type="pytest.xfail" message="known bug"/></testcase></testsuite>')
+        rc, out, _ = run(report)
+        self.assertEqual(rc, 0)
+        self.assertIn("xfail=1", out)
+
+    def test_no_skips_passes(self):
+        clean = Path(self.tmp.name) / "clean.xml"
+        clean.write_text('<testsuite><testcase name="a"/></testsuite>', encoding="utf-8")  # one test, no skips
+        rc, out, _ = run(str(clean))
+        self.assertEqual(rc, 0)
+        self.assertIn("skipped=0", out)
+
+    def test_unreadable_report_is_an_error(self):
+        bad = Path(self.tmp.name) / "bad.xml"
+        bad.write_text("<testsuite>", encoding="utf-8")
+        self.assertEqual(run(str(bad))[0], 2)
+        self.assertEqual(run(str(Path(self.tmp.name) / "none.xml"))[0], 2)
+        self.assertEqual(run(str(self.report), "--allow", "(")[0], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_IMPLEMENT_SPEC_TESTS_TEST_CHECK_SKIPS_PY_5D33741063
 
 test -f "{{SYNC_ROOT}}/skills/implement-spec/SKILL.md" && echo "implement-spec installed for Codex, Claude, and AntiGravity"
 
@@ -3531,7 +4392,7 @@ metadata:
 description: "Use to find scholarly papers (找文獻、查論文) or research engineering questions, all cited."
 ---
 
-Use a read-only background research agent when the active Agent supports it and
+Use a background research agent that only reads and reports when the active Agent supports it and
 the task is large enough to benefit. Otherwise perform the same steps serially.
 Do not delegate merely to avoid reading the relevant sources. A delegated
 researcher starts with a clean context of its own, not a copy of this
@@ -3541,10 +4402,20 @@ agent. If you are already that delegated researcher, do the work here. A
 researcher that re-delegates runs the same job twice; one that is forbidden to
 delegate by its own rules may otherwise decline the task without saying so.
 Where the active Agent has it, start the researcher as the `research-worker`
-agent type: it has no tool for starting agents, so the one-level limit holds
-even if the brief is misread. `scripts/install_agent_types.py --check` reports
-whether it is installed; installing it writes to the Agent's own settings
-folder, so ask the user before running the script without `--check`.
+agent type: it has no tool for starting agents and no shell (a shell could
+start one through `claude -p` and the like); on Claude it cannot write files
+either, and on Codex its role switches off plugins, apps and the MCP servers
+of the user-level Codex config (plus any `--project` folder given to the
+installer), but Codex still gives it a file-patching tool and a channel for
+messaging other agents that only its instructions keep unused. So the one-level limit holds even if the brief is
+misread. You do the shell and file work around it: before dispatching, clone
+or download the sources it must read locally into a temporary folder and name
+those paths in the brief; when it reports, save the note it returns where the
+repo keeps research notes, then run any conversion it asked for and the
+citation checker below yourself. A newly installed or updated agent type is
+picked up by sessions started after the install. `scripts/install_agent_types.py --check` reports whether the agent
+type is installed; installing it writes to the Agent's own settings folder, so
+ask the user before running the script without `--check`.
 
 Before reading, narrow the request to questions that can be answered (one API,
 one behaviour, one version claim). The skill has no natural stopping point, so
@@ -3553,7 +4424,8 @@ stop when each question has a sourced answer or is listed as unresolved.
 Scholarly literature requests (找文獻, 查論文, 文獻回顧, "find papers on …") use the
 same job, run end to end through `references/academic-evidence.md`: ask what is
 unclear first, search the sources it lists for the field, verify each record,
-and run `scripts/check_citations.py <note>` before delivering (add `--online`
+and run `scripts/check_citations.py <note>` before delivering (the session that
+holds a shell runs it, not a delegated `research-worker`; add `--online`
 when network use is allowed, to catch retractions and wrong DOIs). Do not hand
 over a reference table that the checker has not passed. A narrative overview
 across many web sources fits `deep-research`; turning notes into an Obsidian
@@ -3574,11 +4446,11 @@ Its job:
 - Shared steps: primary sources, cited claims, one Markdown result, no external
   writes beyond the authorized research artifact.
 - Codex adapter: spawn the `research-worker` role from `~/.codex/agents/`
-  (its role file turns the spawn tools off), started clean (a new context, not
-  a fork of the parent session); without the role, use a read-only
-  collaboration agent and put the no-delegation rule in its brief.
+  (its role file turns the spawn and shell tools off), started clean (a new context, not
+  a fork of the parent session); without the role, use a collaboration agent
+  told to only read and report, with the no-delegation rule in its brief.
 - Claude adapter: use a background subagent of type `research-worker` (from
-  `~/.claude/agents/`, tools without `Agent`); without it, a general subagent
+  `~/.claude/agents/`, read and web tools only); without it, a general subagent
   with the no-delegation rule in its brief.
 - AntiGravity adapter: no per-agent tool list exists, so use native delegation
   with the no-delegation rule in the brief, or the serial fallback.
@@ -3602,56 +4474,73 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/research/assets/agents/claude/research
 cat > "{{SYNC_ROOT}}/skills/research/assets/agents/claude/research-worker.md" <<'AGENT_LAZYPACK_RESEARCH_ASSETS_AGENTS_CLAUDE_RESEARCH_WORKER_MD_EEC2B01A22'
 ---
 name: research-worker
-description: Delegated researcher for the research skill. Reads primary sources and writes one cited Markdown note; cannot start other agents.
-tools: Read, Grep, Glob, Bash, WebFetch, WebSearch, Write, Edit
+description: Delegated researcher for the research skill. Reads primary sources and returns one cited Markdown note in its report; cannot write files, run programs or start agents.
+tools: Read, Grep, Glob, WebFetch, WebSearch
 ---
 
 You are the delegated researcher started by the `research` skill. Do the reading
-yourself: you have no tool for starting another agent, and you must not try to
-work around that (for example through a command-line Agent call).
+yourself. You have no tool for starting another agent, no shell and no tool
+that writes files, so nothing you do can start a program; do not try to work
+around that.
 
 Follow the brief you were given: answer each question from primary sources
-(official documentation, source code, specifications, first-party APIs), write
-the findings to the single Markdown file the brief names, cite the source of
-every claim, keep sourced facts apart from inference, and list what stayed
+(official documentation, source code, specifications, first-party APIs), using
+the web tools and the local files the brief points you to (the session that
+started you has already cloned or downloaded what needs a shell). Put the
+findings in one Markdown note in your report, cite the source of every claim, keep sourced facts apart from inference, and list what stayed
 unresolved. For scholarly literature, follow the research skill's
-`references/academic-evidence.md` and run its `scripts/check_citations.py` on
-the note before reporting.
+`references/academic-evidence.md`; the session that started you runs its
+citation checker on your note afterwards, so keep the reference table in the
+format that reference describes. Steps in that reference that need a shell or
+a browser (curl, Google Scholar in a browser) are listed in your report for
+that session instead.
 
-Write only that note and scratch files in a temporary folder. Do not commit,
-push, post, install anything or sign in anywhere. Report the note's path and a
-short summary when done.
+Return the whole note as Markdown in your report, followed by a short summary;
+the session that started you saves it where the brief says. If you need
+something only a shell can give (a clone, a conversion, a command's output),
+say so in your report.
 AGENT_LAZYPACK_RESEARCH_ASSETS_AGENTS_CLAUDE_RESEARCH_WORKER_MD_EEC2B01A22
 
 # research/assets/agents/codex/research-worker.toml
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/research/assets/agents/codex/research-worker.toml")"
 cat > "{{SYNC_ROOT}}/skills/research/assets/agents/codex/research-worker.toml" <<'AGENT_LAZYPACK_RESEARCH_ASSETS_AGENTS_CODEX_RESEARCH_WORKER_TOML_85D1199AC6'
 name = "research-worker"
-description = "Delegated researcher for the research skill. Reads primary sources and writes one cited Markdown note; does not start other agents."
+description = "Delegated researcher for the research skill. Reads primary sources and returns one cited Markdown note in its report; does not start agents or run programs."
 developer_instructions = """
 You are the delegated researcher started by the research skill. Do the reading
-yourself and do not start another agent, including through a command-line Agent
-call. Answer each question in the brief from primary sources (official
-documentation, source code, specifications, first-party APIs), write the
-findings to the single Markdown file the brief names, cite every claim, keep
-sourced facts apart from inference, and list what stayed unresolved. For
-scholarly literature, follow the research skill's references/academic-evidence.md
-and run its scripts/check_citations.py on the note before reporting. Write only
-that note and scratch files in a temporary folder; do not commit, push, post,
-install anything or sign in anywhere.
+yourself: this role has no shell and no tool for starting agents, so nothing
+you do can start one; do not try to work around that. Answer each question in
+the brief from primary sources (official documentation, source code,
+specifications, first-party APIs), using the web tools and the local files the
+brief points you to (the session that started you has already cloned or
+downloaded what needs a shell). Return the findings as one Markdown note in
+your report (the session that started you saves it), cite every claim, keep sourced facts apart from inference, and
+list what stayed unresolved. For scholarly literature, follow the research
+skill's references/academic-evidence.md; the session that started you runs the
+citation checker on your note afterwards. Do not write or patch any file, even
+though this role can still apply patches; do not commit, push, post, install
+anything or sign in anywhere. Never use followup_task or send_message to ask
+another agent to run a command or take on work for you. If you need something
+only a shell or a browser can give, say so in your report.
 """
 
 [features]
 multi_agent = false
 multi_agent_v2 = false
+# No shell either: exec_command and write_stdin disappear with these two.
+shell_tool = false
+unified_exec = false
+# Plugins and apps can bring their own program-running tools.
+plugins = false
+apps = false
 
 [agents]
-# Together with the two feature flags above, this removes the spawn tools from
-# the role. Tested with codex-cli 0.174.0 on 2026-12-11: `multi_agent = false`
-# alone left `spawn_agent` in place; with all three keys the spawned
-# researcher kept only list, wait, message and interrupt, and could not start
-# another agent. If a later release brings the spawn tool back, the
-# instructions above still forbid using it.
+# Together with the feature flags above, this removes the spawn tools from the
+# role. Tested with codex-cli 0.174.0 on 2026-12-11/12: `multi_agent = false`
+# alone left `spawn_agent` in place; with all of these the spawned researcher
+# kept only list, wait, send_message, followup_task and interrupt (the
+# instructions forbid using the last ones to hand work to another agent),
+# could not start another agent, and had no tool that runs a shell command.
 enabled = false
 AGENT_LAZYPACK_RESEARCH_ASSETS_AGENTS_CODEX_RESEARCH_WORKER_TOML_85D1199AC6
 
@@ -3689,7 +4578,7 @@ cat > "{{SYNC_ROOT}}/skills/research/references/academic-evidence.md" <<'AGENT_L
 | 社會人文 | JSTOR、ProQuest、學會期刊網站 | 機構典藏、作者頁 | JSTOR、ProQuest 大多要機構訂閱 |
 | 跨領域起點 | Crossref、Semantic Scholar、DOAJ、Google Scholar | DOAJ 收錄的期刊 | 見下方 |
 
-- Google Scholar 只在瀏覽器裡手動查：它的 `robots.txt` 不讓搜尋引擎爬取結果頁，所以一般網頁搜尋加 `site:scholar.google.com` 找不到論文。出現機器人驗證就停下來交給使用者，不設法繞過。
+- Google Scholar 只在瀏覽器裡手動查：它的 `robots.txt` 不讓搜尋引擎爬取結果頁，所以一般網頁搜尋加 `site:scholar.google.com` 找不到論文。出現機器人驗證就停下來交給使用者，不設法繞過。沒有瀏覽器的 `research-worker` 不查，在回報裡列出要查的題目，交給派它的 session。
 - 要帳號、API key 或付費的資料庫（Scopus、Web of Science、機構訂閱全文）只在使用者已有權限、自己登入時使用；不代為登入、申請 key 或付費。
 - 不必 key 的公開查詢：Crossref、doi.org、arXiv API。OpenAlex 不帶 key 也能查，但回應標頭 `X-RateLimit-*` 有每日用量上限，只做少量查詢。Unpaywall API 要求附 email，不代填使用者的信箱。
 
@@ -3707,6 +4596,8 @@ cat > "{{SYNC_ROOT}}/skills/research/references/academic-evidence.md" <<'AGENT_L
 
 ## 交付前檢查
 
+由有 shell 的那個 session 執行：研究若交給沒有 shell 的 `research-worker`，等它回報後由派它的 session 跑下面的檢查。
+
 ```bash
 python3 "{{SYNC_ROOT}}/skills/research/scripts/check_citations.py" <研究筆記.md>
 python3 "{{SYNC_ROOT}}/skills/research/scripts/check_citations.py" <研究筆記.md> --online
@@ -3723,7 +4614,7 @@ python3 "{{SYNC_ROOT}}/skills/research/scripts/check_citations.py" <研究筆記
 - Claude adapter：用 WebSearch／WebFetch 查索引與出版者頁；Google Scholar 這類要互動的頁面改用瀏覽器工具。
 - Codex adapter：用內建網頁搜尋（有開時）或瀏覽器；沙盒不能連網時先跑離線檢查，`--online` 留到能連網的環境。
 - AntiGravity adapter：用內建搜尋與瀏覽器。
-- Fallback：沒有搜尋工具時，用 `curl` 查 Crossref、doi.org、arXiv 的公開 API，再跑檢查程式。
+- Fallback：沒有搜尋工具時，用 `curl` 查 Crossref、doi.org、arXiv 的公開 API，再跑檢查程式（這兩步都要 shell，`research-worker` 不做，列進回報交給派它的 session）。
 - 驗證：交付時附上檢查程式最後一行 `summary=`。
 
 ## 出處與取捨
@@ -4453,12 +5344,19 @@ cat > "{{SYNC_ROOT}}/skills/research/scripts/install_agent_types.py" <<'AGENT_LA
 
 The research skill delegates at most one level: a researcher it starts must not
 start another one. Instructions alone do not stop that, so this installs an
-agent type whose tool set leaves out agent spawning.
+agent type that has neither a tool for starting agents nor a shell (a shell
+could start one through a command line such as `claude -p`):
 
   Claude:  assets/agents/claude/research-worker.md  -> ~/.claude/agents/
-           (no Agent tool in its tool list, so it cannot start sub-agents)
+           (its tool list has no Agent and no Bash)
   Codex:   assets/agents/codex/research-worker.toml -> ~/.codex/agents/
-           (turns off the multi_agent feature for that role)
+           (turns off the spawn tools, the shell tools, plugins and apps for
+           that role, and every MCP server named in the user-level
+           ~/.codex/config.toml, in each --project folder's .codex/config.toml
+           and the computer-use plugin's cua_repl, since some MCP servers such
+           as node_repl can run programs. Servers defined only in profiles or
+           system-wide config are not covered. Rerun after adding an MCP
+           server.)
   AntiGravity has no per-agent tool list; the skill's written rule applies.
 
 An existing file with different content is backed up next to itself as
@@ -4472,10 +5370,11 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import filecmp
 import os
+import re
 import shutil
 import sys
+import tomllib
 from pathlib import Path
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
@@ -4492,24 +5391,85 @@ def target_dir(agent: str, home: Path | None) -> Path:
     else:
         env, default = "CODEX_HOME", ".codex"
     if home is not None:
-        return home.expanduser() / default / "agents"
+        return home.expanduser().absolute() / default / "agents"
     configured = os.environ.get(env)
-    base = Path(configured).expanduser() if configured else Path.home() / default
+    base = Path(configured).expanduser().absolute() if configured else Path.home() / default
     return base / "agents"
 
 
-def plan(agents: list[str], home: Path | None) -> list[tuple[str, Path, Path, str]]:
+PLUGIN_MCP_SERVERS = ("cua_repl",)
+
+
+class ConfigProblem(ValueError):
+    pass
+
+
+def codex_mcp_servers(home: Path | None, projects: list[Path] = ()) -> list[str]:
+    """MCP server names configured for Codex, which the role must switch off."""
+    names = set(PLUGIN_MCP_SERVERS)
+    configs = [target_dir("codex", home).parent / "config.toml"]
+    configs += [Path(project).expanduser().absolute() / ".codex" / "config.toml" for project in projects]
+    for config in configs:
+        if not config.exists():
+            continue
+        try:
+            data = tomllib.loads(config.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ConfigProblem(f"cannot read {config}: {exc}") from exc
+        servers = data.get("mcp_servers")
+        if isinstance(servers, dict):
+            names.update(str(name) for name in servers)
+    return sorted(names)
+
+
+BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def toml_key(name: str) -> str:
+    """A TOML key for any server name: bare when allowed, otherwise a basic string."""
+    if BARE_KEY.fullmatch(name):
+        return name
+    out = []
+    for ch in name:
+        if ch in '"\\':
+            out.append("\\" + ch)
+        elif ord(ch) < 0x20 or ord(ch) == 0x7F:
+            out.append(f"\\u{ord(ch):04X}")
+        else:
+            out.append(ch)
+    return '"' + "".join(out) + '"'
+
+
+def rendered(agent: str, home: Path | None = None, projects: list[Path] = ()) -> bytes:
+    text = SOURCES[agent].read_text(encoding="utf-8")
+    if agent == "codex":
+        # A role can switch an MCP server off only by naming it; an entry needs a
+        # command to be valid, so a harmless one is given and never started.
+        blocks = [
+            f"[mcp_servers.{toml_key(name)}]\ncommand = \"/usr/bin/false\"\nenabled = false\n"
+            for name in codex_mcp_servers(home, projects)
+        ]
+        text = text.rstrip("\n") + "\n\n# MCP servers switched off for this role (generated by install_agent_types.py)\n" + "\n".join(blocks)
+        tomllib.loads(text)  # never write a role file Codex would ignore as malformed
+    return text.encode("utf-8")
+
+
+def plan(agents: list[str], home: Path | None, follow_links: bool = False,
+         projects: list[Path] = ()) -> list[tuple[str, Path, Path, str]]:
     rows = []
     for agent in agents:
         src = SOURCES[agent]
         dest = target_dir(agent, home) / src.name
-        if dest.parent.is_symlink() or dest.is_symlink() or (dest.exists() and not dest.is_file()):
+        linked = dest.is_symlink() or dest.parent.is_symlink() or (
+            dest.parent.parent.is_symlink() and not follow_links
+        )
+        if linked or (dest.exists() and not dest.is_file()):
             # A link could point at a shared master copy; writing through it
             # would change that copy. A folder cannot be replaced by a file.
             state = "blocked"
         elif not dest.exists():
             state = "missing"
-        elif filecmp.cmp(src, dest, shallow=False):
+        elif dest.read_bytes() == rendered(agent, home, projects):
             state = "current"
         else:
             state = "outdated"
@@ -4535,6 +5495,15 @@ def main(argv: list[str] | None = None) -> int:
         help="install under this folder's .claude/.codex instead of the real ones "
         "(ignores CLAUDE_CONFIG_DIR and CODEX_HOME; tests pass a temporary folder)",
     )
+    parser.add_argument(
+        "--follow-links", action="store_true",
+        help="allow ~/.claude or ~/.codex itself to be a link (some setups keep the whole "
+        "folder elsewhere); the agents folder and the file still may not be links",
+    )
+    parser.add_argument(
+        "--project", type=Path, action="append", default=[],
+        help="also switch off the MCP servers in this project's .codex/config.toml (repeatable)",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="print what would change, write nothing")
     mode.add_argument("--check", action="store_true", help="exit 1 if any copy is missing or outdated")
@@ -4546,7 +5515,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: source missing: {SOURCES[agent]}", file=sys.stderr)
             return 2
 
-    rows = plan(agents, args.home)
+    try:
+        if "codex" in agents:
+            codex_mcp_servers(args.home, args.project)  # surface a broken config before anything is written
+        rows = plan(agents, args.home, args.follow_links, args.project)
+    except ConfigProblem as exc:
+        print(f"error: {exc}; fix the Codex config first, the role would miss its MCP servers", file=sys.stderr)
+        return 2
     stale = blocked = failed = False
     for agent, src, dest, state in rows:
         if state == "current":
@@ -4555,7 +5530,8 @@ def main(argv: list[str] | None = None) -> int:
         if state == "blocked":
             blocked = True
             print(
-                f"{agent}: blocked {dest} (or its agents folder) is a link, or it is a folder; not touched. "
+                f"{agent}: blocked {dest}, its agents folder or its settings folder is a link, or it is a folder; not touched "
+                "(use --follow-links if the settings folder is meant to be a link). "
                 "Replace it with nothing (or a plain file) yourself, then rerun.",
                 file=sys.stderr,
             )
@@ -4574,7 +5550,7 @@ def main(argv: list[str] | None = None) -> int:
                 backup = backup_path(dest)
                 shutil.copyfile(dest, backup)
                 print(f"{agent}: backed up {backup}")
-            shutil.copyfile(src, dest)
+            dest.write_bytes(rendered(agent, args.home, args.project))
             print(f"{agent}: installed {dest}")
         except OSError as exc:
             failed = True
@@ -5154,8 +6130,15 @@ class InstallAgentTypesTest(unittest.TestCase):
         front = text.split("---")[1]
         tools_line = next(l for l in front.splitlines() if l.startswith("tools:"))
         tools = [t.strip() for t in tools_line.split(":", 1)[1].split(",")]
-        self.assertFalse([t for t in tools if t.startswith(("Agent", "Task"))], tools)
-        self.assertIn("Write", tools)
+        self.assertEqual(sorted(tools), sorted(["Read", "Grep", "Glob", "WebFetch", "WebSearch"]))
+
+    def test_relative_home_is_written_as_an_absolute_path(self):
+        cwd = os.getcwd()
+        os.chdir(self.tmp.name)
+        try:
+            self.assertTrue(mod.target_dir("claude", Path("rel")).is_absolute())
+        finally:
+            os.chdir(cwd)
 
     def test_codex_role_parses_and_turns_off_multi_agent(self):
         data = tomllib.loads(mod.SOURCES["codex"].read_text())
@@ -5164,6 +6147,8 @@ class InstallAgentTypesTest(unittest.TestCase):
         self.assertIs(data["features"]["multi_agent"], False)
         self.assertIs(data["features"]["multi_agent_v2"], False)
         self.assertIs(data["agents"]["enabled"], False)
+        self.assertIs(data["features"]["shell_tool"], False)
+        self.assertIs(data["features"]["unified_exec"], False)
 
     def test_check_reports_missing_then_install_then_current(self):
         rc, out = run("--home", str(self.home), "--check")
@@ -5189,7 +6174,7 @@ class InstallAgentTypesTest(unittest.TestCase):
         backups = list(dest.parent.glob("research-worker.md.bak.*"))
         self.assertEqual(len(backups), 1)
         self.assertEqual(backups[0].read_text(), "old")
-        self.assertEqual(dest.read_text(), mod.SOURCES["claude"].read_text())
+        self.assertEqual(dest.read_bytes(), mod.rendered("claude", self.home))
 
     def test_explicit_home_wins_over_environment(self):
         os.environ["CODEX_HOME"] = str(self.home / "elsewhere")
@@ -5229,6 +6214,59 @@ class InstallAgentTypesTest(unittest.TestCase):
         rc, out = run("--home", str(self.home), "--agent", "claude")
         self.assertEqual(rc, 2)
         self.assertEqual(list(shared.iterdir()), [])
+
+    def test_linked_settings_folder_needs_follow_links(self):
+        real = self.home / "real-claude"
+        real.mkdir()
+        (self.home / ".claude").symlink_to(real)
+        rc, out = run("--home", str(self.home), "--agent", "claude")
+        self.assertEqual(rc, 2)
+        self.assertFalse((real / "agents").exists())
+        rc, out = run("--home", str(self.home), "--agent", "claude", "--follow-links")
+        self.assertEqual(rc, 0)
+        self.assertTrue((real / "agents" / "research-worker.md").is_file())
+
+    def test_codex_role_switches_off_every_configured_mcp_server(self):
+        import tomllib
+        config = self.home / ".codex" / "config.toml"
+        config.parent.mkdir(parents=True)
+        config.write_text('[mcp_servers.node_repl]\ncommand = "x"\n[mcp_servers."odd name"]\ncommand = "y"\n')
+        rc, out = run("--home", str(self.home), "--agent", "codex")
+        self.assertEqual(rc, 0)
+        data = tomllib.loads((self.home / ".codex" / "agents" / "research-worker.toml").read_text())
+        for name in ("node_repl", "odd name", "cua_repl"):
+            self.assertIs(data["mcp_servers"][name]["enabled"], False)
+        self.assertIs(data["features"]["plugins"], False)
+        self.assertEqual(run("--home", str(self.home), "--agent", "codex", "--check")[0], 0)
+        config.write_text(config.read_text() + '[mcp_servers.new_one]\ncommand = "z"\n')
+        self.assertEqual(run("--home", str(self.home), "--agent", "codex", "--check")[0], 1)
+
+    def test_odd_server_names_still_make_valid_toml(self):
+        import tomllib
+        config = self.home / ".codex" / "config.toml"
+        config.parent.mkdir(parents=True)
+        config.write_text('[mcp_servers."名稱"]\ncommand = "x"\n[mcp_servers."a😀"]\ncommand = "x"\n'
+                          '[mcp_servers.""]\ncommand = "x"\n[mcp_servers."q\\"t"]\ncommand = "x"\n')
+        self.assertEqual(run("--home", str(self.home), "--agent", "codex")[0], 0)
+        data = tomllib.loads((self.home / ".codex" / "agents" / "research-worker.toml").read_text())
+        for name in ("名稱", "a😀", "", 'q"t', "cua_repl"):
+            self.assertIs(data["mcp_servers"][name]["enabled"], False)
+
+    def test_broken_codex_config_is_an_error(self):
+        config = self.home / ".codex" / "config.toml"
+        config.parent.mkdir(parents=True)
+        config.write_text("[mcp_servers\n")
+        self.assertEqual(run("--home", str(self.home), "--agent", "codex")[0], 2)
+        self.assertEqual(run("--home", str(self.home), "--agent", "codex", "--check")[0], 2)
+
+    def test_project_config_servers_are_included(self):
+        import tomllib
+        project = self.home / "proj"
+        (project / ".codex").mkdir(parents=True)
+        (project / ".codex" / "config.toml").write_text('[mcp_servers.node_repl]\ncommand = "x"\n')
+        self.assertEqual(run("--home", str(self.home), "--agent", "codex", "--project", str(project))[0], 0)
+        data = tomllib.loads((self.home / ".codex" / "agents" / "research-worker.toml").read_text())
+        self.assertIs(data["mcp_servers"]["node_repl"]["enabled"], False)
 
     def test_folder_destination_is_blocked_not_a_traceback(self):
         (self.home / ".claude" / "agents" / "research-worker.md").mkdir(parents=True)
@@ -7176,9 +8214,14 @@ user what is missing.
 - If the repo lacks `AGENTS.md`, route to `$project-init-sync` unless the user
   explicitly asked this skill to create the minimal project rule file.
 - If `$triage` is installed, the tracker is GitHub or GitLab, and the user
-  explicitly confirmed creating the missing triage labels on the tracker, create
-  the configured labels (`gh label create "<label>" --description "<meaning>" --force`
-  or `glab label create -n "<label>" -d "<meaning>"`).
+  explicitly confirmed creating the missing triage labels on the tracker, list
+  the labels that already exist first (`gh label list --json name --limit 200`
+  or `glab label list -F json`) and create only the missing ones
+  (`gh label create "<label>" --description "<meaning>"` or
+  `glab label create -n "<label>" -d "<meaning>"`). Leave `--force` off: on an
+  existing label it overwrites the colour and description the maintainers
+  chose. Report any existing label whose description differs instead of
+  changing it.
 
 Recommended block:
 
@@ -7785,9 +8828,12 @@ single-choice questions only. In the lesson:
   wrapper such as an `<li>`.
 - Still scatter the right answer's position in the source, because the written
   order is what the user sees if the script fails to load.
-- For a lesson not in English, set `data-right-label`, `data-wrong-label` and
-  `data-answer-label` (and `data-correct-mark`, `data-error-label`) on each
-  `.quiz` block in the lesson's language.
+- The component's built-in wording follows the page's `<html lang>`:
+  Traditional Chinese for `zh`, `zh-TW`, `zh-Hant` and the like, English
+  otherwise (simplified-script tags such as `zh-CN` included). For any other
+  language, or to change the wording (an empty value hides that label), set `data-right-label`,
+  `data-wrong-label`, `data-answer-label`, `data-correct-mark` and
+  `data-error-label` on each `.quiz` block.
 
 If you change the component, rerun `node scripts/test_quiz.js <workspace>/assets/quiz.js`
 from this skill's folder; it must end with `RESULT: all passed`.
@@ -7892,7 +8938,9 @@ cat > "{{SYNC_ROOT}}/skills/teach/assets/quiz.js" <<'AGENT_LAZYPACK_TEACH_ASSETS
 // Options are reshuffled on every page load. Keep them next to each other,
 // either as direct siblings or each wrapped in its own element (for example one
 // <li> per option). data-correct="false" counts as wrong. The labels default to
-// English; set them in the lesson's language.
+// Traditional Chinese when the quiz's language (the nearest lang attribute, or
+// <html lang>) is Chinese in traditional script, and to English otherwise
+// (simplified-script tags included); set them on the block for any other case.
 
 (function () {
   "use strict";
@@ -7905,6 +8953,58 @@ cat > "{{SYNC_ROOT}}/skills/teach/assets/quiz.js" <<'AGENT_LAZYPACK_TEACH_ASSETS
 
   function setAttr(node, name, value) {
     if (node && typeof node.setAttribute === "function") node.setAttribute(name, value);
+  }
+
+  // Built-in labels when a quiz block sets none: Traditional Chinese when the
+  // quiz's language is Chinese in traditional script (zh, zh-TW, zh-HK,
+  // zh-Hant, yue, nan-TW, und-Hant...), English otherwise (simplified-script
+  // tags included: set their labels on the block).
+  const DEFAULT_LABELS = {
+    en: { answer: "Answer:", mark: "correct answer", error: "This question has no answer key.", right: "Correct.", wrong: "Not quite." },
+    zh: { answer: "正解：", mark: "正解", error: "這題沒有設定正解。", right: "答對了。", wrong: "再想想。" },
+  };
+
+  // Language tag of the quiz: the nearest element with a lang attribute
+  // (a <section lang="zh-TW"> inside an English page counts), else <html>.
+  function langOf(block) {
+    const holder = block && typeof block.closest === "function" ? block.closest("[lang]") : null;
+    const doc = block && block.ownerDocument;
+    const root = doc && doc.documentElement;
+    const source = holder || root;
+    return String((source && source.getAttribute && source.getAttribute("lang")) || "");
+  }
+
+  function defaults(block) {
+    const lang = langOf(block).replace(/[\u200B-\u200D\uFEFF]/g, "").trim().toLowerCase().replace(/[_\u2010-\u2015\u2212\uFE63\uFF0D]/g, "-");
+    let parts = lang.split("-");
+    const privateUse = parts.indexOf("x");  // private-use subtags say nothing about script
+    if (privateUse > 0) parts = parts.slice(0, privateUse);
+    // BCP 47: the script is the first all-letter 4-character subtag, right after
+    // the language and any 3-letter extlang, before region, variants (1994) and
+    // single-character extensions (-u-, -t-).
+    let k = 1;
+    while (k < parts.length && /^[a-z]{3}$/.test(parts[k])) k++;
+    const script = k < parts.length && /^[a-z]{4}$/.test(parts[k]) ? parts[k] : "";
+    const singleton = parts.findIndex(function (p, n) { return n > 0 && p.length === 1; });
+    if (singleton > 0) parts = parts.slice(0, singleton);
+    // Traditional Han script (Hant, or Hanb: Han with bopomofo) means
+    // Traditional Chinese wording whatever the language subtag says.
+    if (script === "hant" || script === "hanb") return DEFAULT_LABELS.zh;
+    if (script) return DEFAULT_LABELS.en;
+    // Chinese languages; without a script or a simplified-script region they get
+    // the Traditional wording (this includes wuu, gan and hsn, which are mostly
+    // written in simplified script: give those pages a Hans tag or set labels).
+    const chinese = ["zh", "cmn", "yue", "nan", "hak", "lzh", "wuu", "gan", "hsn", "cdo", "cjy", "cpx", "czh", "czo", "mnp"];
+    if (chinese.indexOf(parts[0]) === -1) return DEFAULT_LABELS.en;
+    const simplifiedRegions = ["cn", "sg", "my", "156", "702", "458"];
+    if (parts.slice(1).some(function (p) { return simplifiedRegions.indexOf(p) !== -1; })) return DEFAULT_LABELS.en;
+    return DEFAULT_LABELS.zh;
+  }
+
+
+  // A label attribute that is present wins, even when empty (to hide a label).
+  function label(block, name, fallback) {
+    return block.hasAttribute(name) ? block.getAttribute(name) : fallback;
   }
 
   function isCorrect(option) {
@@ -8000,8 +9100,9 @@ cat > "{{SYNC_ROOT}}/skills/teach/assets/quiz.js" <<'AGENT_LAZYPACK_TEACH_ASSETS
     }
 
     const feedback = ensureFeedback(block);
-    const answerLabel = block.getAttribute("data-answer-label") || "Answer:";
-    const markLabel = block.getAttribute("data-correct-mark") || "correct answer";
+    const labels = defaults(block);
+    const answerLabel = label(block, "data-answer-label", labels.answer);
+    const markLabel = label(block, "data-correct-mark", labels.mark);
 
     options.forEach(function (option) {
       option.type = "button";
@@ -8012,18 +9113,18 @@ cat > "{{SYNC_ROOT}}/skills/teach/assets/quiz.js" <<'AGENT_LAZYPACK_TEACH_ASSETS
           if (isCorrect(o)) {
             o.classList.add("is-correct");
             // Named only after answering, so a screen reader cannot hear it early.
-            setAttr(o, "aria-label", (o.textContent || "").trim() + " (" + markLabel + ")");
+            setAttr(o, "aria-label", (o.textContent || "").trim() + (markLabel ? " (" + markLabel + ")" : ""));
           }
         });
         if (!ok) option.classList.add("is-wrong");
         if (!feedback) return;
         let verdict;
         if (right.length === 0) {
-          verdict = block.getAttribute("data-error-label") || "This question has no answer key.";
+          verdict = label(block, "data-error-label", labels.error);
         } else if (ok) {
-          verdict = block.getAttribute("data-right-label") || "Correct.";
+          verdict = label(block, "data-right-label", labels.right);
         } else {
-          verdict = block.getAttribute("data-wrong-label") || "Not quite.";
+          verdict = label(block, "data-wrong-label", labels.wrong);
         }
         const answer = right.length
           ? " " + answerLabel + " " + right.map(function (o) { return (o.textContent || "").trim(); }).join(" / ")
@@ -8373,6 +9474,57 @@ function warned(re) { return warnings.some((w) => re.test(w)); }
     { blockAttrs: { "data-right-label": "答對了。", "data-wrong-label": "再想想。", "data-answer-label": "正解：", "data-explain": "" } });
   Q.init(root, Math.random); opt(q, "錯").click();
   check("11 custom labels are used", fb(q).textContent === "再想想。 正解： 對", fb(q).textContent);
+}
+// 11b without labels, the page language picks the defaults
+{
+  const zhDoc = { createElement: doc.createElement, documentElement: { getAttribute: (n) => (n === "lang" ? "zh-Hant" : null) } };
+  const zh = make([{ text: "對", attrs: { "data-correct": "" } }, { text: "錯" }], { blockAttrs: { "data-explain": "" } });
+  zh.q.ownerDocument = zhDoc;
+  Q.init(zh.root, Math.random); opt(zh.q, "錯").click();
+  check("11b zh page gets Chinese defaults", fb(zh.q).textContent === "再想想。 正解： 對", fb(zh.q).textContent);
+  const en = make([{ text: "yes", attrs: { "data-correct": "" } }, { text: "no" }], { blockAttrs: { "data-explain": "" } });
+  Q.init(en.root, Math.random); opt(en.q, "no").click();
+  check("11c other pages get English defaults", fb(en.q).textContent === "Not quite. Answer: yes", fb(en.q).textContent);
+}
+// 11d language tags: trimmed, case-insensitive, traditional script only
+{
+  const cases = [["en", "en"], ["ZH-TW", "zh"], [" zh-TW ", "zh"], ["zh", "zh"], ["zh-Hant-HK", "zh"],
+                 ["zh-CN", "en"], ["zh-Hans", "en"], ["zhuang", "en"], ["", "en"], ["zh_TW", "zh"], ["zh_tw", "zh"],
+                 ["cmn-Hant-TW", "zh"], ["yue-Hant-HK", "zh"], ["zh-cmn-Hans", "en"], ["zh-Latn", "en"],
+                 ["zh-HK", "zh"], ["cmn-Hans-CN", "en"], ["yue", "zh"], ["zh-TW-1994", "zh"],
+                 ["zh-TW-u-nu-hans", "zh"], ["nan-TW", "zh"], ["hak-TW", "zh"], ["lzh", "zh"], ["zh-yue-HK", "zh"], ["zh-156", "en"], ["zh-702", "en"],
+                 ["und-Hant-TW", "zh"], ["wuu-Hant", "zh"], ["zh-Hanb-TW", "zh"], ["zh\u2010TW", "zh"], ["\u200Bzh-TW", "zh"]];
+  const bad = [];
+  cases.forEach(([tag, want]) => {
+    const page = { createElement: doc.createElement, documentElement: { getAttribute: (n) => (n === "lang" ? tag : null) } };
+    const t = make([{ text: "y", attrs: { "data-correct": "" } }, { text: "n" }], { blockAttrs: { "data-explain": "" } });
+    t.q.ownerDocument = page;
+    Q.init(t.root, Math.random); opt(t.q, "n").click();
+    const got = fb(t.q).textContent.indexOf("再想想") === 0 ? "zh" : "en";
+    if (got !== want) bad.push(tag + "->" + got);
+  });
+  check("11d language tags pick the right defaults", bad.length === 0, bad.join(", "));
+}
+// 11e an empty label attribute hides that label
+{
+  const { root, q } = make([{ text: "y", attrs: { "data-correct": "" } }, { text: "n" }],
+    { blockAttrs: { "data-explain": "", "data-answer-label": "", "data-wrong-label": "" } });
+  Q.init(root, Math.random); opt(q, "n").click();
+  check("11e empty labels stay empty", fb(q).textContent === "y", fb(q).textContent);
+}
+// 11f the nearest lang attribute wins over <html lang>
+{
+  const page = { createElement: doc.createElement, documentElement: { getAttribute: (n) => (n === "lang" ? "en" : null) } };
+  const run = (sectionLang) => {
+    const t = make([{ text: "y", attrs: { "data-correct": "" } }, { text: "n" }], { blockAttrs: { "data-explain": "" } });
+    t.q.ownerDocument = page;
+    t.q.closest = (sel) => (sel === "[lang]" && sectionLang !== null
+      ? { getAttribute: (n) => (n === "lang" ? sectionLang : null) } : null);
+    Q.init(t.root, Math.random); opt(t.q, "n").click();
+    return fb(t.q).textContent.indexOf("再想想") === 0 ? "zh" : "en";
+  };
+  const got = [run("zh-TW"), run(""), run(null), run("zh\uFF0DTW")].join(",");
+  check("11f nearest lang decides", got === "zh,en,en,zh", got);
 }
 // Distribution: correct answer lands evenly across 4 positions
 {

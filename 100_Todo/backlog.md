@@ -7,12 +7,12 @@
 本輪基線 `26fa27ad`；核對報告在 `100_Todo/archive/上游深度核對/20261211-engineering/`。1–6 項 12-11 23:28 Arry 指示「執行所有提案」，當晚 5 項完成、1 項驗收未過退回：
 
 1. ✅ GitLab：裝了 glab 1.138（Homebrew）。讀原始碼與實跑確認 `glab issue view --comments` 在非終端機下也會印本文（和 gh 不同），範本不用改；另依 `--help` 校正 `mr list -F json`（原本寫 `-O`，錯）、`issue create --description-file --yes`、implement-spec 的 `glab mr update --description-file`。讀留言要登入，本機未登入。
-2. ✅ research：新增 `research-worker` 代理類型（`research/assets/agents/`＋`scripts/install_agent_types.py`，已裝到這台的 `~/.claude/agents/`、`~/.codex/agents/`）。Claude 版沒有 Agent 工具；Codex 版實測 `multi_agent = false` 單獨無效，加 `multi_agent_v2 = false` 與 `[agents] enabled = false` 後子代理沒有 spawn 工具。它仍有 Bash，理論上可用 `claude -p` 繞過，只靠指示擋。換電腦要重跑安裝。
+2. ✅ research：`research-worker` 代理類型（12-12 定案）不能開代理也不能執行程式。Claude 版只有讀取與網頁工具（沒有 Agent、Bash、Write、Edit），筆記全文寫在回報裡由派它的 session 存檔；Codex 版角色關掉 spawn、shell、plugins、apps 與使用者層 config 列出的所有 MCP（安裝器產生，`--project` 可加專案層），只剩 apply_patch 與 followup_task／send_message 靠指示禁止。途中做過 shell 守門程式（黑名單、白名單兩版），四輪程式審查都還能繞過，已放棄改成上面的結構做法。clone、轉檔與 `check_citations.py` 由派它的 session 做。
 3. ✅ shellcheck 0.12（Homebrew）：wizard 交付前跑 `shellcheck -S warning`；範本修掉 SC1087。
 4. ✅ `package_claude_skill.py`：沒有 PyYAML（如 `python3 -I`）時用保守的備援解析器，不確定和 PyYAML 一致的寫法一律報錯；128 份實檔與 270 多種刁鑽輸入（含全形空白、控制字元、特殊換行）對照 0 讀錯；PyYAML 路徑的無效日期不再噴 traceback。第二輪驗收抓到的 Unicode 空白問題已修並以 PyYAML 對照實證。
 5. ✅ teach 測驗元件在內建瀏覽器實測：洗牌、鍵盤 Enter、焦點移到回饋、正解報讀標記、`data-correct="false"`、包在 `<li>` 的選項、對錯顏色都正常。
-6. ⛔ implement-spec 主 checkout 路徑：寫了「需要 Git 未追蹤檔的票獨占地在主 checkout 由子代理做、通過才加 `Done: <ticket>` trailer」，全新 Agent 驗收兩輪都還有中等問題（第二輪：worktree 轉來的票合併後、加 trailer 前中斷，續跑會把一般合併誤當完成；續跑沒盤點遺留 worktree；保留未提交改動時新實作者被 `git status` 擋下），照規則還原成提案前的版本（跳過說不出原因就算失敗、停下來問使用者怎麼驗），被退回的版本存在 `codex_symlink/backups/implement-spec-SKILL.md.rejected.*`。下次要做的話，建議所有完成都改用同一種證據（每次合併檢查通過才寫 `Done:`），再重驗收。
-7. 選做（未做）：implement-spec「跳過的測試要說明原因」日後可做成讀測試報告 skipped 數的檢查腳本。
+6. ✅（12-12 重做）implement-spec 主 checkout 路徑與續跑：完成證據統一為 `Implement-Spec-Done:` trailer 的空 commit；合併一律 `--no-ff --no-commit -m`、先掃描（含分支歷史）再 commit；run notes 記票的狀態、worktree、實作者報告與 review 階段；需要 Git 未追蹤檔的票延後到最後在主 checkout 一張一張跑；續跑只有兩種情況自動判定，其他把證據給使用者選。全新 Agent 紙上推演驗收十多輪，每輪都修完，最後一輪結果見 HANDOFF。
+7. ✅（12-12）implement-spec `scripts/check_skips.py`：讀 JUnit XML 列出跳過的測試，`--allow` 必須完整比對整句原因，缺本機資源的跳過要 `--allow-missing` 才能放行，被放行的一律標「explained (check the reason)」。
 
 ## mathruffian 每週上游整合提案（12-07）
 
