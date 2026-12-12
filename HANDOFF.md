@@ -54,6 +54,7 @@
 
 ## Next action
 
+- **12-13 週日每週更新＋vendor／extra 上游（排程）**：七個單位深度核對，A 9、B 53 全修，細節在 `knowledge/upstream-sources.md`〈2026-12-13 週日〉。等 Arry：① 桌面跑一次 `nlm login --check`（nlm 的 Python 換過）；② 重跑 `doc-to-md/scripts/install.sh --with-ocr`（部署版還是舊的，rapidocr 也會升到 3.10.1）；③ 每週更新要不要在 HyperFrames CLI 更新後加 `browser ensure`；④ `hyperframes/scripts/animation-map.mjs`、`package-loader.mjs` 要不要移到垃圾桶；⑤ brainstorm 這輪改了對話流程（小改動短路徑、開場附提案），用過覺得不合就說，另有「提得出提案時免問模式」「SKILL.md 瘦身」兩項待決定；⑥ NotebookLM：提示詞過長改成文字來源、輸出資料夾加 `comics/`、`sites/`、簡報逐頁下載圖檔；⑦ ai-level-check 四個發現要不要回報上游；⑧ 旁白語速 0.85–1.15 要不要寫進 `voice-reply`；⑨ video-spec-builder 開場字樣要不要換成中性字樣。下次 `agent-weekly-review` 的 Antigravity 數字會和上週不連續（讀法修正）。
 - **Mac mini 的 Codex 升到 0.177 後**（週日 04:30 每週更新會升）：開工若印 `descriptions=omitted`，在那台 `~/.codex/config.toml` 的 `[features]` 加 `omit_skill_descriptions = false`（MacBook Air 12-12 已設；說明在 `knowledge/context-management-strategy.md`）。
 - **MacBook Air 待 Arry**：`openai_api_key`、`fish_local_api_key` 要不要從 Mac mini 複製（12-12 先不用；kie、minimax、runpod、notion token 在 Mac mini 也還沒建）。
 - **12-12 技能自我檢查（selfcheck）**：8 個技能原報告的 A／B／C 全修；Arry 07:18 指示修復所有問題、07:36 換 Opus 重審，Opus 審查與四輪複驗找到的高中低級問題也全修（紀錄 `100_Todo/archive/技能自我檢查/20261212/後續修正.md`，該資料夾在 .gitignore 內）。三項提案已執行。刻意保留：voice-coach 無法分辨的 `‘沒關 the students’` 引號寫法。repo 兩個舊檔的個人路徑 13:55 已改成 placeholder（`969cd62`）。

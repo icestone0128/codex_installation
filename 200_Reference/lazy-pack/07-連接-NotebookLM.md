@@ -11,7 +11,7 @@
 
 - 三 Agent 中至少一個現在可用；三者原生入口由 Item 16 預先準備。
 - 已有 Google 帳號並可使用 NotebookLM。
-- 已決定 `{{NOTEBOOKLM_OUTPUT}}`，例如 `{{NOTEBOOKLM_OUTPUT}}`。
+- 已決定 `{{NOTEBOOKLM_OUTPUT}}`（NotebookLM 成品的主資料夾），例如 `~/Documents/NotebookLM`。
 - 若使用 NotebookLM MCP，需已安裝對應 CLI，並確認可登入 Google 帳號。
 
 ## 建立輸出資料夾
@@ -69,7 +69,7 @@ command -v notebooklm-mcp
 ### 共用契約：認證存放位置與 protected 模式
 
 - **位置**：CLI 與 MCP 的設定、登入資料與專用瀏覽器 profile 都在本機 `~/.notebooklm-mcp-cli/`（`profiles/<名稱>/` 放登入資料，`chrome-profiles/` 放已登入 Google 的專用瀏覽器）。整個資料夾不放進 Google Drive、chezmoi、Git、LazyPack、Obsidian 或雲端備份，也不複製到別台電腦。
-- **兩種模式**：plain file 模式把 Cookie 存成可讀的 JSON（權限 `0600`，預設帳號另有根目錄 `auth.json` 鏡像）；protected 模式把 Cookie 加密成 `credentials.enc`，金鑰放 macOS 鑰匙圈，磁碟上沒有明文 Cookie。新帳號第一次 `nlm login` 會問要哪一種，或用 `--storage protected` 直接指定。
+- **兩種模式**：plain file 模式把 Cookie 存成可讀的 `profiles/<名稱>/cookies.json`（權限 `0600`；預設帳號另有根目錄 `auth.json` 鏡像，很舊的版本留下的 profile 裡也可能還有一份 `auth.json`）；protected 模式把 Cookie 加密成 `credentials.enc`，金鑰放 macOS 鑰匙圈，磁碟上沒有明文 Cookie。新帳號第一次 `nlm login` 會問要哪一種，或用 `--storage protected` 直接指定。
 - **protected 防不到的對象**：它擋的是備份、雲端同步資料夾或資料夾外流讓 Cookie 被讀走；同一個 Mac 使用者帳號底下跑的其他程式，仍然可以向鑰匙圈要金鑰，所以不要把它當成對抗本機惡意程式的防線。
 - **改模式要本人同意**：`nlm auth storage set protected|file` 會加密或解密並刪掉另一種格式的檔案，屬於改動既有認證，由本人決定後才跑；`nlm setup` 精靈裡的 Credential protection 選項做的是同一件事，規則相同。`NLM_AUTH_STORAGE` 環境變數會暫時強制儲存模式，只供測試，不寫進 shell 設定或三個 adapter 的 `env`；它和磁碟上的設定不一致時，`set` 與 `resolve` 會拒絕執行。`nlm auth storage resolve`（含 `--discard-inaccessible`、`--clear-marker`）、`nlm login --clear`、`nlm login profile delete` 會刪除登入資料或瀏覽器 profile，Agent 不自行執行。
 - **protected 只能在已登入的桌面 session 用**：SSH 連線、開機後尚未登入、或沒有桌面的排程環境打不開鑰匙圈，`nlm auth refresh` 與 MCP 會失敗。要在無人值守的機器定期 refresh，先和本人確認：該帳號維持 plain file 模式（接受明文 Cookie 的風險），或只在登入桌面後才跑排程。

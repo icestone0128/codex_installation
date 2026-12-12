@@ -520,7 +520,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `motion-gsap` | GSAP timeline animation and HyperFrames synchronization. |
 | `motion-animejs` | Anime.js adapter when its timeline/property model better fits the approved composition. |
 | `motion-waapi-css` | Web Animations API or CSS keyframes for lightweight deterministic motion. |
-| `motion-lottie` | Lottie/dotLottie when an existing animation asset or lightweight loop is appropriate. |
+| `motion-lottie` | Lottie/dotLottie when an existing animation asset or lightweight loop is appropriate. A file captured from a site or received from someone plays on the light lottie-web build, which runs no expressions (`hyperframes/references/lottie.md`). |
 | `motion-three-webgl` | Three.js/WebGL for 3D models, product rotation, shaders, or GPU scenes. |
 | `motion-typegpu-webgpu` | TypeGPU/WebGPU for an approved GPU-rendered effect with supported runtime. |
 | `motion-audio-reactive` | Audio analysis mapped to deterministic visual properties when music/voice should drive motion. |

@@ -274,8 +274,8 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKIL
 name: doc-to-md
 description: "要把 PDF、EPUB、Word／Office、掃描檔、截圖、圖片或整個資料夾轉成 Markdown，或用本機 OCR 校對掃描 PDF 時使用。"
 metadata:
-  version: "1.10.1"
-  last-updated: "2026-12-06"
+  version: "1.10.2"
+  last-updated: "2026-12-13"
 ---
 
 # doc-to-md Skill
@@ -1374,7 +1374,7 @@ doc-to-md "old-scan.pdf" -o "<out>" --ocr always
 
 ## 圖片也能在本機辨識
 
-截圖、照片、多頁 TIFF 加 `--ocr force` 就走這裡，不交給雲端模型看圖、也不花 token；有個資的截圖優先用這條。圖片會先包成每頁一張圖的 PDF 再進同一套流程，所以頁圖、校對紀錄和鎖定規則都一樣。多頁 TIFF 每頁一頁，可配 `--pages`；動態 GIF、WebP、PNG 只辨識第一格。高度超過寬度 3 倍的長圖（例如手機長截圖）會切成每段最多 2 倍寬高的幾頁，切點優先選整列同色的空白處；不切的話頁圖依長邊縮放，1170×12000 的截圖會縮到 234 px 寬、字看不清。切了之後 `--pages` 算的是切出來的頁。這兩種情況 `報告.txt` 與 manifest 的 `source_notes` 都會寫明。橫向的超寬圖不切，字太小時先自己裁成幾張。進引擎前每張圖都先整理成白底 8 位元：手機照片依 EXIF 方向轉正（不轉的話每行字讀得出來，但行序上下顛倒，還常被判成未見疑點）、帶透明的灰階或彩色圖疊在白紙上（緊貼透明處的實心筆畫偏亮時改用黑紙，免得透明底的白字消失、整頁被判空白；淡淡的半透明底不算）、16 位元灰階依整張的最暗到最亮拉成 0–255，但先略過最亮與最暗的極少數像素（直接轉換會把 255 以上全變白；一個 65535 的熱點也不會讓整張變黑）。TIFF 一律先讀進記憶體再解碼：Pillow 13 直接從檔案讀未壓縮、帶 5–8 方向標記的灰階 TIFF 會把像素攪亂。圖表、示意圖這類意思不在文字裡的圖，仍然走看圖流程（不加 `--ocr force`）。圖片資料夾會逐張辨識，文件資料夾批次裡的圖片也一樣。
+截圖、照片、多頁 TIFF 加 `--ocr force` 就走這裡，不交給雲端模型看圖、也不花 token；有個資的截圖優先用這條。圖片會先包成每頁一張圖的 PDF 再進同一套流程，所以頁圖、校對紀錄和鎖定規則都一樣。多頁 TIFF 每頁一頁，可配 `--pages`；動態 GIF、WebP、PNG 只辨識第一格。高度超過寬度 3 倍的長圖（例如手機長截圖）會切成每段最多 2 倍寬高的幾頁，切點優先選整列同色的空白處；不切的話頁圖依長邊縮放，1170×12000 的截圖會縮到 234 px 寬、字看不清。切了之後 `--pages` 算的是切出來的頁。這兩種情況 `報告.txt` 與 manifest 的 `source_notes` 都會寫明。橫向的超寬圖不切，字太小時先自己裁成幾張。進引擎前每張圖都先整理成白底 8 位元：手機照片依 EXIF 方向轉正（不轉的話每行字讀得出來，但行序上下顛倒，還常被判成未見疑點）、帶透明的灰階或彩色圖疊在白紙上（緊貼透明處的實心筆畫偏亮時改用黑紙，免得透明底的白字消失、整頁被判空白；淡淡的半透明底不算；整張沒有任何實心筆畫時，改看不透明度在最高值四分之三以上的像素）、16 位元灰階依整張的最暗到最亮拉成 0–255，但先略過最亮與最暗的極少數像素（直接轉換會把 255 以上全變白；一個 65535 的熱點也不會讓整張變黑）。TIFF 一律先讀進記憶體再解碼：Pillow 13 直接從檔案讀未壓縮、帶 5–8 方向標記的灰階 TIFF 會把像素攪亂。圖表、示意圖這類意思不在文字裡的圖，仍然走看圖流程（不加 `--ocr force`）。圖片資料夾會逐張辨識，文件資料夾批次裡的圖片也一樣。
 
 ## 文字層也重新辨識
 
@@ -5169,9 +5169,19 @@ def paper_for(rgba) -> tuple[int, int, int]:
     (alpha 128 or more) right next to a see-through one are averaged: a faint
     full-page veil does not count, and a big white card counts by its outline
     rather than its area, so black text beside it keeps white paper.
+    When nothing reaches alpha 128 (a caption drawn half see-through), the
+    pixels within a quarter of the highest alpha stand in as the ink; otherwise
+    such a white caption was read as a blank page. The exact maximum is not
+    used: one stray pixel a step more opaque than dark text would then pick
+    black paper and the text would vanish.
     """
     from PIL import ImageFilter, ImageStat
-    solid = rgba.getchannel("A").point(lambda a: 255 if a >= 128 else 0)
+    alpha = rgba.getchannel("A")
+    top = alpha.getextrema()[1]
+    if top == 0:  # fully see-through
+        return (255, 255, 255)
+    cut = 128 if top >= 128 else top - top // 4
+    solid = alpha.point(lambda a: 255 if a >= cut else 0)
     edge = solid.point(lambda v: 0)
     edge.paste(solid, mask=solid.filter(ImageFilter.MinFilter(3)).point(lambda v: 255 - v))
     if edge.getbbox() is None:  # nothing solid, or nothing see-through to show paper
@@ -5232,8 +5242,8 @@ def ocr_ready(image):
     rapidocr 3.10.0 reads a palette ("P") image as its index numbers and a CMYK
     image as ink values, and then finds no text; an empty result makes
     ``suspicious`` mark the page "需看圖" instead of returning its words.
-    Upstream fixed this after 3.10.0, so keep converting regardless of the
-    installed version.
+    Upstream fixed this in 3.10.1, but an installed runtime can still be
+    older, so keep converting regardless of the installed version.
 
     - "RGB" and "L" without a ``transparency`` key are returned unchanged.
     - "P", "RGBA", "LA", "PA", the premultiplied "La"/"RGBa" and any image
@@ -5245,10 +5255,12 @@ def ocr_ready(image):
     - A photo with an EXIF Orientation other than 1 is turned upright first;
       a path is opened with ``open_still``.
 
-    The 16-bit rule matches what RapidOCR main added after 3.10.0 (scale to
-    8-bit before OCR) except that we also lift the darkest value to 0 and
-    ignore a tiny share of outliers. Main picks black paper for light RGBA ink
-    but always white for grey+alpha; we use one rule for every transparency.
+    The 16-bit rule matches what RapidOCR 3.10.1 does (scale to 8-bit before
+    OCR) except that we also lift the darkest value to 0 and ignore a tiny
+    share of outliers. 3.10.1 judges RGBA paper by its most opaque pixels and
+    always uses white for grey+alpha; we judge every transparency by the ink
+    bordering it (``paper_for``). The engine only ever gets opaque RGB or L
+    from here, so its own alpha handling is never reached.
     """
     from PIL import Image
     if isinstance(image, (str, Path)):
@@ -5338,13 +5350,24 @@ def open_source(path: Path):
         return fitz.open(path), []
     from PIL import Image
     data = path.read_bytes()
-    with Image.open(io.BytesIO(data)) as probe:
-        total = max(1, int(getattr(probe, "n_frames", 1)))
-        animated, kind = is_animation(probe), probe.format or path.suffix.lstrip(".").upper()
+    def unreadable(exc):  # Pillow names only an in-memory buffer; name the file
+        if isinstance(exc, Image.DecompressionBombError):
+            return ValueError(f"圖片 {path.name} 的像素數超過 Pillow 的安全上限，沒有讀取；請先縮小或裁切")
+        return ValueError(f"讀不出圖片 {path.name}（檔案損壞、不完整或不是圖片）")
+    try:
+        with Image.open(io.BytesIO(data)) as probe:
+            total = max(1, int(getattr(probe, "n_frames", 1)))
+            animated, kind = is_animation(probe), probe.format or path.suffix.lstrip(".").upper()
+    except Exception as exc:
+        raise unreadable(exc) from exc
     doc = fitz.open()
     notes = []
     for index in range(1 if animated else total):
-        frame = ocr_ready(open_still(data, index))
+        try:  # a cut-off file opens fine and only fails when its pixels are decoded
+            frame = ocr_ready(open_still(data, index))
+        except Exception as exc:
+            doc.close()
+            raise unreadable(exc) from exc
         pieces = tall_slices(frame)
         if len(pieces) > 1:
             where = f"第 {index + 1} 頁" if total > 1 else "這張圖"
@@ -8553,6 +8576,73 @@ class ReviewedInputCases(unittest.TestCase):
         out = ocr_to_md.ocr_ready(card)
         self.assertEqual(out.getpixel((100, 195)), (255, 255, 255))
         self.assertTrue(any(out.getpixel((x, y)) == (0, 0, 0) for x in range(20, 180) for y in range(150, 190)))
+
+    def test_half_see_through_light_caption_gets_dark_paper(self):
+        # No pixel reaches alpha 128: the most opaque ones are the ink.
+        from PIL import Image, ImageDraw
+        caption = Image.new("RGBA", (60, 30), (0, 0, 0, 0))
+        ImageDraw.Draw(caption).rectangle((20, 10, 40, 20), fill=(255, 255, 255, 100))
+        self.assertEqual(ocr_to_md.paper_for(caption), (0, 0, 0))
+        out = ocr_to_md.ocr_ready(caption)
+        self.assertEqual(out.getpixel((2, 2)), (0, 0, 0))
+        self.assertGreater(out.getpixel((30, 15))[0], 90)
+        dark = Image.new("RGBA", (60, 30), (0, 0, 0, 0))
+        ImageDraw.Draw(dark).rectangle((20, 10, 40, 20), fill=(10, 10, 10, 100))
+        self.assertEqual(ocr_to_md.paper_for(dark), (255, 255, 255))
+        veil_only = Image.new("RGBA", (60, 30), (255, 255, 255, 60))
+        self.assertEqual(ocr_to_md.paper_for(veil_only), (255, 255, 255))
+        self.assertEqual(ocr_to_md.paper_for(Image.new("RGBA", (4, 4), (255, 255, 255, 0))), (255, 255, 255))
+        # a faint bright veil under half see-through dark ink must stay white paper
+        mixed = Image.new("RGBA", (60, 30), (250, 250, 250, 10))
+        ImageDraw.Draw(mixed).rectangle((20, 10, 40, 20), fill=(30, 30, 30, 120))
+        self.assertEqual(ocr_to_md.paper_for(mixed), (255, 255, 255))
+        # one stray light pixel a step more opaque than dark text must not blacken the paper
+        stray = Image.new("RGBA", (60, 30), (0, 0, 0, 0))
+        ImageDraw.Draw(stray).rectangle((20, 10, 40, 20), fill=(0, 0, 0, 100))
+        stray.putpixel((0, 0), (255, 255, 255, 101))
+        self.assertEqual(ocr_to_md.paper_for(stray), (255, 255, 255))
+        self.assertLess(ocr_to_md.ocr_ready(stray).getpixel((30, 15))[0], 200)
+        self.assertEqual(ocr_to_md.ocr_ready(stray).getpixel((30, 2)), (255, 255, 255))
+
+    def test_unreadable_picture_is_named_in_the_error(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "broken.png"
+            path.write_bytes(b"not an image")
+            with self.assertRaises(ValueError) as caught:
+                ocr_to_md.open_source(path)
+        self.assertIn("broken.png", str(caught.exception))
+
+    def test_cut_off_picture_is_named_in_the_error(self):
+        # A half-downloaded file opens fine; only decoding its pixels fails.
+        import io
+        from PIL import Image
+        for kind, name in (("PNG", "half.png"), ("JPEG", "half.jpg"), ("TIFF", "half.tif"), ("BMP", "half.bmp")):
+            packed = io.BytesIO()
+            Image.effect_noise((200, 100), 40).convert("RGB").save(packed, format=kind)
+            with TemporaryDirectory() as tmp:
+                path = Path(tmp) / name
+                path.write_bytes(packed.getvalue()[:len(packed.getvalue()) // 2])
+                with self.assertRaises(ValueError) as caught:
+                    ocr_to_md.open_source(path)
+            self.assertIn(name, str(caught.exception))
+            self.assertIn("不完整", str(caught.exception))
+
+    def test_oversized_picture_is_not_called_broken(self):
+        import struct
+        import zlib
+
+        def chunk(tag, body):
+            return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag + body))
+        header = struct.pack(">IIBBBBB", 30000, 30000, 8, 2, 0, 0, 0)
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "huge.png"
+            path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+                             + chunk(b"IDAT", zlib.compress(b"\0")) + chunk(b"IEND", b""))
+            with self.assertRaises(ValueError) as caught:
+                ocr_to_md.open_source(path)
+        self.assertIn("huge.png", str(caught.exception))
+        self.assertIn("上限", str(caught.exception))
+        self.assertNotIn("損壞", str(caught.exception))
 
     def test_hot_pixel_does_not_darken_the_page(self):
         import struct

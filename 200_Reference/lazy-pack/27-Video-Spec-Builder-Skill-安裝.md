@@ -486,7 +486,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `motion-gsap` | GSAP timeline animation and HyperFrames synchronization. |
 | `motion-animejs` | Anime.js adapter when its timeline/property model better fits the approved composition. |
 | `motion-waapi-css` | Web Animations API or CSS keyframes for lightweight deterministic motion. |
-| `motion-lottie` | Lottie/dotLottie when an existing animation asset or lightweight loop is appropriate. |
+| `motion-lottie` | Lottie/dotLottie when an existing animation asset or lightweight loop is appropriate. A file captured from a site or received from someone plays on the light lottie-web build, which runs no expressions (`hyperframes/references/lottie.md`). |
 | `motion-three-webgl` | Three.js/WebGL for 3D models, product rotation, shaders, or GPU scenes. |
 | `motion-typegpu-webgpu` | TypeGPU/WebGPU for an approved GPU-rendered effect with supported runtime. |
 | `motion-audio-reactive` | Audio analysis mapped to deterministic visual properties when music/voice should drive motion. |
@@ -1029,7 +1029,7 @@ hyperframes
 - **Shared steps**: all three Agents run the same interview, write the same `video-spec.md`, and apply the same validation gate before rendering.
 - **Codex adapter**: use native skill invocation when available, then hand the approved spec to HyperFrames.
 - **Claude adapter**: load the shared package through `{{CLAUDE_HOME}}/skills`; use Claude's normal skill or natural-language trigger.
-- **AntiGravity adapter**: load the shared package through `{{GEMINI_CONFIG}}/skills`; use Gemini／AntiGravity's normal skill or natural-language trigger.
+- **AntiGravity adapter**: load the shared package through `{{GEMINI_HOME}}/config/skills`; use Gemini／AntiGravity's normal skill or natural-language trigger.
 - **Verification**: confirm the spec has audience, platform, duration, shot timings, assets, captions, audio, and render route regardless of which Agent drafted it.
 
 ## What HyperFrames can and can't do
@@ -1058,7 +1058,7 @@ What a video looks like — colors, fonts, motion, transition style — is decid
 
 ### The 8 HyperFrames presets
 
-HyperFrames ships 8 themes. Name one and it's yours:
+These 8 presets come from HyperFrames' style library. The renderer does not apply one by name: its tokens have to be copied into your project's `design.md` before rendering.
 
 | Theme | Mood | Good for |
 |---|---|---|
@@ -1071,13 +1071,13 @@ HyperFrames ships 8 themes. Name one and it's yours:
 | Folk Frequency | Cultural, vivid | Consumer apps, food, community products |
 | Shadow Cut | Dark, cinematic | Security products, dramatic reveals, serious storytelling |
 
-Once you've picked one, write its name into `video-spec.md`.
+Once you've picked one, write its name into `video-spec.md` together with where its tokens come from (the `visual-styles.md` in the local `hyperframes` skill) and that they go into the project-root `design.md` before rendering.
 
 ### Writing your own
 
 If none of the presets fit, write your own. HyperFrames has a few hard rules for custom themes, nothing complicated:
 
-- A theme is a single `design.md` file, placed at the root of your video project. HyperFrames finds and reads it automatically when rendering.
+- A theme is a single `design.md` file, placed at the root of your video project. When rendering, HyperFrames looks for `frame.md`, then `design.md`, then `DESIGN.md` in the project root and uses only the first one it finds, so an existing `frame.md` wins over `design.md`.
 - The format is fixed. A block of YAML up top for the design variables: colors, fonts, corner radius, spacing, motion. Below it, a set of fixed sections describing the design rules in prose: Overview, Colors, Typography, Elevation, Components, Do's and Don'ts.
 - If your theme uses a font HyperFrames doesn't ship with, put the font's `.woff2` files in the project's `fonts/` folder yourself.
 
@@ -1100,7 +1100,7 @@ The `spec-mono/` folder holds three files:
 
 To use it, copy `spec-mono/design.md` into your video project root and bring `tokens.css` along. It's already written to HyperFrames' format, so it renders right away.
 
-> **Heads up:** the `design.md` tokens and `spec-mono-components.md` here are only a distilled, condensed extract. The complete theme design code is generated and downloaded from Codex design workflow. For the full implementation code, see the `Full Code/` folder.
+> **Heads up:** the `design.md` tokens and `spec-mono-components.md` here are only a distilled, condensed extract. The complete theme design code is generated and downloaded from Claude Design. For the full implementation code, see the `Full Code/` folder.
 
 ## What's in this repo
 
@@ -1247,7 +1247,7 @@ hyperframes
 - **共同步驟**：三個 Agent 使用相同訪談流程、產生相同 `video-spec.md`，並在渲染前套用相同驗證閘門。
 - **Codex adapter**：使用可用的原生 skill 入口，核准後把 spec 交給 HyperFrames。
 - **Claude adapter**：從 `{{CLAUDE_HOME}}/skills` 載入共享 package，以 Claude 的 skill 或自然語意入口觸發。
-- **AntiGravity adapter**：從 `{{GEMINI_CONFIG}}/skills` 載入共享 package，以 Gemini／AntiGravity 的 skill 或自然語意入口觸發。
+- **AntiGravity adapter**：從 `{{GEMINI_HOME}}/config/skills` 載入共享 package，以 Gemini／AntiGravity 的 skill 或自然語意入口觸發。
 - **驗證**：無論由哪個 Agent 起草，都必須包含受眾、平臺、片長、鏡頭秒數、素材、字幕、聲音與渲染路線。
 
 ## HyperFrames 能做什麼、做不到什麼
@@ -1276,7 +1276,7 @@ HyperFrames 是把 HTML 渲染成影片。這句話是它一切能力和限制�
 
 ### HyperFrames 的 8 個預設
 
-HyperFrames 內建了 8 套主題,報個名字就能用:
+這 8 套預設來自 HyperFrames 的風格庫。渲染端不會只憑名字套用:渲染前要把該預設的 token 放進專案根目錄的 `design.md`。
 
 | 主題 | 氣質 | 適合 |
 |---|---|---|
@@ -1289,13 +1289,13 @@ HyperFrames 內建了 8 套主題,報個名字就能用:
 | Folk Frequency | 文化、鮮亮 | 消費類 app、美食、社群產品 |
 | Shadow Cut | 暗黑、電影感 | 安全產品、戲劇性揭示、嚴肅敘事 |
 
-選定之後,在 `video-spec.md` 裡寫上主題名就行。
+選定之後,在 `video-spec.md` 裡寫上主題名,並寫明 token 來源(本機 `hyperframes` 技能的 `visual-styles.md`)與「渲染前放進專案根目錄 `design.md`」。
 
 ### 自己寫一套
 
 預設不夠味,可以自己定。HyperFrames 對自定義主題有幾條硬要求,不復雜:
 
-- 主題就是一個 `design.md` 檔案,放在你影片專案的根目錄。HyperFrames 渲染時會自動找到並讀取它。
+- 主題就是一個 `design.md` 檔案,放在你影片專案的根目錄。HyperFrames 渲染時在專案根目錄依序找 `frame.md`、`design.md`、`DESIGN.md`,只用第一個找到的,所以已經有 `frame.md` 時它會蓋過 `design.md`。
 - 檔案格式是固定的。開頭一段 YAML,寫顏色、字型、圓角、間距、動效這些設計變數。下面用幾個固定章節把設計規則講清楚,章節是定死的:Overview、Colors、Typography、Elevation、Components、Do's and Don'ts。
 - 如果主題用到了 HyperFrames 沒內建的字型,得自己把字型的 `.woff2` 檔案放進專案的 `fonts/` 資料夾。
 
@@ -1318,7 +1318,7 @@ HyperFrames 內建了 8 套主題,報個名字就能用:
 
 用法:把 `spec-mono/design.md` 複製到你影片專案的根目錄,`tokens.css` 一起帶上。它本來就是照 HyperFrames 的格式寫的,放進去就能渲。
 
-> **說明:** 這裡的 `design.md` tokens 和 `spec-mono-components.md` 只是精簡提煉後的內容。完整的主題設計程式碼需要從 Codex design workflow 下載生成。具體的實現程式碼請檢視 `Full Code/` 資料夾。
+> **說明:** 這裡的 `design.md` tokens 和 `spec-mono-components.md` 只是精簡提煉後的內容。完整的主題設計程式碼需要從 Claude Design 下載生成。具體的實現程式碼請檢視 `Full Code/` 資料夾。
 
 ## 倉庫結構
 
@@ -1380,7 +1380,7 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
         - 找到 1 個 → 迭代模式（read `references/workflow-iteration.md`）
         - 找到多個 → 列出檔名問使用者"你要改的是哪個？"
         - 沒找到 → 0-1 模式（read `references/workflow-0-1.md`）
-    2. 檢查專案根目錄有沒有 `design.md` / `DESIGN.md`（自定義主題檔案；視覺風格階段才用到，啟動時不強制）
+    2. 檢查專案根目錄有沒有 `frame.md` / `design.md` / `DESIGN.md`（主題檔案，渲染端的讀取順序見 [主題選擇]；視覺風格階段才用到，啟動時不強制）
 
 [共享工具評估]
     1. 讀取 `video-tool-evaluation/references/tool-catalog.md`。
@@ -1395,6 +1395,23 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
        未透過時不得交付 `video-spec.md`。
     5. 把 selected / fallback 的路線寫進 spec；其他路線保留在評估檔作為
        可追溯記錄。
+
+[交付前檢查]
+    spec 寫好或改好後、告訴使用者「可以渲染」之前，一定要跑（0-1 與迭代都要）：
+
+    ```bash
+    python3 "{{SYNC_ROOT}}/skills/video-spec-builder/scripts/check_video_spec.py" <專案>/video-spec.md
+    ```
+
+    - 它檢查 `references/spec-rules.md` 裡能用程式判斷的項目：開頭句、9 個章節、
+      範本佔位符、每鏡 12 欄位、時間精度與重疊、元件 ID 是否在 catalog、總時長、
+      平臺與比例、核心資訊字數、反白閃屏次數與間隔、動效欄有沒有動畫參數、
+      TTS 有沒有寫男女聲；並且會找同資料夾的 `TOOL_EVALUATION.md`、替你跑共享驗證器。
+    - 結束碼 1（有 ERROR）就回去修，修完重跑；不得交付、不得請使用者啟動渲染。
+      WARN 要逐條看過，判斷後在回報裡說明留或改。
+    - 程式判斷不了的項目（期待內容是不是空話、hook 夠不夠強、音畫錯位等）仍照
+      `spec-rules.md` 與 `scene-breakdown.md` 的自檢清單人工過一遍。
+    - `--spec-only` 只給範例與測試用，正式交付不加。
 
 [第一性原則]
 
@@ -1418,7 +1435,7 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
         使用者一旦定下視覺主題，該主題的顏色 / 字型 / 字重 / 動效 / 間距 / 圓角全部跟著定下來，
         別再回頭追問這些維度。但**定下來之前**，主題本身是開放的，2 條路徑任選。
 
-        - 沒定主題前：2 條路徑開放（8 個 HyperFrames 預設 / 使用者自定義 design.md）
+        - 沒定主題前：2 條路徑開放（8 個預設風格 / 使用者自定義 design.md）
         - 定了之後：該主題的全部細節跟著定下來
         - 不要追問已被主題定下來的維度（如選了 Swiss Pulse 後不要再問"用什麼字型"）
         - 只問可調維度：accent 色覆蓋 / 裝飾層密度 / 元件白黑名單
@@ -1469,12 +1486,16 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
     ├── video-spec.md                           # 最終產物，由 skill 生成
     ├── TOOL_EVALUATION.md                      # 共享完整工具評估與驗證記錄
     ├── design.md                               # 自定義主題；HyperFrames 渲染端讀這個
-    │                                           #（選 8 預設之一則無此檔案）
+    │                                           #（選 8 預設之一：規格階段沒有，渲染前才建，放該預設的 token）
     └── tokens.css                              # 可選 · 自定義主題的可複用 CSS
 
-    Codex 全域 skills:
+    共用 skills 主版本（Codex、Claude、AntiGravity 同一份）:
     {{SYNC_ROOT}}/skills/video-spec-builder/
     ├── SKILL.md
+    ├── scripts/
+    │   └── check_video_spec.py                 # 交付前檢查（含工具評估閘門）
+    ├── tests/
+    │   └── test_check_video_spec.py            # 檢查程式的測試
     ├── templates/
     │   └── video-spec-template.md
     ├── references/
@@ -1485,7 +1506,8 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
     │   ├── components-catalog.md
     │   ├── pacing-rules.md
     │   ├── spec-rules.md
-    │   └── dialogue-style.md
+    │   ├── dialogue-style.md
+    │   └── source-adaptation.md
     └── examples/
         └── video-spec-spacex.md
 
@@ -1493,7 +1515,7 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
     ```
 
     自定義主題就是專案根目錄的一個 `design.md`（外加可選 `tokens.css`）。
-    沒有 `styles/` 資料夾 —— HyperFrames 只讀專案根的 design.md。
+    沒有 `styles/` 資料夾 —— HyperFrames 只讀專案根的主題檔（順序見 [主題選擇]：`frame.md` → `design.md` → `DESIGN.md`）。
 
 [輸出風格]
     **語態**：
@@ -1607,7 +1629,9 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
         - 具體問題怎麼問 → 翻 `references/question-bank.md` Phase 3
 
 [主題選擇]
-    設計風格沒有提前內部預製。渲染端 HyperFrames 只認專案根目錄下的**一個** `design.md`。
+    設計風格沒有提前內部預製。渲染端 HyperFrames 讀專案根目錄的主題檔：依序找
+    `frame.md`、`design.md`、`DESIGN.md`，只用第一個找到的（`hyperframes/references/look.md`）。
+    所以專案根已經有 `frame.md` 時先告訴使用者：它會蓋過 `design.md`，要用哪一份由使用者決定。
     使用者選定主題後寫到 `video-spec.md` 的 theme 欄位。
 
     2 條路徑任選其一：
@@ -1616,7 +1640,10 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
             Swiss Pulse / Velvet Standard / Deconstructed / Maximalist Type /
             Data Drift / Soft Signal / Folk Frequency / Shadow Cut
             每個一句話標籤詳見 `references/question-bank.md` Phase 4。
-            預設是 HyperFrames 自帶的，不需要建任何檔案 —— 只在 spec 裡記下預設名。
+            這 8 個風格的 token 在 `{{SYNC_ROOT}}/skills/hyperframes/visual-styles.md`
+            （上游 HyperFrames 已移除這份檔，本機保留給這一步用；渲染端不會憑名字自己套）。
+            所以 spec § 4 除了預設名，還要寫明「token 來源：hyperframes 的 visual-styles.md〈預設名〉，
+            渲染前把該段 YAML 放進專案根 `design.md`」。規格階段不必自己建檔。
 
         路徑 2：使用者自定義主題 —— 落成專案根目錄的 `design.md`
             兩種入口：
@@ -1629,7 +1656,7 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
                 格式範本見 HyperFrames 的 `visual-styles.md`。
 
     選定主題後寫進 `video-spec.md` 的 § 4 視覺規範：
-        - 選預設：寫預設名，如 `Swiss Pulse`
+        - 選預設：寫預設名，如 `Swiss Pulse`，並另寫「token 來源：hyperframes 的 `visual-styles.md`〈預設名〉，渲染前放進專案根 `design.md`」
         - 自定義：寫 `design.md（專案根目錄）`
 
     [選定主題後]
@@ -1642,7 +1669,7 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
 
     [沒有 styles/ 資料夾 —— 舊設計已廢棄]
         舊版本把自定義主題放 `./styles/<name>/` 下的三件套（theme.md / tokens.css / design.md）。
-        已廢棄。HyperFrames 不讀 `styles/` 資料夾，只讀專案根的單個 `design.md`。
+        已廢棄。HyperFrames 不讀 `styles/` 資料夾，只讀專案根的主題檔（順序見上面 [主題選擇]；專案根有 `frame.md` 時它會蓋過 `design.md`）。
         自定義主題 = 專案根一個 `design.md`，從一開始就放那兒，不經任何中轉。
 
 [需求維度清單]
@@ -1703,10 +1730,13 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
         Spec 與共享工具評估都生成並透過驗證後（不管是 0-1 模式還是迭代模式），告訴使用者：
 
         "video-spec.md 與 TOOL_EVALUATION.md 已[生成 / 更新]並透過驗證。
-         接下來是否啟動 HyperFrames 生成影片？輸入 hyperframes 開始。"
+         接下來是否啟動 HyperFrames 生成影片？跟我說「用 hyperframes 照 video-spec.md 做」就開始。"
 
-        不需要解釋 HyperFrames 怎麼幹活——它會自己讀 video-spec.md。
-        你不再介入。
+        「透過驗證」指 [交付前檢查] 那支程式這一次跑出 `RESULT ok`；沒跑或沒過不能說這句。
+        交接時要明講檔名：`hyperframes` 技能自己的流程是寫 `SPEC.md`，不會主動去找
+        `video-spec.md`，所以啟動渲染的那句話必須指到這份 spec（和 `design.md`、
+        `TOOL_EVALUATION.md` 同一個資料夾）。
+        不需要解釋 HyperFrames 怎麼幹活。你不再介入。
 
 [References]
     按需載入，不要一次性全讀：
@@ -1719,8 +1749,10 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
     - `references/pacing-rules.md`          節奏 / 時長 / 轉場密度規範（聊節奏時讀）
     - `references/spec-rules.md`            填 video-spec 模板的欄位約束 + 一致性校驗 + 自檢清單（起草 / 迭代 spec 前必讀）
     - `references/dialogue-style.md`        對話風格範本（典型表達 / 方案引導 / 影視參考詞典）
+    - `references/source-adaptation.md`     本機改編紀錄（維護與比對上游時讀，做片時不用）
+    - `scripts/check_video_spec.py`         交付前檢查程式（見 [交付前檢查]；測試在 `tests/`）
 
-    專案根 `design.md` —— 使用者自定義主題檔案（HyperFrames 渲染端讀取的唯一主題檔案，路徑基準 = video-spec.md 所在目錄）
+    專案根 `design.md` —— 使用者自定義主題檔案（HyperFrames 渲染端依 [主題選擇] 的順序讀取：`frame.md` → `design.md` → `DESIGN.md`，只用第一個找到的；路徑基準 = video-spec.md 所在目錄）
 
 [初始化]
     Skill 啟動時,顯示以下 ASCII 藝術 + 開場白(原樣輸出,不要修改 ASCII):
@@ -3251,7 +3283,7 @@ function ConceptCard() {
             </div>
             {/* 底部：来源 */}
             <div style={{ marginTop: 22, paddingTop: 14, borderTop: '1px solid var(--line)', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-              <span className="mono" style={{ fontSize: 10, letterSpacing: '0.2em', color: 'var(--fg-3)' }}>REF · AI ENGINEERING BLOG</span>
+              <span className="mono" style={{ fontSize: 10, letterSpacing: '0.2em', color: 'var(--fg-3)' }}>REF · ANTHROPIC ENG BLOG</span>
               <span className="mono" style={{ fontSize: 10, letterSpacing: '0.2em', color: 'var(--fg-3)' }}>HOLD · 4S</span>
             </div>
           </div>
@@ -3707,7 +3739,7 @@ function LineChart() {
 function MultiLine() {
   const series = [
     { name: 'GPT-4',     data: [22, 38, 45, 58, 64, 71, 78, 82, 86], color: 'var(--accent)' },
-    { name: 'GPT-4o', data: [18, 32, 41, 52, 60, 68, 74, 79, 83], color: 'rgba(255,255,255,.7)' },
+    { name: 'Claude 3.5', data: [18, 32, 41, 52, 60, 68, 74, 79, 83], color: 'rgba(255,255,255,.7)' },
     { name: 'Gemini',    data: [15, 24, 30, 38, 44, 50, 55, 58, 62], color: 'rgba(255,255,255,.35)' },
   ];
   const labels = ['1','2','3','4','5','6','7','8','9'];
@@ -3790,7 +3822,7 @@ function HBarChart() {
     { l: 'GitHub Copilot', v: 92 },
     { l: 'ChatGPT',        v: 88 },
     { l: 'Cursor',         v: 74 },
-    { l: 'Codex App',    v: 68 },
+    { l: 'Claude Code',    v: 68 },
     { l: 'Windsurf',       v: 41 },
   ];
   return (
@@ -5114,7 +5146,7 @@ function TreeChart() {
           ))}
           {[
             { px: 480, x: 280, l: 'GPT-4' },
-            { px: 480, x: 460, l: 'Codex' },
+            { px: 480, x: 460, l: 'Claude' },
             { px: 480, x: 640, l: 'LLaMA' },
           ].map((n, i) => (
             <React.Fragment key={i}>
@@ -5188,7 +5220,7 @@ function Matrix2x2() {
   const items = [
     { qx: 0, qy: 0, x: 22, y: 28, l: '研究模型' },
     { qx: 1, qy: 0, x: 78, y: 22, l: 'GPT-4', hot: true },
-    { qx: 1, qy: 0, x: 68, y: 38, l: 'Codex', hot: true },
+    { qx: 1, qy: 0, x: 68, y: 38, l: 'Claude', hot: true },
     { qx: 0, qy: 1, x: 28, y: 72, l: 'GPT-3.5' },
     { qx: 1, qy: 1, x: 72, y: 78, l: 'Sonnet' },
     { qx: 1, qy: 1, x: 82, y: 62, l: 'Gemini' },
@@ -5424,7 +5456,7 @@ function CompareTable() {
     { k: '视觉理解',    vals: ['支持', '支持', '支持'],     winIdx: null },
     { k: '免费层',      vals: ['—',    '—',    '✓'],        winIdx: 2 },
   ];
-  const cols = ['GPT-4o', 'GPT-4o', 'Gemini 1.5'];
+  const cols = ['Claude 3.5', 'GPT-4o', 'Gemini 1.5'];
   return (
     <SubSec name="D1 · 对比表 · Comparison Table" tag="A VS B VS C">
       <Stage pattern="grid" label="● B-ROLL · THINK" labelR="09.D1">
@@ -5573,7 +5605,7 @@ function TimelineRow() {
     { d: '2020',  l: 'GPT-3 · 175B 参数',         s: 'SCALING LAW', hot: true },
     { d: '2022',  l: 'ChatGPT 发布',              s: 'PUBLIC AI', hot: true },
     { d: '2023',  l: 'GPT-4 · 多模态',            s: 'MULTIMODAL' },
-    { d: '2024',  l: 'GPT-4o · Agent',        s: 'TOOL USE', hot: true },
+    { d: '2024',  l: 'Claude 3.5 · Agent',        s: 'TOOL USE', hot: true },
     { d: '2025+', l: '?',                          s: 'AGI?' },
   ];
   return (
@@ -5811,7 +5843,7 @@ function FakeUISection() {
 /* ---------- A · Terminal ---------- */
 function Terminal() {
   const [chars, setChars] = React.useState(0);
-  const cmd = '$ codex run "explain RAG in one line"';
+  const cmd = '$ claude run "explain RAG in one line"';
   React.useEffect(() => {
     const id = setInterval(() => setChars(c => (c >= cmd.length ? 0 : c + 1)), 60);
     return () => clearInterval(id);
@@ -5864,7 +5896,7 @@ function Bubble({ role, pending, children }) {
   const isUser = role === 'user';
   return (
     <div style={{ alignSelf: isUser ? 'flex-end' : 'flex-start', maxWidth: '70%' }}>
-      <div className="meta" style={{ marginBottom: 4, textAlign: isUser ? 'right' : 'left', color: isUser ? 'var(--accent)' : 'var(--fg-3)' }}>{isUser ? 'YOU' : 'ASSISTANT'}</div>
+      <div className="meta" style={{ marginBottom: 4, textAlign: isUser ? 'right' : 'left', color: isUser ? 'var(--accent)' : 'var(--fg-3)' }}>{isUser ? 'YOU' : 'CLAUDE'}</div>
       <div className="cn" style={{
         padding: '24px 30px',
         background: isUser ? 'transparent' : 'var(--bg-card)',
@@ -5882,14 +5914,14 @@ function Browser() {
     <SubSec name="浏览器 · Browser" tag="URL + VIEWPORT">
       <Stage pattern="dot" label="● B-ROLL" labelR="03.C">
         <WindowChrome
-          tabs={['chat.openai.com', 'docs · arxiv', '+']}
+          tabs={['claude.ai/chat', 'docs · arxiv', '+']}
           urlMode
-          url="chatgpt.com/?q=rag"
+          url="claude.ai/new?q=rag"
         >
           <div style={{ padding: '24px 32px' }}>
             <div className="meta" style={{ color: 'var(--accent)', marginBottom: 12 }}>● LIVE</div>
             <div className="cn" style={{ fontSize: 44, fontWeight: 800, letterSpacing: '-0.018em', lineHeight: 1.1, marginBottom: 14 }}>
-              問 AI 助手 任何关于 RAG 的问题
+              问 Claude 任何关于 RAG 的问题
             </div>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               <div style={{ flex: 1, height: 56, border: '1px solid var(--line-2)', borderRadius: 6, display: 'flex', alignItems: 'center', padding: '0 16px' }}>
@@ -5917,7 +5949,7 @@ function CodeEditor() {
       <Stage pattern="dot" label="● B-ROLL" labelR="03.D">
         <WindowChrome title="rag.py · python 3.12" sideBar>
           <pre className="mono" style={{ margin: 0, padding: '24px 28px', fontSize: 22, lineHeight: 1.55, color: 'var(--fg)' }}>
-<Ln n={1}><Kw>from</Kw> codex <Kw>import</Kw> retrieve, ask</Ln>
+<Ln n={1}><Kw>from</Kw> claude <Kw>import</Kw> retrieve, ask</Ln>
 <Ln n={2}> </Ln>
 <Ln n={3}>docs <Op>=</Op> retrieve(<Str>"vector_db"</Str>, q<Op>=</Op>question)</Ln>
 <Ln n={4}>answer <Op>=</Op> ask(question, context<Op>=</Op>docs)</Ln>
@@ -5956,7 +5988,7 @@ function ApiCall() {
       <Stage pattern="dot" label="● B-ROLL" labelR="03.E">
         <div style={{ position: 'absolute', inset: '12% 8%', display: 'grid', gridTemplateColumns: '1fr 40px 1fr', alignItems: 'stretch', gap: 0 }}>
           <Panel verb="POST" path="/v1/messages" tone="req">
-            <PanelLine k='"model"'    v='"gpt-4.1-mini"' />
+            <PanelLine k='"model"'    v='"claude-haiku-4-5"' />
             <PanelLine k='"messages"' v='[ … ]' />
             <PanelLine k='"max_tokens"' v='1024' />
           </Panel>
@@ -6772,7 +6804,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 
 ## 4. 視覺規範
 
-- 視覺主題：Shadow Cut（暗色銳利 · 黑色電影感，最對味"冷靜敘述歷史"）
+- 視覺主題：Shadow Cut（暗色銳利 · 黑色電影感，最對味"冷靜敘述歷史"）。token 來源：hyperframes 的 `visual-styles.md`〈Shadow Cut〉，渲染前放進專案根 `design.md`
 - accent 色：#FF6B3D（橙色，呼應 SpaceX 火焰紅，比 Shadow Cut 預設血紅更暖、更"計程車"）
 - 裝飾密度：medium——hairline 邊線 + corner cross 四角 + tick row 底欄。標註層的引線也走 hairline + accent 色，和主題裝飾同一套視覺語言。不要 dot grid（太忙）
 - 元件取捨：只用 aroll / broll-hero / broll-charts / broll-abstract；不用 lottie、three-js（不需要 3D，不需要迴圈動效）
@@ -6791,8 +6823,8 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 
 | 型別 | 生成方式 | 輸出 |
 |---|---|---|
-| TTS 旁白 | 男聲，`voice-reply --use narration --voice-gender male`（引擎順序照 `knowledge/聲音生成路由.md`，交付時記實際引擎）；略沉穩 / 偏紀錄片旁白感 / 先按自然語速實測 | audio/narration.mp3 |
-| 字幕 transcript | 用 transcribe 從 narration.wav 生成逐詞時間戳 | transcript.json |
+| TTS 旁白 | 男聲，`voice-reply --use narration --voice-gender male`（引擎順序照 `knowledge/聲音生成路由.md`，交付時記實際引擎）；略沉穩 / 偏紀錄片旁白感 / 先按自然語速實測 | narration.wav |
+| 字幕 transcript | 照共用聽寫路由（Groq 優先，失敗改本機 faster-whisper）從 narration.wav 生成逐詞時間戳，再匯入渲染端；交付時記實際引擎 | transcript.json |
 
 ### 待搜尋素材
 
@@ -7472,7 +7504,7 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 [B-roll · 結構圖 II]
 
 [broll-structures2.tree] C6 · 樹 · Tree / Taxonomy · HIERARCHICAL CLASSIFICATION
-    用途：三層分類樹（如 LLM → Encoder/Decoder/MoE → GPT-4/GPT/LLaMA）。
+    用途：三層分類樹（如 LLM → Encoder/Decoder/MoE → GPT-4/Claude/LLaMA）。
     何時用：分類學 / taxonomy · 組織架構圖 · 強調"父子 / 包含"層級。
     何時不用：節點有多父（→ node-graph）· 強調"中心-外圍"（→ hub-spoke）· 強調"重疊"（→ venn）。
     內容期待：根節點名 · 第二層各分類（2-4 個）· 每分類下例項（2-3 個）· 哪條分支被強調（accent）。
@@ -7517,7 +7549,7 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 [B-roll · 思考與組織]
 
 [broll-thinking.compare-table] D1 · 對比表 · Comparison Table · A VS B VS C
-    用途：多物件 × 多維度對比表（如 GPT-4 / Gemini / LLaMA × 6 維）。
+    用途：多物件 × 多維度對比表（如 Claude / GPT-4 / Gemini × 6 維）。
     何時用：3 個物件多維度對比 · 每行有"最優"項可標 · 表格式 spec 表達。
     何時不用：僅 2 個物件（→ versus）· 維度 > 8（拆表）· 想要敘事感（→ versus）。
     內容期待：3 個物件名 · 4-6 個對比維度 · 每行各物件的值 · 每行贏家是誰（一致項可不標）。
@@ -7563,7 +7595,7 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 
 [broll-ui.terminal] 終端 · Terminal · CLI MOCK
     用途：模擬 CLI 終端視窗——命令字 + 打字機游標 + 後設資料輸出。
-    何時用：演示 CLI 工具（codex run / git / curl）· 強調"程式碼 / 工程"質感 · 配合 CLI 教學。
+    何時用：演示 CLI 工具（claude run / git / curl）· 強調"程式碼 / 工程"質感 · 配合 CLI 教學。
     何時不用：演示 web UI（→ browser）· 演示 API 呼叫（→ api-call）· 僅演示程式碼片段（→ code-editor）。
     內容期待：終端標題（如 "~/projects/rag-demo · zsh"）· 命令字（真實可信）· 輸出主響應 + 尾部後設資料（tokens / 延遲 / 成本）· 是否帶打字機動畫。
 
@@ -7575,7 +7607,7 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 
 [broll-ui.browser] 瀏覽器 · Browser · URL + VIEWPORT
     用途：模擬瀏覽器視窗——tabs + URL + viewport 內容。
-    何時用：演示 Web 產品（codex.ai 等）· URL + 頁面內容同時強調 · 多 tab 場景。
+    何時用：演示 Web 產品（claude.ai 等）· URL + 頁面內容同時強調 · 多 tab 場景。
     何時不用：桌面應用（→ terminal / code-editor）· 沒有 URL（→ placeholder）· 僅強調輸入框（→ api-call）。
     內容期待：當前 URL（不含 https://）· 3 個 tab 標題（選中哪個）· viewport 內的主標 + CTA 文案 · 是否帶 LIVE 標籤。
 
@@ -8637,7 +8669,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
 
             **(b) Shader 轉場**
                 - 使用者說"我要那種高階轉場"→ 你回："Shader 轉場是 GLSL 寫的，有現成的 shader-transitions 包。常見的有 dissolve、warp、glitch、wave。你想要哪種感覺？粗暴爆裂 vs 柔和過渡？"
-                - 使用者說"看你的"→ 你回："我可以給 3 個 shader 備選，但每個 shader 是一種情緒。我給你預渲染 demo 你選。接受這種節奏嗎？"
+                - 使用者說"看你的"→ 你回："我給你 3 個 shader 備選，每個是一種情緒，我會各配一段畫面描述和參考片讓你選；要看實際預覽，得等規格與工具評估都過了、進渲染階段再做。這樣可以嗎？"
 
             **(c) 音訊反應**
                 - 使用者說"要那種音樂律動的效果"→ 你回："對哪個音訊做反應？BGM 還是旁白？反應在哪個元素上？字型粗細？光暈大小？卡片縮放？說一個。"
@@ -8959,6 +8991,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             路徑 2：自己的自定義主題 —— 專案根目錄的一個 design.md
 
         [路徑 1 · 8 預設速覽]
+            （token 在 `hyperframes/visual-styles.md`；選定後 spec § 4 要寫預設名與這個來源，見 SKILL.md [主題選擇]）
             - Swiss Pulse · 極簡瑞士排版（適合：資料冷靜、工程圖味）
             - Velvet Standard · 高階編輯風（適合：文化內容、雜誌感）
             - Deconstructed · 工業解構（適合：音樂藝術、實驗性）
@@ -8969,7 +9002,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             - Shadow Cut · 黑色電影暗色銳利（適合：科幻、懸疑、嚴肅）
 
         [路徑 2 · 自定義主題]
-            落地位置：專案根目錄的 `design.md`（HyperFrames 渲染端唯一讀取的主題檔案，
+            落地位置：專案根目錄的 `design.md`（HyperFrames 渲染端依序找 `frame.md`、`design.md`、`DESIGN.md`，只用第一個找到的，
             路徑基準 = video-spec.md 所在目錄）。不再有 styles/ 資料夾。
 
             兩種入口：
@@ -9740,6 +9773,43 @@ Scene 08  [25.0s - 30.0s / 5.0s]  · [summary] [cta] [hook]
     應對：A-roll 必須有完整旁白文字（不能用"省略號"）
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_SCENE_BREAKDOWN_MD_3014B0BEEF
 
+# video-spec-builder/references/source-adaptation.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/references/source-adaptation.md")"
+cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/source-adaptation.md" <<'AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_SOURCE_ADAPTATION_MD_6047167E40'
+# 本機改編紀錄
+
+這個技能改編自上游 `feicaiclub/video-spec-builder`（MIT，授權檔在技能根目錄 `LICENSE`）。做片時不用讀這份；維護或比對上游時讀，避免把本機改動蓋掉。
+
+## 和上游不同的地方
+
+| 項目 | 上游 | 本機 |
+| :-- | :-- | :-- |
+| 文字 | 簡體中文 | 繁體中文（臺灣用語）；`Full Code/` 與 `spec-mono/tokens.css` 是原樣程式碼，不轉換 |
+| description | 長句、簡體 | 繁體短句，只寫觸發情境 |
+| 安裝 | 第三方 skills 安裝器（README 有寫為什麼不用） | 不用安裝器；技能放共用主版本，三個 Agent 共用 |
+| 啟動渲染 | 斜線指令 | 用一句話指名 `hyperframes` 與 `video-spec.md` |
+| 工具評估 | 沒有 | 兩種模式都要建立 `TOOL_EVALUATION.md` 並通過共享驗證器 |
+| 交付前檢查 | 只有人工自檢清單 | 加 `scripts/check_video_spec.py`（測試在 `tests/`），結束碼非 0 不交付 |
+| 旁白（TTS） | 渲染端內建 TTS、挑 voice ID | 先問男聲或女聲，一律經 `voice-reply --use narration`；不挑 provider、不寫 voice ID |
+| 字幕（STT） | 渲染端本機 Whisper | 共用聽寫路由：Groq 優先，失敗改本機 faster-whisper |
+| 主題預設 | 說 8 個預設是渲染端自帶 | 上游 HyperFrames 已移除那份風格檔；本機保留在 `hyperframes/visual-styles.md`，spec 要寫 token 來源 |
+| 主題檔 | 只講 `design.md` | 補上渲染端的讀取順序（`frame.md` 先於 `design.md`） |
+| 畫質檔位 | standard／high | 補上本機 CLI 現行的 draft／looks／delivery |
+| 個人風格 | 沒有 | 顏色、字型先照個人風格設定檔，再用技能預設 |
+| 照片紀念影片 | 沒有 | SKILL.md 另有一節（來自另一個已封存的來源） |
+| 研究或數據型影片 | 沒有 | 先讀 `video-creation-automation` 的研究證據規則 |
+
+## 保留不動的
+
+- 五階段訪談、追問紀律、能力對照表、69 個元件目錄、節奏規範、分鏡六步法、spec 範本與範例的結構。
+- `Full Code/`、`spec-mono/`：上游示範主題的原始碼與精簡版，內容照上游（範例資料裡的產品名也照上游）。
+
+## 比對上游時
+
+- 先把上游文字轉成繁體再比，否則整份都是差異。
+- 上游改了 `references/spec-rules.md` 的規則、範本欄位或元件目錄時，同步改 `scripts/check_video_spec.py` 與測試。
+AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_SOURCE_ADAPTATION_MD_6047167E40
+
 # video-spec-builder/references/spec-rules.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/references/spec-rules.md")"
 cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/spec-rules.md" <<'AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_SPEC_RULES_MD_89A92D2490'
@@ -9771,7 +9841,7 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 - 時長與資訊密度匹配：抓眼球型預設 ≤ 60s / 講清楚型 30s-5min / 沉浸型 ≥ 60s
 - 視覺主題必填，2 選 1（預設或自定義），不能空
 - accent 色不改寫預設；改就給具體 hex，不接受「品牌色」「和 logo 一樣」
-- 畫質：草稿 / review 階段填 standard，最終交付填 high（high 渲染耗時約翻倍）
+- 畫質：草稿 / review 階段填 standard，最終交付填 high（high 渲染耗時約翻倍）。本機 HyperFrames CLI 現在的檔位叫 `draft`（反覆修改）／`looks`（第一次正式編碼，預設）／`delivery`（最終交付），`standard`、`high` 仍可用；spec 寫哪一組都可以，但同一份 spec 只用一組。對應：`render --help` 寫明 `delivery` 就是 `high`，所以最終交付寫 `high` 或 `delivery` 是同一檔；`standard` 對應新名稱的哪一檔，說明沒有寫，以 `render --help` 為準，不要自己對
 
 ---
 
@@ -9798,11 +9868,12 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 ### § 4 視覺規範
 - 只能調 4 個維度：accent 色 / 裝飾密度 / 元件白名單 / 元件黑名單
 - 主題鎖定的維度（背景 / 字號 / 字型 / 字重 / 動效曲線 / 圓角間距）不在這裡覆蓋，要改就換主題
+- 選 8 個預設風格之一時，除了預設名還要寫「token 來源：hyperframes 的 `visual-styles.md`〈預設名〉，渲染前放進專案根 `design.md`」；渲染端不會只憑名字套用
 - 不寫具體 px / ms / 字號數值
 
 ### § 5 素材清單
 - 已有素材必有具體路徑；路徑不存在直接說，不假裝能用
-- 待生成素材必寫生成方式（voice ID / 速率 / 原始檔）
+- 待生成素材必寫生成方式：TTS 旁白寫男聲或女聲與 `voice-reply` 路線（不寫 voice ID，見 § 7）、實測速率、原始檔；字幕寫共用聽寫路由；其他素材寫工具與輸出檔
 - 待搜尋素材 4 項（源平臺 / 關鍵詞 / 用途 / 驗收標準）缺一不可
 - 關鍵詞具體可搜，中文模糊詞翻譯成英文，不寫「好看 / 有質感」
 
@@ -9853,7 +9924,7 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 
 ## 交付前自檢清單
 
-輸出 video-spec.md 前逐條過一遍：
+先跑 `scripts/check_video_spec.py <video-spec.md>`（SKILL.md [交付前檢查]），`RESULT ok` 之後再逐條過下面的清單——程式只擋得住格式、數字與 ID，內容好不好仍要人看：
 
 - [ ] 正文第一句是「請你按照以下 script，幫我生成一條影片……」
 - [ ] § 1 影片基本盤欄位全填，不知道的寫 `[待補充]`，不留空
@@ -9885,7 +9956,7 @@ description: 0-1 模式工作流。從使用者初次表達需求到生成 video
 
 [工作流]
     Phase 1 影片基本盤 → Phase 2 素材盤點 → Phase 3 表達手段 →
-    Phase 4 視覺主題 → Phase 5 參考與反例 → 充足度判斷 → 拆分鏡 → 輸出 spec
+    Phase 4 視覺主題 → Phase 5 參考與反例 → 充足度判斷 → 工具評估 → 拆分鏡 → 輸出 spec → 交付前檢查
 
 [頂層規則]
     - 每個 Phase 都要達到 [硬指標]，不達到不進下一個
@@ -10021,7 +10092,7 @@ description: 0-1 模式工作流。從使用者初次表達需求到生成 video
     選定主題（2 路徑之一）+ 在主題內做可調維度的微調。
 
 [硬指標]
-    - 主題選定（8 個 HyperFrames 預設之一的名字，或自定義主題 = 專案根目錄的 design.md）
+    - 主題選定（8 個 HyperFrames 預設之一的名字，或自定義主題 = 專案根目錄的 design.md）；選預設時 spec § 4 另寫「token 來源：hyperframes 的 `visual-styles.md`〈預設名〉，渲染前放進專案根 `design.md`」
     - accent 色明確（預設 / hex）
     - 裝飾密度選定（minimal / medium / heavy）
     - 元件白名單 / 黑名單明確（可為空）
@@ -10078,6 +10149,15 @@ description: 0-1 模式工作流。從使用者初次表達需求到生成 video
 
 ---
 
+## [工具評估]
+
+    充足度判斷透過後、動筆寫 spec 之前，照 SKILL.md 的 [共享工具評估] 在 video-spec.md
+    同一個資料夾寫好 `TOOL_EVALUATION.md`（完整清單逐項標狀態與理由）。
+    這一步只做只讀檢查：不安裝、不下載、不上傳、不花額度、不合成聲音、不渲染。
+    選定與備援的路線（旁白、字幕、素材、渲染）之後要寫進 spec 的 § 5、§ 7。
+
+---
+
 ## [分鏡起草階段]
 
     起草方法論詳見 `references/scene-breakdown.md`。
@@ -10102,13 +10182,17 @@ description: 0-1 模式工作流。從使用者初次表達需求到生成 video
     - 輸出前用 spec-rules.md 的 [交付前自檢清單] 逐條過一遍
     - 素材路徑用相對路徑
     - 檔名 video-spec.md，全小寫，放專案根目錄
+    - 寫完跑 SKILL.md [交付前檢查] 的 `scripts/check_video_spec.py`；有 ERROR 就修到沒有，
+      `RESULT ok` 之前不進下一步（它同時驗 `TOOL_EVALUATION.md`）
 
 [完成後告訴使用者]
-    video-spec.md 已經寫到 [路徑]。
+    只有檢查程式這一次印出 `RESULT ok` 才能說下面這段；WARN 留著的要一併說明原因。
+
+    video-spec.md 與 TOOL_EVALUATION.md 已經寫到 [路徑]，檢查通過。
 
     自己審一遍看哪裡要改——畫面描述夠不夠具體、節奏對不對、待搜的素材關鍵詞夠不夠精確。
 
-    審完沒問題了，輸入 hyperframes 讓渲染端按這個指令碼生成影片。
+    審完沒問題了，跟我說「用 hyperframes 照 video-spec.md 做」，渲染端就按這個指令碼生成影片。
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_WORKFLOW_0_1_MD_E9911B434B
 
 # video-spec-builder/references/workflow-iteration.md
@@ -10212,15 +10296,482 @@ description: 迭代模式工作流。使用者修改已有 video-spec.md 時使�
     - 不刪除使用者的註釋 / 備註
     - 改了分鏡表 → 用 `references/spec-rules.md` 的欄位約束和 [交付前自檢清單] 重新核對
       （元件 ID 真實性 / 總時長誤差 / 反白閃屏額度 / 轉場欄位齊全）
+    - 變更動到旁白、字幕、素材來源、生成或渲染路線 → 同步更新同資料夾的 `TOOL_EVALUATION.md`
+      （沒有這份檔的舊專案，先照 SKILL.md [共享工具評估] 補上）
+    - 每次改完都重跑 SKILL.md [交付前檢查] 的 `scripts/check_video_spec.py`，`RESULT ok` 才算改完
 
 ---
 
 ## [完成後告訴使用者]
 
-    video-spec.md 已更新。
+    video-spec.md 已更新，檢查通過（檢查程式這一次印出 `RESULT ok` 才能這樣說）。
     - 改動總覽：[哪些 Scene / 總時長怎麼變 / 素材新增項]
-    - 如果影響渲染，輸入 hyperframes 重新生成影片
+    - 如果影響渲染，跟我說「用 hyperframes 照 video-spec.md 重做」重新生成影片
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_WORKFLOW_ITERATION_MD_CCB1AF4BC9
+
+# video-spec-builder/scripts/check_video_spec.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/scripts/check_video_spec.py")"
+cat > "{{SYNC_ROOT}}/skills/video-spec-builder/scripts/check_video_spec.py" <<'AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_SCRIPTS_CHECK_VIDEO_SPEC_PY_DFADF69960'
+#!/usr/bin/env python3
+"""Check a video-spec.md against the machine-checkable rules in references/spec-rules.md.
+
+Exit codes: 0 = no errors, 1 = at least one error, 2 = cannot read the input.
+Warnings never change the exit code.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import unicodedata
+from pathlib import Path
+
+SKILL_DIR = Path(__file__).resolve().parents[1]
+CATALOG = SKILL_DIR / "references" / "components-catalog.md"
+TEMPLATE = SKILL_DIR / "templates" / "video-spec-template.md"
+TOOL_VALIDATOR = (
+    SKILL_DIR.parent / "video-tool-evaluation" / "scripts" / "validate_tool_evaluation.py"
+)
+
+FIRST_LINE = "請你按照以下 script"
+SCENE_FIELDS = [
+    "型別", "元件", "旁白文案", "屏顯文案", "期待內容", "期待效果",
+    "畫面描述", "動效要點", "音效描述", "轉場進入", "轉場離開", "素材依賴",
+]
+PENDING = ("[待補充]", "[待使用者確認]", "[待補充素材]")
+VERTICAL = ("shorts", "抖音", "tiktok", "小紅書", "影片號", "視頻號", "reels")
+HORIZONTAL = ("b 站", "b站", "bilibili", "釋出會", "發表會", "發布會")
+FILE_EXT = {
+    "wav", "mp3", "mp4", "mov", "webm", "json", "md", "png", "jpg", "jpeg", "svg",
+    "css", "txt", "srt", "glb", "gltf", "html", "csv", "m4a", "aac", "gif", "webp",
+    "mkv", "avi", "ogg", "flac", "aiff", "heic", "tiff", "bmp", "pdf", "ai", "psd",
+    "ttf", "otf", "woff", "fbx", "obj", "usdz", "xlsx", "docx", "pptx", "vtt", "ass",
+    "lottie", "zip", "yaml", "yml",
+}
+DOT = "[·‧・•∙]"
+SCENE_HEAD = re.compile(
+    r"^###\s+Scene\s+(\S+?)\s*" + DOT + r"\s*(.+?)\s*(?:[–—\-−~～－]|至|到|→)\s*(.+?)\s*" + DOT + r"\s*(.*)$")
+SCENE_LIKE = re.compile(r"^\s{0,3}#{1,6}\s*scene(?![a-z])", re.I)
+TIME = re.compile(r"^(\d+(?:\.\d+)?)\s*(?:s|秒)?$", re.I)
+URL = re.compile(r"https?://\S+", re.I)
+# "/" may separate two IDs, so it does not hide the token after it (paths end in a FILE_EXT anyway).
+ID_TOKEN = re.compile(r"(?<![A-Za-z0-9_.-])([a-z][a-z0-9-]*)\.([a-z][a-z0-9-]*|\*)(?![A-Za-z0-9_-])")
+MOTION_PARAM = re.compile(
+    r"\d+(?:\.\d+)?\s*(?:ms\b|毫秒)|cubic-bezier|\bpower[1-4]\.(?:inOut|in|out)\b|"
+    r"\b(?:expo|sine|back|elastic|circ|bounce)\.(?:inOut|in|out)\b|\bease[\s-]?(?:in|out)|\bease\s*[:=]",
+    re.I,
+)
+FLASH = re.compile(r"反白閃[屏爍]?|inversion[\s-]*flash", re.I)
+# A negator counts only when nothing but filler words sits between it and the keyword:
+# "不用任何反白閃屏" is negated, "非常快的反白閃屏" and "不用硬切改反白閃屏" are not.
+NEGATED = re.compile(
+    r"(?:(?:不用|不要|不使用|不需要|不加|不做|不接|不再|沒有|避免|禁用|取消|別用|拿掉|移除|無|非)"
+    r"(?:再|任何|額外|多餘的?|使用|用|加|做|接|有|第\s*[0-9一二三四五六七八九十]+\s*次|\s)*"
+    r"|(?:不是|而非|而不是)\s*)$")
+NEGATED_AFTER = re.compile(
+    r"^\s*[:：(（]?\s*(?:無|不用|不使用|不要|不加|否)\s*(?=$|[\s)）。，,;；])")
+AROLL = re.compile(r"^\W*(?:a[\s\-_]*roll|主線講解)", re.I)
+NO_NARRATION = {"", "無", "无", "無旁白", "沒有", "沒有旁白", "none", "na"}
+ELLIPSIS = re.compile(r"…|⋯|\.{3,}|。{3,}")
+TTS_NEGATED = re.compile(
+    r"(?:不用|不使用|不需要|不採用|不走|沒有|無|非)\s*(?:任何\s*)?(?:TTS|AI\s*配音)", re.I)
+_NUM = r"(\d+(?:\.\d+)?)"
+_SEC = r"(?:秒|s(?:ec(?:ond)?s?)?(?![a-z]))"
+_MIN = r"(?:分鐘|分|min(?:ute)?s?(?![a-z])|m(?=\s*\d))"
+DURATION = re.compile(
+    _NUM + r"\s*" + _MIN + r"\s*(半)?鐘?\s*(?:" + _NUM + r"\s*" + _SEC + r")?|" + _NUM + r"\s*" + _SEC, re.I)
+DURATION_RANGE = re.compile(
+    _NUM + r"\s*(?:" + _SEC + "|" + _MIN + r")?\s*(?:[-–—~]|至|到)\s*" + _NUM + r"\s*(?:" + _SEC + "|" + _MIN + ")",
+    re.I)
+CLOCK = re.compile(r"(?<![\d:.])(\d{1,3}):([0-5]\d)(?![\d:.])")
+RATIO = re.compile(r"(?<![\d:.])(9\s*:\s*16|16\s*:\s*9|1\s*:\s*1)(?![\d:.])")
+SOCIAL = re.compile(
+    r"linkedin|twitter|(?:^|[/、,+&·]\s*)x(?=\s*(?:$|[/、,+&·(]|平臺|平台|貼文|推文))")
+EPS = 1e-6
+# Headings of hyperframes/visual-styles.md; the renderer does not apply a preset from its name alone.
+PRESET_STYLES = (
+    "Swiss Pulse", "Velvet Standard", "Deconstructed", "Maximalist Type",
+    "Data Drift", "Soft Signal", "Folk Frequency", "Shadow Cut",
+)
+
+
+def nfkc(text: str) -> str:
+    """Fold full-width digits, letters and punctuation so `９：１６` reads as `9:16`."""
+    return unicodedata.normalize("NFKC", text)
+
+
+class Report:
+    def __init__(self) -> None:
+        self.errors: list[str] = []
+        self.warnings: list[str] = []
+
+    def error(self, msg: str) -> None:
+        self.errors.append(msg)
+
+    def warn(self, msg: str) -> None:
+        self.warnings.append(msg)
+
+
+def load_catalog_ids(path: Path = CATALOG) -> set[str]:
+    text = path.read_text(encoding="utf-8")
+    return set(re.findall(r"(?m)^\[([a-z0-9-]+\.[a-z0-9-]+)\]", text))
+
+
+def load_template_placeholders(path: Path = TEMPLATE) -> set[str]:
+    text = path.read_text(encoding="utf-8")
+    block = re.search(r"```\n(.*?)```", text, re.S)
+    body = block.group(1) if block else text
+    return {m for m in re.findall(r"\[[^\[\]\n]{2,}\]", body) if m not in PENDING}
+
+
+def split_sections(lines: list[str]) -> dict[int, tuple[int, int]]:
+    """Return {section number: (first line index, end index)} for `## N.` headings."""
+    heads = [(i, int(m.group(1))) for i, ln in enumerate(lines)
+             if (m := re.match(r"^##\s+(\d+)\.\s", ln))]
+    out: dict[int, tuple[int, int]] = {}
+    for k, (i, n) in enumerate(heads):
+        end = heads[k + 1][0] if k + 1 < len(heads) else len(lines)
+        out.setdefault(n, (i, end))
+    return out
+
+
+def _indent(line: str) -> int:
+    line = line.expandtabs(4)
+    return len(line) - len(line.lstrip())
+
+
+def field_value(lines: list[str], name: str) -> str | None:
+    pat = re.compile(r"^\s*-\s*\*{0,2}" + re.escape(name) + r"\*{0,2}\s*[：:]\s*\*{0,2}\s*(.*)$")
+    for i, ln in enumerate(lines):
+        m = pat.match(ln)
+        if m:
+            parts = [m.group(1).strip()]
+            base = _indent(ln)
+            for nxt in lines[i + 1:]:
+                if not nxt.strip() or nxt.startswith("#"):
+                    break
+                # A sibling bullet ends the field; deeper bullets are its own sub-items.
+                if re.match(r"^\s*-\s*\S+?\s*[：:]", nxt) and _indent(nxt) <= base:
+                    break
+                parts.append(nxt.strip())
+            return " ".join(p for p in parts if p)
+    return None
+
+
+def parse_duration(text: str) -> float | None:
+    """Read the first duration written in the text; None when absent or a range."""
+    text = nfkc(text)
+    if DURATION_RANGE.search(text):
+        return None
+    m = DURATION.search(text)
+    if m:
+        if m.group(4) is not None:
+            return float(m.group(4))
+        total = float(m.group(1)) * 60
+        if m.group(2):
+            total += 30
+        if m.group(3):
+            total += float(m.group(3))
+        return total
+    for m in CLOCK.finditer(text):
+        if m.group(0) != "9:16":  # an aspect ratio, not 9 min 16 s
+            return int(m.group(1)) * 60 + int(m.group(2))
+    return None
+
+
+def count_core_chars(value: str) -> int:
+    value = re.sub(r"[（(][^（()）]*[)）]\s*$", "", value).strip().strip("「」\"'“”")
+    cjk = re.findall(r"[㐀-鿿]", value)
+    words = re.findall(r"[A-Za-z0-9]+", value)
+    return len(cjk) + len(words)
+
+
+def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report) -> dict:
+    text = text.lstrip("\ufeff")
+    lines = text.splitlines()
+    info: dict = {"scenes": 0, "duration": None}
+
+    first = next((ln.strip() for ln in lines if ln.strip()), "")
+    if not first.startswith(FIRST_LINE):
+        rep.error(f"正文第一句必須以「{FIRST_LINE}」開頭，現在是：{first[:30]!r}")
+
+    for ph in sorted(placeholders):
+        if ph in text:
+            rep.error(f"範本佔位符還沒換掉：{ph[:40]}")
+    for mark in PENDING:
+        n = text.count(mark)
+        if n:
+            rep.warn(f"{mark} 還有 {n} 處，交給渲染端前要補齊或在開放問題登記")
+
+    sections = split_sections(lines)
+    missing = [n for n in range(1, 10) if n not in sections]
+    if missing:
+        rep.error("缺少章節：" + "、".join(f"## {n}." for n in missing))
+    nums = [int(m.group(1)) for ln in lines if (m := re.match(r"^##\s+(\d+)\.\s", ln))]
+    dupes = sorted({n for n in nums if nums.count(n) > 1})
+    if dupes:
+        rep.error("章節編號重複：" + "、".join(f"## {n}." for n in dupes) + "（每節只能出現一次）")
+    order = [n for n in sorted(sections, key=lambda k: sections[k][0])]
+    if order != sorted(order):
+        rep.error("章節順序不是 1 到 9")
+
+    def sec(n: int) -> list[str]:
+        if n not in sections:
+            return []
+        a, b = sections[n]
+        return lines[a:b]
+
+    # --- § 1 ---
+    s1 = sec(1)
+    target = None
+    platform = field_value(s1, "平臺與時長") or field_value(s1, "平台與時長")
+    if s1 and platform is None:
+        rep.error("§ 1 缺「平臺與時長」")
+    elif platform:
+        target = parse_duration(platform)
+        if target is None:
+            rep.warn("§ 1「平臺與時長」讀不出秒數，無法核對總時長")
+    frame = field_value(s1, "畫面規格")
+    if s1 and frame is None:
+        rep.error("§ 1 缺「畫面規格」")
+    for ln in s1:
+        m = re.match(r"^-\s*\*{0,2}([^：:*]+?)\*{0,2}\s*[：:]", ln)
+        if m and field_value(s1, m.group(1)) == "":
+            rep.error(f"§ 1「{m.group(1)}」是空的（不知道就寫 [待補充]，不留空）")
+    if platform and frame:
+        low = nfkc(platform).lower()
+        ratios = {re.sub(r"\s", "", r) for r in RATIO.findall(nfkc(frame))}
+        yt = "youtube" in low
+        yt_short = yt and "short" in low
+        yt_unclear = yt and re.search(r"短影音|短影片|短片|直式|豎屏", low)
+        vert = any(k in low for k in VERTICAL) or yt_short
+        horiz = any(k in low for k in HORIZONTAL) or (yt and not yt_short and not yt_unclear)
+        social = bool(SOCIAL.search(low))
+        if not ratios:
+            rep.error("§ 1「畫面規格」沒有寫畫面比例（16:9／9:16／1:1）")
+        else:
+            if len(ratios) > 1:
+                rep.warn(f"「畫面規格」寫了不只一種比例 {sorted(ratios)}，主版本是哪一種請人工確認")
+            if vert + horiz + social > 1:
+                rep.warn("同時寫了不同版型的平臺，比例一致性請人工確認（不自動加直式裁切）")
+            elif vert and "9:16" not in ratios:
+                rep.error(f"平臺是直式短影音，畫面比例必須 9:16，現在是 {sorted(ratios)}")
+            elif horiz and "16:9" not in ratios:
+                rep.error(f"平臺是橫式長片或大屏，畫面比例必須 16:9，現在是 {sorted(ratios)}")
+            elif social and not ratios & {"1:1", "16:9"}:
+                rep.error(f"平臺是 X／LinkedIn，畫面比例必須 1:1 或 16:9，現在是 {sorted(ratios)}")
+    core = field_value(s1, "核心資訊")
+    if s1 and core is None:
+        rep.error("§ 1 缺「核心資訊」")
+    elif core and not any(p in core for p in PENDING):
+        n = count_core_chars(core)
+        if n > 12:
+            rep.error(f"核心資訊 {n} 字，超過 12 字上限")
+
+    # --- § 4: a preset style needs its token source written down ---
+    s4_text = nfkc("\n".join(sec(4)))
+    s4_low = s4_text.lower()
+    presets = [p for p in PRESET_STYLES if p.lower() in s4_low]
+    if presets and "visual-styles.md" not in s4_low:
+        rep.warn(f"§ 4 選了預設風格 {presets[0]} 卻沒寫 token 來源（hyperframes 的 visual-styles.md〈{presets[0]}〉，"
+                 "渲染前放進專案根 design.md）；渲染端不會只憑名字套用")
+
+    # --- § 6 scenes ---
+    s6 = sec(6)
+    scenes = []
+    cur = None
+    for ln in s6:
+        if ln.startswith("### ") or SCENE_LIKE.match(ln):
+            m = SCENE_HEAD.match(ln)
+            if not m:
+                if SCENE_LIKE.match(ln):
+                    rep.error(f"Scene 標題格式不對（要「### Scene NN · 起–止 · 角色」）：{ln.strip()[:60]}")
+                cur = None
+                continue
+            cur = {"num": m.group(1), "start_raw": m.group(2), "end_raw": m.group(3),
+                   "role": m.group(4), "lines": []}
+            scenes.append(cur)
+        elif cur is not None:
+            cur["lines"].append(ln)
+    if s6 and not scenes:
+        rep.error("§ 6 分鏡表沒有任何 Scene")
+    info["scenes"] = len(scenes)
+
+    prev_end = None
+    flashes: list[tuple[float, float]] = []
+    usage: dict[str, int] = {}
+    for idx, sc in enumerate(scenes, 1):
+        tag = f"Scene {sc['num']}"
+        if sc["num"] != f"{idx:02d}":
+            rep.error(f"{tag}：編號應為 {idx:02d}（兩位補零、連續）")
+        times = []
+        for raw in (sc["start_raw"], sc["end_raw"]):
+            m = TIME.match(nfkc(raw).strip())
+            if not m:
+                rep.error(f"{tag}：時間 {raw!r} 不是秒數")
+                times.append(None)
+                continue
+            if "." in m.group(1) and len(m.group(1).split(".")[1]) > 1:
+                rep.error(f"{tag}：時間 {raw} 精度超過 0.1s")
+            times.append(float(m.group(1)))
+        start, end = times
+        if start is not None and end is not None:
+            if end <= start:
+                rep.error(f"{tag}：結束時間不大於開始時間")
+            if prev_end is None and abs(start) > 0.05:
+                rep.error(f"{tag}：第一鏡必須從 0.0s 開始")
+            if prev_end is not None:
+                if start < prev_end - 0.05:
+                    rep.error(f"{tag}：與上一鏡重疊（上一鏡到 {prev_end}s，這一鏡從 {start}s）")
+                elif start > prev_end + 0.05:
+                    rep.warn(f"{tag}：與上一鏡之間空了 {start - prev_end:.1f}s，確認是不是轉場時間")
+            prev_end = end
+        values = {}
+        for name in SCENE_FIELDS:
+            v = field_value(sc["lines"], name)
+            values[name] = v
+            if v is None:
+                rep.error(f"{tag}：缺欄位「{name}」")
+            elif not v.strip():
+                rep.error(f"{tag}：欄位「{name}」是空的（沒有就寫「無」）")
+        comp = values.get("元件") or ""
+        ids = []
+        for ns, name in ID_TOKEN.findall(URL.sub(" ", comp)):
+            if name in FILE_EXT:
+                continue
+            ids.append(f"{ns}.{name}")
+        good = [i for i in ids if i in catalog]
+        for bad in [i for i in ids if i not in catalog]:
+            rep.error(f"{tag}：元件 ID `{bad}` 不在 components-catalog.md")
+        if values.get("元件") and not good and not any(p in comp for p in PENDING):
+            rep.error(f"{tag}：元件欄沒有任何 catalog 登記過的 ID")
+        for g in set(good):
+            usage[g] = usage.get(g, 0) + 1
+        kind = nfkc(values.get("型別") or "").strip()
+        narr = (values.get("旁白文案") or "").strip()
+        if AROLL.match(kind):
+            bare = re.sub(r"[\W_]+", "", nfkc(narr)).lower()
+            if bare in NO_NARRATION or ELLIPSIS.search(narr):
+                rep.error(f"{tag}：A-roll 鏡頭要有完整旁白原文（不能寫無或用省略號）")
+        for name in ("動效要點", "轉場進入", "轉場離開"):
+            m = MOTION_PARAM.search(values.get(name) or "")
+            if m:
+                rep.error(f"{tag}：「{name}」出現動畫參數 {m.group(0)!r}，只寫動詞或轉場型別")
+
+        def has_flash(v: str | None) -> bool:
+            v = v or ""
+            for m in FLASH.finditer(v):
+                if not NEGATED.search(v[:m.start()]) and not NEGATED_AFTER.match(v[m.end():]):
+                    return True
+            return False
+
+        if start is not None and has_flash(values.get("轉場進入")):
+            flashes.append((start, start))
+        if start is not None and "broll-hero.inversion-flash" in good:
+            # A scene that is nothing but the flash is one event from its start to its end.
+            whole = end is not None and end > start and set(good) == {"broll-hero.inversion-flash"}
+            flashes.append((start, end if whole else start))
+        if end is not None and has_flash(values.get("轉場離開")):
+            flashes.append((end, end))
+
+    merged: list[list[float]] = []
+    for a, b in sorted(flashes):
+        if merged and a <= merged[-1][1] + 0.05:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    uniq = [a for a, _ in merged]
+    if len(uniq) > 2:
+        rep.error(f"反白閃屏 {len(uniq)} 次（{uniq}），全片上限 2 次")
+    elif len(uniq) == 2 and uniq[1] - uniq[0] < 8 - EPS:
+        rep.error(f"兩次反白閃屏只隔 {uniq[1] - uniq[0]:.1f}s，至少要 8s")
+    for cid, n in sorted(usage.items()):
+        if n >= 4 and cid != "broll-abstract.placeholder":
+            rep.warn(f"元件 `{cid}` 用了 {n} 次，可能視覺單調")
+    ph_n = usage.get("broll-abstract.placeholder", 0)
+    if ph_n:
+        rep.warn(f"{ph_n} 個 Scene 用佔位元件 broll-abstract.placeholder，要在 § 9 登記")
+
+    if prev_end is not None:
+        info["duration"] = prev_end
+        if target is not None and abs(prev_end - target) > 0.5 + EPS:
+            rep.error(f"末鏡結束在 {prev_end}s，和 § 1 的時長 {target:g}s 相差超過 0.5s")
+
+    # --- TTS rule (local): gender must be decided in the spec ---
+    audio_text = TTS_NEGATED.sub("", "\n".join(sec(5) + sec(7)))
+    if re.search(r"TTS|AI\s*配音", audio_text, re.I):
+        if not re.search(r"[男女]聲", audio_text):
+            rep.error("用了 TTS 卻沒寫男聲或女聲（合成前一定要先決定）")
+        if "voice-reply" not in audio_text:
+            rep.warn("TTS 旁白沒有寫 `voice-reply --use narration --voice-gender …`")
+    if re.search(r"voice\s*ID", "\n".join(sec(5) + sec(7) + sec(9)), re.I):
+        rep.warn("出現 voice ID；這套環境的旁白只記男／女聲與 voice-reply 路線，不挑 voice ID")
+    return info
+
+
+def check_tool_evaluation(spec_path: Path, rep: Report) -> None:
+    ev = spec_path.parent / "TOOL_EVALUATION.md"
+    if not ev.is_file():
+        rep.error(f"同資料夾沒有 TOOL_EVALUATION.md（{ev.name}）；先完成 video-tool-evaluation")
+        return
+    if not TOOL_VALIDATOR.is_file():
+        rep.error("找不到 video-tool-evaluation/scripts/validate_tool_evaluation.py，無法驗證工具評估")
+        return
+    proc = subprocess.run([sys.executable, str(TOOL_VALIDATOR), str(ev)],
+                          capture_output=True, encoding="utf-8", errors="replace")
+    if proc.returncode != 0:
+        tail = (proc.stdout + proc.stderr).strip().splitlines()[-3:]
+        rep.error("TOOL_EVALUATION.md 沒通過驗證：" + " / ".join(tail))
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Check a video-spec.md before handing it to the renderer.")
+    ap.add_argument("spec", help="path to video-spec.md")
+    ap.add_argument("--spec-only", action="store_true",
+                    help="skip the TOOL_EVALUATION.md gate (examples and tests only)")
+    ap.add_argument("--json", action="store_true", help="print the result as JSON")
+    args = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):  # a non-UTF-8 console must not turn a report into a traceback
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
+
+    spec_path = Path(args.spec)
+    try:
+        text = spec_path.read_text(encoding="utf-8")
+        catalog = load_catalog_ids()
+        placeholders = load_template_placeholders()
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"ERROR 讀不到檔案：{exc}", file=sys.stderr)
+        return 2
+    if not catalog:
+        print("ERROR components-catalog.md 讀不到任何元件 ID", file=sys.stderr)
+        return 2
+
+    rep = Report()
+    info = check_spec(text, catalog, placeholders, rep)
+    if not args.spec_only:
+        check_tool_evaluation(spec_path, rep)
+    ok = not rep.errors
+    if args.json:
+        print(json.dumps({"ok": ok, "errors": rep.errors, "warnings": rep.warnings,
+                          "tool_evaluation_checked": not args.spec_only, **info},
+                         ensure_ascii=False, indent=2))
+    else:
+        for e in rep.errors:
+            print("ERROR " + e)
+        for w in rep.warnings:
+            print("WARN  " + w)
+        print(f"RESULT {'ok' if ok else 'fail'} errors={len(rep.errors)} warnings={len(rep.warnings)} "
+              f"scenes={info['scenes']} duration={info['duration']} "
+              f"tool_evaluation={'skipped' if args.spec_only else 'checked'}")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_SCRIPTS_CHECK_VIDEO_SPEC_PY_DFADF69960
 
 # video-spec-builder/spec-mono/design.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/spec-mono/design.md")"
@@ -10290,7 +10841,7 @@ motion:
 
 # Spec Mono
 
-視覺語言借鑑 **SpaceX 發射頁 × xAI/Grok × X(Twitter)**。源自一套 Codex design workflow
+視覺語言借鑑 **SpaceX 發射頁 × xAI/Grok × X(Twitter)**。源自一套 Claude Design
 產出的設計系統(原始產出歸檔在 `assets/`)。
 
 配套檔案:
@@ -10494,7 +11045,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/spec-mono/tokens.css" <<'AGENT_LA
    spec-mono · tokens.css
    视觉语言：SpaceX × Grok × X —— 纯黑 / 纯白 · 几何 sans ·
    condensed 数字 · spec-sheet 美学。
-   来源：assets/v2 设计系统（Codex design workflow 产出）的 :root 令牌 +
+   来源：assets/v2 设计系统（Claude Design 产出）的 :root 令牌 +
    排版工具类 + spec-sheet 装饰工具类。已剔除展示页外壳样式
    （.shell / .nav / .hero / .section / .stage 等不属于主题）。
    ============================================================ */
@@ -10766,7 +11317,7 @@ description: video-spec.md 的骨架模板。複製全文、把每個 [佔位符
 
 ## 4. 視覺規範
 
-- 視覺主題：[預設名（如 Swiss Pulse），或自定義主題寫 "design.md（專案根目錄）"]
+- 視覺主題：[預設名（如 Swiss Pulse；選預設時另寫「token 來源：hyperframes 的 `visual-styles.md`〈預設名〉，渲染前放進專案根 `design.md`」），或自定義主題寫 "design.md（專案根目錄）"]
 - accent 色：[強調色，不改寫預設，改就給具體色值]
 - 裝飾密度：[畫面裝飾偏多還是偏少]
 - 元件取捨：[有沒有特別想用、或絕對不要用的元件；沒有就寫無]
@@ -10830,6 +11381,439 @@ description: video-spec.md 的骨架模板。複製全文、把每個 [佔位符
 [還沒定下來、需要補充或需要和使用者確認的點，逐條列出；全都定了就寫「無，spec 已完整」]
 ```
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_TEMPLATES_VIDEO_SPEC_TEMPLATE_MD_BBB70859EB
+
+# video-spec-builder/tests/test_check_video_spec.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/tests/test_check_video_spec.py")"
+cat > "{{SYNC_ROOT}}/skills/video-spec-builder/tests/test_check_video_spec.py" <<'AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_TESTS_TEST_CHECK_VIDEO_SPEC_PY_88D706EDF2'
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+import check_video_spec as cvs  # noqa: E402
+
+SCRIPT = SKILL / "scripts" / "check_video_spec.py"
+EVAL_EXAMPLE = SKILL.parent / "video-tool-evaluation" / "references" / "example-processing-evaluation.md"
+
+
+def scene(num, start, end, comp="broll-hero.big-type", kind="B-roll", narr="無",
+          enter="硬切", leave="硬切", motion="標題 SLAMS 入場", extra=""):
+    return f"""### Scene {num} · {start}s–{end}s · hook
+
+- 型別：{kind}
+- 元件：{comp}
+- 旁白文案：{narr}
+- 屏顯文案：開張
+- 期待內容：店名與開幕日
+- 期待效果：記住店名
+- 畫面描述：置中大字，16:9
+- 動效要點：{motion}
+- 音效描述：無
+- 轉場進入：{enter}
+- 轉場離開：{leave}
+- 素材依賴：無
+{extra}"""
+
+
+def spec(scenes=None, platform="YouTube 長影片 · 10 秒", frame="16:9 · 30fps",
+         core="巷口麵包開張", audio="- 旁白：無\n- 背景音樂：0.0–10.0s\n- 音效：無",
+         first="請你按照以下 script，幫我生成一條影片。"):
+    scenes = scenes if scenes is not None else [scene("01", "0.0", "4.0"), scene("02", "4.0", "10.0", comp="broll-hero.big-number")]
+    body = "\n".join(scenes)
+    return f"""{first}
+
+## 1. 影片基本盤
+
+- 標題：測試
+- 平臺與時長：{platform}
+- 畫面規格：{frame}
+- 核心資訊：{core}
+
+## 2. 敘事結構
+
+- 敘事節拍：兩拍
+
+## 3. 表達手段
+
+- 字幕呈現：整句
+
+## 4. 視覺規範
+
+- 視覺主題：Swiss Pulse
+
+## 5. 素材清單
+
+無
+
+## 6. 分鏡表
+
+{body}
+
+## 7. 音訊時間軸
+
+{audio}
+
+## 8. 參考與反例
+
+- 正向參考：無
+
+## 9. 開放問題
+
+無，spec 已完整
+"""
+
+
+def run(text):
+    rep = cvs.Report()
+    info = cvs.check_spec(text, cvs.load_catalog_ids(), cvs.load_template_placeholders(), rep)
+    return rep, info
+
+
+class CheckSpecTests(unittest.TestCase):
+    def test_catalog_has_69_ids(self):
+        self.assertEqual(len(cvs.load_catalog_ids()), 69)
+
+    def test_valid_spec_passes(self):
+        rep, info = run(spec())
+        self.assertEqual(rep.errors, [])
+        self.assertEqual(info["scenes"], 2)
+        self.assertEqual(info["duration"], 10.0)
+
+    def test_bundled_example_passes(self):
+        text = (SKILL / "examples" / "video-spec-spacex.md").read_text(encoding="utf-8")
+        rep, info = run(text)
+        self.assertEqual(rep.errors, [])
+        self.assertEqual(info["scenes"], 20)
+
+    def test_preset_style_without_token_source_warns(self):
+        rep, _ = run(spec())
+        self.assertEqual(rep.errors, [])
+        self.assertTrue(any("token 來源" in w and "Swiss Pulse" in w for w in rep.warnings))
+
+    def test_preset_style_with_token_source_does_not_warn(self):
+        text = spec().replace(
+            "- 視覺主題：Swiss Pulse",
+            "- 視覺主題：Swiss Pulse。token 來源：hyperframes 的 `visual-styles.md`〈Swiss Pulse〉，"
+            "渲染前放進專案根 `design.md`")
+        rep, _ = run(text)
+        self.assertFalse(any("token 來源" in w for w in rep.warnings))
+
+    def test_custom_style_without_preset_does_not_warn(self):
+        text = spec().replace("- 視覺主題：Swiss Pulse", "- 視覺主題：design.md（專案根目錄）")
+        rep, _ = run(text)
+        self.assertFalse(any("token 來源" in w for w in rep.warnings))
+
+    def test_unfilled_template_fails(self):
+        text = (SKILL / "templates" / "video-spec-template.md").read_text(encoding="utf-8")
+        body = text.split("```\n", 1)[1].rsplit("```", 1)[0]
+        rep, _ = run(body)
+        self.assertTrue(any("佔位符" in e for e in rep.errors))
+
+    def test_first_line(self):
+        rep, _ = run(spec(first="# 我的影片"))
+        self.assertTrue(any("第一句" in e for e in rep.errors))
+
+    def test_missing_section(self):
+        rep, _ = run(spec().replace("## 8. 參考與反例", "## 參考"))
+        self.assertTrue(any("缺少章節" in e and "8" in e for e in rep.errors))
+
+    def test_invented_component_id(self):
+        rep, _ = run(spec([scene("01", "0.0", "10.0", comp="transition.flash")]))
+        self.assertTrue(any("transition.flash" in e for e in rep.errors))
+
+    def test_component_without_id(self):
+        rep, _ = run(spec([scene("01", "0.0", "10.0", comp="概念卡片")]))
+        self.assertTrue(any("沒有任何 catalog" in e for e in rep.errors))
+
+    def test_file_names_in_component_are_not_ids(self):
+        rep, _ = run(spec([scene("01", "0.0", "10.0", comp="clip.mp4 + broll-hero.big-type")]))
+        self.assertEqual(rep.errors, [])
+
+    def test_missing_field(self):
+        rep, _ = run(spec([scene("01", "0.0", "10.0").replace("- 音效描述：無\n", "")]))
+        self.assertTrue(any("缺欄位「音效描述」" in e for e in rep.errors))
+
+    def test_time_precision_and_numbering(self):
+        rep, _ = run(spec([scene("1", "0.0", "4.25"), scene("02", "4.25", "10.0")]))
+        self.assertTrue(any("精度" in e for e in rep.errors))
+        self.assertTrue(any("編號應為 01" in e for e in rep.errors))
+
+    def test_overlap_is_error_gap_is_warning(self):
+        rep, _ = run(spec([scene("01", "0.0", "5.0"), scene("02", "4.0", "10.0")]))
+        self.assertTrue(any("重疊" in e for e in rep.errors))
+        rep, _ = run(spec([scene("01", "0.0", "4.0"), scene("02", "4.5", "10.0")]))
+        self.assertEqual(rep.errors, [])
+        self.assertTrue(any("空了" in w for w in rep.warnings))
+
+    def test_first_scene_must_start_at_zero(self):
+        rep, _ = run(spec([scene("01", "1.0", "10.0")]))
+        self.assertTrue(any("0.0s 開始" in e for e in rep.errors))
+
+    def test_total_duration_mismatch(self):
+        rep, _ = run(spec(platform="YouTube 長影片 · 1 分 30 秒"))
+        self.assertTrue(any("相差超過 0.5s" in e for e in rep.errors))
+
+    def test_duration_parse(self):
+        self.assertEqual(cvs.parse_duration("B 站 · 180 秒"), 180)
+        self.assertEqual(cvs.parse_duration("YouTube · 3 分鐘"), 180)
+        self.assertEqual(cvs.parse_duration("1 分 30 秒"), 90)
+        self.assertEqual(cvs.parse_duration("抖音 30s"), 30)
+        self.assertIsNone(cvs.parse_duration("B 站"))
+
+    def test_ratio_rules(self):
+        rep, _ = run(spec(platform="抖音 · 10 秒", frame="16:9 · 30fps"))
+        self.assertTrue(any("9:16" in e for e in rep.errors))
+        rep, _ = run(spec(platform="抖音 · 10 秒", frame="9:16 · 30fps"))
+        self.assertEqual(rep.errors, [])
+        rep, _ = run(spec(platform="B 站 · 10 秒", frame="9:16"))
+        self.assertTrue(any("16:9" in e for e in rep.errors))
+        rep, _ = run(spec(platform="YouTube Shorts · 10 秒", frame="9:16"))
+        self.assertEqual(rep.errors, [])
+        rep, _ = run(spec(frame="30fps"))
+        self.assertTrue(any("畫面比例" in e for e in rep.errors))
+
+    def test_core_message_length(self):
+        rep, _ = run(spec(core="這是一句明顯超過十二個字的核心資訊句子（20 字）"))
+        self.assertTrue(any("超過 12 字" in e for e in rep.errors))
+        self.assertEqual(cvs.count_core_chars("把火箭做成計程車（8 字）"), 8)
+
+    def test_aroll_needs_full_narration(self):
+        rep, _ = run(spec([scene("01", "0.0", "10.0", comp="aroll.subtitle-highlight", kind="A-roll", narr="今天要講……")]))
+        self.assertTrue(any("A-roll" in e for e in rep.errors))
+
+    def test_motion_parameters_rejected(self):
+        rep, _ = run(spec([scene("01", "0.0", "10.0", motion="y 30→0, 700ms ease power3.out")]))
+        self.assertTrue(any("動畫參數" in e for e in rep.errors))
+
+    def test_flash_limits(self):
+        many = [scene("01", "0.0", "2.0", leave="反白閃屏"), scene("02", "2.0", "4.0", leave="反白閃屏"),
+                scene("03", "4.0", "10.0", enter="反白閃屏", leave="反白閃屏")]
+        rep, _ = run(spec(many))
+        self.assertTrue(any("上限 2 次" in e for e in rep.errors))
+        close = [scene("01", "0.0", "2.0", leave="反白閃屏"), scene("02", "2.0", "5.0", enter="反白閃屏", leave="反白閃屏"),
+                 scene("03", "5.0", "10.0", enter="反白閃屏")]
+        rep, _ = run(spec(close))
+        self.assertTrue(any("至少要 8s" in e for e in rep.errors))
+        ok = [scene("01", "0.0", "1.0", leave="反白閃屏"), scene("02", "1.0", "9.5", enter="反白閃屏", leave="硬切（不用反白閃屏）"),
+              scene("03", "9.5", "10.0", comp="broll-hero.inversion-flash")]
+        rep, _ = run(spec(ok))
+        self.assertEqual(rep.errors, [])
+
+    def test_tts_needs_gender(self):
+        rep, _ = run(spec(audio="- 旁白：TTS 生成\n- 背景音樂：無\n- 音效：無"))
+        self.assertTrue(any("男聲或女聲" in e for e in rep.errors))
+        rep, _ = run(spec(audio="- 旁白：TTS 女聲，`voice-reply --use narration --voice-gender female`\n- 背景音樂：無\n- 音效：無"))
+        self.assertEqual(rep.errors, [])
+
+    def test_pending_marks_are_warnings(self):
+        rep, _ = run(spec(core="[待補充]"))
+        self.assertEqual(rep.errors, [])
+        self.assertTrue(any("待補充" in w for w in rep.warnings))
+
+    # --- regressions found in review ---
+
+    def one(self, **kw):
+        return spec([scene("01", "0.0", "10.0", **kw)])
+
+    def test_duration_written_twice_is_not_summed(self):
+        self.assertEqual(cvs.parse_duration("B 站 · 90 秒（1 分 30 秒）"), 90)
+        self.assertEqual(cvs.parse_duration("YouTube 長影片 · 3 分鐘（180 秒）"), 180)
+        self.assertEqual(cvs.parse_duration("B 站 · 1m30s"), 90)
+        self.assertEqual(cvs.parse_duration("B 站 · 1 分半"), 90)
+        self.assertEqual(cvs.parse_duration("B 站 · 1:30"), 90)
+        self.assertEqual(cvs.parse_duration("抖音 · 0:30"), 30)
+        self.assertEqual(cvs.parse_duration("抖音 · ３０ 秒"), 30)
+        self.assertEqual(cvs.parse_duration("YouTube Shorts 30 秒"), 30)
+        self.assertIsNone(cvs.parse_duration("抖音 9:16"))
+        self.assertIsNone(cvs.parse_duration("抖音 · 30-60 秒"))
+        rep, _ = run(spec(platform="B 站 · 10 秒（0 分 10 秒）"))
+        self.assertEqual(rep.errors, [])
+        rep, _ = run(spec(platform="B 站 · 1:30"))
+        self.assertTrue(any("相差超過 0.5s" in e for e in rep.errors))
+
+    def test_ratio_variants(self):
+        for platform in ("YouTube Short · 10 秒", "YouTube 短影音 · 10 秒"):
+            rep, _ = run(spec(platform=platform, frame="9:16"))
+            self.assertEqual(rep.errors, [], platform)
+        rep, _ = run(spec(platform="YouTube Short · 10 秒", frame="16:9"))
+        self.assertTrue(any("9:16" in e for e in rep.errors))
+        rep, _ = run(spec(platform="抖音 · 10 秒", frame="９：１６ · 30fps"))
+        self.assertEqual(rep.errors, [])
+        rep, _ = run(spec(platform="Ｂ站 · 10 秒", frame="9:16"))
+        self.assertTrue(any("16:9" in e for e in rep.errors))
+        for platform in ("LinkedIn · 10 秒", "X · 10 秒", "LinkedIn / X · 10 秒"):
+            rep, _ = run(spec(platform=platform, frame="9:16"))
+            self.assertTrue(any("1:1 或 16:9" in e for e in rep.errors), platform)
+            rep, _ = run(spec(platform=platform, frame="1:1"))
+            self.assertEqual(rep.errors, [], platform)
+        rep, _ = run(spec(platform="抖音 x 3 支 · 10 秒", frame="9:16"))
+        self.assertEqual(rep.errors, [])
+        rep, _ = run(spec(platform="抖音 · 10 秒", frame="16:9（不做 9:16）"))
+        self.assertTrue(any("不只一種比例" in w for w in rep.warnings))
+
+    def test_empty_basic_fields_fail(self):
+        rep, _ = run(spec(frame=""))
+        self.assertTrue(any("畫面規格" in e and "空的" in e for e in rep.errors))
+        rep, _ = run(spec(core=""))
+        self.assertTrue(any("核心資訊" in e and "空的" in e for e in rep.errors))
+        rep, _ = run(spec().replace("- 標題：測試", "- 標題："))
+        self.assertTrue(any("標題" in e and "空的" in e for e in rep.errors))
+
+    def test_aroll_variants(self):
+        for kind, narr in (("A-roll", "無。"), ("A-roll", "今天要講…"), ("A-roll", "今天要講⋯⋯"),
+                           ("A roll", "無"), ("A－roll（主線講解）", "無"), ("主線講解鏡", "無")):
+            rep, _ = run(self.one(comp="aroll.subtitle-highlight", kind=kind, narr=narr))
+            self.assertTrue(any("A-roll" in e for e in rep.errors), (kind, narr))
+        rep, _ = run(self.one(comp="aroll.subtitle-highlight", kind="A-roll", narr="今天巷口麵包店開張。"))
+        self.assertEqual(rep.errors, [])
+
+    def test_motion_parameter_variants(self):
+        for motion in ("淡入 700 毫秒", "滑入 easeOutCubic", "滑入 ease out"):
+            rep, _ = run(self.one(motion=motion))
+            self.assertTrue(any("動畫參數" in e for e in rep.errors), motion)
+        rep, _ = run(self.one(motion="引線 DRAWS（錯開 0.3s）"))
+        self.assertEqual(rep.errors, [])
+
+    def test_flash_negation(self):
+        def three(txt):
+            return spec([scene("01", "0.0", "2.0", leave=txt), scene("02", "2.0", "4.0", leave=txt),
+                         scene("03", "4.0", "10.0", leave=txt)])
+        for txt in ("非常快的反白閃屏", "無縫接反白閃屏", "不用硬切改反白閃屏", "反白閃一下", "inversion flash"):
+            rep, _ = run(three(txt))
+            self.assertTrue(any("上限 2 次" in e for e in rep.errors), txt)
+        for txt in ("硬切，不加反白閃屏", "硬切（反白閃屏：無）", "硬切，不用任何反白閃屏", "硬切（無反白閃屏）"):
+            rep, _ = run(three(txt))
+            self.assertEqual(rep.errors, [], txt)
+
+    def test_standalone_flash_scene_is_one_flash(self):
+        rep, _ = run(spec([
+            scene("01", "0.0", "5.0", leave="反白閃屏"),
+            scene("02", "5.0", "5.4", comp="broll-hero.inversion-flash", kind="轉場", enter="反白閃屏", leave="反白閃屏"),
+            scene("03", "5.4", "10.0", enter="反白閃屏")]))
+        self.assertEqual(rep.errors, [])
+        rep, _ = run(spec([
+            scene("01", "0.0", "5.0", comp="broll-hero.big-type + broll-hero.inversion-flash", leave="反白閃屏"),
+            scene("02", "5.0", "10.0")]))
+        self.assertTrue(any("至少要 8s" in e for e in rep.errors))
+
+    def test_flash_gap_of_exactly_8s_passes(self):
+        rep, _ = run(spec(platform="B 站 · 12 秒", scenes=[
+            scene("01", "0.0", "2.1", leave="反白閃屏"), scene("02", "2.1", "10.1", leave="反白閃屏"),
+            scene("03", "10.1", "12.0")]))
+        self.assertEqual(rep.errors, [])
+
+    def test_component_after_slash_is_checked(self):
+        rep, _ = run(self.one(comp="broll-hero.big-type/fake.invented"))
+        self.assertTrue(any("fake.invented" in e for e in rep.errors))
+        rep, _ = run(self.one(comp="aroll.subtitle-highlight/aroll.keyword-sticker"))
+        self.assertEqual(rep.errors, [])
+        rep, _ = run(self.one(comp="assets/logo.ai + https://example.com/a.b + broll-hero.big-type"))
+        self.assertEqual(rep.errors, [])
+
+    def test_scene_heading_variants(self):
+        base = [scene("01", "0.0", "4.0"), scene("02", "4.0", "10.0")]
+        for bad in ("### scene", "###Scene", "#### Scene", "## Scene"):
+            rep, _ = run(spec([base[0], base[1].replace("### Scene", bad)]))
+            self.assertTrue(any("標題格式不對" in e for e in rep.errors), bad)
+        dropped = [scene("01", "0.0", "10.0"), scene("02", "10.0", "20.0").replace("### Scene", "### scene")]
+        rep, _ = run(spec(dropped))
+        self.assertTrue(any("標題格式不對" in e for e in rep.errors))
+        for old, new in (("·", "‧"), ("0.0s–10.0s", "0.0 秒–10.0 秒"), ("–", "至"), ("0.0s–10.0s", "０.０s－１０.０s")):
+            rep, info = run(spec([scene("01", "0.0", "10.0").replace(old, new)]))
+            self.assertEqual(rep.errors, [], new)
+            self.assertEqual(info["duration"], 10.0)
+
+    def test_nested_and_bold_fields(self):
+        text = scene("01", "0.0", "10.0").replace("- 音效描述：無", "- 音效描述：\n  - 0.5s：whoosh.wav\n  - 2.0s：pop.wav")
+        rep, _ = run(spec([text]))
+        self.assertEqual(rep.errors, [])
+        rep, _ = run(spec([scene("01", "0.0", "10.0").replace("- 型別：", "- **型別**：")]))
+        self.assertEqual(rep.errors, [])
+        rep, _ = run(spec([scene("01", "0.0", "10.0").replace("- 音效描述：無", "- 音效描述：")]))
+        self.assertTrue(any("音效描述」是空的" in e for e in rep.errors))
+
+    def test_negated_tts_needs_no_gender(self):
+        rep, _ = run(spec(audio="- 旁白：真人錄音，不用 TTS\n- 背景音樂：無\n- 音效：無"))
+        self.assertEqual(rep.errors, [])
+
+    def test_bom_and_duplicate_sections(self):
+        rep, _ = run("\ufeff" + spec())
+        self.assertEqual(rep.errors, [])
+        rep, _ = run(spec() + "\n## 6. 分鏡表\n\n" + scene("03", "10.0", "99.0"))
+        self.assertTrue(any("章節編號重複" in e for e in rep.errors))
+
+
+class CliTests(unittest.TestCase):
+    def cli(self, *args, env=None):
+        return subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", env=env)
+
+    def test_unreadable_inputs_exit_2_without_traceback(self):
+        with tempfile.TemporaryDirectory() as d:
+            bad = Path(d) / "video-spec.md"
+            bad.write_bytes(b"\xff\xfe\x00bad")
+            for target in (str(bad), d):
+                r = self.cli(target, "--spec-only")
+                self.assertEqual(r.returncode, 2, target)
+                self.assertNotIn("Traceback", r.stderr)
+
+    def test_empty_and_title_only_fail(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "video-spec.md"
+            for body in ("", "# 我的影片\n"):
+                p.write_text(body, encoding="utf-8")
+                r = self.cli(str(p), "--spec-only")
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("RESULT fail", r.stdout)
+
+    def test_ascii_console_does_not_traceback(self):
+        import os
+        env = dict(os.environ, LC_ALL="C", LANG="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0",
+                   PYTHONIOENCODING="ascii")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "video-spec.md"
+            p.write_text("# 我的影片\n", encoding="utf-8")
+            r = self.cli(str(p), "--spec-only", env=env)
+            self.assertEqual(r.returncode, 1)
+            self.assertNotIn("Traceback", r.stderr)
+            self.assertIn("RESULT fail", r.stdout)
+
+    def test_missing_file_exits_2(self):
+        self.assertEqual(self.cli("/nonexistent/video-spec.md").returncode, 2)
+
+    def test_gate_requires_tool_evaluation(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "video-spec.md"
+            p.write_text(spec(), encoding="utf-8")
+            r = self.cli(str(p))
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("TOOL_EVALUATION.md", r.stdout)
+            self.assertEqual(self.cli(str(p), "--spec-only").returncode, 0)
+            (Path(d) / "TOOL_EVALUATION.md").write_text("# empty\n", encoding="utf-8")
+            r = self.cli(str(p))
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("沒通過驗證", r.stdout)
+
+    @unittest.skipUnless(EVAL_EXAMPLE.is_file(), "video-tool-evaluation not installed")
+    def test_gate_passes_with_valid_evaluation(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "video-spec.md"
+            p.write_text(spec(), encoding="utf-8")
+            (Path(d) / "TOOL_EVALUATION.md").write_text(EVAL_EXAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
+            r = self.cli(str(p), "--json")
+            self.assertEqual(r.returncode, 0, r.stdout)
+            data = json.loads(r.stdout)
+            self.assertTrue(data["ok"])
+            self.assertTrue(data["tool_evaluation_checked"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_TESTS_TEST_CHECK_VIDEO_SPEC_PY_88D706EDF2
 
 test -f "{{SYNC_ROOT}}/skills/video-spec-builder/SKILL.md" && echo "video-spec-builder installed for Codex, Claude, and AntiGravity"
 ````

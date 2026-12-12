@@ -140,7 +140,7 @@ name: ai-level-check
 description: "觸發：AI 幾級了、AI 能力檢核、分析我怎麼用 AI、AI 使用報告、我是哪一型 AI 使用者、團隊雙週 AI 盤點。"
 license: MIT
 metadata:
-  version: "0.4.6+arry.3"
+  version: "0.4.6+arry.4"
   upstream: "https://github.com/Raymondhou0917/ai-level-check"
   author: "Raymond Hou"
   last-updated: "2026-12-09"
@@ -232,7 +232,8 @@ python3 "$SKILL_DIR/scripts/collect.py" --days 14
 **跑完先核對分流，再往下讀。** 看 `metrics.md` 的「對話分流」與「驅動來源」：常跑排程或互相呼叫 CLI 的機器，`automation` 應該佔多數；如果 `automation` 是 0、`human` 卻有幾百則，代表分流規則跟不上新版紀錄格式，先停下來回報，不要拿這份數字寫報告。這台機器的已知情況（2026-12 實測，細節見 [references/log-sources.md](references/log-sources.md)〈本機實測補充〉）：
 
 - `codex_exec` 是 `codex exec` 呼叫（腳本、排程、別的 Agent 叫的），一律算 automation。
-- Claude Desktop 的排程任務算 automation；子代理逐字稿在 `<session>/subagents/` 底下，算 subagent。
+- Claude Desktop 的排程任務算 automation；子代理逐字稿在 `subagents/` 資料夾底下（不論放在哪一層），算 subagent。
+- Antigravity 用 `invoke_subagent` 派出去的對話（整則沒有本人發言）算 subagent；如果 `antigravity`／`antigravity-cli` 的本人對話裡有很多則是 0 次發言，代表這條判斷又跟不上紀錄格式，先回報。
 - `antigravity-cli` 多半是 `agy -p` 的一次性呼叫，但紀錄裡分不出是不是人在終端機打的，所以仍歸 human。寫報告時把 `antigravity-cli` 的案例逐則讀過：只有一則發言、內容像程式產生的指令（例如生圖或測試），就不拿來評提問行為，並在開頭寫明。
 - stderr 出現「Codex 壓縮紀錄讀不到」時，報告開頭要寫這個缺口（要 Python 3.14 以上才讀得到 `.jsonl.zst`）。
 - stderr 出現「讀到一半壞掉或截斷」或「Antigravity *.pb 檔讀不了」時也一樣寫進開頭；數字在 `summary.json` 的 `sources[]`（`unreadable_or_truncated`、`skipped_pb`、`skipped_pb_without_db`）。
@@ -19013,6 +19014,91 @@ python3 scripts/collect.py --days 14 --no-content --out /tmp/eval-nc
 那比任何自動評測都有用。
 AGENT_LAZYPACK_AI_LEVEL_CHECK_EVALS_REPORT_CHECKLIST_MD_EFEF21FDF4
 
+# ai-level-check/evals/test_collect_2026_12_formats.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/ai-level-check/evals/test_collect_2026_12_formats.py")"
+cat > "{{SYNC_ROOT}}/skills/ai-level-check/evals/test_collect_2026_12_formats.py" <<'AGENT_LAZYPACK_AI_LEVEL_CHECK_EVALS_TEST_COLLECT_2026_12_FORMATS_PY_14F94F0742'
+#!/usr/bin/env python3
+"""2026-12 紀錄格式：codex exec 分流、Claude Code 子代理目錄、Antigravity 新工具名（#6）。"""
+import datetime as dt
+import json
+import pathlib
+import runpy
+import tempfile
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+C = runpy.run_path(str(ROOT / "scripts" / "collect.py"), run_name="collect_test")
+
+
+def check_codex():
+    classify = C["classify_codex"]
+    exec_meta = {"originator": "codex_exec", "thread_source": "user", "source": "exec"}
+    assert classify(exec_meta) == "automation", classify(exec_meta)
+    sdk_meta = {"originator": "codex_sdk_ts", "thread_source": "user"}
+    assert classify(sdk_meta) == "automation", classify(sdk_meta)
+    desktop = {"originator": "Codex Desktop", "thread_source": "user", "source": "vscode"}
+    assert classify(desktop) == "human", classify(desktop)
+    sub = {"originator": "Codex Desktop", "thread_source": "subagent",
+           "source": {"subagent": {"thread_spawn": {"depth": 1}}}}
+    assert classify(sub) == "subagent", classify(sub)
+
+
+def write_jsonl(path, records):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in records) + "\n",
+                    encoding="utf-8")
+
+
+def turn(text, sidechain=False):
+    return [
+        {"type": "user", "timestamp": "2026-12-01T12:00:00+08:00", "entrypoint": "cli",
+         "isSidechain": sidechain, "message": {"content": text}},
+        {"type": "assistant", "timestamp": "2026-12-01T12:00:05+08:00",
+         "isSidechain": sidechain, "message": {"content": "ok"}},
+    ]
+
+
+def check_claude_subagents():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        proj = root / "projects" / "fixture"
+        write_jsonl(proj / "main.jsonl", turn("主對話"))
+        write_jsonl(proj / "main" / "subagents" / "agent-a1.jsonl", turn("子代理一", True))
+        write_jsonl(proj / "subagents" / "agent-a2.jsonl", turn("子代理二", True))
+        write_jsonl(proj / "main" / "subagents" / "workflows" / "wf_1" / "agent-a3.jsonl",
+                    turn("子代理三", True))
+        # 沒有 isSidechain 旗標也要靠目錄認出是子代理
+        write_jsonl(proj / "main" / "subagents" / "agent-a4.jsonl", turn("子代理四"))
+        since = dt.datetime(2026, 11, 30, tzinfo=dt.timezone.utc)
+        until = dt.datetime(2026, 12, 2, tzinfo=dt.timezone.utc)
+        sessions = C["load_claude_code"](str(root), since, until)
+        kinds = sorted((s.id, s.kind) for s in sessions)
+        assert kinds == [
+            ("agent-a1", "subagent"), ("agent-a2", "subagent"),
+            ("agent-a3", "subagent"), ("agent-a4", "subagent"), ("main", "human"),
+        ], kinds
+
+
+def check_antigravity_names():
+    tools = C["AGY_TOOLS"]
+    for name in ("read_file", "write_file", "edit_file", "invoke_subagent"):
+        assert name in tools, name
+    assert "invoke_subagent" in C["DELEGATE_TOOLS"]
+    # step_type 132 與 15 內容重複，不可兩個都算
+    assert 132 not in C["AGY_TOOL_STEPS"]
+
+
+def main():
+    check_codex()
+    check_claude_subagents()
+    check_antigravity_names()
+    print("ok")
+
+
+if __name__ == "__main__":
+    main()
+AGENT_LAZYPACK_AI_LEVEL_CHECK_EVALS_TEST_COLLECT_2026_12_FORMATS_PY_14F94F0742
+
 # ai-level-check/evals/test_collect_injected_user_turns.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/ai-level-check/evals/test_collect_injected_user_turns.py")"
 cat > "{{SYNC_ROOT}}/skills/ai-level-check/evals/test_collect_injected_user_turns.py" <<'AGENT_LAZYPACK_AI_LEVEL_CHECK_EVALS_TEST_COLLECT_INJECTED_USER_TURNS_PY_075909FA48'
@@ -19939,6 +20025,350 @@ class EdgeCasePackages(unittest.TestCase):
             self.assertNotIn("只在 Claude 說的話", cases)
 
 
+# ---------------------------------------------------------------- 2026-12-13：新版紀錄格式
+
+def agy_call(tool, args=None, call_id="c1"):
+    """新版 Antigravity 的一個工具呼叫：名字在 depth 2 field 2，JSON 參數在 depth 2 field 3。"""
+    body = BINARY_PAD + field_bytes(1, call_id.encode()) + field_bytes(2, tool.encode())
+    if args is not None:
+        raw = args if isinstance(args, str) else json.dumps(args, ensure_ascii=False)
+        body += field_bytes(3, raw.encode())
+    return field_bytes(1, body)
+
+
+def agy_calls_step(*calls):
+    """一個 step_type 15，可同時帶好幾個工具呼叫。"""
+    return field_bytes(1, BINARY_PAD + b"".join(calls))
+
+
+def agy_message_step(kind, origin_tool=None, origin_args=None):
+    """step_type 101：最外層是訊息種類（depth 1 field 3），來源呼叫包在 depth 5。"""
+    inner = BINARY_PAD + field_bytes(3, kind.encode())
+    if origin_tool:
+        deep = BINARY_PAD + field_bytes(1, b"other-conv-call") + field_bytes(2, origin_tool.encode())
+        if origin_args is not None:
+            deep += field_bytes(3, json.dumps(origin_args).encode())
+        for _ in range(4):
+            deep = BINARY_PAD + field_bytes(1, deep)
+        inner += deep
+    return field_bytes(1, inner)
+
+
+class ClaudeSubagentLayouts(unittest.TestCase):
+    def rec(self, hms, text, **kw):
+        r = {"type": "user", "timestamp": local_ts(hms), "entrypoint": "cli",
+             "message": {"content": text}}
+        r.update(kw)
+        return r
+
+    def test_every_subagents_layout_is_found_and_marked(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            proj = tmp / "claude" / "projects" / "p"
+            write_jsonl(proj / "main.jsonl", [self.rec("10:00:00", "主對話", origin={"kind": "human"})])
+            write_jsonl(proj / "main" / "subagents" / "agent-a1.jsonl",
+                        [self.rec("10:01:00", "跟著 session 的子代理", isSidechain=True)])
+            write_jsonl(proj / "subagents" / "agent-a2.jsonl",
+                        [self.rec("10:02:00", "舊版放在專案底下", isSidechain=True)])
+            write_jsonl(proj / "main" / "subagents" / "workflows" / "wf_1" / "agent-a3.jsonl",
+                        [self.rec("10:03:00", "workflow 派出的", isSidechain=True)])
+            # 沒有 isSidechain 旗標，也要靠所在目錄認成子代理
+            write_jsonl(proj / "main" / "subagents" / "agent-a4.jsonl",
+                        [self.rec("10:04:00", "沒有旗標", origin={"kind": "human"})])
+            # 不在 subagents/ 底下的深層 jsonl 不是對話紀錄，不讀
+            write_jsonl(proj / "main" / "tool-results" / "dump.jsonl", [self.rec("10:05:00", "不該讀到")])
+            paths = collect.claude_code_paths(str(tmp / "claude"))
+            self.assertEqual(sorted(pathlib.Path(p).name for p, sub in paths if sub),
+                             ["agent-a1.jsonl", "agent-a2.jsonl", "agent-a3.jsonl", "agent-a4.jsonl"])
+            self.assertEqual([pathlib.Path(p).name for p, sub in paths if not sub], ["main.jsonl"])
+            self.assertEqual(len(paths), len({p for p, _ in paths}), "同一個檔不能出現兩次")
+            out = tmp / "out"
+            r = run_collect(tmp, "--source", "claude-code", "--out", str(out))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            sp = summary_of(out)["session_split"]
+            self.assertEqual((sp["human"], sp["automation"], sp["subagent"]), (1, 0, 4), sp)
+            self.assertNotIn("不該讀到", (out / "cases.md").read_text(encoding="utf-8"))
+
+
+class AntigravityDecemberFormat(unittest.TestCase):
+    def collect_one(self, steps, conv="c1", driver="antigravity"):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        tmp = pathlib.Path(td.name)
+        make_agy_db(tmp / "gemini" / driver / "conversations" / (conv + ".db"), steps, int(local_epoch()))
+        out = tmp / "out"
+        r = run_collect(tmp, "--source", "antigravity", "--out", str(out))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return summary_of(out)
+
+    def test_tool_names_and_step_types(self):
+        for name in ("read_file", "write_file", "edit_file", "invoke_subagent",
+                     "update_focus", "update_steps", "webview_browser", "run_workflow"):
+            self.assertIn(name, collect.AGY_TOOLS, name)
+        self.assertIn("invoke_subagent", collect.DELEGATE_TOOLS)
+        self.assertNotIn(132, collect.AGY_TOOL_STEPS)
+        self.assertNotIn("finish", collect.AGY_TOOLS | collect.AGY_POSITIONAL_TOOLS)
+
+    def test_parallel_calls_counted_each_and_paths_come_from_own_args(self):
+        step = agy_calls_step(
+            agy_call("read_file", {"Path": "/work/proj/SKILL.md"}, "a"),
+            agy_call("read_file", {"Path": "/work/proj/other.md", "StartLine": 1}, "b"),
+            agy_call("write_file", {"Path": "/work/proj/notes.md", "Content": "/work/proj/in-content.md",
+                                    "Overwrite": True}, "c"),
+            agy_call("edit_file", {"Path": "/work/proj/scripts/run.py", "Target": "a", "Replacement": "b"}, "d"),
+            agy_call("finish", {"result": "done"}, "e"),
+        )
+        self.assertEqual([n for n, _ in collect.agy_tool_calls(step)],
+                         ["read_file", "read_file", "write_file", "edit_file"])
+        s = self.collect_one([(14, agy_user_step("幫我整理")), (15, step),
+                              (132, step)])   # 132 重複同一批呼叫，不可再算一次
+        tools = s["human_usage"]["top_tools"]
+        self.assertEqual(tools.get("read_file"), 2, tools)
+        self.assertEqual(tools.get("write_file"), 1, tools)
+        self.assertEqual(tools.get("edit_file"), 1, tools)
+        self.assertNotIn("finish", tools)
+        self.assertEqual(s["artifacts"]["files_written"], 2, s["artifacts"])
+        self.assertEqual(s["artifacts"]["durable_write_count"], 1, "只有 scripts/run.py；讀過的 SKILL.md 不算")
+
+    def test_run_command_feeds_commands_and_schedule_is_a_gear(self):
+        step = agy_calls_step(
+            agy_call("run_command", {"CommandLine": "launchctl load ~/Library/LaunchAgents/x.plist",
+                                     "WaitMsBeforeAsync": 500}, "a"),
+            agy_call("run_command", {"CommandLine": "python3 -m pytest -q"}, "b"),
+        )
+        s = self.collect_one([(14, agy_user_step("排一下")), (15, step)])
+        self.assertEqual(s["human_usage"]["top_tools"].get("run_command"), 2)
+        self.assertIn("schedule", s["automation_gears"]["observed"], s["automation_gears"])
+        self.assertGreaterEqual(s["behaviour_signals"]["verify_commands"], 1, s["behaviour_signals"])
+
+        s2 = self.collect_one([(14, agy_user_step("每天跑")),
+                               (15, agy_calls_step(agy_call("schedule", {"CronExpression": "0 6 * * *",
+                                                                         "Prompt": "x"})))])
+        self.assertEqual(s2["human_usage"]["top_tools"].get("schedule"), 1)
+        self.assertIn("schedule", s2["automation_gears"]["observed"])
+
+    def test_generic_word_only_counts_in_call_position(self):
+        # 參數值剛好是 schedule 這個字，不能被算成一次 schedule 呼叫
+        step = agy_calls_step(agy_call("update_focus", {"focus": "schedule"}),
+                              field_bytes(7, BINARY_PAD + field_bytes(9, b"schedule")))
+        s = self.collect_one([(14, agy_user_step("看一下")), (15, step)])
+        self.assertNotIn("schedule", s["human_usage"]["top_tools"])
+        self.assertEqual(s["automation_gears"]["observed"], [])
+
+    def test_bad_or_missing_args_do_not_crash_or_borrow_neighbours(self):
+        step = agy_calls_step(
+            agy_call("write_file", "{not json", "a"),
+            agy_call("read_file", None, "b"),
+            agy_call("finish", {"Path": "/work/proj/from-finish.md"}, "c"),   # 不認得的呼叫的參數不能掛到前一個
+            agy_call("write_file", ["/work/proj/list.md"], "d"),
+            agy_call("write_file", {"Path": 5, "TargetFile": "/work/proj/fallback.md"}, "e"),
+        )
+        calls = collect.agy_tool_calls(step)
+        self.assertEqual([(n, isinstance(a, dict)) for n, a in calls],
+                         [("write_file", False), ("read_file", False), ("write_file", False), ("write_file", True)])
+        s = self.collect_one([(14, agy_user_step("寫檔")), (15, step)])
+        self.assertEqual(s["human_usage"]["top_tools"].get("write_file"), 3)
+        self.assertEqual(s["artifacts"]["files_written"], 1, s["artifacts"])   # 只有 fallback.md
+
+    def test_message_step_does_not_recount_origin_call(self):
+        s = self.collect_one([
+            (14, agy_user_step("派人去做")),
+            (15, agy_calls_step(agy_call("invoke_subagent", {"Prompt": "x", "Role": "r", "TypeName": "t"}))),
+            (101, agy_message_step("agent_message", "send_message", {"Message": "/work/proj/scripts/a.py"})),
+            (101, agy_message_step("task_notification", "run_command", {"CommandLine": "pm2 start x"})),
+        ])
+        tools = s["human_usage"]["top_tools"]
+        self.assertEqual(tools.get("invoke_subagent"), 1, tools)
+        self.assertNotIn("send_message", tools)
+        self.assertNotIn("run_command", tools)
+        self.assertEqual(tools.get("task_notification"), 1, tools)
+        self.assertEqual(s["behaviour_signals"]["delegate_tool_calls"], 1)
+        self.assertEqual(s["artifacts"]["files_written"], 0)
+        self.assertEqual(s["automation_gears"]["observed"], [])
+
+    def test_spawned_conversation_without_user_step_is_subagent(self):
+        spawned = [(101, agy_message_step("agent_message", "invoke_subagent", {"Prompt": "x"})),
+                   (15, agy_calls_step(agy_call("read_file", {"Path": "/work/a.md"})))]
+        s = self.collect_one(spawned, driver="antigravity-cli")
+        sp = s["session_split"]
+        self.assertEqual((sp["human"], sp["subagent"]), (0, 1), sp)
+        # 有本人發言的對話，就算收到同樣的訊息也還是本人操作
+        s = self.collect_one([(14, agy_user_step("我自己開的"))] + spawned)
+        sp = s["session_split"]
+        self.assertEqual((sp["human"], sp["subagent"]), (1, 0), sp)
+        # 沒有本人發言、也沒有 invoke_subagent 來源：資訊不足，維持 human（上游原則）
+        s = self.collect_one([(101, agy_message_step("task_notification", "run_command")),
+                              (15, agy_calls_step(agy_call("read_file", {"Path": "/work/a.md"})))])
+        sp = s["session_split"]
+        self.assertEqual((sp["human"], sp["subagent"]), (1, 0), sp)
+
+    def test_old_layout_still_read(self):
+        # 舊版：名字與路徑是散在步驟裡的獨立字串（不在 depth 2）
+        s = self.collect_one([(14, agy_user_step("舊紀錄")),
+                              (15, agy_tool_step("write_to_file", "/work/proj/old.md")),
+                              (15, agy_tool_step("view_file", "/work/proj/SKILL.md"))])
+        self.assertEqual(s["artifacts"]["files_written"], 1, s["artifacts"])
+        self.assertEqual(s["human_usage"]["top_tools"].get("view_file"), 1)
+
+
+# ---------------------------------------------------------------- 2026-12-13 審查補的測試
+
+def agy_call_plain(tool, args=None, call_id="c1"):
+    """跟 agy_call 一樣，但不墊二進位欄位：真實紀錄裡參數短的呼叫就是這樣，幾乎全是可見字元。"""
+    body = field_bytes(1, call_id.encode()) + field_bytes(2, tool.encode())
+    if args is not None:
+        raw = args if isinstance(args, str) else json.dumps(args, ensure_ascii=False)
+        body += field_bytes(3, raw.encode())
+    return field_bytes(1, body)
+
+
+class ClaudePathDedup(unittest.TestCase):
+    def rec(self, hms, text, **kw):
+        r = {"type": "user", "timestamp": local_ts(hms), "entrypoint": "cli",
+             "message": {"content": text}}
+        r.update(kw)
+        return r
+
+    def split(self, tmp):
+        out = tmp / "out"
+        r = run_collect(tmp, "--source", "claude-code", "--out", str(out))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        s = summary_of(out)
+        sp = s["session_split"]
+        return (sp["human"], sp["automation"], sp["subagent"]), s
+
+    def base(self, tmp):
+        proj = tmp / "claude" / "projects" / "p"
+        write_jsonl(proj / "main.jsonl", [self.rec("10:00:00", "主對話", origin={"kind": "human"})])
+        write_jsonl(proj / "main" / "subagents" / "agent-a1.jsonl",
+                    [self.rec("10:01:00", "子代理", isSidechain=True)])
+        return proj
+
+    def test_symlink_loop_inside_subagents_is_read_once(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            proj = self.base(tmp)
+            os.symlink(str(proj / "main" / "subagents"), str(proj / "main" / "subagents" / "loop"))
+            paths = collect.claude_code_paths(str(tmp / "claude"))
+            self.assertEqual(len(paths), 2, [p for p, _ in paths])
+            self.assertEqual(self.split(tmp)[0], (1, 0, 1))
+
+    def test_project_alias_symlink_is_read_once(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            proj = self.base(tmp)
+            os.symlink(str(proj), str(tmp / "claude" / "projects" / "p-alias"))
+            self.assertEqual(self.split(tmp)[0], (1, 0, 1))
+
+    def test_main_file_linked_under_subagents_stays_human(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            proj = tmp / "claude" / "projects" / "p"
+            write_jsonl(proj / "main.jsonl", [self.rec("10:00:00", "主對話", origin={"kind": "human"})])
+            (proj / "main" / "subagents").mkdir(parents=True)
+            os.symlink(str(proj / "main.jsonl"), str(proj / "main" / "subagents" / "link.jsonl"))
+            os.symlink(str(proj / "gone.jsonl"), str(proj / "main" / "subagents" / "dangling.jsonl"))
+            self.assertEqual(self.split(tmp)[0], (1, 0, 0))
+
+    def test_inline_sidechain_records_do_not_turn_main_into_subagent(self):
+        # 舊版：子代理的紀錄直接寫在主對話檔裡
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            proj = tmp / "claude" / "projects" / "p"
+            write_jsonl(proj / "main.jsonl", [
+                self.rec("10:00:00", "主對話第一句", origin={"kind": "human"}),
+                self.rec("10:00:10", "給子代理的任務說明", isSidechain=True),
+                {"type": "assistant", "timestamp": local_ts("10:00:20"), "isSidechain": True,
+                 "message": {"content": [{"type": "tool_use", "name": "Read", "input": {}}]}},
+                self.rec("10:01:00", "主對話第二句", origin={"kind": "human"}),
+            ])
+            # 整檔都是 isSidechain 的（平放的 agent-*.jsonl）仍是一則 subagent，不拆
+            write_jsonl(proj / "agent-flat.jsonl", [self.rec("10:02:00", "平放的子代理", isSidechain=True)])
+            split, s = self.split(tmp)
+            self.assertEqual(split, (1, 0, 2))
+            self.assertEqual(s["human_usage"]["user_messages"], 2)
+            self.assertNotIn("Read", s["human_usage"]["top_tools"])
+            got = collect.load_claude_code(str(tmp / "claude"), *collect_window())
+            self.assertEqual(sorted((x.id, x.kind) for x in got),
+                             [("agent-flat", "subagent"), ("main", "human"), ("main:sidechain", "subagent")])
+
+
+def collect_window():
+    day = dt.datetime(2026, 9, 8).astimezone()
+    return day, day + dt.timedelta(days=1)
+
+
+class AntigravityShortCalls(unittest.TestCase):
+    """參數很短的呼叫整個是可見字元，proto_walk 會把它當成一段文字；要照線格式拆才看得到。"""
+
+    def collect_one(self, steps):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        tmp = pathlib.Path(td.name)
+        make_agy_db(tmp / "gemini" / "antigravity" / "conversations" / "c1.db", steps, int(local_epoch()))
+        out = tmp / "out"
+        r = run_collect(tmp, "--source", "antigravity", "--out", str(out))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return summary_of(out)
+
+    def test_fixture_really_is_swallowed_by_proto_walk(self):
+        # 這個假紀錄若沒被 proto_walk 吞掉，下面的測試就沒在測那條路
+        step = field_bytes(1, BINARY_PAD + agy_call_plain("write_file", {"Path": "/work/scripts/a.py"}))
+        self.assertFalse([s for d, fn, s in collect.proto_walk(step) if s.strip() == "write_file"])
+
+    def test_short_calls_are_counted_with_paths_and_commands(self):
+        calls = (agy_call_plain("write_file", {"Path": "/work/proj/scripts/a.py"}, "a"),
+                 agy_call_plain("read_file", {"Path": "/work/proj/SKILL.md"}, "b"),
+                 agy_call_plain("run_command", {"CommandLine": "python3 -m pytest -q"}, "c"),
+                 agy_call_plain("finish", {"Path": "/work/proj/no.md"}, "d"),
+                 agy_call_plain("update_focus", None, "e"))
+        for label, step in (("外層有二進位欄位", field_bytes(1, BINARY_PAD + b"".join(calls))),
+                            ("整步都是可見字元", field_bytes(1, b"".join(calls))),
+                            ("長短混在同一步", field_bytes(1, BINARY_PAD + b"".join(calls[:2])
+                                                + agy_call("run_command", {"CommandLine": "python3 -m pytest -q"})
+                                                + b"".join(calls[3:])))):
+            with self.subTest(label):
+                self.assertEqual([n for n, _ in collect.agy_tool_calls(step)],
+                                 ["write_file", "read_file", "run_command", "update_focus"])
+                s = self.collect_one([(14, agy_user_step("做一下")), (15, step), (132, step)])
+                tools = s["human_usage"]["top_tools"]
+                self.assertEqual((tools.get("write_file"), tools.get("read_file"), tools.get("run_command"),
+                                  tools.get("update_focus")), (1, 1, 1, 1), tools)
+                self.assertNotIn("finish", tools)
+                self.assertEqual(s["artifacts"]["files_written"], 1, s["artifacts"])
+                self.assertEqual(s["artifacts"]["durable_write_count"], 1, s["artifacts"])
+                self.assertEqual(s["behaviour_signals"]["verify_commands"], 1, s["behaviour_signals"])
+
+    def test_args_full_of_invisible_characters_still_give_the_path(self):
+        # 內容大半是零寬字元或全形空白時，proto_walk 不把參數當文字，路徑會整個不見
+        step = agy_calls_step(agy_call("write_file", {"Path": "/work/proj/scripts/z.py",
+                                                      "Content": "\u200b\u3000" * 300}))
+        self.assertEqual([(n, isinstance(a, dict)) for n, a in collect.agy_tool_calls(step)],
+                         [("write_file", True)])
+        s = self.collect_one([(14, agy_user_step("寫檔")), (15, step)])
+        self.assertEqual(s["artifacts"]["files_written"], 1, s["artifacts"])
+
+    def test_broken_payloads_do_not_crash(self):
+        good = agy_calls_step(agy_call_plain("read_file", {"Path": "/work/a.md"}))
+        for payload in (None, b"", b"\xff\xfe\x80", good[:-3], good + b"\xff\xff\xff", "not bytes",
+                        field_bytes(1, field_bytes(1, field_bytes(2, b"\xff\xferead_file")))):
+            self.assertIsInstance(collect.agy_tool_calls(payload), list)
+        # 尾巴多了垃圾：前面拆得出來的呼叫照算
+        self.assertEqual([n for n, _ in collect.agy_tool_calls(good + b"\xff\xff\xff")], ["read_file"])
+        s = self.collect_one([(14, agy_user_step("讀檔")), (15, good + b"\xff\xff\xff"), (15, None),
+                              (15, b"\x0a\xff"), (101, None), (14, None)])
+        self.assertEqual(s["human_usage"]["top_tools"], {"read_file": 1})
+
+
+class CodexDecemberFormat(unittest.TestCase):
+    def test_exec_and_sdk_before_thread_source(self):
+        c = collect.classify_codex
+        self.assertEqual(c({"originator": "codex_exec", "thread_source": "user", "source": "exec"}), "automation")
+        self.assertEqual(c({"originator": "codex_sdk_ts", "thread_source": "user"}), "automation")
+        self.assertEqual(c({"originator": "Codex Desktop", "thread_source": "user", "source": "vscode"}), "human")
+        self.assertEqual(c({"originator": "codex_exec", "thread_source": "subagent"}), "subagent")
+
+
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_AI_LEVEL_CHECK_EVALS_TEST_LOCAL_CHANGES_PY_A46FD06B7C
@@ -20077,6 +20507,7 @@ cat > "{{SYNC_ROOT}}/skills/ai-level-check/references/agent-adapters.md" <<'AGEN
 | 授權 | MIT（`LICENSE` 已隨套件保留） |
 | 安裝版本 | v0.4.6 |
 | 安裝時上游 commit | `d262ca67a6efa59ffb0e0a2a2843978a149e047d`（2026-09-19） |
+| 已比對到的上游 commit | `002f7bb471743c7cf468de86b3745a8c7bc528a2`（2026-12-06，紀錄格式對齊；只動 `collect.py`、`log-sources.md`、一支測試與 CHANGELOG） |
 | 安裝日期 | 2026-10-10 |
 
 `SKILL.md`、`references/`、`templates/`、`scripts/collect.py`、`prompts/`、`evals/`、`assets/personas/` 以上游為底。上游 repo 內的展示網站 `docs/`、維運與安裝引導 `install/`、`.github/`、`CONTRIBUTING.md`、`CHANGELOG.md`、`ROADMAP.md`、示範站產生器 `scripts/build_demo_site.py` 與發布腳本 `scripts/publish.sh` 屬於 repo 維運、展示與發布，未納入本安裝套件。
@@ -20086,10 +20517,12 @@ cat > "{{SYNC_ROOT}}/skills/ai-level-check/references/agent-adapters.md" <<'AGEN
 | 檔案 | 改了什麼 | 何時 |
 | :-- | :-- | :-- |
 | `SKILL.md` | frontmatter 收進 `metadata:`、description 縮短（原說明移到正文「用途」與「不用這個技能的情況」）；課程與品牌學習站連結改中性描述；第 1 步改用 `$SKILL_DIR` 路徑、證據包預設位置、跑完核對分流與本機已知情況；第 7 步改成不靠 `publish.sh` 的手動流程；收尾加 `check_report.py` 與報告存放位置 | 2026-10-10、2026-12-06 |
-| `scripts/collect.py` | Codex exec／automation 分流、讀 `.jsonl.zst` 與平放封存；Claude 子代理目錄與排程任務分流；Antigravity 新工具名、只認寫檔步驟的路徑、`--antigravity-root`；`--source` 驗證；預設輸出位置與拒寫技能資料夾。理由與實測數字見 `log-sources.md`〈本機實測補充〉 | 2026-12-06 |
+| `scripts/collect.py` | Codex exec／automation 分流、讀 `.jsonl.zst` 與平放封存；Claude 子代理目錄與排程任務分流；Antigravity 新工具名、只認寫檔步驟的路徑、`--antigravity-root`；`--source` 驗證；預設輸出位置與拒寫技能資料夾。2026-12-13：Claude 子代理改成遞迴找 `subagents/`（與上游 `002f7bb` 同一件事，寫法不同）；Antigravity 改成逐個工具呼叫計數、路徑與指令從呼叫的 JSON 參數取、訊息步驟不重算、沒有本人發言又由 `invoke_subagent` 引起的對話算 subagent、`schedule` 工具算排程齒輪。理由與實測數字見 `log-sources.md`〈本機實測補充〉 | 2026-12-06、2026-12-13 |
 | `scripts/check_report.py` | 本機新增：交付前規則自檢 | 2026-12-06 |
-| `evals/test_local_changes.py` | 本機新增：上面兩支的回歸測試（全部用暫存假紀錄） | 2026-12-06 |
-| `references/log-sources.md`、`privacy.md` | 加〈本機實測補充〉；證據包存放位置改寫 | 2026-12-06 |
+| `evals/test_local_changes.py` | 本機新增：上面兩支的回歸測試（全部用暫存假紀錄）；2026-12-13 加新版紀錄格式的測試 | 2026-12-06、2026-12-13 |
+| `evals/test_collect_2026_12_formats.py` | 上游 `002f7bb` 新增的測試，原樣收進來（本機版 `collect.py` 要能通過） | 2026-12-13 |
+| `references/log-sources.md`、`privacy.md` | 加〈本機實測補充〉；證據包存放位置改寫；2026-12-13 加 Claude 子代理擺法與 Antigravity〈2026-12 本機實測〉 | 2026-12-06、2026-12-13 |
+| `references/automation-gears.md` | 時間排程的工具訊號加 Antigravity 的 `schedule` | 2026-12-13 |
 | `references/levels.md`、`automation-gears.md`、`report-design.md`、`templates/report-skeleton.html`、`prompts/chat-paste.md`、`evals/report-checklist.md` | 課程、品牌連結改中性描述或拿掉；誤判回報連結改指上游 issue 範本 | 2026-10-10 |
 
 ### 更新上游版本的做法
@@ -20123,12 +20556,12 @@ diff -r <暫存資料夾>/ai-level-check-upstream/references "{{SYNC_ROOT}}/skil
 ### Claude adapter
 
 - 觸發：`/ai-level-check`，或自然語言命中 frontmatter description。
-- 終端機讀取本機對話紀錄路徑預設掃描 `~/.claude/projects/`（含 `<session>/subagents/`）；Claude Desktop 排程任務算 automation。
+- 終端機讀取本機對話紀錄路徑預設掃描 `~/.claude/projects/`（含各層的 `subagents/`）；Claude Desktop 排程任務算 automation。
 
 ### AntiGravity adapter
 
 - 觸發：自然語言命中 description；入口為 `~/.gemini/config/skills/ai-level-check`（symlink 指向共用主版本）。
-- 終端機讀取本機對話紀錄路徑預設掃描 `~/.gemini/antigravity/` 與 `~/.gemini/antigravity-cli/`（可用 `--antigravity-root` 改）；`antigravity-cli` 的一次性呼叫分不出人或程式，見 `SKILL.md` 第 1 步。
+- 終端機讀取本機對話紀錄路徑預設掃描 `~/.gemini/antigravity/` 與 `~/.gemini/antigravity-cli/`（可用 `--antigravity-root` 改）；`invoke_subagent` 派出的對話算 subagent；`antigravity-cli` 的一次性呼叫分不出人或程式，見 `SKILL.md` 第 1 步。
 
 ### Fallback
 
@@ -20138,7 +20571,7 @@ diff -r <暫存資料夾>/ai-level-check-upstream/references "{{SYNC_ROOT}}/skil
 
 在技能資料夾下執行：
 
-- 測試（上游三支是腳本式，本機新增的是 unittest，四支都直接跑，結束代碼要是 0）：`for t in evals/test_*.py; do python3 -B "$t" || echo "FAIL $t"; done`
+- 測試（上游四支是腳本式，本機新增的是 unittest，五支都直接跑，結束代碼要是 0）：`for t in evals/test_*.py; do python3 -B "$t" || echo "FAIL $t"; done`
 - `python3 scripts/collect.py --help`、`python3 scripts/check_report.py --help` 正常執行。
 - 真實執行：`python3 scripts/collect.py --days 14 --no-content --out <暫存資料夾>`，看 `metrics.md` 的對話分流合理（見 `SKILL.md` 第 1 步）。
 - `python3 scripts/check_report.py templates/report-skeleton.html` 應該 FAIL（骨架佔位沒換），證明檢查有在擋。
@@ -20269,7 +20702,7 @@ LV5       齒輪仍在這一級，但還要看分工、例外、維護、回寫
 
 | 齒輪 | 寫檔 | 指令 | 工具 |
 | :-- | :-- | :-- | :-- |
-| ① 時間排程 | `LaunchAgents/*.plist`、`crontab` | `crontab -e/-l`、`launchctl load/bootstrap`、`schtasks /create` | `CronCreate`、`ScheduleWakeup`、`scheduled-tasks` MCP |
+| ① 時間排程 | `LaunchAgents/*.plist`、`crontab` | `crontab -e/-l`、`launchctl load/bootstrap`、`schtasks /create` | `CronCreate`、`ScheduleWakeup`、`scheduled-tasks` MCP、Antigravity 的 `schedule`（本機版 2026-12-13 補） |
 | ② 網路鉤子 | 路徑含 `webhook`、`/api/hooks/`、`callback_url` | `ngrok http`、`n8n start`、`cloudflared tunnel` | `mcp__n8n*` |
 | ③ 生命週期鉤子 | `.claude/settings*.json`、`.git/hooks/`、`/hooks/*.sh`、`pre-commit` | `git config core.hooksPath`、`pre-commit install`、`husky install` | — |
 | ④ 持續整合部署 | `.github/workflows/*.yml`、`Dockerfile`、`zeabur.json` | `gh workflow run`、`vercel --prod`、`docker build/push` | `mcp__zeabur__deploy*`、`create-service` |
@@ -20779,7 +21212,7 @@ cat > "{{SYNC_ROOT}}/skills/ai-level-check/references/log-sources.md" <<'AGENT_L
 
 | 工具 | 紀錄位置 | 狀態 |
 | :-- | :-- | :-- |
-| Claude Code（含 Desktop、CLI、Agent SDK） | `~/.claude/projects/<專案>/<session>.jsonl` | ✅ 已支援 |
+| Claude Code（含 Desktop、CLI、Agent SDK） | `~/.claude/projects/<專案>/<session>.jsonl`；子代理另外放在 `subagents/` 資料夾 | ✅ 已支援 |
 | Codex（Desktop、CLI、exec） | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` | ✅ 已支援 |
 | Codex 封存 | `~/.codex/archived_sessions/…` | ✅ 已支援 |
 | Antigravity（桌面 ＋ CLI） | `~/.gemini/antigravity/conversations/*.db`、`~/.gemini/antigravity-cli/conversations/*.db` | ✅ 已支援（有裝才掃） |
@@ -20795,6 +21228,21 @@ cat > "{{SYNC_ROOT}}/skills/ai-level-check/references/log-sources.md" <<'AGENT_L
 ## Claude Code
 
 每一則對話一個 `.jsonl`，一行一筆事件。
+
+子代理的對話不在主檔裡，另外放在 `subagents/` 資料夾。資料夾擺在哪一層隨版本不同，所以 `collect.py` 在專案底下往下找每一個 `subagents/`，裡面不論幾層的 `.jsonl` 都讀，而且一律算 subagent（就算紀錄沒有 `isSidechain`）：
+
+| 擺法 | 來源 |
+| :-- | :-- |
+| `<專案>/<session>/subagents/agent-*.jsonl` | 2026-12 本機實測，871 個檔全是這種 |
+| `<專案>/subagents/agent-*.jsonl` | 上游 2026-12 實測的舊版擺法，本機沒有樣本 |
+| `<專案>/<session>/subagents/workflows/<wf>/agent-*.jsonl` | 上游 2026-12 實測（workflow 派出的），本機沒有樣本 |
+
+`subagents/` 裡另有 `.json` 的中繼資料檔，不是逐字稿，不讀。
+
+2026-12-13 獨立審查後另外固定兩件事：
+
+- 同一個檔只算一次：專案資料夾或 `subagents/` 裡有 symlink（別名、指回自己、把主對話連進 `subagents/`）時，用實體路徑去重，主對話優先。
+- 主對話檔裡夾帶 `isSidechain` 紀錄時，本人的部分照樣算本人對話，夾帶的部分另收成一則 subagent（id 結尾加 `:sidechain`）；整個檔都是 sidechain 的維持判成 subagent。
 
 ### 關鍵欄位
 
@@ -20832,7 +21280,7 @@ cat > "{{SYNC_ROOT}}/skills/ai-level-check/references/log-sources.md" <<'AGENT_L
 所以 `collect.py` 的分類規則是（本機版，由上而下第一條符合的為準；上游原本只有第 1、2、4、5 條）：
 
 ```
-isSidechain，或檔案在 <session>/subagents/ 底下      → subagent
+isSidechain，或檔案在任何一層 subagents/ 底下      → subagent
 有任何 origin.kind == human 的本人發言               → human
   （<scheduled-task> 那一則本身帶 human 不算：那是按「立即執行」，內容是事先寫好的）
 有 <scheduled-task> 標籤或 origin.kind == task-notification → automation
@@ -20930,11 +21378,24 @@ Codex 不用 Write／Edit 工具，走 `apply_patch`，檔名寫在指令內容�
 
 Token 用量不在這份 sqlite 裡，報告只列 Claude／Codex 讀得到的**模型輸出** token，並註明 Antigravity 掃不到。
 
-分流規則：
+### 2026-12 本機實測（新版紀錄）
+
+| 項目 | 實測 | `collect.py` 的處理 |
+| :-- | :-- | :-- |
+| 步驟種類 | 21 天內 266 個對話庫只有 14（本人發言）、15（模型與工具）、132、101、90 五種 | 讀 14、15、101；132 與 90 不讀 |
+| 一步多個呼叫 | 一個 15 可以同時帶多個工具呼叫（看過一步 10 個）。每個呼叫的名字在第 2 層的 2 號欄位，緊跟的 3 號欄位是 JSON 字串參數 | 逐個呼叫計數（`agy_tool_calls`）。用「這一步出現過哪些名字」算，同一步重複呼叫只會算一次 |
+| 參數鍵名 | `write_file`／`edit_file`／`read_file` 的路徑在 `Path`；`run_command` 的指令在 `CommandLine`；`schedule` 是 `CronExpression` 或 `DurationSeconds` | 寫入路徑只取寫檔呼叫自己的 `Path`；`CommandLine` 併進指令清單（齒輪與驗證指令的訊號才看得到）；`schedule` 算時間排程的工具訊號 |
+| 132 | 每個工具呼叫各一步，帶結果；呼叫本身已在 15（15 的呼叫 1184 個，132 帶工具名的也是 1184 個） | 不算，免得加倍 |
+| 101 | 送進對話的訊息：`agent_message`（子代理或別的對話傳來的）、`task_notification`（背景工作結束）、hook 輸出。裡層帶著引起這則訊息的那個呼叫（`send_message`、`invoke_subagent`、`run_command`、`run_workflow`） | 只認最外層的訊息種類；裡層的來源呼叫已在自己那一步或別則對話算過，不重算 |
+| 工具名 | 21 天內出現：`run_command`、`generate_image`、`read_file`、`update_focus`、`send_message`、`update_steps`、`invoke_subagent`、`edit_file`、`write_file`、`run_workflow`、`manage_task`、`schedule`、`call_mcp_tool`，以及每輪結束的 `finish` | `finish` 不是做事的工具，不計；`schedule` 是一般單字，只在呼叫名稱的位置才認；`webview_browser` 依上游實測收進清單，本機沒出現 |
+| `parent_references` | 266 個對話庫全是 0 列；其中 61 個沒有任何本人發言、開頭是 `invoke_subagent` 引起的 `agent_message` | 這種對話算 subagent（見下方分流規則） |
+
+分流規則（由上而下第一條符合的為準；上游只有第 1、3 條）：
 
 ```
-parent_references 有列 → subagent
-其餘                   → human
+parent_references 有列                                        → subagent
+整則沒有本人發言，而且收到 invoke_subagent 引起的 agent_message → subagent
+其餘                                                          → human
 ```
 
 Antigravity 預設是人在鍵盤前用的；排程／bot 若之後出現獨立 driver，再補 automation。
@@ -20949,16 +21410,26 @@ Antigravity 預設是人在鍵盤前用的；排程／bot 若之後出現獨立 
 | :-- | :-- | :-- | :-- |
 | Codex | `codex exec` 的 `session_meta` 改寫 `thread_source: user`（14 天內 354 則） | 上游規則先信 `user`，exec 全被算成本人操作，automation 變 0 | 先看 `originator`／`source` 是不是 exec，再看 `thread_source`；`thread_source: automation`（ChatGPT 桌面 App 裡的 Codex 的自動化）也算 automation |
 | Codex | 舊紀錄會被壓成 `*.jsonl.zst`，`archived_sessions/` 改成平放一層（14 天內 76 個壓縮檔） | 上游只讀分層的 `.jsonl`，最近封存的對話整批漏掉 | 兩種排列都掃；`.zst` 用 Python 3.14 起內建的 `compression.zstd` 讀，讀不到就計數並提醒 |
-| Claude Code | 子代理逐字稿在 `<專案>/<session>/subagents/agent-*.jsonl`（14 天內 485 個檔） | 只掃第一層，子代理永遠是 0 | 加掃這一層，一律算 subagent |
+| Claude Code | 子代理逐字稿在 `<專案>/<session>/subagents/agent-*.jsonl`（14 天內 485 個檔） | 只掃第一層，子代理永遠是 0 | 往下找每一層的 `subagents/`（2026-12-13 起；原本只加掃這一種擺法），一律算 subagent |
 | Claude Code | Claude Desktop 的排程任務一樣是 `entrypoint: claude-desktop`，首則 user 文字以 `<scheduled-task` 開頭、整則沒有 `origin.kind: human`（14 天內約 20 則） | 被算成本人操作，排程的提示詞變成「第一次交辦」 | 有排程標籤又沒有任何真人標記時算 automation；中途有人回話的仍算 human |
 | Antigravity | 工具改名為 `read_file`、`write_file`、`edit_file`、`invoke_subagent` 等；step_type 132 跟 15 內容重複 | 新工具不計數；讀檔步驟裡的路徑也被當成「寫入」，讀過 `SKILL.md` 就變成寫了可複用資產 | 補新工具名，`invoke_subagent` 算委派；只有寫檔工具的步驟才記寫入路徑；132 不重複計 |
 
-同日審查後再補的讀取規則：
+2026-12-13 再量一次 Antigravity，另外有三處（上游 `002f7bb` 也還沒處理），細節在上面〈Antigravity〉的〈2026-12 本機實測〉：
+
+| 發現 | 不修會怎樣（本機 14 天窗口的實際數字） | 本機版做法 |
+| :-- | :-- | :-- |
+| 工具參數包在 JSON 字串裡，步驟裡沒有獨立的路徑字串 | 寫入檔案是 0 個（實際有 `write_file` 30 次、`edit_file` 39 次）；同一步重複呼叫只算一次，`read_file` 算成 99 次（實際 167 次） | 逐個呼叫計數，路徑取呼叫自己的 `Path` |
+| `parent_references` 沒有列 | 派出去的子代理對話 31 則全算成本人操作，而且每則都是 0 次發言 | 沒有本人發言又由 `invoke_subagent` 引起的算 subagent |
+| 訊息步驟帶著來源呼叫 | 委派次數被多算（`invoke_subagent` 的訊息在子代理那邊再算一次），背景指令的通知讓 `run_command` 重複 | 訊息步驟只認最外層的種類 |
+
+同日審查後再補的讀取規則（2026-12-06）：
 
 - **時間戳**：三個來源都一樣，檔案裡只要有任何一筆帶時間戳，沒時間戳的紀錄就略過（無法確認落在期間內）；整個檔都沒有時間戳，才用檔案 mtime 決定要不要算。
 - **Antigravity 的 mtime**：對話庫是 WAL 模式，進行中的對話先寫進 `.db-wal`，`.db` 本身的 mtime 可能停在好幾天前；預先略過舊檔時取 `.db`、`.db-wal`、`.db-shm` 三者最新的時間。
 - **壞檔**：截斷或損毀的 `.jsonl.zst`、權限不足的檔案只用讀得到的前段，數量記在 `summary.json` 的 `sources[].unreadable_or_truncated`，並在終端機提醒。
 - **Claude 排程**：排程任務第一則的 `origin.kind` 是 `task-notification`（最近兩週動過的紀錄檔裡 40 多則），當成自動化的正向證據；按「立即執行」時那一則改帶 `human`，但內容仍是事先寫好的提示詞，不算真人標記（本機有 2 則只有這一則發言的，紀錄時間在 9–10 月，改判 automation；2026-11-23 起的 14 天分流數字不受影響）。中途真的有人回話的仍算 human。
+
+- **Antigravity 工具呼叫的讀法**（2026-12-13 獨立審查後）：步驟內容照 protobuf 線格式固定拆到第 2 層取出每一個呼叫，拆不出來才退回舊的字串掃描。原本靠字串掃描時，參數很短、或參數裡不可見字元很多的呼叫會整個漏掉（本機 30 天 1938 個呼叫漏 105 個）。
 
 還沒解決的：
 
@@ -21929,6 +22400,14 @@ references/log-sources.md〈本機實測補充〉）：
     也寫 thread_source=user）；讀壓縮後的 *.jsonl.zst 與平放的 archived_sessions。
   - Claude Code：掃 <session>/subagents/*.jsonl；排程任務（首則 <scheduled-task …>）
     沒有任何真人標記時判成 automation。
+  - 2026-12-13（對上游 002f7bb 的對齊與本機實測）：Claude 子代理改成遞迴找
+    subagents/ 底下每一層；Antigravity 新版一個步驟可含多個工具呼叫，改成逐個呼叫
+    計數，寫入路徑與指令從各呼叫自己的 JSON 參數取（原本新版紀錄的寫入一律是 0）；
+    訊息步驟（101）裡帶的來源呼叫不重算；parent_references 是空的時，改用「沒有本人
+    發言＋收到 invoke_subagent 引起的 agent_message」認子代理對話。
+  - 2026-12-13 審查後再修：Antigravity 的工具呼叫改照 protobuf 線格式拆到第 2 層
+    （參數短的呼叫原本整個被當成文字而漏算）；Claude 的路徑用實體路徑去重（symlink
+    迴圈、專案別名）；主對話檔裡夾帶的 isSidechain 紀錄另外收成一則 subagent。
   - Antigravity：認新版工具名；只有寫檔工具步驟裡的路徑才算寫入；可用
     --antigravity-root 指定根目錄。
   - --source 打錯直接報錯；預設輸出到技能資料夾以外的本機資料區，
@@ -22091,7 +22570,15 @@ AGY_TOOLS = {
     # 2026-12 本機實測新版工具名（step_type 15）
     "read_file", "write_file", "edit_file", "multi_replace_file_content",
     "invoke_subagent", "send_message", "read_url_content", "open_browser_url",
+    # 2026-12-13 補：前三個與上游 002f7bb 同步（webview_browser 本機 21 天內沒出現，
+    # 依上游）；run_workflow 是本機實測才有的。
+    "update_focus", "update_steps", "webview_browser", "run_workflow",
 }
+# 名字太像一般單字的工具：只在「呼叫名稱」的位置才認（見 agy_tool_calls），
+# 不在整個步驟的字串裡比對，免得參數值剛好等於這個字就被算成一次呼叫。
+# schedule 的參數是 CronExpression 或 DurationSeconds（2026-12 本機實測欄位名）。
+# finish 是每輪結束的標記，不是做事的工具，刻意不計。
+AGY_POSITIONAL_TOOLS = {"schedule"}
 # 只有這幾種步驟裡出現的路徑才算「寫入」。讀檔步驟的路徑若也算進來，
 # 讀過 SKILL.md 就會被當成寫了可複用資產，變成假的 LV4 證據。
 AGY_WRITE_TOOLS = {
@@ -22128,7 +22615,7 @@ AUTOMATION_GEARS = [
         re.compile(r"((LaunchAgents|LaunchDaemons)/.*\.plist$|/crontab|\.cron(tab)?$)", re.I),
         re.compile(r"\b(crontab\s+-[el]|launchctl\s+(load|bootstrap|enable|kickstart)|"
                    r"schtasks\s+/create|systemctl\s+enable\s+\S+\.timer)\b", re.I),
-        re.compile(r"^(CronCreate|CronDelete|ScheduleWakeup|"
+        re.compile(r"^(CronCreate|CronDelete|ScheduleWakeup|schedule|"
                    r"mcp__scheduled-tasks__(create|update)_scheduled_task)$"),
     ))),
     dict(zip(GEAR_FIELDS, (
@@ -22544,18 +23031,47 @@ def _claude_record(sess, d, ts, st):
                 sess.note_write(fp)
 
 
+def claude_code_paths(root):
+    """回傳 [(路徑, 是否在 subagents/ 底下)]。
+
+    主對話是 projects/<專案>/<session>.jsonl。子代理逐字稿另外放，位置隨版本不同：
+    <專案>/<session>/subagents/（2026-12 本機只看到這種）、<專案>/subagents/（舊版）、
+    <session>/subagents/workflows/<wf>/（workflow 派出的；後兩種依上游 002f7bb 的實測，
+    本機沒有樣本）。所以 subagents/ 前後都遞迴找；只掃固定一層，其他擺法的子代理會整批漏掉。
+    """
+    base = os.path.join(root, "projects")
+    main = set(glob.glob(os.path.join(base, "*", "*.jsonl")))
+    subs = set(glob.glob(os.path.join(base, "*", "**", "subagents", "**", "*.jsonl"),
+                         recursive=True)) - main
+    # glob 的 ** 會跟進 symlink：subagents/ 裡有指回上層的連結時，同一個檔會以不同路徑
+    # 出現十幾次；專案資料夾有別名連結時，主對話也會重複。用實體路徑去重，主對話優先。
+    out, seen = [], set()
+    for p, is_sub in [(p, False) for p in sorted(main)] + [(p, True) for p in sorted(subs)]:
+        real = os.path.realpath(p)
+        if real in seen:
+            continue
+        seen.add(real)
+        out.append((p, is_sub))
+    return out
+
+
 def load_claude_code(root, since, until):
     sessions = []
-    # 新版 Claude Code 把子代理逐字稿放在 <session>/subagents/agent-*.jsonl，
-    # 只掃第一層會讓子代理永遠是 0。
-    paths = ([(p, False) for p in glob.glob(os.path.join(root, "projects", "*", "*.jsonl"))]
-             + [(p, True) for p in glob.glob(
-                 os.path.join(root, "projects", "*", "*", "subagents", "*.jsonl"))])
-    for path, nested_sub in paths:
+    # 放在 subagents/ 底下的檔案一律算子代理，就算紀錄裡沒有 isSidechain 旗標。
+    for path, nested_sub in claude_code_paths(root):
         sid = os.path.splitext(os.path.basename(path))[0]
         sess = Session(sid, "claude-code", path)
         entrypoint = None
         st = {"sidechain": nested_sub, "scheduled": False, "hit": False}
+        # 舊版把子代理的紀錄直接寫在主對話檔裡（同一檔混著 isSidechain 與一般紀錄）。
+        # 這些紀錄另外收成一則 subagent；混在一起的話，整則本人對話會被判成 subagent。
+        side = Session(sid, "claude-code", path)
+        side_st = {"sidechain": True, "scheduled": False, "hit": False}
+
+        def route(d):
+            if d.get("isSidechain") and not nested_sub:
+                return side, side_st
+            return sess, st
         # 沒有時間戳的紀錄先暫放：檔案裡只要有任何一筆帶時間戳，它們就略過；
         # 整檔都沒有時間戳，才改用檔案 mtime 判斷要不要算進這個期間。
         pending, any_ts = [], False
@@ -22574,17 +23090,23 @@ def load_claude_code(root, since, until):
                 any_ts, pending = True, []
             if not (since <= ts <= until):
                 continue
-            _claude_record(sess, d, ts, st)
+            target, target_st = route(d)
+            _claude_record(target, d, ts, target_st)
         if not any_ts and pending:
             mt = file_mtime(path)
             if mt is not None and since <= mt <= until:
                 for d in pending:
-                    _claude_record(sess, d, None, st)
-                sess.touch(mt)
-        if st["hit"] and (sess.user_msgs or sess.tools):
-            sess.driver = entrypoint or "unknown"
-            sess.kind = classify_claude(entrypoint, st["sidechain"], sess.human_marked, st["scheduled"])
-            sessions.append(sess)
+                    target, target_st = route(d)
+                    _claude_record(target, d, None, target_st)
+                    target.touch(mt)
+        kept = [(x, x_st) for x, x_st in ((sess, st), (side, side_st))
+                if x_st["hit"] and (x.user_msgs or x.tools)]
+        if len(kept) == 2:
+            side.id = sid + ":sidechain"   # 同一檔拆成兩則時才加後綴；整檔都是子代理的維持原名
+        for x, x_st in kept:
+            x.driver = entrypoint or "unknown"
+            x.kind = classify_claude(entrypoint, x_st["sidechain"], x.human_marked, x_st["scheduled"])
+            sessions.append(x)
     return sessions
 
 
@@ -22765,6 +23287,9 @@ def load_codex(root, since, until):
 # step_type 14＝本人發言，15＝模型／工具步驟。
 
 AGY_USER_STEP = 14
+AGY_MESSAGE_STEP = 101   # 送進對話的訊息：agent_message、task_notification、hook 輸出
+# 132 刻意不在裡面：2026-12 本機實測，132 是每個工具呼叫各一步（帶結果），呼叫本身已經在
+# 15 裡（21 天內 15 的呼叫 1184 個、132 帶工具名的也是 1184 個，id 全部重疊），兩邊都算會加倍。
 AGY_TOOL_STEPS = {15, 8, 21, 5, 7, 9, 23, 101}
 AGY_TITLE_RE = re.compile(r'title:"((?:\\.|[^"\\])*)"')
 
@@ -22792,9 +23317,12 @@ def agy_user_text(payload):
     return best
 
 
-def agy_tools_in(payload):
+def agy_tools_in(payload, max_depth=None):
+    """步驟裡出現過的工具名與路徑（集合）。max_depth 有給時，比它深的字串不看。"""
     names = set()
     for depth, fn, s in proto_walk(payload):
+        if max_depth is not None and depth > max_depth:
+            continue
         t = (s or "").strip()
         if t in AGY_TOOLS:
             names.add(t)
@@ -22803,10 +23331,196 @@ def agy_tools_in(payload):
     return names
 
 
-def classify_agy(parent_rows):
-    if parent_rows:
+def _pb_varint(blob, i):
+    v = shift = 0
+    n = len(blob)
+    while i < n and shift <= 63:
+        b = blob[i]
+        i += 1
+        v |= (b & 0x7f) << shift
+        if not (b & 0x80):
+            return v, i
+        shift += 7
+    return None, i
+
+
+def pb_fields(blob, strict=True):
+    """照 protobuf 線格式把一層訊息拆成 [(欄位號, bytes)]，只回傳 length-delimited 欄位。
+
+    不猜「這段是字串還是巢狀訊息」，由呼叫端決定要不要再往下拆。strict=True 時整段必須
+    剛好拆完，否則回 None（代表這段不是訊息）；strict=False 時回傳壞掉之前拆出來的部分。
+    """
+    out, i = [], 0
+    blob = blob or b""
+    n = len(blob)
+    while i < n:
+        key, i = _pb_varint(blob, i)
+        bad = key is None or (key >> 3) == 0
+        if not bad:
+            wt = key & 7
+            if wt == 0:
+                v, i = _pb_varint(blob, i)
+                bad = v is None
+            elif wt == 1:
+                i += 8
+                bad = i > n
+            elif wt == 5:
+                i += 4
+                bad = i > n
+            elif wt == 2:
+                ln, i = _pb_varint(blob, i)
+                bad = ln is None or i + ln > n
+                if not bad:
+                    out.append((key >> 3, blob[i:i + ln]))
+                    i += ln
+            else:
+                bad = True
+        if bad:
+            return None if strict else out
+    return out
+
+
+def _agy_pair_calls(items):
+    """items 是依序出現的 (欄位號, 文字)：2 號是呼叫名稱，緊跟的 3 號是 JSON 參數。"""
+    calls = []
+    for fn, t in items:
+        if fn == 2:
+            # 不認得的名字也要佔一格，後面的參數才不會掛到前一個呼叫上。
+            calls.append([t, None] if (t in AGY_TOOLS or t in AGY_POSITIONAL_TOOLS) else None)
+        elif fn == 3 and calls and calls[-1] is not None and calls[-1][1] is None \
+                and t.startswith("{"):
+            try:
+                args = json.loads(t)
+            except ValueError:
+                continue
+            if isinstance(args, dict):
+                calls[-1][1] = args
+    return [(c[0], c[1]) for c in calls if c is not None]
+
+
+def _agy_call_fields_strict(payload):
+    """照線格式往下拆兩層，回傳第 2 層的 2、3 號欄位文字（依出現順序）。
+
+    proto_walk 是用「看起來像不像文字」決定要不要往下拆：一個呼叫的參數很短時，整個呼叫
+    訊息（id＋名字＋JSON）幾乎都是可見字元，會被當成一整段字串，裡面的名字就看不到了
+    （2026-12-13 本機 30 天內 1938 個呼叫漏 105 個，含 8 個 write_file）。參數裡不可見
+    字元太多時則相反，JSON 被當成訊息拆爛。這裡不猜，固定拆到第 2 層。
+    """
+    items = []
+    for _, v0 in pb_fields(payload, strict=False):
+        for _, v1 in pb_fields(v0) or ():
+            for fn, v2 in pb_fields(v1) or ():
+                if fn not in (2, 3):
+                    continue
+                try:
+                    items.append((fn, v2.decode("utf-8").strip()))
+                except UnicodeDecodeError:
+                    continue
+    return items
+
+
+def agy_tool_calls(payload):
+    """新版紀錄（2026-12 本機實測）的工具呼叫清單：[(工具名, 參數 dict 或 None)]。
+
+    一個 step_type 15 可以同時帶好幾個工具呼叫（本機看過一步 10 個）。每個呼叫的名字在
+    depth 2、field 2，後面跟著的 depth 2、field 3 是 JSON 字串參數（write_file／edit_file／
+    read_file 的路徑在 "Path"，run_command 的指令在 "CommandLine"）。
+    用 agy_tools_in 的集合算，同一步重複呼叫同一個工具只會算一次，而且路徑包在 JSON 裡，
+    不是獨立字串，寫入會一個都抓不到。這個位置找不到任何認得的名字時回空清單，
+    呼叫端退回 agy_tools_in（舊版紀錄與名字不在這個位置的情況）。
+    """
+    if not isinstance(payload, (bytes, bytearray, memoryview)):
+        return []
+    payload = bytes(payload)
+    calls = _agy_pair_calls(_agy_call_fields_strict(payload))
+    if calls:
+        return calls
+    # 照線格式拆不出來（例如外層被截斷）時，退回用 proto_walk 的寬鬆讀法。
+    return _agy_pair_calls((fn, (s or "").strip())
+                           for depth, fn, s in proto_walk(payload) if depth == 2)
+
+
+# 寫檔工具的路徑參數。"Path" 是 2026-12 本機實測的鍵名；其餘以 path／file 結尾的鍵
+# 是給沒看過的工具版本用的備援，沒有實測樣本。
+AGY_PATH_KEY_RE = re.compile(r"(path|file)$", re.I)
+
+
+def agy_write_path(args):
+    v = args.get("Path")
+    if isinstance(v, str) and v.strip():
+        return v
+    for k, v in args.items():
+        if isinstance(k, str) and AGY_PATH_KEY_RE.search(k) and isinstance(v, str) and v.strip():
+            return v
+    return None
+
+
+def agy_note_step(sess, payload, stype=None):
+    """把一個工具步驟記進 sess：工具次數、寫入路徑、執行的指令。"""
+    if stype == AGY_MESSAGE_STEP:
+        # 送進對話的訊息（子代理回話、背景工作通知、hook）。裡層帶著「這則訊息是哪個
+        # 工具呼叫引起的」，那個呼叫已經在自己那一步（或別則對話）算過；這裡只認
+        # 最外層的訊息種類（例如 task_notification），不然委派與指令會算兩次。
+        for name in sorted(agy_tools_in(payload, max_depth=1)):
+            if not name.startswith("__path__:"):
+                sess.tools[name] += 1
+                sess.tool_seq.append(name)
+        return
+    calls = agy_tool_calls(payload)
+    if not calls:
+        # 舊版：名字與路徑都是散在步驟裡的獨立字串，一步當一次。
+        found = agy_tools_in(payload)
+        writes = any(n in AGY_WRITE_TOOLS for n in found)
+        for name in sorted(found):
+            if name.startswith("__path__:"):
+                if writes:
+                    sess.note_write(name.split(":", 1)[1])
+            else:
+                sess.tools[name] += 1
+                sess.tool_seq.append(name)
+        return
+    loose_write = False
+    for name, args in calls:
+        sess.tools[name] += 1
+        sess.tool_seq.append(name)
+        if name in AGY_WRITE_TOOLS:
+            fp = agy_write_path(args) if args is not None else None
+            if fp:
+                sess.note_write(fp)     # 只記這個呼叫自己的路徑，同一步的讀檔不會混進來
+            else:
+                loose_write = True
+        elif name == "run_command" and args is not None \
+                and isinstance(args.get("CommandLine"), str):
+            sess.bash_cmds.append(args["CommandLine"])
+    if loose_write:
+        # 寫檔呼叫沒有可解析的 JSON 參數：退回找步驟裡的獨立路徑字串。
+        for name in sorted(agy_tools_in(payload)):
+            if name.startswith("__path__:"):
+                sess.note_write(name.split(":", 1)[1])
+
+
+def classify_agy(parent_rows, spawned=False):
+    if parent_rows or spawned:
         return SUBAGENT
     return HUMAN
+
+
+def agy_spawned_by_agent(steps):
+    """steps 是 [(step_type, payload)]。整則對話沒有任何本人發言（step_type 14），
+    而且收到過由 invoke_subagent 引起的 agent_message，就是別則對話派出來的子代理。
+
+    2026-12 本機實測：新版紀錄的 parent_references 全是空的（266 個對話庫都是 0 列），
+    只看它的話子代理對話會全部算成本人操作（21 天內 61 則）。
+    """
+    if any(st == AGY_USER_STEP for st, _ in steps):
+        return False
+    for st, payload in steps:
+        if st != AGY_MESSAGE_STEP:
+            continue
+        seen = {(s or "").strip() for _, _, s in proto_walk(payload)}
+        if "agent_message" in seen and "invoke_subagent" in seen:
+            return True
+    return False
 
 
 def agy_mtime(path):
@@ -22837,7 +23551,6 @@ def load_one_agy_db(path, driver, since, until, title=""):
             parent_n = con.execute("SELECT COUNT(*) FROM parent_references").fetchone()[0]
         except sqlite3.Error:
             pass
-        sess.kind = classify_agy(parent_n)
         hit = False
         try:
             rows = con.execute(
@@ -22846,6 +23559,8 @@ def load_one_agy_db(path, driver, since, until, title=""):
         except sqlite3.Error:
             con.close()
             return None
+        sess.kind = classify_agy(parent_n, agy_spawned_by_agent(
+            [(stype, payload) for _, stype, _, payload in rows]))
         stamped = []
         for idx, stype, meta, payload in rows:
             unix = proto_unix_ts(meta)
@@ -22877,15 +23592,7 @@ def load_one_agy_db(path, driver, since, until, title=""):
                     sess.user_msgs.append((ts, cleaned))
                     sess.human_marked += 1
             elif stype in AGY_TOOL_STEPS:
-                found = agy_tools_in(payload)
-                writes = any(n in AGY_WRITE_TOOLS for n in found)
-                for name in sorted(found):
-                    if name.startswith("__path__:"):
-                        if writes:
-                            sess.note_write(name.split(":", 1)[1])
-                    else:
-                        sess.tools[name] += 1
-                        sess.tool_seq.append(name)
+                agy_note_step(sess, payload, stype)
         try:
             for blob, in con.execute("SELECT data FROM gen_metadata"):
                 for depth, fn, s in proto_walk(blob):

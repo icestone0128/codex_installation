@@ -250,7 +250,7 @@ name: brainstorm
 description: "觸發：brainstorm、$brainstorm、規劃模式、用 RDQ、需求訪談、先訪談我、先想清楚再動手。先選 Quick 或 RDQ 再實作。"
 metadata:
   short-description: 先選 Quick 或 RDQ，再確認需求與計劃
-  version: "0.3.4"
+  version: "0.3.5"
 ---
 
 # Brainstorm：Quick／RDQ 規劃模式
@@ -273,10 +273,12 @@ metadata:
 - 使用者說「你決定」時：單一、可逆、半天內可完成的任務選 Quick；多產出、跨天、公開、花錢或不可逆的任務選 RDQ，並明說選擇結果。
 - 尚未進入 Quick／RDQ 時，使用者明確說「直接做」「不要規劃」，就退出本 skill，依一般任務流程處理。已進入 RDQ 後的停止語依 `rdq-method.md` 收斂成規格卡，仍須完成確認閘門。
 - 本 skill 是自己判斷觸發的（使用者沒有點名 brainstorm、規劃模式或要求先訪談）時，在選擇題後多加一行：「不需要規劃的話，說『直接做』就好。」使用者點名要規劃時不加這行。
+- 同樣是自己觸發，而且你會推薦 Quick、需求加上專案內容已經夠你提出一版設計時，在「直接做」那一行前面附上提案：用「如果交給我決定，我會這樣做」開頭，照使用者會碰到的樣子寫（看到什麼、怎麼操作、要緊的規則），三百字以內；他談過做法才寫做法上的選擇。結尾請他覺得可以就回「照這樣」。他回照這樣，代表同意這個方向與設計：進 Quick、跳過 Q3–Q5，照提案寫 Q6 計劃（提案裡你自己補的仍歸「我替你決定的」），Q7 確認照舊。該用 RDQ 的任務不附提案。
 - 使用者選擇直接做時，先用一行說出你替他決定的關鍵做法（平台、語言、媒材或工具），再開始做；這一行讓他還有機會在開工前改。
 - 溝通深度預設為半技術模式；使用者指定小白或工程師模式時再切換，不另外增加一次開場選擇。
 - 同一段對話裡使用者已經回絕過一次規劃，之後不要再自己觸發本 skill；他再點名才進來。
 - 下列情況不自己觸發，照一般流程做：要做的是介紹 RDQ 或規劃方法本身的簡報、文章、影片（講方法不是跑方法）；需求已經完整、「照上次那樣做」；小修改、除錯、純查詢；正在執行的任務追加調整；開工、收工、專案初始化；另一個自帶訪談的技能（例如 `agent-dev-coach`、`rightproblem-coach`、影片技能的訪談）正在進行中。
+- 一個檔案就做得完的獨立新東西（一支腳本、一次性小工具），沒交代的地方又都有明顯的預設時，也不自己觸發：直接做，做完說出做了什麼、各採用哪個預設，讓使用者指出要改的地方。
 
 ## 共用硬性閘門
 
@@ -290,6 +292,8 @@ metadata:
 允許：讀取相關檔案、檢查狀態、查證使用者已提出的疑問、整理方案，以及在對話中產出規格卡或計劃草稿。只有使用者明確要求保存時，才可寫入規格卡或計劃檔。
 
 例外：使用者明確同意的拋棄式試作（spike，用來試手感或確認做不做得到）可以先做，不寫測試、不走計劃。試作一律標成拋棄式，放在暫存位置；做完把學到的帶回規劃。要保留或接著擴充試作成果，算新需求，重新回到本閘門。
+
+整個改動能完整貼在一則訊息裡時，確認的對象是貼出來的改動本身（見 Quick〈Q2.5 短路徑〉）；使用者同意之前一樣不動手。
 
 「聽起來不錯」「範圍可以」只代表同意你給他看過的那部分；還沒寫出來的計劃不算已核准，不能拿來當開工的依據。
 
@@ -328,20 +332,27 @@ Quick 適合一般、可逆、單一產出的規劃。目標是用最少互動�
 
 有既有專案或使用者指了檔案時，讀到你能說出「相關部分現在怎麼運作、這次會動到哪裡」為止再開口；讀到的東西已經回答的，不再問。
 
+### Q2.5 短路徑：改動貼得完就不寫計劃
+
+讀完上下文後，如果這次只是小修或微調，而且實際要新增、修改的那幾行可以完整放進一則訊息：把改動直接貼出來，說明為什麼這樣改，請使用者回一句可以。貼出來的改動就是設計，他的同意就是確認；不走 Q3–Q7、不寫計劃、不做 Q6.5。同意後才動手，有行為可以測的先寫測試再改。貼不完整，或貼的時候發現會牽動別處，就回 Q3 走完整流程。
+
 ### Q3. 回顯假設
 
 列出 3–6 個假設，涵蓋目標、範圍、使用者、產出、限制與本次不做的事。只問：「這些理解有哪裡需要修正？」
 
 - 分清楚來源：使用者說過的照他的話寫；你自己補的標成「我的提議」並附一句理由。
 - 涉及「怎麼做出來」的選擇（平台、程式語言、函式庫、媒材、工具）時，一定要列進假設。使用者主動談做法或取捨，就把選項與你的推薦攤開；只談成果的，代表把做法交給你，由你決定並各用一行說出來。已有作品時沿用它現在用的東西。
-- 回顯內容描述的是使用者會看到的東西（畫面、頁面、表格、版面、流程）時，旁邊附幾行文字草圖，讓他看得到再修正。外觀要由使用者決定、文字草圖不夠時，可以問他要不要開〈視覺輔助〉。
+- 讀到的發現要寫成「這對你要的東西代表什麼」，先講最要緊的幾項，其餘說一聲還有、他要看再給。每個部分照使用者訊息裡的叫法稱呼：他自己用了檔名、函式、指令或單號，才在發現後面用括號註明出自哪個檔、哪個函式或設定；他沒用這類字眼，就照他看得到的樣子叫（登入頁、書單），不出現檔名與程式名稱。
+- 讀到會影響需求的事（限制、衝突、更省事的路）要直說，並分兩種：照他說的做達不到他要的目的，這就是你該問的問題；只是他要的東西有個極限，或還能多做一點，用一行備註帶過，範圍照他說的，不替他加大。
+- 回顯內容描述的是使用者會看到的東西（畫面、頁面、表格、版面、流程）時，旁邊附幾行文字草圖，讓他看得到再修正。外觀要由使用者決定、文字草圖不夠時，可以問他要不要開〈視覺輔助〉；這個詢問單獨一則訊息，回顯留到下一則。
 - 使用者說一半以上的假設都不對，代表主題本身就抓偏了：不逐條修補、也不進 Q4，回到 Q1 重新用一句話確認他要規劃的是什麼。
 
 ### Q4. 關鍵釐清
 
 最多問 5 個會改變方案或造成返工的問題；已知事項不重問。若使用者想直接看方案，採合理預設並標示。
 
-- 還不知道使用者「為什麼要做」時，第一題就問動機：開放式、用他的用語，不附選項（選項會把答案帶偏）。
+- 使用者沒說「為什麼要做」時：需求和專案內容已經看得出用途，就用「我的理解是……」一句話說出你的判讀讓他糾正，不另外問；兩邊都看不出來才問，問你看不到的那一塊，開放式、用他的用語、不附選項（選項會把答案帶偏）。
+- 還沒定的是只有他知道的事（誰說了算、給誰用）時，點名問設計最吃重的那一兩件，並說出答案會怎麼改變你要做的東西。
 - 知道動機之後，遇到能列出選項的決定，不要只問「要哪一個？」：把每個選項具體寫出來、各自的代價，以及你會選哪個。
 - 只問答案會改變成品、而且對話與專案都沒回答的事。寫成文件、檔案放哪、要不要再查、怎麼呈現這類流程決定由你自己做，做了就說。
 - 理解完一個部分（例如它給誰用、某個功能怎麼運作）就先簡短回放那一部分，再問下一部分；回放時同樣分清楚「他說的」與「我的提議」，結尾問哪裡不對或漏了。
@@ -394,7 +405,7 @@ Quick 適合一般、可逆、單一產出的規劃。目標是用最少互動�
 「交接紀錄」放在計劃最後，列出本 skill 的 `SKILL.md` 路徑、規劃時讀過且實作要依據的檔案（附 commit 或修改日），以及已確認的決策全文。格式與執行端規則見 `../cross-device-sync/references/agent-execution-compatibility.md`〈Plan-Mode Handoff〉。核准執行可能會開一個只帶計劃本文的新對話，這段是新對話找回原文的唯一線索。
 
 - 「已確認的決策」只放使用者明確說過或同意的；你替他做的選擇（包括他把做法交給你時你挑的平台、語言、工具）一律放「我替你決定的（可推翻）」，不可混進已確認。
-- 「考慮過的方案與選擇」寫 Q5 的 2–3 個做法、各自代價、使用者選了哪個與理由。
+- 「考慮過的方案與選擇」寫 Q5 的 2–3 個做法、各自代價、使用者選了哪個與理由。走開場提案（使用者回「照這樣」、跳過 Q3–Q5）這條路時，這一欄寫提案本身，並註明沒有另外比較其他做法。
 
 ### Q6.5 接手者檢查（較大的計劃）
 
@@ -440,7 +451,7 @@ Quick 適合一般、可逆、單一產出的規劃。目標是用最少互動�
 
 `scripts/visual_companion.py` 在本機 `127.0.0.1` 開一頁瀏覽器畫面：Agent 推方案並排或版面草圖，使用者點「選這個」並留言，結果存成 JSON 給 Agent 讀。只用 Python 標準函式庫、不連外網。
 
-- 用：Q3 回顯畫面類內容、Q5 比較看得到的方案。一題一題判斷，判準是「用看的會不會比讀文字更快懂」；第一次開之前先問使用者。
+- 用：Q3 回顯畫面類內容、Q5 比較看得到的方案。一題一題判斷，判準是「用看的會不會比讀文字更快懂」。第一次遇到這種題目時才問要不要開，不在開場問；他說不用就留在文字，除非他自己再提，之後不再問。
 - 不用：範圍、動機、技術選型、優缺點表這類答案是文字的問題。
 - 對話裡打的字永遠是主要回饋，頁面的選擇是補充；推畫面不等於使用者核准，閘門照舊。
 - 沒有瀏覽器、伺服器起不來或使用者不想開時，退回對話裡的文字草圖，流程不變。
@@ -516,8 +527,10 @@ RDQ 原始來源中的 `lesson` 教材領域已移除，替換為 `mechanical` �
 - 計劃開頭有「全局限制」；有「開工前要備齊的」（沒有也寫「無」）；每一步都有「輸入→產出」與完成檢查；有「停止條件」，後續想法只列不做。
 - 計劃本文沒有程式碼片段，檔案路徑只出現在交接紀錄。
 - 你自己做的選擇都在「我替你決定的（可推翻）」，沒有混進「已確認的決策」；涉及平台、語言或媒材時有明說。
-- 使用者沒說過動機時，有先開放式問過為什麼要做。
-- 方案比較是單獨一則訊息，使用者選定（或把做法交給你）之後才寫計劃。
+- 使用者沒說過動機時：看得出用途的，有用「我的理解是」說出來讓他糾正；看不出來的，有先開放式問過。
+- 沒有因為「他可能還需要更多」就加大範圍；多出來的只寫一行備註。
+- 走 Q2.5 短路徑時，貼出的是完整改動，使用者同意後才動手。
+- 方案比較是單獨一則訊息，使用者選定（或把做法交給你、或對開場提案回了「照這樣」）之後才寫計劃。
 - 較大的計劃已做 Q6.5 接手者檢查，或說明為什麼跳過。
 - 機構工程任務使用 `mechanical`，沒有套用原始 `lesson` 教材題庫。
 - RDQ 規格卡貼出前跑過 `python3 "{{SYNC_ROOT}}/skills/brainstorm/scripts/check_rdq_spec.py" -`（從標準輸入餵卡片全文），結果是 `RESULT ok`；交棒或產出計劃前對存檔的卡片加 `--expect-status confirmed`。
@@ -1007,6 +1020,8 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/source-adaptation.md" <<'AGENT
 - 保留：先釐清再實作、假設回顯、方案比較、計劃書與確認閘門。
 - 授權紀錄：原始說明標示雷小蒙版本為 CC BY-NC-SA 4.0；`obra/superpowers` 為 MIT。現行檔案只保存三 Agent 共用的改編流程與摘要，不複製原始安裝全文。
 - `obra/superpowers` 深度核對：2026-11-29 對 `skills/brainstorming/`（`SKILL.md`、`builder-check-prompt.md`、`visual-companion.md`）核對 commit `22f0b463e7a5e579904dd6211a520321035526f7`（v7.0.2）。以自己的話補進：自動觸發時的一行「直接做」提示與直接做前說出關鍵做法、拋棄式試作例外、「聽起來不錯」不等於核准、讀到能說出現況再開口、先開放式問動機、可列選項時附代價與推薦、流程決定自己做、分段回放、方案比較單獨一則並等使用者選、範圍變大或拆成獨立專案、計劃分開「已確認」與「我替你決定的」、接手者檢查（Q6.5，提示為改寫）。
+- 2026-12-13 核對 commit `522986dabe61efd8bee711a6ffe30df679cf6195`（v7.1.0），以自己的話補進（0.3.5）：自己觸發時附一版「如果交給我決定」的提案，使用者回「照這樣」就直接寫計劃；改動貼得完就以貼出的改動為確認對象（Q2.5 短路徑）；單檔獨立小工具且預設明顯時不自己觸發；發現用使用者的叫法寫、分「該問的問題」與「一行備註」；看得出用途時說出判讀而不是問；只有他知道的事點名問一兩件；視覺輔助的詢問單獨一則、被回絕後不再問。視覺輔助程式補鍵盤操作與 `aria-pressed`（自己寫，未沿用上游 `helper.js`）、`--dir` 空字串報錯。
+- 2026-12-13 不跟：設計文件「只 commit 指定路徑」的指令（本 skill 不 commit 設計文件，commit 規則由全域規則管）；Cursor 自動改前景（三個 Agent 不含 Cursor，`start --foreground` 已涵蓋）；`.card-image` 直向堆疊（本版沒有這個樣式，卡片本來就是直向排列，草圖區塊自帶捲動）。
 - 不跟：上游「需求很清楚就直接做、不問模式」（本 skill 固定先問 Quick／RDQ，見下方〈使用者專屬調整〉）；設計文件固定寫進 `docs/superpowers/specs/` 並 commit（本 skill 只在使用者要求時保存到 `100_Todo/projects/brainstorm/`）；交棒給上游 `writing-plans`（本 skill 的 Q6 計劃即為對等產出）。
 - 視覺輔助（visual companion）：2026-11-29 Arry 核准後**參考上游概念自製**本機輕量版 `scripts/visual_companion.py`（Python 標準函式庫，測試在 `tests/test_visual_companion.py`），未沿用上游 `server.cjs`、`helper.js`、`frame-template.html`、`start-server.sh`／`stop-server.sh` 的程式碼，上游腳本只讀不執行，因此不需附上游 MIT 授權檔。用法見 `visual-companion.md`。和上游刻意不同的地方：只綁 `127.0.0.1`、不提供 `--host`；用輪詢取代 WebSocket；畫面依檔名序號（`NNNN-名稱.html`）而不是修改時間決定最新（Google Drive 的 mtime 不可靠）；回饋改成「點選＋留言＋送出」並依畫面分開保存在 `state/feedback.json`，推新畫面不刪舊回饋；外部網路由 CSP 擋下（上游範例用 Unsplash 圖片，本版改放 `files/`）。
 - 視覺輔助對上游踩坑的處理（對應核對報告 B 級 10 條）：
@@ -1082,7 +1097,7 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/visual-companion.md" <<'AGENT_
 - 用文字就能說清楚的 A／B／C 做法、優缺點表、技術選型。
 - 「主題跟畫面有關」不等於「這題要用看的」：問「要哪種精靈流程」是概念題；問「這三個精靈版面哪個順眼」才是視覺題。
 
-第一次要開之前先問使用者一句「這題用瀏覽器並排給你看比較清楚，要開嗎？」，同意才啟動。
+第一次遇到適合用看的題目時才問（不在開場先問），而且這一句單獨一則訊息：「這題用瀏覽器並排給你看比較清楚，要開嗎？」同意才啟動；他說不用就留在文字，除非他自己再提，之後不再問。
 
 ## 流程
 
@@ -1112,7 +1127,9 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/visual-companion.md" <<'AGENT_
  ]}
 ```
 
-一頁 2～4 個方案；每頁標題寫清楚要使用者決定什麼。
+一頁 2～4 個方案；每頁標題寫清楚要使用者決定什麼。草圖做多細跟著問題走：問版面用線框就夠，問質感才做細；內容本身會影響判斷時放真實內容（圖片放 `files/`），不要全用假字。
+
+鍵盤與讀報軟體：`--options` 產生的每張卡片都有一顆「選這個」按鈕，Tab 到它按 Enter 或空白鍵就能選。`--html` 片段裡帶 `data-choice` 的非按鈕元素（例如 `div`），外框頁會自動補上 `role="button"`、`tabindex="0"` 與 Enter／空白鍵操作；選取狀態用 `aria-pressed` 標示，「已選」那一行會即時念出。元素裡的連結、輸入框照常自己處理按鍵，不會誤觸選取。`--dir` 少了值或是空字串（多半是沒設定的 shell 變數）會馬上報錯，不會改用預設資料夾。
 
 ## 三個 Agent 怎麼開
 
@@ -1624,6 +1641,7 @@ h2,h3,h4{line-height:1.3}.question{font-size:18px;font-weight:600}
 .option .letter{font-weight:700;color:var(--accent)}.option h3{margin:0}
 .pick{margin-top:auto;padding:8px 12px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-size:15px;cursor:pointer}
 .option.selected .pick{background:var(--accent);color:#fff}
+[data-choice]:focus-visible,.pick:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 .pros h4{color:var(--ok);margin:6px 0 0}.cons h4{color:var(--warn);margin:6px 0 0}ul{margin:4px 0;padding-left:20px}
 pre.sketch{background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:10px;overflow:auto;font:13px/1.35 ui-monospace,Menlo,monospace}
 .split{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
@@ -1639,7 +1657,7 @@ pre.sketch{background:var(--bg);border:1px dashed var(--line);border-radius:8px;
 <header><h1 id="title">Brainstorm 視覺輔助</h1><span id="status">連線中</span></header>
 <main><div id="screen"><div class="waiting"><p>等待 Agent 推第一頁畫面……</p></div></div>
 <section id="feedback" hidden>
-<div id="picked">還沒選方案（可以只留言）</div>
+<div id="picked" aria-live="polite">還沒選方案（可以只留言）</div>
 <label for="comment">想補充或修改的地方：</label>
 <textarea id="comment" maxlength="4000" placeholder="例如：B 的版面比較好，但標題要大一點"></textarea>
 <button id="send" type="button">送出給 Agent</button><span id="sent"></span>
@@ -1651,16 +1669,46 @@ pre.sketch{background:var(--bg);border:1px dashed var(--line);border-radius:8px;
   var $=function(id){return document.getElementById(id)};
   function setStatus(ok){var s=$("status");s.className=ok?"ok":"down";s.textContent=ok?"已連線":"連線中斷";$("overlay").style.display=ok?"none":"flex";}
   function renderPicked(){$("picked").textContent=choices.length?("已選："+choices.join("、")):"還沒選方案（可以只留言）";}
+  var NATIVE="button,a,input,select,textarea", PICK="button.pick";
+  // 讀報軟體看 aria-pressed：原生按鈕標在自己身上；裡面有「選這個」按鈕的標在那顆按鈕；其餘標在元素本身
+  // （.pick 只認真的 <button>：掛在 span 之類上的不能用鍵盤按，也不該拿來標狀態）
+  function pressedTarget(el){
+    if(el.matches(NATIVE))return el.tagName==="BUTTON"?el:null;
+    return el.querySelector(PICK)||el;
+  }
+  function syncPressed(){
+    document.querySelectorAll("#screen [data-choice]").forEach(function(el){
+      var t=pressedTarget(el); if(t)t.setAttribute("aria-pressed",el.classList.contains("selected")?"true":"false");
+    });
+  }
   function wire(){
     var box=document.querySelector("#screen [data-multiselect]");
     document.querySelectorAll("#screen [data-choice]").forEach(function(el){
-      el.addEventListener("click",function(){
+      el.addEventListener("click",function(e){
+        // 巢狀選項只算最內層：否則單選時點內層會變成選到外層
+        if(e.target.closest("[data-choice]")!==el)return;
+        // <label> 會把點擊轉給它的控制項、再冒泡一次；這一次先不算，免得複選被切換兩次等於沒選
+        var lb=e.target.closest("label"), ctl=lb&&lb.control;
+        if(ctl&&!ctl.disabled&&e.target!==ctl&&el.contains(ctl)&&!e.target.closest(NATIVE))return;
         var c=el.getAttribute("data-choice"); clicks.push({choice:c,at:Date.now()});
         if(box&&box.contains(el)){var i=choices.indexOf(c); if(i>=0)choices.splice(i,1); else choices.push(c); el.classList.toggle("selected");}
         else{choices=[c];document.querySelectorAll("#screen [data-choice]").forEach(function(o){o.classList.toggle("selected",o===el);});}
-        renderPicked();
+        renderPicked(); syncPressed();
       });
+      // 不是原生控制項、裡面也沒有「選這個」按鈕的可點元素（自訂 HTML 片段的 div 之類）：補上鍵盤操作
+      if(!el.matches(NATIVE)&&!el.querySelector(PICK)){
+        [["role","button"],["tabindex","0"]].forEach(function(kv){if(!el.hasAttribute(kv[0]))el.setAttribute(kv[0],kv[1]);});
+        el.addEventListener("keydown",function(e){
+          if(e.defaultPrevented||(e.key!=="Enter"&&e.key!==" ")||e.altKey||e.ctrlKey||e.metaKey)return;
+          // 只處理焦點在選項本身的按鍵：裡面能拿到焦點的東西（連結、輸入框、<summary>、
+          // 帶 tabindex 或 role 的元素、巢狀選項）自己處理按鍵；選項本身可編輯時也不攔
+          if(e.target!==el||el.isContentEditable)return;
+          if(e.key===" ")e.preventDefault();
+          if(!e.repeat)el.click();
+        });
+      }
     });
+    syncPressed();
   }
   function load(info){
     fetch("/screen/"+encodeURIComponent(info.id),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
@@ -1968,6 +2016,9 @@ def default_dir() -> Path:
 
 
 def resolve_dir(arg: str | None, create: bool) -> Session:
+    if arg is not None and not arg.strip():
+        # 多半是沒設定的 shell 變數展開成空字串；不要悄悄改用預設資料夾
+        raise SystemExit("--dir 是空字串；請給 start 時印出的工作階段資料夾路徑。")
     if arg:
         return Session(arg)
     if create:
@@ -2091,6 +2142,12 @@ def read_input(src: str) -> str:
 
 def cmd_read(a) -> int:
     session = resolve_dir(a.dir, create=False)
+    if not session.screens.is_dir():
+        # 不是工作階段資料夾（多半是 --dir 打錯）：回「沒有回饋」會被當成使用者還沒送出，跟 stop 一樣報找不到
+        print(json.dumps({"type": "not-found", "dir": str(session.root),
+                          "reason": "找不到 screens/；請確認 --dir 是 start 印出的資料夾"},
+                         ensure_ascii=False))
+        return 1
 
     def snapshot():
         try:
@@ -3103,6 +3160,81 @@ class HelpTests(unittest.TestCase):
             self.assertNotEqual(p.returncode, 0)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+class DirArgumentTests(unittest.TestCase):
+    """--dir 少了值或是空字串時要馬上報錯，不能卡住、也不能悄悄用預設資料夾。"""
+
+    def test_dir_flag_without_value_fails_fast(self):
+        for args in (("start", "--dir"), ("start", "--dir", "--open"), ("stop", "--dir"),
+                     ("read", "--dir"), ("status", "--dir")):
+            p = run_cli(*args, check=False)
+            self.assertEqual(p.returncode, 2, args)
+            self.assertIn("--dir", p.stderr, args)
+
+    def test_empty_dir_is_rejected_even_inside_a_project(self):
+        tmp = Path(tempfile.mkdtemp(prefix="bvc-empty-"))
+        try:
+            (tmp / "100_Todo").mkdir()
+            for sub in (("start",), ("serve",), ("stop",), ("read",), ("status",), ("push", "--waiting")):
+                for empty in ("", "  "):
+                    p = subprocess.run([sys.executable, str(SCRIPT), *sub, "--dir", empty], capture_output=True,
+                                       text=True, timeout=30, cwd=tmp)
+                    self.assertNotEqual(p.returncode, 0, sub)
+                    self.assertIn("空字串", p.stderr + p.stdout, sub)
+            self.assertEqual(list((tmp / "100_Todo").iterdir()), [], "不應建立預設工作階段資料夾")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_read_on_a_folder_that_is_not_a_session_reports_not_found(self):
+        """--dir 打錯時 read 不能回 count=0（看起來像使用者還沒送出），--wait 也不能假裝等過。"""
+        tmp = Path(tempfile.mkdtemp(prefix="bvc-readnf-"))
+        try:
+            for extra in ((), ("--wait", "5"), ("--all",)):
+                for d in (tmp / "no-such-dir", tmp):
+                    p = run_cli("read", "--dir", str(d), *extra, check=False)
+                    self.assertEqual(p.returncode, 1, (d, extra))
+                    out = json.loads(p.stdout)
+                    self.assertEqual(out["type"], "not-found", (d, extra))
+                    self.assertNotIn("count", out)
+            self.assertFalse((tmp / "no-such-dir").exists(), "read 不該建立資料夾")
+            s = vc.Session(tmp / "real")
+            s.ensure()  # 真的工作階段但還沒有畫面：照舊回 count=0
+            got = json.loads(run_cli("read", "--dir", str(s.root)).stdout)
+            self.assertEqual((got["screen"], got["count"]), (None, 0))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class PageAccessibilityTests(unittest.TestCase):
+    """外框頁的鍵盤與讀報支援（行為另在瀏覽器實測；這裡擋住整段被刪掉）。"""
+
+    def test_page_wires_keyboard_and_pressed_state(self):
+        page = vc.PAGE
+        self.assertIn('[data-choice]:focus-visible', page)
+        self.assertIn('id="picked" aria-live="polite"', page)
+        self.assertIn('setAttribute("aria-pressed"', page)
+        self.assertIn('[["role","button"],["tabindex","0"]]', page)
+        self.assertIn('addEventListener("keydown"', page)
+        self.assertIn("e.repeat", page)
+
+    def test_keyboard_and_click_guards_stay_in_place(self):
+        """瀏覽器實測過的四個錯誤路徑；這裡擋住修正被改回去。"""
+        page = vc.PAGE
+        # 焦點在選項裡的 <summary>、tabindex／role 元素時，Enter／空白鍵不該選到選項、也不該吃掉它們的動作
+        self.assertIn("if(e.target!==el||el.isContentEditable)return;", page)
+        self.assertNotIn("e.target.closest(NATIVE)||", page)
+        # 掛著 .pick 的不是 <button> 時，選項仍要能用鍵盤操作，狀態也不標在它身上
+        self.assertIn('PICK="button.pick"', page)
+        self.assertNotIn('querySelector(".pick")', page)
+        self.assertEqual(page.count("el.querySelector(PICK)"), 2)
+        # 巢狀選項只算最內層；<label> 轉送的第二次點擊不重複算
+        self.assertIn('if(e.target.closest("[data-choice]")!==el)return;', page)
+        self.assertIn("lb.control", page)
+
+    def test_generated_options_keep_a_native_button_per_card(self):
+        out = vc.options_to_html({"options": [{"id": "a", "title": "甲"}, {"id": "b", "title": "乙"}]})
+        self.assertEqual(out.count('<button type="button" class="pick">'), 2)
 
 
 if __name__ == "__main__":

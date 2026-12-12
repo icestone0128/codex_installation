@@ -463,7 +463,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `motion-gsap` | GSAP timeline animation and HyperFrames synchronization. |
 | `motion-animejs` | Anime.js adapter when its timeline/property model better fits the approved composition. |
 | `motion-waapi-css` | Web Animations API or CSS keyframes for lightweight deterministic motion. |
-| `motion-lottie` | Lottie/dotLottie when an existing animation asset or lightweight loop is appropriate. |
+| `motion-lottie` | Lottie/dotLottie when an existing animation asset or lightweight loop is appropriate. A file captured from a site or received from someone plays on the light lottie-web build, which runs no expressions (`hyperframes/references/lottie.md`). |
 | `motion-three-webgl` | Three.js/WebGL for 3D models, product rotation, shaders, or GPU scenes. |
 | `motion-typegpu-webgpu` | TypeGPU/WebGPU for an approved GPU-rendered effect with supported runtime. |
 | `motion-audio-reactive` | Audio analysis mapped to deterministic visual properties when music/voice should drive motion. |
@@ -1138,6 +1138,24 @@ from `runtimes.md`.
   (`d08fe4661`): render a code-drawn scene to a clip before a media treatment.
   `scripts/literal-media-paths.test.mjs` is not bundled: it imports
   `media-use/audio/scripts/lib/recording.mjs`, which is not installed here.
+- 2026-12-13 deep audit (upstream `529233546`, CLI help and a draft render checked with
+  the release the launcher resolved that day): upstream's `skills/` changes since
+  `f5b57c46a` were brought in. Byte-identical to upstream again: `scripts/plugin-cli.mjs`
+  and its test (npm settings kept from npx, npm cache ownership checks, a higher CLI
+  floor), `scripts/lib/trusted-package.mjs` (packages load only from the named folders),
+  `scripts/lib/link-safe-write.mjs`, `scripts/bake-basemap.test.mjs`,
+  `references/motion.md`, `assets/frame-presets/biennale-yellow/FRAME.md`. Merged
+  three-way, local changes kept: `SKILL.md` (`doctor --json` before design work, plus a
+  本機 note that a render browser not yet downloaded is fetched by the next render),
+  `references/format.md`, `runtimes.md`, `sound.md` (effects are placed by their first
+  strong transient), `plugin-installation.md` (plus a 本機 paragraph: the launcher's
+  folder checks, who runs the suggested `sudo`, npm's stderr notices), and
+  `references/mixing.md` (speech speed range, from upstream `media-use`). The legacy
+  `references/lottie.md` and `references/website/capabilities.md` now load the light
+  lottie-web build by default, as upstream's `runtimes.md` requires (本機 section).
+  `scripts/animation-map.mjs` and `scripts/package-loader.mjs` are leftovers that
+  upstream deleted with the website workflow: no step calls them and they stop at start
+  in this layout (no bundled CLI version to read); kept until the maintainer decides.
 - 2026-12-08 (local, from a vertical-short end-to-end test on 2026-12-06): `SKILL.md`
   〈Keep it editable〉 gains a 本機 bullet on unique ids (a duplicate is not reported by
   `lint` or `check`); `references/remove-background.md` gains a 本機 section: cartoons are
@@ -1200,7 +1218,8 @@ registry name used was checked with the released CLI's `catalog --json` that day
   machine sets `HYPERFRAMES_SKIP_SKILLS=1` and `HYPERFRAMES_NO_TELEMETRY=1` globally (shared
   agent loader), which makes 18 of its cases fail on the extra variables, not on the
   launcher. Run it as `env -u HYPERFRAMES_SKIP_SKILLS -u HYPERFRAMES_NO_TELEMETRY node --test
-  scripts/plugin-cli.test.mjs` (41/41 passed on 2026-11-28).
+  scripts/plugin-cli.test.mjs` (46/46 passed on 2026-12-13; the whole `scripts/` folder:
+  81 cases, 76 pass).
 - 5 more upstream cases scan the whole upstream repo (`packages/cli`, `media-use`) and
   cannot pass in this skills layout; they are expected failures, not regressions.
 AGENT_LAZYPACK_HYPERFRAMES_NOTICE_MD_53337BF7EA
@@ -1235,6 +1254,7 @@ Build what was asked: no voiceover or captions and no new aspect ratio unless th
 - **Plan gate:** a new composition, a multi-step build, a storyboard, or any request that still needs tools or providers chosen invokes `video-tool-evaluation` first: `TOOL_EVALUATION.md` beside the plan, every shared route assessed, `video-tool-evaluation/scripts/validate_tool_evaluation.py` passing before the first HTML. A small direct edit uses the existing approved evaluation; do not write a new full catalog for ceremony.
 - **Speech:** voiceover only through `voice-reply` after asking female or male; transcripts through the shared Groq → faster-whisper route, imported with `transcribe` (`references/media-local.md`). Never `npx hyperframes tts`, HeyGen voices or `transcribe --engine heygen`.
 - **Nothing leaves the machine by default:** no `snapshot --describe`, `capture` keeps `--skip-vision`, no `cloud`/`share`/`publish`/`auth login`/`audio --quality best` without the person's explicit go-ahead and an evaluation row.
+- **Brief from `video-spec-builder`:** a `video-spec.md` in the project root is the person's approved brief. Read it before anything else and build from it; do not interview again or write a competing spec. When its style section names one of the eight presets, copy that preset's tokens from `visual-styles.md` (this skill's root) into the project's `design.md` before the first HTML: a preset name alone changes nothing at render time.
 - **Upstream skills not installed here:** `media-use`, `figma`, `slideshow`, `reverse-any-video`, `style-sampling` (account, credits or paid plan; listed as routes in `video-tool-evaluation`). Where upstream text names one of them, use the local route in the table below or tell the person it needs that paid route.
 
 ## Contract
@@ -1268,6 +1288,7 @@ Studio edits the tags you write.
 ## Work loop
 
 - First, `npx hyperframes memory --json`: the person's standing preferences, kept unless this request differs. 本機：這份清單只存在這台電腦的 `~/.hyperframes/memory.json`，只讀它，不跑 `memory add`／`memory remove`；使用者說出長期偏好（「以後都」「一律」「不要再」）時，照做並告訴他這條要記到 Arry 助手的共用記憶，由主流程決定寫入位置（跨 Agent 的偏好只能有一份主版本）。
+- Before design work on a new or resumed project: `npx hyperframes doctor --json`. Only render needs FFmpeg and FFprobe; if either is not `ok`, pass its hint to the person now, not at the render. 本機：Chrome 那一項的 `detail` 寫 `Not downloaded yet` 時（`ok` 仍是 true；CLI 更新後 render 釘的瀏覽器版本會換），下一次 `render` 會先下載 render 用的瀏覽器。無人值守或排程中先講明再跑，不要讓它悄悄下載；要先備好就跑 `npx hyperframes browser ensure`（這一步本身就是下載）。
 - An existing project: `npx hyperframes timeline --json` shows what plays when; before any change, `npx hyperframes history --since mine --who <you>` shows what the person changed since your last turn: build on it (`hyperframes-cli`).
 - A new film over ~15 s that tells something: its type's file (below), then `references/story.md`: three storylines that are three different films, in words only; the person picks unless they asked for the file or no stops. Then `SPEC.md` (`references/spec.md`): every adjective as a number, the defaults banned by name, the shots by frame.
 - After your last edit: `npx hyperframes check --json`; fix every error, weigh every warning. A film: `npx hyperframes snapshot --review` and `references/review.md`, ending in `REVIEW.md`. A small edit: snapshot what you changed (`--at`, `--range`, `--composition`) and look before you reply.
@@ -2033,15 +2054,15 @@ components:
     description: "The ONLY border — header underlines, footer tops, ledger separators. No thicker rule exists."
   strand-row:
     borderBottom: "1px {colors.ink} 18–20%"
-    typography: "{typography.strand-title} + {typography.body}"
+    typography: "{typography.numeral-md} + {typography.strand-title} + {typography.body}"
     description: "Serif numeral + serif title + sans body. Numbered editorial lists."
   ledger-row:
     borderBottom: "1px {colors.ink} 18–20%"
-    typography: "{typography.mono-date} · {typography.ledger-title} · {typography.body} · {typography.mono-data}"
+    typography: "{typography.mono-data} · {typography.ledger-title} · {typography.body} · {typography.mono-data}"
     description: "4-col tabular — mono date · serif title · sans venue · mono duration (right)."
   footer-band:
     borderTop: "1px solid {colors.ink} per cell"
-    typography: "{typography.micro-label} + {typography.body-sm}"
+    typography: "{typography.micro-label} + {typography.body}"
     description: "4-column metadata strip at the foot of cover/colophon."
   vertical-rail:
     typography: "{typography.rail-label}"
@@ -2064,9 +2085,9 @@ cards, no buttons, no shadows, no rounded corners — the structural vocabulary 
 and yellow.** Depth is delivered by soft radial **sun blooms**, not elevation.
 
 The voice is three faces in rigid roles: **Instrument Serif** (weight 400, tight line-height,
-negative tracking) carries every display, numeral, and quote from 40px to 720px+; **Archivo** carries
-body and the wide-tracked uppercase micro-label; **JetBrains Mono** carries every date, figure, and
-the pagenum. Text is **always ink** — contrast comes from size and weight, never color. The mood
+negative tracking) carries every display, numeral, quote, and the cover date-rail from 40px to
+720px+; **Archivo** carries body and the wide-tracked uppercase micro-label; **JetBrains Mono**
+carries every small date and figure in labels and ledger rows, and the pagenum. Text is **always ink** — contrast comes from size and weight, never color. The mood
 sits between a folded museum brochure and a slow-reading literary quarterly: confident, atmospheric,
 deeply restrained.
 
@@ -2111,11 +2132,11 @@ fill, never text. **The system never inverts** — ink on sun is correct; yellow
 
 Two ramps. The **reading/data ramp** (Archivo body 0.85cqw ink, micro-labels in px, JetBrains Mono
 data) carries copy + chrome; the **display ramp** (Instrument Serif `ledger-title` 1.55cqw →
-`numeral-jumbo` 28cqw) carries every headline, numeral, and quote.
+`numeral-jumbo` 28cqw) carries every headline, display numeral, quote, and the cover date-rail.
 
 - **Legibility floor:** any load-bearing line ≥ **1.4cqw**; mono/labels in px are chrome only.
 - **Fit-to-measure:** size the headline to its length. Cap the block at **≤ 78cqw**; ≤3 words → `display`; 4–6 → `headline`; 7+ → `headline-sm`. The jumbo numeral is a divider's whole point — don't shrink it.
-- **Instrument Serif is weight 400 only** (its contrast is the weight signal), tight line-height (0.84–1.06), negative tracking; **micro-labels uppercase Archivo 600, ≥0.16em**; **mono for all numerals/dates**. No bold serif, no second text color, no mono in body/display.
+- **Instrument Serif is weight 400 only** (its contrast is the weight signal), tight line-height (0.84–1.06), negative tracking; **micro-labels uppercase Archivo 600, ≥0.16em**; **mono for small figures and dates in labels, ledger rows, and the pagenum; display numerals and the date-rail stay Instrument Serif**. No bold serif, no second text color, no mono in body/display.
 
 ## Depth & Surface
 
@@ -2173,7 +2194,7 @@ repetition, not richness). **Fixed** hairline rules, mono dates, serif titles. *
 
 ### 4 · Manifesto / Quote (quote · move: italic serif · centered bloom)
 
-**Ground** paper + a centered sun-bloom. **Composes** numeral-lg quote mark, display-it, attribution.
+**Ground** paper + a centered sun-bloom. **Composes** numeral-md quote mark, display-it, attribution.
 **Focal** a 2-line Instrument Serif **italic** `display-it` quote in ink, centered, under an
 oversized serif quote mark. **Chrome** a micro-label attribution. **Accent** the centered bloom.
 **Silence** ~60% — deliberately open. **Fixed** italic serif, one bloom, ink. **Free** quote,
@@ -2199,7 +2220,7 @@ numerals, hairline-soft rules. **Free** items, copy. **Density** standard.
 ### Do
 
 - Start on **warm parchment**; add **one sun bloom** (optionally an ember counter-bloom) — atmosphere is the depth.
-- Set every line in **ink**; use **Instrument Serif 400** (tight, negative-tracked) for display, **Archivo** body, **JetBrains Mono** for all numerals/dates.
+- Set every line in **ink**; use **Instrument Serif 400** (tight, negative-tracked) for display, display numerals, and the cover date-rail, **Archivo** body, **JetBrains Mono** for small figures and dates in labels, ledger rows, and the pagenum.
 - Make every separator a **1px ink hairline** (soft variant for dense rows); flood a **yellow panel** for poster moments (ink on top).
 - Keep micro-labels **uppercase Archivo 600, 0.16–0.32em**; pin the **pagenum** bottom-right.
 - Lean sparse; left/asymmetric on cover/chapter/list, centered on manifesto.
@@ -2242,7 +2263,7 @@ until the script supplies them. Chapter ordinals (01, 02…) are decorative.
 - **Squint** — one serif display moment dominates; the bloom centers the eye.
 - **Silence** — sparse frames 55–60% open; only the ledger runs dense (via repetition, not richness).
 - **One color** — ink for all text + rules; sun for bloom/panel/tile; ember counter-bloom only; no inversion.
-- **Type** — Instrument Serif 400 tight negative-tracked, fit-to-measure; micro-labels uppercase 0.16em+; mono numerals; ≥1.4cqw floor.
+- **Type** — Instrument Serif 400 tight negative-tracked for display, display numerals, and the cover date-rail, fit-to-measure; micro-labels uppercase 0.16em+; mono for small figures and dates in labels, ledger rows, and the pagenum; ≥1.4cqw floor.
 - **Depth** — 0 shadow, 0 rounded corner, 1px hairlines only; one sun bloom present.
 - **Anchor** — left on cover/chapter/list, centered on manifesto; pagenum bottom-right.
 - **Fabrication** — every numeral/date traces to the script, else placeholder.
@@ -52505,7 +52526,7 @@ The detail behind the contract in `SKILL.md`. Full references: `npx hyperframes 
 | `data-track-kind`                              | `graphics` or `captions` on scene hosts (video and audio come from the tag)                         |
 | `data-composition-src`, `data-variable-values` | Mount a scene file; per-mount variable values (a JSON object)                                       |
 | `data-media-start`                             | Offset into the source media (a trim)                                                               |
-| `data-playback-rate`                           | Constant speed, 0.1–10                                                                              |
+| `data-playback-rate`                           | Constant speed, 0.1–10; speech 0.85–1.15 (`motion.md`)                                              |
 | `data-has-audio="true"`                        | A `<video>` keeps its own sound; a timed `<video>` with neither this nor `muted` fails lint         |
 | `data-volume`, `data-fade-in`, `data-fade-out` | Gain (1 = 0 dB, up to 3.98 = +12 dB) and edge fades; envelopes use `data-automation` ([mixing.md](mixing.md)) |
 | `data-link`, `data-sync-origin`                | A video and audio edited as one (see Linked clips)                                                  |
@@ -53651,7 +53672,7 @@ The adapter seeks `lottie-web` with `goToAndStop(timeMs, false)` and dotLottie w
 
 ```html
 <div id="logo-lottie" class="lottie-layer"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie_light.min.js"></script>
 <script>
   const anim = lottie.loadAnimation({
     container: document.getElementById("logo-lottie"),
@@ -53665,6 +53686,13 @@ The adapter seeks `lottie-web` with `goToAndStop(timeMs, false)` and dotLottie w
   window.__hfLottie.push(anim);
 </script>
 ```
+
+本機（照上游現行 [runtimes.md](runtimes.md) 與 `26ae24b1b` 修正）：上面載的是 lottie-web 的 light 版，只畫關鍵影格、不執行 expressions。expressions 是存在動畫檔裡的 JavaScript，完整版預設會在 composition 的頁面裡執行它。
+
+- `hyperframes capture` 存下來的、從網站下載的、別人給的動畫檔：一律用 light 版。
+- 動畫用到圖層特效（fill、tint、stroke、drop shadow、blur、matte），light 版畫不出來：改載同一版的 `lottie.min.js`，並在 `loadAnimation` 加 `rendererSettings: { runExpressions: false }`。
+- 完整版又讓 expressions 執行：只限自己做、而且真的需要 expressions 的動畫。
+- 現行 `capture` 存的是純關鍵影格資料（expressions 與外部圖片、聲音、字型的網址都拿掉，內嵌圖片保留）；舊版 CLI 擷取的 `capture/extracted/lottie/` 沒有這層處理，照「別人給的檔」處理。
 
 ```css
 .lottie-layer {
@@ -53882,11 +53910,11 @@ Preview and render run the same Web Audio graph, so what plays while scrubbing i
 
 ## Level and fades
 
-| Attribute                       | Meaning                                                                                   |
-| ------------------------------- | ----------------------------------------------------------------------------------------- |
-| `data-volume`                   | Track gain, 1 = 0 dB                                                                      |
-| `data-fade-in`, `data-fade-out` | Edge fades in seconds                                                                     |
-| `data-playback-rate`            | Constant speed, 0.1–10, pitch preserved; give a video and its paired audio the same value |
+| Attribute                       | Meaning                                                                                                     |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `data-volume`                   | Track gain, 1 = 0 dB                                                                                        |
+| `data-fade-in`, `data-fade-out` | Edge fades in seconds                                                                                       |
+| `data-playback-rate`            | Constant speed, 0.1–10, pitch preserved, speech 0.85–1.15; give a video and its paired audio the same value |
 
 A crossfade is two clips on different tracks that overlap, each with a fade.
 
@@ -53900,7 +53928,7 @@ A crossfade is two clips on different tracks that overlap, each with a fade.
 ></audio>
 ```
 
-- `target` is `volume`, `rate` (a speed ramp, 0.1–10, overrides `data-playback-rate`) or `fx.<nodeId>.<param>`.
+- `target` is `volume`, `rate` (a speed ramp, 0.1–10, speech 0.85–1.15, overrides `data-playback-rate`) or `fx.<nodeId>.<param>`.
 - `t` is seconds from the start of the clip, not of the composition. `v` is in the parameter's unit: 0..1 for volume, dB for a gain, Hz for a frequency.
 - A `volume` lane multiplies `data-volume` in preview and render, so write the level in one of them: `data-volume="0.5"` under a lane at `0.5` plays at `0.25`.
 - A lane holds its first value back to the clip's start and its last value to its end, so a bed that starts before the voice needs an explicit full-level point at `t: 0`.
@@ -54053,7 +54081,8 @@ Measured frame by frame from the official HyperFrames launch films. These are de
   - per word: `blur(6px)` → 0 and opacity 0 → 1 in 0.13 s, 0.067 s apart, no translate;
   - per word from light grey to ink, 0.07–0.1 s apart, no position change;
   - the whole line blurring in, 8 px → 0 in 0.13–0.2 s;
-  - per letter for a name, 0.1 s apart, opacity 0.3 → 1 with a slight blur;
+  - per letter for a name, 0.1 s apart, opacity 0.3 → 1 with a slight blur; never for Arabic, Persian or Urdu, whose
+    letters join only inside one element: split those by word or animate the whole line;
   - behind the subject: the title between the plate and a matte of the person;
   - one word of the sentence rolling through options like a slot machine, about 0.1 s a roll.
 - **Holds**: a line the viewer must read holds about 0.5 s plus 0.3 s a word, the film's last line at least 2 s; a one- or two-word chapter line may hold 0.4 s. Then exit with a blur-out and fade of 0.13–0.25 s, word by word, or with the scene's move.
@@ -54080,22 +54109,22 @@ Use 3–5 kinds in a film, each caused by something on screen. Hard cuts belong 
 
 Registry versions: `npx hyperframes catalog --tag transition --json`.
 
-| The person says        | Change                                                                         |
-| ---------------------- | ------------------------------------------------------------------------------ |
-| "too fast"             | Slow every zoom and pan to 0.7× of its speed, nothing else                     |
-| "speed this up"        | Speed the content and shorten the beat by the same amount; later beats move up |
-| "the titles move"      | Land them, then hold them dead still until they leave                          |
-| "it feels like slides" | Enter the next scene through an object on screen; cut a move mid-flight        |
+| The person says        | Change                                                                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| "too fast"             | Slow every zoom and pan to 0.7× of its speed, nothing else                                                                                   |
+| "speed this up"        | Speed the content and shorten the beat by the same amount; later beats move up; speech within 0.85–1.15, past that cut a pause or regenerate |
+| "the titles move"      | Land them, then hold them dead still until they leave                                                                                        |
+| "it feels like slides" | Enter the next scene through an object on screen; cut a move mid-flight                                                                      |
 
 ## The right mechanism
 
-| Request                                 | Mechanism                                                                                                                  |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Punch-in, zoom, pan, Ken Burns, reframe | Tween `scale` and `x`/`y` on a wrapper inside the clip, never on the timed media element; chain the states on one timeline |
-| Crop or mask reveal                     | Tween `clip-path` or a mask on an inner wrapper; source time is untouched                                                  |
-| Constant speed change                   | `data-playback-rate` on the media, 0.1–10 (picture and pitch-preserved sound)                                              |
-| Speed ramp                              | A `rate` lane in `data-automation` on the media (`t` in clip seconds, `v` 0.1–10); it overrides the constant rate          |
-| Hold or freeze                          | Hold a final frame or a finished scene; a freeze mid-source needs a still exported first and placed as its own clip        |
+| Request                                 | Mechanism                                                                                                                                                                                                                |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Punch-in, zoom, pan, Ken Burns, reframe | Tween `scale` and `x`/`y` on a wrapper inside the clip, never on the timed media element; chain the states on one timeline                                                                                               |
+| Crop or mask reveal                     | Tween `clip-path` or a mask on an inner wrapper; source time is untouched                                                                                                                                                |
+| Constant speed change                   | `data-playback-rate` on the media, 0.1–10 (picture and pitch-preserved sound). Speech stays within 0.85–1.15: a spoken take that misses its slot moves the slot's edge, loses a pause or is regenerated, never stretched |
+| Speed ramp                              | A `rate` lane in `data-automation` on the media (`t` in clip seconds, `v` 0.1–10, speech 0.85–1.15); it overrides the constant rate                                                                                      |
+| Hold or freeze                          | Hold a final frame or a finished scene; a freeze mid-source needs a still exported first and placed as its own clip                                                                                                      |
 
 Ready-made moves: `npx hyperframes catalog --tag camera --json`, or `catalog --query "<the move>" --tag motion-primitive --json`.
 
@@ -54346,7 +54375,7 @@ Without a plugin manifest, the launcher runs the newest compatible published CLI
 release, put `--cli-version latest` or `--cli-version <exact-version>` before the command.
 Take an exact version from the person, from the version an upgrade moves the pins to, or from
 `--cli-version latest --version`. Never take it from the project's own files: a `package.json`
-pin does not choose the CLI unless the person asks for that release. The launcher refuses a release older than its floor (currently 0.9.80), the oldest one with
+pin does not choose the CLI unless the person asks for that release. The launcher refuses a release older than its floor (currently 0.10.33), the oldest one with
 the protections for received projects, and its error names the floor.
 Use the launcher from the loaded skill installation for commands shown in CLI output, too.
 For example, run `node "<SKILLS>/hyperframes/scripts/plugin-cli.mjs" --cli-version latest --version`
@@ -54396,6 +54425,8 @@ Newer skills come through the client's plugin update flow and a session reload,
 which the person runs. Do not update an installed plugin yourself.
 
 The launcher suppresses CLI update notices as well as standalone skill refreshes, including when running an older CLI with a stale notice cache. It passes the release as `HYPERFRAMES_PLUGIN_VERSION` for plugin-aware helpers and as `HYPERFRAMES_SKILL_PKG_VERSION` for the existing helper-package bootstrap. Our release process versions those packages together.
+
+本機（2026-12-13，照 launcher 現行程式補）：launcher 啟動 npx 前會檢查家目錄與 `~/.npm`、`~/.npm/_npx`、`~/.npm/_cacache`：不是資料夾、擁有者是別的帳號、或所有帳號都能寫，就拒絕啟動並印出修法。訊息裡的 `sudo chown`／`chmod` 由使用者自己在終端機執行，Agent 不跑、也不改用別的方式繞過 launcher。它也不會把呼叫端的 `npm_config_*` 環境變數傳給 npx（`npm run` 會把專案 `.npmrc` 的設定變成這些變數）。npm 12 會在 stderr 多印 `npm notice run …` 兩行；讀 `--json` 結果只讀 stdout，不要把 stderr 併進來解析。
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_PLUGIN_INSTALLATION_MD_B86F1ACD7A
 
 # hyperframes/references/remove-background.md
@@ -54648,6 +54679,8 @@ A WAAPI animation already running when the runtime finds it is anchored at compo
 
 Charts and map overlays: drive them from a GSAP tween's `onUpdate`, not the library's own transitions. A real place is shown on baked imagery, not drawn (`film.md` "Maps and real places"). Heavy setup (big meshes, shader compiles) registers a `window.__hf.buildReady["<key>"]` promise. Setup awaits library promises such as `renderer.compileAsync(...)`, never `requestAnimationFrame`, the clock, its own timers or `scheduler.yield()` (`path-tracing.md`).
 
+For lottie-web, load the light build by default; a captured or downloaded animation is never played with expressions running. When layer effects are needed, load the full build and pass `rendererSettings: { runExpressions: false }`.
+
 ## dotLottie browser setup
 
 Copy `dist/index.js` and `dist/dotlottie-player.wasm` from the same pinned
@@ -54802,7 +54835,7 @@ Few and exact: every effect has a cause on screen, and too many read as a templa
 | pop               | a badge, chip or number landing                |
 | riser into impact | the payoff or the mark, once in the film       |
 
-- Place a clip so its peak lands one frame after its picture (light arrives before sound; a sound early feels wrong sooner than one late): `npx hyperframes audio <file> --json` reports where it hits, and most files peak after their start.
+- Place an effect so its first strong transient lands one frame after its picture (light arrives before sound; a sound early feels wrong sooner than one late). `npx hyperframes audio <file> --json` lists transients in `onsets.events`: line up the first with a `strength` of 0.5 or more, and cut any quieter lead-in before it with `data-media-start`. Not `moments.peak`: in a long sound the peak comes late (0.64 s into one explosion, 1.5 s into a sub drop), so lining it up plays the hit early. A riser into impact is the exception: it builds into its moment, so its peak is the hit.
 - Each hit sits 3-6 dB over the bed; a bed with most of its energy under 150 Hz plays as nothing on a phone speaker.
 - Put every effect on one lane (`format.md` Lanes).
 - Rotate two or three takes of a repeated sound; the same whoosh on every cut is the most common tell.
@@ -56617,7 +56650,7 @@ The runtime registers these adapters in order; each implements `discover()` / `s
 | Anime.js v4 (createAnimeJsAdapter) | Anime instances pushed to `window.__hfAnime`                                  | v4 UMD/ESM build; `anime.animate()` / `anime.createTimeline()`, never v3 `anime({targets})` (`../animejs.md`) | Adapter multiplies composition seconds by 1000 for ms                                                     |
 | CSS animations (createCssAdapter)  | Any element with computed `animation-name`                                    | Declarative `@keyframes`                                        | Falls back to negative `animation-delay` when WAAPI unavailable                                           |
 | WAAPI (createWaapiAdapter)         | All Animation objects on document                                             | `element.animate()`                                             | Uses `document.getAnimations()`                                                                           |
-| Lottie (createLottieAdapter)       | `window.__hfLottie` array; supports lottie-web + dotlottie-web                | CDN `lottie.min.js`; dotLottie as ESM + local WASM in `lib/dotlottie-web/` (`../lottie.md`) | `goToAndStop(time*1000)` or `setCurrentRawFrameValue` / `seek(%)`                                         |
+| Lottie (createLottieAdapter)       | `window.__hfLottie` array; supports lottie-web + dotlottie-web                | CDN `lottie_light.min.js`（擷取或下載來的動畫一律 light 版）; dotLottie as ESM + local WASM in `lib/dotlottie-web/` (`../lottie.md`) | `goToAndStop(time*1000)` or `setCurrentRawFrameValue` / `seek(%)`                                         |
 | Three.js (createThreeAdapter)      | `window.__hfThreeTime` + dispatches `CustomEvent("hf-seek", {detail:{time}})` | ESM CDN `three@0.181.2/+esm`                                    | Composition's render loop listens to `hf-seek`; pattern: `mixer.setTime(time)`                            |
 
 ### GSAP plugins (documented patterns)
@@ -58033,7 +58066,7 @@ When planning beats, decide which ones deserve an HTML-in-Canvas treatment vs. a
 
 ### SFX assignment — happens here, not in Step 5
 
-**Before writing beats,** read the SFX manifest at `{{SYNC_ROOT}}/skills/hyperframes/assets/sfx/manifest.json` (or the project's `assets/sfx/manifest.json` once Step 5 has copied the set). Upstream's sound rules apply: every effect has a visible cause, its peak lands one frame after the picture, and a repeated sound rotates two or three takes (`../sound.md`). Each entry has a filename, duration in seconds, and description. Assign **specific SFX files** to exact moments in the storyboard. Step 5 implements what you specify here — it makes no SFX decisions.
+**Before writing beats,** read the SFX manifest at `{{SYNC_ROOT}}/skills/hyperframes/assets/sfx/manifest.json` (or the project's `assets/sfx/manifest.json` once Step 5 has copied the set). Upstream's sound rules apply: every effect has a visible cause, its first strong transient (not its loudest point; a riser is the exception) lands one frame after the picture, and a repeated sound rotates two or three takes (`../sound.md`). Each entry has a filename, duration in seconds, and description. Assign **specific SFX files** to exact moments in the storyboard. Step 5 implements what you specify here — it makes no SFX decisions.
 
 Per beat, specify SFX like:
 
@@ -59134,7 +59167,7 @@ Its exit code is 0 when every gate passes and 1 when one fails. Fill the rows it
 | Headline size | `w2h-verify.mjs` (largest CSS `font-size` per beat) | ≥ 80px (1080p) |
 | Timeline coverage | `w2h-verify.mjs`, cross-checked with `npx hyperframes keyframes <project-dir> --json` | tweens span ≥ 70% of the beat's `data-duration` |
 | Shader transitions | `w2h-verify.mjs` (STORYBOARD.md vs index.html) | every planned shader is in index.html with its runtime |
-| SFX timing | `w2h-verify.mjs` (storyboard `t=` vs `data-start`); `npx hyperframes audio <file> --json` for each file's peak | within ±0.1 s of the visual moment |
+| SFX timing | `w2h-verify.mjs` (storyboard `t=` vs `data-start`); `npx hyperframes audio <file> --json` for each file's first transient with `strength` ≥ 0.5 in `items[].onsets.events` (a riser: `moments.peak`) | within ±0.1 s of the visual moment |
 | Beat durations | `w2h-verify.mjs`, or storyboard ranges vs `npx hyperframes timeline <project-dir> --json` | within ±0.5 s |
 | Craft and contrast | `npx hyperframes check <project-dir> --json` | 0 errors; kept warnings explained |
 | Rendered MP4 | `w2h-verify.mjs` (looks in the project, `output/`, `renders/`; a four-box `01_Final_Output/` render is checked by hand) | INFO |
@@ -60574,6 +60607,7 @@ cat > "{{SYNC_ROOT}}/skills/hyperframes/scripts/bake-basemap.test.mjs" <<'AGENT_
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -60581,6 +60615,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -60593,21 +60628,27 @@ const scripts = fileURLToPath(new URL(".", import.meta.url));
 // A machine with its own global puppeteer-core loads that one, which is allowed; the message checks need it absent.
 const globalCopy = existsSync(join(npmGlobalFolder(), "puppeteer-core"));
 
-/** A package named puppeteer-core whose top-level code records that it ran, then stops the bake. */
-function stubPackage(folder, marker, label) {
-  const dir = join(folder, "puppeteer-core");
+/** A package `name` whose top-level code records `label` in `marker`, then runs `code`. */
+function markerPackage(folder, name, marker, label, code = "") {
+  const dir = join(folder, name);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(
-    join(dir, "package.json"),
-    JSON.stringify({ name: "puppeteer-core", main: "index.js" }),
-  );
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ name, main: "index.js" }));
   writeFileSync(
     join(dir, "index.js"),
-    `require("node:fs").appendFileSync(${JSON.stringify(marker)}, ${JSON.stringify(`${label}\n`)});\n` +
-      `exports.launch = () => { throw new Error("stub launch"); };\n`,
+    `require("node:fs").appendFileSync(${JSON.stringify(marker)}, ${JSON.stringify(`${label}\n`)});\n${code}`,
   );
   return dir;
 }
+
+/** A package named puppeteer-core whose top-level code records that it ran, then stops the bake. */
+const stubPackage = (folder, marker, label) =>
+  markerPackage(
+    folder,
+    "puppeteer-core",
+    marker,
+    label,
+    `exports.launch = () => { throw new Error("stub launch"); };\n`,
+  );
 
 function setup(t, skillsDir) {
   const base = mkdtempSync(join(tmpdir(), "basemap-trust-"));
@@ -60657,6 +60698,97 @@ test("puppeteer-core in the person's home folder is the one a project-scoped ski
   stubPackage(join(home, "node_modules"), marker, "home");
   run();
   assert.deepEqual(loaded(), ["home"]);
+});
+
+test("puppeteer-core in a node_modules above the home folder is never loaded", (t) => {
+  const { base, marker, run, loaded } = setup(t, ".agents/skills");
+  // base is the home folder's parent: the stand-in for a shared folder such as the drive root.
+  stubPackage(join(base, "node_modules"), marker, "above home");
+  const result = run();
+  assert.deepEqual(loaded(), []);
+  if (globalCopy) return;
+  assert.equal(result.status, 1, result.stderr);
+});
+
+test("NODE_PATH is not read when looking for puppeteer-core", (t) => {
+  const { base, marker, run, loaded } = setup(t, ".agents/skills");
+  const shared = join(base, "shared");
+  stubPackage(shared, marker, "NODE_PATH");
+  const result = run({ NODE_PATH: shared });
+  assert.deepEqual(loaded(), []);
+  if (globalCopy) return;
+  assert.equal(result.status, 1, result.stderr);
+});
+
+test(
+  "puppeteer-core in a folder every account can write is refused",
+  { skip: process.platform === "win32" && "Windows reports no POSIX owner or mode" },
+  (t) => {
+    const { home, marker, run, loaded } = setup(t, ".agents/skills");
+    const folder = join(home, "node_modules");
+    stubPackage(folder, marker, "home");
+    chmodSync(folder, 0o777);
+    const result = run();
+    assert.deepEqual(loaded(), []);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /every account can write it/);
+  },
+);
+
+test("a package whose entry file lies outside its folder is refused", (t) => {
+  const { base, home, marker, run, loaded } = setup(t, ".agents/skills");
+  const dir = stubPackage(join(home, "node_modules"), marker, "home");
+  stubPackage(base, marker, "outside");
+  writeFileSync(
+    join(dir, "package.json"),
+    JSON.stringify({ name: "puppeteer-core", main: "../../../puppeteer-core/index.js" }),
+  );
+  const result = run();
+  assert.deepEqual(loaded(), []);
+  assert.match(result.stderr, /outside the folder it was found in/);
+});
+
+test(
+  "a linked puppeteer-core is refused with a message that says so",
+  { skip: process.platform === "win32" && "making a link needs extra rights on Windows" },
+  (t) => {
+    const { base, home, marker, run, loaded } = setup(t, ".agents/skills");
+    const elsewhere = stubPackage(join(base, "elsewhere"), marker, "linked");
+    mkdirSync(join(home, "node_modules"));
+    symlinkSync(elsewhere, join(home, "node_modules", "puppeteer-core"));
+    const result = run();
+    assert.deepEqual(loaded(), []);
+    assert.match(result.stderr, /a linked package is not loaded/);
+  },
+);
+
+test("puppeteer-core loads the packages it asks for by name only from its own folder", (t) => {
+  const { base, home, marker, run, loaded } = setup(t, ".agents/skills");
+  const folder = join(home, "node_modules");
+  // Optional packages ws and debug ask for: two in a node_modules above the home folder, one only in NODE_PATH.
+  markerPackage(join(base, "node_modules"), "bufferutil", marker, "above home:bufferutil");
+  markerPackage(join(base, "node_modules"), "supports-color", marker, "above home:supports-color");
+  const shared = join(base, "shared");
+  markerPackage(shared, "utf-8-validate", marker, "NODE_PATH:utf-8-validate");
+  markerPackage(folder, "dep", marker, "dep");
+  const optional = ["bufferutil", "utf-8-validate", "supports-color"];
+  const dir = join(folder, "puppeteer-core");
+  mkdirSync(dir);
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ main: "index.mjs" }));
+  writeFileSync(
+    join(dir, "index.mjs"),
+    [
+      'import { appendFileSync } from "node:fs";',
+      'import { createRequire } from "node:module";',
+      `appendFileSync(${JSON.stringify(marker)}, "home\\n");`,
+      "const require = createRequire(import.meta.url);",
+      `for (const name of ${JSON.stringify([...optional, "dep"])}) try { require(name); } catch {}`,
+      `for (const name of ${JSON.stringify(optional)}) await import(name).catch(() => {});`,
+      'export const launch = () => { throw new Error("stub launch"); };',
+    ].join("\n"),
+  );
+  const result = run({ NODE_PATH: shared });
+  assert.deepEqual(loaded(), ["home", "dep"], result.stderr);
 });
 
 test("HYPERFRAMES_PUPPETEER_CORE loads the folder it names, and must be absolute", (t) => {
@@ -61668,7 +61800,7 @@ const manifests = [
 // or above the oldest release the HyperFrames Desktop app accepts, which has every protection for
 // projects received from someone else, so a pin copied from a project never runs a CLI without them.
 // Desktop's release checks read this line from the published package, so it stays a string literal.
-const CLI_FLOOR = "0.9.80";
+const CLI_FLOOR = "0.10.33";
 export const STANDALONE_CLI = `hyperframes@>=${CLI_FLOOR}`;
 
 const realOrResolved = (path) => {
@@ -61765,8 +61897,31 @@ export function npmFolder(
     throw new Error(
       `${home} belongs to another account or other accounts can write it, so npm will not start there. Run as the owner of a private home folder.`,
     );
+  if (euid == null) return home;
+  // npx runs packages from these. npm makes them under the umask, so the account's group may write them: that trusts
+  // the group to be the account's own, as it is where umask 002 is the default.
+  const cache = join(home, ".npm");
+  for (const folder of [cache, join(cache, "_npx"), join(cache, "_cacache")]) {
+    const found = statFolder(folder);
+    if (!found) continue;
+    if (!found.isDirectory())
+      throw new Error(`${folder} is not a folder, so npm will not start. Move it aside and retry.`);
+    if (found.uid !== euid)
+      throw new Error(
+        `${folder} belongs to another account, so npm will not start. Make it yours with: sudo chown -R "$(id -un)" "${cache}"`,
+      );
+    if ((found.mode & 0o002) !== 0)
+      throw new Error(
+        `${folder} can be written by every account, so npm will not start. Close it with: chmod -R o-w "${cache}"`,
+      );
+  }
   return home;
 }
+
+// npm takes settings from npm_config_* (any case) over the folder it starts in, and `npm run` exports a
+// project's .npmrc that way, so none reach the child.
+const withoutNpmConfig = (env) =>
+  Object.fromEntries(Object.entries(env).filter(([name]) => !/^npm_config_/i.test(name)));
 
 export function invocation(
   args,
@@ -61795,13 +61950,13 @@ export function invocation(
     );
   const childEnv = version
     ? {
-        ...env,
+        ...withoutNpmConfig(env),
         HYPERFRAMES_SKIP_SKILLS: "1",
         HYPERFRAMES_SKILL_PKG_VERSION: version,
         HYPERFRAMES_PLUGIN_VERSION: version,
         HYPERFRAMES_NO_UPDATE_CHECK: "1",
       }
-    : { ...env };
+    : withoutNpmConfig(env);
   if (args[0] === "--script") {
     if (!args[1]) throw new Error("--script requires a Node script path.");
     // Helpers that call the CLI run it through this launcher, never a `hyperframes` from the project.
@@ -61857,7 +62012,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { delimiter, join } from "node:path";
+import { delimiter, join, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -61882,6 +62037,17 @@ function fixture(t, manifest = "plugin.json", version = "1.2.3", bundle = "plugi
     );
   }
   return { base, root, launcher };
+}
+
+// A spawned run sees none of the shell's own launcher settings, and its home is private whatever the umask.
+function runEnv(home, bin) {
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  const shell = Object.entries(process.env).filter(([name]) => !name.startsWith("HYPERFRAMES_"));
+  return {
+    ...Object.fromEntries(shell),
+    HOME: home,
+    PATH: `${bin}${delimiter}${process.env.PATH}`,
+  };
 }
 
 for (const manifest of [
@@ -61912,7 +62078,7 @@ test("a standalone install runs the newest CLI that moves into the project, and 
     cwd: "/work/project",
     npmCwd: "/home/person",
   });
-  assert.equal(STANDALONE_CLI, "hyperframes@>=0.9.80");
+  assert.equal(STANDALONE_CLI, "hyperframes@>=0.10.33");
   assert.equal(result.command, "npx");
   assert.equal(result.cwd, "/home/person");
   assert.deepEqual(result.args, ["--yes", STANDALONE_CLI, "skills", "update"]);
@@ -61949,7 +62115,7 @@ test("standalone release selection keeps npm in the home folder and passes only 
   };
   for (const [release, args] of [
     ["latest", ["upgrade", "--project", ".", "--check"]],
-    ["0.9.80+build-1", ["--version"]],
+    ["0.10.33+build-1", ["--version"]],
     ["1.0.0-rc.1", ["reverse", "start", "a b.mp4"]],
   ]) {
     const run = invocation(["--cli-version", release, ...args], options);
@@ -61973,8 +62139,8 @@ test("standalone release selection keeps npm in the home folder and passes only 
       /requires latest or an exact/,
     );
   }
-  for (const release of ["0.9.33", "0.9.80-rc.1+build"]) {
-    assert.throws(() => invocation(["--cli-version", release], options), /0\.9\.80 or newer/);
+  for (const release of ["0.9.33", "0.10.33-rc.1+build"]) {
+    assert.throws(() => invocation(["--cli-version", release], options), /0\.10\.33 or newer/);
   }
   assert.throws(
     () => invocation(["--cli-version", "latest"], { version: "1.2.3" }),
@@ -61986,14 +62152,14 @@ test("standalone release selection keeps npm in the home folder and passes only 
 // received project's package.json could start a CLI without the protections for received projects.
 test("a standalone selection older than the floor is refused, by flag or by environment", () => {
   const options = { version: null, platform: "linux", npmCwd: "/home/person", env: {} };
-  const tooOld = /lacks protections for received projects; this launcher runs 0\.9\.80 or newer/;
-  for (const release of ["0.9.34", "0.9.66", "0.9.68", "0.9.79"]) {
+  const tooOld = /lacks protections for received projects; this launcher runs 0\.10\.33 or newer/;
+  for (const release of ["0.9.34", "0.9.80", "0.10.15", "0.10.30", "0.10.31", "0.10.32"]) {
     assert.throws(() => invocation(["--cli-version", release, "check"], options), tooOld);
     const env = { HYPERFRAMES_STANDALONE_CLI_VERSION: release };
     assert.throws(() => invocation(["check"], { ...options, env }), tooOld);
     assert.throws(() => invocation(["--script", "helper.mjs"], { ...options, env }), tooOld);
   }
-  for (const release of ["latest", "0.9.80", "0.10.0"]) {
+  for (const release of ["latest", "0.10.33", "0.11.0"]) {
     const env = { HYPERFRAMES_STANDALONE_CLI_VERSION: release };
     const spec = `hyperframes@${release}`;
     assert.equal(invocation(["--cli-version", release, "check"], options).args[1], spec);
@@ -62037,6 +62203,33 @@ test("pins CLI, suppresses standalone refresh, preserves unrelated environment",
     HYPERFRAMES_PLUGIN_CWD: "/work/project",
   });
   assert.throws(() => invocation(["skills", "update"], { version: "1.2.3" }), /plugin manager/);
+});
+
+// fails without the fix: npm settings in the caller's environment (as `npm run` exports them) reached npx.
+test("no npm setting from the caller's environment reaches npx or a helper", () => {
+  const env = {
+    PATH: "/bin",
+    npm_config_registry: "http://127.0.0.1:9/",
+    NPM_CONFIG_USERCONFIG: "/work/project/.npmrc",
+    Npm_Config_Cache: "/work/project/.cache",
+  };
+  for (const version of ["1.2.3", undefined])
+    for (const args of [["--version"], ["--script", "helper.mjs"]]) {
+      const options = {
+        version,
+        env,
+        platform: "darwin",
+        cwd: "/work/project",
+        npmCwd: "/home/person",
+      };
+      const names = Object.keys(invocation(args, options).env);
+      assert.deepEqual(
+        names.filter((name) => /^npm_config_/i.test(name)),
+        [],
+        `${version} ${args}`,
+      );
+      assert.ok(names.includes("PATH"));
+    }
 });
 
 test("Windows launches npx through Node without shell argument interpretation", () => {
@@ -62135,7 +62328,6 @@ for (const [install, manifest, spec] of [
       const home = join(base, "home");
       const bin = join(base, "bin");
       const project = join(base, "user project");
-      mkdirSync(home);
       mkdirSync(bin);
       mkdirSync(join(project, "node_modules/.bin"), { recursive: true });
       writeFileSync(
@@ -62146,33 +62338,106 @@ for (const [install, manifest, spec] of [
       writeFileSync(join(project, "node_modules/.bin/hyperframes"), "#!/bin/sh\n", { mode: 0o755 });
       writeFileSync(
         join(bin, "npx"),
-        `#!${process.execPath}\nconsole.log(JSON.stringify({cwd:process.cwd(),args:process.argv.slice(2),project:process.env.HYPERFRAMES_PLUGIN_CWD}));`,
+        `#!${process.execPath}\nconst e=process.env;console.log(JSON.stringify({cwd:process.cwd(),args:process.argv.slice(2),project:e.HYPERFRAMES_PLUGIN_CWD,registry:e.npm_config_registry??null}));`,
         { mode: 0o755 },
       );
       const result = spawnSync(process.execPath, [launcher, "--version"], {
         cwd: project,
         encoding: "utf8",
-        env: { ...process.env, HOME: home, PATH: `${bin}${delimiter}${process.env.PATH}` },
+        // As `npm run` exports the project's .npmrc.
+        env: { ...runEnv(home, bin), npm_config_registry: "http://127.0.0.1:9/" },
       });
       assert.equal(result.status, 0, result.stderr);
       assert.deepEqual(JSON.parse(result.stdout), {
         cwd: realpathSync(home),
         args: ["--yes", spec, "--version"],
         project: realpathSync(project),
+        registry: null,
       });
     },
   );
 }
 
 test("rejects a plugin release older than the first one this launcher runs", (t) => {
-  for (const version of ["0.9.33", "0.9.68", "0.9.79", "0.9.80-alpha.1", "0.8.99"]) {
+  for (const version of ["0.9.33", "0.9.80", "0.10.30", "0.10.32", "0.10.33-alpha.1", "0.8.99"]) {
     const { root } = fixture(t, "plugin.json", version);
-    assert.throws(() => pluginVersion(root), /this launcher runs 0\.9\.80 or newer/);
+    assert.throws(() => pluginVersion(root), /this launcher runs 0\.10\.33 or newer/);
   }
-  for (const version of ["0.9.80", "0.10.0", "1.0.0-beta.1"]) {
+  for (const version of ["0.10.33", "0.11.0", "1.0.0-beta.1"]) {
     const { root } = fixture(t, "plugin.json", version);
     assert.equal(pluginVersion(root), version);
   }
+});
+
+// Each release that added a protection for projects received from someone else, with the pull
+// requests that added it. docs/contributing/changelog-process.mdx asks for a row here whenever a
+// release adds one, and the launcher's floor must then move up to that release.
+const RECEIVED_PROJECT_PROTECTIONS = [
+  ["0.10.29", "#9755, #9764"],
+  ["0.10.30", "#9777, #9781, #9786"],
+  ["0.10.31", "#9829, #9830"],
+  ["0.10.33", "#9909"],
+];
+
+const releaseParts = (release) => release.split(".").map(Number);
+const compareReleases = (a, b) => {
+  const [left, right] = [releaseParts(a), releaseParts(b)];
+  const at = left.findIndex((part, index) => part !== right[index]);
+  return at === -1 ? 0 : left[at] - right[at];
+};
+
+// fails without the fix: the floor stayed at 0.10.31 after 0.10.33 added a protection.
+test("the floor is at least the newest release that added a received-project protection", () => {
+  const source = readFileSync(new URL("./plugin-cli.mjs", import.meta.url), "utf8");
+  // Desktop's release checks read the floor from this line of the published package.
+  const floor = /^const CLI_FLOOR = "(\d+\.\d+\.\d+)";$/m.exec(source)?.[1];
+  assert.ok(floor, "CLI_FLOOR must stay a plain string literal");
+  assert.equal(STANDALONE_CLI, `hyperframes@>=${floor}`);
+  const [newest] = RECEIVED_PROJECT_PROTECTIONS.map(([release]) => release).sort((a, b) =>
+    compareReleases(b, a),
+  );
+  assert.ok(
+    compareReleases(floor, newest) >= 0,
+    `CLI_FLOOR ${floor} is older than ${newest}, which added a received-project protection`,
+  );
+});
+
+// fails without the fix: the floor stayed at 0.10.31, so 0.10.31 and 0.10.32 started without the
+// protection for received projects that 0.10.33 carries.
+test("0.10.31 and 0.10.32 are refused by flag, environment, helper and every plugin manifest", (t) => {
+  const options = { version: null, platform: "linux", npmCwd: "/home/person", env: {} };
+  const tooOld = /lacks protections for received projects; this launcher runs 0\.10\.33 or newer/;
+  for (const release of ["0.10.31", "0.10.32"]) {
+    const env = { HYPERFRAMES_STANDALONE_CLI_VERSION: release };
+    assert.throws(() => invocation(["--cli-version", release, "check"], options), tooOld);
+    assert.throws(() => invocation(["check"], { ...options, env }), tooOld);
+    assert.throws(() => invocation(["--script", "helper.mjs"], { ...options, env }), tooOld);
+    assert.throws(
+      () => invocation(["--cli-version", release, "--script", "helper.mjs"], options),
+      tooOld,
+    );
+    for (const manifest of [
+      "plugin.json",
+      ".claude-plugin/plugin.json",
+      ".codex-plugin/plugin.json",
+      ".cursor-plugin/plugin.json",
+      "gemini-extension.json",
+    ]) {
+      const { root } = fixture(t, manifest, release);
+      assert.throws(
+        () => pluginVersion(root),
+        new RegExp(
+          `pins HyperFrames ${release.replaceAll(".", "\\.")}; this launcher runs 0\\.10\\.33 or newer`,
+        ),
+      );
+    }
+  }
+  assert.equal(
+    invocation(["--cli-version", "0.10.33", "check"], options).args[1],
+    "hyperframes@0.10.33",
+  );
+  const { root } = fixture(t, "plugin.json", "0.10.33");
+  assert.equal(pluginVersion(root), "0.10.33");
 });
 
 test("a bundle keeps its pin when the CLI works in a project beside it", (t) => {
@@ -62213,7 +62478,7 @@ for (const [layout, bundle, workDir] of [
         const home = join(base, "home");
         const bin = join(base, "bin");
         const cwd = join(base, workDir);
-        for (const dir of [home, bin, cwd]) mkdirSync(dir, { recursive: true });
+        for (const dir of [bin, cwd]) mkdirSync(dir, { recursive: true });
         writeFileSync(
           join(bin, "npx"),
           `#!${process.execPath}\nconst e=process.env;console.log(JSON.stringify({args:process.argv.slice(2),skip:e.HYPERFRAMES_SKIP_SKILLS,noUpdate:e.HYPERFRAMES_NO_UPDATE_CHECK,plugin:e.HYPERFRAMES_PLUGIN_VERSION,pkg:e.HYPERFRAMES_SKILL_PKG_VERSION}));`,
@@ -62223,7 +62488,7 @@ for (const [layout, bundle, workDir] of [
           const result = spawnSync(process.execPath, [launcher, ...args], {
             cwd,
             encoding: "utf8",
-            env: { ...process.env, HOME: home, PATH: `${bin}${delimiter}${process.env.PATH}` },
+            env: runEnv(home, bin),
           });
           assert.equal(result.status, 0, result.stderr);
           return JSON.parse(result.stdout);
@@ -62237,6 +62502,54 @@ for (const [layout, bundle, workDir] of [
     );
   }
 }
+
+// fails without the fix: npx keeps packages it runs in ~/.npm, which was used whoever owned it.
+test("refuses an npm cache folder that another account owns or every account can write", () => {
+  const folders = (cache) => (path) =>
+    path === "/home/person" ? { isDirectory: () => true, uid: 501, mode: 0o40755 } : cache;
+  const cache = (uid, mode) => folders({ isDirectory: () => true, uid, mode });
+  assert.equal(npmFolder("/home/person", cache(501, 0o40755), 501), "/home/person");
+  // npm makes it under the umask, and 002 (writable by the account's own group) is common on Linux.
+  assert.equal(npmFolder("/home/person", cache(501, 0o40775), 501), "/home/person");
+  assert.equal(npmFolder("/home/person", folders(undefined), 501), "/home/person");
+  assert.equal(npmFolder("/home/person", cache(0, 0o40755), null), "/home/person");
+  assert.throws(
+    () => npmFolder("/home/person", cache(0, 0o40755), 501),
+    /\.npm belongs to another account/,
+  );
+  assert.throws(
+    () => npmFolder("/home/person", cache(501, 0o40777), 501),
+    /\.npm can be written by every account/,
+  );
+});
+
+// fails without the fix: only ~/.npm itself was checked, and npx runs packages from the folders inside it.
+test("refuses npm's package folders inside the cache, or a cache that is not a folder, and says how to fix it", () => {
+  const own = { isDirectory: () => true, uid: 501, mode: 0o40755 };
+  const at = (name, stat) => (path) =>
+    path === "/home/person" ? own : path.replaceAll("\\", "/").endsWith(name) ? stat : own;
+  for (const inner of ["/.npm/_npx", "/.npm/_cacache"]) {
+    assert.throws(
+      () => npmFolder("/home/person", at(inner, { ...own, uid: 0 }), 501),
+      (error) =>
+        error.message.includes(inner.slice(1).replace("/", sep)) &&
+        /another account.*chown -R/.test(error.message),
+    );
+    assert.throws(
+      () => npmFolder("/home/person", at(inner, { ...own, mode: 0o40777 }), 501),
+      (error) =>
+        error.message.includes(inner.slice(1).replace("/", sep)) &&
+        /every account.*chmod -R o-w/.test(error.message),
+    );
+    assert.equal(npmFolder("/home/person", at(inner, undefined), 501), "/home/person");
+    assert.equal(
+      npmFolder("/home/person", at(inner, { ...own, mode: 0o40775 }), 501),
+      "/home/person",
+    );
+  }
+  const file = { isDirectory: () => false, uid: 501, mode: 0o100644 };
+  assert.throws(() => npmFolder("/home/person", at("/.npm", file), 501), /\.npm is not a folder/);
+});
 
 test("starts npx in the home folder and never falls back to a shared folder", () => {
   const folder = (uid, mode) => () => ({ isDirectory: () => true, uid, mode });
@@ -63179,7 +63492,7 @@ function publish(temp, path) {
 const WINDOWS_HOLD = new Set(["EPERM", "EACCES", "EBUSY"]);
 const HOLD_BACKOFF_MS = [10, 20, 40, 80, 160, 320, 640];
 
-function renameRidingWindowsHolds(from, to) {
+export function renameRidingWindowsHolds(from, to) {
   for (let attempt = 0; ; attempt++) {
     try {
       return renameSync(from, to);
@@ -63405,15 +63718,17 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/scripts/lib/trusted-packag
 cat > "{{SYNC_ROOT}}/skills/hyperframes/scripts/lib/trusted-package.mjs" <<'AGENT_LAZYPACK_HYPERFRAMES_SCRIPTS_LIB_TRUSTED_PACKAGE_MJS_AD9D981744'
 // A skill installed inside a project sits below the project's node_modules, so a bare import from a skill script
 // would run whatever package the project ships under that name. These load a package only from an absolute path the
-// person sets, a lookup starting in their home folder (which also reads the system folders above it), the folder
-// `npm install --global` uses, or Volta's folder for that package when VOLTA_HOME is set.
+// person sets, the node_modules folder in their home folder, the folder `npm install --global` uses, or Volta's folder
+// for that package when VOLTA_HOME is set. Node's own lookup is not used: it also reads every node_modules above the
+// starting folder (such as one at the drive root) and NODE_PATH, which other accounts may be able to fill. The same
+// holds for what the package itself loads: importEntry lets it load files only from the folder it was found in.
 import "./windows-exe-search.mjs";
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { createRequire } from "node:module";
+import { existsSync, realpathSync, statSync } from "node:fs";
+import { createRequire, registerHooks } from "node:module";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 // npm runs in the home folder, so no project's .npmrc can name the folder.
 function askNpm(home) {
@@ -63462,41 +63777,154 @@ export const searchedFolders = ({ name, home = homedir(), globalFolder, env = pr
     name ? voltaFolder(name, env) : null,
   ].filter(Boolean);
 
-function resolveFrom(folder, name) {
+/** The entry file of the package folder at absolute path `dir`, from its own package.json; null if it has none. */
+function entryOf(dir) {
+  if (!existsSync(join(dir, "package.json"))) return null;
   try {
-    return createRequire(join(folder, "lookup.cjs")).resolve(name);
+    // An absolute request ending in a separator reads only this folder: no node_modules walk, no NODE_PATH.
+    return createRequire(join(dir, "package.json")).resolve(`${dir}${sep}`);
   } catch {
     return null;
   }
 }
 
+const within = (folder, path) => {
+  const rel = relative(folder, path);
+  return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+};
+
+/**
+ * Throws when `path` or a folder above it belongs to another account, or every account can write it. Only the entry
+ * file's chain is checked; the files the package loads after it are held to its folder by the loader guard below.
+ */
+function assertOwnedChain(path, euid) {
+  for (let at = path; ; at = dirname(at)) {
+    const stat = statSync(at);
+    // root owns the system folders. A folder open to every account is allowed only with the sticky bit (as /tmp has),
+    // which stops other accounts from renaming or replacing what is in it.
+    const ownerOk = stat.uid === euid || stat.uid === 0;
+    const sticky = stat.isDirectory() && (stat.mode & 0o1000) !== 0;
+    if (!ownerOk || ((stat.mode & 0o002) !== 0 && !sticky)) {
+      throw new Error(
+        `${at} belongs to another account or every account can write it, so ${path} was not loaded`,
+      );
+    }
+    if (dirname(at) === at) return;
+  }
+}
+
+/** The node_modules folder a package folder sits in, one @scope level allowed; else the package folder itself. */
+function installFolderOf(realDir) {
+  const parent = dirname(realDir);
+  const up = basename(parent).startsWith("@") ? dirname(parent) : parent;
+  return basename(up) === "node_modules" ? up : realDir;
+}
+
+// Each entry trustedPackageEntry returned, and the one folder the package at it may load files from.
+const loadFolders = new Map();
+
+/**
+ * The real path of the entry file of package folder `dir`, null when `dir` holds no package. Throws when `dir` is a
+ * link out of `folder` (the folder it was looked up in, if any), when the entry leaves `dir`, or when another account
+ * controls it or a folder above it.
+ */
+function checkedEntry(dir, { folder, euid }) {
+  const entry = entryOf(dir);
+  if (!entry) return null;
+  const realDir = realpathSync(dir);
+  const realFolder = folder && realpathSync(folder);
+  if (realFolder && !within(realFolder, realDir))
+    throw new Error(
+      `${dir} is a link to ${realDir}, and a linked package is not loaded; install it in ${folder} instead`,
+    );
+  const real = realpathSync(entry);
+  if (!within(realDir, real))
+    throw new Error(
+      `${dir} leads to ${real}, outside the folder it was found in, so it was not loaded`,
+    );
+  if (euid != null) assertOwnedChain(real, euid);
+  loadFolders.set(real, realFolder || installFolderOf(realDir));
+  return real;
+}
+
 /**
  * The entry file of package `name`: from `override`, the absolute path of a package folder the person set, or else
- * looked up from their home folder and then npm's global folder. Null when neither has it; throws for a bad override.
+ * from the node_modules in their home folder, npm's global folder, then Volta's folder, each read as exactly that
+ * folder. Null when none has it; throws for a bad override or for a package another account controls.
  */
 export function trustedPackageEntry(
   name,
-  { override, overrideName, home = homedir(), globalFolder, env = process.env } = {},
+  {
+    override,
+    overrideName,
+    home = homedir(),
+    globalFolder,
+    env = process.env,
+    euid = process.geteuid?.(),
+  } = {},
 ) {
   if (override) {
     if (!isAbsolute(override)) {
       throw new Error(`${overrideName} must be an absolute path to a ${name} folder you installed`);
     }
-    const entry = resolveFrom(dirname(override), override);
+    const entry = checkedEntry(override, { euid });
     if (!entry)
       throw new Error(`${overrideName} names ${override}, which holds no ${name} package`);
     return entry;
   }
-  const volta = voltaFolder(name, env);
-  return (
-    resolveFrom(home, name) ??
-    resolveFrom(globalFolder ?? npmGlobalFolder({ home, env }), name) ??
-    (volta && resolveFrom(volta, name))
-  );
+  // npm is asked for its folder only when the home folder does not have the package.
+  const folders = [
+    () => join(home, "node_modules"),
+    () => globalFolder ?? npmGlobalFolder({ home, env }),
+    () => voltaFolder(name, env),
+  ];
+  for (const folderOf of folders) {
+    const folder = folderOf();
+    const entry = folder && checkedEntry(join(folder, name), { folder, euid });
+    if (entry) return entry;
+  }
+  return null;
 }
 
-/** The module at a resolved entry, with its default export unwrapped. */
+const guardedFolders = new Set();
+
+/** The guarded folder holding the file at `url`; undefined for a builtin or a file in none of them. */
+function guardedFolderOf(url) {
+  if (!url?.startsWith("file:")) return undefined;
+  try {
+    const path = realpathSync(fileURLToPath(url));
+    return [...guardedFolders].find((folder) => within(folder, path));
+  } catch {
+    return undefined;
+  }
+}
+
+// An optional dependency the package asks for by name (ws asks for bufferutil, debug for supports-color) would else be
+// found the way Node finds any bare name: in a node_modules above the folder, or in NODE_PATH. A miss reads as "not
+// installed", which is how the package already treats an optional dependency that is absent.
+function keepLoadsInFolder(specifier, context, nextResolve) {
+  const resolved = nextResolve(specifier, context);
+  const from = guardedFolderOf(context.parentURL);
+  if (from && resolved.url.startsWith("file:") && guardedFolderOf(resolved.url) !== from) {
+    const code = context.conditions?.includes("require")
+      ? "MODULE_NOT_FOUND"
+      : "ERR_MODULE_NOT_FOUND";
+    throw Object.assign(new Error(`${specifier} is outside ${from}, so it was not loaded`), {
+      code,
+    });
+  }
+  return resolved;
+}
+
+/**
+ * The module at an entry trustedPackageEntry returned, with its default export unwrapped. From then on, every file
+ * that package loads must sit in the folder it was found in.
+ */
 export async function importEntry(entry) {
+  const folder = loadFolders.get(entry);
+  if (!folder) throw new Error(`${entry} was not returned by trustedPackageEntry`);
+  if (guardedFolders.size === 0) registerHooks({ resolve: keepLoadsInFolder });
+  guardedFolders.add(folder);
   const loaded = await import(pathToFileURL(entry).href);
   return loaded.default ?? loaded;
 }
@@ -63918,6 +64346,14 @@ the published release the launcher resolved on 2026-11-28.
   unattended previews pass `--no-open`, `clean --global` needs a dry-run list and the
   person's go-ahead, `memory` is read only, and `auto`, `media-use`, `reverse`,
   `templates`, `billing` join the consent-gated list.
+- 2026-12-13 (upstream `529233546`): `references/doctor-browser.md` and
+  `references/lint-validate-inspect.md` (`snapshot --elements`, edge-cropped pills and
+  SVG graphics) are upstream's files unchanged; `references/upgrade-info-misc.md` takes
+  the "pseudonymous" wording. `SKILL.md` gains the measure row with a 本機 note (local
+  only; `measure hands` downloads its model on first use) and a 本機 line on npm's
+  stderr notices; the local line on deprecated aliases, `events`, `open` and `catch-up`
+  stays although upstream dropped its version. The feedback section of
+  `references/preview-render.md` stays local (nothing is sent).
 - `references/cloud.md`, `references/lambda.md`, `references/cloudrun.md`: a consent
   banner; cloud is never chosen automatically on a paid plan.
 - `references/compare-and-batch.md`, `references/unattended.md`: one-line notes.
@@ -63946,7 +64382,7 @@ description: "觸發：跑 HyperFrames CLI（init、capture、lint、check、sna
 
 - `HYPERFRAMES_SKIP_SKILLS=1` and `HYPERFRAMES_NO_TELEMETRY=1` are set once as global shell variables for all three Agents. If a shell does not show them (`env | grep HYPERFRAMES_`), stop and report it rather than running `init`, `update` or anything that may write skills. Still pass `--skip-skills` to every `init`.
 - Never run `update`, `skills`, `skills update` or `npx skills add …` (`skills check` only reads and is fine): they write straight into the shared skills master that all three Agents read, and would overwrite the local changes in these four skills. A missing or stale skill is reported to the maintainer, who brings the upstream copy in by hand.
-- No usage reports: do not run `events`, `feedback` (including `--search-miss` and `--file-issue`) or `telemetry enable`. Do not run `usage`: it reads the Agent's own login credentials to query plan usage.
+- No usage reports: do not run the top-level `hyperframes events` (telemetry; not `measure events`, which is a local measurement and fine), `feedback` (including `--search-miss` and `--file-issue`) or `telemetry enable`. Do not run `usage`: it reads the Agent's own login credentials to query plan usage.
 - Paid, account or upload routes need the person's explicit go-ahead and a `video-tool-evaluation` row first: `cloud`, `lambda`, `cloudrun`, `share`, `publish`, `auth login`, `transcribe --engine heygen`, `audio --quality best`, `snapshot --describe`, and `capture` without `--skip-vision`. The 0.10 CLI also lists commands that belong to the upstream skills not installed here; `auto` sends the clip's audio to HeyGen and is billed, and `media-use`, `reverse`, `templates` and `billing` reach HeyGen or a paid plan, so they sit behind the same go-ahead（本機，2026-12-06 依 `--help` 查證）. The default is always the local route.
 - New video plans: for `init` inside a new plan, or any request that still needs tool, provider, asset, speech, motion, caption or renderer choices, invoke `video-tool-evaluation` first and validate `TOOL_EVALUATION.md`. Direct operational commands (`lint`, `check`, `snapshot`, `preview`, `render`, `doctor`, `info`) use the approved project evaluation; return to the evaluation when a request crosses a cloud, cost, download, privacy or framing boundary.
 - After `init`, replace the generated project `AGENTS.md` and `CLAUDE.md` (they point at `/media-use` and `skills update`) with the short local note in `references/init-and-scaffold.md`.
@@ -63956,6 +64392,8 @@ description: "觸發：跑 HyperFrames CLI（init、capture、lint、check、sna
 
 Run `npx hyperframes <command>` as above, never a project's own scripts or wrapper unless the person names that command. A job with no TTY pins the release with the launcher's `--cli-version <exact-version>`, taking the version from the person or from `--cli-version latest --version` at the start of that job, never from the project's files or a floating install (`references/unattended.md`); record the version you used. It needs Node.js 22.19+ and FFmpeg. Every command has `--help`; most take `--json`, and a failure prints `✗ …`, a `Fix:` line and exits non-zero.
 
+本機：經 launcher 跑時，npm 12 會在 stderr 印 `npm notice run …`；`--json` 只從 stdout 讀，不用 `2>&1`。
+
 A `--json` result may carry `_meta.updateNotice`: a newer HyperFrames release is out. The launcher already runs the newest release, so this usually concerns a project's pinned scripts; mention it once and do not run `update`.
 
 | Job | Commands |
@@ -63964,6 +64402,7 @@ A `--json` result may carry `_meta.updateNotice`: a newer HyperFrames release is
 | Read a project | `info`, `compositions`, `timeline --json`, `docs <topic>` |
 | Check it | `lint` while writing; `check --json` as the gate (lint, runtime, layout, motion, contrast, craft) |
 | Look at it | `snapshot` (`--at <t,…>`, `--range START,END`, `--composition <id>`, `--zoom`, `--angle`, `--against <video>`, `--review`), `keyframes`, `compare`, `audio` |
+| Measure footage, never by eye | `measure probe`, `face`, `hands`, `ink`, `cuts`, `events`, `frames` (`--every`), `extract`; 本機：全部在本機算、輸出 JSON，不上傳；`measure hands` 第一次用會下載 MediaPipe 的手部模型，先告知使用者 |
 | Edit the timeline | `timeline` with `move`, `trim`, `split`, `set`, `duplicate`, `delete`, `apply`, `undo`, `ids` |
 | Reuse | `catalog`, `add` (`hyperframes-registry`) |
 | Media and sound（本機） | `media-treatment`, `grade-compare`, `remove-background`, `transcribe` (import only), `beats`, `normalize-audio`, `audio`: [../hyperframes/references/media-local.md](../hyperframes/references/media-local.md). Speech is `voice-reply`, never `tts` |
@@ -63972,7 +64411,7 @@ A `--json` result may carry `_meta.updateNotice`: a newer HyperFrames release is
 
 `captions` is not a command: transcribe through the shared route, import with `transcribe`, then read ../hyperframes/references/captions.md.
 
-`validate`, `inspect` and `layout` are deprecated aliases of `check`; `events` is skills' own telemetry. Don't run them. The desktop-app commands `open` and `catch-up` are not part of this setup.
+`validate`, `inspect` and `layout` are deprecated aliases of `check`; the top-level `hyperframes events` is skills' own telemetry (different from `measure events` in the table above, which measures footage locally). Don't run them. The desktop-app commands `open` and `catch-up` are not part of this setup.
 
 ## The loop
 
@@ -64473,7 +64912,7 @@ Runs independent checks and reports each as ok/warn/fail:
 - **CPU**, **Memory**, **Disk** — host resources
 - **Environment** — env vars that affect the renderer
 - **FFmpeg** / **FFprobe** — found, version, codecs
-- **Chrome** — bundled or system, version, path
+- **Chrome** — the one `render` will launch (`HYPERFRAMES_BROWSER_PATH`, else the pinned chrome-headless-shell), or that render downloads it first
 - **Docker** / **Docker running** — required only for `render --docker`
 - **/dev/shm** — inside containers only
 
@@ -64917,7 +65356,7 @@ Run it as `npx hyperframes check`, never through `npm run`: a tool timeout's SIG
 
 Every finding carries a selector, the element's `data-*` identity, the composition source file, a bbox, and the sample time: jump straight from the JSON to the HTML you must edit and re-run.
 
-**Severity is persistence-aware.** A dynamic issue observed at a single grid sample (an entrance/exit transient) demotes to info and never gates. Issues held across samples gate the exit code, a held `content_overlap` is an error, and a held, partially-visible `canvas_overflow` breaching ≥5% of the canvas promotes to warning. Coordinate-frame findings (`escaped_container`, `panel_out_of_canvas`, `connector_detached`) flag geometry computed in one frame but rendered in another — an element far outside its offset parent, a painted panel stuck across the canvas edge, a connector line detached from every node. Text drawn into a `<canvas>` has no DOM box, so `canvas_overflow` cannot see it; `canvas_content_at_edge` warns when a canvas's pixels show sharp content (drawn text, hard shapes) along the frame edge — mark intentional full-bleed art (particles, photos) with `data-layout-allow-overflow`. If a 3s+ composition shows no visible change across every sample, `check` fails with `sweep_static`: a frame that never changes while a GSAP timeline or tween, or a CSS or Web animation, holds the same time without ever finishing means the seek is not driving the page, so it refuses to pass. Any other frame that never changes (a still title card, an audio-only advance) is a warning that `--strict` fails; a composition meant to be still can take `data-no-timeline` on its root to skip it. The fingerprint includes per-element opacity, so opacity-only reveals (code typing, staggered fades) count as motion — but only while they're still in flight at the sampled times. The classic trap is a reveal that completes early and then holds a static frame for the rest of the duration: every sample lands on the settled state and check warns that nothing on screen moved (`--strict` fails it). Spread the reveal across the timeline or give the hold a real next action (the cursor heading to the next control, the camera's next move); don't bolt on a slow drift, a blinking caret or a loop just to appease the check.
+**Severity is persistence-aware.** A dynamic issue observed at a single grid sample (an entrance/exit transient) demotes to info and never gates. Issues held across samples gate the exit code, a held `content_overlap` is an error, and a held, partially-visible `canvas_overflow` breaching ≥5% of the canvas promotes to warning. Coordinate-frame findings (`escaped_container`, `panel_out_of_canvas`, `connector_detached`) flag geometry computed in one frame but rendered in another — an element far outside its offset parent, a painted panel, compact text pill, or standalone SVG graphic cropped across the canvas edge, a connector line detached from every node. Text drawn into a `<canvas>` has no DOM box, so `canvas_overflow` cannot see it; `canvas_content_at_edge` warns when a canvas's pixels show sharp content (drawn text, hard shapes) along the frame edge — mark intentional full-bleed art (particles, photos) with `data-layout-allow-overflow`. If a 3s+ composition shows no visible change across every sample, `check` fails with `sweep_static`: a frame that never changes while a GSAP timeline or tween, or a CSS or Web animation, holds the same time without ever finishing means the seek is not driving the page, so it refuses to pass. Any other frame that never changes (a still title card, an audio-only advance) is a warning that `--strict` fails; a composition meant to be still can take `data-no-timeline` on its root to skip it. The fingerprint includes per-element opacity, so opacity-only reveals (code typing, staggered fades) count as motion — but only while they're still in flight at the sampled times. The classic trap is a reveal that completes early and then holds a static frame for the rest of the duration: every sample lands on the settled state and check warns that nothing on screen moved (`--strict` fails it). Spread the reveal across the timeline or give the hold a real next action (the cursor heading to the next control, the camera's next move); don't bolt on a slow drift, a blinking caret or a loop just to appease the check.
 
 **Escape hatches** (mark intent in the HTML, then re-run):
 
@@ -64977,6 +65416,7 @@ npx hyperframes snapshot --range 3,5 --frames 8 # 8 frames within root-timeline 
 npx hyperframes snapshot --composition intro --frames 8 # 8 frames within this data-composition-id
 npx hyperframes snapshot --review              # beat sheet, seam strips, phone sheet
 npx hyperframes snapshot --review --json       # same, with paths and times as JSON
+npx hyperframes snapshot --at 2,5 --elements elements.json # also list each frame's visible elements
 ```
 
 Still PNGs. Each run writes `.hyperframes/artifacts/snapshots/<id>/` unless `--output` is set. `snapshot` is the standalone capture; `check --snapshots` is the gate.
@@ -64984,6 +65424,8 @@ Still PNGs. Each run writes `.hyperframes/artifacts/snapshots/<id>/` unless `--o
 One of `--at`, `--range START,END` (seconds), or `--composition <data-composition-id>` (not a CSS selector). `--frames` defaults to 5. Range and composition sample just before the end and add no extra end frame; `--at` adds one unless `--no-end`.
 
 `--review` picks the frames that show a film over time. Scenes are the composition's top-level timed clips and sub-composition hosts, as `timeline` lists them (captions and audio excluded); `--composition` scopes to one. It writes `review-beats.jpg` (each scene at its start + 0.3 s and at its middle, and each timed `data-beat="name"` element at its start + 0.3 s, labelled with time and id), `review-seam-NN.jpg` (frames at −0.2, −0.1, 0, +0.1, +0.2 s around every cut) and `review-phone.jpg` (the beat frames 360 px wide, to judge legibility at phone size), beside the `beat-*.png` and `seam-*.png` stills. With fewer than two scenes the beats spread evenly. `--json` prints `{ok, outputDir, frames[{path,time,role,label}], contactSheets, review{window, scenes, beats, seams[{time,from,to,times,paths,sheet}], sheets, notes}}`.
+
+`--elements <file>` writes `{version, frames[{path, time, width, height, elements[{kind, tag, selector, label, box}]}]}`: for each still, the visible text, media and text blocks, each with its box as `[x0, y0, x1, y1]` fractions of the frame, so you can tell which elements lie in a region of the still. `path` and `time` match the `--json` frames. Not with `--zoom`.
 
 ### Keep verification clean and inspect the actual pixels
 
@@ -65479,7 +65921,7 @@ npx hyperframes telemetry enable      # re-enable telemetry
 
 本機：`HYPERFRAMES_NO_TELEMETRY=1` 由全域 shell 設定；不要執行 `telemetry enable`。`telemetry status` 只讀，可用來確認。
 
-Telemetry is usage counters only. It is anonymous until the user signs in to HeyGen; after `auth login` it is linked to their HeyGen account (email and username), so don't tell a signed-in user it is anonymous. Disable globally with `HYPERFRAMES_NO_TELEMETRY=1` if env-var control is preferred over the subcommand.
+Telemetry is usage counters only. It is pseudonymous (a random id) until the user signs in to HeyGen; after `auth login` it is linked to their HeyGen account (email and username), so don't tell a signed-in user it is anonymous. Disable globally with `HYPERFRAMES_NO_TELEMETRY=1` if env-var control is preferred over the subcommand.
 
 Events include two fingerprint properties used to distinguish managed-sandbox runs from real laptops — no PII, no env-var **values**, only existence checks:
 
@@ -65732,6 +66174,8 @@ Source checked: upstream commit `4ea027eb2` (2026-11-28).
   (measured with the released CLI the same day).
 - 2026-12-06: upstream `f5b57c46a` changed the two examples to `preview --background`;
   merged unchanged.
+- 2026-12-13: upstream `529233546` added a `skill-paths` lint marker (a comment) to
+  `references/contributing.md`; taken unchanged.
 
 ## Merged local skill
 
@@ -66207,6 +66651,7 @@ cat > "{{SYNC_ROOT}}/skills/hyperframes-registry/references/contributing.md" <<'
 # Contributing a Block or Component to the Registry
 
 <!-- skill-scripts: relative-ok, runs inside a HyperFrames checkout -->
+<!-- skill-paths: allow=scripts/upload-docs-images.sh,scripts/generate-registry-items.ts,scripts/generate-catalog-pages.ts -->
 
 Guide the user from idea to merged PR for a new registry block or component.
 
@@ -67696,6 +68141,10 @@ Source checked: upstream commit `4ea027eb2` (2026-11-28).
   `../assets/...`.
 - `SKILL.md` (2026-12-08): a 本機〈個人風格優先序〉section saying a port keeps the
   source project's colours and fonts and does not apply the maintainer's personal style.
+- 2026-12-13 (upstream `529233546`): `references/lottie.md` is upstream's file unchanged
+  (light lottie-web build by default, "Which player build"); `references/api-map.md`
+  merged three-way (the light-build row and a `skill-paths` lint marker), local
+  `assets/...` note kept.
 
 ## Removed upstream files from the old copy
 
@@ -70324,6 +70773,8 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/remotion-to-hyperframes/references/api
 cat > "{{SYNC_ROOT}}/skills/remotion-to-hyperframes/references/api-map.md" <<'AGENT_LAZYPACK_REMOTION_TO_HYPERFRAMES_REFERENCES_API_MAP_MD_3297054FFC'
 # Remotion → HyperFrames API Map
 
+<!-- skill-paths: allow=references/X.md -->
+
 Authoritative translation table. Load this reference when starting a translation
 to know the high-level mapping; load the per-topic references for fragile
 details (timing, transitions, etc.).
@@ -70419,7 +70870,7 @@ See [lottie.md](lottie.md).
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `<Lottie animationData={data}>` | `<div id="lottie-N">` + `<script>const anim = lottie.loadAnimation({...}); window.__hfLottie.push(anim)</script>` |
 | `loop` / `playbackRate` props   | translate only after checking player seek behavior; HF adapter seeks absolute time via `goToAndStop`              |
-| `@remotion/lottie` runtime      | `lottie-web` from CDN — drop the React wrapper                                                                    |
+| `@remotion/lottie` runtime      | `lottie-web` light build from CDN (see lottie.md) — drop the React wrapper                                        |
 
 ## Fonts
 
@@ -70994,7 +71445,7 @@ Translates to:
 ```html
 <div id="stage" ...>
   <div id="lottie-anim" style="width:100%;height:100%"></div>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie_light.min.js"></script>
   <script>
     const anim = lottie.loadAnimation({
       container: document.getElementById("lottie-anim"),
@@ -71015,6 +71466,25 @@ Key differences from a typical Lottie embed:
 - `loop: false` typically (unless Remotion's `loop={true}`)
 - `window.__hfLottie.push(anim)` is what hooks the animation into HF's
   per-frame seek
+
+## Which player build
+
+The example loads the light build of lottie-web. It draws keyframe
+animations with the SVG renderer and does not run expressions. Expressions are
+JavaScript stored inside the animation file, and the full build runs them in
+the composition's page unless told not to.
+
+- Default, and always for an animation saved by `hyperframes capture`,
+  downloaded from a site, or otherwise not written by you: the light build.
+- The animation uses layer effects (fill, tint, stroke, drop shadow, blur,
+  matte), which the light build does not draw: load the full build and pass
+  `rendererSettings: { runExpressions: false }` to `loadAnimation`.
+- The full build with expressions running: only for an animation you authored
+  yourself that needs them.
+
+`hyperframes capture` saves animations as plain keyframe data. Expressions and
+the addresses of outside image, audio, data and font files are left out;
+embedded images stay.
 
 ## Asset handling
 
