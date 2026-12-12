@@ -162,7 +162,7 @@ editable PPTX, and HTML-only choices stay in the HTML spec. The shared vocabular
 - Editable PowerPoint output: `soil-general-deck`.
 - SOIL content where every slide is a full-page image: `soil-image-deck`;
   non-SOIL YAML image-first PPTX: `yaml-image-deck`.
-- NotebookLM-generated decks or NotebookLM YAML style specs: `presentation-workflow`.
+- Gemini Notebook (formerly NotebookLM) generated decks or NotebookLM YAML style specs: `presentation-workflow`.
 - Animated teaching decks with companion videos: `soil-motion-deck`.
 
 ## Output Contract

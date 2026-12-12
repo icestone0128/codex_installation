@@ -253,20 +253,23 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 1. ~~`report-page` 範本與伺服器程式和外部教材的既有共同片段~~、2. ~~改字退回修正~~：**12-12 已做**（Arry 指示「整份重寫」）。`report-page` 0.2.0 改成「修字模式」，伺服器重寫，130 項測試（含 Chromium、WebKit 真瀏覽器），對上游 40 字元以上重疊 0。同日 Arry 再指示「重新設計骨架」：0.3.0 的 `SKILL.md` 與 `references/visual-patterns.md` 已整份重寫（三個問題、球在誰手上、挑選／交接／釐清三種頁型），兩輪全新 Agent 對照後結論是已認不出外部教材的骨架。12-12 晚間 0.3.1 補完：分段讀取、`--port 80` 名稱判斷、修字輸入框不小於 16px、Firefox 與手機尺寸測試（215 項，0 略過）、`check_report.py` 擋切壞的檔。仍未做：真 iOS 實機的對焦放大與螢幕鍵盤；`check_report.py` 抓不到「`<main>` 中間被挖掉一段」這類不影響標籤平衡的切壞。
 3. ~~Claude 桌面版攔截清單的實際執行測試（A 級）~~ **12-12 已做**：桌面版 Code 分頁在拋棄式 repo 實跑，`git reset --hard`、`git clean -fd`、`cat .env`、讀檔工具讀 `.env` 都回 permission denied，`git clean -n` 照常；紀錄在 `agent-guardrails.md`。沒有把實跑做成排程（要花用量）。原提案：`apply-agent-guardrails.py` 只比對設定檔，桌面版有沒有真的載入 deny 清單，上次實測是 09-17；要花用量、改檢查流程。
 4. **12-12 已做（自己重寫）**：`video-processing-automation` 新增剪輯清單 `edit_plan.py`（驗證、依目標長度排段）、離線回饋頁 `plan_review.py`、字幕版面檢查 `subtitle_layout.py`（直式安全區、超出畫面不再默默截掉）、旋轉偵測 `probe_media.py`；`video-creation-automation` 補「一定要講到／不能出現」。本機聽寫「不帶前一段文字」只加開關 `--fresh-context`，預設沒改（要真人語音對照）；`audio-to-md` 沒動。原提案：外部教材新增的剪輯技能不採用（授權禁止散布；和 `video-processing-automation` 精華短片、`video-creation-automation` Type 04 重疊；影片技能另有工作在改）。可取的做法要不要自己重寫：互動分鏡回饋頁（逐格保留／刪掉／加回／留言、結構化回饋檔）、機器可讀的剪輯清單與依長度自動排段、訪談補「一定要講到／不能出現」、本機備援聽寫不帶前一段文字（先實測）、「燒字幕後轉直式」補字幕安全區檢查、回報解析度時讀旋轉資訊、燒字幕超過行數是否默默截掉。
-5. **Arry 本人確認**：Agent 讀得到的主信箱與 GitHub 的兩步驟驗證是驗證器 App 或實體金鑰（要登入，Agent 不代做）。
-6. 封鎖清空檔案類指令（`truncate`、重導向清空）；大量修改或刪除前先 commit 當存檔點（動到 core-rules）；兩個 Agent 同時寫同一份記憶的規則（動到記憶路由）。
-7. 每月資安體檢沒有流程提醒（可掛在每月第一份週報或排程）；`audit-agent-parity.py` 加端點覆寫警告（`ANTHROPIC_BASE_URL`、`OPENAI_BASE_URL`、Codex 自訂 provider）；開場 hook 注入 `HANDOFF.md` 的 Next action；每週復盤提醒改由排程或 hook 觸發。
-8. 稱呼統一（「Codex App」→「ChatGPT 桌面 App 裡的 Codex」，含 core-rules）；筆記產品更名（203 處、49 檔，更名依上游、未查證）；core-rules 互動／非互動模型檔位複核；資安審查工具的命令列版是否仍限量測試（未查證）。
-9. LazyPack 12 號既有的「Source Notes」段落（含集數編號與另一個上游 repo 名稱）、11 號內嵌的一個上游舊檔名，是否算課程出處字樣（不在本輪 diff，兩輪驗收都提出）。
+5. **Arry 本人確認（仍待辦）**：Agent 讀得到的主信箱與 GitHub 的兩步驟驗證是驗證器 App 或實體金鑰（要登入，Agent 不代做）。每月資安體檢的第一項就是它。
+6. **12-12 夜間已做**（Arry 指示「完成所有提案和修復所有問題」）：清空檔案類指令的封鎖（`truncate`、`cp /dev/null`、`dd if=/dev/null` 三邊都擋；重導向清空在 Claude 的 deny 規則實測 9 條都比對不到，改由 PreToolUse hook 擋，Claude 實測 `: > 檔` 被擋、`echo x > 檔` 放行；Codex 的 hook 已註冊，要 Arry 在 `/hooks` 重新信任後才生效）；core-rules 加「大量修改前留存檔點」與「兩個 Agent 同時寫記憶」兩條。
+7. **12-12 夜間已做**：每月資安體檢（`agent-weekly-review` 每月第一次週報提醒，含近 30 天對話紀錄的金鑰樣式掃描）；`audit-agent-parity.py` 的端點覆寫警告；開新對話自動附上 `HANDOFF.md` 的 Next action（三個 Agent 都已註冊 SessionStart；Codex 要重新信任、AntiGravity 要重啟）；週日復盤提醒改由同一支 hook 每週帶出一次（早上 7 點後，避開清晨的排程）。
+8. **12-12 夜間已做／已複核**：「Codex App」改稱「ChatGPT 桌面 App 裡的 Codex」（官方說明已查證：獨立桌面程式 2026-07 併入）；NotebookLM 改名 Gemini Notebook（官方公告已查證）只加新名當觸發詞與說明，技能代號、指令、檔名與教材內文不改；資安審查工具的命令列版查證是公開套件，但哪些方案能掃文件沒寫，檢查表改成「先確認帳號可用」並補備援。**模型檔位複核結果（等 Arry 決定，沒改）**：公開資料顯示互動用的那一款在 Codex 與 AntiGravity 都是比非互動用的那一款低一階、較便宜的檔位；core-rules 規定換模型要先問。
+9. **12-12 夜間已查，不用改**：用私有的課程字樣清單掃整個 LazyPack、README、HANDOFF、backlog，0 命中；12 號的來源說明段寫的是另一個公開上游（和各技能 NOTICE 的署名同一類），11 號只對到 `openai.yaml` 這類通用檔名。
 
-B 級（範圍內）**12-12 晚間已全部處理**（Arry 指示「執行所有尚未做的項目」），兩輪全新 Agent 驗收。留下的低級項目：
+13 號文件（Type 04 當初的建構提示，後來有擴充）缺的兩條 **12-12 夜間已補**：交片時給完整路徑並打開成片（非互動執行不打開）、`video-creation-automation/references/motion-resources.md` 質感參考資源清單（六個公開來源，授權已唯讀查過；只列參考，沒有加進每週追蹤清單）。
 
-- 忽略清單範本：沒副檔名的 `secrets`／`credentials`、`secrets/` 資料夾、`.npmrc`、`.pypirc`、`terraform.tfstate` 不在範本；`secrets.example.json` 會被忽略（和 `.env.example` 可提交不一致）；`secrets.sh` 這類被放行的原始碼副檔名只剩 commit 掃描一層。
-- `agent-guardrails.md`〈一般指令被誤擋時〉第 3 步沒寫 `--apply` 由誰跑；放行排除清單只是守則，檢查模式不會標出。
-- `serve_report.py`：不處理 `If-Range`、整檔讀進記憶體；80 埠一般使用者綁不了，名稱判斷只有單元測試。
-- `video-processing-automation`：回饋頁超長警告的頁內程式沒有自動測試；`page --video` 給不是影片的檔只印 0 張畫面；`--segments "nan-5"` 到 ffmpeg 才失敗；字寬係數只在這台 Mac 的蘋方量過；回饋頁只用 Chromium 開過。
-- knowledge：`我的工具清單.md` 的 `source` 欄與開頭兩段是舊字樣（私有檔，不發布）；`tool-integration-workflow` 寫「新 MCP 預設專案層啟用」和工具清單「預設全開」是兩件事但容易混淆。
-- 多個技能既有 Python 檔的 import 行、`argparse` 開頭對外部教材 `skills/` 資料夾有 40 字元以上相同（標準函式庫寫法，本輪之前就有），沒有處理。
+B 級與低級項目 **12-12 兩輪都已處理**，三位全新 Agent 驗收與複驗（第一輪 0 高、14 中、32 低；修正後複驗指定案例全過，另找到 1 中 5 低，已修 5 項）。還留著的：
+
+- **要 Arry 動手**：Codex 開 `/hooks` 信任新增的兩個 hook；AntiGravity 重啟；第一次每月體檢時處理金鑰掃描命中的 19 個檔（腳本只印檔名、種類、前 4 碼，沒有打開；其中有這一輪測試用的假金鑰）；確認環境裡的 `ANTHROPIC_BASE_URL` 是不是桌面 App 自己設的。
+- **沒實測**：Codex 的兩個 hook（信任後才跑得到）；hook 逾時時 Claude 的行為；真 iOS 實機；真人語音的聽寫對照（這次用本機合成語音比較，「不帶前文」標點與斷句變差，所以不改預設）。
+- **已知擋不到**（寫在 `agent-guardrails.md` 與主檔 `known_gaps`）：Claude 的 hook 只掛 `Bash`，MCP 的終端機類工具不經過；`sleep 0 > 檔`、`$CMD > 檔`、腳本檔自己清空；Codex 的前綴規則擋不到任何重導向寫法；`--fail-open` 下整行解析不了或超過 20 萬字元時放行。
+- **端點覆寫檢查**：系統內建的舊版 Python 沒有 `tomllib`，行內表會漏；`alias` 裡的賦值不報。
+- **重疊檢查器**：標準函式庫 import 行不再算重疊（全庫 1004 → 759 段）；剩下的是 CSS／HTML／ffprobe 參數這類慣用寫法，抽樣沒有整段照抄，不逐段改寫。
+- `check_report.py`：沒有目錄、或頁內程式會動態產生 id 的頁，中段被挖掉只會 WARN 或抓不到。
+- 忽略清單範本：`secrets-prod.env.bak` 這類沒列到的資料副檔名不擋；Helm `templates/secrets.yaml`、sops 加密檔、`docs/secrets.md` 預設忽略，要自己加例外。
 
 ## 其他選做
 

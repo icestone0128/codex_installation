@@ -115,7 +115,7 @@ name: agent-weekly-review
 description: "觸發：跑週報、每週復盤、這週做了什麼、盤點 AI 協作。數數字、分區，最多 3 件待拍板。"
 metadata:
   short-description: Weekly agent collaboration review
-  version: 0.3.6
+  version: 0.3.8
   last-updated: 2026-12-12
 ---
 
@@ -167,7 +167,7 @@ metadata:
      --transcripts
    ```
 
-   它輸出：活躍 repo、commit 數、有紀錄天數、skill 數與超標 description 數、新增踩坑筆記數、常駐層行數（`core-rules.md`＋`MEMORY.md`）；各 repo 的 commit 主旨與 `HANDOFF.md` 日期、重複踩坑標記、被動到的駕駛艙；上週那一列趨勢與上週週報的待拍板和三件事。`AUTO_MEMORY` 列出 Claude Code 原生自動記憶資料夾（`~/.claude/projects/*/memory/`；`~/.claude/settings.json` 有設 `autoMemoryDirectory` 時，也掃那個資料夾，標成 `autoMemoryDirectory`，只認絕對路徑或 `~/` 開頭）裡的筆記數、窗內新增或改過的檔、`MEMORY.md` 行數與大小（位元組照檔案實際大小算），以及 `autoMemoryEnabled`／`autoMemoryDirectory` 的設定值。`AGY_MEMORY` 只數 AntiGravity 原生記憶的兩個位置有沒有東西：`~/.gemini/config/memory.txt` 的非空行數，以及 `~/.gemini/antigravity/knowledge/` 底下的檔數（不算 `.lock`），不印內容。`--transcripts` 另外讀本機的 Claude Code、Codex 與 AntiGravity session 紀錄，列出每天的使用者訊息數與疑似糾正的句子；資料夾不存在就跳過。AntiGravity 的對話存在 `~/.gemini/antigravity/conversations/*.db`（桌面）與 `~/.gemini/antigravity-cli/conversations/*.db`（CLI），是 sqlite 包 protobuf，腳本直接借用 `ai-level-check` 的 `scripts/collect.py` 讀法（2026-09 本機實測：步驟類型 14 是本人發言；有父對話參照的算子代理，不計入），不另寫一份；找不到 `ai-level-check` 時會印 `skipped: antigravity`，週報照實寫「沒讀到 AntiGravity」。
+   它輸出：活躍 repo、commit 數、有紀錄天數、skill 數與超標 description 數、新增踩坑筆記數、常駐層行數（`core-rules.md`＋`MEMORY.md`）；各 repo 的 commit 主旨與 `HANDOFF.md` 日期、重複踩坑標記、被動到的駕駛艙；上週那一列趨勢與上週週報的待拍板和三件事；`SECURITY_CHECKUP` 說本月有沒有體檢紀錄（`due=yes` 就照〈每月資安體檢〉做）。`AUTO_MEMORY` 列出 Claude Code 原生自動記憶資料夾（`~/.claude/projects/*/memory/`；`~/.claude/settings.json` 有設 `autoMemoryDirectory` 時，也掃那個資料夾，標成 `autoMemoryDirectory`，只認絕對路徑或 `~/` 開頭）裡的筆記數、窗內新增或改過的檔、`MEMORY.md` 行數與大小（位元組照檔案實際大小算），以及 `autoMemoryEnabled`／`autoMemoryDirectory` 的設定值。`AGY_MEMORY` 只數 AntiGravity 原生記憶的兩個位置有沒有東西：`~/.gemini/config/memory.txt` 的非空行數，以及 `~/.gemini/antigravity/knowledge/` 底下的檔數（不算 `.lock`），不印內容。`--transcripts` 另外讀本機的 Claude Code、Codex 與 AntiGravity session 紀錄，列出每天的使用者訊息數與疑似糾正的句子；資料夾不存在就跳過。AntiGravity 的對話存在 `~/.gemini/antigravity/conversations/*.db`（桌面）與 `~/.gemini/antigravity-cli/conversations/*.db`（CLI），是 sqlite 包 protobuf，腳本直接借用 `ai-level-check` 的 `scripts/collect.py` 讀法（2026-09 本機實測：步驟類型 14 是本人發言；有父對話參照的算子代理，不計入），不另寫一份；找不到 `ai-level-check` 時會印 `skipped: antigravity`，週報照實寫「沒讀到 AntiGravity」。
 3. **補人看得到、腳本看不到的部分**：使用者這週重複糾正了什麼、哪個流程每次都要重講。先看 `TRANSCRIPTS` 列出的疑似糾正句，回到該 session 讀前後文確認真的是糾正，再歸類；沒有 `--transcripts` 或讀不到時寫「沒有資料」。週報裡只引幾個字，不貼整段對話。
 4. **誠實回報缺口**：先數「7 天裡有幾天真的留下紀錄」，缺的日子直接寫出來。**絕對不要用推測補滿沒有紀錄的日子。**
 5. **找出該沉澱的東西**，每條都要附證據（哪一天、哪個檔案、哪個 commit）：
@@ -178,8 +178,9 @@ metadata:
 7. **資料層健檢**：見下一節。
 8. **修剪**：每週至少找一次可以拿掉的東西——不再適用的規則條目、和別的 skill 重疊或很久沒用的 skill、已經修好來源的踩坑筆記。分兩種看：Arry 自己定的偏好與安全紅線一律保留；當年為了防舊模型出錯才加的補丁，換了新一代模型後常常已經不需要，列成「拿掉試跑兩週（兩次週報）、期間同類錯誤沒再出現就封存」的提案，封存是把原文移到 `memories/archive/` 並在提案裡附原位置，不直接刪。換過主力模型的那一週一定要做這一項：判斷方式是 core-rules〈跨環境與腳本執行一致性規範〉寫的模型或裁定日期落在這週。全部是提案（C 級），最多列 3 項，併入待拍板的名額計算。規則只增不減，常駐層會越來越胖。
    - 當月第一份週報（日期窗含當月 1 號，或上週週報屬於上個月）多提醒一次：照 `{{SYNC_ROOT}}/knowledge/我的工具清單.md`〈維護節奏〉更新工具清單。在〈下週只做三件事〉後面加一行，不佔待拍板名額；清單由使用者決定怎麼改。
-9. **先在對話輸出週報**，不要直接寫檔。格式如下。
-10. **使用者同意後才寫檔**（見〈輸出格式〉的落點）。同意保存週報**不等於**同意執行裡面的修改建議；每個提案要分開問。
+9. **每月資安體檢**：`SECURITY_CHECKUP due=yes` 時才做，見〈每月資安體檢〉。
+10. **先在對話輸出週報**，不要直接寫檔。格式如下。
+11. **使用者同意後才寫檔**（見〈輸出格式〉的落點）。同意保存週報**不等於**同意執行裡面的修改建議；每個提案要分開問。
 
 ## 資料層健檢
 
@@ -202,6 +203,14 @@ metadata:
    - `AGY_MEMORY` 顯示 `memory.txt` 有行數或 `knowledge` 有檔案時，照上面同樣的方式讀過判斷，該進共享層的列成待拍板；兩處都是 `missing` 或 0 就寫「AntiGravity 原生記憶沒有內容」。
    - `MEMORY.md` 標了「超過載入上限」：Claude Code 開場只讀前 200 行或 25KB，後面的條目等於不存在；標記會寫出從第幾行起讀不到，提案精簡或把那幾行之後的條目搬進個別筆記。標了「接近載入上限」（超過 160 行或 20KB）：還讀得到，但再加幾條就會被截掉，提案先整理。這兩個標記只看 Claude 自動記憶資料夾裡的 `MEMORY.md`，不套用到共享層的 `{{SYNC_ROOT}}/memories/MEMORY.md`。
 5. **既有的機器檢查**：`MEMORY.md` 是否仍只有協作偏好與指標（看內容不看長度，照 `knowledge/memory-tiering.md`：出現任務紀錄、日期流水帳，或只有某個主題才用得到的細節，就提案移到 `memories/archive/` 或 T2 note、原處只留一行指標）、`knowledge/` 是否有檔案沒被索引、skill `description` 是否超過 100 字元、開工 checkpoint 的 `MCP_PARITY`／`CODEX_DUP`／`OVERRIDE`／`CODEX_DESKTOP` 是否都正常。
+
+## 每月資安體檢
+
+每個月第一次跑週報時多做一段。「第一次」的判斷交給腳本：週報資料夾裡沒有任何一份週報記著日期落在本月的「體檢日期：YYYY-MM-DD」，`SECURITY_CHECKUP` 就是 `due=yes`；`due=no` 不提醒；`due=unknown`（沒有週報資料夾）就問 Arry 一句。`due=yes` 帶 `recent=yes` 表示上次體檢不到 14 天前，先問 Arry 要不要跳過這次。
+
+- 加跑一次收集腳本並帶 `--security-checkup`，照 `references/monthly-security-checkup.md` 看六件事：主信箱與 GitHub 的兩步驟驗證、三個 Agent 的護欄與設定一致（`audit-agent-parity.py`、`apply-agent-guardrails.py` 的檢查模式）、金鑰資料夾權限與近 30 天有沒有金鑰出現在對話或 log、已授權的 OAuth 與 connector 還需不需要、端點覆寫。
+- 兩步驟驗證與帳號端的授權頁要 Arry 本人登入看，Agent 不登入、不代看、不代改；撤銷金鑰與授權也由 Arry 做。Agent 做的全部是唯讀檢查，`apply-agent-guardrails.py` 不加 `--apply`。`KEY_SCAN` 有命中時 Agent 不打開那些檔、不讀出金鑰內容，只把檔名、種類與遮罩資訊交給 Arry；端點覆寫以 `audit-agent-parity.py` 的輸出為準，週報腳本只轉述。
+- 結果在週報裡獨立成〈每月資安體檢〉一段，放在〈資料層健檢〉後面，不佔待拍板名額；先在對話請 Arry 逐項確認。紀錄就寫在這份週報裡，沿用週報的寫檔規則，不另開資料夾。六項都確認才填日期，沒確認完寫 `體檢日期：未完成`，下週會再提醒。
 
 ## 輸出格式
 
@@ -233,6 +242,9 @@ metadata:
 - T3 封存：[一句評語]
 - 自動記憶：[Claude 幾個專案有筆記、本週新增幾則；AntiGravity 原生記憶幾行／幾個檔；該進共享層的列成待拍板，沒有就寫「沒有外漏」]
 - 安全紅線：[是否仍獨立、短]
+
+## 每月資安體檢
+[只有 `SECURITY_CHECKUP due=yes` 的那一份才有；格式見 `references/monthly-security-checkup.md`，第一行是「體檢日期：YYYY-MM-DD」或「體檢日期：未完成」]
 
 ## 下週只做三件事
 1. 2. 3.
@@ -278,6 +290,7 @@ metadata:
 - 資料缺口誠實寫出，沒有用推測補滿。
 - 上週的待拍板與三件事都有追蹤結果；資料層健檢五件事都看過，自動記憶的每個資料夾都有結論。
 - 待拍板 ≤3 件，每件都有證據與「為什麼需要你」。
+- `SECURITY_CHECKUP due=yes` 的那一份有〈每月資安體檢〉，六項各有結果或「待 Arry 確認」；`due=no` 的沒有這一段。
 - 已自行處理的項目全部是 D 級。
 - 使用者未同意前，沒有任何檔案被寫入或覆蓋。
 
@@ -288,8 +301,104 @@ metadata:
 - **Claude adapter**：自然語言觸發或 `/agent-weekly-review`；用 Bash 執行腳本。
 - **AntiGravity adapter**：同上；若終端機 sandbox 限制讀取專案根目錄，改用該 Agent 授權的檔案存取路徑執行同一支腳本。
 - **Fallback**：沒有 Python 或掃描被擋時，改用 `git log --since` 逐 repo 手動收集，並在週報註明是手動來源。
-- **驗證**：腳本輸出的 `METRICS` 行與週報數字一致；寫檔後重讀確認內容與路徑。
+- **驗證**：腳本輸出的 `METRICS` 行與週報數字一致；寫檔後重讀確認內容與路徑。腳本測試：`python3 -m unittest discover -s tests`（在本 skill 資料夾內）。
 AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SKILL_MD_0E95F5A366
+
+# agent-weekly-review/references/monthly-security-checkup.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/references/monthly-security-checkup.md")"
+cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/references/monthly-security-checkup.md" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_REFERENCES_MONTHLY_SECURITY_CHECKUP_MD_81B169DE53'
+# 每月資安體檢
+
+每個月第一次跑週報時做一次。目的是把「平常不會出事、出事就很大」的幾個地方定期看一眼。Agent 只做唯讀檢查並把結果列出來；要登入、要改設定、要撤銷金鑰的動作都由 Arry 本人做。
+
+## 什麼時候做
+
+- 收集訊號的輸出有 `SECURITY_CHECKUP due=yes`：週報資料夾裡沒有任何一份週報記著本月的體檢日期，這份週報就要加〈每月資安體檢〉。
+- `due=no`：本月做過了，不再提醒，週報也不放這一段。
+- `due=unknown`：沒給 `--trend` 或週報資料夾還不存在，改用一句話問 Arry 這個月做過沒。
+- `due=yes` 後面帶 `recent=yes days_since=N`：照月份算該做了，但上次體檢不到 14 天前（例如月底才做、月初又到期）。先問 Arry 要不要跳過這次；跳過就不加這一段，也不填日期，下週會再問。
+- 判斷只看週報裡「體檢日期：YYYY-MM-DD」那一行的日期，不看檔名（一個 ISO 週可能跨兩個月）。這一行要從「體檢日期」開頭（前面可以有 `- `、`* ` 或 `**`），日期寫 `2026-12-05`、`2026/12/5` 或包在 `**` 裡都認得；同一行有「未完成」、或寫成「上次體檢日期」「下次體檢日期」都不算紀錄。
+
+## 怎麼做
+
+先多跑一次收集腳本，加上 `--security-checkup`（唯讀；會讀近 30 天的本機對話紀錄、工具 log 與 shell 歷史，檔案多時要幾分鐘；超過時間上限會停下來並列出沒掃的檔）：
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/collect_weekly_signals.py" \
+  --projects-root "{{DRIVE}}/agentic_projects" \
+  --sync-root "{{SYNC_ROOT}}" \
+  --trend "{{OBSIDIAN_PROJECTS}}/{{SETUP_PROJECT_NAME}}/週報/_trend.csv" \
+  --security-checkup
+```
+
+接著逐項看下面六件事。「誰做」寫 Arry 的，Agent 只列出要看的地方，不登入、不代看、不代改。
+
+| # | 看什麼 | 誰做 | 怎麼看 | 正常的樣子 |
+| :-- | :-- | :-- | :-- | :-- |
+| 1 | 主信箱的兩步驟驗證 | Arry | 本人登入帳號的安全性頁面 | 第二步是驗證器 App、通行密鑰或實體金鑰，不是只有簡訊；備用碼有另外存好；登入裝置清單裡沒有不認得的 |
+| 2 | GitHub 的兩步驟驗證 | Arry | 本人登入後看密碼與驗證設定 | 兩步驟驗證是開的；復原碼有另外存好；沒有不認得的 SSH 金鑰與登入階段 |
+| 3 | 三個 Agent 的護欄與設定一致 | Agent | 下面兩支腳本的檢查模式 | 兩支都以 0 結束；有任何一行不正常就原文列出 |
+| 4 | 金鑰資料夾權限、近 30 天有沒有金鑰外流到對話或 log | Agent 查、Arry 處理 | 權限指令與 `KEY_SCAN` | 資料夾 `drwx------`、檔案 `-rw-------`；`files_with_hits=0` |
+| 5 | 已授權的 OAuth 與 connector 還需不需要 | Agent 列本機的、Arry 看帳號端的 | 見下方 | 每一個都說得出現在還在用來做什麼 |
+| 6 | 端點覆寫 | Agent | `ENDPOINT_OVERRIDE` | `ENDPOINT_OVERRIDE none`，或列出的每一項都是 Arry 自己設的 |
+
+### 第 3 項：護欄與一致性
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/audit-agent-parity.py" --sync-root "{{SYNC_ROOT}}"
+python3 "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/apply-agent-guardrails.py" --sync-root "{{SYNC_ROOT}}"
+```
+
+- 兩支都是唯讀。第二支不加 `--apply` 就是檢查模式；體檢時不要加。
+- 回報兩支的結束代碼，和所有不是正常狀態的行。要不要跑 `--apply` 補回護欄是提案，Arry 同意才做。
+
+### 第 4 項：金鑰
+
+```bash
+ls -ld ~/.codex/secrets
+ls -l ~/.codex/secrets
+```
+
+- 只看權限與檔名，不要用任何方式印出檔案內容。權限不對就列入待確認，由 Arry 決定要不要收緊。
+- `KEY_SCAN` 只給「哪個來源的哪個檔、哪一種金鑰格式、幾次」。掃的範圍：Claude 的專案紀錄（含 `subagents/` 與 `tool-results/`）、Codex 的 `sessions/`、`archived_sessions/` 與 `history.jsonl`、AntiGravity 的對話檔、`~/.local/share/agent-tools/` 的 log、`~/.zsh_history` 與 `~/.bash_history`。
+- **Agent 不打開命中的檔，也不用任何方式讀出或印出金鑰內容。** 需要多一點線索時加 `--key-scan-detail` 重跑，每個命中只多印行號、種類、開頭 4 個字元與長度（開頭 4 碼是格式的公開前綴）。週報裡只寫檔名、種類與次數。
+- 要不要打開那個檔看是不是真的金鑰（文件範例、測試用的假金鑰也會命中），由 Arry 自己決定、自己開。Agent 把清單交給 Arry 就停。
+- Arry 確認是真的金鑰：照 `core-rules.md`〈API key 與本機 secrets 預設規則〉，先到該服務撤銷，再建立新的，新的只存進金鑰資料夾。撤銷與重建都由 Arry 做，Agent 不代做。
+- `skipped` 不是 0 時照實寫「這幾個檔沒掃」與原因，不要當成沒有命中：`too-large`（單檔超過上限，可用 `--key-scan-max-mb` 調）、`time-limit`（整輪超過時間上限，可用 `--key-scan-seconds` 調）、`unreadable`。`missing` 列的是不存在的來源（例如沒用 bash 就沒有 `bash-history`）。
+- 沒掃到的範圍要寫進週報：只認九種常見金鑰格式（私鑰區塊開頭、Anthropic、OpenAI、GitHub、AWS access key、Google API、Slack、Groq、Hugging Face），其他服務的金鑰與一般密碼不會命中；被換行、跳脫字元或編碼切開的金鑰認不出來；超過 30 天沒動過的檔不開；其他工具自己的紀錄（瀏覽器、編輯器、終端機捲動紀錄、雲端服務端的對話紀錄、剪貼簿工具）都不在範圍內。沒命中只能寫「這次沒掃到」，不寫成「沒有外流」。
+
+### 第 5 項：授權清單
+
+- Agent 列得出來的（只列名稱）：`claude mcp list`、`~/.codex/config.toml` 裡的 MCP 與 plugin、`~/.gemini/config/mcp_config.json`；對照 `{{SYNC_ROOT}}/knowledge/我的工具清單.md`〈MCP 預設開關〉，清單上沒有的另外標出來。
+- 只有 Arry 看得到的：Google 帳號的第三方存取權、GitHub 的已授權 OAuth App、已安裝的 GitHub App 與個人存取權杖、claude.ai 與 ChatGPT 的 connector 頁。
+- 每一項標「留著」或「可以拿掉」。撤銷授權、移除 connector 都由 Arry 做；本機 MCP 要不要移除是提案。
+
+### 第 6 項：端點覆寫
+
+- 看的是有沒有設定把 Agent 或 SDK 的 API 請求改送到別的主機，或經過代理。這種設定生效後，對話內容與金鑰都會經過那台主機。
+- 檢查由 `cross-device-sync/scripts/audit-agent-parity.py` 負責，查哪些設定、讀哪些檔以它的說明為準（`--help` 與檔頭）。週報腳本只是呼叫它，把 `ENDPOINT_OVERRIDE` 那一行和底下的 `ENDPOINT <名稱> in <位置>` 原文轉述，所以這裡和第 3 項看到的會一致；輸出只有名稱與位置，沒有值。
+- 找不到那支腳本、或它沒印出這一行時，週報腳本改用自己的簡易檢查，輸出會標 `source=simple` 與「簡易檢查」：範圍比較小（環境變數、`~/.claude/settings.json` 的 `env`、`~/.codex/config.toml`、shell 設定檔、`~/.config/agent-tools/*.env`），只印設定名稱、出處與主機名稱，值不像主機名稱時印 `(unreadable)`。週報要寫明用的是簡易檢查。
+- 本機位址與 Arry 自己設的服務算正常；其他一律列入待確認，不自己移除。專案資料夾裡的設定是否在範圍內，以稽核腳本的說明為準；懷疑某個專案時另外看。
+
+## 寫進週報的格式
+
+放在〈資料層健檢〉後面，獨立一段，不佔待拍板名額：
+
+```markdown
+## 每月資安體檢
+- 體檢日期：YYYY-MM-DD
+- 兩步驟驗證（主信箱、GitHub）：[Arry 回報的結果；還沒看就寫「待 Arry 確認」]
+- 護欄與一致性：[兩支腳本的結束代碼與不正常的行；全部正常就寫「全部正常」]
+- 金鑰：[資料夾權限；KEY_SCAN 掃了幾個檔、幾個有命中、幾個沒掃與原因；Arry 看過後幾個是真的]
+- 授權清單：[本機 MCP 幾個、清單外的有哪些；帳號端由 Arry 回報]
+- 端點覆寫：[`ENDPOINT_OVERRIDE` 那一行與底下各項；用簡易檢查時註明]
+- 待處理：[需要 Arry 動手的事；沒有就寫「沒有」]
+```
+
+- 先在對話裡把清單列出來請 Arry 逐項確認，再照週報既有的寫檔規則（Arry 同意後才寫、不覆蓋同名檔、同週重跑寫進「重跑紀錄」）一起存。不另開資料夾，也不另存一份體檢檔。
+- 六項都有結果（第 1、2、5 項要有 Arry 的回報）才把日期填進「體檢日期」。還有項目沒確認就寫 `體檢日期：未完成`：這樣不算紀錄，下週的週報會再提醒一次。
+- 需要 Arry 動手、而且有風險的事（真的外流的金鑰、不認得的端點或授權）同時列進〈需要你拍板〉，照最多三件的規則排序；其餘留在這一段的「待處理」。
+AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_REFERENCES_MONTHLY_SECURITY_CHECKUP_MD_81B169DE53
 
 # agent-weekly-review/scripts/collect_weekly_signals.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/collect_weekly_signals.py")"
@@ -305,10 +414,25 @@ or deletes anything.
 Usage:
   collect_weekly_signals.py --projects-root DIR --sync-root DIR [--vault DIR]
                             [--days 7] [--trend CSV] [--transcripts] [--json]
+                            [--security-checkup] [--key-scan-days 30] [--key-scan-detail]
+                            [--key-scan-seconds 600] [--key-scan-max-mb 2048] [--home DIR]
 
 --trend        prints the previous row of an existing trend CSV, and the decisions and
                next-week items of the latest earlier report in the same folder, so the
                review can check what happened to them; it does not append.
+               With --trend it also prints SECURITY_CHECKUP: whether a report in that
+               folder already records a monthly security checkup dated in this month.
+--security-checkup  the two machine-readable parts of the monthly checkup. KEY_SCAN counts
+               well-known key formats in the last --key-scan-days days of local session
+               transcripts (Claude project folders with subagents/ and tool-results/, Codex
+               sessions, archived sessions and history.jsonl, AntiGravity conversations),
+               tool logs and shell history: file names, kinds and counts only.
+               --key-scan-detail adds line number, kind, first four characters and length
+               per hit, never the key. Files are read in fixed-size pieces; a file over
+               --key-scan-max-mb and whatever is left after --key-scan-seconds are listed
+               as skipped. ENDPOINT_OVERRIDE passes on what cross-device-sync's
+               audit-agent-parity.py reports; only when that script is missing does a
+               simple check in this file run, marked source=simple.
 Always lists Claude Code's native auto-memory folders (~/.claude/projects/*/memory, plus
 the folder named by autoMemoryDirectory in ~/.claude/settings.json when set) that
 hold notes, since those stay outside the shared memory layer, and counts what sits in
@@ -324,7 +448,7 @@ AntiGravity's native memory spots (~/.gemini/config/memory.txt and
                are skipped. Output stays on this machine; quote at most a few words in the report.
 """
 from __future__ import annotations
-import csv, argparse, datetime as dt, importlib.util, json, os, re, subprocess, sys
+import csv, argparse, datetime as dt, importlib.util, json, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
 
 WINDOW_FMT = "%Y-%m-%d"
@@ -613,6 +737,303 @@ def previous_report(trend: Path | None, this_week: str) -> dict | None:
             "next_week": section(text, "下週只做三件事")}
 
 
+# A record line starts with the label (after an optional list marker or bold marker), so
+# "上次體檢日期" and "下次體檢日期" are not records. The date may use - or /, need not be
+# zero-padded, and may be wrapped in bold.
+CHECKUP_LINE = re.compile(
+    r"^\s*(?:[-*+]\s+)?(?:\*\*)?體檢日期(?:\*\*)?\s*[:：]\s*(?:\*\*)?\s*(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?!\d)")
+CHECKUP_RECENT_DAYS = 14
+
+
+def security_checkup(report_dir: Path | None, today: dt.date) -> dict:
+    """Whether a weekly report already records a monthly security checkup for this month.
+
+    The record is a line "體檢日期：YYYY-MM-DD" in a report (`*-W*.md`) of the report folder.
+    A line without a date, or one that also says 未完成, is not a record; a date after
+    `today` is ignored as a typo; the month comes from that date, not from the file name,
+    because an ISO week can straddle two months. `due` is None when there is no report
+    folder to read. `recent` is True when a checkup is due by the calendar but the last
+    one was less than 14 days ago (done at the end of last month), so the person may skip.
+    """
+    none = {"due": None, "last": None, "file": None, "days_since": None, "recent": False}
+    if report_dir is None or not report_dir.is_dir():
+        return none
+    last, last_file = None, None
+    for report in sorted(report_dir.glob("*-W*.md")):
+        try:
+            text = report.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        for line in text.splitlines():
+            m = CHECKUP_LINE.match(line)
+            if not m or "未完成" in line:
+                continue
+            try:
+                day = dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+            except ValueError:
+                continue
+            if day <= today and (last is None or day > last):
+                last, last_file = day, report.name
+    due = last is None or (last.year, last.month) != (today.year, today.month)
+    days = (today - last).days if last else None
+    return {"due": due, "last": last.isoformat() if last else None, "file": last_file,
+            "days_since": days, "recent": bool(due and days is not None and days < CHECKUP_RECENT_DAYS)}
+
+
+# Well-known key formats only; a hit is a lead for a person to check, not a verdict.
+# Each entry: kind, the literal prefixes a key of that kind starts with, and the full
+# pattern. The scan jumps from one literal prefix to the next with a plain byte search and
+# tries the pattern only there; running nine patterns over every byte of gigabytes of
+# transcripts takes minutes. The guards around the AWS and Google forms keep base64 runs
+# (inline images, encoded blobs) from counting as keys.
+KEY_FORMATS = [(kind, prefixes, re.compile(rx)) for kind, prefixes, rx in (
+    ("private-key-block", (b"-----BEGIN ",), rb"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----"),
+    ("anthropic", (b"sk-ant-",), rb"sk-ant-[A-Za-z0-9_-]{24,}"),
+    ("openai", (b"sk-proj-", b"sk-svcacct-", b"sk-admin-"), rb"sk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{24,}"),
+    ("github", (b"ghp_", b"gho_", b"ghu_", b"ghs_", b"ghr_", b"github_pat_"),
+     rb"gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,}"),
+    ("aws-access-key", (b"AKIA",), rb"(?<![A-Za-z0-9+/])AKIA[0-9A-Z]{16}(?![A-Za-z0-9+/=])"),
+    ("google-api", (b"AIza",), rb"(?<![A-Za-z0-9+/_-])AIza[0-9A-Za-z_-]{35}(?![A-Za-z0-9+/=_-])"),
+    ("slack", (b"xoxa-", b"xoxb-", b"xoxp-", b"xoxr-", b"xoxs-"), rb"xox[abprs]-[A-Za-z0-9-]{20,}"),
+    ("groq", (b"gsk_",), rb"(?<![A-Za-z0-9])gsk_[A-Za-z0-9]{40,}"),
+    ("hugging-face", (b"hf_",), rb"(?<![A-Za-z0-9])hf_[A-Za-z0-9]{30,}"),
+)]
+KEY_SCAN_CHUNK = 8 * 1024 * 1024       # bytes read at a time; memory use stays near this
+KEY_SCAN_OVERLAP = 4096                # tail carried into the next read, so a key cut by a read is still seen
+KEY_SCAN_MAX_BYTES = 2 * 1024 ** 3     # a bigger file is listed as skipped
+KEY_SCAN_MAX_SECONDS = 600             # the whole scan stops here; the rest is listed as skipped
+KEY_SCAN_DETAILS_PER_FILE = 20
+
+
+def find_key_formats(data: bytes, lo: int = 0, hi: int | None = None) -> list[tuple[int, str, str, int]]:
+    """Keys that start in data[lo:hi], as (position, kind, first four characters, length).
+
+    The first four characters are the public prefix of the format (or its start), enough
+    for a person to recognise the key without the output carrying the secret part.
+    """
+    hi = len(data) if hi is None else hi
+    found = []
+    for kind, prefixes, rx in KEY_FORMATS:
+        for prefix in prefixes:
+            pos = data.find(prefix, lo, min(len(data), hi + len(prefix) - 1))
+            while pos != -1:
+                m = rx.match(data, pos)  # a lookbehind still sees the byte before pos
+                if m:
+                    found.append((pos, kind, m.group(0)[:4].decode("ascii", "replace"), m.end() - pos))
+                pos = data.find(prefix, m.end() if m else pos + 1, min(len(data), hi + len(prefix) - 1))
+    found.sort()
+    return found
+
+
+def scan_stream(fh, chunk: int = KEY_SCAN_CHUNK, overlap: int = KEY_SCAN_OVERLAP,
+                deadline: float | None = None) -> tuple[dict[str, int], list[dict], bool]:
+    """Scan a binary stream with fixed-size reads; never holds more than chunk + overlap.
+
+    A key that starts in the last `overlap` bytes of a read is left for the next round,
+    where those bytes are carried over, so each key is counted once and a file without
+    line breaks is handled like any other. Returns (counts per kind, masked details with
+    line numbers, finished); finished is False when the deadline passed first.
+    """
+    overlap = max(1, min(overlap, chunk // 2))
+    counts: dict[str, int] = {}
+    details: list[dict] = []
+    carry, lo, line = b"", 0, 1
+    while True:
+        if deadline is not None and time.monotonic() > deadline:
+            return counts, details, False
+        block = fh.read(chunk)
+        final = len(block) < chunk
+        buf = carry + block
+        hi = len(buf) if final else max(lo, len(buf) - overlap)
+        seen, at = 0, 0
+        for pos, kind, head, length in find_key_formats(buf, lo, hi):
+            seen += buf.count(b"\n", at, pos)
+            at = pos
+            counts[kind] = counts.get(kind, 0) + 1
+            if len(details) < KEY_SCAN_DETAILS_PER_FILE:
+                details.append({"line": line + seen, "kind": kind, "head": head, "length": length})
+        if final:
+            return counts, details, True
+        keep_from = max(0, hi - 1)          # one byte before the unscanned part, for lookbehinds
+        line += buf.count(b"\n", 0, keep_from)
+        carry, lo = buf[keep_from:], hi - keep_from
+
+
+def key_scan_roots(home: Path | None = None) -> list[tuple[str, Path, str | None]]:
+    """(label, folder, glob) for folders, (label, file, None) for single files."""
+    # An explicit home (tests, --home) wins over CODEX_HOME, so a test never reads real sessions.
+    codex = home / ".codex" if home else Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    home = home or Path.home()
+    return [
+        # Everything under the project folders: sessions, subagents/ and tool-results/.
+        ("claude", home / ".claude" / "projects", "**/*"),
+        ("codex", codex / "sessions", "**/*.jsonl"),
+        ("codex-archived", codex / "archived_sessions", "**/*.jsonl"),
+        ("codex-history", codex / "history.jsonl", None),
+        ("antigravity", home / ".gemini" / "antigravity" / "conversations", "*.db"),
+        ("antigravity-cli", home / ".gemini" / "antigravity-cli" / "conversations", "*.db"),
+        ("tool-logs", home / ".local" / "share" / "agent-tools", "**/*.log"),
+        ("zsh-history", home / ".zsh_history", None),
+        ("bash-history", home / ".bash_history", None),
+    ]
+
+
+def key_exposure(since_date: dt.date, roots: list[tuple[str, Path, str | None]] | None = None,
+                 chunk: int = KEY_SCAN_CHUNK, overlap: int = KEY_SCAN_OVERLAP,
+                 max_bytes: int = KEY_SCAN_MAX_BYTES, max_seconds: float = KEY_SCAN_MAX_SECONDS) -> dict:
+    """Count well-known key formats in recent session transcripts, tool logs and shell history.
+
+    Reads raw bytes (sqlite conversation files included) in fixed-size pieces. For each
+    file with a hit it returns the source, the path below that source, kinds, count and
+    masked details (line, kind, first four characters, length); the key itself never
+    leaves this function. A file changed before `since_date` is not opened; a file over
+    `max_bytes`, an unreadable one, and everything left when `max_seconds` runs out are
+    listed under `skipped` with the reason.
+    """
+    roots = key_scan_roots() if roots is None else roots
+    deadline = time.monotonic() + max_seconds
+    out = {"scanned": 0, "missing": [], "skipped": [], "hits": []}
+    for label, root, pattern in roots:
+        if pattern is None:
+            files = [root] if root.is_file() else None
+        else:
+            files = sorted(f for f in root.glob(pattern)) if root.is_dir() else None
+        if files is None:
+            out["missing"].append(label)
+            continue
+        for f in files:
+            name = f.name if pattern is None else str(f.relative_to(root))
+            try:
+                st = f.stat()
+                if not f.is_file() or dt.date.fromtimestamp(st.st_mtime) < since_date:
+                    continue
+                if time.monotonic() > deadline:
+                    out["skipped"].append({"source": label, "file": name, "reason": "time-limit"})
+                    continue
+                if st.st_size > max_bytes:
+                    out["skipped"].append({"source": label, "file": name, "reason": "too-large"})
+                    continue
+                with f.open("rb") as fh:
+                    counts, details, finished = scan_stream(fh, chunk, overlap, deadline)
+            except OSError:
+                out["skipped"].append({"source": label, "file": name, "reason": "unreadable"})
+                continue
+            if finished:
+                out["scanned"] += 1
+            else:
+                out["skipped"].append({"source": label, "file": name, "reason": "time-limit"})
+            if counts:
+                out["hits"].append({"source": label, "file": name, "kinds": sorted(counts),
+                                    "count": sum(counts.values()), "details": details})
+    return out
+
+
+ENDPOINT_NAME = re.compile(r"(?:base_?url|api_?base|api_?host|endpoint)$|^(?:https?|all)_proxy$", re.I)
+ENDPOINT_LINE = re.compile(
+    r"^\s*(?:export\s+|set\s+-gx\s+)?[\"']?([A-Za-z_][\w.]*)[\"']?\s*[=:\s]\s*[\"']?([^\"'\s#,]+)")
+HOST_SHAPE = re.compile(
+    r"^(?:localhost|\[[0-9a-f:.]+\]|\d{1,3}(?:\.\d{1,3}){3}|[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)$")
+
+
+def endpoint_host(value: str) -> str:
+    """Only the host of an endpoint value, or a placeholder; the value itself is never returned.
+
+    Whatever stands before the last "@" of the authority (user name, password, a token
+    pasted there) is dropped, and so are port, path and query. A result that does not look
+    like a host name, localhost or an IP address is reported as (unreadable), so a secret
+    stored in the wrong setting cannot come out as a "host".
+    """
+    value = str(value).strip()
+    if "$" in value:
+        return "(variable)"
+    rest = re.sub(r"^[A-Za-z][\w+.-]*://", "", value)
+    authority = re.split(r"[/?#]", rest, maxsplit=1)[0].rsplit("@", 1)[-1].lower()
+    if authority.startswith("["):
+        host = authority[:authority.find("]") + 1]
+    else:
+        host = authority.split(":", 1)[0]
+    return host if HOST_SHAPE.match(host) else "(unreadable)"
+
+
+def endpoint_overrides(home: Path | None = None, environ: dict | None = None) -> list[dict]:
+    """Simple fallback check: settings that send an agent or SDK to another API host or a proxy.
+
+    Used only when cross-device-sync's audit script cannot be run (see endpoint_report).
+    Looks at the current environment, the `env` block of ~/.claude/settings.json, and text
+    settings read line by line: ~/.codex/config.toml, shell profiles and
+    ~/.config/agent-tools/*.env. Reports the setting name, where it was found and the host.
+    """
+    home = home or Path.home()
+    environ = dict(os.environ) if environ is None else environ
+    found = [{"where": "environment", "name": k, "host": endpoint_host(v)}
+             for k, v in sorted(environ.items()) if ENDPOINT_NAME.search(k) and str(v).strip()]
+    settings = home / ".claude" / "settings.json"
+    try:
+        env = json.loads(settings.read_text(encoding="utf-8")).get("env") or {}
+    except (OSError, ValueError, AttributeError):
+        env = {}
+    if isinstance(env, dict):
+        found += [{"where": "~/.claude/settings.json", "name": k, "host": endpoint_host(v)}
+                  for k, v in sorted(env.items()) if ENDPOINT_NAME.search(k) and str(v).strip()]
+    codex = Path(environ.get("CODEX_HOME") or home / ".codex")
+    files = [codex / "config.toml"] + [home / n for n in (
+        ".zshenv", ".zprofile", ".zshrc", ".zlogin", ".bash_profile", ".bashrc", ".profile")]
+    tools = home / ".config" / "agent-tools"
+    files += sorted(tools.glob("*.env")) if tools.is_dir() else []
+    for f in files:
+        try:
+            lines = f.read_text(encoding="utf-8", errors="ignore").splitlines()
+        except OSError:
+            continue
+        try:
+            where = "~/" + str(f.relative_to(home))
+        except ValueError:
+            where = f.name
+        for line in lines:
+            m = ENDPOINT_LINE.match(line)
+            if m and ENDPOINT_NAME.search(m.group(1)):
+                found.append({"where": where, "name": m.group(1), "host": endpoint_host(m.group(2))})
+    return found
+
+
+def endpoint_report(sync_root: Path, home: Path | None = None, environ: dict | None = None,
+                    audit_script: Path | None = None, timeout: int = 120) -> dict:
+    """Endpoint overrides as reported by cross-device-sync's audit-agent-parity.py.
+
+    That script owns the check (which settings count, where they are read); this one runs it
+    and passes on its `ENDPOINT_OVERRIDE` line and the `ENDPOINT …` lines below it, so the
+    scope is maintained in one place. `--codex-prompt-file` points at the null device so the
+    audit does not start Codex for a check this report does not use. Only when the script
+    is missing or gives no such line does the simple check in this file run instead, and the
+    result says so (`source` is "simple").
+    """
+    script = audit_script or sync_root / "skills" / "cross-device-sync" / "scripts" / "audit-agent-parity.py"
+    reason = "audit script not found"
+    if script.is_file():
+        env = dict(os.environ if environ is None else environ)
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        with tempfile.TemporaryDirectory() as empty:
+            cmd = [sys.executable, str(script), "--sync-root", str(sync_root),
+                   "--project-root", empty, "--codex-prompt-file", os.devnull]
+            if home is not None:
+                cmd += ["--home", str(home)]
+            try:
+                run = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
+                lines = run.stdout.splitlines()
+            except (OSError, subprocess.SubprocessError):
+                lines = []
+        for i, line in enumerate(lines):
+            if line.startswith("ENDPOINT_OVERRIDE"):
+                below = []
+                for more in lines[i + 1:]:
+                    if not more.strip().startswith("ENDPOINT "):
+                        break
+                    below.append(more.strip())
+                return {"source": "audit-agent-parity", "header": line.strip(), "lines": below}
+        reason = "audit script gave no ENDPOINT_OVERRIDE line"
+    return {"source": "simple", "reason": reason, "found": endpoint_overrides(home, environ)}
+
+
 def _user_texts_claude(f: Path):
     for line in f.open(encoding="utf-8", errors="ignore"):
         try:
@@ -711,6 +1132,52 @@ def positive_days(value: str) -> int:
     return days
 
 
+def print_security(result: dict, key_scan_days: int, key_scan_detail: bool = False) -> None:
+    sc = result["security_checkup"]
+    due = {True: "yes", False: "no", None: "unknown"}[sc["due"]]
+    note = {"yes": "本月還沒有體檢紀錄，這份週報要加〈每月資安體檢〉",
+            "no": "本月已體檢，不用再提醒",
+            "unknown": "沒有給 --trend 或週報資料夾不存在，改問使用者這個月做過沒"}[due]
+    extra = ""
+    if sc.get("recent"):
+        extra = f" recent=yes days_since={sc['days_since']}"
+        note = f"本月還沒有體檢紀錄，但上次體檢是 {sc['days_since']} 天前（{sc['last']}），可以問使用者要不要跳過這次"
+    print(f"SECURITY_CHECKUP due={due} last={sc['last'] or 'none'} file={sc['file'] or 'none'}{extra}  ({note})")
+    ks = result["key_scan"]
+    if ks is not None:
+        reasons: dict[str, int] = {}
+        for item in ks["skipped"]:
+            reasons[item["reason"]] = reasons.get(item["reason"], 0) + 1
+        why = ",".join(f"{k}:{v}" for k, v in sorted(reasons.items())) or "none"
+        print(f"KEY_SCAN days={key_scan_days} scanned={ks['scanned']} files_with_hits={len(ks['hits'])} "
+              f"skipped={len(ks['skipped'])} skipped_reasons={why} missing={','.join(ks['missing']) or 'none'}"
+              "  (只列檔名、種類與次數；Agent 不打開命中的檔，由使用者決定要不要看)")
+        for h in ks["hits"][:20]:
+            print(f"      ! {h['source']}: {h['file']} kinds={','.join(h['kinds'])} count={h['count']}")
+            if key_scan_detail:
+                for d in h["details"]:
+                    print(f"          line={d['line']} kind={d['kind']} head={d['head']} length={d['length']}")
+                if h["count"] > len(h["details"]):
+                    print(f"          … 另有 {h['count'] - len(h['details'])} 處沒列")
+        if len(ks["hits"]) > 20:
+            print(f"      … 另有 {len(ks['hits']) - 20} 個檔，用 --json 看完整清單")
+        for item in ks["skipped"][:10]:
+            print(f"      skipped: {item['source']}: {item['file']} ({item['reason']})")
+        if len(ks["skipped"]) > 10:
+            print(f"      … 另有 {len(ks['skipped']) - 10} 個檔沒掃，用 --json 看完整清單")
+    eo = result["endpoint_overrides"]
+    if eo is not None:
+        if eo["source"] == "audit-agent-parity":
+            print(f"{eo['header']}  (來源：cross-device-sync 的 audit-agent-parity.py，原文轉述；只有名稱與位置)")
+            for line in eo["lines"]:
+                print(f"      {line}")
+        else:
+            print(f"ENDPOINT_OVERRIDE source=simple found={len(eo['found'])}  "
+                  f"(簡易檢查：{eo['reason']}，範圍比稽核腳本小；只列設定名稱與主機)")
+            for e in eo["found"]:
+                print(f"      - {e['where']}: {e['name']} -> {e['host']}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--projects-root", required=True)
@@ -720,9 +1187,20 @@ def main() -> int:
     ap.add_argument("--trend")
     ap.add_argument("--transcripts", action="store_true")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--security-checkup", action="store_true",
+                    help="monthly checkup: scan recent transcripts and logs for key formats, list endpoint overrides")
+    ap.add_argument("--key-scan-days", type=positive_days, default=30)
+    ap.add_argument("--key-scan-detail", action="store_true",
+                    help="also print line, kind, first four characters and length of each hit (masked)")
+    ap.add_argument("--key-scan-seconds", type=positive_days, default=KEY_SCAN_MAX_SECONDS,
+                    help="stop the key scan after this many seconds; the rest is listed as skipped")
+    ap.add_argument("--key-scan-max-mb", type=positive_days, default=KEY_SCAN_MAX_BYTES // 1024 ** 2,
+                    help="skip a single file larger than this")
+    ap.add_argument("--home", help="read agent files for --security-checkup from this folder instead of the home folder (tests)")
     args = ap.parse_args()
 
     today = dt.date.today()
+    home = Path(args.home).expanduser() if args.home else None
     # The window is N calendar days including today, so N=7 means Mon..Sun, not 8 dates.
     since_date = today - dt.timedelta(days=args.days - 1)
     since = since_date.strftime(WINDOW_FMT)
@@ -747,6 +1225,12 @@ def main() -> int:
         "auto_memory": auto_memory(since_date),
         "antigravity_memory": antigravity_memory(),
         "transcripts": transcripts(since_date) if args.transcripts else None,
+        "security_checkup": security_checkup(trend.parent if trend else None, today),
+        "key_scan": (key_exposure(today - dt.timedelta(days=args.key_scan_days - 1),
+                                  key_scan_roots(home) if home else None,
+                                  max_bytes=args.key_scan_max_mb * 1024 ** 2, max_seconds=args.key_scan_seconds)
+                     if args.security_checkup else None),
+        "endpoint_overrides": endpoint_report(sync_root, home) if args.security_checkup else None,
     }
     metrics = {
         "week": week,
@@ -819,6 +1303,7 @@ def main() -> int:
             print(f"  {agent}: " + "  ".join(f"{d[5:]}={n}" for d, n in sorted(days.items())))
         for c in tr["correction_candidates"]:
             print(f"      ? {c['date']} {c['agent']}: {c['text']}")
+    print_security(result, args.key_scan_days, args.key_scan_detail)
     print(f"TREND HEADER {TREND_HEADER}  (repeat_errors 與 pending_decisions 由週報判斷後填入)")
     return 0
 
@@ -1146,8 +1631,405 @@ class AntigravityMemoryBytesTest(unittest.TestCase):
             self.assertEqual(got, {"lines": 2, "bytes": len(raw)})
 
 
-if __name__ == "__main__":
-    unittest.main()
+class SecurityCheckupTest(unittest.TestCase):
+    """本月是否已有體檢紀錄：看週報裡行首「體檢日期：YYYY-MM-DD」那一行的日期。"""
+
+    TODAY = dt.date(2026, 12, 12)
+
+    def _dir(self, files: dict) -> Path:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        for name, text in files.items():
+            (root / name).write_text(text, encoding="utf-8")
+        return root
+
+    def _due(self, text: str, today: dt.date | None = None):
+        return cws.security_checkup(self._dir({"2026-W49.md": text}), today or self.TODAY)["due"]
+
+    def test_no_folder_is_unknown(self):
+        self.assertIsNone(cws.security_checkup(None, self.TODAY)["due"])
+        self.assertIsNone(cws.security_checkup(Path("/nonexistent-weekly"), self.TODAY)["due"])
+
+    def test_empty_folder_is_due(self):
+        got = cws.security_checkup(self._dir({}), self.TODAY)
+        self.assertEqual(got, {"due": True, "last": None, "file": None, "days_since": None, "recent": False})
+
+    def test_record_this_month_is_not_due(self):
+        d = self._dir({"2026-W49.md": "# 週報\n\n## 每月資安體檢\n- 體檢日期：2026-12-05\n"})
+        got = cws.security_checkup(d, self.TODAY)
+        self.assertEqual(got, {"due": False, "last": "2026-12-05", "file": "2026-W49.md",
+                               "days_since": 7, "recent": False})
+
+    def test_accepted_ways_to_write_the_line(self):
+        for line in ("體檢日期：2026-12-05", "- 體檢日期: 2026-12-05", "* 體檢日期：2026/12/05", "  - 體檢日期：2026-12-5",
+                     "**體檢日期**：2026-12-05", "- **體檢日期：** 2026-12-05", "- 體檢日期：**2026-12-05**",
+                     "**體檢日期：2026/12/5**", "+ 體檢日期 ： 2026-12-05（Arry 已確認）"):
+            self.assertFalse(self._due(f"## 每月資安體檢\n{line}\n"), line)
+
+    def test_lines_that_are_not_a_record(self):
+        for line in ("- 體檢日期：未完成", "- 體檢日期：YYYY-MM-DD", "- 體檢日期：2026-12-05（未完成，兩步驟驗證待確認）",
+                     "- 上次體檢日期：2026-12-05", "- 下次體檢日期：2026-12-05", "上次的體檢日期：2026-12-05",
+                     "> 說明：填「體檢日期：2026-12-05」這種格式", "- 預計體檢日期：2026-12-05",
+                     "- 體檢日期：2026-12-051", "- 體檢日期 2026-12-05"):
+            self.assertTrue(self._due(f"## 每月資安體檢\n{line}\n"), line)
+
+    def test_record_last_month_is_due_and_reports_last(self):
+        d = self._dir({"2026-W45.md": "## 每月資安體檢\n- 體檢日期: 2026-11-08\n"})
+        got = cws.security_checkup(d, self.TODAY)
+        self.assertEqual((got["due"], got["last"], got["days_since"], got["recent"]), (True, "2026-11-08", 34, False))
+
+    def test_checkup_late_last_month_is_due_but_marked_recent(self):
+        d = self._dir({"2026-W48.md": "- 體檢日期：2026-11-28\n"})
+        got = cws.security_checkup(d, dt.date(2026, 12, 1))
+        self.assertEqual((got["due"], got["last"], got["days_since"], got["recent"]), (True, "2026-11-28", 3, True))
+        # 滿 14 天就不再加註
+        got = cws.security_checkup(d, dt.date(2026, 12, 12))
+        self.assertEqual((got["due"], got["days_since"], got["recent"]), (True, 14, False))
+        got = cws.security_checkup(d, dt.date(2026, 12, 11))
+        self.assertEqual((got["days_since"], got["recent"]), (13, True))
+
+    def test_same_month_of_another_year_is_due(self):
+        d = self._dir({"2025-W50.md": "體檢日期：2025-12-10\n"})
+        self.assertTrue(cws.security_checkup(d, self.TODAY)["due"])
+
+    def test_month_comes_from_the_date_not_the_file_name(self):
+        # 2026-W49 從 11-30 起算；12 月 1 號做的體檢寫在這份裡，算 12 月的紀錄。
+        self.assertFalse(self._due("體檢日期：2026-12-01\n", dt.date(2026, 12, 20)))
+        # 11-30 做的寫在同一份週報裡，就不算 12 月的。
+        self.assertTrue(self._due("體檢日期：2026-11-30\n", dt.date(2026, 12, 20)))
+
+    def test_future_and_impossible_dates_are_ignored(self):
+        d = self._dir({"2026-W50.md": "體檢日期：2026-12-31\n體檢日期：2026-13-40\n"})
+        got = cws.security_checkup(d, self.TODAY)
+        self.assertEqual((got["due"], got["last"]), (True, None))
+
+    def test_record_in_a_rerun_section_and_latest_wins(self):
+        d = self._dir({
+            "2026-W45.md": "體檢日期：2026-11-08\n",
+            "2026-W50.md": "## 重跑紀錄\n### 每月資安體檢\n體檢日期：2026-12-12\n",
+            "_trend.csv": "體檢日期：2026-12-01\n",
+            "notes.md": "體檢日期：2026-12-02\n",
+        })
+        got = cws.security_checkup(d, self.TODAY)
+        self.assertEqual((got["due"], got["last"], got["file"]), (False, "2026-12-12", "2026-W50.md"))
+
+    def test_printed_line(self):
+        base = {"key_scan": None, "endpoint_overrides": None}
+        none = {"days_since": None, "recent": False}
+        for sc, want in (({"due": True, "last": None, "file": None, **none}, "SECURITY_CHECKUP due=yes last=none file=none  "),
+                         ({"due": False, "last": "2026-12-05", "file": "2026-W49.md", "days_since": 7, "recent": False},
+                          "SECURITY_CHECKUP due=no last=2026-12-05 file=2026-W49.md  "),
+                         ({"due": True, "last": "2026-11-28", "file": "2026-W48.md", "days_since": 3, "recent": True},
+                          "SECURITY_CHECKUP due=yes last=2026-11-28 file=2026-W48.md recent=yes days_since=3  (本月還沒有體檢紀錄，但上次體檢是 3 天前"),
+                         ({"due": None, "last": None, "file": None, **none}, "SECURITY_CHECKUP due=unknown")):
+            shown = printed(cws.print_security, {**base, "security_checkup": sc}, 30)
+            self.assertIn(want, shown)
+            self.assertNotIn("KEY_SCAN", shown)
+
+
+def printed(func, *args, **kwargs) -> str:
+    import contextlib, io
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        func(*args, **kwargs)
+    return buf.getvalue()
+
+
+NO_CHECKUP = {"due": True, "last": None, "file": None, "days_since": None, "recent": False}
+
+
+class KeyExposureTest(unittest.TestCase):
+    """假金鑰都在執行時拼出來，測試檔本身不含任何完整的金鑰格式。"""
+
+    FAKE = {
+        "anthropic": "sk-" + "ant-" + "a1B2" * 8,
+        "github": "gh" + "p_" + "Z9y8" * 9,
+        "aws-access-key": "AK" + "IA" + "ABCDEFGH12345678",
+        "private-key-block": "-----BEGIN " + "RSA PRIVATE KEY-----",
+    }
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.since = dt.date.today() - dt.timedelta(days=29)
+        (self.root / "claude" / "proj").mkdir(parents=True)
+
+    def _roots(self):
+        return [("claude", self.root / "claude", "**/*"), ("agy", self.root / "agy", "*.db"),
+                ("gone", self.root / "gone", "*.log"), ("hist", self.root / "hist_file", None),
+                ("nohist", self.root / "no_such_history", None)]
+
+    def _write(self, rel: str, text: str) -> Path:
+        f = self.root / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(text.encode("utf-8") if isinstance(text, str) else text)
+        return f
+
+    def test_hits_report_kind_and_count_but_never_the_text(self):
+        self._write("claude/proj/a.jsonl",
+                    '{"text": "key ' + self.FAKE["anthropic"] + ' and ' + self.FAKE["github"] + '"}\n'
+                    '{"text": "again ' + self.FAKE["github"] + '"}\n')
+        self._write("claude/proj/clean.jsonl", '{"text": "sk-ant-short ghp_short AKIA123 task-force sk-proj"}\n')
+        self._write("agy/c.db", b"\x00\xff\x10" + self.FAKE["aws-access-key"].encode() + b"\x00"
+                    + self.FAKE["private-key-block"].encode())
+        got = cws.key_exposure(self.since, self._roots())
+        self.assertEqual(got["scanned"], 3)
+        self.assertEqual(got["missing"], ["gone", "hist", "nohist"])
+        self.assertEqual([{k: v for k, v in h.items() if k != "details"} for h in got["hits"]], [
+            {"source": "claude", "file": "proj/a.jsonl", "kinds": ["anthropic", "github"], "count": 3},
+            {"source": "agy", "file": "c.db", "kinds": ["aws-access-key", "private-key-block"], "count": 2},
+        ])
+        self.assertEqual(got["hits"][0]["details"], [
+            {"line": 1, "kind": "anthropic", "head": "sk-a", "length": len(self.FAKE["anthropic"])},
+            {"line": 1, "kind": "github", "head": "ghp_", "length": len(self.FAKE["github"])},
+            {"line": 2, "kind": "github", "head": "ghp_", "length": len(self.FAKE["github"])},
+        ])
+        result = {"security_checkup": NO_CHECKUP, "key_scan": got,
+                  "endpoint_overrides": {"source": "simple", "reason": "audit script not found", "found": []}}
+        plain = printed(cws.print_security, result, 30)
+        detail = printed(cws.print_security, result, 30, True)
+        self.assertIn("KEY_SCAN days=30 scanned=3 files_with_hits=2 skipped=0 skipped_reasons=none", plain)
+        self.assertIn("ENDPOINT_OVERRIDE source=simple found=0", plain)
+        self.assertNotIn("line=", plain)
+        self.assertIn("line=2 kind=github head=ghp_ length=" + str(len(self.FAKE["github"])), detail)
+        for fake in self.FAKE.values():
+            self.assertNotIn(fake, plain + detail + repr(got))
+            self.assertNotIn(fake[5:], plain + detail + repr(got))
+
+    def test_subagents_tool_results_and_single_history_files_are_scanned(self):
+        self._write("claude/proj/sess/subagents/agent-1.jsonl", self.FAKE["github"] + "\n")
+        self._write("claude/proj/sess/tool-results/out.txt", "x\ny\n" + self.FAKE["anthropic"] + "\n")
+        self._write("hist_file", ": 1700000000:0;export X=" + self.FAKE["github"] + "\n")
+        got = cws.key_exposure(self.since, self._roots())
+        self.assertEqual([(h["source"], h["file"], h["kinds"]) for h in got["hits"]], [
+            ("claude", "proj/sess/subagents/agent-1.jsonl", ["github"]),
+            ("claude", "proj/sess/tool-results/out.txt", ["anthropic"]),
+            ("hist", "hist_file", ["github"]),
+        ])
+        self.assertEqual(got["hits"][1]["details"][0]["line"], 3)
+
+    def test_old_files_are_not_opened(self):
+        old = self._write("claude/proj/old.jsonl", self.FAKE["anthropic"])
+        stamp = dt.datetime.combine(self.since - dt.timedelta(days=2), dt.time(12)).timestamp()
+        os.utime(old, (stamp, stamp))
+        got = cws.key_exposure(self.since, self._roots())
+        self.assertEqual((got["scanned"], got["hits"], got["skipped"]), (0, [], []))
+
+    def test_big_file_without_line_breaks_is_read_in_small_pieces(self):
+        # 一個沒有任何換行的大檔：金鑰散在各處，有些剛好被讀取邊界切開。
+        filler = "x" * 37
+        body = "".join(filler + " " + self.FAKE["github"] + " " for _ in range(60)) + self.FAKE["anthropic"]
+        self._write("claude/proj/big.bin", body)
+        calls = []
+
+        class Counting:
+            def __init__(self, fh): self.fh = fh
+            def read(self, n):
+                calls.append(n)
+                return self.fh.read(n)
+
+        for chunk, overlap in ((128, 64), (97, 48), (256, 100), (1024, 80)):
+            calls.clear()
+            with (self.root / "claude/proj/big.bin").open("rb") as fh:
+                counts, details, finished = cws.scan_stream(Counting(fh), chunk, overlap)
+            self.assertTrue(finished)
+            self.assertEqual(counts, {"github": 60, "anthropic": 1}, (chunk, overlap))
+            self.assertEqual({d["line"] for d in details}, {1})
+            self.assertEqual(set(calls), {chunk})          # 每次只讀固定大小
+            self.assertGreater(len(calls), len(body) // chunk)
+        got = cws.key_exposure(self.since, self._roots(), chunk=128, overlap=64)
+        self.assertEqual(got["hits"][0]["count"], 61)
+
+    def test_line_numbers_survive_piece_boundaries(self):
+        text = "".join(f"line {i}\n" for i in range(1, 200)) + self.FAKE["github"] + "\nmore\n" + self.FAKE["anthropic"] + "\n"
+        f = self._write("claude/proj/lines.jsonl", text)
+        for chunk in (64, 100, 4096):
+            with f.open("rb") as fh:
+                _, details, _ = cws.scan_stream(fh, chunk, 48)
+            self.assertEqual([(d["kind"], d["line"]) for d in details], [("github", 200), ("anthropic", 202)], chunk)
+
+    def test_size_limit_lists_the_file_as_skipped(self):
+        self._write("claude/proj/big.jsonl", self.FAKE["anthropic"] + "x" * 200)
+        self._write("claude/proj/small.jsonl", self.FAKE["github"])
+        got = cws.key_exposure(self.since, self._roots(), max_bytes=100)
+        self.assertEqual(got["scanned"], 1)
+        self.assertEqual(got["skipped"], [{"source": "claude", "file": "proj/big.jsonl", "reason": "too-large"}])
+        self.assertEqual([h["file"] for h in got["hits"]], ["proj/small.jsonl"])
+        shown = printed(cws.print_security, {"security_checkup": NO_CHECKUP, "key_scan": got, "endpoint_overrides": None}, 30)
+        self.assertIn("skipped=1 skipped_reasons=too-large:1", shown)
+        self.assertIn("skipped: claude: proj/big.jsonl (too-large)", shown)
+
+    def test_time_limit_lists_what_was_not_scanned(self):
+        for i in range(3):
+            self._write(f"claude/proj/f{i}.jsonl", self.FAKE["github"])
+        got = cws.key_exposure(self.since, self._roots(), max_seconds=-1)
+        self.assertEqual(got["scanned"], 0)
+        self.assertEqual([s["reason"] for s in got["skipped"]], ["time-limit"] * 3)
+        self.assertEqual(got["hits"], [])
+        shown = printed(cws.print_security, {"security_checkup": NO_CHECKUP, "key_scan": got, "endpoint_overrides": None}, 30)
+        self.assertIn("skipped=3 skipped_reasons=time-limit:3", shown)
+
+    def test_deadline_inside_a_file_marks_it_unfinished(self):
+        import io
+        counts, details, finished = cws.scan_stream(io.BytesIO(b"x" * 1000), 100, 10, deadline=0.0)
+        self.assertEqual((counts, details, finished), ({}, [], False))
+
+    def test_base64_runs_are_not_keys(self):
+        aws, google = self.FAKE["aws-access-key"], "AI" + "za" + "Sy" + "A1b2C3d4" * 4 + "x"
+        self._write("claude/proj/img.jsonl",
+                    "iVBORw0KGgo" + aws + "AAAAAElFTkSuQmCC\n" + "q83v/" + aws + "==\n" + "aGVsbG8" + google + "d29ybGQ=\n")
+        self.assertEqual(cws.key_exposure(self.since, self._roots())["hits"], [])
+        self._write("claude/proj/real.jsonl", 'aws_access_key_id = ' + aws + '\n"key": "' + google + '"\n')
+        got = cws.key_exposure(self.since, self._roots())["hits"]
+        self.assertEqual([(h["file"], h["kinds"], h["count"]) for h in got],
+                         [("proj/real.jsonl", ["aws-access-key", "google-api"], 2)])
+
+    def test_default_roots_stay_under_the_given_home(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("CODEX_HOME", None)
+            roots = cws.key_scan_roots(self.root)
+        self.assertEqual([r[0] for r in roots], ["claude", "codex", "codex-archived", "codex-history", "antigravity",
+                                                 "antigravity-cli", "tool-logs", "zsh-history", "bash-history"])
+        self.assertEqual({r[0]: r[2] for r in roots}["claude"], "**/*")
+        self.assertEqual([r[1].name for r in roots if r[2] is None], ["history.jsonl", ".zsh_history", ".bash_history"])
+        for _, path, _ in roots:
+            self.assertTrue(str(path).startswith(str(self.root)))
+
+
+class EndpointOverrideTest(unittest.TestCase):
+    def test_host_only_and_credentials_dropped(self):
+        self.assertEqual(cws.endpoint_host("https://user:pw@Proxy.Example.com:8443/v1?k=1"), "proxy.example.com")
+        self.assertEqual(cws.endpoint_host("http://127.0.0.1:8000/mcp"), "127.0.0.1")
+        self.assertEqual(cws.endpoint_host("localhost:11434"), "localhost")
+        self.assertEqual(cws.endpoint_host("http://[::1]:8080/x"), "[::1]")
+        self.assertEqual(cws.endpoint_host("${GATEWAY_URL}"), "(variable)")
+        # 密碼裡有 @：取最後一個 @ 之後
+        self.assertEqual(cws.endpoint_host("https://user:p@ss@w0rd@gw.example.org/v1"), "gw.example.org")
+
+    def test_a_value_that_is_not_a_host_is_never_printed(self):
+        token = "sk" + "-live-" + "A1b2C3d4E5f6"
+        for value in (token, "Bearer " + token, "https://" + token + "/v1", "user:" + token, token + "@", "true", "1",
+                      "https://exa mple.com", "http://-bad-.example", "https://host_with_underscore/v1", "@", ""):
+            got = cws.endpoint_host(value)
+            self.assertEqual(got, "(unreadable)", value)
+
+    def test_simple_check_finds_environment_settings_and_text_files(self):
+        with tempfile.TemporaryDirectory() as home:
+            home = Path(home)
+            (home / ".claude").mkdir()
+            (home / ".claude" / "settings.json").write_text(
+                '{"env": {"ANTHROPIC_BASE_URL": "https://relay.example.net/v1", "EDITOR": "vim"}}', encoding="utf-8")
+            (home / ".codex").mkdir()
+            (home / ".codex" / "config.toml").write_text(
+                '[model_providers.x]\nname = "x"\nbase_url = "https://gw.example.org/v1"\n# base_url = "https://old.example"\n',
+                encoding="utf-8")
+            (home / ".zshrc").write_text(
+                'export OPENAI_BASE_URL="https://tok:en@mirror.example.com/v1"\nexport PATH="$HOME/bin:$PATH"\n'
+                'alias endpoint="echo hi"\n', encoding="utf-8")
+            (home / ".zlogin").write_text("export GEMINI_API_ENDPOINT=not-a-host-value\n", encoding="utf-8")
+            (home / ".config" / "agent-tools").mkdir(parents=True)
+            (home / ".config" / "agent-tools" / "python-tools.env").write_text(
+                "export OLLAMA_API_BASE=http://localhost:11434\n", encoding="utf-8")
+            env = {"HTTPS_PROXY": "http://u:p@proxy.corp.example:3128", "HOME": str(home),
+                   "GROQ_API_KEY": "not-an-endpoint", "EMPTY_BASE_URL": " "}
+            got = cws.endpoint_overrides(home, env)
+        self.assertEqual(got, [
+            {"where": "environment", "name": "HTTPS_PROXY", "host": "proxy.corp.example"},
+            {"where": "~/.claude/settings.json", "name": "ANTHROPIC_BASE_URL", "host": "relay.example.net"},
+            {"where": "~/.codex/config.toml", "name": "base_url", "host": "gw.example.org"},
+            {"where": "~/.zshrc", "name": "OPENAI_BASE_URL", "host": "mirror.example.com"},
+            {"where": "~/.zlogin", "name": "GEMINI_API_ENDPOINT", "host": "(unreadable)"},
+            {"where": "~/.config/agent-tools/python-tools.env", "name": "OLLAMA_API_BASE", "host": "localhost"},
+        ])
+        self.assertNotIn("tok", repr(got))
+        self.assertNotIn("u:p", repr(got))
+        self.assertNotIn("not-a-host-value", repr(got))
+
+    def test_clean_home_finds_nothing_and_broken_settings_do_not_crash(self):
+        with tempfile.TemporaryDirectory() as home:
+            home = Path(home)
+            self.assertEqual(cws.endpoint_overrides(home, {}), [])
+            (home / ".claude").mkdir()
+            (home / ".claude" / "settings.json").write_text("[1, 2", encoding="utf-8")
+            self.assertEqual(cws.endpoint_overrides(home, {}), [])
+            (home / ".claude" / "settings.json").write_text('["a list"]', encoding="utf-8")
+            self.assertEqual(cws.endpoint_overrides(home, {}), [])
+
+
+class EndpointReportTest(unittest.TestCase):
+    """端點覆寫以 cross-device-sync 的稽核腳本為準，這裡只轉述；找不到才用簡易檢查。"""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.home = self.root / "home"
+        (self.home / ".claude").mkdir(parents=True)
+        (self.home / ".claude" / "settings.json").write_text(
+            '{"env": {"ANTHROPIC_BASE_URL": "https://relay.example.net/v1"}}', encoding="utf-8")
+        self.env = {"PATH": os.environ.get("PATH", ""), "HOME": str(self.home)}
+
+    def _stub(self, body: str) -> Path:
+        script = self.root / "audit-stub.py"
+        script.write_text("import sys\n" + body, encoding="utf-8")
+        return script
+
+    def test_relays_the_audit_lines_and_passes_home_and_null_prompt_file(self):
+        stub = self._stub(
+            "print('MCP_PARITY required_missing=none')\n"
+            "print('ENDPOINT_OVERRIDE warn=2')\n"
+            "print('  ENDPOINT ANTHROPIC_BASE_URL in environment')\n"
+            "print('  ENDPOINT model_provider in ~/.codex/config.toml')\n"
+            "print('OTHER_CHECK ok')\n"
+            "print('  ENDPOINT not-part-of-the-block')\n"
+            "print('ARGS ' + ' '.join(sys.argv[1:]))\n")
+        got = cws.endpoint_report(self.root, self.home, self.env, audit_script=stub)
+        self.assertEqual(got, {"source": "audit-agent-parity", "header": "ENDPOINT_OVERRIDE warn=2",
+                               "lines": ["ENDPOINT ANTHROPIC_BASE_URL in environment",
+                                         "ENDPOINT model_provider in ~/.codex/config.toml"]})
+        shown = printed(cws.print_security, {"security_checkup": NO_CHECKUP, "key_scan": None, "endpoint_overrides": got}, 30)
+        self.assertIn("ENDPOINT_OVERRIDE warn=2  (來源：cross-device-sync", shown)
+        self.assertIn("      ENDPOINT model_provider in ~/.codex/config.toml", shown)
+        self.assertNotIn("簡易檢查", shown)
+
+    def test_arguments_given_to_the_audit(self):
+        stub = self._stub("print('ENDPOINT_OVERRIDE none')\nprint('  ENDPOINT ' + '|'.join(sys.argv[1:]))\n")
+        got = cws.endpoint_report(self.root, self.home, self.env, audit_script=stub)
+        args = got["lines"][0].removeprefix("ENDPOINT ").split("|")
+        self.assertEqual(args[args.index("--sync-root") + 1], str(self.root))
+        self.assertEqual(args[args.index("--home") + 1], str(self.home))
+        self.assertEqual(args[args.index("--codex-prompt-file") + 1], os.devnull)
+        self.assertIn("--project-root", args)
+        got = cws.endpoint_report(self.root, None, self.env, audit_script=stub)
+        self.assertNotIn("--home", got["lines"][0])
+
+    def test_missing_script_falls_back_to_the_simple_check_and_says_so(self):
+        got = cws.endpoint_report(self.root, self.home, self.env)   # self.root has no skills/ folder
+        self.assertEqual(got["source"], "simple")
+        self.assertEqual(got["reason"], "audit script not found")
+        self.assertEqual(got["found"], [{"where": "~/.claude/settings.json", "name": "ANTHROPIC_BASE_URL",
+                                         "host": "relay.example.net"}])
+        shown = printed(cws.print_security, {"security_checkup": NO_CHECKUP, "key_scan": None, "endpoint_overrides": got}, 30)
+        self.assertIn("ENDPOINT_OVERRIDE source=simple found=1  (簡易檢查：audit script not found", shown)
+        self.assertNotIn("relay.example.net/v1", shown)
+
+    def test_script_that_fails_or_prints_no_such_line_falls_back(self):
+        for body in ("sys.exit(3)\n", "print('MCP_PARITY ok')\n", "raise SystemExit('boom')\n"):
+            got = cws.endpoint_report(self.root, self.home, self.env, audit_script=self._stub(body))
+            self.assertEqual((got["source"], got["reason"]), ("simple", "audit script gave no ENDPOINT_OVERRIDE line"))
+
+    def test_real_audit_script_reports_the_fake_home(self):
+        sync_root = HERE.parents[2]
+        real = sync_root / "skills" / "cross-device-sync" / "scripts" / "audit-agent-parity.py"
+        if not real.is_file():
+            self.skipTest("cross-device-sync is not installed next to this skill")
+        got = cws.endpoint_report(sync_root, self.home, self.env)
+        self.assertEqual(got["source"], "audit-agent-parity")
+        self.assertTrue(got["header"].startswith("ENDPOINT_OVERRIDE warn="), got["header"])
+        self.assertTrue(any("ANTHROPIC_BASE_URL" in line and "settings.json" in line for line in got["lines"]), got["lines"])
+        self.assertNotIn("relay.example.net", repr(got))
 AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_COLLECT_WEEKLY_SIGNALS_PY_98F2969BD6
 
 test -f "{{SYNC_ROOT}}/skills/agent-weekly-review/SKILL.md" && echo "agent-weekly-review installed for Codex, Claude, and AntiGravity"

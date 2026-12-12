@@ -173,7 +173,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/yaml-image-deck/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/SKILL.md" <<'AGENT_LAZYPACK_YAML_IMAGE_DECK_SKILL_MD_0E95F5A366'
 ---
 name: yaml-image-deck
-description: "用結構化 YAML 設計系統與版位登錄產生一致的圖像優先簡報。觸發：YAML 圖像簡報、NotebookLM 風格圖像簡報、全圖 PPTX、固定視覺語法、黃金樣張鎖定、批次圖卡。"
+description: "觸發：YAML 圖像簡報、NotebookLM／Gemini Notebook 風格圖像簡報、全圖 PPTX、固定視覺語法、黃金樣張、批次圖卡。用 YAML 設計系統產生風格一致的圖像簡報。"
 ---
 
 # YAML Image Deck
@@ -187,7 +187,7 @@ description: "用結構化 YAML 設計系統與版位登錄產生一致的圖像
 
 ## 什麼時候用、什麼時候不用
 
-- 用：YAML 圖像簡報、NotebookLM 風格的圖片式簡報、全圖 PPTX、固定視覺語法加受控版型、黃金樣張鎖風格、任何主題的批次圖片頁。
+- 用：YAML 圖像簡報、Gemini Notebook（原 NotebookLM）風格的圖片式簡報、全圖 PPTX、固定視覺語法加受控版型、黃金樣張鎖風格、任何主題的批次圖片頁。
 - 不用：要 SOIL 教學節奏與六引擎 → `soil-image-deck`；以可編輯文字與物件為主 → `soil-general-deck`；
   互動網頁 → `soil-html-deck`；單張資訊圖 → `visual-prompt-kit` 的 infographic 版位。
 - 打包與轉圖複查用 `soil-image-deck` 的腳本，兩個技能要一起安裝。

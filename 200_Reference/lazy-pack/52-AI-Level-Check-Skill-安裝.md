@@ -20947,7 +20947,7 @@ Antigravity 預設是人在鍵盤前用的；排程／bot 若之後出現獨立 
 
 | 來源 | 發現 | 不修會怎樣 | 本機版做法 |
 | :-- | :-- | :-- | :-- |
-| Codex | `codex exec` 的 `session_meta` 改寫 `thread_source: user`（14 天內 354 則） | 上游規則先信 `user`，exec 全被算成本人操作，automation 變 0 | 先看 `originator`／`source` 是不是 exec，再看 `thread_source`；`thread_source: automation`（Codex App 自動化）也算 automation |
+| Codex | `codex exec` 的 `session_meta` 改寫 `thread_source: user`（14 天內 354 則） | 上游規則先信 `user`，exec 全被算成本人操作，automation 變 0 | 先看 `originator`／`source` 是不是 exec，再看 `thread_source`；`thread_source: automation`（ChatGPT 桌面 App 裡的 Codex 的自動化）也算 automation |
 | Codex | 舊紀錄會被壓成 `*.jsonl.zst`，`archived_sessions/` 改成平放一層（14 天內 76 個壓縮檔） | 上游只讀分層的 `.jsonl`，最近封存的對話整批漏掉 | 兩種排列都掃；`.zst` 用 Python 3.14 起內建的 `compression.zstd` 讀，讀不到就計數並提醒 |
 | Claude Code | 子代理逐字稿在 `<專案>/<session>/subagents/agent-*.jsonl`（14 天內 485 個檔） | 只掃第一層，子代理永遠是 0 | 加掃這一層，一律算 subagent |
 | Claude Code | Claude Desktop 的排程任務一樣是 `entrypoint: claude-desktop`，首則 user 文字以 `<scheduled-task` 開頭、整則沒有 `origin.kind: human`（14 天內約 20 則） | 被算成本人操作，排程的提示詞變成「第一次交辦」 | 有排程標籤又沒有任何真人標記時算 automation；中途有人回話的仍算 human |
@@ -22607,7 +22607,7 @@ def classify_codex(meta):
     src = meta.get("source")
     if isinstance(src, dict) and "subagent" in src:
         return SUBAGENT
-    # 2026-12 本機實測：Codex App 的自動化寫 thread_source=automation；
+    # 2026-12 本機實測：ChatGPT 桌面 App 裡的 Codex 的自動化寫 thread_source=automation；
     # codex exec 新版也寫 thread_source=user（354 則），所以 exec 要先判，不能先信 user。
     if thread == "automation":
         return AUTOMATION

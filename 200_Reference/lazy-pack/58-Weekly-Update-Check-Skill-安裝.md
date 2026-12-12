@@ -161,7 +161,7 @@ Agent 讀完報告後要做的事：
 ## 三 Agent 執行
 
 - 共用步驟：同一支腳本、同一份設定檔、同一個報告資料夾；三個 Agent 讀到的是同一份報告。
-- Codex adapter：在終端機執行腳本；要排程時用 Codex App 的排程任務，見 `references/scheduling.md`。沙盒需要能寫入 Homebrew、npm 全域與報告資料夾，否則改請使用者在終端機跑。
+- Codex adapter：在終端機執行腳本；要排程時用 ChatGPT 桌面 App 裡的 Codex 的排程任務，見 `references/scheduling.md`。沙盒需要能寫入 Homebrew、npm 全域與報告資料夾，否則改請使用者在終端機跑。
 - Claude adapter：用 Bash 執行；排程用 Claude 桌面版的排程任務，並在 `~/.claude/settings.json` 只放行這一支腳本的路徑。
 - AntiGravity adapter：在終端機執行腳本並讀報告；沒有可用的排程時，用 launchd 範本讓 macOS 自己每週跑，AntiGravity 只負責事後讀報告。
 - Fallback：任何 Agent 都不能跑時，使用者可以在終端機自己執行同一支腳本，再請 Agent 讀報告。
@@ -288,9 +288,9 @@ cat > "{{SYNC_ROOT}}/skills/weekly-update-check/references/scheduling.md" <<'AGE
 2. 在 `~/.claude/settings.json` 的 `permissions.allow` 只放行這一支腳本，例如 `Bash(bash "<腳本完整路徑>":*)`，不要放行整個 `brew`、`npm`。設定變更要重開 App 才生效。
 3. 用「立即執行」跑一次，確認任務真的能啟動腳本並讀到報告。
 
-## Codex adapter：Codex App 排程任務
+## Codex adapter：ChatGPT 桌面 App 裡的 Codex 排程任務
 
-1. 在 Codex App 建立每週的排程任務，提示詞同上。
+1. 在 ChatGPT 桌面 App 裡的 Codex 建立每週的排程任務，提示詞同上。
 2. 確認排程執行時的權限設定能寫入 Homebrew、npm 全域安裝位置與報告資料夾；權限不夠時，改用 launchd 讓系統跑腳本，Codex 只負責事後讀報告。
 3. 手動觸發一次確認。
 

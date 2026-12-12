@@ -767,10 +767,12 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/notebooklm-architecture/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/notebooklm-architecture/SKILL.md" <<'AGENT_LAZYPACK_NOTEBOOKLM_ARCHITECTURE_SKILL_MD_0E95F5A366'
 ---
 name: notebooklm-architecture
-description: "觸發：NotebookLM 控制提示、Soul／Body Framework、來源檔、YAML 設定。建立可重用的架構來源檔。"
+description: "觸發：NotebookLM／Gemini Notebook 控制提示、Soul／Body Framework、來源檔、YAML 設定。建立可重用的架構來源檔。"
 ---
 
 # NotebookLM Architecture
+
+Gemini Notebook 是 NotebookLM 在 2026-07 改名後的名稱，兩個名字指同一個產品；本技能的檔名、指令與既有來源檔沿用舊名。
 
 ## Purpose
 
@@ -880,7 +882,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/notebooklm-architecture/agents/openai.
 cat > "{{SYNC_ROOT}}/skills/notebooklm-architecture/agents/openai.yaml" <<'AGENT_LAZYPACK_NOTEBOOKLM_ARCHITECTURE_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
   display_name: "NotebookLM Architecture"
-  short_description: "Create reusable NotebookLM Soul and Body framework source files."
+  short_description: "Gemini Notebook (NotebookLM) Soul/Body source files"
   default_prompt: "Create a NotebookLM framework source file for the requested role, thinking logic, teaching method, structure, or output format."
 AGENT_LAZYPACK_NOTEBOOKLM_ARCHITECTURE_AGENTS_OPENAI_YAML_DEB9755D27
 
@@ -1362,7 +1364,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/presentation-workflow/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/presentation-workflow/SKILL.md" <<'AGENT_LAZYPACK_PRESENTATION_WORKFLOW_SKILL_MD_0E95F5A366'
 ---
 name: presentation-workflow
-description: "觸發：簡報、規劃或健檢簡報、NotebookLM 簡報、YAML 控制簡報風格、參考圖萃取風格；要產 .pptx／.html 時轉交 SOIL 簡報技能。"
+description: "觸發：簡報、規劃或健檢簡報、NotebookLM／Gemini Notebook 簡報、YAML 控制簡報風格、參考圖萃取風格；要產 .pptx／.html 時轉交 SOIL 簡報技能。"
 ---
 
 # Presentation Workflow
@@ -1376,7 +1378,7 @@ Use this skill to analyze, plan and revise presentations, and to control Noteboo
 
 ## 產出格式分派（先看這裡）
 
-這個技能負責規劃、健檢、NotebookLM YAML 與風格萃取。使用者要的成品是檔案時，交給對應的技能，把已經想好的受眾、目的、頁數與逐頁大綱一起帶過去，對方不必重做：
+這個技能負責規劃、健檢、NotebookLM YAML 與風格萃取。Gemini Notebook 是 NotebookLM 在 2026-07 改名後的名稱，兩個名字指同一個產品；本技能的檔名、指令與既有來源檔沿用舊名。使用者要的成品是檔案時，交給對應的技能，把已經想好的受眾、目的、頁數與逐頁大綱一起帶過去，對方不必重做：
 
 | 使用者要的成品 | 交給 |
 |---|---|
@@ -1565,7 +1567,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/presentation-workflow/agents/openai.ya
 cat > "{{SYNC_ROOT}}/skills/presentation-workflow/agents/openai.yaml" <<'AGENT_LAZYPACK_PRESENTATION_WORKFLOW_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
   display_name: "Presentation Workflow"
-  short_description: "NotebookLM YAML slide control"
+  short_description: "Gemini Notebook (NotebookLM) YAML slide control"
   default_prompt: "Use $presentation-workflow to create a NotebookLM YAML style specification for this presentation."
 AGENT_LAZYPACK_PRESENTATION_WORKFLOW_AGENTS_OPENAI_YAML_DEB9755D27
 

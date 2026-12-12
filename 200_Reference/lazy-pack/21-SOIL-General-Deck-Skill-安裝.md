@@ -119,7 +119,7 @@ metadata:
 
 ## 什麼時候不用
 
-- 要 NotebookLM 產生簡報、寫 NotebookLM YAML 風格規格：用 `presentation-workflow`。
+- 要 Gemini Notebook（原 NotebookLM）產生簡報、寫 NotebookLM YAML 風格規格：用 `presentation-workflow`。
 - 要單一 .html 網頁簡報或互動簡報：用 `soil-html-deck`。
 - SOIL 教學內容但每頁都是整頁 AI 圖：用 `soil-image-deck`；非 SOIL 的 YAML 全圖簡報：用 `yaml-image-deck`。
 - 要簡報裡嵌動畫或配套解說影片：用 `soil-motion-deck`。

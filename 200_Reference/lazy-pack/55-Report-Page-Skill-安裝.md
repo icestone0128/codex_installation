@@ -5,6 +5,7 @@
 > 2026-12-12 起（0.2.0）改字功能與存檔伺服器整份重寫成「修字模式」：點一段文字開小框改字，頁面結構不可編輯；伺服器改用新的寫回方式、預設埠與歷史資料夾。舊版留下的 `.bak/` 資料夾不會再被使用，可自行移到垃圾桶。
 > 同日 0.3.0 重新設計技能說明的骨架：以「一頁回答三個問題」與「球在誰手上」取代原本的兩種模式與狀態用語，頁型改為挑選頁、交接頁、釐清頁。
 > 同日 0.3.1：`check_report.py` 會擋下被切壞的檔（標籤沒關、沒有內文、頁內程式語法錯）；存檔伺服器支援影音拖曳播放；修字輸入框字級不小於 16px（避免手機對焦時放大）；瀏覽器測試多了 Firefox 與手機尺寸兩組。
+> 同日 0.3.2：存檔伺服器改成分塊送檔並支援 `ETag`／`If-Range`；`check_report.py` 多查頁內連結（目錄指到不存在的章節會擋下）、module 指令碼與寫在函式外的 `return`。
 
 ## 這個 Item 解決什麼
 
@@ -92,7 +93,7 @@ name: report-page
 description: "觸發：整理成一頁給我看、幫我比較方案、交代這次做了什麼、要我拍板。輸出單檔離線 HTML。"
 metadata:
   short-description: 把要人決定或驗收的事排成一頁離線 HTML
-  version: "0.3.1"
+  version: "0.3.2"
   last-updated: "2026-12-12"
 ---
 
@@ -198,7 +199,12 @@ metadata:
 | 深淺色 | 顏色變數在 `:root`、`@media (prefers-color-scheme: dark)` 裡的 `:root:not([data-theme="light"])`、`:root[data-theme="dark"]` 都有定義，頁面有切換鈕，預設跟系統 |
 | 標點 | 沒有 `font-feature-settings: "palt"`（它會把全形標點擠窄） |
 | 基本標記 | 有 `<title>` 與 viewport |
-| 檔案完整 | `<style>`、`<script>`、`<main>` 有開有關，`<body>` 與 `<main>` 裡有字，結尾的 `</body></html>` 要寫出來；本機有 `node` 時檢查頁內程式的語法。用取代改檔後切壞的頁面多半會在這裡被擋。CSS 大括號不成對、按鈕找不到對應程式、沒有 `node` 只會 WARN：看到就開頁面實際按一次 |
+| 檔案完整 | `<style>`、`<script>`、`<main>` 有開有關，`<body>` 與 `<main>` 裡有字，結尾的 `</body></html>` 要寫出來；本機有 `node` 時檢查頁內程式的語法（一般與 `type="module"` 都看，只編譯不執行；一般程式寫在函式外的 `return` 也會被擋）。用取代改檔後切壞的頁面多半會在這裡被擋。CSS 大括號不成對、按鈕找不到對應程式、沒有 `node` 或 `node` 跑不起來只會 WARN：看到就開頁面實際按一次 |
+| 頁內連結 | `<a href="#x">` 指到的 `id="x"` 要在頁面上，找不到就是 FAIL：目錄還在、它指的章節不見了。`href="#"` 與 `#top` 不檢查；同一個 `id` 出現兩次以上是 WARN（多半是同一段貼了兩次）；SVG 的 `<use href="#x">` 找不到 `id` 也是 WARN。`<template>` 裡的 `id` 不算在頁面上，也不列入重複 |
+
+找不到 `id` 的頁內連結在這幾種情況只印 WARN，因為目標可能是載入後才有、或根本不是位置：名字裡有 `/`、`=`、`!`（`#/tab/2`、`#tab=2`、`#!` 這類給程式讀的路由）；頁內程式寫到那個名字、會設定 `id`（`.id =`、`setAttribute("id"`）或會讀網址（`hashchange`、`location.hash`）；那個 `id` 只在 `<template>` 裡。代價是：頁內程式有這些寫法的頁，章節被挖掉時只會 WARN，不會 FAIL——看到這個 WARN 要實際點一次連結。
+
+**腳本擋不到的切壞**：`<main>` 中間少了一段、但前後標籤剛好還成對，只有在頁面有目錄（`.jump` 那類站內連結）而且連結指進那一段時才抓得到。沒有目錄的頁、或被挖掉的那段沒有任何連結指著，腳本照樣印 OK。用取代改過檔之後，自己把頁面從頭捲到尾看一次。
 
 **腳本看不到、要自己看的**：
 
@@ -213,7 +219,7 @@ metadata:
 - **怎麼用**：`assets/report-shell.html` 右上角 ✎ 進出修字模式（窄螢幕時按鈕排在畫面底部）。修字只作用在 `<main>` 裡的文字，報告內容要放在 `<main>` 裡。要點在字上才會開小框，點空白處沒有反應；Enter 完成、Esc 取消、點頁面其他地方也算完成。改過之後「存檔」鈕會一直留著並帶一個圓點，直到存好為止；也可以按 ⌘S／Ctrl+S。
 - **改得到什麼**：一次只改一小段文字的字，標籤、表格列、圖表這些結構都碰不到，按錯鍵頂多改壞那幾個字；貼進來的格式或標記也只會變成純文字。一句話中間夾了粗體或標籤時，前、中、後是三段，各點各改。不能改的有：程式碼區（`pre`、`code`）、按鈕、SVG 圖裡的字、表單欄位、保留原始換行的段落（`white-space: pre*`），以及加了 `data-no-fix` 的區塊；要刪整段、改結構或改這些地方，交給 Agent。
 - **存的是什麼**：當下頁面整理過的一份：不含修字小框與提示、不含深淺色的指定（`<html>` 上的 `data-theme` 一律拿掉，回到跟隨系統），摺疊區維持開檔時的狀態，不換行空白與全形空白原樣保留。第一次存檔後，瀏覽器會把標記寫成它的標準寫法（例如 `data-copy` 變成 `data-copy=""`），內容不變，之後靜態頁每次存檔都一致。兩種情況要先知道：頁面裡若有程式在載入後產生內容，產生出來的東西會被一起存進去；瀏覽器外掛（翻譯、深色、文法檢查）往頁面塞的東西也會。修字時用沒有這類外掛的視窗，存完用 `check_report.py` 再看一次。
-- **寫回原檔**：替使用者執行 `python3 scripts/serve_report.py <報告資料夾>`（預設埠 8642，被占用時加 `--port <別的埠>`），把它印出的網址給使用者；子資料夾裡的報告也會列出。它只聽 `127.0.0.1`，只覆蓋資料夾裡已經存在的 `.html`，覆蓋前把上一版放進 `_history/`（檔名帶子資料夾與時間，不會互相蓋掉）；`_history/`、點開頭的檔案與通往它們的連結都不對外提供。影音可以拖曳播放（支援單段的分段讀取）；整份檔案仍會讀進記憶體，幾百 MB 以上的影音請直接開檔看。
+- **寫回原檔**：替使用者執行 `python3 scripts/serve_report.py <報告資料夾>`（預設埠 8642，被占用時加 `--port <別的埠>`），把它印出的網址給使用者；子資料夾裡的報告也會列出。它只聽 `127.0.0.1`，只覆蓋資料夾裡已經存在的 `.html`，覆蓋前把上一版放進 `_history/`（檔名帶子資料夾與時間，不會互相蓋掉）；`_history/`、點開頭的檔案與通往它們的連結都不對外提供。影音可以拖曳播放：檔案分小塊邊讀邊送，不會整份讀進記憶體，分段請求只讀要的那一段（一次一段；一次要好幾段時回整份）。每個檔案的回應帶 `ETag`（由檔案大小與修改時間組成），播放器續傳時帶 `If-Range`，檔案沒變才接著送那一段，變了就重送整份；回應不帶 `Last-Modified`，所以用日期當 `If-Range` 一律拿到整份。
 - **寫不回去時**：直接雙擊開檔（網址是 `file://`）、伺服器拒絕，或頁面不是從這台電腦的 `127.0.0.1`／`localhost` 開的（這種情況不會送出寫回請求），都會改成下載一份新檔，原檔不變；提示會留在畫面上直到點掉，而且仍算「未存檔」，關頁面前瀏覽器會再問一次。
 - **拿掉修字的時機**：判準只有一個——讀者改了字會不會讓頁面變成錯的。數字要和來源一致的頁面、給外部看的頁面都屬於這種。刪掉 `data-fix-toggle` 與 `data-fix-keep` 兩顆按鈕即可，其餘功能照常。
 - **交付前**：開修字模式，頁面上用到的每一種元件各改一個字再存檔，然後對存出來的檔跑一次 `check_report.py`。剛進修字模式時左下角的提示不擋點擊，可以直接點它後面的字。
@@ -902,7 +908,7 @@ cat > "{{SYNC_ROOT}}/skills/report-page/references/visual-patterns.md" <<'AGENT_
 
 ### 頁面很長時
 
-超過五個段落時，在結論句下面放一列站內連結（範本的 `.jump`），點了跳到那一段；每個段落標題要有 `id`。不做固定在旁邊的目錄：它在窄螢幕會壓到內容，而讀者需要的只是「跳到我要看的那段」。
+超過五個段落時，在結論句下面放一列站內連結（範本的 `.jump`），點了跳到那一段；每個段落標題要有 `id`，而且整頁不重複。`check_report.py` 會拿這列連結去對 `id`：連結指到的 `id` 不在頁面上是 FAIL，同一個 `id` 出現兩次是 WARN。改段落標題的 `id` 或刪掉一段時，連結要一起改。還沒有網址的來源連結先寫 `href="#"`（不會被檢查），不要編一個 `#名字`。不做固定在旁邊的目錄：它在窄螢幕會壓到內容，而讀者需要的只是「跳到我要看的那段」。
 
 ## 二、數字怎麼來
 
@@ -966,12 +972,23 @@ FAIL (exit 1):
   - lacks <title> or a viewport meta tag
   - is structurally cut off (what a bad search-and-replace on the file leaves behind):
     a <style>, <script> or <main> that never closes, no <body>, no closing </body> or
-    </html>, a <body> or <main> with no readable text, or an inline script that does
-    not parse (checked with `node --check`; without node this is a WARN saying so)
+    </html>, a <body> or <main> with no readable text, or an inline script (plain or
+    type="module") that does not parse (checked with `node --check`; when node is
+    missing or cannot be run this is a WARN saying so)
+  - has a link inside the page, <a href="#x">, whose target is gone: no element has
+    id="x" (or <a name="x">). This is how a jump list shows that the section it points
+    at was cut out. href="#" and href="#top" always work and are not checked. It is
+    only a WARN when the page may make the target itself or reads the name as a route:
+    the name has "/", "=" or "!" in it (#/tab/2, #tab=2, #!), an inline script spells
+    the name out, sets an id (.id = or setAttribute("id") or reads the address
+    (hashchange, location.hash), or the id sits only inside a <template>
 WARN:
-  - CSS whose braces do not pair up, or a theme or fix button with no plain inline
-    script that mentions it (both can be a cut-off file, both can be a page written
-    another way, so look before shipping)
+  - CSS whose braces do not pair up, or a theme or fix button with no inline script
+    that mentions it (both can be a cut-off file, both can be a page written another
+    way, so look before shipping)
+  - the same id on more than one element (a link to it reaches only the first one);
+    ids inside <template> are not on the page and are left out of this count
+  - an SVG <use href="#x"> whose id is not on the page (the shape will not draw)
   - file larger than 1.5 MB, or a single base64 image larger than 200 KB
   - a <details> whose <summary> only says "more" instead of what it reveals
   - a left border 3px or wider (border-left, border-left-width, border-inline-start):
@@ -983,7 +1000,9 @@ not count, and a commented-out border does not warn.
 
 What it cannot see, and you still have to check by eye: horizontal scrolling at 375px,
 whether samples are really rendered, whether numbers were measured, whether each option
-states its cost.
+states its cost. It also cannot see a piece cut out of the middle of <main> when the tags
+around the hole still pair up and no link in the page pointed into the lost piece: a page
+with no jump list has nothing to compare against, so read the page after editing it.
 
 Usage: python3 check_report.py <report.html> [more.html ...]
 """
@@ -998,6 +1017,7 @@ import tempfile
 from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote
 
 NET = r"(?:https?:)?//"  # also catches protocol-relative //cdn.example.com
 EXTERNAL = [
@@ -1069,8 +1089,24 @@ def external_links(text: str) -> int:
     return count
 
 
+SCRIPT_KINDS = {"": "plain", "text/javascript": "plain", "application/javascript": "plain",
+                "module": "module"}
+ALWAYS_THERE = {"", "top"}  # href="#" and href="#top" go to the top of any page
+ROUTE_MARKS = set("/=!")  # #/tab/2, #tab=2, #!: an address a script reads, not a place on the page
+# an inline script that gives elements an id, or that reads the part after "#" itself
+MAKES_TARGETS = re.compile(r"\.id\s*=(?!=)|setAttribute\(\s*[\"'`]id[\"'`]|hashchange|location\.hash")
+# compiles a plain script without running it; unlike `node --check` it does not wrap the
+# code in a function, so a `return` outside any function is the error it is in a browser
+COMPILE_ONLY = ('const fs = require("fs"), vm = require("vm");'
+                'new vm.Script(fs.readFileSync(process.argv[1], "utf8"), {filename: process.argv[1]});')
+
+
 class Outline(HTMLParser):
-    """Counts opening and closing tags, and the readable characters inside <body>."""
+    """Counts opening and closing tags, and the readable characters inside <body>.
+
+    It also collects the CSS, each inline script as one piece with its kind ("plain" or
+    "module"), every id, and every link that points inside the page.
+    """
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -1081,19 +1117,43 @@ class Outline(HTMLParser):
         self.in_main = 0
         self.inside: list[str] = []
         self.css: list[str] = []
-        self.scripts: list[str] = []
-        self.plain_script = False
+        self.scripts: list[list[str]] = []  # [kind, body] for each inline script
+        self.kind = ""  # kind of the script being read, "" when it is not one we parse
         self.buttons: set = set()
+        self.ids: Counter = Counter()
+        self.names: set = set()
+        self.jumps: list[str] = []
+        self.shapes: list[str] = []  # ids that SVG <use> elements draw
+        self.in_template = 0
+        self.kept_aside: set = set()  # ids inside <template>: not on the page until a script copies them
 
     def handle_starttag(self, tag, attrs):
         self.opened[tag] += 1
-        names = {name for name, _ in attrs}
-        self.buttons |= names & {"data-theme-toggle", "data-fix-toggle", "data-fix-keep"}
+        given = dict(reversed(attrs))  # an attribute written twice: the first one counts, as in a browser
+        self.buttons |= given.keys() & {"data-theme-toggle", "data-fix-toggle", "data-fix-keep"}
+        if tag == "template":
+            self.in_template += 1
+        where = (given.get("href") or given.get("xlink:href") or "").strip()
+        if self.in_template:
+            if given.get("id"):
+                self.kept_aside.add(given["id"])
+        else:
+            if given.get("id"):
+                self.ids[given["id"]] += 1
+            if tag in {"a", "area"}:
+                if given.get("name"):
+                    self.names.add(given["name"])
+                if where.startswith("#"):
+                    self.jumps.append(where[1:].split(":~:")[0])  # ":~:text=" marks words, not a place
+            elif tag == "use" and where.startswith("#"):
+                self.shapes.append(where[1:])
         if tag == "main":
             self.in_main += 1
         if tag == "script":
-            kind = (dict(attrs).get("type") or "").strip().lower()
-            self.plain_script = "src" not in names and kind in {"", "text/javascript", "application/javascript"}
+            wanted = SCRIPT_KINDS.get((given.get("type") or "").strip().lower(), "")
+            self.kind = "" if "src" in given else wanted
+            if self.kind:
+                self.scripts.append([self.kind, ""])
         if tag in {"body", "style", "script"}:
             self.inside.append(tag)
 
@@ -1101,6 +1161,10 @@ class Outline(HTMLParser):
         self.closed[tag] += 1
         if tag == "main" and self.in_main:
             self.in_main -= 1
+        if tag == "template" and self.in_template:
+            self.in_template -= 1
+        if tag == "script":
+            self.kind = ""
         if tag in self.inside:
             while self.inside and self.inside.pop() != tag:
                 pass
@@ -1113,34 +1177,94 @@ class Outline(HTMLParser):
                 self.main_readable += len(data.strip())
         elif where == "style":
             self.css.append(data)
-        elif where == "script" and self.plain_script:
-            self.scripts.append(data)
+        elif where == "script" and self.kind:
+            self.scripts[-1][1] += data  # the parser may hand one script over in several pieces
 
 
-def script_errors(scripts: list[str]) -> list[str]:
-    """Syntax errors in inline scripts, found by `node --check`; nothing when node is missing."""
-    node = shutil.which("node")
+def script_errors(scripts) -> tuple[list[str], str]:
+    """Check each inline script with `node --check`.
+
+    scripts holds (kind, body) pairs. Returns the syntax errors found, and a reason when
+    some script could not be checked at all ("" when every one was).
+    """
     found: list[str] = []
+    todo = [(number, kind, body) for number, (kind, body) in enumerate(scripts, 1) if body.strip()]
+    if not todo:
+        return found, ""
+    node = shutil.which("node")
     if not node:
-        return found
-    for number, body in enumerate(scripts, 1):
-        if not body.strip():
-            continue
-        with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as draft:
+        return found, "node is not installed"
+    unchecked = ""
+    for number, kind, body in todo:
+        # .mjs makes node read it by the rules of <script type="module">
+        ending = ".mjs" if kind == "module" else ".cjs"
+        with tempfile.NamedTemporaryFile("w", suffix=ending, encoding="utf-8", delete=False) as draft:
             draft.write(body)
+        how = ["--check", draft.name] if kind == "module" else ["-e", COMPILE_ONLY, draft.name]
         try:
-            ran = subprocess.run([node, "--check", draft.name], capture_output=True, text=True, timeout=30)
-        except (OSError, subprocess.SubprocessError):
+            ran = subprocess.run([node, *how], capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError) as err:
+            unchecked = f"node could not be run ({type(err).__name__})"
             continue
         finally:
             Path(draft.name).unlink(missing_ok=True)
         if ran.returncode:
             reason = next((ln.strip() for ln in ran.stderr.splitlines() if "Error" in ln), "syntax error")
             found.append(f"inline script {number} does not parse ({reason}); part of it is probably missing")
-    return found
+    return found, unchecked
 
 
-CSS_STRING = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'")
+# one pass, so a quote inside a comment and a comment mark inside a string are both read right
+CSS_NOT_CODE = re.compile(
+    r"/\*.*?(?:\*/|\Z)"                                   # a comment
+    r"|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'"         # a string, with \" and \' inside
+    # url(...) written without quotes; it holds no "(" and is short, which also keeps a
+    # long run of unclosed "url(" from being scanned to the end once for each of them
+    r"|\burl\(\s*[^\"'\s()][^()\n]{0,4096}\)",
+    re.S | re.I)
+
+
+def css_braces(css: str) -> tuple[int, int]:
+    """How many { and } the CSS has outside comments, strings and unquoted url()."""
+    code = CSS_NOT_CODE.sub("", css)
+    return code.count("{"), code.count("}")
+
+
+def anchor_findings(outline: Outline, code: str) -> tuple[list[str], list[str]]:
+    """Links inside the page whose target is gone (fail), and ids used twice (warn).
+
+    A missing target only warns when the page may still make it or never meant a place:
+    see the module docstring for the cases.
+    """
+    targets = set(outline.ids) | outline.names
+    makes_targets = bool(MAKES_TARGETS.search(code))
+    lost: list[str] = []
+    maybe: list[str] = []
+    for name in dict.fromkeys(outline.jumps):  # each name once, in page order
+        plain = unquote(name)
+        if name.lower() in ALWAYS_THERE or name in targets or plain in targets:
+            continue
+        excused = (makes_targets or ROUTE_MARKS & set(plain) or plain in outline.kept_aside
+                   or any(mark + plain + mark in code for mark in "\"'`"))
+        (maybe if excused else lost).append(name)
+    fails: list[str] = []
+    doubts: list[str] = []
+    if lost:
+        fails.append(f"{len(lost)} link(s) inside the page point at an id that is not there "
+                     f"({', '.join('#' + n for n in lost[:5])}); the section they jump to is missing or lost its id")
+    if maybe:
+        doubts.append(f"{len(maybe)} link(s) inside the page point at an id that is not in the markup "
+                      f"({', '.join('#' + n for n in maybe[:5])}); it looks like a route, or something a script "
+                      "or a <template> supplies, so open the page and check that the link still works")
+    undrawn = [n for n in dict.fromkeys(outline.shapes) if n and n not in targets and unquote(n) not in targets]
+    if undrawn:
+        doubts.append(f"{len(undrawn)} SVG <use> element(s) point at an id that is not on the page "
+                      f"({', '.join('#' + n for n in undrawn[:5])}); check that the drawing still shows")
+    twice = [name for name, count in outline.ids.items() if count > 1]
+    if twice:
+        doubts.append(f"{len(twice)} id(s) appear more than once ({', '.join(twice[:5])}); "
+                      "a link to one reaches only the first, so check for a pasted-twice section")
+    return fails, doubts
 
 
 def structure_problems(raw: str) -> list[str]:
@@ -1169,21 +1293,25 @@ def structure_findings(raw: str) -> tuple[list[str], list[str]]:
         elif outline.opened["main"] and not outline.main_readable:
             found.append("<main> has no readable text")
     doubts: list[str] = []
-    css = CSS_STRING.sub("", BLOCK_COMMENT.sub("", "".join(outline.css)))
-    if css.count("{") != css.count("}"):
-        doubts.append(f"CSS has {css.count('{')} opening and {css.count('}')} closing braces; "
+    opening, closing = css_braces("".join(outline.css))
+    if opening != closing:
+        doubts.append(f"CSS has {opening} opening and {closing} closing braces; "
                       "check that no rule was cut off")
-    code = "".join(outline.scripts)
+    code = "".join(body for _, body in outline.scripts)
     if "data-theme-toggle" in outline.buttons and "data-theme" not in code:
-        doubts.append("a theme button is on the page but no plain inline script mentions it; "
+        doubts.append("a theme button is on the page but no inline script mentions it; "
                       "check that the button still works")
     if outline.buttons & {"data-fix-toggle", "data-fix-keep"} and "data-fix-toggle" not in code:
-        doubts.append("fix-mode buttons are on the page but no plain inline script mentions them; "
+        doubts.append("fix-mode buttons are on the page but no inline script mentions them; "
                       "check that fix mode still works")
-    if any(body.strip() for body in outline.scripts) and not shutil.which("node"):
-        doubts.append("node is not installed, so inline scripts were not parsed; "
+    lost, unsure = anchor_findings(outline, code)
+    found.extend(lost)
+    doubts.extend(unsure)
+    errors, unchecked = script_errors(outline.scripts)
+    if unchecked:
+        doubts.append(f"{unchecked}, so not every inline script was parsed; "
                       "open the page and try its buttons")
-    found.extend(script_errors(outline.scripts))
+    found.extend(errors)
     return found, doubts
 
 
@@ -1300,7 +1428,11 @@ cat > "{{SYNC_ROOT}}/skills/report-page/scripts/serve_report.py" <<'AGENT_LAZYPA
     python3 serve_report.py <report folder> [--port 8642]
 
 Reading: GET returns files inside the folder. Names starting with a dot and the history
-folder are not served, and nothing outside the folder is reachable.
+folder are not served, and nothing outside the folder is reachable. A file is sent in
+pieces of 64 KB, never read whole into memory. Each file reply carries an ETag made from
+the file's size and modification time. "Range: bytes=a-b" (one span) gets only that span;
+with "If-Range" the span is sent only when the value is exactly the current ETag, and the
+whole file otherwise (a date in If-Range never matches: this server sends no Last-Modified).
 
 Writing: the report page sends the whole document back with
 
@@ -1343,6 +1475,7 @@ MARK = "X-Report-Writer"
 ALWAYS = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
           "Cross-Origin-Resource-Policy": "same-origin"}
 SPAN = re.compile(r"bytes=(\d{0,18})-(\d{0,18})")  # one span only; a list of spans gets the whole file
+PIECE = 64 * 1024  # a file is read and sent this many bytes at a time
 WRITING = threading.Lock()  # one write at a time, so two saves cannot mix their files
 
 
@@ -1458,6 +1591,21 @@ def wanted_slice(header: str, size: int):
     return first, min(last, size - 1)
 
 
+def file_tag(facts: os.stat_result) -> str:
+    """The ETag of a file: its size and modification time. A write-back changes both parts
+    or at least the time, so a player that resumes after a save gets the new file whole."""
+    return f'"{facts.st_size:x}-{facts.st_mtime_ns:x}"'
+
+
+def still_the_same(header: str | None, tag: str) -> bool:
+    """Whether an If-Range value allows a span to be sent.
+
+    No header: yes. Otherwise only the exact current ETag does. A weak tag (W/"...") and
+    a date do not: the reply to those is the whole file.
+    """
+    return header is None or header.strip() == tag
+
+
 def build_handler(root: Path, port: int):
     """port is the port the server really listens on; Host and Origin must name it."""
     hosts, origins = local_names(port)
@@ -1468,12 +1616,15 @@ def build_handler(root: Path, port: int):
         timeout = 30  # a client that stops sending does not hold a thread for ever
 
         # ---- replies -------------------------------------------------------
-        def send_bytes(self, status: HTTPStatus, body: bytes, ctype: str, **extra) -> None:
+        def send_head(self, status: HTTPStatus, length: int, ctype: str, **extra) -> None:
             self.send_response(status)
-            fields = {"Content-Type": ctype, "Content-Length": str(len(body)), **ALWAYS, **extra}
+            fields = {"Content-Type": ctype, "Content-Length": str(length), **ALWAYS, **extra}
             for name, value in fields.items():
                 self.send_header(name, value)
             self.end_headers()
+
+        def send_bytes(self, status: HTTPStatus, body: bytes, ctype: str, **extra) -> None:
+            self.send_head(status, len(body), ctype, **extra)
             if self.command != "HEAD":
                 self.wfile.write(body)
 
@@ -1522,22 +1673,52 @@ def build_handler(root: Path, port: int):
         do_HEAD = do_GET  # noqa: N815
 
         def send_file(self, target: Path, ctype: str) -> None:
-            """Send the file, or only the span a media player asked for (so seeking works)."""
-            size = target.stat().st_size
-            try:
-                span = wanted_slice(self.headers.get("Range", ""), size) if size else None
-            except Refuse as no:  # tell the player how long the file really is
-                body = dumps({"error": no.reason}).encode("utf-8")
-                return self.send_bytes(no.status, body, "application/json; charset=utf-8",
-                                       **{"Content-Range": f"bytes */{size}"})
-            if span is None:
-                return self.send_bytes(HTTPStatus.OK, target.read_bytes(), ctype, **{"Accept-Ranges": "bytes"})
-            first, last = span
+            """Send the file, or only the span a media player asked for (so seeking works).
+
+            The size and the ETag are read from the opened file, so they describe the bytes
+            that are sent even when a write-back swaps the file in the meantime.
+            """
             with target.open("rb") as handle:
+                facts = os.fstat(handle.fileno())
+                size, tag = facts.st_size, file_tag(facts)
+                marks = {"Accept-Ranges": "bytes", "ETag": tag}
+                span = None
+                if size and still_the_same(self.headers.get("If-Range"), tag):
+                    try:
+                        span = wanted_slice(self.headers.get("Range", ""), size)
+                    except Refuse as no:  # tell the player how long the file really is
+                        body = dumps({"error": no.reason}).encode("utf-8")
+                        return self.send_bytes(no.status, body, "application/json; charset=utf-8",
+                                               **{"Content-Range": f"bytes */{size}", "ETag": tag})
+                if span is None:
+                    first, last = 0, size - 1
+                    self.send_head(HTTPStatus.OK, size, ctype, **marks)
+                else:
+                    first, last = span
+                    self.send_head(HTTPStatus.PARTIAL_CONTENT, last - first + 1, ctype,
+                                   **marks, **{"Content-Range": f"bytes {first}-{last}/{size}"})
+                if self.command != "HEAD":
+                    self.send_pieces(handle, first, last - first + 1)
+
+        def send_pieces(self, handle, first: int, count: int) -> None:
+            """Copy count bytes from the open file to the client, one piece at a time.
+
+            The headers are already out, so nothing else can be said from here on: when the
+            file turns out shorter than promised or the client goes away, the connection
+            is closed instead of being used for another reply.
+            """
+            try:
                 handle.seek(first)
-                piece = handle.read(last - first + 1)
-            self.send_bytes(HTTPStatus.PARTIAL_CONTENT, piece, ctype,
-                            **{"Accept-Ranges": "bytes", "Content-Range": f"bytes {first}-{last}/{size}"})
+                while count > 0:
+                    piece = handle.read(min(PIECE, count))
+                    if not piece:
+                        break
+                    self.wfile.write(piece)
+                    count -= len(piece)
+            except OSError:
+                count = -1
+            if count:
+                self.close_connection = True
 
         def listing(self, folder: Path) -> bytes:
             rel = folder.relative_to(root).as_posix()
@@ -1648,6 +1829,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 SKILL = HERE.parent
@@ -1953,11 +2135,111 @@ class StructureTest(unittest.TestCase):
         self.assertEqual(self.problems(module), [])  # a page written another way is not failed
 
     def test_without_node_it_says_scripts_were_not_parsed(self):
-        from unittest import mock
         with mock.patch.object(cr.shutil, "which", return_value=None):
             fails, doubts = cr.structure_findings(page(body="<p>內容</p>"))
+            module = page(body="<p>內容</p>").replace("<script>", '<script type="module">', 1)
+            self.assertTrue(any("node is not installed" in d for d in cr.structure_findings(module)[1]))
+            data_only = ("<!doctype html><html><head><title>t</title></head><body><p>內容</p>"
+                         '<script type="application/json">{"a": 1}</script><script>  </script></body></html>')
+            self.assertEqual(cr.structure_findings(data_only), ([], []))  # nothing to parse, nothing to say
         self.assertEqual(fails, [])
         self.assertTrue(any("node is not installed" in d for d in doubts), doubts)
+
+    def test_node_that_cannot_be_run_is_said_too(self):
+        with mock.patch.object(cr.shutil, "which", return_value="/nonexistent/node"):
+            fails, doubts = cr.structure_findings(page(body="<p>內容</p>"))
+        self.assertEqual(fails, [])
+        self.assertTrue(any("node could not be run" in d for d in doubts), doubts)
+        timed_out = subprocess.TimeoutExpired("node", 30)
+        with mock.patch.object(cr.subprocess, "run", side_effect=timed_out):
+            fails, doubts = cr.structure_findings(page(body="<p>內容</p>"))
+        self.assertEqual(fails, [])
+        self.assertTrue(any("node could not be run (TimeoutExpired)" in d for d in doubts), doubts)
+
+    def test_css_braces_inside_strings_comments_and_urls_are_not_counted(self):
+        fine = ('.a::before{content:"\\""} .b{color:red} .c::after{content:"}"}',   # \" inside a string
+                ".a::before{content:'\\''} .b::after{content:'{'}",
+                '.a::before{content:"/*"} .b{color:red}',                        # a comment mark inside a string
+                "/* it's { */ .a{color:red} /* don\"t } */",                      # a quote inside a comment
+                ".a{background:url(data:image/svg+xml,%3Csvg{%3E)}",             # url() without quotes
+                '.a{background:url("data:image/svg+xml,{")}',
+                "@media (min-width:40em){.a{color:red}}")
+        for css in fine:
+            opening, closing = cr.css_braces(css)
+            self.assertEqual(opening, closing, css)
+            self.assertEqual([d for d in self.doubts(page(css)) if "CSS has" in d], [], css)
+        cut = ('.a::before{content:"}"} .b{color:red',       # really one short
+               ".a{color:red}} .b{color:blue}",              # really one too many
+               '.a{background:url("x.png")} .b{',
+               "/* { */ .a{color:red")
+        for css in cut:
+            self.assertTrue(any("CSS has" in d for d in self.doubts(page(css))), css)
+        self.assertEqual(cr.css_braces(".a{color:red} .b{"), (2, 1))
+
+    def test_a_script_handed_over_in_pieces_is_still_one_script(self):
+        outline = cr.Outline()
+        outline.handle_starttag("body", [])
+        outline.handle_starttag("script", [])
+        for piece in ('var a = {x: "', "</b>", '", y: 1};'):
+            outline.handle_data(piece)
+        outline.handle_endtag("script")
+        outline.handle_starttag("script", [("type", "application/json")])
+        outline.handle_data('{"a": ')
+        outline.handle_endtag("script")
+        outline.handle_starttag("script", [("type", "Module")])
+        outline.handle_data("export {};")
+        outline.handle_endtag("script")
+        outline.handle_starttag("script", [("src", "local.js")])
+        outline.handle_data("ignored")
+        outline.handle_endtag("script")
+        self.assertEqual(outline.scripts, [["plain", 'var a = {x: "</b>", y: 1};'], ["module", "export {};"]])
+
+    def test_markup_inside_script_strings_does_not_split_or_fail_it(self):
+        for body in ('<script>var a = {x: "</b>", y: 1};</script>',
+                     '<script>var a = {x: 1 < 2, y: "<p id=\\"z\\">"}; if (a.x <a.y) {}</script>',
+                     '<script>var a = {x: "<!-- hi -->", y: 2};</script>'):
+            self.assertEqual(cr.structure_findings(page(body="<p>內容</p>" + body)), ([], []), body)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed, so scripts are not parsed")
+    def test_module_scripts_are_parsed_by_module_rules(self):
+        whole = '<p>內容</p><script type="module">import x from "./l.js"; const y = await x(); export {y};</script>'
+        self.assertEqual(self.problems(page(body=whole)), [])
+        cut = '<p>內容</p><script type="module">import x from "./l.js"; const y = {;</script>'
+        self.assertTrue(any("inline script 1 does not parse" in f for f in self.problems(page(body=cut))))
+        # what only a module may say is an error in a plain script, as it is in a browser
+        plain = '<p>內容</p><script>import x from "./l.js";</script>'
+        self.assertTrue(any("does not parse" in f for f in self.problems(page(body=plain))))
+        upper = '<p>內容</p><script type="Text/JavaScript">var a = {;</script>'
+        self.assertTrue(any("does not parse" in f for f in self.problems(page(body=upper))))
+
+    def test_a_long_run_of_unclosed_urls_is_counted_quickly(self):
+        import time
+        for css in ("url(a " * 200_000, "url(" * 300_000, "url(a\n" * 200_000, '"a ' * 400_000,
+                    "/* " * 400_000, "url(" + "a" * 1_200_000, ".a{" + "url(a " * 200_000 + "}"):
+            began = time.monotonic()
+            opening, closing = cr.css_braces(css)
+            self.assertLess(time.monotonic() - began, 5, css[:12])
+            self.assertEqual((opening, closing), ((1, 1) if css.startswith(".a{") else (0, 0)), css[:12])
+        self.assertEqual(cr.css_braces(".a{background:url(" + "x" * 5000 + "{)}"), (2, 1))  # past the cap: left in
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed, so scripts are not parsed")
+    def test_a_return_outside_any_function_fails_in_a_plain_script(self):
+        outside = '<p>內容</p><script>if (!window.x) return; var a = 1;</script>'
+        self.assertTrue(any("does not parse" in f and "return" in f.lower() for f in self.problems(page(body=outside))))
+        inside = '<p>內容</p><script>(function () { if (!window.x) return; })(); var f = () => { return 1; };</script>'
+        self.assertEqual(self.problems(page(body=inside)), [])
+        ran = '<p>內容</p><script>document.title = "ran"; throw new Error("ran");</script>'
+        self.assertEqual(self.problems(page(body=ran)), [])  # scripts are compiled, never run
+
+    def test_buttons_whose_script_is_a_module_do_not_warn(self):
+        module = page(body="<p>內容</p>").replace("<script>", '<script type="module">', 1)
+        self.assertEqual([d for d in self.doubts(module) if "button" in d], [])
+        elsewhere = page(body="<p>內容</p>").replace("<script>", '<script src="theme.js">', 1)
+        self.assertTrue(any("a theme button is on the page" in d for d in self.doubts(elsewhere)))
+        only_keep = page(body="<p>內容</p><button data-fix-keep>存檔</button>")
+        self.assertTrue(any("fix-mode buttons" in d for d in self.doubts(only_keep)))
+        in_comment = page(body="<p>內容</p><!-- <button data-fix-toggle>✎</button> -->")
+        self.assertEqual(self.doubts(in_comment), [])
 
     @unittest.skipUnless(shutil.which("node"), "node is not installed, so scripts are not parsed")
     def test_script_cut_in_the_middle(self):
@@ -1977,6 +2259,154 @@ class StructureTest(unittest.TestCase):
             broken.write_text(text[:start] + text[end:], encoding="utf-8")
             fails, _ = cr.check(broken)
         self.assertTrue(any("<style>" in f for f in fails), fails)
+
+
+class AnchorTest(unittest.TestCase):
+    """Links inside the page whose target is gone, and ids used twice."""
+
+    def findings(self, body):
+        return cr.structure_findings(page(body=body))
+
+    def test_the_shell_jump_list_reaches_every_section(self):
+        outline = cr.Outline()
+        outline.feed(SHELL.read_text(encoding="utf-8"))
+        self.assertEqual(outline.jumps, ["now", "why", "next"])
+        self.assertEqual(cr.anchor_findings(outline, ""), ([], []))
+
+    def test_a_section_cut_out_of_the_middle_of_main_is_caught_by_its_link(self):
+        text = SHELL.read_text(encoding="utf-8")
+        start, end = text.index('<h2 id="why">'), text.index('<h2 id="next">')
+        fails, doubts = cr.structure_findings(text[:start] + text[end:])
+        self.assertEqual(len(fails), 1, fails)  # every tag still pairs up; only the link gives it away
+        self.assertIn("#why", fails[0])
+        self.assertNotIn("#now", fails[0])
+        self.assertEqual(doubts, [])
+        with tempfile.TemporaryDirectory() as tmp:
+            broken = Path(tmp) / "broken.html"
+            broken.write_text(text[:start] + text[end:], encoding="utf-8")
+            run = subprocess.run([sys.executable, str(SCRIPT), str(broken)], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 1, run.stdout)
+        self.assertIn("FAIL", run.stdout)
+
+    def test_a_cut_page_without_a_jump_list_is_not_caught(self):
+        """The limit the docs admit to: with no link into the lost piece there is nothing to compare."""
+        text = SHELL.read_text(encoding="utf-8")
+        start = text.index('<ul class="jump">')
+        text = text[:start] + text[text.index("</ul>", start) + len("</ul>"):]
+        start, end = text.index('<h2 id="why">'), text.index('<h2 id="next">')
+        self.assertEqual(cr.structure_findings(text[:start] + text[end:]), ([], []))
+
+    def test_link_to_a_missing_id_fails_and_names_it(self):
+        fails, doubts = self.findings('<a href="#gone">跳</a><a href="#gone">再跳</a><a href="#also">跳</a>'
+                                      '<h2 id="here">在</h2><a href="#here">跳</a>')
+        self.assertEqual(len(fails), 1, fails)
+        self.assertIn("2 link(s)", fails[0])  # the same name is counted once
+        self.assertIn("#gone, #also", fails[0])
+        self.assertEqual(doubts, [])
+
+    def test_targets_that_count(self):
+        fine = ('<a href="#a">跳</a><p id="a">內容</p>',
+                '<a href="#a">跳</a><a name="a">舊式錨點</a>',
+                '<a href="#%E7%B5%90%E8%AB%96">跳</a><h2 id="結論">結論</h2>',       # written percent-encoded
+                '<a href="#結論">跳</a><h2 id="結論">結論</h2>',
+                '<a href=" #a ">跳</a><p id="a">內容</p>',
+                '<a href="#a:~:text=內容">跳</a><p id="a">內容</p>',               # a place plus marked words
+                '<svg><a href="#fig"><text>圖</text></a><g id="fig"></g></svg><p>內容</p>',
+                '<map><area href="#a"></map><p id="a">內容</p>')
+        for body in fine:
+            self.assertEqual(self.findings(body), ([], []), body)
+
+    def test_links_that_are_not_checked(self):
+        fine = ('<a href="#">來源</a>', '<a href="#top">回頂端</a>', '<a href="#TOP">回頂端</a>',
+                '<a href="#:~:text=內容">標出字</a>',
+                '<a href="other.html#part">另一頁</a>', '<a href="https://example.com/#part">來源</a>',
+                '<a>沒有 href</a>', '<a href="">空的</a>',
+                '<p>文字裡寫到 href="#nowhere" 不算</p>',
+                '<pre><code>&lt;a href="#nowhere"&gt;</code></pre>',
+                '<!-- <a href="#nowhere">註解裡</a> -->',
+                '<template><a href="#nowhere">範本裡的連結不在頁面上</a></template>')
+        for body in fine:
+            self.assertEqual(self.findings("<p>內容</p>" + body), ([], []), body)
+
+    def test_an_id_only_in_a_comment_or_in_text_is_not_a_target(self):
+        for body in ('<a href="#a">跳</a><!-- <p id="a">內容</p> --><p>內容</p>',
+                     '<a href="#a">跳</a><p>id="a"</p>',
+                     '<a href="#a">跳</a><p id="A">大小寫不同</p>',
+                     '<a href="#a">跳</a><p id="">空的</p>'):
+            fails, _ = self.findings(body)
+            self.assertTrue(any("#a" in f for f in fails), body)
+
+    def test_a_name_that_a_script_spells_out_only_warns(self):
+        body = ('<a href="#made">跳</a><p>內容</p>'
+                '<script>var later = ["made"];</script>')
+        fails, doubts = self.findings(body)
+        self.assertEqual(fails, [])
+        self.assertTrue(any("#made" in d and "not in the markup" in d for d in doubts), doubts)
+        loose = '<a href="#made">跳</a><p>內容</p><script>var remade = 1; // made</script>'
+        self.assertTrue(any("#made" in f for f in self.findings(loose)[0]))  # not spelled as a string
+
+    def test_routes_read_by_a_script_only_warn(self):
+        for where in ("#/tab/2", "#!", "#!/home", "#tab=2", "#a=1&b=2", "#%2Ftab%2F2"):
+            fails, doubts = self.findings(f'<p>內容</p><a href="{where}">分頁</a>')
+            self.assertEqual(fails, [], where)
+            self.assertTrue(any(where in d for d in doubts), (where, doubts))
+
+    def test_a_page_whose_script_makes_ids_or_reads_the_address_only_warns(self):
+        scripts = ('document.querySelectorAll("h2").forEach(function (d, i) { d.id="sec-"+i; });',
+                   'document.querySelectorAll("h2").forEach(function (d, i) { d.id = "sec-" + i; });',
+                   "document.querySelector('h2').setAttribute( 'id', 'sec-' + 1);",
+                   'addEventListener("hashchange", function () {});',
+                   "var where = location.hash.slice(1);")
+        for code in scripts:
+            fails, doubts = self.findings(f'<a href="#sec-1">跳</a><h2>內容</h2><script>{code}</script>')
+            self.assertEqual(fails, [], code)
+            self.assertTrue(any("#sec-1" in d for d in doubts), (code, doubts))
+        for code in ('if (el.id == "x") {}', 'if (el.id === "x") {}', "var valid = 1; var grid=2;",
+                     'el.setAttribute("idle", "1");'):
+            fails, _ = self.findings(f'<a href="#sec-1">跳</a><h2>內容</h2><script>{code}</script>')
+            self.assertTrue(any("#sec-1" in f for f in fails), code)  # reading an id makes nothing
+
+    def test_ids_inside_a_template_are_not_on_the_page(self):
+        fails, doubts = self.findings('<a href="#a">跳</a><p>內容</p><template><p id="a">之後才放上去</p></template>')
+        self.assertEqual(fails, [])  # a script may copy it in, so this warns rather than fails
+        self.assertTrue(any("#a" in d and "<template>" in d for d in doubts), doubts)
+        same = '<p id="a">頁面上</p><template><p id="a">範本裡</p><p id="a">範本裡</p></template><a href="#a">跳</a>'
+        self.assertEqual(self.findings(same), ([], []))  # no "more than once" for what is not on the page
+        after = '<template><p id="a">範本裡</p></template><p id="b">一</p><p id="b">二</p>'
+        self.assertTrue(any("(b)" in d for d in self.findings(after)[1]))  # counting resumes after </template>
+
+    def test_an_attribute_written_twice_counts_once_and_the_first_wins(self):
+        self.assertEqual(self.findings('<a href="#a">跳</a><p id="a" id="b">內容</p>'), ([], []))
+        fails, _ = self.findings('<a href="#b">跳</a><p id="a" id="b">內容</p>')
+        self.assertTrue(any("#b" in f for f in fails))
+        self.assertEqual(self.findings('<a href="#a" href="#gone">跳</a><p id="a">內容</p>'), ([], []))
+        self.assertTrue(any("#gone" in f for f in self.findings('<a href="#gone" href="#a">跳</a><p id="a">內容</p>')[0]))
+
+    def test_an_svg_use_that_points_at_nothing_warns(self):
+        drawn = '<p>內容</p><svg><symbol id="shape"></symbol><use href="#shape"/><use xlink:href="#shape"/></svg>'
+        self.assertEqual(self.findings(drawn), ([], []))
+        fails, doubts = self.findings('<p>內容</p><svg><use href="#shape"/><use href="#shape"/><use href="other.svg#x"/></svg>')
+        self.assertEqual(fails, [])
+        self.assertEqual(len(doubts), 1, doubts)
+        self.assertIn("1 SVG <use> element(s)", doubts[0])
+        self.assertIn("#shape", doubts[0])
+
+    def test_the_same_id_twice_warns_and_does_not_fail(self):
+        fails, doubts = self.findings('<h2 id="a">一</h2><h2 id="a">二</h2><h2 id="b">三</h2>'
+                                      '<p id="c">四</p><p id="c">五</p><p id="c">六</p><a href="#a">跳</a>')
+        self.assertEqual(fails, [])
+        self.assertEqual(len(doubts), 1, doubts)
+        self.assertIn("2 id(s) appear more than once (a, c)", doubts[0])
+        self.assertEqual(self.findings('<p id="a">一</p><a name="a">同名的舊式錨點</a>'), ([], []))
+
+    def test_whole_check_reports_both(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.html"
+            path.write_text(page(body='<a href="#gone">跳</a><p id="a">一</p><p id="a">二</p>'), encoding="utf-8")
+            fails, warns = cr.check(path)
+        self.assertEqual(len(fails), 1, fails)
+        self.assertIn("#gone", fails[0])
+        self.assertTrue(any("more than once" in w for w in warns), warns)
 
 
 class FalseFailTest(unittest.TestCase):
@@ -2520,11 +2950,15 @@ import contextlib
 import http.client
 import io
 import json
+import os
+import socket
 import sys
 import tempfile
 import threading
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 from urllib.parse import quote
 
 SKILL = Path(__file__).resolve().parent.parent
@@ -2537,11 +2971,13 @@ PAGE = "<!doctype html>\n<html><body><p>new</p></body></html>\n"
 class LiveServer:
     """A serve_report server on a free port, for tests in this folder."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, named_port: int | None = None):
+        """named_port: the port the handler is told it listens on, when that is not the real
+        one (port 80 cannot be bound without privileges, so its rules are tested this way)."""
         self.root = root
         self.httpd = sr.LocalServer(("127.0.0.1", 0), None)
         self.port = self.httpd.server_address[1]
-        self.httpd.RequestHandlerClass = sr.build_handler(root, self.port)
+        self.httpd.RequestHandlerClass = sr.build_handler(root, named_port or self.port)
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
         self.thread.start()
 
@@ -2647,6 +3083,183 @@ class ServeReportTest(unittest.TestCase):
         self.assertEqual(hosts, {"127.0.0.1:80", "localhost:80", "127.0.0.1", "localhost"})
         self.assertIn("http://localhost", origins)
         self.assertNotIn("127.0.0.1", sr.local_names(8080)[0])
+
+    # ---- validators, If-Range and sending in pieces ----
+    def fetch(self, path="/notes.txt", method="GET", **headers):
+        conn = http.client.HTTPConnection("127.0.0.1", self.srv.port, timeout=5)
+        try:
+            conn.request(method, path, headers=headers)
+            res = conn.getresponse()
+            return res.status, res.read(), res
+        finally:
+            conn.close()
+
+    def test_file_replies_carry_one_validator_that_follows_the_file(self):
+        (self.root / "notes.txt").write_text("0123456789", encoding="utf-8")
+        status, _, res = self.fetch()
+        tag = res.getheader("ETag")
+        self.assertEqual(status, 200)
+        self.assertRegex(tag, r'^"[0-9a-f]+-[0-9a-f]+"$')
+        self.assertIsNone(res.getheader("Last-Modified"))  # one validator only
+        self.assertEqual(self.fetch()[2].getheader("ETag"), tag)  # same file, same tag
+        self.assertEqual(self.fetch(Range="bytes=2-5")[2].getheader("ETag"), tag)
+        self.assertEqual(self.fetch(Range="bytes=50-")[2].getheader("ETag"), tag)  # the 416 names it too
+        self.assertEqual(self.fetch(method="HEAD")[2].getheader("ETag"), tag)
+        self.assertIsNone(self.fetch("/")[2].getheader("ETag"))  # a listing is not a file
+        facts = (self.root / "notes.txt").stat()
+        os.utime(self.root / "notes.txt", ns=(facts.st_atime_ns, facts.st_mtime_ns + 1_000_000_000))
+        self.assertNotEqual(self.fetch()[2].getheader("ETag"), tag)
+        (self.root / "notes.txt").write_text("0123456789+", encoding="utf-8")
+        os.utime(self.root / "notes.txt", ns=(facts.st_atime_ns, facts.st_mtime_ns))
+        self.assertNotEqual(self.fetch()[2].getheader("ETag"), tag)  # same time, other size
+
+    def test_a_write_back_changes_the_validator(self):
+        before = self.fetch("/report.html")[2].getheader("ETag")
+        self.assertEqual(self.put("/report.html")[0], 200)
+        self.assertNotEqual(self.fetch("/report.html")[2].getheader("ETag"), before)
+
+    def test_if_range_with_the_current_tag_gets_the_span(self):
+        (self.root / "notes.txt").write_text("0123456789", encoding="utf-8")
+        tag = self.fetch()[2].getheader("ETag")
+        for sent in (tag, f"  {tag} "):
+            status, data, res = self.fetch(Range="bytes=2-5", **{"If-Range": sent})
+            self.assertEqual((status, data, res.getheader("Content-Range")), (206, b"2345", "bytes 2-5/10"), sent)
+        status, _, res = self.fetch(Range="bytes=50-", **{"If-Range": tag})
+        self.assertEqual((status, res.getheader("Content-Range")), (416, "bytes */10"))
+
+    def test_if_range_that_does_not_match_gets_the_whole_file(self):
+        (self.root / "notes.txt").write_text("0123456789", encoding="utf-8")
+        tag = self.fetch()[2].getheader("ETag")
+        stale = ('"0-0"', "W/" + tag, tag.strip('"'), tag + ", " + tag, "", "*",
+                 "Sat, 12 Dec 2026 00:00:00 GMT", "Thu, 01 Jan 2099 00:00:00 GMT")
+        for sent in stale:
+            for span in ("bytes=2-5", "bytes=50-", "bytes=-0"):  # not even a 416: the file changed
+                status, data, res = self.fetch(Range=span, **{"If-Range": sent})
+                self.assertEqual((status, data, res.getheader("Content-Range")),
+                                 (200, b"0123456789", None), (sent, span))
+                self.assertEqual(res.getheader("ETag"), tag)
+
+    def test_if_range_without_a_range_changes_nothing(self):
+        (self.root / "notes.txt").write_text("0123456789", encoding="utf-8")
+        tag = self.fetch()[2].getheader("ETag")
+        for sent in (tag, '"0-0"'):
+            self.assertEqual(self.fetch(**{"If-Range": sent})[:2], (200, b"0123456789"))
+
+    def test_if_range_after_the_file_changed_gets_the_new_file(self):
+        (self.root / "notes.txt").write_text("0123456789", encoding="utf-8")
+        tag = self.fetch()[2].getheader("ETag")
+        (self.root / "notes.txt").write_text("abcdefghijkl", encoding="utf-8")
+        status, data, res = self.fetch(Range="bytes=2-5", **{"If-Range": tag})
+        self.assertEqual((status, data), (200, b"abcdefghijkl"))
+        self.assertNotEqual(res.getheader("ETag"), tag)
+
+    def test_if_range_still_cannot_reach_hidden_files(self):
+        self.assertEqual(self.fetch("/.env", Range="bytes=0-2", **{"If-Range": '"0-0"'})[0], 403)
+
+    def test_tag_and_if_range_helpers(self):
+        facts = types.SimpleNamespace(st_size=255, st_mtime_ns=4096)
+        self.assertEqual(sr.file_tag(facts), '"ff-1000"')
+        self.assertTrue(sr.still_the_same(None, '"ff-1000"'))
+        self.assertTrue(sr.still_the_same('"ff-1000"', '"ff-1000"'))
+        for other in ('W/"ff-1000"', '"FF-1000"', "ff-1000", "", "Sat, 12 Dec 2026 00:00:00 GMT"):
+            self.assertFalse(sr.still_the_same(other, '"ff-1000"'), other)
+
+    def test_a_large_file_is_sent_in_pieces_and_never_read_whole(self):
+        size = sr.PIECE * 3 + 17
+        blob = bytes(i % 251 for i in range(size))
+        (self.root / "clip.bin").write_bytes(blob)
+        reads = []
+
+        class Watched(io.FileIO):
+            def read(self, count=-1):
+                reads.append(count)
+                return super().read(count)
+
+        def no_whole_read(path):
+            raise AssertionError(f"read_bytes({path.name}) loads the whole file")
+
+        opened = lambda path, mode="r", *a, **k: Watched(str(path), "rb")  # noqa: E731
+        with mock.patch.object(Path, "read_bytes", no_whole_read), mock.patch.object(Path, "open", opened):
+            status, data, res = self.fetch("/clip.bin")
+            self.assertEqual((status, data == blob, res.getheader("Content-Length")), (200, True, str(size)))
+            whole = list(reads)
+            del reads[:]
+            first, last = sr.PIECE - 5, sr.PIECE * 2 + 9  # crosses two piece borders
+            status, data, res = self.fetch("/clip.bin", Range=f"bytes={first}-{last}")
+            self.assertEqual((status, data == blob[first:last + 1]), (206, True))
+            self.assertEqual(res.getheader("Content-Range"), f"bytes {first}-{last}/{size}")
+            part = list(reads)
+            del reads[:]
+            status, data, res = self.fetch("/clip.bin", method="HEAD")
+            self.assertEqual((status, data, res.getheader("Content-Length")), (200, b"", str(size)))
+            self.assertEqual(reads, [])  # HEAD reads nothing
+        self.assertEqual(whole, [sr.PIECE, sr.PIECE, sr.PIECE, 17])
+        self.assertEqual(sum(part), last - first + 1)  # only the span is read from disk
+        self.assertTrue(all(0 < n <= sr.PIECE for n in part), part)
+
+    def test_small_pieces_still_add_up_to_the_same_bytes(self):
+        (self.root / "notes.txt").write_text("0123456789", encoding="utf-8")
+        with mock.patch.object(sr, "PIECE", 3):
+            self.assertEqual(self.fetch()[:2], (200, b"0123456789"))
+            self.assertEqual(self.fetch(Range="bytes=1-8")[:2], (206, b"12345678"))
+            self.assertEqual(self.fetch(Range="bytes=-1")[:2], (206, b"9"))
+
+    def test_a_file_shorter_than_promised_ends_the_connection(self):
+        (self.root / "notes.txt").write_text("0123456789", encoding="utf-8")
+        longer = types.SimpleNamespace(st_size=25, st_mtime_ns=1)  # as if the file shrank after the headers
+        request = f"GET /notes.txt HTTP/1.1\r\nHost: 127.0.0.1:{self.srv.port}\r\n\r\n".encode()
+        with mock.patch.object(sr.os, "fstat", return_value=longer):
+            with socket.create_connection(("127.0.0.1", self.srv.port), timeout=5) as sock:
+                sock.sendall(request + request)  # the second one must not be answered on this connection
+                sock.settimeout(5)
+                reply = b""
+                while True:
+                    got = sock.recv(65536)
+                    if not got:
+                        break
+                    reply += got
+        self.assertEqual(reply.count(b"HTTP/1.1 "), 1)
+        self.assertIn(b"Content-Length: 25\r\n", reply)
+        self.assertTrue(reply.endswith(b"\r\n\r\n0123456789"), reply[-30:])
+
+    def test_a_client_that_leaves_midway_does_not_break_the_server(self):
+        (self.root / "clip.bin").write_bytes(b"x" * (sr.PIECE * 40))
+        for _ in range(3):
+            with socket.create_connection(("127.0.0.1", self.srv.port), timeout=5) as sock:
+                sock.sendall(f"GET /clip.bin HTTP/1.1\r\nHost: 127.0.0.1:{self.srv.port}\r\n\r\n".encode())
+                sock.recv(1024)
+        self.assertEqual(self.fetch()[:2], (200, b"keep"))
+
+    # ---- port 80, where browsers leave the port out of Host and Origin ----
+    def test_a_server_told_it_is_on_port_80_answers_to_the_bare_names(self):
+        self.srv.close()
+        self.srv = LiveServer(self.root, named_port=80)
+        real = self.srv.port
+        for host in ("127.0.0.1", "localhost", "LOCALHOST", "127.0.0.1:80", "localhost:80"):
+            self.assertEqual(self.srv.call("GET", "/report.html", headers={"Host": host})[0], 200, host)
+        refused = ("evil.example", "evil.example:80", "localhost.evil.example", "127.0.0.1.evil.example",
+                   "localhost:81", f"127.0.0.1:{real}", f"localhost:{real}", "127.0.0.2", "[::1]", "0.0.0.0",
+                   "localhost:", "localhost.", "localhost, evil.example", "")
+        for host in refused:
+            self.assertEqual(self.srv.call("GET", "/report.html", headers={"Host": host})[0], 403, repr(host))
+            self.assertEqual(self.put("/report.html", headers=dict(self.good, Host=host))[0], 403, repr(host))
+        self.assertEqual(self.text("report.html"), "<!doctype html><p>old</p>")
+        bare = dict(self.good, Host="localhost")
+        for origin in ("http://evil.example", "https://localhost", "http://localhost:81", f"http://localhost:{real}",
+                       "http://localhost.evil.example", "http://localhost/", "null"):
+            self.assertEqual(self.put("/report.html", headers=dict(bare, Origin=origin))[0], 403, origin)
+        self.assertEqual(self.text("report.html"), "<!doctype html><p>old</p>")
+        self.assertEqual(self.put("/report.html", headers=dict(bare, Origin="http://localhost"))[0], 200)
+        self.assertEqual(self.put("/report.html", headers=dict(self.good, Host="127.0.0.1:80",
+                                                               Origin="http://127.0.0.1"))[0], 200)
+        self.assertEqual(self.text("report.html"), PAGE)
+
+    def test_a_server_on_any_other_port_refuses_the_bare_names(self):
+        self.srv.close()
+        self.srv = LiveServer(self.root, named_port=8080)
+        for host in ("127.0.0.1", "localhost", "localhost:80", f"127.0.0.1:{self.srv.port}"):
+            self.assertEqual(self.srv.call("GET", "/report.html", headers={"Host": host})[0], 403, host)
+        self.assertEqual(self.srv.call("GET", "/report.html", headers={"Host": "localhost:8080"})[0], 200)
 
     def test_get_folder_lists_html_files(self):
         status, data, _ = self.srv.call("GET", "/")

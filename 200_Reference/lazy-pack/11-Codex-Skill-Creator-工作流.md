@@ -529,6 +529,7 @@ name: codex-skill-creator
 description: "建立、擷取、改寫、驗證或同步三 Agent 共用的自訂 Agent Skills 時使用，全域或專案本地皆可。"
 metadata:
   short-description: Build cross-agent skills
+  last-updated: "2026-12-12"
 ---
 
 # Cross-Agent Skill Creator (`codex-skill-creator`)
@@ -602,7 +603,7 @@ Do not symlink `000_Agent/skills` into `{{SYNC_ROOT}}/skills`.
 
 Choose the branch before writing files:
 
-- Source-adapter mode: external or third-party skill material needs conversion into shared instructions and three native adapters. Read `references/codex-bootstrap-adapter.md`. Follow the global rule on third-party material: rewrite in your own words, then prove it. Keep a local copy of the source outside any repo (for a private GitHub source, fetch it with `gh api`), run `scripts/check_source_overlap.py --source <source copy> <adapted files or folders>` (a folder target is read recursively like a source, following symlinked folders once and skipping binaries and `.git`; files that are not UTF-8, such as Big5, are listed as skipped, so convert them first; no readable target at all exits 2), and rewrite every run it reports at 40 or more characters until it exits 0. Commands, paths and API names inside code fences of Markdown targets are ignored because they are facts; code files (`.py`, `.sh`, `.bat`, `.ps1`, `.js`) are compared in full on both sides. Read its `sources:` line: archives, images and Office files are listed as skipped and are not compared, so extract or convert them first; exit 2 means no source was readable, never a clean result. Record the source, path and compared commit in the private upstream registry, never in the skill or any repo.
+- Source-adapter mode: external or third-party skill material needs conversion into shared instructions and three native adapters. Read `references/codex-bootstrap-adapter.md`. Follow the global rule on third-party material: rewrite in your own words, then prove it. Keep a local copy of the source outside any repo (for a private GitHub source, fetch it with `gh api`), run `scripts/check_source_overlap.py --source <source copy> <adapted files or folders>` (a folder target is read recursively like a source, following symlinked folders once and skipping binaries and `.git`; files that are not UTF-8, such as Big5, are listed as skipped, so convert them first; no readable target at all exits 2), and rewrite every run it reports at 40 or more characters until it exits 0. Commands, paths and API names inside code fences of Markdown targets are ignored because they are facts; code files (`.py`, `.sh`, `.bat`, `.ps1`, `.js`) are compared in full on both sides, with one narrow exception in targets: a line holding only a Python standard-library import (`.py` only), a shebang on line 1, or an encoding declaration on line 1 or 2 is left out, and the lines around it are joined so code pasted between imports is still found. Third-party or relative imports, and import lines carrying a comment or a second statement, are still compared; so is any line that merely has the shape of one (non-ASCII or over-long names, a shebang with free text after it or in a non-script file such as `.txt`, or a line whose text also appears in the source outside import, shebang and encoding lines). The last lines of the output say how many lines were left out (`ignored: N import lines, ...`); add `--keep-imports` to compare them as well. Nothing else is excused: a run made only of `argparse` set-up or `if __name__` entry-point lines is tagged `[standard-idiom candidate]` and still fails the check, so decide by hand whether to rewrite it. Each run is printed with its line range in the target (`L12-15`). Read its `sources:` line: archives, images and Office files are listed as skipped and are not compared, so extract or convert them first; exit 2 means no source was readable, never a clean result. Record the source, path and compared commit in the private upstream registry, never in the skill or any repo.
 - Third-party installers: commands such as `npx skills add <owner>/<repo>`, a vendor's `skills install` or `setup agent`, and marketplace "install skill" buttons write straight into the agents' skills folders. In this setup those folders are links to the shared master, so an unreviewed skill would land in it for all three agents. Do not run these installers at all in this setup, not even into a project's own skills folder, since that bypasses the skill path allowlist: fetch the source into a scratch folder instead, read it as data, and bring it in through source-adapter mode. Then test it on a real task, not a quiz about what it knows.
 - Gem source adapter: when the supplied source is a Gem export, first read `references/gem-source-adapter.md`; this refines source-adapter mode without adding another skill root or reading the user's Drive by default.
 - Conversation-extraction mode: the user wants to turn a successful conversation, prompt, output style, debugging pattern, or repeated workflow into a reusable skill. Read `references/conversation-to-skill.md`.
@@ -1540,7 +1541,23 @@ between the source files and the adapted files so they can be rewritten before p
 Method: both sides are normalised (Unicode NFKC, lower case, whitespace and punctuation
 removed) and shared character n-grams are merged into runs. Fenced code blocks inside Markdown
 targets are ignored because commands and paths are facts rather than prose; every other target,
-including .py, .sh, .bat, .ps1 and .js files, is compared in full.
+including .py, .sh, .bat, .ps1 and .js files, is compared in full, with one narrow exception.
+
+Standard lines in code targets: a line that holds nothing but a Python standard-library import
+(`import os, sys`, `from pathlib import Path`; .py targets only), a shebang on line 1 of a script
+file, or a PEP 263 encoding declaration on line 1 or 2 of a .py file is left out of the
+comparison, because every script opens the same way. An import of anything outside the standard
+library, a relative import, or an import line with a comment or a second statement on it is still
+compared. So is anything that only looks like a standard line: names must be ASCII and at most 40
+characters, an import line at most 200, a shebang must be a path plus at most three plain
+arguments within 80 characters, and a line whose text also appears in the source outside such
+lines is compared however well it fits the shape (one shared name on its own does not count). Lines around a
+removed line are joined, so code pasted between two imports is still found. The number of lines
+left out is printed (`ignored: ...`); --keep-imports compares them again. Other boilerplate
+(argparse set-up, the `if __name__` guard) is never left out: a run made only of such lines is
+tagged `[standard-idiom candidate]` (at most one n-gram of it may lie on other lines), still
+counts, and is for a person to judge. Each run shows
+the target's line range (`L12-15`).
 
 Sources: every text file under the given paths is read, whatever its suffix (code included).
 Binary files (archives, images, Office documents, compiled files) and cache or VCS folders are
@@ -1561,7 +1578,7 @@ Example:
   python3 check_source_overlap.py --source ./upstream-copy --max-run 40 SKILL.md scripts/*.py
 """
 from __future__ import annotations
-import argparse, codecs, os, re, sys, unicodedata
+import argparse, bisect, codecs, os, re, sys, unicodedata
 from pathlib import Path
 
 SKIP_DIRS = {".git", ".hg", ".svn", "__pycache__", "node_modules", ".venv", "venv",
@@ -1578,6 +1595,103 @@ BINARY_SUFFIXES = {
 MARKDOWN_SUFFIXES = {".md", ".markdown", ".mdx"}
 UTF16_BOMS = (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
 SHOW_SKIPPED = 10
+
+# Standard lines left out of code targets (see the module docstring). Kept deliberately narrow.
+PYTHON_SUFFIXES = {".py", ".pyw"}
+# sys.stdlib_module_names needs Python 3.10; older interpreters fall back to the common modules.
+STDLIB = getattr(sys, "stdlib_module_names", None) or frozenset(
+    "__future__ abc argparse ast asyncio base64 bisect codecs collections concurrent contextlib "
+    "copy csv dataclasses datetime decimal difflib enum fnmatch fractions functools getpass glob "
+    "gzip hashlib html http importlib inspect io itertools json logging math mimetypes operator "
+    "os pathlib pickle platform plistlib random re secrets shlex shutil signal socket sqlite3 "
+    "statistics string struct subprocess sys tarfile tempfile textwrap threading time traceback "
+    "types typing unicodedata unittest urllib uuid warnings wave xml zipfile zlib".split())
+# Shapes are ASCII-only and length-capped so copied wording cannot be dressed up as one of them.
+SHEBANG_SUFFIXES = PYTHON_SUFFIXES | {"", ".sh", ".bash", ".zsh", ".ksh", ".fish", ".command", ".js", ".mjs",
+                                      ".cjs", ".ts", ".rb", ".pl", ".awk"}
+MAX_NAME, MAX_IMPORT_LINE, MAX_SHEBANG, MAX_ENCODING = 40, 200, 80, 40
+_NAME = rf"[A-Za-z_][A-Za-z0-9_]{{0,{MAX_NAME - 1}}}"
+_DOTTED = rf"{_NAME}(?:\.{_NAME})*"
+_AS = rf"(?:[ \t]+as[ \t]+{_NAME})?"
+IMPORT_RE = re.compile(rf"[ \t]*import[ \t]+({_DOTTED}{_AS}(?:[ \t]*,[ \t]*{_DOTTED}{_AS})*)[ \t]*$")
+FROM_RE = re.compile(rf"[ \t]*from[ \t]+({_DOTTED})[ \t]+import[ \t]+"
+                     rf"(?:\*|{_NAME}{_AS}(?:[ \t]*,[ \t]*{_NAME}{_AS})*)[ \t]*$")
+WORD_RE = re.compile(r"[A-Za-z0-9_]+")
+SHEBANG_RE = re.compile(r"#![ \t]*/[A-Za-z0-9_./-]+(?:[ \t]+[A-Za-z0-9_.=-]+){0,3}[ \t]*$")
+ENCODING_RE = re.compile(rf"#[ \t]*(?:-\*-[ \t]*)?coding[:=][ \t]*[A-Za-z0-9_.-]{{1,{MAX_ENCODING}}}"
+                         r"(?:[ \t]*-\*-)?[ \t]*$")
+# Boilerplate that is reported, tagged and still counted; never left out.
+IDIOM_RE = re.compile(
+    r"""[ \t]*(?:
+        if[ \t]+__name__[ \t]*==[ \t]*["']__main__["'][ \t]*:
+      | (?:raise[ \t]+SystemExit|sys\.exit|exit)\(main\(\)\)
+      | main\(\)
+      | def[ \t]+(?:main|parse_args)\([^)]*\)[^:]*:
+      | \w+[ \t]*=[ \t]*argparse\.ArgumentParser\(.*
+      | \w+\.add_argument\(.*
+      | (?:\w+[ \t]*=|return)[ \t]*\w+\.parse_args\([^)]*\)
+    )[ \t]*$""", re.X)
+
+
+def is_stdlib_import(line: str) -> bool:
+    """True when the whole line is one import statement naming only standard-library modules."""
+    if len(line) > MAX_IMPORT_LINE:
+        return False
+    m = IMPORT_RE.fullmatch(line)
+    if m:
+        modules = [part.split()[0] for part in m.group(1).split(",")]
+    else:
+        m = FROM_RE.fullmatch(line)
+        if not m:
+            return False
+        modules = [m.group(1)]
+    return all(name.split(".")[0] in STDLIB for name in modules)
+
+
+def blank_standard_lines(text: str, suffix: str | None, elsewhere: set[str] | None = None,
+                         k: int = 0, max_run: int = 0) -> tuple[str, int, int, int]:
+    """Blank the standard lines of a code file, keeping every offset and line number.
+
+    suffix None means a source file: every shape is tried whatever the file type. elsewhere holds
+    the n-grams of the source outside its own standard lines; a line sharing one with it is kept,
+    because its text is then more than a standard line.
+    Returns (text, import lines blanked, shebang or encoding lines blanked, lines kept that way)."""
+    python = suffix is None or suffix.lower() in PYTHON_SUFFIXES
+    script = suffix is None or suffix.lower() in SHEBANG_SUFFIXES
+    imports = headers = kept = 0
+    out = []
+    for number, line in enumerate(text.split("\n")):
+        body = line.rstrip("\r")
+        if script and number == 0 and len(body) <= MAX_SHEBANG and SHEBANG_RE.fullmatch(body):
+            kind = "header"
+        elif python and number < 2 and ENCODING_RE.fullmatch(body):
+            kind = "header"
+        elif python and is_stdlib_import(body):
+            kind = "import"
+        else:
+            out.append(line)
+            continue
+        if elsewhere:
+            # An n-gram lying inside one name shorter than a reportable run proves nothing: the
+            # source may simply use that name (SimpleHTTPRequestHandler) in its code. Three
+            # characters of slack cover a neighbouring letter that happens to agree.
+            n, _ = normalise(body)
+            inside_name, pos = set(), 0
+            for word in WORD_RE.findall(body):
+                size = len(normalise(word)[0])
+                pos = n.find(normalise(word)[0], pos)
+                if size < max_run:
+                    inside_name.update(range(pos - 3, pos + size - k + 4))
+                pos += size
+            if any(n[i:i + k] in elsewhere for i in range(len(n) - k + 1) if i not in inside_name):
+                kept += 1
+                out.append(line)
+                continue
+        imports += kind == "import"
+        headers += kind == "header"
+        out.append(" " * len(line))
+    return "\n".join(out), imports, headers, kept
+
 
 
 def normalise(text: str) -> tuple[str, list[int]]:
@@ -1685,6 +1799,8 @@ def main() -> int:
     ap.add_argument("--ngram", type=int, default=20, help="n-gram length in normalised characters (default 20)")
     ap.add_argument("--max-run", type=int, default=40, help="fail when a shared run reaches this length (default 40)")
     ap.add_argument("--show", type=int, default=8, help="longest runs to print per file (default 8)")
+    ap.add_argument("--keep-imports", action="store_true",
+                    help="compare standard-library import, shebang and encoding lines of code targets too")
     ap.add_argument("targets", nargs="+", help="adapted files or folders to check (folders are read recursively)")
     args = ap.parse_args()
     if args.ngram < 1 or args.max_run < 1 or args.show < 0:
@@ -1726,15 +1842,39 @@ def main() -> int:
 
     k = args.ngram
     shingles: set[str] = set()
+    elsewhere: set[str] = set()
     for f in sources:
-        t, _ = normalise(read_text(f))
+        text = read_text(f)
+        t, _ = normalise(text)
         shingles.update(t[i:i + k] for i in range(len(t) - k + 1))
+        if not args.keep_imports:
+            # The source without its own standard lines. Indexed for .py so code the source
+            # splits with an import still lines up with a target that had its imports removed;
+            # kept for every file as "elsewhere", so wording dressed up as an import, shebang or
+            # encoding line in a target is recognised and compared.
+            t, _ = normalise(blank_standard_lines(text, None)[0])
+            grams = {t[i:i + k] for i in range(len(t) - k + 1)}
+            elsewhere |= grams
+            if f.suffix.lower() in PYTHON_SUFFIXES:
+                shingles |= grams
 
     failed = False
+    ignored_imports = ignored_headers = ignored_files = kept_lines = candidates = total_runs = 0
     for target in targets:
         raw = read_text(target)
-        if target.suffix.lower() in MARKDOWN_SUFFIXES:
+        markdown = target.suffix.lower() in MARKDOWN_SUFFIXES
+        if markdown:
             raw = strip_fences(raw)
+        elif not args.keep_imports:
+            raw, n_imports, n_headers, n_kept = blank_standard_lines(raw, target.suffix, elsewhere, k, args.max_run)
+            kept_lines += n_kept
+            ignored_imports += n_imports
+            ignored_headers += n_headers
+            ignored_files += bool(n_imports or n_headers)
+        lines = raw.split("\n")
+        starts = [0]
+        for line in lines:
+            starts.append(starts[-1] + len(line) + 1)
         t, index = normalise(raw)
         hits = [t[i:i + k] in shingles for i in range(max(0, len(t) - k + 1))]
         runs, i = [], 0
@@ -1750,10 +1890,38 @@ def main() -> int:
         long_runs = sorted((r for r in runs if r[1] - r[0] >= args.max_run), key=lambda r: r[0] - r[1])
         coverage = sum(b - a for a, b in runs) / max(1, len(t))
         print(f"{target}: chars={len(t)} shared_coverage={coverage:.1%} runs>={args.max_run}={len(long_runs)}")
-        for a, b in long_runs[:args.show]:
-            fragment = raw[index[a]:index[min(b, len(index) - 1)] + 1].replace("\n", " ")
-            print(f"  len={b - a:4d} | {fragment[:140]}")
+        total_runs += len(long_runs)
+        for shown, (a, b) in enumerate(long_runs):
+            first = bisect.bisect_right(starts, index[a]) - 1
+            last = bisect.bisect_right(starts, index[min(b, len(index)) - 1]) - 1
+            # Shared characters of this run that sit on idiom lines and on any other line. A
+            # remainder shorter than one n-gram could not have matched on its own.
+            inside = outside = 0
+            for number in range(first, last + 1):
+                lo = max(a, bisect.bisect_left(index, starts[number]))
+                hi = min(b, bisect.bisect_left(index, starts[number + 1]))
+                if IDIOM_RE.fullmatch(lines[number].rstrip("\r")):
+                    inside += max(0, hi - lo)
+                else:
+                    outside += max(0, hi - lo)
+            idiom = not markdown and inside > 0 and outside < k
+            candidates += idiom
+            if shown < args.show:
+                fragment = raw[index[a]:index[min(b, len(index) - 1)] + 1].replace("\n", " ")
+                tag = " [standard-idiom candidate]" if idiom else ""
+                print(f"  len={b - a:4d} L{first + 1}-{last + 1}{tag} | {fragment[:140]}")
         failed |= bool(long_runs)
+    if args.keep_imports:
+        print("ignored: nothing (--keep-imports: import, shebang and encoding lines were compared)")
+    else:
+        print(f"ignored: {ignored_imports} import lines, {ignored_headers} shebang or encoding lines "
+              f"in {ignored_files} code files (standard-library imports only; --keep-imports compares them)")
+        if kept_lines:
+            print(f"  {kept_lines} import, shebang or encoding lines were compared after all: their text "
+                  "also appears in the source outside such lines")
+    if candidates:
+        print(f"standard-idiom candidates: {candidates} of {total_runs} runs hold only argparse or "
+              "entry-point lines; they still count, so judge each by hand")
     return 1 if failed else 0
 
 
@@ -2353,8 +2521,8 @@ if __name__ == "__main__":
 '''
 
 
-def run(source_args: list[str], targets: list[Path]) -> subprocess.CompletedProcess:
-    cmd = [sys.executable, str(SCRIPT)]
+def run(source_args: list[str], targets: list[Path], *options: str) -> subprocess.CompletedProcess:
+    cmd = [sys.executable, str(SCRIPT), *options]
     for s in source_args:
         cmd += ["--source", s]
     cmd += [str(t) for t in targets]
@@ -2634,6 +2802,223 @@ class SecondReviewFixes(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         target.write_text("# 說明\n\n" + self.PROSE + "\n", encoding="utf-8")
         self.assertEqual(run([str(self.src)], [target]).returncode, 1)
+
+
+IMPORT_BLOCK = '''\
+from __future__ import annotations
+import argparse, json, subprocess, sys
+from pathlib import Path
+'''
+
+# One line of real logic, 60+ normalised characters, that both sides share in the cases below.
+LOGIC = 'totals = {name: sum(row[name] for row in ledger_rows) for name in ledger_columns}\n'
+
+OTHER_BODY = '''\
+
+
+def shout(words):
+    return [w.upper() for w in words if w]
+'''
+
+MY_BODY = '''\
+
+
+def tally(path):
+    return len(Path(path).read_bytes())
+'''
+
+
+class StandardLinesInCodeTargets(unittest.TestCase):
+    """Standard-library imports, shebangs and encoding lines are not evidence of copying;
+    everything else in a code file still is."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.src = self.root / "upstream"
+        self.src.mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def check(self, source_text, target_text, *options, target_name="mine.py", source_name="tool.py"):
+        (self.src / source_name).write_text(source_text, encoding="utf-8")
+        target = self.root / target_name
+        target.write_text(target_text, encoding="utf-8")
+        return run([str(self.src)], [target], *options)
+
+    def test_identical_import_block_is_not_overlap(self):
+        result = self.check(IMPORT_BLOCK + OTHER_BODY, IMPORT_BLOCK + MY_BODY)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("runs>=40=0", result.stdout)
+        self.assertIn("ignored: 3 import lines, 0 shebang or encoding lines in 1 code files", result.stdout)
+
+    def test_keep_imports_restores_the_full_comparison(self):
+        result = self.check(IMPORT_BLOCK + OTHER_BODY, IMPORT_BLOCK + MY_BODY, "--keep-imports")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("runs>=40=1", result.stdout)
+        self.assertRegex(result.stdout, r"len= +\d+ L1-\d+ \| from __future__")
+        self.assertIn("ignored: nothing", result.stdout)
+
+    def test_copied_code_after_the_imports_still_counts(self):
+        result = self.check(IMPORT_BLOCK + "\n" + LOGIC, IMPORT_BLOCK + "\n" + LOGIC + MY_BODY)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertRegex(result.stdout, r"L5-\d+ \| totals")
+
+    def test_logic_between_imports_still_counts(self):
+        sandwich = "import json\n" + LOGIC + "import sys\n"
+        result = self.check(sandwich + OTHER_BODY, sandwich + MY_BODY)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertRegex(result.stdout, r"L2-\d+ \| totals")
+
+    def test_imports_cannot_chop_copied_code_into_short_pieces(self):
+        """Removed lines are joined, so imports sprinkled through a copy do not hide it."""
+        head, tail = LOGIC[:34], LOGIC[34:]
+        chopped = head + " \\\nimport json\n" + tail
+        self.assertLess(len(head.replace(" ", "")), 40)
+        for source_text, target_text in ((LOGIC, chopped), (chopped, LOGIC)):
+            with self.subTest(source=source_text):
+                result = self.check(source_text + OTHER_BODY, target_text + MY_BODY)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+
+    def test_only_plain_standard_library_imports_are_left_out(self):
+        cases = {
+            "third party": "import requests, yaml, numpy\nfrom docx import Document\nfrom pptx import Presentation\n",
+            "relative": "from .helpers import load_ledger\nfrom .render import draw_ledger_summary_table\n",
+            "comment": "import json  # reads the ledger exported by the accounting tool every night\n",
+            "second statement": "import json; rows = json.load(open('ledger-export-from-accounting.json'))\n",
+            "wrapped": "from pathlib import (\n    Path, PurePath, PurePosixPath, PureWindowsPath, PosixPath,\n)\n",
+        }
+        for name, block in cases.items():
+            with self.subTest(name):
+                result = self.check(block + OTHER_BODY, block + MY_BODY)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("ignored: 0 import lines", result.stdout)
+
+    def test_shebang_and_encoding_lines_are_left_out_only_at_the_top(self):
+        header = "#!/usr/local/share/example-tools/venv/bin/python3 -X utf8 -u\n# -*- coding: utf-8 -*-\n"
+        result = self.check(header + OTHER_BODY, header + MY_BODY)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("ignored: 0 import lines, 2 shebang or encoding lines", result.stdout)
+        moved = "x = 1\ny = 2\n" + header
+        result = self.check(moved + OTHER_BODY, moved + MY_BODY)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+
+    def test_shebang_is_left_out_of_shell_targets_but_python_imports_are_not(self):
+        shebang = "#!/usr/local/share/example-tools/bin/bash --noprofile --norc -eu\n"
+        result = self.check(shebang + "echo one\n", shebang + "echo two\n",
+                            target_name="mine.sh", source_name="tool.sh")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result = self.check(IMPORT_BLOCK, IMPORT_BLOCK, target_name="mine.sh", source_name="tool.sh")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+
+    def test_markdown_targets_are_unchanged(self):
+        """Import lines written as Markdown prose are still compared, and nothing is left out."""
+        result = self.check(IMPORT_BLOCK + OTHER_BODY, "# Notes\n\n" + IMPORT_BLOCK, target_name="notes.md")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("ignored: 0 import lines, 0 shebang or encoding lines in 0 code files", result.stdout)
+        fenced = "# Notes\n\n```python\n" + IMPORT_BLOCK + LOGIC + "```\n"
+        for options in ((), ("--keep-imports",)):
+            result = self.check(IMPORT_BLOCK + LOGIC, fenced, *options, target_name="notes.md")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_argparse_boilerplate_is_tagged_but_still_fails(self):
+        idiom = (
+            "def main():\n"
+            "    parser = argparse.ArgumentParser(description=__doc__)\n"
+            "    args = parser.parse_args()\n"
+            "\n\n"
+            'if __name__ == "__main__":\n'
+            "    raise SystemExit(main())\n"
+        )
+        result = self.check(OTHER_BODY + idiom, MY_BODY + idiom)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("[standard-idiom candidate]", result.stdout)
+        self.assertIn("standard-idiom candidates: 1 of 1 runs", result.stdout)
+
+    def test_real_logic_is_never_tagged_as_an_idiom(self):
+        result = self.check(LOGIC + OTHER_BODY, LOGIC + MY_BODY)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertNotIn("standard-idiom candidate", result.stdout)
+        mixed = "def main():\n    " + LOGIC
+        result = self.check(mixed + OTHER_BODY, mixed + MY_BODY)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertNotIn("standard-idiom candidate", result.stdout)
+
+
+
+PROSE_EN = "the quick brown fox jumps over the lazy dog while the ledger is being reconciled at night"
+PROSE_ZH = "每天晚上會計系統匯出總帳之後這支工具會逐欄加總並且把結果寫回共用資料夾讓隔天早上的人直接核對不用再手動計算一次"
+
+
+class WordingCannotHideInStandardLines(unittest.TestCase):
+    """Copied wording dressed up as a shebang, encoding line or import must still be found."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.src = self.root / "upstream"
+        self.src.mkdir()
+        (self.src / "guide.md").write_text(f"# Guide\n\n{PROSE_EN}\n\n{PROSE_ZH}\n", encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def assert_caught(self, text, name="mine.py"):
+        target = self.root / name
+        target.write_text(text, encoding="utf-8")
+        for options in ((), ("--keep-imports",)):
+            result = run([str(self.src)], [target], *options)
+            self.assertEqual(result.returncode, 1, f"{options}\n{text}\n{result.stdout}{result.stderr}")
+
+    def test_wording_after_a_shebang_marker(self):
+        for name in ("mine.py", "mine.sh", "mine.txt"):
+            for payload in (PROSE_EN, PROSE_ZH, "/" + PROSE_EN.replace(" ", "/"), "/bin/sh " + PROSE_EN):
+                with self.subTest(name=name, payload=payload[:12]):
+                    self.assert_caught(f"#!{payload}\nprint(1)\n", name)
+
+    def test_shebang_is_not_left_out_of_non_script_files(self):
+        shebang = "#!/usr/local/share/example-tools/bin/bash --noprofile --norc -eu\n"
+        (self.src / "tool.sh").write_text(shebang + "echo one\n", encoding="utf-8")
+        self.assert_caught(shebang + "notes\n", "mine.txt")
+
+    def test_wording_in_an_encoding_declaration(self):
+        for payload in (PROSE_ZH, PROSE_EN.replace(" ", "-"), PROSE_EN.replace(" ", "_")):
+            with self.subTest(payload=payload[:12]):
+                self.assert_caught(f"#!/usr/bin/env python3\n# coding: {payload}\nprint(1)\n")
+
+    def test_wording_in_import_names_and_aliases(self):
+        en = PROSE_EN.replace(" ", "_")
+        words = PROSE_EN.split()
+        cases = [
+            f"from os import _{PROSE_ZH} as _{PROSE_ZH}",
+            f"import os as _{PROSE_ZH}",
+            f"import os as {en}",
+            f"from os import {en}",
+            # every name within the length cap, the wording spread over several of them
+            "from os import " + ", ".join("_".join(words[i:i + 4]) for i in range(0, len(words), 4)),
+        ]
+        for line in cases:
+            with self.subTest(line=line[:30]):
+                self.assert_caught(line + "\nprint(1)\n")
+
+    def test_a_name_the_source_also_uses_in_code_does_not_bring_the_import_back(self):
+        line = "from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer\n"
+        (self.src / "tool.py").write_text(
+            line + "\n\nclass Quiet(SimpleHTTPRequestHandler):\n    pass\n", encoding="utf-8")
+        target = self.root / "mine.py"
+        target.write_text(line + "\n\ndef serve(port):\n    return ThreadingHTTPServer(('', port), None)\n",
+                          encoding="utf-8")
+        result = run([str(self.src)], [target])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("ignored: 1 import lines", result.stdout)
+
+    def test_over_long_import_line_is_compared(self):
+        line = "from typing import " + ", ".join(f"LedgerColumnTypeNumber{i}" for i in range(12))
+        self.assertGreater(len(line), 200)
+        (self.src / "tool.py").write_text(line + "\n", encoding="utf-8")
+        self.assert_caught(line + "\nprint(1)\n")
+
 
 
 if __name__ == "__main__":
