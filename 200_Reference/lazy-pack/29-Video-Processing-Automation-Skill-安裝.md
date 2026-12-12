@@ -1164,8 +1164,8 @@ draft and final folders and document the route before writing files.
    影片、SRT、TXT 進交付資料夾後先勾長片清單第 2 到 4 項；封面與 metadata（第 9、10
    步）做完再勾其餘項目與 metadata 清單；做了精華短片（第 12 步）就再跑短片清單。
    全部勾完才回報交付，回報時附上實際量到的數字。
-   回報時給成片（有做精華短片就連短片）的完整絕對路徑，並替使用者打開它（macOS `open`，
-   Windows `start`）；非互動執行、沒有桌面或指令失敗時只給路徑並說明沒有打開。
+   回報時給成片（有做精華短片就連短片）的完整絕對路徑，並替使用者打開它（各系統的寫法見
+   `video-creation-automation/references/type-defaults.md`〈Type 04〉〈每一版交片時〉）；非互動執行、沒有桌面或指令失敗時只給路徑並說明沒有打開。
    - 長片（`100_Todo/projects/<video-id>/`）：
      - [ ] 影片、SRT、TXT、`cover.png`（或 `cover-prompt.md`）、`metadata.md` 都在，每個都打開過；
      - [ ] 影片、SRT、TXT 的主檔名就是使用者選的標題（已照第 7 步換掉不能用的字元）；

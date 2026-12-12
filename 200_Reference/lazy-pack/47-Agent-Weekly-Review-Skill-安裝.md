@@ -963,6 +963,7 @@ def endpoint_overrides(home: Path | None = None, environ: dict | None = None) ->
     settings read line by line: ~/.codex/config.toml, shell profiles and
     ~/.config/agent-tools/*.env. Reports the setting name, where it was found and the host.
     """
+    home_given = home is not None  # an explicit home (tests, --home) wins over CODEX_HOME
     home = home or Path.home()
     environ = dict(os.environ) if environ is None else environ
     found = [{"where": "environment", "name": k, "host": endpoint_host(v)}
@@ -975,7 +976,7 @@ def endpoint_overrides(home: Path | None = None, environ: dict | None = None) ->
     if isinstance(env, dict):
         found += [{"where": "~/.claude/settings.json", "name": k, "host": endpoint_host(v)}
                   for k, v in sorted(env.items()) if ENDPOINT_NAME.search(k) and str(v).strip()]
-    codex = Path(environ.get("CODEX_HOME") or home / ".codex")
+    codex = home / ".codex" if home_given else Path(environ.get("CODEX_HOME") or home / ".codex")
     files = [codex / "config.toml"] + [home / n for n in (
         ".zshenv", ".zprofile", ".zshrc", ".zlogin", ".bash_profile", ".bashrc", ".profile")]
     tools = home / ".config" / "agent-tools"

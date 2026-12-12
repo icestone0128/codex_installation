@@ -1465,7 +1465,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 | `git -C <dir> push --force` 這類 git 選項在前的寫法 | 萬用字元規則（只認 `-C`） | 判斷層 | hook |
 | 旗標或遠端名不在 `forbidden_codex_positions` 的 force push、旗標順序沒列到的 `git clean` | 萬用字元規則 | 判斷層 | hook |
 | 讀金鑰與 `.env` | `Read(...)` 與 `Bash(cat …)` deny（`.env.<名稱>` 只列常見幾種） | 判斷層 | hook |
-| 清空檔案的重導向（`: > 檔`、`> 檔`、`cat /dev/null > 檔`） | hook（第二層，檢查不了就放行；deny 規則實測無效） | hook（同左，要在 `/hooks` 信任後才跑，未實跑） | hook（讀不到就擋） |
+| 清空檔案的重導向（`: > 檔`、`> 檔`、`cat /dev/null > 檔`） | hook（第二層，檢查不了就放行；deny 規則實測無效） | hook（同左，要在 `/hooks` 信任後才跑；2026-12-13 信任後實跑有擋） | hook（讀不到就擋） |
 | 有輸出的覆寫（`echo x > 檔`）、`echo > 檔`、腳本或程式自己開檔清空、檔案編輯工具把內容換成空白 | 判斷層 | 判斷層 | 判斷層 |
 | `curl … \| sh` 這類殼讀看不到內容的指令 | 判斷層 | 判斷層 | hook（一律擋） |
 | 經變數、`python -c`、`node -e`、腳本檔或 git alias 組出來的危險指令 | 判斷層 | 判斷層 | 判斷層 |
@@ -1518,7 +1518,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
     - 耗時：2026-12-12 經 `~/.claude/skills` 入口照註冊的指令跑 20 次，放行與擋下的中位數都約 0.03 秒（含啟動 `sh` 與 `python3`），最慢 0.03 秒；逾時設 5 秒。檢查時間大致隨指令長度成正比：同日實測 1 萬字元約 0.02 秒、10 萬字元約 0.2 秒、100 萬字元約 2 秒；一個 100 萬字元的引號字串要 15 秒，20 萬字元的管線或 `$(…)` 串約 0.7 秒。所以 `--fail-open` 模式對超過 20 萬字元的指令直接放行並留一行 stderr；AntiGravity 模式不設上限、照舊檢查（超長引號字串可能超過它的 5 秒逾時，逾時後擋或放行未實測）。雲端硬碟離線時的耗時未測。
     - 其他 PreToolUse hook（deid）不動；自己的那一組只會有一份，內容被改過或重複時 `--apply` 會整理成一份。例外：使用者自己註冊的同一支腳本如果保護範圍比較大（沒有 `--fail-open`，或沒有 `--categories`），`--apply` 不會把它換成較弱的版本，檢查模式印 `CLAUDE hook: kept (registered by the user with wider cover …)`，不算失敗。`hooks` 或 `hooks.PreToolUse` 不是預期的型別時印 `CLAUDE hook: MALFORMED`／`REFUSED claude hook`、結束代碼非 0、不覆蓋（deny 規則照常套用）。`--categories` 寫了不認得的類別名稱時，hook 每次執行都會在 stderr 留一行，列出可用的類別。
     - `--apply` 只在內容會變時才寫檔與備份：內容相同印 `UNCHANGED …`，不重寫、不產生備份；寫入是先寫同資料夾的暫存檔再改名。檢查模式會把 `--apply` 將移除的退役規則逐條列成 `STALE <規則>`。
-    - 實跑：2026-12-12 套用後，主 Agent 在 Claude 桌面版 Code 分頁測過 `: > <有內容的檔>` 被 hook 擋下、`echo x > <檔>` 放行。hook 逾時或印到 stderr 時 Claude 的實際行為未實測。
+    - 實跑：2026-12-12 套用後，主 Agent 在 Claude 桌面版 Code 分頁測過 `: > <有內容的檔>` 被 hook 擋下、`echo x > <檔>` 放行。hook 逾時或印到 stderr 時 Claude 的實際行為未實測。Codex：2026-12-13 使用者在 `/hooks` 信任後，用 `codex exec -s workspace-write` 請它對暫存測試檔下 `: > <檔>`，回 `Command blocked by PreToolUse hook`，檔案大小前後相同。
     - 只掛在 `Bash` 工具：Claude 裡其他能下殼指令的工具不經過這支 hook，`permissions.deny` 的 `Bash(...)` 規則也管不到它們，例如 MCP 提供的終端機或行程啟動工具、能跑 AppleScript 的工具。這次沒有擴大 matcher（要先確認各工具的輸入欄位），這些工具下的清空與其他危險指令只靠判斷層與各工具自己的權限詢問。
   - Codex 的原生規則：前綴規則只能擋 `forbidden.file_truncate` 的指令開頭。2026-12-12 用暫存規則檔跑 `codex execpolicy check`，`truncate -s 0 f`、`cp /dev/null f`、`dd if=/dev/null of=f` 回 `forbidden`；包在 `zsh -lc '…'` 裡的 `: > f`、`> f`、`cat /dev/null > f` 一律回空（連 `zsh -lc 'truncate -s 0 f'` 也回空，檢查指令不拆殼包裝）。
   - Codex 也註冊 hook（第二層）：`~/.codex/hooks.json` 的 `hooks.PreToolUse` 加一組不寫 matcher 的 hook（和 deid 那一組同樣寫法），參數同 Claude、`--agent codex`。依據是 Codex 執行檔內的 `pre-tool-use.command.input`／`output` schema（2026-12-12 用 `strings` 讀到）：輸入有 `tool_name`、`tool_input`、`cwd`、`turn_id`，輸出的 `hookSpecificOutput.permissionDecision` 可以是 `allow`、`deny`、`ask`。未查證的有兩件：Codex 傳給 hook 的終端機工具叫什麼名字（所以 `--agent codex` 時，腳本不認得的工具只要輸入裡帶指令就當終端機呼叫檢查，`apply_patch` 除外）；以及實際擋不擋得住（新增的 hook 要使用者在 Codex 開 `/hooks` 信任後才會跑，信任後請實測同樣兩條指令）。
@@ -1603,7 +1603,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
   - Claude 的 hook 只掛 `Bash` 工具，其他能下殼指令的工具（MCP 的終端機、行程啟動、AppleScript 類）不經過 hook，也不受 `Bash(...)` deny 規則管（見上方〈清空檔案〉）。
   - `--fail-open` 模式下整行解析不了、或指令超過 20 萬字元時整行放行；同一行其他段檢查不了時，後面明確的清空仍會擋。
   - Claude 與 Codex 是前綴比對：`cp -fp /dev/null 檔` 這種帶其他旗標的、`dd of=檔 if=/dev/null` 這種順序的擋不到；hook 認旗標在任何位置的 `cp`，`dd` 只認 `if=/dev/null` 寫在最前面。
-  - 重導向寫法只有 hook 擋得到（Claude 的 deny 規則實測無效，Codex 前綴規則寫不出來）。Claude 與 Codex 的 hook 是檢查不了就放行的第二層：腳本或主檔讀不到（雲端硬碟離線）、指令解析不了時，重導向清空沒有任何攔截；Codex 的 hook 還要先在 `/hooks` 信任。兩者註冊後都還沒實跑。
+  - 重導向寫法只有 hook 擋得到（Claude 的 deny 規則實測無效，Codex 前綴規則寫不出來）。Claude 與 Codex 的 hook 是檢查不了就放行的第二層：腳本或主檔讀不到（雲端硬碟離線）、指令解析不了時，重導向清空沒有任何攔截；Codex 的 hook 還要先在 `/hooks` 信任。兩者註冊後都實跑過會擋（Claude 2026-12-12、Codex 2026-12-13）。
   - hook 把 `: > 新檔`（建立空檔）一併擋下，改用 `touch`。
 - 需要金鑰的 MCP 不受金鑰防護影響：MCP 由 Agent 程式自己啟動，不經過讀檔或終端機工具。2026-12-02 唯讀查 `~/.claude.json`、`~/.codex/config.toml`、`~/.gemini/config/mcp_config.json`：只有 Codex 的 `firecrawl` 用 `sh -c` 在啟動指令裡讀 `~/.codex/secrets/`，那是 Codex 程式直接執行，不經過 execpolicy 或 hook。
 
@@ -2689,7 +2689,8 @@ The same script, called with `emit --agent <name> --event session-start`, prints
 - Weekly reminder: on Sundays (local time) one line asking the model to offer the weekly knowledge refresh and collaboration report. It is printed once per week for all three agents together: the week is recorded in `$AGENT_DATA_HOME/agent-context-hook/weekly-review-reminder.json` (default `~/.local/share/agent-tools/`). A missing or damaged marker counts as not reminded yet; a marker that cannot be written still reminds.
   - The reminder counts as used the moment the hook prints it, whether or not a person reads it. Whichever conversation starts first on Sunday gets it, and that includes unattended calls such as `claude -p`, `codex exec` or a scheduled job.
   - `AGENT_WEEKLY_REMINDER_FROM_HOUR` (0-23) in the hook's environment holds the reminder back until that hour, so jobs scheduled before it do not use it up. The default is 7, which skips the early Sunday scheduled runs on this setup; an empty, non-numeric or out-of-range value also means 7; set it to 0 for no hold-back. An unattended call after that hour still uses the reminder up.
-  - Relation to `core-rules.md`〈每週復盤提醒〉: the rule stays in force. The hook only makes the reminder more likely to appear; in a conversation where the hook printed nothing (already used this week, hook not registered, Codex hook not trusted, a resumed conversation), the agent still follows the rule and reminds on its own when it is Sunday and the review has not been done.
+  - Relation to `core-rules.md`〈每週復盤提醒〉: the rule stays in force and the hook is how it is normally delivered. Where the session-start event is registered (`agent-context-hook.py status` lists `session-start`), a conversation in which the hook printed no reminder means it was already used this week or it is not yet the hold-back hour, so the agent does not add its own. Where the event is not registered, only the per-prompt line is registered, the Codex hook is not trusted, or the agent cannot tell, it follows the rule and reminds on its own when it is Sunday and the review has not been done.
+  - Run for real on 2026-12-13 in a scratch project whose `HANDOFF.md` carried a marker line: a new `claude -p`, `agy -p` and (after trusting it in `/hooks`) `codex exec` conversation each reported the marker back.
 - A resumed, compacted or forked conversation (`source` = `resume`, `compact`, `fork`) gets nothing; `startup` and `clear` do.
 - Claude adapter: `hooks.SessionStart` in `~/.claude/settings.json`, registered without a matcher; input carries `cwd` and `source`; output `hookSpecificOutput` with `hookEventName` `SessionStart` and `additionalContext`.
 - Codex adapter: `hooks.SessionStart` in `~/.codex/hooks.json`; the input schema has `cwd` and `source` (`startup`, `resume`, `clear`, `compact`, `fork`) and the output schema has the same `hookSpecificOutput.additionalContext`. The entry is new, so it needs trusting in `/hooks` again before Codex runs it.
@@ -3055,12 +3056,15 @@ DEFAULT_FROM_HOUR = 7
 # (kind shown in the mask, pattern). Checked before the excerpt is cut, so a key is never cut in half.
 SECRET_PATTERNS = (
     ("私鑰", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\Z)", re.S)),
-    ("GitHub token", re.compile(r"(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_]{20,}")),
-    ("GitHub token", re.compile(r"(?<![A-Za-z0-9])gh[pousr]_[A-Za-z0-9]{20,}")),
-    ("sk- 金鑰", re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}")),
-    ("AWS 金鑰", re.compile(r"(?<![A-Za-z0-9])AKIA[0-9A-Z]{16}(?![A-Za-z0-9])")),
-    ("Google API 金鑰", re.compile(r"(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{30,}")),
-    ("Slack token", re.compile(r"(?<![A-Za-z0-9])xox[a-z]-[A-Za-z0-9-]{10,}")),
+    # Distinctive prefixes are masked wherever they appear; a run stops where the next key starts,
+    # so keys written back to back are each masked. `sk-` and `xox?-` are ordinary word parts, so
+    # they need a non-alphanumeric character in front and at least one digit in the key.
+    ("GitHub token", re.compile(r"github_pat_[A-Za-z0-9_]{20,}")),
+    ("GitHub token", re.compile(r"gh[pousr]_(?:(?!gh[pousr]_|sk-|AKIA|ASIA|AIza)[A-Za-z0-9]){20,}")),
+    ("sk- 金鑰", re.compile(r"(?<![A-Za-z0-9])sk-(?=[A-Za-z0-9_-]*[0-9])[A-Za-z0-9_-]{20,}")),
+    ("AWS 金鑰", re.compile(r"(?:AKIA|ASIA)[0-9A-Z]{16}")),
+    ("Google API 金鑰", re.compile(r"AIza[0-9A-Za-z_-]{30,}")),
+    ("Slack token", re.compile(r"(?<![A-Za-z0-9])xox[a-z]-(?=[A-Za-z0-9-]*[0-9])[A-Za-z0-9-]{10,}")),
 )
 REMINDER = ("【每週復盤提醒】今天是週日。請在這次對話一開始問使用者一次："
             "「今天要不要跑一次每週知識重整與 AI 協作週報？」"
@@ -9231,6 +9235,16 @@ class HandoffBlockTests(Base):
         self.assertEqual(hits, 2)
         self.assertNotIn("Zz9Zz9", masked)
         self.assertNotIn("A1b2A1b2", masked)
+        aws, gh1, gh2 = "AKIA" + "ABCDEFGHIJKLMNOP", "gh" + "p_" + "A1b2" * 9, "gh" + "o_" + "Q7w8" * 9
+        sk = "sk-" + "ant-api03-" + "Zz9" * 10
+        for joined, want in ((aws + aws, 2), (gh1 + gh2, 2), (gh1 + sk, 2), ("x" + gh1, 1),
+                             ("ASIA" + "ABCDEFGHIJKLMNOP", 1)):
+            out, hits = mod.mask_secrets(joined)  # keys back to back, or right after a letter
+            self.assertEqual(hits, want, joined[:12])
+            for piece in ("A1b2A1b2", "Q7w8Q7w8", "Zz9Zz9", "ABCDEFGHIJKLMNOP"):
+                self.assertNotIn(piece, out)
+        for ordinary in ("sk" + "-learn-contrib-imbalanced-pipeline", "xo" + "xo-love-you-all-forever"):
+            self.assertEqual(mod.mask_secrets(ordinary), (ordinary, 0))  # words, not keys
         clean, n = mod.mask_secrets("- 跑 task-runner，看 sk-learn 與 AKIA 的說明；ghp_short 不算")
         self.assertEqual(n, 0)
         self.assertNotIn("已遮罩", clean)

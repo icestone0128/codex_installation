@@ -1188,7 +1188,7 @@ Inside the draft folder, produce or prepare:
 
   要看到視訊列 `codec_name=h264` 與 `pix_fmt=yuv420p`、音訊列
   `codec_name=aac`。不符就重新編碼（`-c:v libx264 -pix_fmt yuv420p -c:a aac
-  -movflags +faststart`），再檢查一次並用 QuickTime 實際打開。
+  -movflags +faststart`），再檢查一次並用 QuickTime 實際打開（非互動執行或沒有桌面時改用 `ffprobe` 複查）。
 - 交付說明有「AI 參與」一段：旁白引擎、生成圖片／影片、音樂來源。
 - 有人聲的檔案（預覽也算）傳給使用者前，照 `voice-reply`〈Verify Before Delivery〉跑完驗證，`RESULT PASS` 才傳；交付說明附它的 RESULT 行與要人聽的句子。真人錄音不帶 `--engine`，指令照 `references/type-defaults.md`〈真人出鏡版〉「工具評估與驗證」。
 - 數學正確性（必過；畫面有算式、數字推導、幾何圖或函數圖時，Type 02 幾乎
