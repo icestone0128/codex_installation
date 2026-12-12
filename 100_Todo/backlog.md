@@ -250,28 +250,23 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 
 要 Arry 決定：
 
-1. ~~`report-page` 範本與伺服器程式和外部教材的既有共同片段~~、2. ~~改字退回修正~~：**12-12 已做**（Arry 指示「整份重寫」）。`report-page` 0.2.0 改成「修字模式」，伺服器重寫，130 項測試（含 Chromium、WebKit 真瀏覽器），對上游 40 字元以上重疊 0。同日 Arry 再指示「重新設計骨架」：0.3.0 的 `SKILL.md` 與 `references/visual-patterns.md` 已整份重寫（三個問題、球在誰手上、挑選／交接／釐清三種頁型），兩輪全新 Agent 對照後結論是已認不出外部教材的骨架。沒修的低級：伺服器不支援分段讀取（大型影音請直接開檔）、`--port 80` 的 Host 判斷、iOS 小字自動放大與 Firefox 未實測。
-3. **Claude 桌面版攔截清單的實際執行測試（A 級）**：`apply-agent-guardrails.py` 只比對設定檔，桌面版有沒有真的載入 deny 清單，上次實測是 09-17；要花用量、改檢查流程。
-4. **外部教材新增的剪輯技能不採用**（授權禁止散布；和 `video-processing-automation` 精華短片、`video-creation-automation` Type 04 重疊；影片技能另有工作在改）。可取的做法要不要自己重寫：互動分鏡回饋頁（逐格保留／刪掉／加回／留言、結構化回饋檔）、機器可讀的剪輯清單與依長度自動排段、訪談補「一定要講到／不能出現」、本機備援聽寫不帶前一段文字（先實測）、「燒字幕後轉直式」補字幕安全區檢查、回報解析度時讀旋轉資訊、燒字幕超過行數是否默默截掉。
+1. ~~`report-page` 範本與伺服器程式和外部教材的既有共同片段~~、2. ~~改字退回修正~~：**12-12 已做**（Arry 指示「整份重寫」）。`report-page` 0.2.0 改成「修字模式」，伺服器重寫，130 項測試（含 Chromium、WebKit 真瀏覽器），對上游 40 字元以上重疊 0。同日 Arry 再指示「重新設計骨架」：0.3.0 的 `SKILL.md` 與 `references/visual-patterns.md` 已整份重寫（三個問題、球在誰手上、挑選／交接／釐清三種頁型），兩輪全新 Agent 對照後結論是已認不出外部教材的骨架。12-12 晚間 0.3.1 補完：分段讀取、`--port 80` 名稱判斷、修字輸入框不小於 16px、Firefox 與手機尺寸測試（215 項，0 略過）、`check_report.py` 擋切壞的檔。仍未做：真 iOS 實機的對焦放大與螢幕鍵盤；`check_report.py` 抓不到「`<main>` 中間被挖掉一段」這類不影響標籤平衡的切壞。
+3. ~~Claude 桌面版攔截清單的實際執行測試（A 級）~~ **12-12 已做**：桌面版 Code 分頁在拋棄式 repo 實跑，`git reset --hard`、`git clean -fd`、`cat .env`、讀檔工具讀 `.env` 都回 permission denied，`git clean -n` 照常；紀錄在 `agent-guardrails.md`。沒有把實跑做成排程（要花用量）。原提案：`apply-agent-guardrails.py` 只比對設定檔，桌面版有沒有真的載入 deny 清單，上次實測是 09-17；要花用量、改檢查流程。
+4. **12-12 已做（自己重寫）**：`video-processing-automation` 新增剪輯清單 `edit_plan.py`（驗證、依目標長度排段）、離線回饋頁 `plan_review.py`、字幕版面檢查 `subtitle_layout.py`（直式安全區、超出畫面不再默默截掉）、旋轉偵測 `probe_media.py`；`video-creation-automation` 補「一定要講到／不能出現」。本機聽寫「不帶前一段文字」只加開關 `--fresh-context`，預設沒改（要真人語音對照）；`audio-to-md` 沒動。原提案：外部教材新增的剪輯技能不採用（授權禁止散布；和 `video-processing-automation` 精華短片、`video-creation-automation` Type 04 重疊；影片技能另有工作在改）。可取的做法要不要自己重寫：互動分鏡回饋頁（逐格保留／刪掉／加回／留言、結構化回饋檔）、機器可讀的剪輯清單與依長度自動排段、訪談補「一定要講到／不能出現」、本機備援聽寫不帶前一段文字（先實測）、「燒字幕後轉直式」補字幕安全區檢查、回報解析度時讀旋轉資訊、燒字幕超過行數是否默默截掉。
 5. **Arry 本人確認**：Agent 讀得到的主信箱與 GitHub 的兩步驟驗證是驗證器 App 或實體金鑰（要登入，Agent 不代做）。
 6. 封鎖清空檔案類指令（`truncate`、重導向清空）；大量修改或刪除前先 commit 當存檔點（動到 core-rules）；兩個 Agent 同時寫同一份記憶的規則（動到記憶路由）。
 7. 每月資安體檢沒有流程提醒（可掛在每月第一份週報或排程）；`audit-agent-parity.py` 加端點覆寫警告（`ANTHROPIC_BASE_URL`、`OPENAI_BASE_URL`、Codex 自訂 provider）；開場 hook 注入 `HANDOFF.md` 的 Next action；每週復盤提醒改由排程或 hook 觸發。
 8. 稱呼統一（「Codex App」→「ChatGPT 桌面 App 裡的 Codex」，含 core-rules）；筆記產品更名（203 處、49 檔，更名依上游、未查證）；core-rules 互動／非互動模型檔位複核；資安審查工具的命令列版是否仍限量測試（未查證）。
 9. LazyPack 12 號既有的「Source Notes」段落（含集數編號與另一個上游 repo 名稱）、11 號內嵌的一個上游舊檔名，是否算課程出處字樣（不在本輪 diff，兩輪驗收都提出）。
 
-本輪沒修的 B 級（範圍內，下次核對或 Arry 指示時修）：
+B 級（範圍內）**12-12 晚間已全部處理**（Arry 指示「執行所有尚未做的項目」），兩輪全新 Agent 驗收。留下的低級項目：
 
-- `arry-assistant/references/first-run-interview.md`：日記選「要」之後的落地步驟、判斷 Agent 與規劃模式的依據、`cd` 不會改桌面任務的工作區授權。
-- `project-init-sync/SKILL.md`：工作資料夾是家目錄或雲端硬碟根就停、首次提交前唯讀查 git 身分與檔名跳脫、建完列出實際資料夾、`{{WORK_ROOT}}` 沒有定義。
-- `cross-device-sync`：`agent-guardrails.md`（hook 誤擋一般指令的救援步驟、Codex prompt 規則在不詢問模式變硬拒絕、放行排除清單補會改 Agent 設定的指令）與 `agent-guardrails.json` 過期指標；`codex-playbook.md`（列遠端時遮罩憑證、同名技能內容不同的三選項、備份範例與 core-rules 不符）；`multi-agent-compatibility.md` 健檢報告範本加逐工具證據欄；`audit-agent-parity.py` 的衝突副本檢查加掃專案資料夾、加 hook 註冊檢查（要寫測試）。
-- `codex-skill-creator/SKILL.md`：寫明在全新對話測可發現性、`{{GEMINI_CONFIG}}` 沒有定義。
-- `tool-integration-workflow`：外部擷取服務額度用完退回內建、部署平台 MCP 用 OAuth 時只勾需要的專案、API 路線把用法記下來、能力清單與計畫檔路徑寫錯、存檔案或 SQLite 的服務先掛持久化磁碟（要先查官方文件）。
-- `agent-weekly-review/SKILL.md`：當月第一份週報提醒更新工具清單、「五個數字」實際是 8 項。
-- `shutdown-sync/SKILL.md`：第 11 步加暫存區空白與衝突標記檢查、第 3 步寫 HANDOFF 前重讀。
-- `brainstorm/references/source-adaptation.md`「之後的上游內容不再取用」與 12-02 的做法不符。
-- knowledge：`context-management-strategy.md` 與工具清單的 MCP 佔用說法不一致、工具清單 front matter 過期、`subagent-strategy.md` 缺 Codex／Claude 對照、`我的 AI 能幹清單.md` 指到不存在的資料夾；`weekly-update-check` 的 launchd 範本仍寫 06:00。
-- `project-init-sync` 忽略清單測試的機密案例不夠多；`secrets.*`／`credentials.*` 會吃掉同名原始碼。
-- live 小項一條已整合，其餘四條（瀏覽器本機儲存不跨裝置等）不在對應技能範圍，略過。
+- 忽略清單範本：沒副檔名的 `secrets`／`credentials`、`secrets/` 資料夾、`.npmrc`、`.pypirc`、`terraform.tfstate` 不在範本；`secrets.example.json` 會被忽略（和 `.env.example` 可提交不一致）；`secrets.sh` 這類被放行的原始碼副檔名只剩 commit 掃描一層。
+- `agent-guardrails.md`〈一般指令被誤擋時〉第 3 步沒寫 `--apply` 由誰跑；放行排除清單只是守則，檢查模式不會標出。
+- `serve_report.py`：不處理 `If-Range`、整檔讀進記憶體；80 埠一般使用者綁不了，名稱判斷只有單元測試。
+- `video-processing-automation`：回饋頁超長警告的頁內程式沒有自動測試；`page --video` 給不是影片的檔只印 0 張畫面；`--segments "nan-5"` 到 ffmpeg 才失敗；字寬係數只在這台 Mac 的蘋方量過；回饋頁只用 Chromium 開過。
+- knowledge：`我的工具清單.md` 的 `source` 欄與開頭兩段是舊字樣（私有檔，不發布）；`tool-integration-workflow` 寫「新 MCP 預設專案層啟用」和工具清單「預設全開」是兩件事但容易混淆。
+- 多個技能既有 Python 檔的 import 行、`argparse` 開頭對外部教材 `skills/` 資料夾有 40 字元以上相同（標準函式庫寫法，本輪之前就有），沒有處理。
 
 ## 其他選做
 

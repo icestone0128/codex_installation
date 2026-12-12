@@ -250,7 +250,7 @@ name: brainstorm
 description: "觸發：brainstorm、$brainstorm、規劃模式、用 RDQ、需求訪談、先訪談我、先想清楚再動手。先選 Quick 或 RDQ 再實作。"
 metadata:
   short-description: 先選 Quick 或 RDQ，再確認需求與計劃
-  version: "0.3.3"
+  version: "0.3.4"
 ---
 
 # Brainstorm：Quick／RDQ 規劃模式
@@ -1022,7 +1022,8 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/source-adaptation.md" <<'AGENT
   - 7-1 上游 Node 伺服器：以本機 Python 版取代，不執行上游程式。
   - 另外照上游 release notes 補上：停止時確認真的停了（關機請求 → SIGTERM → SIGKILL，回報 `port_released`）、`no-store` 與禁止被嵌入框架的標頭。
   - 6-12 Windows／MSYS：不適用（本機 macOS）。
-- 來源凍結：CC 側內容取自 2026-07-18 授權變更（上游 commit `ec7b3b8`）之前的版本，之後的上游內容不再取用。凡實際沿用 CC BY-NC-SA 內容的部分，本檔同以 CC BY-NC-SA 4.0 釋出（ShareAlike）。
+- 取用範圍：沿用文字的 CC 側內容只取自 2026-07-18 授權變更（上游 commit `ec7b3b8`）之前的版本；凡實際沿用 CC BY-NC-SA 內容的部分，本檔同以 CC BY-NC-SA 4.0 釋出（ShareAlike）。授權變更之後的上游內容不沿用文字，但會定期比對它的更新，做法合適才用自己的話整合。
+- 授權變更後整合過的做法（都是自己的話，逐次紀錄在 `{{SYNC_ROOT}}/knowledge/upstream-sources.md`）：2026-12-02（0.3.1）計劃欄位、回 Q1、確認後分流、判斷 Agent 的依據；2026-12-12（0.3.3）計劃的「開工前要備齊的」、做完回頭對驗收。
 
 ### RDQ ChatGPT／Codex 版
 

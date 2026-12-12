@@ -94,6 +94,7 @@ test -d "{{SYNC_ROOT}}/skills/video-processing-automation/scripts" && echo "scri
 - 「幫我把 raw 裡的新影片做成 YouTube 上架包」
 - 「幫我自動剪口播、轉字幕、寫 metadata」
 - 「從這支長片剪 3 個 short 候選」
+- 「把精華片段列成剪輯清單，出一頁讓我逐段勾要不要」（清單是 JSON，可驗證、可依目標長度自動排段；回饋頁是離線 HTML）
 - 「幫我產 YouTube 標題、封面 prompt、SEO 標籤」
 - 「保留原比例，用 Groq-first 共用路由產字幕／逐字稿」
 - 「用 FFmpeg Full 硬燒字幕並做背景音樂 ducking」
@@ -1049,9 +1050,10 @@ draft and final folders and document the route before writing files.
      一支輸入影片**：資料夾裡有好幾支、或使用者給了多個檔案時，停下來問要處理
      哪一支（或要不要先合併），不自己挑；
    - create `100_Todo/drafts/<video-id>/` when `100_Todo/` exists;
-   - 用 ffprobe 量原片，向使用者回報原長（`HH:MM:SS`）、解析度、幀率、有沒有
-     音軌：`ffprobe -v error -show_entries format=duration:stream=codec_type,width,height,avg_frame_rate,r_frame_rate -of compact=p=0 "<input>"`；
-   - 沒有音軌（沒有 `codec_type=audio` 那一列）就不進第 3 步：去靜音靠聲音判斷，
+   - 用 `python3 scripts/probe_media.py "<input>"` 量原片，向使用者回報原長
+     （`HH:MM:SS`）、解析度、幀率、有沒有音軌。解析度照它印的「畫面」那行報：
+     手機直拍的檔案存成橫的再記旋轉，只看 ffprobe 的 width／height 會把直片報成橫片；
+   - 沒有音軌（「音軌：沒有」）就不進第 3 步：去靜音靠聲音判斷，
      `smart_cut.py` 也會以結束代碼 4 停下。說明原因，問使用者要改手動剪接，
      還是換一支有聲音的檔；
    - honor an existing user/project Groq upload decision; if none exists,
@@ -1172,7 +1174,8 @@ draft and final folders and document the route before writing files.
      - [ ] 短片、SRT、TXT、封面（或封面提示）、`metadata.md` 都在，每個都打開過；
      - [ ] 總長不超過 120 秒（以 60 秒為目標），開場鉤子在 5 秒內講完；
      - [ ] 每個切點都落在字幕段落邊界，第二段之後的開頭沒有上一句的殘字；
-     - [ ] 有做 9:16 版就抽圖看過：1080×1920、畫面沒被裁、字幕沒有方框字；
+     - [ ] 有做 9:16 版就抽圖看過：1080×1920、畫面沒被裁、字幕沒有方框字，
+           燒字幕前 `subtitle_layout.py vertical-check` 通過（字幕在平台安全區內）；
      - [ ] 短片標題 40 字以內；
      - [ ] 不交 16:9 燒字幕版、不加結尾字卡（Arry 2026-11-28 決定）；要 9:16 時先燒的字幕版只是中間檔，留在 `short-tmp/`。
    - metadata（長片與短片各一份）：
@@ -1199,17 +1202,26 @@ draft and final folders and document the route before writing files.
      fontconfig 依名稱找（PingFang TC、Noto Sans TC…），燒完抽一張
      `<srt 主檔名>.burn-check.png` 檢查有沒有方框字；有缺字就不交付燒錄版，
      改交外掛 SRT（ffmpeg 缺字時仍回傳成功，不能只看結束代碼）；
+   - 兩支燒錄腳本燒之前會檢查字幕有沒有超出畫面，有就以結束代碼 5 停下並列出
+     段號：先把那幾段拆短再燒，不加 `--allow-overflow` 硬燒（兩支都有這個旗標；
+     OpenCV 路線只看文字本身、不算底色卡片的留白，原因見
+     `references/audio-subtitle.md`〈Subtitle Burning〉）；
    - prepare local title cards, gender-gated narration through `voice-reply`,
      or Pexels stock media when requested;
    - the narration runs `voice-reply --use narration --voice-gender female|male`
      (engine order: `knowledge/聲音生成路由.md`).
 12. Optional short highlight:
    - read `references/short-video.md`;
-   - produce 3 highlight candidates, pause for selection, then run
-     `scripts/clip_cut.py`;
+   - produce 3 highlight candidates and pause for selection;
+   - 選定後把要留的片段寫成 `short-tmp/edit-plan.json`（欄位與指令見
+     `references/edit-plan.md`）：`edit_plan.py check` 通過才往下（超過 `limit_seconds`
+     算不合格）；總長超過目標就跑 `edit_plan.py fit`；片段多或使用者要看畫面決定時，用
+     `plan_review.py page` 出離線回饋頁，`edit-feedback.json` 從瀏覽器的下載資料夾搬回
+     `short-tmp/` 後 `plan_review.py apply`，留言由 Agent 讀完處理；
+   - run `scripts/clip_cut.py --plan <清單>`（使用者直接給時間碼時才用 `--segments`）;
    - keep the source aspect ratio unless the user explicitly requests another
-     output format；明確要 9:16 時，對已燒字幕的短片跑
-     `scripts/make_vertical.py`（模糊背景填充，內容不裁切）。
+     output format；明確要 9:16 時，順序是 `subtitle_layout.py vertical-check`
+     通過 → 燒字幕 → `scripts/make_vertical.py`（模糊背景填充，內容不裁切）。
 
 ## Safety And Portability
 
@@ -1256,6 +1268,8 @@ draft and final folders and document the route before writing files.
 - Read `references/optional-tools.md` before BGM mixing, local Whisper, title
   cards, cloud TTS, or stock-media acquisition.
 - Read `references/short-video.md` before creating short highlight versions.
+- Read `references/edit-plan.md` before writing an edit plan, fitting it to a
+  target length, or producing the review page.
 - Read `references/cover-style.md` before cover image prompting.
 - Read `references/metadata-template.md` before writing metadata.
 - Copy `references/vocabulary.example.md` into the project when it has no
@@ -1355,7 +1369,7 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py" 
 - Run the cross-agent exclusion-word audit before packaging or syncing; the scan
   should have no hits.
 - Run `python3 -m unittest discover -s tests -v` from this package after changing
-  timestamp, vocabulary, routing, or frame-rate helpers. The suite uses no API or
+  timestamp, vocabulary, routing, frame-rate, edit-plan, or subtitle-layout helpers. The suite uses no API or
   speech model; FFmpeg exercises synthetic media when installed.
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SKILL_MD_0E95F5A366
 
@@ -1699,6 +1713,12 @@ with the same `resegment` code internally (word JSON saved next to it as
 only text, validate, and convert to TXT. The preferred route
 (`transcribe_preferred.py`) does the same for both engines.
 
+本機聽寫預設會把前一段辨識出的文字帶進下一段（faster-whisper 的
+`condition_on_previous_text` 預設開）。逐字稿出現同一句一路往後重複、或某處聽錯之後
+整段跟著錯時，加 `--fresh-context` 重跑（走路由器時是 `--local-fresh-context`）。
+代價是 `--prompt-file` 的名詞提示只對開頭那個音訊視窗有效，所以不當預設；開了之後
+專有名詞確認表要看得更仔細。
+
 ### whisper.cpp CLI
 
 The optional video-tools installer provides `whisper-cli` 1.9.1 and the
@@ -1765,6 +1785,25 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/burn_subtitles
   "100_Todo/drafts/<video-id>/<video-id>.srt" \
   --out "100_Todo/projects/<video-id>/<chosen-title>.mp4"
 ```
+
+兩支燒錄腳本都沒有「單段幾行」的上限，也不會主動截字，但字幕太大時畫面外的部分
+就是看不到，而且 ffmpeg 照樣回傳成功（2026-12-12 實測）：
+
+- libass 路線會自動折行、往上疊。1280×720 上 12 行還在畫面內，15 行時最上面兩行
+  已經在畫面外。
+- OpenCV 路線不折行，一行比畫面寬時左右兩邊直接被切掉。
+
+所以兩支腳本燒之前都先檢查：估出（OpenCV 路線是用實際字型量出）有段落會超出畫面，
+就以結束代碼 5 停下、列出段號，不產生影片。先把那幾段拆短（`resegment.py` 或
+`semantic_subtitles.py`）再燒。libass 路線另外會對超過 `--max-lines`（預設 2）的段落
+印警告但照燒。兩支腳本都有 `--allow-overflow`：libass 路線確定是誤判才加，OpenCV 路線
+加了就是接受超出的字被切掉。只想先看結果、不燒：
+`python3 scripts/subtitle_layout.py burn-check <影片> <SRT>`（OpenCV 路線加 `--route opencv`）。
+
+- OpenCV 路線只看文字本身有沒有超出畫面。文字還在畫面內、只是後面那張底色卡片左右的
+  留白碰到邊，不算超出，照常燒（1280×720 上 47 個全形字實量 1269 px，可以燒；48 個才擋）。
+- libass 路線的字寬是估的：全形字、英文大寫與 W／M 這類寬字、其餘半形字各用本機實量的
+  偏寬比例；沒有空白的一長串半形字不會折行，比畫面寬就判成超出。
 
 這條路徑使用 libass 並保留原始畫面尺寸，不做裁切。只有在其他平台的
 `ffmpeg` 仍缺少這些濾鏡時，才使用 OpenCV + Pillow 跨平台 fallback。
@@ -1878,6 +1917,186 @@ unrelated background objects.
 - If Codex image generation cannot accept a reference image in the current
   session, say so and provide the prompt plus a fallback plan.
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_COVER_STYLE_MD_4DE92A2DF6
+
+# video-processing-automation/references/edit-plan.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/references/edit-plan.md")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/edit-plan.md" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_EDIT_PLAN_MD_D15E914908'
+# 剪輯清單與回饋頁
+
+精華短片或任何「挑幾段接起來」的剪接，在使用者選定方向之後，把要留的片段寫成
+`edit-plan.json`。之後的檢查、排長度、回饋頁、實際剪片都讀這一份，不再靠對話裡的
+時間碼。放在 `100_Todo/drafts/<video-id>/short-tmp/`。
+
+`shorts-candidates.md` 仍然是給人看的候選說明；清單只在使用者選定之後才寫。
+
+## 清單長什麼樣
+
+```json
+{
+  "format": "edit-plan/1",
+  "title": "短片暫定標題",
+  "video_seconds": 754.2,
+  "target_seconds": 60,
+  "limit_seconds": 120,
+  "play_order": "timeline",
+  "clips": [
+    {"key": "hook", "start": "00:00:08.500", "end": "00:00:13.200",
+     "weight": 5, "locked": true, "text": "這段字幕的文字"},
+    {"key": "point-1", "start": 45.1, "end": 62.0, "weight": 3, "text": "…"},
+    {"key": "spare-1", "start": 301.0, "end": 312.4, "weight": 2, "keep": false,
+     "text": "…", "remark": "主體太短時可以補這段"}
+  ]
+}
+```
+
+最外層：
+
+| 欄位 | 必要 | 說明 |
+|---|---|---|
+| `format` | 是 | 固定寫 `edit-plan/1` |
+| `clips` | 是 | 片段陣列，至少一段的 `keep` 是 true |
+| `play_order` | 否 | `timeline`（預設）照時間先後接；`listed` 照 `clips` 寫的順序接，倒敘開頭用這個 |
+| `video_seconds` | 否 | 剪好那支影片的片長；有寫就檢查片段有沒有超出 |
+| `target_seconds` | 否 | 想要的成片長度，`fit` 以它為準；超過只提醒，不擋 |
+| `limit_seconds` | 否 | 硬上限：留下的片段總長超過它，`check` 判不合格，`clip_cut.py --plan` 也不剪 |
+| `title` | 否 | 回饋頁的標題 |
+
+每個片段：
+
+| 欄位 | 必要 | 說明 |
+|---|---|---|
+| `key` | 是 | 這段的代號，整份清單不能重複；回饋檔靠它對應 |
+| `start`、`end` | 是 | 秒數，或 `HH:MM:SS.mmm`／`MM:SS` 字串（每一節只能是數字，最後一節可帶小數）；對的是剪好那支影片的時間軸，切點對齊字幕段落起訖。一段至少 0.1 秒 |
+| `weight` | 否 | 1 到 5 的整數，數字越大越該留；沒寫當 3 |
+| `keep` | 否 | false 代表先不放、留著當備用；沒寫當 true |
+| `locked` | 否 | true 代表排長度時不能拿掉（開場鉤子、收尾） |
+| `text` | 否 | 這段在講什麼，回饋頁會顯示 |
+| `remark` | 否 | 給使用者看的提醒 |
+
+程式會自己寫入的欄位：`dropped_by`（`fit` 或 `review`）、`review_comment`。
+
+## 檢查
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/edit_plan.py" \
+  check "100_Todo/drafts/<video-id>/short-tmp/edit-plan.json" \
+  --video "100_Todo/drafts/<video-id>/<video-id>.cut.mp4"
+```
+
+查這幾件事，任一項不過就回傳 1 並逐條列出：
+
+- 欄位型別、`key` 重複、`weight` 範圍；同一個物件裡同名欄位寫了兩次也算（不會默默取後面那個）；
+- 每段的結束要晚於開始、長度至少 0.1 秒，而且不超出片長（給 `--video` 就量實際片長）；
+- 任兩段時間不能重疊，備用片段也算在內，之後放回成片才不會撞到；
+- `play_order` 是 `timeline` 時，`clips` 要照開始時間由早到晚寫；
+- 留下的片段總長不能超過 `limit_seconds`。只超過 `target_seconds` 是提醒，照樣通過。
+
+通過時印出留幾段、總長與清單指紋。清單檔不是 UTF-8、`--video` 找不到或不是影片屬於
+檔案問題，回傳 2，和「清單內容不合格」分開。
+
+## 依目標長度排段
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/edit_plan.py" \
+  fit "100_Todo/drafts/<video-id>/short-tmp/edit-plan.json" \
+  --out "100_Todo/drafts/<video-id>/short-tmp/edit-plan.fit.json"
+```
+
+留下的片段總長超過 `target_seconds`（或 `--target`）時：
+
+1. 從沒鎖定的片段裡找 `weight` 最低的；
+2. 同分時，有哪一段單獨拿掉就夠，就拿其中最短的；都不夠就拿最長的；
+3. 重複到總長不超過目標。
+
+被拿掉的片段只是 `keep` 改成 false 並記 `dropped_by: "fit"`，不會從清單消失，回饋頁
+上可以放回成片。結果寫到新檔，不覆寫原清單（`--out` 指到原清單會被拒絕，檔名只差
+大小寫也一樣）。只剩鎖定片段仍超過目標時回傳 3，而且不寫出 `--out`：停下來問使用者要
+解鎖哪一段或放寬長度，不自己決定。超過 `limit_seconds` 的清單可以直接拿來跑 `fit`。
+
+`weight` 由 Agent 依候選說明給分，給分理由寫在 `shorts-candidates.md`，使用者才看得懂
+為什麼某段被拿掉。
+
+## 回饋頁
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/plan_review.py" \
+  page "100_Todo/drafts/<video-id>/short-tmp/edit-plan.fit.json" \
+  --video "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" \
+  --out "100_Todo/drafts/<video-id>/short-tmp/edit-review.html"
+```
+
+- 產出一個 HTML 檔，直接用瀏覽器打開。頁面不連網、不載入任何外部檔案；給了
+  `--video` 會每段抽一張小圖嵌進去。
+- 每段有「保留／這段不要」（備用片段是「維持不放／放進成片」）與一格留言，最下面有
+  整體意見。頁面上方即時顯示目前選了幾段、約幾秒，超過上限時變色提醒。
+- 使用者按「匯出回饋檔」會下載 `edit-feedback.json`；瀏覽器沒有跳出下載時，頁面最下面
+  那格有同樣內容可以複製。一段都沒選時頁面不匯出，只提示至少留一段。
+- 下載的檔案在瀏覽器的「下載」資料夾，不在專案裡。套回之前先把它搬到
+  `100_Todo/drafts/<video-id>/short-tmp/edit-feedback.json`（使用者自己搬，或告訴 Agent
+  檔案在哪、由 Agent 搬）；同名檔已存在時，瀏覽器會存成 `edit-feedback (1).json` 之類的
+  名字，搬的時候認最新那一份。
+- `--out` 不能和清單或 `--video` 是同一個檔，否則回傳 2、不寫檔。
+- 片段多或使用者想看畫面再決定時才出這一頁；只有三四段、使用者已在對話裡講清楚時
+  可以略過。非互動執行時產生頁面後就停，說明請使用者填完把回饋檔放回 `short-tmp/`。
+
+套回清單：
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/plan_review.py" \
+  apply "100_Todo/drafts/<video-id>/short-tmp/edit-plan.fit.json" \
+  "100_Todo/drafts/<video-id>/short-tmp/edit-feedback.json" \
+  --out "100_Todo/drafts/<video-id>/short-tmp/edit-plan.reviewed.json"
+```
+
+下列情況整份拒絕（回傳 1、不寫檔）：格式標記不對、指紋和清單對不上（清單改過之後的
+舊回饋）、片段代號不在清單裡或重複、選項和片段狀態矛盾（對備用片段選「這段不要」之類）、
+留言不是文字、超過 2000 字或帶有換行與 tab 以外的控制字元、套用後一段都不剩。回饋檔
+不是 UTF-8、`--out` 指到清單或回饋檔本身則回傳 2。留言印到終端機時，控制字元一律顯示成
+`\x1b` 這種跳脫寫法。
+
+套用後要做的事：
+
+- 腳本只會改 `keep` 並把留言記進清單。留言裡要求改起訖時間、換順序、改字的，由 Agent
+  讀完逐則處理，改完重跑 `check`；
+- 總長超過 `limit_seconds` 時腳本會警告，這份清單過不了 `check`、也剪不了：回頭問使用者，
+  或再跑一次 `fit`；
+- 什麼時候重出回饋頁：成片裡出現了使用者在上一頁沒看過的樣子就重出，也就是有片段被
+  放回成片、有片段的起訖時間被改，或播放順序變了。只是拿掉幾段不必重出：剩下的每一段
+  使用者都看過也點過頭，再出一頁只是多一道手續。
+
+## 照清單剪
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/clip_cut.py" \
+  --input-mp4 "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" \
+  --input-srt "100_Todo/drafts/<video-id>/<video-id>.srt" \
+  --plan "100_Todo/drafts/<video-id>/short-tmp/edit-plan.reviewed.json" \
+  --out-dir "100_Todo/drafts/<video-id>/short-tmp/"
+```
+
+`--plan` 和 `--segments` 擇一。清單不合格或總長超過 `limit_seconds` 就不剪；`play_order`
+是 `listed` 時照清單順序接，不必另外加 `--keep-order`（加了也沒有作用，腳本會印一行
+警告）。要看清單換成時間碼字串長什麼樣，用 `edit_plan.py args`。
+
+## 結束代碼
+
+各腳本的 0 都是成功，2 都是「輸入檔或參數有問題」（找不到檔、不是 UTF-8、不是影片、
+參數格式或數值說不通）。其餘代碼各腳本意思不同：
+
+| 腳本 | 1 | 3 | 4 | 5 |
+|---|---|---|---|---|
+| `edit_plan.py` | 清單內容不合格（含超過 `limit_seconds`） | `fit` 拿到只剩鎖定片段仍超過目標，沒寫檔 | — | — |
+| `plan_review.py` | 清單或回饋檔內容不合格，沒寫檔 | — | — | — |
+| `clip_cut.py` | `--plan` 的清單內容不合格、找不到輸入影片或 SRT、片段超出片長、缺 ffmpeg、短片沒交付 | — | — | — |
+| `probe_media.py` | — | — | — | — |
+| `subtitle_layout.py` | — | 有字幕落在直式安全區外 | — | 有字幕超出畫面 |
+| `burn_subtitles_ffmpeg.py` | 複製成品後大小不符 | 找不到繁中字型 | libass 回報缺字 | 有字幕超出畫面 |
+| `burn_subtitles.py` | 找不到輸入檔、字型或缺字、ffmpeg 合併失敗等一般錯誤 | — | — | 有字幕的文字超出畫面 |
+
+`clip_cut.py` 與 `burn_subtitles_ffmpeg.py` 在 ffmpeg 本身失敗時，回傳的是 ffmpeg 的代碼。
+`clip_cut.py` 的 2 只用在 `--plan` 的清單檔讀不到、`--segments` 讀不懂與參數寫錯；
+`burn_subtitles.py` 沒有 2，輸入檔問題也是 1。
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_EDIT_PLAN_MD_D15E914908
 
 # video-processing-automation/references/metadata-template.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/references/metadata-template.md")"
@@ -2318,6 +2537,10 @@ A/B/C, ask for new candidates, or provide direct timecodes. 非互動執行時�
 
 ## Cutting
 
+使用者選定候選後，把要留的片段寫成 `short-tmp/edit-plan.json`，照
+`references/edit-plan.md` 檢查、依目標長度排段、需要時出回饋頁，再用
+`clip_cut.py --plan` 剪。使用者直接給時間碼、只有兩三段時，才用下面的 `--segments`：
+
 ```bash
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/clip_cut.py" \
   --input-mp4 "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" \
@@ -2337,8 +2560,44 @@ Default max duration is 120 seconds. YouTube Shorts 自 2024-10 起可到 3 分�
 
 ## 9:16 直式版（使用者明確要求才做）
 
-預設交付原比例。使用者要直式版時，順序是：切片段 → 燒字幕 → 轉直式，
-字幕跟著前景畫面一起縮放，不必重燒：
+預設交付原比例。使用者要直式版時，順序是：切片段 → 字幕安全區檢查 → 燒字幕 →
+轉直式。字幕跟著前景畫面一起縮放，不必重燒。
+
+順序維持先燒再轉，不改成先轉再燒：轉直式用的是模糊背景填充，前景整張縮進畫布、
+沒有裁切，燒在前景上的字幕不會被切掉；先轉再燒的話，字幕的字級與邊距要另外為直式
+畫布重調，等於多一套樣式。剩下的風險是字幕縮進畫布後落在平台介面蓋住的範圍，所以
+燒之前先算一次：
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_layout.py" \
+  vertical-check "100_Todo/drafts/<video-id>/short-tmp/short.mp4" \
+  "100_Todo/drafts/<video-id>/short-tmp/short.srt"
+```
+
+- 安全區預設是 1080×1920 上 x 120–888、y 288–1248（和 `hyperframes` 的
+  `references/types/vertical.md` 同一組數字），其他畫布尺寸照比例換算；只投單一平台、
+  範圍不同時用 `--safe 左,上,右,下` 指定。
+- 結束代碼 3 代表有字幕會被蓋到，訊息會列出段號與超出哪一邊，並給兩個調整方向：
+  每行最多幾個全形字（太寬就把那幾段拆短）、`--margin-v` 至少多少（下緣太低就在燒字幕
+  時把字往上移）。改完重跑到通過再燒；燒字幕改了 `--font-size`／`--margin-v`，這裡也
+  給同樣的值。
+- 16:9 的片子用預設樣式，一行約 21 個全形字以內通常會過；接近方形的來源，字幕下緣
+  容易掉到安全區下面。
+- 位置是估算的（字寬取偏寬的值），通過之後仍要照下面〈Checks〉抽一張直式畫面看。
+- 英文大寫與 W、M 這類寬字估得比小寫寬；沒有空白的一長串半形字（網址之類）不會折行，
+  太長會直接判成超出。
+
+檢查通過後燒字幕，產生中間檔 `short_subtitled.mp4`（只給下一步轉直式用，不交付）。
+`--font-size`、`--margin-v` 有調整的話，和上面檢查時給的值要一樣：
+
+```bash
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/burn_subtitles_ffmpeg.py" \
+  "100_Todo/drafts/<video-id>/short-tmp/short.mp4" \
+  "100_Todo/drafts/<video-id>/short-tmp/short.srt" \
+  --out "100_Todo/drafts/<video-id>/short-tmp/short_subtitled.mp4"
+```
+
+燒完打開它印出的 `short.burn-check.png` 確認沒有方框字，再轉直式：
 
 ```bash
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/make_vertical.py" \
@@ -2371,7 +2630,8 @@ Short metadata differs from long-form metadata:
   `short.srt` 把該段開頭殘留的字刪掉，讓字幕和畫面一致；推完重新量總長。
 - Keep 3-6 segments; too many fragments feel incoherent.
 - Verify output duration with `ffprobe`.
-- 直式版要實際抽一張畫面看，確認前景完整、字幕沒有被切到。
+- 直式版燒字幕前跑過 `subtitle_layout.py vertical-check` 且通過；轉完再實際抽一張
+  畫面看，確認前景完整、字幕沒有被切到，也沒有落在平台介面會蓋住的位置。
 - 不做 16:9 燒字幕版、不加結尾字卡（Arry 2026-11-28 決定）：短片交付原比例的
   乾淨版加外掛 SRT。要 9:16 時先燒的字幕版只是中間檔，留在 `short-tmp/`，不放進
   交付資料夾。交付前照 SKILL.md 第 8 步的短片清單逐項確認。
@@ -2555,6 +2815,13 @@ fontconfig 找字型與方框字檢查、封面與 metadata 規則、非互動�
 英文發語詞、專有名詞確認表的「全部無誤」欄、清字另存 `cleaned.srt` 不被覆寫、
 第 2 步只收一支輸入並回報片長規格、交付自檢清單、短片切點殘字檢查、說明三段式與
 貼文排版、英文字數換算、詞彙替換分大小寫、直播素材刪段順序、人物照上雲端先告知。
+
+2026-12-12 新增（參考外部教材想解決的問題，程式與文件全部自己寫）：剪輯清單
+`edit-plan.json` 與 `edit_plan.py`（檢查、依目標長度排段）、離線回饋頁與套回
+（`plan_review.py`）、`clip_cut.py --plan`、算進旋轉的規格回報（`probe_media.py`）、
+燒字幕前的超出畫面閘門與轉直式前的字幕安全區檢查（`subtitle_layout.py`）、本機聽寫
+`--fresh-context` 開關（預設不開）。不跟的部分：本機聽寫優先、直式一律置中裁切、
+它自己的字幕繪製與預覽伺服器。
 
 ## Codex Adaptation
 
@@ -3032,9 +3299,13 @@ burn_subtitles.py — 使用 OpenCV & Pillow 將 SRT 字幕燒錄進影片中。
 字型由 fontconfig 依名稱尋找（font_check.py），不寫死蘋方檔案路徑。
 Pillow 沒有後備字型，所以燒錄前先逐字確認字型畫得出來；有缺字就停下，
 改交外掛 SRT。燒完抽一張檢查畫面（預設 <srt 主檔名>.burn-check.png）。
+這條路線不會自動折行：一行比畫面寬時左右兩邊會被切掉，也不會報錯。所以燒錄前用實際字型
+量每一行的文字寬度，有文字超出畫面的段落就以結束代碼 5 停下、列出段號。只看文字本身：
+文字還在畫面內、只有後面那張底色卡片的留白碰到邊，照常燒。確定要硬燒時加 --allow-overflow。
 
 用法：
-  python-tools-python burn_subtitles.py <input_video> <input_srt> <output_video> [--check-frame 檢查.png]
+  python-tools-python burn_subtitles.py <input_video> <input_srt> <output_video>
+      [--check-frame 檢查.png] [--allow-overflow]
   （要 opencv-python-headless 與 Pillow：Item 34 的共用 python-tools 已裝）
 """
 import argparse
@@ -3049,6 +3320,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 import font_check
+import subtitle_layout
 
 
 def parse_time(tc_str: str) -> float:
@@ -3094,12 +3366,21 @@ def get_system_font() -> tuple[str, int]:
     return "", 0
 
 
+def clipped_cues(subs, width: int, height: int, measure) -> list[dict]:
+    """文字本身會被畫面切掉的字幕段落。measure 是「一行字 → 像素寬」，燒錄時傳字型的 getlength。"""
+    cues = [(number, text.splitlines()) for number, (_, _, text) in enumerate(subs, 1)]
+    return subtitle_layout.burn_findings(cues, width, height, route="opencv",
+                                         max_lines=10 ** 6, measure=measure)[0]
+
+
 def main():
     parser = argparse.ArgumentParser(description="OpenCV + Pillow 字幕燒錄（FFmpeg 缺 subtitles 濾鏡時的備援）")
     parser.add_argument("input_video", type=Path)
     parser.add_argument("input_srt", type=Path)
     parser.add_argument("output_video", type=Path)
     parser.add_argument("--check-frame", type=Path, help="檢查用畫面，預設 <srt 主檔名>.burn-check.png")
+    parser.add_argument("--allow-overflow", action="store_true",
+                        help="有字幕的文字超出畫面時仍然燒（超出的字會被切掉；確定要這樣才用）")
     args = parser.parse_args()
     in_video, in_srt, out_video = args.input_video, args.input_srt, args.output_video
 
@@ -3132,6 +3413,20 @@ def main():
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     print(f"[INFO] 影片屬性: {width}x{height}, FPS: {fps}, 總幀數: {total_frames}")
 
+    font_size = int(height * subtitle_layout.CV_FONT_RATIO)  # 依高度決定字級（1080p 約 41px）
+    font = ImageFont.truetype(font_path, font_size, index=font_index)
+    outside = clipped_cues(subs, width, height, font.getlength)
+    if outside and args.allow_overflow:
+        subtitle_layout.print_findings("[WARN] 已加 --allow-overflow，照樣燒錄；文字會被切掉的字幕有",
+                                       outside, sys.stderr)
+    elif outside:
+        cap.release()
+        subtitle_layout.print_findings("[STOP] 會超出畫面、被切掉的字幕有", outside, sys.stderr)
+        print("沒有開始燒錄。先把這幾段拆短（resegment.py 或 semantic_subtitles.py），"
+              "或改用會自動折行的 burn_subtitles_ffmpeg.py；確定要硬燒才加 --allow-overflow。",
+              file=sys.stderr)
+        sys.exit(subtitle_layout.EXIT_OVERFLOW)
+
     # 設定寫入器 (使用 mp4v 編碼，暫時寫入無聲檔案)
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     out_dir = out_video.parent
@@ -3146,8 +3441,6 @@ def main():
         shutil.rmtree(work_dir, ignore_errors=True)
         sys.exit("Error opening video writer")
 
-    font_size = int(height * 0.038) # 根據高度動態計算合適的字體大小 (例如 1080p 下約 41px)
-    font = ImageFont.truetype(font_path, font_size, index=font_index)
     frame_idx = 0
 
     while cap.isOpened():
@@ -3256,6 +3549,10 @@ ffmpeg 缺字時仍會回傳成功，所以燒完會：
 1. 掃 libass 的「找不到後備字型」訊息，有就不交付；
 2. 抽一張含中文字幕的畫面（預設 <srt 主檔名>.burn-check.png）給人或 Agent 看有沒有方框字。
 燒錄先寫本機暫存檔，檢查通過才複製到 --out。
+
+燒之前先估每段字幕的位置（subtitle_layout.py）：libass 沒有行數上限，太長的行會自動折行、
+一路往上疊；疊到高過畫面時最上面幾行就看不到了，而且 ffmpeg 不會報錯。估出會超出畫面
+就以結束代碼 5 停下；行數超過 --max-lines 只警告。
 """
 
 from __future__ import annotations
@@ -3268,10 +3565,34 @@ import sys
 import tempfile
 
 import font_check
+import probe_media
+import subtitle_layout
 
 MISSING_GLYPH_MARKERS = ("failed to find any fallback",)
 EXIT_FONT = 3
 EXIT_GLYPHS = 4
+EXIT_OVERFLOW = subtitle_layout.EXIT_OVERFLOW
+
+
+def layout_gate(ffmpeg: str, video: Path, srt: Path, font_size: int, margin_v: int,
+                max_lines: int) -> bool:
+    """回傳 False 代表有字幕會超出畫面、不該燒。量不到畫面尺寸時只警告，不擋。"""
+    ffprobe = Path(ffmpeg).with_name("ffprobe")
+    try:
+        facts = probe_media.summarize(
+            probe_media.read_probe(video, str(ffprobe) if ffprobe.is_file() else "ffprobe"))
+        cues = subtitle_layout.read_cues(srt)
+    except Exception as exc:  # 量不到就交給燒完的抽圖檢查
+        print(f"[WARN] 無法預先檢查字幕位置：{exc}", file=sys.stderr)
+        return True
+    outside, crowded = subtitle_layout.burn_findings(
+        cues, facts["shown_width"], facts["shown_height"], "libass", font_size, margin_v, max_lines)
+    if crowded:
+        subtitle_layout.print_findings(f"[WARN] 行數超過 {max_lines} 行的字幕有", crowded, sys.stderr)
+    if outside:
+        subtitle_layout.print_findings("[STOP] 會超出畫面、看不到完整字幕的有", outside, sys.stderr)
+        return False
+    return True
 
 
 def ffmpeg_command() -> str | None:
@@ -3336,6 +3657,10 @@ def main() -> int:
     parser.add_argument("--margin-v", type=int, default=42)
     parser.add_argument("--crf", type=int, default=18)
     parser.add_argument("--preset", default="medium")
+    parser.add_argument("--max-lines", type=int, default=2,
+                        help="單段字幕估計行數超過這個數就警告（預設 2）")
+    parser.add_argument("--allow-overflow", action="store_true",
+                        help="估出字幕會超出畫面時仍然燒（確定是誤判才用）")
     parser.add_argument("--check-frame", type=Path,
                         help="檢查用畫面輸出位置，預設 <srt 主檔名>.burn-check.png")
     args = parser.parse_args()
@@ -3361,6 +3686,13 @@ def main() -> int:
               "或安裝 Noto Sans TC 後重跑。", file=sys.stderr)
         return EXIT_FONT
     print(f"[INFO] 字型：{font_note}")
+
+    if not layout_gate(ffmpeg, args.video, args.srt, args.font_size, args.margin_v, args.max_lines):
+        if not args.allow_overflow:
+            print(f"未寫入 {args.out}。先把這幾段拆短（resegment.py 或 semantic_subtitles.py）再燒；"
+                  "確定是誤判才加 --allow-overflow。", file=sys.stderr)
+            return EXIT_OVERFLOW
+        print("[WARN] 已加 --allow-overflow，照樣燒錄。", file=sys.stderr)
 
     check_frame = args.check_frame or font_check.default_check_path(args.srt)
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -3442,8 +3774,15 @@ clip_cut.py — 從長片切多段 + 組片 + 重編 SRT
     --segments "00:00:08.500-00:00:13.200,00:00:45.100-00:01:30.800" \
     --out-dir working/<id>/short-tmp/
 
+  也可以不寫 --segments，改給剪輯清單：--plan short-tmp/edit-plan.json
+  （清單先過 edit_plan.py 的檢查；只剪 keep 為 true 的片段，順序照清單的 play_order；
+    清單內容不合格或總長超過 limit_seconds 回傳 1，清單檔讀不到或不是 UTF-8 回傳 2）
+
+每一段最短 0.1 秒：再短的話 ffmpeg 收到的 -t 會是 0.000，等於沒有限制長度。
+
 選項：
-  --keep-order    照 --segments 寫的順序接（先放結論的倒敘開頭）；預設依時間排序
+  --keep-order    照 --segments 寫的順序接（先放結論的倒敘開頭）；預設依時間排序。
+                  搭 --plan 時沒有作用（順序看清單的 play_order），會印一行警告
   --audio-fade S  每段頭尾的音訊淡入淡出秒數，避免接點爆音（預設 0.03，0＝不淡）
 
 輸出：
@@ -3460,6 +3799,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+SHORTEST_SEGMENT = 0.1   # 和 edit_plan.SHORTEST_CLIP 同一個值
 
 
 def time_to_seconds(t: str) -> float:
@@ -3497,12 +3838,37 @@ def parse_segments(seg_str: str, keep_order: bool = False):
         sa, sb = time_to_seconds(a), time_to_seconds(b)
         if sb <= sa:
             raise ValueError(f"段結束 ≤ 開始：{piece}")
+        if sb - sa < SHORTEST_SEGMENT - 1e-9:
+            raise ValueError(f"段太短（不到 {SHORTEST_SEGMENT:g} 秒）：{piece}")
         segs.append((sa, sb))
     ordered = sorted(segs)
     for i in range(1, len(ordered)):
         if ordered[i][0] < ordered[i - 1][1]:
             raise ValueError(f"段重疊：{ordered[i - 1]} 與 {ordered[i]}")
     return segs if keep_order else ordered
+
+
+def segments_from_plan(plan_path: Path):
+    """讀剪輯清單，回傳要剪的 [(起, 訖), ...]。清單內容不合格（含超過 limit_seconds）印出問題並以
+    代碼 1 結束；清單檔讀不到或不是 UTF-8 以代碼 2 結束。"""
+    import edit_plan
+
+    try:
+        plan = edit_plan.load(plan_path)
+        edit_plan.require_valid(plan)
+        too_long = edit_plan.over_limit(plan)
+        if too_long:
+            raise edit_plan.PlanError([f"{too_long}；先跑 edit_plan.py fit，或請使用者決定拿掉哪幾段"])
+    except edit_plan.PlanError as exc:
+        print("[ERR] 剪輯清單不合格，沒有開始剪：", file=sys.stderr)
+        for problem in exc.problems:
+            print(f"  - {edit_plan.for_terminal(problem)}", file=sys.stderr)
+        sys.exit(1)
+    except (OSError, ValueError) as exc:
+        print(f"[ERR] 讀不到剪輯清單：{edit_plan.for_terminal(exc)}", file=sys.stderr)
+        sys.exit(2)
+    print(f"[INFO] 剪輯清單 {plan_path.name}：{edit_plan.describe(plan)}")
+    return [edit_plan.span(clip) for clip in edit_plan.kept_clips(plan)]
 
 
 def check_deps():
@@ -3544,6 +3910,9 @@ def cut_video(input_mp4: Path, segments, out_mp4: Path, fade: float = 0.03):
     filter_complex = build_filter(segments, fade)
 
     inputs = []
+    for a, b in segments:
+        if b - a < SHORTEST_SEGMENT - 1e-9:   # -t 0.000 會被 ffmpeg 當成不限長度，整支片接進來
+            raise ValueError(f"段 {a:.3f}-{b:.3f} 不到 {SHORTEST_SEGMENT:g} 秒，不剪")
     for a, b in segments:   # input seeking + re-encoding stays frame-accurate (ffmpeg's accurate_seek)
         inputs += ['-ss', f"{a:.3f}", '-t', f"{b - a:.3f}", '-i', str(input_mp4)]
     cmd = [
@@ -3657,8 +4026,11 @@ def main():
     ap = argparse.ArgumentParser(description='從長片切多段 + 組片 + SRT 重編')
     ap.add_argument('--input-mp4', type=Path, required=True)
     ap.add_argument('--input-srt', type=Path, required=True)
-    ap.add_argument('--segments', required=True,
-                    help='例：00:00:05.000-00:00:10.500,00:01:23-00:01:38')
+    source = ap.add_mutually_exclusive_group(required=True)
+    source.add_argument('--segments',
+                        help='例：00:00:05.000-00:00:10.500,00:01:23-00:01:38')
+    source.add_argument('--plan', type=Path,
+                        help='剪輯清單 edit-plan.json；和 --segments 擇一')
     ap.add_argument('--out-dir', type=Path, required=True)
     ap.add_argument('--max-duration', type=float, default=120.0,
                     help='短片最長秒數（超過會警告但不阻擋）')
@@ -3677,7 +4049,17 @@ def main():
         print(f"[ERR] 找不到 {args.input_srt}", file=sys.stderr)
         sys.exit(1)
 
-    segments = parse_segments(args.segments, keep_order=args.keep_order)
+    if args.plan is not None:
+        if args.keep_order:
+            print("[WARN] --keep-order 搭 --plan 沒有作用：順序照清單的 play_order"
+                  "（要照清單寫的順序接，把 play_order 設成 listed）", file=sys.stderr)
+        segments = segments_from_plan(args.plan)
+    else:
+        try:
+            segments = parse_segments(args.segments, keep_order=args.keep_order)
+        except ValueError as exc:
+            print(f"[ERR] --segments 讀不懂：{exc}", file=sys.stderr)
+            sys.exit(2)
     total = sum(b - a for a, b in segments)
     print(f"[INFO] 段數 {len(segments)}、總時長 {total:.2f}s")
     if total > args.max_duration:
@@ -3849,6 +4231,440 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_CONVERT_SRT_TRADITIONAL_PY_14C99C9682
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/convert_srt_traditional.py"
+
+# video-processing-automation/scripts/edit_plan.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/edit_plan.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/edit_plan.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_EDIT_PLAN_PY_1928D12F65'
+#!/usr/bin/env python3
+"""剪輯清單（edit-plan.json）：把「要留哪幾段」寫成固定欄位的檔案，再由程式檢查與排長度。
+
+子指令：
+  check  清單.json [--video 影片.mp4]      檢查欄位、時間、重疊、順序、硬上限；有問題回傳 1
+  fit    清單.json --out 新清單.json        留下的片段總長超過目標時，從分數低的開始拿掉
+         [--target 秒數]
+  args   清單.json                          印出 clip_cut.py 用的 --segments 字串
+
+欄位說明見 references/edit-plan.md。時間一律對剪好的那支影片（<video-id>.cut.mp4）。
+結束代碼：0 通過；1 清單內容不合格（含總長超過 limit_seconds）；2 檔案讀不到、不是 UTF-8
+或參數有問題；3 拿到只剩鎖定片段仍超過目標（這時不寫 --out）。
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+import argparse
+import copy
+import hashlib
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import unicodedata
+
+FORMAT = "edit-plan/1"
+ORDERS = ("timeline", "listed")
+EXIT_INVALID = 1
+EXIT_USAGE = 2
+EXIT_CANNOT_FIT = 3
+TOLERANCE = 0.05
+# ffmpeg 的 -t 只帶到毫秒，太短的片段會變成 -t 0.000，被當成「不限長度」。
+SHORTEST_CLIP = 0.1
+CLOCK_HEAD = re.compile(r"[0-9]{1,6}")
+CLOCK_TAIL = re.compile(r"[0-9]{1,9}(?:\.[0-9]{1,6})?")
+BIDI_MARKS = frozenset("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+
+
+class PlanError(ValueError):
+    """清單不合格；problems 是給人看的逐條說明。"""
+
+    def __init__(self, problems: list[str]):
+        super().__init__("；".join(problems))
+        self.problems = problems
+
+
+def to_seconds(value) -> float:
+    """接受秒數（數字）或 HH:MM:SS(.mmm)、MM:SS(.mmm) 字串。"""
+    if isinstance(value, bool):
+        raise ValueError(f"不是時間：{value!r}")
+    if isinstance(value, (int, float)):
+        try:
+            seconds = float(value)
+        except OverflowError:
+            raise ValueError("數字大到無法當成時間") from None
+    elif isinstance(value, str) and value.strip():
+        pieces = value.strip().replace(",", ".").split(":")
+        # 冒號前的每一節只能是數字，最後一節可以帶小數；負號、底線、科學記號都不收。
+        if len(pieces) > 3 or not CLOCK_TAIL.fullmatch(pieces[-1]) \
+                or not all(CLOCK_HEAD.fullmatch(piece) for piece in pieces[:-1]):
+            raise ValueError(f"不是時間：{value[:40]!r}")
+        seconds = 0.0
+        for piece in pieces:
+            seconds = seconds * 60 + float(piece)
+    else:
+        raise ValueError(f"不是時間：{str(value)[:40]!r}")
+    if not math.isfinite(seconds) or seconds < 0:
+        raise ValueError(f"時間必須是非負的有限數字：{str(value)[:40]!r}")
+    return seconds
+
+
+def is_unsafe_char(char: str) -> bool:
+    """會讓終端機游標亂跳或文字方向反轉的字元：控制字元、行／段分隔符、雙向控制符。"""
+    return unicodedata.category(char) in ("Cc", "Zl", "Zp") or char in BIDI_MARKS
+
+
+def for_terminal(text) -> str:
+    """清單與回饋檔裡的文字要印到終端機前先過這裡：危險字元換成看得見的跳脫寫法。"""
+    return "".join(char.encode("unicode_escape").decode("ascii") if is_unsafe_char(char) else char
+                   for char in str(text))
+
+
+def same_file(first: Path, second: Path) -> bool:
+    """兩個路徑是不是同一個檔。檔案都在時問檔案系統（大小寫不同、硬連結都認得出來）。"""
+    try:
+        if first.exists() and second.exists():
+            return os.path.samefile(first, second)
+    except OSError:
+        pass
+    return first.resolve() == second.resolve()
+
+
+def to_clock(seconds: float) -> str:
+    whole_ms = int(round(seconds * 1000))
+    hours, rest = divmod(whole_ms, 3_600_000)
+    minutes, rest = divmod(rest, 60_000)
+    return f"{hours:02d}:{minutes:02d}:{rest / 1000:06.3f}"
+
+
+def span(clip: dict) -> tuple[float, float]:
+    return to_seconds(clip["start"]), to_seconds(clip["end"])
+
+
+def is_kept(clip: dict) -> bool:
+    return clip.get("keep", True) is True
+
+
+def kept_clips(plan: dict) -> list[dict]:
+    """要剪進成片的片段，已照播放順序排好。"""
+    chosen = [clip for clip in plan["clips"] if is_kept(clip)]
+    if plan.get("play_order", "timeline") == "timeline":
+        chosen.sort(key=lambda clip: span(clip)[0])
+    return chosen
+
+
+def kept_seconds(plan: dict) -> float:
+    return sum(end - start for start, end in map(span, kept_clips(plan)))
+
+
+def digest(plan: dict) -> str:
+    """片段內容的指紋：回饋檔帶著它，清單改過之後舊回饋就套不上去。"""
+    core = [[clip.get("key"), clip.get("start"), clip.get("end"), is_kept(clip)]
+            for clip in plan.get("clips", [])]
+    packed = json.dumps([plan.get("play_order", "timeline"), core],
+                        ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(packed.encode("utf-8")).hexdigest()[:16]
+
+
+def find_problems(plan, video_seconds: float | None = None) -> list[str]:
+    """回傳所有問題；空清單代表合格。video_seconds 給了就以它為片長，否則用清單裡的。"""
+    if not isinstance(plan, dict):
+        return ["最外層必須是物件"]
+    problems: list[str] = []
+    if plan.get("format") != FORMAT:
+        problems.append(f"format 必須是 {FORMAT!r}")
+    order = plan.get("play_order", "timeline")
+    if order not in ORDERS:
+        problems.append(f"play_order 只能是 {'、'.join(ORDERS)}")
+    length = video_seconds
+    if length is None and plan.get("video_seconds") is not None:
+        try:
+            length = to_seconds(plan["video_seconds"])
+        except ValueError as exc:
+            problems.append(f"video_seconds：{exc}")
+    for field in ("target_seconds", "limit_seconds"):
+        if plan.get(field) is not None:
+            try:
+                if to_seconds(plan[field]) <= 0:
+                    problems.append(f"{field} 必須大於 0")
+            except ValueError as exc:
+                problems.append(f"{field}：{exc}")
+    clips = plan.get("clips")
+    if not isinstance(clips, list) or not clips:
+        problems.append("clips 必須是至少一個片段的陣列")
+        return problems
+
+    seen: set[str] = set()
+    timed: list[tuple[float, float, str]] = []
+    for position, clip in enumerate(clips, 1):
+        label = f"第 {position} 個片段"
+        if not isinstance(clip, dict):
+            problems.append(f"{label}不是物件")
+            continue
+        key = clip.get("key")
+        if not isinstance(key, str) or not key.strip():
+            problems.append(f"{label}缺 key")
+        elif key in seen:
+            problems.append(f"key 重複：{key}")
+        else:
+            seen.add(key)
+            label = f"片段 {key}"
+        if "keep" in clip and not isinstance(clip["keep"], bool):
+            problems.append(f"{label}的 keep 只能是 true 或 false")
+        if "locked" in clip and not isinstance(clip["locked"], bool):
+            problems.append(f"{label}的 locked 只能是 true 或 false")
+        weight = clip.get("weight", 3)
+        if isinstance(weight, bool) or not isinstance(weight, int) or not 1 <= weight <= 5:
+            problems.append(f"{label}的 weight 要是 1 到 5 的整數")
+        try:
+            start, end = span(clip)
+        except (KeyError, ValueError) as exc:
+            problems.append(f"{label}的 start／end 讀不懂：{exc}")
+            continue
+        if end <= start:
+            problems.append(f"{label}的 end 沒有比 start 晚")
+            continue
+        if end - start < SHORTEST_CLIP - 1e-9:
+            problems.append(f"{label}只有 {end - start:.4f} 秒，片段最短 {SHORTEST_CLIP:g} 秒")
+            continue
+        if length is not None and end > length + TOLERANCE:
+            problems.append(f"{label}結束在 {to_clock(end)}，超出片長 {to_clock(length)}")
+        timed.append((start, end, label))
+
+    by_time = sorted(timed)
+    for earlier, later in zip(by_time, by_time[1:]):
+        if later[0] < earlier[1] - 1e-6:
+            problems.append(f"{earlier[2]}與{later[2]}的時間重疊")
+    if order == "timeline":
+        starts = [start for start, _, _ in timed]
+        if starts != sorted(starts):
+            problems.append("play_order 是 timeline，clips 要照開始時間由早到晚寫；"
+                            "要倒敘就把 play_order 改成 listed")
+    if not any(isinstance(clip, dict) and is_kept(clip) for clip in clips):
+        problems.append("沒有任何片段的 keep 是 true")
+    return problems
+
+
+def require_valid(plan, video_seconds: float | None = None) -> None:
+    problems = find_problems(plan, video_seconds)
+    if problems:
+        raise PlanError(problems)
+
+
+class RepeatedField(ValueError):
+    pass
+
+
+def unique_fields(pairs: list[tuple[str, object]]) -> dict:
+    """json 的 object_pairs_hook：同一個物件裡欄位寫兩次就擋下，不默默取後面那個。"""
+    fields: dict = {}
+    for name, value in pairs:
+        if name in fields:
+            raise RepeatedField(name)
+        fields[name] = value
+    return fields
+
+
+def read_json(path: Path, what: str = "清單"):
+    """讀 JSON 檔。讀不到或不是 UTF-8 丟 ValueError／OSError（代碼 2）；內容不是合法 JSON、
+    數字大到解析不了或欄位重複丟 PlanError（代碼 1）。"""
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        raise ValueError(f"{what} {path.name} 不是 UTF-8 文字檔，請另存成 UTF-8 再跑") from None
+    try:
+        return json.loads(text, object_pairs_hook=unique_fields)
+    except RepeatedField as exc:
+        raise PlanError([f"{path.name} 有重複的欄位：{exc}"]) from None
+    except RecursionError:
+        raise PlanError([f"{path.name} 的巢狀層數太深"]) from None
+    except ValueError as exc:   # JSONDecodeError，以及位數多到 Python 不肯轉的整數
+        raise PlanError([f"{path.name} 不是合法的 JSON：{exc}"]) from None
+
+
+def load(path: Path) -> dict:
+    plan = read_json(path)
+    if not isinstance(plan, dict):
+        raise PlanError(["最外層必須是物件"])
+    return plan
+
+
+def save(plan: dict, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def pick_to_remove(candidates: list[dict], excess: float) -> dict:
+    """同分的片段裡：有單獨拿掉就夠的，挑其中最短的；沒有就挑最長的，少拿幾段。"""
+    lengths = [(span(clip)[1] - span(clip)[0], index) for index, clip in enumerate(candidates)]
+    enough = [item for item in lengths if item[0] >= excess - 1e-6]
+    chosen = min(enough) if enough else max(lengths, key=lambda item: (item[0], -item[1]))
+    return candidates[chosen[1]]
+
+
+def fit_to_target(plan: dict, target: float | None = None) -> tuple[dict, list[dict], bool]:
+    """回傳 (新清單, 被拿掉的片段, 是否已符合目標)。不改傳入的清單。
+
+    每一輪從還留著、沒鎖定的片段裡找 weight 最低的拿掉一段，直到總長不超過目標。
+    被拿掉的片段 keep 改成 false 並記 dropped_by="fit"，之後仍可在回饋頁放回成片。
+    """
+    require_valid(plan)
+    result = copy.deepcopy(plan)
+    goal = to_seconds(target if target is not None else result.get("target_seconds"))
+    if goal <= 0:
+        raise PlanError(["目標長度必須大於 0"])
+    removed: list[dict] = []
+    while kept_seconds(result) > goal + TOLERANCE:
+        movable = [clip for clip in result["clips"] if is_kept(clip) and not clip.get("locked", False)]
+        if not movable or len(kept_clips(result)) == 1:
+            return result, removed, False
+        lowest = min(clip.get("weight", 3) for clip in movable)
+        tied = [clip for clip in movable if clip.get("weight", 3) == lowest]
+        victim = pick_to_remove(tied, kept_seconds(result) - goal)
+        victim["keep"] = False
+        victim["dropped_by"] = "fit"
+        removed.append(victim)
+    return result, removed, True
+
+
+def cut_arguments(plan: dict) -> tuple[str, bool]:
+    """回傳 (clip_cut.py 的 --segments 字串, 是否要加 --keep-order)。"""
+    require_valid(plan)
+    pieces = [f"{to_clock(start)}-{to_clock(end)}" for start, end in map(span, kept_clips(plan))]
+    return ",".join(pieces), plan.get("play_order", "timeline") == "listed"
+
+
+def describe(plan: dict) -> str:
+    total = kept_seconds(plan)
+    kept = kept_clips(plan)
+    line = f"留 {len(kept)} 段，共 {total:.1f} 秒"
+    if plan.get("target_seconds") is not None:
+        line += f"（目標 {to_seconds(plan['target_seconds']):g} 秒"
+        if plan.get("limit_seconds") is not None:
+            line += f"、上限 {to_seconds(plan['limit_seconds']):g} 秒"
+        line += "）"
+    return line
+
+
+def over_limit(plan: dict) -> str | None:
+    """留下的片段總長超過 limit_seconds 時回傳一句說明；沒設上限或沒超過回傳 None。
+
+    limit_seconds 是硬上限：check 與 clip_cut.py --plan 遇到就不放行。它不放進 find_problems，
+    因為 fit 和回饋頁正是用來把超長的清單修短的，那兩步要能讀超長的清單。
+    """
+    if plan.get("limit_seconds") is None:
+        return None
+    limit, total = to_seconds(plan["limit_seconds"]), kept_seconds(plan)
+    if total <= limit + TOLERANCE:
+        return None
+    return f"留下的片段共 {total:.1f} 秒，超過 limit_seconds 的 {limit:g} 秒"
+
+
+def probe_seconds(video: Path) -> float:
+    import probe_media
+
+    if not video.is_file():
+        raise ValueError(f"找不到影片：{video}")
+    try:
+        seconds = probe_media.measure(video)["seconds"]
+    except (subprocess.SubprocessError, OSError, ValueError) as exc:
+        reason = exc if isinstance(exc, ValueError) and not isinstance(exc, json.JSONDecodeError) \
+            else "ffprobe 讀不懂這個檔"
+        raise ValueError(f"{video} 不是可讀的影片（{reason}）") from None
+    if seconds is None:
+        raise ValueError(f"讀不到 {video} 的片長")
+    return seconds
+
+
+def report_problems(problems: list[str]) -> int:
+    print(f"[STOP] 剪輯清單有 {len(problems)} 個問題：", file=sys.stderr)
+    for problem in problems:
+        print(f"  - {for_terminal(problem)}", file=sys.stderr)
+    return EXIT_INVALID
+
+
+def command_check(args) -> int:
+    plan = load(args.plan)
+    length = probe_seconds(args.video) if args.video else None
+    problems = find_problems(plan, length)
+    if problems:
+        return report_problems(problems)
+    too_long = over_limit(plan)
+    if too_long:
+        return report_problems([f"{too_long}；先跑 fit，或請使用者決定拿掉哪幾段"])
+    print(f"[OK] {args.plan.name}：{describe(plan)}，指紋 {digest(plan)}")
+    if plan.get("target_seconds") is not None and \
+            kept_seconds(plan) > to_seconds(plan["target_seconds"]) + TOLERANCE:
+        print("[INFO] 總長超過目標（還在上限內），可跑 fit 自動拿掉分數低的片段")
+    return 0
+
+
+def command_fit(args) -> int:
+    plan = load(args.plan)
+    if args.target is None and plan.get("target_seconds") is None:
+        print("[ERR] 清單沒有 target_seconds，請加 --target", file=sys.stderr)
+        return EXIT_USAGE
+    if same_file(args.out, args.plan):
+        print("[ERR] --out 不能覆寫原清單，請寫到新檔", file=sys.stderr)
+        return EXIT_USAGE
+    if args.target is not None and not (math.isfinite(args.target) and args.target > 0):
+        print("[ERR] --target 要是大於 0 的秒數", file=sys.stderr)
+        return EXIT_USAGE
+    result, removed, reached = fit_to_target(plan, args.target)
+    if args.target is not None:
+        result["target_seconds"] = args.target
+    for clip in removed:
+        start, end = span(clip)
+        print(f"[FIT] 拿掉 {for_terminal(clip['key'])}（weight {clip.get('weight', 3)}，{end - start:.1f} 秒）")
+    if not removed:
+        print("[FIT] 原本就沒超過目標，沒有拿掉任何片段")
+    if not reached:
+        print(f"[STOP] 能拿的都拿了還是 {kept_seconds(result):.1f} 秒：剩下的片段都鎖定了（或只剩一段）。"
+              f"沒有寫出 {args.out}；請使用者決定要解鎖哪一段，或放寬目標長度", file=sys.stderr)
+        return EXIT_CANNOT_FIT
+    save(result, args.out)
+    print(f"[OK] {args.out}：{describe(result)}")
+    return 0
+
+
+def command_args(args) -> int:
+    plan = load(args.plan)
+    segments, listed = cut_arguments(plan)
+    print(f"--segments \"{segments}\"" + (" --keep-order" if listed else ""))
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="剪輯清單：檢查、依目標長度排段")
+    commands = parser.add_subparsers(dest="command", required=True)
+    check = commands.add_parser("check", help="檢查清單")
+    check.add_argument("plan", type=Path)
+    check.add_argument("--video", type=Path, help="用這支影片的實際片長檢查，蓋過清單裡的 video_seconds")
+    check.set_defaults(run=command_check)
+    fit = commands.add_parser("fit", help="總長超過目標時，從分數低的片段開始拿掉")
+    fit.add_argument("plan", type=Path)
+    fit.add_argument("--target", type=float, help="目標秒數；不給就用清單的 target_seconds")
+    fit.add_argument("--out", type=Path, required=True)
+    fit.set_defaults(run=command_fit)
+    show = commands.add_parser("args", help="印出 clip_cut.py 的 --segments 參數")
+    show.add_argument("plan", type=Path)
+    show.set_defaults(run=command_args)
+    args = parser.parse_args()
+    if not args.plan.is_file():
+        print(f"[ERR] 找不到清單：{args.plan}", file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        return args.run(args)
+    except PlanError as exc:
+        return report_problems(exc.problems)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"[ERR] {for_terminal(exc)}", file=sys.stderr)
+        return EXIT_USAGE
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_EDIT_PLAN_PY_1928D12F65
 
 # video-processing-automation/scripts/font_check.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/font_check.py")"
@@ -4513,6 +5329,609 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_MIX_AUDIO_PY_ED8F86FB64
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py"
+
+# video-processing-automation/scripts/plan_review.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/plan_review.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/plan_review.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_PLAN_REVIEW_PY_0DB7F6AB22'
+#!/usr/bin/env python3
+"""剪輯清單的回饋頁：把清單做成一頁離線 HTML 給使用者逐段表態，再把匯出的回饋檔套回清單。
+
+子指令：
+  page   清單.json --out 回饋頁.html [--video 影片.mp4]
+         產生單檔 HTML（不連網、不載入外部檔案）。給了 --video 就每段抽一張小圖嵌進頁面。
+  apply  清單.json 回饋檔.json --out 新清單.json
+         檢查回饋檔後套用；格式不對、對不上清單或內容矛盾就拒絕，不寫檔。
+
+使用者在頁面上對每段選「保留／這段不要」（原本沒放的片段是「維持不放／放進成片」）、寫留言，
+按鈕會下載 edit-feedback.json（瀏覽器存到「下載」資料夾，要先搬回 short-tmp/）。
+留言只會被記進新清單，要怎麼改仍由 Agent 讀完再處理。
+--out 不能和清單、回饋檔或 --video 是同一個檔。
+結束代碼：0 成功；1 清單或回饋檔內容不合格；2 檔案讀不到、不是 UTF-8 或參數有問題。
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from shutil import which
+import argparse
+import base64
+import copy
+import html
+import json
+import subprocess
+import sys
+
+import edit_plan
+
+FEEDBACK_FORMAT = "edit-feedback/1"
+VERDICTS_FOR_KEPT = ("keep", "drop")
+VERDICTS_FOR_SPARE = ("leave", "restore")
+COMMENT_LIMIT = 2000
+EXIT_INVALID = 1
+EXIT_USAGE = 2
+
+
+class FeedbackError(ValueError):
+    def __init__(self, problems: list[str]):
+        super().__init__("；".join(problems))
+        self.problems = problems
+
+
+PAGE_STYLE = """
+:root{color-scheme:light dark;--line:#8886;--soft:#8882;--warn:#c52}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:60rem;padding:1.5rem 1rem 4rem;font:16px/1.6 system-ui,sans-serif}
+h1{font-size:1.4rem;margin:0 0 .25rem}
+.lead{margin:.25rem 0 1rem;opacity:.8}
+#tally{position:sticky;top:0;padding:.6rem .8rem;border:1px solid var(--line);border-radius:.5rem;
+  background:Canvas;z-index:1;font-weight:600}
+#tally.over{border-color:var(--warn);color:var(--warn)}
+.clip{display:grid;grid-template-columns:auto 1fr;gap:.8rem;margin:1rem 0;padding:.8rem;
+  border:1px solid var(--line);border-radius:.5rem}
+.clip.out{border-style:dashed;background:var(--soft)}
+.clip.out .said{opacity:.55}
+.clip>div{min-width:0}
+.tag,.said,.hint,h1{overflow-wrap:anywhere}
+.clip img{width:10rem;height:auto;border-radius:.3rem;display:block}
+.tag{font-weight:700;margin-right:.5rem}
+.when{opacity:.75;font-variant-numeric:tabular-nums}
+.said{margin:.4rem 0;white-space:pre-wrap}
+.hint{font-size:.9rem;opacity:.75;margin:.2rem 0}
+fieldset{border:0;padding:0;margin:.4rem 0;display:flex;gap:1rem;flex-wrap:wrap}
+label{cursor:pointer}
+textarea{width:100%;min-height:2.6rem;padding:.4rem;font:inherit;border:1px solid var(--line);
+  border-radius:.3rem;background:Field;color:FieldText}
+button{font:inherit;padding:.6rem 1.2rem;border-radius:.4rem;border:1px solid var(--line);cursor:pointer}
+#result{margin-top:1rem;min-height:9rem;font-family:ui-monospace,monospace;font-size:.85rem}
+@media (max-width:40rem){.clip{grid-template-columns:1fr}}
+"""
+
+PAGE_SCRIPT = r"""
+(function () {
+  var plan = JSON.parse(document.getElementById('plan-data').textContent);
+  var list = document.getElementById('clips');
+  var tally = document.getElementById('tally');
+  var rows = [];
+
+  function make(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function choice(name, value, text, checked) {
+    var wrap = make('label');
+    var input = document.createElement('input');
+    input.type = 'radio'; input.name = name; input.value = value; input.checked = checked;
+    wrap.appendChild(input);
+    wrap.appendChild(document.createTextNode(' ' + text));
+    return {wrap: wrap, input: input};
+  }
+
+  plan.clips.forEach(function (clip, index) {
+    var card = make('section', 'clip');
+    card.dataset.key = clip.key;
+    var side = make('div');
+    if (clip.thumb) {
+      var img = document.createElement('img');
+      img.src = clip.thumb; img.alt = clip.key + ' 的畫面';
+      side.appendChild(img);
+    } else {
+      side.appendChild(make('span', 'tag', String(index + 1)));
+    }
+    card.appendChild(side);
+    var main = make('div');
+    var head = make('div');
+    head.appendChild(make('span', 'tag', clip.key));
+    head.appendChild(make('span', 'when', clip.from + ' → ' + clip.to + '（' + clip.seconds.toFixed(1) + ' 秒）'));
+    main.appendChild(head);
+    if (clip.text) main.appendChild(make('p', 'said', clip.text));
+    if (clip.remark) main.appendChild(make('p', 'hint', '備註：' + clip.remark));
+    if (!clip.kept && clip.dropped_by === 'fit') main.appendChild(make('p', 'hint', '排長度時自動拿掉的片段'));
+    var group = make('fieldset');
+    var name = 'verdict-' + index;
+    var options = clip.kept
+      ? [choice(name, 'keep', '保留', true), choice(name, 'drop', '這段不要', false)]
+      : [choice(name, 'leave', '維持不放', true), choice(name, 'restore', '放進成片', false)];
+    options.forEach(function (option) {
+      group.appendChild(option.wrap);
+      option.input.addEventListener('change', refresh);
+    });
+    main.appendChild(group);
+    var note = document.createElement('textarea');
+    note.maxLength = plan.comment_limit;
+    note.placeholder = '想改什麼（選填）';
+    note.setAttribute('aria-label', clip.key + ' 的留言');
+    main.appendChild(note);
+    card.appendChild(main);
+    list.appendChild(card);
+    rows.push({clip: clip, card: card, options: options, note: note});
+  });
+
+  function verdictOf(row) {
+    for (var i = 0; i < row.options.length; i++) {
+      if (row.options[i].input.checked) return row.options[i].input.value;
+    }
+    return row.clip.kept ? 'keep' : 'leave';
+  }
+
+  function chosen() {
+    var total = 0, count = 0;
+    rows.forEach(function (row) {
+      var verdict = verdictOf(row);
+      var inFilm = verdict === 'keep' || verdict === 'restore';
+      row.card.classList.toggle('out', !inFilm);
+      if (inFilm) { total += row.clip.seconds; count += 1; }
+    });
+    return {total: total, count: count};
+  }
+
+  function refresh() {
+    var now = chosen();
+    var text = '目前選了 ' + now.count + ' 段，約 ' + now.total.toFixed(1) + ' 秒';
+    if (plan.target_seconds !== null) text += '（目標 ' + plan.target_seconds + ' 秒）';
+    var cap = plan.limit_seconds !== null ? plan.limit_seconds : plan.target_seconds;
+    var over = cap !== null && now.total > cap + 0.05;
+    if (over) text += '，超過 ' + cap + ' 秒';
+    tally.textContent = text;
+    tally.classList.toggle('over', over);
+  }
+
+  function collect() {
+    return {
+      format: plan.feedback_format,
+      plan_digest: plan.digest,
+      exported_at: new Date().toISOString(),
+      decisions: rows.map(function (row) {
+        return {key: row.clip.key, verdict: verdictOf(row), comment: row.note.value.trim()};
+      }),
+      general_comment: document.getElementById('general').value.trim()
+    };
+  }
+
+  document.getElementById('export').addEventListener('click', function () {
+    if (chosen().count === 0) {
+      document.getElementById('result').value = '';
+      document.getElementById('done').textContent =
+        '現在一段都沒選，成片會是空的，所以沒有匯出。請至少讓一段留在成片裡再按一次。';
+      return;
+    }
+    var text = JSON.stringify(collect(), null, 2) + '\n';
+    document.getElementById('result').value = text;
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([text], {type: 'application/json'}));
+    link.download = 'edit-feedback.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    document.getElementById('done').textContent =
+      '已下載 edit-feedback.json，通常在「下載」資料夾，請把它交回來。沒有跳出下載時，把下面這格的內容全選複製，存成同名檔案。';
+  });
+
+  refresh();
+})();
+"""
+
+
+def grab_thumbnail(video: Path, at_seconds: float, ffmpeg: str = "ffmpeg") -> str | None:
+    """抽一張寬 320 的 JPEG，回傳 data URI；抽不到回傳 None，頁面改顯示序號。"""
+    completed = subprocess.run(
+        [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-ss", f"{at_seconds:.3f}",
+         "-i", str(video), "-frames:v", "1", "-vf", "scale=320:-2", "-q:v", "6",
+         "-f", "image2pipe", "-c:v", "mjpeg", "-"],
+        capture_output=True, check=False,
+    )
+    if completed.returncode or not completed.stdout:
+        return None
+    return "data:image/jpeg;base64," + base64.b64encode(completed.stdout).decode("ascii")
+
+
+def seconds_or_none(value) -> float | None:
+    """清單裡的秒數可能寫成 "20" 或 "00:20"；頁面要拿來做加減比較，一律先換成數字。"""
+    return None if value is None else round(edit_plan.to_seconds(value), 3)
+
+
+def page_payload(plan: dict, thumbnails: dict[str, str] | None = None) -> dict:
+    clips = []
+    for clip in plan["clips"]:
+        start, end = edit_plan.span(clip)
+        clips.append({
+            "key": clip["key"],
+            "from": edit_plan.to_clock(start),
+            "to": edit_plan.to_clock(end),
+            "seconds": round(end - start, 3),
+            "kept": edit_plan.is_kept(clip),
+            "dropped_by": clip.get("dropped_by", ""),
+            "text": str(clip.get("text", "")),
+            "remark": str(clip.get("remark", "")),
+            "thumb": (thumbnails or {}).get(clip["key"], ""),
+        })
+    return {
+        "feedback_format": FEEDBACK_FORMAT,
+        "digest": edit_plan.digest(plan),
+        "target_seconds": seconds_or_none(plan.get("target_seconds")),
+        "limit_seconds": seconds_or_none(plan.get("limit_seconds")),
+        "comment_limit": COMMENT_LIMIT,
+        "clips": clips,
+    }
+
+
+def render_page(plan: dict, thumbnails: dict[str, str] | None = None) -> str:
+    """回傳整頁 HTML。資料以 JSON 嵌在頁面裡，所有文字都用 textContent 放進畫面。"""
+    edit_plan.require_valid(plan)
+    data = json.dumps(page_payload(plan, thumbnails), ensure_ascii=False)
+    data = data.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    title = html.escape(str(plan.get("title") or "剪輯清單回饋"))
+    policy = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+    return f"""<!doctype html>
+<html lang="zh-Hant" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>{title}</title>
+<meta http-equiv="Content-Security-Policy" content="{policy}">
+<meta name="viewport" content="initial-scale=1, width=device-width">
+<style>{PAGE_STYLE}</style>
+</head>
+<body>
+<h1>{title}</h1>
+<p class="lead">每一段選要不要放進成片，想調整的地方寫在該段的留言。全部看完按最下面的按鈕，把下載的檔案交回來。</p>
+<div id="tally" role="status"></div>
+<div id="clips"></div>
+<h2>整體意見</h2>
+<textarea id="general" maxlength="{COMMENT_LIMIT}" placeholder="順序、長度、開場、漏掉的內容（選填）" aria-label="整體意見"></textarea>
+<p><button id="export" type="button">匯出回饋檔</button></p>
+<p id="done" role="status"></p>
+<textarea id="result" readonly aria-label="回饋檔內容"></textarea>
+<script id="plan-data" type="application/json">{data}</script>
+<script>{PAGE_SCRIPT}</script>
+</body>
+</html>
+"""
+
+
+def comment_problem(value) -> str | None:
+    """留言要是文字、不超過長度上限，而且除了換行與 tab 之外不帶控制字元。"""
+    if not isinstance(value, str) or len(value) > COMMENT_LIMIT:
+        return f"要是 {COMMENT_LIMIT} 字以內的文字"
+    if any(edit_plan.is_unsafe_char(char) and char not in "\n\t" for char in value):
+        return "含有換行與 tab 以外的控制字元，請刪掉再匯出"
+    return None
+
+
+def check_feedback(plan: dict, feedback) -> list[str]:
+    """回傳回饋檔的所有問題；空清單代表可以套用。"""
+    if not isinstance(feedback, dict):
+        return ["回饋檔最外層必須是物件"]
+    problems: list[str] = []
+    if feedback.get("format") != FEEDBACK_FORMAT:
+        problems.append(f"format 必須是 {FEEDBACK_FORMAT!r}")
+    if feedback.get("plan_digest") != edit_plan.digest(plan):
+        problems.append("plan_digest 和這份清單對不上：回饋是針對另一版清單填的，請用目前的清單重出回饋頁")
+    trouble = comment_problem(feedback.get("general_comment", ""))
+    if trouble:
+        problems.append(f"general_comment {trouble}")
+    decisions = feedback.get("decisions")
+    if not isinstance(decisions, list):
+        problems.append("decisions 必須是陣列")
+        return problems
+    by_key = {clip["key"]: clip for clip in plan["clips"]}
+    seen: set[str] = set()
+    for position, decision in enumerate(decisions, 1):
+        if not isinstance(decision, dict):
+            problems.append(f"第 {position} 筆決定不是物件")
+            continue
+        key = decision.get("key")
+        if not isinstance(key, str) or key not in by_key:
+            problems.append(f"第 {position} 筆決定的 key 不在清單裡：{key!r}")
+            continue
+        if key in seen:
+            problems.append(f"片段 {key} 出現兩筆決定")
+            continue
+        seen.add(key)
+        allowed = VERDICTS_FOR_KEPT if edit_plan.is_kept(by_key[key]) else VERDICTS_FOR_SPARE
+        if decision.get("verdict") not in allowed:
+            problems.append(f"片段 {key} 的 verdict 只能是 {'、'.join(allowed)}，收到 {decision.get('verdict')!r}")
+        trouble = comment_problem(decision.get("comment", ""))
+        if trouble:
+            problems.append(f"片段 {key} 的 comment {trouble}")
+    return problems
+
+
+def apply_feedback(plan: dict, feedback) -> tuple[dict, dict]:
+    """回傳 (新清單, 摘要)。不改傳入的清單；回饋檔不合格就丟 FeedbackError。"""
+    edit_plan.require_valid(plan)
+    problems = check_feedback(plan, feedback)
+    if problems:
+        raise FeedbackError(problems)
+    result = copy.deepcopy(plan)
+    by_key = {clip["key"]: clip for clip in result["clips"]}
+    summary = {"dropped": [], "restored": [], "comments": [], "unanswered": []}
+    for decision in feedback["decisions"]:
+        clip = by_key[decision["key"]]
+        verdict = decision["verdict"]
+        if verdict == "drop":
+            clip["keep"] = False
+            clip["dropped_by"] = "review"
+            summary["dropped"].append(clip["key"])
+        elif verdict == "restore":
+            clip["keep"] = True
+            clip.pop("dropped_by", None)
+            summary["restored"].append(clip["key"])
+        comment = decision.get("comment", "").strip()
+        if comment:
+            clip["review_comment"] = comment
+            summary["comments"].append((clip["key"], comment))
+    answered = {decision["key"] for decision in feedback["decisions"]}
+    summary["unanswered"] = [key for key in by_key if key not in answered]
+    general = feedback.get("general_comment", "").strip()
+    if general:
+        result["review_comment"] = general
+        summary["comments"].append(("整體", general))
+    if not edit_plan.kept_clips(result):
+        raise FeedbackError(["套用後沒有任何片段留下，請使用者至少保留一段"])
+    edit_plan.require_valid(result)
+    return result, summary
+
+
+def command_page(args) -> int:
+    for label, source in (("清單", args.plan), ("--video 的影片", args.video)):
+        if source is not None and edit_plan.same_file(args.out, source):
+            print(f"[ERR] --out 和{label}是同一個檔，回饋頁會把它蓋掉；請寫到新的 .html", file=sys.stderr)
+            return EXIT_USAGE
+    plan = edit_plan.load(args.plan)
+    edit_plan.require_valid(plan)
+    thumbnails: dict[str, str] = {}
+    if args.video:
+        if not args.video.is_file():
+            print(f"[ERR] 找不到影片：{args.video}", file=sys.stderr)
+            return EXIT_USAGE
+        if which("ffmpeg") is None:
+            print("[WARN] 找不到 ffmpeg，頁面不放畫面", file=sys.stderr)
+        else:
+            for clip in plan["clips"]:
+                start, end = edit_plan.span(clip)
+                picture = grab_thumbnail(args.video, start + min(0.5, (end - start) / 2))
+                if picture:
+                    thumbnails[clip["key"]] = picture
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(render_page(plan, thumbnails), encoding="utf-8")
+    print(f"[OK] 回饋頁：{args.out}（{len(plan['clips'])} 段，{len(thumbnails)} 張畫面，指紋 {edit_plan.digest(plan)}）")
+    print("請使用者用瀏覽器打開，填完按「匯出回饋檔」。edit-feedback.json 會存到瀏覽器的下載資料夾，"
+          "先搬到清單旁邊（short-tmp/）再跑 apply。")
+    return 0
+
+
+def command_apply(args) -> int:
+    plan = edit_plan.load(args.plan)
+    if not args.feedback.is_file():
+        print(f"[ERR] 找不到回饋檔：{args.feedback}", file=sys.stderr)
+        return EXIT_USAGE
+    if edit_plan.same_file(args.out, args.plan) or edit_plan.same_file(args.out, args.feedback):
+        print("[ERR] --out 不能覆寫原清單或回饋檔", file=sys.stderr)
+        return EXIT_USAGE
+    feedback = edit_plan.read_json(args.feedback, "回饋檔")
+    result, summary = apply_feedback(plan, feedback)
+    edit_plan.save(result, args.out)
+    shown = edit_plan.for_terminal
+    names = lambda keys: shown("、".join(keys) or "無")
+    print(f"[OK] {args.out}：{edit_plan.describe(result)}")
+    print(f"拿掉 {len(summary['dropped'])} 段：{names(summary['dropped'])}")
+    print(f"放回 {len(summary['restored'])} 段：{names(summary['restored'])}")
+    if summary["unanswered"]:
+        print(f"[INFO] 回饋檔沒提到、維持原狀的片段：{names(summary['unanswered'])}")
+    if summary["comments"]:
+        print(f"[TODO] 有 {len(summary['comments'])} 則留言要讀完再處理（腳本只記錄，不會自動改時間或文字）：")
+        for key, comment in summary["comments"]:
+            print(f"  - {shown(key)}：{shown(comment)}")
+    too_long = edit_plan.over_limit(result)
+    target = result.get("target_seconds")
+    if too_long:
+        print(f"[WARN] 套用後{too_long}，照這份剪會被擋下；跑 edit_plan.py fit，或回頭問使用者")
+    elif target is not None and \
+            edit_plan.kept_seconds(result) > edit_plan.to_seconds(target) + edit_plan.TOLERANCE:
+        print(f"[INFO] 套用後總長超過目標 {edit_plan.to_seconds(target):g} 秒；要不要再跑 fit 由使用者決定")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="剪輯清單回饋頁：產生頁面、套回回饋檔")
+    commands = parser.add_subparsers(dest="command", required=True)
+    page = commands.add_parser("page", help="產生離線回饋頁")
+    page.add_argument("plan", type=Path)
+    page.add_argument("--out", type=Path, required=True)
+    page.add_argument("--video", type=Path, help="每段抽一張畫面嵌進頁面")
+    page.set_defaults(run=command_page)
+    apply_parser = commands.add_parser("apply", help="把回饋檔套回清單")
+    apply_parser.add_argument("plan", type=Path)
+    apply_parser.add_argument("feedback", type=Path)
+    apply_parser.add_argument("--out", type=Path, required=True)
+    apply_parser.set_defaults(run=command_apply)
+    args = parser.parse_args()
+    if not args.plan.is_file():
+        print(f"[ERR] 找不到清單：{args.plan}", file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        return args.run(args)
+    except (edit_plan.PlanError, FeedbackError) as exc:
+        print(f"[STOP] 不合格，沒有寫檔（{len(exc.problems)} 個問題）：", file=sys.stderr)
+        for problem in exc.problems:
+            print(f"  - {edit_plan.for_terminal(problem)}", file=sys.stderr)
+        return EXIT_INVALID
+    except (OSError, ValueError) as exc:
+        print(f"[ERR] {edit_plan.for_terminal(exc)}", file=sys.stderr)
+        return EXIT_USAGE
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_PLAN_REVIEW_PY_0DB7F6AB22
+
+# video-processing-automation/scripts/probe_media.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/probe_media.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/probe_media.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_PROBE_MEDIA_PY_A965233897'
+#!/usr/bin/env python3
+"""量一支影片給人看的規格：片長、畫面尺寸（已算進旋轉）、幀率、有沒有音軌。
+
+手機直拍的檔案常把畫面存成橫的，另外記一筆「播放時轉 90 度」。只讀 ffprobe 的
+width／height 會把直片報成橫片，所以這裡同時讀旋轉資訊，回報的是播放時看到的寬高。
+
+用法：
+  python3 probe_media.py 影片.mp4          # 印成幾行文字
+  python3 probe_media.py 影片.mp4 --json   # 給程式讀
+
+結束代碼：0 成功；2 找不到檔、找不到 ffprobe，或這個檔讀不出影像規格。
+"""
+
+from __future__ import annotations
+
+from fractions import Fraction
+from pathlib import Path
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+
+
+def clock(seconds: float) -> str:
+    whole = int(round(seconds))
+    return f"{whole // 3600:02d}:{whole % 3600 // 60:02d}:{whole % 60:02d}"
+
+
+def stream_rotation(stream: dict) -> int:
+    """回傳 0／90／180／270。新檔寫在 side data 的 rotation，舊檔寫在 tags.rotate。"""
+    found = None
+    for item in stream.get("side_data_list") or []:
+        if "rotation" in item:
+            found = item["rotation"]
+            break
+    if found is None:
+        found = (stream.get("tags") or {}).get("rotate")
+    try:
+        degrees = int(round(float(found))) if found is not None else 0
+    except (TypeError, ValueError):
+        degrees = 0
+    return degrees % 360
+
+
+def shown_size(stream: dict) -> tuple[int, int]:
+    """播放時看到的 (寬, 高)：轉 90 或 270 度就把存檔的寬高對調。"""
+    width, height = int(stream["width"]), int(stream["height"])
+    if stream_rotation(stream) in (90, 270):
+        return height, width
+    return width, height
+
+
+def frame_rate(stream: dict) -> float | None:
+    for field in ("avg_frame_rate", "r_frame_rate"):
+        text = stream.get(field) or ""
+        try:
+            value = Fraction(text)
+        except (ValueError, ZeroDivisionError):
+            continue
+        if value > 0:
+            return float(value)
+    return None
+
+
+def summarize(probe: dict) -> dict:
+    """把 ffprobe 的 JSON 整理成回報用的欄位。沒有影像軌就丟 ValueError。"""
+    streams = probe.get("streams") or []
+    video = next((s for s in streams if s.get("codec_type") == "video"), None)
+    if video is None or "width" not in video or "height" not in video:
+        raise ValueError("找不到影像軌")
+    width, height = shown_size(video)
+    try:
+        seconds = float((probe.get("format") or {}).get("duration"))
+    except (TypeError, ValueError):
+        seconds = None
+    return {
+        "shown_width": width,
+        "shown_height": height,
+        "stored_width": int(video["width"]),
+        "stored_height": int(video["height"]),
+        "rotation": stream_rotation(video),
+        "shape": "直式" if height > width else ("方形" if height == width else "橫式"),
+        "seconds": seconds,
+        "fps": frame_rate(video),
+        "has_audio": any(s.get("codec_type") == "audio" for s in streams),
+    }
+
+
+def read_probe(path: Path, ffprobe: str = "ffprobe") -> dict:
+    wanted = ":".join((
+        "format=duration",
+        "stream=codec_type,width,height,avg_frame_rate,r_frame_rate",
+        "stream_tags=rotate",
+        "stream_side_data=rotation",
+    ))
+    command = [ffprobe, "-loglevel", "error", "-print_format", "json", "-show_entries", wanted, str(path)]
+    completed = subprocess.run(command, text=True, capture_output=True, check=True)
+    return json.loads(completed.stdout or "{}")
+
+
+def measure(path: Path) -> dict:
+    return summarize(read_probe(path))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="回報影片規格（畫面尺寸已算進旋轉）")
+    parser.add_argument("video", type=Path)
+    parser.add_argument("--json", action="store_true", help="輸出 JSON")
+    args = parser.parse_args()
+    if not args.video.is_file():
+        print(f"[ERR] 找不到輸入檔：{args.video}", file=sys.stderr)
+        return 2
+    if shutil.which("ffprobe") is None:
+        print("[ERR] 找不到 ffprobe", file=sys.stderr)
+        return 2
+    try:
+        facts = measure(args.video)
+    except subprocess.SubprocessError:
+        print(f"[ERR] 無法讀取 {args.video}：ffprobe 讀不懂這個檔（不是影片，或檔案壞了）", file=sys.stderr)
+        return 2
+    except (OSError, ValueError) as exc:
+        print(f"[ERR] 無法讀取 {args.video}：{exc}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(facts, ensure_ascii=False, indent=2))
+        return 0
+    length = clock(facts["seconds"]) if facts["seconds"] is not None else "讀不到"
+    rate = f"{facts['fps']:.3f}".rstrip("0").rstrip(".") if facts["fps"] else "讀不到"
+    print(f"片長：{length}")
+    print(f"畫面：{facts['shown_width']}x{facts['shown_height']}（{facts['shape']}）")
+    if facts["rotation"]:
+        print(f"  存檔尺寸 {facts['stored_width']}x{facts['stored_height']}，"
+              f"播放時旋轉 {facts['rotation']} 度；上面那行是轉正後的尺寸")
+    print(f"幀率：{rate}")
+    print(f"音軌：{'有' if facts['has_audio'] else '沒有'}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_PROBE_MEDIA_PY_A965233897
 
 # video-processing-automation/scripts/resegment.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/resegment.py")"
@@ -5611,6 +7030,351 @@ if __name__ == "__main__":
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_SRT_TO_TXT_PY_D1B61E765F
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/srt_to_txt.py"
 
+# video-processing-automation/scripts/subtitle_layout.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_layout.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/subtitle_layout.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_SUBTITLE_LAYOUT_PY_41415FCD23'
+#!/usr/bin/env python3
+"""估算燒進畫面的字幕會佔哪一塊，用來做兩種檢查。
+
+  burn-check      燒字幕前：哪幾段會超出畫面（真的看不到字）、哪幾段行數太多。
+  vertical-check  要轉 9:16 前：字幕跟著前景縮進直式畫布後，會不會落在平台介面蓋住的範圍。
+
+兩種檢查都只算位置、不產生影片。libass 路線的字寬是估的（用 2026-12-12 在本機實測的比例，
+取偏寬的值），所以結果是「可能超出」的提醒；OpenCV 路線燒錄時另外用實際字型量一次。
+OpenCV 路線判斷「超出畫面」只看文字本身；文字後面那張底色卡片左右多出來的留白被切到不算，
+轉直式的安全區檢查才把卡片算進去。
+結束代碼：0 沒問題；2 檔案或參數問題（找不到檔、尺寸或字級不是正數、格式寫錯）；
+3 有字幕落在直式安全區外；5 有字幕超出畫面。
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+import argparse
+import math
+import sys
+import unicodedata
+
+EXIT_USAGE = 2
+EXIT_UNSAFE = 3
+EXIT_OVERFLOW = 5
+
+# libass 把 SRT 當成 384x288 的畫布排版：字高、底邊距都照畫面高度等比放大。
+SCRIPT_HEIGHT = 288
+SCRIPT_WIDTH = 384
+SIDE_MARGIN = 10
+# 實測全形字的字距約為字高的 0.72 倍；估寬一點，寧可多報。
+ADVANCE_RATIO = 0.75
+# 半形字各占幾個全形字寬。2026-12-12 在本機用 libass＋蘋方逐字燒出來量，每一類取該類最寬的字
+# 再往上進位：W、M、m、@、% 幾乎和全形字一樣寬（最寬 0.97）；其餘大寫與 w、& 最寬 0.77；
+# 空白 0.34；小寫、數字、標點最寬 0.61。
+BROAD_GLYPHS = frozenset("WMm@%")
+BROAD_SHARE = 0.98
+CAPITAL_EXTRAS = frozenset("w&")
+CAPITAL_SHARE = 0.78
+BLANK_SHARE = 0.35
+SLIM_SHARE = 0.62
+# 同一批實測裡各類最窄的字，往下取：全形字 0.95、那幾個寬字最窄 0.81、其餘半形最窄 0.22（l、I）。
+# 用來判斷「這一行確定會折」：偏寬的估法說會折、偏窄的估法說不會時，實際可能是不折的一整行。
+LEAN_FULLWIDTH_SHARE = 0.94
+LEAN_BROAD_SHARE = 0.80
+LEAN_HALFWIDTH_SHARE = 0.22
+
+# OpenCV 路線（burn_subtitles.py）寫死的排版數字。
+CV_FONT_RATIO = 0.038
+CV_BOTTOM_RATIO = 0.12
+CV_PAD_X = 24
+CV_PAD_Y = 10
+
+# 1080x1920 上三大短影音平台都不會蓋到的範圍，換成比例；出處見 references/short-video.md。
+SAFE_LEFT, SAFE_TOP, SAFE_RIGHT, SAFE_BOTTOM = 120 / 1080, 288 / 1920, 888 / 1080, 1248 / 1920
+
+
+def is_fullwidth(char: str) -> bool:
+    return unicodedata.east_asian_width(char) in ("W", "F")
+
+
+def glyph_share(char: str) -> float:
+    """這個字占幾個全形字寬。"""
+    if is_fullwidth(char):
+        return 1.0
+    if char in BROAD_GLYPHS:
+        return BROAD_SHARE
+    if char.isupper() or char in CAPITAL_EXTRAS:
+        return CAPITAL_SHARE
+    if char.isspace():
+        return BLANK_SHARE
+    return SLIM_SHARE
+
+
+def text_units(line: str) -> float:
+    """一行字有幾個全形字寬：中日韓全形算 1，半形字依 glyph_share 的分類。"""
+    return sum(glyph_share(char) for char in line)
+
+
+def lean_units(line: str) -> float:
+    """同一行字最窄可能只有幾個全形字寬。"""
+    return sum(LEAN_FULLWIDTH_SHARE if is_fullwidth(char)
+               else LEAN_BROAD_SHARE if char in BROAD_GLYPHS else LEAN_HALFWIDTH_SHARE
+               for char in line)
+
+
+def solid_runs(line: str) -> list[str]:
+    """把一行切成「中間不能折行」的小段。實測 libass 只在空白、以及全形字的前後折行；
+    一串連在一起的半形字（網址、沒有空白的英文）不會被拆開，太長就直接超出畫面。"""
+    runs, current = [], ""
+    for char in line:
+        if char.isspace() or is_fullwidth(char):
+            runs.extend(piece for piece in (current, char) if piece)
+            current = ""
+        else:
+            current += char
+    if current:
+        runs.append(current)
+    return runs
+
+
+def libass_box(lines: list[str], width: int, height: int, font_size: int = 20, margin_v: int = 42) -> dict:
+    """回傳這段字幕在原畫面上的估計位置，行數與寬度都往大的方向估。
+
+    太長的行 libass 會自動折行並把各行排得差不多寬，但只在折得開的地方折：折不開的那一小段
+    有多寬，這一行至少就有多寬。行數用偏寬的字寬算（寧可多算一行）；寬度則只有在偏窄的字寬
+    也超過可用寬度、確定會折時才除以行數，否則當成一整行沒折。
+    """
+    line_px = font_size * height / SCRIPT_HEIGHT
+    char_px = line_px * ADVANCE_RATIO
+    usable = width * (1 - 2 * SIDE_MARGIN / SCRIPT_WIDTH)
+    rendered = 0
+    widest = 0.0
+    for line in lines or [""]:
+        length = text_units(line) * char_px
+        runs = [run for run in solid_runs(line) if not run.isspace()]
+        stiffest = max((text_units(run) for run in runs), default=0.0) * char_px
+        rendered += max(1, min(math.ceil(length / usable), len(runs)))
+        sure_wraps = max(1, min(math.ceil(lean_units(line) * char_px / usable), len(runs)))
+        widest = max(widest, min(length / sure_wraps, usable), stiffest)
+    bottom = height - margin_v * height / SCRIPT_HEIGHT
+    top = bottom - rendered * line_px
+    return {"lines": rendered, "left": (width - widest) / 2, "right": (width + widest) / 2,
+            "top": top, "bottom": bottom}
+
+
+def opencv_box(lines: list[str], width: int, height: int, measure=None, with_card: bool = True) -> dict:
+    """OpenCV 路線不折行。measure 是「一行字 → 像素寬」的函式；沒給就用字數估。
+
+    with_card=True 回傳底色卡片的範圍（文字四周各多一圈留白），轉直式的安全區檢查用這個；
+    False 只回傳文字本身的範圍，判斷「字有沒有被畫面切掉」用這個。
+    """
+    font_px = int(height * CV_FONT_RATIO)
+    measure = measure or (lambda line: text_units(line) * font_px)
+    count = max(1, len(lines))
+    pad_x, pad_y = (CV_PAD_X, CV_PAD_Y) if with_card else (0, 0)
+    widest = max((measure(line) for line in lines), default=0.0) + 2 * pad_x
+    first_top = height - int(height * CV_BOTTOM_RATIO) - count * (font_px + 10)
+    return {"lines": count, "left": (width - widest) / 2, "right": (width + widest) / 2,
+            "top": first_top - pad_y,
+            "bottom": first_top + (count - 1) * (font_px + 15) + font_px + pad_y}
+
+
+def box_for(route: str, lines: list[str], width: int, height: int, font_size: int, margin_v: int,
+            measure=None, with_card: bool = True) -> dict:
+    if route == "opencv":
+        return opencv_box(lines, width, height, measure, with_card)
+    return libass_box(lines, width, height, font_size, margin_v)
+
+
+def burn_findings(cues, width: int, height: int, route: str = "libass", font_size: int = 20,
+                  margin_v: int = 42, max_lines: int = 2, measure=None) -> tuple[list[dict], list[dict]]:
+    """cues 是 [(段號, 行清單), ...]。回傳 (超出畫面的, 行數超過上限的)。"""
+    outside, crowded = [], []
+    for number, lines in cues:
+        box = box_for(route, lines, width, height, font_size, margin_v, measure, with_card=False)
+        reasons = []
+        if box["top"] < 0 or box["bottom"] > height:
+            reasons.append(f"{box['lines']} 行疊起來高過畫面")
+        if box["left"] < 0 or box["right"] > width:
+            reasons.append("單行比畫面寬")
+        if reasons:
+            outside.append({"cue": number, "why": "、".join(reasons), "text": "".join(lines)[:24]})
+        elif box["lines"] > max_lines:
+            crowded.append({"cue": number, "why": f"會排成 {box['lines']} 行", "text": "".join(lines)[:24]})
+    return outside, crowded
+
+
+def fitted_rect(width: int, height: int, canvas_w: int, canvas_h: int) -> tuple[float, float, float]:
+    """前景等比縮進畫布後的 (縮放倍率, 左上角 x, 左上角 y)。和 make_vertical.py 的做法一致。"""
+    scale = min(canvas_w / width, canvas_h / height)
+    return scale, (canvas_w - width * scale) / 2, (canvas_h - height * scale) / 2
+
+
+def default_safe(canvas_w: int, canvas_h: int) -> tuple[float, float, float, float]:
+    return (SAFE_LEFT * canvas_w, SAFE_TOP * canvas_h, SAFE_RIGHT * canvas_w, SAFE_BOTTOM * canvas_h)
+
+
+def vertical_findings(cues, width: int, height: int, canvas_w: int = 1080, canvas_h: int = 1920,
+                      safe: tuple[float, float, float, float] | None = None, route: str = "libass",
+                      font_size: int = 20, margin_v: int = 42) -> list[dict]:
+    """字幕先燒在原畫面、再整張縮進直式畫布：回傳落在安全區外的段落。"""
+    left, top, right, bottom = safe or default_safe(canvas_w, canvas_h)
+    scale, offset_x, offset_y = fitted_rect(width, height, canvas_w, canvas_h)
+    unsafe = []
+    for number, lines in cues:
+        box = box_for(route, lines, width, height, font_size, margin_v)
+        placed = {"left": offset_x + box["left"] * scale, "right": offset_x + box["right"] * scale,
+                  "top": offset_y + box["top"] * scale, "bottom": offset_y + box["bottom"] * scale}
+        sides = []
+        if placed["bottom"] > bottom + 0.5:
+            sides.append(f"下緣 y={placed['bottom']:.0f} 低於 {bottom:.0f}")
+        if placed["top"] < top - 0.5:
+            sides.append(f"上緣 y={placed['top']:.0f} 高於 {top:.0f}")
+        if placed["right"] > right + 0.5:
+            sides.append(f"右緣 x={placed['right']:.0f} 超過 {right:.0f}")
+        if placed["left"] < left - 0.5:
+            sides.append(f"左緣 x={placed['left']:.0f} 小於 {left:.0f}")
+        if sides:
+            unsafe.append({"cue": number, "why": "、".join(sides), "text": "".join(lines)[:24]})
+    return unsafe
+
+
+def vertical_advice(width: int, height: int, canvas_w: int, canvas_h: int,
+                    safe: tuple[float, float, float, float] | None = None,
+                    font_size: int = 20) -> dict:
+    """libass 路線的調整建議：一行放得下幾個全形字、--margin-v 至少多少字幕才進得了安全區。"""
+    left, _, right, bottom = safe or default_safe(canvas_w, canvas_h)
+    scale, _, offset_y = fitted_rect(width, height, canvas_w, canvas_h)
+    half = min(canvas_w / 2 - left, right - canvas_w / 2)
+    char_px = font_size * height / SCRIPT_HEIGHT * ADVANCE_RATIO * scale
+    needed = (height - (bottom - offset_y) / scale) * SCRIPT_HEIGHT / height
+    return {"fullwidth_per_line": int(2 * half // char_px), "min_margin_v": max(0, math.ceil(needed))}
+
+
+def read_cues(srt: Path) -> list[tuple[int, list[str]]]:
+    import clip_cut
+
+    return [(index, lines) for index, _, _, lines in clip_cut.parse_srt(srt)]
+
+
+def parse_pair(text: str, separator: str, count: int) -> tuple[float, ...]:
+    """把 "1080x1920" 或 "左,上,右,下" 拆成數字；個數不對、不是數字、不是有限值都丟 ValueError。"""
+    parts = text.lower().split(separator)
+    if len(parts) != count:
+        raise ValueError(f"格式不對：{text}")
+    try:
+        numbers = tuple(float(part) for part in parts)
+    except ValueError:
+        raise ValueError(f"格式不對：{text}") from None
+    if not all(math.isfinite(number) for number in numbers):
+        raise ValueError(f"格式不對：{text}")
+    return numbers
+
+
+def option_problems(args) -> list[str]:
+    """參數本身說不通的地方（尺寸、字級不是正數之類）；有任何一條就不檢查、回傳代碼 2。"""
+    problems = []
+    if args.font_size < 1:
+        problems.append("--font-size 要是 1 以上的整數")
+    if args.margin_v < 0:
+        problems.append("--margin-v 不能是負數")
+    if getattr(args, "max_lines", 1) < 1:
+        problems.append("--max-lines 要是 1 以上的整數")
+    canvas = None
+    if getattr(args, "canvas", None) is not None:
+        try:
+            canvas = parse_pair(args.canvas, "x", 2)
+            if min(canvas) < 1 or any(side != int(side) for side in canvas):
+                raise ValueError
+        except ValueError:
+            canvas = None
+            problems.append(f"--canvas 要寫成 寬x高、兩個都是正整數（例：1080x1920），收到 {args.canvas}")
+    if getattr(args, "safe", None):
+        try:
+            left, top, right, bottom = parse_pair(args.safe, ",", 4)
+            if not (0 <= left < right and 0 <= top < bottom):
+                raise ValueError
+            if canvas and (right > canvas[0] or bottom > canvas[1]):
+                raise ValueError
+        except ValueError:
+            problems.append(f"--safe 要寫成 左,上,右,下（畫布像素，左小於右、上小於下、不超出畫布），收到 {args.safe}")
+    return problems
+
+
+def print_findings(label: str, items: list[dict], stream=sys.stdout, limit: int = 15) -> None:
+    print(f"{label} {len(items)} 段：", file=stream)
+    for item in items[:limit]:
+        print(f"  - 第 {item['cue']} 段（{item['why']}）：{item['text']}", file=stream)
+    if len(items) > limit:
+        print(f"  …其餘 {len(items) - limit} 段省略", file=stream)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="字幕位置檢查：燒錄前的超出畫面、轉直式前的安全區")
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name in ("burn-check", "vertical-check"):
+        sub = commands.add_parser(name)
+        sub.add_argument("video", type=Path, help="要燒字幕的那支影片（只讀尺寸）")
+        sub.add_argument("srt", type=Path)
+        sub.add_argument("--route", choices=("libass", "opencv"), default="libass")
+        sub.add_argument("--font-size", type=int, default=20, help="和 burn_subtitles_ffmpeg.py 用同一個值")
+        sub.add_argument("--margin-v", type=int, default=42, help="和 burn_subtitles_ffmpeg.py 用同一個值")
+        if name == "burn-check":
+            sub.add_argument("--max-lines", type=int, default=2)
+        else:
+            sub.add_argument("--canvas", default="1080x1920", help="直式畫布，預設 1080x1920")
+            sub.add_argument("--safe", help="安全區 左,上,右,下（畫布像素）；不給就用三大平台共同的範圍")
+    args = parser.parse_args()
+    for problem in option_problems(args):
+        print(f"[ERR] {problem}", file=sys.stderr)
+        return EXIT_USAGE
+    for path in (args.video, args.srt):
+        if not path.is_file():
+            print(f"[ERR] 找不到 {path}", file=sys.stderr)
+            return EXIT_USAGE
+    import probe_media
+
+    try:
+        facts = probe_media.measure(args.video)
+        cues = read_cues(args.srt)
+        canvas = parse_pair(args.canvas, "x", 2) if args.command == "vertical-check" else None
+        safe = parse_pair(args.safe, ",", 4) if getattr(args, "safe", None) else None
+    except Exception as exc:  # ffprobe 失敗、SRT 讀不到、參數格式錯都在這裡回報
+        print(f"[ERR] {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    width, height = facts["shown_width"], facts["shown_height"]
+    if not cues:
+        print("[ERR] SRT 裡沒有字幕段落", file=sys.stderr)
+        return EXIT_USAGE
+
+    if args.command == "burn-check":
+        outside, crowded = burn_findings(cues, width, height, args.route, args.font_size,
+                                         args.margin_v, args.max_lines)
+        if crowded:
+            print_findings(f"[WARN] 行數超過 {args.max_lines} 行的有", crowded)
+        if outside:
+            print_findings("[STOP] 會超出畫面、觀眾看不到完整字幕的有", outside, sys.stderr)
+            print("先把這幾段拆短（resegment.py 或 semantic_subtitles.py）再燒。", file=sys.stderr)
+            return EXIT_OVERFLOW
+        print(f"[OK] {len(cues)} 段字幕都在 {width}x{height} 的畫面內")
+        return 0
+
+    canvas_w, canvas_h = int(canvas[0]), int(canvas[1])
+    unsafe = vertical_findings(cues, width, height, canvas_w, canvas_h, safe, args.route,
+                               args.font_size, args.margin_v)
+    if not unsafe:
+        print(f"[OK] {len(cues)} 段字幕縮進 {canvas_w}x{canvas_h} 後都在安全區內")
+        return 0
+    print_findings("[STOP] 轉直式後會被平台介面蓋到的有", unsafe, sys.stderr)
+    if args.route == "libass":
+        advice = vertical_advice(width, height, canvas_w, canvas_h, safe, args.font_size)
+        print(f"調整方向：每行不超過約 {advice['fullwidth_per_line']} 個全形字；"
+              f"下緣超出時燒字幕加 --margin-v {advice['min_margin_v']} 以上。改完重跑這個檢查。",
+              file=sys.stderr)
+    return EXIT_UNSAFE
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_SUBTITLE_LAYOUT_PY_41415FCD23
+
 # video-processing-automation/scripts/transcribe_groq.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_groq.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_groq.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_TRANSCRIBE_GROQ_PY_88CE6C2517'
@@ -5893,6 +7657,11 @@ def collect_transcript(segments, info) -> dict:
             "engine": "faster-whisper"}
 
 
+def context_options(fresh_context: bool) -> dict:
+    """沒開 --fresh-context 就不傳參數，維持 faster-whisper 的預設（會參考前一段文字）。"""
+    return {"condition_on_previous_text": False} if fresh_context else {}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Use the shared faster-whisper runtime to create an SRT file."
@@ -5916,6 +7685,12 @@ def main() -> int:
         type=Path,
         help="專有名詞提示檔（UTF-8 純文字），作為 faster-whisper 的 initial_prompt",
     )
+    parser.add_argument(
+        "--fresh-context",
+        action="store_true",
+        help="每個音訊視窗都不參考前一段辨識出的文字（condition_on_previous_text=False）。"
+             "重複句一路往後複製時才開；開了之後 --prompt-file 的名詞只對開頭那個視窗有效",
+    )
     args = parser.parse_args()
 
     if not args.input.is_file():
@@ -5927,6 +7702,8 @@ def main() -> int:
             print(f"Prompt file does not exist: {args.prompt_file}", file=sys.stderr)
             return 2
         extra_options["initial_prompt"] = args.prompt_file.read_text(encoding="utf-8-sig").strip()
+
+    extra_options.update(context_options(args.fresh_context))
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -6267,6 +8044,7 @@ def faster_whisper_route(args: argparse.Namespace) -> int:
         "--language",
         args.language,
         *prompt_args(args),
+        *(["--fresh-context"] if getattr(args, "local_fresh_context", False) else []),
     ]
     result = run_command(command, args.dry_run)
     return resegment_route(args) if result == 0 else result
@@ -6360,13 +8138,28 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="不做靜音留白對齊（診斷或比對用；正式流程預設會做）。",
     )
+    parser.add_argument(
+        "--local-fresh-context",
+        action="store_true",
+        help="走本機 faster-whisper 時加 --fresh-context：不參考前一段文字，重複句往後複製時才用",
+    )
     parser.add_argument("--dry-run", action="store_true")
     return parser
+
+
+def unused_flag_notes(args: argparse.Namespace) -> list[str]:
+    """這次的引擎組合下不會生效的旗標，各回一句說明。"""
+    notes = []
+    if getattr(args, "local_fresh_context", False) and args.engine in ("whisper.cpp", "macwhisper", "groq"):
+        notes.append(f"--local-fresh-context 只對 faster-whisper 有作用，--engine {args.engine} 不會用到它")
+    return notes
 
 
 def main() -> int:
     args = build_parser().parse_args()
     args.raw_json = args.raw_json or args.out.with_suffix(".words.json")
+    for note in unused_flag_notes(args):
+        print(f"[WARN] {note}", file=sys.stderr)
     if not args.input.is_file() and not args.dry_run:
         print(f"Input file does not exist: {args.input}", file=sys.stderr)
         return 2
@@ -6429,6 +8222,9 @@ def main() -> int:
         if result == 0:
             label = "engine_planned" if args.dry_run else "engine_used"
             print(f"{label}=groq import_path={args.raw_json}")
+            if getattr(args, "local_fresh_context", False) and args.engine == "auto":
+                print("[WARN] 這次由 Groq 完成，--local-fresh-context 沒有用到"
+                      "（要它生效請加 --engine faster-whisper）", file=sys.stderr)
             return 0
         if result >= POST_STEP_FAILED:
             return result - POST_STEP_FAILED
@@ -6854,6 +8650,1156 @@ if __name__ == "__main__":
     sys.exit(validate(args.raw, args.clean))
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_VALIDATE_SRT_PY_0A4B3A405E
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.py"
+
+# video-processing-automation/tests/test_edit_plan_review.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_edit_plan_review.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_edit_plan_review.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_EDIT_PLAN_REVIEW_PY_E883A53DFE'
+"""剪輯清單與回饋頁的測試：欄位檢查、依目標排段、產生頁面、套回回饋檔、拒絕不合格的回饋檔。"""
+
+import contextlib
+import copy
+import io
+import json
+from pathlib import Path
+from shutil import which
+from tempfile import TemporaryDirectory
+import re
+import subprocess
+import sys
+import unittest
+from unittest import mock
+
+SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPT_DIR))
+
+import clip_cut
+import edit_plan
+import plan_review
+
+HAS_FFMPEG = bool(which("ffmpeg") and which("ffprobe"))
+
+
+def sample_plan():
+    return {
+        "format": "edit-plan/1",
+        "title": "範例",
+        "video_seconds": 60,
+        "target_seconds": 12,
+        "limit_seconds": 30,
+        "play_order": "timeline",
+        "clips": [
+            {"key": "open", "start": "00:00:02.000", "end": "00:00:05.000", "weight": 5, "locked": True, "text": "開場"},
+            {"key": "mid-a", "start": 8, "end": 13, "weight": 3, "text": "第一段"},
+            {"key": "mid-b", "start": 15, "end": 21, "weight": 2, "text": "第二段"},
+            {"key": "mid-c", "start": "22", "end": "0:26", "weight": 4, "text": "第三段"},
+            {"key": "end", "start": 30, "end": 34, "weight": 5, "text": "收尾"},
+            {"key": "extra", "start": 40, "end": 43, "weight": 1, "keep": False, "text": "備用"},
+        ],
+    }
+
+
+def run_cli(module, argv):
+    out, err = io.StringIO(), io.StringIO()
+    with mock.patch.object(sys, "argv", [module.__name__, *map(str, argv)]), \
+            contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = module.main()
+    return code, out.getvalue(), err.getvalue()
+
+
+class PlanChecks(unittest.TestCase):
+    def problems(self, change, video_seconds=None):
+        plan = sample_plan()
+        change(plan)
+        return edit_plan.find_problems(plan, video_seconds)
+
+    def test_sample_plan_passes_and_reports_kept_length(self):
+        plan = sample_plan()
+        self.assertEqual(edit_plan.find_problems(plan), [])
+        self.assertAlmostEqual(edit_plan.kept_seconds(plan), 22.0)
+        self.assertEqual([clip["key"] for clip in edit_plan.kept_clips(plan)],
+                         ["open", "mid-a", "mid-b", "mid-c", "end"])
+
+    def test_time_accepts_numbers_and_clock_strings(self):
+        self.assertEqual(edit_plan.to_seconds("01:02:03.5"), 3723.5)
+        self.assertEqual(edit_plan.to_seconds("1:30"), 90)
+        self.assertEqual(edit_plan.to_seconds(7), 7.0)
+        self.assertEqual(edit_plan.to_clock(3723.5), "01:02:03.500")
+        for bad in ("", "a:b", -1, True, None, float("nan")):
+            with self.assertRaises(ValueError):
+                edit_plan.to_seconds(bad)
+
+    def test_overlap_is_reported_even_for_a_dropped_clip(self):
+        found = self.problems(lambda plan: plan["clips"][5].update(start=33, end=36))
+        self.assertTrue(any("重疊" in item for item in found), found)
+
+    def test_clip_past_the_end_of_the_video_is_reported(self):
+        found = self.problems(lambda plan: None, video_seconds=32.0)
+        self.assertTrue(any("超出片長" in item and "end" in item for item in found), found)
+
+    def test_timeline_order_requires_ascending_starts(self):
+        def swap(plan):
+            plan["clips"][1], plan["clips"][2] = plan["clips"][2], plan["clips"][1]
+        self.assertTrue(any("由早到晚" in item for item in self.problems(swap)))
+
+        def swap_listed(plan):
+            swap(plan)
+            plan["play_order"] = "listed"
+        self.assertEqual(self.problems(swap_listed), [])
+
+    def test_field_mistakes_are_all_listed(self):
+        def break_it(plan):
+            plan["format"] = "other"
+            plan["clips"][0]["key"] = "mid-a"
+            plan["clips"][2]["weight"] = 9
+            plan["clips"][3]["end"] = 21
+            plan["clips"][4]["keep"] = "yes"
+        found = self.problems(break_it)
+        text = "\n".join(found)
+        for expected in ("format", "key 重複", "weight", "沒有比 start 晚", "keep"):
+            self.assertIn(expected, text)
+
+    def test_plan_without_any_kept_clip_is_rejected(self):
+        def drop_all(plan):
+            for clip in plan["clips"]:
+                clip["keep"] = False
+        self.assertTrue(any("沒有任何片段" in item for item in self.problems(drop_all)))
+
+    def test_listed_order_is_kept_for_cutting(self):
+        plan = sample_plan()
+        plan["play_order"] = "listed"
+        plan["clips"].insert(0, plan["clips"].pop(4))
+        segments, keep_order = edit_plan.cut_arguments(plan)
+        self.assertTrue(keep_order)
+        self.assertTrue(segments.startswith("00:00:30.000-00:00:34.000,00:00:02.000-00:00:05.000"))
+
+
+class FitToTarget(unittest.TestCase):
+    def test_lowest_weight_goes_first_until_under_target(self):
+        plan = sample_plan()
+        result, removed, reached = edit_plan.fit_to_target(plan)
+        self.assertTrue(reached)
+        self.assertEqual([clip["key"] for clip in removed], ["mid-b", "mid-a"])
+        self.assertLessEqual(edit_plan.kept_seconds(result), 12.0)
+        self.assertEqual(result["clips"][2]["dropped_by"], "fit")
+        self.assertTrue(plan["clips"][2].get("keep", True), "原清單不可被改動")
+
+    def test_plan_already_short_enough_is_untouched(self):
+        result, removed, reached = edit_plan.fit_to_target(sample_plan(), 30)
+        self.assertTrue(reached)
+        self.assertEqual(removed, [])
+        self.assertEqual(result, sample_plan())
+
+    def test_same_weight_prefers_the_single_clip_that_is_enough(self):
+        plan = sample_plan()
+        for clip in plan["clips"][1:4]:
+            clip["weight"] = 2
+        result, removed, _ = edit_plan.fit_to_target(plan, 18)   # 22 秒要少 4 秒：4 秒那段剛好夠
+        self.assertEqual([clip["key"] for clip in removed], ["mid-c"])
+        self.assertAlmostEqual(edit_plan.kept_seconds(result), 18.0)
+
+    def test_locked_clips_are_never_removed(self):
+        plan = sample_plan()
+        for clip in plan["clips"]:
+            clip["locked"] = clip["key"] in ("open", "end", "mid-c")
+        result, removed, reached = edit_plan.fit_to_target(plan, 5)
+        self.assertFalse(reached)
+        self.assertEqual({clip["key"] for clip in removed}, {"mid-a", "mid-b"})
+        self.assertEqual([clip["key"] for clip in edit_plan.kept_clips(result)], ["open", "mid-c", "end"])
+
+    def test_cli_writes_new_file_and_signals_unreachable_target(self):
+        with TemporaryDirectory() as directory:
+            source, output = Path(directory) / "edit-plan.json", Path(directory) / "fit.json"
+            edit_plan.save(sample_plan(), source)
+            code, out, _ = run_cli(edit_plan, ["fit", source, "--out", output])
+            self.assertEqual(code, 0)
+            self.assertIn("拿掉 mid-b", out)
+            self.assertEqual(edit_plan.find_problems(edit_plan.load(output)), [])
+            code, _, err = run_cli(edit_plan, ["fit", source, "--target", "1", "--out", output])
+            self.assertEqual(code, edit_plan.EXIT_CANNOT_FIT)
+            self.assertIn("鎖定", err)
+            code, _, _ = run_cli(edit_plan, ["fit", source, "--out", source])
+            self.assertEqual(code, edit_plan.EXIT_USAGE)
+
+    def test_cli_check_fails_on_bad_plan(self):
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "edit-plan.json"
+            plan = sample_plan()
+            plan["clips"][1]["end"] = 16
+            edit_plan.save(plan, source)
+            code, _, err = run_cli(edit_plan, ["check", source])
+            self.assertEqual(code, edit_plan.EXIT_INVALID)
+            self.assertIn("重疊", err)
+            source.write_text("{not json", encoding="utf-8")
+            self.assertEqual(run_cli(edit_plan, ["check", source])[0], edit_plan.EXIT_INVALID)
+
+
+class ReviewPage(unittest.TestCase):
+    def test_page_is_self_contained_and_has_no_editable_regions(self):
+        page = plan_review.render_page(sample_plan())
+        self.assertNotIn("contenteditable", page.lower())
+        self.assertIsNone(re.search(r"(?:src|href)\s*=\s*[\"\'](?!data:)", page), "頁面不可引用外部檔案")
+        self.assertIsNone(re.search(r"https?://|@import|url\(", page))
+        self.assertIn("default-src 'none'", page)
+        self.assertNotIn("fetch(", page)
+        self.assertNotIn("XMLHttpRequest", page)
+
+    def test_embedded_data_round_trips_and_matches_the_plan(self):
+        plan = sample_plan()
+        page = plan_review.render_page(plan, {"open": "data:image/jpeg;base64,AAAA"})
+        raw = re.search(r'<script id="plan-data" type="application/json">(.*?)</script>', page, re.S).group(1)
+        data = json.loads(raw)
+        self.assertEqual(data["digest"], edit_plan.digest(plan))
+        self.assertEqual([clip["key"] for clip in data["clips"]], [clip["key"] for clip in plan["clips"]])
+        self.assertEqual(data["clips"][0]["thumb"], "data:image/jpeg;base64,AAAA")
+        self.assertFalse(data["clips"][5]["kept"])
+
+    def test_markup_in_plan_text_cannot_break_out_of_the_page(self):
+        plan = sample_plan()
+        plan["title"] = "<script>alert(1)</script>"
+        plan["clips"][0]["text"] = "</script><img src=x onerror=alert(1)>"
+        page = plan_review.render_page(plan)
+        self.assertEqual(page.count("<script"), 2)
+        self.assertEqual(page.count("</script>"), 2)
+        self.assertNotIn("<img", page)
+
+    def test_invalid_plan_gets_no_page(self):
+        plan = sample_plan()
+        plan["clips"][1]["end"] = 16
+        with self.assertRaises(edit_plan.PlanError):
+            plan_review.render_page(plan)
+
+    @unittest.skipUnless(HAS_FFMPEG, "需要本機 FFmpeg")
+    def test_cli_embeds_one_frame_per_clip(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            video, source, output = folder / "v.mp4", folder / "edit-plan.json", folder / "review.html"
+            subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
+                            "-i", "testsrc2=size=160x90:rate=12:duration=4", str(video)], check=True)
+            plan = sample_plan()
+            plan["video_seconds"] = 4
+            plan["clips"] = [{"key": "a", "start": 0.5, "end": 1.5}, {"key": "b", "start": 2, "end": 3.5}]
+            edit_plan.save(plan, source)
+            code, out, _ = run_cli(plan_review, ["page", source, "--out", output, "--video", video])
+            self.assertEqual(code, 0)
+            self.assertIn("2 張畫面", out)
+            self.assertEqual(output.read_text(encoding="utf-8").count("data:image/jpeg;base64,"), 2)
+
+
+class ApplyFeedback(unittest.TestCase):
+    def feedback(self, plan, **verdicts):
+        decisions = []
+        for clip in plan["clips"]:
+            default = "keep" if edit_plan.is_kept(clip) else "leave"
+            decisions.append({"key": clip["key"], "verdict": verdicts.get(clip["key"].replace("-", "_"), default),
+                              "comment": ""})
+        return {"format": "edit-feedback/1", "plan_digest": edit_plan.digest(plan),
+                "decisions": decisions, "general_comment": ""}
+
+    def test_drop_restore_and_comments_are_applied(self):
+        plan = sample_plan()
+        feedback = self.feedback(plan, mid_b="drop", extra="restore")
+        feedback["decisions"][1]["comment"] = "  從第二句開始  "
+        feedback["general_comment"] = "再短一點"
+        result, summary = plan_review.apply_feedback(plan, feedback)
+        by_key = {clip["key"]: clip for clip in result["clips"]}
+        self.assertFalse(by_key["mid-b"]["keep"])
+        self.assertEqual(by_key["mid-b"]["dropped_by"], "review")
+        self.assertTrue(by_key["extra"]["keep"])
+        self.assertEqual(by_key["mid-a"]["review_comment"], "從第二句開始")
+        self.assertEqual(result["review_comment"], "再短一點")
+        self.assertEqual(summary["dropped"], ["mid-b"])
+        self.assertEqual(summary["restored"], ["extra"])
+        self.assertEqual(len(summary["comments"]), 2)
+        self.assertEqual(plan, sample_plan(), "原清單不可被改動")
+
+    def test_restoring_a_fit_dropped_clip_clears_the_marker(self):
+        fitted, _, _ = edit_plan.fit_to_target(sample_plan())
+        result, _ = plan_review.apply_feedback(fitted, self.feedback(fitted, mid_a="restore"))
+        clip = result["clips"][1]
+        self.assertTrue(clip["keep"])
+        self.assertNotIn("dropped_by", clip)
+
+    def test_partial_feedback_leaves_other_clips_alone(self):
+        plan = sample_plan()
+        feedback = self.feedback(plan, mid_c="drop")
+        feedback["decisions"] = [item for item in feedback["decisions"] if item["key"] == "mid-c"]
+        result, summary = plan_review.apply_feedback(plan, feedback)
+        self.assertEqual(len(edit_plan.kept_clips(result)), 4)
+        self.assertEqual(len(summary["unanswered"]), 5)
+
+    def rejected(self, change):
+        plan = sample_plan()
+        feedback = self.feedback(plan)
+        change(feedback)
+        with self.assertRaises(plan_review.FeedbackError) as caught:
+            plan_review.apply_feedback(plan, feedback)
+        return "\n".join(caught.exception.problems)
+
+    def test_invalid_feedback_files_are_rejected(self):
+        self.assertIn("format", self.rejected(lambda f: f.update(format="x")))
+        self.assertIn("plan_digest", self.rejected(lambda f: f.update(plan_digest="0" * 16)))
+        self.assertIn("decisions", self.rejected(lambda f: f.update(decisions="all")))
+        self.assertIn("不在清單裡", self.rejected(lambda f: f["decisions"][0].update(key="nope")))
+        self.assertIn("兩筆", self.rejected(lambda f: f["decisions"].append(copy.deepcopy(f["decisions"][0]))))
+        self.assertIn("verdict", self.rejected(lambda f: f["decisions"][0].update(verdict="maybe")))
+        self.assertIn("verdict", self.rejected(lambda f: f["decisions"][0].update(verdict="restore")))
+        self.assertIn("verdict", self.rejected(lambda f: f["decisions"][5].update(verdict="drop")))
+        self.assertIn("comment", self.rejected(lambda f: f["decisions"][0].update(comment="長" * 2001)))
+        self.assertIn("comment", self.rejected(lambda f: f["decisions"][0].update(comment=["x"])))
+        self.assertIn("general_comment", self.rejected(lambda f: f.update(general_comment=5)))
+
+    def test_feedback_that_removes_every_clip_is_rejected(self):
+        def drop_all(feedback):
+            for item in feedback["decisions"][:5]:
+                item["verdict"] = "drop"
+        self.assertIn("至少保留一段", self.rejected(drop_all))
+
+    def test_stale_feedback_is_rejected_after_the_plan_changes(self):
+        plan = sample_plan()
+        feedback = self.feedback(plan)
+        plan["clips"][1]["end"] = 12.5
+        with self.assertRaises(plan_review.FeedbackError):
+            plan_review.apply_feedback(plan, feedback)
+
+    def test_cli_refuses_bad_feedback_without_writing(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            source, answers, output = folder / "edit-plan.json", folder / "edit-feedback.json", folder / "next.json"
+            plan = sample_plan()
+            edit_plan.save(plan, source)
+            answers.write_text("[1, 2]", encoding="utf-8")
+            code, _, err = run_cli(plan_review, ["apply", source, answers, "--out", output])
+            self.assertEqual(code, plan_review.EXIT_INVALID)
+            self.assertFalse(output.exists())
+            self.assertIn("沒有寫檔", err)
+            answers.write_text("{broken", encoding="utf-8")
+            self.assertEqual(run_cli(plan_review, ["apply", source, answers, "--out", output])[0],
+                             plan_review.EXIT_INVALID)
+            answers.write_text(json.dumps(self.feedback(plan, mid_a="drop")), encoding="utf-8")
+            code, out, _ = run_cli(plan_review, ["apply", source, answers, "--out", output])
+            self.assertEqual(code, 0)
+            self.assertIn("拿掉 1 段：mid-a", out)
+            self.assertFalse(edit_plan.load(output)["clips"][1]["keep"])
+            self.assertEqual(run_cli(plan_review, ["apply", source, answers, "--out", source])[0],
+                             plan_review.EXIT_USAGE)
+
+
+def case_insensitive(folder: Path) -> bool:
+    probe = folder / "case-probe.txt"
+    probe.write_text("x", encoding="utf-8")
+    return (folder / "CASE-PROBE.TXT").exists()
+
+
+class OverwriteGuards(unittest.TestCase):
+    """M-1、M-2：--out 不可以蓋掉輸入檔，檔名只差大小寫也認得出來。"""
+
+    def setUp(self):
+        self.directory = TemporaryDirectory()
+        self.folder = Path(self.directory.name)
+        self.addCleanup(self.directory.cleanup)
+        self.source = self.folder / "base.json"
+        edit_plan.save(sample_plan(), self.source)
+        self.before = self.source.read_bytes()
+
+    def test_page_refuses_to_write_over_the_plan_or_the_video(self):
+        code, _, err = run_cli(plan_review, ["page", self.source, "--out", self.source])
+        self.assertEqual(code, plan_review.EXIT_USAGE)
+        self.assertIn("同一個檔", err)
+        self.assertEqual(self.source.read_bytes(), self.before, "清單不可被蓋成 HTML")
+        video = self.folder / "v.mp4"
+        video.write_bytes(b"not really a video")
+        code, _, _ = run_cli(plan_review, ["page", self.source, "--video", video, "--out", video])
+        self.assertEqual(code, plan_review.EXIT_USAGE)
+        self.assertEqual(video.read_bytes(), b"not really a video")
+
+    def test_same_file_sees_through_hard_links(self):
+        twin = self.folder / "twin.json"
+        try:
+            twin.hardlink_to(self.source)
+        except (OSError, NotImplementedError):
+            self.skipTest("這個檔案系統不能建硬連結")
+        self.assertTrue(edit_plan.same_file(twin, self.source))
+        self.assertFalse(edit_plan.same_file(self.folder / "new.json", self.source))
+        self.assertEqual(run_cli(edit_plan, ["fit", self.source, "--out", twin])[0], edit_plan.EXIT_USAGE)
+        self.assertEqual(run_cli(plan_review, ["page", self.source, "--out", twin])[0], plan_review.EXIT_USAGE)
+        self.assertEqual(self.source.read_bytes(), self.before)
+
+    def test_output_name_differing_only_in_case_is_refused_by_all_three_commands(self):
+        if not case_insensitive(self.folder):
+            self.skipTest("這個檔案系統分大小寫，BASE.JSON 是另一個檔")
+        shouting = self.folder / "BASE.JSON"
+        self.assertEqual(run_cli(edit_plan, ["fit", self.source, "--out", shouting])[0], edit_plan.EXIT_USAGE)
+        self.assertEqual(run_cli(plan_review, ["page", self.source, "--out", shouting])[0],
+                         plan_review.EXIT_USAGE)
+        answers = self.folder / "answers.json"
+        plan = sample_plan()
+        answers.write_text(json.dumps({"format": "edit-feedback/1", "plan_digest": edit_plan.digest(plan),
+                                       "decisions": [{"key": "mid-a", "verdict": "drop"}]}), encoding="utf-8")
+        for target in (shouting, self.folder / "ANSWERS.JSON"):
+            self.assertEqual(run_cli(plan_review, ["apply", self.source, answers, "--out", target])[0],
+                             plan_review.EXIT_USAGE, target)
+        self.assertEqual(self.source.read_bytes(), self.before)
+        self.assertEqual(json.loads(answers.read_text(encoding="utf-8"))["format"], "edit-feedback/1")
+
+
+class BadInputIsReportedNotCrashed(unittest.TestCase):
+    """M-3：壞輸入只印一行錯誤，不噴 traceback；檔案問題是 2，清單內容問題是 1。"""
+
+    def setUp(self):
+        self.directory = TemporaryDirectory()
+        self.folder = Path(self.directory.name)
+        self.addCleanup(self.directory.cleanup)
+        self.source = self.folder / "edit-plan.json"
+
+    def write_plan(self, change):
+        plan = sample_plan()
+        change(plan)
+        self.source.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+
+    def test_huge_numbers_are_listed_as_plan_problems(self):
+        with self.assertRaises(ValueError):
+            edit_plan.to_seconds(10 ** 400)
+        self.write_plan(lambda plan: plan["clips"][4].update(end=10 ** 400))
+        code, _, err = run_cli(edit_plan, ["check", self.source])
+        self.assertEqual(code, edit_plan.EXIT_INVALID)
+        self.assertIn("片段 end", err)
+        self.assertNotIn("Traceback", err)
+        self.write_plan(lambda plan: plan.update(video_seconds=10 ** 400))
+        code, _, err = run_cli(edit_plan, ["check", self.source])
+        self.assertEqual(code, edit_plan.EXIT_INVALID)
+        self.assertIn("video_seconds", err)
+        self.assertEqual(run_cli(edit_plan, ["fit", self.source, "--out", self.folder / "o.json"])[0],
+                         edit_plan.EXIT_INVALID)
+        self.assertEqual(run_cli(plan_review, ["page", self.source, "--out", self.folder / "o.html"])[0],
+                         plan_review.EXIT_INVALID)
+
+    def test_check_with_missing_or_non_video_file_is_a_usage_error(self):
+        self.write_plan(lambda plan: None)
+        code, _, err = run_cli(edit_plan, ["check", self.source, "--video", self.folder / "none.mp4"])
+        self.assertEqual(code, edit_plan.EXIT_USAGE)
+        self.assertIn("找不到影片", err)
+        if HAS_FFMPEG:
+            fake = self.folder / "fake.mp4"
+            fake.write_text("這不是影片", encoding="utf-8")
+            code, _, err = run_cli(edit_plan, ["check", self.source, "--video", fake])
+            self.assertEqual(code, edit_plan.EXIT_USAGE)
+            self.assertIn("不是可讀的影片", err)
+            self.assertEqual(len(err.strip().splitlines()), 1, err)
+
+    def test_top_level_array_is_rejected_by_every_command(self):
+        self.source.write_text("[1, 2, 3]", encoding="utf-8")
+        for module, argv in ((edit_plan, ["check", self.source]),
+                             (edit_plan, ["fit", self.source, "--out", self.folder / "o.json"]),
+                             (edit_plan, ["args", self.source]),
+                             (plan_review, ["page", self.source, "--out", self.folder / "o.html"])):
+            code, _, err = run_cli(module, argv)
+            self.assertEqual(code, 1, argv)
+            self.assertIn("最外層必須是物件", err)
+        self.assertFalse((self.folder / "o.json").exists())
+
+    def test_files_that_are_not_utf8_are_usage_errors(self):
+        self.source.write_bytes("{\"format\": \"剪輯\"}".encode("big5"))
+        for module, argv in ((edit_plan, ["check", self.source]),
+                             (plan_review, ["page", self.source, "--out", self.folder / "o.html"])):
+            code, _, err = run_cli(module, argv)
+            self.assertEqual(code, 2, argv)
+            self.assertIn("不是 UTF-8", err)
+        with self.assertRaises(SystemExit) as caught, contextlib.redirect_stderr(io.StringIO()) as err:
+            clip_cut.segments_from_plan(self.source)
+        self.assertEqual(caught.exception.code, 2)
+        self.assertIn("不是 UTF-8", err.getvalue())
+        self.write_plan(lambda plan: None)
+        answers = self.folder / "edit-feedback.json"
+        answers.write_bytes("{\"general_comment\": \"再短一點\"}".encode("big5"))
+        code, _, err = run_cli(plan_review, ["apply", self.source, answers, "--out", self.folder / "o.json"])
+        self.assertEqual(code, plan_review.EXIT_USAGE)
+        self.assertIn("回饋檔", err)
+        self.assertFalse((self.folder / "o.json").exists())
+
+    def test_repeated_field_in_one_object_is_rejected(self):
+        self.source.write_text('{"format": "edit-plan/1", "clips": [{"key": "a", "start": 0, "end": 5, '
+                               '"end": 50}]}', encoding="utf-8")
+        with self.assertRaises(edit_plan.PlanError) as caught:
+            edit_plan.load(self.source)
+        self.assertIn("重複的欄位：end", caught.exception.problems[0])
+        self.assertEqual(run_cli(edit_plan, ["check", self.source])[0], edit_plan.EXIT_INVALID)
+        answers = self.folder / "edit-feedback.json"
+        answers.write_text('{"format": "edit-feedback/1", "format": "x"}', encoding="utf-8")
+        self.write_plan(lambda plan: None)
+        code, _, _ = run_cli(plan_review, ["apply", self.source, answers, "--out", self.folder / "o.json"])
+        self.assertEqual(code, plan_review.EXIT_INVALID)
+
+
+class TimeAndLengthRules(unittest.TestCase):
+    def problems(self, change):
+        plan = sample_plan()
+        change(plan)
+        return "\n".join(edit_plan.find_problems(plan))
+
+    def test_clock_strings_are_matched_piece_by_piece(self):
+        for bad in ("1:-30", "1_0:00", "1e3", "+5", "5.", ".5", "1:2:3:4", "1::2", "0x10", "１２", "1 0"):
+            with self.assertRaises(ValueError, msg=bad):
+                edit_plan.to_seconds(bad)
+        self.assertEqual(edit_plan.to_seconds(" 00:01:02,250 "), 62.25)
+        self.assertEqual(edit_plan.to_seconds("90"), 90.0)
+
+    def test_clip_ending_exactly_at_its_start_is_named_as_such(self):
+        text = self.problems(lambda plan: plan["clips"][1].update(start=8, end=8))
+        self.assertIn("片段 mid-a的 end 沒有比 start 晚", text)
+
+    def test_clip_shorter_than_a_tenth_of_a_second_is_rejected(self):
+        text = self.problems(lambda plan: plan["clips"][1].update(start=8, end=8.0003))
+        self.assertIn("片段最短 0.1 秒", text)
+        self.assertEqual(self.problems(lambda plan: plan["clips"][1].update(start=8, end=8.1)), "")
+        with self.assertRaises(ValueError):
+            clip_cut.parse_segments("20-20.0003")
+        with self.assertRaises(ValueError), mock.patch.object(clip_cut.subprocess, "call") as ffmpeg:
+            clip_cut.cut_video(Path("in.mp4"), [(20.0, 20.0003)], Path("out.mp4"))
+        ffmpeg.assert_not_called()
+
+    def test_limit_is_a_hard_stop_for_check_and_cutting_but_target_only_informs(self):
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "edit-plan.json"
+            plan = sample_plan()                      # 留 22 秒，目標 12、上限 30
+            edit_plan.save(plan, source)
+            code, out, _ = run_cli(edit_plan, ["check", source])
+            self.assertEqual(code, 0)
+            self.assertIn("超過目標", out)
+            plan["limit_seconds"] = "00:20"
+            edit_plan.save(plan, source)
+            self.assertEqual(edit_plan.find_problems(plan), [], "fit 與回饋頁要讀得了超長的清單")
+            code, _, err = run_cli(edit_plan, ["check", source])
+            self.assertEqual(code, edit_plan.EXIT_INVALID)
+            self.assertIn("limit_seconds", err)
+            with self.assertRaises(SystemExit) as caught, contextlib.redirect_stderr(io.StringIO()):
+                clip_cut.segments_from_plan(source)
+            self.assertEqual(caught.exception.code, 1)
+            self.assertEqual(run_cli(edit_plan, ["fit", source, "--out", Path(directory) / "fit.json"])[0], 0)
+
+    def test_fit_that_cannot_reach_the_target_writes_nothing(self):
+        with TemporaryDirectory() as directory:
+            source, output = Path(directory) / "edit-plan.json", Path(directory) / "fit.json"
+            edit_plan.save(sample_plan(), source)
+            code, _, err = run_cli(edit_plan, ["fit", source, "--target", "1", "--out", output])
+            self.assertEqual(code, edit_plan.EXIT_CANNOT_FIT)
+            self.assertFalse(output.exists(), "回傳 3 時不可寫出 --out")
+            self.assertIn("沒有寫出", err)
+            self.assertEqual(run_cli(edit_plan, ["fit", source, "--target", "nan", "--out", output])[0],
+                             edit_plan.EXIT_USAGE)
+
+
+class ReviewPageDetails(unittest.TestCase):
+    def payload(self, plan):
+        page = plan_review.render_page(plan)
+        raw = re.search(r'<script id="plan-data" type="application/json">(.*?)</script>', page, re.S).group(1)
+        return page, json.loads(raw)
+
+    def test_length_goals_written_as_text_reach_the_page_as_numbers(self):
+        plan = sample_plan()
+        plan["target_seconds"], plan["limit_seconds"] = "12", "00:20"
+        _, data = self.payload(plan)
+        self.assertEqual((data["target_seconds"], data["limit_seconds"]), (12.0, 20.0))
+        self.assertIsInstance(data["limit_seconds"], float)
+        del plan["target_seconds"], plan["limit_seconds"]
+        _, data = self.payload(plan)
+        self.assertEqual((data["target_seconds"], data["limit_seconds"]), (None, None))
+
+    def test_charset_comes_before_the_title(self):
+        page, _ = self.payload(sample_plan())
+        self.assertLess(page.index('<meta charset="utf-8">'), page.index("<title>"))
+
+    def test_long_unbroken_text_is_allowed_to_wrap_inside_the_card(self):
+        self.assertIn("overflow-wrap:anywhere", plan_review.PAGE_STYLE)
+        self.assertRegex(plan_review.PAGE_STYLE, r"\.clip>div\{[^}]*min-width:0")
+
+    def test_page_will_not_export_an_empty_selection(self):
+        script = plan_review.PAGE_SCRIPT
+        guard = script.index("chosen().count === 0")
+        self.assertLess(guard, script.index("link.click()"), "先擋空選擇，再下載")
+        self.assertIn("沒有匯出", script)
+
+    def test_choice_labels_use_this_skills_own_wording(self):
+        script = plan_review.PAGE_SCRIPT
+        for label in ("'保留'", "'這段不要'", "'維持不放'", "'放進成片'"):
+            self.assertIn(label, script)
+        for old in ("刪掉", "加回"):
+            self.assertNotIn(old, script)
+
+
+class ControlCharacters(unittest.TestCase):
+    def feedback(self, plan, comment="", general=""):
+        return {"format": "edit-feedback/1", "plan_digest": edit_plan.digest(plan),
+                "decisions": [{"key": "mid-a", "verdict": "keep", "comment": comment}],
+                "general_comment": general}
+
+    def test_comments_with_control_characters_are_rejected(self):
+        plan = sample_plan()
+        for nasty in ("先\x1b[2J清畫面", "回到行首\r蓋掉", "響鈴\x07", "\u202e反向"):
+            for field in ("comment", "general"):
+                with self.assertRaises(plan_review.FeedbackError, msg=repr(nasty)) as caught:
+                    plan_review.apply_feedback(plan, self.feedback(plan, **{field: nasty}))
+                self.assertIn("控制字元", caught.exception.problems[0])
+        result, _ = plan_review.apply_feedback(plan, self.feedback(plan, comment="第一行\n\t第二行"))
+        self.assertEqual(result["clips"][1]["review_comment"], "第一行\n\t第二行")
+
+    def test_terminal_output_escapes_control_characters(self):
+        self.assertEqual(edit_plan.for_terminal("a\x1b[31m\nb"), "a\\x1b[31m\\nb")
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            source, answers = folder / "edit-plan.json", folder / "edit-feedback.json"
+            plan = sample_plan()
+            plan["clips"][1]["key"] = "mid\x1b[31m-a"
+            edit_plan.save(plan, source)
+            feedback = self.feedback(plan, comment="兩行\n留言")
+            feedback["decisions"][0].update(key=plan["clips"][1]["key"], verdict="drop")
+            answers.write_text(json.dumps(feedback), encoding="utf-8")
+            code, out, _ = run_cli(plan_review, ["apply", source, answers, "--out", folder / "next.json"])
+            self.assertEqual(code, 0)
+            self.assertNotIn("\x1b", out)
+            self.assertIn("mid\\x1b[31m-a", out)
+            self.assertIn("兩行\\n留言", out)
+            plan["clips"][2]["end"] = 99
+            edit_plan.save(plan, source)
+            code, _, err = run_cli(edit_plan, ["check", source])
+            self.assertEqual(code, edit_plan.EXIT_INVALID)
+            self.assertNotIn("\x1b", err)
+
+
+class ClipCutReadsPlan(unittest.TestCase):
+    def test_keep_order_with_a_plan_prints_a_warning(self):
+        argv = ["clip_cut", "--input-mp4", __file__, "--input-srt", __file__, "--out-dir", "unused",
+                "--plan", "missing-plan.json", "--keep-order"]
+        err = io.StringIO()
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(clip_cut, "check_deps"), \
+                contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as caught:
+            clip_cut.main()
+        self.assertEqual(caught.exception.code, 2)          # 清單檔不存在：檔案問題
+        self.assertIn("--keep-order 搭 --plan 沒有作用", err.getvalue())
+
+    def test_unreadable_segments_text_is_a_usage_error(self):
+        argv = ["clip_cut", "--input-mp4", __file__, "--input-srt", __file__, "--out-dir", "unused",
+                "--segments", "abc-def"]
+        err = io.StringIO()
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(clip_cut, "check_deps"), \
+                contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as caught:
+            clip_cut.main()
+        self.assertEqual(caught.exception.code, 2)
+        self.assertIn("--segments 讀不懂", err.getvalue())
+
+    def test_plan_supplies_kept_segments_in_play_order(self):
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "edit-plan.json"
+            edit_plan.save(sample_plan(), source)
+            with contextlib.redirect_stdout(io.StringIO()):
+                segments = clip_cut.segments_from_plan(source)
+            self.assertEqual(segments, [(2.0, 5.0), (8.0, 13.0), (15.0, 21.0), (22.0, 26.0), (30.0, 34.0)])
+
+    def test_invalid_plan_stops_before_cutting(self):
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "edit-plan.json"
+            plan = sample_plan()
+            plan["clips"][1]["end"] = 16
+            edit_plan.save(plan, source)
+            with self.assertRaises(SystemExit) as caught, contextlib.redirect_stderr(io.StringIO()):
+                clip_cut.segments_from_plan(source)
+            self.assertEqual(caught.exception.code, 1)
+
+    def test_segments_and_plan_cannot_be_combined(self):
+        argv = ["clip_cut", "--input-mp4", "a.mp4", "--input-srt", "a.srt", "--out-dir", "o",
+                "--segments", "0-1", "--plan", "p.json"]
+        with mock.patch.object(sys, "argv", argv), contextlib.redirect_stderr(io.StringIO()), \
+                self.assertRaises(SystemExit) as caught:
+            clip_cut.main()
+        self.assertEqual(caught.exception.code, 2)
+
+    @unittest.skipUnless(HAS_FFMPEG, "需要本機 FFmpeg")
+    def test_plan_cuts_a_real_clip_to_the_planned_length(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            video, subtitles, source = folder / "v.mp4", folder / "v.srt", folder / "edit-plan.json"
+            subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+                            "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=12:duration=6",
+                            "-f", "lavfi", "-i", "sine=f=440:d=6", "-shortest", str(video)], check=True)
+            subtitles.write_text("1\n00:00:00,500 --> 00:00:01,500\n第一句。\n\n"
+                                 "2\n00:00:03,000 --> 00:00:04,500\n第二句。\n", encoding="utf-8")
+            plan = {"format": "edit-plan/1", "play_order": "listed", "clips": [
+                {"key": "late", "start": 3, "end": 4.5}, {"key": "early", "start": 0.5, "end": 1.5},
+                {"key": "unused", "start": 5, "end": 5.5, "keep": False}]}
+            edit_plan.save(plan, source)
+            argv = ["clip_cut", "--input-mp4", str(video), "--input-srt", str(subtitles),
+                    "--plan", str(source), "--out-dir", str(folder / "out")]
+            real_call = subprocess.call
+            with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()), \
+                    mock.patch.object(clip_cut.subprocess, "call",
+                                      side_effect=lambda cmd: real_call(cmd, stderr=subprocess.DEVNULL)):
+                clip_cut.main()
+            self.assertAlmostEqual(clip_cut.get_duration(folder / "out" / "short.mp4"), 2.5, delta=0.3)
+            entries = clip_cut.parse_srt(folder / "out" / "short.srt")
+            self.assertEqual([entry[3] for entry in entries], [["第二句。"], ["第一句。"]])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_EDIT_PLAN_REVIEW_PY_E883A53DFE
+
+# video-processing-automation/tests/test_layout_probe.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_layout_probe.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_layout_probe.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_LAYOUT_PROBE_PY_1C22CBDFA5'
+"""旋轉後的畫面尺寸、字幕超出畫面的閘門、轉直式的字幕安全區、本機聽寫不帶前文的開關。"""
+
+import contextlib
+import io
+from pathlib import Path
+from shutil import which
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest import mock
+
+SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPT_DIR))
+
+import burn_subtitles_ffmpeg
+import font_check
+import probe_media
+import subtitle_layout
+import transcribe_local
+import transcribe_preferred
+
+HAS_FFMPEG = bool(which("ffmpeg") and which("ffprobe"))
+try:
+    import burn_subtitles          # 要 opencv 與 Pillow；沒有就略過那幾項
+except ImportError:
+    burn_subtitles = None
+FFMPEG = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
+
+
+def run_cli(module, argv):
+    out, err = io.StringIO(), io.StringIO()
+    with mock.patch.object(sys, "argv", [module.__name__, *map(str, argv)]), \
+            contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = module.main()
+    return code, out.getvalue(), err.getvalue()
+
+
+def write_srt(path, texts):
+    blocks = []
+    for number, text in enumerate(texts, 1):
+        blocks.append(f"{number}\n00:00:0{number - 1},000 --> 00:00:0{number},000\n{text}\n")
+    path.write_text("\n".join(blocks), encoding="utf-8")
+
+
+class RotationAwareSize(unittest.TestCase):
+    def stream(self, **extra):
+        return {"codec_type": "video", "width": 1920, "height": 1080, "avg_frame_rate": "30/1", **extra}
+
+    def test_quarter_turns_swap_width_and_height(self):
+        for rotation in (90, -90, 270, -270):
+            stream = self.stream(side_data_list=[{"rotation": rotation}])
+            self.assertEqual(probe_media.shown_size(stream), (1080, 1920), rotation)
+        for rotation in (0, 180, -180):
+            stream = self.stream(side_data_list=[{"rotation": rotation}])
+            self.assertEqual(probe_media.shown_size(stream), (1920, 1080), rotation)
+
+    def test_legacy_rotate_tag_and_unreadable_values(self):
+        self.assertEqual(probe_media.shown_size(self.stream(tags={"rotate": "90"})), (1080, 1920))
+        self.assertEqual(probe_media.shown_size(self.stream(tags={"rotate": "sideways"})), (1920, 1080))
+        self.assertEqual(probe_media.shown_size(self.stream(side_data_list=[{"other": 1}])), (1920, 1080))
+
+    def test_summary_reports_shape_audio_and_duration(self):
+        probe = {"format": {"duration": "3725.4"},
+                 "streams": [{"codec_type": "audio"}, self.stream(side_data_list=[{"rotation": -90}])]}
+        facts = probe_media.summarize(probe)
+        self.assertEqual((facts["shown_width"], facts["shown_height"], facts["shape"]), (1080, 1920, "直式"))
+        self.assertEqual((facts["stored_width"], facts["rotation"], facts["has_audio"]), (1920, 270, True))
+        self.assertEqual(probe_media.clock(facts["seconds"]), "01:02:05")
+        with self.assertRaises(ValueError):
+            probe_media.summarize({"streams": [{"codec_type": "audio"}]})
+
+    @unittest.skipUnless(HAS_FFMPEG, "需要本機 FFmpeg")
+    def test_real_clip_with_rotation_metadata_is_reported_as_portrait(self):
+        with TemporaryDirectory() as directory:
+            flat, phone = Path(directory) / "flat.mp4", Path(directory) / "phone.mp4"
+            subprocess.run([*FFMPEG, "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24:duration=1",
+                            str(flat)], check=True)
+            subprocess.run([*FFMPEG, "-display_rotation", "90", "-i", str(flat), "-c", "copy", str(phone)],
+                           check=True)
+            self.assertEqual(probe_media.measure(flat)["shape"], "橫式")
+            facts = probe_media.measure(phone)
+            self.assertEqual((facts["stored_width"], facts["stored_height"]), (320, 180))
+            self.assertEqual((facts["shown_width"], facts["shown_height"]), (180, 320))
+            self.assertFalse(facts["has_audio"])
+            code, out, _ = run_cli(probe_media, [phone])
+            self.assertEqual(code, 0)
+            self.assertIn("180x320（直式）", out)
+            self.assertIn("旋轉 90 度", out)
+
+
+class BurnOverflowGate(unittest.TestCase):
+    def test_short_single_line_fits(self):
+        outside, crowded = subtitle_layout.burn_findings([(1, ["正常的一行字幕"])], 1920, 1080)
+        self.assertEqual((outside, crowded), ([], []))
+
+    def test_long_line_wraps_on_libass_and_is_only_a_warning(self):
+        box = subtitle_layout.libass_box(["字" * 60], 1280, 720)
+        self.assertEqual(box["lines"], 2)            # 實測 1280x720 的 60 個全形字折成 2 行
+        self.assertEqual(subtitle_layout.libass_box(["字" * 60], 720, 1280)["lines"], 6)   # 實測 6 行
+        outside, crowded = subtitle_layout.burn_findings([(7, ["字" * 60])], 1280, 720, max_lines=1)
+        self.assertEqual(outside, [])
+        self.assertEqual([item["cue"] for item in crowded], [7])
+
+    def test_block_taller_than_frame_is_an_overflow(self):
+        lines = [f"第{i}行" for i in range(15)]
+        outside, _ = subtitle_layout.burn_findings([(1, ["短"]), (2, lines)], 1280, 720)
+        self.assertEqual([item["cue"] for item in outside], [2])
+        self.assertIn("15 行", outside[0]["why"])
+        self.assertEqual(subtitle_layout.burn_findings([(2, lines[:12])], 1280, 720)[0], [])   # 實測 12 行還在畫面內
+
+    def test_opencv_route_does_not_wrap_so_wide_line_overflows(self):
+        outside, _ = subtitle_layout.burn_findings([(3, ["字" * 60])], 1280, 720, route="opencv")
+        self.assertEqual([item["cue"] for item in outside], [3])
+        self.assertIn("比畫面寬", outside[0]["why"])
+        measured = subtitle_layout.burn_findings([(3, ["abc"])], 1280, 720, route="opencv",
+                                                 measure=lambda line: 5000.0)[0]
+        self.assertEqual(len(measured), 1, "有給量測函式就用實際寬度")
+
+    def test_half_width_text_counts_narrower(self):
+        self.assertLess(subtitle_layout.text_units("abcdefghij"), subtitle_layout.text_units("一二三四五六七八九十"))
+
+    @unittest.skipUnless(HAS_FFMPEG, "需要本機 FFmpeg")
+    def test_cli_and_burner_gate_stop_on_overflow(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            video, tall, fine = folder / "v.mp4", folder / "tall.srt", folder / "fine.srt"
+            subprocess.run([*FFMPEG, "-f", "lavfi", "-i", "color=c=gray:size=640x360:rate=12:duration=2",
+                            str(video)], check=True)
+            write_srt(tall, ["\n".join(f"第{i}行" for i in range(15)), "正常"])
+            write_srt(fine, ["正常的一行", "第二段"])
+            code, _, err = run_cli(subtitle_layout, ["burn-check", video, tall])
+            self.assertEqual(code, subtitle_layout.EXIT_OVERFLOW)
+            self.assertIn("第 1 段", err)
+            self.assertEqual(run_cli(subtitle_layout, ["burn-check", video, fine])[0], 0)
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertFalse(burn_subtitles_ffmpeg.layout_gate("ffmpeg", video, tall, 20, 42, 2))
+                self.assertTrue(burn_subtitles_ffmpeg.layout_gate("ffmpeg", video, fine, 20, 42, 2))
+
+    def test_burner_returns_overflow_code_before_running_ffmpeg(self):
+        with TemporaryDirectory() as directory:
+            video, srt = Path(directory) / "v.mp4", Path(directory) / "s.srt"
+            video.write_bytes(b"x")
+            write_srt(srt, ["字"])
+            argv = ["burn", str(video), str(srt), "--out", str(Path(directory) / "o.mp4")]
+            with mock.patch.object(sys, "argv", argv), \
+                    mock.patch.object(burn_subtitles_ffmpeg, "ffmpeg_command", return_value="ffmpeg"), \
+                    mock.patch.object(burn_subtitles_ffmpeg, "supports_subtitles", return_value=True), \
+                    mock.patch.object(burn_subtitles_ffmpeg, "resolve_font", return_value=("Test", "Test")), \
+                    mock.patch.object(burn_subtitles_ffmpeg, "layout_gate", return_value=False), \
+                    mock.patch.object(burn_subtitles_ffmpeg, "run_and_scan") as burn, \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(burn_subtitles_ffmpeg.main(), burn_subtitles_ffmpeg.EXIT_OVERFLOW)
+            burn.assert_not_called()
+            self.assertFalse((Path(directory) / "o.mp4").exists())
+
+
+class LatinWidthAndWrapping(unittest.TestCase):
+    """L-9：2026-12-12 用本機 libass＋蘋方在 1280x720、字級 20 實際燒出來量的寬度。"""
+
+    def width(self, text):
+        box = subtitle_layout.libass_box([text], 1280, 720)
+        return box["right"] - box["left"], box["lines"]
+
+    def test_estimates_are_never_narrower_than_what_was_measured(self):
+        measured = {
+            "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN": 1057,   # 沒折行
+            "W" * 30: 995,
+            "WWWWW " * 10: 878,                                          # 折成兩行，各行差不多寬
+            "字" * 33: 1175,                                             # 沒折行
+            "字" * 35: 640,                                              # 折成兩行
+        }
+        for text, pixels in measured.items():
+            self.assertGreaterEqual(self.width(text)[0], pixels, text[:12])
+
+    def test_capitals_and_broad_letters_count_wider_than_lowercase(self):
+        units = subtitle_layout.text_units
+        self.assertGreater(units("ABCDEFGH"), units("abcdefgh"))
+        self.assertGreater(units("WMWM"), units("ABCD"))
+        self.assertLess(units("    "), units("abcd"))
+        self.assertLessEqual(units("W"), units("字"))
+
+    def test_run_without_a_break_point_is_not_assumed_to_wrap(self):
+        width, lines = self.width("W" * 60)                              # 實測：一行，左右都被切掉
+        self.assertEqual(lines, 1)
+        self.assertGreater(width, 1280)
+        outside, _ = subtitle_layout.burn_findings([(9, ["W" * 60])], 1280, 720)
+        self.assertEqual([item["cue"] for item in outside], [9])
+        self.assertIn("比畫面寬", outside[0]["why"])
+        self.assertEqual(subtitle_layout.burn_findings([(9, ["W" * 30])], 1280, 720)[0], [])
+        mixed, _ = subtitle_layout.burn_findings([(2, ["字" * 20 + "W" * 40])], 1280, 720)
+        self.assertEqual(len(mixed), 1, "折得開的只有中文那一半，後面 40 個 W 還是太寬")
+        self.assertEqual(subtitle_layout.solid_runs("字字 ab cd字"), ["字", "字", " ", "ab", " ", "cd", "字"])
+
+    def test_line_that_might_not_wrap_is_treated_as_one_full_line(self):
+        # 偏寬的估法說 33 個全形字要折成兩行，實測沒折、寬 1175：寬度不可以先除以 2。
+        width, lines = self.width("字" * 33)
+        self.assertEqual(lines, 2)
+        self.assertGreater(width, 1175)
+        self.assertTrue(subtitle_layout.vertical_findings([(1, ["字" * 33])], 1280, 720))
+
+    def test_crowded_warning_starts_one_line_above_the_limit(self):
+        two, three = ["第一行", "第二行"], ["第一行", "第二行", "第三行"]
+        self.assertEqual(subtitle_layout.burn_findings([(1, two)], 1280, 720, max_lines=2), ([], []))
+        _, crowded = subtitle_layout.burn_findings([(1, three)], 1280, 720, max_lines=2)
+        self.assertEqual([item["cue"] for item in crowded], [1])
+
+
+class OpenCvRouteJudgesTextOnly(unittest.TestCase):
+    """M-5：OpenCV 路線的「超出畫面」只看文字，底色卡片的留白不算。"""
+
+    def test_card_padding_does_not_count_as_overflow(self):
+        cue = [(1, ["字" * 47])]
+        fits = subtitle_layout.burn_findings(cue, 1280, 720, route="opencv", measure=lambda line: 1269.0)
+        self.assertEqual(fits[0], [], "文字 1269 px 在 1280 的畫面內，要能燒")
+        self.assertEqual(subtitle_layout.burn_findings(cue, 1280, 720, route="opencv")[0], [])   # 47×27
+        clipped = subtitle_layout.burn_findings(cue, 1280, 720, route="opencv", measure=lambda line: 1281.0)
+        self.assertEqual(len(clipped[0]), 1)
+        self.assertEqual(len(subtitle_layout.burn_findings([(1, ["字" * 48])], 1280, 720, route="opencv")[0]), 1)
+
+    def test_vertical_check_still_measures_the_whole_card(self):
+        text_only = subtitle_layout.opencv_box(["字" * 10], 1280, 720, with_card=False)
+        card = subtitle_layout.opencv_box(["字" * 10], 1280, 720)
+        self.assertEqual(card["right"] - text_only["right"], subtitle_layout.CV_PAD_X)
+        self.assertEqual(text_only["top"] - card["top"], subtitle_layout.CV_PAD_Y)
+
+    @unittest.skipUnless(burn_subtitles and HAS_FFMPEG, "需要 opencv、Pillow 與本機 FFmpeg")
+    def test_burner_stops_on_clipped_text_and_allow_overflow_lets_it_through(self):
+        if not burn_subtitles.get_system_font()[0]:
+            self.skipTest("本機沒有繁中字型")
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            video, wide, fits = folder / "v.mp4", folder / "wide.srt", folder / "fits.srt"
+            subprocess.run([*FFMPEG, "-f", "lavfi", "-i", "color=c=gray:size=1280x720:rate=5:duration=1",
+                            str(video)], check=True)
+            write_srt(wide, ["字" * 60])
+            write_srt(fits, ["字" * 47])
+            font_path, index = burn_subtitles.get_system_font()
+            font = burn_subtitles.ImageFont.truetype(font_path, int(720 * subtitle_layout.CV_FONT_RATIO),
+                                                     index=index)
+            self.assertLessEqual(font.getlength("字" * 47), 1280)
+            self.assertEqual(burn_subtitles.clipped_cues(burn_subtitles.parse_srt(fits), 1280, 720,
+                                                         font.getlength), [])
+
+            def burn(srt, *flags):
+                argv = ["burn_subtitles", str(video), str(srt), str(folder / "out.mp4"), *flags]
+                with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()), \
+                        contextlib.redirect_stderr(io.StringIO()) as err:
+                    try:
+                        burn_subtitles.main()
+                    except SystemExit as stop:
+                        return stop.code, err.getvalue()
+                return 0, err.getvalue()
+
+            code, err = burn(wide)
+            self.assertEqual(code, subtitle_layout.EXIT_OVERFLOW)
+            self.assertIn("第 1 段", err)
+            self.assertFalse((folder / "out.mp4").exists())
+
+            class Reached(Exception):
+                pass
+
+            with mock.patch.object(burn_subtitles.cv2, "VideoWriter", side_effect=Reached):
+                with self.assertRaises(Reached):       # 走到開始寫影片那一步，代表閘門放行了
+                    burn(wide, "--allow-overflow")
+                with self.assertRaises(Reached):
+                    burn(fits)
+
+
+class LayoutOptionChecks(unittest.TestCase):
+    """L-8 與 M-3：說不通的尺寸、字級是參數錯誤（代碼 2），不是「沒問題」。"""
+
+    def setUp(self):
+        self.directory = TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        folder = Path(self.directory.name)
+        self.video, self.srt = folder / "v.mp4", folder / "s.srt"
+        self.video.write_bytes(b"x")
+        write_srt(self.srt, ["正常的一行字幕"])
+        facts = {"shown_width": 1280, "shown_height": 720}
+        patcher = mock.patch.object(probe_media, "measure", return_value=facts)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def run_check(self, command, *options):
+        return run_cli(subtitle_layout, [command, self.video, self.srt, *options])
+
+    def test_sensible_options_still_pass(self):
+        self.assertEqual(self.run_check("vertical-check")[0], 0)
+        self.assertEqual(self.run_check("vertical-check", "--canvas", "720x1280")[0], 0)
+        self.assertEqual(self.run_check("burn-check", "--font-size", "24")[0], 0)
+
+    def test_impossible_canvas_or_font_size_is_a_usage_error(self):
+        for options in (("--canvas", "0x0"), ("--canvas", "nanxnan"), ("--canvas", "infx1920"),
+                        ("--canvas=-1080x1920",), ("--canvas", "1080"), ("--canvas", "1080.5x1920"),
+                        ("--font-size", "0"), ("--font-size", "-3"), ("--margin-v", "-1"),
+                        ("--safe", "888,288,120,1248"), ("--safe", "nan,0,1,1"), ("--safe", "1,2,3")):
+            code, out, err = self.run_check("vertical-check", *options)
+            self.assertEqual(code, subtitle_layout.EXIT_USAGE, options)
+            self.assertEqual(out, "", options)
+            self.assertEqual(len(err.strip().splitlines()), 1, err)
+        for options in (("--font-size", "0"), ("--font-size", "-3"), ("--max-lines", "0")):
+            self.assertEqual(self.run_check("burn-check", *options)[0], subtitle_layout.EXIT_USAGE, options)
+
+
+class ProbeExitCode(unittest.TestCase):
+    def test_file_that_is_not_a_video_exits_with_two(self):
+        with TemporaryDirectory() as directory:
+            fake = Path(directory) / "fake.mp4"
+            fake.write_text("這不是影片", encoding="utf-8")
+            failure = subprocess.CalledProcessError(1, ["ffprobe"])
+            with mock.patch.object(probe_media.shutil, "which", return_value="ffprobe"), \
+                    mock.patch.object(probe_media, "read_probe", side_effect=failure):
+                code, _, err = run_cli(probe_media, [fake])
+            self.assertEqual(code, 2)
+            self.assertIn("無法讀取", err)
+            with mock.patch.object(probe_media.shutil, "which", return_value="ffprobe"), \
+                    mock.patch.object(probe_media, "read_probe", return_value={"streams": []}):
+                self.assertEqual(run_cli(probe_media, [fake])[0], 2)
+            self.assertEqual(run_cli(probe_media, [Path(directory) / "none.mp4"])[0], 2)
+
+
+class VerticalSafeArea(unittest.TestCase):
+    def test_each_edge_is_checked_on_its_own(self):
+        cue = [(1, ["正常的一行字幕"])]            # 估計位置：x 約 429–651、y 約 1133–1175
+        cases = {"左緣": (500, 288, 888, 1248), "右緣": (120, 288, 600, 1248),
+                 "上緣": (120, 1150, 888, 1248), "下緣": (120, 288, 888, 1150)}
+        for side, safe in cases.items():
+            found = subtitle_layout.vertical_findings(cue, 1280, 720, safe=safe)
+            self.assertEqual(len(found), 1, side)
+            self.assertIn(side, found[0]["why"])
+            self.assertEqual(found[0]["why"].count("緣"), 1, f"{side}：只該報這一邊，收到 {found[0]['why']}")
+
+    def test_advice_names_how_many_fullwidth_characters_fit(self):
+        advice = subtitle_layout.vertical_advice(1280, 720, 1080, 1920)
+        self.assertEqual(set(advice), {"fullwidth_per_line", "min_margin_v"})
+        self.assertEqual(advice["fullwidth_per_line"], 21)
+
+    def test_widescreen_short_cue_lands_inside_safe_area(self):
+        self.assertEqual(subtitle_layout.vertical_findings([(1, ["這一段剛好十五個全形字的字幕喔"])], 1280, 720), [])
+
+    def test_estimate_brackets_the_measured_position(self):
+        # 2026-12-12 實測：1280x720 燒 15 個全形字再轉 1080x1920，字在 x 314–764、下緣 y 1169。
+        box = subtitle_layout.libass_box(["這一段剛好十五個全形字的字幕喔"], 1280, 720)
+        scale, left, top = subtitle_layout.fitted_rect(1280, 720, 1080, 1920)
+        self.assertLessEqual(left + box["left"] * scale, 314)
+        self.assertGreaterEqual(left + box["right"] * scale, 764)
+        self.assertAlmostEqual(top + box["bottom"] * scale, 1169, delta=12)
+
+    def test_long_line_reaches_the_button_column(self):
+        found = subtitle_layout.vertical_findings([(4, ["字" * 26])], 1280, 720)
+        self.assertEqual([item["cue"] for item in found], [4])
+        self.assertIn("右緣", found[0]["why"])
+
+    def test_square_source_puts_subtitles_below_safe_area_until_margin_is_raised(self):
+        found = subtitle_layout.vertical_findings([(1, ["正常的一行字幕"])], 720, 720)
+        self.assertIn("下緣", found[0]["why"])
+        advice = subtitle_layout.vertical_advice(720, 720, 1080, 1920)
+        self.assertEqual(subtitle_layout.vertical_findings([(1, ["正常的一行字幕"])], 720, 720,
+                                                           margin_v=advice["min_margin_v"]), [])
+        self.assertGreater(advice["min_margin_v"], 42)
+
+    def test_custom_safe_area_is_respected(self):
+        cue = [(1, ["正常的一行字幕"])]
+        self.assertEqual(subtitle_layout.vertical_findings(cue, 1280, 720), [])
+        self.assertTrue(subtitle_layout.vertical_findings(cue, 1280, 720, safe=(120, 288, 888, 1000)))
+
+    @unittest.skipUnless(HAS_FFMPEG, "需要本機 FFmpeg")
+    def test_cli_exit_codes(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            wide, square, srt = folder / "wide.mp4", folder / "square.mp4", folder / "s.srt"
+            for target, size in ((wide, "640x360"), (square, "360x360")):
+                subprocess.run([*FFMPEG, "-f", "lavfi", "-i", f"color=c=gray:size={size}:rate=12:duration=1",
+                                str(target)], check=True)
+            write_srt(srt, ["正常的一行字幕"])
+            self.assertEqual(run_cli(subtitle_layout, ["vertical-check", wide, srt])[0], 0)
+            code, _, err = run_cli(subtitle_layout, ["vertical-check", square, srt])
+            self.assertEqual(code, subtitle_layout.EXIT_UNSAFE)
+            self.assertIn("--margin-v", err)
+            self.assertEqual(run_cli(subtitle_layout, ["vertical-check", wide, folder / "none.srt"])[0],
+                             subtitle_layout.EXIT_USAGE)
+
+
+class BurnerOverflowSwitch(unittest.TestCase):
+    def test_allow_overflow_goes_on_to_burn(self):
+        with TemporaryDirectory() as directory:
+            video, srt = Path(directory) / "v.mp4", Path(directory) / "s.srt"
+            video.write_bytes(b"x")
+            write_srt(srt, ["字"])
+            argv = ["burn", str(video), str(srt), "--out", str(Path(directory) / "o.mp4"), "--allow-overflow"]
+            with mock.patch.object(sys, "argv", argv), \
+                    mock.patch.object(burn_subtitles_ffmpeg, "ffmpeg_command", return_value="ffmpeg"), \
+                    mock.patch.object(burn_subtitles_ffmpeg, "supports_subtitles", return_value=True), \
+                    mock.patch.object(burn_subtitles_ffmpeg, "resolve_font", return_value=("Test", "Test")), \
+                    mock.patch.object(burn_subtitles_ffmpeg, "layout_gate", return_value=False), \
+                    mock.patch.object(burn_subtitles_ffmpeg, "run_and_scan", return_value=(7, [])) as burn, \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(burn_subtitles_ffmpeg.main(), 7)     # 7 是假 ffmpeg 回的代碼，不是 5
+            burn.assert_called_once()
+            self.assertIn("--allow-overflow", err.getvalue())
+
+
+class UnusedFlagWarnings(unittest.TestCase):
+    def notes(self, *argv):
+        args = transcribe_preferred.build_parser().parse_args(["in.wav", "--out", "o.srt", *argv])
+        return transcribe_preferred.unused_flag_notes(args)
+
+    def test_fresh_context_with_another_engine_is_called_out(self):
+        for engine in ("whisper.cpp", "macwhisper", "groq"):
+            notes = self.notes("--local-fresh-context", "--engine", engine)
+            self.assertEqual(len(notes), 1, engine)
+            self.assertIn(engine, notes[0])
+        self.assertEqual(self.notes("--local-fresh-context", "--engine", "faster-whisper"), [])
+        self.assertEqual(self.notes("--local-fresh-context"), [])       # auto：Groq 失敗時會用到
+        self.assertEqual(self.notes("--engine", "macwhisper"), [])
+
+    def test_router_prints_the_warning(self):
+        argv = ["transcribe_preferred", "in.wav", "--out", "o.srt", "--engine", "whisper.cpp",
+                "--local-fresh-context", "--dry-run"]
+        err = io.StringIO()
+        with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(err), \
+                mock.patch.object(transcribe_preferred, "whisper_cpp_route", return_value=0):
+            self.assertEqual(transcribe_preferred.main(), 0)
+        self.assertIn("--local-fresh-context 只對 faster-whisper 有作用", err.getvalue())
+
+
+class LocalContextSwitch(unittest.TestCase):
+    def test_default_keeps_engine_default_and_switch_turns_it_off(self):
+        self.assertEqual(transcribe_local.context_options(False), {})
+        self.assertEqual(transcribe_local.context_options(True), {"condition_on_previous_text": False})
+
+    def test_router_passes_the_switch_only_when_asked(self):
+        def command(**extra):
+            args = SimpleNamespace(input=Path("in.wav"), out=Path("out.srt"), raw_json=Path("raw.json"),
+                                   local_model="large-v3-turbo", language="zh", dry_run=True,
+                                   traditional=False, prompt_file=None, **extra)
+            calls = []
+            with mock.patch.object(transcribe_preferred, "run_command",
+                                   side_effect=lambda cmd, dry_run: calls.append(cmd) or 0):
+                transcribe_preferred.faster_whisper_route(args)
+            return calls[0]
+
+        self.assertNotIn("--fresh-context", command())
+        self.assertNotIn("--fresh-context", command(local_fresh_context=False))
+        self.assertIn("--fresh-context", command(local_fresh_context=True))
+        parsed = transcribe_preferred.build_parser().parse_args(["in.wav", "--out", "o.srt"])
+        self.assertFalse(parsed.local_fresh_context)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_LAYOUT_PROBE_PY_1C22CBDFA5
 
 # video-processing-automation/tests/test_media_regressions.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_media_regressions.py")"

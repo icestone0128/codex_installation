@@ -929,7 +929,8 @@ Inside the draft folder, produce or prepare:
   planning, asset, narration, STT, editing, composition, audio, subtitle,
   verification, and packaging route. Every route must be marked selected,
   fallback, not-needed, unavailable, or excluded with a reason.
-- `SCRIPT.md` - narration, captions, beat list, scene purpose, and asset needs.
+- `SCRIPT.md` - narration, captions, beat list, scene purpose, asset needs, and
+  the user's must-say and never-show lists.
 - `DESIGN.md` - type, aspect ratio, visual system, fonts, colors, layout,
   animation rhythm, audio rules, and render constraints.
 - `STORYBOARD.md` - optional for short videos, required for longer or complex
@@ -1003,6 +1004,9 @@ Inside the draft folder, produce or prepare:
    - voiceover preference: human recording or the shared TTS route;
    - for TTS, ask female or male unless the user already specified it;
    - brand or style constraints.
+   - 一定要講到的、不能出現的（內容、字眼、畫面、人物或品牌）：分成兩題問，
+     預設都是「沒有」，使用者跳過就照預設記。問法、記法與後續檢查見
+     `references/type-defaults.md`〈必講與禁出〉。
    - Type 04：每一輪最多六題，接著交切角選單，使用者選定一個切角才往下（
      `references/type-defaults.md`〈Type 04〉關卡一）。Type 05 照同一道關卡，
      切角改法見〈Type 05〉；選了風格 B 或 D 時，同一輪確認使用者自己的 AI 形象
@@ -1031,6 +1035,8 @@ Inside the draft folder, produce or prepare:
    - follow the type's section shares and narration copy rules in
      `references/type-defaults.md` (Type 03: label every page L1–L6);
    - keep captions concise and single-line where possible;
+   - 開一節「必講與禁出」記下訪談的兩張清單，「一定要講到的」每一項標出落在
+     哪一幕（範本見 `references/type-defaults.md`〈必講與禁出〉）；
    - Type 04、Type 05：同時交素材對應表（每一幕用哪個真實素材、缺的要怎麼補），
      評價、成果、人數、功能沒有素材就不寫（關卡二）；Type 05 另附章節表
      （章名、預估秒數，第一章 0:00）；
@@ -1044,6 +1050,7 @@ Inside the draft folder, produce or prepare:
      地方」(what changed and why); anything not listed follows the defaults;
    - carry forward only the selected and fallback routes from the approved tool
      evaluation;
+   - 把 `SCRIPT.md`「不能出現的」裡屬於畫面、人物、品牌的項目抄進「不要清單」；
    - do not start implementation until the user approves the design.
 7. Build the composition:
    - Type 04、Type 05：做整支之前，先交編號的候選畫面總覽圖讓使用者勾選，沒選到的不
@@ -1196,6 +1203,10 @@ Inside the draft folder, produce or prepare:
   沒裝 `code-animation-video` 時，照同一份五欄逐頁寫成表格放進交付說明，並註明
   「未經腳本檢查」。
 - `DESIGN.md` 有「與類型預設不同的地方」一節（沒有不同就寫「無」）。
+- 必講與禁出（人工自查，每一類都做）：「一定要講到的」逐項在 `SCRIPT.md` 與
+  成品字幕裡找得到；「不能出現的」在 `SCRIPT.md`、字幕檔、畫面文字與上架文字裡
+  搜尋不到，畫面、人物、品牌另外抽格看。步驟與交付說明的對照表見
+  `references/type-defaults.md`〈必講與禁出〉。
 - Type 04：切角是使用者選定的；素材對應表裡每一則評價、數字與功能都對得到
   使用者給的素材；成片只用了使用者勾選的候選畫面；片尾每一項都查得到出處。
 - Type 05：同上的切角、素材與候選畫面三項；章節時間碼（第一個 0:00）和畫面上的
@@ -2448,6 +2459,9 @@ Excluded:
 `code-animation-video/scripts/math_check.py` 留紀錄。刻意不照收：TTS 引擎與
 參數（走 `voice-reply`）、配樂壓低比例（照本機偏好）、Unsplash 直連。
 
+2026-12-12 補齊：開工訪談加「一定要講到的」「不能出現的」兩題，`SCRIPT.md`
+多一節記這兩張清單，交付前逐項核對（`type-defaults.md`〈必講與禁出〉）。
+
 ## Relationship To Video Processing Automation
 
 `video-processing-automation` starts from an existing raw or finished video file and creates
@@ -2808,6 +2822,54 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 畫面不加陰影堆疊、毛玻璃或漸層裝飾，除非下面明寫。
 - 照 `SKILL.md`〈個人風格優先序〉把顏色、字型與元件樣式換成個人風格設定檔的值，不算偏離預設：`DESIGN.md` 開頭寫一行用了設定檔，「與類型預設不同的地方」只列使用者明講的改動和自己補的值。進度條、章節膠囊這類元件的顏色與有沒有漸層算風格值，設定檔有定義就照它；粗細、位置與要不要放照類型預設。
 
+### 必講與禁出
+
+每支片訪談時多問兩題，答案寫進 `SCRIPT.md`，一路用到交付前的檢查。
+
+怎麼問：
+
+- 分成兩題，各有預設；對話或檔案裡已經講過的不再問，複述一次請使用者確認。
+  1. 「這支片有沒有一定要講到的？例如某個重點、某句原話、活動名稱或日期。沒有就回『沒有』。」
+  2. 「有沒有不能出現的？內容、字眼、畫面、人物、品牌都算，例如競品名稱、還沒公布的價格、沒同意入鏡的人。沒有就回『沒有』。」
+- 預設是「沒有」：使用者跳過或說「你決定」，就記「無（使用者沒指定）」，不替他猜一份清單。
+- 每一項問到查得出來為止：「一定要講到的」要分清楚是照原句一字不差，還是意思到就好；「不能出現的」要知道屬於哪一類，字眼和品牌再問有沒有別的寫法（英文名、簡稱、舊名）。
+- 兩張清單互相衝突（要講的那句裡含有不能出現的字眼）時回頭問，不自己挑一邊。
+- Type 04、Type 05：這兩題算在關卡一每輪六題的上限裡。關卡一的素材三堆管的是手上的檔案能怎麼用，這兩題管的是成片講了什麼、露出什麼；使用者答過一邊，另一邊只補問還沒講到的。
+
+`SCRIPT.md` 的寫法（放在旁白與分幕之前；沒有項目的那張表換成一行「無（使用者沒指定）」或「無（使用者確認）」）：
+
+```markdown
+## 必講與禁出
+
+### 一定要講到的
+
+| 編號 | 要講的內容 | 照原句？ | 落在哪一幕、哪一句 |
+| :-- | :-- | :-- | :-- |
+| M1 | 報名到 6 月 30 日截止 | 意思到就好 | 片尾：「六月底前報名」 |
+
+### 不能出現的
+
+| 編號 | 類別 | 項目 | 別的寫法 |
+| :-- | :-- | :-- | :-- |
+| N1 | 品牌 | （競品名稱） | （英文名、簡稱） |
+```
+
+怎麼往下帶：
+
+- 腳本：送審前，「一定要講到的」每一項都填好落點。片長排不進去時列出來，請使用者選拿掉哪一項或把片子加長，不悄悄略過。
+- 設計：類別是畫面、人物、品牌的「不能出現的」抄進 `DESIGN.md` 的「不要清單」。Type 04、Type 05 的界線清單本來就有這張清單，已經在這裡答過的不重問；其他類型為此開這一節。
+- 素材與生圖：生圖提示、圖庫搜尋詞、截圖與錄影的挑選都避開「不能出現的」。素材本身帶到的（截圖角落的標誌、照片裡的人）先問使用者要換一張還是遮掉。
+- 旁白、字幕與上架文字：TTS 講稿、燒錄字幕、SRT、封面標題、貼文文案與說明欄都從核准的 `SCRIPT.md` 出，不另外加句。
+- 已經錄好的真人素材：挑句時把「一定要講到的」對到的句子列為必留；錄音裡沒講到就告訴使用者，請他選補錄或用圖卡補，字幕不替他加沒說過的話。講到「不能出現的」那幾句剪掉；同一句裡還有必留內容、剪不開時問使用者。
+- 修改回合：使用者中途增減清單時，先改 `SCRIPT.md` 這一節，再回頭重查已經做好的幕。
+
+交付前自查（本技能沒有對應的檢查腳本，這兩條由 Agent 逐項做；`index.html` 預覽也照做）：
+
+1. 「一定要講到的」逐項核對：在最終的 `SCRIPT.md` 和成品字幕檔（SRT；沒有字幕檔時看 `index.html` 裡的字幕文字）各找一次。標「照原句」的用整句搜尋，要一字不差；「意思到就好」的讀過那一幕，抄下實際講的那一句。任何一項找不到就不交付，補上或回報使用者。
+2. 「不能出現的」逐項搜尋：每個項目連同它的別的寫法，在 `SCRIPT.md`、字幕檔、`index.html`（畫面文字）以及標題、貼文文案、說明欄裡找，要零筆。例如 `grep -niF -e '<字眼>' SCRIPT.md <字幕檔> index.html`。命中的若只是別的詞剛好含同樣的字，逐筆寫明是哪個詞、為什麼不算。
+3. 文字搜尋看不到圖片：類別是畫面、人物、品牌的項目，另外看候選畫面總覽圖或成片抽格（每一幕至少一格），連生成圖與截圖裡的小字、標誌一起看。真人錄音再搜一次成片的逐字稿。
+4. 把結果寫進交付說明：一張對照表，每個 M 項寫出現的幕名或時間碼，每個 N 項寫搜過哪些檔、幾筆命中、抽看了哪幾格。清單是「無」時寫一行「必講與禁出：使用者沒指定」。
+
 ## Type 01 活動回顧
 
 ### 段落與節奏
@@ -2971,7 +3033,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 ### 關卡一：切角選單（選定類型之後、寫 `SCRIPT.md` 之前）
 
-- 先補齊還不知道的資訊，一輪最多六題，對話或檔案裡已經有的不再問：要推廣的東西或要傳達的觀念、希望觀眾看完做什麼或記住什麼、受眾與他最常卡住的情境、片長與投放平台、品牌色與視覺規範、手上的真實素材、喜歡的一兩支參考片。`SKILL.md` 第 3 步的通用題（授權與個資、真人錄音或 AI 旁白）也算在六題裡；上面這些資訊都已經知道時，切角選單可以和剩下的問題同一輪交。之後每一輪提問也照六題上限；同一份素材或同一個決定底下的細項算一題，一題最多帶三個小問，再多就留到下一輪。
+- 先補齊還不知道的資訊，一輪最多六題，對話或檔案裡已經有的不再問：要推廣的東西或要傳達的觀念、希望觀眾看完做什麼或記住什麼、受眾與他最常卡住的情境、片長與投放平台、品牌色與視覺規範、手上的真實素材、喜歡的一兩支參考片。`SKILL.md` 第 3 步的通用題（授權與個資、真人錄音或 AI 旁白、〈必講與禁出〉的兩題）也算在六題裡；上面這些資訊都已經知道時，切角選單可以和剩下的問題同一輪交。之後每一輪提問也照六題上限；同一份素材或同一個決定底下的細項算一題，一題最多帶三個小問，再多就留到下一輪。
 - 問素材時順便分三堆：一定要出現的、可以拆開重畫或調換順序的、完全不能碰的。規格（比例、秒數、要不要配樂與卡點、字多還是字少）在動手前一次問齊，不要做完第一版才補；已指名風格時，比例、配樂份量、字多字少照風格檔，不再問（`short-video-styles.md`〈怎麼選〉）。
 - 使用者給了產品網址，就自己去讀上面的封面、名稱與文案，不必請他再貼一次。
 - 使用者只用形容詞描述想要的感覺（「高級一點」「有科技感」）時，請他指一支影片或一個網站的某一段當參考；看得到的效果比形容詞準。
@@ -3009,7 +3071,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 字體；
 - 品牌人物、logo、商品圖從哪個檔案取，不自己重畫；
 - 完全不能碰的素材：記成「任何地方都不加效果」，不是只禁止某一種效果。只說「不要淡化」時，模型常改用閃光、模糊這類別的效果，一樣算碰了。「效果」指任何會改到畫素的處理（淡化、模糊、調色、加光、裁切、遮罩）；整張等比例移動、進場、停住不算，可以用。螢幕錄影的局部放大與模糊進場是 Type 04 的正常做法，只有使用者把那段錄影列進「不能碰」時才不做；
-- 不要出現的資訊（網址、簽名、價格等）：要刪的和要加的一樣明列；
+- 不要出現的資訊（網址、簽名、價格等）：要刪的和要加的一樣明列；先把 `SCRIPT.md`「不能出現的」裡屬於畫面、人物、品牌的項目抄過來，這裡只補問還沒講到的；
 - 不要的效果（光暈、粒子、英文小標等）。
 
 ### 關卡三：候選畫面（`DESIGN.md` 核准之後、做整支之前）

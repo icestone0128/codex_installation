@@ -549,7 +549,7 @@ Use this skill as the required entry workflow for creating and maintaining custo
 ## Default Paths
 
 - Custom global skill source: `{{SYNC_ROOT}}/skills`.
-- Native entrypoints: Codex `{{CODEX_HOME}}/skills`, Claude `{{CLAUDE_HOME}}/skills`, and AntiGravity `{{GEMINI_CONFIG}}/skills`; chezmoi points all three to `{{SYNC_ROOT}}/skills`.
+- Native entrypoints: Codex `{{CODEX_HOME}}/skills`, Claude `{{CLAUDE_HOME}}/skills`, and AntiGravity `{{GEMINI_CONFIG}}/skills`; chezmoi points all three to `{{SYNC_ROOT}}/skills`. `{{GEMINI_CONFIG}}` means `{{GEMINI_HOME}}/config`; it is a packaging placeholder listed in `../cross-device-sync/SKILL.md`, not one of the global path constants.
 - Project-local skills: `<project-root>/000_Agent/skills`.
 - Global portable copy root: `{{SETUP_REPO}}/200_Reference/lazy-pack/<對應序號文件>`.
 - Codex built-in system skills: `$CODEX_HOME/skills/.system` (a read-only initializer/validator adapter, not the shared source).
@@ -851,7 +851,7 @@ this check for content.
    - add or update the skill summary section
    - append a dated sync record
 10. Report the result with exact paths, ownership level, portable-copy status, all three native entrypoints, and per-agent restart/fresh-session requirements.
-11. Test discoverability with the real skill name: use `$<skill-name>` when explicit invocation is useful, or a natural-language trigger covered by the skill description.
+11. Test discoverability with the real skill name, in a brand-new conversation rather than the one that built the skill (that conversation already holds the skill's text, so a hit there proves nothing): use `$<skill-name>` when explicit invocation is useful, or a natural-language trigger covered by the skill description.
 12. Run the calibration test and the holdout/unknown/edge test from `Baseline And Harness`, compare both against the baseline, and fold the resulting fixes back into the skill. One trigger-and-output check alone does not finish the workflow; files written without executed tests must be reported as unfinished.
 13. Forward-test complex or high-impact skills with a fresh independent agent when that capability is available. Give it the raw skill and a realistic user request, not the intended answer or suspected defect. Ask the user first if the test may take substantial time, require extra approvals, or touch live systems. If independent agents are unavailable, document the local realistic trial as the fallback.
 

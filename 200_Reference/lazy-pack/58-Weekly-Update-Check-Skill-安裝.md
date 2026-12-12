@@ -82,8 +82,8 @@ name: weekly-update-check
 description: "觸發：每週更新、更新所有工具、檢查 CLI 或 App 有沒有新版、設定每週自動更新。先 dry-run 再安裝。"
 metadata:
   short-description: 每週更新 Homebrew、npm、uv 與自訂工具並驗證回報
-  version: "0.1.1"
-  last-updated: "2026-10-24"
+  version: "0.1.2"
+  last-updated: "2026-12-12"
 ---
 
 # 每週更新檢查（weekly-update-check）
@@ -242,7 +242,9 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/weekly-update-check/assets/weekly-upda
 cat > "{{SYNC_ROOT}}/skills/weekly-update-check/assets/weekly-update.launchd.plist.template" <<'AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_ASSETS_WEEKLY_UPDATE_LAUNCHD_PLIST_TEMPLATE_FDB38A2EA9'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Fallback scheduler for macOS: runs the update every Sunday at 06:00 without an agent.
+<!-- Fallback scheduler for macOS: runs the update every Sunday at 04:30 without an agent.
+     Pick a slot no other scheduled job uses: this run restarts shared services and may close apps.
+     To move it, edit Hour and Minute under StartCalendarInterval.
      Replace {{SKILL_DIR}} and {{HOME}}, save as ~/Library/LaunchAgents/local.weekly-update-check.plist,
      then: launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.weekly-update-check.plist -->
 <plist version="1.0">
@@ -258,8 +260,8 @@ cat > "{{SYNC_ROOT}}/skills/weekly-update-check/assets/weekly-update.launchd.pli
   <key>StartCalendarInterval</key>
   <dict>
     <key>Weekday</key><integer>0</integer>
-    <key>Hour</key><integer>6</integer>
-    <key>Minute</key><integer>0</integer>
+    <key>Hour</key><integer>4</integer>
+    <key>Minute</key><integer>30</integer>
   </dict>
   <key>StandardOutPath</key>
   <string>{{HOME}}/.local/share/agent-tools/weekly-update-check/launchd.out.log</string>
@@ -296,7 +298,7 @@ cat > "{{SYNC_ROOT}}/skills/weekly-update-check/references/scheduling.md" <<'AGE
 
 沒有 Agent 排程、或 Agent 的權限不夠寫入套件管理器時，讓 macOS 自己跑腳本：
 
-1. 複製 `assets/weekly-update.launchd.plist.template`，把 `{{SKILL_DIR}}` 換成本 skill 的實際路徑、`{{HOME}}` 換成家目錄，存成 `~/Library/LaunchAgents/local.weekly-update-check.plist`。要用自己的設定檔時，在 `ProgramArguments` 加上 `--config` 與路徑。
+1. 複製 `assets/weekly-update.launchd.plist.template`，把 `{{SKILL_DIR}}` 換成本 skill 的實際路徑、`{{HOME}}` 換成家目錄，存成 `~/Library/LaunchAgents/local.weekly-update-check.plist`。要用自己的設定檔時，在 `ProgramArguments` 加上 `--config` 與路徑。範本預設每週日 04:30；要換時段就改 `StartCalendarInterval` 的 `Hour` 與 `Minute`，挑一個沒有其他排程在跑的時間，因為這支腳本會重啟共用服務。
 2. 載入：`launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.weekly-update-check.plist`。
 3. 立刻試跑一次：`launchctl kickstart -k gui/$(id -u)/local.weekly-update-check`，再看報告資料夾有沒有新報告。
 4. 之後請任一 Agent（包括 AntiGravity）讀最新的報告並整理回報。

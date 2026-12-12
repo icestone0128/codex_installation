@@ -58,7 +58,7 @@
 - **MacBook Air 待 Arry**：`openai_api_key`、`fish_local_api_key` 要不要從 Mac mini 複製（12-12 先不用；kie、minimax、runpod、notion token 在 Mac mini 也還沒建）。
 - **12-12 技能自我檢查（selfcheck）**：8 個技能原報告的 A／B／C 全修；Arry 07:18 指示修復所有問題、07:36 換 Opus 重審，Opus 審查與四輪複驗找到的高中低級問題也全修（紀錄 `100_Todo/archive/技能自我檢查/20261212/後續修正.md`，該資料夾在 .gitignore 內）。三項提案已執行。刻意保留：voice-coach 無法分辨的 `‘沒關 the students’` 引號寫法。repo 兩個舊檔的個人路徑 13:55 已改成 placeholder（`969cd62`）。
 - **12-11 Engineering Methods 上游（26fa27a）**：已整合並深度核對 27 個技能，A 級 8 條、B 級 79 條全修；提案七項全部做完（12-12 01:30）。implement-spec 的主 checkout 路徑與續跑規則是本機新增的大段落，全新 Agent 推演十四輪每輪都還找得到新的邊角情況並已修，最後一輪修正只以單元測試與真 pytest 報告驗證；第一次實際用 `$implement-spec` 跑多票 spec 時要特別留意續跑與主 checkout 票。research-worker 換電腦要跑 `research/scripts/install_agent_types.py`（加 MCP 後也要重跑）。細節見 `100_Todo/backlog.md`〈Engineering Methods 上游提案（12-11）〉。
-- **12-12 外部教材提案（等 Arry 決定）**：① Claude 桌面版攔截清單實測（A 級）；② 剪輯技能的可取做法要不要自己重寫；③ Arry 本人確認主信箱與 GitHub 的兩步驟驗證方式；（`report-page` 的程式與說明骨架都已重寫，不再待決）另有約 30 條範圍內 B 級沒修：`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-12）〉。
+- **12-12 外部教材提案（剩下等 Arry 的）**：① Arry 本人確認主信箱與 GitHub 的兩步驟驗證方式；② 本機聽寫要不要預設不帶前一段文字（開關已加，要一段真人語音做對照才改預設）；③ 提案 6–9（封鎖清空檔案指令、存檔點、記憶同寫規則、每月資安提醒、稱呼與產品更名、LazyPack 12／11 的舊字樣）動到 core-rules、記憶路由或權限，未做。B 級約 30 條、Claude 桌面版封鎖清單實測、剪輯做法、`report-page` 低級項目 12-12 晚間都已完成：`100_Todo/backlog.md`〈外部教材週三深度核對提案（12-12）〉。
 - **12-09 外部教材後續**：LazyPack 53 號第 532–533 行刻意保留已提交版的影片路由兩列；`video-tool-evaluation`／`video-creation-automation`／`image-generator` 的同步由那份影片工作收工時一起做（會一併更新 53、22、30 號）。
 - **trivial_matters_of_life 那邊收工後再同步一次 LazyPack**：12-08 06:34 收工時它仍在改技能（短影音風格、個人資產索引、12 個技能各一檔），到那時為止的修改已一併同步；它之後再改的，要在它收工時跑 `sync-lazypack-embeds.py` 與 Arry 助手鏡像。
 - **Google Flow 實拍後續（12-07）**：23:30 已實拍兩鏡成功（google-flow-video 0.2.0，Arry 23:46 看過成片：可以）。23:50 依 Arry 指示清除：本機測試片資料夾移到垃圾桶；Flow 上兩個專案（flow-test-arry 與 12月 07 - 19:47）已刪除，Flow 的刪除是永久的、沒有垃圾桶（我事先誤說可以救回，記在 ad_hoc note `20261207-235500-…`）。待 Arry：到 Flow 帳戶核對這次實際扣的點數（面板寫各 12 點、共 24 點）；決定 Flow 設定「生成前需確認」要不要改成「一律」（實測沒跳確認框）；Flow 專用視窗關掉 Chrome 同步或停用 Grammarly。還沒測：直式 9:16（MacBook Air 登入與 AntiGravity 互動模式 12-12 已測通）。Flow 上另有專案「12月 08 - 00:01」（12-07 清除之後才建，可能是測試殘留），刪除是永久的，由 Arry 決定。
@@ -90,6 +90,7 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
+- 2026-12-12 20:50，Claude Code（Fable 5.2），device=Mac-mini；補完外部教材核對留下的項目：report-page 215 項（Chromium、WebKit、Firefox、手機尺寸，0 略過）、video-processing-automation 174、cross-device-sync 133、startup-sync 91、shutdown-sync 83、忽略清單 pass=136；validate 全 VALID、衛生 0 error、相容稽核 0；LazyPack `0 to change`、知識內嵌 `0 to change`、版本釘選 0、懶人包鏡像一致；Claude 桌面版封鎖清單實測 4 項都被擋。
 - 2026-12-12 16:45，Claude Code（Fable 5.2），device=Mac-mini；`report-page` 0.3.0：132 項測試通過（瀏覽器測試未 skipped），`check_report.py` 對範本 OK，對外部教材四個資料夾 40 字元以上重疊 0，LazyPack `0 to change`、55 號 `IDENTICAL=9`、版本釘選 0。
 - 2026-12-12 15:50，Claude Code（Fable 5.2），device=Mac-mini；`report-page` 0.2.0：`python-tools-python -m unittest discover -s tests` 130 項通過（瀏覽器測試未 skipped），`check_report.py` 對範本 OK，LazyPack 55 號 `IDENTICAL=9`、`0 to change`、版本釘選 0。
 - 2026-12-12 15:05，Claude Code（Fable 5.2），device=Mac-mini；外部教材週三排程（Arry 手動啟動）：整合後各技能測試通過（startup-sync 91、shutdown-sync 83、cross-device-sync 111、brainstorm 62、report-page 37、忽略清單 34），LazyPack 內嵌 `0 to change`、knowledge 內嵌 12 identical、版本釘選 0，Obsidian 懶人包 `diff -qr` 一致。

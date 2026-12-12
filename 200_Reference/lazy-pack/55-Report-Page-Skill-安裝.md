@@ -4,6 +4,7 @@
 > HTML 範本、本機存檔伺服器與規格檢查腳本都是本 repo 自行撰寫，不含任何第三方品牌頁尾。
 > 2026-12-12 起（0.2.0）改字功能與存檔伺服器整份重寫成「修字模式」：點一段文字開小框改字，頁面結構不可編輯；伺服器改用新的寫回方式、預設埠與歷史資料夾。舊版留下的 `.bak/` 資料夾不會再被使用，可自行移到垃圾桶。
 > 同日 0.3.0 重新設計技能說明的骨架：以「一頁回答三個問題」與「球在誰手上」取代原本的兩種模式與狀態用語，頁型改為挑選頁、交接頁、釐清頁。
+> 同日 0.3.1：`check_report.py` 會擋下被切壞的檔（標籤沒關、沒有內文、頁內程式語法錯）；存檔伺服器支援影音拖曳播放；修字輸入框字級不小於 16px（避免手機對焦時放大）；瀏覽器測試多了 Firefox 與手機尺寸兩組。
 
 ## 這個 Item 解決什麼
 
@@ -91,7 +92,7 @@ name: report-page
 description: "觸發：整理成一頁給我看、幫我比較方案、交代這次做了什麼、要我拍板。輸出單檔離線 HTML。"
 metadata:
   short-description: 把要人決定或驗收的事排成一頁離線 HTML
-  version: "0.3.0"
+  version: "0.3.1"
   last-updated: "2026-12-12"
 ---
 
@@ -197,6 +198,7 @@ metadata:
 | 深淺色 | 顏色變數在 `:root`、`@media (prefers-color-scheme: dark)` 裡的 `:root:not([data-theme="light"])`、`:root[data-theme="dark"]` 都有定義，頁面有切換鈕，預設跟系統 |
 | 標點 | 沒有 `font-feature-settings: "palt"`（它會把全形標點擠窄） |
 | 基本標記 | 有 `<title>` 與 viewport |
+| 檔案完整 | `<style>`、`<script>`、`<main>` 有開有關，`<body>` 與 `<main>` 裡有字，結尾的 `</body></html>` 要寫出來；本機有 `node` 時檢查頁內程式的語法。用取代改檔後切壞的頁面多半會在這裡被擋。CSS 大括號不成對、按鈕找不到對應程式、沒有 `node` 只會 WARN：看到就開頁面實際按一次 |
 
 **腳本看不到、要自己看的**：
 
@@ -211,7 +213,7 @@ metadata:
 - **怎麼用**：`assets/report-shell.html` 右上角 ✎ 進出修字模式（窄螢幕時按鈕排在畫面底部）。修字只作用在 `<main>` 裡的文字，報告內容要放在 `<main>` 裡。要點在字上才會開小框，點空白處沒有反應；Enter 完成、Esc 取消、點頁面其他地方也算完成。改過之後「存檔」鈕會一直留著並帶一個圓點，直到存好為止；也可以按 ⌘S／Ctrl+S。
 - **改得到什麼**：一次只改一小段文字的字，標籤、表格列、圖表這些結構都碰不到，按錯鍵頂多改壞那幾個字；貼進來的格式或標記也只會變成純文字。一句話中間夾了粗體或標籤時，前、中、後是三段，各點各改。不能改的有：程式碼區（`pre`、`code`）、按鈕、SVG 圖裡的字、表單欄位、保留原始換行的段落（`white-space: pre*`），以及加了 `data-no-fix` 的區塊；要刪整段、改結構或改這些地方，交給 Agent。
 - **存的是什麼**：當下頁面整理過的一份：不含修字小框與提示、不含深淺色的指定（`<html>` 上的 `data-theme` 一律拿掉，回到跟隨系統），摺疊區維持開檔時的狀態，不換行空白與全形空白原樣保留。第一次存檔後，瀏覽器會把標記寫成它的標準寫法（例如 `data-copy` 變成 `data-copy=""`），內容不變，之後靜態頁每次存檔都一致。兩種情況要先知道：頁面裡若有程式在載入後產生內容，產生出來的東西會被一起存進去；瀏覽器外掛（翻譯、深色、文法檢查）往頁面塞的東西也會。修字時用沒有這類外掛的視窗，存完用 `check_report.py` 再看一次。
-- **寫回原檔**：替使用者執行 `python3 scripts/serve_report.py <報告資料夾>`（預設埠 8642，被占用時加 `--port <別的埠>`），把它印出的網址給使用者；子資料夾裡的報告也會列出。它只聽 `127.0.0.1`，只覆蓋資料夾裡已經存在的 `.html`，覆蓋前把上一版放進 `_history/`（檔名帶子資料夾與時間，不會互相蓋掉）；`_history/`、點開頭的檔案與通往它們的連結都不對外提供。它是給看報告與改字用的：檔案整個讀進記憶體、不支援影片拖曳播放需要的分段讀取，大型影音請直接開檔看。
+- **寫回原檔**：替使用者執行 `python3 scripts/serve_report.py <報告資料夾>`（預設埠 8642，被占用時加 `--port <別的埠>`），把它印出的網址給使用者；子資料夾裡的報告也會列出。它只聽 `127.0.0.1`，只覆蓋資料夾裡已經存在的 `.html`，覆蓋前把上一版放進 `_history/`（檔名帶子資料夾與時間，不會互相蓋掉）；`_history/`、點開頭的檔案與通往它們的連結都不對外提供。影音可以拖曳播放（支援單段的分段讀取）；整份檔案仍會讀進記憶體，幾百 MB 以上的影音請直接開檔看。
 - **寫不回去時**：直接雙擊開檔（網址是 `file://`）、伺服器拒絕，或頁面不是從這台電腦的 `127.0.0.1`／`localhost` 開的（這種情況不會送出寫回請求），都會改成下載一份新檔，原檔不變；提示會留在畫面上直到點掉，而且仍算「未存檔」，關頁面前瀏覽器會再問一次。
 - **拿掉修字的時機**：判準只有一個——讀者改了字會不會讓頁面變成錯的。數字要和來源一致的頁面、給外部看的頁面都屬於這種。刪掉 `data-fix-toggle` 與 `data-fix-keep` 兩顆按鈕即可，其餘功能照常。
 - **交付前**：開修字模式，頁面上用到的每一種元件各改一個字再存檔，然後對存出來的檔跑一次 `check_report.py`。剛進修字模式時左下角的提示不擋點擊，可以直接點它後面的字。
@@ -254,7 +256,7 @@ metadata:
 
 ## 三 Agent 執行
 
-- 共用步驟：用 `assets/report-shell.html` 起手，寫完跑 `scripts/check_report.py`，再用瀏覽器看淺色、深色與窄螢幕。改了範本或 `scripts/serve_report.py` 之後跑 `python-tools-python -m unittest discover -s tests`：其中 `test_fix_mode_browser.py` 用 Playwright 開真瀏覽器測修字與存檔，沒有 Playwright 時會顯示 skipped，那就不算測過。
+- 共用步驟：用 `assets/report-shell.html` 起手，寫完跑 `scripts/check_report.py`，再用瀏覽器看淺色、深色與窄螢幕。改了範本或 `scripts/serve_report.py` 之後跑 `python-tools-python -m unittest discover -s tests`：其中 `test_fix_mode_browser.py` 用 Playwright 開 Chromium、WebKit、Firefox 與手機尺寸的 WebKit 測修字與存檔；哪一個顯示 skipped，那一個就不算測過（缺瀏覽器時執行 `python-tools-python -m playwright install firefox` 這類指令補上）。手機尺寸那組不是真的 iOS：對焦放大與螢幕鍵盤要拿實機看。
 - Codex adapter：用可用的瀏覽器工具或 `playwright` skill 截圖檢查；需要寫回原檔時用 `scripts/serve_report.py`。
 - Claude adapter：同上；Claude Code 桌面版可用內建瀏覽器預覽。使用者要一個可分享的私人連結時，可另外發布成 Artifact，但本機檔仍要留一份。
 - AntiGravity adapter：用內建瀏覽器開啟本機檔檢查；寫回原檔同樣用 `scripts/serve_report.py`。
@@ -630,6 +632,8 @@ footer{margin-top:48px;padding:14px 0 0;font-size:.82rem;color:var(--muted);bord
     box.value = tidy(node.nodeValue);
     box.style.font = look.font;
     box.style.letterSpacing = look.letterSpacing;
+    /* a phone zooms the whole page in when a field with text under 16px takes focus */
+    if (parseFloat(look.fontSize) < 16) box.style.fontSize = "16px";
     var room = document.documentElement.clientWidth;
     var width = Math.min(Math.max(area.width + 44, 180), room - 16);
     var left = Math.max(8, Math.min(area.left, room - width - 8));
@@ -935,7 +939,13 @@ cat > "{{SYNC_ROOT}}/skills/report-page/references/visual-patterns.md" <<'AGENT_
 - 並排的卡片欄位不一樣多，或順序不同，讀者得自己對。
 - 表格、清單與長句置中；只有標題與短句適合置中。
 - 提醒框超過兩個。真正重要的話放進結論句。
-- 標點被擠窄（開了 `palt`），或為了某個效果內嵌了整套字型。頁面用系統字型；真的要比較字型本身才內嵌，而且先確認那款字的授權允許網頁內嵌、只放頁面用到的字（`fontTools` 的子集工具可以切）。
+- 標點被擠窄（開了 `palt`），或為了某個效果內嵌了整套字型。頁面用系統字型；真的要比較字型本身才內嵌，而且先確認那款字的授權允許網頁內嵌、只放頁面用到的字。切法（要有 `uv`；第一次執行會從 PyPI 抓 `fonttools` 與 `brotli`，不會裝進系統）：
+
+  ```bash
+  uvx --from fonttools --with brotli pyftsubset <字型檔> --text-file=<頁面用到的字.txt> --flavor=woff2 --output-file=<輸出.woff2>
+  ```
+
+  把頁面會出現的字存成一個文字檔再切；切完用 `base64 -i <輸出.woff2>` 轉成文字，放進 `@font-face` 的 `src:url(data:font/woff2;base64,…)`。切完先看檔案大小：幾十個字通常只有幾 KB，上百 KB 代表沒切到。
 AGENT_LAZYPACK_REPORT_PAGE_REFERENCES_VISUAL_PATTERNS_MD_3861DC5CDF
 
 # report-page/scripts/check_report.py
@@ -954,7 +964,14 @@ FAIL (exit 1):
   - uses font-feature-settings "palt"
   - lacks dark-mode tokens in all three places, or lacks a theme toggle
   - lacks <title> or a viewport meta tag
+  - is structurally cut off (what a bad search-and-replace on the file leaves behind):
+    a <style>, <script> or <main> that never closes, no <body>, no closing </body> or
+    </html>, a <body> or <main> with no readable text, or an inline script that does
+    not parse (checked with `node --check`; without node this is a WARN saying so)
 WARN:
+  - CSS whose braces do not pair up, or a theme or fix button with no plain inline
+    script that mentions it (both can be a cut-off file, both can be a page written
+    another way, so look before shipping)
   - file larger than 1.5 MB, or a single base64 image larger than 200 KB
   - a <details> whose <summary> only says "more" instead of what it reveals
   - a left border 3px or wider (border-left, border-left-width, border-inline-start):
@@ -974,7 +991,12 @@ from __future__ import annotations
 
 import html
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
+from collections import Counter
+from html.parser import HTMLParser
 from pathlib import Path
 
 NET = r"(?:https?:)?//"  # also catches protocol-relative //cdn.example.com
@@ -1047,6 +1069,124 @@ def external_links(text: str) -> int:
     return count
 
 
+class Outline(HTMLParser):
+    """Counts opening and closing tags, and the readable characters inside <body>."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.opened: Counter = Counter()
+        self.closed: Counter = Counter()
+        self.readable = 0
+        self.main_readable = 0
+        self.in_main = 0
+        self.inside: list[str] = []
+        self.css: list[str] = []
+        self.scripts: list[str] = []
+        self.plain_script = False
+        self.buttons: set = set()
+
+    def handle_starttag(self, tag, attrs):
+        self.opened[tag] += 1
+        names = {name for name, _ in attrs}
+        self.buttons |= names & {"data-theme-toggle", "data-fix-toggle", "data-fix-keep"}
+        if tag == "main":
+            self.in_main += 1
+        if tag == "script":
+            kind = (dict(attrs).get("type") or "").strip().lower()
+            self.plain_script = "src" not in names and kind in {"", "text/javascript", "application/javascript"}
+        if tag in {"body", "style", "script"}:
+            self.inside.append(tag)
+
+    def handle_endtag(self, tag):
+        self.closed[tag] += 1
+        if tag == "main" and self.in_main:
+            self.in_main -= 1
+        if tag in self.inside:
+            while self.inside and self.inside.pop() != tag:
+                pass
+
+    def handle_data(self, data):
+        where = self.inside[-1] if self.inside else ""
+        if where == "body":
+            self.readable += len(data.strip())
+            if self.in_main:
+                self.main_readable += len(data.strip())
+        elif where == "style":
+            self.css.append(data)
+        elif where == "script" and self.plain_script:
+            self.scripts.append(data)
+
+
+def script_errors(scripts: list[str]) -> list[str]:
+    """Syntax errors in inline scripts, found by `node --check`; nothing when node is missing."""
+    node = shutil.which("node")
+    found: list[str] = []
+    if not node:
+        return found
+    for number, body in enumerate(scripts, 1):
+        if not body.strip():
+            continue
+        with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as draft:
+            draft.write(body)
+        try:
+            ran = subprocess.run([node, "--check", draft.name], capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        finally:
+            Path(draft.name).unlink(missing_ok=True)
+        if ran.returncode:
+            reason = next((ln.strip() for ln in ran.stderr.splitlines() if "Error" in ln), "syntax error")
+            found.append(f"inline script {number} does not parse ({reason}); part of it is probably missing")
+    return found
+
+
+CSS_STRING = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'")
+
+
+def structure_problems(raw: str) -> list[str]:
+    """Say how the document is cut off or unbalanced, if it is (these fail the check)."""
+    return structure_findings(raw)[0]
+
+
+def structure_findings(raw: str) -> tuple[list[str], list[str]]:
+    """(problems that fail the check, doubts that only warn)."""
+    outline = Outline()
+    outline.feed(raw)
+    outline.close()
+    found: list[str] = []
+    for tag in ("style", "script", "main"):
+        if outline.opened[tag] != outline.closed[tag]:
+            found.append(f"<{tag}> opens {outline.opened[tag]} time(s) but closes {outline.closed[tag]}; "
+                         "the rest of the file is being read as part of it")
+    if not outline.opened["body"]:
+        found.append("no <body>; the page content is missing or sits inside an unclosed block")
+    else:
+        for tag in ("body", "html"):
+            if not outline.closed[tag]:
+                found.append(f"no closing </{tag}>; the file looks cut off")
+        if not outline.readable:
+            found.append("<body> has no readable text")
+        elif outline.opened["main"] and not outline.main_readable:
+            found.append("<main> has no readable text")
+    doubts: list[str] = []
+    css = CSS_STRING.sub("", BLOCK_COMMENT.sub("", "".join(outline.css)))
+    if css.count("{") != css.count("}"):
+        doubts.append(f"CSS has {css.count('{')} opening and {css.count('}')} closing braces; "
+                      "check that no rule was cut off")
+    code = "".join(outline.scripts)
+    if "data-theme-toggle" in outline.buttons and "data-theme" not in code:
+        doubts.append("a theme button is on the page but no plain inline script mentions it; "
+                      "check that the button still works")
+    if outline.buttons & {"data-fix-toggle", "data-fix-keep"} and "data-fix-toggle" not in code:
+        doubts.append("fix-mode buttons are on the page but no plain inline script mentions them; "
+                      "check that fix mode still works")
+    if any(body.strip() for body in outline.scripts) and not shutil.which("node"):
+        doubts.append("node is not installed, so inline scripts were not parsed; "
+                      "open the page and try its buttons")
+    found.extend(script_errors(outline.scripts))
+    return found, doubts
+
+
 def check(path: Path) -> tuple[list[str], list[str]]:
     fails: list[str] = []
     warns: list[str] = []
@@ -1054,6 +1194,9 @@ def check(path: Path) -> tuple[list[str], list[str]]:
     text = prepare(raw)
     low = text.lower()
 
+    broken, doubts = structure_findings(raw)
+    fails.extend(broken)
+    warns.extend(doubts)
     links = external_links(text)
     if links:
         fails.append(f"external <link> (stylesheet, font or icon): {links} found")
@@ -1181,6 +1324,7 @@ import contextlib
 import html
 import mimetypes
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -1198,6 +1342,7 @@ MARK = "X-Report-Writer"
 # sent with every reply: pages are re-read from disk each time, and types are never guessed
 ALWAYS = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
           "Cross-Origin-Resource-Policy": "same-origin"}
+SPAN = re.compile(r"bytes=(\d{0,18})-(\d{0,18})")  # one span only; a list of spans gets the whole file
 WRITING = threading.Lock()  # one write at a time, so two saves cannot mix their files
 
 
@@ -1278,10 +1423,44 @@ class LocalServer(web.ThreadingHTTPServer):
     daemon_threads = True
 
 
+def local_names(port: int) -> tuple[set, set]:
+    """The Host values and the Origin values that mean this server.
+
+    A browser leaves ":80" out of both headers, so on port 80 the bare names count too.
+    """
+    hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    if port == 80:
+        hosts |= {"127.0.0.1", "localhost"}
+    return hosts, {f"http://{h}" for h in hosts}
+
+
+def wanted_slice(header: str, size: int):
+    """Read a Range header that asks for one span of bytes.
+
+    Returns (first, last) for a span inside the file, None when the header is absent, is a
+    form this server does not handle or ends before it starts (the whole file is sent
+    then), and raises Refuse(416) when the span starts past the end.
+    """
+    found = SPAN.fullmatch(header.strip()) if header else None
+    if not found or not (found.group(1) or found.group(2)):
+        return None
+    if not found.group(1):  # "-500": the last 500 bytes
+        tail = int(found.group(2))
+        if tail == 0:
+            raise Refuse(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE, "that span is empty")
+        return max(size - tail, 0), size - 1
+    first = int(found.group(1))
+    last = int(found.group(2)) if found.group(2) else size - 1
+    if found.group(2) and last < first:
+        return None
+    if first >= size:
+        raise Refuse(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE, "that span is outside the file")
+    return first, min(last, size - 1)
+
+
 def build_handler(root: Path, port: int):
     """port is the port the server really listens on; Host and Origin must name it."""
-    hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
-    origins = {f"http://{h}" for h in hosts}
+    hosts, origins = local_names(port)
 
     class ReportHandler(web.BaseHTTPRequestHandler):
         server_version = "report-page"
@@ -1289,9 +1468,9 @@ def build_handler(root: Path, port: int):
         timeout = 30  # a client that stops sending does not hold a thread for ever
 
         # ---- replies -------------------------------------------------------
-        def send_bytes(self, status: HTTPStatus, body: bytes, ctype: str) -> None:
+        def send_bytes(self, status: HTTPStatus, body: bytes, ctype: str, **extra) -> None:
             self.send_response(status)
-            fields = {"Content-Type": ctype, "Content-Length": str(len(body)), **ALWAYS}
+            fields = {"Content-Type": ctype, "Content-Length": str(len(body)), **ALWAYS, **extra}
             for name, value in fields.items():
                 self.send_header(name, value)
             self.end_headers()
@@ -1334,13 +1513,31 @@ def build_handler(root: Path, port: int):
                 ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
                 if ctype.startswith("text/") or ctype in ("application/javascript", "application/json"):
                     ctype += "; charset=utf-8"
-                self.send_bytes(HTTPStatus.OK, target.read_bytes(), ctype)
+                self.send_file(target, ctype)
             except Refuse as no:
                 self.send_note(no.status, error=no.reason)
             except OSError as err:
                 self.send_note(HTTPStatus.INTERNAL_SERVER_ERROR, error=f"cannot read: {err.strerror or err}")
 
         do_HEAD = do_GET  # noqa: N815
+
+        def send_file(self, target: Path, ctype: str) -> None:
+            """Send the file, or only the span a media player asked for (so seeking works)."""
+            size = target.stat().st_size
+            try:
+                span = wanted_slice(self.headers.get("Range", ""), size) if size else None
+            except Refuse as no:  # tell the player how long the file really is
+                body = dumps({"error": no.reason}).encode("utf-8")
+                return self.send_bytes(no.status, body, "application/json; charset=utf-8",
+                                       **{"Content-Range": f"bytes */{size}"})
+            if span is None:
+                return self.send_bytes(HTTPStatus.OK, target.read_bytes(), ctype, **{"Accept-Ranges": "bytes"})
+            first, last = span
+            with target.open("rb") as handle:
+                handle.seek(first)
+                piece = handle.read(last - first + 1)
+            self.send_bytes(HTTPStatus.PARTIAL_CONTENT, piece, ctype,
+                            **{"Accept-Ranges": "bytes", "Content-Range": f"bytes {first}-{last}/{size}"})
 
         def listing(self, folder: Path) -> bytes:
             rel = folder.relative_to(root).as_posix()
@@ -1445,6 +1642,7 @@ chmod +x "{{SYNC_ROOT}}/skills/report-page/scripts/serve_report.py"
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/report-page/tests/test_check_report.py")"
 cat > "{{SYNC_ROOT}}/skills/report-page/tests/test_check_report.py" <<'AGENT_LAZYPACK_REPORT_PAGE_TESTS_TEST_CHECK_REPORT_PY_01D457B727'
 """check_report.py 的測試。執行：cd skills/report-page && python3 -m unittest discover -s tests"""
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1465,7 +1663,7 @@ BASE = """<!doctype html><html><head><meta charset="utf-8"><title>測試報告</
 @media (prefers-color-scheme: dark){/* 跟隨系統 */ :root:not([data-theme="light"]){--text:#eee}}
 :root[data-theme="dark"]{--text:#eee}
 %s
-</style></head><body><button data-theme-toggle>切換</button>%s</body></html>
+</style></head><body><button data-theme-toggle>切換</button>%s<script>document.querySelector('[data-theme-toggle]');</script></body></html>
 """
 
 
@@ -1611,17 +1809,17 @@ class EveryFailRuleTest(unittest.TestCase):
 
     def test_no_dark_media_block(self):
         html = (f'<html><head>{GOOD_HEAD}<style>:root[data-theme="dark"]{{--t:#eee}}</style></head>'
-                '<body><button data-theme-toggle>t</button></body></html>')
+                '<body><button data-theme-toggle>t</button><script>document.querySelector("[data-theme-toggle]");</script></body></html>')
         self.assert_only(html, "prefers-color-scheme")
 
     def test_dark_media_block_without_light_guard(self):
         html = (f'<html><head>{GOOD_HEAD}<style>@media (prefers-color-scheme: dark){{:root{{--t:#eee}}}}'
-                ' :root[data-theme="dark"]{--t:#eee}</style></head><body><button data-theme-toggle>t</button></body></html>')
+                ' :root[data-theme="dark"]{--t:#eee}</style></head><body><button data-theme-toggle>t</button><script>document.querySelector("[data-theme-toggle]");</script></body></html>')
         self.assert_only(html, "guard")
 
     def test_no_manual_dark_block(self):
         html = (f'<html><head>{GOOD_HEAD}<style>@media (prefers-color-scheme: dark)'
-                '{html:root:not([data-theme="light"]){--t:#eee}}</style></head><body><button data-theme-toggle>t</button></body></html>')
+                '{html:root:not([data-theme="light"]){--t:#eee}}</style></head><body><button data-theme-toggle>t</button><script>document.querySelector("[data-theme-toggle]");</script></body></html>')
         self.assert_only(html, 'data-theme="dark"')
 
     def test_no_toggle(self):
@@ -1666,14 +1864,14 @@ class HiddenNetworkLoadTest(unittest.TestCase):
 
     def test_dark_tokens_only_in_html_comment_fail(self):
         html = (f'<html><head>{GOOD_HEAD}<!-- @media (prefers-color-scheme: dark) '
-                'html:root:not([data-theme="light"]) :root[data-theme="dark"] data-theme-toggle --></head><body></body></html>')
+                'html:root:not([data-theme="light"]) :root[data-theme="dark"] data-theme-toggle --></head><body><p>內容</p></body></html>')
         got = fails_of(html)
         self.assertEqual(len(got), 3, got)
 
     def test_dark_tokens_only_in_css_comment_fail(self):
         html = (f'<html><head>{GOOD_HEAD}<style>/* :root[data-theme="dark"]{{--t:#eee}} */'
                 '@media (prefers-color-scheme: dark){html:root:not([data-theme="light"]){--t:#eee}}</style>'
-                '</head><body><button data-theme-toggle>t</button></body></html>')
+                '</head><body><button data-theme-toggle>t</button><script>document.querySelector("[data-theme-toggle]");</script></body></html>')
         self.assertEqual(len(fails_of(html)), 1)
 
     def test_commented_out_thick_border_does_not_warn(self):
@@ -1681,6 +1879,104 @@ class HiddenNetworkLoadTest(unittest.TestCase):
             path = Path(folder) / "report.html"
             path.write_text(page("/* .a{border-left:4px solid red} */"), encoding="utf-8")
             self.assertEqual(cr.check(path), ([], []))
+
+
+class StructureTest(unittest.TestCase):
+    def problems(self, text):
+        return cr.structure_problems(text)
+
+    def doubts(self, text):
+        return cr.structure_findings(text)[1]
+
+    def test_the_shell_and_the_base_page_are_whole(self):
+        self.assertEqual(self.problems(SHELL.read_text(encoding="utf-8")), [])
+        self.assertEqual(self.problems(page(body="<main><p>內容</p></main>")), [])
+
+    def test_style_that_never_closes(self):
+        cut = page(body="<p>內容</p>").replace("</style>", "", 1)
+        found = self.problems(cut)
+        self.assertTrue(any("<style> opens 1 time(s) but closes 0" in f for f in found), found)
+        self.assertTrue(any("no <body>" in f for f in found), found)
+
+    def test_script_that_never_closes(self):
+        whole = page(body="<p>內容</p>")
+        cut = whole[: whole.rindex("</script>")] + "</body></html>"
+        found = self.problems(cut)
+        self.assertTrue(any("<script> opens 1" in f for f in found), found)
+
+    def test_file_cut_before_the_end(self):
+        whole = page(body="<p>內容</p>")
+        found = self.problems(whole[: whole.index("</body>")])
+        self.assertEqual(sorted(found), ["no closing </body>; the file looks cut off",
+                                         "no closing </html>; the file looks cut off"])
+
+    def test_body_with_nothing_to_read(self):
+        found = self.problems("<!doctype html><html><head><title>t</title><style>p{color:red}</style></head>"
+                              "<body><script>var a = 1;</script></body></html>")
+        self.assertEqual(found, ["<body> has no readable text"])
+
+    def test_closing_tag_text_inside_a_script_string_is_fine(self):
+        body = '<p>內容</p><script>var s = "<style>" + "<body>";</script>'
+        self.assertEqual(self.problems(page(body=body)), [])
+
+    def cut(self, start_mark, end_mark, keep=""):
+        text = SHELL.read_text(encoding="utf-8")
+        start = text.index(start_mark)
+        return text[:start] + keep + text[text.index(end_mark, start):]
+
+    def test_main_removed_or_left_open(self):
+        gone = self.cut("<main", "</main>").replace("</main>", "", 1)
+        self.assertEqual(self.problems(gone), [])  # a page may do without <main>...
+        emptied = self.cut("<main", "</main>", "<main>")
+        self.assertIn("<main> has no readable text", self.problems(emptied))  # ...but not an empty one
+        text = SHELL.read_text(encoding="utf-8")
+        self.assertTrue(any("<main> opens 1" in f for f in self.problems(text.replace("</main>", "", 1))))
+
+    def test_css_cut_in_the_middle(self):
+        text = SHELL.read_text(encoding="utf-8")
+        start = text.index("{", text.index("<style"))
+        cut = text[:start + 1] + text[text.index("}", start) + 1:]
+        self.assertEqual(self.problems(cut), [])  # it warns, it does not fail
+        self.assertTrue(any("CSS has" in f for f in self.doubts(cut)))
+        quoted = text.replace("</style>", '.zz::before{content:"{"}</style>', 1)
+        self.assertEqual([d for d in self.doubts(quoted) if "CSS has" in d], [])
+
+    def test_buttons_without_their_script(self):
+        text = SHELL.read_text(encoding="utf-8")
+        first, last = text.rindex("<script"), text.rindex("</script>") + len("</script>")
+        bare = text[:first] + text[last:]
+        self.assertEqual(self.problems(bare), [])
+        found = " / ".join(self.doubts(bare))
+        self.assertIn("a theme button is on the page", found)
+        self.assertIn("fix-mode buttons are on the page", found)
+        module = page(body="<p>內容</p>").replace("<script>", '<script type="module">', 1)
+        self.assertEqual(self.problems(module), [])  # a page written another way is not failed
+
+    def test_without_node_it_says_scripts_were_not_parsed(self):
+        from unittest import mock
+        with mock.patch.object(cr.shutil, "which", return_value=None):
+            fails, doubts = cr.structure_findings(page(body="<p>內容</p>"))
+        self.assertEqual(fails, [])
+        self.assertTrue(any("node is not installed" in d for d in doubts), doubts)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed, so scripts are not parsed")
+    def test_script_cut_in_the_middle(self):
+        text = SHELL.read_text(encoding="utf-8")
+        first = text.rindex("<script")
+        middle = first + (text.rindex("</script>") - first) // 2
+        found = self.problems(text[:middle] + text[text.rindex("</script>"):])
+        self.assertTrue(any("does not parse" in f for f in found), found)
+        data = page(body='<p>內容</p><script type="application/json">{"a": </script>')
+        self.assertEqual(self.problems(data), [])  # only plain scripts are parsed
+
+    def test_a_cut_shell_fails_the_whole_check(self):
+        text = SHELL.read_text(encoding="utf-8")
+        start, end = text.index("the main element"), text.index("<main")
+        with tempfile.TemporaryDirectory() as tmp:
+            broken = Path(tmp) / "broken.html"
+            broken.write_text(text[:start] + text[end:], encoding="utf-8")
+            fails, _ = cr.check(broken)
+        self.assertTrue(any("<style>" in f for f in fails), fails)
 
 
 class FalseFailTest(unittest.TestCase):
@@ -1720,6 +2016,7 @@ cat > "{{SYNC_ROOT}}/skills/report-page/tests/test_fix_mode_browser.py" <<'AGENT
 執行：cd skills/report-page && python-tools-python -m unittest tests.test_fix_mode_browser -v
 （用一般 python3 跑、而它沒有 playwright 時，會看到 skipped。）
 """
+import os
 import re
 import shutil
 import sys
@@ -1746,22 +2043,31 @@ TITLE = "報告標題：看完這頁要請你決定什麼"
 
 class FixModeMixin:
     engine = ""
+    device = ""  # a Playwright device name, to run the same tests at a phone's size with touch
 
     @classmethod
     def setUpClass(cls):
         if sync_playwright is None:
             raise unittest.SkipTest("playwright is not installed for this interpreter")
         cls.pw = sync_playwright().start()
+        cls.home = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # macOS guards a "Downloads" folder
+        how = {}
+        if cls.engine == "firefox":
+            # the test build of Firefox stops with "Could not find profile folder" when it may not
+            # set up its folders under the real home; a throwaway home keeps it out of there
+            how["env"] = {**os.environ, "HOME": cls.home.name, "CFFIXED_USER_HOME": cls.home.name}
         try:
-            cls.browser = getattr(cls.pw, cls.engine).launch()
+            cls.browser = getattr(cls.pw, cls.engine).launch(**how)
         except Exception as err:  # browser binary missing
             cls.pw.stop()
+            cls.home.cleanup()
             raise unittest.SkipTest(f"{cls.engine} cannot start: {str(err).splitlines()[0]}")
 
     @classmethod
     def tearDownClass(cls):
         cls.browser.close()
         cls.pw.stop()
+        cls.home.cleanup()
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -1770,7 +2076,8 @@ class FixModeMixin:
         shutil.copyfile(SHELL, self.root / "report.html")
         shutil.copyfile(SHELL, self.root / "sub" / "index.html")
         self.srv = LiveServer(self.root)
-        self.ctx = self.browser.new_context(accept_downloads=True)
+        look = dict(self.pw.devices[self.device]) if self.device else {}
+        self.ctx = self.browser.new_context(accept_downloads=True, **look)
         self.page = self.ctx.new_page()
         self.errors = []
         self.page.on("pageerror", lambda e: self.errors.append(str(e)))
@@ -2155,6 +2462,19 @@ class FixModeMixin:
         self.assertIn("<h1>直接開檔</h1>", got)
         self.assertEqual(self.saved(), original)
 
+    def test_box_text_is_never_smaller_than_16px(self):
+        # a phone zooms the page in when a field with smaller text takes focus
+        self.fix_on()
+        before = self.page.evaluate("parseFloat(getComputedStyle(document.querySelector('.meta')).fontSize)")
+        self.assertLess(before, 16, "pick a sample text that really is small")
+        self.open_box(".meta", {"x": 10, "y": 8})
+        size = self.page.evaluate("parseFloat(getComputedStyle(document.querySelector('textarea.fix-box')).fontSize)")
+        self.assertGreaterEqual(size, 16)
+        self.page.keyboard.press("Escape")
+        self.open_box("main h1")
+        big = self.page.evaluate("parseFloat(getComputedStyle(document.querySelector('textarea.fix-box')).fontSize)")
+        self.assertGreater(big, 20, "larger text keeps its own size")
+
     def test_page_without_fix_buttons_still_works(self):
         text = re.sub(r'<button class="tool (?:fix|keep)"[^>]*>[^<]*</button>\n?', "", self.saved())
         self.assertNotIn("<button class=\"tool fix\"", text)
@@ -2175,6 +2495,17 @@ class ChromiumFixModeTest(FixModeMixin, unittest.TestCase):
 
 class WebKitFixModeTest(FixModeMixin, unittest.TestCase):
     engine = "webkit"
+
+
+class FirefoxFixModeTest(FixModeMixin, unittest.TestCase):
+    engine = "firefox"
+
+
+class PhoneSizeFixModeTest(FixModeMixin, unittest.TestCase):
+    """WebKit at an iPhone's viewport, pixel ratio and touch setting. It is not iOS Safari:
+    the zoom on focus and the on-screen keyboard only exist on a real phone."""
+    engine = "webkit"
+    device = "iPhone 13"
 
 
 if __name__ == "__main__":
@@ -2270,6 +2601,52 @@ class ServeReportTest(unittest.TestCase):
         self.assertEqual(self.srv.call("GET", "/notes.txt")[0], 200)
         self.assertEqual(self.srv.call("GET", "/中文 報告.html")[0], 200)
         self.assertEqual(self.srv.call("GET", "/missing.html")[0], 404)
+
+    def ranged(self, span, path="/notes.txt"):
+        conn = http.client.HTTPConnection("127.0.0.1", self.srv.port, timeout=5)
+        try:
+            conn.request("GET", path, headers={"Range": span})
+            res = conn.getresponse()
+            return res.status, res.read(), res.getheader("Content-Range"), res.getheader("Accept-Ranges")
+        finally:
+            conn.close()
+
+    def test_get_sends_only_the_span_asked_for(self):
+        (self.root / "notes.txt").write_text("0123456789", encoding="utf-8")
+        self.assertEqual(self.ranged("bytes=2-5"), (206, b"2345", "bytes 2-5/10", "bytes"))
+        self.assertEqual(self.ranged("bytes=7-"), (206, b"789", "bytes 7-9/10", "bytes"))
+        self.assertEqual(self.ranged("bytes=-3"), (206, b"789", "bytes 7-9/10", "bytes"))
+        self.assertEqual(self.ranged("bytes=8-99"), (206, b"89", "bytes 8-9/10", "bytes"))
+        self.assertEqual(self.ranged("bytes=-99")[:3], (206, b"0123456789", "bytes 0-9/10"))
+
+    def test_get_span_outside_the_file_is_refused(self):
+        (self.root / "notes.txt").write_text("0123456789", encoding="utf-8")
+        for span in ("bytes=10-", "bytes=10-12", "bytes=50-60", "bytes=-0"):
+            status, _, where, _ = self.ranged(span)
+            self.assertEqual((status, where), (416, "bytes */10"), span)
+
+    def test_get_span_forms_it_does_not_handle_get_the_whole_file(self):
+        (self.root / "notes.txt").write_text("0123456789", encoding="utf-8")
+        for span in ("bytes=0-1,4-5", "items=0-1", "bytes=-", "bytes=a-b", "", "bytes=5-2",
+                     "bytes=" + "9" * 5000 + "-", "bytes=0-" + "9" * 5000, "bytes=-" + "9" * 5000):
+            status, data, where, accepts = self.ranged(span)
+            self.assertEqual((status, data, where, accepts), (200, b"0123456789", None, "bytes"), span[:30])
+
+    def test_get_span_of_an_empty_file_is_the_empty_file(self):
+        (self.root / "notes.txt").write_text("", encoding="utf-8")
+        self.assertEqual(self.ranged("bytes=0-5")[:3], (200, b"", None))
+
+    def test_get_span_still_cannot_reach_hidden_files(self):
+        self.assertEqual(self.ranged("bytes=0-2", "/.env")[0], 403)
+
+    def test_names_that_mean_this_server(self):
+        hosts, origins = sr.local_names(8642)
+        self.assertEqual(hosts, {"127.0.0.1:8642", "localhost:8642"})
+        self.assertEqual(origins, {"http://127.0.0.1:8642", "http://localhost:8642"})
+        hosts, origins = sr.local_names(80)
+        self.assertEqual(hosts, {"127.0.0.1:80", "localhost:80", "127.0.0.1", "localhost"})
+        self.assertIn("http://localhost", origins)
+        self.assertNotIn("127.0.0.1", sr.local_names(8080)[0])
 
     def test_get_folder_lists_html_files(self):
         status, data, _ = self.srv.call("GET", "/")

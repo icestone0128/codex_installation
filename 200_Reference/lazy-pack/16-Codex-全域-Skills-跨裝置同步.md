@@ -760,7 +760,7 @@ Policy:
 - Shutdown does not pull or apply remote changes.
 - Agents that do not install a shared MCP should remove it from `required_everywhere`; otherwise every checkpoint reports it missing.
 - `scripts/prepare-history-scrub.sh` (with `scrub-history.pl`) prepares and verifies a history rewrite that removes unwanted wording from a branch, in a throwaway clone. It never pushes; force-push and `reset --hard` stay with the repository owner.
-- Both phases end with `scripts/audit-agent-parity.py` (read-only). It checks the MCPs listed in `assets/agent-mcp-parity.json` `required_everywhere` exist in Claude (`~/.claude.json`, `~/.claude/settings.json`), Codex (`config.toml` `mcp_servers`) and AntiGravity (`~/.gemini/config/mcp_config.json`); that Codex plugins listed under `duplicate_codex_plugins` are disabled; that no `AGENTS.override.md` sits in `CODEX_HOME` or between the project root and its git root; and which permission mode the Codex desktop menu stores in `CODEX_HOME/.codex-global-state.json` (`custom` follows `config.toml`; any preset replaces its approval and sandbox settings and is reported as `overrides_config=yes`). It also warns (never fails) about project-level skills in `.claude/skills`, `.agents/skills` or `000_Agent/skills` that share a name with a global skill (`SKILL_DUP`; pass intentional mirrors with `--allow-skill-dup a,b`), about `~/.gemini/antigravity/mcp_config.json` differing from `~/.gemini/config/mcp_config.json` (`AGY_MCP_DUP`), and lists cloud-sync conflict copies under the sync root such as `name 2.md` or `name (1).md` next to `name.md` (`DRIVE_CONFLICTS`; listed only, never deleted; resolve each by comparing with the original first). `CODEX_RULES_LOADED` (warning only) runs `codex debug prompt-input`, which builds the prompt locally without calling a model, and checks that the last non-empty line of the file `~/.codex/AGENTS.md` resolves to reaches the prompt; `warn=last-line-missing` means Codex probably cut the rules short, so shorten `core-rules.md` or move sections out; it is skipped without the codex command. It prints server and mode names only, never URLs, args or env. Add a new shared MCP to `required_everywhere` only after all three adapters are configured.
+- Both phases end with `scripts/audit-agent-parity.py` (read-only). It checks the MCPs listed in `assets/agent-mcp-parity.json` `required_everywhere` exist in Claude (`~/.claude.json`, `~/.claude/settings.json`), Codex (`config.toml` `mcp_servers`) and AntiGravity (`~/.gemini/config/mcp_config.json`); that Codex plugins listed under `duplicate_codex_plugins` are disabled; that no `AGENTS.override.md` sits in `CODEX_HOME` or between the project root and its git root; and which permission mode the Codex desktop menu stores in `CODEX_HOME/.codex-global-state.json` (`custom` follows `config.toml`; any preset replaces its approval and sandbox settings and is reported as `overrides_config=yes`). It also warns (never fails) about project-level skills in `.claude/skills`, `.agents/skills` or `000_Agent/skills` that share a name with a global skill (`SKILL_DUP`; pass intentional mirrors with `--allow-skill-dup a,b`), about `~/.gemini/antigravity/mcp_config.json` differing from `~/.gemini/config/mcp_config.json` (`AGY_MCP_DUP`), and lists cloud-sync conflict copies under the sync root and the project root such as `name 2.md` or `name (1).md` next to `name.md` (`DRIVE_CONFLICTS`; project entries print as `CONFLICT project:<path>`, and in a project only names that say "conflicted copy" or `name (1).ext` beside its original count, with generated folders such as `venv`, `dist` and `build` left out; listed only, never deleted; resolve each by comparing with the original first). `CODEX_RULES_LOADED` (warning only) runs `codex debug prompt-input`, which builds the prompt locally without calling a model, and checks that the last non-empty line of the file `~/.codex/AGENTS.md` resolves to reaches the prompt; `warn=last-line-missing` means Codex probably cut the rules short, so shorten `core-rules.md` or move sections out; it is skipped without the codex command. `GUARD_REG` and `CONTEXT_HOOK` (warnings only, config files read, no hook run) show per agent whether the guardrails written by `apply-agent-guardrails.py` and the `agent-context-hook.py` registration are still in place; anything other than `ok`, `registered` or `not-installed` is reported to the user. It prints server and mode names only, never URLs, args or env. Add a new shared MCP to `required_everywhere` only after all three adapters are configured.
 - The checkpoint also runs `scripts/apply-agent-guardrails.py` in verify mode and prints one `GUARDRAILS` line with its summary (`CLAUDE drift`, `CODEX block`, `CODEX shell-ban`, `CODEX execpolicy`, `GUARDRAILS_RESULT`; the AntiGravity hook lines are folded into `GUARDRAILS_RESULT`, run the script directly to see them); anything but `GUARDRAILS_RESULT=ok` is a blocker to report. The checkpoint does not stop on it, so `startup-sync` step 3 and `shutdown-sync` step 9 tell the Agent to report it. Details in `references/agent-guardrails.md`.
 - Local snapshot of the data layer: the sync root lives only in the cloud drive, so a deletion or corruption reaches every machine. `bash scripts/snapshot-data-layer.sh --sync-root {{SYNC_ROOT}} [--dry-run]` keeps hard-linked dated snapshots under `$AGENT_DATA_HOME/snapshots/codex_symlink/` (8 kept, older ones moved to the trash), skips the top-level `backups/`, and refuses cloud-synced destinations. To restore, copy files out of a snapshot; never edit inside one. The weekly update check runs it on `--apply`.
 - Do not run `chezmoi add` on existing managed rule, skill, Python bridge, environment-loader, or profile-modifier entries. An isolated test confirmed that adding an existing managed symlink can remove its template attribute; in a headless Agent it may also attempt `/dev/tty`. That would replace portable template state with a machine-specific path.
@@ -961,7 +961,7 @@ AGENT_LAZYPACK_CROSS_DEVICE_SYNC_AGENTS_OPENAI_YAML_DEB9755D27
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json")"
 cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_ASSETS_AGENT_GUARDRAILS_JSON_3CA8879092'
 {
-  "_comment": "跨 Agent 危險指令防護的可攜主版本。零本機絕對路徑，可直接跨機器套用。本檔隨 cross-device-sync skill 發布（assets/），LazyPack Item 16 會完整內嵌。修改後三個 Agent 必須一起同步並雙向實測（見 knowledge/prompt-defense-baseline.md §4.2）。 scripts/agent-guardrails-hook.py（AntiGravity 的 PreToolUse hook）也直接讀本檔，不另存清單。",
+  "_comment": "跨 Agent 危險指令防護的可攜主版本。零本機絕對路徑，可直接跨機器套用。本檔隨 cross-device-sync skill 發布（assets/），LazyPack Item 16 會完整內嵌。修改後三個 Agent 必須一起同步並雙向實測（見 references/agent-guardrails.md〈Interception settings per agent〉）。 scripts/agent-guardrails-hook.py（AntiGravity 的 PreToolUse hook）也直接讀本檔，不另存清單。",
   "_updated": "2026-12-02",
   "forbidden": {
     "_comment": "絕對不執行。Claude 寫入 permissions.deny；Codex 寫入 rules/default.rules 的 arry-dangerous-rules 區塊。 2026-12-02 第二輪補 doas、chmod 0777／a+rwx、git branch --delete -f 等順序、git -c clean.requireForce=false clean。",
@@ -1461,7 +1461,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
   **不要寫成 `*-f*`**：沒有空白邊界會誤擋 `fix-footer` 這類分支名。
 - **Codex 只能列常見位置**：`prefix_rule` 只比對開頭、每個詞要完全相同、不支援萬用字元。主檔 `forbidden_codex_positions` 逐一列出常見寫法（`git push origin main|master|HEAD --force|-f|--force-with-lease`、`git push origin --force`、`git push -u origin main --force`、`git push origin +main` 等），只寫進 Codex。沒列到的遠端名、分支名或旗標順序仍擋不到，在 Codex 裡 force push 前請自行再確認一次。
 - **前綴規則的極限**（2026-12-02 用 `codex execpolicy check` 實測）：`git clean -q -f`、`git push upstream dev --force`、`git -C x push --force` 都回 `none`。能補的只有「再列一個位置」，無法一條規則涵蓋全部；git 選項在前的寫法交給 AntiGravity 的 hook，Codex 端靠判斷層。
-- 官方文件載明 deny 在所有權限模式（含 bypass）都生效；2026-09-17 在 Claude 桌面版 Code 分頁＋bypass 模式實測亦然。
+- 官方文件載明 deny 在所有權限模式（含 bypass）都生效；2026-09-17 在 Claude 桌面版 Code 分頁＋bypass 模式實測亦然。2026-12-12 在桌面版 Code 分頁再測一次：暫存區的拋棄式 git repo 裡，`git reset --hard`、`git clean -fd`、`cat .env` 與讀檔工具讀 `.env` 四項都回 permission denied，`git clean -n` 照常執行。設定檔比對只能證明規則有寫進去，載入與否要靠這種實跑；每次大版本更新後照同樣做法重做一次。
 
 **不要把殼程式整類寫進 Codex `forbidden`**：Codex 常把指令包成 `zsh -lc "…"`、`bash -lc "…"`（Windows 是 `pwsh -Command`、`cmd /c`）再執行。開頭是殼的 `forbidden` 規則，例如 `["bash", "-lc"]`、`["/bin/zsh", "-lc"]`，會讓這類包裝過的指令全部被擋，Codex 幾乎什麼都跑不了。想擋的是殼裡面的危險指令，就照一般寫法寫那個指令的規則。
 
@@ -1476,10 +1476,24 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 - 不放行能執行任意程式的整類指令：直譯器本身（`python3`、`node`、`perl`、`ruby`、`osascript`）或直譯器加上執行一段程式碼的旗標（`-e`、`-c`、`-lc`、`--eval`），例如 `["perl", "-0pi", "-e"]`、`["python3", "-c"]`、`["bash", "-c"]`、`["npx", "--yes"]`。這種規則等於讓後面接的任何程式碼都免審。要放行就寫到具體的腳本路徑或完整指令。
 - 先補擋再放寬：想放寬某類指令前，先確認對應的危險寫法已經在 `forbidden` 裡並實測過。
 - 檢查模式會列出全部 `allow` 規則讓人看，符合上面整類寫法的標成 `RISKY-ALLOW`（只提示、不讓結果失敗）。要移除或收窄區塊外的放行規則屬於改本機權限，先問使用者。
+- 不放行會動到防護本身的指令（2026-12-12 補；適用 Codex 的 `allow`、Claude 的 `permissions.allow` 與 AntiGravity 的 `globalPermissionGrants.allow`）。放行清單要把下面幾類排除在外，就算只是為了少按幾次同意也一樣：
+  - 改 Agent 自己設定的：寫入、搬動或取代 `~/.claude/settings.json`、`~/.codex/config.toml`、`~/.codex/rules/`、`~/.codex/hooks.json`、`~/.gemini/config/` 底下檔案的指令，以及換掉規則檔或 skills 入口連結的 `ln`、`mv`、`cp`、`tee`。這些一放行，Agent 就能自己把 deny、`forbidden` 或 hook 註冊拿掉。
+  - 讓防護停止運作或事後自動執行的：結束程序的 `kill`、`pkill`，排程與常駐的 `crontab`、`launchctl`。
+  - 把外面的內容帶進來執行的：`curl`、`wget` 整類放行（下載後接殼就是任意程式）。
+  - 丟掉工作區修改的 git 寫法：`git checkout`、`git restore`、`git stash` 整類放行（理由同主檔 `excluded` 最後一條，這幾個不在 `forbidden`，更不該免審）。
+  - 檢查模式的 `RISKY-ALLOW` 只認直譯器類，上面四類不會被標出來，看 `allow` 清單時要自己對。本條只是守則，沒有改任何放行或封鎖清單。
 
 **還有一個更根本的限制**：Codex 的 `config.toml` 若設 `approval_policy = "never"` 與
 `sandbox_mode = "danger-full-access"`，則「未命中規則」與「allow」行為相同——都直接執行、不詢問。
 `forbidden` 仍然有效，但沒被 `forbidden` 命中的東西不會有第二道關卡。
+
+**`prompt` 規則在不詢問的模式下等於拒絕**（2026-12-12 唯讀查證，Codex 0.174.0）：
+
+- 主檔 `ask` 裡的指令會寫成 `decision="prompt"`，意思是執行前問使用者。目前 `ask.git_publish` 是空的，`default.rules` 裡搜 `prompt` 是 0 筆，所以現在沒有這種規則。
+- 審核方式設成從不詢問（`approval_policy = "never"`，`codex --help` 的 `-a never`）時沒有人可以回答，命中 `prompt` 規則的指令不會執行。依據：執行檔內含拒絕訊息 `approval required by policy, but AskForApproval is set to Never`（用 `strings` 查到；細分權限關掉規則詢問時另有一句 `AskForApproval::Granular.rules is false`）。沒有實際在 `never` 模式跑過一條 `prompt` 規則。
+- `codex execpolicy check` 看不出這件事：它只回規則本身的 `decision`，加 `-c 'approval_policy="never"'` 實測仍回 `prompt`。
+- `codex exec` 沒有 `-a` 旗標（`codex exec --help`），審核方式由設定檔或 `-c` 決定；它預設用哪一種未查證。
+- 所以往 `ask` 加東西之前，先看這條指令會不會在排程、`codex exec` 或其他沒人在場的地方跑。會的話不要放 `ask`：該擋就放 `forbidden`，不該擋就不列，交給判斷層與自動審核。本機目前是 `on-request`，互動使用時 `prompt` 會照常詢問。
 
 **Codex 為什麼維持 `sandbox_mode = "danger-full-access"`**（2026-12-02 唯讀查 `~/.codex/config.toml`；不改設定）：
 
@@ -1513,6 +1527,42 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 
 不要因為寫了本節就以為已經有防護。判斷層負責「怎麼做才對」，攔截層負責「絕對不准做」，
 兩者都有各自擋不住的東西。
+
+## 一般指令被誤擋時
+
+Agent 的做法不變：被擋就停下來，把被擋的指令原文與拒絕訊息回報給使用者。不換寫法重試，不改 hook 註冊、deny 或 `forbidden`，也不改用檔案編輯工具去動這些設定（`core-rules.md`〈不可逆操作邊界〉判斷原則）。下面三步是給使用者本人在終端機與編輯器做的；Agent 可以唯讀協助第 1 步。第 2 步只由使用者本人做，Agent 不代做，使用者開口要求也一樣（拿掉防護的那一步尤其如此）。第 3 步改的是主檔與測試，不是防護的註冊：Agent 可以先給 diff、等同意後再改。
+
+**1. 找出是哪一層、哪一條擋的**（都是唯讀）
+
+| 看到的拒絕訊息 | 是誰擋的 | 怎麼確認 |
+| :-- | :-- | :-- |
+| AntiGravity 的 `tool call denied by pre-tool hook: 危險指令防護：…` 或 `金鑰防護` | `arry-guardrails` hook | 訊息裡會寫命中的類別（例如 `git_history`）。要重現就把同一條指令餵給 hook（見下方指令） |
+| Claude 的 permission denied | `~/.claude/settings.json` 的 `permissions.deny` | 在編輯器裡搜那條指令的開頭幾個詞，找對得上的 `Bash(...)` 或 `Read(...)` |
+| Codex 回 `forbidden` 並附一句理由 | `~/.codex/rules/` 的規則 | `codex execpolicy check --pretty --rules ~/.codex/rules/default.rules -- <指令>`，`matchedRules` 就是命中的那條 |
+| 讀去識別化檔案被擋 | `deid` 技能的讀檔 hook | 見 `deid/SKILL.md`〈讀檔防護 hook〉，不在本檔處理 |
+
+```bash
+printf '{"toolCall":{"name":"run_command","args":{"CommandLine":"%s"}}}' '<被擋的指令>' \
+  | /usr/bin/python3 "$HOME/.gemini/config/skills/cross-device-sync/scripts/agent-guardrails-hook.py" --agent antigravity
+```
+
+沒有輸出是放行，印出 `{"decision": "deny", "reason": …}` 是擋下（2026-12-12 實跑：`git status` 無輸出，`git reset --hard` 回 deny）。指令裡有雙引號或反斜線時，改用 Python `json.dumps` 組輸入。
+
+連 `git status`、`ls` 這種都被擋，通常不是某條規則太寬，而是 hook 讀不到主檔或讀不懂輸入而一律擋下（見上方「擋下而非放行的情況」）。跑 `scripts/apply-agent-guardrails.py --sync-root {{SYNC_ROOT}}`（唯讀）看 `ANTIGRAVITY hook master` 與 `hook self-test` 兩行：主檔 `UNREADABLE` 就是 JSON 壞了或雲端硬碟還沒同步完。
+
+**2. 修好之前先這樣做**
+
+- 那條指令由使用者自己在終端機跑。hook 與 deny 只管 Agent 的工具呼叫，不管使用者的終端機。
+- 只是主檔還沒同步：等雲端硬碟同步完再開新對話，不用改任何設定。
+- 整個 Agent 都不能用、非得先把 hook 拿掉不可：使用者關掉 AntiGravity，把 `~/.gemini/config/hooks.json` 複製一份到 `{{SYNC_ROOT}}/backups/`，再用編輯器刪掉 `arry-guardrails` 這一個具名項目；`deid-guard`、`agent-context` 不動。拿掉期間 AntiGravity 的危險指令只剩判斷層，當天修好、當天裝回。
+- Claude 的 deny 與 Codex 的 `arry-dangerous-rules` 區塊不要手改，下次 `--apply` 會蓋回去；走第 3 步改主檔。
+
+**3. 把規則修對，再裝回去**
+
+1. 在 `tests/test_agent_guardrails_hook.py` 的必放行清單加上被誤擋的那條指令，先確認測試會失敗。
+2. 改來源：規則太寬就收窄 `assets/agent-guardrails.json` 的那一條；是 hook 把指令拆錯就改 `scripts/agent-guardrails-hook.py`；Claude 的萬用字元規則會連帶擋到別的指令，就把它搬進主檔 `retired_claude_rules`，`--apply` 會移除。
+3. 跑整個 `tests/`，全過之後跑 `scripts/apply-agent-guardrails.py --sync-root {{SYNC_ROOT}} --apply`（會先備份），看最後一行是 `GUARDRAILS_RESULT=ok`。
+4. 回到原本被擋的 Agent 開新對話，實際跑一次那條指令確認放行，再跑一條必擋的（例如在拋棄式 repo 跑 `git reset --hard`）確認還擋得住。
 
 ## Hook design principles
 
@@ -1697,32 +1747,37 @@ Then wait for explicit approval.
 
 ## Section B: Mandatory Backup
 
-Use a Codex-specific backup name and place it somewhere visible and outside the risky operation. Do not create private backups inside tracked project paths, whatever the repo's visibility; check the visibility with `gh repo view --json visibility` rather than assuming it. If a backup must live under the project folder temporarily, first ensure the backup folder is ignored and report that clearly.
+Place the backup outside the risky operation. Do not create private backups inside tracked project paths, whatever the repo's visibility; check the visibility with `gh repo view --json visibility` rather than assuming it. If a backup must live under the project folder temporarily, first ensure the backup folder is ignored and report that clearly.
+
+Backups follow `core-rules.md`〈不可逆操作邊界〉B 級: every copy goes to `{{SYNC_ROOT}}/backups/<original name>.bak.<YYYYmmdd-HHMMSS>`. A single file is copied with plain `cp` (no `-p`, no `-a`); a folder is copied with `cp -R` and the copy itself is then touched, because the retention cleanup at shutdown goes by mtime. Errors are not hidden: a failed copy must stop the work.
 
 Example:
 
 ```bash
-BACKUP_DIR="$HOME/codex-backup-$(date +%Y%m%d-%H%M%S)"
-mkdir -p "$BACKUP_DIR"
 : "${CODEX_HOME:?Set CODEX_HOME before running this snippet.}"
-cp -a "${CODEX_HOME}/config.toml" "$BACKUP_DIR/config.toml" 2>/dev/null || true
-cp -a "${CODEX_HOME}/skills" "$BACKUP_DIR/skills" 2>/dev/null || true
+BACKUPS="{{SYNC_ROOT}}/backups"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$BACKUPS"
+cp "${CODEX_HOME}/config.toml" "$BACKUPS/config.toml.bak.$STAMP"
+cp -R "${CODEX_HOME}/skills" "$BACKUPS/skills.bak.$STAMP" && touch "$BACKUPS/skills.bak.$STAMP"
 ```
 
-If personal assistant data will be changed:
+When `${CODEX_HOME}/skills` is already a symlink, `cp -R` copies only the link (checked on macOS 2026-12-12). Record where it points with `readlink "${CODEX_HOME}/skills"` and back up the real folders that will change instead.
+
+If personal assistant data will be changed, write one line per folder (zsh does not split a list of names held in a variable):
 
 ```bash
-cp -a "{{SYNC_ROOT}}/memories" "$BACKUP_DIR/memories" 2>/dev/null || true
-cp -a "{{SYNC_ROOT}}/workflows" "$BACKUP_DIR/workflows" 2>/dev/null || true
-cp -a "{{SYNC_ROOT}}/knowledge" "$BACKUP_DIR/knowledge" 2>/dev/null || true
-cp -a "{{PROJECT_ROOT}}/100_Todo" "$BACKUP_DIR/100_Todo" 2>/dev/null || true
-cp -a "{{PROJECT_ROOT}}/200_Reference" "$BACKUP_DIR/200_Reference" 2>/dev/null || true
+cp -R "{{SYNC_ROOT}}/memories" "$BACKUPS/memories.bak.$STAMP" && touch "$BACKUPS/memories.bak.$STAMP"
+cp -R "{{SYNC_ROOT}}/workflows" "$BACKUPS/workflows.bak.$STAMP" && touch "$BACKUPS/workflows.bak.$STAMP"
+cp -R "{{SYNC_ROOT}}/knowledge" "$BACKUPS/knowledge.bak.$STAMP" && touch "$BACKUPS/knowledge.bak.$STAMP"
+cp -R "{{PROJECT_ROOT}}/100_Todo" "$BACKUPS/100_Todo.bak.$STAMP" && touch "$BACKUPS/100_Todo.bak.$STAMP"
+cp -R "{{PROJECT_ROOT}}/200_Reference" "$BACKUPS/200_Reference.bak.$STAMP" && touch "$BACKUPS/200_Reference.bak.$STAMP"
 ```
 
-Verify backup:
+Verify the backup as its own step, before any change. Print the list and compare the count with the number of copies made:
 
 ```bash
-find "$BACKUP_DIR" -maxdepth 3 -type f | wc -l
+ls -ld "$BACKUPS"/*.bak."$STAMP"
 ```
 
 Tell the user:
@@ -1795,6 +1850,22 @@ Before symlinking, verify:
 - no file would be overwritten
 - the target folder is private or explicitly safe for the contents being moved
 
+A skill folder with the same name on the device and in the mother folder is not automatically the same skill. Compare before touching either one:
+
+```bash
+diff -rq "<device copy>/<skill-name>" "{{SYNC_ROOT}}/skills/<skill-name>"
+```
+
+No output means identical, and the device copy can be replaced by the link after its backup. Any difference stops the work. Show the user the `diff -rq` lines and offer three ways forward; do not pick one for them:
+
+| Choice | What happens | Effect on other devices |
+|---|---|---|
+| Keep one side | The user names the copy to keep. The other one goes to `{{SYNC_ROOT}}/backups/` first. | Keeping the device copy changes the skill everywhere; keeping the mother-folder copy changes only this device. |
+| Merge | Go through the differing files with the user and build one version in the mother folder. Both originals are backed up first. | Every device gets the merged version. |
+| Decide later | Leave both copies as they are, skip the link for this skill, and write it into the report as open. | None. |
+
+After a copy or a merge, check the result again: `diff -rq` between source and destination prints nothing, `find <folder> -type f | wc -l` gives the same number on both sides, and `SKILL.md` exists with the expected `name`.
+
 ### C-4. Route Notes
 
 Apple/iCloud:
@@ -1834,8 +1905,12 @@ Check first:
 
 ```bash
 git status --short --branch
-git remote -v
+git remote -v | sed -E 's#(://)[^/@[:space:]]+@#\1***@#'
 ```
+
+The filter covers the usual shapes only. A password with an unencoded `/` or a space, or a token in the query string (`?token=…`), gets through; when the output still shows `@` in front of a host or `token=`, do not paste it, and describe the remote in words instead.
+
+A remote URL can carry a credential before the host (`https://<token>@host/…` or `https://<user>:<password>@host/…`), and whatever the command prints lands in the conversation and its logs. The `sed` filter swaps that part for `***`; SSH remotes such as `git@github.com:owner/repo.git` and plain HTTPS URLs pass through unchanged (run 2026-12-12 on a scratch repo with all four forms). Do not print remotes with `git config --get-regexp` or `cat .git/config`, which skip the filter. When a credential does show up masked, tell the user the remote holds one; moving it out of the URL is the user's decision.
 
 Do not initialize inside the wrong folder. Do not add unrelated files.
 
@@ -2445,6 +2520,13 @@ Use this format:
 ## 不應同步的資產
 -
 
+## 逐工具證據
+| 工具 | 這次實際跑的指令 | 看到的輸出（照抄關鍵一行） | 判定 |
+|---|---|---|---|
+| Codex | | | |
+| Claude | | | |
+| AntiGravity | | | |
+
 ## 風險清單
 1.
 2.
@@ -2465,6 +2547,13 @@ Use this format:
 2. 需要備份哪些檔案：
 3. 哪些步驟要等使用者確認：
 ```
+
+Rules for the `逐工具證據` table:
+
+- One row per check per tool; add rows as needed. A tool with no row has not been checked, and the summary must not claim anything about it.
+- The command column holds the exact command run in this session, and the output column holds a line copied from what it printed. A result remembered from an earlier session does not count.
+- `判定` is one of: `通過`, `不通過`, `沒安裝`, `這次沒跑`, `要在該工具裡再測`. Use the last one when the check only means something from inside that tool (for example whether a hook fires, or whether a rule file reached the model) and this session runs in a different one; name the command to run there.
+- Mask credentials in copied output, and print server or setting names only, never URLs with tokens, args or env values.
 
 For an audit-only request, do not edit files. For an implementation request, apply the approved compatibility contract and then rerun the deterministic audit.
 
@@ -4921,9 +5010,12 @@ Reports:
                with --allow-skill-dup are reported as allowed
   AGY_MCP_DUP  (warning) ~/.gemini/antigravity/mcp_config.json and
                ~/.gemini/config/mcp_config.json both exist and differ
-  DRIVE_CONFLICTS (warning) cloud-sync conflict copies under the sync root, such as
-               "name 2.md" or "name (1).md" next to "name.md", or names containing
-               "conflict"; listed only, never deleted
+  DRIVE_CONFLICTS (warning) cloud-sync conflict copies under the sync root and under
+               --project-root, such as "name 2.md" or "name (1).md" next to "name.md",
+               or names containing "conflict"; listed only, never deleted. Project
+               entries are printed as "CONFLICT project:<path>". The project scan is
+               skipped (project=skipped-<reason>) when the project root is missing, lies
+               inside the sync root, or is the home folder or one of its parents
   CODEX_RULES_LOADED (warning) runs `codex debug prompt-input`, which only assembles
                the model input locally and calls no model, and checks that three sample
                lines (the first, middle and last non-empty lines of the file
@@ -4932,6 +5024,16 @@ Reports:
                means the text reached Codex changed or in part; a non-zero exit from
                codex is reported as warn=codex-exit-<n>; skipped when the codex command
                or that file is absent
+  GUARD_REG    (warning) whether each installed agent still carries what
+               apply-agent-guardrails.py writes: Claude the master's deny and ask rules in
+               ~/.claude/settings.json, Codex the managed block in rules/default.rules,
+               AntiGravity the named PreToolUse hook in ~/.gemini/config/hooks.json. The
+               comparison calls that script's own functions, so both always agree. It reads
+               config files only and runs no hook; run apply-agent-guardrails.py for the
+               full check
+  CONTEXT_HOOK (warning) whether agent-context-hook.py is still registered in each
+               installed agent, judged by that script's own is_installed(). It cannot
+               tell whether Codex has the hook trusted in /hooks
 
 Master list: <SYNC_ROOT>/skills/cross-device-sync/assets/agent-mcp-parity.json
 Never writes anything. Output contains server names only, never URLs, args or env.
@@ -4940,6 +5042,7 @@ Exit code is 0 unless --strict is given and a required item fails; warnings neve
 from __future__ import annotations
 import json
 import argparse
+import importlib.util
 import os
 import re
 import shutil
@@ -5044,23 +5147,169 @@ CONFLICT_RE = re.compile(r"^(?P<stem>.+?)(?: (?P<n>[2-9]|[1-9]\d)| \((?P<p>\d+)\
 SKIP_ANYWHERE = {".git", "node_modules", "__pycache__", ".venv"}
 
 
-def drive_conflicts(sync_root: Path) -> list[str]:
-    """Relative paths that look like cloud-sync conflict copies. Read-only."""
+PROJECT_SKIP = {"venv", ".venv", "env", "dist", "build", "target", "vendor", "site-packages",
+                ".next", ".nuxt", ".tox", ".cache", "coverage"}  # generated folders in a project
+STRICT_WORDS = ("conflicted copy", "conflicting copy", "衝突複本", "衝突的複本")
+
+
+def drive_conflicts(sync_root: Path, skip_top: tuple[str, ...] = ("backups",),
+                    strict: bool = False) -> list[str]:
+    """Relative paths that look like cloud-sync conflict copies. Read-only.
+
+    `sync_root` is the folder to walk (the sync root or a project root); `skip_top` names
+    top-level folders left out. `strict` is for project folders, where ordinary files are
+    named anything: a name must say "conflicted copy", or be a "name (1).ext" copy whose
+    original sits next to it; the bare word "conflict" and "name 2.ext" do not count, and
+    generated folders are not walked."""
     found = []
     for dirpath, dirnames, filenames in os.walk(sync_root):
         here = Path(dirpath)
         # backups/ holds intended copies; skip it at the top level only.
         dirnames[:] = [d for d in dirnames
-                       if d not in SKIP_ANYWHERE and not (here == sync_root and d == "backups")]
+                       if d not in SKIP_ANYWHERE and not (here == sync_root and d in skip_top)
+                       and not (strict and d in PROJECT_SKIP)]
         names = set(dirnames) | set(filenames)
         for name in sorted(names):
-            if "conflict" in name.lower():
+            low = name.lower()
+            if strict:
+                if any(word in low for word in STRICT_WORDS):
+                    found.append(str((here / name).relative_to(sync_root)))
+                    continue
+                m = CONFLICT_RE.match(name)
+                if m and "(" in name and (m.group("stem") + (m.group("ext") or "")) in names:
+                    found.append(str((here / name).relative_to(sync_root)))
+                continue
+            if "conflict" in low:
                 found.append(str((here / name).relative_to(sync_root)))
                 continue
             m = CONFLICT_RE.match(name)
             if m and (m.group("stem") + (m.group("ext") or "")) in names:
                 found.append(str((here / name).relative_to(sync_root)))
     return found
+
+
+def project_conflicts(project_root: Path | None, sync_root: Path) -> tuple[list[str], str]:
+    """(conflict copies under the project root, skip reason or ''). Read-only.
+
+    Skipped when there is nothing sensible to walk: no project folder, a project inside the
+    sync root (already covered by the sync-root scan), or the home folder or a parent of it
+    (the default --project-root is the current folder, which may be anywhere)."""
+    if project_root is None or not project_root.is_dir():
+        return [], "no-project-root"
+    root, sync, home = project_root.resolve(), sync_root.resolve(), HOME.resolve()
+    if root == sync or sync in root.parents:
+        return [], "inside-sync-root"
+    if root == home or root in home.parents:
+        return [], "home-or-above"
+    found = drive_conflicts(root, skip_top=(), strict=True)
+    if root in sync.parents:  # a sync root nested in the project is reported by its own scan
+        inner = str(sync.relative_to(root))
+        found = [f for f in found if f != inner and not f.startswith(inner + os.sep)]
+    return found, ""
+
+
+def _sibling(name: str):
+    """Load a script that sits next to this one as a module, or None. Writes no bytecode."""
+    path = Path(__file__).resolve().parent / name
+    if not path.is_file():
+        return None
+    old = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec = importlib.util.spec_from_file_location(name[:-3].replace("-", "_"), path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    except Exception:  # an unreadable or broken sibling must not stop the other checks
+        return None
+    finally:
+        sys.dont_write_bytecode = old
+
+
+def _codex_home() -> Path:
+    return Path(os.environ.get("CODEX_HOME", HOME / ".codex"))
+
+
+def guardrail_registration(sync_root: Path, which=shutil.which) -> str:
+    """Summary line body for GUARD_REG. Read-only; reuses apply-agent-guardrails.py so the
+    expected rules, block and hook entry are exactly what that script writes."""
+    apply = _sibling("apply-agent-guardrails.py")
+    if apply is None:
+        return "skipped=apply-script-unreadable"
+    try:
+        master = apply.load_master(sync_root)
+        forbidden, wildcard, paths, ask = apply.wanted(master)
+        paths = paths + apply.secret_rules(master)
+        want_deny, want_ask = apply.master_rules(forbidden, wildcard, ask, paths)
+        block = apply.render_codex_block(master, ask)
+    except (SystemExit, OSError, ValueError, KeyError, TypeError, AttributeError):
+        return "skipped=master-unreadable"
+
+    claude_dir, codex_dir, gemini_dir = HOME / ".claude", _codex_home(), HOME / ".gemini"
+    out = []
+
+    if not apply.installed(claude_dir, "claude", which)[0]:
+        out.append("claude=not-installed")
+    else:
+        try:
+            have_deny, have_ask = apply.claude_state(claude_dir / "settings.json")
+            missing = len(apply.drift(want_deny, have_deny)[0]) + len(apply.drift(want_ask, have_ask)[0])
+            out.append("claude=ok" if not missing else f"claude=missing-rules:{missing}")
+        except (OSError, ValueError, AttributeError, TypeError):
+            out.append("claude=malformed")
+
+    if not apply.installed(codex_dir, "codex", which)[0]:
+        out.append("codex=not-installed")
+    else:
+        rules = codex_dir / "rules" / "default.rules"
+        try:
+            text = rules.read_text(encoding="utf-8") if rules.is_file() else ""
+            state = apply.codex_block_state(text, block)
+            out.append("codex=" + ("ok" if state == "match" else state.lower()))
+        except (OSError, UnicodeDecodeError):
+            out.append("codex=unreadable")
+
+    if not apply.installed(gemini_dir, "agy", which)[0]:
+        out.append("antigravity=not-installed")
+    else:
+        try:
+            have = apply.ag_load(gemini_dir / "config" / "hooks.json").get(apply.AG_HOOK_NAME)
+            out.append("antigravity=" + ("missing" if have is None else
+                                         "ok" if have == apply.ag_entry() else "differs"))
+        except (apply.MalformedHooks, OSError):
+            out.append("antigravity=malformed")
+    return " ".join(out)
+
+
+def context_hook_configs() -> dict[str, Path]:
+    """Where agent-context-hook.py registers itself, per agent (same files as its CONFIGS)."""
+    return {"claude": HOME / ".claude" / "settings.json",
+            "codex": _codex_home() / "hooks.json",
+            "antigravity": HOME / ".gemini" / "config" / "hooks.json"}
+
+
+def context_hook_registration() -> str:
+    """Summary line body for CONTEXT_HOOK. Read-only; uses agent-context-hook.py's is_installed()."""
+    ctx = _sibling("agent-context-hook.py")
+    if ctx is None:
+        return "skipped=context-script-unreadable"
+    agent_dirs = {"claude": HOME / ".claude", "codex": _codex_home(), "antigravity": HOME / ".gemini"}
+    out = []
+    for agent, path in context_hook_configs().items():
+        if not agent_dirs[agent].is_dir():
+            out.append(f"{agent}=not-installed")
+            continue
+        if not path.is_file():
+            out.append(f"{agent}=missing")
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("not an object")
+            out.append(f"{agent}=" + ("registered" if ctx.is_installed(agent, data) else "missing"))
+        except (OSError, ValueError, AttributeError, TypeError):
+            out.append(f"{agent}=malformed")
+    return " ".join(out)
 
 
 def _strings(obj) -> list[str]:
@@ -5231,11 +5480,19 @@ def main() -> int:
     print(f"AGY_MCP_DUP {antigravity_mcp_mismatch()}")
 
     conflicts = drive_conflicts(Path(args.sync_root))
-    print(f"DRIVE_CONFLICTS count={len(conflicts)}")
+    in_project, skipped = project_conflicts(Path(args.project_root) if args.project_root else None,
+                                            Path(args.sync_root))
+    print(f"DRIVE_CONFLICTS count={len(conflicts) + len(in_project)} "
+          f"project={'skipped-' + skipped if skipped else len(in_project)}")
     for rel in conflicts:
         print(f"  CONFLICT {rel}")
+    for rel in in_project:
+        print(f"  CONFLICT project:{rel}")
 
     print(f"CODEX_RULES_LOADED {codex_rules_loaded(args.timeout, args.codex_prompt_file)}")
+
+    print(f"GUARD_REG {guardrail_registration(Path(args.sync_root))}")
+    print(f"CONTEXT_HOOK {context_hook_registration()}")
 
     return 1 if (args.strict and failed) else 0
 
@@ -8362,8 +8619,8 @@ AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_APPLY_AGENT_GUARDRAILS_PY_3359F05531
 # cross-device-sync/tests/test_audit_agent_parity.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_audit_agent_parity.py")"
 cat > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_audit_agent_parity.py" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_AUDIT_AGENT_PARITY_PY_657357290C'
-"""Tests for scripts/audit-agent-parity.py (project skill duplicates, AntiGravity MCP files, Drive conflict copies,
-Codex rules loading)."""
+"""Tests for scripts/audit-agent-parity.py (project skill duplicates, AntiGravity MCP files, Drive conflict copies
+in the sync root and the project folder, Codex rules loading, guardrail and context-hook registration)."""
 from __future__ import annotations
 
 import importlib.util
@@ -8380,6 +8637,14 @@ SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "audit-agent-parit
 spec = importlib.util.spec_from_file_location("audit_agent_parity", SCRIPT)
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
+
+
+def _load(name: str):
+    path = SCRIPT.parent / name
+    s = importlib.util.spec_from_file_location(name[:-3].replace("-", "_"), path)
+    m = importlib.util.module_from_spec(s)
+    s.loader.exec_module(m)
+    return m
 
 
 def _skill(folder: Path, name: str) -> None:
@@ -8482,6 +8747,258 @@ class DriveConflictTests(Base):
         (self.sync / "a 2.md").write_text("y", encoding="utf-8")
         mod.drive_conflicts(self.sync)
         self.assertTrue((self.sync / "a 2.md").is_file())
+
+
+class ProjectConflictTests(Base):
+    """M7: the project folder also lives on the cloud drive, so it is scanned too."""
+
+    def setUp(self):
+        super().setUp()
+        self.old_home = mod.HOME
+        mod.HOME = self.tmp / "home"
+        mod.HOME.mkdir()
+        self.project = self.tmp / "work" / "proj"
+        (self.project / "docs").mkdir(parents=True)
+
+    def tearDown(self):
+        mod.HOME = self.old_home
+        super().tearDown()
+
+    def _touch(self, *rels: str) -> None:
+        for rel in rels:
+            f = self.project / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text("x", encoding="utf-8")
+
+    def test_project_copies_listed_and_lookalikes_ignored(self):
+        self._touch("docs/plan.md", "docs/plan (1).md", "docs/Part 2.md", "HANDOFF.md", "HANDOFF 2.md",
+                    "notes (conflicted copy).md", ".git/x.md", ".git/x 2.md",
+                    "node_modules/a.js", "node_modules/a 2.js", "backups/b.md", "backups/b (1).md",
+                    # ordinary project files that only look like copies
+                    "img/02-hotel-conflict.png", "src/conflict_resolver.py", "docs/Chapter.md",
+                    "docs/Chapter 3.md", "lonely (1).md",
+                    # generated folders are not walked
+                    "venv/lib/a.py", "venv/lib/a (1).py", "dist/x.js", "dist/x (1).js",
+                    "build/y.o", "build/y (conflicted copy).o")
+        found, skipped = mod.project_conflicts(self.project, self.sync)
+        self.assertEqual(skipped, "")
+        # backups/ is skipped only in the sync root; a project has no such convention.
+        self.assertEqual(sorted(found), sorted(["backups/b (1).md", "docs/plan (1).md",
+                                                "notes (conflicted copy).md"]))
+
+    def test_sync_root_scan_keeps_its_wider_rules(self):
+        for rel in ("a.md", "a 2.md", "merge-conflict-notes.md"):
+            (self.sync / rel).write_text("x", encoding="utf-8")
+        self.assertEqual(sorted(mod.drive_conflicts(self.sync)), ["a 2.md", "merge-conflict-notes.md"])
+
+    def test_scan_changes_nothing(self):
+        self._touch("a.md", "a 2.md")
+        before = sorted(str(f.relative_to(self.project)) for f in self.project.rglob("*"))
+        mod.project_conflicts(self.project, self.sync)
+        self.assertEqual(before, sorted(str(f.relative_to(self.project)) for f in self.project.rglob("*")))
+
+    def test_skipped_without_a_project_folder(self):
+        self.assertEqual(mod.project_conflicts(None, self.sync), ([], "no-project-root"))
+        self.assertEqual(mod.project_conflicts(self.tmp / "nope", self.sync), ([], "no-project-root"))
+
+    def test_skipped_when_project_is_inside_the_sync_root(self):
+        inner = self.sync / "skills" / "demo"
+        inner.mkdir()
+        (inner / "a.md").write_text("x", encoding="utf-8")
+        (inner / "a 2.md").write_text("x", encoding="utf-8")
+        self.assertEqual(mod.project_conflicts(inner, self.sync), ([], "inside-sync-root"))
+        self.assertEqual(mod.project_conflicts(self.sync, self.sync), ([], "inside-sync-root"))
+
+    def test_skipped_for_home_and_its_parents(self):
+        (mod.HOME / "a.md").write_text("x", encoding="utf-8")
+        (mod.HOME / "a 2.md").write_text("x", encoding="utf-8")
+        self.assertEqual(mod.project_conflicts(mod.HOME, self.sync), ([], "home-or-above"))
+        self.assertEqual(mod.project_conflicts(self.tmp, self.sync), ([], "home-or-above"))
+
+    def test_sync_root_nested_in_project_is_not_listed_twice(self):
+        nested = self.project / "data" / "sync"
+        (nested / "skills").mkdir(parents=True)
+        (nested / "m.md").write_text("x", encoding="utf-8")
+        (nested / "m 2.md").write_text("x", encoding="utf-8")
+        self._touch("a.md", "a (1).md")
+        self.assertEqual(mod.project_conflicts(self.project, nested), (["a (1).md"], ""))
+        self.assertEqual(mod.drive_conflicts(nested), ["m 2.md"])
+
+
+class GuardRegistrationTests(Base):
+    """Doc 1 #14: a guardrail that drops out of an agent's config must show up at the checkpoint."""
+
+    def setUp(self):
+        super().setUp()
+        self.apply = _load("apply-agent-guardrails.py")
+        self.old_home = mod.HOME
+        mod.HOME = self.tmp / "home"
+        mod.HOME.mkdir()
+        self.old_codex_home = os.environ.pop("CODEX_HOME", None)
+        assets = self.sync / "skills" / "cross-device-sync" / "assets"
+        assets.mkdir(parents=True)
+        shutil.copy(SCRIPT.parent.parent / "assets" / "agent-guardrails.json", assets / "agent-guardrails.json")
+        self.claude = mod.HOME / ".claude" / "settings.json"
+        self.codex = mod.HOME / ".codex" / "rules" / "default.rules"
+        self.ag = mod.HOME / ".gemini" / "config" / "hooks.json"
+
+    def tearDown(self):
+        mod.HOME = self.old_home
+        if self.old_codex_home is not None:
+            os.environ["CODEX_HOME"] = self.old_codex_home
+        super().tearDown()
+
+    def _install_all(self) -> None:
+        """Write the three configs with the apply script's own writers."""
+        a = self.apply
+        master = a.load_master(self.sync)
+        forbidden, wildcard, paths, ask = a.wanted(master)
+        self.claude.parent.mkdir(parents=True)
+        self.claude.write_text(json.dumps({"permissions": {"deny": ["Bash(mine:*)"]}, "theme": "dark"}),
+                               encoding="utf-8")
+        a.apply_claude(self.claude, forbidden, wildcard, ask, paths + a.secret_rules(master))
+        self.codex.parent.mkdir(parents=True)
+        self.codex.write_text('prefix_rule(pattern=["ls"], decision="allow")\n', encoding="utf-8")
+        a.apply_codex(self.codex, a.render_codex_block(master, ask))
+        self.ag.parent.mkdir(parents=True)
+        self.ag.write_text(json.dumps({"other-hook": {"PreToolUse": []}}), encoding="utf-8")
+        a.apply_antigravity(self.ag)
+
+    def _check(self) -> str:
+        return mod.guardrail_registration(self.sync, which=lambda name: None)
+
+    def test_all_three_present(self):
+        self._install_all()
+        self.assertEqual(self._check(), "claude=ok codex=ok antigravity=ok")
+
+    def test_check_is_read_only(self):
+        self._install_all()
+        files = (self.claude, self.codex, self.ag)
+        before = [(f.read_bytes(), f.stat().st_mtime_ns) for f in files]
+        listing = sorted(str(f) for f in self.tmp.rglob("*"))
+        self._check()
+        mod.context_hook_registration()
+        self.assertEqual(before, [(f.read_bytes(), f.stat().st_mtime_ns) for f in files])
+        self.assertEqual(listing, sorted(str(f) for f in self.tmp.rglob("*")))
+
+    def test_not_installed_when_no_folder_and_no_command(self):
+        self.assertEqual(self._check(), "claude=not-installed codex=not-installed antigravity=not-installed")
+
+    def test_command_on_path_without_config_counts_as_missing(self):
+        res = mod.guardrail_registration(self.sync, which=lambda name: "/usr/bin/" + name)
+        self.assertEqual(res.split()[1:], ["codex=missing", "antigravity=missing"])
+        self.assertTrue(res.split()[0].startswith("claude=missing-rules:"), res)
+
+    def test_claude_rule_removed(self):
+        self._install_all()
+        data = json.loads(self.claude.read_text(encoding="utf-8"))
+        data["permissions"]["deny"] = [r for r in data["permissions"]["deny"] if r != "Bash(sudo:*)"]
+        self.claude.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(self._check().split()[0], "claude=missing-rules:1")
+
+    def test_claude_settings_malformed(self):
+        self._install_all()
+        self.claude.write_text("{not json", encoding="utf-8")
+        self.assertEqual(self._check().split()[0], "claude=malformed")
+        self.claude.write_text("[]", encoding="utf-8")
+        self.assertEqual(self._check().split()[0], "claude=malformed")
+
+    def test_codex_block_missing_changed_or_malformed(self):
+        self._install_all()
+        good = self.codex.read_text(encoding="utf-8")
+        self.codex.write_text(good.replace('"sudo"', '"sudoo"', 1), encoding="utf-8")
+        self.assertEqual(self._check().split()[1], "codex=differs")
+        self.codex.write_text(good.replace(self.apply.BLOCK_END, ""), encoding="utf-8")
+        self.assertEqual(self._check().split()[1], "codex=malformed")
+        self.codex.write_text('prefix_rule(pattern=["ls"], decision="allow")\n', encoding="utf-8")
+        self.assertEqual(self._check().split()[1], "codex=missing")
+        self.codex.unlink()
+        self.assertEqual(self._check().split()[1], "codex=missing")
+
+    def test_codex_home_env_is_followed(self):
+        self._install_all()
+        other = self.tmp / "other-codex"
+        other.mkdir()
+        os.environ["CODEX_HOME"] = str(other)
+        try:
+            self.assertEqual(self._check().split()[1], "codex=missing")
+        finally:
+            del os.environ["CODEX_HOME"]
+
+    def test_antigravity_hook_missing_changed_or_malformed(self):
+        self._install_all()
+        data = json.loads(self.ag.read_text(encoding="utf-8"))
+        entry = data.pop(self.apply.AG_HOOK_NAME)
+        self.ag.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(self._check().split()[2], "antigravity=missing")
+        entry["PreToolUse"][0]["matcher"] = "run_command"
+        data[self.apply.AG_HOOK_NAME] = entry
+        self.ag.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(self._check().split()[2], "antigravity=differs")
+        self.ag.write_text("{broken", encoding="utf-8")
+        self.assertEqual(self._check().split()[2], "antigravity=malformed")
+        self.ag.unlink()
+        self.assertEqual(self._check().split()[2], "antigravity=missing")
+
+    def test_master_missing_or_broken_is_skipped(self):
+        self._install_all()
+        master = self.sync / "skills" / "cross-device-sync" / "assets" / "agent-guardrails.json"
+        master.write_text("{broken", encoding="utf-8")
+        self.assertEqual(self._check(), "skipped=master-unreadable")
+        master.unlink()
+        self.assertEqual(self._check(), "skipped=master-unreadable")
+
+
+class ContextHookRegistrationTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.ctx = _load("agent-context-hook.py")
+        self.old_home = mod.HOME
+        mod.HOME = self.tmp / "home"
+        mod.HOME.mkdir()
+        self.old_codex_home = os.environ.pop("CODEX_HOME", None)
+
+    def tearDown(self):
+        mod.HOME = self.old_home
+        if self.old_codex_home is not None:
+            os.environ["CODEX_HOME"] = self.old_codex_home
+        super().tearDown()
+
+    def _write(self, agent: str, data) -> None:
+        path = mod.context_hook_configs()[agent]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
+
+    def test_paths_match_the_hook_script(self):
+        ours = {a: p.relative_to(mod.HOME) for a, p in mod.context_hook_configs().items()}
+        theirs = {a: p.relative_to(self.ctx.HOME) for a, p in self.ctx.CONFIGS.items()
+                  if p.is_relative_to(self.ctx.HOME)}
+        for agent, rel in theirs.items():
+            self.assertEqual(ours[agent], rel, agent)
+        self.assertEqual(set(mod.context_hook_configs()), set(self.ctx.CONFIGS))
+
+    def test_registered_with_the_scripts_own_writer(self):
+        self._write("claude", self.ctx.with_hook("claude", {"permissions": {}}))
+        self._write("codex", self.ctx.with_hook("codex", {}))
+        self._write("antigravity", self.ctx.with_hook("antigravity", {"deid-guard": {}}))
+        self.assertEqual(mod.context_hook_registration(),
+                         "claude=registered codex=registered antigravity=registered")
+
+    def test_missing_malformed_and_not_installed(self):
+        self._write("claude", {"hooks": {"UserPromptSubmit": [{"hooks": [{"command": "echo other"}]}]}})
+        self._write("codex", "{broken")
+        self.assertEqual(mod.context_hook_registration(),
+                         "claude=missing codex=malformed antigravity=not-installed")
+        (mod.HOME / ".gemini").mkdir()
+        self._write("codex", "[]")
+        self.assertEqual(mod.context_hook_registration(), "claude=missing codex=malformed antigravity=missing")
+
+    def test_unexpected_shapes_do_not_crash(self):
+        self._write("claude", {"hooks": {"UserPromptSubmit": "oops"}})
+        self._write("antigravity", {"agent-context": {"PreInvocation": [7]}})
+        res = mod.context_hook_registration()
+        self.assertEqual(res.split()[0], "claude=malformed")
+        self.assertEqual(res.split()[2], "antigravity=malformed")
 
 
 class OverrideWalkTests(Base):
@@ -8634,6 +9151,20 @@ class StrictExitCodeTests(Base):
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertIn("MCP_PARITY required_missing=none", res.stdout)
         self.assertIn("CODEX_RULES_LOADED skipped=no-agents-md", res.stdout)
+
+    @unittest.skipIf(mod.tomllib is None, "tomllib needs Python 3.11+")
+    def test_new_lines_are_printed_and_never_fail_strict(self):
+        self._configure_all_agents()
+        for rel in ("docs/a.md", "docs/a (1).md"):
+            f = self.project / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text("x", encoding="utf-8")
+        res = self._run("--strict")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("DRIVE_CONFLICTS count=1 project=1", res.stdout)
+        self.assertIn("  CONFLICT project:docs/a (1).md", res.stdout)
+        self.assertIn("GUARD_REG skipped=master-unreadable", res.stdout)
+        self.assertIn("CONTEXT_HOOK claude=not-installed codex=missing antigravity=missing", res.stdout)
 
     def test_missing_master_fails_with_strict(self):
         (self.sync / "skills" / "cross-device-sync" / "assets" / "agent-mcp-parity.json").unlink()
