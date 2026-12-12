@@ -21588,7 +21588,7 @@ cat > "{{SYNC_ROOT}}/skills/ai-level-check/references/report-design.md" <<'AGENT
 1. **首頁就是綱要頁**，不另做只有大標題的封面，也不塞入完整分析。
    以一張直式報告頁為編排目標，內容超出時自然續頁，不縮字、不裁切。
 2. 網頁開啟時先顯示綱要，後續章節依閱讀順序往下展開。
-   **長報告（六節詳細分析）用左側浮動目錄**，規格對齊 `report-page` 的 TOC Rail：
+   **長報告（六節詳細分析）用左側浮動目錄**，規格如下：
    `position:fixed; left:24px; top:100px; width:156px`，等寬編號、無色塊、無粗框。
    主欄 `.wrap` 維持 `margin:0 auto`，**不被目錄往右擠**。
    螢幕窄於 1400px 時目錄改成右下角 `☰ 章節目錄` 按鈕。列印時隱藏目錄。
@@ -23640,7 +23640,7 @@ cat > "{{SYNC_ROOT}}/skills/ai-level-check/templates/report-skeleton.html" <<'AG
   blockquote{margin:1em 0;padding-left:1em;border-left:2px solid var(--line);
              color:var(--ink-2);font-size:.94rem}
 
-  /* TOC Rail：對齊 report-page 1.15.0（靠左浮動、內文置中、無色塊） */
+  /* 左側浮動目錄：靠左固定、內文置中、無色塊 */
   .toc{position:fixed;left:24px;top:100px;width:156px;z-index:50}
   .toc .t{font:700 .68rem ui-monospace,monospace;letter-spacing:.1em;color:var(--ink-3);
           text-transform:uppercase;margin-bottom:11px}

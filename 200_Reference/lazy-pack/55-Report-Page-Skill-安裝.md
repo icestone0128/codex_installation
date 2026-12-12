@@ -3,23 +3,25 @@
 > 2026-10-17 建立。依外部教材描述的「一頁報告」能力，以自己的話重寫成 Codex／Claude／AntiGravity 三 Agent 共用的 `report-page`；
 > HTML 範本、本機存檔伺服器與規格檢查腳本都是本 repo 自行撰寫，不含任何第三方品牌頁尾。
 > 2026-12-12 起（0.2.0）改字功能與存檔伺服器整份重寫成「修字模式」：點一段文字開小框改字，頁面結構不可編輯；伺服器改用新的寫回方式、預設埠與歷史資料夾。舊版留下的 `.bak/` 資料夾不會再被使用，可自行移到垃圾桶。
+> 同日 0.3.0 重新設計技能說明的骨架：以「一頁回答三個問題」與「球在誰手上」取代原本的兩種模式與狀態用語，頁型改為挑選頁、交接頁、釐清頁。
 
 ## 這個 Item 解決什麼
 
-Agent 查完資料或做完一輪工作後，最常見的失敗是把幾十件事攤成一長段文字交回來，讀的人得自己重建結構、找差異、猜要決定什麼。
+Agent 查完資料或做完一輪工作後，交回來的常常是一長段照時間順序寫的文字：結論在最後，要你做什麼得自己找。
 
-本 Item 安裝 `report-page`：把結果排成一頁可以掃、可以比、可以拍板的單檔 HTML。兩種模式：
+本 Item 安裝 `report-page`：把這類結果排成一頁單檔 HTML，由上到下固定回答三個問題——現在怎樣、憑什麼這樣說、接下來誰動。每個項目都標「球在誰手上」（`球在你`、`球在我`、`已落地`、`不做`），等你處理的排最前面。依你看完要做的事分三種頁型：
 
-- **提案模式**（讀者要選）：決策總表 → 逐項並排對照（真的渲染出來的樣本、每案寫代價）→ 實測數據 → 可複製成品。
-- **成果模式**（讀者要驗收）：結果總表 → 前後對照 → 出過的錯（含 Agent 自己的錯）→ 還原方式 → 待辦與待決定。
+- **挑選頁**（你要選一個）：建議與理由 → 方案並排，每個都有真的樣本與代價 → 選了之後的第一步與可複製的成品。
+- **交接頁**（你要驗收）：當初每條要求各標球在誰 → 先講沒達成與只有你驗得了的，再講達成的怎麼驗、走過的彎路 → 怎麼退回、剩下的事。
+- **釐清頁**（你要掌握現況）：查到什麼、哪些確定哪些還不確定 → 來源與互相矛盾的說法 → 要不要行動。
 
 ## 這個 Item 不解決什麼
 
 | 需求 | 用哪個 |
 | :-- | :-- |
-| 三句話講得完的事 | 直接在對話回答 |
-| 文章、貼文、信件等成品草稿 | 寫成 `.md` |
-| 正式對外的網站或簡報 | Item 15 `landing-page`、Item 19 `soil-html-deck` |
+| 看完不用做任何事、也沒有東西要並排比 | 直接在對話回答 |
+| 成品本身是要拿去用的文字（稿子、信、步驟） | 寫成 `.md` |
+| 要上線給大眾看的頁面、要上台講的簡報 | Item 15 `landing-page`、Item 19 `soil-html-deck` |
 
 ## 前置條件
 
@@ -42,7 +44,7 @@ Agent 查完資料或做完一輪工作後，最常見的失敗是把幾十件�
 
    應輸出 `OK`。
 
-2. 對 Agent 說「把這次的工作做成一頁成果報告」，確認它：用範本起手、把檔案放在專案 `100_Todo/drafts/reports/`（沒有 `100_Todo/` 時放 `reports/`）、跑過檢查腳本、對話裡只回檔案位置、重點與下一步。
+2. 對 Agent 說「把這次做的事整理成一頁給我驗收」，確認它：做的是交接頁、每條要求都標了球在誰、`球在你` 的排最前面、有「走過的彎路」與退回方法、跑過檢查腳本；對話裡只回檔案位置、`球在你` 的項目與它接下來會做的事。
 
 3. 報告右上角的 ✎ 是修字模式（窄螢幕時在畫面底部）：點在字上就能改，改完按「存檔」（或 ⌘S／Ctrl+S）。需要寫回原檔時，Agent 會替你執行：
 
@@ -56,17 +58,17 @@ Agent 查完資料或做完一輪工作後，最常見的失敗是把幾十件�
 
 - `check_report.py` 沒有 FAIL（外部資源、base64 影音、`palt`、深色 token 三處、切換鈕、`<title>`、viewport）。
 - 淺色與深色、375px 與桌面寬度都沒有整頁橫向捲動。
-- 只看第一屏與圖形，讀者答得出「選哪個／過了沒、為什麼、下一步」。
-- 新對話輸入 `$report-page` 或「做一頁給我看」能正確觸發。
+- 只看不用捲動的那一屏，答得出「現在怎樣、要我做什麼」；把折疊區全部關上，答案不會變。
+- 新對話輸入 `$report-page` 或「整理成一頁給我看」能正確觸發。
 - 改過範本或伺服器時：在技能資料夾跑 `python-tools-python -m unittest discover -s tests`，瀏覽器行為測試不可以是 skipped。
 
 ## 踩坑修正
 
 - **直接雙擊開啟時存檔是下載一份新檔**，不會覆蓋原檔；要寫回原檔用 `serve_report.py` 開。
 - **修字模式只改字**：要刪掉整段、改結構或改程式碼區，交給 Agent。
-- **不要用 mermaid**：內嵌執行檔會讓頁面膨脹成好幾 MB，外連又違反離線規格；用 CSS 或 inline SVG。
+- **畫關係圖用手寫 SVG**，不用要另外載入程式庫的圖表語法：檔案會變得很大，或者變成要連網才看得到。
 - **不要開 `font-feature-settings: "palt"`**：全形標點會被壓窄。
-- **要交出去的資料夾先清掉 `.DS_Store`、`_history/`、`__pycache__/`**，`.gitignore` 擋不住複製與壓縮。
+- **`_history/` 不是報告的一部分**：它是修字存檔留下的舊版，把報告資料夾交給別人時不要帶上。
 
 <!-- BEGIN EMBEDDED_SKILLS -->
 
@@ -86,111 +88,121 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/report-page/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/report-page/SKILL.md" <<'AGENT_LAZYPACK_REPORT_PAGE_SKILL_MD_0E95F5A366'
 ---
 name: report-page
-description: "觸發：做一頁給我看、比較這幾個方案、提案報告、成果報告、驗收報告。輸出單檔可離線的視覺化 HTML。"
+description: "觸發：整理成一頁給我看、幫我比較方案、交代這次做了什麼、要我拍板。輸出單檔離線 HTML。"
 metadata:
-  short-description: 把研究、方案比較或成果做成一頁視覺化 HTML
-  version: "0.2.0"
+  short-description: 把要人決定或驗收的事排成一頁離線 HTML
+  version: "0.3.0"
   last-updated: "2026-12-12"
 ---
 
 # 一頁報告（report-page）
 
-資訊多到用講的會漏、用文字排會亂時，把結果排成**一頁可以掃、可以比、可以拍板**的 HTML。單一檔案，雙擊就開，不用伺服器也不用網路。
+一頁報告只有一個用途：讓讀的人**做出下一步**——選一個、點頭驗收，或確認現況後放心不管。它不是把做過的事留檔，所以每一塊內容都要過同一個問題：「拿掉這塊，讀者的下一步會不會變？」不會變的，收起來或刪掉。
 
-最常見的失敗不是資料不夠，而是把幾十件事攤成一長段文字交回去，讀的人得自己重建結構、找差異、猜要決定什麼。這個 skill 把那份工作做掉。
+成品是單一 HTML 檔，雙擊就開，不靠伺服器也不靠網路。
 
 ## 個人風格優先序
 
 - 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
 - 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
 
-## 何時使用
+## 先判斷要不要做成一頁
 
-- 要從幾個方案中選一個，差別在**長相**（版面、配色、字級、元件樣式）或在成本、授權、風險。
-- 查完一輪資料，有多個選項要並排比較（工具、廠商、價格、路線）。
-- 有前後數字要對照（量測、試算、效能、成本）。
-- 一次改了很多東西，要交代做了什麼、驗了什麼、還剩什麼。
-- Agent 剛做完一輪研究、比較或改版，要交代結果給人判斷。
+問自己兩件事，兩個都是「沒有」就不要做：
 
-## 何時不要用
+1. **讀者看完要做什麼嗎？**（選、驗收、確認、補資料）
+2. **有東西要並排看才看得出差別嗎？**（方案、前後、數字、樣子）
 
-- 三句話講得完：直接在對話裡講。
-- 文章、貼文、電子報、信件這類成品草稿：寫成 `.md`。
-- 純步驟、純清單、單一決策紀錄：寫成 `.md`。
-- 要正式對外發布的網站或簡報：改用 `landing-page`、`soil-html-deck` 等對應 skill。
-
-## 必要輸入
-
-- **這頁要回答的問題**：讀者看完要「選哪個」還是「驗收過了沒」。決定不了模式就先問。
-- **資料與證據**：實測數字、來源連結、截圖以外的可重現量法。沒有證據的數字不進報告。
-- **讀者**：預設是懂自己的工作、但不想先讀技術名詞的人。
-- **存放位置**：見〈存放與交付〉。
-
-## 兩種模式
-
-### 提案模式（讀者要選）
-
-依序排四段：
-
-1. **決策總表**：每列「項目｜狀態｜一句話結論」。狀態只用四種：`定案`、`待你決定`、`暫停`、`已上線`。讀者掃完這張表就知道哪幾段要細看。
-2. **逐項對照**：每個項目一組並排卡片，「現況」對「方案 A／B／C」。現況卡寫問題出在哪，不寫「舊版」；每張方案卡都寫代價。比較的是長相時，卡片裡放**真的用 CSS 渲染出來的樣本**，不放截圖、不用形容詞。
-3. **判準與數據**：表格或圖表，數字全部實測（量法見 `references/visual-patterns.md`〈實測〉）。
-4. **可直接複製的成品**：設定值、CSS、指令或 prompt，附複製按鈕。
-
-### 成果模式（讀者要驗收）
-
-依序排五段：
-
-1. **結果總表**：「項目｜改成什麼｜驗證結果」。
-2. **前後對照**：有數字就放數字，例如 `2.6s → 0.9s`。
-3. **出過的錯**：包含 Agent 自己犯的錯——錯在哪、影響多久、怎麼發現、驗證怎麼補強。只報好消息的成果報告沒有參考價值。
-4. **還原方式**：備份在哪、怎麼退回。
-5. **待辦與待你決定**：沒做完的、需要人拍板的。
-
-## 讀者看到的順序
-
-預設用白話：先講「做什麼 → 為什麼 → 會得到什麼」，術語第一次出現時先翻成白話再附原名，例如「收到留言時的通知（webhook）」。白話不等於刪掉風險或條件。
-
-| 層級 | 讀者要看懂什麼 | 呈現 |
-| :-- | :-- | :-- |
-| 第一屏 | 這是什麼、走到哪、下一步 | 一句結論＋3～5 個狀態＋至少一個視覺錨點（KPI、流程、對照卡或圖），直接可見 |
-| 主流程 | 事情怎麼一步步發生 | 3～7 步，每步寫「做什麼 → 得到什麼」，直接可見 |
-| 決策與風險 | 為什麼這樣選、什麼情況不能做 | 保留代價、限制、數字與未完成狀態，直接可見 |
-| 技術細節 | 程式、API、設定、除錯過程、長段證據 | 收進原生 `<details>`，預設關閉 |
-
-收合規則：
-
-- `<summary>` 寫「打開會看到什麼」，不寫「更多資訊」。一個 `<details>` 只回答一個問題。
-- **會改變決策的資訊不准收**：價格、成本、權限、風險、驗證結果、未完成狀態、停損條件都放第一層。
-- 全部收合時，讀者仍說得出這頁在做什麼、目前狀態、主流程與下一步。
-
-## 依資料形狀選呈現方式
-
-先看資料本來的形狀，再決定畫什麼；表格是精確證據，不是唯一的呈現方式。
-
-| 內容出現 | 優先用 |
+| 情況 | 改做什麼 |
 | :-- | :-- |
-| 2 個以上步驟或階段 | 流程條 |
-| 2 個以上數字要比 | KPI 卡加 CSS 長條 |
-| 2～3 個方案 | 並排卡片（放真樣本）；4 個以上或欄位多改用表格 |
-| 3 個以上時間點或版本 | 時間軸 |
-| 前後狀態或分流 | before／after 對照、泳道 |
-| 網狀關係、迴圈、象限 | inline SVG（不要用 mermaid，理由見 reference） |
+| 成品要上線給大眾看，或要上台講 | `landing-page`、`soil-html-deck` 等對應 skill |
+| 成品本身就是要拿去用的文字，讀者會複製、轉貼或照著做 | 寫成 `.md` |
+| 兩個問題都是「沒有」 | 直接在對話回答 |
 
-元件寫法、長報告的側邊目錄、中文排版與字型子集、版面禁忌都在 `references/visual-patterns.md`。起手式直接用 `assets/report-shell.html`，它已經內建深淺色 token、切換鈕、流程條、KPI、長條、對照卡、收合、複製區與修字模式。
+## 開工前要拿到的四樣
 
-## 硬性規格
+- **讀者的下一步**：一句話寫得出「看完這頁，你要＿＿」。寫不出來就先問，不要邊做邊猜。
+- **證據**：每個數字怎麼來的、每個說法的來源連結。沒有出處的數字不進頁面，寫「還沒量」比寫一個估的好。
+- **讀者是誰**：預設是要為這件事的結果負責、沒跟著過程、只有幾分鐘的人。
+- **檔案放哪**：見〈回覆與檔案〉。
 
-標 ✓ 的由 `scripts/check_report.py` 自動檢查，其餘要自己看。
+## 骨架：一頁回答三個問題
 
-- ✓ **單一檔案**：CSS 內嵌，不載入外部的 CSS、JS、字型或圖片網址（指向來源的 `<a>` 連結可以）。音檔、影片、大圖放同層 `assets/<日期>_<主題>/` 用相對路徑，不要 base64 內嵌，並在頁尾註明移動時要一起帶走。
-- ✓ **深淺色都能看**：色彩 token 定義在 `:root`、`@media (prefers-color-scheme: dark)`（加 `:root:not([data-theme="light"])` 防護）與 `:root[data-theme="dark"]` 三處，而且頁面上有切換鈕，預設跟隨系統。不要做成兩個檔案。被比較的對象本身是淺色網站時，樣本區固定淺色底並註明。
-- ✓ **不開 `font-feature-settings: "palt"`**：全形標點會被壓窄，跟其他頁擺在一起明顯不一致。
-- ✓ 有 `<title>` 與 viewport 設定。
-- **不准整頁橫向捲動**：表格、程式碼與寬內容各自包 `overflow-x: auto`，用 375px 寬實際看一次。
-- **樣本是真的渲染**，數字是真的量過，每個方案都有代價，最後有可複製的成品。
-- **不掛別人的品牌**。顏色、字型照〈個人風格優先序〉；使用者在 knowledge 裡有自己的頁尾（例如 visual identity 檔）就照用，沒有就不放頁尾品牌行。
-  <!-- 2026-12-07 改指向〈個人風格優先序〉前的寫法：使用者在 knowledge 裡有自己的品牌色或頁尾（例如 visual identity 檔）就照用；沒有就不放頁尾品牌行。 -->
+不管哪種頁，由上到下都是這三個問題，順序不換：
+
+1. **現在怎樣**：一句結論，加上每個項目「球在誰手上」。
+2. **憑什麼這樣說**：並排的方案或前後對照、量出來的數字、驗過的方法。
+3. **接下來誰動**：要讀者做的事、Agent 接著會做的事、出問題怎麼退回、可以直接拿去用的成品。
+
+### 球在誰手上
+
+每個項目只標一種，讀者掃一眼就知道哪幾項在等他：
+
+| 標記 | 意思 | 寫的時候要附 |
+| :-- | :-- | :-- |
+| `球在你` | 等讀者決定、提供東西，或只有他驗得了；他不動就卡住 | 要他做的是什麼、不做會卡住什麼（選項的比較放 ② 或 ③，這裡不重貼） |
+| `球在我` | Agent 會接著做，讀者不用管 | 做到哪、下一步、**什麼條件成立時回報**（不知道時間就不寫時間） |
+| `已落地` | 做完而且驗過 | 怎麼驗的、驗的範圍多大 |
+| `不做` | 這次放掉 | 為什麼，什麼情況下會再撿回來 |
+
+標記時最常遇到的四種為難：
+
+- **做完但還沒驗**：不是 `已落地`。Agent 自己驗得了的標 `球在我` 並寫還差哪個驗證；只有讀者驗得了的（要實體裝置、要他的帳號、要他的眼睛判斷）標 `球在你`，寫「請你確認＿＿，確認前這項不算落地」。
+- **一項只做到一部分**：拆成兩項各標各的（「84 篇裡的 81 篇」`已落地`、「剩下 3 篇」`球在你`），不要用一個標記蓋過去。
+- **驗過但範圍有限**（只量一次、只看幾筆）：可以標 `已落地`，但範圍要寫在同一格的最前面，不放句尾；範圍小到不足以代表原本的要求時，降成 `球在我` 或 `球在你`。
+- **寫 `球在我` 等於答應後續工作**：頁面上寫了「我會接著做＿＿」，就要真的排進接下來的事，並在對話回覆裡再講一次。
+
+`球在你` 的項目一律排最前面。
+
+### 三種頁型
+
+看讀者的下一步是哪一種，照那一欄由上到下排。
+
+| | 挑選頁（讀者要選一個） | 交接頁（讀者要驗收） | 釐清頁（讀者要掌握現況） |
+| :-- | :-- | :-- | :-- |
+| ① 現在怎樣 | 建議選哪個與一句理由；要他決定的事列成 `球在你` | 一句話講整體結果；把當初每一條要求列出來各標球在誰 | 一句話講查到什麼；把發現分成「確定的」與「還不確定的」兩堆 |
+| ② 憑什麼 | 方案並排：每個都放真的樣本或數字，每個都寫代價；「維持現況」也是一個方案，同樣寫代價 | 依「讀者該多不放心」由高到低排：**沒達成的與只有讀者驗得了的** → 走過的彎路 → 達成的各自怎麼驗 | 每個發現的來源；互相矛盾的說法並排，不替讀者抹平 |
+| ③ 誰動 | 選了之後第一步是什麼；可直接複製的設定、指令或文字 | 剩下的事各標球在誰；不滿意時怎麼退回、退回會失去什麼 | 要不要行動；出現什麼訊號時該再回來看 |
+
+- **交接頁壞消息先講。** 讀者驗收時最需要知道的是「哪裡不能信」，把它排在成果前面，他才知道後面的成果要看多細。整體的前後數字放 ① 的結論句，不另開一段。
+- **走過的彎路**是交接頁必有的一段：過程中做壞又修好的事。每件回答讀者真正擔心的三件事——哪一批成果受過影響、那一批現在是什麼狀態（附確認方法）、同類問題之後會在哪一步被攔下。一件都沒有就寫「沒有」，不要整段省略。
+- **釐清頁的標記**只用在「要不要行動」那幾項；發現本身用兩個小標「確定的」「還不確定的」各接一份清單，每條後面附來源，不硬套球在誰。
+- 一頁混了兩種（例如交接時順便請讀者選下一階段），以讀者**最先要做的那件事**決定頁型，另一種縮成 ③ 裡的一段。
+
+## 讀多久看到什麼
+
+把內容照「讀者願意停多久」分三層，不照你做事的順序排。
+
+- **30 秒（不用捲動）**：結論句、`球在你` 的項目、一個一眼看得出差別的數字或圖。只看這一屏就能回答「要我做什麼」。項目多到表格塞不進第一屏時（交接頁常見，窄螢幕更是），結論句下面先用清單列出 `球在你` 的幾項，完整的表往下放；關鍵數字直接寫進結論句。
+- **3 分鐘（往下捲）**：②的並排與證據、③的下一步。全部攤開，不折。
+- **要查才看（原生 `<details>` 折起來）**：量測過程、原始資料、指令輸出、除錯經過、程式與設定全文。
+
+**折疊測試**：把所有折疊區關上，三個問題的答案都不能變——①每一項球在誰、②結論站不站得住、③誰要做什麼。答案會跟著變的內容就留在外面。最常被錯折的是「還沒驗的地方」「要讀者付出的東西」與「做了就回不去的動作」。折疊區的標題直接講裡面是哪一種佐證（例如「三次量測的原始數字」）。
+
+**用讀者的話寫**：先寫他看得到的結果，名詞放後面當補充，例如「每天半夜自動整理一次（排程）」。講白話是換說法，不是少講：條件、限制與風險照樣要在。
+
+## 怎麼呈現
+
+先想讀者要做哪一種比較（哪幾項在等我、誰大誰小、前後差多少、樣子差在哪、走到哪一步、誰連到誰），再挑元件；對照表、交接頁的要求對照表、SVG、長頁的導覽、數字怎麼量與版面自我檢查都在 `references/visual-patterns.md`。
+
+起手式用 `assets/report-shell.html`：它是一張填好範例的挑選頁，已經有深淺色、球在誰的標記、階段條、數字卡、橫條、並排卡、折疊區、複製區與修字模式。交接頁與釐清頁用同一批元件，段落照上表換；範本沒示範的元件（要求對照表、時間軸、SVG）在 reference 有可以貼的片段。
+
+## 交付底線
+
+**腳本擋的**（`python3 scripts/check_report.py <檔案>`，有 FAIL 時結束代碼是 1）：
+
+| 檢查 | 要求 |
+| :-- | :-- |
+| 外部載入 | 樣式、程式、字型、圖片都不從網路載入；給讀者點的來源連結不算。影音與大圖放同層 `assets/<日期>_<主題>/`，不轉成 base64 塞進檔案 |
+| 深淺色 | 顏色變數在 `:root`、`@media (prefers-color-scheme: dark)` 裡的 `:root:not([data-theme="light"])`、`:root[data-theme="dark"]` 都有定義，頁面有切換鈕，預設跟系統 |
+| 標點 | 沒有 `font-feature-settings: "palt"`（它會把全形標點擠窄） |
+| 基本標記 | 有 `<title>` 與 viewport |
+
+**腳本看不到、要自己看的**：
+
+- 375px 寬時整頁不會左右捲。寬的東西（表格、程式碼、大圖）自己包一層橫捲。
+- 拿來比樣子的樣本是用 CSS 真的做出來的，不是截圖或一句形容。樣本取自別人的頁面時維持它原來的底色並註明出處。
+- 頁面上沒有別人的品牌；顏色、字型照〈個人風格優先序〉，使用者自己的頁尾有定義才放。
 
 ## 修字模式
 
@@ -201,30 +213,44 @@ metadata:
 - **存的是什麼**：當下頁面整理過的一份：不含修字小框與提示、不含深淺色的指定（`<html>` 上的 `data-theme` 一律拿掉，回到跟隨系統），摺疊區維持開檔時的狀態，不換行空白與全形空白原樣保留。第一次存檔後，瀏覽器會把標記寫成它的標準寫法（例如 `data-copy` 變成 `data-copy=""`），內容不變，之後靜態頁每次存檔都一致。兩種情況要先知道：頁面裡若有程式在載入後產生內容，產生出來的東西會被一起存進去；瀏覽器外掛（翻譯、深色、文法檢查）往頁面塞的東西也會。修字時用沒有這類外掛的視窗，存完用 `check_report.py` 再看一次。
 - **寫回原檔**：替使用者執行 `python3 scripts/serve_report.py <報告資料夾>`（預設埠 8642，被占用時加 `--port <別的埠>`），把它印出的網址給使用者；子資料夾裡的報告也會列出。它只聽 `127.0.0.1`，只覆蓋資料夾裡已經存在的 `.html`，覆蓋前把上一版放進 `_history/`（檔名帶子資料夾與時間，不會互相蓋掉）；`_history/`、點開頭的檔案與通往它們的連結都不對外提供。它是給看報告與改字用的：檔案整個讀進記憶體、不支援影片拖曳播放需要的分段讀取，大型影音請直接開檔看。
 - **寫不回去時**：直接雙擊開檔（網址是 `file://`）、伺服器拒絕，或頁面不是從這台電腦的 `127.0.0.1`／`localhost` 開的（這種情況不會送出寫回請求），都會改成下載一份新檔，原檔不變；提示會留在畫面上直到點掉，而且仍算「未存檔」，關頁面前瀏覽器會再問一次。
-- **不要留修字的頁面**：會公開給外部的頁面（讀者不該看到編輯按鈕）、字數一變版面就跑掉的列印稿、內容全是數字而且要和原始資料一致的表。刪掉 `data-fix-toggle` 與 `data-fix-keep` 兩顆按鈕即可，其餘功能照常。
-- **交付前**：真的開一次修字模式，每一區各點一段文字確認改得到，存檔後看一次檔案。
+- **拿掉修字的時機**：判準只有一個——讀者改了字會不會讓頁面變成錯的。數字要和來源一致的頁面、給外部看的頁面都屬於這種。刪掉 `data-fix-toggle` 與 `data-fix-keep` 兩顆按鈕即可，其餘功能照常。
+- **交付前**：開修字模式，頁面上用到的每一種元件各改一個字再存檔，然後對存出來的檔跑一次 `check_report.py`。剛進修字模式時左下角的提示不擋點擊，可以直接點它後面的字。
 
-## 存放與交付
+## 回覆與檔案
 
-- 檔名用 `YYYY-MM-DD_主題.html`，日期用當地日期。專案有 `100_Todo/` 時放 `100_Todo/drafts/reports/`（定稿可移到 `100_Todo/projects/<任務名>/`）；沒有就放目前專案的 `reports/`，並告訴使用者路徑。用 `ls` 確認檔案真的在那裡。
-- 一定要留一份在本機；只存在聊天或雲端的頁面，換個對話就找不回來。
-- 要交給別人的資料夾，先清掉 `.DS_Store`、`__pycache__/`、`_history/`、`*.tmp`，刪除用垃圾桶（macOS `trash`），不要 `rm -rf`。`.gitignore` 擋不住複製、壓縮或上傳。
-- 對話裡只回三件事：檔案位置（或連結）、三行內的重點、下一步。不要把報告內容再講一遍。
+- **對話裡怎麼回**：照 `core-rules.md`〈交付回報與驗收〉用四種狀態之一開頭。回覆是頁面的入口：給檔案路徑，把 `球在你` 的項目逐條列出（沒有就說沒有），再確認頁面上標 `球在我` 的後續工作。其餘內容讀者去頁面看。
+- **檔名與位置**：`YYYY-MM-DD_主題.html`。專案有 `100_Todo/` 時，和這件任務的其他草稿放一起（`100_Todo/drafts/<任務名>/`），定稿隨任務移到 `100_Todo/projects/<任務名>/`；專案沒有這個結構時先問使用者放哪，不自己新開資料夾。寫完確認檔案真的在那個位置。
+- **`_history/` 不是報告的一部分**：它是修字存檔留下的舊版，把報告資料夾交給別人時不要帶上。要移除時照 `core-rules.md` 的刪除規則（移到垃圾桶；整個資料夾要先說明內容並等使用者確認）。
 
 ## 停止條件
 
-- 三句話講得完，或內容其實是成品草稿：不做頁面，直接回答或寫 `.md`。
-- 關鍵數字量不到：標「未實測」並說明缺什麼，不要填推算值。
-- 素材含未去識別化的個資、客戶資料或未公開價格：先去識別化（`deid`），再做頁面。
-- 要公開發布或寄給外部的人：先取得使用者同意。
+- 過不了〈先判斷要不要做成一頁〉：不做頁面，照表改用別的。
+- 寫不出讀者的下一步：先問，不開工。
+- 關鍵數字量不到：頁面上標「還沒量」與缺什麼，不填估計值。
+- 素材有沒遮掉的個資、客戶資料或未公開價格：先用 `deid` 處理。
+- 要公開或寄給外部的人：先取得使用者同意。
 
 ## 驗收標準
 
-- `python3 scripts/check_report.py <檔案>` 沒有 FAIL。
-- 淺色與深色都親眼看過（或截圖），375px 與桌面寬度都沒有整頁橫向捲動。
-- 只看第一屏與圖形，讀者答得出「選哪個／過了沒、為什麼、下一步」。
-- 每個樣本是真的渲染、每個數字有量法、每個方案有代價、最後有可複製成品。
-- 檔案落在說好的位置，對話只回位置、重點與下一步。
+- `python3 scripts/check_report.py <檔案>` 沒有 FAIL，〈交付底線〉裡要自己看的三項也看過。
+- 淺色、深色、375px、桌面寬度都實際看過（或截圖）。
+- 只看不用捲動的那一屏（桌面與 375px 都要），答得出「現在怎樣、要我做什麼」。
+- 通過折疊測試。
+- 每個項目都有球在誰的標記（釐清頁的發現改用確定／還不確定）；`已落地` 的都寫了怎麼驗與範圍。
+- 每個數字有量法；挑選頁每個方案（含維持現況）都有代價；交接頁有「沒達成與只有讀者驗得了的」「走過的彎路」與退回方法。
+- 範本的範例字都換掉了：搜「報告標題」「項目 A」「方案名稱」「YYYY」「＿＿」「0.9s」都是 0 筆。
+- 留著修字功能的頁面：照〈修字模式〉最後一條試過並重跑檢查。
+- 對話回覆照〈回覆與檔案〉的格式。
+
+## 常見失誤
+
+- 照做事的先後順序寫成流水帳，結論在最後。結論永遠在第一屏。
+- 把「做完但沒驗」標成 `已落地`，或用一個綠色標記蓋過只做到一部分的項目。
+- 只列推薦方案的好處、其他方案的壞處。每個方案都要有代價，推薦的也一樣。
+- 把風險、花費或沒做完的事收進折疊區，頁面看起來比較乾淨，但讀者會做錯決定。
+- 數字是讀設定檔或文件推算的，不是量的。
+- 同一件要讀者做的事在 ① 和 ③ 各貼一次一樣的內容。① 寫是什麼事與不做會卡住什麼；選項怎麼比放 ②，選了之後怎麼做放 ③。
+- 修字存檔後沒有重跑 `check_report.py`（存的是瀏覽器當下的頁面）。
 
 ## 三 Agent 執行
 
@@ -241,8 +267,8 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/report-page/agents/openai.yaml")"
 cat > "{{SYNC_ROOT}}/skills/report-page/agents/openai.yaml" <<'AGENT_LAZYPACK_REPORT_PAGE_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
   display_name: "一頁報告"
-  short_description: "把研究、方案比較或成果做成一頁可離線的視覺化 HTML"
-  default_prompt: "Use $report-page to turn these findings into a one-page offline HTML report the reader can scan and decide from."
+  short_description: "把要人決定或驗收的事排成一頁離線 HTML"
+  default_prompt: "Use $report-page to lay this out as one offline HTML page that shows where things stand, the evidence, and who has to act next."
 AGENT_LAZYPACK_REPORT_PAGE_AGENTS_OPENAI_YAML_DEB9755D27
 
 # report-page/assets/report-shell.html
@@ -282,9 +308,13 @@ header{padding-right:44px}
 h1{margin:0 0 6px;font-size:1.75rem;line-height:1.35}
 h2{margin:40px 0 12px;font-size:1.2rem}
 p{margin:0 0 12px}
+h3{margin:24px 0 8px;font-size:1.02rem}
+ul,ol{margin:0 0 12px;padding-left:1.4em}
+code{padding:1px 5px;font:.88em ui-monospace,SFMono-Regular,Menlo,monospace;border-radius:4px;background:var(--accent-soft)}
+.copy pre code{padding:0;background:none}
 .meta{margin-bottom:20px;font-size:.85rem;color:var(--muted)}
 .lede{font-size:1.08rem}
-.scroll{overflow-x:auto}
+.scroll{overflow-x:auto;margin-bottom:14px}
 
 /* one shared surface; components only add spacing */
 .surface{background:var(--card);border-radius:12px;border:1px solid var(--rule)}
@@ -297,8 +327,14 @@ th{font-weight:600;color:var(--muted);white-space:nowrap}
 /* status chips: colored text plus a hairline, never a filled block */
 .chip{display:inline-block;padding:1px 8px;border:1px solid currentColor;border-radius:999px;
   font-size:.78rem;line-height:1.4;white-space:nowrap}
-.chip.decided{color:var(--ok)} .chip.pending{color:var(--warn)}
-.chip.paused{color:var(--muted)} .chip.live{color:var(--accent)} .chip.stop{color:var(--stop)}
+/* who has to move next: yours = the reader, mine = the agent, landed = done and checked, dropped = not this time */
+.chip.yours{color:var(--warn)} .chip.mine{color:var(--accent)}
+.chip.landed{color:var(--ok)} .chip.dropped{color:var(--muted)}
+/* labels for options on comparison cards; never use the four above for this */
+.chip.pick{color:var(--accent);font-weight:600} .chip.plain{color:var(--text)}
+/* a row of in-page links under the conclusion, for pages with many sections */
+.jump{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 20px;padding:0;list-style:none;font-size:.88rem}
+.jump a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-soft)}
 
 .kpis{display:grid;gap:12px;margin:16px 0;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .kpi{padding:14px 16px}
@@ -339,7 +375,7 @@ details[open] summary{margin-bottom:8px}
 .copy button{padding:1px 10px;font:inherit;font-size:.78rem;color:var(--accent);cursor:pointer;
   border:1px solid var(--accent);border-radius:999px;background:none}
 
-/* page tools sit outside <main>; the wording-fix tools are described in SKILL.md */
+/* page tools sit outside the main element; the wording-fix tools are described in SKILL.md */
 .tool{position:fixed;z-index:20;right:14px;min-width:36px;height:36px;padding:0 8px;font:inherit;font-size:15px;line-height:1;
   cursor:pointer;color:var(--text);border:1px solid var(--rule);border-radius:18px;background:var(--card)}
 .tool.theme{top:14px}
@@ -351,8 +387,9 @@ body.unsaved .tool.keep::after{content:"●";margin-left:4px;font-size:.6rem;ver
 body.fixing main{cursor:text}
 .fix-box{position:absolute;z-index:30;margin:0;padding:3px 6px;resize:none;overflow:hidden;color:var(--text);
   border:2px solid var(--accent);border-radius:6px;background:var(--card);box-shadow:var(--lift)}
+/* a passing note lets clicks through to the text behind it; only a note that stays takes the click that closes it */
 .fix-note{position:fixed;z-index:30;left:14px;bottom:14px;max-width:min(560px,calc(100vw - 28px));padding:6px 14px;
-  font-size:.84rem;cursor:pointer;color:var(--accent);border:1px solid var(--accent);border-radius:14px;background:var(--card)}
+  font-size:.84rem;pointer-events:none;color:var(--accent);border:1px solid var(--accent);border-radius:14px;background:var(--card)}
 /* narrow screens: the tools become one row along the bottom so they never sit on the text */
 @media (max-width:640px){
   header{padding-right:0}
@@ -364,6 +401,7 @@ body.fixing main{cursor:text}
 }
 /* in between, the page is wider than a phone but the tools would still sit on the content column */
 @media (min-width:641px) and (max-width:1040px){main{padding-right:68px}}
+.fix-note.stays{pointer-events:auto;cursor:pointer}
 @media print{.tool,.fix-box,.fix-note{display:none}}
 
 footer{margin-top:48px;padding:14px 0 0;font-size:.82rem;color:var(--muted);border-top:1px dashed var(--rule)}
@@ -376,73 +414,81 @@ footer{margin-top:48px;padding:14px 0 0;font-size:.82rem;color:var(--muted);bord
 
 <main>
   <header>
-    <h1>報告標題：一句話說出這頁要讀者決定或驗收什麼</h1>
-    <div class="meta">YYYY-MM-DD｜提案報告｜資料截至 YYYY-MM-DD</div>
-    <p class="lede">一句話結論：推薦哪一個、為什麼、下一步是什麼。</p>
+    <h1>報告標題：看完這頁要請你決定什麼</h1>
+    <div class="meta">YYYY-MM-DD｜挑選頁｜資料截至 YYYY-MM-DD</div>
+    <p class="lede">一句結論：建議選哪個、最主要的理由、選了之後第一步是什麼。</p>
+    <ul class="jump">
+      <li><a href="#now">現在怎樣</a></li>
+      <li><a href="#why">憑什麼這樣說</a></li>
+      <li><a href="#next">接下來誰動</a></li>
+    </ul>
   </header>
 
-  <!-- first screen: decision table plus one visual anchor -->
+  <!-- 1. where things stand: every item says who has to move next; "yours" rows come first -->
+  <h2 id="now">現在怎樣</h2>
   <section class="scroll surface">
     <table>
-      <thead><tr><th>項目</th><th>狀態</th><th>一句話結論</th></tr></thead>
+      <thead><tr><th>球在誰</th><th>項目</th><th>現在的狀況</th><th>下一個動作</th></tr></thead>
       <tbody>
-        <tr><td>項目 A</td><td><span class="chip pending">待你決定</span></td><td>要選的是什麼、差在哪</td></tr>
-        <tr><td>項目 B</td><td><span class="chip decided">定案</span></td><td>已經決定的理由</td></tr>
-        <tr><td>項目 C</td><td><span class="chip paused">暫停</span></td><td>先不做的原因</td></tr>
+        <tr><td><span class="chip yours">球在你</span></td><td>項目 A</td><td>要你決定的是什麼</td><td>不決定會卡住什麼（選項在下面比）</td></tr>
+        <tr><td><span class="chip mine">球在我</span></td><td>項目 B</td><td>做到哪</td><td>下一步、什麼條件成立時回報</td></tr>
+        <tr><td><span class="chip landed">已落地</span></td><td>項目 C</td><td>做完了</td><td>怎麼驗的、驗的範圍</td></tr>
+        <tr><td><span class="chip dropped">不做</span></td><td>項目 D</td><td>這次放掉的原因</td><td>什麼情況再撿回來</td></tr>
       </tbody>
     </table>
   </section>
 
   <div class="kpis">
-    <div class="kpi surface raised"><b>0.9s</b><span>改版後載入時間（實測）</span></div>
-    <div class="kpi surface raised"><b>−65%</b><span>相對於現況</span></div>
-    <div class="kpi surface raised"><b>3</b><span>待你決定的項目</span></div>
+    <div class="kpi surface raised"><b>0.9s</b><span>建議方案的載入時間（量 5 次取中位數）</span></div>
+    <div class="kpi surface raised"><b>−65%</b><span>和現況比</span></div>
+    <div class="kpi surface raised"><b>1</b><span>等你決定的項目</span></div>
   </div>
 
-  <h2>主流程</h2>
-  <div class="scroll">
-    <div class="stages">
-      <div class="stage surface">收集資料</div><span class="next">→</span>
-      <div class="stage surface now">比較三個方案</div><span class="next">→</span>
-      <div class="stage surface">你選一個</div><span class="next">→</span>
-      <div class="stage surface">實作與驗收</div>
-    </div>
-  </div>
-
-  <h2>逐項對照</h2>
+  <!-- 2. the evidence: options side by side, each with a real sample and its cost -->
+  <h2 id="why">憑什麼這樣說</h2>
   <div class="cards">
     <div class="card surface raised">
-      <span class="chip paused">現況</span>
-      <h3>問題出在哪</h3>
-      <div class="sample">把現況真的渲染在這裡</div>
-      <p class="cost">問題：具體寫哪裡不好</p>
+      <span class="chip plain">維持現況</span>
+      <h3>現況也是一個選項</h3>
+      <div class="sample">把現在的樣子真的做出來放這裡</div>
+      <p class="cost">代價：具體寫哪裡不行、不改會怎樣</p>
     </div>
     <div class="card surface raised">
-      <span class="chip live">方案 A</span>
+      <span class="chip pick">建議</span>
       <h3>方案名稱</h3>
-      <div class="sample">把方案真的渲染在這裡</div>
-      <p class="cost">代價：一定要寫</p>
+      <div class="sample">把這個方案的樣子真的做出來放這裡</div>
+      <p class="cost">代價：推薦的方案也要寫</p>
     </div>
   </div>
 
-  <h2>判準與數據</h2>
   <div class="bars">
     <div class="bar"><span>現況</span><div class="track" style="--share:100%"></div><span class="val">2.6s</span></div>
-    <div class="bar"><span>方案 A</span><div class="track" style="--share:35%"></div><span class="val">0.9s</span></div>
+    <div class="bar"><span>建議方案</span><div class="track" style="--share:35%"></div><span class="val">0.9s</span></div>
   </div>
 
   <details class="surface">
-    <summary>打開看量測方式與原始數據</summary>
-    <p>寫清楚用什麼工具、在哪個環境、量了幾次。</p>
+    <summary>這兩個數字怎麼量的、原始數據</summary>
+    <p>用什麼工具、在什麼環境、量了幾次、取哪個值。</p>
   </details>
 
-  <h2>可直接複製的成品</h2>
+  <!-- 3. who moves next -->
+  <h2 id="next">接下來誰動</h2>
+  <div class="scroll">
+    <div class="stages">
+      <div class="stage surface">查資料</div><span class="next">→</span>
+      <div class="stage surface">比方案</div><span class="next">→</span>
+      <div class="stage surface now">等你選</div><span class="next">→</span>
+      <div class="stage surface">動手做並驗收</div>
+    </div>
+  </div>
+  <p>你選定之後，我的第一步是＿＿；如果結果不如預期，退回的方法是＿＿。</p>
+
   <div class="copy surface">
-    <div class="head"><span>settings.css</span><button type="button" data-copy>複製</button></div>
+    <div class="head"><span>選定後要貼到 settings.css 的內容</span><button type="button" data-copy>複製</button></div>
     <pre>/* 可以直接貼上的成品 */</pre>
   </div>
 
-  <footer>移動這個檔案時，同層的 assets/ 資料夾要一起帶走（沒有就刪掉這行）。</footer>
+  <footer>這頁用到同層 assets/ 裡的檔案，搬動時整個資料夾一起搬（沒有用到就刪掉這行）。</footer>
 </main>
 
 <script>
@@ -534,7 +580,7 @@ footer{margin-top:48px;padding:14px 0 0;font-size:.82rem;color:var(--muted);bord
     if (old) old.remove();
     window.clearTimeout(fix.noteTimer);
     var note = document.createElement("div");
-    note.className = "fix-note";
+    note.className = stays ? "fix-note stays" : "fix-note";
     note.setAttribute("data-transient", "");
     note.setAttribute("role", "status");
     note.textContent = stays ? message + "　（點一下關閉）" : message;
@@ -762,82 +808,134 @@ AGENT_LAZYPACK_REPORT_PAGE_ASSETS_REPORT_SHELL_HTML_DC615C12A5
 # report-page/references/visual-patterns.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/report-page/references/visual-patterns.md")"
 cat > "{{SYNC_ROOT}}/skills/report-page/references/visual-patterns.md" <<'AGENT_LAZYPACK_REPORT_PAGE_REFERENCES_VISUAL_PATTERNS_MD_3861DC5CDF'
-# 一頁報告的呈現細節
+# 動手排版時查的細節
 
-`SKILL.md` 決定要做什麼；這份是動手時查的細節。所有元件在 `assets/report-shell.html` 都有可用的樣子，直接改那份最快。
+`SKILL.md` 管「這頁要回答什麼、照什麼順序」；這份管「用什麼畫、數字怎麼量、交出去前看什麼」。`assets/report-shell.html` 是一張挑選頁，下表標「範本有」的元件直接複製那一段來改；標「貼下面片段」的在本檔後面。
 
-## 元件與資料形狀
+## 一、先想讀者要做哪種比較
 
-外框統一用 `.surface`（細框、圓角、卡片底色），需要浮起再加 `.raised`；下表的元件只負責間距與排列。
+挑元件不是看手上資料長什麼樣，而是看**讀者要拿什麼跟什麼比**。同一份數字，要他「看哪個大」和要他「看有沒有變好」會用不同的元件。
 
-| 資料形狀 | 元件 | 範本裡的 class | 備註 |
-| :-- | :-- | :-- | :-- |
-| 有先後 | 流程條 | `.stages` `.stage`，箭頭用 `.next`，目前那格加 `.now` | 外層包 `.scroll`，窄螢幕可以左右滑而不撐破整頁 |
-| 單一關鍵數字 | KPI 卡 | `.kpis` `.kpi` | 大字放數字，小字寫「這是什麼、怎麼量的」 |
-| 比大小 | 橫條 | `.bars` `.bar`，長度寫在 `.track` 的 `style="--share:N%"` | 比「比較貴」精準；數值放右側 |
-| 2～3 個方案 | 並排卡 | `.cards` `.card` `.sample` `.cost` | 每張卡有真樣本與代價 |
-| 4 個以上或欄位多 | 表格 | 包在 `.scroll` 裡 | 欄位一多卡片就排不齊，改用表格才對得上每一格 |
-| 時間點、版本 | 時間軸 | `.timeline` | 左側一條線加圓點 |
-| 狀態 | 晶片 | `.chip.decided／.pending／.paused／.live／.stop` | 用文字色加細外框，不要填滿色塊 |
-| 細節 | 收合 | 原生 `<details>` | summary 寫打開會看到什麼 |
-| 可複製成品 | 複製區 | `.copy`（頂列 `.head`）加 `[data-copy]` 按鈕 | 頂列寫檔名或用途 |
+| 讀者要做的比較 | 用 | class | 範例在哪 | 用的時候 |
+| :-- | :-- | :-- | :-- | :-- |
+| 哪幾項在等我 | 球在誰的標記 | `.chip.yours`（球在你）`.mine`（球在我）`.landed`（已落地）`.dropped`（不做） | 範本有 | 只有外框與字有顏色，不鋪底色；一個項目一個標記；這四個 class 只用來標球在誰 |
+| 這是哪個方案 | 方案標籤 | `.chip.pick`（建議的）`.chip.plain`（其他） | 範本有 | 並排卡左上角用；不要拿球在誰的四個 class 來標方案 |
+| 當初的要求做到沒 | 要求對照表 | 表格包 `.scroll` | 貼下面片段 | 交接頁用；一列一條要求 |
+| 一個數字夠不夠好 | 數字卡 | `.kpis` `.kpi` | 範本有 | 大字是數字，小字寫它是什麼、跟誰比 |
+| 前後差多少 | 兩列橫條，或數字卡寫「原本 → 現在」 | `.bars` `.bar` | 範本有 | 上列原本、下列現在；單位與量法兩列要一樣 |
+| 誰大誰小、差幾倍 | 橫條 | `.bars` `.bar`，長度是 `.track` 上的 `style="--share:N%"` | 範本有 | 最長那條當 100%；實際數值寫在右邊，不讓人用目測估 |
+| 兩三個方案的樣子或取捨 | 並排卡 | `.cards` `.card`，樣本放 `.sample`，代價放 `.cost` | 範本有 | 每張卡的欄位一樣多、順序一樣，才比得起來 |
+| 方案很多，或每個方案有很多欄 | 表格 | 外面包 `.scroll` | 範本有 | 一列一個方案；最重要的兩欄放最左 |
+| 現在走到哪一步 | 階段條 | `.stages` `.stage`，箭頭 `.next`，目前那格加 `.now` | 範本有 | 外面包 `.scroll`；最多七格，再多就合併 |
+| 什麼時候發生什麼 | 時間軸 | `.timeline` | 貼下面片段 | 一點一件事，寫日期與結果 |
+| 誰連到誰 | 手寫 SVG | — | 貼下面片段 | 見下方〈畫關係〉 |
+| 想知道細節再看 | 折疊區 | 原生 `<details>` | 範本有 | 規則見 `SKILL.md`〈讀多久看到什麼〉 |
+| 拿去直接用 | 複製區 | `.copy`，上方 `.head` 加 `[data-copy]` 按鈕 | 範本有 | `.head` 寫這段要貼到哪裡 |
 
-網狀關係、迴圈、2×2 象限、狀態機：用手寫 inline SVG，線條用 `currentColor` 或 token 色，深淺色才會跟著變。只用一個強調色標焦點，其他用中性灰。
+所有外框共用 `.surface`，要浮起來再加 `.raised`；元件自己只管間距與排列，所以深淺色與個人風格只要改顏色變數一處。段落裡的小標、清單與行內程式碼（`h3`、`ul`、`code`）範本已有基本樣式，直接寫就好。
 
-**不要用 mermaid。** 內嵌它的執行檔會讓一頁幾十 KB 的報告膨脹成好幾 MB，自動化工具開頁或截圖會逾時；改成外連又違反離線規格。圖不複雜時 CSS 就畫得出來，複雜時寫 SVG。
+### 可以貼的片段
 
-## 長報告的側邊目錄
+交接頁的要求對照表（放在 ①；`球在你` 的列排最上面；窄螢幕時這張表會比一屏高，所以結論句下面要先用清單列出 `球在你` 的項目）：
 
-超過四個章節時，在左側放一個固定目錄：`position: fixed; left: 24px; top: 96px;`，內文仍然置中（`max-width` 不變）。目錄用等寬編號加簡短標題，不加粗框或底色。螢幕寬度不夠時隱藏，改成角落的收合按鈕。
-
-## 實測
-
-報告的價值在數字是真的。對象是網頁時，在瀏覽器主控台或自動化工具裡量：
-
-```js
-getComputedStyle(el).fontSize            // 真正生效的值，不是 CSS 檔裡寫的值
-const a = el.getBoundingClientRect();    // 兩元素間距 = 下一個的 top − 這一個的 bottom
-const r = document.createRange(); r.selectNodeContents(el); r.getBoundingClientRect().width; // 一段文字實際寬度
-document.fonts.forEach(f => console.log(f.family, f.weight, f.status)); // 實際載入的字型
+```html
+<section class="scroll surface">
+  <table>
+    <thead><tr><th>球在誰</th><th>當初的要求</th><th>現在的狀況</th><th>怎麼驗的、範圍多大</th></tr></thead>
+    <tbody>
+      <tr><td><span class="chip yours">球在你</span></td><td>要求原文</td><td>做了什麼、還差什麼</td><td>請你確認＿＿；確認前不算落地</td></tr>
+      <tr><td><span class="chip landed">已落地</span></td><td>要求原文</td><td>結果</td><td>範圍寫最前面，再寫量法</td></tr>
+    </tbody>
+  </table>
+</section>
 ```
 
-- 有 `!important` 或多層覆蓋時，讀 CSS 推算常常是錯的，一律量 computed 值。
-- **比較中文字重不能量寬度**：CJK 字在同一個方框裡，換字重寬度幾乎不變，量寬度會得出「一樣」的錯誤結論。把文字畫到 canvas，加總每個像素的「墨量」（255 減去亮度）來比，或直接比兩張圖的 `toDataURL()`。
-- 可以在報告裡放一顆「在你的瀏覽器重新量一次」的按鈕，把驗證交到讀者手上；環境不同時，他看到的數字才是對的。
-- 寫進報告的每個數字都附量法、環境與次數，收在 `<details>` 裡。
+走過的彎路（交接頁 ②，排在「沒達成的」後面；一件一列）：
 
-## 中文排版
+```html
+<section class="scroll surface">
+  <table>
+    <thead><tr><th>哪一批成果受過影響</th><th>那一批現在的狀態（怎麼確認的）</th><th>同類問題之後在哪一步被攔下</th></tr></thead>
+    <tbody><tr><td>…</td><td>…</td><td>…</td></tr></tbody>
+  </table>
+</section>
+```
 
-- **不要開 `font-feature-settings: "palt"`**。它把全形標點改成比例寬，「，。：、」會變窄、黏在前一個字上。拿掉之後中文會變寬一些，原本剛好一行的句子可能折行，要一起調欄寬或縮句。
-- **需要比較字型時才嵌字型，而且只嵌用得到的字**：從頁面抽出實際出現的字，向字型服務要子集（例如 Google Fonts 的 `text=` 參數），下載 woff2 後轉 base64 放進 `@font-face`。
-- 拿到字型檔先驗明正身，不要信檔名：服務沒有那款字時會默默換成別的。用 `fontTools` 讀 family 名稱與字數：
+釐清頁的兩堆發現（放在 ①）：
 
-  ```python
-  from fontTools.ttLib import TTFont
-  font = TTFont(path, lazy=True)
-  print(font["name"].getDebugName(1), len(font.getBestCmap()))
-  ```
+```html
+<h3>確定的</h3>
+<ul><li>發現一句話（<a href="#">來源</a>）</li></ul>
+<h3>還不確定的</h3>
+<ul><li>發現一句話；還缺什麼才能確定（<a href="#">來源</a>）</li></ul>
+```
 
-- 嵌入前查授權：讀字型 `name` 表的 ID 13（授權）與 ID 14（授權網址）。很多付費中文字型不能做成網頁字型。
+時間軸：
 
-## 版面禁忌
+```html
+<ul class="timeline">
+  <li><b>12-08</b>　開始改，先在三篇文章上試</li>
+  <li><b>12-10</b>　全部轉完，發現一個問題並修掉</li>
+</ul>
+```
 
-這些是生成式 UI 一眼就認得出來的習慣，避開：
+### 畫關係
 
-- 卡片、引言或表格列左邊加一條 3px 以上的彩色邊框來強調。要強調改用細外框、整體浮起的陰影或一顆晶片；時間軸那種 1～2px 的中性細線不算。`check_report.py` 看到左邊框寬 3px 以上會發 WARN（不擋交付），確認是不是這種強調手法。
-- 每張卡一個高飽和顏色。整頁用同一組色系，最多留一個暖色點綴。
-- 到處放提示框。一頁最多一兩個，只給真正的旁註。
-- 置中的大標題配巨大 emoji 圖示。
-- 只做深色版、沒有切換鈕。
+東西之間的依賴、資料怎麼流、責任怎麼分這類「要看線怎麼連」的內容，直接在頁面裡手寫 `<svg>`，不引入要另外載入程式庫的圖表語法（會讓檔案變得很大，或者變成要連網才看得到）。
 
-## 交付前清單
+```html
+<svg role="img" viewBox="0 0 320 70" style="max-width:320px">
+  <title>上傳後先轉檔再發布</title>
+  <g fill="none" stroke="currentColor" stroke-width="1.5">
+    <rect x="4" y="14" width="88" height="40" rx="8"/><rect x="116" y="14" width="88" height="40" rx="8" stroke="var(--accent)"/><rect x="228" y="14" width="88" height="40" rx="8"/>
+    <path d="M92 34h24M204 34h24"/>
+  </g>
+  <g fill="currentColor" font-size="13" text-anchor="middle"><text x="48" y="39">上傳</text><text x="160" y="39">轉檔</text><text x="272" y="39">發布</text></g>
+</svg>
+```
 
-- [ ] 第一屏有結論、狀態與至少一個視覺錨點。
-- [ ] 每個樣本是真的渲染；每個數字有量法；每個方案有代價。
-- [ ] 會改變決策的資訊都在第一層。
-- [ ] `check_report.py` 沒有 FAIL；淺色、深色、375px 都看過。
-- [ ] 開修字模式（右上角 ✎）每區各點一段，文字都改得到；需要寫回原檔時用 `scripts/serve_report.py`，存檔後看過檔案
-- [ ] 有可複製的成品；檔案在說好的位置；要交出去的資料夾已清掉本機暫存檔。
+線與字用 `currentColor` 或頁面的顏色變數，切深淺色才會跟著變；要讀者看哪裡就只有那裡用強調色。圖下面用一句話講這張圖的結論。
+
+### 頁面很長時
+
+超過五個段落時，在結論句下面放一列站內連結（範本的 `.jump`），點了跳到那一段；每個段落標題要有 `id`。不做固定在旁邊的目錄：它在窄螢幕會壓到內容，而讀者需要的只是「跳到我要看的那段」。
+
+## 二、數字怎麼來
+
+頁面上的數字只有兩種：量出來的，或標明「還沒量」的。讀者看到一個數字會有三個疑問，頁面要先替他答完，答案放在數字旁邊的折疊區：
+
+1. **這是實際跑出來的，還是看設定推的？** 一律量實際生效的結果。設定有預設值、有覆蓋、有環境差異，讀檔案推算出來的常常不是真正在跑的值。
+2. **換一台、換一筆資料還會一樣嗎？** 寫明在什麼環境量的（裝置、瀏覽器或版本、資料量），以及只量了哪些範圍。只量一筆就說只量一筆。
+3. **這個差距會不會只是誤差？** 量幾次、取哪個值（中位數比平均不容易被一次異常帶走）；前後兩個數字用同一種量法。
+
+常用的量法：
+
+| 量什麼 | 怎麼量 |
+| :-- | :-- |
+| 檔案或資料夾多大、有幾筆 | 指令直接數：`du -sh`、`wc -l`、`find … \| wc -l` |
+| 一個動作花多久 | 同一個指令跑幾次計時；網頁用瀏覽器的 `performance.getEntriesByType("navigation")` 與 `"paint"` |
+| 網頁上實際套用的字級、顏色、間距 | `getComputedStyle(元素)` 讀對應屬性 |
+| 版面上兩塊隔多遠、一塊多寬 | 各取 `getBoundingClientRect()` 再相減 |
+| 傳了多少東西 | 瀏覽器開發者工具的網路面板，關掉快取再載入 |
+
+## 三、交出去前自己看一遍版面
+
+`check_report.py` 只看得到一部分，其餘要用眼睛看。分兩組：
+
+**顏色有沒有在說話**（顏色只該回答「球在誰」與「重點在哪」）
+
+- 每一塊各用一種顏色，或者球在誰的四個標記顏色被拿去做別的事。
+- 只做了深色或只做了淺色，或其中一種底下標記看不清楚。
+- 用粗的彩色邊線強調一張卡或一列（左邊線 3px 以上 `check_report.py` 會印 WARN；時間軸那種 1～2px 的中性細線不算）。要強調就用標記，或讓那張卡浮起來。
+- 裝飾比內容搶眼：漸層標題、很大的圖示、每段開頭一個表情符號。
+
+**排列有沒有在幫忙比**
+
+- 每個段落長得一樣（例如每段都是三張卡），代表沒有先想讀者要做哪種比較。
+- 並排的卡片欄位不一樣多，或順序不同，讀者得自己對。
+- 表格、清單與長句置中；只有標題與短句適合置中。
+- 提醒框超過兩個。真正重要的話放進結論句。
+- 標點被擠窄（開了 `palt`），或為了某個效果內嵌了整套字型。頁面用系統字型；真的要比較字型本身才內嵌，而且先確認那款字的授權允許網頁內嵌、只放頁面用到的字（`fontTools` 的子集工具可以切）。
 AGENT_LAZYPACK_REPORT_PAGE_REFERENCES_VISUAL_PATTERNS_MD_3861DC5CDF
 
 # report-page/scripts/check_report.py
@@ -1643,7 +1741,7 @@ try:
 except ImportError:  # pragma: no cover - depends on the machine
     sync_playwright = None
 
-TITLE = "報告標題：一句話說出這頁要讀者決定或驗收什麼"
+TITLE = "報告標題：看完這頁要請你決定什麼"
 
 
 class FixModeMixin:
@@ -1764,7 +1862,7 @@ class FixModeMixin:
     def test_text_beside_an_element_keeps_the_element(self):
         self.page.evaluate("""() => {
             const p = document.querySelector('main .lede');
-            p.innerHTML = '前段文字 <span class="chip live">標籤</span> 後段文字';
+            p.innerHTML = '前段文字 <span class="chip mine">標籤</span> 後段文字';
         }""")
         self.fix_on()
         self.open_box("main .lede", position={"x": 12, "y": 10})
@@ -1772,7 +1870,7 @@ class FixModeMixin:
         self.page.fill("textarea.fix-box", "改過的前段")
         self.page.press("textarea.fix-box", "Enter")
         html = self.page.inner_html("main .lede")
-        self.assertEqual(html, '改過的前段 <span class="chip live">標籤</span> 後段文字')
+        self.assertEqual(html, '改過的前段 <span class="chip mine">標籤</span> 後段文字')
 
     def test_markup_typed_or_pasted_stays_text(self):
         self.fix_on()
@@ -1859,6 +1957,16 @@ class FixModeMixin:
         self.retype("main h1", "甲乙\u00a0丙丁\u3000改過")
         self.assertEqual(self.page.evaluate("document.querySelector('main h1').firstChild.nodeValue"),
                          "\n  甲乙\u00a0丙丁\u3000改過  ")
+
+    def test_a_passing_note_does_not_block_the_text_behind_it(self):
+        self.page.evaluate("""() => {
+            document.querySelector('main').insertAdjacentHTML('beforeend',
+              '<p id="t-low" style="position:fixed;left:20px;bottom:18px;margin:0">被提示蓋住的字</p>');
+        }""")
+        self.fix_on()                                   # the "fix mode is on" note is showing now
+        self.assertEqual(self.page.locator(".fix-note").count(), 1)
+        self.page.mouse.click(40, self.page.evaluate("document.querySelector('#t-low').getBoundingClientRect().top") + 8)
+        self.page.wait_for_selector("textarea.fix-box", timeout=5000)
 
     def test_shift_enter_keeps_the_box_open(self):
         self.fix_on()

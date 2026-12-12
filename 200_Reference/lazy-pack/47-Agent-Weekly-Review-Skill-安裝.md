@@ -246,7 +246,7 @@ metadata:
 - 趨勢：同層 `_trend.csv`，append 一列，表頭 `week,active_repos,commits,active_days,skills,desc_over_budget,new_pitfall_notes,t0_lines,repeat_errors,pending_decisions`；最後兩欄由這次週報的判斷填入（重複錯誤的種類數、待拍板件數）。舊檔只有前七欄時，在表頭補上新欄名再 append，舊列留空。
 - 資料夾不存在先問要不要建立。
 
-選配的一頁視覺化版本：使用者要的時候，用 `report-page` 的成果模式把同一份週報做成單檔 HTML，待拍板放最上面、數字做成和上週對照的區塊。第一次跑先不要做，Markdown 週報跑順再說。
+選配的一頁視覺化版本：使用者要的時候，用 `report-page` 的交接頁把同一份週報做成單檔 HTML，待拍板的項目標 `球在你` 放最上面、數字做成和上週對照的區塊。第一次跑先不要做，Markdown 週報跑順再說。
 
 報告紀律：
 
