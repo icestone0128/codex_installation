@@ -394,7 +394,7 @@
 52：ai-level-check；讀本機真實的 AI 對話紀錄（Claude Code、Codex、AntiGravity），產出有證據、可追溯的 AI 使用能力報告。含第 0 步隱私同意閘門、collect.py 跨 Agent 紀錄掃描、LV0–LV5 使用等級判準、四項系統驗證、16 型人物誌（風格不是分數）與 report-skeleton.html 單檔 HTML 報告交付
 53：media-asset-kit；影音素材工具箱，一支安裝腳本裝九個元件到每台機器的 `MEDIA_KIT_HOME`：58 個 CC0 真實錄音音效、BS-RoFormer 人聲／伴奏分離、BreezyVoice 台灣腔配音（Mac 用 CPU）、Ming 3.0 配音、Fish Audio Drama 3 配音、ACE-Step 1.5 唱詞歌、MiniMax Music 3 純器樂配樂、Qwen-Image-Edit-2511 本機改圖（後五個只限 Apple Silicon Mac，Drama 3 與改圖要 48GB 以上）、Blender，加上 MiniMax H3 雲端影片（先估價、使用者同意才送出）；`video-tool-evaluation` 新增五個 route
 54：data-review-bridge；私密資料審核橋接，讓本機（Apple Silicon 48GB 以上用內建的 llama.cpp 路線，含語音辨識；NVIDIA 自己起伺服器）或 Colab 的千問（Qwen3.8-27B＋Qwen3-ASR）照 yes／no 審核標準審文字、圖片、影片、錄音，Agent 只看得到編號與判定。安裝腳本 clone 上游工作資料夾到本機（拒絕雲端同步資料夾，上游更新先審閱）、建 venv、修正上游 Claude Code hook 並加上 Claude Code 與 Codex 共用的加強 hook、實測 8 種讀法、需要時裝 Colab CLI、跑離線測試；Apple 路線另有模型下載（同意才下載、比對 sha256）與本機伺服器啟停；文字改寫自 CC BY-NC 4.0 上游，非商業使用
-55：report-page；把研究、方案比較或成果做成一頁可離線的視覺化 HTML（提案／成果兩種模式），含深淺色與就地改字範本、只綁本機的寫回存檔伺服器與規格檢查腳本
+55：report-page；把研究、方案比較或成果做成一頁可離線的視覺化 HTML（提案／成果兩種模式），含深淺色與修字模式範本、只綁本機的寫回存檔伺服器與規格檢查腳本
 56：personal-wiki；把 2～3 份個人素材整理成第三人稱、標明公開／私人並附行內引用的 Markdown Wiki，含離線預覽與只輸出公開條目的版本
 57：stoic-review；依公版斯多葛原典（《沉思錄》《手冊》〈論憤怒〉）帶夜間復盤、晨間預演與情緒拆解，一次一題、結論由使用者寫，含危機停止條件
 58：weekly-update-check；每週把 Homebrew formula 與 cask、npm 全域套件、uv 工具與 Python 更新到最新，再跑設定檔裡自訂的安裝器、重啟與檢查並產生報告；cask 先續傳下載並比對 SHA-256，App 正常關閉後重開，從不用 sudo

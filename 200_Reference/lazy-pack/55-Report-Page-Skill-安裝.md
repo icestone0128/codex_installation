@@ -2,6 +2,7 @@
 
 > 2026-10-17 建立。依外部教材描述的「一頁報告」能力，以自己的話重寫成 Codex／Claude／AntiGravity 三 Agent 共用的 `report-page`；
 > HTML 範本、本機存檔伺服器與規格檢查腳本都是本 repo 自行撰寫，不含任何第三方品牌頁尾。
+> 2026-12-12 起（0.2.0）改字功能與存檔伺服器整份重寫成「修字模式」：點一段文字開小框改字，頁面結構不可編輯；伺服器改用新的寫回方式、預設埠與歷史資料夾。舊版留下的 `.bak/` 資料夾不會再被使用，可自行移到垃圾桶。
 
 ## 這個 Item 解決什麼
 
@@ -23,7 +24,7 @@ Agent 查完資料或做完一輪工作後，最常見的失敗是把幾十件�
 ## 前置條件
 
 - 已完成 README 設定表，知道 `{{SYNC_ROOT}}` 位置。
-- Python 3（檢查腳本與本機存檔伺服器只用標準函式庫）。
+- Python 3（檢查腳本與本機存檔伺服器只用標準函式庫）。修字模式的瀏覽器行為測試另外需要 Playwright（Python 套件與瀏覽器）；沒有時那組測試顯示 skipped，不影響使用。
 - 一個瀏覽器；選配：Playwright 或 Agent 內建瀏覽器，用來自動截圖檢查深淺色與窄螢幕。
 
 ## 安裝方式
@@ -43,13 +44,13 @@ Agent 查完資料或做完一輪工作後，最常見的失敗是把幾十件�
 
 2. 對 Agent 說「把這次的工作做成一頁成果報告」，確認它：用範本起手、把檔案放在專案 `100_Todo/drafts/reports/`（沒有 `100_Todo/` 時放 `reports/`）、跑過檢查腳本、對話裡只回檔案位置、重點與下一步。
 
-3. 需要讓 ⌘S 寫回原檔時，Agent 會替你執行：
+3. 報告右上角的 ✎ 是修字模式（窄螢幕時在畫面底部）：點在字上就能改，改完按「存檔」（或 ⌘S／Ctrl+S）。需要寫回原檔時，Agent 會替你執行：
 
    ```bash
    python3 "{{SYNC_ROOT}}/skills/report-page/scripts/serve_report.py" "<報告所在資料夾>"
    ```
 
-   它只綁 `127.0.0.1`，只覆蓋資料夾內既有的 `.html`（不碰 `.bak/`），覆蓋前把舊版存進 `.bak/`，同一秒存兩次也不會互相覆蓋；只接受本機頁面送出的 JSON 存檔請求，別的網站無法跨站覆蓋。
+   它只聽 `127.0.0.1`（預設埠 8642），只覆蓋資料夾內已經存在的 `.html`，覆蓋前把上一版放進 `_history/`（檔名帶子資料夾與時間，同一秒存兩次也不會互相覆蓋）；只接受這個伺服器自己的頁面送來的寫回請求，別的網站寫不進來；`_history/`、點開頭的檔案與通往它們的連結都不對外提供。埠被占用時加 `--port <別的埠>`。
 
 ## 驗證
 
@@ -57,13 +58,15 @@ Agent 查完資料或做完一輪工作後，最常見的失敗是把幾十件�
 - 淺色與深色、375px 與桌面寬度都沒有整頁橫向捲動。
 - 只看第一屏與圖形，讀者答得出「選哪個／過了沒、為什麼、下一步」。
 - 新對話輸入 `$report-page` 或「做一頁給我看」能正確觸發。
+- 改過範本或伺服器時：在技能資料夾跑 `python-tools-python -m unittest discover -s tests`，瀏覽器行為測試不可以是 skipped。
 
 ## 踩坑修正
 
-- **直接雙擊開啟時 ⌘S 是下載新檔**，不會覆蓋原檔；要寫回原檔用 `serve_report.py` 開。
+- **直接雙擊開啟時存檔是下載一份新檔**，不會覆蓋原檔；要寫回原檔用 `serve_report.py` 開。
+- **修字模式只改字**：要刪掉整段、改結構或改程式碼區，交給 Agent。
 - **不要用 mermaid**：內嵌執行檔會讓頁面膨脹成好幾 MB，外連又違反離線規格；用 CSS 或 inline SVG。
 - **不要開 `font-feature-settings: "palt"`**：全形標點會被壓窄。
-- **要交出去的資料夾先清掉 `.DS_Store`、`.bak/`、`__pycache__/`**，`.gitignore` 擋不住複製與壓縮。
+- **要交出去的資料夾先清掉 `.DS_Store`、`_history/`、`__pycache__/`**，`.gitignore` 擋不住複製與壓縮。
 
 <!-- BEGIN EMBEDDED_SKILLS -->
 
@@ -86,8 +89,8 @@ name: report-page
 description: "觸發：做一頁給我看、比較這幾個方案、提案報告、成果報告、驗收報告。輸出單檔可離線的視覺化 HTML。"
 metadata:
   short-description: 把研究、方案比較或成果做成一頁視覺化 HTML
-  version: "0.1.2"
-  last-updated: "2026-12-02"
+  version: "0.2.0"
+  last-updated: "2026-12-12"
 ---
 
 # 一頁報告（report-page）
@@ -139,7 +142,7 @@ metadata:
 依序排五段：
 
 1. **結果總表**：「項目｜改成什麼｜驗證結果」。
-2. **前後對照**：有數字就放數字，例如 `1.4s → 0.3s`。
+2. **前後對照**：有數字就放數字，例如 `2.6s → 0.9s`。
 3. **出過的錯**：包含 Agent 自己犯的錯——錯在哪、影響多久、怎麼發現、驗證怎麼補強。只報好消息的成果報告沒有參考價值。
 4. **還原方式**：備份在哪、怎麼退回。
 5. **待辦與待你決定**：沒做完的、需要人拍板的。
@@ -174,7 +177,7 @@ metadata:
 | 前後狀態或分流 | before／after 對照、泳道 |
 | 網狀關係、迴圈、象限 | inline SVG（不要用 mermaid，理由見 reference） |
 
-元件寫法、長報告的側邊目錄、中文排版與字型子集、版面禁忌都在 `references/visual-patterns.md`。起手式直接用 `assets/report-shell.html`，它已經內建深淺色 token、切換鈕、流程條、KPI、長條、對照卡、收合、複製區與就地改字。
+元件寫法、長報告的側邊目錄、中文排版與字型子集、版面禁忌都在 `references/visual-patterns.md`。起手式直接用 `assets/report-shell.html`，它已經內建深淺色 token、切換鈕、流程條、KPI、長條、對照卡、收合、複製區與修字模式。
 
 ## 硬性規格
 
@@ -189,20 +192,23 @@ metadata:
 - **不掛別人的品牌**。顏色、字型照〈個人風格優先序〉；使用者在 knowledge 裡有自己的頁尾（例如 visual identity 檔）就照用，沒有就不放頁尾品牌行。
   <!-- 2026-12-07 改指向〈個人風格優先序〉前的寫法：使用者在 knowledge 裡有自己的品牌色或頁尾（例如 visual identity 檔）就照用；沒有就不放頁尾品牌行。 -->
 
-## 就地改字
+## 修字模式
 
-文字多、之後一定會想改字的報告，預設內建改字功能，不用等人開口：讓人自己改五個字，比叫 Agent 重讀、重寫、重驗一輪快得多。
+報告交出去之後，最常回來的要求是「這個詞換一下」「這句太硬」。這種事讓讀的人自己動手最快，所以範本預設帶修字功能。
 
-- `assets/report-shell.html` 已內建：按 ⌘E（Windows 用 Ctrl+E）進出編輯模式，⌘S 存檔。只有「沒有子元素的文字節點」可以改，避免一個退格鍵刪掉整張卡；夾在元素旁邊的裸文字會在進入編輯時暫時包起來，存檔時還原。
-- 直接雙擊開啟時，⌘S 會下載一份新檔，不會覆蓋原檔。要寫回原檔，替使用者執行 `python3 scripts/serve_report.py <報告資料夾>`，給他可以點的網址：它只綁 `127.0.0.1`、只接受資料夾內的 `.html`，覆蓋前把舊版存進 `.bak/`。
-- 純資料表、需要精算版位的印刷稿、要正式對外的頁面不要開改字。
-- 交付前真的按 ⌘E 逐區點一次，確認每段文字都改得到。
+- **怎麼用**：`assets/report-shell.html` 右上角 ✎ 進出修字模式（窄螢幕時按鈕排在畫面底部）。修字只作用在 `<main>` 裡的文字，報告內容要放在 `<main>` 裡。要點在字上才會開小框，點空白處沒有反應；Enter 完成、Esc 取消、點頁面其他地方也算完成。改過之後「存檔」鈕會一直留著並帶一個圓點，直到存好為止；也可以按 ⌘S／Ctrl+S。
+- **改得到什麼**：一次只改一小段文字的字，標籤、表格列、圖表這些結構都碰不到，按錯鍵頂多改壞那幾個字；貼進來的格式或標記也只會變成純文字。一句話中間夾了粗體或標籤時，前、中、後是三段，各點各改。不能改的有：程式碼區（`pre`、`code`）、按鈕、SVG 圖裡的字、表單欄位、保留原始換行的段落（`white-space: pre*`），以及加了 `data-no-fix` 的區塊；要刪整段、改結構或改這些地方，交給 Agent。
+- **存的是什麼**：當下頁面整理過的一份：不含修字小框與提示、不含深淺色的指定（`<html>` 上的 `data-theme` 一律拿掉，回到跟隨系統），摺疊區維持開檔時的狀態，不換行空白與全形空白原樣保留。第一次存檔後，瀏覽器會把標記寫成它的標準寫法（例如 `data-copy` 變成 `data-copy=""`），內容不變，之後靜態頁每次存檔都一致。兩種情況要先知道：頁面裡若有程式在載入後產生內容，產生出來的東西會被一起存進去；瀏覽器外掛（翻譯、深色、文法檢查）往頁面塞的東西也會。修字時用沒有這類外掛的視窗，存完用 `check_report.py` 再看一次。
+- **寫回原檔**：替使用者執行 `python3 scripts/serve_report.py <報告資料夾>`（預設埠 8642，被占用時加 `--port <別的埠>`），把它印出的網址給使用者；子資料夾裡的報告也會列出。它只聽 `127.0.0.1`，只覆蓋資料夾裡已經存在的 `.html`，覆蓋前把上一版放進 `_history/`（檔名帶子資料夾與時間，不會互相蓋掉）；`_history/`、點開頭的檔案與通往它們的連結都不對外提供。它是給看報告與改字用的：檔案整個讀進記憶體、不支援影片拖曳播放需要的分段讀取，大型影音請直接開檔看。
+- **寫不回去時**：直接雙擊開檔（網址是 `file://`）、伺服器拒絕，或頁面不是從這台電腦的 `127.0.0.1`／`localhost` 開的（這種情況不會送出寫回請求），都會改成下載一份新檔，原檔不變；提示會留在畫面上直到點掉，而且仍算「未存檔」，關頁面前瀏覽器會再問一次。
+- **不要留修字的頁面**：會公開給外部的頁面（讀者不該看到編輯按鈕）、字數一變版面就跑掉的列印稿、內容全是數字而且要和原始資料一致的表。刪掉 `data-fix-toggle` 與 `data-fix-keep` 兩顆按鈕即可，其餘功能照常。
+- **交付前**：真的開一次修字模式，每一區各點一段文字確認改得到，存檔後看一次檔案。
 
 ## 存放與交付
 
 - 檔名用 `YYYY-MM-DD_主題.html`，日期用當地日期。專案有 `100_Todo/` 時放 `100_Todo/drafts/reports/`（定稿可移到 `100_Todo/projects/<任務名>/`）；沒有就放目前專案的 `reports/`，並告訴使用者路徑。用 `ls` 確認檔案真的在那裡。
 - 一定要留一份在本機；只存在聊天或雲端的頁面，換個對話就找不回來。
-- 要交給別人的資料夾，先清掉 `.DS_Store`、`__pycache__/`、`.bak/`、`*.tmp`，刪除用垃圾桶（macOS `trash`），不要 `rm -rf`。`.gitignore` 擋不住複製、壓縮或上傳。
+- 要交給別人的資料夾，先清掉 `.DS_Store`、`__pycache__/`、`_history/`、`*.tmp`，刪除用垃圾桶（macOS `trash`），不要 `rm -rf`。`.gitignore` 擋不住複製、壓縮或上傳。
 - 對話裡只回三件事：檔案位置（或連結）、三行內的重點、下一步。不要把報告內容再講一遍。
 
 ## 停止條件
@@ -222,7 +228,7 @@ metadata:
 
 ## 三 Agent 執行
 
-- 共用步驟：用 `assets/report-shell.html` 起手，寫完跑 `scripts/check_report.py`，再用瀏覽器看淺色、深色與窄螢幕。
+- 共用步驟：用 `assets/report-shell.html` 起手，寫完跑 `scripts/check_report.py`，再用瀏覽器看淺色、深色與窄螢幕。改了範本或 `scripts/serve_report.py` 之後跑 `python-tools-python -m unittest discover -s tests`：其中 `test_fix_mode_browser.py` 用 Playwright 開真瀏覽器測修字與存檔，沒有 Playwright 時會顯示 skipped，那就不算測過。
 - Codex adapter：用可用的瀏覽器工具或 `playwright` skill 截圖檢查；需要寫回原檔時用 `scripts/serve_report.py`。
 - Claude adapter：同上；Claude Code 桌面版可用內建瀏覽器預覽。使用者要一個可分享的私人連結時，可另外發布成 Artifact，但本機檔仍要留一份。
 - AntiGravity adapter：用內建瀏覽器開啟本機檔檢查；寫回原檔同樣用 `scripts/serve_report.py`。
@@ -299,15 +305,16 @@ th{font-weight:600;color:var(--muted);white-space:nowrap}
 .kpi b{display:block;font-size:1.6rem;line-height:1.2}
 .kpi span{font-size:.84rem;color:var(--muted)}
 
-.flow{min-width:min-content;display:flex;align-items:stretch}
-.flow .step{display:grid;place-items:center;min-width:84px;padding:9px 12px;font-size:.86rem;text-align:center}
-.flow .step.on{font-weight:700;border-color:var(--accent);background:var(--accent-soft)}
-.flow .to{display:grid;place-items:center;padding:0 8px;color:var(--muted)}
+/* process strip: one grid row, stages and arrows alternate */
+.stages{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;gap:6px;align-items:stretch;width:max-content}
+.stages .stage{display:grid;place-items:center;min-width:88px;padding:8px 14px;font-size:.87rem;text-align:center}
+.stages .stage.now{font-weight:700;border-color:var(--accent);background:var(--accent-soft)}
+.stages .next{align-self:center;color:var(--muted)}
 
 .bars{display:grid;gap:8px;margin:12px 0}
 .bar{display:grid;gap:10px;align-items:center;grid-template-columns:7.5em 1fr 4.5em;font-size:.88rem}
-.bar .track{height:10px;overflow:hidden;border-radius:999px;background:var(--accent-soft)}
-.bar .track i{display:block;height:100%;border-radius:999px;background:var(--accent)}
+/* the bar length is the custom property --share on the track, e.g. style="--share:35%" */
+.bar .track{height:10px;border-radius:999px;background:linear-gradient(to right,var(--accent) var(--share,0%),var(--accent-soft) var(--share,0%))}
 .bar .val{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
 
 .cards{display:grid;gap:14px;margin:14px 0;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
@@ -326,27 +333,46 @@ details summary{font-weight:600;cursor:pointer}
 details[open] summary{margin-bottom:8px}
 
 .copy{position:relative;margin:14px 0}
-.copy .head{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;
+.copy .head{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:6px 12px;
   font-size:.8rem;color:var(--muted);border-bottom:1px solid var(--rule)}
 .copy pre{margin:0;padding:12px 14px;overflow-x:auto;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
 .copy button{padding:1px 10px;font:inherit;font-size:.78rem;color:var(--accent);cursor:pointer;
   border:1px solid var(--accent);border-radius:999px;background:none}
 
-.theme-switch{position:fixed;z-index:20;top:14px;right:14px;width:36px;height:36px;font-size:16px;cursor:pointer;
-  color:var(--text);border:1px solid var(--rule);border-radius:50%;background:var(--card)}
+/* page tools sit outside <main>; the wording-fix tools are described in SKILL.md */
+.tool{position:fixed;z-index:20;right:14px;min-width:36px;height:36px;padding:0 8px;font:inherit;font-size:15px;line-height:1;
+  cursor:pointer;color:var(--text);border:1px solid var(--rule);border-radius:18px;background:var(--card)}
+.tool.theme{top:14px}
+.tool.fix{top:58px}
+.tool.keep{top:102px;display:none;font-size:.82rem;font-weight:600;color:var(--card);background:var(--accent);border-color:var(--accent)}
+.tool[aria-pressed="true"]{color:var(--card);background:var(--accent);border-color:var(--accent)}
+body.fixing .tool.keep,body.unsaved .tool.keep{display:block}
+body.unsaved .tool.keep::after{content:"●";margin-left:4px;font-size:.6rem;vertical-align:middle}
+body.fixing main{cursor:text}
+.fix-box{position:absolute;z-index:30;margin:0;padding:3px 6px;resize:none;overflow:hidden;color:var(--text);
+  border:2px solid var(--accent);border-radius:6px;background:var(--card);box-shadow:var(--lift)}
+.fix-note{position:fixed;z-index:30;left:14px;bottom:14px;max-width:min(560px,calc(100vw - 28px));padding:6px 14px;
+  font-size:.84rem;cursor:pointer;color:var(--accent);border:1px solid var(--accent);border-radius:14px;background:var(--card)}
+/* narrow screens: the tools become one row along the bottom so they never sit on the text */
+@media (max-width:640px){
+  header{padding-right:0}
+  main{padding-bottom:112px}
+  .tool.theme,.tool.fix,.tool.keep{top:auto;bottom:14px}
+  .tool.fix{right:58px}
+  .tool.keep{right:102px}
+  .fix-note{bottom:60px}
+}
+/* in between, the page is wider than a phone but the tools would still sit on the content column */
+@media (min-width:641px) and (max-width:1040px){main{padding-right:68px}}
+@media print{.tool,.fix-box,.fix-note{display:none}}
 
-body.editing [data-edit]{outline:1px dashed var(--accent);outline-offset:2px;border-radius:3px}
-body.editing [data-edit]:focus{outline-style:solid;background:var(--accent-soft)}
-.edit-badge{display:none;position:fixed;z-index:20;left:14px;bottom:14px;padding:4px 10px;font-size:.8rem;
-  color:var(--accent);border:1px solid var(--accent);border-radius:999px;background:var(--card)}
-body.editing .edit-badge,.edit-badge.show{display:block}
-
-footer{margin-top:56px;padding-top:16px;font-size:.8rem;text-align:center;color:var(--muted);border-top:1px solid var(--rule)}
+footer{margin-top:48px;padding:14px 0 0;font-size:.82rem;color:var(--muted);border-top:1px dashed var(--rule)}
 </style>
 </head>
 <body>
-<button class="theme-switch" type="button" data-theme-toggle aria-label="切換淺色或深色">◐</button>
-<div class="edit-badge">編輯模式｜⌘E 結束｜⌘S 存檔</div>
+<button class="tool theme" type="button" data-theme-toggle aria-label="切換淺色或深色">◐</button>
+<button class="tool fix" type="button" data-fix-toggle aria-pressed="false" aria-label="修字模式：點文字直接改" title="修字模式">✎</button>
+<button class="tool keep" type="button" data-fix-keep aria-label="把修改存回檔案">存檔</button>
 
 <main>
   <header>
@@ -368,18 +394,18 @@ footer{margin-top:56px;padding-top:16px;font-size:.8rem;text-align:center;color:
   </section>
 
   <div class="kpis">
-    <div class="kpi surface raised"><b>0.3s</b><span>改版後載入時間（實測）</span></div>
-    <div class="kpi surface raised"><b>−78%</b><span>相對於現況</span></div>
+    <div class="kpi surface raised"><b>0.9s</b><span>改版後載入時間（實測）</span></div>
+    <div class="kpi surface raised"><b>−65%</b><span>相對於現況</span></div>
     <div class="kpi surface raised"><b>3</b><span>待你決定的項目</span></div>
   </div>
 
   <h2>主流程</h2>
   <div class="scroll">
-    <div class="flow">
-      <div class="step surface">收集資料</div><div class="to">→</div>
-      <div class="step surface on">比較三個方案</div><div class="to">→</div>
-      <div class="step surface">你選一個</div><div class="to">→</div>
-      <div class="step surface">實作與驗收</div>
+    <div class="stages">
+      <div class="stage surface">收集資料</div><span class="next">→</span>
+      <div class="stage surface now">比較三個方案</div><span class="next">→</span>
+      <div class="stage surface">你選一個</div><span class="next">→</span>
+      <div class="stage surface">實作與驗收</div>
     </div>
   </div>
 
@@ -401,8 +427,8 @@ footer{margin-top:56px;padding-top:16px;font-size:.8rem;text-align:center;color:
 
   <h2>判準與數據</h2>
   <div class="bars">
-    <div class="bar"><span>現況</span><div class="track"><i style="width:100%"></i></div><span class="val">1.4s</span></div>
-    <div class="bar"><span>方案 A</span><div class="track"><i style="width:21%"></i></div><span class="val">0.3s</span></div>
+    <div class="bar"><span>現況</span><div class="track" style="--share:100%"></div><span class="val">2.6s</span></div>
+    <div class="bar"><span>方案 A</span><div class="track" style="--share:35%"></div><span class="val">0.9s</span></div>
   </div>
 
   <details class="surface">
@@ -422,141 +448,310 @@ footer{margin-top:56px;padding-top:16px;font-size:.8rem;text-align:center;color:
 <script>
 (function () {
   "use strict";
-  var doc = document.documentElement;
-  var KEY = "report-theme";
+  var page = document.documentElement;
+  var each = function (list, fn) { Array.prototype.forEach.call(list, fn); };
 
-  /* ---------- theme ---------- */
-  var store = {
-    get: function () { try { return window.localStorage.getItem(KEY); } catch (err) { return null; } },
-    set: function (value) { try { window.localStorage.setItem(KEY, value); } catch (err) { /* private mode */ } }
+  /* ===== light or dark ===== */
+  var THEME_KEY = "onepage.colour";
+  var DARK_QUERY = "(prefers-color-scheme: dark)";
+  function remembered() {
+    try { return window.localStorage.getItem(THEME_KEY); } catch (blocked) { return null; }
+  }
+  function remember(name) {
+    try { window.localStorage.setItem(THEME_KEY, name); } catch (blocked) { /* storage is off */ }
+  }
+  function systemIsDark() {
+    return typeof window.matchMedia === "function" && window.matchMedia(DARK_QUERY).matches;
+  }
+  function shownTheme() {
+    var chosen = page.getAttribute("data-theme");
+    if (chosen === "dark" || chosen === "light") return chosen;
+    if (systemIsDark()) return "dark";
+    return "light";
+  }
+  (function () {
+    var earlier = remembered();
+    if (earlier === "dark" || earlier === "light") page.setAttribute("data-theme", earlier);
+  })();
+  document.querySelector("[data-theme-toggle]").onclick = function () {
+    var next = shownTheme() === "dark" ? "light" : "dark";
+    page.setAttribute("data-theme", next);
+    remember(next);
   };
-  function effectiveTheme() {
-    var forced = doc.getAttribute("data-theme");
-    if (forced) return forced;
-    var query = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-    return query && query.matches ? "dark" : "light";
+
+  /* ===== copy buttons ===== */
+  var copyButtons = document.querySelectorAll("[data-copy]");
+  var copyLabels = [];
+  function putOnClipboard(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise(function (resolve, reject) {
+      var holder = document.createElement("textarea");
+      holder.setAttribute("data-transient", "");
+      holder.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+      holder.value = text;
+      document.body.appendChild(holder);
+      holder.select();
+      var copied = false;
+      try { copied = document.execCommand("copy"); } catch (unsupported) { copied = false; }
+      holder.remove();
+      if (copied) resolve(); else reject(new Error("copy refused"));
+    });
   }
-  var saved = store.get();
-  if (saved === "dark" || saved === "light") doc.setAttribute("data-theme", saved);
-  document.querySelector("[data-theme-toggle]").addEventListener("click", function () {
-    var flipped = { dark: "light", light: "dark" }[effectiveTheme()];
-    doc.setAttribute("data-theme", flipped);
-    store.set(flipped);
+  each(copyButtons, function (button, index) {
+    copyLabels[index] = button.textContent;
+    button.onclick = function () {
+      var code = button.closest(".copy").querySelector("pre");
+      var restore = function () { button.textContent = copyLabels[index]; };
+      putOnClipboard(code.innerText).then(
+        function () { button.textContent = "已複製"; window.setTimeout(restore, 1500); },
+        function () { button.textContent = "複製失敗，請手動選取"; window.setTimeout(restore, 2500); }
+      );
+    };
   });
 
-  /* ---------- copy buttons ---------- */
-  function copyText(text, done) {
-    if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(text).then(done, function () { legacyCopy(text); done(); });
-      return;
-    }
-    legacyCopy(text); done();
+  /* ===== wording fixes =====
+     In fix mode a click on a piece of text opens a small box over it. Only that one text node
+     changes, and only its characters: the page structure is never editable, so nothing can be
+     deleted or restyled by accident. What gets saved is a cleaned copy of the page, sent back
+     to scripts/serve_report.py when the page came from it, otherwise handed over as a download. */
+  var content = document.querySelector("main");
+  var fixToggle = document.querySelector("[data-fix-toggle]");
+  var keepButton = document.querySelector("[data-fix-keep]");
+  if (!content || !fixToggle || !keepButton) return; /* a page may ship without the fix tools */
+  var OFF_LIMITS = "script,style,svg,button,pre,code,textarea,input,select,[data-no-fix]";
+  var GAPS = /[ \t\r\n\f]+/g; /* ordinary spacing only: no-break and full-width spaces are content */
+  var foldedAtLoad = [];
+  each(document.querySelectorAll("details"), function (fold, index) { foldedAtLoad[index] = fold.open; });
+  /* edits counts every change; savedAt is the count that is safely on disk */
+  var fix = { on: false, box: null, node: null, edits: 0, savedAt: 0, sending: null, noteTimer: 0 };
+
+  function unsaved() { return fix.edits !== fix.savedAt; }
+  function showUnsaved() { document.body.classList.toggle("unsaved", unsaved()); }
+
+  /* brief notes fade; results of a save stay until the reader taps them away */
+  function notify(message, stays) {
+    var old = document.querySelector(".fix-note");
+    if (old) old.remove();
+    window.clearTimeout(fix.noteTimer);
+    var note = document.createElement("div");
+    note.className = "fix-note";
+    note.setAttribute("data-transient", "");
+    note.setAttribute("role", "status");
+    note.textContent = stays ? message + "　（點一下關閉）" : message;
+    note.onclick = function () { note.remove(); };
+    document.body.appendChild(note);
+    if (!stays) fix.noteTimer = window.setTimeout(function () { note.remove(); }, 3500);
   }
-  function legacyCopy(text) {
+
+  function tidy(text) {
+    return text.replace(GAPS, " ").replace(/^ | $/g, "");
+  }
+
+  function textUnder(x, y) {
+    var node = null;
+    if (document.caretPositionFromPoint) {
+      var spot = document.caretPositionFromPoint(x, y);
+      node = spot && spot.offsetNode;
+    } else if (document.caretRangeFromPoint) {
+      var caret = document.caretRangeFromPoint(x, y);
+      node = caret && caret.startContainer;
+    }
+    if (!node || node.nodeType !== Node.TEXT_NODE || !tidy(node.nodeValue)) return null;
+    var owner = node.parentElement;
+    if (!owner || !content.contains(owner) || owner.closest(OFF_LIMITS)) return null;
+    /* text whose line breaks are kept as written cannot go through a one-line box */
+    if (/^pre|^break-spaces/.test(window.getComputedStyle(owner).whiteSpace)) return null;
+    /* the caret lookup snaps to the nearest text; accept it only when the click was on the text */
+    var span = document.createRange();
+    span.selectNodeContents(node);
+    var hit = false;
+    each(span.getClientRects(), function (r) {
+      if (x >= r.left - 3 && x <= r.right + 3 && y >= r.top - 3 && y <= r.bottom + 3) hit = true;
+    });
+    return hit ? node : null;
+  }
+
+  function openBox(node) {
+    closeBox(true);
+    var span = document.createRange();
+    span.selectNodeContents(node);
+    var area = span.getBoundingClientRect();
+    var look = window.getComputedStyle(node.parentElement);
     var box = document.createElement("textarea");
-    box.value = text;
+    box.className = "fix-box";
+    box.setAttribute("data-transient", "");
+    box.setAttribute("aria-label", "修改這段文字；Enter 完成，Esc 取消");
+    box.value = tidy(node.nodeValue);
+    box.style.font = look.font;
+    box.style.letterSpacing = look.letterSpacing;
+    var room = document.documentElement.clientWidth;
+    var width = Math.min(Math.max(area.width + 44, 180), room - 16);
+    var left = Math.max(8, Math.min(area.left, room - width - 8));
+    box.style.width = width + "px";
+    box.style.left = (left + window.scrollX) + "px";
+    box.style.top = (area.top + window.scrollY - 5) + "px";
     document.body.appendChild(box);
+    var fit = function () { box.style.height = "auto"; box.style.height = (box.scrollHeight + 4) + "px"; };
+    fit();
+    box.addEventListener("input", fit);
+    box.addEventListener("keydown", function (ev) {
+      var choosingCandidate = ev.isComposing || ev.keyCode === 229;
+      if (ev.key === "Enter" && !ev.shiftKey && !choosingCandidate) { ev.preventDefault(); closeBox(true); }
+      else if (ev.key === "Escape") { ev.preventDefault(); closeBox(false); }
+    });
+    /* leaving the box for another part of the page finishes the edit; switching to another
+       window does not, so the box is still there when the reader comes back */
+    box.addEventListener("blur", function () {
+      if (fix.box === box && document.hasFocus()) closeBox(true);
+    });
+    fix.box = box;
+    fix.node = node;
+    box.focus();
     box.select();
-    try { document.execCommand("copy"); } catch (err) { /* nothing else to try */ }
-    document.body.removeChild(box);
   }
-  Array.prototype.forEach.call(document.querySelectorAll("[data-copy]"), function (btn) {
-    btn.addEventListener("click", function onCopyClick() {
-      var block = btn.closest(".copy").querySelector("pre");
-      copyText(block.innerText, function () {
-        btn.textContent = "已複製";
-        window.setTimeout(function () { btn.textContent = "複製"; }, 1500);
-      });
-    });
-  });
 
-  /* ---------- in-place editing ---------- */
-  var canvas = document.querySelector("main");
-  var NOT_TEXT = "script,style,svg,button,pre,code,[data-copy]";
-  var state = { editing: false };
+  function closeBox(keepText) {
+    var box = fix.box;
+    var node = fix.node;
+    if (!box) return;
+    fix.box = null;
+    fix.node = null;
+    box.remove();
+    if (!keepText) return;
+    if (!node.isConnected) { notify("這段文字已經被頁面換掉，剛才打的字沒有套用"); return; }
+    var typed = tidy(box.value);
+    var before = node.nodeValue;
+    if (!typed) { notify("這段沒有改：不能改成空白，要整段拿掉請交給 Agent"); return; }
+    if (typed === tidy(before)) return; /* nothing was changed, so the spacing stays as written */
+    var lead = /^[ \t\r\n\f]*/.exec(before)[0];
+    var tail = /[ \t\r\n\f]*$/.exec(before)[0];
+    node.nodeValue = lead + typed + tail;
+    fix.edits += 1;
+    showUnsaved();
+    notify("已改，還沒存檔：按「存檔」或 ⌘S／Ctrl+S");
+  }
 
-  function allNodes() { return Array.prototype.slice.call(canvas.querySelectorAll("*")); }
-  function isEditableLeaf(node) {
-    return node.children.length === 0 && node.textContent.trim() !== "" && !node.closest(NOT_TEXT);
+  function setFixMode(on) {
+    if (!on) closeBox(true);
+    fix.on = on;
+    document.body.classList.toggle("fixing", on);
+    fixToggle.setAttribute("aria-pressed", on ? "true" : "false");
+    if (on) notify("修字模式開了：直接點在要改的字上");
+    else if (unsaved()) notify("有修改還沒存檔，「存檔」鈕還在右邊", true);
   }
-  function wrapBareText() {
-    allNodes().forEach(function (node) {
-      if (node.children.length === 0 || node.closest(NOT_TEXT)) return;
-      Array.prototype.slice.call(node.childNodes).forEach(function (child) {
-        if (child.nodeType !== Node.TEXT_NODE || !child.textContent.trim()) return;
-        var holder = document.createElement("span");
-        holder.setAttribute("data-bare", "");
-        node.insertBefore(holder, child);
-        holder.appendChild(child);
-      });
-    });
-  }
-  function unwrapBareText() {
-    Array.prototype.forEach.call(canvas.querySelectorAll("span[data-bare]"), function (holder) {
-      holder.parentNode.replaceChild(document.createTextNode(holder.textContent), holder);
-    });
-  }
-  function applyEditing(turnOn) {
-    if (turnOn) {
-      wrapBareText();
-      allNodes().filter(isEditableLeaf).forEach(function (node) {
-        node.setAttribute("data-edit", "");
-        node.setAttribute("contenteditable", "plaintext-only");
-      });
-    } else {
-      Array.prototype.forEach.call(canvas.querySelectorAll("[data-edit]"), function (node) {
-        node.removeAttribute("data-edit");
-        node.removeAttribute("contenteditable");
-      });
-      unwrapBareText();
+
+  /* capture phase, so a link or a <summary> under the click does not also act */
+  content.addEventListener("click", function (ev) {
+    if (!fix.on) return;
+    var node = textUnder(ev.clientX, ev.clientY);
+    if (!node) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    openBox(node);
+  }, true);
+
+  function cleanCopy() {
+    closeBox(true);
+    var copy = page.cloneNode(true);
+    copy.removeAttribute("data-theme");
+    each(copy.querySelectorAll("[data-transient]"), function (extra) { extra.remove(); });
+    var body = copy.querySelector("body");
+    body.classList.remove("fixing");
+    body.classList.remove("unsaved");
+    if (!body.getAttribute("class")) body.removeAttribute("class");
+    /* the parser moves the line breaks after </body> into the body; without this every
+       save-and-reload round would add one more blank line */
+    while (body.lastChild && body.lastChild.nodeType === Node.TEXT_NODE && !body.lastChild.nodeValue.trim()) {
+      body.removeChild(body.lastChild);
     }
-    state.editing = turnOn;
-    document.body.classList.toggle("editing", turnOn);
+    body.appendChild(document.createTextNode("\n"));
+    each(copy.querySelectorAll("[data-fix-toggle]"), function (toggle) { toggle.setAttribute("aria-pressed", "false"); });
+    each(copy.querySelectorAll("details"), function (fold, index) {
+      if (index < foldedAtLoad.length) fold.open = foldedAtLoad[index];
+    });
+    each(copy.querySelectorAll("[data-copy]"), function (button, index) {
+      if (index < copyLabels.length) button.textContent = copyLabels[index];
+    });
+    var lines = [];
+    each(document.childNodes, function (top) {
+      if (top.nodeType === Node.DOCUMENT_TYPE_NODE) lines.push("<!doctype html>");
+      else if (top.nodeType === Node.COMMENT_NODE) lines.push("<!--" + top.data + "-->");
+    });
+    if (!lines.length || lines[0] !== "<!doctype html>") lines.unshift("<!doctype html>");
+    lines.push(copy.outerHTML);
+    return lines.join("\n") + "\n";
   }
-  function cleanSource() {
-    var resume = state.editing;
-    var theme = doc.getAttribute("data-theme");
-    applyEditing(false);
-    doc.removeAttribute("data-theme");
-    if (!document.body.getAttribute("class")) document.body.removeAttribute("class");
-    var source = "<!doctype html>\n" + doc.outerHTML;
-    if (theme) doc.setAttribute("data-theme", theme);
-    if (resume) applyEditing(true);
-    return source;
+
+  function fileName() {
+    var tail = /[^\/]+$/.exec(location.pathname);
+    if (!tail) return "index.html";
+    try { return decodeURIComponent(tail[0]); } catch (badEscape) { return "report.html"; }
   }
-  function saveAsDownload(source) {
-    var parts = location.pathname.split("/");
-    var fileName = decodeURIComponent(parts[parts.length - 1]) || "report.html";
-    var blob = new Blob([source], { type: "text/html" });
+
+  /* no server to write to: hand the cleaned page to the browser as a download.
+     The file on disk is not changed by this, so the page still counts as unsaved. */
+  function asDownload(source) {
+    var blob = new Blob([source], { type: "text/html;charset=utf-8" });
     var link = document.createElement("a");
-    link.download = fileName;
+    link.setAttribute("data-transient", "");
     link.href = URL.createObjectURL(blob);
+    link.download = fileName();
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    link.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(link.href); }, 4000);
   }
-  function notice(message) {
-    var badge = document.querySelector(".edit-badge");
-    var original = badge.textContent;
-    badge.textContent = message;
-    badge.classList.add("show");
-    window.setTimeout(function () { badge.textContent = original; badge.classList.remove("show"); }, 1800);
+
+  function writeBack(source) {
+    var address = location.pathname.slice(-1) === "/" ? location.pathname + "index.html" : location.pathname;
+    return fetch(address, {
+      method: "PUT",
+      headers: { "Content-Type": "text/html; charset=utf-8", "X-Report-Writer": "1" },
+      body: source
+    }).then(function (reply) {
+      if (!reply.ok) throw new Error("HTTP " + reply.status);
+      return reply.json();
+    }).then(function (receipt) {
+      /* only this skill's server answers with a receipt; any other 200 did not save the file */
+      if (!receipt || typeof receipt.saved !== "string") throw new Error("no receipt");
+      return receipt;
+    });
   }
-  function saveReport() {
-    var source = cleanSource();
-    var served = location.protocol === "http:" || location.protocol === "https:";
-    if (!served) { saveAsDownload(source); return; }
-    var payload = JSON.stringify({ path: decodeURIComponent(location.pathname), html: source });
-    fetch("/__save", { method: "POST", headers: { "Content-Type": "application/json", "X-Report-Save": "1" }, body: payload })
-      .then(function (res) { if (!res.ok) throw new Error(String(res.status)); notice("已存回原檔"); })
-      .catch(function () { saveAsDownload(source); notice("無法寫回原檔，已改成下載"); });
+
+  function keep() {
+    if (fix.sending) return fix.sending; /* a second press while one save is on its way joins it */
+    var source = cleanCopy();
+    var upTo = fix.edits;
+    /* write back only to a server on this computer; a page hosted anywhere else is never sent a PUT */
+    var local = location.protocol === "http:" && /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+    var attempt = local ? writeBack(source) : Promise.reject(new Error("no local server"));
+    var done = function () { fix.sending = null; showUnsaved(); };
+    fix.sending = attempt.then(function (receipt) {
+      fix.savedAt = upTo;
+      var more = fix.edits !== upTo ? "；存檔途中又改的部分還沒存，請再按一次「存檔」" : "";
+      notify("已存回原檔，上一版在 " + (receipt.previous || "_history/") + more, true);
+    }, function () {
+      asDownload(source);
+      notify((local ? "寫不回原檔。" : "") + "已下載一份新檔，原檔沒有變；請確認下載完成，再用它取代原檔", true);
+    }).then(done, function () {
+      done();
+      notify("存檔失敗，修改還在這一頁", true);
+    });
+    return fix.sending;
   }
+
+  fixToggle.onclick = function () { setFixMode(!fix.on); };
+  keepButton.onclick = keep;
   window.addEventListener("keydown", function (ev) {
-    var withModifier = ev.metaKey || ev.ctrlKey;
-    if (!withModifier) return;
-    var key = ev.key.toLowerCase();
-    if (key === "e") { ev.preventDefault(); applyEditing(!state.editing); }
-    else if (key === "s") { ev.preventDefault(); saveReport(); }
+    if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && ev.key.toLowerCase() === "s" && (fix.on || unsaved())) {
+      ev.preventDefault();
+      keep();
+    }
+  });
+  window.addEventListener("beforeunload", function (ev) {
+    if (!unsaved()) return;
+    ev.preventDefault();
+    ev.returnValue = "";
   });
 })();
 </script>
@@ -577,11 +772,11 @@ cat > "{{SYNC_ROOT}}/skills/report-page/references/visual-patterns.md" <<'AGENT_
 
 | 資料形狀 | 元件 | 範本裡的 class | 備註 |
 | :-- | :-- | :-- | :-- |
-| 有先後 | 流程條 | `.flow` `.step` `.to`，強調那格加 `.on` | 外層包 `.scroll`，窄螢幕可以左右滑而不撐破整頁 |
+| 有先後 | 流程條 | `.stages` `.stage`，箭頭用 `.next`，目前那格加 `.now` | 外層包 `.scroll`，窄螢幕可以左右滑而不撐破整頁 |
 | 單一關鍵數字 | KPI 卡 | `.kpis` `.kpi` | 大字放數字，小字寫「這是什麼、怎麼量的」 |
-| 比大小 | 橫條 | `.bars` `.bar`，寬度用 `style="width:N%"` | 比「比較貴」精準；數值放右側 |
+| 比大小 | 橫條 | `.bars` `.bar`，長度寫在 `.track` 的 `style="--share:N%"` | 比「比較貴」精準；數值放右側 |
 | 2～3 個方案 | 並排卡 | `.cards` `.card` `.sample` `.cost` | 每張卡有真樣本與代價 |
-| 4 個以上或欄位多 | 表格 | 包在 `.scroll` 裡 | 卡片比得出質感，表格比得出數字 |
+| 4 個以上或欄位多 | 表格 | 包在 `.scroll` 裡 | 欄位一多卡片就排不齊，改用表格才對得上每一格 |
 | 時間點、版本 | 時間軸 | `.timeline` | 左側一條線加圓點 |
 | 狀態 | 晶片 | `.chip.decided／.pending／.paused／.live／.stop` | 用文字色加細外框，不要填滿色塊 |
 | 細節 | 收合 | 原生 `<details>` | summary 寫打開會看到什麼 |
@@ -641,7 +836,7 @@ document.fonts.forEach(f => console.log(f.family, f.weight, f.status)); // 實�
 - [ ] 每個樣本是真的渲染；每個數字有量法；每個方案有代價。
 - [ ] 會改變決策的資訊都在第一層。
 - [ ] `check_report.py` 沒有 FAIL；淺色、深色、375px 都看過。
-- [ ] 按 ⌘E 逐區點過，文字都改得到；需要寫回原檔時用 `serve_report.py` 開。
+- [ ] 開修字模式（右上角 ✎）每區各點一段，文字都改得到；需要寫回原檔時用 `scripts/serve_report.py`，存檔後看過檔案
 - [ ] 有可複製的成品；檔案在說好的位置；要交出去的資料夾已清掉本機暫存檔。
 AGENT_LAZYPACK_REPORT_PAGE_REFERENCES_VISUAL_PATTERNS_MD_3861DC5CDF
 
@@ -859,117 +1054,287 @@ chmod +x "{{SYNC_ROOT}}/skills/report-page/scripts/check_report.py"
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/report-page/scripts/serve_report.py")"
 cat > "{{SYNC_ROOT}}/skills/report-page/scripts/serve_report.py" <<'AGENT_LAZYPACK_REPORT_PAGE_SCRIPTS_SERVE_REPORT_PY_D1E67C1811'
 #!/usr/bin/env python3
-"""Serve a folder of report pages on 127.0.0.1 so Cmd/Ctrl+S writes back to the original file.
+"""Local page server for report-page: view reports and write wording fixes back to the file.
 
-A report opened straight from disk can only download a new copy when saved. Served
-through this script, the page's save action POSTs to /__save and the file on disk is
-replaced in place, after the previous version is copied into <folder>/.bak/.
+    python3 serve_report.py <report folder> [--port 8642]
 
-Limits: binds 127.0.0.1 only, overwrites only existing .html files inside the folder
-(never inside .bak/), refuses paths that leave it, and caps a save at 20 MB. A save must be
-JSON with the X-Report-Save header, and any Origin must be this server, so another web page
-cannot post a save across sites. Backups never overwrite each other. Stop it with Ctrl+C.
+Reading: GET returns files inside the folder. Names starting with a dot and the history
+folder are not served, and nothing outside the folder is reachable.
 
-Usage: python3 serve_report.py <folder> [--port 8765]
+Writing: the report page sends the whole document back with
+
+    PUT /<the page's own path>
+    Content-Type: text/html
+    X-Report-Writer: 1
+
+A write is accepted only when all of these hold:
+  - the Host header is this server (127.0.0.1 or localhost on the chosen port), and an
+    Origin header, when present, is this server too, so no other web page can write here;
+  - the target is an existing regular .html file inside the folder (never the history folder);
+  - the body is UTF-8 text that begins with <!doctype html and is at most 20 MB.
+Before the file is replaced, the version on disk is copied to _history/ under a name that
+carries the sub-folder and a timestamp, so earlier versions are never overwritten.
+
+The server listens on 127.0.0.1 only. Stop it with Ctrl+C.
 """
 from __future__ import annotations
 
-import argparse
-import datetime as dt
-import functools
-import http.server
-import json
+import contextlib
+import html
+import mimetypes
 import os
-import shutil
 import sys
+import tempfile
+import threading
+import time
+from argparse import ArgumentParser
+from http import HTTPStatus
+from http import server as web
+from json import dumps
 from pathlib import Path
+from urllib.parse import quote, unquote, urlsplit
 
-MAX_BYTES = 20 * 1024 * 1024
-
-
-def backup_path(folder: Path, target: Path) -> Path:
-    """A backup name that never collides, even for several saves within one second."""
-    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    candidate = folder / f"{target.stem}.{stamp}{target.suffix}"
-    n = 1
-    while candidate.exists():
-        candidate = folder / f"{target.stem}.{stamp}-{n}{target.suffix}"
-        n += 1
-    return candidate
+HISTORY = "_history"
+LIMIT = 20 * 1024 * 1024
+MARK = "X-Report-Writer"
+# sent with every reply: pages are re-read from disk each time, and types are never guessed
+ALWAYS = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+          "Cross-Origin-Resource-Policy": "same-origin"}
+WRITING = threading.Lock()  # one write at a time, so two saves cannot mix their files
 
 
-def make_handler(root: Path, port: int):
-    allowed_origins = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
+class Refuse(Exception):
+    """A request this server will not carry out; holds the status and a one-line reason."""
 
-    class Handler(http.server.SimpleHTTPRequestHandler):
-        def log_message(self, fmt, *args):  # keep the terminal quiet except for saves
-            pass
+    def __init__(self, status: HTTPStatus, reason: str):
+        super().__init__(reason)
+        self.status = status
+        self.reason = reason
 
-        def reply(self, code: int, payload: dict) -> None:
-            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-            self.send_response(code)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
+
+def allowed_names(parts) -> None:
+    if any(p in (".", "..") or p.startswith(".") or "\\" in p or "\x00" in p for p in parts):
+        raise Refuse(HTTPStatus.FORBIDDEN, "dot names and parent paths are not served")
+    if any(p.casefold() == HISTORY.casefold() for p in parts):
+        raise Refuse(HTTPStatus.FORBIDDEN, f"{HISTORY}/ is kept out of reach")
+
+
+def inside(root: Path, url_path: str) -> Path:
+    """Map a request path to a real path under root, or refuse.
+
+    The names are checked twice: as written in the address, and again after links are
+    followed, so a link inside the folder cannot lead to a dot file or to the history."""
+    parts = [p for p in unquote(urlsplit(url_path).path).split("/") if p]
+    allowed_names(parts)
+    try:
+        target = root.joinpath(*parts).resolve()
+    except (OSError, RuntimeError):  # links that point at each other
+        raise Refuse(HTTPStatus.NOT_FOUND, "no such file") from None
+    if target != root and root not in target.parents:
+        raise Refuse(HTTPStatus.FORBIDDEN, "outside the served folder")
+    allowed_names(target.relative_to(root).parts)
+    return target
+
+
+def keep_version(root: Path, target: Path) -> Path:
+    """Copy the version on disk into the history folder under a name nothing else has."""
+    folder = root / HISTORY
+    folder.mkdir(exist_ok=True)
+    label = "__".join(target.relative_to(root).with_suffix("").parts)
+    when = time.strftime("%Y%m%d-%H%M%S")
+    current = target.read_bytes()
+    serial = 1
+    while True:
+        name = f"{label}.{when}.html" if serial == 1 else f"{label}.{when}.{serial}.html"
+        try:
+            with open(folder / name, "xb") as out:  # "x": fail instead of replacing
+                out.write(current)
+            return folder / name
+        except FileExistsError:
+            serial += 1
+
+
+def replace_text(target: Path, text: str) -> None:
+    """Write next to the file, then swap it in, so a failed write leaves the file as it was."""
+    handle, draft = tempfile.mkstemp(dir=target.parent, prefix=".", suffix=".writing")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8", newline="") as out:
+            out.write(text)
+        os.chmod(draft, target.stat().st_mode & 0o7777)  # the new file keeps the old file's permissions
+        os.replace(draft, target)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(draft)
+        raise
+
+
+def looks_like_page(text: str) -> bool:
+    return text.lstrip("﻿ \t\r\n")[:14].lower() == "<!doctype html"
+
+
+class LocalServer(web.ThreadingHTTPServer):
+    """127.0.0.1 only. The default waiting line of 5 drops connections when a page and its
+    assets, or several saves, arrive together."""
+
+    request_queue_size = 64
+    daemon_threads = True
+
+
+def build_handler(root: Path, port: int):
+    """port is the port the server really listens on; Host and Origin must name it."""
+    hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    origins = {f"http://{h}" for h in hosts}
+
+    class ReportHandler(web.BaseHTTPRequestHandler):
+        server_version = "report-page"
+        protocol_version = "HTTP/1.1"
+        timeout = 30  # a client that stops sending does not hold a thread for ever
+
+        # ---- replies -------------------------------------------------------
+        def send_bytes(self, status: HTTPStatus, body: bytes, ctype: str) -> None:
+            self.send_response(status)
+            fields = {"Content-Type": ctype, "Content-Length": str(len(body)), **ALWAYS}
+            for name, value in fields.items():
+                self.send_header(name, value)
             self.end_headers()
-            self.wfile.write(body)
+            if self.command != "HEAD":
+                self.wfile.write(body)
 
-        def do_POST(self):  # noqa: N802 (http.server naming)
-            if self.path != "/__save":
-                return self.reply(404, {"error": "unknown endpoint"})
-            # Cross-site guard: a page on another origin can send a "simple" POST without a
-            # preflight, so insist on JSON plus a custom header and check Origin when present.
-            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
-            origin = self.headers.get("Origin")
-            if ctype != "application/json" or self.headers.get("X-Report-Save") != "1":
-                return self.reply(415, {"error": "save requests must be JSON with X-Report-Save: 1"})
-            if origin is not None and origin not in allowed_origins:
-                return self.reply(403, {"error": "saves are only accepted from this local server"})
-            length = int(self.headers.get("Content-Length") or 0)
-            if length <= 0 or length > MAX_BYTES:
-                return self.reply(413, {"error": "empty or too large"})
+        def send_note(self, status: HTTPStatus, **fields) -> None:
+            self.send_bytes(status, dumps(fields, ensure_ascii=False).encode("utf-8"),
+                            "application/json; charset=utf-8")
+
+        def log_message(self, fmt, *args):  # the terminal shows writes only
+            return
+
+        def local_only(self) -> None:
+            if (self.headers.get("Host") or "").lower() not in hosts:
+                raise Refuse(HTTPStatus.FORBIDDEN, "this server answers to 127.0.0.1 or localhost only")
+
+        # ---- reading -------------------------------------------------------
+        def do_GET(self):  # noqa: N802
+            if self.headers.get("Content-Length") or self.headers.get("Transfer-Encoding"):
+                self.close_connection = True  # a body on a read request is never parsed as a next request
             try:
-                data = json.loads(self.rfile.read(length).decode("utf-8"))
-                rel = str(data["path"]).lstrip("/")
-                text = str(data["html"])
-            except (ValueError, KeyError, UnicodeDecodeError):
-                return self.reply(400, {"error": "expected JSON with path and html"})
-            target = (root / rel).resolve()
-            backup_dir = root / ".bak"
-            if root not in target.parents or target.suffix.lower() != ".html" or backup_dir in target.parents:
-                return self.reply(403, {"error": "only .html files inside the served folder, outside .bak/"})
-            if not target.is_file():
-                return self.reply(404, {"error": "file does not exist; this server only overwrites"})
-            backup_dir.mkdir(exist_ok=True)
-            backup = backup_path(backup_dir, target)
-            shutil.copy2(target, backup)
-            tmp = target.with_name(target.name + ".tmp")
-            tmp.write_text(text, encoding="utf-8")
-            os.replace(tmp, target)
-            print(f"saved {target.relative_to(root)} (previous version: .bak/{backup.name})", flush=True)
-            return self.reply(200, {"saved": str(target.relative_to(root)), "backup": f".bak/{backup.name}"})
+                self.local_only()
+                target = inside(root, self.path)
+                address = urlsplit(self.path).path
+                if target.is_dir() and not address.endswith("/"):
+                    self.send_response(HTTPStatus.MOVED_PERMANENTLY)
+                    self.send_header("Location", quote(unquote(address)) + "/")
+                    self.send_header("Content-Length", "0")
+                    return self.end_headers()
+                if target.is_file() and address.endswith("/"):
+                    raise Refuse(HTTPStatus.NOT_FOUND, "a file address does not end with a slash")
+                if target.is_dir():
+                    if (target / "index.html").is_file():
+                        target = target / "index.html"
+                    else:
+                        return self.send_bytes(HTTPStatus.OK, self.listing(target), "text/html; charset=utf-8")
+                if not target.is_file():
+                    raise Refuse(HTTPStatus.NOT_FOUND, "no such file")
+                ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+                if ctype.startswith("text/") or ctype in ("application/javascript", "application/json"):
+                    ctype += "; charset=utf-8"
+                self.send_bytes(HTTPStatus.OK, target.read_bytes(), ctype)
+            except Refuse as no:
+                self.send_note(no.status, error=no.reason)
+            except OSError as err:
+                self.send_note(HTTPStatus.INTERNAL_SERVER_ERROR, error=f"cannot read: {err.strerror or err}")
 
-    return functools.partial(Handler, directory=str(root))
+        do_HEAD = do_GET  # noqa: N815
+
+        def listing(self, folder: Path) -> bytes:
+            rel = folder.relative_to(root).as_posix()
+            prefix = "/" + (rel + "/" if rel != "." else "")
+            names = sorted(p.name for p in folder.glob("*.html") if not p.name.startswith("."))
+            rows = "".join(f'<li><a href="{quote(prefix + n)}">{html.escape(n)}</a></li>' for n in names)
+            rows = rows or "<li>no .html files here yet</li>"
+            page = ('<!doctype html><html lang="zh-Hant"><meta charset="utf-8">'
+                    f"<title>reports</title><ul>{rows}</ul></html>")
+            return page.encode("utf-8")
+
+        # ---- writing -------------------------------------------------------
+        def do_PUT(self):  # noqa: N802
+            try:
+                self.local_only()
+                saved, kept = self.write_back()
+            except Refuse as no:
+                self.close_connection = True  # the body may not have been read
+                return self.send_note(no.status, error=no.reason)
+            except OSError as err:
+                self.close_connection = True
+                return self.send_note(HTTPStatus.INTERNAL_SERVER_ERROR, error=f"cannot write: {err.strerror or err}")
+            print(f"wrote {saved}  (previous version: {HISTORY}/{kept})", flush=True)
+            self.send_note(HTTPStatus.OK, saved=saved, previous=f"{HISTORY}/{kept}")
+
+        def write_back(self) -> tuple[str, str]:
+            origin = self.headers.get("Origin")
+            if origin is not None and origin.lower() not in origins:
+                raise Refuse(HTTPStatus.FORBIDDEN, "writes are accepted from this server's own pages only")
+            kind = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if self.headers.get(MARK) != "1" or kind != "text/html":
+                raise Refuse(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, f"send text/html with {MARK}: 1")
+            declared = self.headers.get("Content-Length")
+            if declared is None or not (declared.isascii() and declared.isdigit()):
+                raise Refuse(HTTPStatus.LENGTH_REQUIRED, "Content-Length must be a whole number")
+            size = int(declared)
+            if size == 0:
+                raise Refuse(HTTPStatus.BAD_REQUEST, "empty body")
+            if size > LIMIT:
+                raise Refuse(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "larger than 20 MB")
+            target = inside(root, self.path)
+            if target.suffix.lower() != ".html":
+                raise Refuse(HTTPStatus.FORBIDDEN, "only .html files can be written")
+            if not target.is_file():
+                raise Refuse(HTTPStatus.NOT_FOUND, "this server only replaces a file that already exists")
+            raw = self.rfile.read(size)
+            if len(raw) != size:
+                raise Refuse(HTTPStatus.BAD_REQUEST, "the body ended before its declared length")
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                raise Refuse(HTTPStatus.BAD_REQUEST, "body is not UTF-8") from None
+            if not looks_like_page(text):
+                raise Refuse(HTTPStatus.UNPROCESSABLE_ENTITY, "body does not start with <!doctype html")
+            with WRITING:
+                kept = keep_version(root, target)
+                replace_text(target, text)
+            return target.relative_to(root).as_posix(), kept.name
+
+    return ReportHandler
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Serve report pages locally with write-back saving.")
-    ap.add_argument("folder", help="folder that holds the report .html files")
-    ap.add_argument("--port", type=int, default=8765)
-    args = ap.parse_args()
-    root = Path(args.folder).expanduser().resolve()
+    parser = ArgumentParser(description="View report pages locally and write wording fixes back to the file.")
+    parser.add_argument("folder", help="folder that holds the report .html files")
+    parser.add_argument("--port", type=int, default=8642)
+    opts = parser.parse_args()
+    root = Path(opts.folder).expanduser().resolve()
     if not root.is_dir():
         print(f"not a folder: {root}", file=sys.stderr)
         return 2
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(root, args.port))
-    pages = sorted(p.name for p in root.glob("*.html"))
-    print(f"serving {root}")
-    for name in pages or ["<no .html files yet>"]:
-        print(f"  http://127.0.0.1:{args.port}/{name}")
-    print("edit with Cmd/Ctrl+E, save with Cmd/Ctrl+S; stop with Ctrl+C")
     try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
+        httpd = LocalServer(("127.0.0.1", opts.port), None)
+    except OSError as err:
+        print(f"cannot listen on 127.0.0.1:{opts.port}: {err}; pick another with --port", file=sys.stderr)
+        return 2
+    port = httpd.server_address[1]
+    httpd.RequestHandlerClass = build_handler(root, port)
+    pages = [p for p in sorted(root.rglob("*.html"))
+             if not any(part.startswith(".") or part.casefold() == HISTORY.casefold()
+                        for part in p.relative_to(root).parts)]
+    print(f"folder: {root}", flush=True)
+    for page in pages[:40]:
+        print(f"  http://127.0.0.1:{port}/{quote(page.relative_to(root).as_posix())}", flush=True)
+    if len(pages) > 40:
+        print(f"  ... and {len(pages) - 40} more; open http://127.0.0.1:{port}/ for a list", flush=True)
+    print(f"earlier versions go to {HISTORY}/ ; Ctrl+C stops the server", flush=True)
+    with httpd:
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            print("stopped", flush=True)
     return 0
 
 
@@ -1068,6 +1433,33 @@ class CheckIntegrationTest(unittest.TestCase):
     def test_shell_has_no_fail(self):
         fails, _ = cr.check(SHELL)
         self.assertEqual(fails, [])
+
+
+class ExitCodeTest(unittest.TestCase):
+    def run_main(self, *names):
+        import contextlib
+        import io
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = cr.main(list(names))
+        return code, out.getvalue()
+
+    def test_clean_page_exits_zero(self):
+        code, out = self.run_main(str(SHELL))
+        self.assertEqual(code, 0)
+        self.assertIn("OK", out)
+
+    def test_page_with_a_fail_exits_one(self):
+        with tempfile.TemporaryDirectory() as folder:
+            bad = Path(folder) / "bad.html"
+            bad.write_text("<!doctype html><html><head><title>x</title></head><body></body></html>", encoding="utf-8")
+            code, out = self.run_main(str(bad))
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL", out)
+
+    def test_missing_file_exits_one_even_next_to_a_clean_page(self):
+        code, out = self.run_main(str(SHELL), "/nonexistent/none.html")
+        self.assertEqual(code, 1)
+        self.assertIn("not a file", out)
 
 
 GOOD_HEAD = ('<title>測試報告</title><meta charset="utf-8">'
@@ -1220,6 +1612,854 @@ class FalseFailTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_REPORT_PAGE_TESTS_TEST_CHECK_REPORT_PY_01D457B727
+
+# report-page/tests/test_fix_mode_browser.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/report-page/tests/test_fix_mode_browser.py")"
+cat > "{{SYNC_ROOT}}/skills/report-page/tests/test_fix_mode_browser.py" <<'AGENT_LAZYPACK_REPORT_PAGE_TESTS_TEST_FIX_MODE_BROWSER_PY_CF8805360E'
+"""report-shell.html 修字模式的真瀏覽器行為測試。
+
+需要 Playwright（Python 套件與瀏覽器）；沒有就整組標成 skipped，不算通過也不算失敗。
+執行：cd skills/report-page && python-tools-python -m unittest tests.test_fix_mode_browser -v
+（用一般 python3 跑、而它沒有 playwright 時，會看到 skipped。）
+"""
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SKILL = HERE.parent
+SHELL = SKILL / "assets" / "report-shell.html"
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(SKILL / "scripts"))
+import check_report as cr  # noqa: E402
+import serve_report as sr  # noqa: E402
+from test_serve_report import LiveServer  # noqa: E402
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:  # pragma: no cover - depends on the machine
+    sync_playwright = None
+
+TITLE = "報告標題：一句話說出這頁要讀者決定或驗收什麼"
+
+
+class FixModeMixin:
+    engine = ""
+
+    @classmethod
+    def setUpClass(cls):
+        if sync_playwright is None:
+            raise unittest.SkipTest("playwright is not installed for this interpreter")
+        cls.pw = sync_playwright().start()
+        try:
+            cls.browser = getattr(cls.pw, cls.engine).launch()
+        except Exception as err:  # browser binary missing
+            cls.pw.stop()
+            raise unittest.SkipTest(f"{cls.engine} cannot start: {str(err).splitlines()[0]}")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name).resolve()
+        (self.root / "sub").mkdir()
+        shutil.copyfile(SHELL, self.root / "report.html")
+        shutil.copyfile(SHELL, self.root / "sub" / "index.html")
+        self.srv = LiveServer(self.root)
+        self.ctx = self.browser.new_context(accept_downloads=True)
+        self.page = self.ctx.new_page()
+        self.errors = []
+        self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+        self.base = f"http://127.0.0.1:{self.srv.port}"
+        self.page.goto(f"{self.base}/report.html")
+
+    def tearDown(self):
+        self.ctx.close()
+        self.srv.close()
+        self.tmp.cleanup()
+        self.assertEqual(self.errors, [])
+
+    # ---- helpers ----
+    def saved(self, rel="report.html"):
+        return (self.root / rel).read_text(encoding="utf-8")
+
+    def fix_on(self):
+        self.page.click("[data-fix-toggle]")
+        self.assertEqual(self.page.get_attribute("[data-fix-toggle]", "aria-pressed"), "true")
+
+    def open_box(self, selector, position=None):
+        # the box opens only when the click lands on the text itself, so aim at the first characters
+        self.page.click(selector, position=position or {"x": 14, "y": 14})
+        self.page.wait_for_selector("textarea.fix-box", timeout=5000)
+
+    def retype(self, selector, text, key="Enter", position=None):
+        self.open_box(selector, position)
+        self.page.fill("textarea.fix-box", text)
+        self.page.press("textarea.fix-box", key)
+
+    def keep(self):
+        with self.page.expect_response(lambda r: r.request.method == "PUT") as waiting:
+            self.page.click("[data-fix-keep]")
+        self.page.wait_for_function("!document.body.classList.contains('unsaved')")
+        return waiting.value
+
+    def history(self):
+        folder = self.root / sr.HISTORY
+        return sorted(p.name for p in folder.iterdir()) if folder.is_dir() else []
+
+    # ---- tests ----
+    def test_text_is_not_editable_until_fix_mode_is_on(self):
+        self.page.click("main h1")
+        self.assertEqual(self.page.locator("textarea.fix-box").count(), 0)
+        self.assertEqual(self.page.locator("[contenteditable]").count(), 0)
+
+    def test_change_one_text_and_write_it_back(self):
+        original = self.saved()
+        self.fix_on()
+        self.retype("main h1", "新的標題")
+        self.assertEqual(self.page.inner_text("main h1"), "新的標題")
+        self.assertEqual(self.saved(), original, "nothing is written before the user saves")
+        reply = self.keep()
+        self.assertEqual(reply.status, 200)
+        text = self.saved()
+        self.assertIn("<h1>新的標題</h1>", text)
+        self.assertNotIn(TITLE, text)
+        self.assertEqual(len(self.history()), 1)
+        self.assertEqual((self.root / sr.HISTORY / self.history()[0]).read_text(encoding="utf-8"), original)
+
+    def test_saved_file_is_clean_and_stable(self):
+        self.fix_on()
+        self.page.click("[data-theme-toggle]")           # a forced theme must not be saved
+        self.page.evaluate("document.querySelector('details').open = true")  # nor an opened fold
+        self.retype("main h1", "乾淨的存檔")
+        self.keep()
+        first = self.saved()
+        self.assertTrue(first.startswith("<!doctype html>\n<!-- report-page shell"), first[:80])
+        self.assertTrue(first.endswith("</html>\n"))
+        body = first.split("<body", 1)[1].split("<script>", 1)[0]  # markup only: no CSS, no script
+        for leftover in ("data-transient", "fix-box", "fix-note", "fixing", 'aria-pressed="true"',
+                         "<textarea", "contenteditable"):
+            self.assertNotIn(leftover, body, leftover)
+        self.assertNotIn("data-theme=", first.split("<head", 1)[0])
+        self.assertIsNone(re.search(r"<details[^>]*\sopen", first), "an opened fold was saved")
+        fails, _ = cr.check(self.root / "report.html")
+        self.assertEqual(fails, [])
+        # saving again right away, while the status note is still up, writes the same bytes
+        self.keep()
+        self.assertEqual(self.saved(), first)
+        # and the saved page still works after a reload
+        self.page.reload()
+        self.fix_on()
+        self.retype("main h1", "第二次")
+        self.keep()
+        self.assertIn("<h1>第二次</h1>", self.saved())
+        self.assertEqual(self.saved().replace("第二次", "乾淨的存檔"), first)
+
+    def test_text_beside_an_element_keeps_the_element(self):
+        self.page.evaluate("""() => {
+            const p = document.querySelector('main .lede');
+            p.innerHTML = '前段文字 <span class="chip live">標籤</span> 後段文字';
+        }""")
+        self.fix_on()
+        self.open_box("main .lede", position={"x": 12, "y": 10})
+        self.assertEqual(self.page.input_value("textarea.fix-box"), "前段文字")
+        self.page.fill("textarea.fix-box", "改過的前段")
+        self.page.press("textarea.fix-box", "Enter")
+        html = self.page.inner_html("main .lede")
+        self.assertEqual(html, '改過的前段 <span class="chip live">標籤</span> 後段文字')
+
+    def test_markup_typed_or_pasted_stays_text(self):
+        self.fix_on()
+        self.retype("main h1", "<b>粗體</b> & <img src=x onerror=alert(1)>")
+        self.assertEqual(self.page.locator("main h1 b, main h1 img").count(), 0)
+        self.assertEqual(self.page.inner_text("main h1"), "<b>粗體</b> & <img src=x onerror=alert(1)>")
+        self.keep()
+        self.assertIn("&lt;b&gt;粗體&lt;/b&gt; &amp; &lt;img", self.saved())
+
+    def test_line_breaks_become_spaces(self):
+        self.fix_on()
+        self.open_box("main h1")
+        self.page.fill("textarea.fix-box", "第一行\n第二行")
+        self.page.press("textarea.fix-box", "Enter")
+        self.assertEqual(self.page.evaluate("document.querySelector('main h1').firstChild.nodeValue"), "第一行 第二行")
+
+    def test_escape_cancels_and_empty_is_refused(self):
+        self.fix_on()
+        self.retype("main h1", "不要這個", key="Escape")
+        self.assertEqual(self.page.inner_text("main h1"), TITLE)
+        self.retype("main h1", "   ")
+        self.assertEqual(self.page.inner_text("main h1"), TITLE)
+        self.assertEqual(self.page.locator("textarea.fix-box").count(), 0)
+
+    def test_enter_that_confirms_an_input_method_candidate_does_not_close_the_box(self):
+        self.fix_on()
+        self.open_box("main h1")
+        self.page.evaluate("""() => {
+            const box = document.querySelector('textarea.fix-box');
+            box.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', isComposing: true, bubbles: true, cancelable: true}));
+            // Safari reports the candidate-confirming Enter with keyCode 229 and isComposing false
+            box.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', keyCode: 229, bubbles: true, cancelable: true}));
+        }""")
+        self.assertEqual(self.page.locator("textarea.fix-box").count(), 1)
+
+    def test_clicking_elsewhere_keeps_the_change(self):
+        self.fix_on()
+        self.open_box("main h1")
+        self.page.fill("textarea.fix-box", "點旁邊也算完成")
+        self.page.click("footer")
+        self.assertEqual(self.page.inner_text("main h1"), "點旁邊也算完成")
+
+    def test_code_and_buttons_are_off_limits(self):
+        self.fix_on()
+        self.page.evaluate("""() => {
+            const add = (html) => document.querySelector('main').insertAdjacentHTML('beforeend', html);
+            add('<p id="t-code">前 <code>inline code</code></p>');
+            add('<p id="t-nofix" data-no-fix>不能改的段落</p>');
+            add('<p id="t-pre" style="white-space:pre-line">保留換行的段落</p>');
+            add('<p id="t-ok">可以改的段落</p>');
+        }""")
+        at_text = {"x": 14, "y": 12}
+        for selector in (".copy pre", ".copy [data-copy]", "#t-code code", "#t-nofix", "#t-pre"):
+            self.page.click(selector, position=at_text)
+            self.assertEqual(self.page.locator("textarea.fix-box").count(), 0, selector)
+        self.page.click("#t-ok", position=at_text)   # the same click on ordinary text does open
+        self.assertEqual(self.page.locator("textarea.fix-box").count(), 1)
+
+    def test_click_beside_the_text_or_outside_main_opens_nothing(self):
+        self.page.evaluate("""() => {
+            document.querySelector('main').insertAdjacentHTML('afterbegin', '<p id="t-short">短</p>');
+            document.body.insertAdjacentHTML('beforeend', '<p id="t-out" style="padding:20px">main 外面的字</p>');
+        }""")
+        self.fix_on()
+        width = self.page.evaluate("document.querySelector('#t-short').getBoundingClientRect().width")
+        self.page.click("#t-short", position={"x": width - 20, "y": 12})   # far right: empty space
+        self.assertEqual(self.page.locator("textarea.fix-box").count(), 0)
+        self.page.click("#t-out", position={"x": 30, "y": 30})
+        self.assertEqual(self.page.locator("textarea.fix-box").count(), 0)
+        self.page.click("#t-short", position={"x": 6, "y": 12})
+        self.assertEqual(self.page.locator("textarea.fix-box").count(), 1)
+
+    def test_special_spaces_survive_and_an_unchanged_box_changes_nothing(self):
+        self.page.evaluate("""() => {
+            document.querySelector('main h1').textContent = '\\n  甲乙\\u00a0丙丁\\u3000戊己  ';
+        }""")
+        before = self.page.evaluate("document.querySelector('main h1').firstChild.nodeValue")
+        self.fix_on()
+        self.open_box("main h1")
+        self.assertEqual(self.page.input_value("textarea.fix-box"), "甲乙\u00a0丙丁\u3000戊己")
+        self.page.press("textarea.fix-box", "Enter")
+        self.assertEqual(self.page.evaluate("document.querySelector('main h1').firstChild.nodeValue"), before)
+        self.assertFalse(self.page.evaluate("document.body.classList.contains('unsaved')"))
+        self.retype("main h1", "甲乙\u00a0丙丁\u3000改過")
+        self.assertEqual(self.page.evaluate("document.querySelector('main h1').firstChild.nodeValue"),
+                         "\n  甲乙\u00a0丙丁\u3000改過  ")
+
+    def test_shift_enter_keeps_the_box_open(self):
+        self.fix_on()
+        self.open_box("main h1")
+        self.page.press("textarea.fix-box", "Shift+Enter")
+        self.assertEqual(self.page.locator("textarea.fix-box").count(), 1)
+
+    def test_unsaved_state_is_shown_asked_about_and_cleared_by_a_save(self):
+        leaving = """() => { const ev = new Event('beforeunload', {cancelable: true});
+                             window.dispatchEvent(ev); return ev.defaultPrevented; }"""
+        self.assertFalse(self.page.evaluate(leaving))
+        self.fix_on()
+        self.assertFalse(self.page.evaluate(leaving), "fix mode alone is not a change")
+        self.retype("main h1", "還沒存")
+        self.assertTrue(self.page.evaluate(leaving))
+        self.page.click("[data-fix-toggle]")              # leave fix mode with a change pending
+        self.assertTrue(self.page.is_visible("[data-fix-keep]"), "the save button must stay while unsaved")
+        self.assertTrue(self.page.evaluate("document.body.classList.contains('unsaved')"))
+        self.keep()
+        self.page.wait_for_function("!document.body.classList.contains('unsaved')")
+        self.assertFalse(self.page.evaluate(leaving))
+        self.assertFalse(self.page.is_visible("[data-fix-keep]"))
+        self.assertIn("已存回原檔", self.page.inner_text(".fix-note"))
+        self.page.wait_for_timeout(3600)                   # a save result stays until tapped
+        self.assertEqual(self.page.locator(".fix-note").count(), 1)
+        self.page.click(".fix-note")
+        self.assertEqual(self.page.locator(".fix-note").count(), 0)
+
+    def test_two_presses_send_one_write(self):
+        puts = []
+        self.page.on("request", lambda r: puts.append(r.url) if r.method == "PUT" else None)
+        self.fix_on()
+        self.retype("main h1", "連按兩下")
+        self.page.evaluate("() => { const b = document.querySelector('[data-fix-keep]'); b.click(); b.click(); }")
+        self.page.wait_for_function("!document.body.classList.contains('unsaved')")
+        self.assertEqual(len(puts), 1)
+        self.assertEqual(len(self.history()), 1)
+        self.assertIn("已存回原檔", self.page.inner_text(".fix-note"))
+
+    def test_a_200_without_the_server_receipt_is_not_a_save(self):
+        original = self.saved()
+        self.page.route("**/report.html", lambda route: route.fulfill(status=200, content_type="application/json", body='{"ok": true}')
+                        if route.request.method == "PUT" else route.continue_())
+        self.fix_on()
+        self.retype("main h1", "假的成功")
+        with self.page.expect_download():
+            self.page.click("[data-fix-keep]")
+        self.page.wait_for_selector(".fix-note")
+        self.assertIn("寫不回原檔", self.page.inner_text(".fix-note"))
+        self.assertEqual(self.saved(), original)
+        self.assertTrue(self.page.evaluate("document.body.classList.contains('unsaved')"))
+
+    def test_a_change_made_while_a_save_is_on_its_way_stays_unsaved(self):
+        # hold the write back for a moment inside the page, so a second edit can land before the reply
+        self.page.evaluate("""() => {
+            const send = window.fetch.bind(window);
+            window.fetch = (...args) => new Promise(resolve => setTimeout(() => resolve(send(...args)), 900));
+        }""")
+        self.fix_on()
+        self.retype("main h1", "第一段")
+        self.page.click("[data-fix-keep]")
+        self.retype("main .lede", "存檔途中改的第二段")   # typed before the reply arrives
+        self.page.wait_for_selector(".fix-note:has-text('已存回原檔')")
+        self.assertIn("<h1>第一段</h1>", self.saved())
+        self.assertNotIn("存檔途中改的第二段", self.saved())
+        self.assertTrue(self.page.evaluate("document.body.classList.contains('unsaved')"))
+        self.assertTrue(self.page.is_visible("[data-fix-keep]"))
+        self.assertIn("再按一次", self.page.inner_text(".fix-note"))
+
+    def test_keyboard_save_is_left_to_the_browser_when_nothing_is_being_fixed(self):
+        prevented = self.page.evaluate("""() => {
+            const ev = new KeyboardEvent('keydown', {key: 's', ctrlKey: true, bubbles: true, cancelable: true});
+            window.dispatchEvent(ev); return ev.defaultPrevented; }""")
+        self.assertFalse(prevented)
+
+    def test_wider_than_a_phone_the_tools_do_not_sit_on_the_content(self):
+        self.page.set_viewport_size({"width": 800, "height": 700})
+        self.fix_on()
+        gap = self.page.evaluate("""() => {
+            const card = document.querySelector('main .cards').getBoundingClientRect();
+            const tool = document.querySelector('[data-fix-keep]').getBoundingClientRect();
+            return tool.left - card.right; }""")
+        self.assertGreaterEqual(gap, 0)
+
+    def test_saving_closes_an_open_box_first_and_so_does_leaving_fix_mode(self):
+        self.fix_on()
+        self.open_box("main h1")
+        self.page.fill("textarea.fix-box", "框還開著就存")
+        with self.page.expect_response(lambda r: r.request.method == "PUT"):
+            self.page.keyboard.press("Control+s")
+        self.assertIn("<h1>框還開著就存</h1>", self.saved())
+        self.assertNotIn("<textarea", self.saved().split("<script>")[0])
+        self.open_box("main h1")
+        self.page.fill("textarea.fix-box", "離開模式也算完成")
+        self.page.evaluate("document.querySelector('[data-fix-toggle]').onclick()")
+        self.assertEqual(self.page.locator("textarea.fix-box").count(), 0)
+        self.assertEqual(self.page.inner_text("main h1"), "離開模式也算完成")
+
+    def test_text_replaced_by_the_page_while_the_box_is_open_is_reported(self):
+        self.fix_on()
+        self.open_box("main h1")
+        self.page.fill("textarea.fix-box", "打到一半")
+        self.page.evaluate("document.querySelector('main h1').textContent = '頁面自己換掉了'")
+        self.page.press("textarea.fix-box", "Enter")
+        self.assertEqual(self.page.inner_text("main h1"), "頁面自己換掉了")
+        self.assertIn("沒有套用", self.page.inner_text(".fix-note"))
+
+    def test_the_older_caret_lookup_also_works(self):
+        if not self.page.evaluate("typeof document.caretRangeFromPoint === 'function'"):
+            self.skipTest("this engine has no caretRangeFromPoint")
+        self.page.evaluate("document.caretPositionFromPoint = undefined")
+        self.fix_on()
+        self.retype("main h1", "舊的查法")
+        self.assertEqual(self.page.inner_text("main h1"), "舊的查法")
+
+    def test_narrow_screen_keeps_the_tools_off_the_text(self):
+        self.page.set_viewport_size({"width": 375, "height": 700})
+        self.fix_on()
+        boxes = self.page.evaluate("""() => ['[data-theme-toggle]', '[data-fix-toggle]', '[data-fix-keep]']
+            .map(s => document.querySelector(s).getBoundingClientRect()).map(r => [r.top, r.bottom, r.left, r.right])""")
+        for top, bottom, left, right in boxes:
+            self.assertGreater(top, 700 - 70)
+            self.assertLessEqual(right, 375)
+        self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 375)
+        # scrolled to the end, the last line of content is above the tool row
+        self.page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+        footer_bottom = self.page.evaluate("document.querySelector('footer').getBoundingClientRect().bottom")
+        self.assertLess(footer_bottom, min(b[0] for b in boxes))
+
+    def test_summary_text_is_edited_without_toggling_the_fold(self):
+        self.fix_on()
+        before = self.page.evaluate("document.querySelector('details').open")
+        self.retype("details summary", "新的摺疊標題", position={"x": 60, "y": 12})
+        self.assertEqual(self.page.evaluate("document.querySelector('details').open"), before)
+        self.assertEqual(self.page.inner_text("details summary"), "新的摺疊標題")
+
+    def test_keyboard_save(self):
+        self.fix_on()
+        self.retype("main h1", "鍵盤存檔")
+        with self.page.expect_response(lambda r: r.request.method == "PUT") as waiting:
+            self.page.keyboard.press("Control+s")
+        self.assertEqual(waiting.value.status, 200)
+        self.assertIn("<h1>鍵盤存檔</h1>", self.saved())
+
+    def test_copy_button_label_is_not_saved(self):
+        self.fix_on()
+        self.retype("main h1", "複製鈕")
+        self.page.evaluate("document.querySelector('[data-copy]').textContent = '已複製'")
+        self.keep()
+        self.assertNotIn("已複製</button>", self.saved())
+        self.assertIn(">複製</button>", self.saved())
+
+    def test_folder_address_writes_index_html(self):
+        self.page.goto(f"{self.base}/sub/")
+        self.fix_on()
+        self.retype("main h1", "子資料夾首頁")
+        reply = self.keep()
+        self.assertEqual(reply.status, 200)
+        self.assertIn("<h1>子資料夾首頁</h1>", self.saved("sub/index.html"))
+        self.assertNotIn("子資料夾首頁", self.saved("report.html"))
+
+    def test_when_the_server_refuses_the_user_gets_a_download_and_the_file_is_untouched(self):
+        original = self.saved()
+        self.page.route("**/report.html", lambda route: route.fulfill(status=403, body="{}")
+                        if route.request.method == "PUT" else route.continue_())
+        self.fix_on()
+        self.retype("main h1", "下載這一份")
+        with self.page.expect_download() as waiting:
+            self.page.click("[data-fix-keep]")
+        download = waiting.value
+        self.assertEqual(download.suggested_filename, "report.html")
+        got = Path(download.path()).read_text(encoding="utf-8")
+        self.assertIn("<h1>下載這一份</h1>", got)
+        self.assertEqual(self.saved(), original)
+        self.page.wait_for_selector(".fix-note")
+        self.assertIn("寫不回原檔", self.page.inner_text(".fix-note"))
+
+    def test_opened_as_a_file_it_downloads(self):
+        self.page.goto((self.root / "report.html").as_uri())
+        original = self.saved()
+        self.fix_on()
+        self.retype("main h1", "直接開檔")
+        with self.page.expect_download() as waiting:
+            self.page.click("[data-fix-keep]")
+        got = Path(waiting.value.path()).read_text(encoding="utf-8")
+        self.assertIn("<h1>直接開檔</h1>", got)
+        self.assertEqual(self.saved(), original)
+
+    def test_page_without_fix_buttons_still_works(self):
+        text = re.sub(r'<button class="tool (?:fix|keep)"[^>]*>[^<]*</button>\n?', "", self.saved())
+        self.assertNotIn("<button class=\"tool fix\"", text)
+        (self.root / "plain.html").write_text(text, encoding="utf-8")
+        self.page.goto(f"{self.base}/plain.html")
+        self.assertEqual(self.page.locator("[data-fix-toggle], [data-fix-keep]").count(), 0)
+        self.page.click("[data-theme-toggle]")
+        self.assertIn(self.page.get_attribute("html", "data-theme"), ("dark", "light"))
+        self.page.click("[data-copy]")
+        self.page.wait_for_function("document.querySelector('[data-copy]').textContent !== '複製'")
+        self.page.click("main h1", position={"x": 14, "y": 14})
+        self.assertEqual(self.page.locator("textarea.fix-box").count(), 0)
+
+
+class ChromiumFixModeTest(FixModeMixin, unittest.TestCase):
+    engine = "chromium"
+
+
+class WebKitFixModeTest(FixModeMixin, unittest.TestCase):
+    engine = "webkit"
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_REPORT_PAGE_TESTS_TEST_FIX_MODE_BROWSER_PY_CF8805360E
+
+# report-page/tests/test_serve_report.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/report-page/tests/test_serve_report.py")"
+cat > "{{SYNC_ROOT}}/skills/report-page/tests/test_serve_report.py" <<'AGENT_LAZYPACK_REPORT_PAGE_TESTS_TEST_SERVE_REPORT_PY_3DE80E018B'
+"""serve_report.py 的測試（讀檔與寫回）。執行：cd skills/report-page && python3 -m unittest discover -s tests"""
+import contextlib
+import http.client
+import io
+import json
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from urllib.parse import quote
+
+SKILL = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SKILL / "scripts"))
+import serve_report as sr  # noqa: E402
+
+PAGE = "<!doctype html>\n<html><body><p>new</p></body></html>\n"
+
+
+class LiveServer:
+    """A serve_report server on a free port, for tests in this folder."""
+
+    def __init__(self, root: Path):
+        self.root = root
+        self.httpd = sr.LocalServer(("127.0.0.1", 0), None)
+        self.port = self.httpd.server_address[1]
+        self.httpd.RequestHandlerClass = sr.build_handler(root, self.port)
+        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self.thread.start()
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        self.thread.join(timeout=5)
+
+    def call(self, method, path, body=None, headers=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                conn.request(method, quote(path), body=body, headers=headers or {})
+                res = conn.getresponse()
+                return res.status, res.read(), res.getheader("Content-Type") or ""
+        finally:
+            conn.close()
+
+
+class ServeReportTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name).resolve()
+        (self.root / "report.html").write_text("<!doctype html><p>old</p>", encoding="utf-8")
+        (self.root / "notes.txt").write_text("keep", encoding="utf-8")
+        (self.root / ".env").write_text("SECRET", encoding="utf-8")
+        (self.root / "sub").mkdir()
+        (self.root / "sub" / "report.html").write_text("<!doctype html><p>sub old</p>", encoding="utf-8")
+        (self.root / "中文 報告.html").write_text("<!doctype html><p>舊</p>", encoding="utf-8")
+        self.outside = self.root.parent / (self.root.name + "-outside.html")
+        self.outside.write_text("<!doctype html><p>outside</p>", encoding="utf-8")
+        self.srv = LiveServer(self.root)
+        self.good = {"Content-Type": "text/html; charset=utf-8", sr.MARK: "1"}
+
+    def tearDown(self):
+        self.srv.close()
+        self.outside.unlink()
+        self.tmp.cleanup()
+
+    def put(self, path, body=PAGE, headers=None):
+        raw = body if isinstance(body, bytes) else body.encode("utf-8")
+        status, data, _ = self.srv.call("PUT", path, raw, self.good if headers is None else headers)
+        return status, json.loads(data.decode("utf-8"))
+
+    def text(self, rel):
+        return (self.root / rel).read_text(encoding="utf-8")
+
+    def history(self):
+        folder = self.root / sr.HISTORY
+        return sorted(p.name for p in folder.iterdir()) if folder.is_dir() else []
+
+    # ---- reading ----
+    def test_get_serves_pages_and_assets(self):
+        status, data, ctype = self.srv.call("GET", "/report.html")
+        self.assertEqual((status, data.decode()), (200, "<!doctype html><p>old</p>"))
+        self.assertIn("text/html", ctype)
+        self.assertEqual(self.srv.call("GET", "/notes.txt")[0], 200)
+        self.assertEqual(self.srv.call("GET", "/中文 報告.html")[0], 200)
+        self.assertEqual(self.srv.call("GET", "/missing.html")[0], 404)
+
+    def test_get_folder_lists_html_files(self):
+        status, data, _ = self.srv.call("GET", "/")
+        self.assertEqual(status, 200)
+        page = data.decode("utf-8")
+        self.assertIn("report.html", page)
+        self.assertIn(quote("/中文 報告.html"), page)
+        self.assertNotIn("notes.txt", page)
+
+    def test_get_refuses_dot_files_history_and_outside(self):
+        self.put("/report.html")
+        self.assertEqual(self.srv.call("GET", "/.env")[0], 403)
+        self.assertEqual(self.srv.call("GET", f"/{sr.HISTORY}/{self.history()[0]}")[0], 403)
+        self.assertEqual(self.srv.call("GET", f"/../{self.outside.name}")[0], 403)
+
+    def test_get_refuses_another_host_name(self):
+        self.assertEqual(self.srv.call("GET", "/report.html", headers={"Host": "evil.example"})[0], 403)
+
+    # ---- writing ----
+    def test_put_replaces_the_file_and_keeps_the_old_version(self):
+        status, note = self.put("/report.html")
+        self.assertEqual(status, 200)
+        self.assertEqual(self.text("report.html"), PAGE)
+        self.assertEqual(note["saved"], "report.html")
+        kept = self.history()
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(self.text(f"{sr.HISTORY}/{kept[0]}"), "<!doctype html><p>old</p>")
+        self.assertEqual(note["previous"], f"{sr.HISTORY}/{kept[0]}")
+        self.assertEqual([p.name for p in self.root.iterdir() if p.name.endswith(".writing")], [])
+
+    def test_two_quick_writes_keep_two_versions(self):
+        self.put("/report.html", PAGE)
+        self.put("/report.html", PAGE.replace("new", "newer"))
+        kept = self.history()
+        self.assertEqual(len(kept), 2)
+        self.assertEqual({self.text(f"{sr.HISTORY}/{k}") for k in kept}, {"<!doctype html><p>old</p>", PAGE})
+
+    def test_same_name_in_a_subfolder_gets_its_own_history_name(self):
+        self.put("/report.html")
+        self.put("/sub/report.html")
+        kept = self.history()
+        self.assertEqual(len(kept), 2)
+        self.assertTrue(any(k.startswith("sub__report.") for k in kept), kept)
+        self.assertEqual(self.text("sub/report.html"), PAGE)
+
+    def test_put_works_for_names_with_spaces_and_cjk(self):
+        self.assertEqual(self.put("/中文 報告.html")[0], 200)
+        self.assertEqual(self.text("中文 報告.html"), PAGE)
+
+    def test_put_needs_the_marker_and_html_type(self):
+        self.assertEqual(self.put("/report.html", headers={"Content-Type": "text/html"})[0], 415)
+        self.assertEqual(self.put("/report.html", headers={"Content-Type": "text/plain", sr.MARK: "1"})[0], 415)
+        self.assertEqual(self.put("/report.html", headers={"Content-Type": "application/json", sr.MARK: "1"})[0], 415)
+        self.assertEqual(self.text("report.html"), "<!doctype html><p>old</p>")
+        self.assertEqual(self.history(), [])
+
+    def test_put_refuses_a_foreign_origin_or_host(self):
+        self.assertEqual(self.put("/report.html", headers=dict(self.good, Origin="http://evil.example"))[0], 403)
+        self.assertEqual(self.put("/report.html", headers=dict(self.good, Origin="null"))[0], 403)
+        self.assertEqual(self.put("/report.html", headers=dict(self.good, Host="evil.example"))[0], 403)
+        self.assertEqual(self.text("report.html"), "<!doctype html><p>old</p>")
+        own = dict(self.good, Origin=f"http://127.0.0.1:{self.srv.port}")
+        self.assertEqual(self.put("/report.html", headers=own)[0], 200)
+
+    def test_put_only_replaces_existing_html_inside_the_folder(self):
+        self.assertEqual(self.put("/notes.txt")[0], 403)
+        self.assertEqual(self.put("/new.html")[0], 404)
+        self.assertEqual(self.put("/")[0], 403)
+        self.assertEqual(self.put(f"/../{self.outside.name}")[0], 403)
+        self.assertEqual(self.put("/.hidden.html")[0], 403)
+        self.assertEqual(self.text("notes.txt"), "keep")
+        self.assertFalse((self.root / "new.html").exists())
+        self.assertEqual(self.outside.read_text(encoding="utf-8"), "<!doctype html><p>outside</p>")
+
+    def test_put_cannot_touch_history_in_any_letter_case(self):
+        self.put("/report.html")
+        name = self.history()[0]
+        for folder in (sr.HISTORY, sr.HISTORY.upper(), sr.HISTORY.title()):
+            self.assertEqual(self.put(f"/{folder}/{name}", "<!doctype html>HACK")[0], 403, folder)
+        self.assertEqual(self.text(f"{sr.HISTORY}/{name}"), "<!doctype html><p>old</p>")
+
+    def test_put_refuses_a_symlink_that_points_outside(self):
+        link = self.root / "link.html"
+        try:
+            link.symlink_to(self.outside)
+        except OSError:
+            self.skipTest("symlinks unavailable")
+        self.assertEqual(self.put("/link.html")[0], 403)
+        self.assertEqual(self.outside.read_text(encoding="utf-8"), "<!doctype html><p>outside</p>")
+
+    def test_put_checks_the_body(self):
+        self.assertEqual(self.put("/report.html", "<p>no doctype</p>")[0], 422)
+        self.assertEqual(self.put("/report.html", "123")[0], 422)
+        self.assertEqual(self.put("/report.html", b"\xff\xfe\x00bad")[0], 400)
+        self.assertEqual(self.put("/report.html", "")[0], 400)
+        self.assertEqual(self.put("/report.html", "﻿  <!DOCTYPE HTML><p>bom</p>")[0], 200)
+
+    def test_put_checks_the_declared_length(self):
+        too_big = dict(self.good, **{"Content-Length": str(sr.LIMIT + 1)})
+        self.assertEqual(self.put("/report.html", "x", headers=too_big)[0], 413)
+        not_a_number = dict(self.good, **{"Content-Length": "abc"})
+        self.assertEqual(self.put("/report.html", "x", headers=not_a_number)[0], 411)
+        self.assertEqual(self.text("report.html"), "<!doctype html><p>old</p>")
+
+    def test_links_inside_the_folder_cannot_reach_dot_files_or_history(self):
+        self.put("/report.html")
+        name = self.history()[0]
+        try:
+            (self.root / "old").symlink_to(self.root / sr.HISTORY, target_is_directory=True)
+            (self.root / "env.html").symlink_to(self.root / ".env")
+        except OSError:
+            self.skipTest("symlinks unavailable")
+        self.assertEqual(self.srv.call("GET", f"/old/{name}")[0], 403)
+        self.assertEqual(self.put(f"/old/{name}", "<!doctype html>HACK")[0], 403)
+        self.assertEqual(self.srv.call("GET", "/env.html")[0], 403)
+        self.assertEqual(self.text(f"{sr.HISTORY}/{name}"), "<!doctype html><p>old</p>")
+
+    def test_origin_and_host_must_match_exactly(self):
+        port = self.srv.port
+        for origin in (f"http://127.0.0.1:{port}.evil.example", f"http://127.0.0.1:{port + 1}",
+                       f"https://127.0.0.1:{port}", f"http://127.0.0.1:{port}/"):
+            self.assertEqual(self.put("/report.html", headers=dict(self.good, Origin=origin))[0], 403, origin)
+        for host in (f"127.0.0.1:{port + 1}", "127.0.0.1", f"127.0.0.1:{port}.evil.example"):
+            self.assertEqual(self.put("/report.html", headers=dict(self.good, Host=host))[0], 403, host)
+            self.assertEqual(self.srv.call("GET", "/report.html", headers={"Host": host})[0], 403, host)
+        self.assertEqual(self.put("/report.html", headers=dict(self.good, Host=f"localhost:{port}"))[0], 200)
+
+    def test_line_endings_and_characters_are_written_exactly(self):
+        body = "<!doctype html>\r\n<p>甲\u00a0乙\u3000丙</p>\r\n"
+        self.assertEqual(self.put("/report.html", body)[0], 200)
+        self.assertEqual((self.root / "report.html").read_bytes(), body.encode("utf-8"))
+
+    def test_many_writes_at_once_all_succeed_and_every_version_is_kept(self):
+        import threading
+        bodies = [PAGE.replace("new", f"v{i}") for i in range(12)]
+        results = []
+
+        def send(body):
+            try:
+                results.append(self.put("/report.html", body)[0])
+            except Exception as err:  # a dropped connection is a failure here
+                results.append(repr(err))
+
+        threads = [threading.Thread(target=send, args=(b,)) for b in bodies]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join(timeout=20)
+        self.assertEqual(results, [200] * 12)
+        kept = [self.text(f"{sr.HISTORY}/{k}") for k in self.history()]
+        self.assertEqual(len(kept), 12)
+        final = self.text("report.html")
+        self.assertIn(final, bodies)
+        # the 12 kept versions are the original plus every body except the one now on disk
+        self.assertEqual(sorted(kept), sorted(["<!doctype html><p>old</p>"] + [b for b in bodies if b != final]))
+        self.assertEqual([p.name for p in self.root.iterdir() if p.name.endswith(".writing")], [])
+
+    def test_a_failed_write_leaves_the_file_and_no_draft(self):
+        original = sr.os.replace
+
+        def broken(src, dst):
+            raise OSError(28, "No space left on device")
+
+        sr.os.replace = broken
+        try:
+            status, note = self.put("/report.html")
+        finally:
+            sr.os.replace = original
+        self.assertEqual(status, 500)
+        self.assertIn("cannot write", note["error"])
+        self.assertEqual(self.text("report.html"), "<!doctype html><p>old</p>")
+        self.assertEqual([p.name for p in self.root.iterdir() if p.name.endswith(".writing")], [])
+
+    def test_length_must_be_plain_digits(self):
+        for odd in ("\u00b2", "\u0665", "+5", "5.0"):
+            headers = dict(self.good, **{"Content-Length": odd})
+            conn = http.client.HTTPConnection("127.0.0.1", self.srv.port, timeout=5)
+            try:
+                conn.putrequest("PUT", "/report.html")
+                for k, v in headers.items():
+                    conn.putheader(k, v.encode("utf-8") if isinstance(v, str) else v)
+                conn.endheaders()
+                self.assertEqual(conn.getresponse().status, 411, repr(odd))
+            finally:
+                conn.close()
+        self.assertEqual(self.text("report.html"), "<!doctype html><p>old</p>")
+
+    def test_replies_carry_the_fixed_headers(self):
+        conn = http.client.HTTPConnection("127.0.0.1", self.srv.port, timeout=5)
+        try:
+            conn.request("GET", "/report.html")
+            res = conn.getresponse()
+            res.read()
+            self.assertEqual(res.getheader("Cache-Control"), "no-store")
+            self.assertEqual(res.getheader("X-Content-Type-Options"), "nosniff")
+            self.assertEqual(res.getheader("Cross-Origin-Resource-Policy"), "same-origin")
+        finally:
+            conn.close()
+
+    def test_folder_without_slash_redirects_and_file_with_slash_is_missing(self):
+        conn = http.client.HTTPConnection("127.0.0.1", self.srv.port, timeout=5)
+        try:
+            conn.request("GET", "/sub")
+            res = conn.getresponse()
+            res.read()
+            self.assertEqual((res.status, res.getheader("Location")), (301, "/sub/"))
+        finally:
+            conn.close()
+        self.assertEqual(self.srv.call("GET", "/report.html/")[0], 404)
+
+    def test_listing_escapes_file_names(self):
+        (self.root / "a&b <i>.html").write_text("<!doctype html>", encoding="utf-8")
+        page = self.srv.call("GET", "/")[1].decode("utf-8")
+        self.assertIn("a&amp;b &lt;i&gt;.html", page)
+        self.assertNotIn("<i>.html", page)
+
+    def test_a_refused_write_closes_the_connection_so_its_body_is_never_run(self):
+        hidden = (f"PUT /report.html HTTP/1.1\r\nHost: 127.0.0.1:{self.srv.port}\r\n"
+                  f"Content-Type: text/html\r\n{sr.MARK}: 1\r\nContent-Length: {len(PAGE.encode())}\r\n\r\n{PAGE}")
+        import socket
+        for first in ("PUT /notes.txt HTTP/1.1", "GET /report.html HTTP/1.1"):
+            with socket.create_connection(("127.0.0.1", self.srv.port), timeout=5) as sock:
+                head = (f"{first}\r\nHost: 127.0.0.1:{self.srv.port}\r\nContent-Type: text/html\r\n"
+                        f"{sr.MARK}: 1\r\nContent-Length: {len(hidden.encode())}\r\n\r\n")
+                sock.sendall((head + hidden).encode("utf-8"))
+                sock.settimeout(3)
+                chunks = b""
+                try:
+                    while True:
+                        got = sock.recv(65536)
+                        if not got:
+                            break
+                        chunks += got
+                except OSError:
+                    pass
+            self.assertEqual(chunks.count(b"HTTP/1.1 "), 1, first)
+            self.assertEqual(self.text("report.html"), "<!doctype html><p>old</p>", first)
+
+    def test_a_body_shorter_than_declared_is_not_written(self):
+        import socket
+        with socket.create_connection(("127.0.0.1", self.srv.port), timeout=5) as sock:
+            head = (f"PUT /report.html HTTP/1.1\r\nHost: 127.0.0.1:{self.srv.port}\r\nContent-Type: text/html\r\n"
+                    f"{sr.MARK}: 1\r\nContent-Length: 5000\r\n\r\n<!doctype html><p>cut")
+            sock.sendall(head.encode("utf-8"))
+            sock.shutdown(socket.SHUT_WR)
+            sock.settimeout(5)
+            reply = b""
+            try:
+                while True:
+                    got = sock.recv(65536)
+                    if not got:
+                        break
+                    reply += got
+            except OSError:
+                pass
+        self.assertTrue(reply.startswith(b"HTTP/1.1 400"), reply[:40])
+        self.assertEqual(self.text("report.html"), "<!doctype html><p>old</p>")
+        self.assertEqual(self.history(), [])
+
+    def test_the_file_keeps_its_permissions(self):
+        import os
+        import stat
+        target = self.root / "report.html"
+        os.chmod(target, 0o644)
+        self.assertEqual(self.put("/report.html")[0], 200)
+        self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o644)
+
+    def test_folder_redirect_works_for_names_with_spaces_and_cjk(self):
+        (self.root / "子 資料夾").mkdir()
+        (self.root / "子 資料夾" / "index.html").write_text("<!doctype html><p>子</p>", encoding="utf-8")
+        conn = http.client.HTTPConnection("127.0.0.1", self.srv.port, timeout=5)
+        try:
+            conn.request("GET", quote("/子 資料夾"))
+            res = conn.getresponse()
+            res.read()
+            self.assertEqual((res.status, res.getheader("Location")), (301, quote("/子 資料夾") + "/"))
+        finally:
+            conn.close()
+        self.assertEqual(self.srv.call("GET", "/子 資料夾/")[0], 200)
+
+    def test_links_that_point_at_each_other_are_just_missing(self):
+        try:
+            (self.root / "a.html").symlink_to(self.root / "b.html")
+            (self.root / "b.html").symlink_to(self.root / "a.html")
+        except OSError:
+            self.skipTest("symlinks unavailable")
+        self.assertIn(self.srv.call("GET", "/a.html")[0], (403, 404))
+        self.assertIn(self.put("/a.html")[0], (403, 404))
+
+    def test_other_methods_are_not_implemented(self):
+        self.assertEqual(self.srv.call("POST", "/report.html", b"x", self.good)[0], 501)
+        self.assertEqual(self.srv.call("DELETE", "/report.html")[0], 501)
+        self.assertEqual(self.text("report.html"), "<!doctype html><p>old</p>")
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_REPORT_PAGE_TESTS_TEST_SERVE_REPORT_PY_3DE80E018B
 
 test -f "{{SYNC_ROOT}}/skills/report-page/SKILL.md" && echo "report-page installed for Codex, Claude, and AntiGravity"
 ````
