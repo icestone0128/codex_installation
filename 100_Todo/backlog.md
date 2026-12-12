@@ -244,6 +244,36 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 
 12-03 Arry 指示「全部執行」後處理完畢：`.system (1)` 衝突副本移到垃圾桶；`default.rules` 兩條 readmoo 一行指令放行移除（下次 Codex 跑 readmoo 這兩條指令會交給自動審核，不再直接放行）；core-rules 新增〈語音輸入的理解〉、〈不可逆操作邊界〉加「被擋下不換寫法重試」、命令列 Codex 改 `gpt-6.2-sol`（6.2 沒有 terra，互動預設維持 `gpt-6.1-terra`；要改成 `gpt-6.2-astra` 另外決定）。
 
+## 外部教材週三深度核對提案（12-12）
+
+細節與逐條證據在私有的 `codex_symlink/knowledge/upstream-sources.md` 2026-12-12 段，以及不進 git 的 `100_Todo/archive/上游深度核對/20261212-course/` 四份報告。
+
+要 Arry 決定：
+
+1. **`report-page` 範本與伺服器程式和外部教材的既有共同片段**：`assets/report-shell.html`、`scripts/serve_report.py` 對上游各有 2、4 段 40 字元以上相同（CSS 宣告、存檔請求標頭、標準函式庫匯入、處理器子類別），整體約 24%／21% 相同；複驗判斷是照上游的功能設計與介面名稱重新實作，約一半骨架對得上。上游授權限個人學習，而這兩檔在 LazyPack 55 號。選項：保留、整份重寫、從 LazyPack 拿掉改字功能。
+2. **`report-page` 改字退回修正（本輪已還原）**：不支援 `plaintext-only` 的瀏覽器先偵測再退回、退回時擋 Enter／貼上格式／格式快捷鍵／拖放、提示徽章不寫進檔、存檔端點對非物件 JSON 回 400、端點測試 6 項。瀏覽器實測通過，但前端測試只比對字串（6 個變異全存活），複驗另找到 `.bak` 大小寫繞過、`html` 欄位不驗型別、離開編輯後不攤平三個低級。改良版在 `codex_symlink/backups/upstream-course.bak.20261212-143826/proposed-report-page/`。建議和第 1 項一起決定後再做，並補真瀏覽器的行為測試。
+3. **Claude 桌面版攔截清單的實際執行測試（A 級）**：`apply-agent-guardrails.py` 只比對設定檔，桌面版有沒有真的載入 deny 清單，上次實測是 09-17；要花用量、改檢查流程。
+4. **外部教材新增的剪輯技能不採用**（授權禁止散布；和 `video-processing-automation` 精華短片、`video-creation-automation` Type 04 重疊；影片技能另有工作在改）。可取的做法要不要自己重寫：互動分鏡回饋頁（逐格保留／刪掉／加回／留言、結構化回饋檔）、機器可讀的剪輯清單與依長度自動排段、訪談補「一定要講到／不能出現」、本機備援聽寫不帶前一段文字（先實測）、「燒字幕後轉直式」補字幕安全區檢查、回報解析度時讀旋轉資訊、燒字幕超過行數是否默默截掉。
+5. **Arry 本人確認**：Agent 讀得到的主信箱與 GitHub 的兩步驟驗證是驗證器 App 或實體金鑰（要登入，Agent 不代做）。
+6. 封鎖清空檔案類指令（`truncate`、重導向清空）；大量修改或刪除前先 commit 當存檔點（動到 core-rules）；兩個 Agent 同時寫同一份記憶的規則（動到記憶路由）。
+7. 每月資安體檢沒有流程提醒（可掛在每月第一份週報或排程）；`audit-agent-parity.py` 加端點覆寫警告（`ANTHROPIC_BASE_URL`、`OPENAI_BASE_URL`、Codex 自訂 provider）；開場 hook 注入 `HANDOFF.md` 的 Next action；每週復盤提醒改由排程或 hook 觸發。
+8. 稱呼統一（「Codex App」→「ChatGPT 桌面 App 裡的 Codex」，含 core-rules）；筆記產品更名（203 處、49 檔，更名依上游、未查證）；core-rules 互動／非互動模型檔位複核；資安審查工具的命令列版是否仍限量測試（未查證）。
+9. LazyPack 12 號既有的「Source Notes」段落（含集數編號與另一個上游 repo 名稱）、11 號內嵌的一個上游舊檔名，是否算課程出處字樣（不在本輪 diff，兩輪驗收都提出）。
+
+本輪沒修的 B 級（範圍內，下次核對或 Arry 指示時修）：
+
+- `arry-assistant/references/first-run-interview.md`：日記選「要」之後的落地步驟、判斷 Agent 與規劃模式的依據、`cd` 不會改桌面任務的工作區授權。
+- `project-init-sync/SKILL.md`：工作資料夾是家目錄或雲端硬碟根就停、首次提交前唯讀查 git 身分與檔名跳脫、建完列出實際資料夾、`{{WORK_ROOT}}` 沒有定義。
+- `cross-device-sync`：`agent-guardrails.md`（hook 誤擋一般指令的救援步驟、Codex prompt 規則在不詢問模式變硬拒絕、放行排除清單補會改 Agent 設定的指令）與 `agent-guardrails.json` 過期指標；`codex-playbook.md`（列遠端時遮罩憑證、同名技能內容不同的三選項、備份範例與 core-rules 不符）；`multi-agent-compatibility.md` 健檢報告範本加逐工具證據欄；`audit-agent-parity.py` 的衝突副本檢查加掃專案資料夾、加 hook 註冊檢查（要寫測試）。
+- `codex-skill-creator/SKILL.md`：寫明在全新對話測可發現性、`{{GEMINI_CONFIG}}` 沒有定義。
+- `tool-integration-workflow`：外部擷取服務額度用完退回內建、部署平台 MCP 用 OAuth 時只勾需要的專案、API 路線把用法記下來、能力清單與計畫檔路徑寫錯、存檔案或 SQLite 的服務先掛持久化磁碟（要先查官方文件）。
+- `agent-weekly-review/SKILL.md`：當月第一份週報提醒更新工具清單、「五個數字」實際是 8 項。
+- `shutdown-sync/SKILL.md`：第 11 步加暫存區空白與衝突標記檢查、第 3 步寫 HANDOFF 前重讀。
+- `brainstorm/references/source-adaptation.md`「之後的上游內容不再取用」與 12-02 的做法不符。
+- knowledge：`context-management-strategy.md` 與工具清單的 MCP 佔用說法不一致、工具清單 front matter 過期、`subagent-strategy.md` 缺 Codex／Claude 對照、`我的 AI 能幹清單.md` 指到不存在的資料夾；`weekly-update-check` 的 launchd 範本仍寫 06:00。
+- `project-init-sync` 忽略清單測試的機密案例不夠多；`secrets.*`／`credentials.*` 會吃掉同名原始碼。
+- live 小項一條已整合，其餘四條（瀏覽器本機儲存不跨裝置等）不在對應技能範圍，略過。
+
 ## 其他選做
 
 其餘沒有立即待辦。`local-ai-short-film` 的遠景小臉精修（上游 `tools/face_refine.py`）Arry 決定這台不下載模型，等真的要用時再評估（2026-10-25）。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
