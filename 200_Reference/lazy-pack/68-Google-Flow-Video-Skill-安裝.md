@@ -860,8 +860,8 @@ name: google-flow-video
 description: "觸發：用 Google Flow 做片、flow.google.com、Omni Flash 或 Veo 生片、Flow 生圖配音後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Google Flow 生成定妝照、首幀、影片與角色聲音，再用 ffmpeg 組成 16:9 或 9:16 短片"
-  version: "0.2.1"
-  last-updated: "2026-12-08"
+  version: "0.2.2"
+  last-updated: "2026-12-12"
 ---
 
 # Google Flow 雲端拍片
@@ -965,7 +965,7 @@ python3 "$S/flow_setup.py" chrome --stop          # 做完關掉專用視窗（�
 - 共用步驟：三個 Agent 都用同一支 `flow_setup.py`、`flow_stage.py`、`assemble_flow.py`，同一份 `shots.json` 與 `TOOL_EVALUATION.md`；瀏覽器操作一律是 Flow 專用的 Chrome 視窗（`flow_setup.py chrome` 開），經 chrome-devtools MCP（`list_pages`、`new_page`、`take_snapshot`、`click`、`fill`、`upload_file`、`press_key`、`list_network_requests`）。
 - Codex adapter：MCP 名稱沿用既有的 `chrome_devtools` 或新註冊的 `chrome-devtools`（`install --fix-connect` 把連線改好）。Codex 另有自己的瀏覽器工具，呼叫時要指名這個 MCP，否則它可能去用別的瀏覽器（2026-12-07 實測）。sandbox 要能連 `127.0.0.1:9334`、寫片資料夾、`~/Downloads`（`collect` 會把檔案搬走）與系統暫存資料夾。等生成時隔 30–45 秒看一次畫面，不寫忙等迴圈。
 - Claude adapter：用 chrome-devtools MCP（`claude mcp add --scope user`，由 `install` 處理）。chrome-devtools MCP 不能用時才改用 Claude in Chrome：它操作的是使用者平常的 Chrome，違背專用視窗的用意，所以要先講清楚並得到使用者同意，只動 Flow 分頁；上傳用它的檔案上傳工具。等待：隔 30–45 秒再 `take_snapshot`，中間不在前景跑 `sleep`（Claude Code 會擋），要等更久用背景指令或 Monitor。
-- AntiGravity adapter：MCP 寫在 `{{GEMINI_CONFIG}}/mcp_config.json`（`install` 處理），改完到 Settings 的 Customizations，在已安裝的 MCP 清單按 Refresh。無人值守的 `agy -p` 不能回答 MCP 權限詢問，Flow 操作只在互動模式做。
+- AntiGravity adapter：MCP 寫在 `{{GEMINI_CONFIG}}/mcp_config.json`（`install` 處理），改完到 Settings 的 Customizations，在已安裝的 MCP 清單按 Refresh。無人值守的 `agy -p` 不能回答 MCP 權限詢問，Flow 操作只在互動模式做。互動模式的自動執行設定是 EAGER 時，chrome-devtools 的呼叫不會跳允許，直接執行（2026-12-12 實測）。AntiGravity 的終端機會設 `HTTP_PROXY`；`flow_setup.py` 0.2.2 起連本機偵錯埠不走代理，自己用 `curl` 檢查時要加 `--noproxy '*'`。
 - Fallback：Agent 沒有可用的瀏覽器工具時，使用者照 `flow_stage.py plan` 印的逐鏡設定自己在 Flow 操作、下載，Agent 只負責 `collect`、組裝與自審。
 - 驗證：`flow_setup.py check` 的 `MCP` 行三個都是 `ready`、`CHROME` 行是 `state=up`；`--connect auto` 第一次連線時 Chrome 會跳允許提示，由使用者按允許。
 
@@ -1861,11 +1861,17 @@ def autoconnect_state() -> str:
         return "off-or-unknown"
 
 
+# The debugging port is on this machine, so never ask a proxy for it. A sandboxed agent terminal
+# (AntiGravity's sets HTTP_PROXY) otherwise sends 127.0.0.1 to the proxy, gets HTTP 400 and reports a
+# running Chrome as down (2026-12-12). An explicit empty ProxyHandler ignores the proxy variables.
+_LOOPBACK = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def probe_port(port: int | None = None, timeout: float = 2.0) -> str | None:
     """The Chrome version string when a debuggable Chrome answers on 127.0.0.1:<port>, else None."""
     url = f"http://127.0.0.1:{port or flow_port()}/json/version"
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as resp:
+        with _LOOPBACK.open(url, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8", "replace"))
     except (OSError, ValueError):
         return None
@@ -1875,7 +1881,7 @@ def probe_port(port: int | None = None, timeout: float = 2.0) -> str | None:
 
 def list_targets(port: int | None = None) -> list[dict]:
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port or flow_port()}/json/list", timeout=3) as resp:
+        with _LOOPBACK.open(f"http://127.0.0.1:{port or flow_port()}/json/list", timeout=3) as resp:
             data = json.loads(resp.read().decode("utf-8", "replace"))
     except (OSError, ValueError):
         return []
@@ -3130,7 +3136,7 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/tests/test_flow_setup.py" <<'AGENT
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
-import json, os, shutil, sys, tempfile, threading, unittest
+import json, os, shutil, sys, tempfile, threading, unittest, urllib.request
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
@@ -3240,8 +3246,11 @@ class AntigravityTests(unittest.TestCase):
 
 class _FakeChrome(BaseHTTPRequestHandler):
     def do_GET(self):
-        body = json.dumps({"Browser": "Chrome/999.0", "webSocketDebuggerUrl": "ws://127.0.0.1/devtools/browser/x"})
-        self.send_response(200 if self.path == "/json/version" else 404)
+        if self.path == "/json/list":
+            body = json.dumps([{"type": "page", "url": "https://flow.google.com/"}])
+        else:
+            body = json.dumps({"Browser": "Chrome/999.0", "webSocketDebuggerUrl": "ws://127.0.0.1/devtools/browser/x"})
+        self.send_response(200 if self.path in ("/json/version", "/json/list") else 404)
         self.end_headers()
         self.wfile.write(body.encode())
 
@@ -3259,6 +3268,21 @@ class ChromeProbeTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
         self.assertIsNone(flow_setup.probe_port(server.server_port, timeout=0.5))
+
+    def test_loopback_probe_ignores_proxy_variables(self):
+        # AntiGravity's sandboxed terminal sets HTTP_PROXY; the probe must still reach 127.0.0.1 directly.
+        server = HTTPServer(("127.0.0.1", 0), _FakeChrome)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        dead_proxy = "http://127.0.0.1:9"  # nothing listens here, so a proxied request fails
+        env = {k: v for k, v in os.environ.items() if k.lower() not in ("no_proxy", "http_proxy", "https_proxy", "all_proxy")}
+        env.update({"HTTP_PROXY": dead_proxy, "http_proxy": dead_proxy, "ALL_PROXY": dead_proxy})
+        try:
+            with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(urllib.request, "_opener", None):
+                self.assertEqual(flow_setup.probe_port(server.server_port), "Chrome/999.0")
+                self.assertEqual([p["url"] for p in flow_setup.list_targets(server.server_port)], ["https://flow.google.com/"])
+        finally:
+            server.shutdown()
+            server.server_close()
 
     def test_chrome_check_reports_down(self):
         with mock.patch.object(flow_setup, "probe_port", return_value=None):
