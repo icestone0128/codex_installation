@@ -8,7 +8,7 @@ adapted_for: Codex + Claude + AntiGravity
 
 # 外部工具整合計畫（2026-05-20 建立，2026-08-02 複審）
 
-> 這份計畫源自 `{{HOME}}/Downloads/03-tool-integration.md`；現行版已整理為 Codex、Claude、AntiGravity 共用工作流，Agent 特有步驟需另列 adapter 與驗證方式。
+> 這份計畫源自 本機下載資料夾的 `03-tool-integration.md`；現行版已整理為 Codex、Claude、AntiGravity 共用工作流，Agent 特有步驟需另列 adapter 與驗證方式。
 > 原文件是其他 AI 編輯器的設定腳本；本版改用三 Agent 共用契約、全域 skills、專案 `000_Agent/` 資料層與已安裝 connectors / MCP 的工作方式。
 
 ## 2026-08-02 複審說明（先讀這段）
@@ -76,7 +76,7 @@ Context 預算提醒：目前活躍 MCP server 已超過 `context-management-str
 
 - 用途：筆記、知識庫、專案駕駛艙、每日筆記、第二大腦整理。
 - 建議路線：本機檔案讀寫 + 既有 Obsidian MCP / vault 規則。
-- 目前狀態：主要 vault 固定為 `{{HOME}}/Library/CloudStorage/GoogleDrive-{{GOOGLE_ACCOUNT}}/我的雲端硬碟/secondbrain`。
+- 目前狀態：主要 vault 固定為 `{{OBSIDIAN_VAULT}}`。
 - 執行時要查的事情：
   - [x] 執行前先讀 vault 的 `AGENTS.md`。（已是固定開工流程）
   - [x] 是否為補缺、追加，避免覆寫既有筆記結構。（已定案：只補缺不覆寫）
