@@ -141,6 +141,8 @@ metadata:
 
 執行環境安裝：`scripts/setup-runtime.mjs`
 
+全版型預覽：`preview-all.html`（把 16 個模板排在同一頁，選版型時用瀏覽器打開看；不參與匯出）
+
 內附字型：`assets/fonts/`（Inter 400–900、Noto Sans TC 400／500／700／900，SIL OFL 1.1，授權檔 `OFL-*.txt`）
 
 測試：`tests/`（`node --test tests/`）
@@ -175,7 +177,7 @@ Only apply this preset when the user explicitly says `手寫混搭數位風格`.
    - 中間：`content-text` 或 `content-image`
    - 最後：`cta`
 7. 產生輸出資料夾：標準四盒專案使用 `100_Todo/projects/social-cards/YYYY-MM-DD-{topic-slug}/`；沒有 `100_Todo/` 時才使用最接近的專案本地輸出資料夾。
-8. 讀取對應模板，替換標題、副標題、內文、條列、handle、頁碼與圖片。範本的佔位字（`標題標題`、`副標題副標題`、`內文內文`、`@yourhandle`、圖片區的註解）都要換掉；圖片一律用本機絕對路徑，放進 `.image-area` 的 `<img>`，維持模板的 `object-fit: contain`（不裁圖）。網路圖片先下載到輸出資料夾再引用。
+8. 讀取對應模板，替換標題、副標題、內文、條列、handle 與圖片（範本沒有頁碼；要加頁碼照〈截圖前檢查〉的 `data-decorative` 規則）。範本的佔位字（`標題標題`、`副標題副標題`、`內文內文`、`@yourhandle`、圖片區的註解）都要換掉；圖片一律用本機絕對路徑，放進 `.image-area` 的 `<img>`，維持模板的 `object-fit: contain`（不裁圖）。網路圖片先下載到輸出資料夾再引用。
 9. 建立 `preview.html` 總覽頁並打開預覽。預覽階段只產生 HTML，不產生 PNG；可先跑 `--check-only` 把溢出、佔位字等問題在預覽階段就抓出來。預覽時瀏覽器用本機已安裝的同名字型，匯出時才換成內附字型，字重可能有細微差異。
 10. 依使用者回饋修改單張或整組圖卡。
 11. 使用者明確確認「匯出」後，執行：
@@ -194,6 +196,15 @@ Only apply this preset when the user explicitly says `手寫混搭數位風格`.
 - 圖片沒載入、圖片區是空的、`object-fit: cover` 裁掉超過 1%、`fill` 拉伸變形、圖片超出外框被切掉。
 - 內附字型沒載入，或有字退回指定字型以外的系統字型（emoji 字型除外）。
 - 卡片引用了網路資源（截圖時網路一律擋下）。
+- 文字的有效字級小於 24px。有效字級看畫面上實際渲染的大小，任何縮放方式都算：`transform`、`scale`、`zoom`（含外層）、SVG `viewBox`、`font-size: 0`，以及 `::before`／`::after` 的字、清單 `::marker` 的符號或編號，和 `::first-line`／`::first-letter` 另設的字級。
+- 刻意的小裝飾字（頁碼、符號）在該元素加 `data-decorative`：下限放寬到 16px，但每個元素的字（含它的 `::before`／`::after`／`::marker`，不含空白）不能超過 8 個，整張卡所有 `data-decorative` 合計不能超過 16 個，超過照樣擋。8 字夠放「01 / 05」這類頁碼，16 字是頁碼加幾個符號；再多就是在用小字放內容，拆成好幾段也算進合計。只有 `aria-hidden` 不算豁免。符號必須是內附字型裡有的字，否則字型檢查仍會擋：Noto Sans TC 有 `★ ● ◆ ▲ → ✓ ※ •`，沒有 `✦ ✔ ✕ ✗`。
+- 設定了帳號卻找不到看得見的帳號元素（class 含 `handle`）。
+- 看不見的元素（自己或祖先 `display: none`、`visibility: hidden`、`opacity: 0`）不檢查字級、溢出與帳號。
+- 主標題任一行超過 20 個字，或用 `<br>` 拆行後總共超過 40 個字，只提醒（不擋），請拆行或拆卡。哪些元素算主標題，照下面的命名規則判斷（class 一律用完整單字比對，依 `-`、`_` 分詞，BEM 的 `__` 也一樣；大小寫不分）：
+  - 卡片層（不在版位外框裡）：第一個 h1／h2，加上 class 裡有 `title`／`headline` 這個詞的元素（如 `title`、`headline`、`card-title`、`title-main`）。只認第一個 h1／h2，後面的 h1／h2 沒有 title class 就不算。
+  - 不算主標題、也不算進主標題字數：副標題與說明（class 帶 `sub`、`subtitle`、`desc`、`description`、`note`、`label`、`caption`、`meta` 這些字，如 `sub-title`、`title-desc`、`title-note`），以及眉標（class 帶 `kicker` 或 `eyebrow`）。眉標若用 h1／h2，一定要加 `kicker` 或 `eyebrow` class，否則它會被當成卡片第一個 h1／h2。`subtle`、`submit` 這種只是字首相同的 class 不受影響。
+  - 以最外層的主標題元素計數：包在裡面的強調（如 `span.title-accent`、`em`、`small`）不論 display 都算進同一個標題。
+  - 版位外框只看 class 名稱：`title`／`headline` 後面接 `-area`、`-wrap`、`-wrapper`、`-block`、`-box`、`-group`、`-container`、`-section`（如 `title-area`、`title__wrap`、`headline-block`、`card-title-box`）。外框本身不算主標題，改算它裡面的主標題：外框裡所有的 h1／h2（不論是不是卡片第一個），以及 class 有 `title`／`headline` 的元素。外框裡找不到看得見的主標題時，退回把外框本身（扣掉眉標、副標題、說明）當主標題計，所以把長字直接放在 `title-box` 裡一樣會被提醒。h1／h2 一律算標題，不當外框。寫範本時，要包住標題和其他文字的容器就用這些字尾命名。
 - 加 `--check-only` 只做檢查不產出 PNG。
 
 ## 字型
@@ -206,7 +217,7 @@ Only apply this preset when the user explicitly says `手寫混搭數位風格`.
 ## 執行環境（Playwright 與瀏覽器）
 
 - Playwright 套件**不放技能資料夾**（Google Drive），裝在本機共用資料區 `$AGENT_DATA_HOME/social-cards/`（預設 `~/.local/share/agent-tools/social-cards/`；要換位置設 `SOCIAL_CARDS_RUNTIME`）。三個 Agent 共用這一份。
-- 第一次使用或要更新到最新版：`node "{{SYNC_ROOT}}/skills/social-cards/scripts/setup-runtime.mjs"`。它在那個資料夾執行 `npm install playwright@latest`（只下載 npm 套件約 15 MB，不下載瀏覽器）；`--dry-run` 只建資料夾與說明檔。這是下載，第一次跑前先告訴使用者。
+- 第一次使用或要更新到最新版：`node "{{SYNC_ROOT}}/skills/social-cards/scripts/setup-runtime.mjs"`。**無參數執行就是真的安裝／更新**，它在那個資料夾執行 `npm install playwright@latest`（只下載 npm 套件約 15 MB，不下載瀏覽器）；`--dry-run` 只建資料夾與說明檔；`--help` 只印說明、不做任何事，且要單獨使用，和其他參數並用或有不認得的參數（含空字串）一律報錯、結束碼 2、不安裝。這是下載，第一次跑前先告訴使用者。
 - 瀏覽器不另外下載，依序用：`--browser <路徑>` 或 `SOCIAL_CARDS_BROWSER` → Playwright 共用快取（`~/Library/Caches/ms-playwright`）裡版本相符的 Chromium → 這台已安裝的 Google Chrome／Microsoft Edge／Chromium。腳本會印出用了哪一個。
 - 都沒有時腳本停下說明，不自動下載；要下載 Playwright 的 Chromium（約一百多 MB，放本機快取、不進 Google Drive）必須先經使用者同意，再在執行環境資料夾跑 `npx playwright install chromium`。**不要**加 `PLAYWRIGHT_BROWSERS_PATH=0`（會把瀏覽器裝進 node_modules）。
 - 技能資料夾裡若還有舊的 `node_modules/`，它已不再被使用（腳本只從執行環境資料夾載入 Playwright），可移到垃圾桶。
@@ -228,12 +239,12 @@ Only apply this preset when the user explicitly says `手寫混搭數位風格`.
 - Claude adapter：用 Bash 跑同一支腳本；`.handle` 用 Write 或 Bash 寫入；預覽用 `open preview.html` 交給使用者看。
 - AntiGravity adapter：用 terminal 跑同一支腳本與 `setup-runtime.mjs`；預覽頁由使用者在瀏覽器打開。
 - Fallback：沒有 Node.js 或執行環境裝不起來時，停在 HTML 預覽，說明缺什麼（Node.js、執行環境或瀏覽器）與需要下載什麼、多大，等使用者決定；不改用沒有檢查的截圖方式交付 PNG。
-- Verification：`RESULT=PASS` 且 PNG 數量等於卡片數；回報附 `fonts_used=` 那一行；技能有改動時 `node --test tests/` 全過（端到端測試需要執行環境與瀏覽器，沒有時會略過，要註明）。
+- Verification：必須是**同一次執行**印出的 `RESULT=PASS`，且 PNG 數量等於卡片數、PNG 修改時間在這次匯出之後（檢查失敗時不會清掉上一輪留下的 PNG，腳本會印「先前留下的 PNG」提醒，那些不能當成品）；回報附 `fonts_used=` 那一行；技能有改動時 `node --test tests/` 全過（端到端測試需要執行環境與瀏覽器，沒有時會略過，要註明）。
 
 ## Gotchas
 
 - 不要叫 `/cards` slash command 或依賴來源工具專用欄位；`/cards` 只是觸發語。
-- 檢查失敗時修內容，不要刪掉 `.card` 的 `overflow: hidden`、把字縮到很小或加 `data-allow-overlap` 來硬過；`data-allow-overlap` 只給刻意疊放的裝飾。
+- 檢查失敗時修內容，不要刪掉 `.card` 的 `overflow: hidden`、把字縮到很小、加 `data-allow-overlap` 或 `data-decorative` 來硬過；`data-allow-overlap` 只給刻意疊放的裝飾，`data-decorative` 只給頁碼與符號。
 - 圖片用 `contain` 會留邊，邊色是 `.image-area` 的底色；要滿版就換比例相符的圖，不要改回 `cover`。
 - 範本 HTML 在技能 `assets/` 裡，不要直接改範本當成品；複製到輸出資料夾再改。
 AGENT_LAZYPACK_SOCIAL_CARDS_SKILL_MD_0E95F5A366
@@ -320,7 +331,7 @@ cat > "{{SYNC_ROOT}}/skills/social-cards/package.json" <<'AGENT_LAZYPACK_SOCIAL_
   "license": "CC-BY-NC-SA-4.0",
   "type": "commonjs",
   "dependencies": {
-    "playwright": "^1.60.0"
+    "playwright": ">=1.60.0"
   }
 }
 AGENT_LAZYPACK_SOCIAL_CARDS_PACKAGE_JSON_7AE45AD102
@@ -4823,6 +4834,18 @@ import { availableWeights, bundledFamilies, familyKey, nearestWeight } from './f
 
 export const CARD_SIZES = { '4:5': { width: 1080, height: 1350 }, '1:1': { width: 1080, height: 1080 } };
 
+// 文字最小字級（px）與主標題字數上限；SKILL.md 規定標題約 10 字、禁止用縮小字來硬過檢查。
+// 主標題一行最多 MAX_TITLE_CHARS 字；已經用 <br> 拆行的標題看最長一行，但總字數超過 MAX_TITLE_TOTAL_CHARS 仍提醒拆卡。
+export const MIN_FONT_SIZE = 24;
+export const MAX_TITLE_CHARS = 20;
+export const MAX_TITLE_TOTAL_CHARS = 40;
+// 刻意的小裝飾字（頁碼、符號）在元素加 data-decorative：下限放寬，但字數有上限，避免把內文標成裝飾來過關。
+// 每個元素 8 字（含偽元素的字）夠放「01 / 05」這類頁碼；整張卡合計 16 字＝頁碼加幾個符號，
+// 再多就是在用小字放內容，拆成好幾個元素也一樣擋。
+export const DECORATIVE_MIN_FONT_SIZE = 16;
+export const DECORATIVE_MAX_CHARS = 8;
+export const DECORATIVE_MAX_TOTAL_CHARS = 16;
+
 export const PLACEHOLDERS = [
   { re: /@yourhandle/i, message: '帳號還是範本佔位 @yourhandle' },
   { re: /副標題副標題/, message: '副標題還是範本佔位字「副標題副標題」' },
@@ -5003,12 +5026,49 @@ export function evaluateMeasurements(m, { size = '4:5', expectedHandle = null } 
     if (!area.hasImage) problems.push(`${area.label} 還沒放圖（範本的圖片區是空的）`);
   }
 
+  // 字級一律看畫面上實際渲染的大小（collectCardMeasurements 已把各種縮放乘進 fontSize），偽元素的字也算。
+  for (const t of [...m.texts, ...(m.pseudoTexts || [])]) {
+    if (typeof t.fontSize !== 'number') continue;
+    const min = t.decorative ? DECORATIVE_MIN_FONT_SIZE : MIN_FONT_SIZE;
+    if (t.fontSize < min) {
+      const note = typeof t.scale === 'number' && Math.abs(t.scale - 1) > 0.001
+        ? `，含縮放 ×${Math.round(t.scale * 100) / 100}（transform、scale、zoom、SVG viewBox 都算）` : '';
+      const limit = t.decorative ? `data-decorative 小裝飾字下限 ${DECORATIVE_MIN_FONT_SIZE}px` : `下限 ${MIN_FONT_SIZE}px`;
+      problems.push(`字太小（有效字級 ${Math.round(t.fontSize * 10) / 10}px${note}，${limit}）：${t.label}「${t.text}」；改短文字或拆卡，不要縮字`);
+    }
+  }
+  for (const d of m.decoratives || []) {
+    if (d.textLength > DECORATIVE_MAX_CHARS) {
+      problems.push(`${d.label} 標了 data-decorative 但有 ${d.textLength} 個字（含 ::before／::after，上限 ${DECORATIVE_MAX_CHARS} 字，只給頁碼或符號）；內文請拿掉這個屬性、用 ${MIN_FONT_SIZE}px 以上`);
+    }
+  }
+  const decoTotal = (m.decoratives || []).filter((d) => d.outermost !== false).reduce((sum, d) => sum + d.textLength, 0);
+  if (decoTotal > DECORATIVE_MAX_TOTAL_CHARS) {
+    problems.push(`整張卡的 data-decorative 小字合計 ${decoTotal} 個字（上限 ${DECORATIVE_MAX_TOTAL_CHARS} 字）；拆成好幾段也算，內文請用 ${MIN_FONT_SIZE}px 以上`);
+  }
+
   if (expectedHandle) {
+    if (!m.handles.some((h) => h.text)) problems.push(`卡片裡找不到帳號元素（class 含 handle），無法確認是 ${expectedHandle}`);
     for (const h of m.handles) {
       if (h.text && h.text !== expectedHandle) problems.push(`帳號是 ${h.text}，和設定的 ${expectedHandle} 不同（${h.label}）`);
     }
   }
   return problems;
+}
+
+// 不擋匯出、但要提醒的項目（目前只有主標題字數）。
+export function evaluateWarnings(m) {
+  const warnings = [];
+  if (!m || !m.hasCard) return warnings;
+  for (const t of m.titles || []) {
+    if (t.longestLine > MAX_TITLE_CHARS) {
+      const what = t.lines > 1 ? `主標題最長一行有 ${t.longestLine} 個字` : `主標題有 ${t.longestLine} 個字`;
+      warnings.push(`${what}（建議約 10 字、一行最多 ${MAX_TITLE_CHARS} 字）：${t.label}；拆行或拆成兩張卡`);
+    } else if (t.textLength > MAX_TITLE_TOTAL_CHARS) {
+      warnings.push(`主標題拆成 ${t.lines} 行仍共有 ${t.textLength} 個字（最多 ${MAX_TITLE_TOTAL_CHARS} 字）：${t.label}；拆成兩張卡`);
+    }
+  }
+  return warnings;
 }
 
 export function parseFontStack(stack) {
@@ -5085,27 +5145,188 @@ export function collectCardMeasurements() {
     }
     return out;
   };
+  // 有效縮放倍率＝畫面上實際渲染的大小，不逐一解析 CSS：在元素裡放三個看不見的定位點，量它們在畫面上的距離。
+  // transform、scale、rotate、zoom 與所有祖先的縮放都會反映在距離上；inline 元素上不生效的 transform 也不會誤算。
+  // SVG 元素不能放 HTML 定位點，改用 getScreenCTM()（含 viewBox 與外層 CSS 縮放）。任一方向縮小都算，取兩軸較小者。
+  const scaleCache = new Map();
+  const renderedScale = (el) => {
+    if (scaleCache.has(el)) return scaleCache.get(el);
+    let scale = 1;
+    if (el instanceof SVGElement) {
+      const m = typeof el.getScreenCTM === 'function' ? el.getScreenCTM() : null;
+      if (m) scale = Math.min(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d));
+    } else {
+      const mark = (x, y) => {
+        const d = document.createElement('span');
+        d.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:0;height:0;margin:0;padding:0;border:0;display:block;zoom:1;transform:none;scale:none`;
+        el.appendChild(d);
+        return d;
+      };
+      const marks = [mark(0, 0), mark(1000, 0), mark(0, 1000)];
+      const rendered = marks[0].getClientRects().length > 0;
+      const [o, x, y] = marks.map((d) => d.getBoundingClientRect());
+      marks.forEach((d) => d.remove());
+      if (rendered) scale = Math.min(Math.hypot(x.left - o.left, x.top - o.top), Math.hypot(y.left - o.left, y.top - o.top)) / 1000;
+      else if (el.parentElement) scale = renderedScale(el.parentElement);  // textarea 之類放不進子元素時，看外層
+    }
+    scaleCache.set(el, scale);
+    return scale;
+  };
+  // 偽元素自己的縮放（宿主與祖先的縮放另外由 renderedScale 量）；inline 的 transform／scale 不生效。
+  const pseudoOwnScale = (pcs) => {
+    let s = parseFloat(pcs.zoom) || 1;
+    if (pcs.display !== 'inline') {
+      if (pcs.transform && pcs.transform !== 'none') {
+        const m = new DOMMatrix(pcs.transform);
+        s *= Math.min(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d));
+      }
+      if (pcs.scale && pcs.scale !== 'none') s *= Math.min(...pcs.scale.trim().split(/\s+/).slice(0, 2).map((v) => Math.abs(parseFloat(v))));
+    }
+    return s;
+  };
+  // 偽元素 content 裡看得到的字：引號字串、attr()、counter()、引號；content: "" 這類純裝飾形狀不算字。
+  const pseudoText = (host, content) => {
+    if (!content || content === 'none' || content === 'normal') return '';
+    let out = '';
+    for (const m of content.matchAll(/"((?:[^"\\]|\\.)*)"/g)) out += m[1].replace(/\\(.)/g, '$1');
+    for (const m of content.matchAll(/attr\(\s*([\w-]+)/g)) out += host.getAttribute(m[1]) || '';
+    if (/counters?\(/.test(content)) out += '#';
+    if (/(open|close)-quote/.test(content)) out += '"';
+    return out.trim();
+  };
+  // content: normal 的 ::marker 顯示什麼：list-style-type 是字串就是那串字；none 或用圖片就沒有字；
+  // disc 之類是一個符號；其他（decimal、cjk-decimal…）是編號，字數用 1 估。
+  const markerText = (cs) => {
+    if (cs.listStyleImage && cs.listStyleImage !== 'none') return '';
+    const type = cs.listStyleType || 'none';
+    if (type === 'none') return '';
+    const quoted = type.match(/^"((?:[^"\\]|\\.)*)"$/);
+    if (quoted) return quoted[1].replace(/\\(.)/g, '$1').trim();
+    return /^(disc|circle|square|disclosure-open|disclosure-closed)$/.test(type) ? '•' : '#';
+  };
+  // 看不見的元素（自己或祖先 display:none、visibility:hidden、opacity:0）不檢查字級、溢出與帳號。
+  const visible = (el) => (typeof el.checkVisibility === 'function'
+    ? el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+    : getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden');
+  const decorativeOf = (el) => Boolean(el.closest('[data-decorative]'));
+  const squeeze = (s) => String(s || '').replace(/\s+/g, '');
+  // 主標題判斷全照 class 名稱與標籤，不看 display，寫範本的人照命名就能預期結果（規則寫在 SKILL.md〈截圖前檢查〉）。
+  // class 用完整單字比對：依 -、_ 拆字（BEM 的 __ 也拆，去掉空字），subtle、submit 這類字首相同的不受影響。
+  const classParts = (el) => [...el.classList].map((c) => c.toLowerCase().split(/[-_]+/).filter(Boolean));
+  const TITLE_WORDS = new Set(['title', 'headline']);
+  // 帶這些字的是副標題或說明（title-desc、title-note、sub-title…），不是主標題，也不算進主標題字數。
+  const NOT_TITLE_WORDS = new Set(['sub', 'subtitle', 'subheadline', 'desc', 'description', 'note', 'label', 'caption', 'meta']);
+  // 版位外框：title／headline 後面接這些字尾（title-area、title-wrap、headline-block、card-title-box…）。
+  const WRAPPER_SUFFIXES = new Set(['area', 'wrap', 'wrapper', 'block', 'box', 'group', 'container', 'section']);
+  const isHeading = (el) => el.tagName === 'H1' || el.tagName === 'H2';
+  const isKicker = (el) => classParts(el).some((parts) => parts.includes('kicker') || parts.includes('eyebrow'));
+  const isTitleNoise = (el) => isKicker(el) || classParts(el).some((parts) => parts.some((p) => NOT_TITLE_WORDS.has(p)));
+  const hasTitleClass = (el) => classParts(el).some((parts) => parts.some((p) => TITLE_WORDS.has(p)) && !parts.some((p) => NOT_TITLE_WORDS.has(p)));
+  const isTitleWrapper = (el) => !isHeading(el)
+    && classParts(el).some((parts) => parts.some((p, i) => TITLE_WORDS.has(p) && WRAPPER_SUFFIXES.has(parts[i + 1])));
   const allowOverlap = (el) => Boolean(el.closest('[data-allow-overlap]'));
   const elements = all.map((el) => {
     const cs = getComputedStyle(el);
     const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     return { label: labelOf.get(el), hasText, fontFamily: cs.fontFamily, fontWeight: cs.fontWeight };
   });
+  const visibleEls = new Set(all.filter(visible));
   const texts = [];
   all.forEach((el, i) => {
-    if (!elements[i].hasText) return;
+    if (!elements[i].hasText || !visibleEls.has(el)) return;
     const cs = getComputedStyle(el);
-    if (cs.display === 'none' || cs.visibility === 'hidden') return;
     const range = document.createRange();
     range.selectNodeContents(el);
     const r = range.getBoundingClientRect();
-    if (r.width === 0 && r.height === 0) return;
+    const baseSize = parseFloat(cs.fontSize);
+    if (r.width === 0 && r.height === 0 && baseSize > 0) return;  // font-size 0 的文字不能因此被略過
     const clipsSelf = (cs.overflowX !== 'visible' || cs.overflowY !== 'visible')
       && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
+    const scale = renderedScale(el);
     texts.push({
       index: i, label: labelOf.get(el), text: el.textContent.trim().replace(/\s+/g, ' ').slice(0, 24),
+      fontSize: baseSize * scale, scale, decorative: decorativeOf(el),
       rect: rectOf(r), clips: clipsOf(el), clipsSelf, ancestors: ancestorsOf(el), allowOverlap: allowOverlap(el),
     });
+  });
+  // ::before／::after 的字，以及 ::first-line／::first-letter 另外設的字級，也照同一個下限檢查。
+  const NO_PSEUDO = new Set(['IMG', 'INPUT', 'TEXTAREA', 'SELECT', 'VIDEO', 'CANVAS', 'IFRAME', 'BR', 'HR']);
+  const BLOCK_CONTAINERS = new Set(['block', 'inline-block', 'list-item', 'flow-root', 'table-cell', 'table-caption']);
+  const pseudoTexts = [];
+  const pseudoChars = new Map();  // 宿主元素 → ::before／::after 的字數（算 data-decorative 字數用）
+  all.forEach((el) => {
+    if (el instanceof SVGElement || NO_PSEUDO.has(el.tagName) || !visibleEls.has(el)) return;
+    const cs = getComputedStyle(el);
+    const found = [];
+    for (const which of ['::before', '::after']) {
+      const pcs = getComputedStyle(el, which);
+      if (pcs.display === 'none' || pcs.visibility === 'hidden' || parseFloat(pcs.opacity) === 0) continue;
+      const content = pseudoText(el, pcs.content);
+      if (content) {
+        found.push({ which, pcs, content });
+        pseudoChars.set(el, (pseudoChars.get(el) || 0) + squeeze(content).length);
+      }
+    }
+    // 清單項目的 ::marker（content 字串、清單編號或符號）也是字。
+    if (cs.display.includes('list-item')) {
+      const pcs = getComputedStyle(el, '::marker');
+      const content = pseudoText(el, pcs.content) || (pcs.content === 'normal' ? markerText(cs) : '');
+      if (content) {
+        found.push({ which: '::marker', pcs, content });
+        pseudoChars.set(el, (pseudoChars.get(el) || 0) + squeeze(content).length);
+      }
+    }
+    if (BLOCK_CONTAINERS.has(cs.display) && squeeze(el.innerText)) {
+      for (const which of ['::first-line', '::first-letter']) {
+        const pcs = getComputedStyle(el, which);
+        if (pcs.fontSize !== cs.fontSize) found.push({ which, pcs, content: squeeze(el.innerText).slice(0, which === '::first-letter' ? 1 : 24) });
+      }
+    }
+    for (const { which, pcs, content } of found) {
+      const scale = renderedScale(el) * pseudoOwnScale(pcs);
+      pseudoTexts.push({
+        label: `${labelOf.get(el)}${which}`, text: content.slice(0, 24), fontSize: parseFloat(pcs.fontSize) * scale, scale,
+        decorative: decorativeOf(el),
+      });
+    }
+  });
+  // data-decorative 的字數：元素裡看得見的字，加上它與子元素 ::before／::after 的字。
+  // outermost 標出沒有被另一個 data-decorative 包住的元素，整張卡合計只加這些，巢狀的不重複算。
+  const decoRoots = all.filter((el) => el.hasAttribute('data-decorative') && visibleEls.has(el));
+  const decoratives = decoRoots.map((el) => {
+    let chars = squeeze(el.innerText ?? el.textContent).length;
+    for (const [host, n] of pseudoChars) if (el.contains(host)) chars += n;
+    return { label: labelOf.get(el), textLength: chars, outermost: !decoRoots.some((other) => other !== el && other.contains(el)) };
+  });
+  // 主標題候選：
+  // - 卡片層（不在外框裡）：第一個看得見、不是 kicker／eyebrow 的 h1／h2，以及 class 有 title／headline 的元素。
+  // - 外框裡：所有 h1／h2 與 class 有 title／headline 的元素都算這個外框的主標題。
+  // - 外框裡找不到看得見的主標題時，退回把外框本身當主標題（直接把長字放在 title-box 裡也會被提醒）。
+  // 再以最外層的候選計數，裡面的 title-accent、em 之類強調一起算（不論 display）。
+  const visibleTitleEls = all.filter((el) => visibleEls.has(el) && !isKicker(el));
+  const wrappers = visibleTitleEls.filter(isTitleWrapper);
+  const inWrapper = (el) => wrappers.some((w) => w !== el && w.contains(el));
+  const cardHeading = visibleTitleEls.find((el) => isHeading(el) && !inWrapper(el));
+  const titleEls = visibleTitleEls.filter((el) => !isTitleWrapper(el) && !isTitleNoise(el)
+    && (el === cardHeading || hasTitleClass(el) || (isHeading(el) && inWrapper(el))));
+  for (const w of [...wrappers].reverse()) {  // 文件順序倒著走，內層外框先決定要不要退回
+    if (!titleEls.some((el) => w.contains(el))) titleEls.push(w);
+  }
+  // 計字時不算 kicker／eyebrow、副標題與說明（暫時隱藏它們讀 innerText，讀完還原）。
+  const titleText = (el) => {
+    const noise = [...el.querySelectorAll('*')].filter(isTitleNoise);
+    const saved = noise.map((n) => [n.style.getPropertyValue('display'), n.style.getPropertyPriority('display')]);
+    noise.forEach((n) => n.style.setProperty('display', 'none', 'important'));
+    const text = String(el.innerText ?? el.textContent);
+    noise.forEach((n, i) => (saved[i][0] ? n.style.setProperty('display', saved[i][0], saved[i][1]) : n.style.removeProperty('display')));
+    return text;
+  };
+  const titles = titleEls.filter((el) => !titleEls.some((other) => other !== el && other.contains(el))).map((el) => {
+    const lines = titleText(el).split('\n').map((line) => squeeze(line).length).filter((n) => n > 0);
+    return {
+      label: labelOf.get(el), lines: lines.length, longestLine: lines.length ? Math.max(...lines) : 0,
+      textLength: lines.reduce((sum, n) => sum + n, 0),
+    };
   });
   const images = card ? [...card.querySelectorAll('img')].map((img) => ({
     index: indexOf.get(img), label: labelOf.get(img), src: img.getAttribute('src') || '',
@@ -5118,12 +5339,13 @@ export function collectCardMeasurements() {
     allowOverlap: allowOverlap(el),
     hasImage: Boolean(el.querySelector('img, svg, video, canvas, picture')) || getComputedStyle(el).backgroundImage !== 'none',
   })) : [];
-  const handles = card ? [...card.querySelectorAll('[class*="handle"]')].map((el) => ({ label: labelOf.get(el), text: el.textContent.trim() })) : [];
+  const handles = card ? [...card.querySelectorAll('[class*="handle"]')].filter((el) => visibleEls.has(el))
+    .map((el) => ({ label: labelOf.get(el), text: el.textContent.trim() })) : [];
   return {
     hasCard: Boolean(card),
     card: card ? { ...rectOf(card.getBoundingClientRect()), scrollWidth: card.scrollWidth, scrollHeight: card.scrollHeight,
       clientWidth: card.clientWidth, clientHeight: card.clientHeight } : null,
-    elements, texts, images, imageAreas, handles,
+    elements, texts, pseudoTexts, decoratives, titles, images, imageAreas, handles,
   };
 }
 
@@ -5332,7 +5554,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  collectCardMeasurements, evaluateFontUsage, evaluateMeasurements, findHandle, loadBundledFonts, parseArgs,
+  collectCardMeasurements, evaluateFontUsage, evaluateMeasurements, evaluateWarnings, findHandle, loadBundledFonts, parseArgs,
   scanSource, usage, CARD_SIZES,
 } from './card_checks.mjs';
 import { BUNDLED_FACES, FONT_DIR, FONT_SOURCES, buildFontCss, missingFontFiles } from './fonts.mjs';
@@ -5422,6 +5644,7 @@ try {
 
     const measurements = await page.evaluate(collectCardMeasurements);
     entry.problems.push(...evaluateMeasurements(measurements, { size: opts.size, expectedHandle: handleInfo?.handle }));
+    entry.warnings.push(...evaluateWarnings(measurements));
 
     const client = await context.newCDPSession(page);
     await client.send('DOM.enable');
@@ -5470,6 +5693,10 @@ for (const [file, entry] of report) {
 }
 
 if (failed) {
+  const stale = readdirSync(dir).filter((f) => f.endsWith('.png'));
+  if (stale.length) {
+    console.log(`注意：資料夾裡有 ${stale.length} 個先前留下的 PNG（${stale.slice(0, 5).join('、')}${stale.length > 5 ? '…' : ''}），這次沒有更新，不能當成這次的成品。`);
+  }
   console.log(`RESULT=FAIL（${failed} 張有問題；整批都沒有產出 PNG，修好後重跑）`);
   process.exit(1);
 }
@@ -5508,7 +5735,7 @@ cat > "{{SYNC_ROOT}}/skills/social-cards/scripts/setup-runtime.mjs" <<'AGENT_LAZ
 // 位置：$SOCIAL_CARDS_RUNTIME，沒設時 $AGENT_DATA_HOME/social-cards（預設 ~/.local/share/agent-tools/social-cards）。
 // 這個資料夾是本機可重生的資料：不進 Google Drive、Git、LazyPack；刪掉後重跑本腳本就回來。
 //
-//   node scripts/setup-runtime.mjs            # 從 npm 下載最新版 playwright 套件（約 15 MB），不下載瀏覽器
+//   node scripts/setup-runtime.mjs            # 無參數＝真的安裝／更新：從 npm 下載最新版 playwright 套件（約 15 MB），不下載瀏覽器
 //   node scripts/setup-runtime.mjs --dry-run  # 只建資料夾與說明檔，印出會做什麼，不下載
 
 import { spawnSync } from 'node:child_process';
@@ -5519,14 +5746,19 @@ import { chooseBrowser, loadPlaywright, runtimeDir } from './runtime.mjs';
 
 const skillDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
-if (argv.includes('--help') || argv.includes('-h')) {
-  console.log('用法：node scripts/setup-runtime.mjs [--dry-run]\n  （無參數）從 npm 安裝或更新 playwright 到本機執行環境；--dry-run 只建資料夾，不下載。');
-  process.exit(0);
-}
-const unknown = argv.filter((a) => a !== '--dry-run');
+// 先檢查參數：任何不認得的（含空字串）都報錯；--help 只能單獨使用。
+const unknown = argv.filter((a) => a !== '--dry-run' && a !== '--help' && a !== '-h');
 if (unknown.length) {
-  console.error(`不認得的參數：${unknown.join(' ')}（只接受 --dry-run、--help）；沒有做任何事。`);
+  console.error(`不認得的參數：${unknown.map((a) => JSON.stringify(a)).join('、')}（只接受 --dry-run、--help）；沒有做任何事。`);
   process.exit(2);
+}
+if (argv.includes('--help') || argv.includes('-h')) {
+  if (argv.length > 1) {
+    console.error('--help 要單獨使用，不能和其他參數並用；沒有做任何事。');
+    process.exit(2);
+  }
+  console.log('用法：node scripts/setup-runtime.mjs [--dry-run]\n  注意：無參數＝真的安裝／更新（從 npm 下載 playwright 到本機執行環境，約 15 MB，不下載瀏覽器）。\n  --dry-run 只建資料夾與說明檔，不下載；--help 只印這段說明，不做任何事。');
+  process.exit(0);
 }
 const dryRun = argv.includes('--dry-run');
 const dir = runtimeDir();
@@ -5594,7 +5826,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  evaluateFontUsage, evaluateMeasurements, findHandle, objectFitIssue, outside, overlap, parseArgs, parseFontStack, scanSource,
+  evaluateFontUsage, evaluateMeasurements, evaluateWarnings, findHandle, objectFitIssue, outside, overlap, parseArgs, parseFontStack, scanSource,
 } from '../scripts/card_checks.mjs';
 import { BUNDLED_FACES, FONT_DIR, buildFontCss, missingFontFiles, nearestWeight } from '../scripts/fonts.mjs';
 import { chooseBrowser, runtimeDir, systemBrowserCandidates } from '../scripts/runtime.mjs';
@@ -5781,8 +6013,82 @@ test('setup-runtime 不認得的參數與 --help 不會安裝任何東西', asyn
   assert.equal(bad.status, 2);
   const help = spawnSync('node', [script, '--help'], { env, encoding: 'utf8' });
   assert.equal(help.status, 0);
+  const mixed = spawnSync('node', [script, '--help', '--bogus'], { env, encoding: 'utf8' });
+  assert.equal(mixed.status, 2);
+  assert.match(mixed.stderr, /不認得的參數："--bogus"/);
+  const mixedDry = spawnSync('node', [script, '--help', '--dry-run'], { env, encoding: 'utf8' });
+  assert.equal(mixedDry.status, 2);
+  const emptyArg = spawnSync('node', [script, ''], { env, encoding: 'utf8' });
+  assert.equal(emptyArg.status, 2);
+  assert.match(help.stdout, /無參數＝真的安裝／更新/);
+  assert.match(emptyArg.stderr, /不認得的參數：""（只接受 --dry-run、--help）；沒有做任何事。/);
   assert.equal(existsSync(join(empty, 'rt')), false);
   rmSync(empty, { recursive: true, force: true });
+});
+
+test('其他腳本當作程式直接執行（--help）不會有副作用', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const empty = mkdtempSync(join(tmpdir(), 'sc-help-'));
+  const env = { ...process.env, SOCIAL_CARDS_RUNTIME: join(empty, 'rt'), AGENT_DATA_HOME: join(empty, 'data') };
+  for (const name of ['screenshot.mjs', 'card_checks.mjs', 'fonts.mjs', 'runtime.mjs']) {
+    const r = spawnSync('node', [join(SKILL, 'scripts', name), '--help'], { env, cwd: empty, encoding: 'utf8' });
+    assert.equal(r.status, 0, `${name} --help 結束碼`);
+  }
+  assert.deepEqual(readdirSync(empty), [], '--help 不能建立任何檔案或資料夾');
+  rmSync(empty, { recursive: true, force: true });
+});
+
+test('字太小與找不到帳號元素會被擋，主標題太長只提醒', () => {
+  const m = base();
+  m.texts.push(text(1, 'h1.title', rect(90, 100, 800, 100), { fontSize: 6 }));
+  m.texts.push(text(2, 'p.ok', rect(90, 400, 800, 100), { fontSize: 33 }));
+  m.titles = [{ label: 'h1.title', lines: 1, longestLine: 60, textLength: 60 }];
+  const joined = evaluateMeasurements(m).join('\n');
+  assert.match(joined, /字太小（有效字級 6px，下限 24px）：h1\.title/);
+  assert.doesNotMatch(joined, /p\.ok/);
+  assert.match(evaluateWarnings(m).join(), /主標題有 60 個字/);
+  const scaled = base();
+  scaled.texts.push(text(1, 'h1.title', rect(90, 100, 300, 30), { fontSize: 88 * 0.2, scale: 0.2 }));
+  scaled.texts.push(text(2, 'p.zero', rect(90, 400, 0, 0), { fontSize: 0, scale: 1 }));
+  const sj = evaluateMeasurements(scaled).join('\n');
+  assert.match(sj, /字太小（有效字級 17\.6px，含縮放 ×0\.2（transform、scale、zoom、SVG viewBox 都算）/);
+  assert.match(sj, /字太小（有效字級 0px.*p\.zero/);
+  assert.deepEqual(evaluateWarnings({ hasCard: false }), []);
+  m.titles = [{ label: 'h1.title', lines: 1, longestLine: 12, textLength: 12 }];
+  assert.deepEqual(evaluateWarnings(m), []);
+  m.titles = [{ label: 'h1.title', lines: 3, longestLine: 9, textLength: 24 }];
+  assert.deepEqual(evaluateWarnings(m), [], '已用 <br> 拆成短行的標題不再提醒');
+  m.titles = [{ label: 'h1.title', lines: 2, longestLine: 23, textLength: 27 }];
+  assert.match(evaluateWarnings(m).join(), /主標題最長一行有 23 個字/);
+  m.titles = [{ label: 'h1.title', lines: 5, longestLine: 10, textLength: 50 }];
+  assert.match(evaluateWarnings(m).join(), /主標題拆成 5 行仍共有 50 個字/);
+  assert.match(evaluateMeasurements(m, { expectedHandle: '@me' }).join('\n'), /找不到帳號元素/);
+  m.handles.push({ label: 'span.handle', text: '@me' });
+  assert.doesNotMatch(evaluateMeasurements(m, { expectedHandle: '@me' }).join('\n'), /找不到帳號元素/);
+});
+
+test('偽元素的字也看字級；data-decorative 放寬到 16px 但限 8 個字', () => {
+  const m = base();
+  m.pseudoTexts = [{ label: 'p.subtitle::after', text: '超小的偽元素字', fontSize: 8, scale: 1 }];
+  assert.match(evaluateMeasurements(m).join('\n'), /字太小（有效字級 8px，下限 24px）：p\.subtitle::after/);
+  const deco = base();
+  deco.texts.push(text(1, 'span.page', rect(900, 1250, 80, 24), { fontSize: 20, decorative: true }));
+  deco.decoratives = [{ label: 'span.page', textLength: 5 }];
+  assert.deepEqual(evaluateMeasurements(deco), []);
+  deco.texts[0].fontSize = 12;
+  assert.match(evaluateMeasurements(deco).join(), /字太小（有效字級 12px，data-decorative 小裝飾字下限 16px）/);
+  deco.texts[0].fontSize = 20;
+  deco.decoratives[0].textLength = 11;
+  assert.match(evaluateMeasurements(deco).join(), /span\.page 標了 data-decorative 但有 11 個字（含 ::before／::after，上限 8 字/);
+  const split = base();
+  split.decoratives = [6, 5, 6, 6].map((n, i) => ({ label: `span#${i}`, textLength: n, outermost: true }));
+  assert.match(evaluateMeasurements(split).join(), /整張卡的 data-decorative 小字合計 23 個字（上限 16 字/);
+  split.decoratives = [{ label: 'p.outer', textLength: 8, outermost: true }, { label: 'span.inner', textLength: 8, outermost: false },
+    { label: 'span.mark', textLength: 8, outermost: true }];
+  assert.deepEqual(evaluateMeasurements(split), [], '巢狀的 data-decorative 不重複計入合計');
+  const plain = base();
+  plain.texts.push(text(1, 'span.page', rect(900, 1250, 80, 24), { fontSize: 20 }));
+  assert.match(evaluateMeasurements(plain).join(), /字太小（有效字級 20px，下限 24px）/);
 });
 AGENT_LAZYPACK_SOCIAL_CARDS_TESTS_CARD_CHECKS_TEST_MJS_B84A825384
 
@@ -5893,6 +6199,294 @@ test('one overflowing card stops the whole batch without any PNG', { skip }, () 
     assert.match(result.stdout, /文字壓到圖片|超出/);
     assert.match(result.stdout, /RESULT=FAIL/);
     assert.equal(readdirSync(out).filter((f) => f.endsWith('.png')).length, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('tiny title font fails, and leftover PNG from an earlier run is called out', { skip }, () => {
+  const { root, out } = setup();
+  try {
+    const html = readFileSync(join(out, 'cover.html'), 'utf8').replace('font-size: 88px', 'font-size: 6px');
+    writeFileSync(join(out, 'cover.html'), html);
+    writeFileSync(join(out, 'old.png'), 'old');
+    const result = run([out]);
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stdout, /字太小/);
+    assert.match(result.stdout, /先前留下的 PNG/);
+    assert.match(result.stdout, /RESULT=FAIL/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('scale() shrink, font-size 0 and headline-class titles are all handled', { skip }, () => {
+  const read = (out) => readFileSync(join(out, 'cover.html'), 'utf8');
+  for (const [name, mutate, expect] of [
+    ['scale', (h) => h.replace('</style>', '.title { transform: scale(.2); transform-origin: left top; }</style>'), /字太小.*含縮放 ×0\.2（transform、scale、zoom、SVG viewBox 都算）/],
+    ['zero', (h) => h.replace('</style>', '.subtitle { font-size: 0 !important; }</style>'), /字太小（有效字級 0px/],
+    ['headline', (h) => h.replace('class="title"', 'class="page-headline"').replace('AI 筆記<br>怎麼開始？', '這是一個超過二十個字的很長很長很長的主標題文字'), /主標題有 \d+ 個字/],
+  ]) {
+    const { root, out } = setup();
+    try {
+      writeFileSync(join(out, 'cover.html'), mutate(read(out)));
+      const result = run([out, '--check-only']);
+      assert.match(result.stdout, expect, `${name}\n${result.stdout}`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+});
+
+// 改 cover.html 後跑整支 screenshot.mjs --check-only，回傳結果。
+function checkCover(mutate) {
+  const { root, out } = setup();
+  try {
+    const file = join(out, 'cover.html');
+    writeFileSync(file, mutate(readFileSync(file, 'utf8')));
+    return run([out, '--check-only']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+const addCss = (css) => (h) => h.replace('</style>', `${css}</style>`);
+const addBody = (markup) => (h) => h.replace('<span class="handle">', `${markup}<span class="handle">`);
+
+test('every way of shrinking text is measured as rendered (scale, zoom, SVG viewBox, pseudo-elements)', { skip }, () => {
+  for (const [name, mutate] of [
+    ['scale property', addCss('.title { scale: 0.2; transform-origin: left top; }')],
+    ['zoom', addCss('.title { zoom: 0.2; }')],
+    ['zoom on ancestor', (h) => addCss('.shrink { zoom: 0.25; }')(h.replace('<p class="subtitle">', '<div class="shrink"><p class="subtitle">').replace('今天就能開始</p>', '今天就能開始</p></div>'))],
+    ['SVG viewBox', addBody('<svg width="300" height="40" viewBox="0 0 3000 400"><text x="0" y="300" font-size="100">很小的SVG字</text></svg>')],
+    ['::after', addCss('.subtitle::after { content: "超小的偽元素字"; font-size: 8px; display: block; }')],
+    ['::before scaled', addCss('.subtitle::before { content: "縮小的前綴"; display: block; transform: scale(0.3); }')],
+    ['::first-line', addCss('.subtitle::first-line { font-size: 10px; }')],
+    ['::marker content', (h) => addCss('.lst { position: absolute; left: 60px; top: 40px; font-size: 30px; } .lst li::marker { content: "偽裝成清單符號的內文"; font-size: 10px; }')(addBody('<ul class="lst"><li>短</li></ul>')(h))],
+    ['::marker numbers', (h) => addCss('.lst { position: absolute; left: 90px; top: 40px; font-size: 30px; } .lst li::marker { font-size: 12px; }')(addBody('<ol class="lst"><li>第一點</li></ol>')(h))],
+  ]) {
+    const result = checkCover(mutate);
+    assert.equal(result.status, 1, `${name}\n${result.stdout}${result.stderr}`);
+    assert.match(result.stdout, /字太小（有效字級/, `${name}\n${result.stdout}`);
+    assert.match(result.stdout, /RESULT=FAIL/, name);
+  }
+});
+
+test('normal-size SVG text and plain inline text are not blocked', { skip }, () => {
+  for (const [name, mutate] of [
+    ['SVG 1:1', addBody('<svg width="300" height="60" viewBox="0 0 300 60"><text x="0" y="45" font-size="40">圖表標籤</text></svg>')],
+    ['SVG enlarged', addBody('<svg width="300" height="60" viewBox="0 0 150 30"><text x="0" y="22" font-size="20">放大的字</text></svg>')],
+    ['transform on inline span has no effect', (h) => addCss('.ink { transform: scale(0.2); }')(h.replace('三個步驟，', '<span class="ink">三個步驟，</span>'))],
+    ['empty decorative ::after', addCss('.subtitle::after { content: ""; display: block; height: 4px; font-size: 2px; }')],
+    ['list at normal size', (h) => addCss('.lst { position: absolute; left: 90px; top: 40px; font-size: 30px; }')(addBody('<ol class="lst"><li>第一點</li></ol>')(h))],
+    ['list without markers', (h) => addCss('.lst { position: absolute; left: 90px; top: 40px; font-size: 30px; list-style: none; } .lst li::marker { font-size: 8px; }')(addBody('<ul class="lst"><li>沒有符號</li></ul>')(h))],
+  ]) {
+    const result = checkCover(mutate);
+    assert.equal(result.status, 0, `${name}\n${result.stdout}${result.stderr}`);
+    assert.match(result.stdout, /RESULT=PASS/, name);
+  }
+});
+
+test('data-decorative allows a short 16px+ page number, nothing smaller or longer', { skip }, () => {
+  const pageCss = addCss('.page { position: absolute; right: 90px; bottom: 72px; font-family: Inter, sans-serif; font-size: 20px; }');
+  const pass = checkCover((h) => pageCss(addBody('<span class="page" data-decorative>01 / 05</span>')(h)));
+  assert.equal(pass.status, 0, pass.stdout + pass.stderr);
+  for (const [name, markup, css, expect] of [
+    ['no attribute', '<span class="page">01 / 05</span>', '', /字太小（有效字級 20px，下限 24px）/],
+    ['below 16px', '<span class="page" data-decorative>01 / 05</span>', '.page { font-size: 12px; }', /字太小（有效字級 12px，data-decorative 小裝飾字下限 16px）/],
+    ['too many characters', '<span class="page" data-decorative>這段其實是內文不是頁碼</span>', '', /data-decorative.*11 個字/],
+  ]) {
+    const result = checkCover((h) => addCss(css)(pageCss(addBody(markup)(h))));
+    assert.equal(result.status, 1, `${name}\n${result.stdout}`);
+    assert.match(result.stdout, expect, `${name}\n${result.stdout}`);
+  }
+});
+
+test('data-decorative limits count pseudo-element text and the whole card, so body text cannot sneak through', { skip }, () => {
+  const corner = '.dp { position: absolute; top: 10px; left: 10px; font-size: 16px; }';
+  for (const [name, mutate, expect] of [
+    ['empty span with long ::after', (h) => addCss(`${corner} .dp::after { content: "這其實是一大段內文偽裝成裝飾超過八個字"; }`)(addBody('<span class="dp" data-decorative></span>')(h)),
+      /span\.dp 標了 data-decorative 但有 19 個字/],
+    ['24 characters split into short spans', (h) => addCss(`${corner} .dp span { font-size: 16px; }`)(addBody(
+      '<p class="dp"><span data-decorative>這是一段內文</span><span data-decorative>拆成很多段</span><span data-decorative>每段都不超過</span><span data-decorative>八個字就過了</span></p>')(h)),
+      /整張卡的 data-decorative 小字合計 23 個字（上限 16 字/],
+  ]) {
+    const result = checkCover(mutate);
+    assert.equal(result.status, 1, `${name}\n${result.stdout}`);
+    assert.match(result.stdout, expect, `${name}\n${result.stdout}`);
+  }
+  // 正常用法：頁碼加兩個符號（含 ::before 的箭頭）合計不超過 16 字
+  const ok = checkCover((h) => addCss('.pg { position: absolute; right: 90px; bottom: 72px; font-size: 20px; } .mk { position: absolute; right: 90px; top: 40px; font-size: 18px; } .mk::before { content: "→"; }')(
+    addBody('<span class="pg" data-decorative>01 / 05</span><span class="mk" data-decorative>★</span>')(h)));
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+});
+
+test('decorative symbols must exist in the bundled fonts', { skip }, () => {
+  const deco = (glyph) => (h) => addCss('.deco { position: absolute; right: 20px; top: 20px; font-size: 16px; }')(addBody(`<span class="deco" data-decorative aria-hidden="true">${glyph}</span>`)(h));
+  const star = checkCover(deco('★'));
+  assert.equal(star.status, 0, star.stdout + star.stderr);
+  const sparkle = checkCover(deco('✦'));
+  assert.equal(sparkle.status, 1, sparkle.stdout);
+  assert.match(sparkle.stdout, /span\.deco 有 1 個字退回系統字型/);
+  assert.doesNotMatch(sparkle.stdout, /字太小/);
+});
+
+test('invisible text and hidden handles are not checked', { skip }, () => {
+  for (const [name, mutate] of [
+    ['ancestor display:none with font-size 0', (h) => addCss('.dn { display: none; } .dn i { font-size: 0; }')(addBody('<span class="dn"><i>隱藏</i></span>')(h))],
+    ['opacity 0', (h) => addCss('.op { opacity: 0; font-size: 12px; position: absolute; top: 0; left: 0; }')(addBody('<span class="op">x</span>')(h))],
+    ['visibility hidden', (h) => addCss('.vh { visibility: hidden; font-size: 10px; }')(addBody('<span class="vh">隱藏</span>')(h))],
+    ['hidden handle with another account', (h) => addCss('.hh { display: none; }')(addBody('<span class="hh handle">@someone_else</span>')(h))],
+  ]) {
+    const result = checkCover(mutate);
+    assert.equal(result.status, 0, `${name}\n${result.stdout}${result.stderr}`);
+  }
+  const allHidden = checkCover(addCss('.handle { display: none; }'));
+  assert.equal(allHidden.status, 1, allHidden.stdout);
+  assert.match(allHidden.stdout, /找不到帳號元素/);
+});
+
+test('title length reminder sees nested spans and title-* classes, and accepts lines already split', { skip }, () => {
+  const long = '這是一個超過二十個字的很長很長很長的主標題文字';
+  const spans = checkCover((h) => h.replace('AI 筆記<br>怎麼開始？', `<span>${long}</span><br><span>還有更多</span>`));
+  assert.match(spans.stdout, /主標題最長一行有 23 個字/, spans.stdout);
+  const titleMain = checkCover(addBody(`<div class="title-main" style="font-size: 36px">${long}</div>`));
+  assert.match(titleMain.stdout, /主標題有 23 個字.*div\.title-main/, titleMain.stdout);
+  const split = checkCover((h) => h.replace('AI 筆記<br>怎麼開始？', 'AI 筆記怎麼開始<br>三個步驟今天就能<br>上手不用再拖延了'));
+  assert.equal(split.status, 0, split.stdout);
+  assert.doesNotMatch(split.stdout, /主標題/, split.stdout);
+  const accent = checkCover((h) => h.replace('AI 筆記<br>怎麼開始？', '<span class="title-accent">AI</span>筆記這是一個超過二十個字的很長很長很長的主標題'));
+  assert.match(accent.stdout, /主標題有 25 個字.*h1\.title/, accent.stdout);
+  const long24 = '這其實是一個超過二十個字的很長很長很長的主標題啊';
+  for (const [name, inner] of [
+    ['<small class="sub"> inside the title', `${long24}<small class="sub">副</small>`],
+    ['span.subtle inside the title', `<span class="subtle">AI</span>${long24}`],
+    ['button-like span.submit inside the title', `${long24}<span class="submit">!</span>`],
+  ]) {
+    const result = checkCover((h) => h.replace('AI 筆記<br>怎麼開始？', inner));
+    assert.match(result.stdout, /主標題有 2\d 個字.*h1\.title/, `${name}\n${result.stdout}`);
+  }
+  const H1 = /<h1 class="title"[^>]*>[\s\S]*?<\/h1>/;
+  for (const [name, markup] of [
+    ['div.title with span.title-accent', `<div class="title" style="font-size: 60px; font-weight: 900">${long24}<span class="title-accent">強調</span></div>`],
+    ['p.title with em.title-em', `<p class="title" style="font-size: 60px">${long24}<em class="title-em">強調</em></p>`],
+  ]) {
+    const result = checkCover((h) => h.replace(H1, markup));
+    assert.match(result.stdout, /主標題有 26 個字/, `${name}: inline accent is part of the title, not a nested title\n${result.stdout}`);
+  }
+  const blockInside = checkCover((h) => h.replace(H1, `<div class="title-block"><div class="title" style="font-size: 60px">${long24}</div><span class="kicker" style="display: block; font-size: 28px">第三課</span></div>`));
+  assert.match(blockInside.stdout, /主標題有 24 個字.*div\.title/, `block-level title inside title-block wrapper is the one counted\n${blockInside.stdout}`);
+  const kicker = checkCover((h) => h.replace('<h1 class="title">', '<div class="title-wrap"><span class="kicker" style="display: block; font-size: 28px">第三課重點整理系列之一的開場</span><h1 class="title">')
+    .replace('怎麼開始？</h1>', '怎麼開始？</h1></div>'));
+  assert.equal(kicker.status, 0, kicker.stdout);
+  assert.doesNotMatch(kicker.stdout, /主標題/, `title-wrap around a kicker and the h1 is a wrapper\n${kicker.stdout}`);
+  const area = checkCover((h) => h.replace('<h1 class="title">', '<div class="title-area"><h1 class="title">').replace('今天就能開始</p>', '今天就能開始</p></div>'));
+  assert.doesNotMatch(area.stdout, /主標題/, `title-area containing a subtitle is a wrapper, not a title\n${area.stdout}`);
+  const tooMuch = checkCover((h) => h.replace('AI 筆記<br>怎麼開始？', Array(5).fill('十個字的標題第一行好').join('<br>')));
+  assert.match(tooMuch.stdout, /主標題拆成 5 行仍共有 50 個字/, tooMuch.stdout);
+});
+
+test('title wrappers are recognised by class name only (title-area, title-wrap, headline-block…), never by display', { skip }, () => {
+  const long24 = '這其實是一個超過二十個字的很長很長很長的主標題啊';
+  const sub30 = '副標副標副標副標副標副標副標副標副標副標副標副標副標副標副標';
+  const H1 = /<h1 class="title"[^>]*>[\s\S]*?<\/h1>/;
+  const swap = (markup) => (h) => h.replace(H1, markup);
+  const wrapH1 = (before, after = '') => (h) => h.replace('<h1 class="title">', `${before}<h1 class="title">`).replace('怎麼開始？</h1>', `怎麼開始？</h1>${after}`);
+  const list = (markup, css = '') => (h) => addCss(css)(addBody(markup)(h));
+  const cases = [
+    // 強調子元素不論 display，都算外層標題的一部分
+    ['A1 div.title + span.title-accent', swap(`<div class="title" style="font-size:60px;font-weight:900">${long24}<span class="title-accent">強調</span></div>`), /主標題有 26 個字.*div\.title/],
+    ['A2 p.title + em', swap(`<p class="title" style="font-size:60px">${long24}<em>強調</em></p>`), /主標題有 26 個字.*p\.title/],
+    ['A3 p.title + em.title-em', swap(`<p class="title" style="font-size:60px">${long24}<em class="title-em">強調</em></p>`), /主標題有 26 個字.*p\.title/],
+    ['A4 div.title + strong.title-accent', swap(`<div class="title" style="font-size:60px">${long24}<strong class="title-accent">強調</strong></div>`), /主標題有 26 個字.*div\.title/],
+    ['N1 title-accent inline-block', swap(`<div class="title" style="font-size:60px;font-weight:900">${long24}<span class="title-accent" style="display:inline-block">強調</span></div>`), /主標題有 26 個字.*div\.title/],
+    ['N2 em.title-em inline-block', swap(`<p class="title" style="font-size:60px">${long24}<em class="title-em" style="display:inline-block">強調</em></p>`), /主標題有 26 個字.*p\.title/],
+    ['N3 title-accent inline-flex', swap(`<div class="title" style="font-size:60px">${long24}<span class="title-accent" style="display:inline-flex">強調</span></div>`), /主標題有 26 個字.*div\.title/],
+    // 外框（依 class 字尾）只算裡面的主標題
+    ['B1 title-area with h1 and sub-title', wrapH1('<div class="title-area">', `<p class="sub-title" style="font-size:28px">${sub30}</p></div>`), null],
+    ['B2 title-wrap with block eyebrow', wrapH1(`<div class="title-wrap"><span class="eyebrow" style="display:block;font-size:28px">第三課・${sub30}</span>`, '</div>'), null],
+    ['B3 title-wrap with inline eyebrow', wrapH1(`<div class="title-wrap"><span class="eyebrow" style="font-size:28px">第三課・${sub30}</span>`, '</div>'), null],
+    ['B4 title-wrap with long h1', swap(`<div class="title-wrap"><h1 class="title" style="font-size:60px">${long24}</h1><p class="subtitle" style="font-size:28px">短副標</p></div>`), /主標題有 24 個字.*h1\.title/],
+    ['N4 title-area with inline span.title', swap(`<div class="title-area"><span class="title" style="font-size:60px;font-weight:900">短標題</span><p class="desc" style="font-size:28px">${sub30}</p></div>`), null],
+    ['headline-block with div.headline', swap(`<div class="headline-block"><div class="headline" style="font-size:60px">${long24}</div><p class="desc" style="font-size:28px">短說明</p></div>`), /主標題有 24 個字.*div\.headline/],
+    // 上一輪 probe 的 A–H
+    ['prev-A div.title + accent', swap(`<div class="title" style="font-size:60px;font-weight:900">${long24}<span class="title-accent">強調</span></div>`), /主標題有 26 個字/],
+    ['prev-B h1.title + accent', (h) => h.replace('AI 筆記<br>怎麼開始？', `${long24}<span class="title-accent">強調</span>`), /主標題有 26 個字.*h1\.title/],
+    ['prev-C p.title', swap(`<p class="title" style="font-size:60px">${long24}</p>`), /主標題有 24 個字.*p\.title/],
+    ['prev-D title-area with sub-title', wrapH1('<div class="title-area">', `<p class="sub-title" style="font-size:28px">${sub30.slice(0, 18)}</p></div>`), null],
+    ['prev-E string marker at normal size', list('<ul style="position:absolute;left:90px;top:40px;font-size:30px;list-style-type:\'→ \'"><li>重點</li></ul>'), null],
+    ['prev-G details summary', list('<details open style="position:absolute;left:90px;top:40px;font-size:30px"><summary>摘要</summary>內容</details>'), null],
+    ['prev-H div.title-main alone', swap(`<div class="title-main" style="font-size:60px">${long24}</div>`), /主標題有 24 個字.*div\.title-main/],
+  ];
+  for (const [name, mutate, expect] of cases) {
+    const result = checkCover(mutate);
+    assert.equal(result.status, 0, `${name}\n${result.stdout}${result.stderr}`);
+    const lines = result.stdout.split('\n').filter((l) => l.includes('主標題')).join('\n');
+    if (expect) assert.match(lines, expect, `${name}\n${result.stdout}`);
+    else assert.equal(lines, '', `${name}\n${result.stdout}`);
+  }
+  // prev-F：清單編號縮到 10px 仍要被字級檢查擋
+  const marker = checkCover(list('<ol class="z" style="position:absolute;left:90px;top:40px;font-size:30px"><li>一</li></ol>', 'ol.z li::marker{font-size:10px}'));
+  assert.equal(marker.status, 1, marker.stdout);
+  assert.match(marker.stdout, /字太小（有效字級 10px.*li::marker/);
+});
+
+test('title wrappers fall back to their own text, BEM and caption classes, kicker/eyebrow headings', { skip }, () => {
+  const L24 = '這其實是一個超過二十個字的很長很長很長的主標題啊';
+  const S30 = '副標副標副標副標副標副標副標副標副標副標副標副標副標副標副標';
+  const H1 = /<h1 class="title"[^>]*>[\s\S]*?<\/h1>/;
+  const sw = (m) => (h) => h.replace(H1, m);
+  const eb = (txt, tag = 'span') => `<${tag} class="eyebrow" style="display:block;font-size:28px">第三課・${txt}</${tag}>`;
+  const W24 = /主標題有 24 個字/;
+  const cases = [
+    ['C1a title+title-area with eyebrow and short h1', sw(`<div class="title title-area">${eb(S30)}<h1 class="title" style="font-size:60px">短標題</h1></div>`), null],
+    ['C1b title+title-area with only long text', sw(`<div class="title title-area" style="font-size:60px">${L24}</div>`), W24],
+    ['C1c title-wrap+card-title with only long text', sw(`<div class="title-wrap card-title" style="font-size:60px">${L24}</div>`), W24],
+    ['C2a title-box with only long text', sw(`<div class="title-box" style="font-size:60px">${L24}</div>`), W24],
+    ['C2b headline-block with only long text', sw(`<div class="headline-block" style="font-size:60px">${L24}</div>`), W24],
+    ['C2c title-wrap with only an eyebrow', (h) => h.replace('<h1 class="title">', `<div class="title-wrap">${eb(S30)}</div><h1 class="title">`), null],
+    ['C3a nested wrappers, eyebrow and short h1', sw(`<div class="title-area"><div class="title-wrap">${eb(S30)}<h1 class="title" style="font-size:60px">短標題</h1></div><p class="desc" style="font-size:28px">${S30}</p></div>`), null],
+    ['C3b nested wrappers, long h1', sw(`<div class="title-area"><div class="title-wrap"><h1 class="title" style="font-size:60px">${L24}</h1></div></div>`), /主標題有 24 個字.*h1\.title/],
+    ['C5b Title-Area', sw(`<div class="Title-Area">${eb(S30)}<h1 class="title" style="font-size:60px">短標題</h1></div>`), null],
+    ['C6b h2 eyebrow before a short h1', sw(`<section class="headline-section">${eb(S30, 'h2')}<h1 style="font-size:60px">短標題</h1></section>`), null],
+    ['C7a BEM title__wrap', sw(`<div class="title__wrap">${eb(S30)}<h1 class="title" style="font-size:60px">短標題</h1></div>`), null],
+    ['C8 .title around title-wrap with eyebrow', sw(`<div class="title"><div class="title-wrap">${eb(S30)}<h1 class="title" style="font-size:60px">短標題</h1></div></div>`), null],
+    ['C9 title-desc is not a title', sw(`<div class="title-area"><h1 class="title" style="font-size:60px">短標題</h1><p class="title-desc" style="font-size:28px">${S30}</p></div>`), null],
+    ['caption/note/label/meta are not titles', sw(`<div class="title-area"><h1 class="title" style="font-size:60px">短標題</h1><p class="title-note" style="font-size:28px">${S30}</p><p class="title-caption" style="font-size:28px">${S30}</p><p class="title-label" style="font-size:28px">${S30}</p><p class="title-meta" style="font-size:28px">${S30}</p></div>`), null],
+    ['C11 h2.title-area is a heading, not a wrapper', sw(`<h2 class="title-area" style="font-size:60px">${L24}</h2>`), W24],
+    ['C12 wrapper with hidden h1 and eyebrow', sw(`<div class="title-wrap">${eb(S30)}<h1 class="title" style="display:none">${L24}</h1></div>`), null],
+    ['C15 wrapper around a title split by <br>', sw('<div class="title-wrapper"><h1 class="title" style="font-size:50px">一二三四五六七八九十一二三四五六七八<br>一二三四五六七八九十一二三四五六七八</h1></div>'), null],
+    ['D1 h2.kicker then title-area with long h1', sw(`<h2 class="kicker" style="font-size:28px">第三課</h2><div class="title-area"><h1 style="font-size:60px">${L24}</h1><p class="desc" style="font-size:28px">說明</p></div>`), W24],
+    ['D2 h2.kicker then long h1', sw(`<h2 class="kicker" style="font-size:28px">第三課</h2><h1 style="font-size:60px">${L24}</h1>`), W24],
+  ];
+  for (const [name, mutate, expect] of cases) {
+    const result = checkCover(mutate);
+    assert.equal(result.status, 0, `${name}\n${result.stdout}${result.stderr}`);
+    const lines = result.stdout.split('\n').filter((l) => l.includes('主標題')).join('\n');
+    if (expect) assert.match(lines, expect, `${name}\n${result.stdout}`);
+    else assert.equal(lines, '', `${name}\n${result.stdout}`);
+  }
+});
+
+test('all 16 templates, filled in, pass --check-only in every theme without warnings', { skip }, () => {
+  const root = mkdtempSync(join(tmpdir(), 'sc-all-'));
+  try {
+    writeFileSync(join(root, '.handle'), '@demo_handle\n');
+    const image = join(root, 'shot.png');
+    writeFileSync(image, makePng(160, 90));
+    const themes = readdirSync(join(SKILL, 'assets')).filter((d) => d !== 'fonts');
+    assert.equal(themes.length, 4);
+    for (const theme of themes) {
+      const out = join(root, theme);
+      mkdirSync(out);
+      const names = readdirSync(join(SKILL, 'assets', theme)).filter((f) => f.endsWith('.html'));
+      assert.equal(names.length, 4, theme);
+      for (const name of names) writeFileSync(join(out, name), fill(readFileSync(join(SKILL, 'assets', theme, name), 'utf8'), image));
+      const result = run([out, '--check-only']);
+      assert.equal(result.status, 0, `${theme}\n${result.stdout}${result.stderr}`);
+      assert.match(result.stdout, /RESULT=PASS/, theme);
+      assert.doesNotMatch(result.stdout, /提醒：/, `${theme}\n${result.stdout}`);
+      assert.equal((result.stdout.match(/\] OK/g) || []).length, 4, `${theme}\n${result.stdout}`);
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

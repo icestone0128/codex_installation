@@ -244,7 +244,7 @@ class StorageCheck(unittest.TestCase):
         self.assertIn("key_store=Linux secret-tool", run(["storage"], linux)[1])
 
     def test_paths_with_brackets_or_spaces_keep_the_default_profile(self):
-        bracket = ("🔐 Credentials are stored in: Encrypted file (C:\\Users\\Wang (Work)\\.wrangler\\config\\default.enc) "
+        bracket = ("🔐 Credentials are stored in: Encrypted file (C:\\Users\\Wang (Work)\\.wrangler\\config\\default.enc) "  # secret-scan: allow（測試用假帳號）
                    "with key in Windows Credential Manager via @napi-rs/keyring (service=wrangler, account=default)\n")
         code, text = run(["storage"], bracket)
         self.assertEqual(code, cw.PASSED, text)

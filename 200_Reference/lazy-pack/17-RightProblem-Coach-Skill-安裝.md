@@ -119,7 +119,7 @@ description: "想釐清模糊問題、找根因或寫問題規格書時使用。
 
 ## 什麼時候啟動
 
-使用者講到任何問題、煩惱或挑戰，或直接要求「幫我分析這個問題」。
+使用者要釐清模糊問題、找根因、寫問題規格書，或直接要求「幫我分析這個問題」時。純粹傾訴煩惱、需要陪伴或情緒支持的，交給 `future-coach`；工作卡點與今日聚焦交給 `productivity-coach`。
 
 ## 做法
 
@@ -144,18 +144,35 @@ description: "想釐清模糊問題、找根因或寫問題規格書時使用。
 
 ### 第 3 步：存成檔案
 
+輸出路徑（依〈任務產物落點〉）：
+
+- 有專案時：專案 `100_Todo/drafts/<任務名>/問題規格書_<YYYYMMDD_HHMM>.html`，資料夾不存在就建立。
+- 沒有專案時才用 `~/Desktop/問題規格書_<YYYYMMDD_HHMM>.html`，並提醒使用者之後要搬進專案。
+
+用檔案寫入工具把填好的完整 HTML 存到上面的路徑，然後**一定要先跑檢查再回報路徑**：
+
 ```
-輸出路徑：~/Desktop/問題規格書_{YYYYMMDD_HHMM}.html
+python3 {{SYNC_ROOT}}/skills/rightproblem-coach/scripts/check_spec.py <存好的規格書.html>
 ```
 
-用檔案寫入工具把填好的完整 HTML 存到上面的路徑，再請使用者用瀏覽器打開。
+Codex、Claude、AntiGravity 都用同一行指令（只用 Python 標準函式庫，不必另裝套件）；在各自的終端機或 shell 工具執行即可。
+
+檢查的格子清單從模板讀出（9 個區塊、49 格），結束碼的意思：
+
+- **結束碼 0**：通過，才回報路徑。可能附「提醒」（含糊字眼在同一分句裡已用數字＋單位量化），看一眼即可，不擋。
+- **結束碼 1**：照印出的項目改完重跑。包括缺區塊、格子不見或空白（方案表至少 3 列）、留下 `{欄位名}`、TODO／TBD／【待填】、含糊字眼，以及「[待補充]」超過一半——這代表資訊不夠，照〈回覆規則〉先回頭問使用者，不要硬交。
+- **結束碼 2**：規格書或模板讀不到、不是 UTF-8，或參數打錯；先修路徑再跑。
+
+「[待補充]」的格數與是哪幾格每次都會印出來，怎麼告訴使用者見〈回覆規則〉。規格書必須原封不動引用使用者的話（例如原話就是「希望盡量快速」）時，可以加 `--no-vague` 只關掉含糊字眼檢查，其他檢查照跑。通過後再請使用者用瀏覽器打開。
+
+頁面的字型、圖示與「下載 PNG」都來自網路 CDN：離線時圖示會自動隱藏、只剩文字，PNG 按鈕會提示改用瀏覽器列印另存 PDF。需要完全離線的成品時，直接請使用者用列印另存 PDF。
 
 ## 9 個區塊
 
 | 編號 | 區塊 | 寫的時候注意 |
 | :-- | :-- | :-- |
 | 01 | 問題定義 | 用 5 Whys 追到根因，症狀和問題分開寫 |
-| 02 | 目標 | 每項標 P1 或 P2，P1 最多占七成 |
+| 02 | 目標 | 每項標 P1 或 P2（模板有 2 個 P1、1 個 P2 的位置），P1 最多占七成；P3「有更好」的項目不放這裡，改寫進區塊 08 排除範圍並註明 P3 |
 | 03 | 限制條件 | 資源多 100 倍也不會消失的條件，分物理、法規、行為、資源四種 |
 | 04 | 障礙 | 資源夠就能排除的阻礙，每項附上根因與波及範圍 |
 | 05 | 成功標準 | 不准出現含糊字眼，每條都要能量化、能驗證 |
@@ -168,12 +185,16 @@ description: "想釐清模糊問題、找根因或寫問題規格書時使用。
 
 | 不要寫 | 改寫成 |
 | :-- | :-- |
-| 盡量、盡可能、適當地 | 明確的數值 |
-| 快速、即時、很快 | 具體的時間 |
+| 盡量（儘量）、盡可能、適當 | 明確的數值 |
+| 快速、即時、很快、馬上 | 具體的時間 |
+| 大幅、顯著 | 具體的幅度，例如「從 8% 降到 3%」 |
 | 高品質、良好的、足夠的 | 量得出來的標準 |
 | 等等、之類的、相關的 | 把項目逐一列出 |
+| 應該能夠、可以考慮 | 改成「必須」，或明講不在範圍內 |
 | 經常、偶爾、有時候 | 具體的頻率 |
 | 很多、一些、大量 | 具體的數字 |
+
+有固定意思的正常用語不算：統計顯著、顯著性、經常性支出、很多元、不適當、不相關的、快速排序、快速篩檢、即時通訊、大量採購等。同一個逗號分句內已經用數字＋單位量化含糊字眼時，只會提醒、不判失敗：一是緊貼著（中間最多隔 4 個字，例如「即時（延遲 5 秒內）」），二是後面寫了目標（量化動詞＋到，例如「大幅降低客訴率到 5%」「縮短至 2 天」；比較詞，例如「低於 3%」「達到 90%」；或「24 小時以內」）。送到、提到、轉到這類一般動詞＋到不算目標。千分位逗號（3,000）不算分句。逗號另一邊的數字、和含糊字眼無關的數字（「快速完成後再請 12 位同仁」）、年份（2027 年）與序數（第 2 週）都不算量化。
 
 ## 互動指令
 
@@ -186,8 +207,10 @@ description: "想釐清模糊問題、找根因或寫問題規格書時使用。
 
 - 分析結果**不要**用純文字貼在對話裡。
 - **不要**一開口就連問一串問題，先分析再說（`/deep` 除外）。
-- 流程固定是：收到問題 → 直接分析 → 寫成 HTML 檔。
-- 對話裡只回兩樣東西：檔案路徑，加上一句話摘要（例如「最關鍵的障礙是 X，建議先走方案 A」）。
+- 流程固定是：收到問題 → 直接分析 → 寫成 HTML 檔 → 跑 `check_spec.py`，依結果回覆：
+  - **通過、沒有「[待補充]」**：回檔案路徑，加上一句話摘要（例如「最關鍵的障礙是 X，建議先走方案 A」）。
+  - **通過、有幾格「[待補充]」**：同上，再加一行列出還缺哪幾格（照檢查印出的欄位與區塊，換成白話說），請使用者有空補充。
+  - **「[待補充]」超過一半（結束碼 1）**：分析已經做過、只是資料不夠，這時才回頭問使用者。只問補得上那些格子的關鍵問題（最多 3 題），先不交檔案路徑；拿到答案後改檔、重跑檢查，再照上面兩種回覆。
 
 ## 語言
 
@@ -437,7 +460,7 @@ AGENT_LAZYPACK_RIGHTPROBLEM_COACH_REFERENCES_HC_GUIDE_MD_085E58C049
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/rightproblem-coach/references/template.html")"
 cat > "{{SYNC_ROOT}}/skills/rightproblem-coach/references/template.html" <<'AGENT_LAZYPACK_RIGHTPROBLEM_COACH_REFERENCES_TEMPLATE_HTML_1DA349A95E'
 <!doctype html>
-<html lang="zh-Hant-TW">
+<html lang="zh-TW">
 <head>
 <meta charset="utf-8">
 <title>問題規格書</title>
@@ -457,7 +480,7 @@ cat > "{{SYNC_ROOT}}/skills/rightproblem-coach/references/template.html" <<'AGEN
     07 實施計劃　 4 個步驟，各有標題與說明
     08 排除範圍　 3 項
     09 風險與假設 假設 2 項、風險 2 項
-  右上角按鈕用 html2canvas 把整張規格書存成 PNG。
+  右上角按鈕用 html2canvas 把整張規格書存成 PNG。字型、圖示與匯出元件都來自 CDN：離線時圖示會自動隱藏、版面只剩文字標題，PNG 按鈕會提示改用瀏覽器列印另存 PDF。
 -->
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?display=swap&family=Noto+Sans+TC:wght@400;500;700;900">
@@ -522,6 +545,9 @@ cat > "{{SYNC_ROOT}}/skills/rightproblem-coach/references/template.html" <<'AGEN
     font-family: var(--font);
     line-height: 1.7;
   }
+
+  /* 離線時圖示字型載入失敗，腳本會加上 no-icons，隱藏圖示避免英文圖示名蓋在標題上 */
+  .no-icons .mi { display: none; }
 
   /* 圖示：沿用 Material Icons Outlined 的連字寫法 */
   .mi {
@@ -936,17 +962,26 @@ cat > "{{SYNC_ROOT}}/skills/rightproblem-coach/references/template.html" <<'AGEN
 
 </main>
 
-<!-- html2canvas 1.4.1 是目前最新版；釘版本才能用 integrity 驗證檔案沒被竄改 -->
+<!-- 網址釘住 html2canvas 版本號，integrity 才能驗證檔案沒被竄改；要換版本時，網址與 integrity 雜湊一起換 -->
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
 <script>
   // 按下按鈕：先把按鈕藏起來，用 html2canvas 以兩倍解析度拍下整張規格書，再存成 PNG
   (function () {
+    // 圖示字型沒載入（多半是離線）：隱藏圖示，文字標題照常顯示
+    var root = document.documentElement;
+    function noIcons() { root.classList.add('no-icons'); }
+    if (document.fonts && document.fonts.load) {
+      document.fonts.load('18px "Material Icons Outlined"', 'download').then(function (f) {
+        if (!f || !f.length) { noIcons(); }
+      }).catch(noIcons);
+    } else { noIcons(); }
+
     var button = document.getElementById('savePng');
     var sheet = document.getElementById('sheet');
 
     button.addEventListener('click', function () {
       if (typeof window.html2canvas !== 'function') {
-        alert('PNG 匯出元件沒有載入，請確認網路連線後重新整理頁面。');
+        alert('PNG 匯出元件沒有載入（可能離線）。請連線後重新整理，或改用瀏覽器的列印功能另存 PDF。');
         return;
       }
       button.style.visibility = 'hidden';
@@ -974,6 +1009,678 @@ cat > "{{SYNC_ROOT}}/skills/rightproblem-coach/references/template.html" <<'AGEN
 </body>
 </html>
 AGENT_LAZYPACK_RIGHTPROBLEM_COACH_REFERENCES_TEMPLATE_HTML_1DA349A95E
+
+# rightproblem-coach/scripts/check_spec.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/rightproblem-coach/scripts/check_spec.py")"
+cat > "{{SYNC_ROOT}}/skills/rightproblem-coach/scripts/check_spec.py" <<'AGENT_LAZYPACK_RIGHTPROBLEM_COACH_SCRIPTS_CHECK_SPEC_PY_4955B4F127'
+#!/usr/bin/env python3
+"""檢查問題規格書 HTML 有沒有照模板填完整。
+
+用法：python3 check_spec.py <規格書.html> [--no-vague]
+
+檢查項目（格子清單一律從 references/template.html 讀出，不寫死）：
+  1. 9 個區塊標題都在。
+  2. 模板的 49 個格子逐格都在、都不是空白；方案表這類可以多列的地方，至少要有模板的列數。
+  3. 沒有留下模板的 {欄位名}，也沒有整格只寫一個 {某某}。內文的 /users/{id} 這類寫法不算。
+  4. 沒有 TODO、TBD、【待填】。
+  5. 「[待補充]」的格數與是哪幾格會印出來；超過一半判失敗（代表資訊根本不夠，該回頭問使用者）。
+  6. 含糊字眼（--no-vague 可關掉）。同一分句裡已經用「數字＋單位」量化它時只提醒、不判失敗：
+     緊貼（中間最多隔 4 個字，例如「即時（延遲 5 秒內）」），或後面寫了目標
+     （例如「大幅降低客訴率到 5%」「24 小時以內」）。年份與「第 N 週」這類序數不算。
+
+結束碼：0 通過（可能附提醒）；1 有缺區塊、缺格、空白格、未填佔位符、待填標記、
+        「[待補充]」過半或含糊字眼；2 檔案或模板讀不到、不是 UTF-8，或參數不對。
+"""
+import re
+import sys
+from dataclasses import dataclass, field
+from html.parser import HTMLParser
+from pathlib import Path
+
+TEMPLATE = Path(__file__).resolve().parent.parent / "references" / "template.html"
+
+PLACEHOLDER = re.compile(r"\{([A-Za-z0-9_一-鿿]+)\}")
+WHOLE_CELL_PLACEHOLDER = re.compile(r"^\{[^{}\s]+\}$")
+# 前後不能接英數或底線，才不會漏掉「TODO事項」也不會誤抓「TODOS」
+MARKERS = re.compile(r"(?<![A-Za-z0-9_])(?:TODO|TBD)(?![A-Za-z0-9_])|【待填】")
+PENDING = "待補充"
+
+# 含糊字眼：（SKILL 字眼表上的寫法, 正規表示式）。lookaround 排除的是有固定意思的正常用語。
+VAGUE = [
+    ("盡量", r"盡量"), ("儘量", r"儘量"), ("盡可能", r"[盡儘]可能"),
+    ("適當", r"(?<!不)適當"),
+    ("快速", r"(?<!不)快速(?!排序|傅立葉|道路|鍵|篩檢|檢測)"),
+    ("即時", r"即時(?!通訊|訊息)"), ("很快", r"很快(?![樂速])"), ("馬上", r"馬上"),
+    ("大幅", r"大幅"), ("顯著", r"(?<!統計)顯著(?!性|水準)"),
+    ("高品質", r"高品質"), ("良好的", r"良好的"), ("足夠的", r"足夠的"),
+    ("等等", r"等等"), ("之類的", r"之類的"), ("相關的", r"(?<!不)相關的"),
+    ("應該能夠", r"應該能夠"), ("可以考慮", r"可以考慮"),
+    ("經常", r"經常(?!性)"), ("偶爾", r"偶爾"), ("有時候", r"有時候"),
+    ("很多", r"很多(?!元)"), ("一些", r"一些"), ("大量", r"大量(?!採購)"),
+]
+VAGUE_RE = [(w, re.compile(p)) for w, p in VAGUE]
+# 含糊字眼在什麼情況下算「已經量化」（只提醒、不判失敗），兩種，都要在同一分句內：
+#   1. 緊貼：「數字＋單位」和含糊字眼中間最多隔 QUANT_GAP 個字，例如「即時（延遲 5 秒內）」「3 年內大幅降低」。
+#   2. 目標：含糊字眼後面接著「降低…到／低於…＋數字＋單位」或「數字＋單位＋內／以內／以下…」，
+#      例如「大幅降低客訴率到 5%」「快速回應 24 小時以內」。只看後面，因為目標寫在動作後面。
+# 「快速完成後再請 12 位同仁」兩種都不符合：數字隔太遠，也不是目標寫法，所以照擋。
+# 英文單位後面不能接英文字母（「3 steps」不是 3 秒）；年份（2027 年）與序數（第 2 週）不算量化。
+NUMBER = r"\d(?:[\d.]|[,，](?=\d))*"   # 千分位逗號（半形或全形）算數字的一部分
+QUANTIFIED = re.compile(
+    rf"(?<![\d.,，])({NUMBER})\s*(%|％|倍|秒|分鐘|分|小時|天|日|週|周|個?月|年|次|張|件|筆|人|位|名|個|"
+    r"元|萬|千|百|台|項|頁|字|行|(?:ms|sec|min|hrs?|s|h|KB|MB|GB|TB)(?![A-Za-z]))", re.I)
+# 分句：句號、逗號、頓號、冒號等；但夾在兩個數字中間的逗號與冒號（3,000、9:00）不切
+CLAUSE_SPLIT = re.compile(r"[。！？；!?;、\n]|(?<!\d)[，,：:]|[，,：:](?!\d)")
+QUANT_GAP = 4
+# 目標寫法（數字前面）有兩種：
+#   比較詞直接接數字：低於、高於、少於、多於、不超過、不低於、控制在、維持在、達到。
+#   量化動詞（降低、縮短、提升…）＋最多 6 字的指標名詞＋到／至，例如「降低客訴率到」「把處理時間縮短至」。
+#   中間出現並、後、再、和、及、與、跟、頓號就是換了一個動作，「增加人手並送到 3 個部門」不算。
+#   送到、提到、轉到、寄到這類一般動詞＋到，前面沒有量化動詞，也不算。
+TARGET_CMP = re.compile(r"(?:低於|高於|少於|多於|不超過|不低於|控制在|維持在|達到|達)\s*$")
+TARGET_TO = re.compile(r"(?:降低|降|減少|減|縮短|縮減|縮|提升|提高|增加|增長|成長|壓低|壓|拉高|拉低|擴大|擴充)"
+                       r"[^並後再和及與跟、]{0,6}?[到至]\s*$")
+# 目標寫法（數字後面）：數字＋單位＋內／以內／以下…，例如「24 小時以內」
+TARGET_AFTER = re.compile(r"^\s*(?:以內|之內|內|以下|以上|為止)")
+YEAR = re.compile(r"^(1[89]|2[01])\d\d$")
+
+INLINE = {"b", "i", "u", "em", "strong", "span", "a", "code", "mark", "small", "sub",
+          "sup", "font", "abbr", "cite", "q", "s", "time", "var", "kbd", "bdi", "bdo"}
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
+        "param", "source", "track", "wbr"}
+SKIP = {"script", "style", "template"}
+HEADER_LABEL = "頁首"
+
+
+class TemplateError(Exception):
+    pass
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _classes(attrs) -> str:
+    return " ".join(sorted((dict(attrs).get("class") or "").split()))
+
+
+class _Walker(HTMLParser):
+    """走一遍 HTML，收集：h2 標題、看得到的文字、屬性文字，以及每個「格子」的文字。
+
+    格子用 (所在區塊, 標籤, class) 當識別：所在區塊是 <header> 內的「頁首」，
+    或最近一個 <h2> 的文字。want=None 時（讀模板）記下含 {欄位名} 的最內層元素；
+    want 是集合時（讀規格書）收集所有符合識別的元素。格子裡面再包的格子不重複算。
+    """
+
+    def __init__(self, want=None):
+        super().__init__(convert_charrefs=True)
+        self.want = want
+        self.stack = []          # 每層：[tag, sig 或 None, 文字片段]
+        self.label = None
+        self.headings = []
+        self.visible = []
+        self.attr_text = []
+        self.cells = {}          # sig -> [文字, ...]
+        self.template_cells = {}  # sig -> [欄位名, ...]
+
+    def _skipping(self):
+        return any(e[0] in SKIP for e in self.stack)
+
+    def _in_cell(self):
+        return any(e[1] is not None for e in self.stack)
+
+    def handle_starttag(self, tag, attrs):
+        if self._skipping():
+            return
+        self.attr_text.extend(v for _, v in attrs if v)
+        if tag not in INLINE:
+            self.visible.append("\n")
+        if tag == "header":
+            self.label = HEADER_LABEL
+        if tag in VOID:
+            return
+        sig = None
+        if self.want is not None and not self._in_cell():
+            cand = (self.label, tag, _classes(attrs))
+            if cand in self.want:
+                sig = cand
+        self.stack.append([tag, sig, [], _classes(attrs)])
+
+    def handle_endtag(self, tag):
+        if tag in VOID:
+            return
+        idx = next((i for i in range(len(self.stack) - 1, -1, -1) if self.stack[i][0] == tag), None)
+        if idx is None:
+            return
+        while len(self.stack) > idx:
+            t, sig, parts, _ = self.stack.pop()
+            text = "".join(parts)
+            if t == "h2" and not self._skipping():
+                self.label = _norm(text)
+                self.headings.append(self.label)
+            if sig is not None:
+                self.cells.setdefault(sig, []).append(text)
+        if tag not in INLINE and not self._skipping():
+            self.visible.append("\n")
+
+    def handle_data(self, data):
+        if self._skipping():
+            return
+        self.visible.append(data)
+        for e in self.stack:
+            e[2].append(data)
+        if self.want is None and self.stack:
+            names = PLACEHOLDER.findall(data)
+            if names:
+                tag, _, _, cls = self.stack[-1]
+                sig = (self.label, tag, cls)
+                self.template_cells.setdefault(sig, []).extend(names)
+
+
+@dataclass
+class TemplateSpec:
+    sections: list
+    slots: dict                      # (區塊, 標籤, class) -> [欄位名, ...]，順序照模板
+    names: list = field(default_factory=list)
+
+
+def parse_template(src: str) -> TemplateSpec:
+    w = _Walker()
+    w.feed(src)
+    w.close()
+    sections = [h for h in w.headings if h]
+    names = [n for v in w.template_cells.values() for n in v]
+    if len(sections) < 9 or not names:
+        raise TemplateError(f"模板只讀到 {len(sections)} 個區塊、{len(names)} 個欄位，模板可能壞了")
+    return TemplateSpec(sections, w.template_cells, names)
+
+
+def load_template(path: Path = TEMPLATE) -> TemplateSpec:
+    try:
+        return parse_template(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as exc:
+        raise TemplateError(f"讀不到模板 {path}：{exc}") from exc
+
+
+def required_sections():
+    return load_template().sections
+
+
+def _quantified(text: str, start: int, end: int) -> bool:
+    """含糊字眼 text[start:end] 是否已經被同一分句裡的「數字＋單位」量化（規則見檔頭常數說明）。"""
+    lo = max((m.end() for m in CLAUSE_SPLIT.finditer(text, 0, start)), default=0)
+    hit = CLAUSE_SPLIT.search(text, end)
+    hi = hit.start() if hit else len(text)
+    for q in QUANTIFIED.finditer(text, lo, hi):
+        qs, qe = q.start(), q.end()
+        if q.group(2) == "年" and YEAR.match(re.sub(r"[,，]", "", q.group(1))):
+            continue  # 2027 年是時間點，不是幅度
+        if text[lo:qs].rstrip().endswith("第"):
+            continue  # 第 2 週是序數
+        gap = text[end:qs] if qs >= end else text[qe:start]  # 數字在後或在前
+        if len(re.sub(r"\s", "", gap)) <= QUANT_GAP:
+            return True
+        before = text[end:qs]
+        if qs >= end and (TARGET_CMP.search(before) or TARGET_TO.search(before)
+                          or TARGET_AFTER.match(text[qe:hi])):
+            return True
+    return False
+
+
+def check(raw: str, vague: bool = True, spec: TemplateSpec = None):
+    spec = spec or load_template()
+    w = _Walker(want=set(spec.slots))
+    w.feed(raw)
+    w.close()
+    headings = set(w.headings)
+    names = set(spec.names)
+
+    missing = [s for s in spec.sections if s not in headings]
+    lost, blank, invented, pending = [], [], [], []
+    total = 0
+    for sig, fields in spec.slots.items():
+        texts = w.cells.get(sig, [])
+        lost.extend(fields[len(texts):])
+        for i, t in enumerate(texts):
+            label = fields[i] if i < len(fields) else f"{sig[0]}第 {i + 1} 格"
+            total += 1
+            s = _norm(t)
+            if not s:
+                blank.append(label)
+            elif PENDING in s:
+                pending.append(f"{label}（{sig[0]}）")
+            elif WHOLE_CELL_PLACEHOLDER.match(s):
+                invented.append(s)  # 整格只有一個 {某某}：模板欄位或自創的都算沒填
+
+    text = "".join(w.visible)
+    attrs = " ".join(w.attr_text)
+    left = {f"{{{n}}}" for n in PLACEHOLDER.findall(text) + PLACEHOLDER.findall(attrs) if n in names}
+    placeholders = sorted(left | set(invented))
+    markers = sorted({m.group(0) for m in MARKERS.finditer(text)})
+
+    hits, warns = set(), set()
+    if vague:
+        for word, r in VAGUE_RE:
+            for m in r.finditer(text):
+                (warns if _quantified(text, m.start(), m.end()) else hits).add(word)
+        warns -= hits
+    return {
+        "missing": missing, "lost": lost, "blank": blank, "placeholders": placeholders,
+        "markers": markers, "vague": sorted(hits), "vague_warn": sorted(warns),
+        "pending": pending, "total": total,
+    }
+
+
+def main(argv):
+    if "--help" in argv or "-h" in argv:
+        print(__doc__)
+        return 0
+    args = [a for a in argv[1:] if not a.startswith("--")]
+    unknown = [a for a in argv[1:] if a.startswith("--") and a != "--no-vague"]
+    if len(args) != 1 or unknown:
+        print(__doc__)
+        return 2
+    try:
+        raw = Path(args[0]).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"讀不到檔案或不是 UTF-8：{exc}")
+        return 2
+    try:
+        r = check(raw, vague="--no-vague" not in argv)
+    except TemplateError as exc:
+        print(exc)
+        return 2
+
+    if r["missing"]:
+        print("缺少區塊（空檔也算）：" + "、".join(r["missing"]))
+    if r["lost"]:
+        print("格子不見了（模板有、規格書沒有）：" + "、".join(r["lost"]))
+    if r["blank"]:
+        print("空白格子（寫不出來請填「[待補充]」）：" + "、".join(r["blank"]))
+    if r["placeholders"]:
+        print("未填的佔位符：" + "、".join(r["placeholders"]))
+    if r["markers"]:
+        print("待填標記：" + "、".join(r["markers"]))
+    if r["vague"]:
+        print("含糊字眼（請改成可量化的寫法）：" + "、".join(r["vague"]))
+    fail = any(r[k] for k in ("missing", "lost", "blank", "placeholders", "markers", "vague"))
+    if r["pending"]:
+        n = len(r["pending"])
+        over = n * 2 > r["total"]
+        print(f"「[待補充]」：{n}／{r['total']} 格"
+              + ("，超過一半，資訊不夠，先回頭問使用者" if over else "")
+              + "：" + "、".join(r["pending"]))
+        fail = fail or over
+    if r["vague_warn"]:
+        print("提醒（同一分句已用數字＋單位量化，只提醒不擋）：" + "、".join(r["vague_warn"]))
+    if fail:
+        return 1
+    print("通過：區塊與格子齊全，沒有未填佔位符、待填標記與含糊字眼")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
+AGENT_LAZYPACK_RIGHTPROBLEM_COACH_SCRIPTS_CHECK_SPEC_PY_4955B4F127
+
+# rightproblem-coach/tests/test_check_spec.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/rightproblem-coach/tests/test_check_spec.py")"
+cat > "{{SYNC_ROOT}}/skills/rightproblem-coach/tests/test_check_spec.py" <<'AGENT_LAZYPACK_RIGHTPROBLEM_COACH_TESTS_TEST_CHECK_SPEC_PY_E2F971BC41'
+"""check_spec.py 的測試：一律跑整支指令（subprocess），用模板填出來的規格書當樣本。"""
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "scripts" / "check_spec.py"
+TEMPLATE = ROOT / "references" / "template.html"
+SKILL = ROOT / "SKILL.md"
+sys.path.insert(0, str(ROOT / "scripts"))
+import check_spec  # noqa: E402
+
+TPL = TEMPLATE.read_text(encoding="utf-8")
+
+# 一份正常填好的規格書：每格都有具體內容、沒有含糊字眼
+VALUES = {
+    "generated_time": "2026-12-12 10:30", "problem_level": "團隊流程",
+    "complexity": "中（3 個部門、2 套系統）",
+    "current_situation": "客服每週收到 120 張重複工單，平均處理時間 2.5 天，客訴率 8%。",
+    "pain_point_1": "同一客戶在 3 個管道各開 1 張單", "pain_point_2": "週一早上積壓 60 張",
+    "pain_point_3": "主管看不到每張單卡在哪一關",
+    "goal_p1_1": "重複工單在 2027-03-31 前降到每週 20 張以下",
+    "goal_p1_2": "平均處理時間在 2027-03-31 前縮短到 1 天內",
+    "goal_p2_1": "主管每天 9:00 收到積壓報表",
+    "constraint_1": "法規：個資只能存在台灣機房", "constraint_2": "行為：每天只能撥出 30 分鐘受訓",
+    "constraint_3": "資源：CRM 合約到 2027 年底",
+    "obstacle_1": "3 個管道沒有共同客戶編號", "obstacle_1_root_cause": "各管道由不同廠商建置",
+    "obstacle_1_impact": "重複工單、統計失真",
+    "obstacle_2": "分派規則只存在資深客服腦中", "obstacle_2_root_cause": "沒有寫成文件",
+    "obstacle_2_impact": "新人上手要 6 週",
+    "success_criteria_1": "連續 4 週重複工單每週少於 20 張",
+    "success_criteria_2": "處理時間中位數 1 天以內",
+    "success_criteria_3": "積壓報表連續 20 個工作日 9:00 前寄出",
+    "solution_a_name": "建立共同客戶編號", "solution_a_solve": "重複工單、統計失真",
+    "solution_a_difficulty": "中", "solution_a_cost": "NT$ 15 萬",
+    "solution_b_name": "人工每日合併工單", "solution_b_solve": "重複工單",
+    "solution_b_difficulty": "低", "solution_b_cost": "每月 40 小時人力",
+    "solution_c_name": "換新 CRM", "solution_c_solve": "3 個痛點", "solution_c_difficulty": "高",
+    "solution_c_cost": "NT$ 300 萬",
+    "step_1_title": "盤點客戶欄位", "step_1_desc": "第 1 週完成欄位對照表",
+    "step_2_title": "訂出合併規則", "step_2_desc": "以手機號碼與 Email 比對",
+    "step_3_title": "寫下分派規則", "step_3_desc": "訪談 2 位資深客服",
+    "step_4_title": "上線積壓報表", "step_4_desc": "第 4 週起每天 9:00 寄出",
+    "exclusion_1": "不更換 CRM", "exclusion_2": "不處理電話語音系統",
+    "exclusion_3": "P3：客戶滿意度問卷改版",
+    "assumption_1": "客戶在 3 個管道留的手機號碼一致", "assumption_2": "資深客服願意花 2 小時受訪",
+    "risk_1": "廠商 API 每天限 1,000 次呼叫", "risk_2": "IT 部門排程已滿到 1 月中",
+}
+
+
+def fill(values=None, **override):
+    vals = dict(VALUES if values is None else values)
+    vals.update(override)
+    out = TPL
+    for k, v in vals.items():
+        out = out.replace("{" + k + "}", v)
+    return out
+
+
+GOOD = fill()
+
+
+def run_bytes(data, *flags):
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "x.html"
+        p.write_bytes(data)
+        return subprocess.run([sys.executable, "-I", str(SCRIPT), str(p), *flags],
+                              capture_output=True, text=True)
+
+
+def run(body, *flags):
+    return run_bytes(body.encode("utf-8"), *flags)
+
+
+def with_text(extra):
+    """在區塊 01 的「現況」格加一句話，模擬使用者寫進規格書的內容。"""
+    # 先填好再插入，免得插入的 {欄位名} 又被 fill() 換掉
+    cur = VALUES["current_situation"]
+    return GOOD.replace(cur, cur + extra, 1)
+
+
+class Template(unittest.TestCase):
+    def test_nine_sections_from_template(self):
+        secs = check_spec.required_sections()
+        self.assertEqual(len(secs), 9)
+        self.assertEqual(secs[0], "問題定義")
+        self.assertEqual(secs[-1], "風險與假設")
+
+    def test_template_has_49_cells(self):
+        spec = check_spec.load_template()
+        self.assertEqual(len(spec.names), 49)
+        self.assertEqual(set(spec.names), set(VALUES))
+        self.assertEqual(sum(len(v) for v in spec.slots.values()), 49)
+
+    def test_raw_template_fails(self):
+        r = run(TPL)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("未填的佔位符", r.stdout)
+
+    def test_template_comment_h2_and_entity_heading(self):
+        # L1：模板註解裡多一個 <h2> 不能擠掉第 9 個區塊；標題裡的 &amp; 要先還原再比對
+        tpl = TPL.replace("<!--", "<!-- <h2>註解標題</h2>", 1)
+        tpl = tpl.replace("<h2>風險與假設</h2>", "<h2>風險 &amp; 假設</h2>")
+        spec = check_spec.parse_template(tpl)
+        self.assertEqual(len(spec.sections), 9)
+        self.assertEqual(spec.sections[-1], "風險 & 假設")
+        good = fill().replace("<h2>風險與假設</h2>", "<h2>風險 &amp; 假設</h2>")
+        missing = check_spec.check(good, spec=spec)["missing"]
+        self.assertEqual(missing, [])
+
+    def test_unreadable_template_is_error_not_fallback(self):
+        # L1：讀不到模板時不默默改用寫死清單
+        with self.assertRaises(check_spec.TemplateError):
+            check_spec.load_template(Path("/nonexistent/template.html"))
+        with self.assertRaises(check_spec.TemplateError):
+            check_spec.parse_template("<html><h2>只有一個</h2></html>")
+
+
+class Cells(unittest.TestCase):
+    def test_good_passes(self):
+        r = run(GOOD)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("通過", r.stdout)
+
+    def test_empty_and_bare_html_fail(self):
+        self.assertEqual(run("").returncode, 1)
+        self.assertEqual(run("<html></html>").returncode, 1)
+
+    def test_blank_cells_fail(self):
+        # M1：欄位換成空字串
+        r = run(fill({k: "" for k in VALUES}))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("空白格子", r.stdout)
+        r = run(fill(risk_2="  "))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("risk_2", r.stdout)
+
+    def test_headings_only_fails(self):
+        # M1：只剩 9 個 <h2>
+        body = "".join(f"<h2>{s}</h2>" for s in check_spec.required_sections())
+        r = run(body)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("格子不見了", r.stdout)
+
+    def test_all_pending_fails_and_reports_count(self):
+        # M1：全部填「[待補充]」
+        r = run(fill({k: "[待補充]" for k in VALUES}))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("49／49", r.stdout)
+
+    def test_few_pending_passes_with_count(self):
+        r = run(fill(risk_2="[待補充]", assumption_2="[待補充]"))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("2／49", r.stdout)
+        # N4：印出是哪幾格，回報時才講得出缺什麼
+        self.assertIn("risk_2（風險與假設）", r.stdout)
+        self.assertIn("assumption_2（風險與假設）", r.stdout)
+
+    def test_pending_over_half_fails(self):
+        keys = list(VALUES)
+        half = fill(**{k: "[待補充]" for k in keys[:24]})
+        self.assertEqual(run(half).returncode, 0)
+        over = fill(**{k: "[待補充]" for k in keys[:25]})
+        self.assertEqual(run(over).returncode, 1)
+
+    def test_solution_table_needs_three_rows(self):
+        third = re.search(r"\s*<tr>\s*<td class=\"opt-name\">換新 CRM.*?</tr>", GOOD, flags=re.S)
+        r = run(GOOD.replace(third.group(0), ""))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("solution_c_name", r.stdout)
+
+    def test_fourth_solution_row_and_inline_tags_ok(self):
+        row = ('<tr><td class="opt-name">外包</td><td class="opt-fix">分派</td>'
+               '<td class="opt-level">中</td><td class="opt-price">NT$ 8 萬</td></tr>')
+        body = GOOD.replace("</tbody>", row + "</tbody>")
+        body = body.replace(VALUES["risk_1"], "<b>廠商 API</b> 每天限 1,000 次呼叫")
+        r = run(body)
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_missing_section_fails(self):
+        r = run(GOOD.replace("<h2>障礙</h2>", ""))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("障礙", r.stdout)
+
+
+class Placeholders(unittest.TestCase):
+    def test_unfilled_template_names(self):
+        for bad in ["{risk_2}", "&#123;risk_1&#125;", "{<b>risk_1</b>}",
+                    '<i title="{goal_p1_1}">a</i>']:
+            r = run(with_text(bad))
+            self.assertEqual(r.returncode, 1, bad)
+            self.assertIn("未填的佔位符", r.stdout, bad)
+
+    def test_whole_cell_invented_placeholder(self):
+        for bad in ["{TITLE}", "{目標}"]:
+            r = run(fill(risk_2=bad))
+            self.assertEqual(r.returncode, 1, bad)
+
+    def test_braces_in_normal_text_ok(self):
+        # M2：/users/{id} 這類正常寫法不是佔位符
+        for ok in ["，API 路徑 /users/{id}", "，設定值 {timeout}"]:
+            r = run(with_text(ok))
+            self.assertEqual(r.returncode, 0, (ok, r.stdout))
+
+    def test_placeholder_in_comment_or_script_ignored(self):
+        r = run(GOOD.replace("</body>", "<!-- {risk_1} --><script>var x={risk_2};</script></body>"))
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+
+class Markers(unittest.TestCase):
+    def test_markers(self):
+        for bad in ["TODO", "TBD", "【待填】", "TODO事項", "先TBD"]:
+            r = run(with_text(bad))
+            self.assertEqual(r.returncode, 1, bad)
+            self.assertIn("待填標記", r.stdout, bad)
+
+    def test_marker_inside_word_ok(self):
+        for ok in ["TODOS 清單", "MyTODO"]:
+            self.assertEqual(run(with_text(ok)).returncode, 0, ok)
+
+
+class Vague(unittest.TestCase):
+    def test_vague_hits_and_split_tags(self):
+        for bad in ["，盡量處理", "，儘量處理", "，大幅提升", "，效果顯著", "，適當調整",
+                    "，盡<b>量</b>處理", "，經常當機", "，很多客戶抱怨", "，快速回應"]:
+            r = run(with_text(bad))
+            self.assertEqual(r.returncode, 1, (bad, r.stdout))
+        self.assertEqual(run(with_text("，盡量處理"), "--no-vague").returncode, 0)
+
+    def test_vague_false_positives(self):
+        # M2：正常用語不擋
+        for ok in ["，很快樂", "，快速排序", "，不相關的資料", "，統計顯著", "，顯著性檢定",
+                   "，經常性支出", "，很多元", "，不適當的內容", "，快速篩檢", "，大量採購"]:
+            r = run(with_text(ok))
+            self.assertEqual(r.returncode, 0, (ok, r.stdout))
+
+    def test_vague_with_number_is_warning_only(self):
+        # M2：同句已有數字＋單位只提醒，不判失敗
+        for ok in ["。即時（延遲 5 秒內）", "。回應時間大幅縮短到 2 小時"]:
+            r = run(with_text(ok))
+            self.assertEqual(r.returncode, 0, (ok, r.stdout))
+            self.assertIn("提醒", r.stdout, ok)
+        # 數字在別句不算
+        r = run(with_text("。要即時處理"))
+        self.assertEqual(r.returncode, 1, r.stdout)
+
+    def test_unrelated_number_does_not_excuse_vague(self):
+        # N1：逗號另一邊的數字、年份、序數、英文單字開頭的 s／h 都不算在量化含糊字眼
+        cases = [
+            fill(goal_p1_1="客訴率目前 8%，希望盡量降低"),
+            fill(goal_p1_1="2027 年前大幅改善客服品質"),
+            fill(step_1_desc="分 3 steps 快速完成"),
+            fill(step_1_desc="成本 5 萬、快速上線"),
+            fill(step_1_desc="第 2 週快速上線"),
+            fill(step_1_desc="快速完成後再請 12 位同仁試用新版系統"),
+            fill(step_1_desc="3 hours 後快速回報"),
+        ]
+        for body in cases:
+            r = run(body)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertIn("含糊字眼（", r.stdout)
+
+    def test_thousands_separator_does_not_split_clause(self):
+        # 中 3：千分位逗號（半形、全形）不能把「3,000 筆」切成兩個分句
+        for ok in ["每週大量 3,000 筆工單先合併", "每週大量 3，000 筆工單先合併",
+                   "每週大量 3000 筆工單先合併"]:
+            r = run(fill(step_1_desc=ok))
+            self.assertEqual(r.returncode, 0, (ok, r.stdout))
+            self.assertIn("提醒", r.stdout, ok)
+        # 一般逗號（後面不是數字）照樣切：數字在另一個分句，不能替含糊字眼量化
+        r = run(fill(step_1_desc="每週大量工單，共 3,000 筆"))
+        self.assertEqual(r.returncode, 1, r.stdout)
+
+    def test_target_quantity_later_in_clause_is_warning_only(self):
+        # 低 7：同一分句內「到／至／低於…＋數字＋單位」或「數字＋單位＋內／以下…」是在量化目標
+        for ok in ["大幅降低客訴率到 5%", "快速把處理時間縮短至 2 天", "盡量讓客訴率低於 3%",
+                   "快速回應客戶的所有工單 24 小時以內"]:
+            r = run(fill(step_1_desc=ok))
+            self.assertEqual(r.returncode, 0, (ok, r.stdout))
+            self.assertIn("提醒", r.stdout, ok)
+        for bad in ["快速完成後再請 12 位同仁", "快速收到客戶寄來的 3 張回覆",
+                    "客訴率降低到 5%，大幅改善", "大幅改善客服品質並招募 5 人",
+                    "快速處理散落在 3 個管道的工單"]:
+            r = run(fill(step_1_desc=bad))
+            self.assertEqual(r.returncode, 1, (bad, r.stdout))
+
+    def test_generic_verb_plus_dao_is_not_target(self):
+        # 一般動詞＋到（送到、提到、轉到…）不是目標寫法；量化動詞＋到才是
+        for bad in ["快速處理並送到 3 個部門", "大幅改善流程並提到 3 次",
+                    "大量工單合併後轉到 2 位主管", "快速增加人手並送到 3 個部門",
+                    "盡量整理資料後寄到 4 位主管"]:
+            r = run(fill(step_1_desc=bad))
+            self.assertEqual(r.returncode, 1, (bad, r.stdout))
+        for ok in ["大幅降低客訴率到 5%", "快速把處理時間縮短至 2 天", "大幅提高轉換率到 12%",
+                   "盡量把等待時間減少到 10 分鐘", "大幅提升滿意度達到 90%"]:
+            r = run(fill(step_1_desc=ok))
+            self.assertEqual(r.returncode, 0, (ok, r.stdout))
+            self.assertIn("提醒", r.stdout, ok)
+
+    def test_adjacent_quantity_is_warning_only(self):
+        for ok in ["盡量在 3 天內完成", "3 年內大幅降低", "回應 5s 內即時更新",
+                   "即時（延遲 5 秒內）"]:
+            r = run(fill(step_1_desc=ok))
+            self.assertEqual(r.returncode, 0, (ok, r.stdout))
+            self.assertIn("提醒", r.stdout, ok)
+
+    def test_skill_table_lists_every_vague_word(self):
+        # L3／M2：SKILL 的字眼表要和程式一致
+        skill = SKILL.read_text(encoding="utf-8")
+        table = skill.split("## 含糊字眼一律換掉", 1)[1].split("\n## ", 1)[0]
+        for word, _ in check_spec.VAGUE:
+            self.assertIn(word, table, word)
+
+
+class Cli(unittest.TestCase):
+    def test_non_utf8_exit_2(self):
+        r = run_bytes(b"\xff\xfe\xfa bad")
+        self.assertEqual(r.returncode, 2)
+        self.assertNotIn("Traceback", r.stderr)
+
+    def test_missing_file_and_help(self):
+        r = subprocess.run([sys.executable, "-I", str(SCRIPT), "/nonexistent.html"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+        r = subprocess.run([sys.executable, "-I", str(SCRIPT), "--help"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0)
+
+    def test_skill_documents_exit_codes_and_flag(self):
+        skill = SKILL.read_text(encoding="utf-8")
+        for s in ["結束碼 2", "--no-vague", "[待補充]"]:
+            self.assertIn(s, skill, s)
+
+    def test_reply_rules_match_check_flow(self):
+        # N4：回覆規則要和檢查流程一致：流程含跑檢查，待補充過半要先問，回報要列缺的格
+        skill = SKILL.read_text(encoding="utf-8")
+        rules = skill.split("## 回覆規則", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("check_spec.py", rules)
+        self.assertIn("超過一半", rules)
+        self.assertIn("[待補充]", rules)
+        self.assertNotIn("只回兩樣東西", rules)
+
+
+class TemplateWording(unittest.TestCase):
+    def test_no_latest_version_claim(self):
+        # L4：模板不寫「目前最新版」
+        self.assertNotIn("最新版", TPL)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_RIGHTPROBLEM_COACH_TESTS_TEST_CHECK_SPEC_PY_E2F971BC41
 
 test -f "{{SYNC_ROOT}}/skills/rightproblem-coach/SKILL.md" && echo "rightproblem-coach installed for Codex, Claude, and AntiGravity"
 ````

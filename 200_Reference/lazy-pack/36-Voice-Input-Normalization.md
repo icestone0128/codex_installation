@@ -91,7 +91,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-input-normalization/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/voice-input-normalization/SKILL.md" <<'AGENT_LAZYPACK_VOICE_INPUT_NORMALIZATION_SKILL_MD_0E95F5A366'
 ---
 name: voice-input-normalization
-description: "Use to install, audit or package speech-to-text and voice-input rules across the agents."
+description: "觸發：語音輸入、聽寫錯字、語音轉文字（STT）誤辨識；在 Codex、Claude、AntiGravity 安裝、稽核或打包語音輸入理解規則時使用。"
 metadata:
   short-description: Install speech-to-text correction rules
 ---
@@ -104,9 +104,11 @@ Use this skill when the user wants AI agents to interpret speech-to-text mistake
 
 - Only modify user-level global settings when the user explicitly asks for installation or removal.
 - Never overwrite a full config file. Use controlled-block upsert or a dedicated rule file.
-- Always create timestamped backups before changing existing files. Backups are plain copies with a fresh modification time, so an mtime-based retention cleanup does not delete them early. They land next to each changed file by default; pass `--backup-dir <folder>` to collect them elsewhere. On a machine with the shared assistant layer, use `--backup-dir "{{SYNC_ROOT}}/backups"`.
+- Always create timestamped backups before changing existing files. Backups are plain copies with a fresh modification time, so an mtime-based retention cleanup does not delete them early. They land next to each changed file by default; pass `--backup-dir <folder>` to collect them elsewhere (use it for Claude, so no `.bak-*` file sits inside `{{CLAUDE_HOME}}/rules/`; the next-to-file name does not end in `.md`, so it is not loaded as a rule, but a separate folder is cleaner). On a machine with the shared assistant layer, use `--backup-dir "{{SYNC_ROOT}}/backups"`.
 - Never write the shared rules master through an agent entry. Each target is resolved first; when it is a symlink whose real file is `core-rules.md`, or whose real file sits outside that agent's own home folder, the script reports `skipped` and leaves it alone. Adding the block to the shared rules file is a separate proposal the user approves and makes once in the master copy.
 - Two entries that resolve to the same real file are handled once.
+- On the shared assistant layer, `core-rules.md`〈語音輸入的理解〉 already carries this rule for every agent entry, so the installer reports a shared master that already has an equivalent heading as covered and no longer asks for a proposal. An equivalent heading is an ATX, setext or bold-only heading whose text, after numbering and brackets are stripped, is exactly `語音輸入的理解` or `語音輸入文字正規化` (one trailing note in parentheses is allowed, unless the note starts by marking the section as retired, such as `已停用`, `停用中`, `廢止`, `deprecated`, `removed` or `obsolete`; a note like `含移除口頭禪` only describes the content and still counts); a section that only starts with those words does not count.
+- When `{{CLAUDE_HOME}}/CLAUDE.md` already loads such a heading, the installer does not create Claude's dedicated rules file: it reports Claude as `skipped`, because a second copy would load next to `CLAUDE.md`. An earlier duplicate is left alone and reported; remove just that copy with `--remove --only claude --apply` (see〈Uninstall〉). Pass `--force-claude-rules` only when the user explicitly wants the extra copy. Only `CLAUDE.md` counts here: a covered Codex or Gemini entry does not reach Claude, so Claude still gets its rules file. `--remove` is not affected and still removes a duplicate.
 - Do not print full config files, tokens, cookies, OAuth credentials, API keys, or passwords.
 - Do not change models, providers, MCP servers, connector permissions, login settings, or project-local files.
 - If only one controlled-block marker is present, stop and report the malformed file.
@@ -121,13 +123,21 @@ python3 "{{SYNC_ROOT}}/skills/voice-input-normalization/scripts/install_voice_in
 ```
 
 3. Show the Codex, Claude, and AntiGravity targets plus any optional detected Agent surfaces. The dry-run prints each target's resolved real path; point out every `skipped` entry and why.
-4. Apply only after the user confirms:
+4. Apply only after the user confirms. Pick the variant that matches the dry-run:
 
-```bash
-python3 "{{SYNC_ROOT}}/skills/voice-input-normalization/scripts/install_voice_input_normalization.py" --apply --backup-dir "{{SYNC_ROOT}}/backups"
-```
+   - **With the shared assistant layer** (the dry-run shows Codex, Claude and AntiGravity as `skipped` and covered): those three need no change. Run `--apply` only when another target still shows a change, for example a detected OpenCode. Keep the backups in the shared folder:
 
-Without the shared assistant layer, drop `--backup-dir` and the backups stay next to each file.
+     ```bash
+     python3 "{{SYNC_ROOT}}/skills/voice-input-normalization/scripts/install_voice_input_normalization.py" --apply --backup-dir "{{SYNC_ROOT}}/backups"
+     ```
+
+     Claude stays `skipped` on that run; do not add `--force-claude-rules` unless the user asks for a second copy.
+
+   - **Without the shared assistant layer** (a plain machine; the targets show `would create` or `would update`): apply, and the backups stay next to each file:
+
+     ```bash
+     python3 "{{SYNC_ROOT}}/skills/voice-input-normalization/scripts/install_voice_input_normalization.py" --apply
+     ```
 
 5. Verify marker counts and config syntax using the script output.
 6. Tell the user which agents require restart or a fresh session.
@@ -137,29 +147,43 @@ Without the shared assistant layer, drop `--backup-dir` and the backups stay nex
 - Codex: `{{CODEX_HOME}}/AGENTS.md`.
 - Claude Code: `{{CLAUDE_HOME}}/rules/voice-input-normalization.md`.
 - AntiGravity / Gemini: `{{GEMINI_HOME}}/GEMINI.md`.
-- OpenCode: `{{HOME}}/.config/opencode/instructions/voice-input-normalization.md` and `{{HOME}}/.config/opencode/opencode.json` when OpenCode is detected.
+- OpenCode (`{{HOME}}` here means the user's home folder, not one of the path constants in core-rules): `{{HOME}}/.config/opencode/instructions/voice-input-normalization.md` and `{{HOME}}/.config/opencode/opencode.json` when OpenCode is detected.
 
 The first three targets are always prepared, even when the matching app binary
 is not installed yet, so a new machine remains future-ready.
+
+The marker name `SENSEBAR_VOICE_INPUT_NORMALIZATION_V1` is an old brand name kept on purpose: renaming it would make already installed blocks unfindable, so an update would add a second block and a removal would miss the first. Do not rename it.
+
+## Agent execution notes
+
+- Shared steps: every agent runs the same script with the same flags (`--dry-run` first, then `--apply`, `--force-claude-rules` only on explicit request) and reports the same result lines.
+- Codex adapter: run the script from the terminal. In a read-only sandbox only `--dry-run` works; `--apply` needs `{{CODEX_HOME}}`, `{{CLAUDE_HOME}}` and `{{GEMINI_HOME}}` to be writable, so otherwise hand the command to the user.
+- Claude adapter: run the script with Bash. When a permission prompt blocks `--apply`, show the command and let the user run or approve it.
+- AntiGravity adapter: run the script in the terminal tool. Without terminal access, show the dry-run command for the user to run, then continue from its output.
 
 ## Verification
 
 Run the tests before shipping changes to the script. They build a throwaway home folder and never touch the real one:
 
 ```bash
-# needs pytest; on a machine with the shared Python tools use python-tools-python instead of python3
-python3 -m pytest -q -p no:cacheprovider "{{SYNC_ROOT}}/skills/voice-input-normalization/scripts/test_install_voice_input_normalization.py"
+# needs pytest; python-tools-python is the shared Python tools runtime (plain python3 has no pytest)
+python-tools-python -m pytest -q -p no:cacheprovider "{{SYNC_ROOT}}/skills/voice-input-normalization/scripts/test_install_voice_input_normalization.py"
 ```
 
 For a manual check, use `--home <temporary folder>`; never test `--apply` against the real home.
 
 ## Uninstall
 
-Use the same script with `--remove --apply`. It removes only the managed block and the OpenCode `instructions` entry, and preserves unrelated settings. A dedicated rule file (Claude's `rules/voice-input-normalization.md`, OpenCode's `instructions/voice-input-normalization.md`) that holds nothing else afterwards is moved to the Trash with the `trash` command; without that command the empty file stays and the result says so. Shared entry files such as `AGENTS.md` or `GEMINI.md` are never deleted. A missing `opencode.json` is reported as skipped, not created. A file whose markers are damaged or out of order, or that is not UTF-8, is reported as failed and left unchanged; a target that is already current is not rewritten or backed up again.
+Use the same script with `--remove --apply`. Without `--only` it removes the rule from **every** detected agent, OpenCode included. To take it out of one agent only, add `--only <agent>` (`codex`, `claude`, `gemini` or `antigravity` for the same target, `opencode`; repeat the flag for several). `--only` limits an install the same way. It removes only the managed block and the OpenCode `instructions` entry, and preserves unrelated settings. A dedicated rule file (Claude's `rules/voice-input-normalization.md`, OpenCode's `instructions/voice-input-normalization.md`) that holds nothing else afterwards is moved to the Trash with the `trash` command; without that command the empty file stays and the result says so. Shared entry files such as `AGENTS.md` or `GEMINI.md` are never deleted. A missing `opencode.json` is reported as skipped, not created. A file whose markers are damaged or out of order, or that is not UTF-8, is reported as failed and left unchanged; a target that is already current is not rewritten or backed up again.
 
 ```bash
+# every detected agent
 python3 "{{SYNC_ROOT}}/skills/voice-input-normalization/scripts/install_voice_input_normalization.py" --remove --apply
+# only the duplicate Claude rules file on a shared-layer machine; OpenCode and the others stay
+python3 "{{SYNC_ROOT}}/skills/voice-input-normalization/scripts/install_voice_input_normalization.py" --remove --only claude --apply
 ```
+
+Run the same command with `--dry-run` in place of `--apply` first and check that only the intended agent is listed.
 AGENT_LAZYPACK_VOICE_INPUT_NORMALIZATION_SKILL_MD_0E95F5A366
 
 # voice-input-normalization/agents/openai.yaml
@@ -176,7 +200,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-input-normalization/references/n
 cat > "{{SYNC_ROOT}}/skills/voice-input-normalization/references/normalization-rules.md" <<'AGENT_LAZYPACK_VOICE_INPUT_NORMALIZATION_REFERENCES_NORMALIZATION_RULES_MD_CC249321DA'
 # Voice Input Normalization Rules
 
-This reference adapts `AGENT_SETUP_語音輸入文字正規化_跨Agent全域安裝.md` into shared Codex, Claude, and AntiGravity instructions.
+This reference holds the shared Codex, Claude, and AntiGravity instructions that the installer writes. `{{HOME}}` below means the user's home folder. The marker name keeps its old brand prefix on purpose so installed blocks stay findable.
 
 ## Managed Block
 
@@ -233,6 +257,7 @@ from __future__ import annotations
 # Standard library only, so it runs on a fresh machine before any setup.
 import argparse
 import json
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -317,6 +342,97 @@ def backup_file(path: Path, backup_dir: Path | None = None) -> str:
 
 
 SHARED_RULES_NAME = "core-rules.md"
+# 主檔已有這類標題時，等於本規則已涵蓋；不必再叫人提案。
+EQUIVALENT_HEADINGS = ("語音輸入的理解", "語音輸入文字正規化")
+
+
+WRAPPERS = {"〈": "〉", "<": ">", "《": "》", "「": "」", "【": "】", "[": "]", "（": "）", "(": ")"}
+
+
+def heading_core(title: str) -> str:
+    """Strip emphasis, numbering (1. / 三、 / (2)) and one pair of title brackets around a heading."""
+    t = title.strip()
+    while True:
+        before = t
+        m = re.fullmatch(r"(\*\*|__)(.+)\1", t)
+        if m:
+            t = m.group(2).strip()
+        t = re.sub(r"^(?:[0-9]+(?:\.[0-9]+)*|[一二三四五六七八九十]+)[.、)）:：]?\s*", "", t)
+        t = re.sub(r"^[（(]\s*(?:[0-9]+|[一二三四五六七八九十]+)\s*[)）]\s*", "", t)
+        if len(t) >= 2 and WRAPPERS.get(t[0]) == t[-1]:
+            t = t[1:-1].strip()
+        t = t.rstrip("：: \t")
+        if t == before:
+            return t
+
+
+def heading_candidates(text: str):
+    """Yield heading titles: ATX (`## x`), setext (`x` over `===`/`---`) and a line that is only bold text.
+
+    Fenced code blocks are skipped; list items, quotes and table rows never count.
+    """
+    fence = None
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        m = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+        if m:
+            mark = m.group(1)[0]
+            fence = mark if fence is None else (None if fence == mark else fence)
+            continue
+        if fence:
+            continue
+        h = re.match(r"^ {0,3}#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$", line)
+        if h:
+            yield h.group(1)
+            continue
+        plain = line.strip()
+        if not plain or re.match(r"^(?:[-*+][ \t]|[>|#]|[0-9]+[.)][ \t]|[-=_*]+$)", plain):
+            continue
+        nxt = lines[i + 1] if i + 1 < len(lines) else ""
+        if re.match(r"^ {0,3}(?:=+|-+)[ \t]*$", nxt):
+            yield plain
+        elif re.fullmatch(r"(\*\*|__)[^*_].*?\1", plain):
+            yield plain
+
+
+def covered_heading(real: Path) -> str | None:
+    """Return the equivalent section title when the shared file really has one.
+
+    Only genuine markdown headings count (ATX, setext, or a line that is only bold text):
+    fenced code blocks, HTML comments, struck-through titles, list items and other
+    sections that merely start with the same words are ignored. After numbering and
+    brackets are stripped the title must equal the key, optionally followed by one
+    parenthetical note. A leading UTF-8 BOM is dropped.
+    """
+    try:
+        text = real.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return None
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    for raw in heading_candidates(text):
+        if "~~" in raw:
+            continue
+        core = heading_core(raw)
+        for key in EQUIVALENT_HEADINGS:
+            m = re.fullmatch(re.escape(key) + r"(?:\s*[（(]([^()（）]*)[)）])?", core)
+            if m and not RETIRED_NOTE.search(m.group(1) or ""):
+                return raw.strip()
+    return None
+
+
+# 括號註記寫明這一節已停用時，它不再涵蓋本規則（例：「語音輸入的理解（已停用）」「… (deprecated)」）。
+# 只看註記開頭：「（含移除口頭禪）」「(handles removed filler words)」是在說內容，不是停用。
+RETIRED_NOTE = re.compile(
+    r"^\s*(?:(?:已經?|暫時|暫|目前)?(?:停用|廢止|廢除|棄用|作廢|移除|撤銷|淘汰|下架)"
+    r"|(?:deprecated|removed|obsolete|retired|disabled|superseded)\b)",
+    re.IGNORECASE)
+
+
+def shared_reason(real: Path, lead: str) -> str:
+    title = covered_heading(real)
+    if title:
+        return (f"{lead}; not written. 主檔已含同義標題「{title}」，本機已涵蓋，不需要再提案")
+    return f"{lead}; not written. 這是共用主規則檔，請把這段規則以提案方式加進主版本"
 
 
 def resolve_target(path: Path, agent_home: Path) -> tuple[Path, bool, str]:
@@ -340,15 +456,9 @@ def resolve_target(path: Path, agent_home: Path) -> tuple[Path, bool, str]:
     home_real = agent_home.resolve()
     outside = real != home_real and home_real not in real.parents
     if real.name == SHARED_RULES_NAME:
-        return real, False, (
-            f"symlink to the shared rules master file {real}; not written. "
-            "這是共用主規則檔，請把這段規則以提案方式加進主版本"
-        )
+        return real, False, shared_reason(real, f"symlink to the shared rules master file {real}")
     if outside:
-        return real, False, (
-            f"symlink resolves outside {agent_home} to {real}; not written. "
-            "這可能是共用主規則檔，請把這段規則以提案方式加進主版本"
-        )
+        return real, False, shared_reason(real, f"symlink resolves outside {agent_home} to {real}")
     return real, True, ""
 
 
@@ -381,7 +491,9 @@ def upsert_markdown(path: Path, *, apply: bool, remove: bool, backup_dir: Path |
     if not apply:
         if new == old:
             return "dry-run", "already current"
-        return "dry-run", "would move the emptied rule file to the Trash" if drop_file else "would update"
+        if drop_file:
+            return "dry-run", "would move the emptied rule file to the Trash"
+        return "dry-run", "would update" if path.exists() else "would create"
     if new == old:
         return "unchanged", "already current; not rewritten"
 
@@ -475,13 +587,54 @@ def detect_targets(home: Path) -> list[tuple[str, Path, str, Path]]:
     return targets
 
 
-def run(home: Path, *, apply: bool, remove: bool, backup_dir: Path | None = None) -> list[Result]:
+def claude_md_cover(home: Path) -> str | None:
+    """Equivalent heading that Claude already loads through ~/.claude/CLAUDE.md, if any.
+
+    Only CLAUDE.md counts: a covered Codex or Gemini entry does not reach Claude,
+    so Claude would still need its own rules file.
+    """
+    claude_md = home / ".claude" / "CLAUDE.md"
+    return covered_heading(claude_md.resolve()) if claude_md.exists() else None
+
+
+def claude_duplicate_note(target: Path, title: str) -> str:
+    """Why the Claude rules file is left alone when CLAUDE.md already carries the rule."""
+    text, _ = read_text(target)
+    if text and BEGIN in text:
+        return (f"CLAUDE.md 已載入同義標題「{title}」；已有一份專用規則檔（重複），這次沒有動它。"
+                "不需要的話跑 --remove --only claude --apply（只拿掉這一份專用規則檔，其他 Agent 不動）")
+    return (f"CLAUDE.md 已載入同義標題「{title}」，不建立重複的專用規則檔；"
+            "確定要另外裝一份時加 --force-claude-rules")
+
+
+# --only 的值 → detect_targets 裡的 Agent 名稱。antigravity 與 gemini 指同一個目標。
+AGENT_KEYS = {
+    "codex": "ChatGPT Codex",
+    "claude": "Claude Code",
+    "gemini": "AntiGravity/Gemini",
+    "antigravity": "AntiGravity/Gemini",
+    "opencode": "OpenCode",
+}
+
+
+def run(home: Path, *, apply: bool, remove: bool, backup_dir: Path | None = None,
+        force_claude: bool = False, only: list[str] | None = None) -> list[Result]:
+    """Install or remove for every detected agent, or only the agents named in `only` (AGENT_KEYS keys)."""
     results: list[Result] = []
     seen: dict[Path, str] = {}
+    # 共用層機器上 CLAUDE.md 已載入同義規則：安裝時預設不建 Claude 專用規則檔（移除照常）。
+    claude_cover = None if remove or force_claude else claude_md_cover(home)
+    wanted = {AGENT_KEYS[k] for k in only} if only else None
     for agent, target, restart, agent_home in detect_targets(home):
+        if wanted is not None and agent not in wanted:
+            continue
         real, writable, reason = resolve_target(target, agent_home)
         if not writable:
             results.append(Result(agent, "skipped", str(target), str(real), reason, restart))
+            continue
+        if agent == "Claude Code" and claude_cover:
+            results.append(Result(agent, "skipped", str(target), str(real),
+                                  claude_duplicate_note(target, claude_cover), restart))
             continue
         if real in seen:
             results.append(Result(agent, "skipped", str(target), str(real), f"same file as {seen[real]}; handled once", restart))
@@ -517,14 +670,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--remove", action="store_true", help="Remove managed blocks/files instead of installing them.")
     parser.add_argument("--home", default=str(Path.home()), help="Override home directory for testing.")
     parser.add_argument("--backup-dir", default=None, help="Folder for backups (default: next to each changed file).")
+    parser.add_argument("--force-claude-rules", action="store_true",
+                        help="Install Claude's dedicated rules file even when ~/.claude/CLAUDE.md already carries an equivalent heading.")
+    parser.add_argument("--only", action="append", choices=sorted(AGENT_KEYS), default=None,
+                        help="Limit install or --remove to this agent; repeat for several (default: every detected agent).")
     args = parser.parse_args(argv)
     apply = bool(args.apply)
 
     home = Path(args.home).expanduser()
     backup_dir = Path(args.backup_dir).expanduser() if args.backup_dir else None
-    results = run(home, apply=apply, remove=args.remove, backup_dir=backup_dir)
+    results = run(home, apply=apply, remove=args.remove, backup_dir=backup_dir,
+                  force_claude=args.force_claude_rules, only=args.only)
     if not results:
-        print("No AI agent targets available.")
+        if args.only:
+            print(f"No detected target matches --only {' '.join(args.only)} (OpenCode counts only when it is installed).")
+        else:
+            print("No AI agent targets available.")
         return 0
 
     print("語音輸入文字正規化：跨 Agent 安裝結果")
@@ -548,7 +709,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/voice-input-normalization/scripts/test
 cat > "{{SYNC_ROOT}}/skills/voice-input-normalization/scripts/test_install_voice_input_normalization.py" <<'AGENT_LAZYPACK_VOICE_INPUT_NORMALIZATION_SCRIPTS_TEST_INSTALL_VOICE_INPUT_NORMALIZATION_PY_BF07CDF961'
 """Tests for install_voice_input_normalization.py, run against a throwaway home folder.
 
-    python3 -m pytest -q -p no:cacheprovider test_install_voice_input_normalization.py
+    python-tools-python -m pytest -q -p no:cacheprovider test_install_voice_input_normalization.py
 """
 from __future__ import annotations
 
@@ -571,6 +732,23 @@ spec.loader.exec_module(installer)
 def no_opencode(monkeypatch):
     # Keep the target list fixed no matter what is installed on the test machine.
     monkeypatch.setattr(installer, "command_exists", lambda name: False)
+
+
+@pytest.fixture(autouse=True)
+def never_real_trash(tmp_path, monkeypatch):
+    # No test may send files to the user's real Trash: every --remove uses this stand-in
+    # unless a test swaps in its own (fake_trash below, or None for "no trash command").
+    can = tmp_path / "default-trash-can"
+    can.mkdir()
+    script = tmp_path / "default-trash"
+    script.write_text(f'#!/bin/sh\nmv "$1" "{can}/"\n', encoding="utf-8")
+    script.chmod(0o755)
+    monkeypatch.setattr(installer, "find_trash", lambda: str(script))
+    return can
+
+
+def test_tests_never_reach_the_real_trash_command():
+    assert "default-trash" in installer.find_trash()
 
 
 def make_home(tmp_path: Path) -> Path:
@@ -861,6 +1039,238 @@ def test_non_utf8_target_fails_cleanly(tmp_path, capsys):
     assert "UTF-8" in out
     assert "[updated] Claude Code" in out
     assert target.read_bytes() == b"\xff\xfe big5 \xa7\x41\n"
+
+
+def test_covered_master_does_not_ask_for_proposal(tmp_path):
+    home = make_home(tmp_path)
+    shared = tmp_path / "sync" / "core-rules.md"
+    shared.parent.mkdir()
+    shared.write_text("# 規則\n\n## 語音輸入的理解\n\n- x\n", encoding="utf-8")
+    (home / ".codex" / "AGENTS.md").symlink_to(shared)
+    res = by_agent(installer.run(home, apply=False, remove=False))["ChatGPT Codex"]
+    assert res.status == "skipped"
+    assert "已涵蓋" in res.verification
+    assert "提案" in res.verification and "不需要再提案" in res.verification
+    assert "請把這段規則以提案方式加進主版本" not in res.verification
+
+
+def test_outside_home_covered_master_also_not_proposed(tmp_path):
+    home = make_home(tmp_path)
+    other = tmp_path / "elsewhere" / "AGENTS.md"
+    other.parent.mkdir()
+    other.write_text("## 語音輸入文字正規化\n", encoding="utf-8")
+    (home / ".codex" / "AGENTS.md").symlink_to(other)
+    res = by_agent(installer.run(home, apply=False, remove=False))["ChatGPT Codex"]
+    assert "已涵蓋" in res.verification
+
+
+def test_uncovered_master_still_asks_for_proposal(tmp_path):
+    home = make_home(tmp_path)
+    shared = tmp_path / "sync" / "core-rules.md"
+    shared.parent.mkdir()
+    shared.write_text("# 規則\n\n## 別的章節\n", encoding="utf-8")
+    (home / ".codex" / "AGENTS.md").symlink_to(shared)
+    res = by_agent(installer.run(home, apply=False, remove=False))["ChatGPT Codex"]
+    assert "請把這段規則以提案方式加進主版本" in res.verification
+    assert "已涵蓋" not in res.verification
+
+
+def test_dry_run_says_create_for_missing_file_and_update_for_existing(tmp_path):
+    home = make_home(tmp_path)
+    (home / ".gemini" / "GEMINI.md").write_text("舊內容\n", encoding="utf-8")
+    res = by_agent(installer.run(home, apply=False, remove=False))
+    assert res["Claude Code"].verification == "would create"
+    assert res["AntiGravity/Gemini"].verification == "would update"
+
+
+@pytest.mark.parametrize("body,expected", [
+    ("## 語音輸入的理解\n", True),
+    ("\ufeff## 語音輸入的理解\n", True),                       # BOM 開頭
+    ("## 三、語音輸入文字正規化\n", True),
+    ("```\n# 語音輸入的理解\n```\n", False),                    # 程式碼區塊
+    ("<!--\n## 語音輸入的理解\n-->\n", False),                   # HTML 註解
+    ("## ~~語音輸入的理解~~ (已移除)\n", False),                  # 刪除線
+    ("## 為什麼不做語音輸入的理解功能\n", False),                  # 長句
+    ("語音輸入的理解 這行不是標題\n", False),
+    # L10：編號＋書名號、粗體標題、setext 標題都算；只是開頭相同的別的章節不算
+    ("## 1. 〈語音輸入的理解〉\n", True),
+    ("## **語音輸入的理解**\n", True),
+    ("**語音輸入的理解**\n", True),
+    ("語音輸入的理解\n===\n", True),
+    ("語音輸入的理解\n---\n", True),
+    ("## 語音輸入的理解（2026 更新）\n", True),
+    ("## 語音輸入的理解錯誤紀錄\n", False),
+    ("## 語音輸入文字正規化測試\n", False),
+    ("- **語音輸入的理解**：見別處\n", False),                     # 清單裡的粗體不是標題
+    ("前一段\n\n---\n語音輸入的理解\n", False),                    # 分隔線不是 setext
+    ("```\n語音輸入的理解\n===\n```\n", False),                   # 程式碼區塊裡的 setext
+    # N7：括號註記寫明已停用的章節不算涵蓋
+    ("## 語音輸入的理解（已停用，改用別的）\n", False),
+    ("## 語音輸入的理解 (deprecated)\n", False),
+    ("## 語音輸入的理解（停用）\n", False),
+    ("## 語音輸入的理解（廢止）\n", False),
+    ("## 語音輸入文字正規化 (Removed)\n", False),
+    ("## 語音輸入的理解 (obsolete)\n", False),
+    ("## 語音輸入的理解（含工具名音譯）\n", True),                 # 一般註記照樣算
+    # 最終複驗低 6：停用字只在註記開頭或整個註記就是停用語時才算
+    ("## 語音輸入的理解（含移除口頭禪）\n", True),
+    ("## 語音輸入的理解（不停用）\n", True),
+    ("## 語音輸入的理解 (handles removed filler words)\n", True),
+    ("## 語音輸入的理解（停用中）\n", False),
+    ("## 語音輸入的理解（已移除）\n", False),
+    ("## 語音輸入的理解 (Deprecated: use X)\n", False),
+])
+def test_covered_heading_only_real_headings(tmp_path, body, expected):
+    f = tmp_path / "core-rules.md"
+    f.write_text(body, encoding="utf-8")
+    assert (installer.covered_heading(f) is not None) is expected
+
+
+def shared_layer_home(tmp_path: Path) -> tuple[Path, Path]:
+    """A machine with the shared assistant layer: all three entries link to a covered core-rules.md."""
+    home = make_home(tmp_path)
+    shared = tmp_path / "sync" / "core-rules.md"
+    shared.parent.mkdir()
+    shared.write_text("# 規則\n\n## 語音輸入的理解\n\n- x\n", encoding="utf-8")
+    (home / ".codex" / "AGENTS.md").symlink_to(shared)
+    (home / ".gemini" / "GEMINI.md").symlink_to(shared)
+    (home / ".claude" / "CLAUDE.md").symlink_to(shared)
+    return home, shared
+
+
+CLAUDE_RULE = Path(".claude") / "rules" / "voice-input-normalization.md"
+
+
+def test_apply_on_shared_layer_does_not_create_duplicate_claude_rules(tmp_path, capsys):
+    # M3：共用層已涵蓋時，--apply 照樣建了 Claude 專用規則檔（等於載入兩份同義規則）。
+    home, shared = shared_layer_home(tmp_path)
+    code = installer.main(["--apply", "--home", str(home), "--backup-dir", str(tmp_path / "bk")])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "[skipped] Claude Code" in out
+    assert "--force-claude-rules" in out
+    assert not (home / CLAUDE_RULE).exists()
+    assert shared.read_text(encoding="utf-8") == "# 規則\n\n## 語音輸入的理解\n\n- x\n"
+    dry = by_agent(installer.run(home, apply=False, remove=False))["Claude Code"]
+    assert dry.status == "skipped"
+    assert "會建立重複" not in dry.verification
+
+
+def test_force_claude_rules_installs_anyway(tmp_path, capsys):
+    home, _ = shared_layer_home(tmp_path)
+    code = installer.main(["--apply", "--force-claude-rules", "--home", str(home)])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "[updated] Claude Code" in out
+    assert (home / CLAUDE_RULE).read_text(encoding="utf-8").count(installer.BEGIN) == 1
+
+
+def test_remove_still_cleans_duplicate_claude_rules_on_shared_layer(tmp_path, fake_trash):
+    home, _ = shared_layer_home(tmp_path)
+    installer.run(home, apply=True, remove=False, force_claude=True)
+    assert (home / CLAUDE_RULE).exists()
+    res = by_agent(installer.run(home, apply=True, remove=True))["Claude Code"]
+    assert res.status == "updated"
+    assert not (home / CLAUDE_RULE).exists()
+
+
+def test_claude_still_installed_when_only_codex_entry_is_covered(tmp_path):
+    # 只有 Codex 入口連到涵蓋的主檔、Claude 的 CLAUDE.md 沒載入它時，Claude 仍需要專用規則檔。
+    home = make_home(tmp_path)
+    shared = tmp_path / "sync" / "core-rules.md"
+    shared.parent.mkdir()
+    shared.write_text("## 語音輸入的理解\n", encoding="utf-8")
+    (home / ".codex" / "AGENTS.md").symlink_to(shared)
+    res = by_agent(installer.run(home, apply=True, remove=False))["Claude Code"]
+    assert res.status == "updated"
+    assert (home / CLAUDE_RULE).exists()
+
+
+def test_dry_run_when_duplicate_already_installed_says_it_is_left_alone(tmp_path):
+    # L9：已經裝過一份時，dry-run 還說「apply 會建立重複的一份」，實際 apply 什麼都不做。
+    home, _ = shared_layer_home(tmp_path)
+    installer.run(home, apply=True, remove=False, force_claude=True)
+    rule = home / CLAUDE_RULE
+    before = rule.read_text(encoding="utf-8")
+    dry = by_agent(installer.run(home, apply=False, remove=False))["Claude Code"]
+    assert "會建立重複" not in dry.verification
+    assert "已有一份" in dry.verification
+    assert "--remove --only claude --apply" in dry.verification   # N3：給只動 Claude 的具體指令
+    done = by_agent(installer.run(home, apply=True, remove=False))["Claude Code"]
+    assert done.status == "skipped"
+    assert done.verification == dry.verification
+    assert rule.read_text(encoding="utf-8") == before
+
+
+def shared_layer_with_opencode(tmp_path: Path) -> Path:
+    home, _ = shared_layer_home(tmp_path)
+    (home / ".config" / "opencode").mkdir(parents=True)
+    (home / ".config" / "opencode" / "opencode.json").write_text('{"model": "x"}\n', encoding="utf-8")
+    code = installer.main(["--apply", "--force-claude-rules", "--home", str(home)])
+    assert code == 0
+    return home
+
+
+OPENCODE_RULE = Path(".config") / "opencode" / "instructions" / "voice-input-normalization.md"
+OPENCODE_ENTRY = "./instructions/voice-input-normalization.md"
+
+
+def test_remove_only_claude_keeps_opencode(tmp_path, capsys, never_real_trash):
+    # N3：提示叫人照〈Uninstall〉處理重複的專用規則檔，但 --remove --apply 會連 OpenCode 一起拿掉。
+    home = shared_layer_with_opencode(tmp_path)
+    cfg = home / ".config" / "opencode" / "opencode.json"
+    capsys.readouterr()                      # 丟掉安裝那一輪的輸出
+    code = installer.main(["--remove", "--only", "claude", "--apply", "--home", str(home)])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "[updated] Claude Code" in out
+    assert "OpenCode" not in out and "ChatGPT Codex" not in out
+    assert not (home / CLAUDE_RULE).exists()
+    assert (never_real_trash / "voice-input-normalization.md").exists()
+    assert (home / OPENCODE_RULE).read_text(encoding="utf-8").count(installer.BEGIN) == 1
+    assert OPENCODE_ENTRY in cfg.read_text(encoding="utf-8")
+
+
+def test_only_can_repeat_and_limits_install_too(tmp_path, capsys):
+    home = make_home(tmp_path)
+    (home / ".config" / "opencode").mkdir(parents=True)
+    code = installer.main(["--apply", "--only", "codex", "--only", "opencode", "--home", str(home)])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "[updated] ChatGPT Codex" in out and "[updated] OpenCode" in out
+    assert "Claude Code" not in out and "AntiGravity/Gemini" not in out
+    assert not (home / CLAUDE_RULE).exists()
+    assert not (home / ".gemini" / "GEMINI.md").exists()
+
+
+def test_only_antigravity_alias_and_unknown_value(tmp_path, capsys):
+    home = make_home(tmp_path)
+    assert installer.main(["--dry-run", "--only", "antigravity", "--home", str(home)]) == 0
+    assert "[dry-run] AntiGravity/Gemini" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as exc:
+        installer.main(["--dry-run", "--only", "chatgpt", "--home", str(home)])
+    assert exc.value.code == 2
+
+
+def test_only_opencode_when_not_detected_says_so(tmp_path, capsys):
+    home = make_home(tmp_path)
+    code = installer.main(["--dry-run", "--only", "opencode", "--home", str(home)])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "--only" in out and "opencode" in out
+
+
+def test_remove_without_only_still_removes_every_agent(tmp_path, capsys):
+    home = shared_layer_with_opencode(tmp_path)
+    installer.main(["--remove", "--apply", "--home", str(home)])
+    assert not (home / CLAUDE_RULE).exists()
+    assert not (home / OPENCODE_RULE).exists()
+
+
+def test_dry_run_without_shared_layer_has_no_duplicate_note(tmp_path):
+    home = make_home(tmp_path)
+    res = by_agent(installer.run(home, apply=False, remove=False))["Claude Code"]
+    assert res.verification == "would create"
 AGENT_LAZYPACK_VOICE_INPUT_NORMALIZATION_SCRIPTS_TEST_INSTALL_VOICE_INPUT_NORMALIZATION_PY_BF07CDF961
 
 test -f "{{SYNC_ROOT}}/skills/voice-input-normalization/SKILL.md" && echo "voice-input-normalization installed for Codex, Claude, and AntiGravity"
