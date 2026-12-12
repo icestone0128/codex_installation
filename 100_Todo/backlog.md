@@ -256,7 +256,7 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 5. **Arry 本人確認（仍待辦）**：Agent 讀得到的主信箱與 GitHub 的兩步驟驗證是驗證器 App 或實體金鑰（要登入，Agent 不代做）。每月資安體檢的第一項就是它。
 6. **12-12 夜間已做**（Arry 指示「完成所有提案和修復所有問題」）：清空檔案類指令的封鎖（`truncate`、`cp /dev/null`、`dd if=/dev/null` 三邊都擋；重導向清空在 Claude 的 deny 規則實測 9 條都比對不到，改由 PreToolUse hook 擋，Claude 實測 `: > 檔` 被擋、`echo x > 檔` 放行；Codex 的 hook 已註冊，要 Arry 在 `/hooks` 重新信任後才生效）；core-rules 加「大量修改前留存檔點」與「兩個 Agent 同時寫記憶」兩條。
 7. **12-12 夜間已做**：每月資安體檢（`agent-weekly-review` 每月第一次週報提醒，含近 30 天對話紀錄的金鑰樣式掃描）；`audit-agent-parity.py` 的端點覆寫警告；開新對話自動附上 `HANDOFF.md` 的 Next action（三個 Agent 都已註冊 SessionStart；Codex 要重新信任、AntiGravity 要重啟）；週日復盤提醒改由同一支 hook 每週帶出一次（早上 7 點後，避開清晨的排程）。
-8. **12-12 夜間已做／已複核**：「Codex App」改稱「ChatGPT 桌面 App 裡的 Codex」（官方說明已查證：獨立桌面程式 2026-07 併入）；NotebookLM 改名 Gemini Notebook（官方公告已查證）只加新名當觸發詞與說明，技能代號、指令、檔名與教材內文不改；資安審查工具的命令列版查證是公開套件，但哪些方案能掃文件沒寫，檢查表改成「先確認帳號可用」並補備援。**模型檔位複核結果（等 Arry 決定，沒改）**：公開資料顯示互動用的那一款在 Codex 與 AntiGravity 都是比非互動用的那一款低一階、較便宜的檔位；core-rules 規定換模型要先問。
+8. **12-12 夜間已做／已複核**：「Codex App」改稱「ChatGPT 桌面 App 裡的 Codex」（官方說明已查證：獨立桌面程式 2026-07 併入）；NotebookLM 改名 Gemini Notebook（官方公告已查證）只加新名當觸發詞與說明，技能代號、指令、檔名與教材內文不改；資安審查工具的命令列版查證是公開套件，但哪些方案能掃文件沒寫，檢查表改成「先確認帳號可用」並補備援。**模型檔位（12-13 Arry 決定「調高一階」，已改）**：互動用改成 Codex `gpt-6.2-sol`（推理強度不變）、AntiGravity `gemini-4-neon-xhigh`（`agy models` 查過代號存在）；core-rules 與本機 Codex 設定檔的預設模型已改，AntiGravity 的預設模型存在 App 裡，要 Arry 在模型選單選一次。命令列非互動那一組不變。
 9. **12-12 夜間已查，不用改**：用私有的課程字樣清單掃整個 LazyPack、README、HANDOFF、backlog，0 命中；12 號的來源說明段寫的是另一個公開上游（和各技能 NOTICE 的署名同一類），11 號只對到 `openai.yaml` 這類通用檔名。
 
 13 號文件（Type 04 當初的建構提示，後來有擴充）缺的兩條 **12-12 夜間已補**：交片時給完整路徑並打開成片（非互動執行不打開）、`video-creation-automation/references/motion-resources.md` 質感參考資源清單（六個公開來源，授權已唯讀查過；只列參考，沒有加進每週追蹤清單）。
