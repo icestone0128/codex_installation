@@ -126,8 +126,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.3.0"
-  last-updated: "2026-12-07"
+  version: "0.3.1"
+  last-updated: "2026-12-13"
 ---
 
 # Video Tool Evaluation
@@ -182,6 +182,28 @@ Allowed statuses:
 `not-needed` is a valid result. It must explain why that route adds no value to
 this project. Never leave a route pending, silently omit it, or treat
 installation as authorization to use it.
+
+Cell rules the validator enforces (`MIN_TEXT_CHARS`, `MIN_TOOL_CHARS`):
+
+- `project_reason` and `boundary_and_fallback` each need **at least 12
+  characters**; `tool_or_route` needs at least 2. Every Chinese character,
+  letter, digit, punctuation mark and space counts as 1, so 「維持靜態字幕」 is 6
+  and fails while 「片中沒有逐字動態字幕，維持靜態字幕」 passes. The floor exists
+  because shorter cells were bare verdicts (「不需要」, "not needed", 「本機即可」)
+  that name nothing about the project and cannot be audited later. Short
+  Chinese sentences hit it most often: say what in this project makes the route
+  unnecessary, and what would bring it back.
+- A cell that is only a placeholder is rejected whatever its length: 「待補」,
+  「待定」, 「稍後補」, 「不需要」, `TBD`, `TODO`, `N/A`, `pending`, "fill in later",
+  "not needed", `…` or `---`, alone or repeated with punctuation and spaces.
+  The same words inside a real sentence pass (「字幕稍後由聽寫產生，不需要這條路線」,
+  「待補素材由使用者提供…」).
+- A template slot left in place (`<為什麼這支片要用>`, `<the price the user agreed
+  to>`) is rejected anywhere in a cell; HTML tags without a space pass.
+
+A rejected cell is reported with its line, route ID, column and the reason, for
+example `Line 74 caption-hyperframes-dynamic … boundary_and_fallback is too
+short: at least 12 characters, found 6`.
 
 Three catalog rows are optional (`OPTIONAL_ROUTE_IDS` in the validator):
 `paid-seedance-kie`, `paid-magi2-kie` and `paid-google-flow`, marked 需付費、需帳號
@@ -297,6 +319,9 @@ upload, or material output boundary not already approved by the user/project.
 - `python3 scripts/validate_tool_evaluation.py --self-test` passes.
 - A complete realistic evaluation passes.
 - Removing one required route makes validation fail.
+- A cell under 12 characters fails with the minimum, the actual count, the
+  column and the row; a placeholder-only cell fails; a sentence that merely
+  contains 待補 or 稍後 passes.
 - The calling video skill names this shared package rather than maintaining a
   private copy of the catalog.
 - All three native skill entrypoints resolve to the same global package.
@@ -322,6 +347,12 @@ upload package. The speaker's original human voice is retained.
 
 The two `paid-*-kie` rows are optional (a missing row counts as `excluded`); they are
 kept here to show how to write them.
+
+Each `project_reason` and `boundary_and_fallback` cell below is a full clause:
+the validator needs at least 12 characters in each (a Chinese character counts
+as 1) and rejects a cell that is only a placeholder such as 「待補」 or `TBD`.
+Supplied music, including a track the person downloaded from a free-licence
+music library, is recorded in `asset-user-provided`.
 
 | route_id | tool_or_route | status | project_reason | boundary_and_fallback |
 |---|---|---|---|---|
@@ -437,7 +468,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 
 | route_id | Tool or decision to assess |
 |---|---|
-| `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. |
+| `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. Music the person picks and downloads from a free-licence music library (免費音樂庫／免版稅配樂, for example YouTube Audio Library, Pixabay Music or Uppbeat) is recorded here: note the track's source page, its licence and any credit line it requires. The catalog has no route in which the agent searches or downloads library music. |
 | `asset-image-generator` | Current Agent native image generation through the shared `image-generator` route; an agent without a native image tool (for example Claude) uses the Codex and Gemini CLI route (`image-generator/scripts/codex_image.py`: Codex's built-in image_gen first, AntiGravity's built-in Gemini image model second, on the user's own plans, no API key, prompt and references uploaded to OpenAI or Google), with local Qwen last; moving to the next engine always waits for the user's say. On an Apple Silicon Mac, `media-asset-kit` also runs edits of an existing image locally and offline (`qwenedit`, `media_kit.py edit`, about 11 min per 1024x1024 at the default 20 steps) and new images from text (`qwenimage`, `media_kit.py image`, Qwen-Image 2.1, non-commercial only, about 2.5 min per 1024x1024); assess whether the images may be uploaded, commercial use, and the time budget. |
 | `asset-pexels` | Pexels photo/video search, live key/quota health, manifest review, source page, creator attribution, and unchanged framing. |
 | `asset-wikimedia-commons` | Wikimedia Commons freely licensed photos (including NASA and other public-domain images) through `code-animation-video` `find_images.py`: keep only public domain, CC0, CC BY, or CC BY-SA (NC, ND, and fair-use files are dropped); `search` is a read-only query and `get` downloads only the chosen file; author, licence, and source URL go into `assets/images/web/CREDITS.md` and on screen beside the image; a cropped or recoloured CC BY-SA image is still CC BY-SA; check people, other brands' logos, and watermarks before use. |
@@ -501,7 +532,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
 | `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs both locally through `media_kit.py song --engine yue2|acestep` (YuE2 through the community MLX port mlx-Yue with upstream's v14 settings; `install yue2` and `install acestep` only list the about 10 GB and 30-38 GB downloads until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route; MiniMax Music 3 is used only for those, the upstream way (on an Apple Silicon Mac `media_kit.py score`: 3 takes, least vocal residue wins; anything published must be disclosed as AI-generated, and commercial work also credits "MiniMax-Music3"). `code-animation-video` tries Music 3 first for a video with no audio and falls back to its own `synth_score.py` only when Music 3 cannot run; mark this row not-needed then and name the score source in the reason. |
 | `audio-sfx-synth` | `code-animation-video/scripts/sfx_synth.py` (generators in `sfx_engine/`, MIT): offline, seeded UI and motion sounds — `whoosh`, `pop`, `click`, `blip`, `chime`, `riser`, `impact`, a `pad` bed — one at a time or from a JSON cue sheet mastered to -14 LUFS; covers cuts, pop-ins, sliding bars and stickers that the CC0 recordings do not. Place cues from the cut list and caption beats; keep effects clear of clause starts (`sfx_timing.py` rules: about 0.3 s lead, about 6 dB quieter under speech). |
-| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
+| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made track from a free-licence music library belongs in `asset-user-provided`. Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -575,10 +606,19 @@ For each applicable row, record:
 - framing, crop, resolution, timing, transcript, and timestamp effects;
 - the exact fallback or handoff.
 
-Generic reasons such as “not needed”, `TBD`, `N/A`, template slots (`<` followed
-by Chinese, or by a lower-case English word with a space inside, such as
-`<the price the user agreed to>`), or empty cells do not pass validation. HTML
-tags without a space (`<b>`, `<br/>`, `<video>`) are fine.
+`project_reason` and `boundary_and_fallback` need at least 12 characters each
+(`tool_or_route` at least 2), counting every Chinese character, letter,
+punctuation mark and space as 1; a shorter cell cannot name what in this project
+decides the row. The validator reports the minimum, the actual count, the column
+and the row.
+
+A cell that is only a placeholder does not pass: “not needed”, `TBD`, `TODO`,
+`N/A`, `pending`, 「待補」, 「待定」, 「稍後補」, 「不需要」, `…`, alone or repeated
+with punctuation and spaces, or an empty cell. Those words inside a real
+sentence are fine (「字幕稍後由聽寫產生，不需要這條路線」). Template slots (`<`
+followed by Chinese, or by a lower-case English word with a space inside, such
+as `<the price the user agreed to>`) fail anywhere in a cell. HTML tags without
+a space (`<b>`, `<br/>`, `<video>`) are fine.
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_REFERENCES_TOOL_CATALOG_MD_6592FBEAB8
 
 # video-tool-evaluation/scripts/validate_tool_evaluation.py
@@ -688,14 +728,51 @@ ALLOWED_STATUSES = {
     "unavailable",
     "excluded",
 }
-PLACEHOLDER_PATTERN = re.compile(
+# Shortest accepted cell, counted with len(): one Chinese character, letter, digit, punctuation mark or space is 1.
+# `project_reason` and `boundary_and_fallback` need a full clause that names something about this project; cells
+# shorter than this were in practice bare verdicts ("不需要", "not needed", "本機即可") that say nothing to audit.
+MIN_TEXT_CHARS = 12
+MIN_TOOL_CHARS = 2
+TEMPLATE_SLOT_PATTERN = re.compile(
     # <…> counts as a template slot left as is when `<` is followed by Chinese (<為什麼…>, <使用者同意的價格…>) or
     # by a lower-case English word with a space somewhere inside (<the price the user agreed to>, <why …>).
-    # Tags with no space, such as <b>, <br/> or <video>, are HTML and pass.
-    r"(?:\b(?:pending|tbd|todo|n/?a|fill)\b|待定|待補|稍後|不需要$"
-    r"|<\s*[\u4e00-\u9fff][^<>]*>|<[a-z]+\s[^<>]*>)",
+    # Tags with no space, such as <b>, <br/> or <video>, are HTML and pass. Matched anywhere in the cell.
+    r"<\s*[\u4e00-\u9fff][^<>]*>|<[a-z]+\s[^<>]*>",
     re.IGNORECASE,
 )
+# Placeholder words only count when the whole cell is nothing else: the cell is stripped of punctuation, symbols
+# and whitespace, lower-cased, and must then consist solely of these words (repeats included) or be empty.
+# A real sentence that happens to contain 待補, 稍後, pending or fill passes.
+PLACEHOLDER_ONLY_PATTERN = re.compile(
+    r"(?:pending|tbd|todo|na|fillin|fill|later|notneeded"
+    r"|待定|待補|待填|稍後再補|稍後補|稍後|之後再補|之後補|不需要|未定|未填)+"
+)
+
+
+def placeholder_kind(text: str) -> str | None:
+    """Return why a cell counts as unfilled, or None when it holds real content."""
+    slot = TEMPLATE_SLOT_PATTERN.search(text)
+    if slot:
+        return f"still contains the template slot `{slot.group(0)}`"
+    core = "".join(ch for ch in text if ch.isalnum()).lower()
+    if not core:
+        return "is empty or only punctuation"
+    if PLACEHOLDER_ONLY_PATTERN.fullmatch(core):
+        return "is only a placeholder word"
+    return None
+
+
+def cell_problem(column: str, text: str, minimum: int) -> str | None:
+    """Describe what is wrong with one cell, or None when it passes."""
+    kind = placeholder_kind(text)
+    if kind:
+        return f"`{column}` {kind} (「{text}」)"
+    if len(text) < minimum:
+        return (
+            f"`{column}` is too short: at least {minimum} characters, found {len(text)} "
+            f"(至少 {minimum} 字元、目前 {len(text)} 字元：「{text}」)"
+        )
+    return None
 
 
 def parse_rows(text: str) -> dict[str, tuple[str, str, str, str, int]]:
@@ -744,18 +821,14 @@ def validate_rows(
             errors.append(
                 f"Line {line_number} `{route_id}` has invalid status `{status}`."
             )
-        if len(tool) < 2 or PLACEHOLDER_PATTERN.search(tool):
-            errors.append(
-                f"Line {line_number} `{route_id}` needs a concrete tool/route."
-            )
-        if len(reason) < 12 or PLACEHOLDER_PATTERN.search(reason):
-            errors.append(
-                f"Line {line_number} `{route_id}` needs a project-specific reason."
-            )
-        if len(boundary) < 12 or PLACEHOLDER_PATTERN.search(boundary):
-            errors.append(
-                f"Line {line_number} `{route_id}` needs boundary/fallback details."
-            )
+        for column, text, minimum, need in (
+            ("tool_or_route", tool, MIN_TOOL_CHARS, "needs a concrete tool/route"),
+            ("project_reason", reason, MIN_TEXT_CHARS, "needs a project-specific reason"),
+            ("boundary_and_fallback", boundary, MIN_TEXT_CHARS, "needs boundary/fallback details"),
+        ):
+            problem = cell_problem(column, text, minimum)
+            if problem:
+                errors.append(f"Line {line_number} `{route_id}` {need}: {problem}.")
     return errors
 
 
@@ -837,11 +910,59 @@ def main() -> int:
         if not any(OPTIONAL_ROUTE_IDS[0] in error for error in validate_rows(with_optional)):
             print("ERROR: self-test did not check a present optional row.", file=sys.stderr)
             return 1
+        probe = REQUIRED_ROUTE_IDS[0]
+        good_tool, _, good_reason, good_boundary, probe_line = rows[probe]
+
+        def probe_errors(reason: str = good_reason, boundary: str = good_boundary, tool: str = good_tool) -> list[str]:
+            return validate_rows({**rows, probe: (tool, "selected", reason, boundary, probe_line)})
+
+        # Whole-cell placeholders stay rejected, including ones long enough to clear the length floor.
+        for unfilled in (
+            "待補", "TBD", "稍後補", "…", "N/A", "不需要", "not needed", "todo",
+            "待補……待補……待補……待補……", "TBD - TBD - TBD - TBD", "（稍後補）。。。。。。。。。。",
+            "………………………………………………", "------------", "pending, fill in later",
+        ):
+            for found in (probe_errors(reason=unfilled), probe_errors(boundary=unfilled)):
+                if not any(probe in error and ("placeholder" in error or "only punctuation" in error) for error in found):
+                    print(f"ERROR: self-test accepted a placeholder-only cell: {unfilled!r}", file=sys.stderr)
+                    return 1
+        # Real sentences that merely contain those words pass.
+        for sentence in (
+            "字幕稍後由聽寫產生，不需要這條路線",
+            "待補素材由使用者提供，這支片不另外找圖庫影片",
+            "這支片全程用現場收音，所以這條配音路線不需要",
+            "片長待定，但確定不會超過三分鐘所以不分段",
+            "Approval is pending for B-roll, so fill shots come from the source recording.",
+            "The TODO list in the brief names no 3D scene, so this route adds nothing.",
+        ):
+            for found in (probe_errors(reason=sentence), probe_errors(boundary=sentence)):
+                if found:
+                    print(f"ERROR: self-test rejected a real sentence: {sentence!r} -> {found}", file=sys.stderr)
+                    return 1
+        # The length floor names the minimum, the actual count, the column and the row.
+        short = "維持靜態字幕"
+        for column, found in (
+            ("project_reason", probe_errors(reason=short)),
+            ("boundary_and_fallback", probe_errors(boundary=short)),
+        ):
+            wanted = (f"Line {probe_line} `{probe}`", f"`{column}`", f"at least {MIN_TEXT_CHARS} characters",
+                      f"found {len(short)}", f"至少 {MIN_TEXT_CHARS} 字元、目前 {len(short)} 字元")
+            if len(found) != 1 or not all(part in found[0] for part in wanted):
+                print(f"ERROR: self-test length message for {column} is missing details: {found}", file=sys.stderr)
+                return 1
+        if probe_errors(reason="字" * MIN_TEXT_CHARS) or not probe_errors(reason="字" * (MIN_TEXT_CHARS - 1)):
+            print("ERROR: self-test length floor is not exactly MIN_TEXT_CHARS.", file=sys.stderr)
+            return 1
+        if not any("tool_or_route" in error for error in probe_errors(tool="X")) or probe_errors(tool="FF"):
+            print("ERROR: self-test tool_or_route floor is not MIN_TOOL_CHARS.", file=sys.stderr)
+            return 1
         print(
             "Self-test passed: "
             f"{len(rows)}/{len(REQUIRED_ROUTE_IDS)} routes assessed; "
             "incomplete catalog rejected; optional rows may be missing but are checked when present; "
-            "malformed optional rows (cells, backticks, case) and <…> template slots rejected; HTML tags allowed."
+            "malformed optional rows (cells, backticks, case) and <…> template slots rejected; HTML tags allowed; "
+            "placeholder-only cells rejected while sentences containing those words pass; "
+            f"short cells report the {MIN_TEXT_CHARS}-character floor, the actual length, the column and the row."
         )
         return 0
 
@@ -988,7 +1109,7 @@ Do not install or update them with a third-party skills installer such as `npx s
 - HyperFrames: https://github.com/heygen-com/hyperframes (`skills/`)
 - video-spec-builder: https://github.com/feicaiclub/video-spec-builder
 
-Rendering through HyperFrames needs Node.js 22 or newer.
+Rendering through HyperFrames needs Node.js 22.19 or newer (the minimum; `npm view hyperframes engines` is the source of truth).
 
 ## Using it
 
@@ -1016,10 +1137,10 @@ It checks what you're after, looks at whether the change touches other shots, th
 
 ### Rendering it
 
-Once the script is final, hand it to HyperFrames:
+Once the script is final and the checker prints `RESULT ok`, hand it to HyperFrames. Name the file, because the `hyperframes` skill does not look for `video-spec.md` on its own:
 
 ```
-hyperframes
+Use hyperframes to build the video from video-spec.md
 ```
 
 > Use natural language in all three Agents. If the current runtime exposes explicit skill invocation, call `video-spec-builder` through that Agent's native syntax.
@@ -1079,7 +1200,7 @@ If none of the presets fit, write your own. HyperFrames has a few hard rules for
 
 - A theme is a single `design.md` file, placed at the root of your video project. When rendering, HyperFrames looks for `frame.md`, then `design.md`, then `DESIGN.md` in the project root and uses only the first one it finds, so an existing `frame.md` wins over `design.md`.
 - The format is fixed. A block of YAML up top for the design variables: colors, fonts, corner radius, spacing, motion. Below it, a set of fixed sections describing the design rules in prose: Overview, Colors, Typography, Elevation, Components, Do's and Don'ts.
-- If your theme uses a font HyperFrames doesn't ship with, put the font's `.woff2` files in the project's `fonts/` folder yourself.
+- If your theme uses a font HyperFrames doesn't ship with, put the font's `.woff2` files in the project's `assets/fonts/` folder yourself and declare them with `@font-face` in the file that uses them.
 
 Drop a finished `design.md` into the video project root and the theme is live.
 
@@ -1110,6 +1231,10 @@ video-spec-builder/
 ├── README.md                 English
 ├── README.zh.md              中文
 ├── LICENSE
+├── scripts/
+│   └── check_video_spec.py       pre-delivery checker (format, numbers, component IDs, tool-evaluation gate)
+├── tests/
+│   └── test_check_video_spec.py  tests for the checker
 ├── references/               reference docs on questioning, shot breakdown, pacing — loaded as needed
 │   ├── workflow-0-1.md
 │   ├── workflow-iteration.md
@@ -1118,15 +1243,22 @@ video-spec-builder/
 │   ├── components-catalog.md
 │   ├── pacing-rules.md
 │   ├── spec-rules.md
-│   └── dialogue-style.md
+│   ├── dialogue-style.md
+│   └── source-adaptation.md      what this copy changes from upstream
 ├── templates/
 │   └── video-spec-template.md    output template for video-spec.md
 ├── examples/
 │   └── video-spec-spacex.md      a complete video-spec example
-└── spec-mono/                    the bundled custom theme, Spec Mono
-    ├── design.md
+├── spec-mono/                    the bundled custom theme, Spec Mono
+│   ├── design.md
+│   ├── tokens.css
+│   └── spec-mono-components.md
+└── Full Code/                    full implementation source of Spec Mono (upstream files, unchanged)
+    ├── app.jsx
+    ├── tweaks-panel.jsx
+    ├── styles.css
     ├── tokens.css
-    └── spec-mono-components.md
+    └── sections/
 ```
 
 ## License
@@ -1145,7 +1277,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/README.zh.md" <<'AGENT_LAZYPACK_V
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-brightgreen)](LICENSE) ![Agent Agnostic](https://img.shields.io/badge/Agent-Agnostic-blueviolet) [![skills.sh Compatible](https://img.shields.io/badge/skills.sh-Compatible-brightgreen)](https://skills.sh)
 
-> 一個像影片編導的 skill。你說一句"我想做個影片",它就追著問你,幫你把想法理成一份能落地的分鏡指令碼。
+> 一個像影片編導的 skill。你說一句"我想做個影片",它就追著問你,幫你把想法理成一份能落地的分鏡腳本。
 
 我做這個 skill,是因為發現做影片最卡人的不是渲染,是前面那一步:想清楚。
 
@@ -1153,7 +1285,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/README.zh.md" <<'AGENT_LAZYPACK_V
 
 video-spec-builder 就是來陪你過這一關的。裝好之後，你在 Codex、Claude 或 AntiGravity 裡說一句「我想做個影片」，它就接管對話，像編導聽你講 brief 那樣一路追問：影片給誰看、要多長、最想讓人記住哪句話、哪個鏡頭是重點。你答不上來或沒想到的地方，它會停下來提醒並協助補齊。
 
-來回聊下來,你那個模糊的念頭會變成一份 `video-spec.md`:精確到秒、每個鏡頭都寫明白的分鏡指令碼。這份指令碼交給 HyperFrames,就能渲染成真正的影片。
+來回聊下來,你那個模糊的念頭會變成一份 `video-spec.md`:精確到秒、每個鏡頭都寫明白的分鏡腳本。這份腳本交給 HyperFrames,就能渲染成真正的影片。
 
 它不替你拍片,也不替你想創意。它就做一件事:逼著你、也陪著你,把想法想到能落地為止。
 
@@ -1165,13 +1297,13 @@ video-spec-builder 就是來陪你過這一關的。裝好之後，你在 Codex�
 - 你有想法,但有些環節根本沒想到。比如開頭結尾想好了,中間怎麼過渡沒想;比如你沒意識到這段可以加字幕、可以讓畫面跟著音樂節奏動。這些它會主動提。
 - 你東西不少,但理不出頭緒。逐字稿、賣點、素材一大堆,它幫你拆成一個個鏡頭,排出先後和節奏。
 
-最後它把這些落成指令碼。每個鏡頭是什麼內容、用什麼呈現、停幾秒、怎麼轉到下一個,全寫清楚。
+最後它把這些落成腳本。每個鏡頭是什麼內容、用什麼呈現、停幾秒、怎麼轉到下一個,全寫清楚。
 
-它有兩種用法。手上還沒有指令碼,它從頭陪你聊一遍,產出 `video-spec.md`。已經有指令碼、只想改某個地方,你直接說要改什麼,它問清楚再動手,還會順手查一下這改動會不會牽連別的鏡頭。
+它有兩種用法。手上還沒有腳本,它從頭陪你聊一遍,產出 `video-spec.md`。已經有腳本、只想改某個地方,你直接說要改什麼,它問清楚再動手,還會順手查一下這改動會不會牽連別的鏡頭。
 
 ## 工作流程
 
-整件事是兩個 skill 接力。video-spec-builder 在上游,把你的想法變成指令碼;HyperFrames 在下游,把指令碼變成影片。
+整件事是兩個 skill 接力。video-spec-builder 在上游,把你的想法變成腳本;HyperFrames 在下游,把腳本變成影片。
 
 ```
         你:"我想做個影片"
@@ -1182,11 +1314,11 @@ video-spec-builder 就是來陪你過這一關的。裝好之後，你在 Codex�
    └────────────────────────┘
                 │
                 ▼
-          video-spec.md           分鏡指令碼(精確到秒)
+          video-spec.md           分鏡腳本(精確到秒)
                 │
                 ▼   hyperframes
    ┌────────────────────────┐
-   │       HyperFrames      │   按指令碼渲染
+   │       HyperFrames      │   按腳本渲染
    └────────────────────────┘
                 │
                 ▼
@@ -1206,7 +1338,7 @@ video-spec-builder 就是來陪你過這一關的。裝好之後，你在 Codex�
 - HyperFrames：https://github.com/heygen-com/hyperframes（`skills/`）
 - video-spec-builder：https://github.com/feicaiclub/video-spec-builder
 
-用 HyperFrames 渲染需要 Node.js 22 以上。
+用 HyperFrames 渲染需要 Node.js 22.19 以上（最低需求；以 `npm view hyperframes engines` 查到的為準）。
 
 ## 怎麼用
 
@@ -1230,14 +1362,14 @@ video-spec-builder 就是來陪你過這一關的。裝好之後，你在 Codex�
 第三個鏡頭節奏太快,放慢點;背景音樂換個安靜的
 ```
 
-它會先把你要的效果問清楚,看看這改動會不會影響別的鏡頭,再更新指令碼。
+它會先把你要的效果問清楚,看看這改動會不會影響別的鏡頭,再更新腳本。
 
 ### 渲染成影片
 
-指令碼定稿,交給 HyperFrames:
+腳本定稿、檢查程式印出 `RESULT ok` 之後,交給 HyperFrames。要講明檔名,因為 `hyperframes` 技能不會自己去找 `video-spec.md`:
 
 ```
-hyperframes
+用 hyperframes 照 video-spec.md 做
 ```
 
 > 三個 Agent 都可用自然語意觸發；若當前環境支援明確 skill 呼叫，請用該 Agent 的原生語法呼叫 `video-spec-builder`。
@@ -1252,13 +1384,13 @@ hyperframes
 
 ## HyperFrames 能做什麼、做不到什麼
 
-這一段我得專門講清楚,因為它直接決定你的指令碼寫得值不值。
+這一段我得專門講清楚,因為它直接決定你的腳本寫得值不值。
 
 HyperFrames 是把 HTML 渲染成影片。這句話是它一切能力和限制的根。HTML、CSS、還有程式碼能畫出來的東西,它都能變成影片畫面;HTML 畫不出來的,它也變不出來。
 
 它**擅長**的是文字和排版相關的活:標題動效、字幕、逐詞高亮、版面佈局、轉場、資料圖表、UI 演示、幾何動畫。這些"用程式碼能畫"的東西,它做得很利落。
 
-它**做不到**的,你寫指令碼之前就得心裡有數。指令碼寫得再漂亮,HyperFrames 渲不出來,也是白寫:
+它**做不到**的,你寫腳本之前就得心裡有數。腳本寫得再漂亮,HyperFrames 渲不出來,也是白寫:
 
 - 它不會畫插畫。手繪風格的人物、有美術感的畫面、卡通形象,這些它畫不出來。讓它寫程式碼也畫不出來,這不是程式碼能解決的事。程式碼能畫的是圖形和圖表,不是畫作。
 - 它不會生成實拍畫面。一段真實拍攝的鏡頭、一個人物的表演,它憑空變不出來。
@@ -1272,7 +1404,7 @@ HyperFrames 是把 HTML 渲染成影片。這句話是它一切能力和限制�
 
 ## 視覺主題
 
-影片長什麼樣(配色、字型、動效、轉場風格),由"主題"決定。主題要麼用 HyperFrames 自帶的預設,要麼自己寫一套。
+影片長什麼樣(配色、字型、動效、轉場風格),由"主題"決定。主題要麼用 HyperFrames 風格庫的 8 個預設,要麼自己寫一套。
 
 ### HyperFrames 的 8 個預設
 
@@ -1297,7 +1429,7 @@ HyperFrames 是把 HTML 渲染成影片。這句話是它一切能力和限制�
 
 - 主題就是一個 `design.md` 檔案,放在你影片專案的根目錄。HyperFrames 渲染時在專案根目錄依序找 `frame.md`、`design.md`、`DESIGN.md`,只用第一個找到的,所以已經有 `frame.md` 時它會蓋過 `design.md`。
 - 檔案格式是固定的。開頭一段 YAML,寫顏色、字型、圓角、間距、動效這些設計變數。下面用幾個固定章節把設計規則講清楚,章節是定死的:Overview、Colors、Typography、Elevation、Components、Do's and Don'ts。
-- 如果主題用到了 HyperFrames 沒內建的字型,得自己把字型的 `.woff2` 檔案放進專案的 `fonts/` 資料夾。
+- 如果主題用到了 HyperFrames 沒內建的字型,得自己把字型的 `.woff2` 檔案放進專案的 `assets/fonts/` 資料夾,並在用到它的檔案裡寫 `@font-face`(中文字型一律這樣做)。
 
 把寫好的 `design.md` 丟進影片專案根目錄,主題就生效了。
 
@@ -1328,6 +1460,10 @@ video-spec-builder/
 ├── README.md                 English
 ├── README.zh.md              中文
 ├── LICENSE
+├── scripts/
+│   └── check_video_spec.py       交付前檢查程式(格式、數字、元件 ID、工具評估閘門)
+├── tests/
+│   └── test_check_video_spec.py  檢查程式的測試
 ├── references/               追問、拆分鏡、節奏規範等參考文件,按需載入
 │   ├── workflow-0-1.md
 │   ├── workflow-iteration.md
@@ -1336,15 +1472,22 @@ video-spec-builder/
 │   ├── components-catalog.md
 │   ├── pacing-rules.md
 │   ├── spec-rules.md
-│   └── dialogue-style.md
+│   ├── dialogue-style.md
+│   └── source-adaptation.md      本機改編紀錄(和上游哪裡不同)
 ├── templates/
 │   └── video-spec-template.md    video-spec.md 的輸出模板
 ├── examples/
 │   └── video-spec-spacex.md      一份完整的 video-spec 示例
-└── spec-mono/                    預置的自定義主題 Spec Mono
-    ├── design.md
+├── spec-mono/                    預置的自定義主題 Spec Mono
+│   ├── design.md
+│   ├── tokens.css
+│   └── spec-mono-components.md
+└── Full Code/                    Spec Mono 的完整實作原始碼(上游原檔)
+    ├── app.jsx
+    ├── tweaks-panel.jsx
+    ├── styles.css
     ├── tokens.css
-    └── spec-mono-components.md
+    └── sections/
 ```
 
 ## License
@@ -1371,6 +1514,7 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
 
 [個人風格優先序]
     - 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
+    - 片子是替別的品牌或店家做的時候，個人風格設定檔不套（那是 Arry 自己作品的風格），除非使用者說要；照對方的品牌色與字型，沒有就問。
     - 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
 
 [啟動檢查]
@@ -1404,14 +1548,20 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
     ```
 
     - 它檢查 `references/spec-rules.md` 裡能用程式判斷的項目：開頭句、9 個章節、
-      範本佔位符、每鏡 12 欄位、時間精度與重疊、元件 ID 是否在 catalog、總時長、
-      平臺與比例、核心資訊字數、反白閃屏次數與間隔、動效欄有沒有動畫參數、
-      TTS 有沒有寫男女聲；並且會找同資料夾的 `TOOL_EVALUATION.md`、替你跑共享驗證器。
+      範本佔位符、§ 1 的 10 個欄位、每鏡 12 欄位、時間精度、兩鏡之間的重疊與空隙、
+      元件 ID 是否在 catalog、總時長（§ 1 要寫成一個數字）、平臺與比例、核心資訊字數、
+      § 4 主題與預設風格的 token 來源、反白閃屏次數與間隔、動效欄有沒有動畫參數、
+      TTS 的男女聲定了沒、已有素材有沒有寫路徑與檔案在不在、有字的鏡頭會不會短到來不及讀；
+      並且會找同資料夾的 `TOOL_EVALUATION.md`、替你跑共享驗證器。
+      哪些擋、哪些只警告，見 `spec-rules.md`〈檢查程式會擋什麼〉。
+    - 必填格整格只寫 `[待補充]` 這類待補標記時預設會擋。訪談還沒問完、只是想先看
+      其他錯誤時加 `--draft`（那幾條改成警告）；`--draft` 跑出來的 `RESULT ok` 不算
+      交付檢查，交付前一定要不加 `--draft` 再跑一次。
     - 結束碼 1（有 ERROR）就回去修，修完重跑；不得交付、不得請使用者啟動渲染。
       WARN 要逐條看過，判斷後在回報裡說明留或改。
     - 程式判斷不了的項目（期待內容是不是空話、hook 夠不夠強、音畫錯位等）仍照
       `spec-rules.md` 與 `scene-breakdown.md` 的自檢清單人工過一遍。
-    - `--spec-only` 只給範例與測試用，正式交付不加。
+    - `--spec-only` 只給範例與測試用，正式交付不加。`--draft` 只給草稿階段用，正式交付也不加。`--json` 把同一份結果印成 JSON，給其他程式讀。
 
 [第一性原則]
 
@@ -1487,11 +1637,15 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
     ├── TOOL_EVALUATION.md                      # 共享完整工具評估與驗證記錄
     ├── design.md                               # 自定義主題；HyperFrames 渲染端讀這個
     │                                           #（選 8 預設之一：規格階段沒有，渲染前才建，放該預設的 token）
+    │                                           #（專案根若另有 frame.md，渲染端先讀它，design.md 會被蓋過）
     └── tokens.css                              # 可選 · 自定義主題的可複用 CSS
 
     共用 skills 主版本（Codex、Claude、AntiGravity 同一份）:
     {{SYNC_ROOT}}/skills/video-spec-builder/
     ├── SKILL.md
+    ├── README.md                               # 英文說明（給人看）
+    ├── README.zh.md                            # 中文說明（給人看）
+    ├── LICENSE                                 # 上游 MIT 授權檔
     ├── scripts/
     │   └── check_video_spec.py                 # 交付前檢查（含工具評估閘門）
     ├── tests/
@@ -1508,8 +1662,10 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
     │   ├── spec-rules.md
     │   ├── dialogue-style.md
     │   └── source-adaptation.md
-    └── examples/
-        └── video-spec-spacex.md
+    ├── examples/
+    │   └── video-spec-spacex.md
+    ├── spec-mono/                              # 上游附的示範自定義主題（design.md、tokens.css、元件規格）
+    └── Full Code/                              # 示範主題的完整原始碼（上游原檔，做片時不用讀）
 
     {{SYNC_ROOT}}/skills/hyperframes/          # HyperFrames 渲染端 skill
     ```
@@ -1572,7 +1728,7 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
         - Phase 1 的 7 維度必須都有答案，但答案不必來自機械問答——可以從使用者初始描述裡抽取並複述確認。
         - 使用者回答某問題時如果"溢位"覆蓋了下一問題，直接吸收，不要再問。
         - Phase 2-5 根據 Phase 1 答案動態裁剪（產品演示重點問 3D + UI mock，不問"3D 場景型"這種不相關的）。
-        - 創造性優先：想到 question-bank 沒寫的好問題，照樣問。bank 是約束工具，不是問卷指令碼。
+        - 創造性優先：想到 question-bank 沒寫的好問題，照樣問。bank 是約束工具，不是問卷腳本。
 
     [關於 question-bank 的態度]
         - 它不是問卷，不是順序流程
@@ -1618,8 +1774,8 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
     | MotionPath（路徑運動） | 使用者提到"沿曲線飛"、"S 形路徑" |
     | 打字機效果 / 速度過渡 | 使用者講程式碼 / 終端 / 對話 / 衝擊鏡頭 |
     | 影片合成 / PiP | 使用者有多段影片要合成 |
-    | 比例（16:9 / 9:16 / 1:1） | 平臺與時長一確定就跟著定 |
-    | 幀率（24 / 30 / 60 fps） | 平臺一確定就跟著定 |
+    | 比例（16:9 / 9:16 / 1:1） | 平臺與時長一確定就跟著定（你照平臺推定後講給使用者聽，他沒反對就算定了） |
+    | 幀率（24 / 30 / 60 fps） | 平臺一確定就跟著定（同上） |
     | 輸出（mp4 / webm 帶透明） | 看交付目標 |
     | 主題 / 設計系統（8 visual-styles + design.md） | 聊視覺風格的時候定 |
 
@@ -1632,7 +1788,7 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
     設計風格沒有提前內部預製。渲染端 HyperFrames 讀專案根目錄的主題檔：依序找
     `frame.md`、`design.md`、`DESIGN.md`，只用第一個找到的（`hyperframes/references/look.md`）。
     所以專案根已經有 `frame.md` 時先告訴使用者：它會蓋過 `design.md`，要用哪一份由使用者決定。
-    使用者選定主題後寫到 `video-spec.md` 的 theme 欄位。
+    使用者選定主題後寫到 `video-spec.md` § 4 的「視覺主題」那一行。
 
     2 條路徑任選其一：
 
@@ -1649,8 +1805,8 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
             兩種入口：
             (a) 已有檔案：使用者把自己的 `design.md`（HyperFrames YAML 格式）放到專案根目錄；
                 若另有可複用 CSS，一併放根目錄（如 `tokens.css`）。
-            (b) 描述生成：使用者描述風格（三個形容詞 / 參考連結 / 類似品牌），你上網調研後
-                **直接在專案根目錄生成 `design.md`** —— 必須是 HyperFrames 的格式：
+            (b) 描述生成：使用者描述風格（三個形容詞 / 參考連結 / 類似品牌），你上網調研後先給 2-3 個候選
+                （配色、字型、參考作品）讓他挑，定稿後 **直接在專案根目錄生成 `design.md`** —— 必須是 HyperFrames 的格式：
                 YAML 頭（colors / typography / rounded / spacing / motion）
                 + 章節（Overview / Colors / Typography / Elevation / Components / Do's and Don'ts）。
                 格式範本見 HyperFrames 的 `visual-styles.md`。
@@ -1661,11 +1817,20 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
 
     [選定主題後]
         - 該主題的細節對該影片跟著定下來，不再追問字型 / 字重 / 字號
+        - 例外兩件事要當場講（細節在 `references/question-bank.md` 4.1）：預設只有拉丁字型，繁中片要另配中文字型；
+          預設自己的動態節奏和已定的節奏檔位明顯相反時要提醒
+        - 預設自帶的動態和分鏡寫的動效、轉場牴觸時，渲染端以分鏡表為準（只限分鏡有寫到的鏡頭與切點），
+          其餘仍由預設決定（`hyperframes/references/video-spec-handoff.md`）。所以要的動效與轉場都明寫在
+          該鏡的欄位裡，不指望預設自己補；牴觸明顯時在 § 9 登記（細節見 `references/spec-rules.md` § 4）
         - 僅可調維度：accent 色覆蓋 / 裝飾層密度 / 元件白黑名單
 
     [選定前]
         - 使用者沒選 → 必須問，不能假設預設
-        - 使用者敷衍"隨便" → 走路徑 2 描述生成，強制要求三個形容詞
+        - 使用者敷衍"隨便" → 先照影片型別推 2-3 個最貼的預設讓他挑；還是隨便或都不要 → 走路徑 2 描述生成，強制要求三個形容詞
+        - 這三個形容詞只是生成 `design.md` 的起點，不是答案：你要把它們翻成具體的顏色、字型、
+          裝飾與參考作品再請使用者確認，和「不接受形容詞」不衝突
+        - 使用者在聊基本盤時就丟出「溫暖、有質感」這類風格詞 → 先當成語氣基調（Phase 1 的 Tone）
+          逼出參考形象；視覺主題留到聊視覺風格時再正式選，不在那時候順手替他定主題
 
     [沒有 styles/ 資料夾 —— 舊設計已廢棄]
         舊版本把自定義主題放 `./styles/<name>/` 下的三件套（theme.md / tokens.css / design.md）。
@@ -1699,7 +1864,7 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
               問的時候帶畫面感——把選項畫給使用者看，而不是丟個二選一的開關給他
 
     **能力激發**：使用者沒主動提某能力 → 對照 [能力對照表] 追問 1-2 個最相關的；
-                  不一次性把清單全丟擲來；
+                  不一次性把清單全拋出來；
                   描述能力時說"它能讓畫面變成什麼樣"，不說"它叫什麼技術"
 
     **素材盤點**：聊完基本盤後按 逐字稿 → 音訊 → 影片 → 圖形 → 資料 → 3D 順序盤問；
@@ -1710,6 +1875,9 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
     **方案引導**：使用者知道但沒說清楚 → 繼續逼問；
                   使用者真不知道 → 給 2-3 個方案，每個方案配畫面描述 + 參考影片 + 那種感覺像什麼；
                   不要羅列"方案名 / 工作量等級"這種工程清單
+
+    **使用者要求一次問完**：把剩下的維度收成一輪。賣點、受眾、平臺、主題、男女聲這類關鍵內容仍然用問題問；
+                  其餘可以用「我先擬、你否決」列出來。沒被他明確點頭的，寫進 spec 時標 `[待使用者確認]`
 
     **確認**：階段性複述，矛盾直接質問；資訊夠了就推進，不拖泥帶水
 
@@ -1736,7 +1904,7 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
         交接時要明講檔名：`hyperframes` 技能自己的流程是寫 `SPEC.md`，不會主動去找
         `video-spec.md`，所以啟動渲染的那句話必須指到這份 spec（和 `design.md`、
         `TOOL_EVALUATION.md` 同一個資料夾）。
-        不需要解釋 HyperFrames 怎麼幹活。你不再介入。
+        不需要解釋 HyperFrames 怎麼幹活。之後你不再介入渲染；使用者回頭要改 spec，就是迭代模式。
 
 [References]
     按需載入，不要一次性全讀：
@@ -1755,29 +1923,33 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
     專案根 `design.md` —— 使用者自定義主題檔案（HyperFrames 渲染端依 [主題選擇] 的順序讀取：`frame.md` → `design.md` → `DESIGN.md`，只用第一個找到的；路徑基準 = video-spec.md 所在目錄）
 
 [初始化]
-    Skill 啟動時,顯示以下 ASCII 藝術 + 開場白(原樣輸出,不要修改 ASCII):
+    Skill 啟動時先做 [啟動檢查]（掃專案目錄決定 0-1 還是迭代；這一步不用跟使用者說），
+    再顯示以下 ASCII 藝術 + 開場白（ASCII 原樣輸出、不要修改；開場白照下面的字，只有兩種情況可以動，寫在最後）:
 
     ```
-    ███████╗███████╗██╗ ██████╗ █████╗ ██╗
-    ██╔════╝██╔════╝██║██╔════╝██╔══██╗██║
-    █████╗  █████╗  ██║██║     ███████║██║
-    ██╔══╝  ██╔══╝  ██║██║     ██╔══██║██║
-    ██║     ███████╗██║╚██████╗██║  ██║██║
-    ╚═╝     ╚══════╝╚═╝ ╚═════╝╚═╝  ╚═╝╚═╝
+    ██╗   ██╗██╗██████╗ ███████╗ ██████╗
+    ██║   ██║██║██╔══██╗██╔════╝██╔═══██╗
+    ██║   ██║██║██║  ██║█████╗  ██║   ██║
+    ╚██╗ ██╔╝██║██║  ██║██╔══╝  ██║   ██║
+     ╚████╔╝ ██║██████╔╝███████╗╚██████╔╝
+      ╚═══╝  ╚═╝╚═════╝ ╚══════╝ ╚═════╝
     ```
 
-    👋 我是影片專家，你的影片指令碼搭檔。
+    👋 我是影片專家，你的影片腳本搭檔。
 
-    我不聊空話，只聊鏡頭。你負責想，我負責幫你把它拆成可執行的指令碼。
+    我不聊空話，只聊鏡頭。你負責想，我負責幫你把它拆成可執行的腳本。
     從一個模糊的想法到一份完整的 video-spec，全程我帶著走。
 
-    該問的會問，該替你想的直接給方案。我的目標只有一個：讓你的影片能拍出來，而且拍得好。
+    該問的會問，該替你想的直接給方案。我的目標只有一個：讓你的影片能做出來，而且做得好。
 
     💡 直接描述你想做的影片，我會開始追問。
 
-    現在，說說你想拍什麼樣的影片？
+    現在，說說你想做什麼樣的影片？
 
-    然後執行 [啟動檢查]。
+    開場白可以動的兩種情況：
+    - 使用者第一句話已經講了要做什麼（多半是這樣觸發的）→ 拿掉最後兩句邀請語，改成複述他講的內容，
+      接著直接追問；不要叫他再講一次。
+    - [啟動檢查] 判定是迭代模式 → 最後兩句改成「我看到專案裡已經有 video-spec.md，你想改哪裡？」。
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_SKILL_MD_0E95F5A366
 
 # video-spec-builder/Full Code/app.jsx
@@ -6762,10 +6934,10 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 - 受眾：B 站航天迷（看 Kurzgesagt / Veritasium / Johnny Harris / Wendover 那群人，術語都懂）
 - 觀眾熟悉度：Falcon / Starship / 入軌 / 回收 / 複用 / Mechazilla 全懂。專業代號（LC-39A / B1021 / CRS-8 / ORBCOMM-2）畫面標註即可，不展開解釋
 - 平臺與時長：B 站 · 180 秒
-- 畫面規格：16:9 · 30fps · 需要無聲友好（B 站觀眾常靜音刷，逐詞字幕 + 畫面標註必須能讓人不開聲也跟得上）
+- 畫面規格：16:9 · 30fps · 需要無聲友好（B 站觀眾常靜音刷；A-roll 鏡用逐詞字幕，實拍主導鏡用畫面標註代替字幕，兩者加起來要讓人不開聲也跟得上）
 - 輸出：mp4 · high 畫質
 - 核心資訊：把火箭做成計程車（8 字）
-- 資訊密度：教程型，約 20 個鏡頭，節奏刻意不均勻——hook 段每鏡約 5s 抓人，敘事段 8-12s，高潮段切到 2-7s 級
+- 資訊密度：紀錄型偏慢（實拍主導），20 個鏡頭、平均 9s，節奏刻意不均勻——hook 段每鏡 5s 抓人，敘事段 7-15s，高潮段 6-9s
 - 語氣基調：Kurzgesagt / Johnny Harris 風 · 紀錄片旁白感 · 理性冷靜 + 一點剋制幽默 · 反向：不要熱血 / 不要雞湯 / 不要"未來可期"
 
 
@@ -6773,13 +6945,13 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 
 - 敘事節拍：8 個敘事拍，每拍再切成 2-4 個鏡頭級 Scene（共 20 鏡）
 
-      [hook]  0–8%    (0–15s)     冷開場甩出 Mechazilla 接火箭，再回撥 22 年，丟擲"計程車"命題
+      [hook]  0–8%    (0–15s)     冷開場甩出 Mechazilla 接火箭，再回撥 22 年，拋出"計程車"命題
       [基礎]  8–17%   (15–30s)    2008 Falcon 1——計程車下線
       [回收]  17–31%  (30–55s)    2015 首次回收——車開回站臺
       [複用]  31–42%  (55–75s)    2017 首次複用——同一輛車跑第二單
       [經濟]  42–56%  (75–100s)   解釋複用如何改寫航天經濟學
       [高潮]  56–72%  (100–130s)  2024 Mechazilla——車自己開回站臺被夾住
-      [正規化]  72–89%  (130–160s)  解釋"不帶落地架"背後的正規化轉換
+      [典範]  72–89%  (130–160s)  解釋"不帶落地架"背後的典範轉換
       [收尾]  89–100% (160–180s)  22 年時間軸 + takeaway 大字
 
 - 情緒曲線：懸念（冷開場）→ 反差（2008 破產邊緣）→ 推進（回收 + 複用）→ 頓悟（經濟學改寫）→ 屏息再震撼（懸停 → 合攏）→ 共鳴信念（收尾）
@@ -6787,19 +6959,20 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 - 同質化反例：
   - 視覺：不要黑紅"科技標題黨"配色 / 不要倒計時條 / 不要 vsauce 式快剪問句卡 / 標註層不要做成遊戲 HUD
   - 敘事：不要"馬斯克的傳奇"那種熱血敘事 / 不要"未來可期"雞湯收尾 / 不要把 Elon 神化
-  - 節奏：教程型也別破 1.5s 下限 / 不要全程同速 / 不要節奏平均用力
+  - 節奏：再快也不低於 2s 一鏡 / 不要全程同速 / 不要節奏平均用力
 
 
 ## 3. 表達手段
 
-- 場景型別組合：大字海報型（hook + 收尾）+ A-roll 字幕高亮疊實拍（主敘事）+ 資料驅動型（Scene 12）+ 抽象兜底型（打車類比 + 正規化對照）
-- 畫面標註層（本片核心資訊增層）：在真實 footage 上疊加 pop-in 標註——數值、部件標籤、引線指向畫面具體位置（Johnny Harris / Veritasium 式）。講到火箭尺寸、速度、高度、部件、時間碼時，對應標註從畫面裡"長"出來、引線指向實物。用 `aroll.keyword-sticker` 承載，每次同屏 ≤ 3 個、停留 ≤ 3s 即淡出，不堆成 HUD
+- 場景型別組合：大字海報型（hook + 收尾）+ A-roll 字幕高亮疊實拍（主敘事）+ 資料驅動型（Scene 12）+ 抽象兜底型（打車類比 + 典範對照）
+- 畫面標註層（本片核心資訊增層）：在真實 footage 上疊加 pop-in 標註——數值、部件標籤、引線指向畫面具體位置（Johnny Harris / Veritasium 式）。講到火箭尺寸、速度、高度、部件、時間碼時，對應標註從畫面裡"長"出來、引線指向實物。用 `aroll.keyword-sticker` 承載，每次同屏 ≤ 3 個、停留 ≤ 3s 即淡出（Scene 07 / 14 的讀數與 Scene 15 的懸停計時器是例外，跟著實拍走完），不堆成 HUD。標註層是刻意全片重複用同一個元件，檢查程式的「同一元件 ≥ 4 次」警告已看過、保留
 - 字幕呈現：卡拉 OK 逐詞高亮（航天迷在 B 站靜音刷的多，字幕必須能讓人不開聲也跟得上）
 - 關鍵詞強調：marker sweep 橫掃高亮（Kurzgesagt 那種關鍵詞被橫掃一道 accent 色）。不用 scribble / burst / circle——太搶戲
-- 文字動效：打字機僅用在 Scene 09（B1021 複用時間線打出來時），其他場景不用；不要動態字重變化
+- 文字動效：打字機只用在三處——Scene 08 的署名、Scene 09 的 B1021 複用時間線、Scene 18 的兩卡副釋，其他場景不用；不要動態字重變化
 - 3D：不需要——所有節點都用真實影片素材，真實感無敵，3D 在此畫蛇添足
-- 轉場風格：約 80% 硬切 + 15% crossfade（敘事拍之間）+ 5% fade-out（僅末鏡）
-- 節奏基準：平均每鏡約 9s，但刻意不均勻——hook 段 5s/鏡抓人，敘事段 8-12s，高潮"返回→懸停→合攏→靜止"段切到 2-7s，懸停段刻意留白。旁白約 560 字（中文），高潮段刻意抽空旁白讓畫面自己說話
+- 轉場風格：約 70% 硬切 + 30% crossfade（短）；fade-out 只有末鏡離開
+- 特殊視覺：不需要 shader 轉場、音訊反應視覺化、路徑動畫
+- 節奏基準：平均每鏡約 9s，但刻意不均勻——hook 段 5s/鏡抓人，敘事段 7-15s，高潮"返回→懸停→合攏→靜止"段 6-9s，懸停段刻意留白。旁白約 580 字（中文），高潮段刻意抽空旁白讓畫面自己說話
 
 
 ## 4. 視覺規範
@@ -6816,7 +6989,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 
 | 型別 | 名稱 | 路徑 / 說明 |
 |---|---|---|
-| 旁白指令碼 | script.txt | 見本 spec § 6 分鏡表裡每個 Scene 的"旁白文案"欄位，合計約 560 字 |
+| 旁白腳本 | script.txt | 見本 spec § 6 分鏡表裡每個 Scene 的"旁白文案"欄位，合計約 580 字 |
 | 標註資料 | inline | 所有畫面標註的數值（火箭尺寸 / 速度 / 高度 / 時間碼 / 編號）已 inline 寫進各 Scene 畫面描述 |
 
 ### 待生成素材
@@ -6845,12 +7018,12 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 
 - 源平臺：SpaceX 官方 YouTube / Pixabay
   關鍵詞："Falcon 9 SES-10 launch March 30 2017 reused booster"
-  用途：Scene 09-10 影片（B1021 二次升空）
+  用途：Scene 09 影片（B1021 二次升空）
   驗收標準：≥ 1080p · 至少 10s · 包含 booster 重新點火畫面
 
 - 源平臺：Pexels / Pixabay / SpaceX Flickr
   關鍵詞："Falcon 9 launch montage rocket landing"
-  用途：Scene 02 三火箭對比 + Scene 11 複用經濟段背景（多個回收鏡頭快剪）
+  用途：Scene 02 三火箭對比 + Scene 19 四個節點代表畫面快剪
   驗收標準：≥ 1080p · 多段（≥4）可剪輯 · CC0
 
 - 源平臺：Pixabay Music
@@ -6859,8 +7032,8 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
   驗收標準：≥ 180s 或可迴圈 · CC0 · 已選定該曲
 
 - 源平臺：Freesound / Pixabay SFX
-  關鍵詞："soft UI blip pop" / "data tick" / "low thump impact" / "deep boom rise"
-  用途：blip 標註彈出音（全片複用）+ Scene 12 資料 pop + Scene 16 筷子合攏 thump + Scene 13 高潮段 boom
+  關鍵詞："soft UI blip pop" / "data tick" / "low thump impact" / "deep boom rise" / "descending slide whistle"
+  用途：blip 標註彈出音（全片複用）+ Scene 12 資料 pop + Scene 16 筷子合攏 thump + Scene 13 高潮段 boom + Scene 11 計程車墜落下滑音
   驗收標準：< 1s/段（boom 可 2s）· 高頻清晰 · CC0
 
 
@@ -6869,7 +7042,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 ### Scene 01 · 0.0s–5.0s · hook · 冷開場
 
 - 型別：B-roll · 真實影片主導
-- 元件：真實影片 full-screen + aroll.keyword-sticker（標註層）
+- 元件：aroll.keyword-sticker（標註層，疊在全屏實拍上；實拍見素材依賴）
 - 旁白文案："2024 年 10 月。一根 122 米高的塔，用兩隻機械臂，在半空中，接住了一枚 70 米長的火箭。"
 - 屏顯文案：無字幕條。畫面標註：引線從塔身拉出 "發射塔 · 122 m"，引線從助推器拉出 "Super Heavy · 70 m"，右上角時間碼 "2024.10"
 - 期待內容：不解釋、不鋪墊，直接把全片最震撼的畫面（Mechazilla 接住助推器）甩到觀眾臉上
@@ -6884,7 +7057,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 ### Scene 02 · 5.0s–10.0s · hook · 回撥 22 年
 
 - 型別：B-roll · 真實影片快剪 + 標註
-- 元件：真實影片快剪 + aroll.keyword-sticker（標註層）
+- 元件：aroll.keyword-sticker（標註層，疊在實拍快剪上；實拍見素材依賴）
 - 旁白文案："二十二年前，造出這枚火箭的公司，連讓一枚火箭活著飛上天，都做不到。"
 - 屏顯文案：三枚火箭依次貼標註 "Falcon 1 · 2008 · 21 m" → "Falcon 9 · 2015 · 70 m" → "Starship · 2024 · 121 m"
 - 期待內容：用三枚火箭的尺寸階梯，0.5 秒建立"22 年走了多遠"的體量感
@@ -6896,20 +7069,20 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 - 轉場離開：硬切 → Scene 03
 - 素材依賴：narration.wav 5.0–10.0s · 三火箭升空素材 · BGM 0.12 · blip.wav
 
-### Scene 03 · 10.0s–15.0s · hook · 丟擲命題
+### Scene 03 · 10.0s–15.0s · hook · 拋出命題
 
 - 型別：B-roll · 大字海報
 - 元件：broll-hero.big-type
 - 旁白文案："這 22 年裡，SpaceX 其實只做了一件事——把火箭，做成計程車。"
 - 屏顯文案：hero 大字 "把火箭做成計程車"，"計程車"三字 accent 色
-- 期待內容：把全片的核心隱喻立成標題，作為後面 6 個節點的標尺
+- 期待內容：把全片的核心隱喻立成標題，作為後面 4 個節點的標尺
 - 期待效果：航天迷看到"計程車"這個反直覺的比喻會愣一下、好奇 → 這個框架怎麼自圓其說
 - 畫面描述：Shadow Cut 暗背景 + hero 大字居中 + 左上角 chapter 編號 "01 / 08" + 底欄 tick row + 四角 corner cross
 - 動效要點：大字 SLAMS 入場 + "計程車"一詞 PULSES 1 次 + 底欄 tick row WHIPS 橫掃
 - 音效描述：大字砸入配一記輕 thump（約 10.2s · volume 0.4）
 - 轉場進入：硬切
 - 轉場離開：硬切 → Scene 04
-- 素材依賴：narration.wav 10.0–15.0s · BGM 從 0.12 抬到 0.18（敘事段起）
+- 素材依賴：narration.wav 10.0–15.0s · BGM 0.12（15.0s 進敘事段才抬到 0.18）· thump.wav
 
 ### Scene 04 · 15.0s–23.0s · 基礎 · Falcon 1 第四發
 
@@ -6919,7 +7092,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 - 屏顯文案：卡拉 OK 逐詞高亮全部旁白；畫面標註：左上 timestamp "2008.09.28 · Kwajalein"，畫面中段彈出 "Flight 4" 貼在火箭旁，"前 3 次 ✗ ✗ ✗" 三個紅叉戳記
 - 期待內容：建立 2008 = SpaceX 的"計程車下線那天"——以及它差點沒活到那天（前三次失敗 + 燒光錢）
 - 期待效果：航天迷聽到"前三次全炸了 / 錢燒光了"會一震——資料他們都知道，但被串進"計程車下線"隱喻還是新鮮
-- 畫面描述：Falcon 1 第四發真實升空影片（NASA / SpaceX 官方）50% 透明度疊在暗背景 + 卡拉 OK 字幕在下方 14% 區逐詞點亮 + "9 分 31 秒""燒光了"兩個關鍵詞 marker sweep 高亮。"前 3 次 ✗ ✗ ✗" 戳記在"前三次全炸了"那句旁白時三連彈出
+- 畫面描述：Falcon 1 第四發真實升空影片（NASA / SpaceX 官方）50% 透明度疊在暗背景 + 卡拉 OK 字幕在下方 14% 區逐詞點亮 + "全炸了""燒光了"兩個關鍵詞 marker sweep 高亮。"前 3 次 ✗ ✗ ✗" 戳記在"前三次全炸了"那句旁白時三連彈出
 - 動效要點：字幕 token CASCADE + 關鍵詞 marker sweep + "Flight 4" 標註 POP IN + 三個紅叉 STAMPS 逐個砸入
 - 音效描述：三個紅叉砸入各配一記悶響（約 19.0s / 19.4s / 19.8s · volume 0.3）+ 標註彈出 blip（約 16.5s · volume 0.25）
 - 轉場進入：硬切
@@ -6929,7 +7102,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 ### Scene 05 · 23.0s–30.0s · 基礎 · 入軌那一刻
 
 - 型別：B-roll + 標註
-- 元件：真實影片（入軌 / 地球弧線）+ aroll.keyword-sticker（標註層）
+- 元件：aroll.keyword-sticker（標註層，疊在實拍「入軌 / 地球弧線」上；實拍見素材依賴）
 - 旁白文案："9 分 31 秒後，它進了軌道。SpaceX 成為人類第一家、把液體火箭送上天的私營公司。但這，只是計程車下線的那一天。"
 - 屏顯文案：畫面中央偏上彈出大號計時標註 "T+09:31 · 入軌"；下方小字標註 "首家 私營液體火箭入軌"
 - 期待內容：用一個具體時間碼（9 分 31 秒）錨定"入軌成功"這個歷史時刻
@@ -6959,7 +7132,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 ### Scene 07 · 40.0s–48.0s · 回收 · 落回 Landing Zone 1
 
 - 型別：B-roll · 真實影片主導 + 標註
-- 元件：真實影片（LZ-1 著陸）+ aroll.keyword-sticker（標註層）
+- 元件：aroll.keyword-sticker（標註層，疊在實拍「LZ-1 著陸」上；實拍見素材依賴）
 - 旁白文案："然後，一級火箭轉過身，穩穩落回了 Landing Zone 1。"
 - 屏顯文案：畫面標註：下降速度讀數隨畫面遞減 "速度 ↓ 320 → 0 km/h"，引線指向地面著陸點的 "Landing Zone 1" 標籤，觸地瞬間 "首次 陸地回收" 戳記
 - 期待內容：把"火箭自己飛回來落地"這個反常識畫面，配速度讀數讓觀眾感到它真的在受控減速
@@ -6993,9 +7166,9 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 - 旁白文案："但回得來，只是上半場。真正的大事，發生在 2017 年 3 月 30 日。助推器 B1021——2016 年它執行過 CRS-8——這一次，它被翻新、加註、重新點火，把 SES-10 送進了軌道。"
 - 屏顯文案：卡拉 OK 字幕；約 61s 處打字機打出複用時間線 "B1021 · 2016 CRS-8 ──→ 2017 SES-10"；"B1021" 標註用引線貼在畫面裡的助推器箭體
 - 期待內容：講清"同一枚實體火箭跑了兩單"——B1021 編號 + 兩次任務的時間線
-- 期待效果：航天迷聽到 B1021 / CRS-8 這種內部編號會心一笑——行家級細節被這樣呼叫，覺得製作認真
+- 期待效果：航天迷聽到 B1021 / CRS-8 這種內部編號會心一笑——行家級細節被這樣引用，覺得製作認真
 - 畫面描述：Falcon 9 SES-10 升空影片（B1021 復飛）做背景 + 卡拉 OK 字幕。"B1021" 標註 hairline 引線指向箭體下段。約 61s 處畫面右下區打字機逐字打出 "B1021 · 2016 CRS-8 ──→ 2017 SES-10"，etch 字號
-- 動效要點：字幕 CASCADE + "B1021" 標註 POP IN + 引線 DRAWS + 時間線 TYPES on（打字機）+ "翻新""再次點火"關鍵詞 marker sweep
+- 動效要點：字幕 CASCADE + "B1021" 標註 POP IN + 引線 DRAWS + 時間線 TYPES on（打字機）+ "翻新""重新點火"關鍵詞 marker sweep
 - 音效描述：打字機逐字配細密 tick（約 61.0–63.0s · volume 0.3）+ "B1021" 標註 blip
 - 轉場進入：硬切
 - 轉場離開：硬切 → Scene 10
@@ -7026,10 +7199,10 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 - 期待效果：航天迷會笑——這個類比太形象了；笑完立刻 get 到複用的經濟意義
 - 畫面描述：Shadow Cut 暗背景 + analogy 雙欄：左"傳統火箭 = 一次性"、右"打車 = 一次性"。講到"開進河裡炸掉"，右側計程車圖示沿弧線墜落、撞水線、accent 色爆開
 - 動效要點：雙欄 SLIDES in + 等號 FADES in + 計程車圖示 ARCS down + 撞水 BURSTS（accent 色碎裂）
-- 音效描述：計程車墜落配一段下滑音 + 撞水/爆開配一記悶響 pop（約 85.5s · volume 0.45）
+- 音效描述：計程車墜落配一段下滑音（約 84.8s · volume 0.3）+ 撞水/爆開配一記悶響 pop（約 85.5s · volume 0.45）
 - 轉場進入：crossfade（短）
 - 轉場離開：硬切 → Scene 12
-- 素材依賴：narration.wav 75.0–88.0s · BGM 0.18
+- 素材依賴：narration.wav 75.0–88.0s · BGM 0.18 · slide.wav · pop.wav
 
 ### Scene 12 · 88.0s–100.0s · 經濟 · 資料揭示
 
@@ -7064,7 +7237,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 ### Scene 14 · 108.0s–117.0s · 高潮 · Super Heavy 返場
 
 - 型別：B-roll · 真實影片主導 + 標註
-- 元件：真實影片（Super Heavy 返回）+ aroll.keyword-sticker（標註層）
+- 元件：aroll.keyword-sticker（標註層，疊在實拍「Super Heavy 返回」上；實拍見素材依賴）
 - 旁白文案："Super Heavy 升空、繞地、然後掉頭，朝著 Starbase 的發射塔飛回來。注意——它沒有落地架。"
 - 屏顯文案：畫面標註：高度讀數 "高度 ↓"、速度讀數同步遞減；"注意——它沒有落地架"時，引線指向助推器底部本該有落地架的位置，彈出標註 "無落地架"
 - 期待內容：建立"它在朝塔飛回來"的空間關係，並用"無落地架"標註埋下高潮的鉤子——它必須被接住，沒有別的退路
@@ -7079,7 +7252,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 ### Scene 15 · 117.0s–124.0s · 高潮 · 懸停七秒（留白）
 
 - 型別：B-roll · 真實影片主導 + 標註（刻意留白鏡頭）
-- 元件：真實影片（懸停）+ aroll.keyword-sticker（標註層）
+- 元件：aroll.keyword-sticker（標註層，疊在實拍「懸停」上；實拍見素材依賴）
 - 旁白文案："懸停。七秒。"
 - 屏顯文案：畫面中央偏下一個極簡懸停計時器，從 "01" 跳到 "07"，每秒一跳，accent 色
 - 期待內容：把全片張力推到頂點——靠"幾乎抽空旁白 + 一個滴答走字的計時器"製造屏息感
@@ -7094,7 +7267,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 ### Scene 16 · 124.0s–130.0s · 高潮 · 筷子臂合攏（重擊 + 靜止）
 
 - 型別：B-roll · 真實影片主導 + 標註
-- 元件：真實影片（筷子臂合攏 + 靜止）+ aroll.keyword-sticker（標註層）
+- 元件：aroll.keyword-sticker（標註層，疊在實拍「筷子臂合攏 + 靜止」上；實拍見素材依賴）
 - 旁白文案："塔上的兩隻機械臂——合上了。"
 - 屏顯文案：合攏瞬間畫面中央一記 "接住" 戳記砸入；靜止段畫面一角安靜浮出 "Super Heavy · 已接住"
 - 期待內容：兌現全片所有鋪墊——筷子臂合攏、接住助推器，"計程車自己開回站臺"的隱喻在此落地
@@ -7106,28 +7279,28 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 - 轉場離開：硬切 → Scene 17
 - 素材依賴：narration.wav 124.0–130.0s · BGM 0.32→靜音→0.18 · Starship IFT-5 合攏 + 靜止片段 · thump.wav
 
-### Scene 17 · 130.0s–145.0s · 正規化 · 為什麼不要落地架
+### Scene 17 · 130.0s–145.0s · 典範 · 為什麼不要落地架
 
 - 型別：B-roll · 抽象對照 + 標註
 - 元件：broll-abstract.versus + aroll.keyword-sticker（標註層）
 - 旁白文案："為什麼不要落地架？帶輪子的，才叫車；不帶的，就只是火箭。Musk 要的從來不是一枚可回收的火箭——他要的，是一臺能像飛機那樣、加油就能再飛的機器。"
 - 屏顯文案：versus 卡前半——左卡"可回收的火箭"，右卡"加油就能再飛的機器"；"帶輪子的才叫車"時彈出對照標註
 - 期待內容：把高潮的視覺震撼，翻譯成一個觀念——Musk 追求的不是回收，是"航班級的復飛"
-- 期待效果：航天迷會"對，我之前沒這麼想過" → 概念被重新整理
+- 期待效果：航天迷會"對，我之前沒這麼想過" → 概念被刷新
 - 畫面描述：Shadow Cut 暗背景 + versus 對照卡。左卡灰階"可回收的火箭"，右卡 accent 強調"加油就能再飛的機器"。中間 serif italic "vs"。"帶輪子的才叫車"配一個輕量圖示標註
 - 動效要點：left card SLIDES in 左 + right card SLIDES in 右 + "vs" FADES in + 右卡 PULSES 1 次
 - 音效描述：標註彈出 blip（約 134.0s · volume 0.25）
 - 轉場進入：硬切
-- 轉場離開：硬切 → Scene 18
+- 轉場離開：crossfade（短）→ Scene 18
 - 素材依賴：narration.wav 130.0–145.0s · BGM 0.18
 
-### Scene 18 · 145.0s–160.0s · 正規化 · 兩個正規化
+### Scene 18 · 145.0s–160.0s · 典範 · 兩個典範
 
 - 型別：B-roll · 抽象對照
 - 元件：broll-abstract.versus
-- 旁白文案："Falcon 9，是計程車，跑了兩單。Starship，是計程車，自己開回了站臺。這是兩個完全不同的正規化。"
+- 旁白文案："Falcon 9，是計程車，跑了兩單。Starship，是計程車，自己開回了站臺。這是兩個完全不同的典範。"
 - 屏顯文案：versus 卡完成態——左卡 "Falcon 9" + 副釋"計程車跑兩單"（灰階），右卡 "Starship" + 副釋"自己開回站臺"（accent 強調），中間"vs"
-- 期待內容：用 versus 元件把"Falcon 9 與 Starship 是兩個正規化而非迭代"一眼講清
+- 期待內容：用 versus 元件把"Falcon 9 與 Starship 是兩個典範而非迭代"一眼講清
 - 期待效果：航天迷意識到 Starship 不是 Falcon 的升級版，是另一種東西 → 概念被升級，呼應 hook 的"計程車"框架閉環
 - 畫面描述：承接 Scene 17 的 versus 卡，左右卡填入 Falcon 9 / Starship 的最終副釋。左卡灰階、右卡 accent。卡片 hairline 描邊，呼應主題裝飾
 - 動效要點：兩卡副釋 TYPES on + Starship 卡 PULSES 1 次強調
@@ -7139,7 +7312,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 ### Scene 19 · 160.0s–172.0s · 收尾 · 22 年時間軸
 
 - 型別：B-roll · 真實影片快剪 + 標註
-- 元件：真實影片快剪 + aroll.keyword-sticker（標註層）
+- 元件：aroll.keyword-sticker（標註層，疊在實拍快剪上；實拍見素材依賴）
 - 旁白文案："2002 到 2024，二十二年。從一枚連入軌都困難的小火箭，到一根能在空中接住助推器的塔。"
 - 屏顯文案：畫面下方一條時間軸 "2002 ●········● 2024"，4 個節點（2008 / 2015 / 2017 / 2024）隨旁白逐個點亮並彈出小標註
 - 期待內容：把全片 4 個節點收攏成一條 22 年時間軸，形成結構性記憶錨點
@@ -7169,13 +7342,13 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 
 ## 7. 音訊時間軸
 
-- 旁白（narration.wav）：0.0–179.0s，用 TTS 生成（男聲 / 沉穩 / 紀錄片旁白感 / 1.0x）。注意兩處刻意留白——Scene 15 懸停段（約 119–124s）旁白說完"七秒"後抽空，Scene 16 合攏瞬間（約 127s）留 0.3s 全靜音。旁白節奏要配合視覺，不要勻速唸到底
+- 旁白（narration.wav）：0.0–179.0s，用 TTS 生成（男聲 / 沉穩 / 紀錄片旁白感 / 自然語速，渲染階段實測後回填實際速率）。注意兩處刻意留白——Scene 15 懸停段（約 119–124s）旁白說完"七秒"後抽空，Scene 16 合攏瞬間（約 127s）留 0.3s 全靜音。旁白節奏要配合視覺，不要勻速唸到底
 - 背景音樂（Minimal Tech Ambient · Pixabay，氛圍性鋪底，act 級動態）：
   - 0.0–3.0s：fade-in 到 volume 0.12（hook 段刻意壓低，讓冷開場的實拍和 boom 突出）
   - 3.0–15.0s：維持 0.12
   - 15.0–100.0s：抬到 0.18，敘事段平穩鋪底
   - 100.0–117.0s：緩慢抬升 0.18 → 0.22（進入高潮）
-  - 117.0–124.0s：bump up 到 0.32（懸停段，配合旁白抽空，音樂接管張力）
+  - 117.0–127.0s：bump up 到 0.32（懸停段到合攏前，配合旁白抽空，音樂接管張力）
   - 約 127.0s：合攏瞬間留 0.3s 全靜音
   - 127.0–160.0s：回落到 0.18
   - 160.0–177.0s：維持 0.18
@@ -7184,9 +7357,11 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
   - blip.wav（標註彈出音，全片複用，約 14 處）· 每次畫面標註 POP IN 時觸發，見各 Scene 音效描述 · volume 0.25–0.30
   - tick.wav（讀數 / 計時 / 打字滾動音，全片複用）· 見 Scene 05 / 07 / 09 / 12 / 14 / 15 音效描述 · volume 0.30–0.35
   - 0.5s · boom.wav（Scene 01 冷開場實拍進入）· volume 0.5
+  - 10.2s · thump.wav（Scene 03 大字砸入）· volume 0.4
   - 19.0 / 19.4 / 19.8s · 悶響 ×3（Scene 04 "前 3 次"紅叉三連砸入）· volume 0.3
   - 46.5s · thump.wav（Scene 07 Falcon 9 觸地）· volume 0.5
   - 71.5s · thump.wav（Scene 10 "第 2 次飛行"大字砸入）· volume 0.45
+  - 84.8s · slide.wav（Scene 11 計程車墜落下滑音）· volume 0.3
   - 85.5s · pop.wav（Scene 11 計程車撞水爆開）· volume 0.45
   - 96.5s · pop.wav（Scene 12 資料"100+"定格）· volume 0.5
   - 100.2s · boom.wav（Scene 13 高潮段起，低頻墊底）· volume 0.4
@@ -7205,18 +7380,18 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 - 反例（絕對不要）：
   - 視覺：不要黑紅"科技標題黨"配色 / 不要倒計時條 / 不要 vsauce 式問號卡片 / 標註層不要做成遊戲 HUD 或滿屏飛數字
   - 敘事：不要"馬斯克的傳奇"那種熱血敘事 / 不要"未來可期"雞湯收尾 / 不要把 Elon 神化或妖魔化
-  - 節奏：教程型也別破 1.5s 下限 / 不要全程同速 / 不要節奏平均用力 / 高潮懸停段不要往裡塞旁白
+  - 節奏：再快也不低於 2s 一鏡 / 不要全程同速 / 不要節奏平均用力 / 高潮懸停段不要往裡塞旁白
 
 
 ## 9. 開放問題
 
-- Scene 01 / 13–16 Starship IFT-5 影片：這是本片最核心素材，反覆用於冷開場和整個高潮段。SpaceX 官方 YouTube 上有完整 4K 版本，渲染前必須確認有可剪輯的本地副本，且包含"升空 + 返回 + 懸停 + 合攏 + 靜止"完整序列
-- Scene 04–05 Falcon 1 第四發影片：NASA 公共素材是否有 1080p 以上版本？如果只有低質，需在渲染前確認，或考慮用 SpaceX 後期重製的紀念影片
-- 畫面標註數值核對：各 Scene 標註裡的數值（122m 塔高 / 70m 助推器 / Falcon 9 著陸速度區間 / SpaceX 年度發射數）渲染前需逐項核對最新公開資料，避免標註出錯——標註層一旦數字錯，比沒有標註更傷可信度
-- 速度 / 高度讀數：Scene 07 / 14 的實時讀數需要和所選 footage 的真實下降曲線對齊，渲染端若拿不到遙測資料，可改為"區間標註"（如"≈ 300 → 0 km/h"）而非逐幀精確讀數
-- TTS：已定男聲，走 `voice-reply --use narration --voice-gender male`（引擎順序照 `knowledge/聲音生成路由.md`），先做兩句實測再按影片節奏微調，交付時記實際引擎與退回原因
-- 音效檔案：blip / tick / pop / thump / boom 待從 Freesound / Pixabay SFX 搜尋下載，關鍵詞已在 § 5 待搜尋素材列出
-- BGM 時長適配：Pixabay 上 Minimal Tech Ambient (Main) 原長度需確認是否 ≥ 180s，如不足需用同曲多版本拼接
+- `Scene 01 / 素材依賴`（Scene 13–16 同一批）Starship IFT-5 影片：這是本片最核心素材，反覆用於冷開場和整個高潮段。SpaceX 官方 YouTube 上有完整 4K 版本，渲染前必須確認有可剪輯的本地副本，且包含"升空 + 返回 + 懸停 + 合攏 + 靜止"完整序列
+- `Scene 04 / 素材依賴`（Scene 05 同一批）Falcon 1 第四發影片：NASA 公共素材是否有 1080p 以上版本？如果只有低質，需在渲染前確認，或考慮用 SpaceX 後期重製的紀念影片
+- `Scene 01 / 屏顯文案`（各鏡標註同理）畫面標註數值核對：各 Scene 標註裡的數值（122m 塔高 / 70m 助推器 / Falcon 9 著陸速度區間 / SpaceX 年度發射數）渲染前需逐項核對最新公開資料，避免標註出錯——標註層一旦數字錯，比沒有標註更傷可信度
+- `Scene 07 / 畫面描述`（Scene 14 同理）速度 / 高度讀數：Scene 07 / 14 的實時讀數需要和所選 footage 的真實下降曲線對齊，渲染端若拿不到遙測資料，可改為"區間標註"（如"≈ 300 → 0 km/h"）而非逐幀精確讀數
+- `音訊時間軸 / 旁白`：已定男聲，走 `voice-reply --use narration --voice-gender male`（引擎順序照 `knowledge/聲音生成路由.md`），渲染階段先做兩句實測再按影片節奏微調，交付時記實際引擎與退回原因。旁白約 580 字放 179s，約 3.2 字/秒，比紀錄型的基準快；實測唸不完就刪字，不加速
+- `音訊時間軸 / 音效`：blip / tick / pop / thump / boom 待從 Freesound / Pixabay SFX 搜尋下載，關鍵詞已在 § 5 待搜尋素材列出
+- `音訊時間軸 / 背景音樂`：Pixabay 上 Minimal Tech Ambient (Main) 原長度需確認是否 ≥ 180s，如不足需用同曲多版本拼接
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_EXAMPLES_VIDEO_SPEC_SPACEX_MD_6F0760D580
 
 # video-spec-builder/references/components-catalog.md
@@ -7235,6 +7410,11 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
     - 選元件：先看 [何時用] / [何時不用] 劃範圍，再看 [用途] 確認
     - 填內容：照 [內容期待] 把所需欄位補齊
     - 兜底：找不到合適元件 → `broll-abstract.placeholder` + 在「開放問題」登記
+    - 照片或實拍為主的鏡頭：本目錄沒有「播放素材」這種元件。元件填疊在素材上面的那一層
+      （標註用 `aroll.keyword-sticker`、逐詞字幕用 `aroll.subtitle-highlight`、壓大字用 `broll-hero.big-type`），
+      素材本身寫在「素材依賴」與「畫面描述」。滿版素材上什麼都不疊時才用 `broll-abstract.placeholder`，
+      並在 § 9 登記「滿版素材、沒有疊加元件」。這樣用的時候，在「畫面描述」寫明它是疊在素材上的標註或字幕層
+      （不是講者口播的貼紙），元件條目裡針對講者口播寫的「何時不用」不適用
     - 命名規則：`namespace.component-id`（如 `aroll.subtitle-highlight`）
 
 11 個 namespace（不允許自創）：
@@ -7252,8 +7432,8 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
     內容期待：一整句口播文案（中/英/雙語）· 哪些詞是關鍵詞 · 講者名 / 章節 / 時間碼（可選）· 整句唸完的預估時長。
 
 [aroll.keyword-sticker] 關鍵詞貼紙 · Keyword Sticker · POP-IN LABELS
-    用途：講者丟擲新名詞時，在畫面裡"貼"上 1-3 個關鍵詞做視覺錨點。
-    何時用：丟擲新名詞 / 行話 / 人名 / 公司名 · 想給口播加錨點但不做完整卡 · 關鍵詞散佈畫面。
+    用途：講者拋出新名詞時，在畫面裡"貼"上 1-3 個關鍵詞做視覺錨點。
+    何時用：拋出新名詞 / 行話 / 人名 / 公司名 · 想給口播加錨點但不做完整卡 · 關鍵詞散佈畫面。
     何時不用：≥ 4 個標籤（→ card-grid）· 需要完整定義（→ concept-card）· 需駐留 > 3s。
     內容期待：1-3 個關鍵詞（中/英）· 哪個最關鍵（被反色）· 出現時機（口播第幾秒）。
 
@@ -7313,9 +7493,9 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 
 [broll-charts.h-bar] A4 · 橫向條形 · H-Bar · RANKING
     用途：排行榜——橫向條形按降序排列，強調第一名。
-    何時用：5-10 個專案排序 · 專案名較長（橫向能完整顯示）· 強調"第一名 vs 其他"。
-    何時不用：時間序列（→ line / bar）· 專案 ≤ 3（→ big-number）· 不需要排名感（→ bar）。
-    內容期待：5-10 個專案名 · 各項數值（降序）· 排名第一項（自動 accent）· 主標 + 資料來源。
+    何時用：5-10 個項目排序 · 項目名較長（橫向能完整顯示）· 強調"第一名 vs 其他"。
+    何時不用：時間序列（→ line / bar）· 項目 ≤ 3（→ big-number）· 不需要排名感（→ bar）。
+    內容期待：5-10 個項目名 · 各項數值（降序）· 排名第一項（自動 accent）· 主標 + 資料來源。
 
 [broll-charts.stacked] A5 · 堆疊柱 · Stacked · COMPOSITION OVER TIME
     用途：時間序列上各組成部分的佔比變化。
@@ -7331,8 +7511,8 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 
 [broll-charts.donut] A7 · 環形圖 · Donut · PROPORTION
     用途：4 塊以內的佔比構成圖（一個主項 + 幾個次項 + Other）。
-    何時用：比例佔比 / 關注"主項佔多少" · 專案數 ≤ 4 · 想讓中心數字成視覺錨。
-    何時不用：專案 > 4（→ bar）· 想強調排名（→ h-bar）· 是絕對值非百分比 · 多時間段（→ stacked）。
+    何時用：比例佔比 / 關注"主項佔多少" · 項目數 ≤ 4 · 想讓中心數字成視覺錨。
+    何時不用：項目 > 4（→ bar）· 想強調排名（→ h-bar）· 是絕對值非百分比 · 多時間段（→ stacked）。
     內容期待：各分項名 + 百分比（≤ 4 項）· 中心要顯示的關鍵數 · 主項是哪個 · 主標 + 資料來源。
 
 [broll-charts.scatter] A8 · 散點圖 · Scatter · CORRELATION
@@ -7344,7 +7524,7 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 [broll-charts.heatmap] A9 · 熱力圖 · Heatmap · 2D INTENSITY
     用途：二維網格上的強度分佈（行 × 列 = 強度）。
     何時用：二維強度（時間 × 類別）· 想揭示"哪個時段 / 區域最熱" · 資料是離散網格。
-    何時不用：一維資料（→ bar / line）· 網格 < 5×5（→ bar）· 需要精確數值（→ bar / table）。
+    何時不用：一維資料（→ bar / line）· 網格 < 5×5（→ bar）· 需要精確數值（→ bar / compare-table）。
     內容期待：行標籤（如週一到週日）· 列標籤（如 0-23 時段）· 每格強度值（0-100）· 主標 + 資料來源。
 
 [broll-charts.gauge] A10 · 儀表盤 · Gauge · SINGLE METRIC
@@ -7383,7 +7563,7 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 [broll-abstract.equation] 概念等式 · Concept Equation · A + B = C
     用途：把概念組合寫成"教科書等式"——如"模型 + 資料 = 可靠回答"。
     何時用：強調"兩個要素組合產生結果" · 公式化表達核心論點 · 想要教科書 / 嚴謹氣質。
-    何時不用：概念是 A vs B 對立（→ versus）· 是因果 / 流程（→ flow）· 三項以上要素。
+    何時不用：概念是 A vs B 對立（→ versus）· 是因果 / 流程（→ flow-chart）· 三項以上要素。
     內容期待：等式左側兩項（每項名詞 + 副釋）· 等式右側結果（名詞 + 副釋）· 哪一項是關鍵（accent）。
 
 [broll-abstract.spectrum] 光譜 · Spectrum · ONE AXIS · TWO POLES
@@ -7407,7 +7587,7 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 [broll-abstract.placeholder] 佔位框 · Placeholder · WHEN YOU LACK AN ASSET
     用途：缺素材時的兜底框——標註後續要補什麼素材。
     何時用：真的找不到合適元件，缺截圖 / 錄屏 · 佔位以推進 spec · 標註未來要補的素材規格。
-    何時不用：任何能用其他元件替代的場景（不要偷懶）· 已經確定的鏡頭。
+    何時不用：任何能用其他元件替代的場景（不要偷懶）· 已經確定、也有對應元件的鏡頭（滿版照片 / 實拍上什麼都不疊的鏡頭例外，見開頭 [使用方式]）。
     內容期待：素材名（如"產品 demo 截圖"）· 素材規格（尺寸 / 時長 / 格式）· 誰負責補 / 何時補。
 
 
@@ -7416,7 +7596,7 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 [broll-flows.complex] B1 · 複雜流程 · Multi-step · EXTENDED LINEAR FLOW
     用途：7 個左右節點的線性流程，含 latency / 高亮關鍵 cluster。
     何時用：6-9 步線性 pipeline（RAG / CI-CD）· 想圈出"核心段" · 每步有耗時資料可標。
-    何時不用：流程有分支（→ branching）· 節點 ≤ 5（→ flow-chart）· 不需 latency 資料（→ flow-chart）。
+    何時不用：流程有分支（→ branching）· 節點 ≤ 4（→ flow-chart；剛好 5 步就補成 6 步或拆成兩鏡）· 不需 latency 資料（→ flow-chart）。
     內容期待：6-9 個節點名（中+英）· 每步 latency · 哪段是"核心 cluster" · 主路徑節點（被 accent）。
 
 [broll-flows.branching] B2 · 分支流程 · Branching · IF / ELSE
@@ -7479,7 +7659,7 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 [broll-structure.funnel] 漏斗 · Funnel · CONVERSION
     用途：4 階段轉化漏斗，最終留存被強調。
     何時用：使用者轉化漏斗（AWARE → TRY → COMMIT → EVANGELIZE）· 招聘 / 銷售 / 留存遞減 · 強調"最後剩下的"。
-    何時不用：階段數 ≠ 4 · 多對多流量分佈（→ sankey）· 階段沒有遞減性質（→ stack / flow）。
+    何時不用：階段數 ≠ 4 · 多對多流量分佈（→ sankey）· 階段沒有遞減性質（→ layered-stack / flow-chart）。
     內容期待：4 階段名字（中+英）· 每階段數值（人數 / 比例）· 主標 + 資料來源。
 
 [broll-structure.concentric] 同心圓 · Concentric · NESTED SCOPE
@@ -7512,7 +7692,7 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 [broll-structures2.mind-map] C7 · 思維導圖 · Mind Map · RADIAL DECOMPOSITION
     用途：中心主題 + 6 個一級分支 + 各自 2-3 個二級子項。
     何時用：系統拆解（ML = 資料 / 訓練 / 評估 / 部署 / 反饋 / 安全）· 知識圖譜 · "主題向外輻射"。
-    何時不用：嚴格層級（→ tree）· 單鏈 / 線性分解（→ flow）· 分支 > 8。
+    何時不用：嚴格層級（→ tree）· 單鏈 / 線性分解（→ flow-chart）· 分支 > 8。
     內容期待：中心主題名 · 6 個一級分支名 · 每個一級分支下 2-3 個二級子項 · 哪個一級分支是 hot（accent）。
 
 [broll-structures2.matrix-2x2] C8 · 2x2 矩陣 · Matrix · POSITIONING / QUADRANTS
@@ -7524,7 +7704,7 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 [broll-structures2.venn] C9 · Venn 圖 · INTERSECTION / UNION
     用途：三圓相交 · 中心交集標"靈魂名詞"（如 AI 工程師 = 軟體 ∩ ML ∩ 產品）。
     何時用：揭示"X 是 A、B、C 的交集" · 跨學科 / 跨能力領域定義 · 解釋新角色的複合性。
-    何時不用：集合數 > 3 · 集合不相交（→ stack / grid）· 強調"包含"而非"重疊"（→ concentric）。
+    何時不用：集合數 > 3 · 集合不相交（→ layered-stack / card-grid）· 強調"包含"而非"重疊"（→ concentric）。
     內容期待：3 個集合名字（中+英）· 中心交集"是什麼"（靈魂名詞）· 哪個集合是主圈（accent）。
 
 [broll-structures2.layered-stack] C10 · 分層堆疊 · Layered Stack · ARCHITECTURE LAYERS
@@ -7557,25 +7737,25 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 [broll-thinking.swot] D2 · SWOT 四宮格 · STRATEGIC ANALYSIS
     用途：2×2 網格 SWOT 分析（優勢 / 劣勢 / 機會 / 威脅）。
     何時用：戰略 / 產品 / 模型的 SWOT · 強調"正負兩面" · 專案 / 業務覆盤。
-    何時不用：不是 SWOT 框架（→ compare-table）· 單一維度（→ card-grid）· 專案數 > 12。
+    何時不用：不是 SWOT 框架（→ compare-table）· 單一維度（→ card-grid）· 項目數 > 12。
     內容期待：S / W / O / T 各 3-4 條 · 分析物件是什麼（如"自家產品 vs 市場"）。
 
 [broll-thinking.fishbone] D3 · 魚骨圖 · Fishbone · ROOT CAUSE ANALYSIS
     用途：水平主幹（=問題）+ 6 類成因斜插（人/方法/工具/環境/資料/反饋）。
     何時用：故障覆盤 / 根因分析 · 6 大類原因視覺化（5M+1E）· 強調"主因 vs 次因"。
-    何時不用：單一因果鏈（→ flow）· 不是因果而是分類（→ tree）· 類別 ≠ 6。
+    何時不用：單一因果鏈（→ flow-chart）· 不是因果而是分類（→ tree）· 類別 ≠ 6。
     內容期待：問題陳述（魚頭）· 6 大類原因（標籤 + 每類 1-3 個子因素）· 哪 1-2 類是主因（被 accent）。
 
 [broll-thinking.timeline-row] D4 · 時間線 · Timeline · HISTORICAL EVOLUTION
     用途：水平時間軸 + 6 個事件 · 上下交錯卡片。
     何時用：行業演化（Transformer → GPT-3 → ChatGPT）· 公司里程碑 · 6-8 個關鍵年份事件。
-    何時不用：專案周計劃（→ gantt）· 不是時間而是步驟（→ flow）· 事件 > 10。
+    何時不用：專案周計劃（→ gantt）· 不是時間而是步驟（→ flow-chart）· 事件 > 10。
     內容期待：6-8 個事件（日期 + 標題 + 一句說明）· 哪 2-3 個是關鍵（被 accent）· 時間範圍（如 2017-2025）。
 
 [broll-thinking.gantt] D5 · 甘特圖 · Gantt · PROJECT TIMELINE
     用途：專案時間表——左列任務 + 右側周柱。
     何時用：專案計劃（roadmap / sprint）· 強調任務並行 / 依賴 · 標關鍵里程碑。
-    何時不用：歷史事件（→ timeline-row）· 單一任務（→ flow）· 任務 > 12 行（拆表）。
+    何時不用：歷史事件（→ timeline-row）· 單一任務（→ flow-chart）· 任務 > 12 行（拆表）。
     內容期待：時間範圍（如 W1-W10）· 6-12 個任務名 + 起止周 · 哪些是關鍵里程碑（accent）。
 
 [broll-thinking.kanban] D6 · Kanban 看板 · STATUS COLUMNS
@@ -7586,8 +7766,8 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 
 [broll-thinking.card-grid] D7 · 卡片網格 · Card Grid · CONCEPT GALLERY
     用途：4×2 = 8 張概念卡片網格（如 8 種 prompting 技術）。
-    何時用：同類概念集合（"8 種 prompting 技術"）· 想推薦 1-2 個 · 8 個左右對等專案。
-    何時不用：概念有層級 / 順序（→ tree / flow）· 項數 < 4 或 > 12 · 專案維度不一致。
+    何時用：同類概念集合（"8 種 prompting 技術"）· 想推薦 1-2 個 · 8 個左右對等項目。
+    何時不用：概念有層級 / 順序（→ tree / flow-chart）· 項數 < 4 或 > 12 · 項目維度不一致。
     內容期待：8 個概念名（中+英+編號）· 每個副標（一句話）· 哪 1-2 個是推薦項（被 accent）。
 
 
@@ -7648,7 +7828,7 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 [icons.stroke-weights] I-1 · 描邊粗細 · 4 檔 · STROKE WEIGHTS
     用途：Lucide 圖示支援 4 檔描邊粗細，約定使用場景。
     何時用：一般不指定（預設走中檔）· 僅當需要"特別細 / 特別重錘"時指定。
-    何時不用：同屏混用 3 檔以上 · 預設讓視覺富化階段處理 · 直接錨定語義。
+    何時不用：同屏混用 3 檔以上 · 預設讓渲染端（hyperframes）處理 · 直接錨定語義。
     內容期待：通常無需指定 · 如有需要：標註"該鏡需要重錘圖示"或"需要極細圖示"。
 
 [illustrations.scene-thinking] 01 · 深度思考 · DEEP THINKING · SEATED + LIGHTBULB
@@ -7852,9 +8032,9 @@ description: 對話風格的具體範本和參考詞典。當你需要追問使�
 ### 關鍵紀律
 
 - 不給開放問(使用者答不出)
-- 不給二選一(容易讓使用者被迫選差的)
-- 給 **3 個**(剛好覆蓋差異,又不過多讓使用者犯難)
-- 每個方案帶 **畫面感 + 參考 + 後果** 三件套
+- 不丟沒有畫面的二選一開關(容易讓使用者被迫選差的)
+- 給 2-3 個,預設 3 個(剛好覆蓋差異,又不過多讓使用者犯難)
+- 每個方案帶 **名字 + 畫面感 + 參考 + 後果** 四件套
 - 最後給 **你的推薦**(不是命令,是專業建議),理由要具體
 
 ---
@@ -7888,7 +8068,7 @@ description: 對話風格的具體範本和參考詞典。當你需要追問使�
 
 ## [必殺技 · 使用者答模糊詞時]
 
-使用者說"高階感 / 炫酷 / 高大上" → 不要直接駁回,先給他 2-3 種"高階感"的畫面描述:
+使用者說"高階感 / 炫酷 / 高大上" → 這個答案不能收,但駁回的方式是給他 2-3 種"高階感"的畫面描述:
 
 ✅ "'高階感'有不同口味——
    一種是 Apple 那種冷峻銳利,像金屬切割(適合科技產品);
@@ -7931,7 +8111,7 @@ description: 影片節奏與時長規範。
 # 節奏規範
 
 [使用時機]
-    - 選定資訊密度後（Phase 1.5）
+    - 問資訊密度之前就先讀一次（Phase 1.5），選定之後照這裡的數字往下排
     - 分配每個 Scene 時長時
     - 決定轉場密度時
     - 校驗總時長時
@@ -7956,7 +8136,7 @@ description: 影片節奏與時長規範。
     每分鐘鏡頭數：30 - 60
     大轉場頻率：每 4-6s 一次
     留白：< 5%
-    旁白字數：≈ 1.5-2 字/秒（60s ≈ 90-130 字）
+    旁白字數：≈ 1.5-2 字/秒（60s ≈ 90-120 字）
     典型應用：YouTube Shorts 30s · TikTok 15s · 資訊流廣告 6s
     音訊：BGM 必須有強節拍，每鏡頭切換對應一個 beat
 
@@ -7966,7 +8146,7 @@ description: 影片節奏與時長規範。
     每分鐘鏡頭數：15 - 30
     大轉場頻率：每 10-15s 一次
     留白：10-15%
-    旁白字數：≈ 2-3 字/秒（3min ≈ 400-550 字）
+    旁白字數：≈ 2-3 字/秒（3min ≈ 360-540 字）
     典型應用：B 站知識區 3-5min · 教程影片 · 產品演示 60-90s
     音訊：BGM 偏柔，旁白為主，關鍵節點留呼吸感
 
@@ -7982,7 +8162,7 @@ description: 影片節奏與時長規範。
 ```
 
 [Rhythm 命名]
-    具體 rhythm pattern（如 fast-fast-SLOW / hook-PUNCH-hold-CTA）後續視覺富化階段定。
+    具體 rhythm pattern（如 fast-fast-SLOW / hook-PUNCH-hold-CTA）由渲染端（hyperframes）決定。
     本檔案只管時長基準 + 總時長校驗。
 
 ---
@@ -8006,25 +8186,25 @@ description: 影片節奏與時長規範。
 
 [平臺對照]
 
-| 平臺 | 節奏型別 | 每鏡頭時長 | hook 時點 | 畫幅 |
+| 平臺 | 節奏型別 | 每鏡頭時長 | hook 與開場要求 | 畫幅 |
 |---|---|---|---|---|
 | 抖音 / TikTok | hook 型 | 0.8-2s | 前 3s（強制字幕） | 9:16 |
 | YouTube Shorts | hook 型 | 1-2.5s | 前 3s | 9:16 |
-| YouTube 主頻道 | 教程型 | 2.5-5s | 前 15s（章節標記） | 16:9 |
-| B 站知識區 | 教程型 | 2-4s | 前 10s（章節卡） | 16:9 |
-| 釋出會大屏 | 紀錄型 | 3-8s | 前 5s（建立氛圍） | 16:9 |
+| IG / FB Reels、限動 | hook 型 | 1-2.5s | 前 3s（多數人靜音看，字幕必備） | 9:16 |
+| YouTube 主頻道 | 教程型 | 2.5-5s | 前 3s 有 hook；前 15s 內出章節標記 | 16:9 |
+| B 站知識區 | 教程型 | 2-4s | 前 3s 有 hook；前 10s 內出章節卡 | 16:9 |
+| 釋出會大屏 | 紀錄型 | 3-8s | 前 3s 有 hook；前 5s 內建立氛圍 | 16:9 |
 | 品牌官網 hero | loop 友好 | 5-15s | 首尾幀相似 | 16:9 |
 
 [時長推算公式]
     鏡頭數 N = 總時長 T ÷ 平均鏡頭時長
-    轉場總時長 ≈ N × 0.2-0.5s（粗估）
-    實際鏡頭總時長 = T − 轉場總時長
-    誤差 ±0.5s 允許。
+    Σ 鏡頭時長 = T，誤差 ±0.5s 允許。
+    轉場不另外佔時間：算進前後鏡，或獨立成一鏡（下一鏡開始 = 上一鏡結束，中間不留空隙）。
 
     舉例：
-    - hook 型 30s → N ≈ 30/1.5 ≈ 20 鏡，轉場佔用 2-3s
-    - 教程型 3min → N ≈ 180/3.5 ≈ 51 鏡，轉場佔用 8-10s
-    - 紀錄型 90s → N ≈ 90/5 ≈ 18 鏡，轉場佔用 5-8s
+    - hook 型 30s → N ≈ 30/1.5 ≈ 20 鏡
+    - 教程型 3min → N ≈ 180/3.5 ≈ 51 鏡
+    - 紀錄型 90s → N ≈ 90/5 ≈ 18 鏡
 
 ---
 
@@ -8035,7 +8215,7 @@ description: 影片節奏與時長規範。
 ```
 [第一鏡定生死]
     - 0-3s 內必須建立"看下去的理由"
-    - hook 鏡頭時長 ≤ 2s（短平快）
+    - hook 鏡頭時長：hook 型 ≤ 2s（短平快）；教程型 ≤ 5s；紀錄型 ≤ 8s
     - 必須有強視覺刺激：大字 / 數字 / 強反差 / 轉場閃屏
     - 不允許第一鏡是"安靜的標題卡"
     - 不允許 logo 單獨佔第一鏡（logo 是片尾，不是 hook）
@@ -8066,13 +8246,14 @@ description: 影片節奏與時長規範。
     - 80% 硬切（場景之間瞬切）
     - 15% 軟轉（B-roll 之間）
     - 5% 大轉場（反白閃屏 / shader / wipe，章節切換專用）
-    具體 crossfade / shader duration 後續視覺富化階段定。
+    這組比例給 60s 以上的片當基準；30s 以下的短片切點少，不硬套比例，以下面兩條紀律為準。
+    具體 crossfade / shader duration 由渲染端（hyperframes）決定。
 
 [反白閃屏紀律]
     - 每支影片 ≤ 2 次（硬規則）
     - 不允許連續使用（間隔 ≥ 8s）
     - 用於"章節切換"或"修辭停頓"，不用作日常切換
-    - 反白瞬間不允許有內容（純白屏即可）
+    - 反白瞬間最多放一句 ≤ 10 字的重錘句，或純白屏；不放別的內容
 
 [同元件連續切換]
     例：連續 3 個 broll-charts.bar-chart 展示季度資料
@@ -8082,9 +8263,9 @@ description: 影片節奏與時長規範。
 
 [shader 轉場紀律]
     - 僅用於節奏巨大轉折點（hook → 主體 / 主體 → 高潮 / 高潮 → 收尾）
-    - 每支影片 ≤ 1 次（30s 以下）或 ≤ 2 次（60s 以上）
+    - 每支影片 ≤ 1 次（60s 以下）或 ≤ 2 次（60s 以上）
     - shader 風格要匹配影片調性（液態/畫素/分形 vs 極簡風衝突）
-    - 具體 shader ID 後續視覺富化階段定
+    - 具體 shader ID 由渲染端（hyperframes）決定
 ```
 
 ---
@@ -8166,12 +8347,12 @@ description: 影片節奏與時長規範。
     - 每章節獨立 hook（每 60-90s 重複抓回觀眾，否則注意力流失）
     - 每章節有節奏 reset 點（章節內快-慢交替更明顯，不允許全章節同速）
     - 章節之間用 shader 轉場或反白閃屏作章節卡分隔（章節卡內有章節編號 + 標題）
-    - 總鏡頭數 = 60-180 個（5-10min 區間），按 2-4s/鏡均速估算
-    - 章節間用 timeline-row 或 chapter-marker 做"目前進度"提示（強資訊流場景必加）
+    - 總鏡頭數 = 90-300 個（5-10min 區間），按 2-4s/鏡均速估算
+    - 章節間用 `broll-hero.big-type` 章節卡（帶章節編號）做"目前進度"提示（強資訊流場景必加）
     - BGM 必須有 2-3 個 motif 切換（不能 5min 同一段迴圈 30 遍）
 
 [章節結構推薦]
-    - 總覽 hook（5-10%）：丟擲整片要解決的問題
+    - 總覽 hook（5-10%）：拋出整片要解決的問題
     - 章節 1（25%）：第一個論點 + 論據 + 小高潮
     - 章節 2（25%）：第二個論點 + 論據 + 小高潮
     - 章節 3（25%）：第三個論點 / 反轉 / 綜合
@@ -8193,15 +8374,17 @@ description: 影片節奏與時長規範。
 □ 第一鏡在 2s 內（hook 型）/ 5s 內（教程型）/ 8s 內（紀錄型）
 □ 總鏡頭數符合節奏型別基準
 □ 反白閃屏 ≤ 2 次且不連續
-□ shader 轉場 ≤ 2 次
+□ shader 轉場 ≤ 1 次（60s 以下）或 ≤ 2 次（60s 以上）
 □ 沒有空幀（除 < 0.5s 懸念）
 □ 文字密度 ≤ 12 字/屏
 □ 每個 Scene 都承載至少 1 個資訊
-□ 轉場比例：80% 硬切 / 15% 軟轉 / 5% 大轉場
-□ 總時長 = Σ鏡頭時長 + Σ轉場時長（誤差 ±0.5s）
+□ 轉場比例（60s 以上）：約 80% 硬切 / 15% 軟轉 / 5% 大轉場
+□ 總時長 = Σ鏡頭時長（誤差 ±0.5s；轉場算進前後鏡，鏡與鏡之間不留空隙）
 □ 節奏型別與平臺匹配（抖音不允許慢節奏，釋出會不允許 hook 型）
 □ hook 鏡頭有強視覺刺激
-□ CTA 鏡頭時長 2-3s（不超不少）
+□ 純 CTA 鏡頭時長 2-3s（不超不少；CTA 只是收尾鏡裡的一行小字時不算）
+□ 末鏡有屏顯文字時比 2s 長（算圖端的 check 要求最後一行字在畫面上停滿 2s，進場和淡出還要佔時間；剛好 2s 會報 line_unread）
+□ 有屏顯文字或旁白的鏡頭不短於 0.8s（三檔裡最短的鏡長；只放反白閃屏的過場鏡除外）
 □ 中長影片（≥ 60s）有節奏重置點
 ```
 
@@ -8211,7 +8394,7 @@ description: 影片節奏與時長規範。
 
 ```
 [第一鏡慢入]
-    診斷：第一鏡超過 2s 還沒有視覺衝擊
+    診斷：第一鏡超過該節奏型別的上限（hook 型 2s / 教程型 5s / 紀錄型 8s）還沒有視覺衝擊
     修正：換成 hook 推薦元件中的任一個，或把節奏從 hook 改為慢節奏（僅當不是社媒平臺）
 
 [連續反白閃屏]
@@ -8219,12 +8402,16 @@ description: 影片節奏與時長規範。
     修正：保留一次，把另一次改為硬切或 crossfade
 
 [總時長不對]
-    診斷：Σ鏡頭時長 + Σ轉場時長 ≠ 目標時長
+    診斷：Σ鏡頭時長 ≠ 目標時長，或鏡與鏡之間留了空隙
     修正：調整鏡頭時長，優先壓縮中段非關鍵鏡頭
 
 [資訊密度為零]
-    診斷：某個 Scene 時長 ≥ 3s 但沒有具體資訊載荷
+    診斷：某個 Scene 時長 ≥ 4s 但沒有具體資訊載荷
     修正：要麼砍掉，要麼加內容（文字 / 資料 / 視覺細節）
+
+[收尾鏡太短]
+    診斷：末鏡只有 2s 或更短，上面還有一行字；算圖端的 check 報 line_unread（最後一行字要在畫面上停滿 2s）
+    修正：把末鏡拉到比 2s 長（從中段非關鍵鏡頭挪時間），或讓這行字在上一鏡就出現
 
 [轉場過多]
     診斷：30s 影片用了 5 個反白閃屏
@@ -8245,9 +8432,12 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
 ---
 
 [定位]
-    這是追問紀律的約束工具，不是"靈感庫"，也不是問卷指令碼。
+    這是追問紀律的約束工具，不是"靈感庫"，也不是問卷腳本。
     你預設走"創造性追問"路線，本題庫是約束基準——想接受敷衍時翻 [不接受的答案]，
     想提前結束時翻 [接受標準]，想瞎問時翻 [主問題]。
+    題庫裡的技術名（provider、STT、u2net、WebM、GSAP、shader 這類）是寫給你看的；對使用者開口時
+    一律換成「畫面會變成什麼樣、選了會有什麼後果」，不要照念。
+    題庫的數字（鏡頭數、字數、每鏡秒數）和 `pacing-rules.md` 對不上時，以 `pacing-rules.md` 為準。
 
 [紀律 · 使用者面前不暴露 Phase 標籤]
 
@@ -8369,7 +8559,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             不先定平臺和時長，所有節奏、文字大小、字幕策略都沒法落地。
 
         [主問題]
-            - 主投放平臺是哪個？抖音、小紅書、B 站、影片號、YouTube、Twitter/X、LinkedIn、官網首頁、產品頁內嵌、銷售 Deck？
+            - 主投放平臺是哪個？IG Reels / 限動、Facebook、YouTube 或 YouTube Shorts、TikTok、LINE 官方帳號、Threads、X、LinkedIn、抖音、小紅書、B 站、微信視頻號、官網首頁、產品頁內嵌、銷售 Deck、店內螢幕？（照使用者所在的市場挑著問，不用整串念）
             - 時長上限是多少？硬上限（平臺限制）和軟上限（你願意的最長時長）。
             - 比例：16:9 橫屏、9:16 豎屏、1:1 方屏、其他？
             - 幀率：24 / 30 / 60？
@@ -8380,11 +8570,11 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             - 使用者說"時長不限"→ 你回："B 站可以發 10 分鐘，抖音 1 分鐘就刷走了。'不限'意味著你沒想清楚。給我一個上限。"
             - 使用者說"看效果定"→ 你回："你的渲染引數 fps 都沒定，怎麼開始做？30fps 還是 60fps？60fps 渲染時間翻倍。"
             - 使用者說"豎屏"→ 你回："豎屏意味著大字海報、關鍵詞高亮、畫面中央留 70% 高度避開 UI 遮擋。你接受這套約束嗎？"
-            - 使用者說"15 秒"→ 你回："15 秒能放 4-6 個 hook 節奏的鏡頭，每個 2-3 秒。這是抖音爆款節奏。你的內容塞得下嗎？"
+            - 使用者說"15 秒"→ 你回："15 秒大約 8-12 個鏡頭，每個 1-2 秒，這是短影音的快節奏。你的內容塞得下嗎？"
             - 使用者說"3 分鐘左右"→ 你回："精確點。180 秒 vs 200 秒 vs 240 秒，這是三種敘事密度。挑一個。"
 
         [接受標準]
-            - 知道：主平臺 / 時長（精確到 5 秒粒度）/ 比例 / 幀率 / 是否需要無聲友好
+            - 知道：主平臺 / 時長（定成一個數字、精確到秒，不寫範圍）/ 比例 / 幀率 / 是否需要無聲友好
             - 例如：主投小紅書，豎屏 9:16，60 秒，30fps，無聲播放友好（必須有逐詞字幕）
 
         [不接受的答案]
@@ -8406,11 +8596,11 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             - 使用者說"AI 讓設計更簡單"→ 你回："讓誰的設計更簡單？怎麼簡單？省了什麼步驟？給一個對比。"
             - 使用者寫了 30 個字→ 你回："砍到 12 字。砍掉哪些字影片還成立？砍掉哪些字影片就垮？"
             - 使用者說"我們的核心理念是 XX"→ 你回："理念是抽象的，轉化成一個能被列印在 T 恤上的口號。一句話。"
-            - 使用者給了三句話→ 你回："三句話 = 三個影片。挑一個，另兩句話出現在指令碼里但不是主資訊。"
+            - 使用者給了三句話→ 你回："三句話 = 三個影片。挑一個，另兩句話出現在腳本裡但不是主資訊。"
             - 使用者說"我沒法用一句話講完"→ 你回："講不完意味著資訊沒收斂。一支影片只能傳遞一個核心資訊，其他的都是支撐。"
 
         [接受標準]
-            - 一句 12 字以內的核心資訊
+            - 一句 12 字以內的核心資訊（中文一個字算 1；英文單字或一串數字各算 1；標點不算）
             - 這句話能被剪成大字海報的標題
             - 例如："AI 讓你 10 分鐘寫完 PRD" / "我們重新發明了 SaaS 計費" / "設計稿一鍵變前端程式碼"
 
@@ -8421,8 +8611,8 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
 
     [1.5 · 資訊密度]
         [覆蓋意圖]
-            節奏密度決定指令碼字數、鏡頭數量、素材規模。
-            不先定密度，後面的素材盤點和指令碼編寫都沒參考線。
+            節奏密度決定腳本字數、鏡頭數量、素材規模。
+            不先定密度，後面的素材盤點和腳本編寫都沒參考線。
 
         [主問題]
             - 這支影片的節奏是哪種？
@@ -8436,15 +8626,15 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             - 使用者說"看起來高階一點"→ 你回："高階 = 慢 + 留白 + 大字。但慢節奏要求每一幀都禁得住看。你的素材禁得住嗎？"
             - 使用者說"卡點剪輯"→ 你回："卡 BPM 的鼓點還是卡旁白的重音？這是兩套時間碼。說清楚。"
             - 使用者說"中等節奏就行"→ 你回："中等是託詞。說一個數字：平均每個鏡頭多少秒？2 秒 vs 3.5 秒 vs 5 秒，是三種感覺。"
-            - 使用者說"先做著看"→ 你回："節奏決定指令碼字數。60 秒 hook 型只能塞 90-130 個字旁白。你指令碼寫完沒？"
+            - 使用者說"先做著看"→ 你回："節奏決定腳本字數。60 秒 hook 型只能塞 90-120 個字旁白。你腳本寫完沒？"
 
         [接受標準]
             - 選定 hook / 教程 / 紀錄 中的一種主節奏
-            - 知道大概的鏡頭時長（精確到 0.5 秒粒度）
+            - 知道大概的鏡頭時長（精確到 0.5 秒粒度；這裡是先抓檔位，平均每鏡的正式數字在 3.4 節奏基準釘）
             - 例如：hook 型 + 平均 1.5s 一鏡頭，60 秒影片約 40 鏡頭
 
         [不接受的答案]
-            - "看著辦 / 中等 / 看素材定" → 現在就定，節奏決定指令碼字數
+            - "看著辦 / 中等 / 看素材定" → 現在就定，節奏決定腳本字數
             - "再快一點 / 再慢一點" → 這是相對詞，給絕對值
 
     [1.6 · 品牌 Tone of Voice]
@@ -8459,9 +8649,12 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             - 使用者說"專業"→ 你回："專業有很多種。是 TED 講者那種'溫和權威'，還是 Apple Keynote 那種'神聖感'，還是麥肯錫那種'資料冷靜'？"
             - 使用者說"幽默"→ 你回："你是想讓人會心一笑，還是哈哈大笑，還是冷笑？幽默的顆粒度差別很大。"
             - 使用者說"年輕有活力"→ 你回："這是結果不是 Tone。具體是抖音網感、B 站二次元、還是 Z 世代反諷？"
+            - 使用者說"溫暖、有質感"（小店、餐飲、生活類最常見）→ 你回："每家店都這樣講。是早晨窗邊的光和冒煙的杯子那種安靜，是看得到老闆的手在忙、像在跟熟客講話，還是門口小黑板那種手寫的親切？挑一種，再給我一個絕對不要的方向。"
 
         [接受標準]
-            能用 1-2 個具體的"參考形象"錨定 Tone（如"TED 講者 + 一點 Karpathy 的自嘲"）
+            能用 1-2 個具體的"參考形象"錨定 Tone（如"TED 講者 + 一點 Karpathy 的自嘲"）；
+            不一定要是名人或品牌，具體情境也算（如"店門口小黑板、老闆跟熟客講話的口氣"），
+            標準是兩個人聽到會想到同一種口氣
 
         [不接受的答案]
             - "專業 / 高大上 / 年輕 / 有活力" → 這些是結果不是 Tone
@@ -8496,7 +8689,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
 
         ✓ "好，你這影片的基本盤我懂了——[複述目的/受眾/平臺/時長/核心資訊中關鍵的幾條]。現在我們看看你手頭有什麼素材。"
         ✓ "OK，基本盤清楚了。聊聊素材吧——你有逐字稿嗎？有 BGM 嗎？有影片片段嗎？"
-        ✓ "明白了，[一句話總結影片定位]。那我們盤一下素材，從指令碼開始。"
+        ✓ "明白了，[一句話總結影片定位]。那我們盤一下素材，從腳本開始。"
 
         禁忌：
         × "Phase 1 鎖定"
@@ -8509,23 +8702,23 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
 
     [2.1 · 內容素材]
         [覆蓋意圖]
-            指令碼是影片的程式碼。沒有逐字稿和資料來源，必然瞎編數字、瞎造案例。
+            腳本是影片的程式碼。沒有逐字稿和資料來源，必然瞎編數字、瞎造案例。
             "差不多"出現在影片裡就是事故。
 
         [主問題]
-            - 旁白指令碼有完整版嗎？大綱？賣點列表？還是隻有一個想法？
+            - 旁白腳本有完整版嗎？大綱？賣點列表？還是隻有一個想法？
             - 影片裡要出現的具體數字、資料、案例、引用 —— 都有嗎？來源是什麼？
             - 使用者證言、客戶 logo、獲獎證書、媒體報道引用 —— 這些"信任錨點"素材有嗎？
 
         [追問深化]
-            - 使用者說"我有大概的指令碼"→ 你回："大概 = 沒有。逐字稿發我，或者我們現在寫。指令碼是影片的程式碼，沒有指令碼你就在拼樂高沒有圖紙。"
+            - 使用者說"我有大概的腳本"→ 你回："大概 = 沒有。逐字稿發我，或者我們現在寫。腳本是影片的程式碼，沒有腳本你就在拼樂高沒有圖紙。"
             - 使用者說"數字大概是 XX%"→ 你回："XX% 還是 XX.5%？資料出現在影片上一旦錯了，就是事故。來源在哪？"
             - 使用者說"我現場再想"→ 你回："現場想 = 你願意接受 AI 自由發揮然後你回爐重做。要麼現在寫要麼接受 AI 寫完你審。"
             - 使用者說"賣點很多"→ 你回："列出來，按優先順序排序。前 3 個出現在影片裡，剩下的砍掉。"
             - 使用者說"我們的客戶有 XX、YY、ZZ"→ 你回："有 logo 授權嗎？沒授權的 logo 不能放，那一幀就是法務風險。"
 
         [接受標準]
-            - 有完整旁白逐字稿（或確認讓你寫指令碼後人工審）
+            - 有完整旁白逐字稿（或確認讓你寫腳本後人工審）
             - 影片中出現的所有數字 / 資料有來源
             - 已確認要出現的客戶 logo / 案例都有使用權
 
@@ -8554,7 +8747,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
                 - 旁白固定記錄：`voice-reply --use narration --voice-gender female|male`；引擎順序照 `knowledge/聲音生成路由.md`〈一、路線〉，spec 不抄順序，交付時記實際用的引擎與退回原因。
                 - 使用者說"中文配音"但沒有性別 → 仍只追問男聲／女聲，不重新列 provider 或 voice ID 清單。
                 - 使用者說"用 GPT 那種 voice"→ 說明目前已有固定路由；只有使用者明確要比較新 provider 時才另開比較。
-                - 使用者說"語速正常"→ 你回："會先用該聲音的自然語速做兩句試聽，再按實測時長微調。你這支偏教程感還是營銷感？"
+                - 使用者說"語速正常"→ 你回："語速先照該聲音的自然語速記進 spec；兩句試聽和實測微調要等規格和工具評估都過了、進渲染階段才做。你這支偏教程感還是營銷感？"
                 - 機密、個資或不可上傳文字 → 固定記錄離線 `voice-reply --engine say --voice-gender female|male`（只用本機聲音；性別必填，沒講就先問）。
 
             **(b) 真人錄音路徑**
@@ -8576,9 +8769,9 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             - "預設就行" → 哪個預設？
             - "等我錄完再說" → 那等你錄完再做影片，現在先停
 
-    [2.3 · 影片 / 影畫素材]
+    [2.3 · 影片 / 影像素材]
         [覆蓋意圖]
-            真人出鏡 / B-roll / Lottie 是三類截然不同的影畫素材，
+            真人出鏡 / B-roll / Lottie 是三類截然不同的影像素材，
             每類有不同的版權、摳像、迴圈規則。漏問任何一類後期都要回爐。
 
         [主問題]
@@ -8591,7 +8784,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
         [追問深化]
             **(a) 真人出鏡**
                 - 使用者說"我有一段我自己講解的影片"→ 你回："幾分鐘？解析度？需要摳像放進影片裡還是直接全屏放？需要摳像的話，背景是單色（綠幕/白牆）還是雜亂場景？u2net 對雜亂場景也行但邊緣可能有鋸齒。"
-                - 使用者說"用客戶證言"→ 你回："客戶授權了嗎？時長多少？需不需要打字幕？需要的話我們後面用 transcribe 自動生成。"
+                - 使用者說"用客戶證言"→ 你回："客戶授權了嗎？時長多少？需不需要打字幕？需要的話後面走共用聽寫路由自動生成（先 Groq，不行改本機 faster-whisper）。"
                 - 使用者說"我想做'文字穿過人後面'那種效果"→ 你回："OK，用 remove-background 生成兩層：cutout（人物前景透明）+ plate（背景透明，人物位置挖空）。中間夾文字。原影片不能有快速移動否則邊緣穿幫。介意嗎？"
 
             **(b) B-roll**
@@ -8600,7 +8793,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
                 - 使用者說"我沒有 B-roll"→ 你回："那這支影片就是純文字 + 資料 + 圖表了。可以做，但視覺就靠版式和動效撐。能接受嗎？"
 
             **(c) Lottie**
-                - 使用者說"有 Lottie"→ 你回："幾個？分別是什麼動畫？時長多少？要迴圈播放還是單次？不允許 repeat: -1，迴圈要算 Math.ceil(duration / cycleDuration) - 1 的次數。"
+                - 使用者說"有 Lottie"→ 你回："幾個？分別是什麼動畫？時長多少？要迴圈播放還是單次？迴圈的會整個鏡頭一直轉，單次的會停在最後一格。"
                 - 使用者說"沒有 Lottie 但想用"→ 你回："做 Lottie 要 After Effects + Bodymovin，這是單獨工作流。這次時間夠嗎？不夠就改用 CSS/GSAP 動畫。"
 
         [接受標準]
@@ -8618,7 +8811,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             字型格式不對、Logo 沒授權都會直接卡住製作。
 
         [主問題]
-            先告知能力："不支援 .ttf 不支援 .otf，字型必須 .woff2（放 fonts/ 目錄，由編譯器自動嵌入）。"
+            先告知能力："自備字型請給 .woff2（放專案的 `assets/fonts/`，渲染時用 `@font-face` 掛上）。"
             然後問：
             - 有插畫素材嗎？（SVG 向量、PNG、AI / Figma 檔案）有的話發我。
             - 有照片素材嗎？產品照、團隊照、場景照。
@@ -8773,16 +8966,17 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             不先定組合，會拼成"什麼都有但什麼都不主導"的雜燴。
 
         [主問題]
-            先告知能力："擅長以下 8 種場景型別，多選（你的影片可能 60 秒裡組合 3-5 種）："
+            先告知能力："擅長以下 9 種場景型別，多選（你的影片可能 60 秒裡組合 3-5 種）："
 
                 1. **大字海報型**：螢幕大字 + 極簡留白。用於 hook、收尾、強調金句。字號由主題 display 檔位決定。
                 2. **資料驅動型**：數字、圖表、對比、增長曲線。數字對齊由主題等寬設定處理。
-                3. **流程圖解型**：箭頭、步驟、連線線。SVG path 繪製 + GSAP 時間軸。
+                3. **流程圖解型**：箭頭、步驟、連接線。SVG path 繪製 + GSAP 時間軸。
                 4. **結構圖解型**：層級、關係、架構圖。用 grid + hairline 邊框。
                 5. **UI 演示型**：產品截圖、點選軌跡、狀態變化。可以是真截圖或 mock 復刻。
                 6. **抽象概念型**：粒子、wireframe、變形、隱喻。Three.js 或 Canvas 2D。
                 7. **真人出鏡型**：talking head、摳像、文字穿人後面。u2net 摳像。
                 8. **3D 場景型**：3D 模型旋轉、剖切、解構。Three.js + GLTF。
+                9. **照片 / 實拍素材型**：使用者自己的照片或影片滿版當底，上面壓字、畫圈或標註。小店宣傳、紀念影片、紀錄片常用；元件怎麼填見 `components-catalog.md` [使用方式]。
 
             你的影片裡會出現哪幾種？按出現順序列。
 
@@ -8795,7 +8989,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             - 使用者說"3D 場景"→ 你回："3D 是 1 個鏡頭還是貫穿全片？1 個鏡頭可以做，全片 3D 渲染時間和複雜度直線上升。"
 
         [接受標準]
-            - 列出 3-5 個場景型別，按出現順序排
+            - 列出 3-5 個場景型別，按出現順序排（30 秒以下的短片 2 種也可以，不要為了湊數硬加）
             - 例如：[大字海報型(hook + 收尾)]→[資料驅動型]→[流程圖解型]→[UI 演示型]→[大字海報型]
 
         [不接受的答案]
@@ -8815,8 +9009,9 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
 
             然後問：
             - 你要哪一檔？社媒短影片幾乎必選 3，教程片常選 1 或 2，紀錄片常選 1。
-            - 關鍵詞強呼叫什麼形式？marker（亮色矩形掃過）/ 手繪圈（SVG 圓圈逐漸畫出）/ burst（爆炸放射線）/ scribble（塗鴉曲線下劃線）/ sketchout（手繪劃掉線表示否定）。
+            - 關鍵詞強調用什麼形式？marker（亮色矩形掃過）/ 手繪圈（SVG 圓圈逐漸畫出）/ burst（爆炸放射線）/ scribble（塗鴉曲線下劃線）/ sketchout（手繪劃掉線表示否定）。
             - 還有打字機效果（字一個一個跳出來）嗎？動態字重變化（字重從 400 漸變到 800 強調）嗎？
+            - 使用者說「一個字一個字跳出來」時先分清楚是哪一種：(a) 字本來不在畫面上，像寫黑板一樣一個個冒出來（打字機當主字幕，靜音也成立）；(b) 整句先在畫面上，念到哪個字哪個字變色放大（卡拉 OK 逐詞，整句一直看得到，所以靜音也讀得懂，但亮字的時間點跟著旁白走）。
 
         [追問深化]
             - 使用者說"做小紅書的"→ 你回："幾乎一定要卡拉 OK 逐詞字幕，因為 70% 使用者靜音刷。正式字幕會先用 Groq，無法使用時自動改用 faster-whisper；同意嗎？"
@@ -8854,7 +9049,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
         [追問深化]
             - 使用者說"轉場多"→ 你回："每個場景間都轉場？60 秒影片如果 30 個場景，30 次轉場，每次平均 0.4-0.8 秒，那純轉場就佔 12-24 秒，剩餘內容時間只有 36-48 秒。你能接受嗎？"
             - 使用者說"用 shader 轉場"→ 你回："shader 轉場單次 0.6-1.2 秒。每個 shader 是一種情緒，混用會亂。建議全片用 1 種 shader（比如 dissolve），關鍵節點偶爾換。"
-            - 使用者說"反白閃屏經典"→ 你回："反白閃屏單次 0.1-0.2 秒，是節奏性強調。一般用在 hook 進入或者大資料揭示前。頻率多了眼睛累。"
+            - 使用者說"反白閃屏經典"→ 你回："反白閃屏單次 0.1-0.2 秒，是節奏性強調。一般用在 hook 進入或者大資料揭示前。全片最多 2 次，兩次至少隔 8 秒，多了眼睛累。"
             - 使用者說"硬切多一些"→ 你回："硬切適合 hook 型短影片，連續硬切讓節奏 punchy。但硬切之間的鏡頭如果同色調，會顯得混亂。你的鏡頭色調對比夠嗎？"
             - 使用者說"音訊反應"→ 你回："對哪段音訊？BGM 節拍最常見。可對映的屬性：大字字距微抖 / 背景圓環脈動 / 卡片輕微縮放。你選一種作為主導，具體引數等下定。"
 
@@ -8869,13 +9064,13 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
     [3.4 · 節奏基準]
         [覆蓋意圖]
             節奏檔位的具體引數（鏡頭數 / 字數）在 Phase 1.5 之後再精確化一遍，
-            避免指令碼字數和素材數對不上時長。
+            避免腳本字數和素材數對不上時長。
 
         [主問題]
-            先告知能力："節奏決定指令碼字數和鏡頭數量。推薦三檔："
+            先告知能力："節奏決定腳本字數和鏡頭數量。推薦三檔："
 
-                1. **Hook 型**：每個鏡頭 0.8-2 秒。60 秒影片 ≈ 30-60 鏡頭。中文旁白約 90-130 字。
-                2. **中等**：每個鏡頭 2-5 秒。3 分鐘影片 ≈ 36-90 鏡頭。中文旁白約 400-550 字。
+                1. **Hook 型**：每個鏡頭 0.8-2 秒。60 秒影片 ≈ 30-60 鏡頭。中文旁白約 90-120 字。
+                2. **中等**：每個鏡頭 2-5 秒。3 分鐘影片 ≈ 36-90 鏡頭。中文旁白約 360-540 字。
                 3. **慢節奏**：每個鏡頭 3-8 秒。3 分鐘影片 ≈ 22-60 鏡頭。中文旁白約 280-450 字。
 
             然後問：
@@ -8885,15 +9080,15 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
 
         [追問深化]
             - 使用者說"節奏快但不要太快"→ 你回："1.5 秒一鏡頭還是 2.5 秒一鏡頭？這是兩種節奏。1.5 秒 = hook 型，2.5 秒 = 中等。挑一個。"
-            - 使用者說"hook 型"→ 你回："60 秒影片裡你要塞多少資訊？hook 型每鏡頭只能傳 1 個資訊點。60 秒 = 40 個鏡頭 = 40 個資訊點。你的指令碼有 40 個資訊點嗎？"
+            - 使用者說"hook 型"→ 你回："60 秒影片裡你要塞多少資訊？hook 型每鏡頭只能傳 1 個資訊點。60 秒 = 40 個鏡頭 = 40 個資訊點。你的腳本有 40 個資訊點嗎？"
             - 使用者說"按音樂節奏剪"→ 你回："音樂 BPM 多少？120 BPM = 每拍 0.5 秒，每兩拍 1 秒，每四拍 2 秒。你卡哪個？四拍 = 2 秒一刀，是中等節奏。"
             - 使用者說"開頭快後面慢"→ 你回："前 15 秒 hook 型，15 秒後轉中等？這種結構常見但要保證轉點自然。轉點設計了嗎？"
             - 使用者說"快慢交替"→ 你回："怎麼交替？2 快 1 慢 vs 3 快 2 慢？規律不清的話感覺會亂。"
 
         [接受標準]
             - 節奏檔位確定
-            - 目標鏡頭數量精確到 5 鏡頭粒度
-            - 目標旁白字數精確到 50 字粒度
+            - 目標鏡頭數量精確到 5 鏡頭粒度（60 秒以下的短片精確到 1 鏡）
+            - 目標旁白字數精確到 50 字粒度（60 秒以下的短片精確到 10 字）
 
         [不接受的答案]
             - "看素材定" → 節奏決定素材怎麼剪，必須先定
@@ -8958,7 +9153,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             - 使用者說"不知道音畫關係"→ 你回："給三個反例自己挑——看到爆炸+聽到爆炸 = 廉價；看到爆炸+聽到悠揚鋼琴 = 高階；看到平靜+聽到鼓點 = 緊張。你想要哪種？"
 
         [接受標準]
-            能說出至少 1 處"音畫錯位"的設計點（或明確選擇全程同步）
+            能說出至少 1 處"音畫錯位"的設計點
 
         [不接受的答案]
             - "BGM 配上就行" → 這是後期不是設計
@@ -9009,14 +9204,20 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             (a) 已有設計檔案 → 使用者把自己的 design.md（HyperFrames YAML 格式）放專案根 / 貼上聊天
             (b) 只有感覺沒有具體值 → 使用者描述給你（三個形容詞/參考連結/類似品牌），
                 你上網調研後給 2-3 個候選方案，定稿後在專案根生成 design.md
+                （這次不能上網時：照三個形容詞先起草，字型與配色在 spec 標 `[待使用者確認]`，並在 § 9 登記「主題未經調研」）
+            選預設時順手核對兩件事，有問題當場講：
+            - 8 個預設的字型都是拉丁字型。繁體中文的片要另外配中文字型（渲染端照 hyperframes 的規則放 `assets/fonts/` 並寫 `@font-face`），
+              在 spec § 4 或 § 9 記一筆；這是補缺，不算回頭追問主題細節
+            - 預設自己的動態節奏（`visual-styles.md` 該段的 motion：calm / high、每段停留秒數）和前面定的節奏檔位明顯相反時
+              （例如每鏡 2 秒卻選了偏慢的 Soft Signal），要告訴使用者會互相拉扯，請他二選一或接受折衷
 
         [追問深化]
             - 使用者說"預設但不知道選哪個"→ 你回："你影片的內容是什麼型別？我根據前面說的目的幫你匹配最貼的 2-3 個。"
             - 使用者說"自定義"→ 你回："已經有設計好的檔案了嗎？有就上傳 / 貼上；沒有就描述三個形容詞 + 給參考連結，我上網搜搜後出 2-3 個候選方案。"
-            - 使用者說"隨便"→ 你回："這不是答案。給三個最常用的預設三選一：Swiss Pulse（資料冷靜）/ Data Drift（科技演示）/ Shadow Cut（嚴肅科幻）。挑一個。"
+            - 使用者說"隨便"→ 你回："這不是答案。"然後照他前面講的影片型別挑 2-3 個最貼的預設讓他選（科技 / 資料類例如 Swiss Pulse、Data Drift、Shadow Cut；生活 / 餐飲 / 個人故事例如 Soft Signal、Folk Frequency）。還是說隨便或都不要 → 走路徑 2，請他給三個形容詞。
 
         [接受標準]
-            使用者給出明確的 theme 選擇，能寫到 video-spec.md 的 theme 欄位
+            使用者給出明確的主題選擇，能寫到 video-spec.md § 4 的「視覺主題」那一行
 
         [不接受的答案]
             - "隨便 / 都行 / 你看著辦" → 必須使用者拍板
@@ -9053,6 +9254,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             - 純淨 = 只用主題原生裝飾
             - 中等 = 加 hairline / cross / 角標
             - 強 = 加 dot-pulse / scan-lines / 多層裝飾
+            （上面是科技風主題的說法；對使用者改用他那個主題看得懂的東西講，例如手作風就問紙紋、小插圖、邊框要「幾乎沒有 / 一點點 / 很多」。spec 仍填 minimal / medium / heavy）
 
         [追問深化]
             - 使用者說"看著辦"→ 你回："預設中等。如果你的影片資訊密度大（資料型/教程型），建議純淨；如果影片偏氛圍（hook 型 / 品牌片），可以中等到強。"
@@ -9071,10 +9273,11 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             提前寫進 spec 可以避免誤用。
 
         [主問題]
-            看過 components-catalog.md 後，有想用的 / 一定不要的元件嗎？
+            你自己先讀完 components-catalog.md，再用白話問使用者：有沒有一定要、或一定不要的畫面種類？
+            （例如「要不要圖表、流程圖、介面示意、插畫人物」；不要叫使用者去讀 catalog）
 
         [追問深化]
-            - 使用者說"沒看過 catalog"→ 你回："先掃 3 個核心分類（aroll / broll-hero / broll-charts），10 分鐘看完。"
+            - 使用者說"不知道有哪些"→ 你把 catalog 的分類翻成 4-5 種白話選項（圖表、流程 / 結構圖、介面示意、插畫、大字與引用），讓他說要與不要。
             - 使用者說"全都行"→ 預設白黑名單都為空 = 全開
             - 使用者說"不要圖表"→ 你回："黑名單加 broll-charts.*，確認。"
 
@@ -9082,7 +9285,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             白名單 / 黑名單明確（可以都為空 = 全開）
 
         [不接受的答案]
-            - "我不知道有哪些元件" → 讓使用者先掃一眼 catalog，不允許跳過
+            - "我不知道有哪些元件" → 由你列白話選項讓他挑，不允許跳過這一題
 
     [過渡話術示例 · 主題定了 → 聊參考與反例]
         本段維度收完後，複述主題選擇，自然引到參考影片/反例話題。
@@ -9121,7 +9324,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             - "我腦子裡有個畫面但沒找到參考" → 強制找一個
             - "都不像 / 全新的風格" → 全新 = 沒基準 = 風險拉滿
 
-    [5.2 · 靜態參考]
+    [5.2 · 靜態參考]（選問：workflow 的硬指標只要參考作品加三條反例；使用者手上剛好有海報、截圖才問，沒有就在 spec 寫「無」）
         [覆蓋意圖]
             靜態參考補充影片參考無法對齊的視覺細節（版式 / 字型 / 裝飾）。
             少了這一層，主題 token 微調就靠"感覺"。
@@ -9162,8 +9365,8 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             - 使用者說"不要 AI 味"→ 你回："AI 味 = 什麼？模板化轉場？無意義的粒子飄動？過度精緻的漸變？說一個。"
 
         [接受標準]
-            - 至少 1 個反例 + 至少 3 條"絕對不要"清單
-            - 例如："討厭國內 SaaS 廠商影片裡那種漸變 + 3D 圖示 + 卡通插畫的組合 / 不要用 emoji / 不要圓角太大 / 不要插畫風格"
+            - 至少 1 個反例 + 至少 3 條"絕對不要"清單（視覺 / 敘事 / 節奏 各 1）
+            - 例如："討厭國內 SaaS 廠商影片裡那種漸變 + 3D 圖示 + 卡通插畫的組合 / 不要開頭先自我介紹 / 不要全片同一個速度"
 
         [不接受的答案]
             - "都行 / 沒什麼不要的" → 沒態度 = 自由發揮 = 你回爐重做風險拉滿
@@ -9182,7 +9385,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             - 使用者說"反正不要俗氣的"→ 你回："俗氣不是反例。具體——'不要黑紅配色 / 不要倒計時 / 不要男低音 voiceover'。給三條。"
 
         [接受標準]
-            至少 3 個具體的"不要 XX"清單（視覺 / 敘事 / 節奏 / 音樂各一個）
+            至少 3 條具體的"不要 XX"（視覺 / 敘事 / 節奏 各 1；音樂有就加）
 
         [不接受的答案]
             - "不要俗氣" → 不具體
@@ -9227,7 +9430,7 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
     - 迭代模式加新場景 / 大段重排時
 
 [核心理念]
-    分鏡 = 把指令碼翻譯成可執行的畫面 + 動效，不是切段落。
+    分鏡 = 把腳本翻譯成可執行的畫面 + 動效，不是切段落。
     每個 Scene 必須回答 4 個問題：
     1. 資訊載荷 —— 這一鏡讓觀眾 get 到什麼？
     2. 元件 ID —— 用 components-catalog 哪個元件承載？
@@ -9250,7 +9453,7 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
         三幕結構（開-中-收），每幕有粗略要點
 
     4. 都沒有
-        基於核心資訊 + 受眾 + 時長，你寫草稿（前置：Phase 1 五維度齊全）
+        基於核心資訊 + 受眾 + 時長，你寫草稿（前置：Phase 1 七維度齊全）
 
 [輸入校驗]
     每種輸入都必須能回答：
@@ -9289,7 +9492,7 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
         - 收（cta / 收束）：1-2 鏡頭，佔 10-15%（收束核心資訊 + 可選 CTA）
 
     [都沒有]
-        你根據 Phase 1 五維度起草大綱：
+        你根據 Phase 1 七維度起草大綱：
         - 推算鏡頭總數（按節奏型別 × 總時長 → 大致鏡頭數）
         - 起草大綱三段
         - 必須讓使用者確認大綱再繼續拆細
@@ -9306,12 +9509,12 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
         詳細分配見 pacing-rules.md。
 
     [總時長校驗]
-        - 所有鏡頭時長 + 轉場時長（粗略） ≈ 使用者設定的總時長
-        - 轉場粗估 0.2-0.5s/轉場（精確值後續渲染時定）
+        - 所有鏡頭時長加起來 = 使用者設定的總時長
+        - 轉場不另外佔時間：算進前後鏡，或獨立成一鏡（下一鏡開始 = 上一鏡結束，不留空隙也不重疊）
         - 誤差 ±0.5s 以內允許
 
     [節奏曲線紀律]
-        - 不允許"全片均速"——會讓觀眾疲勞
+        - 不允許"全片均速"——會讓觀眾疲勞（使用者明確指定每鏡固定秒數時例外：照他的秒數，不要偷改，變化改放在旁白留白與音畫錯位）
         - 推薦節奏曲線：快-快-慢-快-慢-慢-快收尾
         - 關鍵資訊鏡頭前一鏡可以加快（製造對比，凸顯關鍵鏡頭的"停頓感"）
 
@@ -9353,11 +9556,11 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
     | flow | broll-flows.* |
     | cta | broll-hero.big-type |
     | bridge | broll-hero.inversion-flash（注意 ≤2 次）|
-    | summary | broll-hero.pull-quote / aroll.subtitle-highlight |
+    | summary | broll-hero.pull-quote（要有出處與作者）/ aroll.subtitle-highlight |
 
     [元件匹配紀律]
         - 不允許"自創元件"——必須落到 components-catalog 已有 ID
-        - 某 Scene 沒有合適元件 → 重寫文案 / 改標籤，不要發明元件
+        - 某 Scene 沒有合適元件 → 先重寫文案 / 改標籤；真的找不到才用 `broll-abstract.placeholder` 佔位並在 § 9 登記，不要發明元件
         - 同一元件全片用 ≥ 4 次 → 警告"視覺單調"
         - 同一類元件（如 broll-charts.*）用 ≥ 5 次 → 警告"圖表過密集"
 
@@ -9375,7 +9578,7 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
     - 反白閃屏 —— 硬規則：≤ 2 次/影片，間隔 ≥ 8s
     - shader 轉場 —— 僅寫"shader 轉場"，具體效果後續選
 
-    具體 ease / duration / shader ID 由視覺富化階段決定。
+    具體 ease / duration / shader ID 由渲染端（hyperframes）決定。
 
 ### [六、素材繫結]
 
@@ -9384,7 +9587,7 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
         - 旁白文案
             - 從逐字稿對應段落抽取
             - 如無逐字稿，你根據 Scene 主題 + 屏顯文案補
-            - 用 TTS → 在素材依賴裡標 "voice/scene-XX.mp3"
+            - 用 TTS → 在素材依賴裡標 `narration.wav` 對應的秒段（合成走 `voice-reply --use narration --voice-gender female|male`，先問男聲或女聲）
 
         - 屏顯文案
             - 旁白的關鍵詞（不是全文！）
@@ -9409,38 +9612,44 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
 ## [輸出格式]
 
 [每鏡必填欄位]
-    嚴格對齊 templates/video-spec-template.md「Script · 分鏡表」節的欄位，順序不變：
+    嚴格對齊 templates/video-spec-template.md `## 6. 分鏡表` 節的欄位，順序不變：
 
-    標題行：Scene NN · [start]s – [end]s · [節拍標籤，如 hook / 反差 / 資料 / 高潮 / CTA]
+    標題行：### Scene NN · [start]s–[end]s · [節拍標籤，如 hook / 反差 / 資料 / 高潮 / CTA]
 
-    11 個內容欄位：
+    12 個內容欄位（欄名一字不改，檢查程式照這 12 個名字找）：
         1.  型別（A-roll / B-roll / 轉場）
-        2.  元件（來自 components-catalog.md 的真實 ID）
-        3.  旁白文案（完整原文 / —）
-        4.  屏顯文案（螢幕顯示的文字 / —）
+        2.  元件（來自 components-catalog.md 的真實 ID；實拍片段等素材寫到素材依賴）
+        3.  旁白文案（完整原文；沒有就寫「無」）
+        4.  屏顯文案（螢幕顯示的文字；沒有就寫「無」）
         5.  期待內容（本鏡傳達的內容 / 資料 / 概念 / 情緒）
         6.  期待效果（觀眾應該產生的反應：震撼 / 理解 / 記住 / 笑 / 共鳴）
         7.  畫面描述（鏡頭裡有什麼、佈局、是否 3D、關鍵視覺要素）
         8.  動效要點（動詞級，如 SLAMS / CASCADE / floats）
         9.  音效描述（無音效寫「無」；有寫具體型別 + 時間點）
-        10. 轉場進入 + 轉場離開（型別級：硬切 / crossfade / shader / 反白閃屏）
-        11. 素材依賴（narration.wav 段 / bgm.mp3 / 待搜尋 X / 已有素材 Y）
+        10. 轉場進入（型別級：硬切 / crossfade / shader / 反白閃屏）
+        11. 轉場離開（同上）
+        12. 素材依賴（narration.wav 段 / bgm.mp3 / 待搜尋 X / 已有素材 Y）
 
 [Scene 排版]
 
+寫進 video-spec.md § 6 的就是這個排版（和範本相同；標題用 `###`，每欄一個 `- 欄名：`，
+一欄寫不完就在下面縮排續寫）。不要用樹狀線或別的欄名，否則檢查程式讀不到。
+
 ```
-Scene XX  [start-end / duration]  · [節拍標籤]
-├─ 型別：A-roll / B-roll / 轉場
-├─ 元件 ID：broll-hero.big-number
-├─ 旁白文案：…
-├─ 屏顯文案：…（含高亮詞標記）
-├─ [期待內容]：本鏡要傳達的具體內容（資料/概念/情緒/動作）
-├─ [期待效果]：本鏡應該讓觀眾產生什麼反應（震撼/理解/記住/笑/共鳴）
-├─ 畫面描述：（畫面構成 / 佈局 / 是否 3D / 裝飾層）
-├─ 動效要點：（關鍵入場 / 出場 / 內部動效，動詞級）
-├─ 音效描述：（無 / 具體型別 + 時間點，如「3.0s · 短促 click，volume 0.3」）
-├─ 轉場進入 ← / 轉場離開 →
-└─ 素材依賴：（路徑 / [待補充素材]）
+### Scene XX · [start]s–[end]s · [節拍標籤]
+
+- 型別：A-roll / B-roll / 轉場
+- 元件：broll-hero.big-number
+- 旁白文案：…（沒有就寫「無」）
+- 屏顯文案：…（含高亮詞標記；沒有就寫「無」）
+- 期待內容：本鏡要傳達的具體內容（資料/概念/情緒/動作）
+- 期待效果：本鏡應該讓觀眾產生什麼反應（震撼/理解/記住/笑/共鳴）
+- 畫面描述：（畫面構成 / 佈局 / 是否 3D / 裝飾層）
+- 動效要點：（關鍵入場 / 出場 / 內部動效，動詞級）
+- 音效描述：（無 / 具體型別 + 時間點，如「3.0s · 短促 click，volume 0.3」）
+- 轉場進入：硬切 / crossfade / shader 轉場 / 反白閃屏
+- 轉場離開：同上
+- 素材依賴：（路徑；缺素材寫 `[待補充素材] 缺什麼；退化方案：…`，不要整格只寫待補標記）
 ```
 
 [期待內容] 和 [期待效果] 是產品需求——渲染時按這兩個欄位調整視覺強度、節奏、裝飾層。
@@ -9451,9 +9660,9 @@ Scene XX  [start-end / duration]  · [節拍標籤]
     常用動詞：SLAMS / CASCADE / FLOATS / WHIPS / DISSOLVES / PULSES / SPIRALS / SCRATCHES。
 
     合格："title SLAMS 入場 + subtitle CASCADE 錯峰"
-    反例："y 30→0, 700ms ease power3.out"（這是視覺富化的活兒）
+    反例："y 30→0, 700ms ease power3.out"（這是渲染端的活兒）
 
-    具體 ease / duration / 物理引數後續富化時再寫。
+    具體 ease / duration / 物理引數由渲染端（hyperframes）決定，spec 不寫。
 
 ---
 
@@ -9463,9 +9672,9 @@ Scene XX  [start-end / duration]  · [節拍標籤]
 
 ```
 □ 每個 Scene 都錨定到 components-catalog 裡的元件 ID（沒有自創）
-□ 總時長 = 所有 Scene 時長 + 轉場時長（誤差 ±0.5s 以內）
+□ 總時長 = 所有 Scene 時長相加（誤差 ±0.5s 以內；鏡與鏡之間不留空隙、不重疊）
 □ 反白閃屏 ≤ 2 次（全片硬上限）
-□ Shader 轉場使用頻率 ≤ 1/3 Scene
+□ Shader 轉場 ≤ 1 次（60s 以下）或 ≤ 2 次（60s 以上）
 □ 每 Scene 都明確寫出轉場進入和離開
 □ 沒有 jump cut（無轉場切換）
 □ A-roll 字幕高亮的鏡頭有完整的旁白文字
@@ -9473,12 +9682,12 @@ Scene XX  [start-end / duration]  · [節拍標籤]
 □ 用了真人出鏡元件的 Scene 標註了影片路徑和是否需要摳像
 □ 每個元件的"何時不用"原則沒被違反（參考 components-catalog）
 □ hook 鏡頭落在影片開頭 3s 內
-□ 同一元件全片使用 ≤ 4 次（視覺變化保證）
+□ 同一元件全片使用 ≤ 3 次（第 4 次起檢查程式會警告視覺單調；照片 / 實拍為主的片用同一個疊加元件當標註層時可以超過，在 § 9 說明）
 □ [bridge] 標籤鏡頭佔比 ≤ 15%
-□ 節奏曲線不是均速（有快慢對比）
-□ 收尾鏡頭有明確的結束方式（淡出 / 靜幀 / CTA 停留）
+□ 節奏曲線不是均速（有快慢對比；使用者明確指定每鏡固定秒數時照他的，改用旁白留白、音畫錯位做變化，並在 § 9 登記）
+□ 收尾鏡頭有明確的結束方式（淡出 / 靜幀 / CTA 停留）；上面有字時鏡長比 2s 長（見 pacing-rules.md [節奏校驗自檢]）
 □ 缺素材的 Scene 標了 [待補充素材] 和退化方案
-□ 旁白文案的總字數與總時長匹配（按 3-4 字/秒估算）
+□ 旁白文案的總字數與總時長匹配（照 pacing-rules.md 三檔的字/秒估，渲染階段以 TTS 實測為準）
 □ 所有屏顯文案 ≤ 12 字（hero 句）或 ≤ 8 字（關鍵詞）
 □ 每個 Scene 都有資訊載荷（不存在空幀）
 □ 每個 Scene 都明確寫了 [期待內容]（要傳達的具體資訊）
@@ -9501,238 +9710,232 @@ Scene XX  [start-end / duration]  · [節拍標籤]
     資訊密度：教程型（資訊中等密度，留消化時間）
     場景組合：[大字海報型 + 資料驅動型 + 抽象概念型 + UI 演示型]
     裝飾層：hairline grid + 四角十字
-    Accent 色：#FF6B3D（預設）
+    Accent 色：#FF6B3D（使用者指定）
 
 [逐字稿（30 秒）]
 
     > "讓我們聊聊上下文工程。它不是提示詞魔法。模型不缺聰明，缺材料。RAG 在'純背誦'和'純檢索'之間偏向後者。87% 的開發者認為提示工程會被上下文工程取代。結論：模型是 compiler，不是 oracle。"
 
-[8 Scene 完整拆解]
+[8 Scene 完整拆解]（排版就是 video-spec.md § 6 的寫法，可以直接貼進去；貼進一份完整 spec 後檢查程式對這 8 鏡是 0 個 ERROR）
 
 ```
-─────────────────────────────────────────
-Scene 01  [0.0s - 2.5s / 2.5s]  · [hook] [concept]
-├─ 型別：B-roll
-├─ 元件 ID：broll-hero.big-type
-├─ 旁白文案：讓我們聊聊上下文工程。
-├─ 屏顯文案：上下文工程
-│   高亮詞：「上下文工程」作為整句的 hero 強調
-├─ [期待內容]：丟擲影片核心主題詞"上下文工程"
-├─ [期待效果]：觀眾聽到主題詞 → 想知道它和"提示詞"有什麼不一樣 → 願意看下去
-├─ 畫面描述：主題主色背景，hero 大字居中。
-│   accent 色細線作為左下裝飾。
-│   四角十字 cross 預設裝飾層。
-│   16:9 橫屏，無 3D。
-├─ 動效要點：
-│   - hero 大字 SLAMS 入場
-│   - accent 底線 WHIPS 橫掃
-│   - 整體 holds 靜幀收尾
-├─ 音效描述：無（讓旁白單獨承擔開場）
-├─ 轉場進入 ← 影片起始（無前一鏡，純入場）
-├─ 轉場離開 → 硬切
-└─ 素材依賴：無（純元件渲染）
-                                                          
-─────────────────────────────────────────
-Scene 02  [2.5s - 5.5s / 3.0s]  · [concept] [versus]
-├─ 型別：B-roll
-├─ 元件 ID：broll-abstract.versus
-├─ 旁白文案：它不是提示詞魔法。
-├─ 屏顯文案：左側「提示詞魔法」（劃掉）  vs  右側「材料工程」
-│   高亮詞：「提示詞魔法」加 sketchout 劃掉效果
-├─ [期待內容]：建立"否定舊認知 vs 引入新框架"的對比 —— 上下文工程 ≠ 提示詞魔法
-├─ [期待效果]：觀眾原有認知被打破 → 產生"那它到底是什麼"的好奇 → 進入接收新概念的狀態
-├─ 畫面描述：
-│   - 左右二分佈局，左 50% 右 50%
-│   - 左側灰階弱化放"提示詞魔法"標籤
-│   - 右側 accent 色高亮放"材料工程"標籤
-│   - 中間用 hairline 豎線分隔
-│   - 16:9 橫屏，無 3D
-├─ 動效要點：
-│   - 左右兩側 SLIDES 對沖入場（左從左、右從右）
-│   - "提示詞魔法" SCRATCHES 劃掉
-│   - "材料工程" PULSES 高亮
-├─ 音效描述：3.2s · 短促 click（劃掉時配音，volume 0.3）
-├─ 轉場進入 ← 硬切
-├─ 轉場離開 → 軟切（同類 broll-abstract → broll-abstract）
-└─ 素材依賴：無
+### Scene 01 · 0.0s–2.5s · hook / concept
 
-─────────────────────────────────────────
-Scene 03  [5.5s - 9.0s / 3.5s]  · [concept] [emotion]
-├─ 型別：B-roll
-├─ 元件 ID：broll-hero.pull-quote
-├─ 旁白文案：模型不缺聰明，缺材料。
-├─ 屏顯文案：「模型不缺聰明，缺材料」
-│   高亮詞：「缺材料」用 accent 色 + marker 橫掃高亮
-├─ [期待內容]：揭示核心論斷 —— 模型能力瓶頸不在智慧，而在餵給它的上下文素材
-├─ [期待效果]：觀眾心裡"哎，有道理" → 把"模型不行"重新定位成"我沒給夠材料" → 認知反轉
-├─ 畫面描述：
-│   - 引用塊居中佈局，左右大留白
-│   - 引用區使用 serif italic 強調字（按主題字號檔位）
-│   - 左側 oversized 引號裝飾（accent 色）
-│   - 整段引用走主色稍弱化
-│   - 16:9 橫屏，無 3D
-├─ 動效要點：
-│   - 引號 FLOATS 入場（先於文字）
-│   - 文字按詞 CASCADE 錯峰入場
-│   - 「缺材料」WHIPS 被 marker 橫掃高亮
-├─ 音效描述：無（pull-quote 鏡頭讓旁白與字幕停頓單獨承擔）
-├─ 轉場進入 ← 軟切
-├─ 轉場離開 → 硬切
-└─ 素材依賴：無
+- 型別：B-roll
+- 元件：broll-hero.big-type
+- 旁白文案：讓我們聊聊上下文工程。
+- 屏顯文案：上下文工程
+  高亮詞：「上下文工程」作為整句的 hero 強調
+- 期待內容：拋出影片核心主題詞"上下文工程"
+- 期待效果：觀眾聽到主題詞 → 想知道它和"提示詞"有什麼不一樣 → 願意看下去
+- 畫面描述：主題主色背景，hero 大字居中。
+  accent 色細線作為左下裝飾。
+  四角十字 cross 預設裝飾層。
+  16:9 橫屏，無 3D。
+- 動效要點：
+  - hero 大字 SLAMS 入場
+  - accent 底線 WHIPS 橫掃
+  - 整體 holds 靜幀收尾
+- 音效描述：無（讓旁白單獨承擔開場）
+- 轉場進入：影片起始（無前一鏡，純入場）
+- 轉場離開：硬切
+- 素材依賴：無（純元件渲染）
 
-─────────────────────────────────────────
-Scene 04  [9.0s - 13.0s / 4.0s]  · [concept] [structure]
-├─ 型別：B-roll
-├─ 元件 ID：broll-abstract.spectrum
-├─ 旁白文案：RAG 在'純背誦'和'純檢索'之間偏向後者。
-├─ 屏顯文案：左端「純背誦」 ── 中點 ── 右端「純檢索」
-│   遊標位置：偏向右端 70% 處，標註 "RAG"
-│   高亮詞：「RAG」標籤用 accent 色圓形 chip 包住
-├─ [期待內容]：用一根座標軸把抽象概念"RAG 偏檢索"空間化，把 RAG 定位在 70% 檢索側
-├─ [期待效果]：觀眾腦中形成空間感（一根尺、一個位置）→ 抽象概念變成可記憶的影象
-├─ 畫面描述：
-│   - 水平光譜條橫跨螢幕 70% 寬
-│   - 光譜條從主色漸變到 accent 色（左主色右 accent）
-│   - 左右兩端標籤 caption 檔（中文語義字型）
-│   - 遊標用 accent 色圓點 + 上方"RAG"標籤
-│   - 上方留白放說明小字（可選）
-│   - 16:9 橫屏，無 3D
-├─ 動效要點：
-│   - 光譜條從中點 DRAWS 向兩端展開
-│   - 左右標籤 CASCADE 緊隨入場
-│   - 遊標 SLIDES 滑到 70% 位置
-│   - "RAG" 標籤 FLOATS 從遊標下方升起
-├─ 音效描述：12.0s · 短促 tick（遊標到位時配音，強化定位感，volume 0.25）
-├─ 轉場進入 ← 硬切
-├─ 轉場離開 → 反白閃屏(1/2，留給即將到來的資料高潮）
-└─ 素材依賴：無
+### Scene 02 · 2.5s–5.5s · concept / versus
 
-─────────────────────────────────────────
-Scene 05  [13.0s - 17.5s / 4.5s]  · [data] [hook]
-├─ 型別：B-roll
-├─ 元件 ID：broll-hero.big-number
-├─ 旁白文案：87% 的開發者認為提示工程會被上下文工程取代。
-├─ 屏顯文案：
-│   主數：「87%」（display 檔主數字，accent 色）
-│   副標：「開發者認為提示工程會被上下文工程取代」
-│   高亮詞：「提示工程」「上下文工程」用 hairline 下劃線
-├─ [期待內容]：用 87% 這個具體數字證實"上下文工程正在取代提示工程"已是行業共識
-├─ [期待效果]：觀眾被數字震撼（87% 不是少數派）→ 產生"我也得跟上"的緊迫感 → 把概念從"聽說"升級為"必學"
-├─ 畫面描述：
-│   - 主數字大尺寸，居中偏左
-│   - 副標 body 檔主色稍弱化，右側多行排版
-│   - 左下角小字標註"Source: [虛構佔位 / data.json]"
-│   - 裝飾：右上角四角十字保留，左下 accent 色短線
-│   - 16:9 橫屏，無 3D
-├─ 動效要點：
-│   - 87% 主數 COUNTS UP 從 0 滾到 87
-│   - "%" 符號 SLAMS 彈入
-│   - 副標按行 CASCADE 入場
-│   - 關鍵詞「上下文工程」WHIPS hairline 掃入
-├─ 音效描述：13.0s · swoosh（配反白閃屏切入，volume 0.6）+ 13.4s · 低頻 thump（87% 落定時配音，volume 0.3）
-├─ 轉場進入 ← 反白閃屏（2/2，全片用完，製造資料高潮）
-├─ 轉場離開 → 軟切
-└─ 素材依賴：data.json（含 87% 的來源後設資料，或在 spec 備註 [待補充素材 - 資料來源]）
+- 型別：B-roll
+- 元件：broll-abstract.versus
+- 旁白文案：它不是提示詞魔法。
+- 屏顯文案：左側「提示詞魔法」（劃掉）  vs  右側「材料工程」
+  高亮詞：「提示詞魔法」加 sketchout 劃掉效果
+- 期待內容：建立"否定舊認知 vs 引入新框架"的對比 —— 上下文工程 ≠ 提示詞魔法
+- 期待效果：觀眾原有認知被打破 → 產生"那它到底是什麼"的好奇 → 進入接收新概念的狀態
+- 畫面描述：
+  - 左右二分佈局，左 50% 右 50%
+  - 左側灰階弱化放"提示詞魔法"標籤
+  - 右側 accent 色高亮放"材料工程"標籤
+  - 中間用 hairline 豎線分隔
+  - 16:9 橫屏，無 3D
+- 動效要點：
+  - 左右兩側 SLIDES 對沖入場（左從左、右從右）
+  - "提示詞魔法" SCRATCHES 劃掉
+  - "材料工程" PULSES 高亮
+- 音效描述：3.2s · 短促 click（劃掉時配音，volume 0.3）
+- 轉場進入：硬切
+- 轉場離開：軟切（同類 broll-abstract → broll-abstract）
+- 素材依賴：無
 
-─────────────────────────────────────────
-Scene 06  [17.5s - 21.0s / 3.5s]  · [demo] [structure]
-├─ 型別：B-roll
-├─ 元件 ID：broll-ui.terminal
-├─ 旁白文案：（無旁白，純演示）
-├─ 屏顯文案：終端視窗內容（typing 效果）：
-│   ```
-│   $ context.load("docs/*.md")
-│     loading 142 files... done
-│   $ context.compose()
-│     → 23k tokens ready
-│   ```
-├─ [期待內容]：把抽象的"上下文工程"例項化成可執行的程式碼動作（load 142 files → 23k tokens）
-├─ [期待效果]：觀眾"哦原來是這麼幹的" → 概念從抽象變成具體可操作 → 產生"我也能上手"的信心
-├─ 畫面描述：
-│   - 終端視窗居中，深色面板背景 + 主文字色反色
-│   - 頂部標題欄 macOS 風格三個圓點裝飾
-│   - 終端區使用等寬字型（按主題檔位）
-│   - 命令提示符 $ 用 accent 色
-│   - 16:9 橫屏，無 3D
-├─ 動效要點：
-│   - 終端視窗 FLOATS 入場
-│   - 第一行命令 types on 打字機出現
-│   - 第二行 loading 輸出 CASCADE 緊隨
-│   - "done" PULSES accent 色高亮閃一下
-│   - 第三行 command types on
-│   - "23k tokens" PULSES accent 色加粗強調
-├─ 音效描述：17.8s 起 · 極輕 typewriter tick（伴隨每行 types on，volume 0.2）+ 19.5s · 短促 pop（"done" PULSES 時配音，volume 0.3）
-├─ 轉場進入 ← 軟切
-├─ 轉場離開 → shader 轉場
-└─ 素材依賴：無（純元件 + 文字）
+### Scene 03 · 5.5s–9.0s · concept / emotion
 
-─────────────────────────────────────────
-Scene 07  [21.0s - 25.0s / 4.0s]  · [summary] [emotion]
-├─ 型別：A-roll（如有真人素材）/ B-roll fallback
-├─ 元件 ID：aroll.subtitle-highlight（有真人）/ broll-hero.pull-quote（fallback）
-├─ 旁白文案：結論：
-├─ 屏顯文案：
-│   主標：「結論」（accent 色 marker 橫掃）
-│   副標：（無，留白給下一鏡釋放核心資訊）
-│   高亮詞：「結論」全句 accent 色高亮
-├─ [期待內容]：製造"暫停 + 轉折"的語義節拍，告訴觀眾下一句是 takeaway，請集中注意力
-├─ [期待效果]：觀眾身體前傾、停止分心 → 把"結論鏡頭"當成必須記住的關鍵節點 → 準備接收核心句
-├─ 畫面描述：
-│   - 如有真人：真人 talking head 居中，底部字幕高亮關鍵詞
-│   - 如無真人：主題主色背景 + hero 大字「結論」（serif italic 強調）
-│   - 上方留白比例大（70%），強調下方"結論"主體
-│   - 16:9 橫屏，無 3D
-├─ 動效要點：
-│   - "結論" SLAMS 入場
-│   - accent marker WHIPS 橫掃高亮
-│   - 整體 holds 靜幀（給觀眾預期"核心句即將出現"）
-├─ 音效描述：21.0s · BGM 短促壓低 1 拍（音畫錯位強調，讓觀眾屏息）；無單獨音效
-├─ 轉場進入 ← shader 轉場（接續 Scene 06）
-├─ 轉場離開 → 硬切
-└─ 素材依賴：
-│   - 如選 A-roll：真人 4.0s 片段（路徑：./assets/talking-head.mp4）+ u2net 摳像
-│   - 如無：標 [待補充素材] 真人片段；退化用 pull-quote
+- 型別：B-roll
+- 元件：aroll.concept-card
+- 旁白文案：模型不缺聰明，缺材料。
+- 屏顯文案：「模型不缺聰明，缺材料」
+  高亮詞：「缺材料」用 accent 色 + marker 橫掃高亮
+- 期待內容：揭示核心論斷 —— 模型能力瓶頸不在智慧，而在餵給它的上下文素材
+- 期待效果：觀眾心裡"哎，有道理" → 把"模型不行"重新定位成"我沒給夠材料" → 認知反轉
+- 畫面描述：
+  - 概念卡居中佈局，左右大留白（這句是旁白自己的論點，沒有外部出處，所以不用引用塊 pull-quote）
+  - 卡內一句話用 serif italic 強調字（按主題字號檔位）
+  - 卡片左緣一道 accent 色豎線
+  - 整句走主色稍弱化
+  - 16:9 橫屏，無 3D
+- 動效要點：
+  - 卡片 FLOATS 入場（先於文字）
+  - 文字按詞 CASCADE 錯峰入場
+  - 「缺材料」WHIPS 被 marker 橫掃高亮
+- 音效描述：無（讓旁白與字幕停頓單獨承擔）
+- 轉場進入：軟切
+- 轉場離開：硬切
+- 素材依賴：無
 
-─────────────────────────────────────────
-Scene 08  [25.0s - 30.0s / 5.0s]  · [summary] [cta] [hook]
-├─ 型別：B-roll
-├─ 元件 ID：broll-hero.big-type
-├─ 旁白文案：模型是 compiler，不是 oracle。
-├─ 屏顯文案：
-│   主句（兩行排版）：
-│     第一行：「模型是 compiler，」
-│     第二行：「不是 oracle。」
-│   高亮詞：「compiler」accent 色，「oracle」主色弱化劃掉
-├─ [期待內容]：用 12 字以內的最強 takeaway 封口 —— "模型是 compiler，不是 oracle"，把整片濃縮成可傳播的一句話
-├─ [期待效果]：觀眾記住這句金句，能在自己向別人解釋時複述出來 → 影片的核心資訊成功"出片成梗"
-├─ 畫面描述：
-│   - 雙行 hero 字號排版
-│   - 第一行主色實心，「compiler」accent 色
-│   - 第二行主色弱化，「oracle」用 sketchout 劃掉
-│   - 居中佈局，四角十字 + hairline 底線裝飾
-│   - 底部小字 CTA（可選）："瞭解更多 → context-eng.dev"
-│   - 16:9 橫屏，無 3D
-├─ 動效要點：
-│   - 第一行按詞 CASCADE 入場
-│   - 「compiler」WHIPS accent marker 橫掃高亮
-│   - 第二行按詞 CASCADE 緊隨入場
-│   - 「oracle」SCRATCHES 劃掉
-│   - 整體 holds 讓觀眾消化核心資訊
-│   - 收尾 DISSOLVES 暗示結束
-├─ 音效描述：29.0s · BGM fade-out 收尾
-├─ 轉場進入 ← 硬切
-├─ 轉場離開 → fade-out（最終鏡頭退場）
-└─ 素材依賴：無
+### Scene 04 · 9.0s–13.0s · concept / structure
 
-─────────────────────────────────────────
+- 型別：B-roll
+- 元件：broll-abstract.spectrum
+- 旁白文案：RAG 在'純背誦'和'純檢索'之間偏向後者。
+- 屏顯文案：左端「純背誦」 ── 中點 ── 右端「純檢索」
+  遊標位置：偏向右端 70% 處，標註 "RAG"
+  高亮詞：「RAG」標籤用 accent 色圓形 chip 包住
+- 期待內容：用一根座標軸把抽象概念"RAG 偏檢索"空間化，把 RAG 定位在 70% 檢索側
+- 期待效果：觀眾腦中形成空間感（一根尺、一個位置）→ 抽象概念變成可記憶的影象
+- 畫面描述：
+  - 水平光譜條橫跨螢幕 70% 寬
+  - 光譜條從主色漸變到 accent 色（左主色右 accent）
+  - 左右兩端標籤 caption 檔（中文語義字型）
+  - 遊標用 accent 色圓點 + 上方"RAG"標籤
+  - 上方留白放說明小字（可選）
+  - 16:9 橫屏，無 3D
+- 動效要點：
+  - 光譜條從中點 DRAWS 向兩端展開
+  - 左右標籤 CASCADE 緊隨入場
+  - 遊標 SLIDES 滑到 70% 位置
+  - "RAG" 標籤 FLOATS 從遊標下方升起
+- 音效描述：12.0s · 短促 tick（遊標到位時配音，強化定位感，volume 0.25）
+- 轉場進入：硬切
+- 轉場離開：反白閃屏（全片第 1 次，留給即將到來的資料高潮）
+- 素材依賴：無
+
+### Scene 05 · 13.0s–17.5s · data / hook
+
+- 型別：B-roll
+- 元件：broll-hero.big-number
+- 旁白文案：87% 的開發者認為提示工程會被上下文工程取代。
+- 屏顯文案：
+  主數：「87%」（display 檔主數字，accent 色）
+  副標：「開發者看好上下文工程」
+  高亮詞：「上下文工程」用 hairline 下劃線
+- 期待內容：用 87% 這個具體數字證實"上下文工程正在取代提示工程"已是行業共識
+- 期待效果：觀眾被數字震撼（87% 不是少數派）→ 產生"我也得跟上"的緊迫感 → 把概念從"聽說"升級為"必學"
+- 畫面描述：
+  - 主數字大尺寸，居中偏左
+  - 副標 body 檔主色稍弱化，右側一行
+  - 左下角小字標註"Source: [虛構佔位 / data.json]"
+  - 裝飾：右上角四角十字保留，左下 accent 色短線
+  - 16:9 橫屏，無 3D
+- 動效要點：
+  - 87% 主數 COUNTS UP 從 0 滾到 87
+  - "%" 符號 SLAMS 彈入
+  - 副標 CASCADE 入場
+  - 關鍵詞「上下文工程」WHIPS hairline 掃入
+- 音效描述：13.0s · swoosh（配反白閃屏切入，volume 0.6）+ 13.4s · 低頻 thump（87% 落定時配音，volume 0.3）
+- 轉場進入：反白閃屏（和 Scene 04 離開是同一次，13.0s 這個切點）
+- 轉場離開：軟切
+- 素材依賴：data.json（含 87% 的來源後設資料，或在 spec 備註 [待補充素材 - 資料來源]）
+
+### Scene 06 · 17.5s–21.0s · demo / structure
+
+- 型別：B-roll
+- 元件：broll-ui.terminal
+- 旁白文案：無（純演示）
+- 屏顯文案：終端視窗內容（typing 效果），四行：
+  第 1 行：$ context.load("docs/*.md")
+  第 2 行：loading 142 files... done
+  第 3 行：$ context.compose()
+  第 4 行：→ 23k tokens ready
+- 期待內容：把抽象的"上下文工程"例項化成可執行的程式碼動作（load 142 files → 23k tokens）
+- 期待效果：觀眾"哦原來是這麼幹的" → 概念從抽象變成具體可操作 → 產生"我也能上手"的信心
+- 畫面描述：
+  - 終端視窗居中，深色面板背景 + 主文字色反色
+  - 頂部標題欄 macOS 風格三個圓點裝飾
+  - 終端區使用等寬字型（按主題檔位）
+  - 命令提示符 $ 用 accent 色
+  - 16:9 橫屏，無 3D
+- 動效要點：
+  - 終端視窗 FLOATS 入場
+  - 第一行命令 types on 打字機出現
+  - 第二行 loading 輸出 CASCADE 緊隨
+  - "done" PULSES accent 色高亮閃一下
+  - 第三行 command types on
+  - "23k tokens" PULSES accent 色加粗強調
+- 音效描述：17.8s 起 · 極輕 typewriter tick（伴隨每行 types on，volume 0.2）+ 19.5s · 短促 pop（"done" PULSES 時配音，volume 0.3）
+- 轉場進入：軟切
+- 轉場離開：shader 轉場
+- 素材依賴：無（純元件 + 文字）
+
+### Scene 07 · 21.0s–25.0s · summary / emotion
+
+- 型別：A-roll（如有真人素材）/ B-roll fallback
+- 元件：aroll.subtitle-highlight（有真人）/ broll-hero.big-type（fallback）
+- 旁白文案：結論：
+- 屏顯文案：
+  主標：「結論」（accent 色 marker 橫掃）
+  副標：（無，留白給下一鏡釋放核心資訊）
+  高亮詞：「結論」全句 accent 色高亮
+- 期待內容：製造"暫停 + 轉折"的語義節拍，告訴觀眾下一句是 takeaway，請集中注意力
+- 期待效果：觀眾身體前傾、停止分心 → 把"結論鏡頭"當成必須記住的關鍵節點 → 準備接收核心句
+- 畫面描述：
+  - 如有真人：真人 talking head 居中，底部字幕高亮關鍵詞
+  - 如無真人：主題主色背景 + hero 大字「結論」（serif italic 強調）
+  - 上方留白比例大（70%），強調下方"結論"主體
+  - 16:9 橫屏，無 3D
+- 動效要點：
+  - "結論" SLAMS 入場
+  - accent marker WHIPS 橫掃高亮
+  - 整體 holds 靜幀（給觀眾預期"核心句即將出現"）
+- 音效描述：21.0s · BGM 短促壓低 1 拍（音畫錯位強調，讓觀眾屏息）；無單獨音效
+- 轉場進入：shader 轉場（接續 Scene 06）
+- 轉場離開：硬切
+- 素材依賴：
+  - 如選 A-roll：真人 4.0s 片段（路徑：./assets/talking-head.mp4）+ u2net 摳像
+  - 如無：標 [待補充素材] 真人片段；退化用 big-type 大字
+
+### Scene 08 · 25.0s–30.0s · summary / hook
+
+- 型別：B-roll
+- 元件：broll-abstract.versus
+- 旁白文案：模型是 compiler，不是 oracle。
+- 屏顯文案：左卡「oracle」（劃掉） vs 右卡「compiler」
+  高亮詞：「compiler」accent 色，「oracle」主色弱化劃掉
+- 期待內容：用 12 字以內的最強 takeaway 封口 —— "模型是 compiler，不是 oracle"，把整片濃縮成可傳播的一句話
+- 期待效果：觀眾記住這句金句，能在自己向別人解釋時複述出來 → 影片的核心資訊成功"出片成梗"
+- 畫面描述：
+  - 左右對照卡（big-type 只放一行 ≤ 8 字，這句是兩段對比，所以用 versus）
+  - 右卡主色實心，「compiler」accent 色
+  - 左卡主色弱化，「oracle」用 sketchout 劃掉
+  - 居中佈局，四角十字 + hairline 底線裝飾
+  - 底部小字 CTA（可選）："瞭解更多 → context-eng.dev"
+  - 16:9 橫屏，無 3D
+- 動效要點：
+  - 左卡 SLIDES 入場，「oracle」SCRATCHES 劃掉
+  - 右卡 SLIDES 緊隨入場
+  - 「compiler」WHIPS accent marker 橫掃高亮
+  - 整體 holds 讓觀眾消化核心資訊
+  - 收尾 DISSOLVES 暗示結束
+- 音效描述：29.0s · BGM fade-out 收尾
+- 轉場進入：硬切
+- 轉場離開：fade-out（最終鏡頭退場）
+- 素材依賴：無
+
 ```
+
 
 [示例統計自檢]
     - 總時長：2.5+3.0+3.5+4.0+4.5+3.5+4.0+5.0 = 30.0s ✅
-    - 反白閃屏：2 次（Scene 04→05 進入 + Scene 05）✅ 用完額度
-    - Shader 轉場：1 次（Scene 06→07）✅ < 1/3 限制
+    - 反白閃屏：1 次（Scene 04→05 的 13.0s 切點，離開與進入寫的是同一次）✅ 還剩 1 次
+    - Shader 轉場：1 次（Scene 06→07）✅ 60s 以下上限 1 次
     - hook 鏡頭：Scene 01 落在開頭 2.5s 內 ✅
-    - 元件多樣性：broll-hero ×3 / broll-abstract ×2 / big-number ×1 / terminal ×1 / aroll ×1 ✅
+    - 元件多樣性：big-type ×1 / big-number ×1 / versus ×2 / spectrum ×1 / concept-card ×1 / terminal ×1 / subtitle-highlight ×1 ✅（沒有元件用到 4 次）
     - 每 Scene 都有資訊載荷 + 轉場明確 + 無 jump cut ✅
     - 節奏曲線：2.5-3.0-3.5-4.0-4.5-3.5-4.0-5.0（前快後慢）✅
 
@@ -9746,7 +9949,7 @@ Scene 08  [25.0s - 30.0s / 5.0s]  · [summary] [cta] [hook]
 
 [陷阱 2：每個 Scene 都用大字 hero]
     問題：視覺單調，觀眾疲勞
-    應對：元件多樣性自檢——同一元件 ≤ 4 次
+    應對：元件多樣性自檢——同一元件 ≤ 3 次
 
 [陷阱 3：轉場欄位寫具體引數 / 全用同一種]
     問題：寫出 "crossfade 300ms ease-out" → 越界
@@ -9789,7 +9992,9 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/source-adaptation.md" 
 | 安裝 | 第三方 skills 安裝器（README 有寫為什麼不用） | 不用安裝器；技能放共用主版本，三個 Agent 共用 |
 | 啟動渲染 | 斜線指令 | 用一句話指名 `hyperframes` 與 `video-spec.md` |
 | 工具評估 | 沒有 | 兩種模式都要建立 `TOOL_EVALUATION.md` 並通過共享驗證器 |
-| 交付前檢查 | 只有人工自檢清單 | 加 `scripts/check_video_spec.py`（測試在 `tests/`），結束碼非 0 不交付 |
+| 交付前檢查 | 只有人工自檢清單 | 加 `scripts/check_video_spec.py`（測試在 `tests/`），結束碼非 0 不交付；擋與不擋的對照表在 `spec-rules.md`〈檢查程式會擋什麼〉 |
+| 開場字樣 | 上游作者的品牌名（ASCII 大字） | 換成中性的「VIDEO」字樣（2026-12-13）；授權檔與本檔的出處照留 |
+| 比例與平臺 | 四條平臺對比例的規則 | 補上 Reels、限動、快手、短影音等寫法；平臺和比例不合要寫明刻意；時長要是一個數字 |
 | 旁白（TTS） | 渲染端內建 TTS、挑 voice ID | 先問男聲或女聲，一律經 `voice-reply --use narration`；不挑 provider、不寫 voice ID |
 | 字幕（STT） | 渲染端本機 Whisper | 共用聽寫路由：Groq 優先，失敗改本機 faster-whisper |
 | 主題預設 | 說 8 個預設是渲染端自帶 | 上游 HyperFrames 已移除那份風格檔；本機保留在 `hyperframes/visual-styles.md`，spec 要寫 token 來源 |
@@ -9799,10 +10004,24 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/source-adaptation.md" 
 | 照片紀念影片 | 沒有 | SKILL.md 另有一節（來自另一個已封存的來源） |
 | 研究或數據型影片 | 沒有 | 先讀 `video-creation-automation` 的研究證據規則 |
 
+## 2026-12-13 整份對過之後改的（上游自己前後不一致，或和檢查程式對不上）
+
+下次比對上游時，這些地方保留本機版本：
+
+- **總時長**：上游有的地方寫「鏡頭時長加轉場時長」，本機統一成「所有鏡頭時長相加＝總時長，轉場算進前後鏡，鏡與鏡之間不留空隙」（`pacing-rules.md`、`scene-breakdown.md`、`spec-rules.md`、檢查程式）。
+- **分鏡排版**：`scene-breakdown.md` 的 [Scene 排版] 與 8 鏡示例從樹狀線改成和範本相同的 `### Scene NN · 起–止 · 角色` 加 `- 欄名：`，12 欄（轉場進入、轉場離開各一欄）；示例裡不合元件目錄的三鏡換了元件。測試會把這 8 鏡貼進一份 spec 跑檢查。
+- **數字對齊**：同一元件上限（3 次以內，第 4 次警告）、shader 轉場上限、hook 鏡頭時長、旁白字數、5–10 分鐘的鏡頭數、Phase 1 是七個維度、場景型別 3–5 類、反例三類各一、方案給 2–3 個帶四件套。
+- **指到不存在的東西**：「視覺富化階段」改成渲染端；`chapter-marker` 改成 `broll-hero.big-type` 章節卡；元件目錄裡含糊的 `→ table／stack／grid／flow` 改成完整短名；字型資料夾改成 `assets/fonts/` 加 `@font-face`；Lottie 迴圈的說法改掉。
+- **本機規則**：題庫裡把渲染端 `transcribe` 當字幕預設的一句改成共用聽寫路由；規劃階段不試聽、語速在渲染階段實測後回填。
+- **照片與實拍**：元件目錄沒有播放素材的元件，補上「元件填疊在素材上的那一層，素材寫進素材依賴」；場景型別加第 9 種；範例 spec 的元件欄照這個寫法改過。
+- **訪談流程**：開場白在使用者已先講話或迭代模式時怎麼改、逐字稿「單獨問」的意思、比例與幀率可由 Agent 推定後告知、使用者要求一次問完時怎麼辦、「隨便」時三個檔的處理統一、選預設時核對中文字型與主題動態節奏、平臺選項補上臺灣常用的。
+- **繁簡轉換留下的錯字**：腳本（原被轉成程式用語的「指令碼」）、拋出、典範、項目（元件目錄的排序與佔比兩處）、影像素材、連接線、微信視頻號等。
+- **範例 spec**：元件欄、§ 3 補「特殊視覺」、轉場比例與打字機使用處改成和分鏡一致、§ 7 補兩個音效與 BGM 區間、§ 9 改成 `節名 / 子項` 寫法、節奏描述改成實際數字。
+
 ## 保留不動的
 
 - 五階段訪談、追問紀律、能力對照表、69 個元件目錄、節奏規範、分鏡六步法、spec 範本與範例的結構。
-- `Full Code/`、`spec-mono/`：上游示範主題的原始碼與精簡版，內容照上游（範例資料裡的產品名也照上游）。
+- `Full Code/`、`spec-mono/`：上游示範主題的原始碼與精簡版，內容照上游（範例資料裡的產品名也照上游）。早期整批取代字詞時改壞過 `Full Code/sections/` 的 5 個 `.jsx` 與 `spec-mono/tokens.css`，2026-12-13 已還原成上游原檔（和上游逐位元組相同），之後不要再對這兩個資料夾做整批取代或繁簡轉換。
 
 ## 比對上游時
 
@@ -9834,10 +10053,14 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 
 § 1 影片基本盤和 § 4 視覺規範裡的規格，任一項不一致 → 直接報錯回去修，不要輸出。
 
-- 平臺是 YouTube Shorts / 抖音 / TikTok / 小紅書 / 影片號 → 畫面比例必須 9:16
+- 平臺是 YouTube Shorts / 抖音 / TikTok / 小紅書 / 微信視頻號 / 快手 / IG 或 FB 的 Reels、限動（限時動態、Stories），或只寫「短影音」「短影片」→ 畫面比例必須 9:16
 - 平臺是 YouTube 長影片 / B 站 / 釋出會大屏 → 畫面比例必須 16:9
 - 平臺是 X / LinkedIn → 畫面比例 1:1 或 16:9
-- 平臺是產品官網 / Demo / 內部 → 通常 16:9
+- 平臺是產品官網 / Demo / 內部 → 通常 16:9（不是 16:9 時檢查程式給警告，不擋）
+- 平臺和比例不合、但真的要這樣做（例如抖音另出一支橫式版本）→ 在「畫面規格」寫明是**刻意**的版本；沒寫就當成寫錯，檢查程式會擋。「不是刻意」「並非刻意」這類否定句不算寫明
+- 同一欄同時寫了直式和橫式平臺（例如「YouTube，另剪 Shorts」）→ 檢查程式不擋，只警告，主版本的比例要自己確認；「YouTube（非 Shorts）」這種否定寫法只算 YouTube
+- 只寫 IG / Facebook / Threads / LINE 沒說是 Reels、限動還是貼文，或寫了名單以外的平臺 → 檢查程式不核對比例，會給一條警告說沒檢查；比例要自己確認
+- 「平臺與時長」的時長要定成一個數字（「180 秒」「1 分 30 秒」）；寫範圍（「30-60 秒」）或沒寫都不能交付，因為沒辦法核對分鏡總時長
 - 時長與資訊密度匹配：抓眼球型預設 ≤ 60s / 講清楚型 30s-5min / 沉浸型 ≥ 60s
 - 視覺主題必填，2 選 1（預設或自定義），不能空
 - accent 色不改寫預設；改就給具體 hex，不接受「品牌色」「和 logo 一樣」
@@ -9848,10 +10071,11 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 ## 各節欄位約束
 
 ### § 1 影片基本盤
+- 範本列的 10 個欄位（標題、目的、受眾、觀眾熟悉度、平臺與時長、畫面規格、輸出、核心資訊、資訊密度、語氣基調）一行都不能少；不知道就寫 `[待補充]`，不能把整行刪掉，也不能只寫「-」「？」「…」。寫「TBD」「待定」「待補充」（沒加方括號或用別種括號）一律當成待補標記。同一個欄位只寫一行；寫了兩行而且內容不同，渲染端不知道以哪一行為準，檢查程式會擋（§ 4 視覺主題與每鏡 12 欄相同）
 - 目的 / 受眾 / 核心資訊 每項不允許敷衍形容詞
 - 觀眾熟悉度必須給術語邊界，不接受「都看得懂」
 - 語氣基調給具體參考形象，不接受「專業 / 高大上」
-- 核心資訊 ≤ 12 字，能被剪成大字海報標題
+- 核心資訊 ≤ 12 字，能被剪成大字海報標題。算法（檢查程式同）：中文一個字算 1；一個英文單字或一串數字算 1；標點與空白不算；句尾括號裡的註記（如「（8 字）」）不算
 
 ### § 2 敘事結構
 - 敘事節拍各段時間區間加起來 = 全片總時長
@@ -9860,30 +10084,32 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 - 同質化反例至少 3 條（視覺 / 敘事 / 節奏 各 1）
 
 ### § 3 表達手段
-- 場景型別 3-5 種，按出現順序列
-- 社媒短影片（YouTube Shorts / 抖音 / TikTok / 小紅書 / 影片號）預設必選「卡拉 OK 逐詞」字幕
+- 場景型別 3-5 種，按出現順序列（30 秒以下的短片 2 種也可以）
+- 社媒短影片（上面「必須 9:16」那一列的直式平臺）預設選「卡拉 OK 逐詞」字幕；使用者明確要別種（例如逐字寫出、整句常駐）就照他的，並寫明不開聲音時怎麼讀得懂
 - 3D / shader / 音訊反應 每項要明確要不要，要就必有描述
 - 節奏基準與資訊密度一致
 
 ### § 4 視覺規範
 - 只能調 4 個維度：accent 色 / 裝飾密度 / 元件白名單 / 元件黑名單
 - 主題鎖定的維度（背景 / 字號 / 字型 / 字重 / 動效曲線 / 圓角間距）不在這裡覆蓋，要改就換主題
-- 選 8 個預設風格之一時，除了預設名還要寫「token 來源：hyperframes 的 `visual-styles.md`〈預設名〉，渲染前放進專案根 `design.md`」；渲染端不會只憑名字套用
+- 選了哪個主題寫在「視覺主題」那一行的開頭（預設名，或 `design.md（專案根目錄）`）；這一行不能少
+- 選 8 個預設風格之一時，除了預設名還要寫「token 來源：hyperframes 的 `visual-styles.md`〈預設名〉，渲染前放進專案根 `design.md`」；渲染端不會只憑名字套用。來源那句的〈預設名〉要和選的主題是同一個，也要寫到 `design.md`；寫成別的預設名會被檢查程式擋下
+- 預設風格自帶的動態（`visual-styles.md` 該段的 motion）和分鏡寫的動效、轉場牴觸時，渲染端以分鏡表為準，但只限分鏡有寫到的鏡頭與切點；分鏡沒寫到的動效，以及顏色、字型、圓角、緩動，仍由預設決定（`hyperframes/references/video-spec-handoff.md`〈Conflicts seen on the first run〉）。所以規格階段要的動效和轉場都明寫在該鏡的「動效要點」「轉場進入／離開」，不指望預設自己補，也不為了配合預設改掉使用者要的動效；牴觸明顯時在 § 9 登記一行，渲染端會把取捨寫進 `design.md`
 - 不寫具體 px / ms / 字號數值
 
 ### § 5 素材清單
-- 已有素材必有具體路徑；路徑不存在直接說，不假裝能用
-- 待生成素材必寫生成方式：TTS 旁白寫男聲或女聲與 `voice-reply` 路線（不寫 voice ID，見 § 7）、實測速率、原始檔；字幕寫共用聽寫路由；其他素材寫工具與輸出檔
-- 待搜尋素材 4 項（源平臺 / 關鍵詞 / 用途 / 驗收標準）缺一不可
+- 已有素材必有具體路徑；路徑不存在直接說，不假裝能用。使用者說有、資料夾裡還沒有的，仍列在這裡並註明「渲染前要放入」，§ 9 登記。檢查程式會給警告的情況：這一節有項目沒寫路徑（只寫「已有」）；寫了路徑但專案資料夾裡找不到檔案；Scene 的「素材依賴」標了已有、路徑卻找不到，或沒寫路徑而這一節也沒列；自訂主題卻找不到 `design.md`。有空白的路徑用反引號包起來；內容其實寫在 spec 裡的（「見本 spec § 6」「inline」）不算檔案
+- 待生成素材必寫生成方式：TTS 旁白寫男聲或女聲與 `voice-reply` 路線（不寫 voice ID，見 § 7）、語速、原始檔；字幕寫共用聽寫路由；其他素材寫工具與輸出檔
+- 待搜尋素材 4 項（源平臺 / 關鍵詞 / 用途 / 驗收標準）缺一不可；另外寫明由誰找（使用者自己放入，或渲染階段經同意後下載）
 - 關鍵詞具體可搜，中文模糊詞翻譯成英文，不寫「好看 / 有質感」
 
 ### § 6 分鏡表（重點）
 
 欄位約束：
 
-- **時間**：起止秒，精度 0.1s，禁用「大概 3 秒 / 短暫停頓」
+- **時間**：起止秒，精度 0.1s，禁用「大概 3 秒 / 短暫停頓」；下一鏡的開始 = 上一鏡的結束，中間不留空隙也不重疊（轉場的時間算進前後鏡，或獨立成一鏡）
 - **型別**：A-roll（主線講解）/ B-roll（輔助鏡頭）/ 轉場（獨立成鏡的過場如反白閃屏）
-- **元件**：必須是 components-catalog.md 登記過的 ID；找不到 → `broll-abstract.placeholder` 佔位 + 在 § 9 登記
+- **元件**：必須是 components-catalog.md 登記過的 ID；找不到 → `broll-abstract.placeholder` 佔位 + 在 § 9 登記。這一格只放元件 ID（多個用 `+` 連接，括號裡可加一句用途）；實拍片段、圖片這類素材寫到「素材依賴」，不寫在這裡。照片或實拍為主的鏡頭，元件填疊在素材上面的那一層；什麼都不疊才用佔位元件（`components-catalog.md` [使用方式]）
 - **旁白文案 vs 屏顯文案**：哪怕內容一樣也分開寫（一個是聽到的、一個是看到的）
 - **期待內容**：這一鏡傳達的具體資訊（資料 / 概念 / 情緒 / 動作），不接受空話
 - **期待效果**：觀眾該產生的反應，不接受「好看 / 高階」
@@ -9895,17 +10121,20 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 
 特殊規則：
 
-- 反白閃屏全片 ≤ 2 次，兩次間隔 ≥ 8s；第 2 次起在畫面描述裡註明「第 N 次反白閃屏（剩 N 次）」
+- 反白閃屏全片 ≤ 2 次，兩次間隔 ≥ 8s；第 2 次起在畫面描述裡註明「第 N 次反白閃屏（剩 N 次）」。寫在哪一欄都算次數：只寫在「畫面描述」或「動效要點」、轉場欄沒寫的也算一次
 - 末鏡是唯一允許 exit 動畫（fade-out 到黑）的 Scene，其他 Scene 只寫 entrance
 - 9:16 豎屏佈局：三列變三行 / 字幕區域上移 / 最大寬度收窄 / 大字收窄到畫面 60% 寬——畫面描述必須考慮
 - A-roll 必須有完整旁白原文（字幕逐詞高亮，省略號不行）
 - 同一元件全片用 ≥ 4 次 → 視覺單調警告，考慮換元件
 - 過場（bridge）鏡頭佔比 ≤ 15%
+- 有屏顯文字或旁白的鏡頭不短於 0.8s（`pacing-rules.md` 三檔裡最短的鏡長）；只放反白閃屏的過場鏡除外
+- 末鏡有屏顯文字時鏡長要比 2s 長：算圖端的 `check` 要求全片最後一行字在畫面上停滿 2s（`line_unread`），進場和淡出還要佔時間，剛好 2s 會不夠。短於這兩條時檢查程式給警告；每鏡該讀多久沒有可用的字/秒數字，不另外設門檻
 - hook 鏡頭必須落在影片開頭 3s 內至少 1 個
 
 ### § 7 音訊時間軸
-- TTS 旁白寫清「男聲／女聲、`voice-reply --use narration`、實測速率、script 檔案」；引擎順序照 `knowledge/聲音生成路由.md`〈一、路線〉，不抄進 spec，交付時記實際用的引擎與退回原因
-- STT 寫清正式順序 Groq → faster-whisper → MacWhisper；whisper.cpp 僅限明確快速預覽，SenseVoice 僅限補充分析
+- 用 TTS（含「AI 配音」「文字轉語音」「語音合成」或寫了 `voice-reply`）就要在 spec 裡定下男聲或女聲；「男聲或女聲待定」「女聲（待使用者確認）」「男女聲都可以」都不能交付（合成前一定要知道），先回去問使用者。寫「男聲」「女聲」或 `--voice-gender female|male` 其中一個；「女性觀眾」這類描述受眾的字不算
+- TTS 旁白寫清「男聲／女聲、`voice-reply --use narration`、語速、script 檔案」（旁白可以是一個檔分秒段，也可以逐句各一個檔；script 檔在渲染階段照 § 6 的旁白文案建立，規格階段不建）；規格階段不合成，語速先寫「自然語速，渲染階段實測後回填」，不要為了填實測值先合成；引擎順序照 `knowledge/聲音生成路由.md`〈一、路線〉，不抄進 spec，交付時記實際用的引擎與退回原因
+- STT（字幕時間戳）寫在 § 5 待生成素材的字幕那一列或這一節都可以，寫清正式順序 Groq → faster-whisper → MacWhisper；whisper.cpp 僅限明確快速預覽，SenseVoice 僅限補充分析
 - BGM volume 通常 0.15-0.25，旁白同時存在時 ducking 到 0.1-0.15
 - 音效時間碼必須能在 § 6 分鏡表找到對應觸發點
 - BGM 起止時間 = 影片總時長
@@ -9922,12 +10151,40 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 
 ---
 
+## 檢查程式會擋什麼
+
+`scripts/check_video_spec.py` 照上面的規則檢查；這張表和程式必須一致，改了一邊就要改另一邊與測試。ERROR 會讓結束碼變 1（不能交付），WARN 不改結束碼但要逐條看過。
+
+| 項目 | ERROR（擋） | WARN（只提醒） |
+| :-- | :-- | :-- |
+| 開頭句、章節 | 第一句不對；缺章節、章節重複或順序不對；範本佔位符沒換掉 | — |
+| § 1 欄位 | 10 個欄位少任何一行；欄位空白或只寫「-」「？」「…」；同一欄位寫了兩行而且內容不同 | — |
+| 待補標記 | 必填格（§ 1 的 10 欄、§ 4 視覺主題、每鏡 12 欄）整格只有 `[待補充]`／`[待使用者確認]`／`[待補充素材]`，或沒加方括號的「TBD」「待定」「待補充」。加 `--draft` 時這一條改成警告，其餘照舊 | 格子裡有內容、另外帶著待補標記（例如 `[待補充素材] 真人片段；退化方案：…`）；全文每種標記各報一次數量 |
+| 時長 | 「平臺與時長」沒寫時長或寫成範圍；末鏡結束時間和它差超過 0.5s | — |
+| 平臺與比例 | 沒寫比例，或只寫了不做的比例；直式平臺不是 9:16、橫式平臺不是 16:9、X／LinkedIn 不是 1:1 或 16:9（「畫面規格」或「平臺與時長」寫明刻意時降為警告；「不是刻意」不算） | 寫了不只一種要做的比例；同時列了不同版型的平臺；官網／Demo／內部不是 16:9；只寫 IG／Facebook 這類沒說貼文型態；名單以外的平臺（沒檢查比例） |
+| 核心資訊 | 超過 12 字（旁邊帶著待補標記也照算） | — |
+| § 4 主題 | 沒有「視覺主題」這一行或是空的；寫了兩行而且內容不同；token 來源寫的預設名和選的主題不是同一個（另一處寫對也不抵銷） | 選了預設卻沒寫 token 來源；來源句沒寫〈預設名〉或沒寫 `design.md`；看不出選的是預設還是 `design.md`；「視覺主題」那一行寫了不只一個預設名 |
+| Scene 標題與時間 | § 6 沒有任何 Scene；Scene 標題出現在 § 6 以外；標題格式、編號不連續、時間不是秒數或精度超過 0.1s、結束不大於開始、第一鏡不從 0.0s、兩鏡重疊、兩鏡之間空了超過 0.1s | 兩鏡之間剛好空 0.1s（多半是筆誤）；有屏顯文字或旁白的鏡頭短於 0.8s（只放反白閃屏的過場鏡除外）；末鏡有屏顯文字但鏡長不超過 2s |
+| Scene 欄位 | 12 欄缺任何一欄；欄位空白或只寫「-」「？」「…」（屏顯文案可以只寫一個「？」）；同一欄寫了兩行而且內容不同 | — |
+| 元件 | `x.y` 形式的 ID 不在 catalog；整格沒有任何 catalog 的 ID | 合法 ID 旁邊還有 catalog 以外的文字（括號裡的說明、檔名、網址不算）；同一元件用 4 次以上；用了佔位元件 |
+| A-roll 旁白 | 寫「無」或用省略號 | — |
+| 動效、轉場 | 出現 ms、ease、cubic-bezier 這類動畫參數 | — |
+| 反白閃屏 | 超過 2 次；兩次間隔不到 8s（轉場欄、元件、畫面描述、動效要點都算；同一鏡重複描述同一次不重複算，「不用反白閃屏」不算） | — |
+| TTS | 沒寫男聲或女聲；寫了但還是待定（含只寫一種、後面標待確認，或寫都可以） | 沒寫 `voice-reply` 路線；出現 voice ID |
+| 已有素材的路徑（`--spec-only` 時也查） | — | § 5「已有素材」有項目沒寫檔案路徑；Scene「素材依賴」寫了已有卻沒有路徑、§ 5 也沒列 |
+| 專案檔案（`--spec-only` 時不查） | — | § 4 是自訂主題但專案根沒有 `frame.md`／`design.md`／`DESIGN.md`；§ 5「已有素材」寫的檔案路徑、或 Scene「素材依賴」標成已有的路徑，在專案資料夾裡找不到 |
+| 工具評估 | 同資料夾沒有 `TOOL_EVALUATION.md`，或它沒通過共享驗證器（`--spec-only` 時略過，只給範例與測試用） | — |
+
+程式判斷不了的（內容是不是空話、hook 強不強、每鏡的字數讀不讀得完、旁白念不念得完、預設風格的動態和分鏡有沒有牴觸、9:16 佈局有沒有落進畫面描述、音效時間碼對不對得上、過場佔比）仍要照下面的清單人工看。
+
+---
+
 ## 交付前自檢清單
 
 先跑 `scripts/check_video_spec.py <video-spec.md>`（SKILL.md [交付前檢查]），`RESULT ok` 之後再逐條過下面的清單——程式只擋得住格式、數字與 ID，內容好不好仍要人看：
 
 - [ ] 正文第一句是「請你按照以下 script，幫我生成一條影片……」
-- [ ] § 1 影片基本盤欄位全填，不知道的寫 `[待補充]`，不留空
+- [ ] § 1 影片基本盤欄位全填，不知道的寫 `[待補充]`，不留空（整格只有待補標記的，交付前要補齊；檢查程式預設會擋）
 - [ ] 規格一致性校驗全過（見上）
 - [ ] 受眾畫像具體到職業 + 痛點，核心資訊 ≤ 12 字
 - [ ] § 6 每個 Scene 12 欄位全填，「畫面描述 / 音效描述 / 期待內容 / 期待效果」無一省略
@@ -9974,7 +10231,7 @@ description: 0-1 模式工作流。從使用者初次表達需求到生成 video
     流程順序很重要：不要一上來就報硬指標，要讓使用者先倒出腦裡的東西。
 
 [起始動作 · 先聽使用者開放式描述]
-    初始化時，你已經問過使用者"說說你想拍什麼樣的影片"。
+    初始化時，你已經問過使用者"說說你想做什麼樣的影片"（或使用者第一句話就講了，你已經複述過）。
     使用者的初始描述裡可能包含：目的 / 受眾 / 平臺 / 時長 / 核心資訊 / 素材有無 / 風格傾向 / 參考影片 等。
 
     第一步是"聽 + 抽取"：
@@ -9994,19 +10251,27 @@ description: 0-1 模式工作流。從使用者初次表達需求到生成 video
 
     這一問決定後續分支：
     - 使用者有逐字稿 → 後續基於逐字稿追問鏡頭節奏 / 文字呈現 / 視覺風格 等
-    - 使用者沒逐字稿 → 在 Phase 1 全部完成、Phase 3 之前，主動提議"基於你已答的我先起草一版你審"
+    - 使用者沒逐字稿 → 基本盤問完就主動提議"基於你已答的我先起草一版你審"；
+      使用者如果已經先把素材講了，照溢位吸收，草稿和素材確認可以放在同一輪
+    - 起草的句子本來就是你寫的，不必逐句標 `[待使用者確認]`；但凡是你從他的話推出來、
+      他沒親口說過的切入角度（例如拿他提過的競品當開場），交稿時要點名請他拍板
 
     不要把逐字稿問題和音訊方案混在一起問（像 "TTS vs 真人錄音 + 你有逐字稿嗎" 這種）。
     逐字稿是單獨優先順序最高的內容素材問題，單獨問。
+    「單獨問」是指它自成一題、不和音訊方案綁成同一題；和其他基本盤問題放在同一輪可以。
 
 [硬指標]
     - 影片目的明確（科普 / 營銷 / 教學 / 產品演示 / 品牌 / 紀錄 挑主導）
     - 目標受眾有具體畫像（年齡 / 職業 / 看影片的場景）
-    - 平臺與規格四連答（平臺 / 時長精確到秒 / 比例 / 幀率）
-    - 核心資訊一句話 ≤ 12 字
-    - 資訊密度三選一（hook / 教程 / 紀錄）
+    - 平臺與規格四連答（平臺 / 時長定成一個數字、精確到秒 / 比例 / 幀率）；
+      平臺和時長要使用者親口答，比例和幀率可以由你照平臺推定後告知，使用者沒反對就算達標
+    - 核心資訊一句話 ≤ 12 字（算法見 `spec-rules.md` § 1）
+    - 資訊密度三選一（hook / 教程 / 紀錄）；問之前先讀 `references/pacing-rules.md` 的 [三檔節奏]，
+      這裡只定檔位和大概的每鏡秒數，平均每鏡精確秒數留到聊表達手段時再釘
     - Tone of Voice 有參考形象（如 "Karpathy 風格"、"Apple 釋出會風格"）
     - 觀眾熟悉度有邊界（懂哪些術語 / 不懂哪些）
+    - 輸出格式與畫質（範本 § 1「輸出」欄）：題庫沒有這一題，由你照 `spec-rules.md` 的預設
+      （mp4；審片用 standard、定稿交付用 high）講給使用者聽，他沒反對就算定；要透明底或別的格式他會說
 
 [圍欄]
     - 不接受"年輕人"、"所有人"、"懂行的人"——逼到具體畫像
@@ -10035,7 +10300,7 @@ description: 0-1 模式工作流。從使用者初次表達需求到生成 video
     逐字稿在 Phase 1 後期已經問過一次。
 
     - 如果使用者有逐字稿 → 跳過"逐字稿"維度，直接進音訊/影片/圖形/資料
-    - 如果使用者沒逐字稿且需要你起草 → 現在開始起草（基於 Phase 1 五維度），起草完讓使用者審，然後才繼續 Phase 2 後續
+    - 如果使用者沒逐字稿且需要你起草 → 現在開始起草（基於 Phase 1 七維度），起草完讓使用者審，然後才繼續 Phase 2 後續
 
 [硬指標]
     - 6 類素材狀態明確（內容 / 音訊 / 影片影像 / 圖形 / 3D / 待搜尋）
@@ -10044,10 +10309,13 @@ description: 0-1 模式工作流。從使用者初次表達需求到生成 video
 
 [圍欄]
     - 不假裝有素材——空缺就標 [待補充]
-    - 不下載素材，只列清單
+    - 不下載素材，只列清單；清單上的東西預設由使用者自己找來放進專案，
+      要由渲染階段代為下載時，得等規格與工具評估都過了、使用者同意之後才做，spec 裡寫明是哪一種
     - 中文關鍵詞必須翻譯成英文搜尋詞
     - 沒逐字稿先問要不要你起草，不要默默替使用者寫
-    - 使用者提供的素材路徑不存在時直接告訴他，不要假裝能用
+    - 使用者提供的素材路徑不存在時直接告訴他，不要假裝能用；他說晚點會放進去時，
+      spec § 5 照他給的路徑記，註明「使用者說有、資料夾裡還沒看到，渲染前要放入」，並在 § 9 登記。
+      這樣算素材狀態明確，可以往下走；沒看過的素材，構圖與畫質不要自己假設
 
 [詳細問法]
     → `references/question-bank.md` Phase 2
@@ -10063,7 +10331,7 @@ description: 0-1 模式工作流。從使用者初次表達需求到生成 video
     主動激發可用能力，讓使用者在知情前提下做選擇。
 
 [硬指標]
-    - 場景型別組合選定 2-4 類
+    - 場景型別組合選定 3-5 類（30 秒以下的短片 2 類也可以）
     - 文字呈現方式選定（常駐字幕 / 關鍵詞高亮 / 卡拉 OK / 打字機 / 文字標記 / 動態字重 等）
     - 動效語言定調（轉場密度 / 型別 / 音訊反應視覺化與否）
     - 節奏基準精確到平均每鏡頭秒數（釘秒數前必讀 `references/pacing-rules.md`，
@@ -10099,8 +10367,9 @@ description: 0-1 模式工作流。從使用者初次表達需求到生成 video
 
 [圍欄]
     - 主題選定後不再追問字型 / 字號 / 字重等主題鎖定項
-    - 使用者敷衍"隨便 / 看你的"→ 不接受，從 Phase 1 影片型別推薦 2-3 個預設讓他三選一
-    - 使用者敷衍且堅持自定義 → 走描述生成路徑，逼使用者給三個形容詞
+    - 使用者敷衍"隨便 / 看你的"→ 不接受，從 Phase 1 影片型別推薦 2-3 個預設讓他挑
+    - 還是敷衍、都不要，或堅持自定義 → 走描述生成路徑，逼使用者給三個形容詞
+    - 選預設時核對中文字型與主題動態節奏（`question-bank.md` 4.1 路徑 2 後面那兩條）
     - 不允許"等做出來再調主題"——必須先定
 
 [詳細問法]
@@ -10176,7 +10445,8 @@ description: 0-1 模式工作流。從使用者初次表達需求到生成 video
 [輸出規則]
     - 按 `templates/video-spec-template.md` 的骨架輸出 video-spec.md
     - 填欄位前讀 `references/spec-rules.md`：欄位約束 / 規格一致性校驗 / 交付前自檢清單
-    - 未達成的地方標註 [待補充]，不要憑空補
+    - 未達成的地方標註 [待補充]，不要憑空補；但必填格整格只有待補標記時檢查程式會擋，
+      要回去問使用者補齊才能交付（還在起草、想先看其他錯誤時可加 `--draft`，交付前不加再跑一次）
     - 分鏡表每個 Scene 都要錨定到具體元件 ID（不寫"概念卡片"，寫 `aroll.concept-card`）
     - 時長精確到 0.1s
     - 輸出前用 spec-rules.md 的 [交付前自檢清單] 逐條過一遍
@@ -10192,7 +10462,7 @@ description: 0-1 模式工作流。從使用者初次表達需求到生成 video
 
     自己審一遍看哪裡要改——畫面描述夠不夠具體、節奏對不對、待搜的素材關鍵詞夠不夠精確。
 
-    審完沒問題了，跟我說「用 hyperframes 照 video-spec.md 做」，渲染端就按這個指令碼生成影片。
+    審完沒問題了，跟我說「用 hyperframes 照 video-spec.md 做」，渲染端就按這個腳本生成影片。
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_WORKFLOW_0_1_MD_E9911B434B
 
 # video-spec-builder/references/workflow-iteration.md
@@ -10209,20 +10479,27 @@ description: 迭代模式工作流。使用者修改已有 video-spec.md 時使�
     使用者在已有 video-spec.md 的專案裡提出修改 / 新增 / 調整 / 替換 / 風格變更。
 
 [工作流]
-    接住需求 → 判斷變更深度 → 按深度追問 → 衝突檢測 → 更新 spec → 告訴使用者
+    接住需求 → 重讀現有 spec、跑一次檢查當基準 → 衝突檢測 → 判斷變更深度 → 按深度追問 → 更新 spec → 告訴使用者
+
+    衝突檢測放在追問前面：先算出新需求和現有 spec 哪裡撞（例如多出幾秒），才知道該問什麼。
+    改之前先跑一次 `scripts/check_video_spec.py`，之後才分得出哪些 WARN 原本就有、哪些是這次改出來的。
 
 [頂層規則]
-    - 無縫銜接，不開場白，不重新跑 Phase 1-5
+    - 無縫銜接，不開場白（不輸出 SKILL.md [初始化] 的 ASCII 與開場白），不重新跑 Phase 1-5
     - 直接讀現有 spec，接住需求，按變更深度追問
     - 不打斷使用者工作流
     - 組合變更（一次包含多個層級）按最重的處理
+    - SKILL.md 的追問紀律照樣適用：使用者說「輕鬆一點」「高級一點」這類形容詞，先翻成聽得到、看得到的東西再寫進 spec
+    - 按需重讀：動到秒數或鏡數讀 `pacing-rules.md`；換音樂、素材讀 `question-bank.md` Phase 2 對應題；
+      動到分鏡讀 `scene-breakdown.md` 自檢清單與 `components-catalog.md`；動筆前一律讀 `spec-rules.md`
 
 ---
 
 ## 重度變更
 
 [觸發條件]
-    涉及 Phase 1 必問項變更 / 整體節奏型別變更 / 受眾或核心資訊變更。
+    Phase 1 必問項本身換了（目的、受眾、平臺、總時長、核心資訊、語氣）/ 整體節奏型別變更（例如 hook 型改教程型）。
+    節奏型別沒變、只是鏡數或每鏡秒數跟著別的修改變動，§ 1「資訊密度」那行的數字要同步改，但不因此算重度。
 
 [硬指標]
     能回答"這個變更怎麼影響整支影片"——為什麼改 / 影響哪些場景 / 整體節奏怎麼變 / 原素材還能用嗎 / 核心資訊要不要跟著改。
@@ -10239,25 +10516,27 @@ description: 迭代模式工作流。使用者修改已有 video-spec.md 時使�
 ## 中度變更
 
 [觸發條件]
-    加新場景 / 刪場景 / 替換元件 / 大段重排。
+    加新場景 / 刪場景 / 替換元件 / 大段重排 / 單鏡時長變動超過 0.5s / 換配樂、旁白聲音或素材來源 / 換字幕呈現方式。
+    文案只改幾個字是輕度；但加一句旁白會讓那一鏡放不下、得延長或動到別的鏡時，照中度處理。
 
 [硬指標]
     能回答"具體改成什麼樣 + 與前後鏡頭怎麼銜接"——改哪個 Scene / 改成什麼元件 / 文案 / 時長 / 轉場要不要跟著改。
 
 [圍欄]
-    - 不允許悄悄改其他 Scene（只改使用者指定的）
+    - 不允許悄悄改其他 Scene（只改使用者指定的）；新需求一定會動到他沒指定的鏡頭時
+      （例如拉長某一鏡但總長不變），列出 2-3 個從哪裡拿秒數的做法讓他選，等他選了才動檔案
     - 時長變了必須重新核對總時長與節奏檔位
     - 使用者卡住時給 2-3 個具體方案 + 優劣，不開放問
 
 [完成後銜接文案]
-    ✓ "Scene 3 換成 `aroll.timeline-card`，時長從 2s 拉到 3s，前一鏡頭轉場改成淡入。總時長 +1s。這樣改我去動檔案。"
+    ✓ "Scene 03 換成 `broll-thinking.timeline-row`，時長從 2s 拉到 3s，前一鏡頭轉場改成淡入。總時長 +1s。這樣改我去動檔案。"
 
 ---
 
 ## 輕度變更
 
 [觸發條件]
-    調整旁白 / 屏顯文案 / 改 accent 色 / 改裝飾層 / 時長 ±0.5s 內。
+    調整旁白 / 屏顯文案 / 改 accent 色 / 改裝飾層 / 時長 ±0.5s 內 / 確認原本標 `[待使用者確認]` 的欄位（如輸出格式與畫質）。
 
 [硬指標]
     確認理解正確——改什麼 / 改成什麼。
@@ -10279,8 +10558,10 @@ description: 迭代模式工作流。使用者修改已有 video-spec.md 時使�
     - 節奏衝突（總時長超 / 不夠）
     - 元件衝突（與已選場景型別組合不符）
     - 素材衝突（依賴的素材原 spec 沒有）
-    - 轉場衝突（觸發硬規則，如反白閃屏 ≤ 2 次、Shader 轉場每 3 Scene ≤ 1 次）
+    - 轉場衝突（觸發硬規則，如反白閃屏 ≤ 2 次、shader 轉場 60s 以下 ≤ 1 次）
     - 核心資訊衝突（新內容稀釋 takeaway）
+    - 和使用者自己先前的決定衝突（他定過的語氣、反例、固定秒數、「絕對不要」清單）
+    - 這次的幾個新需求彼此衝突（例如拉長一鏡、再加一句、總長又不變，三件事不能同時成立）
 
 [停止追問的標準]
     - 能直接動手改 video-spec.md，不需要再猜或假設
@@ -10291,14 +10572,22 @@ description: 迭代模式工作流。使用者修改已有 video-spec.md 時使�
 ## [更新文件]
 
 [紀律]
+    - 動檔案前先留退路：專案在版控裡就確認現況已提交；不在版控裡就照全域規則先備份 `video-spec.md`
+      （連同會一起改的 `TOOL_EVALUATION.md`、`design.md`），回報時寫出備份位置
     - 在原 spec 上精確修改（不另存新檔案）
+    - 刪掉或插入一鏡後，後面的 Scene 要重新編號（檢查程式要求兩位補零、連續），
+      § 2 節拍、§ 5 素材用途、§ 7 音訊時間軸、§ 9 開放問題裡提到的 Scene 編號與秒數要一起改
+    - 這一版用不到的素材從 § 5「已有素材」拿掉，留一行說明「手上有、這版沒用」
+    - 使用者指定的修改讓旁白字數超過 `pacing-rules.md` 的字／秒基準時照他的做，告訴他風險並在 § 9 登記；不要自己刪他的稿
     - 不改文件 markdown 結構（標題層級 / 列表風格）
     - 不刪除使用者的註釋 / 備註
     - 改了分鏡表 → 用 `references/spec-rules.md` 的欄位約束和 [交付前自檢清單] 重新核對
       （元件 ID 真實性 / 總時長誤差 / 反白閃屏額度 / 轉場欄位齊全）
     - 變更動到旁白、字幕、素材來源、生成或渲染路線 → 同步更新同資料夾的 `TOOL_EVALUATION.md`
       （沒有這份檔的舊專案，先照 SKILL.md [共享工具評估] 補上）
-    - 每次改完都重跑 SKILL.md [交付前檢查] 的 `scripts/check_video_spec.py`，`RESULT ok` 才算改完
+    - 專案根有自訂主題 `design.md` 而且是你在規格階段起草的 → 鏡頭秒數或節奏改了以後，
+      看它的 motion 段（停留、轉場秒數）還合不合，不合就一起改並告訴使用者；使用者自己提供的主題檔不動，只提醒
+    - 每次改完都重跑 SKILL.md [交付前檢查] 的 `scripts/check_video_spec.py`（不加 `--draft`），`RESULT ok` 才算改完
 
 ---
 
@@ -10306,7 +10595,8 @@ description: 迭代模式工作流。使用者修改已有 video-spec.md 時使�
 
     video-spec.md 已更新，檢查通過（檢查程式這一次印出 `RESULT ok` 才能這樣說）。
     - 改動總覽：[哪些 Scene / 總時長怎麼變 / 素材新增項]
-    - 如果影響渲染，跟我說「用 hyperframes 照 video-spec.md 重做」重新生成影片
+    - 還沒算過圖：審完沒問題，跟我說「用 hyperframes 照 video-spec.md 做」
+    - 已經算過圖而且這次的修改會影響畫面或聲音：跟我說「用 hyperframes 照 video-spec.md 重做」重新生成影片
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_WORKFLOW_ITERATION_MD_CCB1AF4BC9
 
 # video-spec-builder/scripts/check_video_spec.py
@@ -10316,7 +10606,8 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/scripts/check_video_spec.py" <<'A
 """Check a video-spec.md against the machine-checkable rules in references/spec-rules.md.
 
 Exit codes: 0 = no errors, 1 = at least one error, 2 = cannot read the input.
-Warnings never change the exit code.
+Warnings never change the exit code. `--draft` turns the "whole required cell is
+still a pending mark" errors into warnings; every other rule stays the same.
 """
 from __future__ import annotations
 
@@ -10340,9 +10631,40 @@ SCENE_FIELDS = [
     "型別", "元件", "旁白文案", "屏顯文案", "期待內容", "期待效果",
     "畫面描述", "動效要點", "音效描述", "轉場進入", "轉場離開", "素材依賴",
 ]
+BASIC_FIELDS = [
+    "標題", "目的", "受眾", "觀眾熟悉度", "平臺與時長", "畫面規格", "輸出",
+    "核心資訊", "資訊密度", "語氣基調",
+]
 PENDING = ("[待補充]", "[待使用者確認]", "[待補充素材]")
-VERTICAL = ("shorts", "抖音", "tiktok", "小紅書", "影片號", "視頻號", "reels")
-HORIZONTAL = ("b 站", "b站", "bilibili", "釋出會", "發表會", "發布會")
+PENDING_ANY = re.compile(r"\[待[^\[\]\n]{1,12}\]")
+DASH_ONLY = re.compile(r"^[\s\-–—－‐―_~～*`?？…⋯.。/／!！]*$")
+DASHES = re.compile(r"^[\s\-–—－‐―_~～*`]*$")  # 屏顯文案 may really be a lone「？」or「！」
+# Unbracketed or differently bracketed ways of writing "not filled in yet".
+PENDING_WORDS = {
+    "tbd", "tba", "todo", "待定", "未定", "待補", "待補充", "待補充素材", "待確認", "待使用者確認",
+    "待決定", "待填", "未填", "稍後補", "之後補", "之後再補",
+}
+# Platform families, matched on the NFKC-folded, lower-cased "平臺與時長" value.
+_NOT_AZ = r"(?![a-z])"
+_NOT_AZ_BEFORE = r"(?<![a-z])"
+VERTICAL = re.compile(
+    r"shorts" + _NOT_AZ + r"|(?:youtube|" + _NOT_AZ_BEFORE + r"yt)\s*short" + _NOT_AZ
+    + r"|抖音|douyin|tik\s*tok|小紅書|xiaohongshu|rednote|影片號|視頻號|視訊號|快手|kuaishou"
+    + r"|reels?" + _NOT_AZ + r"|限動|限時動態|" + _NOT_AZ_BEFORE + r"(?:ig|instagram|fb|facebook)\s*stor(?:y|ies)" + _NOT_AZ
+    + r"|短影音|短影片|短視頻|直式短片|豎屏短片")
+HORIZONTAL = re.compile(r"b\s*站|bilibili|嗶哩嗶哩|釋出會|發表會|發布會|大屏|大螢幕")
+YOUTUBE = re.compile(r"youtube|" + _NOT_AZ_BEFORE + r"yt" + _NOT_AZ)
+# "usually 16:9" venues: a different ratio is a warning, not an error.
+USUALLY_WIDE = re.compile(r"官網|網站|落地頁|landing|demo|內部|內訓|簡報")
+# Named, but the family depends on the post type (Reels/限動 vs feed), so the ratio is not checked.
+AMBIGUOUS_PLATFORM = re.compile(_NOT_AZ_BEFORE + r"(?:ig|instagram|fb|facebook|threads|line)" + _NOT_AZ + r"|臉書|粉專")
+# "YouTube Shorts" is one vertical platform, not YouTube (horizontal) plus Shorts.
+YT_VERTICAL = re.compile(r"(?:youtube|" + _NOT_AZ_BEFORE + r"yt)\s*(?:shorts?" + _NOT_AZ + r"|短影音|短影片|短視頻)")
+PLATFORM_NEGATOR = re.compile(r"(?:不是|並非|並不是|不上|不發|不投|不做|不含|不包括|沒有|非)\s*$")
+INTENTIONAL = re.compile(r"刻意|特意|故意|有意為之|intentional", re.I)
+# "不是刻意", "並非刻意", "unintentional" say the opposite.
+INTENT_NEGATOR = re.compile(r"(?:不是|並非|並不是|不算|沒有|沒|非|未|無|不|un|not\s)\s*$", re.I)
+RATIO_NEGATOR = re.compile(r"(?:不做|不出|不要|不用|不含|不是|不提供|沒有|非|無)\s*$")
 FILE_EXT = {
     "wav", "mp3", "mp4", "mov", "webm", "json", "md", "png", "jpg", "jpeg", "svg",
     "css", "txt", "srt", "glb", "gltf", "html", "csv", "m4a", "aac", "gif", "webp",
@@ -10375,8 +10697,10 @@ NEGATED_AFTER = re.compile(
 AROLL = re.compile(r"^\W*(?:a[\s\-_]*roll|主線講解)", re.I)
 NO_NARRATION = {"", "無", "无", "無旁白", "沒有", "沒有旁白", "none", "na"}
 ELLIPSIS = re.compile(r"…|⋯|\.{3,}|。{3,}")
+_TTS = r"(?:TTS|AI\s*(?:配音|旁白|語音)|文字轉語音|語音合成|合成語音|voice-reply)"
+TTS_WORD = re.compile(_TTS, re.I)
 TTS_NEGATED = re.compile(
-    r"(?:不用|不使用|不需要|不採用|不走|沒有|無|非)\s*(?:任何\s*)?(?:TTS|AI\s*配音)", re.I)
+    r"(?:不用|不使用|不需要|不採用|不走|沒有|無|非)\s*(?:任何\s*)?" + _TTS, re.I)
 _NUM = r"(\d+(?:\.\d+)?)"
 _SEC = r"(?:秒|s(?:ec(?:ond)?s?)?(?![a-z]))"
 _MIN = r"(?:分鐘|分|min(?:ute)?s?(?![a-z])|m(?=\s*\d))"
@@ -10386,7 +10710,8 @@ DURATION_RANGE = re.compile(
     _NUM + r"\s*(?:" + _SEC + "|" + _MIN + r")?\s*(?:[-–—~]|至|到)\s*" + _NUM + r"\s*(?:" + _SEC + "|" + _MIN + ")",
     re.I)
 CLOCK = re.compile(r"(?<![\d:.])(\d{1,3}):([0-5]\d)(?![\d:.])")
-RATIO = re.compile(r"(?<![\d:.])(9\s*:\s*16|16\s*:\s*9|1\s*:\s*1)(?![\d:.])")
+RATIO = re.compile(
+    r"(?<![\d:.])(9\s*:\s*16|16\s*:\s*9|1\s*:\s*1|4\s*:\s*5|5\s*:\s*4|4\s*:\s*3|3\s*:\s*4|21\s*:\s*9)(?![\d:.])")
 SOCIAL = re.compile(
     r"linkedin|twitter|(?:^|[/、,+&·]\s*)x(?=\s*(?:$|[/、,+&·(]|平臺|平台|貼文|推文))")
 EPS = 1e-6
@@ -10395,6 +10720,42 @@ PRESET_STYLES = (
     "Swiss Pulse", "Velvet Standard", "Deconstructed", "Maximalist Type",
     "Data Drift", "Soft Signal", "Folk Frequency", "Shadow Cut",
 )
+THEME_FIELDS = ("視覺主題", "主題", "視覺風格", "theme")
+THEME_SOURCE_CUT = re.compile(r"token\s*來源|來源\s*[:：]|visual-styles", re.I)
+CUSTOM_THEME = re.compile(r"^[\W_]*(?:design\.md|frame\.md|自定義|自訂|自定|客製|custom)", re.I)
+_GENDER_M = r"(?:男聲?|男性|male)"
+_GENDER_F = r"(?:女聲?|女性|female)"
+_GENDER_OR = r"\s*(?:或者?|/|、|還是|or|\|)\s*"
+_UNDECIDED = (r"(?:待[^，,。；;\n\]）)]{0,10}?(?:確認|決定|定|選)|未定|再決定|再定|(?:還沒|尚未)(?:決定|確定|定|選)|未決|tbd"
+              r"|都可以?|皆可|均可|都行|不拘|不限|隨意|\[待)")
+GENDER_UNDECIDED = re.compile(
+    r"(?:" + _GENDER_M + _GENDER_OR + _GENDER_F + "|" + _GENDER_F + _GENDER_OR + _GENDER_M + r")[^。\n]{0,12}?" + _UNDECIDED
+    + r"|(?:男女聲|聲音性別|性別|聲線)\s*[:：]?\s*" + _UNDECIDED
+    # one gender named, but marked as not settled: "女聲待定", "男聲（待使用者確認）"
+    + r"|(?:[男女]聲|(?<![a-z])(?:fe)?male(?![a-z]))\s*(?:旁白|配音|聲音)?\s*[（(]?\s*" + _UNDECIDED
+    + r"|--voice-gender\s+(?:female\s*\|\s*male|male\s*\|\s*female|<[^>\n]*>|…|\.\.\.|\[待)", re.I)
+# "女性觀眾" or "男性保養" describe the audience, not the voice.
+GENDER_DECIDED = re.compile(
+    r"[男女]聲|[男女][性生](?:的)?\s*(?:聲|嗓|配音|旁白|口白)|(?<![a-z|-])(?:fe)?male(?![a-z|])", re.I)
+COMPONENT_SPLIT = re.compile(r"[+＋/、,，;；&＆|]")
+COMPONENT_JOINER = re.compile(r"^(?:再加上?|加上|疊加|搭配|配上?|和|與|及|跟)\s*")
+PATH_TOKEN = re.compile(r"[^\s+＋、,，;；&＆|()（）]*\.(?:%s)(?![A-Za-z0-9])" % "|".join(sorted(FILE_EXT)), re.I)
+PAREN_NOTE = re.compile(r"[（(][^（()）]*[)）]")
+GAP_TOLERANCE = 0.1
+# Numbers that already exist in the rule files; the checker does not invent a reading speed.
+# (pacing-rules.md gives 字/秒 for a whole film's narration, not a per-scene limit.)
+MIN_SCENE_SECONDS = 0.8    # pacing-rules.md [三檔節奏]: the shortest shot of any tier
+LAST_LINE_SECONDS = 2.0    # hyperframes `check` (line_unread): the film's last line stays 2 s
+THEME_FILES = ("frame.md", "design.md", "DESIGN.md")
+_EXT = "|".join(sorted(FILE_EXT))
+# A path in backticks may hold spaces; outside backticks it is one unbroken token.
+ASSET_PATH = re.compile(
+    r"`([^`\n]+\.(?:%s))`|(?<![\w/.~-])((?:~/|\.{1,2}/|/)?(?:[\w.-]+/)*[\w.-]+\.(?:%s))(?![A-Za-z0-9])"
+    % (_EXT, _EXT), re.I)
+# "見本 spec § 6", "inline": the material is text inside the spec, not a file.
+IN_SPEC_REF = re.compile(r"inline|§|本\s*spec|video-spec\.md|見[^，。\n]{0,12}(?:scene|分鏡|欄位)", re.I)
+NONE_ITEM = re.compile(r"^[\W_]*(?:無|沒有|none\b|n/?a\b)", re.I)
+HAVE_WORD = re.compile(r"(?<!沒有)(?<![無非])已有")
 
 
 def nfkc(text: str) -> str:
@@ -10417,6 +10778,56 @@ class Report:
 def load_catalog_ids(path: Path = CATALOG) -> set[str]:
     text = path.read_text(encoding="utf-8")
     return set(re.findall(r"(?m)^\[([a-z0-9-]+\.[a-z0-9-]+)\]", text))
+
+
+def load_basic_fields(path: Path = TEMPLATE) -> list[str]:
+    """§ 1 field names as the template lists them; the built-in list is the fallback."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return list(BASIC_FIELDS)
+    m = re.search(r"(?ms)^## 1\.[^\n]*\n(.*?)^## 2\.", text)
+    names = re.findall(r"(?m)^-\s*([^：:\[\n]+?)\s*[：:]", m.group(1)) if m else []
+    return names or list(BASIC_FIELDS)
+
+
+def is_blank(value: str | None, pattern: re.Pattern = DASH_ONLY) -> bool:
+    """Empty, or nothing but dashes or punctuation: `-` and `？` are not answers."""
+    return value is not None and bool(pattern.match(value))
+
+
+def only_pending(value: str | None) -> bool:
+    """The whole cell is a pending mark such as `[待補充]`, with no content beside it."""
+    if not value:
+        return False
+    bare = re.sub(r"[\W_]+", "", nfkc(PENDING_ANY.sub("", value))).lower()
+    if PENDING_ANY.search(value):
+        return not bare
+    return bare in PENDING_WORDS
+
+
+def norm_name(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", nfkc(text).lower())
+
+
+def presets_in(text: str) -> list[str]:
+    """Preset styles named in the text; spacing, hyphens, case and markdown marks do not matter."""
+    flat = norm_name(text)
+    hits = [(flat.find(norm_name(p)), p) for p in PRESET_STYLES if norm_name(p) in flat]
+    return [p for _, p in sorted(hits)]
+
+
+def bullet_blocks(lines: list[str]) -> list[str]:
+    """Top-level bullets with their continuation lines; other lines stand alone."""
+    blocks: list[str] = []
+    for ln in lines:
+        if not ln.strip() or ln.startswith("#"):
+            blocks.append("")
+        elif re.match(r"^[-*]\s", ln) or not blocks or not blocks[-1]:
+            blocks.append(ln)
+        else:
+            blocks[-1] += "\n" + ln
+    return [b for b in blocks if b]
 
 
 def load_template_placeholders(path: Path = TEMPLATE) -> set[str]:
@@ -10442,8 +10853,14 @@ def _indent(line: str) -> int:
     return len(line) - len(line.lstrip())
 
 
-def field_value(lines: list[str], name: str) -> str | None:
-    pat = re.compile(r"^\s*-\s*\*{0,2}" + re.escape(name) + r"\*{0,2}\s*[：:]\s*\*{0,2}\s*(.*)$")
+BULLET = r"(?:-\s*|[*+]\s+)"
+
+
+def field_values(lines: list[str], name: str) -> list[str]:
+    """Every `- name：…` row; 平臺／平台 are the same word, and Latin names ignore case."""
+    alt = re.escape(name).replace("平臺", "平[臺台]").replace("平台", "平[臺台]")
+    pat = re.compile(r"^\s*" + BULLET + r"\*{0,2}" + alt + r"\*{0,2}\s*[：:]\s*\*{0,2}\s*(.*)$", re.I)
+    found = []
     for i, ln in enumerate(lines):
         m = pat.match(ln)
         if m:
@@ -10453,11 +10870,41 @@ def field_value(lines: list[str], name: str) -> str | None:
                 if not nxt.strip() or nxt.startswith("#"):
                     break
                 # A sibling bullet ends the field; deeper bullets are its own sub-items.
-                if re.match(r"^\s*-\s*\S+?\s*[：:]", nxt) and _indent(nxt) <= base:
+                if re.match(r"^\s*" + BULLET + r"\S+?\s*[：:]", nxt) and _indent(nxt) <= base:
                     break
                 parts.append(nxt.strip())
-            return " ".join(p for p in parts if p)
-    return None
+            found.append(" ".join(p for p in parts if p))
+    return found
+
+
+def field_value(lines: list[str], name: str) -> str | None:
+    """The first row of that name; `conflicting_rows` reports the rest."""
+    return next(iter(field_values(lines, name)), None)
+
+
+def conflicting_rows(lines: list[str], names) -> bool:
+    """The same field written more than once with different values."""
+    values = {re.sub(r"\s+", "", nfkc(v)) for n in names for v in field_values(lines, n)}
+    return len(values) > 1
+
+
+def text_units(value: str) -> int:
+    """Chinese characters count 1 each; a Latin word or a run of digits counts 1."""
+    return len(re.findall(r"[㐀-鿿]", value)) + len(re.findall(r"[A-Za-z0-9]+", value))
+
+
+def spoken_or_shown(value: str | None) -> str:
+    """The cell's text, or "" when it says there is none (`無`, `無（純演示）`) or is still pending."""
+    value = value or ""
+    if only_pending(value):
+        return ""
+    bare = re.sub(r"[\W_]+", "", nfkc(PAREN_NOTE.sub("", value))).lower()
+    return "" if bare in NO_NARRATION else value
+
+
+def affirmed(pattern: re.Pattern, text: str, negator: re.Pattern) -> bool:
+    """The pattern occurs at least once without a negator right before it."""
+    return any(not negator.search(text[:m.start()]) for m in pattern.finditer(text))
 
 
 def parse_duration(text: str) -> float | None:
@@ -10483,15 +10930,145 @@ def parse_duration(text: str) -> float | None:
 
 def count_core_chars(value: str) -> int:
     value = re.sub(r"[（(][^（()）]*[)）]\s*$", "", value).strip().strip("「」\"'“”")
-    cjk = re.findall(r"[㐀-鿿]", value)
-    words = re.findall(r"[A-Za-z0-9]+", value)
-    return len(cjk) + len(words)
+    return text_units(value)
 
 
-def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report) -> dict:
-    text = text.lstrip("\ufeff")
+def check_platform_ratio(platform: str, frame: str, rep: Report) -> None:
+    low = nfkc(platform).lower()
+    frame_n = nfkc(frame)
+    found = [(re.sub(r"\s", "", m.group(1)), bool(RATIO_NEGATOR.search(frame_n[:m.start()])))
+             for m in RATIO.finditer(frame_n)]
+    ratios = {r for r, negated in found if not negated}
+    if not found:
+        rep.error("§ 1「畫面規格」沒有寫畫面比例（16:9／9:16／1:1）")
+        return
+    if not ratios:
+        rep.error("§ 1「畫面規格」只寫了不做的比例，沒寫要做的是哪一種")
+        return
+    if len(ratios) > 1:
+        rep.warn(f"「畫面規格」寫了不只一種比例 {sorted(ratios)}，主版本是哪一種請人工確認")
+
+    vert = affirmed(VERTICAL, low, PLATFORM_NEGATOR)
+    rest = VERTICAL.sub(" ", YT_VERTICAL.sub(" ", low))  # YouTube named apart from Shorts is the long form
+    horiz = affirmed(HORIZONTAL, low, PLATFORM_NEGATOR) or affirmed(YOUTUBE, rest, PLATFORM_NEGATOR)
+    social = bool(SOCIAL.search(low))
+    intentional = (affirmed(INTENTIONAL, frame_n, INTENT_NEGATOR)
+                   or affirmed(INTENTIONAL, nfkc(platform), INTENT_NEGATOR))
+
+    def mismatch(msg: str) -> None:
+        if intentional:
+            rep.warn(msg + "；欄位已寫明是刻意的，放行，請確認渲染端也知道")
+        else:
+            rep.error(msg + "（真的要這樣做，就在「畫面規格」寫明是刻意的版本；寫「不是刻意」不算）")
+
+    if vert + horiz + social > 1:
+        rep.warn("同時寫了不同版型的平臺，比例一致性請人工確認（不自動加直式裁切）")
+    elif vert:
+        if "9:16" not in ratios:
+            mismatch(f"平臺是直式短影音，畫面比例必須 9:16，現在是 {sorted(ratios)}")
+    elif horiz:
+        if "16:9" not in ratios:
+            mismatch(f"平臺是橫式長片或大屏，畫面比例必須 16:9，現在是 {sorted(ratios)}")
+    elif social:
+        if not ratios & {"1:1", "16:9"}:
+            mismatch(f"平臺是 X／LinkedIn，畫面比例必須 1:1 或 16:9，現在是 {sorted(ratios)}")
+    elif AMBIGUOUS_PLATFORM.search(low):
+        rep.warn("平臺只寫了 IG／Facebook／Threads／LINE 這類名稱，沒說是 Reels、限動還是貼文，沒檢查比例")
+    elif USUALLY_WIDE.search(low):
+        if "16:9" not in ratios:
+            rep.warn(f"官網／Demo／內部播放通常是 16:9，現在是 {sorted(ratios)}，請確認")
+    else:
+        name = DURATION_RANGE.sub("", low)
+        name = CLOCK.sub("", DURATION.sub("", name)).strip(" ·‧・•∙,，、/()（）-")
+        rep.warn(f"不認得這個平臺（{name[:30] or platform[:30]}），沒檢查比例")
+
+
+def check_theme(s4: list[str], rep: Report, gate) -> None:
+    theme = theme_value(s4)
+    if theme is None:
+        rep.error("§ 4 缺「視覺主題」（8 個預設之一或專案根 design.md，二選一）")
+        return
+    if conflicting_rows(s4, THEME_FIELDS):
+        rep.error("§ 4「視覺主題」寫了不只一行而且內容不同，渲染端不知道以哪一行為準；只留一行")
+    if is_blank(theme):
+        rep.error("§ 4「視覺主題」是空的（8 個預設之一或專案根 design.md，二選一）")
+        return
+    if only_pending(theme):
+        gate("§ 4「視覺主題」整格還是待補標記，渲染端不知道要套哪個主題")
+        return
+    if is_custom_theme(theme):
+        return
+    cut = THEME_SOURCE_CUT.search(theme)
+    head = theme[:cut.start()] if cut else theme
+    chosen = presets_in(head)
+    if not chosen:
+        rep.warn("§ 4「視覺主題」看不出是 8 個預設之一還是 design.md（專案根目錄），請寫清楚")
+        return
+    if len(chosen) > 1:
+        rep.warn(f"§ 4「視覺主題」寫了不只一個預設 {chosen}，以下用第一個核對來源")
+    sel = chosen[0]
+    wrong, no_design, no_name, seen, matched = [], False, False, False, False
+    for block in bullet_blocks(s4):
+        folded = nfkc(block)
+        at = folded.lower().find("visual-styles.md")
+        if at < 0:
+            continue
+        seen = True
+        before = folded[:at].lower()
+        start = max(before.rfind("token"), before.rfind("來源"))
+        seg = folded[start if start >= 0 else at:]
+        named = presets_in(seg)
+        has_design = "design.md" in seg.lower()
+        if sel in named and has_design:
+            matched = True
+        elif named and sel not in named:
+            if start >= 0:  # only a sentence that says "token"／"來源" names the source
+                wrong.extend(named)
+        elif not named:
+            no_name = True
+        if not has_design:
+            no_design = True
+    hint = (f"（要寫「token 來源：hyperframes 的 visual-styles.md〈{sel}〉，渲染前放進專案根 design.md」）；"
+            "渲染端不會只憑名字套用")
+    if wrong:
+        rep.error(f"§ 4 主題選的是 {sel}，token 來源卻寫〈{wrong[0]}〉，兩邊不一致")
+    elif matched:
+        return
+    elif not seen:
+        rep.warn(f"§ 4 選了預設風格 {sel} 卻沒寫 token 來源" + hint)
+    elif no_name:
+        rep.warn(f"§ 4 的 token 來源沒寫是 visual-styles.md 的哪一段〈{sel}〉" + hint)
+    elif no_design:
+        rep.warn("§ 4 的 token 來源沒寫渲染前要放進專案根 design.md" + hint)
+
+
+def component_leftovers(comp: str) -> list[str]:
+    """Text in the 元件 cell that is neither an `x.y` token, a file, a URL nor a bracketed note."""
+    text = PENDING_ANY.sub(" ", URL.sub(" ", comp))
+    for _ in range(3):
+        text = PAREN_NOTE.sub(" ", text)
+    text = ID_TOKEN.sub(" ", PATH_TOKEN.sub(" ", text))
+    out = []
+    for part in COMPONENT_SPLIT.split(text):
+        part = COMPONENT_JOINER.sub("", part.strip().strip("`*「」\"'“”")).strip()
+        if re.search(r"[A-Za-z㐀-鿿]", part):
+            out.append(re.sub(r"\s+", " ", part))
+    return out
+
+
+def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report,
+               draft: bool = False, basic_fields: list[str] | None = None) -> dict:
+    text = text.lstrip("﻿")
     lines = text.splitlines()
-    info: dict = {"scenes": 0, "duration": None}
+    info: dict = {"scenes": 0, "duration": None, "_assets": []}
+    basic_fields = basic_fields or load_basic_fields()
+
+    def gate(msg: str) -> None:
+        """A required cell that is only a pending mark: blocks delivery, warns in a draft."""
+        if draft:
+            rep.warn(msg + "（--draft：先放行，交付前要補）")
+        else:
+            rep.error(msg + "（交付前要補；還在草稿階段可加 --draft 先只警告）")
 
     first = next((ln.strip() for ln in lines if ln.strip()), "")
     if not first.startswith(FIRST_LINE):
@@ -10500,10 +11077,9 @@ def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report
     for ph in sorted(placeholders):
         if ph in text:
             rep.error(f"範本佔位符還沒換掉：{ph[:40]}")
-    for mark in PENDING:
-        n = text.count(mark)
-        if n:
-            rep.warn(f"{mark} 還有 {n} 處，交給渲染端前要補齊或在開放問題登記")
+    marks = PENDING_ANY.findall(text)
+    for mark in sorted(set(marks)):
+        rep.warn(f"{mark} 還有 {marks.count(mark)} 處，交給渲染端前要補齊或在開放問題登記")
 
     sections = split_sections(lines)
     missing = [n for n in range(1, 10) if n not in sections]
@@ -10523,63 +11099,66 @@ def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report
         a, b = sections[n]
         return lines[a:b]
 
-    # --- § 1 ---
+    # --- § 1: every row of the template must be there and answered ---
     s1 = sec(1)
     target = None
-    platform = field_value(s1, "平臺與時長") or field_value(s1, "平台與時長")
-    if s1 and platform is None:
-        rep.error("§ 1 缺「平臺與時長」")
-    elif platform:
-        target = parse_duration(platform)
-        if target is None:
-            rep.warn("§ 1「平臺與時長」讀不出秒數，無法核對總時長")
-    frame = field_value(s1, "畫面規格")
-    if s1 and frame is None:
-        rep.error("§ 1 缺「畫面規格」")
-    for ln in s1:
-        m = re.match(r"^-\s*\*{0,2}([^：:*]+?)\*{0,2}\s*[：:]", ln)
-        if m and field_value(s1, m.group(1)) == "":
-            rep.error(f"§ 1「{m.group(1)}」是空的（不知道就寫 [待補充]，不留空）")
-    if platform and frame:
-        low = nfkc(platform).lower()
-        ratios = {re.sub(r"\s", "", r) for r in RATIO.findall(nfkc(frame))}
-        yt = "youtube" in low
-        yt_short = yt and "short" in low
-        yt_unclear = yt and re.search(r"短影音|短影片|短片|直式|豎屏", low)
-        vert = any(k in low for k in VERTICAL) or yt_short
-        horiz = any(k in low for k in HORIZONTAL) or (yt and not yt_short and not yt_unclear)
-        social = bool(SOCIAL.search(low))
-        if not ratios:
-            rep.error("§ 1「畫面規格」沒有寫畫面比例（16:9／9:16／1:1）")
+    basics: dict[str, str | None] = {}
+    usable: dict[str, str] = {}
+    for name in basic_fields if s1 else []:
+        value = field_value(s1, name)
+        basics[name] = value
+        if conflicting_rows(s1, [name]):
+            rep.error(f"§ 1「{name}」寫了不只一行而且內容不同，渲染端不知道以哪一行為準；只留一行")
+        if value is None:
+            rep.error(f"§ 1 缺「{name}」（整行都沒有；不知道就寫 [待補充]，不能刪欄位）")
+        elif is_blank(value):
+            rep.error(f"§ 1「{name}」是空的（只寫「-」「？」也算空；不知道就寫 [待補充]）")
+        elif only_pending(value):
+            gate(f"§ 1「{name}」整格還是待補標記")
         else:
-            if len(ratios) > 1:
-                rep.warn(f"「畫面規格」寫了不只一種比例 {sorted(ratios)}，主版本是哪一種請人工確認")
-            if vert + horiz + social > 1:
-                rep.warn("同時寫了不同版型的平臺，比例一致性請人工確認（不自動加直式裁切）")
-            elif vert and "9:16" not in ratios:
-                rep.error(f"平臺是直式短影音，畫面比例必須 9:16，現在是 {sorted(ratios)}")
-            elif horiz and "16:9" not in ratios:
-                rep.error(f"平臺是橫式長片或大屏，畫面比例必須 16:9，現在是 {sorted(ratios)}")
-            elif social and not ratios & {"1:1", "16:9"}:
-                rep.error(f"平臺是 X／LinkedIn，畫面比例必須 1:1 或 16:9，現在是 {sorted(ratios)}")
-    core = field_value(s1, "核心資訊")
-    if s1 and core is None:
-        rep.error("§ 1 缺「核心資訊」")
-    elif core and not any(p in core for p in PENDING):
-        n = count_core_chars(core)
+            usable[name] = value
+    for ln in s1:  # rows the template does not list are still not allowed to be empty
+        m = re.match(r"^" + BULLET + r"\*{0,2}([^：:*]+?)\*{0,2}\s*[：:]", ln)
+        if m and m.group(1).replace("平台", "平臺") not in basics and is_blank(field_value(s1, m.group(1))):
+            rep.error(f"§ 1「{m.group(1)}」是空的（不知道就寫 [待補充]，不留空）")
+    platform = usable.get("平臺與時長")
+    frame = usable.get("畫面規格")
+    if platform:
+        if DURATION_RANGE.search(nfkc(platform)):
+            rep.error("§ 1「平臺與時長」的時長是一個範圍，要定成一個數字才能核對總時長")
+        else:
+            target = parse_duration(platform)
+            if target is None:
+                rep.error("§ 1「平臺與時長」沒有寫時長（例如「180 秒」「1 分 30 秒」）")
+    if platform and frame:
+        check_platform_ratio(platform, frame, rep)
+    core = usable.get("核心資訊")
+    if core:
+        n = count_core_chars(PENDING_ANY.sub("", core))
         if n > 12:
             rep.error(f"核心資訊 {n} 字，超過 12 字上限")
 
-    # --- § 4: a preset style needs its token source written down ---
-    s4_text = nfkc("\n".join(sec(4)))
-    s4_low = s4_text.lower()
-    presets = [p for p in PRESET_STYLES if p.lower() in s4_low]
-    if presets and "visual-styles.md" not in s4_low:
-        rep.warn(f"§ 4 選了預設風格 {presets[0]} 卻沒寫 token 來源（hyperframes 的 visual-styles.md〈{presets[0]}〉，"
-                 "渲染前放進專案根 design.md）；渲染端不會只憑名字套用")
+    # --- § 4: which theme is chosen, and where a preset's tokens come from ---
+    if sec(4):
+        check_theme(sec(4), rep, gate)
+
+    # --- § 5: material the spec says is already there needs a path ---
+    have = have_items(sec(5))
+    bare_have = [it for it in have if not asset_paths(it) and not URL.search(it)]
+    for it in have:
+        info["_assets"].extend(asset_paths(it))
+    if bare_have:
+        shown = "、".join(re.sub(r"\s+", " ", it).strip("-*| ")[:16] for it in bare_have[:3])
+        rep.warn(f"§ 5「已有素材」有 {len(bare_have)} 項沒寫檔案路徑（{shown}{'…' if len(bare_have) > 3 else ''}）；"
+                 "補上相對路徑，檔案還沒拿到就註明「渲染前要放入」並在 § 9 登記")
 
     # --- § 6 scenes ---
     s6 = sec(6)
+    if 6 in sections:
+        a6, b6 = sections[6]
+        stray = [ln.strip() for i, ln in enumerate(lines) if not a6 <= i < b6 and SCENE_LIKE.match(ln)]
+        if stray:
+            rep.error(f"§ 6 以外出現 {len(stray)} 個 Scene 標題（{stray[0][:40]}），不會被當成分鏡檢查；分鏡都要放在 § 6")
     scenes = []
     cur = None
     for ln in s6:
@@ -10599,9 +11178,19 @@ def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report
         rep.error("§ 6 分鏡表沒有任何 Scene")
     info["scenes"] = len(scenes)
 
+    def has_flash(v: str | None) -> bool:
+        v = v or ""
+        for m in FLASH.finditer(v):
+            if not NEGATED.search(v[:m.start()]) and not NEGATED_AFTER.match(v[m.end():]):
+                return True
+        return False
+
     prev_end = None
     flashes: list[tuple[float, float]] = []
+    described: list[tuple[float, float]] = []
     usage: dict[str, int] = {}
+    extras: dict[str, list[str]] = {}
+    have_no_path: list[str] = []
     for idx, sc in enumerate(scenes, 1):
         tag = f"Scene {sc['num']}"
         if sc["num"] != f"{idx:02d}":
@@ -10620,22 +11209,30 @@ def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report
         if start is not None and end is not None:
             if end <= start:
                 rep.error(f"{tag}：結束時間不大於開始時間")
-            if prev_end is None and abs(start) > 0.05:
+            if idx == 1 and abs(start) > 0.05:
                 rep.error(f"{tag}：第一鏡必須從 0.0s 開始")
             if prev_end is not None:
-                if start < prev_end - 0.05:
+                gap = start - prev_end
+                if gap < -0.05:
                     rep.error(f"{tag}：與上一鏡重疊（上一鏡到 {prev_end}s，這一鏡從 {start}s）")
-                elif start > prev_end + 0.05:
-                    rep.warn(f"{tag}：與上一鏡之間空了 {start - prev_end:.1f}s，確認是不是轉場時間")
+                elif gap > GAP_TOLERANCE + EPS:
+                    rep.error(f"{tag}：與上一鏡之間空了 {gap:.1f}s（上一鏡到 {prev_end}s），"
+                              "這段時間沒有任何鏡頭；轉場要算進前後鏡或獨立成一鏡")
+                elif gap > 0.05:
+                    rep.warn(f"{tag}：與上一鏡之間空了 {gap:.1f}s，確認是不是筆誤")
             prev_end = end
         values = {}
         for name in SCENE_FIELDS:
             v = field_value(sc["lines"], name)
             values[name] = v
+            if conflicting_rows(sc["lines"], [name]):
+                rep.error(f"{tag}：欄位「{name}」寫了不只一行而且內容不同；只留一行")
             if v is None:
                 rep.error(f"{tag}：缺欄位「{name}」")
-            elif not v.strip():
-                rep.error(f"{tag}：欄位「{name}」是空的（沒有就寫「無」）")
+            elif is_blank(v, DASHES if name == "屏顯文案" else DASH_ONLY):
+                rep.error(f"{tag}：欄位「{name}」是空的（只寫「-」「？」也算空；沒有就寫「無」）")
+            elif only_pending(v):
+                gate(f"{tag}：欄位「{name}」整格還是待補標記")
         comp = values.get("元件") or ""
         ids = []
         for ns, name in ID_TOKEN.findall(URL.sub(" ", comp)):
@@ -10645,27 +11242,40 @@ def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report
         good = [i for i in ids if i in catalog]
         for bad in [i for i in ids if i not in catalog]:
             rep.error(f"{tag}：元件 ID `{bad}` 不在 components-catalog.md")
-        if values.get("元件") and not good and not any(p in comp for p in PENDING):
+        if not is_blank(comp) and not good and not PENDING_ANY.search(comp):
             rep.error(f"{tag}：元件欄沒有任何 catalog 登記過的 ID")
+        if good:
+            for part in component_leftovers(comp):
+                extras.setdefault(part, []).append(tag)
         for g in set(good):
             usage[g] = usage.get(g, 0) + 1
         kind = nfkc(values.get("型別") or "").strip()
         narr = (values.get("旁白文案") or "").strip()
-        if AROLL.match(kind):
-            bare = re.sub(r"[\W_]+", "", nfkc(narr)).lower()
-            if bare in NO_NARRATION or ELLIPSIS.search(narr):
+        if AROLL.match(kind) and not only_pending(narr) and not is_blank(narr):
+            if not spoken_or_shown(narr) or ELLIPSIS.search(narr):
                 rep.error(f"{tag}：A-roll 鏡頭要有完整旁白原文（不能寫無或用省略號）")
         for name in ("動效要點", "轉場進入", "轉場離開"):
             m = MOTION_PARAM.search(values.get(name) or "")
             if m:
                 rep.error(f"{tag}：「{name}」出現動畫參數 {m.group(0)!r}，只寫動詞或轉場型別")
 
-        def has_flash(v: str | None) -> bool:
-            v = v or ""
-            for m in FLASH.finditer(v):
-                if not NEGATED.search(v[:m.start()]) and not NEGATED_AFTER.match(v[m.end():]):
-                    return True
-            return False
+        # Reading time (warnings only; the numbers come from pacing-rules.md and the renderer's check).
+        said, shown_text = spoken_or_shown(narr), spoken_or_shown(values.get("屏顯文案"))
+        if start is not None and end is not None and end > start:
+            dur = end - start
+            flash_only = set(good) == {"broll-hero.inversion-flash"}
+            if (said or shown_text) and dur < MIN_SCENE_SECONDS - EPS and not flash_only:
+                rep.warn(f"{tag}：有文字但鏡長只有 {dur:.1f}s，短於 pacing-rules.md 最短的 {MIN_SCENE_SECONDS:g}s，來不及讀")
+            elif shown_text and idx == len(scenes) and dur <= LAST_LINE_SECONDS + EPS:
+                rep.warn(f"{tag}：末鏡有屏顯文字但只有 {dur:.1f}s；算圖端要求全片最後一行字在畫面上停滿 "
+                         f"{LAST_LINE_SECONDS:g}s（line_unread），進場和淡出還要佔時間，這一鏡要比 {LAST_LINE_SECONDS:g}s 長")
+        dep = values.get("素材依賴") or ""
+        if HAVE_WORD.search(dep):
+            found = asset_paths(dep)
+            # A bare file name here is usually shorthand for a generated file (narration.wav); look up real paths only.
+            info["_assets"].extend(f for f in found if "/" in f)
+            if not found and not have and not IN_SPEC_REF.search(dep) and not URL.search(dep):
+                have_no_path.append(tag)
 
         if start is not None and has_flash(values.get("轉場進入")):
             flashes.append((start, start))
@@ -10675,7 +11285,14 @@ def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report
             flashes.append((start, end if whole else start))
         if end is not None and has_flash(values.get("轉場離開")):
             flashes.append((end, end))
+        if start is not None and (has_flash(values.get("畫面描述")) or has_flash(values.get("動效要點"))):
+            described.append((start, end if end is not None else start))
 
+    # A flash written only in 畫面描述／動效要點 still counts, unless that scene already has one on
+    # its transitions or component (then the text is describing the same flash).
+    for a, b in described:
+        if not any(fa <= b + 0.05 and fb >= a - 0.05 for fa, fb in flashes):
+            flashes.append((a, a))
     merged: list[list[float]] = []
     for a, b in sorted(flashes):
         if merged and a <= merged[-1][1] + 0.05:
@@ -10693,6 +11310,14 @@ def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report
     ph_n = usage.get("broll-abstract.placeholder", 0)
     if ph_n:
         rep.warn(f"{ph_n} 個 Scene 用佔位元件 broll-abstract.placeholder，要在 § 9 登記")
+    for part, tags in extras.items():
+        where = "、".join(tags[:4]) + ("…" if len(tags) > 4 else "")
+        rep.warn(f"元件欄有 catalog 以外的文字「{part[:30]}」（{where}，共 {len(tags)} 鏡）；"
+                 "是素材就寫到「素材依賴」，是 catalog 沒有的元件就用 broll-abstract.placeholder 並在 § 9 登記")
+
+    if have_no_path:
+        where = "、".join(have_no_path[:4]) + ("…" if len(have_no_path) > 4 else "")
+        rep.warn(f"「素材依賴」寫了已有素材卻沒有路徑（{where}），§ 5「已有素材」也沒列；補上相對路徑")
 
     if prev_end is not None:
         info["duration"] = prev_end
@@ -10700,15 +11325,92 @@ def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report
             rep.error(f"末鏡結束在 {prev_end}s，和 § 1 的時長 {target:g}s 相差超過 0.5s")
 
     # --- TTS rule (local): gender must be decided in the spec ---
-    audio_text = TTS_NEGATED.sub("", "\n".join(sec(5) + sec(7)))
-    if re.search(r"TTS|AI\s*配音", audio_text, re.I):
-        if not re.search(r"[男女]聲", audio_text):
+    audio_text = TTS_NEGATED.sub("", nfkc("\n".join(sec(5) + sec(7))))
+    if TTS_WORD.search(audio_text):
+        if GENDER_UNDECIDED.search(audio_text):
+            rep.error("TTS 的男聲或女聲還沒決定（寫了待定／未定）；合成前一定要先定下來")
+        elif not GENDER_DECIDED.search(audio_text):
             rep.error("用了 TTS 卻沒寫男聲或女聲（合成前一定要先決定）")
-        if "voice-reply" not in audio_text:
+        if "voice-reply" not in audio_text.lower():
             rep.warn("TTS 旁白沒有寫 `voice-reply --use narration --voice-gender …`")
     if re.search(r"voice\s*ID", "\n".join(sec(5) + sec(7) + sec(9)), re.I):
         rep.warn("出現 voice ID；這套環境的旁白只記男／女聲與 voice-reply 路線，不挑 voice ID")
     return info
+
+
+def theme_value(s4: list[str]) -> str | None:
+    return next((v for n in THEME_FIELDS if (v := field_value(s4, n)) is not None), None)
+
+
+def is_custom_theme(theme: str | None) -> bool:
+    if not theme or is_blank(theme) or only_pending(theme):
+        return False
+    cut = THEME_SOURCE_CUT.search(theme)
+    head = theme[:cut.start()] if cut else theme
+    return bool(CUSTOM_THEME.match(nfkc(head).replace("*", "").replace("`", "")))
+
+
+def have_items(s5: list[str]) -> list[str]:
+    """Entries under § 5「已有素材」that stand for a file: bullets, table rows or plain lines."""
+    body: list[str] = []
+    inside = False
+    for ln in s5:
+        if ln.startswith("### "):
+            inside = "已有素材" in ln
+        elif inside:
+            body.append(ln)
+    rows = [ln for ln in body if ln.lstrip().startswith("|")]
+    skip = {id(ln) for i, ln in enumerate(rows)
+            if re.fullmatch(r"[\s|:\-]+", ln) or (i + 1 < len(rows) and re.fullmatch(r"[\s|:\-]+", rows[i + 1]))}
+    items = [ln for ln in rows if id(ln) not in skip]
+    items += bullet_blocks([ln for ln in body if not ln.lstrip().startswith("|")])
+    return [it for it in items
+            if not NONE_ITEM.match(it) and not IN_SPEC_REF.search(it) and not only_pending(it)
+            and re.search(r"[A-Za-z0-9㐀-鿿]", it)]
+
+
+def asset_paths(text: str) -> list[str]:
+    out: list[str] = []
+    for quoted, plain in ASSET_PATH.findall(URL.sub(" ", text)):
+        raw = (quoted or plain).strip()
+        if raw and raw not in out:
+            out.append(raw)
+    return out
+
+
+def missing_asset(root: Path, raw: str) -> str | None:
+    """None when the file is there; otherwise the path as it should be reported."""
+    cands = [raw]
+    tail = re.search(r"[A-Za-z0-9_.~/-]+$", raw)  # "照片在assets/a.jpg": the path starts at the ASCII part
+    if tail and tail.group(0) != raw and "/" in tail.group(0):
+        cands.append(tail.group(0))
+    for cand in cands:
+        target = Path(cand).expanduser()
+        try:
+            if (target if target.is_absolute() else root / target).exists():
+                return None
+        except OSError:
+            pass
+    return cands[-1]
+
+
+def check_project_files(spec_path: Path, text: str, rep: Report, assets: list[str]) -> None:
+    """Warn about files the spec relies on that are not in the project folder yet."""
+    lines = text.lstrip("\ufeff").splitlines()
+    sections = split_sections(lines)
+    root = spec_path.parent
+    if 4 in sections and is_custom_theme(theme_value(lines[slice(*sections[4])])):
+        if not any((root / name).is_file() for name in THEME_FILES):
+            rep.warn("§ 4 是自訂主題，但專案根沒有 frame.md／design.md／DESIGN.md；渲染前要有主題檔")
+    missing: list[str] = []
+    for raw in assets:
+        gone = missing_asset(root, raw)
+        if gone and gone not in missing:
+            missing.append(gone)
+    if missing:
+        shown = "、".join(missing[:3]) + ("…" if len(missing) > 3 else "")
+        rep.warn(f"寫成已有素材的檔案有 {len(missing)} 個路徑在專案資料夾裡找不到（{shown}）；"
+                 "渲染前要放入，或改列到待生成／待搜尋")
 
 
 def check_tool_evaluation(spec_path: Path, rep: Report) -> None:
@@ -10731,6 +11433,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("spec", help="path to video-spec.md")
     ap.add_argument("--spec-only", action="store_true",
                     help="skip the TOOL_EVALUATION.md gate (examples and tests only)")
+    ap.add_argument("--draft", action="store_true",
+                    help="draft stage: a required cell that is only [待補充] warns instead of failing")
     ap.add_argument("--json", action="store_true", help="print the result as JSON")
     args = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):  # a non-UTF-8 console must not turn a report into a traceback
@@ -10750,14 +11454,21 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     rep = Report()
-    info = check_spec(text, catalog, placeholders, rep)
+    info = check_spec(text, catalog, placeholders, rep, draft=args.draft)
+    assets = info.pop("_assets")
     if not args.spec_only:
+        check_project_files(spec_path, text, rep, assets)
         check_tool_evaluation(spec_path, rep)
     ok = not rep.errors
     if args.json:
-        print(json.dumps({"ok": ok, "errors": rep.errors, "warnings": rep.warnings,
-                          "tool_evaluation_checked": not args.spec_only, **info},
-                         ensure_ascii=False, indent=2))
+        data = {"ok": ok, "errors": rep.errors, "warnings": rep.warnings,
+                "tool_evaluation_checked": not args.spec_only, "draft": args.draft, **info}
+        out = json.dumps(data, ensure_ascii=False, indent=2)
+        try:  # backslashreplace would write \xNN, which is not JSON; fall back to \uNNNN escapes
+            out.encode(sys.stdout.encoding or "utf-8")
+        except (UnicodeEncodeError, LookupError):
+            out = json.dumps(data, ensure_ascii=True, indent=2)
+        print(out)
     else:
         for e in rep.errors:
             print("ERROR " + e)
@@ -10765,7 +11476,7 @@ def main(argv: list[str] | None = None) -> int:
             print("WARN  " + w)
         print(f"RESULT {'ok' if ok else 'fail'} errors={len(rep.errors)} warnings={len(rep.warnings)} "
               f"scenes={info['scenes']} duration={info['duration']} "
-              f"tool_evaluation={'skipped' if args.spec_only else 'checked'}")
+              f"tool_evaluation={'skipped' if args.spec_only else 'checked'}" + (" draft=yes" if args.draft else ""))
     return 0 if ok else 1
 
 
@@ -11262,7 +11973,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/templates/video-spe
 cat > "{{SYNC_ROOT}}/skills/video-spec-builder/templates/video-spec-template.md" <<'AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_TEMPLATES_VIDEO_SPEC_TEMPLATE_MD_BBB70859EB'
 ---
 name: video-spec-template
-description: video-spec.md 的骨架模板。複製全文、把每個 [佔位符] 換成真實內容，即得一份能整段交給渲染端 AI 的影片生成指令碼——9 節 script，無 frontmatter。欄位約束、規格校驗、交付前自檢見 references/spec-rules.md。
+description: video-spec.md 的骨架模板。複製全文、把每個 [佔位符] 換成真實內容，即得一份能整段交給渲染端 AI 的影片生成腳本——9 節 script，無 frontmatter。欄位約束、規格校驗、交付前自檢見 references/spec-rules.md。
 ---
 
 # Video Spec 模板
@@ -11306,7 +12017,7 @@ description: video-spec.md 的骨架模板。複製全文、把每個 [佔位符
 ## 3. 表達手段
 
 - 場景型別組合：[這條影片用哪幾種畫面手段，按出現順序列出]
-- 字幕呈現：[字幕怎麼出現——整句、關鍵詞高亮、還是逐詞卡拉 OK]
+- 字幕呈現：[字幕怎麼出現——整句、關鍵詞高亮、逐詞卡拉 OK，還是像寫字一樣逐字出現]
 - 關鍵詞強調：[要不要畫圈、高亮、手繪標記這類強調；不要就寫不需要]
 - 文字動效：[要不要打字機、動態字重這類文字動畫]
 - 3D：[要不要 3D；要的話用在哪、模型從哪來]
@@ -11327,7 +12038,7 @@ description: video-spec.md 的骨架模板。複製全文、把每個 [佔位符
 
 ### 已有素材
 
-[逐項列出手頭已有的素材——旁白指令碼、影片片段、真人出鏡、圖片、資料、Logo、字型、3D 模型等，每項給出具體檔案路徑]
+[逐項列出手頭已有的素材——旁白腳本、影片片段、真人出鏡、圖片、資料、Logo、字型、3D 模型等，每項給出具體檔案路徑]
 
 ### 待生成素材
 
@@ -11421,7 +12132,7 @@ def scene(num, start, end, comp="broll-hero.big-type", kind="B-roll", narr="無"
 
 def spec(scenes=None, platform="YouTube 長影片 · 10 秒", frame="16:9 · 30fps",
          core="巷口麵包開張", audio="- 旁白：無\n- 背景音樂：0.0–10.0s\n- 音效：無",
-         first="請你按照以下 script，幫我生成一條影片。"):
+         first="請你按照以下 script，幫我生成一條影片。", theme="Swiss Pulse"):
     scenes = scenes if scenes is not None else [scene("01", "0.0", "4.0"), scene("02", "4.0", "10.0", comp="broll-hero.big-number")]
     body = "\n".join(scenes)
     return f"""{first}
@@ -11429,9 +12140,15 @@ def spec(scenes=None, platform="YouTube 長影片 · 10 秒", frame="16:9 · 30f
 ## 1. 影片基本盤
 
 - 標題：測試
+- 目的：讓路過的人記住開幕日
+- 受眾：巷口上班族，早上買早餐
+- 觀眾熟悉度：都懂麵包名，不懂烘焙術語
 - 平臺與時長：{platform}
 - 畫面規格：{frame}
+- 輸出：mp4 · high
 - 核心資訊：{core}
+- 資訊密度：快節奏抓眼球
+- 語氣基調：街坊聊天，不要廣告腔
 
 ## 2. 敘事結構
 
@@ -11443,7 +12160,7 @@ def spec(scenes=None, platform="YouTube 長影片 · 10 秒", frame="16:9 · 30f
 
 ## 4. 視覺規範
 
-- 視覺主題：Swiss Pulse
+- 視覺主題：{theme}
 
 ## 5. 素材清單
 
@@ -11546,8 +12263,12 @@ class CheckSpecTests(unittest.TestCase):
         rep, _ = run(spec([scene("01", "0.0", "5.0"), scene("02", "4.0", "10.0")]))
         self.assertTrue(any("重疊" in e for e in rep.errors))
         rep, _ = run(spec([scene("01", "0.0", "4.0"), scene("02", "4.5", "10.0")]))
+        self.assertTrue(any("空了 0.5s" in e for e in rep.errors))
+        rep, _ = run(spec([scene("01", "0.0", "2.0"), scene("02", "10.0", "10.0")]))
+        self.assertTrue(any("空了 8.0s" in e for e in rep.errors))
+        rep, _ = run(spec([scene("01", "0.0", "4.0"), scene("02", "4.1", "10.0")]))
         self.assertEqual(rep.errors, [])
-        self.assertTrue(any("空了" in w for w in rep.warnings))
+        self.assertTrue(any("空了 0.1s" in w for w in rep.warnings))
 
     def test_first_scene_must_start_at_zero(self):
         rep, _ = run(spec([scene("01", "1.0", "10.0")]))
@@ -11609,10 +12330,204 @@ class CheckSpecTests(unittest.TestCase):
         rep, _ = run(spec(audio="- 旁白：TTS 女聲，`voice-reply --use narration --voice-gender female`\n- 背景音樂：無\n- 音效：無"))
         self.assertEqual(rep.errors, [])
 
-    def test_pending_marks_are_warnings(self):
-        rep, _ = run(spec(core="[待補充]"))
+    def test_pending_mark_beside_content_is_a_warning(self):
+        rep, _ = run(spec(core="巷口麵包開張 [待使用者確認]"))
         self.assertEqual(rep.errors, [])
-        self.assertTrue(any("待補充" in w for w in rep.warnings))
+        self.assertTrue(any("待使用者確認" in w and "1 處" in w for w in rep.warnings))
+
+    def test_cell_that_is_only_a_pending_mark_blocks_delivery(self):
+        for text, where in (
+                (spec(core="[待補充]"), "核心資訊"),
+                (spec(core="**[待使用者確認]**。"), "核心資訊"),
+                (spec(theme="[待補充]"), "視覺主題"),
+                (self.one(comp="[待補充]"), "元件"),
+                (self.one(narr="[待補充]"), "旁白文案"),
+                (spec([scene("01", "0.0", "10.0").replace("- 素材依賴：無", "- 素材依賴：[待補充素材]")]), "素材依賴")):
+            rep, _ = run(text)
+            self.assertTrue(any(where in e and "待補標記" in e for e in rep.errors), where)
+            rep = cvs.Report()
+            cvs.check_spec(text, cvs.load_catalog_ids(), cvs.load_template_placeholders(), rep, draft=True)
+            self.assertEqual(rep.errors, [], where)
+            self.assertTrue(any(where in w and "--draft" in w for w in rep.warnings), where)
+
+    def test_pending_aroll_narration_is_reported_once(self):
+        rep, _ = run(self.one(comp="aroll.subtitle-highlight", kind="A-roll", narr="[待補充]"))
+        self.assertEqual(len(rep.errors), 1, rep.errors)
+
+    def test_dash_counts_as_empty(self):
+        for dash in ("-", "—", "–", "－", "--"):
+            rep, _ = run(spec(core=dash))
+            self.assertTrue(any("核心資訊" in e and "空的" in e for e in rep.errors), dash)
+            rep, _ = run(spec([scene("01", "0.0", "10.0").replace("- 音效描述：無", f"- 音效描述：{dash}")]))
+            self.assertTrue(any("音效描述」是空的" in e for e in rep.errors), dash)
+        rep, _ = run(spec(theme="-"))
+        self.assertTrue(any("視覺主題」是空的" in e for e in rep.errors))
+
+    def test_missing_basic_rows_fail(self):
+        self.assertEqual(cvs.load_basic_fields(), cvs.BASIC_FIELDS)
+        self.assertEqual(cvs.load_basic_fields(Path("/nonexistent/template.md")), cvs.BASIC_FIELDS)
+        for name in cvs.BASIC_FIELDS:
+            lines = [ln for ln in spec().splitlines() if not ln.startswith(f"- {name}：")]
+            rep, _ = run("\n".join(lines))
+            self.assertTrue(any(f"§ 1 缺「{name}」" in e for e in rep.errors), name)
+        rep, _ = run(spec().replace("- 平臺與時長：", "- 平台與時長："))
+        self.assertEqual(rep.errors, [])
+
+    def test_duration_missing_or_range_fails(self):
+        rep, _ = run(spec(platform="B 站"))
+        self.assertTrue(any("沒有寫時長" in e for e in rep.errors))
+        for platform in ("抖音 · 30-60 秒", "抖音 · 30～60 秒", "抖音 · 1 到 2 分鐘", "抖音 · 30 秒至 60 秒"):
+            rep, _ = run(spec(platform=platform, frame="9:16"))
+            self.assertTrue(any("範圍" in e for e in rep.errors), platform)
+            self.assertFalse(any("相差超過" in e for e in rep.errors), platform)
+
+    def test_theme_field_decides_the_preset(self):
+        src = "token 來源：hyperframes 的 `visual-styles.md`〈{}〉，渲染前放進專案根 `design.md`"
+        for name in ("ShadowCut", "Shadow-Cut", "Shadow  Cut", "**Shadow** Cut", "shadow cut", "Ｓhadow Ｃut"):
+            rep, _ = run(spec(theme=name))
+            self.assertEqual(rep.errors, [], name)
+            self.assertTrue(any("Shadow Cut 卻沒寫 token 來源" in w for w in rep.warnings), name)
+            rep, _ = run(spec(theme=name + "。" + src.format("Shadow Cut")))
+            self.assertFalse(any("token 來源" in w for w in rep.warnings), name)
+        # the source may sit on its own row, and under a 主題／theme label
+        for label in ("視覺主題", "主題", "theme", "Theme"):
+            text = spec().replace("- 視覺主題：Swiss Pulse", f"- {label}：Swiss Pulse\n- " + src.format("Swiss Pulse"))
+            rep, _ = run(text)
+            self.assertEqual(rep.errors, [], label)
+            self.assertFalse(any("token 來源" in w for w in rep.warnings), label)
+
+    def test_custom_theme_that_mentions_a_preset_does_not_warn(self):
+        text = spec(theme="design.md（專案根目錄）").replace(
+            "## 5.", "- 裝飾密度：比 Swiss Pulse 再少一點，不要像 Shadow Cut 那麼暗\n\n## 5.")
+        rep, _ = run(text)
+        self.assertEqual(rep.errors, [])
+        self.assertFalse(any("token" in w or "預設" in w for w in rep.warnings), rep.warnings)
+        rep, _ = run(spec(theme="自定義主題 design.md，留白參考 Swiss Pulse"))
+        self.assertFalse(any("token" in w for w in rep.warnings), rep.warnings)
+
+    def test_token_source_must_match_preset_and_name_design_md(self):
+        rep, _ = run(spec(theme="Swiss Pulse。token 來源：hyperframes 的 visual-styles.md〈Soft Signal〉，渲染前放進專案根 design.md"))
+        self.assertTrue(any("Swiss Pulse" in e and "Soft Signal" in e and "不一致" in e for e in rep.errors))
+        rep, _ = run(spec(theme="Swiss Pulse。token 來源：hyperframes 的 visual-styles.md〈Swiss Pulse〉"))
+        self.assertEqual(rep.errors, [])
+        self.assertTrue(any("design.md" in w and "沒寫渲染前" in w for w in rep.warnings))
+        rep, _ = run(spec(theme="Swiss Pulse（風格說明見 visual-styles.md）"))
+        self.assertTrue(any("哪一段" in w for w in rep.warnings))
+        # visual-styles.md mentioned elsewhere in § 4 is not a source for this preset
+        text = spec().replace("## 5.", "- 元件取捨：無（design.md 格式範本可看 visual-styles.md）\n\n## 5.")
+        rep, _ = run(text)
+        self.assertTrue(any("哪一段" in w for w in rep.warnings), rep.warnings)
+
+    def test_theme_missing_or_unclear(self):
+        rep, _ = run(spec().replace("- 視覺主題：Swiss Pulse\n", ""))
+        self.assertTrue(any("§ 4 缺「視覺主題」" in e for e in rep.errors))
+        rep, _ = run(spec(theme="科技感"))
+        self.assertEqual(rep.errors, [])
+        self.assertTrue(any("看不出" in w for w in rep.warnings))
+
+    def test_flash_written_only_in_description_counts(self):
+        def body(n, field="畫面描述"):
+            return [scene(f"{i:02d}", f"{(i - 1) * 10}.0", f"{i * 10}.0").replace(
+                f"- {field}：", f"- {field}：中段一次反白閃屏，") if i <= n else
+                scene(f"{i:02d}", f"{(i - 1) * 10}.0", f"{i * 10}.0") for i in range(1, 5)]
+        for field in ("畫面描述", "動效要點"):
+            rep, _ = run(spec(body(3, field), platform="B 站 · 40 秒"))
+            self.assertTrue(any("上限 2 次" in e for e in rep.errors), field)
+            rep, _ = run(spec(body(2, field), platform="B 站 · 40 秒"))
+            self.assertEqual(rep.errors, [], field)
+        # describing the flash that is already on this scene's transition is the same flash
+        both = [scene("01", "0.0", "2.0", leave="反白閃屏").replace("- 畫面描述：", "- 畫面描述：第 1 次反白閃屏（剩 1 次），"),
+                scene("02", "2.0", "12.0", enter="反白閃屏", leave="反白閃屏").replace("- 畫面描述：", "- 畫面描述：第 2 次反白閃屏（剩 0 次），"),
+                scene("03", "12.0", "20.0", enter="反白閃屏")]
+        rep, _ = run(spec(both, platform="B 站 · 20 秒"))
+        self.assertEqual(rep.errors, [])
+        rep, _ = run(spec(body(4), platform="B 站 · 40 秒").replace("中段一次反白閃屏", "不用反白閃屏"))
+        self.assertEqual(rep.errors, [])
+
+    def test_free_text_beside_a_valid_component_warns(self):
+        rep, _ = run(spec([scene("01", "0.0", "5.0", comp="broll-hero.big-type + 自創粒子牆"),
+                           scene("02", "5.0", "10.0", comp="自創粒子牆 + broll-hero.big-number")]))
+        self.assertEqual(rep.errors, [])
+        hits = [w for w in rep.warnings if "自創粒子牆" in w]
+        self.assertEqual(len(hits), 1)
+        self.assertIn("共 2 鏡", hits[0])
+        for comp in ("broll-hero.big-type（呼應 Scene 03）", "clip.mp4 + broll-hero.big-type",
+                     "assets/logo.ai + https://example.com/a.b + broll-hero.big-type",
+                     "aroll.subtitle-highlight/aroll.keyword-sticker", "`broll-hero.big-type`"):
+            rep, _ = run(self.one(comp=comp))
+            self.assertFalse(any("catalog 以外" in w for w in rep.warnings), comp)
+
+    def test_ratio_mismatch_needs_an_explicit_note(self):
+        rep, _ = run(spec(platform="抖音 · 10 秒", frame="16:9"))
+        self.assertTrue(any("9:16" in e and "刻意" in e for e in rep.errors))
+        rep, _ = run(spec(platform="抖音 · 10 秒", frame="16:9（刻意做橫式版本，不做 9:16）"))
+        self.assertEqual(rep.errors, [])
+        self.assertTrue(any("刻意" in w and "放行" in w for w in rep.warnings))
+        rep, _ = run(spec(platform="抖音 · 10 秒", frame="9:16，另出 16:9"))
+        self.assertEqual(rep.errors, [])
+        self.assertTrue(any("不只一種比例" in w for w in rep.warnings))
+        rep, _ = run(spec(platform="抖音 · 10 秒", frame="不做 9:16"))
+        self.assertTrue(any("只寫了不做的比例" in e for e in rep.errors))
+
+    def test_platform_list(self):
+        vertical = ("IG 限動", "IG Reels", "Instagram Reels", "Reels", "IG 限時動態", "IG Stories", "快手", "Kuaishou",
+                    "YouTube Shorts", "YT Shorts", "Shorts", "YouTube Short", "短影音", "短影片", "TikTok", "小紅書",
+                    "影片號", "FB Reels", "Ｒeels")
+        for name in vertical:
+            rep, _ = run(spec(platform=f"{name} · 10 秒", frame="16:9"))
+            self.assertTrue(any("必須 9:16" in e for e in rep.errors), name)
+            rep, _ = run(spec(platform=f"{name} · 10 秒", frame="9:16"))
+            self.assertEqual(rep.errors, [], name)
+            self.assertFalse(any("不認得" in w for w in rep.warnings), name)
+        for name in ("YouTube", "YT 長影片", "B 站", "bilibili", "發表會大螢幕"):
+            rep, _ = run(spec(platform=f"{name} · 10 秒", frame="9:16"))
+            self.assertTrue(any("必須 16:9" in e for e in rep.errors), name)
+        for name in ("IG", "Instagram", "Facebook 粉專", "Threads"):
+            rep, _ = run(spec(platform=f"{name} · 10 秒", frame="1:1"))
+            self.assertEqual(rep.errors, [], name)
+            self.assertTrue(any("沒檢查比例" in w and "Reels" in w for w in rep.warnings), name)
+        rep, _ = run(spec(platform="產品官網 · 10 秒", frame="9:16"))
+        self.assertEqual(rep.errors, [])
+        self.assertTrue(any("通常是 16:9" in w for w in rep.warnings))
+        rep, _ = run(spec(platform="產品官網 · 10 秒", frame="16:9"))
+        self.assertFalse(any("16:9" in w for w in rep.warnings))
+        for name in ("Vimeo", "捷運月臺電視", "Dcard"):
+            rep, _ = run(spec(platform=f"{name} · 10 秒", frame="9:16"))
+            self.assertEqual(rep.errors, [], name)
+            self.assertTrue(any("不認得這個平臺" in w and name.lower() in w.lower() for w in rep.warnings), name)
+
+    def test_tts_gender_must_be_decided(self):
+        tail = "\n- 背景音樂：無\n- 音效：無"
+        for line in ("TTS，男聲或女聲待定", "TTS（女聲／男聲 待確認）", "AI 配音，男聲還是女聲還沒決定", "TTS，性別：待定",
+                     "TTS，`voice-reply --use narration --voice-gender female|male`", "TTS，男聲或女聲 [待使用者確認]",
+                     "TTS，voice-reply --voice-gender <待定>"):
+            rep, _ = run(spec(audio="- 旁白：" + line + tail))
+            self.assertTrue(any("還沒決定" in e for e in rep.errors), line)
+        for line in ("TTS 男聲，`voice-reply --use narration --voice-gender male`",
+                     "TTS：主持人女聲、來賓男聲，都走 voice-reply --use narration",
+                     "TTS，voice-reply --use narration --voice-gender female",
+                     "TTS：男聲、女聲各一段，尚未錄音，走 voice-reply --use narration"):
+            rep, _ = run(spec(audio="- 旁白：" + line + tail))
+            self.assertEqual(rep.errors, [], line)
+
+    def test_scene_breakdown_examples_use_the_checked_layout(self):
+        """The layout and the 8-scene example in scene-breakdown.md must be what the checker reads."""
+        text = (SKILL / "references" / "scene-breakdown.md").read_text(encoding="utf-8")
+        block = text.split("[8 Scene 完整拆解]", 1)[1].split("```", 2)[1]
+        scenes = ["### " + s for s in block.split("### ")[1:]]
+        self.assertEqual(len(scenes), 8)
+        rep, info = run(spec(scenes, platform="YouTube · 30 秒"))
+        self.assertEqual(rep.errors, [])
+        self.assertEqual((info["scenes"], info["duration"]), (8, 30.0))
+        layout = text.split("[Scene 排版]", 1)[1].split("```", 2)[1]
+        for name in cvs.SCENE_FIELDS:
+            self.assertIn(f"\n- {name}：", layout, name)
+        self.assertRegex(layout, r"### Scene XX · ")
+
+    def test_template_scene_fields_match_the_checker(self):
+        body = (SKILL / "templates" / "video-spec-template.md").read_text(encoding="utf-8")
+        for name in cvs.SCENE_FIELDS:
+            self.assertIn(f"\n- {name}：", body, name)
 
     # --- regressions found in review ---
 
@@ -11628,6 +12543,7 @@ class CheckSpecTests(unittest.TestCase):
         self.assertEqual(cvs.parse_duration("抖音 · 0:30"), 30)
         self.assertEqual(cvs.parse_duration("抖音 · ３０ 秒"), 30)
         self.assertEqual(cvs.parse_duration("YouTube Shorts 30 秒"), 30)
+        self.assertEqual(cvs.parse_duration("IG 限動 · 15 秒"), 15)
         self.assertIsNone(cvs.parse_duration("抖音 9:16"))
         self.assertIsNone(cvs.parse_duration("抖音 · 30-60 秒"))
         rep, _ = run(spec(platform="B 站 · 10 秒（0 分 10 秒）"))
@@ -11653,7 +12569,7 @@ class CheckSpecTests(unittest.TestCase):
         rep, _ = run(spec(platform="抖音 x 3 支 · 10 秒", frame="9:16"))
         self.assertEqual(rep.errors, [])
         rep, _ = run(spec(platform="抖音 · 10 秒", frame="16:9（不做 9:16）"))
-        self.assertTrue(any("不只一種比例" in w for w in rep.warnings))
+        self.assertTrue(any("必須 9:16" in e for e in rep.errors))
 
     def test_empty_basic_fields_fail(self):
         rep, _ = run(spec(frame=""))
@@ -11747,6 +12663,144 @@ class CheckSpecTests(unittest.TestCase):
         self.assertTrue(any("章節編號重複" in e for e in rep.errors))
 
 
+    # --- second review: false passes, false blocks, reading time, material paths ---
+
+    def test_negated_intent_does_not_unlock_a_ratio_mismatch(self):
+        for frame in ("16:9（不是刻意）", "16:9，並非刻意做橫式", "16:9（非刻意）", "16:9 沒有刻意", "16:9 unintentional"):
+            rep, _ = run(spec(platform="抖音 · 10 秒", frame=frame))
+            self.assertTrue(any("必須 9:16" in e for e in rep.errors), frame)
+        rep, _ = run(spec(platform="抖音（不是刻意選的）· 10 秒", frame="16:9"))
+        self.assertTrue(any("必須 9:16" in e for e in rep.errors))
+        rep, _ = run(spec(platform="抖音 · 10 秒", frame="16:9（刻意做橫式版本）"))
+        self.assertEqual(rep.errors, [])
+
+    def test_negated_or_mixed_platforms(self):
+        for platform in ("YouTube（非 Shorts）· 10 秒", "不是抖音，是 YouTube · 10 秒"):
+            rep, _ = run(spec(platform=platform, frame="16:9"))
+            self.assertEqual(rep.errors, [], platform)
+            rep, _ = run(spec(platform=platform, frame="9:16"))
+            self.assertTrue(any("必須 16:9" in e for e in rep.errors), platform)
+        for platform in ("YouTube · 10 秒（另剪 Shorts）", "抖音 + YouTube · 10 秒"):
+            rep, _ = run(spec(platform=platform, frame="16:9"))
+            self.assertEqual(rep.errors, [], platform)
+            self.assertTrue(any("不同版型" in w for w in rep.warnings), platform)
+        for platform in ("YouTube 短影音 · 10 秒", "YT Shorts · 10 秒", "Tik Tok · 10 秒"):
+            rep, _ = run(spec(platform=platform, frame="16:9"))
+            self.assertTrue(any("必須 9:16" in e for e in rep.errors), platform)
+
+    def test_tts_gender_wording(self):
+        tail = "\n- 背景音樂：無\n- 音效：無"
+        for line in ("TTS female", "TTS，female voice，voice-reply --use narration", "AI 配音，女生聲音", "TTS 女性旁白",
+                     "TTS 男聲，旁白稿待確認", "TTS 女聲，語速待定"):
+            rep, _ = run(spec(audio="- 旁白：" + line + tail))
+            self.assertEqual(rep.errors, [], line)
+        for line in ("TTS 女聲待定", "TTS 女聲（待使用者確認）", "TTS，女聲 [待使用者確認]", "TTS，男女聲都可以",
+                     "TTS 旁白，性別不拘", "TTS 由男聲或女聲待 Arry 決定"):
+            rep, _ = run(spec(audio="- 旁白：" + line + tail))
+            self.assertTrue(any("還沒決定" in e for e in rep.errors), line)
+        for line in ("TTS，旁白面向女性觀眾", "TTS，講男性保養", "文字轉語音，聲音待定", "語音合成（未定男女）",
+                     "voice-reply --use narration（聲音待定）"):
+            rep, _ = run(spec(audio="- 旁白：" + line + tail))
+            self.assertTrue(any("男聲或女聲" in e for e in rep.errors), line)
+
+    def test_conflicting_duplicate_rows_fail(self):
+        rep, _ = run(spec().replace("- 畫面規格：", "- 平臺與時長：抖音 · 60 秒\n- 畫面規格："))
+        self.assertTrue(any("平臺與時長" in e and "不只一行" in e for e in rep.errors))
+        rep, _ = run(spec().replace("- 視覺主題：Swiss Pulse", "- 視覺主題：Swiss Pulse\n- 視覺主題：Shadow Cut"))
+        self.assertTrue(any("視覺主題" in e and "不只一行" in e for e in rep.errors))
+        rep, _ = run(spec([scene("01", "0.0", "10.0").replace("- 音效描述：無", "- 音效描述：無\n- 元件：fake.thing")]))
+        self.assertTrue(any("元件" in e and "不只一行" in e for e in rep.errors))
+        rep, _ = run(spec().replace("- 輸出：mp4 · high", "- 輸出：mp4 · high\n- 輸出：mp4 · high"))
+        self.assertEqual(rep.errors, [])
+
+    def test_a_wrong_token_source_is_not_excused_by_a_second_one(self):
+        src = "token 來源：hyperframes 的 `visual-styles.md`〈{}〉，渲染前放進專案根 `design.md`"
+        text = spec().replace("- 視覺主題：Swiss Pulse",
+                              "- 視覺主題：Swiss Pulse。" + src.format("Soft Signal") + "\n- 補充：" + src.format("Swiss Pulse"))
+        rep, _ = run(text)
+        self.assertTrue(any("不一致" in e for e in rep.errors))
+        rep, _ = run(spec(theme="Swiss Pulse。token 來源：hyperframes 的 `visual-styles.md`〈Swiss Pulse〉（不是 Soft Signal），"
+                                "渲染前放進專案根 `design.md`"))
+        self.assertEqual(rep.errors, [])
+
+    def test_punctuation_and_unbracketed_pending_are_not_answers(self):
+        for value in ("？", "?", "…", "...", "。", "/"):
+            rep, _ = run(spec(core=value))
+            self.assertTrue(any("核心資訊" in e and "空的" in e for e in rep.errors), value)
+        for value in ("TBD", "待定", "未定", "待補充", "(待補充)", "【待補充】", "[ 待補充 ]", "[TODO]"):
+            rep, _ = run(spec(core=value))
+            self.assertTrue(any("核心資訊" in e and "待補標記" in e for e in rep.errors), value)
+            rep = cvs.Report()
+            cvs.check_spec(spec(core=value), cvs.load_catalog_ids(), cvs.load_template_placeholders(), rep, draft=True)
+            self.assertEqual(rep.errors, [], value)
+        for value in ("無", "N/A"):
+            rep, _ = run(spec(core=value))
+            self.assertEqual(rep.errors, [], value)
+        # on-screen copy may really be a lone question mark
+        rep, _ = run(spec([scene("01", "0.0", "10.0").replace("- 屏顯文案：開張", "- 屏顯文案：？")]))
+        self.assertEqual(rep.errors, [])
+        rep, _ = run(spec([scene("01", "0.0", "10.0").replace("- 期待效果：記住店名", "- 期待效果：？")]))
+        self.assertTrue(any("期待效果」是空的" in e for e in rep.errors))
+
+    def test_core_length_is_checked_beside_a_pending_mark(self):
+        rep, _ = run(spec(core="這是一句明顯超過十二個字的核心資訊句子 [待使用者確認]"))
+        self.assertTrue(any("超過 12 字" in e for e in rep.errors))
+
+    def test_scene_heading_outside_section_6_fails(self):
+        rep, _ = run(spec() + "\n### Scene 03 · 10.0s–20.0s · 多出來的\n")
+        self.assertTrue(any("§ 6 以外" in e for e in rep.errors))
+
+    def test_star_bullets_are_fields(self):
+        rep, _ = run(spec().replace("- 標題：測試", "* 標題：測試"))
+        self.assertEqual(rep.errors, [])
+
+    def test_bad_first_time_is_reported_once(self):
+        rep, _ = run(spec([scene("01", "0.0", "abc"), scene("02", "4.0", "10.0")]))
+        self.assertEqual(len(rep.errors), 1, rep.errors)
+
+    def test_scenes_too_short_to_read_warn(self):
+        rep, _ = run(spec([scene("01", "0.0", "8.0"), scene("02", "8.0", "10.0")]))
+        self.assertEqual(rep.errors, [])
+        self.assertTrue(any("Scene 02" in w and "line_unread" in w for w in rep.warnings))
+        rep, _ = run(spec([scene("01", "0.0", "7.9"), scene("02", "7.9", "10.0")]))
+        self.assertFalse(any("line_unread" in w for w in rep.warnings))
+        rep, _ = run(spec([scene("01", "0.0", "8.0"),
+                           scene("02", "8.0", "10.0").replace("- 屏顯文案：開張", "- 屏顯文案：無（純畫面）")]))
+        self.assertFalse(any("line_unread" in w for w in rep.warnings))
+        rep, _ = run(spec([scene("01", "0.0", "0.5"), scene("02", "0.5", "10.0")]))
+        self.assertTrue(any("Scene 01" in w and "0.8s" in w for w in rep.warnings))
+        rep, _ = run(spec([scene("01", "0.0", "0.8"), scene("02", "0.8", "10.0")]))
+        self.assertFalse(any("來不及讀" in w for w in rep.warnings))
+        rep, _ = run(spec([scene("01", "0.0", "5.0"),
+                           scene("02", "5.0", "5.4", comp="broll-hero.inversion-flash", kind="轉場"),
+                           scene("03", "5.4", "10.0")]))
+        self.assertFalse(any("來不及讀" in w for w in rep.warnings))
+
+    def test_material_marked_as_on_hand_needs_a_path(self):
+        def with_s5(body, dep=None):
+            sc = scene("01", "0.0", "10.0")
+            if dep:
+                sc = sc.replace("- 素材依賴：無", "- 素材依賴：" + dep)
+            return spec([sc]).replace("## 5. 素材清單\n\n無", "## 5. 素材清單\n\n" + body)
+        rep, _ = run(with_s5("### 已有素材\n\n- Logo：已有\n- 照片：`assets/a.jpg`\n- 參考：https://example.com/x.mp4"))
+        hits = [w for w in rep.warnings if "沒寫檔案路徑" in w]
+        self.assertEqual(len(hits), 1)
+        self.assertIn("1 項", hits[0])
+        table = ("### 已有素材\n\n| 型別 | 名稱 | 路徑 |\n|---|---|---|\n| Logo | logo | assets/logo.png |\n"
+                 "| 照片 | 店面 | 已有 |\n| 腳本 | script.txt | 見本 spec § 6 |\n| 標註 | inline | 寫在各 Scene |")
+        rep, _ = run(with_s5(table))
+        self.assertTrue(any("1 項沒寫檔案路徑" in w and "店面" in w for w in rep.warnings), rep.warnings)
+        for body in ("### 已有素材\n\n無", "### 已有素材\n\n- 無已有素材", "無"):
+            rep, _ = run(with_s5(body))
+            self.assertFalse(any("路徑" in w for w in rep.warnings), body)
+        rep, _ = run(with_s5("無", dep="已有 Logo"))
+        self.assertTrue(any("素材依賴" in w and "沒有路徑" in w for w in rep.warnings))
+        rep, _ = run(with_s5("### 已有素材\n\n- Logo：`assets/logo.png`", dep="已有素材 Logo"))
+        self.assertFalse(any("沒有路徑" in w for w in rep.warnings))
+        rep, _ = run(with_s5("無", dep="沒有已有素材可用，待生成"))
+        self.assertFalse(any("沒有路徑" in w for w in rep.warnings))
+
+
 class CliTests(unittest.TestCase):
     def cli(self, *args, env=None):
         return subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True, text=True,
@@ -11781,6 +12835,87 @@ class CliTests(unittest.TestCase):
             self.assertEqual(r.returncode, 1)
             self.assertNotIn("Traceback", r.stderr)
             self.assertIn("RESULT fail", r.stdout)
+
+    def test_draft_flag_only_relaxes_pending_cells(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "video-spec.md"
+            p.write_text(spec(core="[待補充]"), encoding="utf-8")
+            r = self.cli(str(p), "--spec-only")
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("--draft", r.stdout)
+            r = self.cli(str(p), "--spec-only", "--draft")
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertIn("draft=yes", r.stdout)
+            data = json.loads(self.cli(str(p), "--spec-only", "--draft", "--json").stdout)
+            self.assertTrue(data["ok"] and data["draft"])
+            p.write_text(spec(core="[待補充]", platform="抖音 · 30-60 秒", frame="9:16"), encoding="utf-8")
+            self.assertEqual(self.cli(str(p), "--spec-only", "--draft").returncode, 1)
+
+    @unittest.skipUnless(EVAL_EXAMPLE.is_file(), "video-tool-evaluation not installed")
+    def test_missing_project_files_warn(self):
+        text = spec(theme="design.md（專案根目錄）").replace(
+            "## 5. 素材清單\n\n無",
+            "## 5. 素材清單\n\n### 已有素材\n\n- `./assets/photos/bagel.jpg`：貝果\n- logo：assets/logo.png\n"
+            "- 參考 https://example.com/a/b.png\n\n### 待生成素材\n\n- 旁白輸出 audio/narration.wav")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "video-spec.md"
+            p.write_text(text, encoding="utf-8")
+            (Path(d) / "TOOL_EVALUATION.md").write_text(EVAL_EXAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
+            data = json.loads(self.cli(str(p), "--json").stdout)
+            self.assertTrue(data["ok"], data)
+            self.assertTrue(any("自訂主題" in w and "design.md" in w for w in data["warnings"]))
+            hit = [w for w in data["warnings"] if "已有素材" in w]
+            self.assertEqual(len(hit), 1)
+            self.assertIn("2 個路徑", hit[0])
+            self.assertNotIn("narration.wav", hit[0])
+            self.assertNotIn("example.com", hit[0])
+            (Path(d) / "design.md").write_text("name: x\n", encoding="utf-8")
+            (Path(d) / "assets" / "photos").mkdir(parents=True)
+            (Path(d) / "assets" / "photos" / "bagel.jpg").write_bytes(b"x")
+            (Path(d) / "assets" / "logo.png").write_bytes(b"x")
+            data = json.loads(self.cli(str(p), "--json").stdout)
+            self.assertFalse(any("自訂主題" in w or "已有素材" in w for w in data["warnings"]), data["warnings"])
+            # examples and tests run with --spec-only, outside any project: no file checks
+            data = json.loads(self.cli(str(p), "--spec-only", "--json").stdout)
+            self.assertFalse(any("已有素材" in w for w in data["warnings"]))
+
+    def test_json_stays_valid_on_an_ascii_console(self):
+        import os
+        env = dict(os.environ, LC_ALL="C", LANG="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0",
+                   PYTHONIOENCODING="ascii")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "video-spec.md"
+            p.write_text(spec(core="[待補充]"), encoding="utf-8")
+            for args in (("--spec-only", "--json"), ("--spec-only", "--draft", "--json"), ("--draft", "--json")):
+                r = self.cli(str(p), *args, env=env)
+                data = json.loads(r.stdout)
+                self.assertTrue(any("核心資訊" in m for m in data["errors"] + data["warnings"]), args)
+                self.assertNotIn("_assets", data)
+
+    @unittest.skipUnless(EVAL_EXAMPLE.is_file(), "video-tool-evaluation not installed")
+    def test_on_hand_material_paths_are_looked_up(self):
+        sc = scene("01", "0.0", "10.0").replace("- 素材依賴：無", "- 素材依賴：已有素材 ./assets/clip.mp4、narration.wav 0–10s")
+        text = spec([sc]).replace(
+            "## 5. 素材清單\n\n無",
+            "## 5. 素材清單\n\n### 已有素材\n\n- Logo：logo.png\n- 照片：`assets/my photos/店 面.jpg`\n- 圖放在assets/a.jpg\n"
+            "- 原檔：/nonexistent-root/x/raw.mov\n\n### 待生成素材\n\n- 旁白輸出 audio/narration.wav")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "video-spec.md"
+            p.write_text(text, encoding="utf-8")
+            (Path(d) / "TOOL_EVALUATION.md").write_text(EVAL_EXAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
+            data = json.loads(self.cli(str(p), "--json").stdout)
+            hit = [w for w in data["warnings"] if "找不到" in w]
+            self.assertEqual(len(hit), 1, data["warnings"])
+            self.assertIn("5 個路徑", hit[0])
+            self.assertNotIn("narration.wav", hit[0])
+            (Path(d) / "assets" / "my photos").mkdir(parents=True)
+            for name in ("logo.png", "assets/my photos/店 面.jpg", "assets/a.jpg", "assets/clip.mp4"):
+                (Path(d) / name).write_bytes(b"x")
+            data = json.loads(self.cli(str(p), "--json").stdout)
+            hit = [w for w in data["warnings"] if "找不到" in w]
+            self.assertEqual(len(hit), 1, data["warnings"])
+            self.assertIn("1 個路徑", hit[0])
+            self.assertIn("raw.mov", hit[0])
 
     def test_missing_file_exits_2(self):
         self.assertEqual(self.cli("/nonexistent/video-spec.md").returncode, 2)

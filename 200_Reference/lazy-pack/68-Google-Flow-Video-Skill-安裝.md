@@ -97,8 +97,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.3.0"
-  last-updated: "2026-12-07"
+  version: "0.3.1"
+  last-updated: "2026-12-13"
 ---
 
 # Video Tool Evaluation
@@ -153,6 +153,28 @@ Allowed statuses:
 `not-needed` is a valid result. It must explain why that route adds no value to
 this project. Never leave a route pending, silently omit it, or treat
 installation as authorization to use it.
+
+Cell rules the validator enforces (`MIN_TEXT_CHARS`, `MIN_TOOL_CHARS`):
+
+- `project_reason` and `boundary_and_fallback` each need **at least 12
+  characters**; `tool_or_route` needs at least 2. Every Chinese character,
+  letter, digit, punctuation mark and space counts as 1, so 「維持靜態字幕」 is 6
+  and fails while 「片中沒有逐字動態字幕，維持靜態字幕」 passes. The floor exists
+  because shorter cells were bare verdicts (「不需要」, "not needed", 「本機即可」)
+  that name nothing about the project and cannot be audited later. Short
+  Chinese sentences hit it most often: say what in this project makes the route
+  unnecessary, and what would bring it back.
+- A cell that is only a placeholder is rejected whatever its length: 「待補」,
+  「待定」, 「稍後補」, 「不需要」, `TBD`, `TODO`, `N/A`, `pending`, "fill in later",
+  "not needed", `…` or `---`, alone or repeated with punctuation and spaces.
+  The same words inside a real sentence pass (「字幕稍後由聽寫產生，不需要這條路線」,
+  「待補素材由使用者提供…」).
+- A template slot left in place (`<為什麼這支片要用>`, `<the price the user agreed
+  to>`) is rejected anywhere in a cell; HTML tags without a space pass.
+
+A rejected cell is reported with its line, route ID, column and the reason, for
+example `Line 74 caption-hyperframes-dynamic … boundary_and_fallback is too
+short: at least 12 characters, found 6`.
 
 Three catalog rows are optional (`OPTIONAL_ROUTE_IDS` in the validator):
 `paid-seedance-kie`, `paid-magi2-kie` and `paid-google-flow`, marked 需付費、需帳號
@@ -268,6 +290,9 @@ upload, or material output boundary not already approved by the user/project.
 - `python3 scripts/validate_tool_evaluation.py --self-test` passes.
 - A complete realistic evaluation passes.
 - Removing one required route makes validation fail.
+- A cell under 12 characters fails with the minimum, the actual count, the
+  column and the row; a placeholder-only cell fails; a sentence that merely
+  contains 待補 or 稍後 passes.
 - The calling video skill names this shared package rather than maintaining a
   private copy of the catalog.
 - All three native skill entrypoints resolve to the same global package.
@@ -293,6 +318,12 @@ upload package. The speaker's original human voice is retained.
 
 The two `paid-*-kie` rows are optional (a missing row counts as `excluded`); they are
 kept here to show how to write them.
+
+Each `project_reason` and `boundary_and_fallback` cell below is a full clause:
+the validator needs at least 12 characters in each (a Chinese character counts
+as 1) and rejects a cell that is only a placeholder such as 「待補」 or `TBD`.
+Supplied music, including a track the person downloaded from a free-licence
+music library, is recorded in `asset-user-provided`.
 
 | route_id | tool_or_route | status | project_reason | boundary_and_fallback |
 |---|---|---|---|---|
@@ -408,7 +439,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 
 | route_id | Tool or decision to assess |
 |---|---|
-| `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. |
+| `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. Music the person picks and downloads from a free-licence music library (免費音樂庫／免版稅配樂, for example YouTube Audio Library, Pixabay Music or Uppbeat) is recorded here: note the track's source page, its licence and any credit line it requires. The catalog has no route in which the agent searches or downloads library music. |
 | `asset-image-generator` | Current Agent native image generation through the shared `image-generator` route; an agent without a native image tool (for example Claude) uses the Codex and Gemini CLI route (`image-generator/scripts/codex_image.py`: Codex's built-in image_gen first, AntiGravity's built-in Gemini image model second, on the user's own plans, no API key, prompt and references uploaded to OpenAI or Google), with local Qwen last; moving to the next engine always waits for the user's say. On an Apple Silicon Mac, `media-asset-kit` also runs edits of an existing image locally and offline (`qwenedit`, `media_kit.py edit`, about 11 min per 1024x1024 at the default 20 steps) and new images from text (`qwenimage`, `media_kit.py image`, Qwen-Image 2.1, non-commercial only, about 2.5 min per 1024x1024); assess whether the images may be uploaded, commercial use, and the time budget. |
 | `asset-pexels` | Pexels photo/video search, live key/quota health, manifest review, source page, creator attribution, and unchanged framing. |
 | `asset-wikimedia-commons` | Wikimedia Commons freely licensed photos (including NASA and other public-domain images) through `code-animation-video` `find_images.py`: keep only public domain, CC0, CC BY, or CC BY-SA (NC, ND, and fair-use files are dropped); `search` is a read-only query and `get` downloads only the chosen file; author, licence, and source URL go into `assets/images/web/CREDITS.md` and on screen beside the image; a cropped or recoloured CC BY-SA image is still CC BY-SA; check people, other brands' logos, and watermarks before use. |
@@ -472,7 +503,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
 | `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs both locally through `media_kit.py song --engine yue2|acestep` (YuE2 through the community MLX port mlx-Yue with upstream's v14 settings; `install yue2` and `install acestep` only list the about 10 GB and 30-38 GB downloads until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route; MiniMax Music 3 is used only for those, the upstream way (on an Apple Silicon Mac `media_kit.py score`: 3 takes, least vocal residue wins; anything published must be disclosed as AI-generated, and commercial work also credits "MiniMax-Music3"). `code-animation-video` tries Music 3 first for a video with no audio and falls back to its own `synth_score.py` only when Music 3 cannot run; mark this row not-needed then and name the score source in the reason. |
 | `audio-sfx-synth` | `code-animation-video/scripts/sfx_synth.py` (generators in `sfx_engine/`, MIT): offline, seeded UI and motion sounds — `whoosh`, `pop`, `click`, `blip`, `chime`, `riser`, `impact`, a `pad` bed — one at a time or from a JSON cue sheet mastered to -14 LUFS; covers cuts, pop-ins, sliding bars and stickers that the CC0 recordings do not. Place cues from the cut list and caption beats; keep effects clear of clause starts (`sfx_timing.py` rules: about 0.3 s lead, about 6 dB quieter under speech). |
-| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
+| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made track from a free-licence music library belongs in `asset-user-provided`. Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -546,10 +577,19 @@ For each applicable row, record:
 - framing, crop, resolution, timing, transcript, and timestamp effects;
 - the exact fallback or handoff.
 
-Generic reasons such as “not needed”, `TBD`, `N/A`, template slots (`<` followed
-by Chinese, or by a lower-case English word with a space inside, such as
-`<the price the user agreed to>`), or empty cells do not pass validation. HTML
-tags without a space (`<b>`, `<br/>`, `<video>`) are fine.
+`project_reason` and `boundary_and_fallback` need at least 12 characters each
+(`tool_or_route` at least 2), counting every Chinese character, letter,
+punctuation mark and space as 1; a shorter cell cannot name what in this project
+decides the row. The validator reports the minimum, the actual count, the column
+and the row.
+
+A cell that is only a placeholder does not pass: “not needed”, `TBD`, `TODO`,
+`N/A`, `pending`, 「待補」, 「待定」, 「稍後補」, 「不需要」, `…`, alone or repeated
+with punctuation and spaces, or an empty cell. Those words inside a real
+sentence are fine (「字幕稍後由聽寫產生，不需要這條路線」). Template slots (`<`
+followed by Chinese, or by a lower-case English word with a space inside, such
+as `<the price the user agreed to>`) fail anywhere in a cell. HTML tags without
+a space (`<b>`, `<br/>`, `<video>`) are fine.
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_REFERENCES_TOOL_CATALOG_MD_6592FBEAB8
 
 # video-tool-evaluation/scripts/validate_tool_evaluation.py
@@ -659,14 +699,51 @@ ALLOWED_STATUSES = {
     "unavailable",
     "excluded",
 }
-PLACEHOLDER_PATTERN = re.compile(
+# Shortest accepted cell, counted with len(): one Chinese character, letter, digit, punctuation mark or space is 1.
+# `project_reason` and `boundary_and_fallback` need a full clause that names something about this project; cells
+# shorter than this were in practice bare verdicts ("不需要", "not needed", "本機即可") that say nothing to audit.
+MIN_TEXT_CHARS = 12
+MIN_TOOL_CHARS = 2
+TEMPLATE_SLOT_PATTERN = re.compile(
     # <…> counts as a template slot left as is when `<` is followed by Chinese (<為什麼…>, <使用者同意的價格…>) or
     # by a lower-case English word with a space somewhere inside (<the price the user agreed to>, <why …>).
-    # Tags with no space, such as <b>, <br/> or <video>, are HTML and pass.
-    r"(?:\b(?:pending|tbd|todo|n/?a|fill)\b|待定|待補|稍後|不需要$"
-    r"|<\s*[\u4e00-\u9fff][^<>]*>|<[a-z]+\s[^<>]*>)",
+    # Tags with no space, such as <b>, <br/> or <video>, are HTML and pass. Matched anywhere in the cell.
+    r"<\s*[\u4e00-\u9fff][^<>]*>|<[a-z]+\s[^<>]*>",
     re.IGNORECASE,
 )
+# Placeholder words only count when the whole cell is nothing else: the cell is stripped of punctuation, symbols
+# and whitespace, lower-cased, and must then consist solely of these words (repeats included) or be empty.
+# A real sentence that happens to contain 待補, 稍後, pending or fill passes.
+PLACEHOLDER_ONLY_PATTERN = re.compile(
+    r"(?:pending|tbd|todo|na|fillin|fill|later|notneeded"
+    r"|待定|待補|待填|稍後再補|稍後補|稍後|之後再補|之後補|不需要|未定|未填)+"
+)
+
+
+def placeholder_kind(text: str) -> str | None:
+    """Return why a cell counts as unfilled, or None when it holds real content."""
+    slot = TEMPLATE_SLOT_PATTERN.search(text)
+    if slot:
+        return f"still contains the template slot `{slot.group(0)}`"
+    core = "".join(ch for ch in text if ch.isalnum()).lower()
+    if not core:
+        return "is empty or only punctuation"
+    if PLACEHOLDER_ONLY_PATTERN.fullmatch(core):
+        return "is only a placeholder word"
+    return None
+
+
+def cell_problem(column: str, text: str, minimum: int) -> str | None:
+    """Describe what is wrong with one cell, or None when it passes."""
+    kind = placeholder_kind(text)
+    if kind:
+        return f"`{column}` {kind} (「{text}」)"
+    if len(text) < minimum:
+        return (
+            f"`{column}` is too short: at least {minimum} characters, found {len(text)} "
+            f"(至少 {minimum} 字元、目前 {len(text)} 字元：「{text}」)"
+        )
+    return None
 
 
 def parse_rows(text: str) -> dict[str, tuple[str, str, str, str, int]]:
@@ -715,18 +792,14 @@ def validate_rows(
             errors.append(
                 f"Line {line_number} `{route_id}` has invalid status `{status}`."
             )
-        if len(tool) < 2 or PLACEHOLDER_PATTERN.search(tool):
-            errors.append(
-                f"Line {line_number} `{route_id}` needs a concrete tool/route."
-            )
-        if len(reason) < 12 or PLACEHOLDER_PATTERN.search(reason):
-            errors.append(
-                f"Line {line_number} `{route_id}` needs a project-specific reason."
-            )
-        if len(boundary) < 12 or PLACEHOLDER_PATTERN.search(boundary):
-            errors.append(
-                f"Line {line_number} `{route_id}` needs boundary/fallback details."
-            )
+        for column, text, minimum, need in (
+            ("tool_or_route", tool, MIN_TOOL_CHARS, "needs a concrete tool/route"),
+            ("project_reason", reason, MIN_TEXT_CHARS, "needs a project-specific reason"),
+            ("boundary_and_fallback", boundary, MIN_TEXT_CHARS, "needs boundary/fallback details"),
+        ):
+            problem = cell_problem(column, text, minimum)
+            if problem:
+                errors.append(f"Line {line_number} `{route_id}` {need}: {problem}.")
     return errors
 
 
@@ -808,11 +881,59 @@ def main() -> int:
         if not any(OPTIONAL_ROUTE_IDS[0] in error for error in validate_rows(with_optional)):
             print("ERROR: self-test did not check a present optional row.", file=sys.stderr)
             return 1
+        probe = REQUIRED_ROUTE_IDS[0]
+        good_tool, _, good_reason, good_boundary, probe_line = rows[probe]
+
+        def probe_errors(reason: str = good_reason, boundary: str = good_boundary, tool: str = good_tool) -> list[str]:
+            return validate_rows({**rows, probe: (tool, "selected", reason, boundary, probe_line)})
+
+        # Whole-cell placeholders stay rejected, including ones long enough to clear the length floor.
+        for unfilled in (
+            "待補", "TBD", "稍後補", "…", "N/A", "不需要", "not needed", "todo",
+            "待補……待補……待補……待補……", "TBD - TBD - TBD - TBD", "（稍後補）。。。。。。。。。。",
+            "………………………………………………", "------------", "pending, fill in later",
+        ):
+            for found in (probe_errors(reason=unfilled), probe_errors(boundary=unfilled)):
+                if not any(probe in error and ("placeholder" in error or "only punctuation" in error) for error in found):
+                    print(f"ERROR: self-test accepted a placeholder-only cell: {unfilled!r}", file=sys.stderr)
+                    return 1
+        # Real sentences that merely contain those words pass.
+        for sentence in (
+            "字幕稍後由聽寫產生，不需要這條路線",
+            "待補素材由使用者提供，這支片不另外找圖庫影片",
+            "這支片全程用現場收音，所以這條配音路線不需要",
+            "片長待定，但確定不會超過三分鐘所以不分段",
+            "Approval is pending for B-roll, so fill shots come from the source recording.",
+            "The TODO list in the brief names no 3D scene, so this route adds nothing.",
+        ):
+            for found in (probe_errors(reason=sentence), probe_errors(boundary=sentence)):
+                if found:
+                    print(f"ERROR: self-test rejected a real sentence: {sentence!r} -> {found}", file=sys.stderr)
+                    return 1
+        # The length floor names the minimum, the actual count, the column and the row.
+        short = "維持靜態字幕"
+        for column, found in (
+            ("project_reason", probe_errors(reason=short)),
+            ("boundary_and_fallback", probe_errors(boundary=short)),
+        ):
+            wanted = (f"Line {probe_line} `{probe}`", f"`{column}`", f"at least {MIN_TEXT_CHARS} characters",
+                      f"found {len(short)}", f"至少 {MIN_TEXT_CHARS} 字元、目前 {len(short)} 字元")
+            if len(found) != 1 or not all(part in found[0] for part in wanted):
+                print(f"ERROR: self-test length message for {column} is missing details: {found}", file=sys.stderr)
+                return 1
+        if probe_errors(reason="字" * MIN_TEXT_CHARS) or not probe_errors(reason="字" * (MIN_TEXT_CHARS - 1)):
+            print("ERROR: self-test length floor is not exactly MIN_TEXT_CHARS.", file=sys.stderr)
+            return 1
+        if not any("tool_or_route" in error for error in probe_errors(tool="X")) or probe_errors(tool="FF"):
+            print("ERROR: self-test tool_or_route floor is not MIN_TOOL_CHARS.", file=sys.stderr)
+            return 1
         print(
             "Self-test passed: "
             f"{len(rows)}/{len(REQUIRED_ROUTE_IDS)} routes assessed; "
             "incomplete catalog rejected; optional rows may be missing but are checked when present; "
-            "malformed optional rows (cells, backticks, case) and <…> template slots rejected; HTML tags allowed."
+            "malformed optional rows (cells, backticks, case) and <…> template slots rejected; HTML tags allowed; "
+            "placeholder-only cells rejected while sentences containing those words pass; "
+            f"short cells report the {MIN_TEXT_CHARS}-character floor, the actual length, the column and the row."
         )
         return 0
 

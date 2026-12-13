@@ -247,19 +247,28 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/brainstorm/SKILL.md" <<'AGENT_LAZYPACK_BRAINSTORM_SKILL_MD_0E95F5A366'
 ---
 name: brainstorm
-description: "觸發：brainstorm、$brainstorm、規劃模式、用 RDQ、需求訪談、先訪談我、先想清楚再動手。先選 Quick 或 RDQ 再實作。"
+description: "觸發：brainstorm、$brainstorm、規劃模式、用 RDQ、需求訪談、先訪談我、先想清楚再動手。先確認需求與計劃再實作。"
 metadata:
-  short-description: 先選 Quick 或 RDQ，再確認需求與計劃
-  version: "0.3.5"
+  short-description: 先確認需求與計劃（Quick 或 RDQ），同意後才實作
+  version: "0.3.7"
 ---
 
 # Brainstorm：Quick／RDQ 規劃模式
 
-把模糊想法轉成可確認的需求與可執行計劃。這是 Codex、Claude 與 AntiGravity 共用的單一規劃入口；RDQ 是內建的深度需求探索模式，不另外安裝或觸發第二個 `rdq` skill。
+把模糊想法轉成可確認的需求與可執行計劃。Codex、Claude 與 AntiGravity 共用這一個規劃入口；RDQ 是內建的深度模式，不另外安裝或觸發第二個 `rdq` skill。
 
-## 第一個問題：選擇模式
+## 開場：提案，或模式選擇題
 
-只要本 skill 被觸發，而且使用者尚未明確指定 `Quick` 或 `RDQ`，第一個主要問題固定是：
+本 skill 被觸發時，先判斷開場走哪一條；使用者已說「Quick」「用 RDQ」或等價語意就直接進該模式，下面都不用問。
+
+1. **提案開場（不問模式）**：本 skill 是自己判斷觸發的（使用者沒有點名 brainstorm、規劃模式或要求先訪談）、你會推薦 Quick、需求加上專案內容（先照 Q2 讀）已經夠你提出一版設計時，開場只有兩樣東西：
+   - 提案：用「如果交給我決定，我會這樣做」開頭，照使用者會碰到的樣子寫（看到什麼、怎麼操作、要緊的規則），三百字以內；他談過做法才寫做法上的選擇。結尾請他覺得可以就回「照這樣」。
+   - 出口：「不需要規劃的話，說『直接做』就好；想先把細節對一遍，說『先訪談』。」
+   - 他回「照這樣」：代表同意這個方向與設計。進 Quick，Q1–Q2 視為已完成、跳過 Q3–Q5，照提案寫 Q6 計劃（提案裡你自己補的仍歸「我替你決定的」），Q6.5 與 Q7 照舊。
+   - 他只改其中幾點：照改後把改過的地方回顯一次，他同意就同上；改到方向都變了，進 Quick 從 Q3 走。
+   - 他說先訪談、Quick 或 RDQ：進該模式（先訪談＝Quick 從 Q3 開始），不再出模式選擇題。
+2. **小修短路徑（不問模式）**：使用者點名 brainstorm，但要處理的是小修或微調時，先照 Q2 讀上下文；改動貼得完就直接走〈Q2.5 短路徑〉。貼不完的處理寫在 Q2.5。
+3. **模式選擇題**：其餘情況（使用者點名要規劃、自己觸發但提不出提案、或你會推薦 RDQ），第一個主要問題固定是：
 
 ```text
 這次想用哪一種規劃？
@@ -268,17 +277,18 @@ metadata:
 2. RDQ：先用四象限探索隱藏需求與風險，確認需求規格卡後再產出執行計劃；適合中大型、跨天、公開、花錢或不可逆的任務。
 ```
 
-- 根據目前任務給一句推薦理由，但選擇權留給使用者。
-- 使用者已說「Quick」「用 RDQ」或等價語意時，直接進入該模式，不重問。
+- 給一句推薦理由，選擇權留給使用者。該用 RDQ 的任務不附提案。
+- 自己觸發時在選擇題後多加一行：「不需要規劃的話，說『直接做』就好。」使用者點名要規劃時不加這行。
 - 使用者說「你決定」時：單一、可逆、半天內可完成的任務選 Quick；多產出、跨天、公開、花錢或不可逆的任務選 RDQ，並明說選擇結果。
-- 尚未進入 Quick／RDQ 時，使用者明確說「直接做」「不要規劃」，就退出本 skill，依一般任務流程處理。已進入 RDQ 後的停止語依 `rdq-method.md` 收斂成規格卡，仍須完成確認閘門。
-- 本 skill 是自己判斷觸發的（使用者沒有點名 brainstorm、規劃模式或要求先訪談）時，在選擇題後多加一行：「不需要規劃的話，說『直接做』就好。」使用者點名要規劃時不加這行。
-- 同樣是自己觸發，而且你會推薦 Quick、需求加上專案內容已經夠你提出一版設計時，在「直接做」那一行前面附上提案：用「如果交給我決定，我會這樣做」開頭，照使用者會碰到的樣子寫（看到什麼、怎麼操作、要緊的規則），三百字以內；他談過做法才寫做法上的選擇。結尾請他覺得可以就回「照這樣」。他回照這樣，代表同意這個方向與設計：進 Quick、跳過 Q3–Q5，照提案寫 Q6 計劃（提案裡你自己補的仍歸「我替你決定的」），Q7 確認照舊。該用 RDQ 的任務不附提案。
-- 使用者選擇直接做時，先用一行說出你替他決定的關鍵做法（平台、語言、媒材或工具），再開始做；這一行讓他還有機會在開工前改。
+
+三條開場共用：
+
+- 自己觸發的時機：使用者要做新東西或會動到好幾處的改動，還有會改變成品的事沒定，而且不在下面的不觸發清單裡。
+- 尚未進入 Quick／RDQ 時，使用者明確說「直接做」「不要規劃」，就退出本 skill，依一般任務流程處理；先用一行說出你替他決定的關鍵做法（平台、語言、媒材或工具），說完就開始、不另外等確認（他馬上回話就照改）；看過提案才說直接做的，照提案那一版做。已進入 RDQ 後的停止語依 `rdq-method.md` 收斂成規格卡，仍須完成確認閘門。
 - 溝通深度預設為半技術模式；使用者指定小白或工程師模式時再切換，不另外增加一次開場選擇。
 - 同一段對話裡使用者已經回絕過一次規劃，之後不要再自己觸發本 skill；他再點名才進來。
 - 下列情況不自己觸發，照一般流程做：要做的是介紹 RDQ 或規劃方法本身的簡報、文章、影片（講方法不是跑方法）；需求已經完整、「照上次那樣做」；小修改、除錯、純查詢；正在執行的任務追加調整；開工、收工、專案初始化；另一個自帶訪談的技能（例如 `agent-dev-coach`、`rightproblem-coach`、影片技能的訪談）正在進行中。
-- 一個檔案就做得完的獨立新東西（一支腳本、一次性小工具），沒交代的地方又都有明顯的預設時，也不自己觸發：直接做，做完說出做了什麼、各採用哪個預設，讓使用者指出要改的地方。
+- 一個檔案就做得完的獨立新東西（一支腳本、一次性小工具），沒交代的地方都有明顯預設時，也不自己觸發：直接做，做完說出各採用哪個預設，讓使用者指出要改的地方。
 
 ## 共用硬性閘門
 
@@ -289,7 +299,7 @@ metadata:
 - 執行會改變狀態的安裝、設定、部署、刪除或搬移。
 - 把初步假設當成已確認需求。
 
-允許：讀取相關檔案、檢查狀態、查證使用者已提出的疑問、整理方案，以及在對話中產出規格卡或計劃草稿。只有使用者明確要求保存時，才可寫入規格卡或計劃檔。
+允許：讀取相關檔案、檢查狀態、查證使用者已提出的疑問、整理方案、在對話中產出規格卡或計劃草稿。使用者明確要求保存時才寫入規格卡或計劃檔。
 
 例外：使用者明確同意的拋棄式試作（spike，用來試手感或確認做不做得到）可以先做，不寫測試、不走計劃。試作一律標成拋棄式，放在暫存位置；做完把學到的帶回規劃。要保留或接著擴充試作成果，算新需求，重新回到本閘門。
 
@@ -302,7 +312,7 @@ metadata:
 - 全程使用繁體中文。
 - 不重問對話、附件、專案規則、`HANDOFF.md` 或現有檔案已經回答的事項。
 - Quick 模式一次只問一個主要問題。
-- RDQ 模式依互動預算，可在同一輪列出最多 3 個具體選項題與 3–5 項建議，避免增加回覆輪次。
+- RDQ 模式可在同一輪列出多個選項題與建議，題數與輪數照 `rdq-method.md` 的互動預算。
 - 使用者連續說「你決定」「都可以」時停止追問，採合理預設並明列為假設。
 - 需求過大時先提出核心版本，把延伸內容列入「本次不納入」。
 
@@ -314,27 +324,19 @@ Quick 適合一般、可逆、單一產出的規劃。目標是用最少互動�
 
 若主題已明確，先用一句話回顯；否則只問：「你想規劃什麼？用一句話描述就好。」
 
-任務類型：
-
-- 新東西：新功能、新專案、新工具。
-- 解決問題：bug、錯誤、流程卡住。
-- 改善現有東西：優化、重構、變好用。
-- 還不確定：需要先找方向。
+任務類型四選一：新東西（新功能、專案、工具）、解決問題（bug、錯誤、流程卡住）、改善現有東西（優化、重構、變好用）、還不確定（需要先找方向）。
 
 ### Q2. 輕量讀取上下文
 
-依任務範圍按需讀取，不大範圍掃描：
-
-- 專案 `AGENTS.md`、`HANDOFF.md`、README 與使用者指定檔案。
-- Git 狀態與最近幾筆 commit。
-- 根目錄主要檔案與相關功能。
-- 附件、連接資料、ChatGPT Project 或目前 Agent 可用的專案內容。
+依任務範圍按需讀取，不大範圍掃描：專案 `AGENTS.md`、`HANDOFF.md`、README 與使用者指定檔案；Git 狀態與最近幾筆 commit；根目錄主要檔案與相關功能；附件、連接資料、ChatGPT Project 或目前 Agent 可用的專案內容。
 
 有既有專案或使用者指了檔案時，讀到你能說出「相關部分現在怎麼運作、這次會動到哪裡」為止再開口；讀到的東西已經回答的，不再問。
 
 ### Q2.5 短路徑：改動貼得完就不寫計劃
 
-讀完上下文後，如果這次只是小修或微調，而且實際要新增、修改的那幾行可以完整放進一則訊息：把改動直接貼出來，說明為什麼這樣改，請使用者回一句可以。貼出來的改動就是設計，他的同意就是確認；不走 Q3–Q7、不寫計劃、不做 Q6.5。同意後才動手，有行為可以測的先寫測試再改。貼不完整，或貼的時候發現會牽動別處，就回 Q3 走完整流程。
+讀完上下文後，如果這次只是小修或微調，而且實際要新增、修改的那幾行可以完整放進一則訊息：把改動直接貼出來，說明為什麼這樣改，請使用者回一句可以。貼出來的改動就是設計，他的同意就是確認；不問 Quick／RDQ、不走 Q3–Q7、不寫計劃、不做 Q6.5。同意後才動手；要加測試就和改動一起貼出，純文字或樣式的改動只做改前改後核對。
+
+貼不完整，或貼的時候發現會牽動別處：告訴使用者這次要走完整流程。還沒選過模式的先出開場的模式選擇題；選 Quick 就用一句話補上 Q1 的回顯，從 Q3 接著走（Q2 不重讀）。
 
 ### Q3. 回顯假設
 
@@ -342,8 +344,7 @@ Quick 適合一般、可逆、單一產出的規劃。目標是用最少互動�
 
 - 分清楚來源：使用者說過的照他的話寫；你自己補的標成「我的提議」並附一句理由。
 - 涉及「怎麼做出來」的選擇（平台、程式語言、函式庫、媒材、工具）時，一定要列進假設。使用者主動談做法或取捨，就把選項與你的推薦攤開；只談成果的，代表把做法交給你，由你決定並各用一行說出來。已有作品時沿用它現在用的東西。
-- 讀到的發現要寫成「這對你要的東西代表什麼」，先講最要緊的幾項，其餘說一聲還有、他要看再給。每個部分照使用者訊息裡的叫法稱呼：他自己用了檔名、函式、指令或單號，才在發現後面用括號註明出自哪個檔、哪個函式或設定；他沒用這類字眼，就照他看得到的樣子叫（登入頁、書單），不出現檔名與程式名稱。
-- 讀到會影響需求的事（限制、衝突、更省事的路）要直說，並分兩種：照他說的做達不到他要的目的，這就是你該問的問題；只是他要的東西有個極限，或還能多做一點，用一行備註帶過，範圍照他說的，不替他加大。
+- 讀到的發現寫成「這對你要的東西代表什麼」，先講最要緊的幾項，照使用者的叫法稱呼；他自己用了檔名、函式這類字眼才附出處。照他說的做達不到目的，就是你該問的問題；只是有個極限或還能多做，用一行備註帶過，不替他加大範圍。細則見 `references/quick-interview.md`〈發現怎麼寫〉。
 - 回顯內容描述的是使用者會看到的東西（畫面、頁面、表格、版面、流程）時，旁邊附幾行文字草圖，讓他看得到再修正。外觀要由使用者決定、文字草圖不夠時，可以問他要不要開〈視覺輔助〉；這個詢問單獨一則訊息，回顯留到下一則。
 - 使用者說一半以上的假設都不對，代表主題本身就抓偏了：不逐條修補、也不進 Q4，回到 Q1 重新用一句話確認他要規劃的是什麼。
 
@@ -351,25 +352,17 @@ Quick 適合一般、可逆、單一產出的規劃。目標是用最少互動�
 
 最多問 5 個會改變方案或造成返工的問題；已知事項不重問。若使用者想直接看方案，採合理預設並標示。
 
-- 使用者沒說「為什麼要做」時：需求和專案內容已經看得出用途，就用「我的理解是……」一句話說出你的判讀讓他糾正，不另外問；兩邊都看不出來才問，問你看不到的那一塊，開放式、用他的用語、不附選項（選項會把答案帶偏）。
-- 還沒定的是只有他知道的事（誰說了算、給誰用）時，點名問設計最吃重的那一兩件，並說出答案會怎麼改變你要做的東西。
-- 知道動機之後，遇到能列出選項的決定，不要只問「要哪一個？」：把每個選項具體寫出來、各自的代價，以及你會選哪個。
+- 使用者沒說「為什麼要做」時：看得出用途就用「我的理解是……」說出判讀讓他糾正；看不出來才問，開放式、不附選項。
+- 只有他知道的事（誰說了算、給誰用）點名問最吃重的一兩件，並說答案會怎麼改變成品。
+- 能列出選項的決定不要只問「要哪一個？」：寫出每個選項、各自代價與你會選哪個。這三條的細則見 `references/quick-interview.md`〈動機與選項怎麼問〉。
 - 只問答案會改變成品、而且對話與專案都沒回答的事。寫成文件、檔案放哪、要不要再查、怎麼呈現這類流程決定由你自己做，做了就說。
 - 理解完一個部分（例如它給誰用、某個功能怎麼運作）就先簡短回放那一部分，再問下一部分；回放時同樣分清楚「他說的」與「我的提議」，結尾問哪裡不對或漏了。
 
 ### Q5. 方案比較
 
-通常提出 2–3 個方案；簡單任務可只提出一個建議做法。至少包含：
+通常提出 2–3 個方案；簡單任務可只提出一個建議做法。每個方案至少寫做法、優點與限制、工作量與風險、適合情境，最後給推薦方案與理由。
 
-- 做法。
-- 優點與限制。
-- 工作量與風險。
-- 適合情境。
-- 推薦方案與理由。
-
-方案比較單獨成一則訊息：先想出幾個真的不同的做法，刪掉違背使用者動機或被既有作品排除的，剩下的寫到看得出樣子。結尾請使用者選一個，選定後才寫 Q6 計劃；使用者已把做法交給你時，直接說會用你推薦的那個。真的只有一種合理做法時，就說只有一種，並說明其他做法為什麼不適合。
-
-方案本身是看得到的東西（版面、配色、畫面結構）時，可以用〈視覺輔助〉把方案並排給使用者點選與留言；用文字就能比清楚的做法比較不要開。
+方案比較單獨成一則訊息：先想出幾個真的不同的做法，刪掉違背使用者動機或被既有作品排除的，剩下的寫到看得出樣子。結尾請使用者選一個，選定後才寫 Q6 計劃。使用者已把做法交給你時：方案只差在技術，直接說會用你推薦的那個；差在他看得到的樣子、之後每次要做的事或花費，仍請他選。真的只有一種合理做法時，就說只有一種，並說明其他做法為什麼不適合。
 
 確定方案後用白話說這件事有多大（使用者可以推翻）。規劃途中發現範圍變大，停下來說明，並建議改用 RDQ；如果其實是幾個彼此獨立的專案，說出來、和使用者排好順序，一次只規劃一個。
 
@@ -396,34 +389,17 @@ Quick 適合一般、可逆、單一產出的規劃。目標是用最少互動�
 ## 交接紀錄（給執行的 Agent）
 ```
 
-- 「全局限制」緊接在一句話版後面，把每一步都要遵守的條件（不能動的範圍、預算、期限、不可逆動作的界線）集中寫一次；後面的步驟不再逐條重複。
-- 「開工前要備齊的」列出動手前就得到位的東西：素材、帳號或權限、要用到的檔案、還等使用者決定的事。每一項標明已經有了還是還缺；缺的寫誰去補。沒有就寫「無」，不要省略這一欄。
-- 「具體步驟」每一步都寫三件事：吃進什麼、交出什麼（輸入→產出），以及怎麼算這一步做完（要做的檢查與預期看到的結果）。完成條件寫不出來的步驟就是還沒想清楚，回頭補，不留「之後再補」。
-- 「停止條件」寫明做到哪裡就收手、交回給使用者看；執行途中冒出的改善點子只記在這一欄下方的「後續想法」，本次不做。
-- 計劃本文用白話描述要解決的問題與做完後看得到的結果，不貼程式碼片段，也不在步驟裡用檔案路徑寫死做法；檔案路徑只出現在最後的「交接紀錄」，當作接手者重讀的索引。
+每一欄怎麼寫見 `references/quick-plan.md`〈各欄寫法〉，寫計劃前讀。不能省的幾條：
 
-「交接紀錄」放在計劃最後，列出本 skill 的 `SKILL.md` 路徑、規劃時讀過且實作要依據的檔案（附 commit 或修改日），以及已確認的決策全文。格式與執行端規則見 `../cross-device-sync/references/agent-execution-compatibility.md`〈Plan-Mode Handoff〉。核准執行可能會開一個只帶計劃本文的新對話，這段是新對話找回原文的唯一線索。
-
-- 「已確認的決策」只放使用者明確說過或同意的；你替他做的選擇（包括他把做法交給你時你挑的平台、語言、工具）一律放「我替你決定的（可推翻）」，不可混進已確認。
-- 「考慮過的方案與選擇」寫 Q5 的 2–3 個做法、各自代價、使用者選了哪個與理由。走開場提案（使用者回「照這樣」、跳過 Q3–Q5）這條路時，這一欄寫提案本身，並註明沒有另外比較其他做法。
+- 每一步都有輸入→產出與完成檢查；「開工前要備齊的」沒有也寫「無」；「停止條件」寫明做到哪裡收手。
+- 本文不貼程式碼；檔案路徑只出現在最後的「交接紀錄」。
+- 使用者明確說過或同意的才進「已確認的決策」；你替他選的一律放「我替你決定的（可推翻）」。
 
 ### Q6.5 接手者檢查（較大的計劃）
 
-跨天、多產出或 RDQ Full 後的計劃，交給使用者前先做一次接手者檢查；小改動跳過。告訴使用者「交出前會先請一位審閱者讀一遍，可能回來問一次問題」。
+跨天、多產出或 RDQ Full 後的計劃，交給使用者前先做一次接手者檢查；三項都不符合就跳過，交計劃時用一行說明為什麼跳過。要做時先告訴使用者「交出前會先請一位審閱者讀一遍，可能回來問一次問題」。
 
-1. 開一個沒有本次對話脈絡的新子代理，給它計劃本文（或檔案路徑）與下面這段提示（`[領域]` 填實際領域，例如軟體工程師、活動企劃、機構工程師）：
-
-   ```text
-   你是一位能幹的[領域]。有人交給你一份計劃，要你照著準備動手，而你沒辦法聯絡寫計劃的人。
-   請讀完計劃，只列出你動手前還必須問清楚的問題：也就是你得用猜的、而且猜錯會影響結果的地方。
-   每題寫出問題本身，以及答案會怎麼改變做法，依重要性排序。
-   計劃已明說交給執行者決定的、你自己就能合理決定的、只是措辭問題的，都不要列。
-   沒有重要問題就回答「沒有重要問題」。
-   ```
-
-2. 把回來的問題分三堆：對話或專案已經回答的，把答案補進計劃；合理的執行者可以自己決定、不影響成品的，你決定並標進「我替你決定的（可推翻）」；只有使用者能回答、而且會改變成品的，整理成一則訊息、最重要的放前面，一次問完。
-3. 依回答更新計劃後再交出，並附上你做了哪些決定的短清單，方便使用者邊讀邊檢查。這是檢查唯一的一輪提問，不反覆追問。
-4. 環境沒有子代理工具時，自己用「沒看過這段對話的接手者」角度讀一遍，照同樣三堆處理。
+做法：開一個沒有本次對話脈絡的新子代理（沒有子代理工具就自己用「沒看過這段對話的接手者」角度讀），只給計劃本文與 `references/builder-check.md` 的提示，請它列出動手前非問不可的問題。回來的問題分三堆處理（已回答的補進計劃、執行者能自己決定的你決定並標明、只有使用者能答的一次問完），更新計劃後再交出。這是檢查唯一的一輪提問，不反覆追問。提示全文與分堆判準見 `references/builder-check.md`，做之前讀。
 
 ### Q7. 確認
 
@@ -433,29 +409,22 @@ Quick 適合一般、可逆、單一產出的規劃。目標是用最少互動�
 2. 先修改計劃。
 3. 先保存，之後再做。
 
-只有使用者選擇或明確表示執行時，才離開 Quick 模式開始實作。
-
-在 Codex 規劃模式裡，計劃就是最終方案：請使用者直接按「是，執行此計劃」，不用另外切換模式；只有沒出現按鈕時才請他手動切回一般模式。收到執行訊息後，先照交接紀錄重讀原檔再動手。
+只有使用者選擇或明確表示執行時，才離開規劃開始實作。選 2：問清楚要改哪裡，改完只回顯改過的地方、重對檢查，再出這三個選項。選 3：照〈輸出與保存位置〉存檔後停下。Codex 規劃模式的核准按鈕與執行端重讀規則見 `references/agent-adapters.md`。
 
 ### Q7 之後：確認後怎麼接
 
-使用者確認執行後，依計劃的性質選下一站，選了就用一行告訴他：
+使用者確認執行後，照 `references/quick-plan.md`〈確認後怎麼接〉選下一站（看長相才能拍板、實作新功能、根因未明、其餘四類），選了就用一行告訴他。只用目前環境已有的技能，缺的不在規劃流程裡自行安裝。
 
-- 方案之間差在長相（版面、配色、呈現方式），要看到才拍板：先交給 `report-page` 做一頁並排比較，使用者選定後再實作。
-- 要實作新功能：一次只做一個做完就看得到的行為，讓使用者確認後再做下一個；使用者想先寫測試時交給 `tdd`。
-- 東西壞了但還不知道原因：不用規劃去猜，交給 `diagnosing-bugs` 先找根因；找到根因而且修法會改到計劃範圍時，再回本 skill 更新計劃。這也適用 Q1 被歸成「解決問題」、但其實根因未明的任務。
-- 只用目前環境已有的技能；缺少的技能不在規劃流程裡自行安裝，需要時先問使用者。
-- 實作或修復告一段落時，回到計劃的「驗收方式」與「停止條件」逐條核對並回報每一條的結果。全部通過就收手交回給使用者；途中想到的改善只記進「後續想法」，不順手多做。
+實作或修復告一段落時，回到計劃的「驗收方式」與「停止條件」逐條核對並回報每一條的結果；全部通過就收手，途中想到的改善只記進「後續想法」。
 
 ## 視覺輔助（選用）
 
 `scripts/visual_companion.py` 在本機 `127.0.0.1` 開一頁瀏覽器畫面：Agent 推方案並排或版面草圖，使用者點「選這個」並留言，結果存成 JSON 給 Agent 讀。只用 Python 標準函式庫、不連外網。
 
-- 用：Q3 回顯畫面類內容、Q5 比較看得到的方案。一題一題判斷，判準是「用看的會不會比讀文字更快懂」。第一次遇到這種題目時才問要不要開，不在開場問；他說不用就留在文字，除非他自己再提，之後不再問。
-- 不用：範圍、動機、技術選型、優缺點表這類答案是文字的問題。
+- 用在 Q3 回顯畫面類內容、Q5 比較看得到的方案；一題一題判斷「用看的會不會比讀文字更快懂」。範圍、動機、技術選型、優缺點表這類答案是文字的問題不用。
+- 第一次遇到適合的題目時才問要不要開（單獨一則訊息），不在開場問；他說不用就留在文字，除非他自己再提，之後不再問。
 - 對話裡打的字永遠是主要回饋，頁面的選擇是補充；推畫面不等於使用者核准，閘門照舊。
-- 沒有瀏覽器、伺服器起不來或使用者不想開時，退回對話裡的文字草圖，流程不變。
-- 指令、三個 Agent 的開法與安全設計見 `references/visual-companion.md`。
+- 開之前讀 `references/visual-companion.md`（指令、三個 Agent 的開法、安全設計），結束時一定 `stop`；沒有瀏覽器、起不來或使用者不想開就退回文字草圖，流程不變。
 
 ## RDQ 模式
 
@@ -473,7 +442,7 @@ RDQ 流程：
 2. 用四象限擷取已知、解答疑問、訪談隱藏需求、提出未知風險與選項。
 3. 產出一頁 `draft` 需求規格卡，用 `scripts/check_rdq_spec.py` 檢查格式後貼出，等待確認。
 4. 規格卡確認後改為 `confirmed`。
-5. 把 confirmed 規格卡當成 Quick 的已確認輸入，不重問，直接比較必要方案並產出執行計劃。
+5. 把 confirmed 規格卡當成 Quick 的已確認輸入：跳過 Q1–Q4，從 Q5 接。只有一種合理做法就直接寫 Q6 計劃；做法真的不同、會改變成本或成果時才照 Q5 單獨比較並等他選（這一次不算在 RDQ 的打擾次數裡）。
 6. RDQ Full 的執行計劃在交出前做 Q6.5 接手者檢查。
 7. 等使用者確認執行計劃後才實作或交棒。
 
@@ -481,59 +450,40 @@ RDQ 流程：
 
 ## 機構工程領域
 
-RDQ 原始來源中的 `lesson` 教材領域已移除，替換為 `mechanical` 機構工程與產品開發領域。當任務涉及下列內容時讀取題庫的 `mechanical` 段：
-
-- 機構設計、產品結構、外觀件、內部堆疊或介面。
-- 材料、製程、表面處理、成本、重量、厚度或強度取捨。
-- 公差分析、基準、配合、裝配、DFM／DFA 或供應商可製造性。
-- EVT／DVT／PVT／MP、可靠度、測試、失效分析、DFMEA、ECN／ECR。
-- 2D／3D、BOM、規格、設計審查或量產問題。
-
-跨領域任務以主要交付物選一個主領域，再從其他段落補充最多一個真正會導致返工的問題。
+原始來源的 `lesson` 教材領域已換成 `mechanical`。任務涉及機構設計、材料製程、公差與裝配、EVT～MP 的測試與失效分析、圖面與 BOM 時讀題庫的 `mechanical` 段（判斷清單見 `references/rdq-question-bank.md`〈什麼任務算 mechanical〉）。跨領域任務以主要交付物選一個主領域，再從其他段落補最多一個真正會導致返工的問題。
 
 ## 輸出與保存位置
 
-所有內容預設先完整顯示在對話中。只有使用者要求保存時才寫檔：
+所有內容預設先完整顯示在對話中，使用者要求保存時才寫檔。專案已有規劃目錄或使用者指定位置就沿用；否則：
 
-- Quick 計劃：`100_Todo/projects/brainstorm/YYYY-MM-DD-[主題].md`
+- Quick 計劃與 RDQ 後續計劃：`100_Todo/projects/brainstorm/YYYY-MM-DD-[主題].md`
 - RDQ 規格卡：`100_Todo/projects/brainstorm/rdq/RDQ-spec-[主題]-YYYYMMDD.md`
-- RDQ 後續計劃：`100_Todo/projects/brainstorm/YYYY-MM-DD-[主題].md`
 
-若專案已有明確規劃目錄或使用者指定位置，沿用該位置。不要在專案根目錄建立 `plans/` 或 `rdq/`。
+不要在專案根目錄建立 `plans/` 或 `rdq/`。
 
 ## Agent execution notes
 
-- Shared steps: 三個 Agent 共用相同的 Quick／RDQ 選擇題、硬性閘門、RDQ 四象限、機構工程題庫、規格卡、計劃格式與驗收標準。
-- 判斷執行環境: 目前是哪個 Agent、是否在規劃模式，依系統訊息與這次對話實際可用的工具判斷；不以專案裡有沒有 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md` 或某個技能資料夾來推論，因為三個 Agent 共用同一份專案檔。
-- Q6.5 接手者檢查: Claude 用 Agent／Task 工具開新子代理；Codex 與 AntiGravity 有原生子代理或可用 `claude -p`／`codex exec`／`agy -p` 非互動互調時用之，只帶計劃本文與檢查提示；都不可用時照 Q6.5 第 4 步自己讀。三者的分堆方式與一輪提問上限相同。
-- Codex adapter: 有結構化提問 UI 時可用；沒有時使用純文字編號選項。訪談與計劃在規劃模式進行、不寫檔。Codex 不在規劃模式時，提醒使用者一次怎麼切到規劃模式（用 Codex 的模式切換；確切操作以當下介面為準），不重複催；使用者不切也可以繼續訪談，但在使用者確認計劃之前不寫任何檔。確認閘門依 Q7 交給「是，執行此計劃」按鈕，執行端先讀交接紀錄。`agents/openai.yaml` 只提供 Codex／ChatGPT UI metadata，不改變共用流程。
-- Claude adapter: 可使用原生結構化單選／多選提問能力；不可把該工具名稱寫成共用流程的必要依賴。使用 Claude Code 規劃模式且使用者選了會清除上下文的核准選項時，同樣先照交接紀錄重讀原檔。專案狀態以 `AGENTS.md` 與薄 `CLAUDE.md` adapter 為準。
-- AntiGravity adapter: 使用可用的原生選項介面；沒有時使用相同的純文字編號格式。專案狀態以 `AGENTS.md` 與 `GEMINI.md` 入口為準。
-- 視覺輔助: 三個 Agent 共用 `scripts/visual_companion.py`；Claude 直接 `start`（自己丟到背景），Codex 與 AntiGravity 遇到背景行程被回收時改用 `start --foreground` 搭配可長駐的終端機或背景執行機制；都不行就退回文字草圖。細節見 `references/visual-companion.md`〈三個 Agent 怎麼開〉。
+- Shared steps: 三個 Agent 共用同一套開場判斷、硬性閘門、RDQ 四象限、題庫、規格卡、計劃格式與驗收標準。
+- Codex adapter、Claude adapter、AntiGravity adapter（怎麼判斷執行環境、提問介面、規劃模式與核准按鈕、Q6.5 子代理、視覺輔助的開法）：見 `references/agent-adapters.md`，要用到這幾樣而不確定該環境怎麼做時讀。
 - Fallback: 任一 Agent 缺少結構化 UI 或本機檔案權限時，仍在同一則訊息提供簡潔編號選項，並把規格卡與計劃完整貼在對話中。
-- Verification: 三個 Agent 都必須先取得 Quick／RDQ 選擇；RDQ 輸出相同欄位的規格卡；確認前不得修改狀態；已確認內容不得被下游重問。
+- Verification: 同一個任務在三個 Agent 走同一條開場；RDQ 輸出相同欄位的規格卡；確認前不得修改狀態；收到執行訊息後先照交接紀錄重讀原檔；已確認內容不得被下游重問。
 
 ## 自我檢查
 
 交付規格卡或計劃前確認：
 
-- 已詢問 Quick／RDQ，或使用者已明確指定模式。
+- 開場走對了路：提案開場與 Q2.5 短路徑沒有多問 Quick／RDQ；其餘情況已問過，或使用者已明確指定模式。
 - 沒有把 `RDQ Lite／Full` 當成第二次模式選擇題。
 - 沒有重問已知事項。
-- Quick 步驟通常為 3–8 步；RDQ 規格卡可在一個螢幕掃完。
-- 沒有未標示的 TBD、矛盾或無法驗收的描述。
-- 已列出本次不包含與必要風險。
-- 計劃最後有交接紀錄，列出的檔案路徑實際存在。
-- 計劃開頭有「全局限制」；有「開工前要備齊的」（沒有也寫「無」）；每一步都有「輸入→產出」與完成檢查；有「停止條件」，後續想法只列不做。
-- 計劃本文沒有程式碼片段，檔案路徑只出現在交接紀錄。
-- 你自己做的選擇都在「我替你決定的（可推翻）」，沒有混進「已確認的決策」；涉及平台、語言或媒材時有明說。
+- RDQ 規格卡可在一個螢幕掃完。
+- 計劃逐欄對過 `references/quick-plan.md`〈交出前逐欄檢查〉。
 - 使用者沒說過動機時：看得出用途的，有用「我的理解是」說出來讓他糾正；看不出來的，有先開放式問過。
 - 沒有因為「他可能還需要更多」就加大範圍；多出來的只寫一行備註。
 - 走 Q2.5 短路徑時，貼出的是完整改動，使用者同意後才動手。
 - 方案比較是單獨一則訊息，使用者選定（或把做法交給你、或對開場提案回了「照這樣」）之後才寫計劃。
 - 較大的計劃已做 Q6.5 接手者檢查，或說明為什麼跳過。
 - 機構工程任務使用 `mechanical`，沒有套用原始 `lesson` 教材題庫。
-- RDQ 規格卡貼出前跑過 `python3 "{{SYNC_ROOT}}/skills/brainstorm/scripts/check_rdq_spec.py" -`（從標準輸入餵卡片全文），結果是 `RESULT ok`；交棒或產出計劃前對存檔的卡片加 `--expect-status confirmed`。
+- RDQ 規格卡貼出前跑過 `python3 "{{SYNC_ROOT}}/skills/brainstorm/scripts/check_rdq_spec.py" -`（從標準輸入餵卡片全文），結果是 `RESULT ok`；交棒或產出計劃前對 confirmed 的卡片加 `--expect-status confirmed`（沒存檔就一樣從標準輸入餵）。
 - 使用者確認前沒有寫檔或執行會改變狀態的動作（視覺輔助的工作階段資料夾是規劃用暫存，不算）。
 - 開過視覺輔助的話，結束時已 `stop` 並確認回報 `server-stopped`、`port_released: true`（`not-found` 或 `stop-failed` 都不算停好）。
 
@@ -547,12 +497,136 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/agents/openai.yaml")"
 cat > "{{SYNC_ROOT}}/skills/brainstorm/agents/openai.yaml" <<'AGENT_LAZYPACK_BRAINSTORM_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
   display_name: "Brainstorm — Quick / RDQ"
-  short_description: "先選 Quick 或 RDQ，再確認需求與執行計劃"
-  default_prompt: "Use $brainstorm to ask me whether to use Quick or RDQ, then produce a confirmed requirement and plan before implementation."
+  short_description: "先確認需求與執行計劃（Quick 或 RDQ），同意後才實作"
+  default_prompt: "Use $brainstorm to plan with me in Quick or RDQ mode, then produce a confirmed requirement and plan before implementation."
 
 policy:
   allow_implicit_invocation: true
 AGENT_LAZYPACK_BRAINSTORM_AGENTS_OPENAI_YAML_DEB9755D27
+
+# brainstorm/references/agent-adapters.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/references/agent-adapters.md")"
+cat > "{{SYNC_ROOT}}/skills/brainstorm/references/agent-adapters.md" <<'AGENT_LAZYPACK_BRAINSTORM_REFERENCES_AGENT_ADAPTERS_MD_D28064CDC9'
+# 三個 Agent 的 adapter
+
+共用流程在 `SKILL.md`；這裡只寫 Codex、Claude、AntiGravity 各自不同的地方。要用到提問介面、規劃模式的核准、Q6.5 子代理或視覺輔助，而不確定目前環境怎麼做時讀。
+
+## 共用
+
+- 判斷執行環境: 目前是哪個 Agent、是否在規劃模式，依系統訊息與這次對話實際可用的工具判斷；不以專案裡有沒有 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md` 或某個技能資料夾來推論，因為三個 Agent 共用同一份專案檔。
+- Shared steps: 三個 Agent 共用相同的開場判斷（提案開場、小修短路徑或 Quick／RDQ 選擇題）、硬性閘門、RDQ 四象限、機構工程題庫、規格卡、計劃格式與驗收標準。
+- 重讀規則：核准後換了新對話、清過上下文或換了 Agent，動手前先照交接紀錄重讀原檔；同一段對話接著做、檔案剛讀過就不必重讀。
+- 交接紀錄的格式與執行端規則見 `../../cross-device-sync/references/agent-execution-compatibility.md`〈Plan-Mode Handoff〉。
+
+## 各 Agent
+
+- Codex adapter: 有結構化提問 UI 時可用；沒有時使用純文字編號選項。訪談與計劃在規劃模式進行、不寫檔。Codex 不在規劃模式時，提醒使用者一次怎麼切到規劃模式（用 Codex 的模式切換；確切操作以當下介面為準），不重複催；使用者不切也可以繼續訪談，但在使用者確認計劃之前不寫任何檔。確認閘門依 Q7 交給「是，執行此計劃」按鈕：規劃模式裡計劃就是最終方案，請使用者直接按，不用另外切換模式；只有沒出現按鈕時才請他手動切回一般模式。執行端先讀交接紀錄。`agents/openai.yaml` 只提供 Codex／ChatGPT UI metadata，不改變共用流程。
+- Claude adapter: 可使用原生結構化單選／多選提問能力；不可把該工具名稱寫成共用流程的必要依賴。使用 Claude Code 規劃模式且使用者選了會清除上下文的核准選項時，同樣先照交接紀錄重讀原檔。專案狀態以 `AGENTS.md` 與薄 `CLAUDE.md` adapter 為準。
+- AntiGravity adapter: 使用可用的原生選項介面；沒有時使用相同的純文字編號格式。專案狀態以 `AGENTS.md` 與 `GEMINI.md` 入口為準。
+
+## Q6.5 與視覺輔助
+
+- Q6.5 接手者檢查: Claude 用 Agent／Task 工具開新子代理；Codex 與 AntiGravity 有原生子代理或可用 `claude -p`／`codex exec`／`agy -p` 非互動互調時用之，只帶計劃本文與檢查提示；都不可用時照 `builder-check.md`〈步驟〉第 4 步自己讀。三者的分堆方式與一輪提問上限相同。
+- 視覺輔助: 三個 Agent 共用 `scripts/visual_companion.py`；Claude 直接 `start`（自己丟到背景），Codex 與 AntiGravity 遇到背景行程被回收時改用 `start --foreground` 搭配可長駐的終端機或背景執行機制；都不行就退回文字草圖。細節見 `references/visual-companion.md`〈三個 Agent 怎麼開〉。
+
+## Fallback 與驗證
+
+- Fallback: 任一 Agent 缺少結構化 UI 或本機檔案權限時，仍在同一則訊息提供簡潔編號選項，並把規格卡與計劃完整貼在對話中。
+- Verification: 同一個任務在三個 Agent 走同一條開場（提案開場與 Q2.5 短路徑不問 Quick／RDQ，其餘先取得 Quick／RDQ 選擇）；RDQ 輸出相同欄位的規格卡；確認前不得修改狀態；已確認內容不得被下游重問。
+AGENT_LAZYPACK_BRAINSTORM_REFERENCES_AGENT_ADAPTERS_MD_D28064CDC9
+
+# brainstorm/references/builder-check.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/references/builder-check.md")"
+cat > "{{SYNC_ROOT}}/skills/brainstorm/references/builder-check.md" <<'AGENT_LAZYPACK_BRAINSTORM_REFERENCES_BUILDER_CHECK_MD_7C4726113C'
+# Q6.5 接手者檢查：提示與分堆
+
+`SKILL.md`〈Q6.5〉說明什麼時候做（跨天、多產出或 RDQ Full 後的計劃；小改動跳過）。做之前先告訴使用者「交出前會先請一位審閱者讀一遍，可能回來問一次問題」。
+
+## 步驟
+
+1. 開一個沒有本次對話脈絡的新子代理，給它計劃本文（或檔案路徑）與下面這段提示（`[領域]` 填實際領域，例如軟體工程師、活動企劃、機構工程師）：
+
+   ```text
+   你是一位能幹的[領域]。有人交給你一份計劃，要你照著準備動手，而你沒辦法聯絡寫計劃的人。
+   請讀完計劃，只列出你動手前還必須問清楚的問題：也就是你得用猜的、而且猜錯會影響結果的地方。
+   每題寫出問題本身，以及答案會怎麼改變做法，依重要性排序。
+   計劃已明說交給執行者決定的、你自己就能合理決定的、只是措辭問題的，都不要列。
+   沒有重要問題就回答「沒有重要問題」。
+   ```
+
+2. 把回來的問題分三堆：對話或專案已經回答的，把答案補進計劃；合理的執行者可以自己決定、不影響成品的，你決定並標進「我替你決定的（可推翻）」；只有使用者能回答、而且會改變成品的，整理成一則訊息、最重要的放前面，一次問完。
+3. 依回答更新計劃後再交出，並附上你做了哪些決定的短清單，方便使用者邊讀邊檢查。這是檢查唯一的一輪提問，不反覆追問。
+4. 環境沒有子代理工具時，自己用「沒看過這段對話的接手者」角度讀一遍，照同樣三堆處理。
+
+## 三個 Agent 怎麼開子代理
+
+- Q6.5 接手者檢查: Claude 用 Agent／Task 工具開新子代理；Codex 與 AntiGravity 有原生子代理或可用 `claude -p`／`codex exec`／`agy -p` 非互動互調時用之，只帶計劃本文與檢查提示；都不可用時照上面〈步驟〉第 4 步自己讀。三者的分堆方式與一輪提問上限相同。
+AGENT_LAZYPACK_BRAINSTORM_REFERENCES_BUILDER_CHECK_MD_7C4726113C
+
+# brainstorm/references/quick-interview.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/references/quick-interview.md")"
+cat > "{{SYNC_ROOT}}/skills/brainstorm/references/quick-interview.md" <<'AGENT_LAZYPACK_BRAINSTORM_REFERENCES_QUICK_INTERVIEW_MD_9993F64545'
+# Quick 訪談細則：發現怎麼寫、動機與選項怎麼問
+
+`SKILL.md`〈Q3〉〈Q4〉各留了一行摘要；這裡是完整寫法。第一次跑 Quick、或回顯與提問寫得不順時讀。
+
+## 發現怎麼寫（Q3）
+
+- 讀到的發現要寫成「這對你要的東西代表什麼」，先講最要緊的幾項，其餘說一聲還有、他要看再給。每個部分照使用者訊息裡的叫法稱呼：他自己用了檔名、函式、指令或單號，才在發現後面用括號註明出自哪個檔、哪個函式或設定；他沒用這類字眼，就照他看得到的樣子叫（登入頁、書單），不出現檔名與程式名稱。
+- 讀到會影響需求的事（限制、衝突、更省事的路）要直說，並分兩種：照他說的做達不到他要的目的，這就是你該問的問題；只是他要的東西有個極限，或還能多做一點，用一行備註帶過，範圍照他說的，不替他加大。
+
+## 動機與選項怎麼問（Q4）
+
+- 使用者沒說「為什麼要做」時：需求和專案內容已經看得出用途，就用「我的理解是……」一句話說出你的判讀讓他糾正，不另外問；兩邊都看不出來才問，問你看不到的那一塊，開放式、用他的用語、不附選項（選項會把答案帶偏）。
+- 還沒定的是只有他知道的事（誰說了算、給誰用）時，點名問設計最吃重的那一兩件，並說出答案會怎麼改變你要做的東西。
+- 知道動機之後，遇到能列出選項的決定，不要只問「要哪一個？」：把每個選項具體寫出來、各自的代價，以及你會選哪個。
+
+## 回顯或方案是看得到的東西時（Q3、Q5）
+
+要不要用瀏覽器並排給使用者看、什麼時候問，照 `SKILL.md`〈視覺輔助（選用）〉；開之前讀 `visual-companion.md`〈什麼時候開〉。這裡不另外寫一份判準。
+AGENT_LAZYPACK_BRAINSTORM_REFERENCES_QUICK_INTERVIEW_MD_9993F64545
+
+# brainstorm/references/quick-plan.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/references/quick-plan.md")"
+cat > "{{SYNC_ROOT}}/skills/brainstorm/references/quick-plan.md" <<'AGENT_LAZYPACK_BRAINSTORM_REFERENCES_QUICK_PLAN_MD_6896D6E513'
+# Quick 計劃：各欄寫法、交出前檢查與確認後分流
+
+`SKILL.md`〈Q6〉列了計劃的欄位與不能省的幾條；這裡是完整寫法。寫 Q6 計劃前讀〈各欄寫法〉，交出前對〈交出前逐欄檢查〉，使用者確認執行後看〈確認後怎麼接〉。
+
+## 各欄寫法
+
+- 「全局限制」緊接在一句話版後面，把每一步都要遵守的條件（不能動的範圍、預算、期限、不可逆動作的界線）集中寫一次；後面的步驟不再逐條重複。
+- 「開工前要備齊的」列出動手前就得到位的東西：素材、帳號或權限、要用到的檔案、還等使用者決定的事。每一項標明已經有了還是還缺；缺的寫誰去補。沒有就寫「無」，不要省略這一欄。
+- 「具體步驟」每一步都寫三件事：吃進什麼、交出什麼（輸入→產出），以及怎麼算這一步做完（要做的檢查與預期看到的結果）。完成條件寫不出來的步驟就是還沒想清楚，回頭補，不留「之後再補」。
+- 「停止條件」寫明做到哪裡就收手、交回給使用者看；執行途中冒出的改善點子只記在這一欄下方的「後續想法」，本次不做。
+- 計劃本文用白話描述要解決的問題與做完後看得到的結果，不貼程式碼片段，也不在步驟裡用檔案路徑寫死做法；檔案路徑只出現在最後的「交接紀錄」，當作接手者重讀的索引。
+
+「交接紀錄」放在計劃最後，照 Plan-Mode Handoff 的四欄寫：第一步（先重讀下面兩項再動手）、本 skill 的 `SKILL.md` 路徑（用執行端實際讀得到的路徑）、規劃時讀過且實作要依據的檔案（附 commit 或修改日），以及已確認的決策全文。決策全文在「已確認的決策」已經寫過時，交接紀錄寫「見〈已確認的決策〉全文」即可，不抄第二份。RDQ 規格卡沒有存檔時，把 confirmed 卡片全文貼在交接紀錄裡並標「只存在對話中」。格式與執行端規則見 `../../cross-device-sync/references/agent-execution-compatibility.md`〈Plan-Mode Handoff〉。核准執行可能會開一個只帶計劃本文的新對話，這段是新對話找回原文的唯一線索。
+
+- 「已確認的決策」只放使用者明確說過或同意的；你替他做的選擇（包括他把做法交給你時你挑的平台、語言、工具）一律放「我替你決定的（可推翻）」，不可混進已確認。分界：Q3 回顯時標成「我的提議」而他沒有特別回應的、開場提案裡你自己補的而他只回「照這樣」的、RDQ 規格卡「待確認假設」裡你猜的預設值，仍放「我替你決定的」；他親口選的方案、他修正過或明說同意的那幾條才進已確認。
+- 「考慮過的方案與選擇」寫 Q5 的 2–3 個做法、各自代價、使用者選了哪個與理由。走開場提案（使用者回「照這樣」、跳過 Q3–Q5）這條路時，這一欄寫提案本身，並註明沒有另外比較其他做法；因為沒經過 Q5，在「一句話版」後面補一句這件事有多大。
+
+## 交出前逐欄檢查
+
+- 計劃最後有交接紀錄，列出的檔案路徑實際存在。
+- 計劃開頭有「全局限制」；有「開工前要備齊的」（沒有也寫「無」）；每一步都有「輸入→產出」與完成檢查；有「停止條件」，後續想法只列不做。
+- 計劃本文沒有程式碼片段，檔案路徑只出現在交接紀錄。
+- 你自己做的選擇都在「我替你決定的（可推翻）」，沒有混進「已確認的決策」；涉及平台、語言或媒材時有明說。
+- Quick 步驟通常為 3–8 步（RDQ 規格卡另看是否一個螢幕掃得完）。
+- 沒有未標示的 TBD、矛盾或無法驗收的描述。
+- 已列出本次不包含與必要風險。
+
+## 確認後怎麼接
+
+使用者確認執行後，依計劃的性質選下一站，選了就用一行告訴他：
+
+- 方案之間差在長相（版面、配色、呈現方式），要看到才拍板：先交給 `report-page` 做一頁並排比較，使用者選定後再實作。
+- 要實作新功能：一次只做一個做完就看得到的行為，讓使用者確認後再做下一個；使用者想先寫測試時交給 `tdd`。
+- 東西壞了但還不知道原因：不用規劃去猜，交給 `diagnosing-bugs` 先找根因；找到根因而且修法會改到計劃範圍時，再回本 skill 更新計劃。這也適用 Q1 被歸成「解決問題」、但其實根因未明的任務。
+- 其餘（文件、活動、不寫程式而是帶使用者自己操作的計劃）：照計劃的步驟一步一步產出，每一步做完對它的完成檢查。
+- 只用目前環境已有的技能；缺少的技能不在規劃流程裡自行安裝，需要時先問使用者。
+- 實作或修復告一段落時，回到計劃的「驗收方式」與「停止條件」逐條核對並回報每一條的結果。全部通過就收手交回給使用者；途中想到的改善只記進「後續想法」，不順手多做。
+AGENT_LAZYPACK_BRAINSTORM_REFERENCES_QUICK_PLAN_MD_6896D6E513
 
 # brainstorm/references/rdq-method-positioning.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-method-positioning.md")"
@@ -611,10 +685,11 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-method.md" <<'AGENT_LAZYPA
 
 | 內部模式 | 適用情況 | 訪談 | 建議 | 確認 |
 |---|---|---|---|---|
-| RDQ Lite | 單一成品、半天內可完成 | 1 輪，最多 3 題 | 同輪 3–5 項 | 1 次規格卡確認 |
+| RDQ Lite | 單一成品、製作工作量半天內可完成 | 1 輪，最多 3 題 | 同輪 3–5 項 | 1 次規格卡確認 |
 | RDQ Full | 多產出、跨天、公開、花錢或不可逆 | 最多 2 輪，每輪最多 4 題 | 可獨立 1 輪 | 1 次規格卡確認 |
 
 - 打擾使用者的次數（不算 Brainstorm 開頭的模式選擇與後面的計劃確認）：Lite 共 2 次（訪談連同建議 1 次＋規格卡確認 1 次）；Full 共 3 次（訪談、建議、確認各 1 次），第一輪開出新分支要加第二輪時，把象限Ⅳ建議併進第二輪，總數仍是 3 次。
+- 「半天內」看的是做出成品要花的工夫，不是活動或成品本身多長。訪談後才知道要花錢、公開或不可逆時，可以從 Lite 改判 Full（改一次、不回頭問使用者）。
 - 判斷不出 Lite 還是 Full 時用 Lite，把拿不準的那個面向多出一題放進第一輪。
 - Full 第二輪只在第一輪答案開啟新分支時使用。
 - 一輪內過半答案為「都可以／你決定」時停止追加訪談。
@@ -642,7 +717,7 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-method.md" <<'AGENT_LAZYPA
 - 專案 `AGENTS.md`、薄 `CLAUDE.md`／`GEMINI.md` 入口、README、設定檔與 `HANDOFF.md`。
 - 當前相關檔案與既有 RDQ 規格卡。
 
-回顯目標、對象、產出與限制。語音輸入中推測還原的人名、日期、數字、檔名與路徑必須醒目標示。
+回顯目標、對象、產出與限制；回顯與象限Ⅱ的解答放在第一輪訪談那一則訊息的開頭，不單獨發一則等回覆（零題坍縮時放在規格卡前面）。語音輸入中推測還原的人名、日期、數字、檔名與路徑必須醒目標示。
 
 ### 2. 象限Ⅱ：先解答疑問
 
@@ -701,7 +776,9 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-method.md" <<'AGENT_LAZYPA
 
 1. 照這份需求繼續規劃。
 2. 有地方要改。
-3. RDQ Full 才可選擇再問一輪。
+3. 再問一輪（只有 RDQ Full 而且只用過一輪訪談時才列這一項）。
+
+使用者沒說過為什麼要做時，把你對動機的判讀寫成一條待確認假設（「我的理解是……」），不另外開一題問。
 
 請使用者確認時，點名請他特別看三處：待確認假設（你替他猜的預設值）、本次不納入、粗體的人名日期數字檔名（語音輸入的同音錯字最後在這裡被抓到）。
 
@@ -716,11 +793,12 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-method.md" <<'AGENT_LAZYPA
 confirmed 規格卡是後續計劃的唯一需求輸入：
 
 - 不重問已確認事項。
-- 只在不同做法會實質改變成本、風險或成果時比較方案。
+- 從 Quick 的 Q5 接（Q1–Q4 不做）。只在不同做法會實質改變成本、風險或成果時比較方案並等使用者選；這一次不算在上面的打擾次數裡。只有一種合理做法就直接寫計劃。
+- 規格卡「待確認假設」裡你猜的預設值，在計劃裡放「我替你決定的（可推翻）」。
 - 產出執行計劃並等待第二個確認閘門。
 - 只有計劃也獲得確認，才開始實作或交給下游技能。
 - 要交給的下游技能必須是目前環境真的裝著的（看可用技能清單）；沒有就由計劃自己執行，不假設某個技能存在。
-- 規格卡存在檔案裡時，產出計劃或交棒前跑 `python3 "{{SYNC_ROOT}}/skills/brainstorm/scripts/check_rdq_spec.py" <檔> --expect-status confirmed`，不是 `RESULT ok` 就停下來找使用者確認。
+- 產出計劃或交棒前跑 `python3 "{{SYNC_ROOT}}/skills/brainstorm/scripts/check_rdq_spec.py" <檔> --expect-status confirmed`（規格卡沒存檔就把 `<檔>` 換成 `-`，從標準輸入餵卡片全文），不是 `RESULT ok` 就停下來找使用者確認。沒存檔的卡片全文要貼進計劃的交接紀錄。
 - 專案 `HANDOFF.md` 不在這一步寫；規格卡路徑與下一步由收工流程記錄。
 
 交棒聲明：
@@ -749,6 +827,7 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-question-bank.md" <<'AGENT
 ## 目錄
 
 - [領域判定](#領域判定)
+- [什麼任務算 mechanical](#什麼任務算-mechanical)
 - [研習、演講與內部訓練](#研習演講與內部訓練)
 - [簡報與投影片](#簡報與投影片)
 - [機構工程與產品開發](#機構工程與產品開發)
@@ -776,6 +855,16 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/rdq-question-bank.md" <<'AGENT
 | 以上皆非或尚不明確 | `general` | 通用 |
 
 跨領域任務以主要交付物為主，另一段只補充會導致返工的問題。無法判斷時用通用段，優先確認產出形態與成功標準。
+
+## 什麼任務算 mechanical
+
+任務涉及下列內容時，領域取 `mechanical`、讀〈機構工程與產品開發〉段：
+
+- 機構設計、產品結構、外觀件、內部堆疊或介面。
+- 材料、製程、表面處理、成本、重量、厚度或強度取捨。
+- 公差分析、基準、配合、裝配、DFM／DFA 或供應商可製造性。
+- EVT／DVT／PVT／MP、可靠度、測試、失效分析、DFMEA、ECN／ECR。
+- 2D／3D、BOM、規格、設計審查或量產問題。
 
 ## 研習、演講與內部訓練
 
@@ -1021,8 +1110,10 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/source-adaptation.md" <<'AGENT
 - 授權紀錄：原始說明標示雷小蒙版本為 CC BY-NC-SA 4.0；`obra/superpowers` 為 MIT。現行檔案只保存三 Agent 共用的改編流程與摘要，不複製原始安裝全文。
 - `obra/superpowers` 深度核對：2026-11-29 對 `skills/brainstorming/`（`SKILL.md`、`builder-check-prompt.md`、`visual-companion.md`）核對 commit `22f0b463e7a5e579904dd6211a520321035526f7`（v7.0.2）。以自己的話補進：自動觸發時的一行「直接做」提示與直接做前說出關鍵做法、拋棄式試作例外、「聽起來不錯」不等於核准、讀到能說出現況再開口、先開放式問動機、可列選項時附代價與推薦、流程決定自己做、分段回放、方案比較單獨一則並等使用者選、範圍變大或拆成獨立專案、計劃分開「已確認」與「我替你決定的」、接手者檢查（Q6.5，提示為改寫）。
 - 2026-12-13 核對 commit `522986dabe61efd8bee711a6ffe30df679cf6195`（v7.1.0），以自己的話補進（0.3.5）：自己觸發時附一版「如果交給我決定」的提案，使用者回「照這樣」就直接寫計劃；改動貼得完就以貼出的改動為確認對象（Q2.5 短路徑）；單檔獨立小工具且預設明顯時不自己觸發；發現用使用者的叫法寫、分「該問的問題」與「一行備註」；看得出用途時說出判讀而不是問；只有他知道的事點名問一兩件；視覺輔助的詢問單獨一則、被回絕後不再問。視覺輔助程式補鍵盤操作與 `aria-pressed`（自己寫，未沿用上游 `helper.js`）、`--dir` 空字串報錯。
+- 2026-12-13 第二輪（0.3.6）：`SKILL.md` 瘦身到 20,000 bytes 以下，細則移到 `quick-plan.md`、`quick-interview.md`、`builder-check.md`、`agent-adapters.md` 與題庫〈什麼任務算 mechanical〉；視覺輔助 `push` 不再替打錯的 `--dir` 建立資料夾、選項裡的連結與 `<summary>` 不再切換外層選項、片段連結跟著主題色，並補上用 playwright 在瀏覽器實跑的測試。
+- 2026-12-13 第二輪審查後（0.3.7）：視覺輔助的 `read`、`status`、`stop`、`push` 對不是工作階段的資料夾回同一種 `not-found`；`stop` 重複執行回 `server-stopped`；`screens/` 是符號連結時拒絕；選項裡的文字輸入、連結與 `<details>` 不觸發選取。
 - 2026-12-13 不跟：設計文件「只 commit 指定路徑」的指令（本 skill 不 commit 設計文件，commit 規則由全域規則管）；Cursor 自動改前景（三個 Agent 不含 Cursor，`start --foreground` 已涵蓋）；`.card-image` 直向堆疊（本版沒有這個樣式，卡片本來就是直向排列，草圖區塊自帶捲動）。
-- 不跟：上游「需求很清楚就直接做、不問模式」（本 skill 固定先問 Quick／RDQ，見下方〈使用者專屬調整〉）；設計文件固定寫進 `docs/superpowers/specs/` 並 commit（本 skill 只在使用者要求時保存到 `100_Todo/projects/brainstorm/`）；交棒給上游 `writing-plans`（本 skill 的 Q6 計劃即為對等產出）。
+- 不跟：上游「需求很清楚就直接做、不問模式」（本 skill 除提案開場與 Q2.5 短路徑外仍先問 Quick／RDQ，見下方〈使用者專屬調整〉）；設計文件固定寫進 `docs/superpowers/specs/` 並 commit（本 skill 只在使用者要求時保存到 `100_Todo/projects/brainstorm/`）；交棒給上游 `writing-plans`（本 skill 的 Q6 計劃即為對等產出）。
 - 視覺輔助（visual companion）：2026-11-29 Arry 核准後**參考上游概念自製**本機輕量版 `scripts/visual_companion.py`（Python 標準函式庫，測試在 `tests/test_visual_companion.py`），未沿用上游 `server.cjs`、`helper.js`、`frame-template.html`、`start-server.sh`／`stop-server.sh` 的程式碼，上游腳本只讀不執行，因此不需附上游 MIT 授權檔。用法見 `visual-companion.md`。和上游刻意不同的地方：只綁 `127.0.0.1`、不提供 `--host`；用輪詢取代 WebSocket；畫面依檔名序號（`NNNN-名稱.html`）而不是修改時間決定最新（Google Drive 的 mtime 不可靠）；回饋改成「點選＋留言＋送出」並依畫面分開保存在 `state/feedback.json`，推新畫面不刪舊回饋；外部網路由 CSP 擋下（上游範例用 Unsplash 圖片，本版改放 `files/`）。
 - 視覺輔助對上游踩坑的處理（對應核對報告 B 級 10 條）：
   - 1-1 金鑰：每個工作階段一把隨機金鑰，網址 `?key=` 或 HttpOnly＋SameSite=Strict cookie 才放行，常數時間比對；另加 Host 檢查（擋 DNS rebinding）與 POST 的 Origin、JSON 型別、64 KB 上限。金鑰與 `server.json` 權限 600。
@@ -1067,7 +1158,7 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/source-adaptation.md" <<'AGENT
 
 ## 使用者專屬調整
 
-- 每次觸發且未指定模式時，第一個問題固定詢問 Quick 或 RDQ。
+- 未指定模式時，第一個問題固定詢問 Quick 或 RDQ；兩個例外不問（2026-12-13 Arry 決定，0.3.6）：自己觸發且提得出「如果交給我決定」的提案時，開場只有提案與「直接做」「先訪談」的出口；使用者點名 brainstorm 處理小修、改動貼得完時直接走 Q2.5 短路徑。
 - 原本 Brainstorm 的溝通深度選擇改為預設半技術並自動調整，避免連續兩次模式詢問。
 - RDQ 來源中的 `lesson` 教材領域已完整移除，改為 `mechanical` 機構工程與產品開發。
 - mechanical 題庫涵蓋產品階段、設計目標、介面、材料製程、載荷環境、基準公差、驗收、DFM／DFA、DFMEA 與量產風險。
@@ -1104,7 +1195,7 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/visual-companion.md" <<'AGENT_
 `V={{SYNC_ROOT}}/skills/brainstorm/scripts/visual_companion.py`。工作階段資料夾放專案的 `100_Todo/drafts/brainstorm-visual/<時間>/`（在專案根目錄執行 `start` 不帶 `--dir` 就是這裡）或使用者指定的位置，不放 Agent 私有沙盒。
 
 1. 啟動：`python3 "$V" start [--dir <資料夾>] [--open]`，印出 JSON，記下 `dir` 與 `url`。網址帶 `?key=`，一定給使用者**完整網址**，不要刪掉問號後面。
-2. 推畫面（每次都是新檔，不覆寫）：
+2. 推畫面（每次都是新檔，不覆寫）。`push` 不會建立工作階段：`--dir` 必須是 `start` 建立過的資料夾（裡面有真的 `screens/` 與 `state/`），否則回 `type: not-found`、結束代碼 1、不建立任何東西（多半是路徑打錯，或還沒 `start`）；`read` 與 `status` 用同一個判準，所以 `not-found` 不是「還沒有回饋」也不是「伺服器停了」，先回頭核對 `--dir`。伺服器閒置停了或 `stop` 之後，同一個資料夾仍可先 `push` 再 `start`，這時回 `server_running: false`：
    - 方案並排：`python3 "$V" push --dir <dir> --title "報名頁版面比較" --options 方案.json`
    - 文字與草圖：`--markdown 檔案.md`（``` 區塊會變成等寬的文字草圖）
    - 自己寫的 HTML 片段：`--html 片段.html`；帶 `data-choice="x"` 的元素都能點選，外層加 `data-multiselect` 可複選
@@ -1113,7 +1204,7 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/visual-companion.md" <<'AGENT_
 4. 下一輪：`python3 "$V" read --dir <dir>` 讀目前畫面的回饋；`latest` 是最後一次送出，`clicks` 是點選過程（來回點代表猶豫，值得問）。**對話裡打的字是主要回饋**，JSON 是補充；`count` 是 0 就只看對話。可加 `--wait 秒數` 等**新的**送出：開始時記下該頁已有幾筆（`count_before_wait`），筆數增加才返回；已有舊回饋也會繼續等。逾時照樣回傳現況，`new_submission: false` 代表這段時間沒有新送出。
 5. 回饋改變了這一頁就推新版（`--name layout-v2`），確認了才往下一題。
 6. 下一題不需要看圖時推等待頁：`python3 "$V" push --dir <dir> --waiting`，避免使用者盯著已經決定的舊畫面。
-7. 結束：`python3 "$V" stop --dir <dir>`，成功是 `type: server-stopped`、`port_released: true`、結束代碼 0。`not-found`（結束代碼 1）代表該資料夾沒有 `state/server.json`，多半是 `--dir` 打錯，不算停好；`stop-failed` 代表埠上的行程不是這個工作階段的伺服器或沒停下來，此時不會送金鑰、也不會結束任何行程，要回報使用者。畫面與 `feedback.json` 留在資料夾當紀錄。
+7. 結束：`python3 "$V" stop --dir <dir>`，成功是 `type: server-stopped`、`port_released: true`、結束代碼 0。已經停好的工作階段再 `stop` 一次，同樣回 `server-stopped`，多一個 `already_stopped: true`。`not-found`（結束代碼 1）代表該資料夾不是工作階段或從來沒啟動過，多半是 `--dir` 打錯，不算停好；`stop-failed` 代表埠上的行程不是這個工作階段的伺服器或沒停下來，此時不會送金鑰、也不會結束任何行程，要回報使用者。畫面與 `feedback.json` 留在資料夾當紀錄。
 
 每一步之前先 `python3 "$V" status --dir <dir>`（活著結束代碼 0）。伺服器閒置 4 小時自動停（`--idle-minutes` 可改）。只有 push 新畫面、使用者送出回饋、載入或重新整理頁面算活動；分頁每 1.5 秒的輪詢與 `status` 的 health 檢查不算，所以分頁一直開著也會照時間停。停了就用同一個 `--dir` 再 `start`，會沿用同一個埠與金鑰，已開的分頁會自己接回，不用給新網址。
 
@@ -1129,7 +1220,7 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/visual-companion.md" <<'AGENT_
 
 一頁 2～4 個方案；每頁標題寫清楚要使用者決定什麼。草圖做多細跟著問題走：問版面用線框就夠，問質感才做細；內容本身會影響判斷時放真實內容（圖片放 `files/`），不要全用假字。
 
-鍵盤與讀報軟體：`--options` 產生的每張卡片都有一顆「選這個」按鈕，Tab 到它按 Enter 或空白鍵就能選。`--html` 片段裡帶 `data-choice` 的非按鈕元素（例如 `div`），外框頁會自動補上 `role="button"`、`tabindex="0"` 與 Enter／空白鍵操作；選取狀態用 `aria-pressed` 標示，「已選」那一行會即時念出。元素裡的連結、輸入框照常自己處理按鍵，不會誤觸選取。`--dir` 少了值或是空字串（多半是沒設定的 shell 變數）會馬上報錯，不會改用預設資料夾。
+鍵盤與讀報軟體：`--options` 產生的每張卡片都有一顆「選這個」按鈕，Tab 到它按 Enter 或空白鍵就能選。`--html` 片段裡帶 `data-choice` 的非按鈕元素（例如 `div`），外框頁會自動補上 `role="button"`、`tabindex="0"` 與 Enter／空白鍵操作；選取狀態用 `aria-pressed` 標示，「已選」那一行會即時念出。選項裡自己有動作的東西（連結、`<summary>`、下拉選單、文字輸入框、可編輯區塊、影音控制列）被點或在上面按 Enter／空白鍵時，只做它自己的事，不會切換外層選項；選項裡的按鈕（`<button>` 與 `<input type="button">` 這類）、勾選框與單選鈕則算「選這個方案」。選項裡沒有自己動作的元素（例如只加了 `tabindex` 的 `span`）用滑鼠點會選到外層選項，但焦點在它上面按鍵不會；要讓鍵盤也能選，放一顆真的按鈕。片段裡的連結顏色跟著主題走，深色模式也看得清楚。`--dir` 少了值或是空字串（多半是沒設定的 shell 變數）會馬上報錯，不會改用預設資料夾。
 
 ## 三個 Agent 怎麼開
 
@@ -1138,14 +1229,14 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/visual-companion.md" <<'AGENT_
 - Codex adapter：Codex 會回收背景行程。先試 `start`，下一輪 `status` 不是 0 就改成在可長駐的終端機分頁跑 `start --foreground`（或請使用者在自己的終端機貼上同一行），Agent 只用 `push`／`read`／`stop`。
 - AntiGravity adapter：`start` 通常可用；環境會回收背景行程時，用 `start --foreground` 搭配該環境的背景執行選項。
 - Fallback：沒有瀏覽器、遠端／容器環境連不到 127.0.0.1、伺服器起不來，或使用者不想開，就退回對話裡的文字草圖（Q3 的幾行版面圖、Q5 的方案表），流程照常，不卡住。本工具不提供綁其他網路介面的選項；遠端環境一律用文字草圖。
-- 驗證：`cd {{SYNC_ROOT}}/skills/brainstorm && python3 -m unittest discover -s tests`。
+- 驗證：`cd {{SYNC_ROOT}}/skills/brainstorm && python3 -m unittest discover -s tests`。瀏覽器裡的鍵盤與點擊行為（`BrowserBehaviourTests`）需要 playwright：改用 `python-tools-python -m unittest discover -s tests`（shell 沒載入 profile 時先 `. ~/.config/agent-tools/python-tools.env`）；沒有 playwright 或找不到 Chromium／Chrome 時這一組會自動略過，不算失敗。
 
 ## 安全與隱私
 
 - 只綁 `127.0.0.1`；每個工作階段一把隨機金鑰，沒帶金鑰（網址或 HttpOnly cookie）的請求一律 403，唯一例外是 `/api/health`（只回 pid 與埠，讓 `stop`／`status` 送金鑰前先確認埠上是自己）；金鑰或 cookie 含非 ASCII 字元也是 403；`Host` 不是本機名稱也拒絕（擋 DNS rebinding）。POST：請求帶 `Origin` 時必須同源（`127.0.0.1` 或 `localhost` 加目前埠）；沒帶 `Origin` 時靠金鑰、`SameSite=Strict` cookie 與 JSON 型別把關；`Content-Type` 的媒體型別必須正好是 `application/json`（可帶 `; charset=` 之類參數），內容上限 64 KB。
 - 頁面的 Content-Security-Policy 只允許同源，頁面不會向外網發請求（外部圖片也載不到，要用就放 `files/`）；不收集遙測、不寫存取紀錄；背景執行時的啟動與錯誤訊息寫在 `state/server.log`，裡面可能有含金鑰的網址，所以和金鑰檔一樣權限 600，`stop` 後保留供排錯，不要分享或 commit。
 - 金鑰與 `server.json` 權限 600，`state/` 權限 700 並自帶 `.gitignore`；`stop` 確認停好後才清掉金鑰與 `server.json`；閒置停止則保留，方便同資料夾再 `start` 接回。`stop` 只對確認是本工具的行程（命令列含 `visual_companion.py`，且 health 回報的 pid 相符）送 SIGTERM／SIGKILL。
-- 只服務白名單檔名；點檔、macOS `._` resource fork、符號連結與跳出資料夾的路徑一律 404。
+- 只服務白名單檔名；點檔、macOS `._` resource fork、符號連結與跳出資料夾的路徑一律 404。工作階段裡的 `screens/`、`files/`、`state/` 必須是真的資料夾：是符號連結時 `start` 直接報錯，`push`／`read`／`status` 回 `not-found`，不會順著連結把畫面寫到別處（`--dir` 本身是符號連結沒關係）。
 AGENT_LAZYPACK_BRAINSTORM_REFERENCES_VISUAL_COMPANION_MD_0D90938CB0
 
 # brainstorm/scripts/check_rdq_spec.py
@@ -1418,8 +1509,14 @@ class Session:
         self.stopped_file = self.state / "stopped.json"
         self.log_file = self.state / "server.log"
 
+    def is_session(self) -> bool:
+        """start 建立過的工作階段資料夾：screens/ 與 state/ 都是真的資料夾（符號連結不算，免得畫面寫到別處）。"""
+        return all(d.is_dir() and not d.is_symlink() for d in (self.screens, self.state))
+
     def ensure(self) -> None:
         for d in (self.screens, self.files, self.state):
+            if d.is_symlink():
+                raise SystemExit(f"{d} 是符號連結；工作階段的 screens/、files/、state/ 必須是真的資料夾，請換一個 --dir。")
             d.mkdir(parents=True, exist_ok=True)
         os.chmod(self.state, 0o700)
         gi = self.state / ".gitignore"
@@ -1560,6 +1657,8 @@ def markdown_to_html(md: str) -> str:
 
 def options_to_html(spec: dict) -> str:
     """方案比較 JSON → 並排卡片。spec: {question, multiselect?, options:[{id,title,summary?,markdown?,sketch?,pros?,cons?}]}"""
+    if not isinstance(spec, dict):
+        raise ValueError("最外層要是物件：{\"question\": ..., \"options\": [...]}")
     opts = spec.get("options") or []
     if not isinstance(opts, list) or not (1 <= len(opts) <= 6):
         raise ValueError("options 需要 1～6 個方案（建議 2～4 個）")
@@ -1634,7 +1733,7 @@ PAGE = r"""<!doctype html>
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:2}
 header h1{font-size:16px;margin:0}#status{font-size:13px;color:var(--muted)}#status.ok::before{content:"● ";color:var(--ok)}#status.down::before{content:"● ";color:var(--warn)}
 main{max-width:1200px;margin:0 auto;padding:16px}
-h2,h3,h4{line-height:1.3}.question{font-size:18px;font-weight:600}
+h2,h3,h4{line-height:1.3}a{color:var(--accent)}.question{font-size:18px;font-weight:600}
 .options{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:12px 0}
 .option{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
 .option.selected{border-color:var(--accent);background:var(--sel)}
@@ -1670,6 +1769,10 @@ pre.sketch{background:var(--bg);border:1px dashed var(--line);border-radius:8px;
   function setStatus(ok){var s=$("status");s.className=ok?"ok":"down";s.textContent=ok?"已連線":"連線中斷";$("overlay").style.display=ok?"none":"flex";}
   function renderPicked(){$("picked").textContent=choices.length?("已選："+choices.join("、")):"還沒選方案（可以只留言）";}
   var NATIVE="button,a,input,select,textarea", PICK="button.pick";
+  // 選項裡自己有預設動作的東西：點它（或在它上面按 Enter／空白鍵，瀏覽器會轉成 click）是在操作它，不是在選方案。
+  // 按鈕與勾選框、單選鈕不列：片段是用 innerHTML 放進頁面的，裡面的 <script> 不會執行（onclick 這類屬性仍會，片段由 Agent 自己產生），所以它們在選項裡的用途就是選這個方案
+  // （<input type=button|submit|reset|image> 也是按鈕；<summary> 只有 <details> 的第一個才會收合）
+  var OWN="a[href],details>summary:first-of-type,select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=image]),[contenteditable]:not([contenteditable=false]),audio[controls],video[controls]";
   // 讀報軟體看 aria-pressed：原生按鈕標在自己身上；裡面有「選這個」按鈕的標在那顆按鈕；其餘標在元素本身
   // （.pick 只認真的 <button>：掛在 span 之類上的不能用鍵盤按，也不該拿來標狀態）
   function pressedTarget(el){
@@ -1687,6 +1790,9 @@ pre.sketch{background:var(--bg);border:1px dashed var(--line);border-radius:8px;
       el.addEventListener("click",function(e){
         // 巢狀選項只算最內層：否則單選時點內層會變成選到外層
         if(e.target.closest("[data-choice]")!==el)return;
+        var own=e.target.closest(OWN); if(own&&own!==el&&el.contains(own))return;
+        // 沒寫 <summary> 的 <details>：瀏覽器自己補的那一行點下去，事件目標是 <details> 本身
+        var dt=e.target; if(dt!==el&&dt.tagName==="DETAILS"&&!dt.querySelector(":scope>summary"))return;
         // <label> 會把點擊轉給它的控制項、再冒泡一次；這一次先不算，免得複選被切換兩次等於沒選
         var lb=e.target.closest("label"), ctl=lb&&lb.control;
         if(ctl&&!ctl.disabled&&e.target!==ctl&&el.contains(ctl)&&!e.target.closest(NATIVE))return;
@@ -1996,7 +2102,7 @@ def serve(session: Session, port: int, idle_minutes: float, owner_pid: int | Non
     finally:
         srv.server_close()
         reason = srv.stop_reason or "exited"
-        write_json_atomic(session.stopped_file, {"type": "server-stopped", "reason": reason,
+        write_json_atomic(session.stopped_file, {"type": "server-stopped", "reason": reason, "port": srv.port,
                                                   "at": datetime.now().astimezone().isoformat(timespec="seconds")})
         info_now = session.read_info()
         if info_now and info_now.get("pid") == os.getpid():
@@ -2102,9 +2208,22 @@ def cmd_serve(a) -> int:
                  ready_stream=sys.stdout)
 
 
+NOT_A_SESSION = ("這不是 start 建立過的工作階段資料夾（缺 screens/ 或 state/，或它們是符號連結）；"
+                 "請確認 --dir 是 start 印出的資料夾，還沒啟動就先 start")
+
+
+def not_found(session: Session, reason: str = NOT_A_SESSION, **extra) -> int:
+    """push／read／status／stop 共用：--dir 不是工作階段時回同一種 JSON、結束代碼 1、不建立任何東西。"""
+    print(json.dumps({"type": "not-found", "dir": str(session.root), "reason": reason, **extra},
+                     ensure_ascii=False))
+    return 1
+
+
 def cmd_push(a) -> int:
     session = resolve_dir(a.dir, create=False)
-    session.ensure()
+    if not session.is_session():
+        # push 不負責建立工作階段：--dir 打錯時悄悄建一個新資料夾，畫面就推到沒人在看的地方
+        return not_found(session)
     title = a.title
     if a.waiting:
         body, title, comment = WAITING_HTML, title or "回到對話", False
@@ -2112,8 +2231,10 @@ def cmd_push(a) -> int:
         if not title:
             raise SystemExit("push 需要 --title（一句話說這頁要使用者看什麼）")
         if a.options:
-            spec = json.loads(read_input(a.options))
-            body = options_to_html(spec)
+            try:
+                body = options_to_html(json.loads(read_input(a.options)))
+            except ValueError as e:  # JSON 壞掉或欄位不合：講清楚，不丟一整段 traceback
+                raise SystemExit(f"--options 的 JSON 不合格式：{e}")
         elif a.markdown:
             body = markdown_to_html(read_input(a.markdown))
         elif a.html:
@@ -2142,12 +2263,9 @@ def read_input(src: str) -> str:
 
 def cmd_read(a) -> int:
     session = resolve_dir(a.dir, create=False)
-    if not session.screens.is_dir():
-        # 不是工作階段資料夾（多半是 --dir 打錯）：回「沒有回饋」會被當成使用者還沒送出，跟 stop 一樣報找不到
-        print(json.dumps({"type": "not-found", "dir": str(session.root),
-                          "reason": "找不到 screens/；請確認 --dir 是 start 印出的資料夾"},
-                         ensure_ascii=False))
-        return 1
+    if not session.is_session():
+        # 不是工作階段資料夾（多半是 --dir 打錯）：回「沒有回饋」會被當成使用者還沒送出，跟 push 用同一個判準
+        return not_found(session)
 
     def snapshot():
         try:
@@ -2183,6 +2301,9 @@ def cmd_read(a) -> int:
 
 def cmd_status(a) -> int:
     session = resolve_dir(a.dir, create=False)
+    if not session.is_session():
+        # --dir 打錯時只回 running=false 會被讀成「伺服器停了」，接著對著錯的資料夾再 start
+        return not_found(session, running=False)
     info = alive_info(session)
     if info:
         print(json.dumps(dict(info, running=True), ensure_ascii=False))
@@ -2199,13 +2320,18 @@ def cmd_status(a) -> int:
 def cmd_stop(a) -> int:
     session = resolve_dir(a.dir, create=False)
     info = session.read_info()
+    if not info and session.is_session():
+        # 已經 stop 過（server.json 已清掉）再 stop 一次：用伺服器結束時記下的埠照樣確認，不要說成資料夾打錯
+        try:
+            last = json.loads(session.stopped_file.read_text(encoding="utf-8"))
+            if isinstance(last, dict) and last.get("type") == "server-stopped" and isinstance(last.get("port"), int):
+                info = {"type": "server-stopped", "port": last["port"], "pid": None}
+        except (OSError, ValueError):
+            pass
     if not info:
         # 沒有 server.json＝這個資料夾沒有本工具啟動過的伺服器（多半是 --dir 打錯）。
         # 不能回報 port_released，否則看起來像「已停止」的假通過。
-        print(json.dumps({"type": "not-found", "dir": str(session.root),
-                          "reason": "找不到 state/server.json；請確認 --dir 是 start 印出的資料夾"},
-                         ensure_ascii=False))
-        return 1
+        return not_found(session, "找不到 state/server.json；請確認 --dir 是 start 印出的資料夾")
     port, pid = info.get("port"), info.get("pid")
 
     def fail(reason: str) -> int:
@@ -3086,6 +3212,22 @@ class CliIntegrationTests(unittest.TestCase):
         st, _, _ = http("POST", self.base + "/api/feedback", {**self.k, "Content-Type": "application/json"}, big)
         self.assertEqual(st, 413)
 
+    def test_stop_twice_and_commands_after_stop(self):
+        """stop 之後：再 stop 一次仍回報已停好（不是「--dir 打錯」）；push／read 照常、status 說停了。"""
+        first = json.loads(run_cli("stop", "--dir", self.dir).stdout)
+        self.assertEqual((first["type"], first["already_stopped"]), ("server-stopped", False))
+        p = run_cli("stop", "--dir", self.dir, check=False)
+        again = json.loads(p.stdout)
+        self.assertEqual((p.returncode, again["type"], again["port"], again["port_released"], again["already_stopped"]),
+                         (0, "server-stopped", self.port, True, True))
+        pushed = json.loads(run_cli("push", "--dir", self.dir, "--waiting").stdout)
+        self.assertEqual((pushed["type"], pushed["server_running"]), ("screen-pushed", False))
+        self.assertEqual(json.loads(run_cli("read", "--dir", self.dir).stdout)["count"], 0)
+        p = run_cli("status", "--dir", self.dir, check=False)
+        st = json.loads(p.stdout)
+        self.assertEqual((p.returncode, st["running"], st["last_stop"]["reason"]), (1, False, "stop command"))
+        self.assertNotIn("type", st)
+
     def test_status_stop_releases_port_and_restart_reuses_port(self):
         self.assertEqual(run_cli("status", "--dir", self.dir).returncode, 0)
         stopped = json.loads(run_cli("stop", "--dir", self.dir).stdout)
@@ -3154,10 +3296,14 @@ class HelpTests(unittest.TestCase):
     def test_push_requires_title_and_source(self):
         tmp = Path(tempfile.mkdtemp(prefix="bvc-push-"))
         try:
+            vc.Session(tmp).ensure()  # 要是真的工作階段，否則先被 not-found 擋掉、測不到這兩個檢查
             p = run_cli("push", "--dir", str(tmp), "--markdown", "-", stdin="x", check=False)
             self.assertNotEqual(p.returncode, 0)
+            self.assertIn("--title", p.stderr)
             p = run_cli("push", "--dir", str(tmp), "--title", "t", check=False)
             self.assertNotEqual(p.returncode, 0)
+            self.assertIn("--waiting", p.stderr)
+            self.assertEqual(list((tmp / "screens").iterdir()), [])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
@@ -3206,8 +3352,321 @@ class DirArgumentTests(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+class PushNeedsSessionTests(unittest.TestCase):
+    """push 不建立工作階段：--dir 打錯要報找不到，不能悄悄建一個沒人看的資料夾。"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="bvc-pushnf-"))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_push_to_missing_or_plain_folder_reports_not_found_and_creates_nothing(self):
+        plain = self.tmp / "plain"
+        plain.mkdir()
+        (plain / "screens").mkdir()  # 只有 screens/、沒有 state/ 也不算工作階段
+        for d in (self.tmp / "typo", plain):
+            for src in (("--waiting",), ("--title", "t", "--markdown", "-")):
+                p = run_cli("push", "--dir", str(d), *src, stdin="x", check=False)
+                self.assertEqual(p.returncode, 1, (d, src))
+                out = json.loads(p.stdout)
+                self.assertEqual(out["type"], "not-found", (d, src))
+                self.assertIn("start", out["reason"])
+                self.assertNotIn("server_running", out)
+        self.assertFalse((self.tmp / "typo").exists(), "push 不該建立資料夾")
+        self.assertEqual([c.name for c in plain.iterdir()], ["screens"])
+        self.assertEqual(list((plain / "screens").iterdir()), [])
+
+    def make_odd_dirs(self):
+        """不存在、是檔案、只有 screens/、只有 state/、screens/ 是指到別處的符號連結。"""
+        (self.tmp / "afile").write_text("x", encoding="utf-8")
+        (self.tmp / "only-screens" / "screens").mkdir(parents=True)
+        (self.tmp / "only-state" / "state").mkdir(parents=True)
+        (self.tmp / "elsewhere").mkdir()
+        (self.tmp / "linked" / "state").mkdir(parents=True)
+        os.symlink(self.tmp / "elsewhere", self.tmp / "linked" / "screens")
+        return [self.tmp / n for n in ("typo", "afile", "only-screens", "only-state", "linked")]
+
+    def test_push_read_status_stop_agree_on_what_is_not_a_session(self):
+        """四個子指令對同一個不是工作階段的 --dir 都回 not-found、結束代碼 1，而且什麼都不建立、不寫。"""
+        for d in self.make_odd_dirs():
+            for sub in (("push", "--waiting"), ("read",), ("read", "--wait", "5"), ("status",), ("stop",)):
+                started = time.time()
+                p = run_cli(*sub, "--dir", str(d), check=False)
+                out = json.loads(p.stdout)
+                self.assertEqual((p.returncode, out["type"]), (1, "not-found"), (d.name, sub))
+                for key in ("count", "port_released", "server_running"):
+                    self.assertNotIn(key, out, (d.name, sub))
+                self.assertLess(time.time() - started, 4, "不是工作階段時 --wait 不該真的去等")
+            self.assertIs(json.loads(run_cli("status", "--dir", str(d), check=False).stdout)["running"], False)
+        self.assertFalse((self.tmp / "typo").exists())
+        self.assertEqual(list((self.tmp / "elsewhere").iterdir()), [], "不得順著符號連結把畫面寫到別處")
+        self.assertEqual(list((self.tmp / "only-state" / "state").iterdir()), [])
+
+    def test_start_refuses_a_symlinked_subfolder(self):
+        self.make_odd_dirs()
+        p = run_cli("start", "--dir", str(self.tmp / "linked"), check=False)
+        if p.returncode == 0:  # 這個檢查被拿掉時會真的啟動：先停掉再讓 tearDown 刪資料夾，不留背景行程
+            run_cli("stop", "--dir", str(self.tmp / "linked"), check=False)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("符號連結", p.stderr)
+        self.assertEqual(list((self.tmp / "elsewhere").iterdir()), [])
+        self.assertFalse((self.tmp / "linked" / "state" / "server.json").exists())
+
+    def test_session_reached_through_a_symlinked_dir_still_works(self):
+        """--dir 本身是符號連結沒問題（macOS 的 /tmp、雲端硬碟路徑都是）；擋的只有裡面的子資料夾。"""
+        vc.Session(self.tmp / "real").ensure()
+        os.symlink(self.tmp / "real", self.tmp / "alias")
+        out = json.loads(run_cli("push", "--dir", str(self.tmp / "alias"), "--waiting").stdout)
+        self.assertTrue((self.tmp / "real" / "screens" / out["screen"]).is_file())
+        self.assertEqual(json.loads(run_cli("read", "--dir", str(self.tmp / "alias")).stdout)["count"], 0)
+
+    def test_bad_options_json_gets_a_message_not_a_traceback(self):
+        s = vc.Session(self.tmp / "real")
+        s.ensure()
+        for bad in ("not json", "[1]", '{"options": []}', '{"options": [{"id": "a"}]}'):
+            p = run_cli("push", "--dir", str(s.root), "--title", "t", "--options", "-", stdin=bad, check=False)
+            self.assertNotEqual(p.returncode, 0, bad)
+            self.assertIn("--options", p.stderr, bad)
+            self.assertNotIn("Traceback", p.stderr, bad)
+        self.assertEqual(list(s.screens.iterdir()), [], "格式不對時不該留下畫面或暫存檔")
+
+    def test_push_to_a_stopped_session_still_works(self):
+        """伺服器閒置停了、或 stop 之後，同一個工作階段資料夾仍可先推畫面再 start。"""
+        s = vc.Session(self.tmp / "real")
+        s.ensure()
+        out = json.loads(run_cli("push", "--dir", str(s.root), "--waiting").stdout)
+        self.assertEqual((out["type"], out["server_running"]), ("screen-pushed", False))
+        self.assertTrue((s.screens / out["screen"]).is_file())
+
+
+def _load_playwright():
+    try:
+        from playwright.sync_api import sync_playwright
+    except Exception:  # 沒裝 playwright 的環境整組略過
+        return None
+    return sync_playwright
+
+
+def _announce_skip(reason):
+    """unittest 預設只印 skipped=N、不印原因；整組瀏覽器測試沒跑時要講明白，不能看起來像全部通過。"""
+    print(f"\n[注意] BrowserBehaviourTests 整組略過（瀏覽器裡的鍵盤與點擊行為這次沒有驗證）：{reason}",
+          file=sys.stderr, flush=True)
+
+
+NO_PLAYWRIGHT = "沒有 playwright；用 python-tools-python 跑才會執行瀏覽器測試"
+if _load_playwright() is None:
+    _announce_skip(NO_PLAYWRIGHT)
+
+
+@unittest.skipUnless(_load_playwright(), NO_PLAYWRIGHT)
+class BrowserBehaviourTests(unittest.TestCase):
+    """真的開 Chromium、送實體鍵盤與滑鼠事件，驗證外框頁的選取行為。"""
+
+    FRAGMENT = (
+        '<div data-choice="warm" id="warm">暖色 <a href="#more" id="lnk">看說明</a>'
+        '<details id="det"><summary id="sum">更多</summary><p>細節</p></details>'
+        '<input type="text" id="txt"></div>'
+        '<div data-choice="cool" id="cool">冷色</div>'
+        '<button type="button" data-choice="mono" id="mono">黑白</button>')
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp(prefix="bvc-pw-"))
+        cls.dir = str(cls.tmp / "session")
+        cls.info = json.loads(run_cli("start", "--dir", cls.dir).stdout)
+        cls.pw = cls.browser = None
+        errors = []
+        try:
+            cls.pw = _load_playwright()().start()
+        except Exception as e:
+            errors.append(str(e).splitlines()[0])
+        # 先用 playwright 自己的 Chromium；沒下載的話改用這台電腦已裝的 Chrome，都沒有才略過（不在測試裡下載瀏覽器）
+        for opts in ({}, {"channel": "chrome"}):
+            if cls.pw is None or cls.browser is not None:
+                break
+            try:
+                cls.browser = cls.pw.chromium.launch(**opts)
+            except Exception as e:
+                errors.append(str(e).splitlines()[0])
+        if cls.browser is None:
+            cls.tearDownClass()
+            _announce_skip("Chromium／Chrome 起不來：" + "；".join(errors))
+            raise unittest.SkipTest("Chromium／Chrome 起不來：" + "；".join(errors))
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls.browser:
+            cls.browser.close()
+        if cls.pw:
+            cls.pw.stop()
+        run_cli("stop", "--dir", cls.dir, check=False)
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def open(self, *push_args, stdin=None, selector="#screen [data-choice]"):
+        pushed = json.loads(run_cli("push", "--dir", self.dir, *push_args, stdin=stdin).stdout)
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.goto(self.info["url"])
+        page.wait_for_selector(selector)
+        self.screen = pushed["screen"]
+        return page
+
+    @staticmethod
+    def picked(page):
+        return page.inner_text("#picked")
+
+    @staticmethod
+    def focus_id(page):
+        return page.evaluate("document.activeElement.id || document.activeElement.className"
+                             " || document.activeElement.tagName")
+
+    def test_tab_order_and_keys_on_custom_fragment(self):
+        page = self.open("--title", "配色", "--name", "kb", "--html", "-", stdin=self.FRAGMENT)
+        order = []
+        for _ in range(8):
+            page.keyboard.press("Tab")
+            order.append(self.focus_id(page))
+        self.assertEqual(order, ["warm", "lnk", "sum", "txt", "cool", "mono", "comment", "send"])
+        self.assertEqual(page.get_attribute("#warm", "role"), "button")
+        self.assertEqual(page.get_attribute("#mono", "role"), None)  # 原生按鈕不多補 role
+
+        page.focus("#cool")
+        page.keyboard.press("Space")
+        self.assertEqual(self.picked(page), "已選：cool")
+        self.assertEqual(page.get_attribute("#cool", "aria-pressed"), "true")
+        page.keyboard.press("Shift+Tab")  # 文字框
+        page.keyboard.type("a b")
+        page.keyboard.press("Enter")
+        self.assertEqual(page.input_value("#txt"), "a b")
+        page.keyboard.press("Shift+Tab")  # <summary>
+        page.keyboard.press("Enter")
+        self.assertTrue(page.evaluate("document.getElementById('det').open"))
+        page.keyboard.press("Space")
+        self.assertFalse(page.evaluate("document.getElementById('det').open"))
+        page.keyboard.press("Shift+Tab")  # 連結
+        page.keyboard.press("Enter")
+        self.assertEqual(page.evaluate("location.hash"), "#more")
+        self.assertEqual(self.picked(page), "已選：cool", "在選項裡的連結、summary、輸入框按鍵不該改選")
+
+        page.keyboard.press("Shift+Tab")  # 選項本身
+        self.assertEqual(self.focus_id(page), "warm")
+        page.keyboard.press("Enter")
+        self.assertEqual(self.picked(page), "已選：warm")
+        self.assertEqual([page.get_attribute(s, "aria-pressed") for s in ("#warm", "#cool", "#mono")],
+                         ["true", "false", "false"])
+        page.focus("#mono")
+        page.keyboard.press("Space")
+        self.assertEqual(self.picked(page), "已選：mono")
+        self.assertEqual([page.get_attribute(s, "aria-pressed") for s in ("#warm", "#mono")], ["false", "true"])
+
+    def test_mouse_on_inner_link_summary_and_input_does_not_pick(self):
+        page = self.open("--title", "配色", "--name", "mouse", "--html", "-", stdin=self.FRAGMENT)
+        page.click("#cool")
+        for sel in ("#lnk", "#sum", "#txt"):
+            page.click(sel)
+        self.assertTrue(page.evaluate("document.getElementById('det').open"))
+        self.assertEqual(self.picked(page), "已選：cool")
+        self.assertEqual(page.get_attribute("#warm", "aria-pressed"), "false")
+        page.click("#warm", position={"x": 5, "y": 5})  # 選項自己的空白處照常可選
+        self.assertEqual(self.picked(page), "已選：warm")
+
+    def test_what_counts_as_its_own_control_inside_a_choice(self):
+        """選項裡的東西逐一點：有自己動作的不選方案；按鈕類（含 <input type=button>）與沒有動作的照常選。"""
+        cases = [  # (id, 內容, 點了會不會切換外層選項)
+            ("nohref", '<a id="t">沒有 href 的 a</a>', True),
+            ("lbtxt", '<label id="t">名字 <input type="text"></label>', False),
+            ("sel", '<select id="t"><option>1</option></select>', False),
+            ("ta", '<textarea id="t"></textarea>', False),
+            ("ce", '<div contenteditable><b id="t">可編輯</b></div>', False),
+            ("nest", '<details open><summary>外</summary><details><summary id="t">內</summary></details></details>', False),
+            ("nosum", '<details id="t"><p>沒寫 summary</p></details>', False),
+            ("orphan", '<summary id="t">不在 details 裡的 summary</summary>', True),
+            ("ibtn", '<input type="button" id="t" value="選這個">', True),
+            ("isub", '<input type="submit" id="t" value="選這個">', True),
+            ("btn", '<button type="button" id="t">選這個</button>', True),
+            ("radio", '<input type="radio" id="t">', True),
+            ("range", '<input type="range" id="t">', False),
+        ]
+        frag = "<div data-multiselect>" + "".join(
+            f'<div data-choice="{cid}" id="{cid}">X {inner.replace(chr(34) + "t" + chr(34), chr(34) + cid + "-t" + chr(34))}</div>'
+            for cid, inner, _ in cases) + "</div>"
+        page = self.open("--title", "各種控制項", "--name", "own", "--html", "-", stdin=frag)
+        for cid, _, picks in cases:
+            page.click(f"#{cid}-t", position={"x": 6, "y": 6})
+            page.keyboard.press("Escape")  # 收掉下拉選單
+            selected = page.evaluate(f"document.getElementById('{cid}').classList.contains('selected')")
+            self.assertEqual(selected, picks, cid)
+        self.assertTrue(page.evaluate("document.getElementById('nosum-t').open"), "沒寫 summary 的 details 仍要能展開")
+        # 鍵盤與滑鼠一致：<input type=button> 上按 Enter／空白鍵等於點它，各切換一次
+        page.focus("#ibtn-t")
+        page.keyboard.press("Enter")
+        self.assertFalse(page.evaluate("document.getElementById('ibtn').classList.contains('selected')"))
+        page.keyboard.press("Space")
+        self.assertTrue(page.evaluate("document.getElementById('ibtn').classList.contains('selected')"))
+        self.assertEqual(self.picked(page), "已選：nohref、orphan、isub、btn、radio、ibtn")
+
+    def test_focus_ring_is_three_pixels_for_keyboard_focus(self):
+        page = self.open("--title", "配色", "--name", "ring", "--html", "-", stdin=self.FRAGMENT)
+        page.keyboard.press("Tab")
+        style = page.evaluate("(function(){var s=getComputedStyle(document.activeElement);"
+                              "return [s.outlineStyle,s.outlineWidth,s.outlineOffset];})()")
+        self.assertEqual(style, ["solid", "3px", "1px"])
+
+    def test_links_in_a_fragment_follow_the_theme_colour_in_dark_mode(self):
+        """片段裡的連結不能留瀏覽器預設的深藍：深色主題下幾乎看不到。"""
+        run_cli("push", "--dir", self.dir, "--title", "配色", "--name", "dark", "--html", "-", stdin=self.FRAGMENT)
+        page = self.browser.new_page(color_scheme="dark")
+        self.addCleanup(page.close)
+        page.goto(self.info["url"])
+        page.wait_for_selector("#lnk")
+        self.assertEqual(page.evaluate("getComputedStyle(document.getElementById('lnk')).color"),
+                         "rgb(96, 165, 250)")
+
+    def test_nested_choice_and_label_count_once(self):
+        frag = ('<div data-multiselect><div data-choice="outer" id="outer">外層'
+                '<div data-choice="inner" id="inner">內層</div></div>'
+                '<div data-choice="lab" id="lab"><label id="lb"><input type="checkbox" id="cb"> 勾這個</label></div></div>')
+        page = self.open("--title", "巢狀", "--name", "nested", "--html", "-", stdin=frag)
+        page.click("#inner")
+        self.assertEqual(self.picked(page), "已選：inner")
+        self.assertEqual(page.get_attribute("#outer", "aria-pressed"), "false")
+        page.click("#lb", position={"x": 60, "y": 8})  # 點標籤文字：瀏覽器會再轉送一次 click 給勾選框
+        self.assertEqual(self.picked(page), "已選：inner、lab")
+        self.assertTrue(page.is_checked("#cb"))
+        page.focus("#cb")
+        page.keyboard.press("Space")  # 在勾選框上按空白鍵：取消勾選，也取消選取
+        self.assertEqual(self.picked(page), "已選：inner")
+        self.assertFalse(page.is_checked("#cb"))
+
+    def test_options_page_keyboard_multiselect_and_send(self):
+        spec = {"question": "要哪些？", "multiselect": True, "options": [
+            {"id": "a", "title": "甲"}, {"id": "b", "title": "乙"}]}
+        page = self.open("--title", "複選", "--name", "multi", "--options", "-", stdin=json.dumps(spec))
+        self.assertEqual(page.evaluate("document.querySelectorAll('#screen .option[tabindex]').length"), 0)
+        page.keyboard.press("Tab")
+        self.assertEqual(self.focus_id(page), "pick")
+        page.keyboard.press("Space")
+        page.keyboard.press("Tab")
+        page.keyboard.press("Enter")
+        self.assertEqual(self.picked(page), "已選：a、b")
+        self.assertEqual(page.evaluate("Array.from(document.querySelectorAll('#screen .pick'))"
+                                       ".map(function(b){return b.getAttribute('aria-pressed')})"), ["true", "true"])
+        page.keyboard.press("Tab")
+        page.keyboard.type("都要")
+        page.keyboard.press("Tab")
+        self.assertEqual(self.focus_id(page), "send")
+        page.keyboard.press("Enter")
+        deadline = time.time() + 5  # 頁面的 CSP 不准 eval，所以不用 wait_for_function
+        while not page.inner_text("#sent").startswith("已送出") and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertTrue(page.inner_text("#sent").startswith("已送出"))
+        got = json.loads(run_cli("read", "--dir", self.dir, "--screen", self.screen).stdout)
+        self.assertEqual((got["count"], got["latest"]["choices"], got["latest"]["comment"]), (1, ["a", "b"], "都要"))
+
+
 class PageAccessibilityTests(unittest.TestCase):
-    """外框頁的鍵盤與讀報支援（行為另在瀏覽器實測；這裡擋住整段被刪掉）。"""
+    """外框頁的鍵盤與讀報支援（行為由 BrowserBehaviourTests 在瀏覽器實測；沒有 playwright 時這裡擋住整段被刪掉）。"""
 
     def test_page_wires_keyboard_and_pressed_state(self):
         page = vc.PAGE
@@ -3231,6 +3690,13 @@ class PageAccessibilityTests(unittest.TestCase):
         # 巢狀選項只算最內層；<label> 轉送的第二次點擊不重複算
         self.assertIn('if(e.target.closest("[data-choice]")!==el)return;', page)
         self.assertIn("lb.control", page)
+        # 選項裡的連結、<summary>、文字輸入框被點（或按鍵轉成的 click）不算選方案
+        self.assertIn('var own=e.target.closest(OWN); if(own&&own!==el&&el.contains(own))return;', page)
+        self.assertIn('OWN="a[href],details>summary:first-of-type,', page)
+        # <input type=button|submit|reset|image> 是按鈕，和 <button> 一樣算選方案；沒寫 <summary> 的 <details> 不算
+        for kind in ("button", "submit", "reset", "image"):
+            self.assertIn(f":not([type={kind}])", page)
+        self.assertIn('dt.tagName==="DETAILS"', page)
 
     def test_generated_options_keep_a_native_button_per_card(self):
         out = vc.options_to_html({"options": [{"id": "a", "title": "甲"}, {"id": "b", "title": "乙"}]})

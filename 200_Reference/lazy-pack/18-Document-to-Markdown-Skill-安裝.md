@@ -274,7 +274,7 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKIL
 name: doc-to-md
 description: "要把 PDF、EPUB、Word／Office、掃描檔、截圖、圖片或整個資料夾轉成 Markdown，或用本機 OCR 校對掃描 PDF 時使用。"
 metadata:
-  version: "1.10.2"
+  version: "1.10.3"
   last-updated: "2026-12-13"
 ---
 
@@ -1374,7 +1374,18 @@ doc-to-md "old-scan.pdf" -o "<out>" --ocr always
 
 ## 圖片也能在本機辨識
 
-截圖、照片、多頁 TIFF 加 `--ocr force` 就走這裡，不交給雲端模型看圖、也不花 token；有個資的截圖優先用這條。圖片會先包成每頁一張圖的 PDF 再進同一套流程，所以頁圖、校對紀錄和鎖定規則都一樣。多頁 TIFF 每頁一頁，可配 `--pages`；動態 GIF、WebP、PNG 只辨識第一格。高度超過寬度 3 倍的長圖（例如手機長截圖）會切成每段最多 2 倍寬高的幾頁，切點優先選整列同色的空白處；不切的話頁圖依長邊縮放，1170×12000 的截圖會縮到 234 px 寬、字看不清。切了之後 `--pages` 算的是切出來的頁。這兩種情況 `報告.txt` 與 manifest 的 `source_notes` 都會寫明。橫向的超寬圖不切，字太小時先自己裁成幾張。進引擎前每張圖都先整理成白底 8 位元：手機照片依 EXIF 方向轉正（不轉的話每行字讀得出來，但行序上下顛倒，還常被判成未見疑點）、帶透明的灰階或彩色圖疊在白紙上（緊貼透明處的實心筆畫偏亮時改用黑紙，免得透明底的白字消失、整頁被判空白；淡淡的半透明底不算；整張沒有任何實心筆畫時，改看不透明度在最高值四分之三以上的像素）、16 位元灰階依整張的最暗到最亮拉成 0–255，但先略過最亮與最暗的極少數像素（直接轉換會把 255 以上全變白；一個 65535 的熱點也不會讓整張變黑）。TIFF 一律先讀進記憶體再解碼：Pillow 13 直接從檔案讀未壓縮、帶 5–8 方向標記的灰階 TIFF 會把像素攪亂。圖表、示意圖這類意思不在文字裡的圖，仍然走看圖流程（不加 `--ocr force`）。圖片資料夾會逐張辨識，文件資料夾批次裡的圖片也一樣。
+截圖、照片、多頁 TIFF 加 `--ocr force` 就走這裡，不交給雲端模型看圖、也不花 token；有個資的截圖優先用這條。圖片會先包成每頁一張圖的 PDF 再進同一套流程，所以頁圖、校對紀錄和鎖定規則都一樣。多頁 TIFF 每頁一頁，可配 `--pages`；動態 GIF、WebP、PNG 只辨識第一格。高度超過寬度 3 倍的長圖（例如手機長截圖）會切成每段最多 2 倍寬高的幾頁，切點優先選整列同色的空白處；不切的話頁圖依長邊縮放，1170×12000 的截圖會縮到 234 px 寬、字看不清。切了之後 `--pages` 算的是切出來的頁。這兩種情況 `報告.txt` 與 manifest 的 `source_notes` 都會寫明。橫向的超寬圖不切，字太小時先自己裁成幾張。進引擎前每張圖都先整理成白底 8 位元：手機照片依 EXIF 方向轉正（不轉的話每行字讀得出來，但行序上下顛倒，還常被判成未見疑點）、帶透明的灰階或彩色圖疊在白紙上（緊貼透明處的實心筆畫偏亮時改用黑紙，免得透明底的白字消失、整頁被判空白；淡淡的半透明底不算。「實心」是不透明度達到整張最高值的四分之三、最多算到一半不透明；最不透明的像素只有極少數、而且是零散的點（任何 5×5 範圍內不到 5 顆）時，算最高值先略過它們，所以半透明的字照樣算筆畫，幾顆比字更不透明的雜點不會決定紙色；連成筆畫的就算字，例如半透明深色底板上一個小小的白色數字，仍然用黑紙。實心筆畫之外，如果還有另一種明暗、比較透明（不透明度 64 以上）、沒有貼著實心筆畫（所以不是它的陰影、光暈或底板）、粗細像字而不是一塊色塊的筆畫，就改用灰紙，兩邊都讀得到：例如實心白色標題配半透明深色內文，或不透明的亮色標誌旁邊有半透明深色字；實心筆畫偏亮時用淺灰，偏暗時用深灰。仍有的限制：不透明度相同的亮字與暗字同時貼著透明處時，照輪廓多的那一方選紙，另一方會看不見（例如透明底上不透明的白色大卡片配少量黑字）；貼著實心筆畫的另一種明暗的半透明字會被當成陰影。這兩種圖改走看圖流程）、16 位元灰階依整張的最暗到最亮拉成 0–255，但先略過最亮與最暗的極少數像素（直接轉換會把 255 以上全變白；一個 65535 的熱點也不會讓整張變黑）。TIFF 一律先讀進記憶體再解碼：Pillow 13 直接從檔案讀未壓縮、帶 5–8 方向標記的灰階 TIFF 會把像素攪亂。圖表、示意圖這類意思不在文字裡的圖，仍然走看圖流程（不加 `--ocr force`）。圖片資料夾會逐張辨識，文件資料夾批次裡的圖片也一樣。
+
+RapidOCR 自己處理這些輸入的情況（把圖直接交給引擎、不經上面的整理；2026-12-13 用同一批自製圖核對）：RapidOCR 3.10.0 對 CMYK 的 JPG 和帶透明色的 palette PNG 都讀到 0 行、也不報錯；3.10.1 起這兩種引擎自己讀得到。但 3.10.1 對「不透明度 127 的深色字加一顆不透明度 128 的白點」（或加幾顆實心白點）讀到 0 行，經過上面的整理則讀得到。所以不論裝的是哪一版，進引擎前的整理都保留。
+
+圖片讀不進來時，在建立任何輸出之前就停止，結束代碼 1，訊息都帶檔名：
+
+| 訊息 | 意思 | 怎麼辦 |
+| :-- | :-- | :-- |
+| `讀不出圖片 <檔名>（檔案損壞、不完整或不是圖片）` | 檔案開不了，或開得了但像素解到一半就斷（下載或複製沒完成的檔常見）；副檔名是圖片、內容不是圖片也算 | 重新下載或重新匯出，再跑一次 |
+| `圖片 <檔名> 的像素數超過 Pillow 的安全上限，沒有讀取；請先縮小或裁切` | 像素數超過 Pillow 預設提醒門檻的兩倍，Pillow 拒絕解碼 | 先縮小或裁成幾張 |
+
+像素數超過提醒門檻但還沒到拒讀上限的大圖照樣讀，不會失敗：畫面印一行 `[OCR] <檔名>：這張圖有 寬×高 像素，超過 Pillow 的提醒門檻…照樣讀取`，同一句寫進 `報告.txt` 與 manifest 的 `source_notes`；Pillow 原本印在 stderr 的英文 `DecompressionBombWarning` 已關掉，改成這一行。看圖流程也一樣：大圖印一行提示後照常處理，超過上限的圖只附原檔並印出原因。
 
 ## 文字層也重新辨識
 
@@ -5014,6 +5025,7 @@ import re
 import sys
 import unicodedata
 import uuid
+import warnings
 from importlib.metadata import version
 from pathlib import Path
 from time import monotonic
@@ -5111,8 +5123,9 @@ def engine_available() -> tuple[bool, str]:
 
 
 ORIENTATION_TAG = 0x0112  # EXIF/TIFF "Orientation"; 1 means stored upright
-TAIL_SHARE = 0.0001       # brightest/darkest share ignored when stretching 16-bit grey
+TAIL_SHARE = 0.0001       # extreme share ignored: 16-bit grey stretch, top opacity of a cut-out
 TAIL_PIXELS = 64          # ...but at least this many pixels (or 0.5% of a small picture)
+FAINT_INK = 64            # see-through ink below this alpha is not worth grey paper
 TALL_RATIO = 3            # a picture taller than this many widths is cut into pages
 SLICE_RATIO = 2           # each cut piece is at most this many widths tall
 
@@ -5161,33 +5174,110 @@ def is_animation(picture) -> bool:
     return bool(getattr(picture, "is_animated", False)) and picture.format != "TIFF"
 
 
+def _top_opacity(counts) -> tuple[int, float]:
+    """(highest alpha left after setting aside the most opaque few pixels, how many that is)."""
+    visible = sum(counts[1:])
+    skip = max(visible * TAIL_SHARE, min(visible * 0.005, TAIL_PIXELS))
+    seen, top = 0, 0
+    for top in range(255, 0, -1):
+        seen += counts[top]
+        if seen > skip:
+            break
+    return top, skip
+
+
+def _at_least(alpha, cut: int):
+    return alpha.point(lambda a: 255 if a >= cut else 0)
+
+
+def _beside_clear(mask, body=None):
+    """The pixels of ``mask`` (or of ``body`` inside it) that touch a pixel outside ``mask``."""
+    from PIL import ImageChops, ImageFilter
+    outside = mask.filter(ImageFilter.MinFilter(3)).point(lambda v: 255 - v)
+    return ImageChops.darker(mask if body is None else body, outside)
+
+
+def _window_sum(mask, scale: int):
+    """Each pixel becomes the sum of ``mask`` over its 5 x 5 window, divided by ``scale`` (255 at most)."""
+    from PIL import ImageFilter, ImageOps
+    # the filter copies a two-pixel border unchanged, so give it one to spare
+    summed = ImageOps.expand(mask, 2).filter(ImageFilter.Kernel((5, 5), [1] * 25, scale=scale))
+    return summed.crop((2, 2, 2 + mask.width, 2 + mask.height))
+
+
+def _only_dots(mask) -> bool:
+    """True when no 5 x 5 window holds five pixels of ``mask``: stray dots, not a stroke."""
+    return _window_sum(mask, 25).getextrema()[1] < 46  # five pixels give 255 * 5 / 25 = 51, four give 40
+
+
 def paper_for(rgba) -> tuple[int, int, int]:
     """White paper, unless the ink that borders the transparency is light.
 
     White captions or stickers on a clear background vanish on white and the
     page is then read as blank, so they get black paper. Only the solid pixels
-    (alpha 128 or more) right next to a see-through one are averaged: a faint
-    full-page veil does not count, and a big white card counts by its outline
-    rather than its area, so black text beside it keeps white paper.
-    When nothing reaches alpha 128 (a caption drawn half see-through), the
-    pixels within a quarter of the highest alpha stand in as the ink; otherwise
-    such a white caption was read as a blank page. The exact maximum is not
-    used: one stray pixel a step more opaque than dark text would then pick
-    black paper and the text would vanish.
+    right next to a see-through one are averaged: a faint full-page veil does
+    not count, and a big white card counts by its outline rather than its
+    area, so black text beside it keeps white paper.
+    "Solid" follows the picture's own top opacity: three quarters of it, and
+    never above 128. So a caption drawn half see-through still counts as ink
+    (it used to be read as a blank page), and so does dark text at alpha 127.
+    Stray dots more opaque than the text do not set that level: when the
+    pixels above it are few (the tiny share ``stretch_gray`` ignores) and no
+    five of them sit in one 5 x 5 window, the level is taken without them.
+    A few pixels that do form a stroke are ink: a one-digit white caption on
+    a faint dark panel was skipped as "dots" and vanished on white paper.
+
+    Mid-grey paper when both tones have to stay readable: besides the solid
+    ink there is fainter ink of the other tone (alpha ``FAINT_INK`` or more)
+    that is not attached to the solid ink (so not its shadow, glow or
+    backdrop, followed outward for 16 to 64 pixels by picture size), borders the clear area and is thin like text rather than a
+    filled shape. White paper would hide the light one, black the dark one;
+    RapidOCR reads both on grey (measured 2026-12-13). The grey leans away
+    from the solid ink's tone (170 under light ink, 85 under dark ink).
+    Still not handled: light and dark ink of the same opacity (the outline
+    majority decides, as before), and fainter ink that touches the solid ink.
     """
-    from PIL import ImageFilter, ImageStat
+    from PIL import ImageChops, ImageStat
     alpha = rgba.getchannel("A")
-    top = alpha.getextrema()[1]
-    if top == 0:  # fully see-through
+    counts = alpha.histogram()
+    if not sum(counts[1:]):  # fully see-through
         return (255, 255, 255)
-    cut = 128 if top >= 128 else top - top // 4
-    solid = alpha.point(lambda a: 255 if a >= cut else 0)
-    edge = solid.point(lambda v: 0)
-    edge.paste(solid, mask=solid.filter(ImageFilter.MinFilter(3)).point(lambda v: 255 - v))
-    if edge.getbbox() is None:  # nothing solid, or nothing see-through to show paper
+    top = max(level for level in range(1, 256) if counts[level])
+    cut = min(128, top - top // 4)
+    solid = _at_least(alpha, cut)
+    without_few, few = _top_opacity(counts)
+    if sum(counts[cut:]) <= few and _only_dots(solid):
+        cut = min(128, without_few - without_few // 4)
+        solid = _at_least(alpha, cut)
+    edge = _beside_clear(solid)
+    if edge.getbbox() is None:  # nothing see-through to show paper
         return (255, 255, 255)
-    light = ImageStat.Stat(rgba.convert("L"), mask=edge).mean[0]
-    return (0, 0, 0) if light >= 128 else (255, 255, 255)
+    grey = rgba.convert("L")
+    light = ImageStat.Stat(grey, mask=edge).mean[0] >= 128
+    paper = (0, 0, 0) if light else (255, 255, 255)
+    if not sum(counts[1:cut]):
+        return paper
+    # Is there fainter ink of the other tone standing on its own?
+    rest = alpha.copy()
+    rest.paste(0, mask=_window_sum(solid, 1))  # drop the solid ink and its soft rim
+    faint = _top_opacity(rest.histogram())[0]
+    if faint < FAINT_INK:
+        return paper
+    inked = _at_least(alpha, faint - faint // 4)
+    held = solid  # grows through whatever touches the solid ink: shadow, glow, backdrop
+    for _ in range(min(32, max(8, max(rgba.size) // 128))):  # two pixels a step
+        grown = ImageChops.darker(_window_sum(held, 1), inked)
+        if ImageChops.difference(grown, held).getbbox() is None:
+            break
+        held = grown
+    apart = ImageChops.subtract(inked, held)
+    rim = _beside_clear(inked, apart)
+    rim_size, apart_size = rim.histogram()[255], apart.histogram()[255]
+    if rim_size <= few or rim_size * 8 < apart_size:  # a few pixels, or a filled shape
+        return paper
+    if (ImageStat.Stat(grey, mask=rim).mean[0] >= 128) == light:
+        return paper
+    return (170, 170, 170) if light else (85, 85, 85)
 
 
 def stretch_gray(image):
@@ -5239,17 +5329,20 @@ def stretch_gray(image):
 def ocr_ready(image):
     """Hand RapidOCR plain 8-bit RGB or grayscale pixels on paper.
 
-    rapidocr 3.10.0 reads a palette ("P") image as its index numbers and a CMYK
-    image as ink values, and then finds no text; an empty result makes
+    Measured on this pipeline's test pictures (2026-12-13): rapidocr 3.10.0
+    finds no text in a CMYK JPEG or in a palette PNG with a see-through entry,
+    whether given as a PIL image or as a path; an empty result makes
     ``suspicious`` mark the page "需看圖" instead of returning its words.
-    Upstream fixed this in 3.10.1, but an installed runtime can still be
-    older, so keep converting regardless of the installed version.
+    3.10.1 reads both by itself. An installed runtime can still be older, and
+    3.10.1 has a gap of its own (below), so keep converting regardless of the
+    installed version.
 
     - "RGB" and "L" without a ``transparency`` key are returned unchanged.
     - "P", "RGBA", "LA", "PA", the premultiplied "La"/"RGBa" and any image
       carrying ``transparency`` (including "L"/"RGB" with a tRNS colour) are
-      composited onto paper, then made RGB. The paper is white unless the ink
-      at the edge of the transparency is light (``paper_for``).
+      composited onto paper, then made RGB. The paper is white, black when
+      the ink at the edge of the transparency is light, or mid-grey when
+      light and dark ink both have to stay readable (``paper_for``).
     - 16-bit and 32-bit grey ("I;16*", "I", "F") go through ``stretch_gray``.
     - Everything else (e.g. CMYK, YCbCr) goes through Pillow's RGB conversion.
     - A photo with an EXIF Orientation other than 1 is turned upright first;
@@ -5259,8 +5352,11 @@ def ocr_ready(image):
     OCR) except that we also lift the darkest value to 0 and ignore a tiny
     share of outliers. 3.10.1 judges RGBA paper by its most opaque pixels and
     always uses white for grey+alpha; we judge every transparency by the ink
-    bordering it (``paper_for``). The engine only ever gets opaque RGB or L
-    from here, so its own alpha handling is never reached.
+    bordering it (``paper_for``). Measured gap in 3.10.1: dark text at alpha
+    127 plus one white dot at alpha 128 (or a few opaque white specks) comes
+    back empty when handed over directly, and is read after this function.
+    The engine only ever gets opaque RGB or L from here, so its own alpha
+    handling is never reached.
     """
     from PIL import Image
     if isinstance(image, (str, Path)):
@@ -5354,31 +5450,39 @@ def open_source(path: Path):
         if isinstance(exc, Image.DecompressionBombError):
             return ValueError(f"圖片 {path.name} 的像素數超過 Pillow 的安全上限，沒有讀取；請先縮小或裁切")
         return ValueError(f"讀不出圖片 {path.name}（檔案損壞、不完整或不是圖片）")
-    try:
-        with Image.open(io.BytesIO(data)) as probe:
-            total = max(1, int(getattr(probe, "n_frames", 1)))
-            animated, kind = is_animation(probe), probe.format or path.suffix.lstrip(".").upper()
-    except Exception as exc:
-        raise unreadable(exc) from exc
-    doc = fitz.open()
-    notes = []
-    for index in range(1 if animated else total):
-        try:  # a cut-off file opens fine and only fails when its pixels are decoded
-            frame = ocr_ready(open_still(data, index))
+    # Between Pillow's warning size and twice that (where it refuses), it prints
+    # an English DecompressionBombWarning per open; one note of ours replaces it.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", Image.DecompressionBombWarning)
+        try:
+            with Image.open(io.BytesIO(data)) as probe:
+                total = max(1, int(getattr(probe, "n_frames", 1)))
+                animated, kind = is_animation(probe), probe.format or path.suffix.lstrip(".").upper()
         except Exception as exc:
-            doc.close()
             raise unreadable(exc) from exc
-        pieces = tall_slices(frame)
-        if len(pieces) > 1:
+        doc = fitz.open()
+        notes = []
+        for index in range(1 if animated else total):
+            try:  # a cut-off file opens fine and only fails when its pixels are decoded
+                frame = ocr_ready(open_still(data, index))
+            except Exception as exc:
+                doc.close()
+                raise unreadable(exc) from exc
             where = f"第 {index + 1} 頁" if total > 1 else "這張圖"
-            notes.append(f"{where}是 {frame.width}×{frame.height} 的長圖，切成 {len(pieces)} 頁辨識"
-                         "（切點優先選空白列；跨頁的那一行要看圖確認）")
-        for piece in pieces:
-            packed = io.BytesIO()
-            piece.save(packed, format="PNG")
-            shrink = min(1.0, PAGE_LIMIT / max(piece.width, piece.height))
-            page = doc.new_page(width=piece.width * shrink, height=piece.height * shrink)
-            page.insert_image(page.rect, stream=packed.getvalue())
+            if frame.width * frame.height > (Image.MAX_IMAGE_PIXELS or math.inf):
+                notes.append(f"{where}有 {frame.width}×{frame.height} 像素，超過 Pillow 的提醒門檻"
+                             "（還沒到拒讀的上限），照樣讀取；辨識會比較慢、比較吃記憶體")
+                print(f"[OCR] {path.name}：{notes[-1]}", flush=True)
+            pieces = tall_slices(frame)
+            if len(pieces) > 1:
+                notes.append(f"{where}是 {frame.width}×{frame.height} 的長圖，切成 {len(pieces)} 頁辨識"
+                             "（切點優先選空白列；跨頁的那一行要看圖確認）")
+            for piece in pieces:
+                packed = io.BytesIO()
+                piece.save(packed, format="PNG")
+                shrink = min(1.0, PAGE_LIMIT / max(piece.width, piece.height))
+                page = doc.new_page(width=piece.width * shrink, height=piece.height * shrink)
+                page.insert_image(page.rect, stream=packed.getvalue())
     if animated:
         notes.append(f"動態 {kind} 共 {total} 格，只辨識第一格")
     return doc, notes
@@ -6650,7 +6754,50 @@ def _save_frame(source: str, index: int, target: str) -> str:
     return f"{frame.width}x{frame.height}"
 
 
+def _size_remark(path: str) -> str:
+    """One line about a picture past Pillow's warning size, or "" for a normal one.
+
+    Every page of a multi-page TIFF is checked, since each becomes a picture
+    of its own; a page past the refusal size is reported by ``_collect_images``.
+    """
+    if not HAS_PIL:
+        return ""
+    limit = Image.MAX_IMAGE_PIXELS or float("inf")
+    try:
+        with Image.open(path) as picture:
+            width, height = picture.size
+            pages = int(getattr(picture, "n_frames", 1)) if picture.format == "TIFF" else 1
+            where = ""
+            for index in range(1, pages):
+                if width * height > limit:
+                    break
+                try:
+                    picture.seek(index)
+                except Exception:
+                    continue
+                if limit < picture.width * picture.height <= 2 * limit:  # above that the page is refused
+                    (width, height), where = picture.size, f"第 {index + 1} 頁"
+    except Image.DecompressionBombError:
+        return "像素數超過 Pillow 的安全上限，沒有轉換，只附原檔；請先縮小或裁切再交給 AI 看"
+    except Exception:
+        return ""
+    if width * height > limit:
+        return (f"{where}有 {width}×{height} 像素，超過 Pillow 的提醒門檻（還沒到拒讀的上限），照樣處理；"
+                "看圖工具可能打不開這麼大的圖")
+    return ""
+
+
 def collect_images(input_path: str | os.PathLike, stem: str, assets_dir: str | os.PathLike) -> list[dict]:
+    """``_collect_images`` with Pillow's English size warning replaced by one line of ours."""
+    if not HAS_PIL:
+        return _collect_images(input_path, stem, assets_dir)
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", Image.DecompressionBombWarning)
+        return _collect_images(input_path, stem, assets_dir)
+
+
+def _collect_images(input_path: str | os.PathLike, stem: str, assets_dir: str | os.PathLike) -> list[dict]:
     """Copy one image, or every image directly inside a folder, into assets as img_NNN.<ext>.
 
     A multi-page TIFF becomes one PNG per page (img_NNN_p01.png …): image viewers,
@@ -6667,6 +6814,9 @@ def collect_images(input_path: str | os.PathLike, stem: str, assets_dir: str | o
         original = os.path.basename(source)
         ext = os.path.splitext(source)[1].lower()
         frames, moving, kind = _probe(source)
+        remark = _size_remark(source)
+        if remark:
+            log(f"   ⚠️  {original} {remark}")
         if frames > 1 and not moving:
             log(f"   📑 {original} 有 {frames} 頁，逐頁拆成圖檔")
             pages, lost = [], []
@@ -8603,6 +8753,175 @@ class ReviewedInputCases(unittest.TestCase):
         self.assertEqual(ocr_to_md.paper_for(stray), (255, 255, 255))
         self.assertLess(ocr_to_md.ocr_ready(stray).getpixel((30, 15))[0], 200)
         self.assertEqual(ocr_to_md.ocr_ready(stray).getpixel((30, 2)), (255, 255, 255))
+
+    def test_a_few_more_opaque_dots_do_not_choose_the_paper(self):
+        # Dark text just under alpha 128 with one white dot at 128: the dot used
+        # to be the only "solid" pixel, the paper went black and the text vanished.
+        from PIL import Image, ImageDraw
+        page = Image.new("RGBA", (60, 30), (0, 0, 0, 0))
+        ImageDraw.Draw(page).rectangle((20, 10, 40, 20), fill=(0, 0, 0, 127))
+        page.putpixel((0, 0), (255, 255, 255, 128))
+        self.assertEqual(ocr_to_md.paper_for(page), (255, 255, 255))
+        out = ocr_to_md.ocr_ready(page)
+        self.assertEqual(out.getpixel((30, 2)), (255, 255, 255))
+        self.assertLess(out.getpixel((30, 15))[0], 140)  # the text is still darker than its paper
+        # the same with several fully opaque specks scattered on a larger page
+        big = Image.new("RGBA", (200, 100), (0, 0, 0, 0))
+        ImageDraw.Draw(big).rectangle((50, 30, 149, 69), fill=(20, 20, 20, 127))
+        for spot in ((3, 3), (190, 5), (10, 90), (180, 95), (100, 2)):
+            big.putpixel(spot, (255, 255, 255, 255))
+        self.assertEqual(ocr_to_md.paper_for(big), (255, 255, 255))
+        # mirror image: light text under 128 with dark specks keeps black paper
+        light = Image.new("RGBA", (200, 100), (0, 0, 0, 0))
+        ImageDraw.Draw(light).rectangle((50, 30, 149, 69), fill=(245, 245, 245, 127))
+        for spot in ((3, 3), (190, 5), (10, 90)):
+            light.putpixel(spot, (0, 0, 0, 255))
+        self.assertEqual(ocr_to_md.paper_for(light), (0, 0, 0))
+        # a solid white caption with a faint dark shadow is still light ink
+        sticker = Image.new("RGBA", (200, 100), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(sticker)
+        draw.rectangle((54, 34, 153, 73), fill=(0, 0, 0, 70))
+        draw.rectangle((50, 30, 149, 69), fill=(255, 255, 255, 255))
+        self.assertEqual(ocr_to_md.paper_for(sticker), (0, 0, 0))
+
+    def test_a_small_solid_caption_is_ink_not_stray_dots(self):
+        # One white digit (about 60 pixels) on a faint dark panel: setting it aside as
+        # "a few more opaque pixels" left the panel as the ink, the paper went white
+        # and RapidOCR read nothing.
+        from PIL import Image, ImageDraw
+        for opacity, word, size in ((50, "7", 20), (100, "1", 24), (60, "17", 14)):
+            chip = Image.new("RGBA", (300, 120), (0, 0, 0, 0))
+            draw = ImageDraw.Draw(chip)
+            draw.rectangle((10, 10, 290, 110), fill=(0, 0, 0, opacity))
+            draw.text((140, 50), word, fill=(255, 255, 255, 255), font_size=size)
+            solid = sum(chip.getchannel("A").histogram()[128:])
+            self.assertLessEqual(solid, 64, (word, solid))  # few enough to have been skipped
+            self.assertEqual(ocr_to_md.paper_for(chip), (0, 0, 0), (opacity, word))
+            out = ocr_to_md.ocr_ready(chip).convert("L")
+            self.assertEqual(out.getpixel((20, 20)), 0)        # the panel stays dark
+            self.assertEqual(out.getextrema(), (0, 255))       # and the digit stays white on it
+        # scattered single pixels and 2 x 2 dots are still set aside
+        dotted = Image.new("RGBA", (200, 100), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(dotted)
+        draw.rectangle((50, 30, 149, 69), fill=(20, 20, 20, 127))
+        for x, y in ((0, 0), (199, 0), (0, 99), (198, 98), (100, 5)):
+            draw.rectangle((x, y, min(199, x + 1), min(99, y + 1)), fill=(255, 255, 255, 255))
+        self.assertEqual(ocr_to_md.paper_for(dotted), (255, 255, 255))
+
+    def test_light_and_dark_ink_of_different_opacity_share_grey_paper(self):
+        # A solid white caption and a see-through dark note: black paper hid the note,
+        # white paper would hide the caption. RapidOCR reads both on grey (2026-12-13).
+        from PIL import Image, ImageDraw
+
+        def sheet(size=(600, 200)):
+            picture = Image.new("RGBA", size, (0, 0, 0, 0))
+            return picture, ImageDraw.Draw(picture)
+        both, draw = sheet()
+        draw.text((20, 30), "WHITE CAPTION 13", fill=(255, 255, 255, 255), font_size=40)
+        draw.text((20, 110), "dark note 2468", fill=(0, 0, 0, 100), font_size=40)
+        self.assertEqual(ocr_to_md.paper_for(both), (170, 170, 170))
+        out = ocr_to_md.ocr_ready(both).convert("L")
+        self.assertEqual(out.getpixel((5, 5)), 170)
+        self.assertEqual(out.crop((0, 0, 600, 100)).getextrema()[1], 255)   # caption lighter than the paper
+        self.assertLess(out.crop((0, 100, 600, 200)).getextrema()[0], 110)  # note darker than the paper
+        mirror, draw = sheet()
+        draw.text((20, 30), "BLACK CAPTION 13", fill=(0, 0, 0, 255), font_size=40)
+        draw.text((20, 110), "light note 2468", fill=(255, 255, 255, 100), font_size=40)
+        self.assertEqual(ocr_to_md.paper_for(mirror), (85, 85, 85))
+        logo, draw = sheet((600, 160))  # a light shape clearly more opaque than the dark text
+        draw.ellipse((20, 40, 100, 120), fill=(255, 255, 255, 255))
+        draw.text((120, 50), "INVOICE 2468", fill=(0, 0, 0, 100), font_size=40)
+        self.assertEqual(ocr_to_md.paper_for(logo), (170, 170, 170))
+        # ...but a shadow, a backdrop or a filled shape of the other tone keeps plain paper
+        shadowed, draw = sheet((500, 120))
+        draw.text((23, 33), "INVOICE 2468", fill=(0, 0, 0, 127), font_size=40)
+        draw.text((20, 30), "INVOICE 2468", fill=(255, 255, 255, 255), font_size=40)
+        self.assertEqual(ocr_to_md.paper_for(shadowed), (0, 0, 0))
+        on_panel, draw = sheet((500, 120))
+        draw.rectangle((5, 5, 495, 115), fill=(0, 0, 0, 100))
+        draw.text((20, 30), "INVOICE 2468", fill=(255, 255, 255, 255), font_size=40)
+        self.assertEqual(ocr_to_md.paper_for(on_panel), (0, 0, 0))
+        beside_fill, draw = sheet((600, 300))
+        draw.rectangle((350, 150, 580, 280), fill=(255, 240, 150, 100))
+        draw.text((20, 30), "INVOICE 2468", fill=(0, 0, 0, 255), font_size=40)
+        self.assertEqual(ocr_to_md.paper_for(beside_fill), (255, 255, 255))
+        faint_note, draw = sheet()  # too faint to be read on any paper: not worth grey
+        draw.text((20, 30), "WHITE CAPTION 13", fill=(255, 255, 255, 255), font_size=40)
+        draw.text((20, 110), "dark note 2468", fill=(0, 0, 0, 40), font_size=40)
+        self.assertEqual(ocr_to_md.paper_for(faint_note), (0, 0, 0))
+
+    def test_large_picture_gets_one_note_instead_of_pillow_warning(self):
+        # Past Pillow's warning size but under its refusal size: read it, say so once.
+        import contextlib
+        import io
+        import warnings
+        from PIL import Image
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "wide.png"
+            inked((40, 30)).save(path)  # 1200 pixels against a limit patched to 1000
+            said = io.StringIO()
+            with patch.object(Image, "MAX_IMAGE_PIXELS", 1000), warnings.catch_warnings(record=True) as seen, \
+                    contextlib.redirect_stdout(said):
+                warnings.simplefilter("always")
+                doc, notes = ocr_to_md.open_source(path)
+                pages = len(doc)
+                doc.close()
+            self.assertEqual(pages, 1)
+            self.assertEqual([w for w in seen if issubclass(w.category, Image.DecompressionBombWarning)], [])
+            self.assertEqual(len(notes), 1)
+            self.assertIn("40×30", notes[0])
+            self.assertIn("照樣讀取", notes[0])
+            self.assertIn("wide.png", said.getvalue())
+            doc, notes = ocr_to_md.open_source(path)  # normal limit: nothing to say
+            doc.close()
+            self.assertEqual(notes, [])
+            with patch.object(Image, "MAX_IMAGE_PIXELS", 500):  # 1200 > 2 x 500: refused, in our words
+                with self.assertRaises(ValueError) as caught:
+                    ocr_to_md.open_source(path)
+            self.assertIn("上限", str(caught.exception))
+
+    def test_vision_route_says_the_same_about_a_large_picture(self):
+        import warnings
+        from PIL import Image
+        import vlm_prep
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "in"
+            folder.mkdir()
+            Image.new("CMYK", (40, 30), (0, 0, 0, 255)).save(folder / "a_big.tif")  # converted to PNG
+            inked((40, 30)).save(folder / "b_big.png")                               # copied as is
+            assets = Path(tmp) / "assets"
+            assets.mkdir()
+            lines = []
+            with patch.object(Image, "MAX_IMAGE_PIXELS", 1000), patch.object(vlm_prep, "log", lines.append), \
+                    warnings.catch_warnings(record=True) as seen:
+                warnings.simplefilter("always")
+                items = vlm_prep.collect_images(str(folder), "in", str(assets))
+            self.assertEqual([w for w in seen if issubclass(w.category, Image.DecompressionBombWarning)], [])
+            self.assertEqual([i["size"] for i in items], ["40x30", "40x30"])
+            remarks = [line for line in lines if "提醒門檻" in line]
+            self.assertEqual(len(remarks), 2)
+            self.assertIn("a_big.tif", remarks[0])
+            with patch.object(Image, "MAX_IMAGE_PIXELS", 500), patch.object(vlm_prep, "log", lines.append):
+                vlm_prep.collect_images(str(folder / "b_big.png"), "one", str(assets))
+            self.assertTrue(any("安全上限" in line and "b_big.png" in line for line in lines), lines)
+            # a multi-page TIFF whose first page is small: the large later page is still mentioned
+            Image.new("RGB", (20, 20), "white").save(Path(tmp) / "pages.tif", save_all=True,
+                                                     append_images=[inked((40, 30))])
+            lines.clear()
+            with patch.object(Image, "MAX_IMAGE_PIXELS", 1000), patch.object(vlm_prep, "log", lines.append), \
+                    warnings.catch_warnings(record=True) as seen:
+                warnings.simplefilter("always")
+                items = vlm_prep.collect_images(str(Path(tmp) / "pages.tif"), "pages", str(assets))
+            self.assertEqual([i["size"] for i in items], ["20x20", "40x30"])
+            self.assertEqual(seen, [])
+            remarks = [line for line in lines if "提醒門檻" in line]
+            self.assertEqual(len(remarks), 1, lines)
+            self.assertIn("第 2 頁有 40×30", remarks[0])
+            lines.clear()  # past the refusal size the page is reported as lost, not as "read anyway"
+            with patch.object(Image, "MAX_IMAGE_PIXELS", 500), patch.object(vlm_prep, "log", lines.append):
+                items = vlm_prep.collect_images(str(Path(tmp) / "pages.tif"), "pages2", str(assets))
+            self.assertEqual([line for line in lines if "照樣處理" in line], [])
+            self.assertIn("第 2 頁", items[0]["note"])
 
     def test_unreadable_picture_is_named_in_the_error(self):
         with TemporaryDirectory() as tmp:

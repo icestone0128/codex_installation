@@ -103,8 +103,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.3.0"
-  last-updated: "2026-12-07"
+  version: "0.3.1"
+  last-updated: "2026-12-13"
 ---
 
 # Video Tool Evaluation
@@ -159,6 +159,28 @@ Allowed statuses:
 `not-needed` is a valid result. It must explain why that route adds no value to
 this project. Never leave a route pending, silently omit it, or treat
 installation as authorization to use it.
+
+Cell rules the validator enforces (`MIN_TEXT_CHARS`, `MIN_TOOL_CHARS`):
+
+- `project_reason` and `boundary_and_fallback` each need **at least 12
+  characters**; `tool_or_route` needs at least 2. Every Chinese character,
+  letter, digit, punctuation mark and space counts as 1, so 「維持靜態字幕」 is 6
+  and fails while 「片中沒有逐字動態字幕，維持靜態字幕」 passes. The floor exists
+  because shorter cells were bare verdicts (「不需要」, "not needed", 「本機即可」)
+  that name nothing about the project and cannot be audited later. Short
+  Chinese sentences hit it most often: say what in this project makes the route
+  unnecessary, and what would bring it back.
+- A cell that is only a placeholder is rejected whatever its length: 「待補」,
+  「待定」, 「稍後補」, 「不需要」, `TBD`, `TODO`, `N/A`, `pending`, "fill in later",
+  "not needed", `…` or `---`, alone or repeated with punctuation and spaces.
+  The same words inside a real sentence pass (「字幕稍後由聽寫產生，不需要這條路線」,
+  「待補素材由使用者提供…」).
+- A template slot left in place (`<為什麼這支片要用>`, `<the price the user agreed
+  to>`) is rejected anywhere in a cell; HTML tags without a space pass.
+
+A rejected cell is reported with its line, route ID, column and the reason, for
+example `Line 74 caption-hyperframes-dynamic … boundary_and_fallback is too
+short: at least 12 characters, found 6`.
 
 Three catalog rows are optional (`OPTIONAL_ROUTE_IDS` in the validator):
 `paid-seedance-kie`, `paid-magi2-kie` and `paid-google-flow`, marked 需付費、需帳號
@@ -274,6 +296,9 @@ upload, or material output boundary not already approved by the user/project.
 - `python3 scripts/validate_tool_evaluation.py --self-test` passes.
 - A complete realistic evaluation passes.
 - Removing one required route makes validation fail.
+- A cell under 12 characters fails with the minimum, the actual count, the
+  column and the row; a placeholder-only cell fails; a sentence that merely
+  contains 待補 or 稍後 passes.
 - The calling video skill names this shared package rather than maintaining a
   private copy of the catalog.
 - All three native skill entrypoints resolve to the same global package.
@@ -299,6 +324,12 @@ upload package. The speaker's original human voice is retained.
 
 The two `paid-*-kie` rows are optional (a missing row counts as `excluded`); they are
 kept here to show how to write them.
+
+Each `project_reason` and `boundary_and_fallback` cell below is a full clause:
+the validator needs at least 12 characters in each (a Chinese character counts
+as 1) and rejects a cell that is only a placeholder such as 「待補」 or `TBD`.
+Supplied music, including a track the person downloaded from a free-licence
+music library, is recorded in `asset-user-provided`.
 
 | route_id | tool_or_route | status | project_reason | boundary_and_fallback |
 |---|---|---|---|---|
@@ -414,7 +445,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 
 | route_id | Tool or decision to assess |
 |---|---|
-| `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. |
+| `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. Music the person picks and downloads from a free-licence music library (免費音樂庫／免版稅配樂, for example YouTube Audio Library, Pixabay Music or Uppbeat) is recorded here: note the track's source page, its licence and any credit line it requires. The catalog has no route in which the agent searches or downloads library music. |
 | `asset-image-generator` | Current Agent native image generation through the shared `image-generator` route; an agent without a native image tool (for example Claude) uses the Codex and Gemini CLI route (`image-generator/scripts/codex_image.py`: Codex's built-in image_gen first, AntiGravity's built-in Gemini image model second, on the user's own plans, no API key, prompt and references uploaded to OpenAI or Google), with local Qwen last; moving to the next engine always waits for the user's say. On an Apple Silicon Mac, `media-asset-kit` also runs edits of an existing image locally and offline (`qwenedit`, `media_kit.py edit`, about 11 min per 1024x1024 at the default 20 steps) and new images from text (`qwenimage`, `media_kit.py image`, Qwen-Image 2.1, non-commercial only, about 2.5 min per 1024x1024); assess whether the images may be uploaded, commercial use, and the time budget. |
 | `asset-pexels` | Pexels photo/video search, live key/quota health, manifest review, source page, creator attribution, and unchanged framing. |
 | `asset-wikimedia-commons` | Wikimedia Commons freely licensed photos (including NASA and other public-domain images) through `code-animation-video` `find_images.py`: keep only public domain, CC0, CC BY, or CC BY-SA (NC, ND, and fair-use files are dropped); `search` is a read-only query and `get` downloads only the chosen file; author, licence, and source URL go into `assets/images/web/CREDITS.md` and on screen beside the image; a cropped or recoloured CC BY-SA image is still CC BY-SA; check people, other brands' logos, and watermarks before use. |
@@ -478,7 +509,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
 | `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs both locally through `media_kit.py song --engine yue2|acestep` (YuE2 through the community MLX port mlx-Yue with upstream's v14 settings; `install yue2` and `install acestep` only list the about 10 GB and 30-38 GB downloads until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route; MiniMax Music 3 is used only for those, the upstream way (on an Apple Silicon Mac `media_kit.py score`: 3 takes, least vocal residue wins; anything published must be disclosed as AI-generated, and commercial work also credits "MiniMax-Music3"). `code-animation-video` tries Music 3 first for a video with no audio and falls back to its own `synth_score.py` only when Music 3 cannot run; mark this row not-needed then and name the score source in the reason. |
 | `audio-sfx-synth` | `code-animation-video/scripts/sfx_synth.py` (generators in `sfx_engine/`, MIT): offline, seeded UI and motion sounds — `whoosh`, `pop`, `click`, `blip`, `chime`, `riser`, `impact`, a `pad` bed — one at a time or from a JSON cue sheet mastered to -14 LUFS; covers cuts, pop-ins, sliding bars and stickers that the CC0 recordings do not. Place cues from the cut list and caption beats; keep effects clear of clause starts (`sfx_timing.py` rules: about 0.3 s lead, about 6 dB quieter under speech). |
-| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
+| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made track from a free-licence music library belongs in `asset-user-provided`. Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -552,10 +583,19 @@ For each applicable row, record:
 - framing, crop, resolution, timing, transcript, and timestamp effects;
 - the exact fallback or handoff.
 
-Generic reasons such as “not needed”, `TBD`, `N/A`, template slots (`<` followed
-by Chinese, or by a lower-case English word with a space inside, such as
-`<the price the user agreed to>`), or empty cells do not pass validation. HTML
-tags without a space (`<b>`, `<br/>`, `<video>`) are fine.
+`project_reason` and `boundary_and_fallback` need at least 12 characters each
+(`tool_or_route` at least 2), counting every Chinese character, letter,
+punctuation mark and space as 1; a shorter cell cannot name what in this project
+decides the row. The validator reports the minimum, the actual count, the column
+and the row.
+
+A cell that is only a placeholder does not pass: “not needed”, `TBD`, `TODO`,
+`N/A`, `pending`, 「待補」, 「待定」, 「稍後補」, 「不需要」, `…`, alone or repeated
+with punctuation and spaces, or an empty cell. Those words inside a real
+sentence are fine (「字幕稍後由聽寫產生，不需要這條路線」). Template slots (`<`
+followed by Chinese, or by a lower-case English word with a space inside, such
+as `<the price the user agreed to>`) fail anywhere in a cell. HTML tags without
+a space (`<b>`, `<br/>`, `<video>`) are fine.
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_REFERENCES_TOOL_CATALOG_MD_6592FBEAB8
 
 # video-tool-evaluation/scripts/validate_tool_evaluation.py
@@ -665,14 +705,51 @@ ALLOWED_STATUSES = {
     "unavailable",
     "excluded",
 }
-PLACEHOLDER_PATTERN = re.compile(
+# Shortest accepted cell, counted with len(): one Chinese character, letter, digit, punctuation mark or space is 1.
+# `project_reason` and `boundary_and_fallback` need a full clause that names something about this project; cells
+# shorter than this were in practice bare verdicts ("不需要", "not needed", "本機即可") that say nothing to audit.
+MIN_TEXT_CHARS = 12
+MIN_TOOL_CHARS = 2
+TEMPLATE_SLOT_PATTERN = re.compile(
     # <…> counts as a template slot left as is when `<` is followed by Chinese (<為什麼…>, <使用者同意的價格…>) or
     # by a lower-case English word with a space somewhere inside (<the price the user agreed to>, <why …>).
-    # Tags with no space, such as <b>, <br/> or <video>, are HTML and pass.
-    r"(?:\b(?:pending|tbd|todo|n/?a|fill)\b|待定|待補|稍後|不需要$"
-    r"|<\s*[\u4e00-\u9fff][^<>]*>|<[a-z]+\s[^<>]*>)",
+    # Tags with no space, such as <b>, <br/> or <video>, are HTML and pass. Matched anywhere in the cell.
+    r"<\s*[\u4e00-\u9fff][^<>]*>|<[a-z]+\s[^<>]*>",
     re.IGNORECASE,
 )
+# Placeholder words only count when the whole cell is nothing else: the cell is stripped of punctuation, symbols
+# and whitespace, lower-cased, and must then consist solely of these words (repeats included) or be empty.
+# A real sentence that happens to contain 待補, 稍後, pending or fill passes.
+PLACEHOLDER_ONLY_PATTERN = re.compile(
+    r"(?:pending|tbd|todo|na|fillin|fill|later|notneeded"
+    r"|待定|待補|待填|稍後再補|稍後補|稍後|之後再補|之後補|不需要|未定|未填)+"
+)
+
+
+def placeholder_kind(text: str) -> str | None:
+    """Return why a cell counts as unfilled, or None when it holds real content."""
+    slot = TEMPLATE_SLOT_PATTERN.search(text)
+    if slot:
+        return f"still contains the template slot `{slot.group(0)}`"
+    core = "".join(ch for ch in text if ch.isalnum()).lower()
+    if not core:
+        return "is empty or only punctuation"
+    if PLACEHOLDER_ONLY_PATTERN.fullmatch(core):
+        return "is only a placeholder word"
+    return None
+
+
+def cell_problem(column: str, text: str, minimum: int) -> str | None:
+    """Describe what is wrong with one cell, or None when it passes."""
+    kind = placeholder_kind(text)
+    if kind:
+        return f"`{column}` {kind} (「{text}」)"
+    if len(text) < minimum:
+        return (
+            f"`{column}` is too short: at least {minimum} characters, found {len(text)} "
+            f"(至少 {minimum} 字元、目前 {len(text)} 字元：「{text}」)"
+        )
+    return None
 
 
 def parse_rows(text: str) -> dict[str, tuple[str, str, str, str, int]]:
@@ -721,18 +798,14 @@ def validate_rows(
             errors.append(
                 f"Line {line_number} `{route_id}` has invalid status `{status}`."
             )
-        if len(tool) < 2 or PLACEHOLDER_PATTERN.search(tool):
-            errors.append(
-                f"Line {line_number} `{route_id}` needs a concrete tool/route."
-            )
-        if len(reason) < 12 or PLACEHOLDER_PATTERN.search(reason):
-            errors.append(
-                f"Line {line_number} `{route_id}` needs a project-specific reason."
-            )
-        if len(boundary) < 12 or PLACEHOLDER_PATTERN.search(boundary):
-            errors.append(
-                f"Line {line_number} `{route_id}` needs boundary/fallback details."
-            )
+        for column, text, minimum, need in (
+            ("tool_or_route", tool, MIN_TOOL_CHARS, "needs a concrete tool/route"),
+            ("project_reason", reason, MIN_TEXT_CHARS, "needs a project-specific reason"),
+            ("boundary_and_fallback", boundary, MIN_TEXT_CHARS, "needs boundary/fallback details"),
+        ):
+            problem = cell_problem(column, text, minimum)
+            if problem:
+                errors.append(f"Line {line_number} `{route_id}` {need}: {problem}.")
     return errors
 
 
@@ -814,11 +887,59 @@ def main() -> int:
         if not any(OPTIONAL_ROUTE_IDS[0] in error for error in validate_rows(with_optional)):
             print("ERROR: self-test did not check a present optional row.", file=sys.stderr)
             return 1
+        probe = REQUIRED_ROUTE_IDS[0]
+        good_tool, _, good_reason, good_boundary, probe_line = rows[probe]
+
+        def probe_errors(reason: str = good_reason, boundary: str = good_boundary, tool: str = good_tool) -> list[str]:
+            return validate_rows({**rows, probe: (tool, "selected", reason, boundary, probe_line)})
+
+        # Whole-cell placeholders stay rejected, including ones long enough to clear the length floor.
+        for unfilled in (
+            "待補", "TBD", "稍後補", "…", "N/A", "不需要", "not needed", "todo",
+            "待補……待補……待補……待補……", "TBD - TBD - TBD - TBD", "（稍後補）。。。。。。。。。。",
+            "………………………………………………", "------------", "pending, fill in later",
+        ):
+            for found in (probe_errors(reason=unfilled), probe_errors(boundary=unfilled)):
+                if not any(probe in error and ("placeholder" in error or "only punctuation" in error) for error in found):
+                    print(f"ERROR: self-test accepted a placeholder-only cell: {unfilled!r}", file=sys.stderr)
+                    return 1
+        # Real sentences that merely contain those words pass.
+        for sentence in (
+            "字幕稍後由聽寫產生，不需要這條路線",
+            "待補素材由使用者提供，這支片不另外找圖庫影片",
+            "這支片全程用現場收音，所以這條配音路線不需要",
+            "片長待定，但確定不會超過三分鐘所以不分段",
+            "Approval is pending for B-roll, so fill shots come from the source recording.",
+            "The TODO list in the brief names no 3D scene, so this route adds nothing.",
+        ):
+            for found in (probe_errors(reason=sentence), probe_errors(boundary=sentence)):
+                if found:
+                    print(f"ERROR: self-test rejected a real sentence: {sentence!r} -> {found}", file=sys.stderr)
+                    return 1
+        # The length floor names the minimum, the actual count, the column and the row.
+        short = "維持靜態字幕"
+        for column, found in (
+            ("project_reason", probe_errors(reason=short)),
+            ("boundary_and_fallback", probe_errors(boundary=short)),
+        ):
+            wanted = (f"Line {probe_line} `{probe}`", f"`{column}`", f"at least {MIN_TEXT_CHARS} characters",
+                      f"found {len(short)}", f"至少 {MIN_TEXT_CHARS} 字元、目前 {len(short)} 字元")
+            if len(found) != 1 or not all(part in found[0] for part in wanted):
+                print(f"ERROR: self-test length message for {column} is missing details: {found}", file=sys.stderr)
+                return 1
+        if probe_errors(reason="字" * MIN_TEXT_CHARS) or not probe_errors(reason="字" * (MIN_TEXT_CHARS - 1)):
+            print("ERROR: self-test length floor is not exactly MIN_TEXT_CHARS.", file=sys.stderr)
+            return 1
+        if not any("tool_or_route" in error for error in probe_errors(tool="X")) or probe_errors(tool="FF"):
+            print("ERROR: self-test tool_or_route floor is not MIN_TOOL_CHARS.", file=sys.stderr)
+            return 1
         print(
             "Self-test passed: "
             f"{len(rows)}/{len(REQUIRED_ROUTE_IDS)} routes assessed; "
             "incomplete catalog rejected; optional rows may be missing but are checked when present; "
-            "malformed optional rows (cells, backticks, case) and <…> template slots rejected; HTML tags allowed."
+            "malformed optional rows (cells, backticks, case) and <…> template slots rejected; HTML tags allowed; "
+            "placeholder-only cells rejected while sentences containing those words pass; "
+            f"short cells report the {MIN_TEXT_CHARS}-character floor, the actual length, the column and the row."
         )
         return 0
 
@@ -1153,9 +1274,22 @@ from `runtimes.md`.
   `references/mixing.md` (speech speed range, from upstream `media-use`). The legacy
   `references/lottie.md` and `references/website/capabilities.md` now load the light
   lottie-web build by default, as upstream's `runtimes.md` requires (本機 section).
-  `scripts/animation-map.mjs` and `scripts/package-loader.mjs` are leftovers that
-  upstream deleted with the website workflow: no step calls them and they stop at start
-  in this layout (no bundled CLI version to read); kept until the maintainer decides.
+  `scripts/animation-map.mjs` and `scripts/package-loader.mjs` were leftovers that
+  upstream deleted with the website workflow: no step called them and they stopped at
+  start in this layout (no bundled CLI version to read). Removed on 2026-12-13 (below).
+- 2026-12-13 decisions (maintainer approved; checked with the release the launcher
+  resolved that day): `scripts/animation-map.mjs` and `scripts/package-loader.mjs` moved
+  to the trash (no skill referenced them; no test imported them). `SKILL.md` work loop:
+  `memory add` is now run for a standing preference about making videos, as upstream
+  does, with a 本機 note that the list stays on this computer and that preferences
+  beyond video still go to the shared assistant memory (add and remove were exercised
+  with a test item). The speech rule points to `voice-reply`〈Speaking rate〉 for the
+  0.85–1.15 pace range. The `doctor` note says the weekly update now runs
+  `browser ensure` after updating the CLI. The `video-spec-builder` rule gains the
+  evaluation file, the shot-list-over-preset order and a pointer to the new
+  `references/video-spec-handoff.md` (written after building a 30 s film from a spec).
+  `references/film.md` gains 本機 notes from a real `bake-basemap.mjs` run (when the
+  coords file is written, the frames folder, `puppeteer-core` outside the project).
 - 2026-12-08 (local, from a vertical-short end-to-end test on 2026-12-06): `SKILL.md`
   〈Keep it editable〉 gains a 本機 bullet on unique ids (a duplicate is not reported by
   `lint` or `check`); `references/remove-background.md` gains a 本機 section: cartoons are
@@ -1252,9 +1386,9 @@ Build what was asked: no voiceover or captions and no new aspect ratio unless th
 ## 本機閘門
 
 - **Plan gate:** a new composition, a multi-step build, a storyboard, or any request that still needs tools or providers chosen invokes `video-tool-evaluation` first: `TOOL_EVALUATION.md` beside the plan, every shared route assessed, `video-tool-evaluation/scripts/validate_tool_evaluation.py` passing before the first HTML. A small direct edit uses the existing approved evaluation; do not write a new full catalog for ceremony.
-- **Speech:** voiceover only through `voice-reply` after asking female or male; transcripts through the shared Groq → faster-whisper route, imported with `transcribe` (`references/media-local.md`). Never `npx hyperframes tts`, HeyGen voices or `transcribe --engine heygen`.
+- **Speech:** voiceover only through `voice-reply` after asking female or male; transcripts through the shared Groq → faster-whisper route, imported with `transcribe` (`references/media-local.md`). Speech pace stays within 0.85–1.15× both when synthesizing and on the timeline; how to set it and what to do when a line misses its slot: `voice-reply`〈Speaking rate〉. Never `npx hyperframes tts`, HeyGen voices or `transcribe --engine heygen`.
 - **Nothing leaves the machine by default:** no `snapshot --describe`, `capture` keeps `--skip-vision`, no `cloud`/`share`/`publish`/`auth login`/`audio --quality best` without the person's explicit go-ahead and an evaluation row.
-- **Brief from `video-spec-builder`:** a `video-spec.md` in the project root is the person's approved brief. Read it before anything else and build from it; do not interview again or write a competing spec. When its style section names one of the eight presets, copy that preset's tokens from `visual-styles.md` (this skill's root) into the project's `design.md` before the first HTML: a preset name alone changes nothing at render time.
+- **Brief from `video-spec-builder`:** a `video-spec.md` in the project root is the person's approved brief. Read it before anything else and build from it; do not interview again or write a competing spec, and use the `TOOL_EVALUATION.md` beside it as the plan gate's evaluation (validate it; do not write a second one). When its style section names one of the eight presets, copy that preset's tokens from `visual-styles.md` (this skill's root) into the project's `design.md` before the first HTML: a preset name alone changes nothing at render time. Where the preset's motion and the spec's shot list disagree, the shot list wins. Order of work, what the spec's component names mean and missing material: `references/video-spec-handoff.md`.
 - **Upstream skills not installed here:** `media-use`, `figma`, `slideshow`, `reverse-any-video`, `style-sampling` (account, credits or paid plan; listed as routes in `video-tool-evaluation`). Where upstream text names one of them, use the local route in the table below or tell the person it needs that paid route.
 
 ## Contract
@@ -1287,8 +1421,8 @@ Studio edits the tags you write.
 
 ## Work loop
 
-- First, `npx hyperframes memory --json`: the person's standing preferences, kept unless this request differs. 本機：這份清單只存在這台電腦的 `~/.hyperframes/memory.json`，只讀它，不跑 `memory add`／`memory remove`；使用者說出長期偏好（「以後都」「一律」「不要再」）時，照做並告訴他這條要記到 Arry 助手的共用記憶，由主流程決定寫入位置（跨 Agent 的偏好只能有一份主版本）。
-- Before design work on a new or resumed project: `npx hyperframes doctor --json`. Only render needs FFmpeg and FFprobe; if either is not `ok`, pass its hint to the person now, not at the render. 本機：Chrome 那一項的 `detail` 寫 `Not downloaded yet` 時（`ok` 仍是 true；CLI 更新後 render 釘的瀏覽器版本會換），下一次 `render` 會先下載 render 用的瀏覽器。無人值守或排程中先講明再跑，不要讓它悄悄下載；要先備好就跑 `npx hyperframes browser ensure`（這一步本身就是下載）。
+- First, `npx hyperframes memory --json`: the person's standing preferences, kept unless this request differs. When they state one about making videos ("always", "never", "from now on", 「以後都」「一律」「不要再」), run `npx hyperframes memory add "<their words>"` and say so; `memory remove <id>` only when they ask to drop one. 本機：這份清單只寫在這台電腦的 `~/.hyperframes/memory.json`，不上傳、不跨電腦同步，三個 Agent 在這台電腦讀到同一份。只收做 HyperFrames 影片的偏好；不限影片的偏好（稱呼、語言、回報方式等）不寫進這裡，告訴他要記到 Arry 助手的共用記憶，由主流程寫入。
+- Before design work on a new or resumed project: `npx hyperframes doctor --json`. Only render needs FFmpeg and FFprobe; if either is not `ok`, pass its hint to the person now, not at the render. 本機：Chrome 那一項的 `detail` 寫 `Not downloaded yet` 時（`ok` 仍是 true；CLI 更新後 render 釘的瀏覽器版本會換），下一次 `render` 會先下載 render 用的瀏覽器。每週更新在 CLI 更新後會接著跑一次 `browser ensure`，平常不會遇到；遇到時（兩次每週更新之間 CLI 被換版）無人值守或排程中先講明再跑，不要讓它悄悄下載，要先備好就跑 `npx hyperframes browser ensure`（這一步本身就是下載）。
 - An existing project: `npx hyperframes timeline --json` shows what plays when; before any change, `npx hyperframes history --since mine --who <you>` shows what the person changed since your last turn: build on it (`hyperframes-cli`).
 - A new film over ~15 s that tells something: its type's file (below), then `references/story.md`: three storylines that are three different films, in words only; the person picks unless they asked for the file or no stops. Then `SPEC.md` (`references/spec.md`): every adjective as a number, the defaults banned by name, the shots by frame.
 - After your last edit: `npx hyperframes check --json`; fix every error, weigh every warning. A film: `npx hyperframes snapshot --review` and `references/review.md`, ending in `REVIEW.md`. A small edit: snapshot what you changed (`--at`, `--range`, `--composition`) and look before you reply.
@@ -52432,7 +52566,7 @@ What is specific to HyperFrames, or was measured on shipped films, when one vide
 ## Maps and real places
 
 - A real place (a city, a building, a route, a zoom from the globe to a street) is shown on real imagery. Vector outlines from Natural Earth or GeoJSON read as a diagram and lose the place; keep them for borders and labels drawn on top.
-- Live tiles change between renders, so bake the camera move to video with `scripts/bake-basemap.mjs` (MapLibre over Esri satellite or Carto tiles; writes an all-intra MP4 and `<NAME>-coords.json`). From space down to a street: `PROJECTION=globe FROM="lng,lat" CENTER="lng,lat" ZSTART=1.85 ZEND=16` (Earth in a starfield turns from FROM to CENTER, then dives); `--help` lists the rest. It loads `puppeteer-core` only from the person's own install (their home folder, npm's global folder, or an absolute `HYPERFRAMES_PUPPETEER_CORE`); when it is missing, install it from the home folder with `cd ~ && npm install --global puppeteer-core`, never with `npm install` in the project（本機：全域安裝前先問使用者）. It needs network for the tiles and takes well under a second a frame, so bake once, keep the MP4, and run one bake at a time. Draw borders, pins and labels as a live SVG from those coordinates, animating them only while the camera holds.
+- Live tiles change between renders, so bake the camera move to video with `scripts/bake-basemap.mjs` (MapLibre over Esri satellite or Carto tiles; writes an all-intra MP4 and `<NAME>-coords.json`; 本機實測：coords 檔只在給了 `COUNTRIES` 時才寫，逐格 PNG 留在 `<OUT>/frames-<NAME>/`，確認影片後可清掉；`puppeteer-core` 可以裝在專案外的任一資料夾再用 `HYPERFRAMES_PUPPETEER_CORE` 指過去，`CHROME` 用 `npx hyperframes browser path` 印出的那個). From space down to a street: `PROJECTION=globe FROM="lng,lat" CENTER="lng,lat" ZSTART=1.85 ZEND=16` (Earth in a starfield turns from FROM to CENTER, then dives); `--help` lists the rest. It loads `puppeteer-core` only from the person's own install (their home folder, npm's global folder, or an absolute `HYPERFRAMES_PUPPETEER_CORE`); when it is missing, install it from the home folder with `cd ~ && npm install --global puppeteer-core`, never with `npm install` in the project（本機：全域安裝前先問使用者）. It needs network for the tiles and takes well under a second a frame, so bake once, keep the MP4, and run one bake at a time. Draw borders, pins and labels as a live SVG from those coordinates, animating them only while the camera holds.
 - Credit the imagery on screen ("Esri, Maxar, Earthstar Geographics" or "© CARTO, © OpenStreetMap") in small type on a soft dark backing, so it holds contrast over bright tiles; mark it `data-layout-ignore` so the type floor in `check` skips it.
 
 ## Short motion pieces
@@ -55918,6 +56052,39 @@ Subtle reads as static at 30fps. Err toward more movement than feels safe.
 - **Split frames.** Data panel left, content right. Top bar with metadata, full-width below. Zone-based layouts over centered stacks.
 - **Structural elements.** Rules, dividers, border panels. They create visual paths and animate well (`scaleX: 0` → `1`).
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_VIDEO_COMPOSITION_MD_5F56D2B1E9
+
+# hyperframes/references/video-spec-handoff.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/video-spec-handoff.md")"
+cat > "{{SYNC_ROOT}}/skills/hyperframes/references/video-spec-handoff.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_VIDEO_SPEC_HANDOFF_MD_3CB6DB8D36'
+# Building from a `video-spec.md`（本機）
+
+How to take over a brief written by `video-spec-builder`. The rule itself is in `SKILL.md`〈本機閘門〉; this page is the order of work and the places a first run got stuck (a 30 s landscape promo built from a spec on 2026-12-13).
+
+## Order of work
+
+1. Read `video-spec.md` whole. Its nine sections are the approved brief: do not interview again, do not write `SPEC.md` or a storyboard that competes with it. `references/story.md`'s three-storyline stop is skipped, because the person already chose.
+2. `TOOL_EVALUATION.md` beside the spec is the plan gate's evaluation. Run `video-tool-evaluation/scripts/validate_tool_evaluation.py` on it; write a new one only when it is missing. Change a row only where the build really differs from it (a voice route dropped, an asset route added) and say so.
+3. Section 4 names the look. A preset name: copy that preset's YAML from `visual-styles.md` (this skill's root) into `design.md` at the project root, then add a short list of the choices this film makes (see the conflicts below). A custom theme: the spec says `design.md`, and the file is already there. If `frame.md` also exists it wins (`references/look.md`): tell the person before building.
+4. Section 5 lists the material. Check every path under "已有素材" exists before the first HTML. A missing file is a question for the person, not something to draw quietly; when the run is unattended, build with a clearly labelled stand-in and list it in the handoff.
+5. Section 6 is the shot list: one sub-composition per Scene, the Scene's start and end as the host's `data-start` and `data-duration`, the on-screen copy verbatim.
+6. Then the normal loop: `check --json`, `snapshot --review`, `render --quality draft`, `ffprobe`, decoded frames.
+
+## Where the spec and this skill use different words
+
+| In the spec | What it means here |
+| --- | --- |
+| `元件：broll-hero.big-type` and similar | A layout name from `video-spec-builder/references/components-catalog.md`, not a registry id. Build the layout that Scene's 畫面描述 describes; search the registry (`hyperframes-registry`) for a block that does the same before writing it by hand. |
+| Motion verbs in capitals (SLAMS, FADES, POPS, CASCADE) | The motion asked for on that element. Pick the ease and length from `references/motion.md`. |
+| 轉場進入／轉場離開 | The cut at that Scene's edge. A crossfade needs the two hosts to overlap in time on different lanes; fade the upper Scene out and the lower one in, or `check` reports the lower Scene's text as `text_occluded`. |
+| TTS 旁白 with a `voice-reply` command | Synthesize only after the person has said female or male in this conversation or the spec states it as their choice. Without a voice, the narration lines become timed subtitles and the handoff says so. |
+
+## Conflicts seen on the first run
+
+- **Preset motion against the shot list.** A calm preset (slow entrances, a named shader transition) can sit beside a spec that asks for hard cuts and slams. The shot list wins for the shots and cuts it names; the preset still supplies colour, type, radius and the ease of everything the spec leaves open. Write the choice into `design.md`.
+- **Preset fonts are Latin.** Each preset names Latin families. Pair them with a Traditional Chinese face of the same kind (serif with serif) and ship the font files (`references/format.md`〈Fonts〉).
+- **Accent colours as text.** A light accent on the preset's light ground can fail contrast (`contrast_aa_failure`; one amber measured 1.9:1). Keep the accent for fills and use a darker shade of the same hue for words.
+- **A closing Scene shorter than its line.** `check` wants the last line on screen for at least 2 s (`line_unread`). When the spec's final Scene is shorter, bring the line in at the Scene's first frames and keep the fade-out short; if it still falls short, report it as a spec timing issue instead of moving the Scene boundaries on your own.
+AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_VIDEO_SPEC_HANDOFF_MD_3CB6DB8D36
 
 # hyperframes/references/waapi.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/waapi.md")"
@@ -59633,612 +59800,6 @@ Beat count is not in this table intentionally — it should come from the storyb
 | [../review.md](../review.md) | Step 6 — upstream's review pass (`snapshot --review`, P0–P2, `REVIEW.md`) |
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_WEBSITE_WORKFLOW_MD_1B523E4D69
 
-# hyperframes/scripts/animation-map.mjs
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/scripts/animation-map.mjs")"
-cat > "{{SYNC_ROOT}}/skills/hyperframes/scripts/animation-map.mjs" <<'AGENT_LAZYPACK_HYPERFRAMES_SCRIPTS_ANIMATION_MAP_MJS_53F64C7C88'
-#!/usr/bin/env node
-// animation-map.mjs — HyperFrames animation map for agents
-//
-// Reads every GSAP timeline registered in window.__timelines, enumerates
-// tweens, samples bboxes at N points per tween, computes flags and
-// human-readable summaries. Outputs a single animation-map.json.
-//
-// Usage:
-//   node skills/hyperframes/scripts/animation-map.mjs <composition-dir> \
-//     [--frames N] [--out <dir>] [--min-duration S] [--width W] [--height H] [--fps N]
-
-import { mkdir, writeFile } from "node:fs/promises";
-import { resolve, join } from "node:path";
-import { hyperframesPackageSpec, importPackagesOrBootstrap } from "./package-loader.mjs";
-
-const {
-  createFileServer,
-  createCaptureSession,
-  initializeSession,
-  closeCaptureSession,
-  getCompositionDuration,
-} = (
-  await importPackagesOrBootstrap(["@hyperframes/producer"], {
-    npmPackages: [hyperframesPackageSpec("@hyperframes/producer")],
-  })
-)["@hyperframes/producer"];
-
-// ─── CLI ─────────────────────────────────────────────────────────────────────
-
-const args = parseArgs(process.argv.slice(2));
-if (!args.composition) die("missing <composition-dir>");
-
-const FRAMES = Number(args.frames ?? 6);
-const OUT_DIR = resolve(args.out ?? ".hyperframes/anim-map");
-const MIN_DUR = Number(args["min-duration"] ?? 0.15);
-const WIDTH = Number(args.width ?? 1920);
-const HEIGHT = Number(args.height ?? 1080);
-const FPS = Number(args.fps ?? 30);
-const COMP_DIR = resolve(args.composition);
-
-await mkdir(OUT_DIR, { recursive: true });
-
-// ─── Main ────────────────────────────────────────────────────────────────────
-
-const server = await createFileServer({ projectDir: COMP_DIR, port: 0 });
-const session = await createCaptureSession(
-  server.url,
-  OUT_DIR,
-  { width: WIDTH, height: HEIGHT, fps: FPS, format: "png" },
-  null,
-);
-await initializeSession(session);
-
-try {
-  const duration = await getCompositionDuration(session);
-  const tweens = await enumerateTweens(session);
-  const kept = tweens.filter((tw) => tw.end - tw.start >= MIN_DUR);
-
-  const report = {
-    composition: COMP_DIR,
-    duration,
-    totalTweens: tweens.length,
-    mappedTweens: kept.length,
-    skippedMicroTweens: tweens.length - kept.length,
-    tweens: [],
-  };
-
-  for (let i = 0; i < kept.length; i++) {
-    const tw = kept[i];
-    const times = Array.from(
-      { length: FRAMES },
-      (_, k) => +(tw.start + ((k + 0.5) / FRAMES) * (tw.end - tw.start)).toFixed(3),
-    );
-
-    const bboxes = [];
-    for (const t of times) {
-      await seekTo(session, t);
-      const bbox = await measureTarget(session, tw.selectorHint);
-      bboxes.push({ t, ...bbox });
-    }
-
-    const animProps = tw.props.filter(
-      (p) => !["parent", "overwrite", "immediateRender", "startAt", "runBackwards"].includes(p),
-    );
-    const flags = computeFlags(tw, bboxes, { width: WIDTH, height: HEIGHT });
-    const summary = describeTween(tw, animProps, bboxes, flags);
-
-    report.tweens.push({
-      index: i + 1,
-      selector: tw.selectorHint,
-      targets: tw.targetCount,
-      props: animProps,
-      start: +tw.start.toFixed(3),
-      end: +tw.end.toFixed(3),
-      duration: +(tw.end - tw.start).toFixed(3),
-      ease: tw.ease,
-      bboxes,
-      flags,
-      summary,
-    });
-  }
-
-  markCollisions(report.tweens);
-
-  for (const tw of report.tweens) {
-    if (tw.flags.includes("collision") && !tw.summary.includes("collision")) {
-      tw.summary += " Overlaps another animated element.";
-    }
-  }
-
-  // ── Composition-level analysis ──
-  report.choreography = buildTimeline(report.tweens, duration);
-  report.density = computeDensity(report.tweens, duration);
-  report.staggers = detectStaggers(report.tweens);
-  report.elements = buildElementLifecycles(report.tweens);
-  report.deadZones = findDeadZones(report.density, duration);
-  report.snapshots = await captureSnapshots(session, report.tweens, duration);
-
-  await writeFile(join(OUT_DIR, "animation-map.json"), JSON.stringify(report, null, 2));
-
-  printSummary(report);
-} finally {
-  await closeCaptureSession(session).catch(() => {});
-  server.close();
-}
-
-// ─── Seek helper ────────────────────────────────────────────────────────────
-
-async function seekTo(session, t) {
-  await session.page.evaluate((time) => {
-    if (window.__hf && typeof window.__hf.seek === "function") {
-      window.__hf.seek(time);
-      return;
-    }
-    const tls = window.__timelines;
-    if (tls) {
-      for (const tl of Object.values(tls)) {
-        if (typeof tl.seek === "function") tl.seek(time);
-      }
-    }
-  }, t);
-  await new Promise((r) => setTimeout(r, 100));
-}
-
-// ─── Timeline introspection ──────────────────────────────────────────────────
-
-async function enumerateTweens(session) {
-  return await session.page.evaluate(() => {
-    const results = [];
-    const registry = window.__timelines || {};
-
-    const selectorOf = (el) => {
-      if (!el || !(el instanceof Element)) return null;
-      if (el.id) return `#${el.id}`;
-      const cls = [...el.classList].slice(0, 2).join(".");
-      return cls ? `${el.tagName.toLowerCase()}.${cls}` : el.tagName.toLowerCase();
-    };
-
-    const walk = (node, parentOffset = 0) => {
-      if (!node) return;
-      if (typeof node.getChildren === "function") {
-        const offset = parentOffset + (node.startTime?.() ?? 0);
-        for (const child of node.getChildren(true, true, true)) {
-          walk(child, offset);
-        }
-        return;
-      }
-      const targets = (node.targets?.() ?? []).filter((t) => t instanceof Element);
-      if (!targets.length) return;
-      const vars = node.vars ?? {};
-      const props = Object.keys(vars).filter(
-        (k) =>
-          ![
-            "duration",
-            "ease",
-            "delay",
-            "repeat",
-            "yoyo",
-            "onStart",
-            "onUpdate",
-            "onComplete",
-            "stagger",
-          ].includes(k),
-      );
-      const start = parentOffset + (node.startTime?.() ?? 0);
-      const end = start + (node.duration?.() ?? 0);
-      results.push({
-        selectorHint: selectorOf(targets[0]) ?? "(unknown)",
-        targetCount: targets.length,
-        props,
-        start,
-        end,
-        ease: typeof vars.ease === "string" ? vars.ease : (vars.ease?.toString?.() ?? "none"),
-      });
-    };
-
-    for (const tl of Object.values(registry)) walk(tl, 0);
-    results.sort((a, b) => a.start - b.start);
-    return results;
-  });
-}
-
-async function measureTarget(session, selector) {
-  return await session.page.evaluate((sel) => {
-    const el = document.querySelector(sel);
-    if (!el) return { x: 0, y: 0, w: 0, h: 0, missing: true };
-    const r = el.getBoundingClientRect();
-    const cs = getComputedStyle(el);
-    return {
-      x: Math.round(r.x),
-      y: Math.round(r.y),
-      w: Math.round(r.width),
-      h: Math.round(r.height),
-      opacity: parseFloat(cs.opacity),
-      visible: cs.visibility !== "hidden" && cs.display !== "none",
-    };
-  }, selector);
-}
-
-// ─── Tween description (the key output for agents) ──────────────────────────
-
-function describeTween(tw, props, bboxes, flags) {
-  const dur = (tw.end - tw.start).toFixed(2);
-  const parts = [];
-
-  parts.push(`${tw.selectorHint} animates ${props.join("+")} over ${dur}s (${tw.ease})`);
-
-  // Movement
-  const first = bboxes[0];
-  const last = bboxes[bboxes.length - 1];
-  if (first && last) {
-    const dx = last.x - first.x;
-    const dy = last.y - first.y;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
-      const dirs = [];
-      if (Math.abs(dy) > 3) dirs.push(dy < 0 ? `${Math.abs(dy)}px up` : `${Math.abs(dy)}px down`);
-      if (Math.abs(dx) > 3)
-        dirs.push(dx < 0 ? `${Math.abs(dx)}px left` : `${Math.abs(dx)}px right`);
-      parts.push(`moves ${dirs.join(" and ")}`);
-    }
-  }
-
-  // Opacity
-  if (first && last && first.opacity !== undefined && last.opacity !== undefined) {
-    const o1 = first.opacity;
-    const o2 = last.opacity;
-    if (Math.abs(o2 - o1) > 0.1) {
-      if (o1 < 0.1 && o2 > 0.5) parts.push("fades in");
-      else if (o1 > 0.5 && o2 < 0.1) parts.push("fades out");
-      else parts.push(`opacity ${o1.toFixed(1)}→${o2.toFixed(1)}`);
-    }
-  }
-
-  // Scale (from props)
-  if (props.includes("scale") || props.includes("scaleX") || props.includes("scaleY")) {
-    parts.push("scales");
-  }
-
-  // Size changes
-  if (first && last) {
-    const dw = last.w - first.w;
-    const dh = last.h - first.h;
-    if (Math.abs(dw) > 5) parts.push(`width ${first.w}→${last.w}px`);
-    if (Math.abs(dh) > 5) parts.push(`height ${first.h}→${last.h}px`);
-  }
-
-  // Visibility
-  if (first && last && first.visible !== last.visible) {
-    parts.push(last.visible ? "becomes visible" : "becomes hidden");
-  }
-
-  // Final position
-  if (last && !last.missing) {
-    parts.push(`ends at (${last.x}, ${last.y}) ${last.w}×${last.h}px`);
-  }
-
-  // Flags
-  if (flags.length > 0) {
-    parts.push(`FLAGS: ${flags.join(", ")}`);
-  }
-
-  return parts.join(". ") + ".";
-}
-
-// ─── Flag computation ───────────────────────────────────────────────────────
-
-function computeFlags(tw, bboxes, { width, height }) {
-  const flags = [];
-  const dur = tw.end - tw.start;
-
-  if (bboxes.every((b) => b.w === 0 || b.h === 0)) flags.push("degenerate");
-
-  const anyOffscreen = bboxes.some(
-    (b) =>
-      b.x + b.w <= 0 ||
-      b.y + b.h <= 0 ||
-      b.x >= width ||
-      b.y >= height ||
-      b.x < -b.w * 0.5 ||
-      b.y < -b.h * 0.5 ||
-      b.x + b.w > width + b.w * 0.5 ||
-      b.y + b.h > height + b.h * 0.5,
-  );
-  if (anyOffscreen) flags.push("offscreen");
-
-  if (bboxes.every((b) => b.opacity !== undefined && b.opacity < 0.01 && b.visible)) {
-    flags.push("invisible");
-  }
-
-  if (dur < 0.2 && tw.props.some((p) => ["y", "x", "opacity", "scale"].includes(p))) {
-    flags.push("paced-fast");
-  }
-  if (dur > 2.0) flags.push("paced-slow");
-
-  return flags;
-}
-
-function markCollisions(tweens) {
-  for (let i = 0; i < tweens.length; i++) {
-    for (let j = i + 1; j < tweens.length; j++) {
-      const a = tweens[i];
-      const b = tweens[j];
-      if (a.end <= b.start || b.end <= a.start) continue;
-      for (const ba of a.bboxes) {
-        const bb = b.bboxes.find((x) => Math.abs(x.t - ba.t) < 0.05);
-        if (!bb) continue;
-        const overlap = rectOverlapArea(ba, bb);
-        const aArea = ba.w * ba.h;
-        if (aArea > 0 && overlap / aArea > 0.3) {
-          if (!a.flags.includes("collision")) a.flags.push("collision");
-          if (!b.flags.includes("collision")) b.flags.push("collision");
-          break;
-        }
-      }
-    }
-  }
-}
-
-function rectOverlapArea(a, b) {
-  const x1 = Math.max(a.x, b.x);
-  const y1 = Math.max(a.y, b.y);
-  const x2 = Math.min(a.x + a.w, b.x + b.w);
-  const y2 = Math.min(a.y + a.h, b.y + b.h);
-  return Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
-}
-
-// ─── Composition-level analysis ─────────────────────────────────────────────
-
-function buildTimeline(tweens, duration) {
-  const cols = 60;
-  const lines = [];
-  const secPerCol = duration / cols;
-
-  lines.push("Timeline (" + duration.toFixed(1) + "s, each char ≈ " + secPerCol.toFixed(2) + "s):");
-  lines.push("  " + "0s" + " ".repeat(cols - 8) + duration.toFixed(0) + "s");
-  lines.push("  " + "┼" + "─".repeat(cols - 1) + "┤");
-
-  for (const tw of tweens) {
-    const startCol = Math.floor(tw.start / secPerCol);
-    const endCol = Math.min(cols, Math.ceil(tw.end / secPerCol));
-    const bar =
-      " ".repeat(startCol) +
-      "█".repeat(Math.max(1, endCol - startCol)) +
-      " ".repeat(Math.max(0, cols - endCol));
-    const label = tw.selector + " " + tw.props.join("+");
-    lines.push("  " + bar + "  " + label);
-  }
-
-  return lines.join("\n");
-}
-
-function computeDensity(tweens, duration) {
-  const buckets = [];
-  for (let t = 0; t < duration; t += 0.5) {
-    const active = tweens.filter((tw) => tw.start <= t + 0.5 && tw.end >= t);
-    buckets.push({ t: +t.toFixed(1), activeTweens: active.length });
-  }
-  return buckets;
-}
-
-function findDeadZones(density, duration) {
-  const zones = [];
-  let zoneStart = null;
-  for (const d of density) {
-    if (d.activeTweens === 0) {
-      if (zoneStart === null) zoneStart = d.t;
-    } else {
-      if (zoneStart !== null) {
-        const zoneEnd = d.t;
-        if (zoneEnd - zoneStart >= 1.0) {
-          zones.push({
-            start: zoneStart,
-            end: zoneEnd,
-            duration: +(zoneEnd - zoneStart).toFixed(1),
-            note:
-              "No animation for " +
-              (zoneEnd - zoneStart).toFixed(1) +
-              "s. Intentional hold or missing entrance?",
-          });
-        }
-        zoneStart = null;
-      }
-    }
-  }
-  if (zoneStart !== null && duration - zoneStart >= 1.0) {
-    zones.push({
-      start: zoneStart,
-      end: +duration.toFixed(1),
-      duration: +(duration - zoneStart).toFixed(1),
-      note:
-        "No animation for " +
-        (duration - zoneStart).toFixed(1) +
-        "s at end. Final hold or missing outro?",
-    });
-  }
-  return zones;
-}
-
-function detectStaggers(tweens) {
-  const groups = [];
-  const used = new Set();
-
-  for (let i = 0; i < tweens.length; i++) {
-    if (used.has(i)) continue;
-    const tw = tweens[i];
-    const group = [tw];
-    used.add(i);
-
-    for (let j = i + 1; j < tweens.length; j++) {
-      if (used.has(j)) continue;
-      const other = tweens[j];
-      const sameProps = tw.props.join(",") === other.props.join(",");
-      const sameDuration = Math.abs(tw.duration - other.duration) < 0.05;
-      const closeInTime = other.start - tw.start < tw.duration * 4;
-      if (sameProps && sameDuration && closeInTime) {
-        group.push(other);
-        used.add(j);
-      }
-    }
-
-    if (group.length >= 3) {
-      const intervals = [];
-      for (let k = 1; k < group.length; k++) {
-        intervals.push(+(group[k].start - group[k - 1].start).toFixed(3));
-      }
-      const avgInterval = intervals.reduce((a, b) => a + b, 0) / intervals.length;
-      const maxDrift = Math.max(...intervals.map((iv) => Math.abs(iv - avgInterval)));
-      const consistent = maxDrift < avgInterval * 0.3;
-
-      groups.push({
-        elements: group.map((g) => g.selector),
-        props: tw.props,
-        count: group.length,
-        intervals,
-        avgInterval: +avgInterval.toFixed(3),
-        consistent,
-        note: consistent
-          ? group.length +
-            " elements stagger at " +
-            (avgInterval * 1000).toFixed(0) +
-            "ms intervals"
-          : group.length +
-            " elements stagger with uneven intervals (" +
-            intervals.map((iv) => (iv * 1000).toFixed(0) + "ms").join(", ") +
-            ")",
-      });
-    }
-  }
-
-  return groups;
-}
-
-function buildElementLifecycles(tweens) {
-  const elements = {};
-  for (const tw of tweens) {
-    const sel = tw.selector;
-    if (!elements[sel]) {
-      elements[sel] = { firstTween: tw.start, lastTween: tw.end, tweenCount: 0, props: new Set() };
-    }
-    elements[sel].firstTween = Math.min(elements[sel].firstTween, tw.start);
-    elements[sel].lastTween = Math.max(elements[sel].lastTween, tw.end);
-    elements[sel].tweenCount++;
-    tw.props.forEach((p) => elements[sel].props.add(p));
-  }
-
-  const result = {};
-  for (const [sel, data] of Object.entries(elements)) {
-    const lastBbox = findLastBbox(tweens, sel);
-    result[sel] = {
-      firstAppears: +data.firstTween.toFixed(3),
-      lastAnimates: +data.lastTween.toFixed(3),
-      tweenCount: data.tweenCount,
-      props: [...data.props],
-      endsVisible: lastBbox ? lastBbox.opacity > 0.1 && lastBbox.visible : null,
-      finalPosition: lastBbox
-        ? { x: lastBbox.x, y: lastBbox.y, w: lastBbox.w, h: lastBbox.h }
-        : null,
-    };
-  }
-  return result;
-}
-
-function findLastBbox(tweens, selector) {
-  for (let i = tweens.length - 1; i >= 0; i--) {
-    if (tweens[i].selector === selector && tweens[i].bboxes?.length > 0) {
-      return tweens[i].bboxes[tweens[i].bboxes.length - 1];
-    }
-  }
-  return null;
-}
-
-async function captureSnapshots(session, tweens, duration) {
-  const times = [0, duration * 0.25, duration * 0.5, duration * 0.75, duration - 0.1];
-  const snapshots = [];
-
-  for (const t of times) {
-    await seekTo(session, t);
-    const visible = await session.page.evaluate(() => {
-      const out = [];
-      const els = document.querySelectorAll("[id]");
-      for (const el of els) {
-        const cs = getComputedStyle(el);
-        if (cs.display === "none") continue;
-        const opacity = parseFloat(cs.opacity);
-        if (opacity < 0.01) continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.width < 1 || rect.height < 1) continue;
-        out.push({
-          id: el.id,
-          x: Math.round(rect.x),
-          y: Math.round(rect.y),
-          w: Math.round(rect.width),
-          h: Math.round(rect.height),
-          opacity: +opacity.toFixed(2),
-        });
-      }
-      return out;
-    });
-
-    const activeTweens = tweens
-      .filter((tw) => tw.start <= t && tw.end >= t)
-      .map((tw) => tw.selector);
-
-    snapshots.push({
-      t: +t.toFixed(2),
-      visibleElements: visible.length,
-      animatingNow: activeTweens,
-      elements: visible,
-    });
-  }
-
-  return snapshots;
-}
-
-// ─── Output ─────────────────────────────────────────────────────────────────
-
-function printSummary(report) {
-  console.log(
-    `\nAnimation map: ${report.mappedTweens}/${report.totalTweens} tweens (skipped ${report.skippedMicroTweens} micro-tweens)`,
-  );
-
-  const flagCounts = {};
-  for (const tw of report.tweens) {
-    for (const f of tw.flags) flagCounts[f] = (flagCounts[f] ?? 0) + 1;
-  }
-  if (Object.keys(flagCounts).length > 0) {
-    for (const [f, n] of Object.entries(flagCounts)) console.log(`  ${f}: ${n}`);
-  }
-  if (report.staggers?.length > 0) {
-    console.log(`  staggers: ${report.staggers.map((s) => s.note).join("; ")}`);
-  }
-  if (report.deadZones?.length > 0) {
-    console.log(
-      `  dead zones: ${report.deadZones.map((z) => z.start + "-" + z.end + "s").join(", ")}`,
-    );
-  }
-
-  console.log(report.choreography);
-}
-
-function parseArgs(argv) {
-  const out = {};
-  let positional = 0;
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a.startsWith("--")) {
-      const k = a.slice(2);
-      const v = argv[i + 1]?.startsWith("--") ? true : argv[++i];
-      out[k] = v;
-    } else if (positional === 0) {
-      out.composition = a;
-      positional++;
-    }
-  }
-  return out;
-}
-
-function die(msg) {
-  console.error(`animation-map: ${msg}`);
-  process.exit(2);
-}
-AGENT_LAZYPACK_HYPERFRAMES_SCRIPTS_ANIMATION_MAP_MJS_53F64C7C88
-
 # hyperframes/scripts/bake-basemap.mjs
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/scripts/bake-basemap.mjs")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/scripts/bake-basemap.mjs" <<'AGENT_LAZYPACK_HYPERFRAMES_SCRIPTS_BAKE_BASEMAP_MJS_CAB5094BA8'
@@ -61498,280 +61059,6 @@ test(
     ]),
 );
 AGENT_LAZYPACK_HYPERFRAMES_SCRIPTS_LOCATE_TEST_MJS_0E7D6F01BC
-
-# hyperframes/scripts/package-loader.mjs
-mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/scripts/package-loader.mjs")"
-cat > "{{SYNC_ROOT}}/skills/hyperframes/scripts/package-loader.mjs" <<'AGENT_LAZYPACK_HYPERFRAMES_SCRIPTS_PACKAGE_LOADER_MJS_C45DAA93AD'
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { basename, delimiter, dirname, join, parse, resolve } from "node:path";
-import { createInterface } from "node:readline/promises";
-import { fileURLToPath, pathToFileURL } from "node:url";
-
-const HERE = dirname(fileURLToPath(import.meta.url));
-const BOOTSTRAP_ENV = "HYPERFRAMES_SKILL_DEPS_BOOTSTRAPPED";
-const BOOTSTRAP_CONFIRM_ENV = "HYPERFRAMES_SKILL_BOOTSTRAP_DEPS";
-const NODE_MODULES_ENV = "HYPERFRAMES_SKILL_NODE_MODULES";
-
-export async function importPackagesOrBootstrap(packageNames, options = {}) {
-  const entries = new Map();
-  const missing = [];
-
-  for (const packageName of packageNames) {
-    const entry = resolvePackageEntry(packageName);
-    if (entry) entries.set(packageName, entry);
-    else missing.push(packageName);
-  }
-
-  if (missing.length > 0 && !process.env[BOOTSTRAP_ENV]) {
-    const npmPackages = options.npmPackages ?? missing;
-    assertPinnedPackageSpecs(npmPackages);
-    await confirmBootstrap(npmPackages);
-    bootstrapWithNpmInstall(npmPackages);
-  }
-
-  if (missing.length > 0) {
-    throw new Error(
-      [
-        `Could not resolve required package(s): ${missing.join(", ")}`,
-        "Install them in this project, for example:",
-        `  npm install --save-dev ${packageNames.map(shellQuote).join(" ")}`,
-      ].join("\n"),
-    );
-  }
-
-  const modules = {};
-  for (const [packageName, entry] of entries) {
-    modules[packageName] = await import(pathToFileURL(entry).href);
-  }
-  return modules;
-}
-
-export function hyperframesPackageSpec(packageName) {
-  const version = readBundledHyperframesVersion();
-  if (!version) {
-    throw new Error(
-      [
-        `Could not determine the bundled HyperFrames version for ${packageName}.`,
-        "Install the package yourself or pass a pinned options.npmPackages entry.",
-      ].join("\n"),
-    );
-  }
-  return `${packageName}@${version}`;
-}
-
-function resolvePackageEntry(packageName) {
-  const bases = [process.cwd(), HERE, ...envNodeModulesDirs(), ...nodeModulesDirsFromPath()];
-
-  const seen = new Set();
-  for (const base of bases) {
-    const normalized = resolve(base);
-    if (seen.has(normalized)) continue;
-    seen.add(normalized);
-
-    try {
-      return createRequire(join(normalized, "__hyperframes_skill_loader__.cjs")).resolve(
-        packageName,
-      );
-    } catch {
-      const packageDir = findPackageDir(normalized, packageName);
-      const packageEntry = packageDir ? readPackageEntry(packageDir) : null;
-      if (packageEntry) return packageEntry;
-    }
-  }
-
-  return null;
-}
-
-function readBundledHyperframesVersion() {
-  for (const ancestor of ancestors(HERE)) {
-    const directVersion = readPackageVersion(join(ancestor, "package.json"));
-    if (directVersion) return directVersion;
-
-    const monorepoCliVersion = readPackageVersion(
-      join(ancestor, "packages", "cli", "package.json"),
-    );
-    if (monorepoCliVersion) return monorepoCliVersion;
-  }
-  return null;
-}
-
-function readPackageVersion(packageJsonPath) {
-  try {
-    const manifest = JSON.parse(readFileSync(packageJsonPath, "utf8"));
-    if (manifest.name === "hyperframes" || manifest.name === "@hyperframes/cli") {
-      return typeof manifest.version === "string" ? manifest.version : null;
-    }
-  } catch {
-    // Keep searching ancestor package manifests.
-  }
-  return null;
-}
-
-function envNodeModulesDirs() {
-  return (process.env[NODE_MODULES_ENV] ?? "").split(delimiter).filter(Boolean);
-}
-
-function nodeModulesDirsFromPath() {
-  const dirs = [];
-  for (const entry of (process.env.PATH ?? "").split(delimiter)) {
-    if (!entry.endsWith(`${join("node_modules", ".bin")}`)) continue;
-    dirs.push(dirname(entry));
-  }
-  return dirs;
-}
-
-function findPackageDir(base, packageName) {
-  const packageSegments = packageName.split("/");
-  const roots =
-    basename(base) === "node_modules"
-      ? [base]
-      : ancestors(base).map((ancestor) => join(ancestor, "node_modules"));
-
-  for (const root of roots) {
-    const packageDir = join(root, ...packageSegments);
-    if (existsSync(join(packageDir, "package.json"))) return packageDir;
-  }
-  return null;
-}
-
-function readPackageEntry(packageDir) {
-  try {
-    const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
-    const entry = exportEntry(manifest.exports) ?? manifest.module ?? manifest.main ?? "index.js";
-    const entryPath = join(packageDir, entry);
-    return existsSync(entryPath) ? entryPath : null;
-  } catch {
-    return null;
-  }
-}
-
-function exportEntry(exports) {
-  const root =
-    typeof exports === "object" && exports !== null ? (exports["."] ?? exports) : exports;
-  if (typeof root === "string") return root;
-  if (typeof root !== "object" || root === null) return null;
-  if (typeof root.import === "string") return root.import;
-  if (typeof root.default === "string") return root.default;
-  if (typeof root.node === "string") return root.node;
-  if (typeof root.node === "object" && root.node !== null) {
-    return root.node.import ?? root.node.default ?? null;
-  }
-  return null;
-}
-
-function assertPinnedPackageSpecs(packageSpecs) {
-  const unpinned = packageSpecs.filter((spec) => !hasVersionSpec(spec));
-  if (unpinned.length === 0) return;
-  throw new Error(
-    [
-      `Refusing to bootstrap unpinned package spec(s): ${unpinned.join(", ")}`,
-      "Pass pinned npm package specs, for example:",
-      `  ${packageSpecs.map((spec) => (hasVersionSpec(spec) ? spec : `${spec}@<version>`)).join(" ")}`,
-    ].join("\n"),
-  );
-}
-
-function hasVersionSpec(packageSpec) {
-  if (packageSpec.startsWith("@")) {
-    const slash = packageSpec.indexOf("/");
-    return slash !== -1 && packageSpec.indexOf("@", slash + 1) !== -1;
-  }
-  return packageSpec.includes("@");
-}
-
-async function confirmBootstrap(packageSpecs) {
-  if (process.env[BOOTSTRAP_CONFIRM_ENV] === "1") return;
-
-  const installLine = `npm install --ignore-scripts --no-save ${packageSpecs.map(shellQuote).join(" ")}`;
-  if (!process.stdin.isTTY) {
-    throw new Error(
-      [
-        "Required helper package(s) are missing.",
-        "To allow a one-time temporary dependency bootstrap for this run, set:",
-        `  ${BOOTSTRAP_CONFIRM_ENV}=1`,
-        "The bootstrap command will be:",
-        `  ${installLine}`,
-      ].join("\n"),
-    );
-  }
-
-  const rl = createInterface({ input: process.stdin, output: process.stderr });
-  try {
-    const answer = await rl.question(
-      [
-        "HyperFrames helper package(s) are missing.",
-        `Run a temporary install with lifecycle scripts disabled?`,
-        `  ${installLine}`,
-        "Proceed? [y/N] ",
-      ].join("\n"),
-    );
-    if (!/^(y|yes)$/i.test(answer.trim())) {
-      throw new Error("Dependency bootstrap cancelled.");
-    }
-  } finally {
-    rl.close();
-  }
-}
-
-function ancestors(start) {
-  const dirs = [];
-  let current = resolve(start);
-  const root = parse(current).root;
-  while (current && current !== root) {
-    dirs.push(current);
-    current = dirname(current);
-  }
-  dirs.push(root);
-  return dirs;
-}
-
-function bootstrapWithNpmInstall(packageNames) {
-  const installRoot = mkdtempSync(join(tmpdir(), "hyperframes-skill-deps-"));
-  const installResult = spawnSync(
-    process.platform === "win32" ? "npm.cmd" : "npm",
-    [
-      "install",
-      "--silent",
-      "--no-audit",
-      "--no-fund",
-      "--ignore-scripts",
-      "--no-save",
-      "--prefix",
-      installRoot,
-      ...packageNames,
-    ],
-    { stdio: "inherit" },
-  );
-
-  if (installResult.error) throw installResult.error;
-  if (installResult.status !== 0) {
-    rmSync(installRoot, { recursive: true, force: true });
-    process.exit(installResult.status ?? 1);
-  }
-
-  const args = [...process.argv.slice(1)];
-  const result = spawnSync(process.execPath, args, {
-    stdio: "inherit",
-    env: {
-      ...process.env,
-      [BOOTSTRAP_ENV]: "1",
-      [NODE_MODULES_ENV]: join(installRoot, "node_modules"),
-    },
-  });
-
-  rmSync(installRoot, { recursive: true, force: true });
-  if (result.error) throw result.error;
-  process.exit(result.status ?? 1);
-}
-
-function shellQuote(value) {
-  if (/^[A-Za-z0-9_./:@=-]+$/.test(value)) return value;
-  return `'${value.replace(/'/g, "'\\''")}'`;
-}
-AGENT_LAZYPACK_HYPERFRAMES_SCRIPTS_PACKAGE_LOADER_MJS_C45DAA93AD
 
 # hyperframes/scripts/plugin-cli.mjs
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/scripts/plugin-cli.mjs")"
@@ -64354,6 +63641,12 @@ the published release the launcher resolved on 2026-11-28.
   stderr notices; the local line on deprecated aliases, `events`, `open` and `catch-up`
   stays although upstream dropped its version. The feedback section of
   `references/preview-render.md` stays local (nothing is sent).
+- 2026-12-13 decisions: `memory add`/`remove` are no longer read-only here (when to use
+  them is in the `hyperframes` work loop; the list stays on this computer). `SKILL.md`
+  gains two measured 本機 notes: a `check` run without a TTY leaves a background warm
+  process and its headless browser for five idle minutes (`CI=1` turns that off), and
+  the size and place of the `measure hands` download, with what an empty `face` or
+  `hands` result looks like.
 - `references/cloud.md`, `references/lambda.md`, `references/cloudrun.md`: a consent
   banner; cloud is never chosen automatically on a paid plan.
 - `references/compare-and-batch.md`, `references/unattended.md`: one-line notes.
@@ -64394,6 +63687,8 @@ Run `npx hyperframes <command>` as above, never a project's own scripts or wrapp
 
 本機：經 launcher 跑時，npm 12 會在 stderr 印 `npm notice run …`；`--json` 只從 stdout 讀，不用 `2>&1`。
 
+本機（2026-12-13 實測）：沒有 TTY 的 `check`（Agent 跑的都是）結束後，會留下一個背景 node 行程（`warmCheck.js`）和它開的 `chrome-headless-shell`，讓下一次 `check` 比較快；閒置 5 分鐘自己結束，不用去關。排程或交接前要確認「沒有殘留行程」時，那次 `check` 前面加 `CI=1`（不留背景行程），或等它自己結束；`preview --background` 則一定要用 `preview --stop` 關。
+
 A `--json` result may carry `_meta.updateNotice`: a newer HyperFrames release is out. The launcher already runs the newest release, so this usually concerns a project's pinned scripts; mention it once and do not run `update`.
 
 | Job | Commands |
@@ -64402,12 +63697,12 @@ A `--json` result may carry `_meta.updateNotice`: a newer HyperFrames release is
 | Read a project | `info`, `compositions`, `timeline --json`, `docs <topic>` |
 | Check it | `lint` while writing; `check --json` as the gate (lint, runtime, layout, motion, contrast, craft) |
 | Look at it | `snapshot` (`--at <t,…>`, `--range START,END`, `--composition <id>`, `--zoom`, `--angle`, `--against <video>`, `--review`), `keyframes`, `compare`, `audio` |
-| Measure footage, never by eye | `measure probe`, `face`, `hands`, `ink`, `cuts`, `events`, `frames` (`--every`), `extract`; 本機：全部在本機算、輸出 JSON，不上傳；`measure hands` 第一次用會下載 MediaPipe 的手部模型，先告知使用者 |
+| Measure footage, never by eye | `measure probe`, `face`, `hands`, `ink`, `cuts`, `events`, `frames` (`--every`), `extract`; 本機：全部在本機算、輸出 JSON，不上傳；`measure hands` 第一次用會下載 MediaPipe 的手部模型與執行檔（共約 20 MB，放在 `~/.cache/hyperframes/mediapipe/`），先告知使用者；`face` 用已在快取的 OpenCV，不另外下載。畫面裡沒有人臉或手時仍回 `ok: true`，要看 `frames_with_face`／`lost` |
 | Edit the timeline | `timeline` with `move`, `trim`, `split`, `set`, `duplicate`, `delete`, `apply`, `undo`, `ids` |
 | Reuse | `catalog`, `add` (`hyperframes-registry`) |
 | Media and sound（本機） | `media-treatment`, `grade-compare`, `remove-background`, `transcribe` (import only), `beats`, `normalize-audio`, `audio`: [../hyperframes/references/media-local.md](../hyperframes/references/media-local.md). Speech is `voice-reply`, never `tts` |
 | Show and ship | `preview`, `render`; with consent only: `share`, `publish` (legacy), `cloud`, `lambda`, `cloudrun` |
-| Upkeep | `doctor`, `browser`, `upgrade --check`, `clean` (`--global` sweeps other projects too), `memory --json` (read only, see `../hyperframes/SKILL.md` Work loop) |
+| Upkeep | `doctor`, `browser`, `upgrade --check`, `clean` (`--global` sweeps other projects too), `memory` (`--json` to read; `add`／`remove` write a list kept only on this machine, when to use them: `../hyperframes/SKILL.md` Work loop) |
 
 `captions` is not a command: transcribe through the shared route, import with `transcribe`, then read ../hyperframes/references/captions.md.
 

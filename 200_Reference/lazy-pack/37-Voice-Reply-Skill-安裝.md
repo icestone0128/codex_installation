@@ -819,9 +819,24 @@ voice-reply --engine say --say-voice Meijia "macOS say 測試"
 voice-reply --voice-gender female --out narration.mp3 --file script.txt
 voice-reply --voice-gender female --out reply.mp3 --play "存檔後播一次"
 voice-reply --lang zh --voice-gender female "使用者確認這段是華語"   # 略過臺語防呆
+voice-reply --engine edge --voice-gender female --rate +10% "Edge 語速微調"
 voice-reply --list-edge-voices
 voice-reply --list-macos-voices
 ```
+
+### Speaking rate (narration stays within 0.85–1.15×)
+
+- `--rate` (or `VOICE_REPLY_RATE`) is the only speed control here and only Edge-TTS reads
+  it: a signed percentage, `+0%` by default. For narration keep it between `-15%` and
+  `+15%`, which is 0.85× to 1.15× of the voice's normal pace. The program passes any value
+  through unchecked, so this range is a rule for the caller, not a guard in the code.
+- The other engines (ElevenLabs, Ming, BreezyVoice, Breeze Blue, Drama 3, clones, `say`)
+  take no rate from this CLI. Their pace changes with the text and the take: shorter
+  sentences, different punctuation, another take or another reference set.
+- The same range covers speed changes made after synthesis (ffmpeg `atempo`, a video
+  tool's playback rate on the voice track). A line that still misses its time slot past
+  that range is not stretched further: trim or lengthen the script and synthesize again,
+  drop a pause, or move the slot. Video skills point here for this rule.
 
 ## Privacy Boundary
 

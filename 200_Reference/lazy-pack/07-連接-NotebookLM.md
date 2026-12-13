@@ -19,7 +19,7 @@
 建立主資料夾與成品分類：
 
 ```bash
-mkdir -p "{{NOTEBOOKLM_OUTPUT}}"/{slides,infographics,audio,video,docs,sheets,mindmaps,quizzes}
+mkdir -p "{{NOTEBOOKLM_OUTPUT}}"/{slides,infographics,audio,video,docs,sheets,mindmaps,quizzes,comics,sites}
 ```
 
 用途：
@@ -32,6 +32,10 @@ mkdir -p "{{NOTEBOOKLM_OUTPUT}}"/{slides,infographics,audio,video,docs,sheets,mi
 - `sheets`：試算表
 - `mindmaps`：心智圖
 - `quizzes`：測驗
+- `comics`：漫畫（Studio 的 comic；預設下載成一份 PDF，也可以逐頁存成 PNG／JPG，那時下載目標是一個資料夾）
+- `sites`：互動網站（Studio 的 site；下載成單一 `.html` 檔）
+
+資料夾名稱是這份文件自己的分類，上游沒有規定；下載時用 `output_path`（MCP）或 `--output`（CLI）指到對應的子資料夾。帳號的 Studio 還沒有漫畫或互動網站時，這兩個資料夾留空即可。
 
 ## NotebookLM MCP 安裝與設定
 
@@ -851,11 +855,14 @@ When creating NotebookLM framework sources for presentation analysis or presenta
 
 - Save the file in the current project's `100_Todo/drafts/<task>/`; for a NotebookLM download or when there is no project, use `~/Documents/NotebookLM/docs/`. Do not leave the only copy in an Agent sandbox.
 - The conversion steps below assume the content appears as a NotebookLM chat answer (its 儲存至記事 button). When an Agent produced the file outside NotebookLM, there is no such button: tell the teacher to add the text between the two markers as a NotebookLM source (貼上文字, or upload it as a `.md`／`.txt` file), or to put it into a Google Doc and add that from Drive. The Agent uploads or creates the Google Doc itself only when the user asks, through the `gemini-notebook-mcp` MCP or the local `google-workspace` MCP.
+- Chat prompts must stay short. NotebookLM's chat (web chat box, `nlm notebook query`, MCP `notebook_query`) rejects long prompts with `INVALID_ARGUMENT`; the cut-off follows token count, so treat 3,500 characters as the safe ceiling (measured on 2026-12-13: 6,000 characters of symbol-heavy Markdown was rejected, plain text of the same length passed). A framework is usually longer than that: never paste it into the chat as a control prompt or ask the chat to repeat it. Add it as a text source (貼上文字, a `.md`／`.txt` upload, MCP `source_add` with `source_type=text`, or `nlm source add <notebook-id> --text`／`--file`), then send a short chat instruction that names the source, such as 「請依來源〈<框架名稱>〉的規則回答」. `check_framework.py` prints a WARN for each framework over the ceiling; the WARN does not fail the check.
 - The YAML shape in `references/framework-spec.md` (`global_design_specification`, `slide_planning`) is what NotebookLM outputs under that Body Framework. It is not the `global_design`／`slides` style file that `presentation-workflow` lints and uploads.
 
 ## NotebookLM Conversion Steps
 
 When the teacher will paste the content into NotebookLM chat (or asks for these steps), include them unless the user explicitly asks for content only:
+
+框架超過 3,500 字元（`check_framework.py` 印 WARN）時不走這四步：聊天框收不下，改照〈Saving And Delivering〉直接當文字來源加入。
 
 1. 點擊下方「儲存至記事 (Save to Note)」。
 2. 進入記事後選擇「轉換成來源」。
@@ -1053,6 +1060,9 @@ cat > "{{SYNC_ROOT}}/skills/notebooklm-architecture/scripts/check_framework.py" 
 [framework content] 佔位字、靈魂框架四個段落齊全且有內容、格式框架至少一個有內容的段落或 code fence。
 段落內容寫在段落下面、下一個同級或更高級標題之前；只有 [..] 不算內容。
 通過回 0；不通過回 1；讀不到檔或用法錯回 2。只讀，不改檔。
+
+NotebookLM 的聊天提示太長會被拒絕（3,500 字元以內是安全值）。某一段框架超過時印 WARN：
+這一段要當文字來源加入筆記本，不要貼進聊天框。WARN 不影響結束碼。
 """
 from __future__ import annotations
 
@@ -1072,6 +1082,8 @@ BRACKET_SECTION = re.compile(r"^\s*(#{1,6}\s*)?(?:\d+[.、]\s*)?(\*\*)?\[([^\[\]
 KNOWN_SECTIONS = ("身分設定", "邏輯約束", "知識處理態度", "對話風格", "結構比例", "視覺格式", "編號規範")
 HEADING = re.compile(r"^\s*(#{1,6})\s+(\S.*)$")
 FENCE = re.compile(r"^\s*(```|~~~)")
+# 聊天提示的安全長度：上限其實看 token 數，符號密的 Markdown 會更早被拒，所以用保守值。
+CHAT_PROMPT_SAFE_CHARS = 3500
 
 
 def blocks(text: str) -> tuple[list[tuple[int, list[str]]], list[str]]:
@@ -1184,6 +1196,13 @@ def check(text: str, expect: str | None = None) -> tuple[list[str], list[str]]:
     return errors, kinds
 
 
+def long_blocks(text: str) -> list[tuple[int, int]]:
+    """回傳超過聊天提示安全長度的框架：（開始標記的行號, 標記之間的字元數）。"""
+    found, _ = blocks(text)
+    sizes = ((started, len("\n".join(lines).strip())) for started, lines in found)
+    return [(started, size) for started, size in sizes if size > CHAT_PROMPT_SAFE_CHARS]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("deliverable", type=Path)
@@ -1197,6 +1216,9 @@ def main() -> int:
     errors, kinds = check(text, args.expect)
     for error in errors:
         print(f"ERROR：{error}")
+    for started, size in long_blocks(text):
+        print(f"WARN：第 {started} 行的框架有 {size} 字元，超過聊天提示 {CHAT_PROMPT_SAFE_CHARS} 字元的安全長度；"
+              "不要貼進 NotebookLM 聊天框，改成當文字來源加入（貼上文字或上傳 .md／.txt），聊天只送短指令。")
     print("FRAMEWORK INVALID" if errors else f"FRAMEWORK VALID kinds={','.join(kinds)}")
     return int(bool(errors))
 
@@ -1339,6 +1361,26 @@ class FrameworkTests(unittest.TestCase):
     def test_expect_both(self):
         self.assertTrue(any("格式框架" in error for error in self.errors(SOUL, "both")))
 
+    def test_long_framework_warns_without_failing(self):
+        self.assertEqual(checker.long_blocks(SOUL + BODY), [])
+        long_soul = SOUL.replace("一次一問。", "一次一問。" + "補充規則。" * 800)
+        found = checker.long_blocks(long_soul + "\n" + BODY)
+        self.assertEqual([started for started, _ in found], [1])
+        self.assertGreater(found[0][1], checker.CHAT_PROMPT_SAFE_CHARS)
+        self.assertEqual(self.errors(long_soul, "soul"), [])
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "out.md"
+            path.write_text(long_soul, encoding="utf-8")
+            script = str(SKILL / "scripts" / "check_framework.py")
+            result = subprocess.run([sys.executable, script, str(path)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertIn("WARN：第 1 行的框架", result.stdout)
+            self.assertIn("文字來源", result.stdout)
+            self.assertEqual(result.stdout.strip().splitlines()[-1], "FRAMEWORK VALID kinds=soul")
+            path.write_text(SOUL, encoding="utf-8")
+            short = subprocess.run([sys.executable, script, str(path)], capture_output=True, text=True)
+            self.assertNotIn("WARN", short.stdout)
+
     def test_cli_exit_codes(self):
         script = str(SKILL / "scripts" / "check_framework.py")
         with tempfile.TemporaryDirectory() as folder:
@@ -1440,6 +1482,8 @@ copies carry this lookup mechanism, never the private workflow or style library.
 - NotebookLM 不收 `.yaml`／`.yml`。先跑 `python3 scripts/check_notebooklm_yaml.py style_spec_<name>.yaml --pages <N> --upload-copy`，只上傳它印出的 `UPLOAD_COPY`（`style_spec_<name>.yaml.txt`），提示詞裡寫這個來源檔名。改過 YAML 就重跑一次再上傳。
 - 有 `gemini-notebook-mcp` MCP 時：`source_add`（`source_type=file`、`file_path=<UPLOAD_COPY>`、`wait=true`）→ `studio_create`（`artifact_type=slide_deck`、`language=zh-TW`、`focus_prompt` 用 [notebooklm-yaml-style.md](references/notebooklm-yaml-style.md)〈NotebookLM Usage Prompt〉；使用者同意設定後才帶 `confirm=true`）→ `studio_status` 等完成 → `download_artifact`（`artifact_type=slide_deck`、`output_path=slides/<name>.pdf`；要 PPTX 加 `slide_deck_format=pptx` 並改副檔名）。
 - 沒有 MCP 時用 `nlm` CLI：`nlm source add <notebook-id> --file <UPLOAD_COPY> --wait` → `nlm slides create <notebook-id> --language zh-TW --focus "<提示詞>" --confirm`（同樣要先取得同意）→ `nlm studio status <notebook-id>` → `nlm download slide-deck <notebook-id> --format pdf --output ~/Documents/NotebookLM/slides/<name>.pdf`。
+- 聊天提示要短：網頁聊天框、`nlm notebook query` 與 MCP `notebook_query` 的提示詞太長會被拒絕（`INVALID_ARGUMENT`）。以 3,500 字元為安全上限；超過時（整份 YAML、很多頁的逐頁修正回饋）把長內容存成 `.txt` 當來源加入（MCP `source_add` 的 `source_type=text`＋`text`＋`title`，或 `source_type=file`；CLI `nlm source add <notebook-id> --text "<內容>" --title <名稱>` 或 `--file`），聊天只送指名那個來源的短指令。要送的提示詞先存檔，用 `check_notebooklm_yaml.py … --chat-prompt <提示詞檔>` 量，超過會印 WARN。實測數字見 [notebooklm-yaml-style.md](references/notebooklm-yaml-style.md)〈Chat Prompt Length〉。
+- 逐頁審圖用的頁圖直接下載，不必先拿 PDF 再轉：MCP `download_artifact`（`artifact_type=slide_deck`、`slide_deck_format=png` 或 `jpg`、`output_path=slides/<name>_pages`，只要幾頁加 `pages="1,4-5"`）；CLI `nlm download slide-deck <notebook-id> --format png --output ~/Documents/NotebookLM/slides/<name>_pages`（同樣可加 `--pages '1,4-5'`）。`output_path`／`--output` 給資料夾時，裡面是 `slide_01.png`、`slide_02.png`…；要省空間或給視覺模型看用 `jpg`。下載失敗或頁數不對時，退回下載 PDF 再照〈Presentation Analysis〉第 1 步轉圖。
 - 成品放 `~/Documents/NotebookLM/slides/`。MCP 的 `output_path` 是相對於 `NOTEBOOKLM_DOWNLOAD_DIR`；檔案跑到 `~/Downloads/gemini-notebook` 代表該 Agent 沒設這個變數，搬過去並提醒使用者補設定。
 
 ## NotebookLM YAML Pattern
@@ -1487,7 +1531,7 @@ Default process:
 
 When analyzing an existing presentation:
 
-1. Read it: extract text (`markitdown` or the `doc-to-md` skill) and render pages. Before rendering a `.pptx` or `.pdf`, apply the global font rule (`core-rules.md`〈文件轉圖、截圖與列印的字型〉): use the document's own fonts when installed, otherwise the closest local font, and note substitutions (check and render tools: `knowledge/文件轉圖字型.md`〈工具〉).
+1. Read it: extract text (`markitdown` or the `doc-to-md` skill) and get page images. For a deck that still lives in NotebookLM, first download the per-slide PNG／JPG images (〈NotebookLM 操作路線〉); they are NotebookLM's own rendering, so no local font substitution is involved. Fall back to PDF → page images only when that download fails, and for any `.pptx`／`.pdf` file the user hands over, render pages locally. Before rendering a `.pptx` or `.pdf`, apply the global font rule (`core-rules.md`〈文件轉圖、截圖與列印的字型〉): use the document's own fonts when installed, otherwise the closest local font, and note substitutions (check and render tools: `knowledge/文件轉圖字型.md`〈工具〉).
 2. Identify the deck's intended audience, purpose, and narrative.
 3. Check whether slide titles communicate meaning or only label topics.
 4. Inspect page density, visual hierarchy, layout consistency, and image relevance.
@@ -1550,14 +1594,14 @@ For analysis, return:
 - Stop and ask when the page count, audience or output format would change the result and is missing.
 - NotebookLM login fails twice: stop and report; do not loop logins.
 - A YAML deliverable is accepted only when `check_notebooklm_yaml.py --pages <N>` (or `--style-only`) prints `NOTEBOOKLM YAML VALID`.
-- A NotebookLM deck is accepted only after slide-by-slide review of the downloaded file in `~/Documents/NotebookLM/slides/`.
+- A NotebookLM deck is accepted only after slide-by-slide review of the downloaded file or per-slide images in `~/Documents/NotebookLM/slides/`.
 
 ## Agent Execution Notes
 
 - Shared steps: the same dispatch table, YAML pattern, lint script (`python3 scripts/check_notebooklm_yaml.py`) and review checklist in all three Agents; scripts resolve relative to this skill folder.
-- Codex adapter: use the `gemini-notebook-mcp` MCP server configured for Codex (LazyPack Item 07); render decks for analysis with the in-app tools or the shared `soffice`/`pdftoppm` route.
-- Claude adapter: use the `gemini-notebook-mcp` MCP tools when connected, otherwise the `nlm` CLI; for `.pptx` analysis the `pptx` skill or the shared render route.
-- AntiGravity adapter: use its `gemini-notebook-mcp` entry in the AntiGravity MCP config, otherwise the `nlm` CLI.
+- Codex adapter: use the `gemini-notebook-mcp` MCP server configured for Codex (LazyPack Item 07); review NotebookLM decks from the per-slide image download; render other decks with the in-app tools or the shared `soffice`/`pdftoppm` route.
+- Claude adapter: use the `gemini-notebook-mcp` MCP tools when connected, otherwise the `nlm` CLI (per-slide images the same way); for `.pptx` analysis the `pptx` skill or the shared render route.
+- AntiGravity adapter: use its `gemini-notebook-mcp` entry in the AntiGravity MCP config, otherwise the `nlm` CLI; per-slide images and the shared render route work the same way.
 - Fallback: when no NotebookLM route works, deliver the linted YAML, its `.txt` upload copy and the usage prompt for the user to add in NotebookLM themselves.
 - Verification: the same lint result, downloaded file location and slide-by-slide review in every Agent.
 AGENT_LAZYPACK_PRESENTATION_WORKFLOW_SKILL_MD_0E95F5A366
@@ -1682,6 +1726,16 @@ slides:
 請維持繁體中文，避免補造來源沒有提供的事實。
 ```
 
+## Chat Prompt Length
+
+NotebookLM 的聊天（網頁聊天框、`nlm notebook query`、MCP `notebook_query`）會拒絕太長的提示詞，CLI 與 MCP 回 `INVALID_ARGUMENT` 並提示縮短或改成文字來源。上限看的是 token 數，不是固定字數，所以用 3,500 字元當安全上限：
+
+- 2026-12-13 在測試筆記本實測：6,000 字元的純英文單字、5,000 字元的純中文都通過；6,000 字元符號密的 Markdown（清單、粗體、反引號、連結）與 12,000 字元的純文字被拒。符號越密越早被拒，不要拿「上次這麼長也過了」當依據。
+- 上面的 Usage Prompt 只有兩行，本來就安全。會超過的通常是：把整份 YAML 貼進聊天、一次給十幾頁的逐頁修正、把來源內容貼進提示詞。
+- 超過時：長內容存成 `.txt` 加成來源（修正回饋可以存成 `revision_<name>_r2.txt`），聊天只寫「請依來源 revision_<name>_r2.txt 的逐頁回饋修改」。被拒的同一段文字改成來源後，用一行短指令就查得到（同日實測）。
+- 生成簡報時 `studio_create` 的 `focus_prompt`（CLI `--focus`）不走聊天，不受這個上限管；仍然保持精簡，細節放進 YAML 來源。
+- `check_notebooklm_yaml.py <規格> --pages <N> --chat-prompt <提示詞檔>` 會量提示詞長度，超過印 WARN；規格本身超過 3,500 字元時印一行 NOTE，提醒整份走來源上傳。
+
 ## Revision Prompt Pattern
 
 ```text
@@ -1799,6 +1853,10 @@ cat > "{{SYNC_ROOT}}/skills/presentation-workflow/scripts/check_notebooklm_yaml.
 ERROR 回 1；WARN 建議修正；讀不到檔、缺 PyYAML 或用法錯回 2。--style-only 的檔案不可含 slides。
 
 NotebookLM 不收 .yaml／.yml 上傳；--upload-copy 在通過時另寫一份 <檔名>.txt，只上傳那一份。
+
+聊天提示（網頁聊天框、nlm notebook query、MCP notebook_query）太長會被拒絕；3,500 字元以內是安全值。
+規格本身超過時印一行 NOTE（提醒整份走來源上傳，不貼進聊天）；--chat-prompt <文字檔> 另外量要送進聊天的那段
+提示詞，超過時印 WARN（提示詞檔是空的也印 WARN）。兩者都不影響結束碼；提示詞檔讀不到回 2。
 """
 from __future__ import annotations
 
@@ -1825,6 +1883,8 @@ BRACKET = re.compile(r"\[[^\[\]]*\]")
 PLAIN_LITERAL = re.compile(r"-?\d+(\.\d+)?|true|false|null|~", re.I)
 KEY_THEN_COMMENT = re.compile(r"^(\s*)(?:-\s+)?[^\s#'\"\[\]{}-][^#'\"]*?:\s+#")
 ITEM_THEN_COMMENT = re.compile(r"^(\s*)-\s+#")
+# 聊天提示的安全長度：上限其實看 token 數，符號密的 Markdown 會更早被拒，所以用保守值。
+CHAT_PROMPT_SAFE_CHARS = 3500
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -2008,6 +2068,25 @@ def unquoted_lines(text: str) -> list[int]:
     return lines
 
 
+def over_chat_limit(text: str) -> int:
+    """超過聊天提示安全長度時回傳字元數（去掉頭尾空白後），否則回 0。"""
+    size = len(text.strip())
+    return size if size > CHAT_PROMPT_SAFE_CHARS else 0
+
+
+def chat_prompt_warning(prompt_text: str | None) -> str | None:
+    """--chat-prompt 的提示詞太長或是空的時回傳 WARN 內容；沒給或沒問題回 None。"""
+    if prompt_text is None:
+        return None
+    if not prompt_text.strip():
+        return "聊天提示詞檔是空的，沒有量到任何內容；確認 --chat-prompt 指到正確的檔案。"
+    size = over_chat_limit(prompt_text)
+    if size:
+        return (f"聊天提示詞 {size} 字元，超過 {CHAT_PROMPT_SAFE_CHARS} 字元的安全長度，NotebookLM 可能直接拒絕；"
+                "把長內容存成文字來源上傳，聊天只送指向那個來源檔名的短指令。")
+    return None
+
+
 def stale_notice(spec: Path) -> None:
     copy = spec.with_name(spec.name + ".txt")
     if copy.exists():
@@ -2020,9 +2099,21 @@ def main() -> int:
     parser.add_argument("--pages", type=int, help="預定頁數（完整規格必填）；slides 頁數要相符")
     parser.add_argument("--style-only", action="store_true", help="只檢查 global_design")
     parser.add_argument("--upload-copy", action="store_true", help="通過時另寫 <檔名>.txt 供上傳 NotebookLM")
+    parser.add_argument("--chat-prompt", type=Path, metavar="文字檔",
+                        help=f"要送進 NotebookLM 聊天的提示詞；超過 {CHAT_PROMPT_SAFE_CHARS} 字元印 WARN")
     args = parser.parse_args()
     if args.pages is None and not args.style_only:
         parser.error("完整規格要帶 --pages <預定頁數>；只有 global_design 的風格檔用 --style-only")
+    prompt_text = None
+    if args.chat_prompt is not None:
+        try:
+            prompt_text = args.chat_prompt.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeDecodeError) as error:
+            print(f"讀取聊天提示詞失敗：{error}", file=sys.stderr)
+            if args.upload_copy:
+                stale_notice(args.spec)
+            return 2
+    prompt_warning = chat_prompt_warning(prompt_text)
     try:
         text = args.spec.read_text(encoding="utf-8-sig")
         data = load_spec(text)
@@ -2033,6 +2124,8 @@ def main() -> int:
         return 2
     except (yaml.YAMLError, ValueError, OverflowError, RecursionError) as error:
         print(f"ERROR：YAML 解析失敗（縮排、引號、不存在的日期或巢狀過深）：{error}")
+        if prompt_warning:
+            print(f"WARN：{prompt_warning}")
         print("NOTEBOOKLM YAML INVALID")
         if args.upload_copy:
             stale_notice(args.spec)
@@ -2046,10 +2139,16 @@ def main() -> int:
     if loose:
         shown = "、".join(str(number) for number in loose[:8]) + ("…" if len(loose) > 8 else "")
         warnings.append(f"第 {shown} 行的值沒加引號；風格值一律用雙引號包起來，避免冒號、# 或逗號被誤讀。")
+    if prompt_warning:
+        warnings.append(prompt_warning)
     for error in errors:
         print(f"ERROR：{error}")
     for warning in warnings:
         print(f"WARN：{warning}")
+    long_spec = over_chat_limit(text)
+    if long_spec and not errors:
+        print(f"NOTE：規格共 {long_spec} 字元，超過聊天提示 {CHAT_PROMPT_SAFE_CHARS} 字元的安全長度；"
+              "不要整份貼進聊天或查詢，用 --upload-copy 的 .txt 當來源上傳，聊天只寫來源檔名。")
     print("NOTEBOOKLM YAML INVALID" if errors else "NOTEBOOKLM YAML VALID；仍要在 NotebookLM 生成後逐頁檢查。")
     if args.upload_copy:
         copy = args.spec.with_name(args.spec.name + ".txt")
@@ -2227,6 +2326,102 @@ class RuleTests(unittest.TestCase):
             self.assertEqual(stale.returncode, 1)
             self.assertIn("舊版", stale.stdout)
             self.assertEqual(copy.read_text(encoding="utf-8"), GOOD)
+
+    def test_long_spec_prints_note_not_warning(self):
+        result, _ = self.cli(GOOD)
+        self.assertNotIn("NOTE：", result.stdout)
+        padded = GOOD.replace("依來源第 2 節整理三個步驟", "依來源第 2 節整理三個步驟" + "，補充說明" * 800)
+        self.assertGreater(len(padded), lint.CHAT_PROMPT_SAFE_CHARS)
+        result, path = self.cli(padded, "--pages", "2", "--upload-copy")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("NOTE：規格共", result.stdout)
+        self.assertNotIn("WARN：", result.stdout)
+        self.assertIn("NOTEBOOKLM YAML VALID", result.stdout)
+        self.assertTrue(path.with_name(path.name + ".txt").exists())
+        broken, _ = self.cli(padded, "--pages", "5")
+        self.assertEqual(broken.returncode, 1)
+        self.assertNotIn("NOTE：", broken.stdout)
+
+    def test_chat_prompt_length_warns_without_failing(self):
+        self.assertEqual(lint.over_chat_limit("字" * lint.CHAT_PROMPT_SAFE_CHARS + "\n"), 0)
+        self.assertEqual(lint.over_chat_limit("字" * (lint.CHAT_PROMPT_SAFE_CHARS + 1)), lint.CHAT_PROMPT_SAFE_CHARS + 1)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        prompt = Path(folder.name) / "prompt.txt"
+        prompt.write_text("請依 style_spec_x.yaml.txt 生成簡報。", encoding="utf-8")
+        short, _ = self.cli(GOOD, "--pages", "2", "--chat-prompt", str(prompt))
+        self.assertEqual(short.returncode, 0)
+        self.assertNotIn("聊天提示詞", short.stdout)
+        prompt.write_text("p1：標題左移。" * 600, encoding="utf-8")
+        long, _ = self.cli(GOOD, "--pages", "2", "--chat-prompt", str(prompt))
+        self.assertEqual(long.returncode, 0, long.stdout)
+        self.assertIn("WARN：聊天提示詞 4800 字元", long.stdout)
+        self.assertIn("文字來源", long.stdout)
+        missing, _ = self.cli(GOOD, "--pages", "2", "--chat-prompt", str(prompt.with_name("none.txt")))
+        self.assertEqual(missing.returncode, 2)
+
+    def test_chat_prompt_counts_characters_at_the_boundary(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        prompt = Path(folder.name) / "prompt.txt"
+        limit = lint.CHAT_PROMPT_SAFE_CHARS
+        within = [
+            ("\ufeff  " + "字" * limit + " \r\n\r\n").encode("utf-8"),  # BOM 與頭尾空白不算
+            ("😀" * limit).encode("utf-8"),  # 算字元，不算位元組
+            ("字\r\n" * (limit // 2)).encode("utf-8"),  # CRLF 當一個換行
+        ]
+        for data in within:
+            prompt.write_bytes(data)
+            result, _ = self.cli(GOOD, "--pages", "2", "--chat-prompt", str(prompt))
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertNotIn("WARN", result.stdout, data[:12])
+        prompt.write_bytes(("字\r\n" * (limit // 2 + 1)).encode("utf-8"))
+        over, _ = self.cli(GOOD, "--pages", "2", "--chat-prompt", str(prompt))
+        self.assertEqual(over.returncode, 0)
+        self.assertIn(f"WARN：聊天提示詞 {limit + 1} 字元", over.stdout)
+
+    def test_chat_prompt_error_paths(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        prompt = Path(folder.name) / "prompt.txt"
+        for data in (b"", b" \n\n"):
+            prompt.write_bytes(data)
+            blank, _ = self.cli(GOOD, "--pages", "2", "--chat-prompt", str(prompt))
+            self.assertEqual(blank.returncode, 0, blank.stdout)
+            self.assertIn("WARN：聊天提示詞檔是空的", blank.stdout)
+            self.assertIn("NOTEBOOKLM YAML VALID", blank.stdout)
+        prompt.write_bytes("中文提示".encode("big5"))
+        for target in (prompt, Path(folder.name)):  # 非 UTF-8、資料夾
+            result, _ = self.cli(GOOD, "--pages", "2", "--chat-prompt", str(target))
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("讀取聊天提示詞失敗", result.stderr)
+            self.assertEqual(result.stdout, "")
+
+    def test_chat_prompt_keeps_existing_flag_behaviour(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        prompt = Path(folder.name) / "prompt.txt"
+        prompt.write_text("p1：標題左移。" * 600, encoding="utf-8")
+        # YAML 解析失敗時，提示詞太長的 WARN 也要印，結束碼仍是 1。
+        broken, _ = self.cli("a: [1\n", "--pages", "2", "--chat-prompt", str(prompt))
+        self.assertEqual(broken.returncode, 1)
+        self.assertIn("WARN：聊天提示詞 4800 字元", broken.stdout)
+        self.assertEqual(broken.stdout.strip().splitlines()[-1], "NOTEBOOKLM YAML INVALID")
+        # 有 ERROR 時不寫副本；通過時 UPLOAD_COPY= 仍是最後一行。
+        wrong, path = self.cli(GOOD, "--pages", "5", "--upload-copy", "--chat-prompt", str(prompt))
+        self.assertEqual(wrong.returncode, 1)
+        self.assertFalse(path.with_name(path.name + ".txt").exists())
+        fine, path = self.cli(GOOD, "--pages", "2", "--upload-copy", "--chat-prompt", str(prompt))
+        self.assertEqual(fine.returncode, 0, fine.stdout)
+        copy = path.with_name(path.name + ".txt")
+        self.assertEqual(fine.stdout.strip().splitlines()[-1], f"UPLOAD_COPY={copy}")
+        self.assertEqual(copy.read_text(encoding="utf-8"), GOOD)
+        # 提示詞檔讀不到時沒有更新副本，要提醒舊副本不能上傳。
+        stale = run(path, "--pages", "2", "--upload-copy", "--chat-prompt", str(prompt.with_name("none.txt")))
+        self.assertEqual(stale.returncode, 2)
+        self.assertNotIn("Traceback", stale.stderr)
+        self.assertIn("舊版", stale.stdout)
+        self.assertNotIn("UPLOAD_COPY=", stale.stdout)
 
     def cli(self, text, *args, name="style.yaml"):
         folder = tempfile.TemporaryDirectory()
