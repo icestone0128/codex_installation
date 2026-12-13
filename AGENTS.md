@@ -57,5 +57,5 @@
 ## 不要做
 
 - 不要把每日進度、目前狀態或全域規則寫進本檔。
-- 不要自動納入無關 git 變更。
+- 不要自動納入無關 git 變更；收工時接手其他 Agent 已完成的工作照 `core-rules.md`〈commit 與 push 的現行處理〉。
 - 不要把 API key、token、密碼、`.env`、Admin 憑證、學員真實姓名或不必要的個資寫進 repo 或 Obsidian。
