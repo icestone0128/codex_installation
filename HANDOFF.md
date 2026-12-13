@@ -93,4 +93,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-12-13 10:35，Claude Code（Fable 5.2），device=Mac-mini；收工：週日每週更新、vendor＋extra 上游核對與 Arry 同意的後續都已提交並推送（功能 commit `59faced`、`1756fc7`）。這次實際跑過：brainstorm 82、doc-to-md 111（rapidocr 3.10.1，正式入口 11 張回歸圖全對）、video-spec-builder 76、ai-level-check 主測試 85、code-animation-video 172、voice-reply 142、presentation-workflow 28、notebooklm-architecture 19、hyperframes launcher 46、`validate_tool_evaluation.py --self-test` 77/77；LazyPack sync `0 to change`、版本釘選 0；全新 Agent 驗收無高中度問題。未驗：真實掃描檔 OCR、真人影片的 `measure face／hands`、VoiceOver、Codex 與 AntiGravity 內啟動 brainstorm 視覺輔助、正式旁白。
+- 2026-12-13 11:40，Claude Code（Fable 5.2），device=Mac-mini；收工：排程改 Opus 5.5＋xhigh（試驗排程實測 xhigh）、排程自動執行規則（`upstream-refresh` 0.4.0）、收工清理與接手（`shutdown-sync` 第 10a、10b 步）都已提交並推送（`ea911e6`、`30b61a0`）。這次實際跑過：shutdown-sync 113、upstream-refresh 測試、清理程式對本專案的預演與這次收工的實際清理；LazyPack sync `0 to change`、知識內嵌 `0 to change`、版本釘選 0。未驗：五個排程照新規則的第一次執行（12-14 週一 6:00）、Codex 與 AntiGravity 的收工清理。
