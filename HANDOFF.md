@@ -94,4 +94,4 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
-- 2026-12-13 11:40，Claude Code（Fable 5.2），device=Mac-mini；收工：排程改 Opus 5.5＋xhigh（試驗排程實測 xhigh）、排程自動執行規則（`upstream-refresh` 0.4.0）、收工清理與接手（`shutdown-sync` 第 10a、10b 步）都已提交並推送（`ea911e6`、`30b61a0`）。這次實際跑過：shutdown-sync 113、upstream-refresh 測試、清理程式對本專案的預演與這次收工的實際清理；LazyPack sync `0 to change`、知識內嵌 `0 to change`、版本釘選 0。未驗：五個排程照新規則的第一次執行（12-14 週一 6:00）、Codex 與 AntiGravity 的收工清理。
+- 2026-12-13 12:41，Claude Code（Opus 5.5），device=Mac-mini；repo 改公開後改寫全部歷史（784 處早期路徑、Gmail、課程出處），Arry force push 後再刪除重建同名 public repo；新 repo 只有 main（`e1defa7`，720 個 commit），舊 SHA `08a7057`、舊 PR #1 的 `1305f75`、舊第一個 commit `8455127` 在 API 與網頁都是 404，新 repo 整段歷史重掃 0 處；Mac mini 已對齊。
