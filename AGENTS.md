@@ -7,7 +7,7 @@
 - 專案名稱：codex_installation
 - 用途：Codex、Claude、AntiGravity 的安裝、連線、工作模式與專案初始化設定，以及公開 LazyPack 的發布 repo。
 - 工作資料夾：`{{SETUP_REPO}}`
-- GitHub：`icestone0128/codex_installation`（Private，2026-10-03 起），預設 branch `main`，remote `origin https://github.com/icestone0128/codex_installation.git`
+- GitHub：`icestone0128/codex_installation`（Public，2026-12-13 起；2026-10-03～12-13 為 Private），預設 branch `main`，remote `origin https://github.com/icestone0128/codex_installation.git`
 - Obsidian：vault `{{OBSIDIAN_VAULT}}`，專案駕駛艙 `專案庫/codex_installation/專案工作流程.md`（vault 內的筆記，不是工作資料夾的檔案）
 - Firebase：既有 project `codex-4e80b`；本 repo 只有 Firestore rules（`.firebaserc`、`firebase.json`、`firestore.rules`），沒有 Hosting。
 - Netlify：未使用

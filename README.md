@@ -27,7 +27,7 @@
 ## 專案設定
 
 - GitHub repo：`https://github.com/icestone0128/codex_installation`
-- Repo 類型：Private（2026-10-03 起）
+- Repo 類型：Public（2026-12-13 起；2026-10-03～12-13 為 Private）
 - GitHub Pages：未啟用
 - Firebase：使用既有 project `codex-4e80b`
   - 本 repo 目前只有 Firestore rules，沒有 Firebase Hosting 設定。

@@ -23,7 +23,7 @@
 - deid 讀檔防護（11-29 完成）：hook `deid/scripts/deid_guard_hook.py` 在三個 Agent 都已註冊並用假檔實測（Codex 已在 `/hooks` 信任）；Claude 另有 `agent-guardrails.json` 的 `forbidden_claude_paths` 原生拒讀。限制：萬用字元拼出檔名的指令擋不到、hook 不是完整 shell 解析器、Windows 要替換上游 `gen_voice.py` 才能完全擋（未做）；細節在駕駛艙 11-29 各段。
 - 台灣腔聲音收藏（11-29）：`codex_symlink/knowledge/arry-voice-profiles/tw-refs/`，總目錄 `README.md`。ElevenLabs 80、Breeze Blue 25、Fish 官方 4、Google 6 收原始試聽檔；Apple 14、Edge 3 用統一字稿生成（字稿在 `盤查紀錄/統一字稿.txt`）。每站一張表，D 欄音檔類型、E 欄 Arry 的取用註記；用途是自己聽、留檔、非營利，不拿去餵 AI。Narakeet 不追蹤、Fish 社群聲音與本機模型音檔不收。
 
-- Repo：main，GitHub Private，遠端只剩 main。10-31 改寫過歷史，87d4d6b 之後的 SHA 全部換新，舊 clone 要重新 clone 或 reset 對齊。Pages 未啟用，無 Firebase Hosting 或 Netlify。
+- Repo：main，GitHub Public（12-13 Arry 決定照現況公開，舊歷史沒有清理），遠端只剩 main。10-31 改寫過歷史，87d4d6b 之後的 SHA 全部換新，舊 clone 要重新 clone 或 reset 對齊。Pages 未啟用，無 Firebase Hosting 或 Netlify。
 - 資料層：每個主題一個主版本（`knowledge/agent-execution-strategy.md`〈主題主版本表〉），`check_context_budget.py` 只把關 HANDOFF 形狀與跨檔重複（11-01 拿掉所有檔案大小預算）；16 個專案三層去重已完成。Claude 自動記憶已關閉（`autoMemoryEnabled: false`），5 則已分流回共享層與 readmoo 專案。11-15 `core-rules.md` 新增〈zsh 指令寫法〉（Arry 同意升級，LazyPack Item 09 內嵌已重建）。
 - 三 Agent 契約：`core-rules.md` 定案三 Agent 終端機互調規格（`codex exec`、`claude -p`、`agy -p`）。本機已安裝 `antigravity-cli`（11-08 每週更新後為 1.5.3），實測指令通訊正常，納入每週更新排程。
 - 外部教材整合（11-17，commit bba92da）：`parallelization-strategy.md` 補三層隔離（子代理／組隊／worktree）與 worktree 陷阱，`subagent-strategy.md` 補委派交代清單，`coding-standards.md` 補〈先講假設，再動手〉，`agent-guardrails.md` 補〈Hook design principles〉，`codex-skill-creator` 補三條寫作規則，`startup-sync`／`shutdown-sync` 加第 0 步先列清單；LazyPack 09／10／11／16 已重建。實測：`.worktreeinclude` 會把未追蹤檔帶進 `claude --worktree`（2.1.311）、Codex `spawn_agent` 預設帶整段主線（0.169.0）。教材建議子代理改用較便宜的模型，Arry 決定維持 Opus（11-17）。

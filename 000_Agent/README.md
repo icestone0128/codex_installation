@@ -1,6 +1,6 @@
 # Arry 助手資料層已移出本 repo
 
-`codex_installation` 是私人 repo（2026-10-03 起），只保留安裝規則、LazyPack、模板與指向說明，不存放 Arry 助手真實記憶或個人偏好。
+`codex_installation` 是公開 repo（2026-12-13 起），只保留安裝規則、LazyPack、模板與指向說明，不存放 Arry 助手真實記憶或個人偏好。
 
 Arry 助手全域資料層已移到 Google Drive 的 `codex_symlink`：
 
