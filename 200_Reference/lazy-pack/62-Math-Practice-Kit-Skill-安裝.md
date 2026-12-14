@@ -175,7 +175,7 @@ name: math-practice-kit
 description: "觸發：段考或小考出題（各科，數學可驗算）、雙向細目表、證明題、情境題、熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
   short-description: "各科出題（Word 題目卷＋答案卷＋雙向細目表）、照題型卡出題與盲測、練習小遊戲、分類進框與熟練練習；數學另有 SymPy 驗答案、證明題與拖拉解題等理解型遊戲"
-  version: "0.7.3"
+  version: "0.7.4"
   last-updated: "2026-12-14"
 ---
 
@@ -206,7 +206,7 @@ metadata:
 
 - 需求和內建題型一致時（例如七上一元一次方程式用拖拉解題板內建的 `linear-equation`），從內建內容改，不要重寫。
 - 無法問使用者「要練習還是理解」時，照需求判斷，並在回報寫明判斷與理由（`references/game-design.md` 第 1 節）。
-- 每個遊戲完成後都要跑 `node --test` 與 `python-tools-python scripts/check_game.py`，看過截圖才回報；`check_game.py` 需要 Python 的 playwright 與 Chromium，不會自動安裝。八款遊戲範本與八型小遊戲照預設跑就會自己玩，回饋一律要「看得見、狀態對、有那個誤解的中文」才算數；各款驗到哪些，照實列在 `references/game-design.md`〈check_game.py 各款驗到什麼〉，回報時照那張表寫，不要說成「每種誤解都驗過」。加 `--then my-log.html` 會再核對紀錄頁讀得到、匯出包含剛觸發的誤解。只有自己從零寫的 T5 遊戲要照 `references/solo-puzzle.md`〈瀏覽器實測〉寫步驟檔（至少一個 `expectText` 或帶 `expect` 的 `eval`），用 `--actions <步驟.json>` 跑，沒給同樣判未通過；`--actions none` 只查錯誤與截圖，結果檔的 `auto_misconceptions` 是 false，回報要寫明沒有自動觸發誤解。
+- 每個遊戲完成後都要跑 `node --test` 與 `python-tools-python scripts/check_game.py`，看過截圖才回報；`check_game.py` 需要 Python 的 playwright 與 Chromium，不會自動安裝。八款遊戲範本與八型小遊戲照預設跑就會自己玩，回饋一律要「看得見、狀態對、有那個誤解的中文」才算數；各款驗到哪些，照實列在 `references/game-design.md`〈check_game.py 各款驗到什麼〉，回報時照那張表寫，不要說成「每種誤解都驗過」。加 `--then my-log.html` 會再核對紀錄頁讀得到、匯出包含剛觸發的誤解。交付前的那一次加 `--strict`：標「! 注意」的提醒（例如重試後才拖得動）也算未通過，要人看過、處理完才交。只有自己從零寫的 T5 遊戲要照 `references/solo-puzzle.md`〈瀏覽器實測〉寫步驟檔（至少一個 `expectText` 或帶 `expect` 的 `eval`），用 `--actions <步驟.json>` 跑，沒給同樣判未通過；`--actions none` 只查錯誤與截圖，結果檔的 `auto_misconceptions` 是 false，回報要寫明沒有自動觸發誤解。
 - 要讓學生雙擊就能玩：`scripts/bundle_single.py` 把遊戲打包成單一 HTML，再對單檔跑一次 `check_game.py`；伺服器版改了要重新打包，打包檔不手改。
 - 改了 `scripts/` 的檢查程式，跑 `python-tools-python -m unittest discover -s scripts/tests`（缺 playwright 時瀏覽器那幾個會略過，回報要寫明）。
 
@@ -257,7 +257,7 @@ python-tools-python ../math-concept-page/scripts/geometry_renderer.py spec.json 
 
 ## 自動驗答案與分析題
 
-- 選擇題加 `check` 欄位（`value`／`form`／`statement`／`relation`／`proof`／`roots`；`roots` 驗「方程式的解是什麼」，比的是解集合），`make_exam_docx.py` 每次執行（含 `--check`）都會呼叫 `scripts/check_items.py` 用 SymPy 驗答案，驗不過就一個檔都不寫；沒有 `check` 的選擇題會警告「未自動驗證」。非選題的小題也可以寫 `check`（`value`／`form`）驗最後答案；非選題寫「下列何者」這類要看選項的問法會警告。同一次也會提醒「同卷互給答案」（一題的答案寫在別題題幹、兩題考同一個算式；由程式提醒、人工判斷，一律是 WARN、不擋卷，已知漏報見 `exam-paper.md`），並擋「規準一致性」（滿分要有舉例、公開描述不寫算式與答案、給分舉例的等式要成立）；附圖寫了 `points` 與 `facts` 時會核對座標和題目數據一致，數據不同的題目共用同一張圖也會提醒（都只提醒）。格式見 `references/exam-paper.md`〈自動驗答案〉〈非選擇題〉〈規準一致性檢查〉。
+- 選擇題加 `check` 欄位（`value`／`form`／`statement`／`relation`／`proof`／`roots`；`roots` 驗「方程式的解是什麼」，比的是解集合），`make_exam_docx.py` 每次執行（含 `--check`）都會呼叫 `scripts/check_items.py` 用 SymPy 驗答案，驗不過就一個檔都不寫；沒有 `check` 的選擇題會警告「未自動驗證」。非選題的小題也可以寫 `check`（`value`／`form`）驗最後答案；非選題寫「下列何者」這類要看選項的問法會警告。同一次也會提醒「同卷互給答案」（一題的答案寫在別題題幹、兩題考同一個算式；由程式提醒、人工判斷，一律是 WARN、不擋卷，已知漏報見 `exam-paper.md`），並擋「規準一致性」（滿分要有舉例、公開描述不寫算式與答案、給分舉例的等式要成立）；附圖寫了 `points` 與 `facts` 時會核對座標和題目數據一致，數據不同的題目共用同一張圖也會提醒；答案或 `check` 的算式裡有 SymPy 不當成未知數的字母或寫法（E、I、N、O、Q、S，`2e+1`、`2j` 這類數字緊接字母，`beta`、`oo` 這類內建名字）也會提醒（都只提醒）。格式見 `references/exam-paper.md`〈自動驗答案〉〈非選擇題〉〈規準一致性檢查〉。
 - 證明題（理由填空、步驟排序、找錯的依據、完整證明）寫在 `proof` 欄位：`scripts/check_proof.py` 把每一步代入一組具體坐標驗證，並檢查全等性質、對應邊角等理由的依據真的在前面；選擇題的四個選項也由它驗。格式見 `references/exam-paper.md`〈證明題〉，題型選擇與 0～3 分規準見 `references/diagnosis-items.md`。
 - 同一題位用 `variants` 放三題同型換數字，`--variant K` 產生平行卷，給複習與變形測試用。
 - 找錯、判斷＋理由、反推缺少的條件、多步推理這四種分析題，以及信心勾選（`layout.confidence_boxes`）、會考非選 0～3 分自評（小題的 `rubric`）、間隔複習，讀 `references/diagnosis-items.md`；它也說明怎麼從學生實際的錯挑題型。
@@ -2142,7 +2142,7 @@ function cancelDrag() {
 }
 function onPointerDown(e) {
   if (!playing()) return;
-  // 已經有一根手指在串鏈時，第二根手指不接手（本 skill 新增，2026-12-14：上游大屏對戰審核抓過右鍵也會計分、第二指搶走作答）
+  // 已經有一根手指在串鏈時，第二根手指不接手（本 skill 新增，2026-12-14：上游大螢幕對戰審核抓過右鍵也會計分、第二指搶走作答）
   if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && e.button !== 0) return;   // 只認滑鼠左鍵、筆尖（右鍵、筆的側鍵與橡皮擦不算）
   if (dragging && e.pointerId !== activePointer) return;
   cacheRect();
@@ -2155,6 +2155,7 @@ function onPointerDown(e) {
   if (e.cancelable) e.preventDefault();
   if (!loose) return;
   dragging = true; activePointer = e.pointerId;
+  rafQueued = false; pending = null;   // 上一次拖曳在 rAF 沒跑時就放開（分頁在背景），旗標可能還卡著：新的拖曳一律重設（2026-12-14 晚上）
   try { $('#board').setPointerCapture(e.pointerId); } catch {}
   S.chain = [loose];
   renderChain();
@@ -2173,9 +2174,17 @@ function onPointerMove(e) {
     if (c) dragTo(c);
   });
 }
+// 拖曳中只認自己的指標（別的手指取消不清掉正在串的鏈）；沒在拖曳時任何取消都呼叫 cancelDrag，把 rAF 節流旗標重設
+// （2026-12-14 晚上補回；開始新的拖曳時 onPointerDown 也會重設，不靠這裡）
+function onPointerCancel(e) {
+  if (!dragging || e.pointerId === activePointer) cancelDrag();
+}
 function onPointerUp(e) {
   if (!dragging || e.pointerId !== activePointer) return;
-  dragging = false; activePointer = null; pending = null;
+  // 最後一次移動可能還在等 rAF：放開前先處理，否則串 3 格只送出 2 格（2026-12-14 晚上）
+  const p = pending; pending = null;
+  if (p) { const c = cellFromPoint(p.x, p.y, true); if (c) dragTo(c); }
+  dragging = false; activePointer = null;
   try { $('#board').releasePointerCapture(e.pointerId); } catch {}
   if (S.chain.length >= 2) submit();
   else { S.chain = []; renderChain(); }
@@ -2326,7 +2335,7 @@ function bind() {
   board.addEventListener('pointerdown', onPointerDown);
   board.addEventListener('pointermove', onPointerMove);
   board.addEventListener('pointerup', onPointerUp);
-  board.addEventListener('pointercancel', (e) => { if (e.pointerId === activePointer) cancelDrag(); });   // 別的手指取消不清掉正在串的鏈
+  board.addEventListener('pointercancel', onPointerCancel);
   board.addEventListener('lostpointercapture', (e) => { if (dragging && e.pointerId === activePointer) onPointerUp(e); });
   board.addEventListener('contextmenu', (e) => e.preventDefault());
   window.addEventListener('blur', cancelDrag);
@@ -6578,22 +6587,22 @@ export function mulberry32(seed) {
 export const newSeed = () => (Math.random() * 2 ** 32) >>> 0;
 
 // 同一次遊玩不重複出題（本 skill 新增，2026-12-14）。recent 是最近出過的題目鍵（陣列，舊的在前）；
-// 換種子重抽，最多 tries 次。抽不到新的題（題庫太小或最近清單把題庫吃光）才接受重複，先挑不是上一題的；
+// 換種子重抽，最多 tries 次。抽不到新的題（題庫太小或最近清單把題庫吃光）才接受重複，挑最久沒出過的；
 // 回傳的一定是 make() 正常產生、檢查過的題，只多標 repeated: true，不會拿沒檢查的題充數。
 export const RECENT_MAX = 30;
 export function freshItem(make, keyOf, recent = [], { tries = 60, seedFn = newSeed } = {}) {
-  // 退路也至少避開上一題（recent 最後一個）；題庫只有 1 題時才會連續出同一題（2026-12-14 獨立審查）
-  const last = recent.length ? recent[recent.length - 1] : undefined;
-  let first = null, notLast = null;
+  // 退路挑抽到的題裡最久沒出過的（在 recent 裡位置最前面的）；題庫只有 1 題時才會連續出同一題。
+  // 原本隨機挑「不是上一題」的，題庫比最近清單小時可能在兩三題之間來回（2026-12-14 晚上）
+  let oldest = null, oldestAt = Infinity;
   for (let t = 0; t < tries; t++) {
     const seed = seedFn() >>> 0;
     const item = make(seed);
     const key = keyOf(item);
-    if (!recent.includes(key)) return { seed, item, key, repeated: false };
-    if (!first) first = { seed, item, key };
-    if (!notLast && key !== last) notLast = { seed, item, key };
+    const at = recent.indexOf(key);
+    if (at < 0) return { seed, item, key, repeated: false };
+    if (at < oldestAt) { oldest = { seed, item, key }; oldestAt = at; }
   }
-  return { ...(notLast || first), repeated: true };
+  return { ...oldest, repeated: true };
 }
 // 把剛出的題目鍵記進最近清單（同一個鍵只留最新一次），超過 max 就丟掉最舊的
 export function rememberKey(recent, key, max = RECENT_MAX) {
@@ -7414,22 +7423,22 @@ export function mulberry32(seed) {
 export const newSeed = () => (Math.random() * 2 ** 32) >>> 0;
 
 // 同一次遊玩不重複出題（本 skill 新增，2026-12-14）。recent 是最近出過的題目鍵（陣列，舊的在前）；
-// 換種子重抽，最多 tries 次。抽不到新的題（題庫太小或最近清單把題庫吃光）才接受重複，先挑不是上一題的；
+// 換種子重抽，最多 tries 次。抽不到新的題（題庫太小或最近清單把題庫吃光）才接受重複，挑最久沒出過的；
 // 回傳的一定是 make() 正常產生、檢查過的題，只多標 repeated: true，不會拿沒檢查的題充數。
 export const RECENT_MAX = 30;
 export function freshItem(make, keyOf, recent = [], { tries = 60, seedFn = newSeed } = {}) {
-  // 退路也至少避開上一題（recent 最後一個）；題庫只有 1 題時才會連續出同一題（2026-12-14 獨立審查）
-  const last = recent.length ? recent[recent.length - 1] : undefined;
-  let first = null, notLast = null;
+  // 退路挑抽到的題裡最久沒出過的（在 recent 裡位置最前面的）；題庫只有 1 題時才會連續出同一題。
+  // 原本隨機挑「不是上一題」的，題庫比最近清單小時可能在兩三題之間來回（2026-12-14 晚上）
+  let oldest = null, oldestAt = Infinity;
   for (let t = 0; t < tries; t++) {
     const seed = seedFn() >>> 0;
     const item = make(seed);
     const key = keyOf(item);
-    if (!recent.includes(key)) return { seed, item, key, repeated: false };
-    if (!first) first = { seed, item, key };
-    if (!notLast && key !== last) notLast = { seed, item, key };
+    const at = recent.indexOf(key);
+    if (at < 0) return { seed, item, key, repeated: false };
+    if (at < oldestAt) { oldest = { seed, item, key }; oldestAt = at; }
   }
-  return { ...(notLast || first), repeated: true };
+  return { ...oldest, repeated: true };
 }
 // 熟練練習的題目鍵：內容包＋題目文字（跨等級、跨回合都算同一題）
 export const itemKey = (packId, it) => `${packId}:${it.prompt}`;
@@ -11333,22 +11342,22 @@ export const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
 export const newSeed = () => (Math.random() * 2 ** 32) >>> 0;
 
 // 同一次遊玩不重複出題（本 skill 新增，2026-12-14）。recent 是最近出過的題目鍵（陣列，舊的在前）；
-// 換種子重抽，最多 tries 次。抽不到新的題（題庫太小或最近清單把題庫吃光）才接受重複，先挑不是上一題的；
+// 換種子重抽，最多 tries 次。抽不到新的題（題庫太小或最近清單把題庫吃光）才接受重複，挑最久沒出過的；
 // 回傳的一定是 make() 正常產生、檢查過的題，只多標 repeated: true，不會拿沒檢查的題充數。
 export const RECENT_MAX = 30;
 export function freshItem(make, keyOf, recent = [], { tries = 60, seedFn = newSeed } = {}) {
-  // 退路也至少避開上一題（recent 最後一個）；題庫只有 1 題時才會連續出同一題（2026-12-14 獨立審查）
-  const last = recent.length ? recent[recent.length - 1] : undefined;
-  let first = null, notLast = null;
+  // 退路挑抽到的題裡最久沒出過的（在 recent 裡位置最前面的）；題庫只有 1 題時才會連續出同一題。
+  // 原本隨機挑「不是上一題」的，題庫比最近清單小時可能在兩三題之間來回（2026-12-14 晚上）
+  let oldest = null, oldestAt = Infinity;
   for (let t = 0; t < tries; t++) {
     const seed = seedFn() >>> 0;
     const item = make(seed);
     const key = keyOf(item);
-    if (!recent.includes(key)) return { seed, item, key, repeated: false };
-    if (!first) first = { seed, item, key };
-    if (!notLast && key !== last) notLast = { seed, item, key };
+    const at = recent.indexOf(key);
+    if (at < 0) return { seed, item, key, repeated: false };
+    if (at < oldestAt) { oldest = { seed, item, key }; oldestAt = at; }
   }
-  return { ...(notLast || first), repeated: true };
+  return { ...oldest, repeated: true };
 }
 // 拖拉解題板的題目鍵：內容包＋參數；沒有 params 的自訂內容包用 uid（內容包:種子），等於不去重
 export const problemKey = (contentId, p) => (p.params === undefined ? p.uid : `${contentId}:${JSON.stringify(p.params)}`);
@@ -13439,6 +13448,62 @@ test('轉置盤面：欄列對調、方塊搬到 (y, x)，成立的鏈轉置後�
     assert.deepEqual(transposeBoard(t).grid, b.grid);
   }
 });
+
+// 本 skill 新增（2026-12-14 晚上）：拖曳途中分頁進背景、rAF 沒執行就放開時，rAF 節流旗標 rafQueued 會卡在 true，
+// 下一次拖曳拖不動、放開也不送出。開始拖曳時要重設；沒在拖曳時的 pointercancel 也重設；拖曳中只認自己的指標。
+// app.js 要 DOM、不能在 node 載入：取出指標處理函式的原始碼，配上假的狀態與可以丟掉回呼的 rAF 執行，並確認真的接到事件
+test('app.js：rAF 沒跑就放開後，下一次拖曳照樣拖得動、放開會送出；放開時先處理最後一次移動；pointercancel 只認自己的指標', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../../site/games/chain-match/app.js', import.meta.url), 'utf8');
+  for (const [ev, fn] of [['pointerdown', 'onPointerDown'], ['pointermove', 'onPointerMove'], ['pointerup', 'onPointerUp'], ['pointercancel', 'onPointerCancel']]) {
+    assert.match(src, new RegExp(`addEventListener\\('${ev}', ${fn}\\)`), `${ev} 要接到 ${fn}`);
+  }
+  const pick = (name) => {
+    const i = src.indexOf(`function ${name}(`);
+    assert.ok(i >= 0, `app.js 找不到 ${name}`);
+    return src.slice(i, src.indexOf('\n}', i) + 2);
+  };
+  const h = new Function(`let dragging = false, activePointer = null, pending = null, rafQueued = false;
+    const S = { chain: [], mode: 'drag', board: {}, pack: { maxLen: 9 } };
+    let rafQ = [], dropRaf = false, submitted = 0;
+    const requestAnimationFrame = (f) => { if (!dropRaf) rafQ.push(f); return 1; };
+    const playing = () => true, cacheRect = () => {}, clearMarks = () => {}, tapCell = () => {}, renderChain = () => {}, toast = () => {};
+    const $ = () => ({ setPointerCapture() {}, releasePointerCapture() {} });
+    const cellFromPoint = (x, y) => ({ x, y });
+    const canAppend = () => true;
+    let sentLen = null;
+    const submit = () => { submitted++; sentLen = S.chain.length; S.chain = []; };
+    ${['dragTo', 'cancelDrag', 'onPointerDown', 'onPointerMove', 'onPointerCancel', 'onPointerUp'].map(pick).join('\n')}
+    const ev = (id, x, y) => ({ pointerId: id, pointerType: 'touch', button: 0, clientX: x, clientY: y, cancelable: false });
+    return {
+      drop(v) { dropRaf = v; }, flush() { const q = rafQ; rafQ = []; q.forEach((f) => f()); },
+      st: () => ({ dragging, rafQueued, chain: S.chain.length, submitted }), sent: () => sentLen,
+      down: (id, x, y) => onPointerDown(ev(id, x, y)), move: (id, x, y) => onPointerMove(ev(id, x, y)),
+      up: (id) => onPointerUp(ev(id, 0, 0)), cancel: (id) => onPointerCancel(ev(id, 0, 0)),
+      stuck() { rafQueued = true; },
+    };`)();
+  // 分頁在背景：rAF 沒跑就放開（移到旁邊一格又移回起點，放開時鏈只有 1 格、不送出，只留下卡住的旗標）
+  h.drop(true); h.down(1, 0, 0); h.move(1, 1, 0); h.move(1, 0, 0); h.up(1);
+  assert.equal(h.st().rafQueued, true, '前提：旗標卡住');
+  h.drop(false); h.down(2, 0, 0); h.move(2, 1, 0); h.flush(); h.move(2, 1, 1); h.flush();   // 中間沒有任何取消，直接拖下一次
+  assert.deepEqual(h.st(), { dragging: true, rafQueued: false, chain: 3, submitted: 0 }, '下一次拖曳要拖得動');
+  h.up(2);
+  assert.equal(h.st().submitted, 1, '放開要送出');
+  h.stuck(); h.cancel(9);                                            // 沒在拖曳時的取消也重設
+  assert.deepEqual(h.st(), { dragging: false, rafQueued: false, chain: 0, submitted: 1 });
+  h.down(3, 0, 0); h.cancel(4);                                      // 第二根手指取消：不動第一根手指的鏈
+  assert.deepEqual(h.st(), { dragging: true, rafQueued: false, chain: 1, submitted: 1 });
+  h.cancel(3);                                                       // 自己的指標取消：清掉
+  assert.deepEqual(h.st(), { dragging: false, rafQueued: false, chain: 0, submitted: 1 });
+  // 最後一次移動還在等 rAF 就放開（同一幀內移到第三格再放開）：放開時要先處理那一格，送出 3 格，不是 2 格
+  h.down(5, 0, 0); h.move(5, 1, 0); h.flush(); h.move(5, 2, 0);
+  assert.equal(h.st().chain, 2, '前提：第三格還在等 rAF');
+  h.up(5);
+  assert.equal(h.st().submitted, 2);
+  assert.equal(h.sent(), 3, '放開時最後一格被丟掉');
+  h.flush();                                                         // 之後才跑的 rAF 不能再動到鏈
+  assert.deepEqual(h.st(), { dragging: false, rafQueued: false, chain: 0, submitted: 2 });
+});
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_CHAIN_MATCH_ENGINE_TEST_MJS_404CDCABD1
 
 # math-practice-kit/assets/games/tests/chain-match/idiom.test.mjs
@@ -14533,6 +14598,32 @@ test('app.js 接線：newProblem 用 freshItem 與最近清單', async () => {
   assert.match(body, /S\.recent = rememberKey\(S\.recent, S\.item\.key\)/);
   assert.doesNotMatch(body, /function newProblem\(seed = newSeed\(\)\)/);
 });
+
+// 2026-12-14 晚上：退路原本隨機挑「不是上一題」的，題庫比最近清單（30 題）小時可能在兩三題之間來回；
+// 改成挑最久沒出過的（最近清單裡最舊的）：5 題的題庫會輪流出，每題次數平均；題庫只有 1 題才會連續
+test('題庫只有 5 題：連出 20 題每題剛好 4 次、任連續 5 題都不重複（退路挑最久沒出過的）', async () => {
+  const { freshItem, rememberKey } = await import('../../site/games/cross-factor/engine.js');
+  const pool = ['a', 'b', 'c', 'd', 'e'];
+  for (const base of [1, 77, 4242, 12345]) {
+    let n = base, recent = [];
+    const seq = [];
+    for (let i = 0; i < 20; i++) {
+      const f = freshItem((sd) => ({ k: pool[sd % pool.length] }), (it) => it.k, recent, { seedFn: () => (n = (n * 1103515245 + 12345) >>> 0) });
+      seq.push(f.key);
+      recent = rememberKey(recent, f.key);
+    }
+    const count = pool.map((k) => seq.filter((x) => x === k).length);
+    assert.deepEqual(count, [4, 4, 4, 4, 4], `種子 ${base}：a～e 出現 ${count.join('、')} 次（順序 ${seq.join('')}）`);
+    for (let i = 0; i + 5 <= seq.length; i++) {
+      assert.equal(new Set(seq.slice(i, i + 5)).size, 5, `種子 ${base}：第 ${i + 1}～${i + 5} 題有重複（順序 ${seq.join('')}）`);
+    }
+  }
+  // 抽到的都在最近清單裡：挑清單裡最舊的那一題（不是第一個抽到、也不只是「不是上一題」）
+  let s = 0;
+  const f = freshItem((sd) => ({ k: ['c', 'a', 'b'][sd % 3] }), (it) => it.k, ['x', 'b', 'a', 'c'], { tries: 9, seedFn: () => s++ });
+  assert.equal(f.key, 'b');
+  assert.equal(f.repeated, true);
+});
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_CROSS_FACTOR_ENGINE_TEST_MJS_2371667F53
 
 # math-practice-kit/assets/games/tests/fluency-drill/engine.test.mjs
@@ -14751,6 +14842,32 @@ test('退路至少避開上一題；app.js 用 freshItem＋itemKey＋S.recent，
   assert.match(body, /freshItem\(.*itemKey\(S\.packId, it\), S\.recent\)/);
   assert.match(body, /S\.recent = rememberKey\(S\.recent, f\.key\)/);
   assert.doesNotMatch(src, /lastPrompt/);
+});
+
+// 2026-12-14 晚上：退路原本隨機挑「不是上一題」的，題庫比最近清單（30 題）小時可能在兩三題之間來回；
+// 改成挑最久沒出過的（最近清單裡最舊的）：5 題的題庫會輪流出，每題次數平均；題庫只有 1 題才會連續
+test('題庫只有 5 題：連出 20 題每題剛好 4 次、任連續 5 題都不重複（退路挑最久沒出過的）', async () => {
+  const { freshItem, rememberKey } = await import('../../site/games/fluency-drill/engine.js');
+  const pool = ['a', 'b', 'c', 'd', 'e'];
+  for (const base of [1, 77, 4242, 12345]) {
+    let n = base, recent = [];
+    const seq = [];
+    for (let i = 0; i < 20; i++) {
+      const f = freshItem((sd) => ({ k: pool[sd % pool.length] }), (it) => it.k, recent, { seedFn: () => (n = (n * 1103515245 + 12345) >>> 0) });
+      seq.push(f.key);
+      recent = rememberKey(recent, f.key);
+    }
+    const count = pool.map((k) => seq.filter((x) => x === k).length);
+    assert.deepEqual(count, [4, 4, 4, 4, 4], `種子 ${base}：a～e 出現 ${count.join('、')} 次（順序 ${seq.join('')}）`);
+    for (let i = 0; i + 5 <= seq.length; i++) {
+      assert.equal(new Set(seq.slice(i, i + 5)).size, 5, `種子 ${base}：第 ${i + 1}～${i + 5} 題有重複（順序 ${seq.join('')}）`);
+    }
+  }
+  // 抽到的都在最近清單裡：挑清單裡最舊的那一題（不是第一個抽到、也不只是「不是上一題」）
+  let s = 0;
+  const f = freshItem((sd) => ({ k: ['c', 'a', 'b'][sd % 3] }), (it) => it.k, ['x', 'b', 'a', 'c'], { tries: 9, seedFn: () => s++ });
+  assert.equal(f.key, 'b');
+  assert.equal(f.repeated, true);
 });
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_FLUENCY_DRILL_ENGINE_TEST_MJS_49C907B7F2
 
@@ -15819,6 +15936,32 @@ test('app.js 接線：newProblem 用 freshItem、problemKey、S.recent，出完�
   assert.match(body, /,\s*S\.recent\)/);
   assert.match(body, /S\.recent = rememberKey\(S\.recent, f\.key\)/);
   assert.doesNotMatch(body, /S\.seed = newSeed\(\)/);
+});
+
+// 2026-12-14 晚上：退路原本隨機挑「不是上一題」的，題庫比最近清單（30 題）小時可能在兩三題之間來回；
+// 改成挑最久沒出過的（最近清單裡最舊的）：5 題的題庫會輪流出，每題次數平均；題庫只有 1 題才會連續
+test('題庫只有 5 題：連出 20 題每題剛好 4 次、任連續 5 題都不重複（退路挑最久沒出過的）', async () => {
+  const { freshItem, rememberKey } = await import('../../site/games/step-board/engine.js');
+  const pool = ['a', 'b', 'c', 'd', 'e'];
+  for (const base of [1, 77, 4242, 12345]) {
+    let n = base, recent = [];
+    const seq = [];
+    for (let i = 0; i < 20; i++) {
+      const f = freshItem((sd) => ({ k: pool[sd % pool.length] }), (it) => it.k, recent, { seedFn: () => (n = (n * 1103515245 + 12345) >>> 0) });
+      seq.push(f.key);
+      recent = rememberKey(recent, f.key);
+    }
+    const count = pool.map((k) => seq.filter((x) => x === k).length);
+    assert.deepEqual(count, [4, 4, 4, 4, 4], `種子 ${base}：a～e 出現 ${count.join('、')} 次（順序 ${seq.join('')}）`);
+    for (let i = 0; i + 5 <= seq.length; i++) {
+      assert.equal(new Set(seq.slice(i, i + 5)).size, 5, `種子 ${base}：第 ${i + 1}～${i + 5} 題有重複（順序 ${seq.join('')}）`);
+    }
+  }
+  // 抽到的都在最近清單裡：挑清單裡最舊的那一題（不是第一個抽到、也不只是「不是上一題」）
+  let s = 0;
+  const f = freshItem((sd) => ({ k: ['c', 'a', 'b'][sd % 3] }), (it) => it.k, ['x', 'b', 'a', 'c'], { tries: 9, seedFn: () => s++ });
+  assert.equal(f.key, 'b');
+  assert.equal(f.repeated, true);
 });
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_ASSETS_GAMES_TESTS_STEP_BOARD_FRESH_TEST_MJS_3D5EE65306
 
@@ -19914,7 +20057,7 @@ python-tools-python scripts/make_exam_docx.py <工作資料夾>/spec.json --chec
 | 題幹或題組材料寫「如圖」「圖中」「圖(一)」卻沒有 `figure` | ERROR（沿用 `make_exam_docx.py` 的判斷，「例如圖書館」這類日常用語不算） |
 | 題組小題數不在卡片 `sub_items` 的範圍（標「選用」的小題可以不出；沒有逐題編號的卡是 2～7 題）、題組沒有材料、`nums` 和掛上去的題號不同 | ERROR |
 | 和題庫原題太像（`question-bank-builder` 的 `fingerprint.py`：中文 4 字片段、英文 5 字片段、選文 30 字段） | 超過門檻 ERROR（不可照抄官方題）、接近門檻 WARN |
-| 數學卡（`MATH-…`）的題目 | 交給 `check_items.py`：驗不過 ERROR，沒有 `check` 欄位 WARN「未自動驗證」 |
+| 數學卡（`MATH-…`）的題目 | 交給 `check_items.py`：驗不過 ERROR，沒有 `check` 欄位 WARN「未自動驗證」；它的其他提醒（數學卡之間的同卷互給答案、變數字母、附圖數據）也照印成 WARN（2026-12-14 晚上起，原本被丟掉），不影響結束碼 |
 
 - 原題指紋：題庫有 `指紋/fingerprints.json` 就用它，沒有就當場用 `fingerprint.build` 算（只在記憶體與系統暫存，不寫進題庫）；`--fingerprints <檔>` 可以另外指定（例如合併了官方會考指紋的檔）。指紋只抓得到字面相同，抓不到改寫：寫題時本來就不看官方原題。練習題和「同一份講義已公布的例題」比（數字一樣、只換情境，或答案一樣）不在這裡做：講義就是觀念頁，例題和練習頁都在同一份 deck 裡，所以由 `math-concept-page` 的 `verify_deck.js` 檢查（只提醒）。
 - `--json` 輸出 `errors`、`warnings`、`measures`（正解字母序列、各字母題數、正解是最長選項的題號）。
@@ -20861,10 +21004,11 @@ python3 $CR notes --keyword 根式               # 觀念補強筆記（每單�
 | `form` | 化成最簡根式 | `{"kind":"form","expect":"sqrt(72)"}` | 正解等於 expect 而且是最簡；誘答可以同值但不能也是最簡。「最簡」也看整體寫法：同類方根或整數項沒合併（`sqrt(2)+sqrt(2)`）、0 項、一項兩個根號、數和數相乘、次方沒算、連除都不算 |
 | `statement` | 下列何者正確 | `{"kind":"statement","claims":[["sqrt(2)*sqrt(8)","4"],"sqrt(2)+sqrt(8) = sqrt(10)",…]}` | 四個敘述剛好一個為真，就是正解 |
 | `relation` | 比大小 | `{"kind":"relation","a":"3sqrt(2)","b":"2sqrt(3)","means":["<","=","無法比較",">"]}` | 依真實大小，代表那個關係的選項剛好一個，就是正解 |
-| `roots` | 方程式的解是什麼（兩根、重根、無解） | `{"kind":"roots","equation":"x^2-5x+6=0"}`；選項有其他文字時加 `"sets":[["2","3"],["-2","-3"],["1","6"],[]]` | 正解選項是全部的實數解，其他三個不是，四組兩兩不同；比的是集合，「x=3 或 x=2」和「x=2 或 x=3」、「x=3（重根）」和「x=3」都算同一組（2026-12-14 起）。兩個數只用空白隔開（「3　2」）會報錯，不會被當成相乘；√3、2√3、(1±√5)/2 不用加括號，`sets` 裡也可以寫 ±；`var` 寫了卻不在方程式裡會報錯；變數用 x、y、t 這類字母，不要用 e、E、I、S、N（SymPy 當成常數） |
+| `roots` | 方程式的解是什麼（兩根、重根、無解） | `{"kind":"roots","equation":"x^2-5x+6=0"}`；選項有其他文字時加 `"sets":[["2","3"],["-2","-3"],["1","6"],[]]` | 正解選項是全部的實數解，其他三個不是，四組兩兩不同；比的是集合，「x=3 或 x=2」和「x=2 或 x=3」、「x=3（重根）」和「x=3」都算同一組（2026-12-14 起）。兩個數只用空白隔開（「3　2」）會報錯，不會被當成相乘；√3、2√3、(1±√5)/2 不用加括號，`sets` 裡也可以寫 ±；`var` 寫了卻不在方程式裡會報錯；變數用 x、y、t 這類字母（e、E、I、N、O、Q、S、j 等例外見表下說明） |
 
 - `values` 省略時腳本直接把選項文字換成算式，所以印出來的和驗的是同一個東西；選項有中文時才另外寫 `"values": [...]`（照 A–D 順序）。
 - 字母當未知數，所以 `(a+b)^2` 和 `a^2+2ab+b^2` 會被判定相等；找錯題的每個選項寫成一個敘述（例如「第一步應為 2^13」寫成 `"2^10*2^3 = 2^13"`）。
+- 例外（SymPy 不當成未知數）：單獨的 E（自然對數的底數）、I（虛數單位）、N、O、Q、S（SymPy 的函式或物件）；數字緊接字母（`2e+1`、`3e2` 是科學記號，`2j`、`1.5J` 是虛數，`0b1`、`0x1f` 是二、十六進位）；剛好是 SymPy 內建名字的連寫字母（`oo`、`nan`、`beta`、`gamma`、`Lambda`、`re`、`li`、`E1`…，不會拆成字母相乘）；Python 保留字（`in`、`is`、`or`、`None`…）。`2e+1`、`(2j)^2` 都曾讓錯的選項假通過。變數用 x、y、t 這類字母。2026-12-14 晚上（Arry 指示修完當天所有問題；同晚兩次獨立審查後補上虛數、進位、內建名字與保留字，兩個字母都讀不懂時兩個都列，roots 題寫了 `sets` 時試讀選項文字不提醒，整份卷子合併、本意是常數時的建議）起，選項、`check` 或小題答案的算式出現這幾類時，`check_items.py` 在那一題後面列一行 WARN（位置標「（變數字母）」，寫明是哪個字母或寫法、建議改用 x、y、t），只提醒、不改變那一題的通過或驗不過；題幹不看；`sqrt`、`pi`、`log`、`sin` 這類常用數學函式不提醒。整份卷子同一個字母、同一種情況只列一行，位置標「第一題 等 N 題（變數字母）」並列出全部題號（審題報告的表格也一樣）。本意就是常數時：自然常數寫 `E` 或 `exp(1)`（數字後面接 E 要加乘號，`2*E+1`，否則 `2E+1` 是科學記號），單獨的 `E`、`I` 本來就是自然常數、虛數單位，那一行可以忽略。
 - 負例在 `assets/exam-sample-check-fail.json`（三題故意寫錯，跑 `--check` 應該 exit 1）。
 
 **非選題小題也可以寫 `check`**（只收 `value`、`form`）：驗的是小題的最後答案，驗不過一樣是 ERROR、不出檔；沒寫的小題不列出來，照舊自己驗算。
@@ -21335,7 +21479,7 @@ python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --keyword 
 
 ## 9. 驗證與共通踩坑
 
-- 每個遊戲都要跑 `node --test` 與瀏覽器檢查 `scripts/check_game.py`（截圖桌機與手機寬、確認本機模式；自己從零寫的遊戲要給 `--actions` 步驟檔，不給會判未通過）。打包單檔版也要用它檢查一次。各款驗到什麼見下表。
+- 每個遊戲都要跑 `node --test` 與瀏覽器檢查 `scripts/check_game.py`（截圖桌機與手機寬、確認本機模式；自己從零寫的遊戲要給 `--actions` 步驟檔，不給會判未通過）。打包單檔版也要用它檢查一次。各款驗到什麼見下表。「! 注意」是不算失敗、但要人看的提醒（結果檔的 `warnings`）；交付前的那一次加 `--strict`，讓它也算未通過（結束碼 1），平常開發可以不加，免得機器一慢就擋下來。
 
 **check_game.py 各款驗到什麼**（2026-11-30 起；「回饋」一律要看得見、class 是錯誤或正確狀態，只在 DOM 裡有字不算）：
 
@@ -21347,7 +21491,7 @@ python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --keyword 
 | 拖拉解題板 | 每一步的每條誤解規則都用「點卡片再點空格」放好、按檢查，回饋要有那條規則的中文 | 一張用滑鼠拖；`?mode=rule` 選錯規則 |
 | 坐標平面 | 每題的每個誘答都點一次，回饋要有中文（第三層提示劃掉的選項除外；數對座位關真的點座位方框）。誘答由各關 `wrong()` 提供，每個登記的代碼至少有一關點得出來；隨機出到的題目沒有該種誘答時那一題就不點 | 每一關第一題按到第三層提示，標的格線、點、虛線或劃掉的選項要指到正解；正解完成每一關；只用鍵盤完成一題數對座位（方向鍵、Enter）與一題描點 |
 | 分類進框 | 每種誤解都用「點卡片再點框」真的放錯一次；代碼表檢查同密碼關；開始前先確認內容的框互斥（不互斥就判失敗） | 同一張卡錯兩次自動給第一層提示；第三層框出的框是那張卡的正確框；一張用滑鼠拖、其餘點選放完一回合看到結算；只用鍵盤選卡（aria-pressed、焦點不掉）再放進框；390 寬按鈕與框 ≥ 48px |
-| 連線消除 | 每個內容包換到網址 `?content=` 開一次，用遊戲自己的 `judge` 在盤面上找會觸發每種登記誤解的鏈，真的點出來送出（太短的鏈改用滑鼠拖），事件要記到那個代碼、回饋是錯誤狀態；找不到換盤面再找，最多 6 個盤面。只有 1 格才會出現的代碼介面不會送出，列為「玩家碰不到」不算漏（英文構詞原本登記了這種 `short`，2026-12-01 已拿掉，內容包測試會擋再登記） | 每回合一條成立的鏈；滑鼠右鍵沿一條成立的鏈拖過去，不可以送出、不可以留下鏈 |
+| 連線消除 | 每個內容包換到網址 `?content=` 開一次，用遊戲自己的 `judge` 在盤面上找會觸發每種登記誤解的鏈，真的點出來送出（太短的鏈改用滑鼠拖），事件要記到那個代碼、回饋是錯誤狀態；找不到換盤面再找，最多 6 個盤面。只有 1 格才會出現的代碼介面不會送出，列為「玩家碰不到」不算漏（英文構詞原本登記了這種 `short`，2026-12-01 已拿掉，內容包測試會擋再登記） | 每回合一條成立的鏈；滑鼠右鍵沿一條成立的鏈拖過去，不可以送出、不可以留下鏈（左鍵對照組沒送出時自動重試一次）；筆的橡皮擦、第二根手指按下或取消不影響鏈；背景分頁 rAF 沒跑就放開後，下一次拖曳拖得動；對照組重試後才送出印「! 注意」 |
 | 熟練練習 | 每回合第一題輸入一個常見錯法；之後每個內容包的每一級都出題，遇到還沒觸發的誤解就輸入那個錯法（和按「確定」同一段程式），代碼要對、回饋要有中文，每個內容包登記的代碼都要觸發到 | 其餘題目輸入正解到結算 |
 | 選擇、填充、是非、估一估 | 第一輪每題答對、「再玩一次」後每題答錯，每題的回饋與作答紀錄都核對 | 下載的誤解紀錄要包含剛答錯的代碼 |
 | 配對、排序、翻牌 | 配對：誘答卡＋配錯一組；排序：每組先照打亂順序檢查；翻牌：陷阱組＋一組不相等 | 同上 |
@@ -21365,10 +21509,10 @@ python3 ../math-concept-page/scripts/content_repo.py slides --book B2 --keyword 
 - 預設用暱稱登入；要用「班級-座號」加 `?ns=class`。
 - iPhone／iPad 上連續觸控拖曳會讓 WebKit 記憶體吃緊：新遊戲一律提供點選操作（chain-match 在 iOS 預設點選，step-board 拖拉與點選都行，coord-plane 只用點選）。
 - 拖曳要用 Pointer Events；放開、取消、失焦、重畫都要清掉拖影；拖完瀏覽器補發的那一次 click 不能把卡片取回。
-- 滑鼠只認左鍵、筆只認筆尖（`pointerType` 是 `mouse` 或 `pen` 時 `button !== 0` 不理，筆的側鍵、橡皮擦都算），而且同一時間只認一根手指：已經有一個拖曳或串鏈在進行，另一根手指按下去不接手，它的 `pointercancel` 也不可以清掉正在進行的那一個（核對 `pointerId`）。右鍵也會作答、第二根手指搶走第一根手指的作答，是上游大屏對戰審核抓到的錯；2026-12-14 四款拖曳範本（step-board、sort-bins、cross-factor、chain-match）都照這樣改，`check_game.py` 每次都會驗：chain-match 用右鍵真的沿一條成立的鏈拖一次（再用左鍵拖同一條當對照組，一定要送出），另外三款派送右鍵、筆的橡皮擦、第二根手指取消的指標事件，看拖影有沒有出現或被清掉（手指拖曳當對照組）。
+- 滑鼠只認左鍵、筆只認筆尖（`pointerType` 是 `mouse` 或 `pen` 時 `button !== 0` 不理，筆的側鍵、橡皮擦都算），而且同一時間只認一根手指：已經有一個拖曳或串鏈在進行，另一根手指按下去不接手，它的 `pointercancel` 也不可以清掉正在進行的那一個（核對 `pointerId`）。右鍵也會作答、第二根手指搶走第一根手指的作答，是上游大螢幕對戰審核抓到的錯；2026-12-14 四款拖曳範本（step-board、sort-bins、cross-factor、chain-match）都照這樣改，`check_game.py` 每次都會驗：chain-match 用右鍵真的沿一條成立的鏈拖一次（再用左鍵拖同一條當對照組，一定要送出），另外三款派送右鍵、筆的橡皮擦、第二根手指取消的指標事件，看拖影有沒有出現或被清掉（手指拖曳當對照組）。節流用的暫存狀態要在開始拖曳時重設，放開時要先處理還沒跑的最後一次移動：拖曳途中分頁進背景、rAF 沒跑就放開時，chain-match 的 rAF 節流旗標 `rafQueued` 會卡在 true，下一次拖曳拖不動；同一幀內移到最後一格就放開時，那一格還在 `pending`，先清掉再送出會串 3 格只送 2 格。2026-12-14 晚上（Arry 指示修完當天所有問題；同晚兩次獨立審查後再補）：chain-match 的 `onPointerDown` 開始拖曳時重設 `rafQueued` 與 `pending`，`onPointerUp` 先處理 `pending` 再判斷鏈長，`onPointerCancel` 沒在拖曳時一律 `cancelDrag`、拖曳中只認自己的指標（step-board、sort-bins、cross-factor 沒有 rAF 節流，放開時用放開那一點的座標，沒有這兩個問題）；`check_game.py` 用不執行的 rAF 模擬背景分頁，放開後直接開始下一次拖曳（中間沒有取消），要串得到相鄰格。右鍵檢查的左鍵對照組沒送出時（慢的機器上真的滑鼠拖曳可能漏掉中間的格子），清掉鏈、重新找一條、放慢整組重做一次，兩次都沒送出才判失敗；重試後才送出時印成「! 注意」：可能只是機器慢，也可能是遊戲快速滑動會漏格，要人實際快速拖幾次確認（加 `--strict` 時算未通過）；右鍵送出了照樣直接報右鍵。
 - 有倒數的遊戲（chain-match），送出時自己再看一次截止時間，時間到之後才送出的不算分；計時器輪詢有間隔，不能只靠它結算。
-- **同一次遊玩不重複出題，題庫要夠用**：用亂數出題的範本，每一題都換種子，題庫小的時候同一次就會撞到同一題（十字交乘第 1 關只有約 200 種三項式，連做 10 題約兩成機會撞題；比例式約 1,300 種），重做同一題的「第一次就對」不是真的會。cross-factor、step-board、fluency-drill 用引擎的 `freshItem` 避開最近 30 題（2026-12-14 起），各自的測試會連出 30 題檢查沒有重複。新寫的內容包或關卡要先數題庫：固定種子大量出題、用參數去重，不重複的題至少要是一次遊玩用量的好幾倍；不夠就放寬數字範圍。
-- 隨機重抽有次數上限時，抽不到要怎麼辦要先想好：可以接受重複一題正常產生、檢查過的題，或明確報錯，但不能把沒檢查過的題目塞進去充數（上游大屏對戰就是備援路線直接放入沒檢查的題，才出現兩邊同解、整局重題）。
+- **同一次遊玩不重複出題，題庫要夠用**：用亂數出題的範本，每一題都換種子，題庫小的時候同一次就會撞到同一題（十字交乘第 1 關只有約 200 種三項式，連做 10 題約兩成機會撞題；比例式約 1,300 種），重做同一題的「第一次就對」不是真的會。cross-factor、step-board、fluency-drill 用引擎的 `freshItem` 避開最近 30 題（2026-12-14 起），各自的測試會連出 30 題檢查沒有重複。題庫比最近清單小、抽不到新題時，退路挑抽到的題裡最久沒出過的（最近清單裡最舊的），5 題的題庫就會輪流出、次數平均，只有 1 題才會連續；原本隨機挑「不是上一題」的，會在兩三題之間來回（2026-12-14 晚上，Arry 指示修完當天所有問題）。新寫的內容包或關卡要先數題庫：固定種子大量出題、用參數去重，不重複的題至少要是一次遊玩用量的好幾倍；不夠就放寬數字範圍。
+- 隨機重抽有次數上限時，抽不到要怎麼辦要先想好：可以接受重複一題正常產生、檢查過的題，或明確報錯，但不能把沒檢查過的題目塞進去充數（上游大螢幕對戰就是備援路線直接放入沒檢查的題，才出現兩邊同解、整局重題）。
 - 依資料變化重畫畫面，不要用「某區塊有沒有顯示」決定要不要重畫。藏起來的大圖仍會佔記憶體，圖片依顯示尺寸兩倍輸出就好。刪檔前先全文搜尋檔名。
 - 分類題的類別一定要互斥：一張卡片只能屬於一個框，否則孩子分對也會被判錯。看過的反例是「水平線、鉛垂線、過原點、斜線」四框：y = 0 同時是水平線也過原點。要分過不過原點，就只在「斜線」裡面分。sort-bins 開局前會檢查，重疊就不開局。
 - 數學記號要精確：線段上橫線、△、∠ 與頂點順序、分數上下排、平方用上標、坐標先寫 x 再寫 y。
@@ -23057,7 +23201,7 @@ def check_spec(spec: dict, bank: Path | None, fps: list[str] | None = None, scop
         for where, status, msg in res:
             if status == "fail":
                 rep.err(f"（SymPy）{where}：{msg}")
-            elif status == "skip":
+            elif status in ("skip", "warn"):   # warn（同卷互給答案、變數字母、附圖…）原本被丟掉，2026-12-14 晚上起照印、不影響結束碼
                 rep.warn(f"（SymPy）{where}：{msg}")
     rep.measures["items"] = n
     if sc is not None:
@@ -23485,8 +23629,9 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/check_game.py" <<'AGENT_LA
   --levels a,b            coord-plane 只跑這幾關（預設全部）
   --rounds N              step-board 做幾題、chain-match 連幾條、fluency-drill 跑幾回合（預設 1）
   --then <頁面>           玩完後在同一個瀏覽器打開另一頁再檢查，例如 --then my-log.html（驗證誤解紀錄閉環）
+  --strict                標「! 注意」的提醒（不算失敗、但要人看，例如重試後才拖得動）也算未通過；交付前的那一次建議加
 結束碼：0＝全部通過；1＝有錯誤（console／page error、HTTP 4xx/5xx、外部網址請求、橫向捲動、自動操作失敗、
-       --actions auto 遇到不支援的頁面）。
+       --actions auto 遇到不支援的頁面），或加了 --strict 又有「! 注意」。
 伺服器由本腳本自己啟動，結束時一定關掉。
 """
 from __future__ import annotations
@@ -23590,10 +23735,16 @@ class Check:
     def __init__(self):
         self.notes: list[str] = []
         self.failures: list[str] = []
+        self.warnings: list[str] = []
 
     def note(self, msg):
         self.notes.append(msg)
         print('  ·', msg)
+
+    def warn(self, msg):
+        """不算失敗、但要人看的提醒（2026-12-14 晚上起）：印成「! 注意」，結果檔的 warnings 也有，最後另印一行提醒。"""
+        self.warnings.append(msg)
+        print(f'  ! 注意：{msg}')
 
     def fail(self, msg):
         self.failures.append(msg)
@@ -23759,7 +23910,7 @@ def auto_chain_match(page, c: Check, rounds: int):
     chain_all_kinds(page, c, tap)
 
 
-CM_POINTER_JS = '''() => { const M = window.__chainMatch, S = M.S; M.setMode('drag');
+CM_POINTER_JS = '''async () => { const M = window.__chainMatch, S = M.S; M.setMode('drag');
   const board = document.querySelector('#board'), cells = [...document.querySelectorAll('.cell')];
   const at = (c) => { const r = c.getBoundingClientRect(); return { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }; };
   const ev = (t, id, type, button, c) => board.dispatchEvent(new PointerEvent(t, { pointerId: id, pointerType: type, button, isPrimary: true, bubbles: true, cancelable: true, ...at(c) }));
@@ -23773,48 +23924,86 @@ CM_POINTER_JS = '''() => { const M = window.__chainMatch, S = M.S; M.setMode('dr
   ev('pointerdown', 43, 'touch', 0, cells[cells.length - 1]); out.afterSecondDown = desc(); out.secondDownOk = onFirst();
   ev('pointercancel', 43, 'touch', 0, cells[cells.length - 1]); out.afterSecondCancel = desc(); out.secondCancelOk = onFirst();
   ev('pointercancel', 42, 'touch', 0, cells[0]); out.afterOwnCancel = desc(); out.ownCancelOk = S.chain.length === 0;
+  // 拖曳途中分頁進背景、rAF 沒執行就放開時，rAF 節流旗標會卡在 true（2026-12-14 晚上）：放開後直接開始下一次拖曳
+  // （中間沒有任何取消），也要拖得動。用不執行的 rAF 模擬背景分頁，放開後接著拖一次相鄰格
+  const nb = cells.find((c) => { const x = Number(c.dataset.x), y = Number(c.dataset.y);
+    return Math.max(Math.abs(x - c0.x), Math.abs(y - c0.y)) === 1 && S.board.grid[y] && S.board.grid[y][x]; });
+  if (nb) {
+    const raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = () => 0;
+    // 移到旁邊一格又移回起點再放開：放開時鏈只有 1 格、不送出（放開會先處理還沒跑的最後一次移動），只留下卡住的旗標
+    try { ev('pointerdown', 51, 'touch', 0, cells[0]); ev('pointermove', 51, 'touch', 0, nb); ev('pointermove', 51, 'touch', 0, cells[0]); ev('pointerup', 51, 'touch', 0, cells[0]); }
+    finally { window.requestAnimationFrame = raf; }
+    ev('pointerdown', 53, 'touch', 0, cells[0]); ev('pointermove', 53, 'touch', 0, nb);
+    await new Promise((r) => raf.call(window, () => raf.call(window, r)));
+    out.next = `(${nb.dataset.x},${nb.dataset.y})`; out.afterNextDrag = desc(); out.nextDragOk = S.chain.length === 2;
+    ev('pointercancel', 53, 'touch', 0, nb);
+  } else { out.nextDragOk = null; }
   M.setMode('tap'); return out; }'''
 
 
 def chain_right_button(page, c: Check):
     """滑鼠右鍵沿著一條成立的鏈拖過去，不可以送出、也不可以留下串到一半的鏈；接著用左鍵拖同一條路徑當對照組，
     一定要送出（證明拖曳真的點到格子）。另外筆的橡皮擦按下去不串鏈、第二根手指的 pointercancel 不清掉第一根手指的鏈
-    （2026-12-14：上游大屏對戰審核抓過右鍵也會計分；獨立審查補對照組與筆、第二指）。"""
-    page.evaluate("() => window.__chainMatch.setMode('drag')")
-    good = page.evaluate('() => window.__chainMatch.findMove(window.__chainMatch.S.pack, window.__chainMatch.S.board)')
-    if not good:
-        c.fail('右鍵檢查：盤面上找不到成立的鏈')
-        page.evaluate("() => window.__chainMatch.setMode('tap')")
-        return
+    （2026-12-14：上游大螢幕對戰審核抓過右鍵也會計分；獨立審查補對照組與筆、第二指）。
+    對照組沒送出時（慢的機器上真的滑鼠拖曳加上每幀節流，可能漏掉中間的格子）清掉串到一半的鏈、重新找一條，
+    放慢再整組重做一次，兩次都沒送出才判失敗；重試後才送出印成「! 注意」（不算失敗，要人看）；右鍵送出了一律直接報右鍵
+    （2026-12-14 晚上）。"""
     count_js = ("(n0) => (JSON.parse(localStorage.getItem('mg-local-db-v1') || '{}').events || []).slice(n0)"
                 ".filter((x) => x.kind === 'chain_ok' || x.kind === 'chain_fail').length")
     n_js = "() => (JSON.parse(localStorage.getItem('mg-local-db-v1') || '{}').events || []).length"
-    pts = [page.locator(f'.cell[data-x="{q["x"]}"][data-y="{q["y"]}"]').bounding_box() for q in good]
 
-    def drag(button):
-        page.mouse.move(pts[0]['x'] + pts[0]['width'] / 2, pts[0]['y'] + pts[0]['height'] / 2)
-        page.mouse.down(button=button)
-        for bb in pts[1:]:
-            page.mouse.move(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2, steps=4)
-        page.mouse.up(button=button)
-        page.wait_for_timeout(150)
+    def attempt(slow: bool):
+        if slow:                                       # 重試：先清掉可能串到一半的鏈，再重新找一條
+            page.evaluate("() => { window.__chainMatch.S.chain = []; }")
+        page.evaluate("() => window.__chainMatch.setMode('drag')")
+        good = page.evaluate('() => window.__chainMatch.findMove(window.__chainMatch.S.pack, window.__chainMatch.S.board)')
+        if not good:
+            return None
+        pts = [page.locator(f'.cell[data-x="{q["x"]}"][data-y="{q["y"]}"]').bounding_box() for q in good]
 
-    n0 = page.evaluate(n_js)
-    drag('right')
-    sent = page.evaluate(count_js, n0)
-    left = page.evaluate('() => window.__chainMatch.S.chain.length')
-    n1 = page.evaluate(n_js)
-    drag('left')                                   # 對照組：同一條路徑用左鍵拖，要送出
-    control = page.evaluate(count_js, n1)
-    page.wait_for_timeout(600)                     # 等消除動畫結束
+        def drag(button):
+            page.mouse.move(pts[0]['x'] + pts[0]['width'] / 2, pts[0]['y'] + pts[0]['height'] / 2)
+            page.mouse.down(button=button)
+            for bb in pts[1:]:
+                page.mouse.move(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2, steps=8 if slow else 4)
+                if slow:
+                    page.wait_for_timeout(60)          # 每一格停一下，讓每幀節流的 rAF 跑完
+            page.mouse.up(button=button)
+            page.wait_for_timeout(300 if slow else 150)
+
+        n0 = page.evaluate(n_js)
+        drag('right')
+        sent = page.evaluate(count_js, n0)
+        left = page.evaluate('() => window.__chainMatch.S.chain.length')
+        n1 = page.evaluate(n_js)
+        drag('left')                                   # 對照組：同一條路徑用左鍵拖，要送出
+        control = page.evaluate(count_js, n1)
+        page.wait_for_timeout(600)                     # 等消除動畫結束
+        return sent, left, control
+
+    first = attempt(False)
+    res, retried = first, False
+    if first and not (first[0] or first[1]) and not first[2]:   # 右鍵沒送出、對照組也沒送出：重做一次
+        retried = True
+        res = attempt(True)
     page.evaluate("() => window.__chainMatch.setMode('tap')")
-    if sent or left:      # 右鍵送出了，盤面已經換掉，對照組本來就不會成立：先報右鍵
-        c.fail(f'右鍵拖過一條成立的鏈被當成作答（送出 {sent} 次、鏈上留 {left} 格）')
-    elif not control:
-        c.fail('右鍵檢查的對照組失敗：同一條路徑用左鍵拖沒有送出，右鍵的結果不算數。可能是機器慢、格子沒拖到（或盤面還在消除動畫），'
-               '請重跑一次確認')
+    if res is None:
+        c.fail('右鍵檢查：盤面上找不到成立的鏈' + ('（第一次對照組沒送出，重試時）' if retried else ''))
     else:
-        c.note('右鍵拖過一條成立的鏈：沒有送出、沒有留下鏈（左鍵拖同一條路徑的對照組有送出）')
+        sent, left, control = res
+        again = '（第一次對照組沒送出，重試時）' if retried else ''
+        if sent or left:      # 右鍵送出了，盤面已經換掉，對照組本來就不會成立：先報右鍵
+            c.fail(f'右鍵拖過一條成立的鏈被當成作答{again}（送出 {sent} 次、鏈上留 {left} 格）')
+        elif not control:
+            c.fail('右鍵檢查的對照組失敗：同一條路徑用左鍵拖沒有送出，右鍵的結果不算數。已經自動重試一次（清掉鏈、重新找一條、放慢拖），'
+                   '兩次都沒送出：左鍵拖曳可能真的壞了，或格子一直沒拖到（盤面還在消除動畫）')
+        elif retried:
+            c.warn('右鍵拖過一條成立的鏈：沒有送出、沒有留下鏈；但第一次用左鍵拖同一條路徑的對照組沒有送出（左鍵拖曳漏了中間的格子），'
+                   '自動重試、放慢後才送出。可能只是機器慢，也可能是遊戲在快速滑動時會漏格（學生快速拖也會串不起來）：'
+                   '請用滑鼠或手指實際快速拖幾條鏈確認')
+        else:
+            c.note('右鍵拖過一條成立的鏈：沒有送出、沒有留下鏈（左鍵拖同一條路徑的對照組有送出）')
     r = page.evaluate(CM_POINTER_JS)
     if not r['firstOk']:
         c.fail(f'指標檢查的對照組失敗：第一根手指按在 {r["first"]}，鏈卻是 {r["firstFinger"]}（事件沒點到格子）')
@@ -23824,6 +24013,13 @@ def chain_right_button(page, c: Check):
                f'第一根手指取消後 {r["afterOwnCancel"]}（應該是空的）')
     else:
         c.note('筆的橡皮擦不串鏈；第二根手指按下或取消都不影響第一根手指的鏈')
+    if r.get('nextDragOk') is None:
+        c.note('背景分頁放開後再拖的檢查跳過（第一格旁邊找不到有方塊的格子）')
+    elif not r['nextDragOk']:
+        c.fail(f'拖曳的節流狀態卡住：模擬分頁在背景、rAF 沒執行時放開拖曳，接著直接開始下一次拖曳，'
+               f'從 {r["first"]} 拖到 {r["next"]}，鏈是 {r["afterNextDrag"]}（應該是兩格）；開始拖曳時要重設節流狀態')
+    else:
+        c.note('背景分頁放開拖曳後，下一次拖曳照樣拖得動（開始拖曳時重設節流狀態）')
 
 
 CM_SEARCH_JS = '''(want) => { const M = window.__chainMatch, S = M.S, B = S.board, P = S.pack, found = {};
@@ -25225,6 +25421,8 @@ def main():
     ap.add_argument('--levels', default='')
     ap.add_argument('--out', default='check-output')
     ap.add_argument('--then', default='', help='玩完後接著檢查的頁面（相對網站根目錄，或 .html 路徑）')
+    ap.add_argument('--strict', action='store_true',
+                    help='「! 注意」的提醒也算未通過（結束碼 1）；交付前的自動檢查建議加（2026-12-14 晚上起）')
     args = ap.parse_args()
 
     target = Path(args.target).expanduser().resolve()
@@ -25360,9 +25558,12 @@ def main():
     for label, items in (('console error', errors), ('page error', page_errors), ('HTTP 錯誤', bad), ('外部網址請求', external)):
         if items:
             c.fail(f'{label}：{items[:5]}')
-    result.update({'ok': not c.failures, 'auto_misconceptions': auto_mode, 'notes': c.notes, 'failures': c.failures,
-                   'screenshots': [str(out / f'{name}-desktop.png'), str(out / f'{name}-mobile.png')]})
+    result.update({'ok': not c.failures and not (args.strict and c.warnings), 'strict': args.strict, 'auto_misconceptions': auto_mode, 'notes': c.notes, 'failures': c.failures,
+                   'warnings': c.warnings, 'screenshots': [str(out / f'{name}-desktop.png'), str(out / f'{name}-mobile.png')]})
     (out / f'{name}-check.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
+    if c.warnings:
+        print(f'注意：有 {len(c.warnings)} 項要人看的提醒（上面標「! 注意」的行）'
+              + ('；加了 --strict，算未通過' if args.strict else '；不算失敗（加 --strict 會算未通過）'))
     print(('通過' if result['ok'] else '未通過') + f'：{name}（截圖與結果在 {out}）')
     sys.exit(0 if result['ok'] else 1)
 
@@ -25423,7 +25624,7 @@ exit code：0 全部通過（可能有未自動驗證的題目或警告，同卷
    a±b 拆成兩個（sets 裡的 1±1、1+-1 也一樣）；√3、2√3、(1±√5)/2 不用加括號；「（重根）」「(double root)」拿掉；
    兩個數只用空白隔開（「3　2」）不知道是兩個解還是相乘，直接報錯（2 √3、sqrt (2) 這種空白後面接根號、函式、括號的照常讀）；
    有其他中文時改寫 sets。
-   var 寫了卻不在方程式裡會報錯（不會當成「無解」）。變數請用 x、y、t 這類字母，不要用 e、E、I、S、N（SymPy 當成常數）。
+   var 寫了卻不在方程式裡會報錯（不會當成「無解」）。變數請用 x、y、t 這類字母（e、E、I、N、O、Q、S、j 等例外見這段說明最後的「算式寫法」）。
    同卷互給答案也會比 roots 題的答案：用同一套讀法拆出的每個根各自比（只提醒）。
 
 6. 非選題小題（sections 的 type 不是 choice，parts 裡的一小題）：驗「答案」本身。
@@ -25476,16 +25677,29 @@ exit code：0 全部通過（可能有未自動驗證的題目或警告，同卷
 
 算式寫法：SymPy 語法或和題目相同的標記都可以——sqrt(2)、frac(3,4)、2^3、5sqrt(3)（可省略乘號）、
 pi、√、×、÷、−；大括號當括號用。字母會當成未知數（等式恆等就算相等，例如 (a+b)^2 和 a^2+2ab+b^2）。
+例外（不會當成未知數）：單獨的 E（自然對數的底數）、I（虛數單位）、N、O、Q、S（SymPy 的函式或物件）；數字緊接字母
+（2e+1、3e2 是科學記號，2j、1.5J 是虛數，0b1、0o7、0x1f 是二、八、十六進位）；剛好是 SymPy 內建名字的連寫字母
+（oo、zoo、nan、beta、gamma、Lambda、re、im、li、E1…，不會拆成字母相乘）；Python 保留字（in、is、or、if、None…）。
+變數請用 x、y、t 這類字母。答案或 check 的算式出現這幾類時列成 WARN（位置標「（變數字母）」，寫明是哪個字母或寫法；
+2026-12-14 晚上起），只提醒，不改變那一題的通過或驗不過；題幹與 roots 題 sets 的選項試讀不看。sqrt、pi、log、sin 這類
+常用數學函式（INTENDED_NAMES）不提醒。整份卷子同一個字母、同一種情況合併成一行（「第一題 等 N 題」，列出全部題號）；
+本意是自然常數時寫 E 或 exp(1)（數字後面接 E 要加乘號），單獨的 E、I 本意就是常數時那一行可以忽略。
 規格檔只放自己寫的內容：SymPy 讀算式時內部會執行 eval，所以算式只允許數字、英文字母與運算符號。
 """
 from __future__ import annotations
 
 import argparse
+import builtins
+import contextlib
+import io
 import json
+import keyword
 import math
 import os
 import re
 import sys
+import tokenize
+import types
 from math import gcd
 from pathlib import Path
 
@@ -25534,16 +25748,183 @@ def to_sympy_text(src) -> str:
     return s
 
 
+def _parse(s, evaluate, extra=None):
+    local = {"frac": lambda a, b: a / b if evaluate else sp.Mul(a, sp.Pow(b, -1, evaluate=False), evaluate=False)}
+    local.update(extra or {})
+    return parse_expr(s, local_dict=local, evaluate=evaluate,
+                      transformations=standard_transformations + (implicit_multiplication_application, convert_xor))
+
+
+# ── SymPy 不當成未知數的字母與寫法（2026-12-14 晚上；同晚第二輪補虛數、內建名稱、保留字）──
+# 實測（52 個大小寫字母、數字字面值、SymPy 與 Python 內建名稱）會讀成「不是未知數」的有四類：
+# 1. 單獨一個字母：E（自然對數的底數）、I（虛數單位）、N、O、Q、S（SymPy 的函式或物件）；其他 46 個字母都是普通未知數，
+#    小寫 e、j 本身也是，但會踩到第 2 類。
+# 2. 數字緊接字母，被 Python 讀成一個數：2e+1、3e2、1.5E3（科學記號）、2j、1.5J、2e3j（虛數）、0b1、0o7、0x1f（二、八、十六進位）。
+# 3. 兩個以上字母連寫、剛好是 SymPy 或 Python 內建的名字：oo、zoo、nan、beta、gamma、Lambda、re、im、li、Si、Eq、Ne、E1、var…
+#    （約 670 個），不會拆成字母相乘；sqrt、pi、log、sin 這類常用的數學函式另列 INTENDED_NAMES，不提醒。
+# 4. Python 保留字：in、is、or、and、if、as、None、True、False…，讀不懂或變成 None、True。
+# check_spec 驗每一題時，答案與 check 的算式裡出現這幾類就列成 WARN；只提醒，不改變這一題的結果。
+CONST_LETTERS = {
+    "E": "自然對數的底數 e（約 2.718）",
+    "I": "虛數單位 i",
+    "N": "求近似值的函式 N()",
+    "O": "無窮小的階 O()",
+    "Q": "假設查詢用的 Q",
+    "S": "把數字轉成 SymPy 數的 S()",
+}
+VAR_TRAPS = {   # 本身是未知數，但數字緊接它就變成數字的一部分
+    "e": "數字緊接 e 會被讀成科學記號（2e+1 讀成 20、3e2 讀成 300），也容易和自然對數的底數混淆",
+    "j": "數字緊接 j 會被讀成虛數（2j 讀成 2i，(2j)^2 讀成 -4）",
+    "J": "數字緊接 J 會被讀成虛數（2J 讀成 2i）",
+}
+INTENDED_NAMES = frozenset({
+    "sqrt", "cbrt", "root", "frac", "pi", "exp", "log", "ln", "sin", "cos", "tan", "cot", "sec", "csc", "asin", "acos",
+    "atan", "abs", "Abs", "floor", "ceiling", "factorial", "binomial", "gcd", "lcm", "Max", "Min", "max", "min", "Rational",
+    "Integer", "sign"})
+BASES = {"b": "二進位", "o": "八進位", "x": "十六進位"}
+_FAILED = object()          # 讀不懂的哨兵：讀得懂也可能得到 None（選項文字「None」），不能用 None 當「讀不懂」
+_LETTER_LOG = None          # check_spec 驗一題時暫時換成 list，expr() 把讀錯的字母記進去；其他時候（題幹比對、試讀）不記
+_NAMESPACE = None
+
+
+def _sympy_names() -> set:
+    """parse_expr 讀算式時認得的內建名字（from sympy import * 加上 Python 內建函式），和 SymPy 的做法相同。"""
+    global _NAMESPACE
+    if _NAMESPACE is None:
+        ns = {}
+        exec("from sympy import *", ns)  # noqa: S102  只匯入 SymPy 自己的名字
+        _NAMESPACE = set(ns) | {n for n, o in vars(builtins).items() if isinstance(o, types.BuiltinFunctionType)}
+    return _NAMESPACE
+
+
+def _try_parse(s, evaluate, extra=None):
+    try:
+        return _parse(s, evaluate, extra)
+    except Exception:  # noqa: BLE001
+        return _FAILED
+
+
+def _same(a, b) -> bool:
+    if a is _FAILED or b is _FAILED:
+        return a is b
+    try:
+        return type(a) is type(b) and bool(a == b)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _tokens(s) -> list:
+    try:
+        return [(t.type, t.string) for t in tokenize.generate_tokens(io.StringIO(s).readline)]
+    except (tokenize.TokenError, SyntaxError):
+        return []
+
+
+def letter_notes(src, s, evaluate, out) -> list:
+    """一個算式裡 SymPy 不當成未知數的字母或寫法 → [(字母或寫法, 種類, 說明)]。out 是照常讀到的結果（讀不懂是 _FAILED）。
+    單獨的大寫字母：先把出現的 E、I、N、O、Q、S 一次全換成普通未知數再讀，讀得懂才逐一歸因——只留下某一個字母、
+    其他照換時結果不同（或讀不懂），就是那個字母的問題（N*S 這種兩個字母都會讀不懂的，只換一個仍讀不懂）。"""
+    notes = []
+    whole = lambda tok: "" if tok == s.strip() else f"裡的「{tok}」"
+    for typ, tok in _tokens(s):
+        if typ == tokenize.NUMBER and re.search(r"[A-Za-z]", tok):
+            low = tok.lower()
+            if low.endswith("j"):
+                notes.append((tok[-1], "imag", f"算式「{src}」{whole(tok)}被 SymPy 讀成虛數 {tok[:-1]}i，不是數字乘上未知數 {tok[-1]}"))
+            elif low[:2] in ("0b", "0o", "0x"):
+                try:
+                    val = int(tok, 0)
+                except ValueError:
+                    continue
+                notes.append((tok[1], "base", f"算式「{src}」{whole(tok)}被 SymPy 讀成{BASES[low[1]]}的 {val}，不是 0 乘上未知數 {tok[1]}"))
+            elif "e" in low:
+                L = tok[low.index("e")]
+                try:
+                    val = f"{float(tok):g}"
+                except ValueError:
+                    continue
+                notes.append((L, "sci", f"算式「{src}」{whole(tok)}被 SymPy 讀成科學記號 {val}，不是數字乘上未知數 {L}"))
+        elif typ == tokenize.NAME and len(tok) >= 2:
+            if keyword.iskeyword(tok):
+                notes.append((tok, "keyword", f"「{tok}」是 Python 的保留字，SymPy 不會拆成字母相乘（算式「{src}」）"))
+            elif tok not in INTENDED_NAMES and tok in _sympy_names():
+                notes.append((tok, "name", f"「{tok}」剛好是 SymPy 內建的名字，會被讀成它，不會拆成字母相乘（算式「{src}」）"))
+    present = [L for L in CONST_LETTERS if L in s]
+    if present:
+        full = _try_parse(s, evaluate, {L: sp.Symbol(L) for L in present})
+        if full is not _FAILED:
+            for L in present:
+                others = {K: sp.Symbol(K) for K in present if K != L}
+                part = _try_parse(s, evaluate, others) if others else out
+                if not _same(part, full):
+                    notes.append((L, "const", f"SymPy 把它讀成{CONST_LETTERS[L]}，不是未知數（算式「{src}」）"))
+    if out is not _FAILED and isinstance(out, sp.Basic):
+        for L, why in VAR_TRAPS.items():
+            if sp.Symbol(L) in out.free_symbols:
+                notes.append((L, "var", f"算式「{src}」把它當未知數，SymPy 照未知數算，但{why}"))
+    return notes
+
+
+@contextlib.contextmanager
+def letter_log(into):
+    """這段期間 expr() 讀到的可疑字母記進 into（check_spec 每一題用一次）；into 是 None 時暫停記錄（試讀用）。"""
+    global _LETTER_LOG
+    prev, _LETTER_LOG = _LETTER_LOG, into
+    try:
+        yield into
+    finally:
+        _LETTER_LOG = prev
+
+
+def letter_reasons(notes) -> list:
+    """一題的提醒 → [(字母或寫法, 種類 tuple, 說明)]；同一個字母、同一種情況只寫第一次遇到的算式。"""
+    reasons = {}
+    for L, kind, msg in notes:
+        reasons.setdefault(L, {}).setdefault(kind, msg)
+    return [(L, tuple(r), "；".join(r.values())) for L, r in reasons.items()]
+
+
+def _intent_hint(L, kinds) -> str:
+    """作者本意可能就是常數時的建議（2026-12-14 晚上第三輪）：e 要自然常數請寫 E 或 exp(1)；E、I 單獨當常數時可以忽略。"""
+    if L == "e":
+        return "；要用自然常數 e 請寫 E 或 exp(1)"
+    if L == "E":
+        if tuple(kinds) == ("const",):
+            return "；如果本意就是自然常數 e，可以忽略這一行"
+        return "；要用自然常數 e 請在數字和 E 之間加乘號（2*E+1）或寫 exp(1)"
+    if L == "I" and tuple(kinds) == ("const",):
+        return "；如果本意就是虛數單位 i，可以忽略這一行"
+    return ""
+
+
+def letter_row(L, kinds, why, wheres) -> tuple:
+    """一列 WARN。只有一題時和單題的寫法相同；好幾題同一個字母、同一種情況時合併成一列並列出題號（第一題的算式當例子）。"""
+    label = f"{'字母' if len(L) == 1 else '寫法'}「{L}」"
+    hint = _intent_hint(L, kinds)
+    if len(wheres) == 1:
+        return (f"{wheres[0]}（變數字母）", "warn",
+                f"{label}：{why}；如果這裡是未知數，這題的驗算可能不對，請改用 x、y、t 這類字母{hint}（只提醒，不改變這一題的結果）")
+    return (f"{wheres[0]} 等 {len(wheres)} 題（變數字母）", "warn",
+            f"{label}：{why}（以{wheres[0]}為例）；同樣情況共 {len(wheres)} 題：{'、'.join(wheres)}；"
+            f"如果這裡是未知數，這些題的驗算可能不對，請改用 x、y、t 這類字母{hint}（只提醒，不改變這些題的結果）")
+
+
 def expr(src, evaluate=True):
     s = to_sympy_text(src)
     if not s or not SAFE.match(s) or "__" in s:
         raise CheckError(f"算式「{src}」含有不允許的字元（只能有數字、英文字母、運算符號；選項有中文時請寫 values）")
-    local = {"frac": lambda a, b: a / b if evaluate else sp.Mul(a, sp.Pow(b, -1, evaluate=False), evaluate=False)}
+    out, err = _FAILED, None
     try:
-        out = parse_expr(s, local_dict=local, evaluate=evaluate,
-                         transformations=standard_transformations + (implicit_multiplication_application, convert_xor))
+        out = _parse(s, evaluate)
     except Exception as e:  # SymPy 的錯誤種類很多，統一轉成這支的錯誤訊息
-        raise CheckError(f"SymPy 讀不懂「{src}」：{type(e).__name__}") from None
+        err = e
+    if _LETTER_LOG is not None:
+        try:
+            _LETTER_LOG.extend(letter_notes(src, s, evaluate, out))
+        except Exception:  # noqa: BLE001  提醒本身出錯不能影響驗算
+            pass
+    if err is not None:
+        raise CheckError(f"SymPy 讀不懂「{src}」：{type(err).__name__}") from None
     if not isinstance(out, sp.Basic):                       # 「2,3」「(12,5)」會變成 tuple：不是單一算式
         raise CheckError(f"「{src}」不是單一個算式（像是坐標或好幾個值）；請寫成一個算式")
     return out
@@ -25801,7 +26182,8 @@ def check_roots(chk, options, ans, ai) -> str:
         # same thing, or a typo in sets would let a wrong printed answer pass.
         for i, o in enumerate(options):
             try:
-                printed = option_root_set(o, var)
+                with letter_log(None):          # 試讀：選項常是文字（「None」「兩根都是正數」），不記字母提醒
+                    printed = option_root_set(o, var)
             except CheckError:
                 continue
             if not same_root_set(printed, sets[i]):
@@ -26774,17 +27156,32 @@ def check_spec(spec):
     if not HAVE_SYMPY:
         raise RuntimeError("找不到 SymPy：先 source ~/.config/agent-tools/python-tools.env，再用 python-tools-python")
     out = []
+    # 變數字母的提醒整份卷子一起合併（2026-12-14 晚上第三輪）：同一個字母、同一種情況只列一行並列出題號，
+    # 放在第一次出現的位置；30 題各 2 變體都把 e 當未知數時原本會印 90 行，淹沒其他提醒
+    letter_slot, groups = object(), {}
+
+    def add_letters(where, notes):
+        for L, kinds, why in letter_reasons(notes):
+            key = (L, tuple(sorted(kinds)))
+            if key not in groups:
+                groups[key] = (L, kinds, why, [])
+                out.append((letter_slot, key))
+            groups[key][3].append(where)
+
     for where, q in iter_choice(spec):
         if "check" not in q or q["check"] is None:
             out.append((where, "skip", "沒有 check 欄位，未自動驗證"))
             continue
+        notes = []
         try:
-            out.append((where, "ok", check_one(q)))
+            with letter_log(notes):
+                out.append((where, "ok", check_one(q)))
         except CheckError as e:
             out.append((where, "fail", str(e)))
         except Exception as e:  # noqa: BLE001
             # check 欄位格式寫錯（型別不對、缺欄位）或 SymPy 內部錯誤時回報成驗不過，不要整支程式 traceback
             out.append((where, "fail", f"check 欄位格式有誤：{type(e).__name__}: {e}"))
+        add_letters(where, notes)
     for where, stem, parts, extra in iter_essay(spec):
         if extra:
             out.append((f"{where}（小題數）", "fail", extra))
@@ -26797,12 +27194,15 @@ def check_spec(spec):
                 if p.get("_base_check"):          # 原小題有 check、變體沒寫：和選擇題一樣列「未自動驗證」
                     out.append((f"{pw}（非選）", "skip", "變體的小題沒有自己的 check（不沿用原小題的），未自動驗證"))
                 continue
+            notes = []
             try:
-                out.append((f"{pw}（非選）", "ok", check_part(p)))
+                with letter_log(notes):
+                    out.append((f"{pw}（非選）", "ok", check_part(p)))
             except CheckError as e:
                 out.append((f"{pw}（非選）", "fail", str(e)))
             except Exception as e:  # noqa: BLE001
                 out.append((f"{pw}（非選）", "fail", f"check 欄位格式有誤：{type(e).__name__}: {e}"))
+            add_letters(pw, notes)
     for where, proof in check_proof.iter_proofs(spec):
         try:
             notes = check_proof.verify_proof(proof)
@@ -26817,7 +27217,7 @@ def check_spec(spec):
             out += fn(spec)
         except Exception as e:  # noqa: BLE001  檢查程式自己出錯時不擋出卷，但一定要讓人看到
             out.append((f"全卷（{name}）", "warn", f"{name}檢查沒有跑完（{type(e).__name__}: {e}）；這一項請自己核對，並回報這份規格"))
-    return out
+    return [letter_row(*groups[r[1]]) if r[0] is letter_slot else r for r in out]
 
 
 def main():
@@ -30151,6 +30551,25 @@ class CardItemsTest(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout)
         self.assertIn('errors=0', p.stdout)
 
+    @unittest.skipUnless(HAVE_DOCX and importlib.util.find_spec('sympy') is not None, '需要 python-docx 與 SymPy（python-tools-python）')
+    def test_check_math_card_keeps_sympy_warnings(self):
+        # 數學卡交給 check_items.py：原本只收 fail 與 skip，warn（變數字母、同卷互給答案…）整個被丟掉（2026-12-14 晚上起照印，不改結束碼）
+        card = {'kind': 'choice', 'skeleton': 's', 'codes': [], 'difficulty': '中', 'evidence': ['a', 'b'], 'answer_rule': 'r',
+                'distractors': [{'rule': f'r{i}', 'misconception': f'm{i}'} for i in (1, 2, 3)]}
+        def q(num, stem, options, answer, chk):
+            wrong = [x for x in 'ABCD' if x != answer]
+            return {'num': num, 'card': 'MATH-C90', 'stem': stem, 'options': options, 'answer': answer, 'bloom': '應用',
+                    'check': chk, 'solution': '代入計算',
+                    'distractor_rules': {x: f'MATH-C90-D{i}' for i, x in enumerate(wrong, 1)},
+                    'distractor_notes': [f'({x}) 想法 {num}' for x in wrong]}
+        spec = {'meta': {'card_items': {'cards': {'MATH-C90': card}}}, 'sections': [{'type': 'choice', 'title': '一', 'questions': [
+            q(1, 'e=3 時，2e+1 是多少？', ['7', '20', '9', '10'], 'B', {'kind': 'value', 'expect': '2e+1', 'solve': ['e=3']}),
+            q(2, '下列何者等於 1？', ['1', '2', '3', '4'], 'A', {'kind': 'value', 'expect': '1'})]}]}
+        p = run('check', str(self.write(spec, 'math.json')))
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn('errors=0', p.stdout)
+        self.assertRegex(p.stdout, r'WARN  （SymPy）數學卡 第 1 題（變數字母）：字母「e」')
+
     @unittest.skipUnless(HAVE_DOCX, '需要 python-docx（python-tools-python）')
     def test_check_item_errors(self):
         _, spec = self.scaffold()
@@ -30822,6 +31241,64 @@ class UnknownPageIsNotASilentPass(unittest.TestCase):
             self.assertEqual(p2.returncode, 0, p2.stdout + p2.stderr)
 
 
+# 模擬慢的機器：整次檢查的前 N 次真的滑鼠左鍵拖曳收不到移動（中間的格子都沒拖到），之後恢復正常。
+# 次數記在 localStorage：檢查途中會換頁、重新整理，記在 window 上每一頁都會重來
+SLOW_LEFT = "Number(localStorage.getItem('slowDrags') ?? {n})"
+SLOW_MOVE = ('function onPointerMove(e) {\n  if (!dragging || e.pointerId !== activePointer) return;\n',
+             "function onPointerMove(e) {\n  if (!dragging || e.pointerId !== activePointer) return;\n"
+             f"  if (e.pointerType === 'mouse' && {SLOW_LEFT} > 0) return;\n")
+SLOW_UP = ('function onPointerUp(e) {\n  if (!dragging || e.pointerId !== activePointer) return;\n',
+           "function onPointerUp(e) {\n  if (!dragging || e.pointerId !== activePointer) return;\n"
+           f"  if (e.pointerType === 'mouse') localStorage.setItem('slowDrags', String({SLOW_LEFT} - 1));\n")
+
+
+@unittest.skipUnless(HAVE_PLAYWRIGHT, '沒有 Python 的 playwright')
+class ChainMatchPointerChecks(unittest.TestCase):
+    """chain-match 的指標檢查（2026-12-14 晚上）：rAF 沒跑就放開後，下一次拖曳要拖得動（開始拖曳時重設節流旗標）；
+    右鍵檢查的左鍵對照組沒送出時自動重試一次，重試後才送出印「! 注意」，兩次都沒送出才判失敗。"""
+
+    def run_variant(self, edits=(), *extra):
+        with tempfile.TemporaryDirectory() as d:
+            site = make_site(Path(d), 'chain-match', 'cm-p')
+            for old, new in edits:
+                patch(site / 'games/cm-p/app.js', old, new)
+            return run_check(site, 'cm-p', *extra)
+
+    def test_template_passes_pointer_probes(self):
+        p = self.run_variant()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn('背景分頁放開拖曳後，下一次拖曳照樣拖得動', p.stdout)
+        self.assertIn('左鍵拖同一條路徑的對照組有送出', p.stdout)
+        self.assertNotIn('! 注意', p.stdout)
+
+    def test_drag_start_must_reset_throttle(self):
+        # 開始拖曳時不重設 rafQueued（0.7.4 以前的寫法）：rAF 沒跑就放開後，下一次拖曳拖不動
+        p = self.run_variant([("  rafQueued = false; pending = null;   // 上一次拖曳在 rAF 沒跑時就放開", "  // 上一次拖曳在 rAF 沒跑時就放開")])
+        self.assertEqual(p.returncode, 1, p.stdout)
+        self.assertIn('拖曳的節流狀態卡住', p.stdout)
+
+    def test_slow_first_control_drag_is_retried_and_flagged(self):
+        # 重試後才送出：不算失敗，但不能當作完全沒事，要印成「! 注意」、結果檔也記一筆
+        p = self.run_variant([(a, b.replace('{n}', '1')) for a, b in (SLOW_MOVE, SLOW_UP)])
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn('! 注意：右鍵拖過一條成立的鏈：沒有送出、沒有留下鏈；但第一次用左鍵拖同一條路徑的對照組沒有送出', p.stdout)
+        self.assertIn('也可能是遊戲在快速滑動時會漏格', p.stdout)
+        self.assertIn('注意：有 1 項要人看的提醒（上面標「! 注意」的行）；不算失敗', p.stdout)
+
+    def test_strict_counts_attention_as_failure(self):
+        # 2026-12-14 晚上第三輪：「! 注意」預設不算失敗；加 --strict 時算未通過（結束碼 1），交付前的自動檢查建議加
+        p = self.run_variant([(a, b.replace('{n}', '1')) for a, b in (SLOW_MOVE, SLOW_UP)], '--strict')
+        self.assertEqual(p.returncode, 1, p.stdout)
+        self.assertIn('加了 --strict，算未通過', p.stdout)
+        self.assertIn('未通過：cm-p', p.stdout)
+
+    def test_control_failing_twice_still_fails(self):
+        p = self.run_variant([(a, b.replace('{n}', '99')) for a, b in (SLOW_MOVE, SLOW_UP)])
+        self.assertEqual(p.returncode, 1, p.stdout)
+        self.assertIn('已經自動重試一次', p.stdout)
+        self.assertNotIn('右鍵拖過一條成立的鏈被當成作答', p.stdout)
+
+
 if __name__ == '__main__':
     unittest.main()
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CHECK_GAME_PY_C31351C095
@@ -31034,12 +31511,227 @@ if __name__ == '__main__':
     unittest.main()
 AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CHECK_ITEMS_ESSAY_PY_986D8305D4
 
+# math-practice-kit/scripts/tests/test_check_items_letters.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_check_items_letters.py")"
+cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_check_items_letters.py" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CHECK_ITEMS_LETTERS_PY_FAC67B2746'
+"""check_items.py：SymPy 自己的名字被當成未知數（2026-12-14 晚上）。
+
+SymPy 讀算式時，E 是自然對數的底數、I 是虛數單位，N、O、Q、S 是它自己的函式或物件；小寫 e 本身是普通字母，
+但數字緊接 e 會讀成科學記號（2e+1 讀成 20）。題目把這幾個字母當未知數時會算錯，有時還會假通過。
+程式偵測到答案或 check 的算式這樣用時給 WARN（寫明字母、建議改用 x、y、t），不改變這一題的通過或驗不過。
+
+用 python-tools-python 執行（需要 SymPy）；缺少時略過。
+"""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+try:
+    import sympy  # noqa: F401
+    import check_items
+    HAVE_SYMPY = True
+except ImportError:
+    HAVE_SYMPY = False
+
+TAG = "（變數字母）"
+
+
+def choice(chk, options=("3", "4", "5", "6"), answer="A"):
+    return {"stem": "求值", "options": list(options), "answer": answer, "check": chk}
+
+
+def spec_of(*questions, parts=()):
+    secs = [{"type": "choice", "title": "一", "questions": list(questions)}]
+    if parts:
+        secs.append({"type": "essay", "title": "二", "questions": [{"stem": "計算", "parts": list(parts)}]})
+    return {"sections": secs}
+
+
+def letter_rows(rows):
+    return [r for r in rows if TAG in r[0]]
+
+
+@unittest.skipUnless(HAVE_SYMPY, "需要 SymPy")
+class ConstantLetterWarnTest(unittest.TestCase):
+    def test_each_letter_warns_with_name_and_advice(self):
+        for L in "EINOQS":
+            rows = check_items.check_spec(spec_of(choice({"kind": "value", "expect": f"{L}+1", "solve": [f"{L}=2"]})))
+            warns = letter_rows(rows)
+            self.assertEqual(len(warns), 1, (L, rows))
+            where, status, msg = warns[0]
+            self.assertEqual(status, "warn")
+            self.assertTrue(where.startswith("一 第 1 題"), where)
+            self.assertIn(f"「{L}」", msg)
+            self.assertIn("x、y、t", msg)
+
+    def test_scientific_notation_false_pass_is_flagged(self):
+        # e 當未知數、e=3 時 2e+1 應該是 7；SymPy 把 2e+1 讀成 20，選項 B（20）假通過 —— 結果不變，但一定要有 WARN
+        rows = check_items.check_spec(spec_of(choice({"kind": "value", "expect": "2e+1", "solve": ["e=3"]},
+                                                     options=("7", "20", "9", "10"), answer="B")))
+        self.assertEqual(rows[0][1], "ok", rows)
+        warns = letter_rows(rows)
+        self.assertTrue(warns, rows)
+        self.assertTrue(any("科學記號" in m and "2e+1" in m for _, _, m in warns), warns)
+        self.assertTrue(all("「e」" in m for _, _, m in warns), warns)
+
+    def test_lowercase_e_as_variable_warns_once(self):
+        rows = check_items.check_spec(spec_of(choice({"kind": "value", "expect": "e+1", "solve": ["e=2"]})))
+        self.assertEqual(rows[0][1], "ok", rows)
+        warns = letter_rows(rows)
+        self.assertEqual(len(warns), 1, rows)
+        self.assertIn("「e」", warns[0][2])
+
+    def test_roots_statement_relation_and_essay_parts(self):
+        rows = check_items.check_spec(spec_of(
+            choice({"kind": "roots", "equation": "S^2=9"}, options=("{S=3}", "{S=-3}", "{S=±3}", "無解"), answer="C"),
+            choice({"kind": "statement", "claims": [["I^2", "1"], "2 < 1", False, False]}),
+            choice({"kind": "relation", "a": "2N", "b": "3", "means": [">", "<", "=", "無法比較"]}),
+            parts=[{"label": "(1)", "text": "求值", "answer": "5", "check": {"kind": "value", "expect": "N+1", "solve": ["N=4"]}}]))
+        warns = letter_rows(rows)
+        got = {(w.split("（")[0].split(" 等 ")[0], m[m.index("「") + 1]) for w, _, m in warns}
+        self.assertIn(("一 第 1 題", "S"), got)
+        self.assertIn(("一 第 2 題", "I"), got)
+        self.assertIn(("一 第 3 題", "N"), got)
+        # 第 3 題與非選小題都把 N 當未知數：整份卷子合併成一行，題號都列出來（第三輪）
+        self.assertTrue(any(w.startswith("一 第 3 題 等 2 題") and "二 第 1 題(1)" in m for w, _, m in warns), warns)
+
+    def test_status_of_every_item_is_unchanged(self):
+        spec = spec_of(choice({"kind": "value", "expect": "2e+1", "solve": ["e=3"]}, options=("7", "20", "9", "10"), answer="B"),
+                       choice({"kind": "value", "expect": "E+1", "solve": ["E=2"]}),
+                       choice({"kind": "value", "expect": "x+1", "solve": ["x=2"]}),
+                       parts=[{"label": "(1)", "answer": "5", "check": {"kind": "value", "expect": "N+1", "solve": ["N=4"]}}])
+        with_warn = [r for r in check_items.check_spec(spec) if TAG not in r[0]]
+        with mock.patch.object(check_items, "letter_notes", lambda *a, **k: []):
+            without = check_items.check_spec(spec)
+        self.assertEqual(with_warn, without)
+        self.assertFalse(letter_rows(without))
+
+    def test_no_warning_for_ordinary_letters_and_function_names(self):
+        rows = check_items.check_spec(spec_of(
+            choice({"kind": "value", "expect": "sqrt(12)+sqrt(27)"}, options=("{5sqrt(3)}", "{sqrt(39)}", "{3sqrt(5)}", "{6sqrt(3)}")),
+            choice({"kind": "value", "expect": "a+b", "solve": ["2a+b=7", "a+2b=8"]}, options=("5", "6", "7", "8")),
+            choice({"kind": "roots", "equation": "t^2-3t+2=0"}, options=("{t=1}", "{t=2}", "{t=1 或 t=2}", "{t=3}"), answer="C"),
+            choice({"kind": "value", "expect": "frac(3,4)+pi-pi"}, options=("{frac(3,4)}", "1", "2", "0")),
+            choice({"kind": "value", "expect": "exp(0)+2"}, options=("3", "4", "5", "6")),
+            parts=[{"label": "(1)", "answer": "x = 3", "check": {"kind": "value", "expect": "x", "solve": ["2x+1=7"]}}]))
+        self.assertFalse(letter_rows(rows), rows)
+        self.assertFalse([r for r in rows if r[1] == "fail"], rows)
+
+    def test_stems_and_cross_item_checks_do_not_warn(self):
+        # 只看答案與 check 的算式：題幹寫「面積 S」「E 點」不提醒（同卷互給答案也會讀題幹，不能在那裡提醒）
+        a = {"stem": "正方形面積 S=36，E 點在邊上", "options": ["5", "6", "7", "8"], "answer": "B",
+             "check": {"kind": "value", "expect": "sqrt(36)"}}
+        b = {"stem": "已知 S+1 與 N 的關係", "options": ["1", "2", "3", "4"], "answer": "A"}
+        self.assertFalse(letter_rows(check_items.check_spec(spec_of(a, b))))
+
+
+@unittest.skipUnless(HAVE_SYMPY, "需要 SymPy")
+class ConstantLetterReviewTest(unittest.TestCase):
+    """同晚獨立審查（第二輪）：虛數 j、進位前綴、內建名稱與保留字；兩個字母都讀不懂；None 哨兵；roots 試讀不記提醒。"""
+
+    def warns_for(self, chk, options=("3", "4", "5", "6"), answer="A"):
+        rows = check_items.check_spec(spec_of(choice(chk, options, answer)))
+        return rows, letter_rows(rows)
+
+    def test_imaginary_j_false_pass_is_flagged(self):
+        # j=1 時 (2j)^2 應該是 4；SymPy 把 2j 讀成虛數 2i，錯的 -4 假通過 —— 結果不變，但要有「讀成虛數」的 WARN
+        rows, warns = self.warns_for({"kind": "value", "expect": "(2j)^2", "solve": ["j=1"]}, ("4", "-4", "2", "-2"), "B")
+        self.assertEqual(rows[0][1], "ok", rows)
+        self.assertTrue(any("「j」" in m and "虛數" in m for _, _, m in warns), rows)
+        for src, L in (("1.5J+x", "J"), ("2e3j", "j"), ("3J+1", "J")):
+            _, warns = self.warns_for({"kind": "value", "expect": src, "solve": ["x=1"]})
+            self.assertTrue(any(f"「{L}」" in m and "虛數" in m for _, _, m in warns), (src, warns))
+
+    def test_number_prefixes_builtin_names_and_keywords(self):
+        _, warns = self.warns_for({"kind": "value", "expect": "0b1+x", "solve": ["x=1"]}, ("2", "3", "4", "5"))
+        self.assertTrue(any("「b」" in m and "二進位" in m for _, _, m in warns), warns)
+        for name in ("oo", "zoo", "nan", "Lambda", "beta", "gamma", "re", "li", "E1"):
+            _, warns = self.warns_for({"kind": "value", "expect": f"{name}+x", "solve": ["x=1"]})
+            self.assertTrue(any(m.startswith(f"寫法「{name}」") for _, _, m in warns), (name, warns))
+        for word in ("2in", "None"):
+            _, warns = self.warns_for({"kind": "value", "expect": word})
+            self.assertTrue(any("保留字" in m for _, _, m in warns), (word, warns))
+
+    def test_intended_function_names_do_not_warn(self):
+        for src in ("sin(pi/6)*2", "log(1)+1", "exp(0)", "Abs(-1)", "sqrt(4)/2", "floor(1.5)", "gcd(4,6)/2", "max(1,0)"):
+            _, warns = self.warns_for({"kind": "value", "expect": src}, ("1", "2", "3", "4"))
+            self.assertFalse(warns, (src, warns))
+
+    def test_two_letters_that_both_break_parsing_are_both_reported(self):
+        for src, letters in (("N*S", "NS"), ("Q+O", "OQ")):
+            rows, warns = self.warns_for({"kind": "value", "expect": src})
+            got = {m[m.index("「") + 1] for _, _, m in warns}
+            self.assertEqual(got, set(letters), rows)
+
+    def test_none_result_is_not_treated_as_parse_failure(self):
+        # 「None」讀得懂（結果就是 None）：不能當成讀不懂，再把 N 誤判成求近似值的函式
+        self.assertFalse([n for n in check_items.letter_notes("None", "None", True, None) if n[1] == "const"])
+
+    def test_roots_trial_read_of_option_text_does_not_warn(self):
+        rows = check_items.check_spec(spec_of(choice(
+            {"kind": "roots", "equation": "x^2-5x+6=0", "sets": [["2", "3"], ["-2"], ["1"], []]},
+            ("x=2 or x=3", "x=-2", "x=1", "None"), "A")))
+        self.assertEqual(rows[0][1], "ok", rows)
+        self.assertFalse(letter_rows(rows), rows)
+
+
+@unittest.skipUnless(HAVE_SYMPY, "需要 SymPy")
+class ConstantLetterPaperTest(unittest.TestCase):
+    """同晚複審（第三輪）：整份卷子合併同一個字母、同一種情況的提醒；作者本意是常數時的建議方向。"""
+
+    def test_same_letter_across_items_merges_into_one_row(self):
+        qs = []
+        for i in range(5):
+            k = i + 2
+            q = choice({"kind": "value", "expect": "e+1", "solve": [f"e={k}"]}, tuple(str(k + d) for d in (1, 2, 3, 4)))
+            q["variants"] = [{"answer": "A", "options": [str(k + 10 * v + d) for d in (1, 2, 3, 4)],
+                              "check": {"kind": "value", "expect": "e+1", "solve": [f"e={k + 10 * v}"]}} for v in (1, 2)]
+            qs.append(q)
+        rows = check_items.check_spec(spec_of(*qs))
+        warns = letter_rows(rows)
+        self.assertEqual(len(warns), 1, warns)
+        where, status, msg = warns[0]
+        self.assertEqual((where, status), ("一 第 1 題 等 15 題（變數字母）", "warn"))
+        self.assertIn("同樣情況共 15 題：一 第 1 題、一 第 1 題（變體 1）", msg)
+        self.assertIn("一 第 5 題（變體 2）", msg)
+        self.assertEqual(rows[1][0], where, "合併的那一行放在第一次出現的位置")
+        self.assertFalse([r for r in rows if r[1] == "fail"], rows)
+        # 不同種情況分開列：第 6 題的 e 是科學記號，不併進「e 當未知數」那一行
+        qs.append(choice({"kind": "value", "expect": "2e+1"}, ("20", "7", "9", "10")))
+        self.assertEqual(len(letter_rows(check_items.check_spec(spec_of(*qs)))), 2)
+
+    def test_single_item_row_keeps_the_per_item_form(self):
+        warns = letter_rows(check_items.check_spec(spec_of(choice({"kind": "value", "expect": "e+1", "solve": ["e=2"]}))))
+        self.assertEqual([w for w, _, _ in warns], ["一 第 1 題（變數字母）"])
+        self.assertTrue(warns[0][2].endswith("（只提醒，不改變這一題的結果）"), warns)
+
+    def test_hints_when_the_author_means_a_constant(self):
+        def msg(chk, options=("1", "2", "3", "4")):
+            warns = letter_rows(check_items.check_spec(spec_of(choice(chk, options))))
+            self.assertEqual(len(warns), 1, warns)
+            return warns[0][2]
+        rel = {"kind": "relation", "b": "27", "means": [">", "<", "=", "無法比較"]}
+        self.assertIn("要用自然常數 e 請寫 E 或 exp(1)", msg({**rel, "a": "10e"}, (">", "<", "=", "無法比較")))
+        self.assertIn("如果本意就是自然常數 e，可以忽略這一行", msg({**rel, "a": "10E"}, (">", "<", "=", "無法比較")))
+        self.assertIn("在數字和 E 之間加乘號（2*E+1）", msg({"kind": "value", "expect": "2E+1"}))
+        self.assertIn("如果本意就是虛數單位 i，可以忽略這一行", msg({"kind": "value", "expect": "-I^2"}))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CHECK_ITEMS_LETTERS_PY_FAC67B2746
+
 # math-practice-kit/scripts/tests/test_check_items_roots.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_check_items_roots.py")"
 cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_check_items_roots.py" <<'AGENT_LAZYPACK_MATH_PRACTICE_KIT_SCRIPTS_TESTS_TEST_CHECK_ITEMS_ROOTS_PY_3289C75CF7'
 """check.kind = "roots"（2026-12-14）：問「方程式的解是什麼」的選擇題，選項是一組解。
 
-上游 math-classroom-kit 的解一元二次方程式大屏對戰審核時抓過：「x=3（重根）」和「x=3」、「2 或 3」和「3 或 2」
+上游 math-classroom-kit 的解一元二次方程式大螢幕對戰審核時抓過：「x=3（重根）」和「x=3」、「2 或 3」和「3 或 2」
 在程式裡是不同的鍵，兩個數學上相同的解集合就逃過「只有一個正解」的檢查。這裡比的是集合：
 順序、重複、（重根）、x=／x1=／x_1= 都不影響；無解是空集合；a±b 拆成兩個；答案鍵錯、多重正解、兩個選項同一組都擋下。
 獨立審查後（2026-12-14）：只用空白隔開的兩個數不能悄悄相乘、var 要在方程式裡、「或」前後沒空白也讀得懂、
@@ -32472,6 +33164,31 @@ class ReviewReportRound2(unittest.TestCase):
             self.assertEqual(p.returncode, 1)
             self.assertEqual(list((Path(d) / 'out2').iterdir()), [])
 
+
+    def test_letter_warnings_are_merged_in_output_and_report(self):
+        # 2026-12-14 晚上第三輪：好幾題都把 e 當未知數時，畫面上的 WARN 與報告第四節表格都只列一行（列出題號），不淹沒其他提醒
+        spec = json.loads(SAMPLE.read_text(encoding='utf-8'))
+        sec = next(s for s in spec['sections'] if s.get('type') == 'choice')
+        base = dict(sec['questions'][0])
+        for i in range(4):
+            k = 20 + 10 * i
+            q = {**base, 'stem': f'已知 e={k}，求 e+1 的值（第 {i + 1} 組）', 'answer': 'A', 'options': [str(k + d) for d in (1, 2, 3, 4)],
+                 'check': {'kind': 'value', 'expect': 'e+1', 'solve': [f'e={k}']}, 'solution': f'代入 e={k}'}
+            q['variants'] = [{'stem': f'已知 e={k + 5}，求 e+1 的值（第 {i + 1} 組變體）', 'answer': 'A',
+                              'options': [str(k + 5 + d) for d in (1, 2, 3, 4)], 'solution': '代入',
+                              'check': {'kind': 'value', 'expect': 'e+1', 'solve': [f'e={k + 5}']}}]
+            sec['questions'].append(q)
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / 'letters.json'
+            spec['meta']['file_stem'] = 'letters'
+            f.write_text(json.dumps(spec, ensure_ascii=False), encoding='utf-8')
+            p = run(f, '--out-dir', d, '--review-report', '--force')
+            out = p.stdout + p.stderr
+            self.assertEqual(sum(1 for line in out.splitlines() if '變數字母' in line), 1, out)
+            self.assertIn('等 8 題（變數字母）', out)
+            txt = text_of(Path(d) / 'letters_審題報告.docx')
+            self.assertEqual(sum(1 for line in txt.splitlines() if '變數字母' in line), txt.count('變數字母'))
+            self.assertLessEqual(txt.count('變數字母'), 2, '報告的提醒區與第四節表格各最多一行')
 
 if __name__ == '__main__':
     unittest.main()

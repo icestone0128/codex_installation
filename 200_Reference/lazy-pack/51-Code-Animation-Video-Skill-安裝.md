@@ -1097,7 +1097,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.10.4"
+  version: "0.10.5"
   last-updated: "2026-12-14"
 ---
 
@@ -1250,24 +1250,24 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_AGENTS_OPENAI_YAML_DEB9755D27
 # code-animation-video/assets/explainer/dispatch_context.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/dispatch_context.md")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/dispatch_context.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_DISPATCH_CONTEXT_MD_20B2907B38'
-# Dispatch context (shared by every frame worker)
+# Dispatch context — one contract for every frame worker
 
-> Template (adapted from mathruffian-dot/claude-motion-explainer, MIT). `explainer_build.py packets` copies it to `<project>/.hyperframes/frame-packets/_dispatch_context.md`; fill every `<…>`.
+> Template adapted from mathruffian-dot/claude-motion-explainer (MIT License). On its first run `explainer_build.py packets` drops a copy named `_dispatch_context.md` into `<project>/.hyperframes/frame-packets/`; replace every `<…>` in that copy before dispatching.
 > Each worker reads, in order: this file → its own packet (`<frame_id>.md` beside it) → `frame.md` → shared assets.
 > This file is the whole worker contract (the retired workflow's `_role.md` is gone). HyperFrames' own rules: `<skills root>/hyperframes/SKILL.md` (Contract) and `<skills root>/hyperframes/references/format.md`; where they and this file disagree on a point settled under "Rules settled for this skill" at the end, this file wins.
 
-- `PROJECT_DIR`: `<absolute project path>`
-- Canvas: **<1920×1080>** (<16:9>). Display sizes in `cqw` per `frame.md` (1cqw = <19.2> px).
-- Confirmed sketch on disk: **<no / yes>**.
-- Captions: **enabled** — a root caption track owns the bottom 17%. **Keep-out:** every element stays at **y ≤ <896> px** (0.83 × height; the caption band itself starts at 900). The bottom hairline sits at **y = <880> px**, inside that limit; content may touch the hairline but never cross the keep-out. Never render the narration sentence as on-screen text.
-- Read `frame.md` (palette, type, and its **Traditional Chinese override** section at the end — follow it exactly; it overrides the preset rules above it).
-- Write ONLY your own `compositions/frames/NN-*.html` (the `src` in your packet). Do not edit STORYBOARD.md, frame.md, index.html, theme.json or other frames. Do not render.
+- `PROJECT_DIR` (absolute path): `<absolute project path>`
+- Frame size **<1920×1080>**, aspect <16:9>. `frame.md` states display sizes in `cqw`; on this canvas 1cqw = <19.2> px.
+- Is there an approved sketch on disk? **<no / yes>**
+- Captions are **on**: the root caption track takes the lowest 17% of the frame. **Keep-out:** every element ends at **y ≤ <896> px** (0.83 × height); the band itself begins at 900. The lower hairline is drawn at **y = <880> px**, inside that limit — content may meet the hairline but must not pass the keep-out. The narration sentence never appears as on-screen text.
+- Follow `frame.md` for palette and type, and above all its closing **Traditional Chinese override** section, word for word: it beats the preset rules written before it.
+- Your only output is your own `compositions/frames/NN-*.html` (the path in your packet's `src`). Leave STORYBOARD.md, frame.md, index.html, theme.json and every other frame untouched, and do not render.
 - **Look at your own frame before you finish**:
   `python3 <skill>/scripts/preview_frames.py <PROJECT_DIR> --frame <frame_id> --at <times> --out <PROJECT_DIR>/../checks/preview/<frame_id>`
   It mounts only your frame in a temporary project (index.html untouched, other workers unaffected), re-colors it with `theme.json` the way the final film will look, and draws the caption keep-out as a dashed line. `--at` is frame-local seconds: take 0.3 s plus the end of each Scene. Open every PNG; fix and re-run until nothing is wrong. On an 8 GB machine run one preview at a time (Chrome start can time out while another one runs).
 - Never run `hyperframes snapshot`, `render`, `skills update` or `init` yourself. Run any other HyperFrames command (for example `catalog`) only as `python3 <skill>/scripts/hf_cli.py <command>`, never `npx hyperframes` in the project: it uses the shared launcher, keeps skills untouched and refuses anything that uploads.
 
-## Video direction (paste STORYBOARD.md's `## Video direction` block here verbatim)
+## Video direction (copy the `## Video direction` block of STORYBOARD.md here unchanged)
 
 <…>
 
@@ -1277,19 +1277,19 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/assets/explainer/dispatch_conte
 - **Anything that should glow or read as bright (a sun, a lamp, a highlight) is filled with ink, not paper** — paper turns into the dark background and the object becomes a black disc.
 - Never write `#fff` / `#FFF` (theme.py turns it into the background) or the keywords `white` / `black` for content.
 - Any other hex code is left exactly as written. Use that only for colors that are the content itself (`<e.g. the light colours of a spectrum: …>`); list them here so every frame uses the same values: `<none / list>`.
-- The accent is applied by class: give the element that carries the answer / key number / conclusion one of `accent-block` (accent background + background-colored text), `accent-fill` (accent background), `accent-text` (accent text and SVG fill) or `accent-stroke` (accent SVG line), still drawn in ink. Do not use the accent color yourself.
+- The accent comes from a class, never from a color you pick. Put exactly one class on the element that carries the answer, the key number or the conclusion: `accent-block` (accent background, text in the background color), `accent-fill` (accent background only), `accent-text` (text and SVG fill turn accent) or `accent-stroke` (the SVG line turns accent). Keep drawing that element in ink; do not use the accent color yourself.
 
-## Shared assets (mandatory where they appear)
+## Shared assets (required wherever they appear)
 
-`<assets/shared/<name>.svg>` is the ONE `<car / character / instrument>`. Copy its paths **verbatim** into an inline `<svg>` (inline so you can animate parts). Part ids and fixed coordinates: `<list ids, anchor points, which parts appear in which frames>`. (Example: `assets/explainer/shared-asset.example.svg`.)
+There is exactly one `<car / character / instrument>`, defined in `<assets/shared/<name>.svg>`. Paste its paths **unchanged** into an inline `<svg>` in your frame — inline, so its parts can be animated. Ids of the parts and the coordinates that must not move: `<part ids, anchor points, and the frames each part shows up in>`. A worked example ships as `assets/explainer/shared-asset.example.svg`.
 
-- **Rigid parts** (`<ids>`): scale the whole group uniformly — never redraw or reshape them.
+- **Rigid parts** (`<ids>`): only ever resized as a whole, by the same factor on both axes; do not redraw them or change their outline.
 - **Linear parts** (`<ids, e.g. a ray, an axis, the road line — or "none">`): may be lengthened along their own direction to the length the frame needs; keep the end shapes (arrow heads) verbatim and uniformly scaled, and use stroke width `<n>` px on screen.
 - Put the position on an outer `<g transform="translate(x,y)">` and animate an inner `<g>` (GSAP replaces a `transform` it tweens).
 
 ## Continuity between adjacent frames
 
-`<e.g. "frame 08 starts on frame 07's final g-scale: 0 g at x=160, 400 px per g, axis top y=575, cells 34×56 on a 40 px pitch">` — the orchestrator relays exact geometry from whichever worker finishes first. You may open a neighbor's file **read-only** only when this section names it.
+`<for example "frame 05 opens on frame 04's closing number line: 0 at x=240, one unit = 120 px, line at y=540, tick labels 36 px below it">` — whichever worker finishes first, the orchestrator passes its exact geometry on to the neighbour. You may open a neighbor's file **read-only** only when this section names it.
 
 - Frames overlap for the **0.5 s crossfade**. A frame that starts on the previous frame's final picture must **hold that picture still for its first 0.5 s** and only then move or reveal; moving during the crossfade shows both positions at once (a ghost).
 
@@ -1311,28 +1311,28 @@ Before writing, read `<skill>/references/math-visuals.md` (its "數學元件庫"
 - Build components first, then schedule them at your Scene start times (frame seconds), in time order. Anything that must already be on screen at t = 0 (continuing the previous frame) uses `MathKit.NOW` instead of a time.
 - Accents come only from the library (`accent: true`, `\hl{}`, `highlight()`, `answer()`); list those elements in your final report as usual.
 
-## Timing and motion rules (from `motion-design` — these numbers are the defaults)
+## Timing and motion rules (default numbers, taken from `motion-design`)
 
 - Load GSAP inside your `<template>` with exactly these two tags (the version `index.html` uses; the hashes were checked against the CDN files):
   `<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js" integrity="sha384-sG0Hv1tP1lZCk9KQmrIbY/XNwi+OY84GQqhMscbnsoBFqAz8KNCil1kvfL3Hbbk2" crossorigin="anonymous"></script>`
   `<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/CustomEase.min.js" integrity="sha384-Sjkr6w0fFKkxtEQY7MVGUGYK7lNjV5adCOLTzv8eBXdW2xDCLMNz5mo+iXchMXTh" crossorigin="anonymous"></script>`
   Then `gsap.registerPlugin(CustomEase)` before creating the eases.
-- Register one paused GSAP timeline on `window.__timelines["<your composition id>"]`; every tween has an explicit position taken from your shot list's Scene start times (frame-relative seconds). Prefer `fromTo()`.
-- Style the composition root with **`#root` only** — never `#root[data-composition-id="…"]` (the attribute no longer matches after mounting; every variable on it silently disappears).
-- Eases: CustomEase `enter` = `0.16,1,0.3,1`, `exit` = `0.6,0,0.9,0.35`, `move` = `0.65,0,0.35,1`; built-in fallbacks `expo.out` / `power3.in` / `power2.inOut` / `back.out(1.4)`; continuous rotation/flow `none`.
-- Staggers: Chinese per-character ~0.045 s, per phrase ~0.09 s, list items ~0.2 s, dots/arrows ~0.06 s.
-- Mask reveal ≈ 0.8 s: `overflow:hidden` wrapper with `data-layout-allow-overflow`, inner starts at **`yPercent: 135, rotation: 3`** (100 leaks a glyph corner when rotated). CJK line boxes `line-height` 1.15–1.25.
-- A bar that grows alongside a counter: place each cell at the **inverse of the counter's ease** (power2.out → `1 - Math.sqrt(1 - y)`), never a stagger with its own ease.
+- Keep a single GSAP timeline, created paused and stored at `window.__timelines["<your composition id>"]`. Give each tween an explicit position: the Scene start times from your shot list, counted in seconds from the start of the frame. `fromTo()` is the preferred form.
+- In CSS, select the composition root with plain **`#root`**. A selector such as `#root[data-composition-id="…"]` stops matching once the frame is mounted, and every variable declared under it is lost without a warning.
+- CustomEase curves: `enter` 0.16,1,0.3,1 for entrances, `exit` 0.6,0,0.9,0.35 for exits, `move` 0.65,0,0.35,1 for moves. If CustomEase is unavailable, the built-in fallbacks are `expo.out`, `power3.in`, `power2.inOut` and `back.out(1.4)`; continuous spin or flow takes `none`.
+- Stagger gaps: about 0.045 s between Chinese characters, 0.09 s between phrases, 0.2 s between list items and 0.06 s between dots or arrows.
+- Mask reveals take about 0.8 s. The wrapper carries `overflow:hidden` plus `data-layout-allow-overflow`; the inner element starts from **`yPercent: 135, rotation: 3`** — at 100 the rotated glyph still pokes a corner out. Give CJK lines a `line-height` between 1.15 and 1.25.
+- When a bar fills while a counter runs, time each cell with the **inverse of the counter's ease** (for power2.out that is `1 - Math.sqrt(1 - y)`); a stagger that carries its own ease drifts away from the number.
 - **A counter has landed before its number is spoken.** When a value counts up or down to the number a clause says, the count finishes no later than 0.5 s after that clause starts — otherwise the narration says "sixteen" while the screen still shows 17. Make one element per value and switch between them at fixed timeline positions; do not rewrite the text inside `onUpdate`, because a seek-driven render jumps straight to a time and can show the wrong value.
 - **Paths drawn with a dash animation use `stroke-linecap: butt`.** At dash length 0 a `square` (or `round`) cap is still painted, so a small dot sits at the start point before the stroke begins.
 - **Flip cards:** the front and back faces occupy the same spot, which `hyperframes check` reports as overlapping text (an error). Mark the container of each face with `data-layout-allow-overlap`; putting it on the frame's root does nothing.
 - **Tilted boxes** (e.g. a square standing on a hypotenuse): rotate one wrapper element once, statically, and tween only the elements inside it. Tweening the rotated wrapper itself makes GSAP write a new transform that drops the rotation.
-- Exits ≈ half the entrance. Reading holds: a short phrase holds ≥ 1 s after it settles.
+- An exit lasts about half as long as its entrance. Once a short phrase has settled, leave it readable for at least 1 s.
 - **Final hold:** the last ≥ 1 s has no new reveals and no layout movement. A slow ambient drift (≤ ~6 px over the hold) or a wave's phase drift may continue — that is not a violation.
-- Deterministic only: no `Math.random()` (seeded function instead), no `Date`, no timers, no CSS transitions/keyframes. Continuous motion = a linear tween across the frame on the same timeline.
+- Every render must come out the same: replace `Math.random()` with a seeded function, and use no `Date`, no timers and no CSS transitions or keyframes. For continuous motion, add one linear tween that spans the whole frame on the same timeline.
 - `tl.set(..., 0)` never fires in the seek-driven render: set initial states with `gsap.set()` at build time or a `fromTo` at position 0; move any "switch at 0 s" to ≥ 0.05 s.
-- Fonts: only files in `assets/fonts/` (`@font-face` for each family you name; no Google Fonts `@import`). Write the path from the project root, `assets/fonts/<file>`, as HyperFrames' contract asks of sub-compositions too. Latin face first, CJK face second in every stack; the CJK face is `GenSekiGothic` → `GenSekiGothic2TW-B.otf`. The orchestrator's `theme.py` later sets that one face for all text, so a symbol it lacks renders wrong: check unusual symbols (₂, ⁴, µ…) with `python-tools-python <skill>/scripts/subset_fonts.py --project <PROJECT_DIR> --check` and write e.g. N₂ as `N` + a smaller `2`. Files present: `<list>`.
-- Bottom hairline at **y = <880> px**, top at **<3cqw>** — same in every frame. Name them `<frame-id>-hair-top` / `<frame-id>-hair-bottom` (id or class) and position them with `top:` in a rule selected by that name, so `unify_frames.py` can align them.
+- Fonts come only from `assets/fonts/`: declare an `@font-face` for every family you name, and never `@import` Google Fonts. Write the path from the project root, `assets/fonts/<file>`, as HyperFrames' contract asks of sub-compositions too. Each font stack lists the Latin face before the CJK face; the CJK face is `GenSekiGothic` → `GenSekiGothic2TW-B.otf`. The orchestrator's `theme.py` later sets that one face for all text, so a symbol it lacks renders wrong: check unusual symbols (₂, ⁴, µ…) with `python-tools-python <skill>/scripts/subset_fonts.py --project <PROJECT_DIR> --check` and write e.g. N₂ as `N` + a smaller `2`. Files present: `<list>`.
+- Hairlines: the top one at **<3cqw>**, the bottom one at **y = <880> px**, identical in every frame. Name them `<frame-id>-hair-top` and `<frame-id>-hair-bottom` (as id or class) and set their `top:` in a CSS rule that selects that name — `unify_frames.py` lines them up through that rule.
 
 ## Rules settled for this skill
 
@@ -1342,7 +1342,7 @@ Where `frame.md`, the preset or a general HyperFrames habit points elsewhere, th
 2. **Ids** — keep the `<frame_id>-` prefix on every authored id. Because frame ids start with a digit, select them with `[id="…"]` / `[class~="…"]` in CSS and `document.getElementById()` (or the element itself) in JS; never pass `"#03-…"` strings to GSAP or `querySelector`. lint then reports `id_requires_css_escape` / `id_override_reduced_specificity` for every id — expected, not your error.
 3. **Hero within 0.5 s** — means the frame is never empty: at t ≤ 0.5 s its ground and anchor element (the shared subject, the axis, the previous frame's final picture) are visible. The focal element itself reveals on its narration clause, even when that is the 2nd or 3rd clause. Only the film's very first frame must show the topic at t = 0 (it is the thumbnail).
 4. **What you may read** — your packet, `frame.md`, this file, the shared asset files named above, the list of `assets/fonts/`, a neighbor frame read-only when Continuity names it, and for HyperFrames mechanics `<skills root>/hyperframes/SKILL.md`, `references/format.md` and `references/motion.md`. When your packet's note says `3D`, you may also read `<skill>/references/threejs-frames.md`, `<skills root>/hyperframes/references/three.md` and `<skill>/assets/explainer/three_scene.example.html`. When it says `math`, you may also read `<skill>/references/math-visuals.md`, `<skill>/assets/explainer/math_frame.example.html` and `assets/lib/math-kit.js`. Nothing else.
-5. **Motion** — your Scene lines decide what appears when; `motion.md` and the timing rules below give the mechanics (eases, draw-ons, holds). An element that carries the point (evidence arrows, a result) stays on screen unless a Scene line removes it. The packet's `device` and `motion` lines name the intent; old packets may also carry `blueprint` / `rules` ids from the retired workflow: read them as plain notes, there is nothing to look up.
+5. **Motion** — your Scene lines decide what appears when; `motion.md` and the timing rules above give the mechanics (eases, draw-ons, holds). An element that carries the point (evidence arrows, a result) stays on screen unless a Scene line removes it. The packet's `device` and `motion` lines name the intent; old packets may also carry `blueprint` / `rules` ids from the retired workflow: read them as plain notes, there is nothing to look up.
 6. **Keep-out** — the number in this file (y ≤ <896>) is the limit; the hairline at <880> is a drawn line, not a second limit.
 7. **Sidecars / report** — in your final message list every element that should take the accent (id or class and which mode), any geometry the next frame must continue from, and anything you could not resolve.
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_ASSETS_EXPLAINER_DISPATCH_CONTEXT_MD_20B2907B38
@@ -5545,8 +5545,9 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/third-party-licenses
 A 模式的流程、品味規則、審查循環、媒體層、踩坑第 1–32 條，以及下列腳本，改編自 `mathruffian-dot` 的三個 repo：`claude-motion-explainer`、`claude-motion-explainer-images`、`claude-motion-explainer-video`（MIT）：
 
 - 照原樣或小幅修改：`apply_shots.py`、`theme.py`、`patch_captions.py`、`unify_frames.py`、`subset_fonts.py`、`voice_meta.py`、`fix_voice.py`、`hw_check.py`、`sheet.py`、`find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`、`review_times.py`、`h3_runner.py`，以及 `assets/explainer/` 的範本（含 2026-11-23 加入的 3D 格範本 `three_scene.example.html`）與 `references/theme-json.md`。`references/threejs-frames.md` 是依上游 `references/threejs.md` 改寫的。
-- 改寫：`fetch_fonts.py`（原為 `fetch_fonts.sh`，改成不寫死版本）、`narrate_lines.py`（取代 `edge_tts_voice.py`、`breeze_voice.py`、`tts_jobs.py`，改走共用 voice-reply）。
+- 改寫：派工範本 `assets/explainer/dispatch_context.md`（2026-12-14 以自己的話重寫，見下方）、`fetch_fonts.py`（原為 `fetch_fonts.sh`，改成不寫死版本）、`narrate_lines.py`（取代 `edge_tts_voice.py`、`breeze_voice.py`、`tts_jobs.py`，改走共用 voice-reply）。
 - 每支腳本的說明開頭寫了出處與本 skill 改了什麼。
+- 2026-12-14 晚上（Arry 指示修完當天所有問題，0.10.5）：派工範本 `dispatch_context.md` 原本還有 21 段 39 字以上和上游範本逐字相同，改用自己的話重寫，對上游整個 repo 跑 `check_source_overlap.py --max-run 39` 為 0 段。章節名稱與順序、主控 Agent 要填的空格、Rules settled 七條與開頭的出處都保留；`Continuity` 與 `Shared assets` 兩個空格裡的舉例換成自己的例子，意思不變。`tests/test_dispatch_context.py` 檢查章節、空格與出處，設定 `CAV_UPSTREAM_DIR` 指到上游 clone 時另外檢查逐字重疊。
 
 其中 `motion-design` 與 `review-loop` 的內容，上游又改編自 `whaleyxbt/claude-motion`（MIT）。2026-11-29 直接比對 `whaleyxbt/claude-motion`（`6f80380`）後，另以自己的話補上 `motion-design.md`〈10. 聲音〉（取自原作 `sound-design` 的用法）、`threejs-frames.md` 第 13 條（取自原作 `web-sims` 與 `sims/README.md` 的踩坑），`check_render.py` 的 `waveform.png` 橘線參考原作 `scripts/wave.mjs` 的做法自己重寫，`place_media.py` 把圖說當純文字處理則是參考原作把字幕當純文字的修正；以上都沒有複製原作的程式碼。
 
@@ -15236,6 +15237,75 @@ class WaveformRunTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CHECK_RENDER_PY_20E2C0886E
+
+# code-animation-video/tests/test_dispatch_context.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_dispatch_context.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_dispatch_context.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_DISPATCH_CONTEXT_PY_CD7BE5E823'
+"""派工範本 assets/explainer/dispatch_context.md：改寫後仍保有其他檔案指向的章節、要填的空格與署名。
+
+和上游範本的逐字重疊只在設定 CAV_UPSTREAM_DIR（上游 claude-motion-explainer 的本機 clone）時檢查：
+  CAV_UPSTREAM_DIR=<clone> python3 -m unittest tests.test_dispatch_context < /dev/null
+"""
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+TEMPLATE = SKILL / "assets" / "explainer" / "dispatch_context.md"
+OVERLAP = SKILL.parent / "codex-skill-creator" / "scripts" / "check_source_overlap.py"
+
+# 其他檔案（explainer-workflow.md、math-visuals.md、explainer-lessons.md、shared-asset.example.svg）
+# 用名字指到的章節，以及 Rules settled 那一節本身
+HEADINGS = ("## Video direction", "## Color rules", "## Shared assets", "## Continuity between adjacent frames",
+            "## 3D frames", "## Math frames", "## Timing and motion rules", "## Rules settled for this skill")
+
+# 主控 Agent 派工前要填的空格（explainer-workflow.md、threejs-frames.md 列的那些）
+SLOTS = ("<absolute project path>", "<1920×1080>", "<16:9>", "<19.2>", "<no / yes>", "<896>", "<880>", "<…>",
+         "<#1F2BE0>", "<#F0EBDE>", "<31,43,224>", "<none / list>", "<car / character / instrument>",
+         "<assets/shared/<name>.svg>", "<ids>", "<n>", "<list>", "<3cqw>", "<skill>", "<skills root>")
+
+
+class DispatchTemplate(unittest.TestCase):
+    def setUp(self):
+        self.text = TEMPLATE.read_text(encoding="utf-8")
+
+    def test_sections_other_files_point_to_are_present_in_order(self):
+        lines = self.text.splitlines()
+        positions = []
+        for heading in HEADINGS:
+            found = [i for i, line in enumerate(lines) if line.startswith(heading)]
+            self.assertEqual(len(found), 1, heading)
+            positions.append(found[0])
+        self.assertEqual(positions, sorted(positions))
+        settled = self.text.split("## Rules settled for this skill", 1)[1]
+        for number in range(1, 8):
+            self.assertIn(f"\n{number}. **", settled)
+
+    def test_fill_in_slots_are_kept(self):
+        for slot in SLOTS:
+            with self.subTest(slot=slot):
+                self.assertIn(slot, self.text)
+
+    def test_attribution_is_kept(self):
+        head = "\n".join(self.text.splitlines()[:4])
+        self.assertIn("mathruffian-dot/claude-motion-explainer", head)
+        self.assertIn("MIT", head)
+
+    @unittest.skipUnless(os.environ.get("CAV_UPSTREAM_DIR"), "set CAV_UPSTREAM_DIR to an upstream clone")
+    def test_no_verbatim_run_of_39_characters_from_upstream(self):
+        if not OVERLAP.is_file():
+            self.skipTest("codex-skill-creator is not beside this skill")
+        done = subprocess.run([sys.executable, str(OVERLAP), "--source", os.environ["CAV_UPSTREAM_DIR"],
+                               "--max-run", "39", str(TEMPLATE)], capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL, check=False)
+        self.assertEqual(done.returncode, 0, done.stdout[-2000:] + done.stderr[-500:])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_DISPATCH_CONTEXT_PY_CD7BE5E823
 
 # code-animation-video/tests/test_explainer_build.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_explainer_build.py")"

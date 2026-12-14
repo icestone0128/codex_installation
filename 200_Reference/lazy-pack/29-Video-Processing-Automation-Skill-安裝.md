@@ -1104,7 +1104,7 @@ name: video-processing-automation
 description: "已有影片檔要處理成可上架影片包時使用：剪接、去靜音、字幕、BGM、封面、精華短片、打包。"
 metadata:
   short-description: YouTube/video processing automation workflow
-  version: "1.1.4"
+  version: "1.1.5"
   last-updated: "2026-12-14"
 ---
 
@@ -1307,7 +1307,7 @@ draft and final folders and document the route before writing files.
      清字結果才不會被蓋掉）：`<video-id>.raw.srt` →詞彙表→
      `<video-id>.vocab.srt` →清字→ `<video-id>.cleaned.srt` →專有名詞確認後
      `apply_vocab.py --replace` 讀 cleaned 寫→ `<video-id>.clean.srt`；驗證一律
-     `validate_srt.py --raw <video-id>.vocab.srt --clean <video-id>.clean.srt --video <video-id>.cut.mp4`，
+     `validate_srt.py --raw <video-id>.vocab.srt --clean <video-id>.clean.srt --video <video-id>.cut.mp4`（成片前面接了片頭時先用 `shift_srt.py` 整段往後移、再加 `--intro <片頭秒數>` 驗，見 `references/audio-subtitle.md` 第 6 步），
      段數與時間碼以 vocab 為基準；
    - 依 `references/audio-subtitle.md`〈清字規則〉整理文字，寫成
      `<video-id>.cleaned.srt`：不動段數、段號與時間碼，補全形標點，刪口頭禪，
@@ -1859,6 +1859,17 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.p
    會被蓋住：修好段數之後要再跑一次，直到完全通過。`--raw` 一律給
    `vocab.srt`（清字前最後一份機器產生的字幕），`--clean` 給最後要交付的
    `clean.srt`，中間的 `cleaned.srt` 不拿來當基準。
+   成片前面接了片頭（精華快剪、開場卡）時：先照上面對剪好的正片驗過，接好片頭後用
+   `scripts/shift_srt.py <clean.srt> --shift <片頭秒數> --out <clean.shifted.srt>` 把字幕整段往後移
+   （另存新檔，段號重排、文字不動），再跑 `validate_srt.py --raw <clean.shifted.srt> --clean <clean.shifted.srt>
+   --video <接好片頭的成片> --intro <片頭秒數>`：第一段早於片頭結束（忘了移）會以 1 停下。`--intro` 只用在
+   位移後、併入片頭字幕之前的那份；已經併好的檔帶 `--intro` 也會以 1 停下，這時不要再位移（會移兩次）。片頭自己有字幕時，
+   驗過之後再加 `--prepend <片頭字幕>` 重跑一次 `shift_srt.py` 產生交付用的整份 SRT；片頭字幕超出片頭會以 2 停下
+   （超出 0.25 秒以內的當成剪接重新編碼的誤差，截到片頭結束；`--intro-tolerance <秒>` 可調，超過時訊息會寫明
+   片頭字幕比片頭長多少）。併好之後不帶 `--intro` 再跑一次 `validate_srt.py --raw <整份 SRT>
+   --clean <整份 SRT> --video <接好片頭的成片>`，交付的就是那份。
+   沒給 `--intro` 時，最後一段字幕之後還有超過 25 秒的影片會印 WARN（不改結束代碼）：YouTube
+   片尾畫面最長 20 秒，再留約 5 秒給結語畫面或收尾配樂，一般片尾不會碰到；碰到多半是接了片頭卻沒移。
 
 7. Convert to TXT:
 
@@ -2722,7 +2733,8 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/setup.md" <<'
 Install or repair the shared tools with LazyPack Item 34. Run
 `scripts/install_optional_video_tools.sh` for FFmpeg Full, ImageMagick,
 whisper.cpp（Homebrew `whisper-cpp` 與 q5 模型）, SenseVoice, and optional MacWhisper. 先跑 `--check` 唯讀看缺什麼（結束代碼 1
-代表有缺），`--help` 看用法；不帶參數才會真的安裝與下載，其他參數（含空字串、一次給兩個）一律以結束代碼 2 停下
+代表有缺；python-tools `bin` 裡的轉接指令 `ffmpeg`、`ffprobe`、`whisper-cli`、`sensevoice-cli`、`macwhisper-cli`
+也算缺：該有卻不在的印 `missing`；不是一般檔案、沒有執行權限、讀不到、找不到 `exec "…"` 那一行，或指到自己、別的轉接、不存在或不能執行的程式，印 `broken`。不帶參數重跑安裝就會重寫；程式是自己移除的就把轉接刪掉。轉接也要指到安裝步驟會用的那支程式。ffmpeg 轉接壞掉時不跑濾鏡檢查；濾鏡檢查最多等 20 秒（`VIDEO_TOOLS_CHECK_TIMEOUT` 可改，只收 1 以上的整數秒，其他值印 warn 後照 20 秒），時間到連它開的子行程一起結束，程式或轉接繞回自己、等不到回應時記成 `broken`，不會一直卡住），`--help` 看用法；不帶參數才會真的安裝與下載，其他參數（含空字串、一次給兩個）一律以結束代碼 2 停下
 （2026-12-14 以前任何參數都會直接開始跑 Homebrew）。 Install the `audio-to-md`
 runtime with Item 33 when faster-whisper is needed. Do not create a
 project-local venv for these shared tools.
@@ -2760,8 +2772,9 @@ Do not commit either value.
 
 - secrets 檔裡只放 key 本身一行最穩。腳本也看得懂 `GROQ_API_KEY=…`、`export GROQ_API_KEY=…`、加引號、
   行尾 `# 註解`、BOM，整段 `.env` 時只取 `GROQ_API_KEY` 那行；分隔只認等號（`GROQ_API_KEY:…` 不收）。
-  空檔、找不到那行、值裡有英數、底線、連字號、點以外的字元（空白、換行、引號、冒號…），都會在送出前
-  以結束代碼 5 停下，錯誤訊息只露出 key 前 4 碼。改完用 `transcribe_groq.py --check-key` 確認。
+  空檔、找不到那行、值裡有英數、底線、連字號、點以外的字元（空白、換行、引號、冒號…）、不是 `gsk_` 開頭，
+  或不到 20 個字元（真的 key 是 56 個，只貼到前綴、被截斷都會短於 20），都會在送出前
+  以結束代碼 5 停下，錯誤訊息只露出 key 前 4 碼（8 個字元以下的值整串遮成星號，只印長度）。改完用 `transcribe_groq.py --check-key` 確認。
 - 環境變數優先於 secrets 檔。換了新 key 還是 401 時，先查 shell 有沒有殘留舊的 `GROQ_API_KEY`（`unset GROQ_API_KEY` 後重跑）。
 
 Formal transcription is Groq-first after the user/project has accepted cloud
@@ -3247,6 +3260,7 @@ fontconfig 找字型與方框字檢查、封面與 metadata 規則、非互動�
 判斷；`GPT-4o`、`Node.js` 這種連字號點號名稱也提示；`--check` 不把自己的 whisper-cli 轉接當成已安裝；
 本機後段失敗的原因字串不再寫成聽寫失敗；silencedetect 接受科學記號。
 第三次驗證後（1.1.3）：`whisper-cli` 用 `-ef` 比對、沿 PATH 逐一找；Groq key 一定要 `gsk_` 開頭（別家服務的 key 不送出）；後段被訊號結束時結束碼記成 128＋訊號；以 `-`／`.` 起訖的詞彙規則也檢查誤傷；只認 silencedetect 自己的輸出行；找不到靜音時建議的門檻改成目前門檻＋5 dB；五支腳本補 `from __future__ import annotations`，macOS 內建 Python 3.9 也能啟動；`transcribe_preferred.py` 開跑時把上一次的逐字 JSON 改名成 `.prev.json` 留著，不刪；`validate_srt.py`、`resegment.py` 找不到輸入檔時印說明不印 traceback。
+2026-12-14 晚上（Arry 指示修完當天所有問題，1.1.5）：實際跑 `install_optional_video_tools.sh --check` 重現，python-tools `bin` 裡的轉接指令壞掉（指到不存在的程式、沒有執行權限、整個不見）時仍回報 0 missing；改成逐一檢查安裝步驟會寫的五個轉接，壞掉或該有卻沒有都算缺（程式沒裝的轉接不算），轉接指到自己也算壞；ffmpeg-full 與 MacWhisper 的位置可用 `FFMPEG_FULL_BIN`、`MACWHISPER_MW` 覆寫以便測試。`mask_key` 對 8 個字元以下的值整串遮成星號並註明長度，不再露出前 4 碼（以前 4 個字元以下的值等於整串露出）。本機後段失敗刪 words JSON 改走 MacWhisper 的做法維持不變。同一晚再補（片頭接精華時字幕整段錯位、`--video` 只看片尾擋不下來）：新增 `shift_srt.py`（整段移幾秒另存新檔，`--prepend` 把片頭自己的字幕放在最前面）；`validate_srt.py` 加 `--intro <秒>`，第一段早於片頭結束就不通過；最後一段之後還有超過 25 秒的影片時印 WARN（YouTube 片尾畫面最長 20 秒加約 5 秒收尾，一般片尾不會誤報），不改結束代碼。獨立審查後（1 中 8 低）：`shift_srt.py` 用 `edit_plan.same_file` 擋下大小寫不同或硬連結的同一個檔、沒有字幕或移完超過 99 小時或寫不了檔都以 2 停下、片頭字幕超出 0.05 秒內的截到片頭結束（併好的檔才驗得過，文件補「併好之後不帶 `--intro` 再驗一次」）；`validate_srt.py` 給了 `--intro` 就不印片尾 WARN，兩支都補腳本資料夾的 `sys.path`，`python3 -I` 也能跑；`--check` 先檢查 ffmpeg 轉接，壞了就不跑濾鏡檢查（轉接指到自己或互指時不再卡住），轉接或目標不是一般檔案、空檔或沒有 `exec` 行、指到自己或別的轉接都算 broken，`write_wrappers` 不寫指到自己的轉接、改成寫好再搬進去（不會透過連結蓋掉真程式）；Groq key 少於 20 個字元不收（真的 key 是 56 個）；`setup.md` 的 missing／broken 說法照實際輸出改；`test_review_fixes.py`、`test_edit_plan_review.py` 改成 macOS 內建 Python 3.9 也能跑。第二輪審查後（1 中 7 低）：轉接位置本身是連結時不再被當成自己的轉接（會被換成正常轉接）；寫轉接先寫暫存檔、位置上的連結（含指到資料夾的）先拿掉再搬進去，搬不進去就刪暫存、說明、繼續寫其他的，最後結束碼非 0，權限固定 755；程式路徑含 `$`、反引號、反斜線、引號時不寫轉接，`--check` 也判 broken（`exec` 行要完全照寫出來的格式）；轉接要指到安裝步驟會用的那支程式；濾鏡檢查最多等 `VIDEO_TOOLS_CHECK_TIMEOUT`（預設 20）秒，用 bash 看門程式送 SIGKILL（macOS 沒有 `timeout`，bash 會擋掉 perl 的 alarm）；Groq key 改成 `gsk_` 後至少 16 個英數，並擋 6 個字母以上的範例詞（your、here 這種短詞會誤擋真的 key，不單獨比）；`--intro 0` 視同沒給，片尾 WARN 照常。第三輪審查後：濾鏡檢查的看門程式改成整個行程群組一起結束（`set -m`，開子行程或不用 exec 自我呼叫的程式也不會留下孤兒卡住）；`VIDEO_TOOLS_CHECK_TIMEOUT` 只收 1 以上的整數，其他值警告後用 20；轉接位置是真程式的硬連結時不再當成自己的轉接（只有有 exec 行的一般檔才算）；`find_whisper_cli` 改比資料夾，轉接連到真程式時仍找得到，安裝步驟找不到 whisper-cli 時結束碼改為非 0；`validate_srt.py --intro` 的訊息提醒已併入片頭字幕的檔不要帶 `--intro`、不要再位移；`shift_srt.py --prepend` 的容許值改成 0.25 秒（剪接重新編碼的誤差，`--intro-tolerance` 可調），超過時寫明片頭字幕比片頭長多少、怎麼處理。
 
 ## Codex Adaptation
 
@@ -5661,6 +5675,12 @@ FORCE_MACWHISPER_UPDATE="${FORCE_MACWHISPER_UPDATE:-0}"
 SENSEVOICE_TAG_PREFIX="runtime-llamacpp-"
 WHISPER_MODEL_NAME="ggml-large-v3-turbo-q5_0.bin"
 WHISPER_CLI_BREW="${WHISPER_CLI_BREW:-/opt/homebrew/opt/whisper-cpp/bin/whisper-cli}"
+# The next two can be overridden so the tests can point at fake programs.
+FFMPEG_FULL_BIN="${FFMPEG_FULL_BIN:-/opt/homebrew/opt/ffmpeg-full/bin}"
+MACWHISPER_MW="${MACWHISPER_MW:-/Applications/MacWhisper.app/Contents/MacOS/mw}"
+# --check gives ffmpeg this many seconds to list its filters; a wrapper or program that keeps
+# calling itself would otherwise never return.
+VIDEO_TOOLS_CHECK_TIMEOUT="${VIDEO_TOOLS_CHECK_TIMEOUT:-20}"
 
 log() {
   printf '[video-tools] %s\n' "$*"
@@ -5674,17 +5694,119 @@ find_whisper_cli() {
     printf '%s\n' "$WHISPER_CLI_BREW"
     return
   fi
-  # Every whisper-cli on PATH, in order, skipping our wrapper however its folder is spelled
-  # (-ef compares the file itself: ~/.local/share/agent-tools/python-tools is the same folder).
+  # Every whisper-cli on PATH, in order, skipping anything in our wrapper folder however that folder
+  # is spelled (-ef on the folders: ~/.local/share/agent-tools/python-tools is the same folder).
+  # Comparing the files instead would also skip the real program when the wrapper path is a link to it.
   local candidate
   while IFS= read -r candidate; do
     [ -n "$candidate" ] || continue
-    if [ -e "$PYTHON_TOOLS_HOME/bin/whisper-cli" ] && [ "$candidate" -ef "$PYTHON_TOOLS_HOME/bin/whisper-cli" ]; then
+    if [ -d "$PYTHON_TOOLS_HOME/bin" ] && [ "$(dirname "$candidate")" -ef "$PYTHON_TOOLS_HOME/bin" ]; then
       continue
     fi
     printf '%s\n' "$candidate"
     return
   done < <(type -ap whisper-cli 2>/dev/null || true)
+}
+
+# The program a wrapper written by write_wrappers forwards to. Only a line that is exactly
+# `exec "<path>" "$@"` counts (no quote inside the path, nothing after it, no CR at the end).
+# Prints the path, or nothing when the file has no such line. Call it on a regular, readable file.
+wrapper_target() {
+  local line path
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      exec\ \"*\"\ \"\$@\")
+        path="${line#exec \"}"
+        path="${path%\" \"\$@\"}"
+        case "$path" in
+          *\"*) ;;
+          *) printf '%s\n' "$path"; return 0 ;;
+        esac
+        ;;
+    esac
+  done < "$1"
+}
+
+# True when a path cannot be written between double quotes in a wrapper as it is: bash would
+# expand $ and ` and read \ and " as quoting, so the wrapper would run some other path.
+unsafe_in_wrapper() {
+  case "$1" in
+    *'$'* | *'`'* | *'\'* | *'"'*) return 0 ;;
+  esac
+  return 1
+}
+
+# True when $1 is one of the wrappers this script writes (that path, or the same file reached
+# another way). A wrapper that forwards to one of them calls itself or loops A -> B -> A forever.
+# Reached another way only counts when the file at the wrapper path really is a wrapper (a plain
+# file with an exec line): a symlink or hard link there to the real program would otherwise be
+# mistaken for our wrapper, and the install step replaces such a link with a normal wrapper.
+is_own_wrapper() {
+  local own
+  for own in ffmpeg ffprobe whisper-cli sensevoice-cli macwhisper-cli; do
+    own="$PYTHON_TOOLS_HOME/bin/$own"
+    if [ "$1" = "$own" ]; then return 0; fi
+    if [ -L "$own" ] || [ ! -f "$own" ] || [ ! -r "$own" ]; then continue; fi
+    if [ -e "$1" ] && [ "$1" -ef "$own" ] && [ -n "$(wrapper_target "$own")" ]; then return 0; fi
+  done
+  return 1
+}
+
+# --check for one wrapper in $PYTHON_TOOLS_HOME/bin. $1 is the command name, $2 is 1 when the
+# install step writes this wrapper (its program is installed), $3 is the program the install step
+# would point it at (empty when unknown). The scripts reach these names
+# through PATH, so a wrapper that is missing, not executable, or forwards to a program that is
+# gone breaks them even when the program itself is installed. Uses report/missing from check_tools
+# and leaves ok, missing, absent or broken in wrapper_state.
+check_wrapper() {
+  local name="$1" expected="$2" wanted="${3:-}" wrapper target="" problem=""
+  wrapper="$PYTHON_TOOLS_HOME/bin/$name"
+  wrapper_state=ok
+  if [ ! -e "$wrapper" ] && [ ! -L "$wrapper" ]; then
+    if [ "$expected" = "1" ]; then
+      report "wrapper $name (not in $PYTHON_TOOLS_HOME/bin)" missing
+      wrapper_problems=$((wrapper_problems + 1))
+      wrapper_state=missing
+    else
+      log "absent   wrapper $name (its program is not installed, not counted)"
+      wrapper_state=absent
+    fi
+    return 0
+  fi
+  if [ ! -e "$wrapper" ]; then
+    problem="symlink to a file that is gone: $wrapper"
+  elif [ ! -f "$wrapper" ]; then
+    problem="not a regular file: $wrapper"
+  elif [ ! -x "$wrapper" ]; then
+    problem="not executable: $wrapper"
+  elif [ ! -r "$wrapper" ]; then
+    problem="not readable: $wrapper"
+  else
+    target="$(wrapper_target "$wrapper")"
+    if [ -z "$target" ]; then
+      problem="no exec \"<program>\" \"\$@\" line (empty, or not a wrapper this script writes): $wrapper"
+    elif unsafe_in_wrapper "$target"; then
+      problem="the program path has \$, \`, \\ or a quote, so the wrapper runs a different path: $target"
+    elif is_own_wrapper "$target"; then
+      problem="forwards to itself or to another wrapper here, so it never reaches a program: $target"
+    elif [ ! -e "$target" ]; then
+      problem="forwards to a program that is gone: $target"
+    elif [ ! -f "$target" ]; then
+      problem="forwards to something that is not a file: $target"
+    elif [ ! -x "$target" ]; then
+      problem="forwards to a program that is not executable: $target"
+    elif [ "$expected" = "1" ] && [ -n "$wanted" ] && [ -e "$wanted" ] && ! [ "$target" -ef "$wanted" ]; then
+      problem="forwards to $target, but the install step points it at $wanted"
+    fi
+  fi
+  if [ -n "$problem" ]; then
+    log "broken   wrapper $name: $problem"
+    missing=$((missing + 1))
+    wrapper_problems=$((wrapper_problems + 1))
+    wrapper_state=broken
+  else
+    report "wrapper $name -> $target" ok
+  fi
 }
 
 usage() {
@@ -5694,7 +5816,11 @@ Usage: install_optional_video_tools.sh [--check | --help]
   (no option)  Install or update FFmpeg Full + ImageMagick + whisper.cpp (+ MacWhisper) with
                Homebrew, the SenseVoice runtime and model, the whisper.cpp q5 model, then write
                the command wrappers. Downloads several hundred MB the first time.
-  --check      Read-only: report whether everything the install step provides is present.
+  --check      Read-only: report whether everything the install step provides is present,
+               including the command wrappers it writes to $PYTHON_TOOLS_HOME/bin: a missing
+               one shows as "missing"; one that is not a file, not executable, has no exec line,
+               or forwards to itself, another wrapper or a program that is gone shows as
+               "broken". Both count as missing.
                Installs nothing. Exit 0 when nothing is missing, 1 otherwise.
   --help, -h   Show this help.
 
@@ -5703,18 +5829,76 @@ second argument) stops with exit code 2 before anything is installed.
 USAGE
 }
 
+# Run "$@" (after the seconds in $1) and kill it when it takes longer; exit 137 means the limit
+# was hit. The command runs in its own process group (set -m), and the watcher sends SIGKILL to
+# that whole group: wrappers that exec each other keep one id, and a program that starts children
+# (or calls itself without exec) leaves nothing behind holding the output pipe. SIGKILL cannot be
+# caught (bash resets an alarm or catches SIGALRM, so `perl alarm` was not enough). macOS has no
+# `timeout`, so this is plain bash (3.2 and 5.x). The watcher writes nothing to the output, so a
+# command substitution around this does not wait for it.
+run_limited() {
+  local seconds="$1" pid watcher status=0
+  shift
+  set -m
+  "$@" </dev/null &
+  pid=$!
+  set +m
+  ( sleep "$seconds" && kill -9 -- "-$pid" ) >/dev/null 2>&1 &
+  watcher=$!
+  wait "$pid" || status=$?
+  pkill -P "$watcher" >/dev/null 2>&1 || true
+  kill "$watcher" >/dev/null 2>&1 || true
+  wait "$watcher" 2>/dev/null || true
+  return "$status"
+}
+
+# Sets check_limit to the --check time limit: VIDEO_TOOLS_CHECK_TIMEOUT when it is a whole number
+# of seconds above 0 (abc, -1 or 0 would switch the watcher off or fail a healthy ffmpeg), else 20
+# with a warning.
+set_check_limit() {
+  check_limit=20
+  case "$VIDEO_TOOLS_CHECK_TIMEOUT" in
+    [1-9] | [1-9]*[0-9])
+      case "$VIDEO_TOOLS_CHECK_TIMEOUT" in
+        *[!0-9]*) ;;
+        *) check_limit="$VIDEO_TOOLS_CHECK_TIMEOUT"; return 0 ;;
+      esac
+      ;;
+  esac
+  log "warn     VIDEO_TOOLS_CHECK_TIMEOUT='$VIDEO_TOOLS_CHECK_TIMEOUT' is not a whole number of seconds above 0; using 20"
+}
+
 check_tools() {
   missing=0
+  wrapper_problems=0
   report() {
     if [ "$2" = "ok" ]; then log "ok       $1"; else log "missing  $1"; missing=$((missing + 1)); fi
   }
-  # read the whole list first: under pipefail, `ffmpeg | grep -q` fails when grep exits early
-  filters=""
-  if command -v ffmpeg >/dev/null 2>&1; then filters="$(ffmpeg -hide_banner -filters 2>/dev/null || true)"; fi
-  if grep -q ' subtitles ' <<<"$filters" && grep -q ' drawtext ' <<<"$filters"; then
-    report "ffmpeg with subtitles + drawtext filters" ok
+  # The ffmpeg wrappers come first: running ffmpeg for the filter check through a wrapper that
+  # forwards to itself (or to the ffprobe wrapper and back) would never finish.
+  ffmpeg_expected=0
+  if [ -x "$FFMPEG_FULL_BIN/ffmpeg" ]; then ffmpeg_expected=1; fi
+  check_wrapper ffmpeg "$ffmpeg_expected" "$FFMPEG_FULL_BIN/ffmpeg"
+  ffmpeg_wrapper_state="$wrapper_state"
+  check_wrapper ffprobe "$ffmpeg_expected" "$FFMPEG_FULL_BIN/ffprobe"
+  if [ "$ffmpeg_wrapper_state" = "broken" ]; then
+    log "skipped  ffmpeg filter check (the ffmpeg wrapper is broken; fix it, then run --check again)"
   else
-    report "ffmpeg with subtitles + drawtext filters (FFmpeg Full)" missing
+    # read the whole list first: under pipefail, `ffmpeg | grep -q` fails when grep exits early
+    filters=""
+    filter_status=0
+    set_check_limit
+    if command -v ffmpeg >/dev/null 2>&1; then
+      filters="$(run_limited "$check_limit" ffmpeg -hide_banner -filters 2>/dev/null)" || filter_status=$?
+    fi
+    if [ "$filter_status" -eq 137 ]; then
+      log "broken   ffmpeg gave no filter list within $check_limit s (a wrapper or program that keeps calling itself?): $(command -v ffmpeg)"
+      missing=$((missing + 1))
+    elif grep -q ' subtitles ' <<<"$filters" && grep -q ' drawtext ' <<<"$filters"; then
+      report "ffmpeg with subtitles + drawtext filters" ok
+    else
+      report "ffmpeg with subtitles + drawtext filters (FFmpeg Full)" missing
+    fi
   fi
   if command -v magick >/dev/null 2>&1; then report "ImageMagick (magick)" ok; else report "ImageMagick (magick)" missing; fi
   if [ -n "$(find_whisper_cli)" ]; then
@@ -5729,8 +5913,18 @@ check_tools() {
     if [ -f "$SENSEVOICE_HOME/models/$model_file" ]; then report "SenseVoice model $model_file" ok
     else report "SenseVoice model $model_file" missing; fi
   done
-  if [ -x /Applications/MacWhisper.app/Contents/MacOS/mw ]; then report "MacWhisper CLI (optional)" ok
+  if [ -x "$MACWHISPER_MW" ]; then report "MacWhisper CLI (optional)" ok
   else log "absent   MacWhisper CLI (optional, not counted)"; fi
+  # The other wrappers write_wrappers would write; each is expected only when its program is installed.
+  whisper_path="$(find_whisper_cli)"
+  if [ -n "$whisper_path" ]; then check_wrapper whisper-cli 1 "$whisper_path"; else check_wrapper whisper-cli 0; fi
+  if [ -x "$SENSEVOICE_HOME/bin/sensevoice-cli" ]; then
+    check_wrapper sensevoice-cli 1 "$SENSEVOICE_HOME/bin/sensevoice-cli"
+  else check_wrapper sensevoice-cli 0; fi
+  if [ -x "$MACWHISPER_MW" ]; then check_wrapper macwhisper-cli 1 "$MACWHISPER_MW"; else check_wrapper macwhisper-cli 0; fi
+  if [ "$wrapper_problems" -gt 0 ]; then
+    log "fix wrappers: run this script with no option to rewrite them; delete a wrapper whose program you removed on purpose"
+  fi
   log "check done: $missing missing"
   [ "$missing" -eq 0 ]
 }
@@ -5907,44 +6101,75 @@ install_whisper_model() {
   sha256_check "$expected_digest" "$model"
 }
 
-write_wrappers() {
-  mkdir -p "$PYTHON_TOOLS_HOME/bin"
-  if [ -x /opt/homebrew/opt/ffmpeg-full/bin/ffmpeg ]; then
-    for command_name in ffmpeg ffprobe; do
-      cat > "$PYTHON_TOOLS_HOME/bin/$command_name" <<SH
+# Write one wrapper, unless its target is itself or another of these wrappers (the same file
+# reached another way included): that wrapper would call itself forever. The new file is written
+# beside it and moved into place, so a symlink sitting at the wrapper's path (to the program, or to
+# a folder) is replaced, never written through. A wrapper that cannot be written is reported and
+# counted in wrapper_write_failures; the others are still written.
+write_wrapper() {
+  local name="$1" target="$2" path="$PYTHON_TOOLS_HOME/bin/$1" temp
+  if unsafe_in_wrapper "$target"; then
+    log "not writing wrapper $name: the program path has \$, \`, \\ or a quote, which a wrapper cannot run as written: $target"
+    wrapper_write_failures=$((wrapper_write_failures + 1))
+    return 0
+  fi
+  if is_own_wrapper "$target"; then
+    log "not writing wrapper $name: its target $target is one of the wrappers in $PYTHON_TOOLS_HOME/bin"
+    wrapper_write_failures=$((wrapper_write_failures + 1))
+    return 0
+  fi
+  if [ -d "$path" ] && [ ! -L "$path" ]; then
+    log "not writing wrapper $name: $path is a folder"
+    wrapper_write_failures=$((wrapper_write_failures + 1))
+    return 0
+  fi
+  temp="$PYTHON_TOOLS_HOME/bin/.$name.new.$$"
+  if ! cat > "$temp" 2>/dev/null <<SH
 #!/usr/bin/env bash
 set -euo pipefail
-exec "/opt/homebrew/opt/ffmpeg-full/bin/$command_name" "\$@"
+exec "$target" "\$@"
 SH
-      chmod +x "$PYTHON_TOOLS_HOME/bin/$command_name"
+  then
+    rm -f "$temp"
+    log "could not write wrapper $name: $PYTHON_TOOLS_HOME/bin is not writable"
+    wrapper_write_failures=$((wrapper_write_failures + 1))
+    return 0
+  fi
+  chmod 755 "$temp"
+  # a symlink at the path (even one to a folder) is removed first, so mv puts the file there
+  if [ -L "$path" ]; then rm -f "$path"; fi
+  if ! mv -f "$temp" "$path" 2>/dev/null || [ ! -f "$path" ] || [ -L "$path" ]; then
+    rm -f "$temp"
+    log "could not write wrapper $name at $path (locked, or not a plain file afterwards)"
+    wrapper_write_failures=$((wrapper_write_failures + 1))
+  fi
+}
+
+# Returns non-zero when any wrapper could not be written (after trying all of them).
+write_wrappers() {
+  wrapper_write_failures=0
+  mkdir -p "$PYTHON_TOOLS_HOME/bin"
+  if [ -x "$FFMPEG_FULL_BIN/ffmpeg" ]; then
+    for command_name in ffmpeg ffprobe; do
+      write_wrapper "$command_name" "$FFMPEG_FULL_BIN/$command_name"
     done
   fi
   whisper_path="$(find_whisper_cli)"
   if [ -n "$whisper_path" ]; then
-    cat > "$PYTHON_TOOLS_HOME/bin/whisper-cli" <<SH
-#!/usr/bin/env bash
-set -euo pipefail
-exec "$whisper_path" "\$@"
-SH
-    chmod +x "$PYTHON_TOOLS_HOME/bin/whisper-cli"
+    write_wrapper whisper-cli "$whisper_path"
   else
-    log "whisper-cli binary is unavailable; wrapper not created."
+    log "whisper-cli binary is unavailable; wrapper not created (install whisper.cpp, then run this again)."
+    wrapper_write_failures=$((wrapper_write_failures + 1))
   fi
   if [ -x "$SENSEVOICE_HOME/bin/sensevoice-cli" ]; then
-    cat > "$PYTHON_TOOLS_HOME/bin/sensevoice-cli" <<SH
-#!/usr/bin/env bash
-set -euo pipefail
-exec "$SENSEVOICE_HOME/bin/sensevoice-cli" "\$@"
-SH
-    chmod +x "$PYTHON_TOOLS_HOME/bin/sensevoice-cli"
+    write_wrapper sensevoice-cli "$SENSEVOICE_HOME/bin/sensevoice-cli"
   fi
-  if [ -x /Applications/MacWhisper.app/Contents/MacOS/mw ]; then
-    cat > "$PYTHON_TOOLS_HOME/bin/macwhisper-cli" <<SH
-#!/usr/bin/env bash
-set -euo pipefail
-exec "/Applications/MacWhisper.app/Contents/MacOS/mw" "\$@"
-SH
-    chmod +x "$PYTHON_TOOLS_HOME/bin/macwhisper-cli"
+  if [ -x "$MACWHISPER_MW" ]; then
+    write_wrapper macwhisper-cli "$MACWHISPER_MW"
+  fi
+  if [ "$wrapper_write_failures" -gt 0 ]; then
+    log "$wrapper_write_failures wrapper(s) were not written; see the lines above"
+    return 1
   fi
 }
 
@@ -5959,7 +6184,9 @@ esac
 
 install_sensevoice
 install_whisper_model
-write_wrappers
+if ! write_wrappers; then
+  exit 1
+fi
 log "optional video tools installed"
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_INSTALL_OPTIONAL_VIDEO_TOOLS_SH_D4398C6F8B
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/install_optional_video_tools.sh"
@@ -7681,6 +7908,138 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_SEMANTIC_SUBTITLES_PY_64D9391C93
 
+# video-processing-automation/scripts/shift_srt.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/shift_srt.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/shift_srt.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_SHIFT_SRT_PY_CB21CE375B'
+#!/usr/bin/env python3
+"""把 SRT 整段往後移幾秒，另存新檔；成片前面接了片頭時用。
+
+用法：
+  python3 shift_srt.py 正片.srt --shift 12.5 --out 正片.shifted.srt
+  python3 shift_srt.py 正片.srt --shift 12.5 --prepend 片頭.srt --out 成片.srt
+
+--shift 是片頭的長度（秒或 HH:MM:SS.mmm，不收負數）。段號從 1 重排，文字不動。
+--prepend 把片頭自己的字幕（例如 clip_cut.py 剪精華時產生的 SRT）放在最前面、時間不動；
+片頭字幕超出片頭在 --intro-tolerance（預設 0.25 秒）以內的截到片頭結束，超過就停下（會和正片
+第一段疊在一起）。
+移完先跑 validate_srt.py --video <接好片頭的成片> --intro <片頭秒數> 驗（併入片頭字幕之前）；
+併好之後不帶 --intro 再驗一次，交付的就是那份。
+結束代碼：0 寫好了；2 參數不對、讀不到或寫不了檔、輸入沒有字幕、時間碼格式不對、移完超過
+99:59:59,999，或片頭字幕超出片頭。
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I 不會自動加腳本自己的資料夾
+from edit_plan import same_file, seconds_argument  # noqa: E402
+from validate_srt import TIMECODE_RE, parse_srt, tc_to_ms  # noqa: E402
+
+# 片頭字幕可以比量到的片頭長多少（秒）。精華片是好幾段剪下來再接起來重新編碼的：每個接點可能差
+# 一格畫面（30 fps 約 0.033 秒）或一個 AAC 音框（約 0.021–0.046 秒），三到五段累積起來 ffprobe 量到的
+# 長度可能比字幕短 0.1–0.2 秒。0.25 秒（約 7 格）以內當成量測誤差；超過就是 --shift 給錯或字幕真的太長。
+DEFAULT_INTRO_TOLERANCE = 0.25
+
+
+class ShiftError(Exception):
+    pass
+
+
+def ms_to_tc(ms: int) -> str:
+    hours, rest = divmod(ms, 3_600_000)
+    minutes, rest = divmod(rest, 60_000)
+    seconds, millis = divmod(rest, 1000)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d},{millis:03d}"
+
+
+def cues(path: Path) -> list[tuple[int, int, str]]:
+    """回傳 [(開始毫秒, 結束毫秒, 文字), ...]；讀不到、沒有字幕或時間碼格式不對就丟 ShiftError。"""
+    try:
+        blocks = parse_srt(path)
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ShiftError(f"讀不到 {path}：{type(exc).__name__}") from None
+    if not blocks:
+        raise ShiftError(f"{path} 裡沒有任何字幕段")
+    out = []
+    for number, (idx, tc, text) in enumerate(blocks, start=1):
+        match = TIMECODE_RE.match(tc)
+        if not match:
+            raise ShiftError(f"{path} 第 {number} 段（段號 {idx}）的時間碼格式不對：{tc}")
+        out.append((tc_to_ms(match.group(1)), tc_to_ms(match.group(2)), text))
+    return out
+
+
+def render(items: list[tuple[int, int, str]]) -> str:
+    blocks = []
+    for n, (start, end, text) in enumerate(items, start=1):
+        timecode = f"{ms_to_tc(start)} --> {ms_to_tc(end)}"
+        if not TIMECODE_RE.match(timecode):   # 小時只有兩位：超過 99:59:59,999 寫不進 SRT
+            raise ShiftError(f"移完第 {n} 段變成 {timecode}，超過 SRT 能寫的 99:59:59,999：確認 --shift 的秒數")
+        blocks.append(f"{n}\n{timecode}\n{text}")
+    return "\n\n".join(blocks) + "\n"
+
+
+def build(source: Path, shift_seconds: float, prepend: Path | None = None,
+          tolerance_seconds: float = DEFAULT_INTRO_TOLERANCE) -> tuple[str, int]:
+    """回傳（新 SRT 的內容, 段數）。"""
+    shift_ms = round(shift_seconds * 1000)
+    tolerance_ms = round(tolerance_seconds * 1000)
+    items = [(start + shift_ms, end + shift_ms, text) for start, end, text in cues(source)]
+    if prepend is not None:
+        intro = cues(prepend)
+        for number, (start, end, _) in enumerate(intro, start=1):
+            if start >= shift_ms:
+                raise ShiftError(f"片頭字幕第 {number} 段從 {start / 1000:.3f} 秒開始，已經在片頭（{shift_seconds:g} 秒）"
+                                 "之後：確認 --shift 是接好之後片頭的實際長度（ffprobe 量），或 --prepend 給錯檔")
+            if end > shift_ms + tolerance_ms:
+                raise ShiftError(f"片頭字幕第 {number} 段結束在 {end / 1000:.3f} 秒，比片頭（{shift_seconds:g} 秒）長 "
+                                 f"{(end - shift_ms) / 1000:.3f} 秒，超過容許的 {tolerance_seconds:g} 秒，會和正片第一段疊在一起："
+                                 "先確認 --shift 是接好之後片頭的實際長度（ffprobe 量）；字幕真的比片頭長就把那段"
+                                 "結束時間改到片頭內；確定只是剪接編碼的誤差才加大 --intro-tolerance")
+        # 容許範圍內超出一點的，截到片頭結束：不截的話併好的檔會在交界重疊，validate_srt 不會過
+        intro = [(start, min(end, shift_ms), text) for start, end, text in intro]
+        items = intro + items
+    return render(items), len(items)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="把 SRT 整段往後移幾秒另存新檔（成片前面接了片頭時用），段號重排、文字不動")
+    ap.add_argument("input", type=Path, help="要移的 SRT（正片字幕）")
+    ap.add_argument("--shift", type=seconds_argument, required=True, metavar="SECONDS",
+                    help="往後移幾秒（秒或 HH:MM:SS.mmm），通常是片頭的長度")
+    ap.add_argument("--out", type=Path, required=True, help="輸出的 SRT，不能和輸入同一個檔")
+    ap.add_argument("--prepend", type=Path, help="片頭自己的字幕，放在最前面、時間不動")
+    ap.add_argument("--intro-tolerance", type=seconds_argument, default=DEFAULT_INTRO_TOLERANCE, metavar="SECONDS",
+                    help=f"片頭字幕可以比片頭長多少秒，超出的截到片頭結束（預設 {DEFAULT_INTRO_TOLERANCE:g}：剪接重新編碼的誤差）")
+    args = ap.parse_args(argv)
+    missing = [str(p) for p in (args.input, args.prepend) if p is not None and not p.is_file()]
+    if missing:
+        print(f"[ERR] 找不到字幕檔：{'、'.join(missing)}", file=sys.stderr)
+        return 2
+    # same_file 問檔案系統：大小寫不同的路徑、硬連結也認得出是同一個檔
+    if any(same_file(args.out, source) for source in (args.input, args.prepend) if source is not None):
+        print("[ERR] --out 不能和輸入同一個檔：另存新檔，原檔留著對照", file=sys.stderr)
+        return 2
+    try:
+        text, count = build(args.input, args.shift, args.prepend, args.intro_tolerance)
+    except ShiftError as exc:
+        print(f"[ERR] {exc}", file=sys.stderr)
+        return 2
+    try:
+        args.out.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        print(f"[ERR] 寫不了 {args.out}：{exc.strerror or type(exc).__name__}（資料夾在不在、能不能寫）", file=sys.stderr)
+        return 2
+    print(f"[OK] {args.out}（{count} 段，正片字幕移了 {args.shift:g} 秒）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_SHIFT_SRT_PY_CB21CE375B
+
 # video-processing-automation/scripts/smart_cut.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/smart_cut.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/smart_cut.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_SMART_CUT_PY_5EC07F3E6C'
@@ -8746,6 +9105,14 @@ class KeyFormatError(ValueError):
     """key 讀得到但格式不能用；訊息裡絕不放 key 本身。"""
 
 
+# 真的 Groq key 是 gsk_ 加 52 個英文字母或數字。gsk_ 後面至少要 16 個英數（共 20 個字元以上）：
+# 只貼到前綴、被截斷、或 gsk_ 後面是 . 和 - 的都擋下；門檻刻意遠低於 52，Groq 日後把 key 改短也不會
+# 擋到真的 key。
+GROQ_KEY_SHAPE = re.compile(r"gsk_[A-Za-z0-9]{16,}")
+# 明顯的範例字樣（去掉 _ - . 後不分大小寫比對）。只收 6 個字母以上的詞：真的 key 是 52 個隨機英數，
+# 碰巧含某個 6 字母詞的機率約千萬分之一；your、here 這種 4 個字母的詞單獨比會誤擋約萬分之一的真 key。
+PLACEHOLDER_WORDS = ("yourapi", "yourkey", "yourgroq", "apikey", "keyhere", "placeholder", "example", "changeme",
+                     "xxxxxx")
 KEY_CHARACTERS = re.compile(r"[A-Za-z0-9_.-]+")   # Groq key 只會有這些字元（gsk_ 加英數）
 
 
@@ -8795,13 +9162,27 @@ def extract_key(raw: str) -> str:
     if not value.startswith("gsk_"):
         # A key of another service (sk-ant-…, sk-proj-…) must never go to api.groq.com as a Bearer token.
         raise KeyFormatError("不是 Groq 的 key（Groq 的 key 以 gsk_ 開頭）；別家服務的 key 不會送出")
+    squeezed = re.sub(r"[-_.]", "", value).lower()
+    if any(word in squeezed for word in PLACEHOLDER_WORDS):
+        raise KeyFormatError("看起來是範例字樣（含 your、api key、example 這類字），不是真的 key")
+    if not GROQ_KEY_SHAPE.fullmatch(value):
+        raise KeyFormatError(f"不像 Groq 的 key（{len(value)} 個字元）：gsk_ 後面要接至少 16 個英文字母或數字，"
+                             "真的 key 有 52 個；多半只貼到開頭或被截斷")
     return value
 
 
+MASK_PREFIX = 4        # 長的 key 只留前 4 碼（真的 Groq key 就是 gsk_）
+MASK_SHORT_LIMIT = 8   # 8 個字元以下的值整串遮掉，不留任何一碼
+
+
 def mask_key(text: str, key: str | None = None) -> str:
-    """把訊息裡的 key 遮成前 4 碼加「…」；也遮掉任何長得像 Groq key（gsk_ 開頭）的字串。"""
+    """把訊息裡的 key 遮成前 4 碼加「…」；8 個字元以下的值只印星號與長度，一碼都不露。
+    也遮掉任何長得像 Groq key（gsk_ 開頭）的字串。"""
     if key:
-        text = text.replace(key, key[:4] + "…")
+        if len(key) <= MASK_SHORT_LIMIT:
+            text = text.replace(key, f"***（{len(key)} 字元）")
+        else:
+            text = text.replace(key, key[:MASK_PREFIX] + "…")
     return SECRET_PATTERN.sub("gsk_…", text)
 
 
@@ -9979,11 +10360,16 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.py"
 """驗證清洗後的 SRT 與原始 SRT 時間碼完全一致、段落結構不變。
 
 用法：
-  python3 validate_srt.py --raw raw.srt --clean clean.srt [--video 剪好的成片.mp4]
+  python3 validate_srt.py --raw raw.srt --clean clean.srt [--video 剪好的成片.mp4] [--intro 片頭秒數]
 
 給 --video 時另外檢查最後一段字幕沒有超出影片長度（容許 1.5 秒）。抓得到：對剪接前的原片轉錄、
 再配剪好的影片（段數與時間碼前後一致，其他檢查都會過）。抓不到：字幕和影片長度差不多、只是中間
 錯位（例如拿另一組參數剪出來的版本轉錄），這種仍要抽查畫面對字幕。
+沒給 --intro（或給 0）時，字幕最後一段比影片結尾早超過 25 秒就印 WARN（不改結束代碼）：可能前面
+接了片頭卻沒把字幕往後移。
+
+給 --intro 時檢查第一段字幕不早於片頭結束：成片前面接了片頭（例如精華快剪），正片字幕要先用
+shift_srt.py 整段往後移片頭的長度；沒移的話第一段會落在片頭裡面，這一項就會擋下來。
 """
 from __future__ import annotations
 import argparse
@@ -9992,7 +10378,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I 不會自動加腳本自己的資料夾
+from edit_plan import seconds_argument  # noqa: E402
+
 VIDEO_TOLERANCE_SECONDS = 1.5   # 最後一段顯示時間可能被延長到最後一個字之後約 1 秒
+# 字幕比影片早結束多久才提醒：YouTube 片尾畫面最長 20 秒，再加約 5 秒的結語畫面或收尾配樂；
+# 一般有片尾的片不會超過，超過時多半是前面接了片頭、字幕卻沒有往後移
+TAIL_WARN_SECONDS = 25.0
+INTRO_TOLERANCE_MS = 50         # 片頭長度量到的小數誤差
 
 TIMECODE_RE = re.compile(
     r"^(\d{2}:\d{2}:\d{2},\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2},\d{3})$"
@@ -10037,7 +10430,8 @@ def media_duration(path: Path) -> float:
     return seconds
 
 
-def validate(raw_path: Path, clean_path: Path, video_path: Path | None = None) -> int:
+def validate(raw_path: Path, clean_path: Path, video_path: Path | None = None,
+             intro_seconds: float | None = None) -> int:
     raw = parse_srt(raw_path)
     clean = parse_srt(clean_path)
     errors = []
@@ -10080,7 +10474,16 @@ def validate(raw_path: Path, clean_path: Path, video_path: Path | None = None) -
             )
         prev_end = end_ms
 
-    # 4. 字幕不能比影片長：超出就是對剪接前的原片轉錄
+    # 4. 接了片頭時，第一段字幕不能落在片頭裡：落在裡面就是沒有往後移片頭的長度
+    if intro_seconds is not None and intro_seconds > 0:
+        first = TIMECODE_RE.match(clean[0][1])
+        if first and tc_to_ms(first.group(1)) < intro_seconds * 1000 - INTRO_TOLERANCE_MS:
+            errors.append(
+                f"第一段字幕從 {tc_to_ms(first.group(1)) / 1000:.1f} 秒開始，片頭到 {intro_seconds:.1f} 秒才結束："
+                f"還沒位移的話，先跑 shift_srt.py --shift {intro_seconds:g} 再驗。這份如果已經用 --prepend 併入片頭字幕，"
+                "就不要帶 --intro（片頭字幕本來就在片頭裡，照上一句再位移會移兩次）：--intro 只驗位移後、併入前的那份")
+
+    # 5. 字幕不能比影片長：超出就是對剪接前的原片轉錄
     if video_path is not None and clean:
         try:
             video_seconds = media_duration(video_path)
@@ -10094,6 +10497,10 @@ def validate(raw_path: Path, clean_path: Path, video_path: Path | None = None) -
                     errors.append(
                         f"最後一段字幕結束在 {last_end:.1f} 秒，影片只有 {video_seconds:.1f} 秒："
                         "字幕多半是對剪接前的原片轉錄的，請對剪好的影片重新轉錄")
+                elif not intro_seconds and video_seconds - last_end > TAIL_WARN_SECONDS:   # 0 秒片頭等於沒有片頭
+                    print(f"[WARN] 最後一段字幕在 {last_end:.1f} 秒結束，影片還有 {video_seconds - last_end:.1f} 秒："
+                          "前面接了片頭的話，字幕要先用 shift_srt.py 往後移片頭的長度，再加 --intro 驗；"
+                          "片尾本來就這麼長就不用管（這行不影響結果）")
 
     if errors:
         print("[FAIL] 驗證失敗：")
@@ -10115,12 +10522,14 @@ if __name__ == "__main__":
     ap.add_argument("--clean", required=True, type=Path)
     ap.add_argument("--video", type=Path,
                     help="字幕要配的成片（或轉錄用的同一支音訊）；給了就檢查最後一段字幕沒有超出影片長度")
+    ap.add_argument("--intro", type=seconds_argument, metavar="SECONDS",
+                    help="成片前面接的片頭長度（秒）；給了就檢查第一段字幕不早於片頭結束")
     args = ap.parse_args()
     missing = [str(p) for p in (args.raw, args.clean) if not p.is_file()]
     if missing:
         print(f"[ERR] 找不到字幕檔：{'、'.join(missing)}", file=sys.stderr)
         sys.exit(2)
-    sys.exit(validate(args.raw, args.clean, args.video))
+    sys.exit(validate(args.raw, args.clean, args.video, args.intro))
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_VALIDATE_SRT_PY_0A4B3A405E
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.py"
 
@@ -10133,6 +10542,7 @@ import contextlib
 import copy
 import io
 import json
+import os
 from pathlib import Path
 from shutil import which
 from tempfile import TemporaryDirectory
@@ -10491,7 +10901,7 @@ class OverwriteGuards(unittest.TestCase):
     def test_same_file_sees_through_hard_links(self):
         twin = self.folder / "twin.json"
         try:
-            twin.hardlink_to(self.source)
+            os.link(self.source, twin)  # Path.hardlink_to 要 3.10 才有
         except (OSError, NotImplementedError):
             self.skipTest("這個檔案系統不能建硬連結")
         self.assertTrue(edit_plan.same_file(twin, self.source))
@@ -12132,9 +12542,10 @@ class GroqHttpErrorCodes(unittest.TestCase):
                          "groq-bad-request-http-400-check-model-language-prompt-or-audio")
 
     def test_key_file_written_as_env_line_or_quoted_still_works(self):
-        self.assertEqual(transcribe_groq.extract_key("GROQ_API_KEY=gsk_example\n"), "gsk_example")
-        self.assertEqual(transcribe_groq.extract_key('"gsk_example"'), "gsk_example")
-        self.assertEqual(transcribe_groq.extract_key("  gsk_example  \n"), "gsk_example")
+        fake = "gsk_TESTONLYfakeKey000000"  # fake test key（gsk_ 後至少 16 個英數）, secret-scan: allow
+        self.assertEqual(transcribe_groq.extract_key(f"GROQ_API_KEY={fake}\n"), fake)
+        self.assertEqual(transcribe_groq.extract_key(f'"{fake}"'), fake)
+        self.assertEqual(transcribe_groq.extract_key(f"  {fake}  \n"), fake)
         with self.assertRaises(transcribe_groq.KeyFormatError):
             transcribe_groq.extract_key("   \n")
 
@@ -12158,7 +12569,8 @@ class GroqHttpErrorCodes(unittest.TestCase):
             audio.write_bytes(b"RIFF0000WAVE")
             error = urllib.error.HTTPError(transcribe_groq.GROQ_URL, status, "error", {}, io.BytesIO(b'{"error":"x"}'))
             argv = ["transcribe_groq", str(audio), "--out", str(Path(directory) / "a.groq.json")]
-            with mock.patch.dict(os.environ, {"GROQ_API_KEY": "gsk_test_placeholder"}), \
+            fake_key = "gsk_TESTONLYfakeKey000000"  # fake test key, secret-scan: allow
+            with mock.patch.dict(os.environ, {"GROQ_API_KEY": fake_key}), \
                  mock.patch.object(sys, "argv", argv), \
                  mock.patch.object(transcribe_groq.urllib.request, "urlopen", side_effect=error), \
                  contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -12724,6 +13136,8 @@ AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_PROCESSING_GATES_PY_74FFC5
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review_fixes.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review_fixes.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_REVIEW_FIXES_PY_10724A35D6'
 """2026-12-14 獨立審查找到的問題：每一條在修正前的程式都會失敗。"""
+
+from __future__ import annotations
 
 import contextlib
 import io
@@ -13510,7 +13924,8 @@ class HttpErrorBodyReadFailure(unittest.TestCase):
         audio.write_bytes(b"RIFF0000WAVE")
         error = urllib.error.HTTPError(transcribe_groq.GROQ_URL, 429, "Too Many Requests", {}, BrokenBody())
         argv = ["g", str(audio), "--out", str(folder / "o.json")]
-        with mock.patch.dict(os.environ, {"GROQ_API_KEY": "gsk_test_placeholder"}), mock.patch.object(sys, "argv", argv), \
+        fake_key = "gsk_TESTONLYfakeKey000000"  # fake test key, secret-scan: allow
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY": fake_key}), mock.patch.object(sys, "argv", argv), \
                 mock.patch.object(transcribe_groq.urllib.request, "urlopen", side_effect=error):
             result, _, _ = run_quiet(transcribe_groq.main)
         self.assertEqual(result, transcribe_groq.EXIT_RATE_LIMIT)
@@ -13661,7 +14076,7 @@ class GroqKeyMustBeAGroqKey(unittest.TestCase):
             self.assertNotIn("TESTONLY", str(caught.exception))
 
     def test_a_groq_key_still_passes(self) -> None:
-        self.assertEqual(transcribe_groq.extract_key("GROQ_API_KEY=gsk_TESTONLYabc123\n"), "gsk_TESTONLYabc123")  # fake test key, secret-scan: allow
+        self.assertEqual(transcribe_groq.extract_key("GROQ_API_KEY=gsk_TESTONLYabc123def456\n"), "gsk_TESTONLYabc123def456")  # fake test key, secret-scan: allow
 
 
 class PostStepKilledBySignal(unittest.TestCase):
@@ -13779,6 +14194,611 @@ class AcceptanceFixes(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_REVIEW_ROUND4_PY_506D7D6668
+
+# video-processing-automation/tests/test_review_round5.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review_round5.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review_round5.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_REVIEW_ROUND5_PY_94A5373D86'
+"""2026-12-14 晚上：--check 也檢查轉接指令；mask_key 對短值全部遮掉；接片頭時字幕位移與驗證；
+之後兩輪獨立審查找到的問題（轉接的形狀與互指、寫轉接、片頭位移的邊界、key 的長相等）。"""
+from __future__ import annotations
+
+import io
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+
+import transcribe_groq  # noqa: E402
+import validate_srt  # noqa: E402
+
+INSTALLER = SCRIPTS / "install_optional_video_tools.sh"
+# macOS 內建的 /bin/bash 是 3.2；有就用它跑，確保舊版 bash 也能用。VPA_TEST_BASH 可換成別的 bash（例如 Homebrew 的 5.x）
+BASH = os.environ.get("VPA_TEST_BASH") or ("/bin/bash" if Path("/bin/bash").exists() else "bash")
+
+
+def write_program(path: Path, body: str = "exit 0\n", mode: int = 0o755) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("#!/bin/sh\n" + body, encoding="utf-8")
+    path.chmod(mode)
+    return path
+
+
+def write_wrapper(path: Path, target: Path | str, mode: int = 0o755) -> Path:
+    """和 write_wrappers 寫出來的格式一樣。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f'#!/usr/bin/env bash\nset -euo pipefail\nexec "{target}" "$@"\n', encoding="utf-8")
+    path.chmod(mode)
+    return path
+
+
+def run_write_wrappers(case: unittest.TestCase, env: dict, prelude: str = "") -> subprocess.CompletedProcess:
+    """只跑寫轉接那一段：參數處理之前的定義，加上寫轉接的函式（不會跑 Homebrew 或下載）。"""
+    text = INSTALLER.read_text(encoding="utf-8")
+    head = text[:text.index('if [ "$#" -gt 1 ]; then')]
+    start = text.index("# Write one wrapper") if "# Write one wrapper" in text else text.index("write_wrappers() {")
+    body = text[start:text.index('case "$(uname -s)" in', start)]
+    script = Path(tempfile.mkdtemp(prefix="vpa-r5-ww-")) / "write.sh"
+    case.addCleanup(shutil.rmtree, script.parent, True)
+    script.write_text(head + body + prelude + "write_wrappers\n", encoding="utf-8")
+    return subprocess.run([BASH, str(script)], capture_output=True, text=True, env=env, timeout=60,
+                          stdin=subprocess.DEVNULL, check=False)
+
+
+class CheckLooksAtTheWrappers(unittest.TestCase):
+    """--check 要回報 $PYTHON_TOOLS_HOME/bin 的轉接指令缺少、沒有執行權限、指到不存在的程式。"""
+
+    def setUp(self) -> None:
+        self.root = Path(tempfile.mkdtemp(prefix="vpa-r5-wrap-"))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        root = self.root
+        # 假的「真程式」：ffmpeg-full、whisper.cpp、SenseVoice 與它們的模型
+        filters = "echo ' .. subtitles         V->V       Render text subtitles'\necho ' .. drawtext          V->V       Draw text'\n"
+        self.ffmpeg_full = root / "ffmpeg-full" / "bin"
+        write_program(self.ffmpeg_full / "ffmpeg", filters)
+        write_program(self.ffmpeg_full / "ffprobe")
+        self.whisper = write_program(root / "brew-whisper" / "whisper-cli")
+        codex = root / ".codex"
+        self.sensevoice = write_program(codex / "sensevoice" / "bin" / "sensevoice-cli")
+        for name in ("sensevoice-small-q8.gguf", "fsmn-vad.gguf"):
+            (codex / "sensevoice" / "models" / name).parent.mkdir(parents=True, exist_ok=True)
+            (codex / "sensevoice" / "models" / name).write_bytes(b"x")
+        model = codex / "whisper-cpp" / "models" / "ggml-large-v3-turbo-q5_0.bin"
+        model.parent.mkdir(parents=True)
+        model.write_bytes(b"x")
+        write_program(root / "other-bin" / "magick")
+        # 安裝步驟會寫的轉接指令（這裡的 MacWhisper 沒裝，所以不會有它的轉接）
+        self.tools_bin = root / ".codex" / "python-tools" / "bin"
+        write_wrapper(self.tools_bin / "ffmpeg", self.ffmpeg_full / "ffmpeg")
+        write_wrapper(self.tools_bin / "ffprobe", self.ffmpeg_full / "ffprobe")
+        write_wrapper(self.tools_bin / "whisper-cli", self.whisper)
+        write_wrapper(self.tools_bin / "sensevoice-cli", self.sensevoice)
+        self.env = {
+            "PATH": f"{self.tools_bin}:{root / 'other-bin'}:/usr/bin:/bin",
+            "HOME": str(root),
+            "CODEX_HOME": str(codex),
+            "WHISPER_CLI_BREW": str(self.whisper),
+            "FFMPEG_FULL_BIN": str(self.ffmpeg_full),
+            "MACWHISPER_MW": str(root / "no-macwhisper" / "mw"),
+        }
+
+    def check(self, timeout: float = 60) -> subprocess.CompletedProcess:
+        # 自己的行程群組：轉接互指時 exec 會一直換手，逾時要連子行程一起結束，不留下空轉的行程
+        proc = subprocess.Popen([BASH, str(INSTALLER), "--check"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                stdin=subprocess.DEVNULL, text=True, env=self.env, start_new_session=True)
+        try:
+            out, err = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.communicate()
+            self.fail(f"--check 超過 {timeout} 秒沒有結束")
+        return subprocess.CompletedProcess(proc.args, proc.returncode, out, err)
+
+    def test_healthy_wrappers_pass(self) -> None:
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("check done: 0 missing", result.stdout)
+        self.assertIn("ok       wrapper whisper-cli -> " + str(self.whisper), result.stdout)
+        self.assertIn("absent   wrapper macwhisper-cli", result.stdout)
+
+    def test_missing_unexecutable_and_dangling_wrappers_are_counted(self) -> None:
+        (self.tools_bin / "ffprobe").unlink()
+        write_wrapper(self.tools_bin / "whisper-cli", self.root / "gone" / "whisper-cli")
+        (self.tools_bin / "sensevoice-cli").chmod(0o644)
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("missing  wrapper ffprobe", result.stdout)
+        self.assertIn("broken   wrapper whisper-cli: forwards to a program that is gone", result.stdout)
+        self.assertIn("broken   wrapper sensevoice-cli: not executable", result.stdout)
+        self.assertIn("check done: 3 missing", result.stdout)
+
+    def test_stale_wrapper_of_a_removed_program_is_counted(self) -> None:
+        # MacWhisper 已移除，舊的轉接還在 PATH 上，transcribe_macwhisper.py 會先找到它
+        write_wrapper(self.tools_bin / "macwhisper-cli", self.root / "no-macwhisper" / "mw")
+        os.symlink(self.root / "gone-target", self.tools_bin / "extra-link")  # 不在清單上的檔案不管
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("broken   wrapper macwhisper-cli: forwards to a program that is gone", result.stdout)
+        self.assertNotIn("extra-link", result.stdout)
+        self.assertIn("check done: 1 missing", result.stdout)
+
+    def test_wrapper_that_forwards_to_itself_is_broken(self) -> None:
+        wrapper = self.tools_bin / "whisper-cli"
+        write_wrapper(wrapper, wrapper)
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("broken   wrapper whisper-cli: forwards to itself", result.stdout)
+
+    def test_odd_wrapper_shapes_are_broken_without_shell_errors(self) -> None:
+        ffprobe = self.tools_bin / "ffprobe"
+        folder = self.root / "a-folder"
+        folder.mkdir()
+        cases = {
+            "wrapper is a folder": lambda: (ffprobe.unlink(), ffprobe.mkdir()),
+            "target is a folder": lambda: write_wrapper(ffprobe, folder),
+            "empty executable": lambda: (ffprobe.write_text("", encoding="utf-8"), ffprobe.chmod(0o755)),
+            "exec line without quotes": lambda: write_program(ffprobe, f"exec {self.root / 'gone'} \"$@\"\n"),
+        }
+        for name, make in cases.items():
+            with self.subTest(case=name):
+                if ffprobe.is_dir():
+                    ffprobe.rmdir()
+                write_wrapper(ffprobe, self.ffmpeg_full / "ffprobe")
+                make()
+                result = self.check()
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("broken   wrapper ffprobe", result.stdout)
+                self.assertNotIn("read error", result.stderr)
+                self.assertNotIn("unbound", result.stderr)
+                self.assertIn("check done: 1 missing", result.stdout)
+
+    def test_wrappers_that_call_each_other_do_not_hang(self) -> None:
+        for name, setup in (("ffmpeg calls itself", (("ffmpeg", "ffmpeg"),)),
+                            ("ffmpeg and ffprobe call each other", (("ffmpeg", "ffprobe"), ("ffprobe", "ffmpeg")))):
+            with self.subTest(case=name):
+                for wrapper, target in setup:
+                    write_wrapper(self.tools_bin / wrapper, self.tools_bin / target)
+                result = self.check(timeout=20)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("broken   wrapper ffmpeg: forwards to itself or to another wrapper", result.stdout)
+                self.assertIn("skipped  ffmpeg filter check", result.stdout)
+
+    def test_symlink_to_the_real_program_is_broken_and_the_install_step_fixes_it(self) -> None:
+        wrapper = self.tools_bin / "ffmpeg"
+        wrapper.unlink()
+        wrapper.symlink_to(self.ffmpeg_full / "ffmpeg")
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("broken   wrapper ffmpeg: no exec", result.stdout)
+        written = run_write_wrappers(self, self.env)
+        self.assertEqual(written.returncode, 0, written.stdout + written.stderr)
+        again = self.check()
+        self.assertEqual(again.returncode, 0, again.stdout)
+        self.assertIn("check done: 0 missing", again.stdout)
+
+    def test_program_path_with_a_dollar_sign_is_broken(self) -> None:
+        odd = write_program(self.root / "full$x" / "bin" / "ffprobe")
+        write_wrapper(self.tools_bin / "ffprobe", odd)
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("broken   wrapper ffprobe: the program path has", result.stdout)
+
+    def test_wrapper_pointing_at_the_wrong_program_is_broken(self) -> None:
+        wrapper = self.tools_bin / "ffprobe"
+        wrapper.unlink()
+        wrapper.symlink_to(self.tools_bin / "ffmpeg")  # ffprobe would run ffmpeg
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn(f"broken   wrapper ffprobe: forwards to {self.ffmpeg_full / 'ffmpeg'}, but the install step "
+                      f"points it at {self.ffmpeg_full / 'ffprobe'}", result.stdout)
+
+    def test_program_that_forks_is_stopped_with_its_children(self) -> None:
+        wrapper = self.tools_bin / "ffmpeg"
+        cases = {
+            "a child keeps running": "sleep 37\necho late\n",
+            "calls the wrapper again without exec": (f'n=${{DEPTH:-0}}\nif [ "$n" -lt 20 ]; then DEPTH=$((n+1)) "{wrapper}" "$@"; fi\n'
+                                                     "sleep 37\n"),
+        }
+        self.env["VIDEO_TOOLS_CHECK_TIMEOUT"] = "2"
+        for name, body in cases.items():
+            with self.subTest(case=name):
+                write_program(self.ffmpeg_full / "ffmpeg", body)
+                result = self.check(timeout=15)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("broken   ffmpeg gave no filter list within 2 s", result.stdout)
+                left = subprocess.run(["pgrep", "-f", "^sleep 37$"], capture_output=True, text=True, check=False)
+                self.assertEqual(left.stdout.strip(), "", "children of the timed-out ffmpeg are still running")
+
+    def test_bad_timeout_values_fall_back_to_20_with_a_warning(self) -> None:
+        for value in ("abc", "-1", "0", "1.5", "07x"):
+            with self.subTest(value=value):
+                self.env["VIDEO_TOOLS_CHECK_TIMEOUT"] = value
+                result = self.check()
+                self.assertEqual(result.returncode, 0, result.stdout)  # a healthy ffmpeg is still ok
+                self.assertIn(f"warn     VIDEO_TOOLS_CHECK_TIMEOUT='{value}'", result.stdout)
+                self.assertIn("using 20", result.stdout)
+
+    def test_hard_link_to_the_real_program_is_broken_and_the_install_step_fixes_it(self) -> None:
+        wrapper = self.tools_bin / "ffmpeg"
+        wrapper.unlink()
+        os.link(self.ffmpeg_full / "ffmpeg", wrapper)
+        before = (self.ffmpeg_full / "ffmpeg").read_text(encoding="utf-8")
+        self.assertEqual(self.check().returncode, 1)
+        written = run_write_wrappers(self, self.env)
+        self.assertEqual(written.returncode, 0, written.stdout + written.stderr)
+        self.assertEqual((self.ffmpeg_full / "ffmpeg").read_text(encoding="utf-8"), before)
+        self.assertIn(f'exec "{self.ffmpeg_full / "ffmpeg"}" "$@"', wrapper.read_text(encoding="utf-8"))
+        again = self.check()
+        self.assertEqual(again.returncode, 0, again.stdout)
+
+    def test_whisper_wrapper_linked_to_the_real_program_still_finds_it(self) -> None:
+        real = write_program(self.root / "realbin" / "whisper-cli")
+        wrapper = self.tools_bin / "whisper-cli"
+        wrapper.unlink()
+        wrapper.symlink_to(real)
+        self.env["WHISPER_CLI_BREW"] = str(self.root / "no-brew" / "whisper-cli")
+        self.env["PATH"] = f"{self.tools_bin}:{real.parent}:{self.env['PATH']}"
+        result = self.check()
+        self.assertIn("ok       whisper.cpp (whisper-cli)", result.stdout)
+        self.assertIn("broken   wrapper whisper-cli: no exec", result.stdout)
+        written = run_write_wrappers(self, self.env)
+        self.assertEqual(written.returncode, 0, written.stdout + written.stderr)
+        self.assertIn(f'exec "{real}" "$@"', wrapper.read_text(encoding="utf-8"))
+        self.assertEqual(self.check().returncode, 0)
+
+    def test_program_that_calls_the_wrapper_back_times_out_instead_of_hanging(self) -> None:
+        # one level further than the wrapper itself: ffmpeg-full's ffmpeg execs our wrapper again
+        write_program(self.ffmpeg_full / "ffmpeg", f'exec "{self.tools_bin / "ffmpeg"}" "$@"\n')
+        self.env["VIDEO_TOOLS_CHECK_TIMEOUT"] = "2"
+        result = self.check(timeout=15)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("broken   ffmpeg gave no filter list within 2 s", result.stdout)
+
+
+class WriteWrappersRefusesLoops(unittest.TestCase):
+    """write_wrappers 不寫指到自己（同一個檔，換個路徑也算）的轉接，也不透過連結蓋掉真程式。"""
+
+    def run_write_wrappers(self, env: dict, prelude: str = "") -> subprocess.CompletedProcess:
+        return run_write_wrappers(self, env, prelude)
+
+    def setUp(self) -> None:
+        self.root = Path(tempfile.mkdtemp(prefix="vpa-r5-ww-root-"))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.bin = self.root / "python-tools" / "bin"
+        self.bin.mkdir(parents=True)
+        whisper = write_program(self.root / "brew-whisper" / "whisper-cli")
+        self.env = {"PATH": "/usr/bin:/bin", "HOME": str(self.root), "CODEX_HOME": str(self.root / ".codex"),
+                    "PYTHON_TOOLS_HOME": str(self.root / "python-tools"),
+                    "WHISPER_CLI_BREW": str(whisper), "MACWHISPER_MW": str(self.root / "no-mw")}
+
+    def test_install_step_without_any_whisper_cli_does_not_end_with_0(self) -> None:
+        env = dict(self.env, WHISPER_CLI_BREW=str(self.root / "no-whisper"), FFMPEG_FULL_BIN=str(self.full_bin()))
+        result = self.run_write_wrappers(env)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("whisper-cli binary is unavailable", result.stdout)
+        self.assertTrue((self.bin / "ffmpeg").is_file())  # the others are still written
+
+    def test_target_that_is_the_wrapper_itself_is_not_written(self) -> None:
+        program = write_program(self.bin / "ffmpeg", "echo real ffmpeg\n")
+        write_program(self.bin / "ffprobe", "echo real ffprobe\n")
+        before = program.read_text(encoding="utf-8")
+        result = self.run_write_wrappers(dict(self.env, FFMPEG_FULL_BIN=str(self.bin)))
+        self.assertEqual(program.read_text(encoding="utf-8"), before, result.stdout + result.stderr)
+        self.assertIn("not writing wrapper ffmpeg", result.stdout)
+
+    def full_bin(self) -> Path:
+        full = self.root / "ffmpeg-full" / "bin"
+        write_program(full / "ffmpeg", "echo real ffmpeg\n")
+        write_program(full / "ffprobe", "echo real ffprobe\n")
+        return full
+
+    def test_symlink_to_the_real_program_is_replaced_by_a_normal_wrapper(self) -> None:
+        full = self.full_bin()
+        program = full / "ffmpeg"
+        (self.bin / "ffmpeg").symlink_to(program)  # the wrapper path already points at the real program
+        before = program.read_text(encoding="utf-8")
+        result = self.run_write_wrappers(dict(self.env, FFMPEG_FULL_BIN=str(full)))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(program.read_text(encoding="utf-8"), before)
+        wrapper = self.bin / "ffmpeg"
+        self.assertFalse(wrapper.is_symlink())
+        self.assertIn(f'exec "{program}" "$@"', wrapper.read_text(encoding="utf-8"))
+
+    def test_symlink_to_a_folder_is_replaced_not_followed(self) -> None:
+        full = self.full_bin()
+        folder = self.root / "somedir"
+        folder.mkdir()
+        (self.bin / "ffprobe").symlink_to(folder)
+        result = self.run_write_wrappers(dict(self.env, FFMPEG_FULL_BIN=str(full)))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        wrapper = self.bin / "ffprobe"
+        self.assertTrue(wrapper.is_file() and not wrapper.is_symlink())
+        self.assertIn(f'exec "{full / "ffprobe"}" "$@"', wrapper.read_text(encoding="utf-8"))
+        self.assertEqual(list(folder.iterdir()), [])
+
+    @unittest.skipUnless(shutil.which("chflags"), "需要 chflags（macOS）")
+    def test_a_locked_wrapper_is_reported_and_the_others_are_still_written(self) -> None:
+        full = self.full_bin()
+        locked = write_program(self.bin / "ffmpeg", "echo old\n")
+        subprocess.run(["chflags", "uchg", str(locked)], check=True)
+        self.addCleanup(subprocess.run, ["chflags", "nouchg", str(locked)], check=False)
+        result = self.run_write_wrappers(dict(self.env, FFMPEG_FULL_BIN=str(full)))
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("could not write wrapper ffmpeg", result.stdout)
+        self.assertEqual([p.name for p in self.bin.iterdir() if p.name.startswith(".")], [])  # no temp left
+        self.assertIn(f'exec "{full / "ffprobe"}" "$@"', (self.bin / "ffprobe").read_text(encoding="utf-8"))
+
+    def test_wrappers_are_755_under_a_strict_umask(self) -> None:
+        full = self.full_bin()
+        result = self.run_write_wrappers(dict(self.env, FFMPEG_FULL_BIN=str(full)), prelude="umask 077\n")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.bin / "ffmpeg").stat().st_mode & 0o777, 0o755)
+
+    def test_program_paths_a_wrapper_cannot_quote_are_refused(self) -> None:
+        for odd in ("full$x", 'a"b', "back`tick", "back\\slash"):
+            with self.subTest(folder=odd):
+                full = self.root / odd / "bin"
+                write_program(full / "ffmpeg")
+                write_program(full / "ffprobe")
+                for name in ("ffmpeg", "ffprobe"):
+                    if (self.bin / name).exists():
+                        (self.bin / name).unlink()
+                result = self.run_write_wrappers(dict(self.env, FFMPEG_FULL_BIN=str(full)))
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("not writing wrapper ffmpeg: the program path has", result.stdout)
+                self.assertFalse((self.bin / "ffmpeg").exists())
+
+
+class SetupDocMatchesTheOutput(unittest.TestCase):
+    def test_setup_names_both_markers_the_check_prints(self) -> None:
+        text = (SCRIPTS.parent / "references" / "setup.md").read_text(encoding="utf-8")
+        script = INSTALLER.read_text(encoding="utf-8")
+        for marker in ("missing", "broken"):
+            with self.subTest(marker=marker):
+                self.assertIn(f"印 `{marker}`", text)
+                self.assertIn(f"{marker}  ", script)
+        # 濾鏡檢查有時間上限，文件要照實說（不是只靠跳過）
+        self.assertIn("VIDEO_TOOLS_CHECK_TIMEOUT", text)
+        self.assertIn("VIDEO_TOOLS_CHECK_TIMEOUT", script)
+
+
+class KeyLength(unittest.TestCase):
+    def test_a_bare_prefix_short_value_or_sample_text_is_refused(self) -> None:
+        samples = ("gsk_", "gsk_xxx", "gsk_your_api_key_here", "gsk_YOUR_GROQ_API_KEY", "gsk_" + "." * 16,
+                   "gsk_" + "-" * 16, "gsk_YOURAPIKEYHERE123456", "gsk_TESTONLY_example_1234")  # fake test keys, secret-scan: allow
+        for raw in samples:
+            with self.subTest(raw=raw[:12]), self.assertRaises(transcribe_groq.KeyFormatError) as caught:
+                transcribe_groq.extract_key(raw)
+            if len(raw) > 6:  # the message never repeats the value
+                self.assertNotIn(raw[4:], str(caught.exception))
+
+    def test_a_key_of_the_real_shape_passes(self) -> None:
+        real_shape = "gsk_" + "Ab3dE6gH9jK2" * 4 + "mN5p"  # 52 random-looking characters, fake, secret-scan: allow
+        self.assertEqual(transcribe_groq.extract_key(f"GROQ_API_KEY={real_shape}\n"), real_shape)
+
+    def test_check_key_does_not_say_ok_for_the_prefix_alone(self) -> None:
+        home = Path(tempfile.mkdtemp(prefix="vpa-r5-key-"))
+        self.addCleanup(shutil.rmtree, home, True)
+        env = dict(os.environ, HOME=str(home), GROQ_API_KEY="gsk_")
+        done = subprocess.run([sys.executable, str(SCRIPTS / "transcribe_groq.py"), "--check-key"], env=env,
+                              capture_output=True, text=True, stdin=subprocess.DEVNULL, check=False)
+        self.assertEqual(done.returncode, transcribe_groq.EXIT_NO_KEY, done.stdout + done.stderr)
+        self.assertNotIn("Groq key: ok", done.stdout)
+
+
+class ShortKeysAreFullyMasked(unittest.TestCase):
+    """mask_key 以前一律留前 4 碼：4 個字元以下的值等於整串露出來。"""
+
+    def test_short_values_show_only_stars_and_length(self) -> None:
+        for key in ("gsk_", "gsk_A", "gsk_Ab", "gsk_Ab9", "gsk_Ab9x"):  # fake test key, secret-scan: allow
+            with self.subTest(length=len(key)):
+                masked = transcribe_groq.mask_key(f"[ERR] token=<{key}> end", key)
+                self.assertEqual(masked, f"[ERR] token=<***（{len(key)} 字元）> end")
+
+    def test_long_values_keep_the_four_character_prefix(self) -> None:
+        key = "gsk_TESTONLYabcdefghijklmnop0123456789"  # fake test key, secret-scan: allow
+        masked = transcribe_groq.mask_key(f"Bearer {key}", key)
+        self.assertEqual(masked, "Bearer gsk_…")
+        self.assertNotIn(key[4:], masked)
+
+
+
+def srt(*cues: tuple[str, str]) -> str:
+    return "\n\n".join(f"{n}\n{tc}\n{text}" for n, (tc, text) in enumerate(cues, start=1)) + "\n"
+
+
+BODY = srt(("00:00:00,500 --> 00:00:02,000", "正片第一句"), ("00:00:02,200 --> 00:00:59,000", "正片最後一句"))
+
+
+class IntroAndShift(unittest.TestCase):
+    """成片前面接了片頭（例如精華快剪）：字幕要整段往後移片頭長度，--intro 擋下沒移的。"""
+
+    def setUp(self) -> None:
+        self.dir = Path(tempfile.mkdtemp(prefix="vpa-r5-intro-"))
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.body = self.dir / "body.srt"
+        self.body.write_text(BODY, encoding="utf-8")
+
+    def shift(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(SCRIPTS / "shift_srt.py"), *args], capture_output=True,
+                              text=True, stdin=subprocess.DEVNULL, check=False)
+
+    def validate(self, path: Path, video_seconds: float | None = None, **kwargs) -> tuple[int, str]:
+        out = io.StringIO()
+        video = self.dir / "final.mp4" if video_seconds is not None else None
+        with mock.patch.object(validate_srt, "media_duration", return_value=video_seconds), redirect_stdout(out):
+            code = validate_srt.validate(path, path, video, **kwargs)
+        return code, out.getvalue()
+
+    def test_shift_moves_every_cue_and_keeps_the_text(self) -> None:
+        out = self.dir / "body.shifted.srt"
+        done = self.shift(str(self.body), "--shift", "12.5", "--out", str(out))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(out.read_text(encoding="utf-8"),
+                         srt(("00:00:13,000 --> 00:00:14,500", "正片第一句"),
+                             ("00:00:14,700 --> 00:01:11,500", "正片最後一句")))
+        self.assertEqual(self.body.read_text(encoding="utf-8"), BODY)  # 原檔不動
+
+    def test_prepend_puts_the_intro_subtitles_first_and_renumbers(self) -> None:
+        intro = self.dir / "intro.srt"
+        intro.write_text(srt(("00:00:00,000 --> 00:00:12,400", "精華金句")), encoding="utf-8")
+        out = self.dir / "final.srt"
+        done = self.shift(str(self.body), "--shift", "12.5", "--prepend", str(intro), "--out", str(out))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        text = out.read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("1\n00:00:00,000 --> 00:00:12,400\n精華金句\n\n2\n00:00:13,000"), text)
+        self.assertIn("3\n00:00:14,700 --> 00:01:11,500\n正片最後一句", text)
+
+    def test_bad_inputs_stop_with_code_2(self) -> None:
+        late = self.dir / "late-intro.srt"
+        late.write_text(srt(("00:00:00,000 --> 00:00:14,000", "太長")), encoding="utf-8")
+        cases = {
+            "intro subtitles run past the intro": ("--shift", "12.5", "--prepend", str(late), "--out", str(self.dir / "o1.srt")),
+            "negative shift": ("--shift", "-1", "--out", str(self.dir / "o2.srt")),
+            "not a number": ("--shift", "nan", "--out", str(self.dir / "o4.srt")),
+            "out is the input": ("--shift", "1", "--out", str(self.body)),
+            "missing input": ("--shift", "1", "--out", str(self.dir / "o3.srt")),
+        }
+        for name, args in cases.items():
+            with self.subTest(case=name):
+                source = str(self.dir / "nope.srt") if name == "missing input" else str(self.body)
+                done = self.shift(source, *args)
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertTrue("[ERR]" in done.stderr or "--shift" in done.stderr, done.stderr)
+                self.assertNotIn("Traceback", done.stderr)
+        self.assertEqual(self.body.read_text(encoding="utf-8"), BODY)
+
+    def test_intro_check_catches_subtitles_that_were_not_shifted(self) -> None:
+        code, out = self.validate(self.body, 71.5, intro_seconds=12.5)
+        self.assertEqual(code, 1)
+        self.assertIn("shift_srt.py --shift 12.5", out)
+
+    def test_shifted_subtitles_pass_the_intro_check(self) -> None:
+        shifted = self.dir / "body.shifted.srt"
+        self.assertEqual(self.shift(str(self.body), "--shift", "12.5", "--out", str(shifted)).returncode, 0)
+        code, out = self.validate(shifted, 71.5, intro_seconds=12.5)
+        self.assertEqual(code, 0, out)
+
+    def test_cli_takes_intro_and_refuses_a_negative_one(self) -> None:
+        base = [sys.executable, str(SCRIPTS / "validate_srt.py"), "--raw", str(self.body), "--clean", str(self.body)]
+        ok = subprocess.run(base + ["--intro", "0.5"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+        bad = subprocess.run(base + ["--intro", "-3"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        self.assertEqual(bad.returncode, 2)
+
+    def test_long_silent_tail_warns_without_changing_the_result(self) -> None:
+        # 正片 59 秒的字幕配上 85 秒的成片（前面接了 26 秒卻沒移）：最後一段之後還有 26 秒
+        code, out = self.validate(self.body, 85.0)
+        self.assertEqual(code, 0)
+        self.assertIn("[WARN]", out)
+        self.assertIn("shift_srt.py", out)
+
+    def test_out_that_is_the_input_under_another_name_is_refused(self) -> None:
+        twin = self.dir / "twin.srt"
+        os.link(self.body, twin)
+        targets = {"hard link": twin}
+        upper = self.dir / "BODY.srt"
+        if upper.exists():  # 不分大小寫的檔案系統（macOS 預設）才測得到
+            targets["other case"] = upper
+        for name, out in targets.items():
+            with self.subTest(case=name):
+                done = self.shift(str(self.body), "--shift", "5", "--out", str(out))
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertEqual(self.body.read_text(encoding="utf-8"), BODY)
+
+    def test_empty_input_huge_shift_and_unwritable_out_stop_with_a_message(self) -> None:
+        empty = self.dir / "empty.srt"
+        empty.write_text("", encoding="utf-8")
+        cases = {
+            "no cues": (str(empty), "--shift", "5", "--out", str(self.dir / "e.srt")),
+            "past 99 hours": (str(self.body), "--shift", "360000", "--out", str(self.dir / "big.srt")),
+            "folder missing": (str(self.body), "--shift", "5", "--out", str(self.dir / "nodir" / "x.srt")),
+        }
+        for name, args in cases.items():
+            with self.subTest(case=name):
+                done = self.shift(*args)
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertIn("[ERR]", done.stderr)
+                self.assertNotIn("Traceback", done.stderr)
+                self.assertFalse(Path(args[-1]).exists())
+
+    def test_intro_cue_a_little_past_the_intro_is_trimmed_so_the_result_validates(self) -> None:
+        intro = self.dir / "intro.srt"
+        intro.write_text(srt(("00:00:00,000 --> 00:00:12,540", "精華")), encoding="utf-8")
+        out = self.dir / "final.srt"
+        done = self.shift(str(self.body), "--shift", "12.5", "--prepend", str(intro), "--out", str(out))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("00:00:00,000 --> 00:00:12,500", out.read_text(encoding="utf-8"))
+        code, text = self.validate(out)
+        self.assertEqual(code, 0, text)
+
+    def test_intro_message_warns_against_shifting_a_merged_file_again(self) -> None:
+        intro = self.dir / "intro.srt"
+        intro.write_text(srt(("00:00:00,000 --> 00:00:12,000", "精華")), encoding="utf-8")
+        merged = self.dir / "merged.srt"
+        done = self.shift(str(self.body), "--shift", "12.5", "--prepend", str(intro), "--out", str(merged))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        code, out = self.validate(merged, intro_seconds=12.5)
+        self.assertEqual(code, 1)
+        self.assertIn("--prepend", out)
+        self.assertIn("不要帶 --intro", out)
+
+    def test_intro_subtitles_a_little_long_are_trimmed_within_the_tolerance(self) -> None:
+        intro = self.dir / "intro.srt"
+        intro.write_text(srt(("00:00:00,000 --> 00:00:12,700", "精華")), encoding="utf-8")  # 0.2 s past a 12.5 s intro
+        out = self.dir / "final.srt"
+        done = self.shift(str(self.body), "--shift", "12.5", "--prepend", str(intro), "--out", str(out))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("00:00:00,000 --> 00:00:12,500", out.read_text(encoding="utf-8"))
+        self.assertEqual(self.validate(out)[0], 0)
+        intro.write_text(srt(("00:00:00,000 --> 00:00:12,900", "精華")), encoding="utf-8")  # 0.4 s past
+        too_long = self.shift(str(self.body), "--shift", "12.5", "--prepend", str(intro), "--out", str(self.dir / "f2.srt"))
+        self.assertEqual(too_long.returncode, 2)
+        self.assertIn("長 0.400 秒", too_long.stderr)
+        self.assertIn("--intro-tolerance", too_long.stderr)
+        widened = self.shift(str(self.body), "--shift", "12.5", "--prepend", str(intro), "--intro-tolerance", "0.5",
+                             "--out", str(self.dir / "f3.srt"))
+        self.assertEqual(widened.returncode, 0, widened.stderr)
+
+    def test_intro_zero_still_warns_about_a_long_tail(self) -> None:
+        # 0 秒片頭等於沒有片頭：片頭檢查不做，片尾提醒照常
+        code, out = self.validate(self.body, 85.0, intro_seconds=0.0)
+        self.assertEqual(code, 0)
+        self.assertIn("[WARN]", out)
+
+    def test_no_tail_warning_once_intro_is_given(self) -> None:
+        shifted = self.dir / "body.shifted.srt"
+        self.assertEqual(self.shift(str(self.body), "--shift", "26", "--out", str(shifted)).returncode, 0)
+        code, out = self.validate(shifted, 120.0, intro_seconds=26.0)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("[WARN]", out)
+
+    def test_scripts_run_in_isolated_mode(self) -> None:
+        for args in (["validate_srt.py", "--raw", str(self.body), "--clean", str(self.body)],
+                     ["shift_srt.py", str(self.body), "--shift", "1", "--out", str(self.dir / "iso.srt")]):
+            with self.subTest(script=args[0]):
+                done = subprocess.run([sys.executable, "-I", str(SCRIPTS / args[0]), *args[1:]], capture_output=True,
+                                      text=True, stdin=subprocess.DEVNULL, check=False)
+                self.assertEqual(done.returncode, 0, done.stderr[-400:])
+
+    def test_a_normal_end_screen_does_not_warn(self) -> None:
+        # YouTube 片尾畫面最長 20 秒：最後一段之後 20 秒不提醒
+        code, out = self.validate(self.body, 79.0)
+        self.assertEqual(code, 0)
+        self.assertNotIn("[WARN]", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_REVIEW_ROUND5_PY_94A5373D86
 
 # video-processing-automation/tests/test_subtitle_checks.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_subtitle_checks.py")"

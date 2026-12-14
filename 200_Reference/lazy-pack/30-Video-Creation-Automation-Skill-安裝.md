@@ -1827,8 +1827,9 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-a1-s
 | :-- | :-- | :-- |
 | 素材檢查、代理檔 | ffprobe、ffmpeg（`type-defaults.md` Type 04〈真人出鏡版〉） | 螢幕錄影與口播都轉 30 fps H.264 代理檔再剪 |
 | 去停頓 | `video-processing-automation/scripts/smart_cut.py` | `--margin 0.5s`：保留思考停頓，只剪約 1 秒以上的空白。螢幕錄影和鏡頭是兩個檔時，先把兩條對齊合成一支（鏡頭縮成圓形疊上去、聲音用鏡頭那條）再剪，不要只剪其中一條 |
-| 逐字稿 | `video-processing-automation/scripts/transcribe_preferred.py --traditional --raw-json` | 使用者自己的口播走預設路線 |
-| 字幕檔切段 | `video-processing-automation/scripts/resegment.py`（`--max-chars 17 --soft-chars 10 --max-dur 2.7`），再人工刪口語贅字 | 不加標點，並列詞用「、」 |
+| 逐字稿 | `video-processing-automation/scripts/transcribe_preferred.py --traditional --raw-json` | 使用者自己的口播走預設路線；對去停頓後剪好的那支轉，不拿原片的逐字稿 |
+| 字幕檔切段 | `video-processing-automation/scripts/resegment.py`（`--max-chars 17 --soft-chars 10 --max-dur 2.7`），再人工刪口語贅字 | 不加標點，並列詞用「、」；刪贅字只改字，不動段數與時間碼 |
+| 字幕對片檢查 | `video-processing-automation/scripts/validate_srt.py --raw <切段後的 SRT> --clean <刪完贅字的 SRT> --video <剪好的片>` | 每次改完字幕都重跑，結束代碼 0 才交；最後一段超出片長會以 1 停下，代表字幕是對剪接前的原片轉的，要對剪好的片重新轉錄。它只看片尾，中間錯位抓不到，交片前仍抽看幾段畫面對字幕 |
 | 英文字幕 | Agent 逐段翻譯，沿用中文時間碼 | 每段 6–8 字，交片前請人抽看 |
 | 圓形角落鏡頭 | HyperFrames：口播 `<video>` 外層 `border-radius: 50%; overflow: hidden` | 直徑約 13% 寬、右下角 |
 | 章節進度列 | 手寫 HTML（依章節時間碼分段、目前章亮起） | 時間碼和說明欄同一份 |
@@ -1841,7 +1842,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-a1-s
 
 - 角落鏡頭全片都是同一個圓、同一個位置；章節進度列的章名和說明欄時間碼一致。
 - 螢幕錄影裡的字在 1080p 下讀得到；私人資料打了馬賽克。
-- 字幕檔每段一行、不超過約 17 字，沒有段尾標點；英文軌（有做的話）和中文時間碼一致。
+- 字幕檔每段一行、不超過約 17 字，沒有段尾標點；英文軌（有做的話）和中文時間碼一致；交出去的就是最後一次 `validate_srt.py --video <剪好的片>` 通過的那份。
 - 交片說明列出選了風格 A1、品牌欄的值，以及還是 TBD 的項目。
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_LONG_STYLE_A1_SCREEN_TALK_MD_83C692247E
 
@@ -1915,7 +1916,8 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-a2-l
 | 效果 | 用什麼做 | 參數與注意 |
 | :-- | :-- | :-- |
 | 去停頓、跳剪 | `video-processing-automation/scripts/smart_cut.py`（`--margin 0.1s` 起，要帶單位 s） | 剪完超過 0.6 秒的空白每分鐘不超過 1 次 |
-| 逐字稿與字幕 | `transcribe_preferred.py --traditional --raw-json` → `resegment.py`（`--max-chars 15 --soft-chars 10 --max-dur 3.3`），再刪口語贅字 | 不加標點 |
+| 逐字稿與字幕 | `transcribe_preferred.py --traditional --raw-json` → `resegment.py`（`--max-chars 15 --soft-chars 10 --max-dur 3.3`），再刪口語贅字 | 不加標點；對去停頓後剪好的那支轉（走人聲軌剪點時，字幕檔照同一組時間剪）；刪贅字只改字，不動段數與時間碼 |
+| 字幕對片檢查 | `video-processing-automation/scripts/validate_srt.py --raw <切段後的 SRT> --clean <刪完贅字的 SRT> --video <剪好的片>` | 每次改完字幕都重跑，結束代碼 0 才交；最後一段超出片長會以 1 停下，代表字幕是對剪接前的原片轉的，要對剪好的片重新轉錄。它只看片尾，中間錯位抓不到，交片前仍抽看幾段畫面對字幕 |
 | 燒錄字幕 | HyperFrames 字幕改成本風格樣式，或直接用 ffmpeg `subtitles` 濾鏡（已實測）：`force_style='FontName=Noto Sans TC,FontSize=19,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H70000000,BackColour=&H80000000,BorderStyle=1,Outline=0.5,Shadow=1,MarginV=26,Alignment=2'` | `FontSize=19, MarginV=26` 量到字高約 42 px、中心 87.7%；`FontSize=22, MarginV=24` 量到 48 px、88.0%（已實測），用後面這組；不要加 `original_size`（實測加了整條字幕不出現）。字型沒裝在系統時在 `subtitles=` 後面加 `:fontsdir=<字型資料夾>`，不然 libass 會不出聲地換成別的字型；燒完擷一格確認字型。`burn_subtitles_ffmpeg.py` 固定描邊、沒有陰影選項，做不出這個樣式 |
 | 章節卡 | 手寫 HTML（深底斜線紋理＋發光 SVG 圓框＋大號數字） | 圓框可以慢慢轉或呼吸 |
 | 圓角／圓形鏡頭 | HyperFrames `<video>` 外層 `border-radius`；或 ffmpeg（已實測）：章節卡做成整頁 PNG 用 `overlay=enable='between(t,起,迄)'` 疊在照常進行的畫面上，同一段畫面 `scale=384:216` 後和一張圓角白塊遮罩 `alphamerge`，再疊到卡片右下角 | 章節卡上用圓角矩形、教學段落用圓形；卡片疊在畫面上（不另外插一段靜音）時旁白不會斷 |
@@ -1926,7 +1928,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-a2-l
 ## 交片前檢查
 
 - 停頓剪乾淨、語速自然，沒有把句子剪斷。
-- 字幕每拍一行、約 10 字，沒有被角落鏡頭擋到；燒錄和上傳的字幕是同一份。
+- 字幕每拍一行、約 10 字，沒有被角落鏡頭擋到；燒錄和上傳的字幕是同一份，也就是最後一次 `validate_srt.py --video <剪好的片>` 通過的那份。
 - 實景素材都是使用者自己的或授權清楚的，沒有拿空景當證據。
 - 交片說明列出選了風格 A2、品牌欄的值，以及還是 TBD 的項目。
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_LONG_STYLE_A2_LIVE_TALK_MD_3E8518F34E
@@ -2116,10 +2118,11 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-c-ca
 | 效果 | 用什麼做 | 參數與注意 |
 | :-- | :-- | :-- |
 | 去停頓 | `smart_cut.py`（`--margin 0.1s` 起，要帶單位 s） | 剪完超過 0.6 秒的空白每分鐘不超過 1 次 |
-| 逐字稿與字幕 | `transcribe_preferred.py --traditional --raw-json` → `resegment.py`（`--max-chars 14 --soft-chars 10 --max-dur 2.5`），再刪口語贅字 | 不加標點 |
+| 逐字稿與字幕 | `transcribe_preferred.py --traditional --raw-json` → `resegment.py`（`--max-chars 14 --soft-chars 10 --max-dur 2.5`），再刪口語贅字 | 不加標點；對去停頓後剪好的那支轉；刪贅字只改字，不動段數與時間碼 |
+| 字幕對片檢查 | `video-processing-automation/scripts/validate_srt.py --raw <切段後的 SRT> --clean <刪完贅字的 SRT> --video <剪好的片>` | 每次改完字幕都重跑，結束代碼 0 才交；最後一段超出片長會以 1 停下，代表字幕是對剪接前的原片轉的，要對剪好的片重新轉錄。它只看片尾，中間錯位抓不到，交片前仍抽看幾段畫面對字幕。片頭接了本集精華快剪時：正片字幕先照這一列驗過，接好片頭後用 `video-processing-automation/scripts/shift_srt.py <要交的 SRT> --shift <精華秒數> --out <位移後的 SRT>` 整段往後移，再跑 `video-processing-automation/scripts/validate_srt.py --raw <位移後的 SRT> --clean <位移後的 SRT> --video <接好片頭的成片> --intro <精華秒數>`（忘了移會以 1 停下）；精華自己的字幕最後用 `shift_srt.py` 加 `--prepend <精華的 SRT>` 併進交付的整份 SRT，併好之後不帶 `--intro` 再跑一次 `video-processing-automation/scripts/validate_srt.py --raw <整份 SRT> --clean <整份 SRT> --video <接好片頭的成片>`，交付的就是那份 |
 | 燒錄字幕 | HyperFrames 字幕改成本風格樣式，或 `burn_subtitles_ffmpeg.py` | 白字無底框、中心約 92%、右緣不壓到鏡頭 |
 | 方形角落鏡頭 | HyperFrames `<video>` 外層固定框（不加圓角） | 約 20% 寬、右下角 |
-| 本集精華快剪 | `video-processing-automation/scripts/clip_cut.py` 剪出金句，再接在片頭 | 十幾秒內、三到五句 |
+| 本集精華快剪 | `video-processing-automation/scripts/clip_cut.py` 剪出金句，再接在片頭 | 十幾秒內、三到五句；接上之後正片字幕要整段往後移精華的長度（見上面〈字幕對片檢查〉） |
 | 圖卡、章節卡、進度條 | 手寫 HTML（深藍底、藍色元件） | 一頁一組東西 |
 | 配樂與混音 | `mix_audio.py --no-duck --target-lufs -14` | 先把配樂固定調到比人聲低約 25 LU（量到說話時低約 27 dB、空檔時低約 23 dB；`mix_audio.py` 的壓低模式約壓 8 dB，比量到的 4 dB 多） |
 | 驗證 | `verify_voice_delivery.py --loudness -14` | 真峰值不超過 −1.5 dB |
@@ -2128,7 +2131,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-c-ca
 
 - 角落鏡頭全片同一個方框、同一個位置，沒有擋到圖卡主角或字幕。
 - 每頁圖卡只有一組東西；章節卡的目前章節亮藍，和說明欄時間碼一致。
-- 字幕每拍一行、約 10 字，停頓剪乾淨。
+- 字幕每拍一行、約 10 字，停頓剪乾淨；交出去的字幕是最後一次 `validate_srt.py --video <剪好的片>` 通過的那份。
 - 交片說明列出選了風格 C、品牌欄的值，以及還是 TBD 的項目。
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_LONG_STYLE_C_CARD_PIP_MD_4569B3A71F
 
@@ -2623,6 +2626,8 @@ Excluded:
 2026-12-12 補齊：開工訪談加「一定要講到的」「不能出現的」兩題，`SCRIPT.md`
 多一節記這兩張清單，交付前逐項核對（`type-defaults.md`〈必講與禁出〉）。
 
+2026-12-14 晚上（Arry 指示修完當天所有問題）：`long-style-a1-screen-talk.md` 的字幕步驟補一列「字幕對片檢查」，用 `video-processing-automation/scripts/validate_srt.py --raw … --clean … --video <剪好的片>` 確認字幕配的是去停頓後的那支，擋下拿原片逐字稿配剪好的片；交片前檢查同步加一句。同一晚再掃全部 references，`long-style-a2-live-talk.md`、`long-style-c-card-pip.md`（另註明片頭接精華快剪時要對接好之後的成片）、`style-a-fast-cut.md` 照同一種寫法補上，Type 04〈真人出鏡版〉（短片與 Type 05 真人版共用）的轉字幕也寫明剪之前的逐字稿只拿來挑句子、要交的字幕對剪好的片重轉再驗證。風格 B、D 與知識型 D 的字幕從講稿切段、配的是合成旁白，沒有剪真人片這一步，不適用。片頭接東西的兩處（C 的本集精華快剪、Type 04 對談片的開場金句）改成「接片頭 → `shift_srt.py` 把正片字幕整段往後移片頭長度 → `validate_srt.py --intro <片頭秒數>` 再驗 → `--prepend` 併入片頭自己的字幕 → 不帶 `--intro` 再驗一次，交付那份」。本技能的 `SKILL.md` 沒有版本欄位，照既有慣例只在這裡記日期。
+
 ## Relationship To Video Processing Automation
 
 `video-processing-automation` starts from an existing raw or finished video file and creates
@@ -2731,6 +2736,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-a-fast-cu
 | 素材檢查、代理檔 | ffprobe、ffmpeg（`type-defaults.md`〈真人出鏡版〉剪接與組裝） | HDR 先轉 BT.709 SDR；要推近就留 1440×2560 以上 |
 | 逐字稿與 SRT | `video-processing-automation/scripts/transcribe_preferred.py --traditional --raw-json`（使用者自己的口播走預設路線；已實測本機 `--engine faster-whisper`） | 字幕一拍 0.7–0.9 秒、6–7 字，照〈字幕〉切 |
 | 去停頓、跳剪 | `video-processing-automation/scripts/smart_cut.py`（`--margin 0.1s` 起，要帶單位 s） | 剪完句間超過 0.25 秒的空白一支最多 1 次（參考片量到 0–1 次） |
+| 字幕對片檢查 | `video-processing-automation/scripts/validate_srt.py --raw <切段後、改字前的 SRT> --clean <要交的 SRT> --video <剪好的片>` | 剪之前轉的逐字稿只拿來挑句子，SRT 要對剪好的那支重轉；結束代碼 0 才交，最後一段超出片長（以 1 停下）就是拿了剪之前的字幕。它只看片尾，中間錯位仍要抽看 |
 | 換景別（近景↔特寫） | HyperFrames 外層容器 `scale`，或 registry 的 `yt-camera-move` | 剪點上直接跳到約 1.3 倍、不做推近動畫 |
 | 子母畫面的去背人像 | `npx hyperframes remove-background <片段>.mp4 -o person.webm`（已實測：CoreML 每格約 0.11 秒，一分鐘素材約 3–4 分鐘；輸出透明 VP9） | 只對要用子母畫面的片段做；疊在 `#FDFEFD`→`#EBF7F5` 漸層底，人像高約四成、偏右下；去背後看頭頂上方有沒有留下背景物件（例如頭後的架子），清法見 `hyperframes/references/remove-background.md`〈Cartoons and leftovers（本機）〉 |
 | 手機外框、介面卡 | registry `device-frame-stage`、`scroll-feed`，或手寫 HTML 卡片 | 介面要會動：捲動、進度條長出來、卡片浮出 |
@@ -2761,6 +2767,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-a-fast-cu
 
 ## 交片前檢查
 
+- 上傳的 SRT 是最後一次 `validate_srt.py --video <剪好的片>` 通過的那份。
 - 交片說明列出這次〈品牌欄〉的值，以及還是 TBD 的項目。
 - 關掉聲音看一遍：每拍字幕讀得完、沒被平台按鈕蓋住，強調拍不超過三成。
 - 字幕高度有跟著構圖換（近景與特寫底框下緣不低於 y 1248、上下分割約 50%、子母畫面中心約 y 1050），`npx hyperframes check` 沒有 `outside_safe_zone`。
@@ -3303,6 +3310,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
   - `SCRIPT.md` 寫成剪輯腳本：保留的句子與順序、剪點、要補的畫面（操作錄影、圖卡），字幕照實際講的話。
   - 錄好的話裡有沒有證據的主張（成果、數字、「大家都說」）：在剪輯腳本標出來，請使用者選剪掉、補素材，或重錄成清楚標明的個人經驗；字幕不改寫成和口播不一樣的意思。
 - 轉字幕：使用者為了公開這支短片自己錄的口播，照 `transcribe_preferred.py` 的預設路線走，交付時寫明實際用了哪個引擎。錄音裡有其他人（來賓、學員）或講到還沒公開的資料時，先問能不能上傳雲端，不行就改用本機 faster-whisper。轉字幕算讀素材，可以在 `SCRIPT.md` 之前做。
+  - 剪之前轉的逐字稿只拿來挑句子；要交的 SRT 對剪好的那支重轉（或照剪點把時間整段換算過），交之前跑 `video-processing-automation/scripts/validate_srt.py --raw <切段後、改字前的 SRT> --clean <要交的 SRT> --video <剪好的片>`，結束代碼 0 才交。最後一段超出片長（以 1 停下）就是拿了剪之前的字幕；它只看片尾，中間錯位仍要抽看畫面對字幕。
 - 剪接與組裝：
   - 先用 ffprobe 看素材的 `color_transfer`、`pix_fmt` 與幀率：`arib-std-b67`（HLG）或 `smpte2084`（PQ）是 HDR，10-bit 也要處理。先轉成 BT.709 SDR、`yuv420p`、固定 30 fps 的 H.264 代理檔再剪，例如 `-vf zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p -r 30 -c:v libx264 -crf 18 -g 30`。這台的 ffmpeg 有 `zscale` 與 `tonemap`，但還沒用 HDR 樣本實測，先抽一格和原檔比顏色。要裁切推近時，代理檔保留 1440×2560 以上。
   - 去停頓用 `smart_cut.py`，`--margin` 從 0.1s 試起；片長不到約 70 秒可以直接剪全片，不必另外試剪。剪完用 ffmpeg `silencedetect` 或逐字稿的詞間空白檢查，空白不超過風格檔的上限。
@@ -3320,7 +3328,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
   - 命令式的否定：「不要再花一整晚對報表」。
   - 直接送東西：「這份範本整包送你」。
   - 直接講成果數字：「我的○○已經超過兩萬人」（數字要是使用者自己的實際數字）。
-  - 對談片從來賓最有料或最有爭議的一句開場：從中段剪出來放在第一秒，再接回對談開頭。
+  - 對談片從來賓最有料或最有爭議的一句開場：從中段剪出來放在第一秒，再接回對談開頭。接好之後對談的字幕要整段往後移開場那句的長度：`video-processing-automation/scripts/shift_srt.py <對談的 SRT> --shift <開場秒數> --out <位移後的 SRT>`，再跑 `video-processing-automation/scripts/validate_srt.py --raw <位移後的 SRT> --clean <位移後的 SRT> --video <接好的成片> --intro <開場秒數>`，最後加 `--prepend <開場那句的 SRT>` 重跑 `shift_srt.py` 併成交付的整份，併好之後不帶 `--intro` 再跑一次 `video-processing-automation/scripts/validate_srt.py --raw <整份 SRT> --clean <整份 SRT> --video <接好的成片>`，交付的就是那份。
   - 問出受眾常見的痛點。
 - 結尾：可以看著鏡頭、指向留言區，講「留言○○，我把⋯傳給你」。這只能用在使用者真的會送出那份東西、也安排好怎麼送的時候，送的內容寫進貼文文案。
 
@@ -4234,6 +4242,133 @@ class RecordHtmlTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_RECORD_HTML_PY_DE738027C2
+
+# video-creation-automation/tests/test_reference_commands.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_reference_commands.py")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_reference_commands.py" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_REFERENCE_COMMANDS_PY_DB0F8E066C'
+"""references 裡借用 video-processing-automation 腳本的寫法要和腳本本身對得上。
+
+在技能資料夾執行：python3 -m unittest discover -s tests
+找不到同層的 video-processing-automation 技能時整組跳過。
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+import re
+import subprocess
+import sys
+import unittest
+
+SKILL = Path(__file__).resolve().parents[1]
+REFERENCES = SKILL / "references"
+SIBLING = SKILL.parent / "video-processing-automation"
+# 會把剪好的真人片配上轉錄字幕的流程：表格裡要有字幕對片檢查，交片前檢查也要點名
+STYLE_DOCS = ("long-style-a1-screen-talk.md", "long-style-a2-live-talk.md", "long-style-c-card-pip.md",
+              "style-a-fast-cut.md")
+TYPE_DEFAULTS = REFERENCES / "type-defaults.md"
+# 會在正片前面接東西（精華快剪、開場金句）的地方：字幕要整段往後移，再用 --intro 驗
+INTRO_FLOWS = (("long-style-c-card-pip.md", None), ("type-defaults.md", "### 真人出鏡版"))
+CODE_SPAN = re.compile(r"`([^`]*\b(validate_srt|shift_srt)\.py[^`]*)`")
+BORROWED = re.compile(r"video-processing-automation/scripts/([A-Za-z0-9_]+\.py)")
+
+
+def validate_line(text: str) -> str | None:
+    for line in text.splitlines():
+        if "validate_srt.py --raw" in line:
+            return line
+    return None
+
+
+def commands(line: str) -> list[tuple[str, str]]:
+    """一行裡每個寫了 validate_srt.py／shift_srt.py 的 code span：[(腳本名, span), ...]。"""
+    return [(m.group(2) + ".py", m.group(1)) for m in CODE_SPAN.finditer(line)]
+
+
+def section(text: str, heading: str) -> str:
+    after = text.split(heading + "\n", 1)[1]
+    level = heading.split(" ", 1)[0]
+    for line in after.splitlines():
+        if line.startswith("#") and line.split(" ", 1)[0] in ("#", "##", level):
+            return after.split("\n" + line + "\n", 1)[0]
+    return after
+
+
+@unittest.skipUnless(SIBLING.is_dir(), "沒有同層的 video-processing-automation")
+class BorrowedScriptsMatch(unittest.TestCase):
+    def test_every_borrowed_script_exists(self) -> None:
+        for doc in sorted(REFERENCES.glob("*.md")):
+            for name in BORROWED.findall(doc.read_text(encoding="utf-8")):
+                with self.subTest(doc=doc.name, script=name):
+                    self.assertTrue((SIBLING / "scripts" / name).is_file())
+
+    def help_text(self, script: str) -> str:
+        return subprocess.run([sys.executable, str(SIBLING / "scripts" / script), "--help"],
+                              capture_output=True, text=True, check=True, stdin=subprocess.DEVNULL).stdout
+
+    def check_flags(self, line: str) -> None:
+        spans = commands(line)
+        self.assertTrue(spans, line)
+        validations = [span for script, span in spans if script == "validate_srt.py"]
+        self.assertTrue(any("--video <剪好的片>" in span for span in validations), line)
+        for script, span in spans:
+            if script == "validate_srt.py":
+                for flag in ("--raw", "--clean"):  # 必填參數一個都不能漏
+                    self.assertIn(flag, span)
+            if script == "shift_srt.py" and "--shift" in span:
+                for flag in ("--shift", "--out"):
+                    self.assertIn(flag, span)
+            # 寫在文件裡的每個參數，那支腳本都要真的收
+            shown = self.help_text(script)
+            for flag in sorted(set(re.findall(r"(--[a-z][a-z-]*)", span))):
+                with self.subTest(script=script, flag=flag):
+                    self.assertIn(flag, shown)
+
+    def test_styles_check_subtitles_against_the_cut_video(self) -> None:
+        for name in STYLE_DOCS:
+            with self.subTest(doc=name):
+                text = (REFERENCES / name).read_text(encoding="utf-8")
+                line = validate_line(text)
+                self.assertIsNotNone(line, f"{name} 的字幕步驟要有 validate_srt.py 的檢查")
+                self.assertTrue(line.startswith("| 字幕對片檢查 |"), line)
+                self.check_flags(line)
+
+    def test_styles_delivery_check_names_the_last_passing_validation(self) -> None:
+        for name in STYLE_DOCS:
+            with self.subTest(doc=name):
+                delivery = section((REFERENCES / name).read_text(encoding="utf-8"), "## 交片前檢查")
+                self.assertIn("validate_srt.py --video <剪好的片>", delivery)
+
+    def test_live_action_flow_validates_before_delivery(self) -> None:
+        # Type 04〈真人出鏡版〉是短片與 Type 05 真人版共用的流程
+        part = section(TYPE_DEFAULTS.read_text(encoding="utf-8"), "### 真人出鏡版")
+        line = validate_line(part)
+        self.assertIsNotNone(line, "Type 04〈真人出鏡版〉要寫字幕對片檢查")
+        self.check_flags(line)
+
+    def test_flows_that_prepend_an_intro_shift_then_check_with_intro(self) -> None:
+        for name, heading in INTRO_FLOWS:
+            with self.subTest(doc=name):
+                text = (REFERENCES / name).read_text(encoding="utf-8")
+                if heading:
+                    text = section(text, heading)
+                lines = [line for line in text.splitlines() if "--intro" in line]
+                self.assertTrue(lines, f"{name} 接片頭的地方要寫位移與 --intro")
+                spans = commands(lines[0])
+                shifts = [span for script, span in spans if script == "shift_srt.py" and "--shift" in span]
+                checks = [span for script, span in spans if script == "validate_srt.py" and "--intro" in span]
+                self.assertTrue(shifts and checks, lines[0])
+                self.assertIn("--prepend", lines[0])
+                for script, span in spans:
+                    shown = self.help_text(script)
+                    for flag in sorted(set(re.findall(r"(--[a-z][a-z-]*)", span))):
+                        with self.subTest(script=script, flag=flag):
+                            self.assertIn(flag, shown)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_REFERENCE_COMMANDS_PY_DB0F8E066C
 
 test -f "{{SYNC_ROOT}}/skills/video-creation-automation/SKILL.md" && echo "video-creation-automation installed for Codex, Claude, and AntiGravity"
 ````

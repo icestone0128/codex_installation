@@ -1294,6 +1294,12 @@ from `runtimes.md`.
   〈Keep it editable〉 gains a 本機 bullet on unique ids (a duplicate is not reported by
   `lint` or `check`); `references/remove-background.md` gains a 本機 section: cartoons are
   keyed by colour instead, and background left above a real person's head is cleared.
+- 2026-12-14 晚上（Arry 指示修完當天所有問題）：`references/format.md`〈Adding media〉加一段本機說明：場景檔裡
+  `data-start` 大於 0 的 `<video>`／`<audio>` 會被 lint 報 `nested_media_start_basis_ambiguous`，加
+  `data-hf-media-start-basis="local"` 講明是場景內時間（`"global"` 只給舊專案寫的整支影片時間）。兩個名稱先在
+  本機 npm 快取裡的 CLI 原始碼查到（lint 規則與 runtime 的處理都在）才寫。新增本機測試
+  `scripts/media-start-basis.test.mjs`：文件有寫，而且快取裡最新的 CLI 仍認得這兩個名稱（上游改名時會先失敗）。
+  本技能沒有版本欄位，照慣例只在這裡記日期。
 
 ## Merged former local skills
 
@@ -1309,8 +1315,8 @@ from `runtimes.md`.
 
 ## Local files without an upstream counterpart
 
-`references/media-local.md`, `references/local-workflows.md`, and the website workflow's
-local edits. Legacy references deleted upstream (`techniques.md`, `html-in-canvas-patterns.md`,
+`references/media-local.md`, `references/local-workflows.md`, `scripts/media-start-basis.test.mjs`
+(2026-12-14), and the website workflow's local edits. Legacy references deleted upstream (`techniques.md`, `html-in-canvas-patterns.md`,
 `text-effects.md`, `transitions.md`, `transitions/`, `css-patterns.md`, `audio-reactive.md`,
 `typography.md`, `motion-principles.md`, `dynamic-techniques.md`, `video-composition.md`,
 `visual-styles.md`) came from upstream `3c7e2f364`. Upstream moved them out of
@@ -1353,7 +1359,7 @@ registry name used was checked with the released CLI's `catalog --json` that day
   agent loader), which makes 18 of its cases fail on the extra variables, not on the
   launcher. Run it as `env -u HYPERFRAMES_SKIP_SKILLS -u HYPERFRAMES_NO_TELEMETRY node --test
   scripts/plugin-cli.test.mjs` (46/46 passed on 2026-12-13; the whole `scripts/` folder:
-  81 cases, 76 pass).
+  83 cases, 78 pass on 2026-12-14 after `media-start-basis.test.mjs` was added).
 - 5 more upstream cases scan the whole upstream repo (`packages/cli`, `media-use`) and
   cannot pass in this skills layout; they are expected failures, not regressions.
 AGENT_LAZYPACK_HYPERFRAMES_NOTICE_MD_53337BF7EA
@@ -52712,6 +52718,8 @@ Write what a Studio drop writes, so the clip behaves like one the person dropped
 - `z-index` is the number of top-level clips already in that file plus one.
 - Raise the root's `data-duration` to cover the new clip's end, or it never plays.
 
+本機（2026-12-14 查過本機已安裝 CLI 的 lint 與 runtime 原始碼）：在場景檔（`compositions/` 裡掛在 host 上的子組合）放 `<video>`／`<audio>`、`data-start` 大於 0 時，lint 報 warning `nested_media_start_basis_ambiguous`。runtime 本來就把這個值當成從場景開始算，但非 0 的值也可能是舊寫法的整支影片時間，lint 分不出來。照場景內時間寫的，加 `data-hf-media-start-basis="local"` 講明即可（播放時間不變、警告消失）；只有沿用舊專案、值確實是整支影片時間時才寫 `"global"`，runtime 會照字面時間播、不再加上場景的起點。`index.html` 根層的媒體與 `data-start="0"` 不會被報。
+
 ## Linked clips
 
 Studio's Detach audio writes a muted `<video>` and an `<audio>` of the same file sharing `data-link` and `data-sync-origin`; Studio moves, trims, splits and deletes them as one.
@@ -61059,6 +61067,74 @@ test(
     ]),
 );
 AGENT_LAZYPACK_HYPERFRAMES_SCRIPTS_LOCATE_TEST_MJS_0E7D6F01BC
+
+# hyperframes/scripts/media-start-basis.test.mjs
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/scripts/media-start-basis.test.mjs")"
+cat > "{{SYNC_ROOT}}/skills/hyperframes/scripts/media-start-basis.test.mjs" <<'AGENT_LAZYPACK_HYPERFRAMES_SCRIPTS_MEDIA_START_BASIS_TEST_MJS_B25B2E5D95'
+// 本機（2026-12-14）：references/format.md 教場景檔裡的 <video>／<audio> 加
+// data-hf-media-start-basis="local"，對應 lint 的 nested_media_start_basis_ambiguous。
+// 這裡確認文件寫了，而且兩個名稱仍在本機 npm 快取裡最新的 HyperFrames CLI 原始碼中
+// （上游改名時這條會先失敗）；快取裡沒有 CLI 時只檢查文件。不連網、不執行 CLI。
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const FORMAT = fileURLToPath(new URL("../references/format.md", import.meta.url));
+const ATTRIBUTE = 'data-hf-media-start-basis="local"';
+const RULE = "nested_media_start_basis_ambiguous";
+
+function newer(a, b) {
+  const pa = a.split(/[.+-]/).map(Number);
+  const pb = b.split(/[.+-]/).map(Number);
+  for (let i = 0; i < 3; i += 1) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+  }
+  return false;
+}
+
+function newestCachedCli() {
+  const npx = join(homedir(), ".npm", "_npx");
+  if (!existsSync(npx)) return null;
+  let best = null;
+  for (const entry of readdirSync(npx)) {
+    const pkg = join(npx, entry, "node_modules", "hyperframes", "package.json");
+    if (!existsSync(pkg)) continue;
+    let version;
+    try {
+      version = JSON.parse(readFileSync(pkg, "utf8")).version;
+    } catch {
+      continue;
+    }
+    if (typeof version === "string" && (!best || newer(version, best.version))) {
+      best = { version, dist: join(npx, entry, "node_modules", "hyperframes", "dist") };
+    }
+  }
+  return best && existsSync(best.dist) ? best : null;
+}
+
+test("format.md explains the start basis for media inside scenes", () => {
+  const text = readFileSync(FORMAT, "utf8");
+  const adding = text.split("## Adding media")[1]?.split("\n## ")[0] ?? "";
+  assert.ok(adding.includes(ATTRIBUTE), "the 〈Adding media〉 section names the attribute");
+  assert.ok(adding.includes(RULE), "the 〈Adding media〉 section names the lint rule");
+});
+
+test("the installed CLI still knows both names", (t) => {
+  const cli = newestCachedCli();
+  if (!cli) {
+    t.skip("no HyperFrames CLI in the npm cache");
+    return;
+  }
+  const sources = readdirSync(cli.dist)
+    .filter((name) => name.endsWith(".js"))
+    .map((name) => readFileSync(join(cli.dist, name), "utf8"));
+  assert.ok(sources.some((src) => src.includes("data-hf-media-start-basis")), `attribute in CLI ${cli.version}`);
+  assert.ok(sources.some((src) => src.includes(RULE)), `lint rule in CLI ${cli.version}`);
+});
+AGENT_LAZYPACK_HYPERFRAMES_SCRIPTS_MEDIA_START_BASIS_TEST_MJS_B25B2E5D95
 
 # hyperframes/scripts/plugin-cli.mjs
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/scripts/plugin-cli.mjs")"

@@ -317,7 +317,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.7.3"
+  version: "0.7.4"
   last-updated: "2026-12-14"
 ---
 
@@ -457,14 +457,14 @@ Each machine keeps a private `engines.json` (`VOICE_REPLY_ENGINES_CONFIG`, else
 ```
 
 - Placeholders: `{text}`, `{out}` (write a WAV there), `{ref_audio}`, `{ref_text}`, `{gender}`, `{voice}`.
-- A runner writes straight to `--out`, so its logs and side files stay beside it. It must write
-  that file on every successful run: exit 0 that leaves an existing file untouched counts as
-  `<engine>-no-output:old-file-untouched`, so an older take never passes for the new line. Because the next
-  engine writes to the same path, that old file is first copied to `_prev/` beside it (the reason shows
-  `kept=<path>`); if it cannot be copied the whole route ends with `stop=old-copy-failed` (exit 1). A custom
-  runner that deliberately reuses a take after checking it is the same line sets
-  `"reuses_output": true` in its engine entry; `media_kit.py tts` written out as `command` needs
-  nothing, it is treated like the default (global `--home` before `tts` included). It must carry
+- `{out}` is a temp name beside `--out` (same folder, same suffix; 2026-12-14). voice-reply moves it onto
+  `--out` only when the runner exits 0 and wrote it, so a failed or cancelled run never leaves half a
+  file at `--out`, and an older `--out` is simply left as it was (`<engine>-no-output` when nothing was
+  written; it never passes for the new line). The runner's logs and side files still land beside
+  `--out`, named after `{out}`. A custom runner that deliberately reuses a take after checking it is the
+  same line sets `"reuses_output": true` in its engine entry and then gets `--out` itself;
+  `media_kit.py tts` written out as `command` is treated like the default BreezyVoice runner, which
+  does the same (global `--home` before `tts` included). It must carry
   `"--seeds", "1"` and no `--jobs`: otherwise nothing is written to `--out`, and the engine is skipped
   without running as `breezyvoice-command-seeds:<N>` / `breezyvoice-command-uses-jobs`.
 - The default BreezyVoice runner (no `command`, or `command` calling `media_kit.py tts`) writes WAV only and reuses a take its log proves
@@ -641,6 +641,9 @@ voice-reply --voice-gender female --file script.txt
    than reach an engine as garbled characters. With no text argument and no `--file`,
    stdin is read until it closes or goes quiet for 30 seconds: what arrived by then is the
    text, and nothing at all stops with `text-missing` (exit 2) instead of waiting forever.
+   When text did arrive but the pipe stayed open, stderr says so
+   (`note=stdin-quiet chars=<n>`: only those characters are read; a character cut in half
+   by the pause is left out). Close the pipe after the text, or use `--file`.
    A closed stdin counts as no text.
 
 5. To keep an audio file (`--out` only saves it, on every route; nothing plays).
@@ -663,22 +666,66 @@ voice-reply --voice-gender female --out reply.mp3 --play "念出來並存檔"
      for example `reason=afplay-exit-1` when the player failed)
    - `stop=play-failed engine=<mode> reason=<why> kept=<file>` (exit 1): the take was made
      but did not play, so nothing was heard. `<why>` is `afplay-exit-1`, `mpv-exit-<n>`,
-     `<player>-signal-<n>`, `<player>-failed:<error>` (the player could not start), or for
+     `<player>-signal-<n>`, `<player>-failed:<error>` (the player could not start),
+     `<player>-timeout` (it hung; see Playback time limit below), or for
      ffplay, which exits 0 even then, `ffplay-audio-open-failed` / `ffplay-open-failed` /
      `ffplay-invalid-data` / `ffplay-no-such-file` read from its error log. No other engine is tried, because it
      would use the same player and send the text out again. Tell the user; in Codex the
      sandbox may block audio, so rerun with escalated permissions; otherwise play the kept
-     file (`kept=none`: no copy could be made) or rerun with `--out`.
+     file (`kept=none`: no copy could be made) or rerun with `--out`. Kept copies
+     (`voice-reply-unplayed-*` in the temp folder) are deleted by the first run (not
+     `--dry-run`) more than 7 days later; only that name, nothing else in the folder.
+   - `stop=cancelled engine=<mode> reason=user-cancel` (exit 130): the user pressed Ctrl+C.
+     Not a player fault, and nothing else is tried; a take that was playing is kept
+     (`kept=<file>`), and the player is stopped (terminate, 5 seconds, then kill; a second
+     Ctrl+C kills it at once). During synthesis the engines run in a background thread, so
+     Ctrl+C ends the run within about 2 seconds: the processes the engines started are
+     stopped (terminate, 1 second, kill) and the temp files they made are removed, also
+     beside `--out`; a cloud request still under way is left to its thread, which never
+     keeps the program running. Only voice-reply's own processes are stopped: a process it
+     already had as a child (a shell's background job) is never touched, and `--help` or a
+     usage error stops nothing. Nothing that can wait (a `--file` that is a FIFO, ffmpeg, a
+     listing) runs on the event loop's thread, so one Ctrl+C is enough; on Python before 3.11
+     the first cancels and a second raises KeyboardInterrupt, as asyncio does from 3.11 on.
+     Every engine writes a temp file in the folder the take finally goes to (a symlinked
+     `--out`: its target's folder; made when missing) and moves the finished take onto it, so
+     a cancel never leaves half a file at `--out` (the default BreezyVoice runner, which checks
+     its own output, still writes `--out` itself). The move leaves `--out` as writing it
+     directly would have: a link stays a link, a replaced file keeps its mode, a hard-linked
+     one is written in place, a read-only one is not replaced (that engine fails and the route
+     moves on, as for a folder it cannot write), and across file systems the take is copied.
+     A cancelled call's engine thread (a program that embeds voice-reply and calls it again)
+     starts and writes nothing more.
    - `stop=play-failed reason=no-player` (exit 1): without `--out`, no afplay, ffplay or mpv
      was found, so no engine ran and nothing was sent anywhere. Rerun with `--out`.
    - `fallback=edge-file reason=edge-stream-player-failed:...`: the stream player failed
-     (same reasons as above, or `-stopped-early`); the whole-file step asks Edge again and
-     plays the take with the file player. Not detected: a stream player that exits 0 early
-     while the whole reply already sat in the pipe buffer (short replies) looks like one that
-     played it.
+     (same reasons as above, `-stopped-early`, or `-exited-early`); the whole-file step asks
+     Edge again and plays the take with the file player. `-exited-early`: the player exited 0
+     in less than half the length of the audio it was sent (bytes sent / 6000 bytes per
+     second, Edge's 48 kbit/s mp3), on at least 3 seconds of audio; a short reply can sit
+     whole in the pipe buffer, so no write fails then. A stream player that never exits after
+     the whole reply was sent is not a fallback when it has read some of it, that is when the
+     kernel took more (bytes sent minus what asyncio still holds) than a pipe holds before its
+     reader must read (measured once on a fresh pipe: 64 KiB on macOS; 1 MiB if it cannot be
+     measured): it is stopped, nothing is played again, and the run ends with
+     `stop=play-failed engine=edge-stream reason=<player>-timeout kept=<file>`. Otherwise it may
+     have read none of it, and the whole-file step plays the reply as above.
+   - Playback time limit: every player may take the length of its audio × 1.5 + 10 seconds.
+     A whole file's length comes from `afinfo` (macOS) or `ffprobe`, else from its size at
+     4000 bytes per second; the stream counts from the latest chunk sent, with the length of
+     everything sent so far. `say` speaking by itself (no `--out`) is estimated from the
+     text, at about half the pace say reads each part (measured with `say -o`, no sound):
+     CJK characters 2 per second, digits 1 per second, emoji and other pictographs 2 seconds
+     each (say reads their names), other non-ASCII symbols (math, currency, arrows) 2 per
+     second, web and e-mail addresses, runs of 16+ ASCII characters and ASCII marks 3 per
+     second (spelled out or read as words), anything else 6 per second. A hang is
+     `say-timeout` (`stop=play-failed engine=say reason=say-timeout kept=none`).
+     Playing never blocks the event loop, so Ctrl+C and a caller's timeout always get in.
    - `fallback=... reason=<engine>-no-output` (ElevenLabs, Breeze Blue): the engine returned no
      audio; that is an engine failure, so the route moves on as for any other. VoxCPM2 is a local
-     clone with no other voice behind it, so `voxcpm2-no-output` stops the run (exit 1) instead.
+     clone with no other voice behind it, so `voxcpm2-no-output` stops the run (exit 1) instead;
+     it also covers a clone that exited 0 without writing, in which case an earlier file at
+     `--out` stays as it was and is never reported or played as the new take.
    - `stop=taigi-ask`: nothing was voiced; relay the question in Taiwanese Text above
    - any fallback that occurred; an Edge failure reason carries `edge-tts=<version>`,
      and a 403 adds an upgrade hint, because Microsoft rejects outdated edge-tts
@@ -1022,7 +1069,7 @@ voice-reply --breeze-profile <只在本機的 profile> --dry-run "本機克隆�
 voice-reply --list-macos-voices
 voice-reply --voice-gender female --dry-run "逐家好，今仔日欲學啥物？"  # 預期 stop=taigi-ask、exit 3，不合成
 voice-reply --voice-gender female --dry-run --out /tmp/play-test.mp3 --play "存檔並播放測試"  # 預期 dry-run play=after-save
-python3 {{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py  # 離線單元測試：失敗原因、--no-fallback、臺語防呆、--play、播放失敗與文字編碼，不呼叫任何 TTS 服務
+python3 {{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py < /dev/null  # 離線單元測試：失敗原因、--no-fallback、臺語防呆、--play、播放失敗、播放逾時、Ctrl+C 與文字編碼，用假的播放器，不出聲、不呼叫任何 TTS 服務
 python-tools-python -m unittest discover -s {{SYNC_ROOT}}/skills/voice-reply/scripts/tests -p 'test_verify*'  # 交付前驗證腳本的離線測試：句尾殘音、重複出現、同音字豁免
 ```
 
@@ -1242,11 +1289,129 @@ Rechecked on 2026-12-14 (upstream still `af08c4f`), closed in our own words:
   one of the same name; an engine that returns no audio is an engine failure, not a player
   failure; a stream player that cannot start falls back to the file step; a cancelled stream
   stops its player; stdin that stays open but quiet ends the read after 30 seconds. Left as a
-  stated limit (the other option was to guess from the byte count and bit rate): a stream
-  player that exits 0 early while the whole reply already sat in the pipe buffer.
+  stated limit that morning (the other option was to guess from the byte count and bit rate):
+  a stream player that exits 0 early while the whole reply already sat in the pipe buffer.
+  Reversed the same evening, see below: it is now detected from the byte count.
 - License: upstream is MIT, copyright 2026 mathruffian-dot. No upstream file is copied; the
   stream player command lines (`mpv` / `ffplay` flags) and the chunk loop in `edge_stream`
   follow its `speak/speak_stream.py`.
+
+2026-12-14 晚上（Arry 指示修完當天所有問題，版本 0.7.4）：
+
+- 播放不再卡住事件迴圈：串流與整檔播放器都改用 asyncio 子程序，寫入用 `drain()`、等待用
+  `wait_for()`，所以 Ctrl+C 與呼叫端的逾時隨時進得來。各引擎本身是同步程式，所以整檔的
+  take 改成先交給 `play_take` 排隊，等路線回傳後由 `speak()` 播放；成功的 `mode=` 那行會
+  先保留，播完才印，播放失敗時照舊不印。原本為了 Python 3.14 管線緩衝而加的逐段 flush，
+  改由 asyncio 的傳輸直接寫出每一段，效果相同。
+- 播放有時間上限：音訊長度 × 1.5 再加 10 秒。整檔用 `afinfo`（macOS）或 `ffprobe` 讀長度，
+  讀不到就用檔案大小 ÷ 每秒 4000 位元組（32 kbit/s，比這裡會寫出的格式都低，所以只會多給時間）。
+  串流從最後送出的那一段起算，長度用目前為止送出的位元組數 ÷ 每秒 6000 位元組（Edge 的
+  `audio-24khz-48kbitrate-mono-mp3`，位元率取自 edge-tts 的 `constants.MP3_BITRATE_BPS`，
+  沒有時從這個格式字串讀出；測試會對照實際安裝的 edge-tts）。超過就停掉播放器，原因記成
+  `<player>-timeout`，整檔照舊停下並保留音檔，串流照舊退回整檔。
+- 停掉播放器一定有上限：terminate、等 5 秒、kill、再等 5 秒；等的時候再按一次 Ctrl+C 會立刻
+  kill。關閉 stdin 不再可能卡住（以前 close 會把緩衝寫進已滿的管線，第二次 Ctrl+C 就卡死）。
+  事件迴圈結束後還活著的播放器，`main()` 最後一律 kill。
+- Ctrl+C 記成使用者取消：`stop=cancelled engine=<mode> reason=user-cancel`，結束碼 130，不再記成
+  `afplay-signal-2` 這類播放器故障；正在播的整檔音檔照舊保留（`kept=`）。`say` 自己出聲時被
+  Ctrl+C 也一樣。
+- 串流播放器提早以 0 結束：早上記成「已自動決定：只寫明限制」，晚上 Arry 指示修掉。送出的音訊
+  至少 3 秒，而播放器從第一段送出到結束不到估計長度的一半，就判為 `<player>-exited-early`，
+  照既有規則退回整檔。正常播完、提早結束、太短不判三種都有測試。
+- stdin 安靜 30 秒就截斷時，stderr 會印 `note=stdin-quiet chars=<n>`，說明只念已收到的字；
+  停頓剛好切在一個字中間時，只留完整的字，不再誤報 `text-not-utf8`（重新檢查第三輪程式時
+  找到的）。
+- VoxCPM2 帶 `--out`：cloner 以 0 結束卻沒寫檔時不回報成功，也不會被 `--play` 播到舊檔。起初用
+  合成前後比對舊檔的 inode、大小與時間（`old-file-untouched`），第二次審查後改成先寫同資料夾的
+  暫存名、成功才搬到 `--out`（見下方），沒寫就是 `voxcpm2-no-output`，舊檔原封不動。
+- 播放失敗留下的 `voice-reply-unplayed-*`：每次實際執行（不含 `--dry-run`）時，刪掉系統暫存
+  資料夾裡超過 7 天、檔名完全符合這個樣式、屬於自己的一般檔案；連結、資料夾與其他檔案都不碰。
+  這次保留的路徑照舊印出。
+- `say` 自己出聲（沒有 `--out` 的最後一站）也排進 `speak()`，改用 asyncio 子程序播放。上限
+  照文字估：中日韓文字每秒 2 字、數字每秒 1 個（數字要念成好幾個音節）、其他可見字元每秒 6 個，
+  約是本機語音正常速度的一半（實測 Meijia 念 39 個中文字加 7 個數字 10.6 秒，估 27.2 秒；
+  Samantha 念 93 個字母與符號加 15 個數字 11.8 秒，估 30.5 秒），再乘 1.5 加 10 秒。卡住時照
+  其他播放器的規則停掉，回報 `say-timeout`；Ctrl+C 照樣是使用者取消、結束碼 130。
+- 同步引擎的合成改在背景執行緒（daemon）跑，事件迴圈在合成期間仍能回應：Ctrl+C 立刻生效，
+  `stop_engine_children` 用 `ps` 找出 voice-reply 啟動的所有子孫程序，先 terminate、1 秒後
+  kill，2 秒內以 130 結束並印 `stop=cancelled engine=<引擎> reason=user-cancel`；之後
+  `engine_run` 不再啟動任何新程序（例如 VoxCPM2 在 CPU 重試、ffmpeg 轉檔）。雲端引擎的網路
+  請求（ElevenLabs、Breeze Blue、Drama 3）中斷不了，只能留在執行緒裡，但執行緒是 daemon，
+  不會讓程式結束時卡住；`main()` 最後再掃一次，殺掉還活著的子程序。
+- 同晚獨立審查（2 中 4 低）後再修：
+  - 取消時只停 voice-reply 自己啟動的程序：第一次 `engine_run` 前先記下本程序已有的子程序
+    （例如 shell 的背景工作，shell exec 成 python 後會變成它的子程序），這些與它們底下的程序
+    一律不碰；還沒跑過 `engine_run` 就不掃；`main()` 最後那次全掃只在結束碼 130 時做，
+    `--help`、用法錯誤與當掉都不掃。
+  - 引擎的暫存檔（ElevenLabs、Breeze Blue、Fish Audio 與本機 Drama 3、VoxCPM2、Ming／
+    BreezyVoice、本機聲音的暫存資料夾、`say -o`）改由 `engine_temp` 建立並登記；取消時先停
+    子程序、等執行緒最多 0.5 秒，再由主執行緒刪掉還在的登記檔，所以網路請求卡住時 `--out`
+    資料夾也不會留下 `.voice-reply-*`。取消後執行緒不再建檔、不再啟動程序，也不會再印
+    `fallback=say` 或改用 `say`。
+  - Python 3.11 以前：讓 Ctrl+C 變成取消，第二次 Ctrl+C 也會留下 `kept=` 與完整的
+    `stop=cancelled engine=…`，不再出現「Task was destroyed but it is pending!」這類雜訊（起初用
+    `loop.add_signal_handler`，第二次審查後改成比照 3.11 的 `Runner`，見下方）。
+  - 串流播放器收完整段回覆卻不結束：停掉它、保留串流的音檔，以
+    `stop=play-failed engine=edge-stream reason=<player>-timeout kept=<檔>` 結束，不再退回整檔
+    重播一次；只有中途不讀才照舊退回整檔。
+  - `say_seconds` 補上表情符號與其他符號（每個 2 秒；實測 Meijia 念 20 個表情符號 32.7 秒），
+    網址、電子郵件與 16 個字元以上的英數串改為每秒 3 個字元（數字仍每秒 1 個）。
+  - 測試改成真的測到：真的送兩次 SIGINT（也用 `/usr/bin/python3` 跑一次）、檢查 stderr 沒有
+    雜訊、檢查 `--out` 與暫存資料夾沒有殘留、不殺別人的程序、表情符號與網址的實測；測試檔
+    開頭說明改成實情（Python 3.9 以上）。
+- 同晚第二次審查（1 中 4 低，另 1 條舊問題）後再修：
+  - Python 3.11 以前的 Ctrl+C 改成比照 asyncio 3.11 的 `Runner`：第一次取消 task，第二次丟
+    KeyboardInterrupt。會等待的同步呼叫全部移出事件迴圈的執行緒：`--file` 的讀取（例如沒有
+    寫入端的 FIFO）、`edge_file` 轉檔的 ffmpeg、三個列出聲音的指令，所以按一次 Ctrl+C 就會結束。
+    其他留在事件迴圈上的只有讀本機小設定檔、`ps` 與複製保留檔。
+  - `say_seconds`：網址與電子郵件只認 ASCII，緊接的表情符號照符號算；其他非 ASCII 符號（數學、
+    貨幣、箭頭）每秒 2 個，ASCII 標點每秒 3 個（實測 Meijia 念網址加 20 個表情符號 37.4 秒，估
+    48.2 秒）。
+  - `reset_engines` 持鎖一起清掉「啟動前已有的子程序」紀錄，同一程序第二次 `speak()` 不會停掉
+    宿主在兩次呼叫之間啟動的程序。
+  - `engine_run` 檢查後到真正啟動程序之間的空檔：取消時若引擎執行緒等 0.5 秒後還在，就再掃一次，
+    `main()` 結束前也再掃一次；註解改成實情（`subprocess.run` 無法拆開放進鎖內）。
+  - 串流播放器卡在結尾時，只有送出超過 pipe 容量（64 KiB）或寫入真的等過，才判為「可能聽過」
+    而不重播；短回覆照舊退回整檔（第三次審查後改成看核心實際收下的量，見下方）。
+  - 寫 `--out` 一律先寫同資料夾的暫存名、成功才原子搬過去（`staged_output`、`publish`）：
+    Ming 與自訂 runner、VoxCPM2、`say -o` 與轉檔、Drama 3 轉檔、本機聲音的 `.caf`。取消或失敗
+    都不會留下半個 `--out`，舊的 `--out` 原封不動；因此拿掉了原本的 `_prev/` 複製與
+    `stop=old-copy-failed`。例外：預設 BreezyVoice runner 與 `"reuses_output": true` 的 runner
+    自己檢查 `--out` 是不是同一句，仍直接寫 `--out`。runner 的 `{out}` 因此是暫存名，它的紀錄檔
+    與附屬檔仍在 `--out` 旁邊，但以暫存名命名。
+- 同晚第三次審查（2 中 5 低，另有全新驗收者 2 條）後再修：
+  - 寫不了 `--out`（唯讀資料夾）、或 `--out` 的資料夾還不存在：各引擎的暫存檔改在 try 裡建立，
+    資料夾一律先建（VoxCPM2 原本沒建），失敗就回 `<引擎>-failed:…` 照常換下一個引擎，不再 traceback。
+  - 串流播放器卡在結尾時的「可能聽過」判斷，改成看核心實際收下的量（送出量減掉 asyncio 還留著的）
+    是否超過 pipe 容量；容量在執行時量一次（這台 macOS 是 64 KiB，量不到時取 1 MiB），拿掉
+    「寫入等過」這個不可靠的訊號（3.9 的 pipe 一開始只收 8 KiB、3.12 起 asyncio 另外緩衝 64 KiB）。
+  - `publish` 比照引擎自己寫 `--out` 的結果：連結維持連結、被取代的檔保留原權限、硬連結就寫回同一個
+    inode、唯讀的 `--out` 不取代（回報失敗）、跨檔案系統（EXDEV）改成複製再刪暫存檔；新檔用一般
+    權限而不是 mkstemp 的 0600。Edge、ElevenLabs、Breeze、本機聲音轉檔、`deliver_audio` 原本還直接
+    `replace`，全部改走 `publish`；暫存檔一律建在「最終實際寫入位置」的資料夾（先 realpath）。
+  - VoxCPM2 的 Git 提醒原本檢查的是暫存檔名：改由 voice-reply 自己對 `--out` 跑
+    `git check-ignore`（不在 Git 資料夾裡就不呼叫 git），cloner 對暫存檔的那行不再轉印。
+  - `say --out` 轉檔中被 Ctrl+C 時，訊息寫明是 ffmpeg 還是 say 被中斷。
+  - 每次 `speak()` 一個世代編號：被取消、還沒結束的舊執行緒一律不得啟動程序、建暫存檔、排播放或
+    寫入 `--out`，即使下一次 `speak()` 已經清掉停止旗標（嵌入式宿主才會遇到）。
+  - 測試在背景執行（`( python3 -m unittest … < /dev/null ) &`、排程）時 SIGINT 會被忽略，子行程也
+    繼承：測試模組開始時把 SIGINT 設回 Python 預設，背景跑也全過。兩個用真播放器的測試寫明不出聲
+    （afplay 拿到的是文字檔、ffplay 的聲音送到 SDL 的 disk driver），只用真正的執行檔。
+- 維持不改：串流失敗時退回整檔，會把文字再送微軟一次（和上游相同）；聲音路由、引擎順序、預設
+  引擎、性別必填都沒動。
+- 最後一位全新複驗者（2026-12-15 凌晨）後由主 Agent 直接修：
+  - `--out` 有硬連結時就地寫入不是原子操作，磁碟滿會把舊內容一起弄壞：先把舊內容存一份在旁邊，
+    複製失敗就寫回；跨磁碟（EXDEV）改成先複製到 `--out` 同資料夾再改名，連那次改名也跨磁碟才直接複製。
+  - Python 3.12 以前 asyncio 給子程序 stdin 的是 socketpair，不是 pipe：容量量測兩種都量、取大的
+    （取大只會讓「可能聽過」更少成立，寧可重播）。
+  - 測試把 SIGINT 改回忽略的動作改在 `tearDownModule`（3.9 只在模組有它時才跑模組清理）；
+    `test_verify_voice_delivery.py` 在沒有 numpy 的系統 Python 上整個模組略過，不再讓整次測試失敗；
+    主版本裡測試留下的 `com.apple.ttsbundle…` 殘檔已移到垃圾桶（也跟著從 LazyPack 37 拿掉）。
+  - 再複驗一次後補：寫回也失敗時，存在旁邊的舊內容不刪（也不登記成暫存，取消不會刪），錯誤訊息
+    寫出它的位置；硬連結的 `--out` 需要同資料夾多一份舊檔的空間與寫入權限，沒有就在動 `--out`
+    之前失敗；保留處另外完整印成 `note=out-half-written old-take-kept=<路徑>`，引擎的錯誤行被截短也找得到。socketpair 只在 3.9、3.10.22 以前與 3.11.0～3.11.14 才量（之後的版本和 3.12 一樣用
+    pipe）；SIGINT 還原的測試改成不動模組自己的旗標。
+  - 新測試 `FinalVerifyFixTests` 5 個（4 個在修前版本上失敗，另 1 個守住測試模組自己的 SIGINT 還原）。
 
 Added here, not upstream: a Taiwanese guard. The upstream Taiwanese teaching project
 (`taigi-teaching-agent`) feeds Taiwanese only to Taiwanese engines, and every engine in
@@ -2724,8 +2889,15 @@ stop=play-failed reason=no-player (exit 1) before any engine runs. A take that w
 not be played stops with stop=play-failed (exit 1) and keeps a copy; no other engine is tried,
 since it would use the same player. With --out --play a failed playback only prints
 play=skipped reason=... and the exit code stays 0, because the file --out asked for is saved.
+Players run without blocking the event loop and have a time limit (the audio's length x 1.5 + 10 s;
+for say speaking by itself, a length estimated from its text); one that hangs is stopped (terminate,
+then kill) and reported as <player>-timeout. Engines synthesize in a daemon thread, so Ctrl+C lands
+at once. Ctrl+C stops with stop=cancelled reason=user-cancel (exit 130), never as a player fault; the
+processes and temp files voice-reply made are removed, and nothing it did not start is touched.
+Copies kept by earlier runs (voice-reply-unplayed-* in the temp folder) are deleted after 7 days.
 Text from --file, stdin or the argument is read as UTF-8 (a leading BOM is dropped); other bytes
-exit 2. stdin is read until it closes or stays quiet for 30 seconds; nothing by then exits 2.
+exit 2. stdin is read until it closes or stays quiet for 30 seconds; nothing by then exits 2, and
+text that did arrive is used with a note on stderr.
 --out --play plays the file the engine reported (output=), never an older file of the same name.
 With --no-fallback only the starting engine runs; a failure exits 1 with its reason.
 Taiwanese text (Tai-lo marks or several Taiwanese-only words) stops with exit 3 and
@@ -2737,6 +2909,9 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
+import codecs
+import errno
+import functools
 import importlib.metadata
 import io
 import ipaddress
@@ -2745,10 +2920,15 @@ import os
 import re
 import select
 import shutil
+import signal
+import socket
+import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -3232,48 +3412,55 @@ def voxcpm2_clone_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     if args.dry_run:
         return True, f"dry-run mode=voxcpm2-local-clone voice={args.breeze_profile} device={device}"
     keep_file = bool(args.out)
-    if keep_file:
-        target = Path(args.out).expanduser()
-    else:
-        fd, name = tempfile.mkstemp(prefix=".voice-reply-voxcpm2-", suffix=".wav")
-        os.close(fd)
-        target = Path(name)
+    try:
+        if keep_file:
+            # written beside --out and moved onto it only when the clone succeeded (see staged_output)
+            target, place = staged_output(Path(args.out).expanduser(), ".voice-reply-voxcpm2-")
+        else:
+            target = engine_temp(".voice-reply-voxcpm2-", ".wav")
+    except OSError as exc:  # a read-only folder, ...: the clone fails like any other failure
+        return False, f"voxcpm2-failed:{type(exc).__name__}:{exc.strerror or exc}"
     try:
         try:
-            done = subprocess.run(command(device) + ["--output", str(target)], check=True,
+            done = engine_run(command(device) + ["--output", str(target)], check=True,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         except subprocess.CalledProcessError as exc:
             # The float32 model needs about 9 GiB of Metal memory, so an 8 GB Mac runs out on MPS.
             # Only auto (default or written out) retries, once, on CPU, and only when the runtime
             # reports that MPS ran out of memory: the same profile, just slower. CUDA or CPU running
             # out of memory, and an explicit device, are failures.
-            if not auto or not MPS_OOM.search(exc.stderr or ""):
+            if not auto or not MPS_OOM.search(exc.stderr or "") or ENGINE_STOP.is_set():
                 raise
             print("retry=voxcpm2-cpu reason=mps-out-of-memory (set VOICE_REPLY_VOXCPM2_DEVICE=cpu to skip MPS)",
                   file=sys.stderr)
             device = "cpu"
-            done = subprocess.run(command(device) + ["--output", str(target)], check=True,
+            done = engine_run(command(device) + ["--output", str(target)], check=True,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         # voice_cloner.py prints WARN: lines (for example an output file inside a Git repo that no
-        # .gitignore rule covers); they are for the user, so pass them on.
+        # .gitignore rule covers); they are for the user, so pass them on. Its Git check saw the temp
+        # name, so that one is made again for --out itself (git_unignored_warning).
         for line in (getattr(done, "stderr", None) or "").splitlines():
-            if line.startswith("WARN:"):
+            if line.startswith("WARN:") and str(target) not in line:
                 print(line, file=sys.stderr)
-        empty = empty_take(target, "voxcpm2")
+        empty = empty_take(target, "voxcpm2")  # exit 0 without writing: --out keeps its earlier take
         if empty:
             return False, empty
-        if not keep_file:
+        if keep_file:
+            publish(target, place)
+            warning = git_unignored_warning(Path(args.out).expanduser())
+            if warning:
+                print(warning, file=sys.stderr)
+        else:
             play_take(target, "voxcpm2-local-clone")
         return True, (f"mode=voxcpm2-local-clone voice={args.breeze_profile} device={device} "
-                      f"output={target if keep_file else '<temp>'}")
+                      f"output={Path(args.out).expanduser() if keep_file else '<temp>'}")
     except subprocess.CalledProcessError as exc:
         tail = " ".join((exc.stderr or "").split())[-200:]
         return False, f"voxcpm2-failed:{tail}"
     except OSError as exc:  # the runtime's python exists but cannot run (permissions, broken venv)
         return False, f"voxcpm2-failed:{type(exc).__name__}:{exc.strerror or exc}"
     finally:
-        if not keep_file:
-            target.unlink(missing_ok=True)
+        target.unlink(missing_ok=True)  # the temp file; after publish() it is already gone
 
 
 MPS_OOM = re.compile(r"\bmps\b[^\n]*out of memory|out of memory[^\n]*\bmps\b", re.IGNORECASE)
@@ -3433,23 +3620,128 @@ def profile_refs(args: argparse.Namespace) -> tuple[str | None, str | None]:
     return (str(audio) if audio.is_file() else None), text
 
 
-def file_signature(path: Path) -> tuple[int, int, int, int] | None:
-    """Enough to tell whether a runner wrote the file again: None when there is no file."""
+def git_unignored_warning(out: Path) -> str | None:
+    """The WARN line for a voiced file inside a Git repo that no .gitignore rule covers (generated speech
+    is personal voice data), as voice_cloner.py prints it; None outside a repo or without git."""
+    out = Path(os.path.abspath(out))
+    folder = out.parent
+    while not folder.is_dir() and folder != folder.parent:
+        folder = folder.parent
+    if not any((up / ".git").exists() for up in (folder, *folder.parents)):
+        return None  # not in a repo: no git call at all
     try:
-        info = path.stat()
-    except OSError:
+        top = engine_run(["git", "-C", str(folder), "rev-parse", "--show-toplevel"],
+                         capture_output=True, text=True, timeout=10)
+        if top.returncode != 0:
+            return None
+        check = engine_run(["git", "-C", str(folder), "check-ignore", "-q", str(out)],
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
         return None
-    return info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns   # ctime: a copy that keeps mtime
+    if check.returncode != 1:
+        return None
+    return (f"WARN: {out} is inside the Git repo {top.stdout.strip()} and no .gitignore rule covers it; add an "
+            "audio rule (for example *.wav) before committing, unless publishing this file is intended.")
+
+
+UMASK = os.umask(0o022)
+os.umask(UMASK)  # read once here: changing it later, with engine threads running, would race
+
+
+def real_folder(out: Path) -> Path:
+    """The folder a take for --out is finally written to: a symlinked --out's target folder. Temp files
+    go there, so publish() is a rename on the same file system."""
+    return Path(os.path.realpath(out)).parent
+
+
+def staged_output(out: Path, prefix: str) -> tuple[Path, Path]:
+    """(temp, place) for an engine that writes --out: it writes temp, in the folder --out is finally
+    written to under a temp name, and publish() moves that onto place (--out, or the file a symlinked
+    --out points at) only when the engine succeeded. A cancelled or failed run never leaves a
+    half-written --out, and an older --out is never passed off as the new take (it is left as it was).
+    Raises OSError (a read-only folder, ...): callers report it as their engine's failure."""
+    place = Path(os.path.realpath(out))
+    return engine_temp(prefix, out.suffix, place.parent), place
+
+
+def publish(temp: Path, out: Path) -> None:
+    """Move a finished take onto --out the way an engine writing --out itself would have left it: a
+    symlinked --out stays a link (its target is written), a file it replaces keeps its mode, a hard-linked
+    one is written in place so every link sees the new take, and a read-only one is not replaced
+    (PermissionError, the engine's failure). A new file gets the usual mode (mkstemp makes 0600). On
+    another file system (EXDEV) the take is copied, then the temp file removed."""
+    engine_allowed()
+    place = Path(os.path.realpath(out))
+    try:
+        info = place.stat()
+    except FileNotFoundError:
+        info = None
+    if info is not None and stat.S_ISREG(info.st_mode):
+        if not os.access(place, os.W_OK):
+            raise PermissionError(errno.EACCES, "--out is read-only", str(place))
+        if info.st_nlink > 1:
+            # Written in place (same inode, so every hard link gets the new take). That is not atomic, so
+            # the old take is kept aside first and put back if the copy fails part way (a full disk):
+            # --out then still holds the old take, never half of the new one. This needs room for one
+            # more copy of the old take and a writable folder; without them it fails before --out is
+            # touched. The copy kept aside is not in ENGINE_TEMPS: a cancel must not remove what may be
+            # the only whole copy of the old take. If putting it back fails too, it is left in place
+            # and named in the error.
+            keep = engine_temp(".voice-reply-old-", place.suffix, place.parent)
+            ENGINE_TEMPS.discard(keep)
+            drop_keep = True
+            try:
+                shutil.copyfile(place, keep)
+                try:
+                    shutil.copyfile(temp, place)
+                except BaseException as failed:
+                    try:
+                        shutil.copyfile(keep, place)
+                    except BaseException:
+                        drop_keep = False
+                        # Printed whole here too: an engine's error line is cut short, a long path with it.
+                        print(f"note=out-half-written old-take-kept={keep}", file=sys.stderr, flush=True)
+                        raise OSError(errno.EIO, f"--out is half-written; the old take is kept at {keep}",
+                                      str(place)) from failed
+                    raise
+            finally:
+                if drop_keep:
+                    keep.unlink(missing_ok=True)
+            temp.unlink(missing_ok=True)
+            return
+        mode = stat.S_IMODE(info.st_mode)
+    else:
+        mode = 0o666 & ~UMASK
+    temp.chmod(mode)
+    try:
+        os.replace(temp, place)
+    except OSError as exc:
+        if exc.errno != errno.EXDEV:
+            raise
+        # Across file systems: copy beside --out first, then rename there (same file system), so --out
+        # is never half-written; a direct copy only if even that rename cannot be done.
+        beside = engine_temp(".voice-reply-", place.suffix, place.parent)
+        try:
+            shutil.copyfile(temp, beside)
+            beside.chmod(mode)
+            try:
+                os.replace(beside, place)
+            except OSError as again:
+                if again.errno != errno.EXDEV:
+                    raise
+                shutil.copyfile(beside, place)
+        finally:
+            beside.unlink(missing_ok=True)
+            ENGINE_TEMPS.discard(beside)
+        temp.unlink(missing_ok=True)
 
 
 def convert_take(master: Path, final: Path, prefix: str) -> tuple[bool, str]:
-    """Turn a WAV master into --out. Converted aside first, so a failed conversion leaves --out as it was;
-    a symlinked --out stays a link."""
+    """Turn a WAV master into --out. Converted in --out's real folder first and moved on with publish(), so
+    a failed conversion leaves --out as it was, and a symlinked --out stays a link."""
     place = Path(os.path.realpath(final))
     # the format is the one --out asks for, whatever the file a link points at is called
-    fd, tmp = tempfile.mkstemp(prefix=f".voice-reply-{prefix}-", suffix=final.suffix, dir=place.parent)
-    os.close(fd)
-    ready = Path(tmp)
+    ready = engine_temp(f".voice-reply-{prefix}-", final.suffix, place.parent)
     try:
         if final.suffix.lower() in ("", ".wav"):   # the master already is that: copy it
             shutil.copyfile(master, ready)
@@ -3459,10 +3751,7 @@ def convert_take(master: Path, final: Path, prefix: str) -> tuple[bool, str]:
                 return False, reason
         if not ready.is_file() or not ready.stat().st_size:
             return False, f"{prefix}-no-output"
-        mask = os.umask(0)
-        os.umask(mask)
-        ready.chmod(0o666 & ~mask)   # mkstemp makes 0600; give --out the usual file mode
-        ready.replace(place)
+        publish(ready, place)
         return True, str(final)
     finally:
         ready.unlink(missing_ok=True)
@@ -3508,39 +3797,6 @@ def media_kit_tts_problem(command: object) -> str | None:
     if seeds.strip() != "1":
         return f"command-seeds:{seeds} (voice-reply takes one file; put \"--seeds\", \"1\" in the command)"
     return None
-
-
-OLD_COPY_FAILED = "-no-output:old-file-untouched old-copy-failed:"
-
-
-def stop_unsaved_take(msg: str) -> int:
-    """The old take could not be copied aside, and every later engine writes to the same path: end the route."""
-    print(f"stop=old-copy-failed reason={msg} -> the earlier file at --out was left as it is and no further engine "
-          "ran. Free disk space or fix the folder's permissions (or move that file, or choose another --out), "
-          "then rerun.", file=sys.stderr)
-    return 1
-
-
-def keep_untouched_take(target: Path) -> str:
-    """Copy a take the runner left untouched into _prev/ beside it (beside it if _prev/ cannot be used), because
-    the next engine writes to the same path. Returns the note for the failure reason (old-copy-failed ends the
-    route, see stop_unsaved_take)."""
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    error = None
-    for folder in (target.parent / "_prev", target.parent):
-        try:
-            folder.mkdir(exist_ok=True)
-            fd, name = tempfile.mkstemp(prefix=f"{target.stem}.{stamp}.old-", suffix=target.suffix, dir=folder)
-            os.close(fd)
-            try:
-                shutil.copy2(target, name)
-            except OSError:
-                Path(name).unlink(missing_ok=True)
-                raise
-            return f"kept={name}"
-        except OSError as exc:
-            error = exc
-    return f"old-copy-failed:{type(error).__name__}"
 
 
 def gpu_engine_file(
@@ -3591,19 +3847,27 @@ def gpu_engine_file(
                       f"output={Path(args.out).expanduser() if args.out else '<temp>'}")
     keep_file = bool(args.out)
     final = None   # set when the runner renders a WAV master that is converted to --out afterwards
-    if keep_file:
-        target = Path(args.out).expanduser()
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if own_breezy and target.is_dir():
-            return False, f"{name}-no-output:out-is-a-folder"
-        if own_breezy and target.suffix.lower() != ".wav":
-            # kept beside --out with the runner's log, under a name no other line uses
-            final, target = target, target.with_name(f"{target.name}.breezyvoice.wav")
-    else:
-        fd, tmp = tempfile.mkstemp(prefix=f".voice-reply-{name}-", suffix=".wav")
-        os.close(fd)
-        target = Path(tmp)
-        target.unlink()
+    place = None   # set when the runner writes a temp file that is moved onto --out afterwards
+    try:
+        if keep_file:
+            target = Path(args.out).expanduser()
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if own_breezy and target.is_dir():
+                return False, f"{name}-no-output:out-is-a-folder"
+            if own_breezy and target.suffix.lower() != ".wav":
+                # kept beside --out with the runner's log, under a name no other line uses
+                final, target = target, target.with_name(f"{target.name}.breezyvoice.wav")
+            elif not may_reuse:
+                # A runner that does not check its own output writes beside --out under a temp name, moved
+                # onto --out when it succeeds (staged_output). A runner that reuses a checked take (the
+                # default BreezyVoice runner, "reuses_output": true) keeps writing --out itself.
+                target, place = staged_output(target, f".voice-reply-{name}-")
+                target.unlink()
+        else:
+            target = engine_temp(f".voice-reply-{name}-", ".wav")
+            target.unlink()
+    except OSError as exc:  # a read-only or missing folder: this engine fails, the route moves on
+        return False, f"{name}-failed:{type(exc).__name__}:{exc.strerror or exc}"
     values = {"{text}": text, "{out}": str(target), "{ref_audio}": str(ref_audio or ""),
               "{ref_text}": str(ref_text or ""), "{gender}": str(args.voice_gender or ""),
               "{voice}": str(voice or "")}
@@ -3613,30 +3877,29 @@ def gpu_engine_file(
         for key, value in values.items():
             part = part.replace(key, value)
         argv.append(part)
-    before = None if may_reuse else file_signature(target)
     try:
         timeout = int(os.environ.get("VOICE_REPLY_GPU_TIMEOUT", "1800"))
-        subprocess.run(argv, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=timeout)
+        engine_run(argv, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=timeout)
         if not target.is_file() or target.stat().st_size == 0:
-            return False, f"{name}-no-output"
-        if before is not None and file_signature(target) == before:
-            # exit 0 but the old file is untouched: it must not pass for the new line
-            return False, f"{name}-no-output:old-file-untouched {keep_untouched_take(target)}"
+            return False, f"{name}-no-output"  # an older --out is left as it was, never passed off as new
         if final:
             ok, reason = convert_take(target, final, name)
             if not ok:
                 return False, reason
+        if place:
+            publish(target, place)
         if not keep_file:
             play_take(target, f"{name}-file")
-        return True, f"mode={name}-file{shown} output={(final or target) if keep_file else '<temp>'}"
+        shown_out = Path(args.out).expanduser() if place else (final or target)
+        return True, f"mode={name}-file{shown} output={shown_out if keep_file else '<temp>'}"
     except subprocess.TimeoutExpired:
         return False, f"{name}-timeout"
     except (OSError, subprocess.CalledProcessError) as exc:
         tail = " ".join((getattr(exc, "stderr", "") or str(exc)).split())[-200:]
         return False, f"{name}-failed:{tail}"
     finally:
-        if not keep_file:
-            target.unlink(missing_ok=True)
+        if not keep_file or place:
+            target.unlink(missing_ok=True)  # the temp file; after publish() it is already gone
 
 
 def elevenlabs_library_voice(args: argparse.Namespace) -> str:
@@ -3854,7 +4117,7 @@ def macos_neural_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         return f"macos-neural-failed:{detail[-200:] or 'unknown-error'}"
 
     if args.dry_run:
-        check = subprocess.run(
+        check = engine_run(
             [osascript, "-l", "JavaScript", str(script), "check", voice_id],
             capture_output=True, text=True, check=False,
         )
@@ -3863,11 +4126,12 @@ def macos_neural_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         return True, f"dry-run mode=macos-neural voice={label}"
 
     with tempfile.TemporaryDirectory(prefix="voice-reply-macos-") as tmp:
+        engine_temp_folder(Path(tmp))  # a cancel removes it even while osascript's thread still waits
         text_path = Path(tmp) / "text.txt"
         text_path.write_text(text, encoding="utf-8")
         caf = Path(tmp) / "speech.caf"
         try:
-            result = subprocess.run(
+            result = engine_run(
                 [osascript, "-l", "JavaScript", str(script), "speak", voice_id, str(text_path), str(caf)],
                 capture_output=True, text=True, check=False, timeout=660,
             )
@@ -3880,27 +4144,25 @@ def macos_neural_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
             return True, f"mode=macos-neural voice={label}"
 
         target = Path(args.out).expanduser()
-        target.parent.mkdir(parents=True, exist_ok=True)
-        ffmpeg = shutil.which("ffmpeg")
-        if target.suffix.lower() == ".caf" or not ffmpeg:
+        if target.suffix.lower() == ".caf" or not shutil.which("ffmpeg"):
             target = target.with_suffix(".caf")
-            shutil.move(str(caf), target)
-        else:
-            fd, converted_name = tempfile.mkstemp(
-                prefix=".voice-reply-macos-", suffix=target.suffix, dir=target.parent
-            )
-            os.close(fd)
-            converted = Path(converted_name)
-            try:
-                subprocess.run(
-                    [ffmpeg, "-y", "-i", str(caf), str(converted)],
-                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                )
-                converted.replace(target)
-            except subprocess.CalledProcessError:
-                return False, "macos-neural-conversion-failed"
-            finally:
-                converted.unlink(missing_ok=True)
+        try:
+            if target.suffix.lower() == ".caf":
+                # copied into --out's real folder first, so the move onto --out is a rename (never half a file)
+                staged, place = staged_output(target, ".voice-reply-macos-")
+                try:
+                    shutil.copyfile(caf, staged)
+                    publish(staged, place)
+                finally:
+                    staged.unlink(missing_ok=True)
+            else:
+                ok, reason = deliver_audio(caf, target, ".caf", "macos-neural")  # ffmpeg beside, then publish
+                if not ok:
+                    return False, reason
+        except subprocess.CalledProcessError:
+            return False, "macos-neural-conversion-failed"
+        except OSError as exc:  # a read-only folder or --out: this engine fails, the route moves on
+            return False, f"macos-neural-failed:{type(exc).__name__}:{exc.strerror or exc}"
         return True, f"mode=macos-neural voice={label} output={target}"
 
 
@@ -3909,7 +4171,7 @@ def macos_local(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     if args.say_voice or not args.voice_gender:
         return say_fallback(text, args)
     ok, msg = macos_neural_file(text, args)
-    if ok or args.no_fallback:
+    if ok or args.no_fallback or ENGINE_STOP.is_set():  # cancelled: no fallback line, no say
         return ok, msg
     if args.voice_gender == "male":
         # The only installed male say voices are Eloquence ones, which are not used.
@@ -3927,9 +4189,14 @@ UTF8_BOM = b"\xef\xbb\xbf"
 STDIN_WAIT_SECONDS = 30
 
 
-def decode_text(data: bytes, source: str) -> str:
-    """UTF-8 whatever the locale says; a leading BOM (left by some Windows editors) is dropped."""
+def decode_text(data: bytes, source: str, final: bool = True) -> str:
+    """UTF-8 whatever the locale says; a leading BOM (left by some Windows editors) is dropped.
+
+    final=False: data was cut off by a pause, which can fall inside a character (a sender that
+    writes fixed-size blocks); that incomplete last character is left out instead of failing."""
     try:
+        if not final:
+            return codecs.getincrementaldecoder("utf-8-sig")().decode(data, final=False).strip()
         return data.decode("utf-8-sig").strip()
     except UnicodeDecodeError as exc:
         # utf-8-sig counts from after the BOM; report the position in the bytes as given
@@ -3939,7 +4206,8 @@ def decode_text(data: bytes, source: str) -> str:
 
 def read_stdin() -> str:
     """Text piped on stdin, as UTF-8 bytes. Read piece by piece: when the pipe stays open but sends
-    nothing for STDIN_WAIT_SECONDS, what arrived so far is the text (none: text-missing, exit 2)."""
+    nothing for STDIN_WAIT_SECONDS, what arrived so far is the text, with a note on stderr that says
+    so (none: text-missing, exit 2)."""
     buffer = getattr(sys.stdin, "buffer", None)
     if buffer is None:  # a text-only stream (tests, embedding): already decoded
         return sys.stdin.read().lstrip("\ufeff").strip()
@@ -3968,7 +4236,14 @@ def read_stdin() -> str:
         why = f"stdin sent nothing for {STDIN_WAIT_SECONDS} s" if quiet else "stdin was empty"
         raise TextError(f"text-missing:{why} -> give the text as an argument, with --file, "
                         "or pipe it in and close the pipe")
-    return decode_text(data, "stdin")
+    if not quiet:
+        return decode_text(data, "stdin")
+    text = decode_text(data, "stdin", final=False)
+    # The sender may still be writing (a pause, not the end): say that only part may have arrived.
+    print(f"note=stdin-quiet chars={len(text)} -> stdin sent nothing for {STDIN_WAIT_SECONDS} s but was not "
+          f"closed, so the {len(text)} characters that arrived are read now; anything sent later is not. "
+          "Close the pipe after the text (or use --file) to have all of it read.", file=sys.stderr)
+    return text
 
 
 def read_text(args: argparse.Namespace) -> str:
@@ -4039,27 +4314,40 @@ def saved_output(report: str) -> Path | None:
 
 
 class Recorder:
-    """stdout that also keeps what was written, to read the engine's output= line afterwards."""
+    """stdout that also keeps what was written, to read the engine's output= line afterwards.
 
-    def __init__(self, inner) -> None:
+    hold=True: nothing reaches the real stdout until release(). speak() holds the route's mode= line
+    while its take still has to play, so a take that did not play prints no success line."""
+
+    def __init__(self, inner, hold: bool = False) -> None:
         self.inner = inner
+        self.hold = hold
         self.text = io.StringIO()
 
     def write(self, data: str) -> int:
         self.text.write(data)
+        if self.hold:
+            return len(data)
         # stdout closed (>&-): sys.stdout is None and print() writes nothing; do the same instead of
         # failing after the engine already succeeded (a caller would then synthesize again).
         return self.inner.write(data) if self.inner is not None else len(data)
 
     def flush(self) -> None:
-        if self.inner is not None:
+        if self.inner is not None and not self.hold:
             self.inner.flush()
+
+    def release(self) -> None:
+        """Pass on what was held."""
+        if self.hold and self.inner is not None and self.text.getvalue():
+            self.inner.write(self.text.getvalue())
+            self.inner.flush()
+        self.hold = False
 
     def __getattr__(self, name: str):
         return getattr(self.inner, name)
 
 
-def play_saved(args: argparse.Namespace, report: str) -> None:
+async def play_saved(args: argparse.Namespace, report: str) -> None:
     """--out --play: play the file that was just saved; the take is never synthesized twice."""
     player = find_file_player()
     if args.dry_run:
@@ -4072,7 +4360,12 @@ def play_saved(args: argparse.Namespace, report: str) -> None:
     if not player:
         print("play=skipped reason=no-player (afplay, ffplay or mpv)", file=sys.stderr)
         return
-    problem = play_file(path)
+    try:
+        problem = await play_file(path)
+    except (asyncio.CancelledError, KeyboardInterrupt):
+        note_cancel(f"stop=cancelled engine=play-after-save reason=user-cancel file={path} -> stopped by the "
+                    "user (Ctrl+C) while the saved file played; the file stays saved.")
+        raise
     if problem:
         # The file is saved (what --out asked for); it just was not heard.
         print(f"play=skipped reason={problem} file={path}", file=sys.stderr)
@@ -4126,8 +4419,194 @@ def player_problem(name: str, code: int, log: str = "") -> str | None:
     return None
 
 
-# How long a stream player gets to exit after terminate() before it is killed.
+# Every player (file or stream) runs as an asyncio subprocess, so waiting on it never blocks the event
+# loop: Ctrl+C (asyncio.run turns it into a cancel) and a caller's timeout get in while a take plays.
+#
+# Time limit: a player may take the length of its audio x PLAY_SLACK + PLAY_MARGIN_SECONDS (start-up,
+# a slow audio device); past that it is stuck, is stopped, and the reason is <player>-timeout.
+# - Whole file: the length afinfo (macOS) or ffprobe reports; when neither reads it, the size at
+#   UNKNOWN_BYTES_PER_SECOND, which is below every format written here, so an unknown file gets more
+#   time, never less.
+# - Stream: bytes sent / the bytes per second of Edge's format (edge_bytes_per_second), counted from
+#   the latest chunk sent, since at that moment the player has at most everything sent still to play.
+PLAY_SLACK = 1.5
+PLAY_MARGIN_SECONDS = 10.0
+UNKNOWN_BYTES_PER_SECOND = 4000  # 32 kbit/s, under Edge's 48 kbit/s mp3 and the larger takes of the others
+PROBE_SECONDS = 10.0  # afinfo / ffprobe read a header; more than this and the size estimate is used
+# How long a player gets to exit after terminate(), and again after kill(): stopping never waits longer.
 PLAYER_STOP_SECONDS = 5
+# Edge-TTS asks Microsoft for this format (edge_tts communicate.py, "outputFormat" in speech.config):
+# constant bitrate, so the bytes sent to the stream player tell how many seconds were sent.
+EDGE_STREAM_FORMAT = "audio-24khz-48kbitrate-mono-mp3"
+# A stream player that exits 0 in less than half the length it was sent, on at least 3 s of audio,
+# did not play it all: a short reply can sit whole in the pipe buffer, so no write ever fails.
+EARLY_EXIT_RATIO = 0.5
+EARLY_EXIT_MIN_SECONDS = 3.0
+PIPE_CAPACITY: dict = {}
+
+
+def stdin_is_socketpair() -> bool:
+    """Whether this Python's asyncio gives a subprocess's stdin a socketpair: 3.9, 3.10 before 3.10.22
+    and 3.11 before 3.11.15 (later releases use a pipe, as 3.12 does; read from asyncio's own source)."""
+    version = tuple(sys.version_info[:3])
+    return version < (3, 10, 22) or (3, 11, 0) <= version < (3, 11, 15)
+
+
+def pipe_capacity() -> int:
+    """How much a pipe takes before its writer has to wait for the reader, measured once on a fresh pipe
+    (64 KiB on macOS and by default on Linux); 1 MiB, the most a Linux pipe takes by default, when it
+    cannot be measured. A stream player that never exits has read some of the reply only if the kernel
+    took more than this (see edge_stream)."""
+    if "bytes" not in PIPE_CAPACITY:
+        def fill(write) -> int:
+            taken, chunk = 0, bytes(4096)
+            while taken < (1 << 24):
+                try:
+                    taken += write(chunk)
+                except BlockingIOError:
+                    break
+            return taken
+
+        size = 1 << 20
+        try:
+            read_end, write_end = os.pipe()
+            try:
+                os.set_blocking(write_end, False)
+                size = fill(lambda data: os.write(write_end, data))
+            finally:
+                os.close(read_end)
+                os.close(write_end)
+        except OSError:
+            size = 1 << 20
+        if stdin_is_socketpair():
+            # Older asyncio hands a subprocess's stdin a socketpair, not a pipe (8 KiB on macOS, about
+            # 200 KiB on Linux). Take the larger of the two: a bigger figure only makes the
+            # "may have heard it" call rarer, so the reply is replayed rather than skipped.
+            try:
+                ours, theirs = socket.socketpair()
+                try:
+                    ours.setblocking(False)
+                    size = max(size, fill(ours.send))
+                finally:
+                    ours.close()
+                    theirs.close()
+            except OSError:
+                size = max(size, 1 << 20)
+        PIPE_CAPACITY["bytes"] = size
+    return PIPE_CAPACITY["bytes"]
+USER_CANCEL_EXIT = 130  # 128 + SIGINT, what a shell reports for Ctrl+C
+LIVE_PLAYERS: set = set()  # players not yet reaped; main() kills any left after the event loop ends
+
+
+def playback_limit(seconds: float) -> float:
+    """Seconds a player may take for audio of this length before it counts as stuck."""
+    return seconds * PLAY_SLACK + PLAY_MARGIN_SECONDS
+
+
+def edge_bytes_per_second(module) -> float:
+    """Bytes per second of the mp3 edge-tts streams. edge-tts names its bitrate in
+    constants.MP3_BITRATE_BPS (it uses it for word timing); without it, the bitrate is read from
+    EDGE_STREAM_FORMAT. A test checks both against the installed edge-tts."""
+    bps = getattr(getattr(module, "constants", None), "MP3_BITRATE_BPS", None)
+    if isinstance(bps, bool) or not isinstance(bps, int) or bps <= 0:
+        bps = int(re.search(r"(\d+)kbitrate", EDGE_STREAM_FORMAT).group(1)) * 1000
+    return bps / 8
+
+
+AUDIO_PROBES = (
+    ("afinfo", (), re.compile(r"estimated duration:\s*([0-9]+(?:\.[0-9]+)?)")),
+    ("ffprobe", ("-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1"),
+     re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*$", re.MULTILINE)),
+)
+
+
+async def audio_seconds(path: Path) -> float:
+    """How long a take lasts, for its time limit (see PLAY_SLACK)."""
+    for tool, options, pattern in AUDIO_PROBES:
+        exe = shutil.which(tool)
+        if not exe:
+            continue
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                exe, *options, str(path), stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        except OSError:
+            continue
+        try:
+            out, _ = await asyncio.wait_for(proc.communicate(), PROBE_SECONDS)
+        except asyncio.TimeoutError:
+            await stop_player(proc)
+            continue
+        except BaseException:
+            await stop_player(proc)
+            raise
+        found = pattern.search(out.decode("utf-8", "replace"))
+        if proc.returncode == 0 and found and float(found.group(1)) > 0:
+            return float(found.group(1))
+    try:
+        return path.stat().st_size / UNKNOWN_BYTES_PER_SECOND
+    except OSError:
+        return 0.0
+
+
+def kill_now(proc) -> None:
+    if proc.returncode is None:
+        try:
+            proc.kill()
+        except (ProcessLookupError, OSError):
+            pass
+
+
+async def stop_player(proc) -> None:
+    """terminate, wait up to PLAYER_STOP_SECONDS, kill, wait up to PLAYER_STOP_SECONDS; never longer.
+
+    Closing its stdin never blocks (the transport drops what the player did not read). A second
+    Ctrl+C or cancel while this waits kills the player at once, then is passed on."""
+    if getattr(proc, "stdin", None) is not None:
+        proc.stdin.close()
+    for send in (proc.terminate, proc.kill):
+        if proc.returncode is not None:
+            break
+        try:
+            send()
+        except (ProcessLookupError, OSError):
+            break
+        try:
+            await asyncio.wait_for(proc.wait(), PLAYER_STOP_SECONDS)
+        except asyncio.TimeoutError:
+            continue
+        except BaseException:
+            kill_now(proc)
+            try:  # a moment to reap it, so no exit is reported to a loop that is already closing
+                await asyncio.wait_for(proc.wait(), 1.0)
+                await stdin_broke(proc)
+            except BaseException:  # noqa: BLE001 - the first interruption is the one passed on
+                pass
+            raise
+    if proc.returncode is not None:
+        LIVE_PLAYERS.discard(proc)
+        await stdin_broke(proc)
+
+
+def kill_left_players() -> None:
+    """Last resort after the event loop is gone (for example a third Ctrl+C): no player keeps playing."""
+    for proc in list(LIVE_PLAYERS):
+        if proc.returncode is None:
+            try:
+                os.kill(proc.pid, signal.SIGKILL)
+            except OSError:
+                pass
+    LIVE_PLAYERS.clear()
+
+
+async def player_exit_was_ctrl_c(code: int | None) -> None:
+    """Raise KeyboardInterrupt when the player was stopped by the user's Ctrl+C, not by a fault.
+
+    Ctrl+C reaches the whole foreground process group, so the player can die of it (afplay: signal 2)
+    before asyncio.run turns the same Ctrl+C into a cancel; the checkpoint lets that cancel land."""
+    await asyncio.sleep(0)
+    if code == -signal.SIGINT:
+        raise KeyboardInterrupt
 
 
 def read_log(log) -> str:
@@ -4136,12 +4615,37 @@ def read_log(log) -> str:
     return log.read().decode("utf-8", "replace")
 
 
-def play_file(path: Path) -> str | None:
-    """Play a finished take. None when it played, else why not (no-player, afplay-exit-1, ...).
+async def run_player(argv: list[str], name: str, limit: float) -> str | None:
+    """Run a player with no stdin for at most limit seconds. None when it played, else why not.
+
+    The player gets no stdin: an inherited open pipe would keep a player that reads stdin waiting
+    forever. A cancel (Ctrl+C, a caller's timeout) stops it and is passed on."""
+    with tempfile.TemporaryFile() as log:  # a file, not a pipe, so a chatty player cannot block
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *argv, stdin=asyncio.subprocess.DEVNULL, stderr=log if name == "ffplay" else None)
+        except OSError as exc:
+            return f"{name}-failed:{exc.strerror or exc}"
+        LIVE_PLAYERS.add(proc)
+        try:
+            await asyncio.wait_for(proc.wait(), limit)
+        except asyncio.TimeoutError:
+            await stop_player(proc)
+            return f"{name}-timeout"
+        except BaseException:  # cancelled (Ctrl+C, a caller's timeout): no player left behind
+            await stop_player(proc)
+            raise
+        LIVE_PLAYERS.discard(proc)
+        await player_exit_was_ctrl_c(proc.returncode)
+        return player_problem(name, proc.returncode, read_log(log) if name == "ffplay" else "")
+
+
+async def play_file(path: Path) -> str | None:
+    """Play a finished take. None when it played, else why not (no-player, afplay-exit-1, afplay-timeout, ...).
 
     afplay exits non-zero when it cannot play; ffplay usually exits 0 then, so its error log is
-    read too (FFPLAY_FAILURES). mpv is judged by its exit code only. The player gets no stdin:
-    an inherited open pipe would keep a player that reads stdin waiting forever.
+    read too (FFPLAY_FAILURES). mpv is judged by its exit code only. It may take
+    playback_limit(length of the file).
     """
     player = find_file_player()
     if not player:
@@ -4153,13 +4657,245 @@ def play_file(path: Path) -> str | None:
         argv = [player, "--no-video", "--really-quiet", "--keep-open=no", str(path)]
     else:
         argv = [player, str(path)]
-    with tempfile.TemporaryFile() as log:  # a file, not a pipe, so a chatty player cannot block
+    return await run_player(argv, name, playback_limit(await audio_seconds(path)))
+
+
+# say speaks by itself, so its time limit comes from the text, each part at about half the pace say reads it
+# (or slower), then the same x PLAY_SLACK + PLAY_MARGIN_SECONDS as a file:
+# - CJK characters: 2 a second;
+# - digits: 1 a second (a number is read out as several words);
+# - emoji and other pictographs (Unicode category So): 2 seconds each (say reads their names);
+# - other non-ASCII symbols (math, currency, arrows: Sm, Sc, Sk): 2 a second;
+# - web addresses, e-mail addresses and runs of 16 or more non-space ASCII characters (identifiers,
+#   hashes), and ASCII punctuation and symbols elsewhere: 3 a second (say spells them or reads each
+#   mark as a word);
+# - any other visible character: 6 a second.
+# Measured 2026-12-14 with say -o (no sound): Meijia read 39 CJK characters, 7 digits and 4 marks in 10.6 s
+# (estimate 27.2 s), 20 emoji in 33.5 s (estimate 40 s), a web address and 20 emoji in 37.4 s (48.2 s), 20
+# currency signs in 5.4 s (8.7 s), "#" x 20 and "%" x 20 in 11.5 s (13.3 s); Samantha read 93 letters and
+# marks with 15 digits in 11.8 s (30.5 s) and a line with a 40-character commit hash in 11.8 s (33.0 s).
+SAY_CJK_PER_SECOND = 2.0
+SAY_DIGITS_PER_SECOND = 1.0
+SAY_PICTOGRAPH_SECONDS = 2.0
+SAY_SYMBOLS_PER_SECOND = 2.0
+SAY_SPELLED_PER_SECOND = 3.0
+SAY_OTHER_PER_SECOND = 6.0
+SAY_SPELLED = re.compile(r"(?:https?://|www\.)[!-~]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+|[!-~]{16,}")  # ASCII only
+
+
+def say_seconds(text: str) -> float:
+    """An estimate of how long say takes to speak text, on the long side (see SAY_CJK_PER_SECOND)."""
+    seconds = 0.0
+    for spelled in SAY_SPELLED.findall(text):
+        digits = sum(ch.isdigit() for ch in spelled)
+        seconds += digits / SAY_DIGITS_PER_SECOND + (len(spelled) - digits) / SAY_SPELLED_PER_SECOND
+    for ch in SAY_SPELLED.sub(" ", text):
+        if ch.isspace():
+            continue
+        kind = unicodedata.category(ch)
+        if CJK_CHAR.match(ch):
+            seconds += 1 / SAY_CJK_PER_SECOND
+        elif ch.isdigit():
+            seconds += 1 / SAY_DIGITS_PER_SECOND
+        elif kind == "So":
+            seconds += SAY_PICTOGRAPH_SECONDS
+        elif kind in ("Sm", "Sc", "Sk") and not ch.isascii():
+            seconds += 1 / SAY_SYMBOLS_PER_SECOND
+        elif ch.isascii() and not ch.isalnum():
+            seconds += 1 / SAY_SPELLED_PER_SECOND
+        else:
+            seconds += 1 / SAY_OTHER_PER_SECOND
+    return seconds
+
+
+# --- Engines in a thread (2026-12-14 evening) ------------------------------------------------------
+# The engines are synchronous (SDK calls, urllib, subprocess.run). route() runs each in a daemon thread
+# (off_loop), so the event loop stays free while they synthesize: Ctrl+C cancels at once. The cancel then
+# stops the processes the engines started (stop_engine_children), removes the temp files they made
+# (drop_engine_temps), and engine_run / engine_temp refuse anything new. A network call cannot be
+# interrupted, but its thread is a daemon and never keeps the program alive.
+#
+# Only voice-reply's own processes are stopped: the first engine_run notes the children this process
+# already had (FOREIGN_CHILDREN; for example a shell's background job, which becomes python's child when
+# the shell execs it), and nothing at or below them is touched. Before any engine_run nothing is swept.
+ENGINE_STOP = threading.Event()
+ENGINE_STOP_SECONDS = 1.0  # after terminate(), before kill(), for the processes an engine started
+ENGINE_JOIN_SECONDS = 0.5  # then a moment for the engine's thread to return and clean up after itself
+ENGINE_TEMPS: set = set()  # temp files and folders engines made; a cancel removes what is still there
+FOREIGN_CHILDREN: set = set()
+ENGINE_SPAWNS = {"started": False}
+ENGINE_LOCK = threading.Lock()
+# Each speak() is a generation; off_loop tells its thread which one it runs for (ENGINE_LOCAL). A thread
+# of an earlier generation (cancelled, still blocked when a host called speak() again) is refused every
+# process, temp file, queued take and publish, even after reset_engines() cleared ENGINE_STOP.
+GENERATION = [0]
+ENGINE_LOCAL = threading.local()
+
+
+class EngineStopped(OSError):
+    """The run was cancelled while an engine still ran in its thread: nothing new is started or made.
+    An OSError, so every engine reports it as its own failure and returns."""
+
+
+def engine_allowed() -> None:
+    """Raise EngineStopped when this run was cancelled, or this engine thread belongs to an earlier speak()."""
+    if ENGINE_STOP.is_set() or getattr(ENGINE_LOCAL, "generation", GENERATION[0]) != GENERATION[0]:
+        raise EngineStopped("voice-reply was cancelled")
+
+
+def engine_run(*popenargs, **kwargs):
+    """subprocess.run for engine steps; refuses once the run was cancelled (see engine_allowed)."""
+    with ENGINE_LOCK:
+        engine_allowed()
+        if not ENGINE_SPAWNS["started"]:
+            FOREIGN_CHILDREN.update(descendants(os.getpid()))
+            ENGINE_SPAWNS["started"] = True
+    return subprocess.run(*popenargs, **kwargs)
+
+
+def engine_temp(prefix: str, suffix: str = "", folder=None) -> Path:
+    """A temp file for an engine step, noted in ENGINE_TEMPS; refused once the run was cancelled.
+    folder (made when missing, like --out's folder always was) defaults to the system temp folder."""
+    engine_allowed()
+    if folder is not None:
+        Path(folder).mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=prefix, suffix=suffix, dir=folder)
+    os.close(fd)
+    ENGINE_TEMPS.add(Path(name))
+    return Path(name)
+
+
+def engine_temp_folder(folder: Path) -> None:
+    """Note a temp folder an engine step made (see engine_temp)."""
+    engine_allowed()
+    ENGINE_TEMPS.add(folder)
+
+
+def drop_engine_temps() -> None:
+    """Remove what engines noted and did not clean up: after a cancel their threads may never return."""
+    for path in list(ENGINE_TEMPS):
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            path.unlink(missing_ok=True)  # voice-reply's own temp file (a finished take was moved away)
+    ENGINE_TEMPS.clear()
+
+
+def descendants(root: int, skip=frozenset()) -> list[int]:
+    """Every process below root (from ps), children before grandchildren, leaving out skip and everything
+    below it; empty when ps cannot run."""
+    ps = "/bin/ps" if Path("/bin/ps").exists() else "ps"
+    try:
+        listing = subprocess.Popen([ps, "-A", "-o", "pid=,ppid="], stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        out, _ = listing.communicate(timeout=2)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    kids: dict = {}
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+            kids.setdefault(int(parts[1]), []).append(int(parts[0]))
+    found, queue = [], [root]
+    while queue:
+        for pid in kids.get(queue.pop(0), []):
+            if pid != listing.pid and pid not in skip and pid not in found:
+                found.append(pid)
+                queue.append(pid)
+    return found
+
+
+def engine_processes() -> list[int]:
+    """The processes engines started, and theirs: none before the first engine_run.
+
+    Sets ENGINE_STOP, so no engine_run that checks after this starts anything. One that passed its check
+    just before may still be starting its process (subprocess.run cannot be split around the lock), so
+    off_loop sweeps once more after the engine's thread had its moment, and main() once more at the end."""
+    with ENGINE_LOCK:
+        ENGINE_STOP.set()
+        if not ENGINE_SPAWNS["started"]:
+            return []
+        return descendants(os.getpid(), frozenset(FOREIGN_CHILDREN))
+
+
+def signal_all(pids: list[int], sig: int) -> list[int]:
+    """Send sig to each pid; returns those still there (a zombie counts until its parent reaps it)."""
+    left = []
+    for pid in pids:
         try:
-            code = subprocess.run(argv, check=False, stdin=subprocess.DEVNULL,
-                                  stderr=log if name == "ffplay" else None).returncode
-        except OSError as exc:
-            return f"{name}-failed:{exc.strerror or exc}"
-        return player_problem(name, code, read_log(log) if name == "ffplay" else "")
+            os.kill(pid, sig)
+            left.append(pid)
+        except OSError:
+            pass
+    return left
+
+
+async def stop_engine_children() -> None:
+    """After a cancel: terminate the processes engines started, wait up to ENGINE_STOP_SECONDS, kill
+    what is left. A second Ctrl+C while it waits kills them at once."""
+    pids = signal_all(engine_processes(), signal.SIGTERM)
+    try:
+        deadline = time.monotonic() + ENGINE_STOP_SECONDS
+        while pids and time.monotonic() < deadline:
+            await asyncio.sleep(0.05)
+            pids = signal_all(pids, 0)
+    finally:
+        signal_all(pids, signal.SIGKILL)
+
+
+def reset_engines() -> None:
+    """A new speak(): nothing cancelled yet, no temp files noted, and the children this process has now
+    are noted afresh at its first engine_run (a host that embeds voice-reply starts its own in between)."""
+    with ENGINE_LOCK:
+        GENERATION[0] += 1  # threads of earlier calls now start and write nothing (engine_allowed)
+        ENGINE_STOP.clear()
+        ENGINE_TEMPS.clear()
+        FOREIGN_CHILDREN.clear()
+        ENGINE_SPAWNS["started"] = False
+
+
+async def off_loop(label: str, fn, *args):
+    """Run a synchronous engine step in a daemon thread and wait for it without blocking the loop."""
+    loop = asyncio.get_running_loop()
+    done = loop.create_future()
+    generation = GENERATION[0]
+
+    def settle(result, error) -> None:
+        if not done.done():
+            if error is None:
+                done.set_result(result)
+            else:
+                done.set_exception(error)
+
+    def work() -> None:
+        ENGINE_LOCAL.generation = generation
+        try:
+            outcome = (fn(*args), None)
+        except BaseException as exc:  # noqa: BLE001 - handed to the waiting coroutine
+            outcome = (None, exc)
+        try:
+            loop.call_soon_threadsafe(settle, *outcome)
+        except RuntimeError:  # the loop is gone (the run was cancelled and has ended)
+            pass
+
+    thread = threading.Thread(target=work, name=f"voice-reply-{label}", daemon=True)
+    thread.start()
+    try:
+        return await done
+    except (asyncio.CancelledError, KeyboardInterrupt):
+        where = "" if label == "stdin" else f" engine={label}"
+        note_cancel(f"stop=cancelled{where} reason=user-cancel -> stopped by the user (Ctrl+C) before anything "
+                    "played; the processes voice-reply started were stopped and nothing else was tried.")
+        try:
+            await stop_engine_children()
+            deadline = time.monotonic() + ENGINE_JOIN_SECONDS
+            while thread.is_alive() and time.monotonic() < deadline:  # it cleans up its own files if it can
+                await asyncio.sleep(0.05)
+            if thread.is_alive():
+                await stop_engine_children()  # a process it started after the first listing
+        finally:
+            drop_engine_temps()  # a thread still blocked (a network call) never gets to its finally
+        raise
 
 
 def no_player_stop() -> str | None:
@@ -4179,10 +4915,16 @@ class PlaybackFailed(BaseException):
     """
 
 
+UNPLAYED_PREFIX = "voice-reply-unplayed-"
+# keep_unplayed's own names: the prefix, mkstemp's 8 random characters, the take's suffix
+UNPLAYED_NAME = re.compile(re.escape(UNPLAYED_PREFIX) + r"[a-z0-9_]{8}\.[A-Za-z0-9]+")
+UNPLAYED_KEEP_DAYS = 7
+
+
 def keep_unplayed(path: Path) -> str:
     """Copy a take that did not play to the temp folder, so nothing has to be synthesized again."""
     try:
-        fd, name = tempfile.mkstemp(prefix="voice-reply-unplayed-", suffix=path.suffix or ".audio")
+        fd, name = tempfile.mkstemp(prefix=UNPLAYED_PREFIX, suffix=path.suffix or ".audio")
     except OSError:
         return "none"
     os.close(fd)
@@ -4192,6 +4934,49 @@ def keep_unplayed(path: Path) -> str:
     except OSError:
         Path(name).unlink(missing_ok=True)  # our own empty temp file, not the take
         return "none"
+
+
+def prune_unplayed(now: float | None = None) -> list[Path]:
+    """Delete copies keep_unplayed left in the temp folder more than UNPLAYED_KEEP_DAYS ago.
+
+    Only regular files of this user whose whole name is keep_unplayed's (UNPLAYED_NAME): voice-reply's
+    own temp copies. Links, folders and every other file are left alone."""
+    folder = Path(tempfile.gettempdir())
+    cutoff = (time.time() if now is None else now) - UNPLAYED_KEEP_DAYS * 86400
+    removed = []
+    try:
+        entries = list(os.scandir(folder))
+    except OSError:
+        return removed
+    for entry in entries:
+        if not UNPLAYED_NAME.fullmatch(entry.name):
+            continue
+        try:
+            info = entry.stat(follow_symlinks=False)
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mtime >= cutoff:
+                continue
+            os.unlink(entry.path)
+        except OSError:
+            continue
+        removed.append(Path(entry.path))
+    return removed
+
+
+# The stop=cancelled line for this run: the place that saw the cancel knows the engine and the kept
+# copy, but only run() / main() know that the cancel ends the run, so they print it (once).
+CANCEL = {"note": None, "reported": False}
+
+
+def note_cancel(line: str) -> None:
+    CANCEL["note"] = line
+
+
+def report_cancel() -> int:
+    if not CANCEL["reported"]:
+        CANCEL["reported"] = True
+        print(CANCEL["note"] or "stop=cancelled reason=user-cancel -> stopped by the user (Ctrl+C); "
+              "nothing else was tried.", file=sys.stderr)
+    return USER_CANCEL_EXIT
 
 
 def empty_take(path: Path, engine: str) -> str | None:
@@ -4204,9 +4989,82 @@ def empty_take(path: Path, engine: str) -> str | None:
     return f"{engine}-no-output"
 
 
+# What speak() plays once the route has returned: ("file", path, mode) from play_take, or
+# ("say", argv, text) from queue_say.
+QUEUED_TAKES: list = []
+
+
 def play_take(path: Path, mode: str) -> None:
-    """Play a take that was not saved with --out; raise PlaybackFailed when the player fails."""
-    problem = play_file(path)
+    """Queue a take that was not saved with --out; speak() plays it after the route returns.
+
+    The engines are synchronous, so a player started here would block the event loop; speak() plays
+    the take with play_file() instead, where Ctrl+C and a time limit can stop it. The engine deletes
+    its temp file when it returns, so the take moves to a temp file of its own first."""
+    try:
+        queued = engine_temp("voice-reply-take-", path.suffix or ".audio")
+    except EngineStopped:
+        raise  # cancelled meanwhile: the engine returns, its own temp file is removed
+    except OSError as exc:
+        raise PlaybackFailed(f"stop=play-failed engine={mode} reason=take-not-queued:{exc.strerror or exc} "
+                             "kept=none -> the take was made but could not be moved aside to play; free space "
+                             "in the temp folder, or rerun with --out <file> to save the audio.") from None
+    try:
+        os.replace(path, queued)
+    except OSError:
+        try:
+            shutil.copyfile(path, queued)
+        except OSError as exc:
+            queued.unlink(missing_ok=True)  # our own empty temp file
+            raise PlaybackFailed(f"stop=play-failed engine={mode} reason=take-not-queued:{exc.strerror or exc} "
+                                 "kept=none -> the take was made but could not be moved aside to play; rerun "
+                                 "with --out <file> to save the audio.") from None
+    QUEUED_TAKES.append(("file", queued, mode))
+
+
+def queue_say(argv: list[str], text: str) -> None:
+    """Queue say speaking text by itself; speak() runs it after the route, with say_seconds() as its limit."""
+    engine_allowed()
+    QUEUED_TAKES.append(("say", argv, text))
+
+
+def drop_queued_takes() -> None:
+    while QUEUED_TAKES:
+        kind, target, _ = QUEUED_TAKES.pop()
+        if kind == "file":
+            target.unlink(missing_ok=True)
+
+
+async def say_queued(argv: list[str], text: str) -> None:
+    """say speaks the text; PlaybackFailed (say-exit-<n>, say-timeout) when it fails or hangs."""
+    try:
+        problem = await run_player(argv, "say", playback_limit(say_seconds(text)))
+    except (asyncio.CancelledError, KeyboardInterrupt):
+        note_cancel("stop=cancelled engine=say reason=user-cancel -> stopped by the user (Ctrl+C) while it "
+                    "spoke; nothing else was tried.")
+        raise
+    if problem:
+        raise PlaybackFailed(
+            f"stop=play-failed engine=say reason={problem} kept=none -> say speaks by itself, so there is no "
+            "take to keep, and no other engine was tried. Tell the user. In Codex the sandbox may block "
+            "audio: rerun with escalated permissions. Otherwise rerun with --out <file> to save the audio."
+        )
+
+
+async def play_queued(kind: str, path, mode: str) -> None:
+    """Play a queued take; PlaybackFailed when the player fails or hangs. Either way, and on Ctrl+C,
+    a copy is kept (keep_unplayed) so nothing has to be synthesized again. For kind "say", path is
+    say's command line and mode the text it speaks."""
+    if kind == "say":
+        await say_queued(path, mode)
+        return
+    try:
+        problem = await play_file(path)
+    except (asyncio.CancelledError, KeyboardInterrupt):
+        kept = keep_unplayed(path)
+        then = "Play the kept file to hear it." if kept != "none" else "No copy could be kept."
+        note_cancel(f"stop=cancelled engine={mode} reason=user-cancel kept={kept} -> stopped by the user "
+                    f"(Ctrl+C) while it played; nothing else was tried. {then}")
+        raise
     if problem:
         kept = keep_unplayed(path)
         then = ("Otherwise play the kept file, or rerun with --out <file>." if kept != "none"
@@ -4241,17 +5099,14 @@ def elevenlabs_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     if target_path:
         target_path.parent.mkdir(parents=True, exist_ok=True)
 
-    work_dir = target_path.parent if target_path else None
-    fd, raw_name = tempfile.mkstemp(
-        prefix=".voice-reply-elevenlabs-",
-        suffix=".mp3",
-        dir=work_dir,
-    )
-    os.close(fd)
-    raw_path = Path(raw_name)
-    final_path = raw_path
+    raw_path = None
+    final_path = None
 
     try:
+        # beside where --out is finally written (a symlinked --out: its target's folder), so moving the
+        # finished take there is a rename (deliver_audio, publish)
+        raw_path = engine_temp(".voice-reply-elevenlabs-", ".mp3", real_folder(target_path) if target_path else None)
+        final_path = raw_path
         client = ElevenLabs(api_key=api_key)
         audio = client.text_to_speech.convert(
             voice_id=args.eleven_voice_id,
@@ -4267,33 +5122,10 @@ def elevenlabs_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         if empty:
             return False, empty
 
-        if target_path:
-            if target_path.suffix.lower() == ".mp3":
-                raw_path.replace(target_path)
-            else:
-                ffmpeg = shutil.which("ffmpeg")
-                if not ffmpeg:
-                    return False, "elevenlabs-conversion-needs-ffmpeg"
-                fd, converted_name = tempfile.mkstemp(
-                    prefix=".voice-reply-converted-",
-                    suffix=target_path.suffix or ".wav",
-                    dir=target_path.parent,
-                )
-                os.close(fd)
-                converted_path = Path(converted_name)
-                try:
-                    subprocess.run(
-                        [ffmpeg, "-y", "-i", str(raw_path), str(converted_path)],
-                        check=True,
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
-                    )
-                    converted_path.replace(target_path)
-                finally:
-                    converted_path.unlink(missing_ok=True)
-            final_path = target_path
-        else:
-            play_take(raw_path, "elevenlabs-file")
+        ok, saved = deliver_audio(raw_path, target_path, ".mp3", "elevenlabs")  # play it, or publish it to --out
+        if not ok:
+            return False, saved
+        final_path = target_path
         return (
             True,
             "mode=elevenlabs-file "
@@ -4303,7 +5135,8 @@ def elevenlabs_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     except Exception as exc:
         return False, elevenlabs_error("elevenlabs-failed", exc, api_key)
     finally:
-        raw_path.unlink(missing_ok=True)
+        if raw_path is not None:
+            raw_path.unlink(missing_ok=True)
 
 
 def breeze_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
@@ -4339,17 +5172,14 @@ def breeze_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     if target_path:
         target_path.parent.mkdir(parents=True, exist_ok=True)
 
-    work_dir = target_path.parent if target_path else None
-    fd, raw_name = tempfile.mkstemp(
-        prefix=".voice-reply-breeze-",
-        suffix=".mp3",
-        dir=work_dir,
-    )
-    os.close(fd)
-    raw_path = Path(raw_name)
-    final_path = raw_path
+    raw_path = None
+    final_path = None
 
     try:
+        # beside where --out is finally written (a symlinked --out: its target's folder), so moving the
+        # finished take there is a rename (deliver_audio, publish)
+        raw_path = engine_temp(".voice-reply-breeze-", ".mp3", real_folder(target_path) if target_path else None)
+        final_path = raw_path
         client = BreezeBlue(api_key=api_key)
         audio = client.text_to_speech.convert(
             voice_id,
@@ -4364,33 +5194,10 @@ def breeze_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         if empty:
             return False, empty
 
-        if target_path:
-            if target_path.suffix.lower() == ".mp3":
-                raw_path.replace(target_path)
-            else:
-                ffmpeg = shutil.which("ffmpeg")
-                if not ffmpeg:
-                    return False, "breeze-conversion-needs-ffmpeg"
-                fd, converted_name = tempfile.mkstemp(
-                    prefix=".voice-reply-converted-",
-                    suffix=target_path.suffix or ".wav",
-                    dir=target_path.parent,
-                )
-                os.close(fd)
-                converted_path = Path(converted_name)
-                try:
-                    subprocess.run(
-                        [ffmpeg, "-y", "-i", str(raw_path), str(converted_path)],
-                        check=True,
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
-                    )
-                    converted_path.replace(target_path)
-                finally:
-                    converted_path.unlink(missing_ok=True)
-            final_path = target_path
-        else:
-            play_take(raw_path, "breeze-file")
+        ok, saved = deliver_audio(raw_path, target_path, ".mp3", "breeze")  # play it, or publish it to --out
+        if not ok:
+            return False, saved
+        final_path = target_path
         return (
             True,
             "mode=breeze-file "
@@ -4402,7 +5209,8 @@ def breeze_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     except Exception as exc:
         return False, concise_error("breeze-failed", exc, api_key)
     finally:
-        raw_path.unlink(missing_ok=True)
+        if raw_path is not None:
+            raw_path.unlink(missing_ok=True)
 
 
 def deliver_audio(raw_path: Path, target_path: Path | None, suffix: str, prefix: str) -> tuple[bool, str]:
@@ -4410,15 +5218,20 @@ def deliver_audio(raw_path: Path, target_path: Path | None, suffix: str, prefix:
     if not target_path:
         play_take(raw_path, f"{prefix}-file")
     elif target_path.suffix.lower() == suffix:
-        raw_path.replace(target_path)
+        publish(raw_path, target_path)  # keeps a symlinked --out a link, and the mode of a file it replaces
     else:
         ffmpeg = shutil.which("ffmpeg")
         if not ffmpeg:
             return False, f"{prefix}-conversion-needs-ffmpeg"
-        subprocess.run(
-            [ffmpeg, "-y", "-i", str(raw_path), str(target_path)],
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )
+        staged, place = staged_output(target_path, f".voice-reply-{prefix}-")  # never half a --out
+        try:
+            engine_run(
+                [ffmpeg, "-y", "-i", str(raw_path), str(staged)],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            publish(staged, place)
+        finally:
+            staged.unlink(missing_ok=True)
     return True, str(target_path or "<temp>")
 
 
@@ -4432,17 +5245,14 @@ def drama3_request(
     target_path = Path(args.out).expanduser() if args.out else None
     if target_path:
         target_path.parent.mkdir(parents=True, exist_ok=True)
-    fd, raw_name = tempfile.mkstemp(
-        prefix=".voice-reply-drama3-", suffix=suffix, dir=target_path.parent if target_path else None
-    )
-    os.close(fd)
-    raw_path = Path(raw_name)
+    raw_path = None
     request = urllib.request.Request(
         url,
         data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
         headers={"Content-Type": "application/json", "User-Agent": "voice-reply", **headers},
     )
     try:
+        raw_path = engine_temp(".voice-reply-drama3-", suffix, real_folder(target_path) if target_path else None)
         with urllib.request.urlopen(request, timeout=300) as response:
             raw_path.write_bytes(response.read())
         if not raw_path.stat().st_size:
@@ -4457,7 +5267,8 @@ def drama3_request(
     except Exception as exc:
         return False, concise_error(f"{prefix}-failed", exc, secret)
     finally:
-        raw_path.unlink(missing_ok=True)
+        if raw_path is not None:
+            raw_path.unlink(missing_ok=True)
 
 
 def drama3_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
@@ -4552,12 +5363,10 @@ def drama3_mlx_file(text: str, args: argparse.Namespace, entry: dict, label: str
     kit = Path(__file__).resolve().parents[2] / "media-asset-kit/scripts/media_kit.py"
     if target_path:
         target_path.parent.mkdir(parents=True, exist_ok=True)
-    fd, raw_name = tempfile.mkstemp(prefix=".voice-reply-drama3-", suffix=".wav",
-                                    dir=target_path.parent if target_path else None)
-    os.close(fd)
-    raw_path = Path(raw_name)
+    raw_path = None
     try:
-        done = subprocess.run(
+        raw_path = engine_temp(".voice-reply-drama3-", ".wav", real_folder(target_path) if target_path else None)
+        done = engine_run(
             [sys.executable, str(kit), "drama3", "--text", text, "--ref-audio", str(audio),
              "--ref-text", str(entry.get("ref_text") or ""), "--out", str(raw_path)],
             capture_output=True, text=True, timeout=int(os.environ.get("VOICE_REPLY_GPU_TIMEOUT", "1800")),
@@ -4574,7 +5383,8 @@ def drama3_mlx_file(text: str, args: argparse.Namespace, entry: dict, label: str
     except Exception as exc:
         return False, concise_error("drama3-local-failed", exc)
     finally:
-        raw_path.unlink(missing_ok=True)
+        if raw_path is not None:
+            raw_path.unlink(missing_ok=True)
 
 
 async def edge_stream(text: str, args: argparse.Namespace) -> tuple[bool, str]:
@@ -4591,14 +5401,30 @@ async def edge_stream(text: str, args: argparse.Namespace) -> tuple[bool, str]:
 
     started = time.perf_counter()
     name = Path(player_cmd[0]).name
+    per_second = edge_bytes_per_second(edge_tts)
     log = tempfile.TemporaryFile()  # the player's error log; a file, so it can never fill up and block
+    # The audio is also written to a temp file: a player that hangs after the whole reply was sent has
+    # most likely played it, so the reply is kept instead of being played again by the whole-file step.
+    fd, sent_name = tempfile.mkstemp(prefix="voice-reply-stream-", suffix=".mp3")
+    sent_audio = os.fdopen(fd, "wb")
     try:
-        proc = subprocess.Popen(player_cmd, stdin=subprocess.PIPE, stderr=log)
+        proc = await asyncio.create_subprocess_exec(*player_cmd, stdin=asyncio.subprocess.PIPE, stderr=log)
     except OSError as exc:  # found by `which` but cannot run: the whole-file step tries the file player
         log.close()
+        sent_audio.close()
+        Path(sent_name).unlink(missing_ok=True)
         return False, f"edge-stream-player-failed:{name}-failed:{exc.strerror or exc}"
-    first_sound = None
-    cut_off = False
+    LIVE_PLAYERS.add(proc)
+    first_sound = first_audio = last_sent = None
+    sent = 0  # bytes of audio handed to the player
+    cut_off = timed_out = False
+
+    def time_left() -> float:
+        """Until the player has had time to play everything sent so far (see PLAY_SLACK)."""
+        if last_sent is None:
+            return PLAY_MARGIN_SECONDS
+        return max(last_sent + playback_limit(sent / per_second) - time.perf_counter(), 0.1)
+
     try:
         communicate = edge_tts.Communicate(
             text,
@@ -4610,63 +5436,93 @@ async def edge_stream(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         async for chunk in communicate.stream():
             if chunk.get("type") != "audio":
                 continue
+            last_sent = time.perf_counter()
             if first_sound is None:
-                first_sound = time.perf_counter() - started
+                first_sound = last_sent - started
+                first_audio = last_sent
+            sent += len(chunk["data"])
+            sent_audio.write(chunk["data"])
             try:
-                assert proc.stdin is not None
+                # write() hands the chunk to the event loop at once, so a short reply is never held back
+                # until the stream ends; drain() waits only while the player is behind, never past its limit.
                 proc.stdin.write(chunk["data"])
-                # Python 3.14 made the pipe buffer 128 KiB, about 20 s of Edge audio: without a
-                # flush a short reply reaches the player only when the stream ends.
-                proc.stdin.flush()
-            except (BrokenPipeError, OSError):
+                await asyncio.wait_for(proc.stdin.drain(), time_left())
+            except asyncio.TimeoutError:  # before OSError: TimeoutError is an OSError on Python 3.11+
+                timed_out = True  # the player stopped reading and did not exit: stuck
+                break
+            except OSError:  # BrokenPipeError, ConnectionResetError
                 cut_off = True  # the player stopped reading before the end
                 break
-        if close_player_stdin(proc):
-            cut_off = True  # the player had already gone
-        proc.wait()
+        if timed_out:  # stopped reading part way: the whole-file step tries again (as for other faults)
+            await stop_player(proc)
+            return False, f"edge-stream-player-failed:{name}-timeout"
+        proc.stdin.close()
+        try:
+            await asyncio.wait_for(proc.wait(), time_left())
+        except asyncio.TimeoutError:
+            # What the kernel took (sent minus what asyncio still holds) beyond what a pipe holds was read
+            # by the player. If that is nothing, the reply may sit unread in the pipe: nothing says it was
+            # heard, so the whole-file step plays it (as for other stream faults).
+            kernel_took = sent - proc.stdin.transport.get_write_buffer_size()
+            await stop_player(proc)
+            if kernel_took <= pipe_capacity():
+                return False, f"edge-stream-player-failed:{name}-timeout"
+            # The player read the reply and never finished: it was most likely heard. Keep it, play
+            # nothing again.
+            sent_audio.close()
+            kept = keep_unplayed(Path(sent_name))
+            then = ("Play the kept file if it was not heard." if kept != "none"
+                    else "No copy could be kept; rerun with --out <file> to save the audio.")
+            raise PlaybackFailed(
+                f"stop=play-failed engine=edge-stream reason={name}-timeout kept={kept} -> the whole reply was "
+                f"sent to {name}, which did not finish within its time limit; it was stopped and the reply was "
+                f"not played again (it may have been heard). Tell the user. {then}") from None
+        played = time.perf_counter() - (first_audio or started)
         elapsed = time.perf_counter() - started
+        LIVE_PLAYERS.discard(proc)
+        await player_exit_was_ctrl_c(proc.returncode)
+        cut_off = await stdin_broke(proc) or cut_off
         # ffplay exits 1 only when SDL cannot start; a device that will not open, or input it cannot
         # read, leaves exit 0 and a line in its error log. The whole-file step then gets a second try.
         problem = player_problem(name, proc.returncode, read_log(log))
         if not problem and cut_off:
             problem = f"{name}-stopped-early"
+        length = sent / per_second
+        if not problem and length >= EARLY_EXIT_MIN_SECONDS and played < length * EARLY_EXIT_RATIO:
+            # exit 0 long before the audio could have played: the whole reply sat in the pipe buffer
+            problem = f"{name}-exited-early"
         if problem:
             return False, f"edge-stream-player-failed:{problem}"
         first = "unknown" if first_sound is None else f"{first_sound:.1f}s"
         return True, f"mode=edge-stream voice={args.voice} first_sound={first} total={elapsed:.1f}s"
     except Exception as exc:
-        stop_player(proc)
+        await stop_player(proc)
         return False, edge_error("edge-stream-failed", exc)
     except (asyncio.CancelledError, KeyboardInterrupt):
-        # Cancelled between chunks (Ctrl+C under asyncio.run, a caller's timeout): no player left behind.
-        # The writes and the final wait are blocking calls, so a cancel cannot land while a stuck player
-        # holds one of them; that is a known limit, not handled here.
-        stop_player(proc)
+        # Ctrl+C (asyncio.run cancels the task) or a caller's timeout, at any await above, including a
+        # player that stopped reading: no player is left behind, and nothing else is tried. The note
+        # comes first: a second Ctrl+C may end the stop below early (it kills the player at once).
+        note_cancel("stop=cancelled engine=edge-stream reason=user-cancel -> stopped by the user (Ctrl+C) "
+                    "while it played; nothing else was tried.")
+        await stop_player(proc)
         raise
     finally:
         log.close()
+        sent_audio.close()
+        Path(sent_name).unlink(missing_ok=True)
 
 
-def stop_player(proc: subprocess.Popen) -> None:
-    close_player_stdin(proc)
-    proc.terminate()
+async def stdin_broke(proc) -> bool:
+    """After the stream player exited: True when its stdin closed with an error, i.e. it left audio
+    unread that was still on its way (what is already in the pipe buffer leaves no trace). Awaiting
+    the close also keeps Python before 3.12 from logging that broken pipe as never retrieved."""
+    if getattr(proc, "stdin", None) is None:
+        return False
     try:
-        proc.wait(timeout=PLAYER_STOP_SECONDS)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.wait()
-
-
-def close_player_stdin(proc: subprocess.Popen) -> bool:
-    """Close the stream player's stdin; True when that raised BrokenPipeError (the player had gone).
-
-    Every chunk is flushed as it is written, so a player that stops early is normally caught at a
-    write. One that exits 0 after the whole reply already sat in the pipe buffer (short replies, up
-    to the pipe's size) cannot be told from one that played it: that case is not detected."""
-    try:
-        if proc.stdin:
-            proc.stdin.close()
-    except (BrokenPipeError, OSError):
+        await asyncio.wait_for(proc.stdin.wait_closed(), 1.0)
+    except asyncio.TimeoutError:
+        return False
+    except OSError:  # BrokenPipeError, ConnectionResetError
         return True
     return False
 
@@ -4679,8 +5535,6 @@ async def edge_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
 
     keep_file = bool(args.out)
     target_path = Path(args.out).expanduser() if args.out else None
-    if target_path:
-        target_path.parent.mkdir(parents=True, exist_ok=True)
 
     if args.dry_run:
         return (
@@ -4689,22 +5543,12 @@ async def edge_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
             f"output={target_path if keep_file else '<temp>'}",
         )
 
-    if target_path:
-        fd, tmp = tempfile.mkstemp(
-            prefix=".voice-reply-edge-",
-            suffix=".mp3",
-            dir=target_path.parent,
-        )
-        os.close(fd)
-        out_path = Path(tmp)
-        needs_conversion = target_path.suffix.lower() not in {"", ".mp3"}
-    else:
-        fd, tmp = tempfile.mkstemp(prefix="voice-reply-", suffix=".mp3")
-        os.close(fd)
-        out_path = Path(tmp)
-        needs_conversion = False
-
+    out_path = None
     try:
+        # the take is saved in the folder --out is finally written to (made when missing), then published
+        out_path = (engine_temp(".voice-reply-edge-", ".mp3", real_folder(target_path)) if target_path
+                    else engine_temp("voice-reply-", ".mp3"))
+        needs_conversion = bool(target_path) and target_path.suffix.lower() not in {"", ".mp3"}
         communicate = edge_tts.Communicate(
             text,
             args.voice,
@@ -4718,32 +5562,26 @@ async def edge_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
                 ffmpeg = shutil.which("ffmpeg")
                 if not ffmpeg:
                     return False, "edge-conversion-needs-ffmpeg"
-                fd, converted_name = tempfile.mkstemp(
-                    prefix=".voice-reply-edge-converted-",
-                    suffix=target_path.suffix,
-                    dir=target_path.parent,
-                )
-                os.close(fd)
-                converted_path = Path(converted_name)
+                converted_path = engine_temp(".voice-reply-edge-converted-", target_path.suffix,
+                                             real_folder(target_path))
                 try:
-                    subprocess.run(
-                        [ffmpeg, "-y", "-i", str(out_path), str(converted_path)],
-                        check=True,
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
-                    )
-                    converted_path.replace(target_path)
+                    # ffmpeg in a thread (off_loop): Ctrl+C stops it at once instead of waiting it out
+                    await off_loop("ffmpeg", functools.partial(
+                        engine_run, [ffmpeg, "-y", "-i", str(out_path), str(converted_path)],
+                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+                    publish(converted_path, target_path)
                 finally:
                     converted_path.unlink(missing_ok=True)
             else:
-                out_path.replace(target_path)
+                publish(out_path, target_path)
         else:
             # --out only saves the file, the same as the ElevenLabs, Breeze and say routes.
             play_take(out_path, "edge-file")
     except Exception as exc:
         return False, edge_error("edge-file-failed", exc)
     finally:
-        out_path.unlink(missing_ok=True)
+        if out_path is not None:
+            out_path.unlink(missing_ok=True)
     return (
         True,
         f"mode=edge-file voice={args.voice} "
@@ -4763,47 +5601,41 @@ def say_fallback(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     try:
         if args.out:
             out_path = Path(args.out).expanduser()
-            out_path.parent.mkdir(parents=True, exist_ok=True)
+            # say writes a temp AIFF in the folder the take finally goes to; only a finished take reaches it
             if out_path.suffix.lower() in {".aiff", ".aif"}:
-                subprocess.run(
-                    [say, "-v", args.say_voice, "-o", str(out_path), text],
-                    check=True,
-                )
-                return True, f"mode=say voice={args.say_voice} output={out_path}"
-
-            with tempfile.NamedTemporaryFile(
-                prefix="voice-reply-",
-                suffix=".aiff",
-                delete=False,
-            ) as tmp:
-                tmp_path = Path(tmp.name)
+                final = out_path
+            elif not shutil.which("ffmpeg"):
+                final = out_path.with_suffix(".aiff")  # no converter: the AIFF itself, beside --out
+            else:
+                final = None  # converted by deliver_audio, which stages and publishes on its own
+            spoken = engine_temp(".voice-reply-say-", ".aiff", real_folder(final or out_path))
             try:
-                subprocess.run(
-                    [say, "-v", args.say_voice, "-o", str(tmp_path), text],
+                engine_run(
+                    [say, "-v", args.say_voice, "-o", str(spoken), text],
                     check=True,
                 )
-                ffmpeg = shutil.which("ffmpeg")
-                if ffmpeg:
-                    subprocess.run(
-                        [ffmpeg, "-y", "-i", str(tmp_path), str(out_path)],
-                        check=True,
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
-                    )
-                else:
-                    tmp_path.replace(out_path.with_suffix(".aiff"))
-                    return (
-                        True,
-                        f"mode=say voice={args.say_voice} "
-                        f"output={out_path.with_suffix('.aiff')}",
-                    )
+                if final is not None:
+                    publish(spoken, final)
+                    return True, f"mode=say voice={args.say_voice} output={final}"
+                ok, reason = deliver_audio(spoken, out_path, ".aiff", "say")  # converts beside, then publishes
+                if not ok:
+                    return False, reason
             finally:
-                tmp_path.unlink(missing_ok=True)
+                spoken.unlink(missing_ok=True)
             return True, f"mode=say voice={args.say_voice} output={out_path}"
 
-        subprocess.run([say, "-v", args.say_voice, text], check=True)
+        # say speaks by itself: speak() runs it after the route, with a time limit (see say_seconds)
+        queue_say([say, "-v", args.say_voice, text], text)
         return True, f"mode=say voice={args.say_voice}"
     except Exception as exc:
+        if isinstance(exc, subprocess.CalledProcessError) and exc.returncode == -signal.SIGINT:
+            # Ctrl+C reached the program too. The user stopped it: not a failure of say or ffmpeg.
+            program = Path(str(exc.cmd[0] if isinstance(exc.cmd, (list, tuple)) and exc.cmd else exc.cmd)).name
+            doing = ("converted the take for --out" if program == "ffmpeg" else "wrote the take" if program == "say"
+                     else "ran")
+            note_cancel(f"stop=cancelled engine=say reason=user-cancel -> stopped by the user (Ctrl+C) while "
+                        f"{program} {doing}; nothing else was tried.")
+            raise KeyboardInterrupt from None
         return False, concise_error("macos-say-failed", exc)
 
 
@@ -4812,20 +5644,20 @@ def list_macos_voices() -> int:
     if not say:
         print("macOS say not found", file=sys.stderr)
         return 1
-    subprocess.run([say, "-v", "?"], check=False)
+    engine_run([say, "-v", "?"], check=False)
     return 0
 
 
 def list_edge_voices() -> int:
     edge = shutil.which("edge-tts")
     if edge:
-        return subprocess.run([edge, "--list-voices"], check=False).returncode
+        return engine_run([edge, "--list-voices"], check=False).returncode
     try:
         import edge_tts  # noqa: F401
     except Exception as exc:
         print(f"edge-tts not installed: {exc}", file=sys.stderr)
         return 1
-    return subprocess.run([sys.executable, "-m", "edge_tts", "--list-voices"], check=False).returncode
+    return engine_run([sys.executable, "-m", "edge_tts", "--list-voices"], check=False).returncode
 
 
 def list_breeze_voices(args: argparse.Namespace) -> int:
@@ -4873,31 +5705,94 @@ def stop_without_fallback(msg: str) -> int:
     return 1
 
 
+def is_listing(args: argparse.Namespace) -> bool:
+    return any((args.list_macos_voices, args.list_edge_voices, args.list_breeze_voices,
+                args.list_ref_sets, args.save_ref_set))
+
+
 async def run() -> int:
     args = parse_args()
+    CANCEL.update(note=None, reported=False)
+    listing = is_listing(args)
+    if not args.dry_run and not listing:
+        prune_unplayed()
     recorder = Recorder(sys.stdout)
     sys.stdout = recorder
+    own_sigint = cancel_on_sigint()
     try:
         code = await speak(args)
+        await asyncio.sleep(0)  # a cancel that came as the route ended lands here, not after the next step
+        if code == 0 and args.play and args.out and not listing:
+            await play_saved(args, recorder.text.getvalue())
     except PlaybackFailed as exc:
         print(exc, file=sys.stderr)
         return 1
+    except (asyncio.CancelledError, KeyboardInterrupt):
+        # In the command line every cancel is the user's Ctrl+C (asyncio.run cancels this task on SIGINT).
+        return report_cancel()
     finally:
         sys.stdout = recorder.inner
-    listing = any((args.list_macos_voices, args.list_edge_voices, args.list_breeze_voices,
-                   args.list_ref_sets, args.save_ref_set))
-    if code == 0 and args.play and args.out and not listing:
-        play_saved(args, recorder.text.getvalue())
+        if own_sigint:
+            signal.signal(signal.SIGINT, signal.default_int_handler)
     return code
 
 
+def cancel_on_sigint() -> bool:
+    """Before Python 3.11, asyncio.run leaves SIGINT as KeyboardInterrupt, which lands outside this task, so
+    the cleanup never starts in it (no kept copy, "Task was destroyed" noise). Do what Python 3.11+ does
+    (asyncio.Runner): the first Ctrl+C cancels this task and wakes the loop; a later one raises
+    KeyboardInterrupt, which also breaks into anything stuck on this thread. True when installed."""
+    if signal.getsignal(signal.SIGINT) is not signal.default_int_handler:
+        return False  # asyncio.run (3.11+) or the caller already handles it
+    if threading.current_thread() is not threading.main_thread():
+        return False
+    loop, task = asyncio.get_running_loop(), asyncio.current_task()
+    presses = [0]
+
+    def on_sigint(_signum, _frame) -> None:
+        presses[0] += 1
+        if presses[0] == 1 and task is not None and not task.done():
+            task.cancel()
+            loop.call_soon_threadsafe(lambda: None)  # wake the loop if it waits
+            return
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGINT, on_sigint)
+    return True
+
+
 async def speak(args: argparse.Namespace) -> int:
+    """Run the route; a take made without --out is played here, after the route returned.
+
+    The route's stdout (its mode= line) is held until the take played, so a take that did not play
+    prints no success line. PlaybackFailed (exit 1) when the player fails or hangs; a cancel is
+    passed on after the player was stopped (see play_queued)."""
+    drop_queued_takes()
+    reset_engines()
+    held = Recorder(sys.stdout, hold=not args.out and not args.dry_run and not is_listing(args))
+    sys.stdout = held
+    try:
+        try:
+            code = await route(args)
+        finally:
+            sys.stdout = held.inner
+        if code == 0 and QUEUED_TAKES:
+            await play_queued(*QUEUED_TAKES[-1])
+        held.release()
+        return code
+    finally:
+        drop_queued_takes()
+
+
+async def route(args: argparse.Namespace) -> int:
+    # Nothing that can wait (a network call, a process, a FIFO given as --file) runs on the event loop's
+    # thread: it goes through off_loop, so Ctrl+C always lands at once.
     if args.list_macos_voices:
-        return list_macos_voices()
+        return await off_loop("list", list_macos_voices)
     if args.list_edge_voices:
-        return list_edge_voices()
+        return await off_loop("list", list_edge_voices)
     if args.list_breeze_voices:
-        return list_breeze_voices(args)
+        return await off_loop("list", list_breeze_voices, args)
     if args.list_ref_sets:
         return list_ref_sets(args)
     if args.save_ref_set:
@@ -4930,7 +5825,8 @@ async def speak(args: argparse.Namespace) -> int:
     # Taiwanese text stops before the gender question: no route here can speak it anyway.
     # Text from stdin is only read after the usage checks below, as before.
     try:
-        early_text = read_text(args) if (args.text or args.file) else None
+        early_text = (await off_loop("stdin", read_text, args) if args.file
+                      else read_text(args) if args.text else None)
     except TextError as exc:
         print(exc, file=sys.stderr)
         return 2
@@ -4961,7 +5857,8 @@ async def speak(args: argparse.Namespace) -> int:
         return 2
 
     try:
-        text = early_text if early_text is not None else read_text(args)
+        # stdin may wait up to STDIN_WAIT_SECONDS: in a thread, so Ctrl+C still lands at once
+        text = early_text if early_text is not None else await off_loop("stdin", read_text, args)
     except TextError as exc:
         print(exc, file=sys.stderr)
         return 2
@@ -4983,14 +5880,14 @@ async def speak(args: argparse.Namespace) -> int:
             return 1
 
     if args.engine == "say":
-        ok, msg = macos_local(text, args)
+        ok, msg = await off_loop("macos", macos_local, text, args)
         if not ok and args.no_fallback:
             return stop_without_fallback(msg)
         print(msg, file=sys.stdout if ok else sys.stderr)
         return 0 if ok else 1
 
     if args.breeze_profile and args.clone_engine != "auto":
-        ok, msg = named_clone_file(text, args)
+        ok, msg = await off_loop(args.clone_engine, named_clone_file, text, args)
         print(msg, file=sys.stdout if ok else sys.stderr)
         return 0 if ok else 1
 
@@ -5006,19 +5903,17 @@ async def speak(args: argparse.Namespace) -> int:
             return ELEVENLABS_ASK_EXIT
         for name in order:
             if name == "elevenlabs":
-                state, msg = elevenlabs_step(text, args)
+                state, msg = await off_loop("elevenlabs", elevenlabs_step, text, args)
                 ok = state == "ok"
                 if state == "ask":
                     print(msg, file=sys.stderr)
                     return ELEVENLABS_ASK_EXIT
             else:
-                ok, msg = narration_engine(name, text, args)
+                ok, msg = await off_loop(name, narration_engine, name, text, args)
             if ok:
                 picked = chosen_ref(args)
                 print(msg + (f" ref={picked[2]}" if picked and name in GPU_ENGINES else ""))
                 return 0
-            if msg.startswith(name + OLD_COPY_FAILED):
-                return stop_unsaved_take(msg)
             if args.no_fallback and not (args.engine == "auto" and switched_off(name, msg)):
                 return stop_without_fallback(msg)
             print(f"fallback=next reason={msg}", file=sys.stderr)
@@ -5026,7 +5921,7 @@ async def speak(args: argparse.Namespace) -> int:
 
     # Replies start at Edge; ElevenLabs only when asked for with --engine elevenlabs.
     if args.engine == "elevenlabs":
-        state, msg = elevenlabs_step(text, args)
+        state, msg = await off_loop("elevenlabs", elevenlabs_step, text, args)
         if state == "ok":
             print(msg)
             return 0
@@ -5042,15 +5937,14 @@ async def speak(args: argparse.Namespace) -> int:
         refs = profile_refs(args)
         for name in GPU_ENGINES[GPU_ENGINES.index(args.clone_start):]:
             if getattr(args, "local_clone_consent", False):
-                ok, msg = gpu_engine_file(name, text, args, *refs,
-                                          require_local=getattr(args, "clone_local_only", False))
+                ok, msg = await off_loop(name, functools.partial(
+                    gpu_engine_file, name, text, args, *refs,
+                    require_local=getattr(args, "clone_local_only", False)))
             else:
                 ok, msg = False, f"{name}-skipped:profile-lacks-local_clone_consent"
             if ok:
                 print(msg)
                 return 0
-            if msg.startswith(name + OLD_COPY_FAILED):
-                return stop_unsaved_take(msg)
             if args.no_fallback and not (getattr(args, "clone_auto", False) and switched_off(name, msg)):
                 return stop_without_fallback(msg)
             print(f"fallback=next-clone reason={msg}", file=sys.stderr)
@@ -5060,14 +5954,14 @@ async def speak(args: argparse.Namespace) -> int:
         # Breeze Blue cloud clone: VoxCPM2 or stop.
         reason = "local-only-profile" if getattr(args, "local_only_profile", False) else "local-only"
         print(f"skip=breeze-clone reason={reason}", file=sys.stderr)
-        ok, msg = voxcpm2_clone_file(text, args)
+        ok, msg = await off_loop("voxcpm2", voxcpm2_clone_file, text, args)
         if not ok:
             msg = f"{msg} stop=local-only-clone cloud=skipped{voxcpm2_how(msg)}"
         print(msg, file=sys.stdout if ok else sys.stderr)
         return 0 if ok else 1
 
     if args.engine == "breeze":
-        ok, msg = breeze_file(text, args)
+        ok, msg = await off_loop("breeze", breeze_file, text, args)
         if ok:
             print(msg)
             return 0
@@ -5077,7 +5971,7 @@ async def speak(args: argparse.Namespace) -> int:
             # A cloned voice must not silently become someone else's voice:
             # Ming -> BreezyVoice -> Breeze cloud clone -> local VoxCPM2 clone -> stop.
             print(f"fallback=voxcpm2-local-clone reason={msg}", file=sys.stderr)
-            ok, local_msg = voxcpm2_clone_file(text, args)
+            ok, local_msg = await off_loop("voxcpm2", voxcpm2_clone_file, text, args)
             if not ok:
                 local_msg += voxcpm2_how(local_msg)
             print(local_msg, file=sys.stdout if ok else sys.stderr)
@@ -5095,7 +5989,7 @@ async def speak(args: argparse.Namespace) -> int:
             if stop:
                 print(stop, file=sys.stderr)
                 return ELEVENLABS_ASK_EXIT
-        ok, msg = (drama3_local_file if local else drama3_file)(text, args)
+        ok, msg = await off_loop("drama3", drama3_local_file if local else drama3_file, text, args)
         if ok:
             print(msg)
             return 0
@@ -5110,7 +6004,7 @@ async def speak(args: argparse.Namespace) -> int:
             # A local server may have been chosen for text that must not leave this
             # machine, so a failed local request never falls back to a cloud engine.
             print(f"fallback=macos reason={msg}{note} cloud=skipped", file=sys.stderr)
-            ok, msg = macos_local(plain, args)
+            ok, msg = await off_loop("macos", macos_local, plain, args)
             print(msg, file=sys.stdout if ok else sys.stderr)
             return 0 if ok else 1
         print(f"fallback=edge reason={msg}{note}", file=sys.stderr)
@@ -5132,13 +6026,32 @@ async def speak(args: argparse.Namespace) -> int:
             return stop_without_fallback(msg)
         print(f"fallback=macos reason={msg}", file=sys.stderr)
 
-    ok, msg = macos_local(text, args)
+    ok, msg = await off_loop("macos", macos_local, text, args)
     print(msg, file=sys.stdout if ok else sys.stderr)
     return 0 if ok else 1
 
 
+def main() -> int:
+    code = None
+    try:
+        code = asyncio.run(run())
+    except KeyboardInterrupt:
+        # A Ctrl+C that run() could not answer itself: before asyncio.run installed its handler, or a
+        # second Ctrl+C on Python 3.11+ (asyncio.run raises it; the run was cancelled and cleaned up).
+        code = report_cancel()
+    finally:
+        kill_left_players()
+        if code == USER_CANCEL_EXIT:
+            # Last resort after a cancel: no process an engine started outlives the run (engine threads are
+            # daemons). Only those: --help, a usage error or a crash never sweep, and children this process
+            # had before its first engine_run are never touched (see FOREIGN_CHILDREN).
+            signal_all(engine_processes(), signal.SIGKILL)
+            drop_engine_temps()
+    return code
+
+
 if __name__ == "__main__":
-    raise SystemExit(asyncio.run(run()))
+    raise SystemExit(main())
 AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_VOICE_REPLY_PY_AC7A3C8A16
 chmod +x "{{SYNC_ROOT}}/skills/voice-reply/scripts/voice_reply.py"
 
@@ -5156,7 +6069,10 @@ import unittest
 import wave
 from pathlib import Path
 
-import numpy as np
+try:
+    import numpy as np
+except ModuleNotFoundError:  # macOS's own /usr/bin/python3 has no numpy: skip, do not break the whole run
+    raise unittest.SkipTest("numpy is not installed here: run these with python-tools-python")
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("vvd", HERE.parent / "verify_voice_delivery.py")
@@ -5301,22 +6217,32 @@ cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py" <<'AG
 """Offline tests for voice_reply.py failure reasons and --no-fallback.
 
 No test reaches a TTS service or spends credit: ElevenLabs is a fake SDK module
-and every other engine is patched. Run with any Python 3.10+:
+and every other engine is patched; players, say and engine runners are fake
+processes that make no sound. Run with Python 3.9 or newer, stdin closed:
 
-    python3 scripts/tests/test_voice_reply.py
+    python3 scripts/tests/test_voice_reply.py < /dev/null
+
+Some tests start the command line itself and send it a real SIGINT; they also start
+it with /usr/bin/python3 when that is older than 3.11 (asyncio.run handles SIGINT
+differently there). test_verify_voice_delivery.py needs numpy.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import errno
 import importlib.util
 import io
 import os
 import shutil
+import signal
+import stat
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import types
 import unittest
 from argparse import Namespace
@@ -5390,6 +6316,35 @@ def fake_sdk(exc: Exception) -> dict[str, types.ModuleType]:
     return {"elevenlabs": package, "elevenlabs.client": client}
 
 
+def setUpModule() -> None:
+    """Run in the background (`( python3 -m unittest ... ) &`, a scheduler), this process starts with
+    SIGINT ignored, and every child it starts would inherit that: the Ctrl+C tests could not reach them.
+    Put Python's own handler back for the run (a child then starts with SIGINT at its default)."""
+    if signal.getsignal(signal.SIGINT) is signal.SIG_IGN:
+        signal.signal(signal.SIGINT, signal.default_int_handler)
+        SIGINT_WAS_IGNORED.append(True)
+
+
+def tearDownModule() -> None:
+    """Put SIGINT back to ignored for the test modules that run after this one in the same process.
+    (Python 3.9 runs module cleanups only when a module defines tearDownModule, so this is done here.)"""
+    if SIGINT_WAS_IGNORED:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        SIGINT_WAS_IGNORED.clear()
+
+
+SIGINT_WAS_IGNORED: list = []
+
+
+def real_binary(name: str) -> str | None:
+    """A real program on PATH, not a shell-script stand-in a caller put first (those start with #!)."""
+    found = shutil.which(name)
+    if not found:
+        return None
+    with open(found, "rb") as handle:
+        return None if handle.read(2) == b"#!" else found
+
+
 def must_not_run(name: str):
     return mock.Mock(side_effect=AssertionError(f"{name} must not run"))
 
@@ -5398,10 +6353,31 @@ def must_not_run_async(name: str):
     return mock.AsyncMock(side_effect=AssertionError(f"{name} must not run"))
 
 
+def fake_spawn(code: int = 0) -> mock.AsyncMock:
+    """Stand-in for asyncio.create_subprocess_exec: records the call; the "player" exits with code at once."""
+    class Proc:
+        returncode = None
+        pid = 0
+        stdin = None
+
+        async def wait(self) -> int:
+            self.returncode = code
+            return code
+
+    return mock.AsyncMock(side_effect=lambda *a, **k: Proc())
+
+
+def play_now(path: Path) -> str | None:
+    """vr.play_file is a coroutine (the player never blocks the event loop): run it to the end."""
+    return asyncio.run(vr.play_file(path))
+
+
 def run_cli(*argv: str) -> tuple[int, str, str]:
     """Run vr.run() in-process with these arguments; returns (exit, stdout, stderr)."""
     out, err = io.StringIO(), io.StringIO()
+    # prune_unplayed would scan the real temp folder; PruneUnplayedTests runs it on a folder of its own.
     with mock.patch.object(sys, "argv", ["voice_reply.py", *argv]), mock.patch.dict(os.environ), \
+            mock.patch.object(vr, "prune_unplayed", mock.Mock(return_value=[]), create=True), \
             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         for name in [k for k in os.environ if k.startswith("VOICE_REPLY_")]:
             del os.environ[name]  # the user's own engine or voice settings must not steer the test
@@ -6148,14 +7124,28 @@ class Voxcpm2DeviceTests(unittest.TestCase):
             self.addCleanup(patcher.stop)
         os.environ.pop("VOICE_REPLY_VOXCPM2_DEVICE", None)
         self.out = root / "line.wav"
-        self.out.write_bytes(b"RIFFtake")  # the take the clone writes; an empty one is voxcpm2-no-output
+        self.out.write_bytes(b"RIFFtake")  # an earlier take at --out; the clone must write a new one (writes())
         self.args = Namespace(local_clone_consent=True, breeze_profile="P", dry_run=False, out=str(self.out))
+
+    def writes(self, *effects) -> mock.Mock:
+        """subprocess.run stand-in for the cloner: each call takes the next effect; one that returns writes a
+        new take to --output (exit 0 with --out left untouched is voxcpm2-no-output since 2026-12-14)."""
+        queue = list(effects)
+
+        def run(argv, **_kwargs):
+            effect = queue.pop(0)
+            if isinstance(effect, BaseException):
+                raise effect
+            Path(argv[argv.index("--output") + 1]).write_bytes(b"RIFF new take from the clone")
+            return effect
+
+        return mock.Mock(side_effect=run)
 
     def devices(self, run: mock.Mock) -> list[str]:
         return [c.args[0][c.args[0].index("--device") + 1] for c in run.call_args_list]
 
     def test_default_device_is_auto(self) -> None:
-        run = mock.Mock(return_value=subprocess.CompletedProcess([], 0))
+        run = self.writes(subprocess.CompletedProcess([], 0))
         with mock.patch.object(vr.subprocess, "run", run):
             ok, msg = vr.voxcpm2_clone_file("測試", self.args)
         self.assertTrue(ok, msg)
@@ -6165,7 +7155,7 @@ class Voxcpm2DeviceTests(unittest.TestCase):
     def test_explicit_device_is_passed_through(self) -> None:
         for value in ("cpu", "mps", "cuda:1", "xpu"):
             with self.subTest(value=value), mock.patch.dict(os.environ, {"VOICE_REPLY_VOXCPM2_DEVICE": value}):
-                run = mock.Mock(return_value=subprocess.CompletedProcess([], 0))
+                run = self.writes(subprocess.CompletedProcess([], 0))
                 with mock.patch.object(vr.subprocess, "run", run):
                     vr.voxcpm2_clone_file("測試", self.args)
                 self.assertEqual(self.devices(run), [value])
@@ -6174,7 +7164,7 @@ class Voxcpm2DeviceTests(unittest.TestCase):
         return subprocess.CalledProcessError(1, "clone", stderr="RuntimeError: MPS backend out of memory")
 
     def test_auto_retries_once_on_cpu_after_mps_out_of_memory(self) -> None:
-        run = mock.Mock(side_effect=[self.oom(), subprocess.CompletedProcess([], 0)])
+        run = self.writes(self.oom(), subprocess.CompletedProcess([], 0))
         err = io.StringIO()
         with mock.patch.object(vr.subprocess, "run", run), contextlib.redirect_stderr(err):
             ok, msg = vr.voxcpm2_clone_file("測試", self.args)
@@ -6192,7 +7182,7 @@ class Voxcpm2DeviceTests(unittest.TestCase):
         self.assertEqual(self.devices(run), ["mps"])
 
     def run_with(self, effects, env=None):
-        run = mock.Mock(side_effect=effects)
+        run = self.writes(*effects)
         err = io.StringIO()
         with mock.patch.dict(os.environ, env or {}), mock.patch.object(vr.subprocess, "run", run), \
                 contextlib.redirect_stderr(err):
@@ -6269,8 +7259,9 @@ class LocalRunnerOutputTests(unittest.TestCase):
         out.write_bytes(b"OLD")
         ok, reason = self.run_engine(out, "pass")
         self.assertFalse(ok)
-        self.assertTrue(reason.startswith("ming-no-output:old-file-untouched kept="), reason)
+        self.assertEqual(reason, "ming-no-output")  # since 2026-12-14 the runner writes a temp name beside
         self.assertEqual(out.read_bytes(), b"OLD")
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["engines.json", "line.wav", "ref.wav"])
 
     def test_a_runner_declared_to_reuse_its_output_may_leave_it(self) -> None:
         out = self.dir / "line.wav"
@@ -6334,25 +7325,29 @@ class LocalRunnerOutputTests(unittest.TestCase):
             self.assertEqual(calls, [])
         self.assertEqual(out.read_bytes(), b"OLD")
 
-    def test_an_untouched_old_take_survives_the_next_engine(self) -> None:
+    def test_an_old_take_is_left_as_it_was_and_needs_no_copy(self) -> None:
+        """2026-12-14: no runner without reuses_output writes --out itself any more, so no _prev/ copy."""
         out = self.dir / "line.wav"
         out.write_bytes(b"OLD")
-        ok, reason = self.run_engine(out, "pass")
+        ok, _ = self.run_engine(out, "pass")
         self.assertFalse(ok)
-        out.write_bytes(b"NEXT ENGINE")
-        kept = list((self.dir / "_prev").iterdir())
-        self.assertEqual([p.read_bytes() for p in kept], [b"OLD"])
-        self.assertIn(f"kept={kept[0]}", reason)
+        self.assertEqual(out.read_bytes(), b"OLD")
+        self.assertFalse((self.dir / "_prev").exists())
 
-    def test_old_take_is_kept_beside_out_when_prev_cannot_be_used(self) -> None:
+    def test_a_runner_that_fails_half_way_never_touches_out(self) -> None:
+        """Review 2026-12-14 (h_ming): a runner stopped half way left a partial --out."""
         out = self.dir / "line.wav"
         out.write_bytes(b"OLD")
-        (self.dir / "_prev").write_bytes(b"a file, not a folder")
-        _, reason = self.run_engine(out, "pass")
-        kept = Path(reason.split("kept=", 1)[1])
-        self.assertEqual((kept.parent, kept.read_bytes()), (self.dir, b"OLD"))
+        half = "import sys; open(sys.argv[1], 'wb').write(b'RIFFhalf'); sys.exit(1)"
+        ok, reason = self.run_engine(out, half)
+        self.assertFalse(ok)
+        self.assertTrue(reason.startswith("ming-failed"), reason)
+        self.assertEqual(out.read_bytes(), b"OLD")
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["engines.json", "line.wav", "ref.wav"])
 
-    def test_an_old_take_that_cannot_be_saved_ends_the_route(self) -> None:
+    def test_a_runner_that_writes_nothing_lets_the_next_engine_write_out(self) -> None:
+        """Was: an old take that could not be copied aside ended the route (stop=old-copy-failed). Since
+        2026-12-14 nothing is copied: the old file is never touched, and the next engine's take replaces it."""
         out = self.dir / "line.wav"
         out.write_bytes(b"OLD")
         skip = {"enabled": True, "command": [sys.executable, "-c", "pass", "{out}", "{ref_audio}"]}
@@ -6369,12 +7364,15 @@ class LocalRunnerOutputTests(unittest.TestCase):
             argv = ["voice_reply.py", "--voice-gender", "female", "--out", str(out), *route, "測試"]
             err = io.StringIO()
             with mock.patch.object(sys, "argv", argv), contextlib.redirect_stderr(err), \
+                    contextlib.redirect_stdout(io.StringIO()), \
+                    mock.patch.object(vr, "prune_unplayed", mock.Mock(return_value=[])), \
                     mock.patch.object(vr.shutil, "copy2", side_effect=OSError(28, "No space left")):
                 code = vr.asyncio.run(vr.run())
-            self.assertEqual(code, 1, err.getvalue())
-            self.assertIn("stop=old-copy-failed reason=ming-no-output:old-file-untouched", err.getvalue())
-            self.assertEqual(out.read_bytes(), b"OLD")
-            self.assertEqual(list(self.dir.glob("line.*.old-*")) + list((self.dir / "_prev").glob("*")), [])
+            self.assertEqual(code, 0, err.getvalue())
+            self.assertIn("reason=ming-no-output", err.getvalue())
+            self.assertEqual(out.read_bytes(), b"NEXT")
+            out.write_bytes(b"OLD")
+            self.assertFalse((self.dir / "_prev").exists())
 
     def test_linked_out_gets_the_format_its_name_asks_for(self) -> None:
         real, link = self.dir / "store.wav", self.dir / "link.mp3"
@@ -6404,7 +7402,11 @@ class LocalRunnerOutputTests(unittest.TestCase):
                 "h = o.parent / 'manifest.txt'; h.write_text((h.read_text() if h.exists() else '') + o.name + '|')")
         for line in ("a.wav", "b.wav"):
             self.assertTrue(self.run_engine(self.dir / line, code)[0])
-        self.assertEqual((self.dir / "manifest.txt").read_text(), "a.wav|b.wav|")
+            self.assertTrue((self.dir / line).read_bytes().startswith(b"NEW"))
+        # {out} is a temp name beside --out (moved onto it afterwards), so the side file sits beside --out
+        written = (self.dir / "manifest.txt").read_text().split("|")[:-1]
+        self.assertEqual(len(written), 2)
+        self.assertTrue(all(name.startswith(".voice-reply-ming-") and name.endswith(".wav") for name in written))
 
     def test_symlinked_and_suffixless_out_still_work_with_a_custom_runner(self) -> None:
         real, link = self.dir / "take.wav", self.dir / "latest.wav"
@@ -6584,7 +7586,7 @@ class PlayAfterSaveTests(unittest.TestCase):
         return mock.AsyncMock(side_effect=fake)
 
     def test_out_with_play_plays_the_saved_take(self) -> None:
-        player = mock.Mock(return_value=None)  # None: it played
+        player = mock.AsyncMock(return_value=None)  # None: it played
         with mock.patch.object(vr, "edge_file", self.edge_writes(self.out)), \
                 mock.patch.object(vr, "find_file_player", return_value="/usr/bin/afplay"), \
                 mock.patch.object(vr, "play_file", player):
@@ -6608,7 +7610,7 @@ class PlayAfterSaveTests(unittest.TestCase):
             caf.write_bytes(b"caff")
             return True, f"mode=macos-neural voice=Shufen output={caf}"
 
-        player = mock.Mock(return_value=None)
+        player = mock.AsyncMock(return_value=None)
         with mock.patch.object(vr, "macos_neural_file", neural), \
                 mock.patch.object(vr, "find_file_player", return_value="/usr/bin/afplay"), \
                 mock.patch.object(vr, "play_file", player):
@@ -6690,20 +7692,22 @@ class PlaybackFailureTests(unittest.TestCase):
 
     def test_play_file_reports_why_it_did_not_play(self) -> None:
         with mock.patch.object(vr, "find_file_player", return_value=self.fake_player("afplay", 1)):
-            self.assertEqual(vr.play_file(self.take), "afplay-exit-1")
+            self.assertEqual(play_now(self.take), "afplay-exit-1")
         with mock.patch.object(vr, "find_file_player", return_value=self.fake_player("mpv", 2)):
-            self.assertEqual(vr.play_file(self.take), "mpv-exit-2")
+            self.assertEqual(play_now(self.take), "mpv-exit-2")
         with mock.patch.object(vr, "find_file_player", return_value=self.fake_player("afplay", 0)):
-            self.assertIsNone(vr.play_file(self.take))
+            self.assertIsNone(play_now(self.take))
         with mock.patch.object(vr, "find_file_player", return_value=None):
-            self.assertEqual(vr.play_file(self.take), "no-player")
+            self.assertEqual(play_now(self.take), "no-player")
 
-    @unittest.skipUnless(shutil.which("afplay"), "macOS afplay only")
+    @unittest.skipUnless(os.path.exists("/usr/bin/afplay"), "macOS afplay only")
     def test_real_afplay_exits_1_on_a_file_it_cannot_open(self) -> None:
+        """The real afplay (never one first on PATH), given text instead of audio: it cannot open it, so
+        it exits 1 at once and makes no sound."""
         bad = self.dir / "bad.mp3"
         bad.write_bytes(b"not audio at all, just text")
-        with mock.patch.object(vr, "find_file_player", return_value=shutil.which("afplay")):
-            self.assertEqual(vr.play_file(bad), "afplay-exit-1")
+        with mock.patch.object(vr, "find_file_player", return_value="/usr/bin/afplay"):
+            self.assertEqual(play_now(bad), "afplay-exit-1")
 
     def test_edge_reply_that_does_not_play_stops_and_keeps_the_take(self) -> None:
         stream = mock.AsyncMock(return_value=(False, "edge-stream-player-failed:ffplay-exit-1"))
@@ -6862,7 +7866,7 @@ class PlayerReviewTests(unittest.TestCase):
         for body, want in cases:
             with self.subTest(want=want), \
                     mock.patch.object(vr, "find_file_player", return_value=self.player("ffplay", body)):
-                self.assertEqual(vr.play_file(take), want)
+                self.assertEqual(play_now(take), want)
 
     def test_ffplay_that_cannot_open_audio_but_exits_0_fails_the_stream(self) -> None:
         ok, msg = self.stream(self.player("ffplay", "cat >/dev/null; " + self.AUDIO_OPEN_FAILED),
@@ -6872,28 +7876,30 @@ class PlayerReviewTests(unittest.TestCase):
         ok, msg = self.stream(self.player("ffplay", "cat >/dev/null; exit 0"), fake_edge_tts_chunks(3))
         self.assertTrue(ok, msg)
 
-    @unittest.skipUnless(shutil.which("ffplay"), "needs ffplay")
+    @unittest.skipUnless(real_binary("ffplay"), "needs a real ffplay")
     def test_real_ffplay_with_an_audio_output_that_will_not_open(self) -> None:
-        """Measured 2026-12-14: SDL's disk driver aimed at a missing folder; exit 0 and no sound."""
+        """Measured 2026-12-14: SDL's disk driver aimed at a missing folder; exit 0. No sound either way:
+        SDL_AUDIODRIVER=disk sends the (silent) take to a file, never to a speaker."""
         take = silent_wav(self.dir / "take.wav")
-        ffplay = shutil.which("ffplay")
+        ffplay = real_binary("ffplay")
         with mock.patch.object(vr, "find_file_player", return_value=ffplay), \
                 mock.patch.dict(os.environ, {"SDL_AUDIODRIVER": "disk",
                                              "SDL_DISKAUDIOFILE": str(self.dir / "missing" / "out.raw")}):
-            self.assertEqual(vr.play_file(take), "ffplay-audio-open-failed")
+            self.assertEqual(play_now(take), "ffplay-audio-open-failed")
         with mock.patch.object(vr, "find_file_player", return_value=ffplay), \
                 mock.patch.dict(os.environ, {"SDL_AUDIODRIVER": "disk",
                                              "SDL_DISKAUDIOFILE": str(self.dir / "out.raw")}):
-            self.assertIsNone(vr.play_file(take))  # played into a file: silent, and a success
+            self.assertIsNone(play_now(take))  # played into a file: silent, and a success
 
     def test_file_player_gets_no_stdin(self) -> None:
-        run = mock.Mock(return_value=subprocess.CompletedProcess([], 0))
         for name in ("afplay", "ffplay", "mpv"):
+            spawn = fake_spawn()
             with self.subTest(player=name), \
                     mock.patch.object(vr, "find_file_player", return_value=f"/usr/bin/{name}"), \
-                    mock.patch.object(vr.subprocess, "run", run):
-                self.assertIsNone(vr.play_file(self.dir / "take.mp3"))
-                self.assertIs(run.call_args.kwargs["stdin"], subprocess.DEVNULL)
+                    mock.patch.object(vr, "audio_seconds", mock.AsyncMock(return_value=1.0)), \
+                    mock.patch.object(vr.asyncio, "create_subprocess_exec", spawn):
+                self.assertIsNone(play_now(self.dir / "take.mp3"))
+                self.assertIs(spawn.call_args.kwargs["stdin"], subprocess.DEVNULL)
 
     def test_file_player_does_not_wait_on_an_open_stdin_pipe(self) -> None:
         """A player that reads stdin, while this process's stdin is a pipe that never closes."""
@@ -6906,7 +7912,7 @@ class PlayerReviewTests(unittest.TestCase):
         self.addCleanup(os.dup2, saved, 0)
         player = self.player("afplay", "cat >/dev/null; exit 0")
         with mock.patch.object(vr, "find_file_player", return_value=player):
-            self.assertIsNone(vr.play_file(self.dir / "take.mp3"))
+            self.assertIsNone(play_now(self.dir / "take.mp3"))
 
     def test_stream_player_that_dies_at_once_is_named_not_broken_pipe(self) -> None:
         cases = (("exit 1", "edge-stream-player-failed:ffplay-exit-1"),
@@ -7025,7 +8031,7 @@ class ThirdReviewTests(unittest.TestCase):
             caf.write_bytes(b"caff new")
             return True, f"mode=macos-neural voice=Shufen output={caf}"
 
-        player = mock.Mock(return_value=None)
+        player = mock.AsyncMock(return_value=None)
         with mock.patch.object(vr, "macos_neural_file", neural), \
                 mock.patch.object(vr, "find_file_player", return_value="/usr/bin/afplay"), \
                 mock.patch.object(vr, "play_file", player):
@@ -7117,7 +8123,9 @@ class ThirdReviewTests(unittest.TestCase):
             except Exception as exc:  # noqa: BLE001 - reported below
                 result["error"] = exc
 
-        with mock.patch.object(vr.sys, "stdin", stdin), mock.patch.object(vr, "STDIN_WAIT_SECONDS", 0.3):
+        err = io.StringIO()  # the note=stdin-quiet line (EveningFixTests checks it)
+        with mock.patch.object(vr.sys, "stdin", stdin), mock.patch.object(vr, "STDIN_WAIT_SECONDS", 0.3), \
+                mock.patch.object(vr.sys, "stderr", err):
             worker = threading.Thread(target=read, daemon=True)
             worker.start()
             worker.join(timeout=5)
@@ -7190,11 +8198,12 @@ class ThirdReviewTests(unittest.TestCase):
         self.assertTrue(procs[0].stdin.closed)
 
     def test_file_player_mpv_does_not_keep_the_window_open(self) -> None:
-        run = mock.Mock(return_value=subprocess.CompletedProcess([], 0))
+        spawn = fake_spawn()
         with mock.patch.object(vr, "find_file_player", return_value="/usr/bin/mpv"), \
-                mock.patch.object(vr.subprocess, "run", run):
-            self.assertIsNone(vr.play_file(self.dir / "take.mp3"))
-        self.assertIn("--keep-open=no", run.call_args.args[0])
+                mock.patch.object(vr, "audio_seconds", mock.AsyncMock(return_value=1.0)), \
+                mock.patch.object(vr.asyncio, "create_subprocess_exec", spawn):
+            self.assertIsNone(play_now(self.dir / "take.mp3"))
+        self.assertIn("--keep-open=no", spawn.call_args.args)
 
 
 class TextInputTests(unittest.TestCase):
@@ -7636,6 +8645,1487 @@ class FourthReviewTests(unittest.TestCase):
             ok, msg = vr.voxcpm2_clone_file("測試", args)
         self.assertFalse(ok)
         self.assertTrue(msg.startswith("voxcpm2-failed:PermissionError"), msg)
+
+
+WAV_RUNNER = ("import sys, wave\n"
+              "w = wave.open(sys.argv[1], 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)\n"
+              "w.writeframes(b'\\x00\\x00' * 8000); w.close()\n")  # 0.5 s of silence, a WAV afinfo can read
+
+FAKE_EDGE_MODULE = '''"""edge_tts stand-in for the voice-reply tests: many audio chunks at once, no network."""
+import asyncio
+
+
+class Communicate:
+    def __init__(self, text, voice, **_kwargs):
+        pass
+
+    async def stream(self):
+        for _ in range(300):
+            await asyncio.sleep(0)
+            yield {"type": "audio", "data": b"\\xff" * 4096}
+
+    async def save(self, path):
+        open(path, "wb").write(b"\\xff" * 4096)
+'''
+
+
+class ElevenLabsWriting:
+    """A fake ElevenLabs SDK whose convert() returns the given audio (no network)."""
+
+    @staticmethod
+    def modules(audio: bytes) -> dict:
+        class Client:
+            def __init__(self, api_key: str) -> None:
+                self.text_to_speech = types.SimpleNamespace(convert=lambda **_kw: iter([audio]))
+
+        package, client = types.ModuleType("elevenlabs"), types.ModuleType("elevenlabs.client")
+        client.ElevenLabs = Client
+        package.client = client
+        return {"elevenlabs": package, "elevenlabs.client": client}
+
+    @staticmethod
+    def args(out: Path) -> Namespace:
+        return Namespace(dry_run=False, out=str(out), eleven_voice_id="v1", eleven_model="m",
+                         eleven_output_format="mp3_44100_128")
+
+
+class EveningFixTests(unittest.TestCase):
+    """2026-12-14 evening (Arry: fix everything left from the day): players never block the event loop
+    and have a time limit, Ctrl+C is a user cancel (exit 130), a stream player that exits 0 early is
+    caught, a quiet stdin says what it read, VoxCPM2 never passes an old --out for a new take, and kept
+    copies older than 7 days are deleted."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        patcher = mock.patch.object(vr.tempfile, "tempdir", str(self.dir))  # temp takes and kept copies
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.args = Namespace(dry_run=False, voice="zh-TW-HsiaoChenNeural", rate="+0%", volume="+0%", pitch="+0Hz")
+        self.count = 0
+        self.procs = []
+        self.addCleanup(self.reap)
+        self.addCleanup(vr.reset_engines)  # an in-process cancel leaves ENGINE_STOP set for the next test
+
+    def reap(self) -> None:
+        for proc in self.procs:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
+    def player(self, name: str, body: str) -> str:
+        """An executable called name running body under /bin/sh (a real process, no audio)."""
+        self.count += 1
+        path = self.dir / f"bin{self.count}" / name
+        path.parent.mkdir()
+        path.write_text("#!/bin/sh\n" + body + "\n", encoding="utf-8")
+        path.chmod(0o755)
+        return str(path)
+
+    def recording_popen(self):
+        """subprocess.Popen that remembers every process (asyncio's subprocesses use it too)."""
+        real_popen = subprocess.Popen
+
+        def popen(*a, **kw):
+            self.procs.append(real_popen(*a, **kw))
+            return self.procs[-1]
+
+        return mock.patch.object(vr.subprocess, "Popen", side_effect=popen)
+
+    def stream(self, player: str, edge: types.ModuleType) -> tuple[bool, str]:
+        with mock.patch.dict(sys.modules, {"edge_tts": edge}), \
+                mock.patch.object(vr, "find_stream_player", return_value=[player]):
+            return asyncio.run(vr.edge_stream("測試", self.args))
+
+    def gpu_config(self) -> Path:
+        config = self.dir / "engines.json"
+        ref = self.dir / "ref.wav"
+        ref.write_bytes(b"RIFF")
+        config.write_text(json_dump({
+            "ming": {"enabled": True, "command": [sys.executable, "-c", WAV_RUNNER, "{out}"]},
+            "narration_refs": {"female": {"ref_audio": str(ref), "ref_text": "參考"}},
+        }), encoding="utf-8")
+        return config
+
+    def kept(self, err: str) -> Path:
+        return Path(err.split("kept=", 1)[1].split()[0])
+
+    # 1. The stream never blocks the event loop, and a stuck stream player times out.
+
+    def test_a_caller_timeout_gets_in_while_the_stream_player_stops_reading(self) -> None:
+        stuck = self.player("ffplay", "exec sleep 6")  # never reads stdin; SIGTERM ends it
+
+        async def main() -> float:
+            begun = time.monotonic()
+            with self.assertRaises(asyncio.TimeoutError):
+                await asyncio.wait_for(vr.edge_stream("測試", self.args), 1.0)
+            return time.monotonic() - begun
+
+        with mock.patch.dict(sys.modules, {"edge_tts": fake_edge_tts_chunks(300)}), \
+                mock.patch.object(vr, "find_stream_player", return_value=[stuck]), self.recording_popen():
+            took = asyncio.run(main())
+        self.assertLess(took, 3.0, "the blocked write kept the caller's timeout out")
+        self.assertIsNotNone(self.procs[0].returncode)  # stopped and reaped, not left running
+
+    def test_stream_player_that_hangs_times_out(self) -> None:
+        # at the end (read it all, never exits): test_stream_player_that_hangs_after_the_whole_reply_is_...
+        cases = (("mid-stream: stops reading", "exec sleep 6", 300),)
+        for label, body, chunks in cases:
+            with self.subTest(label), self.recording_popen(), \
+                    mock.patch.object(vr, "PLAY_SLACK", 0.01, create=True), \
+                    mock.patch.object(vr, "PLAY_MARGIN_SECONDS", 0.5, create=True), \
+                    mock.patch.object(vr, "PLAYER_STOP_SECONDS", 0.5):
+                begun = time.monotonic()
+                ok, msg = self.stream(self.player("ffplay", body), fake_edge_tts_chunks(chunks))
+                took = time.monotonic() - begun
+            self.assertFalse(ok)
+            self.assertEqual(msg, "edge-stream-player-failed:ffplay-timeout")
+            self.assertLess(took, 5.0)
+            self.assertIsNotNone(self.procs[-1].returncode)
+
+    # 1. A whole-file take plays without blocking the event loop, and a stuck file player times out.
+
+    def test_whole_file_player_that_hangs_times_out_and_keeps_the_take(self) -> None:
+        stuck = self.player("afplay", "trap '' TERM; exec sleep 6")  # ignores terminate(): needs kill()
+        with mock.patch.object(vr, "engines_config_path", return_value=self.gpu_config()), \
+                mock.patch.object(vr, "find_file_player", return_value=stuck), \
+                mock.patch.object(vr, "PLAY_MARGIN_SECONDS", 0.5, create=True), \
+                mock.patch.object(vr, "PLAYER_STOP_SECONDS", 0.3), self.recording_popen(), \
+                mock.patch.object(vr, "breeze_file", must_not_run("breeze_file")):
+            begun = time.monotonic()
+            code, out, err = run_cli("--use", "narration", "--voice-gender", "female", "測試")
+            took = time.monotonic() - begun
+        self.assertEqual(code, 1, err)
+        self.assertIn("stop=play-failed engine=ming-file reason=afplay-timeout kept=", err)
+        self.assertEqual(self.kept(err).read_bytes()[:4], b"RIFF")
+        self.assertEqual(out, "")
+        self.assertLess(took, 5.0)
+        self.assertTrue(all(p.returncode is not None for p in self.procs))
+
+    def test_a_caller_timeout_gets_in_while_a_whole_file_take_plays(self) -> None:
+        slow = self.player("afplay", "exec sleep 6")
+        with mock.patch.object(vr, "engines_config_path", return_value=self.gpu_config()), \
+                mock.patch.object(vr, "find_file_player", return_value=slow), self.recording_popen(), \
+                mock.patch.object(sys, "argv", ["voice_reply.py", "--use", "narration", "--voice-gender",
+                                                "female", "測試"]), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            args = vr.parse_args()
+
+            async def main() -> tuple[float, int]:
+                ticks = 0
+
+                async def tick() -> None:
+                    nonlocal ticks
+                    while True:
+                        await asyncio.sleep(0.05)
+                        ticks += 1
+
+                ticker = asyncio.create_task(tick())
+                begun = time.monotonic()
+                with self.assertRaises(asyncio.TimeoutError):
+                    await asyncio.wait_for(vr.speak(args), 1.5)
+                ticker.cancel()
+                return time.monotonic() - begun, ticks
+
+            took, ticks = asyncio.run(main())
+        self.assertLess(took, 4.0, "the player blocked the event loop")
+        self.assertGreater(ticks, 10, "nothing else ran while the take played")
+        self.assertTrue(all(p.returncode is not None for p in self.procs))
+
+    def test_whole_file_time_limit_follows_the_length_of_the_take(self) -> None:
+        take = silent_wav(self.dir / "take.wav", seconds=2.0)
+        seconds = asyncio.run(vr.audio_seconds(take))
+        if shutil.which("afinfo") or shutil.which("ffprobe"):
+            self.assertAlmostEqual(seconds, 2.0, places=1)
+        self.assertEqual(vr.playback_limit(2.0), 2.0 * 1.5 + 10)
+        garbage = self.dir / "garbage.mp3"
+        garbage.write_bytes(b"\x00" * 40000)  # no reader knows it: its size at 4000 bytes per second
+        self.assertEqual(asyncio.run(vr.audio_seconds(garbage)), 10.0)
+
+    # 2. stdin that goes quiet says how much it read.
+
+    def read_open_stdin(self, sent: bytes) -> tuple[dict, str]:
+        import threading
+        read_end, write_end = os.pipe()
+        stdin = io.TextIOWrapper(io.open(read_end, "rb"), encoding="utf-8")
+        self.addCleanup(stdin.close)
+        os.write(write_end, sent)  # sent, but the pipe is not closed
+        result, err = {}, io.StringIO()
+
+        def read() -> None:
+            try:
+                result["text"] = vr.read_stdin()
+            except Exception as exc:  # noqa: BLE001 - reported below
+                result["error"] = exc
+
+        with mock.patch.object(vr.sys, "stdin", stdin), mock.patch.object(vr, "STDIN_WAIT_SECONDS", 0.3), \
+                mock.patch.object(vr.sys, "stderr", err):
+            worker = threading.Thread(target=read, daemon=True)
+            worker.start()
+            worker.join(timeout=5)
+            os.close(write_end)
+            worker.join(timeout=5)
+        return result, err.getvalue()
+
+    def test_stdin_cut_by_a_pause_says_how_much_was_read(self) -> None:
+        result, err = self.read_open_stdin("測試文字".encode("utf-8"))
+        self.assertEqual(result, {"text": "測試文字"})
+        self.assertIn("note=stdin-quiet chars=4", err)
+        self.assertIn("for 0.3 s", err)
+
+    def test_a_pause_inside_a_character_keeps_the_whole_characters(self) -> None:
+        sent = "測試文字".encode("utf-8")[:-1]  # a sender that writes blocks paused inside 字
+        result, err = self.read_open_stdin(sent)
+        self.assertEqual(result, {"text": "測試文"})
+        self.assertIn("note=stdin-quiet chars=3", err)
+
+    # 3. and 4. Ctrl+C is the user's cancel, and stopping a player is bounded.
+
+    def test_ctrl_c_while_a_take_plays_is_a_user_cancel_not_a_player_fault(self) -> None:
+        interrupted = self.player("afplay", "kill -INT $$")  # what the terminal's Ctrl+C does to afplay
+        with mock.patch.object(vr, "engines_config_path", return_value=self.gpu_config()), \
+                mock.patch.object(vr, "find_file_player", return_value=interrupted), \
+                mock.patch.object(vr, "breeze_file", must_not_run("breeze_file")):
+            code, out, err = run_cli("--use", "narration", "--voice-gender", "female", "測試")
+        self.assertEqual(code, 130, err)
+        self.assertIn("stop=cancelled engine=ming-file reason=user-cancel kept=", err)
+        self.assertNotIn("play-failed", err)
+        self.assertNotIn("signal-2", err)
+        self.assertEqual(self.kept(err).read_bytes()[:4], b"RIFF")
+        self.assertEqual(out, "")
+
+    def test_cancelling_the_run_while_a_take_plays_exits_130(self) -> None:
+        """asyncio.run turns Ctrl+C into a cancel of the main task; run() answers with exit 130."""
+        slow = self.player("afplay", "exec sleep 6")
+
+        async def main() -> int:
+            task = asyncio.create_task(vr.run())
+            await asyncio.sleep(1.0)
+            task.cancel()
+            return await task
+
+        err = io.StringIO()
+        with mock.patch.object(vr, "engines_config_path", return_value=self.gpu_config()), \
+                mock.patch.object(vr, "find_file_player", return_value=slow), self.recording_popen(), \
+                mock.patch.object(vr, "prune_unplayed", mock.Mock(return_value=[]), create=True), \
+                mock.patch.object(sys, "argv", ["voice_reply.py", "--use", "narration", "--voice-gender",
+                                                "female", "測試"]), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            begun = time.monotonic()
+            code = asyncio.run(main())
+            took = time.monotonic() - begun
+        self.assertEqual(code, 130, err.getvalue())
+        self.assertIn("stop=cancelled engine=ming-file reason=user-cancel kept=", err.getvalue())
+        self.assertLess(took, 4.0)
+        self.assertTrue(all(p.returncode is not None for p in self.procs))
+
+    def test_stopping_a_stubborn_player_is_bounded_even_when_cancelled_again(self) -> None:
+        stubborn = self.player("mpv", "trap '' TERM; exec sleep 30")
+
+        async def main() -> tuple[float, int | None]:
+            proc = await asyncio.create_subprocess_exec(stubborn, stdin=asyncio.subprocess.PIPE)
+            proc.stdin.write(b"\xff" * 300000)  # more than the pipe holds: unread audio in the transport
+            await asyncio.sleep(0.3)
+            begun = time.monotonic()
+            stopping = asyncio.create_task(vr.stop_player(proc))
+            await asyncio.sleep(0.3)  # still waiting out the grace time after terminate()
+            stopping.cancel()  # the second Ctrl+C
+            with self.assertRaises(asyncio.CancelledError):
+                await stopping
+            took = time.monotonic() - begun
+            await asyncio.wait_for(proc.wait(), 2.0)  # it was killed, so it ends now
+            return took, proc.returncode
+
+        took, code = asyncio.run(main())
+        self.assertLess(took, 1.5)
+        self.assertEqual(code, -signal.SIGKILL)
+
+    @unittest.skipUnless(os.name == "posix", "needs process groups")
+    def test_real_ctrl_c_twice_stops_a_stuck_stream_player_and_exits_130(self) -> None:
+        """The command line itself, Ctrl+C sent to its process group twice, the player ignoring signals."""
+        pidfile = self.dir / "player.pid"
+        bin_dir = Path(self.player("mpv", f"echo $$ > '{pidfile}'; trap '' INT TERM; exec sleep 60")).parent
+        (bin_dir / "afplay").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (bin_dir / "afplay").chmod(0o755)
+        (bin_dir / "ffplay").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (bin_dir / "ffplay").chmod(0o755)
+        mods = self.dir / "mods"
+        mods.mkdir()
+        (mods / "edge_tts.py").write_text(FAKE_EDGE_MODULE, encoding="utf-8")
+        for python in self.pythons():
+            with self.subTest(python=python):
+                pidfile.unlink(missing_ok=True)
+                child = subprocess.Popen([python, str(SCRIPT), "--voice-gender", "female", "測試"],
+                                         env=self.cli_env(bin_dir, PYTHONPATH=str(mods)), stdin=subprocess.DEVNULL,
+                                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)
+                self.addCleanup(self.kill_group, child)
+                code, err = self.interrupt_when(child, pidfile, times=2, gap=1.0)
+                self.assertEqual(code, 130, err)
+                self.assertIn("stop=cancelled engine=edge-stream reason=user-cancel", err)
+                self.assert_clean(err)
+                self.assert_gone(int(pidfile.read_text().strip()))
+
+    @unittest.skipUnless(os.name == "posix", "needs process groups")
+    def test_real_ctrl_c_while_a_whole_file_take_plays_exits_130(self) -> None:
+        pidfile = self.dir / "player.pid"
+        bin_dir = Path(self.player("afplay", f"echo $$ > '{pidfile}'; exec sleep 30")).parent
+        code, err = self.run_and_interrupt(["--use", "narration", "--voice-gender", "female", "測試"], bin_dir,
+                                           None, interrupts=(2.0,), config=self.gpu_config())
+        self.assertEqual(code, 130, err)
+        self.assertIn("stop=cancelled engine=ming-file reason=user-cancel kept=", err)
+        self.assertNotIn("afplay-signal-2", err)
+        self.assertTrue(self.kept(err).is_file())
+        self.assert_gone(int(pidfile.read_text().strip()))
+
+    def run_and_interrupt(self, argv, bin_dir: Path, mods, interrupts, config=None) -> tuple[int, str]:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("VOICE_REPLY_")}
+        env.update(PATH=f"{bin_dir}:/usr/bin:/bin", TMPDIR=str(self.dir), PYTHONDONTWRITEBYTECODE="1",
+                   VOICE_REPLY_ENGINES_CONFIG=str(config or self.dir / "no-engines.json"))
+        if mods:
+            env["PYTHONPATH"] = str(mods)
+        child = subprocess.Popen([sys.executable, str(SCRIPT), *argv], stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env,
+                                 start_new_session=True)
+        self.addCleanup(self.kill_group, child)
+        begun = time.monotonic()
+        for at in interrupts:
+            time.sleep(max(0.0, at - (time.monotonic() - begun)))
+            if child.poll() is None:
+                os.killpg(child.pid, signal.SIGINT)  # what Ctrl+C in a terminal sends
+        try:
+            _, err = child.communicate(timeout=20)
+        except subprocess.TimeoutExpired:
+            self.kill_group(child)
+            _, err = child.communicate()
+            self.fail("voice-reply did not finish within 20 s of Ctrl+C:\n" + err.decode("utf-8", "replace"))
+        return child.returncode, err.decode("utf-8", "replace")
+
+    @staticmethod
+    def kill_group(child: subprocess.Popen) -> None:
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
+        except OSError:
+            pass
+
+    def assert_gone(self, pid: int) -> None:
+        for _ in range(60):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.05)
+        os.kill(pid, signal.SIGKILL)
+        self.fail(f"the player (pid {pid}) was left running")
+
+    # 5. VoxCPM2 never passes an old --out file for the new take.
+
+    def test_voxcpm2_that_exits_0_without_writing_never_passes_the_old_out_file(self) -> None:
+        (self.dir / ".venv/bin").mkdir(parents=True)
+        (self.dir / ".venv/bin/python").write_text("", encoding="utf-8")
+        config = self.dir / "engines.json"
+        config.write_text('{"voxcpm2": {"enabled": true}}', encoding="utf-8")
+        old = self.dir / "line.wav"
+        old.write_bytes(b"RIFF the take from the run before")
+        args = Namespace(local_clone_consent=True, breeze_profile="P", dry_run=False, out=str(old))
+        with mock.patch.object(vr, "engines_config_path", return_value=config), \
+                mock.patch.dict(os.environ, {"VOXCPM2_HOME": str(self.dir), "VOICE_REPLY_VOXCPM2_DEVICE": ""}), \
+                mock.patch.object(vr.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "", "")), \
+                mock.patch.object(vr, "play_file", must_not_run("play_file")):
+            self.assertEqual(vr.voxcpm2_clone_file("測試", args), (False, "voxcpm2-no-output"))
+        self.assertEqual(old.read_bytes(), b"RIFF the take from the run before")  # left as it was
+        self.assertEqual([p.name for p in self.dir.iterdir() if p.name.startswith(".voice-reply-")], [])
+
+    # 6. A stream player that exits 0 long before the audio could have played.
+
+    def test_stream_player_that_exits_0_early_is_caught(self) -> None:
+        cases = (("normal: plays as long as the audio", "cat >/dev/null; sleep 2.5", 5, True, None),
+                 ("early: 3.4 s sent, gone at once", "cat >/dev/null; exit 0", 5, False,
+                  "edge-stream-player-failed:ffplay-exited-early"),
+                 ("too short to judge: 1.4 s sent", "cat >/dev/null; exit 0", 2, True, None))
+        for label, body, chunks, want_ok, want_msg in cases:  # 4096-byte chunks at 6000 bytes per second
+            with self.subTest(label):
+                ok, msg = self.stream(self.player("ffplay", body), fake_edge_tts_chunks(chunks))
+                self.assertEqual(ok, want_ok, msg)
+                if want_msg:
+                    self.assertEqual(msg, want_msg)
+                else:
+                    self.assertIn("mode=edge-stream", msg)
+
+    def test_an_early_stream_exit_falls_back_to_the_whole_file(self) -> None:
+        early = self.player("ffplay", "cat >/dev/null; exit 0")
+        edge = fake_edge_tts_chunks(5)
+
+        async def save(_self, path) -> None:
+            Path(path).write_bytes(b"\xff" * 4096)
+
+        edge.Communicate.save = save
+        with mock.patch.dict(sys.modules, {"edge_tts": edge}), \
+                mock.patch.object(vr, "find_stream_player", return_value=[early]), \
+                mock.patch.object(vr, "play_file", mock.AsyncMock(return_value=None)) as player:
+            code, out, err = run_cli("--voice-gender", "female", "測試")
+        self.assertEqual(code, 0, err)
+        self.assertIn("fallback=edge-file reason=edge-stream-player-failed:ffplay-exited-early", err)
+        self.assertIn("mode=edge-file", out)
+        player.assert_called_once()
+
+    def test_stream_length_comes_from_the_format_edge_tts_asks_for(self) -> None:
+        plain = types.ModuleType("edge_tts")  # no constants: the bitrate is read from EDGE_STREAM_FORMAT
+        self.assertEqual(vr.EDGE_STREAM_FORMAT, "audio-24khz-48kbitrate-mono-mp3")
+        self.assertEqual(vr.edge_bytes_per_second(plain), 6000)
+        named = types.ModuleType("edge_tts")
+        named.constants = types.SimpleNamespace(MP3_BITRATE_BPS=64000)
+        self.assertEqual(vr.edge_bytes_per_second(named), 8000)
+
+    @unittest.skipUnless(importlib.util.find_spec("edge_tts"), "edge-tts is not installed in this Python "
+                         "(the voice-reply venv runs this test)")
+    def test_installed_edge_tts_still_asks_for_that_format(self) -> None:
+        import edge_tts
+        import edge_tts.communicate
+        import inspect
+        self.assertIn(f'"outputFormat":"{vr.EDGE_STREAM_FORMAT}"', inspect.getsource(edge_tts.communicate))
+        self.assertEqual(vr.edge_bytes_per_second(edge_tts), 6000)
+
+    # 7. Kept copies older than 7 days are deleted; nothing else.
+
+    def make_old(self, path: Path, days: float) -> Path:
+        stamp = time.time() - days * 86400
+        os.utime(path, (stamp, stamp), follow_symlinks=False)
+        return path
+
+    def test_kept_copies_older_than_7_days_are_deleted_and_nothing_else(self) -> None:
+        def file(name: str, days: float) -> Path:
+            path = self.dir / name
+            path.write_bytes(b"audio")
+            return self.make_old(path, days)
+
+        old = file("voice-reply-unplayed-ab12_xyz.mp3", 8)
+        recent = file("voice-reply-unplayed-cd34_xyz.caf", 6)
+        others = [file("voice-reply-unplayed-notes.txt", 30), file("voice-reply-take-ab12_xyz.mp3", 30),
+                  file("my-voice-reply-unplayed-ab12_xyz.mp3", 30), file("reply.mp3", 30)]
+        folder = self.dir / "voice-reply-unplayed-ef56_xyz.mp3"
+        folder.mkdir()
+        self.make_old(folder, 30)
+        link = self.dir / "voice-reply-unplayed-gh78_xyz.mp3"
+        link.symlink_to(others[-1])
+        self.make_old(link, 30)
+        self.assertEqual(vr.prune_unplayed(), [old])
+        self.assertFalse(old.exists())
+        for path in [recent, *others, folder, link]:
+            self.assertTrue(os.path.lexists(path), path.name)
+
+    @unittest.skipUnless(os.name == "posix", "a real run of the command line")
+    def test_every_run_deletes_old_kept_copies(self) -> None:
+        old = self.dir / "voice-reply-unplayed-ab12_xyz.mp3"
+        old.write_bytes(b"audio")
+        self.make_old(old, 8)
+        recent = self.dir / "voice-reply-unplayed-cd34_xyz.mp3"
+        recent.write_bytes(b"audio")
+        bin_dir = Path(self.player("afplay", "exit 0")).parent  # no osascript on PATH: the run stops at once
+        env = {k: v for k, v in os.environ.items() if not k.startswith("VOICE_REPLY_")}
+        env.update(PATH=f"{bin_dir}:/bin", TMPDIR=str(self.dir), PYTHONDONTWRITEBYTECODE="1")
+        result = subprocess.run([sys.executable, str(SCRIPT), "--engine", "say", "--voice-gender", "male", "測試"],
+                                stdin=subprocess.DEVNULL, capture_output=True, env=env, timeout=60, check=False)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertFalse(old.exists())
+        self.assertTrue(recent.exists())
+
+    # Follow-up the same evening: say speaking by itself, and engines that synthesize in a thread.
+
+    def say_on_path(self, body: str):
+        """A fake say first on PATH (a real process that makes no sound)."""
+        bin_dir = Path(self.player("say", body)).parent
+        return mock.patch.dict(os.environ, {"PATH": f"{bin_dir}:/usr/bin:/bin"})
+
+    def test_say_that_hangs_times_out(self) -> None:
+        with self.say_on_path("trap '' TERM; exec sleep 6"), self.recording_popen(), \
+                mock.patch.object(vr, "PLAY_SLACK", 0.01, create=True), \
+                mock.patch.object(vr, "PLAY_MARGIN_SECONDS", 0.5, create=True), \
+                mock.patch.object(vr, "PLAYER_STOP_SECONDS", 0.3):
+            begun = time.monotonic()
+            code, out, err = run_cli("--engine", "say", "--say-voice", "Meijia", "測試")
+            took = time.monotonic() - begun
+        self.assertEqual(code, 1, err)
+        self.assertIn("stop=play-failed engine=say reason=say-timeout kept=none", err)
+        self.assertEqual(out, "")
+        self.assertLess(took, 5.0)
+        self.assertTrue(all(p.returncode is not None for p in self.procs))
+
+    def test_a_caller_timeout_gets_in_while_say_speaks(self) -> None:
+        with self.say_on_path("exec sleep 6"), self.recording_popen(), \
+                mock.patch.object(sys, "argv", ["voice_reply.py", "--engine", "say", "--say-voice", "Meijia", "測試"]), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            args = vr.parse_args()
+
+            async def main() -> float:
+                begun = time.monotonic()
+                with self.assertRaises(asyncio.TimeoutError):
+                    await asyncio.wait_for(vr.speak(args), 1.0)
+                return time.monotonic() - begun
+
+            took = asyncio.run(main())
+        self.assertLess(took, 3.0, "say blocked the event loop")
+        self.assertTrue(all(p.returncode is not None for p in self.procs))
+
+    def test_ctrl_c_while_say_speaks_is_a_user_cancel(self) -> None:
+        with self.say_on_path("kill -INT $$"):
+            code, out, err = run_cli("--engine", "say", "--say-voice", "Meijia", "測試")
+        self.assertEqual(code, 130, err)
+        self.assertIn("stop=cancelled engine=say reason=user-cancel", err)
+        self.assertNotIn("play-failed", err)
+        self.assertEqual(out, "")
+
+    @unittest.skipUnless(shutil.which("say") and shutil.which("afinfo"), "macOS say and afinfo")
+    def test_say_estimate_covers_real_speech_in_chinese_and_english(self) -> None:
+        """say -o writes what say would speak (no sound); its length must stay inside the estimate."""
+        voices = subprocess.run(["say", "-v", "?"], capture_output=True, text=True, check=False).stdout
+        cases = (("Meijia", "這是一段測試句子，用來量測本機語音的朗讀速度，二零二六年十二月十四日，數字1234567也要念出來。"),
+                 ("Meijia", "😀😃😄😁😆😅😂🤣😊😇🙂🙃😉😌😍🥰😘😗😙😚"),  # review 5: emoji are read by name
+                 ("Meijia", "好的👍我們明天見🎉，記得帶傘☔️。"),
+                 ("Meijia", "請打開 https://www.example.com/path/to/page?id=12345&lang=zh-TW 看看。"),
+                 ("Samantha", "This is a test sentence used to measure how fast the on-device voice reads, "
+                              "including the number 1234567 and the date 2026-12-14."),
+                 ("Samantha", "Write to someone.name+test@example-mail.co.uk today."),
+                 ("Samantha", "The commit is af08c4ffb3c85a66f4cc01474e127d255be01492 on main."),
+                 ("Samantha", "Hello world, this is a short reply."))
+        measured = 0
+        for voice, text in cases:
+            if not any(line.startswith(voice) for line in voices.splitlines()):
+                continue
+            with self.subTest(voice=voice, text=text[:20]):
+                out = self.dir / f"say-{measured}.aiff"
+                subprocess.run(["say", "-v", voice, "-o", str(out), text], check=True, stdin=subprocess.DEVNULL)
+                seconds = asyncio.run(vr.audio_seconds(out))
+                self.assertGreaterEqual(vr.say_seconds(text), seconds)  # the estimate alone covers it
+                self.assertGreaterEqual(vr.playback_limit(vr.say_seconds(text)), 2 * seconds)
+                measured += 1
+        if not measured:
+            self.skipTest("neither Meijia nor Samantha is installed")
+
+    def start_cli(self, argv, env_extra: dict, bin_dir: Path) -> subprocess.Popen:
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("VOICE_REPLY_", "ELEVENLABS_"))}
+        env.update(PATH=f"{bin_dir}:/usr/bin:/bin", TMPDIR=str(self.dir), PYTHONDONTWRITEBYTECODE="1", **env_extra)
+        child = subprocess.Popen([sys.executable, str(SCRIPT), *argv], stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env, start_new_session=True)
+        self.addCleanup(self.kill_group, child)
+        return child
+
+    def interrupt_once(self, child: subprocess.Popen, started: Path, group: bool) -> tuple[int, float, str]:
+        """Wait until started exists, send SIGINT (to the process group, as a terminal's Ctrl+C does, or to
+        voice-reply alone, as a parent program might), and time how long voice-reply takes to end."""
+        for _ in range(200):
+            if started.exists() or child.poll() is not None:
+                break
+            time.sleep(0.05)
+        self.assertTrue(started.exists(), "the engine never started")
+        time.sleep(0.3)
+        (os.killpg if group else os.kill)(child.pid, signal.SIGINT)
+        sent = time.monotonic()
+        try:
+            _, err = child.communicate(timeout=20)
+        except subprocess.TimeoutExpired:
+            self.kill_group(child)
+            _, err = child.communicate()
+            self.fail("voice-reply did not end within 20 s of Ctrl+C:\n" + err.decode("utf-8", "replace"))
+        return child.returncode, time.monotonic() - sent, err.decode("utf-8", "replace")
+
+    @unittest.skipUnless(os.name == "posix", "needs process groups")
+    def test_real_ctrl_c_while_an_engine_synthesizes_exits_130_within_2_s(self) -> None:
+        cases = (("terminal Ctrl+C, a runner that ignores it", True, "trap '' INT TERM; exec sleep 60"),
+                 ("SIGINT to voice-reply alone, the runner never sees it", False, "exec sleep 60"))
+        for label, group, body in cases:
+            with self.subTest(label):
+                pidfile = self.dir / f"runner-{int(group)}.pid"
+                config = self.dir / f"engines-{int(group)}.json"
+                ref = self.dir / "ref.wav"
+                ref.write_bytes(b"RIFF")
+                config.write_text(json_dump({
+                    "ming": {"enabled": True, "command": ["/bin/sh", "-c", f"echo $$ > '{pidfile}'; {body}",
+                                                         "runner", "{out}"]},
+                    "narration_refs": {"female": {"ref_audio": str(ref), "ref_text": "參考"}},
+                }), encoding="utf-8")
+                bin_dir = Path(self.player("afplay", "exit 0")).parent
+                child = self.start_cli(["--use", "narration", "--voice-gender", "female", "測試"],
+                                       {"VOICE_REPLY_ENGINES_CONFIG": str(config)}, bin_dir)
+                code, took, err = self.interrupt_once(child, pidfile, group)
+                self.assertEqual(code, 130, err)
+                self.assertLess(took, 2.0, err)
+                self.assertIn("stop=cancelled engine=ming reason=user-cancel", err)
+                self.assert_clean(err)
+                self.assert_gone(int(pidfile.read_text().strip()))
+
+    @unittest.skipUnless(os.name == "posix", "needs process groups")
+    def test_real_ctrl_c_while_a_cloud_engine_waits_exits_130_within_2_s(self) -> None:
+        """A network call cannot be interrupted; its thread is a daemon, so voice-reply still ends."""
+        started = self.dir / "convert-started"
+        mods = self.dir / "mods" / "elevenlabs"
+        mods.mkdir(parents=True)
+        (mods / "__init__.py").write_text("", encoding="utf-8")
+        (mods / "client.py").write_text(
+            "import time\n\n\nclass _Speech:\n    def convert(self, **_kwargs):\n"
+            f"        open({str(started)!r}, 'w').close()\n        time.sleep(60)  # a request that hangs\n"
+            "        return iter([b'ID3'])\n\n\nclass ElevenLabs:\n    def __init__(self, api_key):\n"
+            "        self.text_to_speech = _Speech()\n", encoding="utf-8")
+        config = self.dir / "engines.json"
+        config.write_text(json_dump({"elevenlabs_default_voice_ids": {"female": "v1"}}), encoding="utf-8")
+        bin_dir = Path(self.player("afplay", "exit 0")).parent
+        out_dir = self.dir / "user-folder"
+        out_dir.mkdir()
+        child = self.start_cli(["--engine", "elevenlabs", "--elevenlabs", "api-default", "--voice-gender", "female",
+                                "--out", str(out_dir / "reply.mp3"), "測試"],
+                               {"VOICE_REPLY_ENGINES_CONFIG": str(config), "ELEVENLABS_API_KEY": FAKE_KEY,
+                                "PYTHONPATH": str(mods.parent)}, bin_dir)
+        code, took, err = self.interrupt_once(child, started, True)
+        self.assertEqual(code, 130, err)
+        self.assertLess(took, 2.0, err)
+        self.assertIn("stop=cancelled engine=elevenlabs reason=user-cancel", err)
+        self.assert_clean(err)
+        self.assertEqual(sorted(p.name for p in out_dir.iterdir()), [])  # no .voice-reply-elevenlabs-* left
+
+    def test_after_a_cancel_an_engine_thread_starts_no_new_process(self) -> None:
+        vr.ENGINE_STOP.set()
+        self.addCleanup(vr.ENGINE_STOP.clear)
+        with mock.patch.object(vr.subprocess, "run", must_not_run("subprocess.run")):
+            with self.assertRaises(vr.EngineStopped):
+                vr.engine_run(["ffmpeg", "-i", "x", "y"], check=True)
+            self.assertIsInstance(vr.EngineStopped("x"), OSError)  # every engine turns it into its own failure
+
+    # Independent review the same evening (2 medium, 4 low), each one tested here.
+
+    def pythons(self) -> list[str]:
+        """This Python, plus /usr/bin/python3 when it is older than 3.11 (asyncio.run then leaves SIGINT
+        as KeyboardInterrupt, the path cancel_on_sigint covers)."""
+        found = [sys.executable]
+        old = "/usr/bin/python3"
+        if os.path.exists(old) and os.path.realpath(old) != os.path.realpath(sys.executable):
+            probe = subprocess.run([old, "-c", "import sys; print(sys.version_info < (3, 11))"],
+                                   capture_output=True, text=True, check=False)
+            if probe.stdout.strip() == "True":
+                found.append(old)
+        return found
+
+    NOISE = ("Traceback", "Task was destroyed", "never retrieved", "Exception in thread", "Exception ignored",
+             "is closed")
+
+    def assert_clean(self, err: str) -> None:
+        for noise in self.NOISE:
+            self.assertNotIn(noise, err)
+
+    def cli_env(self, bin_dir: Path, **extra: str) -> dict:
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("VOICE_REPLY_", "ELEVENLABS_", "FISH_"))}
+        env.update(PATH=f"{bin_dir}:/usr/bin:/bin", TMPDIR=str(self.dir), PYTHONDONTWRITEBYTECODE="1",
+                   VOICE_REPLY_ENGINES_CONFIG=str(self.dir / "no-engines.json"))
+        env.update(extra)
+        return env
+
+    def interrupt_when(self, child: subprocess.Popen, started: Path | None, times: int = 1, gap: float = 0.4,
+                       group: bool = True) -> tuple[int, str]:
+        """Wait until started exists, then send SIGINT times times, gap seconds apart."""
+        if started is not None:
+            for _ in range(300):
+                if started.exists() or child.poll() is not None:
+                    break
+                time.sleep(0.05)
+            self.assertTrue(started.exists(), "it never got that far")
+            time.sleep(0.3)
+            for n in range(times):
+                if n:
+                    time.sleep(gap)
+                if child.poll() is None:
+                    (os.killpg if group else os.kill)(child.pid, signal.SIGINT)
+        try:
+            _, err = child.communicate(timeout=20)
+        except subprocess.TimeoutExpired:
+            self.kill_group(child)
+            _, err = child.communicate()
+            self.fail("voice-reply did not end within 20 s:\n" + err.decode("utf-8", "replace"))
+        return child.returncode, err.decode("utf-8", "replace")
+
+    def is_running(self, pid: int) -> bool:
+        state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+        return bool(state) and not state.startswith("Z")
+
+    @unittest.skipUnless(os.name == "posix", "needs /bin/sh")
+    def test_never_stops_a_process_it_did_not_start(self) -> None:
+        """Review 1: a shell's background job becomes python's child when the shell execs it. --help, a usage
+        error, and Ctrl+C (while an engine runs, while a take plays) must all leave it running."""
+        import shlex
+        runner_pid, player_pid = self.dir / "runner.pid", self.dir / "player.pid"
+        slow = self.dir / "slow.json"
+        slow.write_text(json_dump({
+            "ming": {"enabled": True, "command": ["/bin/sh", "-c", f"echo $$ > '{runner_pid}'; exec sleep 60",
+                                                 "runner", "{out}"]},
+            "narration_refs": {"female": {"ref_audio": str(self.dir / "ref.wav"), "ref_text": "參考"}},
+        }), encoding="utf-8")
+        playing = self.gpu_config()  # writes ref.wav too
+        bin_dir = Path(self.player("afplay", f"echo $$ > '{player_pid}'; exec sleep 30")).parent
+        narration = ["--use", "narration", "--voice-gender", "female", "測試"]
+        cases = (("--help", ["--help"], None, None, 0), ("usage error", ["--no-such-flag"], None, None, 2),
+                 ("Ctrl+C while an engine runs", narration, slow, runner_pid, 130),
+                 ("Ctrl+C while a take plays", narration, playing, player_pid, 130))
+        for n, (label, argv, config, started, want) in enumerate(cases):
+            with self.subTest(label):
+                bg = self.dir / f"bg-{n}.pid"
+                line = (f"sleep 300 </dev/null >/dev/null 2>&1 & echo $! > '{bg}'; exec {shlex.quote(sys.executable)} {shlex.quote(str(SCRIPT))} "
+                        + " ".join(shlex.quote(a) for a in argv))
+                env = self.cli_env(bin_dir, **({"VOICE_REPLY_ENGINES_CONFIG": str(config)} if config else {}))
+                child = subprocess.Popen(["/bin/sh", "-c", line], env=env, stdin=subprocess.DEVNULL,
+                                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)
+                self.addCleanup(self.kill_group, child)
+                code, err = self.interrupt_when(child, started, group=False)  # SIGINT to voice-reply only
+                self.assertEqual(code, want, err)
+                background = int(bg.read_text().strip())
+                time.sleep(0.2)
+                self.assertTrue(self.is_running(background), f"{label}: the shell's background job was stopped")
+                os.kill(background, signal.SIGTERM)
+                if started is not None:
+                    self.assert_gone(int(started.read_text().strip()))  # what voice-reply started is stopped
+
+    @unittest.skipUnless(os.name == "posix", "needs process groups")
+    def test_real_ctrl_c_while_elevenlabs_downloads_leaves_no_temp_file(self) -> None:
+        """Review 2: the temp file an engine made beside --out is removed even though its thread never returns."""
+        started = self.dir / "convert-started"
+        mods = self.dir / "mods" / "elevenlabs"
+        mods.mkdir(parents=True)
+        (mods / "__init__.py").write_text("", encoding="utf-8")
+        (mods / "client.py").write_text(
+            "import time\n\n\nclass _Speech:\n    def convert(self, **_kwargs):\n"
+            f"        open({str(started)!r}, 'w').close()\n\n        def chunks():\n"
+            "            yield b'ID3' + bytes(1000)\n            time.sleep(60)  # a download that stalls half way\n"
+            "            yield bytes(1000)\n\n        return chunks()\n\n\nclass ElevenLabs:\n"
+            "    def __init__(self, api_key):\n        self.text_to_speech = _Speech()\n", encoding="utf-8")
+        config = self.dir / "engines.json"
+        config.write_text(json_dump({"elevenlabs_default_voice_ids": {"female": "v1"}}), encoding="utf-8")
+        out_dir = self.dir / "user-folder"
+        out_dir.mkdir()
+        bin_dir = Path(self.player("afplay", "exit 0")).parent
+        for python in self.pythons():
+            with self.subTest(python=python):
+                started.unlink(missing_ok=True)
+                env = self.cli_env(bin_dir, VOICE_REPLY_ENGINES_CONFIG=str(config), ELEVENLABS_API_KEY=FAKE_KEY,
+                                   PYTHONPATH=str(mods.parent))
+                child = subprocess.Popen([python, str(SCRIPT), "--engine", "elevenlabs", "--elevenlabs", "api-default",
+                                          "--voice-gender", "female", "--out", str(out_dir / "reply.mp3"), "測試"],
+                                         env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                         stderr=subprocess.PIPE, start_new_session=True)
+                self.addCleanup(self.kill_group, child)
+                code, err = self.interrupt_when(child, started)
+                self.assertEqual(code, 130, err)
+                self.assertIn("stop=cancelled engine=elevenlabs reason=user-cancel", err)
+                self.assertEqual(sorted(p.name for p in out_dir.iterdir()), [])  # no .voice-reply-elevenlabs-*
+                self.assertEqual([p.name for p in self.dir.iterdir() if p.name.startswith((".voice-reply-",
+                                                                                             "voice-reply-"))], [])
+                self.assert_clean(err)
+
+    def test_cancel_while_breeze_or_fish_waits_leaves_no_temp_file(self) -> None:
+        """Review 2, the other cloud engines that make a temp file before their request: Breeze Blue and
+        Fish Audio Drama 3 (drama3_request, also used by a local Drama 3 server)."""
+        entered, release = threading.Event(), threading.Event()
+        self.addCleanup(release.set)
+
+        def stuck(*_a, **_k):
+            entered.set()
+            release.wait(30)
+            raise OSError("released")
+
+        class Client:
+            def __init__(self, api_key: str) -> None:
+                self.text_to_speech = types.SimpleNamespace(convert=stuck)
+
+        breeze = types.ModuleType("breeze_blue")
+        breeze.BreezeBlue = Client
+        breeze.BillingInsufficientCreditsError = type("BillingInsufficientCreditsError", (Exception,), {})
+        cases = (("breeze", ["--engine", "breeze", "--voice-gender", "male"],
+                  [mock.patch.dict(sys.modules, {"breeze_blue": breeze}),
+                   mock.patch.object(vr, "load_breeze_api_key", return_value=FAKE_KEY),
+                   mock.patch.object(vr, "resolve_breeze_voice_id", return_value="voc_x")]),
+                 ("drama3", ["--engine", "drama3", "--voice-gender", "female", "--drama3-voice-id", "v1"],
+                  [mock.patch.object(vr.urllib.request, "urlopen", side_effect=stuck),
+                   mock.patch.object(vr, "load_fish_api_key", return_value="fish_fake_key_for_tests")]))
+        for engine, argv, patches in cases:
+            entered.clear()
+            out_dir = self.dir / f"user-folder-{engine}"
+            out_dir.mkdir()
+            with self.subTest(engine), contextlib.ExitStack() as stack:
+                for patcher in patches:
+                    stack.enter_context(patcher)
+                stack.enter_context(mock.patch.object(vr, "engine_processes", return_value=[], create=True))
+                stack.enter_context(mock.patch.dict(os.environ))
+                for name in [k for k in os.environ if k.startswith("VOICE_REPLY_")]:
+                    del os.environ[name]  # the user's own engine settings must not steer the test
+                stack.enter_context(mock.patch.object(sys, "argv", ["voice_reply.py", *argv, "--out",
+                                                                    str(out_dir / f"{engine}.mp3"), "測試"]))
+                stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+                stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
+                args = vr.parse_args()
+
+                async def main() -> None:
+                    task = asyncio.create_task(vr.speak(args))
+                    for _ in range(100):
+                        if entered.is_set():
+                            break
+                        await asyncio.sleep(0.05)
+                    self.assertTrue(entered.is_set(), "the engine never started its request")
+                    task.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await task
+
+                asyncio.run(main())
+                self.assertEqual(sorted(p.name for p in out_dir.iterdir()), [])  # no .voice-reply-<engine>-*
+
+    @unittest.skipUnless(os.name == "posix", "needs process groups")
+    def test_real_ctrl_c_twice_while_a_take_plays_keeps_it_on_every_python(self) -> None:
+        """Review 3: before Python 3.11 the second Ctrl+C cut the cleanup short (no kept copy, noise)."""
+        pidfile = self.dir / "player.pid"
+        bin_dir = Path(self.player("afplay", f"echo $$ > '{pidfile}'; trap '' INT TERM; exec sleep 30")).parent
+        config = self.gpu_config()
+        for python in self.pythons():
+            with self.subTest(python=python):
+                pidfile.unlink(missing_ok=True)
+                child = subprocess.Popen([python, str(SCRIPT), "--use", "narration", "--voice-gender", "female", "測試"],
+                                         env=self.cli_env(bin_dir, VOICE_REPLY_ENGINES_CONFIG=str(config)),
+                                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                         start_new_session=True)
+                self.addCleanup(self.kill_group, child)
+                code, err = self.interrupt_when(child, pidfile, times=2)
+                self.assertEqual(code, 130, err)
+                self.assertIn("stop=cancelled engine=ming-file reason=user-cancel kept=", err)
+                self.assertEqual(self.kept(err).read_bytes()[:4], b"RIFF")
+                self.assert_clean(err)
+                self.assert_gone(int(pidfile.read_text().strip()))
+
+    def test_stream_player_that_hangs_after_the_whole_reply_is_not_played_again(self) -> None:
+        """Review 4: everything was sent and the player never exits: stop it and keep the reply; the whole-file
+        step would play it a second time."""
+        hangs = self.player("ffplay", "cat >/dev/null; exec sleep 6")
+        # 20 x 4096 bytes: more than a pipe holds, so the player read some of it (review 5, 2026-12-14)
+        with mock.patch.dict(sys.modules, {"edge_tts": fake_edge_tts_chunks(20)}), self.recording_popen(), \
+                mock.patch.object(vr, "find_stream_player", return_value=[hangs]), \
+                mock.patch.object(vr, "PLAY_SLACK", 0.01, create=True), \
+                mock.patch.object(vr, "PLAY_MARGIN_SECONDS", 0.5, create=True), \
+                mock.patch.object(vr, "PLAYER_STOP_SECONDS", 0.5), \
+                mock.patch.object(vr, "play_file", must_not_run("play_file")), \
+                mock.patch.object(vr, "edge_file", must_not_run_async("edge_file")):
+            code, out, err = run_cli("--voice-gender", "female", "測試")
+        self.assertEqual(code, 1, err)
+        self.assertIn("stop=play-failed engine=edge-stream reason=ffplay-timeout kept=", err)
+        self.assertNotIn("fallback=edge-file", err)
+        self.assertEqual(self.kept(err).read_bytes(), b"\xff" * 4096 * 20)
+        self.assertEqual(out, "")
+        self.assertTrue(all(p.returncode is not None for p in self.procs))
+        self.assertEqual([p.name for p in self.dir.iterdir() if p.name.startswith("voice-reply-stream-")], [])
+
+    @unittest.skipUnless(os.name == "posix", "needs process groups")
+    def test_real_ctrl_c_while_the_mac_voice_synthesizes_leaves_nothing_behind(self) -> None:
+        """Checked beside the review: the on-device route (osascript in a temp folder) on Ctrl+C stops
+        osascript, removes its temp folder and does not go on to say."""
+        pidfile = self.dir / "osascript.pid"
+        bin_dir = Path(self.player("osascript", f"echo $$ > '{pidfile}'; exec sleep 30")).parent
+        (bin_dir / "afplay").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (bin_dir / "afplay").chmod(0o755)
+        for python in self.pythons():
+            with self.subTest(python=python):
+                pidfile.unlink(missing_ok=True)
+                child = subprocess.Popen([python, str(SCRIPT), "--engine", "say", "--voice-gender", "female", "測試"],
+                                         env=self.cli_env(bin_dir), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                         stderr=subprocess.PIPE, start_new_session=True)
+                self.addCleanup(self.kill_group, child)
+                code, err = self.interrupt_when(child, pidfile, group=False)
+                self.assertEqual(code, 130, err)
+                self.assertIn("stop=cancelled engine=macos reason=user-cancel", err)
+                self.assertNotIn("fallback=say", err)
+                self.assert_clean(err)
+                self.assert_gone(int(pidfile.read_text().strip()))
+                self.assertEqual([p.name for p in self.dir.iterdir() if p.name.startswith("voice-reply-")], [])
+
+    # Second review the same evening (1 medium, 4 low, 1 older), each one tested here.
+
+    @unittest.skipUnless(os.name == "posix", "needs FIFOs and process groups")
+    def test_one_ctrl_c_ends_a_run_waiting_on_its_input_or_on_ffmpeg(self) -> None:
+        """Review2 1: --file on a FIFO nobody writes to, and edge_file's ffmpeg, ran on the event loop's
+        thread, so Ctrl+C could not get in (on Python 3.9 not even a third one)."""
+        fifo = self.dir / "text.fifo"
+        os.mkfifo(fifo)
+        ffmpeg_pid = self.dir / "ffmpeg.pid"
+        bin_dir = Path(self.player("ffmpeg", f"echo $$ > '{ffmpeg_pid}'; printf partial > \"$4\"; exec sleep 60  # ffmpeg -y -i IN OUT")).parent
+        (bin_dir / "afplay").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (bin_dir / "afplay").chmod(0o755)
+        mods = self.dir / "mods"
+        mods.mkdir()
+        (mods / "edge_tts.py").write_text(FAKE_EDGE_MODULE, encoding="utf-8")
+        out_dir = self.dir / "user-folder"
+        out_dir.mkdir()
+        for python in self.pythons():
+            for label, argv, started in (("--file on a FIFO", ["--file", str(fifo)], None),
+                                         ("ffmpeg for --out x.wav", ["--out", str(out_dir / "x.wav")], ffmpeg_pid)):
+                with self.subTest(python=python, case=label):
+                    ffmpeg_pid.unlink(missing_ok=True)
+                    child = subprocess.Popen([python, str(SCRIPT), "--voice-gender", "female", *argv, "測試"],
+                                             env=self.cli_env(bin_dir, PYTHONPATH=str(mods)), stdin=subprocess.DEVNULL,
+                                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)
+                    self.addCleanup(self.kill_group, child)
+                    if started is None:
+                        time.sleep(1.5)
+                        marker = self.dir / "go"
+                        marker.write_text("", encoding="utf-8")
+                        started = marker
+                    begun = time.monotonic()
+                    code, err = self.interrupt_when(child, started, group=False)  # one SIGINT, to voice-reply only
+                    self.assertEqual(code, 130, err)
+                    self.assertLess(time.monotonic() - begun, 4.0, err)
+                    self.assertIn("reason=user-cancel", err)
+                    self.assert_clean(err)
+                    if ffmpeg_pid.exists():
+                        self.assert_gone(int(ffmpeg_pid.read_text().strip()))
+                    self.assertEqual(sorted(p.name for p in out_dir.iterdir()), [])  # no x.wav, no temp file
+
+    @unittest.skipUnless(shutil.which("say") and shutil.which("afinfo"), "macOS say and afinfo")
+    def test_say_estimate_counts_emoji_right_after_a_web_address(self) -> None:
+        """Review2 2: the web-address pattern took the emoji after it as letters (37.4 s read, limit 32.2 s)."""
+        voices = subprocess.run(["say", "-v", "?"], capture_output=True, text=True, check=False).stdout
+        if not any(line.startswith("Meijia") for line in voices.splitlines()):
+            self.skipTest("Meijia is not installed")
+        emoji = "😀😃😄😁😆😅🤣😂🙂🙃😉😊😇🥰😍🤩😘😗😚😙"
+        for text in ("看這裡https://example.com/" + emoji, "寄給a@b.co" + emoji, "€¥£$¢" * 4):
+            with self.subTest(text=text[:12]):
+                out = self.dir / "say.aiff"
+                subprocess.run(["say", "-v", "Meijia", "-o", str(out), text], check=True, stdin=subprocess.DEVNULL)
+                seconds = asyncio.run(vr.audio_seconds(out))
+                self.assertGreaterEqual(vr.say_seconds(text), seconds)
+                self.assertGreaterEqual(vr.playback_limit(vr.say_seconds(text)), 2 * seconds)
+
+    def slow_runner_config(self, marker: Path) -> Path:
+        config = self.dir / f"slow-{marker.stem}.json"
+        (self.dir / "ref.wav").write_bytes(b"RIFF")
+        config.write_text(json_dump({
+            "ming": {"enabled": True, "command": ["/bin/sh", "-c", f"echo $$ > '{marker}'; exec sleep 60",
+                                                 "runner", "{out}"]},
+            "narration_refs": {"female": {"ref_audio": str(self.dir / "ref.wav"), "ref_text": "參考"}},
+        }), encoding="utf-8")
+        return config
+
+    def speak_and_cancel(self, config: Path, ready) -> None:
+        """speak() a narration line in this process and cancel it once ready() is true."""
+        with mock.patch.object(vr, "engines_config_path", return_value=config), \
+                mock.patch.object(sys, "argv", ["voice_reply.py", "--use", "narration", "--voice-gender", "female",
+                                                "測試"]), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            args = vr.parse_args()
+
+            async def main() -> None:
+                task = asyncio.create_task(vr.speak(args))
+                for _ in range(200):
+                    if ready():
+                        break
+                    await asyncio.sleep(0.05)
+                task.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await task
+
+            asyncio.run(main())
+
+    @unittest.skipUnless(os.name == "posix", "needs /bin/sh")
+    def test_a_second_speak_never_stops_what_the_host_started_in_between(self) -> None:
+        """Review2 3: reset_engines kept the first call's list of children, so the second call's cancel
+        stopped a process the embedding program had started between the two calls."""
+        with mock.patch.object(vr, "engines_config_path", return_value=self.gpu_config()), \
+                mock.patch.object(vr, "play_file", mock.AsyncMock(return_value=None)), \
+                mock.patch.object(sys, "argv", ["voice_reply.py", "--use", "narration", "--voice-gender", "female",
+                                                "測試"]), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(asyncio.run(vr.speak(vr.parse_args())), 0)  # the first call runs an engine
+        host = subprocess.Popen(["sleep", "300"])  # the host's own work, started between the two calls
+        self.addCleanup(lambda: (host.kill(), host.wait()))
+        marker = self.dir / "runner.pid"
+        self.speak_and_cancel(self.slow_runner_config(marker), marker.exists)
+        time.sleep(0.3)
+        self.assertIsNone(host.poll(), "the host's own process was stopped by voice-reply")
+        self.assert_gone(int(marker.read_text().strip()))  # voice-reply's own runner was stopped
+
+    @unittest.skipUnless(os.name == "posix", "needs /bin/sh")
+    def test_a_process_started_just_after_the_cancel_is_still_stopped(self) -> None:
+        """Review2 4: engine_run checks for a cancel, then starts its process; one that starts just after
+        stop_engine_children made its list was left running."""
+        marker = self.dir / "runner.pid"
+        entered = threading.Event()
+        real_run = subprocess.run
+
+        def late_run(*a, **k):  # the engine's thread is held up between its check and the start
+            entered.set()
+            time.sleep(0.3)
+            return real_run(*a, **k)
+
+        with mock.patch.object(vr.subprocess, "run", late_run):
+            self.speak_and_cancel(self.slow_runner_config(marker), entered.is_set)
+        for _ in range(20):  # give a runner that did start time to note its pid
+            if marker.exists():
+                break
+            time.sleep(0.05)
+        if marker.exists():
+            self.assert_gone(int(marker.read_text().strip()))
+
+    def test_a_short_reply_the_stream_player_never_read_is_played_again(self) -> None:
+        """Review2 5: all of a short reply fits in the pipe, so a player stuck before reading a byte looked
+        like one that had played it. Nothing says it was heard: the whole-file step plays it."""
+        never_reads = self.player("ffplay", "exec sleep 6")
+        with mock.patch.dict(sys.modules, {"edge_tts": fake_edge_tts_chunks(2)}), self.recording_popen(), \
+                mock.patch.object(vr, "find_stream_player", return_value=[never_reads]), \
+                mock.patch.object(vr, "PLAY_SLACK", 0.01, create=True), \
+                mock.patch.object(vr, "PLAY_MARGIN_SECONDS", 0.5, create=True), \
+                mock.patch.object(vr, "PLAYER_STOP_SECONDS", 0.5), \
+                mock.patch.object(vr, "edge_file", mock.AsyncMock(return_value=(True, "mode=edge-file voice=x"))) as whole:
+            code, out, err = run_cli("--voice-gender", "female", "測試")
+        self.assertEqual(code, 0, err)
+        self.assertIn("fallback=edge-file reason=edge-stream-player-failed:ffplay-timeout", err)
+        self.assertNotIn("stop=play-failed", err)
+        whole.assert_called_once()
+        self.assertTrue(all(p.returncode is not None for p in self.procs))
+
+    @unittest.skipUnless(os.name == "posix", "needs process groups")
+    def test_ctrl_c_never_leaves_half_an_out_file(self) -> None:
+        """Review2 6: the Ming runner and say's mp3 conversion wrote straight to --out, so a cancel left a
+        partial file there. Every engine now writes beside --out and moves the finished take onto it."""
+        started = self.dir / "started.pid"
+        bin_dir = Path(self.player("ffmpeg", f"echo $$ > '{started}'; printf partial > \"$4\"; exec sleep 60  # ffmpeg -y -i IN OUT")).parent
+        for name, body in (("say", "if [ \"$3\" = \"-o\" ]; then printf FORMaiff > \"$4\"; fi; exit 0"),
+                           ("afplay", "exit 0")):
+            (bin_dir / name).write_text("#!/bin/sh\n" + body + "\n", encoding="utf-8")
+            (bin_dir / name).chmod(0o755)
+        ming = self.dir / "ming-partial.json"
+        (self.dir / "ref.wav").write_bytes(b"RIFF")
+        ming.write_text(json_dump({
+            "ming": {"enabled": True, "command": ["/bin/sh", "-c",
+                                                 f"echo $$ > '{started}'; printf RIFFpartial > \"$1\"; exec sleep 60",
+                                                 "runner", "{out}"]},
+            "narration_refs": {"female": {"ref_audio": str(self.dir / "ref.wav"), "ref_text": "參考"}},
+        }), encoding="utf-8")
+        cases = (("Ming runner", ["--use", "narration"], "line.wav", ming),
+                 ("say, then ffmpeg to mp3", ["--engine", "say", "--say-voice", "Meijia"], "line.mp3", None))
+        for label, argv, out_name, config in cases:
+            with self.subTest(label):
+                started.unlink(missing_ok=True)
+                out_dir = self.dir / f"user-folder-{out_name}"
+                out_dir.mkdir()
+                env = self.cli_env(bin_dir, **({"VOICE_REPLY_ENGINES_CONFIG": str(config)} if config else {}))
+                child = subprocess.Popen([sys.executable, str(SCRIPT), *argv, "--voice-gender", "female",
+                                          "--out", str(out_dir / out_name), "測試"], env=env, stdin=subprocess.DEVNULL,
+                                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)
+                self.addCleanup(self.kill_group, child)
+                code, err = self.interrupt_when(child, started)
+                self.assertEqual(code, 130, err)
+                self.assertEqual(sorted(p.name for p in out_dir.iterdir()), [])  # no partial take, no temp file
+                self.assert_gone(int(started.read_text().strip()))
+
+    # Third review and an acceptance check the same evening, each one tested here.
+
+    def ming_runner(self, code: str) -> None:
+        (self.dir / "ref.wav").write_bytes(b"RIFF")
+        self.config = self.dir / "ming-direct.json"
+        self.config.write_text(json_dump({"ming": {"enabled": True, "command": [sys.executable, "-c", code, "{out}"]}}),
+                               encoding="utf-8")
+
+    def gpu(self, out: Path):
+        args = Namespace(out=str(out), dry_run=False, voice_gender="female")
+        with mock.patch.object(vr, "engines_config_path", return_value=self.config):
+            return vr.gpu_engine_file("ming", "測試", args, str(self.dir / "ref.wav"), "參考")
+
+    WRITE = "import sys; open(sys.argv[1], 'wb').write(b'RIFFnew take')"
+
+    def read_only_folder(self) -> Path:
+        folder = self.dir / "read-only"
+        folder.mkdir()
+        folder.chmod(0o555)
+        self.addCleanup(folder.chmod, 0o755)
+        if os.access(folder, os.W_OK):
+            self.skipTest("running as a user who can write anywhere")
+        return folder
+
+    def test_an_out_folder_that_cannot_be_written_is_an_engine_failure_not_a_traceback(self) -> None:
+        """Review3 1: staging --out ran outside the engines' try, so a read-only folder crashed the run."""
+        folder = self.read_only_folder()
+        self.ming_runner(self.WRITE)
+        ok, reason = self.gpu(folder / "line.wav")
+        self.assertFalse(ok)
+        self.assertTrue(reason.startswith("ming-failed:PermissionError"), reason)
+        with mock.patch.dict(sys.modules, {"edge_tts": fake_edge_tts()}):
+            ok, reason = asyncio.run(vr.edge_file("測試", Namespace(out=str(folder / "e.mp3"), dry_run=False,
+                                                                    voice="v", rate="+0%", volume="+0%", pitch="+0Hz")))
+        self.assertFalse(ok)
+        self.assertIn("edge-file-failed", reason)
+        with mock.patch.dict(sys.modules, ElevenLabsWriting.modules(b"ID3take")), \
+                mock.patch.object(vr, "load_elevenlabs_api_key", return_value=FAKE_KEY):
+            ok, reason = vr.elevenlabs_file("測試", ElevenLabsWriting.args(folder / "el.mp3"))
+        self.assertFalse(ok)
+        self.assertIn("elevenlabs-failed", reason)
+
+    def voxcpm2(self, out: Path, run) -> tuple[bool, str]:
+        (self.dir / ".venv/bin").mkdir(parents=True, exist_ok=True)
+        (self.dir / ".venv/bin/python").write_text("", encoding="utf-8")
+        config = self.dir / "vox.json"
+        config.write_text('{"voxcpm2": {"enabled": true}}', encoding="utf-8")
+        args = Namespace(local_clone_consent=True, breeze_profile="P", dry_run=False, out=str(out))
+        with mock.patch.object(vr, "engines_config_path", return_value=config), \
+                mock.patch.dict(os.environ, {"VOXCPM2_HOME": str(self.dir), "VOICE_REPLY_VOXCPM2_DEVICE": ""}), \
+                mock.patch.object(vr.subprocess, "run", side_effect=run):
+            return vr.voxcpm2_clone_file("測試", args)
+
+    @staticmethod
+    def cloner(warn: bool = False):
+        """subprocess.run stand-in: the clone writes --output (and, like voice_cloner.py inside a repo,
+        warns about that path); git commands run for real."""
+        real_run = subprocess.run
+
+        def run(argv, **kwargs):
+            if Path(argv[0]).name == "git":
+                return real_run(argv, **kwargs)
+            out = argv[argv.index("--output") + 1]
+            Path(out).write_bytes(b"RIFF clone")
+            note = f"WARN: {out} is inside the Git repo /x and no .gitignore rule covers it" if warn else ""
+            return subprocess.CompletedProcess(argv, 0, "", note)
+
+        return run
+
+    def test_voxcpm2_makes_a_missing_out_folder_and_fails_cleanly_on_a_read_only_one(self) -> None:
+        """Review3 1: VoxCPM2 never made --out's folder (FileNotFoundError), and a read-only one crashed."""
+        out = self.dir / "new-folder" / "line.wav"
+        self.assertEqual(self.voxcpm2(out, self.cloner())[0], True)
+        self.assertEqual(out.read_bytes(), b"RIFF clone")
+        ok, reason = self.voxcpm2(self.read_only_folder() / "line.wav", self.cloner())
+        self.assertFalse(ok)
+        self.assertTrue(reason.startswith("voxcpm2-failed:PermissionError"), reason)
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_voxcpm2_git_warning_names_out_not_the_temp_file(self) -> None:
+        """Review3 5: voice_cloner.py checked the temp name; voice-reply now checks --out itself."""
+        repo = self.dir / "repo"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        out = repo / "narr" / "line.wav"
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            ok, _ = self.voxcpm2(out, self.cloner(warn=True))
+        self.assertTrue(ok)
+        lines = [line for line in err.getvalue().splitlines() if line.startswith("WARN:")]
+        self.assertEqual(len(lines), 1, err.getvalue())
+        self.assertIn(f"WARN: {out} is inside the Git repo", lines[0])
+        (repo / ".gitignore").write_text("*.wav\n", encoding="utf-8")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.voxcpm2(out, self.cloner(warn=True))
+        self.assertNotIn("WARN:", err.getvalue())
+
+    def test_a_stream_player_that_read_nothing_of_a_longer_reply_is_played_again(self) -> None:
+        """Review3 2: a write waiting once proved nothing (on 3.9 the pipe took 8 KiB, on 3.12+ asyncio keeps
+        another 64 KiB). Only what the kernel took beyond a pipe's capacity was read by the player."""
+        never_reads = self.player("ffplay", "exec sleep 6")
+        with mock.patch.dict(sys.modules, {"edge_tts": fake_edge_tts_chunks(17)}), self.recording_popen(), \
+                mock.patch.object(vr, "find_stream_player", return_value=[never_reads]), \
+                mock.patch.object(vr, "PLAY_SLACK", 0.01, create=True), \
+                mock.patch.object(vr, "PLAY_MARGIN_SECONDS", 0.5, create=True), \
+                mock.patch.object(vr, "PLAYER_STOP_SECONDS", 0.5), \
+                mock.patch.object(vr, "edge_file", mock.AsyncMock(return_value=(True, "mode=edge-file voice=x"))) as whole:
+            code, _, err = run_cli("--voice-gender", "female", "測試")
+        self.assertEqual(code, 0, err)
+        self.assertIn("fallback=edge-file reason=edge-stream-player-failed:ffplay-timeout", err)
+        whole.assert_called_once()
+        self.assertGreaterEqual(vr.pipe_capacity(), 4096)
+
+    def test_replacing_an_out_keeps_its_mode_its_hard_links_and_a_read_only_one(self) -> None:
+        """Review3 3: publish gave a replaced --out the default mode, replaced a read-only one and broke a
+        hard link; a runner writing --out itself (the old way) did none of that."""
+        self.ming_runner(self.WRITE)
+        out = self.dir / "line.wav"
+        out.write_bytes(b"OLD")
+        out.chmod(0o640)
+        self.assertTrue(self.gpu(out)[0])
+        self.assertEqual((out.read_bytes(), stat.S_IMODE(out.stat().st_mode)), (b"RIFFnew take", 0o640))
+        twin = self.dir / "twin.wav"
+        os.link(out, twin)
+        self.assertTrue(self.gpu(out)[0])
+        self.assertTrue(os.path.samefile(out, twin))
+        self.assertEqual(twin.read_bytes(), b"RIFFnew take")
+        locked = self.dir / "locked.wav"
+        locked.write_bytes(b"KEEP")
+        locked.chmod(0o444)
+        self.addCleanup(locked.chmod, 0o644)
+        if not os.access(locked, os.W_OK):
+            ok, reason = self.gpu(locked)
+            self.assertFalse(ok)
+            self.assertIn("read-only", reason)
+            self.assertEqual(locked.read_bytes(), b"KEEP")
+        fresh = self.dir / "fresh.wav"
+        self.assertTrue(self.gpu(fresh)[0])
+        mask = os.umask(0o022)
+        os.umask(mask)
+        self.assertEqual(stat.S_IMODE(fresh.stat().st_mode), 0o666 & ~mask)  # not mkstemp's 0600
+
+    def test_every_engine_keeps_a_symlinked_out_a_link(self) -> None:
+        """Review3 4 (and the acceptance check): Edge, ElevenLabs, Breeze and deliver_audio replaced a
+        symlinked --out with a plain 0600 file."""
+        store = self.dir / "store"
+        store.mkdir()
+
+        def link(name: str) -> Path:
+            real = store / f"{name}.bin"
+            real.write_bytes(b"OLD")
+            real.chmod(0o644)
+            path = self.dir / f"{name}.mp3"
+            path.symlink_to(real)
+            return path
+
+        edge_out = link("edge")
+        with mock.patch.dict(sys.modules, {"edge_tts": fake_edge_tts(b"ID3edge")}):
+            ok, msg = asyncio.run(vr.edge_file("測試", Namespace(out=str(edge_out), dry_run=False, voice="v",
+                                                                 rate="+0%", volume="+0%", pitch="+0Hz")))
+        self.assertTrue(ok, msg)
+        el_out = link("elevenlabs")
+        with mock.patch.dict(sys.modules, ElevenLabsWriting.modules(b"ID3eleven")), \
+                mock.patch.object(vr, "load_elevenlabs_api_key", return_value=FAKE_KEY):
+            ok, msg = vr.elevenlabs_file("測試", ElevenLabsWriting.args(el_out))
+        self.assertTrue(ok, msg)
+        breeze_out = link("breeze")
+
+        class Client:
+            def __init__(self, api_key: str) -> None:
+                self.text_to_speech = types.SimpleNamespace(
+                    convert=lambda *_a, **_k: types.SimpleNamespace(content=b"ID3breeze"))
+
+        breeze = types.ModuleType("breeze_blue")
+        breeze.BreezeBlue = Client
+        breeze.BillingInsufficientCreditsError = type("BillingInsufficientCreditsError", (Exception,), {})
+        with mock.patch.dict(sys.modules, {"breeze_blue": breeze}), \
+                mock.patch.object(vr, "load_breeze_api_key", return_value=FAKE_KEY), \
+                mock.patch.object(vr, "resolve_breeze_voice_id", return_value="voc_x"):
+            ok, msg = vr.breeze_file("測試", Namespace(dry_run=False, out=str(breeze_out), breeze_profile=None,
+                                                         breeze_model=None, breeze_language="zh",
+                                                         breeze_speaker_boost=False, voice_gender="male"))
+        self.assertTrue(ok, msg)
+        drama_out = link("drama3")
+        raw = vr.engine_temp(".voice-reply-drama3-", ".mp3", self.dir)
+        raw.write_bytes(b"ID3drama")
+        self.assertEqual(vr.deliver_audio(raw, drama_out, ".mp3", "drama3")[0], True)
+        for name, content in (("edge", b"ID3edge"), ("elevenlabs", b"ID3eleven"), ("breeze", b"ID3breeze"),
+                              ("drama3", b"ID3drama")):
+            with self.subTest(engine=name):
+                self.assertTrue((self.dir / f"{name}.mp3").is_symlink())
+                real = store / f"{name}.bin"
+                self.assertEqual((real.read_bytes(), stat.S_IMODE(real.stat().st_mode)), (content, 0o644))
+        self.assertEqual([p.name for p in list(self.dir.iterdir()) + list(store.iterdir())
+                          if p.name.startswith(".voice-reply-")], [])
+
+    def test_a_take_crossing_file_systems_is_copied_and_say_stages_where_it_writes(self) -> None:
+        """Review3 6: say without ffmpeg staged its AIFF in a symlinked --out's target folder but moved it
+        beside the link (EXDEV across disks). Temp files now sit where the take is written, and publish
+        copies when a rename cannot cross file systems."""
+        real_replace = os.replace
+        moves = []
+
+        def cross_device(src, dst):
+            moves.append((Path(src).parent, Path(dst).parent))
+            if Path(src).parent != Path(dst).parent:
+                raise OSError(errno.EXDEV, "Cross-device link")
+            return real_replace(src, dst)
+
+        elsewhere = self.dir / "other-disk"
+        elsewhere.mkdir()
+        (elsewhere / "say.bin").write_bytes(b"OLD")
+        out = self.dir / "say.wav"
+        out.symlink_to(elsewhere / "say.bin")
+        say = self.player("say", "if [ \"$3\" = \"-o\" ]; then printf FORMaiff > \"$4\"; fi; exit 0")
+        args = Namespace(dry_run=False, out=str(out), say_voice="Meijia", voice_gender=None)
+        with mock.patch.object(vr.shutil, "which", side_effect=lambda name: say if name == "say" else None), \
+                mock.patch.object(vr.os, "replace", side_effect=cross_device):
+            ok, msg = vr.say_fallback("測試", args)
+        self.assertTrue(ok, msg)
+        self.assertIn(f"output={self.dir / 'say.aiff'}", msg)
+        self.assertEqual((self.dir / "say.aiff").read_bytes(), b"FORMaiff")
+        self.assertTrue(all(src == dst for src, dst in moves), moves)
+        temp = vr.engine_temp(".voice-reply-x-", ".wav", elsewhere)
+        temp.write_bytes(b"RIFFcopied")
+        with mock.patch.object(vr.os, "replace", side_effect=OSError(errno.EXDEV, "Cross-device link")):
+            vr.publish(temp, self.dir / "copied.wav")
+        self.assertEqual((self.dir / "copied.wav").read_bytes(), b"RIFFcopied")
+        self.assertFalse(temp.exists())
+
+    def test_ctrl_c_on_say_out_names_the_program_it_stopped(self) -> None:
+        """Review3 7: an ffmpeg stopped by Ctrl+C while converting say's take was reported as say speaking."""
+        say = self.player("say", "if [ \"$3\" = \"-o\" ]; then printf FORMaiff > \"$4\"; fi; exit 0")
+        ffmpeg = self.player("ffmpeg", "kill -INT $$")
+        args = Namespace(dry_run=False, out=str(self.dir / "line.mp3"), say_voice="Meijia", voice_gender=None)
+        vr.CANCEL.update(note=None, reported=False)
+        with mock.patch.object(vr.shutil, "which", side_effect=lambda name: {"say": say, "ffmpeg": ffmpeg}.get(name)):
+            with self.assertRaises(KeyboardInterrupt):
+                vr.say_fallback("測試", args)
+        self.assertIn("while ffmpeg converted the take for --out", vr.CANCEL["note"])
+        self.assertEqual([p.name for p in self.dir.iterdir() if p.name.startswith((".voice-reply-", "line"))], [])
+
+    def test_an_earlier_speak_thread_starts_and_writes_nothing_after_a_new_call(self) -> None:
+        """Review3 9: a cancelled speak() whose engine thread was still blocked could, once the next
+        speak() cleared ENGINE_STOP, start processes or publish to its own --out."""
+        release, entered = threading.Event(), threading.Event()
+        self.addCleanup(release.set)
+        calls = []
+
+        def runner(argv, **_kwargs):  # the first call blocks; afterwards it writes {out} like a runner
+            calls.append(list(argv))
+            entered.set()
+            release.wait(10)
+            Path(argv[-1]).write_bytes(b"RIFF late take")
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        self.ming_runner(self.WRITE)
+        old_out = self.dir / "first.wav"
+        with mock.patch.object(vr, "engines_config_path", return_value=self.config), \
+                mock.patch.object(vr, "engine_processes", return_value=[], create=True), \
+                mock.patch.object(vr.subprocess, "run", side_effect=runner), \
+                mock.patch.object(sys, "argv", ["voice_reply.py", "--use", "narration", "--engine", "ming",
+                                                "--ref-audio", str(self.dir / "ref.wav"), "--ref-text", "參考",
+                                                "--voice-gender", "female", "--out", str(old_out), "測試"]), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            first = vr.parse_args()
+
+            async def main() -> None:
+                task = asyncio.create_task(vr.speak(first))
+                while not entered.is_set():
+                    await asyncio.sleep(0.02)
+                task.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await task
+                with mock.patch.object(sys, "argv", ["voice_reply.py", "--engine", "say", "--say-voice", "Meijia",
+                                                     "--dry-run", "測試"]):
+                    await vr.speak(vr.parse_args())  # the host's next call (no process): a new generation
+                release.set()
+                await asyncio.sleep(0.5)  # the old thread runs on
+
+            asyncio.run(main())
+        self.assertFalse(old_out.exists(), "the cancelled call's thread published its take")
+        self.assertEqual(len(calls), 1)
+
+    # 8. Rechecked third-round code: the held success line.
+
+    def test_held_stdout_reaches_the_real_stdout_only_when_released(self) -> None:
+        real = io.StringIO()
+        held = vr.Recorder(real, hold=True)
+        held.write("mode=ming-file output=<temp>\n")
+        held.flush()
+        self.assertEqual(real.getvalue(), "")
+        held.release()
+        self.assertEqual(real.getvalue(), "mode=ming-file output=<temp>\n")
+        held.write("later\n")  # released: passes straight on
+        self.assertTrue(real.getvalue().endswith("later\n"))
+
+
+
+class FinalVerifyFixTests(unittest.TestCase):
+    """The last fresh verification (2026-12-15): a hard-linked --out copied in place lost its old take on
+    a full disk; the module cleanup that puts SIGINT back did not run on Python 3.9; the pipe size was
+    measured on a pipe while Python before 3.12 gives a subprocess's stdin a socketpair."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory(prefix="vr-final-")
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        vr.reset_engines()
+
+    def test_a_hard_linked_out_keeps_its_old_take_when_the_copy_fails(self) -> None:
+        out = self.dir / "line.wav"
+        out.write_bytes(b"RIFFold take")
+        twin = self.dir / "twin.wav"
+        os.link(out, twin)
+        temp = vr.engine_temp(".voice-reply-x-", ".wav", self.dir)
+        temp.write_bytes(b"RIFFnew take, longer")
+        real_copy = shutil.copyfile
+
+        def disk_full(src, dst, *args, **kwargs):
+            if Path(src) == temp:
+                with open(dst, "wb") as handle:  # the copy got part way, then the disk filled up
+                    handle.write(b"RIF")
+                raise OSError(errno.ENOSPC, "No space left on device")
+            return real_copy(src, dst, *args, **kwargs)
+
+        with mock.patch.object(vr.shutil, "copyfile", side_effect=disk_full):
+            with self.assertRaises(OSError):
+                vr.publish(temp, out)
+        self.assertEqual(out.read_bytes(), b"RIFFold take")
+        self.assertTrue(os.path.samefile(out, twin))
+        self.assertEqual([p.name for p in self.dir.iterdir() if p.name.startswith(".voice-reply-old-")], [])
+        vr.publish(temp, out)  # and a copy that works still reaches every link
+        self.assertEqual(twin.read_bytes(), b"RIFFnew take, longer")
+
+    def test_across_file_systems_the_take_is_renamed_from_beside_out(self) -> None:
+        out = self.dir / "line.wav"
+        out.write_bytes(b"OLD")
+        temp = vr.engine_temp(".voice-reply-x-", ".wav", self.dir / "elsewhere")
+        temp.write_bytes(b"RIFFnew")
+        real_replace = os.replace
+        calls = []
+
+        def only_across(src, dst):
+            calls.append(Path(src).parent == Path(dst).parent)
+            if Path(src).parent != Path(dst).parent:
+                raise OSError(errno.EXDEV, "Cross-device link")
+            return real_replace(src, dst)
+
+        with mock.patch.object(vr.os, "replace", side_effect=only_across):
+            vr.publish(temp, out)
+        self.assertEqual(out.read_bytes(), b"RIFFnew")
+        self.assertEqual(calls, [False, True])  # the second move is a same-folder rename, not a copy
+        self.assertFalse(temp.exists())
+        self.assertEqual([p.name for p in self.dir.iterdir() if p.name.startswith(".voice-reply-")], [])
+
+    def test_sigint_goes_back_to_ignored_after_this_module(self) -> None:
+        here = sys.modules[__name__]
+        before = signal.getsignal(signal.SIGINT)
+        self.addCleanup(signal.signal, signal.SIGINT, before)
+        patch = mock.patch.object(here, "SIGINT_WAS_IGNORED", [])  # the module's own flag stays as it was
+        patch.start()
+        self.addCleanup(patch.stop)
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        here.setUpModule()
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
+        here.tearDownModule()
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.SIG_IGN)
+
+    def test_pipe_size_covers_the_socketpair_on_older_asyncio(self) -> None:
+        vr.PIPE_CAPACITY.clear()
+        self.addCleanup(vr.PIPE_CAPACITY.clear)
+        with mock.patch.object(vr.sys, "version_info", (3, 9, 6)), \
+                mock.patch.object(vr.socket, "socketpair", wraps=vr.socket.socketpair) as pair:
+            size = vr.pipe_capacity()
+        pair.assert_called_once()
+        self.assertGreaterEqual(size, 4096)
+        for version, socketpair in (((3, 10, 21), True), ((3, 10, 22), False), ((3, 11, 14), True),
+                                    ((3, 11, 15), False), ((3, 12, 0), False), ((3, 15, 3), False)):
+            with self.subTest(version=version), mock.patch.object(vr.sys, "version_info", version):
+                self.assertEqual(vr.stdin_is_socketpair(), socketpair)
+
+    def test_a_failed_put_back_keeps_the_old_take_and_names_it(self) -> None:
+        out = self.dir / "line.wav"
+        out.write_bytes(b"RIFFold take")
+        twin = self.dir / "twin.wav"
+        os.link(out, twin)
+        temp = vr.engine_temp(".voice-reply-x-", ".wav", self.dir)
+        temp.write_bytes(b"RIFFnew take")
+        real_copy = shutil.copyfile
+
+        def disk_full(src, dst, *args, **kwargs):
+            if Path(dst) == out or Path(dst).resolve() == out.resolve():
+                with open(dst, "wb") as handle:  # the new take and the put-back both stop part way
+                    handle.write(b"RI")
+                raise OSError(errno.ENOSPC, "No space left on device")
+            return real_copy(src, dst, *args, **kwargs)
+
+        err = io.StringIO()
+        with mock.patch.object(vr.shutil, "copyfile", side_effect=disk_full), contextlib.redirect_stderr(err):
+            with self.assertRaises(OSError) as caught:
+                vr.publish(temp, out)
+        kept = [p for p in self.dir.iterdir() if p.name.startswith(".voice-reply-old-")]
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(kept[0].read_bytes(), b"RIFFold take")
+        self.assertIn(str(kept[0]), str(caught.exception))
+        self.assertIn(f"old-take-kept={kept[0].resolve()}", err.getvalue())  # whole, even if the engine's line is cut
+        self.assertNotIn(kept[0], vr.ENGINE_TEMPS)  # a cancel's clean-up does not remove it
+
 
 if __name__ == "__main__":
     unittest.main()
