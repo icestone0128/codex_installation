@@ -1701,6 +1701,13 @@ Groq 回 HTTP 429（請求太頻繁或免費額度用完）時結束代碼 7，�
 回報時照抄這個原因，使用者才分得出是額度問題（等額度恢復或升級方案）還是
 對方暫時故障（晚點再跑就好）。
 
+免費方案超過每小時音訊秒數（ASPH）時，Groq 回的是 HTTP 413 而不是 429
+（錯誤內容 `error.code` 為 `rate_limit_exceeded`、`type` 為 `seconds`）。
+`transcribe_groq.py` 遇到 413 會先看錯誤內容：是額度錯誤就照 429 處理（結束代碼 7、
+原因 `groq-rate-limit-or-quota-http-429`），stderr 另印一行
+`Groq 額度用完：每小時音訊秒數（ASPH），Limit …, Requested …`；
+不是額度錯誤或讀不到內容，才當成檔案太大（結束代碼 3）。
+
 專有名詞提示：把人名、產品名寫進一個 UTF-8 純文字檔，給路由器
 `--prompt-file <檔案>`，會傳給 Groq（`prompt`）、faster-whisper
 （`initial_prompt`）與 whisper.cpp（`--prompt`）；MacWhisper 介面沒有這個
@@ -7500,7 +7507,13 @@ def main() -> int:
     first_word_ends = None
     if not words:
         if not segments:
-            sys.exit("[ERR] JSON 無 words 也無 segments")
+            # 沒有口白（只有配樂或靜音）時，聽寫引擎回空結果是對的，不是錯誤。寫出空字幕檔並正常結束，
+            # transcribe_preferred.py 才不會把它當成後段失敗、改走下一個會幻聽出字的引擎。
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            write_srt([], args.out)
+            print(f"[OK] 輸出 {args.out}")
+            print("     段數：0（逐字 JSON 沒有 words 也沒有 segments：音訊裡沒有可辨識的語音）")
+            return 0
         print("[WARN] JSON 沒有逐字時間（words），只能照 Whisper 原本的 segment 輸出，段落會偏長、斷句較差；"
               "要逐字時間就重跑聽寫並要求 word 時間碼")
         entries = [
@@ -9025,9 +9038,11 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_groq.
 輸出：verbose_json 格式，含 segments 與 words 時間碼。
 
 結束代碼（給 transcribe_preferred.py 判斷改走本機的原因）：
-  0 成功；1 其他錯誤；3 壓縮後仍超過上傳上限；4 連不到 Groq（離線或沙盒擋網路）；
+  0 成功；1 其他錯誤；3 壓縮後仍超過上傳上限，或 HTTP 413 而錯誤內容不是額度錯誤（讀不到內容時也算這個）；
+  4 連不到 Groq（離線或沙盒擋網路）；
   5 找不到 API key，或 key 無效（401／403）；6 大檔壓縮失敗（沒有 ffmpeg、暫存資料夾寫不進去，或檔案壞掉／沒有音軌）；
-  7 HTTP 429（請求太頻繁或額度用完）；8 HTTP 5xx（Groq 伺服器端錯誤，通常稍後再試即可）；
+  7 HTTP 429，或 HTTP 413 但錯誤內容是額度錯誤（請求太頻繁或額度用完；免費方案超過每小時音訊秒數 ASPH 時
+    Groq 回的是 413，stderr 會另印一行 Limit／Requested）；8 HTTP 5xx（Groq 伺服器端錯誤，通常稍後再試即可）；
   9 HTTP 400（請求被拒：--model 名稱、--language 語言碼、提示詞太長，或音檔解不開）。
 
 key 只讀環境變數 GROQ_API_KEY 或 ~/.codex/secrets/groq_api_key。檔案可以只有 key 一行，也可以是
@@ -9051,21 +9066,69 @@ import urllib.error
 
 GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
 SIZE_LIMIT_MB = 24.0  # Groq 上限 25MB，留 1MB 緩衝
-EXIT_TOO_LARGE = 3
+EXIT_TOO_LARGE = 3    # 壓縮後仍超過上傳上限，或 HTTP 413 而錯誤內容不是額度錯誤
 EXIT_NETWORK = 4
 EXIT_NO_KEY = 5
 EXIT_COMPRESS = 6   # 壓縮失敗：沒有 ffmpeg、暫存資料夾寫不進去，或來源壞掉／沒有音軌
-EXIT_RATE_LIMIT = 7   # HTTP 429：請求太頻繁或免費額度用完
+EXIT_RATE_LIMIT = 7   # HTTP 429，或 413 帶額度錯誤：請求太頻繁或免費額度用完
 EXIT_SERVER = 8       # HTTP 5xx：Groq 伺服器端錯誤
 EXIT_BAD_REQUEST = 9  # HTTP 400：模型名稱或語言碼不對
 
 
-def http_error_exit(code: int) -> int:
-    """把 Groq 的 HTTP 錯誤碼換成結束代碼，讓路由器回報得出是額度還是伺服器問題。"""
+def groq_error_fields(body: str | None) -> dict:
+    """Groq 的錯誤內容是 {"error": {"message", "type", "code"}}；不是這個形狀或讀不到就回空 dict。"""
+    if not body:
+        return {}
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return {}
+    error = data.get("error") if isinstance(data, dict) else None
+    return error if isinstance(error, dict) else {}
+
+
+def is_rate_limit_error(body: str | None) -> bool:
+    """錯誤內容是不是額度錯誤：error.code 是 rate_limit_exceeded，或內容裡有 rate limit 字樣。
+
+    Groq 免費方案超過每小時音訊秒數（ASPH）時回 413 而不是 429，只看狀態碼會誤判成檔案太大。"""
+    if not body:
+        return False
+    if str(groq_error_fields(body).get("code", "")).lower() == "rate_limit_exceeded":
+        return True
+    return "rate limit" in body.lower()
+
+
+QUOTA_NUMBER = re.compile(r"\b(Limit|Used|Requested)\s*:?\s*(\d+(?:[.,]\d+)*)", re.IGNORECASE)
+RETRY_AFTER = re.compile(r"try again in\s+((?:\d+(?:\.\d+)?(?:ms|h|m|s))+)", re.IGNORECASE)
+
+
+def rate_limit_summary(body: str | None) -> str:
+    """額度錯誤的一行摘要：哪一種額度、Limit／Used／Requested、多久後可再試。只取這幾項，不帶整段訊息。"""
+    error = groq_error_fields(body)
+    message = str(error.get("message", "")) if error else (body or "")
+    kind = str(error.get("type", "")).lower()
+    if kind == "seconds" or "ASPH" in message:
+        label = "每小時音訊秒數（ASPH）"
+    elif kind:
+        label = f"類型 {kind}"
+    else:
+        label = "類型不明"
+    numbers = {name.lower(): value for name, value in QUOTA_NUMBER.findall(message)}
+    counts = ", ".join(f"{name.capitalize()} {numbers[name]}" for name in ("limit", "used", "requested")
+                       if name in numbers) or "訊息裡沒有 Limit／Requested 數字"
+    retry = RETRY_AFTER.search(message)
+    wait = f"；約 {retry.group(1)} 後可再試" if retry else ""
+    return f"Groq 額度用完：{label}，{counts}{wait}"
+
+
+def http_error_exit(code: int, body: str | None = None) -> int:
+    """把 Groq 的 HTTP 錯誤碼換成結束代碼，讓路由器回報得出是額度還是伺服器問題。
+
+    413 要看錯誤內容：額度錯誤（rate_limit_exceeded）算 EXIT_RATE_LIMIT，其餘（含讀不到內容）才算檔案太大。"""
     if code == 400:
         return EXIT_BAD_REQUEST
     if code == 413:
-        return EXIT_TOO_LARGE
+        return EXIT_RATE_LIMIT if is_rate_limit_error(body) else EXIT_TOO_LARGE
     if code in (401, 403):
         return EXIT_NO_KEY
     if code == 429:
@@ -9351,11 +9414,15 @@ def main() -> int:
             data = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         try:
-            err_body = e.read().decode("utf-8", errors="replace")
-        except Exception:   # 讀錯誤內容時連線斷了：照狀態碼判斷就好（429 仍是額度問題）
-            err_body = "（讀不到錯誤內容）"
-        print(mask_key(f"[ERR] Groq API 錯誤 {e.code}：{err_body}", api_key), file=sys.stderr)
-        return http_error_exit(e.code)
+            err_body: str | None = e.read().decode("utf-8", errors="replace")
+        except Exception:   # 讀錯誤內容時連線斷了：照狀態碼判斷就好（429 仍是額度問題，413 當檔案太大）
+            err_body = None
+        shown = err_body if err_body is not None else "（讀不到錯誤內容）"
+        print(mask_key(f"[ERR] Groq API 錯誤 {e.code}：{shown}", api_key), file=sys.stderr)
+        exit_code = http_error_exit(e.code, err_body)
+        if exit_code == EXIT_RATE_LIMIT and err_body:
+            print(mask_key(f"[ERR] {rate_limit_summary(err_body)}", api_key), file=sys.stderr)
+        return exit_code
     except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
         print(
             mask_key(f"[ERR] 連不到 Groq：{e}（離線，或 Agent 沙盒擋住網路）", api_key),
@@ -9661,7 +9728,9 @@ GROQ_EXIT_REASONS = {
     3: "groq-file-too-large-after-compression",
     5: "groq-key-missing-or-invalid",
     6: "groq-compress-failed-see-log",   # no ffmpeg, temp folder not writable, or a broken/silent source
-    7: "groq-rate-limit-or-quota-http-429",   # 額度：請求太頻繁或免費額度用完
+    # 額度：請求太頻繁或免費額度用完。免費方案每小時音訊秒數（ASPH）用完時 Groq 回的是 413，
+    # transcribe_groq.py 看錯誤內容後一樣回 7；原因字串沿用，下游已有紀錄用它
+    7: "groq-rate-limit-or-quota-http-429",
     8: "groq-server-error-http-5xx",          # 伺服器：Groq 端暫時故障，稍後再試通常就好
     9: "groq-bad-request-http-400-check-model-language-prompt-or-audio",   # 模型名、語言碼、提示詞太長或音檔解不開
 }
@@ -12562,23 +12631,107 @@ class GroqHttpErrorCodes(unittest.TestCase):
                     transcribe_groq.load_api_key()
             self.assertEqual(stop.exception.code, transcribe_groq.EXIT_NO_KEY)
 
-    def run_with_http_error(self, status):
+    FAKE_KEY = "gsk_TESTONLYfakeKey000000"  # fake test key, secret-scan: allow
+    # 2026-12-15 實測：免費方案超過每小時音訊秒數時，Groq 回 413 帶這種內容（組織代號換成假的）
+    QUOTA_413 = json.dumps({"error": {
+        "message": "Rate limit reached for model `whisper-large-v3-turbo` in organization `org_TESTONLY` service tier "
+                   "`on_demand` on seconds of audio per hour (ASPH): Limit 1800, Requested 2930, please try again in "
+                   "37m12.5s. Need more tokens? Upgrade to Dev Tier today.",
+        "type": "seconds", "code": "rate_limit_exceeded"}}).encode()
+    TOO_LARGE_413 = json.dumps({"error": {"message": "Request Entity Too Large", "type": "invalid_request_error",
+                                          "code": "request_too_large"}}).encode()
+
+    def run_with_http_error_output(self, status, body=b'{"error":"x"}'):
+        """跑 transcribe_groq.main，urlopen 丟假的 HTTP 錯誤；回傳（結束代碼, stderr）。"""
         import urllib.error
         with tempfile.TemporaryDirectory() as directory:
             audio = Path(directory) / "a.wav"
             audio.write_bytes(b"RIFF0000WAVE")
-            error = urllib.error.HTTPError(transcribe_groq.GROQ_URL, status, "error", {}, io.BytesIO(b'{"error":"x"}'))
+            fp = body if hasattr(body, "read") else io.BytesIO(body)
+            error = urllib.error.HTTPError(transcribe_groq.GROQ_URL, status, "error", {}, fp)
             argv = ["transcribe_groq", str(audio), "--out", str(Path(directory) / "a.groq.json")]
-            fake_key = "gsk_TESTONLYfakeKey000000"  # fake test key, secret-scan: allow
-            with mock.patch.dict(os.environ, {"GROQ_API_KEY": fake_key}), \
+            stderr = io.StringIO()
+            with mock.patch.dict(os.environ, {"GROQ_API_KEY": self.FAKE_KEY}), \
                  mock.patch.object(sys, "argv", argv), \
                  mock.patch.object(transcribe_groq.urllib.request, "urlopen", side_effect=error), \
-                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                return transcribe_groq.main()
+                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr):
+                return transcribe_groq.main(), stderr.getvalue()
+
+    def run_with_http_error(self, status, body=b'{"error":"x"}'):
+        return self.run_with_http_error_output(status, body)[0]
 
     def test_main_returns_distinct_codes_for_429_and_5xx(self):
         self.assertEqual(self.run_with_http_error(429), 7)
         self.assertEqual(self.run_with_http_error(503), 8)
+
+    def test_413_audio_quota_is_rate_limit_not_too_large(self):
+        result, err = self.run_with_http_error_output(413, self.QUOTA_413)
+        self.assertEqual(result, transcribe_groq.EXIT_RATE_LIMIT)
+        summary = [line for line in err.splitlines() if "額度用完" in line]
+        self.assertEqual(len(summary), 1, err)
+        for expected in ("ASPH", "Limit 1800", "Requested 2930", "37m12.5s"):
+            self.assertIn(expected, summary[0])
+        self.assertNotIn(self.FAKE_KEY, err)
+
+    def test_413_rate_limit_recognised_by_message_alone(self):
+        no_code = '{"error": {"message": "Rate limit reached: Limit 1800, Requested 2930"}}'
+        self.assertEqual(transcribe_groq.http_error_exit(413, no_code), transcribe_groq.EXIT_RATE_LIMIT)
+        self.assertEqual(transcribe_groq.http_error_exit(413, "Rate limit reached"), transcribe_groq.EXIT_RATE_LIMIT)
+        self.assertIn("類型不明", transcribe_groq.rate_limit_summary(no_code))
+        self.assertIn("Limit 1800, Requested 2930", transcribe_groq.rate_limit_summary(no_code))
+
+    def test_real_too_large_413_stays_too_large(self):
+        result, err = self.run_with_http_error_output(413, self.TOO_LARGE_413)
+        self.assertEqual(result, transcribe_groq.EXIT_TOO_LARGE)
+        self.assertNotIn("額度用完", err)
+        self.assertEqual(self.run_with_http_error(413), transcribe_groq.EXIT_TOO_LARGE)
+        self.assertEqual(transcribe_groq.http_error_exit(413, "<html>413 Request Entity Too Large</html>"),
+                         transcribe_groq.EXIT_TOO_LARGE)
+
+    def test_413_with_unreadable_body_keeps_status_code_judgement(self):
+        class BrokenBody(io.BytesIO):
+            def read(self, *args):
+                raise ConnectionResetError("reset while reading error body")
+
+        self.assertEqual(self.run_with_http_error(413, BrokenBody()), transcribe_groq.EXIT_TOO_LARGE)
+        self.assertEqual(transcribe_groq.http_error_exit(413, None), transcribe_groq.EXIT_TOO_LARGE)
+
+    def run_router_with_groq_error(self, status, body):
+        """跑 transcribe_preferred.main：transcribe_groq.py 在同一個程序裡跑、拿到假的 HTTP 錯誤，本機路線假裝成功。"""
+        import urllib.error
+
+        def fake_run(command, dry_run):
+            if Path(command[1]).name != "transcribe_groq.py":
+                return 0   # faster-whisper、簡轉繁、斷句都當作成功
+            error = urllib.error.HTTPError(transcribe_groq.GROQ_URL, status, "error", {}, io.BytesIO(body))
+            with mock.patch.object(sys, "argv", ["transcribe_groq", *command[2:]]), \
+                 mock.patch.object(transcribe_groq.urllib.request, "urlopen", side_effect=error):
+                return transcribe_groq.main()
+
+        with tempfile.TemporaryDirectory() as directory:
+            audio = Path(directory) / "a.wav"
+            audio.write_bytes(b"RIFF0000WAVE")
+            argv = ["transcribe_preferred", str(audio), "--out", str(Path(directory) / "a.srt"),
+                    "--allow-cloud", "--language", "zh"]
+            stdout = io.StringIO()
+            with mock.patch.dict(os.environ, {"GROQ_API_KEY": self.FAKE_KEY}), \
+                 mock.patch.object(sys, "argv", argv), \
+                 mock.patch.object(transcribe_preferred, "run_command", side_effect=fake_run), \
+                 contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(io.StringIO()):
+                result = transcribe_preferred.main()
+            return result, stdout.getvalue()
+
+    def test_router_reports_413_audio_quota_as_rate_limit(self):
+        result, out = self.run_router_with_groq_error(413, self.QUOTA_413)
+        self.assertEqual(result, 0)
+        self.assertIn("fallback=faster-whisper reason=groq-rate-limit-or-quota-http-429", out)
+        self.assertNotIn("too-large", out)
+        self.assertIn("engine_used=faster-whisper", out)
+
+    def test_router_still_reports_real_413_as_too_large(self):
+        result, out = self.run_router_with_groq_error(413, self.TOO_LARGE_413)
+        self.assertEqual(result, 0)
+        self.assertIn("fallback=faster-whisper reason=groq-file-too-large-after-compression", out)
 
     def test_router_reason_tells_quota_from_server_error(self):
         quota = transcribe_preferred.groq_failure_reason(7, {})
@@ -13131,6 +13284,76 @@ class TermReviewNoChanges(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_PROCESSING_GATES_PY_74FFC5024F
+
+# video-processing-automation/tests/test_resegment_no_speech.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_resegment_no_speech.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_resegment_no_speech.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_RESEGMENT_NO_SPEECH_PY_3DA7D8EF55'
+"""沒有口白的影片：聽寫回空結果時，resegment.py 要寫出空字幕並正常結束，不能當成失敗。
+
+以前它直接結束碼 1，transcribe_preferred.py 就把 faster-whisper 正確的空結果記成「後段失敗」，
+改走 MacWhisper，而 MacWhisper 會對純配樂幻聽出「字幕志願者」之類的句子（2026-12-15 實例）。
+"""
+
+import contextlib
+import io
+import json
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPT_DIR))
+
+import resegment
+
+
+class NoSpeechTranscript(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+
+    def run_resegment(self, payload: dict, *extra: str):
+        source = self.folder / "w.json"
+        source.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        out = self.folder / "sub" / "o.srt"
+        argv = ["resegment", str(source), "--out", str(out), *extra]
+        with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()) as printed:
+            result = resegment.main()
+        return result, out, printed.getvalue()
+
+    def test_empty_words_and_segments_write_an_empty_srt(self):
+        result, out, printed = self.run_resegment({"segments": [], "words": [], "language": "zh"})
+        self.assertEqual(result, 0)
+        self.assertTrue(out.is_file())
+        self.assertEqual(out.read_text(encoding="utf-8"), "")
+        self.assertIn("段數：0", printed)
+
+    def test_missing_keys_count_as_no_speech(self):
+        result, out, _ = self.run_resegment({})
+        self.assertEqual(result, 0)
+        self.assertEqual(out.read_text(encoding="utf-8"), "")
+
+    def test_no_speech_skips_silence_alignment(self):
+        audio = self.folder / "a.wav"
+        audio.write_bytes(b"placeholder")
+        with mock.patch.object(resegment, "detect_silence") as detect:
+            result, out, _ = self.run_resegment({"segments": [], "words": []}, "--audio", str(audio))
+        self.assertEqual(result, 0)
+        detect.assert_not_called()
+
+    def test_speech_is_still_resegmented(self):
+        words = [{"word": "今天", "start": 0.0, "end": 0.4}, {"word": "聊復盤。", "start": 0.4, "end": 1.0}]
+        result, out, _ = self.run_resegment({"words": words, "segments": []})
+        self.assertEqual(result, 0)
+        self.assertIn("今天聊復盤。", out.read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_RESEGMENT_NO_SPEECH_PY_3DA7D8EF55
 
 # video-processing-automation/tests/test_review_fixes.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review_fixes.py")"
