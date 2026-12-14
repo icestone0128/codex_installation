@@ -35,7 +35,7 @@
    bash "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/weekly_update_check.sh" --init-config
    ```
 
-2. 依設定檔裡的註解修改：npm 被擋的安裝腳本要列進 `NPM_ALLOW_SCRIPTS`；自己的安裝器、要重啟的服務、要檢查的項目各自用「標籤｜指令」加進 `EXTRA_INSTALLERS`、`RESTART_COMMANDS`、`CHECKS`（標籤前加 `warn:` 只警告不算失敗）。設定檔會被 bash `source`，只放自己寫的內容。
+2. 依設定檔裡的註解修改：npm 被擋的安裝腳本要列進 `NPM_ALLOW_SCRIPTS`；自己的安裝器、要重啟的服務、要檢查的項目各自用「標籤｜指令」加進 `EXTRA_INSTALLERS`、`RESTART_COMMANDS`、`CHECKS`（標籤前加 `warn:` 只警告不算失敗）；brew、npm、uv 管不到、只想看有沒有新版而不自動升級的工具，用「標籤｜指令」加進 `STATUS_COMMANDS`（PyPI 套件可用內建的 `pypi_status PYTHON 套件名`）。設定檔會被 bash `source`，只放自己寫的內容。
 3. 確認設定讀對了，再跑一次只看不改的：
 
    ```bash
@@ -49,7 +49,7 @@
 ## 驗證
 
 - `--print-config` 顯示的設定與你的意圖一致。
-- `--dry-run` 的報告有 Homebrew、npm、uv、自訂安裝器、驗證、版本各區，結束碼 0。
+- `--dry-run` 的報告有 Homebrew、npm、uv、自訂安裝器、驗證、版本各區（有設 `STATUS_COMMANDS` 時另有「其他工具的版本（只回報）」區），結束碼 0。
 - `--apply` 後報告列出每個升級項目；失敗與警告都有原因；沒有任何 App 被強制結束。
 - 結束碼：0 全部成功、1 至少一步失敗、2 參數或設定檔有問題。
 
@@ -82,8 +82,8 @@ name: weekly-update-check
 description: "觸發：每週更新、更新所有工具、檢查 CLI 或 App 有沒有新版、設定每週自動更新。先 dry-run 再安裝。"
 metadata:
   short-description: 每週更新 Homebrew、npm、uv 與自訂工具並驗證回報
-  version: "0.1.2"
-  last-updated: "2026-12-12"
+  version: "0.2.0"
+  last-updated: "2026-12-15"
 ---
 
 # 每週更新檢查（weekly-update-check）
@@ -114,6 +114,7 @@ metadata:
 | npm 全域套件 | 逐一 `npm install -g <pkg>@latest`；npm 12 起被擋的安裝腳本要列進放行清單 | `UPDATE_NPM`、`NPM_ALLOW_SCRIPTS` |
 | uv | `uv tool upgrade --all`，再升級每個已安裝的 Python 小版本 | `UPDATE_UV`、`UPDATE_UV_PYTHON` |
 | 你自己的東西 | 設定檔裡的安裝器、重啟指令與檢查 | `EXTRA_INSTALLERS`、`RESTART_COMMANDS`、`CHECKS` |
+| 只看版本、不更新的工具 | brew、npm、uv 管不到的工具（例如另一個 venv 裡的 Python 套件），列出已裝版本與最新版，從不安裝；PyPI 套件用內建的 `pypi_status PYTHON 套件名` | `STATUS_COMMANDS` |
 
 所有更新都直接安裝，包括大版本；報告會列出變了什麼，方便事後讀升級說明。
 
@@ -128,7 +129,7 @@ metadata:
    預設路徑是 `~/.config/agent-tools/weekly-update.conf`，也可以用 `WEEKLY_UPDATE_CONFIG` 或 `--config` 指定。
 2. 依 `assets/weekly-update.example.conf` 裡的說明修改。設定檔會被 bash `source`，只放自己寫的內容。自己的安裝器要選「每次都抓最新版」的那種。
 3. 檢查設定有沒有讀對：`bash scripts/weekly_update_check.sh --print-config`。
-4. 先跑一次不安裝的：`bash scripts/weekly_update_check.sh --dry-run`，確認報告各區都合理。`--dry-run` 不安裝、不升級、不重啟 App，但不是完全唯讀：有啟用 Homebrew 時會先跑 `brew update`（更新 Homebrew 本身與 tap 資料），設定檔的 `CHECKS` 也會全部執行，`CHECK_CLAUDE_MCP=1` 時還會跑 `claude mcp list`（會啟動各 MCP 做連線檢查）。檢查項目會呼叫外部服務時（例如做一次雲端 TTS 合成），dry-run 一樣會呼叫；設定 `CHECKS` 時要把這點講清楚，機密內容不要放進檢查。
+4. 先跑一次不安裝的：`bash scripts/weekly_update_check.sh --dry-run`，確認報告各區都合理。`--dry-run` 不安裝、不升級、不重啟 App，但不是完全唯讀：有啟用 Homebrew 時會先跑 `brew update`（更新 Homebrew 本身與 tap 資料），設定檔的 `CHECKS` 也會全部執行，`CHECK_CLAUDE_MCP=1` 時還會跑 `claude mcp list`（會啟動各 MCP 做連線檢查）。檢查項目會呼叫外部服務時（例如做一次雲端 TTS 合成），dry-run 一樣會呼叫；設定 `CHECKS` 時要把這點講清楚，機密內容不要放進檢查。`STATUS_COMMANDS` 只查版本（例如問 PyPI 最新版），兩種模式和 `--quick` 都會跑。
 5. 再正式安裝：`--apply`。
 6. 要每週自動跑，照 `references/scheduling.md` 設定排程。
 
@@ -141,7 +142,8 @@ Agent 讀完報告後要做的事：
 1. 列出這次實際升級了什麼，分成 Homebrew、npm、uv／Python、自訂安裝器四區，寫出版本由多少變成多少。
 2. 針對**跨大版本**的更新，到上游的 CHANGELOG 或 release notes 找不相容變更（最低 Node／Python 需求、指令或參數改名、預設路徑或行為改變、安全修補），判斷會不會影響本機設定或文件。
 3. 失敗與警告逐條說明原因與建議；npm 報告「安裝腳本仍被擋」時，確認套件可信後才建議加進 `NPM_ALLOW_SCRIPTS`。
-4. 需要改文件、skill 或設定時只列待辦，不自動改。
+4. 「其他工具的版本（只回報）」區：✅ 已是最新、🆕 有新版（不算警告）、⚠️ 查不到版本（算警告）。🆕 照設定檔標籤寫的方式處理；標籤寫「只回報」的工具列給使用者決定，不要自己升級，這類工具通常是刻意釘版，或改版會改變輸出（例如轉錄引擎）。
+5. 需要改文件、skill 或設定時只列待辦，不自動改。
 
 ## 停止條件
 
@@ -152,9 +154,9 @@ Agent 讀完報告後要做的事：
 
 ## 驗收標準
 
-- 在本 skill 根目錄以 `python3 -m unittest discover -s scripts/tests` 執行報告回歸；只使用合成設定與暫存檔，不更新工具或重啟 App。涵蓋成功、警告、失敗、Python 版本訊息與 dry-run／apply 的計數及退出碼。中文標點緊接 shell 變數時，使用 `${name}` 明確界定名稱。
+- 在本 skill 根目錄以 `python3 -m unittest discover -s scripts/tests` 執行報告回歸；只使用合成設定與暫存檔，不更新工具或重啟 App。涵蓋成功、警告、失敗、Python 版本訊息、dry-run／apply 的計數及退出碼，以及只回報版本區與 `pypi_status` 的版本比對（用假的 curl 與 dist-info，不連網）。中文標點緊接 shell 變數時，使用 `${name}` 明確界定名稱。
 - `--print-config` 顯示的設定與使用者的意圖一致。
-- `--dry-run` 不安裝、不升級、不重啟任何東西，報告各區都有內容或明確寫「已是最新」。它仍會跑 `brew update`、全部 `CHECKS` 與 `claude mcp list` 連線檢查（各自要設定檔有開才跑，見步驟 4），驗收時不要把這些副作用當成異常；只想看落後清單時加 `--quick`，三者都略過（只能搭配 `--dry-run`）。
+- `--dry-run` 不安裝、不升級、不重啟任何東西，報告各區都有內容或明確寫「已是最新」。它仍會跑 `brew update`、全部 `CHECKS` 與 `claude mcp list` 連線檢查（各自要設定檔有開才跑，見步驟 4），驗收時不要把這些副作用當成異常；只想看落後清單時加 `--quick`，三者都略過（只能搭配 `--dry-run`；`STATUS_COMMANDS` 照跑）。
 - `--apply` 的報告列出每個升級項目、每個失敗與警告都有原因；結束碼與報告最後一行的失敗數一致。
 - 沒有強制結束任何 App，沒有使用 `sudo`，報告與 log 都留在本機的報告資料夾，不進專案、Git 或同步資料夾。
 
@@ -223,6 +225,15 @@ RESTART_COMMANDS=(
 CHECKS=(
   # "Local MCP is listening on 8000|port_listening 8000"
   # "warn:Optional tool still works|my-tool --version"
+)
+
+# Versions to report without upgrading, run in both modes (with --quick too), "label|command".
+# For tools that brew, npm and uv do not manage. The command prints one line; exit 0 = current,
+# 1 = a newer release exists (listed, not counted), anything else = could not check (a warning).
+# Helper available: pypi_status PYTHON PACKAGE compares the package installed for that
+# interpreter with the newest PyPI release.
+STATUS_COMMANDS=(
+  # "yt-dlp|pypi_status python3 yt-dlp"
 )
 
 # python3 sanity check: fail when python3 is macOS's built-in one, older than PYTHON_MIN,
@@ -323,7 +334,8 @@ cat > "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/weekly_update_check.sh" 
 # CASK_GREEDY=1), every global npm package and every uv tool and uv-managed Python,
 # then runs your own installers, restarts and checks from the config file. Every update
 # is applied, major versions included; the report lists what changed so a person or an
-# agent can read the release notes afterwards.
+# agent can read the release notes afterwards. Tools that none of these manage can still
+# report their installed and newest version (STATUS_COMMANDS) without being upgraded.
 #
 # Slow downloads: outdated cask archives are pre-fetched with a resumable curl and
 # verified against Homebrew's published SHA-256 before `brew upgrade` runs.
@@ -336,6 +348,7 @@ cat > "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/weekly_update_check.sh" 
 #                                               (each only when the config enables it)
 #   weekly_update_check.sh --dry-run --quick    the same report without brew update, CHECKS or the MCP check:
 #                                               nothing is contacted beyond the read-only outdated listings
+#                                               (STATUS_COMMANDS lookups included)
 #   weekly_update_check.sh --apply              install updates
 #   weekly_update_check.sh --config FILE        use this config instead of the default
 #   weekly_update_check.sh --report-dir DIR     write reports here
@@ -405,6 +418,7 @@ UPDATE_UV_PYTHON=1
 EXTRA_INSTALLERS=()
 RESTART_COMMANDS=()
 CHECKS=()
+STATUS_COMMANDS=()
 PYTHON_MIN="3.12"
 PYTHON_MODULES="yaml tomllib"
 CHECK_CLAUDE_MCP=1
@@ -419,6 +433,35 @@ wait_for_port() {
     sleep 3; waited=$((waited + 3))
   done
   return 1
+}
+# For STATUS_COMMANDS: the PACKAGE version installed for interpreter PYTHON against the newest
+# PyPI release. Prints one line; exit 0 = current, 1 = PyPI has a newer one, 2 = could not check.
+pypi_status() {
+  local py="$1" dist="$2" json=""
+  command -v "$py" >/dev/null 2>&1 || { printf '找不到 %s\n' "$py"; return 2; }
+  json="$(curl -fsS --max-time 20 "https://pypi.org/pypi/$dist/json" 2>/dev/null)" || json=""
+  printf '%s' "$json" | "$py" -c '
+import importlib.metadata as md, json, re, sys
+dist = sys.argv[1]
+try:
+    have = md.version(dist)
+except md.PackageNotFoundError:
+    print(f"{dist} 沒有裝在這個 Python"); sys.exit(2)
+try:
+    latest = json.load(sys.stdin)["info"]["version"]
+except Exception:
+    print(f"{dist} {have}，查不到 PyPI 的最新版"); sys.exit(2)
+def older(a, b):
+    try:
+        from packaging.version import Version
+        return Version(a) < Version(b)
+    except Exception:  # no packaging module, or a version it cannot parse
+        num = lambda v: tuple(int(x) for x in re.findall(r"\d+", v))
+        return num(a) < num(b)
+if older(have, latest):
+    print(f"{dist} {have}，PyPI 有 {latest}"); sys.exit(1)
+print(f"{dist} {have}（PyPI 最新 {latest}）")
+' "$dist"
 }
 
 CONFIG_FILE="${CONFIG:-$DEFAULT_CONFIG}"
@@ -456,6 +499,7 @@ if [ "$ACTION" = "print" ]; then
   for e in "${EXTRA_INSTALLERS[@]:-}"; do [ -n "$e" ] && printf 'installer        %s\n' "${e%%|*}"; done
   for e in "${RESTART_COMMANDS[@]:-}"; do [ -n "$e" ] && printf 'restart          %s\n' "${e%%|*}"; done
   for e in "${CHECKS[@]:-}"; do [ -n "$e" ] && printf 'check            %s\n' "${e%%|*}"; done
+  for e in "${STATUS_COMMANDS[@]:-}"; do [ -n "$e" ] && printf 'status           %s\n' "${e%%|*}"; done
   printf 'versions         %s\n' "$VERSION_COMMANDS"
   exit 0
 fi
@@ -717,6 +761,28 @@ if [ "${#EXTRA_INSTALLERS[@]}" -gt 0 ]; then
   say ""
 fi
 
+# ------------------------------------------------ report-only versions ---
+# Tools that brew, npm and uv do not manage: installed against newest, in both modes (and with
+# --quick: read-only lookups), never installed here. The command prints one line; exit 0 =
+# current, 1 = a newer release exists (listed, not counted), anything else = could not check
+# (a warning). Runs after the installers, so an --apply report shows what they left behind.
+if [ "${#STATUS_COMMANDS[@]}" -gt 0 ]; then
+  say "## 其他工具的版本（只回報）"
+  say ""
+  for entry in "${STATUS_COMMANDS[@]}"; do
+    [ -n "$entry" ] || continue
+    label="${entry%%|*}"; cmd="${entry#*|}"
+    out="$(eval "$cmd" 2>&1)"; rc=$?
+    out="$(printf '%s\n' "$out" | awk 'NF { print; exit }')"
+    case "$rc" in
+      0) say "- ✅ ${label}：${out:-已是最新}" ;;
+      1) say "- 🆕 ${label}：${out:-有新版}" ;;
+      *) step_warned "${label}：${out:-查不到版本}" ;;
+    esac
+  done
+  say ""
+fi
+
 # ------------------------------------------------------------ verification ---
 say "## 驗證"
 say ""
@@ -805,6 +871,7 @@ from pathlib import Path
 import re
 import shlex
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -814,7 +881,7 @@ BASH = os.environ.get("BASH_BIN", "/bin/bash")
 
 
 class ReportTests(unittest.TestCase):
-    def run_report(self, extra="", mode="--dry-run", python_check=False):
+    def run_report(self, extra="", mode="--dry-run", python_check=False, prepare=None):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
@@ -824,6 +891,8 @@ class ReportTests(unittest.TestCase):
         python = binary / "python3"
         python.write_text('#!/bin/sh\ncase "$*" in *print*) printf "3.12\\n";; esac\nexit 0\n')
         python.chmod(0o755)
+        if prepare:
+            prepare(root, binary)
         config.write_text(
             "UPDATE_BREW=0\nUPDATE_BREW_CASKS=0\nUPDATE_NPM=0\n"
             "UPDATE_UV=0\nUPDATE_UV_PYTHON=0\nQUIT_AND_REOPEN_APPS=0\n"
@@ -907,6 +976,50 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("合成失敗 失敗", report)
         self.assertIn("失敗步驟：1／警告：0", report)
+
+    def test_status_commands_list_current_newer_and_unknown(self):
+        result, report, _ = self.run_report(
+            'STATUS_COMMANDS=("工具甲|echo 甲 1.0" "工具乙|echo 乙 1.0，有 2.0; exit 1" "工具丙|echo 查不到; exit 2")\n',
+            mode="--dry-run --quick",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("## 其他工具的版本（只回報）", report)
+        self.assertIn("- ✅ 工具甲：甲 1.0", report)
+        self.assertIn("- 🆕 工具乙：乙 1.0，有 2.0", report)
+        self.assertIn("- ⚠️ 工具丙：查不到", report)
+        self.assertIn("失敗步驟：0／警告：1", report)
+
+    def test_pypi_status_compares_installed_package_with_index(self):
+        # Offline: a fake curl in EXTRA_PATH answers for the index, dist-info folders on
+        # PYTHONPATH are the installed packages, and the interpreter running the tests reads them.
+        def prepare(root, binary):
+            site = root / "site"
+            for name, version in [("fakeold", "1.0"), ("fakedate", "2026.12.06"), ("fakeoffline", "1.0")]:
+                info = site / f"{name}-{version}.dist-info"
+                info.mkdir(parents=True)
+                (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n")
+            curl = binary / "curl"
+            curl.write_text(
+                '#!/bin/sh\ncase "$*" in\n'
+                '  */fakeold/json*) printf \'{"info":{"version":"2.0"}}\' ;;\n'
+                '  */fakedate/json*) printf \'{"info":{"version":"2026.12.6"}}\' ;;\n'
+                '  */fakegone/json*) printf \'{"info":{"version":"1.0"}}\' ;;\n'
+                '  *) exit 22 ;;\nesac\n'
+            )
+            curl.chmod(0o755)
+
+        py = shlex.quote(sys.executable)
+        entries = " ".join(
+            f'"{label}|PYTHONPATH=\\"$CONFIG_DIR/site\\" pypi_status {py} {name}"'
+            for label, name in [("舊版", "fakeold"), ("日期版", "fakedate"), ("離線", "fakeoffline"), ("沒裝", "fakegone")]
+        )
+        result, report, _ = self.run_report(f"STATUS_COMMANDS=({entries})\n", prepare=prepare)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("- 🆕 舊版：fakeold 1.0，PyPI 有 2.0", report)
+        self.assertIn("- ✅ 日期版：fakedate 2026.12.06（PyPI 最新 2026.12.6）", report)
+        self.assertIn("- ⚠️ 離線：fakeoffline 1.0，查不到 PyPI 的最新版", report)
+        self.assertIn("- ⚠️ 沒裝：fakegone 沒有裝在這個 Python", report)
+        self.assertIn("失敗步驟：0／警告：2", report)
 
     def test_no_bare_shell_variable_touches_non_ascii_text(self):
         ambiguous = []
