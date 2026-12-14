@@ -551,6 +551,95 @@ class VerifierHelperTests(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="item34-verify-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
+    def _shell_runner(self, wanted_folder: str, returncode: int = 0):
+        listing = (
+            "Chrome Headless Shell 150.0 (playwright chromium-headless-shell v1259)\n"
+            f"  Install location:    {self.tmp / 'cache' / wanted_folder}\n"
+            "  Download url:        https://example.invalid/shell.zip\n\n"
+            "FFmpeg (playwright ffmpeg v1013)\n"
+            f"  Install location:    {self.tmp / 'cache' / 'ffmpeg-1013'}\n"
+        )
+
+        def runner(argv, **kwargs):
+            self.assertEqual(argv[1:], ["-m", "playwright", "install", "--dry-run", "chromium-headless-shell"])
+            return subprocess.CompletedProcess(argv, returncode, stdout=listing, stderr="")
+        return runner
+
+    def test_required_shell_path_skips_other_install_locations(self):
+        listing = "FFmpeg\n  Install location:    /c/ffmpeg-1013\nShell\n  Install location:    /c/chromium_headless_shell-1259\n"
+        self.assertEqual(verify.required_shell_path(listing), Path("/c/chromium_headless_shell-1259"))
+        self.assertIsNone(verify.required_shell_path("no listing here"))
+
+    def _complete(self, folder: Path) -> Path:
+        folder.mkdir(parents=True)
+        (folder / "INSTALLATION_COMPLETE").write_text("", encoding="utf-8")
+        return folder
+
+    def test_playwright_shell_ok_only_when_the_wanted_build_is_complete(self):
+        cache = self.tmp / "cache"
+        self._complete(cache / "chromium_headless_shell-1259")
+        state, detail = verify.playwright_shell_status(cache, runner=self._shell_runner("chromium_headless_shell-1259"))
+        self.assertEqual(state, "OK")
+        self.assertTrue(detail.endswith("chromium_headless_shell-1259"))
+
+    def test_playwright_shell_uses_the_location_playwright_reports(self):
+        # The listing points at self.tmp/cache; the guessed cache folder is elsewhere and empty.
+        self._complete(self.tmp / "cache" / "chromium_headless_shell-1259")
+        state, detail = verify.playwright_shell_status(self.tmp / "guessed", runner=self._shell_runner("chromium_headless_shell-1259"))
+        self.assertEqual(state, "OK")
+        self.assertIn(str(self.tmp / "cache"), detail)
+
+    def test_playwright_shell_stale_when_only_an_older_build_is_cached(self):
+        # 2026-12-14: Playwright 1.66 wanted 1259 while the cache held 1255, and the old check said OK.
+        cache = self.tmp / "cache"
+        self._complete(cache / "chromium_headless_shell-1255")
+        state, detail = verify.playwright_shell_status(cache, runner=self._shell_runner("chromium_headless_shell-1259"))
+        self.assertEqual(state, "STALE")
+        self.assertIn("chromium_headless_shell-1259", detail)
+        self.assertIn("chromium_headless_shell-1255", detail)
+        self.assertIn("playwright install chromium-headless-shell", detail)
+
+    def test_playwright_shell_stale_when_the_download_did_not_finish(self):
+        cache = self.tmp / "cache"
+        (cache / "chromium_headless_shell-1259").mkdir(parents=True)  # no INSTALLATION_COMPLETE
+        state, detail = verify.playwright_shell_status(cache, runner=self._shell_runner("chromium_headless_shell-1259"))
+        self.assertEqual(state, "STALE")
+        self.assertIn("INSTALLATION_COMPLETE", detail)
+
+    def test_playwright_shell_optional_when_never_installed(self):
+        state, _ = verify.playwright_shell_status(self.tmp / "missing", runner=self._shell_runner("chromium_headless_shell-1259"))
+        self.assertEqual(state, "OPTIONAL")
+
+    def test_playwright_shell_unverified_when_playwright_cannot_answer(self):
+        # A failing dry-run or a changed listing must not bring the blanket OK back.
+        cache = self.tmp / "cache"
+        self._complete(cache / "chromium_headless_shell-1255")
+        state, detail = verify.playwright_shell_status(cache, runner=self._shell_runner("x", returncode=1))
+        self.assertEqual(state, "UNVERIFIED")
+        self.assertIn("結束代碼 1", detail)
+
+        def renamed(argv, **kwargs):
+            return subprocess.CompletedProcess(argv, 0, stdout="Chrome Headless Shell\n  Location: /x\n", stderr="")
+        state, detail = verify.playwright_shell_status(cache, runner=renamed)
+        self.assertEqual(state, "UNVERIFIED")
+
+        def broken(argv, **kwargs):
+            raise OSError("no python")
+        state, detail = verify.playwright_shell_status(self.tmp / "missing", runner=broken)
+        self.assertEqual(state, "OPTIONAL")
+        self.assertIn("問不到", detail)  # never installed stays optional, but the reason is shown
+
+    def test_browser_cache_dir_follows_playwright_rules(self):
+        home = Path("/h")
+        self.assertEqual(verify.browser_cache_dir({}, "darwin", home), Path("/h/Library/Caches/ms-playwright"))
+        self.assertEqual(verify.browser_cache_dir({"XDG_CACHE_HOME": "/x"}, "linux", home), Path("/x/ms-playwright"))
+        self.assertEqual(verify.browser_cache_dir({}, "linux", home), Path("/h/.cache/ms-playwright"))
+        self.assertEqual(verify.browser_cache_dir({"PLAYWRIGHT_BROWSERS_PATH": "/p"}, "darwin", home), Path("/p"))
+        inside = verify.browser_cache_dir({"PLAYWRIGHT_BROWSERS_PATH": "0"}, "darwin", home)
+        # 0 = inside the playwright package (".local-browsers-unknown" when this Python has no playwright), never ./0
+        self.assertNotEqual(inside, Path("0"))
+        self.assertTrue(inside.name.startswith(".local-browsers"))
+
     def test_parse_tesseract_languages(self):
         listing = 'List of available languages in "/opt/homebrew/share/tessdata/" (4):\nchi_sim\nchi_tra\neng\nosd\n'
         self.assertEqual(verify.parse_tesseract_languages(listing), {"chi_sim", "chi_tra", "eng", "osd"})

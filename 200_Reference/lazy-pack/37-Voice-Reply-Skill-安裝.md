@@ -317,8 +317,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.7.1"
-  last-updated: "2026-12-11"
+  version: "0.7.3"
+  last-updated: "2026-12-14"
 ---
 
 # Voice Reply
@@ -340,7 +340,9 @@ here. The flags that pick each route, and behaviour only this script defines:
   engines run only where `engines.json` switches them on (see GPU Engines below);
   reaching ElevenLabs stops with exit 3 (see ElevenLabs Step below).
 - Cloned voice (`--breeze-profile <name>`); never falls back to a different
-  person's voice. `--engine breeze` starts the chain at Breeze Blue. With
+  person's voice. `VOICE_REPLY_BREEZE_PROFILE` does the same for one job only; never put
+  it in a shell profile, or every reply would speak in that person's voice without the
+  user naming it. `--engine breeze` starts the chain at Breeze Blue. With
   `--engine say` or `--engine drama3 --drama3-backend local` the text must stay on
   this machine: the chain skips the Breeze Blue cloud clone, takes `--clone-engine`
   as a usage error, and runs a GPU runner only when `engines.json` marks it
@@ -634,9 +636,19 @@ voice-reply --voice-gender male "這是一段男聲語音回覆測試。"
 voice-reply --voice-gender female --file script.txt
 ```
 
+   The file, text piped on stdin and the text argument are read as UTF-8 whatever the
+   locale (a leading BOM is dropped); other bytes stop with `text-not-utf8` (exit 2) rather
+   than reach an engine as garbled characters. With no text argument and no `--file`,
+   stdin is read until it closes or goes quiet for 30 seconds: what arrived by then is the
+   text, and nothing at all stops with `text-missing` (exit 2) instead of waiting forever.
+   A closed stdin counts as no text.
+
 5. To keep an audio file (`--out` only saves it, on every route; nothing plays).
    When the user wants to hear it and keep it ("念出來，也存起來"), add `--play`: the
-   saved take plays once, without a second synthesis or a second cloud call.
+   saved take plays once, without a second synthesis or a second cloud call. It plays the
+   file the engine reported (`output=`, which may be `.caf` when the on-device route had no
+   ffmpeg), never an older file of the same name; with no reported file it prints
+   `play=skipped reason=output-not-reported`.
    Batch scripts (`narrate_lines.py`, video skills) keep `--out` alone.
 
 ```bash
@@ -647,11 +659,34 @@ voice-reply --voice-gender female --out reply.mp3 --play "念出來並存檔"
 6. Report briefly:
    - mode used: `ming-file`, `breezyvoice-file`, `elevenlabs-file`, `breeze-file`, `drama3-file`, `drama3-local-file`, `voxcpm2-local-clone`, `edge-stream`, `edge-file`, `macos-neural`, or `say`
    - output file path if `--out` was requested (with `--play`, the line
-     `play=after-save file=...`; `play=skipped reason=...` means it was saved but not played)
+     `play=after-save file=...`; `play=skipped reason=...` means it was saved but not played,
+     for example `reason=afplay-exit-1` when the player failed)
+   - `stop=play-failed engine=<mode> reason=<why> kept=<file>` (exit 1): the take was made
+     but did not play, so nothing was heard. `<why>` is `afplay-exit-1`, `mpv-exit-<n>`,
+     `<player>-signal-<n>`, `<player>-failed:<error>` (the player could not start), or for
+     ffplay, which exits 0 even then, `ffplay-audio-open-failed` / `ffplay-open-failed` /
+     `ffplay-invalid-data` / `ffplay-no-such-file` read from its error log. No other engine is tried, because it
+     would use the same player and send the text out again. Tell the user; in Codex the
+     sandbox may block audio, so rerun with escalated permissions; otherwise play the kept
+     file (`kept=none`: no copy could be made) or rerun with `--out`.
+   - `stop=play-failed reason=no-player` (exit 1): without `--out`, no afplay, ffplay or mpv
+     was found, so no engine ran and nothing was sent anywhere. Rerun with `--out`.
+   - `fallback=edge-file reason=edge-stream-player-failed:...`: the stream player failed
+     (same reasons as above, or `-stopped-early`); the whole-file step asks Edge again and
+     plays the take with the file player. Not detected: a stream player that exits 0 early
+     while the whole reply already sat in the pipe buffer (short replies) looks like one that
+     played it.
+   - `fallback=... reason=<engine>-no-output` (ElevenLabs, Breeze Blue): the engine returned no
+     audio; that is an engine failure, so the route moves on as for any other. VoxCPM2 is a local
+     clone with no other voice behind it, so `voxcpm2-no-output` stops the run (exit 1) instead.
    - `stop=taigi-ask`: nothing was voiced; relay the question in Taiwanese Text above
    - any fallback that occurred; an Edge failure reason carries `edge-tts=<version>`,
      and a 403 adds an upgrade hint, because Microsoft rejects outdated edge-tts
-     clients. Rerun the installer, then retry.
+     clients. Rerun the installer, then retry. `ConnectionClosedBeforeAudio` adds
+     `hint=edge-closed-before-audio-after-retries:...`: edge-tts already retried, and after
+     many lines in one day it is usually Microsoft's rate limit. A reply moves on by itself;
+     for a batch see the Edge-TTS rate-limit entry in `video-creation-automation`
+     `references/gotchas.md`.
    - an ElevenLabs failure reason reads `elevenlabs-failed:<HTTP status>:<code>:<message>`.
      `402:paid_plan_required` means the free plan cannot use library voices such
      as Anna Su through the API (no credit is spent): the user needs a paid plan
@@ -974,7 +1009,7 @@ BREEZE_API_KEY=brz_dry VOICE_REPLY_BREEZE_MALE_VOICE_ID=voc_dry \
   voice-reply --engine breeze --voice-gender male --dry-run "Breeze Blue 路由測試"
 FISH_API_KEY=fish_dry_key_for_routing VOICE_REPLY_DRAMA3_FEMALE_VOICE_ID=dry \
   voice-reply --engine drama3 --voice-gender female --dry-run "[開心] Drama 3 路由測試"
-voice-reply --engine drama3 --drama3-backend local --voice-gender male --dry-run "本機路由測試"  # 沒設聲音時預期 fallback=macos ... cloud=skipped；設成 mlx 時預期 server=mlx host=this-machine
+voice-reply --engine drama3 --drama3-backend local --voice-gender male --dry-run "本機路由測試"  # 沒設聲音時預期 fallback=macos ... cloud=skipped；設成 mlx 時預期 server=mlx host=this-machine；ask_ref 的電腦用 mlx／sglang 且沒指定參考音時預期 stop=ref-ask、exit 3
 drama3-local check  # 48GB 以上的 Apple Silicon Mac 預期 ok route=mlx；32GB、Intel Mac 或沒有 NVIDIA 的電腦預期 verdict=stop、exit 3
 voice-reply --use narration --voice-gender female --dry-run "旁白測試"  # ask_ref 的電腦、Ming 打開且沒指定參考音時，預期 stop=ref-ask、exit 3
 voice-reply --engine edge --voice-gender female --dry-run "HsiaoChen 女聲設定測試"
@@ -987,7 +1022,7 @@ voice-reply --breeze-profile <只在本機的 profile> --dry-run "本機克隆�
 voice-reply --list-macos-voices
 voice-reply --voice-gender female --dry-run "逐家好，今仔日欲學啥物？"  # 預期 stop=taigi-ask、exit 3，不合成
 voice-reply --voice-gender female --dry-run --out /tmp/play-test.mp3 --play "存檔並播放測試"  # 預期 dry-run play=after-save
-python3 {{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py  # 離線單元測試：失敗原因、--no-fallback、臺語防呆與 --play，不呼叫任何 TTS 服務
+python3 {{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py  # 離線單元測試：失敗原因、--no-fallback、臺語防呆、--play、播放失敗與文字編碼，不呼叫任何 TTS 服務
 python-tools-python -m unittest discover -s {{SYNC_ROOT}}/skills/voice-reply/scripts/tests -p 'test_verify*'  # 交付前驗證腳本的離線測試：句尾殘音、重複出現、同音字豁免
 ```
 
@@ -1180,6 +1215,38 @@ Closed on 2026-11-28 (upstream `af08c4f`, rewritten in our own words):
   second synthesis.
 - Not taken: playing ordinary replies in the background while the text reply is
   written. Arry kept the current behaviour (2026-11-28); revisit only on request.
+
+Rechecked on 2026-12-14 (upstream still `af08c4f`), closed in our own words:
+
+- A failed playback is a failure. Upstream treats a whole-file take its player could not
+  play as a failure and speaks offline instead. Here the player's exit code used to be
+  ignored, so a reply nobody heard still reported success. Now it stops with
+  `stop=play-failed` (exit 1) and keeps a copy of the take. It does not move on to another
+  engine: that engine would use the same player and send the text out again. Decided by the
+  scheduled audit as the reversible choice; the other option was to continue down the route
+  as upstream does.
+- Text input: upstream decodes the piped text as UTF-8. Here `--file` and stdin are always
+  read as UTF-8 (a leading BOM is dropped), and other bytes stop with exit 2.
+- After an independent review the same day: ffplay exits 0 when the audio device will not
+  open or the input cannot be read, so its error log (`-loglevel error`, written to a temp
+  file) decides; file players get no stdin; a stream player that exits at once or is killed
+  is named (`<player>-exit-<n>`, `<player>-signal-<n>`) instead of `BrokenPipeError`; each
+  streamed chunk is flushed, because Python 3.14's 128 KiB pipe buffer held a short reply
+  back until the stream ended (upstream's `speak_stream.py` has the same gap). Also decided
+  by the audit, each reversible: without `--out`, a machine with no player stops before any
+  engine runs (other option: stop after synthesis); an open stdin that sends nothing stops
+  after 30 seconds (other option: keep waiting). Kept as upstream does: a failed stream
+  falls back to whole-file Edge, which sends the text to Microsoft a second time
+  (`speak.ps1:32-37`).
+- A second review (0.7.3): `--out --play` plays the file the engine reported, not an older
+  one of the same name; an engine that returns no audio is an engine failure, not a player
+  failure; a stream player that cannot start falls back to the file step; a cancelled stream
+  stops its player; stdin that stays open but quiet ends the read after 30 seconds. Left as a
+  stated limit (the other option was to guess from the byte count and bit rate): a stream
+  player that exits 0 early while the whole reply already sat in the pipe buffer.
+- License: upstream is MIT, copyright 2026 mathruffian-dot. No upstream file is copied; the
+  stream player command lines (`mpv` / `ffplay` flags) and the chunk loop in `edge_stream`
+  follow its `speak/speak_stream.py`.
 
 Added here, not upstream: a Taiwanese guard. The upstream Taiwanese teaching project
 (`taigi-teaching-agent`) feeds Taiwanese only to Taiwanese engines, and every engine in
@@ -2652,7 +2719,14 @@ on a 48GB+ Apple Silicon Mac, media-asset-kit's MLX runner (server "mlx").
    male route stops with an error instead of changing voice.
 
 With --out every route only saves the file (add --play to hear the saved take); without it,
-the audio plays.
+the audio plays. Without --out a machine with no audio player (afplay, ffplay, mpv) stops with
+stop=play-failed reason=no-player (exit 1) before any engine runs. A take that was made but could
+not be played stops with stop=play-failed (exit 1) and keeps a copy; no other engine is tried,
+since it would use the same player. With --out --play a failed playback only prints
+play=skipped reason=... and the exit code stays 0, because the file --out asked for is saved.
+Text from --file, stdin or the argument is read as UTF-8 (a leading BOM is dropped); other bytes
+exit 2. stdin is read until it closes or stays quiet for 30 seconds; nothing by then exits 2.
+--out --play plays the file the engine reported (output=), never an older file of the same name.
 With --no-fallback only the starting engine runs; a failure exits 1 with its reason.
 Taiwanese text (Tai-lo marks or several Taiwanese-only words) stops with exit 3 and
 stop=taigi-ask before any engine runs: every engine here reads Mandarin. --lang zh reads it anyway.
@@ -2664,10 +2738,12 @@ import argparse
 import asyncio
 import base64
 import importlib.metadata
+import io
 import ipaddress
 import json
 import os
 import re
+import select
 import shutil
 import subprocess
 import sys
@@ -2787,7 +2863,9 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help=(
             "With --out: also play the saved file once it is written. One synthesis, so nothing is "
-            "sent to a cloud engine twice. Without --out the audio plays anyway."
+            "sent to a cloud engine twice. If that playback fails the file stays saved, the line "
+            "play=skipped reason=... is printed and the exit code stays 0. Without --out the audio "
+            "plays anyway."
         ),
     )
     parser.add_argument(
@@ -3181,13 +3259,18 @@ def voxcpm2_clone_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         for line in (getattr(done, "stderr", None) or "").splitlines():
             if line.startswith("WARN:"):
                 print(line, file=sys.stderr)
+        empty = empty_take(target, "voxcpm2")
+        if empty:
+            return False, empty
         if not keep_file:
-            play_file(target)
+            play_take(target, "voxcpm2-local-clone")
         return True, (f"mode=voxcpm2-local-clone voice={args.breeze_profile} device={device} "
                       f"output={target if keep_file else '<temp>'}")
     except subprocess.CalledProcessError as exc:
         tail = " ".join((exc.stderr or "").split())[-200:]
         return False, f"voxcpm2-failed:{tail}"
+    except OSError as exc:  # the runtime's python exists but cannot run (permissions, broken venv)
+        return False, f"voxcpm2-failed:{type(exc).__name__}:{exc.strerror or exc}"
     finally:
         if not keep_file:
             target.unlink(missing_ok=True)
@@ -3544,7 +3627,7 @@ def gpu_engine_file(
             if not ok:
                 return False, reason
         if not keep_file:
-            play_file(target)
+            play_take(target, f"{name}-file")
         return True, f"mode={name}-file{shown} output={(final or target) if keep_file else '<temp>'}"
     except subprocess.TimeoutExpired:
         return False, f"{name}-timeout"
@@ -3737,6 +3820,9 @@ def edge_error(prefix: str, exc: Exception) -> str:
     if "403" in str(exc):
         installer = Path(__file__).resolve().with_name("install_voice_reply.sh")
         message += f" hint=edge-tts-may-be-outdated;upgrade-with:bash '{installer}'"
+    if any(cls.__name__ == "ConnectionClosedBeforeAudio" for cls in type(exc).__mro__):
+        # edge-tts already retried; its own explanation (busy voice or rate limit) is often cut off above.
+        message += " hint=edge-closed-before-audio-after-retries:rate-limited-or-busy-voice"
     return message
 
 
@@ -3790,7 +3876,7 @@ def macos_neural_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         if result.returncode or not caf.is_file():
             return False, failure(result)
         if not args.out:
-            play_file(caf)
+            play_take(caf, "macos-neural")
             return True, f"mode=macos-neural voice={label}"
 
         target = Path(args.out).expanduser()
@@ -3832,13 +3918,75 @@ def macos_local(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     return say_fallback(text, args)
 
 
+class TextError(ValueError):
+    """The text to speak could not be read: a missing --file, bytes that are not UTF-8, or no text."""
+
+
+UTF8_BOM = b"\xef\xbb\xbf"
+# How long an open stdin may stay silent before voice-reply gives up (no text argument, no --file).
+STDIN_WAIT_SECONDS = 30
+
+
+def decode_text(data: bytes, source: str) -> str:
+    """UTF-8 whatever the locale says; a leading BOM (left by some Windows editors) is dropped."""
+    try:
+        return data.decode("utf-8-sig").strip()
+    except UnicodeDecodeError as exc:
+        # utf-8-sig counts from after the BOM; report the position in the bytes as given
+        where = exc.start + (len(UTF8_BOM) if data.startswith(UTF8_BOM) else 0)
+        raise TextError(f"text-not-utf8:{source} (byte {where}) -> save the text as UTF-8 and rerun") from None
+
+
+def read_stdin() -> str:
+    """Text piped on stdin, as UTF-8 bytes. Read piece by piece: when the pipe stays open but sends
+    nothing for STDIN_WAIT_SECONDS, what arrived so far is the text (none: text-missing, exit 2)."""
+    buffer = getattr(sys.stdin, "buffer", None)
+    if buffer is None:  # a text-only stream (tests, embedding): already decoded
+        return sys.stdin.read().lstrip("\ufeff").strip()
+    try:
+        fileno = buffer.fileno()
+    except (AttributeError, OSError, ValueError):
+        fileno = None
+    if fileno is None:
+        # Bytes, not sys.stdin.read(): a non-UTF-8 locale would garble Chinese text before any engine.
+        return decode_text(buffer.read(), "stdin")
+    data = b""
+    quiet = False
+    while True:
+        try:
+            ready, _, _ = select.select([fileno], [], [], STDIN_WAIT_SECONDS)
+        except (OSError, ValueError):
+            return decode_text(data + buffer.read(), "stdin")  # cannot wait on it: read it as before
+        if not ready:
+            quiet = True
+            break  # the sender went quiet without closing the pipe
+        piece = os.read(fileno, 65536)
+        if not piece:
+            break  # end of input
+        data += piece
+    if not data:
+        why = f"stdin sent nothing for {STDIN_WAIT_SECONDS} s" if quiet else "stdin was empty"
+        raise TextError(f"text-missing:{why} -> give the text as an argument, with --file, "
+                        "or pipe it in and close the pipe")
+    return decode_text(data, "stdin")
+
+
 def read_text(args: argparse.Namespace) -> str:
     if args.file:
-        return Path(args.file).read_text(encoding="utf-8").strip()
+        try:
+            data = Path(args.file).read_bytes()
+        except OSError as exc:
+            raise TextError(f"text-file-unreadable:{args.file}:{exc.strerror or exc}") from None
+        return decode_text(data, "--file")
     if args.text:
-        return args.text.strip()
-    if not sys.stdin.isatty():
-        return sys.stdin.read().strip()
+        try:
+            args.text.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            # Python keeps argument bytes that are not UTF-8 as lone surrogates (surrogateescape).
+            raise TextError(f"text-not-utf8:argument (character {exc.start}) -> pass UTF-8 text") from None
+        return args.text.lstrip("\ufeff").strip()
+    if sys.stdin is not None and not sys.stdin.isatty():  # None: stdin was closed (<&-)
+        return read_stdin()
     return ""
 
 
@@ -3877,29 +4025,58 @@ def taigi_stop(text: str, args: argparse.Namespace) -> str | None:
     )
 
 
-def saved_output(out: str) -> Path | None:
-    """The file --out produced; the on-device routes may switch the suffix to .caf / .aiff."""
-    target = Path(out).expanduser()
-    for cand in (target, target.with_suffix(".caf"), target.with_suffix(".aiff")):
-        if cand.is_file():
-            return cand
-    return None
+REPORTED_OUTPUT = re.compile(r"\boutput=(.+?)(?: ref=.*)?$", re.MULTILINE)
 
 
-def play_saved(args: argparse.Namespace) -> None:
+def saved_output(report: str) -> Path | None:
+    """The file the engine said it wrote (its output=), so an older file of the same name, for example
+    reply.mp3 beside a new reply.caf from the on-device route, is never played instead."""
+    found = [m for m in REPORTED_OUTPUT.findall(report) if m and m != "<temp>"]
+    if not found:
+        return None
+    path = Path(found[-1]).expanduser()
+    return path if path.is_file() else None
+
+
+class Recorder:
+    """stdout that also keeps what was written, to read the engine's output= line afterwards."""
+
+    def __init__(self, inner) -> None:
+        self.inner = inner
+        self.text = io.StringIO()
+
+    def write(self, data: str) -> int:
+        self.text.write(data)
+        # stdout closed (>&-): sys.stdout is None and print() writes nothing; do the same instead of
+        # failing after the engine already succeeded (a caller would then synthesize again).
+        return self.inner.write(data) if self.inner is not None else len(data)
+
+    def flush(self) -> None:
+        if self.inner is not None:
+            self.inner.flush()
+
+    def __getattr__(self, name: str):
+        return getattr(self.inner, name)
+
+
+def play_saved(args: argparse.Namespace, report: str) -> None:
     """--out --play: play the file that was just saved; the take is never synthesized twice."""
     player = find_file_player()
     if args.dry_run:
         print(f"dry-run play=after-save player={Path(player).name if player else 'none'}")
         return
-    path = saved_output(args.out)
+    path = saved_output(report)
     if not path:
-        print("play=skipped reason=output-missing", file=sys.stderr)
+        print("play=skipped reason=output-not-reported (no output= file from this run)", file=sys.stderr)
         return
     if not player:
         print("play=skipped reason=no-player (afplay, ffplay or mpv)", file=sys.stderr)
         return
-    play_file(path)
+    problem = play_file(path)
+    if problem:
+        # The file is saved (what --out asked for); it just was not heard.
+        print(f"play=skipped reason={problem} file={path}", file=sys.stderr)
+        return
     print(f"play=after-save file={path}")
 
 
@@ -3909,7 +4086,9 @@ def find_stream_player() -> list[str] | None:
         return [mpv, "--no-video", "--really-quiet", "--keep-open=no", "-"]
     ffplay = shutil.which("ffplay")
     if ffplay:
-        return [ffplay, "-nodisp", "-autoexit", "-loglevel", "quiet", "-i", "pipe:0"]
+        # -loglevel error, not quiet: ffplay exits 0 even when it cannot play, and its error log
+        # is the only sign (see player_problem).
+        return [ffplay, "-nodisp", "-autoexit", "-loglevel", "error", "-i", "pipe:0"]
     return None
 
 
@@ -3921,22 +4100,122 @@ def find_file_player() -> str | None:
     return None
 
 
-def play_file(path: Path) -> None:
+# ffplay exits 0 when the audio device will not open (measured 2026-12-14 with an SDL output that
+# cannot be written: "No more combinations to try, audio open failed", then "Failed to open file
+# '...' or configure filtergraph") and when the input is missing or not audio. It exits 1 only when
+# SDL itself cannot start. These error-log lines are what tells the cases apart.
+FFPLAY_FAILURES = (
+    ("audio open failed", "audio-open-failed"),
+    ("configure filtergraph", "open-failed"),
+    ("Failed to open file", "open-failed"),
+    ("Invalid data found when processing input", "invalid-data"),
+    ("No such file or directory", "no-such-file"),
+)
+
+
+def player_problem(name: str, code: int, log: str = "") -> str | None:
+    """Why a player did not play, from its exit code and (ffplay) its error log; None if it played."""
+    if code > 0:
+        return f"{name}-exit-{code}"
+    if code < 0:
+        return f"{name}-signal-{-code}"
+    if name == "ffplay":
+        for mark, slug in FFPLAY_FAILURES:
+            if mark in log:
+                return f"ffplay-{slug}"
+    return None
+
+
+# How long a stream player gets to exit after terminate() before it is killed.
+PLAYER_STOP_SECONDS = 5
+
+
+def read_log(log) -> str:
+    log.flush()
+    log.seek(0)
+    return log.read().decode("utf-8", "replace")
+
+
+def play_file(path: Path) -> str | None:
+    """Play a finished take. None when it played, else why not (no-player, afplay-exit-1, ...).
+
+    afplay exits non-zero when it cannot play; ffplay usually exits 0 then, so its error log is
+    read too (FFPLAY_FAILURES). mpv is judged by its exit code only. The player gets no stdin:
+    an inherited open pipe would keep a player that reads stdin waiting forever.
+    """
     player = find_file_player()
     if not player:
-        return
-    if Path(player).name == "ffplay":
-        subprocess.run(
-            [player, "-nodisp", "-autoexit", "-loglevel", "quiet", str(path)],
-            check=False,
-        )
-    elif Path(player).name == "mpv":
-        subprocess.run(
-            [player, "--no-video", "--really-quiet", str(path)],
-            check=False,
-        )
+        return "no-player"
+    name = Path(player).name
+    if name == "ffplay":
+        argv = [player, "-nodisp", "-autoexit", "-loglevel", "error", str(path)]
+    elif name == "mpv":
+        argv = [player, "--no-video", "--really-quiet", "--keep-open=no", str(path)]
     else:
-        subprocess.run([player, str(path)], check=False)
+        argv = [player, str(path)]
+    with tempfile.TemporaryFile() as log:  # a file, not a pipe, so a chatty player cannot block
+        try:
+            code = subprocess.run(argv, check=False, stdin=subprocess.DEVNULL,
+                                  stderr=log if name == "ffplay" else None).returncode
+        except OSError as exc:
+            return f"{name}-failed:{exc.strerror or exc}"
+        return player_problem(name, code, read_log(log) if name == "ffplay" else "")
+
+
+def no_player_stop() -> str | None:
+    """Without --out: stop before any engine runs when nothing here can play a take."""
+    if find_file_player():
+        return None
+    return ("stop=play-failed reason=no-player -> no audio player (afplay, ffplay or mpv) on this machine, "
+            "so nothing was synthesized. Rerun with --out <file> to save the audio instead.")
+
+
+class PlaybackFailed(BaseException):
+    """A take was made but could not be played; run() reports stop=play-failed (exit 1).
+
+    Deliberately not an Exception: every engine turns an Exception into "try the next engine",
+    which would hide the fault, send the same text out again (often to a cloud engine) and hand
+    the new take to the same player.
+    """
+
+
+def keep_unplayed(path: Path) -> str:
+    """Copy a take that did not play to the temp folder, so nothing has to be synthesized again."""
+    try:
+        fd, name = tempfile.mkstemp(prefix="voice-reply-unplayed-", suffix=path.suffix or ".audio")
+    except OSError:
+        return "none"
+    os.close(fd)
+    try:
+        shutil.copyfile(path, name)
+        return name
+    except OSError:
+        Path(name).unlink(missing_ok=True)  # our own empty temp file, not the take
+        return "none"
+
+
+def empty_take(path: Path, engine: str) -> str | None:
+    """An engine that wrote no audio failed (route moves on); the player is not to blame."""
+    try:
+        if path.stat().st_size > 0:
+            return None
+    except OSError:
+        pass
+    return f"{engine}-no-output"
+
+
+def play_take(path: Path, mode: str) -> None:
+    """Play a take that was not saved with --out; raise PlaybackFailed when the player fails."""
+    problem = play_file(path)
+    if problem:
+        kept = keep_unplayed(path)
+        then = ("Otherwise play the kept file, or rerun with --out <file>." if kept != "none"
+                else "No copy could be kept, so rerun with --out <file> to save the audio.")
+        raise PlaybackFailed(
+            f"stop=play-failed engine={mode} reason={problem} kept={kept} -> the take was made but did "
+            "not play, so no other engine was tried (it would use the same player). Tell the user. "
+            f"In Codex the sandbox may block audio: rerun with escalated permissions. {then}"
+        )
 
 
 def elevenlabs_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
@@ -3984,6 +4263,9 @@ def elevenlabs_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
             for chunk in audio:
                 if chunk:
                     handle.write(chunk)
+        empty = empty_take(raw_path, "elevenlabs")
+        if empty:
+            return False, empty
 
         if target_path:
             if target_path.suffix.lower() == ".mp3":
@@ -4011,7 +4293,7 @@ def elevenlabs_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
                     converted_path.unlink(missing_ok=True)
             final_path = target_path
         else:
-            play_file(raw_path)
+            play_take(raw_path, "elevenlabs-file")
         return (
             True,
             "mode=elevenlabs-file "
@@ -4078,6 +4360,9 @@ def breeze_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
             voice_settings=voice_settings,
         )
         raw_path.write_bytes(audio.content)
+        empty = empty_take(raw_path, "breeze")
+        if empty:
+            return False, empty
 
         if target_path:
             if target_path.suffix.lower() == ".mp3":
@@ -4105,7 +4390,7 @@ def breeze_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
                     converted_path.unlink(missing_ok=True)
             final_path = target_path
         else:
-            play_file(raw_path)
+            play_take(raw_path, "breeze-file")
         return (
             True,
             "mode=breeze-file "
@@ -4123,7 +4408,7 @@ def breeze_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
 def deliver_audio(raw_path: Path, target_path: Path | None, suffix: str, prefix: str) -> tuple[bool, str]:
     """Play a finished take, or save it to --out (converting with ffmpeg when the suffix differs)."""
     if not target_path:
-        play_file(raw_path)
+        play_take(raw_path, f"{prefix}-file")
     elif target_path.suffix.lower() == suffix:
         raw_path.replace(target_path)
     else:
@@ -4305,8 +4590,15 @@ async def edge_stream(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         return True, f"dry-run mode=edge-stream voice={args.voice} player={Path(player_cmd[0]).name}"
 
     started = time.perf_counter()
-    proc = subprocess.Popen(player_cmd, stdin=subprocess.PIPE)
+    name = Path(player_cmd[0]).name
+    log = tempfile.TemporaryFile()  # the player's error log; a file, so it can never fill up and block
+    try:
+        proc = subprocess.Popen(player_cmd, stdin=subprocess.PIPE, stderr=log)
+    except OSError as exc:  # found by `which` but cannot run: the whole-file step tries the file player
+        log.close()
+        return False, f"edge-stream-player-failed:{name}-failed:{exc.strerror or exc}"
     first_sound = None
+    cut_off = False
     try:
         communicate = edge_tts.Communicate(
             text,
@@ -4323,22 +4615,60 @@ async def edge_stream(text: str, args: argparse.Namespace) -> tuple[bool, str]:
             try:
                 assert proc.stdin is not None
                 proc.stdin.write(chunk["data"])
+                # Python 3.14 made the pipe buffer 128 KiB, about 20 s of Edge audio: without a
+                # flush a short reply reaches the player only when the stream ends.
+                proc.stdin.flush()
             except (BrokenPipeError, OSError):
+                cut_off = True  # the player stopped reading before the end
                 break
-        if proc.stdin:
-            proc.stdin.close()
+        if close_player_stdin(proc):
+            cut_off = True  # the player had already gone
         proc.wait()
         elapsed = time.perf_counter() - started
+        # ffplay exits 1 only when SDL cannot start; a device that will not open, or input it cannot
+        # read, leaves exit 0 and a line in its error log. The whole-file step then gets a second try.
+        problem = player_problem(name, proc.returncode, read_log(log))
+        if not problem and cut_off:
+            problem = f"{name}-stopped-early"
+        if problem:
+            return False, f"edge-stream-player-failed:{problem}"
         first = "unknown" if first_sound is None else f"{first_sound:.1f}s"
-        return proc.returncode == 0, f"mode=edge-stream voice={args.voice} first_sound={first} total={elapsed:.1f}s"
+        return True, f"mode=edge-stream voice={args.voice} first_sound={first} total={elapsed:.1f}s"
     except Exception as exc:
-        try:
-            if proc.stdin:
-                proc.stdin.close()
-        except Exception:
-            pass
-        proc.terminate()
+        stop_player(proc)
         return False, edge_error("edge-stream-failed", exc)
+    except (asyncio.CancelledError, KeyboardInterrupt):
+        # Cancelled between chunks (Ctrl+C under asyncio.run, a caller's timeout): no player left behind.
+        # The writes and the final wait are blocking calls, so a cancel cannot land while a stuck player
+        # holds one of them; that is a known limit, not handled here.
+        stop_player(proc)
+        raise
+    finally:
+        log.close()
+
+
+def stop_player(proc: subprocess.Popen) -> None:
+    close_player_stdin(proc)
+    proc.terminate()
+    try:
+        proc.wait(timeout=PLAYER_STOP_SECONDS)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+
+
+def close_player_stdin(proc: subprocess.Popen) -> bool:
+    """Close the stream player's stdin; True when that raised BrokenPipeError (the player had gone).
+
+    Every chunk is flushed as it is written, so a player that stops early is normally caught at a
+    write. One that exits 0 after the whole reply already sat in the pipe buffer (short replies, up
+    to the pipe's size) cannot be told from one that played it: that case is not detected."""
+    try:
+        if proc.stdin:
+            proc.stdin.close()
+    except (BrokenPipeError, OSError):
+        return True
+    return False
 
 
 async def edge_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
@@ -4409,7 +4739,7 @@ async def edge_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
                 out_path.replace(target_path)
         else:
             # --out only saves the file, the same as the ElevenLabs, Breeze and say routes.
-            play_file(out_path)
+            play_take(out_path, "edge-file")
     except Exception as exc:
         return False, edge_error("edge-file-failed", exc)
     finally:
@@ -4545,11 +4875,19 @@ def stop_without_fallback(msg: str) -> int:
 
 async def run() -> int:
     args = parse_args()
-    code = await speak(args)
+    recorder = Recorder(sys.stdout)
+    sys.stdout = recorder
+    try:
+        code = await speak(args)
+    except PlaybackFailed as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    finally:
+        sys.stdout = recorder.inner
     listing = any((args.list_macos_voices, args.list_edge_voices, args.list_breeze_voices,
                    args.list_ref_sets, args.save_ref_set))
     if code == 0 and args.play and args.out and not listing:
-        play_saved(args)
+        play_saved(args, recorder.text.getvalue())
     return code
 
 
@@ -4591,7 +4929,11 @@ async def speak(args: argparse.Namespace) -> int:
 
     # Taiwanese text stops before the gender question: no route here can speak it anyway.
     # Text from stdin is only read after the usage checks below, as before.
-    early_text = read_text(args) if (args.text or args.file) else None
+    try:
+        early_text = read_text(args) if (args.text or args.file) else None
+    except TextError as exc:
+        print(exc, file=sys.stderr)
+        return 2
     if early_text is not None:
         stop = taigi_stop(early_text, args)
         if stop:
@@ -4618,7 +4960,11 @@ async def speak(args: argparse.Namespace) -> int:
         print(problem, file=sys.stderr)
         return 2
 
-    text = early_text if early_text is not None else read_text(args)
+    try:
+        text = early_text if early_text is not None else read_text(args)
+    except TextError as exc:
+        print(exc, file=sys.stderr)
+        return 2
     if not text:
         print("No text provided. Use positional text, --file, or stdin.", file=sys.stderr)
         return 2
@@ -4627,6 +4973,14 @@ async def speak(args: argparse.Namespace) -> int:
         if stop:
             print(stop, file=sys.stderr)
             return TAIGI_ASK_EXIT
+
+    # Without --out the take must be played: check for a player before any engine spends a cloud
+    # call or credit on it. `say` with an explicit --say-voice speaks by itself and needs none.
+    if not args.out and not (args.engine == "say" and args.say_voice):
+        stop = no_player_stop()
+        if stop:
+            print(stop, file=sys.stderr)
+            return 1
 
     if args.engine == "say":
         ok, msg = macos_local(text, args)
@@ -4959,6 +5313,7 @@ import contextlib
 import importlib.util
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -5793,6 +6148,7 @@ class Voxcpm2DeviceTests(unittest.TestCase):
             self.addCleanup(patcher.stop)
         os.environ.pop("VOICE_REPLY_VOXCPM2_DEVICE", None)
         self.out = root / "line.wav"
+        self.out.write_bytes(b"RIFFtake")  # the take the clone writes; an empty one is voxcpm2-no-output
         self.args = Namespace(local_clone_consent=True, breeze_profile="P", dry_run=False, out=str(self.out))
 
     def devices(self, run: mock.Mock) -> list[str]:
@@ -6228,7 +6584,7 @@ class PlayAfterSaveTests(unittest.TestCase):
         return mock.AsyncMock(side_effect=fake)
 
     def test_out_with_play_plays_the_saved_take(self) -> None:
-        player = mock.Mock()
+        player = mock.Mock(return_value=None)  # None: it played
         with mock.patch.object(vr, "edge_file", self.edge_writes(self.out)), \
                 mock.patch.object(vr, "find_file_player", return_value="/usr/bin/afplay"), \
                 mock.patch.object(vr, "play_file", player):
@@ -6252,7 +6608,7 @@ class PlayAfterSaveTests(unittest.TestCase):
             caf.write_bytes(b"caff")
             return True, f"mode=macos-neural voice=Shufen output={caf}"
 
-        player = mock.Mock()
+        player = mock.Mock(return_value=None)
         with mock.patch.object(vr, "macos_neural_file", neural), \
                 mock.patch.object(vr, "find_file_player", return_value="/usr/bin/afplay"), \
                 mock.patch.object(vr, "play_file", player):
@@ -6282,6 +6638,699 @@ class PlayAfterSaveTests(unittest.TestCase):
             code, _, err = run_cli("--voice-gender", "female", "--out", str(self.out), "--play", "測試")
         self.assertEqual(code, 0)
         self.assertIn("play=skipped reason=no-player", err)
+
+
+def fake_edge_tts(audio: bytes = b"ID3fake") -> types.ModuleType:
+    """An edge_tts stand-in: stream() yields one audio chunk, save() writes it. No network."""
+    module = types.ModuleType("edge_tts")
+
+    class Communicate:
+        def __init__(self, text, voice, **_kwargs) -> None:
+            self.text = text
+
+        async def stream(self):
+            yield {"type": "audio", "data": audio}
+
+        async def save(self, path) -> None:
+            Path(path).write_bytes(audio)
+
+    module.Communicate = Communicate
+    return module
+
+
+class PlaybackFailureTests(unittest.TestCase):
+    """2026-12-14: a take that did not play is reported and kept; no other engine voices it again.
+
+    The upstream script counts a failed playback as a failure. Before this, play_file ignored the
+    player's exit code, so a reply nobody heard still printed mode=edge-file and exited 0.
+    """
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        patcher = mock.patch.object(vr.tempfile, "tempdir", str(self.dir))  # temp takes and kept copies
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.take = self.dir / "take.mp3"
+        self.take.write_bytes(b"ID3data")
+
+    def fake_player(self, name: str, code: int) -> str:
+        """An executable called name that reads stdin and exits with code (real process, no audio)."""
+        player = self.dir / "bin" / name
+        player.parent.mkdir(exist_ok=True)
+        player.write_text(f"#!/bin/sh\ncat >/dev/null 2>&1\nexit {code}\n", encoding="utf-8")
+        player.chmod(0o755)
+        return str(player)
+
+    def kept(self, err: str) -> Path:
+        path = Path(err.split("kept=", 1)[1].split()[0])
+        self.addCleanup(path.unlink, missing_ok=True)
+        return path
+
+    def test_play_file_reports_why_it_did_not_play(self) -> None:
+        with mock.patch.object(vr, "find_file_player", return_value=self.fake_player("afplay", 1)):
+            self.assertEqual(vr.play_file(self.take), "afplay-exit-1")
+        with mock.patch.object(vr, "find_file_player", return_value=self.fake_player("mpv", 2)):
+            self.assertEqual(vr.play_file(self.take), "mpv-exit-2")
+        with mock.patch.object(vr, "find_file_player", return_value=self.fake_player("afplay", 0)):
+            self.assertIsNone(vr.play_file(self.take))
+        with mock.patch.object(vr, "find_file_player", return_value=None):
+            self.assertEqual(vr.play_file(self.take), "no-player")
+
+    @unittest.skipUnless(shutil.which("afplay"), "macOS afplay only")
+    def test_real_afplay_exits_1_on_a_file_it_cannot_open(self) -> None:
+        bad = self.dir / "bad.mp3"
+        bad.write_bytes(b"not audio at all, just text")
+        with mock.patch.object(vr, "find_file_player", return_value=shutil.which("afplay")):
+            self.assertEqual(vr.play_file(bad), "afplay-exit-1")
+
+    def test_edge_reply_that_does_not_play_stops_and_keeps_the_take(self) -> None:
+        stream = mock.AsyncMock(return_value=(False, "edge-stream-player-failed:ffplay-exit-1"))
+        with mock.patch.dict(sys.modules, {"edge_tts": fake_edge_tts()}), \
+                mock.patch.object(vr, "edge_stream", stream), \
+                mock.patch.object(vr, "play_file", return_value="afplay-exit-1"), \
+                mock.patch.object(vr, "macos_local", must_not_run("macos_local")):
+            code, out, err = run_cli("--voice-gender", "female", "測試")
+        self.assertEqual(code, 1, err)
+        self.assertEqual(out, "")  # no mode= success line
+        self.assertIn("stop=play-failed engine=edge-file reason=afplay-exit-1 kept=", err)
+        self.assertNotIn("fallback=macos", err)
+        self.assertEqual(self.kept(err).read_bytes(), b"ID3fake")
+        self.assertEqual([p.name for p in self.dir.iterdir() if p.name.startswith("voice-reply-")
+                          and not p.name.startswith("voice-reply-unplayed-")], [])  # the temp take is gone
+
+    def test_edge_reply_that_plays_still_succeeds(self) -> None:
+        stream = mock.AsyncMock(return_value=(False, "no-stream-player"))
+        with mock.patch.dict(sys.modules, {"edge_tts": fake_edge_tts()}), \
+                mock.patch.object(vr, "edge_stream", stream), \
+                mock.patch.object(vr, "play_file", return_value=None) as player:
+            code, out, err = run_cli("--voice-gender", "male", "測試")
+        self.assertEqual(code, 0, err)
+        self.assertIn("mode=edge-file voice=zh-TW-YunJheNeural output=<temp>", out)
+        player.assert_called_once()
+        self.assertNotIn("play-failed", err)
+
+    def test_gpu_take_that_does_not_play_never_reaches_the_next_engine(self) -> None:
+        config = self.dir / "engines.json"
+        ref = self.dir / "ref.wav"
+        ref.write_bytes(b"RIFF")
+        runner = "import sys; open(sys.argv[1], 'wb').write(b'RIFFdata')"
+        config.write_text(json_dump({
+            "ming": {"enabled": True, "command": [sys.executable, "-c", runner, "{out}"]},
+            "narration_refs": {"female": {"ref_audio": str(ref), "ref_text": "參考"}},
+        }), encoding="utf-8")
+        with mock.patch.object(vr, "engines_config_path", return_value=config), \
+                mock.patch.object(vr, "play_file", return_value="afplay-exit-1"), \
+                mock.patch.object(vr, "breeze_file", must_not_run("breeze_file")), \
+                mock.patch.object(vr, "edge_stream", must_not_run_async("edge_stream")):
+            code, out, err = run_cli("--use", "narration", "--voice-gender", "female", "測試")
+        self.assertEqual(code, 1, err)
+        self.assertIn("stop=play-failed engine=ming-file reason=afplay-exit-1", err)
+        self.assertEqual(self.kept(err).read_bytes(), b"RIFFdata")
+        self.assertEqual(out, "")
+
+    def test_mac_voice_that_does_not_play_does_not_switch_to_say(self) -> None:
+        def speak(argv, **_kwargs):
+            Path(argv[-1]).write_bytes(b"caff")  # osascript ... speak <voice> <text> <out.caf>
+            return subprocess.CompletedProcess(argv, 0, "frames=1", "")
+
+        with mock.patch.object(vr.shutil, "which", return_value="/usr/bin/osascript"), \
+                mock.patch.object(vr.subprocess, "run", side_effect=speak), \
+                mock.patch.object(vr, "play_file", return_value="afplay-exit-1"), \
+                mock.patch.object(vr, "say_fallback", must_not_run("say_fallback")):
+            code, out, err = run_cli("--engine", "say", "--voice-gender", "female", "機密測試")
+        self.assertEqual(code, 1, err)
+        self.assertIn("stop=play-failed engine=macos-neural reason=afplay-exit-1", err)
+        self.assertEqual(self.kept(err).suffix, ".caf")
+        self.assertEqual(out, "")
+
+    def test_out_with_play_reports_a_player_failure_but_keeps_exit_0(self) -> None:
+        out_file = self.dir / "line.mp3"
+
+        async def edge(text, args):
+            out_file.write_bytes(b"ID3")
+            return True, f"mode=edge-file voice={args.voice} output={args.out}"
+
+        with mock.patch.object(vr, "edge_file", mock.AsyncMock(side_effect=edge)), \
+                mock.patch.object(vr, "find_file_player", return_value="/usr/bin/afplay"), \
+                mock.patch.object(vr, "play_file", return_value="afplay-exit-1"):
+            code, out, err = run_cli("--voice-gender", "female", "--out", str(out_file), "--play", "測試")
+        self.assertEqual(code, 0, err)  # the file --out asked for is there
+        self.assertIn(f"play=skipped reason=afplay-exit-1 file={out_file}", err)
+        self.assertNotIn("play=after-save", out)
+
+    def test_stream_player_failure_is_named(self) -> None:
+        args = Namespace(dry_run=False, voice="zh-TW-HsiaoChenNeural", rate="+0%", volume="+0%", pitch="+0Hz")
+        player = self.fake_player("ffplay", 1)
+        with mock.patch.dict(sys.modules, {"edge_tts": fake_edge_tts()}), \
+                mock.patch.object(vr, "find_stream_player", return_value=[player]):
+            ok, msg = asyncio.run(vr.edge_stream("測試", args))
+        self.assertFalse(ok)
+        self.assertEqual(msg, "edge-stream-player-failed:ffplay-exit-1")
+        with mock.patch.dict(sys.modules, {"edge_tts": fake_edge_tts()}), \
+                mock.patch.object(vr, "find_stream_player", return_value=[self.fake_player("mpv", 0)]):
+            ok, msg = asyncio.run(vr.edge_stream("測試", args))
+        self.assertTrue(ok, msg)
+        self.assertIn("mode=edge-stream", msg)
+
+
+def fake_edge_tts_chunks(chunks: int, size: int = 4096, fail_after: int | None = None) -> types.ModuleType:
+    """edge_tts stand-in that streams many chunks (enough to fill a pipe); optionally fails midway."""
+    module = types.ModuleType("edge_tts")
+
+    class Communicate:
+        def __init__(self, text, voice, **_kwargs) -> None:
+            pass
+
+        async def stream(self):
+            for n in range(chunks):
+                if fail_after is not None and n == fail_after:
+                    raise RuntimeError("service closed the connection")
+                yield {"type": "audio", "data": b"\xff" * size}
+
+    module.Communicate = Communicate
+    return module
+
+
+def silent_wav(path: Path, seconds: float = 0.2) -> Path:
+    import wave
+    with wave.open(str(path), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(16000)
+        out.writeframes(b"\x00\x00" * int(16000 * seconds))
+    return path
+
+
+class PlayerReviewTests(unittest.TestCase):
+    """2026-12-14 review: ffplay exits 0 when it cannot play; the player must not inherit stdin;
+    a player that dies at once or by a signal is named; no player means no synthesis at all."""
+
+    AUDIO_OPEN_FAILED = ("printf '\\033[2KNo more combinations to try, audio open failed\\n' >&2; "
+                         "printf \"Failed to open file 'pipe:0' or configure filtergraph\\n\" >&2; exit 0")
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        patcher = mock.patch.object(vr.tempfile, "tempdir", str(self.dir))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.args = Namespace(dry_run=False, voice="zh-TW-HsiaoChenNeural", rate="+0%", volume="+0%", pitch="+0Hz")
+        self.count = 0
+
+    def player(self, name: str, body: str) -> str:
+        self.count += 1
+        path = self.dir / f"bin{self.count}" / name
+        path.parent.mkdir()
+        path.write_text("#!/bin/sh\n" + body + "\n", encoding="utf-8")
+        path.chmod(0o755)
+        return str(path)
+
+    def stream(self, player: str, edge: types.ModuleType) -> tuple[bool, str]:
+        with mock.patch.dict(sys.modules, {"edge_tts": edge}), \
+                mock.patch.object(vr, "find_stream_player", return_value=[player]):
+            return asyncio.run(vr.edge_stream("測試", self.args))
+
+    def test_ffplay_that_cannot_open_audio_but_exits_0_fails_the_file_route(self) -> None:
+        take = silent_wav(self.dir / "take.wav")
+        cases = ((self.AUDIO_OPEN_FAILED, "ffplay-audio-open-failed"),
+                 ("echo 'x.mp3: Invalid data found when processing input' >&2; exit 0", "ffplay-invalid-data"),
+                 ("echo 'x.mp3: No such file or directory' >&2; exit 0", "ffplay-no-such-file"),
+                 ("printf '\\033[2K' >&2; exit 0", None))  # what a normal run leaves in the error log
+        for body, want in cases:
+            with self.subTest(want=want), \
+                    mock.patch.object(vr, "find_file_player", return_value=self.player("ffplay", body)):
+                self.assertEqual(vr.play_file(take), want)
+
+    def test_ffplay_that_cannot_open_audio_but_exits_0_fails_the_stream(self) -> None:
+        ok, msg = self.stream(self.player("ffplay", "cat >/dev/null; " + self.AUDIO_OPEN_FAILED),
+                              fake_edge_tts_chunks(3))
+        self.assertFalse(ok)
+        self.assertEqual(msg, "edge-stream-player-failed:ffplay-audio-open-failed")
+        ok, msg = self.stream(self.player("ffplay", "cat >/dev/null; exit 0"), fake_edge_tts_chunks(3))
+        self.assertTrue(ok, msg)
+
+    @unittest.skipUnless(shutil.which("ffplay"), "needs ffplay")
+    def test_real_ffplay_with_an_audio_output_that_will_not_open(self) -> None:
+        """Measured 2026-12-14: SDL's disk driver aimed at a missing folder; exit 0 and no sound."""
+        take = silent_wav(self.dir / "take.wav")
+        ffplay = shutil.which("ffplay")
+        with mock.patch.object(vr, "find_file_player", return_value=ffplay), \
+                mock.patch.dict(os.environ, {"SDL_AUDIODRIVER": "disk",
+                                             "SDL_DISKAUDIOFILE": str(self.dir / "missing" / "out.raw")}):
+            self.assertEqual(vr.play_file(take), "ffplay-audio-open-failed")
+        with mock.patch.object(vr, "find_file_player", return_value=ffplay), \
+                mock.patch.dict(os.environ, {"SDL_AUDIODRIVER": "disk",
+                                             "SDL_DISKAUDIOFILE": str(self.dir / "out.raw")}):
+            self.assertIsNone(vr.play_file(take))  # played into a file: silent, and a success
+
+    def test_file_player_gets_no_stdin(self) -> None:
+        run = mock.Mock(return_value=subprocess.CompletedProcess([], 0))
+        for name in ("afplay", "ffplay", "mpv"):
+            with self.subTest(player=name), \
+                    mock.patch.object(vr, "find_file_player", return_value=f"/usr/bin/{name}"), \
+                    mock.patch.object(vr.subprocess, "run", run):
+                self.assertIsNone(vr.play_file(self.dir / "take.mp3"))
+                self.assertIs(run.call_args.kwargs["stdin"], subprocess.DEVNULL)
+
+    def test_file_player_does_not_wait_on_an_open_stdin_pipe(self) -> None:
+        """A player that reads stdin, while this process's stdin is a pipe that never closes."""
+        read_end, write_end = os.pipe()
+        self.addCleanup(os.close, write_end)
+        saved = os.dup(0)
+        self.addCleanup(os.close, saved)
+        os.dup2(read_end, 0)
+        os.close(read_end)
+        self.addCleanup(os.dup2, saved, 0)
+        player = self.player("afplay", "cat >/dev/null; exit 0")
+        with mock.patch.object(vr, "find_file_player", return_value=player):
+            self.assertIsNone(vr.play_file(self.dir / "take.mp3"))
+
+    def test_stream_player_that_dies_at_once_is_named_not_broken_pipe(self) -> None:
+        cases = (("exit 1", "edge-stream-player-failed:ffplay-exit-1"),
+                 ("head -c 1 >/dev/null; exit 0", "edge-stream-player-failed:ffplay-stopped-early"),
+                 ("cat >/dev/null; kill -TERM $$", "edge-stream-player-failed:ffplay-signal-15"))
+        for body, want in cases:
+            with self.subTest(body=body):
+                ok, msg = self.stream(self.player("ffplay", body), fake_edge_tts_chunks(40))
+                self.assertFalse(ok)
+                self.assertEqual(msg, want)
+
+    def test_each_chunk_reaches_the_player_before_the_next_one(self) -> None:
+        """Python 3.14's 128 KiB pipe buffer held a short reply back until the stream ended."""
+        received = self.dir / "received.bin"
+        seen = []
+        module = types.ModuleType("edge_tts")
+
+        class Communicate:
+            def __init__(self, text, voice, **_kwargs) -> None:
+                pass
+
+            async def stream(self):
+                yield {"type": "audio", "data": b"\xff" * 6000}  # about one second of Edge audio
+                for _ in range(50):  # give the player up to 2.5 s to receive it
+                    await asyncio.sleep(0.05)
+                    if received.is_file() and received.stat().st_size:
+                        break
+                seen.append(received.stat().st_size if received.is_file() else 0)
+                yield {"type": "audio", "data": b"\xff" * 6000}
+
+        module.Communicate = Communicate
+        ok, msg = self.stream(self.player("ffplay", f"cat > '{received}'"), module)
+        self.assertTrue(ok, msg)
+        self.assertEqual(seen, [6000])
+        self.assertEqual(received.stat().st_size, 12000)
+
+    def test_failed_stream_waits_for_the_player_and_kills_a_stubborn_one(self) -> None:
+        procs = []
+        real_popen = subprocess.Popen
+
+        def popen(*a, **kw):
+            procs.append(real_popen(*a, **kw))
+            return procs[-1]
+
+        stubborn = self.player("ffplay", "trap '' TERM; exec sleep 30")
+        with mock.patch.object(vr.subprocess, "Popen", side_effect=popen), \
+                mock.patch.object(vr, "PLAYER_STOP_SECONDS", 0.2):
+            ok, msg = self.stream(stubborn, fake_edge_tts_chunks(5, fail_after=1))
+        self.assertFalse(ok)
+        self.assertIn("edge-stream-failed:RuntimeError", msg)
+        self.assertIsNotNone(procs[0].returncode)  # reaped, not left running
+
+    def test_no_player_stops_before_any_engine(self) -> None:
+        with mock.patch.object(vr, "find_file_player", return_value=None), \
+                mock.patch.object(vr, "edge_stream", must_not_run_async("edge_stream")), \
+                mock.patch.object(vr, "edge_file", must_not_run_async("edge_file")), \
+                mock.patch.object(vr, "breeze_file", must_not_run("breeze_file")), \
+                mock.patch.object(vr, "macos_local", must_not_run("macos_local")):
+            for argv in (["--voice-gender", "female", "測試"],
+                         ["--engine", "breeze", "--voice-gender", "male", "測試"],
+                         ["--engine", "say", "--voice-gender", "female", "機密測試"],
+                         ["--voice-gender", "female", "--dry-run", "測試"]):
+                with self.subTest(argv=argv):
+                    code, out, err = run_cli(*argv)
+                    self.assertEqual(code, 1)
+                    self.assertIn("stop=play-failed reason=no-player", err)
+                    self.assertEqual(out, "")
+
+    def test_no_player_check_skips_out_and_an_explicit_say_voice(self) -> None:
+        with mock.patch.object(vr, "find_file_player", return_value=None):
+            with mock.patch.object(vr, "edge_file", mock.AsyncMock(return_value=(True, "mode=edge-file voice=x"))):
+                code, _, err = run_cli("--voice-gender", "female", "--out", str(self.dir / "a.mp3"), "測試")
+            self.assertEqual(code, 0, err)
+            with mock.patch.object(vr, "say_fallback", mock.Mock(return_value=(True, "mode=say voice=Meijia"))):
+                code, _, err = run_cli("--engine", "say", "--say-voice", "Meijia", "測試")
+            self.assertEqual(code, 0, err)
+
+    def test_when_no_copy_was_kept_the_message_does_not_point_to_one(self) -> None:
+        with mock.patch.dict(sys.modules, {"edge_tts": fake_edge_tts()}), \
+                mock.patch.object(vr, "edge_stream", mock.AsyncMock(return_value=(False, "no-stream-player"))), \
+                mock.patch.object(vr, "play_file", return_value="afplay-exit-1"), \
+                mock.patch.object(vr, "keep_unplayed", return_value="none"):
+            code, _, err = run_cli("--voice-gender", "female", "測試")
+        self.assertEqual(code, 1)
+        self.assertIn("kept=none", err)
+        self.assertIn("No copy could be kept", err)
+        self.assertNotIn("play the kept file", err)
+
+    def test_help_says_a_failed_play_after_save_keeps_exit_0(self) -> None:
+        result = subprocess.run([sys.executable, str(SCRIPT), "--help"], capture_output=True, text=True,
+                                encoding="utf-8", stdin=subprocess.DEVNULL, check=False)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("play=skipped", " ".join(result.stdout.split()))
+        self.assertIn("play=skipped reason=... and the exit code stays 0", " ".join(vr.__doc__.split()))
+
+
+class ThirdReviewTests(unittest.TestCase):
+    """2026-12-14 second review: stale --play file, empty takes, an open stdin that keeps quiet,
+    a stream player that cannot start or is cancelled, a closed stdin, a failed keep copy."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        patcher = mock.patch.object(vr.tempfile, "tempdir", str(self.dir))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.args = Namespace(dry_run=False, voice="zh-TW-HsiaoChenNeural", rate="+0%", volume="+0%", pitch="+0Hz")
+
+    def test_play_after_save_plays_the_reported_output_not_an_older_file(self) -> None:
+        out = self.dir / "reply.mp3"
+        out.write_bytes(b"ID3 old take from yesterday")
+        caf = out.with_suffix(".caf")
+
+        def neural(text, args):  # no ffmpeg: the on-device route saves .caf next to the old .mp3
+            caf.write_bytes(b"caff new")
+            return True, f"mode=macos-neural voice=Shufen output={caf}"
+
+        player = mock.Mock(return_value=None)
+        with mock.patch.object(vr, "macos_neural_file", neural), \
+                mock.patch.object(vr, "find_file_player", return_value="/usr/bin/afplay"), \
+                mock.patch.object(vr, "play_file", player):
+            code, out_text, err = run_cli("--engine", "say", "--voice-gender", "female", "--out", str(out),
+                                          "--play", "機密測試")
+        self.assertEqual(code, 0, err)
+        player.assert_called_once_with(caf)
+        self.assertIn(f"play=after-save file={caf}", out_text)
+
+    def test_play_after_save_without_a_reported_output_does_not_play(self) -> None:
+        out = self.dir / "reply.mp3"
+        out.write_bytes(b"ID3 old take from yesterday")
+        with mock.patch.object(vr, "edge_file", mock.AsyncMock(return_value=(True, "mode=edge-file voice=x"))), \
+                mock.patch.object(vr, "find_file_player", return_value="/usr/bin/afplay"), \
+                mock.patch.object(vr, "play_file", must_not_run("play_file")):
+            code, _, err = run_cli("--voice-gender", "female", "--out", str(out), "--play", "測試")
+        self.assertEqual(code, 0)
+        self.assertIn("play=skipped reason=output-not-reported", err)
+
+    def elevenlabs_returning(self, chunks: list[bytes]) -> dict[str, types.ModuleType]:
+        class Client:
+            def __init__(self, api_key: str) -> None:
+                self.text_to_speech = types.SimpleNamespace(convert=lambda **_kw: iter(chunks))
+
+        package, client = types.ModuleType("elevenlabs"), types.ModuleType("elevenlabs.client")
+        client.ElevenLabs = Client
+        package.client = client
+        return {"elevenlabs": package, "elevenlabs.client": client}
+
+    def test_elevenlabs_take_with_no_audio_is_an_engine_failure(self) -> None:
+        edge = mock.AsyncMock(return_value=(True, "mode=edge-stream voice=x"))
+        config = self.dir / "engines.json"
+        config.write_text(json_dump({"elevenlabs_default_voice_ids": {"female": "v1"}}), encoding="utf-8")
+        for extra in ([], ["--out", str(self.dir / "line.mp3")]):
+            with self.subTest(extra=extra), \
+                    mock.patch.dict(sys.modules, self.elevenlabs_returning([])), \
+                    mock.patch.object(vr, "load_elevenlabs_api_key", return_value=FAKE_KEY), \
+                    mock.patch.object(vr, "engines_config_path", return_value=config), \
+                    mock.patch.object(vr, "edge_stream", edge), \
+                    mock.patch.object(vr, "edge_file", mock.AsyncMock(return_value=(True, "mode=edge-file voice=x"))), \
+                    mock.patch.object(vr, "play_file", must_not_run("play_file")):
+                code, out, err = run_cli("--engine", "elevenlabs", "--elevenlabs", "api-default",
+                                         "--voice-gender", "female", *extra, "測試")
+            self.assertEqual(code, 0, err)
+            self.assertIn("fallback=edge reason=elevenlabs-no-output", err)
+            self.assertNotIn("stop=play-failed", err)
+
+    def test_breeze_take_with_no_audio_is_an_engine_failure(self) -> None:
+        class Client:
+            def __init__(self, api_key: str) -> None:
+                self.text_to_speech = types.SimpleNamespace(convert=lambda *_a, **_k: types.SimpleNamespace(content=b""))
+
+        fake = types.ModuleType("breeze_blue")
+        fake.BreezeBlue = Client
+        fake.BillingInsufficientCreditsError = type("BillingInsufficientCreditsError", (Exception,), {})
+        for out in (None, str(self.dir / "line.mp3")):
+            args = Namespace(dry_run=False, out=out, breeze_profile=None, breeze_model=None, breeze_language="zh",
+                             breeze_speaker_boost=False, voice_gender="male")
+            with self.subTest(out=out), mock.patch.dict(sys.modules, {"breeze_blue": fake}), \
+                    mock.patch.object(vr, "load_breeze_api_key", return_value=FAKE_KEY), \
+                    mock.patch.object(vr, "resolve_breeze_voice_id", return_value="voc_x"), \
+                    mock.patch.object(vr, "play_file", must_not_run("play_file")):
+                self.assertEqual(vr.breeze_file("測試", args), (False, "breeze-no-output"))
+
+    def test_voxcpm2_run_that_writes_nothing_is_an_engine_failure(self) -> None:
+        (self.dir / ".venv/bin").mkdir(parents=True)
+        (self.dir / ".venv/bin/python").write_text("", encoding="utf-8")
+        config = self.dir / "engines.json"
+        config.write_text('{"voxcpm2": {"enabled": true}}', encoding="utf-8")
+        for out in (None, str(self.dir / "line.wav")):
+            args = Namespace(local_clone_consent=True, breeze_profile="P", dry_run=False, out=out)
+            with self.subTest(out=out), mock.patch.object(vr, "engines_config_path", return_value=config), \
+                    mock.patch.dict(os.environ, {"VOXCPM2_HOME": str(self.dir), "VOICE_REPLY_VOXCPM2_DEVICE": ""}), \
+                    mock.patch.object(vr.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "", "")), \
+                    mock.patch.object(vr, "play_file", must_not_run("play_file")):
+                self.assertEqual(vr.voxcpm2_clone_file("測試", args), (False, "voxcpm2-no-output"))
+
+    def test_stdin_that_sends_text_but_stays_open_uses_what_arrived(self) -> None:
+        import threading
+        read_end, write_end = os.pipe()
+        stdin = io.TextIOWrapper(io.open(read_end, "rb"), encoding="utf-8")
+        self.addCleanup(stdin.close)
+        os.write(write_end, "測試文字".encode("utf-8"))  # sent, but the pipe is not closed
+        result = {}
+
+        def read() -> None:
+            try:
+                result["text"] = vr.read_stdin()
+            except Exception as exc:  # noqa: BLE001 - reported below
+                result["error"] = exc
+
+        with mock.patch.object(vr.sys, "stdin", stdin), mock.patch.object(vr, "STDIN_WAIT_SECONDS", 0.3):
+            worker = threading.Thread(target=read, daemon=True)
+            worker.start()
+            worker.join(timeout=5)
+            stuck = worker.is_alive()
+            os.close(write_end)  # lets a stuck read finish either way
+            worker.join(timeout=5)
+        self.assertFalse(stuck, "read_stdin waited on a pipe that stopped sending")
+        self.assertEqual(result, {"text": "測試文字"})
+
+    def test_stream_player_that_cannot_start_falls_back(self) -> None:
+        player = self.dir / "ffplay"
+        player.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        player.chmod(0o644)  # found, but not executable
+        with mock.patch.dict(sys.modules, {"edge_tts": fake_edge_tts()}), \
+                mock.patch.object(vr, "find_stream_player", return_value=[str(player)]):
+            ok, msg = asyncio.run(vr.edge_stream("測試", self.args))
+        self.assertFalse(ok)
+        self.assertTrue(msg.startswith("edge-stream-player-failed:ffplay-failed:"), msg)
+
+    def test_closed_stdin_counts_as_no_text(self) -> None:
+        with mock.patch.object(vr.sys, "stdin", None), \
+                mock.patch.object(vr, "edge_stream", must_not_run_async("edge_stream")):
+            code, _, err = run_cli("--voice-gender", "female")
+        self.assertEqual(code, 2)
+        self.assertIn("No text provided", err)
+
+    def test_failed_keep_copy_leaves_no_empty_file(self) -> None:
+        take = self.dir / "take.mp3"
+        take.write_bytes(b"ID3data")
+        with mock.patch.object(vr.shutil, "copyfile", side_effect=OSError(28, "No space left on device")):
+            self.assertEqual(vr.keep_unplayed(take), "none")
+        self.assertEqual([p.name for p in self.dir.iterdir() if p.name.startswith("voice-reply-unplayed-")], [])
+
+    def test_cancelled_stream_stops_and_reaps_the_player(self) -> None:
+        player = self.dir / "ffplay"
+        player.write_text("#!/bin/sh\ncat >/dev/null\nexit 0\n", encoding="utf-8")
+        player.chmod(0o755)
+        procs = []
+        real_popen = subprocess.Popen
+        self.addCleanup(lambda: [(p.kill(), p.wait()) for p in procs if p.poll() is None])
+
+        def popen(*a, **kw):
+            procs.append(real_popen(*a, **kw))
+            return procs[-1]
+
+        async def main() -> None:
+            task = asyncio.create_task(vr.edge_stream("測試", self.args))
+            await asyncio.sleep(0.3)
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+
+        slow = types.ModuleType("edge_tts")
+
+        class Communicate:
+            def __init__(self, *_a, **_k) -> None:
+                pass
+
+            async def stream(self):
+                for _ in range(100):
+                    await asyncio.sleep(0.1)
+                    yield {"type": "audio", "data": b"\xff" * 100}
+
+        slow.Communicate = Communicate
+        with mock.patch.dict(sys.modules, {"edge_tts": slow}), \
+                mock.patch.object(vr, "find_stream_player", return_value=[str(player)]), \
+                mock.patch.object(vr.subprocess, "Popen", side_effect=popen):
+            asyncio.run(main())
+        self.assertIsNotNone(procs[0].returncode)  # stopped and reaped, not left running
+        self.assertTrue(procs[0].stdin.closed)
+
+    def test_file_player_mpv_does_not_keep_the_window_open(self) -> None:
+        run = mock.Mock(return_value=subprocess.CompletedProcess([], 0))
+        with mock.patch.object(vr, "find_file_player", return_value="/usr/bin/mpv"), \
+                mock.patch.object(vr.subprocess, "run", run):
+            self.assertIsNone(vr.play_file(self.dir / "take.mp3"))
+        self.assertIn("--keep-open=no", run.call_args.args[0])
+
+
+class TextInputTests(unittest.TestCase):
+    """2026-12-14: --file and stdin are UTF-8 whatever the locale; a BOM is dropped (upstream decodes UTF-8)."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.spoken = []
+
+        async def edge(text, args):
+            self.spoken.append(text)
+            return True, "mode=edge-stream voice=x"
+
+        self.edge = mock.AsyncMock(side_effect=edge)
+
+    def file_with(self, data: bytes) -> str:
+        path = self.dir / "script.txt"
+        path.write_bytes(data)
+        return str(path)
+
+    def test_bom_is_dropped_from_a_file(self) -> None:
+        with mock.patch.object(vr, "edge_stream", self.edge):
+            code, _, err = run_cli("--voice-gender", "female", "--file",
+                                   self.file_with("\ufeff測試文字\n".encode("utf-8")))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.spoken, ["測試文字"])
+
+    def test_a_file_with_only_a_bom_is_empty(self) -> None:
+        with mock.patch.object(vr, "edge_stream", must_not_run_async("edge_stream")):
+            code, _, err = run_cli("--voice-gender", "female", "--file", self.file_with(b"\xef\xbb\xbf\n"))
+        self.assertEqual(code, 2)
+        self.assertIn("No text provided", err)
+
+    def test_non_utf8_or_missing_file_is_a_usage_error(self) -> None:
+        with mock.patch.object(vr, "edge_stream", must_not_run_async("edge_stream")):
+            code, _, err = run_cli("--voice-gender", "female", "--file", self.file_with("測試".encode("big5")))
+            self.assertEqual(code, 2)
+            self.assertIn("text-not-utf8:--file", err)
+            code, _, err = run_cli("--voice-gender", "female", "--file", str(self.dir / "missing.txt"))
+            self.assertEqual(code, 2)
+            self.assertIn("text-file-unreadable:", err)
+
+    def test_stdin_bytes_are_decoded_as_utf8(self) -> None:
+        class BytesStdin(io.StringIO):
+            def __init__(self, data: bytes) -> None:
+                super().__init__(data.decode("latin-1"))  # what a non-UTF-8 text layer would hand over
+                self.buffer = io.BytesIO(data)
+
+            def isatty(self) -> bool:
+                return False
+
+        with mock.patch.object(vr.sys, "stdin", BytesStdin("\ufeff測試".encode("utf-8"))), \
+                mock.patch.object(vr, "edge_stream", self.edge):
+            code, _, err = run_cli("--voice-gender", "female")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.spoken, ["測試"])
+
+    def test_bad_byte_position_counts_the_bom(self) -> None:
+        bad = "測".encode("utf-8") + b"\xa4"  # the bad byte sits at offset 3
+        for data, where in ((bad, 3), (b"\xef\xbb\xbf" + bad, 6)):
+            with self.subTest(where=where), self.assertRaises(vr.TextError) as caught:
+                vr.decode_text(data, "--file")
+            self.assertIn(f"(byte {where})", str(caught.exception))
+
+    def test_argument_with_bytes_that_are_not_utf8_is_a_usage_error(self) -> None:
+        with mock.patch.object(vr, "edge_stream", must_not_run_async("edge_stream")):
+            code, _, err = run_cli("--voice-gender", "female", "測\udca4試")  # what surrogateescape makes of 0xA4
+        self.assertEqual(code, 2)
+        self.assertIn("text-not-utf8:argument (character 1)", err)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("VOICE_REPLY_")}
+        result = subprocess.run([sys.executable, str(SCRIPT), "--voice-gender", "female", "--dry-run",
+                                 "測".encode("utf-8") + b"\xa4"], capture_output=True, env=env,
+                                stdin=subprocess.DEVNULL, check=False)
+        self.assertEqual(result.returncode, 2, result.stderr.decode("utf-8", "replace"))
+        self.assertIn(b"text-not-utf8:argument", result.stderr)
+        self.assertNotIn(b"Traceback", result.stderr)
+
+    def pipe_stdin(self) -> tuple[io.TextIOWrapper, int]:
+        """A real pipe as stdin (fileno, isatty False); returns it and the write end."""
+        read_end, write_end = os.pipe()
+        stdin = io.TextIOWrapper(io.open(read_end, "rb"), encoding="utf-8")
+        self.addCleanup(stdin.close)
+        return stdin, write_end
+
+    def test_open_stdin_that_sends_nothing_stops_instead_of_waiting_forever(self) -> None:
+        stdin, write_end = self.pipe_stdin()
+        self.addCleanup(os.close, write_end)  # never written, never closed during the run
+        with mock.patch.object(vr.sys, "stdin", stdin), mock.patch.object(vr, "STDIN_WAIT_SECONDS", 0.2), \
+                mock.patch.object(vr, "edge_stream", must_not_run_async("edge_stream")):
+            code, _, err = run_cli("--voice-gender", "female")
+        self.assertEqual(code, 2)
+        self.assertIn("text-missing:stdin sent nothing", err)
+
+    def test_piped_text_still_reads_through_the_wait(self) -> None:
+        stdin, write_end = self.pipe_stdin()
+        os.write(write_end, "\ufeff管線測試".encode("utf-8"))
+        os.close(write_end)
+        with mock.patch.object(vr.sys, "stdin", stdin), mock.patch.object(vr, "STDIN_WAIT_SECONDS", 0.2), \
+                mock.patch.object(vr, "edge_stream", self.edge):
+            code, _, err = run_cli("--voice-gender", "female")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.spoken, ["管線測試"])
+
+    def test_real_process_with_a_latin1_text_layer_still_reads_chinese(self) -> None:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("VOICE_REPLY_")}
+        env["PYTHONIOENCODING"] = "latin-1"  # before the fix sys.stdin.read() garbled the text
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--voice-gender", "female", "--dry-run"],
+            input="逐家好，今仔日欲學啥物？".encode("utf-8"), capture_output=True, env=env, check=False,
+        )
+        self.assertEqual(result.returncode, vr.TAIGI_ASK_EXIT, result.stderr.decode("utf-8", "replace"))
+        self.assertIn(b"stop=taigi-ask", result.stderr)
+
+
+class EdgeHintTests(unittest.TestCase):
+    def test_closed_before_audio_gets_a_rate_limit_hint(self) -> None:
+        class NoAudioReceived(Exception):
+            pass
+
+        class ConnectionClosedBeforeAudio(NoAudioReceived):
+            pass
+
+        msg = vr.edge_error("edge-file-failed", ConnectionClosedBeforeAudio("closed before any audio"))
+        self.assertIn("edge-file-failed:ConnectionClosedBeforeAudio:", msg)
+        self.assertIn("hint=edge-closed-before-audio-after-retries:rate-limited-or-busy-voice", msg)
+        self.assertNotIn("hint=edge-closed", vr.edge_error("edge-file-failed", NoAudioReceived("none")))
+
+    def test_real_edge_tts_exception_class(self) -> None:
+        try:
+            from edge_tts.exceptions import ConnectionClosedBeforeAudio
+        except ImportError:
+            self.skipTest("edge-tts is not installed for this Python")
+        msg = vr.edge_error("edge-stream-failed", ConnectionClosedBeforeAudio("closed"))
+        self.assertIn("hint=edge-closed-before-audio-after-retries", msg)
 
 
 class BreezeSpeakerBoostTests(unittest.TestCase):
@@ -6543,6 +7592,50 @@ class Drama3LocalCheckTests(unittest.TestCase):
                          "fish-speech")
         self.assertIsNone(self.evaluate(os="Linux", gpus=[], ram_gb=64, disk_free_gb=200)["route"])
 
+
+
+class FourthReviewTests(unittest.TestCase):
+    """2026-12-14 third independent review: small leftovers after the third round."""
+
+    def setUp(self) -> None:
+        self.dir = Path(tempfile.mkdtemp(prefix="vr-fourth-"))
+        self.addCleanup(shutil.rmtree, self.dir, True)
+
+    def test_recorder_on_a_closed_stdout_keeps_the_text_and_does_not_fail(self) -> None:
+        rec = vr.Recorder(None)  # what sys.stdout is under >&-
+        self.assertEqual(rec.write("mode=say output=/x.aiff\n"), len("mode=say output=/x.aiff\n"))
+        rec.flush()
+        self.assertIn("output=/x.aiff", rec.text.getvalue())
+
+    def test_saved_output_accepts_a_ref_label_with_spaces(self) -> None:
+        line = self.dir / "line.wav"
+        line.write_bytes(b"RIFF")
+        report = f"mode=breeze-file voice=x output={line} ref=my voice.wav\n"
+        self.assertEqual(vr.saved_output(report), line)
+
+    def test_empty_closed_stdin_does_not_claim_a_30_second_wait(self) -> None:
+        read_end, write_end = os.pipe()
+        os.close(write_end)  # closed at once, nothing sent
+        stdin = io.TextIOWrapper(io.open(read_end, "rb"), encoding="utf-8")
+        self.addCleanup(stdin.close)
+        with mock.patch.object(vr.sys, "stdin", stdin):
+            with self.assertRaises(vr.TextError) as caught:
+                vr.read_stdin()
+        self.assertIn("stdin was empty", str(caught.exception))
+        self.assertNotIn("for 30 s", str(caught.exception))
+
+    def test_voxcpm2_runtime_that_cannot_start_is_a_failure_not_a_traceback(self) -> None:
+        (self.dir / ".venv/bin").mkdir(parents=True)
+        (self.dir / ".venv/bin/python").write_text("", encoding="utf-8")
+        config = self.dir / "engines.json"
+        config.write_text('{"voxcpm2": {"enabled": true}}', encoding="utf-8")
+        args = Namespace(local_clone_consent=True, breeze_profile="P", dry_run=False, out=None)
+        with mock.patch.object(vr, "engines_config_path", return_value=config), \
+                mock.patch.dict(os.environ, {"VOXCPM2_HOME": str(self.dir), "VOICE_REPLY_VOXCPM2_DEVICE": ""}), \
+                mock.patch.object(vr.subprocess, "run", side_effect=PermissionError(13, "Permission denied")):
+            ok, msg = vr.voxcpm2_clone_file("測試", args)
+        self.assertFalse(ok)
+        self.assertTrue(msg.startswith("voxcpm2-failed:PermissionError"), msg)
 
 if __name__ == "__main__":
     unittest.main()

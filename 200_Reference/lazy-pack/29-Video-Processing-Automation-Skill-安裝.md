@@ -1036,6 +1036,66 @@ test -f "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" && echo "video-too
 
 # ---- video-processing-automation ----
 mkdir -p "{{SYNC_ROOT}}/skills/video-processing-automation"
+# video-processing-automation/LICENSE
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/LICENSE")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/LICENSE" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_LICENSE_C693279643'
+MIT License
+
+Copyright (c) 2026 mathruffian-dot
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_LICENSE_C693279643
+
+# video-processing-automation/NOTICE.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/NOTICE.md")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/NOTICE.md" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_NOTICE_MD_53337BF7EA'
+# 第三方來源說明
+
+## 改寫來源
+
+本技能有幾支腳本以下列兩個 repo 的程式為底再改寫，兩者都是 MIT License，
+Copyright (c) 2026 mathruffian-dot；授權全文見同資料夾的 `LICENSE`。
+
+- [mathruffian-dot/audio-to-srt](https://github.com/mathruffian-dot/audio-to-srt)：
+  `scripts/transcribe_groq.py`、`scripts/resegment.py`、`scripts/apply_vocab.py`、
+  `scripts/validate_srt.py`、`scripts/srt_to_txt.py`。
+- [mathruffian-dot/claude-code-youtube-workflow](https://github.com/mathruffian-dot/claude-code-youtube-workflow)
+  （與 `chatgpt-codex-youtube-workflow` 的腳本相同）：`scripts/smart_cut.py`、`scripts/clip_cut.py`、
+  `scripts/make_vertical.py`，以及 `scripts/apply_vocab.py` 的跨段替換做法。
+
+`semantic_subtitles.py`、`burn_subtitles_ffmpeg.py` 與 `references/` 的流程文字只參考上游的想法，
+程式與文字都是本機自己寫的。另一個參考來源 `mathruffian-dot/2026-YouTube` 沒有授權檔，
+只取工作流程與踩坑的想法，沒有搬它的程式或文字。
+
+## 本機和上游的差別
+
+- 聽寫：Groq 失敗或素材只能留在本機時改走 faster-whisper，結束代碼分得出額度、伺服器、
+  請求格式與網路問題；key 只讀環境變數與 `~/.codex/secrets/groq_api_key`。
+- 剪輯：可變幀率用分數精確比對、先寫本機暫存再複製、黑畫面閘門、試剪樣本、沒有音軌就停、
+  剪掉超過一半時提醒查證。
+- 字幕：靜音留白只往後挪下一段的開始、每段的結束時間不往前縮；詞彙替換防重複、分大小寫，英文規則
+  改到更長英文字時列出來；驗證可對照成片長度。
+- 不做：頻道專屬詞表、人物照與封面風格、預設直式裁切、短片的燒字幕橫式版與結尾字卡。
+- `tests/` 與 `edit_plan.py`、`plan_review.py`、`subtitle_layout.py`、`probe_media.py`、
+  `font_widths.py`、`font_check.py` 等是本機新增。
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_NOTICE_MD_53337BF7EA
+
 # video-processing-automation/SKILL.md
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/SKILL.md" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SKILL_MD_0E95F5A366'
@@ -1044,8 +1104,8 @@ name: video-processing-automation
 description: "已有影片檔要處理成可上架影片包時使用：剪接、去靜音、字幕、BGM、封面、精華短片、打包。"
 metadata:
   short-description: YouTube/video processing automation workflow
-  version: "1.0.1"
-  last-updated: "2026-12-12"
+  version: "1.1.4"
+  last-updated: "2026-12-14"
 ---
 
 # Video Processing Automation
@@ -1118,8 +1178,9 @@ selection instead of guessing silently.
 
 ### 非互動執行（被其他 Agent 呼叫時）
 
-由 `codex exec`、`claude -p` 或 `agy -p` 叫起來時，沒有人能即時回答。遇到
-要使用者選的步驟（標題、精華短片候選、專有名詞確認、試剪參數）：
+由 `codex exec`、`claude -p` 或 `agy -p` 叫起來時，沒有人能即時回答；分不清是不是
+這種情況時也照這裡做（寫檔後停，比自己往下選安全）。遇到要使用者選的步驟（標題、
+精華短片候選、專有名詞確認、試剪參數）：
 
 - 把候選寫進對應檔案就停：標題寫 `titles.md`，短片候選寫
   `shorts-candidates.md`，專有名詞寫 `term-review.md`，試剪結果寫明
@@ -1164,8 +1225,9 @@ draft and final folders and document the route before writing files.
    - read `references/setup.md`;
    - verify `ffmpeg`, `ffprobe`, `auto-editor --version`, and that a Groq key
      is available without printing it:
-     `python3 -c "import os,pathlib;p=pathlib.Path('~/.codex/secrets/groq_api_key').expanduser();print('Groq key:','ok' if os.getenv('GROQ_API_KEY','').strip() or (p.is_file() and p.read_text().strip()) else 'missing or empty')"`
-     （腳本只用 urllib 呼叫 API，不需要 `groq` 套件）；
+     `python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_groq.py" --check-key`
+     （只讀格式、不連網、key 遮成前 4 碼；空值、多行沒有 `GROQ_API_KEY=` 那行、含空白換行都以
+     結束代碼 5 停下。腳本只用 urllib 呼叫 API，不需要 `groq` 套件）；
    - if the Groq key is missing or invalid, do not block the current job:
      fallback to faster-whisper and offer Groq key setup separately.
 2. Inspect input:
@@ -1182,6 +1244,8 @@ draft and final folders and document the route before writing files.
    - honor an existing user/project Groq upload decision; if none exists,
      confirm once before the first cloud upload.
 3. Smart cut:
+   - 使用者說影片已經自己剪好、不要去靜音時跳過這一步：先確認這支就是定稿、之後不會再剪，
+     複製成 `<video-id>.cut.mp4` 照常往下（字幕時間軸必須對成片；之後又剪就要重新轉錄）；
    - read `references/smart-cut.md`;
    - run `scripts/smart_cut.py` on the raw video;
    - the script checks frame timestamps and stream order, normalizing only
@@ -1199,7 +1263,8 @@ draft and final folders and document the route before writing files.
      `blackdetect` 掃黑畫面：有黑段就拒絕交付（結束代碼 3），先加
      `--force-cfr` 重跑；轉了固定幀率仍有黑段，再查原片，確認原片本來就有黑
      畫面時才加 `--allow-black`；
-   - 時長一律印成 `HH:MM:SS`。
+   - 時長一律印成 `HH:MM:SS`；剪掉超過一半時腳本會印 `[CHECK]`，照它說的試聽三處、
+     轉錄後比對每分鐘字數，確認不是剪過頭才往下。
 4. Subtitle and transcript:
    - extract 16 kHz mono audio from the cut video with `ffmpeg`;
    - read `references/audio-subtitle.md`;
@@ -1227,8 +1292,8 @@ draft and final folders and document the route before writing files.
    - both formal engines retain word JSON and use `scripts/resegment.py`;
      路由器預設把轉錄的那支輸入檔當 `--audio` 傳給它做靜音留白（Arry
      2026-11-28 決定照上游每次都帶；另一支檔要用 `--audio` 指定，必須是同一條
-     時間軸；診斷時才加 `--no-silence-align`）；
-     silence may trim verified display padding, never sentence-internal speech;
+     時間軸；診斷時才加 `--no-silence-align`）：一段講完後的真實停頓裡不先跳出
+     下一段，等聲音回來才出現；每段的結束時間不往前縮，句中換氣不理，沒有逐字時間時不做；
    - when punctuation-poor speech still splits words or phrases badly, use
      `scripts/semantic_subtitles.py` before establishing the raw SRT; it requires
      exact text concatenation and rejects cuts inside a timestamped word;
@@ -1236,20 +1301,22 @@ draft and final folders and document the route before writing files.
      `200_Reference/vocabulary.md` when the project has one; replacements may
      span adjacent subtitle blocks while preserving block count, numbering,
      and timecodes; then edit only subtitle text. 內建替換清單是空的，範例在
-     `references/vocabulary.example.md`；跑完會列出被切在兩段之間的英文詞；
+     `references/vocabulary.example.md`；跑完會列出被切在兩段之間的英文詞，以及英文
+     規則改到更長英文字的地方（例如 `Cloud=>Claude` 改到 Cloudflare），逐條看過；
    - **字幕檔名流向固定**（都在 `_subtitles/`，每一步寫新檔、不覆寫上一步，
      清字結果才不會被蓋掉）：`<video-id>.raw.srt` →詞彙表→
      `<video-id>.vocab.srt` →清字→ `<video-id>.cleaned.srt` →專有名詞確認後
      `apply_vocab.py --replace` 讀 cleaned 寫→ `<video-id>.clean.srt`；驗證一律
-     `validate_srt.py --raw <video-id>.vocab.srt --clean <video-id>.clean.srt`，
+     `validate_srt.py --raw <video-id>.vocab.srt --clean <video-id>.clean.srt --video <video-id>.cut.mp4`，
      段數與時間碼以 vocab 為基準；
    - 依 `references/audio-subtitle.md`〈清字規則〉整理文字，寫成
      `<video-id>.cleaned.srt`：不動段數、段號與時間碼，補全形標點，刪口頭禪，
-     清完變空的段保留原文不刪；
+     清完變空的段保留原文不刪；突兀的中文名詞先想是不是英文詞被聽成同音字；
    - **專有名詞確認是必要關卡**：逐段列出人名、產品名、數字與組織名（不只是
      詞彙表已有的詞），對 `cleaned.srt` 寫成 `term-review.md` 交給使用者，
      等使用者改完才能燒字幕或交付；`review_subtitle_terms.py --auto` 只能幫忙
-     抓英文與數字；
+     抓英文、數字、和前面幾段一字不差的重複段（A、B、A、B 交錯也抓），以及從上一段結束起
+     好幾秒只有一兩個字的稀疏段；
    - 確認表頂端有一格「全部無誤（no_changes）」：使用者每一列都不用改時，
      請他把 `[ ]` 改成 `[x]` 就好，不必逐列填；有要改的就不勾，只填那幾列的
      「確認後文字」。接續前跑 `review_subtitle_terms.py --check term-review.md`：
@@ -1266,8 +1333,10 @@ draft and final folders and document the route before writing files.
      (input `cleaned.srt`, output `clean.srt`);
    - 直播素材要刪抖內、喊名這類段落時，照 `references/audio-subtitle.md`
      〈直播素材〉的順序：先驗證通過、再刪段重新編號、再以刪段後的檔當基準重驗；
-   - validate with `scripts/validate_srt.py`：基準是 vocab 那份，比對要交付的 clean 那份；
-   - convert clean SRT to TXT with `scripts/srt_to_txt.py`.
+   - validate with `scripts/validate_srt.py`：基準是 vocab 那份，比對要交付的 clean 那份，
+     `--video` 給剪好的成片（擋得下字幕比片子長的情況，最常見是對剪接前的原片轉錄；長度差不多
+     的錯位它看不出來，仍要抽查畫面對字幕）；
+   - convert clean SRT to TXT with `scripts/srt_to_txt.py`（印 `[CHECK]` 段落過長時回去補標點）.
 6. Title selection:
    - generate 10 long-form title candidates in Traditional Chinese unless the
      user requests another language;
@@ -1291,7 +1360,7 @@ draft and final folders and document the route before writing files.
      - [ ] 影片、SRT、TXT、`cover.png`（或 `cover-prompt.md`）、`metadata.md` 都在，每個都打開過；
      - [ ] 影片、SRT、TXT 的主檔名就是使用者選的標題（已照第 7 步換掉不能用的字元）；
      - [ ] 用 ffprobe 量的影片時長和第 3 步回報的新長一致；開頭、中段、結尾各抽一個時間點看過，有畫面也有聲音；
-     - [ ] 交付的 SRT 就是最後一次 `validate_srt.py` 通過的那份 `clean.srt`，`term-review.md` 已經由使用者確認（填了修正或勾了全部無誤）；
+     - [ ] 交付的 SRT 就是最後一次 `validate_srt.py --video <成片>` 通過的那份 `clean.srt`，`term-review.md` 已經由使用者確認（填了修正或勾了全部無誤）；
      - [ ] 封面實際打開看過：寬高量過、字逐字校過；有人物時和基準照一致，沒有照片就寫明是虛構人物；
      - [ ] 資料夾裡只剩定稿的 `cover.png`，沒有落選或暫存圖；
      - [ ] 回報寫了實際轉錄引擎，以及 Groq 改走本機時的原因。
@@ -1449,7 +1518,8 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/apply_vocab.py
 
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.py" \
   --raw "100_Todo/drafts/<video-id>/_subtitles/<video-id>.vocab.srt" \
-  --clean "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt"
+  --clean "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt" \
+  --video "100_Todo/drafts/<video-id>/<video-id>.cut.mp4"
 
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py" \
   "100_Todo/drafts/<video-id>/<video-id>.cut.mp4" \
@@ -1482,7 +1552,7 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py" 
 - `ffmpeg -version` works.
 - `ffprobe -version` works.
 - `auto-editor --version` reports the maintained shared binary.
-- A Groq key is available (checked without printing it, as in step 1) when
+- A Groq key is available (`transcribe_groq.py --check-key`, as in step 1) when
   using Groq STT.
 - `audio-to-md-python -c "import faster_whisper"` works for faster-whisper.
 - `whisper-cli` and its local model work for whisper.cpp SRT.
@@ -1539,6 +1609,15 @@ Only subtitle text may be edited.
 - **清完變空的段要保留**：刪掉口頭禪後如果整段沒字，就保留原文，不刪段、
   不留空白段。
 - 不增減語意：不補講者沒說的內容，不刪有資訊的句子。
+- **突兀的中文名詞先想是不是英文**：聽寫常把英文詞換成同音中文（例如 Gem 被整批寫成
+  「券」），讀起來不通的名詞先對照上下文還原；發音相同但指不同東西的詞（Groq 免費 API 與
+  xAI 的 Grok）也看上下文決定，不要整份一律替換。
+- **重複段與稀疏段**：Whisper 卡住時會把同一句往後複製好幾次，斷句後常變成 A、B、A、B
+  交錯；也會出現好幾秒只有一兩個字的段落（常是被拆開的英文詞或代號，例如「D」與下一段合起來
+  才是 DeepSeek）。這兩種不能清成空白段（驗證會擋），也不把別段的話搬過來；列進專有名詞
+  確認表，由使用者決定保留哪一句、怎麼補回被拆開的詞。`review_subtitle_terms.py --auto` 會先
+  標出「重複:和第 N 段相同」（往前比 6 段，隔段比對時至少 4 個字）與「稀疏:」（從上一段結束算到
+  這段結束 4 秒以上、只有兩個字以內；從上一段結束起算，靜音留白挪過開始時間也照樣抓得到）。
 
 ## 專有名詞確認（必要關卡）
 
@@ -1587,7 +1666,7 @@ python-tools-python \
 路由器預設把輸入檔當 `--audio` 傳給 `resegment.py` 做靜音留白（Arry
 2026-11-28 決定照上游每次都帶）。輸入是 16 kHz wav 時，它和剪好的影片是同一條
 時間軸，不用另外指定；要用別的檔對齊才加 `--audio <檔>`，診斷比對時才加
-`--no-silence-align` 關掉。
+`--no-silence-align` 關掉。做法見下面 3. Resegment 後面那段。
 
 The provider-specific sections below are for diagnostics, explicit comparison,
 or maintenance only.
@@ -1657,12 +1736,29 @@ it does not infer character-level timing from segment duration.
 Silence detection runs by default through the router (`--audio` = the
 transcribed input); call `resegment.py` directly with `--audio` as above.
 `--audio` must reference the same timeline used for transcription, normally the
-cut video's extracted audio. It never cuts a
-subtitle at an internal pause. Only display padding outside verified speech
-bounds may be trimmed; when the subtitle already follows its word bounds,
-timing remains unchanged. Missing media, detection errors, or insufficient
-boundary evidence preserve timing. Gaps longer than 0.6 seconds also stop
-orphan-tail rescue from pulling text across a pause.
+cut video's extracted audio.
+
+靜音留白怎麼做（2026-12-14 起；之前的版本只修剪顯示延長的部分，正常流程裡從來
+不會改到任何時間碼）：Whisper 的逐字時間常把停頓算進下一句的第一個字，字幕就在
+還沒開口時先跳出來。`resegment.py` 用 ffmpeg `silencedetect`（預設 −35 dB、
+0.25 秒）找真實靜音，只用「上一段講完、下一段開口前」的停頓：靜音起點最晚到下一段
+開始後 0.05 秒；起點早於上一段的結束時（Whisper 常把尾字多算 0.1–0.3 秒），最多早 0.35 秒，
+而且靜音的大半要落在結束之後。大半落在那段裡面、或在那段裡面就結束的是句中換氣，不算。
+
+- 下一段改從靜音結束才出現，但靜音結束要早於下一段第一個字的結束、挪完還剩至少
+  0.3 秒；靜音一路蓋過第一個字，代表 ffmpeg 和 Whisper 對哪裡開口看法不同（常是
+  小聲的字被當成靜音），這時時間碼不動。
+- 上一段的結束不會往前縮；靜音起點離它 0.35 秒以內才往後延到靜音起點，離得更遠（中間是
+  音樂、環境音）就不延，免得字幕掛著蓋過整段音樂。句子中間的換氣停頓一律不理。
+- 兩段字幕之間有好幾段靜音時逐段看，沒有造成調整的那段不算數；下一段挪好就停。
+- 片頭的靜音蓋過第一段的開始時，第一段也等聲音出來才出現（同樣的第一個字與 0.3 秒保護）。
+- JSON 沒有逐字時間（只有 segment）時不做，印一行說明：段落時間太粗，挪了可能讓下一段幾乎看不到。
+- `semantic_subtitles.py` 加 `--audio <同一檔>` 時用同一套做法，先留白再補顯示時間；不加就沒有留白。
+- 結果列印「N 段字幕改成等聲音回來才出現」。找不到檔、偵測失敗都保留原時間。十段以上的字幕
+  卻一段靜音都沒找到時印 `[WARN]`：背景噪音比門檻大聲，或 ffmpeg 的輸出格式改了（偵測靠讀它的
+  文字輸出），這次等於沒做；噪音大的素材對同一份 word JSON 直接重跑 `resegment.py --audio <同一檔>
+  --silence-db -30`（路由器不轉傳這個參數）。
+- 超過 0.6 秒的停頓本來就會讓斷句在那裡切開，孤兒殘尾也不會跨停頓搬字。
 
 For punctuation-poor speech, repair segmentation before freezing the raw SRT:
 
@@ -1670,10 +1766,16 @@ For punctuation-poor speech, repair segmentation before freezing the raw SRT:
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/semantic_subtitles.py" \
   "<word-json>" --dump --out "<draft>/semantic-plan.json"
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/semantic_subtitles.py" \
-  "<word-json>" --segments "<draft>/segments.json" --out "<draft>/semantic.raw.srt"
+  "<word-json>" --segments "<draft>/segments.json" --out "<draft>/semantic.raw.srt" \
+  --audio "<轉錄用的同一支音訊>"
 ```
 
-`--dump` lists the full text and valid word-end character offsets. Write
+`--dump` lists the full text and valid word-end character offsets. 同一份輸出另有
+`reading_aid`：明顯停頓標成「⏸秒數⏸」、短停頓標成「·」，每個切點也附
+`pause_after`，照停頓與語意決定切在哪；記號只給人看，`segments.json` 不能含它們。
+逐字時間常把半秒以下的停頓算進下一個字（2026-12-14 實測：0.45 秒的停頓沒有標出來，3.9 秒的有），
+沒有記號的地方仍要靠語意判斷。
+Write
 `segments.json` as a JSON string array whose concatenation is exactly the full
 text, including spaces and punctuation. A cut inside a multi-character word is
 rejected because that word has only one start/end pair. This operation creates
@@ -1698,7 +1800,10 @@ If the project does not have `200_Reference/vocabulary.md`, omit `--vocab`.
 `references/vocabulary.example.md` 複製成專案的詞彙表再增修。
 正確寫法本身包含聽錯的字時（例如 `Agen=>Agent`），命中處已經是正確寫法就
 跳過，不會變成 `Agentt`。替換完會印出 `[CHECK]` 清單，列出前一段以英文結尾、
-下一段以英文或數字開頭的交界，請人工確認是不是一個詞被切開。
+下一段以英文或數字開頭的交界，請人工確認是不是一個詞被切開；英文規則改到同一段裡更長的
+英文字或英數混合字（`Cloud=>Claude` 把 Cloudflare 改成 Claudeflare、`Gem=>Gems` 把 Gemini 改成
+Gemsini、`GPT=>GPT-5` 把 GPT4o 改成 GPT-54o）也會列在 `[CHECK]`（段尾和下一段開頭碰在一起不算），規則照樣執行，看過後在詞彙表後面補一條還原規則，或把
+規則改成更長、更特定的寫法（例如 `Cloud Code=>Claude Code`）。
 Vocabulary matching spans adjacent subtitle text bodies, so a term split by a
 segment boundary can be corrected. The script keeps the original number of SRT
 blocks, indices, and timecodes; if a replacement would empty one of several
@@ -1741,9 +1846,15 @@ the edit to prove numbering, block count, and timecodes remain identical.
 ```bash
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.py" \
   --raw "100_Todo/drafts/<video-id>/_subtitles/<video-id>.vocab.srt" \
-  --clean "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt"
+  --clean "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt" \
+  --video "100_Todo/drafts/<video-id>/<video-id>.cut.mp4"
 ```
 
+   `--video` 檢查最後一段字幕沒有超出成片長度（容許 1.5 秒，最後一段的顯示時間可能
+   延長約 1 秒），讀不到影片長度也算不通過。抓得到的：對剪接前的原片轉錄、再配剪好的
+   影片（段數與時間碼前後完全一致，其他檢查都會過，字幕越後面錯得越多）。抓不到的：
+   字幕和影片長度差不多、只是中間錯位（例如換了一組去靜音參數重剪卻沒重轉），這種仍要
+   在開頭、中段、結尾抽查畫面對字幕。
    驗證不過就停止交付，把差異回報給使用者。段數不符時它會先停在那一項，其他錯誤
    會被蓋住：修好段數之後要再跑一次，直到完全通過。`--raw` 一律給
    `vocab.srt`（清字前最後一份機器產生的字幕），`--clean` 給最後要交付的
@@ -1756,6 +1867,9 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/srt_to_txt.py"
   "100_Todo/drafts/<video-id>/_subtitles/<video-id>.clean.srt" \
   --out "100_Todo/drafts/<video-id>/<video-id>.txt"
 ```
+
+純文字只在 `。！？` 這類句末標點換段；有一段超過 500 字時印 `[CHECK]`，多半是清字
+時沒補標點，回去補完再轉。
 
 Copy the clean SRT to `100_Todo/drafts/<video-id>/<video-id>.srt`.
 
@@ -1846,7 +1960,9 @@ indexes, timecodes, and block boundaries. `transcribe_local.py` already cuts
 with the same `resegment` code internally (word JSON saved next to it as
 `.local.json`), so do not run `resegment.py` again; run `apply_vocab.py`, clean
 only text, validate, and convert to TXT. The preferred route
-(`transcribe_preferred.py`) does the same for both engines.
+(`transcribe_preferred.py`) does the same for both engines and also passes the
+audio for silence alignment; running `transcribe_local.py` by itself skips that
+step, so prefer the router (or rerun `resegment.py --audio` on the word JSON).
 
 本機聽寫預設會把前一段辨識出的文字帶進下一段（faster-whisper 的
 `condition_on_previous_text` 預設開）。逐字稿出現同一句一路往後重複、或某處聽錯之後
@@ -2120,6 +2236,8 @@ unrelated background objects.
 - 主要顏色不超過四種；交付前把封面縮到 320×180 看一次，主標仍要讀得出來。
 - 要裁成 1280×720 時，主標和臉離上下邊緣留空間，裁不下就改用補邊，不硬裁。
 - 參考頻道只拿來決定色票與構圖，頻道名不寫進提示詞。
+- 封面要放某個產品或服務的 logo 時，不讓生圖模型自己畫（常畫錯）：提示詞裡留一塊乾淨的
+  空位，生完再用官方 logo 檔合成上去，深色底要先確認 logo 看得清楚；使用前照該品牌的使用規範。
 - 系列封面固定用同一張人物基準照（角色設定接 `image-generator` 的個人資產索引）；主視覺定案後，每集只換文字與背景。
 - 定稿後交付資料夾只留 `cover.png`，落選候選與暫存圖移出或刪掉，免得上傳錯張。
 - Do not reuse an old generated cover as a likeness source. Use the original
@@ -2364,8 +2482,9 @@ Use this structure for `metadata.md`.
   `200_Reference/` 下的頻道或品牌說明）；有寫「像誰對誰說話」就照著寫。專案
   沒有設定時先問使用者一句要什麼口吻，並建議寫進專案，下次直接讀；不要只用
   「專業」「親切」這類形容詞自己猜。
-- **SEO 標籤分四組**：主題、方法／工具、目標觀眾、相關／競品；最後再給一行
-  「一次貼上」版本，用半形逗號 `,` 分隔、不加空白，可直接貼進 YouTube 標籤欄。
+- **SEO 標籤分四組**：主題、方法／工具、目標觀眾、相關／競品，合計約 15–20 個；
+  最後再給一行「一次貼上」版本，用半形逗號 `,` 分隔、不加空白，可直接貼進 YouTube
+  標籤欄。
 - **發布或上傳每次都要使用者確認**，這份檔案只準備內容，不代替使用者按發布。
 - **英文內容的字數換算**：上面的字數都是中文字數，英文要改用單字數算，否則
   文案會短得不自然：
@@ -2442,7 +2561,7 @@ Use this structure for `metadata.md`.
 - [ ] Cover readable on mobile（尺寸已量過、封面字已校對）
 - [ ] SRT uploaded
 - [ ] Description and chapters checked against the transcript
-- [ ] 影片中說「連結放在說明欄」的每個連結都已放進說明
+- [ ] 影片中說「連結放在說明欄」的每個連結都已放進說明，而且用沒登入的瀏覽器打得開（私人 repo、草稿頁觀眾會看到 404）
 - [ ] 播放清單已選
 - [ ] 社群貼文已排程或同步（發文前再問使用者一次）
 - [ ] Tags copied
@@ -2602,7 +2721,9 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/setup.md" <<'
 
 Install or repair the shared tools with LazyPack Item 34. Run
 `scripts/install_optional_video_tools.sh` for FFmpeg Full, ImageMagick,
-whisper.cpp, SenseVoice, and optional MacWhisper. Install the `audio-to-md`
+whisper.cpp（Homebrew `whisper-cpp` 與 q5 模型）, SenseVoice, and optional MacWhisper. 先跑 `--check` 唯讀看缺什麼（結束代碼 1
+代表有缺），`--help` 看用法；不帶參數才會真的安裝與下載，其他參數（含空字串、一次給兩個）一律以結束代碼 2 停下
+（2026-12-14 以前任何參數都會直接開始跑 Homebrew）。 Install the `audio-to-md`
 runtime with Item 33 when faster-whisper is needed. Do not create a
 project-local venv for these shared tools.
 
@@ -2621,7 +2742,11 @@ Codex conversation:
 For one-off verification before the new sandbox config is loaded, use a temp
 cache path such as `PYTHONPYCACHEPREFIX=/private/tmp/python-pycache`.
 
-- 長音檔要先壓縮才上傳 Groq，壓縮檔寫在系統暫存資料夾（`$TMPDIR`），所以沙盒必須讓它可寫；壓縮失敗時 `transcribe_groq.py` 以結束代碼 6 停下（原因可能是沒有 ffmpeg、暫存資料夾寫不進去，或來源壞掉、沒有音軌，看它印的錯誤），路由回報 `groq-compress-failed-see-log` 並改走本機。
+- 長音檔要先壓縮才上傳 Groq，壓縮檔寫在系統暫存資料夾（`$TMPDIR`），所以沙盒必須讓它可寫。
+  2026-12-14 用 codex-cli 0.177.3 的 `codex sandbox --permission-profile :workspace -C <資料夾> -- …`
+  （不經模型）實測：工作區權限下 `$TMPDIR`（`/var/folders/…/T`）與 `/tmp` 都寫得進去，家目錄被擋
+  （Operation not permitted）；Arry 本機的 Codex 預設權限是 `danger-full-access`，平常不會碰到這個限制。
+  另外，壓縮失敗時 `transcribe_groq.py` 以結束代碼 6 停下（原因可能是沒有 ffmpeg、暫存資料夾寫不進去，或來源壞掉、沒有音軌，看它印的錯誤），路由回報 `groq-compress-failed-see-log` 並改走本機。
 - 被沙盒擋住時，Agent 只回報需要哪一條設定（例如上面那行 writable root），改不改由使用者決定，不自己放寬權限。
 
 ## Groq API Key
@@ -2633,7 +2758,10 @@ Cloud transcription uses Groq Whisper. Accept either:
 
 Do not commit either value.
 
-- secrets 檔裡只放 key 本身一行，不要寫成 `GROQ_API_KEY=...`，也不要有空白檔：前綴會被當成 key 的一部分送出而得到 401。
+- secrets 檔裡只放 key 本身一行最穩。腳本也看得懂 `GROQ_API_KEY=…`、`export GROQ_API_KEY=…`、加引號、
+  行尾 `# 註解`、BOM，整段 `.env` 時只取 `GROQ_API_KEY` 那行；分隔只認等號（`GROQ_API_KEY:…` 不收）。
+  空檔、找不到那行、值裡有英數、底線、連字號、點以外的字元（空白、換行、引號、冒號…），都會在送出前
+  以結束代碼 5 停下，錯誤訊息只露出 key 前 4 碼。改完用 `transcribe_groq.py --check-key` 確認。
 - 環境變數優先於 secrets 檔。換了新 key 還是 401 時，先查 shell 有沒有殘留舊的 `GROQ_API_KEY`（`unset GROQ_API_KEY` 後重跑）。
 
 Formal transcription is Groq-first after the user/project has accepted cloud
@@ -2703,7 +2831,7 @@ ffmpeg -hide_banner -filters | grep -E 'subtitles|drawtext'
 fc-list :lang=zh-tw family | head -3   # 至少要有一個繁中字型；:lang=zh 會連簡中字型一起列
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/font_check.py"  # 印出 cjk_font=… 才算通過
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/font_widths.py"  # 量這個字型的字寬；量不到時燒字幕前的檢查會改用保守值
-python3 -c "import os, pathlib; p=pathlib.Path('~/.codex/secrets/groq_api_key').expanduser(); print('Groq key:', 'ok' if os.getenv('GROQ_API_KEY') or p.exists() else 'missing')"
+python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_groq.py" --check-key  # 印 Groq key: ok 才算；空值或格式不對以結束代碼 5 停下
 ```
 
 濾鏡檢查要同時看到 `subtitles` 與 `drawtext`。macOS 上一般的
@@ -2742,9 +2870,29 @@ Use this reference after a long video already has:
 - `100_Todo/drafts/<video-id>/<video-id>.cut.mp4`
 - `100_Todo/drafts/<video-id>/<video-id>.srt`
 
+## 只要短片、不交長片時
+
+上面兩個檔是「長片做完順手切短片」的前提。直播重播這類很長、只想切幾支短片的素材，
+可以不剪全片、不清全片字幕：
+
+- 直接對原片轉錄（字幕和原片在同一條時間軸），`clip_cut.py` 的 `--input-mp4`、
+  `--input-srt` 都給原片那一組；挑段、三個候選、使用者選定照下面做。
+- 清字與專有名詞確認只對切出來的 `short.srt` 做，步驟和長片一樣：`apply_vocab.py` 寫
+  `short.vocab.srt` → 清字寫 `short.cleaned.srt` → 確認表給使用者 → `short.clean.srt`，
+  再跑 `validate_srt.py --raw short.vocab.srt --clean short.clean.srt --video short.mp4`。
+- 原片很長時音檔大，Groq 會先壓縮；壓完仍超過上限就改走本機 faster-whisper（較慢）。
+
+## 完整教學片段（不是短影音）
+
+使用者指定「把講某個主題的那一整段抽出來」，長度超過兩分鐘、要當獨立影片上架時，切法
+照下面〈Cutting〉，但不套短片的規則：不設 120 秒上限（`clip_cut.py --max-duration` 給實際
+長度或用剪輯清單的 `limit_seconds`）、不加 `#Shorts`、說明與章節照長片的 metadata 寫，交付
+自檢用長片那份清單。中間要剪掉的直播互動（叫觀眾留言打字之類）照字幕段落邊界拿掉。
+
 ## Candidate Discovery
 
-Scan the SRT for highlight segments:
+Scan the SRT for highlight segments. 整份字幕從頭讀到尾再挑，不要只看開頭或抽幾段，
+亮點常在中後段的示範與結論裡：
 
 | Hook type | Signal |
 |---|---|
@@ -2862,6 +3010,7 @@ Short metadata differs from long-form metadata:
 - include `#Shorts` where relevant;
 - provide compact IG Reels / TikTok / Threads copy;
 - include a copyable tag list ending with `Shorts,短影片`;
+- 片中或字卡說「完整版看留言／說明欄」時，提醒使用者在短片留言置頂長片連結；
 - confirm title length, subtitles, cover, and publishing slot.
 
 ## Checks
@@ -2873,6 +3022,8 @@ Short metadata differs from long-form metadata:
   `--segments` 重跑 `clip_cut.py`（`short.srt` 會依新起點重算時間），再打開
   `short.srt` 把該段開頭殘留的字刪掉，讓字幕和畫面一致；推完重新量總長。
 - Keep 3-6 segments; too many fragments feel incoherent.
+- 長片字幕事後又改字（使用者確認了存疑詞、或發現錯字）時，切自那幾段的短片字幕與純文字也要
+  一起改，改完各自重跑 `validate_srt.py`；回報時列出改了哪幾支。
 - Verify output duration with `ffprobe`.
 - 直式版燒字幕前跑過 `subtitle_layout.py vertical-check` 且通過；轉完再實際抽一張
   畫面看，確認前景完整、字幕沒有被切到，也沒有落在平台介面會蓋住的位置。
@@ -2956,6 +3107,10 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/smart_cut.py" 
 - **檔案太大不好傳時另壓分享版**，原檔留著當母帶：
   `ffmpeg -i <剪好的檔> -c:v libx264 -crf 23 -preset medium -c:a aac -b:a 160k -movflags +faststart <名稱>_share.mp4`。
 
+**素材要先完整落地**：剛從網路或另一台電腦下載、剛複製進雲端同步資料夾的大檔，先等下載或
+同步完成（檔案大小隔幾秒不再變、`probe_media.py` 量到的片長和來源一致）再剪；長時間下載先存
+本機資料夾，完成後再搬進專案，免得同步程式在寫入途中搬走半個檔。
+
 ## Default Command
 
 ```bash
@@ -2997,6 +3152,12 @@ Tuning:
 - Confirm `auto-editor --version` resolves to the shared maintained release,
   not an older user-level Python installation.
 - Confirm the output duration is shorter but still natural.
+- **剪掉超過一半要先查證**：腳本會印 `[CHECK]`。比例高不一定是剪過頭，原片可能本來就有
+  很多示範等待或換場空檔；也可能是門檻太高把小聲的字吃掉。先試聽開頭、中段、結尾，轉錄後
+  算每分鐘字數，和這位講者其他片子比（同一人語速通常很穩定），句子完整、語速正常才往下。
+  背景噪音高時 `silencedetect` 可能一段靜音都找不到，不能拿它來判斷，改用語速。
+- 使用者已經自己剪好、不要去靜音時不跑這支：把定稿複製成 `<video-id>.cut.mp4` 照常往下，
+  轉字幕一定要在影片不會再動之後。
 - Confirm the output still has both video and audio streams:
   `ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,duration <file>`.
 - Listen to the first 20-30 seconds before continuing to transcription when the
@@ -3012,7 +3173,8 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/source-adapta
 # Source Adaptation
 
 Detailed provenance and comparison commits are maintained in the private
-upstream registry rather than the portable package.
+upstream registry rather than the portable package. 改寫自 MIT 上游的腳本與授權全文
+見技能根目錄的 `NOTICE.md`、`LICENSE`（2026-12-14 補上；之前少了這兩個檔）。
 
 ## Kept
 
@@ -3066,6 +3228,25 @@ fontconfig 找字型與方框字檢查、封面與 metadata 規則、非互動�
 燒字幕前的超出畫面閘門與轉直式前的字幕安全區檢查（`subtitle_layout.py`）、本機聽寫
 `--fresh-context` 開關（預設不開）。不跟的部分：本機聽寫優先、直式一律置中裁切、
 它自己的字幕繪製與預覽伺服器。
+
+2026-12-14 補齊（上游四個 repo 沒有新 commit，逐條核對流程有沒有真的執行）：靜音留白
+原本只會修剪顯示延長的部分，正常流程裡從來不改時間碼，改成上游 2026-08-25 修正後的做法
+（下一段等聲音回來才出現、結束時間不往前縮），另加「靜音不能蓋過下一段第一個字」的保護；
+`validate_srt.py --video` 擋下對原片轉錄的字幕；英文規則改到更長英文字時列出來；確認表自動
+標出重複段與稀疏段；`srt_to_txt.py` 段落過長提醒補標點；`smart_cut.py` 剪掉超過一半要查證；
+`semantic_subtitles.py --dump` 附停頓記號；Groq key 檔誤寫成 `GROQ_API_KEY=…` 也能讀、HTTP 400
+有自己的原因字串；影片已剪好時略過去靜音、只要短片時不剪全片的分支。
+同日獨立審查後修正（1.1.1）：靜音留白容許 Whisper 尾字多算 0.35 秒內（靜音大半在結束之後才算）、
+片頭靜音、沒有逐字時間時不做、`semantic_subtitles.py --audio` 同一套留白、`silencedetect` 起點終點配不上
+就報錯；重複段改比前 6 段（抓 A、B、A、B）、稀疏段從上一段結束算起；英文規則誤傷提示逐段判斷且數字
+也算；Groq key 只取一個合法值（整段 .env、export、引號、BOM），空白換行就停、所有錯誤訊息遮成前 4 碼，
+新增 `--check-key`；本機聽寫後段失敗改走 MacWhisper 時移除失敗那一輪的 words JSON；安裝腳本每個參數都
+檢查、安裝本體也裝 whisper.cpp。
+第二次審查後（1.1.2）：上一段的結束最多只延 0.35 秒（背景音樂不再讓字幕掛到音樂結束）、同一交界
+好幾段靜音逐段看；key 先處理引號（引號後面只能接 `#` 註解），沒有引號才去行尾註解，只收英數底線連字號點；讀 HTTP 錯誤內容斷線時照狀態碼
+判斷；`GPT-4o`、`Node.js` 這種連字號點號名稱也提示；`--check` 不把自己的 whisper-cli 轉接當成已安裝；
+本機後段失敗的原因字串不再寫成聽寫失敗；silencedetect 接受科學記號。
+第三次驗證後（1.1.3）：`whisper-cli` 用 `-ef` 比對、沿 PATH 逐一找；Groq key 一定要 `gsk_` 開頭（別家服務的 key 不送出）；後段被訊號結束時結束碼記成 128＋訊號；以 `-`／`.` 起訖的詞彙規則也檢查誤傷；只認 silencedetect 自己的輸出行；找不到靜音時建議的門檻改成目前門檻＋5 dB；五支腳本補 `from __future__ import annotations`，macOS 內建 Python 3.9 也能啟動；`transcribe_preferred.py` 開跑時把上一次的逐字 JSON 改名成 `.prev.json` 留著，不刪；`validate_srt.py`、`resegment.py` 找不到輸入檔時印說明不印 traceback。
 
 ## Codex Adaptation
 
@@ -3223,6 +3404,9 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/vocabulary.ex
 # 由上往下依序套用：長詞、特定詞放前面，短的通用詞放最後，免得短詞先把長詞改壞。
 # 替換分大小寫：github=>GitHub 不會改到 Github 或 GITHUB。大小寫錯的寫法要各寫一條，
 # 例如下面 GitHub 的三行；跑完第一份字幕看還有沒有漏網的寫法再補。
+# 規則沒有詞界：Cloud=>Claude 會把 Cloudflare 改成 Claudeflare。跑完 apply_vocab.py 會在
+# [CHECK] 列出這種改到更長英文字的地方；真的改錯就在下面補一條還原（Claudeflare=>Cloudflare），
+# 或把規則寫成更長、更特定的詞（Cloud Code=>Claude Code）。
 
 # 工具與產品名（聽寫常拆字或拆成兩個詞；依你的領域增刪）
 Git Hub=>GitHub
@@ -3252,7 +3436,11 @@ references/vocabulary.example.md，可複製到專案的 200_Reference/vocabular
   python3 apply_vocab.py <in.srt> --out <out.srt> --vocab 200_Reference/vocabulary.md
 
 替換後會列出「英文詞可能被切在兩段之間」的位置，供人工確認；不自動合併。
+英文規則命中在同一段裡更長的英文字或英數混合字裡（例如 Cloud=>Claude 改到 Cloudflare、
+GPT=>GPT-5 改到 GPT4o，連字號或點號連起來的 GPT-4o、Node.js 也算）也會列出來：規則沒有詞界，這種誤傷不會報錯，要人工看過再決定補一條還原
+規則或改寫成更長的詞。只看同一段，段尾和下一段開頭碰在一起不算。
 """
+from __future__ import annotations
 import argparse
 import re
 import sys
@@ -3379,11 +3567,61 @@ def _split_replacement(new_text: str, owner_runs: list[tuple[int, int]]) -> list
     return result
 
 
+def _is_word_char(character: str) -> bool:
+    """英文字母與數字都算字的一部分（GPT4o 是一個字，GPT 規則改到它也要提醒）。"""
+    return character.isascii() and character.isalnum()
+
+
+NAME_JOINERS = "-."   # 夾在英數之間的連字號、點號把名稱連成一個（GPT-4o、Node.js）
+
+
+def inside_longer_word(text: str, match_at: int, old: str, owners: list[int] | None = None) -> str | None:
+    """英文規則的命中處和前後的英數字連在一起時，回傳整個名稱（Cloudflare、GPT4o、GPT-4o、Node.js），否則回傳 None。
+
+    直接黏著英數字，或隔一個連字號／點號再接英數字，都算同一個名稱（句尾的點後面沒有英數字，不算）。
+    owners 是每個字屬於第幾段：只看同一段裡的前後字，段尾的 Cloud 和下一段開頭的 Code 不算黏在一起。
+    """
+    end = match_at + len(old)
+
+    def same_segment(index: int, anchor: int) -> bool:
+        return owners is None or owners[index] == owners[anchor]
+
+    def joined(index: int, step: int, anchor: int) -> bool:
+        """text[index] 這一側是否接著同一段的英數字（可以隔一個連字號或點號）。"""
+        if not (0 <= index < len(text)) or not same_segment(index, anchor):
+            return False
+        if _is_word_char(text[index]):
+            return True
+        beyond = index + step
+        return (text[index] in NAME_JOINERS and 0 <= beyond < len(text)
+                and same_segment(beyond, anchor) and _is_word_char(text[beyond]))
+
+    def touches(index: int, anchor: int) -> bool:
+        """A rule that itself starts or ends with - or . ("Node." => …) continues into the
+        next word character on that side: Node.js is one name."""
+        return (0 <= index < len(text) and same_segment(index, anchor) and _is_word_char(text[index]))
+
+    left_joined = (joined(match_at - 1, -1, match_at) if _is_word_char(old[0])
+                   else old[0] in NAME_JOINERS and touches(match_at - 1, match_at))
+    right_joined = (joined(end, 1, end - 1) if _is_word_char(old[-1])
+                    else old[-1] in NAME_JOINERS and touches(end, end - 1))
+    if not (left_joined or right_joined):
+        return None
+    left, right = match_at, end
+    while joined(left - 1, -1, match_at):
+        left -= 1 if _is_word_char(text[left - 1]) else 2
+    while joined(right, 1, end - 1):
+        right += 1 if _is_word_char(text[right]) else 2
+    return text[left:right]
+
+
 def _replace_joined_text(
     joined_text: str,
     owners: list[int],
     replacements: list[tuple[str, str]],
+    notes: list[tuple[int, str, str, str]] | None = None,
 ) -> tuple[str, list[int]]:
+    """notes 給了 list 時，英文規則改到更長英文字的地方會記成 (段序號, 原本的整個字, 舊, 新)。"""
     for old, new in replacements:
         if not old:
             continue
@@ -3403,6 +3641,10 @@ def _replace_joined_text(
                 cursor = match_at + len(old)
                 match_at = joined_text.find(old, cursor)
                 continue
+            if notes is not None:
+                longer_word = inside_longer_word(joined_text, match_at, old, owners)
+                if longer_word:
+                    notes.append((matched_owners[0], longer_word, old, new))
             for owner_index, part in _split_replacement(new, owner_runs):
                 output_parts.append(part)
                 output_owners.extend([owner_index] * len(part))
@@ -3415,10 +3657,11 @@ def _replace_joined_text(
     return joined_text, owners
 
 
-def apply_across_blocks(bodies: list[str], replacements: list[tuple[str, str]]) -> list[str]:
+def apply_across_blocks(bodies: list[str], replacements: list[tuple[str, str]],
+                        notes: list[tuple[int, str, str, str]] | None = None) -> list[str]:
     joined_text = "".join(bodies)
     owners = [owner_index for owner_index, body in enumerate(bodies) for _ in body]
-    joined_text, owners = _replace_joined_text(joined_text, owners, replacements)
+    joined_text, owners = _replace_joined_text(joined_text, owners, replacements, notes)
 
     updated_bodies = [[] for _ in bodies]
     for character, owner_index in zip(joined_text, owners):
@@ -3477,7 +3720,8 @@ def process_srt(src: Path, dst: Path, vocab_path: Path | None = None,
         identifiers.append(lines[0].strip())
 
     original_bodies = list(bodies)
-    updated_bodies = apply_across_blocks(bodies, replacements)
+    inside_notes: list[tuple[int, str, str, str]] = []
+    updated_bodies = apply_across_blocks(bodies, replacements, inside_notes)
     for identifier, old, new in scoped_rules:
         if identifier not in identifiers:
             raise ValueError(f"段號 {identifier} 不存在，未寫入輸出")
@@ -3497,6 +3741,11 @@ def process_srt(src: Path, dst: Path, vocab_path: Path | None = None,
     dst.write_text("".join(output), encoding="utf-8")
     print(f"[OK] 輸出 {dst}")
     print(f"     {n_replaced} 段有替換")
+    if inside_notes:
+        print(f"[CHECK] {len(inside_notes)} 處英文規則改到了更長的英文字裡，請人工確認（規則沒有詞界，"
+              "改錯了就在後面補一條還原規則，或把規則改寫成更長、更特定的詞）：")
+        for owner_index, longer_word, old, new in inside_notes:
+            print(f"     段 {identifiers[owner_index]}：「{longer_word}」被規則 {old}=>{new} 改到")
     fragments = split_english_fragments(identifiers, updated_bodies)
     if fragments:
         print(f"[CHECK] {len(fragments)} 處英文可能被切在兩段之間，請人工確認（不自動合併）：")
@@ -5411,10 +5660,99 @@ INSTALL_MACWHISPER="${INSTALL_MACWHISPER:-1}"
 FORCE_MACWHISPER_UPDATE="${FORCE_MACWHISPER_UPDATE:-0}"
 SENSEVOICE_TAG_PREFIX="runtime-llamacpp-"
 WHISPER_MODEL_NAME="ggml-large-v3-turbo-q5_0.bin"
+WHISPER_CLI_BREW="${WHISPER_CLI_BREW:-/opt/homebrew/opt/whisper-cpp/bin/whisper-cli}"
 
 log() {
   printf '[video-tools] %s\n' "$*"
 }
+
+# The real whisper-cli program: the Homebrew build, or another one on PATH that is not our own
+# wrapper in $PYTHON_TOOLS_HOME/bin (that wrapper only forwards, so finding it proves nothing).
+# Used by both --check and write_wrappers so they agree. Prints the path, or nothing.
+find_whisper_cli() {
+  if [ -x "$WHISPER_CLI_BREW" ]; then
+    printf '%s\n' "$WHISPER_CLI_BREW"
+    return
+  fi
+  # Every whisper-cli on PATH, in order, skipping our wrapper however its folder is spelled
+  # (-ef compares the file itself: ~/.local/share/agent-tools/python-tools is the same folder).
+  local candidate
+  while IFS= read -r candidate; do
+    [ -n "$candidate" ] || continue
+    if [ -e "$PYTHON_TOOLS_HOME/bin/whisper-cli" ] && [ "$candidate" -ef "$PYTHON_TOOLS_HOME/bin/whisper-cli" ]; then
+      continue
+    fi
+    printf '%s\n' "$candidate"
+    return
+  done < <(type -ap whisper-cli 2>/dev/null || true)
+}
+
+usage() {
+  cat <<'USAGE'
+Usage: install_optional_video_tools.sh [--check | --help]
+
+  (no option)  Install or update FFmpeg Full + ImageMagick + whisper.cpp (+ MacWhisper) with
+               Homebrew, the SenseVoice runtime and model, the whisper.cpp q5 model, then write
+               the command wrappers. Downloads several hundred MB the first time.
+  --check      Read-only: report whether everything the install step provides is present.
+               Installs nothing. Exit 0 when nothing is missing, 1 otherwise.
+  --help, -h   Show this help.
+
+Only one of these may be given. Anything else (an empty string, an unknown option, or a
+second argument) stops with exit code 2 before anything is installed.
+USAGE
+}
+
+check_tools() {
+  missing=0
+  report() {
+    if [ "$2" = "ok" ]; then log "ok       $1"; else log "missing  $1"; missing=$((missing + 1)); fi
+  }
+  # read the whole list first: under pipefail, `ffmpeg | grep -q` fails when grep exits early
+  filters=""
+  if command -v ffmpeg >/dev/null 2>&1; then filters="$(ffmpeg -hide_banner -filters 2>/dev/null || true)"; fi
+  if grep -q ' subtitles ' <<<"$filters" && grep -q ' drawtext ' <<<"$filters"; then
+    report "ffmpeg with subtitles + drawtext filters" ok
+  else
+    report "ffmpeg with subtitles + drawtext filters (FFmpeg Full)" missing
+  fi
+  if command -v magick >/dev/null 2>&1; then report "ImageMagick (magick)" ok; else report "ImageMagick (magick)" missing; fi
+  if [ -n "$(find_whisper_cli)" ]; then
+    report "whisper.cpp (whisper-cli)" ok
+  else
+    report "whisper.cpp (whisper-cli)" missing
+  fi
+  if [ -f "$WHISPER_CPP_HOME/models/$WHISPER_MODEL_NAME" ]; then report "whisper.cpp model $WHISPER_MODEL_NAME" ok
+  else report "whisper.cpp model $WHISPER_MODEL_NAME" missing; fi
+  if [ -x "$SENSEVOICE_HOME/bin/sensevoice-cli" ]; then report "SenseVoice runtime" ok; else report "SenseVoice runtime" missing; fi
+  for model_file in sensevoice-small-q8.gguf fsmn-vad.gguf; do
+    if [ -f "$SENSEVOICE_HOME/models/$model_file" ]; then report "SenseVoice model $model_file" ok
+    else report "SenseVoice model $model_file" missing; fi
+  done
+  if [ -x /Applications/MacWhisper.app/Contents/MacOS/mw ]; then report "MacWhisper CLI (optional)" ok
+  else log "absent   MacWhisper CLI (optional, not counted)"; fi
+  log "check done: $missing missing"
+  [ "$missing" -eq 0 ]
+}
+
+if [ "$#" -gt 1 ]; then
+  echo "Too many arguments: only one of --check or --help is allowed" >&2
+  usage >&2
+  exit 2
+fi
+if [ "$#" -eq 1 ]; then
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --check)
+      if check_tools; then exit 0; else exit 1; fi
+      ;;
+    *)
+      echo "Unknown option: '$1'" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+fi
 
 sha256_check() {
   expected="$1"
@@ -5505,7 +5843,7 @@ install_macos_tools() {
     echo "Homebrew is required on macOS." >&2
     exit 1
   fi
-  brew install ffmpeg-full imagemagick
+  brew install ffmpeg-full imagemagick whisper-cpp
   if [ "$INSTALL_MACWHISPER" = "1" ]; then
     if brew list --cask macwhisper >/dev/null 2>&1; then
       brew upgrade --cask macwhisper || true
@@ -5581,15 +5919,7 @@ SH
       chmod +x "$PYTHON_TOOLS_HOME/bin/$command_name"
     done
   fi
-  whisper_path=""
-  if [ -x /opt/homebrew/opt/whisper-cpp/bin/whisper-cli ]; then
-    whisper_path="/opt/homebrew/opt/whisper-cpp/bin/whisper-cli"
-  elif command -v whisper-cli >/dev/null 2>&1; then
-    candidate="$(command -v whisper-cli)"
-    if [ "$candidate" != "$PYTHON_TOOLS_HOME/bin/whisper-cli" ]; then
-      whisper_path="$candidate"
-    fi
-  fi
+  whisper_path="$(find_whisper_cli)"
   if [ -n "$whisper_path" ]; then
     cat > "$PYTHON_TOOLS_HOME/bin/whisper-cli" <<SH
 #!/usr/bin/env bash
@@ -6521,6 +6851,9 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/resegment.py" <<
   1. 以 **所有 words** 為基準做單趟掃描（不再按 segment 過濾，避免丟字）。
   2. segment.end 當作「偏好切點」提示（通常是 Whisper 判斷的自然句末）。
   3. 切點優先序：強標點 > segment 邊界 > 弱標點 > 硬切（往回找標點）。
+  4. 給 --audio（同一條時間軸的音訊或影片）時用 ffmpeg silencedetect 做靜音留白：
+     一段講完後的真實停頓裡不顯示下一段，等聲音回來才出現；每段的結束時間不往前縮。
+     沒有逐字時間（只有 segment）時不做，避免把下一段挪到幾乎消失。
 """
 import argparse
 import json
@@ -6737,6 +7070,38 @@ def chunk_to_entry(buf):
     return buf[0]["start"], buf[-1]["end"], text
 
 
+# Only silencedetect's own lines ("[Parsed_silencedetect_0 @ 0x…] silence_start: 1.2"): a title or comment in
+# the source's metadata that happens to read "silence_end: 2.5" is printed to the same log.
+SILENCE_EVENT = re.compile(
+    r"\[[^\]\n]*silencedetect[^\]\n]*\]\s*silence_(start|end): (-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)")
+
+
+def parse_silences(ffmpeg_log: str):
+    """把 silencedetect 的文字輸出依出現順序配成 (起點, 終點)；最後只有起點時終點記成無限大。
+
+    起點、終點必須一前一後交錯出現，配不上（連續兩個起點、沒有起點的終點、終點早於起點）就丟
+    RuntimeError，不要默默錯配。數字可能是負的（檔頭就是靜音時偶爾出現 -0.01 這種值），
+    也可能是科學記號（6.25e-05）。
+    """
+    silences, pending = [], None
+    for kind, value in SILENCE_EVENT.findall(ffmpeg_log):
+        seconds = float(value)
+        if kind == "start":
+            if pending is not None:
+                raise RuntimeError(f"silencedetect 連續兩個起點（{pending} 與 {seconds}），配不起來")
+            pending = seconds
+        else:
+            if pending is None:
+                raise RuntimeError(f"silencedetect 的終點 {seconds} 前面沒有起點，配不起來")
+            if seconds < pending:
+                raise RuntimeError(f"silencedetect 的終點 {seconds} 早於起點 {pending}")
+            silences.append((pending, seconds))
+            pending = None
+    if pending is not None:
+        silences.append((pending, float("inf")))
+    return silences
+
+
 def detect_silence(audio_path: Path, noise_db: int = -35, min_dur: float = 0.25):
     command = [
         "ffmpeg", "-hide_banner", "-i", str(audio_path), "-vn", "-af",
@@ -6745,36 +7110,122 @@ def detect_silence(audio_path: Path, noise_db: int = -35, min_dur: float = 0.25)
     result = subprocess.run(command, capture_output=True, text=True, errors="replace", check=False)
     if result.returncode:
         raise RuntimeError(result.stderr.strip() or f"ffmpeg exit {result.returncode}")
-    starts = [float(value) for value in re.findall(r"silence_start: ([\d.]+)", result.stderr)]
-    ends = [float(value) for value in re.findall(r"silence_end: ([\d.]+)", result.stderr)]
-    silences = list(zip(starts, ends))
-    if len(starts) > len(ends):
-        silences.append((starts[-1], float("inf")))
-    return silences
+    return parse_silences(result.stderr)
 
 
-def adjust_entries_to_silence(entries, silence_periods, speech_bounds=None):
-    if not entries or not silence_periods:
-        return entries
+SILENCE_EDGE_TOLERANCE = 0.05   # 靜音起點落在上一段結束後這麼多秒內（或下一段開始後這麼多秒內）都算數
+TAIL_OVERSHOOT = 0.35           # Whisper 常把最後一個字的結束算進停頓裡；靜音起點最多可以早這麼多秒
+MAX_END_EXTENSION = 0.35        # 上一段的結束最多往後延這麼久；靜音離得更遠（中間是音樂、環境音）就不延
+MIN_SHIFTED_DISPLAY = 0.3       # 往後挪之後至少還要顯示這麼久，不夠就不挪
+NO_SILENCE_WARN_ENTRIES = 10    # 這麼多段字幕卻找不到任何靜音，多半是偵測沒作用
+
+
+def is_boundary_pause(end: float, next_start: float, silence_start: float, silence_end: float) -> bool:
+    """這段靜音是不是「上一段講完、下一段還沒開口」的停頓，而不是句子裡的換氣。
+
+    - 起點最晚只能到下一段開始後 0.05 秒；
+    - 起點早於這段的結束時，最多早 0.35 秒（Whisper 尾字常多算 0.1–0.3 秒），而且靜音的大半要
+      落在結束之後：大半落在這段裡面、或在這段裡面就結束的，是句中換氣，不算。
+    """
+    if silence_start > next_start + SILENCE_EDGE_TOLERANCE:
+        return False
+    lead = end - silence_start
+    if lead <= SILENCE_EDGE_TOLERANCE:
+        return True
+    return lead <= TAIL_OVERSHOOT and silence_end - end >= lead
+
+
+def delayed_start(start: float, end: float, first_end: float, silence_end: float):
+    """靜音結束早於這段第一個字的結束、挪完還剩至少 0.3 秒時，回傳新的開始時間；否則回傳 None。"""
+    if (start < silence_end < float("inf") and silence_end < first_end
+            and end - silence_end >= MIN_SHIFTED_DISPLAY):
+        return silence_end
+    return None
+
+
+def adjust_entries_to_silence(entries, silence_periods, first_word_ends=None):
+    """靜音留白：一段講完之後若真的有一段靜音，下一段字幕等到聲音回來才出現。
+
+    Whisper 的 word 時間常把停頓算進下一句第一個字，字幕就會在還沒開口時先跳出來。做法：
+    - 只用「上一段講完、下一段開口前」的停頓（判斷見 is_boundary_pause）；句子裡的換氣不理，
+      每段的結束時間也絕不往前縮。
+    - 下一段的開始挪到靜音結束，但只在靜音結束早於下一段第一個字的結束、而且挪完還剩
+      至少 0.3 秒時才挪：靜音一路蓋過第一個字，代表 silencedetect 和 Whisper 對「從哪裡開口」
+      看法不同（常是小聲的字被當成靜音），這時保留原時間。
+    - 這段的結束可以往後延到靜音起點（停頓前還有尾音時字幕多留一下），最多延 0.35 秒、不超過
+      下一段的開始；靜音離得更遠（中間是音樂或環境音）就不延，免得字幕掛著蓋過整段音樂。
+    - 同一個交界有好幾段靜音時逐段看：沒有造成任何調整的那段不算數，繼續看下一段。
+    - 第一段也一樣：片頭的靜音蓋過它的開始時，等聲音出來才出現。
+    回傳 (調整後的清單, 往後挪的段數)。first_word_ends 是每段第一個字的結束時間；
+    沒有逐字時間時傳 None，改用該段的結束時間當上限（resegment.py 本身在這種情況不呼叫它）。
+    """
     adjusted = list(entries)
-    speech_bounds = speech_bounds or [(entry[0], entry[1]) for entry in entries]
-    if len(speech_bounds) != len(entries):
-        raise ValueError("每段必須有對應的語音邊界")
-    for entry_index, (start, end, text) in enumerate(adjusted):
-        speech_end = speech_bounds[entry_index][1]
-        for silence_start, silence_end in silence_periods:
-            if not speech_end <= silence_start < end or silence_end <= silence_start:
-                continue
-            new_end = max(speech_end, start + 0.2, min(end, silence_start))
-            adjusted[entry_index] = (start, new_end, text)
-            if entry_index + 1 < len(adjusted) and silence_end < float("inf"):
-                next_start, next_end, next_text = adjusted[entry_index + 1]
-                next_speech_start = speech_bounds[entry_index + 1][0]
-                shifted_start = min(next_speech_start, max(next_start, silence_end))
-                if shifted_start < next_end:
-                    adjusted[entry_index + 1] = (shifted_start, next_end, next_text)
+    if not adjusted or not silence_periods:
+        return adjusted, 0
+    if first_word_ends is not None and len(first_word_ends) != len(adjusted):
+        raise ValueError("每段必須有對應的第一個字結束時間")
+
+    def first_end_of(index):
+        return first_word_ends[index] if first_word_ends is not None else adjusted[index][1]
+
+    shifted = 0
+    first_start, first_stop, first_text = adjusted[0]
+    for silence_start, silence_end in silence_periods:
+        if silence_start > first_start + SILENCE_EDGE_TOLERANCE:
             break
-    return adjusted
+        moved = delayed_start(first_start, first_stop, first_end_of(0), silence_end)
+        if moved is not None:
+            adjusted[0] = (moved, first_stop, first_text)
+            shifted += 1
+            break
+    for index in range(len(adjusted) - 1):
+        start, end, text = adjusted[index]
+        next_start, next_end, next_text = adjusted[index + 1]
+        new_end, new_next_start = end, next_start
+        for silence_start, silence_end in silence_periods:
+            if not is_boundary_pause(end, next_start, silence_start, silence_end):
+                continue
+            if new_next_start == next_start:
+                moved = delayed_start(next_start, next_end, first_end_of(index + 1), silence_end)
+                if moved is not None:
+                    new_next_start = moved
+                    shifted += 1
+            if new_end == end and silence_start - end <= MAX_END_EXTENSION:
+                new_end = max(end, silence_start)
+            if new_next_start != next_start:
+                break                      # 下一段已經挪好，後面的靜音不用再看
+        new_end = max(end, min(new_end, new_next_start))
+        adjusted[index] = (start, new_end, text)
+        adjusted[index + 1] = (new_next_start, next_end, next_text)
+    return adjusted, shifted
+
+
+def apply_silence_gaps(entries, first_word_ends, audio: Path, silence_db: int, silence_dur: float,
+                       script_name: str = "resegment.py"):
+    """resegment.py 與 semantic_subtitles.py 共用：偵測靜音並做留白，印出做了什麼。
+
+    script_name 是呼叫它的那支腳本，零段靜音時的建議才會叫人重跑同一支。
+    """
+    if not audio.is_file():
+        print(f"[WARN] 找不到音訊／影片 {audio}，略過靜音對齊")
+        return entries
+    if first_word_ends is None:
+        print("[INFO] 沒有逐字時間（只有 segment），略過靜音留白：段落時間太粗，挪了可能讓下一段幾乎看不到")
+        return entries
+    try:
+        silence_periods = detect_silence(audio, silence_db, silence_dur)
+    except (OSError, RuntimeError) as exc:
+        print(f"[WARN] 靜音偵測失敗，保留原時間碼：{exc}")
+        return entries
+    entries, shifted = adjust_entries_to_silence(entries, silence_periods, first_word_ends)
+    print(f"[INFO] 偵測到 {len(silence_periods)} 段靜音，{shifted} 段字幕改成等聲音回來才出現")
+    if not silence_periods and len(entries) >= NO_SILENCE_WARN_ENTRIES:
+        # A higher threshold (closer to 0 dB) counts louder background noise as silence.
+        hint = (f"噪音大的素材用同樣的輸入直接重跑 {script_name} 加 --silence-db {silence_db + 5}"
+                if silence_db + 5 <= -20 else "門檻已經很高，先聽一下素材是不是整段都有音樂或噪音")
+        print(f"[WARN] {len(entries)} 段字幕卻一段靜音都沒找到：背景噪音高過 {silence_db} dB，"
+              f"或 ffmpeg 的輸出格式變了，這次沒有做靜音留白（字幕照逐字時間輸出）；{hint}")
+    return entries
 
 
 def write_srt(entries, out: Path) -> None:
@@ -6819,6 +7270,7 @@ def main() -> int:
     words = data.get("words") or []
     segments = data.get("segments") or []
 
+    first_word_ends = None
     if not words:
         if not segments:
             sys.exit("[ERR] JSON 無 words 也無 segments")
@@ -6830,23 +7282,16 @@ def main() -> int:
     else:
         chunks = resegment(words, segments)
         entries = [chunk_to_entry(c) for c in chunks]
+        first_word_ends = [float(chunk[0]["end"]) for chunk in chunks]
 
     all_text_in = re.sub(r"\s+", "", "".join(word["word"] for word in words))
     all_text_out = re.sub(r"\s+", "", "".join(entry[2] for entry in entries))
     if words and all_text_in != all_text_out:
-        raise ValueError("切段前後文字不同，拒絕寫入字幕")
+        print("[ERR] 切段前後文字不同，拒絕寫入字幕（逐字 JSON 的文字和段落對不上）", file=sys.stderr)
+        return 1
 
     if args.audio:
-        if not args.audio.is_file():
-            print(f"[WARN] 找不到音訊／影片 {args.audio}，略過靜音對齊")
-        else:
-            try:
-                silence_periods = detect_silence(args.audio, args.silence_db, args.silence_dur)
-            except (OSError, RuntimeError) as exc:
-                print(f"[WARN] 靜音偵測失敗，保留原時間碼：{exc}")
-            else:
-                print(f"[INFO] 偵測到 {len(silence_periods)} 段靜音")
-                entries = adjust_entries_to_silence(entries, silence_periods)
+        entries = apply_silence_gaps(entries, first_word_ends, args.audio, args.silence_db, args.silence_dur)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     write_srt(entries, args.out)
@@ -6869,13 +7314,19 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_
 #!/usr/bin/env python3
 """以專案詞表列出待確認字幕，唯讀產生 Markdown，不自動判定錯字。
 
-加 --auto 會另外逐段列出英文字詞與數字（產品名、版本、金額、日期常在這裡出錯）。
+加 --auto 會另外逐段列出英文字詞與數字（產品名、版本、金額、日期常在這裡出錯），以及兩種聽寫怪象：
+- 重複段：和前面 6 段內某一段一字不差（不算標點空白；隔段比對時至少 4 個字）。Whisper 卡住時會把
+  同一句往後複製好幾次，被斷句切開後會變成 A、B、A、B 交錯出現，只比上一段抓不到。
+- 稀疏段：從上一段結束到這段結束隔了 4 秒以上，這段卻只有兩個字以內（常是被拆開的英文詞或代號）。
+  從上一段結束算起，靜音留白把開始時間往後挪之後照樣抓得到。
+這兩種不能清成空段，要看前後文決定怎麼改。
 人名、組織名與中文產品名機器抓不準，仍要由 Agent 逐段讀過補進表格，再交給使用者確認。
 
 報表頂端有一格「全部無誤（no_changes）」：使用者看完覺得每一列都不用改時，把 [ ] 改成
 [x] 就好，不必逐列填。用 --check <報表> 讀回使用者填好的結果：no_changes 或 has_changes
 結束代碼 0（可以接續），沒填、勾了又填修正、或本次未審查結束代碼 3（要停下來問）。
 """
+from __future__ import annotations
 
 import argparse
 from pathlib import Path
@@ -6887,6 +7338,35 @@ NO_CHANGES_LABEL = "全部無誤（no_changes）"
 NO_CHANGES_LINE = re.compile(r"^\s*- \[([ xX])\] " + re.escape(NO_CHANGES_LABEL), re.MULTILINE)
 NOT_RUN_STATUS = "未載入詞表，本次未審查，不能判為沒有疑慮。"
 EXIT_STOP = 3
+TIMECODE = re.compile(r"(\d+):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d+):(\d{2}):(\d{2})[,.](\d{3})")
+SPARSE_SECONDS = 4.0   # 從上一段結束到這段結束這麼久，卻只有兩個字以內，就列出來看
+SPARSE_CHARS = 2
+REPEAT_WINDOW = 6      # 重複段往前比對幾段
+REPEAT_MIN_CHARS_APART = 4   # 不相鄰的重複至少要這麼多字才算，免得「對啊」這種短句一直被標
+SPOKEN = re.compile(r"[\w]", re.UNICODE)
+
+
+def spoken_text(body: str) -> str:
+    """去掉空白與標點，只留字，用來比對重複段與計算字數。"""
+    return "".join(SPOKEN.findall(body)).casefold()
+
+
+def timecode_bounds(line: str) -> tuple[float, float] | None:
+    match = TIMECODE.search(line)
+    if not match:
+        return None
+    h1, m1, s1, ms1, h2, m2, s2, ms2 = (int(value) for value in match.groups())
+    return (h1 * 3600 + m1 * 60 + s1 + ms1 / 1000), (h2 * 3600 + m2 * 60 + s2 + ms2 / 1000)
+
+
+def repeated_from(spoken: str, recent: list[tuple[str, str]]) -> str | None:
+    """在最近幾段裡找一字不差的同一句，回傳那一段的段號（找最近的）；沒有就回傳 None。"""
+    if len(spoken) < 2:
+        return None
+    for distance, (number, earlier) in enumerate(reversed(recent), 1):
+        if earlier == spoken and (distance == 1 or len(spoken) >= REPEAT_MIN_CHARS_APART):
+            return number
+    return None
 
 
 def read_terms(path: Path | None, explicit: list[str]) -> list[str]:
@@ -6908,14 +7388,29 @@ def auto_candidates(body: str) -> list[str]:
 
 def review_rows(content: str, terms: list[str], auto: bool = False) -> list[tuple[str, str, str, list[str]]]:
     rows = []
+    recent: list[tuple[str, str]] = []
+    previous_end = None
     for block in re.split(r"\r?\n\s*\r?\n", content):
         lines = block.splitlines()
         if len(lines) < 3 or "-->" not in lines[1]:
             continue
         body = " ".join(lines[2:])
         matches = [term for term in terms if term.casefold() in body.casefold()]
+        bounds = timecode_bounds(lines[1])
         if auto:
             matches += auto_candidates(body)
+            spoken = spoken_text(body)
+            earlier = repeated_from(spoken, recent)
+            if earlier is not None:
+                matches.append(f"重複:和第 {earlier} 段相同")
+            if bounds is not None:
+                slot_start = bounds[0] if previous_end is None else min(bounds[0], previous_end)
+                slot = bounds[1] - slot_start
+                if slot >= SPARSE_SECONDS and len(spoken) <= SPARSE_CHARS:
+                    matches.append(f"稀疏:{slot:.1f} 秒只有 {len(spoken)} 字")
+            recent = (recent + [(lines[0].strip(), spoken)])[-REPEAT_WINDOW:]
+        if bounds is not None:
+            previous_end = bounds[1]
         if matches:
             rows.append((lines[0], lines[1], body, matches))
     return rows
@@ -6964,7 +7459,8 @@ def main() -> int:
     parser.add_argument("--out", type=Path)
     parser.add_argument("--vocab", type=Path)
     parser.add_argument("--term", action="append", default=[])
-    parser.add_argument("--auto", action="store_true", help="另外逐段列出英文字詞與數字")
+    parser.add_argument("--auto", action="store_true",
+                        help="另外逐段列出英文字詞、數字、重複段（和前 6 段一字不差）與稀疏段（從上一段結束起 4 秒以上只有兩個字以內）")
     parser.add_argument("--check", type=Path, metavar="REPORT",
                         help="讀回使用者填好的確認表，印出 review_decision=…（不產生新報表）")
     args = parser.parse_args()
@@ -6983,7 +7479,8 @@ def main() -> int:
     if terms or args.auto:
         status = "待人工確認；命中不代表錯誤。"
         if args.auto:
-            status += "自動候選只涵蓋英文與數字，人名、組織名、中文產品名仍要逐段補列。"
+            status += ("自動候選只涵蓋英文、數字、重複段與稀疏段，人名、組織名、中文產品名仍要逐段補列。"
+                       "重複段與稀疏段不能清成空白，用前後文決定保留哪一句或補回被拆開的詞。")
     else:
         status = NOT_RUN_STATUS
     output = ["# 字幕術語確認表", "", status, "",
@@ -7012,6 +7509,9 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/semantic_subtitl
 
 輸出前補顯示時間：太短的字幕依字數給最短顯示時間（預設每秒 7 字、至少 0.8 秒），
 只往下一句開始前的空隙延長，不縮短、不跟下一句重疊。
+
+給 --audio（轉錄用的同一支音訊或影片）時，先做和 resegment.py 同一套的靜音留白
+（一段講完後的停頓裡不先跳出下一段、片頭靜音不讓第一段提早出現），再補顯示時間。
 """
 
 import argparse
@@ -7021,12 +7521,14 @@ from pathlib import Path
 
 import edit_plan
 
-from resegment import ALL_PUNCT, char_w, ms_tc
+from resegment import ALL_PUNCT, apply_silence_gaps, char_w, ms_tc
 
 READ_RATE = 7.0         # 每秒約讀幾個中文字（英數字一個算半字）
 MIN_DISPLAY = 0.8       # 每段最短顯示秒數
 NEXT_GAP = 0.05         # 延長時與下一句至少留的空隙
 LAST_MAX_EXTEND = 1.0   # 最後一段最多往後延長幾秒（後面沒有下一句可以對照）
+LONG_PAUSE = 0.6        # --dump 的閱讀稿裡，字和字之間停這麼久標成「⏸秒數⏸」
+SHORT_PAUSE = 0.3       # 停這麼久標成「·」
 
 
 def word_records(data: dict) -> list[dict]:
@@ -7048,6 +7550,16 @@ def word_records(data: dict) -> list[dict]:
 
 
 def semantic_entries(words: list[dict], parts: list[str]) -> list[tuple[float, float, str]]:
+    return [(words[first]["start"], words[last]["end"], part) for first, last, part in semantic_spans(words, parts)]
+
+
+def semantic_first_word_ends(words: list[dict], parts: list[str]) -> list[float]:
+    """每段第一個字的結束時間（靜音留白判斷「靜音有沒有蓋過第一個字」用）。"""
+    return [words[first]["end"] for first, _, _ in semantic_spans(words, parts)]
+
+
+def semantic_spans(words: list[dict], parts: list[str]) -> list[tuple[int, int, str]]:
+    """每段的 (第一個 word 序號, 最後一個 word 序號, 文字)；切點必須落在 word 邊界。"""
     if not isinstance(parts, list) or not parts or any(not isinstance(part, str) or not part.strip() for part in parts):
         raise ValueError("切點檔必須是非空 JSON 字串陣列")
     original = "".join(word["word"] for word in words)
@@ -7065,9 +7577,23 @@ def semantic_entries(words: list[dict], parts: list[str]) -> list[tuple[float, f
         if offset not in boundaries:
             raise ValueError(f"切點 {offset} 落在一個 word 內；沒有字級時間，請移到 word 邊界")
         last_word = boundaries[offset]
-        entries.append((words[first_word]["start"], words[last_word]["end"], part))
+        entries.append((first_word, last_word, part))
         first_word = last_word + 1
     return entries
+
+
+def pause_marked_text(words: list[dict]) -> str:
+    """給人決定切點用的閱讀稿：明顯停頓標「⏸秒數⏸」、短停頓標「·」。只供閱讀，切點檔不能含這些記號。"""
+    pieces = []
+    for index, word in enumerate(words):
+        pieces.append(word["word"])
+        if index + 1 < len(words):
+            gap = words[index + 1]["start"] - word["end"]
+            if gap >= LONG_PAUSE:
+                pieces.append(f"⏸{gap:.1f}⏸")
+            elif gap >= SHORT_PAUSE:
+                pieces.append("·")
+    return "".join(pieces)
 
 
 def display_width(text: str) -> float:
@@ -7107,6 +7633,12 @@ def main() -> int:
     parser.add_argument("--min-display", type=edit_plan.seconds_argument, default=MIN_DISPLAY,
                         help=f"每段最短顯示秒數（預設 {MIN_DISPLAY:g}）")
     parser.add_argument("--no-extend", action="store_true", help="不延長顯示時間，照 word 時間原樣輸出")
+    parser.add_argument("--audio", type=Path,
+                        help="轉錄用的同一支音訊或影片；給了就先做靜音留白（和 resegment.py 同一套）")
+    parser.add_argument("--silence-db", type=int, default=-35,
+                        help="比這個音量（dB）小就當靜音，預設 -35；噪音大的素材可試 -30")
+    parser.add_argument("--silence-dur", type=edit_plan.seconds_argument, default=0.25,
+                        help="最短靜音區間（秒，預設 0.25）")
     args = parser.parse_args()
     try:
         if args.out.resolve() in {args.raw_json.resolve(), args.segments.resolve() if args.segments else None}:
@@ -7115,16 +7647,23 @@ def main() -> int:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         if args.dump:
             offset, cuts = 0, []
-            for word in words:
+            for index, word in enumerate(words):
                 offset += len(word["word"])
-                cuts.append({"offset": offset, "end": word["end"]})
-            record = {"segments": ["".join(word["word"] for word in words)], "word_boundaries": cuts}
+                pause = words[index + 1]["start"] - word["end"] if index + 1 < len(words) else None
+                cuts.append({"offset": offset, "end": word["end"],
+                             "pause_after": round(pause, 3) if pause is not None else None})
+            record = {"segments": ["".join(word["word"] for word in words)], "word_boundaries": cuts,
+                      "reading_aid": pause_marked_text(words),
+                      "reading_aid_note": "⏸秒數⏸ 是明顯停頓、· 是短停頓，只給人看；segments.json 不能含這些記號"}
             args.out.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             return 0
         if not args.segments:
             parser.error("生成 SRT 時必須指定 --segments")
         parts = json.loads(args.segments.read_text(encoding="utf-8-sig"))
         entries = semantic_entries(words, parts)
+        if args.audio:
+            entries = apply_silence_gaps(entries, semantic_first_word_ends(words, parts), args.audio,
+                                         args.silence_db, args.silence_dur, "semantic_subtitles.py")
         extended = 0
         if not args.no_extend:
             entries, extended = extend_display(entries, args.rate, args.min_display)
@@ -7165,6 +7704,7 @@ smart_cut.py — auto-editor 包裝腳本
 - --temp-dir 只在系統碟空間不夠時用，而且要指到本機磁碟；指到雲端同步資料夾
   就失去「先寫本機」的保護，腳本會拒絕。
 """
+from __future__ import annotations
 import argparse
 from fractions import Fraction
 import json
@@ -7180,6 +7720,7 @@ import edit_plan
 
 EXIT_BLACK = 3
 EXIT_NO_AUDIO = 4
+HIGH_CUT_RATIO = 0.5   # 剪掉超過一半就提醒查證：可能剪到字，也可能原片本來就有很多空檔
 # 雲端同步資料夾的路徑特徵（比對整段資料夾名稱，不比對子字串）；--temp-dir 指到這些地方就拒絕
 CLOUD_SYNC_PARENTS = (("Library", "CloudStorage"), ("Library", "Mobile Documents"))
 CLOUD_SYNC_FOLDERS = ("Dropbox", "OneDrive", "Google Drive", "iCloud Drive")
@@ -7364,6 +7905,18 @@ def parse_keep(spec: str) -> tuple[float, float]:
     return start, end
 
 
+def high_cut_note(reference_duration: float, output_duration: float) -> str | None:
+    """剪掉比例超過一半時回傳提醒文字，否則回傳 None。"""
+    if not reference_duration > 0 or output_duration >= reference_duration:
+        return None
+    ratio = 1 - output_duration / reference_duration
+    if ratio <= HIGH_CUT_RATIO:
+        return None
+    return (f"[CHECK] 剪掉 {ratio * 100:.1f}%，超過一半：先別往下做。試聽開頭、中段、結尾有沒有字被吃掉；"
+            "轉錄後再用每分鐘字數對照這位講者平常的語速，句子完整、語速正常才代表原片本來就有很多空檔"
+            "（示範等待、換場），不是剪過頭。剪到字就降 --threshold 或加大 --margin 重剪。")
+
+
 def keep_args(ranges, offset=0.0, length=None):
     """auto-editor 的 --add-in 參數；試剪時換算成樣本裡的時間，樣本外的區段略過。"""
     out = []
@@ -7528,6 +8081,9 @@ def main() -> None:
     else:
         detail = "無可計算的時長差"
     print(f"[OK] 原長 {fmt(reference_duration)} → 新長 {fmt(dur_out)}（{detail}）：{destination}")
+    note = high_cut_note(reference_duration, dur_out)
+    if note:
+        print(note)
     if args.trial:
         print("[TRIAL] 請試聽樣本，確認 --threshold／--margin 後，拿掉 --trial 再剪全片。")
 
@@ -7558,6 +8114,13 @@ import sys
 from pathlib import Path
 
 STRONG_PUNCT = set("。！？!?…")
+LONG_PARAGRAPH = 500   # 一段超過這麼多字，多半是清字時沒補句號、問號
+
+
+def long_paragraphs(text: str, limit: int = LONG_PARAGRAPH) -> list[int]:
+    """回傳超過 limit 字（不算空白）的段落長度：只在強標點換段，沒補標點就會整份黏成一段。"""
+    sizes = [sum(1 for c in para if not c.isspace()) for para in text.split("\n\n")]
+    return [size for size in sizes if size > limit]
 
 
 def parse_srt(path: Path):
@@ -7608,6 +8171,10 @@ def main() -> int:
     n_paras = text.count("\n\n") + 1
     print(f"[OK] 輸出 {args.out}")
     print(f"     {n_paras} 段落，{n_chars} 字")
+    too_long = long_paragraphs(text)
+    if too_long:
+        print(f"[CHECK] 有 {len(too_long)} 段超過 {LONG_PARAGRAPH} 字（最長 {max(too_long)} 字）："
+              "純文字只在 。！？ 處換段，多半是清字時沒補標點；回到清字補上全形標點再轉一次")
     return 0
 
 
@@ -8094,17 +8661,26 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_groq.
   python3 transcribe_groq.py <audio_file> [--out raw.json]
     [--model whisper-large-v3-turbo] [--language zh|en|auto]
     [--prompt-file 專有名詞.txt]
+  python3 transcribe_groq.py --check-key     # 只檢查 key 讀不讀得到、格式對不對；不連網、不印出 key
 
 輸出：verbose_json 格式，含 segments 與 words 時間碼。
 
 結束代碼（給 transcribe_preferred.py 判斷改走本機的原因）：
   0 成功；1 其他錯誤；3 壓縮後仍超過上傳上限；4 連不到 Groq（離線或沙盒擋網路）；
   5 找不到 API key，或 key 無效（401／403）；6 大檔壓縮失敗（沒有 ffmpeg、暫存資料夾寫不進去，或檔案壞掉／沒有音軌）；
-  7 HTTP 429（請求太頻繁或額度用完）；8 HTTP 5xx（Groq 伺服器端錯誤，通常稍後再試即可）。
+  7 HTTP 429（請求太頻繁或額度用完）；8 HTTP 5xx（Groq 伺服器端錯誤，通常稍後再試即可）；
+  9 HTTP 400（請求被拒：--model 名稱、--language 語言碼、提示詞太長，或音檔解不開）。
+
+key 只讀環境變數 GROQ_API_KEY 或 ~/.codex/secrets/groq_api_key。檔案可以只有 key 一行，也可以是
+.env 寫法（GROQ_API_KEY=…、export GROQ_API_KEY=…、加引號、行尾 # 註解、有 BOM 都行，多行時只取
+GROQ_API_KEY 那行；分隔只認等號，冒號寫法不收）；取出來的值除了英數、底線、連字號、點以外還有別的
+字元（空白、換行、引號、冒號…）就停下、不送出。任何錯誤訊息都會把 key 遮成前 4 碼。
 """
+from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -8122,10 +8698,13 @@ EXIT_NO_KEY = 5
 EXIT_COMPRESS = 6   # 壓縮失敗：沒有 ffmpeg、暫存資料夾寫不進去，或來源壞掉／沒有音軌
 EXIT_RATE_LIMIT = 7   # HTTP 429：請求太頻繁或免費額度用完
 EXIT_SERVER = 8       # HTTP 5xx：Groq 伺服器端錯誤
+EXIT_BAD_REQUEST = 9  # HTTP 400：模型名稱或語言碼不對
 
 
 def http_error_exit(code: int) -> int:
     """把 Groq 的 HTTP 錯誤碼換成結束代碼，讓路由器回報得出是額度還是伺服器問題。"""
+    if code == 400:
+        return EXIT_BAD_REQUEST
     if code == 413:
         return EXIT_TOO_LARGE
     if code in (401, 403):
@@ -8158,16 +8737,95 @@ def compress_audio(src: Path) -> Path:
     return tmp
 
 
+KEY_LINE = re.compile(r"^\s*(?:export\s+)?GROQ_API_KEY\s*=\s*(.*)$")
+OTHER_ASSIGNMENT = re.compile(r"^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=")
+SECRET_PATTERN = re.compile(r"gsk_[A-Za-z0-9_-]+")
+
+
+class KeyFormatError(ValueError):
+    """key 讀得到但格式不能用；訊息裡絕不放 key 本身。"""
+
+
+KEY_CHARACTERS = re.compile(r"[A-Za-z0-9_.-]+")   # Groq key 只會有這些字元（gsk_ 加英數）
+
+
+def _unquote(value: str) -> str:
+    """先處理引號（引號後面只能接空白與 # 註解），沒有引號就去掉空白後面的 # 註解。"""
+    value = value.strip()
+    if value[:1] in ("\"", "'"):
+        close = value.find(value[0], 1)
+        if close == -1:
+            raise KeyFormatError("的引號沒有收尾")
+        rest = value[close + 1:].strip()
+        if rest and not rest.startswith("#"):
+            raise KeyFormatError("的引號後面還有註解以外的內容")
+        return value[1:close].strip()
+    return re.sub(r"\s+#.*$", "", value).strip()
+
+
+def extract_key(raw: str) -> str:
+    """從環境變數或 secrets 檔的內容取出唯一一個 key 值；取不到或格式不對就丟 KeyFormatError。
+
+    接受：只有 key 一行、GROQ_API_KEY=…、export GROQ_API_KEY=…、等號兩邊有空白、加引號、行尾 # 註解、
+    有 BOM；多行（整段 .env）時只取 GROQ_API_KEY 那一行。分隔只認等號：GROQ_API_KEY:… 這種冒號寫法
+    不拆開，整串會在字元檢查被擋下。取出的值有空白、換行、控制字元或非 ASCII 字元就不收（放進
+    Authorization 標頭會讓 http.client 丟出含 key 原文的錯誤），也只收英數、底線、連字號、點：
+    引號、冒號殘留代表寫法沒被認出來，不當成 key。
+    """
+    text = raw.replace("\ufeff", "")
+    lines = [line for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    assigned = [KEY_LINE.match(line).group(1) for line in lines if KEY_LINE.match(line)]
+    if assigned:
+        values = {_unquote(value) for value in assigned}
+        if len(values) > 1:
+            raise KeyFormatError("有好幾行 GROQ_API_KEY 而且值不一樣，不知道要用哪一個")
+        value = values.pop()
+    elif len(lines) == 1 and not OTHER_ASSIGNMENT.match(lines[0]):
+        value = _unquote(lines[0])
+    elif not lines:
+        value = ""
+    else:
+        raise KeyFormatError("內容有好幾行（或是別的變數），裡面沒有 GROQ_API_KEY=… 這一行")
+    if not value:
+        raise KeyFormatError("是空的")
+    if any(not (33 <= ord(character) <= 126) for character in value):
+        raise KeyFormatError("含空白、換行、控制字元或非 ASCII 字元，不能放進請求標頭")
+    if not KEY_CHARACTERS.fullmatch(value):
+        raise KeyFormatError("含 key 不會有的字元（例如引號或冒號）；寫法只認 GROQ_API_KEY=… 或只放 key 本身")
+    if not value.startswith("gsk_"):
+        # A key of another service (sk-ant-…, sk-proj-…) must never go to api.groq.com as a Bearer token.
+        raise KeyFormatError("不是 Groq 的 key（Groq 的 key 以 gsk_ 開頭）；別家服務的 key 不會送出")
+    return value
+
+
+def mask_key(text: str, key: str | None = None) -> str:
+    """把訊息裡的 key 遮成前 4 碼加「…」；也遮掉任何長得像 Groq key（gsk_ 開頭）的字串。"""
+    if key:
+        text = text.replace(key, key[:4] + "…")
+    return SECRET_PATTERN.sub("gsk_…", text)
+
+
 def load_api_key() -> str:
-    env_key = os.environ.get("GROQ_API_KEY")
-    if env_key:
-        return env_key.strip()
-    key_files = [
-        Path.home() / ".codex" / "secrets" / "groq_api_key",
-    ]
-    for key_file in key_files:
+    """依序讀環境變數 GROQ_API_KEY、~/.codex/secrets/groq_api_key；讀不到或格式不對就以結束代碼 5 停下。"""
+    sources = []
+    env_value = os.environ.get("GROQ_API_KEY", "")
+    if env_value.strip():
+        sources.append(("環境變數 GROQ_API_KEY", env_value))
+    else:
+        key_file = Path.home() / ".codex" / "secrets" / "groq_api_key"
         if key_file.exists():
-            return key_file.read_text(encoding="utf-8").strip()
+            try:
+                sources.append((str(key_file), key_file.read_text(encoding="utf-8")))
+            except (OSError, UnicodeDecodeError) as exc:
+                print(f"[ERR] 讀不到 {key_file}：{type(exc).__name__}", file=sys.stderr)
+                sys.exit(EXIT_NO_KEY)
+    for label, raw in sources:
+        try:
+            return extract_key(raw)
+        except KeyFormatError as exc:
+            print(f"[ERR] Groq API Key（{label}）{exc}；沒有送出任何請求。secrets 檔只放 key 本身一行最穩。",
+                  file=sys.stderr)
+            sys.exit(EXIT_NO_KEY)
     print(
         "[ERR] 找不到 Groq API Key（環境變數 GROQ_API_KEY 或 "
         "~/.codex/secrets/groq_api_key）",
@@ -8227,7 +8885,9 @@ def build_multipart(
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("audio", type=Path)
+    ap.add_argument("audio", type=Path, nargs="?")
+    ap.add_argument("--check-key", action="store_true",
+                    help="只檢查 key 讀不讀得到、格式對不對（不連網、不印出 key），結束代碼 0 或 5")
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--model", default="whisper-large-v3-turbo")
     ap.add_argument(
@@ -8250,6 +8910,12 @@ def main() -> int:
     )
     args = ap.parse_args()
 
+    if args.check_key:
+        key = load_api_key()
+        print(f"Groq key: ok（{mask_key(key, key)}，只檢查格式，沒有連線驗證）")
+        return 0
+    if args.audio is None:
+        ap.error("要給音訊檔，或只加 --check-key 檢查 key")
     if not args.audio.exists():
         sys.exit(f"[ERR] 找不到音訊檔：{args.audio}")
     if args.prompt_file is not None:
@@ -8303,15 +8969,21 @@ def main() -> int:
         with urllib.request.urlopen(req, timeout=600) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        err_body = e.read().decode("utf-8", errors="replace")
-        print(f"[ERR] Groq API 錯誤 {e.code}：{err_body}", file=sys.stderr)
+        try:
+            err_body = e.read().decode("utf-8", errors="replace")
+        except Exception:   # 讀錯誤內容時連線斷了：照狀態碼判斷就好（429 仍是額度問題）
+            err_body = "（讀不到錯誤內容）"
+        print(mask_key(f"[ERR] Groq API 錯誤 {e.code}：{err_body}", api_key), file=sys.stderr)
         return http_error_exit(e.code)
     except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
         print(
-            f"[ERR] 連不到 Groq：{e}（離線，或 Agent 沙盒擋住網路）",
+            mask_key(f"[ERR] 連不到 Groq：{e}（離線，或 Agent 沙盒擋住網路）", api_key),
             file=sys.stderr,
         )
         return EXIT_NETWORK
+    except Exception as e:   # 例外訊息可能帶著請求標頭原文，一律遮掉 key 再印，不讓 traceback 外洩
+        print(mask_key(f"[ERR] 呼叫 Groq 時出錯：{type(e).__name__}: {e}", api_key), file=sys.stderr)
+        return 1
     finally:
         if tmp_compressed is not None and tmp_compressed.exists():
             try:
@@ -8610,6 +9282,7 @@ GROQ_EXIT_REASONS = {
     6: "groq-compress-failed-see-log",   # no ffmpeg, temp folder not writable, or a broken/silent source
     7: "groq-rate-limit-or-quota-http-429",   # 額度：請求太頻繁或免費額度用完
     8: "groq-server-error-http-5xx",          # 伺服器：Groq 端暫時故障，稍後再試通常就好
+    9: "groq-bad-request-http-400-check-model-language-prompt-or-audio",   # 模型名、語言碼、提示詞太長或音檔解不開
 }
 
 
@@ -8709,11 +9382,17 @@ def groq_route(args: argparse.Namespace) -> int:
         # Groq JSON and transcribe again locally
         print(f"[ERR] Groq 聽寫成功，但後段（簡轉繁／斷句）失敗，結束碼 {post}；Groq 結果留在 {args.raw_json}，"
               "不改走本機，修好後對這個 JSON 重跑 resegment.py", file=sys.stderr)
-        return POST_STEP_FAILED + post
+        return POST_STEP_FAILED + post_step_code(post)
     return 0
 
 
 POST_STEP_FAILED = 100   # added to the post-processing exit code so main() can tell it from a Groq failure
+
+
+def post_step_code(post: int) -> int:
+    """A post-step exit code that is safe to add to POST_STEP_FAILED: a step killed by a signal returns
+    a negative code (-9), which would drop the sum below 100; report it the shell way (128 + signal)."""
+    return post if post > 0 else 128 - post
 
 
 def resegment_route(args: argparse.Namespace) -> int:
@@ -8756,7 +9435,18 @@ def faster_whisper_route(args: argparse.Namespace) -> int:
         *(["--fresh-context"] if getattr(args, "local_fresh_context", False) else []),
     ]
     result = run_command(command, args.dry_run)
-    return resegment_route(args) if result == 0 else result
+    if result:
+        return result
+    post = resegment_route(args)
+    # 聽寫本身成功、只是後段（簡轉繁／斷句）失敗：加上 POST_STEP_FAILED，main() 才不會說成「聽寫失敗」
+    return POST_STEP_FAILED + post_step_code(post) if post else 0
+
+
+def local_failure_reason(result: int) -> str:
+    """本機路線失敗的原因字串：分得出是 faster-whisper 本身失敗，還是聽寫成功但後段失敗。"""
+    if result >= POST_STEP_FAILED:
+        return f"faster-whisper-ok-post-step-failed-exit-{result - POST_STEP_FAILED}"
+    return f"faster-whisper-exit-{result}"
 
 
 def whisper_cpp_route(args: argparse.Namespace) -> int:
@@ -8792,6 +9482,19 @@ def macwhisper_route(args: argparse.Namespace) -> int:
     if args.traditional:
         command.append("--traditional")
     return run_command(command, args.dry_run)
+
+
+def discard_failed_words_json(args: argparse.Namespace) -> None:
+    """改走 MacWhisper 前，把本機那一輪留下的 words JSON 移走。
+
+    MacWhisper 只產 SRT、不寫 words JSON；舊檔留著的話，下游（hyperframes、code-animation-video 的
+    voice_check.py）會優先讀到失敗那一輪、可能還沒轉繁的逐字資料，和 engine_used=macwhisper 對不上。
+    這個檔是本腳本這次執行時自己產生的中繼檔（開跑時已先清掉舊的），所以直接刪除。
+    """
+    if not args.dry_run and args.raw_json.exists():
+        args.raw_json.unlink()
+        print(f"[WARN] 移除本機那一輪留下的 {args.raw_json}：MacWhisper 不產逐字 JSON，結果只有 SRT",
+              file=sys.stderr)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -8881,7 +9584,11 @@ def main() -> int:
     if not args.dry_run:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         if args.raw_json.exists():
-            args.raw_json.unlink()
+            # Move the previous word JSON aside instead of deleting it: it may be a paid Groq result, and
+            # an engine that writes no JSON (whisper.cpp preview) must not leave it to pass as this run's.
+            kept = args.raw_json.with_name(args.raw_json.stem + ".prev" + args.raw_json.suffix)
+            args.raw_json.replace(kept)
+            print(f"[INFO] 上一次的逐字 JSON 改名留在 {kept}", file=sys.stderr)
 
     if args.engine == "whisper.cpp":
         print("route=whisper.cpp purpose=explicit-fast-preview")
@@ -8914,6 +9621,10 @@ def main() -> int:
                 if args.dry_run
                 else "engine_used=faster-whisper"
             )
+        if result >= POST_STEP_FAILED:
+            print(f"[ERR] 本機聽寫成功，但後段（簡轉繁／斷句）失敗，結束碼 {result - POST_STEP_FAILED}；"
+                  f"逐字資料在 {args.raw_json}，修好後對它重跑 resegment.py", file=sys.stderr)
+            return result - POST_STEP_FAILED
         return result
 
     if not cloud_is_approved(args):
@@ -8948,7 +9659,11 @@ def main() -> int:
         label = "engine_planned" if args.dry_run else "engine_used"
         print(f"{label}=faster-whisper import_path={args.raw_json}")
         return 0
-    print(f"fallback=macwhisper reason=faster-whisper-exit-{result}")
+    if result >= POST_STEP_FAILED:
+        print(f"[ERR] 本機聽寫成功，但後段（簡轉繁／斷句）失敗，結束碼 {result - POST_STEP_FAILED}；改走 MacWhisper",
+              file=sys.stderr)
+    print(f"fallback=macwhisper reason={local_failure_reason(result)}")
+    discard_failed_words_json(args)
     result = macwhisper_route(args)
     if result == 0:
         label = "engine_planned" if args.dry_run else "engine_used"
@@ -9264,12 +9979,20 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.py"
 """驗證清洗後的 SRT 與原始 SRT 時間碼完全一致、段落結構不變。
 
 用法：
-  python3 validate_srt.py --raw raw.srt --clean clean.srt
+  python3 validate_srt.py --raw raw.srt --clean clean.srt [--video 剪好的成片.mp4]
+
+給 --video 時另外檢查最後一段字幕沒有超出影片長度（容許 1.5 秒）。抓得到：對剪接前的原片轉錄、
+再配剪好的影片（段數與時間碼前後一致，其他檢查都會過）。抓不到：字幕和影片長度差不多、只是中間
+錯位（例如拿另一組參數剪出來的版本轉錄），這種仍要抽查畫面對字幕。
 """
+from __future__ import annotations
 import argparse
 import re
+import subprocess
 import sys
 from pathlib import Path
+
+VIDEO_TOLERANCE_SECONDS = 1.5   # 最後一段顯示時間可能被延長到最後一個字之後約 1 秒
 
 TIMECODE_RE = re.compile(
     r"^(\d{2}:\d{2}:\d{2},\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2},\d{3})$"
@@ -9298,15 +10021,35 @@ def tc_to_ms(tc: str) -> int:
     return ((int(h) * 60 + int(m)) * 60 + int(s)) * 1000 + int(ms)
 
 
-def validate(raw_path: Path, clean_path: Path) -> int:
+def media_duration(path: Path) -> float:
+    """用 ffprobe 讀影片或音訊的長度（秒）；讀不到就丟 ValueError。"""
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+             "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        seconds = float(out)
+    except (OSError, subprocess.CalledProcessError, ValueError) as exc:
+        raise ValueError(f"讀不到 {path} 的長度：{exc}") from None
+    if not seconds > 0:
+        raise ValueError(f"{path} 的長度不是正數：{out}")
+    return seconds
+
+
+def validate(raw_path: Path, clean_path: Path, video_path: Path | None = None) -> int:
     raw = parse_srt(raw_path)
     clean = parse_srt(clean_path)
     errors = []
 
     # 1. 段數一致
     if len(raw) != len(clean):
-        errors.append(f"段數不一致：raw={len(raw)} vs clean={len(clean)}")
+        errors.append(f"段數不一致：raw={len(raw)} vs clean={len(clean)}"
+                      "（段數不符時後面的檢查不會跑，修好段數再跑一次）")
         print("\n".join(errors))
+        return 1
+    if not clean:
+        print("[FAIL] 驗證失敗：\n  - 字幕檔裡沒有任何字幕段")
         return 1
 
     # 2. 時間碼逐段吻合、段號吻合
@@ -9337,6 +10080,21 @@ def validate(raw_path: Path, clean_path: Path) -> int:
             )
         prev_end = end_ms
 
+    # 4. 字幕不能比影片長：超出就是對剪接前的原片轉錄
+    if video_path is not None and clean:
+        try:
+            video_seconds = media_duration(video_path)
+        except ValueError as exc:
+            errors.append(str(exc))
+        else:
+            last = TIMECODE_RE.match(clean[-1][1])
+            if last:
+                last_end = tc_to_ms(last.group(2)) / 1000
+                if last_end > video_seconds + VIDEO_TOLERANCE_SECONDS:
+                    errors.append(
+                        f"最後一段字幕結束在 {last_end:.1f} 秒，影片只有 {video_seconds:.1f} 秒："
+                        "字幕多半是對剪接前的原片轉錄的，請對剪好的影片重新轉錄")
+
     if errors:
         print("[FAIL] 驗證失敗：")
         for e in errors:
@@ -9355,8 +10113,14 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--raw", required=True, type=Path)
     ap.add_argument("--clean", required=True, type=Path)
+    ap.add_argument("--video", type=Path,
+                    help="字幕要配的成片（或轉錄用的同一支音訊）；給了就檢查最後一段字幕沒有超出影片長度")
     args = ap.parse_args()
-    sys.exit(validate(args.raw, args.clean))
+    missing = [str(p) for p in (args.raw, args.clean) if not p.is_file()]
+    if missing:
+        print(f"[ERR] 找不到字幕檔：{'、'.join(missing)}", file=sys.stderr)
+        sys.exit(2)
+    sys.exit(validate(args.raw, args.clean, args.video))
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_VALIDATE_SRT_PY_0A4B3A405E
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.py"
 
@@ -11100,12 +11864,38 @@ class GroqPostStep(unittest.TestCase):
 class SubtitleBoundaries(unittest.TestCase):
     def test_mid_sentence_silence_does_not_erase_later_words(self):
         entries = [(0.0, 8.0, "停一下再繼續說完整句子"), (9.0, 10.0, "下一句")]
-        self.assertEqual(resegment.adjust_entries_to_silence(entries, [(2.0, 3.0)]), entries)
+        self.assertEqual(resegment.adjust_entries_to_silence(entries, [(2.0, 3.0)]), (entries, 0))
 
-    def test_only_display_padding_can_be_trimmed(self):
-        entries = [(0.0, 3.0, "完整句"), (3.0, 5.0, "下一句")]
-        actual = resegment.adjust_entries_to_silence(entries, [(2.2, 3.2)], [(0.0, 2.0), (3.3, 5.0)])
-        self.assertEqual(actual, [(0.0, 2.2, "完整句"), (3.2, 5.0, "下一句")])
+    def test_next_subtitle_waits_for_speech_after_a_pause(self):
+        # Whisper 把停頓算進下一句第一個字（3.0 起），實際 3.0–4.0 沒聲音：下一段改從 4.0 出現
+        entries = [(0.0, 3.0, "完整句。"), (3.0, 6.0, "下一句")]
+        actual, shifted = resegment.adjust_entries_to_silence(entries, [(3.0, 4.0)], [1.0, 4.5])
+        self.assertEqual(actual, [(0.0, 3.0, "完整句。"), (4.0, 6.0, "下一句")])
+        self.assertEqual(shifted, 1)
+
+    def test_end_never_moves_earlier_and_may_extend_to_the_pause(self):
+        entries = [(0.0, 3.0, "完整句。"), (3.5, 6.0, "下一句")]
+        actual, _ = resegment.adjust_entries_to_silence(entries, [(3.2, 3.5)], [1.0, 4.0])
+        self.assertEqual(actual, [(0.0, 3.2, "完整句。"), (3.5, 6.0, "下一句")])
+
+    def test_silence_covering_the_first_word_is_not_trusted(self):
+        # 靜音一路到 5.0，比下一段第一個字的結束（4.0）還晚：兩邊對不上，時間碼不動
+        entries = [(0.0, 3.0, "完整句。"), (3.0, 6.0, "下一句")]
+        self.assertEqual(resegment.adjust_entries_to_silence(entries, [(3.0, 5.0)], [1.0, 4.0]), (entries, 0))
+
+    def test_shift_needs_enough_display_time_left(self):
+        entries = [(0.0, 3.0, "完整句。"), (3.0, 4.2, "下一句")]
+        actual, shifted = resegment.adjust_entries_to_silence(entries, [(3.0, 4.0)])
+        self.assertEqual((actual, shifted), (entries, 0))
+
+    def test_unfinished_silence_never_moves_the_next_start(self):
+        entries = [(0.0, 3.0, "完整句。"), (3.0, 6.0, "下一句")]
+        actual, shifted = resegment.adjust_entries_to_silence(entries, [(3.0, float("inf"))], [1.0, 4.0])
+        self.assertEqual((actual, shifted), (entries, 0))
+
+    def test_first_word_ends_must_match_entries(self):
+        with self.assertRaises(ValueError):
+            resegment.adjust_entries_to_silence([(0, 1, "a"), (2, 3, "b")], [(1.0, 2.0)], [1.0])
 
     def test_orphan_rescue_does_not_cross_long_pause(self):
         chunks = [[word("未完成", 0, 1)], [word("字。", 5, 5.4)]]
@@ -11136,7 +11926,29 @@ class SubtitleBoundaries(unittest.TestCase):
             silences = resegment.detect_silence(audio)
             self.assertTrue(any(0.9 < start < 1.1 and 1.9 < end < 2.1 for start, end in silences))
             entries = [(0.0, 3.0, "停頓之前與停頓之後的完整句")]
-            self.assertEqual(resegment.adjust_entries_to_silence(entries, silences), entries)
+            self.assertEqual(resegment.adjust_entries_to_silence(entries, silences), (entries, 0))
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "需要本機 FFmpeg")
+    def test_cli_leaves_a_gap_where_the_real_pause_is(self):
+        """整支跑 resegment.py：Whisper 式的連續時間戳，實際 1–2 秒沒聲音，第二段要從約 2 秒才出現。"""
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            audio = folder / "pause.wav"
+            subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+                            "-f", "lavfi", "-i", "aevalsrc=if(between(t\\,1\\,2)\\,0\\,0.2*sin(2*PI*440*t)):s=16000:d=3.5",
+                            str(audio)], check=True)
+            data = {"words": [word("第一句。", 0.0, 1.0), word("第二", 1.0, 2.6), word("句。", 2.6, 3.4)],
+                    "segments": [{"end": 1.0}, {"end": 3.4}]}
+            (folder / "w.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            with mock.patch.object(sys, "argv", ["resegment.py", str(folder / "w.json"), "--out",
+                                                 str(folder / "o.srt"), "--audio", str(audio)]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(resegment.main(), 0)
+            blocks = (folder / "o.srt").read_text(encoding="utf-8").strip().split("\n\n")
+            self.assertEqual(len(blocks), 2)
+            second_start = blocks[1].splitlines()[1].split(" --> ")[0]
+            self.assertTrue("00:00:01,9" <= second_start <= "00:00:02,100", second_start)
+            self.assertTrue(blocks[0].splitlines()[1].startswith("00:00:00,000 --> 00:00:01,"))
 
 
 class SemanticBoundaries(unittest.TestCase):
@@ -11308,9 +12120,36 @@ class GroqHttpErrorCodes(unittest.TestCase):
             self.assertEqual(transcribe_groq.http_error_exit(code), transcribe_groq.EXIT_SERVER)
         self.assertEqual(transcribe_groq.http_error_exit(413), transcribe_groq.EXIT_TOO_LARGE)
         self.assertEqual(transcribe_groq.http_error_exit(401), transcribe_groq.EXIT_NO_KEY)
-        self.assertEqual(transcribe_groq.http_error_exit(400), 1)
+        self.assertEqual(transcribe_groq.http_error_exit(400), transcribe_groq.EXIT_BAD_REQUEST)
+        self.assertEqual(transcribe_groq.http_error_exit(404), 1)
         self.assertEqual(len({transcribe_groq.EXIT_RATE_LIMIT, transcribe_groq.EXIT_SERVER, transcribe_groq.EXIT_TOO_LARGE,
-                              transcribe_groq.EXIT_NETWORK, transcribe_groq.EXIT_NO_KEY, transcribe_groq.EXIT_COMPRESS, 1}), 7)
+                              transcribe_groq.EXIT_NETWORK, transcribe_groq.EXIT_NO_KEY, transcribe_groq.EXIT_COMPRESS,
+                              transcribe_groq.EXIT_BAD_REQUEST, 1}), 8)
+
+    def test_bad_request_has_a_readable_fallback_reason(self):
+        self.assertEqual(self.run_with_http_error(400), 9)
+        self.assertEqual(transcribe_preferred.groq_failure_reason(9, {}),
+                         "groq-bad-request-http-400-check-model-language-prompt-or-audio")
+
+    def test_key_file_written_as_env_line_or_quoted_still_works(self):
+        self.assertEqual(transcribe_groq.extract_key("GROQ_API_KEY=gsk_example\n"), "gsk_example")
+        self.assertEqual(transcribe_groq.extract_key('"gsk_example"'), "gsk_example")
+        self.assertEqual(transcribe_groq.extract_key("  gsk_example  \n"), "gsk_example")
+        with self.assertRaises(transcribe_groq.KeyFormatError):
+            transcribe_groq.extract_key("   \n")
+
+    def test_empty_key_file_stops_before_any_upload(self):
+        with tempfile.TemporaryDirectory() as home:
+            secrets = Path(home) / ".codex" / "secrets"
+            secrets.mkdir(parents=True)
+            (secrets / "groq_api_key").write_text("\n", encoding="utf-8")
+            env = {key: value for key, value in os.environ.items() if key != "GROQ_API_KEY"}
+            with mock.patch.dict(os.environ, env, clear=True), \
+                 mock.patch.object(transcribe_groq.Path, "home", return_value=Path(home)), \
+                 contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as stop:
+                    transcribe_groq.load_api_key()
+            self.assertEqual(stop.exception.code, transcribe_groq.EXIT_NO_KEY)
 
     def run_with_http_error(self, status):
         import urllib.error
@@ -11319,7 +12158,7 @@ class GroqHttpErrorCodes(unittest.TestCase):
             audio.write_bytes(b"RIFF0000WAVE")
             error = urllib.error.HTTPError(transcribe_groq.GROQ_URL, status, "error", {}, io.BytesIO(b'{"error":"x"}'))
             argv = ["transcribe_groq", str(audio), "--out", str(Path(directory) / "a.groq.json")]
-            with mock.patch.dict(os.environ, {"GROQ_API_KEY": "test-placeholder"}), \
+            with mock.patch.dict(os.environ, {"GROQ_API_KEY": "gsk_test_placeholder"}), \
                  mock.patch.object(sys, "argv", argv), \
                  mock.patch.object(transcribe_groq.urllib.request, "urlopen", side_effect=error), \
                  contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -11574,7 +12413,8 @@ class PromptFileRouting(unittest.TestCase):
         self.assertEqual(reason(4, {"CODEX_SANDBOX_NETWORK_DISABLED": "1"}), "groq-network-blocked-by-agent-sandbox")
         self.assertIn("sandbox", reason(4, {}))
         self.assertEqual(reason(3, {}), "groq-file-too-large-after-compression")
-        self.assertEqual(reason(9, {}), "groq-exit-9")
+        self.assertEqual(reason(9, {}), "groq-bad-request-http-400-check-model-language-prompt-or-audio")
+        self.assertEqual(reason(42, {}), "groq-exit-42")   # 沒有對照的代碼照原樣回報
 
 
 class VocabularyGuards(unittest.TestCase):
@@ -11879,6 +12719,341 @@ class TermReviewNoChanges(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_PROCESSING_GATES_PY_74FFC5024F
+
+# video-processing-automation/tests/test_review_fixes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review_fixes.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review_fixes.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_REVIEW_FIXES_PY_10724A35D6'
+"""2026-12-14 獨立審查找到的問題：每一條在修正前的程式都會失敗。"""
+
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPT_DIR))
+
+import apply_vocab
+import resegment
+import review_subtitle_terms
+import semantic_subtitles
+import transcribe_groq
+import transcribe_preferred
+
+
+def word(text, start, end):
+    return {"word": text, "start": start, "end": end}
+
+
+def srt_text(entries):
+    return "\n\n".join(f"{index}\n{resegment.ms_tc(start)} --> {resegment.ms_tc(end)}\n{text}"
+                       for index, (start, end, text) in enumerate(entries, 1)) + "\n"
+
+
+def run_quiet(function, *args):
+    with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
+        result = function(*args)
+    return result, out.getvalue(), err.getvalue()
+
+
+def temp_folder(test: unittest.TestCase) -> Path:
+    folder = Path(tempfile.mkdtemp())
+    test.addCleanup(shutil.rmtree, folder)
+    return folder
+
+
+class SilenceGapsTolerateTailOvershoot(unittest.TestCase):
+    """審查 1：Whisper 尾字結束比真實靜音起點晚 0.1–0.3 秒時，停頓仍要生效。"""
+
+    def test_overshoot_up_to_a_third_of_a_second_still_counts(self):
+        for overshoot in (0.04, 0.10, 0.20, 0.30):
+            with self.subTest(overshoot=overshoot):
+                end = 2.0 + overshoot
+                entries = [(0.0, end, "完整句。"), (end, 5.0, "下一句")]
+                actual, shifted = resegment.adjust_entries_to_silence(entries, [(2.0, 3.5)], [0.6, 3.8])
+                self.assertEqual(shifted, 1)
+                self.assertEqual(actual[1][0], 3.5)
+                self.assertEqual(actual[0][1], end)            # 結束時間不往前縮
+
+    def test_breath_inside_the_sentence_is_still_ignored(self):
+        entries = [(0.0, 2.2, "停一下再講完。"), (2.2, 5.0, "下一句")]
+        for silence in ((1.7, 1.95), (2.0, 2.15), (1.95, 2.3)):
+            with self.subTest(silence=silence):
+                self.assertEqual(resegment.adjust_entries_to_silence(entries, [silence], [0.6, 3.8]), (entries, 0))
+
+    def test_overshoot_beyond_tolerance_is_not_trusted(self):
+        entries = [(0.0, 2.5, "完整句。"), (2.5, 5.0, "下一句")]
+        self.assertEqual(resegment.adjust_entries_to_silence(entries, [(2.0, 3.5)], [0.6, 3.8]), (entries, 0))
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "需要本機 FFmpeg")
+    def test_cli_with_real_pause_and_overshooting_tail(self):
+        folder = temp_folder(self)
+        audio = folder / "talk_pause_talk.wav"
+        subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                        "aevalsrc=if(between(t\\,2\\,3.5)\\,0\\,0.2*sin(2*PI*330*t)):s=16000:d=5",
+                        str(audio)], check=True)
+        tail_end = 2.2                                   # 真實靜音 2.0 開始，Whisper 多算 0.2 秒
+        data = {"words": [word("完", 0.0, 0.6), word("整", 0.6, 1.3), word("句。", 1.3, tail_end),
+                          word("下", tail_end, 3.8), word("一", 3.8, 4.4), word("句", 4.4, 5.0)],
+                "segments": [{"end": tail_end}, {"end": 5.0}]}
+        (folder / "w.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        argv = ["resegment.py", str(folder / "w.json"), "--out", str(folder / "o.srt"), "--audio", str(audio)]
+        with mock.patch.object(sys, "argv", argv):
+            result, out, _ = run_quiet(resegment.main)
+        self.assertEqual(result, 0)
+        self.assertIn("1 段字幕改成等聲音回來才出現", out)
+        second = (folder / "o.srt").read_text(encoding="utf-8").strip().split("\n\n")[1].splitlines()[1]
+        self.assertTrue(second.startswith("00:00:03,4") or second.startswith("00:00:03,5"), second)
+
+
+class SilenceGapsLeadingAndSegmentOnly(unittest.TestCase):
+    """設計 a、b：片頭靜音、沒有逐字時間、semantic_subtitles 也做留白。"""
+
+    def test_leading_silence_delays_the_first_cue(self):
+        actual, shifted = resegment.adjust_entries_to_silence([(0.0, 2.0, "開頭")], [(0.0, 0.8)], [1.2])
+        self.assertEqual((actual, shifted), ([(0.8, 2.0, "開頭")], 1))
+
+    def test_segment_only_json_skips_silence_gaps(self):
+        folder = temp_folder(self)
+        data = {"segments": [{"start": 0.0, "end": 3.0, "text": "第一句"}, {"start": 3.0, "end": 6.0, "text": "第二句"}]}
+        (folder / "s.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        (folder / "a.wav").write_bytes(b"placeholder")
+        argv = ["resegment.py", str(folder / "s.json"), "--out", str(folder / "o.srt"), "--audio", str(folder / "a.wav")]
+        with mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(resegment, "detect_silence", return_value=[(3.0, 4.0)]):
+            result, out, _ = run_quiet(resegment.main)
+        self.assertEqual(result, 0)
+        self.assertIn("略過靜音留白", out)
+        self.assertIn("00:00:03,000 --> 00:00:06,000", (folder / "o.srt").read_text(encoding="utf-8"))
+
+    def test_semantic_subtitles_accepts_audio_and_leaves_the_gap(self):
+        folder = temp_folder(self)
+        words = [word("第一句。", 0.0, 2.0), word("第二", 2.0, 3.8), word("句。", 3.8, 4.5)]
+        (folder / "w.json").write_text(json.dumps({"words": words}, ensure_ascii=False), encoding="utf-8")
+        (folder / "parts.json").write_text(json.dumps(["第一句。", "第二句。"], ensure_ascii=False), encoding="utf-8")
+        (folder / "a.wav").write_bytes(b"placeholder")
+        argv = ["semantic", str(folder / "w.json"), "--segments", str(folder / "parts.json"),
+                "--out", str(folder / "o.srt"), "--audio", str(folder / "a.wav"), "--no-extend"]
+        with mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(resegment, "detect_silence", return_value=[(2.0, 3.0)]):
+            result, out, _ = run_quiet(semantic_subtitles.main)
+        self.assertEqual(result, 0, out)
+        self.assertIn("00:00:03,000 --> 00:00:04,500", (folder / "o.srt").read_text(encoding="utf-8"))
+
+
+class SilenceParsing(unittest.TestCase):
+    """設計 e：負數起點照收；起點終點配不上就報錯，不默默錯配。"""
+
+    def test_negative_start_and_open_end(self):
+        log = "[Parsed_silencedetect_0 @ 0x1] silence_start: -0.0213\n[Parsed_silencedetect_0 @ 0x1] silence_end: 1.5 | silence_duration: 1.52\n[Parsed_silencedetect_0 @ 0x1] silence_start: 9.75\n"
+        self.assertEqual(resegment.parse_silences(log), [(-0.0213, 1.5), (9.75, float("inf"))])
+
+    def test_mismatched_events_raise(self):
+        for log in ("[Parsed_silencedetect_0 @ 0x1] silence_end: 1.0\n", "[Parsed_silencedetect_0 @ 0x1] silence_start: 1.0\n[Parsed_silencedetect_0 @ 0x1] silence_start: 2.0\n[Parsed_silencedetect_0 @ 0x1] silence_end: 3.0\n",
+                    "[Parsed_silencedetect_0 @ 0x1] silence_start: 3.0\n[Parsed_silencedetect_0 @ 0x1] silence_end: 2.0\n"):
+            with self.subTest(log=log), self.assertRaises(RuntimeError):
+                resegment.parse_silences(log)
+
+
+class RepeatedLoopsAndSparseAfterAlignment(unittest.TestCase):
+    """審查 2、5：A、B、A、B 交錯的重複；對齊後的稀疏段。"""
+
+    def test_alternating_repeats_are_flagged(self):
+        sentence_parts = ("今天我們來看看這個新功能，", "到底怎麼用比較好。")
+        entries, start = [], 0.0
+        for _ in range(3):
+            for part in sentence_parts:
+                entries.append((start, start + 2.0, part))
+                start += 2.0
+        rows = review_subtitle_terms.review_rows(srt_text(entries), [], auto=True)
+        flagged = [number for number, _, _, matches in rows if any(m.startswith("重複:") for m in matches)]
+        self.assertEqual(flagged, ["3", "4", "5", "6"])
+
+    def test_short_far_repeats_are_not_flagged(self):
+        entries = [(0, 1, "對啊"), (1, 2, "我覺得可以"), (2, 3, "對啊")]
+        rows = review_subtitle_terms.review_rows(srt_text(entries), [], auto=True)
+        self.assertFalse(any(m.startswith("重複:") for _, _, _, matches in rows for m in matches))
+
+    def test_sparse_segment_survives_silence_alignment(self):
+        entries = [(0.0, 4.0, "第一次看到我的頻道。"), (4.0, 12.5, "D"), (12.5, 13.0, "好")]
+        aligned = resegment.adjust_entries_to_silence(entries, [(4.0, 12.0)], [0.4, 12.5, 13.0])[0]
+        self.assertEqual(aligned[1][0], 12.0)
+        rows = review_subtitle_terms.review_rows(srt_text(aligned), [], auto=True)
+        flagged = {number: matches for number, _, _, matches in rows}
+        self.assertTrue(any(m.startswith("稀疏:8.5 秒只有 1 字") for m in flagged["2"]))
+        self.assertFalse(any(m.startswith("稀疏:") for m in flagged.get("3", [])))
+
+
+class VocabularyNoticeIsPerSegmentAndCountsDigits(unittest.TestCase):
+    """審查 6：GPT4o 也算更長的字；段尾 Cloud＋段首 Code 不算黏在一起。"""
+
+    def run_vocab(self, rules, *bodies):
+        folder = temp_folder(self)
+        source = folder / "in.srt"
+        source.write_text(srt_text([(index, index + 0.9, body) for index, body in enumerate(bodies)]), encoding="utf-8")
+        (folder / "v.md").write_text(rules, encoding="utf-8")
+        _, out, _ = run_quiet(apply_vocab.process_srt, source, folder / "out.srt", folder / "v.md")
+        return out
+
+    def test_digits_make_a_longer_word(self):
+        out = self.run_vocab("GPT=>GPT-5\n", "價格是 GPT4o 的一半")
+        self.assertIn("「GPT4o」被規則 GPT=>GPT-5 改到", out)
+
+    def test_segment_boundary_does_not_join_words(self):
+        out = self.run_vocab("Cloud=>Claude\n", "今天介紹 Cloud", "Code 的用法")
+        self.assertNotIn("改到了更長的英文字", out)
+
+
+class GroqKeyNeverLeaks(unittest.TestCase):
+    """審查 3：整段 .env、export、空白、引號、BOM；送出前後的錯誤訊息都要遮掉 key。"""
+
+    FAKE = "gsk_TESTONLYabcdefghijklmnop0123456789"
+
+    def test_env_file_variants_give_one_key(self):
+        extract = transcribe_groq.extract_key
+        for raw in (f"{self.FAKE}\n", f"﻿{self.FAKE}", f"GROQ_API_KEY={self.FAKE}",
+                    f"export GROQ_API_KEY = \"{self.FAKE}\"\n", f"# comment\nOTHER=1\nGROQ_API_KEY='{self.FAKE}'\nX=2\n",
+                    f"GROQ_API_KEY={self.FAKE}  # 我的 key\n"):
+            with self.subTest(raw=raw[:20]):
+                self.assertEqual(extract(raw), self.FAKE)
+
+    def test_unusable_values_stop_without_the_key_in_the_message(self):
+        for raw in ("", "GROQ_API_KEY=", f"OTHER=1\n{self.FAKE}\n", f"{self.FAKE[:10]} {self.FAKE[10:]}",
+                    f"GROQ_API_KEY={self.FAKE}\nGROQ_API_KEY=gsk_another",
+                    f"{self.FAKE[:10]}\N{IDEOGRAPHIC SPACE}{self.FAKE[10:]}", f"{self.FAKE[:10]}\x07{self.FAKE[10:]}"):
+            with self.subTest(raw=repr(raw[:16])):
+                with self.assertRaises(transcribe_groq.KeyFormatError) as caught:
+                    transcribe_groq.extract_key(raw)
+                self.assertNotIn(self.FAKE, str(caught.exception))
+
+    def test_mask_keeps_only_four_characters(self):
+        masked = transcribe_groq.mask_key(f"Invalid header value b'Bearer {self.FAKE}\\nX'", self.FAKE)
+        self.assertNotIn(self.FAKE[4:12], masked)
+        self.assertIn("gsk_…", masked)
+
+    def run_main(self, key_text: str, error: Exception | None = None, argv_tail=()):
+        home = temp_folder(self)
+        secrets = home / ".codex" / "secrets"
+        secrets.mkdir(parents=True)
+        (secrets / "groq_api_key").write_text(key_text, encoding="utf-8")
+        audio = home / "a.wav"
+        audio.write_bytes(b"RIFF0000WAVE")
+        argv = ["transcribe_groq", *(argv_tail or [str(audio), "--out", str(home / "o.json")])]
+        env = {k: v for k, v in os.environ.items() if k != "GROQ_API_KEY"}
+        urlopen = mock.Mock(side_effect=error or AssertionError("不該送出"))
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(transcribe_groq.Path, "home", return_value=home), \
+                mock.patch.object(transcribe_groq.urllib.request, "urlopen", urlopen):
+            try:
+                result, out, err = run_quiet(transcribe_groq.main)
+            except SystemExit as stop:
+                result, out, err = stop.code, "", ""
+        return result, out + err, urlopen.called
+
+    def test_multiline_key_file_never_reaches_the_header_or_the_log(self):
+        # 整段 .env、沒有 GROQ_API_KEY 那行：送出前就停（修正前是把兩行一起塞進標頭，例外訊息印出 key）
+        result, log, sent = self.run_main(f"{self.FAKE}\nANOTHER_LINE\n")
+        self.assertEqual(result, transcribe_groq.EXIT_NO_KEY)
+        self.assertFalse(sent)
+        self.assertNotIn(self.FAKE, log)
+
+    def test_unexpected_exception_message_is_masked(self):
+        boom = ValueError(f"Invalid header value b'Bearer {self.FAKE}'")
+        result, log, sent = self.run_main(self.FAKE, error=boom)
+        self.assertTrue(sent)
+        self.assertEqual(result, 1)
+        self.assertNotIn(self.FAKE, log)
+        self.assertIn("gsk_…", log)
+
+    def test_check_key_reports_ok_or_stops_on_empty(self):
+        result, log, sent = self.run_main(self.FAKE, argv_tail=["--check-key"])
+        self.assertEqual((result, sent), (0, False))
+        self.assertIn("Groq key: ok", log)
+        self.assertNotIn(self.FAKE, log)
+        result, _, _ = self.run_main('GROQ_API_KEY=""\n', argv_tail=["--check-key"])
+        self.assertEqual(result, transcribe_groq.EXIT_NO_KEY)
+
+
+class RouterDropsStaleWordsJson(unittest.TestCase):
+    """審查 4：本機聽寫成功、後段失敗、改走 MacWhisper 時，不能留下失敗那一輪的 words JSON。"""
+
+    def test_macwhisper_fallback_leaves_no_words_json(self):
+        folder = temp_folder(self)
+        (folder / "in.wav").touch()
+
+        def fake(command, dry_run):
+            script = Path(command[1]).name
+            if script == "transcribe_local.py":
+                Path(command[command.index("--raw-json") + 1]).write_text('{"words":[{"word":"本機","start":0,"end":1}]}')
+                return 0
+            if script == "convert_json_traditional.py":
+                return 1
+            if script == "transcribe_macwhisper.py":
+                Path(command[command.index("--out") + 1]).write_text("1\n00:00:00,000 --> 00:00:01,000\nmac\n")
+            return 0
+
+        argv = ["tp", str(folder / "in.wav"), "--out", str(folder / "fw.srt"),
+                "--raw-json", str(folder / "fw.words.json"), "--traditional"]
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(transcribe_preferred, "run_command", side_effect=fake), \
+                mock.patch.object(transcribe_preferred, "cloud_is_approved", return_value=False):
+            result, out, err = run_quiet(transcribe_preferred.main)
+        self.assertEqual(result, 0)
+        self.assertIn("engine_used=macwhisper", out)
+        self.assertFalse((folder / "fw.words.json").exists())
+
+    def test_bad_request_reason_names_more_than_model_and_language(self):
+        reason = transcribe_preferred.groq_failure_reason(9, {})
+        self.assertIn("prompt", reason)
+        self.assertIn("audio", reason)
+
+
+class InstallScriptChecksEveryArgument(unittest.TestCase):
+    """審查 7：空字串、兩個參數都要以 2 停下；--check 的項目和安裝本體一致。"""
+
+    SCRIPT = SCRIPT_DIR / "install_optional_video_tools.sh"
+
+    def run_script(self, *args):
+        folder = temp_folder(self)
+        log = folder / "calls.log"
+        fake_bin = folder / "bin"
+        fake_bin.mkdir()
+        for name in ("brew", "curl"):
+            fake = fake_bin / name
+            fake.write_text(f"#!/bin/sh\necho \"{name} $*\" >> '{log}'\nexit 0\n", encoding="utf-8")
+            fake.chmod(0o755)
+        env = {"PATH": f"{fake_bin}:/usr/bin:/bin", "HOME": str(folder), "CODEX_HOME": str(folder / ".codex")}
+        result = subprocess.run(["bash", str(self.SCRIPT), *args], capture_output=True, text=True, env=env,
+                                timeout=60, stdin=subprocess.DEVNULL)
+        return result, (log.read_text(encoding="utf-8") if log.exists() else "")
+
+    def test_empty_string_and_extra_arguments_stop(self):
+        for args in (("",), ("--check", "--force"), ("--help", "--check")):
+            with self.subTest(args=args):
+                result, calls = self.run_script(*args)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(calls, "")
+
+    @unittest.skipUnless(platform.system() == "Darwin", "安裝本體的 Homebrew 分支只在 macOS 跑")
+    def test_install_step_provides_what_check_looks_for(self):
+        _, calls = self.run_script()
+        brew_install = [line for line in calls.splitlines() if line.startswith("brew install ")]
+        self.assertTrue(brew_install, calls)
+        self.assertIn("whisper-cpp", brew_install[0])
+        check_text = self.SCRIPT.read_text(encoding="utf-8")
+        self.assertIn('report "whisper.cpp (whisper-cli)"', check_text)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_REVIEW_FIXES_PY_10724A35D6
 
 # video-processing-automation/tests/test_review_page_browser.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review_page_browser.py")"
@@ -12194,6 +13369,670 @@ class ReviewPageInFirefox(ReviewPageMixin, unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_REVIEW_PAGE_BROWSER_PY_A1C17B8420
+
+# video-processing-automation/tests/test_review_round3.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review_round3.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review_round3.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_REVIEW_ROUND3_PY_FE3E7B2ECB'
+"""2026-12-14 第二次獨立審查找到的問題：每一條在 1.1.1 的程式都會失敗。"""
+
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import urllib.error
+from unittest import mock
+
+SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPT_DIR))
+
+import apply_vocab
+import resegment
+import review_subtitle_terms
+import semantic_subtitles
+import transcribe_groq
+import transcribe_preferred
+
+
+def word(text, start, end):
+    return {"word": text, "start": start, "end": end}
+
+
+def run_quiet(function, *args):
+    with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
+        result = function(*args)
+    return result, out.getvalue(), err.getvalue()
+
+
+def temp_folder(test: unittest.TestCase) -> Path:
+    folder = Path(tempfile.mkdtemp())
+    test.addCleanup(shutil.rmtree, folder)
+    return folder
+
+
+class EndExtensionIsCapped(unittest.TestCase):
+    """審查 1（退步）：背景音樂 2–9 秒、9–10 秒才靜音時，上一段不能掛到 9 秒。"""
+
+    def test_far_silence_does_not_stretch_the_previous_cue(self):
+        entries = [(0.0, 2.0, "大家好。"), (9.3, 12.0, "今天開始。")]
+        actual, shifted = resegment.adjust_entries_to_silence(entries, [(9.0, 10.0)], [0.6, 10.4])
+        self.assertEqual(actual[0], (0.0, 2.0, "大家好。"))
+        self.assertEqual(actual[1][0], 10.0)                  # 下一段仍等聲音回來
+        self.assertEqual(shifted, 1)
+
+    def test_near_silence_still_extends_a_little(self):
+        entries = [(0.0, 2.0, "大家好。"), (3.0, 5.0, "下一句。")]
+        actual, _ = resegment.adjust_entries_to_silence(entries, [(2.3, 2.9)], [0.6, 3.6])
+        self.assertEqual(actual[0][1], 2.3)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "需要本機 FFmpeg")
+    def test_cli_with_background_music_between_sentences(self):
+        folder = temp_folder(self)
+        audio = folder / "music.wav"
+        subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                        "aevalsrc=if(between(t\\,9\\,10)\\,0\\,0.2*sin(2*PI*220*t)):s=16000:d=12", str(audio)],
+                       check=True)
+        data = {"words": [word("大", 0.0, 0.6), word("家", 0.6, 1.2), word("好。", 1.2, 2.0),
+                          word("今", 9.3, 10.4), word("天", 10.4, 11.0), word("開始。", 11.0, 12.0)],
+                "segments": [{"end": 2.0}, {"end": 12.0}]}
+        (folder / "w.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        for tool, extra in ((resegment, []), (semantic_subtitles, ["--segments", str(folder / "p.json"), "--no-extend"])):
+            with self.subTest(tool=tool.__name__):
+                (folder / "p.json").write_text(json.dumps(["大家好。", "今天開始。"], ensure_ascii=False), encoding="utf-8")
+                out_srt = folder / f"{tool.__name__}.srt"
+                argv = [tool.__name__, str(folder / "w.json"), "--out", str(out_srt), "--audio", str(audio), *extra]
+                with mock.patch.object(sys, "argv", argv):
+                    result, _, _ = run_quiet(tool.main)
+                self.assertEqual(result, 0)
+                text = out_srt.read_text(encoding="utf-8")
+                self.assertIn("00:00:00,000 --> 00:00:02,000", text)
+
+
+class EverySilenceAtTheBoundaryIsConsidered(unittest.TestCase):
+    """審查 3：交界有兩段靜音時，第一段沒動作不能擋住第二段。"""
+
+    def test_second_silence_moves_the_next_cue(self):
+        entries = [(0.0, 2.0, "第一句。"), (2.75, 6.0, "下一句話。")]
+        actual, shifted = resegment.adjust_entries_to_silence(entries, [(2.0, 2.4), (2.7, 3.5)], [0.6, 3.9])
+        self.assertEqual((actual[1][0], shifted), (3.5, 1))
+        self.assertEqual(actual[0][1], 2.0)
+
+    def test_scientific_notation_is_parsed(self):
+        log = "[Parsed_silencedetect_0 @ 0x1] silence_start: 6.25e-05\n[Parsed_silencedetect_0 @ 0x1] silence_end: 0.8 | silence_duration: 0.8\n"
+        self.assertEqual(resegment.parse_silences(log), [(6.25e-05, 0.8)])
+
+
+class GroqKeyCommentsQuotesAndColons(unittest.TestCase):
+    """審查 2：行尾註解要先去掉再去引號；冒號寫法與殘留引號不能當成 key。"""
+
+    FAKE = "gsk_TESTONLYabcdefghijklmnop0123456789"
+
+    def test_quoted_value_with_trailing_comment(self):
+        for raw in (f'GROQ_API_KEY="{self.FAKE}"  # groq\n', f"GROQ_API_KEY='{self.FAKE}' # x", f"{self.FAKE} # note"):
+            with self.subTest(raw=raw[:16]):
+                self.assertEqual(transcribe_groq.extract_key(raw), self.FAKE)
+
+    def test_colon_form_and_leftover_quotes_are_rejected(self):
+        for raw in (f"GROQ_API_KEY:{self.FAKE}\n", f'"{self.FAKE}', f'GROQ_API_KEY="{self.FAKE}" extra',
+                    f"{self.FAKE}'"):
+            with self.subTest(raw=raw[:16]):
+                with self.assertRaises(transcribe_groq.KeyFormatError) as caught:
+                    transcribe_groq.extract_key(raw)
+                self.assertNotIn(self.FAKE, str(caught.exception))
+
+    def test_check_key_rejects_colon_form(self):
+        home = temp_folder(self)
+        (home / ".codex" / "secrets").mkdir(parents=True)
+        (home / ".codex" / "secrets" / "groq_api_key").write_text(f"GROQ_API_KEY:{self.FAKE}\n", encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if k != "GROQ_API_KEY"}
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(sys, "argv", ["g", "--check-key"]), \
+                mock.patch.object(transcribe_groq.Path, "home", return_value=home):
+            with self.assertRaises(SystemExit) as stop:
+                run_quiet(transcribe_groq.main)
+        self.assertEqual(stop.exception.code, transcribe_groq.EXIT_NO_KEY)
+
+
+class HttpErrorBodyReadFailure(unittest.TestCase):
+    """審查 4：讀 HTTP 錯誤內容時斷線，仍照狀態碼判斷（429 是額度問題）。"""
+
+    def test_reset_while_reading_error_body(self):
+        class BrokenBody(io.BytesIO):
+            def read(self, *args):
+                raise ConnectionResetError("reset while reading error body")
+
+        folder = temp_folder(self)
+        audio = folder / "a.wav"
+        audio.write_bytes(b"RIFF0000WAVE")
+        error = urllib.error.HTTPError(transcribe_groq.GROQ_URL, 429, "Too Many Requests", {}, BrokenBody())
+        argv = ["g", str(audio), "--out", str(folder / "o.json")]
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY": "gsk_test_placeholder"}), mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(transcribe_groq.urllib.request, "urlopen", side_effect=error):
+            result, _, _ = run_quiet(transcribe_groq.main)
+        self.assertEqual(result, transcribe_groq.EXIT_RATE_LIMIT)
+
+
+class HyphenAndDotJoinedNames(unittest.TestCase):
+    """審查 5：GPT-4o、Node.js 這種名稱被規則改到也要提示；句尾的點不算。"""
+
+    def run_vocab(self, rules, body):
+        folder = temp_folder(self)
+        (folder / "in.srt").write_text(f"1\n00:00:00,000 --> 00:00:01,000\n{body}\n", encoding="utf-8")
+        (folder / "v.md").write_text(rules, encoding="utf-8")
+        _, out, _ = run_quiet(apply_vocab.process_srt, folder / "in.srt", folder / "out.srt", folder / "v.md")
+        return out
+
+    def test_joined_names_are_reported(self):
+        out = self.run_vocab("GPT=>GPT-5\nNode=>Nod\n", "新的 GPT-4o 和 Node.js")
+        self.assertIn("「GPT-4o」被規則 GPT=>GPT-5 改到", out)
+        self.assertIn("「Node.js」被規則 Node=>Nod 改到", out)
+
+    def test_sentence_period_is_not_a_joiner(self):
+        out = self.run_vocab("Node=>Nod\n", "我們用 Node. 接著")
+        self.assertNotIn("改到了更長的英文字", out)
+
+
+class InstallCheckIgnoresOwnWrapper(unittest.TestCase):
+    """審查 6：--check 不能把安裝腳本自己寫的 whisper-cli 轉接當成已安裝。"""
+
+    def test_wrapper_alone_counts_as_missing(self):
+        folder = temp_folder(self)
+        tools_bin = folder / "python-tools" / "bin"
+        tools_bin.mkdir(parents=True)
+        wrapper = tools_bin / "whisper-cli"
+        wrapper.write_text("#!/bin/sh\nexec /nonexistent/whisper-cli \"$@\"\n", encoding="utf-8")
+        wrapper.chmod(0o755)
+        env = {"PATH": f"{tools_bin}:/usr/bin:/bin", "HOME": str(folder), "CODEX_HOME": str(folder / ".codex"),
+               "PYTHON_TOOLS_HOME": str(folder / "python-tools"), "WHISPER_CLI_BREW": str(folder / "no-brew-whisper")}
+        result = subprocess.run(["bash", str(SCRIPT_DIR / "install_optional_video_tools.sh"), "--check"],
+                                capture_output=True, text=True, env=env, timeout=60, stdin=subprocess.DEVNULL)
+        self.assertIn("missing  whisper.cpp (whisper-cli)", result.stdout)
+
+
+class MessagesMatchWhatHappened(unittest.TestCase):
+    """審查 7：說明與原因字串要和實際情況一致。"""
+
+    def test_semantic_subtitles_suggests_rerunning_itself(self):
+        folder = temp_folder(self)
+        words = [word(f"第{index}句。", index * 1.0, index * 1.0 + 0.9) for index in range(12)]
+        (folder / "w.json").write_text(json.dumps({"words": words}, ensure_ascii=False), encoding="utf-8")
+        (folder / "p.json").write_text(json.dumps([w["word"] for w in words], ensure_ascii=False), encoding="utf-8")
+        (folder / "a.wav").write_bytes(b"placeholder")
+        argv = ["semantic", str(folder / "w.json"), "--segments", str(folder / "p.json"), "--out", str(folder / "o.srt"),
+                "--audio", str(folder / "a.wav")]
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(resegment, "detect_silence", return_value=[]):
+            result, out, _ = run_quiet(semantic_subtitles.main)
+        self.assertEqual(result, 0)
+        self.assertIn("semantic_subtitles.py 加 --silence-db -30", out)
+        self.assertNotIn("resegment.py", out)
+
+    def test_auto_help_mentions_repeat_and_sparse(self):
+        with mock.patch.object(sys, "argv", ["review", "--help"]), \
+                contextlib.redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit):
+            review_subtitle_terms.main()
+        help_text = out.getvalue().replace("\n", "").replace(" ", "")
+        auto_help = help_text.rsplit("--auto", 1)[1].split("--check", 1)[0]   # 只看 --auto 這個選項自己的說明
+        self.assertIn("重複段", auto_help)
+        self.assertIn("稀疏段", auto_help)
+
+    def test_local_post_step_failure_is_not_called_a_transcription_failure(self):
+        folder = temp_folder(self)
+        (folder / "in.wav").touch()
+
+        def fake(command, dry_run):
+            script = Path(command[1]).name
+            if script == "transcribe_local.py":
+                Path(command[command.index("--raw-json") + 1]).write_text('{"words":[{"word":"本機","start":0,"end":1}]}')
+                return 0
+            if script == "convert_json_traditional.py":
+                return 1
+            if script == "transcribe_macwhisper.py":
+                Path(command[command.index("--out") + 1]).write_text("1\n00:00:00,000 --> 00:00:01,000\nmac\n")
+            return 0
+
+        argv = ["tp", str(folder / "in.wav"), "--out", str(folder / "fw.srt"),
+                "--raw-json", str(folder / "fw.words.json"), "--traditional"]
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(transcribe_preferred, "run_command", side_effect=fake), \
+                mock.patch.object(transcribe_preferred, "cloud_is_approved", return_value=False):
+            result, out, err = run_quiet(transcribe_preferred.main)
+        self.assertEqual(result, 0)
+        self.assertIn("fallback=macwhisper reason=faster-whisper-ok-post-step-failed-exit-1", out)
+        self.assertIn("本機聽寫成功", err)
+        self.assertFalse((folder / "fw.words.json").exists())
+
+    def test_explicit_local_engine_reports_post_step_failure(self):
+        folder = temp_folder(self)
+        (folder / "in.wav").touch()
+
+        def fake(command, dry_run):
+            if Path(command[1]).name == "transcribe_local.py":
+                Path(command[command.index("--raw-json") + 1]).write_text('{"words":[]}')
+                return 0
+            return 4 if Path(command[1]).name == "resegment.py" else 0
+
+        argv = ["tp", str(folder / "in.wav"), "--out", str(folder / "o.srt"), "--raw-json", str(folder / "w.json"),
+                "--engine", "faster-whisper"]
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(transcribe_preferred, "run_command", side_effect=fake):
+            result, out, err = run_quiet(transcribe_preferred.main)
+        self.assertEqual(result, 4)
+        self.assertIn("本機聽寫成功，但後段", err)
+        self.assertEqual(transcribe_preferred.local_failure_reason(2), "faster-whisper-exit-2")
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_REVIEW_ROUND3_PY_FE3E7B2ECB
+
+# video-processing-automation/tests/test_review_round4.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review_round4.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review_round4.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_REVIEW_ROUND4_PY_506D7D6668'
+"""2026-12-14 第三輪驗證後的小修：whisper-cli 搜尋、Groq key 前綴、後段被訊號結束、名稱誤傷、靜音行。"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+
+import apply_vocab  # noqa: E402
+import resegment  # noqa: E402
+import transcribe_groq  # noqa: E402
+import transcribe_preferred  # noqa: E402
+
+INSTALLER = SCRIPTS / "install_optional_video_tools.sh"
+
+
+class GroqKeyMustBeAGroqKey(unittest.TestCase):
+    def test_keys_of_other_services_are_refused(self) -> None:
+        for raw in ("sk-ant-api03-TESTONLYabcdef", "sk-proj-TESTONLYabcdef", "GROQ_API_KEY=sk-TESTONLY"):  # fake test key, secret-scan: allow
+            with self.subTest(raw=raw[:8]), self.assertRaises(transcribe_groq.KeyFormatError) as caught:
+                transcribe_groq.extract_key(raw)
+            self.assertIn("gsk_", str(caught.exception))
+            self.assertNotIn("TESTONLY", str(caught.exception))
+
+    def test_a_groq_key_still_passes(self) -> None:
+        self.assertEqual(transcribe_groq.extract_key("GROQ_API_KEY=gsk_TESTONLYabc123\n"), "gsk_TESTONLYabc123")  # fake test key, secret-scan: allow
+
+
+class PostStepKilledBySignal(unittest.TestCase):
+    def test_negative_codes_stay_above_the_post_step_marker(self) -> None:
+        for post, shown in ((1, 1), (-9, 137), (-15, 143)):
+            with self.subTest(post=post):
+                code = transcribe_preferred.POST_STEP_FAILED + transcribe_preferred.post_step_code(post)
+                self.assertGreaterEqual(code, transcribe_preferred.POST_STEP_FAILED)
+                self.assertEqual(code - transcribe_preferred.POST_STEP_FAILED, shown)
+
+
+class RulesThatEndInAJoiner(unittest.TestCase):
+    def test_rule_ending_in_a_dot_reports_the_longer_name(self) -> None:
+        text = "用 Node.js 寫的"
+        self.assertEqual(apply_vocab.inside_longer_word(text, text.index("Node."), "Node."), "Node.js")
+
+    def test_rule_ending_in_a_dot_at_the_end_of_a_sentence_is_fine(self) -> None:
+        text = "結尾是 Node."
+        self.assertIsNone(apply_vocab.inside_longer_word(text, text.index("Node."), "Node."))
+
+
+class OnlySilencedetectLines(unittest.TestCase):
+    def test_metadata_that_reads_like_an_event_is_ignored(self) -> None:
+        log = ("  Metadata:\n    title           : silence_end: 2.5\n"
+               "[Parsed_silencedetect_0 @ 0x1] silence_start: 1.0\n"
+               "[Parsed_silencedetect_0 @ 0x1] silence_end: 1.8 | silence_duration: 0.8\n")
+        self.assertEqual(resegment.parse_silences(log), [(1.0, 1.8)])
+
+    def test_real_ffmpeg_output_is_parsed(self) -> None:
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not on PATH")
+        folder = Path(tempfile.mkdtemp(prefix="vpa-r4-"))
+        self.addCleanup(shutil.rmtree, folder, True)
+        wav = folder / "tone-gap.wav"
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "sine=f=440:d=1",
+                        "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono:d=1", "-filter_complex",
+                        "[0][1]concat=n=2:v=0:a=1", "-y", str(wav)], check=True)
+        silences = resegment.detect_silence(wav)
+        self.assertEqual(len(silences), 1)
+        self.assertAlmostEqual(silences[0][0], 1.0, delta=0.05)
+
+
+class WhisperCliLookup(unittest.TestCase):
+    """find_whisper_cli skips our own wrapper by file identity and keeps looking along PATH."""
+
+    def run_lookup(self, path_dirs: list[Path], home: Path) -> str:
+        # Cut the function out with Python and hand bash its text: macOS /bin/bash 3.2 mangles
+        # `source <(…)` and braces inside nested quotes, which would test the harness, not the function.
+        text = INSTALLER.read_text(encoding="utf-8")
+        start = text.index("find_whisper_cli() {")
+        end = text.index("\n}\n", start) + 3
+        script = text[start:end] + "find_whisper_cli\n"
+        env = dict(os.environ, PATH=":".join(map(str, path_dirs)) + ":/usr/bin:/bin",
+                   PYTHON_TOOLS_HOME=str(home), WHISPER_CLI_BREW=str(home / "no-brew" / "whisper-cli"))
+        done = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, check=False)
+        return done.stdout.strip()
+
+    def test_wrapper_reached_through_another_folder_name_is_skipped(self) -> None:
+        root = Path(tempfile.mkdtemp(prefix="vpa-r4-cli-"))
+        self.addCleanup(shutil.rmtree, root, True)
+        home = root / "codex-python-tools"
+        (home / "bin").mkdir(parents=True)
+        wrapper = home / "bin" / "whisper-cli"
+        wrapper.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        wrapper.chmod(0o755)
+        alias = root / "bridge"
+        alias.symlink_to(home)  # the same folder under another name
+        real = root / "real-bin"
+        real.mkdir()
+        (real / "whisper-cli").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (real / "whisper-cli").chmod(0o755)
+        self.assertEqual(self.run_lookup([alias / "bin", real], home), str(real / "whisper-cli"))
+        self.assertEqual(self.run_lookup([alias / "bin"], home), "")
+
+
+
+class AcceptanceFixes(unittest.TestCase):
+    """2026-12-14 全新 Agent 驗收：3.9 也能啟動、缺檔不印 traceback、舊逐字 JSON 改名保留。"""
+
+    def setUp(self) -> None:
+        self.dir = Path(tempfile.mkdtemp(prefix="vpa-acc-"))
+        self.addCleanup(shutil.rmtree, self.dir, True)
+
+    def test_scripts_start_on_the_system_python(self) -> None:
+        old = Path("/usr/bin/python3")
+        if not old.exists():
+            self.skipTest("no /usr/bin/python3")
+        for name in ("apply_vocab.py", "review_subtitle_terms.py", "smart_cut.py", "transcribe_groq.py", "validate_srt.py"):
+            with self.subTest(script=name):
+                done = subprocess.run([str(old), str(SCRIPTS / name), "--help"], stdin=subprocess.DEVNULL,
+                                      capture_output=True, text=True, check=False)
+                self.assertEqual(done.returncode, 0, done.stderr[-300:])
+
+    def test_validate_srt_missing_file_is_a_message(self) -> None:
+        done = subprocess.run([sys.executable, str(SCRIPTS / "validate_srt.py"), "--raw", str(self.dir / "no.srt"),
+                               "--clean", str(self.dir / "no2.srt")], stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("找不到字幕檔", done.stderr)
+        self.assertNotIn("Traceback", done.stderr)
+
+    def test_previous_word_json_is_kept_aside(self) -> None:
+        raw = self.dir / "talk.words.json"
+        raw.write_text('{"words": []}', encoding="utf-8")
+        audio = self.dir / "talk.wav"
+        audio.write_bytes(b"RIFF")
+        done = subprocess.run([sys.executable, str(SCRIPTS / "transcribe_preferred.py"), str(audio),
+                               "--out", str(self.dir / "talk.srt"), "--raw-json", str(raw),
+                               "--engine", "whisper.cpp"],
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False,
+                              env=dict(os.environ, PATH="/usr/bin:/bin"))  # no whisper-cli: the run fails after the move
+        self.assertFalse(raw.exists())
+        self.assertTrue((self.dir / "talk.words.prev.json").is_file(), done.stderr[-300:])
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_REVIEW_ROUND4_PY_506D7D6668
+
+# video-processing-automation/tests/test_subtitle_checks.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_subtitle_checks.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_subtitle_checks.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_SUBTITLE_CHECKS_PY_9E7A3EE3E3'
+"""字幕與剪輯的自動檢查：字幕超出片長、英文規則誤傷、重複段與稀疏段、純文字沒換段、剪太多。"""
+
+import contextlib
+import io
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPT_DIR))
+
+import apply_vocab
+import review_subtitle_terms
+import semantic_subtitles
+import smart_cut
+import srt_to_txt
+import validate_srt
+
+
+def srt(*blocks: tuple[str, str]) -> str:
+    return "\n\n".join(f"{index}\n{timecode}\n{text}" for index, (timecode, text) in enumerate(blocks, 1)) + "\n"
+
+
+def quiet(function, *args, **kwargs):
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        result = function(*args, **kwargs)
+    return result, out.getvalue()
+
+
+class SubtitleAgainstVideoLength(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        self.subtitles = self.folder / "clean.srt"
+
+    def write(self, last_timecode: str) -> Path:
+        self.subtitles.write_text(srt(("00:00:00,000 --> 00:00:01,000", "第一句"),
+                                      (last_timecode, "最後一句")), encoding="utf-8")
+        return self.subtitles
+
+    def test_subtitles_longer_than_the_cut_video_fail(self):
+        path = self.write("00:05:00,000 --> 00:05:02,000")
+        with mock.patch.object(validate_srt, "media_duration", return_value=60.0):
+            result, out = quiet(validate_srt.validate, path, path, self.folder / "cut.mp4")
+        self.assertEqual(result, 1)
+        self.assertIn("原片轉錄", out)
+
+    def test_last_cue_may_run_slightly_past_the_end(self):
+        path = self.write("00:00:58,000 --> 00:01:00,900")
+        with mock.patch.object(validate_srt, "media_duration", return_value=60.0):
+            result, _ = quiet(validate_srt.validate, path, path, self.folder / "cut.mp4")
+        self.assertEqual(result, 0)
+
+    def test_unreadable_video_is_a_failure_not_a_pass(self):
+        path = self.write("00:00:02,000 --> 00:00:03,000")
+        bogus = self.folder / "not-a-video.mp4"
+        bogus.write_text("x", encoding="utf-8")
+        result, out = quiet(validate_srt.validate, path, path, bogus)
+        self.assertEqual(result, 1)
+        self.assertIn("讀不到", out)
+
+    def test_without_video_the_old_behaviour_stays(self):
+        path = self.write("00:05:00,000 --> 00:05:02,000")
+        result, _ = quiet(validate_srt.validate, path, path)
+        self.assertEqual(result, 0)
+
+    def test_empty_subtitles_fail_instead_of_crashing(self):
+        self.subtitles.write_text("", encoding="utf-8")
+        result, out = quiet(validate_srt.validate, self.subtitles, self.subtitles)
+        self.assertEqual(result, 1)
+        self.assertIn("沒有任何字幕段", out)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "需要本機 FFmpeg")
+    def test_real_video_length_is_read_with_ffprobe(self):
+        video = self.folder / "cut.mp4"
+        subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+                        "-f", "lavfi", "-i", "color=c=gray:s=64x36:d=3", "-c:v", "libx264", str(video)], check=True)
+        self.assertAlmostEqual(validate_srt.media_duration(video), 3.0, delta=0.1)
+        path = self.write("00:00:09,000 --> 00:00:10,000")
+        result, _ = quiet(validate_srt.validate, path, path, video)
+        self.assertEqual(result, 1)
+
+
+class VocabularyInsideLongerWords(unittest.TestCase):
+    def run_vocab(self, rules: str, *bodies: str):
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        source, output, vocab = folder / "raw.srt", folder / "vocab.srt", folder / "vocabulary.md"
+        source.write_text(srt(*((f"00:00:0{index},000 --> 00:00:0{index},900", body)
+                                for index, body in enumerate(bodies))), encoding="utf-8")
+        vocab.write_text(rules, encoding="utf-8")
+        _, out = quiet(apply_vocab.process_srt, source, output, vocab)
+        return output.read_text(encoding="utf-8"), out
+
+    def test_rule_hitting_part_of_a_longer_word_is_reported(self):
+        text, out = self.run_vocab("Cloud=>Claude\n", "我用Cloudflare部署", "打開 Cloud 介面")
+        self.assertIn("Claudeflare", text)                  # 規則照樣執行，不偷偷改行為
+        self.assertIn("「Cloudflare」被規則 Cloud=>Claude 改到", out)
+        self.assertIn("段 1", out)
+        self.assertNotIn("段 2：", out)                      # 獨立的 Cloud 不算誤傷
+
+    def test_gem_rule_inside_gemini_is_reported(self):
+        _, out = self.run_vocab("Gem=>Gems\n", "Gemini 很好用")
+        self.assertIn("「Gemini」被規則 Gem=>Gems 改到", out)
+
+    def test_chinese_neighbours_are_not_a_longer_word(self):
+        _, out = self.run_vocab("Cloud=>Claude\n", "用Cloud做")
+        self.assertNotIn("改到了更長的英文字", out)
+
+    def test_already_correct_text_is_neither_changed_nor_reported(self):
+        text, out = self.run_vocab("Agen=>Agent\n", "AI Agent 很好用")
+        self.assertIn("AI Agent 很好用", text)
+        self.assertNotIn("改到了更長的英文字", out)
+
+
+class RepeatedAndSparseSegments(unittest.TestCase):
+    def test_repeat_and_sparse_segments_are_listed_in_auto_mode(self):
+        content = srt(("00:00:00,000 --> 00:00:02,000", "第一次看到我的頻道"),
+                      ("00:00:02,000 --> 00:00:04,000", "第一次看到我的頻道。"),
+                      ("00:00:04,000 --> 00:00:12,500", "D"),
+                      ("00:00:12,500 --> 00:00:13,000", "好"))
+        rows = review_subtitle_terms.review_rows(content, [], auto=True)
+        flagged = {number: matches for number, _, _, matches in rows}
+        self.assertIn("重複:和第 1 段相同", flagged["2"])
+        self.assertFalse(any(item.startswith("重複:") for item in flagged.get("1", [])))
+        self.assertTrue(any(item.startswith("稀疏:8.5 秒只有 1 字") for item in flagged["3"]))
+        self.assertNotIn("4", flagged)                       # 半秒的「好」不算稀疏
+
+    def test_repeat_check_is_off_without_auto(self):
+        content = srt(("00:00:00,000 --> 00:00:02,000", "同一句"), ("00:00:02,000 --> 00:00:04,000", "同一句"))
+        self.assertEqual(review_subtitle_terms.review_rows(content, [], auto=False), [])
+
+
+class PlainTextParagraphs(unittest.TestCase):
+    def test_unpunctuated_transcript_is_flagged(self):
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        source = folder / "clean.srt"
+        source.write_text(srt(*((f"00:00:{index:02d},000 --> 00:00:{index:02d},900", "沒有標點的一句話" * 4)
+                                for index in range(20))), encoding="utf-8")
+        argv = ["srt_to_txt", str(source), "--out", str(folder / "out.txt")]
+        with mock.patch.object(sys, "argv", argv):
+            result, out = quiet(srt_to_txt.main)
+        self.assertEqual(result, 0)
+        self.assertIn("[CHECK]", out)
+
+    def test_punctuated_transcript_is_quiet(self):
+        self.assertEqual(srt_to_txt.long_paragraphs("短句。\n\n另一句。"), [])
+        self.assertEqual(srt_to_txt.long_paragraphs("字" * 501), [501])
+
+
+class HighCutRatio(unittest.TestCase):
+    def test_more_than_half_cut_asks_for_verification(self):
+        self.assertIn("[CHECK]", smart_cut.high_cut_note(100.0, 36.0))
+
+    def test_normal_cuts_and_odd_inputs_stay_quiet(self):
+        self.assertIsNone(smart_cut.high_cut_note(100.0, 60.0))
+        self.assertIsNone(smart_cut.high_cut_note(100.0, 50.0))
+        self.assertIsNone(smart_cut.high_cut_note(0.0, 10.0))
+        self.assertIsNone(smart_cut.high_cut_note(10.0, 10.2))
+
+
+class SemanticDumpReadingAid(unittest.TestCase):
+    def test_dump_marks_pauses_but_segments_stay_exact(self):
+        words = [{"word": "先講", "start": 0.0, "end": 0.5}, {"word": "這個", "start": 0.9, "end": 1.2},
+                 {"word": "停很久", "start": 2.5, "end": 3.0}]
+        self.assertEqual(semantic_subtitles.pause_marked_text(words), "先講·這個⏸1.3⏸停很久")
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        raw, plan = folder / "w.json", folder / "plan.json"
+        raw.write_text(json.dumps({"words": words}, ensure_ascii=False), encoding="utf-8")
+        with mock.patch.object(sys, "argv", ["semantic", str(raw), "--dump", "--out", str(plan)]):
+            result, _ = quiet(semantic_subtitles.main)
+        self.assertEqual(result, 0)
+        record = json.loads(plan.read_text(encoding="utf-8"))
+        self.assertEqual(record["segments"], ["先講這個停很久"])
+        self.assertEqual(record["reading_aid"], "先講·這個⏸1.3⏸停很久")
+        self.assertEqual([cut["pause_after"] for cut in record["word_boundaries"]], [0.4, 1.3, None])
+
+
+class NoSilenceFound(unittest.TestCase):
+    """silencedetect 一段都沒找到時要說出來，不能看起來像有做靜音留白。"""
+
+    def run_resegment(self, sentences: int, silences):
+        import resegment
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        words = [{"word": f"第{index}句話。", "start": index * 1.0, "end": index * 1.0 + 0.9}
+                 for index in range(sentences)]
+        (folder / "w.json").write_text(json.dumps({"words": words, "segments": []}, ensure_ascii=False),
+                                       encoding="utf-8")
+        (folder / "a.wav").write_bytes(b"placeholder")
+        argv = ["resegment", str(folder / "w.json"), "--out", str(folder / "o.srt"), "--audio", str(folder / "a.wav")]
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(resegment, "detect_silence", return_value=silences):
+            return quiet(resegment.main)
+
+    def test_many_cues_without_any_silence_warn(self):
+        result, out = self.run_resegment(12, [])
+        self.assertEqual(result, 0)
+        self.assertIn("[WARN] 12 段字幕卻一段靜音都沒找到", out)
+
+    def test_short_clips_or_found_silences_stay_quiet(self):
+        self.assertNotIn("[WARN]", self.run_resegment(3, [])[1])
+        self.assertNotIn("[WARN]", self.run_resegment(12, [(0.95, 1.0)])[1])
+
+
+class InstallScriptArguments(unittest.TestCase):
+    """--help、--check 與打錯的參數都不能開始安裝（以前任何參數都直接跑 brew install）。"""
+
+    def run_script(self, *args: str):
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        marker = folder / "brew-called"
+        fake_bin = folder / "bin"
+        fake_bin.mkdir()
+        for name in ("brew", "curl"):
+            fake = fake_bin / name
+            fake.write_text(f"#!/bin/sh\ntouch '{marker}'\nexit 0\n", encoding="utf-8")
+            fake.chmod(0o755)
+        env = {"PATH": f"{fake_bin}:/usr/bin:/bin", "HOME": str(folder), "CODEX_HOME": str(folder / ".codex")}
+        result = subprocess.run(["bash", str(SCRIPT_DIR / "install_optional_video_tools.sh"), *args],
+                                capture_output=True, text=True, env=env, timeout=60)
+        return result, marker.exists()
+
+    def test_help_prints_usage_and_installs_nothing(self):
+        result, touched = self.run_script("--help")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("--check", result.stdout)
+        self.assertFalse(touched)
+
+    def test_unknown_option_stops_before_installing(self):
+        result, touched = self.run_script("--dry-run")
+        self.assertEqual(result.returncode, 2)
+        self.assertFalse(touched)
+
+    def test_check_is_read_only_and_reports_missing_tools(self):
+        result, touched = self.run_script("--check")
+        self.assertEqual(result.returncode, 1)              # 這個假 HOME 裡什麼都沒有
+        self.assertIn("missing", result.stdout)
+        self.assertFalse(touched)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_SUBTITLE_CHECKS_PY_9E7A3EE3E3
 
 # video-processing-automation/tests/test_time_inputs.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_time_inputs.py")"

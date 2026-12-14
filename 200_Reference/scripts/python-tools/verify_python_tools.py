@@ -302,6 +302,82 @@ def cairosvg_status() -> str:
     return "OK cairosvg（呼叫端要像 Item 61 的 svg_to_image.py 一樣補 Homebrew 函式庫路徑）"
 
 
+def required_shell_path(dry_run_output: str):
+    """The chromium_headless_shell-<build> folder a `playwright install --dry-run` listing names, or None.
+
+    The listing gives the full install location; use it as is, because PLAYWRIGHT_BROWSERS_PATH=0 or
+    XDG_CACHE_HOME move the cache away from the folder this script would guess.
+    """
+    for line in dry_run_output.splitlines():
+        line = line.strip()
+        if line.startswith("Install location:"):
+            location = Path(line.split(":", 1)[1].strip())
+            if location.name.startswith("chromium_headless_shell-"):
+                return location
+    return None
+
+
+def playwright_shell_status(browser_cache: Path, runner=subprocess.run) -> tuple:
+    """(state, detail) for Playwright's headless Chromium: OK, OPTIONAL, STALE or UNVERIFIED.
+
+    Any cached build is not enough: after a Playwright upgrade the old build stays in the cache while
+    the new release asks for another one, and every browser check then fails (2026-12-14: 1.66 wanted
+    build 1259, the cache held 1255). So ask this Playwright which build it needs, and count the build
+    only when Playwright's own INSTALLATION_COMPLETE marker is there (an interrupted download leaves the
+    folder without it). OPTIONAL means never installed; STALE and UNVERIFIED mean a browser was installed
+    but this Playwright may not run it, so main() counts them as failures.
+    """
+    install = "python-tools-python -m playwright install chromium-headless-shell"
+    reason = ""
+    try:
+        done = runner([sys.executable, "-m", "playwright", "install", "--dry-run", "chromium-headless-shell"],
+                      capture_output=True, text=True, timeout=120, check=False)
+        wanted = required_shell_path(done.stdout) if done.returncode == 0 else None
+        if wanted is None:
+            reason = f"dry-run 結束代碼 {done.returncode}" if done.returncode else "dry-run 的輸出找不到 Install location"
+    except (OSError, subprocess.SubprocessError) as error:
+        wanted, reason = None, f"dry-run 無法執行：{type(error).__name__}"
+    cache = wanted.parent if wanted is not None else browser_cache
+    shells = sorted(p.name for p in cache.glob("chromium_headless_shell-*")) if cache.is_dir() else []
+    if wanted is not None:
+        if (wanted / "INSTALLATION_COMPLETE").is_file():
+            return "OK", str(wanted)
+        if wanted.is_dir():
+            return "STALE", f"{wanted} 沒有裝完（缺 INSTALLATION_COMPLETE）；跑 {install}"
+        if shells:
+            return "STALE", f"這版 Playwright 要 {wanted.name}，快取只有 {', '.join(shells)}；跑 {install}"
+        return "OPTIONAL", f"未安裝（錄 HTML 影片或跑瀏覽器檢查前先跑 {install}，或用 INSTALL_PLAYWRIGHT_BROWSER=1 重跑安裝腳本）"
+    if shells:
+        return "UNVERIFIED", (f"問不到這版 Playwright 要哪一版（{reason}），快取有 {', '.join(shells)}；"
+                              f"先跑 {install}，仍然如此就檢查 Playwright 本身")
+    # Never installed, so still optional; but say why Playwright could not answer, since the install
+    # command would hit the same problem.
+    return "OPTIONAL", f"未安裝；另外問不到這版 Playwright 要哪一版（{reason}），補裝前先確認 Playwright 本身能跑"
+
+
+def browser_cache_dir(environ=os.environ, platform_name: str = sys.platform, home: Path = None) -> Path:
+    """Where Playwright keeps browsers when its own dry-run cannot say: the fallback for the status check.
+
+    PLAYWRIGHT_BROWSERS_PATH wins; its special value 0 means the browsers live inside the installed
+    playwright package. Otherwise the per-OS default (Linux honours XDG_CACHE_HOME).
+    """
+    home = home or Path.home()
+    value = environ.get("PLAYWRIGHT_BROWSERS_PATH")
+    if value == "0":
+        try:
+            import playwright  # the package Playwright itself would use
+            return Path(playwright.__file__).resolve().parent / "driver" / "package" / ".local-browsers"
+        except Exception:
+            return Path(".local-browsers-unknown")
+    if value:
+        return Path(value)
+    if platform_name == "darwin":
+        return home / "Library" / "Caches" / "ms-playwright"
+    if platform_name == "win32":
+        return Path(environ.get("LOCALAPPDATA") or home) / "ms-playwright"
+    return Path(environ.get("XDG_CACHE_HOME") or home / ".cache") / "ms-playwright"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="驗證共用 Python runtime；選用離線產檔測試")
     parser.add_argument("--smoke", action="store_true",
@@ -403,20 +479,14 @@ def main() -> int:
             available = wrapper.is_file() and os.access(wrapper, os.X_OK)
             print(f"  {'OK' if available else 'OPTIONAL'} {tool}: {wrapper if available else '-'}")
 
-        print("\nOptional browser runtime:")
-        # Playwright's default browser cache per OS; PLAYWRIGHT_BROWSERS_PATH overrides it.
-        default_cache = {
-            "darwin": Path.home() / "Library" / "Caches" / "ms-playwright",
-            "win32": Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ms-playwright",
-        }.get(sys.platform, Path.home() / ".cache" / "ms-playwright")
-        browser_cache = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or default_cache)
-        shells = sorted(browser_cache.glob("chromium_headless_shell-*")) if browser_cache.is_dir() else []
-        if shells:
-            print(f"  OK Playwright headless Chromium: {shells[-1]}")
-        else:
-            print("  OPTIONAL Playwright headless Chromium: 未安裝（錄 HTML 影片時再跑 "
-                  "python-tools-python -m playwright install chromium-headless-shell，"
-                  "或用 INSTALL_PLAYWRIGHT_BROWSER=1 重跑安裝腳本）")
+        print("\nBrowser runtime (optional; once installed, a build this Playwright cannot use fails):")
+        # Only used when Playwright cannot report its install location itself.
+        browser_cache = browser_cache_dir()
+        state, detail = playwright_shell_status(browser_cache)
+        print(f"  {state} Playwright headless Chromium: {detail}")
+        if state in {"STALE", "UNVERIFIED"}:
+            # Installed once and now unusable or unconfirmed: browser checks in the skills fail, so this counts.
+            system_failures.append("playwright chromium-headless-shell")
 
         names = sorted(dist.metadata["Name"] for dist in distributions())
         print(f"\nInstalled distributions: {len(names)}")

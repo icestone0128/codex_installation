@@ -1097,8 +1097,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.9.2"
-  last-updated: "2026-12-07"
+  version: "0.10.4"
+  last-updated: "2026-12-14"
 ---
 
 # 程式動畫影片
@@ -1168,7 +1168,7 @@ metadata:
 
 ### 共同的開頭
 
-0. **資料夾、硬體、工具評估**：影片資料夾 `$V` 的結構見各模式的 workflow 文件；四格專案放 `100_Todo/projects/<影片名>/`。跑 `scripts/hw_check.py` 看建議（渲染 worker 數、sub-agent 要不要分批、AI 影片要走 Mac 本機 `h3local`、雲端、Colab 還是 ComfyUI；Apple Silicon 64 GB 已裝 `h3local` 時走本機）。用共用 `video-tool-evaluation` 寫 `planning/TOOL_EVALUATION.md`，validator 通過才往下做。
+0. **資料夾、硬體、工具評估**：影片資料夾 `$V` 的結構見各模式的 workflow 文件；四格專案放 `100_Todo/projects/<影片名>/`。跑 `scripts/hw_check.py` 看建議（渲染 worker 數、sub-agent 要不要分批、AI 影片要走 Mac 本機 `h3local`、雲端、Colab 還是 ComfyUI；Apple Silicon 64 GB 已裝 `h3local` 時走本機），`hf doctor` 確認 Node、FFmpeg 與渲染用的 Chrome 都在（要看到 Required checks passed）。用共用 `video-tool-evaluation` 寫 `planning/TOOL_EVALUATION.md`，validator 通過才往下做。
 1. **研究與查證**：列出讀得到與讀不到的檔案。主題涉及真人、事件、數據時，至少查兩個獨立來源，寫進 `planning/SOURCES.md`。兩個來源的數字對不上時，把差異也寫進 `SOURCES.md`，採多數獨立來源一致的值；只有一個來源的數字不上畫面，非用不可就在畫面註明「單一來源」。A 模式的每個數字都標成「宣稱」「實測或報導」或「估算」，自己的估算一定拿現實比對；這也是教學片最有價值的部分。研究時順手記下圖片線索：前例、「老前輩」、公有領域的歷史或實驗照片，寫進 `SOURCES.md`，之後做照片證據卡就從這裡找。
 
 ### 模式 A：旁白解說片
@@ -1180,7 +1180,7 @@ metadata:
 4. **旁白**：`narrate_lines.py` 逐句產生 `assets/voice/raw/NN.wav`，先產前兩句。協作模式請使用者試聽，口音與情緒由人耳決定；自主模式繼續做，交付說明寫「旁白未經人耳試聽」（上游一律先請人試聽前兩句；Arry 2026-11-28 確認維持）。全片只用一個引擎，腳本看到混用或落到 macOS 本機聲音會警告。`voice_meta.py` 去頭尾靜音、用原稿子句加停頓偵測對時間（字幕不用聽寫），`voice_check.py` 轉錄一次比對原稿、標出可能漏字或念錯數字名字的句子，再跑 `explainer_build.py sync-durations`。
 5. **鏡頭**：`shots.json` 寫「第幾個子句 → 畫面出現什麼」與每格的 `device`（`types/explainer.md` 的解釋裝置）、`motion`，`apply_shots.py` 換算成秒數寫回 `STORYBOARD.md`。先用 `hf catalog --query` 找現成元件。地形、分子、天體、立體圖形這類 2D 講不清楚的內容，直接排成 three.js 格（`note` 寫 `3D`），不用先問；派工前先把 `three.min.js` 放進專案。
 6. **逐格製作**：`explainer_build.py packets` 產生每格的工作包，填好 `_dispatch_context.md`（從 `assets/explainer/dispatch_context.md` 複製；它是 worker 唯一的工作契約）。每格只讀自己的工作包，只寫自己的 `compositions/frames/NN-*.html`，做完用 `preview_frames.py --frame <id>` 看自己套色後的畫面才交；相鄰格要接同一個畫面時，先做完的那格把精確幾何轉給下一格。做完跑 `unify_frames.py`。
-7. **組裝**：`explainer_build.py build` 依固定順序跑字幕 → 組裝 index → `theme.py` → 轉場注入與驗證 → `place_media.py`（有媒體層時），再 `hf lint`、`hf check --json`。改了東西之後一律重跑 `build`（轉場注入重跑結果相同，不會把格延長兩次）；要從哪一步開始，見 workflow 文件 §11。
+7. **組裝**：`explainer_build.py build` 依固定順序跑字幕 → 組裝 index → `theme.py` → 轉場注入與驗證 → `place_media.py`（有媒體層時）→ `sfx_timing.py`（音效離下一個字太近或沒壓低就以 1 結束），再 `hf lint`、`hf check --json`。改了東西之後一律重跑 `build`（轉場注入重跑結果相同，不會把格延長兩次）；要從哪一步開始，見 workflow 文件 §11。
 8. **媒體層（選用）**：照片當證據卡、生成圖當開場收尾的氣氛背景，每支片 3–5 張；AI 影片 2–4 段，放在開場鉤子、一個拍不到但正好對上旁白的動作、收尾情緒。寫好 `media.json` 後跑 `build`（最後一步就是 `place_media.py`）。規則見 [references/media-layers.md](references/media-layers.md)。
 
 ### 模式 B：單一主檔短片
@@ -3835,7 +3835,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/references/explai
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_LESSONS_MD_68619CAD57'
 # A 模式踩過的坑
 
-動工前讀一遍；審查時當檢查表用。第 1–32 條來自上游的第一支片（Tesla Roadster 原理解說，105 秒、9 格），編號照上游影片版的 `lessons.md`，之後比對上游更新時好對照；第 33 條起是本 skill 2026-10-18 實跑時遇到的；第 58–61 條整理自上游 2026-11-17 的兩支高中國文片，第 62–66 條整理自上游 2026-11-16 的等高線 3D 示範片，第 67 條起是 2026-11-29 改走共用 `hyperframes` 現行做法時實跑遇到的。提到官方 `captions.mjs`、`assemble-index.mjs`、`transitions.mjs`、`_role.md` 的舊條目保留當紀錄，現在對應的是 `explainer_build.py` 與 `_dispatch_context.md`（[explainer-workflow.md](explainer-workflow.md) 附錄）。
+動工前讀一遍；審查時當檢查表用。第 1–32 條來自上游的第一支片（Tesla Roadster 原理解說，105 秒、9 格），編號照上游影片版的 `lessons.md`，之後比對上游更新時好對照；第 33 條起是本 skill 2026-10-18 實跑時遇到的；第 58–61 條整理自上游 2026-11-17 的兩支高中國文片，第 62–66 條整理自上游 2026-11-16 的等高線 3D 示範片，第 67 條起是 2026-11-29 改走共用 `hyperframes` 現行做法時實跑遇到的，第 81 條起是 2026-12-14 排程深度核對時實跑找到的。提到官方 `captions.mjs`、`assemble-index.mjs`、`transitions.mjs`、`_role.md` 的舊條目保留當紀錄，現在對應的是 `explainer_build.py` 與 `_dispatch_context.md`（[explainer-workflow.md](explainer-workflow.md) 附錄）。
 
 > 出處：第 1–32 條與第 45–50 條改編自 `mathruffian-dot/claude-motion-explainer-video` 的 `references/lessons.md`（MIT；第 45–50 條是上游 2026-10-18 新增的第 34–39 條；第 58–61 條改寫自上游 2026-11-17 新增的 L1–L4，第 62–66 條改寫自 D1–D5，D6–D8 併入 narration.md 與 review-loop.md），工具名稱改成本 skill 的流程。授權見 [third-party-licenses.md](third-party-licenses.md)。
 
@@ -3967,6 +3967,20 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 78. **旁白比格長時沒有警告**：聲音被 `data-duration` 截斷、字幕閃一下又和下一格重疊，`build` 仍回 0。現在 `captions` 與 `assemble` 都會停下，請你跑 `sync-durations`。
 79. **格檔用單引號寫 `data-duration` 時轉場延長失效**，卻印「held 1 tail clip(s)」、驗證也過。現在兩種引號都改得到，驗證會實際讀格檔確認延長了。
 80. **`apply_shots.py` 吃到 `## Notes`**：最後一格後面接別的 `##` 節時，`- device` 與 Scene 行寫到 Notes 底下；也只認一種標題寫法、會刪掉手寫的 `reads`／`sound`、用 assert 做檢查（`python -O` 下會消失）。現在用和 `explainer_build.py` 相同的分鏡讀法，錯誤一律明講。
+
+
+## 排程深度核對與實跑（2026-12-14，HyperFrames 0.10.40／0.10.42，兩格 7.7 秒測試片）
+
+81. **釘版本的環境變數只有 `hf_cli.py` 自己讀**：把 `CAV_HF_CLI_VERSION` 設成快取裡的舊版時，`explainer_build.py new` 仍跑 `hyperframes@latest`，本機快取沒有最新版就從 npm 下載（2026-12-14 實測真的下載了當時的最新版）；`preview_frames.py`、`make_pilot.py` 也一樣。現在三支都經 `hf_cli.pinned_version()` 讀同一個變數。
+82. **`init` 會在 `package.json` 寫 `npm run dev／check／render／share`**，內容是在專案裡跑 `npx hyperframes@<版本>`，`share` 還會上傳；`explainer_build.py new` 換掉的 `AGENTS.md` 現在寫明不用它們。
+83. **媒體放錯地方不會報錯**：`media.json` 的 `frame` 打錯一個字，那張證據卡整張不見；`treat_images.py` 沒產出的圖放成空框；`hide` 的 id 打錯，線稿留在照片下面；全部以 0 結束。`hf lint` 只抓得到 `<video>` 的檔不存在（`missing_local_asset`），CSS 背景圖看不到。現在 `place_media.py` 先逐筆檢查，對不上就整批不放。
+84. **網路照片沒有署名也放得上去**：CC BY／BY-SA 的照片沒寫 `credit` 時畫面上沒有作者與授權。現在 `assets/images/web/` 的照片缺 `credit` 直接停下。
+85. **Commons 搜尋被掃描書淹沒、偶爾回 429**：一般關鍵字的結果幾乎都是 PDF、DjVu；連續查詢時縮圖伺服器回 429，舊版直接噴 traceback。`find_images.py` 現在只列靜態圖，429／503 等一下重試，還是不行就說明後停下。
+86. **格裡的影音要講明時間是格內的**：HyperFrames 0.10.4x 的 lint 對格檔裡 `data-start` 不是 0 的 `<video>`／`<audio>` 報 `nested_media_start_basis_ambiguous`；runtime 本來就照格內時間算，加 `data-hf-media-start-basis="local"` 即可，`place_media.py` 已自動加。
+87. **音效時機檢查改由 `build` 自動跑**：上游 D8 說它的組裝腳本會查，本 skill 原本要人另外跑 `sfx_timing.py`；現在是 `build` 的最後一步，有問題時 `build` 以 1 結束（`index.html` 已組好）。
+88. **獨立審查抓到的兩處（同日）**：第一版把 `sfx_timing.py` 接進 `build` 時，音效全被 `assemble` 略過（檔案不在、那一格刪了）或某句旁白沒放進 index，`build` 會以 2 結束還說「移動或調小音效」；現在 index 真的有音效才檢查，被略過的音效由 `build` 逐一列出並以 1 結束。`place_media.py` 以前一格一格寫檔，後面那格出錯時前面已經放好；現在全部算好才寫，`after` 錨點的檢查與插入用同一套 id 讀法。
+89. **第二輪獨立審查（同日）**：用正規式找錨點時，註解裡的元素、別的屬性值裡的 `id=` 都被當成真的，`<div … />` 被當成已關閉，錨點在 `<svg>` 裡時 `<div>` 被塞進 SVG；現在改用標準函式庫的 HTML 解析器找，`<svg>` 裡的錨點直接停下。`sfx_timing.py` 遇到放進 index 的旁白沒有子句時間會說「沒有旁白子句」並通過，現在以 2 停下。`preview_frames.py`、`make_pilot.py` 會把輸出資料夾裡上一次的 PNG／MP4 當成這次的產出，現在先移到 `_prev/`。
+90. **第三輪驗證（同日）**：錨點的位置規則修了三次仍有漏網（MathML、`<noscript>`、`<li>`、`<span>`），改成保守的白名單：只收 root 裡、有自己結束標籤的區塊元素，外層不能是段落、表格、清單、SVG 這類容器，其餘一律停下。同時：音效 cue 的 `frame` 要整數、`offset_s` 要有限數字，不合的由 `build` 列為略過原因；`place_media.py` 重跑會多一個換行（已修成逐位元組相同）；`preview_frames.py` 只搬、只算 CLI 自己命名的截圖。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_LESSONS_MD_68619CAD57
 
 # code-animation-video/references/explainer-workflow.md
@@ -4026,7 +4040,7 @@ PY=python-tools-python      # 有 Pillow、fontTools；沒有時用任何裝了�
 
 `hf_cli.py` 從家目錄啟動共用 launcher（`hyperframes/scripts/plugin-cli.mjs`），帶上 `HYPERFRAMES_SKIP_SKILLS=1`、`HYPERFRAMES_NO_TELEMETRY=1`，而且**只放行允許清單**：本流程用得到的子指令（`init`、`lint`、`check`、`snapshot`、`preview`、`render`、只讀的 `timeline`、`catalog`、`add`、`keyframes`、`info`、`compositions`、`docs`、`doctor`），各自只收列出的旗標，加上 `--version`、`--help`。它照上游讀 argv 的方式判斷（第一個不是 `-` 開頭的字才是子指令、旗標重複時全部檢查、`--no-x`、`--x=值`、短旗標都算），所以 `--json cloud render`、資料夾名稱（上游會變成 `open`）、launcher 的 `--script` 都會被擋。敏感旗標只收安全值：`snapshot` 只接受 `--describe false`（一字不差、只能一次）或 `--no-describe`；`init` 一定補 `--skip-skills`，`--no-skip-skills` 直接拒絕。
 
-金鑰：HyperFrames 每個指令開始前都會讀工作資料夾的 `.env`，只補環境裡還沒有的金鑰，上游沒有關掉它的開關（只有 `capture` 有）。所以 `hf_cli.py` 把 CLI 會讀的每一個服務金鑰（Gemini、Google、OpenRouter、Vertex、HeyGen、ElevenLabs、Figma 等）都設成空字串而不是刪掉，`.env` 就補不進去（2026-11-29 用 0.9.104 的模組實測：刪掉時 `.env` 的金鑰會被載入，設成空字串時不會）；工作資料夾或指令裡的專案資料夾有 `.env` 時，它直接停下請你移走（金鑰放 `~/.codex/secrets`）。`--dry-run` 只印指令並列出被清空的金鑰；排程等無人值守的工作用 `--cli-version <版本>` 釘住一版（見 `hyperframes-cli`〈Commands〉）。
+金鑰：HyperFrames 每個指令開始前都會讀工作資料夾的 `.env`，只補環境裡還沒有的金鑰，上游沒有關掉它的開關（只有 `capture` 有）。所以 `hf_cli.py` 把 CLI 會讀的每一個服務金鑰（Gemini、Google、OpenRouter、Vertex、HeyGen、ElevenLabs、Figma 等）都設成空字串而不是刪掉，`.env` 就補不進去（2026-11-29 用 0.9.104 的模組實測：刪掉時 `.env` 的金鑰會被載入，設成空字串時不會）；工作資料夾或指令裡的專案資料夾有 `.env` 時，它直接停下請你移走（金鑰放 `~/.codex/secrets`）。`--dry-run` 只印指令並列出被清空的金鑰；排程等無人值守的工作用 `--cli-version <版本>` 釘住一版（見 `hyperframes-cli`〈Commands〉），或設環境變數 `CAV_HF_CLI_VERSION=<版本>`：本 skill 每支會叫 CLI 的腳本（`hf_cli.py`、`explainer_build.py new`、`preview_frames.py`、`make_pilot.py`）都讀它（2026-12-14 起；之前只有 `hf_cli.py` 讀，`new` 照樣跑最新版，本機沒有就會下載）。值是 `latest` 或確切版本（`1.2.3`，可帶 `-預發布`），前後空白會去掉、空值當成沒設；`--cli-version` 後面沒寫值會以 2 停下；launcher 另外拒絕比它下限（`CLI_FLOOR`）舊的版本。`preview_frames.py`、`make_pilot.py` 的 `--hyperframes "<指令>"` 會整個換掉 launcher，也就不吃這個釘選。釘的版本要是 npm 快取裡已經有的，才不會另外下載；`init` 寫進 `package.json` 的 `npm run dev／check／render／share` 會在專案裡跑 `npx hyperframes@<版本>`（`share` 還會上傳），一律不用。
 
 ## 2. 環境與工具評估
 
@@ -4034,6 +4048,7 @@ PY=python-tools-python      # 有 Pillow、fontTools；沒有時用任何裝了�
 node --version                  # 22 以上
 ffmpeg -version | head -1
 hf --version
+hf doctor                       # 要看到 Required checks passed（Node、FFmpeg、渲染用的 Chrome）；Docker、Kokoro、MusicGen 是選配，不用裝
 python3 "$SKILL/hw_check.py" --project "$V"
 ```
 
@@ -4184,14 +4199,15 @@ python3 "$SKILL/explainer_build.py" build --project "$P"
 cd "$P" && hf lint . && hf check --json .
 ```
 
-`build` 依固定順序跑完下面五到六步，任一步失敗就停（順序錯會出事，所以不要手動拆開跑，除非只是在查問題）：
+`build` 依固定順序跑完下面五到七步，任一步失敗就停（順序錯會出事，所以不要手動拆開跑，除非只是在查問題）：
 
 1. **`captions`**：先確認每句旁白都比它的格短（比格長時旁白會被截斷、字幕跑進下一格，直接停下請你跑 `sync-durations`），再把 `audio_meta.json` 的子句依 `HF/references/captions.md` 的原則分組：換格、停頓 0.15 秒以上、句尾的？！。、或超過 `--max-chars`（預設 18 個字）就換一組；全片第一組至少從 0.1 秒開始，每組最晚在下一組開始時收掉。寫 `caption_groups.json` 與 `compositions/captions.html`：有 `.hyperframes/caption-skin.html` 就填 preset 皮膚的保留位置（分組、長度、畫布、色票），沒有就用腳本內建的同介面皮膚。字幕字型直接從 `theme.json` 宣告（舊流程要另跑 `patch_captions.py` 補中文字型，現在不用），並寫一個空的 `caption-overrides.json`（runtime 有字幕時會讀它）。字幕檔記下它是用哪一版旁白與格長建的；這次沒有旁白而跳過時，舊的 `captions.html` 會改名成 `captions.html.stale`，不會被組裝掛上去。
-2. **`assemble`**：照 `STORYBOARD.md` 的順序與 `- duration:` 寫 `index.html`：每格一個 host（`data-track-kind="graphics"`、寬高）、每句旁白一個 `<audio>`、字幕 host（`data-track-kind="captions"`）、配樂與音效（有的話；音效共用一條軌，重疊時才開下一條，`HF/references/format.md`〈Lanes〉）。`#root` 的底色用 `frame.md` 的 paper 色，之後 `theme.py` 換成背景色。組裝前逐格檢查：檔案存在且不是空的、`data-composition-id` 和 frame_id 一致、有時間屬性的元素都帶 `class="clip"`、同一條軌的 clip 不重疊；根元素缺寬高會自動補上並列出來。總長和 frontmatter 的 `duration:` 差超過 10% 時提醒：刻意的就改預期值。字幕檔和目前的旁白或格長對不上（例如改了旁白卻沒重建字幕）、或旁白比格長時，組裝直接停下；音效的 `file` 空白或指到資料夾會被略過並列出來。
+2. **`assemble`**：照 `STORYBOARD.md` 的順序與 `- duration:` 寫 `index.html`：每格一個 host（`data-track-kind="graphics"`、寬高）、每句旁白一個 `<audio>`、字幕 host（`data-track-kind="captions"`）、配樂與音效（有的話；音效共用一條軌，重疊時才開下一條，`HF/references/format.md`〈Lanes〉）。`#root` 的底色用 `frame.md` 的 paper 色，之後 `theme.py` 換成背景色。組裝前逐格檢查：檔案存在且不是空的、`data-composition-id` 和 frame_id 一致、有時間屬性的元素都帶 `class="clip"`、同一條軌的 clip 不重疊；根元素缺寬高會自動補上並列出來。總長和 frontmatter 的 `duration:` 差超過 10% 時提醒：刻意的就改預期值。字幕檔和目前的旁白或格長對不上（例如改了旁白卻沒重建字幕）、或旁白比格長時，組裝直接停下；音效的 `file` 空白、檔案不在磁碟上或那一格已不在分鏡裡時，那個音效會被略過並列出來；單獨跑 `assemble` 只是提醒，`build` 會把它當問題（見第 7 步）。
 3. **`theme.py`**（有 `theme.json` 時）：從「配色前原檔」（`.hyperframes/pre-theme/`）重套，可以一直換顏色。套過色的檔案留有標記：字幕或 index 重新產生後沒有標記，它會自動更新原檔。`--restore` 回到原色。**直接手改套過色的檔案沒有用**：下次 `theme.py` 會從 `pre-theme/` 的原檔重新套色，手改的內容被蓋掉；要改就改 `.hyperframes/pre-theme/` 裡的同名檔，再跑 `build`。
 4. **`transitions inject`**：上游現在的 `transition_in` 只是註記，要自己做（`HF/references/storyboard-format.md`）；這一步替每個不是 `cut` 的邊界讓前一格多留一段，下一格在上面淡入，兩格分到 0／1 兩條軌，並把補間寫進 `index.html` 主時間軸（含一條全長的錨點，Studio 才讀得到正確長度）。前一格的根元素與「原本撐到格尾」的 clip 一起延長，畫面才不會在轉場中途消失。能用的種類：`crossfade`（0.5 秒）、`blur-crossfade`（0.6 秒，模糊換場）、`push-slide LEFT|RIGHT|UP|DOWN`（0.5 秒），可加秒數（`crossfade 0.4s`，上限 2 秒），括號或 `#` 後面的註記不影響（`cut（硬切）` 仍是硬切）；其他名稱會警告並改用 crossfade。前一格的延長不管格檔用雙引號或單引號寫 `data-duration` 都改得到。更有戲的轉場（物件變成下一個場景、顏色淹沒、從點擊處展開）照 `HF/references/motion.md`〈Transitions with a cause〉在格裡自己做，或用 registry 的轉場元件。它每次都從 `STORYBOARD.md` 的長度重算、換掉自己上次寫的區塊，**重跑幾次結果都一樣**（舊版連跑兩次會把格延長兩次）。
 5. **`transitions verify`**：每個轉場兩格確實重疊、在不同軌、補間有寫到兩格、前一格的格檔真的延長到轉場結束；同一條軌沒有重疊；`index.html` 裡沒有任何格時直接失敗，不會回報「0 個轉場沒問題」。
-6. **`place_media.py`**（有 `media.json` 時）：照片與 AI 影片放進套過色的格。
+6. **`place_media.py`**（有 `media.json` 時）：照片與 AI 影片放進套過色的格。放之前先逐筆檢查，有一筆不對就整批不放、以 1 結束（2026-12-14 起；以前這些情況都安靜地以 0 結束）：`frame` 對不到格檔、`mode` 不是 `card` 或 `background`、`assets/images/treated/<image>.jpg` 不存在、影片檔不存在或不在專案資料夾裡、卡片沒有 `box`、背景的 `after` 不是那一格裡的 id、`assets/images/web/` 的照片沒有 `credit`、沒有 `theme.json`（標籤要用它的 fg、bg）。每一格的新內容都先在記憶體算好，插入點找不到（沒有 `id="root"`、沒有 `</template>`）也算問題，全部沒問題才一次寫檔，不會放了一半。AI 媒體畫得出來的字（卡片看圖說與來源，背景只看來源）沒有獨立的「AI」字樣、`hide` 的 id 不在格檔裡，只警告。錨點用標準 HTML 解析器找，只收格子裡的區塊元素（白名單與限制見 [media-layers.md](media-layers.md)〈擺放〉）。
+7. **`sfx_timing.py`**（有 `audio_meta.json` 時）：`index.html` 真的有音效時才跑。音效離下一個子句不到 0.3 秒、或蓋到旁白卻沒壓低 6 dB，就列出來並以 1 結束（`index.html` 已經組好）；移動或調小那幾個音效後重跑 `build`。它讀不了資料（某句旁白在 `audio_meta.json` 裡卻不在 `index.html`、放進去的旁白沒有子句時間、子句的 start／end 不是數字）時以 2 結束，`build` 的 STOP 訊息會帶上它印的原因。音效的 `frame` 寫成整數字串（`"1"`）也照數字收；`1.9`、`"1.0"`、不是有限數字的 `offset_s`／`duration_s`（NaN、`"0.5s"`、null）與不是物件的 cue 都算略過，原因照實列出。`index.html` 沒有音效時印「沒有放進 index.html 的音效，不用檢查」並通過；但 `audio_meta.json` 列了、第 2 步卻略過的音效，`build` 最後會逐一列出（檔案不在、那一格不在分鏡）並以 1 結束：補檔，或從 `audio_meta.json` 的 `sfx` 拿掉。上游說它的組裝腳本會查這條，公開版沒有那支腳本，所以由 `build` 跑本 skill 的檢查。
 
 單獨的子指令（`captions`、`assemble`、`transitions inject|verify`）可以分開跑來查問題；改完一律回到 `build`。
 
@@ -4206,6 +4222,7 @@ cd "$P" && hf lint . && hf check --json .
 - `text_below_floor`（28 px 下限）：照片圖說與來源由 `place_media.py` 預設 32／28 px，不會再報。其他字（例如手做的下標「2」）放大到 28 px 以上；真的只是紋理、不是給人讀的字，加 `data-layout-ignore` 並在 `DELIVERY.md` 寫理由。
 - `first_frame_empty`、`dead_stretch`、`line_unread`：照 `HF/references/review.md` §1 判斷，刻意的停留在 `REVIEW.md` 寫理由。
 - `caption_track_kind_missing`：新組裝的 index 已經帶 `data-track-kind="captions"`；還看到它，代表 index 是舊流程組的，重跑 `build`。
+- `nested_media_start_basis_ambiguous`（HyperFrames 0.10.4x 起）：格檔裡的 `<video>`／`<audio>` 有不是 0 的 `data-start`。格內時間本來就照那一格算，加 `data-hf-media-start-basis="local"` 講明白就不再報；`place_media.py` 放的影片 2026-12-14 起自動帶這個屬性。
 - 其他錯誤一律修。
 
 ## 9. 媒體層
@@ -4226,7 +4243,7 @@ $PY "$SKILL/sheet.py" --video "$V/renders/draft.mp4" --at "0,$(python3 "$SKILL/r
 
 - `snapshot --review` 寫三張圖：每格開始後 0.3 秒與中段（`review-beats.jpg`）、每個轉場前後各 0.2 秒的五格條（`review-seam-NN.jpg`）、手機寬 360 px 的版本（`review-phone.jpg`）。三張都打開看，照 `review.md` §2 的問題逐張問，筆記寫成 `t=秒 · 位置 · 問題 → 怎麼改 · 什麼不動`，分 P0／P1／P2。轉場的前一格多留的那段結束處也會被當成一個接縫（兩格的測試片在 5.25 秒多一張「→ end」），看一眼確認沒跳就好。單格或要放大字型時用 `preview_frames.py`（`--frame`、`--zoom`）。
 - `review_times.py` 讀 `index.html` 裡每句旁白的 `data-start` 加上 `audio_meta.json` 的子句結束時間，印出每個子句結束前 0.15 秒；加 `--table` 看逐句對照。另外也要看第 0 格、每個轉場中間與最後一格。
-- 有音效時，第一次 draft 之前先跑 `python3 "$SKILL/sfx_timing.py" --project "$P"`（時機與規則見 [review-loop.md](review-loop.md)〈聲音〉）。
+- 有音效時，`build` 最後一步已經跑過 `sfx_timing.py`；只改了音效音量而沒有重組時，可以單獨再跑一次 `python3 "$SKILL/sfx_timing.py" --project "$P"`（規則見 [review-loop.md](review-loop.md)〈聲音〉）。
 - 有數學格時，這一輪的 draft 看完就照 [math-visuals.md](math-visuals.md)〈交片前的數學檢查〉填 `$V/checks/math_check.json`，`stamp` 後 `verify` 要 `RESULT PASS`，才算這一輪沒有問題。
 - 修到一輪都沒有問題，寫 `$P/REVIEW.md`（`review.md` §4：做了哪些取捨、量了什麼與只看了什麼、聲音只量沒聽、最弱的一鏡、刻意保留的警告），才做最後幾步：
 
@@ -4531,6 +4548,8 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
 ```
 
 - 下載後**一定要親眼看一次**（路人、logo、浮水印、被切掉的部分）。
+- `search` 只列靜態圖：查詢自動加 `filetype:bitmap|drawing`，再濾掉不是圖片的檔案。Commons 對一般關鍵字常回一整頁掃描書與報告（PDF、DjVu），2026-12-14 搜「ice cube floating photograph」六筆全是；每個字都要符合，找不到就減少關鍵字。真的要文件頁時加 `--all-types`。
+- Wikimedia 被連續查詢時會回 429：腳本照 `Retry-After` 等（最多 30 秒）再試兩次，還是不行就停下說明、什麼都不存，過一分鐘重跑同一個指令即可。
 - 實測（2026-10-18）：搜「Moon phases lunar photograph public domain」找到 NASA 的盈凸月照片，公有領域，乾淨可直接用。
 
 ## 生成的示意圖
@@ -4607,6 +4626,10 @@ python3 "$SKILL/place_media.py" --project "$P"       # 可重複執行，每次�
 hf lint . && hf check .   # hf 的定義見 explainer-workflow.md 開頭
 ```
 
+- `place_media.py` 放之前會逐筆檢查，有一筆不對就整批不放、以 1 結束：`frame` 對不到 `compositions/frames/` 裡的檔、`mode` 不是 `card` 或 `background`、`assets/images/treated/<image>.jpg` 不存在（先跑 `treat_images.py`）、影片檔不存在或不在專案資料夾裡（先複製到 `assets/videos/`）、卡片沒有 `box`、背景的 `after` 不是那一格裡的 id、`assets/images/web/` 的照片沒有 `credit`（授權要求的署名）、沒有 `theme.json`。每一格先在記憶體算好，插入點找不到也算問題，全部沒問題才寫檔。生成圖或 AI 影片畫得出來的字（卡片是圖說與來源，背景只有來源）沒有獨立的「AI」字樣（只寫「生成」不算）、`hide` 的 id 不在那一格裡時只警告，照警告補上。以前這幾種情況都安靜地以 0 結束：卡片整張不見、變成空框，或照片沒有署名就上畫面。
+- `after` 錨點只收格子裡的區塊元素（2026-12-14 起的保守白名單）：標籤是 `div`、`section`、`article`、`figure`、`aside`、`header`、`footer`、`main`、`svg`（只限 `<svg>` 本身）、`canvas`、`img`、`video`、`picture`，要在 `id="root"` 裡面、有自己的結束標籤，而且外層沒有 `p`、`math`、`svg`、表格、清單、`span`、`a`、`button`、`label`、`noscript`、`script`、`template`（root 外面那層除外）、`foreignObject`；root 與 template 本身也不行。不符合就停下，請改用格子裡的 `div`、`section` 這類元素。同一個錨點有多筆時，後列的插在前面。
+- `after`、`hide` 認的是真正的 `id` 屬性（任何標籤，例如 `<section id=…>`；雙引號、單引號、`id = "…"` 都可以），`data-id`、`data-composition-id`、別的屬性值裡的 `id=`、註解裡的元素都不算。`after` 不能是 `<svg>` 裡面的元素（`<div>` 放不進 SVG）：改用 `<svg>` 本身或它外層元素的 id。一般 HTML 元素寫成 `<div … />` 不會自己關閉（瀏覽器忽略那個 `/`），背景會插在它真正結束的地方之後。`at`、`duration`、`out`、`opacity` 這類欄位和 `box` 的四個值都要寫有限的數字（`"1s"`、過大的整數會被擋下）；`frame`、`after`、`image`、`video` 要寫文字，`hide` 要寫 id 陣列（`["a"]`），`theme.json` 的 `font` 要是物件。同一份設定重跑，格檔內容逐位元組相同。
+- 照片署名的檢查看的是 `media.json` 裡那個條目的 `src`；條目改名或刪掉後，`assets/images/treated/` 留下的舊圖不會被追查，改名時順手刪掉舊圖。
 - `place_media.py` 的圖說與來源用 `theme.json` 的字型（上游寫死 Hanken Grotesk＋Noto Sans TC，沒放 Noto 時中文會退回系統字型）。
 - 字級：圖說預設 32 px、來源 28 px（投影標籤下限與 `hyperframes check` 的 28 px 下限；0.4.0 以前寫死 21／14 px，CC BY 署名在手機上讀不到）。單張用 `label_px`／`credit_px` 調，整支片在 `media.json` 寫 `"text": {"label_px": 32, "credit_px": 28}`。字變大後來源常會折成兩行；文字會掉進字幕帶時腳本會警告，把 `box` 往上移或改 `"label_side": "right"`。
 - 圖說與來源也有字，`subset_fonts.py` 要在它們之後跑。
@@ -4615,7 +4638,7 @@ hf lint . && hf check .   # hf 的定義見 explainer-workflow.md 開頭
 ## 自己手寫影片元素時的規則（用 `place_media.py` 放的都已符合）
 
 1. 每個 `<video>` 都給一個 **`id`**：少了它，算圖時找不到這支影片，只會留下一張定格畫面（lint 會報 `media_missing_id`）。
-2. `<video>` 用 `class="clip"`、`muted`，加自己的 `data-start`／`data-duration`（格內秒數）；**不能放在另一個有計時的元素裡面**（lint：`video_nested_in_timed_element`），背景影片放在背景圖層的後面（同層）。
+2. `<video>` 用 `class="clip"`、`muted`，加自己的 `data-start`／`data-duration`（格內秒數）與 `data-hf-media-start-basis="local"`（講明 `data-start` 是格內時間；不加時 HyperFrames 0.10.4x 的 lint 報 `nested_media_start_basis_ambiguous`，格檔裡手寫的 `<audio>` 也一樣）；**不能放在另一個有計時的元素裡面**（lint：`video_nested_in_timed_element`），背景影片放在背景圖層的後面（同層）。
 3. 什麼時候播、播到哪裡由 HyperFrames 控制，自己的 script 不呼叫 play、pause 或 seek；要淡入淡出或移動，就動包在外面、本身不計時的那層容器。
 4. 影片比那一格短時，用 `out` 在影片結束前淡出整張卡。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_MEDIA_LAYERS_MD_9D7E52256A
@@ -4694,6 +4717,7 @@ GSAP 不做彈簧的物理模擬，以下是上游選的近似設定，渲染後
 - 字型檔收在專案的 `assets/fonts/`，透過 `@font-face` 載入，別指望系統字型；B 模式的 starter 若用 Google Fonts，渲染時要能連網，並確認 log（見 [pitfalls.md](pitfalls.md)）。
 - 中文展示字（上游新增）：畫面寬 1920 時字級約 96–120 px；每行最多約 12 個字；字距介於 `0` 與 `0.02em` 之間，中文別用負字距；行高 `line-height: 1.15–1.25`。投影上課用的標籤至少 32 px。
 - 每行一個重點：中文沒有真斜體，用強調色加粗來扛重點。
+- 英文展示字（原作的規則）：比同一畫面的中文展示字再大一級，字距收緊到 `-0.02em`，`line-height: 1`；中文不套負字距。
 - 等寬標籤（英文）：大寫，`letter-spacing: 0.2–0.24em`，顏色調淡；觀眾一定要讀的東西就做大。
 - 手機測試：在 360 px 寬時關鍵訊息仍要讀得清楚，用 contact sheet 檢查。
 
@@ -5300,6 +5324,7 @@ python3 "$SKILL/scripts/check_render.py" "$V/01_Final_Output/<影片名>.mp4" \
 - 字幕：<影片名>.srt（有歌詞或旁白時）
 - 原始專案：../project/（用 HyperFrames 的 `render` 可重算：`node <skills>/hyperframes/scripts/plugin-cli.mjs render`）
 - 素材清單：../ASSETS.md；逐鏡表：SHOTS.md；事實來源：../planning/SOURCES.md
+- 總覽圖：最後一版 `check_render.py` 的 `contact_sheet.jpg`（A 模式另附子句 contact sheet），交付回報時一併給
 
 ## 已渲染並檢查
 - 試片：<秒數>、check_render 結果、看過的畫面與修正
@@ -5427,7 +5452,7 @@ python3 "$SKILL/check_render.py" <成片.mp4> [--loudness] [--audio <原音檔>]
 - 中文旁白的口音和情緒請使用者用耳朵聽，不拿分數代替。
 - 音效與配樂的用法（一支片一個撞擊、同一個調、聲像跟著畫面位置）照 [motion-design.md](motion-design.md)〈10. 聲音〉；`waveform.png` 的尖峰要落在 `--beats` 的橘線上。
 - 成片聽寫把某個詞聽錯、但單獨聽旁白時是對的：先做「配樂開／關」各聽寫一次的 A/B，再請人用耳朵聽；常常是聽寫模型在有配樂時誤判，不是真的唸錯，不要直接重錄。
-- 音效要在下一個字開口前至少 0.3 秒響起；和旁白重疊的音效再壓低約 6 dB。A 模式用 `python3 "$SKILL/sfx_timing.py" --project <專案>` 檢查：在 `explainer_build.py build`（組裝、轉場注入、`place_media.py`）之後、第一次 draft 之前跑一次，之後每次重新組裝，或加、改、移了音效與旁白，都要再跑。它讀 `index.html` 的音效 `<audio>`（含寫在格檔裡的）與 `audio_meta.json` 的子句時間，列出離下一個子句不到 0.3 秒、在子句中間響起，或和旁白重疊卻沒壓低的音效（一般音量預設 0.35，壓 6 dB 約 0.175，用 `--base-volume` 改）；結束碼 1 就移動或調小那幾個音效。沒有音效時它只印「沒有音效，不用檢查」。上游說它的組裝腳本會自動查這條，但公開版沒有那支腳本，所以本 skill 另寫了這支。
+- 音效要在下一個字開口前至少 0.3 秒響起；和旁白重疊的音效再壓低約 6 dB。A 模式由 `sfx_timing.py` 檢查，2026-12-14 起是 `explainer_build.py build` 的最後一步（組裝、轉場注入、`place_media.py` 之後），有問題時 `build` 以 1 結束；只改了音效而沒重組時，也可以單獨跑 `python3 "$SKILL/sfx_timing.py" --project <專案>`。它讀 `index.html` 的音效 `<audio>`（含寫在格檔裡的）與 `audio_meta.json` 的子句時間，列出離下一個子句不到 0.3 秒、在子句中間響起，或和旁白重疊卻沒壓低的音效（一般音量預設 0.35，壓 6 dB 約 0.175，用 `--base-volume` 改）；結束碼 1 就移動或調小那幾個音效。沒有音效時單獨跑它印「沒有音效，不用檢查」與 `RESULT sfx=0`；`build` 在 index.html 沒有音效時不呼叫它，自己印「沒有放進 index.html 的音效，不用檢查」。上游說它的組裝腳本會自動查這條，但公開版沒有那支腳本，所以本 skill 另寫了這支並接進 `build`。
 
 ## 回報
 
@@ -7193,7 +7218,8 @@ workflow; the frame presets come from the local `hyperframes` skill (assets/fram
   assemble --project P                    index.html: frame hosts, voice, captions, music, effects
   transitions inject|verify --project P   overlap neighbouring frames for each `transition_in`
   build --project P                       captions -> assemble -> theme.py -> transitions inject ->
-                                          transitions verify -> place_media.py (each when it applies)
+                                          transitions verify -> place_media.py -> sfx_timing.py
+                                          (each when it applies; sfx_timing exit 1 = effects to move)
 
 Storyboard: `## Frame N — title` sections with `- key: value` lines (`src`, `duration`,
 `transition_in`, `status`, ...), as in hyperframes/references/storyboard-format.md.
@@ -7207,6 +7233,7 @@ import argparse
 import colorsys
 import hashlib
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -7216,6 +7243,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from hf_cli import cli_command, cli_env  # noqa: E402  the sibling launcher helper
+import sfx_timing  # noqa: E402  build asks it whether index.html plays any effect
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese on a non-UTF-8 console
 
 SKILL_DIR = HERE.parent
@@ -7245,6 +7273,8 @@ Follow that skill's `references/explainer-workflow.md`.
   telemetry off and refuses commands that upload or write into the skills folder.
 - Do not run `hyperframes skills update` or install HyperFrames skills.
 - `snapshot` never gets `--describe` (it would send frames to Gemini).
+- Do not use the `npm run dev|check|render|share` scripts that `init` wrote into package.json:
+  they run `npx hyperframes@<version>` inside this folder, and `share` uploads the project.
 """
 
 
@@ -7813,6 +7843,38 @@ def check_frame(html: str, comp_id: str, w: int, h: int) -> tuple[str, list[str]
     return html, errors, notes
 
 
+def finite_seconds(value) -> bool:
+    """A JSON number of seconds: not a bool, not text ("0.5s"), not null, not NaN or infinity."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def sfx_cue_problem(cue, starts, project):
+    """(frame number, None) for an effect cue assemble can place, else (None, why it is left out)."""
+    if not isinstance(cue, dict):
+        return None, "the cue is not an object"
+    frame = cue.get("frame")
+    if isinstance(frame, int) and not isinstance(frame, bool):
+        frame_no = frame
+    elif isinstance(frame, str) and re.fullmatch(r"\s*\d+\s*", frame):  # "1", as voices accept
+        frame_no = int(frame)
+    else:
+        return None, f"\"frame\" must be a whole frame number, not {frame!r}"
+    if frame_no not in starts:
+        return None, "its frame is not in STORYBOARD.md"
+    for key in ("offset_s", "duration_s"):
+        if key in cue and not finite_seconds(cue[key]):
+            return None, f"\"{key}\" must be a number of seconds, not {cue[key]!r}"
+    if cue.get("offset_s", 0) < 0:
+        return None, f"\"offset_s\" cannot be negative ({cue['offset_s']!r}): it counts from the start of its frame"
+    if "volume" in cue and not (finite_seconds(cue["volume"]) and 0 <= cue["volume"] <= 1):
+        return None, f"\"volume\" must be a number from 0 to 1, not {cue['volume']!r}"
+    if not cue.get("file") or not isinstance(cue["file"], str):
+        return None, "no file named"
+    if not (project / cue["file"]).is_file():
+        return None, "the file is not on disk"
+    return frame_no, None
+
+
 def cmd_assemble(a) -> int:
     project = Path(a.project).resolve()
     front, frames = load_storyboard(project)
@@ -7870,11 +7932,16 @@ def cmd_assemble(a) -> int:
             notes.append(f"music {bgm['path']} not on disk, left out")
     starts = {f["number"]: s for f, s, _ in timed}
     lanes: list[float] = []  # end time of the last effect on each effects lane
+    left_out = []  # effects audio_meta.json lists but index.html will not play; build reports them as a problem
     for i, cue in enumerate(meta.get("sfx") or []):
-        if cue.get("frame") not in starts or not cue.get("file") or not (project / str(cue["file"])).is_file():
-            notes.append(f"effect {cue.get('file')} (frame {cue.get('frame')}) left out: frame or file missing")
+        frame_no, why = sfx_cue_problem(cue, starts, project)
+        if why:
+            label = f"{cue.get('file') or '(no file)'} (frame {cue.get('frame')})" if isinstance(cue, dict) \
+                else f"cue {i} ({str(cue)[:40]!r})"
+            left_out.append(f"{label}: {why}")
+            notes.append(f"effect {label} left out: {why}")
             continue
-        t = round(starts[cue["frame"]] + float(cue.get("offset_s", 0)), 3)
+        t = round(starts[frame_no] + float(cue.get("offset_s", 0)), 3)
         d = round(float(cue.get("duration_s", 1.0)), 3)
         lane = next((k for k, end in enumerate(lanes) if end <= t + 1e-3), len(lanes))
         if lane == len(lanes):
@@ -7920,6 +7987,7 @@ def cmd_assemble(a) -> int:
         notes.append("narration without compositions/captions.html: run `captions` first, then assemble again")
     for n in notes:
         print("note:", n)
+    a.left_out_sfx = left_out
     return 0
 
 
@@ -8127,15 +8195,61 @@ def cmd_build(a) -> int:
     steps += [("transitions inject", lambda: cmd_inject(a)), ("transitions verify", lambda: cmd_verify(a))]
     if (project / "media.json").exists() or (project / "images.json").exists():
         steps.append(("place_media.py", lambda: sibling("place_media.py")))
+    # upstream lesson D8 says its assembly checks sound-effect timing itself; the public repo has no such
+    # script, so the build runs this skill's checker last, and only when index.html really plays an effect
+    a.sfx_run = None
+
+    def sfx_check() -> int:
+        if not sfx_timing.placed_effects(project):
+            print("沒有放進 index.html 的音效，不用檢查")
+            return 0
+        a.sfx_run = subprocess.run([sys.executable, str(HERE / "sfx_timing.py"), "--project", str(project)],
+                                   capture_output=True, text=True)
+        print(a.sfx_run.stdout, end="")
+        print(a.sfx_run.stderr, end="", file=sys.stderr)
+        return a.sfx_run.returncode
+
+    if (project / "audio_meta.json").exists():
+        steps.append(("sfx_timing.py", sfx_check))
+    a.left_out_sfx = []
     for name, step in steps:
         print(f"== {name}", flush=True)  # flush first: theme.py and place_media.py print from a child process
         code = step()
         sys.stdout.flush()
         if code:
-            print(f"STOP: {name} exited {code}", file=sys.stderr)
+            if name == "sfx_timing.py":
+                print(sfx_stop_message(a.sfx_run), file=sys.stderr)
+            else:
+                print(f"STOP: {name} exited {code}", file=sys.stderr)
+            report_left_out(a.left_out_sfx)
             return code
+    if a.left_out_sfx:
+        report_left_out(a.left_out_sfx)
+        return 1
     print("next: hf_cli.py lint . && hf_cli.py check --json . (then snapshot, preview, render)")
     return 0
+
+
+def sfx_stop_message(run) -> str:
+    """Why build stops after sfx_timing.py: 1 with a RESULT line = effects to move or lower; 2 = it could not
+    check (its reason quoted); anything else, or 1 without a RESULT line, = it failed (a crash also exits 1)."""
+    reason = next((line for line in reversed(run.stderr.strip().splitlines()) if line.strip()), "no message")
+    head = "STOP: index.html is assembled, but sfx_timing.py "
+    if run.returncode == 1 and re.search(r"^RESULT sfx=\d+ ok=\d+ problems=[1-9]", run.stdout, re.M):
+        return head + ("found effects too close to a word or too loud over narration (listed above): "
+                       "move or lower them, then run build again")
+    if run.returncode == 2:
+        return head + f"could not check the effects: {reason}"
+    return head + f"failed (exit {run.returncode}) without a result: {reason}"
+
+
+def report_left_out(left_out) -> None:
+    """Effects audio_meta.json lists that assemble could not place: a problem, with what to do about each."""
+    if left_out:
+        print(f"STOP: {len(left_out)} sound effect(s) in audio_meta.json were left out of index.html:\n"
+              + "\n".join(f"  - {x}" for x in left_out)
+              + "\nfix the cue (a whole frame number, seconds as numbers), add the file or restore the frame, "
+              "or remove the cue from audio_meta.json \"sfx\"; then run build again", file=sys.stderr)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -8371,18 +8485,33 @@ Only licences that allow reuse in a video are kept: public domain, CC0, CC BY, C
 (NC / ND / "fair use" files are dropped.) Every fetched file gets a CREDITS.md line with author,
 licence and source URL — put that credit on screen next to the image.
 
-  python3 find_images.py search "McMurtry Speirling" [--limit 8] [--json]
+  python3 find_images.py search "McMurtry Speirling" [--limit 8] [--json] [--all-types]
   python3 find_images.py get "File:2022 McMurtry Speirling.jpg" --name speirling --project <dir> [--width 1920]
 
 `get` saves <project>/assets/images/web/<name>.<ext> and appends to assets/images/web/CREDITS.md.
 Look at the image before using it (people, other brands' logos, watermarks) and crop accordingly.
 
+Search keeps pictures only: it adds `filetype:bitmap|drawing` to the query (unless the query already
+has a filetype:) and drops anything whose file type is not a still image. Without that, Commons
+answers ordinary words with scanned books and reports (PDF, DjVu) that crowd out every photo
+(2026-12-14: six of six results for "ice cube floating photograph"). --all-types turns both off;
+`get` on a document still works and says that the saved file is a rendered page.
+Wikimedia sometimes answers 429 / 503, or resets or refuses the connection, when asked quickly: the script
+waits (the Retry-After seconds when that is a positive number, otherwise 5 s and then 10 s; never
+more than 30 s) and tries twice more. Any other failure -- another HTTP status, no network, an
+answer that is not JSON, or an API error object such as `maxlag` -- stops with a message and exit
+code 1 instead of a traceback or an empty result; nothing is saved then.
+
 Adapted from mathruffian-dot/claude-motion-explainer-images (MIT); see references/third-party-licenses.md.
 """
 import argparse
+import http.client
 import json
+import math
 import re
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -8391,22 +8520,81 @@ sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or acce
 API = "https://commons.wikimedia.org/w/api.php"
 UA = "code-animation-video-find-images/1.0 (adapted from github.com/mathruffian-dot/claude-motion-explainer-images)"
 OK = re.compile(r"^(public domain|pd\b|cc0|cc by(-sa)? \d|cc-by(-sa)?-\d)", re.I)
+STILLS = {"image/jpeg", "image/png", "image/svg+xml", "image/tiff", "image/webp", "image/gif"}
+RETRY_CODES = (429, 503)
+TRIES = 3
+
+
+def retry_wait(error, attempt):
+    """Seconds to wait before the next try: a positive Retry-After (seconds), else 5, 10 s; at most 30.
+
+    A date, a negative number, NaN or infinity in Retry-After falls back to the default."""
+    headers = getattr(error, "headers", None)
+    try:
+        wait = float(headers.get("Retry-After") or 0) if headers is not None else 0.0
+    except (TypeError, ValueError):
+        wait = 0.0
+    if not math.isfinite(wait) or wait <= 0:
+        wait = 5.0 * (attempt + 1)
+    return min(wait, 30.0)
+
+
+def fetch(url, timeout):
+    """Bytes at url. A 429 / 503 or a dropped connection (while sending or while reading) is retried twice;
+    any other failure stops with a message, not a traceback."""
+    for attempt in range(TRIES):
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code in RETRY_CODES and attempt < TRIES - 1:
+                wait = retry_wait(e, attempt)
+                print(f"Wikimedia answered {e.code}; waiting {wait:.0f} s and trying again", file=sys.stderr)
+                time.sleep(wait)
+                continue
+            sys.exit(f"STOP: Wikimedia answered HTTP {e.code} for {url.split('?')[0]} — nothing was saved; "
+                     "wait a minute and run the same command again")
+        except (ConnectionError, http.client.IncompleteRead, urllib.error.URLError) as e:
+            # any ConnectionError -- reset, aborted or refused, while sending (urllib wraps it in URLError)
+            # or mid-answer -- gets the two retries; any other URLError (no network, unknown host) stops at once
+            if isinstance(e, urllib.error.URLError) and not isinstance(e.reason, ConnectionError):
+                sys.exit(f"STOP: cannot reach Wikimedia ({e.reason}) — nothing was saved")
+            if attempt < TRIES - 1:
+                wait = retry_wait(e, attempt)
+                print(f"the connection to Wikimedia dropped ({e}); waiting {wait:.0f} s and trying again",
+                      file=sys.stderr)
+                time.sleep(wait)
+                continue
+            sys.exit(f"STOP: the connection to Wikimedia keeps dropping ({e}) — nothing was saved")
+        except (OSError, http.client.HTTPException) as e:  # timeouts, bad status lines, other socket errors
+            sys.exit(f"STOP: cannot reach Wikimedia ({getattr(e, 'reason', e)}) — nothing was saved")
 
 
 def api(params):
+    """The API's JSON answer; an answer that is not JSON, or that carries an "error" object, stops."""
     params = {"format": "json", **params}
-    req = urllib.request.Request(API + "?" + urllib.parse.urlencode(params), headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)
+    try:
+        data = json.loads(fetch(API + "?" + urllib.parse.urlencode(params), 30))
+    except ValueError:
+        sys.exit("STOP: Wikimedia's answer was not JSON — nothing was saved; try again in a minute")
+    if not isinstance(data, dict):
+        sys.exit("STOP: Wikimedia's answer had an unexpected shape — nothing was saved")
+    if data.get("error"):
+        err = data["error"] if isinstance(data["error"], dict) else {"info": str(data["error"])}
+        sys.exit(f"STOP: the Wikimedia API answered an error ({err.get('code', '?')}: {err.get('info', '')}) — "
+                 "this is not \"no pictures\"; nothing was saved, try again in a minute")
+    return data
 
 
 def info(page):
-    ii = page["imageinfo"][0]
-    m = ii.get("extmetadata", {})
+    ii = (page.get("imageinfo") or [{}])[0]
+    m = ii.get("extmetadata") or {}
     strip = lambda s: re.sub(r"<[^>]+>", "", s or "").strip()
     return {
-        "title": page["title"],
+        "title": page.get("title", "?"),
         "width": ii.get("width"), "height": ii.get("height"),
+        "mime": ii.get("mime", ""),
         "license": strip(m.get("LicenseShortName", {}).get("value")),
         "license_url": strip(m.get("LicenseUrl", {}).get("value")),
         "artist": strip(m.get("Artist", {}).get("value"))[:80],
@@ -8415,12 +8603,19 @@ def info(page):
     }
 
 
-def search(q, limit, as_json=False):
-    d = api({"action": "query", "generator": "search", "gsrnamespace": 6, "gsrsearch": q,
-             "gsrlimit": limit * 3, "prop": "imageinfo", "iiprop": "url|size|extmetadata",
+def search_terms(q, all_types=False):
+    """The text sent to Commons: pictures only, unless asked otherwise or the query names a filetype."""
+    return q if all_types or "filetype:" in q.lower() else f"{q} filetype:bitmap|drawing"
+
+
+def search(q, limit, as_json=False, all_types=False):
+    d = api({"action": "query", "generator": "search", "gsrnamespace": 6, "gsrsearch": search_terms(q, all_types),
+             "gsrlimit": limit * 3, "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata",
              "iiextmetadatafilter": "LicenseShortName|Artist"})
-    rows = [info(p) for p in (d.get("query", {}).get("pages", {}) or {}).values()]
-    rows = [r for r in rows if OK.match(r["license"] or "")][:limit]
+    pages = (d.get("query") or {}).get("pages") or {}
+    # a hit whose file is gone (or hidden) has no imageinfo: nothing to show or fetch
+    rows = [info(p) for p in pages.values() if p.get("imageinfo")]
+    rows = [r for r in rows if OK.match(r["license"] or "") and (all_types or r["mime"] in STILLS)][:limit]
     if as_json:
         print(json.dumps(rows, ensure_ascii=False, indent=2))
         return
@@ -8428,25 +8623,30 @@ def search(q, limit, as_json=False):
         # the full title on its own line: it is what `get` needs, however long
         print(f'{r["title"]}\n    {r["width"]}x{r["height"]} | {r["license"]} | {r["artist"]}')
     if not rows:
-        print("no freely licensed results — try other keywords, or generate an illustration instead")
+        print("no freely licensed pictures — try fewer or other keywords (every word has to match), "
+              "or generate an illustration instead")
 
 
 def get(title, name, project, width):
-    d = api({"action": "query", "titles": title, "prop": "imageinfo", "iiprop": "url|size|extmetadata",
+    if not name or name in (".", "..") or Path(name).name != name:
+        sys.exit(f"STOP: --name is a plain file name without folders, not {name!r}")
+    d = api({"action": "query", "titles": title, "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata",
              "iiextmetadatafilter": "LicenseShortName|LicenseUrl|Artist", "iiurlwidth": width})
-    page = list(d["query"]["pages"].values())[0]
-    if "imageinfo" not in page:
+    pages = list(((d.get("query") or {}).get("pages") or {}).values())
+    if not pages or not pages[0].get("imageinfo"):
         sys.exit(f'no such file on Wikimedia Commons: {title} (copy the exact "File:..." title from search)')
-    r = info(page)
+    r = info(pages[0])
     if not OK.match(r["license"] or ""):
         sys.exit(f'refusing {title}: licence "{r["license"]}" is not PD / CC0 / CC BY / CC BY-SA')
+    if not r["thumb"]:
+        sys.exit(f"STOP: Wikimedia gave no download URL for {title} — nothing was saved")
     ext = Path(urllib.parse.urlparse(r["thumb"]).path).suffix.lower() or ".jpg"
     dest_dir = Path(project).resolve() / "assets" / "images" / "web"
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / f"{name}{ext}"
-    req = urllib.request.Request(r["thumb"], headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        dest.write_bytes(resp.read())
+    if r["mime"] and r["mime"] not in STILLS:
+        print(f"note: {title} is {r['mime']}, not a photo; the saved file is a rendered page of it")
+    dest.write_bytes(fetch(r["thumb"], 60))
     credits = dest_dir / "CREDITS.md"
     lic = f'{r["license"]} ({r["license_url"]})' if r.get("license_url") else r["license"]
     line = (f'- {dest.name} — "{r["title"][5:]}" by {r["artist"] or "unknown"}, {lic}, via Wikimedia Commons: '
@@ -8467,6 +8667,8 @@ def main():
     s.add_argument("query")
     s.add_argument("--limit", type=int, default=8)
     s.add_argument("--json", action="store_true", help="print the results as JSON")
+    s.add_argument("--all-types", action="store_true",
+                   help="also list PDFs, DjVu scans, audio and video (default: still images only)")
     g = sub.add_parser("get")
     g.add_argument("title")
     g.add_argument("--name", required=True)
@@ -8474,7 +8676,7 @@ def main():
     g.add_argument("--width", type=int, default=1920)
     a = ap.parse_args()
     if a.cmd == "search":
-        search(a.query, a.limit, a.json)
+        search(a.query, a.limit, a.json, a.all_types)
     else:
         get(a.title, a.name, a.project, a.width)
 
@@ -9019,11 +9221,18 @@ the CLI reads to an empty value instead of deleting it, so a project `.env` cann
 Timing attributes: a `data-duration` that is not a plain number of seconds, or a `data-track-index`
 that is not a whole number, is caught by the CLI's own `lint` (`invalid_data_duration`,
 `invalid_data_track_index`, exit code 1; checked 2026-12-06 on 0.10.15), so this script no longer
-reads the project for them. A version pinned below that release does not have the rule.
+reads the project for them. The launcher refuses any release below its floor (`CLI_FLOOR` in
+plugin-cli.mjs, 0.10.33 on 2026-12-14), and every release it accepts has the rule.
 
 `--cli-version latest` keeps the old `hyperframes@latest` behaviour (the newest release, never a
 version read from the project); `--cli-version <x>` or CAV_HF_CLI_VERSION pins one for an
-unattended job. CAV_HF_LAUNCHER overrides the launcher path (tests, or a skills folder in an
+unattended job, and every script of this skill that starts the CLI (explainer_build.py new,
+preview_frames.py, make_pilot.py) reads the same variable. An empty value counts as not set;
+`--cli-version` with no value after it stops with exit 2. A version is `latest` or an exact
+release by the launcher's own isExactRelease() rule (1.2.3, optional -prerelease and +build, no
+leading zeros); the launcher itself refuses releases below its floor.
+`--hyperframes "<command>"` on preview_frames.py / make_pilot.py replaces the launcher altogether,
+so it also bypasses the pin. CAV_HF_LAUNCHER overrides the launcher path (tests, or a skills folder in an
 unusual place).
 """
 
@@ -9108,8 +9317,56 @@ def launcher() -> Path:
     return Path(__file__).resolve().parents[2] / "hyperframes" / "scripts" / "plugin-cli.mjs"
 
 
-def cli_command(version: str = "latest") -> list[str]:
-    """`node <launcher> --cli-version <version>`; append the HyperFrames subcommand and its arguments."""
+# An exact release exactly as the shared launcher's isExactRelease() (hyperframes/scripts/plugin-cli.mjs,
+# read 2026-12-14) accepts it: at most 256 characters, no leading zeros, an optional -prerelease whose
+# numeric parts have no leading zero, an optional +build, and safe-integer major/minor/patch. The
+# launcher still decides the floor (CLI_FLOOR); this only stops a malformed value before node starts.
+VERSION_RE = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
+                        r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?", re.ASCII)  # JS \d is ASCII only
+SAFE_INTEGER = 2 ** 53 - 1
+
+
+def valid_version(value: str) -> bool:
+    """`latest`, or a release the launcher's isExactRelease() would accept."""
+    if value == "latest":
+        return True
+    match = VERSION_RE.fullmatch(value) if len(value) <= 256 else None
+    if not match:
+        return False
+    if match.group(4) and any(re.fullmatch(r"0[0-9]+", part) for part in match.group(4).split(".")):
+        return False
+    return all(int(part) <= SAFE_INTEGER for part in match.group(1, 2, 3))
+
+
+def resolve_version(version: str | None = None) -> str:
+    """The CLI release to run: an explicit value, else $CAV_HF_CLI_VERSION, else latest.
+
+    Both are stripped, and an empty one counts as not set. Every script that starts the CLI
+    (explainer_build.py new, preview_frames.py, make_pilot.py and this file's own command line)
+    reads the pin here, so an unattended job that sets CAV_HF_CLI_VERSION gets that one release for
+    init, previews and renders alike (before 2026-12-14 only `hf_cli.py` itself read it, and
+    `explainer_build.py new` quietly ran -- and downloaded -- the newest release). Raises ValueError
+    for anything that is not latest or an exact release.
+    """
+    value = (version or "").strip() or (os.environ.get("CAV_HF_CLI_VERSION") or "").strip() or "latest"
+    if not valid_version(value):
+        raise ValueError(f"--cli-version / CAV_HF_CLI_VERSION takes latest or an exact version, not {value!r}")
+    return value
+
+
+def pinned_version(version: str | None = None) -> str:
+    """resolve_version() for the scripts: a bad value stops the run with a message."""
+    try:
+        return resolve_version(version)
+    except ValueError as error:
+        sys.exit(f"STOP: {error}")
+
+
+def cli_command(version: str | None = None) -> list[str]:
+    """`node <launcher> --cli-version <version>`; append the HyperFrames subcommand and its arguments.
+
+    `version` None means $CAV_HF_CLI_VERSION when set, else latest (see pinned_version)."""
+    version = pinned_version(version)
     node = shutil.which("node")
     if not node:
         sys.exit("STOP: node not found on PATH (the HyperFrames CLI needs Node.js 22+)")
@@ -9232,12 +9489,16 @@ def main(argv: list[str] | None = None) -> int:
             dry = True
         elif args:
             version = args.pop(0)
+        else:
+            print("STOP: --cli-version needs a value (latest or an exact version)", file=sys.stderr)
+            return 2
     if not args or args in (["-h"], ["--help"]):
         print(__doc__)
         return 0
-    version = version or os.environ.get("CAV_HF_CLI_VERSION") or "latest"
-    if not re.fullmatch(r"latest|\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?", version):
-        print(f"STOP: --cli-version takes latest or an exact version, not {version!r}", file=sys.stderr)
+    try:
+        version = resolve_version(version)  # the same reading cli_command() uses
+    except ValueError as error:
+        print(f"STOP: {error}", file=sys.stderr)
         return 2
     allowed, refused = guard(args)
     if refused:
@@ -9458,12 +9719,15 @@ def main():
         workers = "2 (few CPU cores)"
     print(f"  Render workers     hyperframes render --workers {workers.split()[0]}   [{workers}]")
     print("  Review renders     always --quality draft; --quality high only for the final render")
-    # sub-agent dispatch
-    if total is not None and total < 16:
+    # sub-agent dispatch: the memory only decides the batch size; whether to dispatch at all is the
+    # skill's rule (4 frames or fewer: the main agent in order; more: only after the user agrees to the
+    # token cost), so the line never reads as a go-ahead on its own
+    if total is None or total < 16:  # unknown RAM: as careful as the render-worker line above
         waves = "waves of 3 (workers may open local preview browsers at the same time)"
     else:
-        waves = "all frames at once"
-    print(f"  Frame sub-agents   {waves}")
+        waves = "all at once"
+    print("  Frame sub-agents   4 frames or fewer: the main agent makes them in order. More: tell the user the")
+    print(f"                     token cost (~140-260k per frame) first; once they agree, dispatch {waves}")
     print("  Fonts              run scripts/subset_fonts.py last (CJK fonts 12-17 MB -> a few hundred KB)")
     if system_is_mac():
         print("  Apple Silicon      no NVIDIA path; renders use the CPU and the shared memory above")
@@ -10194,6 +10458,7 @@ import re
 import shlex
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hf_cli import cli_command, cli_env  # noqa: E402  the sibling launcher helper
@@ -10225,7 +10490,8 @@ def main() -> int:
     parser.add_argument("--timeline", type=Path, help="timeline.json; extends the pilot past the first cue")
     parser.add_argument("--quality", default="draft", choices=("draft", "looks", "delivery", "standard", "high"))
     parser.add_argument("--hyperframes", default=None,
-                        help="command that runs the HyperFrames CLI (default: the shared launcher)")
+                        help="command that runs the HyperFrames CLI (default: the shared launcher); it replaces "
+                             "the launcher, so CAV_HF_CLI_VERSION does not apply")
     parser.add_argument("--dry-run", action="store_true", help="print the plan; write and render nothing")
     args = parser.parse_args()
 
@@ -10261,7 +10527,18 @@ def main() -> int:
     else:
         body = MARK + body
     env = cli_env()  # skills untouched, no telemetry, no keys that could send frames anywhere
+    if out.is_dir():
+        sys.exit(f"STOP: --out {out} is a folder; give the pilot's .mp4 file name")
     out.parent.mkdir(parents=True, exist_ok=True)
+    if out.exists():  # an earlier pilot would pass for this one if the render wrote nothing: move it aside
+        stamp, n = time.strftime("%Y%m%d-%H%M%S"), 1
+        keep = out.parent / "_prev" / f"{out.stem}.{stamp}{out.suffix}"
+        while keep.exists():  # never replace an earlier kept pilot
+            n += 1
+            keep = keep.with_name(f"{out.stem}.{stamp}-{n}{out.suffix}")
+        keep.parent.mkdir(exist_ok=True)
+        out.rename(keep)
+        print(f"moved the earlier {out.name} to {keep}")
     pilot.write_text(body, encoding="utf-8")
     try:
         result = subprocess.run(command, env=env, check=False).returncode
@@ -10910,6 +11187,13 @@ Idempotent: a previous injection (between the PLACE markers) is replaced on ever
 after theme.py (theme.py restores pre-theme copies and would drop the injection) and before
 subset_fonts.py (captions/credits add characters).
 
+Before writing anything it checks every placement and stops (exit 1, nothing placed) when one would
+otherwise vanish or show wrong without an error: a "frame" with no compositions/frames/<frame>.html,
+an image whose assets/images/treated/<image>.jpg is missing, a clip file that is not there, a card
+without "box", a background "after" anchor that is not an id in the frame, or a photo from
+assets/images/web/ without its on-screen "credit". It warns when AI media has no separate "AI" in its
+label or credit, and when a "hide" id is not in the frame file.
+
 media.json "placements": [
   {"frame": "03-suction", "image": "speirling", "mode": "card",
    "box": [640, 96, 540, 351], "at": 12.0,
@@ -10935,6 +11219,8 @@ font); see references/third-party-licenses.md.
 """
 import argparse
 import html as _html
+import math
+from html.parser import HTMLParser
 import json
 import re
 from pathlib import Path
@@ -10978,7 +11264,8 @@ def shown_len(s):
 
 
 def strip_previous(t):
-    t = re.sub(re.escape(START) + r".*?" + re.escape(END) + r"\n?", "", t, flags=re.S)
+    # the "\n" plan_frames() puts before each block goes too, so a second run writes the same bytes
+    t = re.sub(r"\n?" + re.escape(START) + r".*?" + re.escape(END) + r"\n?", "", t, flags=re.S)
     return re.sub(re.escape(JS_START) + r".*?" + re.escape(JS_END) + r"\n?", "", t, flags=re.S)
 
 
@@ -10994,9 +11281,11 @@ def media(p, k, extra_style=""):
         dur = float(p["duration"])
         rate = f' data-playback-rate="{p["rate"]}"' if p.get("rate") else ""
         mstart = f' data-media-start="{p["media_start"]}"' if p.get("media_start") else ""
-        # id is required: the renderer discovers media by id (without one the clip renders frozen)
+        # id is required: the renderer discovers media by id (without one the clip renders frozen).
+        # data-hf-media-start-basis="local": data-start is frame-local; the runtime already reads it
+        # that way, and saying so clears lint's nested_media_start_basis_ambiguous warning
         return (f'<video id="{p["frame"]}-place-{k}-video" class="clip" src="{safe_attr(p["video"])}" muted playsinline data-start="{at}" '
-                f'data-duration="{dur}" data-track-index="{30 + k}"{rate}{mstart} '
+                f'data-hf-media-start-basis="local" data-duration="{dur}" data-track-index="{30 + k}"{rate}{mstart} '
                 f'style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;{extra_style}"></video>')
     src = css_url(f"assets/images/treated/{p['image']}.jpg")
     return f'<div style="position:absolute;inset:0;background:url(\'{src}\') center/cover no-repeat;{extra_style}"></div>'
@@ -11091,18 +11380,314 @@ def tween(p, pid):
                    f'{{opacity:1, y:0, clipPath:"inset(0 0% 0 0)", duration:0.8, ease:"expo.out"}}, {at});') + out
 
 
+# an "AI" of its own (not inside TRAIN, MAIL ...); 生成 alone is not enough (發電機如何生成電流)
+AI_MARK = re.compile(r"(?<![A-Za-z])AI(?![A-Za-z])")
+MODES = ("card", "background")
+NUMBER_KEYS = ("at", "duration", "out", "hide_at", "opacity", "label_px", "credit_px", "text_width",
+               "brightness", "rate", "media_start")
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
+class _Elements(HTMLParser):
+    """Every element with an id attribute: tag, inside <svg>, start, end of start tag, end of element.
+
+    html.parser skips comments and does not look for tags inside <script>/<style>, reads only real
+    attributes (an id= inside another attribute's value is not an id), and lets this class follow
+    the HTML rule for "/>": it closes void elements and anything inside <svg>, and is ignored on an
+    ordinary HTML element (<div ... /> stays open until its </div>, as in a browser).
+    """
+
+    def __init__(self, text):
+        super().__init__(convert_charrefs=True)
+        self._text = text
+        self._lines = [0] + [m.end() for m in re.finditer(r"\n", text)]
+        self._stack = []   # [tag, id or None, record or None]
+        self._found = {}
+        self.feed(text)
+        self.close()  # anything still on the stack was never closed: its "end" stays None
+
+    def _pos(self):
+        line, col = self.getpos()
+        return self._lines[line - 1] + col
+
+    def _in_svg(self):
+        return any(tag == "svg" for tag, _, _ in self._stack)
+
+    def _open(self, tag, attrs, closed):
+        start = self._pos()
+        raw = self.get_starttag_text() or ""
+        ident = next((v for k, v in attrs if k == "id" and v is not None), None)
+        rec = None
+        if ident is not None and ident not in self._found:
+            rec = {"tag": tag, "in_svg": self._in_svg(), "start": start, "open_end": start + len(raw), "end": None,
+                   "ancestors": [(t, i) for t, i, _ in self._stack], "own_close": False}
+            self._found[ident] = rec
+        if closed:
+            if rec:
+                rec["end"] = rec["open_end"]
+                rec["own_close"] = True
+        else:
+            self._stack.append((tag, ident, rec))
+
+    def handle_starttag(self, tag, attrs):
+        self._open(tag, attrs, closed=tag in VOID)
+
+    def handle_startendtag(self, tag, attrs):
+        self._open(tag, attrs, closed=tag in VOID or tag == "svg" or self._in_svg())
+
+    def handle_endtag(self, tag):
+        if not any(t == tag for t, _, _ in self._stack):
+            return  # a stray end tag closes nothing
+        start = self._pos()
+        close = self._text.find(">", start)
+        stop = (close + 1) if close >= 0 else len(self._text)
+        while self._stack:
+            t, _, rec = self._stack.pop()
+            if rec:
+                rec["end"] = stop if t == tag else start  # an unclosed child ends where its parent closes
+                rec["own_close"] = t == tag
+            if t == tag:
+                break
+
+
+def element_index(text):
+    """{id: {"tag", "in_svg", "start", "open_end", "end"}} for the frame text (see _Elements).
+
+    The one reading of ids used both to check "after" / "hide" before writing and to find the insertion
+    point while writing. "end" is None for an element that is never closed.
+    """
+    return _Elements(text)._found
+
+
+# "after" anchors: a conservative allowlist (2026-12-14, third review round) instead of following every
+# HTML parsing rule. The anchor is a block container inside the frame's root, closed by its own end tag
+# (or void / <svg ... />), with no ancestor in which a <div> would land somewhere else.
+ANCHOR_TAGS = {"div", "section", "article", "figure", "aside", "header", "footer", "main", "svg", "canvas",
+               "img", "video", "picture"}
+NOT_UNDER = {"p", "math", "svg", "table", "tr", "td", "th", "ul", "ol", "li", "dl", "span", "a", "button",
+             "label", "noscript", "script", "template", "foreignobject",
+             # replaced or form elements: a block placed inside them is never drawn
+             "canvas", "video", "audio", "object", "select", "picture", "iframe"}
+ANCHOR_HINT = "請把錨點設在格子裡的區塊元素（div、section、article、figure…）上"
+
+
+def anchor_problem(name, rec):
+    """Why the element rec (from element_index) cannot be an "after" anchor, or None when it can."""
+    if rec is None:
+        return f"{name!r} is not an id in this frame (ids inside comments do not count)"
+    if name == "root" or rec["tag"] == "template":
+        return f"{name!r} is the frame's root / template itself; {ANCHOR_HINT}"
+    chain = [tag for tag, _ in rec["ancestors"]]
+    root_at = next((k for k, (_, ident) in enumerate(rec["ancestors"]) if ident == "root"), None)
+    if root_at is None:
+        return f"{name!r} is not inside the element with id=\"root\"; {ANCHOR_HINT}"
+    inside = chain[root_at + 1:]  # the root's own <template> wrapper is fine
+    blocked = [tag for tag in inside if tag in NOT_UNDER]
+    if blocked:
+        where = "<svg>" if "svg" in blocked else f"<{blocked[0]}>"
+        return f"{name!r} sits inside {where}, where a <div> cannot go; {ANCHOR_HINT}"
+    if rec["tag"] not in ANCHOR_TAGS:
+        return f"{name!r} is a <{rec['tag']}>; {ANCHOR_HINT}"
+    if not rec["own_close"] or rec["end"] is None:
+        return f"{name!r} has no end tag of its own; {ANCHOR_HINT}"
+    return None
+
+
+def shown_text(p):
+    """The words a placement draws: a card shows label and credit, a background only its credit."""
+    return str(p.get("credit", "")) if p.get("mode") == "background" else f'{p.get("label", "")} {p.get("credit", "")}'
+
+
+def inside(path, folder):
+    return folder == path or folder in path.parents
+
+
+def check_placements(project, spec):
+    """(problems, warnings) found before anything is written.
+
+    A problem stops the run (exit 1) because it would otherwise pass silently: a placement whose
+    frame has no file is simply never placed, a card whose treated image is missing renders as an
+    empty bordered box (lint cannot see a CSS url()), a missing clip leaves an empty card, and a web
+    photo without its credit puts a CC BY / BY-SA picture on screen without the attribution its
+    licence requires. Warnings are things a person should look at: AI media whose drawn text never
+    says so, and "hide" ids that are not in the frame file (the drawing would stay under the media).
+    The web-photo check reads the media.json entry the placement names; a placement whose image has
+    no entry is only checked for its treated file.
+    """
+    frames_dir = project / "compositions" / "frames"
+    stems = {f.stem: f for f in frames_dir.glob("*.html")} if frames_dir.is_dir() else {}
+    treated_dir = project / "assets" / "images" / "treated"
+    problems, warnings = [], []
+    text = spec.get("text", {})
+    if not isinstance(text, dict) or any(not is_number(v) for k, v in text.items() if k in ("label_px", "credit_px")):
+        problems.append('media.json "text": label_px / credit_px must be numbers (px)')
+    if not isinstance(spec.get("placements", []), list):
+        problems.append('media.json "placements" must be a list')
+        return problems, warnings
+    for k, p in enumerate(spec.get("placements", [])):
+        if not isinstance(p, dict):
+            problems.append(f"placement {k}: must be an object")
+            continue
+        where = f'placement {k} ({p.get("frame", "?")})'
+        wrong_types = [f'"{key}" must be text' for key in ("frame", "after", "image", "video")
+                       if key in p and p[key] is not None and not isinstance(p[key], str)]
+        if "hide" in p and not (isinstance(p["hide"], list) and all(isinstance(h, str) for h in p["hide"])):
+            wrong_types.append('"hide" must be a list of ids (["a"], not "a")')
+        if wrong_types:  # a list or object here used to crash as a dict key, a lone string was split into letters
+            problems.append(f'{where}: ' + "; ".join(wrong_types))
+            continue
+        not_numbers = [key for key in NUMBER_KEYS if key in p and not is_number(p[key])]
+        if not_numbers:  # e.g. "at": "1s" used to pass this check and crash while writing
+            problems.append(f'{where}: {", ".join(not_numbers)} must be plain numbers (seconds, px or a factor)')
+        frame = p.get("frame")
+        if frame not in stems:
+            problems.append(f'{where}: no compositions/frames/{frame}.html — check the "frame" name')
+        if p.get("mode") not in MODES:
+            problems.append(f'{where}: "mode" must be "card" or "background", not {p.get("mode")!r}')
+        elif p["mode"] == "card" and not (isinstance(p.get("box"), list) and len(p["box"]) == 4
+                                          and all(is_number(v) for v in p["box"])):
+            problems.append(f'{where}: a card needs "box": [x, y, w, h] in numbers (px)')
+        shown = shown_text(p)
+        if p.get("video"):
+            clip = (project / str(p["video"])).resolve()
+            if not inside(clip, project):
+                problems.append(f'{where}: video {p["video"]} is outside the project; copy it under assets/videos/')
+            elif not clip.is_file():
+                problems.append(f'{where}: video {p["video"]} is not in the project')
+            if not p.get("duration"):
+                problems.append(f'{where}: a video placement needs "duration" (seconds on screen)')
+            if not AI_MARK.search(shown):
+                warnings.append(f'{where}: the on-screen text of an AI clip should say 「AI 生成影片」')
+        elif p.get("image"):
+            name = str(p["image"])
+            still = (treated_dir / f"{name}.jpg").resolve()
+            if not inside(still, treated_dir.resolve()):
+                problems.append(f'{where}: image name {name!r} points outside assets/images/treated/')
+            elif not still.is_file():
+                problems.append(f"{where}: assets/images/treated/{name}.jpg is missing — give media.json an "
+                                f'entry "{name}" and run treat_images.py')
+            entry = spec.get(name) if isinstance(spec.get(name), dict) else {}
+            src = str(entry.get("src", "")).replace("\\", "/")
+            if "assets/images/web/" in src and not str(p.get("credit", "")).strip():
+                problems.append(f'{where}: {src} is a web photo; its "credit" (Photo: author · licence · source, '
+                                "as find_images.py printed it) must be on screen")
+            if "assets/images/gen/" in src and not AI_MARK.search(shown):
+                warnings.append(f'{where}: the on-screen text of a generated image should say 「AI 生成示意圖」'
+                                + (" (a background shows only its credit)" if p.get("mode") == "background" else ""))
+        else:
+            problems.append(f'{where}: needs "image" (a media.json entry) or "video" (a clip path)')
+        ids = element_index(strip_previous(stems[frame].read_text(encoding="utf-8"))) if frame in stems else {}
+        if frame in stems and p.get("mode") == "background" and p.get("after"):
+            why = anchor_problem(p["after"], ids.get(p["after"]))
+            if why:
+                problems.append(f'{where}: "after" anchor {why}')
+        if frame in stems and p.get("hide"):
+            for h in p["hide"]:
+                if h not in ids:
+                    warnings.append(f'{where}: "hide" id {h!r} is not in {frame}.html, so nothing is hidden there')
+    return problems, warnings
+
+
+def plan_frames(project, spec, theme, text):
+    """({frame file: (new text, placements in it)}, problems): every frame's new content, built in memory.
+
+    Every frame is rewritten (previous injections removed, this run's added) only after every frame
+    has been planned without a problem, so a failure never leaves the film half placed.
+    """
+    by_frame = {}
+    for k, p in enumerate(spec.get("placements", [])):
+        by_frame.setdefault(p["frame"], []).append((k, p))
+    plans, problems = {}, []
+    for f in sorted((project / "compositions" / "frames").glob("*.html")):
+        t = strip_previous(f.read_text(encoding="utf-8"))
+        items = by_frame.get(f.stem, [])
+        if items:
+            tws = []
+            for k, p in items:
+                pid, html = element(p, k, theme, text)
+                tws.append(tween(p, pid))
+                block = f"{START}\n{html}\n{END}\n"
+                if p["mode"] == "background" and p.get("after"):
+                    # insert as the anchor's next SIBLING (after its matching close tag), never inside it:
+                    # the anchor is usually a timed clip, and a <video> nested in a timed element
+                    # plays the wrong frames (lint: video_nested_in_timed_element)
+                    hit = element_index(t).get(p["after"])
+                    if anchor_problem(p["after"], hit):  # check_placements already said why
+                        problems.append(f'{f.name}: "after" anchor {p["after"]!r} has no place to insert after')
+                        continue
+                    t = t[:hit["end"]] + "\n" + block + t[hit["end"]:]
+                else:
+                    root = element_index(t).get("root")
+                    if not root or root["in_svg"]:
+                        problems.append(f'{f.name}: no element with id="root" to place into')
+                        continue
+                    t = t[:root["open_end"]] + "\n" + block + t[root["open_end"]:]
+            close = t.rfind("</template>")
+            if close < 0:
+                problems.append(f"{f.name}: no </template>, so the placement script has nowhere to go")
+            else:
+                js = (f'{JS_START}\n<script>(function(){{var tl=window.__timelines["{f.stem}"];'
+                      f'if(!tl)return;{"".join(tws)}}})();</script>\n{JS_END}\n')
+                t = t[:close] + js + t[close:]
+        plans[f] = (t, len(items))
+    return plans, problems
+
+
+def is_number(value):
+    """A JSON number (not a bool, not text such as "1s"), finite, and small enough for a float."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except OverflowError:  # 10**400 parses as an int but no float holds it
+        return False
+
+
+def load_theme(project):
+    """theme.json's fg / bg (label colours); without them the run stops with what to write."""
+    path = project / "theme.json"
+    try:
+        theme = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        sys.exit("STOP: place_media.py needs theme.json (its fg and bg colour the labels and card frames); "
+                 "write it as in references/theme-json.md, then run build again")
+    except OSError as error:  # a folder named theme.json, no permission ...
+        sys.exit(f"STOP: theme.json cannot be read ({error.strerror or error})")
+    except ValueError as error:
+        sys.exit(f"STOP: theme.json is not valid JSON ({error})")
+    missing = [key for key in ("fg", "bg") if not isinstance(theme, dict) or not theme.get(key)]
+    if missing:
+        sys.exit(f"STOP: theme.json has no {' / '.join(missing)}; place_media.py colours labels with fg and bg")
+    if theme.get("font") is not None and not isinstance(theme["font"], dict):
+        sys.exit('STOP: theme.json "font" must be an object such as {"family": "GenSekiGothic", "file": ...}')
+    return theme
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--project", default=".")
     a = ap.parse_args()
     project = Path(a.project).resolve()
-    theme = json.loads((project / "theme.json").read_text(encoding="utf-8"))
+    theme = load_theme(project)
     spec_path = project / "media.json"
-    if not spec_path.exists():
-        spec_path = project / "images.json"
-    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    if not spec_path.exists() and (project / "images.json").exists():
+        spec_path = project / "images.json"  # the older name
+    try:
+        spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        sys.exit(f"STOP: no media.json in {project} (nothing to place); write it as in references/media-layers.md")
+    except OSError as error:
+        sys.exit(f"STOP: {spec_path.name} cannot be read ({error.strerror or error})")
+    except ValueError as error:
+        sys.exit(f"STOP: {spec_path.name} is not valid JSON ({error})")
+    if not isinstance(spec, dict):
+        sys.exit(f"STOP: {spec_path.name} must be a JSON object with \"placements\"")
     text = spec.get("text", {})
-    by_frame = {}
+    problems, cautions = check_placements(project, spec)
+    for w in cautions:
+        print(f"warning: {w}")
+    if problems:
+        sys.exit("STOP: nothing placed; fix these first:\n" + "\n".join(f"  - {x}" for x in problems))
     for k, p in enumerate(spec.get("placements", [])):
         if p["mode"] != "background":
             frame_file = project / "compositions" / "frames" / f'{p["frame"]}.html'
@@ -11116,42 +11701,13 @@ def main():
         if end is not None:
             print(f'warning: {p["frame"]} {p["video"]}: "out" {p["out"]} + 0.45 s fade ends after the clip '
                   f'({end:.2f} s) — the card shows an empty box; use "out" <= {end - 0.5:.2f}')
-        by_frame.setdefault(p["frame"], []).append((k, p))
-    for f in sorted((project / "compositions" / "frames").glob("*.html")):
-        t = strip_previous(f.read_text(encoding="utf-8"))
-        items = by_frame.get(f.stem, [])
-        if items:
-            els, tws = [], []
-            for k, p in items:
-                pid, html = element(p, k, theme, text)
-                els.append((p, html))
-                tws.append(tween(p, pid))
-            for p, html in els:
-                block = f"{START}\n{html}\n{END}\n"
-                if p["mode"] == "background" and p.get("after"):
-                    # insert as the anchor's next SIBLING (after its matching </div>), never inside it:
-                    # the anchor is usually a timed clip, and a <video> nested in a timed element
-                    # plays the wrong frames (lint: video_nested_in_timed_element)
-                    m = re.search(rf'<div[^>]*id="{re.escape(p["after"])}"[^>]*>', t)
-                    assert m, f"{f.name}: anchor #{p['after']} not found"
-                    depth, i = 1, m.end()
-                    for tag in re.finditer(r"<(/?)div\b[^>]*>", t[m.end():]):
-                        depth += -1 if tag.group(1) else 1
-                        if depth == 0:
-                            i = m.end() + tag.end()
-                            break
-                    t = t[:i] + "\n" + block + t[i:]
-                else:
-                    m = re.search(r'<div[^>]*id="root"[^>]*>', t)
-                    assert m, f"{f.name}: composition root not found"
-                    t = t[:m.end()] + "\n" + block + t[m.end():]
-            js = (f'{JS_START}\n<script>(function(){{var tl=window.__timelines["{f.stem}"];'
-                  f'if(!tl)return;{"".join(tws)}}})();</script>\n{JS_END}\n')
-            i = t.rindex("</template>")
-            t = t[:i] + js + t[i:]
-        f.write_text(t, encoding="utf-8")
-        if items:
-            print("placed", len(items), "item(s) in", f.name)
+    plans, problems = plan_frames(project, spec, theme, text)
+    if problems:
+        sys.exit("STOP: nothing placed; fix these first:\n" + "\n".join(f"  - {x}" for x in problems))
+    for f, (new_text, count) in plans.items():
+        f.write_text(new_text, encoding="utf-8")
+        if count:
+            print("placed", count, "item(s) in", f.name)
 
 
 if __name__ == "__main__":
@@ -11202,6 +11758,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hf_cli import cli_command, cli_env  # noqa: E402  the sibling launcher helper
@@ -11308,40 +11865,46 @@ def main() -> int:
     parser.add_argument("--no-theme", action="store_true", help="--frame: keep the source palette")
     parser.add_argument("--no-guides", action="store_true", help="--frame: no caption-band line")
     parser.add_argument("--hyperframes", default=None,
-                        help="command that runs the HyperFrames CLI (default: the shared launcher)")
+                        help="command that runs the HyperFrames CLI (default: the shared launcher); it replaces "
+                             "the launcher, so CAV_HF_CLI_VERSION does not apply")
     parser.add_argument("--dry-run", action="store_true", help="print the snapshot command; run nothing")
     args = parser.parse_args()
     project = args.project.resolve()
-    tmp = None
-    if args.frame:
-        tmp, note = frame_project(project, args.frame, not args.no_guides, not args.no_theme)
-        target = tmp
-        print(note)
-    else:
-        if not (project / "index.html").is_file():
-            sys.exit(f"STOP: {project}/index.html not found (before assembly, preview one frame with --frame <id>)")
-        target = project
-
     out = args.out.resolve()
+    if out.exists() and not out.is_dir():
+        sys.exit(f"STOP: --out {out} is a file; give a folder for the PNGs")
+    # resolve the CLI (and a bad CAV_HF_CLI_VERSION) before any temporary project exists, so a
+    # STOP here never leaves a cav-preview-* folder behind
     cli = shlex.split(args.hyperframes) if args.hyperframes else cli_command()
-    command = cli + [
-        "snapshot", str(target), "--at", args.at, "--no-end",
-        "--describe", "false", "-o", str(out)]
-    if args.zoom:
-        command += ["--zoom", args.zoom]
-    env = cli_env()
-    print("run=" + shlex.join(command) + "  (provider keys set empty, see hf_cli.SECRET_KEYS)")
-    if args.dry_run:
-        if tmp:
-            shutil.rmtree(tmp, ignore_errors=True)
-        return 0
-    out.mkdir(parents=True, exist_ok=True)
+    tmp = None
     try:
+        if args.frame:
+            tmp, note = frame_project(project, args.frame, not args.no_guides, not args.no_theme)
+            target = tmp
+            print(note)
+        else:
+            if not (project / "index.html").is_file():
+                sys.exit(f"STOP: {project}/index.html not found (before assembly, preview one frame with --frame <id>)")
+            target = project
+        command = cli + [
+            "snapshot", str(target), "--at", args.at, "--no-end",
+            "--describe", "false", "-o", str(out)]
+        if args.zoom:
+            command += ["--zoom", args.zoom]
+        env = cli_env()
+        print("run=" + shlex.join(command) + "  (provider keys set empty, see hf_cli.SECRET_KEYS)")
+        if args.dry_run:
+            return 0
+        out.mkdir(parents=True, exist_ok=True)
+        # earlier PNGs would pass for this run's frames: move them aside, so only new files count
+        shelved = shelve_previous(out)
+        if shelved:
+            print(f"moved {len(shelved)} earlier file(s) to {shelved[0].parent}")
         result = subprocess.run(command, env=env, check=False).returncode
     finally:
         if tmp:
             shutil.rmtree(tmp, ignore_errors=True)  # removes the assets symlink, never the project's files
-    shots = sorted(p.name for p in out.glob("*.png"))
+    shots = sorted(p.name for p in out.glob("*.png") if SNAPSHOT_FILE.fullmatch(p.name))
     for name in shots:
         print(f"frame {out / name}")
     if result or not shots:
@@ -11349,6 +11912,25 @@ def main() -> int:
         return result or 1
     print(f"preview=ok frames={len(shots)}  look at each PNG")
     return 0
+
+
+# the names `hyperframes snapshot` writes (frame-00-at-1.5s.png, contact-sheet.jpg / contact-sheet-2.jpg);
+# any other file in --out is the user's and is neither moved nor counted as a frame
+SNAPSHOT_FILE = re.compile(r"frame-\d{2,}-at-[^/\\]+\.png|contact-sheet(?:-\d+)?\.jpg")
+
+
+def shelve_previous(folder: Path) -> list[Path]:
+    """Move earlier snapshot files (SNAPSHOT_FILE names only) into folder/_prev/<time>/; returns new paths."""
+    found = sorted(f for f in folder.iterdir() if f.is_file() and SNAPSHOT_FILE.fullmatch(f.name))
+    if not found:
+        return []
+    dest = folder / "_prev" / time.strftime("%Y%m%d-%H%M%S")
+    n = 1
+    while dest.exists():
+        n += 1
+        dest = dest.with_name(f"{time.strftime('%Y%m%d-%H%M%S')}-{n}")
+    dest.mkdir(parents=True)
+    return [f.rename(dest / f.name) for f in found]
 
 
 if __name__ == "__main__":
@@ -11468,6 +12050,13 @@ from sfx_engine import synth  # noqa: E402
 from sfx_engine.mix import Mix  # noqa: E402
 
 SR = synth.SR
+# keys each kind of cue actually reads; anything else on that cue is reported, never silently dropped
+KIND_KEYS = {
+    "typing": {"sound", "start", "end", "chars"},
+    "pad": {"sound", "t", "args", "gain", "volume"},
+    "one-shot": {"sound", "t", "args", "gain", "pan"},
+}
+CUE_KEYS = set().union(*KIND_KEYS.values())
 HELPERS = {"bandnoise", "envelope"}  # building blocks, not sounds you place on their own
 SPECIAL = {"typing"}  # cue-sheet only: Mix.typing
 
@@ -11574,6 +12163,15 @@ def render_cues(data: dict) -> tuple[Mix, list[float], list[str]]:
         if not isinstance(cue, dict) or "sound" not in cue:
             raise ValueError(f"cue {i}: needs a \"sound\"")
         sound = cue["sound"]
+        kind = sound if sound in ("typing", "pad") else "one-shot"
+        unknown = sorted(set(cue) - CUE_KEYS)
+        if unknown:  # a misspelt key used to vanish silently, so its argument kept its default
+            warnings.append(f"cue {i} ({sound}): unknown key(s) {', '.join(unknown)} ignored; generator "
+                            "arguments go under \"args\"")
+        unused = sorted((set(cue) & CUE_KEYS) - KIND_KEYS[kind])
+        if unused:  # valid on another kind of cue, ignored on this one (e.g. "start" on a click, "pan" on a pad)
+            warnings.append(f"cue {i} ({sound}): {', '.join(unused)} ignored; a {kind} cue reads only "
+                            + ", ".join(sorted(KIND_KEYS[kind] - {"sound"})))
         gain = float(cue.get("gain", 0.25))
         if sound == "typing":
             start, end, chars = float(cue["start"]), float(cue["end"]), int(cue["chars"])
@@ -11584,6 +12182,8 @@ def render_cues(data: dict) -> tuple[Mix, list[float], list[str]]:
                 continue
             mix.typing(start, end, chars)
             continue
+        if "t" not in cue:
+            warnings.append(f"cue {i} ({sound}) has no \"t\" and is placed at 0 s")
         t = float(cue.get("t", 0))
         if not 0 <= t < duration:  # not placed, not counted, not handed to check_render as a beat
             warnings.append(f"cue {i} ({sound}) at {t}s is outside 0-{duration}s and is skipped")
@@ -11684,13 +12284,19 @@ other <audio> is a sound effect, including one written inside a mounted composit
 voices[].words (relative to the voice file) plus that voice tag's data-start, so transitions are
 already accounted for. Commented-out tags and strings inside <script> are not counted.
 
-Run it after explainer_build.py build (assemble, transitions inject, place_media), before the first draft; run it again
-after any re-assembly or any change to the sounds or the narration.
+explainer_build.py build runs it as its last step (only when index.html plays an effect) and stops on its result; run
+it by hand after editing index.html or the sounds without a rebuild, before the first draft.
 
   python3 sfx_timing.py --project <dir> [--lead 0.3] [--duck-db 6] [--base-volume 0.35]
 
-Exit 0: no sound effects (prints 沒有音效，不用檢查) or every effect passes. Exit 1: at least one
-effect is too close to a clause or too loud over narration. Exit 2: inputs are not ready.
+Exit 0: every effect passes, or index.html plays no effect, audio_meta.json lists none and its
+narration reads cleanly (prints 沒有音效，不用檢查). Exit 1: at least one effect is too close to a
+clause or too loud over narration. Exit 2: inputs are not ready, also when there is no effect: no
+index.html, audio_meta.json not an object (or "voices" not a list of objects, "bgm" not an object,
+"sfx" not a list), a voice in audio_meta.json missing from index.html, a placed voice without
+clause times or with times that are not numbers, or effects listed in audio_meta.json of which
+index.html plays none (explainer_build.py build reports those itself and runs this only when
+index.html plays an effect).
 
 The rule comes from the lessons of mathruffian-dot's claude-motion-explainer-video (MIT). Upstream
 says its assembly script checks it, but that script is not in the public repo, so this checker was
@@ -11742,6 +12348,8 @@ def tags_of(text: str) -> Tags:
 
 
 def number(value, default=None):
+    if isinstance(value, bool):  # true / false are not seconds or volumes
+        return default
     try:
         result = float(value)
     except (TypeError, ValueError):
@@ -11749,19 +12357,42 @@ def number(value, default=None):
     return result if math.isfinite(result) else default
 
 
-def load(project: Path):
-    """Return (clauses, effects, listed_in_meta).
-
-    clauses: [(start, end, text, frame)] in film seconds, sorted.
-    effects: [{"id", "src", "start", "end", "volume", "where", "guessed_length"}], sorted by start.
-    """
+def read_inputs(project: Path):
+    """(parsed index.html, audio_meta.json or None); NotReady when index.html is missing."""
     index = project / "index.html"
     if not index.is_file():
         raise NotReady(f"找不到 {index}：先跑 explainer_build.py assemble")
     page = tags_of(index.read_text(encoding="utf-8"))
     meta_path = project / "audio_meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else None
+    if meta is not None:
+        if not isinstance(meta, dict):
+            raise NotReady("audio_meta.json 不是物件（{…}）：重跑 voice_meta.py")
+        voices = meta.get("voices", [])
+        if not isinstance(voices, list) or any(not isinstance(v, dict) for v in voices):
+            raise NotReady("audio_meta.json 的 voices 必須是物件陣列（每句一個 {\"frame\", \"path\", \"words\"}）：重跑 voice_meta.py")
+        if meta.get("bgm") is not None and not isinstance(meta["bgm"], dict):
+            raise NotReady("audio_meta.json 的 bgm 必須是物件（{\"path\": …}）或 null")
+        if meta.get("sfx") is not None and not isinstance(meta["sfx"], list):
+            raise NotReady("audio_meta.json 的 sfx 必須是陣列")
+    return page, meta
 
+
+def placed_effects(project: Path) -> list:
+    """The sound effects index.html (and its mounted frames) would play; [] when there is no index.
+
+    explainer_build.py build asks this before running the check, so a film whose effects were all
+    left out by assemble (missing file or frame) is reported by build itself, not as "inputs not ready".
+    """
+    try:
+        page, meta = read_inputs(Path(project))
+    except (NotReady, OSError, ValueError):
+        return []
+    return collect(Path(project), page, meta)[0]
+
+
+def collect(project: Path, page, meta):
+    """(effects sorted by start, {voice path: data-start}) from the parsed index and its frames."""
     voice_paths = {v.get("path") for v in (meta or {}).get("voices", []) if v.get("path")}
     bgm = ((meta or {}).get("bgm") or {}).get("path")
     starts = {}
@@ -11799,6 +12430,17 @@ def load(project: Path):
             "guessed_length": length is None,
         })
     effects.sort(key=lambda effect: effect["start"])
+    return effects, starts
+
+
+def load(project: Path):
+    """Return (clauses, effects, listed_in_meta).
+
+    clauses: [(start, end, text, frame)] in film seconds, sorted.
+    effects: [{"id", "src", "start", "end", "volume", "where", "guessed_length"}], sorted by start.
+    """
+    page, meta = read_inputs(project)
+    effects, starts = collect(project, page, meta)
     listed = len((meta or {}).get("sfx") or [])
 
     if effects and meta is None:
@@ -11809,9 +12451,20 @@ def load(project: Path):
         if not path:
             continue
         if path not in starts:
-            raise NotReady(f"{path} 還沒放進 index.html：先跑 explainer_build.py assemble")
-        for word in voice.get("words", []):
-            clauses.append((round(starts[path] + float(word["start"]), 3), round(starts[path] + float(word["end"]), 3),
+            raise NotReady(f"audio_meta.json 的旁白 {path}（第 {voice.get('frame')} 格）不在 index.html："
+                           "那一格已不在 STORYBOARD.md、檔案不在磁碟上而被 assemble 略過，或 index.html 是舊的；"
+                           "補檔或從 audio_meta.json 拿掉那一句，再跑 explainer_build.py build")
+        words = voice.get("words") or []
+        if not words:  # placed narration without clause times: an effect could sit on any word unnoticed
+            raise NotReady(f"旁白 {path}（第 {voice.get('frame')} 格）在 index.html 裡，但 audio_meta.json 沒有它的子句時間"
+                           "（words 是空的）：重跑 voice_meta.py，再跑 explainer_build.py build")
+        for k, word in enumerate(words):
+            begin = number(word.get("start")) if isinstance(word, dict) else None
+            end = number(word.get("end")) if isinstance(word, dict) else None
+            if begin is None or end is None:
+                raise NotReady(f"旁白 {path}（第 {voice.get('frame')} 格）第 {k + 1} 個子句的 start／end 不是數字"
+                               f"（{word!r}）：重跑 voice_meta.py")
+            clauses.append((round(starts[path] + begin, 3), round(starts[path] + end, 3),
                             word.get("text", ""), voice.get("frame")))
     clauses.sort()
     return clauses, effects, listed
@@ -11858,7 +12511,7 @@ def main() -> int:
     project = Path(a.project).resolve()
     try:
         clauses, effects, listed = load(project)
-    except (NotReady, OSError, ValueError, KeyError) as error:
+    except (NotReady, OSError, ValueError, KeyError, TypeError) as error:
         print(f"無法檢查：{error}", file=sys.stderr)
         return 2
     if not effects:
@@ -13855,6 +14508,63 @@ def pad(duration, chords, volume=None, detune=0.6, tremolo=0.23, xfade=0.35):
     return left, right
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SCRIPTS_SFX_ENGINE_SYNTH_PY_931E0F7846
 
+# code-animation-video/tests/test_acceptance_fixes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_acceptance_fixes.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_acceptance_fixes.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_ACCEPTANCE_FIXES_PY_69BA2B7149'
+"""2026-12-14 全新 Agent 驗收後的小修：錨點不能包在替換元素裡、音效 cue 的負數 offset 與 volume。"""
+from __future__ import annotations
+
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+import explainer_build  # noqa: E402
+import place_media  # noqa: E402
+
+
+class AnchorInsideReplacedElements(unittest.TestCase):
+    def test_a_block_inside_canvas_or_video_is_refused(self) -> None:
+        for wrapper in ("canvas", "video", "object", "picture", "iframe"):
+            html = (f'<template><div id="root"><{wrapper}><div id="a"></div></{wrapper}>'
+                    '</div></template>')
+            with self.subTest(wrapper=wrapper):
+                index = place_media.element_index(html)
+                self.assertIsNotNone(place_media.anchor_problem("a", index.get("a")))
+
+    def test_a_plain_block_is_still_accepted(self) -> None:
+        index = place_media.element_index('<template><div id="root"><section id="a"></section></div></template>')
+        self.assertIsNone(place_media.anchor_problem("a", index.get("a")))
+
+
+class EffectCueChecks(unittest.TestCase):
+    def setUp(self) -> None:
+        self.project = Path(tempfile.mkdtemp(prefix="cav-cue-"))
+        self.addCleanup(shutil.rmtree, self.project, True)
+        (self.project / "fx.wav").write_bytes(b"RIFF")
+        self.starts = {1: 0.0}
+
+    def problem(self, **cue) -> str | None:
+        return explainer_build.sfx_cue_problem({"frame": 1, "file": "fx.wav", **cue}, self.starts, self.project)[1]
+
+    def test_negative_offset_and_bad_volume_are_left_out(self) -> None:
+        self.assertIn("negative", self.problem(offset_s=-0.5))
+        for volume in (None, -0.1, 1.5, "0.3", True):
+            with self.subTest(volume=volume):
+                self.assertIn("volume", self.problem(volume=volume))
+
+    def test_good_cue_passes(self) -> None:
+        self.assertIsNone(self.problem(offset_s=0.5, volume=0.35))
+        self.assertIsNone(self.problem())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_ACCEPTANCE_FIXES_PY_69BA2B7149
+
 # code-animation-video/tests/test_ai_video.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_ai_video.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_ai_video.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_AI_VIDEO_PY_6731910931'
@@ -14534,6 +15244,7 @@ import argparse
 import io
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14921,11 +15632,244 @@ class BuildTests(unittest.TestCase):
             pristine = (p / ".hyperframes" / "pre-theme" / "compositions" / "frames" / "01-hook.html").read_text(encoding="utf-8")
         self.assertEqual(out.returncode, 0, out.stderr)
         steps = re.findall(r"^== (.+)$", out.stdout, re.M)
-        self.assertEqual(steps, ["captions", "assemble", "theme.py", "transitions inject", "transitions verify"])
+        self.assertEqual(steps, ["captions", "assemble", "theme.py", "transitions inject", "transitions verify",
+                                 "sfx_timing.py"])
         self.assertIn("/* themed by theme.py */", html)
         self.assertIn("background: #121212;", html)  # the preset paper recoloured to the theme ground
         self.assertIn(eb.TX_START, html)
         self.assertNotIn('data-duration="5.5"', pristine)  # the pristine copy is taken before transitions
+
+
+class BuildSfxTimingTests(unittest.TestCase):
+    """2026-12-14: upstream lesson D8 (effects lead the next word by 0.3 s, ducked 6 dB under speech) is
+    checked by build itself, as upstream says its assembly does; before, sfx_timing.py ran only by hand."""
+
+    def build(self, sfx):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp, meta=dict(META, sfx=sfx))
+            (p / "assets" / "sfx").mkdir()
+            (p / "assets" / "sfx" / "a.wav").write_bytes(b"RIFF")
+            out = subprocess.run([sys.executable, str(SKILL / "scripts" / "explainer_build.py"), "build",
+                                  "--project", str(p)], capture_output=True, text=True)
+            assembled = "el-sfx-" in (p / "index.html").read_text(encoding="utf-8")
+        return out, assembled
+
+    def test_effect_on_a_word_stops_the_build_after_assembly(self):
+        out, assembled = self.build([{"frame": 1, "file": "assets/sfx/a.wav", "offset_s": 1.7, "duration_s": 1}])
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("== sfx_timing.py", out.stdout)
+        self.assertIn("sfx_timing.py found effects too close to a word", out.stderr)
+        self.assertTrue(assembled)
+
+    def test_well_placed_effect_passes(self):
+        out, _ = self.build([{"frame": 1, "file": "assets/sfx/a.wav", "offset_s": 3.2, "duration_s": 1}])
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("RESULT sfx=1 ok=1 problems=0", out.stdout)
+
+    def test_no_narration_meta_skips_the_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp, meta=None)
+            out = subprocess.run([sys.executable, str(SKILL / "scripts" / "explainer_build.py"), "build",
+                                  "--project", str(p)], capture_output=True, text=True)
+        self.assertNotIn("== sfx_timing.py", out.stdout)
+
+
+class BuildSfxReviewTests(unittest.TestCase):
+    """Independent review 2026-12-14 (M1): build failed with exit 2 and told you to "move or lower" effects when
+    the real cause was an effect assemble had left out or a voice missing from index.html."""
+
+    def build(self, meta, files=("a.wav",)):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp, meta=meta)
+            (p / "assets" / "sfx").mkdir()
+            for name in files:
+                (p / "assets" / "sfx" / name).write_bytes(b"RIFF")
+            return subprocess.run([sys.executable, str(SKILL / "scripts" / "explainer_build.py"), "build",
+                                   "--project", str(p)], capture_output=True, text=True)
+
+    def stale_voice(self, sfx):
+        meta = json.loads(json.dumps(dict(META, sfx=sfx)))
+        meta["voices"].append({"frame": 3, "path": "assets/voice/03.wav", "duration_s": 2.0,
+                               "words": [{"text": "舊的一格", "start": 0.0, "end": 1.0}]})
+        return meta
+
+    def test_effects_left_out_by_assemble_fail_with_their_cause(self):
+        out = self.build(dict(META, sfx=[{"frame": 1, "file": "assets/sfx/gone.wav", "offset_s": 3.2}]))
+        self.assertEqual(out.returncode, 1, out.stderr)
+        self.assertIn("left out of index.html", out.stderr)
+        self.assertIn("gone.wav (frame 1): the file is not on disk", out.stderr)
+        self.assertNotIn("move or lower", out.stderr)
+        self.assertIn("沒有放進 index.html 的音效", out.stdout)
+
+    def test_a_left_out_effect_beside_a_good_one_still_fails(self):
+        out = self.build(dict(META, sfx=[{"frame": 1, "file": "assets/sfx/a.wav", "offset_s": 3.2, "duration_s": 1},
+                                         {"frame": 9, "file": "assets/sfx/a.wav", "offset_s": 0.5}]))
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn("(frame 9): its frame is not in STORYBOARD.md", out.stderr)
+        self.assertIn("RESULT sfx=1 ok=1 problems=0", out.stdout)
+
+    def test_stale_voice_without_effects_passes(self):
+        out = self.build(self.stale_voice([]))
+        self.assertEqual(out.returncode, 0, out.stderr)
+
+    def test_stale_voice_with_effects_says_it_cannot_check(self):
+        out = self.build(self.stale_voice([{"frame": 1, "file": "assets/sfx/a.wav", "offset_s": 3.2, "duration_s": 1}]))
+        self.assertEqual(out.returncode, 2, out.stdout)
+        self.assertIn("could not check", out.stderr)
+        self.assertIn("03.wav", out.stderr)
+        self.assertNotIn("move or lower", out.stderr)
+
+
+class BuildRoundThreeTests(unittest.TestCase):
+    """Round 3 review (L5, L6)."""
+
+    def build(self, meta):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp, meta=meta)
+            (p / "assets" / "sfx").mkdir()
+            (p / "assets" / "sfx" / "a.wav").write_bytes(b"RIFF")
+            out = subprocess.run([sys.executable, str(SKILL / "scripts" / "explainer_build.py"), "build",
+                                  "--project", str(p)], capture_output=True, text=True)
+            html = (p / "index.html").read_text(encoding="utf-8") if (p / "index.html").exists() else ""
+        return out, html
+
+    def test_effect_frame_given_as_text_is_placed(self):
+        out, html = self.build(dict(META, sfx=[{"frame": "1", "file": "assets/sfx/a.wav", "offset_s": 3.2,
+                                                "duration_s": 1}]))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn('id="el-sfx-0"', html)
+
+    def test_cannot_check_is_not_reported_as_too_close(self):
+        meta = json.loads(json.dumps(dict(META, sfx=[{"frame": 1, "file": "assets/sfx/a.wav", "offset_s": 3.6,
+                                                      "duration_s": 1}])))
+        meta["voices"][0]["words"].append({"text": "……", "start": None, "end": 3.05})
+        out, _ = self.build(meta)
+        self.assertEqual(out.returncode, 2, out.stderr)
+        self.assertIn("could not check the effects: 無法檢查", out.stderr)
+        self.assertNotIn("too close", out.stderr)
+
+    def test_a_crash_is_not_reported_as_too_close(self):
+        crash = subprocess.CompletedProcess([], 1, stdout="", stderr="Traceback ...\nTypeError: boom\n")
+        self.assertIn("failed (exit 1) without a result: TypeError: boom", eb.sfx_stop_message(crash))
+        found = subprocess.CompletedProcess([], 1, stdout="RESULT sfx=2 ok=1 problems=1\n", stderr="")
+        self.assertIn("too close", eb.sfx_stop_message(found))
+
+
+class BadCueTests(unittest.TestCase):
+    """Third verification round (L2): effect cues assemble cannot place are left out with the real reason."""
+
+    def test_bad_effect_cues_are_left_out_with_their_reason(self):
+        sfx = [{"frame": 1, "file": "assets/sfx/a.wav", "offset_s": float("nan")},
+               {"frame": 1, "file": "assets/sfx/a.wav", "offset_s": "0.5s"},
+               {"frame": 1, "file": "assets/sfx/a.wav", "offset_s": None},
+               {"frame": 1.9, "file": "assets/sfx/a.wav", "offset_s": 3.2},
+               {"frame": "1.0", "file": "assets/sfx/a.wav", "offset_s": 3.2},
+               "assets/sfx/a.wav"]
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp, meta=dict(META, sfx=sfx))
+            (p / "assets" / "sfx").mkdir()
+            (p / "assets" / "sfx" / "a.wav").write_bytes(b"RIFF")
+            out = subprocess.run([sys.executable, str(SKILL / "scripts" / "explainer_build.py"), "build",
+                                  "--project", str(p)], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertIn("6 sound effect(s)", out.stderr)
+        self.assertEqual(out.stderr.count('"offset_s" must be a number of seconds'), 3)
+        self.assertEqual(out.stderr.count('"frame" must be a whole frame number'), 2)
+        self.assertIn("the cue is not an object", out.stderr)
+        self.assertNotIn("not in STORYBOARD", out.stderr)
+
+
+class OutputFolderTests(unittest.TestCase):
+    """Round 3 review (L9, L10): --out problems and earlier outputs passing for this run's."""
+
+    def test_out_that_is_a_file_stops_and_leaves_no_temporary_project(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as scratch:
+            p = project(tmp)
+            out_file = Path(tmp) / "shots.png"
+            out_file.write_bytes(b"png")
+            env = dict(__import__("os").environ, TMPDIR=scratch)
+            env.pop("CAV_HF_CLI_VERSION", None)
+            result = subprocess.run([sys.executable, str(SKILL / "scripts" / "preview_frames.py"), str(p), "--frame",
+                                     "01-hook", "--at", "1", "--out", str(out_file), "--hyperframes", "true"],
+                                    capture_output=True, text=True, env=env)
+            left = list(Path(scratch).glob("cav-preview-*"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("is a file", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(left, [])
+
+    def test_earlier_pngs_do_not_count_as_this_preview(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp)
+            (p / "index.html").write_text("<html></html>", encoding="utf-8")
+            out = Path(tmp) / "shots"
+            out.mkdir()
+            (out / "frame-00-at-1s.png").write_bytes(b"old")
+            result = subprocess.run([sys.executable, str(SKILL / "scripts" / "preview_frames.py"), str(p), "--at", "1",
+                                     "--out", str(out), "--hyperframes", f"{sys.executable} -c pass"],
+                                    capture_output=True, text=True)
+            kept = list((out / "_prev").glob("*/frame-00-at-1s.png"))
+        self.assertEqual(result.returncode, 1, result.stdout)  # the fake CLI wrote nothing this time
+        self.assertIn("preview=failed", result.stderr)
+        self.assertEqual(len(kept), 1)
+
+    def test_only_snapshot_files_are_moved_or_counted(self):
+        # third verification round (L6): a user's own PNG in --out is neither moved nor taken as a frame
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp)
+            (p / "index.html").write_text("<html></html>", encoding="utf-8")
+            out = Path(tmp) / "shots"
+            out.mkdir()
+            (out / "frame-00-at-1s.png").write_bytes(b"old")
+            (out / "my-notes.png").write_bytes(b"mine")
+            result = subprocess.run([sys.executable, str(SKILL / "scripts" / "preview_frames.py"), str(p), "--at", "1",
+                                     "--out", str(out), "--hyperframes", f"{sys.executable} -c pass"],
+                                    capture_output=True, text=True)
+            mine_stays = (out / "my-notes.png").is_file()
+            moved = sorted(f.name for f in (out / "_prev").glob("*/*"))
+        self.assertEqual(result.returncode, 1, result.stdout)  # my-notes.png is not a frame of this run
+        self.assertTrue(mine_stays)
+        self.assertEqual(moved, ["frame-00-at-1s.png"])
+
+    def test_an_earlier_pilot_does_not_count_as_this_render(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            film = Path(tmp) / "film"
+            shutil.copytree(SKILL / "assets" / "starter", film)
+            out = Path(tmp) / "pilot.mp4"
+            out.write_bytes(b"old pilot")
+            result = subprocess.run([sys.executable, str(SKILL / "scripts" / "make_pilot.py"), str(film / "index.html"),
+                                     "--out", str(out), "--seconds", "3", "--hyperframes", f"{sys.executable} -c pass"],
+                                    capture_output=True, text=True)
+            kept = list((Path(tmp) / "_prev").glob("pilot.*.mp4"))
+            pilot_left = (film / "pilot.html").exists()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("pilot_render=failed", result.stderr)
+        self.assertEqual(len(kept), 1)
+        self.assertFalse(pilot_left)
+
+
+class PreviewPinTests(unittest.TestCase):
+    def test_bad_pin_stops_before_a_temporary_project_exists(self):
+        # review 2026-12-14 (L8): the version check ran after frame_project() and left cav-preview-* behind
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as scratch:
+            p = project(tmp)
+            env = dict(__import__("os").environ, CAV_HF_CLI_VERSION="not-a-version", TMPDIR=scratch)
+            out = subprocess.run([sys.executable, str(SKILL / "scripts" / "preview_frames.py"), str(p), "--frame",
+                                  "01-hook", "--at", "1", "--out", str(Path(tmp) / "o"), "--dry-run"],
+                                 capture_output=True, text=True, env=env)
+            left = list(Path(scratch).glob("cav-preview-*"))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("not-a-version", out.stderr)
+        self.assertEqual(left, [])
+
+
+class ProjectNoteTests(unittest.TestCase):
+    def test_project_note_warns_about_the_npm_scripts_init_writes(self):
+        # 2026-12-14: init (0.10.40) writes package.json scripts that run `npx hyperframes@<newest>` here,
+        # including `share`, which uploads
+        self.assertIn("npm run", eb.PROJECT_NOTE)
+        self.assertIn("share", eb.PROJECT_NOTE)
 
 
 class ReviewFixTests(unittest.TestCase):
@@ -15086,6 +16030,181 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_EXPLAINER_BUILD_PY_8FD559417A
 
+# code-animation-video/tests/test_find_images.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_find_images.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_find_images.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_FIND_IMAGES_PY_71759DC856'
+import contextlib
+import email.message
+import io
+import json
+import sys
+import tempfile
+import unittest
+import urllib.error
+from pathlib import Path
+from unittest import mock
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+import find_images  # noqa: E402
+
+
+def page(title, mime, licence="CC BY 2.0"):
+    return {"title": title, "imageinfo": [{
+        "width": 1200, "height": 800, "mime": mime, "descriptionurl": "https://commons.example/" + title,
+        "thumburl": "https://upload.example/" + title.replace(" ", "_").replace("File:", "") + ".jpg",
+        "extmetadata": {"LicenseShortName": {"value": licence}, "Artist": {"value": "<a>someone</a>"}}}]}
+
+
+class Response(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def http_error(code, retry_after=None):
+    headers = email.message.Message()
+    if retry_after is not None:
+        headers["Retry-After"] = retry_after
+    return urllib.error.HTTPError("https://upload.example/x.jpg", code, "busy", headers, None)
+
+
+class SearchFilterTests(unittest.TestCase):
+    """2026-12-14: Commons answered "ice cube floating photograph" with six PDF / DjVu scans and no photo."""
+
+    def test_query_asks_for_pictures_unless_told_otherwise(self):
+        self.assertEqual(find_images.search_terms("ice cubes"), "ice cubes filetype:bitmap|drawing")
+        self.assertEqual(find_images.search_terms("ice cubes", all_types=True), "ice cubes")
+        self.assertEqual(find_images.search_terms("moon filetype:bitmap"), "moon filetype:bitmap")
+
+    def test_documents_are_dropped_from_the_list(self):
+        pages = {"1": page("File:Report.pdf", "application/pdf", "Public domain"),
+                 "2": page("File:Book.djvu", "image/vnd.djvu", "Public domain"),
+                 "3": page("File:Cloudy ice cubes.jpg", "image/jpeg"),
+                 "4": page("File:NC photo.jpg", "image/jpeg", "CC BY-NC 2.0")}
+        sent = []
+
+        def fake_api(params):
+            sent.append(params)
+            return {"query": {"pages": pages}}
+
+        out = io.StringIO()
+        with mock.patch.object(find_images, "api", side_effect=fake_api), contextlib.redirect_stdout(out):
+            find_images.search("ice cubes", 8, as_json=True)
+        rows = json.loads(out.getvalue())
+        self.assertEqual([r["title"] for r in rows], ["File:Cloudy ice cubes.jpg"])
+        self.assertIn("mime", sent[0]["iiprop"])
+        self.assertTrue(sent[0]["gsrsearch"].endswith("filetype:bitmap|drawing"))
+        out = io.StringIO()
+        with mock.patch.object(find_images, "api", side_effect=fake_api), contextlib.redirect_stdout(out):
+            find_images.search("ice cubes", 8, as_json=True, all_types=True)
+        self.assertEqual(len(json.loads(out.getvalue())), 3)  # NC is still refused
+
+
+class RetryTests(unittest.TestCase):
+    """2026-12-14: a 429 from the thumbnail server ended `get` with a traceback."""
+
+    def test_busy_server_is_retried_then_succeeds(self):
+        calls = [http_error(429, "1"), Response(b"jpeg-bytes")]
+        with mock.patch.object(find_images.urllib.request, "urlopen", side_effect=calls), \
+                mock.patch.object(find_images.time, "sleep") as sleep, \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(find_images.fetch("https://upload.example/x.jpg", 5), b"jpeg-bytes")
+        sleep.assert_called_once_with(1.0)
+
+    def test_still_busy_stops_with_a_message(self):
+        calls = [http_error(429), http_error(503, "999"), http_error(429)]
+        err = io.StringIO()
+        with mock.patch.object(find_images.urllib.request, "urlopen", side_effect=calls), \
+                mock.patch.object(find_images.time, "sleep") as sleep, contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as stop:
+                find_images.fetch("https://upload.example/x.jpg?utm=1", 5)
+        self.assertIn("HTTP 429", str(stop.exception))
+        self.assertNotIn("utm", str(stop.exception))
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [5.0, 30.0])  # default wait, then capped
+
+    def test_other_http_errors_are_not_retried(self):
+        with mock.patch.object(find_images.urllib.request, "urlopen", side_effect=[http_error(404)]), \
+                mock.patch.object(find_images.time, "sleep") as sleep:
+            with self.assertRaises(SystemExit):
+                find_images.fetch("https://upload.example/x.jpg", 5)
+        sleep.assert_not_called()
+
+    def test_failed_download_saves_no_credit_line(self):
+        info = {"query": {"pages": {"1": page("File:Cloudy ice cubes.jpg", "image/jpeg")}}}
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(find_images, "api", return_value=info), \
+                mock.patch.object(find_images.urllib.request, "urlopen", side_effect=[http_error(404)]):
+            with self.assertRaises(SystemExit):
+                find_images.get("File:Cloudy ice cubes.jpg", "ice", tmp, 1920)
+            credits = Path(tmp) / "assets" / "images" / "web" / "CREDITS.md"
+            self.assertFalse(credits.exists())
+
+
+class ReviewTests(unittest.TestCase):
+    """Independent review 2026-12-14 (L10)."""
+
+    def test_api_error_object_stops_instead_of_no_results(self):
+        answer = json.dumps({"error": {"code": "maxlag", "info": "Waiting for a database server"}}).encode()
+        out = io.StringIO()
+        with mock.patch.object(find_images.urllib.request, "urlopen", return_value=Response(answer)), \
+                contextlib.redirect_stdout(out):
+            with self.assertRaises(SystemExit) as stop:
+                find_images.search("moon", 8)
+        self.assertIn("maxlag", str(stop.exception))
+        self.assertNotIn("no freely licensed", out.getvalue())
+
+    def test_bad_retry_after_values_fall_back_to_the_default(self):
+        for value in ("-5", "nan", "inf", "Wed, 21 Oct 2026 07:28:00 GMT", "0"):
+            self.assertEqual(find_images.retry_wait(http_error(429, value), 0), 5.0, value)
+        self.assertEqual(find_images.retry_wait(http_error(429, "2"), 1), 2.0)
+
+    def test_connection_reset_is_retried_then_stops_cleanly(self):
+        class Broken(Response):
+            def read(self, *args):
+                raise ConnectionResetError(54, "Connection reset by peer")
+        with mock.patch.object(find_images.urllib.request, "urlopen", side_effect=lambda *a, **k: Broken(b"")), \
+                mock.patch.object(find_images.time, "sleep") as sleep, contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as stop:
+                find_images.fetch("https://upload.example/x.jpg", 5)
+        self.assertIn("keeps dropping", str(stop.exception))
+        self.assertEqual(sleep.call_count, 2)
+
+    def test_reset_while_sending_is_retried(self):
+        # round 3 (L12): urllib wraps a reset during the request in URLError; the doc says it is retried
+        ok = json.dumps({"query": {"pages": {}}}).encode()
+        calls = [urllib.error.URLError(ConnectionResetError(54, "reset")), Response(ok)]
+        with mock.patch.object(find_images.urllib.request, "urlopen", side_effect=calls), \
+                mock.patch.object(find_images.time, "sleep") as sleep, contextlib.redirect_stderr(io.StringIO()), \
+                contextlib.redirect_stdout(io.StringIO()):
+            find_images.search("moon", 3)
+        self.assertEqual(sleep.call_count, 1)
+        no_host = [urllib.error.URLError(OSError("nodename nor servname provided"))]
+        with mock.patch.object(find_images.urllib.request, "urlopen", side_effect=no_host), \
+                mock.patch.object(find_images.time, "sleep") as sleep:
+            with self.assertRaises(SystemExit):
+                find_images.fetch("https://upload.example/x.jpg", 5)
+        sleep.assert_not_called()
+
+    def test_hits_without_imageinfo_are_skipped(self):
+        pages = {"1": {"title": "File:Gone.jpg"}, "2": page("File:Ok.jpg", "image/jpeg", "CC0")}
+        out = io.StringIO()
+        with mock.patch.object(find_images, "api", return_value={"query": {"pages": pages}}), \
+                contextlib.redirect_stdout(out):
+            find_images.search("moon", 8, as_json=True)
+        self.assertEqual([r["title"] for r in json.loads(out.getvalue())], ["File:Ok.jpg"])
+
+    def test_name_with_folders_is_refused(self):
+        with self.assertRaises(SystemExit):
+            find_images.get("File:Ok.jpg", "../escape", ".", 1920)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_FIND_IMAGES_PY_71759DC856
+
 # code-animation-video/tests/test_hf_cli.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_hf_cli.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_hf_cli.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_HF_CLI_PY_92D2D8B5BB'
@@ -15123,8 +16242,73 @@ class LauncherTests(unittest.TestCase):
     def test_command_is_node_launcher_latest(self):
         with mock.patch.object(hf_cli.shutil, "which", return_value="/usr/bin/node"), \
              mock.patch.dict(os.environ, {"CAV_HF_LAUNCHER": str(LAUNCHER)}):
+            os.environ.pop("CAV_HF_CLI_VERSION", None)
             self.assertEqual(hf_cli.cli_command(),
                              ["/usr/bin/node", str(LAUNCHER), "--cli-version", "latest"])
+
+    def test_every_script_reads_the_version_pin(self):
+        # 2026-12-14: only hf_cli.py's own command line read CAV_HF_CLI_VERSION; explainer_build.py new,
+        # preview_frames.py and make_pilot.py ran (and downloaded) the newest release under a pin
+        with mock.patch.object(hf_cli.shutil, "which", return_value="/usr/bin/node"), \
+             mock.patch.dict(os.environ, {"CAV_HF_LAUNCHER": str(LAUNCHER), "CAV_HF_CLI_VERSION": "0.10.40"}):
+            self.assertEqual(hf_cli.cli_command()[-2:], ["--cli-version", "0.10.40"])
+            self.assertEqual(hf_cli.cli_command("0.10.41")[-2:], ["--cli-version", "0.10.41"])  # explicit wins
+            os.environ["CAV_HF_CLI_VERSION"] = "../x"
+            with self.assertRaises(SystemExit):
+                hf_cli.cli_command()
+
+    def test_command_line_reads_the_pin_like_the_scripts(self):
+        # review 2026-12-14 (L7): cli_command() stripped CAV_HF_CLI_VERSION, main() refused the same value
+        env = dict(os.environ, CAV_HF_LAUNCHER=str(LAUNCHER), CAV_HF_CLI_VERSION=" 0.10.40\n")
+        out = subprocess.run([sys.executable, str(SCRIPTS / "hf_cli.py"), "--dry-run", "lint", "."],
+                             capture_output=True, text=True, env=env)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("--cli-version 0.10.40 lint .", out.stdout)
+        empty = subprocess.run([sys.executable, str(SCRIPTS / "hf_cli.py"), "--cli-version", "", "--dry-run", "lint", "."],
+                               capture_output=True, text=True, env=env)
+        self.assertIn("--cli-version 0.10.40 lint .", empty.stdout)  # an empty value counts as not set
+
+    def test_cli_version_without_a_value_stops(self):
+        out = subprocess.run([sys.executable, str(SCRIPTS / "hf_cli.py"), "--cli-version"],
+                             capture_output=True, text=True, env=dict(os.environ, CAV_HF_LAUNCHER=str(LAUNCHER)))
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("needs a value", out.stderr)
+
+    def test_version_pattern_matches_the_launchers_exact_release(self):
+        for good in ("latest", "0.10.40", "1.2.3-beta.1", "1.2.3-rc-1"):
+            self.assertTrue(hf_cli.valid_version(good), good)
+        for bad in ("01.2.3", "1.02.3", "1.2.3-..", "1.2.3-", "1.2", "v1.2.3"):
+            self.assertFalse(hf_cli.valid_version(bad), bad)
+
+    def test_version_rule_is_the_launchers_is_exact_release(self):
+        # review 2026-12-14 round 3 (L11): ported from plugin-cli.mjs isExactRelease()
+        for good in ("1.2.3+build.5", "1.2.3-0", "1.2.3-0a", "1.2.3-beta.1+exp.sha.5114f85"):
+            self.assertTrue(hf_cli.valid_version(good), good)
+        for bad in ("1.2.3-01", "99999999999999999999.0.0", "\uff11.2.3", "1.2.3+", "1." * 200 + "1"):
+            self.assertFalse(hf_cli.valid_version(bad), bad)
+
+    def test_explainer_build_new_passes_the_pin_to_init(self):
+        import explainer_build as eb
+        seen = []
+
+        def fake_run(cmd, **kwargs):
+            seen.append(cmd)
+            if "init" in cmd:
+                target = Path(cmd[cmd.index("init") + 1])
+                target.mkdir(parents=True, exist_ok=True)
+                (target / "index.html").write_text("<html></html>", encoding="utf-8")
+            return subprocess.CompletedProcess(cmd, 0, stdout="0.10.40\n", stderr="")
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(hf_cli.shutil, "which", return_value="/usr/bin/node"), \
+                mock.patch.dict(os.environ, {"CAV_HF_LAUNCHER": str(LAUNCHER), "CAV_HF_CLI_VERSION": "0.10.40"}), \
+                mock.patch.object(eb.subprocess, "run", side_effect=fake_run), \
+                mock.patch("sys.stdout", new_callable=__import__("io").StringIO):
+            code = eb.main(["new", str(Path(tmp) / "film")])
+        self.assertEqual(code, 0)
+        self.assertTrue(seen)
+        for cmd in seen:
+            self.assertEqual(cmd[2:4], ["--cli-version", "0.10.40"], cmd)
 
     def test_missing_launcher_stops(self):
         with mock.patch.object(hf_cli.shutil, "which", return_value="/usr/bin/node"), \
@@ -15362,6 +16546,45 @@ class LowDiskHintTests(unittest.TestCase):
         self.assertEqual(len(disk), 1, output.getvalue())
         self.assertIn("voice-reply", disk[0])
         self.assertNotIn("Breeze", output.getvalue())
+
+
+class SubAgentLineTests(unittest.TestCase):
+    """2026-12-14: on 16 GB or more the line read "all frames at once", which an agent could take as a
+    go-ahead; the skill's rule is main agent for 4 frames or fewer, more only after the user agrees."""
+
+    def line(self, ram):
+        output = io.StringIO()
+        with patch.object(sys, "argv", ["hw_check.py"]), \
+                patch("hw_check.shutil.disk_usage", return_value=Usage(100 * 2**30, 10 * 2**30, 90 * 2**30)), \
+                patch("hw_check.ram_gb", return_value=(ram, ram / 2)), patch("hw_check.gpus", return_value=[]), \
+                contextlib.redirect_stdout(output):
+            hw_check.main()
+        text = output.getvalue()
+        start = text.index("Frame sub-agents")
+        return text[start:text.index("Fonts", start)]
+
+    def test_big_and_small_machines_both_state_the_consent_rule(self):
+        for ram, batch in ((64.0, "all at once"), (8.0, "waves of 3")):
+            line = self.line(ram)
+            self.assertIn("4 frames or fewer", line)
+            self.assertIn("agree", line)
+            self.assertIn(batch, line)
+            self.assertNotIn("all frames at once", line)
+
+
+class UnknownRamTests(unittest.TestCase):
+    def test_unknown_ram_is_careful_on_both_lines(self):
+        # review 2026-12-14 (L11): render workers said "start low" while sub-agents said "all at once"
+        output = io.StringIO()
+        with patch.object(sys, "argv", ["hw_check.py"]), \
+                patch("hw_check.shutil.disk_usage", return_value=Usage(100 * 2**30, 10 * 2**30, 90 * 2**30)), \
+                patch("hw_check.ram_gb", return_value=(None, None)), patch("hw_check.gpus", return_value=[]), \
+                contextlib.redirect_stdout(output):
+            hw_check.main()
+        text = output.getvalue()
+        self.assertIn("start low", text)
+        self.assertIn("waves of 3", text[text.index("Frame sub-agents"):])
+        self.assertNotIn("all at once", text)
 
 
 if __name__ == "__main__":
@@ -15688,7 +16911,9 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_place_media.py" <<'A
 import html as _html
 import json
 import re
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -15790,6 +17015,333 @@ class TextBottomTests(unittest.TestCase):
         shown = dict(base, credit="Photo: A & B & C & D & E & F · CC BY-SA 4.0")
         self.assertEqual(place_media.text_bottom(raw, {}), place_media.text_bottom(shown, {}))
         self.assertEqual(place_media.shown_len("A &amp; B"), 5)
+
+
+FRAME = """<template>
+<div id="root" data-composition-id="{id}" data-width="1920" data-height="1080">
+  <div id="{id}-bg" class="clip" data-start="0" data-duration="4" data-track-index="0"></div>
+  <svg><g id="{id}-car"></g></svg>
+</div>
+<script>window.__timelines["{id}"] = gsap.timeline({{ paused: true }});</script>
+</template>
+"""
+CREDIT = "Photo: liz west · CC BY 2.0 · Wikimedia Commons"
+
+
+class PlacementHelpers:
+    """Tiny fake projects for running the real place_media.py."""
+
+    def run_place(self, placements, entries=None, treated=("ice", "hook"), clips=(), frames=None, theme=True):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            (p / "compositions" / "frames").mkdir(parents=True)
+            for fid in ("01-hook", "02-answer"):
+                html = (frames or {}).get(fid, FRAME.format(id=fid))
+                (p / "compositions" / "frames" / f"{fid}.html").write_text(html, encoding="utf-8")
+            (p / "assets" / "images" / "treated").mkdir(parents=True)
+            for name in treated:
+                (p / "assets" / "images" / "treated" / f"{name}.jpg").write_bytes(b"jpg")
+            for clip in clips:
+                (p / clip).parent.mkdir(parents=True, exist_ok=True)
+                (p / clip).write_bytes(b"mp4")
+            spec = {"ice": {"src": "assets/images/web/ice.jpg", "mode": "duotone"},
+                    "hook": {"src": "assets/images/gen/hook.png", "mode": "keep"}}
+            spec.update(entries or {})
+            spec["placements"] = placements
+            (p / "media.json").write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+            if theme:
+                (p / "theme.json").write_text(json.dumps({"fg": "#F2F0EA", "bg": "#121212"}), encoding="utf-8")
+            before = {f.name: f.read_text(encoding="utf-8") for f in (p / "compositions" / "frames").glob("*.html")}
+            out = subprocess.run([sys.executable, str(SKILL / "scripts" / "place_media.py"), "--project", str(p)],
+                                 capture_output=True, text=True)
+            after = {f.name: f.read_text(encoding="utf-8") for f in (p / "compositions" / "frames").glob("*.html")}
+        return out, before != after, after
+
+    def card(self, **extra):
+        p = {"frame": "02-answer", "image": "ice", "mode": "card", "box": [100, 100, 400, 300], "at": 1.0,
+             "label": "真實的冰塊", "credit": CREDIT}
+        p.update(extra)
+        return p
+
+
+class PlacementCheckTests(PlacementHelpers, unittest.TestCase):
+    """2026-12-14: placements that used to vanish or show wrong with exit 0 now stop before anything is written."""
+
+    def test_a_good_card_is_placed(self):
+        out, changed, _ = self.run_place([self.card()])
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertTrue(changed)
+
+    def test_misspelt_frame_stops_and_writes_nothing(self):
+        out, changed, _ = self.run_place([self.card(), self.card(frame="02-answr")])
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("02-answr", out.stderr)
+        self.assertFalse(changed)
+
+    def test_untreated_image_stops(self):
+        out, changed, _ = self.run_place([self.card(image="ice2")])
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("treated/ice2.jpg", out.stderr)
+        self.assertFalse(changed)
+
+    def test_web_photo_without_credit_stops(self):
+        out, changed, _ = self.run_place([self.card(credit="  ")])
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("web photo", out.stderr)
+        self.assertFalse(changed)
+
+    def test_missing_clip_stops_and_a_present_clip_is_marked_frame_local(self):
+        clip = "assets/videos/gen/v/clip.mp4"
+        video = {"frame": "02-answer", "video": clip, "mode": "card", "box": [100, 100, 560, 315],
+                 "at": 1.5, "duration": 3.0, "label": "示意", "credit": "AI 生成影片（H3）"}
+        out, changed, _ = self.run_place([video])
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("not in the project", out.stderr)
+        self.assertFalse(changed)
+        out, changed, after = self.run_place([video], clips=(clip,))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        # HyperFrames 0.10.4x lint: nested media with a nonzero data-start needs its basis stated
+        self.assertIn('data-hf-media-start-basis="local"', after["02-answer.html"])
+
+    def test_missing_background_anchor_stops(self):
+        bg = {"frame": "01-hook", "image": "hook", "mode": "background", "after": "01-hook-grid", "at": 0,
+              "credit": "AI 生成示意圖"}
+        out, changed, _ = self.run_place([bg])
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("01-hook-grid", out.stderr)
+        self.assertFalse(changed)
+
+    def test_unlabelled_ai_image_and_unknown_hide_id_warn_but_place(self):
+        bg = {"frame": "01-hook", "image": "hook", "mode": "background", "after": "01-hook-bg", "at": 0,
+              "credit": "", "hide": ["01-hook-cr"]}
+        out, changed, _ = self.run_place([bg])
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertTrue(changed)
+        self.assertIn("AI 生成示意圖", out.stdout)
+        self.assertIn("'01-hook-cr'", out.stdout)
+
+
+class PlacementReviewTests(PlacementHelpers, unittest.TestCase):
+    """Independent review 2026-12-14 (M2, L3-L6, L12, design a)."""
+
+    def background(self, **extra):
+        p = {"frame": "02-answer", "image": "hook", "mode": "background", "at": 0, "credit": "AI 生成示意圖"}
+        p.update(extra)
+        return p
+
+    def test_a_late_problem_leaves_every_frame_untouched(self):
+        broken = '<div id="root" data-composition-id="02-answer"></div>'  # no <template>
+        out, changed, _ = self.run_place([dict(self.card(), frame="01-hook"), self.card()], frames={"02-answer": broken})
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("no </template>", out.stderr)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertFalse(changed)
+
+    def test_section_and_single_quoted_anchors_are_found_and_placed_after_them(self):
+        for anchor, close in (('<section id="02-answer-ground"><p>x</p></section>', "</section>"),
+                              ("<div id='02-answer-ground'></div>", "</div>"),
+                              ('<div id = "02-answer-ground"></div>', "</div>")):
+            html = FRAME.format(id="02-answer").replace("<svg>", anchor + "\n  <svg>")
+            out, changed, after = self.run_place([self.background(after="02-answer-ground")], frames={"02-answer": html})
+            self.assertEqual(out.returncode, 0, (anchor, out.stderr))
+            text = after["02-answer.html"]
+            self.assertLess(text.index(anchor) + len(anchor) - len(close), text.index("PLACE:start"), anchor)
+
+    def test_data_attributes_are_not_ids(self):
+        out, _, _ = self.run_place([self.card(hide=["02-answer"])])
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("'02-answer' is not in 02-answer.html", out.stdout)
+
+    def test_ai_inside_a_word_is_not_an_ai_label(self):
+        out, _, _ = self.run_place([self.card(image="hook", label="TRAIN 示意", credit="MAIL")])
+        self.assertIn("AI 生成示意圖", out.stdout)
+        ok, _, _ = self.run_place([self.card(image="hook", label="AI 示意", credit="")])
+        self.assertNotIn("warning", ok.stdout)
+
+    def test_a_background_label_is_never_drawn(self):
+        out, _, _ = self.run_place([self.background(label="AI 生成示意圖", credit="")])
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("a background shows only its credit", out.stdout)
+
+    def test_missing_mode_stops_with_a_message(self):
+        card = self.card()
+        card.pop("mode")
+        out, changed, _ = self.run_place([card])
+        self.assertEqual(out.returncode, 1)
+        self.assertIn('"mode" must be', out.stderr)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertFalse(changed)
+
+    def test_clip_outside_the_project_stops(self):
+        with tempfile.NamedTemporaryFile(suffix=".mp4") as clip:
+            video = {"frame": "02-answer", "video": clip.name, "mode": "card", "box": [100, 100, 560, 315],
+                     "at": 1, "duration": 2, "credit": "AI 生成影片"}
+            out, changed, _ = self.run_place([video])
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("outside the project", out.stderr)
+        self.assertFalse(changed)
+
+    def test_missing_theme_stops_with_a_message(self):
+        out, changed, _ = self.run_place([self.card()], theme=False)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("theme.json", out.stderr)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertFalse(changed)
+
+
+class PlacementRoundThreeTests(PlacementHelpers, unittest.TestCase):
+    """Round 3 review (M1, M2, L3, L4, L7, L8): anchors are read with html.parser, not a regex."""
+
+    def frame_with(self, extra):
+        return FRAME.format(id="02-answer").replace("<svg>", extra + "\n  <svg>")
+
+    def background(self, **extra):
+        p = {"frame": "02-answer", "image": "hook", "mode": "background", "at": 0, "credit": "AI 生成示意圖"}
+        p.update(extra)
+        return p
+
+    def test_anchor_inside_an_svg_stops(self):
+        html = FRAME.format(id="02-answer").replace('<svg><g id="02-answer-car"></g></svg>',
+                                                    '<svg id="02-answer-art"><g id="02-answer-sky"><rect/></g>'
+                                                    '<g id="02-answer-car"></g></svg>')
+        out, changed, _ = self.run_place([self.background(after="02-answer-sky")], frames={"02-answer": html})
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("inside <svg>", out.stderr)
+        self.assertFalse(changed)
+        whole, _, after = self.run_place([self.background(after="02-answer-art")], frames={"02-answer": html})
+        self.assertEqual(whole.returncode, 0, whole.stderr)  # the svg's own id is fine: placed after </svg>
+        text = after["02-answer.html"]
+        self.assertLess(text.index("</svg>"), text.index("PLACE:start"))
+
+    def test_an_anchor_inside_a_comment_does_not_count(self):
+        html = self.frame_with('<!-- old: <div id="02-answer-ground"></div> -->')
+        out, changed, _ = self.run_place([self.background(after="02-answer-ground")], frames={"02-answer": html})
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("02-answer-ground", out.stderr)
+        self.assertFalse(changed)
+
+    def test_id_inside_another_attribute_value_is_not_an_id(self):
+        html = self.frame_with('<div class="note" data-help="put it after id=02-answer-ground">hint</div>')
+        out, changed, _ = self.run_place([self.background(after="02-answer-ground")], frames={"02-answer": html})
+        self.assertEqual(out.returncode, 1)
+        self.assertFalse(changed)
+
+    def test_a_self_closed_div_stays_open_like_in_a_browser(self):
+        html = self.frame_with('<div id="02-answer-ground" class="clip" data-start="0" data-duration="4" />\n'
+                               '  <div id="02-answer-title">Title</div>\n  </div>')
+        out, _, after = self.run_place([self.background(after="02-answer-ground")], frames={"02-answer": html})
+        self.assertEqual(out.returncode, 0, out.stderr)
+        text = after["02-answer.html"]
+        title_close = text.index("Title</div>") + len("Title</div>")
+        ground_close = text.index("</div>", title_close) + len("</div>")  # the </div> a browser gives the ground
+        self.assertGreaterEqual(text.index("PLACE:start"), ground_close)
+
+    def test_generated_alone_is_not_an_ai_label(self):
+        out, _, _ = self.run_place([self.card(image="hook", label="發電機如何生成電流", credit="")])
+        self.assertIn("AI 生成示意圖", out.stdout)
+
+    def test_text_where_numbers_belong_stops_before_writing(self):
+        for bad in ({"box": [100, "100", 400, 300]}, {"at": "1s"}, {"label_px": "32"}):
+            out, changed, _ = self.run_place([self.card(**bad)])
+            self.assertEqual(out.returncode, 1, bad)
+            self.assertNotIn("Traceback", out.stderr, bad)
+            self.assertFalse(changed, bad)
+
+    def test_unreadable_theme_and_missing_media_json_stop_with_messages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            (p / "compositions" / "frames").mkdir(parents=True)
+            (p / "theme.json").mkdir()
+            (p / "media.json").write_text('{"placements": []}', encoding="utf-8")
+            folder = subprocess.run([sys.executable, str(SKILL / "scripts" / "place_media.py"), "--project", str(p)],
+                                    capture_output=True, text=True)
+            (p / "theme.json").rmdir()
+            (p / "theme.json").write_text('{"fg": "#fff", "bg": "#000"}', encoding="utf-8")
+            (p / "media.json").unlink()
+            nothing = subprocess.run([sys.executable, str(SKILL / "scripts" / "place_media.py"), "--project", str(p)],
+                                     capture_output=True, text=True)
+        self.assertEqual(folder.returncode, 1)
+        self.assertIn("theme.json cannot be read", folder.stderr)
+        self.assertEqual(nothing.returncode, 1)
+        self.assertIn("no media.json", nothing.stderr)
+        for run in (folder, nothing):
+            self.assertNotIn("Traceback", run.stderr)
+
+
+class PlacementRoundFourTests(PlacementHelpers, unittest.TestCase):
+    """Third verification round (M1, L4, L5): an allowlist for anchors, exact re-runs, types before writing."""
+
+    def background(self, **extra):
+        p = {"frame": "02-answer", "image": "hook", "mode": "background", "at": 0, "credit": "AI 生成示意圖"}
+        p.update(extra)
+        return p
+
+    def with_body(self, body):
+        return FRAME.format(id="02-answer").replace("<svg>", body + "\n  <svg>")
+
+    def test_anchors_outside_the_block_allowlist_stop(self):
+        refused = {
+            "math": '<math><mrow id="02-answer-x"><mi>x</mi></mrow></math>',
+            "noscript": '<noscript><div id="02-answer-x"></div></noscript>',
+            "li": '<ul><li id="02-answer-x">one<li>two</ul>',
+            "span in p": '<p><span id="02-answer-x">a</span> text</p>',
+            "div in td": '<table><tr><td><div id="02-answer-x"></div></td></tr></table>',
+        }
+        for name, body in refused.items():
+            out, changed, _ = self.run_place([self.background(after="02-answer-x")],
+                                             frames={"02-answer": self.with_body(body)})
+            self.assertEqual(out.returncode, 1, name)
+            self.assertIn("請把錨點設在格子裡的區塊元素", out.stderr, name)
+            self.assertFalse(changed, name)
+        root, changed, _ = self.run_place([self.background(after="root")])
+        self.assertEqual(root.returncode, 1)
+        self.assertFalse(changed)
+        allowed = ['<figure id="02-answer-x"><p>caption</p></figure>', '<img id="02-answer-x" src="a.png">',
+                   '<video id="02-answer-x" class="clip" data-start="0" data-duration="2"></video>',
+                   '<svg id="02-answer-x"><rect/></svg>']
+        for body in allowed:
+            out, _, after = self.run_place([self.background(after="02-answer-x")],
+                                           frames={"02-answer": self.with_body(body)})
+            self.assertEqual(out.returncode, 0, (body, out.stderr))
+
+    def test_running_twice_writes_the_same_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            (p / "compositions" / "frames").mkdir(parents=True)
+            frame = p / "compositions" / "frames" / "02-answer.html"
+            frame.write_text(FRAME.format(id="02-answer"), encoding="utf-8")
+            (p / "assets" / "images" / "treated").mkdir(parents=True)
+            (p / "assets" / "images" / "treated" / "hook.jpg").write_bytes(b"jpg")
+            (p / "media.json").write_text(json.dumps({"hook": {"src": "assets/images/gen/hook.png"}, "placements": [
+                self.background(after="02-answer-bg"), self.card(image="hook", label="AI 示意")]}), encoding="utf-8")
+            (p / "theme.json").write_text('{"fg": "#fff", "bg": "#000"}', encoding="utf-8")
+            runs = []
+            for _ in range(3):
+                subprocess.run([sys.executable, str(SKILL / "scripts" / "place_media.py"), "--project", str(p)],
+                               capture_output=True, text=True, check=True)
+                runs.append(frame.read_bytes())
+        self.assertEqual(runs[0], runs[1])
+        self.assertEqual(runs[1], runs[2])
+
+    def test_wrong_types_stop_before_writing(self):
+        cases = [self.card(frame=["02-answer"]), self.background(after=["02-answer-bg"]), self.card(hide="02-answer-bg"),
+                 self.card(hide=[{"x": 1}]), self.card(image=["ice"]), self.card(at=10 ** 400)]
+        for placement in cases:
+            out, changed, _ = self.run_place([placement])
+            self.assertEqual(out.returncode, 1, placement)
+            self.assertNotIn("Traceback", out.stderr, placement)
+            self.assertFalse(changed, placement)
+
+    def test_theme_font_must_be_an_object(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            (p / "compositions" / "frames").mkdir(parents=True)
+            (p / "theme.json").write_text('{"fg": "#fff", "bg": "#000", "font": "GenSeki"}', encoding="utf-8")
+            (p / "media.json").write_text('{"placements": []}', encoding="utf-8")
+            out = subprocess.run([sys.executable, str(SKILL / "scripts" / "place_media.py"), "--project", str(p)],
+                                 capture_output=True, text=True)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn('"font" must be an object', out.stderr)
 
 
 if __name__ == "__main__":
@@ -15937,6 +17489,30 @@ class CueSheetTests(unittest.TestCase):
             self.assertEqual((mix.left, mix.right), (ref.left, ref.right))
             quiet = mix.left if edge > 0 else mix.right  # the far channel stays silent, never sign-flipped
             self.assertLess(max(map(abs, quiet)), 1e-9)
+
+    def test_misspelt_keys_and_a_missing_time_are_warned(self):
+        # 2026-12-14: {"time": 1.0} put the click at 0 s and {"gian": 0.5} kept the default gain, silently
+        sheet = {"duration": 3, "cues": [{"time": 1.0, "sound": "click"},
+                                         {"t": 2.0, "sound": "pop", "args": {"f0": 900, "f1": 380}, "gian": 0.5},
+                                         {"t": 0.5, "sound": "click", "gain": 0.2, "pan": 0.1}]}
+        _, times, warnings = sfx_synth.render_cues(sheet)
+        self.assertEqual(times, [0.0, 0.5, 2.0])
+        self.assertEqual(len(warnings), 3, warnings)
+        self.assertTrue(any("time" in w and "unknown" in w for w in warnings))
+        self.assertTrue(any('no "t"' in w for w in warnings))
+        self.assertTrue(any("gian" in w for w in warnings))
+        _, _, none = sfx_synth.render_cues(self.SHEET | {"cues": self.SHEET["cues"][:-1]})
+        self.assertEqual(none, [])  # the documented keys (typing, pad volume, args) raise nothing
+
+    def test_keys_meant_for_another_kind_of_cue_are_warned(self):
+        # review 2026-12-14 (L9): "volume" on a whoosh, "start" on a click, gain/pan on typing, pan on a pad
+        cases = [{"t": 1, "sound": "whoosh", "args": {"dur": 0.5, "f0": 400, "f1": 2400}, "volume": 0.2},
+                 {"sound": "click", "start": 2.0},
+                 {"sound": "typing", "start": 1, "end": 2, "chars": 4, "gain": 0.02, "pan": -1},
+                 {"t": 0, "sound": "pad", "pan": 0.9, "args": {"duration": 2, "chords": [[0, [220]]]}}]
+        for cue, key in zip(cases, ("volume", "start", "gain, pan", "pan")):
+            _, _, warnings = sfx_synth.render_cues({"duration": 4, "cues": [cue]})
+            self.assertTrue(any(f"{key} ignored" in w for w in warnings), (cue["sound"], warnings))
 
     def test_empty_or_all_outside_sheet_stops_with_exit_2(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -16112,6 +17688,39 @@ class SfxTimingTests(unittest.TestCase):
         no_meta = self.run_cli(self.project(sfx(0, 3.4, 0.5, 0.35), meta=None))
         self.assertEqual(no_meta.returncode, 2)
         self.assertIn("A 模式", no_meta.stderr)
+
+    # third verification round (L3): audio_meta.json of the wrong shape, and true where a number belongs
+    def test_audio_meta_of_the_wrong_shape_cannot_be_checked(self):
+        for broken in ([], dict(META, voices=["assets/voice/01.wav"]), dict(META, voices={"1": {}}),
+                       dict(META, bgm="assets/bgm/bed.wav")):
+            result = self.run_cli(self.project(sfx(0, 3.4, 0.5, 0.35), meta=broken))
+            self.assertEqual(result.returncode, 2, (broken, result.stderr))
+            self.assertIn("audio_meta.json", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+
+    def test_true_is_not_a_clause_time(self):
+        meta = json.loads(json.dumps(META))
+        meta["voices"][0]["words"][0]["start"] = True
+        result = self.run_cli(self.project(sfx(0, 3.4, 0.5, 0.35), meta=meta))
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn("不是數字", result.stderr)
+
+    # round 3 review (M3): placed narration without usable clause times passed as "沒有旁白子句"
+    def test_placed_voice_without_clause_times_cannot_be_checked(self):
+        meta = json.loads(json.dumps(META))
+        for voice in meta["voices"]:
+            voice["words"] = []
+        result = self.run_cli(self.project(sfx(0, 1.0, 1.0, 0.35), meta=meta))
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn("words 是空的", result.stderr)
+
+    def test_clause_with_a_null_start_cannot_be_checked(self):
+        meta = json.loads(json.dumps(META))
+        meta["voices"][0]["words"].append({"text": "……", "start": None, "end": 3.3})
+        result = self.run_cli(self.project(sfx(0, 3.4, 0.5, 0.35), meta=meta))
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("不是數字", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
 
 
 if __name__ == "__main__":
