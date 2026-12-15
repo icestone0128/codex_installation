@@ -240,8 +240,10 @@ upload, or material output boundary not already approved by the user/project.
 
 ## Shared Preferences
 
-- STT formal order: Groq `whisper-large-v3-turbo` → faster-whisper
-  `large-v3-turbo` → MacWhisper. whisper.cpp is explicit quick preview only.
+- STT formal order: Groq `whisper-large-v3-turbo` → WhisperX `large-v3-turbo`
+  → faster-whisper `large-v3-turbo` → MacWhisper; two or more speakers skip Groq
+  and use WhisperX with speaker labels (`stt-whisperx`). whisper.cpp is explicit
+  quick preview only.
   SenseVoice is supplementary analysis, not the timed final transcript.
 - TTS first resolves female or male. Video narration runs `voice-reply --use narration`;
   plain replies drop `--use narration`. Engine order for both: `knowledge/聲音生成路由.md`.
@@ -367,9 +369,10 @@ music library, is recorded in `asset-user-provided`.
 | voice-voxcpm2 | VoxCPM2 voice cloning | excluded | The user did not request authorized cloning or voice design, and the human source audio is sufficient. | Do not load a cloning profile without explicit scope, consent, and authorized reference audio. |
 | voice-breezyvoice | BreezyVoice through voice-reply | excluded | The speaker's own recorded voice is the narration and no character dialogue is generated. | Only where `engines.json` switches it on, with a consented reference voice; never substitute it for the speaker's real voice. |
 | stt-groq | Groq whisper-large-v3-turbo | selected | It is the approved first formal STT route and provides strong multilingual transcription with timestamps. | Upload only under the standing project approval; fall back immediately on key, quota, network, model, or upload failure. |
-| stt-faster-whisper | faster-whisper large-v3-turbo | fallback | It provides the required local formal transcript when Groq cannot be used. | Confirm the local model footprint before first download and report the fallback reason and elapsed time. |
+| stt-whisperx | WhisperX large-v3-turbo | fallback | It is the first local formal transcript when Groq cannot be used, with word alignment on this Mac. | Run `install_whisperx.sh --check` first; the single-speaker talk needs no `--speakers on`, and the fallback reason is reported. |
+| stt-faster-whisper | faster-whisper large-v3-turbo | fallback | It provides the local formal transcript when Groq and WhisperX cannot be used. | Confirm the local model footprint before first download and report the fallback reason and elapsed time. |
 | stt-whisper-cpp | whisper.cpp preview | not-needed | This job requires a final-quality transcript rather than an explicitly requested rapid preview. | Use only if the user asks for quick preview; never let it replace the formal local fallback silently. |
-| stt-macwhisper | MacWhisper | fallback | It remains the final Whisper comparison route if Groq and faster-whisper cannot deliver usable timestamps. | Verify installed CLI entitlement and validate SRT timecodes before accepting its output. |
+| stt-macwhisper | MacWhisper | fallback | It remains the final Whisper comparison route if Groq, WhisperX and faster-whisper cannot deliver usable timestamps. | Verify installed CLI entitlement and validate SRT timecodes before accepting its output. |
 | stt-sensevoice | SenseVoice supplementary analysis | not-needed | The clear Mandarin talking-head audio needs timed captions, not emotion or sound-event tagging. | Use only as a Chinese or Cantonese cross-check; do not present its untimed text as final SRT. |
 | edit-auto-editor | Auto-Editor smart cut | selected | Removing long pauses will tighten the talking-head pacing before transcript timestamps are generated. | Normalize VFR to CFR and verify stream order first; compare duration and inspect cuts for clipped words. |
 | edit-ffmpeg-clip | FFmpeg deterministic trims | fallback | Manual trims can repair isolated cut errors or produce an approved highlight without another smart-cut pass. | Preserve source aspect ratio, map video and audio explicitly, and verify boundary frames. |
@@ -409,7 +412,7 @@ music library, is recorded in `asset-user-provided`.
 | paid-hyperframes-reverse-any-video | Upstream HyperFrames reverse-any-video | excluded | Nothing is being rebuilt from another video; the not-installed skill needs a paid Pro plan and defaults to cloud rendering. | Keep editing the source footage; frame comparison of a port uses translate-remotion and verify-remotion-ssim. |
 | paid-hyperframes-style-sampling | Upstream HyperFrames style-sampling | excluded | No Pro style template is needed for a talking-head edit, and the not-installed skill needs a paid Pro plan. | Plan any borrowed look locally with hyperframes `references/look.md`. |
 | exclude-kokoro | Kokoro exclusion | excluded | Kokoro was removed from the approved TTS stack and must not reappear through an old example. | Use the gender-gated shared voice route if synthesis is later requested. |
-| exclude-openai-whisper | openai-whisper and OpenAI API exclusion | excluded | These routes duplicate the approved Groq and faster-whisper stack without a project benefit. | Use them only for an explicit, separately approved comparison and record the resulting cost or model download. |
+| exclude-openai-whisper | openai-whisper and OpenAI API exclusion | excluded | These routes duplicate the approved Groq, WhisperX and faster-whisper stack without a project benefit. | Use them only for an explicit, separately approved comparison and record the resulting cost or model download. |
 | exclude-hyperframes-built-in-speech | HyperFrames built-in speech exclusion | excluded | Direct built-in TTS and raw-audio STT would bypass the shared gender and Groq-first routing rules. | HyperFrames may normalize an approved transcript, but provider selection stays in the shared speech routes. |
 | exclude-vertical-short | Automatic 9:16 crop exclusion | excluded | The user requires the original 16:9 composition and did not request reframing or a vertical variant. | Preserve source dimensions and framing; make any later format change an explicit, previewed decision. |
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_REFERENCES_EXAMPLE_PROCESSING_EVALUATION_MD_4DB522276E
@@ -477,7 +480,8 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | route_id | Tool or decision to assess |
 |---|---|
 | `stt-groq` | Formal STT first choice: Groq `whisper-large-v3-turbo`; assess upload permission, key, quota, network, and timestamps. |
-| `stt-faster-whisper` | Formal local fallback: faster-whisper `large-v3-turbo`; assess local model size, speed, and compute. |
+| `stt-whisperx` | Formal STT second choice (first local fallback) and the route for two or more speakers: WhisperX `large-v3-turbo` through `whisperx-python` (`transcribe_preferred.py --engine whisperx`, `--speakers on`); assess the shared runtime (`install_whisperx.sh --check`), the 1.2 GB alignment model download, and the Hugging Face token for speaker labels. Optional row: missing counts as `excluded`, so evaluations written before 2026-12-15 stay valid; new evaluations list it. |
+| `stt-faster-whisper` | Formal local fallback after WhisperX: faster-whisper `large-v3-turbo`; assess local model size, speed, and compute. |
 | `stt-whisper-cpp` | Explicit quick preview only; assess the local model and preview-quality tradeoff. |
 | `stt-macwhisper` | Final Whisper option or GUI/manual comparison; validate CLI entitlement and timestamp output. |
 | `stt-sensevoice` | Supplementary Chinese/Cantonese, emotion, and sound-event analysis only; not the timed final transcript. |
@@ -532,13 +536,13 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-hyperframes-measure` | HyperFrames `audio --json` (onsets, hits, loudness, silence on a file or the rendered film), `normalize-audio` (LUFS matching written into `data-volume`) and `beats` (beat grid for music cuts); local with the default `--quality local`. `audio --quality best` uploads to HeyGen and may bill: `excluded` unless the person approves. Record the measured targets (true peak, LUFS) in this row's reason. |
 | `render-hyperframes-cloud` | HyperFrames `cloud render` (HeyGen-hosted), `lambda render` (the person's AWS) and `cloudrun render` (the person's GCP). Each needs an account or billing and uploads the project. Default `excluded`; local `render` is the route. `selected` only after the person explicitly asks and approves the upload and cost, recorded in this row; sign-in, keys and one-time codes stay with the person. |
 | `share-hyperframes-review` | HyperFrames `share` (review links) and the legacy `publish`: upload the project or render to HeyGen and need `auth login`; `--public` opens it to anyone with the link. Default `excluded`; delivery is the local Studio URL or the rendered file. Any share is an outside publication that needs the person's explicit go-ahead and audience choice. |
-| `paid-hyperframes-auto` | HyperFrames `auto` (`read`, `parts`, `place`, `run`, …): turns a talking-head clip into a plan of on-screen effects written into `index.html`. `auto read` sends the clip's audio to HeyGen for a transcript when no transcript sits beside it, and `auto run` calls the HeyGen Auto service and the cut-outs on the person's plan, so it uploads and is billed. Default `excluded`; captions and emphasis come from the local routes (`stt-groq`/`stt-faster-whisper`, `caption-hyperframes-dynamic`, hand-placed effects). `selected` only after the person explicitly approves the upload and the cost, recorded in this row. |
+| `paid-hyperframes-auto` | HyperFrames `auto` (`read`, `parts`, `place`, `run`, …): turns a talking-head clip into a plan of on-screen effects written into `index.html`. `auto read` sends the clip's audio to HeyGen for a transcript when no transcript sits beside it, and `auto run` calls the HeyGen Auto service and the cut-outs on the person's plan, so it uploads and is billed. Default `excluded`; captions and emphasis come from the local routes (`stt-groq`/`stt-whisperx`/`stt-faster-whisper`, `caption-hyperframes-dynamic`, hand-placed effects). `selected` only after the person explicitly approves the upload and the cost, recorded in this row. |
 
 ### Upstream HyperFrames skills not installed (account, paid or overlapping)
 
 | route_id | Tool or decision to assess |
 |---|---|
-| `account-hyperframes-media-use` | Upstream HyperFrames `media-use` skill (not installed): `media-use resolve`/`generate` for the HeyGen music catalog, asset search, generated images, HeyGen voices, avatar video, HeyGen transcription and video cutouts. Needs a HeyGen sign-in (`hyperframes auth login`), spends HyperFrames credits and uploads prompts and media. Default `excluded`, since the local routes cover the job (`voice-female-route`/`voice-male-route`, `stt-groq`/`stt-faster-whisper`, `asset-background-removal`, `asset-sfx-cc0`, `hyperframes` `references/media-local.md`); `selected` only after the person explicitly approves the account, the credit cost and the upload, recorded in this row. Installing the skill is a maintainer decision, never a `skills update`. |
+| `account-hyperframes-media-use` | Upstream HyperFrames `media-use` skill (not installed): `media-use resolve`/`generate` for the HeyGen music catalog, asset search, generated images, HeyGen voices, avatar video, HeyGen transcription and video cutouts. Needs a HeyGen sign-in (`hyperframes auth login`), spends HyperFrames credits and uploads prompts and media. Default `excluded`, since the local routes cover the job (`voice-female-route`/`voice-male-route`, `stt-groq`/`stt-whisperx`/`stt-faster-whisper`, `asset-background-removal`, `asset-sfx-cc0`, `hyperframes` `references/media-local.md`); `selected` only after the person explicitly approves the account, the credit cost and the upload, recorded in this row. Installing the skill is a maintainer decision, never a `skills update`. |
 | `account-hyperframes-figma` | Upstream HyperFrames `figma` skill (not installed): Figma assets, colour and type tokens, components and motion brought into HyperFrames through `hyperframes figma`. Needs a `FIGMA_TOKEN` (motion also needs a Figma connector) and reads the person's Figma files. Default `excluded`, or `unavailable` without a token; the local alternative is frames or tokens the person exports. |
 | `overlap-hyperframes-slideshow` | Upstream HyperFrames `slideshow` skill and `hyperframes present` (not installed): live presentation decks with fragments, hotspots and presenter mode. Runs locally with no account, but overlaps `soil-html-deck`, which owns HTML decks in this setup. Default `excluded` for video work; a deck request goes to `soil-html-deck`. |
 | `paid-hyperframes-reverse-any-video` | Upstream HyperFrames `reverse-any-video` skill (not installed): rebuilds an existing video as an editable project and compares it frame by frame. Needs a paid HyperFrames Pro plan, re-shoots people on screen with HeyGen and defaults to `cloud render`, which uploads the project. Default `excluded`; local frame comparison of a port stays with `translate-remotion` / `verify-remotion-ssim` (`npx hyperframes diff`). |
@@ -697,6 +701,7 @@ OPTIONAL_ROUTE_IDS = (
     "paid-seedance-kie",
     "paid-magi2-kie",
     "paid-google-flow",
+    "stt-whisperx",   # 2026-12-15: second formal STT route; optional so earlier evaluations stay valid
 )
 ALLOWED_STATUSES = {
     "selected",
@@ -1392,7 +1397,7 @@ Build what was asked: no voiceover or captions and no new aspect ratio unless th
 ## 本機閘門
 
 - **Plan gate:** a new composition, a multi-step build, a storyboard, or any request that still needs tools or providers chosen invokes `video-tool-evaluation` first: `TOOL_EVALUATION.md` beside the plan, every shared route assessed, `video-tool-evaluation/scripts/validate_tool_evaluation.py` passing before the first HTML. A small direct edit uses the existing approved evaluation; do not write a new full catalog for ceremony.
-- **Speech:** voiceover only through `voice-reply` after asking female or male; transcripts through the shared Groq → faster-whisper route, imported with `transcribe` (`references/media-local.md`). Speech pace stays within 0.85–1.15× both when synthesizing and on the timeline; how to set it and what to do when a line misses its slot: `voice-reply`〈Speaking rate〉. Never `npx hyperframes tts`, HeyGen voices or `transcribe --engine heygen`.
+- **Speech:** voiceover only through `voice-reply` after asking female or male; transcripts through the shared Groq → WhisperX → faster-whisper route, imported with `transcribe` (`references/media-local.md`). Speech pace stays within 0.85–1.15× both when synthesizing and on the timeline; how to set it and what to do when a line misses its slot: `voice-reply`〈Speaking rate〉. Never `npx hyperframes tts`, HeyGen voices or `transcribe --engine heygen`.
 - **Nothing leaves the machine by default:** no `snapshot --describe`, `capture` keeps `--skip-vision`, no `cloud`/`share`/`publish`/`auth login`/`audio --quality best` without the person's explicit go-ahead and an evaluation row.
 - **Brief from `video-spec-builder`:** a `video-spec.md` in the project root is the person's approved brief. Read it before anything else and build from it; do not interview again or write a competing spec, and use the `TOOL_EVALUATION.md` beside it as the plan gate's evaluation (validate it; do not write a second one). When its style section names one of the eight presets, copy that preset's tokens from `visual-styles.md` (this skill's root) into the project's `design.md` before the first HTML: a preset name alone changes nothing at render time. Where the preset's motion and the spec's shot list disagree, the shot list wins. Order of work, what the spec's component names mean and missing material: `references/video-spec-handoff.md`.
 - **Upstream skills not installed here:** `media-use`, `figma`, `slideshow`, `reverse-any-video`, `style-sampling` (account, credits or paid plan; listed as routes in `video-tool-evaluation`). Where upstream text names one of them, use the local route in the table below or tell the person it needs that paid route.
@@ -52230,7 +52235,7 @@ cat > "{{SYNC_ROOT}}/skills/hyperframes/references/captions.md" <<'AGENT_LAZYPAC
 
 ## Words and timings
 
-- 本機：先用共用 Groq → faster-whisper 路線轉錄，再用 `npx hyperframes transcribe <json-or-srt> --json` 匯入（[media-local.md](media-local.md)）；旁白來自 `voice-reply`，不用 HeyGen。匯入後每個 word 都有起訖時間。Work from those as `[{ "id": "w0", "text": "Hello", "start": 0.0, "end": 0.5 }, …]`.
+- 本機：先用共用 Groq → WhisperX → faster-whisper 路線轉錄，再用 `npx hyperframes transcribe <json-or-srt> --json` 匯入（[media-local.md](media-local.md)）；旁白來自 `voice-reply`，不用 HeyGen。匯入後每個 word 都有起訖時間。Work from those as `[{ "id": "w0", "text": "Hello", "start": 0.0, "end": 0.5 }, …]`.
 - `npx hyperframes transcribe` on raw audio defaults to the `small.en` whisper model, which **translates** non-English speech into English; 本機不拿它轉錄原始音檔，只用來匯入。If someone does run it on audio, pass the model: `npx hyperframes transcribe <file> --model small.en` for English, `--model small --language <code>` otherwise, `--model medium.en` for speech over music. It writes `assets/transcript.json` (its JSON names the path) and overwrites it on the next run; `--to srt` or `--to vtt` writes a sidecar.
 - For Chinese, Japanese and other unspaced scripts, local transcription (and possibly the shared router's output; check it) returns a whole sentence as one "word", sometimes in the other script (Traditional for Simplified speech). Split each segment's text into short phrases and spread its time across them by character count; check the characters against what is said.
 - Whisper invents "Thank you." over silence and repeats lines over a silent tail: drop words that start inside a final silence (`silencedetect=noise=-35dB:d=0.6`; real speech sits around −16 to −26 dB).
@@ -53979,8 +53984,9 @@ else
 fi
 ```
 
-- Order: Groq `whisper-large-v3-turbo` first; on a missing key, network, quota, model or upload failure the router falls back to local faster-whisper `large-v3-turbo`. Report the engine it printed (`engine_used=…`) and, after a fallback, why Groq failed.
-- Material that must not leave the machine: drop `--allow-cloud` and pass `--engine faster-whisper`.
+- Order: Groq `whisper-large-v3-turbo` first; on a missing key, network, quota, model or upload failure the router falls back to local WhisperX, then faster-whisper (`large-v3-turbo` both). Report the engine it printed (`engine_used=…`) and, after a fallback, every `fallback=` reason.
+- Material that must not leave the machine: drop `--allow-cloud` and pass `--local-only` (WhisperX, then faster-whisper).
+- Two or more speakers: `--speakers on` skips Groq and labels each line「說話者 A：」; for burned-in captions keep the default `--speakers off`.
 - whisper.cpp (`--engine whisper.cpp`) only for an explicitly requested quick preview; SenseVoice only as a Chinese or Cantonese, emotion or sound-event cross-check, never the timed transcript; MacWhisper last, with its timestamps checked.
 - Language: a known language passes `--language <code>`; English `--language en`; unknown or mixed `--language auto`. Never select a `.en` model.
 - `transcribe` writes `transcript.json` and names the path in its `--json` output; a later import overwrites it. Whether every router JSON carries the top-level `words` the importer wants has not been verified: if the JSON import fails, import the SRT (phrase-level timing).
@@ -53988,7 +53994,7 @@ fi
 
 ### Quality check (every transcript)
 
-Read the transcript before building captions. More than 20% `♪` or `�` tokens, nonsense words, repeated filler or words shorter than 0.05 s mean it failed: retry with `--engine faster-whisper`, then MacWhisper; if all fail, ask for lyrics or a script as SRT/VTT, or a cleaner speech stem. Clean what survives before grouping:
+Read the transcript before building captions. More than 20% `♪` or `�` tokens, nonsense words, repeated filler or words shorter than 0.05 s mean it failed: retry with `--engine whisperx`, then `--engine faster-whisper`, then MacWhisper; if all fail, ask for lyrics or a script as SRT/VTT, or a cleaner speech stem. Clean what survives before grouping:
 
 ```js
 var words = raw.filter(function (w) {
@@ -55646,15 +55652,17 @@ After every transcription, **read the transcript and check for quality issues be
 
 **If more than 20% of entries are `♪`/`�` tokens, or the transcript contains obvious nonsense words, the transcription failed.** Do not proceed with the bad transcript. Instead:
 
-1. **Cross-check with faster-whisper** if the preferred Groq transcript is
-   obviously unusable:
+1. **Cross-check locally** if the preferred Groq transcript is obviously
+   unusable: `--local-only` runs WhisperX, then faster-whisper (pass
+   `--engine faster-whisper` only for a second local opinion after WhisperX
+   was already used):
    ```bash
    python-tools-python \
      "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_preferred.py" \
-     audio.mp3 --out transcript.srt \
-     --engine faster-whisper --language auto --traditional
+     audio.mp3 --out transcript.srt --raw-json transcript.words.json \
+     --local-only --language auto --traditional
    ```
-2. **If faster-whisper also fails**, use MacWhisper only as the final Whisper
+2. **If the local engines also fail**, use MacWhisper only as the final Whisper
    comparison, validate its timestamps, then tell the user when the audio is
    too noisy for automatic transcription and suggest:
    - Providing lyrics manually as an SRT/VTT file
@@ -55678,8 +55686,10 @@ var words = raw.filter(function (w) {
 ### Provider decision tree
 
 1. **Formal transcription** → Groq `whisper-large-v3-turbo`.
-2. **Groq unavailable, upload disallowed, or local-only** → faster-whisper
-   `large-v3-turbo`.
+2. **Groq unavailable, upload disallowed, or local-only** → WhisperX
+   `large-v3-turbo` (word-aligned), then faster-whisper `large-v3-turbo`.
+   Two or more speakers: `--speakers on` goes straight to WhisperX with speaker
+   labels.
 3. **Explicit fast preview** → whisper.cpp.
 4. **Chinese/Cantonese language, emotion, or sound-event cross-check** →
    SenseVoice in addition to the timed transcript.
@@ -55714,7 +55724,7 @@ fi
      --allow-cloud --language auto --traditional
    ```
 3. **Read the transcript and run the quality check** (see above). If it fails,
-   follow the faster-whisper → MacWhisper cross-check order or request manual
+   follow the WhisperX → faster-whisper → MacWhisper cross-check order or request manual
    lyrics/a cleaner speech stem.
 AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TRANSCRIPT_GUIDE_MD_7B8E89F08C
 
@@ -56774,7 +56784,7 @@ For implementation patterns, see `../techniques.md`（本機短頁：13 種技�
 | 8   | **HTML-in-canvas**                                   | Live DOM as GPU texture (drawElementImage), Three.js planes, WebGL shaders on HTML, 7 VFX blocks (iPhone/MacBook device, liquid, glass, magnetic, portal, shatter, text cursor)                                                 |
 | 9   | **Three.js / WebGL custom scenes**                   | Full 3D: AnimationMixer, custom GLSL, post-processing, GLTF models, lights, cameras, materials — all deterministic via hf-seek                                                                                                  |
 | 10  | **SVG / canvas / variable fonts**                    | SVG path drawing, Canvas 2D procedural art, CSS 3D card, per-word type, variable font axes, character typing, velocity-matched cuts, MotionPath                                                                                 |
-| 11  | **Media: video, audio, TTS**                         | Video compositing + frame injection, audio mixer (multi-track), gender-gated `voice-reply --use narration` route, Groq-first Whisper transcription with faster-whisper fallback, background removal (u2net)                   |
+| 11  | **Media: video, audio, TTS**                         | Video compositing + frame injection, audio mixer (multi-track), gender-gated `voice-reply --use narration` route, Groq-first Whisper transcription with WhisperX then faster-whisper fallback, background removal (u2net)                   |
 | 12  | **Registry (51 blocks + 4 components + 8 examples)** | Social overlays (8), showcases (5), data viz (2), logo branding (1), 3D/VFX (7), shader transitions (14), transition galleries (13), components (grain, shimmer, pixelate, texture-mask), 8 starter examples                    |
 | 13  | **CLI (main commands)**                              | init, add, catalog, play, preview, render (MP4/WebM/MOV/GIF/HLS/PNG, HDR, GPU, parallel), lint, check, snapshot, capture, tts, transcribe, remove-background, doctor, and more                                     |
 | 14  | **Linter (60+ rules)**                               | Core, media, GSAP, captions, composition, adapters, textures, fonts — plus async URL checks                                                                                                                                     |
@@ -56975,7 +56985,7 @@ You can also **write custom GLSL shaders from scratch** — any fragment shader 
 
 | Source                                     | Format   | Granularity       |
 | ------------------------------------------ | -------- | ----------------- |
-| Preferred STT router (Groq → faster-whisper → MacWhisper) | Groq JSON or fallback SRT | Word-level on Groq; phrase-level fallback |
+| Preferred STT router (Groq → WhisperX → faster-whisper → MacWhisper) | Groq or WhisperX JSON, or fallback SRT | Word-level on Groq, WhisperX and faster-whisper; phrase-level on MacWhisper |
 | OpenAI verbose_json                        | JSON     | Word-level        |
 | Groq verbose_json                          | JSON     | Word-level        |
 | Manually authored                          | JSON     | Word-level        |
@@ -57123,10 +57133,11 @@ window.addEventListener("hf-seek", (e) => {
 
 - whisper.cpp is retained only for explicitly requested fast preview; its
   upstream model list is not the formal STT default.
-- Groq API: whisper-large-v3 with word granularities
+- Groq API: whisper-large-v3-turbo with word granularities; local fallback
+  WhisperX (word-aligned, optional speaker labels), then faster-whisper
 - Imports: SRT, VTT, JSON formats
 - Quality gates: music-token detection, garbage cleaning, then
-  faster-whisper → MacWhisper cross-check
+  WhisperX → faster-whisper → MacWhisper cross-check
 
 ### Background removal
 
@@ -58745,7 +58756,7 @@ else
 fi
 ```
 
-Material that must not leave the machine drops `--allow-cloud` and adds `--engine faster-whisper` (details: `../media-local.md`). The import writes `transcript.json` (its `--json` output names the path) with word objects:
+Material that must not leave the machine drops `--allow-cloud` and adds `--local-only` (WhisperX, then faster-whisper; details: `../media-local.md`). The import writes `transcript.json` (its `--json` output names the path) with word objects:
 
 ```json
 [
@@ -58753,8 +58764,8 @@ Material that must not leave the machine drops `--allow-cloud` and adds `--engin
 ]
 ```
 
-This is the approved priority: Groq Whisper first, faster-whisper fallback,
-MacWhisper last, and whisper.cpp only for an explicitly requested quick
+This is the approved priority: Groq Whisper first, then WhisperX, then
+faster-whisper, MacWhisper last, and whisper.cpp only for an explicitly requested quick
 preview. SenseVoice is supplementary only. Do not replace this command with a
 direct raw-audio HyperFrames transcription.
 
@@ -59737,7 +59748,7 @@ Otherwise, resolve the female/male voice gate first; the narration runs `voice-r
 Then generate audio, transcribe, map timestamps to beats, and ask about
 captions.
 
-Transcription uses the shared formal order: Groq → faster-whisper →
+Transcription uses the shared formal order: Groq → WhisperX → faster-whisper →
 MacWhisper. whisper.cpp is only for an explicitly requested quick preview;
 SenseVoice is supplementary.
 
@@ -64391,7 +64402,7 @@ Other useful flags:
 - `--resolution` — preset: `landscape` (1920×1080), `portrait` (1080×1920), `landscape-4k`, `portrait-4k`, `square` (1080×1080), `square-4k`, `landscape-1440p` (2560×1440), `portrait-1440p`, `square-1440p`. Aliases: `1080p`, `4k`, `uhd`, `1440p`, `qhd`, `1080p-square`, `4k-square`.
 - `--skill=<slug>` — record the owning skill (e.g. `hyperframes`) in `hyperframes.json`, so every later render of this project — re-renders, `npm run render`, `--batch` — is attributed to it on usage telemetry without re-passing the flag. You rarely pass it by hand. 本機：不加（不送遙測）。
 - `--skip-skills` — leave AI coding skills alone: `init` does not install the core set. `HYPERFRAMES_SKIP_SKILLS=1` does the same. Always pass it: without it `init` installs any missing core skill, and installing skills is the person's step. 本機：缺的核心技能不安裝；`media-use`、`reverse-any-video`、`style-sampling` 在這套環境刻意不收，回報給維護者即可，不要叫人跑 `skills update`。
-- `--skip-transcribe` — don't auto-transcribe `--audio` / `--video` with Whisper. 本機：`--audio`／`--video` 一律加，逐字稿改走共用 Groq → faster-whisper 路線（`../../hyperframes/references/media-local.md`），否則中文音檔會被預設的 `small.en` 轉成英文。
+- `--skip-transcribe` — don't auto-transcribe `--audio` / `--video` with Whisper. 本機：`--audio`／`--video` 一律加，逐字稿改走共用 Groq → WhisperX → faster-whisper 路線（`../../hyperframes/references/media-local.md`），否則中文音檔會被預設的 `small.en` 轉成英文。
 - `--model`, `--language` — Whisper model / language for the auto-transcription.
 
 **Tailwind** (`--tailwind`): the scaffold pins the Tailwind v4 browser runtime, not Studio's Tailwind v3 setup.
@@ -64407,7 +64418,7 @@ Other useful flags:
 ```markdown
 # HyperFrames 影片專案
 
-用共用技能 `hyperframes`、`hyperframes-cli`、`hyperframes-registry`（`{{SYNC_ROOT}}/skills/`）。CLI 一律經 `node "{{SYNC_ROOT}}/skills/hyperframes/scripts/plugin-cli.mjs" <command>`。旁白經 `voice-reply`，逐字稿走共用 Groq → faster-whisper 路線。不要執行 `skills`、`skills update`、`update` 或 `npx skills add`。
+用共用技能 `hyperframes`、`hyperframes-cli`、`hyperframes-registry`（`{{SYNC_ROOT}}/skills/`）。CLI 一律經 `node "{{SYNC_ROOT}}/skills/hyperframes/scripts/plugin-cli.mjs" <command>`。旁白經 `voice-reply`，逐字稿走共用 Groq → WhisperX → faster-whisper 路線。不要執行 `skills`、`skills update`、`update` 或 `npx skills add`。
 ```
 
 `CLAUDE.md` 只放一行 `@AGENTS.md`。
@@ -65302,7 +65313,7 @@ Events include two fingerprint properties used to distinguish managed-sandbox ru
 
 ## Asset Preprocessing
 
-本機：不用 `npx hyperframes tts`，也不直接拿 `transcribe` 轉錄原始音檔。旁白一律經全域 `voice-reply`（先確認男聲或女聲），逐字稿走共用 Groq → faster-whisper 路線後才用 `transcribe` 匯入；`remove-background` 可直接用。完整指令與驗證：[`../../hyperframes/references/media-local.md`](../../hyperframes/references/media-local.md)。本機沒有收上游的 `media-use`。
+本機：不用 `npx hyperframes tts`，也不直接拿 `transcribe` 轉錄原始音檔。旁白一律經全域 `voice-reply`（先確認男聲或女聲），逐字稿走共用 Groq → WhisperX → faster-whisper 路線後才用 `transcribe` 匯入；`remove-background` 可直接用。完整指令與驗證：[`../../hyperframes/references/media-local.md`](../../hyperframes/references/media-local.md)。本機沒有收上游的 `media-use`。
 
 ## Remaining harness usage
 

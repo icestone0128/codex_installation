@@ -370,8 +370,10 @@ upload, or material output boundary not already approved by the user/project.
 
 ## Shared Preferences
 
-- STT formal order: Groq `whisper-large-v3-turbo` → faster-whisper
-  `large-v3-turbo` → MacWhisper. whisper.cpp is explicit quick preview only.
+- STT formal order: Groq `whisper-large-v3-turbo` → WhisperX `large-v3-turbo`
+  → faster-whisper `large-v3-turbo` → MacWhisper; two or more speakers skip Groq
+  and use WhisperX with speaker labels (`stt-whisperx`). whisper.cpp is explicit
+  quick preview only.
   SenseVoice is supplementary analysis, not the timed final transcript.
 - TTS first resolves female or male. Video narration runs `voice-reply --use narration`;
   plain replies drop `--use narration`. Engine order for both: `knowledge/聲音生成路由.md`.
@@ -497,9 +499,10 @@ music library, is recorded in `asset-user-provided`.
 | voice-voxcpm2 | VoxCPM2 voice cloning | excluded | The user did not request authorized cloning or voice design, and the human source audio is sufficient. | Do not load a cloning profile without explicit scope, consent, and authorized reference audio. |
 | voice-breezyvoice | BreezyVoice through voice-reply | excluded | The speaker's own recorded voice is the narration and no character dialogue is generated. | Only where `engines.json` switches it on, with a consented reference voice; never substitute it for the speaker's real voice. |
 | stt-groq | Groq whisper-large-v3-turbo | selected | It is the approved first formal STT route and provides strong multilingual transcription with timestamps. | Upload only under the standing project approval; fall back immediately on key, quota, network, model, or upload failure. |
-| stt-faster-whisper | faster-whisper large-v3-turbo | fallback | It provides the required local formal transcript when Groq cannot be used. | Confirm the local model footprint before first download and report the fallback reason and elapsed time. |
+| stt-whisperx | WhisperX large-v3-turbo | fallback | It is the first local formal transcript when Groq cannot be used, with word alignment on this Mac. | Run `install_whisperx.sh --check` first; the single-speaker talk needs no `--speakers on`, and the fallback reason is reported. |
+| stt-faster-whisper | faster-whisper large-v3-turbo | fallback | It provides the local formal transcript when Groq and WhisperX cannot be used. | Confirm the local model footprint before first download and report the fallback reason and elapsed time. |
 | stt-whisper-cpp | whisper.cpp preview | not-needed | This job requires a final-quality transcript rather than an explicitly requested rapid preview. | Use only if the user asks for quick preview; never let it replace the formal local fallback silently. |
-| stt-macwhisper | MacWhisper | fallback | It remains the final Whisper comparison route if Groq and faster-whisper cannot deliver usable timestamps. | Verify installed CLI entitlement and validate SRT timecodes before accepting its output. |
+| stt-macwhisper | MacWhisper | fallback | It remains the final Whisper comparison route if Groq, WhisperX and faster-whisper cannot deliver usable timestamps. | Verify installed CLI entitlement and validate SRT timecodes before accepting its output. |
 | stt-sensevoice | SenseVoice supplementary analysis | not-needed | The clear Mandarin talking-head audio needs timed captions, not emotion or sound-event tagging. | Use only as a Chinese or Cantonese cross-check; do not present its untimed text as final SRT. |
 | edit-auto-editor | Auto-Editor smart cut | selected | Removing long pauses will tighten the talking-head pacing before transcript timestamps are generated. | Normalize VFR to CFR and verify stream order first; compare duration and inspect cuts for clipped words. |
 | edit-ffmpeg-clip | FFmpeg deterministic trims | fallback | Manual trims can repair isolated cut errors or produce an approved highlight without another smart-cut pass. | Preserve source aspect ratio, map video and audio explicitly, and verify boundary frames. |
@@ -539,7 +542,7 @@ music library, is recorded in `asset-user-provided`.
 | paid-hyperframes-reverse-any-video | Upstream HyperFrames reverse-any-video | excluded | Nothing is being rebuilt from another video; the not-installed skill needs a paid Pro plan and defaults to cloud rendering. | Keep editing the source footage; frame comparison of a port uses translate-remotion and verify-remotion-ssim. |
 | paid-hyperframes-style-sampling | Upstream HyperFrames style-sampling | excluded | No Pro style template is needed for a talking-head edit, and the not-installed skill needs a paid Pro plan. | Plan any borrowed look locally with hyperframes `references/look.md`. |
 | exclude-kokoro | Kokoro exclusion | excluded | Kokoro was removed from the approved TTS stack and must not reappear through an old example. | Use the gender-gated shared voice route if synthesis is later requested. |
-| exclude-openai-whisper | openai-whisper and OpenAI API exclusion | excluded | These routes duplicate the approved Groq and faster-whisper stack without a project benefit. | Use them only for an explicit, separately approved comparison and record the resulting cost or model download. |
+| exclude-openai-whisper | openai-whisper and OpenAI API exclusion | excluded | These routes duplicate the approved Groq, WhisperX and faster-whisper stack without a project benefit. | Use them only for an explicit, separately approved comparison and record the resulting cost or model download. |
 | exclude-hyperframes-built-in-speech | HyperFrames built-in speech exclusion | excluded | Direct built-in TTS and raw-audio STT would bypass the shared gender and Groq-first routing rules. | HyperFrames may normalize an approved transcript, but provider selection stays in the shared speech routes. |
 | exclude-vertical-short | Automatic 9:16 crop exclusion | excluded | The user requires the original 16:9 composition and did not request reframing or a vertical variant. | Preserve source dimensions and framing; make any later format change an explicit, previewed decision. |
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_REFERENCES_EXAMPLE_PROCESSING_EVALUATION_MD_4DB522276E
@@ -607,7 +610,8 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | route_id | Tool or decision to assess |
 |---|---|
 | `stt-groq` | Formal STT first choice: Groq `whisper-large-v3-turbo`; assess upload permission, key, quota, network, and timestamps. |
-| `stt-faster-whisper` | Formal local fallback: faster-whisper `large-v3-turbo`; assess local model size, speed, and compute. |
+| `stt-whisperx` | Formal STT second choice (first local fallback) and the route for two or more speakers: WhisperX `large-v3-turbo` through `whisperx-python` (`transcribe_preferred.py --engine whisperx`, `--speakers on`); assess the shared runtime (`install_whisperx.sh --check`), the 1.2 GB alignment model download, and the Hugging Face token for speaker labels. Optional row: missing counts as `excluded`, so evaluations written before 2026-12-15 stay valid; new evaluations list it. |
+| `stt-faster-whisper` | Formal local fallback after WhisperX: faster-whisper `large-v3-turbo`; assess local model size, speed, and compute. |
 | `stt-whisper-cpp` | Explicit quick preview only; assess the local model and preview-quality tradeoff. |
 | `stt-macwhisper` | Final Whisper option or GUI/manual comparison; validate CLI entitlement and timestamp output. |
 | `stt-sensevoice` | Supplementary Chinese/Cantonese, emotion, and sound-event analysis only; not the timed final transcript. |
@@ -662,13 +666,13 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-hyperframes-measure` | HyperFrames `audio --json` (onsets, hits, loudness, silence on a file or the rendered film), `normalize-audio` (LUFS matching written into `data-volume`) and `beats` (beat grid for music cuts); local with the default `--quality local`. `audio --quality best` uploads to HeyGen and may bill: `excluded` unless the person approves. Record the measured targets (true peak, LUFS) in this row's reason. |
 | `render-hyperframes-cloud` | HyperFrames `cloud render` (HeyGen-hosted), `lambda render` (the person's AWS) and `cloudrun render` (the person's GCP). Each needs an account or billing and uploads the project. Default `excluded`; local `render` is the route. `selected` only after the person explicitly asks and approves the upload and cost, recorded in this row; sign-in, keys and one-time codes stay with the person. |
 | `share-hyperframes-review` | HyperFrames `share` (review links) and the legacy `publish`: upload the project or render to HeyGen and need `auth login`; `--public` opens it to anyone with the link. Default `excluded`; delivery is the local Studio URL or the rendered file. Any share is an outside publication that needs the person's explicit go-ahead and audience choice. |
-| `paid-hyperframes-auto` | HyperFrames `auto` (`read`, `parts`, `place`, `run`, …): turns a talking-head clip into a plan of on-screen effects written into `index.html`. `auto read` sends the clip's audio to HeyGen for a transcript when no transcript sits beside it, and `auto run` calls the HeyGen Auto service and the cut-outs on the person's plan, so it uploads and is billed. Default `excluded`; captions and emphasis come from the local routes (`stt-groq`/`stt-faster-whisper`, `caption-hyperframes-dynamic`, hand-placed effects). `selected` only after the person explicitly approves the upload and the cost, recorded in this row. |
+| `paid-hyperframes-auto` | HyperFrames `auto` (`read`, `parts`, `place`, `run`, …): turns a talking-head clip into a plan of on-screen effects written into `index.html`. `auto read` sends the clip's audio to HeyGen for a transcript when no transcript sits beside it, and `auto run` calls the HeyGen Auto service and the cut-outs on the person's plan, so it uploads and is billed. Default `excluded`; captions and emphasis come from the local routes (`stt-groq`/`stt-whisperx`/`stt-faster-whisper`, `caption-hyperframes-dynamic`, hand-placed effects). `selected` only after the person explicitly approves the upload and the cost, recorded in this row. |
 
 ### Upstream HyperFrames skills not installed (account, paid or overlapping)
 
 | route_id | Tool or decision to assess |
 |---|---|
-| `account-hyperframes-media-use` | Upstream HyperFrames `media-use` skill (not installed): `media-use resolve`/`generate` for the HeyGen music catalog, asset search, generated images, HeyGen voices, avatar video, HeyGen transcription and video cutouts. Needs a HeyGen sign-in (`hyperframes auth login`), spends HyperFrames credits and uploads prompts and media. Default `excluded`, since the local routes cover the job (`voice-female-route`/`voice-male-route`, `stt-groq`/`stt-faster-whisper`, `asset-background-removal`, `asset-sfx-cc0`, `hyperframes` `references/media-local.md`); `selected` only after the person explicitly approves the account, the credit cost and the upload, recorded in this row. Installing the skill is a maintainer decision, never a `skills update`. |
+| `account-hyperframes-media-use` | Upstream HyperFrames `media-use` skill (not installed): `media-use resolve`/`generate` for the HeyGen music catalog, asset search, generated images, HeyGen voices, avatar video, HeyGen transcription and video cutouts. Needs a HeyGen sign-in (`hyperframes auth login`), spends HyperFrames credits and uploads prompts and media. Default `excluded`, since the local routes cover the job (`voice-female-route`/`voice-male-route`, `stt-groq`/`stt-whisperx`/`stt-faster-whisper`, `asset-background-removal`, `asset-sfx-cc0`, `hyperframes` `references/media-local.md`); `selected` only after the person explicitly approves the account, the credit cost and the upload, recorded in this row. Installing the skill is a maintainer decision, never a `skills update`. |
 | `account-hyperframes-figma` | Upstream HyperFrames `figma` skill (not installed): Figma assets, colour and type tokens, components and motion brought into HyperFrames through `hyperframes figma`. Needs a `FIGMA_TOKEN` (motion also needs a Figma connector) and reads the person's Figma files. Default `excluded`, or `unavailable` without a token; the local alternative is frames or tokens the person exports. |
 | `overlap-hyperframes-slideshow` | Upstream HyperFrames `slideshow` skill and `hyperframes present` (not installed): live presentation decks with fragments, hotspots and presenter mode. Runs locally with no account, but overlaps `soil-html-deck`, which owns HTML decks in this setup. Default `excluded` for video work; a deck request goes to `soil-html-deck`. |
 | `paid-hyperframes-reverse-any-video` | Upstream HyperFrames `reverse-any-video` skill (not installed): rebuilds an existing video as an editable project and compares it frame by frame. Needs a paid HyperFrames Pro plan, re-shoots people on screen with HeyGen and defaults to `cloud render`, which uploads the project. Default `excluded`; local frame comparison of a port stays with `translate-remotion` / `verify-remotion-ssim` (`npx hyperframes diff`). |
@@ -827,6 +831,7 @@ OPTIONAL_ROUTE_IDS = (
     "paid-seedance-kie",
     "paid-magi2-kie",
     "paid-google-flow",
+    "stt-whisperx",   # 2026-12-15: second formal STT route; optional so earlier evaluations stay valid
 )
 ALLOWED_STATUSES = {
     "selected",
@@ -1117,8 +1122,8 @@ name: media-asset-kit
 description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.26.0"
-  last-updated: "2026-12-09"
+  version: "0.27.0"
+  last-updated: "2026-12-15"
 ---
 
 # 影音素材工具箱
@@ -1685,7 +1690,7 @@ python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一�
 | 片 `music` | Music 3 ComfyUI | Music 3（mlx-audio，`music3_song.py`），上游照樣分離、挑人聲殘留最低的 |
 | 片 `ending` | 標楷體、微軟正黑體 | 系統的標楷體與 Noto Sans TC；名單照實寫這台用的工具（不會寫成 RTX VSR、Qwen 或「在 Google Colab 執行」） |
 | `cut` | RTX VSR 放大 | `media_kit.py upscale`：近景 Apple 內建；json 裡標 `"upscale": "wide"`（或 `dance`）的鏡、對決 `"dist": "WIDE"` 的鏡用 FlashVSR+ 2 倍 |
-| 聽寫、對齊（`h3` 抓台詞、`review`、`songs`） | faster-whisper large-v3（CUDA） | faster-whisper large-v3-turbo（CPU，Hugging Face 快取裡那份）；stable-ts 與 openai-whisper 照上游的 Voice 環境裝，對齊一樣走 faster-whisper（見下方〈faster-whisper 與 openai-whisper〉） |
+| 聽寫、對齊（`h3` 抓台詞、`review`、`songs`） | faster-whisper large-v3（CUDA） | 聽寫：WhisperX large-v3-turbo（共用 `whisperx-python`，Metal），不能用時改 faster-whisper（CPU）並印原因；`pron_guard.py`、`make_narration.py` 與 stable-ts 的對齊維持 faster-whisper（見下方〈聽寫：WhisperX 與 faster-whisper〉） |
 | 其他（`edl`、混音、字幕、自審五遍、對決字卡與 `srt`） | — | 上游程式原樣 |
 
 上游預設是 `voice_mode: h3_ref`（H3 自己念台詞）與 `DJ_TTS=ming`。要改走 BreezyVoice（上游的舊做法，也是念錯時「單句固定音軌」的一條路）：
@@ -1756,7 +1761,7 @@ python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一�
 python3 "$F" tool [--py voice|h3] [--comfy] [--allow-edge-tts] <片資料夾> <腳本> [參數…]
 ```
 
-- 腳本依序在這幾處找：給的路徑、片資料夾、上游 `tools/`、上游範本資料夾。環境和 `run` 一樣（字型 `FONT_*`、`AI_ROOT`、`PY_VOICE`、CPU 上的 faster-whisper turbo、torchaudio／torch／glob 修補），工作資料夾是片資料夾。`--py` 預設 Voice 環境（有 Pillow），`h3` 換 H3 的 venv；`--comfy` 先開 ComfyUI（會送節點圖的工具用）。
+- 腳本依序在這幾處找：給的路徑、片資料夾、上游 `tools/`、上游範本資料夾。環境和 `run` 一樣（字型 `FONT_*`、`AI_ROOT`、`PY_VOICE`、聽寫改走 WhisperX、torchaudio／torch／glob 修補），工作資料夾是片資料夾。`--py` 預設 Voice 環境（有 Pillow），`h3` 換 H3 的 venv；`--comfy` 先開 ComfyUI（會送節點圖的工具用）。
 - **`--py`、`--comfy`、`--allow-edge-tts` 要寫在片資料夾前面**：寫在腳本後面會被當成上游工具自己的參數（`argparse.REMAINDER`），film_mac 不會看到（寫錯位置會 `STOP：`）。
 - 腳本只在上游範本資料夾找到時（片資料夾缺那支範本程式），先把範本程式複製進片資料夾再跑那份（片資料夾已有的不換），不在上游副本跑：範本程式會讀寫自己旁邊的 `out/`，在上游跑會改到上游副本、審錯資料夾（和 `qa` 同一個風險；`qa` 不能改片資料夾，所以改成不跑）。`run` 每次都會把範本程式換成上游目前的版本。
 - 會把台詞送到 Edge-TTS 的工具（`breezyvoice_pick.py`、`make_narration.py`、`gen_voice.py --engine edge`；檔名不分大小寫、連結到這些檔也算，`--eng edge` 這類縮寫也算）要加 `--allow-edge-tts`，條件同上方 BreezyVoice 路線。`make_film.py`／`make_battle.py` 一律用 `run`；上游範本的付費工具 `kie_suno.py`、`suno_replace.py`、`img25.py` 不給跑，改用本技能的 `kie_suno.py`（先估價、查工具評估）或 `run --allow-img25`。
@@ -1773,7 +1778,7 @@ python3 "$F" tool [--py voice|h3] [--comfy] [--allow-edge-tts] <片資料夾> <�
 ## 怎麼換掉工具（給要維護的人）
 
 - `film-mac/tools/`（在 `MEDIA_KIT_HOME`）：每次執行重建，上游 `tools/` 每支都用符號連結接過來，只有 `film_mac_tools/` 裡同名的幾支換掉（`breeze_batch`、`gen_image`、`gen_music3`、`h3_shot`（只在 `--h3-size` 時改 spec 尺寸，其餘照上游）、`make_ming`、`upscale_vsr`、`yue_song`、`ace_song`（上游 ACE-Step Plan C 的替身，2026-11-27 加；這台只有 XL turbo，風格裡的 BPM 改成參數）。上游程式讀 `AI_TOOLS` 找工具。
-- `film_mac_site/sitecustomize.py`：放在上游程式啟動的每個 Python 的 `PYTHONPATH`（有 `MEDIA_KIT_FILM_MAC=1` 才作用）。它裝上 H3 節點圖改寫，並在第一次 import 時修補 faster-whisper（改 turbo＋CPU、用 ffmpeg 解碼）與 torchaudio（`set_audio_backend`、沒有 torchcodec 時的讀寫）。ComfyUI 本身不帶這些修補。
+- `film_mac_site/sitecustomize.py`：放在上游程式啟動的每個 Python 的 `PYTHONPATH`（有 `MEDIA_KIT_FILM_MAC=1` 才作用）。它裝上 H3 節點圖改寫，並在第一次 import 時修補 faster-whisper（只讀文字的檢查交給 WhisperX，其他改 turbo＋CPU、用 ffmpeg 解碼）與 torchaudio（`set_audio_backend`、沒有 torchcodec 時的讀寫）。ComfyUI 本身不帶這些修補。
 - BreezyVoice：上游 `breezyvoice_batch.py` 在 `AI_ROOT/BreezyVoice/code` 執行、讀旁邊的 `model/` 與 `winstub/`；`film_mac.py` 在 `film-mac/airoot/BreezyVoice/` 連到 `breezyvoice` 元件的 `code`、`model`、`venv`，`winstub/tn` 連到它的文字正規化替身，torchaudio 的相容修補由 `film_mac_site` 負責。`edge-tts` 放進只含它的 `film-mac/path/` 加到 PATH 最前面（上游 `gen_voice.py` 從 PATH 找；`voice-bin` 裡有個 `python`，不能放進 PATH）。
 - `PY_H3`＝H3 venv、`PY_VOICE`＝`film-mac/voice-bin/python`（轉到 vcswap 的 venv，旁邊放 `audio-separator` 連結；vcswap venv 的 bin 也放一個，因為 `pick_song.py` 在「執行它的 Python 旁邊」找）、`PY_BREEZE`＝系統 Python（跑替身再轉 mlx-audio）、`AI_ROOT`＝`film-mac/airoot`（分離模型連結；對決字卡避臉的 YuNet 模型第一次會從 OpenCV 官方下載約 230KB 到這裡）。
 
@@ -1802,11 +1807,27 @@ python3 "$F" tool [--py voice|h3] [--comfy] [--allow-edge-tts] <片資料夾> <�
 | YuE2 一首 4 句的 stable-ts 對齊 | 8.4 秒 | 6.6 秒，每句起訖差不到 0.02 秒 | — |
 | 模型 | Hugging Face 快取（全域聽寫路線那份） | 另外下載 1.5GB | — |
 
-結果一樣，所以照上游：引擎維持 faster-whisper（也是全域 STT 規則的本機路線），openai-whisper 只照上游裝著。
+結果一樣，所以不用 openai-whisper，只照上游裝著。2026-12-15 起聽寫改走 WhisperX，見下一節。
 
 模型不同的 A/B（2026-11-27）：上游的門檻（`h3` 收台詞 0.7、BreezyVoice 挑音、自審第 2 遍、`pron_guard` 0.85）是在 large-v3 上調的。拿 31 段實際音檔（BreezyVoice DJ 候選 16 段、Ming DJ 4 段、BreezyVoice 台詞候選 7 段、H3 台詞 4 段）用上游自己的評分（`breezyvoice_pick.py` 的 `norm`、拼音＋聲調比對）比：large-v3（CPU int8）、large-v3-turbo（CPU int8）、turbo（ctranslate2 的 Metal 後端）三組的過與不過 31 段全部一致（各 13 段過），平均相似度 0.773、0.776、0.766，只在本來就沒過的難句上互有高低。所以門檻照用；分數偏低、或聽寫和原文不同的句子仍一律用耳朵聽。唱詞另外對照過（`rap-battle` 的〈Apple Silicon Mac〉）：兩個模型分數相近，但快歌兩個都聽不出來，large-v3 還會把伴奏段幻聽成影片片尾的訂閱字樣。速度：turbo CPU 167 秒、large-v3 CPU 258 秒、turbo Metal 25 秒。
 
-設 `FILM_MAC_WHISPER_DEVICE=mps` 會先試 Metal 後端（ctranslate2 標為實驗功能；載入失敗自動退回 CPU）：`pron_guard` 兩句從 18 秒變 7 秒、結果相同。預設仍是 CPU。要換模型設 `FILM_MAC_WHISPER=<模型>`（例如 `large-v3`，要多下載約 3GB，先問使用者）。
+## 聽寫：WhisperX 與 faster-whisper（2026-12-15 使用者指定，先比對再換）
+
+上游程式不改，`film_mac_site/sitecustomize.py` 看是誰要用 faster-whisper 來決定：
+
+| 呼叫端 | 引擎 | 為什麼 |
+| :-- | :-- | :-- |
+| `breezyvoice_pick.py`、`asr_pick.py`、`stt.py`（`h3` 收台詞、`amb`）、`review.py`、`lyric_audit.py`、`resing_lines.py`、`vc_swap_mac.py` | WhisperX | 只讀文字與整段起訖 |
+| `pron_guard.py` | faster-whisper | 0.85 門檻看 Whisper 的逐字機率，WhisperX 只有對齊分數 |
+| `make_narration.py` | faster-whisper | 照最後一個字的結束時間裁尾；WhisperX 給的偏早，14 段正常旁白會誤裁 9 段（faster-whisper 3 段） |
+| `pick_song.py`、`dj_align.py`、`make_battle.py`、`run_shared.py` | faster-whisper | stable-ts 用模型物件做對齊 |
+
+比對（55 組：正常旁白 14、念錯 14、句尾被切或中間漏字 14、一支短劇成片的台詞 13，各過四道門檻共 220 個判定）：WhisperX（Metal）和 faster-whisper 有 7 個不同，多半是「減四」寫成「-4」這類數學寫法；念錯的 14 組在「必須全對」的兩道門檻都沒放行。門檻照用。那支短劇用 `review.py --asr` 實跑，13 句分數完全相同，61 秒變 18 秒。WhisperX 用 CPU 時不同的有 13 個，所以預設用 Metal。唱詞 24 句漏聽的字數相近（19 對 20），但列出來要人聽的多 2 句。
+
+- 程式在 `video-processing-automation/scripts/whisperx_client.py`（替身）與 `whisperx_worker.py`（常駐，模型只載一次）。開 VAD 時用 faster-whisper 的 Silero VAD：WhisperX 內建的會把純配樂聽成「作詞作曲」。
+- 看 stderr 的 `[asr] engine=whisperx …`；WhisperX 沒裝、載入失敗或單段失敗時印 `[asr] fallback=faster-whisper reason=…`，之後都用 faster-whisper。交付時照實回報。
+- 開關：`FILM_MAC_ASR=faster-whisper` 全部改回；`FILM_MAC_WHISPER_DEVICE=cpu|mps` 指定裝置（faster-whisper 預設 CPU，設 `mps` 先試 Metal）；`FILM_MAC_WHISPER=<模型>` 換 faster-whisper 的模型，設了也會全部改回 faster-whisper（例如 `large-v3`，要多下載約 3GB，先問使用者）。
+- 重驗門檻：上游或 WhisperX 大改版後，拿有原稿的旁白與成片台詞重跑一次比對再信任結果。
 
 ## 踩坑
 
@@ -3652,7 +3673,9 @@ What changes on this Mac:
   music (film)               Music 3 on mlx-audio
   cut                        `media_kit.py upscale` in place of RTX VSR: Apple's scaler, or FlashVSR+ 2x for shots marked
                              "upscale": "wide" (or "dance") in the json, and for battle shots whose "dist" is "WIDE"
-  transcription, alignment   faster-whisper large-v3-turbo on the CPU (stable-ts for battle songs)
+  transcription              WhisperX (shared whisperx-python), faster-whisper on the CPU when it cannot run; pron_guard.py
+                             and make_narration.py stay on faster-whisper (film_mac_site/sitecustomize.py says why)
+  song alignment             stable-ts with faster-whisper large-v3-turbo on the CPU, as upstream
   BreezyVoice routes         a film line with voice_mode "fixed", or a battle run with DJ_TTS=breezyvoice: upstream's
                              breezyvoice_batch.py on this toolkit's BreezyVoice (CPU), reached through AI_ROOT/BreezyVoice
                              links; the Edge-TTS answer key and breezyvoice_pick.py as upstream has them
@@ -8523,7 +8546,7 @@ def install_h3extras(home: Path, dry: bool, comp: str) -> dict:
 VCSWAP_PYTHON = "3.12"
 # also the "Voice venv" film_mac.py hands upstream's make_film.py / make_battle.py: the same packages as upstream's
 # setup/env/requirements_voice_venv.txt where they matter (stable-ts with openai-whisper, as upstream; the templates
-# still transcribe through faster-whisper). Latest versions, no pins.
+# import faster-whisper; film_mac hands the text-only checks to the shared WhisperX runtime). Latest versions, no pins.
 VCSWAP_PACKAGES = ["numpy", "soundfile", "librosa", "praat-parselmouth", "pypinyin", "torch", "torchaudio",
                    "faster-whisper", "opencc", "onnxruntime", "pillow", "stable-ts", "openai-whisper", "opencv-python-headless"]
 VCSWAP_NEEDS = ("breezyvoice", "separator", "ming")
@@ -12648,8 +12671,9 @@ handed to what this toolkit already has on the Mac:
   - the character's voice speaking the right character: `media_kit.py ming` (Ming 3.0 on mlx), four takes, the one
     whose transcript matches best is kept (upstream's make_ming.py needs its ComfyUI node);
   - whole-line voice conversion: upstream's cosy_vc.py with the breezyvoice component's weights, on the CPU;
-  - the report's transcripts: faster-whisper large-v3-turbo already in the Hugging Face cache, on the CPU (upstream asks
-    for large-v3 on CUDA).
+  - the transcripts (the report, and picking Ming's takes): WhisperX through video-processing-automation's
+    whisperx_client.py, or faster-whisper large-v3-turbo with the reason printed when WhisperX cannot run (upstream asks
+    for faster-whisper large-v3 on CUDA).
 Character timing uses upstream's pron_check.py (torchaudio MMS_FA forced alignment: the model, about 1.2 GB, downloads on
 first use and is CC-BY-NC, so it is for non-commercial work).
 
@@ -12729,6 +12753,17 @@ def ai_root(home: Path) -> Path:
     return root
 
 
+def whisperx_client():
+    """video-processing-automation's WhisperX stand-in, or None when that skill is not installed next to this one."""
+    folder = HERE.parents[1] / "video-processing-automation" / "scripts"
+    if not (folder / "whisperx_client.py").is_file():
+        return None
+    if str(folder) not in sys.path:
+        sys.path.append(str(folder))
+    import whisperx_client as client
+    return client
+
+
 def hanzi(s: str) -> str:
     return "".join(c for c in s if "\u4e00" <= c <= "\u9fff" or c.isdigit())
 
@@ -12758,7 +12793,7 @@ def main() -> int:
 
     real_whisper = faster_whisper.WhisperModel
 
-    class Whisper(real_whisper):   # upstream asks for large-v3 on CUDA
+    class LocalWhisper(real_whisper):   # upstream asks for large-v3 on CUDA
         def __init__(self, *_a, **_k):
             super().__init__(TURBO, device="cpu", compute_type="int8")
 
@@ -12768,6 +12803,13 @@ def main() -> int:
                 import librosa
                 audio, _sr = librosa.load(str(audio), sr=16000, mono=True)
             return super().transcribe(audio, *a, **k)
+
+    def Whisper(*_a, **_k):
+        client = whisperx_client()
+        if client is None:
+            print("[asr] fallback=faster-whisper reason=whisperx_client.py-missing", file=sys.stderr, flush=True)
+            return LocalWhisper()
+        return client.WhisperXFirst(LocalWhisper)
     faster_whisper.WhisperModel = Whisper
     to_simplified = opencc.OpenCC("t2s")
     asr = None
@@ -13149,10 +13191,13 @@ in every interpreter make_film.py launches (the H3 venv, the faster-whisper venv
 flag it does nothing. Upstream's code stays unchanged; only what it calls is redirected on this Mac:
   - ComfyUI graphs: h3_upstream.install_hook() rewrites every graph posted to /prompt to the GGUF loaders and drops the
     NVIDIA-only attention nodes; 127.0.0.1:8188 goes to this Mac's 8189.
-  - faster-whisper: upstream asks for large-v3 on CUDA from its own model folder; here it is large-v3-turbo (already in
-    the Hugging Face cache) on the CPU (FILM_MAC_WHISPER_DEVICE=mps tries ctranslate2's Metal backend first), and audio
-    files are decoded with ffmpeg (current PyAV no longer accepts an
-    argument faster-whisper's own decoder passes).
+  - faster-whisper: upstream asks for large-v3 on CUDA from its own model folder. Here the checks that only read the
+    text are heard by WhisperX (video-processing-automation's whisperx_client.py; user decision 2026-12-15), and by
+    faster-whisper with the reason printed when WhisperX cannot run. stable-ts and the scripts in NEEDS_FASTER_WHISPER
+    always get faster-whisper. Both are large-v3-turbo: WhisperX on Metal (2026-12-15: closer to faster-whisper's verdicts
+    than its CPU mode and 7 times faster), faster-whisper on the CPU; FILM_MAC_WHISPER_DEVICE=cpu or mps sets both.
+    FILM_MAC_ASR=faster-whisper turns WhisperX off. faster-whisper's audio files are decoded with ffmpeg (current PyAV
+    no longer accepts an argument its own decoder passes).
   - torchaudio 2.9+: set_audio_backend comes back as a no-op, and load/save fall back to soundfile when torchcodec is
     missing (BreezyVoice's code still calls all three).
   - torch without CUDA: a tensor asked for on "cuda" by name goes to the CPU (poly_check.py --audio).
@@ -13166,6 +13211,11 @@ import os
 import sys
 
 TURBO = "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
+# Upstream scripts that use something WhisperX does not give, or cut audio where it ends a word:
+#   pron_guard.py      gates on Whisper's probability of a word (0.85); WhisperX only has alignment scores
+#   make_narration.py  trims a take after the last word's end time, which WhisperX puts too early (it would have cut 9 of
+#                      14 good takes, faster-whisper 3)
+NEEDS_FASTER_WHISPER = {"pron_guard.py", "make_narration.py"}
 
 
 def _decode16k(path):
@@ -13176,6 +13226,30 @@ def _decode16k(path):
     return np.frombuffer(raw, np.float32).copy()
 
 
+def _whisperx_client():
+    """video-processing-automation's stand-in, loaded by path so its folder never joins the tools' import path."""
+    import importlib.util
+    from pathlib import Path
+    scripts = Path(os.environ.get("MEDIA_KIT_SCRIPTS") or Path(__file__).resolve().parents[1]).resolve()
+    path = scripts.parents[1] / "video-processing-automation" / "scripts" / "whisperx_client.py"
+    if not path.is_file():
+        return None
+    if "whisperx_client" not in sys.modules:
+        spec = importlib.util.spec_from_file_location("whisperx_client", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules["whisperx_client"] = module
+    return sys.modules["whisperx_client"]
+
+
+def _wants_faster_whisper(frame) -> bool:
+    """True when the code creating the model is stable-ts (it aligns with the model object) or a script listed above."""
+    if os.environ.get("FILM_MAC_ASR") == "faster-whisper" or os.environ.get("FILM_MAC_WHISPER"):
+        return True
+    return (str(frame.f_globals.get("__name__", "")).startswith("stable_whisper")
+            or os.path.basename(frame.f_code.co_filename) in NEEDS_FASTER_WHISPER)
+
+
 def _patch_faster_whisper(module):
     real = module.WhisperModel
     if getattr(real, "_film_mac", False):
@@ -13183,6 +13257,20 @@ def _patch_faster_whisper(module):
 
     class WhisperModel(real):
         _film_mac = True
+
+        def __new__(cls, *_a, **_k):
+            if cls is not WhisperModel or _wants_faster_whisper(sys._getframe(1)):
+                return super().__new__(cls)
+            client = _whisperx_client()
+            if client is None:
+                print("[asr] fallback=faster-whisper reason=whisperx_client.py-missing", file=sys.stderr, flush=True)
+                return super().__new__(cls)
+
+            def local():
+                model = real.__new__(WhisperModel)
+                model.__init__()
+                return model
+            return client.WhisperXFirst(local, device=os.environ.get("FILM_MAC_WHISPER_DEVICE") or "auto")
 
         def __init__(self, *_a, **_k):
             name = os.environ.get("FILM_MAC_WHISPER", TURBO)
@@ -13841,7 +13929,7 @@ def main() -> int:
     song = HERE / cfg["rappers"][who].get("song", f"song/{who}.mp3")
     rows = [r for r in json.loads((HERE / "out" / "song" / f"align_{who}.json").read_text(encoding="utf-8"))["rows"]
             if r["start"] >= w0 - 0.3 and r["end"] <= w1 + 0.3]
-    model = WhisperModel("large-v3", device="cpu", compute_type="int8")   # film_mac's start-up patch picks turbo here
+    model = WhisperModel("large-v3", device="cpu", compute_type="int8")   # film_mac's start-up patch hands this to WhisperX
 
     def hear(x) -> str:
         seg, _ = model.transcribe(x, language="zh", vad_filter=False, condition_on_previous_text=False, temperature=0.0)
@@ -14603,6 +14691,101 @@ class WiredIntoGates(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_CUT_SHEET_CASTCHECK_PY_3E89DD1E1D
+
+# media-asset-kit/tests/test_film_mac_asr.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_film_mac_asr.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_film_mac_asr.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FILM_MAC_ASR_PY_980F0CD010'
+"""film_mac's start-up patch: which engine each upstream script gets (user decision 2026-12-15: WhisperX where only the
+text is read, faster-whisper where the model itself, its word probability or its word ends are used)."""
+import os
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+FAKE_FASTER_WHISPER = """
+    from types import SimpleNamespace as NS
+    class WhisperModel:
+        def __init__(self, *a, **k): self.made = (a, k)
+        def transcribe(self, audio, *a, **k): return [NS(text="fw")], None
+"""
+FAKE_STABLE = """
+    from faster_whisper import WhisperModel
+    def load_faster_whisper(name, **k): return WhisperModel(name, **k)
+"""
+FAKE_WORKER = """
+    import json, sys
+    print(json.dumps({"ready": True, "device": sys.argv[-1], "version": "t"}), flush=True)
+    for line in sys.stdin:
+        print(json.dumps({"id": json.loads(line)["id"], "language": "zh", "duration": 1.0,
+                          "segments": [{"start": 0, "end": 1, "text": "wx", "avg_logprob": None}]}), flush=True)
+"""
+USE = "print(m.transcribe(sys.argv[1], language='zh')[0][0].text, m.__class__.__module__)"
+
+
+class EngineChoice(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.dir = Path(temporary.name)
+        self.write("faster_whisper.py", FAKE_FASTER_WHISPER)
+        self.write("stable_whisper.py", FAKE_STABLE)
+        self.write("worker.py", FAKE_WORKER)
+        python = self.write("whisperx-python", f'#!/bin/sh\nshift\nexec "{sys.executable}" "{self.dir}/worker.py" "$@"\n')
+        python.chmod(0o755)
+        (self.dir / "a.wav").write_bytes(b"x")
+
+    def write(self, name, text):
+        path = self.dir / name
+        path.write_text(textwrap.dedent(text), encoding="utf-8")
+        return path
+
+    def run_tool(self, name, make="from faster_whisper import WhisperModel\nm = WhisperModel('large-v3', device='cuda')", **env):
+        self.write(name, f"import sys\n{make}\n{USE}\n")
+        # the fake decoder stands in for ffmpeg + numpy, which the real patch needs only for faster-whisper
+        self.write("numpy.py", "float32 = 0\ndef frombuffer(*a):\n    class A:\n        def copy(self): return self\n    return A()\n")
+        self.write("ffmpeg", "#!/bin/sh\n").chmod(0o755)
+        full = {**os.environ, "PYTHONPATH": os.pathsep.join([str(SCRIPTS / "film_mac_site"), str(self.dir)]),
+                "PATH": f"{self.dir}{os.pathsep}{os.environ['PATH']}", "MEDIA_KIT_FILM_MAC": "1", "MEDIA_KIT_SCRIPTS": str(SCRIPTS),
+                "WHISPERX_PYTHON": str(self.dir / "whisperx-python"), **env}
+        for key in ("FILM_MAC_ASR", "FILM_MAC_WHISPER", "FILM_MAC_WHISPER_DEVICE"):
+            if key not in env:
+                full.pop(key, None)
+        result = subprocess.run([sys.executable, str(self.dir / name), str(self.dir / "a.wav")], env=full, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.split(), result.stderr
+
+    def test_text_only_checks_get_whisperx(self):
+        for name in ("breezyvoice_pick.py", "asr_pick.py", "stt.py", "review.py", "lyric_audit.py", "resing_lines.py"):
+            (text, _), err = self.run_tool(name)
+            self.assertEqual(text, "wx", name)
+            self.assertIn("[asr] engine=whisperx version=t device=auto", err)
+        self.assertIn("device=cpu", self.run_tool("stt.py", FILM_MAC_WHISPER_DEVICE="cpu")[1])
+
+    def test_scripts_that_need_faster_whisper_keep_it(self):
+        for name in ("pron_guard.py", "make_narration.py"):
+            self.assertEqual(self.run_tool(name)[0], ["fw", "faster_whisper"], name)
+
+    def test_stable_ts_gets_a_real_model_with_its_module_name(self):
+        make = "import stable_whisper\nm = stable_whisper.load_faster_whisper('large-v3', device='cuda')"
+        self.assertEqual(self.run_tool("pick_song.py", make)[0], ["fw", "faster_whisper"])   # stable-ts looks at the module name
+
+    def test_whisperx_failure_is_heard_by_faster_whisper_and_reported(self):
+        (text, _), err = self.run_tool("stt.py", WHISPERX_PYTHON="/usr/bin/false")
+        self.assertEqual(text, "fw")
+        self.assertIn("[asr] fallback=faster-whisper reason=whisperx-worker-exit-1", err)
+
+    def test_switches_back_to_faster_whisper(self):
+        for env in ({"FILM_MAC_ASR": "faster-whisper"}, {"FILM_MAC_WHISPER": "large-v3"}):
+            self.assertEqual(self.run_tool("stt.py", **env)[0], ["fw", "faster_whisper"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FILM_MAC_ASR_PY_980F0CD010
 
 # media-asset-kit/tests/test_film_mac_extras.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_film_mac_extras.py")"

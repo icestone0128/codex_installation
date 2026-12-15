@@ -37,7 +37,14 @@
 - 執行本 Skill 的
   `scripts/install_optional_video_tools.sh`，安裝 whisper.cpp 模型、
   SenseVoice native runtime／模型與選用 MacWhisper。
-- 若使用 faster-whisper，另安裝 Item 33 `audio-to-md` runtime。
+- 正式 STT 第二順位 WhisperX：執行本 Skill 的 `scripts/install_whisperx.sh`，在
+  `{{CODEX_HOME}}/whisperx/.venv` 用 uv 建 Python 3.12 venv（whisperx 還不支援 3.14），裝安裝當下最新版
+  whisperx（連帶 torch、pyannote，約 1 GB），並把 `whisperx-python` 寫進 Item 34 的共用 bin；
+  `--check` 只讀檢查。第一次轉錄另下載中文對齊模型約 1.2 GB。venv 每台電腦各自重建。
+- 兩位以上說話者（`--speakers on`）要用 pyannote 說話者分辨：在 Hugging Face 同意
+  `pyannote/speaker-diarization-community-1` 的使用條款，建立 read token 存到
+  `{{SECRETS_DIR}}/huggingface_api_key`（權限 600，不貼進對話或 repo）。
+- 若使用 faster-whisper（第三順位），另安裝 Item 33 `audio-to-md` runtime。
 - Groq STT 路線需要 `GROQ_API_KEY` 或 `{{SECRETS_DIR}}/groq_api_key`。
 - Pexels 與 ElevenLabs 是 creation-side optional adapters；Pexels API
   免費但需要 key，ElevenLabs 有免費 credits 且超額／特定功能付費。
@@ -79,6 +86,7 @@ auto-editor --version
 magick -version
 python-tools-python -c "import groq, elevenlabs, opencc; print('provider adapters ok')"
 ffmpeg -hide_banner -filters | grep -E 'subtitles|ass|drawtext'
+bash "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/install_whisperx.sh" --check
 whisper-cli --help
 sensevoice-cli --help
 macwhisper-cli --help
@@ -105,9 +113,17 @@ test -d "{{SYNC_ROOT}}/skills/video-processing-automation/scripts" && echo "scri
 - Groq 會上傳音訊到第三方服務；敏感素材要先確認使用者同意或改本地路線。
 - Groq API key 只顯示一次；建立後讓使用者自行複製保存，或只按 Copy 不讀取內容。
 - 若 Groq API key 曾外洩到對話或文件，必須 revoke 後重建。
-- 正式 STT 一律先用 Groq；缺少或無效 key、API／網路／額度／模型／上傳
-  失敗，或素材要求 local-only 時，改用 faster-whisper。明確要求快速
-  預覽時用 whisper.cpp；MacWhisper 列為 Whisper 最後選項。
+- 正式 STT 依序 Groq → WhisperX → faster-whisper → MacWhisper（2026-12-15 起）：
+  Groq 缺少或無效 key、API／網路／額度／模型／上傳失敗時改 WhisperX；素材要求
+  local-only 時加 `--local-only`，從 WhisperX 開始；WhisperX 沒裝或失敗才改
+  faster-whisper。兩位以上說話者加 `--speakers on`，不經過 Groq，WhisperX 一次完成
+  轉錄與說話者分辨。明確要求快速預覽時用 whisper.cpp；MacWhisper 列為 Whisper 最後選項。
+- WhisperX 載入模型時會先上 Hugging Face 查版本，斷網時即使模型已下載也會失敗；
+  `transcribe_whisperx.py` 連不到時自動設 `HF_HUB_OFFLINE=1` 改用本機快取。
+- WhisperX 中文逐字對齊會把「，」「。」對到句後的停頓上，吃掉字幕的靜音留白；
+  腳本把標點改成緊貼前一個字、不佔時間，句尾標點也跟著前一位說話者。
+- WhisperX 轉錄在 Apple 晶片預設走 CTranslate2 的 MPS 後端（float16，實驗性）：
+  33 分鐘真人影片實測約 21 倍速、字錯率和 CPU int8 相同；出錯會自動改 CPU 重跑。
 - SenseVoice 用於中文／粵語校對、情緒與聲音事件，其 pinned native
   runtime 目前只交付 TXT，不在 Whisper 優先序內，也不冒充可輸出時間碼
   的 SRT route。
@@ -131,6 +147,8 @@ test -d "{{SYNC_ROOT}}/skills/video-processing-automation/scripts" && echo "scri
 - [ ] `{{SYNC_ROOT}}/skills/video-processing-automation/SKILL.md` 存在。
 - [ ] references / scripts 依本文內嵌 package 完整安裝。
 - [ ] 若使用 Groq STT，`python-tools-python -c "import groq"` 可執行，且 `GROQ_API_KEY` 或 `{{SECRETS_DIR}}/groq_api_key` 存在。
+- [ ] `install_whisperx.sh --check` 回報 0 problem(s)；要分辨說話者時，Hugging Face token
+  檔存在，且 `--speakers on` 實際產出帶「說話者 A：」的 SRT 與 `.speakers.json`。
 - [ ] 若使用本機 STT，選定 route 已實際產出 SRT／TXT；繁中 SRT 已
   經 OpenCC adapter 或後續字幕清理。
 - [ ] FFmpeg Full 已列出 `subtitles`、`ass`、`drawtext`，且字幕硬燒後
@@ -297,8 +315,10 @@ upload, or material output boundary not already approved by the user/project.
 
 ## Shared Preferences
 
-- STT formal order: Groq `whisper-large-v3-turbo` → faster-whisper
-  `large-v3-turbo` → MacWhisper. whisper.cpp is explicit quick preview only.
+- STT formal order: Groq `whisper-large-v3-turbo` → WhisperX `large-v3-turbo`
+  → faster-whisper `large-v3-turbo` → MacWhisper; two or more speakers skip Groq
+  and use WhisperX with speaker labels (`stt-whisperx`). whisper.cpp is explicit
+  quick preview only.
   SenseVoice is supplementary analysis, not the timed final transcript.
 - TTS first resolves female or male. Video narration runs `voice-reply --use narration`;
   plain replies drop `--use narration`. Engine order for both: `knowledge/聲音生成路由.md`.
@@ -424,9 +444,10 @@ music library, is recorded in `asset-user-provided`.
 | voice-voxcpm2 | VoxCPM2 voice cloning | excluded | The user did not request authorized cloning or voice design, and the human source audio is sufficient. | Do not load a cloning profile without explicit scope, consent, and authorized reference audio. |
 | voice-breezyvoice | BreezyVoice through voice-reply | excluded | The speaker's own recorded voice is the narration and no character dialogue is generated. | Only where `engines.json` switches it on, with a consented reference voice; never substitute it for the speaker's real voice. |
 | stt-groq | Groq whisper-large-v3-turbo | selected | It is the approved first formal STT route and provides strong multilingual transcription with timestamps. | Upload only under the standing project approval; fall back immediately on key, quota, network, model, or upload failure. |
-| stt-faster-whisper | faster-whisper large-v3-turbo | fallback | It provides the required local formal transcript when Groq cannot be used. | Confirm the local model footprint before first download and report the fallback reason and elapsed time. |
+| stt-whisperx | WhisperX large-v3-turbo | fallback | It is the first local formal transcript when Groq cannot be used, with word alignment on this Mac. | Run `install_whisperx.sh --check` first; the single-speaker talk needs no `--speakers on`, and the fallback reason is reported. |
+| stt-faster-whisper | faster-whisper large-v3-turbo | fallback | It provides the local formal transcript when Groq and WhisperX cannot be used. | Confirm the local model footprint before first download and report the fallback reason and elapsed time. |
 | stt-whisper-cpp | whisper.cpp preview | not-needed | This job requires a final-quality transcript rather than an explicitly requested rapid preview. | Use only if the user asks for quick preview; never let it replace the formal local fallback silently. |
-| stt-macwhisper | MacWhisper | fallback | It remains the final Whisper comparison route if Groq and faster-whisper cannot deliver usable timestamps. | Verify installed CLI entitlement and validate SRT timecodes before accepting its output. |
+| stt-macwhisper | MacWhisper | fallback | It remains the final Whisper comparison route if Groq, WhisperX and faster-whisper cannot deliver usable timestamps. | Verify installed CLI entitlement and validate SRT timecodes before accepting its output. |
 | stt-sensevoice | SenseVoice supplementary analysis | not-needed | The clear Mandarin talking-head audio needs timed captions, not emotion or sound-event tagging. | Use only as a Chinese or Cantonese cross-check; do not present its untimed text as final SRT. |
 | edit-auto-editor | Auto-Editor smart cut | selected | Removing long pauses will tighten the talking-head pacing before transcript timestamps are generated. | Normalize VFR to CFR and verify stream order first; compare duration and inspect cuts for clipped words. |
 | edit-ffmpeg-clip | FFmpeg deterministic trims | fallback | Manual trims can repair isolated cut errors or produce an approved highlight without another smart-cut pass. | Preserve source aspect ratio, map video and audio explicitly, and verify boundary frames. |
@@ -466,7 +487,7 @@ music library, is recorded in `asset-user-provided`.
 | paid-hyperframes-reverse-any-video | Upstream HyperFrames reverse-any-video | excluded | Nothing is being rebuilt from another video; the not-installed skill needs a paid Pro plan and defaults to cloud rendering. | Keep editing the source footage; frame comparison of a port uses translate-remotion and verify-remotion-ssim. |
 | paid-hyperframes-style-sampling | Upstream HyperFrames style-sampling | excluded | No Pro style template is needed for a talking-head edit, and the not-installed skill needs a paid Pro plan. | Plan any borrowed look locally with hyperframes `references/look.md`. |
 | exclude-kokoro | Kokoro exclusion | excluded | Kokoro was removed from the approved TTS stack and must not reappear through an old example. | Use the gender-gated shared voice route if synthesis is later requested. |
-| exclude-openai-whisper | openai-whisper and OpenAI API exclusion | excluded | These routes duplicate the approved Groq and faster-whisper stack without a project benefit. | Use them only for an explicit, separately approved comparison and record the resulting cost or model download. |
+| exclude-openai-whisper | openai-whisper and OpenAI API exclusion | excluded | These routes duplicate the approved Groq, WhisperX and faster-whisper stack without a project benefit. | Use them only for an explicit, separately approved comparison and record the resulting cost or model download. |
 | exclude-hyperframes-built-in-speech | HyperFrames built-in speech exclusion | excluded | Direct built-in TTS and raw-audio STT would bypass the shared gender and Groq-first routing rules. | HyperFrames may normalize an approved transcript, but provider selection stays in the shared speech routes. |
 | exclude-vertical-short | Automatic 9:16 crop exclusion | excluded | The user requires the original 16:9 composition and did not request reframing or a vertical variant. | Preserve source dimensions and framing; make any later format change an explicit, previewed decision. |
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_REFERENCES_EXAMPLE_PROCESSING_EVALUATION_MD_4DB522276E
@@ -534,7 +555,8 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | route_id | Tool or decision to assess |
 |---|---|
 | `stt-groq` | Formal STT first choice: Groq `whisper-large-v3-turbo`; assess upload permission, key, quota, network, and timestamps. |
-| `stt-faster-whisper` | Formal local fallback: faster-whisper `large-v3-turbo`; assess local model size, speed, and compute. |
+| `stt-whisperx` | Formal STT second choice (first local fallback) and the route for two or more speakers: WhisperX `large-v3-turbo` through `whisperx-python` (`transcribe_preferred.py --engine whisperx`, `--speakers on`); assess the shared runtime (`install_whisperx.sh --check`), the 1.2 GB alignment model download, and the Hugging Face token for speaker labels. Optional row: missing counts as `excluded`, so evaluations written before 2026-12-15 stay valid; new evaluations list it. |
+| `stt-faster-whisper` | Formal local fallback after WhisperX: faster-whisper `large-v3-turbo`; assess local model size, speed, and compute. |
 | `stt-whisper-cpp` | Explicit quick preview only; assess the local model and preview-quality tradeoff. |
 | `stt-macwhisper` | Final Whisper option or GUI/manual comparison; validate CLI entitlement and timestamp output. |
 | `stt-sensevoice` | Supplementary Chinese/Cantonese, emotion, and sound-event analysis only; not the timed final transcript. |
@@ -589,13 +611,13 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-hyperframes-measure` | HyperFrames `audio --json` (onsets, hits, loudness, silence on a file or the rendered film), `normalize-audio` (LUFS matching written into `data-volume`) and `beats` (beat grid for music cuts); local with the default `--quality local`. `audio --quality best` uploads to HeyGen and may bill: `excluded` unless the person approves. Record the measured targets (true peak, LUFS) in this row's reason. |
 | `render-hyperframes-cloud` | HyperFrames `cloud render` (HeyGen-hosted), `lambda render` (the person's AWS) and `cloudrun render` (the person's GCP). Each needs an account or billing and uploads the project. Default `excluded`; local `render` is the route. `selected` only after the person explicitly asks and approves the upload and cost, recorded in this row; sign-in, keys and one-time codes stay with the person. |
 | `share-hyperframes-review` | HyperFrames `share` (review links) and the legacy `publish`: upload the project or render to HeyGen and need `auth login`; `--public` opens it to anyone with the link. Default `excluded`; delivery is the local Studio URL or the rendered file. Any share is an outside publication that needs the person's explicit go-ahead and audience choice. |
-| `paid-hyperframes-auto` | HyperFrames `auto` (`read`, `parts`, `place`, `run`, …): turns a talking-head clip into a plan of on-screen effects written into `index.html`. `auto read` sends the clip's audio to HeyGen for a transcript when no transcript sits beside it, and `auto run` calls the HeyGen Auto service and the cut-outs on the person's plan, so it uploads and is billed. Default `excluded`; captions and emphasis come from the local routes (`stt-groq`/`stt-faster-whisper`, `caption-hyperframes-dynamic`, hand-placed effects). `selected` only after the person explicitly approves the upload and the cost, recorded in this row. |
+| `paid-hyperframes-auto` | HyperFrames `auto` (`read`, `parts`, `place`, `run`, …): turns a talking-head clip into a plan of on-screen effects written into `index.html`. `auto read` sends the clip's audio to HeyGen for a transcript when no transcript sits beside it, and `auto run` calls the HeyGen Auto service and the cut-outs on the person's plan, so it uploads and is billed. Default `excluded`; captions and emphasis come from the local routes (`stt-groq`/`stt-whisperx`/`stt-faster-whisper`, `caption-hyperframes-dynamic`, hand-placed effects). `selected` only after the person explicitly approves the upload and the cost, recorded in this row. |
 
 ### Upstream HyperFrames skills not installed (account, paid or overlapping)
 
 | route_id | Tool or decision to assess |
 |---|---|
-| `account-hyperframes-media-use` | Upstream HyperFrames `media-use` skill (not installed): `media-use resolve`/`generate` for the HeyGen music catalog, asset search, generated images, HeyGen voices, avatar video, HeyGen transcription and video cutouts. Needs a HeyGen sign-in (`hyperframes auth login`), spends HyperFrames credits and uploads prompts and media. Default `excluded`, since the local routes cover the job (`voice-female-route`/`voice-male-route`, `stt-groq`/`stt-faster-whisper`, `asset-background-removal`, `asset-sfx-cc0`, `hyperframes` `references/media-local.md`); `selected` only after the person explicitly approves the account, the credit cost and the upload, recorded in this row. Installing the skill is a maintainer decision, never a `skills update`. |
+| `account-hyperframes-media-use` | Upstream HyperFrames `media-use` skill (not installed): `media-use resolve`/`generate` for the HeyGen music catalog, asset search, generated images, HeyGen voices, avatar video, HeyGen transcription and video cutouts. Needs a HeyGen sign-in (`hyperframes auth login`), spends HyperFrames credits and uploads prompts and media. Default `excluded`, since the local routes cover the job (`voice-female-route`/`voice-male-route`, `stt-groq`/`stt-whisperx`/`stt-faster-whisper`, `asset-background-removal`, `asset-sfx-cc0`, `hyperframes` `references/media-local.md`); `selected` only after the person explicitly approves the account, the credit cost and the upload, recorded in this row. Installing the skill is a maintainer decision, never a `skills update`. |
 | `account-hyperframes-figma` | Upstream HyperFrames `figma` skill (not installed): Figma assets, colour and type tokens, components and motion brought into HyperFrames through `hyperframes figma`. Needs a `FIGMA_TOKEN` (motion also needs a Figma connector) and reads the person's Figma files. Default `excluded`, or `unavailable` without a token; the local alternative is frames or tokens the person exports. |
 | `overlap-hyperframes-slideshow` | Upstream HyperFrames `slideshow` skill and `hyperframes present` (not installed): live presentation decks with fragments, hotspots and presenter mode. Runs locally with no account, but overlaps `soil-html-deck`, which owns HTML decks in this setup. Default `excluded` for video work; a deck request goes to `soil-html-deck`. |
 | `paid-hyperframes-reverse-any-video` | Upstream HyperFrames `reverse-any-video` skill (not installed): rebuilds an existing video as an editable project and compares it frame by frame. Needs a paid HyperFrames Pro plan, re-shoots people on screen with HeyGen and defaults to `cloud render`, which uploads the project. Default `excluded`; local frame comparison of a port stays with `translate-remotion` / `verify-remotion-ssim` (`npx hyperframes diff`). |
@@ -754,6 +776,7 @@ OPTIONAL_ROUTE_IDS = (
     "paid-seedance-kie",
     "paid-magi2-kie",
     "paid-google-flow",
+    "stt-whisperx",   # 2026-12-15: second formal STT route; optional so earlier evaluations stay valid
 )
 ALLOWED_STATUSES = {
     "selected",
@@ -1085,7 +1108,8 @@ Copyright (c) 2026 mathruffian-dot；授權全文見同資料夾的 `LICENSE`。
 
 ## 本機和上游的差別
 
-- 聽寫：Groq 失敗或素材只能留在本機時改走 faster-whisper，結束代碼分得出額度、伺服器、
+- 聽寫：Groq 失敗或素材只能留在本機時改走 WhisperX、再來 faster-whisper（2026-12-15 起），
+  多人講者直接用 WhisperX 分辨說話者；結束代碼分得出額度、伺服器、
   請求格式與網路問題；key 只讀環境變數與 `~/.codex/secrets/groq_api_key`。
 - 剪輯：可變幀率用分數精確比對、先寫本機暫存再複製、黑畫面閘門、試剪樣本、沒有音軌就停、
   剪掉超過一半時提醒查證。
@@ -1104,8 +1128,8 @@ name: video-processing-automation
 description: "已有影片檔要處理成可上架影片包時使用：剪接、去靜音、字幕、BGM、封面、精華短片、打包。"
 metadata:
   short-description: YouTube/video processing automation workflow
-  version: "1.1.5"
-  last-updated: "2026-12-14"
+  version: "1.2.0"
+  last-updated: "2026-12-15"
 ---
 
 # Video Processing Automation
@@ -1229,7 +1253,9 @@ draft and final folders and document the route before writing files.
      （只讀格式、不連網、key 遮成前 4 碼；空值、多行沒有 `GROQ_API_KEY=` 那行、含空白換行都以
      結束代碼 5 停下。腳本只用 urllib 呼叫 API，不需要 `groq` 套件）；
    - if the Groq key is missing or invalid, do not block the current job:
-     fallback to faster-whisper and offer Groq key setup separately.
+     the router falls back to WhisperX (then faster-whisper); offer Groq key
+     setup separately. `bash "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/install_whisperx.sh" --check`
+     reports whether the shared WhisperX runtime (`whisperx-python`) is ready.
 2. Inspect input:
    - locate `raw/<video-id>/` or the user-provided video path，**先確認這次只有
      一支輸入影片**：資料夾裡有好幾支、或使用者給了多個檔案時，停下來問要處理
@@ -1273,21 +1299,29 @@ draft and final folders and document the route before writing files.
    - use Groq `whisper-large-v3-turbo` for formal transcription whenever the
      user/project has accepted cloud upload and the key is usable;
    - if the key is missing/invalid, the API/network/quota/model/upload fails, or
-     the media requires local-only handling, immediately fallback to
-     faster-whisper (`transcribe_local.py`) for the final SRT;
+     the media requires local-only handling (`--local-only`), the router goes to
+     WhisperX (`transcribe_whisperx.py` through `whisperx-python`; Apple silicon
+     MPS, word alignment), then faster-whisper (`transcribe_local.py`), for the
+     final SRT;
+   - two or more speakers (interview, podcast, meeting): `--speakers on` skips
+     Groq and lets WhisperX transcribe and label speakers in one run (SRT lines
+     start with「說話者 A：」, turns in `<out>.speakers.json`; needs the Hugging
+     Face token); `--speakers auto` probes first. Burned-in subtitles usually
+     want `--speakers off`;
    - when the user explicitly asks for a fast preview, use whisper.cpp
      (`transcribe_whisper_cli.py`) instead of the formal route;
    - use SenseVoice (`transcribe_sensevoice.py`) only as a Chinese/Cantonese
      cross-check or for emotion/audio-event tags;
    - keep MacWhisper (`transcribe_macwhisper.py`) as the last Whisper option or
-     GUI/manual comparison after Groq, faster-whisper, and whisper.cpp;
+     GUI/manual comparison after Groq, WhisperX, faster-whisper, and whisper.cpp;
    - do not download a local model without confirming the roughly 1.5 GB first
-     download;
+     download (WhisperX also fetches a 1.2 GB Chinese alignment model once);
    - 有較多人名、產品名時，把名詞清單寫成短文字檔，給路由器
-     `--prompt-file`；長檔案壓縮後仍超過 Groq 上限會改走本機 faster-whisper
-     （較慢）；
-   - report the actual engine used and any Groq fallback reason（`fallback=` 那行照抄；
-     429 是額度用完或太頻繁、5xx 是 Groq 伺服器端錯誤，兩者原因字串不同）。
+     `--prompt-file`；長檔案壓縮後仍超過 Groq 上限會改走本機 WhisperX
+     （再不行 faster-whisper）；
+   - report the actual engine used and every fallback reason（`fallback=` 那幾行照抄；
+     429 是額度用完或太頻繁、5xx 是 Groq 伺服器端錯誤，兩者原因字串不同；
+     WhisperX 失敗另有 `whisperx-…` 原因）。
 5. Clean transcript:
    - both formal engines retain word JSON and use `scripts/resegment.py`;
      路由器預設把轉錄的那支輸入檔當 `--audio` 傳給它做靜音留白（Arry
@@ -1554,6 +1588,8 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/mix_audio.py" 
 - `auto-editor --version` reports the maintained shared binary.
 - A Groq key is available (`transcribe_groq.py --check-key`, as in step 1) when
   using Groq STT.
+- `install_whisperx.sh --check` reports the shared WhisperX runtime ready
+  (`whisperx-python` and its installed whisperx) for the second formal route.
 - `audio-to-md-python -c "import faster_whisper"` works for faster-whisper.
 - `whisper-cli` and its local model work for whisper.cpp SRT.
 - `sensevoice-cli` and its two local GGUF models work for fast Chinese-focused
@@ -1639,7 +1675,11 @@ Only subtitle text may be edited.
 1. Formal transcription uses Groq Whisper first.
 2. If Groq is unavailable because the key is missing or invalid, the API,
    network, quota, model, or upload fails, or the source is explicitly
-   local-only, fall back immediately to faster-whisper.
+   local-only (`--local-only`), fall back immediately to WhisperX, then to
+   faster-whisper when WhisperX is not installed or fails.
+   Two or more speakers: `--speakers on` skips Groq and lets WhisperX
+   transcribe and label speakers in one run (`--speakers auto` probes first).
+   Burned-in subtitles usually keep the default `--speakers off`.
 3. Use whisper.cpp when the user explicitly asks for a fast preview.
 4. MacWhisper is the last Whisper option and its timestamps must be validated.
 5. SenseVoice is a supplementary language, emotion, and sound-event check. It
@@ -1691,13 +1731,13 @@ python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_gro
 ```
 
 長檔案：`transcribe_groq.py` 會先把超過 24 MB 的音訊壓成 16 kHz 單聲道
-32 kbps；壓完仍超過上限時以結束代碼 3 停止，路由器改走本機 faster-whisper
-（較慢，長片可能要跑很久），回報原因 `groq-file-too-large-after-compression`。
+32 kbps；壓完仍超過上限時以結束代碼 3 停止，路由器改走本機 WhisperX
+（再不行 faster-whisper），回報原因 `groq-file-too-large-after-compression`。
 要維持 Groq，就先把音訊切段再分批上傳。
 
 Groq 回 HTTP 429（請求太頻繁或免費額度用完）時結束代碼 7，路由器回報
 `groq-rate-limit-or-quota-http-429`；回 5xx（Groq 伺服器端出錯）時結束代碼 8，
-回報 `groq-server-error-http-5xx`。兩種都照全域路由改走本機 faster-whisper；
+回報 `groq-server-error-http-5xx`。兩種都照全域路由改走本機 WhisperX（再來 faster-whisper）；
 回報時照抄這個原因，使用者才分得出是額度問題（等額度恢復或升級方案）還是
 對方暫時故障（晚點再跑就好）。
 
@@ -1709,7 +1749,7 @@ Groq 回 HTTP 429（請求太頻繁或免費額度用完）時結束代碼 7，�
 不是額度錯誤或讀不到內容，才當成檔案太大（結束代碼 3）。
 
 專有名詞提示：把人名、產品名寫進一個 UTF-8 純文字檔，給路由器
-`--prompt-file <檔案>`，會傳給 Groq（`prompt`）、faster-whisper
+`--prompt-file <檔案>`，會傳給 Groq（`prompt`）、WhisperX 與 faster-whisper
 （`initial_prompt`）與 whisper.cpp（`--prompt`）；MacWhisper 介面沒有這個
 選項，會印出 `prompt_file=ignored`。沒給就維持各引擎原本的行為。提示檔保持
 簡短（一兩行名詞清單），太長會被引擎截斷。
@@ -1953,8 +1993,12 @@ SRT file may not exist yet.
 
 ## Local Fallback and Preview Routes
 
-Use faster-whisper when Groq is unavailable or the user requires local-only
-processing. Use the other local routes only for their explicit roles below.
+Groq unavailable or local-only material: the router goes to WhisperX
+(`transcribe_whisperx.py` through the shared `whisperx-python` runtime from
+`scripts/install_whisperx.sh`), then to faster-whisper. Prefer the router with
+`--local-only` (or `--engine whisperx` / `--engine faster-whisper` for one
+engine) over calling an engine script directly. Use the other local routes
+only for their explicit roles below.
 
 ### faster-whisper
 
@@ -2635,7 +2679,8 @@ not wanted. The video stream is copied without scaling, reframing, or cropping.
 | Route | Output | Cost/privacy | Best use |
 |---|---|---|---|
 | Groq Whisper | JSON with word + segment timestamps | Cloud; API quota/cost; uploads audio | Default formal route after upload consent |
-| faster-whisper | SRT | Local; Item 33 runtime | First fallback when Groq is unavailable or local-only |
+| WhisperX | word JSON + SRT, optional speaker labels | Local; `install_whisperx.sh` runtime (`whisperx-python`); Apple silicon MPS | First fallback when Groq is unavailable or local-only; the only route for `--speakers on` |
+| faster-whisper | SRT | Local; Item 33 runtime | Second fallback, after WhisperX |
 | whisper.cpp `whisper-cli` | SRT | Local; standalone q5 model | Explicit fast Apple Silicon preview |
 | SenseVoice | TXT + optional rich tags | Local; native q8 model | Chinese/Cantonese cross-check, emotion, and audio events |
 | MacWhisper | SRT + manual exports | Local; installed build/license | Last Whisper option and GUI/manual review |
@@ -2652,9 +2697,11 @@ python-tools-python \
   --allow-cloud --language auto --traditional
 ```
 
-The router attempts Groq first, falls back to faster-whisper, and uses
-MacWhisper only if both formal engines fail. Pass `--engine faster-whisper`
-for approved local-only material. The default local model is about 1.5 GB and
+The router attempts Groq first, falls back to WhisperX, then faster-whisper,
+and uses MacWhisper only if all three formal engines fail. Pass `--local-only`
+for material that must stay on this machine (WhisperX, then faster-whisper);
+pass `--speakers on` when two or more people speak (WhisperX with speaker
+labels, no Groq). The default local model is about 1.5 GB and
 may download on first use; confirm that download before starting it.
 
 For the standalone whisper.cpp route:
@@ -2728,7 +2775,8 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/setup.md" <<'
 | ffmpeg / ffprobe | Audio/video processing | `ffmpeg -version` |
 | auto-editor 31.4.0+ | Silence removal | `auto-editor --version` |
 | Groq API key | Cloud Whisper STT（腳本用 urllib 直接呼叫 API，不需要 `groq` 套件） | 見下方〈Environment Checks〉的 key 檢查，不印出 key |
-| First fallback faster-whisper | Local-only final SRT through the audio-to-md runtime | `audio-to-md-python -c "import faster_whisper"` |
+| First fallback WhisperX | Local final SRT with word alignment, optional speaker labels (`--speakers on`) | `bash scripts/install_whisperx.sh --check` |
+| Second fallback faster-whisper | Local-only final SRT through the audio-to-md runtime | `audio-to-md-python -c "import faster_whisper"` |
 | whisper.cpp CLI | Fast local preview SRT with a standalone q5 model | `whisper-cli --help` |
 | SenseVoice | Chinese/Cantonese cross-check, emotion, and audio tags | `sensevoice-cli --help` |
 | MacWhisper | Optional local GUI/CLI comparison; entitlement depends on installed build/license | `macwhisper-cli --help` |
@@ -2743,8 +2791,9 @@ whisper.cpp（Homebrew `whisper-cpp` 與 q5 模型）, SenseVoice, and optional 
 代表有缺；python-tools `bin` 裡的轉接指令 `ffmpeg`、`ffprobe`、`whisper-cli`、`sensevoice-cli`、`macwhisper-cli`
 也算缺：該有卻不在的印 `missing`；不是一般檔案、沒有執行權限、讀不到、找不到 `exec "…"` 那一行，或指到自己、別的轉接、不存在或不能執行的程式，印 `broken`。不帶參數重跑安裝就會重寫；程式是自己移除的就把轉接刪掉。轉接也要指到安裝步驟會用的那支程式。ffmpeg 轉接壞掉時不跑濾鏡檢查；濾鏡檢查最多等 20 秒（`VIDEO_TOOLS_CHECK_TIMEOUT` 可改，只收 1 以上的整數秒，其他值印 warn 後照 20 秒），時間到連它開的子行程一起結束，程式或轉接繞回自己、等不到回應時記成 `broken`，不會一直卡住），`--help` 看用法；不帶參數才會真的安裝與下載，其他參數（含空字串、一次給兩個）一律以結束代碼 2 停下
 （2026-12-14 以前任何參數都會直接開始跑 Homebrew）。 Install the `audio-to-md`
-runtime with Item 33 when faster-whisper is needed. Do not create a
-project-local venv for these shared tools.
+runtime with Item 33 when faster-whisper is needed, and run
+`scripts/install_whisperx.sh` for the shared WhisperX runtime (`whisperx-python`,
+`--check` is read-only). Do not create a project-local venv for these shared tools.
 
 ## Codex Sandbox Notes
 
@@ -2786,7 +2835,7 @@ Do not commit either value.
 
 Formal transcription is Groq-first after the user/project has accepted cloud
 upload. If the key is missing/invalid or the API, network, quota, model, or
-upload fails, immediately use faster-whisper. Use whisper.cpp for an explicitly
+upload fails, immediately use WhisperX, then faster-whisper. Use whisper.cpp for an explicitly
 requested fast preview and keep MacWhisper last. Do not download a missing local
 model during fallback without confirming the download size.
 
@@ -2843,6 +2892,7 @@ ffprobe -version
 auto-editor --version
 magick -version
 python-tools-python -c "import elevenlabs; print('elevenlabs adapter ok')"  # 只有旁白走 ElevenLabs 才需要
+bash "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/install_whisperx.sh" --check  # WhisperX route
 audio-to-md-python -c "import faster_whisper; print('local whisper ok')"  # optional Item 33 route
 whisper-cli --help
 sensevoice-cli --help
@@ -2900,7 +2950,7 @@ Use this reference after a long video already has:
 - 清字與專有名詞確認只對切出來的 `short.srt` 做，步驟和長片一樣：`apply_vocab.py` 寫
   `short.vocab.srt` → 清字寫 `short.cleaned.srt` → 確認表給使用者 → `short.clean.srt`，
   再跑 `validate_srt.py --raw short.vocab.srt --clean short.clean.srt --video short.mp4`。
-- 原片很長時音檔大，Groq 會先壓縮；壓完仍超過上限就改走本機 faster-whisper（較慢）。
+- 原片很長時音檔大，Groq 會先壓縮；壓完仍超過上限就改走本機 WhisperX（再不行 faster-whisper）。
 
 ## 完整教學片段（不是短影音）
 
@@ -3305,8 +3355,9 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/references/stt-route-gui
 
 | 路線 | 主要輸出 | 優勢 | 限制 | 定位 |
 | --- | --- | --- | --- | --- |
-| Groq Whisper | JSON／SRT pipeline | 雲端速度快，可取得 word + segment timestamps | 音訊會上傳且受 API 價格／額度影響 | 正式轉錄第一順位 |
-| faster-whisper `large-v3-turbo` | SRT | 分段與時間碼適合正式字幕；沿用既有 audio-to-md runtime | 在 Apple M2 CPU 上較慢 | Groq 無法使用時的第一備援 |
+| Groq Whisper | JSON／SRT pipeline | 雲端速度快，可取得 word + segment timestamps | 音訊會上傳且受 API 價格／額度影響；免費方案每小時只有 1,800 秒音訊 | 正式轉錄第一順位 |
+| WhisperX `large-v3-turbo` | word JSON（wav2vec2 逐字對齊）＋SRT；可加說話者 | Apple 晶片用 MPS 約 21 倍速、字錯率最低一級；同一次可做說話者分辨 | 共用 runtime 約 1 GB，第一次另下載中文對齊模型約 1.2 GB；說話者分辨要 Hugging Face token | Groq 無法使用或 local-only 時的第一備援；兩位以上說話者直接用它 |
+| faster-whisper `large-v3-turbo` | SRT | 分段與時間碼適合正式字幕；沿用既有 audio-to-md runtime | 只用 CPU，約 4 倍速 | WhisperX 也失敗時的第二備援 |
 | whisper.cpp `large-v3-turbo-q5_0` | SRT | Apple Silicon Metal 加速、啟動快、模型較小 | q5 量化可能有輕微精度損失 | 明確要求快速預覽時使用 |
 | SenseVoice Small q8 | TXT + 語言／情緒／事件標籤 | 中文、粵語快，能做 Whisper 沒有的語音理解 | 目前 pinned native runtime 沒有可用的 SRT 時間碼 | 中文校對與內容分析 |
 | MacWhisper | SRT／多種匯出 | GUI 與目前可用的 `mw` CLI | 授權依安裝狀態；本次時間碼需額外驗證 | Whisper 路線最後選項 |
@@ -3396,20 +3447,73 @@ MPS 版另有逐字時間碼失敗、英文空白與混合語言退化問題。�
 有台灣口音、英文專有名詞與現場噪音的真人素材，建立人工校正稿，再比較錯字、
 漏字、專有名詞、時間碼與耗時。
 
+## 2026-12-15 真人素材實測與順序調整
+
+一個 YouTube 字幕專案用 3 支有創作者手動字幕的影片（合計 33 分鐘）當標準答案，
+四個引擎都用 large-v3-turbo、不給名詞提示：
+
+| 引擎 | 倍速 | 字錯率 |
+| --- | ---: | ---: |
+| MacWhisper | 18.4× | 5.0% |
+| WhisperX（Apple 晶片 MPS float16） | 21.3×（只算轉錄） | 5.1% |
+| WhisperX（CPU int8） | 3.8× | 5.1% |
+| faster-whisper（CPU int8） | 3.8× | 7.9% |
+| Groq | 157×（單次） | 8.8% |
+
+使用者因此把正式順序改成 Groq → WhisperX → faster-whisper → MacWhisper，並指定兩位以上
+說話者時不經過 Groq，直接用 WhisperX 一次完成轉錄與說話者分辨（2026-12-15）。WhisperX
+轉錄在 Apple 晶片預設走 CTranslate2 的 MPS 後端（實驗性，失敗自動改 CPU int8）；同 3 支影片
+MPS 與 CPU 的字錯率相同（5.06% 對 5.08%），速度快約 5.6 倍。
+
 ## 選擇規則
 
 1. 正式轉錄一律先用 Groq Whisper；既有使用者／專案雲端上傳同意可沿用，
    沒有既有決定時只確認一次。
 2. Groq 因缺少或無效 key、API／網路／額度／模型／上傳失敗而無法使用，
-   或素材明確要求 local-only 時，立即改用 faster-whisper，再用
-   `convert_srt_traditional.py` 轉繁中；不要反覆重試 Groq。
-3. 明確要求快速預覽時使用 whisper.cpp；它不是正式轉錄失敗後取代
-   faster-whisper 的一般路線。
-4. 要中文／粵語交叉校對、情緒或聲音事件時另跑 SenseVoice；它是補充分析，
+   或素材明確要求 local-only（`--local-only`）時，立即改用 WhisperX；
+   WhisperX 不能用（runtime 沒裝、對齊模型沒有這個語言、轉錄失敗）再改
+   faster-whisper，最後才是 MacWhisper。結果都會轉繁中；不要反覆重試 Groq。
+   斷網時 WhisperX 自動改用本機快取的模型（`HF_HUB_OFFLINE=1`）。
+3. 兩位以上說話者（訪談、對談、會議、Podcast）：`--speakers on` 不經過 Groq，
+   WhisperX 同一次做轉錄與說話者分辨，SRT 每段前加「說話者 A：」，說話者時間段另存
+   `<輸出>.speakers.json`；WhisperX 失敗就停下回報，不改走沒有說話者的引擎。
+   不確定有幾位時用 `--speakers auto`：先只做說話者分辨（約音訊長度的 7%），
+   有兩位以上主要說話者（各自說話時間 ≥ 全部的 3% 且 ≥ 10 秒）才照 `on` 走。
+   燒進畫面的字幕通常不要說話者前綴，用預設 `--speakers off`。
+4. 明確要求快速預覽時使用 whisper.cpp；它不是正式轉錄失敗後取代
+   WhisperX、faster-whisper 的一般路線。
+5. 要中文／粵語交叉校對、情緒或聲音事件時另跑 SenseVoice；它是補充分析，
    不在 Whisper 優先序內，也不要把其 TXT 冒充 SRT。
-5. MacWhisper 是 Whisper 路線的最後選項。使用前驗證本機 `mw --help`，
+6. MacWhisper 是 Whisper 路線的最後選項。使用前驗證本機 `mw --help`，
    輸出仍須做繁中轉換與時間碼驗證。
-6. 每次交付都記錄實際引擎；若發生 fallback，同時記錄 Groq 失敗原因。
+7. 每次交付都記錄實際引擎；若發生 fallback，同時記錄每一段的失敗原因
+   （`fallback=` 那幾行）。
+
+## 檢查工具改用 WhisperX（`whisperx_client.py`）
+
+程式裡直接 `from faster_whisper import WhisperModel` 做檢查的工具（挑配音、自審、唱詞核對），用 `scripts/whisperx_client.py`
+換成 WhisperX，不必在那個環境安裝 WhisperX：`WhisperXFirst(建立 faster-whisper 的函式)` 的 `transcribe()` 呼叫方式不變，
+WhisperX 不能用時改走 faster-whisper 並印 `[asr] fallback=faster-whisper reason=…`。目前用在 `media-asset-kit`
+（`film_mac`、`vc_swap_mac.py`）與 `local-ai-short-film`（`groq_pick.py`）。換之前先確認三件事，有一項就不換：
+
+- 用到逐字機率（`word.probability`）、`no_speech_prob` 當門檻：WhisperX 沒有這些值。
+- 照最後一個字的結束時間裁音檔：WhisperX 給的偏早。
+- 把模型物件交給 stable-ts 之類的工具做對齊。
+
+換完用同一批有原稿的音檔（含念錯、漏字、純配樂）比過與不過，再相信原本的門檻。
+
+## WhisperX 共用 runtime
+
+- 安裝與檢查：`bash scripts/install_whisperx.sh`（建立 `{{CODEX_HOME}}/whisperx/.venv`，Python 3.12
+  ——whisperx 還不支援 3.14，這是相容上限——裝安裝當下最新版 whisperx，連帶 torch 與 pyannote；
+  寫入 `whisperx-python` 到共用 python-tools bin）；`--check` 只讀檢查、印出實際版本。
+  WhisperX 改版後若轉錄或說話者分辨壞掉，路由會自動退到 faster-whisper（`--speakers on` 則停下回報）。venv 每台電腦各自重建，不進 Drive、chezmoi、Git 或 LazyPack。
+- 模型第一次用時下載到 Hugging Face 快取：large-v3-turbo（和 faster-whisper 共用）、該語言的
+  wav2vec2 對齊模型（中文約 1.2 GB）、說話者分辨 `pyannote/speaker-diarization-community-1`
+  （要先在 Hugging Face 同意條款）。token 只讀 `HF_TOKEN` 或 `{{CODEX_HOME}}/secrets/huggingface_api_key`，不印出。
+- `whisperx-python` 會關掉 pyannote 的匿名使用統計（`PYANNOTE_METRICS_ENABLED=0`）。
+- 啟動時會印 torchcodec 找不到 FFmpeg 動態函式庫的警告：WhisperX 用 ffmpeg 指令解碼後把波形交給
+  pyannote，不經 torchcodec，可以忽略。
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_REFERENCES_STT_ROUTE_GUIDE_MD_34B007D358
 
 # video-processing-automation/references/vocabulary.example.md
@@ -6198,6 +6302,193 @@ log "optional video tools installed"
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_INSTALL_OPTIONAL_VIDEO_TOOLS_SH_D4398C6F8B
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/install_optional_video_tools.sh"
 
+# video-processing-automation/scripts/install_whisperx.sh
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/install_whisperx.sh")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/install_whisperx.sh" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_INSTALL_WHISPERX_SH_6ABACD0DC5'
+#!/usr/bin/env bash
+# Shared WhisperX runtime for Codex, Claude Code and AntiGravity: one local venv plus the
+# `whisperx-python` wrapper in the shared python-tools bin, like audio-to-md-python.
+# The venv is rebuilt on every computer and never goes into Google Drive, chezmoi, Git or LazyPack.
+set -euo pipefail
+
+CODEX_HOME="${CODEX_HOME:-$HOME/.codex}"
+PYTHON_TOOLS_HOME="${PYTHON_TOOLS_HOME:-$CODEX_HOME/python-tools}"
+WHISPERX_HOME="${WHISPERX_HOME:-$CODEX_HOME/whisperx}"
+# The newest whisperx is installed (LazyPack installs never pin package versions).
+WHISPERX_SPEC="${WHISPERX_SPEC:-whisperx}"
+# Python compatibility ceiling: whisperx supports Python 3.10-3.13 (not 3.14 yet); 3.12 was tested on Apple silicon.
+WHISPERX_PYTHON_SERIES="${WHISPERX_PYTHON_SERIES:-3.12}"
+HF_TOKEN_FILE="${HF_TOKEN_FILE:-$CODEX_HOME/secrets/huggingface_api_key}"
+VENV="$WHISPERX_HOME/.venv"
+WRAPPER="$PYTHON_TOOLS_HOME/bin/whisperx-python"
+
+log() {
+  printf '[whisperx] %s\n' "$*"
+}
+
+usage() {
+  cat <<'USAGE'
+Usage: install_whisperx.sh [--check | --help]
+
+  (no option)  Create or update $CODEX_HOME/whisperx/.venv with uv (Python 3.12), install or
+               upgrade the newest whisperx (with torch and pyannote; about 1 GB), check the import,
+               then write the whisperx-python wrapper to $PYTHON_TOOLS_HOME/bin.
+  --check      Read-only: report the venv, the installed WhisperX version, the wrapper and whether
+               the Hugging Face token file for speaker diarization exists (never its content).
+               Exit 0 when the runtime and wrapper are ready, 1 otherwise.
+  --help, -h   Show this help.
+
+Models download on first use into the Hugging Face cache (~/.cache/huggingface):
+large-v3-turbo (about 1.5 GB, shared with faster-whisper), the wav2vec2 alignment model of the
+language (Chinese about 1.2 GB) and pyannote/speaker-diarization-community-1 (needs the token
+and the model's terms accepted on huggingface.co).
+USAGE
+}
+
+# Minor series ("3.12") recorded in the venv's pyvenv.cfg; empty when there is none.
+venv_series() {
+  local cfg="$VENV/pyvenv.cfg" line version
+  [ -f "$cfg" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      version_info*|version*)
+        version="${line#*=}"
+        version="${version// /}"
+        printf '%s\n' "$(printf '%s' "$version" | cut -d. -f1-2)"
+        return 0
+        ;;
+    esac
+  done < "$cfg"
+}
+
+installed_version() {
+  [ -x "$VENV/bin/python" ] || return 0
+  "$VENV/bin/python" -c 'import importlib.metadata as m; print(m.version("whisperx"))' 2>/dev/null || true
+}
+
+wrapper_target() {
+  local line path
+  [ -f "$WRAPPER" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      exec\ \"*\"\ \"\$@\")
+        path="${line#exec \"}"
+        path="${path%\" \"\$@\"}"
+        printf '%s\n' "$path"
+        return 0
+        ;;
+    esac
+  done < "$WRAPPER"
+}
+
+check_runtime() {
+  local problems=0 version target series
+  series="$(venv_series)"
+  if [ -x "$VENV/bin/python" ]; then
+    log "ok       venv $VENV (Python ${series:-unknown})"
+  else
+    log "missing  venv $VENV"
+    problems=$((problems + 1))
+  fi
+  version="$(installed_version)"
+  if [ -n "$version" ]; then
+    log "ok       whisperx $version"
+  else
+    log "missing  whisperx in $VENV"
+    problems=$((problems + 1))
+  fi
+  target="$(wrapper_target)"
+  if [ ! -e "$WRAPPER" ]; then
+    log "missing  wrapper $WRAPPER"
+    problems=$((problems + 1))
+  elif [ ! -x "$WRAPPER" ]; then
+    log "broken   wrapper is not executable: $WRAPPER"
+    problems=$((problems + 1))
+  elif [ -z "$target" ] || ! [ "$target" -ef "$VENV/bin/python" ]; then
+    log "broken   wrapper forwards to '${target:-nothing}', expected $VENV/bin/python"
+    problems=$((problems + 1))
+  else
+    log "ok       wrapper whisperx-python -> $target"
+  fi
+  if [ -s "$HF_TOKEN_FILE" ]; then
+    log "ok       Hugging Face token file exists (speaker diarization)"
+  else
+    log "absent   Hugging Face token file $HF_TOKEN_FILE (only --speakers on|auto needs it, not counted)"
+  fi
+  log "check done: $problems problem(s)"
+  [ "$problems" -eq 0 ]
+}
+
+write_wrapper() {
+  local temp
+  mkdir -p "$PYTHON_TOOLS_HOME/bin"
+  case "$VENV" in
+    *'$'* | *'`'* | *'\'* | *'"'*)
+      log "not writing wrapper: the venv path has \$, \`, \\ or a quote: $VENV"
+      return 1
+      ;;
+  esac
+  temp="$PYTHON_TOOLS_HOME/bin/.whisperx-python.new.$$"
+  cat > "$temp" <<SH
+#!/usr/bin/env bash
+set -euo pipefail
+# pyannote sends anonymous usage metrics unless this is 0; keep diarization runs local.
+export PYANNOTE_METRICS_ENABLED="\${PYANNOTE_METRICS_ENABLED:-0}"
+export HF_HUB_DISABLE_TELEMETRY="\${HF_HUB_DISABLE_TELEMETRY:-1}"
+exec "$VENV/bin/python" "\$@"
+SH
+  chmod 755 "$temp"
+  if [ -L "$WRAPPER" ]; then rm -f "$WRAPPER"; fi
+  mv -f "$temp" "$WRAPPER"
+  log "wrapper written: $WRAPPER"
+}
+
+install_runtime() {
+  local series
+  if ! command -v uv >/dev/null 2>&1; then
+    echo "uv is required (brew install uv, or LazyPack Item 34)." >&2
+    exit 1
+  fi
+  series="$(venv_series)"
+  if [ -n "$series" ] && [ "$series" != "$WHISPERX_PYTHON_SERIES" ]; then
+    echo "$VENV was made with Python $series, not $WHISPERX_PYTHON_SERIES." >&2
+    echo "Move it to the Trash first (trash \"$VENV\"), then run this script again." >&2
+    exit 1
+  fi
+  uv python install "$WHISPERX_PYTHON_SERIES"
+  mkdir -p "$WHISPERX_HOME"
+  uv venv --python "$WHISPERX_PYTHON_SERIES" --allow-existing "$VENV"
+  uv pip install --python "$VENV/bin/python" --upgrade "$WHISPERX_SPEC"
+  # the import check hides the same known-harmless torchcodec warning that transcribe_whisperx.py hides
+  PYANNOTE_METRICS_ENABLED=0 PYTHONWARNINGS="ignore::UserWarning" "$VENV/bin/python" -c '
+import importlib.metadata as m
+import torch, whisperx  # noqa: F401
+from whisperx.diarize import DiarizationPipeline  # noqa: F401
+print("import ok whisperx", m.version("whisperx"), "torch", torch.__version__,
+      "mps", torch.backends.mps.is_available())
+'
+  write_wrapper
+}
+
+if [ "$#" -gt 1 ]; then
+  echo "Too many arguments: only one of --check or --help is allowed" >&2
+  usage >&2
+  exit 2
+fi
+if [ "$#" -eq 1 ]; then
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --check) if check_runtime; then exit 0; else exit 1; fi ;;
+    *) echo "Unknown option: '$1'" >&2; usage >&2; exit 2 ;;
+  esac
+fi
+
+install_runtime
+check_runtime
+log "WhisperX runtime installed"
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_INSTALL_WHISPERX_SH_6ABACD0DC5
+chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/install_whisperx.sh"
+
 # video-processing-automation/scripts/make_vertical.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/make_vertical.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/make_vertical.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_MAKE_VERTICAL_PY_8CED7658D1'
@@ -7088,6 +7379,8 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/resegment.py" <<
   4. 給 --audio（同一條時間軸的音訊或影片）時用 ffmpeg silencedetect 做靜音留白：
      一段講完後的真實停頓裡不顯示下一段，等聲音回來才出現；每段的結束時間不往前縮。
      沒有逐字時間（只有 segment）時不做，避免把下一段挪到幾乎消失。
+  5. words 帶 speaker（WhisperX 說話者分辨）時，換人一定換段；加 --speaker-labels 時每段字幕前面
+     加上說話者（「說話者 A：…」），代號對照用 JSON 的 speaker_labels。
 """
 import argparse
 import json
@@ -7109,6 +7402,12 @@ ALL_PUNCT = STRONG_PUNCT | WEAK_PUNCT
 FILLER_WORDS = {"好", "嗯", "欸", "誒", "對", "來", "喔", "哦", "OK", "Ok", "ok",
                 "So", "so", "Well", "well", "Okay", "okay", "Right", "right"}
 MAX_JOIN_GAP = 0.6
+
+
+def speaker_changes(before, after) -> bool:
+    """兩個 word 都帶 speaker 而且不同人：一定要換段。沒有 speaker 的 JSON 一律回 False。"""
+    first, second = before.get("speaker"), after.get("speaker")
+    return first is not None and second is not None and first != second
 
 
 def ms_tc(s: float) -> str:
@@ -7182,7 +7481,7 @@ def merge_orphan_sentence_tails(chunks):
         if current_chunk[0]["start"] - chunks[chunk_index - 1][-1]["end"] > MAX_JOIN_GAP:
             chunk_index += 1
             continue
-        if last_char(chunks[chunk_index - 1]) in ALL_PUNCT:
+        if last_char(chunks[chunk_index - 1]) in ALL_PUNCT or speaker_changes(chunks[chunk_index - 1][-1], current_chunk[0]):
             chunk_index += 1
             continue
 
@@ -7224,7 +7523,7 @@ def resegment(words, segments):
     i = 0
     while i < len(words):
         w = words[i]
-        if buf and w["start"] - buf[-1]["end"] > MAX_JOIN_GAP:
+        if buf and (w["start"] - buf[-1]["end"] > MAX_JOIN_GAP or speaker_changes(buf[-1], w)):
             chunks.append(buf)
             buf = []
         buf.append(w)
@@ -7292,7 +7591,8 @@ def resegment(words, segments):
     # 剩餘
     if buf:
         # 尾巴太短（<3 字）併入前一段
-        if chunks and char_count(buf) < 3 and buf[0]["start"] - chunks[-1][-1]["end"] <= MAX_JOIN_GAP:
+        if (chunks and char_count(buf) < 3 and buf[0]["start"] - chunks[-1][-1]["end"] <= MAX_JOIN_GAP
+                and not speaker_changes(chunks[-1][-1], buf[0])):
             chunks[-1].extend(buf)
         else:
             chunks.append(buf)
@@ -7462,6 +7762,31 @@ def apply_silence_gaps(entries, first_word_ends, audio: Path, silence_db: int, s
     return entries
 
 
+def chunk_speaker(buf):
+    """一段字幕裡說最久的那位（換人就換段，所以通常只有一位）。"""
+    totals = {}
+    for word in buf:
+        if word.get("speaker"):
+            totals[word["speaker"]] = totals.get(word["speaker"], 0.0) + max(0.0, word["end"] - word["start"])
+    return max(totals, key=totals.get) if totals else None
+
+
+def speaker_label_names(speakers, labels=None):
+    """代號 → 顯示名稱：JSON 有 speaker_labels 就照它，沒有就依出場順序取「說話者 A／B／C」。"""
+    names = dict(labels or {})
+    for speaker in speakers:
+        if speaker and speaker not in names:
+            names[speaker] = f"說話者 {chr(65 + len(names))}" if len(names) < 26 else f"說話者 {len(names) + 1}"
+    return names
+
+
+def with_speaker_prefix(text: str, name) -> str:
+    if not name:
+        return text
+    separator = "：" if any(not ch.isascii() for ch in name) else ": "
+    return f"{name}{separator}{text}"
+
+
 def write_srt(entries, out: Path) -> None:
     """寫出 SRT，並對時間碼做單調化（避免段間重疊）。"""
     lines = []
@@ -7496,6 +7821,8 @@ def main() -> int:
                     help=f"到這個字數遇到逗號就切（預設 {SOFT_CHARS}）")
     ap.add_argument("--max-dur", type=edit_plan.seconds_argument, default=MAX_DUR, help=f"每段最長秒數（預設 {MAX_DUR}）")
     ap.add_argument("--min-dur", type=edit_plan.seconds_argument, default=MIN_DUR, help=f"每段最短秒數（預設 {MIN_DUR}）")
+    ap.add_argument("--speaker-labels", action="store_true",
+                    help="每段字幕前加說話者（JSON 要有 WhisperX 說話者分辨的 speaker 欄位）")
     args = ap.parse_args()
     # the defaults are tuned for Chinese; English needs longer lines (references/audio-subtitle.md)
     MAX_CHARS, SOFT_CHARS, MAX_DUR, MIN_DUR = args.max_chars, args.soft_chars, args.max_dur, args.min_dur
@@ -7519,16 +7846,26 @@ def main() -> int:
         entries = [
             (float(s["start"]), float(s["end"]), s["text"].strip()) for s in segments
         ]
+        entry_speakers = [s.get("speaker") for s in segments]
     else:
         chunks = resegment(words, segments)
         entries = [chunk_to_entry(c) for c in chunks]
         first_word_ends = [float(chunk[0]["end"]) for chunk in chunks]
+        entry_speakers = [chunk_speaker(chunk) for chunk in chunks]
 
     all_text_in = re.sub(r"\s+", "", "".join(word["word"] for word in words))
     all_text_out = re.sub(r"\s+", "", "".join(entry[2] for entry in entries))
     if words and all_text_in != all_text_out:
         print("[ERR] 切段前後文字不同，拒絕寫入字幕（逐字 JSON 的文字和段落對不上）", file=sys.stderr)
         return 1
+
+    if args.speaker_labels:
+        if not any(entry_speakers):
+            print("[ERR] --speaker-labels 需要帶 speaker 的逐字 JSON（WhisperX 說話者分辨），這份沒有", file=sys.stderr)
+            return 1
+        names = speaker_label_names(entry_speakers, data.get("speaker_labels"))
+        entries = [(start, end, with_speaker_prefix(text, names.get(speaker)))
+                   for (start, end, text), speaker in zip(entries, entry_speakers)]
 
     if args.audio:
         entries = apply_silence_gaps(entries, first_word_ends, args.audio, args.silence_db, args.silence_dur)
@@ -9708,11 +10045,17 @@ chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_ma
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_preferred.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_preferred.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_TRANSCRIBE_PREFERRED_PY_BDE428C623'
 #!/usr/bin/env python3
-"""Create SRT with the preferred shared STT route and explicit preview overrides."""
+"""Create SRT with the preferred shared STT route and explicit preview overrides.
+
+正式路線：Groq → WhisperX → faster-whisper → MacWhisper（2026-12-15 起）。
+兩位以上說話者（--speakers on）不經過 Groq，直接用 WhisperX 一次完成轉錄與說話者分辨；
+--speakers auto 先用 WhisperX 的說話者分辨探一次，有兩位以上主要說話者才這樣走。
+"""
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 import shlex
@@ -9744,6 +10087,50 @@ def groq_failure_reason(code: int, env: dict[str, str] | None = None) -> str:
             return "groq-network-blocked-by-agent-sandbox"
         return "groq-network-unreachable-offline-or-sandbox-blocked"
     return GROQ_EXIT_REASONS.get(code, f"groq-exit-{code}")
+
+
+# transcribe_whisperx.py 的結束代碼 → 改走下一個引擎時回報的原因
+WHISPERX_EXIT_REASONS = {
+    2: "whisperx-bad-input",
+    3: "whisperx-runtime-missing-run-install_whisperx.sh",
+    4: "whisperx-transcribe-failed",
+    5: "whisperx-align-failed-no-align-model-for-language",
+    6: "whisperx-hf-token-missing",
+    7: "whisperx-diarize-failed-check-model-terms-or-network",
+}
+WHISPERX_RUNTIME_MISSING = 3
+# 跟 install_whisperx.sh 寫的位置一致：PATH 沒載入共用 env loader 時也找得到
+WHISPERX_PYTHON_FALLBACKS = (
+    Path.home() / ".local" / "share" / "agent-tools" / "python-tools" / "bin" / "whisperx-python",
+    Path.home() / ".codex" / "python-tools" / "bin" / "whisperx-python",
+)
+# --speakers auto：說話時間至少佔全部的這個比例、而且至少這麼多秒，才算一位主要說話者
+MAIN_SPEAKER_SHARE = 0.03
+MAIN_SPEAKER_SECONDS = 10.0
+
+
+def whisperx_failure_reason(code: int) -> str:
+    if code >= POST_STEP_FAILED:
+        return f"whisperx-ok-post-step-failed-exit-{code - POST_STEP_FAILED}"
+    return WHISPERX_EXIT_REASONS.get(code, f"whisperx-exit-{code}")
+
+
+def find_whisperx_python() -> str | None:
+    found = shutil.which("whisperx-python")
+    if found:
+        return found
+    return next((str(path) for path in WHISPERX_PYTHON_FALLBACKS if path.is_file() and os.access(path, os.X_OK)), None)
+
+
+def main_speaker_count(turns: list[dict], min_share: float = MAIN_SPEAKER_SHARE,
+                       min_seconds: float = MAIN_SPEAKER_SECONDS) -> int:
+    """說話時間夠多的說話者有幾位；只講一兩句的（笑聲、片頭配音、分辨誤差）不算。"""
+    totals: dict[str, float] = {}
+    for turn in turns:
+        totals[turn["speaker"]] = totals.get(turn["speaker"], 0.0) + max(0.0, float(turn["end"]) - float(turn["start"]))
+    speech = sum(totals.values())
+    threshold = max(min_seconds, speech * min_share)
+    return sum(1 for seconds in totals.values() if seconds >= threshold)
 
 
 def prompt_args(args: argparse.Namespace) -> list[str]:
@@ -9858,6 +10245,7 @@ def resegment_route(args: argparse.Namespace) -> int:
             "--out",
             str(args.out),
             *silence_audio_args(args),
+            *(["--speaker-labels"] if getattr(args, "speakers", "off") == "on" else []),
         ],
         args.dry_run,
     )
@@ -9890,6 +10278,79 @@ def faster_whisper_route(args: argparse.Namespace) -> int:
     post = resegment_route(args)
     # 聽寫本身成功、只是後段（簡轉繁／斷句）失敗：加上 POST_STEP_FAILED，main() 才不會說成「聽寫失敗」
     return POST_STEP_FAILED + post_step_code(post) if post else 0
+
+
+def speaker_count_args(args: argparse.Namespace) -> list[str]:
+    values = []
+    if getattr(args, "min_speakers", None):
+        values += ["--min-speakers", str(args.min_speakers)]
+    if getattr(args, "max_speakers", None):
+        values += ["--max-speakers", str(args.max_speakers)]
+    return values
+
+
+def whisperx_route(args: argparse.Namespace, turns_json: Path | None = None) -> int:
+    """WhisperX 轉錄＋逐字對齊；--speakers on 時同一次做說話者分辨（turns_json 給了就沿用探測結果）。"""
+    whisperx_python = find_whisperx_python()
+    if whisperx_python is None:
+        if not args.dry_run:
+            print("[WARN] 找不到 whisperx-python：用 video-processing-automation/scripts/install_whisperx.sh 安裝",
+                  file=sys.stderr)
+            return WHISPERX_RUNTIME_MISSING
+        whisperx_python = "whisperx-python"
+    command = [
+        whisperx_python,
+        str(SCRIPT_DIR / "transcribe_whisperx.py"),
+        str(args.input),
+        "--out",
+        str(args.raw_json),
+        "--model",
+        args.local_model,
+        "--language",
+        args.language,
+        *prompt_args(args),
+    ]
+    if getattr(args, "speakers", "off") == "on":
+        command += ["--diarize", "--speakers-json", str(args.speakers_json)]
+        command += ["--turns-json", str(turns_json)] if turns_json else speaker_count_args(args)
+    result = run_command(command, args.dry_run)
+    if result:
+        return result
+    post = resegment_route(args)
+    return POST_STEP_FAILED + post_step_code(post) if post else 0
+
+
+def speaker_probe(args: argparse.Namespace) -> tuple[str, Path | None]:
+    """--speakers auto：先只做說話者分辨（Apple 晶片約音訊長度的 7%），回傳 ("multi"|"single"|"skipped", 時間段檔)。"""
+    whisperx_python = find_whisperx_python()
+    if whisperx_python is None and not args.dry_run:
+        print("speakers_probe=skipped reason=whisperx-runtime-missing")
+        return "skipped", None
+    probe_json = args.speakers_json.with_name(args.speakers_json.stem + ".probe.json")
+    command = [
+        whisperx_python or "whisperx-python",
+        str(SCRIPT_DIR / "transcribe_whisperx.py"),
+        str(args.input),
+        "--diarize-only",
+        "--speakers-json",
+        str(probe_json),
+        *speaker_count_args(args),
+    ]
+    result = run_command(command, args.dry_run)
+    if args.dry_run:
+        print("speakers_probe=planned")
+        return "skipped", None
+    if result:
+        print(f"speakers_probe=skipped reason={whisperx_failure_reason(result)}")
+        return "skipped", None
+    turns = json.loads(probe_json.read_text(encoding="utf-8")).get("turns") or []
+    count = main_speaker_count(turns)
+    if count >= 2:
+        print(f"speakers_probe=multi main_speakers={count}")
+        return "multi", probe_json
+    probe_json.unlink(missing_ok=True)
+    print(f"speakers_probe=single main_speakers={count}")
+    return "single", None
 
 
 def local_failure_reason(result: int) -> str:
@@ -9950,7 +10411,8 @@ def discard_failed_words_json(args: argparse.Namespace) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Formal STT: Groq first, faster-whisper fallback, MacWhisper last. "
+            "Formal STT: Groq first, then WhisperX, faster-whisper, MacWhisper last. "
+            "--speakers on skips Groq and uses WhisperX with speaker diarization. "
             "Use whisper.cpp only with --engine whisper.cpp for a fast preview."
         )
     )
@@ -9963,13 +10425,34 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--engine",
-        choices=("auto", "groq", "faster-whisper", "whisper.cpp", "macwhisper"),
+        choices=("auto", "groq", "whisperx", "faster-whisper", "whisper.cpp", "macwhisper"),
         default="auto",
     )
+    parser.add_argument(
+        "--speakers",
+        choices=("off", "on", "auto"),
+        default="off",
+        help=(
+            "off：不分辨說話者（預設）。on：兩位以上說話者，不經過 Groq，直接用 WhisperX 轉錄＋說話者分辨，"
+            "SRT 每段前加「說話者 A：」並另存說話者時間段 JSON。auto：先探測，有兩位以上主要說話者才照 on 走。"
+            "on／auto 只能搭配 --engine auto 或 whisperx，需要 Hugging Face token。"
+        ),
+    )
+    parser.add_argument("--speakers-json", type=Path, help="說話者時間段 JSON；預設是輸出 SRT 同名的 .speakers.json")
+    parser.add_argument("--min-speakers", type=int, help="說話者分辨的最少人數（--speakers on 未指定時用 2）")
+    parser.add_argument("--max-speakers", type=int, help="說話者分辨的最多人數")
     parser.add_argument(
         "--allow-cloud",
         action="store_true",
         help="Confirm that this input may be uploaded to Groq.",
+    )
+    parser.add_argument(
+        "--local-only",
+        action="store_true",
+        help=(
+            "素材不能上傳：不走 Groq（就算有 --allow-cloud、STT_ALLOW_CLOUD 或常駐同意檔），"
+            "照 WhisperX → faster-whisper → MacWhisper 走本機。"
+        ),
     )
     parser.add_argument("--language", default="auto")
     parser.add_argument("--groq-model", default="whisper-large-v3-turbo")
@@ -9983,7 +10466,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--prompt-file",
         type=Path,
         help=(
-            "專有名詞提示檔（UTF-8 純文字），傳給 Groq、faster-whisper 與 whisper.cpp；"
+            "專有名詞提示檔（UTF-8 純文字），傳給 Groq、WhisperX、faster-whisper 與 whisper.cpp；"
             "不給就維持各引擎原本行為。"
         ),
     )
@@ -10012,16 +10495,65 @@ def build_parser() -> argparse.ArgumentParser:
 def unused_flag_notes(args: argparse.Namespace) -> list[str]:
     """這次的引擎組合下不會生效的旗標，各回一句說明。"""
     notes = []
-    if getattr(args, "local_fresh_context", False) and args.engine in ("whisper.cpp", "macwhisper", "groq"):
+    if getattr(args, "local_fresh_context", False) and args.engine in ("whisper.cpp", "macwhisper", "groq", "whisperx"):
         notes.append(f"--local-fresh-context 只對 faster-whisper 有作用，--engine {args.engine} 不會用到它")
+    if getattr(args, "speakers", "off") == "off":
+        for flag, value in (("--min-speakers", args.min_speakers), ("--max-speakers", args.max_speakers),
+                            ("--speakers-json", args.speakers_json)):
+            if value is not None:
+                notes.append(f"{flag} 只在 --speakers on 或 auto 時有作用")
     return notes
+
+
+def planned_or_used(args: argparse.Namespace) -> str:
+    return "engine_planned" if args.dry_run else "engine_used"
+
+
+def warn_fresh_context_unused(args: argparse.Namespace, engine: str) -> None:
+    if getattr(args, "local_fresh_context", False) and args.engine == "auto":
+        print(f"[WARN] 這次由 {engine} 完成，--local-fresh-context 沒有用到"
+              "（要它生效請加 --engine faster-whisper）", file=sys.stderr)
+
+
+def move_aside(path: Path, what: str) -> None:
+    """上一次的輸出改名留著（可能是付費的 Groq 結果），不讓沒寫這個檔的引擎把它當成這次的結果。"""
+    if path.exists():
+        kept = path.with_name(path.stem + ".prev" + path.suffix)
+        path.replace(kept)
+        print(f"[INFO] 上一次的{what}改名留在 {kept}", file=sys.stderr)
+
+
+def finish_post_step_error(args: argparse.Namespace, engine: str, result: int) -> int:
+    print(f"[ERR] {engine}聽寫成功，但後段（簡轉繁／斷句）失敗，結束碼 {result - POST_STEP_FAILED}；"
+          f"逐字資料在 {args.raw_json}，修好後對它重跑 resegment.py", file=sys.stderr)
+    return result - POST_STEP_FAILED
+
+
+def run_macwhisper_last(args: argparse.Namespace, reason: str) -> int:
+    print(f"fallback=macwhisper reason={reason}")
+    discard_failed_words_json(args)
+    result = macwhisper_route(args)
+    if result == 0:
+        print(f"{planned_or_used(args)}=macwhisper import_path={args.out}")
+    return result
 
 
 def main() -> int:
     args = build_parser().parse_args()
-    args.raw_json = args.raw_json or args.out.with_suffix(".words.json")
     for note in unused_flag_notes(args):
         print(f"[WARN] {note}", file=sys.stderr)
+    args.raw_json = args.raw_json or args.out.with_suffix(".words.json")
+    args.speakers_json = args.speakers_json or args.out.with_suffix(".speakers.json")
+    if args.local_only and args.engine == "groq":
+        print("--local-only 不能搭配 --engine groq", file=sys.stderr)
+        return 2
+    if args.local_only:
+        print("local-only=yes upload=no" + (" (ignored --allow-cloud)" if args.allow_cloud else ""))
+    if args.speakers != "off" and args.engine not in ("auto", "whisperx"):
+        print(f"--speakers {args.speakers} 需要 WhisperX，只能搭配 --engine auto 或 whisperx", file=sys.stderr)
+        return 2
+    if args.speakers == "on" and args.min_speakers is None and (args.max_speakers is None or args.max_speakers >= 2):
+        args.min_speakers = 2
     if not args.input.is_file() and not args.dry_run:
         print(f"Input file does not exist: {args.input}", file=sys.stderr)
         return 2
@@ -10033,51 +10565,66 @@ def main() -> int:
         return 2
     if not args.dry_run:
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        if args.raw_json.exists():
-            # Move the previous word JSON aside instead of deleting it: it may be a paid Groq result, and
-            # an engine that writes no JSON (whisper.cpp preview) must not leave it to pass as this run's.
-            kept = args.raw_json.with_name(args.raw_json.stem + ".prev" + args.raw_json.suffix)
-            args.raw_json.replace(kept)
-            print(f"[INFO] 上一次的逐字 JSON 改名留在 {kept}", file=sys.stderr)
+        # Move the previous word JSON aside instead of deleting it: it may be a paid Groq result, and
+        # an engine that writes no JSON (whisper.cpp preview) must not leave it to pass as this run's.
+        move_aside(args.raw_json, "逐字 JSON ")
+        if args.speakers != "off":
+            move_aside(args.speakers_json, "說話者 JSON ")
 
     if args.engine == "whisper.cpp":
         print("route=whisper.cpp purpose=explicit-fast-preview")
         result = whisper_cpp_route(args)
         if result == 0:
-            print(
-                "engine_planned=whisper.cpp"
-                if args.dry_run
-                else "engine_used=whisper.cpp"
-            )
+            print(f"{planned_or_used(args)}=whisper.cpp")
         return result
 
     if args.engine == "macwhisper":
         print("route=macwhisper purpose=explicit-last-option")
         result = macwhisper_route(args)
         if result == 0:
-            print(
-                "engine_planned=macwhisper"
-                if args.dry_run
-                else "engine_used=macwhisper"
-            )
+            print(f"{planned_or_used(args)}=macwhisper")
         return result
 
     if args.engine == "faster-whisper":
         print(f"route=faster-whisper model={args.local_model}")
         result = faster_whisper_route(args)
         if result == 0:
-            print(
-                "engine_planned=faster-whisper"
-                if args.dry_run
-                else "engine_used=faster-whisper"
-            )
+            print(f"{planned_or_used(args)}=faster-whisper")
         if result >= POST_STEP_FAILED:
-            print(f"[ERR] 本機聽寫成功，但後段（簡轉繁／斷句）失敗，結束碼 {result - POST_STEP_FAILED}；"
-                  f"逐字資料在 {args.raw_json}，修好後對它重跑 resegment.py", file=sys.stderr)
-            return result - POST_STEP_FAILED
+            return finish_post_step_error(args, "本機", result)
         return result
 
-    if not cloud_is_approved(args):
+    probe_turns = None
+    if args.speakers == "auto":
+        verdict, probe_turns = speaker_probe(args)
+        args.speakers = "on" if verdict == "multi" else "off"
+
+    if args.speakers == "on":
+        print(f"route=whisperx model={args.local_model} speakers=on reason=multi-speaker-skips-groq")
+        result = whisperx_route(args, probe_turns)
+        if probe_turns is not None:
+            probe_turns.unlink(missing_ok=True)
+        if result == 0:
+            print(f"{planned_or_used(args)}=whisperx speakers_json={args.speakers_json} import_path={args.raw_json}")
+            return 0
+        if result >= POST_STEP_FAILED:
+            return finish_post_step_error(args, "WhisperX（含說話者分辨）", result)
+        print(f"[ERR] --speakers on 要用 WhisperX，這次失敗：reason={whisperx_failure_reason(result)}；"
+              "只要文字、不要說話者時改用 --speakers off", file=sys.stderr)
+        return result
+
+    if args.engine == "whisperx":
+        print(f"route=whisperx model={args.local_model}")
+        result = whisperx_route(args)
+        if result == 0:
+            print(f"{planned_or_used(args)}=whisperx import_path={args.raw_json}")
+        if result >= POST_STEP_FAILED:
+            return finish_post_step_error(args, "WhisperX ", result)
+        return result
+
+    if args.local_only:
+        print("skip=groq reason=local-only")
+    elif not cloud_is_approved(args):
         if args.engine == "groq":
             print(
                 "Cloud upload approval is required. Use --allow-cloud or "
@@ -10090,11 +10637,8 @@ def main() -> int:
         print(f"route=groq model={args.groq_model}")
         result = groq_route(args)
         if result == 0:
-            label = "engine_planned" if args.dry_run else "engine_used"
-            print(f"{label}=groq import_path={args.raw_json}")
-            if getattr(args, "local_fresh_context", False) and args.engine == "auto":
-                print("[WARN] 這次由 Groq 完成，--local-fresh-context 沒有用到"
-                      "（要它生效請加 --engine faster-whisper）", file=sys.stderr)
+            print(f"{planned_or_used(args)}=groq import_path={args.raw_json}")
+            warn_fresh_context_unused(args, "Groq")
             return 0
         if result >= POST_STEP_FAILED:
             return result - POST_STEP_FAILED
@@ -10102,23 +10646,30 @@ def main() -> int:
             return result
         if not args.dry_run and args.raw_json.exists():
             args.raw_json.unlink()
-        print(f"fallback=faster-whisper reason={groq_failure_reason(result)}")
+        print(f"fallback=whisperx reason={groq_failure_reason(result)}")
+
+    result = whisperx_route(args)
+    if result == 0:
+        print(f"{planned_or_used(args)}=whisperx import_path={args.raw_json}")
+        warn_fresh_context_unused(args, "WhisperX")
+        return 0
+    if result >= POST_STEP_FAILED:
+        # faster-whisper 走同一個後段，重跑也會在同一步失敗：直接改走不需要後段的 MacWhisper
+        print(f"[ERR] WhisperX 聽寫成功，但後段（簡轉繁／斷句）失敗，結束碼 {result - POST_STEP_FAILED}；"
+              "faster-whisper 用同一個後段，直接改走 MacWhisper", file=sys.stderr)
+        return run_macwhisper_last(args, whisperx_failure_reason(result))
+    if not args.dry_run and args.raw_json.exists():
+        args.raw_json.unlink()
+    print(f"fallback=faster-whisper reason={whisperx_failure_reason(result)}")
 
     result = faster_whisper_route(args)
     if result == 0:
-        label = "engine_planned" if args.dry_run else "engine_used"
-        print(f"{label}=faster-whisper import_path={args.raw_json}")
+        print(f"{planned_or_used(args)}=faster-whisper import_path={args.raw_json}")
         return 0
     if result >= POST_STEP_FAILED:
         print(f"[ERR] 本機聽寫成功，但後段（簡轉繁／斷句）失敗，結束碼 {result - POST_STEP_FAILED}；改走 MacWhisper",
               file=sys.stderr)
-    print(f"fallback=macwhisper reason={local_failure_reason(result)}")
-    discard_failed_words_json(args)
-    result = macwhisper_route(args)
-    if result == 0:
-        label = "engine_planned" if args.dry_run else "engine_used"
-        print(f"{label}=macwhisper import_path={args.out}")
-    return result
+    return run_macwhisper_last(args, local_failure_reason(result))
 
 
 if __name__ == "__main__":
@@ -10422,6 +10973,553 @@ if __name__ == "__main__":
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_TRANSCRIBE_WHISPER_CLI_PY_DEC400DA34
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_whisper_cli.py"
 
+# video-processing-automation/scripts/transcribe_whisperx.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_whisperx.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_whisperx.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_TRANSCRIBE_WHISPERX_PY_17701C5DDE'
+#!/usr/bin/env python3
+"""用 WhisperX 轉錄（large-v3-turbo、批次推論＋wav2vec2 逐字對齊），可同時做說話者分辨。
+
+轉錄在 Apple 晶片預設用 CTranslate2 的 mps 後端（float16），失敗自動改 CPU int8；--asr-device cpu 可固定用 CPU。
+
+只用共用 WhisperX runtime 執行（`install_whisperx.sh` 建立）：
+  whisperx-python transcribe_whisperx.py INPUT --out words.json [--language zh|auto] [--prompt-file 名詞.txt]
+  whisperx-python transcribe_whisperx.py INPUT --out words.json --diarize --speakers-json speakers.json [--min-speakers 2]
+  whisperx-python transcribe_whisperx.py INPUT --diarize-only --speakers-json speakers.json   # 只分辨說話者
+
+一般由 transcribe_preferred.py 呼叫，不直接用。輸出的 words.json 和 Groq、faster-whisper 同一個形狀
+（segments＋words，words 帶前置空白），之後由 resegment.py 斷句成 SRT；有說話者時每個 word 與 segment
+多一個 speaker 欄位，另附 speaker_labels（SPEAKER_00 → 說話者 A）。speakers.json 是說話者時間段：
+{"engine", "device", "seconds", "speakers", "labels", "turns": [{"start", "end", "speaker"}]}。
+
+文字是 Whisper 原始輸出（中文多半是簡體），轉繁體由 transcribe_preferred.py 的後段處理。
+Hugging Face token 依序讀環境變數 HF_TOKEN、~/.codex/secrets/huggingface_api_key；不印出、不寫進任何檔案。
+
+結束代碼（transcribe_preferred.py 用來寫 fallback 原因）：
+  0 成功；2 參數或輸入檔有誤；3 WhisperX runtime 不能用（import 失敗）；4 轉錄失敗；
+  5 逐字對齊失敗（多半是這個語言沒有對齊模型）；6 要分辨說話者但找不到 Hugging Face token；
+  7 說話者分辨失敗（模型條款沒同意、下載失敗或推論錯誤）。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import time
+import unicodedata
+import warnings
+
+MODEL = "large-v3-turbo"
+TOKEN_FILE = Path.home() / ".codex" / "secrets" / "huggingface_api_key"
+DIARIZATION_MODEL = "pyannote/speaker-diarization-community-1"
+# 和 WhisperX 的 LANGUAGES_WITHOUT_SPACES 一致：這些語言逐字對齊後一個字就是一個 word
+LANGUAGES_WITHOUT_SPACES = {"zh", "ja", "yue"}
+ASCII_WORD = re.compile(r"^[A-Za-z0-9']+$")
+# 夾在同一位說話者中間、比這短的另一位說話者片段當成分辨誤差，併回前後那位
+SPEAKER_BLIP_SECONDS = 0.6
+
+EXIT_BAD_INPUT = 2
+EXIT_RUNTIME = 3
+EXIT_TRANSCRIBE = 4
+EXIT_ALIGN = 5
+EXIT_NO_TOKEN = 6
+EXIT_DIARIZE = 7
+
+
+HUB_PROBE_URL = "https://huggingface.co/api/models/openai/whisper-large-v3-turbo"
+
+
+def hub_reachable(timeout: float = 4.0) -> bool:
+    """連得到 Hugging Face 嗎（只送一個 HEAD，不帶 token）。回了 HTTP 狀態碼也算連得到。"""
+    import urllib.error
+    import urllib.request
+
+    try:
+        urllib.request.urlopen(urllib.request.Request(HUB_PROBE_URL, method="HEAD"), timeout=timeout)
+    except urllib.error.HTTPError:
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+    return True
+
+
+def use_cache_when_offline(env=None, reachable=hub_reachable) -> bool:
+    """離線（或沙盒擋網路）時改用本機快取的模型。
+
+    WhisperX 載入模型時一定會先上 Hugging Face 查版本，連不到就直接失敗，即使模型早就下載過；
+    Groq 因為斷網失敗、改走 WhisperX 時正好就是這個情況。這一步要在 import whisperx 之前做，
+    huggingface_hub 在 import 時才讀 HF_HUB_OFFLINE。回傳 True 表示這次改成離線模式。
+    """
+    env = os.environ if env is None else env
+    if env.get("HF_HUB_OFFLINE", "").lower() in {"1", "true", "yes"}:
+        return False
+    if reachable():
+        return False
+    env["HF_HUB_OFFLINE"] = "1"
+    env["TRANSFORMERS_OFFLINE"] = "1"
+    return True
+
+
+def quiet_known_noise() -> None:
+    """關掉每次都會出現、不影響結果的訊息，真正的錯誤才看得到。
+
+    - pyannote 在 import 時找不到 torchcodec 能用的 FFmpeg 動態函式庫，印出一大段警告；WhisperX 用 ffmpeg
+      指令解碼後把波形交給 pyannote，不經 torchcodec（訊息以換行開頭，所以用來源模組比對）。
+    - Lightning 每次載入 VAD 模型都說「已自動升級 checkpoint」；transformers 對對齊模型的舊設定欄位提示棄用。
+    """
+    import logging
+
+    warnings.filterwarnings("ignore", category=UserWarning, module=r"pyannote\.audio\.core\.io")
+    warnings.filterwarnings("ignore", message=r"(?s)\s*torchcodec is not installed")
+    warnings.filterwarnings("ignore", message=r"Passing `gradient_checkpointing` to a config")
+    for name in ("lightning.pytorch.utilities.migration.utils", "pytorch_lightning.utilities.migration.utils"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
+def read_token() -> str:
+    token = os.environ.get("HF_TOKEN", "").strip()
+    if not token and TOKEN_FILE.is_file():
+        token = TOKEN_FILE.read_text(encoding="utf-8").strip()
+    return token
+
+
+def to_float(value) -> float | None:
+    """WhisperX 給的時間可能是 numpy 數字或 NaN；轉成一般 float，NaN 當成沒有。"""
+    if value is None:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return None if number != number else round(number, 3)
+
+
+def rebuild_words(text: str, aligned_words: list[dict], language: str) -> list[dict]:
+    """把 WhisperX 對齊後的 words 整理成 Groq／faster-whisper 的形狀。
+
+    - 原文裡的空白補回成下一個 word 的前置空白（英文每個字前面都有；中英夾雜時英文前後也保留）。
+    - 不分空白的語言（中文、日文）逐字對齊會把英文字拆成一個個字母：連續的英數字母併回一個 word。
+    - 時間先照 WhisperX 給的，缺的留 None，之後由 fill_missing_times 補。
+    """
+    rebuilt: list[dict] = []
+    position = 0
+    no_spaces = language in LANGUAGES_WITHOUT_SPACES
+    for item in aligned_words:
+        token = str(item.get("word", "")).strip()
+        if not token:
+            continue
+        found = text.find(token, position)
+        gap = text[position:found] if found >= 0 else ""
+        if found >= 0:
+            position = found + len(token)
+        start, end = to_float(item.get("start")), to_float(item.get("end"))
+        if not no_spaces:
+            rebuilt.append({"start": start, "end": end, "word": " " + token})
+            continue
+        spaced = any(ch.isspace() for ch in gap)
+        previous = rebuilt[-1] if rebuilt else None
+        if previous is not None and previous["end"] is not None and is_punctuation(token):
+            # 對齊模型沒有標點，WhisperX 把它對到句後的停頓上；改成緊貼前一個字、不佔時間，
+            # 停頓才留得下來給 resegment.py 的靜音留白用
+            start = end = previous["end"]
+        if (previous is not None and not spaced
+                and ASCII_WORD.match(previous["word"].strip()) and ASCII_WORD.match(token)):
+            previous["word"] += token
+            if end is not None:
+                previous["end"] = end
+            if previous["start"] is None:
+                previous["start"] = start
+            continue
+        rebuilt.append({"start": start, "end": end, "word": (" " if spaced else "") + token})
+    return rebuilt
+
+
+def is_punctuation(token: str) -> bool:
+    """整個 token 都是標點或符號（中文逐字對齊時「，」「。」會單獨成一個 word）。"""
+    return bool(token) and all(unicodedata.category(ch)[0] in "PS" for ch in token)
+
+
+def fill_missing_times(words: list[dict], seg_start: float, seg_end: float) -> list[dict]:
+    """對不到時間的字（數字、符號、對齊失敗的整句）用前後字的時間補上，保證開始時間不倒退。"""
+    if not words:
+        return words
+    if all(w["start"] is None and w["end"] is None for w in words):
+        # 整句都沒對到：把句子時間平均分給每個字
+        step = max(0.0, seg_end - seg_start) / len(words)
+        for index, word in enumerate(words):
+            word["start"] = round(seg_start + step * index, 3)
+            word["end"] = round(seg_start + step * (index + 1), 3)
+        return words
+    for index, word in enumerate(words):
+        if word["start"] is None:
+            word["start"] = words[index - 1]["end"] if index else (word["end"] if word["end"] is not None else seg_start)
+        if word["end"] is None:
+            following = next((w["start"] for w in words[index + 1:] if w["start"] is not None), None)
+            word["end"] = following if following is not None else max(word["start"], seg_end)
+    previous_start = None
+    for word in words:
+        if previous_start is not None and word["start"] < previous_start:
+            word["start"] = previous_start
+        if word["end"] < word["start"]:
+            word["end"] = word["start"]
+        previous_start = word["start"]
+    return words
+
+
+def assign_speakers(words: list[dict], turns: list[dict]) -> None:
+    """每個 word 取時間重疊最多的那位說話者；沒有重疊（落在兩段之間）就取最近的一位。
+    標點和不佔時間的 word 跟著前一個字（句尾的「。」屬於講完那句的人，不是下一位）。"""
+    if not turns:
+        return
+    for index, word in enumerate(words):
+        if index and (word["end"] <= word["start"] or is_punctuation(word["word"].strip())):
+            word["speaker"] = words[index - 1]["speaker"]
+            continue
+        best, best_overlap = None, 0.0
+        for turn in turns:
+            overlap = min(word["end"], turn["end"]) - max(word["start"], turn["start"])
+            if overlap > best_overlap:
+                best, best_overlap = turn["speaker"], overlap
+        if best is None:
+            middle = (word["start"] + word["end"]) / 2
+            best = min(turns, key=lambda t: 0.0 if t["start"] <= middle <= t["end"]
+                       else min(abs(t["start"] - middle), abs(t["end"] - middle)))["speaker"]
+        word["speaker"] = best
+
+
+def smooth_speakers(words: list[dict], blip_seconds: float = SPEAKER_BLIP_SECONDS) -> None:
+    """A A B A 這種夾在同一人中間、很短的另一人片段，多半是分辨誤差：併回前後那位，避免字幕被切碎。"""
+    index = 0
+    while index < len(words):
+        speaker = words[index].get("speaker")
+        run_end = index
+        while run_end + 1 < len(words) and words[run_end + 1].get("speaker") == speaker:
+            run_end += 1
+        if 0 < index and run_end + 1 < len(words):
+            before, after = words[index - 1].get("speaker"), words[run_end + 1].get("speaker")
+            length = words[run_end]["end"] - words[index]["start"]
+            if before == after and before != speaker and length < blip_seconds:
+                for position in range(index, run_end + 1):
+                    words[position]["speaker"] = before
+        index = run_end + 1
+
+
+def speaker_label_map(words: list[dict], turns: list[dict], language: str) -> dict[str, str]:
+    """SPEAKER_00 這類代號依第一次開口的順序改成「說話者 A／B／C」（非中日文用 Speaker A）。"""
+    prefix = "說話者" if language in LANGUAGES_WITHOUT_SPACES or not language else "Speaker"
+    order: list[str] = []
+    for item in [*words, *sorted(turns, key=lambda t: t["start"])]:
+        speaker = item.get("speaker")
+        if speaker and speaker not in order:
+            order.append(speaker)
+    return {speaker: f"{prefix} {label_letters(position)}" for position, speaker in enumerate(order)}
+
+
+def label_letters(position: int) -> str:
+    """0 → A、25 → Z、26 → AA。"""
+    letters = ""
+    position += 1
+    while position:
+        position, remainder = divmod(position - 1, 26)
+        letters = chr(65 + remainder) + letters
+    return letters
+
+
+def segment_speaker(words: list[dict]) -> str | None:
+    """一個 segment 裡說最久的那位。"""
+    totals: dict[str, float] = {}
+    for word in words:
+        if word.get("speaker"):
+            totals[word["speaker"]] = totals.get(word["speaker"], 0.0) + max(0.0, word["end"] - word["start"])
+    return max(totals, key=totals.get) if totals else None
+
+
+def build_payload(aligned_segments: list[dict], language: str, turns: list[dict] | None) -> dict:
+    segments, words = [], []
+    for segment in aligned_segments:
+        text = str(segment.get("text", ""))
+        if not text.strip():
+            continue
+        start = to_float(segment.get("start")) or 0.0
+        end = to_float(segment.get("end"))
+        end = start if end is None else end
+        segment_words = fill_missing_times(rebuild_words(text, segment.get("words") or [], language), start, end)
+        if not segment_words:
+            continue
+        row = {"start": start, "end": end, "text": text.strip(), "_words": segment_words}
+        if to_float(segment.get("avg_logprob")) is not None:
+            row["avg_logprob"] = to_float(segment.get("avg_logprob"))
+        segments.append(row)
+        words.extend(segment_words)
+    payload: dict = {"engine": "whisperx", "language": language}
+    if turns is not None:
+        assign_speakers(words, turns)
+        smooth_speakers(words)
+        labels = speaker_label_map(words, turns, language)
+        payload["speaker_labels"] = labels
+        for segment in segments:
+            speaker = segment_speaker(segment["_words"])
+            if speaker:
+                segment["speaker"] = speaker
+    for segment in segments:
+        segment.pop("_words")
+    payload["segments"] = segments
+    payload["words"] = words
+    return payload
+
+
+def turns_from_frame(frame) -> list[dict]:
+    return [
+        {"start": round(float(row["start"]), 2), "end": round(float(row["end"]), 2), "speaker": str(row["speaker"])}
+        for _, row in frame.iterrows()
+    ]
+
+
+def pick_device(requested: str) -> str:
+    if requested != "auto":
+        return requested
+    try:
+        import torch
+
+        if torch.backends.mps.is_available():
+            return "mps"
+    except Exception:  # noqa: BLE001
+        pass
+    return "cpu"
+
+
+def build_diarizer(token: str, device: str):
+    """WhisperX 各版的參數名稱不同（token／use_auth_token），照實際簽名傳。"""
+    import inspect
+
+    from whisperx.diarize import DiarizationPipeline
+
+    params = inspect.signature(DiarizationPipeline).parameters
+    kwargs = {"device": device, ("token" if "token" in params else "use_auth_token"): token}
+    if "model_name" in params:
+        kwargs["model_name"] = DIARIZATION_MODEL
+    return DiarizationPipeline(**kwargs)
+
+
+def diarize(audio, token: str, device: str, min_speakers, max_speakers) -> tuple[list[dict], str]:
+    try:
+        frame = build_diarizer(token, device)(audio, min_speakers=min_speakers, max_speakers=max_speakers)
+    except Exception as exc:  # noqa: BLE001
+        if device != "mps":
+            raise
+        print(f"[WARN] 說話者分辨在 mps 失敗（{type(exc).__name__}），改用 cpu 重跑", file=sys.stderr)
+        device = "cpu"
+        frame = build_diarizer(token, device)(audio, min_speakers=min_speakers, max_speakers=max_speakers)
+    return turns_from_frame(frame), device
+
+
+def default_compute_type(device: str) -> str:
+    return "float16" if device == "mps" else "int8"
+
+
+def transcribe(whisperx, audio, args, language, prompt, device: str):
+    """轉錄；mps（CTranslate2 的實驗性後端）出錯就改用 cpu int8 重跑，回傳 (結果, 實際裝置, compute_type)。"""
+    asr_options = {"initial_prompt": prompt} if prompt else None
+
+    def run(run_device: str, compute_type: str):
+        model = whisperx.load_model(args.model, device=run_device, compute_type=compute_type,
+                                    language=language, asr_options=asr_options)
+        return model.transcribe(audio, batch_size=args.batch_size, language=language)
+
+    compute_type = args.compute_type or default_compute_type(device)
+    try:
+        return run(device, compute_type), device, compute_type
+    except Exception as exc:  # noqa: BLE001
+        if device != "mps":
+            raise
+        print(f"[WARN] 轉錄在 mps 失敗（{type(exc).__name__}: {exc}），改用 cpu int8 重跑", file=sys.stderr)
+        return run("cpu", "int8"), "cpu", "int8"
+
+
+def align(segments, language: str, audio, device: str):
+    import whisperx
+
+    try:
+        model, metadata = whisperx.load_align_model(language_code=language, device=device)
+        return whisperx.align(segments, model, metadata, audio, device, return_char_alignments=False), device
+    except ValueError:
+        raise   # 這個語言沒有對齊模型：換裝置也沒用
+    except Exception as exc:  # noqa: BLE001
+        if device != "mps":
+            raise
+        print(f"[WARN] 逐字對齊在 mps 失敗（{type(exc).__name__}），改用 cpu 重跑", file=sys.stderr)
+        model, metadata = whisperx.load_align_model(language_code=language, device="cpu")
+        return whisperx.align(segments, model, metadata, audio, "cpu", return_char_alignments=False), "cpu"
+
+
+def write_json(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("input", type=Path, help="音訊或影片")
+    parser.add_argument("--out", type=Path, help="共用 word JSON（--diarize-only 時不需要）")
+    parser.add_argument("--language", default="zh", help="語言碼；auto 由 WhisperX 從開頭 30 秒判斷")
+    parser.add_argument("--model", default=MODEL)
+    parser.add_argument("--prompt-file", type=Path, help="專有名詞提示檔（UTF-8 純文字），當 initial_prompt")
+    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--asr-device", choices=("auto", "cpu", "mps"), default="auto",
+                        help="轉錄用的裝置：auto 在 Apple 晶片用 mps（float16），失敗自動改 cpu（int8）")
+    parser.add_argument("--compute-type", help="不給就依裝置：cpu 用 int8、mps 用 float16")
+    parser.add_argument("--device", choices=("auto", "cpu", "mps"), default="auto",
+                        help="逐字對齊與說話者分辨用的裝置")
+    parser.add_argument("--diarize", action="store_true", help="同時做說話者分辨（需要 Hugging Face token）")
+    parser.add_argument("--diarize-only", action="store_true", help="只做說話者分辨，寫 --speakers-json 後結束")
+    parser.add_argument("--speakers-json", type=Path, help="說話者時間段 JSON 的輸出位置")
+    parser.add_argument("--turns-json", type=Path, help="沿用已經分辨好的說話者時間段 JSON，不再重跑分辨")
+    parser.add_argument("--min-speakers", type=int)
+    parser.add_argument("--max-speakers", type=int)
+    return parser
+
+
+def main() -> int:
+    args = build_parser().parse_args()
+    if not args.input.is_file():
+        print(f"Input file does not exist: {args.input}", file=sys.stderr)
+        return EXIT_BAD_INPUT
+    if args.prompt_file and not args.prompt_file.is_file():
+        print(f"Prompt file does not exist: {args.prompt_file}", file=sys.stderr)
+        return EXIT_BAD_INPUT
+    if args.turns_json and not args.turns_json.is_file():
+        print(f"Turns JSON does not exist: {args.turns_json}", file=sys.stderr)
+        return EXIT_BAD_INPUT
+    want_speakers = args.diarize or args.diarize_only
+    if want_speakers and not args.speakers_json:
+        print("--diarize / --diarize-only 需要 --speakers-json", file=sys.stderr)
+        return EXIT_BAD_INPUT
+    if not args.diarize_only and not args.out:
+        print("--out is required", file=sys.stderr)
+        return EXIT_BAD_INPUT
+    token = ""
+    if want_speakers and not args.turns_json:
+        token = read_token()
+        if not token:
+            # 先檢查再轉錄：不要轉了十分鐘才發現不能分辨說話者
+            print(f"hf_token_missing: 設定環境變數 HF_TOKEN 或建立 {TOKEN_FILE}", file=sys.stderr)
+            return EXIT_NO_TOKEN
+
+    quiet_known_noise()
+    os.environ.setdefault("PYANNOTE_METRICS_ENABLED", "0")
+    if use_cache_when_offline():
+        print("[INFO] 連不到 Hugging Face，改用本機快取的模型（HF_HUB_OFFLINE=1）；沒下載過的模型這次會失敗",
+              file=sys.stderr)
+    try:
+        import whisperx
+    except Exception as exc:  # noqa: BLE001
+        print(f"whisperx_import_failed: {type(exc).__name__}: {exc}；用 install_whisperx.sh 安裝，"
+              "並用 whisperx-python 執行", file=sys.stderr)
+        return EXIT_RUNTIME
+
+    started = time.time()
+    device = pick_device(args.device)
+    timings: dict[str, float] = {}
+    try:
+        audio = whisperx.load_audio(str(args.input))
+    except Exception as exc:  # noqa: BLE001
+        print(f"whisperx_load_audio_failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return EXIT_TRANSCRIBE
+
+    turns = None
+    speakers_device = device
+    if args.turns_json:
+        reused = json.loads(args.turns_json.read_text(encoding="utf-8"))
+        turns = reused["turns"]
+        speakers_device = reused.get("device", device)
+        if reused.get("seconds") is not None:
+            timings["diarize"] = reused["seconds"]
+    elif want_speakers and args.diarize_only:
+        try:
+            mark = time.time()
+            turns, speakers_device = diarize(audio, token, device, args.min_speakers, args.max_speakers)
+            timings["diarize"] = round(time.time() - mark, 1)
+        except Exception as exc:  # noqa: BLE001
+            print(f"whisperx_diarize_failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return EXIT_DIARIZE
+
+    language = None if args.language == "auto" else args.language
+    payload: dict | None = None
+    if not args.diarize_only:
+        mark = time.time()
+        prompt = args.prompt_file.read_text(encoding="utf-8-sig").strip() if args.prompt_file else None
+        asr_device = pick_device(args.asr_device)
+        try:
+            result, asr_device, compute_type = transcribe(whisperx, audio, args, language, prompt, asr_device)
+        except Exception as exc:  # noqa: BLE001
+            print(f"whisperx_transcribe_failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return EXIT_TRANSCRIBE
+        timings["transcribe"] = round(time.time() - mark, 1)
+        language = result.get("language") or language or "zh"
+        aligned_segments: list[dict] = []
+        if result.get("segments"):
+            try:
+                mark = time.time()
+                aligned, align_device = align(result["segments"], language, audio, device)
+                aligned_segments = aligned["segments"]
+                timings["align"] = round(time.time() - mark, 1)
+            except Exception as exc:  # noqa: BLE001
+                print(f"whisperx_align_failed language={language}: {type(exc).__name__}: {exc}", file=sys.stderr)
+                return EXIT_ALIGN
+        if want_speakers and turns is None:
+            try:
+                mark = time.time()
+                turns, speakers_device = diarize(audio, token, device, args.min_speakers, args.max_speakers)
+                timings["diarize"] = round(time.time() - mark, 1)
+            except Exception as exc:  # noqa: BLE001
+                print(f"whisperx_diarize_failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+                return EXIT_DIARIZE
+        payload = build_payload(aligned_segments, language, turns if want_speakers else None)
+        payload["engine_detail"] = (f"WhisperX {whisperx_version()} {args.model} {asr_device} {compute_type} "
+                                    f"batch {args.batch_size}")
+
+    if want_speakers:
+        labels = payload["speaker_labels"] if payload else speaker_label_map([], turns or [], language or "")
+        speakers_payload = {
+            "engine": f"WhisperX {whisperx_version()} DiarizationPipeline ({DIARIZATION_MODEL})",
+            "device": speakers_device,
+            "seconds": timings.get("diarize"),
+            "speakers": sorted({t["speaker"] for t in turns or []}),
+            "labels": labels,
+            "turns": turns or [],
+        }
+        if args.turns_json:
+            speakers_payload["reused"] = True   # 沿用先前（--speakers auto 探測）分辨好的時間段，這次沒有重跑
+        write_json(args.speakers_json, speakers_payload)
+        if payload is not None:
+            payload["speakers_file"] = str(args.speakers_json)
+    if payload is not None:
+        payload["timings"] = {**timings, "total": round(time.time() - started, 1)}
+        write_json(args.out, payload)
+        print(f"engine=whisperx words={len(payload['words'])} language={language} "
+              f"speakers={len(payload.get('speaker_labels', {}))} seconds={payload['timings']['total']} "
+              f"import_path={args.out}")
+    else:
+        print(f"diarize_ok speakers={len({t['speaker'] for t in turns or []})} turns={len(turns or [])} "
+              f"device={speakers_device} seconds={timings.get('diarize')} speakers_json={args.speakers_json}")
+    return 0
+
+
+def whisperx_version() -> str:
+    try:
+        import importlib.metadata
+
+        return importlib.metadata.version("whisperx")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_TRANSCRIBE_WHISPERX_PY_17701C5DDE
+
 # video-processing-automation/scripts/validate_srt.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_VALIDATE_SRT_PY_0A4B3A405E'
@@ -10601,6 +11699,413 @@ if __name__ == "__main__":
     sys.exit(validate(args.raw, args.clean, args.video, args.intro))
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_VALIDATE_SRT_PY_0A4B3A405E
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/validate_srt.py"
+
+# video-processing-automation/scripts/whisperx_client.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/whisperx_client.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/whisperx_client.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_WHISPERX_CLIENT_PY_728AAE03EE'
+"""faster_whisper.WhisperModel 的替身：聽寫交給共用 WhisperX runtime（whisperx-python），呼叫方式不變。
+
+給「程式裡直接呼叫 faster-whisper 做檢查」的工具用（挑配音候選、讀音自審、唱詞核對）。這些工具跑在自己的 Python
+環境，不必另裝 WhisperX；本檔只用標準函式庫，whisperx_worker.py 在 whisperx-python 裡常駐，模型只載入一次。
+
+  from whisperx_client import WhisperXModel, WhisperXUnavailable
+  segments, info = WhisperXModel(device="cpu").transcribe("a.wav", language="zh", beam_size=5)
+
+和 faster-whisper 不同的地方：
+- 回傳的 segments 是 list；segment 有 start、end、text、avg_logprob，word_timestamps=True 時有 words（start、end、word）。
+- 沒有 Whisper 的逐字機率（word.probability）、no_speech_prob、compression_ratio。要用這些當門檻的工具不能換，
+  讀取時會直接 AttributeError，不給假的值。
+- vad_filter 預設 False，和 faster-whisper 一樣整段照聽；開了就用 faster-whisper 同一個 VAD 與 vad_parameters。
+- 解碼固定溫度 0、每段不參考前文，所以 temperature、condition_on_previous_text 等參數收下但不影響結果。
+WhisperX 沒裝、啟動失敗或單筆失敗都丟 WhisperXUnavailable。檢查工具請用 WhisperXFirst：照全域順序，失敗就改用呼叫端
+給的本機引擎（faster-whisper），並印出原因。這類工具常把「沒有聽寫結果」當成「沒有人聲」，不能只丟錯誤。
+"""
+from __future__ import annotations
+
+import atexit
+import itertools
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+
+WORKER = Path(__file__).resolve().parent / "whisperx_worker.py"
+PYTHON_FALLBACKS = (
+    Path.home() / ".local" / "share" / "agent-tools" / "python-tools" / "bin" / "whisperx-python",
+    Path.home() / ".codex" / "python-tools" / "bin" / "whisperx-python",
+)
+
+
+class WhisperXUnavailable(RuntimeError):
+    """WhisperX 這次不能用；訊息就是要回報的原因。"""
+
+
+def find_whisperx_python() -> str | None:
+    found = os.environ.get("WHISPERX_PYTHON") or shutil.which("whisperx-python")
+    if found:
+        return found
+    return next((str(p) for p in PYTHON_FALLBACKS if p.is_file() and os.access(p, os.X_OK)), None)
+
+
+def clean_env() -> dict[str, str]:
+    """呼叫端的 Python 設定（PYTHONPATH 上的 sitecustomize、venv）不能帶進 WhisperX 的環境。"""
+    drop = {"PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV", "MEDIA_KIT_FILM_MAC", "PYTORCH_ENABLE_MPS_FALLBACK"}
+    return {k: v for k, v in os.environ.items() if k not in drop}
+
+
+class _Worker:
+    def __init__(self, model: str, device: str, command: list[str] | None = None):
+        if command is None:
+            python = find_whisperx_python()
+            if python is None:
+                raise WhisperXUnavailable("whisperx-runtime-missing-run-install_whisperx.sh")
+            command = [python, str(WORKER), "--model", model, "--device", device]
+        self.ids = itertools.count(1)
+        self.log = tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace")
+        try:
+            self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log,
+                                            text=True, encoding="utf-8", env=clean_env())
+        except OSError as exc:
+            raise WhisperXUnavailable(f"whisperx-start-failed: {exc}") from None
+        atexit.register(self.close)
+        hello = self._read()
+        if not hello.get("ready"):
+            self.close()
+            raise WhisperXUnavailable(f"whisperx-load-failed: {hello.get('error')}")
+        self.device, self.version = hello.get("device"), hello.get("version")
+
+    def _read(self) -> dict:
+        line = self.process.stdout.readline()
+        if line:
+            return json.loads(line)
+        code = self.process.wait()
+        self.log.seek(0)
+        tail = [l.strip() for l in self.log.read().splitlines() if l.strip()][-1:]
+        raise WhisperXUnavailable(f"whisperx-worker-exit-{code}: {tail[0][:300] if tail else 'no message'}")
+
+    def ask(self, request: dict) -> dict:
+        request = {"id": next(self.ids), **request}
+        try:
+            self.process.stdin.write(json.dumps(request, ensure_ascii=False) + "\n")
+            self.process.stdin.flush()
+        except (BrokenPipeError, OSError):
+            return self._read()   # 程式已經結束：_read 會帶出原因
+        answer = self._read()
+        if answer.get("id") != request["id"]:
+            raise WhisperXUnavailable("whisperx-worker-out-of-step")
+        if "error" in answer:
+            raise WhisperXUnavailable(f"whisperx-transcribe-failed: {answer['error']}")
+        return answer
+
+    def close(self) -> None:
+        if self.process.poll() is None:
+            try:
+                self.process.stdin.close()
+                self.process.wait(timeout=10)
+            except (OSError, subprocess.TimeoutExpired):
+                self.process.kill()
+
+
+_workers: dict[tuple[str, str], _Worker] = {}
+
+
+class WhisperXModel:
+    """建立時就啟動 WhisperX（同一個程序裡相同設定共用一支）；不能用就丟 WhisperXUnavailable。"""
+
+    def __init__(self, model: str = "large-v3-turbo", device: str = "auto", **_ignored):
+        key = (model, device)
+        if key not in _workers or _workers[key].process.poll() is not None:
+            _workers[key] = _Worker(model, device)
+        self._worker = _workers[key]
+        self.device, self.version = self._worker.device, self._worker.version
+
+    def transcribe(self, audio, language: str | None = None, *, beam_size: int = 5, initial_prompt: str | None = None,
+                   vad_filter: bool = False, vad_parameters: dict | None = None, word_timestamps: bool = False, **_ignored):
+        request = {"language": language, "beam_size": beam_size, "initial_prompt": initial_prompt,
+                   "vad": bool(vad_filter), "vad_parameters": vad_parameters or {}, "words": bool(word_timestamps)}
+        if isinstance(audio, (str, os.PathLike)):
+            answer = self._worker.ask({**request, "audio": os.path.abspath(os.fspath(audio))})
+        else:   # 16 kHz 單聲道的 numpy 陣列
+            import numpy as np
+
+            handle, name = tempfile.mkstemp(suffix=".f32")
+            os.close(handle)
+            try:
+                np.asarray(audio, dtype=np.float32).tofile(name)
+                answer = self._worker.ask({**request, "pcm": name})
+            finally:
+                os.unlink(name)
+        segments = []
+        for row in answer["segments"]:
+            words = [SimpleNamespace(**w) for w in row.pop("words")] if "words" in row else None
+            segments.append(SimpleNamespace(**row, words=words))
+        # WhisperX 不給語言把握度：留 None，不給假的值
+        return segments, SimpleNamespace(language=answer.get("language"), language_probability=None,
+                                         duration=answer.get("duration") or 0.0)
+
+
+class WhisperXFirst:
+    """WhisperX 優先；不能用時改用 local()（回傳 faster-whisper 模型的函式），這個程序之後都用它。
+
+    engine_report() 給要寫紀錄的工具用；第一次聽寫與改用本機時各印一行 `[asr] …`。"""
+
+    def __init__(self, local, device: str = "auto", note=None):
+        self._local_factory, self._local, self._device = local, None, device
+        self._note = note or (lambda text: print(text, file=sys.stderr, flush=True))   # 不混進工具自己的 stdout
+        self._whisperx, self.reason = None, None
+        self.counts = {"whisperx": 0, "faster-whisper": 0}
+
+    def transcribe(self, audio, language=None, **options):
+        if self.reason is None:
+            try:
+                if self._whisperx is None:
+                    self._whisperx = WhisperXModel(device=self._device)
+                    self._note(f"[asr] engine=whisperx version={self._whisperx.version} device={self._whisperx.device}")
+                answer = self._whisperx.transcribe(audio, language, **options)
+                self.counts["whisperx"] += 1
+                return answer
+            except WhisperXUnavailable as exc:
+                self.reason = str(exc)
+                self._note(f"[asr] fallback=faster-whisper reason={self.reason}")
+        if self._local is None:
+            self._local = self._local_factory()
+        self.counts["faster-whisper"] += 1
+        return self._local.transcribe(audio, language=language, **options)
+
+    def engine_report(self) -> dict:
+        used = [name for name, count in self.counts.items() if count]
+        return {"engine": "+".join(used) or "none", "counts": dict(self.counts), "whisperx_failure": self.reason}
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_WHISPERX_CLIENT_PY_728AAE03EE
+
+# video-processing-automation/scripts/whisperx_worker.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/whisperx_worker.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/whisperx_worker.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_WHISPERX_WORKER_PY_CC0C4BCAFB'
+#!/usr/bin/env python3
+"""常駐的 WhisperX 聽寫程式：模型只載入一次，逐筆處理短音檔。由 whisperx_client.py 啟動，不直接用。
+
+  whisperx-python whisperx_worker.py [--model large-v3-turbo] [--device auto|cpu|mps|cuda]
+
+stdin 一行一個 JSON 請求，stdout 一行一個 JSON 回應（WhisperX 自己印到 stdout 的訊息一律改到 stderr）：
+  請求 {"id", "audio": 檔案路徑 | "pcm": 16 kHz 單聲道 float32 原始檔, "language", "initial_prompt",
+        "beam_size", "vad": bool, "vad_parameters": {…}, "words": bool}
+  回應 {"id", "segments": [{"start", "end", "text", "avg_logprob", "words"?}], "language", "duration"} 或 {"id", "error"}
+  載入完成時先送 {"ready": true, "device", "compute_type", "version"}；載入失敗送 {"ready": false, "error"}。
+
+vad 是 false 時不做語音偵測，整段照聽（WhisperX 每次最多 30 秒，較長的在最安靜的地方切開）。上游的挑音、讀音檢查
+和唱詞聽寫都是這樣呼叫 faster-whisper 的；開著 VAD 會把歌聲或很輕的字濾掉。
+vad 是 true 時用 faster-whisper 的 Silero VAD 與呼叫端的 vad_parameters，不用 WhisperX 內建的 pyannote VAD：後者會把純配樂
+當成有人聲、聽出「作詞作曲」這類字，起訖又貼著語音。做片流程拿這個起訖裁台詞，開頭照 VAD 的留白，結尾只多留 0.1 秒。
+words 的時間來自 wav2vec2 對齊，只有起訖，沒有 Whisper 的逐字機率；最後一個字的結束時間常比實際收音早，不要拿來裁尾巴。
+"""
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import json
+import os
+import sys
+
+import transcribe_whisperx as shared
+
+SAMPLE_RATE = 16000
+MAX_CHUNK = 28.0      # Whisper 一次看 30 秒，留一點餘裕
+SEARCH_BACK = 5.0     # 在每段最後這幾秒裡找最安靜的地方切
+TAIL_PAD = 0.1        # 開 VAD 時，回報的結束時間比語音多留這麼多（VAD 自己的 0.4 秒只給聽寫用）
+
+
+def quiet_cuts(audio, max_chunk: float = MAX_CHUNK, search_back: float = SEARCH_BACK) -> list[tuple[float, float]]:
+    """整段切成不超過 max_chunk 秒的區間，切點挑最後 search_back 秒裡最安靜的 50 毫秒。"""
+    import numpy as np
+
+    total, start, spans = len(audio) / SAMPLE_RATE, 0.0, []
+    frame = int(0.05 * SAMPLE_RATE)
+    while total - start > max_chunk:
+        low = int((start + max_chunk - search_back) * SAMPLE_RATE)
+        high = int((start + max_chunk) * SAMPLE_RATE)
+        frames = audio[low:high][: (high - low) // frame * frame].reshape(-1, frame)
+        cut = (low + (int(np.argmin((frames ** 2).mean(axis=1))) + 0.5) * frame) / SAMPLE_RATE
+        spans.append((round(start, 3), round(cut, 3)))
+        start = cut
+    spans.append((round(start, 3), round(total, 3)))
+    return spans
+
+
+def trim_tail(end: float, total: float, pad_ms: float, keep: float = TAIL_PAD) -> float:
+    """把 VAD 加在語音後面的留白縮成 keep 秒。語音一路到檔尾時不縮。"""
+    pad = pad_ms / 1000
+    return end if end >= total - 1e-3 else round(end - max(0.0, pad - keep), 3)
+
+
+def silero_vad():
+    """faster-whisper 的 VAD，包成 WhisperX 收的樣子；options 每筆請求前由 Engine 設定。"""
+    from faster_whisper.vad import VadOptions, get_speech_timestamps
+    from whisperx.diarize import Segment
+    from whisperx.vads.vad import Vad
+
+    class Silero(Vad):
+        def __init__(self):
+            super().__init__(0.5)
+            self.options = VadOptions()
+
+        def set(self, parameters: dict | None) -> None:
+            self.options = VadOptions(**{"max_speech_duration_s": MAX_CHUNK, **(parameters or {})})
+
+        @staticmethod
+        def preprocess_audio(audio):
+            return audio
+
+        @staticmethod
+        def merge_chunks(segments, chunk_size, onset=None, offset=None):
+            return Vad.merge_chunks(segments, chunk_size, onset, offset) if segments else []
+
+        def __call__(self, audio, **kwargs):
+            return [Segment(t["start"] / SAMPLE_RATE, t["end"] / SAMPLE_RATE, "UNKNOWN")
+                    for t in get_speech_timestamps(audio["waveform"], self.options)]
+
+    return Silero()
+
+
+def full_clip_vad():
+    """不偵測語音、整段都算有聲的 VAD。"""
+    from whisperx.diarize import Segment
+    from whisperx.vads.vad import Vad
+
+    class FullClip(Vad):
+        def __init__(self):
+            super().__init__(0.5)
+
+        @staticmethod
+        def preprocess_audio(audio):
+            return audio
+
+        @staticmethod
+        def merge_chunks(segments, chunk_size, onset=None, offset=None):
+            return [{"start": s.start, "end": s.end, "segments": [(s.start, s.end)]} for s in segments]
+
+        def __call__(self, audio, **kwargs):
+            return [Segment(a, b, "UNKNOWN") for a, b in quiet_cuts(audio["waveform"])]
+
+    return FullClip()
+
+
+class Engine:
+    def __init__(self, model: str, device: str):
+        import whisperx
+
+        self.whisperx = whisperx
+        self.aligners: dict[str, tuple] = {}
+        self.device = pick_device(device)
+        try:
+            self._load(model)
+        except Exception as exc:  # noqa: BLE001
+            if self.device == "cpu" or device != "auto":
+                raise
+            print(f"[WARN] WhisperX 在 {self.device} 載入失敗（{type(exc).__name__}），改用 cpu", file=sys.stderr)
+            self.device = "cpu"
+            self._load(model)
+        self.speech_vad, self.full_vad = silero_vad(), full_clip_vad()
+
+    def _load(self, model: str) -> None:
+        self.compute_type = "int8" if self.device == "cpu" else "float16"
+        self.pipeline = self.whisperx.load_model(model, device=self.device, compute_type=self.compute_type)
+
+    def transcribe(self, request: dict) -> dict:
+        import numpy as np
+
+        audio = (np.fromfile(request["pcm"], dtype=np.float32) if request.get("pcm")
+                 else self.whisperx.load_audio(request["audio"]))
+        duration = round(len(audio) / SAMPLE_RATE, 3)
+        if len(audio) < SAMPLE_RATE // 20:
+            return {"segments": [], "language": request.get("language"), "duration": duration}
+        pipeline = self.pipeline
+        pipeline.vad_model = self.speech_vad if request.get("vad") else self.full_vad
+        if request.get("vad"):
+            self.speech_vad.set(request.get("vad_parameters"))
+        pipeline.options = dataclasses.replace(pipeline.options, initial_prompt=request.get("initial_prompt") or None,
+                                               beam_size=int(request.get("beam_size") or 5))
+        result = pipeline.transcribe(audio, batch_size=8, language=request.get("language") or None)
+        language, segments = result["language"], result["segments"]
+        rows = [{"start": s["start"], "end": s["end"], "text": s["text"], "avg_logprob": shared.to_float(s.get("avg_logprob"))}
+                for s in segments]
+        if request.get("words") and segments:
+            rows = self._with_words(segments, language, audio)
+        elif request.get("vad"):
+            for row in rows:
+                row["end"] = max(row["start"], trim_tail(row["end"], duration, self.speech_vad.options.speech_pad_ms))
+        return {"segments": rows, "language": language, "duration": duration}
+
+    def _with_words(self, segments, language: str, audio) -> list[dict]:
+        device = self.device
+        if language not in self.aligners:
+            self.aligners[language] = self.whisperx.load_align_model(language_code=language, device=device)
+        model, metadata = self.aligners[language]
+        aligned = self.whisperx.align(segments, model, metadata, audio, device, return_char_alignments=False)
+        rows = []
+        for seg in aligned["segments"]:
+            start = shared.to_float(seg.get("start")) or 0.0
+            end = shared.to_float(seg.get("end"))
+            end = start if end is None else end
+            words = shared.fill_missing_times(shared.rebuild_words(seg["text"], seg.get("words") or [], language), start, end)
+            rows.append({"start": start, "end": end, "text": seg["text"],
+                         "avg_logprob": shared.to_float(seg.get("avg_logprob")), "words": words})
+        return rows
+
+
+def pick_device(requested: str) -> str:
+    if requested != "auto":
+        return requested
+    import torch
+
+    return "cuda" if torch.cuda.is_available() else shared.pick_device("auto")
+
+
+def serve(engine, requests, send) -> None:
+    for line in requests:
+        if not line.strip():
+            continue
+        request = json.loads(line)
+        try:
+            send({"id": request.get("id"), **engine.transcribe(request)})
+        except Exception as exc:  # noqa: BLE001  一筆失敗不影響下一筆，由呼叫端決定怎麼辦
+            send({"id": request.get("id"), "error": f"{type(exc).__name__}: {exc}"})
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--model", default=shared.MODEL)
+    parser.add_argument("--device", choices=("auto", "cpu", "mps", "cuda"), default="auto")
+    args = parser.parse_args()
+
+    protocol = os.fdopen(os.dup(1), "w", encoding="utf-8")
+    os.dup2(2, 1)   # WhisperX、Lightning 會印到 stdout，不能混進協定
+    sys.stdout = sys.stderr
+
+    def send(payload: dict) -> None:
+        protocol.write(json.dumps(payload, ensure_ascii=False) + "\n")
+        protocol.flush()
+
+    shared.quiet_known_noise()
+    os.environ.setdefault("PYANNOTE_METRICS_ENABLED", "0")
+    shared.use_cache_when_offline()
+    try:
+        engine = Engine(args.model, args.device)
+    except Exception as exc:  # noqa: BLE001
+        send({"ready": False, "error": f"{type(exc).__name__}: {exc}"})
+        return 1
+    send({"ready": True, "device": engine.device, "compute_type": engine.compute_type,
+          "version": shared.whisperx_version()})
+    sys.stdin.reconfigure(encoding="utf-8")
+    serve(engine, sys.stdin, send)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_WHISPERX_WORKER_PY_CC0C4BCAFB
 
 # video-processing-automation/tests/test_edit_plan_review.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_edit_plan_review.py")"
@@ -12269,7 +13774,9 @@ import smart_cut
 import transcribe_groq
 import transcribe_local
 import transcribe_preferred
+import transcribe_whisperx
 import validate_srt
+import whisperx_client
 
 
 def word(text, start, end):
@@ -12697,12 +14204,12 @@ class GroqHttpErrorCodes(unittest.TestCase):
         self.assertEqual(transcribe_groq.http_error_exit(413, None), transcribe_groq.EXIT_TOO_LARGE)
 
     def run_router_with_groq_error(self, status, body):
-        """跑 transcribe_preferred.main：transcribe_groq.py 在同一個程序裡跑、拿到假的 HTTP 錯誤，本機路線假裝成功。"""
+        """跑 transcribe_preferred.main：transcribe_groq.py 在同一個程序裡跑、拿到假的 HTTP 錯誤，WhisperX 假裝成功。"""
         import urllib.error
 
         def fake_run(command, dry_run):
             if Path(command[1]).name != "transcribe_groq.py":
-                return 0   # faster-whisper、簡轉繁、斷句都當作成功
+                return 0   # WhisperX、簡轉繁、斷句都當作成功
             error = urllib.error.HTTPError(transcribe_groq.GROQ_URL, status, "error", {}, io.BytesIO(body))
             with mock.patch.object(sys, "argv", ["transcribe_groq", *command[2:]]), \
                  mock.patch.object(transcribe_groq.urllib.request, "urlopen", side_effect=error):
@@ -12717,6 +14224,7 @@ class GroqHttpErrorCodes(unittest.TestCase):
             with mock.patch.dict(os.environ, {"GROQ_API_KEY": self.FAKE_KEY}), \
                  mock.patch.object(sys, "argv", argv), \
                  mock.patch.object(transcribe_preferred, "run_command", side_effect=fake_run), \
+                 mock.patch.object(transcribe_preferred, "find_whisperx_python", return_value="whisperx-python"), \
                  contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(io.StringIO()):
                 result = transcribe_preferred.main()
             return result, stdout.getvalue()
@@ -12724,14 +14232,14 @@ class GroqHttpErrorCodes(unittest.TestCase):
     def test_router_reports_413_audio_quota_as_rate_limit(self):
         result, out = self.run_router_with_groq_error(413, self.QUOTA_413)
         self.assertEqual(result, 0)
-        self.assertIn("fallback=faster-whisper reason=groq-rate-limit-or-quota-http-429", out)
+        self.assertIn("fallback=whisperx reason=groq-rate-limit-or-quota-http-429", out)
         self.assertNotIn("too-large", out)
-        self.assertIn("engine_used=faster-whisper", out)
+        self.assertIn("engine_used=whisperx", out)
 
     def test_router_still_reports_real_413_as_too_large(self):
         result, out = self.run_router_with_groq_error(413, self.TOO_LARGE_413)
         self.assertEqual(result, 0)
-        self.assertIn("fallback=faster-whisper reason=groq-file-too-large-after-compression", out)
+        self.assertIn("fallback=whisperx reason=groq-file-too-large-after-compression", out)
 
     def test_router_reason_tells_quota_from_server_error(self):
         quota = transcribe_preferred.groq_failure_reason(7, {})
@@ -12827,6 +14335,369 @@ class SemanticDisplayTime(unittest.TestCase):
             with mock.patch.object(sys, "argv", [*argv, "--no-extend"]), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(semantic_subtitles.main(), 0)
             self.assertIn("00:00:00,000 --> 00:00:00,200", out.read_text(encoding="utf-8"))
+
+
+class WhisperXRouting(unittest.TestCase):
+    """2026-12-15 起的正式順序：Groq → WhisperX → faster-whisper → MacWhisper；多人講者直接 WhisperX。"""
+
+    def run_router(self, extra_args, results=None, whisperx_python="whisperx-python", probe_turns=None, cloud=True):
+        """跑 transcribe_preferred.main；results 依腳本名稱給結束代碼（沒列到的算成功），回傳 (結束碼, stdout, 呼叫清單)。"""
+        results = results or {}
+        calls = []
+
+        def fake_run(command, dry_run):
+            name = Path(command[1]).name
+            calls.append(command)
+            if name == "transcribe_whisperx.py" and "--diarize-only" in command and probe_turns is not None:
+                target = Path(command[command.index("--speakers-json") + 1])
+                target.write_text(json.dumps({"turns": probe_turns}), encoding="utf-8")
+            code = results.get(name, 0)
+            return code.pop(0) if isinstance(code, list) else code
+
+        with tempfile.TemporaryDirectory() as directory:
+            audio = Path(directory) / "a.wav"
+            audio.write_bytes(b"RIFF0000WAVE")
+            argv = ["transcribe_preferred", str(audio), "--out", str(Path(directory) / "a.srt"), *extra_args]
+            stdout = io.StringIO()
+            with mock.patch.object(sys, "argv", argv), \
+                 mock.patch.object(transcribe_preferred, "run_command", side_effect=fake_run), \
+                 mock.patch.object(transcribe_preferred, "cloud_is_approved", return_value=cloud), \
+                 mock.patch.object(transcribe_preferred, "find_whisperx_python", return_value=whisperx_python), \
+                 contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(io.StringIO()):
+                result = transcribe_preferred.main()
+            return result, stdout.getvalue(), calls
+
+    @staticmethod
+    def scripts(calls):
+        return [Path(command[1]).name for command in calls]
+
+    def test_groq_failure_goes_to_whisperx(self):
+        result, out, calls = self.run_router(["--language", "zh"], {"transcribe_groq.py": 7})
+        self.assertEqual(result, 0)
+        self.assertIn("fallback=whisperx reason=groq-rate-limit-or-quota-http-429", out)
+        self.assertIn("engine_used=whisperx", out)
+        self.assertNotIn("transcribe_local.py", self.scripts(calls))
+        whisperx_call = next(c for c in calls if Path(c[1]).name == "transcribe_whisperx.py")
+        self.assertEqual(whisperx_call[0], "whisperx-python")
+        self.assertNotIn("--diarize", whisperx_call)
+
+    def test_whisperx_failure_goes_to_faster_whisper_then_macwhisper(self):
+        result, out, calls = self.run_router(["--language", "zh"], {"transcribe_groq.py": 4,
+                                                                    "transcribe_whisperx.py": 5,
+                                                                    "transcribe_local.py": 1})
+        self.assertEqual(result, 0)
+        self.assertIn("fallback=faster-whisper reason=whisperx-align-failed-no-align-model-for-language", out)
+        self.assertIn("fallback=macwhisper reason=faster-whisper-exit-1", out)
+        self.assertIn("engine_used=macwhisper", out)
+        self.assertEqual([s for s in self.scripts(calls) if s.startswith("transcribe_")],
+                         ["transcribe_groq.py", "transcribe_whisperx.py", "transcribe_local.py", "transcribe_macwhisper.py"])
+
+    def test_without_cloud_approval_whisperx_runs_first(self):
+        result, out, calls = self.run_router([], cloud=False)
+        self.assertEqual(result, 0)
+        self.assertIn("skip=groq reason=cloud-upload-not-approved", out)
+        self.assertIn("engine_used=whisperx", out)
+        self.assertNotIn("transcribe_groq.py", self.scripts(calls))
+
+    def test_missing_whisperx_runtime_falls_back_to_faster_whisper(self):
+        result, out, calls = self.run_router([], cloud=False, whisperx_python=None)
+        self.assertEqual(result, 0)
+        self.assertIn("fallback=faster-whisper reason=whisperx-runtime-missing", out)
+        self.assertIn("engine_used=faster-whisper", out)
+        self.assertNotIn("transcribe_whisperx.py", self.scripts(calls))
+
+    def test_whisperx_post_step_failure_skips_faster_whisper(self):
+        result, out, calls = self.run_router(["--traditional"], {"convert_json_traditional.py": 1}, cloud=False)
+        self.assertEqual(result, 0)
+        self.assertIn("fallback=macwhisper reason=whisperx-ok-post-step-failed-exit-1", out)
+        self.assertNotIn("transcribe_local.py", self.scripts(calls))
+
+    def test_explicit_whisperx_engine_does_not_fall_back(self):
+        result, out, calls = self.run_router(["--engine", "whisperx"], {"transcribe_whisperx.py": 4})
+        self.assertEqual(result, 4)
+        self.assertEqual(self.scripts(calls), ["transcribe_whisperx.py"])
+
+    def test_speakers_on_skips_groq_and_asks_for_labels(self):
+        result, out, calls = self.run_router(["--speakers", "on", "--allow-cloud"])
+        self.assertEqual(result, 0)
+        self.assertNotIn("transcribe_groq.py", self.scripts(calls))
+        self.assertIn("route=whisperx model=large-v3-turbo speakers=on reason=multi-speaker-skips-groq", out)
+        self.assertIn("engine_used=whisperx speakers_json=", out)
+        whisperx_call = next(c for c in calls if Path(c[1]).name == "transcribe_whisperx.py")
+        self.assertIn("--diarize", whisperx_call)
+        self.assertEqual(whisperx_call[whisperx_call.index("--min-speakers") + 1], "2")
+        self.assertTrue(whisperx_call[whisperx_call.index("--speakers-json") + 1].endswith("a.speakers.json"))
+        resegment_call = next(c for c in calls if Path(c[1]).name == "resegment.py")
+        self.assertIn("--speaker-labels", resegment_call)
+
+    def test_speakers_on_failure_has_no_fallback(self):
+        result, out, calls = self.run_router(["--speakers", "on"], {"transcribe_whisperx.py": 6})
+        self.assertEqual(result, 6)
+        self.assertEqual(self.scripts(calls), ["transcribe_whisperx.py"])
+        self.assertNotIn("engine_used", out)
+
+    def test_speakers_need_whisperx_engine(self):
+        result, _, calls = self.run_router(["--speakers", "on", "--engine", "faster-whisper"])
+        self.assertEqual(result, 2)
+        self.assertEqual(calls, [])
+
+    def test_speakers_auto_multi_reuses_probe(self):
+        turns = [{"start": 0, "end": 60, "speaker": "SPEAKER_00"}, {"start": 60, "end": 100, "speaker": "SPEAKER_01"}]
+        result, out, calls = self.run_router(["--speakers", "auto"], probe_turns=turns)
+        self.assertEqual(result, 0)
+        self.assertIn("speakers_probe=multi main_speakers=2", out)
+        self.assertNotIn("transcribe_groq.py", self.scripts(calls))
+        probe, full = [c for c in calls if Path(c[1]).name == "transcribe_whisperx.py"]
+        self.assertIn("--diarize-only", probe)
+        self.assertIn("--turns-json", full)
+        self.assertNotIn("--min-speakers", full)
+
+    def test_speakers_auto_single_keeps_normal_route(self):
+        turns = [{"start": 0, "end": 300, "speaker": "SPEAKER_00"}, {"start": 300, "end": 302, "speaker": "SPEAKER_01"}]
+        result, out, calls = self.run_router(["--speakers", "auto"], probe_turns=turns)
+        self.assertEqual(result, 0)
+        self.assertIn("speakers_probe=single main_speakers=1", out)
+        self.assertIn("engine_used=groq", out)
+        self.assertNotIn("--speaker-labels", next(c for c in calls if Path(c[1]).name == "resegment.py"))
+
+    def test_main_speaker_count_ignores_brief_voices(self):
+        turns = [{"start": 0, "end": 500, "speaker": "A"}, {"start": 500, "end": 505, "speaker": "B"},
+                 {"start": 505, "end": 540, "speaker": "C"}]
+        self.assertEqual(transcribe_preferred.main_speaker_count(turns), 2)
+        self.assertEqual(transcribe_preferred.main_speaker_count([]), 0)
+
+    def test_local_only_never_uploads_even_with_approval(self):
+        result, out, calls = self.run_router(["--local-only", "--allow-cloud"], cloud=True)
+        self.assertEqual(result, 0)
+        self.assertIn("local-only=yes upload=no (ignored --allow-cloud)", out)
+        self.assertIn("skip=groq reason=local-only", out)
+        self.assertNotIn("transcribe_groq.py", self.scripts(calls))
+        self.assertIn("engine_used=whisperx", out)
+        result, _, calls = self.run_router(["--local-only", "--engine", "groq"])
+        self.assertEqual(result, 2)
+        self.assertEqual(calls, [])
+
+    def test_dry_run_plans_whisperx_with_wrapper_name(self):
+        result, out, _ = self.run_router(["--dry-run"], cloud=False, whisperx_python=None)
+        self.assertEqual(result, 0)
+        self.assertIn("engine_planned=whisperx", out)
+
+
+class WhisperXWords(unittest.TestCase):
+    """transcribe_whisperx.py 的整理函式：輸出要和 Groq／faster-whisper 的 word JSON 同一個形狀。"""
+
+    def test_chinese_chars_keep_spaces_and_merge_latin_letters(self):
+        aligned = [word(ch, index * 0.2, index * 0.2 + 0.2) for index, ch in enumerate("用Notion寫書")]
+        words = transcribe_whisperx.rebuild_words("用 Notion 寫書", aligned, "zh")
+        self.assertEqual([w["word"] for w in words], ["用", " Notion", " 寫", "書"])
+        self.assertEqual((words[1]["start"], words[1]["end"]), (0.2, 1.4))
+
+    def test_chinese_punctuation_does_not_swallow_the_pause(self):
+        aligned = [word("好", 0.5, 0.8), word("。", 0.8, 1.4), word("今", 1.4, 1.6)]
+        words = transcribe_whisperx.rebuild_words("好。今", aligned, "zh")
+        self.assertEqual([(w["start"], w["end"]) for w in words], [(0.5, 0.8), (0.8, 0.8), (1.4, 1.6)])
+
+    def test_english_words_get_leading_space(self):
+        aligned = [word("Hello", 0.0, 0.4), word("world.", 0.5, 0.9)]
+        words = transcribe_whisperx.rebuild_words("Hello world.", aligned, "en")
+        self.assertEqual("".join(w["word"] for w in words), " Hello world.")
+
+    def test_missing_times_are_filled_without_going_backwards(self):
+        words = [{"word": "3", "start": None, "end": None}, {"word": "點", "start": 1.0, "end": 1.2},
+                 {"word": "5", "start": None, "end": None}]
+        filled = transcribe_whisperx.fill_missing_times(words, 0.5, 2.0)
+        self.assertEqual([(w["start"], w["end"]) for w in filled], [(0.5, 1.0), (1.0, 1.2), (1.2, 2.0)])
+        nothing = transcribe_whisperx.fill_missing_times([{"word": "a", "start": None, "end": None},
+                                                          {"word": "b", "start": None, "end": None}], 1.0, 2.0)
+        self.assertEqual([(w["start"], w["end"]) for w in nothing], [(1.0, 1.5), (1.5, 2.0)])
+
+    def test_speakers_follow_overlap_and_short_blips_are_smoothed(self):
+        words = [word(ch, index * 0.3, index * 0.3 + 0.3) for index, ch in enumerate("你好嗎我很好")]
+        turns = [{"start": 0.0, "end": 0.9, "speaker": "S1"}, {"start": 0.9, "end": 1.2, "speaker": "S0"},
+                 {"start": 1.2, "end": 1.8, "speaker": "S1"}, {"start": 2.5, "end": 3.0, "speaker": "S0"}]
+        transcribe_whisperx.assign_speakers(words, turns)
+        self.assertEqual(words[3]["speaker"], "S0")   # 「我」落在 0.3 秒的 S0 片段裡
+        transcribe_whisperx.smooth_speakers(words)
+        self.assertEqual({w["speaker"] for w in words}, {"S1"})
+        labels = transcribe_whisperx.speaker_label_map(words, turns, "zh")
+        self.assertEqual(labels, {"S1": "說話者 A", "S0": "說話者 B"})
+        self.assertEqual(transcribe_whisperx.speaker_label_map([], turns, "en")["S1"], "Speaker A")
+        self.assertEqual(transcribe_whisperx.label_letters(26), "AA")
+
+    def test_sentence_end_punctuation_stays_with_its_speaker(self):
+        words = [word("法", 9.8, 10.6), word("。", 10.6, 10.6), word("謝", 10.7, 11.0)]
+        turns = [{"start": 9.0, "end": 10.2, "speaker": "A"}, {"start": 10.58, "end": 11.5, "speaker": "B"}]
+        transcribe_whisperx.assign_speakers(words, turns)
+        self.assertEqual([w["speaker"] for w in words], ["A", "A", "B"])
+
+    def test_payload_shape_matches_shared_word_json(self):
+        segment = {"start": 0.0, "end": 1.0, "text": "大家好。", "words": [
+            word("大", 0.0, 0.2), word("家", 0.2, 0.4), word("好", 0.4, 0.7), {"word": "。"}]}
+        payload = transcribe_whisperx.build_payload([segment], "zh", [{"start": 0.0, "end": 1.0, "speaker": "SPEAKER_00"}])
+        self.assertEqual(payload["engine"], "whisperx")
+        self.assertEqual("".join(w["word"] for w in payload["words"]), "大家好。")
+        self.assertEqual(payload["segments"][0]["speaker"], "SPEAKER_00")
+        self.assertEqual(payload["speaker_labels"], {"SPEAKER_00": "說話者 A"})
+        self.assertTrue(all(w["start"] is not None and w["end"] is not None for w in payload["words"]))
+        plain = transcribe_whisperx.build_payload([segment], "zh", None)
+        self.assertNotIn("speaker", plain["words"][0])
+        self.assertNotIn("speaker_labels", plain)
+
+
+class SpeakerSubtitles(unittest.TestCase):
+    def speaker_words(self):
+        rows = [("大家好，", 0.0, 1.0, "S0"), ("歡迎收聽。", 1.0, 2.0, "S0"),
+                ("謝謝", 2.1, 2.6, "S1"), ("邀請。", 2.6, 3.2, "S1")]
+        return [{"word": text, "start": start, "end": end, "speaker": who} for text, start, end, who in rows]
+
+    def test_speaker_change_always_starts_a_new_line(self):
+        rows = [{"word": text, "start": index * 0.3, "end": index * 0.3 + 0.3, "speaker": who}
+                for index, (text, who) in enumerate([("對", "S0"), ("啊", "S0"), ("我", "S1"), ("覺", "S1"), ("得", "S1")])]
+        chunks = resegment.resegment(rows, [])
+        self.assertEqual(["".join(w["word"] for w in chunk) for chunk in chunks], ["對啊", "我覺得"])
+        without = [{key: value for key, value in row.items() if key != "speaker"} for row in rows]
+        self.assertEqual(len(resegment.resegment(without, [])), 1)
+
+    def test_speaker_labels_prefix_each_line(self):
+        with tempfile.TemporaryDirectory() as directory:
+            raw, out = Path(directory) / "w.json", Path(directory) / "o.srt"
+            raw.write_text(json.dumps({"words": self.speaker_words(), "segments": [],
+                                       "speaker_labels": {"S0": "說話者 A", "S1": "說話者 B"}},
+                                      ensure_ascii=False), encoding="utf-8")
+            with mock.patch.object(sys, "argv", ["resegment", str(raw), "--out", str(out), "--speaker-labels"]), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(resegment.main(), 0)
+            text = out.read_text(encoding="utf-8")
+        self.assertIn("說話者 A：大家好，歡迎收聽。", text)
+        self.assertIn("說話者 B：謝謝邀請。", text)
+
+    def test_speaker_labels_need_speaker_words(self):
+        with tempfile.TemporaryDirectory() as directory:
+            raw, out = Path(directory) / "w.json", Path(directory) / "o.srt"
+            raw.write_text(json.dumps({"words": [word("你好。", 0, 1)], "segments": []}, ensure_ascii=False),
+                           encoding="utf-8")
+            with mock.patch.object(sys, "argv", ["resegment", str(raw), "--out", str(out), "--speaker-labels"]), \
+                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(resegment.main(), 1)
+            self.assertFalse(out.exists())
+
+
+class WhisperXInstaller(unittest.TestCase):
+    SCRIPT = SCRIPT_DIR / "install_whisperx.sh"
+
+    def run_check(self, root: Path, *args):
+        env = {**os.environ, "CODEX_HOME": str(root / "codex"), "PYTHON_TOOLS_HOME": str(root / "tools"),
+               "HF_TOKEN_FILE": str(root / "no-token")}
+        return subprocess.run(["bash", str(self.SCRIPT), *args], env=env, capture_output=True, text=True)
+
+    def test_check_reports_missing_and_ready_runtime(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            missing = self.run_check(root, "--check")
+            self.assertEqual(missing.returncode, 1)
+            self.assertIn("missing  venv", missing.stdout)
+            venv = root / "codex" / "whisperx" / ".venv"
+            (venv / "bin").mkdir(parents=True)
+            (venv / "pyvenv.cfg").write_text("home = /x\nversion_info = 3.12.16\n", encoding="utf-8")
+            python = venv / "bin" / "python"
+            python.write_text("#!/bin/sh\necho 3.8.6\n", encoding="utf-8")
+            python.chmod(0o755)
+            wrapper = root / "tools" / "bin" / "whisperx-python"
+            wrapper.parent.mkdir(parents=True)
+            wrapper.write_text(f'#!/usr/bin/env bash\nexec "{python}" "$@"\n', encoding="utf-8")
+            wrapper.chmod(0o755)
+            ready = self.run_check(root, "--check")
+            self.assertEqual(ready.returncode, 0, ready.stdout)
+            self.assertIn("ok       whisperx 3.8.6", ready.stdout)
+            self.assertIn("absent   Hugging Face token file", ready.stdout)
+            python.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")   # venv there, whisperx gone
+            broken = self.run_check(root, "--check")
+            self.assertEqual(broken.returncode, 1)
+            self.assertIn("missing  whisperx", broken.stdout)
+
+    def test_unknown_option_stops_before_installing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = self.run_check(Path(directory), "--bogus")
+        self.assertEqual(result.returncode, 2)
+
+
+FAKE_WORKER = """
+import json, sys
+mode = sys.argv[1]
+if mode == "die":
+    print("boom: no model", file=sys.stderr); sys.exit(3)
+print(json.dumps({"ready": mode != "noload", "error": "OSError: offline", "device": "cpu", "version": "t"}), flush=True)
+for n, line in enumerate(sys.stdin):
+    q = json.loads(line)
+    if mode == "fail-second" and n == 1:
+        print(json.dumps({"id": q["id"], "error": "RuntimeError: bad clip"}), flush=True); continue
+    row = {"start": 0.1, "end": 0.9, "text": json.dumps(q, sort_keys=True), "avg_logprob": -0.2}
+    if q["words"]:
+        row["words"] = [{"start": 0.1, "end": 0.9, "word": "好"}]
+    print(json.dumps({"id": q["id"], "segments": [row], "language": "zh", "duration": 1.5}), flush=True)
+"""
+
+
+class WhisperXStandIn(unittest.TestCase):
+    """whisperx_client.py：讓直接呼叫 faster-whisper 的檢查工具改用 WhisperX。"""
+
+    REAL_WORKER = whisperx_client._Worker
+
+    def model(self, mode):
+        real = self.REAL_WORKER
+        command = [sys.executable, "-c", FAKE_WORKER, mode]
+        patch = mock.patch.object(whisperx_client, "_Worker", lambda model, device: real(model, device, command))
+        patch.start(); self.addCleanup(patch.stop)
+        whisperx_client._workers.clear(); self.addCleanup(whisperx_client._workers.clear)
+
+    def first(self, mode):
+        self.model(mode)
+        local = mock.Mock(); local.transcribe.return_value = (["local"], None)
+        notes = []
+        return whisperx_client.WhisperXFirst(lambda: local, note=notes.append), local, notes
+
+    def test_keeps_the_callers_decoding_choices(self):
+        self.model("ok")
+        segments, info = whisperx_client.WhisperXModel().transcribe("a.wav", language="zh", beam_size=3, initial_prompt="提示",
+                                                                    word_timestamps=True, temperature=0.0)
+        asked = json.loads(segments[0].text)
+        self.assertEqual((asked["language"], asked["beam_size"], asked["initial_prompt"]), ("zh", 3, "提示"))
+        self.assertEqual(asked["vad_parameters"], {})
+        self.assertIs(asked["vad"], False)   # faster-whisper 預設也不開 VAD：歌聲與很輕的字才不會被濾掉
+        self.assertTrue(os.path.isabs(asked["audio"]))
+        self.assertEqual((info.duration, info.language_probability), (1.5, None))
+        self.assertEqual(segments[0].words[0].word, "好")
+        with self.assertRaises(AttributeError):   # 用逐字機率當門檻的工具不能換，不給假的值
+            segments[0].words[0].probability
+
+    def test_load_failure_uses_the_local_engine_and_says_why(self):
+        for mode, reason in (("noload", "whisperx-load-failed: OSError: offline"), ("die", "whisperx-worker-exit-3: boom: no model")):
+            asr, local, notes = self.first(mode)
+            self.assertEqual(asr.transcribe("a.wav", language="zh", beam_size=5), (["local"], None))
+            local.transcribe.assert_called_once_with("a.wav", language="zh", beam_size=5)
+            self.assertEqual(notes, [f"[asr] fallback=faster-whisper reason={reason}"])
+            self.assertEqual(asr.engine_report()["engine"], "faster-whisper")
+
+    def test_a_failed_clip_is_heard_again_locally_not_dropped(self):
+        asr, local, notes = self.first("fail-second")
+        asr.transcribe("a.wav"); self.assertEqual(asr.transcribe("b.wav"), (["local"], None)); asr.transcribe("c.wav")
+        self.assertEqual(asr.engine_report(), {"engine": "whisperx+faster-whisper", "counts": {"whisperx": 1, "faster-whisper": 2},
+                                               "whisperx_failure": "whisperx-transcribe-failed: RuntimeError: bad clip"})
+        self.assertEqual(local.transcribe.call_count, 2)
+
+    def test_vad_tail_is_short_but_never_before_the_end_of_the_file(self):
+        import whisperx_worker
+        self.assertEqual(whisperx_worker.trim_tail(5.4, 8.0, 400), 5.1)   # 語音 5.0 秒結束，VAD 加 0.4，只留 0.1
+        self.assertEqual(whisperx_worker.trim_tail(8.0, 8.0, 400), 8.0)   # 語音一路到檔尾：不縮
+        self.assertEqual(whisperx_worker.trim_tail(5.05, 8.0, 50), 5.05)
+
+    def test_missing_runtime_and_clean_environment(self):
+        with mock.patch.object(whisperx_client, "find_whisperx_python", return_value=None):
+            whisperx_client._workers.clear()
+            with self.assertRaisesRegex(whisperx_client.WhisperXUnavailable, "whisperx-runtime-missing"):
+                whisperx_client.WhisperXModel()
+        with mock.patch.dict(os.environ, {"PYTHONPATH": "/film_mac_site", "MEDIA_KIT_FILM_MAC": "1"}):
+            self.assertFalse({"PYTHONPATH", "MEDIA_KIT_FILM_MAC"} & set(whisperx_client.clean_env()))
 
 
 if __name__ == "__main__":
@@ -14234,10 +16105,13 @@ class MessagesMatchWhatHappened(unittest.TestCase):
 
         argv = ["tp", str(folder / "in.wav"), "--out", str(folder / "fw.srt"),
                 "--raw-json", str(folder / "fw.words.json"), "--traditional"]
+        # 沒有 WhisperX runtime：auto 路線跳過它、直接到 faster-whisper（這個測試看的是 faster-whisper 的後段失敗）
         with mock.patch.object(sys, "argv", argv), mock.patch.object(transcribe_preferred, "run_command", side_effect=fake), \
-                mock.patch.object(transcribe_preferred, "cloud_is_approved", return_value=False):
+                mock.patch.object(transcribe_preferred, "cloud_is_approved", return_value=False), \
+                mock.patch.object(transcribe_preferred, "find_whisperx_python", return_value=None):
             result, out, err = run_quiet(transcribe_preferred.main)
         self.assertEqual(result, 0)
+        self.assertIn("fallback=faster-whisper reason=whisperx-runtime-missing", out)
         self.assertIn("fallback=macwhisper reason=faster-whisper-ok-post-step-failed-exit-1", out)
         self.assertIn("本機聽寫成功", err)
         self.assertFalse((folder / "fw.words.json").exists())

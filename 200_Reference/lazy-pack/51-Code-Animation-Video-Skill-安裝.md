@@ -350,8 +350,10 @@ upload, or material output boundary not already approved by the user/project.
 
 ## Shared Preferences
 
-- STT formal order: Groq `whisper-large-v3-turbo` → faster-whisper
-  `large-v3-turbo` → MacWhisper. whisper.cpp is explicit quick preview only.
+- STT formal order: Groq `whisper-large-v3-turbo` → WhisperX `large-v3-turbo`
+  → faster-whisper `large-v3-turbo` → MacWhisper; two or more speakers skip Groq
+  and use WhisperX with speaker labels (`stt-whisperx`). whisper.cpp is explicit
+  quick preview only.
   SenseVoice is supplementary analysis, not the timed final transcript.
 - TTS first resolves female or male. Video narration runs `voice-reply --use narration`;
   plain replies drop `--use narration`. Engine order for both: `knowledge/聲音生成路由.md`.
@@ -477,9 +479,10 @@ music library, is recorded in `asset-user-provided`.
 | voice-voxcpm2 | VoxCPM2 voice cloning | excluded | The user did not request authorized cloning or voice design, and the human source audio is sufficient. | Do not load a cloning profile without explicit scope, consent, and authorized reference audio. |
 | voice-breezyvoice | BreezyVoice through voice-reply | excluded | The speaker's own recorded voice is the narration and no character dialogue is generated. | Only where `engines.json` switches it on, with a consented reference voice; never substitute it for the speaker's real voice. |
 | stt-groq | Groq whisper-large-v3-turbo | selected | It is the approved first formal STT route and provides strong multilingual transcription with timestamps. | Upload only under the standing project approval; fall back immediately on key, quota, network, model, or upload failure. |
-| stt-faster-whisper | faster-whisper large-v3-turbo | fallback | It provides the required local formal transcript when Groq cannot be used. | Confirm the local model footprint before first download and report the fallback reason and elapsed time. |
+| stt-whisperx | WhisperX large-v3-turbo | fallback | It is the first local formal transcript when Groq cannot be used, with word alignment on this Mac. | Run `install_whisperx.sh --check` first; the single-speaker talk needs no `--speakers on`, and the fallback reason is reported. |
+| stt-faster-whisper | faster-whisper large-v3-turbo | fallback | It provides the local formal transcript when Groq and WhisperX cannot be used. | Confirm the local model footprint before first download and report the fallback reason and elapsed time. |
 | stt-whisper-cpp | whisper.cpp preview | not-needed | This job requires a final-quality transcript rather than an explicitly requested rapid preview. | Use only if the user asks for quick preview; never let it replace the formal local fallback silently. |
-| stt-macwhisper | MacWhisper | fallback | It remains the final Whisper comparison route if Groq and faster-whisper cannot deliver usable timestamps. | Verify installed CLI entitlement and validate SRT timecodes before accepting its output. |
+| stt-macwhisper | MacWhisper | fallback | It remains the final Whisper comparison route if Groq, WhisperX and faster-whisper cannot deliver usable timestamps. | Verify installed CLI entitlement and validate SRT timecodes before accepting its output. |
 | stt-sensevoice | SenseVoice supplementary analysis | not-needed | The clear Mandarin talking-head audio needs timed captions, not emotion or sound-event tagging. | Use only as a Chinese or Cantonese cross-check; do not present its untimed text as final SRT. |
 | edit-auto-editor | Auto-Editor smart cut | selected | Removing long pauses will tighten the talking-head pacing before transcript timestamps are generated. | Normalize VFR to CFR and verify stream order first; compare duration and inspect cuts for clipped words. |
 | edit-ffmpeg-clip | FFmpeg deterministic trims | fallback | Manual trims can repair isolated cut errors or produce an approved highlight without another smart-cut pass. | Preserve source aspect ratio, map video and audio explicitly, and verify boundary frames. |
@@ -519,7 +522,7 @@ music library, is recorded in `asset-user-provided`.
 | paid-hyperframes-reverse-any-video | Upstream HyperFrames reverse-any-video | excluded | Nothing is being rebuilt from another video; the not-installed skill needs a paid Pro plan and defaults to cloud rendering. | Keep editing the source footage; frame comparison of a port uses translate-remotion and verify-remotion-ssim. |
 | paid-hyperframes-style-sampling | Upstream HyperFrames style-sampling | excluded | No Pro style template is needed for a talking-head edit, and the not-installed skill needs a paid Pro plan. | Plan any borrowed look locally with hyperframes `references/look.md`. |
 | exclude-kokoro | Kokoro exclusion | excluded | Kokoro was removed from the approved TTS stack and must not reappear through an old example. | Use the gender-gated shared voice route if synthesis is later requested. |
-| exclude-openai-whisper | openai-whisper and OpenAI API exclusion | excluded | These routes duplicate the approved Groq and faster-whisper stack without a project benefit. | Use them only for an explicit, separately approved comparison and record the resulting cost or model download. |
+| exclude-openai-whisper | openai-whisper and OpenAI API exclusion | excluded | These routes duplicate the approved Groq, WhisperX and faster-whisper stack without a project benefit. | Use them only for an explicit, separately approved comparison and record the resulting cost or model download. |
 | exclude-hyperframes-built-in-speech | HyperFrames built-in speech exclusion | excluded | Direct built-in TTS and raw-audio STT would bypass the shared gender and Groq-first routing rules. | HyperFrames may normalize an approved transcript, but provider selection stays in the shared speech routes. |
 | exclude-vertical-short | Automatic 9:16 crop exclusion | excluded | The user requires the original 16:9 composition and did not request reframing or a vertical variant. | Preserve source dimensions and framing; make any later format change an explicit, previewed decision. |
 AGENT_LAZYPACK_VIDEO_TOOL_EVALUATION_REFERENCES_EXAMPLE_PROCESSING_EVALUATION_MD_4DB522276E
@@ -587,7 +590,8 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | route_id | Tool or decision to assess |
 |---|---|
 | `stt-groq` | Formal STT first choice: Groq `whisper-large-v3-turbo`; assess upload permission, key, quota, network, and timestamps. |
-| `stt-faster-whisper` | Formal local fallback: faster-whisper `large-v3-turbo`; assess local model size, speed, and compute. |
+| `stt-whisperx` | Formal STT second choice (first local fallback) and the route for two or more speakers: WhisperX `large-v3-turbo` through `whisperx-python` (`transcribe_preferred.py --engine whisperx`, `--speakers on`); assess the shared runtime (`install_whisperx.sh --check`), the 1.2 GB alignment model download, and the Hugging Face token for speaker labels. Optional row: missing counts as `excluded`, so evaluations written before 2026-12-15 stay valid; new evaluations list it. |
+| `stt-faster-whisper` | Formal local fallback after WhisperX: faster-whisper `large-v3-turbo`; assess local model size, speed, and compute. |
 | `stt-whisper-cpp` | Explicit quick preview only; assess the local model and preview-quality tradeoff. |
 | `stt-macwhisper` | Final Whisper option or GUI/manual comparison; validate CLI entitlement and timestamp output. |
 | `stt-sensevoice` | Supplementary Chinese/Cantonese, emotion, and sound-event analysis only; not the timed final transcript. |
@@ -642,13 +646,13 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-hyperframes-measure` | HyperFrames `audio --json` (onsets, hits, loudness, silence on a file or the rendered film), `normalize-audio` (LUFS matching written into `data-volume`) and `beats` (beat grid for music cuts); local with the default `--quality local`. `audio --quality best` uploads to HeyGen and may bill: `excluded` unless the person approves. Record the measured targets (true peak, LUFS) in this row's reason. |
 | `render-hyperframes-cloud` | HyperFrames `cloud render` (HeyGen-hosted), `lambda render` (the person's AWS) and `cloudrun render` (the person's GCP). Each needs an account or billing and uploads the project. Default `excluded`; local `render` is the route. `selected` only after the person explicitly asks and approves the upload and cost, recorded in this row; sign-in, keys and one-time codes stay with the person. |
 | `share-hyperframes-review` | HyperFrames `share` (review links) and the legacy `publish`: upload the project or render to HeyGen and need `auth login`; `--public` opens it to anyone with the link. Default `excluded`; delivery is the local Studio URL or the rendered file. Any share is an outside publication that needs the person's explicit go-ahead and audience choice. |
-| `paid-hyperframes-auto` | HyperFrames `auto` (`read`, `parts`, `place`, `run`, …): turns a talking-head clip into a plan of on-screen effects written into `index.html`. `auto read` sends the clip's audio to HeyGen for a transcript when no transcript sits beside it, and `auto run` calls the HeyGen Auto service and the cut-outs on the person's plan, so it uploads and is billed. Default `excluded`; captions and emphasis come from the local routes (`stt-groq`/`stt-faster-whisper`, `caption-hyperframes-dynamic`, hand-placed effects). `selected` only after the person explicitly approves the upload and the cost, recorded in this row. |
+| `paid-hyperframes-auto` | HyperFrames `auto` (`read`, `parts`, `place`, `run`, …): turns a talking-head clip into a plan of on-screen effects written into `index.html`. `auto read` sends the clip's audio to HeyGen for a transcript when no transcript sits beside it, and `auto run` calls the HeyGen Auto service and the cut-outs on the person's plan, so it uploads and is billed. Default `excluded`; captions and emphasis come from the local routes (`stt-groq`/`stt-whisperx`/`stt-faster-whisper`, `caption-hyperframes-dynamic`, hand-placed effects). `selected` only after the person explicitly approves the upload and the cost, recorded in this row. |
 
 ### Upstream HyperFrames skills not installed (account, paid or overlapping)
 
 | route_id | Tool or decision to assess |
 |---|---|
-| `account-hyperframes-media-use` | Upstream HyperFrames `media-use` skill (not installed): `media-use resolve`/`generate` for the HeyGen music catalog, asset search, generated images, HeyGen voices, avatar video, HeyGen transcription and video cutouts. Needs a HeyGen sign-in (`hyperframes auth login`), spends HyperFrames credits and uploads prompts and media. Default `excluded`, since the local routes cover the job (`voice-female-route`/`voice-male-route`, `stt-groq`/`stt-faster-whisper`, `asset-background-removal`, `asset-sfx-cc0`, `hyperframes` `references/media-local.md`); `selected` only after the person explicitly approves the account, the credit cost and the upload, recorded in this row. Installing the skill is a maintainer decision, never a `skills update`. |
+| `account-hyperframes-media-use` | Upstream HyperFrames `media-use` skill (not installed): `media-use resolve`/`generate` for the HeyGen music catalog, asset search, generated images, HeyGen voices, avatar video, HeyGen transcription and video cutouts. Needs a HeyGen sign-in (`hyperframes auth login`), spends HyperFrames credits and uploads prompts and media. Default `excluded`, since the local routes cover the job (`voice-female-route`/`voice-male-route`, `stt-groq`/`stt-whisperx`/`stt-faster-whisper`, `asset-background-removal`, `asset-sfx-cc0`, `hyperframes` `references/media-local.md`); `selected` only after the person explicitly approves the account, the credit cost and the upload, recorded in this row. Installing the skill is a maintainer decision, never a `skills update`. |
 | `account-hyperframes-figma` | Upstream HyperFrames `figma` skill (not installed): Figma assets, colour and type tokens, components and motion brought into HyperFrames through `hyperframes figma`. Needs a `FIGMA_TOKEN` (motion also needs a Figma connector) and reads the person's Figma files. Default `excluded`, or `unavailable` without a token; the local alternative is frames or tokens the person exports. |
 | `overlap-hyperframes-slideshow` | Upstream HyperFrames `slideshow` skill and `hyperframes present` (not installed): live presentation decks with fragments, hotspots and presenter mode. Runs locally with no account, but overlaps `soil-html-deck`, which owns HTML decks in this setup. Default `excluded` for video work; a deck request goes to `soil-html-deck`. |
 | `paid-hyperframes-reverse-any-video` | Upstream HyperFrames `reverse-any-video` skill (not installed): rebuilds an existing video as an editable project and compares it frame by frame. Needs a paid HyperFrames Pro plan, re-shoots people on screen with HeyGen and defaults to `cloud render`, which uploads the project. Default `excluded`; local frame comparison of a port stays with `translate-remotion` / `verify-remotion-ssim` (`npx hyperframes diff`). |
@@ -807,6 +811,7 @@ OPTIONAL_ROUTE_IDS = (
     "paid-seedance-kie",
     "paid-magi2-kie",
     "paid-google-flow",
+    "stt-whisperx",   # 2026-12-15: second formal STT route; optional so earlier evaluations stay valid
 )
 ALLOWED_STATUSES = {
     "selected",
@@ -1097,8 +1102,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.10.5"
-  last-updated: "2026-12-14"
+  version: "0.10.6"
+  last-updated: "2026-12-15"
 ---
 
 # 程式動畫影片
@@ -1159,7 +1164,7 @@ metadata:
 - **不動全域 skills**：HyperFrames CLI 一律經 `scripts/hf_cli.py`（文件裡寫成 `hf`）：它走共用 launcher（`hyperframes/scripts/plugin-cli.mjs`），不在專案資料夾直接跑 `npx hyperframes`，免得專案的 `package.json`／`.npmrc` 換掉 CLI；帶上 `HYPERFRAMES_SKIP_SKILLS=1 HYPERFRAMES_NO_TELEMETRY=1`，只放行本流程用得到的子指令與旗標（允許清單，照上游的 argv 規則判斷），其餘一律拒絕；CLI 會讀的服務金鑰都設成空字串，專案有 `.env` 時停下（上游每個指令都會讀它）。A 模式開專案用 `explainer_build.py new`（`init --skip-skills`，換掉 init 產生的 AGENTS.md／CLAUDE.md）。上游 2026-10-21 已退役 faceless-explainer 工作流，不再抓任何官方副本，舊的 `hf_official.py` 已退役。理由與實測見 [references/pitfalls.md](references/pitfalls.md)〈隱私與全域設定〉。
 - **畫面不上傳**：`snapshot` 只經 `hf_cli.py` 跑，它清空所有服務金鑰，`--describe` 只收 `false`（其他值會把每一格送去 Gemini）。看整支片用 `hf snapshot --review`，單格或放大字型用 `preview_frames.py`，看成品用 `sheet.py` 與 `check_render.py`。
 - **旁白只走共用 `voice-reply`**：一律用 `scripts/narrate_lines.py`，它帶 `--use narration`，引擎順序見 `knowledge/聲音生成路由.md`。不直接呼叫 edge-tts、Kokoro、HeyGen 或 Breeze TTS 2。機密文字加 `--engine say`；使用者自己的克隆聲音用 `--breeze-profile <名稱>`，要有本人同意。
-- **轉錄只走共用路線**：A 模式的念錯初篩 `voice_check.py` 呼叫 `video-processing-automation/scripts/transcribe_preferred.py`（Groq 優先、本機 faster-whisper 備援），機密旁白加 `--local-only`；B 模式的歌詞聽寫照 production-workflow。字幕文字一律用原稿。
+- **轉錄只走共用路線**：A 模式的念錯初篩 `voice_check.py` 呼叫 `video-processing-automation/scripts/transcribe_preferred.py`（Groq 優先，失敗改本機 WhisperX、再來 faster-whisper），機密旁白加 `--local-only`（只走本機）；B 模式的歌詞聽寫照 production-workflow。字幕文字一律用原稿。
 - **會上傳、花錢或佔用機器很久的先問**：H3 雲端影片（先估價，拿到同意才加 `--yes`）；Mac 本機 H3（`--runner h3local`）不上傳、不花錢，但一段要等幾分鐘，先報預估時間再加 `--yes`；在 Codex 以外的 Agent 用 `codex_images.py` 會用到 Codex 額度；私人素材上傳聽寫前要有同意，沒有就改走本機。
 - **授權**：照片只用公有領域、CC0、CC BY、CC BY-SA（`find_images.py` 會擋其他授權），畫面上標作者、授權、來源。AI 生成的畫面標「AI 生成示意圖」或「AI 生成影片」；程式自己畫的主角（共用 SVG 畫的車、機器、人物）代表真實東西時，畫面標「示意圖」。不用品牌官方照片、宣傳片與 logo，也不虛構真實人物肖像、校徽或商標。使用者指定的字型，先確認授權允許嵌進影片並公開散布（例如 SIL OFL），授權與下載來源寫進 `ASSETS.md`；確認不了就改用源石黑體或 Noto。
 - **平行派 sub-agent 很耗 token**：一格約十幾萬到二十幾萬。4 格以下由主 Agent 依序做；更多格時先告訴使用者估計用量，同意後才平行派（上游有 sub-agent 就每格派一個平行做；Arry 2026-11-28 確認維持）。撞到方案用量上限時，等額度恢復後接續原本的 worker，不要重新派工（見 workflow §7）。
@@ -4063,7 +4068,7 @@ python3 "$SKILL/hw_check.py" --project "$V"
 | compose-hyperframes、motion-gsap | selected | CLI 經 `hf_cli.py`；記錄 `hf --version`，渲染 log 也要有版本 |
 | voice-male-route 或 voice-female-route | 依使用者回答 selected | 另一個寫明這支片不用；voice-edge-*、voice-elevenlabs-anna、voice-macos-say 依路線標 selected／fallback |
 | voice-offline | 機密文字時 selected | 文字不能上傳時走 `--engine say`，只用本機聲音 |
-| stt-groq、stt-faster-whisper | selected（念錯初篩） | `voice_check.py` 經共用 `transcribe_preferred.py` 轉錄旁白，只用來抓漏字與念錯的數字、名字；字幕時間仍用原稿子句。機密旁白加 `--local-only`，Groq 標 excluded |
+| stt-groq、stt-whisperx、stt-faster-whisper | selected（念錯初篩） | `voice_check.py` 經共用 `transcribe_preferred.py` 轉錄旁白，只用來抓漏字與念錯的數字、名字；字幕時間仍用原稿子句。機密旁白加 `--local-only`，Groq 標 excluded |
 | caption-hyperframes-dynamic | selected | `explainer_build.py captions` 用 preset 的字幕皮膚做逐子句高亮 |
 | caption-srt | selected | `meta_srt.py` 由 `audio_meta.json` 產生，時間與畫面字幕相同 |
 | motion-three-webgl | 有 3D 格時 selected，否則 not-needed | 寫出哪幾格是 3D、為什麼 2D 講不清楚；`three.min.js` 放專案 `assets/lib/`，接法照 [threejs-frames.md](threejs-frames.md) |
@@ -4138,7 +4143,7 @@ python3 "$SKILL/explainer_build.py" sync-durations --project "$P"
 - `narrate_lines.py` 印出每句實際引擎並寫進 `assets/voice/raw/engines.json`；混到不同引擎時會警告，那就整組刪掉重產，全片只用一個聲音。
 - `voice_meta.py` 去頭尾靜音、用原稿子句加 ffmpeg 停頓偵測對時間，寫 `audio_meta.json`。印出「N spans, N clauses」數字相同最理想；不同時它照字數比例分配再貼齊子句開始之後最近的停頓，時間只往前走，像「對」這種很短的子句也至少有 0.2 秒。重跑時保留檔案裡原本的 `bgm`、`sfx` 與其他欄位，放好配樂或音效之後再重產旁白不會把它們清掉。全片第一個子句至少從 0.1 秒開始：字幕用 `tl.set` 切換高亮，排在 0 秒的切換在渲染裡不會發生（實測第一句整句沒高亮），`HF/references/captions.md` 也說字幕不要正好在 0 秒出現。
 - **字幕不用聽寫的時間**：上游現在的字幕做法是先轉錄、拿每個字的時間（`HF/references/captions.md`）；旁白原稿已知時，本 skill 仍用原稿子句加停頓，字幕不會出現簡體、錯字或阿拉伯數字。
-- **轉錄只當念錯初篩**：`voice_check.py` 把各句接成一個檔（每句後空 1 秒），經 `video-processing-automation/scripts/transcribe_preferred.py` 轉錄一次（Groq 優先，失敗或沒有上傳同意時用本機 faster-whisper；`--local-only` 一律本機），不帶提示詞，再逐句和原稿比對（標點拿掉、數字照原稿的唸法換成國字）。比對率低於 0.85，或差異碰到數字、否定詞（不、沒、無、非、未、別、勿、否、莫）、英文名字的句子標 `LOOK`，結束碼 1：去聽那幾句，真的念錯就用 `fix_voice.py`（漏一個「不」整句比對率仍有 0.98，所以不能只看比對率）。共用路線一路退到 MacWhisper、只產生 SRT 時，它改拿 SRT 的每一條比對。結束碼 2 是檢查本身跑不了（沒有旁白檔、`SCRIPT.md` 格式不對、ffmpeg／ffprobe 讀不了、沒有任何轉錄結果），和「有句子要聽」分開。它印出實際引擎與 Groq 失敗原因，`DELIVERY.md` 照抄。聲調錯 ASR 聽不出來，仍要人耳。
+- **轉錄只當念錯初篩**：`voice_check.py` 把各句接成一個檔（每句後空 1 秒），經 `video-processing-automation/scripts/transcribe_preferred.py` 轉錄一次（Groq 優先，失敗或沒有上傳同意時用本機 WhisperX、再來 faster-whisper；`--local-only` 一律本機），不帶提示詞，再逐句和原稿比對（標點拿掉、數字照原稿的唸法換成國字）。比對率低於 0.85，或差異碰到數字、否定詞（不、沒、無、非、未、別、勿、否、莫）、英文名字的句子標 `LOOK`，結束碼 1：去聽那幾句，真的念錯就用 `fix_voice.py`（漏一個「不」整句比對率仍有 0.98，所以不能只看比對率）。共用路線一路退到 MacWhisper、只產生 SRT 時，它改拿 SRT 的每一條比對。結束碼 2 是檢查本身跑不了（沒有旁白檔、`SCRIPT.md` 格式不對、ffmpeg／ffprobe 讀不了、沒有任何轉錄結果），和「有句子要聽」分開。它印出實際引擎與 Groq 失敗原因，`DELIVERY.md` 照抄。聲調錯 ASR 聽不出來，仍要人耳。
 - `sync-durations` 把 `audio_meta.json` 的 `duration_s`（真實旁白長度加句後停頓 `--pad 0.7`、最後一句 `--last-pad 1.8`）寫成每格的 `- duration:`，沒有那一行就補上；不要手改。
 - 沒有旁白的片：`STORYBOARD.md` 寫 `music: none`、不寫 `SCRIPT.md`、沒有音效，就是無聲片；這時考慮改用 B 模式。
 
@@ -4353,7 +4358,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/hardware.md" <<'AGEN
 ## 輕量：一般電腦都沒問題
 
 - ffmpeg 小工具：`voice_meta.py`、`sheet.py`、`check_render.py`、`meta_srt.py`，每次幾秒。
-- 其餘 Python 腳本都只要幾秒：`apply_shots.py`、`explainer_build.py`、`place_media.py`、`theme.py`、`treat_images.py`、`unify_frames.py`。`voice_check.py` 走本機 faster-whisper 時要載入轉錄模型（兩句、約 12 秒旁白實測 7 秒，模型已在快取）。
+- 其餘 Python 腳本都只要幾秒：`apply_shots.py`、`explainer_build.py`、`place_media.py`、`theme.py`、`treat_images.py`、`unify_frames.py`。`voice_check.py` 走本機時要載入轉錄模型（faster-whisper：兩句、約 12 秒旁白實測 7 秒，模型已在快取；2026-12-15 起本機先走 WhisperX，Apple 晶片 MPS 上 38 秒音訊約 12 秒，含載入模型）。
 - `fetch_fonts.py`：源石黑體 zip 約 48 MB，每個 release 只下載一次，之後從共用資料區複製。
 
 ## 不吃本機硬體，但有其他成本
@@ -4818,7 +4823,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/music-video-mode.md"
 唱歌的聽寫一定會漏，而且漏法很固定：
 
 - Groq 可能對整段前奏與主歌只回一句幻覺（例如「曲名字幕。」「音樂」），但不會報錯，所以共用路線不會自動改用本機。
-- 本機 faster-whisper 用預設設定時，同一段聽兩次會得到不同結果，開著 VAD 還會在第一段後把歌聲濾掉。`stt_words.py` 已經固定成 temperature 0、關 VAD、切 12 秒小段，並自動丟掉重複詞與「字幕」「作詞」這類幻覺段（列在 JSON 的 `dropped`）。
+- 本機 faster-whisper 用預設設定時，同一段聽兩次會得到不同結果，開著 VAD 還會在第一段後把歌聲濾掉。`stt_words.py` 已經固定成 temperature 0、關 VAD、切 12 秒小段，並自動丟掉重複詞與「字幕」「作詞」這類幻覺段（列在 JSON 的 `dropped`）。它不改用 WhisperX：2026-12-15 用 5 首有歌詞的生成歌曲比過，主要結果是 WhisperX 時，加 faster-whisper 當第二意見對上 36／40 句，加 WhisperX 只有 34 句，伴奏重的一首從 8 句掉到 5 句。
 
 固定的做法：
 
@@ -4827,9 +4832,9 @@ SKILL="{{SYNC_ROOT}}/skills/code-animation-video/scripts"
 A="$V/project/audio/track.mp3"; L="$V/00_Source_Media/<歌詞>.txt"
 LT="python-tools-python"   # 有 OpenCC；沒有這個 runtime 時改用裝了 opencc 的 Python
 
-# 1. 主要結果：共用正式路線（Groq 優先，失敗或沒有上傳同意時改本機）
+# 1. 主要結果：共用正式路線（Groq 優先，失敗或沒有上傳同意時改本機 WhisperX、再來 faster-whisper）
 python3 "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_preferred.py" \
-  "$A" --out "$V/planning/stt.srt" --language zh --traditional
+  "$A" --out "$V/planning/stt.srt" --raw-json "$V/planning/stt.words.json" --language zh --traditional
 
 # 2. 第二意見：本機整首（3 分鐘的歌在 M2 約 7 分鐘；不要和渲染同時跑）
 audio-to-md-python "$SKILL/stt_words.py" "$A" --out "$V/planning/stt.local-full.json"
@@ -4837,10 +4842,10 @@ audio-to-md-python "$SKILL/stt_words.py" "$A" --out "$V/planning/stt.local-full.
 # 3. 對時間
 $LT "$SKILL/lyrics_timeline.py" init "$L" --audio "$A" --out "$V/planning/timeline.json"
 $LT "$SKILL/lyrics_timeline.py" align "$V/planning/timeline.json" \
-  --stt "$V/planning/stt.groq.json" --stt "$V/planning/stt.local-full.json"
+  --stt "$V/planning/stt.words.json" --stt "$V/planning/stt.local-full.json"
 ```
 
-- Groq 成功時第一個 `--stt` 用 `stt.groq.json`（有逐字時間）；Groq 沒跑成時改用 `stt.srt`。實際用了哪個引擎看 `engine_used=`，寫進 `DELIVERY.md`。
+- 第一個 `--stt` 用 `stt.words.json`（Groq、WhisperX、faster-whisper 都會寫，有逐字時間）；只有路線走到 MacWhisper、沒有這個檔時改用 `stt.srt`。2026-12-15 以前的範例寫 `stt.groq.json`，現在由 `--raw-json` 固定成這個名字。實際用了哪個引擎看 `engine_used=`，寫進 `DELIVERY.md`。
 - **`lyrics_timeline.py` 一律用 `python-tools-python` 執行**。本機聽寫是簡體，沒有 OpenCC 就幾乎對不上；`align` 遇到這種情況會印出警告。
 - `audio-to-md-python` 是共用的本機聽寫 runtime（LazyPack Item 33）。沒有它時，用任何裝了 faster-whisper 的 Python 執行；兩者都沒有時跳過第 2 步，並在交付說明寫明只有一個引擎。
 - `align` 對每個聽寫檔各對一次，再整體挑出「時間一路往前、總信心最高」的組合。所以就算某個檔案整段亂掉，或副歌重複造成配錯，也不會把其他句子擠掉。輸出的 `cues_from` 會說每個檔案貢獻幾句。
@@ -4852,7 +4857,7 @@ $LT "$SKILL/lyrics_timeline.py" gaps "$V/planning/timeline.json"
 audio-to-md-python "$SKILL/stt_words.py" "$A" --start 0 --end 31 --prompt-file "$L" \
   --out "$V/planning/stt.local-0-31.json"           # 照 gaps 印出的時段，一段一個檔
 $LT "$SKILL/lyrics_timeline.py" align "$V/planning/timeline.json" \
-  --stt "$V/planning/stt.groq.json" --stt "$V/planning/stt.local-full.json" --stt "$V/planning/stt.local-0-31.json"
+  --stt "$V/planning/stt.words.json" --stt "$V/planning/stt.local-full.json" --stt "$V/planning/stt.local-0-31.json"
 ```
 
 - 提示詞只用在短時段：整首加提示詞要兩倍時間，效果只多 1 句。補聽的檔案只會提供它時段內的結果。
@@ -4970,7 +4975,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/narration.md" <<'AGE
    它把每個候選的關鍵片段串成 `assets/voice/fix/audition_lineNN.wav`，第 n 個候選前面嗶 n 聲（終端機會印出對照）。請使用者用耳朵選。
 3. 套用：`python3 "$SKILL/fix_voice.py" --project "$P" apply --line N --take NN_X`。它把選中的整句**等比伸縮回原本的長度**（通常只差 ±5%，聽不出來），音量對齊原句，重算那一句的字幕時間，原檔備份成 `assets/voice/fix/NN.before-fix.wav`。每一格的長度不變。
 4. 接著 `explainer_build.py build`（字幕 → 組裝 → `theme.py` → 轉場 → `place_media.py`）→ `subset_fonts.py` → 重新輸出（[explainer-workflow.md](explainer-workflow.md) §11）。
-5. 套用之後跑 `python3 "$SKILL/voice_check.py" --project "$P"`（共用 STT：Groq 優先，失敗改本機 faster-whisper；機密加 `--local-only`），它**不帶提示詞**把每一句聽寫一次、和原稿比對有沒有漏字或重複；伸縮回原長度時字可能被吃掉。自主模式沒有人聽，這一步就是驗收；有人在時再請人聽一次。
+5. 套用之後跑 `python3 "$SKILL/voice_check.py" --project "$P"`（共用 STT：Groq 優先，失敗改本機 WhisperX、再來 faster-whisper；機密加 `--local-only`），它**不帶提示詞**把每一句聽寫一次、和原稿比對有沒有漏字或重複；伸縮回原長度時字可能被吃掉。自主模式沒有人聽，這一步就是驗收；有人在時再請人聽一次。
 
 - **重錄的句子整句對時間，別再依停頓切成子句**：新錄音的停頓落點和舊的不同，照舊切點切會切在字的中間，聽起來會少字或多唸一次（上游實測過）。
 - ASR 只能篩掉明顯錯的；聲調對不對，ASR 聽不出來，要人耳。
@@ -5136,7 +5141,7 @@ hf doctor
 | `asset-user-provided` | selected 或 not-needed | 實際拿到哪些檔案 |
 | `audio-song-generation` | 歌詞 MV 沒有歌時 selected，其餘 not-needed | 走 Suno（Kie.ai 或網頁代操作）或 YuE2／ACE-Step（哪一個、營利與否、授權）；使用者自己給歌時是 not-needed。只有配樂時也是 not-needed，理由寫配樂用 Music 3（含 AI 生成標示）或改用 `synth_score.py` 的原因 |
 | `asset-image-generator` | 通常 not-needed | 不用生成圖畫字；只在需要插畫素材時才考慮 |
-| `stt-groq`／`stt-faster-whisper` | 有歌詞或旁白時兩者都 selected | Groq 是主要結果，本機整首是第二意見；只拿時間，不拿文字；上傳同意狀態 |
+| `stt-groq`／`stt-whisperx`／`stt-faster-whisper` | 有歌詞或旁白時 selected | 共用路線（Groq → WhisperX → faster-whisper）是主要結果，`stt_words.py` 的本機整首（faster-whisper 固定解碼）是第二意見；只拿時間，不拿文字；上傳同意狀態 |
 | `voice-*` | 通常 not-needed | 使用者自己的歌或旁白不經 TTS |
 | `caption-srt` | 有歌詞或旁白時 selected | 由 `timeline.json` 產生 |
 | `verify-ffprobe`、`verify-hyperframes` | selected | `check_render.py` 加上 `hyperframes check` |
@@ -5348,7 +5353,7 @@ python3 "$SKILL/scripts/check_render.py" "$V/01_Final_Output/<影片名>.mp4" \
 
 ## 實際使用的工具
 - hyperframes <版本>、FFmpeg <版本>、Node <版本>；A 模式另寫本 skill 版本（SKILL.md 的 metadata.version）
-- 聽寫引擎：groq／faster-whisper／未聽寫（失敗原因）
+- 聽寫引擎：groq／whisperx／faster-whisper／macwhisper／未聽寫（失敗原因）
 - 旁白引擎（A 模式）：每句實際引擎與 fallback 原因（assets/voice/raw/engines.json）；是否經過人耳試聽
 - 字型：<字型名、來源、release 與 SHA-256>
 - 響度（A 模式）：check_render.py --loudness 的 LUFS 與 true peak
@@ -9299,7 +9304,7 @@ WHY_NOT = {
     "events": "usage report (off in this setup)", "feedback": "usage report (off in this setup)",
     "telemetry": "telemetry stays off in this setup", "usage": "reads the Agent's own login to query plan usage",
     "tts": "speech goes through voice-reply (ask female or male first)",
-    "transcribe": "transcripts go through the shared Groq / faster-whisper route",
+    "transcribe": "transcripts go through the shared Groq / WhisperX / faster-whisper route",
     "cloud": "uploads the project", "lambda": "renders on the person's AWS account",
     "cloudrun": "renders on the person's GCP account", "share": "uploads the project",
     "publish": "uploads the project", "auth": "signs in to an account", "billing": "spends money",
@@ -13586,8 +13591,8 @@ still useful as a check: a dropped word, a skipped clause or a misread name (les
 "Roadster" -> "Rose Stare") shows up as text that does not match the line. A wrong tone does not;
 that still needs a human ear.
 
-  python3 voice_check.py --project <dir>                 # shared route: Groq first, faster-whisper fallback
-  python3 voice_check.py --project <dir> --local-only    # never upload: faster-whisper on this machine
+  python3 voice_check.py --project <dir>                 # shared route: Groq, then WhisperX, then faster-whisper
+  python3 voice_check.py --project <dir> --local-only    # never upload: WhisperX, then faster-whisper, on this machine
   python3 voice_check.py --project <dir> --dry-run       # print the transcription command only
 
 It joins assets/voice/NN.wav (the trimmed lines in audio_meta.json) into one file with a
@@ -13764,8 +13769,9 @@ def run(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--project", default=".")
     ap.add_argument("--out", type=Path, help="report folder (default: <project>/../checks/voice_check)")
-    ap.add_argument("--local-only", action="store_true", help="never upload: transcribe with faster-whisper here")
-    ap.add_argument("--engine", default="auto", choices=("auto", "groq", "faster-whisper"))
+    ap.add_argument("--local-only", action="store_true",
+                    help="never upload: the shared route's local engines only (WhisperX, then faster-whisper)")
+    ap.add_argument("--engine", default="auto", choices=("auto", "groq", "whisperx", "faster-whisper"))
     ap.add_argument("--threshold", type=float, default=0.85)
     ap.add_argument("--transcriber", type=Path, default=Path(os.environ.get("CAV_TRANSCRIBER", TRANSCRIBER)))
     ap.add_argument("--dry-run", action="store_true")
@@ -13782,11 +13788,14 @@ def run(argv: list[str] | None = None) -> int:
     if missing:
         print("STOP: run voice_meta.py first; missing " + ", ".join(missing), file=sys.stderr)
         return 2
-    engine = "faster-whisper" if a.local_only else a.engine
+    if a.local_only and a.engine == "groq":
+        print("STOP: --local-only cannot be combined with --engine groq", file=sys.stderr)
+        return 2
+    engine = a.engine
     joined, srt = out / "narration.wav", out / "narration.srt"
     words_json = out / "narration.words.json"
     cmd = [sys.executable, str(a.transcriber), str(joined), "--out", str(srt), "--raw-json", str(words_json),
-           "--engine", engine, "--language", "zh", "--traditional"]
+           "--engine", engine, "--language", "zh", "--traditional", *(["--local-only"] if a.local_only else [])]
     print("run=" + shlex.join(cmd))
     if a.dry_run:
         return 0
@@ -13796,7 +13805,7 @@ def run(argv: list[str] | None = None) -> int:
             stale.unlink()
     spans = join_lines(files, joined)
     r = subprocess.run(cmd, capture_output=True, text=True)
-    route = [ln for ln in r.stdout.splitlines() if re.match(r"(route|skip|fallback|engine_used)=", ln)]
+    route = [ln for ln in r.stdout.splitlines() if re.match(r"(local-only|route|skip|fallback|engine_used)=", ln)]
     for ln in route:
         print(ln)
     if r.returncode or not (words_json.exists() or srt.exists()):
@@ -13822,9 +13831,10 @@ def run(argv: list[str] | None = None) -> int:
               + (f"  extra: {'/'.join(result['extra'])}" if result["extra"] else "")
               + (f"  [{', '.join(result['key_differences'])}]" if result["key_differences"] else ""))
     used = next((ln.split("=", 1)[1].split()[0] for ln in route if ln.startswith("engine_used=")), engine)
-    fallback = next((ln.split("reason=", 1)[1] for ln in route if ln.startswith("fallback=")), None)
-    report = {"engine_used": used, "groq_fallback_reason": fallback, "threshold": a.threshold,
-              "flagged": flagged, "lines": rows}
+    reasons = [ln.split("reason=", 1)[1] for ln in route if ln.startswith("fallback=") and "reason=" in ln]
+    report = {"engine_used": used,
+              "groq_fallback_reason": next((r for r in reasons if r.startswith("groq-")), None),
+              "fallback_reasons": reasons, "threshold": a.threshold, "flagged": flagged, "lines": rows}
     (out / "voice_check.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"voice_check: {len(rows) - len(flagged)}/{len(rows)} lines match (engine {used})"
           + (f"; listen to line(s) {flagged}" if flagged else "") + f" -> {out / 'voice_check.json'}")
@@ -17927,7 +17937,7 @@ FAKE_TRANSCRIBER = textwrap.dedent("""
     args = sys.argv[1:]
     raw = args[args.index("--raw-json") + 1]
     out = args[args.index("--out") + 1]
-    assert args[args.index("--engine") + 1] == "faster-whisper", args
+    assert args[args.index("--engine") + 1] == "auto" and "--local-only" in args, args
     assert "--traditional" in args and args[args.index("--language") + 1] == "zh"
     words = [{"start": 0.1, "end": 0.9, "word": "天空為什麼是藍色的"},
              {"start": 1.0, "end": 1.4, "word": "陽光混著顏色"},
@@ -17935,8 +17945,10 @@ FAKE_TRANSCRIBER = textwrap.dedent("""
              {"start": 3.0, "end": 3.3, "word": "只要0.8秒"}]
     json.dump({"words": words, "segments": []}, open(raw, "w"), ensure_ascii=False)
     open(out, "w").write("")
-    print("route=faster-whisper model=large-v3-turbo")
-    print("engine_used=faster-whisper")
+    print("local-only=yes upload=no")
+    print("skip=groq reason=local-only")
+    print("route=whisperx model=large-v3-turbo")
+    print("engine_used=whisperx")
 """)
 
 
@@ -17999,10 +18011,10 @@ class CommandTests(unittest.TestCase):
             report = json.loads((Path(tmp) / "checks" / "voice_check" / "voice_check.json").read_text(encoding="utf-8"))
             joined = vc.probe(Path(tmp) / "checks" / "voice_check" / "narration.wav")
         self.assertEqual(code, 1, out)
-        self.assertEqual(report["engine_used"], "faster-whisper")
+        self.assertEqual(report["engine_used"], "whisperx")
         self.assertEqual(report["flagged"], [2])
         self.assertEqual(report["lines"][0]["ratio"], 1.0)
-        self.assertIn("engine_used=faster-whisper", out)
+        self.assertIn("engine_used=whisperx", out)
         self.assertAlmostEqual(joined, 5.0, delta=0.1)  # two 1.5 s lines, each followed by a 1 s gap
 
     def test_dry_run_runs_nothing(self):
@@ -18011,7 +18023,8 @@ class CommandTests(unittest.TestCase):
             code, out = self.run_main("--project", str(p), "--local-only", "--transcriber", str(fake), "--dry-run")
             made = (Path(tmp) / "checks").exists()
         self.assertEqual(code, 0)
-        self.assertIn("--engine faster-whisper", out)
+        self.assertIn("--engine auto", out)
+        self.assertIn("--local-only", out)
         self.assertFalse(made)
 
     def test_default_route_is_the_shared_one(self):
@@ -18027,6 +18040,8 @@ SRT_ONLY_TRANSCRIBER = textwrap.dedent("""
     open(out, "w", encoding="utf-8").write(
         "1\\n00:00:00,100 --> 00:00:01,400\\n天空為什麼是藍色的陽光混著顏色\\n\\n"
         "2\\n00:00:02,600 --> 00:00:03,300\\n時速九十七公里只要零點八一秒\\n")
+    print("fallback=whisperx reason=groq-rate-limit-or-quota-http-429")
+    print("fallback=faster-whisper reason=whisperx-transcribe-failed")
     print("fallback=macwhisper reason=faster-whisper-exit-1")
     print("engine_used=macwhisper import_path=" + out)
 """)
@@ -18070,6 +18085,8 @@ class ReviewFixTests(unittest.TestCase):
             report = json.loads((Path(tmp) / "checks" / "voice_check" / "voice_check.json").read_text(encoding="utf-8"))
         self.assertEqual(code, 0, out.getvalue())
         self.assertEqual(report["engine_used"], "macwhisper")
+        self.assertEqual(report["groq_fallback_reason"], "groq-rate-limit-or-quota-http-429")
+        self.assertEqual(len(report["fallback_reasons"]), 3)
         self.assertEqual(report["flagged"], [])
 
 

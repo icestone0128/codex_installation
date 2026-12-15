@@ -44,7 +44,7 @@ Python 工具列表.md
 - 共用 wrapper：`{{CODEX_HOME}}/python-tools/bin`
 - 三 Agent 中立入口：`{{HOME}}/.local/share/agent-tools/python-tools`，由 LazyPack Item 16 的 chezmoi template 指向本機 `python-tools` runtime
 - shell loader：`{{HOME}}/.config/agent-tools/python-tools.env`，由 Item 16 安全載入 `.zshenv`、`.zprofile`、`.profile` 與 `.bash_profile`
-- 技能專屬 runtime：`{{CODEX_HOME}}/audio-to-md`、`{{CODEX_HOME}}/voxcpm2-voice-cloner`、`{{CODEX_HOME}}/doc-to-md`（內含 `vlm-to-md`；獨立的 `{{CODEX_HOME}}/vlm-to-md` 只在舊安裝出現，doc-to-md 不在時才用）
+- 技能專屬 runtime：`{{CODEX_HOME}}/audio-to-md`、`{{CODEX_HOME}}/whisperx`（WhisperX，Item 29）、`{{CODEX_HOME}}/voxcpm2-voice-cloner`、`{{CODEX_HOME}}/doc-to-md`（內含 `vlm-to-md`；獨立的 `{{CODEX_HOME}}/vlm-to-md` 只在舊安裝出現，doc-to-md 不在時才用）
 - uv 套件快取：維持 `{{HOME}}/.cache/uv`，不要搬進 `python-tools`。2026-11-30 以前 Items 02、12 的安裝器會另外建 `{{CODEX_HOME}}/python-tools/.uv-cache`，現在已經沒有程式用它，確認後可以整個移到垃圾桶。
 - uv tool 安裝清單與工具環境：維持 `{{HOME}}/.local/share/uv`，不要搬進 `python-tools`
 - 其他 `{{HOME}}/.cache/` 模型或工具快取：維持原位，除非單一 skill 文件明確指定自己的本機 runtime cache
@@ -95,6 +95,7 @@ Item 16 和 Item 34 的先後可互換：若先跑 Item 16，bridge 會先存在
 | `voxcpm2-python` | Item 32 | 安裝 VoxCPM2 Voice Cloner runtime |
 | `audio-to-md`、`audio-to-md-python` | Item 33 + Item 34 | 先安裝 Audio-to-Markdown runtime，再由 Item 34 建立共用 runtime 入口 |
 | `whisper-cli`、`sensevoice-cli`、`macwhisper-cli` | Item 29 | 執行 Video Processing Automation 內建 optional video tools installer |
+| `whisperx-python` | Item 29 | 執行 Video Processing Automation 內建 `scripts/install_whisperx.sh`（WhisperX 專用 venv `{{CODEX_HOME}}/whisperx/.venv`） |
 | `taigi-teaching-agent` | Item 35 | 執行 Taigi Teaching Agent installer |
 | `voice-reply`、專用 `edge-tts` | Item 37 | 安裝 Voice Reply skill 與 runtime；可取代 Item 34 的通用 `edge-tts` wrapper，但仍使用同一共用入口 |
 

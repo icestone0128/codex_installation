@@ -2332,10 +2332,16 @@ This reference adapts AI agent global-setting guides into the `cross-device-sync
 
 ## Speech-To-Text Rules
 
-- Formal transcription uses Groq Whisper `whisper-large-v3-turbo` first.
-- Missing or invalid credentials, API/network/quota/model/upload failure, or an
-  explicit local-only requirement immediately falls back to local
-  faster-whisper `large-v3-turbo`.
+- Formal transcription order: Groq Whisper `whisper-large-v3-turbo` → local
+  WhisperX → faster-whisper → MacWhisper (local engines all `large-v3-turbo`;
+  user decision 2026-12-15).
+- Missing or invalid credentials, API/network/quota/model/upload failure falls
+  through to the next engine; an explicit local-only requirement (`--local-only`)
+  skips Groq and starts at WhisperX. WhisperX falls back to faster-whisper only
+  when it is not installed or fails.
+- Two or more speakers skip Groq: WhisperX transcribes and labels speakers in
+  one run (`--speakers on`; `--speakers auto` probes first). If WhisperX fails
+  there, stop and report instead of falling back to an engine without speakers.
 - whisper.cpp is only for an explicitly requested fast preview.
 - SenseVoice is supplementary for Chinese/Cantonese cross-checks, language,
   emotion, and sound-event tags; it is not the formal subtitle route.
@@ -2344,7 +2350,7 @@ This reference adapts AI agent global-setting guides into the `cross-device-sync
   and other wrappers are not defaults. Use them only for an explicitly
   requested comparison or an approved project-specific exception.
 - Use the shared preferred-route adapter for SRT/HyperFrames inputs and report
-  the actual engine plus any Groq fallback reason.
+  the actual engine plus every fallback reason.
 
 ## Startup / Shutdown Sync
 

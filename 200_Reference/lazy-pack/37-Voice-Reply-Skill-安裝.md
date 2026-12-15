@@ -828,10 +828,10 @@ python-tools-python {{SYNC_ROOT}}/skills/voice-reply/scripts/verify_voice_delive
 # add --allow-cloud only when this voice may go to Groq (see STT route below)
 ```
 
-STT route: without `--allow-cloud` the transcript is local faster-whisper only and
-nothing is uploaded, whatever standing consent file or `STT_ALLOW_CLOUD` exists.
-`--allow-cloud` hands it to the shared route (Groq first, faster-whisper on
-failure). Pass it for a synthetic voice or the user's own voice under the standing
+STT route: without `--allow-cloud` the transcript runs the shared route with
+`--local-only` (WhisperX, then faster-whisper) and nothing is uploaded, whatever
+standing consent file or `STT_ALLOW_CLOUD` exists. `--allow-cloud` hands it to
+the shared route (Groq first, then WhisperX, faster-whisper on failure). Pass it for a synthetic voice or the user's own voice under the standing
 consent; anyone else's voice (a recording, or a clone of it) needs the user's yes
 first, otherwise leave it out.
 
@@ -2569,9 +2569,10 @@ Inputs (all optional except that something must be checked):
   --engine NAME              apply reading-table swaps whose engine cell contains NAME (e.g. ming)
   --same-sound A=B,...       STT homophones already checked (heard=script); excuses only a difference
                              that is exactly A where the script has B, never a global replace
-  --allow-cloud              hand the transcript to the shared STT route (Groq first, faster-whisper on
-                             failure). Without it the script forces local faster-whisper and nothing is
-                             uploaded, even when a standing cloud-consent file or STT_ALLOW_CLOUD is set
+  --allow-cloud              hand the transcript to the shared STT route (Groq first, then WhisperX,
+                             faster-whisper). Without it the route runs --local-only (WhisperX, then
+                             faster-whisper) and nothing is uploaded, even when a standing cloud-consent
+                             file or STT_ALLOW_CLOUD is set
 
 Exit: 0 PASS, 1 FAIL, 2 usage error, 3 CHECK (only transcript differences left to look at).
 The last line is always `RESULT PASS|CHECK|FAIL listen=<n> diffs=<n>`.
@@ -2668,9 +2669,10 @@ def reading_table(path):
 
 def stt_command(wav, srt, allow_cloud):
     """The shared route uploads to Groq whenever a standing consent file exists, so without --allow-cloud
-    the engine is pinned to local faster-whisper here (2026-12-06: a preview with someone else's voice went to Groq)."""
+    the route is held to this machine with --local-only: WhisperX, then faster-whisper, then MacWhisper
+    (2026-12-06: a preview with someone else's voice went to Groq)."""
     cmd = [sys.executable, str(STT), str(wav), "--out", str(srt), "--language", "zh", "--traditional", "--no-silence-align"]
-    return cmd + (["--allow-cloud"] if allow_cloud else ["--engine", "faster-whisper"])
+    return cmd + (["--allow-cloud"] if allow_cloud else ["--local-only"])
 
 
 def transcribe(media, allow_cloud):
@@ -2749,7 +2751,7 @@ def main(argv=None):
     ap.add_argument("--same-sound", default="")
     ap.add_argument("--table", default=str(DEFAULT_TABLE))
     ap.add_argument("--allow-cloud", action="store_true",
-                    help="use the shared Groq-first STT route; without it STT is local faster-whisper only")
+                    help="use the shared Groq-first STT route; without it STT stays on this machine (--local-only)")
     ap.add_argument("--no-stt", action="store_true")
     ap.add_argument("--loudness", type=float)
     ap.add_argument("--peak-max", type=float, default=-1.5)
@@ -6195,15 +6197,17 @@ class ReadingTable(unittest.TestCase):
 
 
 class SttRoute(unittest.TestCase):
-    def test_without_allow_cloud_engine_is_pinned_local(self):
+    def test_without_allow_cloud_route_stays_local(self):
         cmd = vvd.stt_command(Path("a.wav"), Path("a.srt"), False)
-        self.assertEqual(cmd[cmd.index("--engine") + 1], "faster-whisper")
+        self.assertIn("--local-only", cmd)
+        self.assertNotIn("--engine", cmd)
         self.assertNotIn("--allow-cloud", cmd)
 
     def test_allow_cloud_leaves_the_engine_to_the_shared_route(self):
         cmd = vvd.stt_command(Path("a.wav"), Path("a.srt"), True)
         self.assertIn("--allow-cloud", cmd)
         self.assertNotIn("--engine", cmd)
+        self.assertNotIn("--local-only", cmd)
 
 
 if __name__ == "__main__":

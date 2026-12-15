@@ -302,7 +302,7 @@ Status mapping (the helper applies it; use the same words by hand):
 
 Avoid broad `--sub-langs all` probes because they return huge translated subtitle maps; the track-name prints above already separate "no Chinese subtitles" from "no subtitles at all".
 
-When a row ends as `影片本身無字幕` (or the user rejects the available track) and the user still wants a transcript, offer the speech-to-text route instead of stopping: download only the audio (`python-tools-python -m yt_dlp --js-runtimes node -x --audio-format mp3 -o "<task-folder>/audio/<nn>-<id>.%(ext)s" "<youtube-url>"`, which needs the shared `ffmpeg`) after the user agrees, then hand the file to `audio-to-md`, which follows the global STT order. Do not start audio downloads on your own.
+When a row ends as `影片本身無字幕` (or the user rejects the available track) and the user still wants a transcript, offer the speech-to-text route instead of stopping: download only the audio (`python-tools-python -m yt_dlp --js-runtimes node -x --audio-format mp3 -o "<task-folder>/audio/<nn>-<id>.%(ext)s" "<youtube-url>"`, which needs the shared `ffmpeg`) after the user agrees, then hand the file to `audio-to-md`, which follows the global STT order. For interview, talk-show or podcast channels add `--speakers auto` (or `--speakers on` when the video clearly has two or more speakers), so WhisperX labels who speaks. Do not start audio downloads on your own.
 
 ## Android Player Client Fallback
 

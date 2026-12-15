@@ -67,8 +67,8 @@ name: rap-battle
 description: "觸發：饒舌對決、rap battle、兩個人物用 rap 互嗆、寫對決歌詞、做下一場對決。"
 metadata:
   short-description: "兩位人物各唱一首互嗆的 3–4 分鐘橫式影片，接上游範本並加上授權與花費關卡"
-  version: "0.6.1"
-  last-updated: "2026-11-29"
+  version: "0.6.2"
+  last-updated: "2026-12-15"
 ---
 
 # 饒舌對決影片
@@ -194,11 +194,11 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 
 交給人看完整成片之前，照 `local-ai-short-film` 的 `references/production-flow.md`〈外部審核（codex-review）〉送一輪外部審核（模型用全域預設，附字卡、每秒一格總表與自審結果）。
 
-- **Apple Silicon Mac**：上游工具與範本的檢查程式用 `python3 "$F" tool <對決資料夾> <腳本> [參數…]` 跑（`$F` 見〈跑在哪裡〉；預設 Voice 環境，faster-whisper `large-v3`／CUDA 的呼叫改成 CPU 上的 `large-v3-turbo`，`device="cuda"` 改 CPU，Windows 的 `\` 檔名樣式也修好）。可用在 `lyric_audit.py`、`poly_check.py`（文字模式與 `--audio`；會連教育部辭典網站查讀音；`--audio` 先跑 `dj_align.py`，2026-11-27 Mac 實跑出 DJ 錄音比對）、`gap_check.py`、`dj_align.py`、`dj_pause.py`、`splice_resing.py`（2026-11-28 Mac 實跑：接點報告、拍子差、「接點還在字上」警告都正常）、`resing_lines.py`（`media-asset-kit` 的替身：上游那支寫死〈Bravo 之戰〉的檔名，替身改成照 `battle.json` 找原曲、候選可以給檔案路徑或標籤）、`voice_diff.py`、`flashcheck.py --clips`、`motion_check.py`、`level_scan.py`、`finger_sheet.py`。這些大多不用手動跑：`film_mac.py run` 在每個關卡自動跑（見 `media-asset-kit` 的 `references/film-mac.md`〈人工關卡與自審〉），修完用 `film_mac.py qa <對決資料夾> <關卡>` 重跑。
+- **Apple Silicon Mac**：上游工具與範本的檢查程式用 `python3 "$F" tool <對決資料夾> <腳本> [參數…]` 跑（`$F` 見〈跑在哪裡〉；預設 Voice 環境，`lyric_audit.py`、`resing_lines.py` 這類只讀文字的聽寫走 WhisperX，對齊與 `pron_guard.py` 用 CPU 上的 faster-whisper `large-v3-turbo`，`device="cuda"` 改 CPU，Windows 的 `\` 檔名樣式也修好）。可用在 `lyric_audit.py`、`poly_check.py`（文字模式與 `--audio`；會連教育部辭典網站查讀音；`--audio` 先跑 `dj_align.py`，2026-11-27 Mac 實跑出 DJ 錄音比對）、`gap_check.py`、`dj_align.py`、`dj_pause.py`、`splice_resing.py`（2026-11-28 Mac 實跑：接點報告、拍子差、「接點還在字上」警告都正常）、`resing_lines.py`（`media-asset-kit` 的替身：上游那支寫死〈Bravo 之戰〉的檔名，替身改成照 `battle.json` 找原曲、候選可以給檔案路徑或標籤）、`voice_diff.py`、`flashcheck.py --clips`、`motion_check.py`、`level_scan.py`、`finger_sheet.py`。這些大多不用手動跑：`film_mac.py run` 在每個關卡自動跑（見 `media-asset-kit` 的 `references/film-mac.md`〈人工關卡與自審〉），修完用 `film_mac.py qa <對決資料夾> <關卡>` 重跑。
   - `gap_check.py` 只用在局部重唱接回的歌：拿接好那首的人聲和原唱比，要設 `GAP_VOCALS=<接好那首的人聲分軌>`。整首換成另一個版本（例如 YuE 的第二名）不是接歌，不比。
   - `voice_diff.py` 透過 BreezyVoice 的連結找到 `campplus.onnx`；前場要放在 `BATTLE_FILMS` 指的資料夾下的 `<場>/battle/`（上游的寫法）。`film_mac` 的自審會把同層有 `battle.json` 的資料夾（加上 `BATTLE_PREV_DIRS`）連結成這個結構再跑，所以每場對決放在同一個上層資料夾就好。2026-11-27 用測試對決當前場實跑：同一首歌的人聲相似 0.92、不同人約 0.5。
   - `finger_sheet.py`（2026-11-28 起 Mac 可跑）：`film_mac` 的啟動修補處理 Windows 寫法的 YOLO 路徑，`install h3local` 裝 `ultralytics`（AGPL-3.0，只在本機審片用），姿勢模型第一次執行時下載（118 MB）；首幀關卡與 H3 關卡自動跑。放大表抓不到靠畫面邊緣的手，每鏡完整首幀仍要看。
-  - 聽寫門檻（`songs` 的低分句 0.5／0.3、`lyric_audit.py`）是在 `large-v3` 上調的，Mac 用 turbo。2026-11-27 用 `FILM_MAC_WHISPER=large-v3` 重跑測試場的 `songs` 對照：A 歌字對率 turbo 0.62、large-v3 0.59；143.6 BPM 的 B 歌兩個都聽不出來（turbo 0.13 是重複亂字，large-v3 0.07 把伴奏段幻聽成影片片尾的「請訂閱」字樣），標出來的低分句幾乎是同一批。turbo 不比 large-v3 差，但唱詞聽寫兩個都不可靠：低分句一律由人聽過，快歌更要整首聽。
+  - 聽寫門檻（`songs` 的低分句 0.5／0.3、`lyric_audit.py`）是在 `large-v3` 上調的，Mac 用 turbo。2026-11-27 用 `FILM_MAC_WHISPER=large-v3` 重跑測試場的 `songs` 對照：A 歌字對率 turbo 0.62、large-v3 0.59；143.6 BPM 的 B 歌兩個都聽不出來（turbo 0.13 是重複亂字，large-v3 0.07 把伴奏段幻聽成影片片尾的「請訂閱」字樣），標出來的低分句幾乎是同一批。turbo 不比 large-v3 差，但唱詞聽寫兩個都不可靠：低分句一律由人聽過，快歌更要整首聽。2026-12-15 起 `lyric_audit.py` 在 Mac 改用 WhisperX，24 句慢歌比對漏聽的字數相近、要人聽的多 2 句；快歌沒比過。
 
 ## 停止條件
 
@@ -217,7 +217,7 @@ DJ 口白：上游範本的 `dj` 階段預設 Ming，參考音由 Breeze TTS 2 �
 - 歌、定妝、首幀、H3、成片各有使用者的確認紀錄（`out/review/acceptance.md`，技術自審與使用者驗收分開），`TOOL_EVALUATION.md` 通過驗證。
 - 自審清單逐條有結論，問題清單 `out/review/qa/issues.md` 的每一條都有處理，沒跑的工具照實列出；codex-review 最後一輪沒有擋點。
 - 封面與上架包做完（照 `local-ai-short-film` 的 production-flow〈上架包〉）。
-- 片尾與說明有 AI 生成標示；交付寫明歌曲來源、DJ 實際引擎、聽寫實際引擎（上游 `songs` 用 faster-whisper `large-v3`，Mac 的 `film_mac.py` 是 `large-v3-turbo`）、圖片後端與花費。
+- 片尾與說明有 AI 生成標示；交付寫明歌曲來源、DJ 實際引擎、聽寫實際引擎（上游用 faster-whisper `large-v3`；Mac 的 `film_mac.py` 是 `songs` 用 faster-whisper `large-v3-turbo`，其他看 stderr 的 `[asr]` 行，多半是 WhisperX）、圖片後端與花費。
 
 ## 三 Agent adapter
 
