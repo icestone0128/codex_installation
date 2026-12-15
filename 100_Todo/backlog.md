@@ -286,3 +286,12 @@ B 級與低級項目 **12-12 兩輪都已處理**，三位全新 Agent 驗收與
 - 錯題網站排程下一次自動產生觀念頁與遊戲時，確認是否照個人風格（提示詞走技能，技能已有優先序指標）。
 - 旁白人選、短片品牌標（沒有就略過）、Q 版能不能上短片：做影片時再確認，不先決定（Arry 12-07）。
 
+
+## WhisperX 路線待實測（2026-12-16）
+
+全域 STT 改成 Groq → WhisperX → faster-whisper → MacWhisper 後，這台 Mac 測不到或還沒測的部分：
+
+- [ ] Windows：還沒有 WhisperX 安裝腳本（`install_whisperx.sh` 只有 bash 版），目前退回 faster-whisper；要補 Windows 版並實跑。
+- [ ] Colab：照上游跑的工具仍用 faster-whisper，WhisperX 沒實測。
+- [ ] `media-asset-kit` `vc_swap_mac.py` 換成 WhisperX 後的完整換聲流程。
+- [ ] 快歌的唱詞核對。
