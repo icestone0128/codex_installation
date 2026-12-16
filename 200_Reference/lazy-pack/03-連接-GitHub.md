@@ -122,7 +122,7 @@ git branch -M main
 git rev-parse --show-toplevel   # 再核對一次，要和 pwd -P 相同
 ```
 
-若接著要安裝 Item 10 的 commit 前機密掃描，一定要先通過上面的核對：安裝指令本身不會檢查位置，在別的 repo 的子資料夾裡執行，會裝到上層那個 repo，還照樣顯示成功。Item 10 的 `repo_preflight.py scope` 會做同一個檢查，過了再安裝。
+接著要安裝 Item 10 的 commit 前機密掃描時，專案必須是自己那個 repo 的最上層資料夾；放在別的 repo 裡面時，安裝指令會拒絕並說明原因。Item 10 的 `repo_preflight.py scope` 可以先做同一個檢查。
 
 若要建立 GitHub repo：
 

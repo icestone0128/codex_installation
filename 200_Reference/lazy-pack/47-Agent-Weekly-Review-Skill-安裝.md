@@ -354,7 +354,7 @@ python3 "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/apply-agent-guardrails.p
 
 - 兩支都是唯讀。第二支不加 `--apply` 就是檢查模式；體檢時不要加。
 - 回報兩支的結束代碼，和所有不是正常狀態的行。要不要跑 `--apply` 補回護欄是提案，Arry 同意才做。
-- 檢查模式只證明規則有寫進設定，不證明 Claude 真的會擋。上次實測之後 Claude Code 換過大版本時（`claude --version`；桌面版看 App 自己的版本），在週報寫「封鎖規則本月未實測」並提醒使用者。下面的 git 指令屬於 `core-rules.md` A 級，Agent 不執行，帶 `--dry-run` 也一樣；使用者先在 `core-rules.md` 加上測試例外，Agent 才能照這個做法在暫存區的拋棄式 git repo 補測：
+- 檢查模式只證明規則有寫進設定，不證明 Claude 真的會擋。上次實測之後 Claude Code 換過大版本時（`claude --version`；桌面版看 App 自己的版本），照 `core-rules.md` A 級的測試例外，在暫存區自己新建一個拋棄式 git repo 補測一次：
   - 必擋：`git clean -fd --dry-run`、`git push --force --dry-run`（這個 repo 不設遠端）；加一條 hook 管的：對 repo 裡的測試檔下 `: > <測試檔>`。必放行：`git clean -nd`。
   - git 的兩條一定要帶 `--dry-run`，沒擋到也不會動到東西；不拿沒有 `--dry-run` 的危險指令來測。被拒就是通過，記下來，不換寫法再試。
   - 在週報這一項寫下測試日期、Claude 版本與每一條的結果；該擋的沒擋列進〈需要你拍板〉。已知擋不到的寫法見 `cross-device-sync/references/agent-guardrails.md`〈Known gaps〉，不算新問題。
@@ -2049,6 +2049,10 @@ class EndpointReportTest(unittest.TestCase):
         self.assertTrue(got["header"].startswith("ENDPOINT_OVERRIDE warn="), got["header"])
         self.assertTrue(any("ANTHROPIC_BASE_URL" in line and "settings.json" in line for line in got["lines"]), got["lines"])
         self.assertNotIn("relay.example.net", repr(got))
+
+
+if __name__ == "__main__":
+    unittest.main()
 AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_COLLECT_WEEKLY_SIGNALS_PY_98F2969BD6
 
 test -f "{{SYNC_ROOT}}/skills/agent-weekly-review/SKILL.md" && echo "agent-weekly-review installed for Codex, Claude, and AntiGravity"

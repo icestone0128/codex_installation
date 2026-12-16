@@ -175,8 +175,8 @@ name: math-practice-kit
 description: "觸發：段考或小考出題（各科，數學可驗算）、雙向細目表、證明題、情境題、熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
   short-description: "各科出題（Word 題目卷＋答案卷＋雙向細目表）、照題型卡出題與盲測、練習小遊戲、分類進框與熟練練習；數學另有 SymPy 驗答案、證明題與拖拉解題等理解型遊戲"
-  version: "0.7.4"
-  last-updated: "2026-12-14"
+  version: "0.7.5"
+  last-updated: "2026-12-16"
 ---
 
 # 出題與單人練習遊戲（math-practice-kit）
@@ -23637,12 +23637,13 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/check_game.py" <<'AGENT_LA
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import re
-import socket
-import subprocess
+import socketserver
 import sys
-import time
+import threading
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -23713,22 +23714,25 @@ def tap_check(page, c, label: str, sizes=None, scope: str = '', kind: str = ''):
     page.wait_for_timeout(100)
 
 
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(('127.0.0.1', 0))
-        return s.getsockname()[1]
+class QuietFiles(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
 
 
-def serve(root: Path, port: int):
-    p = subprocess.Popen([sys.executable, '-m', 'http.server', str(port), '--bind', '127.0.0.1', '--directory', str(root)],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    for _ in range(100):
-        with socket.socket() as s:
-            if s.connect_ex(('127.0.0.1', port)) == 0:
-                return p
-        time.sleep(0.1)
-    p.terminate()
-    raise RuntimeError('本機伺服器沒有啟動')
+class LocalServer(ThreadingHTTPServer):
+    request_queue_size = 128   # 預設 5，機器忙時 Chromium 同時開的連線會被重設
+    daemon_threads = True
+
+    def server_bind(self):
+        """不反查 127.0.0.1 的名稱：HTTPServer 會查，系統回得慢時整支程式跟著等（2026-12-16 遇過 30 多秒）。"""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+def serve(root: Path) -> LocalServer:
+    server = LocalServer(('127.0.0.1', 0), functools.partial(QuietFiles, directory=str(root)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
 
 
 class Check:
@@ -25439,9 +25443,8 @@ def main():
             rel = f'games/{args.game}/'
         else:
             sys.exit('錯誤：網站根目錄要搭配 --game 或 --page')
-        port = free_port()
-        server = serve(target, port)
-        origin = f'http://127.0.0.1:{port}/'
+        server = serve(target)
+        origin = f'http://127.0.0.1:{server.server_port}/'
         url = f'{origin}{rel}?{query}'
         name = (args.game or Path(args.page).stem)
     elif target.suffix == '.html' and target.is_file():
@@ -25553,8 +25556,8 @@ def main():
             browser.close()
     finally:
         if server:
-            server.terminate()
-            server.wait(timeout=5)
+            server.shutdown()
+            server.server_close()
     for label, items in (('console error', errors), ('page error', page_errors), ('HTTP 錯誤', bad), ('外部網址請求', external)):
         if items:
             c.fail(f'{label}：{items[:5]}')
@@ -30794,6 +30797,7 @@ cat > "{{SYNC_ROOT}}/skills/math-practice-kit/scripts/tests/test_check_game.py" 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -30834,6 +30838,21 @@ def patch(path: Path, old: str, new: str):
 
 @unittest.skipUnless(HAVE_PLAYWRIGHT, '沒有 Python 的 playwright')
 class CipherQuestAuto(unittest.TestCase):
+    def test_starting_the_server_asks_for_no_host_name(self):
+        """反查 127.0.0.1 的名稱有時要 30 多秒；假的 getfqdn 一被呼叫就留下記號。"""
+        with tempfile.TemporaryDirectory() as d:
+            mark = Path(d) / 'asked'
+            (Path(d) / 'sitecustomize.py').write_text(
+                'import socket\ndef asked(name=""):\n    open(%r, "w").close()\n    return name\nsocket.getfqdn = asked\n' % str(mark))
+            env = {**os.environ, 'PYTHONPATH': d, 'PYTHONDONTWRITEBYTECODE': '1'}
+            site = make_site(Path(d), 'cipher-quest', 'cq-name')
+            p = subprocess.run([sys.executable, str(CHECK_GAME), str(site), '--game', 'cq-name', '--out', str(site / 'out')],
+                               capture_output=True, text=True, timeout=300, env=env)
+            if '無法啟動 Chromium' in p.stdout + p.stderr:
+                self.skipTest('沒有 playwright 的 Chromium')
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+            self.assertFalse(mark.exists())
+
     def test_passes_and_shows_all_13_kinds(self):
         with tempfile.TemporaryDirectory() as d:
             site = make_site(Path(d), 'cipher-quest', 'cq-ok')

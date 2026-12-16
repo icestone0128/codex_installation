@@ -221,21 +221,10 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 - 存放：`codex_symlink/knowledge/arry-voice-profiles/tw-refs/<來源網站>/`（已排除在 Obsidian 鏡像外），每個來源一張表（ElevenLabs 已建），`個人資產索引.md` 已加一列（11-29）。
 - [x] 順手修（Arry 11-29 19:43 指示直接改）：`個人資產索引.md` 的 `arry-voice-profiles/` 一列改成現況（`Arry/`、`haidao-chenyu-tw/`，註明 `ming-narration-tw/` 已停用且不存在）；`~/.codex/voice-reply/engines.json` 的 `_note` 改寫成現況，其他設定欄位比對一致。備份在 `codex_symlink/backups/*.bak.20261129-194320`。
 
-## 外部教材週三深度核對（12-16）
-
-逐條證據在不進 git 的 `100_Todo/archive/上游深度核對/20261216-course/`，取捨在私有的 `codex_symlink/knowledge/upstream-sources.md` 同日一節。
-
-等 Arry 回覆：
-
-1. ✅ **封鎖規則漏洞（A 級）**：12-16 Arry 同意用寫檔工具建測試後補完，Mac mini 已套用；剩 MacBook Air 跑一次 `apply-agent-guardrails.py --apply`。補上後沒有在 Claude 裡實跑（A 級指令沒有測試例外，見第 3 項）。還沒做、要 Arry 決定要不要納入的：① 把 Claude 既有的清空檔案 hook 擴大到 `git clean` 與 force push（依意思比對、涵蓋更完整）；② 其他三個 Agent 都擋不到的危險寫法（繞過 commit 掃描、清歷史、磁碟與提權），清單在 `agent-guardrails.md`〈Known gaps〉。
-2. **`commit_secret_scan.py`**：`install`／`status` 遇到「不是 repo 根」要自己拒絕；加掃一段提交範圍的子指令（私人 repo 改公開前掃歷史內容）；UTF-32 文字檔。
-3. **`core-rules.md`**：`gh repo view` 指名 OWNER/NAME 並核對推送網址；推完比對提交 ID（技能與腳本已經先做）。另外要不要在 A 級加一個例外：只在拋棄式 repo、帶 `--dry-run`，用來測封鎖規則還有沒有效；不加的話，Claude 換大版本後 Agent 不會實測。
-4. **其他專案的推送腳本**：`sensebar_ai_agent_subtitles/200_Reference/scripts/weekly_pipeline.py`（`git diff` 失敗時敏感字樣檢查直接通過、推送前不查目的地）、`productivity_coach/200_Reference/scripts/sync_skills_to_repo.sh`（推送前不確認 repo 是私人）。
-
-限制（已寫進技能）：`repo_preflight.py history` 不看只存在 stash、`refs/pull/*` 或標籤檔案樹裡的檔名，私人 repo 改公開前要知道。
-
 ## 外部教材：其他沒做完的
 
+- MacBook Air 套用一次新的封鎖規則（指令在 `HANDOFF.md`〈Next action〉）。
+- 選做：把 Claude 既有的清空檔案 hook 擴大到 `git clean` 與 force push，依意思比對、涵蓋比規則清單完整；清歷史的指令刻意不擋（12-16 Arry 同意），兩者的現況在 `cross-device-sync/references/agent-guardrails.md`〈Known gaps〉。
 - Claude 組隊（只在互動式命令列有）與 Claude Workflow（大量用量，要使用者明確要求才啟動）沒有實測；平行工具其他未實測項目 12-16 都已測完，寫在 `parallelization-strategy.md`。
 - 本人確認 Agent 讀得到的主信箱與 GitHub 的兩步驟驗證是驗證器 App 或實體金鑰（要登入，Agent 不代做）；每月資安體檢的第一項就是它。
 - 報告頁修字模式在真的 iOS 裝置上的對焦放大與螢幕鍵盤；`check_report.py` 抓不到「`<main>` 中間被挖掉一段」這類不影響標籤平衡的切壞。

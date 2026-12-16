@@ -181,8 +181,8 @@ name: math-concept-page
 description: "觸發：觀念教學頁（各科，數學可拖滑桿）、把單元做成互動網頁、不會的題目請你教、幾何或統計配圖、先備知識鏈。"
 metadata:
   short-description: "各科觀念做成一頁一重點的離線教學網頁、題型卡直接產生觀念頁、一題教學；數學另有可拖滑桿的繪圖、幾何與統計配圖"
-  version: "0.6.2"
-  last-updated: "2026-12-14"
+  version: "0.6.3"
+  last-updated: "2026-12-16"
 ---
 
 # 觀念教學頁（math-concept-page）
@@ -7560,6 +7560,7 @@ def start_server(deck):
     課堂工具的按鈕就「看不到」（2026-12-01 八份同時跑重現）。這裡把佇列開到 128，綁好埠才回傳，也不用固定等 0.8 秒。
     """
     import functools
+    import socketserver
     import threading
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -7570,6 +7571,11 @@ def start_server(deck):
     class Server(ThreadingHTTPServer):
         request_queue_size = 128
         daemon_threads = True
+
+        def server_bind(self):
+            # HTTPServer 會反查 127.0.0.1 的名稱，系統回得慢時整支程式跟著等（2026-12-16 遇過 30 多秒）
+            socketserver.TCPServer.server_bind(self)
+            self.server_name, self.server_port = self.server_address[:2]
 
     srv = Server(("127.0.0.1", 0), functools.partial(Quiet, directory=str(deck)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -14653,6 +14659,7 @@ cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_check_in_browser.py" <<
 11. 各科通用的按鈕樣板（nonmath-pass.js）：桌機與手機都 0 錯誤，單選小測點錯的、點對的都有截圖，下一步、
     全部打開這類按鈕點過也有截圖；把回饋框改成永遠隱藏，一定要報「學生看不到回饋」
 """
+import os
 import shutil
 import subprocess
 import sys
@@ -14728,6 +14735,20 @@ class CheckInBrowserTest(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_starting_the_server_asks_for_no_host_name(self):
+        """反查 127.0.0.1 的名稱有時要 30 多秒；假的 getfqdn 一被呼叫就留下記號。"""
+        fake = self.tmp / "fake"
+        fake.mkdir()
+        mark = fake / "asked"
+        (fake / "sitecustomize.py").write_text(
+            'import socket\ndef asked(name=""):\n    open(%r, "w").close()\n    return name\nsocket.getfqdn = asked\n' % str(mark))
+        deck = make_deck(self.tmp / "name", "geometry-pass.js")
+        r = subprocess.run([sys.executable, str(SCRIPT), str(deck), "--out", str(self.tmp / "name-shots"), "--wait", "900",
+                            "--viewport", "1280x760", "--pages", "1"], capture_output=True, text=True, timeout=600,
+                           env={**os.environ, "PYTHONPATH": str(fake), "PYTHONDONTWRITEBYTECODE": "1"})
+        self.assertIn("errors=0", r.stdout + r.stderr)
+        self.assertFalse(mark.exists())
 
     def test_clipped_visual_is_reported(self):
         deck = make_deck(self.tmp / "clip", "layout-clip.js")

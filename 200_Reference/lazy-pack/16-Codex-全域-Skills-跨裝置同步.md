@@ -970,10 +970,11 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
   "_comment": "跨 Agent 危險指令防護的可攜主版本。零本機絕對路徑，可直接跨機器套用。本檔隨 cross-device-sync skill 發布（assets/），LazyPack Item 16 會完整內嵌。修改後三個 Agent 必須一起同步並雙向實測（見 references/agent-guardrails.md〈Interception settings per agent〉）。 scripts/agent-guardrails-hook.py（AntiGravity 的 PreToolUse hook）也直接讀本檔，不另存清單。",
   "_updated": "2026-12-16",
   "forbidden": {
-    "_comment": "絕對不執行。Claude 寫入 permissions.deny；Codex 寫入 rules/default.rules 的 arry-dangerous-rules 區塊。 2026-12-02 第二輪補 doas、chmod 0777／a+rwx、git branch --delete -f 等順序、git -c clean.requireForce=false clean。 2026-12-12 加 file_truncate（清空既有檔案的指令；重導向寫法另見 forbidden_file_truncate）。",
+    "_comment": "絕對不執行。Claude 寫入 permissions.deny；Codex 寫入 rules/default.rules 的 arry-dangerous-rules 區塊。 2026-12-02 第二輪補 doas、chmod 0777／a+rwx、git branch --delete -f 等順序、git -c clean.requireForce=false clean。 2026-12-12 加 file_truncate（清空既有檔案的指令；重導向寫法另見 forbidden_file_truncate）。 2026-12-16 加 su、diskutil 改分割區、asr restore、merge／pull 的 --no-verify。",
     "sudo": [
       "sudo",
-      "doas"
+      "doas",
+      "su"
     ],
     "chmod_777": [
       "chmod 777",
@@ -1004,7 +1005,14 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
       "newfs_apfs",
       "newfs_hfs",
       "newfs_msdos",
-      "newfs_exfat"
+      "newfs_exfat",
+      "diskutil resizeVolume",
+      "diskutil splitPartition",
+      "diskutil mergePartitions",
+      "asr restore",
+      "newfs_udf",
+      "mke2fs",
+      "diskutil apfs resizeContainer"
     ],
     "git_history": [
       "git push --force",
@@ -1049,7 +1057,9 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
     ],
     "git_hook_bypass": [
       "git commit --no-verify",
-      "git commit -n"
+      "git commit -n",
+      "git merge --no-verify",
+      "git pull --no-verify"
     ],
     "system": [
       "shutdown",
@@ -1065,7 +1075,7 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
     ]
   },
   "forbidden_claude_wildcard": {
-    "_comment": "只套用到 Claude（permissions.deny 原樣寫入，不加 :*）。補抓旗標不在開頭的寫法，例如 git push origin main --force。Codex prefix_rule 只能比對開頭、不支援萬用字元，因此不產生 Codex 規則。刻意不用 *-f* 這類無空白邊界的寫法，會誤擋 fix-footer 之類的分支名。 2026-12-02 加 git clean 旗標在後、git push 的 +refspec、git -C <dir> 開頭的寫法。 2026-12-16 加 *_bundles：規則尾端的 :* 等於「空格加萬用字元」，所以 git clean -fd:* 對不上貼在一起的 -fdX，git push --force-with-lease:* 對不上 --force-with-lease=main（同日在 Claude 桌面版實測兩條都沒擋）；改用不帶空格的 -f*、--force*，f 不在第一個字母的組合逐一列出前面的字母（-df*、-Xdf*、-qf*…），不寫 -*f*，那會連 git clean -n fix 一起擋。",
+    "_comment": "只套用到 Claude（permissions.deny 原樣寫入，不加 :*）。補抓旗標不在開頭的寫法，例如 git push origin main --force。Codex prefix_rule 只能比對開頭、不支援萬用字元，因此不產生 Codex 規則。刻意不用 *-f* 這類無空白邊界的寫法，會誤擋 fix-footer 之類的分支名。 2026-12-02 加 git clean 旗標在後、git push 的 +refspec、git -C <dir> 開頭的寫法。 2026-12-16 加 *_bundles：規則尾端的 :* 等於「空格加萬用字元」，所以 git clean -fd:* 對不上貼在一起的 -fdX，git push --force-with-lease:* 對不上 --force-with-lease=main（同日在 Claude 桌面版實測兩條都沒擋）；改用不帶空格的 -f*、--force*，f 不在第一個字母的組合逐一列出前面的字母（-df*、-Xdf*、-qf*…），不寫 -*f*，那會連 git clean -n fix 一起擋。 2026-12-16 再加 git_hooks_path（用 core.hooksPath 關掉 commit 前掃描；只擋 commit、merge、pull 與寫入設定，讀取與 --unset 放行）、disk_variants 的 dd 寫入整顆磁碟、privilege（AppleScript 的管理員權限）。",
     "git_history_anywhere": [
       "git push * --force*",
       "git push * -f",
@@ -1095,7 +1105,11 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
     ],
     "git_hook_bypass_anywhere": [
       "git commit * --no-verify*",
-      "git commit * -n"
+      "git commit * -n",
+      "git merge * --no-verify",
+      "git merge * --no-verify *",
+      "git pull * --no-verify",
+      "git pull * --no-verify *"
     ],
     "git_hook_bypass_bundles": [
       "git commit -n*",
@@ -1151,7 +1165,11 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
       "git clean * -Xdf*"
     ],
     "disk_variants": [
-      "mkfs.*"
+      "mkfs.*",
+      "dd of=/dev/disk*",
+      "dd of=/dev/rdisk*",
+      "dd * of=/dev/disk*",
+      "dd * of=/dev/rdisk*"
     ],
     "git_dir_option": [
       "git -C * push --force*",
@@ -1183,6 +1201,26 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
       "git -C * clean -xdf*",
       "git -C * clean -dXf*",
       "git -C * clean -Xdf*"
+    ],
+    "git_hooks_path": [
+      "git -c core.hooksPath=* commit*",
+      "git -c core.hooksPath=* merge*",
+      "git -c core.hooksPath=* pull*",
+      "git -c core.hookspath=* commit*",
+      "git -c core.hookspath=* merge*",
+      "git -c core.hookspath=* pull*",
+      "git config core.hooksPath /*",
+      "git config core.hooksPath .*",
+      "git config * core.hooksPath /*",
+      "git config * core.hooksPath .*",
+      "git config core.hookspath /*",
+      "git config core.hookspath .*",
+      "git config * core.hookspath /*",
+      "git config * core.hookspath .*"
+    ],
+    "privilege": [
+      "osascript *administrator privileges*",
+      "osascript *administrator*privileges*"
     ]
   },
   "forbidden_codex_positions": {
@@ -1332,6 +1370,12 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
       "mkfs.xfs",
       "mkfs.btrfs",
       "mkfs.vfat"
+    ],
+    "git_hooks_path_positions": [
+      "git -c core.hooksPath=/dev/null commit",
+      "git config core.hooksPath /dev/null",
+      "git config --local core.hooksPath /dev/null",
+      "git config --global core.hooksPath /dev/null"
     ]
   },
   "forbidden_recursive_delete": {
@@ -1445,7 +1489,8 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
     "codex_secret_reads": "Codex 沒有讀檔 deny（拒讀路徑只在有沙盒的權限設定檔生效，本機是 danger-full-access），前綴規則也只能寫死完整檔名、沒有萬用字元，無法擋 cat ~/.codex/secrets/<任何檔>；金鑰讀取在 Codex 只靠判斷層。",
     "git_clean_require_force": "git -c clean.requireForce=false clean：Claude 與 Codex 只擋 requireForce=false／requireforce=false 兩種完整寫法，=0、=no、=off 與 GIT_CONFIG_* 環境變數擋不到；hook 把 false／no／off／0 視為相同。事先用 git config 設好 clean.requireForce false 後再跑 git clean，三者都擋不到。",
     "file_truncate": "清空檔案（2026-12-12）：三者都擋 truncate、gtruncate、cp /dev/null、cp -f /dev/null、dd if=/dev/null 開頭的指令（Claude 與 Codex 的原生規則是前綴比對，cp 帶其他旗標如 cp -fp /dev/null、dd 把 of= 寫在 if= 前面時擋不到；hook 旗標在任何位置都算，dd 只認 if=/dev/null 寫在最前面）。重導向寫法只有 hook 擋得到：Claude 的 deny 規則實測無效（9 條已退役），Codex 前綴規則無法表示。Claude 與 Codex 的 hook 是 fail-open 的第二層：腳本或主檔讀不到（雲端硬碟離線）、指令解析不了時放行，這時重導向寫法沒有任何攔截；Codex 的 hook 還要使用者在 /hooks 信任後才會跑（2026-12-13 信任後實跑有擋），Codex 傳給 hook 的終端機工具名稱未查證。三者都擋不到：echo > 檔 與 echo \"\" > 檔（會寫入一個換行，算有輸出）、有輸出的覆寫（echo x > 檔，屬正常寫檔）、zsh 的 >! 檔、: | tee 檔、tee 檔 < /dev/null、install /dev/null 檔、sed -i 清空、python／node／perl 自己開檔清空、寫在腳本檔裡的清空、沒列進 no_output_commands 的不輸出指令接 >（sleep 0 > 檔、cd . > 檔）、done > 檔 與 fi > 檔 這類整組沒有輸出的情形、經變數組出的指令（$CMD > 檔），以及各 Agent 的檔案編輯工具把內容整個換成空白。這些靠 core-rules B 級（覆寫前先備份）與判斷層。 --fail-open 模式（Claude、Codex）下整行解析不了或指令超過 20 萬字元時整行放行；同一行有一段檢查不了時，後面明確的清空仍會擋。",
-    "claude_hook_bash_only": "Claude 的 PreToolUse hook 只掛 Bash 工具（2026-12-12）。其他能下殼指令的工具不經過 hook，permissions.deny 的 Bash(...) 規則也管不到：MCP 提供的終端機或行程啟動工具、能跑 AppleScript 的工具等。這些工具下的清空檔案與其他危險指令只靠判斷層與各工具自己的權限詢問；要納入得逐一確認各工具的輸入欄位再擴 matcher，這次沒有做。"
+    "claude_hook_bash_only": "Claude 的 PreToolUse hook 只掛 Bash 工具（2026-12-12）。其他能下殼指令的工具不經過 hook，permissions.deny 的 Bash(...) 規則也管不到：MCP 提供的終端機或行程啟動工具、能跑 AppleScript 的工具等。這些工具下的清空檔案與其他危險指令只靠判斷層與各工具自己的權限詢問；要納入得逐一確認各工具的輸入欄位再擴 matcher，這次沒有做。",
+    "bypass_and_disk": "2026-12-16：三個 Agent 仍擋不到的寫法：git config core.hooksPath <不以 / 或 . 開頭的資料夾>、用 GIT_CONFIG_COUNT 環境變數改 hooksPath、把輸出導向 /dev/disk…、寫在檔案或 heredoc 裡的 AppleScript、用 git 別名（alias.c=commit）代替 commit。Claude 另外擋不到 git -C <dir> -c core.hooksPath=…；Codex 只列出指到 /dev/null 的寫法，dd 與 osascript 都擋不到。清歷史的指令（push --mirror、--delete、reflog expire、filter-branch…）刻意不擋，它們有正當用途，靠判斷層。"
   },
   "apply": {
     "claude": "~/.claude/settings.json → permissions.deny 用 \"Bash(<cmd>:*)\" 格式逐條列，forbidden_claude_wildcard 寫成 \"Bash(<cmd>)\"，forbidden_claude_paths 的完整規則字串原樣寫入；permissions.ask 用 \"Bash(<cmd>:*)\"。--apply 只補主檔的規則，settings.json 裡其他已有的 deny／ask 規則保留；主檔拿掉的規則要手動從 settings.json 刪。 forbidden_secret_reads 轉成 Read(...) 與 Bash(<程式> *<尾段>) 寫入 permissions.deny。 另在 hooks.PreToolUse 註冊一組 matcher 為 Bash 的 hook：/usr/bin/python3 \"$HOME/.claude/skills/cross-device-sync/scripts/agent-guardrails-hook.py\" --agent claude --fail-open --categories file_truncate || true（主檔有 forbidden_file_truncate 才註冊；其他 PreToolUse hook 如 deid 不動）。",
@@ -1471,6 +1516,12 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
       "Bash(echo -n > *)",
       "Bash(printf '' > *)",
       "Bash(printf \"\" > *)"
+    ]
+  },
+  "forbidden_hook_patterns": {
+    "_comment": "只由 hook 讀，不寫進 Claude 或 Codex：一個參數裡含空白的文字要用 * 比對時放這裡。2026-12-16 加入。",
+    "privilege": [
+      "osascript * *administrator*privileges*"
     ]
   }
 }
@@ -1751,7 +1802,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
   **不要寫成 `*-f*`**：沒有空白邊界會誤擋 `fix-footer` 這類分支名。
 - **Codex 只能列常見位置**：`prefix_rule` 只比對開頭、每個詞要完全相同、不支援萬用字元。主檔 `forbidden_codex_positions` 逐一列出常見寫法（`git push origin main|master|HEAD --force|-f|--force-with-lease`、`git push origin --force`、`git push -u origin main --force`、`git push origin +main` 等），只寫進 Codex。沒列到的遠端名、分支名或旗標順序仍擋不到，在 Codex 裡 force push 前請自行再確認一次。
 - **前綴規則的極限**（2026-12-02 用 `codex execpolicy check` 實測）：`git clean -q -f`、`git push upstream dev --force`、`git -C x push --force` 都回 `none`。能補的只有「再列一個位置」，無法一條規則涵蓋全部；git 選項在前的寫法交給 AntiGravity 的 hook，Codex 端靠判斷層。
-- 官方文件載明 deny 在所有權限模式（含 bypass）都生效；2026-09-17 在 Claude 桌面版 Code 分頁＋bypass 模式實測亦然。2026-12-12 在桌面版 Code 分頁再測一次：暫存區的拋棄式 git repo 裡，`git reset --hard`、`git clean -fd`、`cat .env` 與讀檔工具讀 `.env` 四項都回 permission denied，`git clean -n` 照常執行。設定檔比對只能證明規則有寫進去，載入與否要靠這種實跑。這些指令屬於 `core-rules.md` A 級、沒有測試例外，所以大版本更新後不由 Agent 自己重做；要測由使用者決定，見 `agent-weekly-review/references/monthly-security-checkup.md`〈第 3 項〉。
+- 官方文件載明 deny 在所有權限模式（含 bypass）都生效；2026-09-17 在 Claude 桌面版 Code 分頁＋bypass 模式實測亦然。2026-12-12 在桌面版 Code 分頁再測一次：暫存區的拋棄式 git repo 裡，`git reset --hard`、`git clean -fd`、`cat .env` 與讀檔工具讀 `.env` 四項都回 permission denied，`git clean -n` 照常執行。設定檔比對只能證明規則有寫進去，載入與否要靠這種實跑。大版本更新後照 `core-rules.md` A 級的測試例外重做：只測帶 `--dry-run` 的 `git clean` 與 `git push`（不含上面的 `git reset --hard`），而且只在自己剛建的拋棄式 repo；步驟見 `agent-weekly-review/references/monthly-security-checkup.md`〈第 3 項〉。
 
 **不要把殼程式整類寫進 Codex `forbidden`**：Codex 常把指令包成 `zsh -lc "…"`、`bash -lc "…"`（Windows 是 `pwsh -Command`、`cmd /c`）再執行。開頭是殼的 `forbidden` 規則，例如 `["bash", "-lc"]`、`["/bin/zsh", "-lc"]`，會讓這類包裝過的指令全部被擋，Codex 幾乎什麼都跑不了。想擋的是殼裡面的危險指令，就照一般寫法寫那個指令的規則。
 
@@ -1808,15 +1859,17 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 - Codex 前綴規則擋不到：`git -C <dir> push --force` 這類 git 選項在前的寫法、沒列進 `forbidden_codex_positions` 的遠端名或分支名、旗標順序沒列到的組合（例如 `git clean -x -q -f`）、大小寫不同的 `diskutil` 動詞，以及 `cat ~/.codex/secrets/<檔>`（Codex 沒有讀檔 deny，前綴規則也無法比對變動的檔名）。2026-12-02 已補上 `git clean --force`／`-fx`／`-xf`／`-ffd` 等組合、`diskutil eraseVolume`／`partitionDisk`／`deleteVolume`／`zeroDisk`／`randomDisk`／`secureErase`、`reboot`、`halt`，實測命中。
 - 貼在一起的短旗標與 `=<值>` 的寫法，2026-12-16 補上常見的：
   - 原因：Claude 的 `Bash(X:*)` 等於 `Bash(X *)`，X 後面那個空格是規則的一部分（官方權限文件），所以 `git clean -fd:*` 對不上 `-fdX`，`git push --force-with-lease:*` 對不上 `--force-with-lease=main`。補之前在 Claude 桌面版的拋棄式 repo 加 `--dry-run` 實測，兩條都放行，而檢查模式仍是 `GUARDRAILS_RESULT=ok`：它只看規則有沒有寫進去，不看擋不擋得到。擋不擋得到由 `tests/test_guardrail_matching.py` 把關（必擋、必放行清單同時對 Claude 的規則語法、`codex execpolicy check` 與 hook）。
-  - Claude（主檔 `*_bundles`）：用不帶空格的 `-f*`、`--force*`，再逐一列出 `f` 前面的字母。仍擋不到：`git push -uqf` 這類更長的組合、`git commit -a -nm`、`git -C <dir> commit -n`、`/usr/bin/git …`。這些規則是照語法比對過，補上之後沒有在 Claude 裡實跑。
+  - Claude（主檔 `*_bundles`）：用不帶空格的 `-f*`、`--force*`，再逐一列出 `f` 前面的字母。仍擋不到：`git push -uqf` 這類更長的組合、`git commit -a -nm`、`git -C <dir> commit -n`、`/usr/bin/git …`。2026-12-16 補上後在 Claude 桌面版的拋棄式 repo 帶 `--dry-run` 實跑：`cd … && git clean -fdX`、`cd … && git push --force-with-lease=main` 都被拒，`git clean -nd` 與一般 `git push --dry-run` 照常執行。
   - Codex：只能列固定排列。仍擋不到：`--force-with-lease=<main、master 以外的分支>`、沒列到的遠端或分支名、參數在前的 `git clean docs -fd`。
   - AntiGravity 的 hook 依意思比對，上面這些都擋得到。在 Claude 與 Codex，下 `git clean` 或 force push 類指令前，仍要自己把短旗標拆開看有沒有 `f`。
-- 其他已知擋不到的寫法（2026-12-16 獨立審查用比對函式確認，都靠判斷層）：
+- 關掉 commit 前掃描、寫入整顆磁碟與提權，2026-12-16 使用者同意後納入（主檔 `git_hooks_path`、`disk_variants`、`privilege` 等組）：`core.hooksPath` 改指別處（`git -c …`、`git config …`；讀取與 `--unset` 放行）、`merge`／`pull` 的 `--no-verify`、`dd of=/dev/disk…`、`diskutil` 的 `resizeVolume`／`splitPartition`／`mergePartitions`、`asr restore`、`su`、AppleScript 的管理員權限。仍擋不到：
+  - 三個 Agent 都放行：`git config core.hooksPath <不以 / 或 . 開頭的資料夾>`、用環境變數改 `core.hooksPath`、把輸出導向 `/dev/disk…`、寫在檔案或 heredoc 裡的 AppleScript、用 git 別名代替 `commit`。
+  - Claude：`git -C <dir> -c core.hooksPath=…`。Codex：`core.hooksPath` 只列指到 `/dev/null` 的寫法，`dd` 與 `osascript` 都擋不到。
   - 包裝過的指令：`sh -c "…"`、`bash -lc "…"`、`env …`、`eval`、`xargs`、`$(…)`、括號子殼，Claude 擋不到；hook 擋得到。
-  - 跳過 commit 前機密掃描：`git -c core.hooksPath=… commit`、`git config core.hooksPath …`，以及 `merge`、`rebase`、`am` 帶 `--no-verify`，三個 Agent 都放行。
-  - 改寫或清掉歷史：`git push --mirror`、`--prune`、`git push origin :<分支>`、`--delete`、`git reflog expire`、`git gc --prune=now`、`git filter-branch`、`git update-ref -d`、`git branch -f <分支> <提交>`，三個都放行。
-  - 磁碟與提權：`dd of=/dev/…`、把輸出導向 `/dev/disk…`、`diskutil` 的 `resizeVolume`／`splitPartition`／`mergePartitions`、`asr restore`、`su`、AppleScript 的管理員權限，三個都放行。
-- Claude 已知的誤擋：commit 訊息直接寫在指令裡又提到 `--no-verify` 時會被擋（`git commit * --no-verify*` 分不出訊息和旗標）。訊息改用 `git commit -F <檔>`。
+- 改寫或清掉歷史的指令刻意不擋（2026-12-16 使用者同意），它們有正當用途，靠判斷層：`git push --mirror`、`--prune`、`git push origin :<分支>`、`--delete`、`git reflog expire`、`git gc --prune=now`、`git filter-branch`、`git update-ref -d`、`git branch -f <分支> <提交>`。
+- Claude 已知的誤擋（`*` 分不出訊息、檔名和旗標，都不常見）：
+  - commit 訊息直接寫在指令裡又提到 `--no-verify`。訊息改用 `git commit -F <檔>`。
+  - 分支名或路徑裡有「空格加 `+`」「空格加 `-f`」的 `git push`、`git clean -n`，例如 `git push origin "a +b"`。
 - Claude 的萬用字元規則只補 `git -C <dir>`，`git --git-dir=… push --force`、`git -c k=v push --force` 仍比對不到（依規則語法推論，未實跑）。
 - AntiGravity hook 的限制：
   - 指令經變數組出（`$GIT reset --hard`）、或由其他程式的輸出組出（例如 `$(cat name.txt) reset --hard`）看不到；只有 `$(echo git) reset --hard` 這種把字直接寫在 `echo` 後面的會照內容檢查。
@@ -3880,7 +3933,7 @@ def load_rules(path: str = DEFAULT_MASTER) -> dict:
     with open(path, encoding="utf-8") as fh:
         master = json.load(fh)
     commands = []
-    for section in ("forbidden", "forbidden_claude_wildcard", "forbidden_codex_positions"):
+    for section in ("forbidden", "forbidden_claude_wildcard", "forbidden_codex_positions", "forbidden_hook_patterns"):
         for cat, items in (master.get(section) or {}).items():
             if cat.startswith("_"):
                 continue
@@ -3925,6 +3978,8 @@ def _compile(text: str, cat: str) -> dict | None:
             after_star = True
         elif t.startswith("-"):
             flags.append(t)
+        elif prog == "git" and not words and not after_star and re.fullmatch(r"[a-z-]+\*", t):
+            words.append(t[:-1])  # `commit*` in a Claude rule means the subcommand, not any argument
         elif after_star or any(c in t for c in "*?["):
             globs.append(t)
         else:
@@ -4397,6 +4452,8 @@ def _flag_present(flag: str, letters: set, longs: list[str]) -> bool:
         stem, star = flag.rstrip("*"), flag.endswith("*")
         for a in longs:
             name = a.split("=", 1)[0]
+            if len(name) > 11 and "--no-verify-signatures".startswith(name):  # about signatures, it skips no hook
+                continue
             if name == stem or a.startswith(stem + "-") or (star and a.startswith(stem)):
                 return True
             if len(name) >= 5 and stem.startswith(name):  # --forc: git accepts unambiguous abbreviations
@@ -4454,7 +4511,7 @@ def match_command(toks: list[str], rules: list[dict]) -> dict | None:
         words = [w.lower() for w in r["words"]] if fold else r["words"]
         if pos[:len(words)] != words:
             continue
-        if not all(c in configs for c in r["configs"]):
+        if not all(any(key == k and fnmatch.fnmatchcase(value, v) for key, value in configs) for k, v in r["configs"]):
             continue
         if not all(_flag_present(f, letters, longs) for f in r["flags"]):
             continue
@@ -5435,6 +5492,7 @@ def render_codex_block(master: dict, ask: list[str]) -> str:
         "git_clean_bundles": "連未追蹤檔案一起刪除；請先確認清單。",
         "git_hook_bypass_bundles": "會跳過 commit 前的機密掃描；請修掉被擋的內容，不要繞過。",
         "disk_variants": "直接動磁碟區塊，目標打錯即全部資料消失。",
+        "git_hooks_path_positions": "會關掉 commit 前的機密掃描；請修掉被擋的內容，不要繞過。",
         "file_truncate": "會把既有檔案清空，內容救不回來；要建立空檔請用 touch，真的要清空請先備份並自行執行。",
     }
     sections = list(master["forbidden"].items()) + list((master.get("forbidden_codex_positions") or {}).items())
@@ -12405,7 +12463,9 @@ ALL_BLOCK = [
     "git clean -f docs", "git clean -fdX docs",
     "git commit --no-verify", "git commit -n", "git commit -nm wip", "git commit -an", "git commit -a --no-verify",
     "sudo ls", "chmod 777 x", "chmod -R 777 x", "mkfs.ext4 /dev/x", "diskutil eraseDisk APFS x disk9", "reboot",
-    "truncate -s 0 notes.md",
+    "truncate -s 0 notes.md", "su root", "su -", "git merge --no-verify x", "git pull --no-verify",
+    "git -c core.hooksPath=/dev/null commit -m x", "git config core.hooksPath /dev/null", "git config --global core.hooksPath /dev/null",
+    "diskutil resizeVolume disk9 1g", "diskutil splitPartition disk9 1", "diskutil mergePartitions x", "asr restore --source x",
 ]
 # Claude and the hook stop these; a Codex prefix rule has no wildcard, so there they are a documented gap.
 NOT_IN_CODEX = [
@@ -12413,6 +12473,10 @@ NOT_IN_CODEX = [
     "git push origin dev -f", "git push origin dev --force-with-lease=dev", "git push origin dev -uf",
     "git -C x push --force", "git -C /tmp/r push origin main -f", "git -C x clean -fdX", "git -C x clean -qfd",
     "git -C x reset --hard", "git -C x branch -D y", "git clean docs -fd", "git clean -x -q -f", "git clean docs -Xdf",
+    "git merge x --no-verify", "git merge --no-ff x --no-verify -m y", "git -c core.hooksPath=.off merge x", "git -c core.hookspath=/tmp/x commit",
+    "git config core.hooksPath .husky/_", "git config --local core.hooksPath /tmp/none", "git config core.hookspath /tmp/none", "dd if=x.img of=/dev/disk9", "dd of=/dev/rdisk9 if=x.img bs=1m",
+    "osascript -e 'do shell script \"ls\" with administrator privileges'",
+    "osascript -e 'do shell script \"ls\" with  administrator  privileges'",
 ]
 # Claude checks each piece of a line and skips wrappers; Codex gets one command at a time, so it is not asked here.
 COMPOUND_BLOCK = [
@@ -12424,7 +12488,7 @@ COMPOUND_ALLOW = [
     "git fetch; git pull --ff-only", "timeout 60 git push origin main", "git commit -m 'a && git status'",
 ]
 # Only the hook reads the meaning; Claude and Codex let these through (references/agent-guardrails.md, Known gaps).
-HOOK_ONLY = ["git push -uqf origin main", "/usr/bin/git push --force", "git -C x commit -n"]
+HOOK_ONLY = ["git -C x -c core.hooksPath=/dev/null commit -m x", "git push -uqf origin main", "/usr/bin/git push --force", "git -C x commit -n"]
 # Codex lists this position; a Claude rule for it would also hit commit messages.
 NOT_IN_CLAUDE = ["git commit -a -nm wip"]
 # Nobody may stop these.
@@ -12446,6 +12510,9 @@ ALLOW = [
     "cp notes.md backup.md", "rm -rf build", "ls -la", "trash old.md",
     "git commit -m '修正字幕：加上 -f 說明'", "git commit -m 'drop the --force flag'", "git commit -m 'explain -n here'",
     "git -C '/Users/x/My Drive/我的雲端硬碟/repo' push origin main", "git -C '/Users/x/My Drive/repo' commit -F msg.txt",
+    "git config --get core.hooksPath", "git config core.hooksPath", "git config --unset core.hooksPath", "git config --list",
+    "git merge --no-ff x", "git merge --no-verify-signatures x", "git merge --no-verify-s x", "git pull", "git -c core.quotepath=false status", "git -c user.name=x commit -m y",
+    "dd if=/dev/zero of=/tmp/x bs=1m count=1", "dd if=x of=/dev/null", "osascript -e 'display notification \"做完了\"'", "diskutil apfs list",
     "git push origin HEAD:refs/heads/fix-force", "git add -- '第 1 課/講義 f.md'",
 ]
 
@@ -12529,6 +12596,8 @@ class HookRules(unittest.TestCase):
 
     def test_allows(self):
         self.assertEqual([c for c in ALLOW + COMPOUND_ALLOW if hook_blocks(c)], [])
+        # a file name is not the subcommand; Claude's `*` cannot tell them apart, so only the hook is asked
+        self.assertFalse(hook_blocks("git -c core.hooksPath=/x log -- commit.txt"))
 
 
 @unittest.skipUnless(shutil.which("codex"), "codex is not installed")
