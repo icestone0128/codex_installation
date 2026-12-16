@@ -82,8 +82,8 @@ name: weekly-update-check
 description: "觸發：每週更新、更新所有工具、檢查 CLI 或 App 有沒有新版、設定每週自動更新。先 dry-run 再安裝。"
 metadata:
   short-description: 每週更新 Homebrew、npm、uv 與自訂工具並驗證回報
-  version: "0.2.0"
-  last-updated: "2026-12-15"
+  version: "0.2.1"
+  last-updated: "2026-12-16"
 ---
 
 # 每週更新檢查（weekly-update-check）
@@ -132,6 +132,15 @@ metadata:
 4. 先跑一次不安裝的：`bash scripts/weekly_update_check.sh --dry-run`，確認報告各區都合理。`--dry-run` 不安裝、不升級、不重啟 App，但不是完全唯讀：有啟用 Homebrew 時會先跑 `brew update`（更新 Homebrew 本身與 tap 資料），設定檔的 `CHECKS` 也會全部執行，`CHECK_CLAUDE_MCP=1` 時還會跑 `claude mcp list`（會啟動各 MCP 做連線檢查）。檢查項目會呼叫外部服務時（例如做一次雲端 TTS 合成），dry-run 一樣會呼叫；設定 `CHECKS` 時要把這點講清楚，機密內容不要放進檢查。`STATUS_COMMANDS` 只查版本（例如問 PyPI 最新版），兩種模式和 `--quick` 都會跑。
 5. 再正式安裝：`--apply`。
 6. 要每週自動跑，照 `references/scheduling.md` 設定排程。
+
+## 每週跑一次的順序
+
+先把下面的項目列成清單，做完一項勾一項；跳過的留在清單上寫原因，回報時逐項交代。三個 Agent 各用什麼列清單，見 `../codex-skill-creator/SKILL.md`〈Design Quality Rules〉的 Checklist first。
+
+- 執行前：`--print-config` 看設定、`--dry-run` 看這次會動什麼（〈第一次設定〉第 3、4 步；排程已經設好、設定檔沒改過時可以略過）。
+- 執行：`--apply`，記下結束碼與報告路徑。
+- 讀報告：下一節「Agent 讀完報告後要做的事」第 1～5 項，每項各列一行。
+- 碰到〈停止條件〉的情況：停在那一項，其餘標「未做」。
 
 ## 跑完之後怎麼讀報告
 

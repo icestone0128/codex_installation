@@ -63,7 +63,7 @@ python-tools-python -c "import pandas; print('ok')"
 
 | 執行端 | 共用入口 | 執行方式 |
 | --- | --- | --- |
-| Codex App / Codex CLI | `{{HOME}}/.local/share/agent-tools/python-tools/bin` | 由 Agent terminal 直接呼叫 wrapper；若 sandbox 限制寫入，依任務加入最小 writable root |
+| Codex（ChatGPT 桌面 App）／Codex CLI | `{{HOME}}/.local/share/agent-tools/python-tools/bin` | 由 Agent terminal 直接呼叫 wrapper；若 sandbox 限制寫入，依任務加入最小 writable root |
 | Claude Code | 同一個中立 `bin` | 由 Claude terminal 直接呼叫相同 wrapper 名稱 |
 | AntiGravity / Gemini CLI | 同一個中立 `bin` | 由 Gemini terminal 直接呼叫相同 wrapper 名稱 |
 

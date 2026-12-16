@@ -115,8 +115,8 @@ name: agent-weekly-review
 description: "觸發：跑週報、每週復盤、這週做了什麼、盤點 AI 協作。數數字、分區，最多 3 件待拍板。"
 metadata:
   short-description: Weekly agent collaboration review
-  version: 0.3.8
-  last-updated: 2026-12-12
+  version: 0.3.9
+  last-updated: 2026-12-16
 ---
 
 # Agent Weekly Review
@@ -155,6 +155,7 @@ metadata:
 
 ## 工作流程
 
+0. **先把第 1～11 步列成清單，做完一步勾一步**，跳過的步驟才看得見。這次不用做的留在清單上，標「略過」和原因（例如「9 略過：`SECURITY_CHECKUP due=no`」）；在對話裡回報週報時，每個步驟編號都要有著落。三個 Agent 各用什麼列清單、沒有清單工具時怎麼辦，見 `../codex-skill-creator/SKILL.md`〈Design Quality Rules〉的 Checklist first。
 1. **先確認範圍**：把要掃描的專案根目錄、`{{SYNC_ROOT}}` 與日期窗講出來給使用者確認。不要掃整台電腦或家目錄。
 2. **收集訊號**（唯讀，不寫檔）：
 
@@ -202,7 +203,9 @@ metadata:
    - 該進共享層的，提案合併到 `{{SYNC_ROOT}}/memories/extensions/ad_hoc/notes/` 並在同層 `INDEX.md` 加一行；只有協作偏好才進 `MEMORY.md`。已經在共享層有同義內容的，提案刪除重複的那則。合併、刪除與要不要改 `autoMemoryEnabled`／`autoMemoryDirectory` 都會動到記憶路由，一律是待拍板，不自己做。
    - `AGY_MEMORY` 顯示 `memory.txt` 有行數或 `knowledge` 有檔案時，照上面同樣的方式讀過判斷，該進共享層的列成待拍板；兩處都是 `missing` 或 0 就寫「AntiGravity 原生記憶沒有內容」。
    - `MEMORY.md` 標了「超過載入上限」：Claude Code 開場只讀前 200 行或 25KB，後面的條目等於不存在；標記會寫出從第幾行起讀不到，提案精簡或把那幾行之後的條目搬進個別筆記。標了「接近載入上限」（超過 160 行或 20KB）：還讀得到，但再加幾條就會被截掉，提案先整理。這兩個標記只看 Claude 自動記憶資料夾裡的 `MEMORY.md`，不套用到共享層的 `{{SYNC_ROOT}}/memories/MEMORY.md`。
-5. **既有的機器檢查**：`MEMORY.md` 是否仍只有協作偏好與指標（看內容不看長度，照 `knowledge/memory-tiering.md`：出現任務紀錄、日期流水帳，或只有某個主題才用得到的細節，就提案移到 `memories/archive/` 或 T2 note、原處只留一行指標）、`knowledge/` 是否有檔案沒被索引、skill `description` 是否超過 100 字元、開工 checkpoint 的 `MCP_PARITY`／`CODEX_DUP`／`OVERRIDE`／`CODEX_DESKTOP` 是否都正常。
+5. **既有的機器檢查**：`MEMORY.md` 是否仍只有協作偏好與指標（看內容不看長度，照 `knowledge/memory-tiering.md`：出現任務紀錄、日期流水帳，或只有某個主題才用得到的細節，就提案移到 `memories/archive/` 或 T2 note、原處只留一行指標）、`knowledge/` 是否有檔案沒被索引、skill `description` 是否超過 100 字元，再看兩支檢查的輸出：
+   - 開工 checkpoint 印的每一行（`MCP_PARITY` 到 `ENDPOINT_OVERRIDE`，加上 `GUARDRAILS`）：哪些值算正常以 `startup-sync` 第 3 步的清單為準，這裡不另列。
+   - `python3 "{{SYNC_ROOT}}/skills/shutdown-sync/scripts/check_context_budget.py" --project-root "<專案>"`（唯讀，這週有動的專案各跑一次）：`CONTEXT_FILE file=handoff`（交接檔形狀）、`CLAUDE_IMPORT`（`CLAUDE.md` 有沒有接到 `AGENTS.md`）、`DUPLICATES`（規則檔之間的重複行）、`NOTE_DUPLICATES`（踩坑筆記和規則檔重複）任何一行帶 `WARN`，或 `CONTEXT_CHECK_SUMMARY warnings=` 不是 0，就列出來。其他 `CONTEXT_FILE` 行的 `status=missing` 是找不到那個檔，也要看。
 
 ## 每月資安體檢
 
@@ -340,7 +343,7 @@ python3 "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/collect_weekly_signals
 | 3 | 三個 Agent 的護欄與設定一致 | Agent | 下面兩支腳本的檢查模式 | 兩支都以 0 結束；有任何一行不正常就原文列出 |
 | 4 | 金鑰資料夾權限、近 30 天有沒有金鑰外流到對話或 log | Agent 查、Arry 處理 | 權限指令與 `KEY_SCAN` | 資料夾 `drwx------`、檔案 `-rw-------`；`files_with_hits=0` |
 | 5 | 已授權的 OAuth 與 connector 還需不需要 | Agent 列本機的、Arry 看帳號端的 | 見下方 | 每一個都說得出現在還在用來做什麼 |
-| 6 | 端點覆寫 | Agent | `ENDPOINT_OVERRIDE` | `ENDPOINT_OVERRIDE none`，或列出的每一項都是 Arry 自己設的 |
+| 6 | 端點覆寫 | Agent | `ENDPOINT_OVERRIDE` | `ENDPOINT_OVERRIDE none`，或列出的每一項都是 Arry 自己設的；`ENDPOINT_OK` 是官方位址，不用問 |
 
 ### 第 3 項：護欄與一致性
 
@@ -351,6 +354,10 @@ python3 "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/apply-agent-guardrails.p
 
 - 兩支都是唯讀。第二支不加 `--apply` 就是檢查模式；體檢時不要加。
 - 回報兩支的結束代碼，和所有不是正常狀態的行。要不要跑 `--apply` 補回護欄是提案，Arry 同意才做。
+- 檢查模式只證明規則有寫進設定，不證明 Claude 真的會擋。上次實測之後 Claude Code 換過大版本時（`claude --version`；桌面版看 App 自己的版本），在週報寫「封鎖規則本月未實測」並提醒使用者。下面的 git 指令屬於 `core-rules.md` A 級，Agent 不執行，帶 `--dry-run` 也一樣；使用者先在 `core-rules.md` 加上測試例外，Agent 才能照這個做法在暫存區的拋棄式 git repo 補測：
+  - 必擋：`git clean -fd --dry-run`、`git push --force --dry-run`（這個 repo 不設遠端）；加一條 hook 管的：對 repo 裡的測試檔下 `: > <測試檔>`。必放行：`git clean -nd`。
+  - git 的兩條一定要帶 `--dry-run`，沒擋到也不會動到東西；不拿沒有 `--dry-run` 的危險指令來測。被拒就是通過，記下來，不換寫法再試。
+  - 在週報這一項寫下測試日期、Claude 版本與每一條的結果；該擋的沒擋列進〈需要你拍板〉。已知擋不到的寫法見 `cross-device-sync/references/agent-guardrails.md`〈Known gaps〉，不算新問題。
 
 ### 第 4 項：金鑰
 
@@ -376,7 +383,7 @@ ls -l ~/.codex/secrets
 ### 第 6 項：端點覆寫
 
 - 看的是有沒有設定把 Agent 或 SDK 的 API 請求改送到別的主機，或經過代理。這種設定生效後，對話內容與金鑰都會經過那台主機。
-- 檢查由 `cross-device-sync/scripts/audit-agent-parity.py` 負責，查哪些設定、讀哪些檔以它的說明為準（`--help` 與檔頭）。週報腳本只是呼叫它，把 `ENDPOINT_OVERRIDE` 那一行和底下的 `ENDPOINT <名稱> in <位置>` 原文轉述，所以這裡和第 3 項看到的會一致；輸出只有名稱與位置，沒有值。
+- 檢查由 `cross-device-sync/scripts/audit-agent-parity.py` 負責，查哪些設定、讀哪些檔以它的說明為準（`--help` 與檔頭）。週報腳本只是呼叫它，把 `ENDPOINT_OVERRIDE` 那一行和底下的 `ENDPOINT`／`ENDPOINT_OK <名稱> in <位置>` 原文轉述，所以這裡和第 3 項看到的會一致；輸出只有名稱與位置，沒有值。
 - 找不到那支腳本、或它沒印出這一行時，週報腳本改用自己的簡易檢查，輸出會標 `source=simple` 與「簡易檢查」：範圍比較小（環境變數、`~/.claude/settings.json` 的 `env`、`~/.codex/config.toml`、shell 設定檔、`~/.config/agent-tools/*.env`），只印設定名稱、出處與主機名稱，值不像主機名稱時印 `(unreadable)`。週報要寫明用的是簡易檢查。
 - 本機位址與 Arry 自己設的服務算正常；其他一律列入待確認，不自己移除。專案資料夾裡的設定是否在範圍內，以稽核腳本的說明為準；懷疑某個專案時另外看。
 
@@ -388,7 +395,7 @@ ls -l ~/.codex/secrets
 ## 每月資安體檢
 - 體檢日期：YYYY-MM-DD
 - 兩步驟驗證（主信箱、GitHub）：[Arry 回報的結果；還沒看就寫「待 Arry 確認」]
-- 護欄與一致性：[兩支腳本的結束代碼與不正常的行；全部正常就寫「全部正常」]
+- 護欄與一致性：[兩支腳本的結束代碼與不正常的行；全部正常就寫「全部正常」；有補測封鎖規則時加日期、Claude 版本與結果]
 - 金鑰：[資料夾權限；KEY_SCAN 掃了幾個檔、幾個有命中、幾個沒掃與原因；Arry 看過後幾個是真的]
 - 授權清單：[本機 MCP 幾個、清單外的有哪些；帳號端由 Arry 回報]
 - 端點覆寫：[`ENDPOINT_OVERRIDE` 那一行與底下各項；用簡易檢查時註明]
@@ -1002,7 +1009,7 @@ def endpoint_report(sync_root: Path, home: Path | None = None, environ: dict | N
     """Endpoint overrides as reported by cross-device-sync's audit-agent-parity.py.
 
     That script owns the check (which settings count, where they are read); this one runs it
-    and passes on its `ENDPOINT_OVERRIDE` line and the `ENDPOINT …` lines below it, so the
+    and passes on its `ENDPOINT_OVERRIDE` line and the `ENDPOINT …` / `ENDPOINT_OK …` lines below it, so the
     scope is maintained in one place. `--codex-prompt-file` points at the null device so the
     audit does not start Codex for a check this report does not use. Only when the script
     is missing or gives no such line does the simple check in this file run instead, and the
@@ -1027,7 +1034,7 @@ def endpoint_report(sync_root: Path, home: Path | None = None, environ: dict | N
             if line.startswith("ENDPOINT_OVERRIDE"):
                 below = []
                 for more in lines[i + 1:]:
-                    if not more.strip().startswith("ENDPOINT "):
+                    if not more.strip().startswith(("ENDPOINT ", "ENDPOINT_OK ")):
                         break
                     below.append(more.strip())
                 return {"source": "audit-agent-parity", "header": line.strip(), "lines": below}
@@ -1994,6 +2001,17 @@ class EndpointReportTest(unittest.TestCase):
         self.assertIn("ENDPOINT_OVERRIDE warn=2  (來源：cross-device-sync", shown)
         self.assertIn("      ENDPOINT model_provider in ~/.codex/config.toml", shown)
         self.assertNotIn("簡易檢查", shown)
+
+    def test_official_addresses_are_relayed_with_the_rest(self):
+        stub = self._stub(
+            "print('ENDPOINT_OVERRIDE warn=1 scanned=3 locations ok=1')\n"
+            "print('  ENDPOINT OPENAI_BASE_URL in ~/.zshrc')\n"
+            "print('  ENDPOINT_OK ANTHROPIC_BASE_URL in environment')\n"
+            "print('ENDPOINT_OTHER x')\n")
+        got = cws.endpoint_report(self.root, self.home, self.env, audit_script=stub)
+        self.assertEqual(got["header"], "ENDPOINT_OVERRIDE warn=1 scanned=3 locations ok=1")
+        self.assertEqual(got["lines"], ["ENDPOINT OPENAI_BASE_URL in ~/.zshrc",
+                                        "ENDPOINT_OK ANTHROPIC_BASE_URL in environment"])
 
     def test_arguments_given_to_the_audit(self):
         stub = self._stub("print('ENDPOINT_OVERRIDE none')\nprint('  ENDPOINT ' + '|'.join(sys.argv[1:]))\n")

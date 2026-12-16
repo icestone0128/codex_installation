@@ -1,6 +1,6 @@
 # codex_installation
 
-本專案為 Codex App 與 AntiGravity 共用工作底座的安裝、設定與可攜化資料夾，包含全域規則、Lazy Pack、全域 Skill 同步、Obsidian 鏡像與新專案初始化工作模式。
+本專案為 Codex、Claude 與 AntiGravity 共用工作底座的安裝、設定與可攜化資料夾，包含全域規則、Lazy Pack、全域 Skill 同步、Obsidian 鏡像與新專案初始化工作模式。
 
 ## 目錄
 

@@ -25,8 +25,8 @@
 git --version
 gh --version
 gh auth status
-git config --global user.name
-git config --global user.email
+git config --show-origin --get user.name
+git config --show-origin --get user.email
 ```
 
 若尚未登入：
@@ -35,24 +35,29 @@ git config --global user.email
 gh auth login
 ```
 
-## Git 全域設定
+## Git 身分
 
-設定為自己的 GitHub 身分：
+先看上一節最後兩行的結果：有印出值就代表已經設定好，不要覆寫；沒有輸出的那一項才需要補。在專案資料夾裡執行，只影響這個專案（資料夾還不是 repo 時，先做〈建立或連接 Repo〉的 `git init`）：
 
 ```bash
-git config --global user.name "{{GITHUB_USER}}"
-git config --global user.email "{{GITHUB_EMAIL}}"
-git config --global core.quotepath off
+git config user.name "{{GITHUB_USER}}"
+git config user.email "{{GITHUB_EMAIL}}"
 ```
+
+想讓這台電腦所有專案共用同一個身分，才在 `git config` 後面加 `--global`。它會改到每一個沒有另外設定身分的 repo，公司與個人帳號混用時要特別小心。名稱與信箱由使用者自己決定，Agent 不代填。
 
 建議使用 GitHub noreply email，避免暴露個人信箱。
 
-`core.quotepath off` 讓 `git status`、`git log --name-only` 直接顯示中文檔名，不會變成 `\346\210\221` 這類跳脫碼，Agent 比對檔名與路徑時也不會誤判。
+中文檔名若顯示成 `\346\210\221` 這類跳脫碼，在當次指令加參數就能正常顯示，不必改全域設定：
+
+```bash
+git -c core.quotepath=false status --short
+```
 
 另外，commit 或 push 前固定做三項檢查（全域規則〈commit 與 push 的現行處理〉有完整版）：
 
 ```bash
-gh repo view --json nameWithOwner,visibility -q '.nameWithOwner+" "+.visibility'   # 確認擁有者與公開／私人
+gh repo view "{{GITHUB_USER}}/{{REPO_NAME}}" --json nameWithOwner,visibility -q '.nameWithOwner+" "+.visibility'   # 指名 repo，確認擁有者與公開／私人
 git diff --cached --name-status                                                     # 只 add 指定檔案，不用 git add -A／git add .
 git diff --cached --name-only -z | xargs -0 -I{} find {} -maxdepth 0 -type f -size +50M   # 有輸出就停，大檔不進 GitHub
 ```
@@ -97,19 +102,27 @@ gh pr list -R "{{GITHUB_USER}}/{{REPO_NAME}}" --state all --limit 5
 
 ## 建立或連接 Repo
 
-在專案資料夾內檢查：
+在專案資料夾內，先確認這個位置有沒有被別的 repo 包住：
 
 ```bash
-git status
-git remote -v
+pwd -P
+git rev-parse --show-toplevel
 ```
 
-若尚未建立 Git：
+- 兩行是同一個資料夾：這裡已經是 repo，不要再 `git init`，接著看 `git status` 與 `git remote -v`。
+- 第二行是上層的資料夾：這裡在別的 repo 裡面，之後的 commit 會進到那個 repo。先停下來，把專案移到外面再繼續。
+- 顯示 `not a git repository (or any of the parent directories)`：這裡和上層都沒有 repo，可以建立。
+- 其他訊息（例如 `dubious ownership`，或 `.git` 資料夾明明存在卻讀不到）：先查清楚原因，不要重新 `git init`，也不要為了通過而把 `safe.directory` 設成 `*`。
+
+確定可以建立時：
 
 ```bash
 git init
 git branch -M main
+git rev-parse --show-toplevel   # 再核對一次，要和 pwd -P 相同
 ```
+
+若接著要安裝 Item 10 的 commit 前機密掃描，一定要先通過上面的核對：安裝指令本身不會檢查位置，在別的 repo 的子資料夾裡執行，會裝到上層那個 repo，還照樣顯示成功。Item 10 的 `repo_preflight.py scope` 會做同一個檢查，過了再安裝。
 
 若要建立 GitHub repo：
 
@@ -122,6 +135,33 @@ gh repo create "{{GITHUB_USER}}/{{REPO_NAME}}" --private --source=. --remote=ori
 ```bash
 gh repo create "{{GITHUB_USER}}/{{REPO_NAME}}" --public --source=. --remote=origin
 ```
+
+以上指令只建立 repo，不會上傳。還沒有任何提交時，先提交一次，只加入確認過的檔案：
+
+```bash
+git add -- README.md .gitignore   # 換成這次真的要提交的檔案
+git diff --cached --name-status
+git commit -m "Initial commit"
+```
+
+推送前先看實際會推到哪裡：
+
+```bash
+git remote get-url --push --all origin
+gh repo view "{{GITHUB_USER}}/{{REPO_NAME}}" --json nameWithOwner,visibility -q '.nameWithOwner+" "+.visibility'
+```
+
+第一個指令只能有一行，而且就是這個 repo；多一行或對不上就先停。`git remote -v` 的 fetch 網址正確不代表推送網址也正確。網址裡若帶有密碼或 token，先換成不含憑證的網址，並把那組憑證作廢。
+
+推送，然後確認真的到了：
+
+```bash
+git push -u origin main
+git rev-parse HEAD
+git ls-remote "$(git remote get-url --push origin)" refs/heads/main
+```
+
+後兩行開頭的提交 ID 要完全相同才算推送成功；不同就回頭查推送網址與分支，不要強制推送。裝了 Item 10 的話，推送前後改跑 `repo_preflight.py before-push` 與 `after-push`，一次做完以上檢查，並掃描還沒推送的 commit 與歷史裡的敏感檔名。全部通過時它會印出 `NEXT` 開頭的推送指令，照著執行即可；那行指令寫明專案資料夾，而且只推目前分支，不帶標籤與 submodule。
 
 ## GitHub Pages 注意
 

@@ -529,7 +529,7 @@ name: codex-skill-creator
 description: "建立、擷取、改寫、驗證或同步三 Agent 共用的自訂 Agent Skills 時使用，全域或專案本地皆可。"
 metadata:
   short-description: Build cross-agent skills
-  last-updated: "2026-12-12"
+  last-updated: "2026-12-16"
 ---
 
 # Cross-Agent Skill Creator (`codex-skill-creator`)
@@ -604,7 +604,7 @@ Do not symlink `000_Agent/skills` into `{{SYNC_ROOT}}/skills`.
 Choose the branch before writing files:
 
 - Source-adapter mode: external or third-party skill material needs conversion into shared instructions and three native adapters. Read `references/codex-bootstrap-adapter.md`. Follow the global rule on third-party material: rewrite in your own words, then prove it. Keep a local copy of the source outside any repo (for a private GitHub source, fetch it with `gh api`), run `scripts/check_source_overlap.py --source <source copy> <adapted files or folders>` (a folder target is read recursively like a source, following symlinked folders once and skipping binaries and `.git`; files that are not UTF-8, such as Big5, are listed as skipped, so convert them first; no readable target at all exits 2), and rewrite every run it reports at 40 or more characters until it exits 0. Commands, paths and API names inside code fences of Markdown targets are ignored because they are facts; code files (`.py`, `.sh`, `.bat`, `.ps1`, `.js`) are compared in full on both sides, with one narrow exception in targets: a line holding only a Python standard-library import (`.py` only), a shebang on line 1, or an encoding declaration on line 1 or 2 is left out, and the lines around it are joined so code pasted between imports is still found. Third-party or relative imports, and import lines carrying a comment or a second statement, are still compared; so is any line that merely has the shape of one (non-ASCII or over-long names, a shebang with free text after it or in a non-script file such as `.txt`, or a line whose text also appears in the source outside import, shebang and encoding lines). The last lines of the output say how many lines were left out (`ignored: N import lines, ...`); add `--keep-imports` to compare them as well. Nothing else is excused: a run made only of `argparse` set-up or `if __name__` entry-point lines is tagged `[standard-idiom candidate]` and still fails the check, so decide by hand whether to rewrite it. Each run is printed with its line range in the target (`L12-15`). Read its `sources:` line: archives, images and Office files are listed as skipped and are not compared, so extract or convert them first; exit 2 means no source was readable, never a clean result. Record the source, path and compared commit in the private upstream registry, never in the skill or any repo.
-- Third-party installers: commands such as `npx skills add <owner>/<repo>`, a vendor's `skills install` or `setup agent`, and marketplace "install skill" buttons write straight into the agents' skills folders. In this setup those folders are links to the shared master, so an unreviewed skill would land in it for all three agents. Do not run these installers at all in this setup, not even into a project's own skills folder, since that bypasses the skill path allowlist: fetch the source into a scratch folder instead, read it as data, and bring it in through source-adapter mode. Then test it on a real task, not a quiz about what it knows.
+- Third-party installers: commands such as `npx skills add <owner>/<repo>`, a vendor's `skills install` or `setup agent`, and marketplace "install skill" buttons write straight into the agents' skills folders. Where a global install lands depends on the agent (path table of the `skills` package, checked 2026-12-16): the Claude Code and AntiGravity targets, `{{CLAUDE_HOME}}/skills` and `{{GEMINI_CONFIG}}/skills`, are links to the shared master here, so an unreviewed skill lands in it for all three agents; the Codex target is `~/.agents/skills`, which is not a link, so the skill becomes a second copy outside the master, loaded by Codex and AntiGravity and covered by none of the sync steps below. Do not run these installers at all in this setup, not even into a project's own skills folder, since that bypasses the skill path allowlist: fetch the source into a scratch folder instead, read it as data, and bring it in through source-adapter mode. Then test it on a real task, not a quiz about what it knows, using invented or de-identified content.
 - Gem source adapter: when the supplied source is a Gem export, first read `references/gem-source-adapter.md`; this refines source-adapter mode without adding another skill root or reading the user's Drive by default.
 - Conversation-extraction mode: the user wants to turn a successful conversation, prompt, output style, debugging pattern, or repeated workflow into a reusable skill. Read `references/conversation-to-skill.md`.
 - Direct-maintenance mode: an existing shared skill needs a small improvement, validation, or sync repair. Read the target skill and patch only the needed sections.
@@ -846,13 +846,15 @@ this check for content.
    - do not upload it or change a Claude account without separate authorization
 8. Sync portable copies and indexes:
    - Global skill: sync `{{SETUP_REPO}}/200_Reference/lazy-pack/<對應序號文件>` and the Obsidian global skill mirror note.
-   - Project skill: keep the complete portable package under `<project-root>/000_Agent/skills/<skill-name>` and update the project cockpit.
+   - Project skill: keep the complete portable package under `<project-root>/000_Agent/skills/<skill-name>` and update the project cockpit. Also add one line per skill to that project's `AGENTS.md`: when to use it, and the path of its `SKILL.md`. No agent scans `000_Agent/skills` (checked 2026-12-16: inside a project Claude Code reads `.claude/skills`, AntiGravity `.agents/skills`, Codex `.agents/skills` and `.codex/skills`), so without that line the skill is never found.
 9. Sync the Obsidian mirror note when the skill is global:
    - add or update the custom skill table row
    - add or update the skill summary section
    - append a dated sync record
 10. Report the result with exact paths, ownership level, portable-copy status, all three native entrypoints, and per-agent restart/fresh-session requirements.
 11. Test discoverability with the real skill name, in a brand-new conversation rather than the one that built the skill (that conversation already holds the skill's text, so a hit there proves nothing): use `$<skill-name>` when explicit invocation is useful, or a natural-language trigger covered by the skill description.
+    - New global skill: open that conversation in a different project folder. The project that built it may already name the skill in `HANDOFF.md` or `AGENTS.md`, so a hit there does not show that other projects find it. When this cannot be done, write 「未驗證跨專案」 in the report.
+    - Project skill: test inside its own project with natural language. It is reached through the `AGENTS.md` line, so `$<skill-name>` not resolving is expected.
 12. Run the calibration test and the holdout/unknown/edge test from `Baseline And Harness`, compare both against the baseline, and fold the resulting fixes back into the skill. One trigger-and-output check alone does not finish the workflow; files written without executed tests must be reported as unfinished.
 13. Forward-test complex or high-impact skills with a fresh independent agent when that capability is available. Give it the raw skill and a realistic user request, not the intended answer or suspected defect. Ask the user first if the test may take substantial time, require extra approvals, or touch live systems. If independent agents are unavailable, document the local realistic trial as the fallback.
 
@@ -917,7 +919,8 @@ After the first skill is built:
 - A new skill carries `0.1.0` and `last-updated` inside `metadata:`, and the built-in `quick_validate.py` accepted the frontmatter.
 - Complex skills received an uncontaminated forward-test when available, or the fallback and reason were reported.
 - A standalone Claude ZIP exists only when explicitly requested, contains the named skill folder at archive root, excludes local caches and likely secret files, and remains a derived artifact rather than a second source package.
-- Obsidian mirror note is updated for global skill changes; project cockpit is updated for project-local skill changes.
+- Obsidian mirror note is updated for global skill changes; project cockpit is updated for project-local skill changes, and the project's `AGENTS.md` has a trigger line for each project-local skill.
+- A new global skill was found from a fresh conversation in another project, or the report says 「未驗證跨專案」.
 AGENT_LAZYPACK_CODEX_SKILL_CREATOR_SKILL_MD_0E95F5A366
 
 # codex-skill-creator/agents/openai.yaml

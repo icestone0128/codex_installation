@@ -93,8 +93,8 @@ name: report-page
 description: "觸發：整理成一頁給我看、幫我比較方案、交代這次做了什麼、要我拍板。輸出單檔離線 HTML。"
 metadata:
   short-description: 把要人決定或驗收的事排成一頁離線 HTML
-  version: "0.3.2"
-  last-updated: "2026-12-12"
+  version: "0.3.3"
+  last-updated: "2026-12-16"
 ---
 
 # 一頁報告（report-page）
@@ -925,6 +925,7 @@ cat > "{{SYNC_ROOT}}/skills/report-page/references/visual-patterns.md" <<'AGENT_
 | 檔案或資料夾多大、有幾筆 | 指令直接數：`du -sh`、`wc -l`、`find … \| wc -l` |
 | 一個動作花多久 | 同一個指令跑幾次計時；網頁用瀏覽器的 `performance.getEntriesByType("navigation")` 與 `"paint"` |
 | 網頁上實際套用的字級、顏色、間距 | `getComputedStyle(元素)` 讀對應屬性 |
+| 兩種字型或字重有沒有差 | 比畫出來的像素：同一段字用兩種設定各畫一張（canvas 或截圖），數有幾個像素不同。不比寬度：中文字不論粗細多半佔同樣寬的一格，量寬度會得到「沒差」 |
 | 版面上兩塊隔多遠、一塊多寬 | 各取 `getBoundingClientRect()` 再相減 |
 | 傳了多少東西 | 瀏覽器開發者工具的網路面板，關掉快取再載入 |
 
@@ -1457,6 +1458,7 @@ import html
 import mimetypes
 import os
 import re
+import socketserver
 import sys
 import tempfile
 import threading
@@ -1554,6 +1556,12 @@ class LocalServer(web.ThreadingHTTPServer):
 
     request_queue_size = 64
     daemon_threads = True
+
+    def server_bind(self) -> None:
+        """Bind without asking the system for the name of 127.0.0.1. HTTPServer does ask, between
+        taking the port and answering on it, so a slow reply keeps the page from opening for that long."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 def local_names(port: int) -> tuple[set, set]:
@@ -1789,6 +1797,9 @@ def main() -> int:
     root = Path(opts.folder).expanduser().resolve()
     if not root.is_dir():
         print(f"not a folder: {root}", file=sys.stderr)
+        return 2
+    if not 0 <= opts.port <= 65535:
+        print(f"--port must be between 0 and 65535, got {opts.port}", file=sys.stderr)
         return 2
     try:
         httpd = LocalServer(("127.0.0.1", opts.port), None)
@@ -2946,15 +2957,19 @@ AGENT_LAZYPACK_REPORT_PAGE_TESTS_TEST_FIX_MODE_BROWSER_PY_CF8805360E
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/report-page/tests/test_serve_report.py")"
 cat > "{{SYNC_ROOT}}/skills/report-page/tests/test_serve_report.py" <<'AGENT_LAZYPACK_REPORT_PAGE_TESTS_TEST_SERVE_REPORT_PY_3DE80E018B'
 """serve_report.py 的測試（讀檔與寫回）。執行：cd skills/report-page && python3 -m unittest discover -s tests"""
+from __future__ import annotations
+
 import contextlib
 import http.client
 import io
 import json
 import os
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
+import time
 import types
 import unittest
 from pathlib import Path
@@ -2995,6 +3010,60 @@ class LiveServer:
                 return res.status, res.read(), res.getheader("Content-Type") or ""
         finally:
             conn.close()
+
+
+class StartupTest(unittest.TestCase):
+    """The standard HTTP server looks up the name of its own address while starting. When the
+    system answers slowly (35 seconds was seen), the port is taken but no page opens."""
+
+    def test_binding_never_looks_up_a_name(self):
+        with mock.patch("socket.getfqdn", side_effect=AssertionError("looked up a name")):
+            httpd = sr.LocalServer(("127.0.0.1", 0), None)
+        self.addCleanup(httpd.server_close)
+        self.assertEqual((httpd.server_name, httpd.server_port), httpd.server_address[:2])
+
+    def test_a_port_that_does_not_exist_gets_one_line_and_code_two(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for port in ("65536", "99999", "-1"):
+                run = subprocess.run([sys.executable, str(SKILL / "scripts" / "serve_report.py"), tmp, f"--port={port}"],
+                                     capture_output=True, text=True, timeout=20)
+                self.assertEqual((run.returncode, run.stdout), (2, ""), run.stderr)
+                self.assertEqual(len(run.stderr.splitlines()), 1, run.stderr)
+                self.assertIn("65535", run.stderr)
+
+    def test_the_command_answers_while_name_lookups_hang(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pages, patch = Path(tmp) / "pages", Path(tmp) / "patch"
+            pages.mkdir()
+            patch.mkdir()
+            (pages / "report.html").write_text(PAGE, encoding="utf-8")
+            (patch / "sitecustomize.py").write_text(
+                "import pathlib, socket, time\n"
+                "socket.getfqdn = lambda name='': time.sleep(60) or name\n"
+                "pathlib.Path(__file__).with_name('loaded').touch()\n", encoding="utf-8")
+            run = subprocess.Popen([sys.executable, str(SKILL / "scripts" / "serve_report.py"), str(pages),
+                                    "--port", "0"], env={**os.environ, "PYTHONPATH": str(patch)},
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            lines = []
+            reader = threading.Thread(target=lambda: lines.extend(iter(run.stdout.readline, "")), daemon=True)
+            try:
+                reader.start()
+                limit = time.monotonic() + 8
+                while time.monotonic() < limit and not any("Ctrl+C" in line for line in list(lines)):
+                    time.sleep(0.05)
+                shown = [line.strip() for line in list(lines) if "http://" in line]
+                self.assertTrue((patch / "loaded").exists(), "the slow lookup was not in place")
+                self.assertEqual(len(shown), 1, lines)
+                port = int(shown[0].split(":")[2].split("/")[0])
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                conn.request("GET", "/report.html")
+                self.assertEqual(conn.getresponse().status, 200)
+                conn.close()
+            finally:
+                run.kill()
+                run.wait()
+                reader.join(timeout=5)
+                run.stdout.close()
 
 
 class ServeReportTest(unittest.TestCase):

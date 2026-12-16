@@ -1,6 +1,6 @@
 # 01-Codex-必裝-Skills-與-Plugins
 
-> 2026-07-20 更新：本文件列出三 Agent 共用的 PDF／Playwright 基礎 skill，並以 Codex App 為第一個 plugin／connector adapter 範例。Claude 與 AntiGravity 要依各自原生 connector／MCP 能力做同等驗證；共用 skills 不重複安裝。
+> 2026-07-20 更新：本文件列出三 Agent 共用的 PDF／Playwright 基礎 skill，並以 ChatGPT 桌面 App 裡的 Codex 為第一個 plugin／connector adapter 範例。Claude 與 AntiGravity 要依各自原生 connector／MCP 能力做同等驗證；共用 skills 不重複安裝。
 
 
 ## 目標
@@ -63,7 +63,7 @@ Codex 通常已內建：
 
 ## Agent Execution Notes
 
-- Codex：使用 Codex App plugins／connectors／`.system` skills；本文的 sandbox TOML 只是 Codex adapter。
+- Codex：使用 ChatGPT 桌面 App 裡 Codex 的 plugins／connectors／`.system` skills；本文的 sandbox TOML 只是 Codex adapter。
 - Claude：依當前版本的 Connectors／MCP／原生工具清單完成同等 read-only 驗證；缺少時使用共用 CLI skills。
 - AntiGravity：依當前版本的 MCP Store／原生 browser／工具清單完成同等 read-only 驗證；缺少時使用共用 CLI skills。
 - 驗證結果要記錄「Agent、通道、登入／權限狀態、實測動作、fallback」，不用某 Agent 沒有原生 plugin 作為排除理由。

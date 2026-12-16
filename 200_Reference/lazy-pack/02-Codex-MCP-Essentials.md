@@ -49,7 +49,7 @@ codex mcp add <名稱> -- npx -y <MCP套件名>
 codex mcp list
 ```
 
-新增或修改 MCP server 後，通常要重啟 Codex App 或開新對話才會載入。
+新增或修改 MCP server 後，通常要重啟 ChatGPT 桌面 App（或重開 Codex CLI）、開新對話才會載入。
 
 Claude adapter：依當前版本的 `claude mcp add`、專案 `.mcp.json` 或 user config 建立，並用 `claude mcp list` 或官方 help 確認。AntiGravity adapter：依當前版本 MCP Store 或 `{{GEMINI_CONFIG}}/mcp_config.json` 建立並重載。若原生 MCP 通道不可用，三者都可回退到官方 CLI、已核准 API 或手動流程。
 
@@ -409,7 +409,7 @@ claude mcp remove --scope user google-workspace
 
 ## 跨系統 MCP 設定坑
 
-- Codex App 使用 TOML；不要直接 symlink 或照貼 Claude、AntiGravity、OpenCode 的 JSON 設定檔。
+- Codex 使用 TOML；不要直接 symlink 或照貼 Claude、AntiGravity、OpenCode 的 JSON 設定檔。
 - JSON 設定檔不能有註解或多餘逗號；共用的 MCP 目的、package 與權限保持一致，再分別寫成 Codex TOML、Claude 原生設定與 AntiGravity 原生設定。
 - Windows 路徑在 JSON 中要用 `C:/path` 或 `C:\\path`；單一 `\` 會破壞 JSON。Codex TOML 中也應避免未跳脫的反斜線。
 - Claude Code 在 Windows 原生環境啟動 `npx` stdio MCP 時常需要 `cmd /c`；這是 Claude 的格式，不要直接套進 Codex TOML。

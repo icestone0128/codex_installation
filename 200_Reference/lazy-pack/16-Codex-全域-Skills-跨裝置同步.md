@@ -263,8 +263,8 @@ chezmoi init --apply https://github.com/<OWNER>/<YOUR_DOTFILES_REPO>.git
 ## 危險指令防護層（跨機器可攜）
 
 三個 Agent 的攔截設定檔（`~/.claude/settings.json`、`~/.codex/rules/default.rules`、
-`~/.gemini/config/config.json`）**刻意不納入 chezmoi**：它們合計含 75 處本機絕對路徑，
-其中 AntiGravity 的 `config.json` 還會被 app 主動重寫（納管會與 app 互相覆寫）。
+`~/.gemini/config/hooks.json`）**刻意不納入 chezmoi**：同一個設定檔裡還有
+本機絕對路徑和每台不同的其他設定。AntiGravity 的 `config.json` 也不納管，它會被 app 主動重寫（納管會與 app 互相覆寫）。
 直接同步會讓新電腦拿到指向不存在路徑的設定，比不同步更糟。
 
 可攜的是**規則本身**：
@@ -273,7 +273,8 @@ chezmoi init --apply https://github.com/<OWNER>/<YOUR_DOTFILES_REPO>.git
 {{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json
 ```
 
-零本機絕對路徑，記錄 17 條 `forbidden`、2 條 `ask`，以及刻意排除項與已知洞的理由。
+零本機絕對路徑，記錄禁止的指令（`forbidden` 各類，以及只給 Claude 或 Codex 用的補充寫法）、要先問的指令
+（`ask`，目前是空的），以及刻意排除項與已知洞的理由。條數看檢查模式印的 `MASTER` 那一行。
 新電腦用套用腳本重建：
 
 ```bash
@@ -292,7 +293,9 @@ python3 "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/apply-agent-guardrails.p
 | :-- | :-- | :-- |
 | Claude Code | `permissions.deny` / `permissions.ask` | `"Bash(sudo:*)"` |
 | Codex | `rules/default.rules` 的 `arry-dangerous-rules` 區塊 | `prefix_rule(..., decision="forbidden"\|"prompt")`。**值是 `forbidden` 不是 `deny`** |
-| AntiGravity | **無此機制**，腳本明確略過 | 改走 sandbox 與判斷層驗證，見 `antigravity_installation` 的懶人包 |
+| AntiGravity | 沒有 deny 清單；由 `~/.gemini/config/hooks.json` 的具名 hook `arry-guardrails` 擋 | hook 直接讀主版本，依指令的意思比對，命中就回 `{"decision": "deny"}` |
+
+Claude 與 Codex 另外各註冊一個 `PreToolUse` hook，補擋原生規則寫不出來的清空檔案重導向；Codex 的 hook 要在 `/hooks` 信任後才會跑。
 
 驗證：
 
@@ -318,6 +321,8 @@ codex execpolicy check --pretty --rules ~/.codex/rules/default.rules -- git stat
 > （Claude 漏 `git clean -fd` 與 `--force-with-lease`、Codex 誤擋 `chmod -R 755`、
 > Claude 漏 `ask`）。旗標不在開頭的寫法（如 `git push origin main --force`）：Claude 由主版本
 > `forbidden_claude_wildcard` 以萬用字元補擋；Codex 的 `prefix_rule` 只比對開頭，仍擋不到，需人工確認。
+> 貼在一起的短旗標與 `--force-with-lease=<分支>` 這類寫法，Claude 與 Codex 目前都擋不到，
+> 見技能的 `references/agent-guardrails.md`〈Known gaps〉。
 >
 > Claude 萬用字元規則的實測方式：在沒有 remote 的拋棄式 git repo 執行
 > `git push origin main --force`、`git reset HEAD --hard` 應被拒絕；`git push origin fix-footer` 不應被拒絕。
@@ -686,7 +691,7 @@ name: cross-device-sync
 description: "觸發：跨裝置同步、換新電腦、chezmoi、全域 skills、core-rules、助手資料或 GitHub 備份的安裝與稽核。"
 metadata:
   short-description: Bootstrap and verify cross-agent portability
-  last-updated: "2026-12-12"
+  last-updated: "2026-12-16"
 ---
 
 # Cross-Device Sync
@@ -761,7 +766,7 @@ Policy:
 - Shutdown does not pull or apply remote changes.
 - Agents that do not install a shared MCP should remove it from `required_everywhere`; otherwise every checkpoint reports it missing.
 - `scripts/prepare-history-scrub.sh` (with `scrub-history.pl`) prepares and verifies a history rewrite that removes unwanted wording from a branch, in a throwaway clone. It never pushes; force-push and `reset --hard` stay with the repository owner.
-- Both phases end with `scripts/audit-agent-parity.py` (read-only). It checks the MCPs listed in `assets/agent-mcp-parity.json` `required_everywhere` exist in Claude (`~/.claude.json`, `~/.claude/settings.json`), Codex (`config.toml` `mcp_servers`) and AntiGravity (`~/.gemini/config/mcp_config.json`); that Codex plugins listed under `duplicate_codex_plugins` are disabled; that no `AGENTS.override.md` sits in `CODEX_HOME` or between the project root and its git root; and which permission mode the menu of Codex in the ChatGPT desktop app stores in `CODEX_HOME/.codex-global-state.json` (`custom` follows `config.toml`; any preset replaces its approval and sandbox settings and is reported as `overrides_config=yes`). It also warns (never fails) about project-level skills in `.claude/skills`, `.agents/skills` or `000_Agent/skills` that share a name with a global skill (`SKILL_DUP`; pass intentional mirrors with `--allow-skill-dup a,b`), about `~/.gemini/antigravity/mcp_config.json` differing from `~/.gemini/config/mcp_config.json` (`AGY_MCP_DUP`), and lists cloud-sync conflict copies under the sync root and the project root such as `name 2.md` or `name (1).md` next to `name.md` (`DRIVE_CONFLICTS`; project entries print as `CONFLICT project:<path>`, and in a project only names that say "conflicted copy" or `name (1).ext` beside its original count, with generated folders such as `venv`, `dist` and `build` left out; listed only, never deleted; resolve each by comparing with the original first). `CODEX_RULES_LOADED` (warning only) runs `codex debug prompt-input`, which builds the prompt locally without calling a model, and checks that the last non-empty line of the file `~/.codex/AGENTS.md` resolves to reaches the prompt; `warn=last-line-missing` means Codex probably cut the rules short, so shorten `core-rules.md` or move sections out; it is skipped without the codex command. `GUARD_REG` and `CONTEXT_HOOK` (warnings only, config files read, no hook run) show per agent whether the guardrails written by `apply-agent-guardrails.py` and the `agent-context-hook.py` registration are still in place; anything other than `ok`, `registered` or `not-installed` is reported to the user (`CONTEXT_HOOK … =prompt-only` means the every-turn hook is there but the session-start hook that brings in the `HANDOFF.md` excerpt and the weekly reminder is not; `agent-context-hook.py install --agent all` shows what would be added). `ENDPOINT_OVERRIDE` (warning only) lists settings that point an agent at another model endpoint: variables such as `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`, `OPENAI_API_BASE` or `GOOGLE_GEMINI_BASE_URL` in the current environment, in the `env` of `~/.claude/settings.json` or in a shell startup file, and a custom `model_provider` or `[model_providers.*]` `base_url` in `~/.codex/config.toml`; it also lists `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` and proxy variables (`HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`), reads `~/.claude/settings.local.json` and `.zlogin` too, and treats an empty value as unset. It prints the setting name and the file, never the value: `ENDPOINT_OVERRIDE none scanned=<n> locations` when there is nothing, `warn=<k> scanned=<n> locations` otherwise, where `<n>` counts the environment plus each listed file that exists. Not scanned: files that the shell startup files source, project-level settings and `.env` files, AntiGravity's own settings, and values set by a launcher or LaunchAgent. A listed entry the user did not set on purpose means prompts and files may be going to a server other than the vendor's; report it and let the user decide. `--home <folder>` (or `AGENT_AUDIT_HOME`) points the whole audit at another home folder for tests. It prints server and mode names only, never URLs, args or env. Add a new shared MCP to `required_everywhere` only after all three adapters are configured.
+- Both phases end with `scripts/audit-agent-parity.py` (read-only). It checks the MCPs listed in `assets/agent-mcp-parity.json` `required_everywhere` exist in Claude (`~/.claude.json`, `~/.claude/settings.json`), Codex (`config.toml` `mcp_servers`) and AntiGravity (`~/.gemini/config/mcp_config.json`); that Codex plugins listed under `duplicate_codex_plugins` are disabled; that no `AGENTS.override.md` sits in `CODEX_HOME` or between the project root and its git root; and which permission mode the menu of Codex in the ChatGPT desktop app stores in `CODEX_HOME/.codex-global-state.json` (`custom` follows `config.toml`; any preset replaces its approval and sandbox settings and is reported as `overrides_config=yes`). It also warns (never fails) about project-level skills in `.claude/skills`, `.agents/skills` or `000_Agent/skills` that share a name with a global skill, and about every skill in `~/.agents/skills`, where third-party installers put Codex's global skills as a second copy outside the shared master (`SKILL_DUP`; a link to the shared master is fine; pass intentional mirrors with `--allow-skill-dup a,b`), about `~/.gemini/antigravity/mcp_config.json` differing from `~/.gemini/config/mcp_config.json` (`AGY_MCP_DUP`), and lists cloud-sync conflict copies under the sync root and the project root such as `name 2.md` or `name (1).md` next to `name.md` (`DRIVE_CONFLICTS`; project entries print as `CONFLICT project:<path>`, and in a project only names that say "conflicted copy" or `name (1).ext` beside its original count, with generated folders such as `venv`, `dist` and `build` left out; listed only, never deleted; resolve each by comparing with the original first). `CODEX_RULES_LOADED` (warning only) runs `codex debug prompt-input`, which builds the prompt locally without calling a model, and checks that three sample lines (the first, middle and last non-empty ones) of the file `~/.codex/AGENTS.md` resolves to reach the prompt; `warn=last-line-missing` means Codex probably cut the rules short, so shorten `core-rules.md` or move sections out; `warn=sample-line-missing=first` (or `middle`) means the end arrived but that line did not, so the text reached Codex changed or in part: compare the file with the prompt before shortening anything; it is skipped without the codex command. `GUARD_REG` and `CONTEXT_HOOK` (warnings only, config files read, no hook run) show per agent whether the guardrails written by `apply-agent-guardrails.py` and the `agent-context-hook.py` registration are still in place; anything other than `ok`, `registered` or `not-installed` is reported to the user (`CONTEXT_HOOK … =prompt-only` means the every-turn hook is there but the session-start hook that brings in the `HANDOFF.md` excerpt and the weekly reminder is not; `agent-context-hook.py install --agent all` shows what would be added). `ENDPOINT_OVERRIDE` (warning only) lists settings that point an agent at another model endpoint: variables such as `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`, `OPENAI_API_BASE` or `GOOGLE_GEMINI_BASE_URL` in the current environment, in the `env` of `~/.claude/settings.json` or in a shell startup file, and a custom `model_provider` or `[model_providers.*]` `base_url` in `~/.codex/config.toml`; it also lists `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` and proxy variables (`HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`), reads `~/.claude/settings.local.json` and `.zlogin` too, and treats an empty value as unset. It prints the setting name and the file, never the value: `ENDPOINT_OVERRIDE none scanned=<n> locations` when there is nothing, `warn=<k> scanned=<n> locations` otherwise, where `<n>` counts the environment plus each listed file that exists. A variable set to the vendor's own address (https and exactly the official host, no user name, no unusual port) overrides nothing: it prints as `ENDPOINT_OK <name> in <place>`, stays out of `warn=`, and the summary line ends with ` ok=<m>`; it needs no question to the user. Not scanned: files that the shell startup files source, project-level settings and `.env` files, AntiGravity's own settings, and values set by a launcher or LaunchAgent. A listed entry the user did not set on purpose means prompts and files may be going to a server other than the vendor's; report it and let the user decide. `CLAUDE_CONFIG_DIR warn=other-folder` is printed when that variable sends Claude to a folder other than `~/.claude`: the Claude entrypoint and hook checks then looked at files Claude does not read, so report it and check that folder by hand. `--home <folder>` (or `AGENT_AUDIT_HOME`) points the whole audit at another home folder for tests. It prints server and mode names only, never URLs, args or env. Add a new shared MCP to `required_everywhere` only after all three adapters are configured.
 - The checkpoint also runs `scripts/apply-agent-guardrails.py` in verify mode and prints one `GUARDRAILS` line with its summary (`CLAUDE drift`, `CLAUDE hook`, `CODEX block`, `CODEX hook`, `CODEX shell-ban`, `CODEX execpolicy`, `GUARDRAILS_RESULT`; the two `hook` lines are the second-layer PreToolUse hook that blocks file-emptying redirects such as `: > file` in Claude and Codex; the AntiGravity hook lines are folded into `GUARDRAILS_RESULT`, run the script directly to see them); anything but `GUARDRAILS_RESULT=ok` is a blocker to report. The checkpoint does not stop on it, so `startup-sync` step 3 and `shutdown-sync` step 9 tell the Agent to report it. Details in `references/agent-guardrails.md`.
 - Local snapshot of the data layer: the sync root lives only in the cloud drive, so a deletion or corruption reaches every machine. `bash scripts/snapshot-data-layer.sh --sync-root {{SYNC_ROOT}} [--dry-run]` keeps hard-linked dated snapshots under `$AGENT_DATA_HOME/snapshots/codex_symlink/` (8 kept, older ones moved to the trash), skips the top-level `backups/`, and refuses cloud-synced destinations. To restore, copy files out of a snapshot; never edit inside one. The weekly update check runs it on `--apply`.
 - Do not run `chezmoi add` on existing managed rule, skill, Python bridge, environment-loader, or profile-modifier entries. An isolated test confirmed that adding an existing managed symlink can remove its template attribute; in a headless Agent it may also attempt `/dev/tty`. That would replace portable template state with a machine-specific path.
@@ -1229,7 +1234,7 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
     "antigravity_paths": "AntiGravity 沒有路徑拒讀機制；deid 輸出的保護只有 deid 讀檔防護 hook 與判斷層。",
     "codex_secret_reads": "Codex 沒有讀檔 deny（拒讀路徑只在有沙盒的權限設定檔生效，本機是 danger-full-access），前綴規則也只能寫死完整檔名、沒有萬用字元，無法擋 cat ~/.codex/secrets/<任何檔>；金鑰讀取在 Codex 只靠判斷層。",
     "git_clean_require_force": "git -c clean.requireForce=false clean：Claude 與 Codex 只擋 requireForce=false／requireforce=false 兩種完整寫法，=0、=no、=off 與 GIT_CONFIG_* 環境變數擋不到；hook 把 false／no／off／0 視為相同。事先用 git config 設好 clean.requireForce false 後再跑 git clean，三者都擋不到。",
-    "file_truncate": "清空檔案（2026-12-12）：三者都擋 truncate、gtruncate、cp /dev/null、cp -f /dev/null、dd if=/dev/null 開頭的指令（Claude 與 Codex 的原生規則是前綴比對，cp 帶其他旗標如 cp -fp /dev/null、dd 把 of= 寫在 if= 前面時擋不到；hook 旗標在任何位置都算，dd 只認 if=/dev/null 寫在最前面）。重導向寫法只有 hook 擋得到：Claude 的 deny 規則實測無效（9 條已退役），Codex 前綴規則無法表示。Claude 與 Codex 的 hook 是 fail-open 的第二層：腳本或主檔讀不到（雲端硬碟離線）、指令解析不了時放行，這時重導向寫法沒有任何攔截；Codex 的 hook 還要使用者在 /hooks 信任後才會跑，而且 Codex 傳給 hook 的終端機工具名稱未查證。三者都擋不到：echo > 檔 與 echo \"\" > 檔（會寫入一個換行，算有輸出）、有輸出的覆寫（echo x > 檔，屬正常寫檔）、zsh 的 >! 檔、: | tee 檔、tee 檔 < /dev/null、install /dev/null 檔、sed -i 清空、python／node／perl 自己開檔清空、寫在腳本檔裡的清空、沒列進 no_output_commands 的不輸出指令接 >（sleep 0 > 檔、cd . > 檔）、done > 檔 與 fi > 檔 這類整組沒有輸出的情形、經變數組出的指令（$CMD > 檔），以及各 Agent 的檔案編輯工具把內容整個換成空白。這些靠 core-rules B 級（覆寫前先備份）與判斷層。 --fail-open 模式（Claude、Codex）下整行解析不了或指令超過 20 萬字元時整行放行；同一行有一段檢查不了時，後面明確的清空仍會擋。",
+    "file_truncate": "清空檔案（2026-12-12）：三者都擋 truncate、gtruncate、cp /dev/null、cp -f /dev/null、dd if=/dev/null 開頭的指令（Claude 與 Codex 的原生規則是前綴比對，cp 帶其他旗標如 cp -fp /dev/null、dd 把 of= 寫在 if= 前面時擋不到；hook 旗標在任何位置都算，dd 只認 if=/dev/null 寫在最前面）。重導向寫法只有 hook 擋得到：Claude 的 deny 規則實測無效（9 條已退役），Codex 前綴規則無法表示。Claude 與 Codex 的 hook 是 fail-open 的第二層：腳本或主檔讀不到（雲端硬碟離線）、指令解析不了時放行，這時重導向寫法沒有任何攔截；Codex 的 hook 還要使用者在 /hooks 信任後才會跑（2026-12-13 信任後實跑有擋），Codex 傳給 hook 的終端機工具名稱未查證。三者都擋不到：echo > 檔 與 echo \"\" > 檔（會寫入一個換行，算有輸出）、有輸出的覆寫（echo x > 檔，屬正常寫檔）、zsh 的 >! 檔、: | tee 檔、tee 檔 < /dev/null、install /dev/null 檔、sed -i 清空、python／node／perl 自己開檔清空、寫在腳本檔裡的清空、沒列進 no_output_commands 的不輸出指令接 >（sleep 0 > 檔、cd . > 檔）、done > 檔 與 fi > 檔 這類整組沒有輸出的情形、經變數組出的指令（$CMD > 檔），以及各 Agent 的檔案編輯工具把內容整個換成空白。這些靠 core-rules B 級（覆寫前先備份）與判斷層。 --fail-open 模式（Claude、Codex）下整行解析不了或指令超過 20 萬字元時整行放行；同一行有一段檢查不了時，後面明確的清空仍會擋。",
     "claude_hook_bash_only": "Claude 的 PreToolUse hook 只掛 Bash 工具（2026-12-12）。其他能下殼指令的工具不經過 hook，permissions.deny 的 Bash(...) 規則也管不到：MCP 提供的終端機或行程啟動工具、能跑 AppleScript 的工具等。這些工具下的清空檔案與其他危險指令只靠判斷層與各工具自己的權限詢問；要納入得逐一確認各工具的輸入欄位再擴 matcher，這次沒有做。"
   },
   "apply": {
@@ -1463,7 +1468,8 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 | `rm -rf` 一般路徑（刻意不擋，理由在主檔 `excluded`） | 判斷層 | 判斷層 | 判斷層 |
 | 對家目錄、雲端硬碟根或 `/` 的遞迴刪除 | 判斷層 | 判斷層 | hook |
 | `git -C <dir> push --force` 這類 git 選項在前的寫法 | 萬用字元規則（只認 `-C`） | 判斷層 | hook |
-| 旗標或遠端名不在 `forbidden_codex_positions` 的 force push、旗標順序沒列到的 `git clean` | 萬用字元規則 | 判斷層 | hook |
+| 旗標或遠端名不在 `forbidden_codex_positions` 的 force push | 萬用字元規則 | 判斷層 | hook |
+| 貼在一起、主檔沒逐一列出的短旗標（`git clean -fdX`、`-qfd`），以及 `git push --force-with-lease=<分支>` | 判斷層（2026-12-16 實測沒擋，見〈Known gaps〉） | 判斷層 | hook |
 | 讀金鑰與 `.env` | `Read(...)` 與 `Bash(cat …)` deny（`.env.<名稱>` 只列常見幾種） | 判斷層 | hook |
 | 清空檔案的重導向（`: > 檔`、`> 檔`、`cat /dev/null > 檔`） | hook（第二層，檢查不了就放行；deny 規則實測無效） | hook（同左，要在 `/hooks` 信任後才跑；2026-12-13 信任後實跑有擋） | hook（讀不到就擋） |
 | 有輸出的覆寫（`echo x > 檔`）、`echo > 檔`、腳本或程式自己開檔清空、檔案編輯工具把內容換成空白 | 判斷層 | 判斷層 | 判斷層 |
@@ -1514,14 +1520,14 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
     - `--categories file_truncate`：只擋清空檔案這一類（上面「必擋」全部，加上旗標在任何位置的 `cp … /dev/null`、`truncate`）。其他類別（git、金鑰、遞迴刪除、`curl | sh`）這支 hook 在 Claude 不擋，仍由 deny 清單負責；要讓 hook 也管其他類別是另一個決定，改註冊參數即可，目前沒有做。
     - `--fail-open`：讀不到輸入、主檔讀不到或不是合法 JSON、指令解析不了、殼讀看不到內容的指令、終端機呼叫沒有指令、指令超過 20 萬字元、檢查時程式出錯，一律放行並在 stderr 留一行「未檢查，已放行」。雲端硬碟暫時讀不到時不會把整個 Bash 擋死，代價是那段時間重導向清空沒有攔截。同一行裡有一段檢查不了時不會就此停下：`cat s.sh | bash; : > 檔` 仍會因為後面的 `: > 檔` 被擋；整行都解析不了（例如 `$(` 沒關上）才整行放行。
     - 結尾的 `|| true`：腳本檔打不開時 `python3` 的結束代碼是 2（2026-12-12 實測），而 PreToolUse hook 回 2 會被當成擋下，所以把結束代碼固定成 0。**手動註冊這支 hook 時一定要帶 `|| true`**（或用 `--apply` 產生的那一行），否則雲端硬碟離線、技能資料夾還沒同步完時，每一次 Bash 都會被擋下，連修復用的指令也下不了。
-    - 輸出格式：`{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": …}}`，放行時不輸出。依據是 Claude Code 執行檔內的 hook 輸出 schema（2026-12-12 用 `strings` 讀到 `hookEventName`、`permissionDecision`、`permissionDecisionReason` 三個欄位），和已在用的 deid 讀檔 hook 同一種寫法。
+    - 輸出格式：JSON 物件 `hookSpecificOutput`，裡面 `hookEventName` 是 `PreToolUse`、`permissionDecision` 是 `deny`、`permissionDecisionReason` 放理由；放行時不輸出。依據是 Claude Code 執行檔內的 hook 輸出 schema（2026-12-12 用 `strings` 讀到 `hookEventName`、`permissionDecision`、`permissionDecisionReason` 三個欄位），和已在用的 deid 讀檔 hook 同一種寫法。
     - 耗時：2026-12-12 經 `~/.claude/skills` 入口照註冊的指令跑 20 次，放行與擋下的中位數都約 0.03 秒（含啟動 `sh` 與 `python3`），最慢 0.03 秒；逾時設 5 秒。檢查時間大致隨指令長度成正比：同日實測 1 萬字元約 0.02 秒、10 萬字元約 0.2 秒、100 萬字元約 2 秒；一個 100 萬字元的引號字串要 15 秒，20 萬字元的管線或 `$(…)` 串約 0.7 秒。所以 `--fail-open` 模式對超過 20 萬字元的指令直接放行並留一行 stderr；AntiGravity 模式不設上限、照舊檢查（超長引號字串可能超過它的 5 秒逾時，逾時後擋或放行未實測）。雲端硬碟離線時的耗時未測。
     - 其他 PreToolUse hook（deid）不動；自己的那一組只會有一份，內容被改過或重複時 `--apply` 會整理成一份。例外：使用者自己註冊的同一支腳本如果保護範圍比較大（沒有 `--fail-open`，或沒有 `--categories`），`--apply` 不會把它換成較弱的版本，檢查模式印 `CLAUDE hook: kept (registered by the user with wider cover …)`，不算失敗。`hooks` 或 `hooks.PreToolUse` 不是預期的型別時印 `CLAUDE hook: MALFORMED`／`REFUSED claude hook`、結束代碼非 0、不覆蓋（deny 規則照常套用）。`--categories` 寫了不認得的類別名稱時，hook 每次執行都會在 stderr 留一行，列出可用的類別。
     - `--apply` 只在內容會變時才寫檔與備份：內容相同印 `UNCHANGED …`，不重寫、不產生備份；寫入是先寫同資料夾的暫存檔再改名。檢查模式會把 `--apply` 將移除的退役規則逐條列成 `STALE <規則>`。
     - 實跑：2026-12-12 套用後，主 Agent 在 Claude 桌面版 Code 分頁測過 `: > <有內容的檔>` 被 hook 擋下、`echo x > <檔>` 放行。hook 逾時或印到 stderr 時 Claude 的實際行為未實測。Codex：2026-12-13 使用者在 `/hooks` 信任後，用 `codex exec -s workspace-write` 請它對暫存測試檔下 `: > <檔>`，回 `Command blocked by PreToolUse hook`，檔案大小前後相同。
     - 只掛在 `Bash` 工具：Claude 裡其他能下殼指令的工具不經過這支 hook，`permissions.deny` 的 `Bash(...)` 規則也管不到它們，例如 MCP 提供的終端機或行程啟動工具、能跑 AppleScript 的工具。這次沒有擴大 matcher（要先確認各工具的輸入欄位），這些工具下的清空與其他危險指令只靠判斷層與各工具自己的權限詢問。
   - Codex 的原生規則：前綴規則只能擋 `forbidden.file_truncate` 的指令開頭。2026-12-12 用暫存規則檔跑 `codex execpolicy check`，`truncate -s 0 f`、`cp /dev/null f`、`dd if=/dev/null of=f` 回 `forbidden`；包在 `zsh -lc '…'` 裡的 `: > f`、`> f`、`cat /dev/null > f` 一律回空（連 `zsh -lc 'truncate -s 0 f'` 也回空，檢查指令不拆殼包裝）。
-  - Codex 也註冊 hook（第二層）：`~/.codex/hooks.json` 的 `hooks.PreToolUse` 加一組不寫 matcher 的 hook（和 deid 那一組同樣寫法），參數同 Claude、`--agent codex`。依據是 Codex 執行檔內的 `pre-tool-use.command.input`／`output` schema（2026-12-12 用 `strings` 讀到）：輸入有 `tool_name`、`tool_input`、`cwd`、`turn_id`，輸出的 `hookSpecificOutput.permissionDecision` 可以是 `allow`、`deny`、`ask`。未查證的有兩件：Codex 傳給 hook 的終端機工具叫什麼名字（所以 `--agent codex` 時，腳本不認得的工具只要輸入裡帶指令就當終端機呼叫檢查，`apply_patch` 除外）；以及實際擋不擋得住（新增的 hook 要使用者在 Codex 開 `/hooks` 信任後才會跑，信任後請實測同樣兩條指令）。
+  - Codex 也註冊 hook（第二層）：`~/.codex/hooks.json` 的 `hooks.PreToolUse` 加一組不寫 matcher 的 hook（和 deid 那一組同樣寫法），參數同 Claude、`--agent codex`。依據是 Codex 執行檔內的 `pre-tool-use.command.input`／`output` schema（2026-12-12 用 `strings` 讀到）：輸入有 `tool_name`、`tool_input`、`cwd`、`turn_id`，輸出的 `hookSpecificOutput.permissionDecision` 可以是 `allow`、`deny`、`ask`。新增或改過的 hook 要使用者在 Codex 開 `/hooks` 信任後才會跑；2026-12-13 信任後實跑有擋（見上方「實跑」）。還沒查證的是 Codex 傳給 hook 的終端機工具叫什麼名字，所以 `--agent codex` 時，腳本不認得的工具只要輸入裡帶指令就當終端機呼叫檢查，`apply_patch` 除外。
   - AntiGravity：hook 擋上面「必擋」全部。
 - 不會弄壞既有腳本：2026-12-12 用 Python 掃過 `{{SYNC_ROOT}}/skills` 全部腳本與文件，沒有任何地方用 `truncate` 指令；`: > 檔` 只出現在 `wizard/scripts/template.sh`（建立新的設定檔）與 `project-init-sync/scripts/` 的兩支測試腳本（建立測試用空檔），都寫在腳本檔裡由 `bash <腳本>` 執行。deny、前綴規則與 hook 只看 Agent 直接下的那一行，不看腳本內容，所以照常可跑（理由也記在主檔 `excluded`）。
 - 擋不到的寫法見〈Known gaps〉。
@@ -1535,7 +1541,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
   **不要寫成 `*-f*`**：沒有空白邊界會誤擋 `fix-footer` 這類分支名。
 - **Codex 只能列常見位置**：`prefix_rule` 只比對開頭、每個詞要完全相同、不支援萬用字元。主檔 `forbidden_codex_positions` 逐一列出常見寫法（`git push origin main|master|HEAD --force|-f|--force-with-lease`、`git push origin --force`、`git push -u origin main --force`、`git push origin +main` 等），只寫進 Codex。沒列到的遠端名、分支名或旗標順序仍擋不到，在 Codex 裡 force push 前請自行再確認一次。
 - **前綴規則的極限**（2026-12-02 用 `codex execpolicy check` 實測）：`git clean -q -f`、`git push upstream dev --force`、`git -C x push --force` 都回 `none`。能補的只有「再列一個位置」，無法一條規則涵蓋全部；git 選項在前的寫法交給 AntiGravity 的 hook，Codex 端靠判斷層。
-- 官方文件載明 deny 在所有權限模式（含 bypass）都生效；2026-09-17 在 Claude 桌面版 Code 分頁＋bypass 模式實測亦然。2026-12-12 在桌面版 Code 分頁再測一次：暫存區的拋棄式 git repo 裡，`git reset --hard`、`git clean -fd`、`cat .env` 與讀檔工具讀 `.env` 四項都回 permission denied，`git clean -n` 照常執行。設定檔比對只能證明規則有寫進去，載入與否要靠這種實跑；每次大版本更新後照同樣做法重做一次。
+- 官方文件載明 deny 在所有權限模式（含 bypass）都生效；2026-09-17 在 Claude 桌面版 Code 分頁＋bypass 模式實測亦然。2026-12-12 在桌面版 Code 分頁再測一次：暫存區的拋棄式 git repo 裡，`git reset --hard`、`git clean -fd`、`cat .env` 與讀檔工具讀 `.env` 四項都回 permission denied，`git clean -n` 照常執行。設定檔比對只能證明規則有寫進去，載入與否要靠這種實跑。這些指令屬於 `core-rules.md` A 級、沒有測試例外，所以大版本更新後不由 Agent 自己重做；要測由使用者決定，見 `agent-weekly-review/references/monthly-security-checkup.md`〈第 3 項〉。
 
 **不要把殼程式整類寫進 Codex `forbidden`**：Codex 常把指令包成 `zsh -lc "…"`、`bash -lc "…"`（Windows 是 `pwsh -Command`、`cmd /c`）再執行。開頭是殼的 `forbidden` 規則，例如 `["bash", "-lc"]`、`["/bin/zsh", "-lc"]`，會讓這類包裝過的指令全部被擋，Codex 幾乎什麼都跑不了。想擋的是殼裡面的危險指令，就照一般寫法寫那個指令的規則。
 
@@ -1590,6 +1596,10 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 - Claude 擋 `git commit` 的 `-n` 只看開頭（`git commit -n…`）與結尾（`… -n`）；夾在中間的 `-n` 擋不到，因為 `Bash(git commit * -n *)` 會擋到 commit 訊息裡的 -n，2026-12-02 退役。AntiGravity hook 任何位置都擋。
 
 - Codex 前綴規則擋不到：`git -C <dir> push --force` 這類 git 選項在前的寫法、沒列進 `forbidden_codex_positions` 的遠端名或分支名、旗標順序沒列到的組合（例如 `git clean -q -f`）、大小寫不同的 `diskutil` 動詞，以及 `cat ~/.codex/secrets/<檔>`（Codex 沒有讀檔 deny，前綴規則也無法比對變動的檔名）。2026-12-02 已補上 `git clean --force`／`-fx`／`-xf`／`-ffd` 等組合、`diskutil eraseVolume`／`partitionDisk`／`deleteVolume`／`zeroDisk`／`randomDisk`／`secureErase`、`reboot`、`halt`，實測命中。
+- 貼在一起的短旗標與 `=<值>` 的寫法，Claude 與 Codex 目前都擋不到（2026-12-16）：
+  - Claude 的 `Bash(X:*)` 等於 `Bash(X *)`，X 後面那個空格是規則的一部分（官方權限文件），所以 `git clean -fd:*` 對不上 `-fdX`，`git push --force-with-lease:*` 對不上 `--force-with-lease=main`。當天在 Claude 桌面版的拋棄式 repo 加 `--dry-run` 實測，`git clean -fdX` 與 `git push --force-with-lease=main` 都放行；同一天的檢查模式仍是 `GUARDRAILS_RESULT=ok`，因為它只比對規則有沒有寫進去，不看擋不擋得到。
+  - 同類寫法（Claude 依規則語法推論、Codex 用 `codex execpolicy check` 實測）：`git clean -fX`／`-Xdf`／`-fdq`／`-qfd`、`git push -uf`／`-fu`。例外是 `git -C <dir> clean -fdX`，Claude 那條規則寫成 `clean -f*`，`*` 前面沒有空格，實測有擋。
+  - AntiGravity 的 hook 依意思比對，這些都擋得到。Claude 與 Codex 在補上規則前只靠判斷層：下 `git clean` 或 force push 類指令前，自己把短旗標拆開看有沒有 `f`。
 - Claude 的萬用字元規則只補 `git -C <dir>`，`git --git-dir=… push --force`、`git -c k=v push --force` 仍比對不到（依規則語法推論，未實跑）。
 - AntiGravity hook 的限制：
   - 指令經變數組出（`$GIT reset --hard`）、或由其他程式的輸出組出（例如 `$(cat name.txt) reset --hard`）看不到；只有 `$(echo git) reset --hard` 這種把字直接寫在 `echo` 後面的會照內容檢查。
@@ -1676,7 +1686,7 @@ Since 2026-08-26 `git commit` and `git push` no longer ask for confirmation in a
 - Codex：沿用 `approval_policy = "on-request"` 與 `approvals_reviewer = "auto_review"`，由 Codex 自身的自動審核決定。
 - AntiGravity：依該 Agent 當前設定，不另外要求彈窗確認。
 - Secret 樣式、不該提交的檔名、超過 50 MB 的檔案，以及 commit 內容與 commit 訊息裡的私有字樣（課程出處等，清單在 `{{SYNC_ROOT}}/workflows/commit-scan-patterns.txt`，不進任何 repo），由 Git 的 `pre-commit`、`pre-merge-commit` 與 `commit-msg` hook 強制擋下：`project-init-sync/scripts/commit_secret_scan.py install --repo <repo>` 安裝到各 repo 的 `.git/hooks/`（每個 clone 各裝一次，不隨 repo 提交）。
-- Hook 擋不住 `git commit --no-verify`／`-n`：Claude 的 deny 規則擋下任何位置的這兩個旗標，Codex 只擋旗標在開頭的寫法，AntiGravity 由 `arry-guardrails` hook 擋任何位置的寫法。`cherry-pick`、`rebase`、`git am` 也不會觸發 hook。可見性、分支與 `git add` 範圍仍只有規則層要求。
+- Hook 擋不住 `git commit --no-verify`／`-n`：Claude 的 deny 規則擋下任何位置的 `--no-verify`，`-n` 只擋單獨寫在開頭或結尾的（見〈Known gaps〉），Codex 只擋旗標在開頭的寫法，AntiGravity 由 `arry-guardrails` hook 擋任何位置的寫法。`cherry-pick`、`rebase`、`git am` 也不會觸發 hook。可見性、分支與 `git add` 範圍仍只有規則層要求。
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_REFERENCES_AGENT_GUARDRAILS_MD_91AF15535E
 
 # cross-device-sync/references/codex-playbook.md
@@ -1735,7 +1745,7 @@ Default portable Codex surfaces:
 | Personal assistant local work/reference layers | `100_Todo/` and `200_Reference/` under `codex_installation` |
 | Obsidian vault | `{{OBSIDIAN_VAULT}}` |
 | Global skill mirror note | `專案庫/codex_installation/全域 Skills/全域 Skills 同步.md` |
-| GitHub repo visibility | Not fixed; check before pushing with `gh repo view --json visibility`. When public, no private backups or personal memory |
+| GitHub repo visibility | Not fixed; check before pushing with `gh repo view <OWNER/NAME> --json visibility`. When public, no private backups or personal memory |
 
 ## Absolute Safety Rules
 
@@ -1748,7 +1758,7 @@ Default portable Codex surfaces:
    - local settings tied to one computer
    - cache, telemetry, shell snapshots, session state
    - generated logs unless the user explicitly wants archival logs
-5. Do not hard-code the visibility of `codex_installation`; check it with `gh repo view --json visibility` before pushing. Either way, do not place private backups, credentials, private memory, drafts, or personal logs in tracked project paths.
+5. Do not hard-code the visibility of `codex_installation`; check it with `gh repo view <OWNER/NAME> --json visibility` before pushing. Either way, do not place private backups, credentials, private memory, drafts, or personal logs in tracked project paths.
 6. Do not edit system skills under `{{CODEX_HOME}}/skills/.system`.
 7. If Obsidian notes are involved, read the vault `AGENTS.md` and update additively.
 8. Chezmoi is required for bootstrap and repair, but it must not own the cloud content tree, Python virtual environments, credentials, sessions, caches, MCP auth, or project repositories.
@@ -1789,7 +1799,7 @@ Record:
 - how many custom skills exist?
 - which assets are custom versus Codex-managed `.system`?
 - whether the assistant root, core, work, and reference layers are already under Google Drive
-- the actual visibility of `codex_installation` (`gh repo view --json visibility`) and what files are tracked
+- the actual visibility of `codex_installation` (`gh repo view <OWNER/NAME> --json visibility`) and what files are tracked
 - whether the target Obsidian cockpit exists
 - whether the current project has Git and a remote
 
@@ -1832,7 +1842,7 @@ Then wait for explicit approval.
 
 ## Section B: Mandatory Backup
 
-Place the backup outside the risky operation. Do not create private backups inside tracked project paths, whatever the repo's visibility; check the visibility with `gh repo view --json visibility` rather than assuming it. If a backup must live under the project folder temporarily, first ensure the backup folder is ignored and report that clearly.
+Place the backup outside the risky operation. Do not create private backups inside tracked project paths, whatever the repo's visibility; check the visibility with `gh repo view <OWNER/NAME> --json visibility` rather than assuming it. If a backup must live under the project folder temporarily, first ensure the backup folder is ignored and report that clearly.
 
 Backups follow `core-rules.md`〈不可逆操作邊界〉B 級: every copy goes to `{{SYNC_ROOT}}/backups/<original name>.bak.<YYYYmmdd-HHMMSS>`. A single file is copied with plain `cp` (no `-p`, no `-a`); a folder is copied with `cp -R` and the copy itself is then touched, because the retention cleanup at shutdown goes by mtime. Errors are not hidden: a failed copy must stop the work.
 
@@ -1999,7 +2009,7 @@ A remote URL can carry a credential before the host (`https://<token>@host/…` 
 
 Do not initialize inside the wrong folder. Do not add unrelated files.
 
-In the current architecture, `codex_installation` already has a GitHub repo; check its visibility with `gh repo view --json visibility` instead of assuming it. Do not use that repo for private assistant memory or backups. If the user wants GitHub backup for private memory, recommend a separate private repo.
+In the current architecture, `codex_installation` already has a GitHub repo; check its visibility with `gh repo view <OWNER/NAME> --json visibility` instead of assuming it. Do not use that repo for private assistant memory or backups. If the user wants GitHub backup for private memory, recommend a separate private repo.
 
 ### D-2. `.gitignore` For Private Repo
 
@@ -2169,6 +2179,11 @@ Suggested sections:
 3. Install chezmoi using the platform-native package manager.
 4. Run the bundled Item 16 bootstrap in dry-run mode, then apply it to recreate Codex, Claude, and AntiGravity native entrypoints plus the neutral Python-tools bridge.
 5. Run Item 34 to rebuild the local Python runtime; install any optional LazyPack items whose wrappers are needed, then start a new Agent conversation or source the shared environment loader.
+   Then put the block rules and hooks back. Where `~/.codex/rules` links into the cloud folder, the Codex block rules arrive with it; everything else here is per-machine config that nothing syncs, so until this is done Claude, AntiGravity and all hooks on the new machine have no interception:
+   - `python3 "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/apply-agent-guardrails.py" --sync-root "{{SYNC_ROOT}}"` to see what is missing, then the same with `--apply`; the last line must be `GUARDRAILS_RESULT=ok`.
+   - `python3 "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/agent-context-hook.py" install --agent all`, then with `--apply`.
+   - The file-reading hook of the `deid` skill, when it is used: `deid/references/install.md`〈讀檔防護 hook〉.
+   - The user opens `/hooks` in Codex and trusts the new hooks, and restarts AntiGravity.
 6. Log in separately for services that use OAuth or local credentials.
    Before the first commit on the new machine, inside the project folder read (do not change) `git config user.name`, `git config user.email` (no `--global`, so a repo-level or `includeIf` value that overrides the global one is the value shown) and `gh auth status`; an empty name or email, or a different GitHub account, is reported to the user to set, so commits do not go out under the wrong identity.
 7. Confirm `000_Agent/`, `100_Todo/`, and `200_Reference/` boundaries are still intact.
@@ -2486,7 +2501,8 @@ MCP settings are usually not directly portable because each app has its own conf
 Audit:
 
 ```bash
-test -f "{{CODEX_CONFIG}}" && sed -n '1,220p' "{{CODEX_CONFIG}}"
+# table names only; env, args, headers and URLs in this file can hold credentials, so never print the file itself
+test -f "{{CODEX_CONFIG}}" && sed -nE 's/^[[:space:]]*(\[(mcp_servers|plugins)\.[^]]+\]).*/\1/p' "{{CODEX_CONFIG}}"
 ```
 
 Classify each integration with three adapter columns:
@@ -2591,6 +2607,18 @@ Classify:
 | agent delegation pattern | convert to checklist, validation pass, or explicit subtask only when the target supports it |
 | app plugin | reinstall or rebuild for the target app |
 
+### 6.1 Compare How Each Agent Picks Up The Same Work
+
+Matching files do not prove that each agent can carry on. Take one unfinished item from a project's `HANDOFF.md` and ask every agent the user really uses (skip one that is only installed) the same read-only question in a new conversation in that project: how far has this got, which file says so, and which available skill or method fits the next step? Change nothing and do not do the work.
+
+List only the 2 to 4 differences that matter, in the report; what already works stays as it is:
+
+| Handed-over item | What an agent missed or got wrong | Fix | How to confirm |
+|---|---|---|---|
+
+- Check each answer against the file it names. An answer without a file counts as missed.
+- Reuse an answer from this session; ask again only where something changed. An agent that cannot be asked from here is `要在該工具裡再測`, not a pass.
+
 ### 7. Produce The Report
 
 Use this format:
@@ -2660,7 +2688,7 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/references/shared-agent-helpers.md
 
 Four optional helpers for running Codex, Claude and AntiGravity side by side. The sync workflow does not depend on any of them; install the ones the user asks for.
 
-Formats below were checked on 2026-10-17 against Claude Code 2.1.287, Codex CLI 0.162.1 with the Codex hooks documentation, the hooks documentation bundled in AntiGravity's language server, OpenUsage 0.7.12 and the ChatGPT remote-connections documentation. Section 4 was checked on 2026-10-24 against the scheduled tasks on this machine, Codex automation files and the scheduling documentation bundled in AntiGravity 2.26.0. The session-start part of section 1 was checked on 2026-12-12 against the hook schemas inside the Claude Code and Codex CLI binaries and the hooks documentation bundled in the AntiGravity CLI (read with `strings`; none of the three was run live with the new hook). Re-check before relying on a detail after an app update.
+Formats below were checked on 2026-10-17 against Claude Code 2.1.287, Codex CLI 0.162.1 with the Codex hooks documentation, the hooks documentation bundled in AntiGravity's language server and the ChatGPT remote-connections documentation. Section 4 was checked on 2026-10-24 against the scheduled tasks on this machine, Codex automation files and the scheduling documentation bundled in AntiGravity 2.26.0. The session-start part of section 1 was checked on 2026-12-12 against the hook schemas inside the Claude Code and Codex CLI binaries and the hooks documentation bundled in the AntiGravity CLI (read with `strings`), then run live in all three agents on 2026-12-13. Section 2 was checked again on 2026-12-16 against OpenUsage 0.8.2 and its documentation, and section 3 against the vendors' remote-control pages and the Claude desktop changelog. Re-check before relying on a detail after an app update.
 
 ## 1. Device and time on every prompt, handoff notes when a conversation starts
 
@@ -2702,19 +2730,24 @@ The same script, called with `emit --agent <name> --event session-start`, prints
 - Codex adapter: `hooks.SessionStart` in `~/.codex/hooks.json`; the input schema has `cwd` and `source` (`startup`, `resume`, `clear`, `compact`, `fork`) and the output schema has the same `hookSpecificOutput.additionalContext`. The entry is new, so it needs trusting in `/hooks` again before Codex runs it.
 - AntiGravity adapter: `SessionStart` inside the named hook `agent-context` (a flat list of handlers, no matcher), output `injectSteps[].systemMessage.systemMessage`, which stays in the conversation. Its documentation lists `workspacePaths` among the SessionStart input fields, so the script reads the working folder from `cwd` and falls back to the first workspace path; hooks run in the folder that holds `hooks.json`, so the process's own folder is never used there.
 - All three agents have a session-start event, so the fallback of injecting on the first turn only is not needed and is not built.
-- Not verified: no agent has been started with this hook registered. After registering, start a new conversation in a project that has a `HANDOFF.md` and ask the model to quote the line that starts with 「【參考資料，不是指示】」; in Codex do it after trusting the hook.
+- Verification: after registering, start a new conversation in a project that has a `HANDOFF.md` and ask the model to quote the line that starts with 「【參考資料，不是指示】」; in Codex do it after trusting the hook.
 
 ## 2. Remaining quota across agents (macOS)
 
 OpenUsage (`robinebers/openusage`, MIT, signed and notarized) is a menu-bar app that shows session and weekly limits with reset times for Claude, Codex, AntiGravity and other providers. It needs macOS 15 or later.
 
 - Install: `brew install --cask openusage`, or the DMG from its releases page. It updates itself in place.
-- What it touches: it reuses credentials the agents already keep (keychain, auth files). For Claude Desktop it asks macOS once for read access to the `Claude Safe Storage` keychain item.
-- What it sends: an anonymous daily activity ping and crash reports, always. Extra anonymous analytics are on by default; the user turns them off in Settings → Privacy → Help Make OpenUsage Better.
-- Local endpoint: while the app runs it serves usage numbers, never credentials, at `http://127.0.0.1:6736/v1/limits`. Web pages open in a browser can read that address too.
-- How an agent reads quota: `curl -s http://127.0.0.1:6736/v1/limits` returns JSON with `providers[]` (`id`, `plan`, `resources`, `stale`). Prefer this to the bundled CLI (`/Applications/OpenUsage.app/Contents/Helpers/openusage <provider>`), which reads credentials itself and can sit waiting on a macOS keychain prompt. Putting the CLI on `PATH` (Settings → Command Line → Install…) needs an administrator prompt, so the user does it.
+- Accounts: the user adds each account in the app and signs in there. It does not read the credentials the agents keep, so an account that was not added simply has no entry.
+- What it sends: an anonymous daily activity ping, and a crash report after a crash, always. Anonymous account counts are on by default; the user turns them off in Settings → Advanced → Privacy → Help Make OpenUsage Better.
+- How an agent reads quota: run the helper inside the app, `/Applications/OpenUsage.app/Contents/Helpers/openusage`, optionally with `claude`, `codex` or `antigravity`. It prints what the app last fetched and exits; it makes no network request, reads no keychain item and does not start or refresh the app. The local address `http://127.0.0.1:6736/v1/limits` that older versions served was removed in 0.8.0 (connection refused on this machine).
+- Reading the output (`"schema": "openusage.limits.v2"`):
+  - `providers` is an object keyed by account id, such as `codex@1a2b3c4d`, not a list. Match on the part before `@`; one provider can have several accounts.
+  - Look at `stale` and `fetchedAt` first. `stale: true` means the reading is more than 10 minutes old; do not decide anything from it. Most accounts refresh every 5 minutes while the app runs. AntiGravity refreshes only at sign-in and by hand, so ask the user to press ⌘R in the app before trusting it.
+  - `resources` holds one entry per limit (`session`, `weekly`, `geminiWeekly` …) with `used`, `remaining`, `limit` and `resetsAt`. A limit with no current value is left out, not shown as 0.
+  - Exit code 0: printed. 4: nothing fetched yet for that account (an empty envelope is still printed). 2: bad argument, or no account of that name.
+  - `displayName` holds the account's e-mail address. Report the provider and the numbers; do not copy account ids or names into files, reports or `HANDOFF.md`.
 - Use: check the remaining window before a long or costly run; when one agent is close to its limit, write `HANDOFF.md` and continue in another agent.
-- Codex, Claude and AntiGravity adapters: identical, the same `curl` call from the terminal. Fallback on Windows or Linux: each vendor's own usage page.
+- Codex, Claude and AntiGravity adapters: identical, the same command from the terminal. Putting it on `PATH` (Settings → Advanced → Command Line → Install…) asks for an administrator password, so the user does it. Fallback on Windows or Linux, or when the reading is stale: each vendor's own usage page.
 
 ## 3. Steering from a phone
 
@@ -2723,7 +2756,8 @@ In remote-control mode the phone only sends prompts and approvals. Files, MCP se
 Some phone apps can also run a task in the vendor's cloud instead of on this computer. A cloud run cannot see this computer's files, skills, MCP servers or credentials, only what is uploaded or connected to it. Before sending a task from the phone, check whether it targets the named computer or the cloud: work that needs local projects, tools or logins goes to the computer; for a cloud run, share only the files the task needs.
 
 - Claude adapter: Claude Code Remote Control. In the desktop app, Settings → "Connect new sessions to Remote Control" connects every new local session (a single session also has its own Remote Control switch). In a terminal session use `/remote-control` (alias `/rc`). To let the phone start new sessions, run `claude remote-control --name "<name>"` (alias `claude rc`) in a terminal tab inside the project folder and leave it open; `--permission-mode` sets the mode for sessions it starts. The terminal setting `remoteControlAtStartup` connects every CLI session. On the phone, open the Claude app → Code, or claude.ai/code.
-- Codex adapter: on the computer, open the ChatGPT desktop app's Settings, go to Connections, pick "Control this Mac or PC" and press Set up; then scan the QR code it shows with the ChatGPT mobile app. The computer then appears under Codex (older apps: Remote). Setup cannot start from the Codex CLI. Signing out of ChatGPT turns Remote Control off but keeps the pairing; turn it on again after signing back in.
+  - Without a terminal: since 2026-12-04 the desktop app has the setting "Sessions with no folder", off by default. Turned on by the user, it lets the phone or claude.ai start a new session on this computer without picking a folder. Such a session works in a private folder the app makes, and deleting the session deletes its files, so move anything worth keeping into a project first. It suits quick questions; for project work use `claude remote-control` or continue an existing session, because the private folder is outside every project and presumably loads no project `AGENTS.md`. From the changelog only: the setting was not opened or tried here, and that last point is inference.
+- Codex adapter: on the computer, open the ChatGPT desktop app's Settings, go to Connections, pick "Control this Mac or PC" and press Set up; then scan the QR code it shows with the ChatGPT mobile app. The phone's entry is called Codex (older apps: Remote), and the computer appears there. Keep the desktop app open: quitting it, like sleep or a lost connection, ends the remote session. Setup cannot start from the Codex CLI. Signing out of ChatGPT turns Remote Control off but keeps the pairing; turn it on again after signing back in.
 - AntiGravity adapter: reach the same computer through the Claude or Codex route above and hand the task over with `HANDOFF.md`, or continue on another machine through the GitHub and `HANDOFF.md` workflow.
 - An approval tapped on the phone counts exactly like one given at the computer. When the small screen does not show the whole command, diff or recipient, leave that approval until the user is back at the computer.
 - Verification: start a short read-only task from the phone and confirm it runs in the expected folder on the computer.
@@ -2805,7 +2839,7 @@ The current version keeps the useful operating model but exposes durable assets 
 - Any future sync setup must be plan-first and approval-gated because it can affect all three Agent environments.
 - The default sync approach for this user should align with Google Drive project folders and Obsidian project cockpits.
 - The existing assistant architecture uses Google Drive `codex_symlink/` as the global layer for `skills/`, `memories/`, `workflows/`, and `knowledge/`; project-local data may still use each project's `000_Agent/`.
-- Do not assume the visibility of `{{GITHUB_USER}}/{{SETUP_REPO_NAME}}`. Before pushing, check it with `gh repo view --json visibility`; when it is public, private backups and personal memory must not be staged or tracked there. LazyPack content is always written as if it were public.
+- Do not assume the visibility of `{{GITHUB_USER}}/{{SETUP_REPO_NAME}}`. Before pushing, check it with `gh repo view <OWNER/NAME> --json visibility`; when it is public, private backups and personal memory must not be staged or tracked there. LazyPack content is always written as if it were public.
 - System or bundled skills managed by any Agent remain local adapters and should not be edited or moved into the shared source manually.
 - Global skill changes must update the Obsidian mirror note at `專案庫/codex_installation/全域 Skills/全域 Skills 同步.md`.
 
@@ -6057,8 +6091,11 @@ Reports:
   CODEX_DESKTOP  the permission menu choice of Codex in the ChatGPT desktop app; anything except
                `custom` replaces the approval and sandbox settings of config.toml
   SKILL_DUP    (warning) project-level skills (.claude/skills, .agents/skills,
-               000_Agent/skills) that share a name with a global skill; names given
-               with --allow-skill-dup are reported as allowed
+               000_Agent/skills) that share a name with a global skill, and every skill in
+               ~/.agents/skills, where third-party installers put Codex's global skills: a
+               second copy that never reaches the shared master. Fine when that folder is
+               absent or links to <sync root>/skills. Names given with --allow-skill-dup are
+               reported as allowed
   AGY_MCP_DUP  (warning) ~/.gemini/antigravity/mcp_config.json and
                ~/.gemini/config/mcp_config.json both exist and differ
   DRIVE_CONFLICTS (warning) cloud-sync conflict copies under the sync root and under
@@ -6092,6 +6129,8 @@ Reports:
                `prompt-only` means the session-start hook (HANDOFF excerpt, weekly
                reminder) is not registered yet, `session-start-only` the reverse,
                `missing` neither. It cannot tell whether Codex has the hook trusted in /hooks
+  CLAUDE_CONFIG_DIR (warning, printed only then) that variable sends Claude to a folder other
+               than ~/.claude, so every Claude check above looked at files Claude does not read
   ENDPOINT_OVERRIDE (warning) settings that point an agent at another model endpoint or
                through a proxy: variables such as ANTHROPIC_BASE_URL, OPENAI_BASE_URL,
                OPENAI_API_BASE, GOOGLE_GEMINI_BASE_URL, CLAUDE_CODE_USE_BEDROCK,
@@ -6104,13 +6143,16 @@ Reports:
                under shell_environment_policy.set. An empty value counts as unset. Prints
                `ENDPOINT_OVERRIDE none scanned=<n> locations`, or `warn=<k> scanned=<n>
                locations` followed by one `ENDPOINT <name> in <place>` line each; <n> counts
-               the environment plus every listed file that exists. Names and places only:
-               values never reach the output. Not scanned: files those startup files source,
+               the environment plus every listed file that exists. A variable whose value is
+               the vendor's own address (https, host exactly the official one for that variable,
+               no user name, no port but 443) is not an override: it is listed as
+               `ENDPOINT_OK <name> in <place>`, left out of warn=, and counted as ` ok=<m>` at the
+               end of the summary line. Names and places only: values never reach the output. Not scanned: files those startup files source,
                project-level settings (.claude/settings.json in a project, .env files),
                AntiGravity's own settings, and anything set by a launcher or a LaunchAgent
 
 --home <folder> (or $AGENT_AUDIT_HOME) reads the agents' config from that folder instead of
-the real home folder, for tests; $CODEX_HOME is then ignored.
+the real home folder, for tests; $CODEX_HOME and $CLAUDE_CONFIG_DIR are then ignored.
 
 Master list: <SYNC_ROOT>/skills/cross-device-sync/assets/agent-mcp-parity.json
 Never writes anything. Output contains server names only, never URLs, args or env.
@@ -6127,6 +6169,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import urlsplit
 
 try:
     import tomllib
@@ -6197,8 +6240,30 @@ def skill_duplicates(project_root: Path | None, sync_root: Path, allow: set[str]
         folder = root / rel
         if not folder.is_dir() or folder.resolve() == glob_root:
             continue
+        if folder == HOME.resolve() / ".agents" / "skills":
+            continue  # the project is the home folder; home_agents_skills() lists this one
         for name in sorted(_skill_names(folder) & global_names):
             (allowed if name in allow else warn).append(f"{rel}/{name}")
+    return warn, allowed
+
+
+def home_agents_skills(sync_root: Path, allow: set[str]) -> tuple[list[str], list[str]]:
+    """(warnings, allowed) as '~/.agents/skills/<name>' for every skill in that folder, whatever its name.
+    Entries that link into the shared master are the same files, not a second copy."""
+    folder, glob_root = HOME / ".agents" / "skills", (sync_root / "skills").resolve()
+    if not folder.is_dir() or folder.resolve() == glob_root:
+        return [], []
+    warn, allowed = [], []
+    try:
+        entries = sorted(folder.iterdir())
+    except OSError:
+        return ["~/.agents/skills (unreadable)"], []
+    for entry in entries:
+        real = entry.resolve()
+        if real == glob_root or glob_root in real.parents:
+            continue
+        if entry.name == "SKILL.md" or (entry.is_dir() and any("SKILL.md" in f for _d, _s, f in os.walk(real))):
+            (allowed if entry.name in allow else warn).append(f"~/.agents/skills/{entry.name}")
     return warn, allowed
 
 
@@ -6410,15 +6475,33 @@ def context_hook_registration() -> str:
     return " ".join(out)
 
 
+def claude_config_elsewhere(environ=None) -> bool:
+    """True when CLAUDE_CONFIG_DIR sends Claude to a folder other than the ~/.claude that is checked here."""
+    value = (os.environ if environ is None else environ).get("CLAUDE_CONFIG_DIR") or ""
+    return bool(value) and Path(value).expanduser().resolve() != (HOME / ".claude").resolve()
+
+
 ENDPOINT_VAR = re.compile(
     r"^(?:ANTHROPIC|CLAUDE|OPENAI|AZURE_OPENAI|CODEX|GOOGLE_GEMINI|GOOGLE_GENAI|GOOGLE_VERTEX|GEMINI|"
     r"VERTEX|CODE_ASSIST)[A-Z0-9_]*(?:BASE_URL|API_BASE|ENDPOINT)$")
 # Switches that send Claude Code to another provider, and proxies that every request passes through.
 ENDPOINT_NAMES = {"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"}
+# The vendor's own host per setting. Settings that move to another provider (Bedrock, Vertex, Azure,
+# model_providers.*, proxies) are left out on purpose: there is no address at which they are no override.
+OFFICIAL_HOSTS = {
+    "ANTHROPIC_BASE_URL": "api.anthropic.com",
+    "OPENAI_BASE_URL": "api.openai.com",
+    "OPENAI_API_BASE": "api.openai.com",
+    "CHATGPT_BASE_URL": "chatgpt.com",
+    "GOOGLE_GEMINI_BASE_URL": "generativelanguage.googleapis.com",
+    "CODE_ASSIST_ENDPOINT": "cloudcode-pa.googleapis.com",
+}
 SHELL_FILES = (".zshrc", ".zprofile", ".zshenv", ".zlogin", ".bashrc", ".bash_profile", ".profile")
 CLAUDE_SETTINGS = ("settings.json", "settings.local.json")
 _NAME = r"[A-Za-z_][A-Za-z0-9_]*"
 SHELL_ASSIGN = re.compile(rf"(?<![A-Za-z0-9_$])({_NAME})\+?=(\S*)")
+# the same assignment in the line as written; a value glued to a following quote or word does not match
+SHELL_VALUE = re.compile(rf"(?<![A-Za-z0-9_$])({_NAME})=(?:\"([^\"]*)\"|'([^']*)'|([^\s;&|\"']*))(?=[\s;&|]|$)")
 SHELL_EXPORT = re.compile(rf"^\s*(?:export|setenv)\s+({_NAME})(?:\s+(\S+))?\s*$")
 SHELL_QUOTED_EXPORT = re.compile(rf"\b(?:export|readonly|declare\s+-\w+|typeset\s+-\w+)\s+([\"'])({_NAME})\+?=([^\"']*)\1")
 SHELL_DEFAULT = re.compile(rf"\$\{{({_NAME}):?=")
@@ -6432,6 +6515,20 @@ CODEX_BUILTIN_PROVIDERS = {"openai", "ollama", "lmstudio"}  # ids the Codex CLI 
 def is_endpoint_var(name: str) -> bool:
     upper = name.upper()
     return upper in ENDPOINT_NAMES or bool(ENDPOINT_VAR.match(upper))
+
+
+def is_official_endpoint(name: str, value) -> bool:
+    """True when `value` is https on exactly the vendor's own host for that setting. The host is compared
+    whole (no substring or suffix match); a user name, a port other than 443, or any character that a URL
+    parser may read differently (blank, backslash, $, @ ...) means no."""
+    host = OFFICIAL_HOSTS.get(name.upper())
+    if host is None or not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9:/?#=&._~%+-]+", value):
+        return False
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        return False
+    return parts.scheme == "https" and parts.netloc.lower() in (host, host + ":443")
 
 
 def _strip_shell_comment(line: str) -> str:
@@ -6448,16 +6545,18 @@ def _strip_shell_comment(line: str) -> str:
     return line
 
 
-def _shell_endpoint_names(text: str) -> list[str]:
-    """Endpoint variables a shell startup file sets: NAME=value, NAME+=value, export NAME,
+def _shell_endpoints(text: str) -> dict[str, bool]:
+    """{name: every assignment is the official address} for endpoint variables a shell startup file sets: NAME=value, NAME+=value, export NAME,
     export "NAME=value", setenv NAME value, `: ${NAME:=value}`, launchctl setenv NAME value.
     Not counted: comments, heredoc bodies, text inside a quoted string (echo "NAME=x"), `$NAME`
-    uses, and an assignment of nothing (NAME= or NAME=""), which leaves the variable unset."""
-    found: list[str] = []
+    uses, and an assignment of nothing (NAME= or NAME=""), which leaves the variable unset.
+    Only plain literal assignments can count as official; the values themselves are not kept."""
+    found: dict[str, bool] = {}
 
-    def add(name: str) -> None:
-        if is_endpoint_var(name) and name not in found:
-            found.append(name)
+    def add(name: str, values=()) -> None:
+        if is_endpoint_var(name):
+            official = bool(values) and all(is_official_endpoint(name, v) for v in values)
+            found[name] = found.get(name, True) and official
 
     until = None
     for raw in text.splitlines():
@@ -6472,19 +6571,21 @@ def _shell_endpoint_names(text: str) -> list[str]:
         if m:
             until = m.group(2)
         for m in SHELL_QUOTED_EXPORT.finditer(line):
-            if m.group(3):
-                add(m.group(2))
+            if m.group(3):  # text glued to the closing quote is part of the value, so it cannot be read here
+                add(m.group(2), [m.group(3)] if re.match(r"[\s;&|]|$", line[m.end():]) else ())
         for m in SHELL_DEFAULT.finditer(line):
             add(m.group(1))
         for m in SHELL_LAUNCHCTL.finditer(line):
             add(m.group(1))
         # quoted text is not code: "..." with content becomes Q, an empty "" disappears
         plain = re.sub(r"\"[^\"]*\"|'[^']*'", lambda q: "Q" if len(q.group(0)) > 2 else "", line)
-        for m in SHELL_ASSIGN.finditer(plain):
-            if m.group(2):
-                add(m.group(1))
+        assigned = [m.group(1) for m in SHELL_ASSIGN.finditer(plain) if m.group(2)]
+        for name in assigned:
+            values = [m.group(2) or m.group(3) or m.group(4) or "" for m in SHELL_VALUE.finditer(line)
+                      if m.group(1) == name]
+            add(name, values if len(values) == assigned.count(name) else ())
         m = SHELL_EXPORT.match(plain)
-        if m:
+        if m and not (m.group(2) is None and m.group(1) in found):  # `export NAME` after NAME=value adds nothing
             add(m.group(1))
     return found
 
@@ -6508,12 +6609,16 @@ def _toml_path_name(path: list[str], value) -> str | None:
     return None
 
 
-def _toml_walk(node, path: list[str], out: list[str], depth: int = 0) -> None:
+def _toml_add(out: dict[str, bool], path: list[str], value) -> None:
+    name = _toml_path_name(path, value)
+    if name:  # a custom provider's base_url is never official: its vendor is whatever the user named it
+        out[name] = out.get(name, True) and path[0] != "model_providers" and is_official_endpoint(path[-1], value)
+
+
+def _toml_walk(node, path: list[str], out: dict[str, bool], depth: int = 0) -> None:
     for key, value in node.items():
         here = path + [str(key)]
-        name = _toml_path_name(here, value)
-        if name and name not in out:
-            out.append(name)
+        _toml_add(out, here, value)
         if isinstance(value, dict) and depth < 3:
             _toml_walk(value, here, out, depth + 1)
 
@@ -6522,10 +6627,11 @@ def _toml_key_parts(text: str) -> list[str]:
     return [p.strip().strip("\"'") for p in re.findall(r"\"[^\"]+\"|'[^']+'|[A-Za-z0-9_-]+", text)]
 
 
-def _codex_endpoint_names_by_line(text: str) -> list[str]:
+def _codex_endpoints_by_line(text: str) -> dict[str, bool]:
     """Fallback without tomllib (or for a file it cannot parse): table headers and `key =` lines only.
     Dotted keys and headers with spaces are followed; inline tables ({ base_url = ... }) are not."""
-    found, table = [], []
+    found: dict[str, bool] = {}
+    table: list[str] = []
     for line in text.splitlines():
         if line.lstrip().startswith("#"):
             continue
@@ -6538,37 +6644,37 @@ def _codex_endpoint_names_by_line(text: str) -> list[str]:
             continue
         value = m.group(2).split("#", 1)[0].strip()
         if value.startswith(("\"", "'")):
-            value = value.strip("\"'")  # only to tell empty from set, and a built-in provider id
-        name = _toml_path_name(table + _toml_key_parts(m.group(1)), value)
-        if name and name not in found:
-            found.append(name)
+            value = value.strip("\"'")  # only to tell empty, a built-in provider id or the official address
+        _toml_add(found, table + _toml_key_parts(m.group(1)), value)
     return found
 
 
-def _codex_endpoint_names(text: str) -> list[str]:
-    """Setting names in a Codex config.toml that move it to another endpoint. Parsed with tomllib when
+def _codex_endpoints(text: str) -> dict[str, bool]:
+    """{setting name: it is the official address} for a Codex config.toml. Parsed with tomllib when
     there is one (dotted keys, inline tables, spaced headers); otherwise, or when the file does not
     parse, a line scan. Values are never kept."""
     if tomllib is not None:
         try:
-            found: list[str] = []
+            found: dict[str, bool] = {}
             _toml_walk(tomllib.loads(text), [], found)
             return found
         except (ValueError, TypeError):
             pass
-    return _codex_endpoint_names_by_line(text)
+    return _codex_endpoints_by_line(text)
 
 
 def endpoint_scan(home: Path | None = None, environ=None,
-                  codex_home: Path | None = None) -> tuple[list[tuple[str, str]], list[str]]:
-    """((name, place) for every setting that points an agent at another model endpoint or through a
-    proxy, the places that were looked at). Read-only; values are never returned. An empty value
-    counts as unset everywhere. `place` is `environment` or a path written with ~."""
+                  codex_home: Path | None = None) -> tuple[list[tuple[str, str, bool]], list[str]]:
+    """((name, place, official) for every endpoint or proxy setting, the places that were looked at).
+    `official` means the value is the vendor's own address, so nothing is overridden. Read-only; values
+    are never returned. An empty value counts as unset everywhere. `place` is `environment` or a path
+    written with ~."""
     home = HOME if home is None else home
     environ = os.environ if environ is None else environ
     codex_home = codex_home or _codex_home()
     scanned = ["environment"]
-    found = [(name, "environment") for name in sorted(environ) if is_endpoint_var(name) and environ[name]]
+    found = [(name, "environment", is_official_endpoint(name, environ[name]))
+             for name in sorted(environ) if is_endpoint_var(name) and environ[name]]
 
     for rel in CLAUDE_SETTINGS:
         path = home / ".claude" / rel
@@ -6577,7 +6683,8 @@ def endpoint_scan(home: Path | None = None, environ=None,
         scanned.append(f"~/.claude/{rel}")
         env = load_json(path).get("env")
         if isinstance(env, dict):
-            found += [(str(name), f"~/.claude/{rel} env") for name, value in env.items()
+            found += [(str(name), f"~/.claude/{rel} env", is_official_endpoint(str(name), value))
+                      for name, value in env.items()
                       if is_endpoint_var(str(name)) and value not in (None, "")]
 
     config = codex_home / "config.toml"
@@ -6585,7 +6692,7 @@ def endpoint_scan(home: Path | None = None, environ=None,
         shown = "~/.codex/config.toml" if codex_home == home / ".codex" else "CODEX_HOME/config.toml"
         scanned.append(shown)
         try:
-            found += [(name, shown) for name in _codex_endpoint_names(config.read_text(encoding="utf-8"))]
+            found += [(name, shown, ok) for name, ok in _codex_endpoints(config.read_text(encoding="utf-8")).items()]
         except (OSError, UnicodeDecodeError):
             pass
 
@@ -6598,12 +6705,12 @@ def endpoint_scan(home: Path | None = None, environ=None,
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        found += [(name, f"~/{rel}") for name in _shell_endpoint_names(text)]
+        found += [(name, f"~/{rel}", ok) for name, ok in _shell_endpoints(text).items()]
     return found, scanned
 
 
 def endpoint_overrides(home: Path | None = None, environ=None, codex_home: Path | None = None) -> list[tuple[str, str]]:
-    return endpoint_scan(home, environ, codex_home)[0]
+    return [(name, place) for name, place, ok in endpoint_scan(home, environ, codex_home)[0] if not ok]
 
 
 def _strings(obj) -> list[str]:
@@ -6714,7 +6821,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--home", default=os.environ.get("AGENT_AUDIT_HOME") or None,
                     help="read agent config from this folder instead of the real home folder "
-                         "(default: $AGENT_AUDIT_HOME, else your home; for tests). CODEX_HOME is then ignored")
+                         "(default: $AGENT_AUDIT_HOME, else your home; for tests). CODEX_HOME and "
+                         "CLAUDE_CONFIG_DIR are then ignored")
     ap.add_argument("--sync-root", required=True)
     ap.add_argument("--project-root", default=os.getcwd())
     ap.add_argument("--strict", action="store_true")
@@ -6727,6 +6835,7 @@ def main() -> int:
     if args.home:
         HOME = Path(args.home).expanduser()
         os.environ.pop("CODEX_HOME", None)
+        os.environ.pop("CLAUDE_CONFIG_DIR", None)
 
     master_path = Path(args.sync_root) / "skills" / "cross-device-sync" / "assets" / "agent-mcp-parity.json"
     master = load_json(master_path)
@@ -6776,6 +6885,8 @@ def main() -> int:
     allow = {s.strip() for s in args.allow_skill_dup.split(",") if s.strip()}
     warn, allowed = skill_duplicates(Path(args.project_root) if args.project_root else None,
                                      Path(args.sync_root), allow)
+    in_home, home_allowed = home_agents_skills(Path(args.sync_root), allow)
+    warn, allowed = warn + in_home, allowed + home_allowed
     print(f"SKILL_DUP warn={','.join(warn) or 'none'} allowed={','.join(allowed) or 'none'}")
 
     print(f"AGY_MCP_DUP {antigravity_mcp_mismatch()}")
@@ -6795,11 +6906,19 @@ def main() -> int:
     print(f"GUARD_REG {guardrail_registration(Path(args.sync_root))}")
     print(f"CONTEXT_HOOK {context_hook_registration()}")
 
-    overrides_found, scanned = endpoint_scan()
-    print("ENDPOINT_OVERRIDE " + (f"warn={len(overrides_found)}" if overrides_found else "none")
-          + f" scanned={len(scanned)} locations")
-    for name, place in overrides_found:
+    if claude_config_elsewhere():
+        print("CLAUDE_CONFIG_DIR warn=other-folder (Claude reads the folder that variable names; "
+              "the Claude checks above looked at ~/.claude)")
+
+    endpoints, scanned = endpoint_scan()
+    elsewhere = [(name, place) for name, place, ok in endpoints if not ok]
+    official = [(name, place) for name, place, ok in endpoints if ok]
+    print("ENDPOINT_OVERRIDE " + (f"warn={len(elsewhere)}" if elsewhere else "none")
+          + f" scanned={len(scanned)} locations" + (f" ok={len(official)}" if official else ""))
+    for name, place in elsewhere:
         print(f"  ENDPOINT {name} in {place}")
+    for name, place in official:
+        print(f"  ENDPOINT_OK {name} in {place}")
 
     return 1 if (args.strict and failed) else 0
 
@@ -11114,6 +11233,55 @@ class SkillDupTests(Base):
         self.assertEqual(mod.skill_duplicates(None, self.sync, set()), ([], []))
 
 
+class HomeAgentsSkillsTests(Base):
+    """2026-12-16: ~/.agents/skills is where third-party installers put Codex's global skills."""
+
+    def setUp(self):
+        super().setUp()
+        self.old_home = mod.HOME
+        mod.HOME = self.tmp / "home"
+        mod.HOME.mkdir()
+        self.folder = mod.HOME / ".agents" / "skills"
+        _skill(self.sync / "skills", "alpha")
+
+    def tearDown(self):
+        mod.HOME = self.old_home
+        super().tearDown()
+
+    def test_absent_empty_or_linked_to_the_master_is_fine(self):
+        self.assertEqual(mod.home_agents_skills(self.sync, set()), ([], []))
+        self.folder.mkdir(parents=True)
+        (self.folder / "notes").mkdir()
+        (self.folder / "gone").symlink_to(self.tmp / "nowhere")
+        self.assertEqual(mod.home_agents_skills(self.sync, set()), ([], []))
+        shutil.rmtree(self.folder)
+        self.folder.symlink_to(self.sync / "skills")
+        self.assertEqual(mod.home_agents_skills(self.sync, set()), ([], []))
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads every folder")
+    def test_an_unreadable_folder_is_reported_instead_of_stopping_the_audit(self):
+        self.folder.mkdir(parents=True)
+        self.folder.chmod(0)
+        self.addCleanup(self.folder.chmod, 0o700)
+        self.assertEqual(mod.home_agents_skills(self.sync, set()), (["~/.agents/skills (unreadable)"], []))
+
+    def test_every_skill_is_listed_even_with_a_new_name(self):
+        _skill(self.folder, "alpha")
+        _skill(self.folder, "brand-new")
+        _skill(self.folder / "pack", "nested")
+        (self.folder / "linked").symlink_to(self.sync / "skills" / "alpha")  # the same files, not a copy
+        (self.folder / "outside").symlink_to(self.tmp / "elsewhere")
+        _skill(self.tmp, "elsewhere")
+        warn, allowed = mod.home_agents_skills(self.sync, {"alpha"})
+        self.assertEqual(warn, ["~/.agents/skills/brand-new", "~/.agents/skills/outside", "~/.agents/skills/pack"])
+        self.assertEqual(allowed, ["~/.agents/skills/alpha"])
+
+    def test_home_as_project_is_not_listed_twice(self):
+        _skill(self.folder, "alpha")
+        self.assertEqual(mod.skill_duplicates(mod.HOME, self.sync, set()), ([], []))
+        self.assertEqual(mod.home_agents_skills(self.sync, set())[0], ["~/.agents/skills/alpha"])
+
+
 class AntigravityMcpTests(Base):
     def setUp(self):
         super().setUp()
@@ -11597,10 +11765,10 @@ set = { HTTPS_PROXY = "http://proxy.invalid:8080", PATH = "/bin", OPENAI_BASE_UR
         (self.home / ".codex").mkdir()
         (self.home / ".codex" / "config.toml").write_text(self.CONFIG_HARD, encoding="utf-8")
         by_line = ["model_providers.dotted.base_url", "model_providers.spaced.base_url"]
-        self.assertEqual(mod._codex_endpoint_names_by_line(self.CONFIG_HARD), by_line)  # no inline tables
+        self.assertEqual(list(mod._codex_endpoints_by_line(self.CONFIG_HARD)), by_line)  # no inline tables
         for provider in ("openai", "OpenAI", "ollama", "lmstudio"):
-            self.assertEqual(mod._codex_endpoint_names_by_line(f'model_provider = "{provider}"\n'), [])
-        self.assertEqual(mod._codex_endpoint_names_by_line('model_provider = "corp"  # note\n'), ["model_provider"])
+            self.assertEqual(mod._codex_endpoints_by_line(f'model_provider = "{provider}"\n'), {})
+        self.assertEqual(mod._codex_endpoints_by_line('model_provider = "corp"  # note\n'), {"model_provider": False})
         if mod.tomllib is None:
             self.assertEqual([n for n, _p in self._check()], by_line)
             return
@@ -11643,9 +11811,9 @@ set = { HTTPS_PROXY = "http://proxy.invalid:8080", PATH = "/bin", OPENAI_BASE_UR
         (self.home / ".claude" / "settings.local.json").write_text(
             json.dumps({"env": {"ANTHROPIC_BASE_URL": self.SECRET}}), encoding="utf-8")
         found, scanned = mod.endpoint_scan(self.home, {"OPENAI_BASE_URL": "", "ALL_PROXY": "x"}, self.home / ".codex")
-        self.assertEqual(found, [("ALL_PROXY", "environment"),
-                                 ("CLAUDE_CODE_USE_VERTEX", "~/.claude/settings.json env"),
-                                 ("ANTHROPIC_BASE_URL", "~/.claude/settings.local.json env")])
+        self.assertEqual(found, [("ALL_PROXY", "environment", False),
+                                 ("CLAUDE_CODE_USE_VERTEX", "~/.claude/settings.json env", False),
+                                 ("ANTHROPIC_BASE_URL", "~/.claude/settings.local.json env", False)])
         self.assertEqual(scanned, ["environment", "~/.claude/settings.json", "~/.claude/settings.local.json"])
 
     def _run(self, *extra: str, env_extra=None) -> subprocess.CompletedProcess:
@@ -11678,6 +11846,95 @@ set = { HTTPS_PROXY = "http://proxy.invalid:8080", PATH = "/bin", OPENAI_BASE_UR
         for leak in ("proxy.invalid", "do-not-print", str(self.home)):
             self.assertNotIn(leak, res.stdout + res.stderr)
         self.assertEqual({p: p.read_bytes() for p in self.home.rglob("*") if p.is_file()}, before)
+
+    OFFICIAL = ("https://api.anthropic.com", "https://api.anthropic.com/", "https://api.anthropic.com/v1",
+                "https://API.Anthropic.com/", "HTTPS://api.anthropic.com", "https://api.anthropic.com:443/v1")
+    NOT_OFFICIAL = ("https://api.anthropic.com.evil.example", "https://evil.example/api.anthropic.com",
+                    "https://evil.example/?u=https://api.anthropic.com", "https://xapi.anthropic.com",
+                    "https://sub.api.anthropic.com", "https://anthropic.com", "https://api.anthropic.com.",
+                    "http://api.anthropic.com", "api.anthropic.com", "//api.anthropic.com",
+                    "https://user@api.anthropic.com", "https://user:pw@api.anthropic.com",
+                    "https://api.anthropic.com@evil.example", "https://api.anthropic.com\\@evil.example",
+                    "https://api.anthropic.com:8443", "https://api.anthropic.com:80", "https://api.anthropic.com:",
+                    "https://api.anthropic.com:x", "https://api.openai.com", "https://api.anthropic.com evil",
+                    " https://api.anthropic.com", "https://api.anthropic.com\n", "https://$HOST",
+                    "https://api.anthropic.com$SUFFIX", "https://[", "1", "", None, 1, ["https://api.anthropic.com"])
+
+    def test_official_address_is_told_from_lookalikes(self):
+        for value in self.OFFICIAL:
+            self.assertTrue(mod.is_official_endpoint("ANTHROPIC_BASE_URL", value), value)
+        for value in self.NOT_OFFICIAL:
+            self.assertFalse(mod.is_official_endpoint("ANTHROPIC_BASE_URL", value), repr(value))
+        # each setting only knows its own vendor; settings that mean another provider know none
+        self.assertTrue(mod.is_official_endpoint("OPENAI_API_BASE", "https://api.openai.com/v1"))
+        for name in ("OPENAI_BASE_URL", "ANTHROPIC_BEDROCK_BASE_URL", "ANTHROPIC_VERTEX_BASE_URL", "HTTPS_PROXY",
+                     "CLAUDE_CODE_USE_BEDROCK", "AZURE_OPENAI_ENDPOINT"):
+            self.assertFalse(mod.is_official_endpoint(name, "https://api.anthropic.com"), name)
+
+    def _scan(self, environ=None):
+        return mod.endpoint_scan(self.home, environ or {}, self.home / ".codex")[0]
+
+    def test_official_address_in_every_place(self):
+        url, gpt = "https://api.anthropic.com", "https://api.openai.com/v1"
+        (self.home / ".claude").mkdir()
+        (self.home / ".claude" / "settings.json").write_text(
+            json.dumps({"env": {"ANTHROPIC_BASE_URL": url, "OPENAI_BASE_URL": url}}), encoding="utf-8")
+        (self.home / ".codex").mkdir()
+        config = (f'openai_base_url = "{gpt}"\nchatgpt_base_url = "{gpt}"\n'
+                  f'[model_providers.openai_base_url]\nbase_url = "{gpt}"\n'
+                  f'[shell_environment_policy.set]\nOPENAI_BASE_URL = "{gpt}"\n')
+        (self.home / ".codex" / "config.toml").write_text(config, encoding="utf-8")
+        toml = {"openai_base_url": True, "chatgpt_base_url": False, "model_providers.openai_base_url.base_url": False,
+                "shell_environment_policy.set.OPENAI_BASE_URL": True}
+        self.assertEqual(mod._codex_endpoints_by_line(config), toml)
+        self.assertEqual(self._scan({"ANTHROPIC_BASE_URL": url}), [
+            ("ANTHROPIC_BASE_URL", "environment", True),
+            ("ANTHROPIC_BASE_URL", "~/.claude/settings.json env", True),
+            ("OPENAI_BASE_URL", "~/.claude/settings.json env", False),
+            *[(n, "~/.codex/config.toml", ok) for n, ok in toml.items()]])
+
+    def test_shell_files_count_only_plain_official_assignments(self):
+        url = "https://api.anthropic.com"
+        for line, official in (
+                (f"export ANTHROPIC_BASE_URL={url}", True), (f'export ANTHROPIC_BASE_URL="{url}/"', True),
+                (f"ANTHROPIC_BASE_URL='{url}'; export ANTHROPIC_BASE_URL", True),
+                (f'export "ANTHROPIC_BASE_URL={url}"  # same server', True),
+                (f"export ANTHROPIC_BASE_URL={url}\nexport ANTHROPIC_BASE_URL", True),
+                (f"export ANTHROPIC_BASE_URL={url}.evil.example", False),
+                (f'export ANTHROPIC_BASE_URL="{url}".evil.example', False),
+                (f'export ANTHROPIC_BASE_URL={url}"@evil.example"', False),
+                (f'export "ANTHROPIC_BASE_URL={url}".evil.example', False),
+                (f'export "ANTHROPIC_BASE_URL={url}""@evil.example"', False),
+                (f'export "ANTHROPIC_BASE_URL={url}"; echo done', True),
+                (f"export ANTHROPIC_BASE_URL={url}$TAIL", False),
+                (f"export ANTHROPIC_BASE_URL={url}\nANTHROPIC_BASE_URL+=.evil.example", False),
+                (f"export ANTHROPIC_BASE_URL={url}\nexport ANTHROPIC_BASE_URL=https://evil.example", False),
+                (f"export ANTHROPIC_BASE_URL={url} ANTHROPIC_BASE_URL=https://evil.example", False),
+                (f": ${{ANTHROPIC_BASE_URL:={url}}}", False), ("export ANTHROPIC_BASE_URL", False)):
+            self.assertEqual(mod._shell_endpoints(line + "\n"), {"ANTHROPIC_BASE_URL": official}, line)
+
+    def test_cli_lists_official_addresses_apart_and_never_prints_values(self):
+        (self.home / ".zshrc").write_text("export OPENAI_BASE_URL=https://api.openai.com.evil.example\n", encoding="utf-8")
+        res = self._run("--home", str(self.home), env_extra={"ANTHROPIC_BASE_URL": "https://api.anthropic.com"})
+        self.assertIn("ENDPOINT_OVERRIDE warn=1 scanned=2 locations ok=1\n  ENDPOINT OPENAI_BASE_URL in ~/.zshrc\n"
+                      "  ENDPOINT_OK ANTHROPIC_BASE_URL in environment\n", res.stdout)
+        (self.home / ".zshrc").unlink()
+        res = self._run("--home", str(self.home), env_extra={"ANTHROPIC_BASE_URL": "https://api.anthropic.com"})
+        self.assertIn("ENDPOINT_OVERRIDE none scanned=1 locations ok=1\n"
+                      "  ENDPOINT_OK ANTHROPIC_BASE_URL in environment\n", res.stdout)
+        for leak in ("api.anthropic.com", "evil.example", "https:"):
+            self.assertNotIn(leak, res.stdout + res.stderr)
+
+    def test_cli_warns_when_claude_reads_another_folder(self):
+        (self.home / ".claude").mkdir()
+        other = str(self.tmp / "other-claude")
+        for value, warned in ((other, True), (str(self.home / ".claude"), False), ("~/.claude", False), ("", False)):
+            res = self._run(env_extra={"HOME": str(self.home), "CLAUDE_CONFIG_DIR": value})
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual("CLAUDE_CONFIG_DIR warn=other-folder" in res.stdout, warned, value)
+            self.assertNotIn(other, res.stdout + res.stderr)
+        res = self._run("--home", str(self.home), env_extra={"CLAUDE_CONFIG_DIR": other})
+        self.assertNotIn("CLAUDE_CONFIG_DIR", res.stdout)  # a test home ignores it, like CODEX_HOME
 
     def test_cli_ok_line_and_home_from_the_environment(self):
         res = self._run(env_extra={"AGENT_AUDIT_HOME": str(self.home), "CODEX_HOME": str(self.tmp / "elsewhere")})
@@ -11851,6 +12108,11 @@ class StrictExitCodeTests(Base):
         self.assertIn("  CONFLICT project:docs/a (1).md", res.stdout)
         self.assertIn("GUARD_REG skipped=master-unreadable", res.stdout)
         self.assertIn("CONTEXT_HOOK claude=not-installed codex=missing antigravity=missing", res.stdout)
+        self.assertIn("SKILL_DUP warn=none allowed=none", res.stdout)
+        _skill(self.home / ".agents" / "skills", "third-party")
+        res = self._run("--strict")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("SKILL_DUP warn=~/.agents/skills/third-party allowed=none", res.stdout)
 
     def test_missing_master_fails_with_strict(self):
         (self.sync / "skills" / "cross-device-sync" / "assets" / "agent-mcp-parity.json").unlink()

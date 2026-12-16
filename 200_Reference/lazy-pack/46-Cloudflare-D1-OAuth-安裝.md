@@ -163,11 +163,11 @@ npm 12 起，專案內安裝會默默跳過相依套件的安裝腳本，只在�
 - `--no` 讓 npm 找不到套件時直接失敗；`--` 不能省略，否則 `wrangler` 會被當成 `--no` 的值，`--version` 印出的變成 npm 自己的版本（2026-11-30 實跑）。
 - 在專案外執行時，`npm exec --no` 會改用全域安裝的 Wrangler；PATH 找不到 `wrangler` 也不代表專案裡沒裝。回報時寫明實際用的是專案版還是全域版，不要同時用兩種而沒有記錄來源。
 
-### 與 Cloudflare 官方新 CLI `cf` 的關係（2026-10-24 補充）
+### 與 Cloudflare 官方新 CLI `cf` 的關係（2026-10-24 補充，2026-12-16 更新）
 
-Cloudflare 另外推出了給 AI Agent 用的官方 CLI `cf`（open beta，之後會接手 Wrangler）。本 Item 的 D1 專案與既有授權**繼續用 Wrangler**，不需要改裝：
+Cloudflare 另外推出了給 AI Agent 用的官方 CLI `cf`（2026-12-08 正式推出，官方建議新舊專案都以它為預設；Wrangler 在那之後還會維護 18 個月，推算約到 2028 年 6 月）。本 Item 的 D1 專案與既有授權**先繼續用 Wrangler**，這是本文件的選擇，維護期結束前再排遷移：
 
-- 專案裡已有 `wrangler.toml`／`wrangler.json`／`wrangler.jsonc` 時，不要讓 Agent 直接跑 `cf deploy`。`cf` 只在有人回答提示時才轉換這類專案；Agent 的執行沒有互動，不會轉換，部署結果可能和 Wrangler 設定描述的不一樣。要改用 `cf`，先取得同意、在分支上跑 `cf migrate` 並檢查差異。
+- 專案裡已有 `wrangler.toml`／`wrangler.json`／`wrangler.jsonc` 時，繼續用 Wrangler。Agent 在這類專案跑 `cf deploy` 會停下、不改檔，並提示先遷移。要改用 `cf`，先用 `cf migrate --dry-run` 預覽，取得同意後在分支上、工作區乾淨時跑 `cf migrate` 並檢查差異；不要拿正式部署當測試。
 - 新的靜態網站或小型 Workers 專案要用 `cf` 時，照 Item 12 內嵌的 `tool-integration-workflow` 路線清單〈Cloudflare through `cf`〉：先比對 Node 版本（不符時 npm 只會警告、不會擋）、由本人 `cf auth login` 登入並用 `cf auth whoami` 確認；Agent 部署一律加 `--no-provision`。`cf deploy --dry-run` 不連帳號，只能預覽本機建置，看不到帳號上會建立或改變什麼；需要確認遠端狀態的部署，由本人在自己的終端機執行。
 
 ## 四、Wrangler OAuth 讀寫授權

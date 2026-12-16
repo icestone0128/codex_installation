@@ -250,7 +250,7 @@ name: brainstorm
 description: "觸發：brainstorm、$brainstorm、規劃模式、用 RDQ、需求訪談、先訪談我、先想清楚再動手。先確認需求與計劃再實作。"
 metadata:
   short-description: 先確認需求與計劃（Quick 或 RDQ），同意後才實作
-  version: "0.3.7"
+  version: "0.3.8"
 ---
 
 # Brainstorm：Quick／RDQ 規劃模式
@@ -1194,7 +1194,7 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/references/visual-companion.md" <<'AGENT_
 
 `V={{SYNC_ROOT}}/skills/brainstorm/scripts/visual_companion.py`。工作階段資料夾放專案的 `100_Todo/drafts/brainstorm-visual/<時間>/`（在專案根目錄執行 `start` 不帶 `--dir` 就是這裡）或使用者指定的位置，不放 Agent 私有沙盒。
 
-1. 啟動：`python3 "$V" start [--dir <資料夾>] [--open]`，印出 JSON，記下 `dir` 與 `url`。網址帶 `?key=`，一定給使用者**完整網址**，不要刪掉問號後面。
+1. 啟動：`python3 "$V" start [--dir <資料夾>] [--open]`，印出 JSON，記下 `dir` 與 `url`。網址帶 `?key=`，一定給使用者**完整網址**，不要刪掉問號後面。等 10 秒還沒起來就回 `type: start-failed`、結束代碼 1，並把這次起的背景行程結束掉，不會留在背景；原因看 `log` 指到的 `state/server.log`，同一個 `--dir` 可以直接再 `start`。等待途中被中斷（Ctrl+C 或 SIGTERM）同樣會先結束它，結束代碼 130 或 143。同一個 `--dir` 同時被 `start` 兩次時只會留一個伺服器，另一邊回同一個網址並帶 `reused: true`。
 2. 推畫面（每次都是新檔，不覆寫）。`push` 不會建立工作階段：`--dir` 必須是 `start` 建立過的資料夾（裡面有真的 `screens/` 與 `state/`），否則回 `type: not-found`、結束代碼 1、不建立任何東西（多半是路徑打錯，或還沒 `start`）；`read` 與 `status` 用同一個判準，所以 `not-found` 不是「還沒有回饋」也不是「伺服器停了」，先回頭核對 `--dir`。伺服器閒置停了或 `stop` 之後，同一個資料夾仍可先 `push` 再 `start`，這時回 `server_running: false`：
    - 方案並排：`python3 "$V" push --dir <dir> --title "報名頁版面比較" --options 方案.json`
    - 文字與草圖：`--markdown 檔案.md`（``` 區塊會變成等寬的文字草圖）
@@ -1457,6 +1457,7 @@ cat > "{{SYNC_ROOT}}/skills/brainstorm/scripts/visual_companion.py" <<'AGENT_LAZ
 from __future__ import annotations
 
 import argparse
+import contextlib
 import errno
 import hmac
 import html
@@ -1466,6 +1467,7 @@ import re
 import secrets
 import signal
 import socket
+import socketserver
 import subprocess
 import sys
 import threading
@@ -1477,6 +1479,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+try:
+    import fcntl
+except ImportError:  # Windows 沒有
+    fcntl = None
+
 HOST = "127.0.0.1"  # 刻意寫死：不提供綁其他介面的選項
 SCREEN_RE = re.compile(r"^(\d{4})-[a-z0-9][a-z0-9-]{0,59}\.html$")
 ASSET_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,80}\.(png|jpe?g|gif|svg|webp|css)$")
@@ -1487,9 +1494,14 @@ ASSET_TYPES = {  # 素材副檔名 → Content-Type
 MAX_BODY = 64 * 1024
 MAX_COMMENT = 4000
 DEFAULT_IDLE_MINUTES = 240
+START_SECONDS = 10  # start 最多等背景伺服器這麼久，超過就算啟動失敗
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
        "script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; "
        "form-action 'none'; base-uri 'none'")
+FIXED_HEADERS = {  # 每個回應都帶
+    "Content-Security-Policy": CSP, "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
+}
 
 
 # ---------------------------------------------------------------- 路徑與狀態
@@ -1521,7 +1533,7 @@ class Session:
         os.chmod(self.state, 0o700)
         gi = self.state / ".gitignore"
         if not gi.exists():
-            gi.write_text("# 本機金鑰與執行狀態，不進 Git\nkey\nserver.json\nserver.log\n", encoding="utf-8")
+            gi.write_text("# 本機金鑰與執行狀態，不進 Git\nkey\nserver.json\nserver.log\nstart.lock\n", encoding="utf-8")
 
     def load_or_create_key(self) -> str:
         if self.key_file.exists():
@@ -1723,18 +1735,18 @@ def screen_meta(path: Path) -> dict:
 # ---------------------------------------------------------------- 外框頁
 
 PAGE = r"""<!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="zh-Hant" dir="ltr"><head><meta charset="utf-8">
 <title>Brainstorm 視覺輔助</title>
+<meta name="viewport" content="initial-scale=1, width=device-width">
 <style>
 :root{--bg:#f6f6f4;--card:#fff;--line:#d9d9d4;--text:#1f2328;--muted:#6b6f76;--accent:#2563eb;--sel:#e8f0fe;--ok:#15803d;--warn:#b45309}
 @media (prefers-color-scheme:dark){:root{--bg:#18191b;--card:#232427;--line:#3a3b3f;--text:#ececec;--muted:#a0a3a8;--accent:#60a5fa;--sel:#1e2a3d;--ok:#4ade80;--warn:#fbbf24}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",system-ui,sans-serif}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:2}
+header{display:flex;gap:12px;align-items:center;padding:10px 16px;justify-content:space-between;position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--line)}
 header h1{font-size:16px;margin:0}#status{font-size:13px;color:var(--muted)}#status.ok::before{content:"● ";color:var(--ok)}#status.down::before{content:"● ";color:var(--warn)}
 main{max-width:1200px;margin:0 auto;padding:16px}
 h2,h3,h4{line-height:1.3}a{color:var(--accent)}.question{font-size:18px;font-weight:600}
-.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:12px 0}
+.options{margin:12px 0;gap:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
 .option{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
 .option.selected{border-color:var(--accent);background:var(--sel)}
 .option .letter{font-weight:700;color:var(--accent)}.option h3{margin:0}
@@ -1749,8 +1761,8 @@ pre.sketch{background:var(--bg);border:1px dashed var(--line);border-radius:8px;
 #feedback textarea{width:100%;min-height:80px;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
 #send{margin-top:8px;padding:9px 18px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-size:15px;cursor:pointer}
 #sent{margin-left:10px;color:var(--ok)}#picked{color:var(--muted);font-size:14px}
-.waiting{min-height:50vh;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted)}.hint{font-size:14px}
-#overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);color:#fff;align-items:center;justify-content:center;font-size:18px;z-index:5}
+.waiting{display:flex;min-height:50vh;color:var(--muted);align-items:center;flex-direction:column;justify-content:center}.hint{font-size:14px}
+#overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:5;justify-content:center;color:#fff;align-items:center;font-size:18px}
 @media (max-width:600px){main{padding:12px}}
 </style></head><body>
 <header><h1 id="title">Brainstorm 視覺輔助</h1><span id="status">連線中</span></header>
@@ -1831,7 +1843,7 @@ pre.sketch{background:var(--bg);border:1px dashed var(--line);border-radius:8px;
   $("send").addEventListener("click",function(){
     if(!current)return;
     var body={screen:current,choices:choices,comment:$("comment").value,clicks:clicks};
-    fetch("/api/feedback",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+    fetch("/api/feedback",{headers:{"Content-Type":"application/json"},method:"POST",body:JSON.stringify(body)})
       .then(function(r){$("sent").textContent=r.ok?"已送出，回到對話跟 Agent 說一聲就好":"送出失敗，請改在對話裡打字";})
       .catch(function(){$("sent").textContent="送出失敗，請改在對話裡打字";});
   });
@@ -1859,6 +1871,12 @@ class CompanionServer(ThreadingHTTPServer):
         super().__init__((HOST, port), Handler)
         self.port = self.server_address[1]
         self.cookie_name = f"bvc-{self.port}"
+
+    def server_bind(self) -> None:
+        """綁埠時不反查 127.0.0.1 的名稱。標準的 HTTPServer 會查，而且卡在「已占住埠、還不能連」
+        的時候；系統的名稱服務一慢，start 就等到逾時。"""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def url(self) -> str:
         return f"http://{HOST}:{self.port}/?key={self.key}"
@@ -1910,12 +1928,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(length))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Frame-Options", "DENY")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", CSP)
-        for k, v in (extra or {}).items():
+        for k, v in [*FIXED_HEADERS.items(), *(extra or {}).items()]:
             self.send_header(k, v)
         self.end_headers()
 
@@ -2082,6 +2095,12 @@ def serve(session: Session, port: int, idle_minutes: float, owner_pid: int | Non
             srv = CompanionServer(session, key, 0, idle_minutes * 60, owner_pid)
         else:
             raise
+    other = alive_info(session)
+    if other:  # 同一個資料夾剛好有另一個 start 先起來了：用它的，不搶走 server.json（否則它會變成沒人管的伺服器）
+        srv.server_close()
+        if ready_stream is not None:
+            print(json.dumps(dict(other, reused=True), ensure_ascii=False), file=ready_stream, flush=True)
+        return 0
     if session.stopped_file.exists():
         session.stopped_file.unlink()
     info = {"type": "server-started", "url": srv.url(), "port": srv.port, "pid": os.getpid(),
@@ -2155,9 +2174,39 @@ def alive_info(session: Session) -> dict | None:
     return info if health_pid(info["port"]) == info.get("pid") else None
 
 
+def end_child(proc: subprocess.Popen, patience: float = 2.0) -> None:
+    """結束 start 自己起的背景行程：先 SIGTERM，等不到再 SIGKILL。"""
+    for send in (proc.terminate, proc.kill):
+        if proc.poll() is not None:
+            return
+        send()
+        try:
+            proc.wait(timeout=patience)
+        except subprocess.TimeoutExpired:
+            pass
+
+
+@contextlib.contextmanager
+def one_start_at_a_time(session: Session):
+    """同一個資料夾同時被 start 兩次時排隊，後到的等前一個起好、直接沿用。行程結束鎖就自動放開；
+    不支援檔案鎖的環境照常往下走，靠 serve 的讓開與 await_server 的最後確認收尾。"""
+    with open(session.state / "start.lock", "ab") as handle:
+        if fcntl:
+            with contextlib.suppress(OSError):
+                fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+
+
 def cmd_start(a) -> int:
     session = resolve_dir(a.dir, create=True)
     session.ensure()
+    if a.foreground:
+        return start_server(session, a)  # 會一直跑到停止，不能占著鎖
+    with one_start_at_a_time(session):
+        return start_server(session, a)
+
+
+def start_server(session: Session, a) -> int:
     running = alive_info(session)
     if running:
         running = dict(running, reused=True)
@@ -2177,19 +2226,49 @@ def cmd_start(a) -> int:
     # The log can hold the keyed URL the server prints, so keep it owner-only like the key file.
     log = os.fdopen(os.open(session.log_file, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "ab")
     os.chmod(session.log_file, 0o600)
-    proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                            start_new_session=True, close_fds=True)
-    deadline = time.time() + 10
-    while time.time() < deadline:
+    # 等待時收到中斷只先記下來，由迴圈收尾：伺服器在自己的 session 裡，不會跟著這個行程一起結束
+    signals = []
+    before = {number: signal.signal(number, lambda received, _frame: signals.append(received))
+              for number in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                start_new_session=True, close_fds=True)
+        return await_server(session, proc, signals, log, a.open)
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
+        log.close()
+
+
+def await_server(session: Session, proc: subprocess.Popen, signals: list, log, show: bool) -> int:
+    """等背景伺服器就緒並印出結果。沒有用到 proc 就離開的每一條路，都先把它結束掉，
+    否則它晚一點才起來時，會變成沒人知道的伺服器。"""
+    def ready() -> dict | None:
         info = session.read_info()
-        if info and info.get("pid") == proc.pid and info.get("type") == "server-started" and port_open(info["port"]):
-            print(json.dumps(info, ensure_ascii=False))
-            if a.open:
-                open_browser(info["url"])
-            return 0
-        if proc.poll() is not None:
-            break
+        ours = info and info.get("pid") == proc.pid and info.get("type") == "server-started"
+        return info if ours and port_open(info["port"]) else None
+
+    began = time.time()
+    info = None
+    while not info and not signals and proc.poll() is None and time.time() - began < START_SECONDS:
         time.sleep(0.1)
+        info = ready()
+    if info and not signals:
+        print(json.dumps(info, ensure_ascii=False))
+        if show:
+            open_browser(info["url"])
+        return 0
+    timed_out = proc.poll() is None
+    end_child(proc)
+    if signals:
+        print(f"start 被中斷，已結束背景伺服器（pid {proc.pid}）", file=sys.stderr)
+        return 128 + signals[0]
+    other = alive_info(session)
+    if other:  # 同時有別人 start 了同一個資料夾，而且已經在跑
+        print(json.dumps(dict(other, reused=True), ensure_ascii=False))
+        return 0
+    if timed_out:
+        log.write(f"[start] 等了 {START_SECONDS:g} 秒伺服器還沒就緒，已結束 pid {proc.pid}\n".encode("utf-8"))
     print(json.dumps({"type": "start-failed", "log": str(session.log_file)}, ensure_ascii=False))
     return 1
 
@@ -2710,10 +2789,14 @@ AGENT_LAZYPACK_BRAINSTORM_TESTS_TEST_CHECK_RDQ_SPEC_PY_48D45C3564
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/brainstorm/tests/test_visual_companion.py")"
 cat > "{{SYNC_ROOT}}/skills/brainstorm/tests/test_visual_companion.py" <<'AGENT_LAZYPACK_BRAINSTORM_TESTS_TEST_VISUAL_COMPANION_PY_9B4E03AE02'
 """visual_companion.py 的測試。執行：cd skills/brainstorm && python3 -m unittest discover -s tests"""
+import contextlib
 import errno
+import io
 import json
 import os
+import re
 import shutil
+import signal
 import socket
 import stat
 import subprocess
@@ -2976,6 +3059,7 @@ class _FakeHandler(vc.BaseHTTPRequestHandler):
         type(self).seen.append((self.command, self.path, dict(self.headers)))
         body = json.dumps({"ok": True, "app": "bvc", "pid": type(self).health_pid}).encode()
         self.send_response(200)
+        self.send_header("Connection", "close")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -3238,6 +3322,153 @@ class CliIntegrationTests(unittest.TestCase):
         again = json.loads(run_cli("start", "--dir", self.dir, "--port", str(self.port)).stdout)
         self.assertEqual(again["port"], self.port)
         self.key = Path(self.dir, "state", "key").read_text().strip()
+
+
+def companions(folder):
+    """命令列帶著這個工作階段資料夾、還活著的伺服器行程。"""
+    listing = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True, check=True)
+    found = []
+    for line in listing.stdout.splitlines():
+        pid, _, command = line.strip().partition(" ")
+        if "visual_companion.py serve" in command and str(folder) in command:
+            found.append(int(pid))
+    return found
+
+
+class StartupTests(unittest.TestCase):
+    """啟動不反查名稱；判定啟動失敗時不留下背景行程。用 sitecustomize 讓子行程變慢來重現。"""
+
+    SLOW_LOOKUP = "socket.getfqdn = lambda name='': time.sleep(60) or name\n"
+    SLOW_BIND = ("bind = socketserver.TCPServer.server_bind\n"
+                 "socketserver.TCPServer.server_bind = lambda self: time.sleep(60) or bind(self)\n")
+    DEAF = "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="bvc-start-"))
+        self.dir = self.tmp / "session"
+
+    def tearDown(self):
+        for pid in companions(self.dir):
+            with contextlib.suppress(OSError):
+                os.kill(pid, signal.SIGKILL)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def slow_down(self, slow):
+        """寫好讓子行程變慢的設定，回傳要放進 PYTHONPATH 的資料夾。"""
+        patch = self.tmp / "patch"
+        patch.mkdir(exist_ok=True)
+        with contextlib.suppress(FileNotFoundError):
+            (patch / "loaded").unlink()
+        (patch / "sitecustomize.py").write_text(
+            "import pathlib, signal, socket, socketserver, time\n" + slow +
+            "pathlib.Path(__file__).with_name('loaded').touch()\n", encoding="utf-8")
+        return patch
+
+    def start(self, slow="", wait=None):
+        """在這個行程裡跑 start，回傳 (結束代碼, 印出的 JSON)；背景伺服器仍是真的子行程。"""
+        patch = self.slow_down(slow)
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, PYTHONPATH=str(patch)), contextlib.redirect_stdout(out), \
+                mock.patch.object(vc, "START_SECONDS", wait or getattr(vc, "START_SECONDS", 10), create=True):
+            code = vc.main(["start", "--dir", str(self.dir)])
+        self.assertTrue((patch / "loaded").exists(), "子行程沒有載入變慢的設定，這個測試沒測到東西")
+        return code, json.loads(out.getvalue())
+
+    def test_binding_never_looks_up_a_name(self):
+        session = vc.Session(self.dir)
+        session.ensure()
+        with mock.patch("socket.getfqdn", side_effect=AssertionError("反查了名稱")):
+            srv = vc.CompanionServer(session, "k" * 24, 0, 60)
+        self.addCleanup(srv.server_close)
+        self.assertEqual((srv.server_name, srv.server_port), srv.server_address[:2])
+
+    def test_start_succeeds_while_name_lookups_hang(self):
+        code, info = self.start(self.SLOW_LOOKUP)
+        self.assertEqual((code, info["type"]), (0, "server-started"), info)
+        self.assertEqual(companions(self.dir), [info["pid"]])
+
+    def test_failed_start_leaves_no_process_and_can_be_retried(self):
+        for slow in (self.SLOW_BIND, self.DEAF + self.SLOW_BIND):
+            with self.subTest(ignores_sigterm=slow.startswith(self.DEAF)):
+                code, info = self.start(slow, wait=1.5)
+                self.assertEqual((code, info["type"]), (1, "start-failed"))
+                self.assertEqual(companions(self.dir), [])
+        code, info = self.start()
+        self.assertEqual((code, info["type"]), (0, "server-started"), info)
+        self.assertEqual(companions(self.dir), [info["pid"]])
+        self.assertTrue(json.loads(run_cli("stop", "--dir", str(self.dir)).stdout)["port_released"])
+
+
+    def start_process(self, **env):
+        return subprocess.Popen([sys.executable, str(SCRIPT), "start", "--dir", str(self.dir)], text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, env={**os.environ, **env})
+
+    def test_two_starts_at_once_share_one_server(self):
+        for _ in range(3):
+            began = time.monotonic()
+            answers = []
+            for proc in [self.start_process() for _ in range(2)]:
+                out, err = proc.communicate(timeout=30)
+                self.assertEqual(proc.returncode, 0, out + err)
+                answers.append(json.loads(out))
+            self.assertEqual([answer["type"] for answer in answers], ["server-started"] * 2)
+            self.assertEqual(len({answer["pid"] for answer in answers}), 1, answers)
+            self.assertEqual(companions(self.dir), [answers[0]["pid"]], "只能留一個伺服器")
+            self.assertLess(time.monotonic() - began, 8, "後到的那個不用等到逾時")
+            run_cli("stop", "--dir", str(self.dir))
+
+    def test_a_start_that_times_out_uses_the_server_someone_else_started(self):
+        others = []
+
+        def other_start():
+            time.sleep(0.5)                          # 第一個 start 已經查過「沒有人在跑」；前景執行不排隊
+            env = {name: value for name, value in os.environ.items() if name != "PYTHONPATH"}
+            others.append(subprocess.Popen([sys.executable, str(SCRIPT), "start", "--foreground", "--dir",
+                                            str(self.dir)], stdout=subprocess.DEVNULL, env=env))
+        thread = threading.Thread(target=other_start)
+        thread.start()
+        try:
+            code, info = self.start(self.SLOW_BIND, wait=2.5)
+            thread.join()
+            self.assertEqual((code, info["type"], info.get("reused")), (0, "server-started", True), info)
+            self.assertEqual(info["pid"], others[0].pid)
+            self.assertEqual(companions(self.dir), [], "自己起的那個要結束掉")
+        finally:
+            thread.join()
+            others[0].kill()
+            others[0].wait()
+
+    def test_a_second_server_steps_aside_instead_of_taking_over_the_session(self):
+        info = json.loads(run_cli("start", "--dir", str(self.dir)).stdout)
+        run_cli("serve", "--dir", str(self.dir))     # 沒有讓開的話會一直跑，run_cli 逾時
+        self.assertEqual(companions(self.dir), [info["pid"]])
+        self.assertEqual(vc.Session(self.dir).read_info()["pid"], info["pid"])
+        self.assertEqual(run_cli("status", "--dir", str(self.dir)).returncode, 0)
+
+    def test_timeout_is_explained_in_the_log(self):
+        code, info = self.start(self.SLOW_BIND, wait=1.5)
+        self.assertEqual(code, 1)
+        log = Path(info["log"]).read_text(encoding="utf-8")
+        self.assertIn("1.5 秒", log)
+        self.assertFalse(vc.pid_alive(int(re.search(r"pid (\d+)", log).group(1))))
+
+    def test_interrupting_a_waiting_start_takes_its_server_down_too(self):
+        slow = "bind = socketserver.TCPServer.server_bind\n" \
+               "socketserver.TCPServer.server_bind = lambda self: time.sleep(3) or bind(self)\n"
+        patch = self.slow_down(slow)
+        for sent in (signal.SIGINT, signal.SIGTERM):
+            with self.subTest(signal=sent.name):
+                proc = self.start_process(PYTHONPATH=str(patch))
+                limit = time.monotonic() + 10
+                while not companions(self.dir) and time.monotonic() < limit:
+                    time.sleep(0.05)
+                time.sleep(0.3)
+                self.assertEqual(len(companions(self.dir)), 1)
+                proc.send_signal(sent)
+                _, err = proc.communicate(timeout=10)
+                self.assertEqual(proc.returncode, 128 + sent, err)
+                self.assertNotIn("Traceback", err)
+                self.assertEqual(companions(self.dir), [])
 
 
 class IdleTimeoutTests(unittest.TestCase):
