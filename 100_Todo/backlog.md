@@ -227,7 +227,7 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 
 等 Arry 回覆：
 
-1. **封鎖規則漏洞（A 級）**：主 Agent 在拋棄式 repo 用 `--dry-run` 實測，Claude 放行 `git clean` 把多個短旗標貼在一起的某些組合，以及 `--force-with-lease=<分支>`；Codex 用 `execpolicy check` 也擋不到。AntiGravity 的 hook 擋得到。草案（只新增、沒有拿掉任何規則，未跑過比對測試）在報告資料夾的 `待決定-agent-guardrails.json`。做法：用寫檔工具建 `cross-device-sync/tests/test_guardrail_matching.py`（必擋、必放行各 40 條以上）→ 確認沒有誤擋 → 換上草案 → `apply-agent-guardrails.py --apply`（兩台 Mac 都要跑）→ 實測。另一個選項是把 Claude 既有的清空檔案 hook 擴大到這兩類，涵蓋更完整，但屬於改設計；Codex 的 hook 內容一改就要重新信任。
+1. ✅ **封鎖規則漏洞（A 級）**：12-16 Arry 同意用寫檔工具建測試後補完，Mac mini 已套用；剩 MacBook Air 跑一次 `apply-agent-guardrails.py --apply`。補上後沒有在 Claude 裡實跑（A 級指令沒有測試例外，見第 3 項）。還沒做、要 Arry 決定要不要納入的：① 把 Claude 既有的清空檔案 hook 擴大到 `git clean` 與 force push（依意思比對、涵蓋更完整）；② 其他三個 Agent 都擋不到的危險寫法（繞過 commit 掃描、清歷史、磁碟與提權），清單在 `agent-guardrails.md`〈Known gaps〉。
 2. **`commit_secret_scan.py`**：`install`／`status` 遇到「不是 repo 根」要自己拒絕；加掃一段提交範圍的子指令（私人 repo 改公開前掃歷史內容）；UTF-32 文字檔。
 3. **`core-rules.md`**：`gh repo view` 指名 OWNER/NAME 並核對推送網址；推完比對提交 ID（技能與腳本已經先做）。另外要不要在 A 級加一個例外：只在拋棄式 repo、帶 `--dry-run`，用來測封鎖規則還有沒有效；不加的話，Claude 換大版本後 Agent 不會實測。
 4. **其他專案的推送腳本**：`sensebar_ai_agent_subtitles/200_Reference/scripts/weekly_pipeline.py`（`git diff` 失敗時敏感字樣檢查直接通過、推送前不查目的地）、`productivity_coach/200_Reference/scripts/sync_skills_to_repo.sh`（推送前不確認 repo 是私人）。

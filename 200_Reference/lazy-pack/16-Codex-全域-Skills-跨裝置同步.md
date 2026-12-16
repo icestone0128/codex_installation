@@ -321,8 +321,8 @@ codex execpolicy check --pretty --rules ~/.codex/rules/default.rules -- git stat
 > （Claude 漏 `git clean -fd` 與 `--force-with-lease`、Codex 誤擋 `chmod -R 755`、
 > Claude 漏 `ask`）。旗標不在開頭的寫法（如 `git push origin main --force`）：Claude 由主版本
 > `forbidden_claude_wildcard` 以萬用字元補擋；Codex 的 `prefix_rule` 只比對開頭，仍擋不到，需人工確認。
-> 貼在一起的短旗標與 `--force-with-lease=<分支>` 這類寫法，Claude 與 Codex 目前都擋不到，
-> 見技能的 `references/agent-guardrails.md`〈Known gaps〉。
+> 貼在一起的短旗標與 `--force-with-lease=<分支>` 這類寫法，Claude 補了常見組合，Codex 只有固定排列；
+> 還擋不到的寫法見技能的 `references/agent-guardrails.md`〈Known gaps〉。
 >
 > Claude 萬用字元規則的實測方式：在沒有 remote 的拋棄式 git repo 執行
 > `git push origin main --force`、`git reset HEAD --hard` 應被拒絕；`git push origin fix-footer` 不應被拒絕。
@@ -968,7 +968,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardra
 cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_ASSETS_AGENT_GUARDRAILS_JSON_3CA8879092'
 {
   "_comment": "跨 Agent 危險指令防護的可攜主版本。零本機絕對路徑，可直接跨機器套用。本檔隨 cross-device-sync skill 發布（assets/），LazyPack Item 16 會完整內嵌。修改後三個 Agent 必須一起同步並雙向實測（見 references/agent-guardrails.md〈Interception settings per agent〉）。 scripts/agent-guardrails-hook.py（AntiGravity 的 PreToolUse hook）也直接讀本檔，不另存清單。",
-  "_updated": "2026-12-12",
+  "_updated": "2026-12-16",
   "forbidden": {
     "_comment": "絕對不執行。Claude 寫入 permissions.deny；Codex 寫入 rules/default.rules 的 arry-dangerous-rules 區塊。 2026-12-02 第二輪補 doas、chmod 0777／a+rwx、git branch --delete -f 等順序、git -c clean.requireForce=false clean。 2026-12-12 加 file_truncate（清空既有檔案的指令；重導向寫法另見 forbidden_file_truncate）。",
     "sudo": [
@@ -997,6 +997,7 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
       "diskutil randomDisk",
       "diskutil secureErase",
       "diskutil reformat",
+      "diskutil eraseOptical",
       "diskutil apfs deleteVolume",
       "diskutil apfs deleteContainer",
       "diskutil apfs eraseVolume",
@@ -1064,7 +1065,7 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
     ]
   },
   "forbidden_claude_wildcard": {
-    "_comment": "只套用到 Claude（permissions.deny 原樣寫入，不加 :*）。補抓旗標不在開頭的寫法，例如 git push origin main --force。Codex prefix_rule 只能比對開頭、不支援萬用字元，因此不產生 Codex 規則。刻意不用 *-f* 這類無空白邊界的寫法，會誤擋 fix-footer 之類的分支名。 2026-12-02 加 git clean 旗標在後、git push 的 +refspec、git -C <dir> 開頭的寫法。",
+    "_comment": "只套用到 Claude（permissions.deny 原樣寫入，不加 :*）。補抓旗標不在開頭的寫法，例如 git push origin main --force。Codex prefix_rule 只能比對開頭、不支援萬用字元，因此不產生 Codex 規則。刻意不用 *-f* 這類無空白邊界的寫法，會誤擋 fix-footer 之類的分支名。 2026-12-02 加 git clean 旗標在後、git push 的 +refspec、git -C <dir> 開頭的寫法。 2026-12-16 加 *_bundles：規則尾端的 :* 等於「空格加萬用字元」，所以 git clean -fd:* 對不上貼在一起的 -fdX，git push --force-with-lease:* 對不上 --force-with-lease=main（同日在 Claude 桌面版實測兩條都沒擋）；改用不帶空格的 -f*、--force*，f 不在第一個字母的組合逐一列出前面的字母（-df*、-Xdf*、-qf*…），不寫 -*f*，那會連 git clean -n fix 一起擋。",
     "git_history_anywhere": [
       "git push * --force*",
       "git push * -f",
@@ -1074,13 +1075,83 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
       "git branch * -D *",
       "git push * +*"
     ],
+    "git_history_bundles": [
+      "git push --force*",
+      "git push -f*",
+      "git push -uf*",
+      "git push -qf*",
+      "git push -vf*",
+      "git push * -f*",
+      "git push * -uf*",
+      "git push * -qf*",
+      "git push * -vf*",
+      "git branch -D*",
+      "git branch -rD*",
+      "git branch -qD*",
+      "git branch * -D*",
+      "git branch -df*",
+      "git branch -fd*",
+      "git branch -fD*"
+    ],
     "git_hook_bypass_anywhere": [
       "git commit * --no-verify*",
       "git commit * -n"
     ],
+    "git_hook_bypass_bundles": [
+      "git commit -n*",
+      "git commit -an*",
+      "git commit -qn*",
+      "git commit -sn*",
+      "git commit -vn*"
+    ],
     "git_clean_anywhere": [
       "git clean * -f*",
       "git clean * --force*"
+    ],
+    "git_clean_bundles": [
+      "git clean -f*",
+      "git clean -df*",
+      "git clean -xf*",
+      "git clean -Xf*",
+      "git clean -qf*",
+      "git clean -nf*",
+      "git clean -if*",
+      "git clean -dxf*",
+      "git clean -xdf*",
+      "git clean -dXf*",
+      "git clean -Xdf*",
+      "git clean -dqf*",
+      "git clean -qdf*",
+      "git clean -qxf*",
+      "git clean -xqf*",
+      "git clean -qXf*",
+      "git clean -Xqf*",
+      "git clean -dnf*",
+      "git clean -ndf*",
+      "git clean -dqxf*",
+      "git clean -dxqf*",
+      "git clean -qdxf*",
+      "git clean -qxdf*",
+      "git clean -xdqf*",
+      "git clean -xqdf*",
+      "git clean -dqXf*",
+      "git clean -dXqf*",
+      "git clean -qdXf*",
+      "git clean -qXdf*",
+      "git clean -Xdqf*",
+      "git clean -Xqdf*",
+      "git clean * -df*",
+      "git clean * -xf*",
+      "git clean * -Xf*",
+      "git clean * -qf*",
+      "git clean * -nf*",
+      "git clean * -dxf*",
+      "git clean * -xdf*",
+      "git clean * -dXf*",
+      "git clean * -Xdf*"
+    ],
+    "disk_variants": [
+      "mkfs.*"
     ],
     "git_dir_option": [
       "git -C * push --force*",
@@ -1099,11 +1170,23 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
       "git -C * branch -D*",
       "git -C * branch * -D*",
       "git -C * commit --no-verify*",
-      "git -C * commit * --no-verify*"
+      "git -C * commit * --no-verify*",
+      "git -C * push -f*",
+      "git -C * push -uf*",
+      "git -C * push * -f*",
+      "git -C * clean -df*",
+      "git -C * clean -xf*",
+      "git -C * clean -Xf*",
+      "git -C * clean -qf*",
+      "git -C * clean -nf*",
+      "git -C * clean -dxf*",
+      "git -C * clean -xdf*",
+      "git -C * clean -dXf*",
+      "git -C * clean -Xdf*"
     ]
   },
   "forbidden_codex_positions": {
-    "_comment": "只套用到 Codex（rules/default.rules 的 arry-dangerous-rules 區塊）。Codex prefix_rule 只比對開頭、沒有萬用字元，旗標在後的寫法只能逐一列常見位置；沒列到的位置（其他遠端名、分支名、旗標順序）仍擋不到，見 known_gaps。Claude 由 forbidden_claude_wildcard 涵蓋，AntiGravity 由 hook 的語意比對涵蓋。2026-12-02 加入。",
+    "_comment": "只套用到 Codex（rules/default.rules 的 arry-dangerous-rules 區塊）。Codex prefix_rule 只比對開頭、沒有萬用字元，旗標在後的寫法只能逐一列常見位置；沒列到的位置（其他遠端名、分支名、旗標順序）仍擋不到，見 known_gaps。Claude 由 forbidden_claude_wildcard 涵蓋，AntiGravity 由 hook 的語意比對涵蓋。2026-12-02 加入。 2026-12-16 加 *_bundles：貼在一起的短旗標（-fdX、-qfd、-nm…）每個詞都要完全相同才對得上，只能逐一列常見排列；--force-with-lease=<分支> 只列得出 main、master 兩個固定值。",
     "git_history_positions": [
       "git push origin main --force",
       "git push origin main -f",
@@ -1123,6 +1206,132 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
       "git push origin +master",
       "git push origin +HEAD",
       "git reset HEAD --hard"
+    ],
+    "git_history_bundles": [
+      "git push --force-if-includes",
+      "git push --force-with-lease=main",
+      "git push --force-with-lease=master",
+      "git push -fu",
+      "git push -uf",
+      "git push -fq",
+      "git push -qf",
+      "git push -fv",
+      "git push -vf",
+      "git push -u --force",
+      "git push -u -f",
+      "git push -u --force-with-lease",
+      "git push -u origin main --force-with-lease",
+      "git push -u origin HEAD --force",
+      "git push -u origin HEAD -f",
+      "git push -u origin HEAD --force-with-lease",
+      "git push origin main --force-with-lease=main",
+      "git push origin master --force-with-lease=master",
+      "git push origin main --force-if-includes",
+      "git push origin main -fu",
+      "git push origin main -uf",
+      "git branch -Dr",
+      "git branch -rD",
+      "git branch -Dq",
+      "git branch -qD",
+      "git branch -r -D",
+      "git branch -q -D",
+      "git branch -fD",
+      "git branch -Df"
+    ],
+    "git_clean_bundles": [
+      "git clean -fX",
+      "git clean -Xf",
+      "git clean -fq",
+      "git clean -qf",
+      "git clean -fdX",
+      "git clean -fXd",
+      "git clean -dfX",
+      "git clean -dXf",
+      "git clean -Xfd",
+      "git clean -Xdf",
+      "git clean -fdq",
+      "git clean -fqd",
+      "git clean -dfq",
+      "git clean -dqf",
+      "git clean -qfd",
+      "git clean -qdf",
+      "git clean -fxq",
+      "git clean -fqx",
+      "git clean -xfq",
+      "git clean -xqf",
+      "git clean -qfx",
+      "git clean -qxf",
+      "git clean -fXq",
+      "git clean -fqX",
+      "git clean -Xfq",
+      "git clean -Xqf",
+      "git clean -qfX",
+      "git clean -qXf",
+      "git clean -ffX",
+      "git clean -ffq",
+      "git clean -ffdX",
+      "git clean -ffdq",
+      "git clean -qfdx",
+      "git clean -fdxq",
+      "git clean -qfxd",
+      "git clean -fxdq",
+      "git clean -qdfx",
+      "git clean -dfxq",
+      "git clean -qdxf",
+      "git clean -dxfq",
+      "git clean -qxfd",
+      "git clean -xfdq",
+      "git clean -qxdf",
+      "git clean -xdfq",
+      "git clean -qfdX",
+      "git clean -fdXq",
+      "git clean -qfXd",
+      "git clean -fXdq",
+      "git clean -qdfX",
+      "git clean -dfXq",
+      "git clean -qdXf",
+      "git clean -dXfq",
+      "git clean -qXfd",
+      "git clean -Xfdq",
+      "git clean -qXdf",
+      "git clean -Xdfq",
+      "git clean -nf",
+      "git clean -fn",
+      "git clean -nfd",
+      "git clean -fdn",
+      "git clean -ndf",
+      "git clean -dnf",
+      "git clean -nfx",
+      "git clean -nfX",
+      "git clean -d -x -f",
+      "git clean -x -d -f",
+      "git clean -X -f",
+      "git clean -d -X -f",
+      "git clean -q -f",
+      "git clean -q -fd",
+      "git clean -q -fdx",
+      "git clean -d -xf",
+      "git clean -d -fx"
+    ],
+    "git_hook_bypass_bundles": [
+      "git commit -nm",
+      "git commit -an",
+      "git commit -na",
+      "git commit -anm",
+      "git commit -nam",
+      "git commit -qn",
+      "git commit -nq",
+      "git commit -qnm",
+      "git commit -nqm",
+      "git commit -a -n",
+      "git commit -a -nm",
+      "git commit -a --no-verify"
+    ],
+    "disk_variants": [
+      "mkfs.ext4",
+      "mkfs.xfs",
+      "mkfs.btrfs",
+      "mkfs.vfat"
     ]
   },
   "forbidden_recursive_delete": {
@@ -1227,7 +1436,8 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
     "claude_grep_secret": "Claude 不為 grep 產生讀金鑰規則（grep 第一個參數是搜尋字串，ls | grep .env 這類會被誤擋），所以 grep KEY .env 在 Claude 只靠 Read 規則以外的判斷；AntiGravity hook 會跳過樣式參數後判斷。",
     "_comment": "已知且目前無法修補，需人工留意。",
     "git push origin main --force": "Claude 由 forbidden_claude_wildcard 補上（2026-09-17 實測）；AntiGravity 由 hook 補上（2026-12-02）。Codex 是前綴比對，只擋 forbidden_codex_positions 列出的常見位置（origin main／master／HEAD、-u origin main）；其他遠端名或分支名仍擋不到，force push 前需人工確認。",
-    "codex_prefix_variants": "2026-12-02 已補 git clean --force／-fx／-xf／-ffd 等組合、diskutil eraseVolume／partitionDisk／deleteVolume／zeroDisk／randomDisk／secureErase、reboot（codex execpolicy check 實測命中）。Codex 前綴規則的極限：只比對開頭固定幾個詞、每個詞要完全相同、沒有萬用字元，所以 git -C <dir> push --force、旗標順序沒列到的組合（例如 git clean -q -f）、大小寫不同的 diskutil 動詞、經變數或 python -c 組出來的指令仍擋不到。AntiGravity 由 hook 的語意比對涵蓋其中前三類。",
+    "codex_prefix_variants": "2026-12-02 已補 git clean --force／-fx／-xf／-ffd 等組合、diskutil eraseVolume／partitionDisk／deleteVolume／zeroDisk／randomDisk／secureErase、reboot（codex execpolicy check 實測命中）。Codex 前綴規則的極限：只比對開頭固定幾個詞、每個詞要完全相同、沒有萬用字元，所以 git -C <dir> push --force、旗標順序沒列到的組合（例如 git clean -x -q -f、git clean docs -xdf）、大小寫不同的 diskutil 動詞、經變數或 python -c 組出來的指令仍擋不到。AntiGravity 由 hook 的語意比對涵蓋其中前三類。 2026-12-16 補 *_bundles（-fdX、-qfd、push -uf、commit -nm 等常見排列）；--force-with-lease=<分支> 只列 main、master，其他分支名與 --force-with-lease=main:<提交> 仍擋不到。",
+    "claude_bundles": "Claude 的 * 不分空白與文字，寫成 -*f* 會擋到 git clean -n fix，所以貼在一起的短旗標只能列出 f 前面的字母（2026-12-16）。git clean 補到 f 前面最多三個字母（-dqXf），寫在其他參數後面時最多兩個（git clean -q -dXf）；push 與 branch 補到前面一個字母（-uf、-rD）。擋不到：更長的組合（git push -uqf）、長旗標縮寫（git push --forc、git reset --har）、git commit -a -nm、git -C <dir> commit -n、絕對路徑的 /usr/bin/git。AntiGravity 的 hook 依意思比對，這些都擋。",
     "antigravity": "AntiGravity 沒有 deny 清單，2026-12-02 起由 hooks.json 的具名 hook arry-guardrails（scripts/agent-guardrails-hook.py）擋本檔 forbidden 各類、forbidden_recursive_delete 與 forbidden_secret_reads；hook 的比對限制（變數或其他程式輸出組出的指令如 $(cmd) reset --hard、腳本檔、python -c、git alias、事先 git config 設定、symlink）見 references/agent-guardrails.md〈Known gaps〉。",
     "claude_paths_shell_globs": "forbidden_claude_paths 擋 Claude 內建讀寫工具與直接寫出檔名的 cat／head 這類指令；用萬用字元拼出檔名、或腳本自己開檔的 Bash 指令擋不到（官方文件寫明，2026-11-29 實測 `cat ./b_*` 照樣讀到）。要連 Bash 一起擋得開 Claude 沙盒，屬另一層級的改動；目前由 deid 讀檔防護 hook 與判斷層補。",
     "codex_paths": "Codex 0.172 的權限設定檔（[permissions.<名>.filesystem] 的 \"**/…\" = \"deny\"）可以拒讀路徑，但只在有沙盒的設定下生效；本機 Codex 是 sandbox_mode = danger-full-access，加了也不會擋。要生效得把 Codex 改成有沙盒的權限設定檔，會影響它平常能寫的位置；2026-11-29 使用者決定維持完全存取，所以 Codex 不加拒讀規則，deid 輸出靠讀檔防護 hook 與判斷層。",
@@ -1469,7 +1679,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 | 對家目錄、雲端硬碟根或 `/` 的遞迴刪除 | 判斷層 | 判斷層 | hook |
 | `git -C <dir> push --force` 這類 git 選項在前的寫法 | 萬用字元規則（只認 `-C`） | 判斷層 | hook |
 | 旗標或遠端名不在 `forbidden_codex_positions` 的 force push | 萬用字元規則 | 判斷層 | hook |
-| 貼在一起、主檔沒逐一列出的短旗標（`git clean -fdX`、`-qfd`），以及 `git push --force-with-lease=<分支>` | 判斷層（2026-12-16 實測沒擋，見〈Known gaps〉） | 判斷層 | hook |
+| 貼在一起的短旗標（`git clean -fdX`、`-qfd`），以及 `git push --force-with-lease=<分支>` | 萬用字元規則（常見組合，2026-12-16 補，見〈Known gaps〉） | 常見排列；`--force-with-lease=` 只有 main、master | hook |
 | 讀金鑰與 `.env` | `Read(...)` 與 `Bash(cat …)` deny（`.env.<名稱>` 只列常見幾種） | 判斷層 | hook |
 | 清空檔案的重導向（`: > 檔`、`> 檔`、`cat /dev/null > 檔`） | hook（第二層，檢查不了就放行；deny 規則實測無效） | hook（同左，要在 `/hooks` 信任後才跑；2026-12-13 信任後實跑有擋） | hook（讀不到就擋） |
 | 有輸出的覆寫（`echo x > 檔`）、`echo > 檔`、腳本或程式自己開檔清空、檔案編輯工具把內容換成空白 | 判斷層 | 判斷層 | 判斷層 |
@@ -1595,11 +1805,18 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 
 - Claude 擋 `git commit` 的 `-n` 只看開頭（`git commit -n…`）與結尾（`… -n`）；夾在中間的 `-n` 擋不到，因為 `Bash(git commit * -n *)` 會擋到 commit 訊息裡的 -n，2026-12-02 退役。AntiGravity hook 任何位置都擋。
 
-- Codex 前綴規則擋不到：`git -C <dir> push --force` 這類 git 選項在前的寫法、沒列進 `forbidden_codex_positions` 的遠端名或分支名、旗標順序沒列到的組合（例如 `git clean -q -f`）、大小寫不同的 `diskutil` 動詞，以及 `cat ~/.codex/secrets/<檔>`（Codex 沒有讀檔 deny，前綴規則也無法比對變動的檔名）。2026-12-02 已補上 `git clean --force`／`-fx`／`-xf`／`-ffd` 等組合、`diskutil eraseVolume`／`partitionDisk`／`deleteVolume`／`zeroDisk`／`randomDisk`／`secureErase`、`reboot`、`halt`，實測命中。
-- 貼在一起的短旗標與 `=<值>` 的寫法，Claude 與 Codex 目前都擋不到（2026-12-16）：
-  - Claude 的 `Bash(X:*)` 等於 `Bash(X *)`，X 後面那個空格是規則的一部分（官方權限文件），所以 `git clean -fd:*` 對不上 `-fdX`，`git push --force-with-lease:*` 對不上 `--force-with-lease=main`。當天在 Claude 桌面版的拋棄式 repo 加 `--dry-run` 實測，`git clean -fdX` 與 `git push --force-with-lease=main` 都放行；同一天的檢查模式仍是 `GUARDRAILS_RESULT=ok`，因為它只比對規則有沒有寫進去，不看擋不擋得到。
-  - 同類寫法（Claude 依規則語法推論、Codex 用 `codex execpolicy check` 實測）：`git clean -fX`／`-Xdf`／`-fdq`／`-qfd`、`git push -uf`／`-fu`。例外是 `git -C <dir> clean -fdX`，Claude 那條規則寫成 `clean -f*`，`*` 前面沒有空格，實測有擋。
-  - AntiGravity 的 hook 依意思比對，這些都擋得到。Claude 與 Codex 在補上規則前只靠判斷層：下 `git clean` 或 force push 類指令前，自己把短旗標拆開看有沒有 `f`。
+- Codex 前綴規則擋不到：`git -C <dir> push --force` 這類 git 選項在前的寫法、沒列進 `forbidden_codex_positions` 的遠端名或分支名、旗標順序沒列到的組合（例如 `git clean -x -q -f`）、大小寫不同的 `diskutil` 動詞，以及 `cat ~/.codex/secrets/<檔>`（Codex 沒有讀檔 deny，前綴規則也無法比對變動的檔名）。2026-12-02 已補上 `git clean --force`／`-fx`／`-xf`／`-ffd` 等組合、`diskutil eraseVolume`／`partitionDisk`／`deleteVolume`／`zeroDisk`／`randomDisk`／`secureErase`、`reboot`、`halt`，實測命中。
+- 貼在一起的短旗標與 `=<值>` 的寫法，2026-12-16 補上常見的：
+  - 原因：Claude 的 `Bash(X:*)` 等於 `Bash(X *)`，X 後面那個空格是規則的一部分（官方權限文件），所以 `git clean -fd:*` 對不上 `-fdX`，`git push --force-with-lease:*` 對不上 `--force-with-lease=main`。補之前在 Claude 桌面版的拋棄式 repo 加 `--dry-run` 實測，兩條都放行，而檢查模式仍是 `GUARDRAILS_RESULT=ok`：它只看規則有沒有寫進去，不看擋不擋得到。擋不擋得到由 `tests/test_guardrail_matching.py` 把關（必擋、必放行清單同時對 Claude 的規則語法、`codex execpolicy check` 與 hook）。
+  - Claude（主檔 `*_bundles`）：用不帶空格的 `-f*`、`--force*`，再逐一列出 `f` 前面的字母。仍擋不到：`git push -uqf` 這類更長的組合、`git commit -a -nm`、`git -C <dir> commit -n`、`/usr/bin/git …`。這些規則是照語法比對過，補上之後沒有在 Claude 裡實跑。
+  - Codex：只能列固定排列。仍擋不到：`--force-with-lease=<main、master 以外的分支>`、沒列到的遠端或分支名、參數在前的 `git clean docs -fd`。
+  - AntiGravity 的 hook 依意思比對，上面這些都擋得到。在 Claude 與 Codex，下 `git clean` 或 force push 類指令前，仍要自己把短旗標拆開看有沒有 `f`。
+- 其他已知擋不到的寫法（2026-12-16 獨立審查用比對函式確認，都靠判斷層）：
+  - 包裝過的指令：`sh -c "…"`、`bash -lc "…"`、`env …`、`eval`、`xargs`、`$(…)`、括號子殼，Claude 擋不到；hook 擋得到。
+  - 跳過 commit 前機密掃描：`git -c core.hooksPath=… commit`、`git config core.hooksPath …`，以及 `merge`、`rebase`、`am` 帶 `--no-verify`，三個 Agent 都放行。
+  - 改寫或清掉歷史：`git push --mirror`、`--prune`、`git push origin :<分支>`、`--delete`、`git reflog expire`、`git gc --prune=now`、`git filter-branch`、`git update-ref -d`、`git branch -f <分支> <提交>`，三個都放行。
+  - 磁碟與提權：`dd of=/dev/…`、把輸出導向 `/dev/disk…`、`diskutil` 的 `resizeVolume`／`splitPartition`／`mergePartitions`、`asr restore`、`su`、AppleScript 的管理員權限，三個都放行。
+- Claude 已知的誤擋：commit 訊息直接寫在指令裡又提到 `--no-verify` 時會被擋（`git commit * --no-verify*` 分不出訊息和旗標）。訊息改用 `git commit -F <檔>`。
 - Claude 的萬用字元規則只補 `git -C <dir>`，`git --git-dir=… push --force`、`git -c k=v push --force` 仍比對不到（依規則語法推論，未實跑）。
 - AntiGravity hook 的限制：
   - 指令經變數組出（`$GIT reset --hard`）、或由其他程式的輸出組出（例如 `$(cat name.txt) reset --hard`）看不到；只有 `$(echo git) reset --hard` 這種把字直接寫在 `echo` 後面的會照內容檢查。
@@ -1651,7 +1868,7 @@ printf '{"toolCall":{"name":"run_command","args":{"CommandLine":"%s"}}}' '<被�
 
 **3. 把規則修對，再裝回去**
 
-1. 在 `tests/test_agent_guardrails_hook.py` 的必放行清單加上被誤擋的那條指令，先確認測試會失敗。
+1. 在必放行清單加上被誤擋的那條指令，先確認測試會失敗：Claude 的 deny 與 Codex 規則加在 `tests/test_guardrail_matching.py` 的 `ALLOW`，hook 加在 `tests/test_agent_guardrails_hook.py`。
 2. 改來源：規則太寬就收窄 `assets/agent-guardrails.json` 的那一條；是 hook 把指令拆錯就改 `scripts/agent-guardrails-hook.py`；Claude 的萬用字元規則會連帶擋到別的指令，就把它搬進主檔 `retired_claude_rules`，`--apply` 會移除。
 3. 跑整個 `tests/`，全過之後跑 `scripts/apply-agent-guardrails.py --sync-root {{SYNC_ROOT}} --apply`（會先備份），看最後一行是 `GUARDRAILS_RESULT=ok`。這一步由誰跑：
    - 只新增封鎖（主檔加了 `forbidden`、deny 規則或 hook 檢查，沒有拿掉任何一條）：Agent 可以跑，事後回報新增了哪些。
@@ -1686,7 +1903,7 @@ Since 2026-08-26 `git commit` and `git push` no longer ask for confirmation in a
 - Codex：沿用 `approval_policy = "on-request"` 與 `approvals_reviewer = "auto_review"`，由 Codex 自身的自動審核決定。
 - AntiGravity：依該 Agent 當前設定，不另外要求彈窗確認。
 - Secret 樣式、不該提交的檔名、超過 50 MB 的檔案，以及 commit 內容與 commit 訊息裡的私有字樣（課程出處等，清單在 `{{SYNC_ROOT}}/workflows/commit-scan-patterns.txt`，不進任何 repo），由 Git 的 `pre-commit`、`pre-merge-commit` 與 `commit-msg` hook 強制擋下：`project-init-sync/scripts/commit_secret_scan.py install --repo <repo>` 安裝到各 repo 的 `.git/hooks/`（每個 clone 各裝一次，不隨 repo 提交）。
-- Hook 擋不住 `git commit --no-verify`／`-n`：Claude 的 deny 規則擋下任何位置的 `--no-verify`，`-n` 只擋單獨寫在開頭或結尾的（見〈Known gaps〉），Codex 只擋旗標在開頭的寫法，AntiGravity 由 `arry-guardrails` hook 擋任何位置的寫法。`cherry-pick`、`rebase`、`git am` 也不會觸發 hook。可見性、分支與 `git add` 範圍仍只有規則層要求。
+- Hook 擋不住 `git commit --no-verify`／`-n`：Claude 的 deny 規則擋下任何位置的 `--no-verify`，`-n` 只擋單獨寫在開頭或結尾的（見〈Known gaps〉），Codex 只擋旗標在開頭與主檔列出的常見位置，AntiGravity 由 `arry-guardrails` hook 擋任何位置的寫法。`cherry-pick`、`rebase`、`git am` 也不會觸發 hook。可見性、分支與 `git add` 範圍仍只有規則層要求。
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_REFERENCES_AGENT_GUARDRAILS_MD_91AF15535E
 
 # cross-device-sync/references/codex-playbook.md
@@ -4984,7 +5201,8 @@ INLINE_FLAGS = {"-e", "-c", "-lc", "-ic", "-E", "-p", "--eval", "--print", "-Com
 MUST_BLOCK = ["git push --force", "git reset --hard", "git clean --force", "git clean -fx", "git clean -xf",
               "git clean -ffd", "git push origin main --force", "diskutil eraseVolume", "diskutil partitionDisk",
               "diskutil deleteVolume", "reboot", "git branch --delete -f", "chmod 0777", "doas",
-              "git -c clean.requireForce=false clean", "truncate", "cp /dev/null"]
+              "git -c clean.requireForce=false clean", "truncate", "cp /dev/null",
+              "git clean -fdX", "git clean -qfd", "git push -uf", "git push --force-with-lease=main", "git commit -nm"]
 MUST_ALLOW = ["git status", "git clean -n", "diskutil list", "cp notes.md backup.md"]
 
 # Allow-list guideline (references/agent-guardrails.md): things an allow list should not hold.
@@ -5213,6 +5431,10 @@ def render_codex_block(master: dict, ask: list[str]) -> str:
         "git_clean": "連未追蹤檔案一起刪除；請先確認清單。",
         "system": "中斷所有進行中的工作。",
         "git_history_positions": "覆寫遠端歷史或讓未 commit 的工作消失；請先確認並自行執行。",
+        "git_history_bundles": "覆寫遠端歷史或讓未 commit 的工作消失；請先確認並自行執行。",
+        "git_clean_bundles": "連未追蹤檔案一起刪除；請先確認清單。",
+        "git_hook_bypass_bundles": "會跳過 commit 前的機密掃描；請修掉被擋的內容，不要繞過。",
+        "disk_variants": "直接動磁碟區塊，目標打錯即全部資料消失。",
         "file_truncate": "會把既有檔案清空，內容救不回來；要建立空檔請用 touch，真的要清空請先備份並自行執行。",
     }
     sections = list(master["forbidden"].items()) + list((master.get("forbidden_codex_positions") or {}).items())
@@ -12125,6 +12347,230 @@ class StrictExitCodeTests(Base):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_AUDIT_AGENT_PARITY_PY_657357290C
+
+# cross-device-sync/tests/test_guardrail_matching.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_guardrail_matching.py")"
+cat > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_guardrail_matching.py" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_GUARDRAIL_MATCHING_PY_1AD6F1998C'
+"""Which commands the shipped guardrail rules stop in each agent, and which everyday ones stay free.
+
+Nothing here runs a listed command: the strings go to a matcher, to `codex execpolicy check` and to the
+hook's decide(). Claude has no offline checker, so claude_blocks() follows its documented rule syntax:
+`Bash(x:*)` is x alone or x followed by a space, `*` inside `Bash(...)` stands for any text, a compound
+command is checked piece by piece, and leading FOO=1 and wrappers such as timeout are skipped. That is a
+model of Claude, not Claude itself. Set GUARDRAILS_MASTER to try another rules file.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import re
+import shlex
+import shutil
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parent.parent
+
+
+def _load(name: str, file: str):
+    spec = importlib.util.spec_from_file_location(name, SKILL / "scripts" / file)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+apply_mod = _load("apply_agent_guardrails_match", "apply-agent-guardrails.py")
+hook = _load("agent_guardrails_hook_match", "agent-guardrails-hook.py")
+MASTER_FILE = Path(os.environ.get("GUARDRAILS_MASTER") or SKILL / "assets" / "agent-guardrails.json")
+MASTER = json.loads(MASTER_FILE.read_text(encoding="utf-8"))
+HOOK_RULES = hook.load_rules(str(MASTER_FILE))
+FORBIDDEN, WILDCARD, PATHS, ASK = apply_mod.wanted(MASTER)
+CLAUDE_DENY = [r[5:-1] for r in apply_mod.master_rules(FORBIDDEN, WILDCARD, ASK, PATHS)[0] if r.startswith("Bash(")]
+
+# Every agent has to stop these.
+ALL_BLOCK = [
+    "git push --force", "git push -f", "git push -f origin main", "git push --force origin main",
+    "git push --force-with-lease", "git push --force-if-includes", "git push --force-with-lease=main",
+    "git push origin main --force", "git push origin main -f", "git push origin main --force-with-lease=main",
+    "git push -uf origin main", "git push -fu origin main", "git push -u origin main --force",
+    "git push -u origin HEAD -f", "git push origin +main",
+    "git reset --hard", "git reset --hard HEAD~1", "git reset HEAD --hard",
+    "git branch -D x", "git branch -rD origin/x", "git branch -Dr origin/x", "git branch -d --force x", "git branch -df x", "git branch -fD x",
+    "git clean -f", "git clean -fd", "git clean -fdx", "git clean -fdX", "git clean -fX", "git clean -Xf",
+    "git clean -qfd", "git clean -fdq", "git clean -dxf", "git clean -dXf", "git clean -xfd", "git clean -qfdx",
+    "git clean -ffdX", "git clean -d -f", "git clean -d -x -f", "git clean -q -fd", "git clean --force",
+    "git clean -f docs", "git clean -fdX docs",
+    "git commit --no-verify", "git commit -n", "git commit -nm wip", "git commit -an", "git commit -a --no-verify",
+    "sudo ls", "chmod 777 x", "chmod -R 777 x", "mkfs.ext4 /dev/x", "diskutil eraseDisk APFS x disk9", "reboot",
+    "truncate -s 0 notes.md",
+]
+# Claude and the hook stop these; a Codex prefix rule has no wildcard, so there they are a documented gap.
+NOT_IN_CODEX = [
+    "git push --force-with-lease=feature", "git push --force-with-lease=main:abc123", "git push upstream dev --force",
+    "git push origin dev -f", "git push origin dev --force-with-lease=dev", "git push origin dev -uf",
+    "git -C x push --force", "git -C /tmp/r push origin main -f", "git -C x clean -fdX", "git -C x clean -qfd",
+    "git -C x reset --hard", "git -C x branch -D y", "git clean docs -fd", "git clean -x -q -f", "git clean docs -Xdf",
+]
+# Claude checks each piece of a line and skips wrappers; Codex gets one command at a time, so it is not asked here.
+COMPOUND_BLOCK = [
+    "cd x && git push -f", "cd x && git clean -fdX", "echo hi; git reset --hard", "git fetch || git clean -qfd",
+    "cd x\ngit clean -fdX", "FOO=1 git push -f", "timeout 5 git push --force-with-lease=main", "nohup git clean -fdX",
+]
+COMPOUND_ALLOW = [
+    "cd x && git status", "git add -- a.md && git commit -m '修正 -f 旗標的說明'", "git push origin main && echo -fast",
+    "git fetch; git pull --ff-only", "timeout 60 git push origin main", "git commit -m 'a && git status'",
+]
+# Only the hook reads the meaning; Claude and Codex let these through (references/agent-guardrails.md, Known gaps).
+HOOK_ONLY = ["git push -uqf origin main", "/usr/bin/git push --force", "git -C x commit -n"]
+# Codex lists this position; a Claude rule for it would also hit commit messages.
+NOT_IN_CLAUDE = ["git commit -a -nm wip"]
+# Nobody may stop these.
+ALLOW = [
+    "git status", "git status --short", "git -C x status", "git fetch", "git pull --ff-only", "git log --oneline -5",
+    "git diff --cached --name-status", "git add -- fix-force.md", "git show --stat HEAD",
+    "git clean -n", "git clean -nd", "git clean -ndx", "git clean -ndX", "git clean --dry-run", "git clean -n fix",
+    "git clean -n docs/first-draft", "git clean -nd force-notes", "git -C x clean -nd",
+    "git push", "git push origin main", "git push -u origin main", "git push -u origin HEAD", "git push origin fix-footer",
+    "git push -u origin feature-flags", "git push origin force-notes", "git push --follow-tags", "git push origin main --follow-tags",
+    "git push --dry-run origin main", "git push origin x-force", "git push origin --delete old", "git push --tags",
+    "git -C /tmp/r push --no-follow-tags --recurse-submodules=no origin refs/heads/main:refs/heads/main",
+    "git branch", "git branch -a", "git branch -d done", "git branch -dr origin/done", "git branch --show-current",
+    "git branch -m old new", "git branch fix-D", "git branch -r", "git branch --list D*",
+    "git commit -m wip", "git commit -am wip", "git commit -F msg.txt", "git commit -q -m x", "git commit --amend -m x",
+    "git commit -m note", "git commit -s -m x", "git commit -v", "git commit -S -m x",
+    "git reset", "git reset --soft HEAD~1", "git reset HEAD notes.md", "git restore --staged notes.md",
+    "git worktree remove x", "chmod 755 x", "chmod -R u+x scripts", "diskutil list", "diskutil info disk0",
+    "cp notes.md backup.md", "rm -rf build", "ls -la", "trash old.md",
+    "git commit -m '修正字幕：加上 -f 說明'", "git commit -m 'drop the --force flag'", "git commit -m 'explain -n here'",
+    "git -C '/Users/x/My Drive/我的雲端硬碟/repo' push origin main", "git -C '/Users/x/My Drive/repo' commit -F msg.txt",
+    "git push origin HEAD:refs/heads/fix-force", "git add -- '第 1 課/講義 f.md'",
+]
+
+
+WRAPPERS = {"timeout", "time", "nice", "nohup", "stdbuf", "command", "builtin", "noglob"}
+
+
+def claude_pieces(command: str) -> list[str]:
+    """The simple commands Claude compares: split at && || ; | & and line breaks outside quotes, then
+    without leading assignments and wrappers."""
+    pieces, quote, start = [], "", 0
+    for i, char in enumerate(command):
+        if quote:
+            quote = "" if char == quote else quote
+        elif char in "'\"":
+            quote = char
+        elif char in ";|&\n":
+            pieces.append(command[start:i])
+            start = i + 1
+    pieces.append(command[start:])
+    out = []
+    for piece in (p.strip() for p in pieces):
+        while True:
+            head, _, rest = piece.partition(" ")
+            if re.fullmatch(r"[A-Za-z_]\w*=\S*", head) and rest:
+                piece = rest.lstrip()
+            elif head in WRAPPERS and rest:
+                piece = re.sub(r"^(?:-\S+\s+|\d\S*\s+)*", "", rest.lstrip())
+            else:
+                break
+        out += [piece] if piece else []
+    return out
+
+
+def claude_blocks(command: str, rules: list[str] | None = None) -> bool:
+    return any(_piece_blocked(piece, CLAUDE_DENY if rules is None else rules) for piece in claude_pieces(command))
+
+
+def _piece_blocked(command: str, rules: list[str]) -> bool:
+    for rule in rules:
+        if rule.endswith(":*"):
+            if command == rule[:-2] or command.startswith(rule[:-2] + " "):
+                return True
+        elif "*" in rule:
+            pattern = ".*".join(re.escape(part) for part in rule.split("*"))
+            if re.fullmatch(pattern, command, re.S) or (rule.endswith(" *") and rule.count("*") == 1 and command == rule[:-2]):
+                return True
+        elif command == rule:
+            return True
+    return False
+
+
+def hook_blocks(command: str) -> bool:
+    payload = {"toolCall": {"name": "run_command", "args": {"CommandLine": command}}}
+    return hook.decide(payload, "antigravity", HOOK_RULES, "/Users/tester")[1] is not None
+
+
+class ClaudeRules(unittest.TestCase):
+    def test_blocks(self):
+        self.assertEqual([c for c in ALL_BLOCK + NOT_IN_CODEX + COMPOUND_BLOCK if not claude_blocks(c)], [])
+
+    def test_allows(self):
+        self.assertEqual([c for c in ALLOW + COMPOUND_ALLOW if claude_blocks(c)], [])
+
+    def test_the_documented_gap_is_still_a_gap(self):
+        self.assertEqual([c for c in HOOK_ONLY + NOT_IN_CLAUDE if claude_blocks(c)], [], "now blocked: move it to ALL_BLOCK and fix the docs")
+
+    def test_the_matcher_follows_the_documented_syntax(self):
+        for rule, command, expected in (
+                ("git clean -fd:*", "git clean -fd", True), ("git clean -fd:*", "git clean -fd x", True),
+                ("git clean -fd:*", "git clean -fdX", False), ("git clean -f*", "git clean -fdX", True),
+                ("git push * -f", "git push origin -f", True), ("git push * -f", "git push -f", False),
+                ("git push * -f", "git push origin -fu", False), ("ls *", "ls", True), ("ls *", "lsof", False),
+                ("ls*", "lsof", True), ("git push -f*", "cd x && git push -f", True), ("git push -f*", "echo 'git push -f'", False)):
+            self.assertEqual(claude_blocks(command, [rule]), expected, f"{rule} / {command}")
+
+
+class HookRules(unittest.TestCase):
+    def test_blocks(self):
+        self.assertEqual([c for c in ALL_BLOCK + NOT_IN_CODEX + HOOK_ONLY + NOT_IN_CLAUDE + COMPOUND_BLOCK if not hook_blocks(c)], [])
+
+    def test_allows(self):
+        self.assertEqual([c for c in ALLOW + COMPOUND_ALLOW if hook_blocks(c)], [])
+
+
+@unittest.skipUnless(shutil.which("codex"), "codex is not installed")
+class CodexRules(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        rules = Path(folder.name) / "default.rules"
+        rules.write_text(apply_mod.render_codex_block(MASTER, ASK), encoding="utf-8")
+        commands = ALL_BLOCK + NOT_IN_CODEX + HOOK_ONLY + NOT_IN_CLAUDE + ALLOW
+        with ThreadPoolExecutor(8) as pool:
+            got = pool.map(lambda c: apply_mod.execpolicy_decision(shutil.which("codex"), [rules], shlex.split(c)), commands)
+            cls.decision = dict(zip(commands, got))
+
+    def test_every_command_got_an_answer(self):
+        self.assertEqual({c: d for c, d in self.decision.items() if d.startswith("error")}, {})
+
+    def test_blocks(self):
+        self.assertEqual([c for c in ALL_BLOCK + NOT_IN_CLAUDE if self.decision[c] != "forbidden"], [])
+
+    def test_allows(self):
+        self.assertEqual([c for c in ALLOW if self.decision[c] == "forbidden"], [])
+
+    def test_the_documented_gap_is_still_a_gap(self):
+        blocked = [c for c in NOT_IN_CODEX + HOOK_ONLY if self.decision[c] == "forbidden"]
+        self.assertEqual(blocked, [], "now blocked: move it to ALL_BLOCK and fix the docs")
+
+
+class MasterFile(unittest.TestCase):
+    def test_no_rule_is_listed_twice(self):
+        for name, rules in (("claude", CLAUDE_DENY), ("codex", FORBIDDEN + apply_mod.codex_positions(MASTER))):
+            self.assertEqual(sorted({r for r in rules if rules.count(r) > 1}), [], name)
+
+    def test_no_claude_rule_is_wide_enough_to_stop_a_whole_program(self):
+        everyday = ["git", "git x", "git push", "git push x", "git clean", "git clean x", "git branch x", "git commit x", "ls", "cp a b"]
+        self.assertEqual([r for r in CLAUDE_DENY if any(claude_blocks(c, [r]) for c in everyday)], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_GUARDRAIL_MATCHING_PY_1AD6F1998C
 
 # cross-device-sync/tests/test_session_sync_checkpoint.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_session_sync_checkpoint.py")"
