@@ -1,6 +1,6 @@
 # 45-Agent Dev Coach Skill 安裝
 
-> 2026-08-26 建立、2026-08-27 更新。來源為第三方 `agent-dev-coach` 套件，其五關骨架來自
+> 2026-08-26 建立、2026-12-18 更新。來源為第三方 `agent-dev-coach` 套件，其五關骨架來自
 > Matt Pocock 公開的 `mattpocock/skills` 開發流程（grill → spec → tickets → implement → review）。
 > 本 Item 改寫為 Codex／Claude／AntiGravity 三 Agent 共用版本，加上教練話術、HC 標籤與同意閘門，
 > 並修掉原版在學員專案內無法解析腳本路徑的問題。**底層方法不是原創，教學封裝才是**——
@@ -43,8 +43,8 @@ HC 標籤、`.agent-flow/` 狀態機與「每關必須明確徵得同意才能�
 
 - 已完成 README 設定表，知道 `{{SYNC_ROOT}}` 位置。
 - 本機有 Python 3（Stage 2 的 renderer 與 validator 需要）。
-- 選配：`pip install jsonschema`。裝了才會跑完整 schema 驗證；沒裝時 validator 會印
-  `NOTE jsonschema 未安裝，跳過完整 schema 驗證（基本檢查已跑）`，基本檢查照常生效。
+- 選配：`pip install jsonschema`。沒裝也會驗完整 schema：validator 改用內建檢查，缺欄位、型別錯、
+  多出不認得的欄位都會擋下；日後 schema 用到內建檢查看不懂的規則時會報 FAIL，不會略過。
 
 ## 三 Agent 共用契約
 
@@ -55,7 +55,7 @@ HC 標籤、`.agent-flow/` 狀態機與「每關必須明確徵得同意才能�
 | :-- | :-- | :-- | :-- |
 | 安裝入口 | `~/.codex/skills/agent-dev-coach` | `~/.claude/skills/agent-dev-coach` | `~/.gemini/config/skills/agent-dev-coach` |
 | 顯式呼叫 | `$agent-dev-coach` | `$agent-dev-coach` 或 `/agent-dev-coach` | `$agent-dev-coach` |
-| 第 5 關雙軸審查 | `invoke_subagent` 平行派兩個唯讀子代理 | `Agent` 工具平行派兩個子代理 | 依當前版本的子代理／平行任務能力 |
+| 第 5 關雙軸審查 | `spawn_agent` 平行派兩個唯讀子代理，不帶入對話 | `Agent` 工具平行派兩個子代理 | `invoke_subagent` 平行派兩個子代理；當前版本沒有就走 Fallback |
 | UI 中繼資料 | 讀 `agents/openai.yaml` | 讀 `SKILL.md` frontmatter | 讀 `SKILL.md` frontmatter |
 
 - **Fallback**：任一 Agent 當下沒有平行子代理時改依序跑，但兩軸獨立性不能犧牲——
@@ -190,8 +190,8 @@ name: agent-dev-coach
 description: "觸發：我想做一個 agent、幫我設計 agent、拷問我的需求。帶完需求、規格、切票、TDD 與審查五關。"
 metadata:
   short-description: "教練式五關流程：把還說不清楚的 agent 點子做成能執行的程式，任何時候都能匯出 PRD"
-  version: "0.3.0"
-  last-updated: "2026-11-30"
+  version: "0.4.0"
+  last-updated: "2026-12-18"
 ---
 
 # Agent 開發五關教練
@@ -257,7 +257,7 @@ metadata:
 ## 進度只放一個地方
 
 - 全部進度都在學員專案的 `.agent-flow/`：
-  - `state.json`：現在在哪一關、已經交出哪些檔案
+  - `state.json`：現在在哪一關、已經交出哪些檔案、第 4 關動工前的起點 commit（`review_base`）
   - `grill-log.md`：第 1 關的決策紀錄
   - `spec.json` 與 `agent-specification.html`：第 2 關的規格
   - `tickets/NN-slug.md`：第 3 關的票
@@ -281,7 +281,7 @@ metadata:
 關卡之間的規矩：
 
 - **每一關結束都要明白問學員要不要進下一關**；沒得到同意，同一回合裡不能連跳好幾關。
-- 學員想跳關、可是前一關的交付物不在：先做濃縮補課（缺第 1 關就做最多 5 題的濃縮拷問），補完再往下。
+- 學員想跳關、可是前一關的交付物不在：先做濃縮補課（缺第 1 關就做最多 5 題的濃縮拷問），補完再往下。開場時帶著規格從第 3 關開始、或帶著程式從第 5 關開始的，不算跳關，照那一關的 reference 接手。
 - 事實自己去查（讀檔、跑指令）；決策一律交給學員。
 
 ## PRD 打包（工具，不是第六關）
@@ -314,7 +314,7 @@ python3 "$ADC/scripts/validate_agent_spec.py" \
 > **沒有 `python3`，就把同一行改成 `python` 再跑一次**（Windows 常見：只有 `python`，或 `python3` 只是空殼捷徑）。兩個都不行，才告訴學員要先安裝 Python 3。
 > `$ADC` 是空的，表示 skill 沒裝在預期的位置：請學員告訴你實際的安裝路徑，不要用猜的路徑硬跑。
 
-學員的輸入只當成文字內容處理，renderer 會做 HTML 跳脫；資料不夠的欄位顯示「[待補充]」，不准捏造。
+學員的輸入只當成文字內容處理，renderer 會做 HTML 跳脫；資料不夠的欄位顯示「[待補充]」，不准捏造。驗收印出 `NOTE 頁面還有 N 處 [待補充]` 時仍然算通過，但要把那幾格唸給學員聽，問他要現在補，還是先帶著缺口往下走。
 
 ## 三個 Agent 的執行契約
 
@@ -326,7 +326,7 @@ python3 "$ADC/scripts/validate_agent_spec.py" \
 |---|---|---|---|
 | skill 安裝位置 | `~/.codex/skills/agent-dev-coach` | `~/.claude/skills/agent-dev-coach` | `~/.gemini/config/skills/agent-dev-coach` |
 | 直接呼叫 | `$agent-dev-coach` | `$agent-dev-coach` 或 `/agent-dev-coach` | `$agent-dev-coach` |
-| 第 5 關兩軸平行審 | 用 `invoke_subagent` 同時派兩個唯讀子代理 | 用 `Agent` 工具同時派兩個子代理（`Explore` 或 `general-purpose`） | 看當前版本有沒有子代理或平行任務能力；沒有就走下面的備案 |
+| 第 5 關兩軸平行審 | 用 `spawn_agent` 同時派兩個唯讀子代理，不帶入這段對話（依工具版本，`fork_turns` 設 `none` 或 `fork_context` 設 `false`） | 用 `Agent` 工具同時派兩個子代理（`Explore` 或 `general-purpose`） | 用 `invoke_subagent` 同時派兩個子代理；當前版本沒有這個工具就走下面的備案 |
 | 介面中繼資料 | 讀 `agents/openai.yaml` | 不需要，讀 `SKILL.md` frontmatter | 不需要，讀 `SKILL.md` frontmatter |
 
 **備案（fallback）**：當下的 Agent 不能平行派子代理時，改成一軸接一軸跑，但兩軸仍要互不影響——先把一軸完整審完、結論寫進 `review-report.md`，才開始另一軸，而且後面那一軸不可以參考前一軸的結論。要守住的是互不汙染，平行只是手段。
@@ -356,7 +356,7 @@ python3 "$ADC/scripts/validate_agent_spec.py" \
 - 第 1 關問到第 12 題還有主題沒涵蓋：把它們標成 `[待決]`，讓學員決定先接受還是繼續問。
 - 第 4 關同一張票卡了超過 30 分鐘：停手回報，判斷是票切太大（回第 3 關）還是規格沒寫清楚（回第 2 關）。
 - 需要金鑰、帳號、付費額度或對外發布：停下來請學員自己處理，本 skill 不代為保管，也不代為送出。
-- 學員要跳關、但前一關的交付物不在：先做濃縮補課（第 1 關的缺口最多問 5 題），補齊再往下。
+- 學員要跳關、但前一關的交付物不在：先做濃縮補課（第 1 關的缺口最多問 5 題），補齊再往下；開場就帶著規格或程式進來的除外。
 
 ## 怎樣才算交付
 
@@ -371,7 +371,7 @@ python3 "$ADC/scripts/validate_agent_spec.py" \
 ## 安全
 
 - 不替學員保管金鑰；範例一律用環境變數。
-- 除了第 4 關照票寫的程式碼和測試，不在 `.agent-flow/` 以外的地方寫入學員專案。
+- 除了第 4 關照票寫的程式碼和測試，以及學員同意後的 `git init` 與 commit，不在 `.agent-flow/` 以外的地方寫入學員專案。
 AGENT_LAZYPACK_AGENT_DEV_COACH_SKILL_MD_0E95F5A366
 
 # agent-dev-coach/agents/openai.yaml
@@ -566,9 +566,10 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/01-grill.md" <<'AGENT_LAZ
 ## 進關前先對一次
 
 - 一題問完、等學員回答，才問下一題。
-- 每一題都附上「我會建議的答案和理由」，讓學員有個起點可以修改，不必憑空作答。
+- 每一題都附上「我會建議的答案和理由」，讓學員有個起點可以修改，不必憑空作答。題目的問法要讓他回一個「好」就等於接受建議，不要問成同意建議反而得答「不要」。
 - 自己查得到的**事實**不拿來問學員；只有要他拍板的**決策**才交給他。
 - 決策樹的每一支都走到底；決策之間有依賴的，一個一個拆開處理。
+- 光用談的定不下來的題目（畫面該長怎樣、用起來順不順，或學員真的答「不知道」），不要換句話一直追問：標成 `[待決]`，建議先做一個用完就丟的小原型，看過再回來決定。
 - 一般問 8～12 題。「最低決策清單」還沒蓋完時，寧可標 `[待決]`，也不要硬湊答案。
 - 雙方還沒有共識之前，不開工、不寫規格、不寫程式。
 - 這關要交：`grill-log.md` 加一張進度卡。
@@ -622,7 +623,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/02-spec.md" <<'AGENT_LAZY
 - 學員沒有 grill-log 或進度卡就要直接寫規格：先做濃縮拷問（最多 5 題，只問最低決策清單的缺口），再整理。
 - 要交兩樣：符合 `spec.schema.json` 的 `spec.json`，以及 `agent-specification.html`。
 - User Stories 寧長勿短，各個面向都要顧到；每條寫成「作為（角色），我想要（功能），因為（好處）」。
-- 實作決策只寫「決定了什麼」，不寫檔案路徑和程式碼片段，那些很快就會過時。
+- 實作決策只寫「決定了什麼」，不寫檔案路徑和程式碼片段，那些很快就會過時。例外：原型跑出來的片段（狀態機、資料格式、工具的輸入輸出型別）比文字更能講清楚一個決定時，可以放進那條決策，只留關鍵幾行並註明來自原型。
 - 測試決策只驗對外行為、不綁實作細節；工具的測試和模型的評估要分開講清楚。
 - Out of Scope 明白列出這次不做的事，擋住範圍越長越大。
 - 成功標準（`success_criteria`）每一條都要能驗證，不能出現「盡量、快速、高品質、很多」這類模糊詞；驗收腳本會逐條檢查。
@@ -666,13 +667,16 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/03-tickets.md" <<'AGENT_L
 
 ## 進關前先對一次
 
+- 學員帶著自己的規格或需求文件直接進來時，先把那份文件讀完，拿它當規格，並把檔案位置記進 `state.json`，第 5 關的 Spec 軸要用。
 - 每張票都是一條 **tracer bullet 垂直切片**：從頭到尾打通一條窄但**完整**的路徑，做完就能單獨展示或驗證；不是「只做其中一層」的水平切片。
 - 一張票的份量：開一個新的對話視窗就做得完。
 - 每張票都寫 **Blocked by**（哪些票要先完成）；沒有前置票的可以馬上開工。
 - 需要先整理地基的（prefactoring）單獨切出來，排在最前面。
 - 切好先給學員看份量和依賴：太粗？太細？依賴對不對？**學員點頭才定案**。
+- 定案時一起講好**測試縫**：列出打算在哪幾個邊界下測試，每個用一句話說明抓得到什麼、會漏掉什麼。學員同意後寫進 `spec.json` 的 `testing_decisions.seams`，再照 `SKILL.md`〈第 2 關要跑的兩支腳本〉重跑一次；沒有 `spec.json` 就寫進 `state.json`。第 4 關只在這裡講好的縫上寫測試。
+- 每條驗收條件都要有可能沒過：說得出看到什麼就算沒達成，而且動工前確實還沒成立。要靠別張票才能達成的，搬到那張票。
 - 票存成檔案 `tickets/NN-slug.md`，照依賴順序從 01 開始編號。
-- 票裡寫「要做出哪一段端到端的行為」，不寫檔案路徑，也不寫程式碼。
+- 票裡寫「要做出哪一段端到端的行為」，不寫檔案路徑，也不寫程式碼（原型片段的例外同第 2 關）。
 
 ## 這關用的三個思考習慣
 
@@ -690,7 +694,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/03-tickets.md" <<'AGENT_L
 
 在 agent 專案裡，切片的「縫」（seam）就是**工具邊界**和 **prompt 與程式碼的交界**；測試要下在縫上，不要去猜模型內部怎麼想。
 
-**例外：大範圍的機械式修改。** 像改名、換型別這種一改就牽動整個 codebase 的修改，不要硬切成垂直切片，改用 expand–contract：先加上新寫法（舊的照常能用）→ 分批把呼叫端搬過去 → 最後刪掉舊寫法，每一批一張票。
+**例外：大範圍的機械式修改。** 像改名、換型別這種一改就牽動整個 codebase 的修改，不要硬切成垂直切片，改用 expand–contract：先加上新寫法（舊的照常能用）→ 分批把呼叫端搬過去 → 最後刪掉舊寫法，每一批一張票。搬移的票都 Blocked by「加上新寫法」那張，刪除的票 Blocked by 全部搬移的票；單獨一批過不了測試時，幾批共用一條整合分支，最後加一張整合驗證的票。
 
 ## 票的格式
 
@@ -726,8 +730,10 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/04-implement.md" <<'AGENT
 ## 進關前先對一次
 
 - 只從 **frontier** 拿票（Blocked by 全部完成的票），一次只做一張。
-- 在第 3 關講好的縫上（工具邊界、prompt 與程式碼的交界）先寫一個**會失敗的測試**，再寫實作。
-- TDD 小循環：紅（測試失敗）→ 綠（用最少的程式讓它通過）→ 重構（測試一直保持綠燈）。
+- 第一張票動工前，先把起點記進 `state.json` 的 `review_base`（`git rev-parse HEAD` 的結果），第 5 關拿它當基準；記過就不要覆寫。資料夾還不是 Git repo、或還沒有任何 commit 時，先問過學員，再 `git init` 並把 `.agent-flow/` commit 成第一筆，那一筆就是起點。
+- 在第 3 關講好的縫上（工具邊界、prompt 與程式碼的交界）先寫一個**會失敗的測試**，再寫實作。想在沒講好的縫上下測試，先停下來問學員。
+- TDD 小循環：紅（測試失敗）→ 綠（用最少的程式讓它通過），一次一個測試，不先把測試整批寫完。重構不放在這個循環裡：看到想整理的地方先記下來，留到第 5 關審查後再改（測試保持綠燈）。
+- 預期結果要來自程式以外的地方（規格裡的例子、手算的答案），不能拿同一套算法再算一次。假回應（fixture）從真的模型回覆或工具回傳錄下來，或照官方文件的格式寫，不要自己想像一段，不然測試會對著不存在的行為亮綠燈。
 - 平常多跑型別檢查和單一測試檔；整套測試留到這張票收尾時跑一次。
 - **tests 和 evals 分開**：確定性測試管工具、解析器和狀態機；模型的表現交給小型評估集，看整體通過率，不看單次答對答錯。
 - 每做完一張票：勾掉驗收條件、跑整套測試、commit。
@@ -750,9 +756,9 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/04-implement.md" <<'AGENT
 直接在學員的 repo 裡跑真正的 TDD 循環：
 
 1. 讀 `.agent-flow/state.json` 和 `tickets/`，找出 frontier，跟學員確認要做哪一張。
-2. 照票上的驗收條件，先在講好的縫上寫失敗的測試 → 最少的實作 → 重構。
+2. 照票上的驗收條件，在講好的縫上寫一個失敗的測試 → 最少的實作 → 再寫下一個。
 3. 過程中常跑型別檢查和該測試檔；教練的評註都標 HC（每則回覆最多 2～3 個）。
-4. 收尾：跑整套測試、勾驗收條件、commit 到目前的分支（訊息裡寫票號）。
+4. 收尾：跑整套測試、勾驗收條件、commit 到目前的分支（訊息裡寫票號）。只加這張票動到的檔，照專案自己的 commit 規則走，`.env` 和金鑰不進 commit。
 5. 更新 `.agent-flow/state.json`，然後明白問學員：「這張票完成了，要接著做下一張，還是進第 5 關審查？」
 AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_04_IMPLEMENT_MD_710544F4AB
 
@@ -765,7 +771,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/05-review.md" <<'AGENT_LA
 
 ## 進關前先對一次
 
-- 先定下 **fixed point**：要拿哪個基準來比（main、某個 commit、某個 tag）；學員沒講就問。
+- 先定下 **fixed point**：要拿哪個基準來比（main、某個 commit、某個 tag）。走過第 4 關的，預設用 `state.json` 的 `review_base`；沒有這一項、學員也沒講，才問。工作直接 commit 在 main 上時不能拿 `main` 當基準：兩邊是同一個 commit，差異會是空的。
 - 確認基準真的存在、而且有東西可審（已追蹤檔的差異或還沒追蹤的新檔，至少一項），才開始審；做法見文末〈這關結束時〉。
 - 兩條軸**分開審、分開報**：
   - **Standards 軸**：程式的寫法合不合規範（repo 有規範文件就照文件，沒有就用下面的 smell 基線）。
@@ -805,14 +811,19 @@ repo 有自己的規範時以 repo 為準；工具已經自動擋掉的項目就
 ## 這關結束時
 
 - 用 `git rev-parse --verify '<fixed-point>^{commit}'` 確認基準存在。要審的變更用兩條指令取得：`git diff --merge-base <fixed-point>`（從分岔點到目前工作目錄，已 commit、已 staged、還沒 staged 的都在內），加上 `git ls-files --others --exclude-standard`（還沒被 Git 追蹤的新檔，第一條看不到）。兩條都是空的就停在這裡，不派子代理。用 `git log <fixed-point>..HEAD --oneline` 列出這段的 commit；工作全部還沒 commit 時它是空的，不算錯。
-- **同時派出兩個子代理（subagent）**：Standards 軸拿到上面兩條變更指令和整份 smell 基線；Spec 軸拿到同樣兩條指令和 `.agent-flow/spec.json` 的內容。兩邊的回報都限 400 字以內。
-  - **Codex adapter**：用 `invoke_subagent` 派兩個唯讀子代理。
+- **同時派出兩個子代理（subagent）**，各自從全新的 context 開始，不帶入這段對話。交代的內容：
+  - 兩軸都要有：上面兩條變更指令、commit 清單，以及一句「這次審查由你自己做完，不再派子代理，也不呼叫審查類的 skill」。少了這句，子代理可能又叫出審查流程，一層一層派下去。
+  - Standards 軸另外要有：repo 裡每一份規定程式寫法的檔案（有 `CODING_STANDARDS.md`、`CONTRIBUTING.md` 就一定要列，第 3 關可能剛產生過一份），加上整份 smell 基線。違反文件的要寫出哪一份的哪一條；smell 只算判斷，不算違規。
+  - Spec 軸另外要有：`.agent-flow/spec.json` 的內容，或第 3 關記在 `state.json` 的規格文件。要它找三種：少做或只做一半、沒要求卻做了、看起來做了其實做錯。
+  - 兩樣規格都沒有（直接從這關進來）時，先問學員規格或需求寫在哪裡；他說沒有，Spec 軸就不派，報告那一節寫「沒有規格可對照」，不要從程式反推需求。
+  - 回報不設字數上限，一條發現寫一項，不寫開場和總結；設了上限，變更一大就會悄悄漏掉後面的發現。
+  - **Codex adapter**：用 `spawn_agent` 派兩個唯讀子代理，不帶入對話的參數依工具版本是 `fork_turns` 設 `none` 或 `fork_context` 設 `false`。
   - **Claude adapter**：用 `Agent` 工具派兩個子代理（`Explore` 或 `general-purpose`），要放在同一則訊息裡送出才會平行執行。
-  - **AntiGravity adapter**：看當前版本有沒有子代理或平行任務能力；沒有對等能力，就照下一條備案。
+  - **AntiGravity adapter**：用 `invoke_subagent` 派兩個子代理；當前版本沒有這個工具，就照下一條備案。
 - **環境沒辦法平行派子代理時（fallback）**：改成依序跑，但**兩軸的獨立性不能讓步**——先把一軸完整審完、結論寫下來，才開始另一軸，而且後一軸的判斷不可以受前一軸的結論影響。要守住的是互不汙染，平行只是手段。
 - **驗證（三個 Agent 同一份標準）**：`review-report.md` 一定要分成兩節，每一軸各自附證據、各自標出最嚴重的一項，而且沒有跨軸合併的排名；做不到，這一關就不算過，不會因為換了 Agent 就放寬。
 - 整理成 `.agent-flow/review-report.md`：兩節原樣並列、不合併排名，每一軸最後用一行總結；同時更新 `state.json`。
-- 明白問學員：「哪些發現要回第 4 關修？修好之後可以再找我複審一次。」
+- 明白問學員：「哪些發現要回第 4 關修？修好之後可以再找我複審一次。」動手修之前，先打開那條發現引用的程式或規格，確認屬實再改。複審幾乎每次都會再冒出新的意見，屬實的修完、檢查重跑通過就停，不要追到零發現。
 - 審查告一段落後，**主動問要不要打包**：「五關都走完了，要不要把整個流程打包成一份 PRD？」——學員同意才做（見 `06-package.md`）。
 AGENT_LAZYPACK_AGENT_DEV_COACH_REFERENCES_05_REVIEW_MD_829D8C6BCF
 
@@ -972,7 +983,7 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/references/spec.schema.json" <<'AGEN
     "implementation_decisions": {
       "title": "實作決策",
       "additionalProperties": false,
-      "description": "只記下已拍板的選擇，不放檔案路徑或程式碼片段。other_decisions 之外的七項都必填。",
+      "description": "只記下已拍板的選擇，不放檔案路徑或程式碼片段（原型片段的例外見 references/02-spec.md）。other_decisions 之外的七項都必填。",
       "required": [
         "runtime", "model_provider",
         "permissions", "tools",
@@ -1060,17 +1071,28 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/scripts/render_agent_spec.py" <<'AGE
 學員寫的每一段文字都先做 HTML 跳脫，只會被當成內容顯示。選填欄位沒寫或只有空白時，
 畫面上顯示 [待補充]，腳本不替學員補任何內容。
 
+排版前先依 skill 內附的 spec.schema.json 檢查形狀（只看型別，例如 risks_assumptions
+寫成一段文字而不是清單）與落單的代理字元（例如 \\ud83d），有問題就印 FAIL、不寫任何檔；
+少欄位這類內容問題照常排版成 [待補充]，交給 validate_agent_spec.py 回報。spec.json 可以帶 BOM。
+
 樣板預設取這支腳本所屬 skill 根目錄下的 assets/agent_spec_template.html，所以從學員
-專案的任何工作目錄，用絕對路徑呼叫都找得到樣板；只有要換樣板時才需要 --template。
+專案的任何工作目錄，用絕對路徑呼叫都找得到樣板；只有要換樣板時才需要 --template（驗收時
+validate_agent_spec.py 也要用 --template 指同一份；樣板裡不能有 HTML 註解）。
+
+兩個輸出檔都先寫進同資料夾的暫存檔，寫完才換上去：中途失敗時，舊的頁面原封不動。
 
 用法（在學員專案根目錄）：
   python3 <skill-root>/scripts/render_agent_spec.py --output-dir .agent-flow --input .agent-flow/spec.json
-結束代碼：0 成功；1 樣板不存在，或 spec.json 讀不進來（例外直接拋出）。
+輸出一律是 UTF-8。結束代碼：0 成功；1 樣板或 schema 檔讀不進來、spec.json 讀不進來或形狀不對、
+輸出資料夾建不起來或寫不進去（都印 FAIL，不出現 traceback）；2 參數寫錯（argparse 印用法）。
 """
 from __future__ import annotations
 
+import importlib.util
 import json
+import os
 import sys
+import tempfile
 from argparse import ArgumentParser
 from html import escape
 from pathlib import Path
@@ -1079,11 +1101,22 @@ GAP = "[待補充]"
 OUTPUT_NAME = "agent-specification.html"
 BUNDLED_TEMPLATE = Path(__file__).resolve().parents[1] / "assets" / "agent_spec_template.html"
 
+# 讀檔、形狀檢查與 UTF-8 輸出共用同資料夾的驗收腳本；不在 skill 資料夾留下 __pycache__。
+sys.dont_write_bytecode = True
+_loader = importlib.util.spec_from_file_location(
+    "validate_agent_spec", Path(__file__).resolve().parent / "validate_agent_spec.py")
+checks = importlib.util.module_from_spec(_loader)
+_loader.loader.exec_module(checks)
+
 
 def show(value) -> str:
-    """一格內容：None 或空白字串顯示 [待補充]，其餘轉成字串後跳脫。"""
+    """一格內容：None 或空白字串顯示 [待補充]，其餘轉成字串後跳脫。
+
+    大括號也換成字元實體：學員寫到提示詞樣板的 {user_input} 時，不會被當成本樣板的記號，
+    瀏覽器上看到的仍是大括號。
+    """
     blank = value is None or (isinstance(value, str) and value.strip() == "")
-    return escape(GAP if blank else str(value))
+    return escape(GAP if blank else str(value)).replace("{", "&#123;").replace("}", "&#125;")
 
 
 def bullet_list(entries) -> str:
@@ -1126,7 +1159,7 @@ def tool_row(tool) -> str:
 def implementation_html(block) -> str:
     block = block or {}
     tools = block.get("tools") or []
-    sources = "、".join(block.get("data_sources") or [])
+    sources = "、".join(item for item in (block.get("data_sources") or []) if str(item).strip())
     html_parts = [
         labelled_text("Runtime", block.get("runtime")),
         labelled_text("模型與供應商", block.get("model_provider")),
@@ -1165,7 +1198,7 @@ def constraints_html(block) -> str:
 
 
 def fill(template: str, spec: dict, pending: list) -> str:
-    """依固定順序逐一字串取代；順序與舊版相同，前面填入的內容若含後面的記號也會被替換。"""
+    """依固定順序逐一字串取代；內容裡的大括號在 show() 已換掉，不會被後面的記號誤換。"""
     head = spec.get("meta") or {}
     impl = implementation_html(spec.get("implementation_decisions"))
     tests = testing_html(spec.get("testing_decisions"))
@@ -1192,6 +1225,7 @@ def fill(template: str, spec: dict, pending: list) -> str:
 
 
 def main() -> int:
+    checks.use_utf8_output()
     cli = ArgumentParser(description="把 .agent-flow/spec.json 排版成 agent-specification.html")
     cli.add_argument("--input", required=True, help="spec.json 路徑")
     cli.add_argument("--template", default=str(BUNDLED_TEMPLATE),
@@ -1199,20 +1233,18 @@ def main() -> int:
     cli.add_argument("--output-dir", required=True, help="輸出資料夾，不存在會自動建立")
     opts = cli.parse_args()
 
-    template_file = Path(opts.template)
-    if not template_file.is_file():
-        print(f"FAIL 樣板檔不存在：{template_file}", file=sys.stderr)
-        return 1
+    template, template_error = checks.read_text(Path(opts.template), "樣板檔")
     spec_file = Path(opts.input)
-    spec = json.loads(spec_file.read_text(encoding="utf-8"))
+    spec, error = checks.read_json(spec_file, "spec.json")
+    rules, schema_error = checks.read_json(checks.BUNDLED_SCHEMA, "schema 檔")
+    problems = [message for message in (template_error, error, schema_error) if message]
+    if not problems:
+        problems = ["spec.json 形狀不對，排版前先改：" + issue
+                    for issue in checks.shape_problems(spec, rules) + checks.lone_surrogates(spec)]
+    if problems:
+        return fail(problems)
     pending = (spec.get("meta") or {}).get("pending_decisions") or []
-    page = fill(template_file.read_text(encoding="utf-8"), spec, pending)
-
-    target_dir = Path(opts.output_dir)
-    target_dir.mkdir(parents=True, exist_ok=True)
-    page_file = target_dir / OUTPUT_NAME
-    page_file.write_text(page, encoding="utf-8")
-
+    page = fill(template, spec, pending)
     record = {
         "project_name": (spec.get("meta") or {}).get("project_name"),
         "stage": 2,
@@ -1220,9 +1252,44 @@ def main() -> int:
         "pending_decisions": pending,
     }
     manifest_text = json.dumps(record, indent=2, ensure_ascii=False)
-    (target_dir / "manifest.json").write_text(manifest_text, encoding="utf-8")
+
+    target_dir = Path(opts.output_dir)
+    try:
+        target_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as err:
+        return fail([f"輸出資料夾建不起來（{err.strerror}，可能是同名的檔案）：{target_dir}"])
+    page_file = target_dir / OUTPUT_NAME
+    try:
+        write_atomic(page_file, page)
+        write_atomic(target_dir / "manifest.json", manifest_text)
+    except (OSError, UnicodeError) as err:
+        return fail([f"寫不進輸出資料夾（{err}）：{target_dir}；原本的檔案沒有被動到"])
     print(f"OK {page_file}")
     return 0
+
+
+def fail(problems: list[str]) -> int:
+    for problem in problems:
+        print("FAIL " + problem, file=sys.stderr)
+    return 1
+
+
+def write_atomic(target: Path, text: str) -> None:
+    """先寫同資料夾的暫存檔，寫完才用 os.replace 換上去；失敗時刪掉暫存檔、舊檔不動。"""
+    handle, temp = tempfile.mkstemp(dir=target.parent, prefix="." + target.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        mask = os.umask(0)
+        os.umask(mask)
+        os.chmod(temp, 0o666 & ~mask)  # mkstemp 只給本人讀寫，改回一般新檔的權限
+        os.replace(temp, target)
+    except BaseException:
+        try:
+            os.unlink(temp)
+        except OSError:
+            pass
+        raise
 
 
 if __name__ == "__main__":
@@ -1235,27 +1302,54 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/scripts/validate_agent_spec.py" <<'A
 #!/usr/bin/env python3
 """第 2 關驗收：檢查產出的 agent-specification.html，並可一併檢查 spec.json。
 
-HTML 部分：開頭是 <!DOCTYPE html>、結尾是 </html>；<html、<head、<body 各只出現一次；
-有 UTF-8 charset；沒有殘留的 {記號}；不含 <script>，也不從 http(s) 載入外部資源。
+HTML 部分用白名單，不猜哪些寫法危險：頁面一定是 render_agent_spec.py 用樣板產生的，所以只收
+樣板與 render 會產生的東西，其餘一律 FAIL。逐項是：
+- 開頭是 <!DOCTYPE html>、結尾是 </html>（不分大小寫）；除了開頭那一個 DOCTYPE，原文裡不准再有
+  <! 或 <? 開頭的東西（註解、<![CDATA[、處理指令）。樣板因此也不能有註解。
+- 標籤只收樣板用到的標籤，加上 render 產生的 <li>、<b>、<ul>、<div class="kv">；render 不產生
+  的標籤，數量要和樣板一樣。
+- 屬性只收這些標籤在樣板（或 render）裡實際用到的名稱；同一個元素不准重複屬性；style 屬性一律
+  不收；href 只收 # 開頭的頁內錨點；src、srcset、action、data、poster 這類只收樣板裡的固定值。
+- 每個開始標籤的原文都要是標準寫法（屬性值用雙引號），解析出的屬性要和原文逐一相同；每個結束
+  標籤都要是 </名稱>。原文裡 < 的數目，要等於 html.parser 讀到的開始標籤、結束標籤與 DOCTYPE 的
+  總數（學員的文字 render 時已跳脫成 &lt;）。不同 Python 版本、瀏覽器對 raw text 標籤與註解的讀法
+  不一樣，數目對不上就代表有東西藏在解析器看不到的地方。
+- <meta> 只收樣板那幾個固定形態；charset 的 <meta> 要落在前 1024 位元組內，值是 UTF-8（不分大小寫）。
+- <style> 只能有一個，內容和樣板的 <style> 逐字相同（換行統一後比對）。
+- 沒有殘留的 {記號}；頁面還有 [待補充] 時另印一行 NOTE，不影響結束代碼。
+樣板預設是 skill 內附的 assets/agent_spec_template.html；render 換了樣板時，這裡用 --template 指同一份。
 
-spec.json 部分（給了 --spec 才做）：十個頂層欄位都在；success_criteria 不是空的，而且每條
-都不含模糊詞；schema 檔存在且裝了 jsonschema 時，再跑一次完整 schema 驗證，沒裝就印 NOTE 略過。
+spec.json 部分（給了 --spec 才做，檔案可以帶 BOM）：最外層是物件、十個頂層欄位都在；
+success_criteria、out_of_scope、risks_assumptions 都是文字清單、沒有空白條目；success_criteria
+至少一條、每條都不含模糊詞；meta.version 完全符合 v主版號.次版號；文字裡沒有落單的代理字元；
+再依 schema 檔驗一次完整結構。有 jsonschema 就用它（先檢查 schema 檔本身），沒裝就用內建的檢查
+（涵蓋 spec.schema.json 用到的全部關鍵字，pattern 照 JSON Schema 的規則只認 ASCII 數字、$ 不放過
+結尾換行；換了 schema 而內建檢查看不懂、type 不是字串或 pattern 編譯不了時報 FAIL，不會略過）。
 --schema 預設取這支腳本所屬 skill 根目錄下的 references/spec.schema.json，
 從學員專案的任何工作目錄用絕對路徑呼叫都找得到。
 
 用法（在學員專案根目錄）：
-  python3 <skill-root>/scripts/validate_agent_spec.py --spec .agent-flow/spec.json \
+  python3 <skill-root>/scripts/validate_agent_spec.py --spec .agent-flow/spec.json \\
       .agent-flow/agent-specification.html
-輸出：每個問題一行，以 FAIL 開頭，結束代碼 1；全部通過時印 PASS 所有檢查通過，結束代碼 0。
+輸出一律是 UTF-8。每個問題一行，以 FAIL 開頭，結束代碼 1；檔案不存在、不是 UTF-8 或 JSON 壞掉
+也一樣印 FAIL、結束代碼 1。全部通過時印 PASS 所有檢查通過，結束代碼 0。參數寫錯時由 argparse
+印用法，結束代碼 2。
 """
 from __future__ import annotations
 
+import collections
+import html
 import json
 import re
+import sys
 from argparse import ArgumentParser
+from html.parser import HTMLParser
 from pathlib import Path
 
-BUNDLED_SCHEMA = Path(__file__).resolve().parents[1] / "references" / "spec.schema.json"
+GAP = "[待補充]"
+SKILL_ROOT = Path(__file__).resolve().parents[1]
+BUNDLED_SCHEMA = SKILL_ROOT / "references" / "spec.schema.json"
+BUNDLED_TEMPLATE = SKILL_ROOT / "assets" / "agent_spec_template.html"
 
 # 成功標準裡出現就退件的詞。比對是單純的子字串比對，回報時依這裡的先後順序列出。
 VAGUE_WORDS = (
@@ -1286,44 +1380,414 @@ TOP_LEVEL_FIELDS = (
     "risks_assumptions",          # 風險與假設
 )
 
+# 這三欄每一條都會變成頁面上的一個項目：必須是文字清單，而且沒有空白條目。
+TEXT_LISTS = ("success_criteria", "out_of_scope", "risks_assumptions")
+VERSION_FORMAT = re.compile(r"v[0-9]+\.[0-9]+")
+LONE_SURROGATE = re.compile(r"[\ud800-\udfff]")
+
 LEFTOVER_SLOT = re.compile(r"\{[a-z_]+\}")
-REMOTE_ASSET = re.compile(r'(?:src|href)\s*=\s*["\']https?://', re.IGNORECASE)
+DOCTYPE = re.compile(r"<!doctype\s+html\s*>", re.IGNORECASE)
+HTML_END = re.compile(r"</html\s*>\Z", re.IGNORECASE)
+CANONICAL_START = re.compile(r'<([a-zA-Z][a-zA-Z0-9]*)((?:\s+[a-zA-Z][a-zA-Z0-9:-]*="[^"<>]*")*)\s*/?>\Z')
+CANONICAL_ATTR = re.compile(r'\s+([a-zA-Z][a-zA-Z0-9:-]*)="([^"<>]*)"')
+CANONICAL_END = re.compile(r"</[a-zA-Z][a-zA-Z0-9]*\s*>")
+
+# render_agent_spec.py 自己產生的標籤與屬性；這幾個標籤的數量隨學員內容變動。
+RENDER_MARKUP = {"li": set(), "b": set(), "ul": set(), "div": {"class"}}
+# 值是網址的屬性：只收樣板裡寫好的固定值（樣板沒用到就一律不收）。href 另外只收 # 開頭。
+FIXED_VALUE_ATTRS = {"src", "srcset", "imagesrcset", "action", "formaction", "data", "poster",
+                     "background", "ping", "manifest", "xlink:href"}
+CHARSET_WINDOW = 1024
+
+TYPE_NAMES = {"object": "物件 {…}", "array": "清單 […]", "string": "文字", "integer": "整數",
+              "number": "數字", "boolean": "true 或 false", "null": "null"}
 
 
-def html_problems(page: str) -> list[str]:
-    problems = []
+def use_utf8_output() -> None:
+    """主控台不是 UTF-8（例如 Windows 英文版導向檔案）時，中文訊息也印得出來。"""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
+def read_json(path: Path, label: str):
+    """讀 JSON 檔，可帶 BOM；回傳 (內容, None)，讀不進來時回傳 (None, 錯誤說明)。"""
+    try:
+        return json.loads(path.read_text(encoding="utf-8-sig")), None
+    except FileNotFoundError:
+        return None, f"{label} 不存在：{path}"
+    except UnicodeDecodeError:
+        return None, f"{label} 不是 UTF-8 文字：{path}"
+    except json.JSONDecodeError as err:
+        return None, f"{label} 不是合法的 JSON（第 {err.lineno} 行第 {err.colno} 欄）：{path}"
+    except OSError as err:
+        return None, f"{label} 讀不進來（{err.strerror}）：{path}"
+
+
+def read_text(path: Path, label: str):
+    """讀 UTF-8 文字檔（可帶 BOM）；回傳 (內容, None)，讀不進來時回傳 (None, 錯誤說明)。"""
+    try:
+        return path.read_text(encoding="utf-8-sig"), None
+    except FileNotFoundError:
+        return None, f"{label}不存在：{path}"
+    except UnicodeDecodeError:
+        return None, f"{label}不是 UTF-8 文字：{path}"
+    except OSError as err:
+        return None, f"{label}讀不進來（{err.strerror}）：{path}"
+
+
+def json_kind(value) -> str:
+    if isinstance(value, bool):
+        return "true 或 false"
+    if isinstance(value, dict):
+        return "物件"
+    if isinstance(value, list):
+        return "清單"
+    if isinstance(value, str):
+        return "文字"
+    if value is None:
+        return "null"
+    return "數字"
+
+
+class Markup(HTMLParser):
+    """把頁面拆成事件，不做判斷：開始標籤（含原文與結束位置）、結束標籤數、宣告、其他 <! <? 東西、
+    每個 <style> 的內容。"""
+
+    def __init__(self, page: str):
+        super().__init__(convert_charrefs=True)
+        self.line_starts = [0] + [hit.end() for hit in re.finditer("\n", page)]
+        self.starts: list[tuple] = []
+        self.ends = 0
+        self.decls: list[str] = []
+        self.others: list[str] = []
+        self.styles: list[str] = []
+        self._style: list[str] | None = None
+
+    def here(self) -> int:
+        line, column = self.getpos()
+        return self.line_starts[line - 1] + column
+
+    def handle_starttag(self, tag, attrs):
+        raw = self.get_starttag_text() or ""
+        self.starts.append((tag, attrs, raw, self.here() + len(raw)))
+        if tag == "style":
+            self._style = []
+
+    def handle_startendtag(self, tag, attrs):
+        raw = self.get_starttag_text() or ""
+        self.starts.append((tag, attrs, raw, self.here() + len(raw)))
+
+    def handle_endtag(self, tag):
+        self.ends += 1
+        if tag == "style" and self._style is not None:
+            self.styles.append("".join(self._style))
+            self._style = None
+
+    def handle_data(self, data):
+        if self._style is not None:
+            self._style.append(data)
+
+    def handle_decl(self, decl):
+        self.decls.append(decl)
+
+    def handle_comment(self, data):
+        self.others.append("<!--" + data)
+
+    def handle_pi(self, data):
+        self.others.append("<?" + data)
+
+    def unknown_decl(self, data):
+        self.others.append("<![" + data)
+
+
+def newlines(text: str) -> str:
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def meta_form(attrs) -> tuple:
+    """<meta> 的比對形態：屬性名稱與值，charset 的值不分大小寫。"""
+    return tuple(sorted((name, (value or "").lower() if name == "charset" else value or "") for name, value in attrs))
+
+
+def template_rules(template: str) -> dict:
+    """從樣板讀出白名單：標籤數量、各標籤用到的屬性、網址屬性的固定值、<meta> 形態、<style> 內容。"""
+    scan = Markup(template)
+    scan.feed(template)
+    scan.close()
+    counts = collections.Counter(tag for tag, *_ in scan.starts)
+    attrs = collections.defaultdict(set)
+    fixed = collections.defaultdict(set)
+    for tag, pairs, *_ in scan.starts:
+        for name, value in pairs:
+            attrs[tag].add(name)
+            fixed[(tag, name)].add(value or "")
+    for tag, names in RENDER_MARKUP.items():
+        attrs[tag] |= names
+    return {
+        "counts": counts,
+        "attrs": dict(attrs),
+        "fixed": dict(fixed),
+        "metas": sorted(meta_form(pairs) for tag, pairs, *_ in scan.starts if tag == "meta"),
+        "styles": [newlines(style) for style in scan.styles],
+        "lt_in_styles": sum(style.count("<") for style in scan.styles),
+    }
+
+
+def html_problems(page: str, template: str | None = None) -> list[str]:
+    """白名單檢查。template 是產生這頁的樣板內容；省略時讀 skill 內附的樣板。"""
+    if template is None:
+        template = BUNDLED_TEMPLATE.read_text(encoding="utf-8-sig")
+    rules = template_rules(template)
+    problems: list[str] = []
+
+    def note(message: str) -> None:
+        if message not in problems:
+            problems.append(message)
+
     body = page.strip()
-    if not body.startswith("<!DOCTYPE html>"):
-        problems.append("HTML 第一個標記應為 <!DOCTYPE html>")
-    if not body.endswith("</html>"):
-        problems.append("HTML 最後應以 </html> 收尾")
-    for opener in ("<html", "<head", "<body"):
-        # 只算真正的這個標籤：後面要接空白、> 或 /，否則 <header> 也會被當成 <head
-        seen = len(re.findall(re.escape(opener) + r"(?=[\s>/])", page))
-        if seen != 1:
-            problems.append(f"{opener}> 應該剛好出現一次，實際 {seen} 次")
-    if 'charset="UTF-8"' not in page and "charset=UTF-8" not in page:
-        problems.append("找不到 UTF-8 的 charset 宣告")
+    lead = len(page) - len(page.lstrip())
+    if not DOCTYPE.match(body):
+        note("HTML 第一個標記應為 <!DOCTYPE html>")
+    if not HTML_END.search(body):
+        note("HTML 最後應以 </html> 收尾")
+    extra = [hit.start() for hit in re.finditer(r"<[!?]", page) if not (hit.start() == lead and DOCTYPE.match(page, lead))]
+    if extra:
+        line = page.count("\n", 0, extra[0]) + 1
+        note(f"頁面有註解、<![…]、<?…> 或第二個 <!…> 宣告（第 {line} 行起），規格書不收")
+    for hit in re.finditer("</", page):
+        if not CANONICAL_END.match(page, hit.start()):
+            note(f"結束標籤寫法不標準（第 {page.count(chr(10), 0, hit.start()) + 1} 行）：{page[hit.start():hit.start() + 20]!r}")
+            break
+
+    scan = Markup(page)
+    try:
+        scan.feed(page)
+        scan.close()
+    except Exception as err:  # html.parser 在極少數壞標記上會丟例外
+        note(f"HTML 解析失敗（{err}）")
+        return problems
+    # 註解與 <! <? 東西上面已經看原文擋過；解析器讀到的仍算進標記數，計數才對得上。
+    seen = len(scan.starts) + scan.ends + len(scan.decls) + len(scan.others)
+    expected = page.count("<") - rules["lt_in_styles"] * len(scan.styles)
+    if seen != expected:
+        note(f"原文有 {page.count('<')} 個 <，解析器只讀到 {seen} 個標記：有東西藏在解析器看不到的地方，"
+             "或學員文字裡的 < 沒有跳脫")
+
+    counts = collections.Counter()
+    for tag, pairs, raw, end in scan.starts:
+        counts[tag] += 1
+        if tag not in rules["attrs"] and tag not in rules["counts"]:
+            note(f"頁面有樣板沒有的標籤 <{tag}>")
+            continue
+        shape = CANONICAL_START.match(raw)
+        written = [(name.lower(), html.unescape(value)) for name, value in CANONICAL_ATTR.findall(shape.group(2))] \
+            if shape else None
+        if written != [(name, value or "") for name, value in pairs]:
+            note(f"<{tag}> 的寫法不標準（屬性要用雙引號、原文與解析結果要一致）：{raw[:60]!r}")
+        names = [name for name, _ in pairs]
+        if len(names) != len(set(names)):
+            note(f"<{tag}> 有重複的屬性：{raw[:60]!r}")
+        for name, value in pairs:
+            value = value or ""
+            if name == "style":
+                note(f"<{tag}> 有 style 屬性，樣式只能用樣板裡的 <style>")
+            elif name not in rules["attrs"].get(tag, set()):
+                note(f"<{tag}> 有樣板沒用到的屬性 {name}")
+            elif name == "href" and not value.startswith("#"):
+                note(f"<{tag} href> 只收 # 開頭的頁內錨點：{value[:40]!r}")
+            elif name in FIXED_VALUE_ATTRS and value not in rules["fixed"].get((tag, name), set()):
+                note(f"<{tag} {name}> 只收樣板裡的固定值：{value[:40]!r}")
+    for tag, wanted in rules["counts"].items():
+        if tag not in RENDER_MARKUP and counts[tag] != wanted:
+            note(f"<{tag}> 應該出現 {wanted} 次（和樣板一樣），實際 {counts[tag]} 次")
+
+    metas = [(meta_form(pairs), raw, end) for tag, pairs, raw, end in scan.starts if tag == "meta"]
+    if sorted(form for form, *_ in metas) != rules["metas"]:
+        note("<meta> 要和樣板的固定形態一模一樣（charset 與 viewport），不能多也不能少")
+    charset = [(form, end) for form, _, end in metas if any(name == "charset" for name, _ in form)]
+    if not any(dict(form).get("charset") in ("utf-8", "utf8") for form, _ in charset):
+        note("找不到 UTF-8 的 charset 宣告")
+    elif any(len(page[:end].encode("utf-8")) > CHARSET_WINDOW for _, end in charset):
+        note(f"charset 的 <meta> 要落在頁面前 {CHARSET_WINDOW} 位元組內")
+
+    if len(scan.styles) != len(rules["styles"]):
+        note(f"<style> 應該有 {len(rules['styles'])} 個（和樣板一樣），實際 {len(scan.styles)} 個")
+    elif [newlines(style) for style in scan.styles] != rules["styles"]:
+        note("<style> 的內容和樣板不同，樣式只能用樣板原本那一份")
+
     leftovers = sorted(set(LEFTOVER_SLOT.findall(page)))
     if leftovers:
-        problems.append(f"樣板記號沒有被替換：{leftovers}")
-    if "<script" in page.lower():
-        problems.append("頁面含有 <script>，規格書不放程式")
-    if REMOTE_ASSET.search(page):
-        problems.append("頁面從 http(s) 載入外部資源，規格書必須離線可讀")
+        note(f"樣板記號沒有被替換：{leftovers}")
     return problems
 
 
+# 內建檢查看得懂的 schema 關鍵字；前一組只是說明文字，不影響驗證。
+ANNOTATIONS = {"$schema", "$id", "$comment", "title", "description"}
+KNOWN_RULES = {"type", "const", "pattern", "minLength", "minItems", "items",
+               "properties", "required", "additionalProperties"}
+
+
+def is_type(value, name: str) -> bool:
+    """JSON Schema 的型別判斷；整數不經過 float()，大到 float 放不下的也判得出來。"""
+    number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    if name == "integer":
+        return number and (isinstance(value, int) or value.is_integer())
+    return {
+        "object": isinstance(value, dict),
+        "array": isinstance(value, list),
+        "string": isinstance(value, str),
+        "number": number,
+        "boolean": isinstance(value, bool),
+        "null": value is None,
+    }.get(name, False)
+
+
+def same_json(left, right) -> bool:
+    """JSON 的相等：true 不等於 1，清單與物件逐項比，1 與 1.0 相等。"""
+    if isinstance(left, bool) or isinstance(right, bool):
+        return isinstance(left, bool) and isinstance(right, bool) and left == right
+    if isinstance(left, dict) or isinstance(right, dict):
+        return (isinstance(left, dict) and isinstance(right, dict) and left.keys() == right.keys()
+                and all(same_json(left[key], right[key]) for key in left))
+    if isinstance(left, list) or isinstance(right, list):
+        return (isinstance(left, list) and isinstance(right, list) and len(left) == len(right)
+                and all(map(same_json, left, right)))
+    return left == right
+
+
+def ecma_pattern(pattern: str) -> str:
+    """JSON Schema 的 pattern 照 ECMA-262：結尾的 $ 不放過最後一個換行，所以換成 \\Z。"""
+    if pattern.endswith("$"):
+        body = pattern[:-1]
+        if (len(body) - len(body.rstrip("\\"))) % 2 == 0:
+            return body + r"\Z"
+    return pattern
+
+
+def unsupported_rules(rules, where: str = "(根層級)") -> list[str]:
+    """schema 裡內建檢查看不懂或寫錯的規則；有任何一項就不能宣稱驗過。"""
+    if not isinstance(rules, dict):
+        return [f"{where}: 不是物件形式的規則"]
+    found = [f"{where}: {key}" for key in rules if key not in ANNOTATIONS | KNOWN_RULES]
+    kind = rules.get("type")
+    if "type" in rules and not (isinstance(kind, str) and kind in TYPE_NAMES):
+        found.append(f"{where}: type={kind!r}（只收一個型別名稱的字串）")
+    if "pattern" in rules:
+        try:
+            re.compile(ecma_pattern(rules["pattern"]), re.ASCII)
+        except (re.error, TypeError, AttributeError) as err:
+            found.append(f"{where}: pattern 編譯不了（{err}）")
+    for key in ("minLength", "minItems"):
+        size = rules.get(key, 0)
+        if not (isinstance(size, int) and not isinstance(size, bool) and size >= 0):
+            found.append(f"{where}: {key} 不是非負整數")
+    required = rules.get("required", [])
+    if not (isinstance(required, list) and all(isinstance(name, str) for name in required)):
+        found.append(f"{where}: required 不是欄位名稱清單")
+    if "additionalProperties" in rules and not isinstance(rules["additionalProperties"], bool):
+        found.append(f"{where}: additionalProperties 不是 true／false")
+    fields = rules.get("properties", {})
+    if not isinstance(fields, dict):
+        return found + [f"{where}: properties 不是物件"]
+    for name, child in fields.items():
+        found += unsupported_rules(child, name if where == "(根層級)" else f"{where}.{name}")
+    if "items" in rules:
+        found += unsupported_rules(rules["items"], f"{where}[]")
+    return found
+
+
+def builtin_problem(value, rules: dict, where: str = "") -> str | None:
+    """沒有 jsonschema 時的替代檢查，回報遇到的第一個錯誤。"""
+    here = where or "(根層級)"
+    if "type" in rules and not is_type(value, rules["type"]):
+        return f"{here}: 應該是{TYPE_NAMES.get(rules['type'], rules['type'])}，現在是{json_kind(value)}"
+    if "const" in rules and not same_json(value, rules["const"]):
+        return f"{here}: 固定要寫 {json.dumps(rules['const'], ensure_ascii=False)}"
+    if isinstance(value, str):
+        if len(value) < rules.get("minLength", 0):
+            return f"{here}: 至少要 {rules['minLength']} 個字元"
+        if "pattern" in rules and not re.search(ecma_pattern(rules["pattern"]), value, re.ASCII):
+            return f"{here}: 格式不符 {rules['pattern']}"
+    if isinstance(value, list):
+        if len(value) < rules.get("minItems", 0):
+            return f"{here}: 至少要 {rules['minItems']} 項"
+        for index, entry in enumerate(value):
+            issue = builtin_problem(entry, rules.get("items", {}), f"{where}.{index}".lstrip("."))
+            if issue:
+                return issue
+    if isinstance(value, dict):
+        fields = rules.get("properties", {})
+        for name in rules.get("required", []):
+            if name not in value:
+                return f"{here}: 少了必填欄位 {name}"
+        for name, child in value.items():
+            if name in fields:
+                issue = builtin_problem(child, fields[name], f"{where}.{name}".lstrip("."))
+                if issue:
+                    return issue
+            elif rules.get("additionalProperties") is False:
+                return f"{here}: 多了不認得的欄位 {name}"
+    return None
+
+
+def lone_surrogates(value, where: str = "") -> list[str]:
+    """JSON 的 \\ud83d 這類落單代理字元：讀得進來，寫成 UTF-8 時卻會失敗。"""
+    here = where or "(根層級)"
+    if isinstance(value, str):
+        hit = LONE_SURROGATE.search(value)
+        return [f"{here} 有落單的代理字元 \\u{ord(hit.group()):04x}，請刪掉或換成完整的字"] if hit else []
+    found = []
+    if isinstance(value, list):
+        for index, entry in enumerate(value):
+            found += lone_surrogates(entry, f"{where}.{index}".lstrip("."))
+    if isinstance(value, dict):
+        for name, child in value.items():
+            found += lone_surrogates(name, f"{where}.{name!r}（欄位名稱）".lstrip("."))
+            found += lone_surrogates(child, f"{where}.{name}".lstrip("."))
+    return found
+
+
+def shape_problems(value, rules: dict, where: str = "") -> list[str]:
+    """只看型別（含清單的每一項、物件裡 schema 認得的每個欄位），給 render 排版前用。
+
+    少欄位、太短這類內容問題不在這裡擋：render 會把它們顯示成 [待補充]，交給驗收回報。
+    """
+    here = where or "(根層級)"
+    if "type" in rules and not is_type(value, rules["type"]):
+        return [f"{here} 應該是{TYPE_NAMES.get(rules['type'], rules['type'])}，現在是{json_kind(value)}"]
+    found = []
+    if isinstance(value, list):
+        for index, entry in enumerate(value):
+            found += shape_problems(entry, rules.get("items", {}), f"{where}.{index}".lstrip("."))
+    if isinstance(value, dict):
+        fields = rules.get("properties", {})
+        for name, child in value.items():
+            if name in fields:
+                found += shape_problems(child, fields[name], f"{where}.{name}".lstrip("."))
+    return found
+
+
 def schema_problem(spec, schema_file: Path) -> str | None:
-    """完整 schema 驗證；只回報 jsonschema 判定最相關的第一個錯誤。"""
+    """完整 schema 驗證；只回報第一個錯誤（有 jsonschema 時是它判定最相關的那個）。"""
+    rules, error = read_json(schema_file, "schema 檔")
+    if error:
+        return error
     try:
         import jsonschema  # type: ignore
-
-        rules_text = schema_file.read_text(encoding="utf-8")
-        rules = json.loads(rules_text)
-        jsonschema.validate(spec, rules)
     except ImportError:
-        print("NOTE 沒有安裝 jsonschema：基本檢查照跑，完整 schema 驗證這次略過")
+        unknown = unsupported_rules(rules)
+        if unknown:
+            return f"沒有安裝 jsonschema，內建檢查又看不懂這份 schema 的規則 {unknown}；請先修正 schema 或安裝 jsonschema 再驗"
+        issue = builtin_problem(spec, rules)
+        return f"schema 不符 @ {issue}" if issue else None
+    try:
+        jsonschema.validators.validator_for(rules).check_schema(rules)
+    except Exception as err:  # SchemaError，或 schema 根本不是物件
+        first_line = getattr(err, "message", str(err)).splitlines()[0]
+        return f"schema 檔本身寫錯：{first_line}"
+    try:
+        jsonschema.validate(spec, rules)
     except Exception as err:  # 通常是 jsonschema.ValidationError
         steps = getattr(err, "absolute_path", []) or []
         where = ".".join(str(step) for step in steps) or "(根層級)"
@@ -1333,15 +1797,36 @@ def schema_problem(spec, schema_file: Path) -> str | None:
 
 
 def spec_problems(spec, schema_arg: str | None) -> list[str]:
+    if not isinstance(spec, dict):
+        return ["spec.json 最外層應該是一個物件 {…}"]
     problems = [f"spec.json 少了頂層欄位: {name}" for name in TOP_LEVEL_FIELDS if name not in spec]
-    lines = spec.get("success_criteria") or []
-    if not lines:
+    for field in TEXT_LISTS:
+        if field not in spec:
+            continue
+        entries = spec[field]
+        if not isinstance(entries, list):
+            problems.append(f"{field} 應該是一串文字（清單），現在是{json_kind(entries)}")
+            continue
+        for number, entry in enumerate(entries, 1):
+            if not isinstance(entry, str):
+                problems.append(f"{field} 第 {number} 條不是文字：{entry!r}")
+            elif not entry.strip():
+                problems.append(f"{field} 第 {number} 條是空白")
+    criteria = spec.get("success_criteria")
+    if criteria is None or criteria == []:
         problems.append("success_criteria 至少要有一條")
-    for line in lines:
-        found = [word for word in VAGUE_WORDS if word in str(line)]
+    for line in criteria if isinstance(criteria, list) else []:
+        found = [word for word in VAGUE_WORDS if isinstance(line, str) and word in line]
         if found:
             problems.append(f"成功標準用了模糊詞 {found}: {line}")
-    if schema_arg and Path(schema_arg).is_file():
+    meta = spec.get("meta")
+    version = meta.get("version") if isinstance(meta, dict) else None
+    if isinstance(version, str) and not VERSION_FORMAT.fullmatch(version):
+        problems.append(f"meta.version 要寫成 v主版號.次版號（例如 v1.0），現在是 {version!r}")
+    problems += lone_surrogates(spec)
+    if not (schema_arg and Path(schema_arg).is_file()):
+        problems.append(f"找不到 schema 檔，完整結構沒有驗到：{schema_arg}")
+    else:
         issue = schema_problem(spec, Path(schema_arg))
         if issue:
             problems.append(issue)
@@ -1349,18 +1834,29 @@ def spec_problems(spec, schema_arg: str | None) -> list[str]:
 
 
 def main() -> int:
+    use_utf8_output()
     cli = ArgumentParser(description="驗收第 2 關的 agent-specification.html 與 spec.json")
     cli.add_argument("html", help="render_agent_spec.py 產出的 HTML")
     cli.add_argument("--spec", help="一併檢查的 spec.json")
     cli.add_argument("--schema", default=str(BUNDLED_SCHEMA),
                      help="schema 檔；省略時用 skill 內附的 references/spec.schema.json")
+    cli.add_argument("--template", default=str(BUNDLED_TEMPLATE),
+                     help="產生這頁的樣板；省略時用 skill 內附的 assets/agent_spec_template.html")
     opts = cli.parse_args()
 
-    problems = html_problems(Path(opts.html).read_text(encoding="utf-8"))
+    problems = []
+    page, error = read_text(Path(opts.html), "HTML 檔")
+    template, template_error = read_text(Path(opts.template), "樣板檔")
+    if error or template_error:
+        problems += [message for message in (error, template_error) if message]
+    else:
+        problems += html_problems(page, template)
     if opts.spec:
-        spec = json.loads(Path(opts.spec).read_text(encoding="utf-8"))
-        problems += spec_problems(spec, opts.schema)
+        spec, error = read_json(Path(opts.spec), "spec.json")
+        problems += [error] if error else spec_problems(spec, opts.schema)
 
+    if page and GAP in page:
+        print(f"NOTE 頁面還有 {page.count(GAP)} 處 {GAP}")
     if problems:
         for problem in problems:
             print("FAIL " + problem)
@@ -1372,6 +1868,652 @@ def main() -> int:
 if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_AGENT_DEV_COACH_SCRIPTS_VALIDATE_AGENT_SPEC_PY_ED5D12CA0E
+
+# agent-dev-coach/tests/test_agent_spec.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-dev-coach/tests/test_agent_spec.py")"
+cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/tests/test_agent_spec.py" <<'AGENT_LAZYPACK_AGENT_DEV_COACH_TESTS_TEST_AGENT_SPEC_PY_770BAA1EC4'
+#!/usr/bin/env python3
+"""第 2 關兩支腳本的回歸測試。只用標準函式庫；執行：
+python3 -B -m unittest discover -s tests（在 skill 根目錄）
+"""
+from __future__ import annotations
+
+import copy
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[1]
+RENDER = ROOT / "scripts" / "render_agent_spec.py"
+VALIDATE = ROOT / "scripts" / "validate_agent_spec.py"
+SCHEMA = json.loads((ROOT / "references" / "spec.schema.json").read_text(encoding="utf-8"))
+
+loader = importlib.util.spec_from_file_location("validate_agent_spec", VALIDATE)
+V = importlib.util.module_from_spec(loader)
+loader.loader.exec_module(V)
+
+try:
+    import jsonschema
+except ImportError:
+    jsonschema = None
+
+# 在子程序裡擋掉 jsonschema，模擬剛裝好、沒有任何套件的 Python。
+BLOCK = ("import sys, runpy; sys.modules['jsonschema'] = None; "
+         "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')")
+
+GOOD = {
+    "meta": {"project_name": "會議整理員", "stage": 2, "version": "v1.0", "created_at": "2026-12-18 08:00"},
+    "problem_statement": "每週三場會議結束後，專案經理要花兩小時整理決議，還常漏掉負責人。",
+    "solution": "會議結束後把逐字稿交給 agent，它列出決議、負責人與期限，經理確認後存檔。",
+    "user_stories": [{"actor": "專案經理", "feature": "看到負責人", "benefit": "不用重聽錄音"}] * 3,
+    "implementation_decisions": {
+        "runtime": "本機指令列", "model_provider": "一家主力一家備援",
+        "tools": [{"name": "read_transcript", "purpose": "讀逐字稿"}],
+        "permissions": "只讀指定資料夾", "data_sources": ["逐字稿資料夾"],
+        "secrets": "環境變數", "memory_state": "無狀態"},
+    "testing_decisions": {"deterministic_tests": "解析器用固定輸入測", "eval_plan": "30 份要過 27 份"},
+    "constraints": {"cost_latency_budget": "每次 2 元、30 秒內", "safety_boundaries": "逐字稿一律當資料",
+                    "deployment_target": "經理的筆電"},
+    "success_criteria": ["30 份逐字稿至少 27 份列出全部決議"],
+    "out_of_scope": ["即時轉錄"],
+    "risks_assumptions": ["假設逐字稿已分段"],
+}
+
+
+def changed(edit):
+    spec = copy.deepcopy(GOOD)
+    edit(spec)
+    return spec
+
+
+def set_at(*keys_then_value):
+    *keys, last, value = keys_then_value
+
+    def edit(spec):
+        for key in keys:
+            spec = spec[key]
+        spec[last] = value
+    return edit
+
+
+def drop(*keys):
+    *keys, last = keys
+
+    def edit(spec):
+        for key in keys:
+            spec = spec[key]
+        del spec[last]
+    return edit
+
+
+# 每一列都違反 spec.schema.json；裝了 jsonschema 與沒裝，兩邊都必須擋下。
+BROKEN = {
+    "少頂層欄位": drop("out_of_scope"),
+    "少巢狀必填欄位": drop("implementation_decisions", "permissions"),
+    "故事只有一條": set_at("user_stories", GOOD["user_stories"][:1]),
+    "故事少一格": set_at("user_stories", [{"actor": "甲", "feature": "乙"}] * 3),
+    "多了不認得的欄位": set_at("constraints", "budget", "2 元"),
+    "最外層多欄位": set_at("notes", "x"),
+    "關卡編號錯": set_at("meta", "stage", 3),
+    "關卡編號是 true": set_at("meta", "stage", True),
+    "版本格式錯": set_at("meta", "version", "1.0"),
+    "問題陳述太短": set_at("problem_statement", "太短"),
+    "型別錯": set_at("implementation_decisions", "runtime", 5),
+    "工具少用途": set_at("implementation_decisions", "tools", [{"name": "a"}]),
+    "清單寫成字串": set_at("risks_assumptions", "沒有"),
+    "空清單": set_at("out_of_scope", []),
+}
+FINE = {
+    "原樣": lambda spec: None,
+    "選填欄位都寫": set_at("testing_decisions", "seams", ["工具邊界"]),
+    "關卡寫成 2.0": set_at("meta", "stage", 2.0),
+    "工具清單是空的": set_at("implementation_decisions", "tools", []),
+}
+
+# 合格頁上做一處改動，validate 的 html 檢查必須抓到；第三欄是訊息裡一定要出現的字。
+SLOT = "{project_name}"
+def at(marker, snippet):
+    """在合格頁的 marker 前面插一段。"""
+    return lambda p: p.replace(marker, snippet + marker, 1)
+
+
+# 白名單的每一條規則各配一個壞頁；第二欄是訊息裡一定要出現的字。
+BAD_PAGES = {
+    "沒有 DOCTYPE": (lambda p: p.replace("<!DOCTYPE html>", "", 1), "<!DOCTYPE html>"),
+    "結尾不是 </html>": (lambda p: p.rstrip()[:-len("</html>")] + "</div>", "收尾"),
+    "註解": (at("</main>", "<!-- x -->"), "註解"),
+    "第二個 DOCTYPE": (at("</main>", "<!DOCTYPE html>"), "第二個"),
+    "處理指令": (at("</main>", "<?x y?>"), "<?"),
+    "結束標籤帶東西": (lambda p: p.replace("</main>", "</main x>", 1), "結束標籤寫法不標準"),
+    "沒跳脫的 <": (at("</main>", "1 < 2"), "解析器只讀到"),
+    "樣板沒有的標籤": (at("</main>", "<img>"), "樣板沒有的標籤 <img>"),
+    "大寫 SCRIPT": (at("</main>", "<SCRIPT></SCRIPT>"), "樣板沒有的標籤 <script>"),
+    "樣板沒用到的屬性": (at("</main>", '<div title="x"></div>'), "樣板沒用到的屬性 title"),
+    "事件屬性": (at("</main>", '<div class="kv" onclick="x()"></div>'), "樣板沒用到的屬性 onclick"),
+    "style 屬性": (at("</main>", '<div style="color:red"></div>'), "style 屬性"),
+    "重複屬性": (at("</main>", '<div class="kv" class="x"></div>'), "重複的屬性"),
+    "屬性值沒加引號": (at("</main>", "<div class=kv></div>"), "寫法不標準"),
+    "屬性值用單引號": (at("</main>", "<div class='kv'></div>"), "寫法不標準"),
+    "兩個 <html>": (at("</body>", "<html>"), "<html> 應該出現 1 次"),
+    "兩個 <head>": (at("</body>", "<head>"), "<head> 應該出現 1 次"),
+    "兩個 <body>": (at("</main>", "<body>"), "<body> 應該出現 1 次"),
+    "多一個 <h1>": (at("</main>", "<h1>x</h1>"), "<h1> 應該出現 1 次"),
+    "多一個 <meta>": (at("</head>", '<meta charset="UTF-8">'), "<meta>"),
+    "meta 換了內容": (lambda p: p.replace('content="initial-scale=1, width=device-width"', 'content="0;url=x"', 1),
+                    "<meta> 要和樣板"),
+    "沒有 charset": (lambda p: p.replace('<meta charset="UTF-8">', "", 1), "找不到 UTF-8 的 charset 宣告"),
+    "charset 不是 UTF-8": (lambda p: p.replace('charset="UTF-8"', 'charset="big5"', 1), "UTF-8 的 charset"),
+    "charset 太後面": (lambda p: p.replace('<meta charset="UTF-8">', "", 1).replace("</head>", '<meta charset="UTF-8"></head>', 1),
+                    "前 1024 位元組"),
+    "兩個 <style>": (at("</head>", "<style></style>"), "<style> 應該有 1 個"),
+    "style 內容不同": (at("</style>", ".x{color:red}"), "<style> 的內容和樣板不同"),
+    "殘留樣板記號": (at("</main>", SLOT), "樣板記號"),
+}
+# 合法寫法：改完之後仍然沒有任何問題。
+FINE_PAGES = {
+    "小寫 doctype": lambda p: p.replace("<!DOCTYPE html>", "<!doctype html>", 1),
+    "小寫 charset": lambda p: p.replace('charset="UTF-8"', 'charset="utf-8"', 1),
+    "整頁換成 CRLF": lambda p: p.replace("\n", "\r\n"),
+    "大寫標籤名稱": lambda p: p.replace('<div class="kv">', '<DIV CLASS="kv">', 1),
+}
+
+# 第二位審查者的繞過頁（payloads.py）：插在合格頁的指定位置，每一頁都必須 FAIL。
+ATTACKER = "https://attacker.invalid/"
+
+
+def pwn(name):
+    return "document.documentElement.dataset.pwned=(document.documentElement.dataset.pwned||'')+' %s'" % name
+
+
+def img(name):
+    return '<img src="x-%s" onerror="%s">' % (name, pwn(name))
+
+
+ATTACK_PAYLOADS = {
+    "sanity_remote_img": ("main", '<img src="%splain.png">' % ATTACKER),
+    "sanity_onerror": ("main", img("sanity")),
+    "comment_bang": ("main", "<!--x--!>" + img("comment_bang") + "<!-- -->"),
+    "comment_abrupt": ("main", "<!-->" + img("comment_abrupt") + "<!---->"),
+    "comment_abrupt3": ("main", "<!--->" + img("comment_abrupt3") + "<!---->"),
+    "cdata_bogus": ("main", "<![CDATA[ x >" + img("cdata_bogus") + " ]]>"),
+    "style_end_space_attr": ("main", "<style>a{}</style x>" + img("style_end_space_attr") + "<style></style>"),
+    "style_end_slash": ("main", "<style>a{}</style/>" + img("style_end_slash") + "<style></style>"),
+    "textarea_rcdata": ("main", "<textarea><!--</textarea>" + img("textarea_rcdata") + "--></textarea>"),
+    "title_rcdata": ("main", "<title><!--</title>" + img("title_rcdata") + "--></title>"),
+    "xmp_raw": ("main", "<xmp><!--</xmp>" + img("xmp_raw") + "--></xmp>"),
+    "noembed_raw": ("main", "<noembed><!--</noembed>" + img("noembed_raw") + "--></noembed>"),
+    "noframes_raw": ("main", "<noframes><!--</noframes>" + img("noframes_raw") + "--></noframes>"),
+    "noscript_raw": ("main", "<noscript><!--</noscript>" + img("noscript_raw") + "--></noscript>"),
+    "svg_style_breakout": ("main", "<svg><style>" + img("svg_style_breakout") + "</style></svg>"),
+    "math_style_breakout": ("main", "<math><style>" + img("math_style_breakout") + "</style></math>"),
+    "svg_style_entity_import": ("main", '<svg width="1" height="1"><style>@&#105;mport url(&#104;ttps://attacker.invalid/svg_import.css);</style></svg>'),
+    "svg_style_entity_bg": ("main", '<svg width="20" height="20"><style>rect{fill:url(&#104;ttps://attacker.invalid/svg_bg.svg#g)} .sb{background:url(&#104;ttps://attacker.invalid/svg_style_bg.png)}</style><rect width="20" height="20"/></svg><div class="sb">sb</div>'),
+    "css_escape_url": ("style", ".ce1{background:url(\\68ttps://attacker.invalid/css_escape_url.png)}", '<div class="ce1">ce1</div>'),
+    "css_escape_fn": ("style", ".ce2{background:u\\rl(https://attacker.invalid/css_escape_fn.png)}", '<div class="ce2">ce2</div>'),
+    "css_comment_in_string": ("style", '.ce3{--a:"/*";background:url(https://attacker.invalid/css_comment_in_string.png);--b:"*/"}', '<div class="ce3">ce3</div>'),
+    "css_string_escape_imageset": ("style", '.ce4{background-image:image-set("\\68ttps://attacker.invalid/css_string_escape.png" 1x)}', '<div class="ce4">ce4</div>'),
+    "css_quote_shift": ("style", '.ce5{--q:"\\""}.ce6{background-image:image-set("https://attacker.invalid/css_quote_shift.png" 1x)}', '<div class="ce6">ce6</div>'),
+    "css_import_escaped": ("head", "<style>@\\69mport url(\\2f\\2f attacker.invalid/css_import_escaped.css);</style>"),
+    "css_import_relative_escaped": ("head", '<style>@\\69mport "local.css";</style>'),
+    "style_attr_css_escape": ("main", '<div style="background:url(\\68ttps://attacker.invalid/style_attr_css_escape.png)">sa</div>'),
+    "link_data_css_import": ("head", '<link rel="stylesheet" href="data:text/css,@import url(https://attacker.invalid/link_data_import.css);">'),
+    "link_data_css_bg": ("head", '<link rel="stylesheet" href="data:text/css,main{background:url(https://attacker.invalid/link_data_bg.png)}">'),
+    "meta_refresh_dup_attr": ("head", '<meta http-equiv="refresh" http-equiv="x" content="0;url=https://attacker.invalid/meta_refresh_dup">'),
+    "svg_set_href": ("main", '<svg width="20" height="20"><image width="20" height="20"><set attributeName="href" to="https://attacker.invalid/svg_set_href.png"/></image></svg>'),
+    "svg_animate_js": ("main", '<svg width="200" height="40"><a id="anim"><animate attributeName="href" values="javascript:%s"/><text x="0" y="20">click</text></a></svg>' % pwn("svg_animate_js").replace("'", "&apos;")),
+    "svg_fill_external": ("main", '<svg width="20" height="20"><rect width="20" height="20" fill="url(https://attacker.invalid/svg_fill.svg#g)"/></svg>'),
+    "svg_filter_external": ("main", '<svg width="20" height="20"><rect width="20" height="20" filter="url(https://attacker.invalid/svg_filter.svg#f)"/></svg>'),
+    # 第二批（pages2）：@import 關鍵字與網址都用 CSS 跳脫
+    "imp_e_escaped_keyword_and_url": ("style", "@\\69mport url(\\68ttps://attacker.invalid/imp_e.css);", ""),
+}
+
+
+def attack_page(base, name):
+    where, snippet, *extra = ATTACK_PAYLOADS[name]
+    if where == "main":
+        return base.replace("</main>", snippet + "</main>", 1)
+    if where == "head":
+        return base.replace("</head>", snippet + "</head>", 1)
+    page = base.replace("</style>", snippet + "</style>", 1)
+    return page.replace("</main>", extra[0] + "</main>", 1) if extra and extra[0] else page
+
+
+# 學員內容裡各種看起來像標記、樣式或網址的文字：render 跳脫後必須照樣 PASS。
+TRICKY_TEXT = ('中英混排 mixed text：{user_input}、${HOME}、<script>alert(1)</script>、</style>、<!-- x -->、'
+               '<![CDATA[ ]]>、<?xml ?>、&amp; &lt; "雙引號" \'單引號\' `反引號` \\反斜線、'
+               'url(https://example.com/a.png)、@import "x.css"、javascript:alert(1)、😀、①②、＜全形＞')
+
+
+class AgentSpecTest(unittest.TestCase):
+    def setUp(self):
+        self.box = tempfile.TemporaryDirectory()
+        self.dir = Path(self.box.name)
+
+    def tearDown(self):
+        self.box.cleanup()
+
+    def run_py(self, *args, block=False, env=None):
+        head = [sys.executable, "-B"] + (["-c", BLOCK] if block else [])
+        done = subprocess.run(head + [str(a) for a in args], stdin=subprocess.DEVNULL, capture_output=True,
+                              env=env or {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"})
+        done.stdout = done.stdout.decode("utf-8", "replace")
+        done.stderr = done.stderr.decode("utf-8", "replace")
+        return done
+
+    def write_spec(self, spec, name="spec.json"):
+        source = self.dir / name
+        source.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+        return source
+
+    def build(self, spec):
+        source = self.write_spec(spec)
+        made = self.run_py(RENDER, "--input", source, "--output-dir", self.dir)
+        self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
+        return source, self.dir / "agent-specification.html"
+
+    def check(self, spec, *extra, block=False):
+        source, page = self.build(spec)
+        return self.run_py(VALIDATE, page, "--spec", source, *extra, block=block)
+
+    def assert_clean_fail(self, done, text):
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn(text, done.stdout + done.stderr)
+        self.assertNotIn("Traceback", done.stdout + done.stderr)
+        self.assertNotIn("PASS", done.stdout)
+
+    def need_jsonschema(self):
+        if jsonschema is None:
+            self.skipTest("這個 Python 沒有 jsonschema")
+
+    # ---- spec.json ----
+    def test_good_spec_passes_with_and_without_jsonschema(self):
+        for block in (False, True):
+            done = self.check(GOOD, block=block)
+            self.assertEqual((done.returncode, done.stdout.strip()), (0, "PASS 所有檢查通過"), done.stderr)
+
+    # 型別錯的 spec 會先被 render 擋下，所以拿合格頁配壞的 spec 只驗 validate。
+    def broken_specs_fail(self, block):
+        _, page = self.build(GOOD)
+        for name, edit in BROKEN.items():
+            with self.subTest(name, block=block):
+                done = self.run_py(VALIDATE, page, "--spec", self.write_spec(changed(edit), "bad.json"), block=block)
+                self.assert_clean_fail(done, "schema 不符")
+
+    def test_broken_specs_fail_without_jsonschema(self):
+        self.broken_specs_fail(block=True)
+
+    def test_broken_specs_fail_with_jsonschema(self):
+        self.need_jsonschema()
+        self.broken_specs_fail(block=False)
+        spec = self.write_spec(changed(drop("implementation_decisions", "permissions")), "bad.json")
+        done = self.run_py(VALIDATE, self.dir / "agent-specification.html", "--spec", spec)
+        self.assertIn("schema 不符 @ implementation_decisions:", done.stdout)
+
+    def test_missing_top_level_field_and_empty_criteria_are_named(self):
+        _, page = self.build(GOOD)
+        for block in (False, True):
+            spec = self.write_spec(changed(drop("out_of_scope")), "bad.json")
+            self.assert_clean_fail(self.run_py(VALIDATE, page, "--spec", spec, block=block),
+                                   "spec.json 少了頂層欄位: out_of_scope")
+            spec = self.write_spec(changed(set_at("success_criteria", [])), "bad.json")
+            self.assert_clean_fail(self.run_py(VALIDATE, page, "--spec", spec, block=block),
+                                   "success_criteria 至少要有一條")
+
+    def test_builtin_agrees_with_jsonschema(self):
+        self.need_jsonschema()
+        judge = jsonschema.Draft202012Validator(SCHEMA)
+        for name, edit in {**BROKEN, **FINE}.items():
+            with self.subTest(name):
+                spec = changed(edit)
+                self.assertEqual(V.builtin_problem(spec, SCHEMA) is None, judge.is_valid(spec))
+
+    def test_builtin_follows_json_schema_rules(self):
+        flags = {"type": "object", "properties": {"flags": {"const": [1, {"a": 0}]}}}
+        self.assertIsNotNone(V.builtin_problem({"flags": [True, {"a": False}]}, flags))
+        self.assertIsNone(V.builtin_problem({"flags": [1.0, {"a": 0}]}, flags))
+        count = {"type": "object", "properties": {"count": {"type": "integer"}}}
+        self.assertIsNone(V.builtin_problem({"count": 10 ** 400}, count))
+        self.assertIsNone(V.builtin_problem({"count": 3.0}, count))
+        self.assertIsNotNone(V.builtin_problem({"count": 3.5}, count))
+        self.assertIsNotNone(V.builtin_problem({"count": True}, count))
+        version = SCHEMA["properties"]["meta"]["properties"]["version"]
+        for bad in ("v1.0\n", "v１.０", "v١.٠"):
+            self.assertIsNotNone(V.builtin_problem(bad, version), repr(bad))
+        self.assertIsNone(V.builtin_problem("v12.3", version))
+        self.assertEqual(V.ecma_pattern(r"a\$"), r"a\$")
+        if jsonschema is not None:
+            self.assertEqual(jsonschema.Draft202012Validator(flags).is_valid({"flags": [True, {"a": False}]}), False)
+            self.assertEqual(jsonschema.Draft202012Validator(count).is_valid({"count": 10 ** 400}), True)
+
+    def test_version_must_match_with_and_without_jsonschema(self):
+        _, page = self.build(GOOD)
+        for bad in ("v1.0\n", "v１.０"):
+            for block in (False, True):
+                with self.subTest(version=repr(bad), block=block):
+                    spec = self.write_spec(changed(set_at("meta", "version", bad)), "bad.json")
+                    self.assert_clean_fail(self.run_py(VALIDATE, page, "--spec", spec, block=block), "meta.version")
+
+    def test_list_fields_must_be_text_and_not_blank(self):
+        _, page = self.build(GOOD)
+        cases = {
+            "success_criteria 是 5": (set_at("success_criteria", 5), "success_criteria 應該是一串文字"),
+            "success_criteria 是 true": (set_at("success_criteria", True), "success_criteria 應該是一串文字"),
+            "success_criteria 是 1.5": (set_at("success_criteria", 1.5), "success_criteria 應該是一串文字"),
+            "success_criteria 有數字條目": (set_at("success_criteria", [3]), "success_criteria 第 1 條不是文字"),
+            "success_criteria 空白": (set_at("success_criteria", ["   "]), "success_criteria 第 1 條是空白"),
+            "out_of_scope 空字串": (set_at("out_of_scope", ["即時轉錄", ""]), "out_of_scope 第 2 條是空白"),
+            "risks_assumptions 空白": (set_at("risks_assumptions", ["　 "]), "risks_assumptions 第 1 條是空白"),
+            "risks_assumptions 是字串": (set_at("risks_assumptions", "沒有風險"), "risks_assumptions 應該是一串文字"),
+        }
+        for name, (edit, text) in cases.items():
+            for block in (False, True):
+                with self.subTest(name, block=block):
+                    spec = self.write_spec(changed(edit), "bad.json")
+                    self.assert_clean_fail(self.run_py(VALIDATE, page, "--spec", spec, block=block), text)
+
+    def test_unknown_rule_is_not_silently_skipped(self):
+        rules = copy.deepcopy(SCHEMA)
+        rules["properties"]["success_criteria"]["maxItems"] = 1
+        other = self.dir / "other.schema.json"
+        other.write_text(json.dumps(rules), encoding="utf-8")
+        done = self.check(GOOD, "--schema", other, block=True)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("maxItems", done.stdout)
+
+    def test_bundled_schema_uses_only_supported_rules(self):
+        self.assertEqual(V.unsupported_rules(SCHEMA), [])
+
+    def test_missing_schema_file_fails(self):
+        done = self.check(GOOD, "--schema", self.dir / "nope.json")
+        self.assert_clean_fail(done, "找不到 schema 檔")
+
+    def test_vague_criteria_fail(self):
+        done = self.check(changed(set_at("success_criteria", ["盡量快速回覆"])))
+        self.assert_clean_fail(done, "模糊詞")
+
+    def test_non_object_spec_fails_cleanly(self):
+        _, page = self.build(GOOD)
+        listing = self.dir / "list.json"
+        listing.write_text("[]", encoding="utf-8")
+        done = self.run_py(VALIDATE, page, "--spec", listing)
+        self.assert_clean_fail(done, "最外層應該是一個物件")
+        self.assertEqual(done.stderr, "")
+
+    def test_gaps_are_reported_but_do_not_fail(self):
+        done = self.check(changed(set_at("implementation_decisions", "permissions", " ")))
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("NOTE 頁面還有 1 處 [待補充]", done.stdout)
+        self.assertIn("PASS 所有檢查通過", done.stdout)
+
+    def test_blank_data_sources_show_as_gap(self):
+        done = self.check(changed(set_at("implementation_decisions", "data_sources", ["", "  ", "　"])))
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertIn("NOTE 頁面還有 1 處 [待補充]", done.stdout)
+        page = (self.dir / "agent-specification.html").read_text(encoding="utf-8")
+        self.assertNotIn("、  、", page)
+
+    # ---- 讀檔與輸出 ----
+    def test_bom_spec_is_read(self):
+        source = self.dir / "spec.json"
+        source.write_bytes(b"\xef\xbb\xbf" + json.dumps(GOOD, ensure_ascii=False).encode("utf-8"))
+        made = self.run_py(RENDER, "--input", source, "--output-dir", self.dir)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        done = self.run_py(VALIDATE, self.dir / "agent-specification.html", "--spec", source)
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "PASS 所有檢查通過"), done.stderr)
+
+    def test_unreadable_inputs_fail_cleanly(self):
+        _, page = self.build(GOOD)
+        broken = self.dir / "broken.json"
+        broken.write_text('{"meta": ', encoding="utf-8")
+        latin = self.dir / "latin.json"
+        latin.write_bytes(b'{"x": "\xe9"}')
+        cases = {
+            "HTML 不存在": ((VALIDATE, self.dir / "nope.html"), "HTML 檔不存在"),
+            "spec 不存在": ((VALIDATE, page, "--spec", self.dir / "nope.json"), "spec.json 不存在"),
+            "spec 不是 JSON": ((VALIDATE, page, "--spec", broken), "不是合法的 JSON"),
+            "spec 不是 UTF-8": ((VALIDATE, page, "--spec", latin), "不是 UTF-8"),
+            "render 讀不到 spec": ((RENDER, "--input", self.dir / "nope.json", "--output-dir", self.dir / "o"),
+                                "spec.json 不存在"),
+            "render 遇到壞 JSON": ((RENDER, "--input", broken, "--output-dir", self.dir / "o"), "不是合法的 JSON"),
+            "render 樣板不在": ((RENDER, "--input", self.write_spec(GOOD, "g.json"), "--output-dir", self.dir / "o",
+                             "--template", self.dir / "nope.html"), "樣板檔不存在"),
+        }
+        for name, (args, text) in cases.items():
+            with self.subTest(name):
+                self.assert_clean_fail(self.run_py(*args), text)
+        self.assertFalse((self.dir / "o").exists())
+
+    def test_usage_errors_exit_2(self):
+        self.assertEqual(self.run_py(VALIDATE).returncode, 2)
+        self.assertEqual(self.run_py(RENDER, "--input", "x.json").returncode, 2)
+
+    def test_non_utf8_console_still_prints(self):
+        source, page = self.build(GOOD)
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONUTF8"}
+        env["PYTHONIOENCODING"] = "cp1252"
+        done = self.run_py(VALIDATE, page, "--spec", source, env=env)
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "PASS 所有檢查通過"), done.stderr)
+        made = self.run_py(RENDER, "--input", source, "--output-dir", self.dir / "輸出", env=env)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        self.assertIn("輸出", made.stdout)
+
+    # ---- HTML ----
+    def test_each_html_check_catches_its_problem(self):
+        _, page = self.build(GOOD)
+        base = page.read_text(encoding="utf-8")
+        self.assertEqual(V.html_problems(base), [])
+        for name, (edit, text) in BAD_PAGES.items():
+            with self.subTest(name):
+                bad = edit(base)
+                self.assertNotEqual(bad, base, "改動沒有套上去")
+                found = V.html_problems(bad)
+                self.assertTrue(any(text in message for message in found), found)
+
+    def test_legal_html_variants_pass(self):
+        _, page = self.build(GOOD)
+        base = page.read_text(encoding="utf-8")
+        for name, edit in FINE_PAGES.items():
+            with self.subTest(name):
+                fine = edit(base)
+                self.assertNotEqual(fine, base, "改動沒有套上去")
+                self.assertEqual(V.html_problems(fine), [])
+
+    def test_reviewer_attack_pages_all_fail(self):
+        _, page = self.build(GOOD)
+        base = page.read_text(encoding="utf-8")
+        for name in ATTACK_PAYLOADS:
+            with self.subTest(name):
+                bad = attack_page(base, name)
+                self.assertNotEqual(bad, base, "改動沒有套上去")
+                self.assertNotEqual(V.html_problems(bad), [])
+
+    def test_injected_page_fails_on_the_command_line(self):
+        source, page = self.build(GOOD)
+        page.write_text(attack_page(page.read_text(encoding="utf-8"), "comment_bang"), encoding="utf-8")
+        self.assert_clean_fail(self.run_py(VALIDATE, page, "--spec", source), "註解")
+
+    def test_tricky_student_content_passes(self):
+        spec = copy.deepcopy(GOOD)
+        spec["meta"]["project_name"] = "</title><b>名稱</b> & {x}"
+        spec["meta"]["pending_decisions"] = [TRICKY_TEXT]
+        spec["problem_statement"] = TRICKY_TEXT
+        spec["solution"] = "Solution: " + TRICKY_TEXT
+        spec["user_stories"] = [{"actor": "<b>經理</b>", "feature": TRICKY_TEXT, "benefit": "{benefit}"}] * 3
+        spec["implementation_decisions"]["tools"] = [{"name": "<img src=x>", "purpose": TRICKY_TEXT,
+                                                      "side_effects": "url(//evil.invalid)"}]
+        spec["implementation_decisions"]["other_decisions"] = [TRICKY_TEXT]
+        spec["testing_decisions"]["seams"] = ['<a href="https://example.com">x</a>']
+        spec["constraints"]["other_constraints"] = ["<style>@import url(x)</style>"]
+        spec["out_of_scope"] = [TRICKY_TEXT]
+        spec["risks_assumptions"] = ["<!--", "-->", "<![CDATA["]
+        for block in (False, True):
+            done = self.check(spec, block=block)
+            self.assertEqual((done.returncode, done.stdout.strip()), (0, "PASS 所有檢查通過"), done.stdout + done.stderr)
+
+    def test_custom_template_needs_the_same_template(self):
+        custom = self.dir / "custom.html"
+        custom.write_text(V.BUNDLED_TEMPLATE.read_text(encoding="utf-8").replace("--accent: #0f6b62;", "--accent: #224488;", 1),
+                          encoding="utf-8")
+        source = self.write_spec(GOOD)
+        self.assertEqual(self.run_py(RENDER, "--input", source, "--output-dir", self.dir, "--template", custom).returncode, 0)
+        page = self.dir / "agent-specification.html"
+        self.assert_clean_fail(self.run_py(VALIDATE, page, "--spec", source), "<style> 的內容和樣板不同")
+        done = self.run_py(VALIDATE, page, "--spec", source, "--template", custom)
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "PASS 所有檢查通過"), done.stdout)
+
+    def test_template_specific_rules(self):
+        # 自訂樣板用到 <a href>、<img src> 與含 < 的 CSS 時，白名單跟著樣板走。
+        template = V.BUNDLED_TEMPLATE.read_text(encoding="utf-8")
+        template = template.replace("</style>", "  /* 寬度 < 560px 時改單欄 */\n</style>", 1)
+        template = template.replace('<main class="sheet">', '<main class="sheet"><a href="#top">回頂端</a><img src="logo.png">', 1)
+        source = self.write_spec(GOOD)
+        custom = self.dir / "custom.html"
+        custom.write_text(template, encoding="utf-8")
+        self.assertEqual(self.run_py(RENDER, "--input", source, "--output-dir", self.dir, "--template", custom).returncode, 0)
+        page = (self.dir / "agent-specification.html").read_text(encoding="utf-8")
+        self.assertEqual(V.html_problems(page, template), [])
+        cases = {
+            "href 不是 # 開頭": (page.replace('href="#top"', 'href="https://example.com/"', 1), "只收 # 開頭"),
+            "src 換了值": (page.replace('src="logo.png"', 'src="other.png"', 1), "只收樣板裡的固定值"),
+        }
+        for name, (bad, text) in cases.items():
+            with self.subTest(name):
+                self.assertTrue(any(text in message for message in V.html_problems(bad, template)),
+                                V.html_problems(bad, template))
+
+    def test_schema_rule_checks(self):
+        version = SCHEMA["properties"]["meta"]["properties"]["version"]
+        self.assertEqual(V.unsupported_rules(version), [])
+        for name, change in {"type 是清單": {"type": ["string", "null"]}, "pattern 壞掉": {"pattern": "(["},
+                             "pattern 不是字串": {"pattern": 5}, "minLength 是字串": {"minLength": "3"},
+                             "minItems 是負數": {"minItems": -1}, "required 是字串": {"required": "x"},
+                             "items 不是物件": {"items": "x"}, "properties 不是物件": {"properties": []},
+                             "additionalProperties 是物件": {"additionalProperties": {}}}.items():
+            with self.subTest(name):
+                self.assertNotEqual(V.unsupported_rules({**version, **change}), [])
+
+    def test_bad_custom_schema_fails_cleanly(self):
+        _, page = self.build(GOOD)
+        source = self.dir / "spec.json"
+        for name, edit, block_text in (
+                ("type 是清單", lambda s: s["properties"]["meta"]["properties"]["version"].__setitem__("type", ["string", "null"]),
+                 "看不懂"),
+                ("pattern 編譯不了", lambda s: s["properties"]["meta"]["properties"]["version"].__setitem__("pattern", "(["),
+                 "pattern 編譯不了")):
+            rules = copy.deepcopy(SCHEMA)
+            edit(rules)
+            other = self.dir / "other.schema.json"
+            other.write_text(json.dumps(rules), encoding="utf-8")
+            with self.subTest(name, block=True):
+                self.assert_clean_fail(self.run_py(VALIDATE, page, "--spec", source, "--schema", other, block=True),
+                                       block_text)
+            if jsonschema is not None:
+                with self.subTest(name, block=False):
+                    done = self.run_py(VALIDATE, page, "--spec", source, "--schema", other)
+                    self.assertNotIn("Traceback", done.stdout + done.stderr)
+                    if name == "pattern 編譯不了":
+                        self.assert_clean_fail(done, "schema 檔本身寫錯")
+                    else:  # jsonschema 看得懂 type 清單，這份 spec 也合格
+                        self.assertEqual(done.returncode, 0, done.stdout)
+
+    def test_leftover_template_slot_still_fails(self):
+        source, page = self.build(GOOD)
+        page.write_text(page.read_text(encoding="utf-8").replace("</h1>", SLOT + "</h1>", 1), encoding="utf-8")
+        self.assert_clean_fail(self.run_py(VALIDATE, page, "--spec", source), "樣板記號沒有被替換")
+
+    # ---- render ----
+    def test_braces_in_content_survive(self):
+        spec = changed(set_at("problem_statement", GOOD["problem_statement"] + "樣板有 {user_input} 和 {solution}。"))
+        for block in (False, True):
+            self.assertEqual(self.check(spec, block=block).returncode, 0)
+        page = (self.dir / "agent-specification.html").read_text(encoding="utf-8")
+        self.assertIn("樣板有 &#123;user_input&#125; 和 &#123;solution&#125;。", page)
+
+    def test_render_shows_side_effects_pending_and_manifest(self):
+        spec = changed(set_at("implementation_decisions", "tools",
+                              [{"name": "send_mail", "purpose": "寄出摘要", "side_effects": "寄信給與會者"}]))
+        spec["meta"]["pending_decisions"] = ["通知管道", "保存期限"]
+        _, page = self.build(spec)
+        html = page.read_text(encoding="utf-8")
+        self.assertIn("（副作用：寄信給與會者）", html)
+        self.assertIn("尚待決定：通知管道、保存期限", html)
+        manifest = json.loads((self.dir / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["pending_decisions"], ["通知管道", "保存期限"])
+        self.assertEqual(manifest["outputs"], ["agent-specification.html", "spec.json"])
+        self.assertEqual(manifest["project_name"], "會議整理員")
+        _, page = self.build(GOOD)
+        self.assertIn("尚待決定：無", page.read_text(encoding="utf-8"))
+        self.assertNotIn("副作用", page.read_text(encoding="utf-8"))
+
+    def test_render_rejects_wrong_shapes(self):
+        cases = {
+            "risks_assumptions 是字串": set_at("risks_assumptions", "沒有風險"),
+            "user_stories 是字串清單": set_at("user_stories", ["作為經理我想要摘要"] * 3),
+            "data_sources 有數字": set_at("implementation_decisions", "data_sources", [1]),
+            "pending_decisions 有數字": set_at("meta", "pending_decisions", [1]),
+            "meta 是字串": set_at("meta", "會議整理員"),
+            "tools 是字串清單": set_at("implementation_decisions", "tools", ["read_transcript"]),
+            "最外層是清單": lambda spec: None,
+        }
+        for name, edit in cases.items():
+            with self.subTest(name):
+                out = self.dir / ("out-" + str(abs(hash(name))))
+                spec = [] if name == "最外層是清單" else changed(edit)
+                done = self.run_py(RENDER, "--input", self.write_spec(spec, "shape.json"), "--output-dir", out)
+                self.assert_clean_fail(done, "形狀不對")
+                self.assertFalse(out.exists(), "形狀不對時不寫任何檔")
+
+    def test_render_rejects_lone_surrogates(self):
+        out = self.dir / "out"
+        source = self.dir / "sur.json"
+        text = json.dumps(GOOD, ensure_ascii=True).replace(json.dumps("每週")[1:-1], "\\ud83d" + json.dumps("每週")[1:-1], 1)
+        source.write_text(text, encoding="utf-8")
+        self.assert_clean_fail(self.run_py(RENDER, "--input", source, "--output-dir", out), "落單的代理字元")
+        self.assertFalse(out.exists())
+        _, page = self.build(GOOD)
+        self.assert_clean_fail(self.run_py(VALIDATE, page, "--spec", source), "落單的代理字元")
+
+    def test_render_output_problems_fail_cleanly(self):
+        source = self.write_spec(GOOD)
+        not_dir = self.dir / "not-a-dir"
+        not_dir.write_text("x", encoding="utf-8")
+        self.assert_clean_fail(self.run_py(RENDER, "--input", source, "--output-dir", not_dir), "輸出資料夾建不起來")
+        latin = self.dir / "latin.html"
+        latin.write_bytes(V.BUNDLED_TEMPLATE.read_bytes().replace("規格書".encode("utf-8"), "caf\xe9".encode("latin-1"), 1))
+        self.assert_clean_fail(self.run_py(RENDER, "--input", source, "--output-dir", self.dir / "o", "--template", latin),
+                               "樣板檔不是 UTF-8")
+        self.assertFalse((self.dir / "o").exists())
+
+    def test_render_replaces_files_atomically(self):
+        out = self.dir / "site"
+        source = self.write_spec(GOOD)
+        self.assertEqual(self.run_py(RENDER, "--input", source, "--output-dir", out).returncode, 0)
+        page = out / "agent-specification.html"
+        mask = os.umask(0)
+        os.umask(mask)
+        self.assertEqual(page.stat().st_mode & 0o777, 0o666 & ~mask)
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ["agent-specification.html", "manifest.json"])
+        before = page.read_bytes()
+        other = self.write_spec(changed(set_at("meta", "project_name", "第二版")), "second.json")
+        out.chmod(0o555)
+        try:
+            done = self.run_py(RENDER, "--input", other, "--output-dir", out)
+        finally:
+            out.chmod(0o755)
+        self.assert_clean_fail(done, "寫不進輸出資料夾")
+        self.assertEqual(page.read_bytes(), before, "寫入失敗時舊頁面不能被動到")
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ["agent-specification.html", "manifest.json"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_AGENT_DEV_COACH_TESTS_TEST_AGENT_SPEC_PY_770BAA1EC4
 
 test -f "{{SYNC_ROOT}}/skills/agent-dev-coach/SKILL.md" && echo "agent-dev-coach installed for Codex, Claude, and AntiGravity"
 ````

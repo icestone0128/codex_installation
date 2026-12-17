@@ -4,7 +4,7 @@
 >
 > 上游來源：`mattpocock/skills`
 >
-> 整合基線：`26fa27ad68141638ee4bc87a99b37dbca79a13da`（2026-12-11）
+> 整合基線：`61703f8f71d668e40369940cc95e0d758d02e67b`（2026-12-17）
 >
 > 授權：MIT；原始授權文字已包含在 `engineering-methods` package
 >
@@ -53,10 +53,10 @@ skill 保留上游 ID，方便追蹤更新。
 
 ## 未直接安裝的上游項目
 
-本套件的 manifest 追蹤上游全部 40 個 skill 目錄，但下列 13 個不進正式套件（上游的 `deprecated/` 目錄只剩一份說明此分類已清空的 README，`personal/` 目錄已移除）：
+本套件的 manifest 追蹤上游全部 39 個 skill 目錄，但下列 12 個不進正式套件（上游的 `deprecated/` 目錄只剩一份說明此分類已清空的 README，`personal/` 目錄已移除）：
 
-- `in-progress/` 9 個（`chief-of-staff`、`claude-handoff`、`loop-me`、`perfect-docs`、`setup-ts-deep-modules`、`software-factory`、`writing-beats`、`writing-fragments`、`writing-shape`）：尚未穩定，不加入全域觸發面。
-- `misc/` 4 個（`git-guardrails-claude-code`、`migrate-to-shoehorn`、`scaffold-exercises`、`setup-pre-commit`）：不屬於本工程方法核心或為單一工具專屬腳本。
+- `in-progress/` 9 個（`claude-handoff`、`ea`〔2026-12-15 前叫 `chief-of-staff`〕、`loop-me`、`perfect-docs`、`setup-ts-deep-modules`、`software-factory`、`writing-beats`、`writing-fragments`、`writing-shape`）：尚未穩定，不加入全域觸發面。
+- `misc/` 3 個（`git-guardrails-claude-code`、`migrate-to-shoehorn`、`scaffold-exercises`；`setup-pre-commit` 已由上游刪除，本套件從未安裝）：不屬於本工程方法核心或為單一工具專屬腳本。
 
 完整來源路徑、安裝映射與排除理由位於：
 
@@ -149,6 +149,7 @@ python3 "{{SYNC_ROOT}}/skills/engineering-methods/scripts/verify_suite.py" \
 
 - manifest 的 27 個安裝目標全部存在。
 - 每個 `SKILL.md` 名稱、描述與上游 baseline 完整。
+- manifest、整合對照表與授權檔寫的基線 commit 相同，對照表沒有漏列 manifest 裡的項目。
 - 每個 package 有 Codex UI metadata。
 - Codex、Claude、AntiGravity 原生入口解析到同一共用主版本。
 - 沒有殘留的退役 skill 或檔案（見〈從舊版升級〉）。
@@ -175,7 +176,7 @@ name: engineering-methods
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/ask-matt/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when asking which engineering workflow fits or planning a large, foggy effort."
 ---
@@ -249,7 +250,9 @@ context pressure erase unrecorded decisions.
   tickets and hands the result to `$to-spec`; it does not build by default.
   Reserve it for work too big for one session, not a feature whose scope is
   already clear. Skip `$to-spec` and go straight to `$implement` only when the
-  map shows the effort was small after all.
+  map shows the effort was small after all. When a running session turns out to
+  be such an effort, write a `$handoff` aimed at `$wayfinder` and chart the map
+  from it in a fresh session.
 - Architecture friction: `$improve-codebase-architecture`. It surveys
   deepening opportunities and tells the user which skill to run next
   (usually `$grill-with-docs`); the user starts it.
@@ -491,7 +494,7 @@ cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/integration-map.md" <
 # Upstream Integration Map
 
 Source repository: `https://github.com/mattpocock/skills`
-Baseline commit: `26fa27ad68141638ee4bc87a99b37dbca79a13da` (`2026-12-11`)
+Baseline commit: `61703f8f71d668e40369940cc95e0d758d02e67b` (`2026-12-17`)
 License: MIT, Copyright (c) 2026 Matt Pocock
 
 ## Installed Suite
@@ -502,13 +505,13 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 | Local skill | Upstream path | Category | Invocation | Local adaptation summary |
 | :--- | :--- | :--- | :--- | :--- |
 | `engineering-methods` | `skills/engineering/ask-matt` | engineering | user | Renamed to a neutral router; includes `PHASE-BOUNDARIES.md` (with upstream's ordered five-question decision at a phase boundary: continue, clear, hand off only when the work travels, delegate, compact last), upstream checker, suite verifier, and update workflow. |
-| `setup-engineering-methods` | `skills/engineering/setup-matt-pocock-skills` | engineering | user | Renamed; configures `AGENTS.md` and `docs/agents/*` (`GLOSSARY.md` + `CONTEXT.md` fallback) while keeping `CLAUDE.md` as `@AGENTS.md`. GitHub frontier queries read the map's `sub_issues` endpoint and filter open, unassigned, unblocked children (`issue_dependencies_summary.blocked_by`); on GitLab the issue-tracker summary points MR descriptions at `$pr`. GitLab tracker flags were checked against glab 1.138 `--help` (read-only runs on a public project): `issue list -O json` but `mr list -F json`, `issue create --description-file --yes`. Triage labels are created only when missing, without `--force`, so maintainers' colours and descriptions are not overwritten. |
-| `code-review` | `skills/engineering/code-review` | engineering | model | Uses two independent review contexts (`CODING_STANDARDS.md`/`CONTRIBUTING.md` + Fowler smells vs Spec), parallel when supported or serial fallback. The change set is `git diff --merge-base <fixed-point>` together with the new files Git does not track yet (listed by `git ls-files --others --exclude-standard`), which brings uncommitted work into the review; an empty diff with only new files still counts as reviewable. Upstream's docs suggest `disableBundledSkills` against name clashes with a harness's built-in review command; not followed, because the suite installs as ordinary user skills and is always called by its own name (2026-12-11). |
+| `setup-engineering-methods` | `skills/engineering/setup-matt-pocock-skills` | engineering | user | Renamed; configures `AGENTS.md` and `docs/agents/*` (`GLOSSARY.md` + `CONTEXT.md` fallback) while keeping `CLAUDE.md` as `@AGENTS.md`. GitHub frontier queries read the map's `sub_issues` endpoint and filter open, unassigned, unblocked children (`issue_dependencies_summary.blocked_by`); on GitLab the issue-tracker summary points MR descriptions at `$pr`. GitLab tracker flags were checked against glab 1.138 `--help` (read-only runs on a public project): `issue list -O json` but `mr list -F json`, `issue create --description-file --yes`. Triage labels are created only when missing, without `--force`, so maintainers' colours and descriptions are not overwritten. Local additions (2026-12-18): list commands fetch every page (`gh issue list --limit 1000`, `glab ... -P 100` with `-p`), because both tools stop at the 30 newest entries without saying so; a `CONTEXT.md` that holds agent instructions is never treated as a glossary; an `AGENTS.md` symlink that points outside the repo is not written to without asking (upstream added and then removed a line on symlinks). |
+| `code-review` | `skills/engineering/code-review` | engineering | model | Uses two independent review contexts (`CODING_STANDARDS.md`/`CONTRIBUTING.md` + Fowler smells vs Spec), parallel when supported or serial fallback. The change set is `git diff --merge-base <fixed-point>` together with the new files Git does not track yet (listed by `git ls-files --others --exclude-standard`), which brings uncommitted work into the review; an empty diff with only new files still counts as reviewable. Upstream's docs suggest `disableBundledSkills` against name clashes with a harness's built-in review command; not followed, because the suite installs as ordinary user skills and is always called by its own name (2026-12-11). Reviewers get no word limit (upstream dropped it 2026-12-14) and run both commands from the repository root, since `git ls-files --others` in a subfolder misses new files elsewhere. |
 | `codebase-design` | `skills/engineering/codebase-design` | engineering | model | Moves `DEEPENING.md` and `DESIGN-IT-TWICE.md` under `references/`; uses `GLOSSARY.md` (`CONTEXT.md` fallback). |
 | `diagnosing-bugs` | `skills/engineering/diagnosing-bugs` | engineering | model | Adds secret redaction rules, mutation diff proof, and separates diagnosis-only requests from authorized fixes. |
 | `domain-modeling` | `skills/engineering/domain-modeling` | engineering | model | Moves `ADR-FORMAT.md` and `GLOSSARY-FORMAT.md` under `references/`; supports `GLOSSARY.md` / `GLOSSARY-MAP.md` and legacy `CONTEXT.md`. ADRs carry no Status field; when the code moves on, a new ADR records the old approach under Considered Options and the old ADR is removed only after the user approves the list (`git rm`, or the trash for an untracked file). |
 | `grill-with-docs` | `skills/engineering/grill-with-docs` | engineering | user | Composes `$grilling` and `$domain-modeling` while respecting project `AGENTS.md`. Both skills load before the first question; unnumbered questions without a recommendation, or settled terms missing from `GLOSSARY.md`, mean they were not loaded (upstream docs page, 2026-12-11). |
-| `implement` | `skills/engineering/implement` | engineering | user | Fetches ticket title first when passed a reference; gates branch, commit, push, PR, and issue-close actions on explicit user authorization. When committing is authorized it commits first, then runs `$code-review`, and puts fixes in a new commit; otherwise it reviews the uncommitted work. |
+| `implement` | `skills/engineering/implement` | engineering | user | Fetches ticket title first when passed a reference; gates branch, commit, push, PR, and issue-close actions on explicit user authorization. When committing is authorized it commits first, then runs `$code-review`, and puts fixes in a new commit; otherwise it reviews the uncommitted work. It hands `$code-review` the starting commit and the ticket, spec or written-out plan, so the review covers every commit of the run. |
 | `implement-spec` | `skills/engineering/implement-spec` | engineering | user | Works a spec's ready ticket frontier on an integration branch via worktree subagents or serial fallback, closing with `$code-review`. Keeps upstream's optional exploration sub-agent (notes in an uncommitted shared folder), implementers merging the integration tip before reporting, merge-on-completion with an immediate frontier recompute, and the draft PR after the first merge. Local additions: `<base-sha>` anchor, cycle detection, serial fallback, implementers that build each ticket with `$tdd` and its checks (as upstream does; `$implement` stays user-started and is not routed through, user decision 2026-12-04) and leave the review to one whole-spec `$code-review`, local commits under the project's commit rules (with an uncommitted serial path when the user wants no commits), research notes outside the repo, no forced resets or branch deletions (`git worktree remove` and `git branch -d` only), and separate authorization for tracker updates, pushes and PR changes. The orchestrating session hands all hands-on work to sub-agents, debugging a failed post-merge check included; only the serial fallback works in place. When a draft PR exists, its description is rewritten (closing references kept) and the two review reports are posted on it (all shown to the user and stripped of secrets first) before it is marked ready. Local additions (2026-12-12): a ticket is done only when an empty commit with an `Implement-Spec-Done: <ticket>` trailer follows its passing checks on the integration branch; merges use `--no-ff` and every ticket commit starts with `<ticket>: `; run notes outside the repo (ticket states, worktree paths, implementer reports, review stage) let a resumed run rebuild state, decide every leftover with the user before running checks, and finish half-done give-ups without reverting twice; an unexplained test skip counts as a failed check (`scripts/check_skips.py` reads JUnit XML); tickets whose checks need files Git does not track run exclusively in the main checkout, still by a sub-agent; worktrees are created by the orchestrator outside the repo and any synced folder. |
 | `improve-codebase-architecture` | `skills/engineering/improve-codebase-architecture` | engineering | user | Moves `HTML-REPORT.md` under `references/`; adds read-only exploration fallback and `GLOSSARY.md` support. |
 | `pr` | `skills/engineering/pr` | engineering | model | Shapes a PR body with an architecture visual, before/after evidence, and merge danger; moves `CREDITS.md` under `references/` and gates PR creation/edits. |
@@ -518,13 +521,13 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 | `tdd` | `skills/engineering/tdd` | engineering | model | Moves `tests.md` and `mocking.md` under `references/`; notes what each proposed seam catches and misses. |
 | `to-spec` | `skills/engineering/to-spec` | engineering | user | Routes setup to `$setup-engineering-methods`; confirms external tracker write targets. |
 | `to-tickets` | `skills/engineering/to-tickets` | engineering | user | Supports native sub-issue / blocking edges and local Markdown fallback; confirms external tracker batch writes. The ticket's Parent section is optional and names the parent issue's title with its reference. |
-| `triage` | `skills/engineering/triage` | engineering | user | Moves `AGENT-BRIEF.md` and `OUT-OF-SCOPE.md` under `references/`; confirms external tracker mutations. |
-| `wayfinder` | `skills/engineering/wayfinder` | engineering | user | Keeps `wayfinder:<type>` labels separate from triage labels, wires real IDs in a second pass, and gates branch/PR writes. |
+| `triage` | `skills/engineering/triage` | engineering | user | Moves `AGENT-BRIEF.md` and `OUT-OF-SCOPE.md` under `references/`; confirms external tracker mutations. "Unlabeled" means no state role, whatever other labels an issue has, and `$wayfinder` maps and tickets are left out. |
+| `wayfinder` | `skills/engineering/wayfinder` | engineering | user | Keeps `wayfinder:<type>` labels separate from triage labels, wires real IDs in a second pass, and gates branch/PR writes. Before calling a map done it tells apart an empty frontier with claimed or blocked tickets left, fog left under **Not yet specified**, and a finished map, which goes to `$to-spec`. |
 | `wizard` | `skills/engineering/wizard` | engineering | model | Moves `template.sh` under `scripts/template.sh`; generates interactive bash setup/migration wizards and gates repo commits. Local adaptation: the template library adds `write_secret_file`, so secrets go to the local secrets folder instead of a project `.env`. Generated scripts are checked with `shellcheck -S warning` as well as `bash -n`; the library writes `${e}[` so shellcheck's SC1087 does not fire. |
 | `grill-me` | `skills/productivity/grill-me` | productivity | user | Stateless wrapper around `$grilling`; loads it before the first question and treats unnumbered, recommendation-less questions as a sign it did not. |
 | `grilling` | `skills/productivity/grilling` | productivity | model | Round-based frontier interviewing along the decision tree with "yes"-ready recommendations; never builds without confirmation. |
-| `handoff` | `skills/productivity/handoff` | productivity | user | Writes temporary task handoffs to `$TMPDIR`/`/tmp`; never creates, edits or overwrites root `HANDOFF.md` (owned by `$shutdown-sync`), points to `$shutdown-sync` when the work must cross devices, offers `100_Todo/drafts/` for keeping, and scans the file for secret patterns before reporting. The document opens with its date and a staleness warning; the next session receives only the path, never the text pasted into a shell command (backticks and `$(...)` get mangled silently). |
-| `teach` | `skills/productivity/teach` | productivity | user | Moves `*-FORMAT.md` files under `references/`; randomizes quiz answer positions and verifies generated HTML. The component's default wording follows `<html lang>` (Traditional Chinese for `zh`, English otherwise). The shuffle is done in the browser by a shared component (`assets/quiz.js`, `assets/quiz.css`, tested by `scripts/test_quiz.js`), because upstream's docs record that wording alone leaves the right answer first (2026-12-11). Local adaptation: keeps `references/GLOSSARY-FORMAT.md` and links it from the skill (upstream never linked it and deleted it as orphaned in `3e16bfa`), because `$wait-what` and the suite read `GLOSSARY.md`. For the same reason `references/LEARNING-RECORD-FORMAT.md` keeps the rule not to repeat a term already defined in `GLOSSARY.md`, which upstream dropped with the file. |
+| `handoff` | `skills/productivity/handoff` | productivity | user | Writes temporary task handoffs to `$TMPDIR`/`/tmp`; never creates, edits or overwrites root `HANDOFF.md` (owned by `$shutdown-sync`), points to `$shutdown-sync` when the work must cross devices, offers `100_Todo/drafts/` for keeping, and scans the file for secret patterns before reporting. The document opens with its date and a staleness warning; the next session receives only the path, never the text pasted into a shell command (backticks and `$(...)` get mangled silently). `claude -p` needs `--add-dir` to read a file in the temp folder; without it the call is refused yet exits 0 (tested 2026-12-18). |
+| `teach` | `skills/productivity/teach` | productivity | user | Moves `*-FORMAT.md` files under `references/`; randomizes quiz answer positions and verifies generated HTML. The component's default wording follows `<html lang>` (Traditional Chinese for `zh`, English otherwise). The shuffle is done in the browser by a shared component (`assets/quiz.js`, `assets/quiz.css`, tested by `scripts/test_quiz.js`), because upstream's docs record that wording alone leaves the right answer first (2026-12-11). Local adaptation: keeps `references/GLOSSARY-FORMAT.md` and links it from the skill (upstream never linked it and deleted it as orphaned in `3e16bfa`), because `$wait-what` and the suite read `GLOSSARY.md`. For the same reason `references/LEARNING-RECORD-FORMAT.md` keeps the rule not to repeat a term already defined in `GLOSSARY.md`, which upstream dropped with the file. Links are cited only from pages opened in the current session (upstream 2026-12-14); locally, a page from an earlier session is reopened only when it is cited again, and the `#fragment` has to exist. |
 | `to-questionnaire` | `skills/productivity/to-questionnaire` | productivity | user | Grills the send (recipient and decision gap) and writes `to-questionnaire-<slug>.md` (under `100_Todo/drafts/<slug>/` when that folder exists; asks before replacing an existing file); never sends or shares it. |
 | `wait-what` | `skills/productivity/wait-what` | productivity | user | Re-pitches the last message with context in ASD-STE100 Simplified Technical English using `GLOSSARY.md`. |
 | `writing-for-agents` | `skills/productivity/writing-for-agents` | productivity | model | Replaces `writing-great-skills`; moves `SKILL-MECHANICS.md` under `references/`. Model-invoked as upstream has it (user decision 2026-12-04), so `$retro` and skill-writing work can load it; `$codex-skill-creator` stays the mandatory route for creating or changing skills. |
@@ -541,8 +544,8 @@ The three retired items are listed under `retired` in `upstream-manifest.json`. 
 
 - `skills/deprecated/`: the folder still exists upstream but only holds a README saying it is empty; retired skills are now deleted, and the change that removes one names its replacement.
 - `skills/personal/`: removed upstream (`edit-article` and `obsidian-vault` were deleted).
-- `skills/in-progress/`: `chief-of-staff`, `claude-handoff`, `loop-me`, `perfect-docs`, `setup-ts-deep-modules`, `software-factory`, `writing-beats`, `writing-fragments`, `writing-shape`. Upstream marks this directory as unstable work in progress (`wizard` and `to-questionnaire` graduated into the stable suite).
-- `skills/misc/`: `git-guardrails-claude-code`, `migrate-to-shoehorn`, `scaffold-exercises`, `setup-pre-commit`. Upstream describes these as tools it keeps but rarely uses and does not promote.
+- `skills/in-progress/`: `claude-handoff`, `ea` (called `chief-of-staff` until 2026-12-15), `loop-me`, `perfect-docs`, `setup-ts-deep-modules`, `software-factory`, `writing-beats`, `writing-fragments`, `writing-shape`. Upstream marks this directory as unstable work in progress (`wizard` and `to-questionnaire` graduated into the stable suite).
+- `skills/misc/`: `git-guardrails-claude-code`, `migrate-to-shoehorn`, `scaffold-exercises`. Upstream deleted `setup-pre-commit` on 2026-12-14; the suite never installed it. Upstream describes these as tools it keeps but rarely uses and does not promote.
 
 ## Relationship To Existing Skills
 
@@ -626,8 +629,10 @@ or when the user asks to check `mattpocock/skills` for updates.
      under `scripts/` or `assets/`.
    - Update `metadata.upstream-baseline` in every suite skill when promoting the
      suite baseline.
-   - Update `references/upstream-manifest.json` and
-     `references/integration-map.md`. A skill or file that upstream deleted or
+   - Update `references/upstream-manifest.json`, `references/integration-map.md`
+     and the baseline line in `references/upstream-license.md`;
+     `verify_suite.py` fails when the three disagree on the baseline or when the
+     map leaves out a skill the manifest lists. A skill or file that upstream deleted or
      renamed goes under `retired` in the manifest, so `verify_suite.py` can
      report copies left behind by older installs. When a reported name is the
      user's own skill rather than the retired upstream copy, confirm that with
@@ -689,7 +694,7 @@ The Engineering Methods suite adapts material from:
 
 - Project: `mattpocock/skills`
 - URL: `https://github.com/mattpocock/skills`
-- Baseline commit: `26fa27ad68141638ee4bc87a99b37dbca79a13da` (see `upstream-manifest.json`, which is authoritative)
+- Baseline commit: `61703f8f71d668e40369940cc95e0d758d02e67b` (see `upstream-manifest.json`, which is authoritative)
 - Copyright: Copyright (c) 2026 Matt Pocock
 - License: MIT
 
@@ -726,16 +731,16 @@ cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/upstream-manifest.jso
   "upstream": {
     "repository": "https://github.com/mattpocock/skills",
     "branch": "main",
-    "baseline_sha": "26fa27ad68141638ee4bc87a99b37dbca79a13da",
-    "baseline_date": "2026-12-11",
-    "checked_date": "2026-12-11",
+    "baseline_sha": "61703f8f71d668e40369940cc95e0d758d02e67b",
+    "baseline_date": "2026-12-17",
+    "checked_date": "2026-12-18",
     "license": "MIT"
   },
   "suite": {
     "lazy_pack_item": 40,
     "stable_source_count": 27,
     "installed_target_count": 27,
-    "tracked_not_installed_count": 13
+    "tracked_not_installed_count": 12
   },
   "skills": [
     {
@@ -928,13 +933,13 @@ cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/upstream-manifest.jso
       "invocation": "model-or-explicit"
     },
     {
-      "source": "skills/in-progress/chief-of-staff",
+      "source": "skills/in-progress/claude-handoff",
       "target": null,
       "category": "in-progress",
       "status": "tracked-not-installed"
     },
     {
-      "source": "skills/in-progress/claude-handoff",
+      "source": "skills/in-progress/ea",
       "target": null,
       "category": "in-progress",
       "status": "tracked-not-installed"
@@ -998,12 +1003,6 @@ cat > "{{SYNC_ROOT}}/skills/engineering-methods/references/upstream-manifest.jso
       "target": null,
       "category": "misc",
       "status": "tracked-not-installed"
-    },
-    {
-      "source": "skills/misc/setup-pre-commit",
-      "target": null,
-      "category": "misc",
-      "status": "tracked-not-installed"
     }
   ],
   "retired": [
@@ -1043,6 +1042,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -1052,14 +1053,34 @@ SKILL_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST = SKILL_ROOT / "references" / "upstream-manifest.json"
 
 
-def run_git(arguments: list[str], cwd: Path | None = None) -> str:
-    result = subprocess.run(
-        ["git", *arguments],
-        cwd=cwd,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
+# Never wait for a password in a scheduled run, and print non-ASCII paths as they are
+# (Git quotes them by default, so they would not match the manifest).
+# A GIT_DIR or GIT_WORK_TREE set by a caller (a hook, a manual export) would point git at
+# another repository than --source.
+GIT_ENV = {
+    key: value for key, value in os.environ.items()
+    if key not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
+                   "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE")
+}
+GIT_ENV["GIT_TERMINAL_PROMPT"] = "0"
+
+
+def run_git(arguments: list[str], cwd: Path | None = None, timeout: int = 120) -> str:
+    try:
+        result = subprocess.run(
+            ["git", "-c", "core.quotePath=false", *arguments],
+            cwd=cwd,
+            check=False,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=GIT_ENV,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError(f"git {' '.join(arguments)} gave no answer within {timeout} seconds") from error
     if result.returncode != 0:
         detail = result.stderr.strip() or result.stdout.strip()
         raise RuntimeError(f"git {' '.join(arguments)} failed: {detail}")
@@ -1067,34 +1088,51 @@ def run_git(arguments: list[str], cwd: Path | None = None) -> str:
 
 
 def load_manifest(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
+    """The manifest, checked for the fields this script reads; raises ValueError otherwise."""
+    manifest = json.loads(path.read_text(encoding="utf-8-sig"))
+    upstream = manifest.get("upstream") if isinstance(manifest, dict) else None
+    if not isinstance(upstream, dict):
+        raise ValueError("the manifest needs an `upstream` object")
+    for key in ("repository", "branch", "baseline_sha"):
+        if not isinstance(upstream.get(key), str) or not upstream[key]:
+            raise ValueError(f"upstream.{key} must be a non-empty string")
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", upstream["baseline_sha"]):
+        raise ValueError("upstream.baseline_sha must be a full lower-case commit id")
+    if upstream["repository"].startswith("-") or upstream["branch"].startswith("-"):
+        raise ValueError("upstream.repository and upstream.branch must not start with '-'")
+    skills = manifest.get("skills", [])
+    if not isinstance(skills, list) or not all(
+        isinstance(entry, dict) and isinstance(entry.get("source"), str) for entry in skills
+    ):
+        raise ValueError("`skills` must be a list of objects with a `source` string")
+    return manifest
 
 
 def remote_head(repository: str, branch: str) -> str:
-    output = run_git(["ls-remote", "--exit-code", repository, f"refs/heads/{branch}"])
-    first_line = output.splitlines()[0]
-    return first_line.split()[0]
+    ref = f"refs/heads/{branch}"
+    output = run_git(["ls-remote", "--exit-code", repository, ref])
+    # ls-remote matches the pattern against the end of every ref name, so take the exact one.
+    for line in output.splitlines():
+        sha, _, name = line.partition("\t")
+        if name == ref:
+            return sha
+    raise RuntimeError(f"{repository} has no branch {branch}")
 
 
-SKILL_CATEGORIES = (
-    "skills/engineering",
-    "skills/productivity",
-    "skills/deprecated",
-    "skills/in-progress",
-    "skills/misc",
-    "skills/personal",
-)
+# Every folder under skills/ is a category, including ones upstream adds later.
+SKILL_TREE = "skills"
+
+
+def nul_fields(output: str) -> list[str]:
+    return [field for field in output.split("\0") if field]
 
 
 def manifest_drift(source: Path, commit: str, manifest: dict) -> dict:
     """Compare manifest sources with the skill folders upstream has at `commit`."""
-    output = run_git(
-        ["ls-tree", "-r", "--name-only", commit, "--", *SKILL_CATEGORIES],
-        cwd=source,
-    )
+    output = run_git(["ls-tree", "-r", "-z", "--name-only", commit, "--", SKILL_TREE], cwd=source)
     upstream = {
         path.rsplit("/", 1)[0]
-        for path in output.splitlines()
+        for path in nul_fields(output)
         if path.endswith("/SKILL.md") and path.count("/") == 3
     }
     listed = {entry["source"] for entry in manifest.get("skills", [])}
@@ -1114,24 +1152,22 @@ def source_report(source: Path, baseline: str, manifest: dict) -> dict:
             ["git", "cat-file", "-e", f"{baseline}^{{commit}}"],
             cwd=source,
             check=False,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
+            env=GIT_ENV,
         ).returncode
         == 0
     )
     shallow = run_git(["rev-parse", "--is-shallow-repository"], cwd=source) == "true"
     changed: list[str] = []
     if baseline_present and head != baseline:
-        output = run_git(
-            [
-                "diff",
-                "--name-status",
-                f"{baseline}..{head}",
-                "--",
-                *SKILL_CATEGORIES,
-            ],
-            cwd=source,
-        )
-        changed = output.splitlines() if output else []
+        fields = nul_fields(run_git(
+            ["diff", "--name-status", "-z", f"{baseline}..{head}", "--", SKILL_TREE], cwd=source
+        ))
+        while fields:
+            status = fields.pop(0)
+            paths = [fields.pop(0) for _ in range(2 if status[:1] in "RC" else 1)]
+            changed.append("\t".join([status, *paths]))
     return {
         "path": str(source),
         "head": head,
@@ -1169,6 +1205,9 @@ def main() -> int:
         ),
     )
     args = parser.parse_args()
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
 
     try:
         manifest = load_manifest(args.manifest.expanduser().resolve())
@@ -1187,7 +1226,8 @@ def main() -> int:
             report["source"] = source_report(
                 args.source.expanduser().resolve(), baseline, manifest
             )
-    except (OSError, KeyError, IndexError, json.JSONDecodeError, RuntimeError) as error:
+            report["source"]["matches_remote"] = report["source"]["head"] == head
+    except (OSError, KeyError, IndexError, ValueError, TypeError, RuntimeError) as error:
         print(f"ERROR {error}", file=sys.stderr)
         return 2
 
@@ -1202,6 +1242,12 @@ def main() -> int:
             print(f"source_head={source['head']}")
             print(f"baseline_present={str(source['baseline_present']).lower()}")
             print(f"shallow={str(source['shallow']).lower()}")
+            if not source["matches_remote"]:
+                print(
+                    f"NOTE the clone is at {source['head']}, upstream is at {head}: the change "
+                    "list below stops at the clone; run `git pull` in it to see every change",
+                    file=sys.stderr,
+                )
             changed = source["changed_paths"]
             print(f"changed_path_count={'skipped' if changed is None else len(changed)}")
             for change in changed or []:
@@ -1241,7 +1287,11 @@ chmod +x "{{SYNC_ROOT}}/skills/engineering-methods/scripts/check_upstream.py"
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/engineering-methods/scripts/verify_suite.py")"
 cat > "{{SYNC_ROOT}}/skills/engineering-methods/scripts/verify_suite.py" <<'AGENT_LAZYPACK_ENGINEERING_METHODS_SCRIPTS_VERIFY_SUITE_PY_779857CB33'
 #!/usr/bin/env python3
-"""Verify Engineering Methods suite membership and shared entrypoints."""
+"""Verify Engineering Methods suite membership and shared entrypoints.
+
+Exit codes: 0 every check passed; 1 at least one FAIL line; 2 the manifest is
+missing, unreadable or not shaped like a suite manifest.
+"""
 
 from __future__ import annotations
 
@@ -1257,14 +1307,263 @@ PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SKILLS_ROOT = PACKAGE_ROOT.parent
 DEFAULT_MANIFEST = PACKAGE_ROOT / "references" / "upstream-manifest.json"
 
+FRONTMATTER = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
+# The map's Invocation column against the manifest's invocation field.
+INVOCATION = {"user": "explicit", "model": "model-or-explicit"}
+STABLE_CATEGORIES = {"engineering", "productivity"}
+BULLET = re.compile(r" {0,3}[-*+] ")
 
-def frontmatter_value(text: str, key: str) -> str | None:
-    match = re.search(
-        rf"^\s*{re.escape(key)}:\s*[\"']?([^\"'\n]+)",
-        text,
-        re.MULTILINE,
-    )
-    return match.group(1).strip() if match else None
+
+def table_rows(text: str) -> list[tuple[str, str, str, str]]:
+    """(target, source, category, invocation) from every Markdown table row whose first
+    two cells are code spans; outer pipes and up to three spaces of indent are optional."""
+    rows = []
+    for line in text.splitlines():
+        if len(line) - len(line.lstrip(" ")) > 3 or "|" not in line:
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 4 or not all(re.fullmatch(r"`[^`]+`", cell) for cell in cells[:2]):
+            continue
+        rows.append(tuple(cell.strip("`").strip() for cell in cells[:4]))
+    return rows
+
+
+def read_text(path: Path) -> str:
+    """UTF-8, with or without a byte-order mark."""
+    return path.read_text(encoding="utf-8-sig")
+
+
+YAML_NULL = {"", "~", "null", "Null", "NULL"}
+YAML_KEY = re.compile(r"""(?:"([^"\\]*)"|'((?:[^']|'')*)'|([A-Za-z0-9_][A-Za-z0-9_.\-]*))[ \t]*:(?:[ \t]+(.*))?$""")
+YAML_BLOCK = re.compile(r"[|>](?:[+-][1-9]?|[1-9][+-]?)?")
+
+
+class Unsure(Exception):
+    """A construct this reader does not handle; the caller reports it instead of guessing."""
+
+
+def _indent(line):
+    return len(line) - len(line.lstrip(" "))
+
+
+def _scalar(raw):
+    raw = raw.strip()
+    if raw.startswith('"'):
+        found = re.fullmatch(r'"([^"\\]*)"(?:[ \t]+#.*)?', raw)
+        if not found:
+            raise Unsure("double-quoted value with an escape or not closed on its line")
+        return found.group(1)
+    if raw.startswith("'"):
+        found = re.fullmatch(r"'((?:[^']|'')*)'(?:[ \t]+#.*)?", raw)
+        if not found:
+            raise Unsure("single-quoted value not closed on its line")
+        return found.group(1).replace("''", "'")
+    value = re.split(r"(?:^|[ \t])#", raw, maxsplit=1)[0].strip()
+    if value in ("{}", "[]"):
+        return {} if value == "{}" else []
+    if value[:1] in tuple("[]{}&*!%@`|>"):
+        raise Unsure(f"value starts with {value[:1]!r}")
+    if ": " in value or value.endswith(":"):
+        raise Unsure("plain value contains ': '")
+    return None if value in YAML_NULL else value
+
+
+def mini_yaml(text):
+    """A subset of YAML: a mapping of scalars, nested mappings and block scalars.
+
+    Raises Unsure for anything outside that subset, so a caller never treats a
+    construct it does not understand as a value.
+    """
+    lines = [line.rstrip() for line in text.replace("\r\n", "\n").split("\n")]
+    if any("\t" in line[:_indent(line) + 1] for line in lines if line.strip()):
+        raise Unsure("tab indentation")
+    result, _ = _mapping(lines, 0, 0)
+    return result
+
+
+def _skip(lines, index):
+    while index < len(lines) and (not lines[index].strip() or lines[index].lstrip().startswith("#")):
+        index += 1
+    return index
+
+
+def _mapping(lines, index, depth):
+    result = {}
+    index = _skip(lines, index)
+    while index < len(lines):
+        line = lines[index]
+        if _indent(line) < depth:
+            break
+        if _indent(line) > depth:
+            raise Unsure(f"unexpected indentation: {line.strip()[:40]}")
+        found = YAML_KEY.fullmatch(line[depth:])
+        if not found:
+            raise Unsure(f"not a key: value line: {line.strip()[:40]}")
+        key = found.group(1) if found.group(1) is not None else (
+            found.group(2).replace("''", "'") if found.group(2) is not None else found.group(3))
+        if key in result:
+            raise Unsure(f"duplicate key {key}")
+        rest = (found.group(4) or "").strip()
+        index += 1
+        if rest and not rest.startswith("#"):
+            head = rest.split(" #", 1)[0].strip()
+            if YAML_BLOCK.fullmatch(head):
+                body = []
+                while index < len(lines) and (not lines[index].strip() or _indent(lines[index]) > depth):
+                    body.append(lines[index].strip())
+                    index += 1
+                result[key] = " ".join(part for part in body if part) or None
+            else:
+                result[key] = _scalar(rest)
+            index = _skip(lines, index)
+            continue
+        nxt = _skip(lines, index)
+        if nxt >= len(lines) or _indent(lines[nxt]) <= depth:
+            result[key] = None
+            index = nxt
+            continue
+        child = _indent(lines[nxt])
+        if YAML_KEY.fullmatch(lines[nxt][child:]):
+            result[key], index = _mapping(lines, nxt, child)
+        else:
+            body = []
+            while index < len(lines) and (not lines[index].strip() or _indent(lines[index]) > depth):
+                body.append(lines[index].strip())
+                index += 1
+            for part in body:
+                if part:
+                    _scalar(part)
+            result[key] = " ".join(part for part in body if part) or None
+        index = _skip(lines, index)
+    return result, index
+
+
+def load_yaml(text: str) -> dict:
+    """PyYAML when it is installed, otherwise the subset reader above.
+
+    Raises Unsure when the text cannot be read as a mapping.
+    """
+    try:
+        import yaml  # type: ignore
+    except ImportError:
+        data = mini_yaml(text)
+    else:
+        try:
+            data = yaml.safe_load(text)
+        except yaml.YAMLError as error:
+            raise Unsure(str(error).splitlines()[0]) from error
+    if not isinstance(data, dict):
+        raise Unsure("not a mapping")
+    return data
+
+
+def frontmatter(text: str) -> dict:
+    """The leading --- block of a SKILL.md as a mapping; raises Unsure when unreadable."""
+    block = FRONTMATTER.match(text)
+    if not block:
+        raise Unsure("SKILL.md does not start with a --- frontmatter block")
+    return load_yaml(block.group(1))
+
+
+def text_value(value: object) -> str | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    text = " ".join(str(value).split())
+    return text or None
+
+
+def _excluded_lists(text: str) -> dict[str, set[str]]:
+    """Folder -> skill names from the map's `- `skills/<folder>/`: ...` bullets.
+
+    Only the list itself counts: the text up to the first sentence end, without
+    parenthesised remarks (old names, notes), so a name mentioned as deleted or
+    renamed on the same line is not taken as listed.
+    """
+    lists: dict[str, set[str]] = {}
+    bullets: list[str] = []
+    open_item = False
+    for line in text.splitlines():
+        if BULLET.match(line):
+            bullets.append(line.strip()[2:])
+            open_item = True
+        elif open_item and line.strip() and not line.lstrip().startswith(("#", "|", ">")):
+            # An indented line, or a lazy continuation line, belongs to the item.
+            bullets[-1] += " " + line.strip()
+        else:
+            open_item = False
+    for bullet in bullets:
+        head = re.match(r"`(skills/[^`]+)/`:(.*)", bullet)
+        if not head:
+            continue
+        listing = re.sub(r"\([^)]*\)", "", head.group(2))
+        listing = re.split(r"\.(?:\s|$)", listing, maxsplit=1)[0]
+        folder = head.group(1)
+        if folder in lists:
+            lists[folder] |= {"\0duplicate"}
+        lists[folder] = lists.get(folder, set()) | set(re.findall(r"`([^`/]+)`", listing))
+    return lists
+
+
+def check_references(references: Path, manifest: dict, baseline: str | None) -> list[str]:
+    """The two prose files next to the manifest must tell the same story as it does."""
+    findings: list[str] = []
+    entries = manifest["skills"]
+    for filename in ("integration-map.md", "upstream-license.md"):
+        path = references / filename
+        try:
+            text = read_text(path)
+        except (OSError, UnicodeDecodeError) as error:
+            findings.append(f"{filename}: cannot read: {error}")
+            continue
+        stated = set(re.findall(r"^[\W_]*Baseline commit\W*`([^`]*)`", text, re.MULTILINE))
+        if stated != {baseline}:
+            findings.append(
+                f"{filename}: states baseline {sorted(stated) or 'nothing'}, manifest has {baseline}"
+            )
+        if filename != "integration-map.md":
+            continue
+
+        rows: dict[str, tuple[str, str, str]] = {}
+        for target, source, category, invocation in table_rows(text):
+            if target in rows:
+                findings.append(f"{filename}: more than one table row for {target}")
+            rows[target] = (source, category, invocation)
+        installed = {entry["target"]: entry for entry in entries if entry.get("target")}
+        for target in sorted(installed.keys() - rows.keys()):
+            findings.append(f"{filename}: no table row for {target} ({installed[target]['source']})")
+        for target in sorted(rows.keys() - installed.keys()):
+            findings.append(f"{filename}: table row for {target}, which the manifest does not install")
+        for target in sorted(installed.keys() & rows.keys()):
+            entry, (source, category, invocation) = installed[target], rows[target]
+            if source != entry["source"]:
+                findings.append(f"{filename}: {target} row names {source}, manifest has {entry['source']}")
+            if category != entry.get("category"):
+                findings.append(f"{filename}: {target} row says {category}, manifest has {entry.get('category')}")
+            if INVOCATION.get(invocation) != entry.get("invocation"):
+                findings.append(
+                    f"{filename}: {target} row says invocation {invocation}, manifest has {entry.get('invocation')}"
+                )
+        count = re.findall(r"installs\s+(\d+)\s+stable\s+packages", text)
+        if count != [str(len(installed))]:
+            findings.append(f"{filename}: says it installs {count or 'nothing'}, manifest installs {len(installed)}")
+
+        listed = _excluded_lists(text)
+        expected: dict[str, set[str]] = {}
+        for entry in entries:
+            if not entry.get("target"):
+                folder, name = entry["source"].rsplit("/", 1)
+                expected.setdefault(folder, set()).add(name)
+        for folder in sorted(expected.keys() | listed.keys()):
+            if folder not in listed:
+                findings.append(f"{filename}: no `- `{folder}/`:` line for the excluded skills there")
+                continue
+            for name in sorted(expected.get(folder, set()) - listed[folder]):
+                findings.append(f"{filename}: excluded skill {folder}/{name} not listed")
+            if "\0duplicate" in listed[folder]:
+                findings.append(f"{filename}: more than one `- `{folder}/`:` line")
+            for name in sorted(listed[folder] - expected.get(folder, set()) - {"\0duplicate"}):
+                findings.append(f"{filename}: lists {folder}/{name}, which the manifest does not track")
+    return findings
 
 
 def check_entrypoint(label: str, entry: Path, skills_root: Path) -> list[str]:
@@ -1272,15 +1571,59 @@ def check_entrypoint(label: str, entry: Path, skills_root: Path) -> list[str]:
     if not entry.exists():
         findings.append(f"{label}: entrypoint missing: {entry}")
         return findings
-    if entry.resolve() != skills_root.resolve():
+    try:
+        same = os.path.samefile(entry, skills_root)
+    except OSError:
+        same = False
+    if not same:
         findings.append(
             f"{label}: resolves to {entry.resolve()}, expected {skills_root.resolve()}"
         )
     return findings
 
 
+def shape_problem(manifest: object) -> str | None:
+    """Why the manifest cannot be checked at all, or None when its shape is usable."""
+    if not isinstance(manifest, dict):
+        return "the manifest is not a JSON object"
+    for key in ("upstream", "suite"):
+        if not isinstance(manifest.get(key), dict):
+            return f"`{key}` is not an object"
+    if not isinstance(manifest["upstream"].get("baseline_sha"), str):
+        return "upstream needs a baseline_sha string"
+    for key in ("installed_target_count", "tracked_not_installed_count", "stable_source_count"):
+        if type(manifest["suite"].get(key)) is not int:
+            return f"suite needs an integer {key}"
+    if not isinstance(manifest.get("skills"), list) or not isinstance(manifest.get("retired", []), list):
+        return "`skills` and `retired` must be lists"
+    for index, entry in enumerate(manifest["skills"]):
+        if not isinstance(entry, dict):
+            return f"skills[{index}] is not an object"
+        source, target = entry.get("source"), entry.get("target")
+        if not isinstance(source, str) or not re.fullmatch(r"skills/[^/]+/[^/]+", source):
+            return f"skills[{index}] needs a source like skills/<folder>/<name>"
+        if target is not None and (not isinstance(target, str) or not target or "/" in target
+                                   or target in (".", "..")):
+            return f"skills[{index}] has a target that is not a skill folder name"
+        for key in ("category", "invocation"):
+            if entry.get(key) is not None and not isinstance(entry.get(key), str):
+                return f"skills[{index}] has a {key} that is not a string"
+        if target and entry.get("invocation") not in INVOCATION.values():
+            return f"skills[{index}] installs {target} and needs invocation explicit or model-or-explicit"
+    for index, entry in enumerate(manifest.get("retired", [])):
+        if not isinstance(entry, dict) or not isinstance(entry.get("target"), str) or not entry["target"]:
+            return f"retired[{index}] needs a target"
+        parts = entry["target"].replace("\\", "/").split("/")
+        if entry["target"].startswith(("/", "~")) or ":" in entry["target"] or ".." in parts or "" in parts:
+            return f"retired[{index}] target must be a path inside the skills folder"
+    return None
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Verify the Engineering Methods suite.")
+    parser = argparse.ArgumentParser(
+        description="Verify the Engineering Methods suite.",
+        epilog="Exit codes: 0 all checks passed; 1 at least one FAIL; 2 unusable manifest.",
+    )
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--skills-root", type=Path, default=DEFAULT_SKILLS_ROOT)
     parser.add_argument("--check-entrypoints", action="store_true")
@@ -1290,35 +1633,52 @@ def main() -> int:
     parser.add_argument("--keep", action="append", default=[], metavar="NAME",
                         help="a retired name that is confirmed to be the user's own skill; report it instead of failing")
     args = parser.parse_args()
+    # Paths may hold any characters; never let a narrow console encoding crash the report.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    # A home given explicitly means the caller wants the entrypoints checked.
+    if args.codex_home or args.claude_home or args.gemini_config:
+        args.check_entrypoints = True
 
     manifest_path = args.manifest.expanduser().resolve()
     skills_root = args.skills_root.expanduser().resolve()
     findings: list[str] = []
 
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
+        manifest = json.loads(read_text(manifest_path))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
         print(f"ERROR cannot read manifest: {error}", file=sys.stderr)
         return 2
+    problem = shape_problem(manifest)
+    if problem:
+        print(f"ERROR manifest {manifest_path}: {problem}", file=sys.stderr)
+        return 2
 
-    baseline = manifest.get("upstream", {}).get("baseline_sha")
-    installed = [entry for entry in manifest.get("skills", []) if entry.get("target")]
-    tracked = [entry for entry in manifest.get("skills", []) if not entry.get("target")]
-    expected_count = manifest.get("suite", {}).get("installed_target_count")
-    expected_tracked = manifest.get("suite", {}).get("tracked_not_installed_count")
-    expected_sources = expected_count + expected_tracked
-    if len(installed) != expected_count:
+    baseline = manifest["upstream"].get("baseline_sha")
+    suite = manifest["suite"]
+    installed = [entry for entry in manifest["skills"] if entry.get("target")]
+    tracked = [entry for entry in manifest["skills"] if not entry.get("target")]
+    stable = [entry for entry in manifest["skills"] if entry.get("category") in STABLE_CATEGORIES]
+    if len(installed) != suite["installed_target_count"]:
         findings.append(
-            f"manifest target count is {len(installed)}, expected {expected_count}"
+            f"manifest target count is {len(installed)}, expected {suite['installed_target_count']}"
         )
-    if len(tracked) != expected_tracked:
+    if len(tracked) != suite["tracked_not_installed_count"]:
         findings.append(
-            f"manifest tracked count is {len(tracked)}, expected {expected_tracked}"
+            f"manifest tracked count is {len(tracked)}, expected {suite['tracked_not_installed_count']}"
         )
-    if len(manifest.get("skills", [])) != expected_sources:
+    if len(stable) != suite["stable_source_count"]:
         findings.append(
-            "manifest source count does not equal installed plus tracked counts"
+            f"manifest lists {len(stable)} engineering/productivity sources, expected {suite['stable_source_count']}"
         )
+    for key in ("source", "target"):
+        seen: set[str] = set()
+        for entry in manifest["skills"]:
+            value = entry.get(key)
+            if value and value in seen:
+                findings.append(f"manifest lists {key} {value} more than once")
+            seen.add(value)
 
     for entry in installed:
         name = entry["target"]
@@ -1328,25 +1688,40 @@ def main() -> int:
         if not skill_file.is_file():
             findings.append(f"{name}: missing SKILL.md")
             continue
-        text = skill_file.read_text(encoding="utf-8")
-        if not text.startswith("---\n"):
-            findings.append(f"{name}: frontmatter does not start with ---")
-        if frontmatter_value(text, "name") != name:
+        try:
+            text = read_text(skill_file)
+        except (OSError, UnicodeDecodeError) as error:
+            findings.append(f"{name}: cannot read SKILL.md: {error}")
+            continue
+        try:
+            meta = frontmatter(text)
+        except Unsure as error:
+            findings.append(f"{name}: cannot read the frontmatter: {error}")
+            continue
+        metadata = meta.get("metadata") if isinstance(meta.get("metadata"), dict) else {}
+        if text_value(meta.get("name")) != name:
             findings.append(f"{name}: frontmatter name mismatch")
-        if frontmatter_value(text, "upstream-baseline") != baseline:
+        if text_value(metadata.get("upstream-baseline")) != baseline:
             findings.append(f"{name}: upstream baseline mismatch")
-        if not frontmatter_value(text, "description"):
+        if not text_value(meta.get("description")):
             findings.append(f"{name}: missing description")
         if not adapter_file.is_file():
             findings.append(f"{name}: missing agents/openai.yaml")
         else:
-            adapter_text = adapter_file.read_text(encoding="utf-8")
+            try:
+                adapter = load_yaml(read_text(adapter_file))
+            except (OSError, UnicodeDecodeError, Unsure) as error:
+                findings.append(f"{name}: cannot read agents/openai.yaml: {error}")
+                continue
+            policy = adapter.get("policy") if isinstance(adapter.get("policy"), dict) else {}
             explicit = entry.get("invocation") == "explicit"
-            has_explicit_policy = "allow_implicit_invocation: false" in adapter_text
+            has_explicit_policy = str(policy.get("allow_implicit_invocation")).lower() == "false"
             if explicit and not has_explicit_policy:
                 findings.append(f"{name}: explicit invocation policy missing")
             if not explicit and has_explicit_policy:
                 findings.append(f"{name}: unexpected explicit-only invocation policy")
+
+    findings.extend(check_references(manifest_path.parent, manifest, baseline))
 
     # Installers only add or overwrite files, so an upgrade from an older suite
     # keeps retired skills, which can still trigger.
@@ -1397,6 +1772,652 @@ if __name__ == "__main__":
 AGENT_LAZYPACK_ENGINEERING_METHODS_SCRIPTS_VERIFY_SUITE_PY_779857CB33
 chmod +x "{{SYNC_ROOT}}/skills/engineering-methods/scripts/verify_suite.py"
 
+# engineering-methods/tests/test_suite_scripts.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/engineering-methods/tests/test_suite_scripts.py")"
+cat > "{{SYNC_ROOT}}/skills/engineering-methods/tests/test_suite_scripts.py" <<'AGENT_LAZYPACK_ENGINEERING_METHODS_TESTS_TEST_SUITE_SCRIPTS_PY_CDB81D385F'
+"""Tests for verify_suite.py and check_upstream.py.
+
+Run from the skill folder: python3 -m unittest discover -s tests
+Everything happens in temporary folders; the upstream "remote" is a local Git repository.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+OLD = "a" * 40
+BASE = "b" * 40
+GIT_ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull,
+           "GIT_TERMINAL_PROMPT": "0"}
+
+
+# Run a script with PyYAML hidden, the way it runs on a Python without it.
+NO_YAML = ("import sys, runpy; sys.modules['yaml'] = None; "
+           "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')")
+
+
+def run(script: str, *arguments: str, no_yaml: bool = False) -> subprocess.CompletedProcess:
+    head = [sys.executable, "-B"] + (["-c", NO_YAML] if no_yaml else [])
+    return subprocess.run(
+        [*head, str(SCRIPTS / script), *arguments],
+        stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False, env=GIT_ENV,
+    )
+
+
+def has_yaml() -> bool:
+    try:
+        import yaml  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+MAP = f"""# Map
+
+Baseline commit: `{BASE}` (`2026-01-01`)
+
+The shared suite installs 2 stable packages into the skills folder.
+
+| Local skill | Upstream path | Category | Invocation | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `router` | `skills/engineering/ask` | engineering | user | Renamed. |
+| `tdd` | `skills/engineering/tdd` | engineering | model | Kept. |
+
+## Excluded
+
+- `skills/deprecated/`: the folder only holds a README.
+- `skills/in-progress/`: `ea` (called `chief` until 2026-12-15). Unstable work.
+"""
+
+
+class VerifySuite(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name) / "skills"
+        self.references = self.root / "router" / "references"
+        self.references.mkdir(parents=True)
+        self.manifest = {
+            "upstream": {"baseline_sha": BASE},
+            "suite": {"installed_target_count": 2, "tracked_not_installed_count": 1,
+                      "stable_source_count": 2},
+            "skills": [
+                {"source": "skills/engineering/ask", "target": "router", "category": "engineering",
+                 "invocation": "explicit"},
+                {"source": "skills/engineering/tdd", "target": "tdd", "category": "engineering",
+                 "invocation": "model-or-explicit"},
+                {"source": "skills/in-progress/ea", "target": None, "category": "in-progress"},
+            ],
+            "retired": [{"target": "gone", "kind": "skill", "reason": "deleted upstream"}],
+        }
+        self.add_skill("router", explicit=True)
+        self.add_skill("tdd", explicit=False)
+        self.map_text = MAP
+        self.license_text = f"# License\n\n- Baseline commit: `{BASE}` (see the manifest)\n"
+        self.write()
+
+    def add_skill(self, name: str, explicit: bool, baseline: str = BASE, frontmatter: str | None = None) -> None:
+        folder = self.root / name
+        (folder / "agents").mkdir(parents=True, exist_ok=True)
+        if frontmatter is None:
+            frontmatter = (f'---\nname: {name}\nmetadata:\n  upstream-baseline: "{baseline}"\n'
+                           'description: "Use for tests."\n---\n\nBody.\n')
+        (folder / "SKILL.md").write_text(frontmatter, encoding="utf-8")
+        policy = "policy:\n  allow_implicit_invocation: false\n" if explicit else ""
+        (folder / "agents" / "openai.yaml").write_text("interface: {}\n" + policy, encoding="utf-8")
+
+    def write(self) -> None:
+        (self.references / "upstream-manifest.json").write_text(json.dumps(self.manifest), encoding="utf-8")
+        (self.references / "integration-map.md").write_text(self.map_text, encoding="utf-8")
+        (self.references / "upstream-license.md").write_text(self.license_text, encoding="utf-8")
+
+    def verify(self, *extra: str, no_yaml: bool = False) -> subprocess.CompletedProcess:
+        return run("verify_suite.py", "--manifest", str(self.references / "upstream-manifest.json"),
+                   "--skills-root", str(self.root), *extra, no_yaml=no_yaml)
+
+    def assert_passes(self, *extra: str, no_yaml: bool = False) -> subprocess.CompletedProcess:
+        result = self.verify(*extra, no_yaml=no_yaml)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("summary=PASS", result.stdout)
+        return result
+
+    def assert_fails(self, text: str, *extra: str, no_yaml: bool = False) -> None:
+        result = self.verify(*extra, no_yaml=no_yaml)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(text, result.stdout)
+        self.assertIn("summary=FAIL", result.stdout)
+        self.assertNotIn("Traceback", result.stderr)
+
+    def assert_unusable(self, text: str) -> None:
+        self.write()
+        result = self.verify()
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn(text, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+    def edit_map(self, old: str, new: str) -> None:
+        self.assertIn(old, self.map_text)
+        self.map_text = self.map_text.replace(old, new)
+        self.write()
+
+    # --- passing layouts -------------------------------------------------
+    def test_consistent_suite_passes(self) -> None:
+        self.assertIn("summary=PASS installed=2", self.assert_passes().stdout)
+
+    def test_narrow_console_encoding(self) -> None:
+        env = {**GIT_ENV, "PYTHONIOENCODING": "cp1252"}
+        root = Path(self._tmp.name) / "日記" / "skills"
+        root.parent.mkdir()
+        self.root.rename(root)
+        self.root, self.references = root, root / "router" / "references"
+        result = subprocess.run(
+            [sys.executable, "-B", str(SCRIPTS / "verify_suite.py"), "--manifest",
+             str(self.references / "upstream-manifest.json"), "--skills-root", str(root)],
+            stdin=subprocess.DEVNULL, capture_output=True, check=False, env=env)
+        self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
+        self.assertIn("日記".encode("utf-8"), result.stdout)
+
+    def test_tolerated_formatting(self) -> None:
+        self.edit_map("| `tdd` | `skills/engineering/tdd` | engineering | model |",
+                      "|  `tdd`   | `skills/engineering/tdd`  |  engineering | model  |")
+        self.edit_map("Baseline commit: `", "**Baseline commit:** `")
+        self.license_text += f"\nBaseline commit: `{BASE}` again.\n"
+        self.edit_map("- `skills/in-progress/`: `ea` (called `chief` until 2026-12-15). Unstable work.",
+                      "- `skills/in-progress/`: `ea` (called `chief` until\n  2026-12-15). Unstable work.")
+        self.add_skill("tdd", explicit=False, frontmatter=(
+            f'﻿---\r\nname: tdd # local copy\r\nmetadata:\r\n  upstream-baseline: {BASE}\r\n'
+            "description: >\r\n  'Grill me' style tests.\r\n---\r\n"))
+        self.assert_passes()
+
+    def test_entrypoint_must_resolve_to_the_suite(self) -> None:
+        homes = Path(self._tmp.name)
+        for name in ("codex", "claude", "gemini"):
+            (homes / name).mkdir()
+            (homes / name / "skills").symlink_to(self.root)
+        flags = ["--check-entrypoints", "--codex-home", str(homes / "codex"),
+                 "--claude-home", str(homes / "claude"), "--gemini-config", str(homes / "gemini")]
+        self.assert_passes(*flags)
+        (homes / "claude" / "skills").unlink()
+        (homes / "claude" / "skills").mkdir()
+        self.assert_fails("Claude: resolves to", *flags)
+        (homes / "codex" / "skills").unlink()
+        self.assert_fails("Codex: entrypoint missing", *flags)
+        # The same folder under another letter case is still the same folder.
+        cased = Path(self._tmp.name) / "SKILLS"
+        if cased.exists() and os.path.samefile(cased, self.root):
+            (homes / "claude" / "skills").rmdir()
+            (homes / "claude" / "skills").symlink_to(cased)
+            (homes / "codex" / "skills").symlink_to(self.root)
+            self.assert_passes(*flags)
+        # A home given without --check-entrypoints still turns the check on.
+        self.assert_fails("Claude: entrypoint missing", "--claude-home", str(homes / "nowhere"))
+
+    # --- the two prose files ----------------------------------------------
+    def test_stale_baseline_in_license(self) -> None:
+        self.license_text = self.license_text.replace(BASE, OLD)
+        self.write()
+        self.assert_fails("upstream-license.md: states baseline")
+
+    def test_two_different_baselines_in_map(self) -> None:
+        self.map_text += f"\nBaseline commit: `{OLD}`\n"
+        self.write()
+        self.assert_fails("integration-map.md: states baseline")
+
+    def test_missing_baseline_line(self) -> None:
+        self.license_text = "# License\n"
+        self.write()
+        self.assert_fails("states baseline nothing")
+
+    def test_missing_reference_file(self) -> None:
+        (self.references / "upstream-license.md").unlink()
+        self.assert_fails("upstream-license.md: cannot read")
+
+    def test_map_without_row_for_installed_skill(self) -> None:
+        self.edit_map("| `tdd` | `skills/engineering/tdd` | engineering | model | Kept. |\n", "")
+        self.assert_fails("no table row for tdd")
+
+    def test_map_row_for_skill_not_installed(self) -> None:
+        self.edit_map("| `tdd` |", "| `retired-one` | `skills/engineering/old` | engineering | model | x |\n| `tdd` |")
+        self.assert_fails("table row for retired-one, which the manifest does not install")
+
+    def test_map_row_disagrees(self) -> None:
+        self.edit_map("| `tdd` | `skills/engineering/tdd` | engineering | model |",
+                      "| `tdd` | `skills/productivity/tdd` | productivity | user |")
+        result = self.verify()
+        self.assertEqual(result.returncode, 1)
+        for text in ("tdd row names skills/productivity/tdd", "tdd row says productivity",
+                     "tdd row says invocation user"):
+            self.assertIn(text, result.stdout)
+
+    def test_installed_count_sentence(self) -> None:
+        self.edit_map("installs 2 stable", "installs 3 stable")
+        self.assert_fails("says it installs ['3']")
+
+    def test_excluded_skill_renamed_upstream(self) -> None:
+        # The old name in the same line, in brackets, does not count as listed.
+        self.edit_map(": `ea` (called `chief` until 2026-12-15)", ": `chief` (now `ea`)")
+        self.assert_fails("excluded skill skills/in-progress/ea not listed")
+
+    def test_deleted_skill_named_after_the_list(self) -> None:
+        self.manifest["skills"].append({"source": "skills/misc/pre-commit", "target": None, "category": "misc"})
+        self.manifest["suite"]["tracked_not_installed_count"] = 2
+        self.map_text += "- `skills/misc/`: `other`. Upstream deleted `pre-commit`.\n"
+        self.write()
+        self.assert_fails("excluded skill skills/misc/pre-commit not listed")
+
+    def test_excluded_list_names_untracked_skill(self) -> None:
+        self.edit_map(": `ea` (", ": `ea`, `loop-me` (")
+        self.assert_fails("lists skills/in-progress/loop-me, which the manifest does not track")
+
+    def test_excluded_folder_without_line(self) -> None:
+        self.edit_map("- `skills/in-progress/`: `ea` (called `chief` until 2026-12-15). Unstable work.\n", "")
+        self.assert_fails("no `- `skills/in-progress/`:` line")
+
+    def test_more_markdown_layouts_pass(self) -> None:
+        self.edit_map("| `router` | `skills/engineering/ask` | engineering | user | Renamed. |",
+                      "  `router` | `skills/engineering/ask` | `engineering` | `user` | Renamed.")
+        self.edit_map("installs 2 stable packages", "installs 2\nstable packages")
+        self.edit_map("- `skills/in-progress/`: `ea` (called `chief` until 2026-12-15). Unstable work.",
+                      "* `skills/in-progress/`: `ea` (called `chief`. Renamed 2026-12-15)\nlazily continued. Unstable.")
+        self.assert_passes()
+
+    def test_duplicate_table_row(self) -> None:
+        self.edit_map("| `tdd` |", "| `tdd` | `skills/engineering/wrong` | engineering | model | x |\n| `tdd` |")
+        self.assert_fails("more than one table row for tdd")
+
+    # --- each SKILL.md ----------------------------------------------------
+    def frontmatter_cases(self) -> dict[str, tuple[str, str | None]]:
+        """frontmatter body -> the finding it must cause (None: must pass), in both YAML modes."""
+        good = f'metadata:\n  upstream-baseline: "{BASE}"\n'
+        return {
+            "name and description only nested": (
+                f'metadata:\n  name: tdd\n  description: x\n  upstream-baseline: "{BASE}"\n', "frontmatter name mismatch"),
+            "description only inside a block scalar": (
+                f'name: tdd\nnotes: |\n  description: text\n{good}', "missing description"),
+            "description is a comment": (f"name: tdd\n{good}description: # TODO\n", "missing description"),
+            "description null": (f"name: tdd\n{good}description: null\n", "missing description"),
+            "description tilde": (f"name: tdd\n{good}description: ~\n", "missing description"),
+            "empty block scalar": (f"name: tdd\n{good}description: >2-\n", "missing description"),
+            "baseline hidden by earlier text": (
+                f'name: tdd\nnotes: |\n  upstream-baseline: {BASE}\nmetadata:\n  upstream-baseline: "{OLD}"\n'
+                'description: x\n', "upstream baseline mismatch"),
+            "multi-line plain scalars": (f"name:\n  tdd\n{good}description:\n  Use for tests when\n  asked.\n", None),
+            "quoted key": (f'"name": tdd\n{good}description: "x"\n', None),
+        }
+
+    def test_frontmatter_cases_with_and_without_pyyaml(self) -> None:
+        modes = [True] + ([False] if has_yaml() else [])
+        for name, (body, finding) in self.frontmatter_cases().items():
+            for no_yaml in modes:
+                with self.subTest(name, no_yaml=no_yaml):
+                    self.add_skill("tdd", explicit=False, frontmatter=f"---\n{body}---\n\nBody.\n")
+                    if finding:
+                        self.assert_fails(f"tdd: {finding}", no_yaml=no_yaml)
+                    else:
+                        self.assert_passes(no_yaml=no_yaml)
+
+    def test_escaped_value_is_not_guessed_without_pyyaml(self) -> None:
+        self.add_skill("tdd", explicit=False, frontmatter=(
+            f'---\nname: "td\\x64"\nmetadata:\n  upstream-baseline: "{BASE}"\ndescription: "x"\n---\n'))
+        self.assert_fails("tdd: cannot read the frontmatter", no_yaml=True)
+        if has_yaml():
+            self.assert_passes()
+
+    def test_duplicate_key_is_not_guessed_without_pyyaml(self) -> None:
+        self.add_skill("tdd", explicit=False, frontmatter=(
+            f'---\nname: other\nname: tdd\nmetadata:\n  upstream-baseline: "{BASE}"\ndescription: x\n---\n'))
+        self.assert_fails("tdd: cannot read the frontmatter: duplicate key name", no_yaml=True)
+
+    def test_policy_is_read_not_searched(self) -> None:
+        adapter = self.root / "router" / "agents" / "openai.yaml"
+        for no_yaml in [True] + ([False] if has_yaml() else []):
+            with self.subTest(no_yaml=no_yaml):
+                adapter.write_text("interface: {}\npolicy:\n  # allow_implicit_invocation: false\n", encoding="utf-8")
+                self.assert_fails("router: explicit invocation policy missing", no_yaml=no_yaml)
+                adapter.write_text("policy:\n  allow_implicit_invocation: False\n", encoding="utf-8")
+                self.assert_passes(no_yaml=no_yaml)
+                adapter.write_text("policy:\n  allow_implicit_invocation: true\n", encoding="utf-8")
+                self.assert_fails("router: explicit invocation policy missing", no_yaml=no_yaml)
+                adapter.write_text("policy:\n  allow_implicit_invocation: False\n", encoding="utf-8")
+        (self.root / "tdd" / "agents" / "openai.yaml").write_text(
+            "# do not add allow_implicit_invocation: false here\ninterface:\n  display_name: \"TDD\"\n",
+            encoding="utf-8")
+        self.assert_passes()
+
+    def test_skill_baseline_mismatch(self) -> None:
+        self.add_skill("tdd", explicit=False, baseline=OLD)
+        self.assert_fails("tdd: upstream baseline mismatch")
+
+    def test_empty_description_is_missing(self) -> None:
+        for body in ("description:\n---\n", 'description: ""\n---\n', "description: |\n---\n"):
+            with self.subTest(body=body):
+                self.add_skill("tdd", explicit=False, frontmatter=(
+                    f'---\nname: tdd\nmetadata:\n  upstream-baseline: "{BASE}"\n{body}\nBody.\n'))
+                self.assert_fails("tdd: missing description")
+
+    def test_description_only_in_body_is_missing(self) -> None:
+        self.add_skill("tdd", explicit=False, frontmatter=(
+            f'---\nname: tdd\nmetadata:\n  upstream-baseline: "{BASE}"\n---\n\n```yaml\ndescription: x\n```\n'))
+        self.assert_fails("tdd: missing description")
+
+    def test_name_mismatch(self) -> None:
+        self.add_skill("tdd", explicit=False, frontmatter=(
+            f'---\nname: other\nmetadata:\n  upstream-baseline: "{BASE}"\ndescription: "x"\n---\n'))
+        self.assert_fails("tdd: frontmatter name mismatch")
+
+    def test_no_frontmatter(self) -> None:
+        self.add_skill("tdd", explicit=False, frontmatter="# tdd\n\nname: tdd\n")
+        self.assert_fails("tdd: cannot read the frontmatter: SKILL.md does not start with a --- frontmatter block")
+
+    def test_missing_skill_and_adapter_files(self) -> None:
+        (self.root / "tdd" / "agents" / "openai.yaml").unlink()
+        self.assert_fails("tdd: missing agents/openai.yaml")
+        (self.root / "tdd" / "SKILL.md").unlink()
+        self.assert_fails("tdd: missing SKILL.md")
+
+    def test_unreadable_skill_file(self) -> None:
+        (self.root / "tdd" / "SKILL.md").write_bytes(b"---\nname: t\xe9dd\n---\n")
+        self.assert_fails("tdd: cannot read SKILL.md")
+
+    def test_invocation_policy_both_ways(self) -> None:
+        self.add_skill("router", explicit=False)
+        self.add_skill("tdd", explicit=True)
+        self.assert_fails("router: explicit invocation policy missing")
+        self.assert_fails("tdd: unexpected explicit-only invocation policy")
+
+    def test_retired_skill_and_keep(self) -> None:
+        (self.root / "gone").mkdir()
+        self.assert_fails("retired skill still installed")
+        result = self.assert_passes("--keep", "gone")
+        self.assertIn("KEEP", result.stdout)
+
+    # --- the manifest itself -----------------------------------------------
+    def test_wrong_counts(self) -> None:
+        self.manifest["suite"]["installed_target_count"] = 3
+        self.write()
+        self.assert_fails("manifest target count is 2, expected 3")
+        self.manifest["suite"]["installed_target_count"] = 2
+        self.manifest["suite"]["tracked_not_installed_count"] = 2
+        self.write()
+        self.assert_fails("manifest tracked count is 1, expected 2")
+        self.manifest["suite"]["tracked_not_installed_count"] = 1
+        self.manifest["suite"]["stable_source_count"] = 99
+        self.write()
+        self.assert_fails("manifest lists 2 engineering/productivity sources, expected 99")
+
+    def test_duplicate_entries(self) -> None:
+        self.manifest["skills"][1]["source"] = "skills/engineering/ask"
+        self.write()
+        self.assert_fails("manifest lists source skills/engineering/ask more than once")
+
+    def test_unusable_manifests_exit_2(self) -> None:
+        cases = {
+            "suite needs an integer installed_target_count": ("suite", {"installed_target_count": True}),
+            "`suite` is not an object": ("suite", None),
+            "`upstream` is not an object": ("upstream", None),
+            "`skills` and `retired` must be lists": ("skills", None),
+        }
+        original = json.loads(json.dumps(self.manifest))
+        for text, (key, value) in cases.items():
+            with self.subTest(text):
+                self.manifest = json.loads(json.dumps(original))
+                if isinstance(value, dict):
+                    self.manifest[key].update(value)
+                else:
+                    self.manifest[key] = value
+                self.assert_unusable(text)
+        self.manifest = json.loads(json.dumps(original))
+        self.manifest["skills"][0].pop("source")
+        self.assert_unusable("skills[0] needs a source")
+        self.manifest = json.loads(json.dumps(original))
+        self.manifest["skills"][0]["source"] = "noslash"
+        self.assert_unusable("skills[0] needs a source")
+        for key, value, text in (("category", ["x"], "skills[0] has a category"),
+                                 ("invocation", 3, "skills[0] has a invocation")):
+            self.manifest = json.loads(json.dumps(original))
+            self.manifest["skills"][0][key] = value
+            self.assert_unusable(text)
+        self.manifest = json.loads(json.dumps(original))
+        self.manifest["upstream"]["baseline_sha"] = [BASE]
+        self.assert_unusable("baseline_sha string")
+        for target in ("../outside", "/Users/someone", "~/x", "a//b"):
+            self.manifest = json.loads(json.dumps(original))
+            self.manifest["retired"][0]["target"] = target
+            self.assert_unusable("retired[0] target must be a path inside the skills folder")
+        self.manifest = json.loads(json.dumps(original))
+        self.manifest["skills"][1].pop("invocation")
+        self.assert_unusable("skills[1] installs tdd and needs invocation")
+        self.manifest = [1, 2]
+        self.assert_unusable("not a JSON object")
+        (self.references / "upstream-manifest.json").write_bytes(b'{"x": "\xe9"}')
+        result = self.verify()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("ERROR cannot read manifest", result.stderr)
+
+
+class CheckUpstream(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = Path(self._tmp.name)
+        self.remote = self.tmp / "remote"
+        self.remote.mkdir()
+        self.git("init", "-q", "-b", "main")
+        self.add("skills/engineering/tdd")
+        self.add("skills/in-progress/chief")
+        self.base = self.commit("one")
+        self.manifest = {
+            "upstream": {"repository": str(self.remote), "branch": "main", "baseline_sha": self.base},
+            "skills": [{"source": "skills/engineering/tdd"}, {"source": "skills/in-progress/chief"}],
+        }
+
+    def git(self, *arguments: str, cwd: Path | None = None) -> str:
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "protocol.file.allow=always",
+             *arguments],
+            cwd=cwd or self.remote, env=GIT_ENV, check=True, stdin=subprocess.DEVNULL,
+            capture_output=True, text=True,
+        ).stdout.strip()
+
+    def add(self, folder: str) -> None:
+        (self.remote / folder).mkdir(parents=True, exist_ok=True)
+        (self.remote / folder / "SKILL.md").write_text("x\n", encoding="utf-8")
+
+    def commit(self, message: str) -> str:
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+        return self.git("rev-parse", "HEAD")
+
+    def clone(self, *flags: str) -> Path:
+        target = self.tmp / f"clone{len(list(self.tmp.iterdir()))}"
+        self.git("clone", "-q", *flags, self.remote.as_uri(), str(target), cwd=self.tmp)
+        return target
+
+    def check(self, *extra: str) -> subprocess.CompletedProcess:
+        path = self.tmp / "manifest.json"
+        path.write_text(json.dumps(self.manifest, ensure_ascii=False), encoding="utf-8")
+        return run("check_upstream.py", "--manifest", str(path), *extra)
+
+    def rename_chief(self) -> str:
+        (self.remote / "skills/in-progress/chief").rename(self.remote / "skills/in-progress/ea")
+        return self.commit("rename")
+
+    def test_current(self) -> None:
+        result = self.check("--require-current")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("status=current", result.stdout)
+
+    def test_rename_is_reported_and_require_current_exits_4(self) -> None:
+        self.rename_chief()
+        result = self.check("--source", str(self.remote))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("status=update-available", result.stdout)
+        self.assertIn("skills/in-progress/ea/SKILL.md", result.stdout)
+        self.assertIn("manifest_missing=0", result.stdout)
+        self.assertEqual(self.check("--require-current").returncode, 4)
+
+    def test_manifest_left_behind_after_promotion_exits_5(self) -> None:
+        self.manifest["upstream"]["baseline_sha"] = self.rename_chief()
+        result = self.check("--source", str(self.remote))
+        self.assertEqual(result.returncode, 5)
+        self.assertIn("manifest_missing_path=skills/in-progress/ea", result.stdout)
+        self.assertIn("manifest_stale_path=skills/in-progress/chief", result.stdout)
+
+    def test_5_wins_over_4(self) -> None:
+        self.rename_chief()
+        self.manifest["upstream"]["baseline_sha"] = self.base
+        self.manifest["skills"].pop()
+        result = self.check("--source", str(self.remote), "--require-current")
+        self.assertEqual(result.returncode, 5, result.stdout)
+
+    def test_shallow_clone_exits_6(self) -> None:
+        self.add("skills/engineering/pr")
+        self.commit("two")
+        result = self.check("--source", str(self.clone("--depth", "1")), "--require-current")
+        self.assertEqual(result.returncode, 6, result.stdout + result.stderr)
+        self.assertIn("manifest_drift=skipped", result.stdout)
+        self.assertIn("manifest_drift_reason=shallow-clone", result.stdout)
+        self.assertIn("changed_path_count=skipped", result.stdout)
+
+    def test_full_clone_missing_new_baseline_exits_6(self) -> None:
+        clone = self.clone()
+        self.manifest["upstream"]["baseline_sha"] = self.rename_chief()
+        result = self.check("--source", str(clone))
+        self.assertEqual(result.returncode, 6, result.stdout + result.stderr)
+        self.assertIn("manifest_drift_reason=baseline-not-fetched", result.stdout)
+        self.assertIn("git fetch", result.stderr)
+
+    def test_stale_clone_is_announced(self) -> None:
+        clone = self.clone()
+        self.rename_chief()
+        result = self.check("--source", str(clone))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("changed_path_count=0", result.stdout)
+        self.assertIn("NOTE the clone is at", result.stderr)
+
+    def test_non_ascii_skill_folder(self) -> None:
+        self.add("skills/misc/日記")
+        self.manifest["upstream"]["baseline_sha"] = self.commit("unicode")
+        result = self.check("--source", str(self.remote))
+        self.assertEqual(result.returncode, 5, result.stdout)
+        self.assertIn("manifest_missing_path=skills/misc/日記", result.stdout)
+        self.manifest["skills"].append({"source": "skills/misc/日記"})
+        self.assertEqual(self.check("--source", str(self.remote)).returncode, 0)
+
+    def test_json_output(self) -> None:
+        self.rename_chief()
+        result = self.check("--source", str(self.remote), "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["status"], "update-available")
+        self.assertTrue(report["source"]["matches_remote"])
+        self.assertEqual(report["source"]["manifest_drift"]["missing_from_manifest"], [])
+
+    def test_new_category_folder(self) -> None:
+        self.add("skills/experimental/new-skill")
+        self.manifest["upstream"]["baseline_sha"] = self.commit("new category")
+        result = self.check("--source", str(self.remote))
+        self.assertEqual(result.returncode, 5, result.stdout)
+        self.assertIn("manifest_missing_path=skills/experimental/new-skill", result.stdout)
+        self.manifest["skills"].append({"source": "skills/experimental/new-skill"})
+        self.assertEqual(self.check("--source", str(self.remote)).returncode, 0)
+
+    def test_quote_in_folder_name(self) -> None:
+        self.add('skills/misc/say"hi')
+        self.manifest["upstream"]["baseline_sha"] = self.commit("quote")
+        result = self.check("--source", str(self.remote))
+        self.assertEqual(result.returncode, 5, result.stdout)
+        self.assertIn('manifest_missing_path=skills/misc/say"hi', result.stdout)
+
+    def test_changed_paths_list_renames(self) -> None:
+        self.rename_chief()
+        result = self.check("--source", str(self.remote))
+        self.assertIn("change=R100\tskills/in-progress/chief/SKILL.md\tskills/in-progress/ea/SKILL.md", result.stdout)
+
+    def test_only_the_exact_branch_ref_counts(self) -> None:
+        other = self.rename_chief()
+        self.git("update-ref", "refs/archive/refs/heads/main", other)
+        self.git("reset", "-q", "--soft", self.base)
+        self.git("update-ref", "refs/heads/main", self.base)
+        result = self.check("--require-current")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(f"remote_sha={self.base}", result.stdout)
+
+    def test_option_like_repository_is_refused(self) -> None:
+        marker = self.tmp / "marker"
+        self.manifest["upstream"]["repository"] = f"--upload-pack=touch {marker}; git-upload-pack"
+        result = self.check()
+        self.assertEqual(result.returncode, 2)
+        self.assertFalse(marker.exists())
+
+    def test_unusable_manifests_exit_2(self) -> None:
+        path = self.tmp / "manifest.json"
+        for content in (b"[]", b'{"upstream": "x"}', b'{"upstream": {"repository": 5}}', b'{"x": "\xe9"}'):
+            with self.subTest(content=content):
+                path.write_bytes(content)
+                result = run("check_upstream.py", "--manifest", str(path))
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+        path.write_text("\ufeff" + json.dumps(self.manifest), encoding="utf-8")
+        self.assertEqual(run("check_upstream.py", "--manifest", str(path)).returncode, 0)
+
+    def test_baseline_must_be_a_full_sha(self) -> None:
+        for value in (self.base[:12], self.base.upper()):
+            self.manifest["upstream"]["baseline_sha"] = value
+            result = self.check()
+            self.assertEqual(result.returncode, 2, result.stdout)
+            self.assertIn("full lower-case commit id", result.stderr)
+
+    def test_caller_git_dir_is_ignored(self) -> None:
+        other = self.tmp / "other"
+        other.mkdir()
+        self.git("init", "-q", "-b", "main", cwd=other)
+        (other / "x").write_text("x", encoding="utf-8")
+        self.git("add", "x", cwd=other)
+        self.git("commit", "-q", "-m", "other", cwd=other)
+        path = self.tmp / "manifest.json"
+        path.write_text(json.dumps(self.manifest), encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, "-B", str(SCRIPTS / "check_upstream.py"), "--manifest", str(path),
+             "--source", str(self.remote)],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False,
+            env={**GIT_ENV, "GIT_DIR": str(other / ".git"), "GIT_NAMESPACE": "foo"})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(f"source_head={self.base}", result.stdout)
+
+    def test_narrow_console_encoding(self) -> None:
+        self.add("skills/misc/日記")
+        self.commit("unicode")
+        result = subprocess.run(
+            [sys.executable, "-B", str(SCRIPTS / "check_upstream.py"), "--manifest",
+             str(self.write_manifest()), "--source", str(self.remote)],
+            stdin=subprocess.DEVNULL, capture_output=True, check=False,
+            env={**GIT_ENV, "PYTHONIOENCODING": "cp1252"})
+        self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
+        self.assertIn("日記".encode("utf-8"), result.stdout)
+
+    def write_manifest(self) -> Path:
+        path = self.tmp / "manifest.json"
+        path.write_text(json.dumps(self.manifest, ensure_ascii=False), encoding="utf-8")
+        return path
+
+    def test_errors_exit_2(self) -> None:
+        self.assertEqual(self.check("--source", str(self.tmp)).returncode, 2)
+        self.manifest["upstream"]["branch"] = "missing"
+        self.assertEqual(self.check().returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_ENGINEERING_METHODS_TESTS_TEST_SUITE_SCRIPTS_PY_CDB81D385F
+
 test -f "{{SYNC_ROOT}}/skills/engineering-methods/SKILL.md" && echo "engineering-methods installed for Codex, Claude, and AntiGravity"
 
 # ---- code-review ----
@@ -1409,7 +2430,7 @@ name: code-review
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/code-review/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use for branch, PR or work-in-progress reviews against repo standards and the spec."
 ---
@@ -1439,7 +2460,10 @@ The change set is read with two commands, and every reviewer gets both:
   staged edits and unstaged edits to tracked files all show up, while commits
   that landed on the fixed point's side after the branch split do not.
 - `git ls-files --others --exclude-standard`: lists new files Git does not
-  track yet (ignored files stay out). The first command never shows them, so
+  track yet (ignored files stay out). Run it from the repository root
+  (`git rev-parse --show-toplevel`): in a subfolder it lists only the new files
+  below that folder, while the diff still covers the whole repository, so
+  nothing shows that files are missing. The first command never shows them, so
   reviewers open these files directly; `git diff --no-index -- /dev/null <file>`
   prints one as an all-added diff (it exits 1 whenever it prints a difference,
   which is not an error).
@@ -1502,17 +2526,20 @@ notes so one axis does not bias the other.
 
 **Standards sub-agent prompt** — include:
 
-- Both change-set commands from step 1 (the `--merge-base` diff and the untracked-file list) and the commit list.
+- Both change-set commands from step 1 (the `--merge-base` diff and the untracked-file list), the repository root to run them from, and the commit list.
 - The list of standards-source files you found in step 3, **plus the smell baseline from step 3** pasted in full — the sub-agent has no other access to it.
 - A guard against recursion: the reviewer does this review itself and must not invoke `$code-review` again or start further sub-agents. Without it a reviewer can rediscover this skill and fan out without limit.
-- The brief: "Report — per file/hunk where relevant — (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls — documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces. Under 400 words."
+- The brief: "Report — per file/hunk where relevant — (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls — documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces. One entry per finding; leave out introductions and recaps, never a finding."
 
 **Spec sub-agent prompt** — include:
 
-- Both change-set commands from step 1 and the commit list.
+- Both change-set commands from step 1, the repository root to run them from, and the commit list.
 - The path or fetched contents of the spec.
 - The same recursion guard: no nested `$code-review` and no further sub-agents.
-- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. Under 400 words."
+- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. One entry per finding; leave out introductions and recaps, never a finding."
+
+Give neither reviewer a word or finding limit. On a large diff a limit makes
+it drop findings without saying so, and the report still looks complete.
 
 If the spec is missing, skip the Spec sub-agent and note this in the final report.
 
@@ -1572,7 +2599,7 @@ name: codebase-design
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/codebase-design/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to design or improve a module interface, place a seam, or make code testable."
 ---
@@ -1820,7 +2847,7 @@ name: diagnosing-bugs
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/diagnosing-bugs/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when asked to diagnose or debug, or when something is broken, failing or slow."
 ---
@@ -2046,7 +3073,7 @@ name: domain-modeling
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/domain-modeling/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to pin down domain terminology or record an architectural decision."
 ---
@@ -2085,7 +3112,7 @@ If a `GLOSSARY-MAP.md` exists at the root, the repo has multiple contexts. The m
 │       └── docs/adr/
 ```
 
-Create files lazily: only when you have something to write. If no `GLOSSARY.md` (or legacy `CONTEXT.md`) exists, create `GLOSSARY.md` when the first term is resolved. If a repo already uses `CONTEXT.md` / `CONTEXT-MAP.md`, update the existing file unless the user wants to rename it to `GLOSSARY.md`. If no `docs/adr/` exists, create it when the first ADR is needed.
+Create files lazily: only when you have something to write. If no `GLOSSARY.md` (or legacy `CONTEXT.md`) exists, create `GLOSSARY.md` when the first term is resolved. If a repo already keeps its glossary in `CONTEXT.md` / `CONTEXT-MAP.md`, update the existing file unless the user wants to rename it to `GLOSSARY.md`. Open a `CONTEXT.md` before writing to it: when it holds agent instructions rather than terms (often `AGENTS.md` or `CLAUDE.md` is a link to it), it is not the glossary, so leave it alone and create `GLOSSARY.md`. If no `docs/adr/` exists, create it when the first ADR is needed.
 
 ## During the session
 
@@ -2107,7 +3134,7 @@ When the user states how something works, check whether the code agrees. If you 
 
 ### Update GLOSSARY.md inline
 
-When a term is resolved, update `GLOSSARY.md` (or the repo's existing `CONTEXT.md`) right there. Don't batch these up: capture them as they happen. Use the format in [GLOSSARY-FORMAT.md](references/GLOSSARY-FORMAT.md).
+When a term is resolved, update `GLOSSARY.md` (or the legacy `CONTEXT.md` that already holds the glossary) right there. Don't batch these up: capture them as they happen. Use the format in [GLOSSARY-FORMAT.md](references/GLOSSARY-FORMAT.md).
 
 `GLOSSARY.md` should be totally devoid of implementation details. Do not treat `GLOSSARY.md` as a spec, a scratch pad, or a repository for implementation decisions. It is a glossary and nothing else.
 
@@ -2277,7 +3304,7 @@ _Avoid_: Client, buyer, account
 The skill infers which structure applies:
 
 - If `GLOSSARY-MAP.md` (or legacy `CONTEXT-MAP.md`) exists, read it to find contexts
-- If only a root `GLOSSARY.md` (or legacy `CONTEXT.md`) exists, single context
+- If only a root `GLOSSARY.md` (or a legacy `CONTEXT.md` that is a glossary, not an agent instruction file) exists, single context
 - If neither exists, create a root `GLOSSARY.md` lazily when the first term is resolved
 
 When multiple contexts exist, infer which one the current topic relates to. If unclear, ask.
@@ -2295,7 +3322,7 @@ name: grill-with-docs
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/grill-with-docs/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to be grilled on a codebase plan and capture domain terms."
 ---
@@ -2351,7 +3378,7 @@ name: implement
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/implement/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to implement an approved spec, issue or ticket."
 ---
@@ -2370,7 +3397,9 @@ description: "Use only when explicitly asked to implement an approved spec, issu
    Resolve factual gaps from the repo; stop for a decision only when it would
    materially change the result. Before the first edit, note the review's
    fixed point: the commit the work starts from (`git rev-parse HEAD`), or
-   the branch the work will merge into.
+   the branch the work will merge into when that is a different branch from the
+   one you commit to. Your own branch moves with every commit, so measured
+   against it the committed work shows up as no change at all.
 3. Identify the highest useful public test seams. Invoke `$tdd` for behavior
    that benefits from a tight red-green loop.
 4. Implement one vertical tracer-bullet slice at a time. Keep the project
@@ -2381,11 +3410,15 @@ description: "Use only when explicitly asked to implement an approved spec, issu
    the complete relevant verification required by project rules.
 6. When committing is authorized for this run (see below), commit the finished
    work to the current branch first, under the project's commit rules, and
-   only then invoke `$code-review` from the fixed point noted in step 2. Put any fixes the
-   review calls for in a new commit on top; do not amend or rewrite the
-   reviewed commit. When committing is not authorized, invoke `$code-review`
-   on the uncommitted work instead: its change set already covers staged,
-   unstaged and untracked files. Either way, address in-scope blocking
+   only then invoke `$code-review`, handing it the fixed point noted in step 2,
+   so it covers every commit this run made and has no reason to ask for one,
+   and the ticket or spec from step 1 as the Spec source. When the plan exists
+   only in this conversation, write it out for the reviewers; they cannot see
+   this conversation and would report that there is no spec.
+   Put any fixes the review calls for in a new commit on top; do not amend or
+   rewrite the reviewed commit. When committing is not authorized, invoke `$code-review`
+   on the uncommitted work instead, with the same fixed point and Spec source: its change set
+   already covers staged, unstaged and untracked files. Either way, address in-scope blocking
    findings and rerun the affected checks.
 7. Report the implemented scope, tests, review findings, the commits made (or
    that the work is left uncommitted), changed files, and anything
@@ -2428,7 +3461,7 @@ name: implement-spec
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/implement-spec/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to implement a whole spec across its ticket frontier."
 ---
@@ -3053,7 +4086,9 @@ Then finish the way the tracker closes work:
   `glab mr note create <n> --resolvable=false < <file>`, which reads the body
   from standard input, is marked experimental in the glab docs and needs a
   recent glab, so check `glab mr note --help` first; `--resolvable=false`
-  keeps the note from blocking a merge that requires resolved threads), then mark it ready for review
+  keeps the note from blocking a merge that requires resolved threads; GitHub
+  refuses a comment over 65,536 characters, so post long reports as separate
+  comments instead of trimming findings), then mark it ready for review
   (`gh pr ready <n>`, or `glab mr update <n> --ready --yes`). All three PR steps (new
   description, comment, ready) are writes others can see: before any of
   them, show the user the new description, the comment text and the PR they
@@ -3579,7 +4614,7 @@ name: improve-codebase-architecture
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/improve-codebase-architecture/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked for an architecture review or deepening opportunities."
 ---
@@ -3639,7 +4674,7 @@ A review is built to find things, so say plainly when nothing earns more than `S
 
 The CDN scripts fail silently: if they are blocked, the page opens as unstyled text with no diagrams, and you will not see it because you never render it. When the machine is offline or locked down, or a hook demands subresource-integrity hashes, use inline CSS and hand-drawn SVG instead (a hash computed from `curl` may not match the bytes the CDN serves the browser).
 
-**Use `GLOSSARY.md` (or `CONTEXT.md`) vocabulary for the domain, and the `$codebase-design` vocabulary for the architecture.** If `GLOSSARY.md` defines "Order," talk about "the Order intake module": not "the FooBarHandler," and not "the Order service."
+**Use `GLOSSARY.md` (or `CONTEXT.md`) vocabulary for the domain, and the `$codebase-design` skill's vocabulary for the architecture.** If `GLOSSARY.md` defines "Order," talk about "the Order intake module": not "the FooBarHandler," and not "the Order service."
 
 **ADR conflicts**: if a candidate contradicts an existing ADR, only surface it when the friction is real enough to warrant revisiting the ADR. Mark it clearly in the card (e.g. a warning callout: _"contradicts ADR-0007 — but worth reopening because…"_). Don't list every theoretical refactor an ADR forbids.
 
@@ -3817,7 +4852,7 @@ Plain English, concise, but the architectural nouns and verbs come straight from
 
 **Wins bullets** name the gain in glossary terms: *"locality: bugs concentrate in one module"*, *"leverage: one interface, N call sites"*, *"interface shrinks; implementation absorbs the wrappers"*. Don't write *"easier to maintain"* or *"cleaner code"*, because those terms aren't in the glossary and don't earn their place.
 
-No hedging, no throat-clearing, no "it's worth noting that…". If a sentence could be a bullet, make it a bullet. If a bullet could be cut, cut it. If a term isn't in the `$codebase-design` glossary, reach for one that is before inventing a new one.
+No hedging, no throat-clearing, no "it's worth noting that…". If a sentence could be a bullet, make it a bullet. If a bullet could be cut, cut it. If a term isn't in the `$codebase-design` skill's glossary, reach for one that is before inventing a new one.
 AGENT_LAZYPACK_IMPROVE_CODEBASE_ARCHITECTURE_REFERENCES_HTML_REPORT_MD_EB1DF6E1AE
 
 test -f "{{SYNC_ROOT}}/skills/improve-codebase-architecture/SKILL.md" && echo "improve-codebase-architecture installed for Codex, Claude, and AntiGravity"
@@ -3832,7 +4867,7 @@ name: pr
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/pr/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when writing or updating a pull request description, summary visual or body."
 ---
@@ -4134,7 +5169,7 @@ name: prototype
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/prototype/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to sanity-check a state model, logic or UI with a throwaway prototype."
 ---
@@ -4387,7 +5422,7 @@ name: research
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/research/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to find scholarly papers (找文獻、查論文) or research engineering questions, all cited."
 ---
@@ -6306,7 +7341,7 @@ name: retro
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/retro/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to run a session retrospective on agent tooling."
 ---
@@ -6459,7 +7494,7 @@ name: tdd
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/tdd/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when the user wants test-first work, red-green-refactor, or integration tests."
 ---
@@ -6667,7 +7702,7 @@ name: to-spec
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/to-spec/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to turn this conversation into a spec or PRD."
 ---
@@ -6676,6 +7711,7 @@ This skill takes the current conversation context and codebase understanding and
 The spec records decisions already made; anything in it the user never decided is a defect, so leave a section thin rather than invent content to fill it.
 
 When the input is a cleared `$wayfinder` map, read the map issue and the closed decision tickets it links, and collapse those decisions into this one spec.
+A map is cleared only when none of its tickets is open and its **Not yet specified** section is empty. If something is left, the decisions are incomplete: name what remains and ask whether to finish the map with `$wayfinder` (user-invoked) first. The map line of a research ticket is a finding; take the decision from the grilling ticket it blocked.
 
 This skill expects the repo's tracker notes and triage label names under `docs/agents/`. When they are absent, stop and ask the user to run `$setup-engineering-methods`; it is user-invoked, so this skill cannot start it.
 
@@ -6797,7 +7833,7 @@ name: to-tickets
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/to-tickets/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to split a plan or spec into tracer-bullet tickets."
 ---
@@ -6863,7 +7899,7 @@ then publish the approved tickets. **How** depends on the tracker
 `$setup-engineering-methods` configured: the tickets are the same either way,
 only the shape of the blocking edges changes:
 
-- **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's "Blocked by" lists the numbers/titles it depends on. Use the per-ticket file template below: one ticket per file, never a single combined file.
+- **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). When that folder already holds tickets (a finished `$wayfinder` map keeps its decision tickets there), go on from the highest number in use, so that no number names two files. Each file's "Blocked by" lists the numbers/titles it depends on. Use the per-ticket file template below: one ticket per file, never a single combined file.
 - **A real issue tracker (GitHub, Linear, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. If the source was an existing issue on the tracker, link each ticket to it as a sub-issue where the platform supports sub-issues (see `docs/agents/issue-tracker.md`), and name that issue in the optional `## Parent` body section as well, so a reader sees the parent without following the link. Set blocking edges using the platform's native blocking relationship where it has one; otherwise use the `## Blocked by` body section. Apply the `ready-for-agent` triage label unless instructed otherwise: the tickets are agent-grabbable by construction.
 
 Work the **frontier**: any ticket whose blockers are all done. For a purely linear chain that means top to bottom.
@@ -6943,7 +7979,7 @@ name: triage
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/triage/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to triage issues or external pull requests."
 ---
@@ -7000,9 +8036,9 @@ The maintainer invokes `$triage` and describes what they want in natural languag
 
 ## Show what needs attention
 
-Query the issue tracker and present three buckets, oldest first:
+Query the issue tracker and present three buckets, oldest first. Fetch the whole list, not its first page: `gh` and `glab` hand back only the 30 newest items unless told otherwise, which drops exactly the oldest ones.
 
-1. **Unlabeled**: never triaged.
+1. **Unlabeled**: never triaged. What counts is a missing state role, so an issue with only other labels (say, `bug` from an issue template) belongs here too. Leave out `$wayfinder` maps and their tickets (a `wayfinder:*` label; on a local tracker, `.scratch/<effort>/map.md` and the files with a `Type:` line): they hold decisions, not requests.
 2. **`needs-triage`**: evaluation in progress.
 3. **`needs-info` with reporter activity since the last triage notes**: needs re-evaluation.
 
@@ -7010,7 +8046,8 @@ When PRs are in scope, include external PRs in these buckets and tag each line `
 
 Show counts and a one-line summary per item. Let the maintainer pick.
 
-That listing is for choosing only: it carries issue bodies but not comments.
+That listing is for choosing only: depending on the tracker it has no comments
+or not the whole thread.
 Never recommend or brief from it, even when asked to go through many items at
 once; fetch each item with its comments first (step 1), because a comment may
 already say the issue is fixed or settled.
@@ -7024,7 +8061,7 @@ already say the issue is fixed or settled.
 3. **Verify the claim.** Before any grilling, check that the claim holds up. For a bug, reproduce it from the reporter's steps. For a PR, confirm the diff does what it claims: check it out, run the relevant tests or commands. Report what happened: confirmed (with code path), failed, or insufficient detail (a strong `needs-info` signal). A confirmed verification makes a much stronger agent brief.
    This check is deliberately shallow; a bug that does not reproduce within a few minutes goes to `needs-info`, or to `$diagnosing-bugs` if the maintainer wants it investigated now.
 
-4. **Grill (if needed).** If the request needs fleshing out, run the `$grilling` and `$domain-modeling` skills together: grill it into shape across the decision frontier, sharpening domain terms and updating `GLOSSARY.md` (or `CONTEXT.md`)/ADRs inline as decisions land.
+4. **Grill (if needed).** If the request needs fleshing out, run the `$grilling` and `$domain-modeling` skills together: grill it into shape across the decision frontier, sharpening domain terms and updating `GLOSSARY.md` (or a legacy `CONTEXT.md` that is a glossary)/ADRs inline as decisions land.
 
 5. **Apply the outcome:**
    - `ready-for-agent`: post an agent brief comment ([AGENT-BRIEF.md](references/AGENT-BRIEF.md)).
@@ -7419,7 +8456,7 @@ name: wayfinder
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/wayfinder/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to map a large, foggy, multi-session effort."
 ---
@@ -7436,7 +8473,7 @@ That override is the user's call, never the agent's. Write it into the Notes onl
 
 ## Refer by name
 
-Every map and ticket is an issue, so it has a **name**: its title. In everything the human reads (narration, the map's Decisions-so-far), refer to it by that name, never by a bare id, number, or slug. A wall of `#42, #43, #44` is illegible; names read at a glance. The id and URL don't vanish, since a name wraps its link, so they ride *inside* the name and never stand in for it.
+Every map and ticket is an issue, so it has a **name**: its title. In everything the human reads (narration, the map's **Decisions so far**), refer to it by that name, never by a bare id, number, or slug. A wall of `#42, #43, #44` is illegible; names read at a glance. The id and URL don't vanish, since a name wraps its link, so they ride *inside* the name and never stand in for it.
 
 ## The Map
 
@@ -7498,14 +8535,14 @@ The answer isn't part of the body: it's recorded on resolution (see [Work throug
 
 Every ticket is either **HITL** (human in the loop, worked *with* a human who speaks for themselves) or **AFK**, driven by the agent alone. A HITL ticket only resolves through that live exchange; the agent never stands in for the human's side of it (a grilling agent that answers its own questions has broken this).
 
-- **Research** (AFK): Reading documentation, third-party APIs, or local resources like knowledge bases to surface a fact a decision waits on. Resolved by a `$research` **subagent**. Use when knowledge outside the current working directory is required.
+- **Research** (AFK): Reading documentation, third-party APIs, or local resources like knowledge bases to surface a fact a decision waits on. Resolved by a `$research` **subagent**. Use when knowledge outside the current working directory is required. What comes back is a fact, not a decision, so a research ticket never stands alone: it blocks a grilling ticket in which the user settles what the findings mean for the route.
 - **Prototype** (HITL): Handed to the `$prototype` skill, which decides what kind of prototype to build; the ticket then links to the result as an asset. Pick this type when the open question is how something should look or behave. Choosing between variants is the human's decision: present them and wait, never pick one and close the ticket yourself.
 - **Grilling** (HITL): Conversation via the `$grilling` and `$domain-modeling` skills across the decision frontier, both loaded by name. The default case.
 - **Task** (HITL or AFK): Manual work that must happen before a *decision* can be made: nothing to decide, prototype, or research, while the discussion is blocked until it's done. Signing up for a service so its API can be judged, provisioning access, moving data so its shape can be seen. This is the one type that *does* rather than decides, and it earns its place by unblocking a decision, not by delivering the destination. The agent drives it alone where it can (AFK); otherwise it hands the human a precise checklist (HITL). Resolved when the work is done; the answer records what was done and any resulting facts (credentials location, new URLs, row counts) later tickets depend on.
 
 ## Fog of war
 
-The map is _deliberately_ incomplete: don't chart what you can't yet see. Beyond the live tickets lies the **fog of war**: the dim view of decisions and investigations you can tell are coming but can't yet pin down, because they hang on questions still open. Resolving a ticket clears the fog ahead of it, graduating whatever's now specifiable into fresh tickets, one at a time, until the way to the destination is clear and no tickets remain.
+The map is _deliberately_ incomplete: don't chart what you can't yet see. Beyond the live tickets lies the **fog of war**: the dim view of decisions and investigations you can tell are coming but can't yet pin down, because they hang on questions still open. Resolving a ticket clears the fog ahead of it, graduating whatever's now specifiable into fresh tickets, one at a time, until the way to the destination is clear: no open tickets and an empty **Not yet specified** section.
 
 The map's **Not yet specified** section is where that dim view is written down: the suspected question, the area to revisit later. It's the undiscovered frontier _toward_ the destination, so everything here is in scope, just not sharp enough to ticket. Write as loosely or as fully as the view allows; it doubles as a signpost for collaborators reading where the effort is headed.
 
@@ -7535,8 +8572,8 @@ User invokes with a loose idea.
 1. **Name the destination.** Run a `$grilling` and `$domain-modeling` session to pin down what this map is finding its way to: the spec, decision, or change. The destination fixes the scope, so it's settled first.
    It is where the whole map ends, not where this session ends. Keep it bounded (one epic, not a whole product): a sprawling destination yields many tickets that later answers invalidate, and cheap prototypes keep the route honest better than charting far ahead.
 2. **Map the frontier.** Grill again, **breadth-first** this time: fan out across the whole space rather than deep on any one thread, surfacing the open decisions and the first steps takeable now. **If this surfaces no fog** (the way to the destination is already clear, the whole journey small enough for one session), you don't need a map. Stop and ask the user how they'd like to proceed.
-3. **Create the map** (label `wayfinder:map`): Destination and Notes filled in, Decisions-so-far empty, the fog sketched into **Not yet specified**.
-4. **Create the tickets you can specify now** as child issues of the map, then wire blocking edges and any cross-references in a **second pass** once every issue has its real id (never leave `#<n>` placeholders in a body). Wiring sorts them into the frontier and the blocked; everything you can't yet specify stays in the fog (the **Not yet specified** section).
+3. **Create the map** (label `wayfinder:map`): Destination and Notes filled in, **Decisions so far** empty, the fog sketched into **Not yet specified**.
+4. **Create the tickets you can specify now** as child issues of the map, then wire blocking edges and any cross-references in a **second pass** once every issue has its real id (never leave `#<n>` placeholders in a body). Every research ticket gets its grilling ticket here, blocked by it. Wiring sorts them into the frontier and the blocked; everything you can't yet specify stays in the fog (the **Not yet specified** section).
 5. **Resolve research tickets independently.** Use parallel read-only `$research` agents, each started in a clean context rather than a fork of this session, when the active Agent supports them and the tickets are independent; otherwise work them serially. If the user authorized Git publication for research notes, push a `research/<name>` branch and link the markdown file on that branch from the resolution comment, but **open no PR**; otherwise keep a cited repo note or temporary artifact.
 6. Stop: charting is one session's work; it hand-resolves nothing.
 
@@ -7546,8 +8583,13 @@ User invokes with a map (URL or number). A ticket is **optional**: without one, 
 
 1. Load the **map**: the low-res view, not every ticket body.
 2. Choose the ticket. If the user named one, use it. Otherwise take the first frontier ticket in order. **Claim it**: assign it to yourself before any work.
+   When the frontier is empty, see what is left before calling the map done:
+   - Open tickets remain, all claimed or blocked: name them and what each one waits for, then stop.
+   - No open tickets, but **Not yet specified** still lists something: the map is not finished. Show the user what is there and ask how to turn it into tickets; do not invent the tickets or clear the section yourself.
+   - Neither: the map is done. Say so, and tell the user that `$to-spec` (user-invoked) turns its decisions into a spec.
 3. Resolve it: read its `wayfinder:<type>` label to know how (see [Ticket Types](#ticket-types)), **zoom as needed** into the full body of any related or closed ticket on demand, and invoke the skills the `## Notes` block names. If in doubt, use `$grilling` and `$domain-modeling`.
-4. Record the resolution: post the answer as a **resolution comment**, **close** the issue, and **append a context pointer** to the map's Decisions-so-far.
+4. Record the resolution: post the answer as a **resolution comment**, **close** the issue, and **add a context pointer** as the last line of the map's `## Decisions so far` section. That section is not the end of the map: a line added at the bottom lands under **Out of scope** and later sessions read the decision as ruled out. Other sessions may have edited the map since you loaded it, so read it again right before writing and change only your line.
+   For a research ticket the pointer gives the finding; what it means for the route is decided in the grilling ticket it blocks, so open that ticket now if charting missed it.
 5. Add newly-surfaced tickets (create-then-wire); graduate any fog the answer has made specifiable, clearing each graduated patch from **Not yet specified** so it lives only as its new ticket. If the answer reveals a ticket (this one or another) sits beyond the destination, **rule it out of scope** rather than resolving it on the route. If the decision invalidates other parts of the map, update or delete those tickets.
 
 The user may run unblocked tickets in parallel, so expect other sessions to be editing the tracker concurrently.
@@ -7555,7 +8597,7 @@ One ticket at a time is still the safer default for grilling tickets, because pa
 
 When an already closed decision turns out wrong, do not quietly design around it. Name it to the user, and once they confirm the change, update the map, revise the affected open tickets, and comment on the closed ticket explaining what changed.
 
-On a GitHub tracker, creating an issue with a label that does not exist fails, and setup does not create the `wayfinder:*` labels. Before the first map, check `gh label list` and, with the user's go-ahead, create `wayfinder:map` and the four type labels.
+On a GitHub tracker, creating an issue with a label that does not exist fails, and setup does not create the `wayfinder:*` labels. Before the first map, check `gh label list --search wayfinder: --json name` (without a search it shows only 30 labels) and, with the user's go-ahead, create `wayfinder:map` and the four type labels.
 
 ### Agent execution notes
 
@@ -7569,7 +8611,9 @@ On a GitHub tracker, creating an issue with a label that does not exist fails, a
 - AntiGravity adapter: native tracker/delegation or shared CLI.
 - Fallback: local Markdown map and serial research.
 - Verification: every decision lives in one ticket, the map only points to it,
-  blockers are observable, and no execution work slipped into the map.
+  blockers are observable, every research ticket blocks a grilling ticket, a map
+  reported as done has no open ticket and nothing under **Not yet specified**,
+  and no execution work slipped into the map.
 AGENT_LAZYPACK_WAYFINDER_SKILL_MD_0E95F5A366
 
 # wayfinder/agents/openai.yaml
@@ -7595,7 +8639,7 @@ name: wizard
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/wizard/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use to generate an interactive bash wizard for manual setup, secrets or cutovers."
 ---
@@ -8100,7 +9144,7 @@ name: setup-engineering-methods
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/engineering/setup-matt-pocock-skills/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to set up the Engineering Methods suite for a repo."
 ---
@@ -8123,6 +9167,10 @@ Read the live repository before proposing changes:
 - project `AGENTS.md`, thin `CLAUDE.md`, `HANDOFF.md`, and any nested rules;
 - `git remote -v`, `.git/config`, and current Git status;
 - `GLOSSARY.md`, `GLOSSARY-MAP.md` (or legacy `CONTEXT.md` / `CONTEXT-MAP.md`), `docs/adr/`, and context-scoped ADR folders;
+- what a `CONTEXT.md` really holds: open it. Only a list of domain terms is a
+  legacy glossary; in some repos that name is the agent instruction file that
+  `AGENTS.md` or `CLAUDE.md` links to or imports;
+- whether `AGENTS.md` or `CLAUDE.md` is a symlink, and where it points;
 - `docs/agents/` and `.scratch/`;
 - issue-tracker conventions already documented in the repo;
 - whether `$triage` is installed;
@@ -8131,7 +9179,7 @@ Read the live repository before proposing changes:
   configuration or several populated packages are a hint, not proof, of more.
 
 If the repository is already configured, propose a narrow patch or no-op.
-Two cases always belong in that patch:
+Four cases always belong in that patch:
 
 - the project rule file already carries a block from the upstream suite
   (`## Agent skills`) or an earlier run (`## Engineering methods`): rewrite
@@ -8139,7 +9187,17 @@ Two cases always belong in that patch:
 - an existing GitHub `docs/agents/issue-tracker.md` that fetches tickets with
   `gh issue view <number> --comments`: replace it with the JSON read from the
   current seed, because the `--comments` form drops the issue body when no
-  terminal is attached.
+  terminal is attached;
+- an existing `docs/agents/issue-tracker.md` whose **Resolve** line only says to
+  append to the map's decisions: replace that line with the one in the current
+  seed. "Append" put decisions at the bottom of the map, under
+  `## Out of scope`, and later sessions read them as ruled out;
+- an existing `docs/agents/issue-tracker.md` whose commands stop at one page
+  (`gh issue list` without `--limit`; `glab issue list`, `glab mr list`,
+  `glab issue view --comments` or `glab mr view --comments` without `-P`):
+  take those lines from the
+  current seed. Neither tool says that more exists, so `$triage` would never
+  see the oldest issues or, on GitLab, the latest comments.
 
 ## 2. Select the tracker
 
@@ -8148,7 +9206,9 @@ Recommend the tracker already used by the repository:
 - GitHub: prefer the active Agent's GitHub connector for structured reads and
   writes; use `gh` only for connector gaps or checkout-specific operations.
 - GitLab: use the documented connector or `glab`.
-- Local Markdown: use `.scratch/<feature>/`.
+- Local Markdown: use `.scratch/<feature>/`. Tell the user the trade-off: these
+  files stay in the repository until someone removes them, while a public
+  GitHub repository shows every planning ticket to everyone.
 - Other: record the user's real Jira, Linear, or custom workflow as prose.
 
 Pick exactly one tracker. A local Markdown tracker and a GitHub tracker are
@@ -8172,11 +9232,16 @@ If `$triage` is installed, recommend the canonical role vocabulary:
 ## 3. Select the domain layout
 
 Default to a single root `GLOSSARY.md` and `docs/adr/`. When the repo still has
-a legacy `CONTEXT.md` or `CONTEXT-MAP.md`, offer (as part of the step 4 patch)
-to rename it with `git mv` to the matching `GLOSSARY` name and to update the
+a legacy `CONTEXT.md` or `CONTEXT-MAP.md` that is a glossary of domain terms,
+offer (as part of the step 4 patch) to rename it with `git mv` to the matching `GLOSSARY` name and to update the
 file names in `docs/agents/domain.md`. The suite prefers `GLOSSARY.md` and
 still reads a legacy `CONTEXT.md` / `CONTEXT-MAP.md`, so renaming is optional.
 If the user declines, keep the legacy name and record it in `domain.md`.
+
+When `CONTEXT.md` holds agent instructions instead, leave it where it is and do
+not offer the rename: moving it breaks every file that links to it. Say in
+`domain.md` that it is not the glossary, so later skills do not write terms
+into it, and use `GLOSSARY.md` for the domain language.
 
 Offer a root `GLOSSARY-MAP.md` with context-local glossaries and ADRs only when
 exploration found more than one bounded context; with a single context, write
@@ -8191,7 +9256,10 @@ Show the proposed changes before writing:
 - repository wiring from step 2, when needed: `git init`, `git remote add origin <url>`;
 - legacy glossary renames from step 3, when accepted: `git mv CONTEXT.md GLOSSARY.md`
   (and `CONTEXT-MAP.md` to `GLOSSARY-MAP.md`);
-- the `## Engineering methods` block for project `AGENTS.md`;
+- the `## Engineering methods` block for project `AGENTS.md`. When `AGENTS.md` is
+  a symlink, name the real file the block would land in; if that file is outside
+  this repo, do not write to it and ask the user where the block should go,
+  because the change would reach other projects and never show in `git status`;
 - `docs/agents/issue-tracker.md`;
 - `docs/agents/domain.md`;
 - `docs/agents/triage-labels.md` only when `$triage` is installed (see
@@ -8216,7 +9284,7 @@ user what is missing.
 - If `$triage` is installed, the tracker is GitHub or GitLab, and the user
   explicitly confirmed creating the missing triage labels on the tracker, list
   the labels that already exist first (`gh label list --json name --limit 200`
-  or `glab label list -F json`) and create only the missing ones
+  or `glab label list -F json -P 100`) and create only the missing ones
   (`gh label create "<label>" --description "<meaning>"` or
   `glab label create -n "<label>" -d "<meaning>"`). Leave `--force` off: on an
   existing label it overwrites the colour and description the maintainers
@@ -8298,6 +9366,8 @@ How the engineering skills should consume this repo's domain documentation when 
 - **`GLOSSARY-MAP.md`** (or legacy **`CONTEXT-MAP.md`**) at the repo root if it exists — it points at one `GLOSSARY.md` per context. Read each one relevant to the topic.
 - **`docs/adr/`** — read ADRs that touch the area you're about to work in. In multi-context repos, also check `src/<context>/docs/adr/` for context-scoped decisions.
 
+A legacy `CONTEXT.md` counts only when it is a glossary of domain terms. Judge that by opening it, not by who points at it, since `AGENTS.md` may well link to a real glossary. If it holds instructions for agents, it is not the glossary: take no vocabulary from it and write no terms into it.
+
 If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `$domain-modeling` skill (reached via `$grill-with-docs` and `$improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
 
 ## File structure
@@ -8354,7 +9424,7 @@ the `gh` CLI for connector gaps and checkout-specific operations.
 
 - **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
 - **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments`. Do not swap in `gh issue view <number> --comments` when an Agent runs it: without a terminal attached, that form prints the comments alone and leaves the issue body out.
-- **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
+- **List issues**: `gh issue list --state open --limit 1000 --json number,title,body,labels,createdAt,comments --jq '[.[] | {number, title, body, createdAt, labels: [.labels[].name], comments: [.comments[] | {author: .author.login, createdAt, body}]}]'` with appropriate `--label` and `--state` filters. Keep the `--limit`: left out, `gh` returns the 30 newest issues and gives no sign that older ones are missing. If exactly 1000 come back, raise it.
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Sub-issue of a parent**: `gh issue create --parent <parent> ...`, or link later with `gh issue edit <parent> --add-sub-issue <child>` on recent `gh` (upstream names 2.94+). On older `gh`, call the parent's endpoint: `gh api --method POST repos/<owner>/<repo>/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>`, where the id is the child's numeric `.id` (`gh api repos/<owner>/<repo>/issues/<child> --jq .id`). Without sub-issues, start the child body with `Part of #<parent>`.
@@ -8401,9 +9471,9 @@ Used by `$wayfinder`. The **map** is a single issue with **child** issues as tic
 - **Blocking**: as **Blocking** under Conventions.
 - **Frontier query**: read the map's sub-issues straight from the sub-issues endpoint, which returns them in map order with their state, assignees and open-blocker count, and keep the open, unassigned ones with no open blocker; the first one printed is the next ticket:
   `gh api --paginate repos/{owner}/{repo}/issues/<map>/sub_issues --jq '.[] | select(.state == "open" and (.assignees | length) == 0 and .issue_dependencies_summary.blocked_by == 0) | "#\(.number) \(.title)"'`
-  (`{owner}`/`{repo}` are filled in from the current checkout; do not add `-f`/`-F` fields, which turn the call into a POST). `blocked_by` counts only blockers that are still open, but it knows nothing about a `Blocked by:` body line, so where edges were written that way, also skip children whose line names an open issue. If the map has no sub-issues because the repo does not use them, take the children from the task list in the map body instead and skip any that is assigned or whose `Blocked by` line still names an open issue.
+  (`{owner}`/`{repo}` are filled in from the current checkout; do not add `-f`/`-F` fields, which turn the call into a POST). `blocked_by` counts only blockers that are still open, but it knows nothing about a `Blocked by:` body line, so where edges were written that way, also skip children whose line names an open issue. If the map has no sub-issues because the repo does not use them, take the children from the task list in the map body instead and skip any that is assigned or whose `Blocked by` line still names an open issue. No output does not mean the map is finished, because claimed and blocked tickets are filtered out as well: rerun it with `.state == "open"` as the only condition to see what is still open.
 - **Claim**: `gh issue edit <n> --add-assignee @me` — the session's first write.
-- **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
+- **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then put a context pointer (gist + link) in the map body as the last line of its `## Decisions so far` section, above the next heading. `gh issue edit <map> --body-file <file>` replaces the whole body, so fetch the body again right before the edit (`gh issue view <map> --json body --jq .body > <file>`) and change only that line.
 AGENT_LAZYPACK_SETUP_ENGINEERING_METHODS_REFERENCES_ISSUE_TRACKER_GITHUB_MD_33DD615144
 
 # setup-engineering-methods/references/issue-tracker-gitlab.md
@@ -8418,8 +9488,8 @@ The `glab` flags below were checked against `glab <command> --help` of glab 1.13
 ## Conventions
 
 - **Create an issue**: `glab issue create --title "..." --description-file <file> --yes`. Write multi-line descriptions to a file first; `--yes` skips the confirmation prompt, which an Agent without a terminal cannot answer.
-- **Read an issue**: `glab issue view <number> --comments`. Without a terminal it prints the fields, the description and then the comments, so nothing is lost; `-F json --comments` returns the issue with its notes as JSON. Reading comments needs a logged-in `glab` even on a public project (unauthenticated it fails with 401).
-- **List issues**: `glab issue list -O json` with appropriate `--label` filters.
+- **Read an issue**: `glab issue view <number> --comments -P 100`. Without a terminal it prints the fields, the description and then the comments; `-F json --comments` returns the issue with its notes as JSON. One call fetches a single page of notes, oldest first, and system entries (label changes, mentions) take up places on that page, so the default of 20 can leave out the newest comments without saying so. Compare the comments you got with the `comments:` count among the fields, and read on with `-p 2`, `-p 3` while some are missing. Reading comments needs a logged-in `glab` even on a public project (unauthenticated it fails with 401).
+- **List issues**: `glab issue list -O json -P 100` with appropriate `--label` filters. It returns one page, newest first (30 entries without `-P`, 100 at most), so whenever a page comes back full, fetch the next one with `-p 2`, `-p 3`.
 - **Comment on an issue**: `glab issue note <number> --message "..."`. GitLab calls comments "notes".
 - **Apply / remove labels**: `glab issue update <number> --label "..."` / `--unlabel "..."`. Multiple labels can be comma-separated or by repeating the flag.
 - **Close**: `glab issue close <number>`. `glab issue close` does not accept a closing comment, so post the explanation first with `glab issue note <number> --message "..."`, then close.
@@ -8433,8 +9503,8 @@ Infer the repo from `git remote -v`: `glab` does this automatically when run ins
 
 When set to `yes`, MRs run through the same labels and states as issues, using the `glab mr` equivalents:
 
-- **Read an MR**: `glab mr view <number> --comments` and `glab mr diff <number>` for the diff.
-- **List external MRs for triage**: `glab mr list -F json` (here the flag is `-F`; `glab issue list` uses `-O`), then keep only MRs whose author is not a project member/owner (a contributor's MR, not a maintainer's in-flight work).
+- **Read an MR**: `glab mr view <number> --comments -P 100` (comments come in pages, oldest first, like an issue's: read on with `-p 2` while some are missing) and `glab mr diff <number>` for the diff.
+- **List external MRs for triage**: `glab mr list -F json -P 100` (here the flag is `-F`; `glab issue list` uses `-O`; paging works the same), then keep only MRs whose author is not a project member/owner (a contributor's MR, not a maintainer's in-flight work).
 - **Comment / label / close**: `glab mr note`, `glab mr update --label`/`--unlabel`, `glab mr close`.
 
 Unlike GitHub, GitLab numbers issues and MRs separately, so `#42` is unambiguous once you know which surface the maintainer means.
@@ -8445,7 +9515,7 @@ Create a GitLab issue.
 
 ## When a skill says "fetch the relevant ticket"
 
-Run `glab issue view <number> --comments`.
+Read it as under **Read an issue**, all comment pages included.
 
 ## Wayfinding operations
 
@@ -8456,7 +9526,7 @@ Used by `$wayfinder`. The **map** is a single issue with **child** issues as tic
 - **Blocking**: GitLab's **native blocking link** — the canonical, UI-visible representation. Add it with the `/blocked_by #<n>` quick action, posted as a note (`glab issue note <child> --message "/blocked_by #<blocker>"`). Native blocking links are a Premium/Ultimate feature; on the free tier (or where unavailable) fall back to a `Blocked by: #<n>, #<n>` line at the top of the description. A ticket is unblocked when every blocker is closed.
 - **Frontier query**: find the map's children through its issue links (`glab api projects/:id/issues/<map>/links`) and keep the open ones labelled `wayfinder:<type>`; drop any with an open blocker — a native `is_blocked_by` link to an open issue (`glab api projects/:id/issues/<child-iid>/links`), or an open issue in the `Blocked by` line — or an assignee; first in map order wins.
 - **Claim**: `glab issue update <n> --assignee @me` — the session's first write.
-- **Resolve**: `glab issue note <n> --message "<answer>"`, then `glab issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
+- **Resolve**: `glab issue note <n> --message "<answer>"`, then `glab issue close <n>`, then put a context pointer (gist + link) in the map description as the last line of its `## Decisions so far` section, above the next heading. `glab issue update <map> --description-file <file>` replaces the whole description, so fetch it again right before the edit (`glab issue view <map> -F json --jq .description > <file>`) and change only that line. Do not save the plain text view instead: it starts with title, state and label lines, which would end up in the map.
 AGENT_LAZYPACK_SETUP_ENGINEERING_METHODS_REFERENCES_ISSUE_TRACKER_GITLAB_MD_6696BEFA26
 
 # setup-engineering-methods/references/issue-tracker-local.md
@@ -8470,7 +9540,7 @@ Issues and specs (you may know a spec as a PRD) for this repo live as markdown f
 
 - One feature per directory: `.scratch/<feature-slug>/`
 - The spec is `.scratch/<feature-slug>/spec.md`
-- Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
+- Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file. When the folder already holds tickets (a finished `$wayfinder` map keeps its decision tickets there), go on from the highest number in use: `Blocked by` points at a number, so no two files may share one
 - Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
 
@@ -8487,11 +9557,11 @@ Read the file at the referenced path. The user will normally pass the path or th
 Used by `$wayfinder`. The **map** is a file with one **child** file per ticket.
 
 - **Map**: `.scratch/<effort>/map.md`, holding the Notes / Decisions-so-far / Fog body.
-- **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. A `Type:` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `Status:` line records `claimed`/`resolved`.
+- **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, opening with `# <ticket title>` (the name the map and narration use) and then the question. A `Type:` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `Status:` line records `claimed`/`resolved`, and a ticket with no `Status:` line is open. Only files with a `Type:` line belong to the map: implementation tickets written later by `$to-tickets` can share the folder and are never part of the frontier.
 - **Blocking**: a `Blocked by: NN, NN` line near the top. A ticket is unblocked when every file it lists is `resolved`.
-- **Frontier**: scan `.scratch/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
+- **Frontier**: scan `.scratch/<effort>/issues/` for files with a `Type:` line that are open, unblocked, and unclaimed; first by number wins. "Any open tickets left?" counts the same files.
 - **Claim**: set `Status: claimed` and save before any work.
-- **Resolve**: append the answer under an `## Answer` heading, set `Status: resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.
+- **Resolve**: append the answer under an `## Answer` heading, set `Status: resolved`, then put a context pointer (gist + link) in `map.md` as the last line of its `## Decisions so far` section, above the next heading; not at the end of the file, which is another section. A ticket ruled out of scope is closed with the same `Status: resolved` (its answer says why it was dropped), and its line goes under `## Out of scope` instead.
 AGENT_LAZYPACK_SETUP_ENGINEERING_METHODS_REFERENCES_ISSUE_TRACKER_LOCAL_MD_1B756F541A
 
 # setup-engineering-methods/references/triage-labels.md
@@ -8526,7 +9596,7 @@ name: grill-me
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/grill-me/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when the user asks to be grilled or to stress-test a plan or design."
 ---
@@ -8562,14 +9632,14 @@ name: grilling
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/grilling/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when the user wants to stress-test a plan or idea, or says grill."
 ---
 
 Interview the user relentlessly about every aspect of the subject until you reach a shared understanding.
 
-Map the questions as a **design tree**: some decisions are independent, others unlock or reshape downstream ones. Work in **rounds**: in each round, ask the whole **frontier** (all open decisions that no longer wait on another answer) in one numbered message, wait for the user's answers, then advance to the next frontier they unlock. Never ask a downstream question whose parent is still open. Done when no unasked branches remain, every fact the tree needed has been looked up, and the user confirms shared understanding.
+Map the questions as a **design tree**: some decisions are independent, others unlock or reshape downstream ones. Work in **rounds**: in each round, ask the whole **frontier** (all open decisions that no longer wait on another answer) in one numbered message, wait for the user's answers, then advance to the next frontier they unlock. Never ask a downstream question whose parent is still open. When an answer clashes with something settled in an earlier round, reopen that branch in the next one. Done when no unasked branches remain, every fact the tree needed has been looked up, every assumption you are relying on has been said out loud, and the user confirms shared understanding.
 
 Format each question in a round as:
 
@@ -8612,7 +9682,7 @@ name: handoff
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/handoff/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to hand a task to a fresh Agent session."
 ---
@@ -8665,7 +9735,7 @@ cookies, and personally identifying details. Then search the written file once
 for leftovers and fix any hit before reporting the path:
 
 ```bash
-grep -niE '(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(password|passwd|secret|token|cookie)[[:space:]]*[:=])' "<handoff file>"
+grep -niE '(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|bearer +[A-Za-z0-9._-]{16,}|((api|access|secret|private)[ _-]?key|password|passwd|secret|token|cookie|密碼|金鑰)["*`]*[[:space:]]*(=|:|：))' "<handoff file>"
 ```
 
 No output means no known pattern matched; it does not prove the file is clean,
@@ -8679,6 +9749,12 @@ through `codex exec`, `claude -p` or `agy -p`, the prompt carries only that path
 and instruction. Never paste the document's text into a shell command: backticks
 and `$(...)` inside it get run or dropped by the shell, and the next Agent starts
 from a cut-down brief without any error.
+
+`claude -p` cannot read outside its working directory and has nobody to ask, so
+a path in the temp folder is refused, yet the command still exits 0. Give it the
+folder, after the prompt: `claude -p "read <path>, then continue" --add-dir
+"<folder of the handoff file>"`. `codex exec` and `agy -p` read the temp folder
+without it. Whichever you launch, check in its reply that it opened the file.
 AGENT_LAZYPACK_HANDOFF_SKILL_MD_0E95F5A366
 
 # handoff/agents/openai.yaml
@@ -8704,7 +9780,7 @@ name: teach
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/teach/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked for a stateful, multi-session teaching workspace."
 ---
@@ -8803,9 +9879,20 @@ A lesson is the thing you mainly produce. Rules:
 
 Knowledge first, then practice. Include only the knowledge the target skill
 needs, and back each claim with a citation link, tracking sources in
-`RESOURCES.md`. While taking in knowledge, difficulty gets in the way because it
-uses up working memory. While practising a skill, difficulty is the point,
-because effortful recall is what builds storage.
+`RESOURCES.md`.
+
+For external links, cite only pages you opened in this session and saw support
+the claim. That holds for every lesson, reference page or `RESOURCES.md` entry
+you write or change now. When a course continues from an earlier session, reopen
+a `RESOURCES.md` entry before you cite it again; entries you are not using and
+lessons already delivered can stay as they are. Links recalled from memory are
+often dead, moved or behind a login, and a moved page can still load while its
+old `#fragment` points nowhere, so check that the fragment exists in the page
+you opened. When a source cannot be opened, name it without a link.
+
+While taking in knowledge, difficulty gets in the way because it uses up working
+memory. While practising a skill, difficulty is the point, because effortful
+recall is what builds storage.
 
 Practice runs on a **feedback loop** that tells the user how they did, as soon as
 possible and automatically where you can: quizzes and small in-browser tasks, or
@@ -8839,7 +9926,8 @@ If you change the component, rerun `node scripts/test_quiz.js <workspace>/assets
 from this skill's folder; it must end with `RESULT: all passed`.
 
 Before delivering a lesson, lint its HTML, CSS and JavaScript, check that every
-relative link and asset path resolves to a file that exists, confirm every quiz
+relative link and asset path resolves to a file that exists, list the external
+links and confirm you opened each one in this session, confirm every quiz
 loads the shared shuffling component and every question has exactly one
 `data-correct` option, and look at the page for readability, contrast,
 navigation and print layout. Then open it for the user when you can
@@ -9317,10 +10405,11 @@ cat > "{{SYNC_ROOT}}/skills/teach/references/RESOURCES-FORMAT.md" <<'AGENT_LAZYP
 ## Rules
 
 - **High-trust only.** Prefer primary sources, recognised experts, peer-reviewed work, and communities with strong moderation. If a resource is marketing dressed as education, leave it out.
+- **Opened, not remembered.** When you add an entry, copy its URL from a page you have open in that session. In a later session, reopen the page before citing it again; there is no need to recheck the whole list. If the page is gone, blocked or behind a login, pick another source or list the title without a link.
 - **Annotate every entry.** A bare link is useless in three months. Add one line: what it covers and when to reach for it.
 - **Group by Knowledge / Wisdom.** Mirrors the philosophy in [SKILL.md](../SKILL.md). It is fine for a resource to appear in only one group.
 - **Surface gaps explicitly.** If no good resource exists for an area the mission needs, write a `## Gaps` section listing what is missing. This drives future search.
-- **Prune ruthlessly.** A resource that turned out to be wrong, shallow, or off-mission should be removed, not buried. Better five sharp sources than thirty mediocre ones.
+- **Prune ruthlessly.** A resource that turned out to be wrong, shallow, dead, or off-mission should be removed, not buried. Better five sharp sources than thirty mediocre ones.
 - **Record community preferences.** If the user has opted out of joining communities, note it here so future sessions don't keep proposing them.
 AGENT_LAZYPACK_TEACH_REFERENCES_RESOURCES_FORMAT_MD_0E3B70B6FD
 
@@ -9550,7 +10639,7 @@ name: to-questionnaire
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/to-questionnaire/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to turn a decision into an async questionnaire."
 ---
@@ -9582,7 +10671,9 @@ at the **gap**: what the user needs that only the recipient knows.
    - Location: if the workspace has a `100_Todo/drafts/` folder, write
      `100_Todo/drafts/<slug>/to-questionnaire-<slug>.md`; otherwise write
      `to-questionnaire-<slug>.md` in the working directory, with the slug taken
-     from the topic. If the file already exists, ask before replacing it.
+     from the topic. With one questionnaire per person, end each file name with
+     that recipient's role so they do not overwrite each other. If the file
+     already exists, ask before replacing it.
    - Report the absolute path. Finished when the file exists and each item from
      step 2 maps to at least one question.
 4. **Stop there.** Do not send, share, or upload the questionnaire. The user
@@ -9648,7 +10739,7 @@ name: wait-what
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/wait-what/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use only when explicitly asked to re-pitch the last message in plain English."
 ---
@@ -9683,7 +10774,7 @@ name: writing-for-agents
 metadata:
   upstream-repository: "https://github.com/mattpocock/skills"
   upstream-path: "skills/productivity/writing-for-agents/SKILL.md"
-  upstream-baseline: "26fa27ad68141638ee4bc87a99b37dbca79a13da"
+  upstream-baseline: "61703f8f71d668e40369940cc95e0d758d02e67b"
   adaptation: "Codex-Claude-AntiGravity shared package"
 description: "Use when writing or editing skills, AGENTS.md, CLAUDE.md or other docs that agents read."
 ---
@@ -9793,7 +10884,7 @@ The skill-specific branch of [`writing-for-agents`](../SKILL.md): what changes w
 Two choices, trading the two loads:
 
 - A **model-invoked** skill keeps a `description`, so the agent can fire it autonomously, and other skills can reach it. You can still type its name: model-invocation always _includes_ user reach; a description only ever adds agent discovery, never removes the human's. The description is the skill's top-level context pointer, forced to stay loaded at all times: permanent context load in exchange for discoverability. A model-invoked skill whose content is all reference is also one home for shared reference: another skill can invoke it, so reference needed by several skills lives in one place. Mechanics: keep `SKILL.md` frontmatter portable (`name`, `description` <= 100 chars, `metadata`) and write a model-facing description carrying the trigger branches (the pointer-writing rules in `SKILL.md` apply in full).
-- A **user-invoked** skill strips the description from the agent's autonomous reach: only the human typing its name can invoke it. Zero context load in Codex when `agents/openai.yaml` sets `policy.allow_implicit_invocation: false`, while spending cognitive load because the human must remember it exists. Keep `SKILL.md` frontmatter portable and put runtime-specific invocation policy in `agents/openai.yaml` rather than vendor-only frontmatter.
+- A **user-invoked** skill strips the description from the agent's autonomous reach: only the human typing its name can invoke it. Zero context load in Codex when `agents/openai.yaml` sets `policy.allow_implicit_invocation: false`, while spending cognitive load because the human must remember it exists. Keep `SKILL.md` frontmatter portable and put runtime-specific invocation policy in `agents/openai.yaml` rather than vendor-only frontmatter. That file has no effect in Claude and AntiGravity: there the description stays loaded and the agent can still fire the skill, so the wording is the only brake. Open the description with "Use only when explicitly asked to ...".
 
 Pick model-invocation only when the agent must reach the skill on its own, or another skill must. If it only ever fires by hand, make it user-invoked and pay no context load.
 

@@ -1636,7 +1636,7 @@ If there is no behavioral difference, do not add an artificial branch; run the s
 Any agent may run a sub-task through another agent's CLI from the terminal. Always use the non-interactive (print / exec) mode and pass the needed context in the prompt; do not rely on another process's session memory.
 
 - Codex: `codex exec "<task prompt>"` (or `codex e`).
-- Claude Code: `claude -p "<task prompt>"`.
+- Claude Code: `claude -p "<task prompt>"`. It reads only its working directory and has nobody to ask, so a file elsewhere (a temp folder, another project) is refused while the command still exits 0; add `--add-dir "<folder>"` after the prompt (the flag takes several values, so a prompt placed behind it is swallowed) and check in the reply that the file was opened.
 - AntiGravity: `agy -p "<task prompt>"`; add `--dangerously-skip-permissions` for unattended autonomous runs and `-c` to continue a conversation.
 - Models and reasoning effort for these calls follow the global rules (cross-environment consistency, item 4).
 - Write every output and intermediate file to the project's shared area (the global rules' task-output locations), never only inside the called agent's private sandbox.
