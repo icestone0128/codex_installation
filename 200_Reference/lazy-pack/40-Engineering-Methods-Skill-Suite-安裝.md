@@ -507,23 +507,23 @@ The shared suite installs 27 stable packages into `{{SYNC_ROOT}}/skills`:
 | `engineering-methods` | `skills/engineering/ask-matt` | engineering | user | Renamed to a neutral router; includes `PHASE-BOUNDARIES.md` (with upstream's ordered five-question decision at a phase boundary: continue, clear, hand off only when the work travels, delegate, compact last), upstream checker, suite verifier, and update workflow. |
 | `setup-engineering-methods` | `skills/engineering/setup-matt-pocock-skills` | engineering | user | Renamed; configures `AGENTS.md` and `docs/agents/*` (`GLOSSARY.md` + `CONTEXT.md` fallback) while keeping `CLAUDE.md` as `@AGENTS.md`. GitHub frontier queries read the map's `sub_issues` endpoint and filter open, unassigned, unblocked children (`issue_dependencies_summary.blocked_by`); on GitLab the issue-tracker summary points MR descriptions at `$pr`. GitLab tracker flags were checked against glab 1.138 `--help` (read-only runs on a public project): `issue list -O json` but `mr list -F json`, `issue create --description-file --yes`. Triage labels are created only when missing, without `--force`, so maintainers' colours and descriptions are not overwritten. Local additions (2026-12-18): list commands fetch every page (`gh issue list --limit 1000`, `glab ... -P 100` with `-p`), because both tools stop at the 30 newest entries without saying so; a `CONTEXT.md` that holds agent instructions is never treated as a glossary; an `AGENTS.md` symlink that points outside the repo is not written to without asking (upstream added and then removed a line on symlinks). |
 | `code-review` | `skills/engineering/code-review` | engineering | model | Uses two independent review contexts (`CODING_STANDARDS.md`/`CONTRIBUTING.md` + Fowler smells vs Spec), parallel when supported or serial fallback. The change set is `git diff --merge-base <fixed-point>` together with the new files Git does not track yet (listed by `git ls-files --others --exclude-standard`), which brings uncommitted work into the review; an empty diff with only new files still counts as reviewable. Upstream's docs suggest `disableBundledSkills` against name clashes with a harness's built-in review command; not followed, because the suite installs as ordinary user skills and is always called by its own name (2026-12-11). Reviewers get no word limit (upstream dropped it 2026-12-14) and run both commands from the repository root, since `git ls-files --others` in a subfolder misses new files elsewhere. |
-| `codebase-design` | `skills/engineering/codebase-design` | engineering | model | Moves `DEEPENING.md` and `DESIGN-IT-TWICE.md` under `references/`; uses `GLOSSARY.md` (`CONTEXT.md` fallback). |
-| `diagnosing-bugs` | `skills/engineering/diagnosing-bugs` | engineering | model | Adds secret redaction rules, mutation diff proof, and separates diagnosis-only requests from authorized fixes. |
+| `codebase-design` | `skills/engineering/codebase-design` | engineering | model | Moves `DEEPENING.md` and `DESIGN-IT-TWICE.md` under `references/`; uses `GLOSSARY.md` (a legacy `CONTEXT.md` only when it is a glossary). |
+| `diagnosing-bugs` | `skills/engineering/diagnosing-bugs` | engineering | model | Adds secret redaction rules, mutation diff proof, and separates diagnosis-only requests from authorized fixes. The cleanup check is `grep -rnF '[DEBUG-<tag>]'`, quoted: unquoted in zsh it stops with `no matches found` and exit 1, which looks clean. The HITL template is run by the user in their own terminal through `tee`, because an Agent shell without a keyboard exits 1 at the first prompt (2026-12-18). |
 | `domain-modeling` | `skills/engineering/domain-modeling` | engineering | model | Moves `ADR-FORMAT.md` and `GLOSSARY-FORMAT.md` under `references/`; supports `GLOSSARY.md` / `GLOSSARY-MAP.md` and legacy `CONTEXT.md`. ADRs carry no Status field; when the code moves on, a new ADR records the old approach under Considered Options and the old ADR is removed only after the user approves the list (`git rm`, or the trash for an untracked file). |
 | `grill-with-docs` | `skills/engineering/grill-with-docs` | engineering | user | Composes `$grilling` and `$domain-modeling` while respecting project `AGENTS.md`. Both skills load before the first question; unnumbered questions without a recommendation, or settled terms missing from `GLOSSARY.md`, mean they were not loaded (upstream docs page, 2026-12-11). |
 | `implement` | `skills/engineering/implement` | engineering | user | Fetches ticket title first when passed a reference; gates branch, commit, push, PR, and issue-close actions on explicit user authorization. When committing is authorized it commits first, then runs `$code-review`, and puts fixes in a new commit; otherwise it reviews the uncommitted work. It hands `$code-review` the starting commit and the ticket, spec or written-out plan, so the review covers every commit of the run. |
 | `implement-spec` | `skills/engineering/implement-spec` | engineering | user | Works a spec's ready ticket frontier on an integration branch via worktree subagents or serial fallback, closing with `$code-review`. Keeps upstream's optional exploration sub-agent (notes in an uncommitted shared folder), implementers merging the integration tip before reporting, merge-on-completion with an immediate frontier recompute, and the draft PR after the first merge. Local additions: `<base-sha>` anchor, cycle detection, serial fallback, implementers that build each ticket with `$tdd` and its checks (as upstream does; `$implement` stays user-started and is not routed through, user decision 2026-12-04) and leave the review to one whole-spec `$code-review`, local commits under the project's commit rules (with an uncommitted serial path when the user wants no commits), research notes outside the repo, no forced resets or branch deletions (`git worktree remove` and `git branch -d` only), and separate authorization for tracker updates, pushes and PR changes. The orchestrating session hands all hands-on work to sub-agents, debugging a failed post-merge check included; only the serial fallback works in place. When a draft PR exists, its description is rewritten (closing references kept) and the two review reports are posted on it (all shown to the user and stripped of secrets first) before it is marked ready. Local additions (2026-12-12): a ticket is done only when an empty commit with an `Implement-Spec-Done: <ticket>` trailer follows its passing checks on the integration branch; merges use `--no-ff` and every ticket commit starts with `<ticket>: `; run notes outside the repo (ticket states, worktree paths, implementer reports, review stage) let a resumed run rebuild state, decide every leftover with the user before running checks, and finish half-done give-ups without reverting twice; an unexplained test skip counts as a failed check (`scripts/check_skips.py` reads JUnit XML); tickets whose checks need files Git does not track run exclusively in the main checkout, still by a sub-agent; worktrees are created by the orchestrator outside the repo and any synced folder. |
-| `improve-codebase-architecture` | `skills/engineering/improve-codebase-architecture` | engineering | user | Moves `HTML-REPORT.md` under `references/`; adds read-only exploration fallback and `GLOSSARY.md` support. |
-| `pr` | `skills/engineering/pr` | engineering | model | Shapes a PR body with an architecture visual, before/after evidence, and merge danger; moves `CREDITS.md` under `references/` and gates PR creation/edits. |
+| `improve-codebase-architecture` | `skills/engineering/improve-codebase-architecture` | engineering | user | Moves `HTML-REPORT.md` under `references/`; adds read-only exploration fallback and `GLOSSARY.md` support. Mermaid labels are quoted and the red leakage arrow uses `linkStyle` (upstream's `classDef` colours nodes only); the rendered page is looked at before hand-off (2026-12-18). |
+| `pr` | `skills/engineering/pr` | engineering | model | Shapes a PR body with an architecture visual, before/after evidence, and merge danger; moves `CREDITS.md` under `references/` and gates PR creation/edits. Refactors and migrations still show the same command run on the base and on `HEAD`; a rewrite with `--body-file` starts from the live body; `gh pr create --dry-run` is not used as a preview because it may push (2026-12-18). |
 | `prototype` | `skills/engineering/prototype` | engineering | model | Moves `LOGIC.md` (single-file HTML state prototype) and `UI.md` under `references/`; gates throwaway branch/commit creation. |
-| `research` | `skills/engineering/research` | engineering | model | Preserves local academic-evidence reference (literature workflow from another upstream, see `knowledge/upstream-sources.md`) and its local citation checker `scripts/check_citations.py` with `tests/`; adds three-Agent delegation fallback. The description also triggers on scholarly-paper searches (找文獻、查論文, user decision 2026-11-30) so literature requests reach the citation workflow. Upstream refreshes keep these local files and the description. Ships a `research-worker` agent type (`assets/agents/`, installed by `scripts/install_agent_types.py` after asking the user) that cannot start agents or programs: the Claude definition has only read and web tools (no Agent, Bash, Write or Edit) and returns its note in the report; the Codex role switches off the spawn and shell tools, plugins, apps and every MCP server named in the user's Codex config (regenerated by the installer), leaving only a file-patching tool its instructions forbid using (tested 2026-12-12). The orchestrating session clones or downloads sources before dispatch, saves the returned note and runs `check_citations.py`. Upstream #530. A shell guard was tried first and dropped: parsing shell text could always be bypassed. |
-| `retro` | `skills/engineering/retro` | engineering | user | Runs a session retrospective to improve `AGENTS.md`, navigation pointers, and mechanical checks, consulting `$writing-for-agents`. Follows upstream's method: read the session's primary sources (adapter paths for all three agents), check the repo's existing guardrails first, push mechanical rules into checks, look for hidden dependencies between files, reviewer rules to remove or clarify and `AGENTS.md` instructions that belong in standards or checks, and present candidates most severe first. Codex sessions stored as `.jsonl.zst` are read through `zstd -dc`. Local addition: each candidate carries one recommended fix, and only the ones the user approves are applied, with backup and diff for rule-file edits. |
-| `tdd` | `skills/engineering/tdd` | engineering | model | Moves `tests.md` and `mocking.md` under `references/`; notes what each proposed seam catches and misses. |
+| `research` | `skills/engineering/research` | engineering | model | Preserves local academic-evidence reference (literature workflow from another upstream, see `knowledge/upstream-sources.md`) and its local citation checker `scripts/check_citations.py` with `tests/`; adds three-Agent delegation fallback. The description also triggers on scholarly-paper searches (找文獻、查論文, user decision 2026-11-30) so literature requests reach the citation workflow. Upstream refreshes keep these local files and the description. Findings are written as facts and inferences, never as a choice made for the user (2026-12-18, matching wayfinder's research tickets). Ships a `research-worker` agent type (`assets/agents/`, installed by `scripts/install_agent_types.py` after asking the user) that cannot start agents or programs: the Claude definition has only read and web tools (no Agent, Bash, Write or Edit) and returns its note in the report; the Codex role switches off the spawn and shell tools, plugins, apps and every MCP server named in the user's Codex config (regenerated by the installer), leaving only a file-patching tool its instructions forbid using (tested 2026-12-12). The orchestrating session clones or downloads sources before dispatch, saves the returned note and runs `check_citations.py`. Upstream #530. A shell guard was tried first and dropped: parsing shell text could always be bypassed. |
+| `retro` | `skills/engineering/retro` | engineering | user | Runs a session retrospective to improve `AGENTS.md`, navigation pointers, and mechanical checks, consulting `$writing-for-agents`. Follows upstream's method: read the session's primary sources (adapter paths for all three agents), check the repo's existing guardrails first, push mechanical rules into checks, look for hidden dependencies between files, reviewer rules to remove or clarify and `AGENTS.md` instructions that belong in standards or checks, and present candidates most severe first. Claude sub-agent logs (`<session id>/subagents/*.jsonl`) and `agy` runs (`~/.gemini/antigravity-cli/conversations/`) are read too. Codex sessions stored as `.jsonl.zst` are read through `zstd -dc`. Local addition: each candidate carries one recommended fix, and only the ones the user approves are applied, with backup and diff for rule-file edits. |
+| `tdd` | `skills/engineering/tdd` | engineering | model | Moves `tests.md` and `mocking.md` under `references/`; notes what each proposed seam catches and misses. Seams already agreed in the spec, ticket or brief count as confirmed. |
 | `to-spec` | `skills/engineering/to-spec` | engineering | user | Routes setup to `$setup-engineering-methods`; confirms external tracker write targets. |
 | `to-tickets` | `skills/engineering/to-tickets` | engineering | user | Supports native sub-issue / blocking edges and local Markdown fallback; confirms external tracker batch writes. The ticket's Parent section is optional and names the parent issue's title with its reference. |
 | `triage` | `skills/engineering/triage` | engineering | user | Moves `AGENT-BRIEF.md` and `OUT-OF-SCOPE.md` under `references/`; confirms external tracker mutations. "Unlabeled" means no state role, whatever other labels an issue has, and `$wayfinder` maps and tickets are left out. |
 | `wayfinder` | `skills/engineering/wayfinder` | engineering | user | Keeps `wayfinder:<type>` labels separate from triage labels, wires real IDs in a second pass, and gates branch/PR writes. Before calling a map done it tells apart an empty frontier with claimed or blocked tickets left, fog left under **Not yet specified**, and a finished map, which goes to `$to-spec`. |
-| `wizard` | `skills/engineering/wizard` | engineering | model | Moves `template.sh` under `scripts/template.sh`; generates interactive bash setup/migration wizards and gates repo commits. Local adaptation: the template library adds `write_secret_file`, so secrets go to the local secrets folder instead of a project `.env`. Generated scripts are checked with `shellcheck -S warning` as well as `bash -n`; the library writes `${e}[` so shellcheck's SC1087 does not fire. |
+| `wizard` | `skills/engineering/wizard` | engineering | model | Moves `template.sh` under `scripts/template.sh`; generates interactive bash setup/migration wizards and gates repo commits. Local adaptation: the template library adds `write_secret_file`, so secrets go to the local secrets folder instead of a project `.env`. Generated scripts are checked with `shellcheck -S warning` as well as `bash -n`; the library writes `${e}[` so shellcheck's SC1087 does not fire. Stages start by `cd`-ing to the project root, and a multi-line secret is read from a file path, never through `ask_secret` (both shown by a scratch run on 2026-12-18: without them the public file and `gh secret set` follow the current folder, and a pasted key is cut to its first line). |
 | `grill-me` | `skills/productivity/grill-me` | productivity | user | Stateless wrapper around `$grilling`; loads it before the first question and treats unnumbered, recommendation-less questions as a sign it did not. |
 | `grilling` | `skills/productivity/grilling` | productivity | model | Round-based frontier interviewing along the decision tree with "yes"-ready recommendations; never builds without confirmation. |
 | `handoff` | `skills/productivity/handoff` | productivity | user | Writes temporary task handoffs to `$TMPDIR`/`/tmp`; never creates, edits or overwrites root `HANDOFF.md` (owned by `$shutdown-sync`), points to `$shutdown-sync` when the work must cross devices, offers `100_Todo/drafts/` for keeping, and scans the file for secret patterns before reporting. The document opens with its date and a staleness warning; the next session receives only the path, never the text pasted into a shell command (backticks and `$(...)` get mangled silently). `claude -p` needs `--add-dir` to read a file in the temp folder; without it the call is refused yet exits 0 (tested 2026-12-18). |
@@ -2818,7 +2818,7 @@ Prompt each sub-agent with a separate technical brief (file paths, coupling deta
 - Agent 3: "Optimise for the most common caller: make the default case trivial."
 - Agent 4 (if applicable): "Design around ports & adapters for cross-seam dependencies."
 
-Include both [SKILL.md](../SKILL.md) vocabulary and `GLOSSARY.md` (or `CONTEXT.md`) vocabulary in the brief so each sub-agent names things consistently with the architecture language and the project's domain language.
+Include both [SKILL.md](../SKILL.md) vocabulary and `GLOSSARY.md` (or a legacy `CONTEXT.md`, only when it is a glossary) vocabulary in the brief so each sub-agent names things consistently with the architecture language and the project's domain language.
 
 Each sub-agent outputs:
 
@@ -2856,7 +2856,7 @@ description: "Use when asked to diagnose or debug, or when something is broken, 
 
 A discipline for hard bugs. Skip phases only when explicitly justified.
 
-When exploring the codebase, read `GLOSSARY.md` (or legacy `CONTEXT.md` if it exists) to get a clear mental model of the relevant modules, and check ADRs in the area you're touching.
+When exploring the codebase, read `GLOSSARY.md` (or a legacy `CONTEXT.md`, only when it is a glossary) to get a clear mental model of the relevant modules, and check ADRs in the area you're touching.
 
 Respect the user's requested outcome. For a diagnosis-only request, complete
 Phases 1-4, identify the root cause with evidence, and stop before editing
@@ -2894,7 +2894,7 @@ Spend disproportionate effort here. **Be aggressive. Be creative. Refuse to give
 7. **Property / fuzz loop.** If the bug is "sometimes wrong output", run 1000 random inputs and look for the failure mode.
 8. **Bisection harness.** If the bug appeared between two known states (commit, dataset, version), automate "boot at state X, check, repeat" so you can `git bisect run` it.
 9. **Differential loop.** Run the same input through old-version vs new-version (or two configs) and diff outputs.
-10. **HITL bash script.** Last resort. If a human must click, drive _them_ with `scripts/hitl-loop.template.sh` so the loop is still structured. Captured output feeds back to you.
+10. **HITL bash script.** Last resort. If a human must click, drive _them_ with `scripts/hitl-loop.template.sh` so the loop is still structured. Captured output feeds back to you. Most Agent shells have no keyboard attached: there the script exits 1 at its first prompt, which is not the bug going red. Ask the user to run it in their own terminal with `bash <copy> | tee <log>`, then read the log. The pipe hides the script's exit code, so the run only counts when the log ends with the `--- Captured ---` block.
 
 Build the right feedback loop, and the bug is 90% fixed.
 
@@ -2923,7 +2923,7 @@ Phase 1 is done when the loop is **tight** and **red-capable**: you can name **o
 - [ ] **Red-capable** — it drives the actual bug code path and asserts the **user's exact symptom**, so it can go red on this bug and green once fixed. Not "runs without erroring" — it must be able to _catch this specific bug_.
 - [ ] **Deterministic** — same verdict every run (flaky bugs: a pinned, high reproduction rate, per above).
 - [ ] **Fast** — seconds, not minutes.
-- [ ] **Agent-runnable** — you can run it unattended; a human in the loop only via `scripts/hitl-loop.template.sh`.
+- [ ] **Agent-runnable** — you can run it unattended; a human in the loop only via `scripts/hitl-loop.template.sh`. In that case the user runs the copy, and the log they hand back counts as the run you paste.
 
 If you catch yourself reading code to build a theory before this command exists, **stop — jumping straight to a hypothesis is the exact failure this skill prevents.** No red-capable command, no Phase 2.
 
@@ -2995,12 +2995,12 @@ Required before declaring done:
 
 - [ ] Original repro no longer reproduces (re-run the Phase 1 loop)
 - [ ] Regression test passes (or absence of seam is documented)
-- [ ] All `[DEBUG-...]` instrumentation removed (`grep` the prefix)
+- [ ] All `[DEBUG-...]` instrumentation removed: `grep -rnF '[DEBUG-a4f2]' <source folder>` (your own tag) finds nothing. Keep `-F` and the quotes. Unquoted, zsh stops with `no matches found` and exit 1 before grep runs, which looks like a clean result; without `-F` the brackets mean "any of these characters"
 - [ ] Throwaway prototypes deleted (or moved to a clearly-marked debug location)
 - [ ] The confirmed root cause is stated in the final report and, when a commit
   or PR is separately authorized, in that message so the next debugger learns
 
-**Then ask: what would have prevented this bug?** If the answer involves architectural change (no good test seam, tangled callers, hidden coupling), put the specifics in the final report and suggest that the user run `$improve-codebase-architecture` on that area. Do not start that skill yourself: it is user-invoked, so no other skill can reach it (Codex blocks it via `allow_implicit_invocation: false`). Make the recommendation **after** the fix is in, not before — you have more information now than when you started.
+**Then ask: what would have prevented this bug?** If the answer involves architectural change (no good test seam, tangled callers, hidden coupling), put the specifics in the final report and suggest that the user run `$improve-codebase-architecture` on that area. Do not start that skill yourself: it is user-invoked, so no other skill can reach it (Codex blocks it via `allow_implicit_invocation: false`). Make the recommendation **after** the fix is in, not before — you have more information now than when you started. If the gap was in the setup around the code (no check that would have caught it, a log or file you could not reach, a missing pointer), suggest the user run `$retro` in this same session instead; it is user-invoked too.
 AGENT_LAZYPACK_DIAGNOSING_BUGS_SKILL_MD_0E95F5A366
 
 # diagnosing-bugs/agents/openai.yaml
@@ -3017,11 +3017,12 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/diagnosing-bugs/scripts/hitl-loop.temp
 cat > "{{SYNC_ROOT}}/skills/diagnosing-bugs/scripts/hitl-loop.template.sh" <<'AGENT_LAZYPACK_DIAGNOSING_BUGS_SCRIPTS_HITL_LOOP_TEMPLATE_SH_8E92D2DEBE'
 #!/usr/bin/env bash
 # Human-in-the-loop reproduction loop.
-# Copy this file, edit the steps below, and run it.
-# The agent runs the script; the user follows prompts in their terminal.
+# Copy this file and edit the steps below.
+# The user runs the copy in their own terminal and the agent reads the log. An
+# agent shell without a keyboard attached stops at the first prompt (exit 1).
 #
 # Usage:
-#   bash hitl-loop.template.sh
+#   bash <copy>.sh | tee <log file>
 #
 # Two helpers:
 #   step "<instruction>"          → show instruction, wait for Enter
@@ -3338,8 +3339,9 @@ never touches `GLOSSARY.md` even though terms were settled (no
 - Ask the current decision frontier in rounds and recommend an answer for each
   question so "yes" accepts it.
 - Look up discoverable facts instead of asking the user.
-- Update `GLOSSARY.md` (or legacy `CONTEXT.md`) inline when a domain term is
-  resolved.
+- Update `GLOSSARY.md` inline when a domain term is resolved (or a legacy
+  `CONTEXT.md`, only when it is the glossary; never write terms into one that
+  holds agent instructions).
 - Offer an ADR only when the decision is hard to reverse, surprising without
   context, and the result of a real trade-off.
 - Respect project `AGENTS.md` and existing ADRs.
@@ -4626,7 +4628,7 @@ Surface architectural friction and propose **deepening opportunities**: refactor
 This command is _informed_ by the project's domain model and built on a shared design vocabulary:
 
 - Run the `$codebase-design` skill for the architecture vocabulary (**module**, **interface**, **depth**, **seam**, **adapter**, **leverage**, **locality**) and its principles (the deletion test, "the interface is the test surface", "one adapter = hypothetical seam, two = real"). Use these terms exactly in every suggestion: don't drift into "component," "service," "API," or "boundary."
-- The domain language in `GLOSSARY.md` (or legacy `CONTEXT.md`) gives names to good seams; ADRs in `docs/adr/` record decisions this command should not re-litigate.
+- The domain language in `GLOSSARY.md` (or a legacy `CONTEXT.md`, only when it is a glossary and not agent instructions) gives names to good seams; ADRs in `docs/adr/` record decisions this command should not re-litigate.
 
 ## Process
 
@@ -4637,7 +4639,7 @@ This command is _informed_ by the project's domain model and built on a shared d
 - If the user named a direction (a module, a subsystem, a pain point), take it and skip the inference below.
 - Otherwise, walk back a good stretch of the commit history (`git log --oneline`) to find the codebase's hot spots (the files and areas that keep coming up) and let those paths pull your attention first. If the changes are scattered with no clear hot spot, widen the net.
 
-Read the project's domain glossary (`GLOSSARY.md` or legacy `CONTEXT.md`) and any ADRs in the area you're touching first.
+Read the project's domain glossary (`GLOSSARY.md`, or a legacy `CONTEXT.md` only when it is a glossary) and any ADRs in the area you're touching first.
 
 For a large codebase, use the active Agent's read-only exploration delegation
 when available, started in a clean context rather than a fork of this
@@ -4672,9 +4674,11 @@ End the report with a **Top recommendation** section: which candidate you'd tack
 
 A review is built to find things, so say plainly when nothing earns more than `Speculative`: that means the area is in decent shape, not that the weakest idea should be promoted.
 
-The CDN scripts fail silently: if they are blocked, the page opens as unstyled text with no diagrams, and you will not see it because you never render it. When the machine is offline or locked down, or a hook demands subresource-integrity hashes, use inline CSS and hand-drawn SVG instead (a hash computed from `curl` may not match the bytes the CDN serves the browser).
+The CDN scripts fail silently: if they are blocked, the page opens as unstyled text with no diagrams, and you will not see it unless you render it. When the machine is offline or locked down, or a hook demands subresource-integrity hashes, use inline CSS and hand-drawn SVG instead (a hash computed from `curl` may not match the bytes the CDN serves the browser).
 
-**Use `GLOSSARY.md` (or `CONTEXT.md`) vocabulary for the domain, and the `$codebase-design` skill's vocabulary for the architecture.** If `GLOSSARY.md` defines "Order," talk about "the Order intake module": not "the FooBarHandler," and not "the Order service."
+**Look at the rendered page before you hand it over**, with the Agent's browser tool or a headless screenshot (`"<chrome>" --headless=new --user-data-dir=<temp folder> --virtual-time-budget=15000 --window-size=1200,3000 --screenshot=<png> "file://<report>"`). Fix and render again when a diagram shows a bomb with "Syntax error in text", when Mermaid source is visible as plain text, or when the cards have no styling. If nothing here can render it, tell the user the page was not checked.
+
+**Use `GLOSSARY.md` (or a legacy `CONTEXT.md` that is a glossary) vocabulary for the domain, and the `$codebase-design` skill's vocabulary for the architecture.** If `GLOSSARY.md` defines "Order," talk about "the Order intake module": not "the FooBarHandler," and not "the Order service."
 
 **ADR conflicts**: if a candidate contradicts an existing ADR, only surface it when the friction is real enough to warrant revisiting the ADR. Mark it clearly in the card (e.g. a warning callout: _"contradicts ADR-0007 — but worth reopening because…"_). Don't list every theoretical refactor an ADR forbids.
 
@@ -4688,7 +4692,7 @@ Once the user picks a candidate, load two skills before the first question: `$gr
 
 Apply these as each decision settles, not at the end:
 
-- **Naming a deepened module after a concept not in `GLOSSARY.md`?** Add the term to `GLOSSARY.md` (or `CONTEXT.md`). Create the file lazily if it doesn't exist.
+- **Naming a deepened module after a concept not in `GLOSSARY.md`?** Add the term to `GLOSSARY.md` (or to the legacy `CONTEXT.md` when that is the glossary). Create the file lazily if it doesn't exist.
 - **Sharpening a fuzzy term during the conversation?** Update `GLOSSARY.md` right there.
 - **User rejects the candidate with a load-bearing reason?** Offer an ADR, framed as: _"Want me to record this as an ADR so future architecture reviews don't re-suggest it?"_ Only offer when the reason would actually be needed by a future explorer to avoid re-suggesting the same thing; skip ephemeral reasons ("not worth it right now") and self-evident ones.
 - **Want to explore alternative interfaces for the deepened module?** Run the `$codebase-design` skill and use its design-it-twice parallel sub-agent pattern.
@@ -4711,9 +4715,12 @@ yet (no `GLOSSARY.md`), suggest the user run `$grill-with-docs` first.
 - AntiGravity adapter: native delegation or serial exploration plus its browser
   or local opener.
 - Fallback: explore serially and deliver the absolute HTML path; if CDN access
-  is unavailable, use inline CSS and static SVG or Mermaid source.
+  is unavailable, use inline CSS and hand-drawn SVG; Mermaid source left as
+  text is the failure the render check looks for.
 - Verification: every candidate names files, problem, solution, benefits,
-  before/after structure, recommendation strength, and ADR conflicts.
+  before/after structure, recommendation strength, and ADR conflicts; the
+  rendered page was looked at and every diagram drew, or the user was told
+  the page could not be checked.
 AGENT_LAZYPACK_IMPROVE_CODEBASE_ARCHITECTURE_SKILL_MD_0E95F5A366
 
 # improve-codebase-architecture/agents/openai.yaml
@@ -4792,17 +4799,18 @@ Pick the pattern that fits the candidate. Mix them. Don't make every diagram loo
 
 ### Mermaid graph (the workhorse for dependencies / call flow)
 
-Use a Mermaid `flowchart` or `graph` when the point is "X calls Y calls Z, and look at the mess." Wrap it in a Tailwind-styled card so it doesn't feel parachuted in. Style with classDef to colour leakage edges red and the deep module dark. Sequence diagrams work well for "before: 6 round-trips; after: 1."
+Use a Mermaid `flowchart` or `graph` when the point is "X calls Y calls Z, and look at the mess." Wrap it in a Tailwind-styled card so it doesn't feel parachuted in. Style with classDef to colour the leaking nodes red and the deep module dark. `class C,D leak` colours only those nodes: for the red leakage arrow in the legend use `linkStyle <n>`, where `n` counts the edges from 0 in the order they are written (Mermaid 11 can also give an edge an id and a class). Put every label in double quotes, because an unquoted `(`, `[` or `{` in a name such as `placeOrder(cart)` breaks the whole diagram. Sequence diagrams work well for "before: 6 round-trips; after: 1."
 
 ```html
 <div class="rounded-lg border border-slate-200 bg-white p-4">
   <pre class="mermaid">
     flowchart LR
-      A[OrderHandler] --> B[OrderValidator]
-      B --> C[OrderRepo]
-      C -.leak.-> D[PricingClient]
+      A["OrderHandler"] --> B["OrderValidator"]
+      B --> C["OrderRepo"]
+      C -.leak.-> D["PricingClient"]
       classDef leak stroke:#dc2626,stroke-width:2px;
       class C,D leak
+      linkStyle 2 stroke:#dc2626,stroke-width:2px;
   </pre>
 </div>
 ```
@@ -4883,11 +4891,19 @@ target repository/branch and preview the PR body unless the user already
 explicitly asked to publish or update the PR now. Attribution is preserved in
 [CREDITS.md](references/CREDITS.md).
 
-If the repo has its own PR template (`.github/pull_request_template.md`, a
-`PULL_REQUEST_TEMPLATE/` folder, or a rule in its agent docs), fill that
+If the repo has its own PR template (`pull_request_template` with any extension
+and in any letter case, or a `PULL_REQUEST_TEMPLATE/` folder, in the root, `docs/` or `.github/`;
+`.gitlab/merge_request_templates/` on GitLab; or a rule in its agent docs), fill that
 template and put the three sections below inside it rather than replacing it;
 ask when the two clearly conflict. The body is a snapshot: after a large change
-under review, rewrite it the same way instead of leaving it stale.
+under review, rewrite it the same way instead of leaving it stale. `--body-file`
+replaces the whole body, so read the live one first (`gh pr view <n> --json body
+-q .body`; on GitLab `glab mr view <n> -F json --jq .description`, since
+`--description-file` replaces it too) and carry over closing references, uploaded image links and anything
+a person added.
+
+Preview the body as text in the conversation. `gh pr create --dry-run` is not a
+safe preview: its help says it may still push commits.
 
 ```markdown
 ## Summary
@@ -4896,7 +4912,7 @@ under review, rewrite it the same way instead of leaving it stale.
 
 ## Before / After
 
-<!-- Only when there's something to show. Omit entirely for pure refactors with no observable change. -->
+<!-- What was run on the base and on HEAD, and what each printed. Omit only when nothing could be run, and say so in the Summary. -->
 
 ## Merge Danger
 
@@ -5018,7 +5034,7 @@ shape buries the point.
 - **Show the delta, not the whole system.** Only box the modules this PR touches
   and their immediate neighbors. Mark what's new (`+`, bold, or a note) vs what
   was already there.
-- **Use the repo's domain language** (`GLOSSARY.md` or `CONTEXT.md` if present)
+- **Use the repo's domain language** (`GLOSSARY.md`, or a legacy `CONTEXT.md` only when it is a glossary)
   and real symbol/module names from the diff — never generic placeholders.
 - **Trivial change escape hatch.** If the diff is a one-liner, config bump, or
   copy tweak where a diagram would be theatre, skip the diagram and write one
@@ -5038,7 +5054,7 @@ medium to what changed:
 | **API / payload / wire format** | Request + response snippets (`curl` or test harness output) showing the old shape vs the new shape. |
 | **Performance / bundle / query plan** | A small Markdown table of numbers measured on the same input (latency, query count, bytes, allocations) and the command that produced them. |
 | **Bug fix** | The reproduction command going red on `main` (or the base branch) and green on `HEAD`. |
-| **Pure internal refactor** | Omit the `## Before / After` section entirely, and note in `## Summary` that observable behavior is unchanged. |
+| **Internal refactor, migration, background job** | The same test or command run on the base branch and on `HEAD`, with both results. "Behaviour is unchanged" or "tests pass" without that output is a claim, not evidence. When no test covers the code, say so in `## Summary` and drop this section. |
 
 Rank the evidence by how directly a reviewer can see it: screenshots win for a
 visible change when the environment can produce them; real run output (test
@@ -5475,6 +5491,9 @@ Its job:
    convention exists, propose one before writing rather than silently creating
    a new knowledge root.
 4. Separate sourced facts from inference and identify unresolved questions.
+   Findings are not decisions: say what they suggest, marked as inference, and
+   leave the choice to the user. Never record an option as chosen because the
+   sources favour it.
 
 ### Agent execution notes
 
@@ -7374,11 +7393,15 @@ from primary sources, not memory: the session transcript, plus the repo's git
 log, `HANDOFF.md` and anything the user just flagged. Read transcripts in place
 and never move or edit them.
 
-- Claude adapter: `~/.claude/projects/<project folder>/*.jsonl`.
+- Claude adapter: `~/.claude/projects/<project folder>/*.jsonl`. Sub-agents,
+  reviewers included, have their own logs in `<session id>/subagents/*.jsonl`
+  beside it; the main log holds only what they reported back, so read those
+  when asking why a reviewer missed something.
 - Codex adapter: `~/.codex/sessions/` and `~/.codex/archived_sessions/`. Most
   older sessions are compressed as `.jsonl.zst`; read them with
   `zstd -dc <file> | head` (or into a scratch copy), never by decompressing in place.
-- AntiGravity adapter: `~/.gemini/antigravity/conversations/` holds one SQLite
+- AntiGravity adapter: `~/.gemini/antigravity/conversations/` (runs started
+  with `agy`: `~/.gemini/antigravity-cli/conversations/`) holds one SQLite
   `<id>.db` per conversation (with `-wal` / `-shm` beside an open one); the
   turns sit in the `steps` table as binary `step_payload` blobs. Copy the `.db`
   and any `-wal` to a scratch folder and query the copy with Python's `sqlite3`
@@ -7503,7 +7526,7 @@ description: "Use when the user wants test-first work, red-green-refactor, or in
 
 TDD is the red → green loop. This skill is the reference that makes that loop produce tests worth keeping: what a good test is, where tests go, the anti-patterns, and the rules of the loop. Every section applies on every cycle: consult them before and during the loop, not after.
 
-When exploring the codebase, read `GLOSSARY.md` (or legacy `CONTEXT.md` if it exists) so test names and interface vocabulary match the project's domain language, and respect ADRs in the area you're touching.
+When exploring the codebase, read `GLOSSARY.md` (or a legacy `CONTEXT.md`, only when it is a glossary) so test names and interface vocabulary match the project's domain language, and respect ADRs in the area you're touching.
 
 ## What a good test is
 
@@ -7515,7 +7538,7 @@ See [tests.md](references/tests.md) for examples and [mocking.md](references/moc
 
 A **seam** is the public boundary you test at: the interface where you observe behavior without reaching inside. Tests live at seams, never against internals. When the interface shape itself is in question, load the `$codebase-design` skill for its vocabulary; treat it as a glossary to look things up in, not a separate design session that interrupts the loop.
 
-**Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user. Give each proposed seam a one-line note on what it catches and what it misses. No test is written at an unconfirmed seam. You can't test everything: agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
+**Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user. Give each proposed seam a one-line note on what it catches and what it misses. No test is written at an unconfirmed seam. Seams the user already agreed in the spec or ticket, or that your brief passes on as agreed, count as confirmed: use them without asking again. You can't test everything: agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
 
 Ask: "What's the public interface, and which seams should we test?"
 
@@ -8746,6 +8769,46 @@ irreversible action. Each `stage` clears the screen so only the current step is
 visible: keep a stage to one focused task so nothing the human needs scrolls
 away. Don't touch the library above the marker.
 
+Two things the library does not handle, so the stages must:
+
+- **Which project it acts on.** `.env` is a relative path and `gh` picks the
+  repository from the current folder, so a wizard started elsewhere writes a
+  stray `.env`, or sets the secret on another repository, and still reports
+  success. Start `run_wizard` by moving to the project root: `cd` to its
+  absolute path for a throwaway wizard; for a committed one, find the root and
+  stop when there is none, because macOS's `/bin/bash` 3.2 accepts `cd ""` and
+  carries on in the caller's folder. `BASH_SOURCE[0]` is the path the wizard
+  was started by, so tell the user to run it from its place in the repository,
+  not through a link kept somewhere else:
+
+  ```bash
+  root=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel 2>/dev/null) \
+    || { warn "not inside the project's git checkout"; exit 1; }
+  cd "$root"
+  ```
+- **Secrets longer than one line** (a PEM or SSH private key, a service-account
+  JSON). `ask_secret` reads a single line: a pasted key is cut after its first
+  line and reported as stored, and the remaining lines fall into the next
+  prompts. Have the human download the file, `ask` for its path, and stop if it
+  is not there; then store the content:
+
+  ```bash
+  ask KEY_PATH "Path of the downloaded key file:"
+  KEY_PATH="${KEY_PATH/#\~/$HOME}"
+  # A path dragged into the terminal escapes spaces and brackets and ends with a space.
+  KEY_PATH="${KEY_PATH//\\/}"
+  KEY_PATH="${KEY_PATH%"${KEY_PATH##*[![:space:]]}"}"
+  [[ -f "$KEY_PATH" ]] || { warn "no file at $KEY_PATH"; exit 1; }
+  write_secret_file SERVICE_KEY "$(cat "$KEY_PATH")"
+  ```
+
+  `$(...)` drops trailing newlines, so the file is stored without one. Do not
+  add one to the value: the library reads the saved file back with `$(...)`
+  too, so a value ending in a newline never matches it: every re-run would ask
+  to replace the key, and each yes would leave one more backup of it. A tool that needs the newline (SSH keys often
+  do) gets it when the file is read, for example `{ cat "$file"; echo; }`.
+  Then have the human delete the downloaded copy.
+
 ### 4. Verify and hand off
 
 - `bash -n <script>`, then `shellcheck -S warning <script>` (on macOS
@@ -8756,8 +8819,9 @@ away. Don't touch the library above the marker.
 - `chmod +x <script>`.
 - Don't run it end-to-end yourself: it opens browsers and blocks on human input.
   Trace it statically instead: every value from step 1 is captured and lands
-  where step 1 said, no secret reaches `write_env`, and every `set_secret` name
-  exactly matches a `secrets.*` reference in CI.
+  where step 1 said, no secret reaches `write_env`, no multi-line secret goes
+  through `ask_secret`, `run_wizard` starts by moving to the project root (and
+  stops when there is none), and every `set_secret` name exactly matches a `secrets.*` reference in CI.
 - Tell the user how to run it. Commit it and link it from the README only when
   the user explicitly asked for a repeatable committed setup path.
 AGENT_LAZYPACK_WIZARD_SKILL_MD_0E95F5A366

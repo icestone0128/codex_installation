@@ -190,7 +190,7 @@ name: agent-dev-coach
 description: "觸發：我想做一個 agent、幫我設計 agent、拷問我的需求。帶完需求、規格、切票、TDD 與審查五關。"
 metadata:
   short-description: "教練式五關流程：把還說不清楚的 agent 點子做成能執行的程式，任何時候都能匯出 PRD"
-  version: "0.4.0"
+  version: "0.4.1"
   last-updated: "2026-12-18"
 ---
 
@@ -812,9 +812,9 @@ repo 有自己的規範時以 repo 為準；工具已經自動擋掉的項目就
 
 - 用 `git rev-parse --verify '<fixed-point>^{commit}'` 確認基準存在。要審的變更用兩條指令取得：`git diff --merge-base <fixed-point>`（從分岔點到目前工作目錄，已 commit、已 staged、還沒 staged 的都在內），加上 `git ls-files --others --exclude-standard`（還沒被 Git 追蹤的新檔，第一條看不到）。兩條都是空的就停在這裡，不派子代理。用 `git log <fixed-point>..HEAD --oneline` 列出這段的 commit；工作全部還沒 commit 時它是空的，不算錯。
 - **同時派出兩個子代理（subagent）**，各自從全新的 context 開始，不帶入這段對話。交代的內容：
-  - 兩軸都要有：上面兩條變更指令、commit 清單，以及一句「這次審查由你自己做完，不再派子代理，也不呼叫審查類的 skill」。少了這句，子代理可能又叫出審查流程，一層一層派下去。
+  - 兩軸都要有：上面兩條變更指令、commit 清單，以及一句「這次審查由你自己做完，不再派子代理，也不呼叫審查類的 skill」。少了這句，子代理可能又叫出審查流程，一層一層派下去。另加一句「要實際執行程式時用 `python3 -B` 或在暫存複本裡跑，不在學員專案留下任何檔案」：審查是唯讀的，留下的 `__pycache__` 這類檔會混進下一次的變更清單。
   - Standards 軸另外要有：repo 裡每一份規定程式寫法的檔案（有 `CODING_STANDARDS.md`、`CONTRIBUTING.md` 就一定要列，第 3 關可能剛產生過一份），加上整份 smell 基線。違反文件的要寫出哪一份的哪一條；smell 只算判斷，不算違規。
-  - Spec 軸另外要有：`.agent-flow/spec.json` 的內容，或第 3 關記在 `state.json` 的規格文件。要它找三種：少做或只做一半、沒要求卻做了、看起來做了其實做錯。
+  - Spec 軸另外要有：`.agent-flow/spec.json` 的內容，或第 3 關記在 `state.json` 的規格文件。要它找三種：少做或只做一半、沒要求卻做了、看起來做了其實做錯。也要交代這次涵蓋哪幾張票（`.agent-flow/tickets/` 的檔名，以及 `state.json` 記為完成的），還沒做的票寫成「後續票」，不算少做；只拿整份規格對照時，每張還沒動工的票都會被報成缺漏。
   - 兩樣規格都沒有（直接從這關進來）時，先問學員規格或需求寫在哪裡；他說沒有，Spec 軸就不派，報告那一節寫「沒有規格可對照」，不要從程式反推需求。
   - 回報不設字數上限，一條發現寫一項，不寫開場和總結；設了上限，變更一大就會悄悄漏掉後面的發現。
   - **Codex adapter**：用 `spawn_agent` 派兩個唯讀子代理，不帶入對話的參數依工具版本是 `fork_turns` 設 `none` 或 `fork_context` 設 `false`。
