@@ -1555,7 +1555,7 @@ python-tools-python "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/reco
 
 - 旁白一句一句依序產生（`voice-reply`、`narrate_lines.py`），不要平行送，也不要讓多個子代理同時打 Edge-TTS：服務會斷線或回傳不完整的音檔。
 - Edge-TTS 一天送到一百多句後會被限流：隨機在送出聲音前斷線（`ConnectionClosedBeforeAudio`），重試也不穩（2026-12-11 實測）。這時整組改用同一個退路引擎重產（例如 `--engine say`），不要一半 Edge 一半別的；本機 Apple 語音不吃 `--rate`，要調語速在接音時用 ffmpeg `atempo`（1.25 倍聽感還自然，1.5 倍明顯趕）。Apple 男聲原速約每秒 4 字，量測腳本把 0.25 秒內的句間空白也算進說話時間，所以要到每秒 5.2 字用 1.4 倍、6.2–6.4 字要 1.76 倍並把句間縮到 0.15 秒（2026-12-11 實測；這麼快沒有人試聽過，正式片要這個語速改用能調語速的引擎或真人錄音）。
-- 交片前的聲音驗證（`verify_voice_delivery.py`）停在 `RESULT CHECK` 時照這個順序判斷（2026-12-11 九支片實測）：① 差異是同音字（加快的合成聲音特別多，例如「交片」寫成「膠片」）：確認讀音相同後用 `--same-sound 聽到=稿子` 重跑；② 差異是漏字或多字，而且那一句底下有配樂：把那一句的原始旁白檔單獨拿去轉錄，單獨聽得到就是聽寫被配樂干擾，不是念錯；③ 單獨轉錄也不對，才是真的念錯，重產那一句。真人原音（訪談、vlog）的專有名詞常被聽寫錯，這一步只用來確認字幕稿，不要求 PASS。
+- 交片前的聲音驗證（`verify_voice_delivery.py`）停在 `RESULT CHECK` 時照這個順序判斷（2026-12-11 九支片實測）。語助詞（呢、啦、欸、嗯…）被聽寫漏掉、多出或寫成別的語助詞時，腳本另列成 `filler, not counted`，不擋 PASS，不必處理（2026-12-19 起）。① 差異是同音字（加快的合成聲音特別多，例如「交片」寫成「膠片」）：確認讀音相同後用 `--same-sound 聽到=稿子` 重跑；② 差異是漏字或多字，而且那一句底下有配樂：把那一句的原始旁白檔單獨拿去轉錄，單獨聽得到就是聽寫被配樂干擾，不是念錯；③ 單獨轉錄也不對，才是真的念錯，重產那一句。真人原音（訪談、vlog）的專有名詞常被聽寫錯，這一步只用來確認字幕稿，不要求 PASS；要判斷剪輯有沒有把人聲弄壞，照 `voice-reply`〈Verify Before Delivery〉第 3 點用乾淨人聲對照。
 - 短旁白（一分鐘內）用單次 `loudnorm=I=-14` 常落在 −16 LUFS 上下：混音或合成之後量成片，差超過 0.5 LU 再補一道 `loudnorm`。
 
 - Place audio parts by measured speech, not by file edges. Measure where speech

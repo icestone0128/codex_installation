@@ -317,8 +317,8 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.7.4"
-  last-updated: "2026-12-14"
+  version: "0.7.5"
+  last-updated: "2026-12-19"
 ---
 
 # Voice Reply
@@ -844,16 +844,27 @@ first, otherwise leave it out.
 3. Transcript: Misread Words step 1 on the finished file, after the reading-table
    swaps recorded for `--engine`. Look at every remaining difference; an STT
    homophone already checked goes in `--same-sound heard=script`, which excuses only
-   that spot. Decimals, percentages, 零/〇 and Taiwan wording that the STT route
-   rewrites (設備 heard as 裝置) are normalised on both sides before comparing. A
-   missing or extra word under music: transcribe that line's own audio file alone;
-   if it reads right there, the STT was disturbed by the music, not a misreading.
+   that spot. Decimals, percentages, 零/〇, 鐘/鍾 and Taiwan wording that the STT
+   route rewrites (設備 heard as 裝置) are normalised on both sides before comparing.
+   A sentence particle or opening filler that the STT dropped, added or wrote as
+   another particle (呢 啦 欸 嗯 囉 …; closing or opening a clause, at most two
+   characters; never 嗎 or a content word) prints as `filler, not counted` and does
+   not stop PASS; `--no-filler-exemption` counts it. A missing or extra word under
+   music: transcribe that line's own audio file alone; if it reads right there, the
+   STT was disturbed by the music, not a misreading.
+   A real recording (interview, vlog, the user's own take) still at CHECK: run the
+   check on the clean voice used in the edit as well; a difference at the same spot
+   in both comes from the STT or the speaker, not the edit. Under loud music, split
+   the voice out of the finished file first (`media-asset-kit` `media_kit.py stems`)
+   and check that; matching the clean voice means the voice is intact and any extra
+   difference in the mix is music masking. Never pass a synthetic or cloned voice
+   this way: its clean file carries the same misreading.
 4. Listening list: Misread Words step 7; the script prints those lines.
 5. Loudness and true peak, when `--loudness` gives the target.
 
 Send only on `RESULT PASS` (exit 0); `CHECK` (exit 3) leaves differences to look at;
 `FAIL` (exit 1) means fix and render again. The delivery report gives the RESULT
-line, the STT engine and the listening list. Checks 1 and 2 need separate line files
+line, the STT engine, the filler lines and the listening list. Checks 1 and 2 need separate line files
 (assembled narration); dialogue spoken inside generated video clips (H3) gets 3–5.
 
 - Shared steps: one script and the same flags for all three agents.
@@ -2555,7 +2566,10 @@ This script runs the checks that do catch them:
                   back after a silent gap (that burst is a piece of the neighbouring sentence)
   2. placement    every line sits once in the finished media, at its start time (waveform match)
   3. transcript   STT of the finished media against the script (Misread Words step 1), after
-                  applying the reading-table swaps recorded for --engine; differences listed
+                  applying the reading-table swaps recorded for --engine; differences listed.
+                  A sentence particle or opening filler that STT dropped, added or wrote as another
+                  particle (呢 啦 欸 嗯 ..., at a clause edge, at most two characters) is listed as a
+                  filler and not counted; --no-filler-exemption counts it
   4. listen       script lines holding a word from the reading table's local records
                   (Misread Words step 7): a person must hear these before delivery
   5. loudness     integrated loudness and true peak, only when --loudness is given
@@ -2575,7 +2589,7 @@ Inputs (all optional except that something must be checked):
                              file or STT_ALLOW_CLOUD is set
 
 Exit: 0 PASS, 1 FAIL, 2 usage error, 3 CHECK (only transcript differences left to look at).
-The last line is always `RESULT PASS|CHECK|FAIL listen=<n> diffs=<n>`.
+The last line is always `RESULT PASS|CHECK|FAIL listen=<n> diffs=<n> fillers=<n>`.
 Needs ffmpeg and numpy (`python-tools-python` has both).
 """
 import argparse
@@ -2600,6 +2614,15 @@ DIGITS = str.maketrans("0123456789臺", "〇一二三四五六七八九台")
 HALLUCINATIONS = ["字幕視聴", "ありがとうございました", "字幕由Amara.org社群提供", "請不吝點贊訂閱轉發打賞支持明鏡與點點欄目",
                   "謝謝觀看", "作曲李宗盛", "詞・作曲・編曲初音ミク"]
 STEP = 0.02  # seconds per loudness frame
+PUNCT = r"[，。,.!！?？、：:；;「」『』“”\"'（）()\s…—-]"
+VARIANTS = str.maketrans("鍾", "鐘")  # STT writes 十分鍾 for 十分鐘: same sound, so both sides use 鐘
+# Particles the local STT drops, adds or writes as another particle (2026-12-19, WhisperX on
+# synthetic voices: 啦 -> 了, 欸 -> 哎, 囉 -> 咯 or 羅, 嗯 and 欸 dropped; real speakers lose 呢 and 哦).
+# 嗎 is left out on purpose: it turns a sentence into a question.
+END_PARTICLES = set("呢吧啦耶嘛呀囉喔哦啊欸咧唷喲")   # close a clause
+START_FILLERS = set("嗯欸哦喔啊哎唉呃哇齁吼噢")       # open a clause
+HEARD_PARTICLES = END_PARTICLES | START_FILLERS | set("了也恩嘍咯羅阿誒")
+MAX_FILLER = 2
 
 
 def load(path, sr):
@@ -2723,8 +2746,8 @@ def norm(text):
     t = re.sub(r"(\d+(?:\.\d+)?)\s*[%％]", r"百分之\1", text)                     # 76% is said 百分之七十六
     t = re.sub(r"(?<![\d.A-Za-z])(\d+)\.(\d+)(?![\d.])", zh_decimal, t)             # decimals before the dot is dropped
     t = re.sub(r"\d+", zh_number, t)             # numbers first: 3、2、1 must not merge into 321
-    t = re.sub(r"[，。,.!！?？、：:；;「」『』“”\"'（）()\s…—-]", "", t).translate(DIGITS)
-    return t.replace("〇", "零")                 # 零 and 〇 are the same sound
+    t = re.sub(PUNCT, "", t).translate(DIGITS)
+    return t.replace("〇", "零").translate(VARIANTS)   # 零 and 〇 are the same sound
 
 
 def excused(want, got, i1, i2, j1, j2, pairs):
@@ -2740,6 +2763,64 @@ def excused(want, got, i1, i2, j1, j2, pairs):
     return False
 
 
+def clause_edges(sent):
+    """Positions in norm(regional(sent)) where punctuation or a line break stood, plus both ends.
+    None when the pieces do not add up to the whole text; then no dropped or rewritten particle is excused."""
+    whole = norm(regional(sent))
+    edges, pos = {0, len(whole)}, 0
+    for piece in re.split(f"({PUNCT}+)", sent):
+        if piece and not re.fullmatch(f"{PUNCT}+", piece):
+            pos += len(norm(regional(piece)))
+        edges.add(pos)
+    return edges if pos == len(whole) else None
+
+
+def particles_at_edges(want, i1, i2, edges):
+    """Cut the script span at the clause edges inside it; every piece must be particles that close a
+    clause (呢 at its end) or fillers that open one (嗯 at its start)."""
+    cuts = [i1] + sorted(e for e in edges if i1 < e < i2) + [i2]
+    for s, e in zip(cuts, cuts[1:]):
+        piece = want[s:e]
+        if not ((e in edges and all(c in END_PARTICLES for c in piece)) or
+                (s in edges and all(c in START_FILLERS for c in piece))):
+            return False
+    return True
+
+
+def filler_diff(tag, want, got, i1, i2, j1, j2, edges):
+    """True when a difference is only a particle or filler: STT heard an extra one anywhere, or dropped or
+    rewrote one (as another particle) that closes or opens a clause in the script. At most two characters;
+    content words, 嗎 and particles inside a clause are never excused."""
+    span, heard = want[i1:i2], got[j1:j2]
+    if tag == "insert":
+        return 0 < len(heard) <= MAX_FILLER and all(c in END_PARTICLES | START_FILLERS for c in heard)
+    if tag not in ("delete", "replace") or edges is None or not 0 < len(span) <= MAX_FILLER:
+        return False
+    if tag == "replace" and (len(heard) != len(span) or not all(c in HEARD_PARTICLES for c in heard)):
+        return False
+    return particles_at_edges(want, i1, i2, edges)
+
+
+def compare(sent, heard, pairs, exempt_fillers=True):
+    """Step 3 without STT: the script (reading-table swaps applied, one sentence per line) against the STT
+    text. Returns (differences, excused fillers, STT hallucinations removed), each difference printable."""
+    want, got = norm(regional(sent)), norm(heard)
+    ignored = [h for h in HALLUCINATIONS if h in got]
+    for h in ignored:
+        got = got.replace(h, "")
+    edges = clause_edges(sent) if exempt_fillers else None
+    diffs, fillers = [], []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, want, got, autojunk=False).get_opcodes():
+        if tag == "equal" or (tag == "replace" and excused(want, got, i1, i2, j1, j2, pairs)):
+            continue   # a homophone the caller already checked; only this spot is excused
+        line = f"{tag}: script「{want[max(0, i1 - 4):i2 + 4]}」 heard「{got[max(0, j1 - 4):j2 + 4]}」"
+        if exempt_fillers and filler_diff(tag, want, got, i1, i2, j1, j2, edges):
+            fillers.append(line)
+        else:
+            diffs.append(line)
+    return diffs, fillers, ignored
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--media")
@@ -2753,6 +2834,8 @@ def main(argv=None):
     ap.add_argument("--allow-cloud", action="store_true",
                     help="use the shared Groq-first STT route; without it STT stays on this machine (--local-only)")
     ap.add_argument("--no-stt", action="store_true")
+    ap.add_argument("--no-filler-exemption", action="store_true",
+                    help="count a dropped, added or rewritten sentence particle as a difference too")
     ap.add_argument("--loudness", type=float)
     ap.add_argument("--peak-max", type=float, default=-1.5)
     a = ap.parse_args(argv)
@@ -2770,7 +2853,7 @@ def main(argv=None):
         if not wav.exists():
             ap.error(f"line file not found: {wav}")
 
-    fail, diffs, listen = False, [], []
+    fail, diffs, fillers, listen = False, [], [], []
     rows = reading_table(Path(a.table))
 
     if lines:
@@ -2809,24 +2892,19 @@ def main(argv=None):
         print("3) transcript against the script (voice-reply Misread Words step 1)")
         heard, engine = transcribe(a.media, a.allow_cloud)
         print(f"   {engine}")
-        sent = "".join(script)
+        sent = "\n".join(script)   # a line break is a clause edge, and 3 / 2 on two lines stay two numbers
         if a.engine:
             for word, sent_as, eng in rows:
                 if a.engine.lower() in eng.lower():
                     sent = sent.replace(word, sent_as)
         pairs = {tuple(p.split("=", 1)) for p in a.same_sound.split(",") if "=" in p}   # (heard, script)
-        want, got = norm(regional(sent)), norm(heard)
-        for h in HALLUCINATIONS:
-            if h in got:
-                print(f"   ignored STT hallucination on music: {h}")
-                got = got.replace(h, "")
-        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, want, got, autojunk=False).get_opcodes():
-            if tag == "replace" and excused(want, got, i1, i2, j1, j2, pairs):
-                continue   # a homophone the caller already checked; only this spot is excused
-            if tag != "equal":
-                diffs.append(f"{tag}: script「{want[max(0, i1 - 4):i2 + 4]}」 heard「{got[max(0, j1 - 4):j2 + 4]}」")
+        diffs, fillers, ignored = compare(sent, heard, pairs, not a.no_filler_exemption)
+        for h in ignored:
+            print(f"   ignored STT hallucination on music: {h}")
         for d in diffs:
             print("   " + d)
+        for d in fillers:
+            print("   filler, not counted: " + d)
         print("   ok: transcript matches the script" if not diffs else
               "   CHECK: listen to or reason about each difference; a homophone STT wrote differently can go in --same-sound")
 
@@ -2849,7 +2927,7 @@ def main(argv=None):
         print(f"   {lufs} LUFS (target {a.loudness}±1), true peak {peak} dBFS (max {a.peak_max}) {'ok' if good else 'FAIL'}")
 
     status = "FAIL" if fail else ("CHECK" if diffs else "PASS")
-    print(f"RESULT {status} listen={len(listen)} diffs={len(diffs)}")
+    print(f"RESULT {status} listen={len(listen)} diffs={len(diffs)} fillers={len(fillers)}")
     return {"PASS": 0, "FAIL": 1, "CHECK": 3}[status]
 
 
@@ -6177,6 +6255,74 @@ class TranscriptHelpers(unittest.TestCase):
         self.assertEqual(vvd.norm("二〇二六"), vvd.norm("二零二六"))
 
 
+def compare(lines, heard, pairs=frozenset(), exempt=True):
+    """Step 3 on typed-in text: (number of differences, number of excused fillers)."""
+    diffs, fillers, _ = vvd.compare("\n".join(lines), heard, set(pairs), exempt)
+    return len(diffs), len(fillers)
+
+
+class FillerExemption(unittest.TestCase):
+    """2026-12-19: local STT drops, adds or rewrites sentence particles; --same-sound cannot excuse a
+    dropped one, so a speaker who says 呢 or 哦 never reached PASS."""
+
+    def test_end_particle_dropped_is_a_filler(self):
+        self.assertEqual(compare(["其實十分鐘就夠了呢。"], "其實十分鐘就夠了"), (0, 1))
+
+    def test_strict_mode_counts_it(self):
+        self.assertEqual(compare(["其實十分鐘就夠了呢。"], "其實十分鐘就夠了", exempt=False), (1, 0))
+
+    def test_opening_filler_dropped_is_a_filler(self):
+        self.assertEqual(compare(["嗯，今天想聊一個小習慣。"], "今天想聊一個小習慣"), (0, 1))
+
+    def test_line_break_is_a_clause_edge(self):
+        # no punctuation at the end of the first line: the line break still closes the clause
+        self.assertEqual(compare(["夠了呢", "所以先開始吧"], "夠了所以先開始吧"), (0, 1))
+
+    def test_particle_written_as_another_particle_is_a_filler(self):
+        # WhisperX on a synthetic voice: 啦 -> 了 and 欸 -> 哎, joined into one replace across a comma
+        self.assertEqual(compare(["我也不相信啦。", "欸，真的有差。"], "我也不相信了哎真的有差"), (0, 1))
+
+    def test_extra_filler_heard_is_a_filler(self):
+        self.assertEqual(compare(["後來試了三個禮拜。"], "後來嗯試了三個禮拜"), (0, 1))
+
+    def test_dropped_content_word_stays_a_difference(self):
+        # the real fault next to a filler: 不 missing flips the meaning, 啦 heard as 了 is only STT
+        self.assertEqual(compare(["我一開始也不相信啦。"], "我一開始也相信了"), (1, 1))
+
+    def test_particle_inside_a_word_stays(self):
+        self.assertEqual(compare(["你幹嘛那麼緊張。"], "你幹那麼緊張"), (1, 0))
+
+    def test_ye_opening_a_word_stays(self):
+        # 耶 only counts as a closing particle: 耶誕 losing 耶 is a real difference
+        self.assertEqual(compare(["耶誕節快樂。"], "誕節快樂"), (1, 0))
+
+    def test_question_particle_ma_stays(self):
+        self.assertEqual(compare(["你知道嗎，其實很簡單。"], "你知道其實很簡單"), (1, 0))
+
+    def test_particle_inside_a_clause_stays(self):
+        self.assertEqual(compare(["大家好啊我是主持人。"], "大家好我是主持人"), (1, 0))
+
+    def test_span_with_content_stays(self):
+        self.assertEqual(compare(["這是真的呢。"], "這是真"), (1, 0))
+
+    def test_particle_heard_as_question_stays(self):
+        self.assertEqual(compare(["夠了呢。"], "夠了嗎"), (1, 0))
+
+    def test_content_heard_as_particle_stays(self):
+        self.assertEqual(compare(["我們都很好。"], "我們都很了"), (1, 0))
+
+    def test_edges_survive_numbers_and_percent(self):
+        self.assertIsNotNone(vvd.clause_edges("倒數3、2、1，成長了76%呢。"))
+        self.assertEqual(compare(["倒數3、2、1，成長了76%呢。"], "倒數三二一成長了百分之七十六"), (0, 1))
+
+    def test_zhong_variant_is_the_same_word(self):
+        # STT writes 十分鍾 for every 十分鐘: a sure CHECK before this fold
+        self.assertEqual(compare(["只要十分鐘就夠了。"], "只要十分鍾就夠了"), (0, 0))
+
+    def test_homophone_pair_still_works_next_to_fillers(self):
+        self.assertEqual(compare(["後來試了三個禮拜啦。"], "後來是了三個禮拜了", {("是", "試")}), (0, 1))
+
+
 class ReadingTable(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -6189,6 +6335,17 @@ class ReadingTable(unittest.TestCase):
         t.write_text("## 本機紀錄\n\n| 原稿字詞 | 送給引擎的寫法 | 引擎 |\n| :-- | :-- | :-- |\n| （還沒有） | | |\n"
                      "| 姊妹 | 姐妹 | Ming 克隆 |\n\n## 其他團隊的紀錄\n\n| 嚶 | 英 | 影片未說明 |\n", encoding="utf-8")
         self.assertEqual(vvd.reading_table(t), [("姊妹", "姐妹", "Ming 克隆")])
+
+    def test_result_line_reports_fillers(self):
+        import contextlib
+        import io
+        script = self.tmp / "s.txt"
+        script.write_text("沒有要念的字。\n", encoding="utf-8")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = vvd.main(["--script", str(script), "--table", str(self.tmp / "none.md")])
+        self.assertEqual(code, 0)
+        self.assertEqual(out.getvalue().strip().splitlines()[-1], "RESULT PASS listen=0 diffs=0 fillers=0")
 
     def test_nothing_to_check_is_a_usage_error(self):
         with self.assertRaises(SystemExit) as e:
