@@ -72,7 +72,7 @@
 - **12-12 技能自我檢查（selfcheck）**：8 個技能原報告的 A／B／C 全修；Arry 07:18 指示修復所有問題、07:36 換 Opus 重審，Opus 審查與四輪複驗找到的高中低級問題也全修（紀錄 `100_Todo/archive/技能自我檢查/20261212/後續修正.md`，該資料夾在 .gitignore 內）。三項提案已執行。刻意保留：voice-coach 無法分辨的 `‘沒關 the students’` 引號寫法。repo 兩個舊檔的個人路徑 13:55 已改成 placeholder（`969cd62`）。
 - **12-18 下午已自動決定**（Arry 指示「現在一起修」後的兩支程式，要改請說）：`verify_suite.py` 的 frontmatter 與 `openai.yaml` 不收 tab、控制字元、NEL、別名、明確標籤與超過 20 層的巢狀，兩種讀法一律報看不懂（另一個選項：照 YAML 規格逐一支援）；加了引號的 `"false"` 不算關掉自動觸發（另一個選項：當成 false）；agent-dev-coach 給了 `--spec` 就重新排版逐字比對，換版後沒重跑 render 的舊頁面也會 FAIL（另一個選項：只檢查頁面本身）；render 排出來的頁面過不了驗收就不寫檔；spec 與 schema 超過 2 MB、整數超過 4300 位、非 void 標籤寫成 `<名稱/>` 都算不合格；自訂樣板不能帶外部網址或 CSS 的 `url(`、`@import`（另一個選項：自訂樣板一律信任）。
 - **12-18 已自動決定**（要改請說，下一輪不重問）：agent-dev-coach 驗收器改白名單，頁面的 `<style>` 要和內附樣板一字不差、不准 `style` 屬性（另一個選項：維持黑名單淨化，兩位審查者都繞過了）；render 遇到型別錯的規格直接 FAIL、不排版（另一個選項：照舊排版交給驗收）；`verify_suite.py` 沒有 PyYAML 時看不懂的 frontmatter 一律 FAIL（另一個選項：盡量猜）；成功條件含數字門檻也照樣擋模糊詞（另一個選項：降成提醒）；teach 舊工作區只在再次引用時重開網址（另一個選項：每次接著上課都重開整份 `RESOURCES.md`）；agent-dev-coach 第 4 關把重構移出紅綠循環、留到第 5 關審查後，跟本機 `$tdd` 一致（另一個選項：保留紅綠重構三段式，還原 `references/04-implement.md` 第 10、34 行）；精靈的多行金鑰存檔時不帶結尾換行，需要時讀檔再補（另一個選項：存檔就帶換行，但每次重跑都會被當成不同值）。
-- **Claude CLI 登入 2026-12-27 00:35（台北）到期**（12-18 `claude auth status` 查到）：到期前請 Arry 自己重新登入；排程與 `claude -p` 互調會用到。
+- **Claude CLI 登入 2027-01-16 03:45（台北）到期**（Mac mini；12-18 22:08 Arry 在終端機跑 `claude auth login` 重新登入，`claude auth status` 查到）：到期前請 Arry 自己再登入一次；排程與 `claude -p` 互調會用到。
 - **Engineering Methods 舊注意事項**：implement-spec 的主 checkout 路徑與續跑規則（12-12）只以單元測試與真 pytest 報告驗證過，第一次實際用 `$implement-spec` 跑多票 spec 時要特別留意；research-worker 換電腦要跑 `research/scripts/install_agent_types.py`（加 MCP 後也要重跑）。
 - **12-12 外部教材提案（剩下等 Arry 的）**：① 本人確認主信箱與 GitHub 的兩步驟驗證方式；② 第一次每月資安體檢時處理金鑰掃描命中的檔。
 - **trivial_matters_of_life 那邊收工後再同步一次 LazyPack**：12-08 06:34 收工時它仍在改技能（短影音風格、個人資產索引、12 個技能各一檔），到那時為止的修改已一併同步；它之後再改的，要在它收工時跑 `sync-lazypack-embeds.py` 與 Arry 助手鏡像。
@@ -103,6 +103,7 @@ Colab 免費單元一直是 0（等 Arry 確認 Google One 福利）；Firebase 
 
 ## Last verified
 
+- 2026-12-18 22:10，Claude Code（Opus 5.5，Arry 重新登入 Claude CLI），device=Mac-mini：終端機 `claude auth login` 印出 `Login successful.`；`claude auth status` 為 `loggedIn: true`、`authMethod: claude.ai`、`loginExpiresAt` 2027-01-15T19:45Z（台北 2027-01-16 03:45）。
 - 2026-12-18 15:15，Claude Code（Opus 5.5，Arry 指示「現在一起修」），device=Mac-mini：engineering-methods 68、agent-dev-coach 48 個測試在 Python 3.15 與 macOS 內建 3.9 都過，突變驗證兩邊都沒有同時存活的；真實套件在有、沒有 PyYAML 兩種模式都 PASS 27；LazyPack `0 to change`、版本釘選 0。
 - 2026-12-18 08:40，Claude Code（Opus 5.5，Arry 指示續做），device=Mac-mini：B 組修正已套用並實跑（精靈在 `/bin/bash` 3.2 與 Homebrew bash 5.3 各跑四種情況、Mermaid 截圖、HITL 範本無鍵盤 exit 1）；`verify_suite.py --check-entrypoints` PASS 27、LazyPack `0 to change`、版本釘選 0、`skill_hygiene` 0／0；全新 Agent 驗收中 2、低 7 已修並複驗。
 - 2026-12-18 07:50，Claude Code（Opus 5.5，排程 upstream-refresh-engineering），device=Mac-mini：`verify_suite.py --check-entrypoints` PASS 27、`check_upstream.py --source` manifest 漂移 0／0、兩套測試（53、35）在 Python 3.15 與 macOS 內建 3.9 都過、Item 40 與 45 隔離安裝後測試都過（verify_suite PASS 27）、LazyPack `0 to change`、版本釘選 0、`skill_hygiene` 0／0。B 組修正未套用（權限擋下）。
