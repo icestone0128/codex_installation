@@ -1089,6 +1089,8 @@ def run_git(arguments: list[str], cwd: Path | None = None, timeout: int = 120) -
 
 def load_manifest(path: Path) -> dict:
     """The manifest, checked for the fields this script reads; raises ValueError otherwise."""
+    if path.stat().st_size > 5_000_000:
+        raise ValueError(f"{path} is larger than 5000000 bytes")
     manifest = json.loads(path.read_text(encoding="utf-8-sig"))
     upstream = manifest.get("upstream") if isinstance(manifest, dict) else None
     if not isinstance(upstream, dict):
@@ -1146,6 +1148,10 @@ def manifest_drift(source: Path, commit: str, manifest: dict) -> dict:
 def source_report(source: Path, baseline: str, manifest: dict) -> dict:
     if not (source / ".git").exists():
         raise RuntimeError(f"not a Git checkout: {source}")
+    # A broken .git makes git fall back to a repository further up; refuse that.
+    top = Path(run_git(["rev-parse", "--show-toplevel"], cwd=source)).resolve()
+    if top != source.resolve():
+        raise RuntimeError(f"{source} is not the top of its own Git checkout (git uses {top})")
     head = run_git(["rev-parse", "HEAD"], cwd=source)
     baseline_present = (
         subprocess.run(
@@ -1227,7 +1233,7 @@ def main() -> int:
                 args.source.expanduser().resolve(), baseline, manifest
             )
             report["source"]["matches_remote"] = report["source"]["head"] == head
-    except (OSError, KeyError, IndexError, ValueError, TypeError, RuntimeError) as error:
+    except (OSError, KeyError, IndexError, ValueError, TypeError, RuntimeError, RecursionError) as error:
         print(f"ERROR {error}", file=sys.stderr)
         return 2
 
@@ -1311,15 +1317,54 @@ FRONTMATTER = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.
 # The map's Invocation column against the manifest's invocation field.
 INVOCATION = {"user": "explicit", "model": "model-or-explicit"}
 STABLE_CATEGORIES = {"engineering", "productivity"}
-BULLET = re.compile(r" {0,3}[-*+] ")
+BULLET = re.compile(r" {0,3}[-*+][ \t]+")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+ABBREVIATIONS = re.compile(r"\b(?:e\.g|i\.e|etc|vs|cf)\.", re.IGNORECASE)
+MAX_JSON_BYTES = 5_000_000
+
+
+def prose(text: str) -> str:
+    """The Markdown text a reader sees: fenced code blocks and HTML comment blocks removed.
+
+    A comment counts only where an HTML block may start (a line beginning with `<!--`
+    after at most three spaces) and runs to the first `-->`, or to the end when there
+    is none; `<!--` inside a line is ordinary text. A backtick fence whose info string
+    holds a backtick is not a fence. Linear in the length of the text.
+    """
+    kept: list[str] = []
+    fence = ""
+    in_comment = False
+    for line in text.splitlines():
+        if in_comment:
+            if "-->" in line:
+                in_comment = False
+            continue
+        if fence:
+            found = FENCE.match(line)
+            if found and found.group(1)[0] == fence[0] and len(found.group(1)) >= len(fence) \
+                    and not line.strip().lstrip(fence[0]):
+                fence = ""
+            continue
+        stripped = line.lstrip(" ")
+        if len(line) - len(stripped) <= 3 and stripped.startswith("<!--"):
+            if "-->" not in stripped[4:]:
+                in_comment = True
+            continue
+        found = FENCE.match(line)
+        if found and not (found.group(1)[0] == "`" and "`" in line[found.end():]):
+            fence = found.group(1)
+            continue
+        kept.append(line)
+    return "\n".join(kept)
 
 
 def table_rows(text: str) -> list[tuple[str, str, str, str]]:
     """(target, source, category, invocation) from every Markdown table row whose first
-    two cells are code spans; outer pipes and up to three spaces of indent are optional."""
+    two cells are code spans; outer pipes and up to three spaces of indent are optional,
+    a tab or four spaces make the line a code block."""
     rows = []
     for line in text.splitlines():
-        if len(line) - len(line.lstrip(" ")) > 3 or "|" not in line:
+        if line.startswith("\t") or len(line) - len(line.lstrip(" ")) > 3 or "|" not in line:
             continue
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         if len(cells) < 4 or not all(re.fullmatch(r"`[^`]+`", cell) for cell in cells[:2]):
@@ -1334,16 +1379,63 @@ def read_text(path: Path) -> str:
 
 
 YAML_NULL = {"", "~", "null", "Null", "NULL"}
-YAML_KEY = re.compile(r"""(?:"([^"\\]*)"|'((?:[^']|'')*)'|([A-Za-z0-9_][A-Za-z0-9_.\-]*))[ \t]*:(?:[ \t]+(.*))?$""")
+YAML_KEY = re.compile(r"""(?:"([^"\\]*)"|'((?:[^']|'')*)'|([A-Za-z0-9_](?:[A-Za-z0-9_.\- ]*[A-Za-z0-9_.\-])?))[ \t]*:(?:[ \t]+(.*))?$""")
 YAML_BLOCK = re.compile(r"[|>](?:[+-][1-9]?|[1-9][+-]?)?")
+# A plain value may not start with these (YAML indicators); quoted values are handled apart.
+PLAIN_START = re.compile(r"[\[\]{}&*!%@`|>,]|[-?:](?:[ \t]|$)")
 
 
 class Unsure(Exception):
     """A construct this reader does not handle; the caller reports it instead of guessing."""
 
 
+class Quoted(str):
+    """A value written in quotes, which YAML never reads as a boolean or null."""
+
+
+# Control characters YAML refuses, and line breaks (NEL, LS, PS) that YAML 1.1 and
+# Python split differently. Tabs are refused too: the two readers treat them
+# differently, and none of these files needs one.
+YAML_REFUSED = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u2028\u2029\ufeff]")
+MAX_DEPTH = 20
+
+
+def check_characters(text: str) -> None:
+    """Rules both readers apply first, so they judge the same text the same way."""
+    found = YAML_REFUSED.search(text)
+    if found:
+        raise Unsure(f"character U+{ord(found.group()):04X} is not used in these files")
+    if "\t" in text:
+        raise Unsure("tab characters are not used in these files")
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    for index, line in enumerate(lines):
+        # A block scalar whose first lines are blank but indented deeper than its text
+        # is an error in YAML; the subset reader strips trailing spaces and cannot see it.
+        if not re.search(r":[ ]+[|>][+-]?[1-9]?[+-]?[ ]*(?:#.*)?$", line):
+            continue
+        blanks = []
+        for position in range(index + 1, len(lines)):
+            following = lines[position]
+            if following.strip():
+                indent = len(following) - len(following.lstrip(" "))
+                if any(len(blank) > indent for blank in blanks):
+                    raise Unsure("block scalar starts with a blank line indented deeper than its text")
+                break
+            blanks.append(following)
+
+
 def _indent(line):
     return len(line) - len(line.lstrip(" "))
+
+
+def _plain(raw):
+    """One line of a plain scalar: its text and whether a comment ended it."""
+    raw = raw.strip()
+    parts = re.split(r"(?:^|[ \t])#", raw, maxsplit=1)
+    value = parts[0].strip()
+    if re.search(r":(?:[ \t]|$)", value):
+        raise Unsure("plain value contains ': '")
+    return value, len(parts) > 1
 
 
 def _scalar(raw):
@@ -1352,20 +1444,18 @@ def _scalar(raw):
         found = re.fullmatch(r'"([^"\\]*)"(?:[ \t]+#.*)?', raw)
         if not found:
             raise Unsure("double-quoted value with an escape or not closed on its line")
-        return found.group(1)
+        return Quoted(found.group(1))
     if raw.startswith("'"):
         found = re.fullmatch(r"'((?:[^']|'')*)'(?:[ \t]+#.*)?", raw)
         if not found:
             raise Unsure("single-quoted value not closed on its line")
-        return found.group(1).replace("''", "'")
-    value = re.split(r"(?:^|[ \t])#", raw, maxsplit=1)[0].strip()
+        return Quoted(found.group(1).replace("''", "'"))
+    value, _ = _plain(raw)
     if value in ("{}", "[]"):
         return {} if value == "{}" else []
-    if value[:1] in tuple("[]{}&*!%@`|>"):
+    if PLAIN_START.match(value):
         raise Unsure(f"value starts with {value[:1]!r}")
-    if ": " in value or value.endswith(":"):
-        raise Unsure("plain value contains ': '")
-    return None if value in YAML_NULL else value
+    return value
 
 
 def mini_yaml(text):
@@ -1374,10 +1464,12 @@ def mini_yaml(text):
     Raises Unsure for anything outside that subset, so a caller never treats a
     construct it does not understand as a value.
     """
-    lines = [line.rstrip() for line in text.replace("\r\n", "\n").split("\n")]
-    if any("\t" in line[:_indent(line) + 1] for line in lines if line.strip()):
-        raise Unsure("tab indentation")
-    result, _ = _mapping(lines, 0, 0)
+    check_characters(text)
+    lines = [line.rstrip() for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    start = _skip(lines, 0)
+    if start < len(lines) and re.fullmatch(r"---(?:[ ]+#.*)?", lines[start]):
+        lines = lines[start + 1:]
+    result, _ = _mapping(lines, 0, 0, 0)
     return result
 
 
@@ -1387,7 +1479,54 @@ def _skip(lines, index):
     return index
 
 
-def _mapping(lines, index, depth):
+def _deeper(lines, index, depth):
+    """The lines from index on that are blank or indented deeper than depth."""
+    body = []
+    while index < len(lines) and (not lines[index].strip() or _indent(lines[index]) > depth):
+        body.append(lines[index])
+        index += 1
+    return body, index
+
+
+def _continued_plain(first, body):
+    """Join a plain scalar that runs over several lines; a comment may only end it."""
+    parts, ended = [], False
+    for raw in ([first] if first is not None else []) + [line for line in body if line.strip()]:
+        if ended:
+            raise Unsure("plain value goes on after a comment")
+        if raw.lstrip().startswith("#"):
+            ended = True
+            continue
+        if raw.strip()[:1] in ('"', "'") or PLAIN_START.match(raw.strip()):
+            raise Unsure("continuation line starts with a YAML indicator or a quote")
+        value, ended = _plain(raw)
+        parts.append(value)
+    return " ".join(part for part in parts if part)
+
+
+def _sequence(lines, index, depth):
+    """A block list of plain or quoted scalars (`- Read`); anything nested is Unsure."""
+    items = []
+    while index < len(lines):
+        index = _skip(lines, index)
+        if index >= len(lines) or _indent(lines[index]) < depth:
+            break
+        line = lines[index]
+        if _indent(line) == depth and not re.match(r"-(?:[ ]|$)", line[depth:]):
+            break  # the next key of the mapping that holds a list at its own indent
+        if _indent(line) != depth:
+            raise Unsure(f"unexpected line in a list: {line.strip()[:40]}")
+        item = line[depth + 1:].strip()
+        if not item or YAML_KEY.fullmatch(item) or item.startswith("- "):
+            raise Unsure("nested structure inside a list")
+        items.append(_scalar(item))
+        index += 1
+    return items, index
+
+
+def _mapping(lines, index, depth, level):
+    if level > MAX_DEPTH:
+        raise Unsure(f"nested deeper than {MAX_DEPTH} levels")
     result = {}
     index = _skip(lines, index)
     while index < len(lines):
@@ -1407,33 +1546,44 @@ def _mapping(lines, index, depth):
         index += 1
         if rest and not rest.startswith("#"):
             head = rest.split(" #", 1)[0].strip()
+            body, after = _deeper(lines, index, depth)
             if YAML_BLOCK.fullmatch(head):
-                body = []
-                while index < len(lines) and (not lines[index].strip() or _indent(lines[index]) > depth):
-                    body.append(lines[index].strip())
-                    index += 1
-                result[key] = " ".join(part for part in body if part) or None
+                content = [line for line in body if line.strip()]
+                if content:
+                    first = _indent(content[0])
+                    if any(_indent(line) < first for line in content):
+                        raise Unsure("block scalar line is indented less than its first line")
+                result[key] = " ".join(line.strip() for line in content) or None
+                index = after
+            elif any(line.strip() and not line.lstrip().startswith("#") for line in body):
+                if rest[:1] in ('"', "'"):
+                    raise Unsure("quoted value runs over several lines")
+                _scalar(rest)
+                result[key] = _continued_plain(rest, body) or None
+                index = after
             else:
-                result[key] = _scalar(rest)
+                value = _scalar(rest)
+                result[key] = None if type(value) is str and value in YAML_NULL else value
             index = _skip(lines, index)
             continue
         nxt = _skip(lines, index)
+        if nxt < len(lines) and _indent(lines[nxt]) == depth and re.match(r"-(?:[ ]|$)", lines[nxt][depth:]):
+            # A list may sit at the same indent as its key.
+            result[key], index = _sequence(lines, nxt, depth)
+            index = _skip(lines, index)
+            continue
         if nxt >= len(lines) or _indent(lines[nxt]) <= depth:
             result[key] = None
             index = nxt
             continue
         child = _indent(lines[nxt])
-        if YAML_KEY.fullmatch(lines[nxt][child:]):
-            result[key], index = _mapping(lines, nxt, child)
+        if re.match(r"-(?:[ ]|$)", lines[nxt][child:]):
+            result[key], index = _sequence(lines, nxt, child)
+        elif YAML_KEY.fullmatch(lines[nxt][child:]):
+            result[key], index = _mapping(lines, nxt, child, level + 1)
         else:
-            body = []
-            while index < len(lines) and (not lines[index].strip() or _indent(lines[index]) > depth):
-                body.append(lines[index].strip())
-                index += 1
-            for part in body:
-                if part:
-                    _scalar(part)
-            result[key] = " ".join(part for part in body if part) or None
+            body, index = _deeper(lines, index, depth)
+            result[key] = _continued_plain(None, body) or None
         index = _skip(lines, index)
     return result, index
 
@@ -1441,17 +1591,56 @@ def _mapping(lines, index, depth):
 def load_yaml(text: str) -> dict:
     """PyYAML when it is installed, otherwise the subset reader above.
 
-    Raises Unsure when the text cannot be read as a mapping.
+    PyYAML runs with its base loader, so every value stays a string (no dates,
+    no YAML 1.1 yes/no booleans) and both readers judge a file the same way.
+    Duplicate keys and aliases are refused, as the subset reader refuses them.
+    Raises Unsure when the text cannot be read as a mapping; an empty text is
+    an empty mapping.
     """
     try:
         import yaml  # type: ignore
     except ImportError:
-        data = mini_yaml(text)
-    else:
         try:
-            data = yaml.safe_load(text)
-        except yaml.YAMLError as error:
-            raise Unsure(str(error).splitlines()[0]) from error
+            data = mini_yaml(text)
+        except RecursionError as error:
+            raise Unsure("nested too deeply") from error
+    else:
+        check_characters(text)
+
+        class NoDuplicates(yaml.BaseLoader):
+            def construct_scalar(self, node):
+                value = super().construct_scalar(node)
+                return Quoted(value) if node.style in ('"', "'") else value
+
+            def construct_mapping(self, node, deep=False):
+                seen = set()
+                for key_node, _ in node.value:
+                    if not isinstance(key_node, yaml.ScalarNode):
+                        raise Unsure("a key that is not plain text")
+                    if key_node.value in seen:
+                        raise Unsure(f"duplicate key {key_node.value}")
+                    seen.add(key_node.value)
+                return super().construct_mapping(node, deep=deep)
+
+        try:
+            depth = 0
+            for event in yaml.parse(text, Loader=yaml.BaseLoader):
+                if isinstance(event, (yaml.MappingStartEvent, yaml.SequenceStartEvent)):
+                    depth += 1
+                    if depth > MAX_DEPTH + 1:
+                        raise Unsure(f"nested deeper than {MAX_DEPTH} levels")
+                elif isinstance(event, (yaml.MappingEndEvent, yaml.SequenceEndEvent)):
+                    depth -= 1
+                if isinstance(event, yaml.AliasEvent):
+                    raise Unsure("aliases are not used in these files")
+                # The parser sets a tag only when the text writes one (`!!str`, `!x`).
+                if getattr(event, "tag", None) is not None:
+                    raise Unsure(f"explicit YAML tags are not used in these files: {event.tag}")
+            data = yaml.load(text, Loader=NoDuplicates)
+        except (yaml.YAMLError, ValueError, TypeError, RecursionError) as error:
+            raise Unsure(str(error).splitlines()[0] if str(error) else type(error).__name__) from error
+    if data is None:
+        data = {}
     if not isinstance(data, dict):
         raise Unsure("not a mapping")
     return data
@@ -1466,25 +1655,39 @@ def frontmatter(text: str) -> dict:
 
 
 def text_value(value: object) -> str | None:
-    if isinstance(value, bool) or value is None:
+    """A non-empty string value, whitespace folded; anything else (lists, maps, nulls) is None."""
+    if not isinstance(value, str):
         return None
-    text = " ".join(str(value).split())
-    return text or None
+    text = " ".join(value.split())
+    return None if text in YAML_NULL else text
+
+
+def is_false(value: object) -> bool:
+    """YAML 1.2 false only, as Codex reads it: not `no`, `off` or a quoted "false".
+
+    Both readers keep values as strings and mark the ones that were quoted.
+    """
+    return type(value) is str and value in ("false", "False", "FALSE")
 
 
 def _excluded_lists(text: str) -> dict[str, set[str]]:
     """Folder -> skill names from the map's `- `skills/<folder>/`: ...` bullets.
 
     Only the list itself counts: the text up to the first sentence end, without
-    parenthesised remarks (old names, notes), so a name mentioned as deleted or
-    renamed on the same line is not taken as listed.
+    parenthesised remarks (old names, notes) or abbreviations such as "e.g.", so a
+    name mentioned as deleted or renamed on the same line is not taken as listed.
     """
     lists: dict[str, set[str]] = {}
     bullets: list[str] = []
     open_item = False
     for line in text.splitlines():
-        if BULLET.match(line):
-            bullets.append(line.strip()[2:])
+        marker = BULLET.match(line)
+        nested = re.match(r"[ ]{2,}[-*+][ \t]+", line)
+        if open_item and nested:
+            # A sub-item belongs to the item above it.
+            bullets[-1] += ", " + line[nested.end():]
+        elif marker:
+            bullets.append(line[marker.end():])
             open_item = True
         elif open_item and line.strip() and not line.lstrip().startswith(("#", "|", ">")):
             # An indented line, or a lazy continuation line, belongs to the item.
@@ -1495,8 +1698,18 @@ def _excluded_lists(text: str) -> dict[str, set[str]]:
         head = re.match(r"`(skills/[^`]+)/`:(.*)", bullet)
         if not head:
             continue
-        listing = re.sub(r"\([^)]*\)", "", head.group(2))
-        listing = re.split(r"\.(?:\s|$)", listing, maxsplit=1)[0]
+        # Drop bracketed remarks, nested ones included; an unclosed bracket hides the rest.
+        kept, level = [], 0
+        for char in head.group(2):
+            if char in "(（":
+                level += 1
+            elif char in ")）" and level:
+                level -= 1
+            elif not level:
+                kept.append(char)
+        listing = "".join(kept)
+        listing = ABBREVIATIONS.sub("", listing)
+        listing = re.split(r"\.(?:\s|$)|。", listing, maxsplit=1)[0]
         folder = head.group(1)
         if folder in lists:
             lists[folder] |= {"\0duplicate"}
@@ -1511,7 +1724,7 @@ def check_references(references: Path, manifest: dict, baseline: str | None) -> 
     for filename in ("integration-map.md", "upstream-license.md"):
         path = references / filename
         try:
-            text = read_text(path)
+            text = prose(read_text(path))
         except (OSError, UnicodeDecodeError) as error:
             findings.append(f"{filename}: cannot read: {error}")
             continue
@@ -1603,19 +1816,23 @@ def shape_problem(manifest: object) -> str | None:
         if not isinstance(source, str) or not re.fullmatch(r"skills/[^/]+/[^/]+", source):
             return f"skills[{index}] needs a source like skills/<folder>/<name>"
         if target is not None and (not isinstance(target, str) or not target or "/" in target
-                                   or target in (".", "..")):
+                                   or "\\" in target or target in (".", "..")):
             return f"skills[{index}] has a target that is not a skill folder name"
         for key in ("category", "invocation"):
             if entry.get(key) is not None and not isinstance(entry.get(key), str):
                 return f"skills[{index}] has a {key} that is not a string"
         if target and entry.get("invocation") not in INVOCATION.values():
             return f"skills[{index}] installs {target} and needs invocation explicit or model-or-explicit"
+    installed_targets = {entry["target"].lower() for entry in manifest["skills"] if isinstance(entry.get("target"), str)}
     for index, entry in enumerate(manifest.get("retired", [])):
         if not isinstance(entry, dict) or not isinstance(entry.get("target"), str) or not entry["target"]:
             return f"retired[{index}] needs a target"
         parts = entry["target"].replace("\\", "/").split("/")
-        if entry["target"].startswith(("/", "~")) or ":" in entry["target"] or ".." in parts or "" in parts:
+        if entry["target"].startswith(("/", "~")) or ":" in entry["target"] \
+                or ".." in parts or "." in parts or "" in parts:
             return f"retired[{index}] target must be a path inside the skills folder"
+        if parts[0].lower() in installed_targets and len(parts) == 1:
+            return f"retired[{index}] names {entry['target']}, which the manifest installs"
     return None
 
 
@@ -1646,8 +1863,10 @@ def main() -> int:
     findings: list[str] = []
 
     try:
+        if manifest_path.stat().st_size > MAX_JSON_BYTES:
+            raise ValueError(f"larger than {MAX_JSON_BYTES} bytes")
         manifest = json.loads(read_text(manifest_path))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+    except (OSError, ValueError, RecursionError) as error:
         print(f"ERROR cannot read manifest: {error}", file=sys.stderr)
         return 2
     problem = shape_problem(manifest)
@@ -1715,7 +1934,7 @@ def main() -> int:
                 continue
             policy = adapter.get("policy") if isinstance(adapter.get("policy"), dict) else {}
             explicit = entry.get("invocation") == "explicit"
-            has_explicit_policy = str(policy.get("allow_implicit_invocation")).lower() == "false"
+            has_explicit_policy = is_false(policy.get("allow_implicit_invocation"))
             if explicit and not has_explicit_policy:
                 findings.append(f"{name}: explicit invocation policy missing")
             if not explicit and has_explicit_policy:
@@ -1957,7 +2176,10 @@ class VerifySuite(unittest.TestCase):
             (homes / "codex" / "skills").symlink_to(self.root)
             self.assert_passes(*flags)
         # A home given without --check-entrypoints still turns the check on.
-        self.assert_fails("Claude: entrypoint missing", "--claude-home", str(homes / "nowhere"))
+        if not (homes / "codex" / "skills").exists():
+            (homes / "codex" / "skills").symlink_to(self.root)
+        self.assert_fails("Claude: entrypoint missing", "--claude-home", str(homes / "nowhere"),
+                          "--codex-home", str(homes / "codex"), "--gemini-config", str(homes / "gemini"))
 
     # --- the two prose files ----------------------------------------------
     def test_stale_baseline_in_license(self) -> None:
@@ -2062,6 +2284,211 @@ class VerifySuite(unittest.TestCase):
                         self.assert_fails(f"tdd: {finding}", no_yaml=no_yaml)
                     else:
                         self.assert_passes(no_yaml=no_yaml)
+
+    def both_modes(self) -> list[bool]:
+        return [True] + ([False] if has_yaml() else [])
+
+    def test_third_review_frontmatter_cases(self) -> None:
+        good = f'metadata:\n  upstream-baseline: "{BASE}"\n'
+        cases = {
+            "value starting with a dash": (f"name: tdd\n{good}description: - Use for tests.\n", "cannot read the frontmatter"),
+            "value starting with a comma": (f"name: tdd\n{good}description: ,Use for tests.\n", "cannot read the frontmatter"),
+            "block scalar indented less later": (f"name: tdd\n{good}description: |\n    Use for\n  tests.\n", "cannot read the frontmatter"),
+            "alias bomb": ("name: tdd\n" + good + "a: &a [x, x]\nb: &b [*a, *a]\ndescription: *b\n", "cannot read the frontmatter"),
+            "explicit tag": (f"name: !!str tdd\n{good}description: x\n", "cannot read the frontmatter"),
+            "comment after a multi-line value": (f"name:\n  tdd # local copy\n{good}description: x\n", None),
+            "value continued on the next line": (f"name: tdd\n{good}description: Use for tests\n  red-green-refactor.\n", None),
+            "impossible date elsewhere": (f"name: tdd\n{good}description: x\nupdated: 2026-02-30\n", None),
+        }
+        for name, (body, finding) in cases.items():
+            for no_yaml in self.both_modes():
+                with self.subTest(name, no_yaml=no_yaml):
+                    self.add_skill("tdd", explicit=False, frontmatter=f"---\n{body}---\n")
+                    if finding:
+                        self.assert_fails(f"tdd: {finding}", no_yaml=no_yaml)
+                    else:
+                        self.assert_passes(no_yaml=no_yaml)
+
+    def test_policy_values_agree_in_both_modes(self) -> None:
+        adapter = self.root / "router" / "agents" / "openai.yaml"
+        for value, explicit in (("false", True), ("FALSE", True), ("no", False), ("off", False), ('"false"', False),
+                                ("false # explicit only", True)):
+            for no_yaml in self.both_modes():
+                with self.subTest(value, no_yaml=no_yaml):
+                    adapter.write_text(f"policy:\n  allow_implicit_invocation: {value}\n", encoding="utf-8")
+                    if explicit:
+                        self.assert_passes(no_yaml=no_yaml)
+                    else:
+                        self.assert_fails("router: explicit invocation policy missing", no_yaml=no_yaml)
+        model = self.root / "tdd" / "agents" / "openai.yaml"
+        model.write_text("# nothing but a comment\n", encoding="utf-8")
+        adapter.write_text("policy:\n  allow_implicit_invocation: false\n", encoding="utf-8")
+        for no_yaml in self.both_modes():
+            self.assert_passes(no_yaml=no_yaml)
+
+    def test_markdown_outside_prose_does_not_count(self) -> None:
+        row = "| `tdd` | `skills/engineering/tdd` | engineering | model | Kept. |\n"
+        self.edit_map(row, "<!--\n" + row + "-->\n")
+        self.assert_fails("no table row for tdd")
+        self.map_text = MAP.replace(row, "\t" + row)
+        self.write()
+        self.assert_fails("no table row for tdd")
+        line = "- `skills/in-progress/`: `ea` (called `chief` until 2026-12-15). Unstable work.\n"
+        self.map_text = MAP.replace(line, "```\n" + line + "```\n")
+        self.write()
+        self.assert_fails("no `- `skills/in-progress/`:` line")
+
+    def test_more_list_layouts(self) -> None:
+        line = "- `skills/in-progress/`: `ea` (called `chief` until 2026-12-15). Unstable work.\n"
+        self.map_text = MAP.replace(line, "-   `skills/in-progress/`: e.g. `ea` is here. Unstable work.\n")
+        self.write()
+        self.assert_passes()
+        self.manifest["skills"].append({"source": "skills/misc/pre-commit", "target": None, "category": "misc"})
+        self.manifest["suite"]["tracked_not_installed_count"] = 2
+        self.map_text = MAP + "- `skills/misc/`: `other`。上游已刪除 `pre-commit`。\n"
+        self.write()
+        self.assert_fails("excluded skill skills/misc/pre-commit not listed")
+
+    def test_oversized_or_deep_manifest_exits_2(self) -> None:
+        path = self.references / "upstream-manifest.json"
+        for content in ('{"n": ' + "9" * 5000 + "}", "[" * 100000 + "]" * 100000):
+            with self.subTest(size=len(content)):
+                path.write_text(content, encoding="utf-8")
+                result = self.verify()
+                self.assertEqual(result.returncode, 2, result.stderr[-300:])
+                self.assertNotIn("Traceback", result.stderr)
+
+    def test_fourth_review_yaml_cases(self) -> None:
+        good = f'metadata:\n  upstream-baseline: "{BASE}"\n'
+        frontmatter_cases = {
+            "tab after a colon": (f"name: tdd\n{good}description: Use:\tfor tests\n", "tab characters"),
+            "trailing tab": (f"name: tdd\t\n{good}description: x\n", "tab characters"),
+            "delete character in a comment": (f"name: tdd # a\x7fb\n{good}description: x\n", "U+007F"),
+            "deep blank line before block text": (f"name: tdd\n{good}description: |\n      \n    Use for tests.\n",
+                                                  "blank line indented deeper"),
+            "list as a key": (f"name: tdd\n{good}description: x\n[a]: 1\n[a]: 2\n", "cannot read the frontmatter"),
+            "nested too deep": (f"name: tdd\n{good}description: x\n"
+                                + "".join("  " * i + f"k{i}:\n" for i in range(30)) + "  " * 30 + "v: 1\n",
+                                "nested deeper"),
+            "block list": (f"name: tdd\n{good}description: x\nallowed-tools:\n  - Read\n  - Grep\n", None),
+            "key with a space": (f"name: tdd\n{good}description: x\nargument hint: a file\n", None),
+        }
+        for name, (body, finding) in frontmatter_cases.items():
+            for no_yaml in self.both_modes():
+                with self.subTest(name, no_yaml=no_yaml):
+                    self.add_skill("tdd", explicit=False, frontmatter=f"---\n{body}---\n")
+                    if finding:
+                        self.assert_fails(finding, no_yaml=no_yaml)
+                    else:
+                        self.assert_passes(no_yaml=no_yaml)
+        adapter = self.root / "router" / "agents" / "openai.yaml"
+        adapter_cases = {
+            "line break U+0085 inside": ("policy: # c\x85  note: |\x85   x\n  allow_implicit_invocation: false\n", "U+0085"),
+            "document marker first": ("---\ninterface:\n  display_name: \"R\"\npolicy:\n  allow_implicit_invocation: false\n", None),
+        }
+        self.add_skill("tdd", explicit=False)
+        for name, (body, finding) in adapter_cases.items():
+            for no_yaml in self.both_modes():
+                with self.subTest(name, no_yaml=no_yaml):
+                    adapter.write_text(body, encoding="utf-8")
+                    if finding:
+                        self.assert_fails(finding, no_yaml=no_yaml)
+                    else:
+                        self.assert_passes(no_yaml=no_yaml)
+
+    def test_list_as_key_is_named_with_pyyaml(self) -> None:
+        if not has_yaml():
+            self.skipTest("PyYAML is not installed")
+        self.add_skill("tdd", explicit=False, frontmatter=(
+            f'---\nname: tdd\nmetadata:\n  upstream-baseline: "{BASE}"\ndescription: x\n[a]: 1\n---\n'))
+        self.assert_fails("tdd: cannot read the frontmatter: a key that is not plain text")
+
+    def test_many_keys_stay_fast(self) -> None:
+        import time
+        body = "".join(f"k{i}: v\n" for i in range(80000))
+        self.add_skill("tdd", explicit=False, frontmatter=(
+            f'---\nname: tdd\nmetadata:\n  upstream-baseline: "{BASE}"\ndescription: x\n{body}---\n'))
+        for no_yaml in self.both_modes():
+            start = time.monotonic()
+            self.assert_passes(no_yaml=no_yaml)
+            self.assertLess(time.monotonic() - start, 20)
+
+    def test_fourth_review_markdown_cases(self) -> None:
+        row = "| `tdd` | `skills/engineering/tdd` | engineering | model | Kept. |"
+        self.edit_map(row, row.replace("Kept.", "Kept, see `<!--` and `-->`."))
+        self.assert_passes()
+        self.map_text = MAP + "\n```old``` notes\nBaseline commit: `" + OLD + "`\n"
+        self.write()
+        self.assert_fails("integration-map.md: states baseline")
+        start = __import__("time").monotonic()
+        self.map_text = MAP + "\n" + "<!-- x\n" * 20000
+        self.write()
+        self.verify()
+        self.assertLess(__import__("time").monotonic() - start, 20)
+        line = "- `skills/in-progress/`: `ea` (called `chief` until 2026-12-15). Unstable work.\n"
+        self.map_text = MAP.replace(line, "- `skills/in-progress/`: nothing yet (upstream dropped (for now) `ea`).\n")
+        self.write()
+        self.assert_fails("excluded skill skills/in-progress/ea not listed")
+        self.map_text = MAP.replace(line, "- `skills/in-progress/`:\n  - `ea`\n")
+        self.write()
+        self.assert_passes()
+
+    def test_retired_target_cannot_point_at_the_suite(self) -> None:
+        original = json.loads(json.dumps(self.manifest))
+        for target, text in ((".", "path inside the skills folder"), ("tdd", "which the manifest installs"),
+                             ("a/./b", "path inside the skills folder")):
+            with self.subTest(target):
+                self.manifest = json.loads(json.dumps(original))
+                self.manifest["retired"][0]["target"] = target
+                self.assert_unusable(text)
+
+    def test_fifth_review_cases(self) -> None:
+        import time
+        adapter = self.root / "router" / "agents" / "openai.yaml"
+        cases = {
+            "quoted false with a plain one nested below": (
+                'policy:\n  allow_implicit_invocation: "false"\n  extra:\n    allow_implicit_invocation: false\n', False),
+            "quoted false with a plain one in a block scalar": (
+                'policy:\n  allow_implicit_invocation: "false"\n  note: |\n    allow_implicit_invocation: false\n', False),
+            "blank line before the key": ("policy:\n\n  allow_implicit_invocation: false\n", True),
+            "comment before the key": ("policy:\n# why\n  allow_implicit_invocation: false\n", True),
+            "commented document marker": ("--- # adapter\npolicy:\n  allow_implicit_invocation: false\n", True),
+        }
+        for name, (body, explicit) in cases.items():
+            for no_yaml in self.both_modes():
+                with self.subTest(name, no_yaml=no_yaml):
+                    adapter.write_text(body, encoding="utf-8")
+                    if explicit:
+                        self.assert_passes(no_yaml=no_yaml)
+                    else:
+                        self.assert_fails("router: explicit invocation policy missing", no_yaml=no_yaml)
+        adapter.write_text("policy:\n  allow_implicit_invocation: false\n", encoding="utf-8")
+        compact = (f'---\nname: tdd\nmetadata:\n  upstream-baseline: "{BASE}"\ndescription: x\n'
+                   "allowed-tools:\n- Read\n- Grep\nnext: y\n---\n")
+        for no_yaml in self.both_modes():
+            with self.subTest("compact list", no_yaml=no_yaml):
+                self.add_skill("tdd", explicit=False, frontmatter=compact)
+                self.assert_passes(no_yaml=no_yaml)
+        blocks = "".join(f"k{i}: |\n  text\n" for i in range(80000))
+        self.add_skill("tdd", explicit=False, frontmatter=(
+            f'---\nname: tdd\nmetadata:\n  upstream-baseline: "{BASE}"\ndescription: x\n{blocks}---\n'))
+        for no_yaml in self.both_modes():
+            start = time.monotonic()
+            self.assert_passes(no_yaml=no_yaml)
+            self.assertLess(time.monotonic() - start, 20)
+
+    def test_deep_brackets_stay_fast(self) -> None:
+        import time
+        line = "- `skills/in-progress/`: `ea` (called `chief` until 2026-12-15). Unstable work.\n"
+        self.map_text = MAP.replace(line, "- `skills/in-progress/`: `ea` " + "(" * 40000 + ")" * 40000 + ". Unstable.\n")
+        self.write()
+        start = time.monotonic()
+        self.assert_passes()
+        self.assertLess(time.monotonic() - start, 10)
+
+    def test_retired_name_differing_only_in_case(self) -> None:
+        self.manifest["retired"][0]["target"] = "TDD"
+        self.assert_unusable("which the manifest installs")
 
     def test_escaped_value_is_not_guessed_without_pyyaml(self) -> None:
         self.add_skill("tdd", explicit=False, frontmatter=(
@@ -2407,6 +2834,22 @@ class CheckUpstream(unittest.TestCase):
         path = self.tmp / "manifest.json"
         path.write_text(json.dumps(self.manifest, ensure_ascii=False), encoding="utf-8")
         return path
+
+    def test_oversized_or_deep_manifest_exits_2(self) -> None:
+        path = self.tmp / "manifest.json"
+        for content in ('{"n": ' + "9" * 5000 + "}", "[" * 100000 + "]" * 100000):
+            with self.subTest(size=len(content)):
+                path.write_text(content, encoding="utf-8")
+                result = run("check_upstream.py", "--manifest", str(path))
+                self.assertEqual(result.returncode, 2, result.stderr[-300:])
+                self.assertNotIn("Traceback", result.stderr)
+
+    def test_broken_git_folder_is_not_replaced_by_the_outer_repo(self) -> None:
+        inner = self.remote / "inner"
+        (inner / ".git").mkdir(parents=True)
+        result = self.check("--source", str(inner))
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("not the top of its own Git checkout", result.stderr)
 
     def test_errors_exit_2(self) -> None:
         self.assertEqual(self.check("--source", str(self.tmp)).returncode, 2)

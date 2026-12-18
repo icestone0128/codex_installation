@@ -190,7 +190,7 @@ name: agent-dev-coach
 description: "觸發：我想做一個 agent、幫我設計 agent、拷問我的需求。帶完需求、規格、切票、TDD 與審查五關。"
 metadata:
   short-description: "教練式五關流程：把還說不清楚的 agent 點子做成能執行的程式，任何時候都能匯出 PRD"
-  version: "0.4.1"
+  version: "0.4.2"
   last-updated: "2026-12-18"
 ---
 
@@ -1077,9 +1077,13 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/scripts/render_agent_spec.py" <<'AGE
 
 樣板預設取這支腳本所屬 skill 根目錄下的 assets/agent_spec_template.html，所以從學員
 專案的任何工作目錄，用絕對路徑呼叫都找得到樣板；只有要換樣板時才需要 --template（驗收時
-validate_agent_spec.py 也要用 --template 指同一份；樣板裡不能有 HTML 註解）。
+validate_agent_spec.py 也要用 --template 指同一份）。排好的頁面在寫檔前用 validate_agent_spec.py
+的 html_problems 檢查一次（和驗收同一個函式，樣板本身也一起檢查）：樣板有註解、script、iframe、
+link、svg、on* 屬性、style 屬性、http-equiv、不是 # 開頭的 href、帶 scheme 的網址或會載入東西的
+CSS，或頁面寫法驗收一定會擋（例如樣板用了單引號屬性），都 FAIL、不寫檔。
 
-兩個輸出檔都先寫進同資料夾的暫存檔，寫完才換上去：中途失敗時，舊的頁面原封不動。
+兩個輸出檔都先寫進同資料夾的暫存檔，兩個都寫好才依序換上；manifest.json 換不上時，頁面還原成
+原本的內容（原本沒有就刪掉），失敗訊息照實際狀態寫。
 
 用法（在學員專案根目錄）：
   python3 <skill-root>/scripts/render_agent_spec.py --output-dir .agent-flow --input .agent-flow/spec.json
@@ -1224,6 +1228,15 @@ def fill(template: str, spec: dict, pending: list) -> str:
     return page
 
 
+def pending_of(spec: dict) -> list:
+    return (spec.get("meta") or {}).get("pending_decisions") or []
+
+
+def render_page(template: str, spec: dict) -> str:
+    """把 spec 排成整頁 HTML。validate_agent_spec.py 核對頁面時也呼叫這裡，兩邊不各寫一套。"""
+    return fill(template, spec, pending_of(spec))
+
+
 def main() -> int:
     checks.use_utf8_output()
     cli = ArgumentParser(description="把 .agent-flow/spec.json 排版成 agent-specification.html")
@@ -1243,13 +1256,15 @@ def main() -> int:
                     for issue in checks.shape_problems(spec, rules) + checks.lone_surrogates(spec)]
     if problems:
         return fail(problems)
-    pending = (spec.get("meta") or {}).get("pending_decisions") or []
-    page = fill(template, spec, pending)
+    page = render_page(template, spec)
+    checked = checks.html_problems(page, template)
+    if checked:
+        return fail(["排出來的頁面過不了驗收，沒有寫檔：" + issue for issue in checked])
     record = {
         "project_name": (spec.get("meta") or {}).get("project_name"),
         "stage": 2,
         "outputs": [OUTPUT_NAME, spec_file.name],
-        "pending_decisions": pending,
+        "pending_decisions": pending_of(spec),
     }
     manifest_text = json.dumps(record, indent=2, ensure_ascii=False)
 
@@ -1259,11 +1274,9 @@ def main() -> int:
     except OSError as err:
         return fail([f"輸出資料夾建不起來（{err.strerror}，可能是同名的檔案）：{target_dir}"])
     page_file = target_dir / OUTPUT_NAME
-    try:
-        write_atomic(page_file, page)
-        write_atomic(target_dir / "manifest.json", manifest_text)
-    except (OSError, UnicodeError) as err:
-        return fail([f"寫不進輸出資料夾（{err}）：{target_dir}；原本的檔案沒有被動到"])
+    problem = write_pair(page_file, page, target_dir / "manifest.json", manifest_text)
+    if problem:
+        return fail([problem])
     print(f"OK {page_file}")
     return 0
 
@@ -1274,22 +1287,60 @@ def fail(problems: list[str]) -> int:
     return 1
 
 
-def write_atomic(target: Path, text: str) -> None:
-    """先寫同資料夾的暫存檔，寫完才用 os.replace 換上去；失敗時刪掉暫存檔、舊檔不動。"""
+def write_temp(target: Path, data: bytes) -> str:
+    """把內容寫進 target 同資料夾的暫存檔（權限照一般新檔），回傳暫存檔路徑。"""
     handle, temp = tempfile.mkstemp(dir=target.parent, prefix="." + target.name + ".", suffix=".tmp")
     try:
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            stream.write(text)
+        with os.fdopen(handle, "wb") as stream:
+            stream.write(data)
         mask = os.umask(0)
         os.umask(mask)
         os.chmod(temp, 0o666 & ~mask)  # mkstemp 只給本人讀寫，改回一般新檔的權限
-        os.replace(temp, target)
     except BaseException:
+        discard(temp)
+        raise
+    return temp
+
+
+def discard(*paths) -> None:
+    for path in paths:
         try:
-            os.unlink(temp)
+            os.unlink(path)
         except OSError:
             pass
-        raise
+
+
+def write_pair(page_file: Path, page: str, manifest_file: Path, manifest_text: str) -> str | None:
+    """兩個檔一起換上：兩個暫存檔都寫好，才依序換上頁面與 manifest；manifest 換不上時把頁面
+    還原成原本的內容（原本沒有就刪掉新建的）。成功回傳 None，失敗回傳照實際狀態寫的說明。"""
+    temps: list[str] = []
+    try:
+        temps.append(write_temp(page_file, page.encode("utf-8")))
+        temps.append(write_temp(manifest_file, manifest_text.encode("utf-8")))
+        old_page = page_file.read_bytes() if page_file.exists() else None
+    except (OSError, UnicodeError) as err:
+        discard(*temps)
+        return f"寫不進輸出資料夾（{err}）：{page_file.parent}；原本的兩個檔都沒有被動到"
+    try:
+        os.replace(temps[0], page_file)
+    except OSError as err:
+        discard(*temps)
+        return f"頁面換不上去（{err}）：{page_file}；原本的兩個檔都沒有被動到"
+    try:
+        os.replace(temps[1], manifest_file)
+    except OSError as err:
+        discard(temps[1])
+        try:
+            if old_page is None:
+                page_file.unlink()
+                state = "剛建立的頁面已刪掉，輸出資料夾回到原樣"
+            else:
+                os.replace(write_temp(page_file, old_page), page_file)
+                state = "頁面已還原成原本的內容，兩個檔都維持舊版"
+        except OSError as undo:
+            state = f"頁面已經是新版、manifest.json 還是舊版，頁面也還原不回去（{undo}），請修好後重跑 render"
+        return f"manifest.json 換不上去（{err}）：{manifest_file}；{state}"
+    return None
 
 
 if __name__ == "__main__":
@@ -1302,31 +1353,43 @@ cat > "{{SYNC_ROOT}}/skills/agent-dev-coach/scripts/validate_agent_spec.py" <<'A
 #!/usr/bin/env python3
 """第 2 關驗收：檢查產出的 agent-specification.html，並可一併檢查 spec.json。
 
-HTML 部分用白名單，不猜哪些寫法危險：頁面一定是 render_agent_spec.py 用樣板產生的，所以只收
-樣板與 render 會產生的東西，其餘一律 FAIL。逐項是：
+給了 --spec 時，先用同一份樣板在記憶體裡重新排版（呼叫同資料夾 render_agent_spec.py 的
+render_page，不另寫一套排版），和頁面逐字比對（換行統一後）；不同就代表頁面不是由這份 spec
+產生，或之後被手改過。
+
+HTML 部分另外用白名單檢查，沒給 --spec 時也做：頁面一定是 render 用樣板產生的，所以只收樣板與
+render 會產生的東西，其餘一律 FAIL。逐項是：
+- 不論樣板寫了什麼都不收：script、iframe、frame、object、embed、applet、link、base、form、svg、
+  math、template、noscript 標籤；任何 on* 屬性、srcdoc、attributionsrc、style 屬性；帶 http-equiv
+  的 <meta>；href 只收 # 開頭。樣板本身含這些時，報「樣板本身不合格」，白名單不跟著放行。
 - 開頭是 <!DOCTYPE html>、結尾是 </html>（不分大小寫）；除了開頭那一個 DOCTYPE，原文裡不准再有
-  <! 或 <? 開頭的東西（註解、<![CDATA[、處理指令）。樣板因此也不能有註解。
+  <! 或 <? 開頭的東西（註解、<![CDATA[、處理指令）。樣板也一樣。
 - 標籤只收樣板用到的標籤，加上 render 產生的 <li>、<b>、<ul>、<div class="kv">；render 不產生
-  的標籤，數量要和樣板一樣。
-- 屬性只收這些標籤在樣板（或 render）裡實際用到的名稱；同一個元素不准重複屬性；style 屬性一律
-  不收；href 只收 # 開頭的頁內錨點；src、srcset、action、data、poster 這類只收樣板裡的固定值。
-- 每個開始標籤的原文都要是標準寫法（屬性值用雙引號），解析出的屬性要和原文逐一相同；每個結束
-  標籤都要是 </名稱>。原文裡 < 的數目，要等於 html.parser 讀到的開始標籤、結束標籤與 DOCTYPE 的
-  總數（學員的文字 render 時已跳脫成 &lt;）。不同 Python 版本、瀏覽器對 raw text 標籤與註解的讀法
-  不一樣，數目對不上就代表有東西藏在解析器看不到的地方。
-- <meta> 只收樣板那幾個固定形態；charset 的 <meta> 要落在前 1024 位元組內，值是 UTF-8（不分大小寫）。
+  的標籤，數量與先後順序（含結束標籤）都要和樣板一樣，例如 <meta charset> 搬進 <title> 會 FAIL。
+- 屬性只收這些標籤在樣板（或 render）裡實際用到的名稱；同一個元素不准重複屬性；src、srcset、
+  action、data、poster 這類只收樣板裡的固定值，而樣板裡的固定值只能是相對路徑（// 開頭或帶
+  http:、data: 這類 scheme 的，算樣板本身不合格）。
+- 樣板的 <style> 不准有 url(、@import、image-set( 或反斜線（CSS 跳脫），有就算樣板本身不合格：
+  樣式只能是不載入任何東西的純樣式。
+- 每個開始標籤的原文都要是標準寫法（屬性值用雙引號），標籤裡只收可見的 ASCII 與 HTML 的五個
+  空白（tab、換行、form feed、CR、空格；不認 \\x0b、\\xa0、全形空白這類），非 void 標籤不准寫成
+  <名稱/>；解析出的屬性要和原文逐一相同；每個結束標籤都要是 </名稱>。原文裡 < 的數目，要等於
+  html.parser 讀到的開始標籤、結束標籤與 DOCTYPE 的總數（學員的文字 render 時已跳脫成 &lt;）。
+- <meta> 只收樣板那幾個固定形態；charset 的 <meta> 要落在檔案前 1024 位元組內（照檔案原本的位元組
+  算，含 BOM 與 \\r\\n），值是 UTF-8（不分大小寫）。
 - <style> 只能有一個，內容和樣板的 <style> 逐字相同（換行統一後比對）。
 - 沒有殘留的 {記號}；頁面還有 [待補充] 時另印一行 NOTE，不影響結束代碼。
 樣板預設是 skill 內附的 assets/agent_spec_template.html；render 換了樣板時，這裡用 --template 指同一份。
 
-spec.json 部分（給了 --spec 才做，檔案可以帶 BOM）：最外層是物件、十個頂層欄位都在；
-success_criteria、out_of_scope、risks_assumptions 都是文字清單、沒有空白條目；success_criteria
-至少一條、每條都不含模糊詞；meta.version 完全符合 v主版號.次版號；文字裡沒有落單的代理字元；
-再依 schema 檔驗一次完整結構。有 jsonschema 就用它（先檢查 schema 檔本身），沒裝就用內建的檢查
-（涵蓋 spec.schema.json 用到的全部關鍵字，pattern 照 JSON Schema 的規則只認 ASCII 數字、$ 不放過
-結尾換行；換了 schema 而內建檢查看不懂、type 不是字串或 pattern 編譯不了時報 FAIL，不會略過）。
---schema 預設取這支腳本所屬 skill 根目錄下的 references/spec.schema.json，
-從學員專案的任何工作目錄用絕對路徑呼叫都找得到。
+spec.json 部分（給了 --spec 才做，檔案可以帶 BOM；檔案超過 2 MB、巢狀超過 64 層、整數超過
+4300 位數都報 FAIL，位數在轉成數字之前就先數，schema 檔也一樣）：
+最外層是物件、十個頂層欄位都在；success_criteria、out_of_scope、risks_assumptions 都是文字清單、
+沒有空白條目；success_criteria 至少一條、每條都不含模糊詞（先拿掉「快速鍵」這類例外詞再比對）；
+meta.version 完全符合 v主版號.次版號；文字裡沒有落單的代理字元；再依 schema 檔驗一次完整結構。
+有 jsonschema 就用它（先檢查 schema 檔本身），沒裝就用內建的檢查（涵蓋 spec.schema.json 用到的全部
+關鍵字，pattern 照 JSON Schema 的規則只認 ASCII 數字、$ 不放過結尾換行；換了 schema 而內建檢查看
+不懂、type 不是字串或 pattern 編譯不了時報 FAIL，不會略過）。--schema 預設取這支腳本所屬 skill
+根目錄下的 references/spec.schema.json，從學員專案的任何工作目錄用絕對路徑呼叫都找得到。
 
 用法（在學員專案根目錄）：
   python3 <skill-root>/scripts/validate_agent_spec.py --spec .agent-flow/spec.json \\
@@ -1339,6 +1402,7 @@ from __future__ import annotations
 
 import collections
 import html
+import importlib.util
 import json
 import re
 import sys
@@ -1347,24 +1411,27 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 GAP = "[待補充]"
-SKILL_ROOT = Path(__file__).resolve().parents[1]
+SCRIPT_DIR = Path(__file__).resolve().parent
+SKILL_ROOT = SCRIPT_DIR.parent
 BUNDLED_SCHEMA = SKILL_ROOT / "references" / "spec.schema.json"
 BUNDLED_TEMPLATE = SKILL_ROOT / "assets" / "agent_spec_template.html"
 
 # 成功標準裡出現就退件的詞。比對是單純的子字串比對，回報時依這裡的先後順序列出。
 VAGUE_WORDS = (
     # 只講程度、沒有門檻
-    "盡量", "盡可能",
+    "盡量", "儘量", "盡可能", "儘可能",
     # 只講速度
-    "快速", "很快",
+    "快速", "很快", "迅速", "盡快", "儘快",
     # 只講品質
-    "高品質", "良好", "足夠",
+    "高品質", "良好", "足夠", "夠好", "優質",
     # 只講數量或頻率
-    "很多", "一些", "大量", "經常", "偶爾",
+    "很多", "許多", "一些", "大量", "經常", "常常", "時常", "偶爾",
     # 本機補充：相對比較或主觀感受
-    "很高", "很低", "要好", "更好", "差不多", "越快越好",
-    "品質好", "有效率", "使用者滿意",
+    "很高", "很低", "要好", "更好", "差不多", "越快越好", "愈快愈好",
+    "品質好", "有效率", "使用者滿意", "用戶滿意", "客戶滿意",
 )
+# 含有上面的字、本身卻不是模糊說法的詞；比對前先從句子裡拿掉。
+VAGUE_EXCEPTIONS = ("快速鍵", "快速排序", "好友", "滿意度", "經常性")
 
 # spec.json 的十個頂層欄位，缺哪個就逐一回報（順序即回報順序）。
 TOP_LEVEL_FIELDS = (
@@ -1384,17 +1451,32 @@ TOP_LEVEL_FIELDS = (
 TEXT_LISTS = ("success_criteria", "out_of_scope", "risks_assumptions")
 VERSION_FORMAT = re.compile(r"v[0-9]+\.[0-9]+")
 LONE_SURROGATE = re.compile(r"[\ud800-\udfff]")
+MAX_DEPTH = 64  # spec.json 實際只有 4 層、schema 約 6 層；遠超過的一律當成壞檔
+MAX_INT_DIGITS = 4300  # 和 Python 3.11 起讀 JSON 的整數位數上限一致
+MAX_JSON_BYTES = 2 * 1024 * 1024  # spec.json 與 schema 實際都只有幾 KB
 
 LEFTOVER_SLOT = re.compile(r"\{[a-z_]+\}")
-DOCTYPE = re.compile(r"<!doctype\s+html\s*>", re.IGNORECASE)
-HTML_END = re.compile(r"</html\s*>\Z", re.IGNORECASE)
-CANONICAL_START = re.compile(r'<([a-zA-Z][a-zA-Z0-9]*)((?:\s+[a-zA-Z][a-zA-Z0-9:-]*="[^"<>]*")*)\s*/?>\Z')
-CANONICAL_ATTR = re.compile(r'\s+([a-zA-Z][a-zA-Z0-9:-]*)="([^"<>]*)"')
-CANONICAL_END = re.compile(r"</[a-zA-Z][a-zA-Z0-9]*\s*>")
+# HTML 只認這五個空白字元。不能用 \s：Python 3.9 的 html.parser 把 \x0b、\x85、全形空白這類也當空白，
+# 會在 </style\x0b> 就結束 <style>，瀏覽器卻不會。
+HTML_SPACE = "\t\n\f\r "
+WS = "[\t\n\f\r ]"
+DOCTYPE = re.compile(f"<!doctype{WS}+html{WS}*>", re.IGNORECASE)
+HTML_END = re.compile(f"</html{WS}*>\\Z", re.IGNORECASE)
+CANONICAL_START = re.compile(f'<([a-zA-Z][a-zA-Z0-9]*)((?:{WS}+[a-zA-Z][a-zA-Z0-9:-]*="[^"<>]*")*){WS}*(/?)>\\Z')
+CANONICAL_ATTR = re.compile(f'{WS}+([a-zA-Z][a-zA-Z0-9:-]*)="([^"<>]*)"')
+CANONICAL_END = re.compile(f"</[a-zA-Z][a-zA-Z0-9]*{WS}*>")
+TAG_TEXT = re.compile(r"[^\t\n\f\r\x20-\x7e]")  # 標籤原文裡只收可見的 ASCII 與 HTML 空白
+VOID_TAGS = ("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
+SCHEME = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*:")
+STYLE_LOADERS = ("url(", "@import", "image-set(", "\\")  # 樣板的 <style> 不准出現（反斜線是 CSS 跳脫）
 
+# 不論樣板寫了什麼都不收：會執行程式、載入外部內容或改寫解析方式的標籤與屬性。
+FORBIDDEN_TAGS = ("script", "iframe", "frame", "object", "embed", "applet", "link", "base", "form",
+                  "svg", "math", "template", "noscript")
+FORBIDDEN_ATTRS = ("srcdoc", "attributionsrc", "style")
 # render_agent_spec.py 自己產生的標籤與屬性；這幾個標籤的數量隨學員內容變動。
 RENDER_MARKUP = {"li": set(), "b": set(), "ul": set(), "div": {"class"}}
-# 值是網址的屬性：只收樣板裡寫好的固定值（樣板沒用到就一律不收）。href 另外只收 # 開頭。
+# 值是網址的屬性：只收樣板裡寫好的固定值（樣板沒用到就一律不收）。
 FIXED_VALUE_ATTRS = {"src", "srcset", "imagesrcset", "action", "formaction", "data", "poster",
                      "background", "ping", "manifest", "xlink:href"}
 CHARSET_WINDOW = 1024
@@ -1410,18 +1492,48 @@ def use_utf8_output() -> None:
             stream.reconfigure(encoding="utf-8", errors="replace")
 
 
+def size_problem(value) -> str | None:
+    """巢狀層數上限，不用遞迴檢查；超過就回傳原因，後面的遞迴檢查才不會因為太深而當掉。"""
+    stack = [(value, 1)]
+    while stack:
+        item, level = stack.pop()
+        if isinstance(item, (dict, list)):
+            if level > MAX_DEPTH:
+                return f"巢狀超過 {MAX_DEPTH} 層，不像是規格檔"
+            stack.extend((child, level + 1) for child in (item.values() if isinstance(item, dict) else item))
+    return None
+
+
+def checked_int(digits: str) -> int:
+    """json.loads 的 parse_int：先數位數再轉 int。Python 3.9 把很長的數字轉成 int 要二次方時間，
+    3.11 起則直接拒絕；這裡兩個版本都在轉換前擋下。"""
+    if len(digits) - digits.startswith("-") > MAX_INT_DIGITS:
+        raise ValueError("整數位數超過上限")
+    return int(digits)
+
+
 def read_json(path: Path, label: str):
     """讀 JSON 檔，可帶 BOM；回傳 (內容, None)，讀不進來時回傳 (None, 錯誤說明)。"""
     try:
-        return json.loads(path.read_text(encoding="utf-8-sig")), None
+        if path.stat().st_size > MAX_JSON_BYTES:
+            return None, f"{label} 超過 {MAX_JSON_BYTES // (1024 * 1024)} MB，不像是規格檔：{path}"
+        data = json.loads(path.read_text(encoding="utf-8-sig"), parse_int=checked_int)
     except FileNotFoundError:
         return None, f"{label} 不存在：{path}"
     except UnicodeDecodeError:
         return None, f"{label} 不是 UTF-8 文字：{path}"
     except json.JSONDecodeError as err:
         return None, f"{label} 不是合法的 JSON（第 {err.lineno} 行第 {err.colno} 欄）：{path}"
+    except ValueError:  # checked_int 擋下的超長整數
+        return None, f"{label} 有 4301 位數以上的整數或其他讀不進來的值：{path}"
+    except RecursionError:
+        return None, f"{label} 巢狀太深，讀不進來：{path}"
     except OSError as err:
         return None, f"{label} 讀不進來（{err.strerror}）：{path}"
+    problem = size_problem(data)
+    if problem:
+        return None, f"{label} {problem}：{path}"
+    return data, None
 
 
 def read_text(path: Path, label: str):
@@ -1434,6 +1546,21 @@ def read_text(path: Path, label: str):
         return None, f"{label}不是 UTF-8 文字：{path}"
     except OSError as err:
         return None, f"{label}讀不進來（{err.strerror}）：{path}"
+
+
+def read_page(path: Path):
+    """讀頁面原本的位元組（不轉換換行）；回傳 (內容, BOM 位元組數, 錯誤說明)。"""
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
+        return None, 0, f"HTML 檔不存在：{path}"
+    except OSError as err:
+        return None, 0, f"HTML 檔讀不進來（{err.strerror}）：{path}"
+    bom = 3 if data.startswith(b"\xef\xbb\xbf") else 0
+    try:
+        return data[bom:].decode("utf-8"), bom, None
+    except UnicodeDecodeError:
+        return None, 0, f"HTML 檔不是 UTF-8 文字：{path}"
 
 
 def json_kind(value) -> str:
@@ -1451,13 +1578,14 @@ def json_kind(value) -> str:
 
 
 class Markup(HTMLParser):
-    """把頁面拆成事件，不做判斷：開始標籤（含原文與結束位置）、結束標籤數、宣告、其他 <! <? 東西、
-    每個 <style> 的內容。"""
+    """把頁面拆成事件，不做判斷：開始標籤（含原文與結束位置）、開始／結束標籤的先後、宣告、
+    其他 <! <? 東西、每個 <style> 的內容。"""
 
     def __init__(self, page: str):
         super().__init__(convert_charrefs=True)
         self.line_starts = [0] + [hit.end() for hit in re.finditer("\n", page)]
         self.starts: list[tuple] = []
+        self.order: list[tuple] = []
         self.ends = 0
         self.decls: list[str] = []
         self.others: list[str] = []
@@ -1471,15 +1599,18 @@ class Markup(HTMLParser):
     def handle_starttag(self, tag, attrs):
         raw = self.get_starttag_text() or ""
         self.starts.append((tag, attrs, raw, self.here() + len(raw)))
+        self.order.append(("<", tag))
         if tag == "style":
             self._style = []
 
     def handle_startendtag(self, tag, attrs):
         raw = self.get_starttag_text() or ""
         self.starts.append((tag, attrs, raw, self.here() + len(raw)))
+        self.order.append(("<", tag))
 
     def handle_endtag(self, tag):
         self.ends += 1
+        self.order.append(("</", tag))
         if tag == "style" and self._style is not None:
             self.styles.append("".join(self._style))
             self._style = None
@@ -1510,11 +1641,72 @@ def meta_form(attrs) -> tuple:
     return tuple(sorted((name, (value or "").lower() if name == "charset" else value or "") for name, value in attrs))
 
 
+def is_relative_url(value: str) -> bool:
+    """只收相對路徑：瀏覽器會先拿掉空白與控制字元、把反斜線當斜線，這裡照做之後，// 開頭或帶
+    scheme（http:、data:、javascript: 等）的都不算。"""
+    cleaned = re.sub(r"[\x00-\x20\x7f]", "", value).replace("\\", "/")
+    return not (cleaned.startswith("//") or SCHEME.match(cleaned))
+
+
+def tag_text_problems(starts) -> list[str]:
+    """開始標籤原文裡的非 ASCII 或控制字元，以及非 void 標籤的 />。"""
+    found = []
+    for tag, _, raw, _ in starts:
+        bad = TAG_TEXT.search(raw)
+        if bad:
+            found.append(f"<{tag}> 的標籤裡有非 ASCII 或控制字元 {bad.group()!r}")
+        shape = CANONICAL_START.match(raw)
+        if shape and shape.group(3) and tag not in VOID_TAGS:
+            found.append(f"<{tag}/> 只能寫成 <{tag}>（瀏覽器不認非 void 標籤的自閉合）")
+    return found
+
+
+def stray_marks(text: str) -> list[int]:
+    """原文裡 <! 與 <? 的位置，開頭那一個 DOCTYPE 除外。"""
+    lead = len(text) - len(text.lstrip(HTML_SPACE))
+    return [hit.start() for hit in re.finditer(r"<[!?]", text) if not (hit.start() == lead and DOCTYPE.match(text, lead))]
+
+
+def forbidden_markup(starts) -> list[str]:
+    """不論樣板寫了什麼都不收的標籤與屬性。"""
+    found = []
+    for tag, pairs, *_ in starts:
+        if tag in FORBIDDEN_TAGS:
+            found.append(f"有 <{tag}> 標籤，規格書一律不收")
+        for name, value in pairs:
+            if name.startswith("on") or name in FORBIDDEN_ATTRS:
+                found.append(f"<{tag}> 有 {name} 屬性，規格書一律不收")
+            elif name == "href" and not (value or "").startswith("#"):
+                found.append(f"<{tag} href> 只收 # 開頭的頁內錨點：{(value or '')[:40]!r}")
+            elif tag == "meta" and name == "http-equiv":
+                found.append("有 <meta http-equiv>，規格書一律不收")
+    return found
+
+
 def template_rules(template: str) -> dict:
-    """從樣板讀出白名單：標籤數量、各標籤用到的屬性、網址屬性的固定值、<meta> 形態、<style> 內容。"""
+    """從樣板讀出白名單：標籤數量與順序、各標籤用到的屬性、網址屬性的固定值、<meta> 形態、<style>
+    內容；樣板本身不合格的地方放在 problems。"""
+    problems = []
+    if stray_marks(template):
+        problems.append("樣板有註解、<![…]、<?…> 或第二個 <!…> 宣告")
     scan = Markup(template)
-    scan.feed(template)
-    scan.close()
+    try:
+        scan.feed(template)
+        scan.close()
+    except Exception as err:  # 例如 3.9 的 html.parser 讀到 <![foo bar> 會丟例外
+        return {"problems": problems + [f"樣板讀不懂（html.parser：{type(err).__name__}）"]}
+    problems += forbidden_markup(scan.starts)
+    problems += tag_text_problems(scan.starts)
+    for tag, pairs, *_ in scan.starts:
+        for name, value in pairs:
+            urls = [part.split()[0] for part in (value or "").split(",") if part.strip()] \
+                if name.endswith("srcset") else [value or ""]
+            if name in FIXED_VALUE_ATTRS and not all(map(is_relative_url, urls)):
+                problems.append(f"<{tag} {name}> 只能是相對路徑，不能帶 // 或 scheme：{(value or '')[:40]!r}")
+    for style in scan.styles:
+        found = [word for word in STYLE_LOADERS if word in style.lower()]
+        if found:
+            problems.append(f"<style> 裡有 {found}：樣板的樣式不能載入外部資源，也不能用 CSS 跳脫")
     counts = collections.Counter(tag for tag, *_ in scan.starts)
     attrs = collections.defaultdict(set)
     fixed = collections.defaultdict(set)
@@ -1525,7 +1717,9 @@ def template_rules(template: str) -> dict:
     for tag, names in RENDER_MARKUP.items():
         attrs[tag] |= names
     return {
+        "problems": problems,
         "counts": counts,
+        "order": [event for event in scan.order if event[1] not in RENDER_MARKUP],
         "attrs": dict(attrs),
         "fixed": dict(fixed),
         "metas": sorted(meta_form(pairs) for tag, pairs, *_ in scan.starts if tag == "meta"),
@@ -1534,8 +1728,9 @@ def template_rules(template: str) -> dict:
     }
 
 
-def html_problems(page: str, template: str | None = None) -> list[str]:
-    """白名單檢查。template 是產生這頁的樣板內容；省略時讀 skill 內附的樣板。"""
+def html_problems(page: str, template: str | None = None, leading_bytes: int = 0) -> list[str]:
+    """白名單檢查。template 是產生這頁的樣板內容（省略時讀 skill 內附的樣板）；leading_bytes 是
+    檔案開頭的 BOM 位元組數，charset 的位置照檔案原本的位元組算。"""
     if template is None:
         template = BUNDLED_TEMPLATE.read_text(encoding="utf-8-sig")
     rules = template_rules(template)
@@ -1545,13 +1740,17 @@ def html_problems(page: str, template: str | None = None) -> list[str]:
         if message not in problems:
             problems.append(message)
 
-    body = page.strip()
-    lead = len(page) - len(page.lstrip())
+    for message in rules["problems"]:
+        note("樣板本身不合格：" + message)
+    if "counts" not in rules:
+        return problems
+
+    body = page.strip(HTML_SPACE)
     if not DOCTYPE.match(body):
         note("HTML 第一個標記應為 <!DOCTYPE html>")
     if not HTML_END.search(body):
         note("HTML 最後應以 </html> 收尾")
-    extra = [hit.start() for hit in re.finditer(r"<[!?]", page) if not (hit.start() == lead and DOCTYPE.match(page, lead))]
+    extra = stray_marks(page)
     if extra:
         line = page.count("\n", 0, extra[0]) + 1
         note(f"頁面有註解、<![…]、<?…> 或第二個 <!…> 宣告（第 {line} 行起），規格書不收")
@@ -1565,7 +1764,7 @@ def html_problems(page: str, template: str | None = None) -> list[str]:
         scan.feed(page)
         scan.close()
     except Exception as err:  # html.parser 在極少數壞標記上會丟例外
-        note(f"HTML 解析失敗（{err}）")
+        note(f"HTML 解析失敗（{type(err).__name__}）")
         return problems
     # 註解與 <! <? 東西上面已經看原文擋過；解析器讀到的仍算進標記數，計數才對得上。
     seen = len(scan.starts) + scan.ends + len(scan.decls) + len(scan.others)
@@ -1573,6 +1772,8 @@ def html_problems(page: str, template: str | None = None) -> list[str]:
     if seen != expected:
         note(f"原文有 {page.count('<')} 個 <，解析器只讀到 {seen} 個標記：有東西藏在解析器看不到的地方，"
              "或學員文字裡的 < 沒有跳脫")
+    for message in forbidden_markup(scan.starts) + tag_text_problems(scan.starts):
+        note("頁面不合格：" + message)
 
     counts = collections.Counter()
     for tag, pairs, raw, end in scan.starts:
@@ -1590,17 +1791,15 @@ def html_problems(page: str, template: str | None = None) -> list[str]:
             note(f"<{tag}> 有重複的屬性：{raw[:60]!r}")
         for name, value in pairs:
             value = value or ""
-            if name == "style":
-                note(f"<{tag}> 有 style 屬性，樣式只能用樣板裡的 <style>")
-            elif name not in rules["attrs"].get(tag, set()):
+            if name not in rules["attrs"].get(tag, set()):
                 note(f"<{tag}> 有樣板沒用到的屬性 {name}")
-            elif name == "href" and not value.startswith("#"):
-                note(f"<{tag} href> 只收 # 開頭的頁內錨點：{value[:40]!r}")
             elif name in FIXED_VALUE_ATTRS and value not in rules["fixed"].get((tag, name), set()):
                 note(f"<{tag} {name}> 只收樣板裡的固定值：{value[:40]!r}")
     for tag, wanted in rules["counts"].items():
         if tag not in RENDER_MARKUP and counts[tag] != wanted:
             note(f"<{tag}> 應該出現 {wanted} 次（和樣板一樣），實際 {counts[tag]} 次")
+    if [event for event in scan.order if event[1] not in RENDER_MARKUP] != rules["order"]:
+        note("樣板標籤的先後順序被改過（例如 <meta charset> 搬進 <title>），請重跑 render")
 
     metas = [(meta_form(pairs), raw, end) for tag, pairs, raw, end in scan.starts if tag == "meta"]
     if sorted(form for form, *_ in metas) != rules["metas"]:
@@ -1608,8 +1807,8 @@ def html_problems(page: str, template: str | None = None) -> list[str]:
     charset = [(form, end) for form, _, end in metas if any(name == "charset" for name, _ in form)]
     if not any(dict(form).get("charset") in ("utf-8", "utf8") for form, _ in charset):
         note("找不到 UTF-8 的 charset 宣告")
-    elif any(len(page[:end].encode("utf-8")) > CHARSET_WINDOW for _, end in charset):
-        note(f"charset 的 <meta> 要落在頁面前 {CHARSET_WINDOW} 位元組內")
+    elif any(leading_bytes + len(page[:end].encode("utf-8", "surrogatepass")) > CHARSET_WINDOW for _, end in charset):
+        note(f"charset 的 <meta> 要落在檔案前 {CHARSET_WINDOW} 位元組內")
 
     if len(scan.styles) != len(rules["styles"]):
         note(f"<style> 應該有 {len(rules['styles'])} 個（和樣板一樣），實際 {len(scan.styles)} 個")
@@ -1620,6 +1819,28 @@ def html_problems(page: str, template: str | None = None) -> list[str]:
     if leftovers:
         note(f"樣板記號沒有被替換：{leftovers}")
     return problems
+
+
+def load_renderer():
+    """載入同資料夾的 render_agent_spec.py（不在 skill 資料夾留下 __pycache__）。"""
+    sys.dont_write_bytecode = True
+    loader = importlib.util.spec_from_file_location("render_agent_spec", SCRIPT_DIR / "render_agent_spec.py")
+    module = importlib.util.module_from_spec(loader)
+    loader.loader.exec_module(module)
+    return module
+
+
+def rerender_problem(page: str, template: str, spec) -> str | None:
+    """用同一份樣板與 spec 在記憶體裡重新排版，和頁面逐字比對（換行統一後）。"""
+    rules, error = read_json(BUNDLED_SCHEMA, "schema 檔")
+    if error:
+        return error
+    if not isinstance(spec, dict) or shape_problems(spec, rules) or lone_surrogates(spec):
+        return "spec.json 形狀不對，沒辦法重新排版來核對頁面；先照上面的問題改好再重跑 render"
+    expected = load_renderer().render_page(template, spec)
+    if newlines(expected) != newlines(page):
+        return "頁面不是由這份 spec 產生，或之後被手改過，請重跑 render"
+    return None
 
 
 # 內建檢查看得懂的 schema 關鍵字；前一組只是說明文字，不影響驗證。
@@ -1796,6 +2017,12 @@ def schema_problem(spec, schema_file: Path) -> str | None:
     return None
 
 
+def vague_words_in(line: str) -> list[str]:
+    for word in VAGUE_EXCEPTIONS:
+        line = line.replace(word, "")
+    return [word for word in VAGUE_WORDS if word in line]
+
+
 def spec_problems(spec, schema_arg: str | None) -> list[str]:
     if not isinstance(spec, dict):
         return ["spec.json 最外層應該是一個物件 {…}"]
@@ -1809,14 +2036,14 @@ def spec_problems(spec, schema_arg: str | None) -> list[str]:
             continue
         for number, entry in enumerate(entries, 1):
             if not isinstance(entry, str):
-                problems.append(f"{field} 第 {number} 條不是文字：{entry!r}")
+                problems.append(f"{field} 第 {number} 條不是文字（{json_kind(entry)}）")
             elif not entry.strip():
                 problems.append(f"{field} 第 {number} 條是空白")
     criteria = spec.get("success_criteria")
     if criteria is None or criteria == []:
         problems.append("success_criteria 至少要有一條")
     for line in criteria if isinstance(criteria, list) else []:
-        found = [word for word in VAGUE_WORDS if isinstance(line, str) and word in line]
+        found = vague_words_in(line) if isinstance(line, str) else []
         if found:
             problems.append(f"成功標準用了模糊詞 {found}: {line}")
     meta = spec.get("meta")
@@ -1837,7 +2064,7 @@ def main() -> int:
     use_utf8_output()
     cli = ArgumentParser(description="驗收第 2 關的 agent-specification.html 與 spec.json")
     cli.add_argument("html", help="render_agent_spec.py 產出的 HTML")
-    cli.add_argument("--spec", help="一併檢查的 spec.json")
+    cli.add_argument("--spec", help="一併檢查的 spec.json（也會重新排版，核對頁面就是由它產生）")
     cli.add_argument("--schema", default=str(BUNDLED_SCHEMA),
                      help="schema 檔；省略時用 skill 內附的 references/spec.schema.json")
     cli.add_argument("--template", default=str(BUNDLED_TEMPLATE),
@@ -1845,15 +2072,19 @@ def main() -> int:
     opts = cli.parse_args()
 
     problems = []
-    page, error = read_text(Path(opts.html), "HTML 檔")
+    page, bom, error = read_page(Path(opts.html))
     template, template_error = read_text(Path(opts.template), "樣板檔")
     if error or template_error:
         problems += [message for message in (error, template_error) if message]
     else:
-        problems += html_problems(page, template)
+        problems += html_problems(page, template, bom)
     if opts.spec:
         spec, error = read_json(Path(opts.spec), "spec.json")
         problems += [error] if error else spec_problems(spec, opts.schema)
+        if not error and page is not None and template is not None:
+            issue = rerender_problem(page, template, spec)
+            if issue:
+                problems.append(issue)
 
     if page and GAP in page:
         print(f"NOTE 頁面還有 {page.count(GAP)} 處 {GAP}")
@@ -1885,6 +2116,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -2468,6 +2700,251 @@ class AgentSpecTest(unittest.TestCase):
                 done = self.run_py(RENDER, "--input", self.write_spec(spec, "shape.json"), "--output-dir", out)
                 self.assert_clean_fail(done, "形狀不對")
                 self.assertFalse(out.exists(), "形狀不對時不寫任何檔")
+
+    # ---- 第三輪審查：重排比對、一律禁止的標記、超大與超深 JSON、兩檔一起換上、模糊詞、順序 ----
+    def test_page_must_come_from_this_spec(self):
+        source, page = self.build(GOOD)
+        html = page.read_text(encoding="utf-8")
+        edited = html.replace("30 份逐字稿至少 27 份列出全部決議", "讓使用者滿意就好", 1)
+        self.assertNotEqual(edited, html)
+        self.assertEqual(V.html_problems(edited), [], "只改文字時白名單看不出來，要靠重排比對")
+        page.write_text(edited, encoding="utf-8")
+        self.assert_clean_fail(self.run_py(VALIDATE, page, "--spec", source), "頁面不是由這份 spec 產生")
+        other = self.write_spec(changed(set_at("meta", "project_name", "第二版")), "v2.json")
+        page.write_text(html, encoding="utf-8")
+        self.assert_clean_fail(self.run_py(VALIDATE, page, "--spec", other), "頁面不是由這份 spec 產生")
+        page.write_bytes(html.replace("\n", "\r\n").encode("utf-8"))
+        done = self.run_py(VALIDATE, page, "--spec", source)
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "PASS 所有檢查通過"), done.stdout)
+
+    def test_forbidden_markup_even_when_the_template_has_it(self):
+        base = V.BUNDLED_TEMPLATE.read_text(encoding="utf-8")
+        snippets = [f"<{tag}></{tag}>" for tag in V.FORBIDDEN_TAGS] + [
+            '<div onclick="x()"></div>', '<div srcdoc="x"></div>', '<div attributionsrc="x"></div>',
+            '<div style="color:red"></div>', '<a href="other.html">x</a>', '<a href="https://example.com/">x</a>']
+        head_snippets = ['<meta http-equiv="refresh" content="0;url=x">']
+        for snippet in snippets + head_snippets:
+            with self.subTest(snippet):
+                marker = "</head>" if snippet in head_snippets else "</main>"
+                template = base.replace(marker, snippet + marker, 1)
+                self.assertNotEqual(V.template_rules(template)["problems"], [])
+                found = V.html_problems(template.replace("{project_name}", "x"), template)
+                self.assertTrue(any(m.startswith("樣板本身不合格") for m in found), found)
+                self.assertTrue(any(m.startswith("頁面") or "頁面" in m for m in found), found)
+        self.assertEqual(V.template_rules(base)["problems"], [])
+
+    def test_reviewer_tampered_template_fails(self):
+        snippet = ('<button class="print" onclick="window.print()">列印</button>'
+                   '<script>document.documentElement.lang = "zh-TW"</script>')
+        custom = self.dir / "custom.html"
+        custom.write_text(V.BUNDLED_TEMPLATE.read_text(encoding="utf-8").replace('<p class="fine">', snippet + '<p class="fine">', 1),
+                          encoding="utf-8")
+        source = self.write_spec(GOOD)
+        out = self.dir / "o"
+        self.assert_clean_fail(self.run_py(RENDER, "--input", source, "--output-dir", out, "--template", custom),
+                               "樣板本身不合格")
+        self.assertFalse(out.exists())
+        _, page = self.build(GOOD)
+        tampered = page.read_text(encoding="utf-8").replace('<p class="fine">', snippet + '<p class="fine">', 1)
+        page.write_text(tampered, encoding="utf-8")
+        for args in ((), ("--template", custom)):
+            with self.subTest(args):
+                done = self.run_py(VALIDATE, page, "--spec", source, *args)
+                self.assert_clean_fail(done, "<script>")
+
+    def test_template_that_breaks_the_parser_fails_cleanly(self):
+        custom = self.dir / "decl.html"
+        custom.write_text(V.BUNDLED_TEMPLATE.read_text(encoding="utf-8").replace("<body>", "<body>\n<![foo bar>", 1),
+                          encoding="utf-8")
+        source = self.write_spec(GOOD)
+        _, page = self.build(GOOD)
+        self.assert_clean_fail(self.run_py(VALIDATE, page, "--template", custom), "樣板本身不合格")
+        self.assert_clean_fail(self.run_py(RENDER, "--input", source, "--output-dir", self.dir / "o", "--template", custom),
+                               "樣板本身不合格")
+        broken = V.template_rules("<!DOCTYPE html><html><body><![foo bar></body></html>")
+        self.assertNotEqual(broken["problems"], [])
+
+    def test_huge_numbers_and_deep_nesting_fail_cleanly(self):
+        _, page = self.build(GOOD)
+        bigint = json.dumps(GOOD, ensure_ascii=False).replace('"stage": 2', '"stage": ' + "2" * 5000, 1)
+        deep_list = "[" * 100000 + "]" * 100000
+        deep_field = json.dumps(GOOD, ensure_ascii=False).replace('"即時轉錄"', "[" * 50000 + "]" * 50000, 1)
+        shallow_enough = json.dumps(GOOD, ensure_ascii=False).replace('"即時轉錄"', "[" * 70 + "]" * 70, 1)
+        for name, text, message in (("5000 位數", bigint, "4301 位數以上"), ("10 萬層", deep_list, "巢狀"),
+                                    ("欄位裡 5 萬層", deep_field, "巢狀"), ("70 層", shallow_enough, "巢狀超過 64 層")):
+            source = self.dir / "big.json"
+            source.write_text(text, encoding="utf-8")
+            for args, tool in (((VALIDATE, page, "--spec", source), "validate"),
+                               ((RENDER, "--input", source, "--output-dir", self.dir / "o"), "render"),
+                               ((VALIDATE, page, "--spec", self.write_spec(GOOD, "g.json"), "--schema", source), "schema")):
+                with self.subTest(name, tool=tool):
+                    self.assert_clean_fail(self.run_py(*args), message)
+        self.assertFalse((self.dir / "o").exists())
+        self.assertIsNone(V.size_problem(GOOD))
+        self.assertEqual(V.checked_int("9" * 4300), int("9" * 4300))
+        self.assertEqual(V.checked_int("-" + "9" * 4300), -int("9" * 4300))
+        for digits in ("9" * 4301, "-" + "9" * 4301):
+            with self.assertRaises(ValueError):
+                V.checked_int(digits)
+
+    def test_json_file_size_and_long_integers(self):
+        _, page = self.build(GOOD)
+        big = self.dir / "big.json"
+        big.write_text(json.dumps(GOOD, ensure_ascii=False) + " " * (2 * 1024 * 1024), encoding="utf-8")
+        for args in ((VALIDATE, page, "--spec", big), (RENDER, "--input", big, "--output-dir", self.dir / "o"),
+                     (VALIDATE, page, "--spec", self.write_spec(GOOD, "g.json"), "--schema", big)):
+            with self.subTest(args[0].name):
+                self.assert_clean_fail(self.run_py(*args), "超過 2 MB")
+        long_int = self.dir / "long.json"
+        long_int.write_text('{"meta": {"stage": ' + "7" * 1_900_000 + "}}", encoding="utf-8")
+        started = time.monotonic()
+        done = self.run_py(VALIDATE, page, "--spec", long_int)
+        self.assert_clean_fail(done, "4301 位數以上")
+        self.assertLess(time.monotonic() - started, 20, "位數要在轉成 int 之前就數，不能花二次方時間")
+        self.assertFalse((self.dir / "o").exists())
+
+    def test_render_swaps_both_files_or_neither(self):
+        source = self.write_spec(GOOD)
+        out = self.dir / "fresh"
+        out.mkdir()
+        (out / "manifest.json").mkdir()  # 換不上 manifest.json 的情況
+        done = self.run_py(RENDER, "--input", source, "--output-dir", out)
+        self.assert_clean_fail(done, "剛建立的頁面已刪掉")
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ["manifest.json"])
+        out = self.dir / "old"
+        out.mkdir()
+        (out / "agent-specification.html").write_text("舊頁面", encoding="utf-8")
+        (out / "manifest.json").mkdir()
+        done = self.run_py(RENDER, "--input", source, "--output-dir", out)
+        self.assert_clean_fail(done, "頁面已還原成原本的內容")
+        self.assertEqual((out / "agent-specification.html").read_text(encoding="utf-8"), "舊頁面")
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ["agent-specification.html", "manifest.json"])
+
+    def test_vague_word_variants_and_exceptions(self):
+        for line in ("儘量在 3 秒內回覆", "盡快回覆", "儘快回覆", "迅速完成", "許多使用者都能用", "常常可以用",
+                     "愈快愈好", "用戶滿意", "客戶滿意", "儘可能 100% 正確", "盡快在 3 秒內回覆"):
+            with self.subTest(line):
+                self.assertNotEqual(V.vague_words_in(line), [])
+        for line in ("按快速鍵 Ctrl+S 後 1 秒內存檔", "需要好友名單時 2 秒內載入", "使用者滿意度問卷平均 4.5 分以上",
+                     "經常性支出每月低於 5000 元", "用快速排序把 1000 筆排好不超過 1 秒"):
+            with self.subTest(line):
+                self.assertEqual(V.vague_words_in(line), [])
+        self.assertEqual(V.vague_words_in("快速鍵很快就能按到"), ["很快"])
+        done = self.check(changed(set_at("success_criteria", ["按快速鍵 Ctrl+S 後 1 秒內存檔"])))
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assert_clean_fail(self.check(changed(set_at("success_criteria", ["盡快回覆"]))), "模糊詞")
+
+    def test_charset_position_uses_raw_bytes(self):
+        _, page = self.build(GOOD)
+        html = page.read_text(encoding="utf-8")
+        before_charset = html.index('<meta charset="UTF-8">')
+        filler = "\n" * (1024 - before_charset - 22 - 300)  # 統一換行後在 1024 內，換成 \r\n 就超過
+        lf = html.replace("<head>\n", "<head>\n" + filler, 1)
+        self.assertEqual(V.html_problems(lf), [])
+        crlf = lf.replace("\n", "\r\n")
+        self.assertTrue(any("前 1024 位元組" in m for m in V.html_problems(crlf)))
+        page.write_bytes(crlf.encode("utf-8"))
+        self.assert_clean_fail(self.run_py(VALIDATE, page), "前 1024 位元組")
+        page.write_bytes(lf.encode("utf-8"))
+        self.assertEqual(self.run_py(VALIDATE, page).returncode, 0)
+        tight = html.replace("<head>\n", "<head>\n" + "\n" * (1024 - before_charset - 22 - 1), 1)
+        self.assertEqual(V.html_problems(tight), [])
+        self.assertTrue(any("前 1024 位元組" in m for m in V.html_problems(tight, None, 3)), "BOM 也算位元組")
+        page.write_bytes(tight.encode("utf-8"))
+        self.assertEqual(self.run_py(VALIDATE, page).returncode, 0)
+        page.write_bytes(b"\xef\xbb\xbf" + tight.encode("utf-8"))
+        self.assert_clean_fail(self.run_py(VALIDATE, page), "前 1024 位元組")
+
+    def test_template_tag_order(self):
+        _, page = self.build(GOOD)
+        html = page.read_text(encoding="utf-8")
+        moved = html.replace('<meta charset="UTF-8">\n', "", 1).replace("<title>", '<title><meta charset="UTF-8">', 1)
+        self.assertTrue(any("先後順序" in m for m in V.html_problems(moved)), V.html_problems(moved))
+        swapped = html.replace("<h1>", "<h2>", 1).replace("</h1>", "</h2>", 1)
+        swapped = swapped.replace('<h2>問題陳述</h2>', '<h1>問題陳述</h1>', 1)
+        self.assertNotEqual(swapped, html)
+        self.assertTrue(any("先後順序" in m for m in V.html_problems(swapped)), V.html_problems(swapped))
+
+    # ---- 第四輪審查：只認 HTML 空白、樣板不能載入外部資源、render 寫檔前先驗 ----
+    UNICODE_SPACES = ["\x0b", "\x1c", "\x1d", "\x1e", "\x1f", "\x85", "\xa0", " ", " ", " ", " ",
+                      " ", " ", "　"]
+
+    def test_only_html_whitespace_inside_tags(self):
+        _, page = self.build(GOOD)
+        base = page.read_text(encoding="utf-8")
+        css = "{}html{background:url(https://attacker.invalid/x.png)}"
+        for ch in self.UNICODE_SPACES:
+            variants = {
+                "end_style": base.replace("</style>", "</style" + ch + ">" + css, 1),
+                "end_style_sp": base.replace("</style>", "</style " + ch + ">" + css, 1),
+                "end_title": base.replace("</title>", "</title" + ch + ">", 1),
+                "start_style": base.replace("<style>", "<style" + ch + ">", 1),
+                "start_title": base.replace("<title>", "<title" + ch + ">", 1),
+            }
+            for name, bad in variants.items():
+                with self.subTest(char=hex(ord(ch)), where=name):
+                    self.assertNotEqual(V.html_problems(bad), [])
+        for ch in "\t\n\f\r ":
+            for name, fine in {"end_style": base.replace("</style>", "</style" + ch + ">", 1),
+                               "end_title": base.replace("</title>", "</title" + ch + ">", 1),
+                               "start_style": base.replace("<style>", "<style" + ch + ">", 1)}.items():
+                with self.subTest(char=hex(ord(ch)), where=name):
+                    self.assertEqual(V.html_problems(fine), [])
+        self.assertTrue(any("/>" in m for m in V.html_problems(base.replace("<title>", "<title/>", 1))))
+        self.assertTrue(any("非 ASCII" in m for m in V.html_problems(base.replace('<div class="kv">', '<div class="kv中">', 1))))
+        self.assertTrue(any("<!DOCTYPE html>" in m for m in V.html_problems("\x0b" + base)))
+        self.assertTrue(any("第二個" in m for m in V.html_problems("\x0b" + base)), "\\x0b 不是 HTML 空白")
+        source = self.write_spec(GOOD)
+        page.write_text(base.replace("</style>", "</style\x0b>" + css, 1), encoding="utf-8")
+        for args in ((), ("--spec", source)):
+            with self.subTest(args):
+                self.assert_clean_fail(self.run_py(VALIDATE, page, *args), "FAIL")
+
+    def test_template_cannot_load_anything(self):
+        base = V.BUNDLED_TEMPLATE.read_text(encoding="utf-8")
+        bad_values = ["https://attacker.invalid/a.png", "//attacker.invalid/a.png", "HTTPS:a.png", " https://x/a.png",
+                      "\\\\attacker.invalid\\a.png", "data:image/png;base64,AAAA", "javascript:x"]
+        for value in bad_values:
+            with self.subTest(src=value):
+                template = base.replace('<main class="sheet">', f'<main class="sheet"><img src="{value}">', 1)
+                self.assertTrue(any("相對路徑" in m for m in V.template_rules(template)["problems"]))
+        srcset = base.replace('<main class="sheet">', '<main class="sheet"><img srcset="a.png 1x, https://x/b.png 2x">', 1)
+        self.assertTrue(any("相對路徑" in m for m in V.template_rules(srcset)["problems"]))
+        for fine in ('<img src="img/logo.png">', '<img srcset="a.png 1x, b.png 2x">', '<img src="logo.png?v=2#top">'):
+            with self.subTest(fine):
+                template = base.replace('<main class="sheet">', '<main class="sheet">' + fine, 1)
+                self.assertEqual(V.template_rules(template)["problems"], [])
+        for css in (".x{background:url(a.png)}", '@import "a.css";', '.x{background:image-set("a.png" 1x)}',
+                    ".x{content:'\\41'}", ".x{background:URL(a.png)}"):
+            with self.subTest(css=css):
+                template = base.replace("</style>", css + "\n</style>", 1)
+                self.assertTrue(any("<style> 裡有" in m for m in V.template_rules(template)["problems"]))
+        for odd in ('<main class="sheet中">', '<main class="sheet"\x0b>', '<main class="sheet"/>'):
+            with self.subTest(odd=odd):
+                template = base.replace('<main class="sheet">', odd, 1)
+                self.assertNotEqual(V.template_rules(template)["problems"], [])
+        # 審查者的 g1 樣板：@import、背景圖、外部圖片一起出現
+        g1 = (base.replace("  * { box-sizing: border-box; }", "  @import url(https://attacker.invalid/tpl_import.css);\n"
+                           "  * { box-sizing: border-box; }", 1)
+              .replace('<main class="sheet">', '<main class="sheet"><img src="https://attacker.invalid/tpl_img.png" alt="">', 1))
+        custom = self.dir / "g1.html"
+        custom.write_text(g1, encoding="utf-8")
+        source = self.write_spec(GOOD)
+        self.assert_clean_fail(self.run_py(RENDER, "--input", source, "--output-dir", self.dir / "o", "--template", custom),
+                               "樣板本身不合格")
+        self.assertFalse((self.dir / "o").exists())
+        _, page = self.build(GOOD)
+        self.assert_clean_fail(self.run_py(VALIDATE, page, "--template", custom), "樣板本身不合格")
+
+    def test_render_refuses_pages_validate_would_reject(self):
+        t2 = V.BUNDLED_TEMPLATE.read_text(encoding="utf-8").replace('<main class="sheet">', "<main class='sheet'>", 1)
+        self.assertEqual(V.template_rules(t2)["problems"], [], "樣板本身沒有違禁的東西，問題只在寫法")
+        custom = self.dir / "t2.html"
+        custom.write_text(t2, encoding="utf-8")
+        out = self.dir / "o"
+        done = self.run_py(RENDER, "--input", self.write_spec(GOOD), "--output-dir", out, "--template", custom)
+        self.assert_clean_fail(done, "排出來的頁面過不了驗收")
+        self.assertFalse(out.exists())
 
     def test_render_rejects_lone_surrogates(self):
         out = self.dir / "out"
