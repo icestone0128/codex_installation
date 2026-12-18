@@ -481,7 +481,7 @@ cat > "{{SYNC_ROOT}}/skills/image-generator/references/ai-image-record.md" <<'AG
 | `sha256` | 圖檔內容的雜湊；圖一改就對不上 |
 | `format`、`width`、`height` | 從檔頭讀出的格式與實際像素 |
 | `engine` | 下表其中一個 |
-| `uploaded_to` | 提示詞與參考圖送去哪裡：`openai`、`google`、`none`、`unknown`（由 `engine` 決定） |
+| `uploaded_to` | 提示詞與參考圖送去哪裡：`openai`、`google`、`meta`、`none`、`unknown`（由 `engine` 決定） |
 | `license` | `provider-terms`（照該服務自己的條款）、`non-commercial`（只能非商業使用）、`unknown`（還沒確認） |
 | `route` | 怎麼生的，例如 `image-generator/scripts/codex_image.py`、`native image tool`、`media_kit.py image` |
 | `prompt` | 實際送出的完整提示詞，不是摘要 |
@@ -496,6 +496,7 @@ cat > "{{SYNC_ROOT}}/skills/image-generator/references/ai-image-record.md" <<'AG
 | `codex-cli` | `codex_image.py` 的 codex 引擎 | openai | provider-terms |
 | `gemini-cli` | `codex_image.py` 的 gemini 引擎（AntiGravity CLI） | google | provider-terms |
 | `antigravity-native` | AntiGravity 對話裡的內建生圖 | google | provider-terms |
+| `muse-image-gen` | Meta Muse 對話裡的內建生圖 | meta | provider-terms |
 | `qwen-image` | `media-asset-kit` 本機 Qwen-Image 生圖 | none | non-commercial |
 | `qwen-image-edit` | `media-asset-kit` 本機 Qwen-Image-Edit 改圖 | none | non-commercial |
 | `other` | 其他工具；`note` 要寫明 | unknown | 預設 unknown，可用 `--license` 記下；但 `--commercial` 一律擋下 `other` |
@@ -1024,6 +1025,7 @@ ENGINES = {
     "codex-cli": ("openai", "provider-terms"),
     "gemini-cli": ("google", "provider-terms"),
     "antigravity-native": ("google", "provider-terms"),
+    "muse-image-gen": ("meta", "provider-terms"),
     "qwen-image": ("none", "non-commercial"),
     "qwen-image-edit": ("none", "non-commercial"),
     "other": ("unknown", "unknown"),
