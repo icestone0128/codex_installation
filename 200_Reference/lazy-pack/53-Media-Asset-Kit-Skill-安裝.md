@@ -3,6 +3,7 @@
 > 2026-10-10 建立。把做影片、做聲音時常用的五個元件包成 Codex／Claude／AntiGravity 三 Agent 共用的 `media-asset-kit`（影音素材工具箱）：CC0 音效庫、人聲／伴奏分離、MiniMax H3 雲端影片、BreezyVoice 台灣腔配音、Blender。
 > 沒有 NVIDIA 顯卡的電腦（例如 Mac）也能用；Item 50 那套需要大顯卡的 AI 短片流程，在這種電腦上可以改用這裡的雲端 H3 一鏡一鏡生成。
 > 2026-11-25～26 擴充：Apple Silicon Mac 另有十四個本機元件（配音、唱詞歌、配樂、生圖改圖、MiniMax H3 影片與上游的附加工具、放大、台詞換字、角色 LoRA），統一記憶體 64GB 的 Mac 可以整支短片在本機做。安裝順序、門檻與下載量見〈Apple Silicon Mac 本機元件〉。
+> 2026-12-18 擴充：`media_kit.py music`（`music_library.py`）讓 Agent 從 Openverse 彙整的 Jamendo、Freesound、Wikimedia Commons 搜尋免費授權配樂。預設只收 CC0、公眾領域標示、CC BY；下載前先列出檔名、來源主機與大小，使用者同意後才加 `--yes`；署名自動寫進 `music_credits.json` 與 `MUSIC_CREDITS.md`。共用的 `video-tool-evaluation` 同步新增必填列 `asset-music-library`。不需要另外安裝 runtime，只要能連 api.openverse.org 與曲子所在的主機。
 
 ## 這個 Item 解決什麼
 
@@ -13,7 +14,8 @@
 安裝的東西：
 
 - **`media-asset-kit` skill**（寫入 `{{SYNC_ROOT}}/skills/media-asset-kit`）：`media_kit.py`（`detect`／`install`／`status`／`sfx`／`stems`／`tts`）、`minimax_h3.py`（`save-key`／`key-check`／`estimate`／`run`／`regen`／`status`／`cancel`）、`breezyvoice_tts.py`，兩份參考文件。
-- **`video-tool-evaluation` 更新**：catalog 新增五列（`gen-minimax-h3-cloud`、`asset-sfx-cc0`、`voice-breezyvoice`、`previs-blender`、`audio-stem-separation`），route 從 55 個變成 60 個。
+- **`video-tool-evaluation` 更新**：catalog 新增五列（`gen-minimax-h3-cloud`、`asset-sfx-cc0`、`voice-breezyvoice`、`previs-blender`、`audio-stem-separation`），route 從 55 個變成 60 個。之後各次擴充陸續加列，2026-12-18 加上 `asset-music-library` 後必填共 78 列（另有 4 列選填）。
+- **2026-12-18 新增 `music_library.py`**：`media_kit.py music search`／`get`／`sources`，搜尋與下載免費授權配樂，授權過濾、下載前的同意計畫與署名清單見 skill〈判斷與規則〉的「免費授權配樂」一條。
 - **各元件的 runtime**（由 `install` 放到每台機器的 `MEDIA_KIT_HOME`）：音效檔、兩個 Python 環境、模型、Blender。
 
 ## 這個 Item 不解決什麼
@@ -233,8 +235,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.3.1"
-  last-updated: "2026-12-13"
+  version: "0.4.0"
+  last-updated: "2026-12-18"
 ---
 
 # Video Tool Evaluation
@@ -270,6 +272,18 @@ Create `TOOL_EVALUATION.md` in the same draft/project folder as the plan,
 required route ID exactly once (optional rows at most once). Use
 [references/example-processing-evaluation.md](references/example-processing-evaluation.md)
 as a complete processing example, not as reusable project reasoning.
+
+Since 2026-12-18 the catalog has a required `asset-music-library` row: the
+agent itself searches free-licence music libraries through Openverse and
+downloads a chosen track with `media-asset-kit` `media_kit.py music` (CC0, the
+Public Domain Mark and CC BY by default; BY-SA, NC and ND only by explicit flag;
+every download approved by the person with its file name, source and size; a
+credits manifest beside the file). Music the person downloads themselves from a
+library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat) stays
+in `asset-user-provided`, and generated music in `audio-score-generation` /
+`audio-song-generation`. An evaluation written before that date fails
+validation until the row is added; write `not-needed` with the project's real
+reason when the music is supplied or generated.
 
 Use exactly these columns:
 
@@ -312,9 +326,10 @@ A rejected cell is reported with its line, route ID, column and the reason, for
 example `Line 74 caption-hyperframes-dynamic … boundary_and_fallback is too
 short: at least 12 characters, found 6`.
 
-Three catalog rows are optional (`OPTIONAL_ROUTE_IDS` in the validator):
+Four catalog rows are optional (`OPTIONAL_ROUTE_IDS` in the validator):
 `paid-seedance-kie`, `paid-magi2-kie` and `paid-google-flow`, marked 需付費、需帳號
-or 需訂閱、需帳號. A missing row
+or 需訂閱、需帳號, and `stt-whisperx` (added 2026-12-15 as the second formal STT
+route). A missing row
 counts as `excluded`, so evaluations written before they existed stay valid;
 a present row is validated like any other. Write the ID exactly (lower case, no
 backticks, five cells): a row that only looks like one of them is rejected, not
@@ -361,7 +376,9 @@ Planning does not authorize:
 - installing software or downloading models;
 - spending paid credits or starting a large paid batch;
 - uploading private audio, video, images, text, or source code;
-- downloading stock assets;
+- downloading stock assets (including a library track through
+  `media_kit.py music get --yes`; `music search` is a read-only query and is
+  allowed);
 - rendering or publishing;
 - automatic vertical reframing, 9:16 crop, or source-media crop.
 
@@ -381,6 +398,12 @@ upload, or material output boundary not already approved by the user/project.
   (`voice-reply --engine say --voice-gender female|male`).
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
+- Free-licence music the agent fetches goes through `asset-music-library`
+  (`media_kit.py music`): CC0, PDM or CC BY unless the person accepts BY-SA, NC
+  or ND for this project (ND never inside a video); the person approves each
+  `get` plan (name, source, size) and only then the agent adds the printed
+  `--yes --approved-plan <code>`; CC BY credit lines go on screen or in the
+  description.
 - Use FFmpeg Full when `subtitles`, `ass`, or `drawtext` is selected.
 - Kokoro stays removed. Python `openai-whisper`, the OpenAI Whisper API, and
   direct HyperFrames TTS/STT are not default speech routes.
@@ -460,8 +483,10 @@ kept here to show how to write them.
 Each `project_reason` and `boundary_and_fallback` cell below is a full clause:
 the validator needs at least 12 characters in each (a Chinese character counts
 as 1) and rejects a cell that is only a placeholder such as 「待補」 or `TBD`.
-Supplied music, including a track the person downloaded from a free-licence
-music library, is recorded in `asset-user-provided`.
+Supplied music, including a track the person downloaded themselves from a
+free-licence music library, is recorded in `asset-user-provided`; a track the
+agent searches and downloads through Openverse is `asset-music-library`, which
+every evaluation must assess (here `not-needed`, because the BGM is supplied).
 
 | route_id | tool_or_route | status | project_reason | boundary_and_fallback |
 |---|---|---|---|---|
@@ -478,6 +503,7 @@ music library, is recorded in `asset-user-provided`.
 | paid-seedance-kie | Seedance 2.5 on Kie.ai via kie_video.py | excluded | Every shot already exists as recorded footage, so no paid complex-action shot has to be generated. | Needs a Kie.ai account, credits and a key; re-evaluate only if a generated action shot is requested, then show `kie_video.py estimate` and wait for a yes before `submit --yes`. |
 | paid-magi2-kie | MAGI-2 on Kie.ai | excluded | No generated shot is needed, and this route has no adapter or confirmed price yet. | Mark `unavailable` if a cloud fallback is ever needed and re-check Kie.ai's official MAGI-2 docs and pricing first. |
 | asset-user-provided | Existing recording and brand assets | selected | The source video, approved logo, vocabulary, and BGM are the authoritative production inputs. | Keep originals unchanged, work from local copies, and verify every referenced path before packaging. |
+| asset-music-library | media-asset-kit `media_kit.py music` (Openverse search and approved download) | not-needed | The user supplied an approved instrumental BGM file, so no library track has to be found or downloaded. | If that BGM is withdrawn, first change this row to `selected` or `fallback` with the reason and re-run the validator (otherwise `get --yes` stops with exit 6), run `music search` (CC0, PDM or CC BY by default), show the person the `get` plan (file, source, size, licence) and add the printed `--yes --approved-plan <code>` only after a yes; put the CC BY credit line in the description. |
 | asset-image-generator | Shared Image Generator | fallback | A generated cover background may help only if no suitable source frame can support the chosen title. | Do not generate before cover direction is approved; use the active Agent adapter and disclose limitations. |
 | asset-pexels | Pexels photo and video search | not-needed | The talking-head package does not require B-roll, and stock media would add attribution and editorial review. | If B-roll is later requested, check key and quota, present a manifest, and download only selected originals. |
 | asset-wikimedia-commons | Wikimedia Commons licensed photos via find_images.py | not-needed | Every visual comes from the source recording, and no fact or object in the talk needs a documentary photo. | If a real-world photo is later needed, run `find_images.py search`, download only the chosen file with `get`, show its CREDITS.md author, licence, and source on screen, and keep edited CC BY-SA images under CC BY-SA. |
@@ -578,7 +604,8 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 
 | route_id | Tool or decision to assess |
 |---|---|
-| `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. Music the person picks and downloads from a free-licence music library (免費音樂庫／免版稅配樂, for example YouTube Audio Library, Pixabay Music or Uppbeat) is recorded here: note the track's source page, its licence and any credit line it requires. The catalog has no route in which the agent searches or downloads library music. |
+| `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. Music the person picks and downloads themselves from a library that has no open API or needs a sign-in (免費音樂庫／免版稅配樂, for example YouTube Audio Library, Pixabay Music or Uppbeat) is recorded here: note the track's source page, its licence and any credit line it requires. A track the agent finds and downloads itself through Openverse is `asset-music-library`. |
+| `asset-music-library` | The agent searches free-licence music libraries and downloads one chosen track (免費授權音樂庫，Agent 自己找曲): `media-asset-kit` `media_kit.py music search` queries the Openverse audio API (anonymous, no key; it aggregates openly licensed audio from the sources `media_kit.py music sources` lists, on 2026-12-18 Jamendo, Freesound and Wikimedia Commons) and prints a numbered list with title, creator, licence and version, length, provider and landing page; `music get <id> --out <folder>` handles one track. Licences: CC0, the Public Domain Mark and CC BY by default (safe for public and commercial use; CC BY needs its credit line); CC BY-SA only with `--allow-sa` (Creative Commons treats music synced to moving images as an adaptation, so the video must then be shared under BY-SA); NC only with `--allow-nc` for a non-commercial project; ND only with `--allow-nd`, and `get` downloads it only with `--not-for-video` (never inside a video; a private listening or style reference only); retired Sampling+ licences, records whose code, version, licence URL and attribution disagree or cannot be read, and CC BY-family records with no creator are never shown. Downloading needs the person's explicit approval: `get` without `--yes` resolves redirects with a HEAD request only and prints the file name, final source host, size, licence, credit line and a plan code (exit 3); the agent asks in chat with those details and, after a yes, reruns the same command with the `--yes --approved-plan <code>` the plan printed (`--yes` without it exits 2; a plan that changed in between, such as another host or size, exits 9 before downloading and must be shown again). `--yes` also needs this row `selected` or `fallback` in the project's validated evaluation, found above `--out` or given with `--tool-evaluation` (exit 6 otherwise; `--not-for-video` for non-video work), refuses to overwrite, refuses a download whose bytes, length or host differ from the plan or that redirects https to http (exit 9; after the person re-approves a new size, re-run the plan with `--expect-bytes <bytes>` and use the new plan code it prints; `--not-for-video`, the `--allow-*` flags, `--tool-evaluation` and `--max-mb` are part of the plan code too, so changing them at `--yes` time also exits 9), checks the payload is audio with no video track, and writes `music_credits.json` / `MUSIC_CREDITS.md` in the output folder (Openverse id, title, creator, licence and URL, landing page, attribution sentence, date, file, bytes, sha256). Assess the commercial-use answer, the credit-line duty on screen or in the description, a check of the landing page before publishing (Openverse copies licence data from the source sites), and Openverse's anonymous rate limit (HTTP 429). Planning may run `search` (read-only); the download waits for the validated evaluation and the person's yes. Libraries with no open API or that need a sign-in (YouTube Audio Library, Pixabay Music, Uppbeat, Epidemic Sound, Artlist…) stay person-downloaded and go to `asset-user-provided`; the agent never signs in to or scrapes them. |
 | `asset-image-generator` | Current Agent native image generation through the shared `image-generator` route; an agent without a native image tool (for example Claude) uses the Codex and Gemini CLI route (`image-generator/scripts/codex_image.py`: Codex's built-in image_gen first, AntiGravity's built-in Gemini image model second, on the user's own plans, no API key, prompt and references uploaded to OpenAI or Google), with local Qwen last; moving to the next engine always waits for the user's say. On an Apple Silicon Mac, `media-asset-kit` also runs edits of an existing image locally and offline (`qwenedit`, `media_kit.py edit`, about 11 min per 1024x1024 at the default 20 steps) and new images from text (`qwenimage`, `media_kit.py image`, Qwen-Image 2.1, non-commercial only, about 2.5 min per 1024x1024); assess whether the images may be uploaded, commercial use, and the time budget. |
 | `asset-pexels` | Pexels photo/video search, live key/quota health, manifest review, source page, creator attribution, and unchanged framing. |
 | `asset-wikimedia-commons` | Wikimedia Commons freely licensed photos (including NASA and other public-domain images) through `code-animation-video` `find_images.py`: keep only public domain, CC0, CC BY, or CC BY-SA (NC, ND, and fair-use files are dropped); `search` is a read-only query and `get` downloads only the chosen file; author, licence, and source URL go into `assets/images/web/CREDITS.md` and on screen beside the image; a cropped or recoloured CC BY-SA image is still CC BY-SA; check people, other brands' logos, and watermarks before use. |
@@ -643,7 +670,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
 | `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs both locally through `media_kit.py song --engine yue2|acestep` (YuE2 through the community MLX port mlx-Yue with upstream's v14 settings; `install yue2` and `install acestep` only list the about 10 GB and 30-38 GB downloads until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route; MiniMax Music 3 is used only for those, the upstream way (on an Apple Silicon Mac `media_kit.py score`: 3 takes, least vocal residue wins; anything published must be disclosed as AI-generated, and commercial work also credits "MiniMax-Music3"). `code-animation-video` tries Music 3 first for a video with no audio and falls back to its own `synth_score.py` only when Music 3 cannot run; mark this row not-needed then and name the score source in the reason. |
 | `audio-sfx-synth` | `code-animation-video/scripts/sfx_synth.py` (generators in `sfx_engine/`, MIT): offline, seeded UI and motion sounds — `whoosh`, `pop`, `click`, `blip`, `chime`, `riser`, `impact`, a `pad` bed — one at a time or from a JSON cue sheet mastered to -14 LUFS; covers cuts, pop-ins, sliding bars and stickers that the CC0 recordings do not. Place cues from the cut list and caption beats; keep effects clear of clause starts (`sfx_timing.py` rules: about 0.3 s lead, about 6 dB quieter under speech). |
-| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made track from a free-licence music library belongs in `asset-user-provided`. Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
+| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made free-licence track is `asset-music-library` when the agent finds and downloads it through Openverse, or `asset-user-provided` when the person downloads it from a library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat). Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -758,6 +785,7 @@ REQUIRED_ROUTE_IDS = (
     "gen-colab-ai-film",
     "gen-minimax-h3-cloud",
     "asset-user-provided",
+    "asset-music-library",   # 2026-12-18: the agent searches and downloads free-licence music (Openverse); required
     "asset-image-generator",
     "asset-pexels",
     "asset-wikimedia-commons",
@@ -972,6 +1000,20 @@ def main() -> int:
             for error in errors:
                 print("ERROR: " + error, file=sys.stderr)
             return 1
+        if len(set(REQUIRED_ROUTE_IDS)) != len(REQUIRED_ROUTE_IDS) or set(REQUIRED_ROUTE_IDS) & set(OPTIONAL_ROUTE_IDS):
+            print("ERROR: self-test found a duplicate route ID or one that is both required and optional.",
+                  file=sys.stderr)
+            return 1
+        # 2026-12-18: the agent-fetched free-licence music route is required, so an evaluation written before it
+        # existed fails until the row is added.
+        music_route = "asset-music-library"
+        without_music = {rid: row for rid, row in rows.items() if rid != music_route}
+        if music_route not in REQUIRED_ROUTE_IDS or not any(
+            error.startswith("Missing route IDs:") and music_route in error
+            for error in validate_rows(without_music)
+        ):
+            print(f"ERROR: self-test did not require `{music_route}`.", file=sys.stderr)
+            return 1
         incomplete_rows = dict(rows)
         missing_route = REQUIRED_ROUTE_IDS[-1]
         incomplete_rows.pop(missing_route)
@@ -1071,7 +1113,8 @@ def main() -> int:
         print(
             "Self-test passed: "
             f"{len(rows)}/{len(REQUIRED_ROUTE_IDS)} routes assessed; "
-            "incomplete catalog rejected; optional rows may be missing but are checked when present; "
+            "incomplete catalog rejected (including one without the required asset-music-library row); "
+            "optional rows may be missing but are checked when present; "
             "malformed optional rows (cells, backticks, case) and <…> template slots rejected; HTML tags allowed; "
             "placeholder-only cells rejected while sentences containing those words pass; "
             f"short cells report the {MIN_TEXT_CHARS}-character floor, the actual length, the column and the row."
@@ -1119,11 +1162,11 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/SKILL.md" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SKILL_MD_0E95F5A366'
 ---
 name: media-asset-kit
-description: "觸發：找音效、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
+description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
-  short-description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.27.0"
-  last-updated: "2026-12-15"
+  short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
+  version: "0.28.0"
+  last-updated: "2026-12-18"
 ---
 
 # 影音素材工具箱
@@ -1150,11 +1193,14 @@ metadata:
 
 另附 **AI 唱詞歌**的選路說明（有 Suno：Kie.ai API → 沒有 key 且是付費方案時 Agent 代操作 Suno 網頁；沒有 Suno 或只有免費方案：不營利用 YuE2、要營利用 ACE-Step 1.5 XL）。Kie.ai 用 `scripts/kie_suno.py`；有 NVIDIA 的電腦，開源模型跑在 `local-ai-short-film` 的上游副本裡；Apple Silicon Mac 的 YuE2 與 ACE-Step 是本工具箱的 `yue2`、`acestep` 元件（`media_kit.py song --engine yue2|acestep`）。MiniMax Music 3 照上游只做純器樂配樂（`media_kit.py score`），不用來唱詞歌。見 [references/song-vocals.md](references/song-vocals.md)。
 
+另有**免費授權配樂**的搜尋與下載（`media_kit.py music`，程式在 `scripts/music_library.py`，不用安裝、不用金鑰）：Agent 經 Openverse 的公開 API 找 Jamendo、Freesound、Wikimedia Commons 等來源的現成曲子（實際來源以 `music sources` 為準），預設只列可公開、可商用的 CC0、公眾領域標示、CC BY；使用者同意那個檔之後才下載，並把出處與署名寫進輸出資料夾的 `music_credits.json` 與 `MUSIC_CREDITS.md`。
+
 ## 什麼時候用
 
 - 片子需要真實音效、要找某種聲音素材。
 - 要做卡拉 OK 版、從歌裡拿掉人聲、或從錄音裡拆出乾淨人聲。
 - 影片或節目片段要去人聲、留下配樂與音效（接演、換聲配音、對嘴排練、重配旁白），或只保留其中一個角色的聲音：照 [references/dialogue-bed.md](references/dialogue-bed.md)。
+- 要一首現成、可以公開用的配樂或音樂素材，不想用 AI 生成（或使用者指定要現成曲）：`media_kit.py music search` 從 Openverse 找 CC0／CC BY 的曲子，使用者在對話裡同意那次計畫後 `music get <id> --out <資料夾> --yes --approved-plan <計畫碼>` 下載並寫好署名。影片工作對應 `video-tool-evaluation` 的 `asset-music-library` 列。
 - 要一首有人唱出歌詞的歌，手上卻沒有（歌詞 MV、饒舌對決、片尾曲）：照 [references/song-vocals.md](references/song-vocals.md) 選路。
 - 要生成一段 AI 影片，或把 `local-ai-short-film` 的鏡頭改在雲端生成（這台沒有符合需求的顯卡時）。統一記憶體 64GB 的 Apple Silicon Mac 可以改用本機 H3（`h3local`，不花錢、素材不上傳）；上游的舞蹈白模、換角色、遠景小臉修補也能在這台跑（`h3motion`、`h3facerefine`）。
 - 台詞送進 Ming、BreezyVoice、Drama 3 之前要避開常念錯的字：三支程式會自動套用 `scripts/pron_rules.json` 裡標 `auto` 的換字（依引擎分類）；`media_kit.py pron --engine <引擎> --text "…"` 只印出換字結果、不合成。規則與分類見 [references/pronunciation-rules.md](references/pronunciation-rules.md)。
@@ -1179,10 +1225,12 @@ metadata:
 - 有 Google AI 方案或 Colab 單元、要照原流程把整支短劇做完：用 `local-ai-short-film` 的 Colab 模式（同一套參考圖鎖住角色長相，配音、配樂也在雲端），不是一鏡一鏡用 MiniMax API。
 - 剪接、字幕、去靜音、包裝：用 `video-processing-automation`；HTML 動畫或歌詞 MV：用 `code-animation-video`。
 - 要 9:16 直式：不自動裁切或改構圖，使用者明確要求才規劃。
+- 沒有公開 API 或要登入的音樂庫（YouTube Audio Library、Pixabay Music、Uppbeat、Epidemic Sound、Artlist…）：請使用者自己挑、自己下載，記在 `asset-user-provided`；Agent 不代登入、不爬這些網站。
 
 ## 需要的輸入
 
 - 音效：一個描述（中英文都可以）或分類。
+- 免費授權配樂：關鍵字（英文結果較多）、要多長、作品會不會營利（決定能不能考慮 NC）、能不能接受 CC BY-SA（用了的影片要用相同授權釋出）；下載前要使用者對那個檔（檔名、來源、大小）點頭。
 - 人聲分離：一個音檔或影片的聲音軌。
 - MiniMax：提示詞；選用首幀／尾幀圖、參考圖、參考影片、參考聲音；長度與解析度；**使用者確認過的預算**。
 - BreezyVoice：要念的台詞、一段 3–10 秒的參考聲音，以及那段聲音**一字不差**的逐字稿；參考聲音的使用權。
@@ -1224,6 +1272,10 @@ MiniMax 不用安裝，只要金鑰：使用者在 MiniMax 開放平台選「隨
 
 ```bash
 python3 "$K" sfx 關門                   # 找音效；含分類名的說法也找得到；--list-categories、--json
+python3 "$K" music search calm piano --max-secs 240   # 免費授權配樂（Openverse，唯讀）：編號清單含曲名、作者、授權與版本、長度、來源、來源頁；預設只列 CC0、公眾領域、CC BY；--json、--source jamendo、--category any
+python3 "$K" music get <openverse-id> --out assets/music   # 計畫：只用 HEAD 查轉址與大小，印出檔名、來源主機、大小、授權、署名句與計畫碼（exit 3），不下載；先問使用者。評估檔不在 --out 的上層資料夾時加 --tool-evaluation <路徑>
+python3 "$K" music get <openverse-id> --out assets/music --yes --approved-plan <計畫碼>   # 使用者同意那次計畫後才加；計畫變了（主機、大小、署名…）或收到的大小、長度、主機和計畫不一致就停（9），不覆蓋、確認是聲音檔、寫 music_credits.json 與 MUSIC_CREDITS.md
+python3 "$K" music sources              # Openverse 目前收錄的聲音來源（唯讀）
 python3 "$K" stems song.mp3 --out stems   # 完整品質（預設）；輸出 *(Vocals)*.wav 與 *(Instrumental)*.wav（44.1kHz）；--fast 只用於快速試聽
 python-tools-python "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/ref_music_profile.py" ref.mp3 --start 30 --duration 90   # 參考配樂特徵：速度（附候選與整數建議）、調性（附關係大小調）、明暗、低頻、音符密度、動態，最後一行 STYLE 是英文曲風關鍵字；只在本機分析，不上傳；--duration 最多 300 秒；--json
 python-tools-python "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vocal_bed.py" --stems stems --out bed.wav --source song.mp3 --keep 43.45-58.55   # 影片去人聲底軌，見 references/dialogue-bed.md
@@ -1272,6 +1324,14 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - Fish Audio Drama 3 只在 Apple Silicon Mac（統一記憶體 48GB 以上）由本工具箱執行；`voice-reply` 的本機 Drama 3 在 `drama3_voices.json` 設成 `mlx` 時呼叫 `media_kit.py drama3`，點名才用，不進預設路線。Drama 3 沒有台灣腔的內建聲音：`ask_ref: true` 的電腦每次生成前先問使用者用哪一段台灣腔參考音（`voice-reply --ref-set` 或 `--ref-audio`），不用固定的預設；參考聲音只用本人或已同意者的錄音，Ming 設計出來的聲音不能拿來當 Drama 3 的參考音（2026-11-26 決定）。繁體直接念、不轉簡體；裝好後離線執行；ACE-Step 伺服器開著時會停下來。授權是 Fish Audio Community License（年營收 50 萬美元以下可商用、要保留浮水印）。細節見 [references/components.md](references/components.md)〈Fish Audio Drama 3〉。
 - 音效當提示音、和台詞放在一起時（原專案團隊公開教學影片的做法，當起點用）：短促的提示音比台詞早約 0.35 秒響起；尾音拖長的（例如「叮」）響起後至少等約 0.8 秒再開口。兩者疊在一起會蓋掉台詞的第一個音，片中 Boarding 就被聽成 Warding。調完要聽混好的版本。
 - 音效庫只放 CC0；要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進 `manifest.json`。
+- **免費授權配樂（`music`）**：
+  - 授權：預設只列、只下載 CC0、公眾領域標示（PDM）、CC BY（可公開、可商用；CC BY 要署名）。CC BY-SA 要加 `--allow-sa`（CC 把配上影像的音樂算成改作，用了的影片要用相同授權釋出），NC 要加 `--allow-nc`（只限不營利的作品），ND 要加 `--allow-nd`，而且 `get` 只在 `--not-for-video` 時下載（不能放進影片，只能試聽或當 `ref_music_profile.py` 的風格參考）；這三個旗標都要使用者對那段警告點頭後才加。授權代碼、版本、條款網址與署名句裡寫的授權必須全部一致才算判斷得出來；已停用的 Sampling+、認不出來、互相矛盾、版本看不懂、沒有版本也沒有條款網址，以及 CC BY 類卻沒有作者（寫不出署名）的紀錄，一律不列、不下載（`get` 以 4 結束）。Openverse 的授權資料抄自來源網站，用在公開作品前打開來源頁核對。
+  - **下載一定先問**：`get` 沒有 `--yes` 只用 HEAD 查轉址與大小（不下載內容），印出檔名、最後的來源主機（有轉址時列出經過的主機）、大小、長度、授權與署名句並以 3 結束；主機說是網頁（text/html 等）就直接停（7）；把這些在對話裡告訴使用者、拿到同意才在同一個指令後面加計畫最後一行印出的 `--yes --approved-plan <計畫碼>`（下載檔案要使用者明確同意，一個檔問一次）。計畫碼是這次計畫內容（id、存放資料夾、檔名、來源主機、大小、授權、署名）的雜湊：只給 `--yes` 沒給計畫碼以 2 結束；`--yes` 那次重查到的計畫和計畫碼不合（例如中間主機或大小變了）就不下載、以 9 結束，要把新的計畫重新給使用者看。超過 `--max-mb`（預設 200）不下載（8）；大小未知時照實說「大小未知」。結束代碼的完整清單在 `scripts/music_library.py` 開頭。
+  - **下載的要和計畫一致**（9）：只跟計畫列出的轉址主機、不接受 https 轉成 http；收到的 bytes 要等於計畫的大小，ffprobe 量到的長度要和 Openverse 的長度差在 2 秒或 5% 以內。不一致就刪掉暫存檔並停下：先不加 `--yes` 重跑看新的計畫，把實際的來源與大小告訴使用者；使用者同意新的大小後，計畫加 `--expect-bytes <bytes>` 再跑一次（仍不加 `--yes`），用它印出的新計畫碼加 `--yes --approved-plan <計畫碼>`。`--not-for-video`、`--allow-sa`／`--allow-nc`／`--allow-nd`、`--tool-evaluation`、`--max-mb` 也算在計畫碼裡：`--yes` 那次多加或少加任何一個都會以 9 停下，要從計畫重來。
+  - `--yes` 還會擋：影片工作要有通過驗證的 `TOOL_EVALUATION.md`，而且 `asset-music-library` 列是 `selected` 或 `fallback`（從 `--out` 往上找，或 `--tool-evaluation`；不通過以 6 結束），不是影片的一步才加 `--not-for-video`；檔案已存在不覆蓋（5，要另存用 `--name`；放檔用硬連結或獨占建立，下載途中冒出的同名檔也不會被蓋掉）；先下載到暫存檔，用 ffprobe 確認有聲音軌、沒有影像軌（封面圖不算），沒有 ffprobe 就看檔案結構（MP3 要連續兩個合法音框、MP4 不能有影像軌），不是就刪掉（7）。檔案權限照 umask。
+  - 署名：`music_credits.json` 記 Openverse id、曲名、作者、授權與條款網址、來源頁、署名句、取得時間、檔名、bytes、sha256、實際下載網址與轉址主機，`MUSIC_CREDITS.md` 由它產生（換行與控制字元會被清掉，不能偽造署名行）；紀錄只增不減：舊檔移走後同名新檔進來，舊紀錄標成被取代但保留。寫清單時有鎖（等不到或寫不進去就把剛下載的檔移除、以 1 結束，不留沒有出處的檔）。CC BY 類的署名句放在片尾或說明欄，並寫進交付說明。
+  - 查詢：只查這個專案需要的，不翻頁蒐集（Openverse 條款禁止爬取）；匿名查詢有每分鐘與每天的上限（2026-12-18 的回應標頭顯示每分鐘 100 次、每天 1,000 次，以當下的 `x-ratelimit-*` 標頭為準），碰到 HTTP 429 照訊息等 Retry-After，不連續重打。`--length` 是 Openverse 自己的長度分級，分級的秒數界線沒有查證（2026-12-18 的一次觀察：`acoustic guitar --length short` 一筆都沒回），要卡秒數改用 `--min-secs`／`--max-secs`（在本機過濾）。
+  - Agent 不代登入、不爬沒有公開 API 的音樂庫；使用者自己從那些庫下載的曲子記在 `asset-user-provided`。
 - 人聲分離的模型授權未標示：自己用沒問題，公開營利作品裡用它分出來的軌道要先自行評估。
 - 去人聲一律這樣做（2026-11-13 作者指定）：完整品質分離（不加 `--fast`）、全片只用同一條伴奏、要留的人聲從人聲軌依時間窗疊回、補回節目在說話時壓低的配樂（`vocal_bed.py --unduck`）。不在伴奏和原混音之間切換，也不用局部降音壓殘留。程序、參數、驗證與實測紀錄見 [references/dialogue-bed.md](references/dialogue-bed.md)。
 - 唱詞歌：先問有沒有 Suno。有 Suno 時 `kie_suno.py key-check` 是 `KEY_OK` 就走 Kie.ai（送出前報點數、拿到同意才 `--yes`），沒有 key 時，付費方案才由 Agent 代操作 Suno 網頁（使用者先登入；免費方案下載數是 0，做出來拿不到檔案，當作沒有 Suno）。沒有 Suno、只有免費方案或使用者明講不用 Suno，再問會不會營利，不營利用 YuE2（CC BY-NC），要營利或分不清用 ACE-Step 1.5 XL（MIT）；不營利但這台跑不了 YuE2（例如使用者不同意下載）而 ACE-Step 能跑時，改用 ACE-Step 並在回報寫明原因。不自己從 Suno 換掉，Kie.ai 以外的 Suno 轉接服務不接。Apple Silicon Mac 用 `media_kit.py song --engine` 指定模型，不指定就停：`yue2` 是社群 MLX 移植版 mlx-Yue（2026-11-26 接上，Mac 不再算跑不了 YuE2），參數照上游 14 版；`acestep` 的伺服器自己開、做完自己關，固定用本機已有的 LM，不會再偷偷下載模型。MiniMax Music 3 不用在唱詞歌（2026-11-26 決定照上游）。細節見 [references/song-vocals.md](references/song-vocals.md)。
@@ -1287,11 +1347,11 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 都只呼叫 `scripts/` 裡的程式；runtime 全部在 `MEDIA_KIT_HOME`，不各自安裝。`vocal_bed.py`、`ref_music_profile.py` 需要 numpy，一律用共用 runtime 的 `python-tools-python` 執行（shell 沒載入時先 source `~/.config/agent-tools/python-tools.env`）。
-- Codex adapter：sandbox 要能寫 `MEDIA_KIT_HOME`、`~/.cache/uv`、`~/.cache/huggingface`，並連到 github.com、huggingface.co、pypi.org、api.minimax.io、api.kie.ai；`song` 還要能啟動並連到本機 `127.0.0.1:8001`。BreezyVoice、分離與唱詞歌是長時間工作，用背景執行並看輸出檔。
+- Codex adapter：sandbox 要能寫 `MEDIA_KIT_HOME`、`~/.cache/uv`、`~/.cache/huggingface`，並連到 github.com、huggingface.co、pypi.org、api.minimax.io、api.kie.ai；`music` 要連到 api.openverse.org 與 `get` 印出的來源主機；`song` 還要能啟動並連到本機 `127.0.0.1:8001`。BreezyVoice、分離與唱詞歌是長時間工作，用背景執行並看輸出檔。
 - Claude adapter：用 Bash 執行；長時間的安裝與合成用背景執行，完成通知回來再讀結果。
 - AntiGravity adapter：用終端機工具執行同樣的指令。
 - Fallback：Agent 不能跑 shell 時，使用者在終端機自己跑上面的指令，把輸出貼回來；MiniMax 與 Kie.ai 金鑰一律由使用者本人存，Agent 不經手金鑰內容。
-- 驗證：`media_kit.py status` 顯示要用的元件已安裝（`ming`、`drama3`、`breezetts`、`music3`、`yue2`、`acestep`、`qwenedit`、`qwenimage`、`upscale`、`h3local`、`h3motion`、`h3facerefine`、`vcswap`、`loratrain` 只在 Apple Silicon Mac）；`minimax_h3.py key-check` 成功。
+- 驗證：`media_kit.py music search calm piano` 列得出編號清單（連網、唯讀）；`media_kit.py status` 顯示要用的元件已安裝（`ming`、`drama3`、`breezetts`、`music3`、`yue2`、`acestep`、`qwenedit`、`qwenimage`、`upscale`、`h3local`、`h3motion`、`h3facerefine`、`vcswap`、`loratrain` 只在 Apple Silicon Mac）；`minimax_h3.py key-check` 成功。
 
 ## 停止條件
 
@@ -1299,6 +1359,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - MiniMax 估價還沒給使用者確認、超過預算、`key-check` 失敗，或內容是機密。
 - 本工具箱的 BreezyVoice 參考聲音沒有使用權，或要直接拿使用者本人的聲音跑 `tts`（經 `voice-reply --breeze-profile` 克隆路線呼叫時由 voice-reply 檢查同意；另一個例外：`local-ai-short-film` 有工具照上游時，BreezyVoice 備案在上游 runtime 或 Colab 裡跑，本人同意的錄音可以當角色參考音；那不經本工具箱）。
 - 要把非 CC0 的檔案放進音效庫。
+- 免費授權配樂：使用者還沒對那個檔（檔名、來源、大小）點頭、要用 SA／NC／ND 曲子卻沒給使用者看過警告、作品要營利卻只找到 NC 曲子、要把 ND 曲子放進影片、`get` 印出 `STOP：` 或以非 0 結束（9 要把新的大小重新問過使用者），或 Openverse 回 429。
 - 唱詞歌：還沒問有沒有 Suno 與營利與否、Kie.ai 點數還沒給使用者確認、代操作 Suno 碰到登入或驗證碼、要營利卻只有 YuE2、這台跑不了選定的模型、`install yue2` 或 `install acestep` 列出的下載量還沒給使用者確認，或沒人聽過候選。
 - 配樂（Music 3）：`install music3` 列出的下載量還沒給使用者確認，或要公開卻不打算標示是 AI 生成。
 - 本機 Drama 3：`install drama3` 列出的下載量還沒給使用者確認、這台記憶體不到 48GB，或參考聲音沒有使用權。
@@ -1318,6 +1379,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - 安裝：`status` 顯示要用的元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav`、Ming 的 `ming/smoke/smoke.wav`、Drama 3 的 `drama3/smoke/smoke.wav`、Breeze TTS 2 的 `breeze-tts2/smoke/smoke.wav`、Music 3 的 `music3/smoke/smoke_s1.wav`、YuE2 的 `yue2/smoke/smoke_s42.flac`、ACE-Step 的 `ace-step/smoke/smoke_s42.wav` 有聲音；本機改圖的 `mflux/smoke/smoke_edit.png` 畫面正中有紅色圓形；本機生圖的 `mflux/smoke/smoke_image.png` 是一顆紅蘋果；影片放大的 `upscale/smoke/smoke_near.mp4`、`smoke_wide.mp4` 都是 960×544、24 格；本機 H3 的 `h3/smoke/clip.mp4` 是 256×160、39 格、有聲音。
 - 放大：輸出的格數與原片相同、有原片的聲音（ffprobe 確認），全景鏡逐鏡看過臉與手沒有被改。
 - 音效：`sfx` 找得到檔案，路徑存在。
+- 免費授權配樂：輸出資料夾的 `music_credits.json` 有這個檔的 Openverse id、授權與條款網址、來源頁、署名句與 sha256，檔案的 sha256 對得上；ffprobe 看得到聲音軌；有人聽過；CC BY 類的署名句已放進片尾或說明欄；回報寫明授權與來源頁。
 - 分離：輸出要求的軌道（預設人聲與伴奏兩個 wav；`--single` 只出一軌），長度與原檔相同。
 - 去人聲底軌：`vocal_bed.py` 報告的伴奏加人聲對原聲相關係數 ≥ 0.99、補回後說話時段比停頓的差距接近 0 dB、保留窗以外 VAD 偵測不到語音，並且有人試聽過。
 - MiniMax：`meta.json` 有 `task_id`、預估與實際用量；`clip.mp4` 用 ffprobe 確認長度與解析度。
@@ -1335,7 +1397,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/agents/openai.yaml")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/agents/openai.yaml" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_AGENTS_OPENAI_YAML_DEB9755D27'
 interface:
   display_name: "影音素材工具箱"
-  short_description: "CC0 音效、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
+  short_description: "CC0 音效、免費配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、台灣腔配音、Blender"
   default_prompt: "用 $media-asset-kit 幫我找一個關門的音效，並列出檔案路徑。"
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_AGENTS_OPENAI_YAML_DEB9755D27
 
@@ -7351,6 +7413,8 @@ Subcommands:
             so they need --yes and are never in "all")
   status    installed versions, sizes and paths, from install-state.json and live checks
   sfx       search the CC0 sound-effect library by keyword / category / length
+  music     free-licence music through the Openverse audio API (music_library.py): search, sources, and get
+            <id> --out <dir> (prints file, source, size and licence; --yes downloads after the person agrees)
   stems     split a song or recording into vocals and accompaniment (BS-RoFormer)
   tts       speak a line in a reference voice with BreezyVoice (Taiwanese Mandarin)
   ming      speak a line with Ming 3.0 (Apple Silicon, MLX): built-in voice, reference voice or voice design
@@ -9107,6 +9171,13 @@ def cmd_sfx(args: argparse.Namespace) -> int:
     return 0 if hits else 1
 
 
+def cmd_music(args: argparse.Namespace) -> int:
+    """Hand everything after `music` to music_library.py (Openverse search / get / sources)."""
+    sys.path.insert(0, str(HERE))
+    import music_library
+    return music_library.main(list(args.rest), prog="media_kit.py music")
+
+
 def cmd_stems(args: argparse.Namespace) -> int:
     root = args.home / "separator"
     exe = venv_bin(root / "venv", "audio-separator")
@@ -9949,6 +10020,10 @@ def cmd_tts(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    raw = list(sys.argv[1:] if argv is None else argv)
+    at = 2 if raw[:1] == ["--home"] else 1 if raw[:1] and raw[0].startswith("--home=") else 0
+    if raw[at:at + 1] == ["music"]:   # pass -h / --help through too; argparse would stop at them
+        return cmd_music(argparse.Namespace(rest=raw[at + 1:]))
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--home", type=Path, default=default_home(), help="MEDIA_KIT_HOME")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -9966,6 +10041,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--list-categories", action="store_true")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_sfx)
+    p = sub.add_parser("music", add_help=False,
+                       help="免費授權配樂（Openverse）：search 找曲、get 先列出再經同意 --yes 下載、sources 來源清單")
+    p.add_argument("rest", nargs=argparse.REMAINDER)
+    p.set_defaults(func=cmd_music)
     p = sub.add_parser("stems", help="分離人聲／伴奏")
     p.add_argument("input")
     p.add_argument("--out")
@@ -11143,6 +11222,1389 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MUSIC3_SONG_PY_6443566F2F
+
+# media-asset-kit/scripts/music_library.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/music_library.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/music_library.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MUSIC_LIBRARY_PY_11C1292DE4'
+#!/usr/bin/env python3
+"""Free-licence music library search and download through the Openverse audio API (media-asset-kit skill).
+
+Subcommands:
+  search   query Openverse (anonymous, no key) and print a numbered list: title, creator, licence and version,
+           length, provider, landing page (--json for machines)
+  get      one track by Openverse id. Without --yes it only prints the plan and exits 3: file name, the final
+           source host (redirects resolved with a HEAD request, nothing downloaded), size, licence, credit line.
+           With --yes it downloads to a temp file, follows only the redirect hosts the plan showed (never an
+           https -> http downgrade), checks the bytes and length against the plan, checks the payload really is
+           audio with no video track (ffprobe when present, else the file structure), places it without ever
+           overwriting, and appends to the credits manifest in the output folder (music_credits.json +
+           MUSIC_CREDITS.md; entries are never dropped)
+  sources  the audio sources Openverse aggregates right now (/v1/audio/stats/)
+
+Licences: CC0, the Public Domain Mark and CC BY are offered by default (safe for public and commercial use; CC BY
+needs its credit line). CC BY-SA needs --allow-sa, NC licences need --allow-nc (non-commercial projects only), ND
+licences need --allow-nd and `get` downloads them only with --not-for-video (never inside a video: Creative Commons
+treats music synced to moving images as an adaptation). A licence counts as determined only when the code, the
+version, the licence URL and any licence the attribution sentence names all agree; the retired Sampling+ licences,
+any disagreement, an unreadable version and a CC BY-family record without a creator are never shown or downloaded.
+Openverse copies licence data from the source sites, so check the landing page before anything is published.
+
+Downloading a file needs the person's explicit go-ahead, bound to the plan they saw: `get` without --yes prints the
+plan and a 12-character plan code (a hash of the id, output folder, file name, source hosts, size, licence and credit
+line); the agent shows the plan in chat and, after a yes, runs the same command with `--yes --approved-plan <code>`.
+--yes without --approved-plan exits 2; if anything in the plan changed in between (host, size, …) the --yes run stops
+with 9 before downloading, and the new plan has to be shown and approved again. For video work --yes also needs the project's TOOL_EVALUATION.md to pass
+video-tool-evaluation's validator with `asset-music-library` selected or fallback (tool_eval_gate.py); a track that
+is no step of any video says so with --not-for-video.
+
+Exit codes: 0 ok, 1 network / API / file-system error or nothing found, 2 usage (including --yes without
+--approved-plan), 3 plan only (add --yes --approved-plan <code> after the person agrees), 4 licence or record not usable, 5 target file already exists, 6 tool evaluation missing or not
+allowing the route, 7 payload is not audio (or has a video track), 8 file larger than --max-mb, 9 differs from the
+approved plan (plan code changed, or the size, length or redirect host of what was sent, or an https -> http
+downgrade).
+
+API base: https://api.openverse.org/v1, or $MEDIA_KIT_OPENVERSE_BASE / --api-base (the tests point it at a local
+mock). Openverse's terms forbid scraping: search for what the project needs, never loop over pages to collect
+tracks. Anonymous use is rate limited (HTTP 429; the limits are in the x-ratelimit-* response headers).
+Standard library only, Python 3.9+, macOS / Linux / Windows.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime as dt
+import hashlib
+import http.client
+import json
+import math
+import os
+import re
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tool_eval_gate  # noqa: E402
+
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+DEFAULT_BASE = "https://api.openverse.org/v1"
+BASE_ENV = "MEDIA_KIT_OPENVERSE_BASE"
+# Generic on purpose: no name, address or account of the person ever goes to Openverse or the file hosts.
+USER_AGENT = "media-asset-kit-music/1.0 (generic Openverse client)"
+ROUTE = "asset-music-library"
+MANIFEST_JSON = "music_credits.json"
+MANIFEST_MD = "MUSIC_CREDITS.md"
+MAX_PAGE_SIZE = 20          # anonymous page-size ceiling
+MAX_QUERY_CHARS = 200       # the API's own limit for q
+MAX_API_BYTES = 8_000_000   # an API answer larger than this is refused, never parsed
+MAX_TIMEOUT_S = 600.0
+MAX_MB_LIMIT = 100_000.0
+LENGTHS = ("shortest", "short", "medium", "long")   # Openverse's own length buckets (schema of /v1/audio/)
+CATEGORIES = ("music", "sound_effect", "any")
+DEFAULT_MAX_MB = 200.0
+CHUNK = 64 * 1024
+MAX_STEM_BYTES = 150        # file stem cap in UTF-8 bytes; with "_<id8>.<ext>" the name stays far below 255 bytes
+DURATION_TOLERANCE_S = 2.0  # probed length may differ from Openverse's by max(2 s, 5 %)
+DURATION_TOLERANCE_SHARE = 0.05
+LOCK_WAIT_S = 30.0          # how long `get` waits for another run holding the manifest lock
+LOCK_STALE_S = 300.0        # a lock file older than this is from a crashed run and is removed
+
+EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_NEEDS_YES, EXIT_LICENCE, EXIT_EXISTS = 0, 1, 2, 3, 4, 5
+EXIT_NO_EVALUATION = tool_eval_gate.EXIT_NO_EVALUATION   # 6, same as the paid commands
+EXIT_NOT_AUDIO, EXIT_TOO_BIG, EXIT_MISMATCH = 7, 8, 9
+
+UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
+PLAN_CODE_RE = re.compile(r"^[0-9a-f]{12}$")
+VERSION_RE = re.compile(r"^\d+(?:\.\d+)*$")
+
+# Every licence the /v1/audio/ schema lists, with what it allows. Order = the order the filter is sent in.
+LICENCES = {
+    "cc0": {"name": "CC0", "credit": False, "sa": False, "nc": False, "nd": False},
+    "pdm": {"name": "Public Domain Mark", "credit": False, "sa": False, "nc": False, "nd": False},
+    "by": {"name": "CC BY", "credit": True, "sa": False, "nc": False, "nd": False},
+    "by-sa": {"name": "CC BY-SA", "credit": True, "sa": True, "nc": False, "nd": False},
+    "by-nc": {"name": "CC BY-NC", "credit": True, "sa": False, "nc": True, "nd": False},
+    "by-nc-sa": {"name": "CC BY-NC-SA", "credit": True, "sa": True, "nc": True, "nd": False},
+    "by-nd": {"name": "CC BY-ND", "credit": True, "sa": False, "nc": False, "nd": True},
+    "by-nc-nd": {"name": "CC BY-NC-ND", "credit": True, "sa": False, "nc": True, "nd": True},
+}
+# Licence names as an attribution sentence writes them ("licensed under CC BY-NC 4.0", "marked with CC0 1.0").
+NAME_TO_CODE = {"cc0": "cc0", "cc 0": "cc0", "public domain mark": "pdm", "cc pdm": "pdm", "pdm": "pdm",
+                **{info["name"].lower(): code for code, info in LICENCES.items()}}
+ATTRIBUTION_LICENCE_RE = re.compile(
+    r"(?:licensed under|marked with|dedicated to the public domain (?:under|with))\s+(?:the\s+)?"
+    r"(?P<name>[A-Za-z0-9][A-Za-z0-9 +.\-]*?)(?:\s+(?P<ver>\d+(?:\.\d+)*))?\s*(?:\.(?=\s|$)|$|\s+To view|\s*\()",
+    re.IGNORECASE)
+CC_URL_RE = re.compile(r"https?://(?:www\.)?creativecommons\.org/[^\s\"'<>)]*", re.IGNORECASE)
+CC_URL_TAIL_RE = re.compile(r"[a-z]{2,3}(?:[-_][a-z]{2,4})?|deed(?:\.[a-z_-]+)?|legalcode(?:\.[a-z_-]+)?",
+                            re.IGNORECASE)
+# Retired CC Sampling licences: whole-track use as a soundtrack is not clearly granted, so they are never offered.
+RETIRED = ("sampling+", "nc-sampling+")
+FLAG_FOR = {"sa": "--allow-sa", "nc": "--allow-nc", "nd": "--allow-nd"}
+WARNINGS = {
+    "sa": ("相同方式分享（SA）：CC 把配上影像的音樂算成改作，用了這首的影片要用 CC BY-SA（或相容授權）釋出；"
+           "要保留影片權利或營利前先和使用者確認"),
+    "nc": "非商業（NC）：只能用在不營利的作品；接案、業配、開廣告收益或替公司宣傳都不要用",
+    "nd": ("禁止改作（ND）：CC 把配上影像的音樂算成改作，這首不能放進影片；"
+           "只能私下試聽或當風格參考（例如 ref_music_profile.py），get 要加 --not-for-video"),
+}
+NOT_AUDIO_TYPES = ("application/json", "application/xml", "application/xhtml+xml", "application/javascript")
+EXT_BY_TYPE = {
+    "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/ogg": "ogg", "application/ogg": "ogg", "audio/vorbis": "ogg",
+    "audio/opus": "opus", "audio/wav": "wav", "audio/x-wav": "wav", "audio/wave": "wav", "audio/vnd.wave": "wav",
+    "audio/flac": "flac", "audio/x-flac": "flac", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/aac": "aac",
+    "audio/webm": "webm", "audio/aiff": "aiff", "audio/x-aiff": "aiff",
+}
+KNOWN_EXT = {"mp3", "ogg", "oga", "opus", "wav", "flac", "m4a", "aac", "webm", "aif", "aiff"}
+# Jamendo names its formats after the download path (mp31 = 96 kbps MP3, mp32 = high-quality VBR MP3).
+FILETYPE_ALIASES = {"mp31": "mp3", "mp32": "mp3", "oga": "ogg", "aif": "aiff"}
+EXT_BY_FORMAT = {"mp3": "mp3", "ogg": "ogg", "wav": "wav", "flac": "flac", "aac": "aac", "aiff": "aiff",
+                 "mov": "m4a", "mp4": "m4a", "m4a": "m4a", "matroska": "webm", "webm": "webm"}
+WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+BIDI_CONTROLS = set("\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+
+
+class ApiError(Exception):
+    """A network, HTTP or response-format problem, already worded for the person."""
+
+
+class TooBig(Exception):
+    pass
+
+
+class Mismatch(Exception):
+    """What the host sent differs from the plan the person approved."""
+
+
+class RedirectRefused(Mismatch):
+    pass
+
+
+class ManifestBusy(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- cleaning API values
+
+def clean_text(value) -> str:
+    """One line of printable text: control characters, line or paragraph separators, lone surrogates and bidi
+    controls become spaces, runs of white space collapse. Applied to every string taken from the API."""
+    if value is None or isinstance(value, (dict, list, bool)):
+        return ""
+    chars = []
+    for ch in str(value):
+        if ch in BIDI_CONTROLS or unicodedata.category(ch) in ("Cc", "Cs", "Zl", "Zp"):
+            chars.append(" ")
+        else:
+            chars.append(ch)
+    return re.sub(r"\s+", " ", "".join(chars)).strip()
+
+
+_text = clean_text
+
+
+def finite_number(value, low: float, high: float) -> float | None:
+    """A number inside [low, high], or None for anything else (bools, NaN, infinity, 400-digit integers, text)."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        if isinstance(value, int):
+            return float(value) if low <= value <= high else None
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) and low <= number <= high else None
+
+
+def flag_true(value) -> bool:
+    """Openverse's `mature`: anything but an explicit no counts as yes (a string "true" included)."""
+    if value is None or value is False or (isinstance(value, int) and not isinstance(value, bool) and value == 0):
+        return False
+    if isinstance(value, str) and value.strip().lower() in ("", "false", "0", "no"):
+        return False
+    return True
+
+
+def parse_json(body: bytes):
+    """JSON with NaN / Infinity read as null; deep nesting and bad text raise ApiError."""
+    try:
+        return json.loads(body.decode("utf-8"), parse_constant=lambda _c: None)
+    except RecursionError:
+        raise ApiError("Openverse 的回應巢狀太深，不處理") from None
+    except (UnicodeDecodeError, ValueError):
+        raise ApiError("Openverse 回的不是 JSON（可能是維護頁或網頁版回應）；稍後再試，不要連續重打") from None
+
+
+# ---------------------------------------------------------------- licences and records
+
+def allowed_licences(allow_sa: bool, allow_nc: bool, allow_nd: bool) -> list[str]:
+    flags = {"sa": allow_sa, "nc": allow_nc, "nd": allow_nd}
+    return [code for code, info in LICENCES.items() if all(flags[k] or not info[k] for k in flags)]
+
+
+def licence_flags(code: str) -> list[str]:
+    info = LICENCES.get(code, {})
+    return [k for k in ("sa", "nc", "nd") if info.get(k)]
+
+
+def canonical_licence_url(code: str, version: str) -> str:
+    if code == "cc0":
+        return f"https://creativecommons.org/publicdomain/zero/{version}/"
+    if code == "pdm":
+        return f"https://creativecommons.org/publicdomain/mark/{version}/"
+    return f"https://creativecommons.org/licenses/{code}/{version}/"
+
+
+def parse_cc_url(url: str) -> tuple[str, str] | None:
+    """(code, version) of a creativecommons.org licence or public-domain URL, or None when it is not one."""
+    try:
+        parts = urllib.parse.urlsplit(url.strip().rstrip(".,;"))
+    except ValueError:
+        return None
+    if parts.scheme.lower() not in ("http", "https") or \
+            (parts.hostname or "").lower() not in ("creativecommons.org", "www.creativecommons.org"):
+        return None
+    segs = [s for s in parts.path.split("/") if s]
+    if len(segs) >= 3 and segs[0].lower() == "licenses":
+        code, version = segs[1].lower(), segs[2]
+    elif len(segs) >= 3 and segs[0].lower() == "publicdomain" and segs[1].lower() in ("zero", "mark"):
+        code, version = ("cc0" if segs[1].lower() == "zero" else "pdm"), segs[2]
+    else:
+        return None
+    if not VERSION_RE.match(version) or not all(CC_URL_TAIL_RE.fullmatch(s) for s in segs[3:]):
+        return None
+    return code, version
+
+
+def attribution_licences(attribution: str) -> list[tuple[str, str]]:
+    """Every licence the attribution sentence names: the last "licensed under / marked with X n.n" phrase (the
+    quoted title comes first, so an earlier match could be the title) and every creativecommons.org URL. An
+    unrecognised name comes back as ("?", version)."""
+    found = []
+    phrases = list(ATTRIBUTION_LICENCE_RE.finditer(attribution or ""))
+    if phrases:
+        m = phrases[-1]
+        name = re.sub(r"\s+", " ", m.group("name").strip()).lower()
+        found.append((NAME_TO_CODE.get(name, "?"), m.group("ver") or ""))
+    for url in CC_URL_RE.findall(attribution or ""):
+        found.append(parse_cc_url(url) or ("?", ""))
+    return found
+
+
+def resolved_version(rec: dict) -> str:
+    if rec["license_version"]:
+        return rec["license_version"]
+    parsed = parse_cc_url(rec["license_url"]) if rec["license_url"] else None
+    return parsed[1] if parsed else ""
+
+
+def resolved_url(rec: dict) -> str:
+    if rec["license_url"]:
+        return rec["license_url"]
+    version = resolved_version(rec)
+    return canonical_licence_url(rec["license"], version) if version and rec["license"] in LICENCES else ""
+
+
+def licence_label(rec: dict) -> str:
+    info = LICENCES.get(rec["license"])
+    name = info["name"] if info else (rec["license"] or "?")
+    return f"{name} {resolved_version(rec)}".strip()
+
+
+def licence_problem(rec: dict, allowed: list[str]) -> tuple[str, str] | None:
+    """(kind, why) when this record may not be offered, else None.
+
+    kind "undetermined": never usable, whatever the flags (unknown or retired code, unreadable version, no version
+    and no licence URL, or code / version / URL / attribution disagreeing). kind "no-credit": a licence that needs
+    a credit line but the record names no creator. kind "not-allowed": needs one of the --allow-* flags."""
+    code = rec["license"]
+    if code in RETIRED:
+        return "undetermined", f"授權是已停用的 {code}（CC Sampling），整首當配樂的權利不明確，一律不用"
+    if code not in LICENCES:
+        return "undetermined", f"授權判斷不出來（Openverse 給的是「{code or '空白'}」）"
+    name = LICENCES[code]["name"]
+    version = rec["license_version"]
+    if version and not VERSION_RE.match(version):
+        return "undetermined", f"{name} 的版本「{version}」看不懂，判斷不出是哪一版"
+    if rec["license_url"]:
+        parsed = parse_cc_url(rec["license_url"])
+        if not parsed:
+            return "undetermined", f"條款網址 {rec['license_url']} 不是認得的 CC 授權網址，對不出授權"
+        if parsed[0] != code or (version and parsed[1] != version):
+            return "undetermined", (f"授權欄位寫 {name} {version or '（沒寫版本）'}，條款網址卻是 "
+                                    f"{parsed[0]} {parsed[1]}，兩者對不上")
+        version = version or parsed[1]
+    if not version:
+        return "undetermined", f"{name} 沒有版本也沒有條款網址，判斷不出是哪一版"
+    for said, said_version in attribution_licences(rec["attribution"]):
+        if said != code or (said_version and said_version != version):
+            return "undetermined", (f"署名句寫的授權（{said} {said_version}）和授權欄位（{name} {version}）"
+                                    "對不上")
+    if LICENCES[code]["credit"] and not rec["creator_known"]:
+        return "no-credit", f"{name} 要署名，但紀錄沒有作者，寫不出正確的署名"
+    if code not in allowed:
+        need = [FLAG_FOR[k] for k in licence_flags(code)]
+        why = "；".join(WARNINGS[k] for k in licence_flags(code))
+        return "not-allowed", (f"{licence_label(rec)} 不在這次允許的授權內（預設只用 CC0、Public Domain Mark、CC BY）。"
+                               f"{why}。使用者確認接受後才加 {' '.join(need)}")
+    return None
+
+
+def normalise(raw: dict) -> dict:
+    """The fields this tool uses, cleaned and typed; nothing here is trusted beyond its type."""
+    duration_ms = finite_number(raw.get("duration"), 1, 10 ** 10)
+    size = finite_number(raw.get("filesize"), 1, 10 ** 13)
+    filetype = _text(raw.get("filetype")).lower()
+    creator = _text(raw.get("creator"))
+    rec = {
+        "id": _text(raw.get("id")),
+        "title": _text(raw.get("title")) or "（無標題）",
+        "creator": creator or "（作者不明）",
+        "creator_known": bool(creator),
+        "creator_url": _text(raw.get("creator_url")),
+        "license": _text(raw.get("license")).lower(),
+        "license_version": _text(raw.get("license_version")),
+        "license_url": _text(raw.get("license_url")),
+        "provider": _text(raw.get("provider")),
+        "source": _text(raw.get("source")),
+        "category": _text(raw.get("category")),
+        "filetype": FILETYPE_ALIASES.get(filetype, filetype),
+        "filesize": int(size) if size is not None else None,
+        "duration_s": round(duration_ms / 1000, 1) if duration_ms is not None else None,
+        "url": _text(raw.get("url")),
+        "foreign_landing_url": _text(raw.get("foreign_landing_url")),
+        "attribution": _text(raw.get("attribution")),
+        "mature": flag_true(raw.get("mature")),
+    }
+    if not rec["attribution"] and rec["license"] in LICENCES and resolved_version(rec):
+        by = f" by {creator}" if creator else ""
+        verb = "is licensed under" if LICENCES[rec["license"]]["credit"] else "is marked with"
+        tail = f" {resolved_url(rec)}" if resolved_url(rec) else ""
+        rec["attribution"] = f"\"{rec['title']}\"{by} {verb} {licence_label(rec)}.{tail}"
+    return rec
+
+
+def credit_duty(code: str) -> str:
+    if LICENCES.get(code, {}).get("credit"):
+        return "要署名，署名句放在片尾或說明欄"
+    return "不必署名，建議仍在說明欄寫出處"
+
+
+# ---------------------------------------------------------------- URLs and HTTP
+
+def api_base(args: argparse.Namespace) -> str:
+    return (getattr(args, "api_base", None) or os.environ.get(BASE_ENV) or DEFAULT_BASE).rstrip("/")
+
+
+def url_host(url: str) -> str:
+    try:
+        return (urllib.parse.urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def encode_url(url: str) -> str:
+    """The URL as ASCII: IDNA host, percent-encoded path and query (existing %xx kept), no user info or fragment.
+    Raises ValueError for anything that is not a usable http(s) URL."""
+    parts = urllib.parse.urlsplit(url.strip())
+    scheme = parts.scheme.lower()
+    host = parts.hostname or ""
+    if scheme not in ("http", "https") or not host:
+        raise ValueError("not an http(s) URL with a host")
+    port = parts.port   # raises ValueError for a bad port
+    if ":" in host:      # IPv6 literal
+        netloc = f"[{host}]"
+    else:
+        netloc = host.encode("idna").decode("ascii")
+    if port:
+        netloc += f":{port}"
+    path = urllib.parse.quote(parts.path or "/", safe="/%:@!$&'()*+,;=-._~")
+    query = urllib.parse.quote(parts.query, safe="=&%:@!$'()*+,;/?-._~")
+    return urllib.parse.urlunsplit((scheme, netloc, path, query, ""))
+
+
+def usable_url(url: str) -> bool:
+    try:
+        encode_url(url)
+        return True
+    except (ValueError, UnicodeError):
+        return False
+
+
+def check_redirect(old: str, new: str, allowed_hosts: set | None = None) -> None:
+    """Refuse a redirect to a non-http(s) scheme, an https -> http downgrade, or (when given) a host outside
+    allowed_hosts."""
+    old_scheme = urllib.parse.urlsplit(old).scheme.lower()
+    new_scheme = urllib.parse.urlsplit(new).scheme.lower()
+    if new_scheme not in ("http", "https"):
+        raise RedirectRefused(f"檔案主機把下載轉到 {new_scheme or '空白'}: 網址，不跟")
+    if old_scheme == "https" and new_scheme == "http":
+        raise RedirectRefused(f"檔案主機把 https 轉到不加密的 http（{url_host(new)}），不跟")
+    if allowed_hosts is not None and url_host(new) not in allowed_hosts:
+        raise RedirectRefused(f"檔案主機轉到 {url_host(new) or '空白'}，不是計畫列出的主機"
+                              f"（{'、'.join(sorted(allowed_hosts))}）")
+
+
+class PolicyRedirect(urllib.request.HTTPRedirectHandler):
+    """Follows redirects only within the policy and keeps HEAD a HEAD (Python 3.9 turns it into a GET)."""
+
+    def __init__(self, allowed_hosts: set | None = None):
+        super().__init__()
+        self.allowed_hosts = allowed_hosts
+        self.hops: list[str] = []
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is None:
+            return None
+        check_redirect(req.full_url, new.full_url, self.allowed_hosts)
+        self.hops.append(new.full_url)
+        if req.get_method() == "HEAD":
+            new.method = "HEAD"
+        return new
+
+
+def open_url(url: str, *, timeout: float, method: str = "GET", accept: str = "*/*",
+             allowed_hosts: set | None = None) -> tuple:
+    """(response, redirect handler). Never sends anything but the generic User-Agent and Accept."""
+    handler = PolicyRedirect(allowed_hosts)
+    opener = urllib.request.build_opener(handler)
+    req = urllib.request.Request(encode_url(url), method=method,
+                                 headers={"User-Agent": USER_AGENT, "Accept": accept})
+    return opener.open(req, timeout=timeout), handler
+
+
+def http_error_message(err: urllib.error.HTTPError, what: str) -> str:
+    code = err.code
+    if code == 429:
+        retry = clean_text(err.headers.get("Retry-After")) if err.headers else ""
+        limits = []
+        for key, value in (err.headers.items() if err.headers else []):
+            if key.lower().startswith("x-ratelimit-limit"):
+                limits.append(f"{key.lower().replace('x-ratelimit-limit-', '')} {clean_text(value)}")
+        return (f"{what}被限流（HTTP 429 Too Many Requests）。"
+                + (f"伺服器要求等 {retry} 秒（Retry-After）再試。" if retry else "")
+                + (f"匿名上限：{'、'.join(limits)}。" if limits else "匿名查詢有每分鐘與每天的次數上限。")
+                + "等一下再查，不要連續重打。")
+    detail = ""
+    try:
+        parsed = json.loads(err.read(4096).decode("utf-8", errors="replace"))
+        if isinstance(parsed, dict):
+            detail = clean_text(parsed.get("detail") or parsed.get("error") or parsed.get("message"))
+    except Exception:
+        detail = ""
+    extra = f"：{detail[:300]}" if detail else ""
+    if code == 400:
+        return f"{what}不接受這個查詢（HTTP 400）{extra}"
+    if code in (401, 403):
+        return f"{what}拒絕這個匿名請求（HTTP {code}）{extra}；page-size 或頁數可能超過匿名上限"
+    if code == 404:
+        return f"{what}找不到（HTTP 404）{extra}"
+    if code >= 500:
+        return f"{what}暫時故障（HTTP {code}）{extra}；稍後再試"
+    return f"{what}回了 HTTP {code}{extra}"
+
+
+def network_message(err: BaseException, what: str, timeout: float) -> str:
+    reason = getattr(err, "reason", err)
+    if isinstance(reason, (socket.timeout, TimeoutError)) or isinstance(err, (socket.timeout, TimeoutError)):
+        return f"{what}逾時（{timeout:g} 秒內沒有回應）；網路慢時加大 --timeout，或稍後再試"
+    return f"連不上{what}（{reason}）；檢查網路，或稍後再試"
+
+
+def api_get(url: str, timeout: float):
+    what = "Openverse "
+    try:
+        resp, _ = open_url(url, timeout=timeout, accept="application/json")
+        with resp:
+            body = resp.read(MAX_API_BYTES + 1)
+    except RedirectRefused as err:
+        raise ApiError(f"Openverse 的轉址不安全：{err}") from None
+    except urllib.error.HTTPError as err:
+        raise ApiError(http_error_message(err, what)) from None
+    except urllib.error.URLError as err:
+        raise ApiError(network_message(err, what, timeout)) from None
+    except (socket.timeout, TimeoutError) as err:
+        raise ApiError(network_message(err, what, timeout)) from None
+    except (http.client.HTTPException, OSError, ValueError) as err:
+        raise ApiError(f"和 Openverse 的連線中斷（{err}）；稍後再試") from None
+    if len(body) > MAX_API_BYTES:
+        raise ApiError(f"Openverse 的回應超過 {MAX_API_BYTES // 1_000_000} MB，不處理")
+    return parse_json(body)
+
+
+def head_plan(url: str, timeout: float) -> dict:
+    """Resolve redirects with HEAD (nothing downloaded): final URL, every host on the way, size, type.
+    `refused` is set when a redirect breaks the policy (downgrade, non-http scheme)."""
+    info = {"final_url": url, "hosts": [url_host(url)], "size": None, "type": "", "ok": False, "refused": ""}
+    try:
+        resp, handler = open_url(url, timeout=timeout, method="HEAD")
+        with resp:
+            info["final_url"] = resp.geturl()
+            length = (resp.headers.get("Content-Length") or "").strip()
+            info["size"] = int(length) if length.isdigit() and 0 < int(length) <= 10 ** 13 else None
+            info["type"] = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            info["ok"] = True
+        for hop in handler.hops:
+            host = url_host(hop)
+            if host and host not in info["hosts"]:
+                info["hosts"].append(host)
+    except RedirectRefused as err:
+        info["refused"] = str(err)
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
+        pass
+    return info
+
+
+# ---------------------------------------------------------------- formatting and names
+
+def fmt_duration(seconds: float | None) -> str:
+    if seconds is None or not math.isfinite(seconds):
+        return "長度未知"
+    total = int(round(seconds))
+    hours, rest = divmod(total, 3600)
+    minutes, secs = divmod(rest, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+
+
+def fmt_size(size: int | None) -> str:
+    if not size:
+        return "未知（Openverse 紀錄沒有、檔案主機也沒回）"
+    if size < 1_000_000:
+        return f"{size / 1000:.1f} KB（{size:,} bytes）"
+    return f"{size / 1_000_000:.1f} MB（{size:,} bytes）"
+
+
+def cap_utf8(text: str, limit: int) -> str:
+    data = text.encode("utf-8")
+    return text if len(data) <= limit else data[:limit].decode("utf-8", errors="ignore")
+
+
+def safe_stem(text: str, limit: int = MAX_STEM_BYTES) -> str:
+    """A file stem with no path separators, reserved punctuation, control or bidi characters, at most `limit`
+    UTF-8 bytes, never a Windows reserved device name."""
+    stem = clean_text(text)
+    stem = re.sub(r"[\\/:*?\"<>|`]+", "_", stem)
+    stem = re.sub(r"\s+", "_", stem).strip("._ ")
+    stem = cap_utf8(stem, limit).rstrip("._ ") or "track"
+    return f"_{stem}" if stem.split(".")[0].upper() in WINDOWS_RESERVED else stem
+
+
+def auto_stem(rec: dict) -> str:
+    """曲名_作者 trimmed to fit, then the id's first 8 characters, which are never cut off."""
+    return f"{safe_stem(rec['title'] + '_' + rec['creator'], MAX_STEM_BYTES - 9)}_{rec['id'][:8]}"
+
+
+def pick_ext(rec: dict, url: str, content_type: str | None) -> str:
+    filetype = re.sub(r"[^a-z0-9]", "", rec["filetype"])
+    if filetype in KNOWN_EXT:
+        return filetype
+    try:
+        suffix = Path(urllib.parse.urlsplit(url).path).suffix.lower().lstrip(".")
+    except ValueError:
+        suffix = ""
+    suffix = FILETYPE_ALIASES.get(suffix, suffix)
+    if suffix in KNOWN_EXT:
+        return suffix
+    if content_type:
+        return EXT_BY_TYPE.get(content_type.split(";")[0].strip().lower(), "")
+    return ""
+
+
+def default_mode() -> int:
+    """0o666 minus the current umask: what any normally created file would get."""
+    mask = os.umask(0)
+    os.umask(mask)
+    return 0o666 & ~mask
+
+
+# ---------------------------------------------------------------- audio checks without ffprobe
+
+MP3_BITRATES = {
+    ("1", 1): (0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448, 0),
+    ("1", 2): (0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384, 0),
+    ("1", 3): (0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0),
+    ("2", 1): (0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256, 0),
+    ("2", 2): (0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0),
+    ("2", 3): (0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0),
+}
+MP3_RATES = {3: (44100, 48000, 32000), 2: (22050, 24000, 16000), 0: (11025, 12000, 8000)}
+
+
+def mp3_frame_length(data: bytes, i: int) -> int | None:
+    if i + 4 > len(data) or data[i] != 0xFF or (data[i + 1] & 0xE0) != 0xE0:
+        return None
+    version, layer_bits = (data[i + 1] >> 3) & 3, (data[i + 1] >> 1) & 3
+    bitrate_i, rate_i, pad = (data[i + 2] >> 4) & 0xF, (data[i + 2] >> 2) & 3, (data[i + 2] >> 1) & 1
+    if version == 1 or layer_bits == 0 or bitrate_i in (0, 15) or rate_i == 3:
+        return None
+    layer = 4 - layer_bits
+    bitrate = MP3_BITRATES[("1" if version == 3 else "2", layer)][bitrate_i] * 1000
+    rate = MP3_RATES[version][rate_i]
+    if layer == 1:
+        return (12 * bitrate // rate + pad) * 4
+    if layer == 3 and version != 3:
+        return 72 * bitrate // rate + pad
+    return 144 * bitrate // rate + pad
+
+
+def adts_frame_length(data: bytes, i: int) -> int | None:
+    if i + 7 > len(data) or data[i] != 0xFF or (data[i + 1] & 0xF6) != 0xF0 or ((data[i + 2] >> 2) & 0xF) >= 13:
+        return None
+    length = ((data[i + 3] & 3) << 11) | (data[i + 4] << 3) | (data[i + 5] >> 5)
+    return length if length >= 7 else None
+
+
+def two_frames(data: bytes, frame_length, start: int = 0, search: int = 4096) -> bool:
+    """Two back-to-back valid frame headers somewhere in the first `search` bytes after `start`."""
+    for i in range(start, min(len(data), start + search)):
+        first = frame_length(data, i)
+        if first and frame_length(data, i + first):
+            return True
+    return False
+
+
+def mp4_handlers(path: Path) -> set:
+    """Handler types (b"soun", b"vide", …) of every track in an MP4 / M4A, read from its box tree."""
+    found: set = set()
+
+    def walk(fh, start: int, end: int, depth: int) -> None:
+        pos = start
+        while pos + 8 <= end and depth < 8:
+            fh.seek(pos)
+            header = fh.read(8)
+            if len(header) < 8:
+                return
+            size, kind = struct.unpack(">I4s", header)
+            head_len = 8
+            if size == 1:
+                big = fh.read(8)
+                if len(big) < 8:
+                    return
+                size, head_len = struct.unpack(">Q", big)[0], 16
+            elif size == 0:
+                size = end - pos
+            if size < head_len or pos + size > end:
+                return
+            if kind in (b"moov", b"trak", b"mdia"):
+                walk(fh, pos + head_len, pos + size, depth + 1)
+            elif kind == b"hdlr":
+                fh.seek(pos + head_len + 8)
+                found.add(fh.read(4))
+            pos += size
+
+    with open(path, "rb") as fh:
+        walk(fh, 0, path.stat().st_size, 0)
+    return found
+
+
+def sniff(path: Path) -> str | None:
+    """Audio container from the file's own structure, or None. Text in any encoding (a UTF-8 / UTF-16 BOM, HTML,
+    JSON), an MP4 with a video track and anything unrecognised never match."""
+    with open(path, "rb") as fh:
+        head = fh.read(65536)
+    if head[:3] == b"\xef\xbb\xbf" or head[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return None
+    start = 0
+    if head[:3] == b"ID3" and len(head) >= 10:
+        size = ((head[6] & 0x7F) << 21) | ((head[7] & 0x7F) << 14) | ((head[8] & 0x7F) << 7) | (head[9] & 0x7F)
+        start = 10 + size + (10 if head[5] & 0x10 else 0)
+        if start + 8 > len(head):
+            with open(path, "rb") as fh:
+                fh.seek(start)
+                head, start = fh.read(65536), 0
+    if two_frames(head, adts_frame_length, start):
+        return "aac"
+    if two_frames(head, mp3_frame_length, start):
+        return "mp3"
+    if head[:4] == b"RIFF" and head[8:12] == b"WAVE" and b"fmt " in head[12:256]:
+        return "wav"
+    if head[:4] == b"OggS" and any(sig in head[28:64] for sig in (b"\x01vorbis", b"OpusHead", b"\x7fFLAC", b"Speex")):
+        return "ogg"
+    if head[:4] == b"fLaC" and (head[4] & 0x7F) == 0:
+        return "flac"
+    if head[4:8] == b"ftyp":
+        try:
+            handlers = mp4_handlers(path)
+        except (OSError, struct.error):
+            return None
+        return "m4a" if b"soun" in handlers and b"vide" not in handlers else None
+    if head[:4] == b"FORM" and head[8:12] in (b"AIFF", b"AIFC"):
+        return "aiff"
+    return None
+
+
+# ---------------------------------------------------------------- audio checks with ffprobe
+
+def ffprobe_path() -> str | None:
+    return shutil.which("ffprobe")
+
+
+def probe(path: Path) -> dict:
+    """{"ok": True/False/None, "summary", "ext", "duration"}; ok None means no ffprobe on this machine. A video
+    stream that is not cover art (attached_pic) makes it not audio."""
+    exe = ffprobe_path()
+    if not exe:
+        return {"ok": None, "summary": "這台沒有 ffprobe，只看檔案結構", "ext": "", "duration": None}
+    bad = {"ok": False, "ext": "", "duration": None}
+    try:
+        run = subprocess.run([exe, "-v", "error", "-show_entries",
+                              "stream=codec_type,codec_name:stream_disposition=attached_pic"
+                              ":format=format_name,duration", "-of", "json", str(path)],
+                             capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as err:
+        return {**bad, "summary": f"ffprobe 跑不起來（{err}）"}
+    if run.returncode != 0:
+        return {**bad, "summary": "ffprobe 讀不了這個檔：" + (run.stderr.strip().splitlines() or ["沒有訊息"])[-1][:200]}
+    try:
+        data = json.loads(run.stdout or "{}")
+    except ValueError:
+        return {**bad, "summary": "ffprobe 的輸出讀不懂"}
+    streams = [s for s in data.get("streams", []) if isinstance(s, dict)] if isinstance(data, dict) else []
+    audio = [s for s in streams if s.get("codec_type") == "audio"]
+    video = [s for s in streams if s.get("codec_type") == "video"
+             and not (isinstance(s.get("disposition"), dict) and s["disposition"].get("attached_pic") == 1)]
+    if not audio:
+        return {**bad, "summary": "ffprobe 找不到聲音軌"}
+    if video:
+        return {**bad, "summary": f"ffprobe 看到影像軌（{video[0].get('codec_name', '?')}），這是影片不是聲音檔"}
+    fmt = data.get("format", {}) if isinstance(data.get("format"), dict) else {}
+    names = str(fmt.get("format_name", "")).split(",")
+    ext = next((EXT_BY_FORMAT[n] for n in names if n in EXT_BY_FORMAT), "")
+    duration = finite_number(fmt.get("duration"), 0, 10 ** 7)
+    length = f"，{duration:.1f} 秒" if duration is not None else ""
+    return {"ok": True, "ext": ext, "duration": duration,
+            "summary": f"ffprobe：{audio[0].get('codec_name', '?')} 聲音軌，{fmt.get('format_name', '?')}{length}"}
+
+
+# ---------------------------------------------------------------- manifest
+
+def now_iso() -> str:
+    return dt.datetime.now().astimezone().replace(microsecond=0).isoformat()
+
+
+def md_text(value) -> str:
+    return clean_text(value if value not in (None, "") else "—") or "—"
+
+
+def md_cell(value) -> str:
+    return md_text(value).replace("|", "\\|")
+
+
+def write_text_atomic(path: Path, text: str) -> None:
+    """Replace `path` in one step; the new file keeps the old one's permissions, or the umask default."""
+    try:
+        mode = path.stat().st_mode & 0o777
+    except FileNotFoundError:
+        mode = default_mode()
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(tmp)
+
+
+@contextlib.contextmanager
+def manifest_lock(out: Path):
+    """One `get` at a time edits the manifest: an exclusive lock file, waited for up to LOCK_WAIT_S; a lock left
+    by a crashed run (older than LOCK_STALE_S) is removed."""
+    lock = out / f"{MANIFEST_JSON}.lock"
+    deadline = time.monotonic() + LOCK_WAIT_S
+    while True:
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
+        except FileExistsError:
+            try:
+                age = time.time() - lock.stat().st_mtime
+            except FileNotFoundError:
+                continue
+            if age > LOCK_STALE_S:
+                with contextlib.suppress(FileNotFoundError):
+                    lock.unlink()
+                print(f"注意：{lock.name} 已經 {int(age)} 秒沒動（之前中斷留下的），移除後繼續。")
+                continue
+            if time.monotonic() > deadline:
+                raise ManifestBusy(f"{lock} 被另一個 get 佔著超過 {LOCK_WAIT_S:g} 秒")
+            time.sleep(0.2)
+            continue
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(f"{os.getpid()}\n")
+        break
+    try:
+        yield
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            lock.unlink()
+
+
+def render_manifest_md(tracks: list) -> str:
+    lines = ["# 配樂出處與授權", "",
+             f"由 `{MANIFEST_JSON}` 產生（media-asset-kit `music_library.py` 每次下載後重寫），要改請改 JSON。"
+             "紀錄只增不減：檔名被新檔取代的舊紀錄也留著，用過舊檔的作品仍要照它署名。", "",
+             "| 檔案 | 曲名 | 作者 | 授權 | 來源頁 | 取得時間 | sha256 |", "|---|---|---|---|---|---|---|"]
+    for t in tracks:
+        lic = md_cell(f"{t.get('license_name', '')} {t.get('license_version', '')}")
+        url = clean_text(t.get("license_url"))
+        if url and "|" not in url and ")" not in url:
+            lic = f"[{lic}]({url})"
+        file_cell = md_cell(t.get("file"))
+        if t.get("file_replaced_at"):
+            file_cell += f"（{md_cell(t.get('file_replaced_at'))} 起被同名新檔取代）"
+        lines.append("| " + " | ".join([file_cell] + [md_cell(v) for v in (
+            t.get("title"), t.get("creator"))] + [lic] + [md_cell(v) for v in (
+                t.get("foreign_landing_url"), t.get("retrieved"), str(t.get("sha256", ""))[:12])]) + " |")
+    lines += ["", "## 署名句", "", "CC BY 類（`credit_required: true`）一定要放在片尾或說明欄；CC0、公眾領域建議也寫。", ""]
+    for t in tracks:
+        need = "要署名" if t.get("credit_required") else "建議署名"
+        name = md_text(t.get("file")).replace("`", "'")
+        lines.append(f"- `{name}`（{need}）：{md_text(t.get('attribution'))}")
+        for w in t.get("warnings") or []:
+            lines.append(f"  - 注意：{md_text(w)}")
+    return "\n".join(lines) + "\n"
+
+
+def update_manifest(out: Path, entry: dict) -> None:
+    """Append `entry` under the lock. Entries are never removed: an older entry for the same file name (the old
+    file was moved away) is kept and marked `file_replaced_at`."""
+    path = out / MANIFEST_JSON
+    with manifest_lock(out):
+        data = {"about": ("免費授權配樂的出處與授權（media-asset-kit music_library.py 寫入）。CC BY 類的署名句要放在片尾"
+                          "或說明欄；用在公開作品前打開來源頁核對授權。紀錄只增不減。"), "tracks": []}
+        if path.exists():
+            try:
+                old = json.loads(path.read_text(encoding="utf-8"))
+                if not (isinstance(old, dict) and isinstance(old.get("tracks"), list)):
+                    raise ValueError("unexpected shape")
+                data = old
+            except (OSError, ValueError, UnicodeDecodeError, RecursionError):
+                aside = path.with_name(f"{path.name}.unreadable-{dt.datetime.now():%Y%m%d-%H%M%S}")
+                path.replace(aside)
+                print(f"注意：原本的 {path.name} 讀不懂，已改名成 {aside.name} 保留，重新建立一份。")
+        for old_entry in data["tracks"]:
+            if isinstance(old_entry, dict) and old_entry.get("file") == entry["file"] \
+                    and not old_entry.get("file_replaced_at"):
+                old_entry["file_replaced_at"] = entry["retrieved"]
+        data["tracks"].append(entry)
+        data["updated"] = entry["retrieved"]
+        write_text_atomic(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+        write_text_atomic(out / MANIFEST_MD, render_manifest_md([t for t in data["tracks"] if isinstance(t, dict)]))
+
+
+# ---------------------------------------------------------------- placing the file
+
+def place_exclusive(tmp: Path, dest: Path) -> bool:
+    """Put the finished temp file at `dest` without ever replacing an existing file: a hard link (atomic), or on
+    file systems without hard links an exclusively created file the content is copied into."""
+    try:
+        os.link(tmp, dest)
+        return True
+    except FileExistsError:
+        return False
+    except OSError:
+        pass
+    try:
+        fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o666)
+    except FileExistsError:
+        return False
+    try:
+        with os.fdopen(fd, "wb") as dst, open(tmp, "rb") as src:
+            shutil.copyfileobj(src, dst, CHUNK)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(dest)
+        raise
+    return True
+
+
+# ---------------------------------------------------------------- commands
+
+def finite_arg(value: float | None, name: str, low: float, high: float, low_open: bool = False) -> str | None:
+    if value is None:
+        return None
+    if not math.isfinite(value) or value > high or value < low or (low_open and value <= low):
+        bound = f"大於 {low:g}" if low_open else f"至少 {low:g}"
+        return f"{name} 要是{bound}、不超過 {high:g} 的數字（收到 {value}）"
+    return None
+
+
+def cmd_search(args: argparse.Namespace) -> int:
+    query = " ".join(args.query).strip()
+    if not query:
+        print("要給關鍵字，例如：search calm piano（英文關鍵字結果較多）")
+        return EXIT_USAGE
+    if len(query) > MAX_QUERY_CHARS:
+        print(f"關鍵字太長：Openverse 上限 {MAX_QUERY_CHARS} 字元，目前 {len(query)}")
+        return EXIT_USAGE
+    if not 1 <= args.page_size <= MAX_PAGE_SIZE or args.page < 1:
+        print(f"--page-size 要在 1–{MAX_PAGE_SIZE}（匿名上限），--page 從 1 起")
+        return EXIT_USAGE
+    for problem in (finite_arg(args.min_secs, "--min-secs", 0, 10 ** 7),
+                    finite_arg(args.max_secs, "--max-secs", 0, 10 ** 7)):
+        if problem:
+            print(problem)
+            return EXIT_USAGE
+    lengths = [x.strip() for x in (args.length or "").split(",") if x.strip()]
+    if any(x not in LENGTHS for x in lengths):
+        print(f"--length 只能是 {', '.join(LENGTHS)}（可用逗號列多個）")
+        return EXIT_USAGE
+    for name, value in (("--source", args.source), ("--extension", args.extension)):
+        if value and not re.fullmatch(r"[a-z0-9_]+(,[a-z0-9_]+)*", value):
+            print(f"{name} 用小寫英數與逗號，例如 jamendo,freesound")
+            return EXIT_USAGE
+    if args.min_secs is not None and args.max_secs is not None and args.min_secs > args.max_secs:
+        print("--min-secs 不能大於 --max-secs")
+        return EXIT_USAGE
+    allowed = allowed_licences(args.allow_sa, args.allow_nc, args.allow_nd)
+    params = {"q": query, "license": ",".join(allowed), "page": args.page, "page_size": args.page_size,
+              "mature": "false", "format": "json"}
+    if args.category != "any":
+        params["category"] = args.category
+    if lengths:
+        params["length"] = ",".join(lengths)
+    if args.source:
+        params["source"] = args.source
+    if args.extension:
+        params["extension"] = args.extension
+    data = api_get(f"{api_base(args)}/audio/?{urllib.parse.urlencode(params)}", args.timeout)
+    if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+        raise ApiError("Openverse 回應裡沒有 results 清單；稍後再試")
+    shown = []
+    skipped = {"licence": 0, "undetermined": 0, "no_credit": 0, "mature": 0, "no_file": 0, "length": 0}
+    for raw in data["results"]:
+        if not isinstance(raw, dict):
+            skipped["undetermined"] += 1
+            continue
+        rec = normalise(raw)
+        problem = licence_problem(rec, allowed)
+        if problem:
+            skipped[{"not-allowed": "licence", "no-credit": "no_credit"}.get(problem[0], "undetermined")] += 1
+            continue
+        if rec["mature"]:
+            skipped["mature"] += 1
+            continue
+        if not usable_url(rec["url"]) or not UUID_RE.match(rec["id"]):
+            skipped["no_file"] += 1
+            continue
+        if args.min_secs is not None or args.max_secs is not None:
+            d = rec["duration_s"]
+            if d is None or (args.min_secs is not None and d < args.min_secs) or (
+                    args.max_secs is not None and d > args.max_secs):
+                skipped["length"] += 1
+                continue
+        rec["license_label"] = licence_label(rec)
+        rec["license_version"] = resolved_version(rec)
+        rec["license_url"] = resolved_url(rec)
+        rec["credit_required"] = LICENCES[rec["license"]]["credit"]
+        rec["warnings"] = [WARNINGS[k] for k in licence_flags(rec["license"])]
+        shown.append(rec)
+    raw_warnings = data.get("warnings") if isinstance(data.get("warnings"), list) else []
+    api_warnings = [w for w in (clean_text(x.get("message") if isinstance(x, dict) else x) for x in raw_warnings) if w]
+    count = data.get("result_count") if isinstance(data.get("result_count"), int) else None
+    pages = data.get("page_count") if isinstance(data.get("page_count"), int) else None
+    if args.json:
+        print(json.dumps({"query": query, "page": args.page, "page_count": pages, "result_count": count,
+                          "licences": allowed, "results": shown, "skipped": skipped, "api_warnings": api_warnings},
+                         ensure_ascii=False, indent=2))
+        return EXIT_OK if shown else EXIT_FAIL
+    names = "、".join(LICENCES[c]["name"] for c in allowed)
+    print(f"Openverse「{query}」：約 {count if count is not None else '?'} 筆，第 {args.page}／{pages or '?'} 頁；"
+          f"授權只列 {names}。")
+    for w in api_warnings:
+        print(f"Openverse 提醒：{w}")
+    for i, rec in enumerate(shown, 1):
+        print(f"{i:2d}. {rec['title']} — {rec['creator']}")
+        print(f"    {rec['license_label']}（{credit_duty(rec['license'])}）｜{fmt_duration(rec['duration_s'])}｜"
+              f"{rec['provider'] or rec['source'] or '?'}｜{rec['filetype'] or '?'}")
+        print(f"    id：{rec['id']}")
+        print(f"    頁面：{rec['foreign_landing_url'] or '（沒有來源頁）'}")
+    labels = {"licence": "授權不在允許範圍", "undetermined": "授權判斷不出來或欄位互相矛盾",
+              "no_credit": "要署名卻沒有作者", "mature": "標成敏感內容", "no_file": "沒有可用的檔案網址或 id",
+              "length": "長度不符或未知"}
+    dropped = [f"{labels[k]} {v} 筆" for k, v in skipped.items() if v]
+    if dropped:
+        print("沒列出：" + "、".join(dropped) + "。")
+    seen_warn: list = []
+    for rec in shown:
+        for w in rec["warnings"]:
+            if w not in seen_warn:
+                seen_warn.append(w)
+    for w in seen_warn:
+        print(f"注意：{w}")
+    if not shown:
+        print("沒有可用的結果：換英文關鍵字、放寬 --length／--min-secs／--max-secs，或 --category any。")
+        return EXIT_FAIL
+    print("下一步：get <id> --out <資料夾> 只列出要下載的檔名、來源、大小與授權（不下載）；問過使用者、同意後再加 --yes。"
+          "用在公開作品前打開來源頁核對授權。")
+    return EXIT_OK
+
+
+def evaluation_status(args: argparse.Namespace, out: Path) -> tuple[Path | None, str | None]:
+    return tool_eval_gate.check(args.tool_evaluation, [out], ROUTE)
+
+
+def mismatch_stop(why: str, out: Path) -> int:
+    print(f"STOP：下載到的和計畫不符：{why}。已刪掉暫存檔，沒有放進 {out}。先不加 --yes 重跑一次看新的計畫，"
+          "把實際的來源與大小告訴使用者；使用者同意新的大小後，計畫加 --expect-bytes <bytes> 重跑，"
+          "再用它印出的新計畫碼加 --yes --approved-plan。")
+    return EXIT_MISMATCH
+
+
+def plan_code(rec: dict, out: Path, name: str, final_host: str, hosts: list, size: int | None,
+              args: argparse.Namespace) -> str:
+    """12 hex characters naming everything the person approves: change any of it and the code changes. Besides what
+    is downloaded, the flags that change what is allowed or checked are part of it (video or not, licence flags, the
+    tool evaluation used, the size cap, the API), so a flag added only at --yes time stops the run (exit 9)."""
+    evaluation = Path(args.tool_evaluation).expanduser().resolve() if args.tool_evaluation else None
+    use = {"not_for_video": bool(args.not_for_video), "allow_sa": bool(args.allow_sa),
+           "allow_nc": bool(args.allow_nc), "allow_nd": bool(args.allow_nd),
+           "tool_evaluation": str(evaluation) if evaluation else None, "max_mb": args.max_mb,
+           "api": api_base(args)}
+    facts = {"id": rec["id"].lower(), "out": str(out.resolve()), "file": name, "host": final_host, "via": hosts,
+             "bytes": size, "licence": [rec["license"], resolved_version(rec), resolved_url(rec)],
+             "title": rec["title"], "creator": rec["creator"], "attribution": rec["attribution"], "use": use}
+    return hashlib.sha256(json.dumps(facts, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:12]
+
+
+def cmd_get(args: argparse.Namespace) -> int:
+    if not UUID_RE.match(args.id or ""):
+        print("id 要是 Openverse 的 UUID（search 列出的 id，例如 8624ba61-57f1-4f98-8a85-ece206c319cf）")
+        return EXIT_USAGE
+    problem = finite_arg(args.max_mb, "--max-mb", 0, MAX_MB_LIMIT, low_open=True)
+    if problem:
+        print(problem)
+        return EXIT_USAGE
+    if args.expect_bytes is not None and args.expect_bytes <= 0:
+        print("--expect-bytes 要是正整數（使用者同意的檔案大小，單位 bytes）")
+        return EXIT_USAGE
+    if args.not_for_video and args.tool_evaluation:
+        print("--not-for-video 和 --tool-evaluation 不能一起給；這首曲子是影片的一步就拿掉 --not-for-video。")
+        return EXIT_USAGE
+    if args.approved_plan is not None and not PLAN_CODE_RE.match(args.approved_plan):
+        print("--approved-plan 要是計畫（不加 --yes 那次）最後印出的 12 碼計畫碼")
+        return EXIT_USAGE
+    if args.yes and not args.approved_plan:
+        print("STOP：--yes 要搭配 --approved-plan <計畫碼>。先不加 --yes 跑一次，把印出的計畫（檔名、來源主機、大小、"
+              "授權、署名）給使用者看；使用者同意後，照計畫最後一行加上 --yes --approved-plan <計畫碼>。沒有下載任何檔案。")
+        return EXIT_USAGE
+    if args.name and (Path(args.name).name != args.name or args.name in (".", "..") or "\\" in args.name):
+        print("--name 只給檔名（不含資料夾）")
+        return EXIT_USAGE
+    out = Path(args.out).expanduser()
+    if out.exists() and not out.is_dir():
+        print(f"--out 要是資料夾，{out} 是檔案")
+        return EXIT_USAGE
+    allowed = allowed_licences(args.allow_sa, args.allow_nc, args.allow_nd)
+    raw = api_get(f"{api_base(args)}/audio/{args.id.lower()}/?format=json", args.timeout)
+    if not isinstance(raw, dict):
+        raise ApiError("Openverse 回應格式不對（不是單筆紀錄）")
+    rec = normalise(raw)
+    if rec["id"].lower() != args.id.lower():
+        raise ApiError(f"Openverse 回的 id（{rec['id'] or '空白'}）和要的不一樣")
+    print(f"曲目：{rec['title']} — {rec['creator']}（Openverse {rec['id']}，{rec['provider'] or rec['source'] or '?'}）")
+    print(f"授權：{licence_label(rec)}  {resolved_url(rec)}".rstrip())
+    print(f"來源頁：{rec['foreign_landing_url'] or '（沒有）'}")
+    problem = licence_problem(rec, allowed)
+    if problem:
+        print(f"STOP：{problem[1]}。沒有下載任何檔案。")
+        return EXIT_LICENCE
+    if LICENCES[rec["license"]]["nd"] and not args.not_for_video:
+        print("STOP：ND（禁止改作）的曲子不能當影片素材：CC 把配上影像的音樂算成改作。只有私下試聽或當風格參考"
+              "（不是任何影片的一步）才加 --not-for-video 下載。沒有下載任何檔案。")
+        return EXIT_LICENCE
+    if rec["mature"]:
+        print("STOP：這筆被標成敏感內容（mature），不提供下載。沒有下載任何檔案。")
+        return EXIT_LICENCE
+    url = rec["url"]
+    if not usable_url(url):
+        print("STOP：這筆沒有可下載的 http(s) 檔案網址。沒有下載任何檔案。")
+        return EXIT_LICENCE
+    head = head_plan(url, args.timeout)
+    if head["refused"]:
+        print(f"STOP：{head['refused']}。沒有下載任何檔案。")
+        return EXIT_MISMATCH
+    if head["type"].startswith("text/") or head["type"] in NOT_AUDIO_TYPES:
+        print(f"STOP：檔案主機說這個網址是 {head['type']}，不是聲音檔（可能是登入頁或錯誤頁）。沒有下載任何檔案。")
+        return EXIT_NOT_AUDIO
+    final_host = url_host(head["final_url"])
+    plan_size = args.expect_bytes or head["size"] or rec["filesize"]
+    ext = pick_ext(rec, head["final_url"], head["type"]) or pick_ext(rec, url, None)
+    stem = safe_stem(re.sub(r"\.(%s)$" % "|".join(sorted(KNOWN_EXT)), "", args.name, flags=re.IGNORECASE)) \
+        if args.name else auto_stem(rec)
+    name = f"{stem}.{ext}" if ext else f"{stem}.<副檔名下載後依內容判斷>"
+    warns = [WARNINGS[k] for k in licence_flags(rec["license"])]
+    print(f"檔名：{name}")
+    print(f"存到：{out}")
+    via = [h for h in head["hosts"] if h != final_host]
+    print(f"來源主機：{final_host}" + (f"（由 {' → '.join(via)} 轉址）" if via else "")
+          + ("" if head["ok"] else "（主機沒回 HEAD：下載時只接受這個主機，不跟去別的主機）"))
+    print(f"大小：{fmt_size(plan_size)}" + ("（--expect-bytes）" if args.expect_bytes else ""))
+    if head["size"] and rec["filesize"] and head["size"] != rec["filesize"] and not args.expect_bytes:
+        print(f"注意：Openverse 紀錄寫 {rec['filesize']:,} bytes，檔案主機回 {head['size']:,} bytes；以主機為準。")
+    if rec["duration_s"] is not None:
+        print(f"長度：{fmt_duration(rec['duration_s'])}（下載後用 ffprobe 核對）")
+    print(f"署名（{credit_duty(rec['license'])}）：{rec['attribution']}")
+    for w in warns:
+        print(f"注意：{w}")
+    max_bytes = int(args.max_mb * 1_000_000)
+    if ext and (out / name).exists():
+        print(f"STOP：{out / name} 已經存在，不覆蓋。要換一份就用 --name 取別的名字，或先把舊檔移走。")
+        return EXIT_EXISTS
+    if plan_size and plan_size > max_bytes:
+        print(f"STOP：檔案 {fmt_size(plan_size)} 超過 --max-mb {args.max_mb:g}；真的需要就加大 --max-mb（先問使用者）。")
+        return EXIT_TOO_BIG
+    code = plan_code(rec, out, name, final_host, head["hosts"], plan_size, args)
+    if not args.yes:
+        if args.not_for_video:
+            print("工具評估：--not-for-video，不查 TOOL_EVALUATION.md。")
+        else:
+            path, why = evaluation_status(args, out)
+            print(f"工具評估：{'可用（' + str(path) + '）' if not why else '加 --yes 時會擋下：' + why}")
+        print(f"計畫碼：{code}")
+        print("還沒下載。先在對話裡問使用者，說清楚檔名、來源主機與大小（以及授權與署名）；使用者同意後，"
+              f"在同一個指令後面加：--yes --approved-plan {code}")
+        return EXIT_NEEDS_YES
+    if args.approved_plan != code:
+        print("STOP：這次查到的計畫和使用者同意的不一樣（來源主機、大小、檔名、存放位置、授權、署名，"
+              "或 --not-for-video、--allow-*、--tool-evaluation、--max-mb 這些旗標有變），"
+              "沒有下載任何檔案。先不加 --yes 重跑一次，把新的計畫給使用者看，使用者同意後用新的計畫碼。")
+        return EXIT_MISMATCH
+    if args.not_for_video:
+        print("[music] 不是影片工作的一步（--not-for-video）：不查 TOOL_EVALUATION.md。", flush=True)
+    else:
+        path, why = evaluation_status(args, out)
+        if why:
+            print(f"STOP：下載音樂庫曲子是影片素材的一步，第一次加 --yes 之前要有通過 validate_tool_evaluation.py 的 "
+                  f"TOOL_EVALUATION.md，而且 `{ROUTE}` 列是 selected 或 fallback（同一個專案已核准過的可以沿用）。"
+                  f"{why}。沒有下載任何檔案。")
+            return EXIT_NO_EVALUATION
+        print(f"[ok] 工具評估 {path} 通過驗證（`{ROUTE}` 可用）。", flush=True)
+    out.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".music-", suffix=".part", dir=str(out))
+    os.close(fd)
+    tmp = Path(tmp_name)
+    allowed_hosts = set(head["hosts"]) if head["ok"] else {url_host(url)}
+    try:
+        digest, total = hashlib.sha256(), 0
+        try:
+            resp, _ = open_url(url, timeout=args.timeout, allowed_hosts=allowed_hosts)
+            with resp, open(tmp, "wb") as fh:
+                got_url = resp.geturl()
+                got_type = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+                declared = (resp.headers.get("Content-Length") or "").strip()
+                if url_host(got_url) != final_host:
+                    raise Mismatch(f"檔案來自 {url_host(got_url)}，計畫是 {final_host}")
+                if plan_size and declared.isdigit() and int(declared) != plan_size:
+                    raise Mismatch(f"主機這次說 {int(declared):,} bytes，計畫是 {plan_size:,} bytes")
+                while True:
+                    chunk = resp.read(CHUNK)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise TooBig()
+                    digest.update(chunk)
+                    fh.write(chunk)
+        except Mismatch as err:
+            return mismatch_stop(str(err), out)
+        except TooBig:
+            print(f"STOP：下載超過 --max-mb {args.max_mb:g}，已停下並刪掉暫存檔。")
+            return EXIT_TOO_BIG
+        except urllib.error.HTTPError as err:
+            raise ApiError(http_error_message(err, f"檔案主機 {final_host} ")) from None
+        except urllib.error.URLError as err:
+            raise ApiError(network_message(err, f"檔案主機 {final_host} ", args.timeout)) from None
+        except (socket.timeout, TimeoutError) as err:
+            raise ApiError(network_message(err, f"檔案主機 {final_host} ", args.timeout)) from None
+        except (http.client.HTTPException, OSError, ValueError) as err:
+            raise ApiError(f"下載中斷（{err}）；稍後再試") from None
+        if declared.isdigit() and int(declared) != total:
+            raise ApiError(f"下載不完整：主機說 {int(declared):,} bytes，只收到 {total:,} bytes")
+        if plan_size and total != plan_size:
+            return mismatch_stop(f"計畫是 {plan_size:,} bytes，收到 {total:,} bytes", out)
+        if total == 0:
+            print("STOP：下載到的是空檔，不是聲音檔。")
+            return EXIT_NOT_AUDIO
+        kind = sniff(tmp)
+        checked = probe(tmp)
+        ok, summary = checked["ok"], checked["summary"]
+        if got_type.startswith("text/") or got_type in NOT_AUDIO_TYPES:
+            ok, summary = False, f"主機回的是 {got_type}，不是聲音檔"
+        if ok is None:
+            ok = kind is not None
+            summary = f"{summary}：{kind or '認不出是聲音檔'}"
+        if not ok:
+            print(f"STOP：下載到的不是聲音檔（{summary}）。已刪掉暫存檔，沒有放進 {out}。")
+            return EXIT_NOT_AUDIO
+        if rec["duration_s"] is not None and checked["duration"] is not None:
+            allowed_gap = max(DURATION_TOLERANCE_S, DURATION_TOLERANCE_SHARE * rec["duration_s"])
+            if abs(checked["duration"] - rec["duration_s"]) > allowed_gap:
+                return mismatch_stop(f"Openverse 說長 {rec['duration_s']:g} 秒，檔案只有 {checked['duration']:.1f} 秒"
+                                     "（可能沒下載完整或是別的檔）", out)
+        detected = kind or checked["ext"]
+        if not ext:
+            ext = detected or "audio"
+            name = f"{stem}.{ext}"
+        elif detected and detected != ext and {detected, ext} != {"m4a", "aac"}:
+            print(f"注意：內容其實是 {detected}，不是 Openverse 紀錄的 {ext}；副檔名改成 .{detected}。")
+            ext, name = detected, f"{stem}.{detected}"
+        dest = out / name
+        os.chmod(tmp, default_mode())
+        if not place_exclusive(tmp, dest):
+            print(f"STOP：{dest} 已經存在，不覆蓋。已刪掉暫存檔。")
+            return EXIT_EXISTS
+        placed = os.stat(dest)
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(tmp)
+    sha = digest.hexdigest()
+    info = LICENCES[rec["license"]]
+    entry = {
+        "file": name, "bytes": total, "sha256": sha, "openverse_id": rec["id"], "title": rec["title"],
+        "creator": rec["creator"], "creator_url": rec["creator_url"], "license": rec["license"],
+        "license_name": info["name"], "license_version": resolved_version(rec), "license_url": resolved_url(rec),
+        "credit_required": info["credit"], "share_alike": info["sa"], "non_commercial": info["nc"],
+        "no_derivatives": info["nd"], "warnings": warns, "foreign_landing_url": rec["foreign_landing_url"],
+        "attribution": rec["attribution"], "provider": rec["provider"], "source": rec["source"],
+        "file_url": got_url, "file_url_listed": url, "redirect_hosts": head["hosts"],
+        "duration_s": rec["duration_s"], "probed_duration_s": checked["duration"],
+        "not_for_video": bool(args.not_for_video), "retrieved": now_iso(),
+        "retrieved_via": f"Openverse API /v1/audio/{rec['id']}/",
+    }
+    try:
+        update_manifest(out, entry)
+    except (OSError, ValueError, ManifestBusy) as err:
+        with contextlib.suppress(OSError):
+            now = os.stat(dest)
+            if (now.st_dev, now.st_ino) == (placed.st_dev, placed.st_ino):
+                os.unlink(dest)
+        print(f"STOP：署名清單 {MANIFEST_JSON} 寫不進去（{err}），已把剛下載的 {dest.name} 移除，不留沒有出處的檔。"
+              "處理好之後重跑同一個指令。")
+        return EXIT_FAIL
+    print(f"[ok] 已下載：{dest}（{total:,} bytes，sha256 {sha[:16]}…）")
+    print(f"[ok] 聲音檢查：{summary}")
+    print(f"[ok] 出處與授權寫進 {out / MANIFEST_JSON} 與 {MANIFEST_MD}")
+    print(f"署名（{credit_duty(rec['license'])}）：{rec['attribution']}")
+    return EXIT_OK
+
+
+def cmd_sources(args: argparse.Namespace) -> int:
+    data = api_get(f"{api_base(args)}/audio/stats/?format=json", args.timeout)
+    if not isinstance(data, list):
+        raise ApiError("Openverse 來源清單的格式不對")
+    rows = [s for s in data if isinstance(s, dict) and clean_text(s.get("source_name"))]
+    if args.json:
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+        return EXIT_OK if rows else EXIT_FAIL
+    for s in rows:
+        count = s.get("media_count")
+        count = f"{count:,} 筆" if isinstance(count, int) and not isinstance(count, bool) else "筆數未知"
+        print(f"{clean_text(s['source_name'])}｜{clean_text(s.get('display_name'))}｜{count}｜"
+              f"{clean_text(s.get('source_url'))}")
+    print("search 加 --source <source_name>（可用逗號列多個）只找某個來源。")
+    return EXIT_OK if rows else EXIT_FAIL
+
+
+def build_parser(prog: str | None = None) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="cmd")
+
+    def common(p: argparse.ArgumentParser, licence_flags_too: bool = True) -> None:
+        p.add_argument("--api-base", help=f"API 位址（預設 {DEFAULT_BASE}，或環境變數 {BASE_ENV}）")
+        p.add_argument("--timeout", type=float, default=30.0, help=f"每個請求等幾秒（預設 30，最多 {MAX_TIMEOUT_S:g}）")
+        if licence_flags_too:
+            p.add_argument("--allow-sa", action="store_true",
+                           help="也收 CC BY-SA（用了的影片要用相同授權釋出），使用者接受才加")
+            p.add_argument("--allow-nc", action="store_true", help="也收非商業（NC）授權：只限不營利的作品")
+            p.add_argument("--allow-nd", action="store_true",
+                           help="也收禁止改作（ND）授權：不能放進影片，get 只在 --not-for-video 時下載")
+
+    p = sub.add_parser("search", help="搜尋 Openverse 的免費授權音樂（唯讀）")
+    p.add_argument("query", nargs="*", help="關鍵字（英文結果較多）")
+    p.add_argument("--category", choices=CATEGORIES, default="music", help="預設 music；any 不限類別")
+    p.add_argument("--length", help=f"Openverse 的長度分級：{', '.join(LENGTHS)}（逗號列多個）")
+    p.add_argument("--min-secs", type=float, help="最短秒數（在本機過濾，長度未知的會略過）")
+    p.add_argument("--max-secs", type=float, help="最長秒數（在本機過濾）")
+    p.add_argument("--source", help="只找這些來源（sources 列出的 source_name，逗號分隔）")
+    p.add_argument("--extension", help="只要這些副檔名，例如 mp3,flac")
+    p.add_argument("--page", type=int, default=1)
+    p.add_argument("--page-size", type=int, default=10, help=f"每頁幾筆（1–{MAX_PAGE_SIZE}）")
+    p.add_argument("--json", action="store_true")
+    common(p)
+    p.set_defaults(func=cmd_search)
+
+    p = sub.add_parser("get", help="下載一首（沒有 --yes 只列出要下載的內容）")
+    p.add_argument("id", help="Openverse id（search 列出的 UUID）")
+    p.add_argument("--out", required=True, help="存放的資料夾（例如專案的 assets/music）")
+    p.add_argument("--name", help="檔名（不含副檔名）；預設 曲名_作者_id 前 8 碼")
+    p.add_argument("--yes", action="store_true",
+                   help="使用者在對話裡同意這個計畫後才加，一定要和 --approved-plan 一起給")
+    p.add_argument("--approved-plan", help="使用者同意的那次計畫最後印出的 12 碼計畫碼；計畫變了就不下載（9）")
+    p.add_argument("--max-mb", type=float, default=DEFAULT_MAX_MB, help=f"超過就不下載（預設 {DEFAULT_MAX_MB:g}）")
+    p.add_argument("--expect-bytes", type=int,
+                   help="使用者同意的大小（bytes）；主機實際大小和計畫不同而使用者重新同意時才給")
+    p.add_argument("--tool-evaluation", help="專案的 TOOL_EVALUATION.md（或所在資料夾）；預設從 --out 往上找")
+    p.add_argument("--not-for-video", action="store_true",
+                   help="這首不是任何影片的一步：不查 TOOL_EVALUATION.md；ND 曲子只能這樣下載")
+    common(p)
+    p.set_defaults(func=cmd_get)
+
+    p = sub.add_parser("sources", help="Openverse 目前收錄的聲音來源（唯讀）")
+    p.add_argument("--json", action="store_true")
+    common(p, licence_flags_too=False)
+    p.set_defaults(func=cmd_sources)
+    return parser
+
+
+def main(argv: list[str] | None = None, prog: str | None = None) -> int:
+    parser = build_parser(prog)
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as exc:
+        return int(exc.code) if isinstance(exc.code, int) else EXIT_USAGE
+    if not getattr(args, "func", None):
+        parser.print_help()
+        return EXIT_USAGE
+    problem = finite_arg(args.timeout, "--timeout", 0, MAX_TIMEOUT_S, low_open=True)
+    if problem:
+        print(problem)
+        return EXIT_USAGE
+    try:
+        return args.func(args)
+    except ApiError as err:
+        print(f"錯誤：{err}")
+        return EXIT_FAIL
+    except KeyboardInterrupt:
+        print("中斷。")
+        return 130
+    except OSError as err:
+        print(f"錯誤：檔案系統或網路問題（{err}）")
+        return EXIT_FAIL
+    except Exception as err:   # never a traceback for the person; the message names the type for a bug report
+        print(f"錯誤：未預期的問題（{type(err).__name__}: {err}）；請回報這一行")
+        return EXIT_FAIL
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MUSIC_LIBRARY_PY_11C1292DE4
 
 # media-asset-kit/scripts/pron_rules.json
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/pron_rules.json")"
@@ -12551,8 +14013,9 @@ an already named tool may reuse the project's approved evaluation, so this does 
 looks for the project's file (or takes --tool-evaluation), validates it with the shared validator, and checks that the
 row for the route about to be used is `selected` or `fallback`.
 
-Used by minimax_h3.py (run / regen with --yes) and kie_suno.py (submit / replace with --yes). Estimates and dry runs
-are not gated. Standard library only.
+Used by minimax_h3.py (run / regen with --yes), kie_suno.py (submit / replace with --yes) and music_library.py
+(`get --yes`, route `asset-music-library`; it calls check() and prints its own message, since that download neither
+spends money nor uploads). Estimates, dry runs and plans are not gated. Standard library only.
 """
 from __future__ import annotations
 
@@ -16059,6 +17522,1159 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_KIE_VIDEO_PY_3652066D34
 
+# media-asset-kit/tests/test_music_library.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_music_library.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_music_library.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_MUSIC_LIBRARY_PY_8949A67BA3'
+"""music_library.py (free-licence music through the Openverse audio API), always against a local http.server mock,
+never the real API or a real file host: the numbered search list and its licence filter (CC0 / PDM / CC BY by
+default, BY-SA, NC and ND only by flag; retired, contradictory or undeterminable licences never), HTTP 429 /
+timeout / bad JSON / odd numbers as clear messages with a non-zero exit, `get` without --yes only planning (HEAD
+only, redirects resolved), `get --yes` with tiny generated WAVs, size / length / redirect checks against the plan,
+the audio check with and without ffprobe, never overwriting (hard link and the exclusive-create fallback), the
+credits manifest that never drops an entry, its lock and its rollback, and file permissions that follow the umask.
+Each test names the review finding it guards (2026-12-18 review, findings 1-20 and mutations M1-M5)."""
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import io
+import json
+import math
+import os
+import re
+import shutil
+import stat
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.parse
+import wave
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import media_kit as kit  # noqa: E402
+import music_library as ml  # noqa: E402
+import tool_eval_gate  # noqa: E402
+
+validator = tool_eval_gate._load_validator()
+HTML_PAGE = b"<!DOCTYPE html><html><body>Sign in to download</body></html>"
+UTF16_PAGE = "\ufeff<html><body>Sign in</body></html>".encode("utf-16-le")
+MISSING_ID = "ffffffff-0000-4000-8000-ffffffffffff"
+
+
+def tiny_wav(frames: int = 800) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(b"".join(struct.pack("<h", int(6000 * math.sin(i / 6))) for i in range(frames)))
+    return buf.getvalue()
+
+
+WAV = tiny_wav()                 # 0.1 s, 1,644 bytes
+WAV2 = tiny_wav(1600)            # 0.2 s, a different size for the plan-changed tests
+BIG_WAV = tiny_wav(150000)       # 18.75 s, about 300 KB
+KEYS = ["cc0", "by", "pdm", "sa", "nc", "ncsa", "nd", "ncnd", "sampling", "unknown", "mature", "nofile",
+        "noversion", "short", "html", "noext", "mislabel", "mismatchurl", "mismatchattr", "badversion", "nourl",
+        "urlonly", "noncc", "nocreator", "cc0anon", "hostless", "badipv6", "sizenote", "truncated", "sizewrong",
+        "durlie", "unicode", "redir", "switch", "utf16", "wavtext", "htmlhead", "video", "m4a", "nolength", "lying",
+        "race", "slash", "inject", "long1", "long2", "bidi", "emoji", "hugesize", "changing", "changinghost", "urlmismatchonly"]
+ID = {k: f"{i:08x}-0000-4000-8000-{i:012x}" for i, k in enumerate(KEYS, start=1)}
+SEARCH_KEYS = ["cc0", "by", "pdm", "sa", "nc", "ncsa", "nd", "ncnd", "sampling", "unknown", "mature", "nofile",
+               "noversion", "short", "mismatchurl", "nocreator", "hostless"]
+
+
+def title(key: str) -> str:
+    return f"Song_{key}_"        # trailing underscore: "Song_nc_" is not part of "Song_ncsa_"
+
+
+def record(base: str, key: str, licence: str = "by", version: str = "4.0", url: str = "/files/good.wav",
+           duration: int | None = 100, filetype: str | None = "wav", **over) -> dict:
+    name = ml.LICENCES[licence]["name"] if licence in ml.LICENCES else licence
+    lurl = ml.canonical_licence_url(licence, version) if licence and version else ""
+    rec = {"id": ID[key], "title": title(key), "creator": f"Artist {key}", "creator_url": "https://example.org/a",
+           "license": licence, "license_version": version, "license_url": lurl, "provider": "jamendo",
+           "source": "jamendo", "category": "music", "filetype": filetype, "filesize": None, "duration": duration,
+           "url": (base + url) if url.startswith("/") else url, "foreign_landing_url": f"https://example.org/track/{key}",
+           "attribution": f"\"{title(key)}\" by Artist {key} is licensed under {name} {version}.", "mature": False}
+    rec.update(over)
+    return rec
+
+
+def build_records(base: str, port: int) -> dict:
+    r = {
+        "cc0": record(base, "cc0", "cc0", "1.0"),
+        "by": record(base, "by"),
+        "pdm": record(base, "pdm", "pdm", "1.0", duration=151000),
+        "sa": record(base, "sa", "by-sa", "3.0"),
+        "nc": record(base, "nc", "by-nc"),
+        "ncsa": record(base, "ncsa", "by-nc-sa", "3.0"),
+        "nd": record(base, "nd", "by-nd"),
+        "ncnd": record(base, "ncnd", "by-nc-nd"),
+        "sampling": record(base, "sampling", "sampling+", "1.0",
+                           license_url="https://creativecommons.org/licenses/sampling+/1.0/"),
+        "unknown": record(base, "unknown", "weird-licence", "1.0"),
+        "mature": record(base, "mature", mature=True),
+        "nofile": record(base, "nofile", "cc0", "1.0", url=""),
+        "noversion": record(base, "noversion", version="", license_url="", attribution=""),
+        "short": record(base, "short", "cc0", "1.0", duration=45000),
+        "html": record(base, "html", "cc0", "1.0", url="/files/notaudio.wav"),
+        "noext": record(base, "noext", "cc0", "1.0", url="/files/track", filetype=None),
+        "mislabel": record(base, "mislabel", "cc0", "1.0", filetype="mp32"),
+        # finding 1: code, version, URL and attribution must agree
+        "mismatchurl": record(base, "mismatchurl", license_url="https://creativecommons.org/licenses/by-nc-nd/4.0/",
+                              attribution="\"x\" by y is licensed under CC BY-NC-ND 4.0."),
+        "mismatchattr": record(base, "mismatchattr", attribution="\"x\" by y is licensed under CC BY-NC-ND 4.0."),
+        # only the licence URL disagrees; the attribution names CC BY 4.0 like the code
+        "urlmismatchonly": record(base, "urlmismatchonly",
+                                  license_url="https://creativecommons.org/licenses/by-nc-nd/4.0/",
+                                  attribution="\"x\" by y is licensed under CC BY 4.0."),
+        "badversion": record(base, "badversion", version="?", license_url=""),
+        "nourl": record(base, "nourl", license_url=""),
+        "urlonly": record(base, "urlonly", version="", attribution="",
+                          license_url="https://creativecommons.org/licenses/by/4.0/"),
+        "noncc": record(base, "noncc", license_url="https://example.com/my-own-licence"),
+        # finding 18: a credit needs a creator
+        "nocreator": record(base, "nocreator", creator=None, title=None, attribution=None),
+        "cc0anon": record(base, "cc0anon", "cc0", "1.0", creator=None, attribution=None),
+        # finding 8
+        "hostless": record(base, "hostless", "cc0", "1.0", url="http:///nohost.wav"),
+        "badipv6": record(base, "badipv6", url="http://[bad/x.wav"),
+        # finding 2
+        "sizenote": record(base, "sizenote", url="/files/bigfile.wav", filesize=1000, duration=18750),
+        "truncated": record(base, "truncated", url="/files/truncated.wav", filesize=len(BIG_WAV), duration=18750),
+        "sizewrong": record(base, "sizewrong", url="/files/nolength-small.wav", filesize=999),
+        "durlie": record(base, "durlie", duration=120000),
+        # finding 5
+        "unicode": record(base, "unicode", url="/files/música.wav"),
+        # finding 9
+        "redir": record(base, "redir", url="/files/redirect-other"),
+        "switch": record(base, "switch", url="/files/redirect-switch"),
+        # finding 10 and M4
+        "utf16": record(base, "utf16", url="/files/utf16", filetype="mp3"),
+        "wavtext": record(base, "wavtext", url="/files/wav-as-text"),
+        "htmlhead": record(base, "htmlhead", url="/files/html-everywhere"),
+        "video": record(base, "video", url="/files/video.mp4", filetype="m4a", duration=None),
+        "m4a": record(base, "m4a", url="/files/audio.m4a", filetype="m4a", duration=None),
+        # M1, M3, M2
+        "nolength": record(base, "nolength", url="/files/nolength.wav", duration=None),
+        "lying": record(base, "lying", url="/files/lying.wav", duration=None),
+        "race": record(base, "race", url="/files/race.wav"),
+        # M5, findings 12, 13, 19, 20, 7
+        "slash": record(base, "slash", title="AC/DC Live"),
+        "inject": record(base, "inject", title="Line1\rInjected | x",
+                         attribution="\"A\" by B is licensed under CC BY 4.0.\n- `fake.wav`（不必署名）：forged"),
+        "long1": record(base, "long1", title="A" * 100),
+        "long2": record(base, "long2", title="A" * 100),
+        "bidi": record(base, "bidi", title="evil\u202egpj.wav\x7fend"),
+        "emoji": record(base, "emoji", title="\U0001F3B5" * 90),
+        "hugesize": record(base, "hugesize", filesize=10 ** 400),
+        # review 2, MEDIUM-3: the plan the person approved must still hold when --yes runs
+        "changing": record(base, "changing", url="/files/changing.wav"),
+        "changinghost": record(base, "changinghost", url="/files/changing-host"),
+    }
+    return r
+
+
+def make_media(tmp: Path) -> dict:
+    """A short MP4 with a video track and an audio-only M4A, when ffmpeg is here (else empty)."""
+    exe = shutil.which("ffmpeg")
+    if not exe:
+        return {}
+    out = {}
+    for name, args in (("video.mp4", ["-f", "lavfi", "-i", "color=c=black:s=64x64:d=0.5", "-f", "lavfi", "-i",
+                                      "sine=d=0.5", "-shortest", "-c:v", "mpeg4", "-c:a", "aac"]),
+                       ("audio.m4a", ["-f", "lavfi", "-i", "sine=d=0.5", "-c:a", "aac"])):
+        path = tmp / name
+        run = subprocess.run([exe, "-hide_banner", "-loglevel", "error", "-y", *args, str(path)],
+                             capture_output=True, timeout=120)
+        if run.returncode == 0 and path.is_file():
+            out[name] = path.read_bytes()
+    return out
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def send(self, code: int, body: bytes, ctype: str = "application/json", headers: dict | None = None,
+             head: bool = False, length=True) -> None:
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        if length is True:
+            self.send_header("Content-Length", str(len(body)))
+        elif length:
+            self.send_header("Content-Length", str(length))
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
+        self.end_headers()
+        if not head:
+            self.wfile.write(body)
+
+    def redirect(self, target: str) -> None:
+        self.send_response(302)
+        self.send_header("Location", target)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def do_HEAD(self):
+        self.route(head=True)
+
+    def do_GET(self):
+        self.route(head=False)
+
+    def route(self, head: bool) -> None:
+        srv = self.server
+        parsed = urllib.parse.urlparse(self.path)
+        path = urllib.parse.unquote(parsed.path)
+        qs = {k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()}
+        srv.log.append({"method": self.command, "host": self.headers.get("Host", ""), "path": path, "query": qs,
+                        "ua": self.headers.get("User-Agent", "")})
+        local = f"http://localhost:{srv.server_address[1]}"
+        try:
+            if path == "/v1/audio/":
+                q = qs.get("q", "")
+                if q == "ratelimit":
+                    return self.send(429, b'{"detail": "Request was throttled."}',
+                                     headers={"Retry-After": "7", "X-RateLimit-Limit-anon_burst": "100/min"})
+                if q == "badjson":
+                    return self.send(200, HTML_PAGE, "text/html")
+                if q == "slow":
+                    time.sleep(1.5)
+                    return self.send(200, b'{"results": []}')
+                if q == "nothing":
+                    return self.send(200, b'{"result_count": 0, "page_count": 0, "results": []}')
+                if q in srv.raw_bodies:
+                    return self.send(200, srv.raw_bodies[q])
+                body = {"result_count": 123, "page_count": 7, "page_size": 20, "page": 1,
+                        "results": [srv.records[k] for k in SEARCH_KEYS]}
+                return self.send(200, json.dumps(body).encode())
+            if path == "/v1/audio/stats/":
+                return self.send(200, json.dumps([{"source_name": "jamendo", "display_name": "Jamendo",
+                                                   "media_count": 644711,
+                                                   "source_url": "https://www.jamendo.com"}]).encode())
+            m = re.fullmatch(r"/v1/audio/([0-9a-f-]{36})/", path)
+            if m:
+                if m.group(1) in srv.raw_details:
+                    return self.send(200, srv.raw_details[m.group(1)])
+                for rec in srv.records.values():
+                    if rec["id"] == m.group(1):
+                        if rec["id"] == ID["changing"] and srv.variant == 2:
+                            rec = dict(rec, attribution=rec["attribution"] + " Credit wording updated.")
+                        return self.send(200, json.dumps(rec).encode())
+                return self.send(404, b'{"detail": "Not found."}')
+            if path == "/files/notaudio.wav":     # a sign-in page served under an audio name and type
+                return self.send(200, HTML_PAGE, "audio/wav", head=head)
+            if path == "/files/track":
+                return self.send(200, WAV, "audio/x-wav", head=head)
+            if path == "/files/bigfile.wav":
+                return self.send(200, BIG_WAV, "audio/wav", head=head)
+            if path == "/files/truncated.wav":    # half the file, no Content-Length, connection closed
+                return self.send(200, BIG_WAV[: len(BIG_WAV) // 2], "audio/wav", head=head, length=None)
+            if path == "/files/nolength-small.wav":
+                return self.send(200, WAV, "audio/wav", head=head, length=None)
+            if path == "/files/nolength.wav":     # bigger than a small --max-mb, size never announced
+                return self.send(200, BIG_WAV, "audio/wav", head=head, length=None)
+            if path == "/files/lying.wav":        # HEAD says nothing; GET announces 3x the body
+                if head:
+                    return self.send(200, b"", "audio/wav", head=True, length=None)
+                return self.send(200, WAV, "audio/wav", length=len(WAV) * 3)
+            if path == "/files/redirect-other":
+                return self.redirect(f"{local}/files/good.wav")
+            if path == "/files/redirect-switch":  # the plan sees localhost, the download is sent elsewhere
+                port = srv.server_address[1]
+                return self.redirect(f"{local}/files/good.wav" if head else f"http://127.0.0.2:{port}/files/good.wav")
+            if path == "/files/utf16":
+                return self.send(200, UTF16_PAGE, "audio/mpeg", head=head)
+            if path == "/files/wav-as-text":      # HEAD looks fine, GET says text/html
+                return self.send(200, WAV, "audio/wav" if head else "text/html", head=head)
+            if path == "/files/html-everywhere":
+                return self.send(200, HTML_PAGE, "text/html; charset=utf-8", head=head)
+            if path in ("/files/video.mp4", "/files/audio.m4a"):
+                return self.send(200, srv.media.get(path.rsplit("/", 1)[1], b""), "audio/mp4", head=head)
+            if path == "/files/changing.wav":
+                return self.send(200, WAV2 if srv.variant == 1 else WAV, "audio/wav", head=head)
+            if path == "/files/changing-host":
+                if srv.variant == 1:
+                    return self.send(200, WAV, "audio/wav", head=head)
+                return self.redirect(f"{local}/files/good.wav")
+            if path == "/files/race.wav" and not head and srv.race_target:
+                srv.race_target.write_bytes(b"existing file written while the download ran")
+            if path.startswith("/files/"):
+                return self.send(200, WAV, "audio/wav", head=head)
+            return self.send(404, b"not found", "text/plain")
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+
+class Base(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.media_dir = tempfile.TemporaryDirectory()
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        cls.server.daemon_threads = True
+        port = cls.server.server_address[1]
+        cls.base = f"http://127.0.0.1:{port}"
+        cls.server.records = build_records(cls.base, port)
+        cls.server.raw_bodies, cls.server.raw_details = {}, {}
+        cls.server.media = make_media(Path(cls.media_dir.name))
+        cls.server.race_target = None
+        cls.server.variant = 0
+        cls.server.log = []
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.media_dir.cleanup()
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        env = mock.patch.dict(os.environ, {ml.BASE_ENV: self.base + "/v1", "NO_PROXY": "*", "no_proxy": "*"})
+        env.start()
+        self.addCleanup(env.stop)
+        # tool_eval_gate never looks at or above the home folder: keep every lookup inside this test's folder
+        home = mock.patch.object(Path, "home", return_value=self.root / "home")
+        home.start()
+        self.addCleanup(home.stop)
+        self.server.log.clear()
+        self.server.race_target = None
+        self.server.variant = 0
+        self.out = self.root / "proj" / "assets" / "music"
+
+    def run_ml(self, *argv):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            code = ml.main([str(a) for a in argv])
+        out = buf.getvalue()
+        self.assertNotIn("Traceback", out)
+        self.assertNotIn("未預期的問題", out)
+        return code, out
+
+    def approved(self, *argv):
+        """The real two-step flow: the plan (no --yes), then the same command with --yes --approved-plan <code>.
+        Returns the plan's result when the plan itself stops."""
+        code, out = self.run_ml(*argv)
+        if code != 3:
+            return code, out
+        m = re.search(r"--yes --approved-plan ([0-9a-f]{12})", out)
+        self.assertIsNotNone(m, out)
+        return self.run_ml(*argv, "--yes", "--approved-plan", m.group(1))
+
+    def plan_code(self, *argv) -> str:
+        code, out = self.run_ml(*argv)
+        self.assertEqual(code, 3, out)
+        return re.search(r"計畫碼：([0-9a-f]{12})", out).group(1)
+
+    def get_yes(self, key, *extra):
+        return self.approved("get", ID[key], "--out", self.out, "--not-for-video", *extra)
+
+    def file_requests(self, method: str = "GET") -> list:
+        return [e for e in self.server.log if e["path"].startswith("/files/") and e["method"] == method]
+
+    def shown(self, out: str) -> set:
+        return {k for k in KEYS if title(k) in out}
+
+    def manifest(self) -> dict:
+        return json.loads((self.out / ml.MANIFEST_JSON).read_text(encoding="utf-8"))
+
+    def audio_files(self) -> list:
+        return sorted(p for p in self.out.iterdir() if not p.name.startswith(".") and not p.name.startswith(
+            ("music_credits", "MUSIC_CREDITS"))) if self.out.exists() else []
+
+    def assert_nothing_kept(self):
+        self.assertEqual(self.audio_files(), [])
+        if self.out.exists():
+            self.assertEqual([p.name for p in self.out.glob(".music-*")], [])
+            self.assertFalse((self.out / ml.MANIFEST_JSON).exists())
+
+
+class Search(Base):
+    def test_search_lists_only_safe_licences_by_default(self):
+        code, out = self.run_ml("search", "calm", "piano")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.shown(out), {"cc0", "by", "pdm", "short"})
+        self.assertRegex(out, r"(?m)^ 1\. Song_cc0_ — Artist cc0$")
+        for text in ("CC0 1.0", "CC BY 4.0", "Public Domain Mark 1.0", "2:31", "0:45", "jamendo", ID["by"],
+                     "https://example.org/track/by", "要署名"):
+            self.assertIn(text, out)
+        self.assertIn("授權不在允許範圍 5 筆", out)
+        self.assertIn("授權判斷不出來或欄位互相矛盾 4 筆", out)
+        self.assertIn("要署名卻沒有作者 1 筆", out)
+        self.assertIn("標成敏感內容 1 筆", out)
+        self.assertIn("沒有可用的檔案網址或 id 2 筆", out)
+        q = self.server.log[-1]["query"]
+        self.assertEqual((q["q"], q["license"], q["category"], q["mature"], q["page_size"]),
+                         ("calm piano", "cc0,pdm,by", "music", "false", "10"))
+
+    def test_search_json(self):
+        code, out = self.run_ml("search", "calm", "--json", "--page-size", "20")
+        self.assertEqual(code, 0, out)
+        data = json.loads(out)
+        self.assertEqual(data["licences"], ["cc0", "pdm", "by"])
+        self.assertEqual({r["license"] for r in data["results"]}, {"cc0", "pdm", "by"})
+        self.assertEqual(data["skipped"], {"licence": 5, "undetermined": 4, "no_credit": 1, "mature": 1,
+                                           "no_file": 2, "length": 0})
+        for r in data["results"]:
+            for key in ("id", "title", "creator", "license_label", "license_url", "duration_s", "provider",
+                        "foreign_landing_url", "attribution", "url", "credit_required", "warnings"):
+                self.assertIn(key, r)
+        self.assertEqual(self.server.log[-1]["query"]["page_size"], "20")
+
+    def test_share_alike_only_with_flag_and_warns(self):
+        code, out = self.run_ml("search", "calm", "--allow-sa")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.shown(out), {"cc0", "by", "pdm", "short", "sa"})
+        self.assertIn("CC BY-SA 3.0", out)
+        self.assertIn("相同方式分享（SA）", out)
+        self.assertEqual(self.server.log[-1]["query"]["license"], "cc0,pdm,by,by-sa")
+
+    def test_nc_and_nd_only_with_flags_and_warn(self):
+        code, out = self.run_ml("search", "calm", "--allow-nc")
+        self.assertEqual(self.shown(out), {"cc0", "by", "pdm", "short", "nc"})
+        self.assertIn("非商業（NC）", out)
+        self.assertEqual(self.server.log[-1]["query"]["license"], "cc0,pdm,by,by-nc")
+        _, out = self.run_ml("search", "calm", "--allow-nc", "--allow-sa")
+        self.assertEqual(self.shown(out), {"cc0", "by", "pdm", "short", "nc", "sa", "ncsa"})
+        _, out = self.run_ml("search", "calm", "--allow-nd")
+        self.assertEqual(self.shown(out), {"cc0", "by", "pdm", "short", "nd"})
+        self.assertIn("禁止改作（ND）", out)
+        code, out = self.run_ml("search", "calm", "--allow-nc", "--allow-nd", "--allow-sa")
+        self.assertEqual(code, 0)
+        # retired Sampling+, an unknown or contradictory licence, one with no version or URL, no creator: never
+        self.assertEqual(self.shown(out), {"cc0", "by", "pdm", "short", "sa", "nc", "ncsa", "nd", "ncnd"})
+        self.assertEqual(self.server.log[-1]["query"]["license"], "cc0,pdm,by,by-sa,by-nc,by-nc-sa,by-nd,by-nc-nd")
+
+    def test_length_filter_is_local(self):
+        code, out = self.run_ml("search", "calm", "--min-secs", "30", "--max-secs", "60", "--length", "shortest,short")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.shown(out), {"short"})
+        self.assertIn("長度不符或未知 3 筆", out)
+        self.assertEqual(self.server.log[-1]["query"]["length"], "shortest,short")
+        self.assertEqual(self.run_ml("search", "calm", "--length", "huge")[0], 2)
+        self.assertEqual(self.run_ml("search", "calm", "--page-size", "21")[0], 2)
+
+    def test_rate_limit_is_a_clear_message(self):
+        code, out = self.run_ml("search", "ratelimit")
+        self.assertEqual(code, 1)
+        self.assertIn("HTTP 429", out)
+        self.assertIn("等 7 秒", out)
+        self.assertIn("anon_burst 100/min", out)
+
+    def test_bad_json_and_timeout_are_clear_messages(self):
+        code, out = self.run_ml("search", "badjson")
+        self.assertEqual(code, 1)
+        self.assertIn("不是 JSON", out)
+        code, out = self.run_ml("search", "slow", "--timeout", "0.3")
+        self.assertEqual(code, 1)
+        self.assertIn("逾時", out)
+
+    def test_no_results_and_unreachable_api(self):
+        code, out = self.run_ml("search", "nothing")
+        self.assertEqual(code, 1)
+        self.assertIn("沒有可用的結果", out)
+        code, out = self.run_ml("search", "calm", "--api-base", "http://127.0.0.1:9/v1", "--timeout", "2")
+        self.assertEqual(code, 1)
+        self.assertIn("Openverse", out)
+
+    def test_odd_numbers_and_shapes_never_crash(self):
+        """Finding 7: 1e400, NaN, a 401-digit integer, `warnings: 5`, `mature: "true"`."""
+        rid = ID["by"]
+        base = ('{"id": "%s", "title": "Odd", "creator": "C", "license": "by", "license_version": "4.0", '
+                '"url": "%s/files/good.wav"' % (rid, self.base))
+        self.server.raw_bodies.update({
+            "inf_size": ('{"results": [%s, "filesize": 1e400, "duration": 1000}]}' % base).encode(),
+            "nan_dur": ('{"results": [%s, "duration": NaN}]}' % base).encode(),
+            "huge_dur": ('{"results": [%s, "duration": 1%s}]}' % (base, "0" * 400)).encode(),
+            "warn_int": ('{"results": [%s, "duration": 1000}], "warnings": 5}' % base).encode(),
+            "mature_str": ('{"results": [%s, "duration": 1000, "mature": "true"}]}' % base).encode(),
+        })
+        for q, shown in (("inf_size", True), ("nan_dur", True), ("huge_dur", True), ("warn_int", True),
+                         ("mature_str", False)):
+            code, out = self.run_ml("search", q)
+            self.assertEqual(code, 0 if shown else 1, (q, out))
+            self.assertEqual("Odd" in out, shown, (q, out))
+        self.assertIn("長度未知", self.run_ml("search", "nan_dur")[1])
+        self.assertIsNone(ml.normalise({"filesize": 1e400, "duration": float("nan")})["filesize"])
+        self.assertIsNone(ml.normalise({"duration": 10 ** 400})["duration_s"])
+        self.assertTrue(ml.normalise({"mature": "true"})["mature"])
+        self.assertFalse(ml.normalise({"mature": False})["mature"])
+        code, out = self.run_ml("get", ID["hugesize"], "--out", self.out, "--not-for-video")
+        self.assertEqual(code, 3, out)
+        self.assertIn(f"{len(WAV):,} bytes", out)      # the size the host reports, not 10**400
+
+    def test_api_answers_are_capped_and_deep_nesting_is_refused(self):
+        """Finding 15."""
+        self.server.raw_bodies["deep"] = b'{"results": ' + b"[" * 100000 + b"]" * 100000 + b"}"
+        code, out = self.run_ml("search", "deep")
+        self.assertEqual(code, 1)
+        self.assertIn("Openverse", out)
+        with mock.patch.object(ml, "MAX_API_BYTES", 50):
+            code, out = self.run_ml("search", "calm")
+        self.assertEqual(code, 1)
+        self.assertIn("超過", out)
+
+    def test_requests_carry_only_the_generic_user_agent(self):
+        self.run_ml("search", "calm")
+        self.get_yes("by")
+        self.assertTrue(self.server.log)
+        for entry in self.server.log:
+            self.assertEqual(entry["ua"], ml.USER_AGENT)
+        self.assertNotIn("@", ml.USER_AGENT)
+
+    def test_sources(self):
+        code, out = self.run_ml("sources")
+        self.assertEqual(code, 0, out)
+        self.assertIn("jamendo｜Jamendo｜644,711 筆", out)
+
+    def test_bad_arguments_exit_2(self):
+        """Finding 14."""
+        self.assertEqual(self.run_ml("search", "x", "--timeout", "nan")[0], 2)
+        self.assertEqual(self.run_ml("search", "x", "--timeout", "0")[0], 2)
+        self.assertEqual(self.run_ml("search", "x", "--min-secs", "nan")[0], 2)
+        self.assertEqual(self.run_ml("get", ID["by"], "--out", self.out, "--max-mb", "nan")[0], 2)
+        self.assertEqual(self.run_ml("get", ID["by"], "--out", self.out, "--max-mb", "inf")[0], 2)
+        self.assertEqual(self.run_ml("get", ID["by"], "--out", self.out, "--expect-bytes", "0")[0], 2)
+        a_file = self.root / "outfile"
+        a_file.write_text("I am a file", encoding="utf-8")
+        for extra in ((), ("--yes", "--approved-plan", "0" * 12)):
+            code, out = self.run_ml("get", ID["by"], "--out", a_file, "--not-for-video", *extra)
+            self.assertEqual(code, 2, out)
+        self.assertEqual(a_file.read_text(encoding="utf-8"), "I am a file")
+
+
+class Licences(Base):
+    def test_contradictory_or_unreadable_licence_fields_are_refused(self):
+        """Finding 1: code, version, URL and the attribution's licence must agree."""
+        for key in ("mismatchurl", "urlmismatchonly", "mismatchattr", "badversion", "noncc", "unknown", "sampling",
+                    "noversion"):
+            code, out = self.get_yes(key, "--allow-sa", "--allow-nc", "--allow-nd")
+            self.assertEqual(code, 4, (key, out))
+            self.assertIn("沒有下載任何檔案", out)
+        self.assertIn("對不上", self.get_yes("mismatchurl")[1])
+        self.assertIn("條款網址卻是", self.get_yes("urlmismatchonly")[1])
+        self.assertIn("署名句", self.get_yes("mismatchattr")[1])
+        self.assertIn("看不懂", self.get_yes("badversion")[1])
+        self.assertFalse(self.out.exists())
+        self.assertEqual(self.file_requests("GET") + self.file_requests("HEAD"), [])
+
+    def test_version_or_url_alone_is_enough_when_consistent(self):
+        code, out = self.get_yes("nourl")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.manifest()["tracks"][0]["license_url"], "https://creativecommons.org/licenses/by/4.0/")
+        code, out = self.get_yes("urlonly")
+        self.assertEqual(code, 0, out)
+        self.assertIn("CC BY 4.0", out)
+        self.assertEqual(self.manifest()["tracks"][1]["license_version"], "4.0")
+
+    def test_attribution_parser(self):
+        self.assertEqual(ml.attribution_licences('"A licensed under moon" by B is licensed under CC BY 4.0'),
+                         [("by", "4.0")])
+        self.assertEqual(ml.attribution_licences('"x" by y is marked with CC0 1.0. To view the terms, visit '
+                                                 'https://creativecommons.org/publicdomain/zero/1.0/?ref=openverse.'),
+                         [("cc0", "1.0"), ("cc0", "1.0")])
+        self.assertEqual(ml.parse_cc_url("https://creativecommons.org/licenses/by/3.0/us/"), ("by", "3.0"))
+        self.assertIsNone(ml.parse_cc_url("https://example.com/licenses/by/4.0/"))
+
+    def test_by_licence_without_creator_is_refused_but_cc0_is_fine(self):
+        """Finding 18."""
+        code, out = self.get_yes("nocreator")
+        self.assertEqual(code, 4, out)
+        self.assertIn("沒有作者", out)
+        code, out = self.get_yes("cc0anon")
+        self.assertEqual(code, 0, out)
+
+    def test_flagged_licences_need_their_flag(self):
+        code, out = self.get_yes("sa")
+        self.assertEqual(code, 4, out)
+        self.assertIn("--allow-sa", out)
+        code, out = self.get_yes("ncnd", "--allow-nc")
+        self.assertEqual(code, 4, out)
+        self.assertIn("--allow-nd", out)
+        code, out = self.get_yes("sa", "--allow-sa")
+        self.assertEqual(code, 0, out)
+        track = self.manifest()["tracks"][0]
+        self.assertTrue(track["share_alike"])
+        self.assertIn("相同方式分享", (self.out / ml.MANIFEST_MD).read_text(encoding="utf-8"))
+
+    def test_nd_only_with_not_for_video(self):
+        """Finding 4: an ND track never lands in a video project, even with a valid evaluation."""
+        self.write_evaluation("selected")
+        code, out = self.run_ml("get", ID["nd"], "--out", self.out, "--allow-nd")
+        self.assertEqual(code, 4, out)
+        code, out = self.run_ml("get", ID["nd"], "--out", self.out, "--allow-nd", "--yes", "--approved-plan", "0" * 12)
+        self.assertEqual(code, 4, out)
+        self.assertIn("--not-for-video", out)
+        self.assert_nothing_kept()
+        code, out = self.approved("get", ID["nd"], "--out", self.out, "--allow-nd", "--not-for-video")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(self.manifest()["tracks"][0]["not_for_video"])
+
+    def test_mature_and_fileless_records_are_refused(self):
+        self.assertEqual(self.get_yes("mature")[0], 4)
+        self.assertEqual(self.get_yes("nofile")[0], 4)
+
+    def test_bad_urls_never_crash(self):
+        """Finding 8."""
+        code, out = self.run_ml("get", ID["badipv6"], "--out", self.out, "--not-for-video")
+        self.assertEqual(code, 4, out)
+        self.assertEqual(self.run_ml("get", ID["hostless"], "--out", self.out, "--not-for-video")[0], 4)
+        self.assertFalse(ml.usable_url("http:///nohost.wav"))
+        self.assertFalse(ml.usable_url("http://[bad/x.wav"))
+        self.assertFalse(ml.usable_url("ftp://example.org/x.wav"))
+
+    def write_evaluation(self, status: str) -> Path:
+        proj = self.root / "proj"
+        proj.mkdir(parents=True, exist_ok=True)
+        (proj / "AGENTS.md").write_text("# test project\n", encoding="utf-8")
+        lines = ["| route_id | tool_or_route | status | project_reason | boundary_and_fallback |",
+                 "|---|---|---|---|---|"]
+        for rid in validator.REQUIRED_ROUTE_IDS:
+            st = status if rid == ml.ROUTE else "not-needed"
+            lines.append(f"| {rid} | Tool for {rid} | {st} | Reason written for this test project. | "
+                         "Boundary and fallback written for this test. |")
+        path = proj / "TOOL_EVALUATION.md"
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return path
+
+    def test_evaluation_outside_the_parent_folders_needs_tool_evaluation(self):
+        """Review 2, MEDIUM-2: code-animation-video keeps the evaluation in planning/, a sibling of the output
+        folder, so the documented command must pass --tool-evaluation or --yes stops with 6."""
+        video = self.root / "mv"
+        (video / "planning").mkdir(parents=True)
+        (video / "AGENTS.md").write_text("# test project\n", encoding="utf-8")
+        evaluation = self.write_evaluation("selected").replace(video / "planning" / "TOOL_EVALUATION.md")
+        out = video / "project" / "audio" / "library"
+        code, text = self.run_ml("get", ID["by"], "--out", out)
+        self.assertEqual(code, 3, text)
+        self.assertIn("加 --yes 時會擋下", text)
+        self.assertEqual(self.approved("get", ID["by"], "--out", out)[0], 6)
+        code, text = self.approved("get", ID["by"], "--out", out, "--tool-evaluation", evaluation)
+        self.assertEqual(code, 0, text)
+
+    def test_yes_needs_the_tool_evaluation_row_for_video_work(self):
+        self.assertIn(ml.ROUTE, validator.REQUIRED_ROUTE_IDS)
+        (self.root / "proj").mkdir(parents=True)
+        (self.root / "proj" / "AGENTS.md").write_text("# test project\n", encoding="utf-8")
+        code, out = self.approved("get", ID["by"], "--out", self.out)
+        self.assertEqual(code, 6, out)
+        self.assertIn("TOOL_EVALUATION.md", out)
+        self.assertFalse(self.out.exists())
+        self.write_evaluation("not-needed")
+        code, out = self.approved("get", ID["by"], "--out", self.out)
+        self.assertEqual(code, 6, out)
+        self.assertIn("not-needed", out)
+        self.assertEqual(self.file_requests("GET"), [])
+        self.write_evaluation("selected")
+        code, out = self.run_ml("get", ID["by"], "--out", self.out)
+        self.assertEqual(code, 3, out)
+        self.assertIn("工具評估：可用", out)
+        code, out = self.approved("get", ID["by"], "--out", self.out)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(self.audio_files()), 1)
+
+
+class Download(Base):
+    def test_get_without_yes_only_plans(self):
+        code, out = self.run_ml("get", ID["by"], "--out", self.out, "--not-for-video")
+        self.assertEqual(code, 3, out)
+        name = f"Song_by__Artist_by_{ID['by'][:8]}.wav"   # title "Song_by_" + "_" + "Artist_by"
+        for text in (f"檔名：{name}", "來源主機：127.0.0.1", f"{len(WAV):,} bytes", "CC BY 4.0",
+                     "https://creativecommons.org/licenses/by/4.0/", "https://example.org/track/by",
+                     "is licensed under CC BY 4.0", "先在對話裡問使用者", "--yes"):
+            self.assertIn(text, out)
+        self.assertFalse(self.out.exists())
+        self.assertEqual(self.file_requests("GET"), [])     # a HEAD for size and redirects, never the file
+
+    def test_get_yes_downloads_checks_audio_and_writes_credits(self):
+        code, out = self.get_yes("by")
+        self.assertEqual(code, 0, out)
+        files = self.audio_files()
+        self.assertEqual(len(files), 1)
+        self.assertEqual(files[0].read_bytes(), WAV)
+        self.assertIn("聲音檢查", out)
+        self.assertEqual(list(self.out.glob(".music-*")), [])          # no temp file left behind
+        self.assertFalse((self.out / f"{ml.MANIFEST_JSON}.lock").exists())
+        track = self.manifest()["tracks"][0]
+        self.assertEqual(track["file"], files[0].name)
+        self.assertEqual(track["bytes"], len(WAV))
+        self.assertEqual(track["sha256"], hashlib.sha256(WAV).hexdigest())
+        self.assertEqual((track["openverse_id"], track["license"], track["license_version"]), (ID["by"], "by", "4.0"))
+        self.assertEqual(track["license_url"], "https://creativecommons.org/licenses/by/4.0/")
+        self.assertEqual(track["foreign_landing_url"], "https://example.org/track/by")
+        self.assertEqual((track["title"], track["creator"], track["credit_required"]), (title("by"), "Artist by", True))
+        self.assertIn("is licensed under", track["attribution"])
+        self.assertRegex(track["retrieved"], r"^\d{4}-\d{2}-\d{2}T")
+        md = (self.out / ml.MANIFEST_MD).read_text(encoding="utf-8")
+        self.assertIn(track["attribution"], md)
+        self.assertIn(files[0].name, md)
+        code, out = self.get_yes("cc0")
+        self.assertEqual(code, 0, out)
+        self.assertEqual([t["openverse_id"] for t in self.manifest()["tracks"]], [ID["by"], ID["cc0"]])
+
+    def test_get_without_ffprobe_uses_the_file_structure(self):
+        with mock.patch.object(ml, "ffprobe_path", return_value=None):
+            code, out = self.get_yes("cc0")
+        self.assertEqual(code, 0, out)
+        self.assertIn("只看檔案結構", out)
+
+    def test_overwrite_is_refused(self):
+        self.assertEqual(self.get_yes("by")[0], 0)
+        target = self.audio_files()[0]
+        target.write_bytes(b"RIFF-edited-by-hand")
+        code, out = self.get_yes("by")
+        self.assertEqual(code, 5, out)
+        self.assertIn("不覆蓋", out)
+        self.assertEqual(target.read_bytes(), b"RIFF-edited-by-hand")
+        self.assertEqual(self.run_ml("get", ID["by"], "--out", self.out, "--not-for-video")[0], 5)
+        self.assertEqual(len(self.manifest()["tracks"]), 1)
+        self.assertEqual(self.get_yes("by", "--name", "piano_bed")[0], 0)
+        self.assertTrue((self.out / "piano_bed.wav").is_file())
+
+    def test_file_appearing_during_the_download_is_never_overwritten(self):
+        """M2: the placement itself refuses an existing file (hard link), not only the earlier check."""
+        target = self.out / "raced.wav"
+        self.server.race_target = target
+        self.out.mkdir(parents=True)
+        code, out = self.get_yes("race", "--name", "raced")
+        self.assertEqual(code, 5, out)
+        self.assertEqual(target.read_bytes(), b"existing file written while the download ran")
+        self.assertEqual([p.name for p in self.out.glob(".music-*")], [])
+
+    def test_no_hard_link_fallback_is_exclusive_too(self):
+        """Finding 17: without hard links the target is created exclusively, never exists()-then-replace."""
+        target = self.out / "raced.wav"
+        self.server.race_target = target
+        self.out.mkdir(parents=True)
+        with mock.patch.object(ml.os, "link", side_effect=PermissionError("no hard links here")), \
+                mock.patch.object(ml.Path, "exists", return_value=False):
+            code, out = self.get_yes("race", "--name", "raced")
+        self.assertEqual(code, 5, out)
+        self.assertEqual(target.read_bytes(), b"existing file written while the download ran")
+        self.server.race_target = None
+        with mock.patch.object(ml.os, "link", side_effect=PermissionError("no hard links here")):
+            code, out = self.get_yes("by", "--name", "copied")
+        self.assertEqual(code, 0, out)
+        self.assertEqual((self.out / "copied.wav").read_bytes(), WAV)
+
+    def test_unknown_retired_and_versionless_licences_are_refused(self):
+        for key in ("unknown", "sampling", "noversion"):
+            code, out = self.get_yes(key, "--allow-sa", "--allow-nc", "--allow-nd")
+            self.assertEqual(code, 4, (key, out))
+        self.assertFalse(self.out.exists())
+
+    def test_non_audio_payload_is_refused(self):
+        for ffprobe in ("real", None):
+            patch = mock.patch.object(ml, "ffprobe_path", return_value=None) if ffprobe is None \
+                else contextlib.nullcontext()
+            with patch:
+                code, out = self.get_yes("html")
+            self.assertEqual(code, 7, out)
+            self.assertIn("不是聲音檔", out)
+            self.assert_nothing_kept()
+
+    def test_utf16_page_without_ffprobe_is_refused(self):
+        """Finding 10: a UTF-16 BOM (FF FE) no longer passes as an MP3 frame sync."""
+        with mock.patch.object(ml, "ffprobe_path", return_value=None):
+            code, out = self.get_yes("utf16")
+        self.assertEqual(code, 7, out)
+        self.assert_nothing_kept()
+
+    def test_text_content_type_is_refused_even_with_audio_bytes(self):
+        """M4: a GET answered as text/html is refused although the bytes would pass the audio check."""
+        code, out = self.get_yes("wavtext")
+        self.assertEqual(code, 7, out)
+        self.assertIn("text/html", out)
+        self.assert_nothing_kept()
+
+    def test_text_content_type_in_the_plan_stops_before_asking(self):
+        code, out = self.run_ml("get", ID["htmlhead"], "--out", self.out, "--not-for-video")
+        self.assertEqual(code, 7, out)
+        self.assertEqual(self.file_requests("GET"), [])
+
+    def test_ffprobe_finding_no_audio_stream_is_refused(self):
+        with mock.patch.object(ml, "probe", return_value={"ok": False, "summary": "ffprobe 找不到聲音軌", "ext": "",
+                                                          "duration": None}):
+            code, out = self.get_yes("cc0")
+        self.assertEqual(code, 7, out)
+        self.assertIn("ffprobe 找不到聲音軌", out)
+        self.assertEqual(self.audio_files(), [])
+
+    def test_video_track_is_refused_cover_art_is_not(self):
+        """Finding 10: ffprobe output with a real video stream fails; cover art (attached_pic) passes."""
+        def fake(streams):
+            payload = json.dumps({"streams": streams, "format": {"format_name": "mov,mp4,m4a", "duration": "0.5"}})
+            return mock.patch.object(ml.subprocess, "run",
+                                     return_value=subprocess.CompletedProcess([], 0, payload, ""))
+        path = self.root / "x.m4a"
+        path.write_bytes(b"x")
+        with mock.patch.object(ml, "ffprobe_path", return_value="/usr/bin/ffprobe"):
+            with fake([{"codec_type": "audio", "codec_name": "aac"},
+                       {"codec_type": "video", "codec_name": "h264", "disposition": {"attached_pic": 0}}]):
+                self.assertFalse(ml.probe(path)["ok"])
+            with fake([{"codec_type": "audio", "codec_name": "mp3"},
+                       {"codec_type": "video", "codec_name": "mjpeg", "disposition": {"attached_pic": 1}}]):
+                self.assertTrue(ml.probe(path)["ok"])
+
+    def test_real_mp4_with_video_is_refused_and_audio_m4a_is_kept(self):
+        if not self.server.media:
+            self.skipTest("ffmpeg is not installed: no MP4 to serve")
+        for ffprobe in ("real", None):
+            patch = mock.patch.object(ml, "ffprobe_path", return_value=None) if ffprobe is None \
+                else contextlib.nullcontext()
+            with patch:
+                code, out = self.get_yes("video")
+            self.assertEqual(code, 7, (ffprobe, out))
+            self.assert_nothing_kept()
+        with mock.patch.object(ml, "ffprobe_path", return_value=None):
+            code, out = self.get_yes("m4a")
+        self.assertEqual(code, 0, out)
+
+    def test_sniff_needs_two_real_frames(self):
+        frame = bytes([0xFF, 0xFB, 0x90, 0x00]) + b"\x00" * 413          # MPEG-1 Layer III, 128 kbps, 44.1 kHz
+        cases = {"mp3": frame * 3, None: UTF16_PAGE}
+        for want, data in cases.items():
+            path = self.root / "s.bin"
+            path.write_bytes(data)
+            self.assertEqual(ml.sniff(path), want)
+        path = self.root / "one.bin"
+        path.write_bytes(frame[:4] + b"<html>" * 100)
+        self.assertIsNone(ml.sniff(path))
+
+    def test_extension_from_the_hosts_content_type(self):
+        code, out = self.get_yes("noext")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(list(self.out.glob("*.wav"))), 1)
+
+    def test_jamendo_filetype_and_a_mislabelled_payload(self):
+        self.assertEqual(ml.normalise({"filetype": "MP32"})["filetype"], "mp3")
+        code, out = self.run_ml("get", ID["mislabel"], "--out", self.out, "--not-for-video")
+        self.assertEqual(code, 3, out)
+        self.assertIn(".mp3", out)
+        code, out = self.get_yes("mislabel")
+        self.assertEqual(code, 0, out)
+        self.assertIn("副檔名改成 .wav", out)
+        self.assertEqual([p.suffix for p in self.out.glob("Song_mislabel_*")], [".wav"])
+        self.assertTrue(self.manifest()["tracks"][0]["file"].endswith(".wav"))
+
+    def test_too_big_is_refused_before_downloading(self):
+        code, out = self.get_yes("by", "--max-mb", "0.0001")
+        self.assertEqual(code, 8, out)
+        self.assertEqual(self.file_requests("GET"), [])
+
+    def test_streaming_cap_when_the_size_is_never_announced(self):
+        """M1: no size in the record, the HEAD or the GET; the cap stops the stream itself."""
+        code, out = self.get_yes("nolength", "--max-mb", "0.1")
+        self.assertEqual(code, 8, out)
+        self.assert_nothing_kept()
+
+    def test_content_length_promising_more_than_sent(self):
+        """M3: the GET's Content-Length is the only size there is, and the body is shorter."""
+        code, out = self.get_yes("lying")
+        self.assertEqual(code, 1, out)
+        self.assertIn("下載不完整", out)          # the Content-Length check itself, not a socket error
+        self.assert_nothing_kept()
+
+    def test_size_is_checked_against_the_plan(self):
+        """Finding 2: the plan shows the host's size; a short body is refused; --expect-bytes re-approves."""
+        code, out = self.run_ml("get", ID["sizenote"], "--out", self.out, "--not-for-video")
+        self.assertEqual(code, 3, out)
+        self.assertIn(f"{len(BIG_WAV):,} bytes", out)
+        self.assertIn("Openverse 紀錄寫 1,000 bytes", out)
+        self.assertEqual(self.get_yes("sizenote")[0], 0)
+        code, out = self.get_yes("truncated")
+        self.assertEqual(code, 9, out)
+        self.assertIn("計畫是", out)
+        code, out = self.get_yes("sizewrong")
+        self.assertEqual(code, 9, out)
+        self.assertEqual(len(self.manifest()["tracks"]), 1)      # only sizenote
+        code, out = self.get_yes("sizewrong", "--expect-bytes", len(WAV))
+        self.assertEqual(code, 0, out)
+
+    def test_length_is_checked_against_openverse(self):
+        """Finding 2: the probed length must match the API's duration."""
+        fake = {"ok": True, "summary": "mock", "ext": "wav", "duration": 0.1}
+        with mock.patch.object(ml, "probe", return_value=fake):
+            code, out = self.get_yes("durlie")
+            self.assertEqual(code, 9, out)
+            self.assertIn("120", out)
+            self.assert_nothing_kept()
+            self.assertEqual(self.get_yes("by")[0], 0)
+
+    def test_non_ascii_url(self):
+        """Finding 5."""
+        code, out = self.run_ml("get", ID["unicode"], "--out", self.out, "--not-for-video")
+        self.assertEqual(code, 3, out)
+        self.assertIn(f"{len(WAV):,} bytes", out)
+        self.assertEqual(self.get_yes("unicode")[0], 0)
+        self.assertIn("/files/música.wav", [e["path"] for e in self.file_requests("GET")])
+        self.assertEqual(ml.encode_url("https://bücher.de/a b.mp3"), "https://xn--bcher-kva.de/a%20b.mp3")
+
+    def test_redirects_are_resolved_in_the_plan_and_held_to_it(self):
+        """Finding 9: the plan shows the final host (HEAD only), the download may not go elsewhere."""
+        code, out = self.run_ml("get", ID["redir"], "--out", self.out, "--not-for-video")
+        self.assertEqual(code, 3, out)
+        self.assertIn("來源主機：localhost（由 127.0.0.1 轉址）", out)
+        self.assertEqual(self.file_requests("GET"), [])
+        self.assertEqual([e["host"].split(":")[0] for e in self.file_requests("HEAD")], ["127.0.0.1", "localhost"])
+        code, out = self.get_yes("redir")
+        self.assertEqual(code, 0, out)
+        track = self.manifest()["tracks"][0]
+        self.assertTrue(track["file_url"].startswith("http://localhost:"), track["file_url"])
+        self.assertTrue(track["file_url_listed"].startswith("http://127.0.0.1:"))
+        self.assertEqual(track["redirect_hosts"], ["127.0.0.1", "localhost"])
+        code, out = self.get_yes("switch")
+        self.assertEqual(code, 9, out)
+        self.assertIn("127.0.0.2", out)
+        self.assertNotIn("127.0.0.2", [e["host"].split(":")[0] for e in self.server.log])
+        with self.assertRaises(ml.RedirectRefused):
+            ml.check_redirect("https://a.example/x", "http://a.example/y")
+        with self.assertRaises(ml.RedirectRefused):
+            ml.check_redirect("http://a.example/x", "ftp://a.example/y")
+        with self.assertRaises(ml.RedirectRefused):
+            ml.check_redirect("http://a.example/x", "http://b.example/y", {"a.example"})
+        ml.check_redirect("http://a.example/x", "https://b.example/y")
+
+    def test_bad_and_missing_ids(self):
+        self.assertEqual(self.run_ml("get", "../../etc", "--out", self.out)[0], 2)
+        code, out = self.run_ml("get", MISSING_ID, "--out", self.out, "--not-for-video")
+        self.assertEqual(code, 1)
+        self.assertIn("HTTP 404", out)
+        self.assertEqual(self.run_ml("get", ID["by"], "--out", self.out, "--not-for-video",
+                                     "--tool-evaluation", self.root)[0], 2)
+        self.assertEqual(self.run_ml("get", ID["by"], "--out", self.out, "--name", "sub/dir")[0], 2)
+
+
+class Names(Base):
+    def test_slashes_never_reach_the_file_name(self):
+        """M5."""
+        code, out = self.get_yes("slash")
+        self.assertEqual(code, 0, out)
+        names = [p.name for p in self.audio_files()]
+        self.assertEqual(len(names), 1)
+        self.assertTrue(names[0].startswith("AC_DC_Live"), names)
+        self.assertNotIn("/", ml.safe_stem("a/b\\c"))
+        self.assertNotIn("\\", ml.safe_stem("a/b\\c"))
+
+    def test_long_titles_keep_the_id(self):
+        """Finding 13."""
+        self.assertEqual(self.get_yes("long1")[0], 0)
+        code, out = self.run_ml("get", ID["long2"], "--out", self.out, "--not-for-video")
+        self.assertEqual(code, 3, out)
+        self.assertEqual(self.get_yes("long2")[0], 0)
+        names = [p.name for p in self.audio_files()]
+        self.assertEqual(len(names), 2)
+        for key in ("long1", "long2"):
+            self.assertTrue(any(n.endswith(f"_{ID[key][:8]}.wav") for n in names), names)
+
+    def test_bidi_controls_and_del_are_removed(self):
+        """Finding 19."""
+        code, out = self.get_yes("bidi")
+        self.assertEqual(code, 0, out)
+        name = self.audio_files()[0].name
+        for bad in ("\u202e", "\x7f"):
+            self.assertNotIn(bad, name)
+            self.assertNotIn(bad, out)
+
+    def test_name_bytes_are_capped(self):
+        """Finding 20: 90 four-byte characters no longer make a name longer than 255 bytes."""
+        code, out = self.get_yes("emoji")
+        self.assertEqual(code, 0, out)
+        name = self.audio_files()[0].name
+        self.assertLessEqual(len(name.encode("utf-8")), 255)
+        self.assertTrue(name.endswith(f"_{ID['emoji'][:8]}.wav"))
+        self.assertLessEqual(len(ml.safe_stem("\U0001F3B5" * 200).encode("utf-8")), ml.MAX_STEM_BYTES)
+
+
+class Manifest(Base):
+    def test_credits_are_never_dropped(self):
+        """Finding 3: moving the old file away and reusing the name keeps the first track's credit."""
+        self.assertEqual(self.get_yes("by", "--name", "bed")[0], 0)
+        used = self.root / "used-in-video"
+        used.mkdir()
+        (self.out / "bed.wav").rename(used / "bed.wav")
+        self.assertEqual(self.get_yes("cc0", "--name", "bed")[0], 0)
+        tracks = self.manifest()["tracks"]
+        self.assertEqual([(t["file"], t["openverse_id"]) for t in tracks], [("bed.wav", ID["by"]), ("bed.wav", ID["cc0"])])
+        self.assertTrue(tracks[0]["file_replaced_at"])
+        self.assertNotIn("file_replaced_at", tracks[1])
+        md = (self.out / ml.MANIFEST_MD).read_text(encoding="utf-8")
+        self.assertIn("Artist by", md)
+        self.assertIn("Artist cc0", md)
+        self.assertIn("被同名新檔取代", md)
+
+    def test_markdown_cannot_be_injected(self):
+        """Finding 12."""
+        self.assertEqual(self.get_yes("inject", "--name", "cr")[0], 0)
+        md = (self.out / ml.MANIFEST_MD).read_text(encoding="utf-8")
+        self.assertNotIn("\r", md)
+        self.assertFalse(any(line.startswith("- `fake.wav`") for line in md.splitlines()))
+        rows = [line for line in md.splitlines() if line.startswith("| cr.wav")]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].count(" | "), 6)        # 7 cells, the "|" in the title escaped
+
+    def test_files_follow_the_umask(self):
+        """Finding 11."""
+        old = os.umask(0o022)
+        try:
+            self.assertEqual(self.get_yes("by")[0], 0)
+        finally:
+            os.umask(old)
+        for path in (self.audio_files()[0], self.out / ml.MANIFEST_JSON, self.out / ml.MANIFEST_MD):
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o644, path.name)
+
+    def test_manifest_failure_removes_the_new_file(self):
+        """Finding 16: no uncredited file is left behind, and a re-run then works (no exit 5)."""
+        with mock.patch.object(ml, "update_manifest", side_effect=OSError("disk full")):
+            code, out = self.get_yes("by")
+        self.assertEqual(code, 1, out)
+        self.assertIn("移除", out)
+        self.assertEqual(self.audio_files(), [])
+        self.assertEqual(self.get_yes("by")[0], 0)
+        self.assertEqual(len(self.manifest()["tracks"]), 1)
+
+    def test_manifest_lock_waits_and_clears_stale_locks(self):
+        """Finding 16: a held lock blocks (and rolls the file back); a lock from a crashed run is removed."""
+        self.out.mkdir(parents=True)
+        lock = self.out / f"{ml.MANIFEST_JSON}.lock"
+        lock.write_text("12345\n", encoding="utf-8")
+        with mock.patch.object(ml, "LOCK_WAIT_S", 0.3):
+            code, out = self.get_yes("by")
+        self.assertEqual(code, 1, out)
+        self.assertEqual(self.audio_files(), [])
+        old = time.time() - ml.LOCK_STALE_S - 10
+        os.utime(lock, (old, old))
+        code, out = self.get_yes("by")
+        self.assertEqual(code, 0, out)
+        self.assertIn("移除後繼續", out)
+        self.assertFalse(lock.exists())
+
+
+class Approval(Base):
+    """Review 2, MEDIUM-3: --yes is bound to the exact plan the person approved."""
+
+    def test_yes_without_approved_plan_exits_2_before_any_request(self):
+        code, out = self.run_ml("get", ID["by"], "--out", self.out, "--not-for-video", "--yes")
+        self.assertEqual(code, 2, out)
+        self.assertIn("--approved-plan", out)
+        self.assertEqual(self.server.log, [])
+        self.assertEqual(self.run_ml("get", ID["by"], "--out", self.out, "--not-for-video", "--yes",
+                                     "--approved-plan", "not-a-code")[0], 2)
+
+    def test_plan_prints_a_stable_code_and_the_flags_to_add(self):
+        argv = ("get", ID["by"], "--out", self.out, "--not-for-video")
+        code, out = self.run_ml(*argv)
+        self.assertEqual(code, 3, out)
+        first = re.search(r"計畫碼：([0-9a-f]{12})", out).group(1)
+        self.assertIn(f"--yes --approved-plan {first}", out)
+        self.assertEqual(self.plan_code(*argv), first)
+        self.assertNotEqual(self.plan_code(*argv, "--expect-bytes", "999"), first)
+        self.assertNotEqual(self.plan_code(*argv, "--name", "other"), first)
+
+    def plan_then_change(self, key: str, variant: int, *extra) -> tuple:
+        argv = ("get", ID[key], "--out", self.out, "--not-for-video", *extra)
+        approved = self.plan_code(*argv)
+        self.server.variant = variant
+        self.server.log.clear()
+        return self.run_ml(*argv, "--yes", "--approved-plan", approved)
+
+    def test_size_change_after_approval_stops(self):
+        code, out = self.plan_then_change("changing", 1)
+        self.assertEqual(code, 9, out)
+        self.assertIn("和使用者同意的不一樣", out)
+        self.assertEqual(self.file_requests("GET"), [])
+        self.assert_nothing_kept()
+        code, out = self.get_yes("changing")          # the new plan, approved again, goes through
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.audio_files()[0].read_bytes(), WAV2)
+
+    def test_host_change_after_approval_stops(self):
+        code, out = self.plan_then_change("changinghost", 1)
+        self.assertEqual(code, 9, out)
+        self.assertEqual(self.file_requests("GET"), [])
+        self.assert_nothing_kept()
+
+    def test_credit_change_after_approval_stops(self):
+        code, out = self.plan_then_change("changing", 2)
+        self.assertEqual(code, 9, out)
+        self.assert_nothing_kept()
+
+    def test_code_from_another_folder_does_not_carry_over(self):
+        other = self.root / "other"
+        approved = self.plan_code("get", ID["by"], "--out", other, "--not-for-video")
+        code, out = self.run_ml("get", ID["by"], "--out", self.out, "--not-for-video", "--yes",
+                                "--approved-plan", approved)
+        self.assertEqual(code, 9, out)
+        self.assertFalse(self.out.exists())
+
+
+class ApprovalFlags(Base):
+    """Review 3 (b): the flags that change what is allowed or checked are part of the plan code, so a plan approved
+    for video work cannot be run with --not-for-video (which skips the TOOL_EVALUATION gate), and so on."""
+
+    write_evaluation = Licences.write_evaluation
+
+    def yes_with(self, plan_args: tuple, yes_args: tuple) -> tuple:
+        code = self.plan_code("get", ID["by"], "--out", self.out, *plan_args)
+        self.server.log.clear()
+        return self.run_ml("get", ID["by"], "--out", self.out, *yes_args, "--yes", "--approved-plan", code)
+
+    def test_not_for_video_added_at_yes_time_stops(self):
+        self.write_evaluation("not-needed")            # the gate would stop this plan with 6
+        code, out = self.yes_with((), ("--not-for-video",))
+        self.assertEqual(code, 9, out)
+        self.assertIn("--not-for-video", out)
+        self.assertEqual(self.file_requests("GET"), [])
+        self.assert_nothing_kept()
+        self.assertEqual(self.yes_with((), ())[0], 6)   # the same plan without the extra flag reaches the gate
+
+    def test_other_flags_changed_at_yes_time_stop(self):
+        evaluation = self.write_evaluation("selected")
+        for plan_args, yes_args in (
+            (("--not-for-video",), ("--not-for-video", "--allow-sa")),
+            (("--not-for-video",), ("--not-for-video", "--allow-nc")),
+            (("--not-for-video",), ("--not-for-video", "--allow-nd")),
+            (("--not-for-video",), ("--not-for-video", "--max-mb", "50")),
+            (("--tool-evaluation", evaluation), ()),
+            (("--not-for-video", "--allow-sa"), ("--not-for-video",)),
+        ):
+            code, out = self.yes_with(plan_args, yes_args)
+            self.assertEqual(code, 9, (plan_args, yes_args, out))
+            self.assertEqual(self.file_requests("GET"), [])
+        self.assert_nothing_kept()
+        code, out = self.yes_with(("--tool-evaluation", evaluation), ("--tool-evaluation", evaluation))
+        self.assertEqual(code, 0, out)
+
+
+class FrontDoor(Base):
+    def test_media_kit_music_subcommand(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            code = kit.main(["music", "search", "calm", "--json"])
+        self.assertEqual(code, 0, buf.getvalue())
+        self.assertEqual(json.loads(buf.getvalue())["licences"], ["cc0", "pdm", "by"])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            code = kit.main(["music", "--help"])
+        self.assertEqual(code, 0)
+        self.assertIn("search", buf.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_MUSIC_LIBRARY_PY_8949A67BA3
+
 # media-asset-kit/tests/test_pron_rules.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_pron_rules.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_pron_rules.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_PRON_RULES_PY_9EC4F89528'
@@ -16337,7 +18953,10 @@ import unittest
 import wave
 from pathlib import Path
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # the script runs under python-tools-python, which has numpy; bare interpreters skip
+    raise unittest.SkipTest("numpy is not installed in this interpreter; run with python-tools-python")
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -17305,6 +19924,8 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_stale_outputs.py" <<'AGEN
 """Regression tests for the 2026-12-05 self-check: an older file at the output path never passes for a new one
 (local edit/image, a single designed voice, a single BreezyVoice line, install smoke tests), and install h3local
 does not run its smoke test against a ComfyUI that is still running the previous code."""
+from __future__ import annotations
+
 import contextlib
 import io
 import json

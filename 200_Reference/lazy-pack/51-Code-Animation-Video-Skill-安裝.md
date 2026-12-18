@@ -213,8 +213,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.3.1"
-  last-updated: "2026-12-13"
+  version: "0.4.0"
+  last-updated: "2026-12-18"
 ---
 
 # Video Tool Evaluation
@@ -250,6 +250,18 @@ Create `TOOL_EVALUATION.md` in the same draft/project folder as the plan,
 required route ID exactly once (optional rows at most once). Use
 [references/example-processing-evaluation.md](references/example-processing-evaluation.md)
 as a complete processing example, not as reusable project reasoning.
+
+Since 2026-12-18 the catalog has a required `asset-music-library` row: the
+agent itself searches free-licence music libraries through Openverse and
+downloads a chosen track with `media-asset-kit` `media_kit.py music` (CC0, the
+Public Domain Mark and CC BY by default; BY-SA, NC and ND only by explicit flag;
+every download approved by the person with its file name, source and size; a
+credits manifest beside the file). Music the person downloads themselves from a
+library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat) stays
+in `asset-user-provided`, and generated music in `audio-score-generation` /
+`audio-song-generation`. An evaluation written before that date fails
+validation until the row is added; write `not-needed` with the project's real
+reason when the music is supplied or generated.
 
 Use exactly these columns:
 
@@ -292,9 +304,10 @@ A rejected cell is reported with its line, route ID, column and the reason, for
 example `Line 74 caption-hyperframes-dynamic … boundary_and_fallback is too
 short: at least 12 characters, found 6`.
 
-Three catalog rows are optional (`OPTIONAL_ROUTE_IDS` in the validator):
+Four catalog rows are optional (`OPTIONAL_ROUTE_IDS` in the validator):
 `paid-seedance-kie`, `paid-magi2-kie` and `paid-google-flow`, marked 需付費、需帳號
-or 需訂閱、需帳號. A missing row
+or 需訂閱、需帳號, and `stt-whisperx` (added 2026-12-15 as the second formal STT
+route). A missing row
 counts as `excluded`, so evaluations written before they existed stay valid;
 a present row is validated like any other. Write the ID exactly (lower case, no
 backticks, five cells): a row that only looks like one of them is rejected, not
@@ -341,7 +354,9 @@ Planning does not authorize:
 - installing software or downloading models;
 - spending paid credits or starting a large paid batch;
 - uploading private audio, video, images, text, or source code;
-- downloading stock assets;
+- downloading stock assets (including a library track through
+  `media_kit.py music get --yes`; `music search` is a read-only query and is
+  allowed);
 - rendering or publishing;
 - automatic vertical reframing, 9:16 crop, or source-media crop.
 
@@ -361,6 +376,12 @@ upload, or material output boundary not already approved by the user/project.
   (`voice-reply --engine say --voice-gender female|male`).
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
+- Free-licence music the agent fetches goes through `asset-music-library`
+  (`media_kit.py music`): CC0, PDM or CC BY unless the person accepts BY-SA, NC
+  or ND for this project (ND never inside a video); the person approves each
+  `get` plan (name, source, size) and only then the agent adds the printed
+  `--yes --approved-plan <code>`; CC BY credit lines go on screen or in the
+  description.
 - Use FFmpeg Full when `subtitles`, `ass`, or `drawtext` is selected.
 - Kokoro stays removed. Python `openai-whisper`, the OpenAI Whisper API, and
   direct HyperFrames TTS/STT are not default speech routes.
@@ -440,8 +461,10 @@ kept here to show how to write them.
 Each `project_reason` and `boundary_and_fallback` cell below is a full clause:
 the validator needs at least 12 characters in each (a Chinese character counts
 as 1) and rejects a cell that is only a placeholder such as 「待補」 or `TBD`.
-Supplied music, including a track the person downloaded from a free-licence
-music library, is recorded in `asset-user-provided`.
+Supplied music, including a track the person downloaded themselves from a
+free-licence music library, is recorded in `asset-user-provided`; a track the
+agent searches and downloads through Openverse is `asset-music-library`, which
+every evaluation must assess (here `not-needed`, because the BGM is supplied).
 
 | route_id | tool_or_route | status | project_reason | boundary_and_fallback |
 |---|---|---|---|---|
@@ -458,6 +481,7 @@ music library, is recorded in `asset-user-provided`.
 | paid-seedance-kie | Seedance 2.5 on Kie.ai via kie_video.py | excluded | Every shot already exists as recorded footage, so no paid complex-action shot has to be generated. | Needs a Kie.ai account, credits and a key; re-evaluate only if a generated action shot is requested, then show `kie_video.py estimate` and wait for a yes before `submit --yes`. |
 | paid-magi2-kie | MAGI-2 on Kie.ai | excluded | No generated shot is needed, and this route has no adapter or confirmed price yet. | Mark `unavailable` if a cloud fallback is ever needed and re-check Kie.ai's official MAGI-2 docs and pricing first. |
 | asset-user-provided | Existing recording and brand assets | selected | The source video, approved logo, vocabulary, and BGM are the authoritative production inputs. | Keep originals unchanged, work from local copies, and verify every referenced path before packaging. |
+| asset-music-library | media-asset-kit `media_kit.py music` (Openverse search and approved download) | not-needed | The user supplied an approved instrumental BGM file, so no library track has to be found or downloaded. | If that BGM is withdrawn, first change this row to `selected` or `fallback` with the reason and re-run the validator (otherwise `get --yes` stops with exit 6), run `music search` (CC0, PDM or CC BY by default), show the person the `get` plan (file, source, size, licence) and add the printed `--yes --approved-plan <code>` only after a yes; put the CC BY credit line in the description. |
 | asset-image-generator | Shared Image Generator | fallback | A generated cover background may help only if no suitable source frame can support the chosen title. | Do not generate before cover direction is approved; use the active Agent adapter and disclose limitations. |
 | asset-pexels | Pexels photo and video search | not-needed | The talking-head package does not require B-roll, and stock media would add attribution and editorial review. | If B-roll is later requested, check key and quota, present a manifest, and download only selected originals. |
 | asset-wikimedia-commons | Wikimedia Commons licensed photos via find_images.py | not-needed | Every visual comes from the source recording, and no fact or object in the talk needs a documentary photo. | If a real-world photo is later needed, run `find_images.py search`, download only the chosen file with `get`, show its CREDITS.md author, licence, and source on screen, and keep edited CC BY-SA images under CC BY-SA. |
@@ -558,7 +582,8 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 
 | route_id | Tool or decision to assess |
 |---|---|
-| `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. Music the person picks and downloads from a free-licence music library (免費音樂庫／免版稅配樂, for example YouTube Audio Library, Pixabay Music or Uppbeat) is recorded here: note the track's source page, its licence and any credit line it requires. The catalog has no route in which the agent searches or downloads library music. |
+| `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. Music the person picks and downloads themselves from a library that has no open API or needs a sign-in (免費音樂庫／免版稅配樂, for example YouTube Audio Library, Pixabay Music or Uppbeat) is recorded here: note the track's source page, its licence and any credit line it requires. A track the agent finds and downloads itself through Openverse is `asset-music-library`. |
+| `asset-music-library` | The agent searches free-licence music libraries and downloads one chosen track (免費授權音樂庫，Agent 自己找曲): `media-asset-kit` `media_kit.py music search` queries the Openverse audio API (anonymous, no key; it aggregates openly licensed audio from the sources `media_kit.py music sources` lists, on 2026-12-18 Jamendo, Freesound and Wikimedia Commons) and prints a numbered list with title, creator, licence and version, length, provider and landing page; `music get <id> --out <folder>` handles one track. Licences: CC0, the Public Domain Mark and CC BY by default (safe for public and commercial use; CC BY needs its credit line); CC BY-SA only with `--allow-sa` (Creative Commons treats music synced to moving images as an adaptation, so the video must then be shared under BY-SA); NC only with `--allow-nc` for a non-commercial project; ND only with `--allow-nd`, and `get` downloads it only with `--not-for-video` (never inside a video; a private listening or style reference only); retired Sampling+ licences, records whose code, version, licence URL and attribution disagree or cannot be read, and CC BY-family records with no creator are never shown. Downloading needs the person's explicit approval: `get` without `--yes` resolves redirects with a HEAD request only and prints the file name, final source host, size, licence, credit line and a plan code (exit 3); the agent asks in chat with those details and, after a yes, reruns the same command with the `--yes --approved-plan <code>` the plan printed (`--yes` without it exits 2; a plan that changed in between, such as another host or size, exits 9 before downloading and must be shown again). `--yes` also needs this row `selected` or `fallback` in the project's validated evaluation, found above `--out` or given with `--tool-evaluation` (exit 6 otherwise; `--not-for-video` for non-video work), refuses to overwrite, refuses a download whose bytes, length or host differ from the plan or that redirects https to http (exit 9; after the person re-approves a new size, re-run the plan with `--expect-bytes <bytes>` and use the new plan code it prints; `--not-for-video`, the `--allow-*` flags, `--tool-evaluation` and `--max-mb` are part of the plan code too, so changing them at `--yes` time also exits 9), checks the payload is audio with no video track, and writes `music_credits.json` / `MUSIC_CREDITS.md` in the output folder (Openverse id, title, creator, licence and URL, landing page, attribution sentence, date, file, bytes, sha256). Assess the commercial-use answer, the credit-line duty on screen or in the description, a check of the landing page before publishing (Openverse copies licence data from the source sites), and Openverse's anonymous rate limit (HTTP 429). Planning may run `search` (read-only); the download waits for the validated evaluation and the person's yes. Libraries with no open API or that need a sign-in (YouTube Audio Library, Pixabay Music, Uppbeat, Epidemic Sound, Artlist…) stay person-downloaded and go to `asset-user-provided`; the agent never signs in to or scrapes them. |
 | `asset-image-generator` | Current Agent native image generation through the shared `image-generator` route; an agent without a native image tool (for example Claude) uses the Codex and Gemini CLI route (`image-generator/scripts/codex_image.py`: Codex's built-in image_gen first, AntiGravity's built-in Gemini image model second, on the user's own plans, no API key, prompt and references uploaded to OpenAI or Google), with local Qwen last; moving to the next engine always waits for the user's say. On an Apple Silicon Mac, `media-asset-kit` also runs edits of an existing image locally and offline (`qwenedit`, `media_kit.py edit`, about 11 min per 1024x1024 at the default 20 steps) and new images from text (`qwenimage`, `media_kit.py image`, Qwen-Image 2.1, non-commercial only, about 2.5 min per 1024x1024); assess whether the images may be uploaded, commercial use, and the time budget. |
 | `asset-pexels` | Pexels photo/video search, live key/quota health, manifest review, source page, creator attribution, and unchanged framing. |
 | `asset-wikimedia-commons` | Wikimedia Commons freely licensed photos (including NASA and other public-domain images) through `code-animation-video` `find_images.py`: keep only public domain, CC0, CC BY, or CC BY-SA (NC, ND, and fair-use files are dropped); `search` is a read-only query and `get` downloads only the chosen file; author, licence, and source URL go into `assets/images/web/CREDITS.md` and on screen beside the image; a cropped or recoloured CC BY-SA image is still CC BY-SA; check people, other brands' logos, and watermarks before use. |
@@ -623,7 +648,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
 | `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs both locally through `media_kit.py song --engine yue2|acestep` (YuE2 through the community MLX port mlx-Yue with upstream's v14 settings; `install yue2` and `install acestep` only list the about 10 GB and 30-38 GB downloads until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route; MiniMax Music 3 is used only for those, the upstream way (on an Apple Silicon Mac `media_kit.py score`: 3 takes, least vocal residue wins; anything published must be disclosed as AI-generated, and commercial work also credits "MiniMax-Music3"). `code-animation-video` tries Music 3 first for a video with no audio and falls back to its own `synth_score.py` only when Music 3 cannot run; mark this row not-needed then and name the score source in the reason. |
 | `audio-sfx-synth` | `code-animation-video/scripts/sfx_synth.py` (generators in `sfx_engine/`, MIT): offline, seeded UI and motion sounds — `whoosh`, `pop`, `click`, `blip`, `chime`, `riser`, `impact`, a `pad` bed — one at a time or from a JSON cue sheet mastered to -14 LUFS; covers cuts, pop-ins, sliding bars and stickers that the CC0 recordings do not. Place cues from the cut list and caption beats; keep effects clear of clause starts (`sfx_timing.py` rules: about 0.3 s lead, about 6 dB quieter under speech). |
-| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made track from a free-licence music library belongs in `asset-user-provided`. Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
+| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made free-licence track is `asset-music-library` when the agent finds and downloads it through Openverse, or `asset-user-provided` when the person downloads it from a library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat). Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -738,6 +763,7 @@ REQUIRED_ROUTE_IDS = (
     "gen-colab-ai-film",
     "gen-minimax-h3-cloud",
     "asset-user-provided",
+    "asset-music-library",   # 2026-12-18: the agent searches and downloads free-licence music (Openverse); required
     "asset-image-generator",
     "asset-pexels",
     "asset-wikimedia-commons",
@@ -952,6 +978,20 @@ def main() -> int:
             for error in errors:
                 print("ERROR: " + error, file=sys.stderr)
             return 1
+        if len(set(REQUIRED_ROUTE_IDS)) != len(REQUIRED_ROUTE_IDS) or set(REQUIRED_ROUTE_IDS) & set(OPTIONAL_ROUTE_IDS):
+            print("ERROR: self-test found a duplicate route ID or one that is both required and optional.",
+                  file=sys.stderr)
+            return 1
+        # 2026-12-18: the agent-fetched free-licence music route is required, so an evaluation written before it
+        # existed fails until the row is added.
+        music_route = "asset-music-library"
+        without_music = {rid: row for rid, row in rows.items() if rid != music_route}
+        if music_route not in REQUIRED_ROUTE_IDS or not any(
+            error.startswith("Missing route IDs:") and music_route in error
+            for error in validate_rows(without_music)
+        ):
+            print(f"ERROR: self-test did not require `{music_route}`.", file=sys.stderr)
+            return 1
         incomplete_rows = dict(rows)
         missing_route = REQUIRED_ROUTE_IDS[-1]
         incomplete_rows.pop(missing_route)
@@ -1051,7 +1091,8 @@ def main() -> int:
         print(
             "Self-test passed: "
             f"{len(rows)}/{len(REQUIRED_ROUTE_IDS)} routes assessed; "
-            "incomplete catalog rejected; optional rows may be missing but are checked when present; "
+            "incomplete catalog rejected (including one without the required asset-music-library row); "
+            "optional rows may be missing but are checked when present; "
             "malformed optional rows (cells, backticks, case) and <…> template slots rejected; HTML tags allowed; "
             "placeholder-only cells rejected while sentences containing those words pass; "
             f"short cells report the {MIN_TEXT_CHARS}-character floor, the actual length, the column and the row."
@@ -1102,8 +1143,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.10.6"
-  last-updated: "2026-12-15"
+  version: "0.10.7"
+  last-updated: "2026-12-18"
 ---
 
 # 程式動畫影片
@@ -1193,7 +1234,7 @@ metadata:
 完整細節在 [references/production-workflow.md](references/production-workflow.md)，歌詞 MV 另讀 [references/music-video-mode.md](references/music-video-mode.md)。
 
 2. **核心訊息與逐鏡表**：`planning/SCRIPT.md` 寫一句核心訊息，`planning/SHOTS.md` 每一鏡都寫「正在發生的動作」和「怎麼帶到下一鏡」。不准有只換靜態圖的鏡頭。
-3. **聲音先行**：有歌或旁白錄音時，`audio_probe.py` 量長度，片長就是音檔長度；要對拍時看它估的強拍（每小節第一拍）與 drop（能量突然拉高並維持的那一小節），大轉場放在 drop；歌詞用 `lyrics_timeline.py` 建逐句時間表，聽寫跑主要結果（共用正式路線）加本機整首第二意見（`stt_words.py`），只取時間、字永遠用原稿。沒有音訊時配樂 MiniMax Music 3 優先（Apple Silicon Mac 用 `media-asset-kit` 的 `media_kit.py score`，NVIDIA 電腦用 `local-ai-short-film` 上游 runtime），不能用時才用 `synth_score.py` 生成原創配樂（2026-11-26 決定），做法見 production-workflow.md〈沒有任何音訊〉。不改原曲速度、音高與演唱。
+3. **聲音先行**：有歌或旁白錄音時，`audio_probe.py` 量長度，片長就是音檔長度；要對拍時看它估的強拍（每小節第一拍）與 drop（能量突然拉高並維持的那一小節），大轉場放在 drop；歌詞用 `lyrics_timeline.py` 建逐句時間表，聽寫跑主要結果（共用正式路線）加本機整首第二意見（`stt_words.py`），只取時間、字永遠用原稿。沒有音訊時配樂 MiniMax Music 3 優先（Apple Silicon Mac 用 `media-asset-kit` 的 `media_kit.py score`，NVIDIA 電腦用 `local-ai-short-film` 上游 runtime），不能用時才用 `synth_score.py` 生成原創配樂（2026-11-26 決定）；使用者要現成、不是生成的曲子時改用 `media_kit.py music` 從 Openverse 找 CC0／CC BY 曲（`asset-music-library`，下載前先問），做法見 production-workflow.md〈沒有任何音訊〉。不改原曲速度、音高與演唱。
 4. **做動畫**：複製 `assets/starter/` 成 `project/`，所有動作、鏡頭、Canvas、字幕掛在同一條 seek 驅動的時間軸上。字幕只從 `timeline.js` 產生，指定文字逐字照抄 `BRIEF.md`。
 5. **試片**：`make_pilot.py` 算 10–15 秒試片（有歌詞時延到第一句之後），跑 `check_render.py`，逐張看抽查畫面。
 
@@ -5138,8 +5179,9 @@ hf doctor
 | `compose-hyperframes` | selected | 渲染器；記錄 `hyperframes --version` |
 | `motion-gsap` | selected | 單一時間軸 |
 | `motion-waapi-css`、`motion-three-webgl` 等 | not-needed 或 fallback | 這支片是否需要 3D、Lottie |
-| `asset-user-provided` | selected 或 not-needed | 實際拿到哪些檔案 |
-| `audio-song-generation` | 歌詞 MV 沒有歌時 selected，其餘 not-needed | 走 Suno（Kie.ai 或網頁代操作）或 YuE2／ACE-Step（哪一個、營利與否、授權）；使用者自己給歌時是 not-needed。只有配樂時也是 not-needed，理由寫配樂用 Music 3（含 AI 生成標示）或改用 `synth_score.py` 的原因 |
+| `asset-user-provided` | selected 或 not-needed | 實際拿到哪些檔案（使用者自己從 YouTube Audio Library 這類沒有公開 API 的音樂庫下載的曲子也記在這裡，附來源頁與授權） |
+| `asset-music-library` | 通常 not-needed；使用者要現成曲子、不要生成時 selected | 用 `media_kit.py music` 從 Openverse 找的是哪一首（id、來源頁、授權與版本）、使用者同意下載那個檔的紀錄、CC BY 署名放在哪裡；使用者自己給歌或配樂用生成時寫 not-needed 與理由 |
+| `audio-song-generation` | 歌詞 MV 沒有歌時 selected，其餘 not-needed | 走 Suno（Kie.ai 或網頁代操作）或 YuE2／ACE-Step（哪一個、營利與否、授權）；使用者自己給歌時是 not-needed。只有配樂時也是 not-needed，理由寫配樂用 Music 3（含 AI 生成標示）、`synth_score.py` 或音樂庫曲子（`asset-music-library`）的原因 |
 | `asset-image-generator` | 通常 not-needed | 不用生成圖畫字；只在需要插畫素材時才考慮 |
 | `stt-groq`／`stt-whisperx`／`stt-faster-whisper` | 有歌詞或旁白時 selected | 共用路線（Groq → WhisperX → faster-whisper）是主要結果，`stt_words.py` 的本機整首（faster-whisper 固定解碼）是第二意見；只拿時間，不拿文字；上傳同意狀態 |
 | `voice-*` | 通常 not-needed | 使用者自己的歌或旁白不經 TTS |
@@ -5216,7 +5258,7 @@ python3 "$K" score --style "warm gentle classroom underscore. Arrangement: piano
 
 **2. `synth_score.py`（Music 3 不能用時）**
 
-不是 Apple Silicon Mac 又沒有上游 runtime、記憶體不夠、Music 3 沒裝而使用者不同意下載，或使用者明講不要 AI 生成的配樂時才用；`DELIVERY.md` 寫明為什麼沒用 Music 3。
+不是 Apple Silicon Mac 又沒有上游 runtime、記憶體不夠、Music 3 沒裝而使用者不同意下載，或使用者明講不要 AI 生成的配樂時才用（使用者想要真人演奏的現成曲子時，改照下面第 3 點）；`DELIVERY.md` 寫明為什麼沒用 Music 3。
 
 ```bash
 python3 "$SKILL/scripts/synth_score.py" --duration 32 --mood warm --bpm 84 \
@@ -5227,6 +5269,25 @@ python3 "$SKILL/scripts/synth_score.py" --duration 32 --mood warm --bpm 84 \
 - `mood` 選 `warm`（溫暖）、`bright`（明亮）、`calm`（安靜）、`playful`（活潑）。
 - 同目錄的 `track.json` 有精確的拍點與小節時間，可以拿來對動作。
 - 在 `ASSETS.md` 記為「原創，由 synth_score.py 產生，參數見 track.json」。
+
+**3. 現成的免費授權曲（使用者選這條時）**
+
+使用者說要現成曲子、不要生成的配樂，或指定某種真人演奏的曲風時，改走 `asset-music-library`，不取代上面「Music 3 優先、`synth_score.py` 備案」的預設順序：
+
+```bash
+K="{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py"
+python3 "$K" music search calm piano --max-secs 240          # 編號清單：曲名、作者、授權與版本、長度、來源頁
+python3 "$K" music get <openverse-id> --out "$V/project/audio/library" \
+  --tool-evaluation "$V/planning/TOOL_EVALUATION.md"   # 計畫：只列出檔名、來源、大小、授權與署名和計畫碼，不下載
+```
+
+工具評估在 `planning/`，不在 `--out` 的上層資料夾，所以一定要帶 `--tool-evaluation`，否則加 `--yes` 時找不到評估、以 6 停下。
+
+- 預設只列 CC0、公眾領域、CC BY；CC BY-SA、NC 要使用者看過 `media-asset-kit` 印出的警告才加旗標。ND 曲子不能放進任何影片（`get` 只在 `--not-for-video` 時下載），這條路線不用 ND。
+- 先把 `planning/TOOL_EVALUATION.md` 的 `asset-music-library` 列改成 selected（寫明是哪一首、為什麼）並重新跑 validator；沒改就加 `--yes` 會以 6 停下。
+- 把 `get` 印出的檔名、來源主機、大小、授權與署名句在對話裡告訴使用者，同意後在同一行最後加計畫印出的 `--yes --approved-plan <計畫碼>`（計畫和使用者看到的不一樣就以 9 停下，要重給使用者看）；它會確認是聲音檔，並在同一個資料夾寫 `music_credits.json` 與 `MUSIC_CREDITS.md`。
+- 下載的曲子給使用者聽過，再照上面 Music 3 那段剪成片長、結尾淡出存成 `track.wav`（比片長短就循環接上）；拍點用 `audio_probe.py`。
+- `ASSETS.md` 記曲名、作者、授權與版本、來源頁與 Openverse id；CC BY 類的署名句放在片尾或說明欄，並寫進 `DELIVERY.md`。
 
 ## 7. 步驟 4：動畫寫法
 

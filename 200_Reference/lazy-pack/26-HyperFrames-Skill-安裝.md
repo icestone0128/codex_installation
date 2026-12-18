@@ -103,8 +103,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.3.1"
-  last-updated: "2026-12-13"
+  version: "0.4.0"
+  last-updated: "2026-12-18"
 ---
 
 # Video Tool Evaluation
@@ -140,6 +140,18 @@ Create `TOOL_EVALUATION.md` in the same draft/project folder as the plan,
 required route ID exactly once (optional rows at most once). Use
 [references/example-processing-evaluation.md](references/example-processing-evaluation.md)
 as a complete processing example, not as reusable project reasoning.
+
+Since 2026-12-18 the catalog has a required `asset-music-library` row: the
+agent itself searches free-licence music libraries through Openverse and
+downloads a chosen track with `media-asset-kit` `media_kit.py music` (CC0, the
+Public Domain Mark and CC BY by default; BY-SA, NC and ND only by explicit flag;
+every download approved by the person with its file name, source and size; a
+credits manifest beside the file). Music the person downloads themselves from a
+library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat) stays
+in `asset-user-provided`, and generated music in `audio-score-generation` /
+`audio-song-generation`. An evaluation written before that date fails
+validation until the row is added; write `not-needed` with the project's real
+reason when the music is supplied or generated.
 
 Use exactly these columns:
 
@@ -182,9 +194,10 @@ A rejected cell is reported with its line, route ID, column and the reason, for
 example `Line 74 caption-hyperframes-dynamic … boundary_and_fallback is too
 short: at least 12 characters, found 6`.
 
-Three catalog rows are optional (`OPTIONAL_ROUTE_IDS` in the validator):
+Four catalog rows are optional (`OPTIONAL_ROUTE_IDS` in the validator):
 `paid-seedance-kie`, `paid-magi2-kie` and `paid-google-flow`, marked 需付費、需帳號
-or 需訂閱、需帳號. A missing row
+or 需訂閱、需帳號, and `stt-whisperx` (added 2026-12-15 as the second formal STT
+route). A missing row
 counts as `excluded`, so evaluations written before they existed stay valid;
 a present row is validated like any other. Write the ID exactly (lower case, no
 backticks, five cells): a row that only looks like one of them is rejected, not
@@ -231,7 +244,9 @@ Planning does not authorize:
 - installing software or downloading models;
 - spending paid credits or starting a large paid batch;
 - uploading private audio, video, images, text, or source code;
-- downloading stock assets;
+- downloading stock assets (including a library track through
+  `media_kit.py music get --yes`; `music search` is a read-only query and is
+  allowed);
 - rendering or publishing;
 - automatic vertical reframing, 9:16 crop, or source-media crop.
 
@@ -251,6 +266,12 @@ upload, or material output boundary not already approved by the user/project.
   (`voice-reply --engine say --voice-gender female|male`).
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
+- Free-licence music the agent fetches goes through `asset-music-library`
+  (`media_kit.py music`): CC0, PDM or CC BY unless the person accepts BY-SA, NC
+  or ND for this project (ND never inside a video); the person approves each
+  `get` plan (name, source, size) and only then the agent adds the printed
+  `--yes --approved-plan <code>`; CC BY credit lines go on screen or in the
+  description.
 - Use FFmpeg Full when `subtitles`, `ass`, or `drawtext` is selected.
 - Kokoro stays removed. Python `openai-whisper`, the OpenAI Whisper API, and
   direct HyperFrames TTS/STT are not default speech routes.
@@ -330,8 +351,10 @@ kept here to show how to write them.
 Each `project_reason` and `boundary_and_fallback` cell below is a full clause:
 the validator needs at least 12 characters in each (a Chinese character counts
 as 1) and rejects a cell that is only a placeholder such as 「待補」 or `TBD`.
-Supplied music, including a track the person downloaded from a free-licence
-music library, is recorded in `asset-user-provided`.
+Supplied music, including a track the person downloaded themselves from a
+free-licence music library, is recorded in `asset-user-provided`; a track the
+agent searches and downloads through Openverse is `asset-music-library`, which
+every evaluation must assess (here `not-needed`, because the BGM is supplied).
 
 | route_id | tool_or_route | status | project_reason | boundary_and_fallback |
 |---|---|---|---|---|
@@ -348,6 +371,7 @@ music library, is recorded in `asset-user-provided`.
 | paid-seedance-kie | Seedance 2.5 on Kie.ai via kie_video.py | excluded | Every shot already exists as recorded footage, so no paid complex-action shot has to be generated. | Needs a Kie.ai account, credits and a key; re-evaluate only if a generated action shot is requested, then show `kie_video.py estimate` and wait for a yes before `submit --yes`. |
 | paid-magi2-kie | MAGI-2 on Kie.ai | excluded | No generated shot is needed, and this route has no adapter or confirmed price yet. | Mark `unavailable` if a cloud fallback is ever needed and re-check Kie.ai's official MAGI-2 docs and pricing first. |
 | asset-user-provided | Existing recording and brand assets | selected | The source video, approved logo, vocabulary, and BGM are the authoritative production inputs. | Keep originals unchanged, work from local copies, and verify every referenced path before packaging. |
+| asset-music-library | media-asset-kit `media_kit.py music` (Openverse search and approved download) | not-needed | The user supplied an approved instrumental BGM file, so no library track has to be found or downloaded. | If that BGM is withdrawn, first change this row to `selected` or `fallback` with the reason and re-run the validator (otherwise `get --yes` stops with exit 6), run `music search` (CC0, PDM or CC BY by default), show the person the `get` plan (file, source, size, licence) and add the printed `--yes --approved-plan <code>` only after a yes; put the CC BY credit line in the description. |
 | asset-image-generator | Shared Image Generator | fallback | A generated cover background may help only if no suitable source frame can support the chosen title. | Do not generate before cover direction is approved; use the active Agent adapter and disclose limitations. |
 | asset-pexels | Pexels photo and video search | not-needed | The talking-head package does not require B-roll, and stock media would add attribution and editorial review. | If B-roll is later requested, check key and quota, present a manifest, and download only selected originals. |
 | asset-wikimedia-commons | Wikimedia Commons licensed photos via find_images.py | not-needed | Every visual comes from the source recording, and no fact or object in the talk needs a documentary photo. | If a real-world photo is later needed, run `find_images.py search`, download only the chosen file with `get`, show its CREDITS.md author, licence, and source on screen, and keep edited CC BY-SA images under CC BY-SA. |
@@ -448,7 +472,8 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 
 | route_id | Tool or decision to assess |
 |---|---|
-| `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. Music the person picks and downloads from a free-licence music library (免費音樂庫／免版稅配樂, for example YouTube Audio Library, Pixabay Music or Uppbeat) is recorded here: note the track's source page, its licence and any credit line it requires. The catalog has no route in which the agent searches or downloads library music. |
+| `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. Music the person picks and downloads themselves from a library that has no open API or needs a sign-in (免費音樂庫／免版稅配樂, for example YouTube Audio Library, Pixabay Music or Uppbeat) is recorded here: note the track's source page, its licence and any credit line it requires. A track the agent finds and downloads itself through Openverse is `asset-music-library`. |
+| `asset-music-library` | The agent searches free-licence music libraries and downloads one chosen track (免費授權音樂庫，Agent 自己找曲): `media-asset-kit` `media_kit.py music search` queries the Openverse audio API (anonymous, no key; it aggregates openly licensed audio from the sources `media_kit.py music sources` lists, on 2026-12-18 Jamendo, Freesound and Wikimedia Commons) and prints a numbered list with title, creator, licence and version, length, provider and landing page; `music get <id> --out <folder>` handles one track. Licences: CC0, the Public Domain Mark and CC BY by default (safe for public and commercial use; CC BY needs its credit line); CC BY-SA only with `--allow-sa` (Creative Commons treats music synced to moving images as an adaptation, so the video must then be shared under BY-SA); NC only with `--allow-nc` for a non-commercial project; ND only with `--allow-nd`, and `get` downloads it only with `--not-for-video` (never inside a video; a private listening or style reference only); retired Sampling+ licences, records whose code, version, licence URL and attribution disagree or cannot be read, and CC BY-family records with no creator are never shown. Downloading needs the person's explicit approval: `get` without `--yes` resolves redirects with a HEAD request only and prints the file name, final source host, size, licence, credit line and a plan code (exit 3); the agent asks in chat with those details and, after a yes, reruns the same command with the `--yes --approved-plan <code>` the plan printed (`--yes` without it exits 2; a plan that changed in between, such as another host or size, exits 9 before downloading and must be shown again). `--yes` also needs this row `selected` or `fallback` in the project's validated evaluation, found above `--out` or given with `--tool-evaluation` (exit 6 otherwise; `--not-for-video` for non-video work), refuses to overwrite, refuses a download whose bytes, length or host differ from the plan or that redirects https to http (exit 9; after the person re-approves a new size, re-run the plan with `--expect-bytes <bytes>` and use the new plan code it prints; `--not-for-video`, the `--allow-*` flags, `--tool-evaluation` and `--max-mb` are part of the plan code too, so changing them at `--yes` time also exits 9), checks the payload is audio with no video track, and writes `music_credits.json` / `MUSIC_CREDITS.md` in the output folder (Openverse id, title, creator, licence and URL, landing page, attribution sentence, date, file, bytes, sha256). Assess the commercial-use answer, the credit-line duty on screen or in the description, a check of the landing page before publishing (Openverse copies licence data from the source sites), and Openverse's anonymous rate limit (HTTP 429). Planning may run `search` (read-only); the download waits for the validated evaluation and the person's yes. Libraries with no open API or that need a sign-in (YouTube Audio Library, Pixabay Music, Uppbeat, Epidemic Sound, Artlist…) stay person-downloaded and go to `asset-user-provided`; the agent never signs in to or scrapes them. |
 | `asset-image-generator` | Current Agent native image generation through the shared `image-generator` route; an agent without a native image tool (for example Claude) uses the Codex and Gemini CLI route (`image-generator/scripts/codex_image.py`: Codex's built-in image_gen first, AntiGravity's built-in Gemini image model second, on the user's own plans, no API key, prompt and references uploaded to OpenAI or Google), with local Qwen last; moving to the next engine always waits for the user's say. On an Apple Silicon Mac, `media-asset-kit` also runs edits of an existing image locally and offline (`qwenedit`, `media_kit.py edit`, about 11 min per 1024x1024 at the default 20 steps) and new images from text (`qwenimage`, `media_kit.py image`, Qwen-Image 2.1, non-commercial only, about 2.5 min per 1024x1024); assess whether the images may be uploaded, commercial use, and the time budget. |
 | `asset-pexels` | Pexels photo/video search, live key/quota health, manifest review, source page, creator attribution, and unchanged framing. |
 | `asset-wikimedia-commons` | Wikimedia Commons freely licensed photos (including NASA and other public-domain images) through `code-animation-video` `find_images.py`: keep only public domain, CC0, CC BY, or CC BY-SA (NC, ND, and fair-use files are dropped); `search` is a read-only query and `get` downloads only the chosen file; author, licence, and source URL go into `assets/images/web/CREDITS.md` and on screen beside the image; a cropped or recoloured CC BY-SA image is still CC BY-SA; check people, other brands' logos, and watermarks before use. |
@@ -513,7 +538,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
 | `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs both locally through `media_kit.py song --engine yue2|acestep` (YuE2 through the community MLX port mlx-Yue with upstream's v14 settings; `install yue2` and `install acestep` only list the about 10 GB and 30-38 GB downloads until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route; MiniMax Music 3 is used only for those, the upstream way (on an Apple Silicon Mac `media_kit.py score`: 3 takes, least vocal residue wins; anything published must be disclosed as AI-generated, and commercial work also credits "MiniMax-Music3"). `code-animation-video` tries Music 3 first for a video with no audio and falls back to its own `synth_score.py` only when Music 3 cannot run; mark this row not-needed then and name the score source in the reason. |
 | `audio-sfx-synth` | `code-animation-video/scripts/sfx_synth.py` (generators in `sfx_engine/`, MIT): offline, seeded UI and motion sounds — `whoosh`, `pop`, `click`, `blip`, `chime`, `riser`, `impact`, a `pad` bed — one at a time or from a JSON cue sheet mastered to -14 LUFS; covers cuts, pop-ins, sliding bars and stickers that the CC0 recordings do not. Place cues from the cut list and caption beats; keep effects clear of clause starts (`sfx_timing.py` rules: about 0.3 s lead, about 6 dB quieter under speech). |
-| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made track from a free-licence music library belongs in `asset-user-provided`. Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
+| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made free-licence track is `asset-music-library` when the agent finds and downloads it through Openverse, or `asset-user-provided` when the person downloads it from a library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat). Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -628,6 +653,7 @@ REQUIRED_ROUTE_IDS = (
     "gen-colab-ai-film",
     "gen-minimax-h3-cloud",
     "asset-user-provided",
+    "asset-music-library",   # 2026-12-18: the agent searches and downloads free-licence music (Openverse); required
     "asset-image-generator",
     "asset-pexels",
     "asset-wikimedia-commons",
@@ -842,6 +868,20 @@ def main() -> int:
             for error in errors:
                 print("ERROR: " + error, file=sys.stderr)
             return 1
+        if len(set(REQUIRED_ROUTE_IDS)) != len(REQUIRED_ROUTE_IDS) or set(REQUIRED_ROUTE_IDS) & set(OPTIONAL_ROUTE_IDS):
+            print("ERROR: self-test found a duplicate route ID or one that is both required and optional.",
+                  file=sys.stderr)
+            return 1
+        # 2026-12-18: the agent-fetched free-licence music route is required, so an evaluation written before it
+        # existed fails until the row is added.
+        music_route = "asset-music-library"
+        without_music = {rid: row for rid, row in rows.items() if rid != music_route}
+        if music_route not in REQUIRED_ROUTE_IDS or not any(
+            error.startswith("Missing route IDs:") and music_route in error
+            for error in validate_rows(without_music)
+        ):
+            print(f"ERROR: self-test did not require `{music_route}`.", file=sys.stderr)
+            return 1
         incomplete_rows = dict(rows)
         missing_route = REQUIRED_ROUTE_IDS[-1]
         incomplete_rows.pop(missing_route)
@@ -941,7 +981,8 @@ def main() -> int:
         print(
             "Self-test passed: "
             f"{len(rows)}/{len(REQUIRED_ROUTE_IDS)} routes assessed; "
-            "incomplete catalog rejected; optional rows may be missing but are checked when present; "
+            "incomplete catalog rejected (including one without the required asset-music-library row); "
+            "optional rows may be missing but are checked when present; "
             "malformed optional rows (cells, backticks, case) and <…> template slots rejected; HTML tags allowed; "
             "placeholder-only cells rejected while sentences containing those words pass; "
             f"short cells report the {MIN_TEXT_CHARS}-character floor, the actual length, the column and the row."
@@ -56095,6 +56136,46 @@ How to take over a brief written by `video-spec-builder`. The rule itself is in 
 | Motion verbs in capitals (SLAMS, FADES, POPS, CASCADE) | The motion asked for on that element. Pick the ease and length from `references/motion.md`. |
 | 轉場進入／轉場離開 | The cut at that Scene's edge. A crossfade needs the two hosts to overlap in time on different lanes; fade the upper Scene out and the lower one in, or `check` reports the lower Scene's text as `text_occluded`. |
 | TTS 旁白 with a `voice-reply` command | Synthesize only after the person has said female or male in this conversation or the spec states it as their choice. Without a voice, the narration lines become timed subtitles and the handoff says so. |
+| `旁白語速：N 字/秒（來源：…）` in section 7 | The rate the shot list was timed with; see 〈Narration rate〉 below. |
+| `元件：media.*` | A photo or footage Scene; see 〈Photo and footage Scenes〉 below. The 素材依賴 cell holds the file (or the section 5 search item), in/out points (入點／出點, 原片 seconds, 整段, 定格), speed, what happens to the source sound (保留／靜音／壓低) and, for third-party material, its source and licence. |
+| 原片整張放入，不裁切 / 使用者要求裁成… in 畫面描述 | Keep the source's aspect ratio and framing; crop or reframe only where the spec records that the person asked. |
+
+## Narration rate（本機）
+
+Section 7 declares one 字/秒 figure, and `video-spec-builder/scripts/check_video_spec.py` checked every Scene's narration against it. Before the spec was written nothing was synthesized, so the figure is usually a default: `來源：檔位預設` (a pacing tier measured on finished videos, mostly people talking) or, for TTS, `來源：合成聲音預設` at 3.5 字/秒. That is a conservative figure for a voice nobody has measured, not a claim that synthetic voices are slow: the only voices measured on this machine are Apple's (`voice-reply --engine say`, about 4 字/秒 native), and BreezyVoice, Ming, Edge-TTS, cloud and cloned voices may run much faster (`video-spec-builder/references/pacing-rules.md`〈合成聲音預設〉).
+
+1. Synthesize the first narration section with the voice the spec names. Measure: that section's units (the checker's `--json` lists them per Scene under `narration.per_scene`, counted by `video-spec-builder/references/pacing-rules.md`〈旁白字數怎麼算〉) divided by the file's length from `ffprobe`.
+2. Write the measured figure and how it was measured back into the 旁白語速 row (a measured fact, not a design change), run `check_video_spec.py` again, and tell the person.
+3. A Scene that no longer fits: change the pace only within 0.85–1.15× (`voice-reply`〈Speaking rate〉, `data-playback-rate` or a `rate` lane on the voice). Past that, report it as a spec timing issue for `video-spec-builder`'s iteration mode; do not trim the person's script or move Scene boundaries on your own.
+4. The measured voice is much faster than declared (a 3.5 default against a voice that reads 5.5 leaves Scenes a third empty): backfill it all the same; the checker still passes. Slow it down only to 0.85×. If Scenes are still largely empty, stop and hand it back to `video-spec-builder`'s iteration mode, where the person chooses between more narration, shorter Scenes (a different total length) or keeping the gaps as intended pauses (`pacing-rules.md`〈實測比宣告快很多時〉). Do not write narration or retime Scenes yourself.
+
+## Photo and footage Scenes（本機）
+
+The eleven `media.*` names are layouts from `components-catalog.md`〈實拍與照片〉, built with ordinary media clips. What every one of them uses (`references/format.md`〈Adding media〉〈Attributes you'll use most〉〈Linked clips〉, `references/motion.md`〈The right mechanism〉, `references/mixing.md`):
+
+- **The clip.** `<video>` or `<img>` with `id`, `class="clip"`, `data-start`, `data-duration`, `data-track-index`, `src="assets/…"`. In a scene file with a non-zero `data-start`, add `data-hf-media-start-basis="local"`.
+- **In and out.** 入點 is `data-media-start` (seconds into the source); the Scene's slot is `data-duration`. With a speed other than 1, the source used is the duration times the speed (0.8× for 4.5 s uses 3.6 s of source). Keep in-point plus that length inside the file's `ffprobe` length, or the clip ends in black (`references/overlays.md`〈Timing〉).
+- **Speed.** A constant speed is `data-playback-rate` (0.1–10); a ramp is a `rate` lane in `data-automation`. Speech stays within 0.85–1.15.
+- **Source sound.** 保留: `data-has-audio="true"` (and `data-volume`). 靜音: `muted`. 壓低: a `volume` lane in `data-automation` on that element, `t` in clip seconds, at the times the spec gives; when the sound needs its own track or effects, detach it into a linked `<audio>` that shares `data-link`, `data-sync-origin`, `data-start`, `data-duration`, `data-media-start` and `data-playback-rate`.
+- **Framing.** Canvas-sized with `object-fit: contain`, which keeps the spec's default of the whole source in frame. Fill the rest with a ground colour from the theme, or with a second muted copy of the same clip behind it at the same `data-start`, `data-media-start` and `data-playback-rate`, enlarged and blurred through `npx hyperframes media-treatment` (blur, never a CSS filter: contract 11). `object-fit: cover` or a crop only where the spec says the person asked.
+- **Look.** Grades, darkening and grain go through `media-treatment` (`references/media-local.md`〈Grade and style footage and images〉).
+- **Seeking.** Footage with keyframes more than about 1 s apart freezes on seek: re-encode with `-g <fps>` first (`references/overlays.md`〈Pitfalls〉).
+- **Too many clips in one file.** More than 3 timed elements in one file warns `timeline_track_too_dense`, whatever their lanes (`references/overlays.md`〈Pitfalls〉). A `media.photo-sequence` of several photos or a `media.footage-callout` with several callouts reaches that quickly. Split the Scene into several sub-compositions of at most three timed elements each, mounted from the root back to back so their hosts' `data-start` and `data-duration` together cover the Scene's time, and put the callouts in an overlay sub-composition with a transparent root on the next lane above the footage (`references/format.md`〈Lanes〉, `references/overlays.md`〈Pitfalls〉); where a split would break one continuous move, keep it and list the warning as weighed in the handoff.
+- **Missing files.** A path the spec marks as still to search or 入出點渲染前選 is not on disk yet: download only through the route `TOOL_EVALUATION.md` selected and after the person agreed, pick the in and out to the Scene's length and speed, and write the source seconds back into 素材依賴.
+
+| Component | How to build it |
+| --- | --- |
+| `media.footage-clip` | One `<video>` per segment; up to four segments back to back on one lane inside the Scene, each with its own `data-media-start`. |
+| `media.photo-still` | One `<img>` with an explicit `data-duration` (an `<img>` without one lasts 3 s). Push or pan by tweening `scale` and `x`/`y` on a wrapper inside the clip, never on the timed element and never two transform tweens on one element (`references/motion-principles.md`). A calm push is about 1.0 → 1.08 over the shot (`references/film.md`). Start the crop wide enough that faces and heads stay in frame for the whole move (`references/local-workflows.md`). |
+| `media.photo-sequence` | One `<img>` clip per photo, consecutive `data-start` values. To cut on the music, `npx hyperframes beats --json` gives beat times; a beat minus the Scene's `data-start` is its time inside the Scene. Mixed aspect ratios: `contain` plus the fill above. |
+| `media.photo-grid` | One `<img>` per cell inside a layout wrapper; size each cell to its photo's aspect or use `contain`. `cover` crops (`references/overlays.md`), so only with the person's recorded yes. Stagger entrances on the wrappers. |
+| `media.before-after` | The two media at the same size and position, the "after" above; reveal it by tweening `clip-path` or a mask on an inner wrapper (source time is untouched). Two videos share `data-start` and keep their own `data-media-start`. Labels are timed text clips. |
+| `media.pip` | The main source full frame; the speaker in the picture-in-picture rectangle for that canvas and source aspect, 28 px from the edges (`references/overlays.md`〈Where the video sits〉), sized to the speaker clip's aspect. Move or resize it only with transforms on a wrapper, in a gap between cards. As an overlay sub-composition its root is transparent. The voice usually comes from the speaker clip (`data-has-audio="true"`); the main source is `muted` unless the spec keeps its sound. |
+| `media.speaker-cutout` | `npx hyperframes remove-background <in> -o cutout.webm` (local, `references/remove-background.md`), placed over the new background; `--quality best` when it sits over its own source; text behind the person with `--background-output plate.webm`, both clips at the same `data-start` and `data-media-start`. Fade it through an untimed wrapper (the runtime forces `opacity: 1` on a timed clip). Treat the cutout as picture: take the voice from an `<audio>` of the original file with the same `data-start` and `data-media-start` (whether the cutout file keeps sound has not been checked here). Not for cartoon or drawn characters (`references/remove-background.md`〈Cartoons and leftovers（本機）〉). |
+| `media.screen-recording` | A `muted` `<video>` (keep its sound only when the spec says). Each zoom in the spec's list is a `scale` plus `x`/`y` tween on a wrapper (`references/motion.md`〈The right mechanism〉), held, then back to full frame. Cursor or click emphasis is a timed overlay. `media-treatment` treats the whole element and cannot blur one region, so a private area is covered by an opaque shape that follows it, or the person supplies a redacted recording. |
+| `media.footage-callout` | The `<video>` as in footage-clip, with each callout as a timed element above it at the spec's time. A guessed point misses by 16–24% of the frame: export the frame at that time and find the point with `scripts/locate.mjs`, then confirm with `npx hyperframes snapshot --at <t>` (`references/film.md`). A moving subject: locate it at a few times and tween the callout between them. Search the registry for callout or arrow blocks before drawing one. |
+| `media.freeze-frame` | `references/motion.md`: a freeze mid-source needs a still exported first and placed as its own clip. Play the `<video>` up to the 定格 time, place an `<img>` of that source frame for the hold, and, if the spec continues, a second `<video>` with `data-media-start` at that time. Annotations on the still as in footage-callout. |
+| `media.archival-footage` | Build the footage as its partner component says (alone it is a footage clip). Add the 出處 line as a timed text element in small type on a soft dark backing, marked `data-layout-ignore` so the type floor in `check` skips it (the imagery-credit pattern in `references/film.md`〈Maps and real places〉). Keep the source page, author and licence note beside the downloaded file, and never crop out a watermark or logo. |
 
 ## Conflicts seen on the first run
 

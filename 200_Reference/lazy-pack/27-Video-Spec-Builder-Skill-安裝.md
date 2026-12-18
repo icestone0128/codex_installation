@@ -126,8 +126,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.3.1"
-  last-updated: "2026-12-13"
+  version: "0.4.0"
+  last-updated: "2026-12-18"
 ---
 
 # Video Tool Evaluation
@@ -163,6 +163,18 @@ Create `TOOL_EVALUATION.md` in the same draft/project folder as the plan,
 required route ID exactly once (optional rows at most once). Use
 [references/example-processing-evaluation.md](references/example-processing-evaluation.md)
 as a complete processing example, not as reusable project reasoning.
+
+Since 2026-12-18 the catalog has a required `asset-music-library` row: the
+agent itself searches free-licence music libraries through Openverse and
+downloads a chosen track with `media-asset-kit` `media_kit.py music` (CC0, the
+Public Domain Mark and CC BY by default; BY-SA, NC and ND only by explicit flag;
+every download approved by the person with its file name, source and size; a
+credits manifest beside the file). Music the person downloads themselves from a
+library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat) stays
+in `asset-user-provided`, and generated music in `audio-score-generation` /
+`audio-song-generation`. An evaluation written before that date fails
+validation until the row is added; write `not-needed` with the project's real
+reason when the music is supplied or generated.
 
 Use exactly these columns:
 
@@ -205,9 +217,10 @@ A rejected cell is reported with its line, route ID, column and the reason, for
 example `Line 74 caption-hyperframes-dynamic … boundary_and_fallback is too
 short: at least 12 characters, found 6`.
 
-Three catalog rows are optional (`OPTIONAL_ROUTE_IDS` in the validator):
+Four catalog rows are optional (`OPTIONAL_ROUTE_IDS` in the validator):
 `paid-seedance-kie`, `paid-magi2-kie` and `paid-google-flow`, marked 需付費、需帳號
-or 需訂閱、需帳號. A missing row
+or 需訂閱、需帳號, and `stt-whisperx` (added 2026-12-15 as the second formal STT
+route). A missing row
 counts as `excluded`, so evaluations written before they existed stay valid;
 a present row is validated like any other. Write the ID exactly (lower case, no
 backticks, five cells): a row that only looks like one of them is rejected, not
@@ -254,7 +267,9 @@ Planning does not authorize:
 - installing software or downloading models;
 - spending paid credits or starting a large paid batch;
 - uploading private audio, video, images, text, or source code;
-- downloading stock assets;
+- downloading stock assets (including a library track through
+  `media_kit.py music get --yes`; `music search` is a read-only query and is
+  allowed);
 - rendering or publishing;
 - automatic vertical reframing, 9:16 crop, or source-media crop.
 
@@ -274,6 +289,12 @@ upload, or material output boundary not already approved by the user/project.
   (`voice-reply --engine say --voice-gender female|male`).
 - Pexels requires a usable local key, quota check, source/creator tracking, and
   an approved download route.
+- Free-licence music the agent fetches goes through `asset-music-library`
+  (`media_kit.py music`): CC0, PDM or CC BY unless the person accepts BY-SA, NC
+  or ND for this project (ND never inside a video); the person approves each
+  `get` plan (name, source, size) and only then the agent adds the printed
+  `--yes --approved-plan <code>`; CC BY credit lines go on screen or in the
+  description.
 - Use FFmpeg Full when `subtitles`, `ass`, or `drawtext` is selected.
 - Kokoro stays removed. Python `openai-whisper`, the OpenAI Whisper API, and
   direct HyperFrames TTS/STT are not default speech routes.
@@ -353,8 +374,10 @@ kept here to show how to write them.
 Each `project_reason` and `boundary_and_fallback` cell below is a full clause:
 the validator needs at least 12 characters in each (a Chinese character counts
 as 1) and rejects a cell that is only a placeholder such as 「待補」 or `TBD`.
-Supplied music, including a track the person downloaded from a free-licence
-music library, is recorded in `asset-user-provided`.
+Supplied music, including a track the person downloaded themselves from a
+free-licence music library, is recorded in `asset-user-provided`; a track the
+agent searches and downloads through Openverse is `asset-music-library`, which
+every evaluation must assess (here `not-needed`, because the BGM is supplied).
 
 | route_id | tool_or_route | status | project_reason | boundary_and_fallback |
 |---|---|---|---|---|
@@ -371,6 +394,7 @@ music library, is recorded in `asset-user-provided`.
 | paid-seedance-kie | Seedance 2.5 on Kie.ai via kie_video.py | excluded | Every shot already exists as recorded footage, so no paid complex-action shot has to be generated. | Needs a Kie.ai account, credits and a key; re-evaluate only if a generated action shot is requested, then show `kie_video.py estimate` and wait for a yes before `submit --yes`. |
 | paid-magi2-kie | MAGI-2 on Kie.ai | excluded | No generated shot is needed, and this route has no adapter or confirmed price yet. | Mark `unavailable` if a cloud fallback is ever needed and re-check Kie.ai's official MAGI-2 docs and pricing first. |
 | asset-user-provided | Existing recording and brand assets | selected | The source video, approved logo, vocabulary, and BGM are the authoritative production inputs. | Keep originals unchanged, work from local copies, and verify every referenced path before packaging. |
+| asset-music-library | media-asset-kit `media_kit.py music` (Openverse search and approved download) | not-needed | The user supplied an approved instrumental BGM file, so no library track has to be found or downloaded. | If that BGM is withdrawn, first change this row to `selected` or `fallback` with the reason and re-run the validator (otherwise `get --yes` stops with exit 6), run `music search` (CC0, PDM or CC BY by default), show the person the `get` plan (file, source, size, licence) and add the printed `--yes --approved-plan <code>` only after a yes; put the CC BY credit line in the description. |
 | asset-image-generator | Shared Image Generator | fallback | A generated cover background may help only if no suitable source frame can support the chosen title. | Do not generate before cover direction is approved; use the active Agent adapter and disclose limitations. |
 | asset-pexels | Pexels photo and video search | not-needed | The talking-head package does not require B-roll, and stock media would add attribution and editorial review. | If B-roll is later requested, check key and quota, present a manifest, and download only selected originals. |
 | asset-wikimedia-commons | Wikimedia Commons licensed photos via find_images.py | not-needed | Every visual comes from the source recording, and no fact or object in the talk needs a documentary photo. | If a real-world photo is later needed, run `find_images.py search`, download only the chosen file with `get`, show its CREDITS.md author, licence, and source on screen, and keep edited CC BY-SA images under CC BY-SA. |
@@ -471,7 +495,8 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 
 | route_id | Tool or decision to assess |
 |---|---|
-| `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. Music the person picks and downloads from a free-licence music library (免費音樂庫／免版稅配樂, for example YouTube Audio Library, Pixabay Music or Uppbeat) is recorded here: note the track's source page, its licence and any credit line it requires. The catalog has no route in which the agent searches or downloads library music. |
+| `asset-user-provided` | Existing photos, video, audio, screenshots, documents, logo, brand assets, fonts, music, and reference links. Music the person picks and downloads themselves from a library that has no open API or needs a sign-in (免費音樂庫／免版稅配樂, for example YouTube Audio Library, Pixabay Music or Uppbeat) is recorded here: note the track's source page, its licence and any credit line it requires. A track the agent finds and downloads itself through Openverse is `asset-music-library`. |
+| `asset-music-library` | The agent searches free-licence music libraries and downloads one chosen track (免費授權音樂庫，Agent 自己找曲): `media-asset-kit` `media_kit.py music search` queries the Openverse audio API (anonymous, no key; it aggregates openly licensed audio from the sources `media_kit.py music sources` lists, on 2026-12-18 Jamendo, Freesound and Wikimedia Commons) and prints a numbered list with title, creator, licence and version, length, provider and landing page; `music get <id> --out <folder>` handles one track. Licences: CC0, the Public Domain Mark and CC BY by default (safe for public and commercial use; CC BY needs its credit line); CC BY-SA only with `--allow-sa` (Creative Commons treats music synced to moving images as an adaptation, so the video must then be shared under BY-SA); NC only with `--allow-nc` for a non-commercial project; ND only with `--allow-nd`, and `get` downloads it only with `--not-for-video` (never inside a video; a private listening or style reference only); retired Sampling+ licences, records whose code, version, licence URL and attribution disagree or cannot be read, and CC BY-family records with no creator are never shown. Downloading needs the person's explicit approval: `get` without `--yes` resolves redirects with a HEAD request only and prints the file name, final source host, size, licence, credit line and a plan code (exit 3); the agent asks in chat with those details and, after a yes, reruns the same command with the `--yes --approved-plan <code>` the plan printed (`--yes` without it exits 2; a plan that changed in between, such as another host or size, exits 9 before downloading and must be shown again). `--yes` also needs this row `selected` or `fallback` in the project's validated evaluation, found above `--out` or given with `--tool-evaluation` (exit 6 otherwise; `--not-for-video` for non-video work), refuses to overwrite, refuses a download whose bytes, length or host differ from the plan or that redirects https to http (exit 9; after the person re-approves a new size, re-run the plan with `--expect-bytes <bytes>` and use the new plan code it prints; `--not-for-video`, the `--allow-*` flags, `--tool-evaluation` and `--max-mb` are part of the plan code too, so changing them at `--yes` time also exits 9), checks the payload is audio with no video track, and writes `music_credits.json` / `MUSIC_CREDITS.md` in the output folder (Openverse id, title, creator, licence and URL, landing page, attribution sentence, date, file, bytes, sha256). Assess the commercial-use answer, the credit-line duty on screen or in the description, a check of the landing page before publishing (Openverse copies licence data from the source sites), and Openverse's anonymous rate limit (HTTP 429). Planning may run `search` (read-only); the download waits for the validated evaluation and the person's yes. Libraries with no open API or that need a sign-in (YouTube Audio Library, Pixabay Music, Uppbeat, Epidemic Sound, Artlist…) stay person-downloaded and go to `asset-user-provided`; the agent never signs in to or scrapes them. |
 | `asset-image-generator` | Current Agent native image generation through the shared `image-generator` route; an agent without a native image tool (for example Claude) uses the Codex and Gemini CLI route (`image-generator/scripts/codex_image.py`: Codex's built-in image_gen first, AntiGravity's built-in Gemini image model second, on the user's own plans, no API key, prompt and references uploaded to OpenAI or Google), with local Qwen last; moving to the next engine always waits for the user's say. On an Apple Silicon Mac, `media-asset-kit` also runs edits of an existing image locally and offline (`qwenedit`, `media_kit.py edit`, about 11 min per 1024x1024 at the default 20 steps) and new images from text (`qwenimage`, `media_kit.py image`, Qwen-Image 2.1, non-commercial only, about 2.5 min per 1024x1024); assess whether the images may be uploaded, commercial use, and the time budget. |
 | `asset-pexels` | Pexels photo/video search, live key/quota health, manifest review, source page, creator attribution, and unchanged framing. |
 | `asset-wikimedia-commons` | Wikimedia Commons freely licensed photos (including NASA and other public-domain images) through `code-animation-video` `find_images.py`: keep only public domain, CC0, CC BY, or CC BY-SA (NC, ND, and fair-use files are dropped); `search` is a read-only query and `get` downloads only the chosen file; author, licence, and source URL go into `assets/images/web/CREDITS.md` and on screen beside the image; a cropped or recoloured CC BY-SA image is still CC BY-SA; check people, other brands' logos, and watermarks before use. |
@@ -536,7 +561,7 @@ is not required; explicit, project-specific `not-needed`, `unavailable`, and
 | `audio-stem-separation` | `media-asset-kit` BS-RoFormer vocal/instrumental separation (`media_kit.py stems`) for karaoke beds, removing a song's vocals, or isolating speech from music; assess the unlabeled model licence for public commercial use and listen for separation artefacts. |
 | `audio-song-generation` | A sung song with lyrics when the user has none: with a paid Suno plan (a free plan cannot download, so it counts as no Suno), Kie.ai's Suno API via `media-asset-kit/scripts/kie_suno.py` when `key-check` says `KEY_OK` (quote credits, `--yes` only after consent), otherwise the agent drives the Suno web Custom mode in the user's signed-in browser (no other Suno relay services); without Suno, `media-asset-kit` `references/song-vocals.md` routes non-commercial work to YuE2 (CC BY-NC 4.0) and commercial or unsure use to ACE-Step 1.5 XL (MIT), both via the `local-ai-short-film` upstream copy on an NVIDIA machine with the upstream runtime (Colab-only machines can run YuE2 only inside a `rap-battle` film folder); an Apple Silicon Mac with 32 GB or more unified memory runs both locally through `media_kit.py song --engine yue2|acestep` (YuE2 through the community MLX port mlx-Yue with upstream's v14 settings; `install yue2` and `install acestep` only list the about 10 GB and 30-38 GB downloads until `--yes`), and non-commercial work on a machine that cannot run YuE2 switches to ACE-Step with the reason recorded; assess the commercial-use answer, the model licence, the ACE-Step download size, and that a person listened before choosing. Pure instrumental scores are not this route; MiniMax Music 3 is used only for those, the upstream way (on an Apple Silicon Mac `media_kit.py score`: 3 takes, least vocal residue wins; anything published must be disclosed as AI-generated, and commercial work also credits "MiniMax-Music3"). `code-animation-video` tries Music 3 first for a video with no audio and falls back to its own `synth_score.py` only when Music 3 cannot run; mark this row not-needed then and name the score source in the reason. |
 | `audio-sfx-synth` | `code-animation-video/scripts/sfx_synth.py` (generators in `sfx_engine/`, MIT): offline, seeded UI and motion sounds — `whoosh`, `pop`, `click`, `blip`, `chime`, `riser`, `impact`, a `pad` bed — one at a time or from a JSON cue sheet mastered to -14 LUFS; covers cuts, pop-ins, sliding bars and stickers that the CC0 recordings do not. Place cues from the cut list and caption beats; keep effects clear of clause starts (`sfx_timing.py` rules: about 0.3 s lead, about 6 dB quieter under speech). |
-| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made track from a free-licence music library belongs in `asset-user-provided`. Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
+| `audio-score-generation` | An instrumental music bed when the user has none: `media-asset-kit` MiniMax Music 3 (`media_kit.py score`, Apple Silicon 32 GB+, local; three takes, keep the one with the least vocal residue) first, `code-animation-video/scripts/synth_score.py` chord bed as the licence-free fallback. This row only generates music; a ready-made free-licence track is `asset-music-library` when the agent finds and downloads it through Openverse, or `asset-user-provided` when the person downloads it from a library with no open API (YouTube Audio Library, Pixabay Music, Uppbeat). Follow the person's music-options list before choosing; anything paid or credit-based needs a confirmed price. When the bed must match a measured reference style, the style file's `synth_score.py` recipe (mood, BPM, ffmpeg EQ, optional `sfx_synth.py` shaker layer) matched tempo and brightness better in the 2026-12-06 tests than single Music 3 takes, which ignored the requested BPM and swung 16–22 dB in level. |
 | `caption-srt` | Timed SRT derived from the actual narration or human recording, with vocabulary cleanup and validation. |
 | `caption-libass-drawtext` | FFmpeg Full `subtitles`/`ass` and `drawtext` burn-in or text overlay. |
 | `caption-opencv-pillow` | OpenCV/Pillow subtitle burner only when FFmpeg Full/libass is unavailable. |
@@ -651,6 +676,7 @@ REQUIRED_ROUTE_IDS = (
     "gen-colab-ai-film",
     "gen-minimax-h3-cloud",
     "asset-user-provided",
+    "asset-music-library",   # 2026-12-18: the agent searches and downloads free-licence music (Openverse); required
     "asset-image-generator",
     "asset-pexels",
     "asset-wikimedia-commons",
@@ -865,6 +891,20 @@ def main() -> int:
             for error in errors:
                 print("ERROR: " + error, file=sys.stderr)
             return 1
+        if len(set(REQUIRED_ROUTE_IDS)) != len(REQUIRED_ROUTE_IDS) or set(REQUIRED_ROUTE_IDS) & set(OPTIONAL_ROUTE_IDS):
+            print("ERROR: self-test found a duplicate route ID or one that is both required and optional.",
+                  file=sys.stderr)
+            return 1
+        # 2026-12-18: the agent-fetched free-licence music route is required, so an evaluation written before it
+        # existed fails until the row is added.
+        music_route = "asset-music-library"
+        without_music = {rid: row for rid, row in rows.items() if rid != music_route}
+        if music_route not in REQUIRED_ROUTE_IDS or not any(
+            error.startswith("Missing route IDs:") and music_route in error
+            for error in validate_rows(without_music)
+        ):
+            print(f"ERROR: self-test did not require `{music_route}`.", file=sys.stderr)
+            return 1
         incomplete_rows = dict(rows)
         missing_route = REQUIRED_ROUTE_IDS[-1]
         incomplete_rows.pop(missing_route)
@@ -964,7 +1004,8 @@ def main() -> int:
         print(
             "Self-test passed: "
             f"{len(rows)}/{len(REQUIRED_ROUTE_IDS)} routes assessed; "
-            "incomplete catalog rejected; optional rows may be missing but are checked when present; "
+            "incomplete catalog rejected (including one without the required asset-music-library row); "
+            "optional rows may be missing but are checked when present; "
             "malformed optional rows (cells, backticks, case) and <…> template slots rejected; HTML tags allowed; "
             "placeholder-only cells rejected while sentences containing those words pass; "
             f"short cells report the {MIN_TEXT_CHARS}-character floor, the actual length, the column and the row."
@@ -1222,7 +1263,7 @@ The `spec-mono/` folder holds three files:
 |---|---|
 | `design.md` | the theme itself — this is what HyperFrames reads |
 | `tokens.css` | a ready-made CSS file: color/font/spacing variables, plus styles for some decorative elements |
-| `spec-mono-components.md` | the per-component spec for all 69 components under this theme |
+| `spec-mono-components.md` | the per-component spec for the 69 upstream components under this theme, plus a short local section for the 11 `media.*` photo and footage components |
 
 To use it, copy `spec-mono/design.md` into your video project root and bring `tokens.css` along. It's already written to HyperFrames' format, so it renders right away.
 
@@ -1237,7 +1278,7 @@ video-spec-builder/
 ├── README.zh.md              中文
 ├── LICENSE
 ├── scripts/
-│   └── check_video_spec.py       pre-delivery checker (format, numbers, component IDs, tool-evaluation gate)
+│   └── check_video_spec.py       pre-delivery checker (format, numbers, component IDs, narration timing, footage rules, tool-evaluation gate)
 ├── tests/
 │   └── test_check_video_spec.py  tests for the checker
 ├── references/               reference docs on questioning, shot breakdown, pacing — loaded as needed
@@ -1451,7 +1492,7 @@ HyperFrames 是把 HTML 渲染成影片。這句話是它一切能力和限制�
 |---|---|
 | `design.md` | 主題本體,HyperFrames 讀的就是它 |
 | `tokens.css` | 一份現成的 CSS,顏色字型間距這些變數,外加一些裝飾元素的樣式 |
-| `spec-mono-components.md` | 69 種元件在這套主題下的逐個細節規格 |
+| `spec-mono-components.md` | 上游 69 種元件在這套主題下的逐個細節規格，另附本機 11 個 `media.*` 實拍與照片元件的一節 |
 
 用法:把 `spec-mono/design.md` 複製到你影片專案的根目錄,`tokens.css` 一起帶上。它本來就是照 HyperFrames 的格式寫的,放進去就能渲。
 
@@ -1466,7 +1507,7 @@ video-spec-builder/
 ├── README.zh.md              中文
 ├── LICENSE
 ├── scripts/
-│   └── check_video_spec.py       交付前檢查程式(格式、數字、元件 ID、工具評估閘門)
+│   └── check_video_spec.py       交付前檢查程式（格式、數字、元件 ID、旁白念不念得完、實拍素材規則、工具評估閘門）
 ├── tests/
 │   └── test_check_video_spec.py  檢查程式的測試
 ├── references/               追問、拆分鏡、節奏規範等參考文件,按需載入
@@ -1506,6 +1547,10 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/SKILL.md" <<'AGENT_LAZYPACK_VIDEO
 ---
 name: video-spec-builder
 description: "想做影片、宣傳片、產品展示或短影音，或要改分鏡、節奏、鏡頭、字幕、配音、轉場時使用。"
+metadata:
+  short-description: "把影片需求追問到鏡頭粒度，寫成交給 HyperFrames 的 video-spec.md，並用檢查程式驗過"
+  version: "1.1.0"
+  last-updated: "2026-12-18"
 ---
 
 [任務]
@@ -1556,7 +1601,9 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
       範本佔位符、§ 1 的 10 個欄位、每鏡 12 欄位、時間精度、兩鏡之間的重疊與空隙、
       元件 ID 是否在 catalog、總時長（§ 1 要寫成一個數字）、平臺與比例、核心資訊字數、
       § 4 主題與預設風格的 token 來源、反白閃屏次數與間隔、動效欄有沒有動畫參數、
-      TTS 的男女聲定了沒、已有素材有沒有寫路徑與檔案在不在、有字的鏡頭會不會短到來不及讀；
+      TTS 的男女聲定了沒、已有素材有沒有寫路徑與檔案在不在、有字的鏡頭會不會短到來不及讀、
+      每鏡旁白照 § 7「旁白語速」念不念得完（最後一行印出旁白總字數與要的秒數）、
+      `media.*` 鏡頭的素材、入出點、第三方出處與擅自裁切；
       並且會找同資料夾的 `TOOL_EVALUATION.md`、替你跑共享驗證器。
       哪些擋、哪些只警告，見 `spec-rules.md`〈檢查程式會擋什麼〉。
     - 必填格整格只寫 `[待補充]` 這類待補標記時預設會擋。訪談還沒問完、只是想先看
@@ -1632,6 +1679,8 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
     - **固定停留秒數**：使用者指定每張照片停留固定秒數時，重新計算總長；不要為了貼近舊總長而偷偷改變單張秒數。
     - **音畫特殊段落**：若插入原始影片、人聲告白、掌聲或現場聲，Spec 要記錄音樂起點、ducking 區間、目標音量 dB、淡入淡出時間，以及是否只重混音軌。
     - **高畫質交付**：Spec 要註明最終 render 使用原始高畫質素材；縮圖只能用於挑選和預覽。
+    - **元件**：單張照片用 `media.photo-still`、連續換張用 `media.photo-sequence`、多張並列用 `media.photo-grid`，
+      插入的原始影片用 `media.footage-clip`；取景預設保持原比例（`references/components-catalog.md` [實拍與照片]）。
 
 [檔案結構]
     路徑基準 = video-spec.md 所在目錄（專案根目錄）。一棵完整的樹：
@@ -1779,6 +1828,9 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
     | MotionPath（路徑運動） | 使用者提到"沿曲線飛"、"S 形路徑" |
     | 打字機效果 / 速度過渡 | 使用者講程式碼 / 終端 / 對話 / 衝擊鏡頭 |
     | 影片合成 / PiP | 使用者有多段影片要合成 |
+    | 照片推移、照片連播、拼貼、前後對照（`media.*`） | 使用者有照片，或有改造前後的畫面 |
+    | 實拍標註、定格講解、螢幕錄影放大（`media.*`） | 使用者有實拍或操作錄影，要指出畫面裡的東西 |
+    | 第三方畫面掛出處（`media.archival-footage`） | 使用者想用官方、新聞、歷史或圖庫畫面 |
     | 比例（16:9 / 9:16 / 1:1） | 平臺與時長一確定就跟著定（你照平臺推定後講給使用者聽，他沒反對就算定了） |
     | 幀率（24 / 30 / 60 fps） | 平臺一確定就跟著定（同上） |
     | 輸出（mp4 / webm 帶透明） | 看交付目標 |
@@ -1918,8 +1970,8 @@ description: "想做影片、宣傳片、產品展示或短影音，或要改分
     - `references/workflow-iteration.md`    迭代模式詳細流程
     - `references/question-bank.md`         追問問題庫，按 Phase 組織（每個 Phase 必讀）
     - `references/scene-breakdown.md`       逐字稿 → 分鏡的拆解方法論
-    - `references/components-catalog.md`    69 個元件的目錄與匹配規則（選元件時必讀）
-    - `references/pacing-rules.md`          節奏 / 時長 / 轉場密度規範（聊節奏時讀）
+    - `references/components-catalog.md`    80 個元件的目錄與匹配規則（選元件時必讀；照片與實拍在 [實拍與照片]）
+    - `references/pacing-rules.md`          節奏 / 時長 / 轉場密度 / 旁白語速（聊節奏、寫旁白時讀）
     - `references/spec-rules.md`            填 video-spec 模板的欄位約束 + 一致性校驗 + 自檢清單（起草 / 迭代 spec 前必讀）
     - `references/dialogue-style.md`        對話風格範本（典型表達 / 方案引導 / 影視參考詞典）
     - `references/source-adaptation.md`     本機改編紀錄（維護與比對上游時讀，做片時不用）
@@ -6969,15 +7021,15 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 
 ## 3. 表達手段
 
-- 場景型別組合：大字海報型（hook + 收尾）+ A-roll 字幕高亮疊實拍（主敘事）+ 資料驅動型（Scene 12）+ 抽象兜底型（打車類比 + 典範對照）
-- 畫面標註層（本片核心資訊增層）：在真實 footage 上疊加 pop-in 標註——數值、部件標籤、引線指向畫面具體位置（Johnny Harris / Veritasium 式）。講到火箭尺寸、速度、高度、部件、時間碼時，對應標註從畫面裡"長"出來、引線指向實物。用 `aroll.keyword-sticker` 承載，每次同屏 ≤ 3 個、停留 ≤ 3s 即淡出（Scene 07 / 14 的讀數與 Scene 15 的懸停計時器是例外，跟著實拍走完），不堆成 HUD。標註層是刻意全片重複用同一個元件，檢查程式的「同一元件 ≥ 4 次」警告已看過、保留
+- 場景型別組合：大字海報型（hook + 收尾）+ 照片 / 實拍素材型（第三方實拍加標註，主敘事段再疊逐詞字幕）+ 資料驅動型（Scene 12）+ 抽象兜底型（打車類比 + 典範對照）
+- 畫面標註層（本片核心資訊增層）：在真實 footage 上疊加 pop-in 標註——數值、部件標籤、引線指向畫面具體位置（Johnny Harris / Veritasium 式）。講到火箭尺寸、速度、高度、部件、時間碼時，對應標註從畫面裡"長"出來、引線指向實物。指向實物的標註用 `media.footage-callout`，只壓時間碼、年份這類不指位置的字用 `aroll.keyword-sticker`；每次同屏 ≤ 3 個、停留 ≤ 3s 即淡出（Scene 07 / 14 的讀數與 Scene 15 的懸停計時器是例外，跟著實拍走完），不堆成 HUD。片中實拍全是 SpaceX、NASA 的畫面，每一鏡都接 `media.archival-footage`，右下角小字掛出處。逐詞字幕 `aroll.subtitle-highlight` 用了 4 次，是主敘事段刻意的同一層字幕，檢查程式的「同一元件 ≥ 4 次」警告已看過、保留
 - 字幕呈現：卡拉 OK 逐詞高亮（航天迷在 B 站靜音刷的多，字幕必須能讓人不開聲也跟得上）
 - 關鍵詞強調：marker sweep 橫掃高亮（Kurzgesagt 那種關鍵詞被橫掃一道 accent 色）。不用 scribble / burst / circle——太搶戲
 - 文字動效：打字機只用在三處——Scene 08 的署名、Scene 09 的 B1021 複用時間線、Scene 18 的兩卡副釋，其他場景不用；不要動態字重變化
 - 3D：不需要——所有節點都用真實影片素材，真實感無敵，3D 在此畫蛇添足
 - 轉場風格：約 70% 硬切 + 30% crossfade（短）；fade-out 只有末鏡離開
 - 特殊視覺：不需要 shader 轉場、音訊反應視覺化、路徑動畫
-- 節奏基準：平均每鏡約 9s，但刻意不均勻——hook 段 5s/鏡抓人，敘事段 7-15s，高潮"返回→懸停→合攏→靜止"段 6-9s，懸停段刻意留白。旁白約 580 字（中文），高潮段刻意抽空旁白讓畫面自己說話
+- 節奏基準：平均每鏡約 9s，但刻意不均勻——hook 段 5s/鏡抓人，敘事段 7-15s，高潮"返回→懸停→合攏→靜止"段 6-9s，懸停段刻意留白。旁白 476 字（檢查程式的算法：中文字、數字逐位、英文按音節），以 § 7 的 3.5 字/秒（TTS 的合成聲音預設）約 136 秒，約占全片七成半；每一鏡的旁白都不超過鏡長的九成（hook 段也一樣），留換氣和畫面動作的時間；高潮段刻意抽空旁白讓畫面自己說話
 
 
 ## 4. 視覺規範
@@ -6985,7 +7037,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 - 視覺主題：Shadow Cut（暗色銳利 · 黑色電影感，最對味"冷靜敘述歷史"）。token 來源：hyperframes 的 `visual-styles.md`〈Shadow Cut〉，渲染前放進專案根 `design.md`
 - accent 色：#FF6B3D（橙色，呼應 SpaceX 火焰紅，比 Shadow Cut 預設血紅更暖、更"計程車"）
 - 裝飾密度：medium——hairline 邊線 + corner cross 四角 + tick row 底欄。標註層的引線也走 hairline + accent 色，和主題裝飾同一套視覺語言。不要 dot grid（太忙）
-- 元件取捨：只用 aroll / broll-hero / broll-charts / broll-abstract；不用 lottie、three-js（不需要 3D，不需要迴圈動效）
+- 元件取捨：只用 media / aroll / broll-hero / broll-charts / broll-abstract；不用 lottie、three-js（不需要 3D，不需要迴圈動效）
 
 
 ## 5. 素材清單
@@ -6994,14 +7046,14 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 
 | 型別 | 名稱 | 路徑 / 說明 |
 |---|---|---|
-| 旁白腳本 | script.txt | 見本 spec § 6 分鏡表裡每個 Scene 的"旁白文案"欄位，合計約 580 字 |
+| 旁白腳本 | script.txt | 見本 spec § 6 分鏡表裡每個 Scene 的"旁白文案"欄位，合計 476 字（檢查程式的算法） |
 | 標註資料 | inline | 所有畫面標註的數值（火箭尺寸 / 速度 / 高度 / 時間碼 / 編號）已 inline 寫進各 Scene 畫面描述 |
 
 ### 待生成素材
 
 | 型別 | 生成方式 | 輸出 |
 |---|---|---|
-| TTS 旁白 | 男聲，`voice-reply --use narration --voice-gender male`（引擎順序照 `knowledge/聲音生成路由.md`，交付時記實際引擎）；略沉穩 / 偏紀錄片旁白感 / 先按自然語速實測 | narration.wav |
+| TTS 旁白 | 男聲，`voice-reply --use narration --voice-gender male`（引擎順序照 `knowledge/聲音生成路由.md`，交付時記實際引擎）；略沉穩 / 偏紀錄片旁白感；語速照 § 7「旁白語速」，渲染階段實測後回填 | narration.wav |
 | 字幕 transcript | 照共用聽寫路由（Groq 優先，失敗改本機 WhisperX、再來 faster-whisper）從 narration.wav 生成逐詞時間戳，再匯入渲染端；交付時記實際引擎 | transcript.json |
 
 ### 待搜尋素材
@@ -7009,31 +7061,31 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 - 源平臺：SpaceX 官方 YouTube / NASA / Pexels
   關鍵詞："SpaceX Starship Flight 5 Mechazilla chopstick catch October 2024"
   用途：Scene 01 冷開場 + Scene 13-16 高潮段（本片最重要的視覺，反覆用）
-  驗收標準：≥ 1080p · 必須包含"升空 + 返回 + 懸停 + 滑移 + 筷子臂合攏"完整序列 · 至少 20s 可剪 · 這一段是全片最核心素材
+  驗收標準：≥ 1080p · 必須包含"升空 + 返回 + 懸停 + 滑移 + 筷子臂合攏"完整序列 · 至少 20s 可剪 · 這一段是全片最核心素材 · 記下原始頁面網址與授權條件（各鏡掛出處用）
 
 - 源平臺：NASA Image and Video Library（images.nasa.gov）
   關鍵詞："SpaceX Falcon 1 launch September 2008 Kwajalein"
   用途：Scene 04-05 背景影片（Falcon 1 第四發升空 + 入軌）
-  驗收標準：≥ 1080p · 至少 8s 可用片段 · 無水印 · 公共領域
+  驗收標準：≥ 1080p · 至少 8s 可用片段 · 無水印 · 公共領域 · 記下原始頁面網址
 
 - 源平臺：SpaceX 官方 Flickr（flickr.com/photos/spacex）
   關鍵詞："Falcon 9 Landing Zone 1 ORBCOMM-2 December 2015"
   用途：Scene 06-07 主影片（Falcon 9 升空 + 首次陸地著陸原片）
-  驗收標準：≥ 1080p · 著陸瞬間 + 升空 + 衛星釋放各取一段 · CC0
+  驗收標準：≥ 1080p · 著陸瞬間 + 升空 + 衛星釋放各取一段 · CC0 · 記下原始頁面網址與授權條件
 
 - 源平臺：SpaceX 官方 YouTube / Pixabay
   關鍵詞："Falcon 9 SES-10 launch March 30 2017 reused booster"
   用途：Scene 09 影片（B1021 二次升空）
-  驗收標準：≥ 1080p · 至少 10s · 包含 booster 重新點火畫面
+  驗收標準：≥ 1080p · 至少 10s · 包含 booster 重新點火畫面 · 記下原始頁面網址與授權條件
 
 - 源平臺：Pexels / Pixabay / SpaceX Flickr
   關鍵詞："Falcon 9 launch montage rocket landing"
   用途：Scene 02 三火箭對比 + Scene 19 四個節點代表畫面快剪
-  驗收標準：≥ 1080p · 多段（≥4）可剪輯 · CC0
+  驗收標準：≥ 1080p · 多段（≥4）可剪輯 · CC0 · 每段記下來源頁與作者
 
 - 源平臺：Pixabay Music
   關鍵詞：已選定 Minimal Tech Ambient (Main)（https://pixabay.com/music/upbeat-minimal-tech-ambient-main-9899/）
-  用途：全片 BGM，氛圍性鋪底
+  用途：全片 BGM，氛圍性鋪底（使用者自己從 Pixabay Music 下載放進專案：那個庫要登入、沒有開放介面，不由 Agent 代抓）
   驗收標準：≥ 180s 或可迴圈 · CC0 · 已選定該曲
 
 - 源平臺：Freesound / Pixabay SFX
@@ -7047,38 +7099,38 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 ### Scene 01 · 0.0s–5.0s · hook · 冷開場
 
 - 型別：B-roll · 真實影片主導
-- 元件：aroll.keyword-sticker（標註層，疊在全屏實拍上；實拍見素材依賴）
-- 旁白文案："2024 年 10 月。一根 122 米高的塔，用兩隻機械臂，在半空中，接住了一枚 70 米長的火箭。"
-- 屏顯文案：無字幕條。畫面標註：引線從塔身拉出 "發射塔 · 122 m"，引線從助推器拉出 "Super Heavy · 70 m"，右上角時間碼 "2024.10"
+- 元件：media.footage-callout + media.archival-footage（第三方實拍加引線標註）
+- 旁白文案："一座塔，在半空中接住了火箭。"
+- 屏顯文案：無字幕條。畫面標註：引線從塔身拉出 "發射塔 · 122 m"，引線從助推器拉出 "Super Heavy · 70 m"，右上角時間碼 "2024.10"；右下角小字出處「畫面：SpaceX」
 - 期待內容：不解釋、不鋪墊，直接把全片最震撼的畫面（Mechazilla 接住助推器）甩到觀眾臉上
 - 期待效果：航天迷 0.5 秒內認出 Mechazilla，"臥槽這影片要正經講" → 被釘在螢幕前
-- 畫面描述：黑場 0.5s → 直接切到 Starship IFT-5 筷子臂接住 Super Heavy 的瞬間（實拍，慢速 0.8x）。Shadow Cut 暗調壓一層。兩條 hairline 引線從畫面裡的塔和助推器拉出標註，accent 色。鏡頭不動，讓畫面自己說話
+- 畫面描述：黑場 0.5s → 直接切到 Starship IFT-5 筷子臂接住 Super Heavy 的瞬間（實拍，慢速 0.8x；原片 16:9 整張放入，不裁切）。Shadow Cut 暗調壓一層。塔高、助推器長度交給標註，旁白不念數字。兩條 hairline 引線從畫面裡的塔和助推器拉出標註，accent 色。鏡頭不動，讓畫面自己說話
 - 動效要點：黑場 HARD CUT 入實拍 + 兩條引線 DRAWS out（先塔後助推器，錯開 0.3s）+ 標註數值 POP IN
 - 音效描述：0.5s 處實拍進入配一記低頻 boom（約 0.5s · volume 0.5）+ 每條標註彈出配 blip（約 1.2s / 1.6s · volume 0.25）
 - 轉場進入：開頭（黑場 0.5s）
 - 轉場離開：硬切 → Scene 02
-- 素材依賴：narration.wav 0.0–5.0s · Starship IFT-5 接住片段 · BGM 從 0.0s fade in 到 0.12（hook 段壓低）· boom.wav · blip.wav
+- 素材依賴：narration.wav 0.0–5.0s · Starship IFT-5 接住片段（§ 5 待搜第 1 條；入出點渲染前選，取接住前後，0.8x 播 4.5s 約用原片 3.6s；原音靜音；出處：SpaceX，授權渲染前確認）· BGM 從 0.0s fade in 到 0.12（hook 段壓低）· boom.wav · blip.wav
 
 ### Scene 02 · 5.0s–10.0s · hook · 回撥 22 年
 
 - 型別：B-roll · 真實影片快剪 + 標註
-- 元件：aroll.keyword-sticker（標註層，疊在實拍快剪上；實拍見素材依賴）
-- 旁白文案："二十二年前，造出這枚火箭的公司，連讓一枚火箭活著飛上天，都做不到。"
-- 屏顯文案：三枚火箭依次貼標註 "Falcon 1 · 2008 · 21 m" → "Falcon 9 · 2015 · 70 m" → "Starship · 2024 · 121 m"
+- 元件：media.footage-callout + media.archival-footage（三段第三方實拍快剪加標註）
+- 旁白文案："二十二年前，SpaceX 連軌道都上不去。"
+- 屏顯文案：三枚火箭依次貼標註 "Falcon 1 · 2008 · 21 m" → "Falcon 9 · 2015 · 70 m" → "Starship · 2024 · 121 m"；右下角小字出處（依實際下載來源，如「畫面：SpaceX」）
 - 期待內容：用三枚火箭的尺寸階梯，0.5 秒建立"22 年走了多遠"的體量感
 - 期待效果：航天迷看到三箭並排 + 尺寸標註，直觀感到代際跨度 → 想知道中間這 22 年發生了什麼
-- 畫面描述：三段實拍快剪（Falcon 1 / Falcon 9 / Starship 升空各約 1.5s），或三箭等比並排剪影。每切到一枚，hairline 引線拉出年份 + 高度標註。Shadow Cut 暗背景
+- 畫面描述：三段實拍快剪（Falcon 1 / Falcon 9 / Starship 升空各約 1.5s），或三箭等比並排剪影。每切到一枚，hairline 引線拉出年份 + 高度標註。三段原片都整張放入，不裁切。Shadow Cut 暗背景
 - 動效要點：三段影片 HARD CUT 快切 + 每枚火箭標註 POP IN + 引線 DRAWS
 - 音效描述：每枚火箭標註彈出配 blip（約 5.6s / 7.1s / 8.6s · volume 0.25）
 - 轉場進入：硬切
 - 轉場離開：硬切 → Scene 03
-- 素材依賴：narration.wav 5.0–10.0s · 三火箭升空素材 · BGM 0.12 · blip.wav
+- 素材依賴：narration.wav 5.0–10.0s · 三火箭升空素材（§ 5 待搜第 5 條；三段入出點渲染前選，各約 1.5s，原速；原音靜音；出處依實際來源標，授權渲染前確認）· BGM 0.12 · blip.wav
 
 ### Scene 03 · 10.0s–15.0s · hook · 拋出命題
 
 - 型別：B-roll · 大字海報
 - 元件：broll-hero.big-type
-- 旁白文案："這 22 年裡，SpaceX 其實只做了一件事——把火箭，做成計程車。"
+- 旁白文案："它只做了一件事：把火箭做成計程車。"
 - 屏顯文案：hero 大字 "把火箭做成計程車"，"計程車"三字 accent 色
 - 期待內容：把全片的核心隱喻立成標題，作為後面 4 個節點的標尺
 - 期待效果：航天迷看到"計程車"這個反直覺的比喻會愣一下、好奇 → 這個框架怎麼自圓其說
@@ -7092,68 +7144,68 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 ### Scene 04 · 15.0s–23.0s · 基礎 · Falcon 1 第四發
 
 - 型別：B-roll + A-roll 字幕疊加 + 標註
-- 元件：aroll.subtitle-highlight（主線 + 實拍背景）+ aroll.keyword-sticker（標註層）
-- 旁白文案："2008 年 9 月 28 日，Falcon 1 第四次試飛。前三次，全炸了。公司賬上的錢，也燒光了。"
-- 屏顯文案：卡拉 OK 逐詞高亮全部旁白；畫面標註：左上 timestamp "2008.09.28 · Kwajalein"，畫面中段彈出 "Flight 4" 貼在火箭旁，"前 3 次 ✗ ✗ ✗" 三個紅叉戳記
+- 元件：media.footage-callout + media.archival-footage + aroll.subtitle-highlight（第三方實拍加標註，疊逐詞字幕）
+- 旁白文案："2008 年，Falcon 1 第四次試飛。前三次全炸了，錢也燒光了。"
+- 屏顯文案：卡拉 OK 逐詞高亮全部旁白；畫面標註：左上 timestamp "2008.09.28 · Kwajalein"，畫面中段彈出 "Flight 4" 貼在火箭旁，"前 3 次 ✗ ✗ ✗" 三個紅叉戳記；右下角小字出處「畫面：NASA」
 - 期待內容：建立 2008 = SpaceX 的"計程車下線那天"——以及它差點沒活到那天（前三次失敗 + 燒光錢）
 - 期待效果：航天迷聽到"前三次全炸了 / 錢燒光了"會一震——資料他們都知道，但被串進"計程車下線"隱喻還是新鮮
-- 畫面描述：Falcon 1 第四發真實升空影片（NASA / SpaceX 官方）50% 透明度疊在暗背景 + 卡拉 OK 字幕在下方 14% 區逐詞點亮 + "全炸了""燒光了"兩個關鍵詞 marker sweep 高亮。"前 3 次 ✗ ✗ ✗" 戳記在"前三次全炸了"那句旁白時三連彈出
+- 畫面描述：Falcon 1 第四發真實升空影片（NASA / SpaceX 官方，原片整張放入、不裁切）50% 透明度疊在暗背景 + 卡拉 OK 字幕在下方 14% 區逐詞點亮 + "全炸了""燒光了"兩個關鍵詞 marker sweep 高亮。"前 3 次 ✗ ✗ ✗" 戳記在"前三次全炸了"那句旁白時三連彈出
 - 動效要點：字幕 token CASCADE + 關鍵詞 marker sweep + "Flight 4" 標註 POP IN + 三個紅叉 STAMPS 逐個砸入
 - 音效描述：三個紅叉砸入各配一記悶響（約 19.0s / 19.4s / 19.8s · volume 0.3）+ 標註彈出 blip（約 16.5s · volume 0.25）
 - 轉場進入：硬切
 - 轉場離開：crossfade（短）→ Scene 05
-- 素材依賴：narration.wav 15.0–23.0s · BGM 0.18 · Falcon 1 第四發影片（NASA / 待搜）· blip.wav · 悶響 SFX
+- 素材依賴：narration.wav 15.0–23.0s · BGM 0.18 · Falcon 1 第四發影片（§ 5 待搜第 2 條；入出點渲染前選，取升空約 8s，原速；原音靜音；出處：NASA，公共領域渲染前確認）· blip.wav · 悶響 SFX
 
 ### Scene 05 · 23.0s–30.0s · 基礎 · 入軌那一刻
 
 - 型別：B-roll + 標註
-- 元件：aroll.keyword-sticker（標註層，疊在實拍「入軌 / 地球弧線」上；實拍見素材依賴）
-- 旁白文案："9 分 31 秒後，它進了軌道。SpaceX 成為人類第一家、把液體火箭送上天的私營公司。但這，只是計程車下線的那一天。"
-- 屏顯文案：畫面中央偏上彈出大號計時標註 "T+09:31 · 入軌"；下方小字標註 "首家 私營液體火箭入軌"
+- 元件：media.footage-callout + media.archival-footage（第三方入軌實拍加計時標註）
+- 旁白文案："9 分 31 秒後，它進了軌道。計程車，下線了。"
+- 屏顯文案：畫面中央偏上彈出大號計時標註 "T+09:31 · 入軌"；下方小字標註 "首家 私營液體火箭入軌"；右下角小字出處「畫面：NASA」
 - 期待內容：用一個具體時間碼（9 分 31 秒）錨定"入軌成功"這個歷史時刻
-- 期待效果：航天迷看到 "T+09:31" 計時標註定格，會有"成了"的釋然感 → 再被"只是下線那一天"輕輕一帶，期待往下走
-- 畫面描述：Falcon 1 二級入軌視角 / 地球弧線實拍 + 暗調。"T+09:31 · 入軌" 計時標註在"9 分 31 秒"那句旁白時 COUNTS UP 滾到 09:31 定格、accent 色。"首家"標註隨後淡入
+- 期待效果：航天迷看到 "T+09:31" 計時標註定格，會有"成了"的釋然感 → 再被"計程車下線了"輕輕一帶，期待往下走
+- 畫面描述：Falcon 1 二級入軌視角 / 地球弧線實拍 + 暗調（原片整張放入，不裁切）。"T+09:31 · 入軌" 計時標註在"9 分 31 秒"那句旁白時 COUNTS UP 滾到 09:31 定格、accent 色。"首家"標註隨後淡入
 - 動效要點：計時標註數字 COUNTS UP 翻滾到 09:31 + 定格 PULSES 1 次 + "首家"標註 FADES in
 - 音效描述：計時滾動時一串細密 tick，定格瞬間一記 blip 收束（約 25.5s · volume 0.3）
 - 轉場進入：crossfade（短）
 - 轉場離開：硬切 → Scene 06
-- 素材依賴：narration.wav 23.0–30.0s · BGM 0.18 · Falcon 1 入軌 / 地球素材 · tick.wav · blip.wav
+- 素材依賴：narration.wav 23.0–30.0s · BGM 0.18 · Falcon 1 入軌 / 地球素材（§ 5 待搜第 2 條；入出點渲染前選，約 7s，原速；原音靜音；出處：NASA，公共領域渲染前確認）· tick.wav · blip.wav
 
 ### Scene 06 · 30.0s–40.0s · 回收 · 七年與 2015 升空
 
 - 型別：B-roll + A-roll 字幕疊加 + 標註
-- 元件：aroll.subtitle-highlight（主線 + 實拍背景）+ aroll.keyword-sticker（標註層）
-- 旁白文案："接下來七年，SpaceX 在做一件所有人都覺得不可能的事——讓一級火箭，飛完自己回家。2015 年 12 月 21 日，Falcon 9 把 11 顆 Orbcomm 衛星送上軌道。"
-- 屏顯文案：卡拉 OK 字幕；畫面標註：左上 timestamp "2015.12.21"，載荷標註 "11 × ORBCOMM" 貼在 Falcon 9 整流罩位置
+- 元件：media.footage-callout + media.archival-footage + aroll.subtitle-highlight（第三方實拍加載荷標註，疊逐詞字幕）
+- 旁白文案："接下來七年，SpaceX 想讓一級火箭飛完自己回家。2015 年，機會來了。"
+- 屏顯文案：卡拉 OK 字幕；畫面標註：左上 timestamp "2015.12.21"，載荷標註 "11 × ORBCOMM" 貼在 Falcon 9 整流罩位置；右下角小字出處「畫面：SpaceX」
 - 期待內容：交代 2015 的回收任務背景——具體日期 + 載荷，建立"這次發射要回家"的預期
 - 期待效果：航天迷看到 "11 × ORBCOMM" 標註精確貼在整流罩，感到"製作認真" → 進入回收事件
-- 畫面描述：Falcon 9 ORBCOMM-2 升空實拍 50% 透明疊暗背景 + 卡拉 OK 字幕 + "七年""不可能"關鍵詞 marker sweep。"11 × ORBCOMM" 標註用 hairline 引線指向整流罩
+- 畫面描述：Falcon 9 ORBCOMM-2 升空實拍（原片整張放入，不裁切）50% 透明疊暗背景 + 卡拉 OK 字幕 + "七年""自己回家"關鍵詞 marker sweep。"11 × ORBCOMM" 標註用 hairline 引線指向整流罩
 - 動效要點：字幕 CASCADE + 關鍵詞 marker sweep + 載荷標註 POP IN + 引線 DRAWS
 - 音效描述：標註彈出 blip（約 36.5s · volume 0.25）
 - 轉場進入：硬切
 - 轉場離開：硬切 → Scene 07
-- 素材依賴：narration.wav 30.0–40.0s · BGM 0.18 · Falcon 9 ORBCOMM-2 升空素材（SpaceX Flickr / 待搜）· blip.wav
+- 素材依賴：narration.wav 30.0–40.0s · BGM 0.18 · Falcon 9 ORBCOMM-2 升空素材（§ 5 待搜第 3 條；入出點渲染前選，約 10s，原速；原音靜音；出處：SpaceX，授權渲染前確認）· blip.wav
 
 ### Scene 07 · 40.0s–48.0s · 回收 · 落回 Landing Zone 1
 
 - 型別：B-roll · 真實影片主導 + 標註
-- 元件：aroll.keyword-sticker（標註層，疊在實拍「LZ-1 著陸」上；實拍見素材依賴）
+- 元件：media.footage-callout + media.archival-footage（第三方著陸實拍加讀數與引線標註）
 - 旁白文案："然後，一級火箭轉過身，穩穩落回了 Landing Zone 1。"
-- 屏顯文案：畫面標註：下降速度讀數隨畫面遞減 "速度 ↓ 320 → 0 km/h"，引線指向地面著陸點的 "Landing Zone 1" 標籤，觸地瞬間 "首次 陸地回收" 戳記
+- 屏顯文案：畫面標註：下降速度讀數隨畫面遞減 "速度 ↓ 320 → 0 km/h"，引線指向地面著陸點的 "Landing Zone 1" 標籤，觸地瞬間 "首次 陸地回收" 戳記；右下角小字出處「畫面：SpaceX」
 - 期待內容：把"火箭自己飛回來落地"這個反常識畫面，配速度讀數讓觀眾感到它真的在受控減速
 - 期待效果：航天迷看著速度讀數一路掉到 0、火箭穩穩坐地，會"哦——原來如此"，反常識被實證
-- 畫面描述：Falcon 9 一級返場、姿態調整、點火、坐地於 Landing Zone 1 的真實影片（SpaceX Flickr），近全屏。下降速度讀數標註在畫面一側隨實拍同步遞減；"Landing Zone 1" 標籤用引線指向地面著陸臺；觸地瞬間畫面輕微一震 + "首次 陸地回收" 戳記砸入
+- 畫面描述：Falcon 9 一級返場、姿態調整、點火、坐地於 Landing Zone 1 的真實影片（SpaceX Flickr），近全屏（原片整張放入，不裁切）。下降速度讀數標註在畫面一側隨實拍同步遞減；"Landing Zone 1" 標籤用引線指向地面著陸臺；觸地瞬間畫面輕微一震 + "首次 陸地回收" 戳記砸入
 - 動效要點：速度讀數 COUNTS DOWN 同步實拍 + "Landing Zone 1" 引線 DRAWS + 觸地瞬間畫面 SHAKES 一下 + "首次陸地回收"戳記 STAMPS in
 - 音效描述：速度讀數滾動時細 tick + 觸地瞬間一記 thump（約 46.5s · volume 0.5）+ 戳記 blip
 - 轉場進入：硬切
 - 轉場離開：crossfade（短）→ Scene 08
-- 素材依賴：narration.wav 40.0–48.0s · BGM 0.18 · Falcon 9 LZ-1 著陸影片（SpaceX Flickr / NASA / 待搜）· tick.wav · thump.wav · blip.wav
+- 素材依賴：narration.wav 40.0–48.0s · BGM 0.18 · Falcon 9 LZ-1 著陸影片（§ 5 待搜第 3 條；入出點渲染前選，從姿態調整到坐地約 8s，原速；原音靜音；出處：SpaceX，授權渲染前確認）· tick.wav · thump.wav · blip.wav
 
 ### Scene 08 · 48.0s–55.0s · 回收 · Musk 引用
 
 - 型別：B-roll · 引用塊
 - 元件：broll-hero.pull-quote
-- 旁白文案："Musk 當場喊了出來——從來沒有人，把一枚軌道級火箭，完整地帶回來過。"
+- 旁白文案："Musk 當場說：從來沒有人把軌道級火箭完整帶回來過。"
 - 屏顯文案：pull-quote 引用塊 "No one has ever brought an orbital class booster back intact." —— Elon Musk, 2015
 - 期待內容：用 Musk 當時的英文原話佐證這一刻的歷史分量
 - 期待效果：航天迷大多見過這句原話，引用反而拉近距離、確認"對，這就是當時的反應"
@@ -7167,17 +7219,17 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 ### Scene 09 · 55.0s–67.0s · 複用 · B1021 翻新再飛
 
 - 型別：B-roll + A-roll 字幕疊加 + 打字機 + 標註
-- 元件：aroll.subtitle-highlight（主線 + 實拍背景）+ aroll.keyword-sticker（標註層）
-- 旁白文案："但回得來，只是上半場。真正的大事，發生在 2017 年 3 月 30 日。助推器 B1021——2016 年它執行過 CRS-8——這一次，它被翻新、加註、重新點火，把 SES-10 送進了軌道。"
-- 屏顯文案：卡拉 OK 字幕；約 61s 處打字機打出複用時間線 "B1021 · 2016 CRS-8 ──→ 2017 SES-10"；"B1021" 標註用引線貼在畫面裡的助推器箭體
+- 元件：media.footage-callout + media.archival-footage + aroll.subtitle-highlight（第三方實拍加 B1021 標註，疊逐詞字幕）
+- 旁白文案："回得來只是上半場。2017 年，助推器 B1021 翻新、重新點火，第二次把衛星送進軌道。"
+- 屏顯文案：卡拉 OK 字幕；約 61s 處打字機打出複用時間線 "B1021 · 2016 CRS-8 ──→ 2017 SES-10"；"B1021" 標註用引線貼在畫面裡的助推器箭體；右下角小字出處「畫面：SpaceX」
 - 期待內容：講清"同一枚實體火箭跑了兩單"——B1021 編號 + 兩次任務的時間線
-- 期待效果：航天迷聽到 B1021 / CRS-8 這種內部編號會心一笑——行家級細節被這樣引用，覺得製作認真
-- 畫面描述：Falcon 9 SES-10 升空影片（B1021 復飛）做背景 + 卡拉 OK 字幕。"B1021" 標註 hairline 引線指向箭體下段。約 61s 處畫面右下區打字機逐字打出 "B1021 · 2016 CRS-8 ──→ 2017 SES-10"，etch 字號
+- 期待效果：航天迷聽到 B1021、看到 CRS-8 這種內部編號會心一笑——行家級細節被這樣引用，覺得製作認真
+- 畫面描述：Falcon 9 SES-10 升空影片（B1021 復飛；原片整張放入，不裁切）做背景 + 卡拉 OK 字幕。"B1021" 標註 hairline 引線指向箭體下段。約 61s 處畫面右下區打字機逐字打出 "B1021 · 2016 CRS-8 ──→ 2017 SES-10"，etch 字號
 - 動效要點：字幕 CASCADE + "B1021" 標註 POP IN + 引線 DRAWS + 時間線 TYPES on（打字機）+ "翻新""重新點火"關鍵詞 marker sweep
 - 音效描述：打字機逐字配細密 tick（約 61.0–63.0s · volume 0.3）+ "B1021" 標註 blip
 - 轉場進入：硬切
 - 轉場離開：硬切 → Scene 10
-- 素材依賴：narration.wav 55.0–67.0s · BGM 0.18 · Falcon 9 SES-10 影片（SpaceX YouTube / 待搜）· tick.wav · blip.wav
+- 素材依賴：narration.wav 55.0–67.0s · BGM 0.18 · Falcon 9 SES-10 影片（§ 5 待搜第 4 條；入出點渲染前選，約 12s，原速；原音靜音；出處：SpaceX，授權渲染前確認）· tick.wav · blip.wav
 
 ### Scene 10 · 67.0s–75.0s · 複用 · 同一枚火箭（強調停頓）
 
@@ -7198,7 +7250,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 
 - 型別：B-roll · 抽象類比
 - 元件：broll-abstract.analogy
-- 旁白文案："這一發，改寫了航天經濟學。過去六十年，每一枚火箭都是一次性的。打個比方：你打了輛車，司機把你送到，然後，把整輛車開進河裡、炸掉。"
+- 旁白文案："這改寫了航天經濟學。過去的火箭都用一次就丟：就像打車到站後，司機把整輛車開進河裡炸掉。"
 - 屏顯文案：類比圖示——左側"火箭"圖示 + 右側"計程車"圖示用等號連起；"開進河裡炸掉"時計程車圖示墜入水線、爆開
 - 期待內容：用"打車開進河裡炸掉"的荒誕類比，讓觀眾瞬間理解"一次性火箭有多浪費"
 - 期待效果：航天迷會笑——這個類比太形象了；笑完立刻 get 到複用的經濟意義
@@ -7213,7 +7265,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 
 - 型別：B-roll · 資料驅動
 - 元件：broll-charts.bar-chart
-- 旁白文案："複用之後，Falcon 9 的發射成本，砍掉了一大半。今天的 SpaceX，一年發射一百多次，佔了全球商業發射的大半。"
+- 旁白文案："複用之後，Falcon 9 的發射成本砍掉一大半；SpaceX 一年發射一百多次，佔全球商業發射大半。"
 - 屏顯文案：bar-chart——左組對比柱"傳統火箭 · 一次性"vs"Falcon 9 · 複用"成本（後者矮一半）；右組柱"SpaceX 年度發射數 2010 → 2024"，從 2 漲到 100+；右下角小字資料來源 "SpaceX official launch records · 2010–2024"
 - 期待內容：用真實資料柱狀圖把"複用 = 經濟學顛覆"實證落地
 - 期待效果：航天迷看到成本柱砍半 + 發射數飆到 100+，產生"這數字真的瘋了"的震撼
@@ -7227,68 +7279,68 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 ### Scene 13 · 100.0s–108.0s · 高潮 · 不止於降落
 
 - 型別：B-roll + A-roll 字幕疊加 + 標註
-- 元件：aroll.subtitle-highlight（主線 + 實拍背景）+ aroll.keyword-sticker（標註層）
-- 旁白文案："但 Musk 不滿足於'飛完、再降下來'。他要的是——飛完，直接接住。2024 年 10 月 13 日，Starship 第五次試飛。"
-- 屏顯文案：卡拉 OK 字幕；"直接接住"四字 marker sweep 重掃；左上 timestamp "2024.10.13 · Starship IFT-5"
+- 元件：media.archival-footage + aroll.subtitle-highlight + aroll.keyword-sticker（第三方實拍，疊逐詞字幕與時間碼貼紙）
+- 旁白文案："但 Musk 要的不是降落，是飛完直接接住。Starship 第五次試飛。"
+- 屏顯文案：卡拉 OK 字幕；"直接接住"四字 marker sweep 重掃；左上 timestamp "2024.10.13 · Starship IFT-5"；右下角小字出處「畫面：SpaceX」
 - 期待內容：把高潮段的命題立起來——"降落"還不夠，目標是"接住"
 - 期待效果：航天迷意識到下面要講 Mechazilla 了，腎上腺素開始上來
-- 畫面描述：Starship IFT-5 點火升空實拍近全屏 + 卡拉 OK 字幕。"直接接住"被 marker sweep 用力掃一道 accent。畫面比敘事段更亮、更滿
+- 畫面描述：Starship IFT-5 點火升空實拍近全屏（原片整張放入，不裁切）+ 卡拉 OK 字幕。"直接接住"被 marker sweep 用力掃一道 accent。畫面比敘事段更亮、更滿
 - 動效要點：字幕 CASCADE + "直接接住" marker sweep（比平時更快更重）+ timestamp FADES in
 - 音效描述：BGM 在此處開始緩慢抬升（0.18 → 0.22）+ 一記低頻 boom 墊底（約 100.2s · volume 0.4）
 - 轉場進入：硬切（從資料柱猛切到火焰升空）
 - 轉場離開：硬切 → Scene 14
-- 素材依賴：narration.wav 100.0–108.0s · BGM 0.18→0.22 · Starship IFT-5 升空片段 · boom.wav
+- 素材依賴：narration.wav 100.0–108.0s · BGM 0.18→0.22 · Starship IFT-5 升空片段（§ 5 待搜第 1 條；入出點渲染前選，點火升空約 8s，原速；原音靜音；出處：SpaceX，授權渲染前確認）· boom.wav
 
 ### Scene 14 · 108.0s–117.0s · 高潮 · Super Heavy 返場
 
 - 型別：B-roll · 真實影片主導 + 標註
-- 元件：aroll.keyword-sticker（標註層，疊在實拍「Super Heavy 返回」上；實拍見素材依賴）
-- 旁白文案："Super Heavy 升空、繞地、然後掉頭，朝著 Starbase 的發射塔飛回來。注意——它沒有落地架。"
-- 屏顯文案：畫面標註：高度讀數 "高度 ↓"、速度讀數同步遞減；"注意——它沒有落地架"時，引線指向助推器底部本該有落地架的位置，彈出標註 "無落地架"
+- 元件：media.footage-callout + media.archival-footage（第三方返場實拍加讀數與「無落地架」標註）
+- 旁白文案："Super Heavy 升空、掉頭，朝 Starbase 的發射塔飛回來。注意：它沒有落地架。"
+- 屏顯文案：畫面標註：高度讀數 "高度 ↓"、速度讀數同步遞減；"注意：它沒有落地架"時，引線指向助推器底部本該有落地架的位置，彈出標註 "無落地架"；右下角小字出處「畫面：SpaceX」
 - 期待內容：建立"它在朝塔飛回來"的空間關係，並用"無落地架"標註埋下高潮的鉤子——它必須被接住，沒有別的退路
 - 期待效果：航天迷看到"無落地架"引線指向空蕩蕩的箭體底部，意識到"那它怎麼落？" → 屏息
-- 畫面描述：Super Heavy 返場實拍——掉頭、再入、柵格翼調姿、朝塔逼近，近全屏。高度 / 速度讀數標註在畫面一側同步遞減。講到"沒有落地架"，hairline 引線從箭體底部拉出 "無落地架" 標註，accent 色
+- 畫面描述：Super Heavy 返場實拍——掉頭、再入、柵格翼調姿、朝塔逼近，近全屏（原片整張放入，不裁切）。高度 / 速度讀數標註在畫面一側同步遞減。講到"沒有落地架"，hairline 引線從箭體底部拉出 "無落地架" 標註，accent 色
 - 動效要點：高度 / 速度讀數 COUNTS DOWN 同步實拍 + "無落地架"引線 DRAWS（慢、強調）+ 標註 POP IN
 - 音效描述：讀數滾動細 tick + "無落地架"標註彈出配一記略沉的 blip（約 114.5s · volume 0.3）
 - 轉場進入：硬切
 - 轉場離開：硬切 → Scene 15
-- 素材依賴：narration.wav 108.0–117.0s · BGM 0.22 · Starship IFT-5 Super Heavy 返場片段 · tick.wav · blip.wav
+- 素材依賴：narration.wav 108.0–117.0s · BGM 0.22 · Starship IFT-5 Super Heavy 返場片段（§ 5 待搜第 1 條；入出點渲染前選，約 9s，原速；原音靜音；出處：SpaceX，授權渲染前確認）· tick.wav · blip.wav
 
 ### Scene 15 · 117.0s–124.0s · 高潮 · 懸停七秒（留白）
 
 - 型別：B-roll · 真實影片主導 + 標註（刻意留白鏡頭）
-- 元件：aroll.keyword-sticker（標註層，疊在實拍「懸停」上；實拍見素材依賴）
+- 元件：media.footage-callout + media.archival-footage（第三方懸停實拍加計時器）
 - 旁白文案："懸停。七秒。"
-- 屏顯文案：畫面中央偏下一個極簡懸停計時器，從 "01" 跳到 "07"，每秒一跳，accent 色
+- 屏顯文案：畫面中央偏下一個極簡懸停計時器，從 "01" 跳到 "07"，每秒一跳，accent 色；右下角小字出處「畫面：SpaceX」
 - 期待內容：把全片張力推到頂點——靠"幾乎抽空旁白 + 一個滴答走字的計時器"製造屏息感
 - 期待效果：旁白只剩四個字，畫面安靜，航天迷會跟著計時器一秒一秒屏住呼吸 → 這是全片情緒的最高懸點
-- 畫面描述：Super Heavy 懸停於塔旁的實拍，鏡頭幾乎不動。畫面中央偏下懸停計時器 "01…07" 每秒一跳。除計時器外無其他標註，畫面刻意乾淨、安靜。這是一個故意放慢、留白的鏡頭
+- 畫面描述：Super Heavy 懸停於塔旁的實拍，鏡頭幾乎不動（原片整張放入，不裁切）。畫面中央偏下懸停計時器 "01…07" 每秒一跳。除計時器與角落出處小字外無其他標註，畫面刻意乾淨、安靜。這是一個故意放慢、留白的鏡頭
 - 動效要點：計時器數字每秒 TICKS 一跳 + 助推器在畫面裡極輕微地浮動，其餘一切靜止
 - 音效描述：BGM 在此 bump up 到 0.32；旁白說完"七秒"後抽空；只剩計時器每跳一次配一記清脆 tick（117–124s 共 7 記 · volume 0.35）
 - 轉場進入：硬切
 - 轉場離開：硬切 → Scene 16
-- 素材依賴：narration.wav 117.0–124.0s（僅前段有旁白）· BGM 0.22→0.32 · Starship IFT-5 懸停片段 · tick.wav
+- 素材依賴：narration.wav 117.0–124.0s（僅前段有旁白）· BGM 0.22→0.32 · Starship IFT-5 懸停片段（§ 5 待搜第 1 條；入出點渲染前選，懸停那 7s 整段，原速；原音靜音；出處：SpaceX，授權渲染前確認）· tick.wav
 
 ### Scene 16 · 124.0s–130.0s · 高潮 · 筷子臂合攏（重擊 + 靜止）
 
 - 型別：B-roll · 真實影片主導 + 標註
-- 元件：aroll.keyword-sticker（標註層，疊在實拍「筷子臂合攏 + 靜止」上；實拍見素材依賴）
+- 元件：media.freeze-frame + media.archival-footage（第三方合攏實拍慢鏡，接定格加標註）
 - 旁白文案："塔上的兩隻機械臂——合上了。"
-- 屏顯文案：合攏瞬間畫面中央一記 "接住" 戳記砸入；靜止段畫面一角安靜浮出 "Super Heavy · 已接住"
+- 屏顯文案：合攏瞬間畫面中央一記 "接住" 戳記砸入；定格段畫面一角安靜浮出 "Super Heavy · 已接住"；右下角小字出處「畫面：SpaceX」
 - 期待內容：兌現全片所有鋪墊——筷子臂合攏、接住助推器，"計程車自己開回站臺"的隱喻在此落地
 - 期待效果：航天迷雖然看過無數遍，但配合前 15 鏡的鋪墊 + 懸停的屏息，這一下"接住"會有頓悟級的情緒釋放
-- 畫面描述：筷子臂水平滑移、合攏、夾住 Super Heavy 的實拍，慢鏡 0.7x。合攏瞬間 "接住" 戳記 accent 色砸在畫面中央。之後鏡頭靜止 2s，停在被夾住的助推器上，"Super Heavy · 已接住" 標註安靜浮出
+- 畫面描述：筷子臂水平滑移、合攏、夾住 Super Heavy 的實拍，慢鏡 0.7x（原片整張放入，不裁切）。合攏瞬間 "接住" 戳記 accent 色砸在畫面中央。之後定格 2s，停在合攏後被夾住的那一格，"Super Heavy · 已接住" 標註安靜浮出
 - 動效要點：實拍慢鏡驅動 + "接住"戳記 SLAMS in（合攏那一幀）+ 靜止段"已接住"標註 FADES in
 - 音效描述：合攏瞬間一記低頻 thump + 緊接 0.3s 全靜音（約 127.0s · volume 0.7）；靜音後 BGM 輕輕回落到 0.18
 - 轉場進入：硬切
 - 轉場離開：硬切 → Scene 17
-- 素材依賴：narration.wav 124.0–130.0s · BGM 0.32→靜音→0.18 · Starship IFT-5 合攏 + 靜止片段 · thump.wav
+- 素材依賴：narration.wav 124.0–130.0s · BGM 0.32→靜音→0.18 · Starship IFT-5 合攏片段（§ 5 待搜第 1 條；入點渲染前選，0.7x 播 4s 約用原片 2.8s，接著定格在合攏後那一格 2s；原音靜音；出處：SpaceX，授權渲染前確認）· thump.wav
 
 ### Scene 17 · 130.0s–145.0s · 典範 · 為什麼不要落地架
 
 - 型別：B-roll · 抽象對照 + 標註
 - 元件：broll-abstract.versus + aroll.keyword-sticker（標註層）
-- 旁白文案："為什麼不要落地架？帶輪子的，才叫車；不帶的，就只是火箭。Musk 要的從來不是一枚可回收的火箭——他要的，是一臺能像飛機那樣、加油就能再飛的機器。"
+- 旁白文案："為什麼不要落地架？帶輪子的才叫車，不帶的只是火箭。Musk 要的不是可回收的火箭，是一臺加油就能再飛的機器。"
 - 屏顯文案：versus 卡前半——左卡"可回收的火箭"，右卡"加油就能再飛的機器"；"帶輪子的才叫車"時彈出對照標註
 - 期待內容：把高潮的視覺震撼，翻譯成一個觀念——Musk 追求的不是回收，是"航班級的復飛"
 - 期待效果：航天迷會"對，我之前沒這麼想過" → 概念被刷新
@@ -7317,17 +7369,17 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 ### Scene 19 · 160.0s–172.0s · 收尾 · 22 年時間軸
 
 - 型別：B-roll · 真實影片快剪 + 標註
-- 元件：aroll.keyword-sticker（標註層，疊在實拍快剪上；實拍見素材依賴）
-- 旁白文案："2002 到 2024，二十二年。從一枚連入軌都困難的小火箭，到一根能在空中接住助推器的塔。"
-- 屏顯文案：畫面下方一條時間軸 "2002 ●········● 2024"，4 個節點（2008 / 2015 / 2017 / 2024）隨旁白逐個點亮並彈出小標註
+- 元件：media.archival-footage + aroll.keyword-sticker（四段第三方實拍快剪，疊時間軸與年份貼紙）
+- 旁白文案："2002 到 2024，二十二年：從上不了軌道的小火箭，到一座能在空中接住火箭的塔。"
+- 屏顯文案：畫面下方一條時間軸 "2002 ●········● 2024"，4 個節點（2008 / 2015 / 2017 / 2024）隨旁白逐個點亮並彈出小標註；右下角小字出處「畫面：NASA、SpaceX」
 - 期待內容：把全片 4 個節點收攏成一條 22 年時間軸，形成結構性記憶錨點
 - 期待效果：航天迷看到時間軸 4 點亮起，會"嗯，這影片確實貫穿了這條主線" → 結構感帶來滿足
-- 畫面描述：4 個節點的代表畫面快剪（Falcon 1 / LZ-1 著陸 / SES-10 / Mechazilla 各約 2.5s）半透明疊暗背景 + 畫面下方時間軸隨旁白點亮節點，每個節點彈出年份小標註
+- 畫面描述：4 個節點的代表畫面快剪（Falcon 1 / LZ-1 著陸 / SES-10 / Mechazilla 各約 2.5s；原片整張放入，不裁切）半透明疊暗背景 + 畫面下方時間軸隨旁白點亮節點，每個節點彈出年份小標註
 - 動效要點：4 段快剪 CROSSFADE 之間軟切 + 時間軸節點從左到右逐個 LIGHTS UP + 年份標註 POP IN
 - 音效描述：每個節點點亮配一記 blip（約 162 / 165 / 168 / 171s · volume 0.25）
 - 轉場進入：crossfade（短）
 - 轉場離開：crossfade（短）→ Scene 20
-- 素材依賴：narration.wav 160.0–172.0s · BGM 0.18 · 4 節點代表素材 · blip.wav
+- 素材依賴：narration.wav 160.0–172.0s · BGM 0.18 · 4 節點代表素材（沿用 Scene 04、07、09、16 的素材；四段入出點渲染前選，各約 2.5s，原速；原音靜音；出處：NASA、SpaceX，授權同各鏡）· blip.wav
 
 ### Scene 20 · 172.0s–180.0s · 收尾 · 大字呼應
 
@@ -7347,7 +7399,8 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 
 ## 7. 音訊時間軸
 
-- 旁白（narration.wav）：0.0–179.0s，用 TTS 生成（男聲 / 沉穩 / 紀錄片旁白感 / 自然語速，渲染階段實測後回填實際速率）。注意兩處刻意留白——Scene 15 懸停段（約 119–124s）旁白說完"七秒"後抽空，Scene 16 合攏瞬間（約 127s）留 0.3s 全靜音。旁白節奏要配合視覺，不要勻速唸到底
+- 旁白（narration.wav）：0.0–179.0s，用 TTS 生成（男聲 / 沉穩 / 紀錄片旁白感）。注意兩處刻意留白——Scene 15 懸停段（約 119–124s）旁白說完"七秒"後抽空，Scene 16 合攏瞬間（約 127s）留 0.3s 全靜音。旁白節奏要配合視覺，不要勻速唸到底
+- 旁白語速：3.5 字/秒（來源：合成聲音預設——旁白用 TTS，選定的男聲還沒量過；渲染階段合成第一段後量出實際語速，回填這一行再跑檢查）
 - 背景音樂（Minimal Tech Ambient · Pixabay，氛圍性鋪底，act 級動態）：
   - 0.0–3.0s：fade-in 到 volume 0.12（hook 段刻意壓低，讓冷開場的實拍和 boom 突出）
   - 3.0–15.0s：維持 0.12
@@ -7394,7 +7447,9 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/examples/video-spec-spacex.md" <<
 - `Scene 04 / 素材依賴`（Scene 05 同一批）Falcon 1 第四發影片：NASA 公共素材是否有 1080p 以上版本？如果只有低質，需在渲染前確認，或考慮用 SpaceX 後期重製的紀念影片
 - `Scene 01 / 屏顯文案`（各鏡標註同理）畫面標註數值核對：各 Scene 標註裡的數值（122m 塔高 / 70m 助推器 / Falcon 9 著陸速度區間 / SpaceX 年度發射數）渲染前需逐項核對最新公開資料，避免標註出錯——標註層一旦數字錯，比沒有標註更傷可信度
 - `Scene 07 / 畫面描述`（Scene 14 同理）速度 / 高度讀數：Scene 07 / 14 的實時讀數需要和所選 footage 的真實下降曲線對齊，渲染端若拿不到遙測資料，可改為"區間標註"（如"≈ 300 → 0 km/h"）而非逐幀精確讀數
-- `音訊時間軸 / 旁白`：已定男聲，走 `voice-reply --use narration --voice-gender male`（引擎順序照 `knowledge/聲音生成路由.md`），渲染階段先做兩句實測再按影片節奏微調，交付時記實際引擎與退回原因。旁白約 580 字放 179s，約 3.2 字/秒，比紀錄型的基準快；實測唸不完就刪字，不加速
+- `音訊時間軸 / 旁白語速`：已定男聲，走 `voice-reply --use narration --voice-gender male`（引擎順序照 `knowledge/聲音生成路由.md`），交付時記實際引擎與退回原因。旁白用 TTS、聲音還沒量過，分鏡先照合成聲音預設 3.5 字/秒排，每鏡都念得完；渲染階段合成第一段後量實際語速、回填 § 7 再跑檢查。量到比 3.5 慢而某鏡念不完時，先在 0.85–1.15 倍內調，還不夠就刪字或把句子移到下一鏡，不再加速
+- `素材清單 / 待搜尋素材`（所有接 `media.archival-footage` 的鏡頭）第三方畫面的授權：SpaceX、NASA 各段畫面的授權以原始頁面寫的為準，渲染前逐段確認並記下來源頁；確認不了的那段換掉，不用
+- `分鏡表 / 素材依賴`（所有實拍鏡）入出點目前寫「渲染前選」：素材下載後照每鏡的秒數與速度選段，回填原片秒數
 - `音訊時間軸 / 音效`：blip / tick / pop / thump / boom 待從 Freesound / Pixabay SFX 搜尋下載，關鍵詞已在 § 5 待搜尋素材列出
 - `音訊時間軸 / 背景音樂`：Pixabay 上 Minimal Tech Ambient (Main) 原長度需確認是否 ≥ 180s，如不足需用同曲多版本拼接
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_EXAMPLES_VIDEO_SPEC_SPACEX_MD_6F0760D580
@@ -7404,28 +7459,31 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-spec-builder/references/componen
 cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/components-catalog.md" <<'AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_COMPONENTS_CATALOG_MD_9A4A7FFB62'
 ---
 name: components-catalog
-description: 影片內容型別詞彙表 · 69 個標準內容型別。
+description: 影片內容型別詞彙表 · 80 個標準內容型別。
 ---
 
 # 內容型別詞彙表 · Components Catalog
 
-69 個標準內容型別，拆分鏡時每鏡錨定一個元件 ID。本目錄只描述「用途 / 何時用 / 何時不用 / 內容期待」，不含視覺實現細節。
+80 個標準內容型別，拆分鏡時每鏡錨定一個元件 ID。本目錄只描述「用途 / 何時用 / 何時不用 / 內容期待」，不含視覺實現細節。
+其中 69 個來自上游；`media.*` 的 11 個（實拍與照片）是本機 2026-12-18 加的，渲染端怎麼做見 `hyperframes/references/video-spec-handoff.md`。
 
 [使用方式]
     - 選元件：先看 [何時用] / [何時不用] 劃範圍，再看 [用途] 確認
     - 填內容：照 [內容期待] 把所需欄位補齊
     - 兜底：找不到合適元件 → `broll-abstract.placeholder` + 在「開放問題」登記
-    - 照片或實拍為主的鏡頭：本目錄沒有「播放素材」這種元件。元件填疊在素材上面的那一層
-      （標註用 `aroll.keyword-sticker`、逐詞字幕用 `aroll.subtitle-highlight`、壓大字用 `broll-hero.big-type`），
-      素材本身寫在「素材依賴」與「畫面描述」。滿版素材上什麼都不疊時才用 `broll-abstract.placeholder`，
-      並在 § 9 登記「滿版素材、沒有疊加元件」。這樣用的時候，在「畫面描述」寫明它是疊在素材上的標註或字幕層
-      （不是講者口播的貼紙），元件條目裡針對講者口播寫的「何時不用」不適用
+    - 照片、實拍、螢幕錄影為主的鏡頭：元件欄寫 `media.*`（下面 [實拍與照片]）。素材本身寫進「素材依賴」
+      （路徑或 § 5 待搜的那一條、入出點、速度、原音怎麼處理、出處與授權），取景寫進「畫面描述」。
+      素材上還要疊逐詞字幕、關鍵詞或大字時，用 `+` 接疊加層元件（`aroll.subtitle-highlight`、
+      `aroll.keyword-sticker`、`broll-hero.big-type`），並在「畫面描述」寫明它疊在素材上；這時那些元件
+      針對講者口播寫的「何時不用」不適用。要指向畫面裡某個位置的圈、箭頭、引線，用 `media.footage-callout`，不用貼紙
+    - 素材還沒拿到的鏡頭照樣寫對應的元件，素材依賴寫 `[待補充素材]` 加退化方案；`broll-abstract.placeholder`
+      只留給目錄裡真的沒有對應元件的畫面
     - 命名規則：`namespace.component-id`（如 `aroll.subtitle-highlight`）
 
-11 個 namespace（不允許自創）：
+12 個 namespace（不允許自創）：
     aroll · broll-hero · broll-charts · broll-abstract · broll-flows ·
     broll-structure · broll-structures2 · broll-thinking · broll-ui ·
-    icons · illustrations
+    icons · illustrations · media
 
 
 [A-roll · 出鏡講解層]
@@ -7591,8 +7649,8 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 
 [broll-abstract.placeholder] 佔位框 · Placeholder · WHEN YOU LACK AN ASSET
     用途：缺素材時的兜底框——標註後續要補什麼素材。
-    何時用：真的找不到合適元件，缺截圖 / 錄屏 · 佔位以推進 spec · 標註未來要補的素材規格。
-    何時不用：任何能用其他元件替代的場景（不要偷懶）· 已經確定、也有對應元件的鏡頭（滿版照片 / 實拍上什麼都不疊的鏡頭例外，見開頭 [使用方式]）。
+    何時用：真的找不到合適元件 · 佔位以推進 spec · 標註未來要補的素材規格。
+    何時不用：任何能用其他元件替代的場景（不要偷懶）· 有對應元件、只是素材還沒到的鏡頭（照常用那個元件，素材依賴寫待補；照片、實拍、錄影用 `media.*`）。
     內容期待：素材名（如"產品 demo 截圖"）· 素材規格（尺寸 / 時長 / 格式）· 誰負責補 / 何時補。
 
 
@@ -7879,6 +7937,88 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
     內容期待：從 6 張中選一張（scene-thinking / scene-co-create / scene-prompt / scene-retrieval / scene-analytics / scene-launch）· 主題不匹配時直接用 broll-hero.big-type 兜底。
 
 
+[實拍與照片 · Media]
+
+    這一組的主角是真的畫面：使用者自己的照片、影片、螢幕錄影，或別人拍的第三方畫面。11 個元件共用四條規則：
+    - 素材寫在「素材依賴」：已有的寫相對路徑；還沒拿到的寫 § 5 待搜尋的哪一條，或 `[待補充素材]` 加退化方案。
+      元件欄只放元件 ID。
+    - 原比例、原取景：預設整張放進畫面，比例和畫面不合的地方用底色或同一素材放大模糊的底層補。
+      裁切、改比例、推近到切掉人或物，只在使用者明確要求時才做，並在「畫面描述」同一句寫明誰要求的
+      （「使用者要求裁成 9:16」「依 Arry 要求推近到臉」）；沒寫的檢查程式會擋
+      （和 `video-creation-automation`〈Guardrails〉、`video-processing-automation` 不擅自裁切的規則同一條）。
+    - 權利：畫面裡有可辨識的人，要寫本人是否同意；不是使用者自己拍的素材，要寫來源與授權，
+      需要在畫面上署名的接 `media.archival-footage`。授權不明的素材不用。
+    - 一鏡一個 media 主體（兩個以上檢查程式會擋）；兩個素材要同屏就用 `pip`、`before-after` 或 `photo-grid`，
+      否則拆鏡。疊字幕、關鍵詞、大字用 `+` 接其他元件。`media.archival-footage` 例外，
+      可以和另一個 media 元件並用，專管出處。
+
+[media.footage-clip] 實拍片段 · Footage Clip · FULL-FRAME LIVE ACTION
+    用途：讓一段真實拍攝的影片佔滿這一鏡，觀眾看的就是畫面本身。
+    何時用：產品、現場、事件原片當主畫面 · 一鏡播 1 段（快剪最多 4 段）真實影片 · 上面最多壓字幕或一兩個關鍵詞。
+    何時不用：要指出畫面裡的位置或讀數（→ footage-callout）· 要停在某一格講（→ freeze-frame）· 只有照片（→ photo-still / photo-sequence）· 講者要縮到角落（→ pip）。
+    內容期待：素材路徑或待搜那一條 · 入點–出點（原片幾秒到幾秒；快剪多段就逐段寫，用整段寫「整段」）· 速度（原速 / 慢動作倍率 / 從哪裡變速到哪裡）· 原音：保留、靜音，或壓低到多少、哪段時間壓低 · 取景（原比例整張放入，或使用者要求的裁切）· 入鏡人物是否同意。
+
+[media.photo-still] 照片推移 · Still Photo · KEN BURNS PUSH / PAN
+    用途：一張照片撐起一鏡，靠緩慢推近或橫移讓靜態畫面有時間感（Ken Burns），也可以完全不動。
+    何時用：紀念、旅行、店家、人物介紹 · 單張照片要停 2 秒以上 · 要讓觀眾看清照片裡的細節。
+    何時不用：同一鏡要換 3 張以上（→ photo-sequence）· 要幾張同時並列（→ photo-grid）· 是影片停住的那一格（→ freeze-frame）。
+    內容期待：照片路徑（最後算圖用原始高畫質檔，縮圖只拿來挑）· 起點和終點各框到哪裡（從全景推到哪個人或物）· 推移方向與幅度（輕推 / 橫移 / 不動）· 臉與頭頂要留的空間（推近過程也不能切到）· 疊字的位置（不蓋臉）。
+
+[media.photo-sequence] 照片連播 · Photo Sequence · RAPID STILLS
+    用途：一鏡之內接連換好幾張照片，用節奏帶過一段歲月或一組同類畫面。
+    何時用：歷程、年度回顧、作品集 · 3 張以上、每張停不到 2 秒 · 想跟著音樂拍點換張。
+    何時不用：每張都要讀細節或各配一句話（拆成幾鏡 photo-still）· 要同時並列比較（→ photo-grid）· 不到 3 張。
+    內容期待：照片清單與順序（路徑）· 每張停幾秒，或跟著第幾拍換 · 換張方式（硬切 / 疊化）· 照片比例不一時怎麼放（原比例加底色，或同一張放大模糊墊底）· 每張的小標（年份、地點）要不要。
+
+[media.photo-grid] 照片拼貼 · Photo Grid · COLLAGE
+    用途：幾張照片同時排在畫面上，讓人一眼看出「一群人」「很多件作品」。
+    何時用：團隊、活動花絮、同主題多張 · 2–9 張 · 要表達數量或多樣。
+    何時不用：要看清某一張（→ photo-still）· 要照順序看（→ photo-sequence）· 兩張是同一物的前後對照（→ before-after）· 超過 9 張（拆鏡）。
+    內容期待：照片清單（路徑）· 排法（幾欄幾列、哪張放大當主角）· 出現順序（一起出現 / 一張張進）· 格子比例和照片不合時的處理（預設整張放進格子、留邊；要填滿格子就是裁切，寫明使用者要求）· 每格要不要說明字。
+
+[media.before-after] 前後對照 · Before / After · REAL COMPARISON
+    用途：把同一個對象改變前和改變後的真實照片或影片放在一起，讓差別自己說話。
+    何時用：改造、修復、裝潢、成效對比 · 兩個角度相近、對得齊的真實畫面 · 想讓觀眾自己看出不同。
+    何時不用：比的是兩個概念（→ broll-abstract.versus）· 比的是數字（→ broll-charts.*）· 兩張角度差太多對不齊（改成兩鏡各用 photo-still）。
+    內容期待：前、後兩個素材（路徑；影片寫入出點）· 對照方式（左右並排 / 上下 / 拉桿掃過 / 先後切換）· 以哪個物件對齊兩張 · 標籤字（如「改造前」「三個月後」）· 兩張比例不同時怎麼處理（不各自裁成一樣，除非使用者同意）。
+
+[media.pip] 子母畫面 · Picture-in-Picture · SPEAKER + SOURCE
+    用途：大畫面放螢幕、實拍或投影片，講者的臉放在角落的小框，兩邊同時看得到。
+    何時用：講者邊講邊操作、邊看畫面 · 主畫面資訊多，講者只需要在場感 · 教學、評論、反應影片。
+    何時不用：講者才是主角（→ footage-clip 或 speaker-cutout）· 沒有講者畫面 · 小框會擋住主畫面的重點（換角落，或改 speaker-cutout）。
+    內容期待：主畫面與講者兩份素材（路徑、各自入出點、兩段怎麼對時）· 小框在哪一角、多大 · 框的形狀（直角 / 圓角 / 圓形）· 聲音用哪一段（通常是講者）· 講者畫面照原比例做框（不把直式硬塞進橫框）· 中途要不要切成講者全畫面。
+
+[media.speaker-cutout] 去背講者 · Speaker Cutout · BACKGROUND REMOVED
+    用途：把講者從原本的背景裡去背，放到新的背景、圖卡或畫面前面。
+    何時用：講者要站在圖表、產品或場景前講 · 原本拍攝的背景太亂或不搭 · 想做字在人後面的效果。
+    何時不用：原背景就能用（→ footage-clip）· 只要角落小框（→ pip）· 卡通或插畫角色（人像去背會出錯，渲染端改用其他做法）· 背景是同一個人的另一段畫面（會變成兩個人）。
+    內容期待：講者素材（路徑、入出點、本人是否同意去背後使用）· 新背景是什麼（圖片、影片，或哪個 broll 元件）· 講者在畫面的位置與大小 · 字要不要放在人後面 · 講者的聲音照原片保留。
+
+[media.screen-recording] 螢幕錄影 · Screen Recording · ZOOM & FOCUS
+    用途：播放真實的操作錄影，在關鍵時刻放大到正在操作的那一塊，讓小字和按鈕看得清楚。
+    何時用：軟體教學、產品實際操作、網站示範 · 錄影裡有非看清不可的按鈕或文字 · 要跟著游標走。
+    何時不用：沒有錄影、只是示意（→ broll-ui.*）· 只需要一張截圖（→ photo-still）· 整鏡都停在放大狀態、不回全畫面（那等於裁切，要使用者同意）。
+    內容期待：錄影檔（路徑、入出點、錄製解析度）· 放大清單（第幾秒放大到哪一塊、停多久、何時回全畫面）· 游標或點擊要不要強調 · 要遮住的個資、帳號或密碼區域 · 等待載入的段落要加速還是剪掉。
+
+[media.footage-callout] 實拍標註 · Footage Callout · CIRCLE / ARROW / LABEL
+    用途：在真實畫面上，於指定的時間點圈出、箭頭指向或拉引線標出某個物件或數值，邊播邊講解。
+    何時用：要指出畫面裡的某個零件、某個人、某個讀數 · 解說型紀錄片、拆解、比賽重播 · 標註會跟著畫面變化（讀數往下跳）。
+    何時不用：只是壓關鍵字、不指向任何位置（→ aroll.keyword-sticker）· 要停住畫面慢慢講（→ freeze-frame）· 同屏要 4 個以上標註（拆鏡）。
+    內容期待：底下的素材（同 footage-clip：路徑、入出點、速度、原音）· 每個標註的出現時間（本鏡第幾秒）、形狀（圈 / 箭頭 / 引線標籤 / 讀數）、指向畫面裡的哪個東西（用物件描述，不寫座標）、文字、停多久 · 物件在動時標註要不要跟著走。
+
+[media.freeze-frame] 定格標註 · Freeze Frame · HOLD & ANNOTATE
+    用途：影片播到某一格時停住，在靜止的畫面上標註或講解，之後再看要不要接著播。
+    何時用：關鍵瞬間要講清楚（觸地那一刻、出手那一格）· 運動、實驗、操作失誤的分析 · 想做出「暫停一下」的節奏。
+    何時不用：素材本來就是照片（→ photo-still）· 邊播邊標就夠，不必停（→ footage-callout）· 停住之後沒有新東西可看（定格超過約 4 秒要有新的標註進來）。
+    內容期待：素材路徑 · 定格在原片哪一格（秒數，精確到 0.1s）· 定格前從哪裡開始播（入點）、停多久、之後接不接著播 · 停住那一下的提示（閃一下、一個聲音）· 定格上的標註（寫法同 footage-callout）。
+
+[media.archival-footage] 第三方畫面 · Archival Footage · SOURCE CREDIT
+    用途：用不是自己拍的畫面（官方發布、新聞、歷史資料、圖庫），並在畫面上交代出處。
+    何時用：官方發射或發表會、新聞事件、歷史影像、館藏、圖庫素材 · 觀眾需要知道畫面從哪來 · 授權條件要求署名。
+    何時不用：使用者自己拍的（→ footage-clip / photo-still，不必掛出處）· 授權不明或確認不了（不用；改成自己做的畫面，或用 placeholder 並在 § 9 登記）· 只拿來參考、不會出現在片裡。
+    內容期待：來源（機構或作者、原始頁面網址）· 授權（公共領域 / CC0 / 要署名的 CC / 官方允許 / 已取得同意）· 畫面上的出處文字（如「畫面：NASA」）、放哪、停多久 · 入出點與取景（同 footage-clip；不為了去掉浮水印或標誌而裁切）· 可單獨用，也可以接在另一個 media 元件後面（如 `media.footage-callout + media.archival-footage`）。
+
+
 [元件選型決策樹]
 
 ```
@@ -7893,10 +8033,11 @@ description: 影片內容型別詞彙表 · 69 個標準內容型別。
 ├── 出鏡疊加（字幕 / 貼紙 / 概念卡）  → aroll.*（3 個）
 ├── 章節封面（手繪人物 + 道具）       → illustrations.*（7 個）
 ├── UI 小圖示                         → icons.*（2 個）
-└── 缺素材兜底                        → broll-abstract.placeholder
+├── 照片 / 實拍 / 螢幕錄影 / 講者畫面 → media.*（11 個）
+└── 沒有對應元件的畫面                → broll-abstract.placeholder
 ```
 
-合計 69 個元件 · 11 個 namespace。
+合計 80 個元件 · 12 個 namespace。
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_COMPONENTS_CATALOG_MD_9A4A7FFB62
 
 # video-spec-builder/references/dialogue-style.md
@@ -8117,7 +8258,7 @@ description: 影片節奏與時長規範。
 
 [使用時機]
     - 問資訊密度之前就先讀一次（Phase 1.5），選定之後照這裡的數字往下排
-    - 分配每個 Scene 時長時
+    - 分配每個 Scene 時長、寫每鏡旁白時（每鏡念不念得完照 [旁白語速] 算）
     - 決定轉場密度時
     - 校驗總時長時
     - 判斷 hook 鏡頭是否合格時
@@ -8141,7 +8282,7 @@ description: 影片節奏與時長規範。
     每分鐘鏡頭數：30 - 60
     大轉場頻率：每 4-6s 一次
     留白：< 5%
-    旁白字數：≈ 1.5-2 字/秒（60s ≈ 90-120 字）
+    旁白語速：5.5-7.0 字/秒，預設 5.5（60s 扣掉留白 ≈ 310-420 字）
     典型應用：YouTube Shorts 30s · TikTok 15s · 資訊流廣告 6s
     音訊：BGM 必須有強節拍，每鏡頭切換對應一個 beat
 
@@ -8151,7 +8292,7 @@ description: 影片節奏與時長規範。
     每分鐘鏡頭數：15 - 30
     大轉場頻率：每 10-15s 一次
     留白：10-15%
-    旁白字數：≈ 2-3 字/秒（3min ≈ 360-540 字）
+    旁白語速：5.0-6.5 字/秒，預設 5.0（3min 扣掉留白 ≈ 770-1050 字）
     典型應用：B 站知識區 3-5min · 教程影片 · 產品演示 60-90s
     音訊：BGM 偏柔，旁白為主，關鍵節點留呼吸感
 
@@ -8161,14 +8302,96 @@ description: 影片節奏與時長規範。
     每分鐘鏡頭數：8 - 15
     大轉場頻率：每 20-30s 一次
     留白：20-30%
-    旁白字數：≈ 1.5-2.5 字/秒（90s ≈ 140-220 字，可大段無旁白）
+    旁白語速：4.5-5.0 字/秒，預設 4.5（90s 扣掉留白 ≈ 280-360 字；大段無旁白時再往下）
     典型應用：品牌片 90s · 紀錄片 5min+ · 電影預告 60-120s
     音訊：氛圍樂 / 情緒音 / 旁白慢語速 / 留白
 ```
 
+三檔的語速量自已經發布的成片（大多是真人講話，少數是合成旁白，一批沒記錄旁白是誰），來源、算字方法與每鏡怎麼核對見下面 [旁白語速]。
+TTS 旁白在選定的聲音量過之前不套三檔，改用 [合成聲音預設] 3.5 字/秒——沒量過的聲音念不念得到成片的速度，事前不知道。
+「扣掉留白」照各檔的留白比例算：字數 ≈ 時長 ×（1 − 留白）× 語速。
+
 [Rhythm 命名]
     具體 rhythm pattern（如 fast-fast-SLOW / hook-PUNCH-hold-CTA）由渲染端（hyperframes）決定。
-    本檔案只管時長基準 + 總時長校驗。
+    本檔案只管時長基準 + 總時長校驗 + 旁白語速。
+
+---
+
+## [旁白語速]
+
+稿子念得完念不完，是語速乘以鏡長的算術。語速不靠印象：先宣告一個數字，再用選定的聲音量出來，
+檢查程式拿這個數字核對每一鏡。
+
+```
+[實測從哪來]
+    - 臺灣華語短影音，2026-12-06 量，各批量法不同：
+      知識型動畫短片（3D 角色說明）5.5-6.1 字/秒，用頻道上傳的繁中字幕時間軸算；旁白是真人還是合成，紀錄沒寫
+      真人出鏡的 Reels 用本機 faster-whisper 轉逐字稿算：口播 5.8-6.2、兩人對談 6.4-7.1、個人故事約 4.9；
+      另一位真人出鏡的知識型創作者 6.1-6.2
+    - 知識型橫式長片，2026-12-08～09 量五種版型（每種 2-5 支）：螢幕教學 6.4、實景口播 5.3（各支 4.7-6.0）、
+      圖卡加子母畫面 5.2 是真人講；AI 分身解說 6.2（照稿合成）與 AI 頭像主講 4.5（AI 旁白）是合成旁白，
+      用的是哪個引擎、剪輯時有沒有加速都不知道
+    - 原始紀錄：`knowledge/upstream-sources.md` 2026-12-06 那幾條，
+      以及 `video-creation-automation/references/long-style-*.md` 各檔的語速一列
+    - 上游原本給的 1.5-3 字/秒比所有實測慢一半以上，照它寫稿，每鏡都會空掉一大段；
+      本機改用實測（`source-adaptation.md`）
+
+[三檔範圍與預設]（真人旁白、還沒量過這個人時用）
+    | 檔位    | 實測範圍     | 預設（還沒量到這個人的語速時用） |
+    | hook 型 | 5.5-7.0 字/秒 | 5.5 |
+    | 教程型  | 5.0-6.5 字/秒 | 5.0 |
+    | 紀錄型  | 4.5-5.0 字/秒 | 4.5 |
+    - 三檔描述的是成片：真人出鏡的短影音與三種長片版型是真人講，兩種長片版型是合成旁白，
+      動畫短片那批沒記錄旁白是誰（上面都已標明）。
+      預設取每檔下緣：一般人照稿念，常比創作者剪掉停頓後的成片慢，寧可稿子短一點
+    - 紀錄型要的慢，靠不放旁白的留白鏡，不靠把語速壓到 4.5 以下
+
+[合成聲音預設]（TTS 旁白、選定的聲音還沒量過時用）
+    - 一律寫 3.5 字/秒，來源寫「合成聲音預設」；不套三檔的數字
+    - 這是「還沒量過的聲音」的保守值，不是「合成聲音都比真人慢」：上面長片裡的合成旁白有 4.5 和 6.2
+    - 這台電腦實際量過的合成聲音只有 Apple 語音（`voice-reply --engine say`）：
+      男聲原速約每秒 4 字（`video-creation-automation/references/gotchas.md`）；
+      女聲 Meijia 念一句 39 個中文字加 7 個數字 10.6 秒，約每秒 4.3 字（`voice-reply/references/source-adaptation.md`）；
+      2026-12-11 的長片驗證片含句間停頓，換算回原速每秒 3.5-3.8 字——那幾支用 ffmpeg `atempo` 加速 1.3-1.77 倍
+      才到每秒 4.9-6.4 字，超出 0.85-1.15 倍的規則，也沒有人試聽過（`video-creation-automation/references/
+      long-style-a1-screen-talk.md`、`long-style-b-avatar-cards.md`、`long-style-c-card-pip.md` 的語速一列）
+    - 取這些量測的最低值 3.5：用 Apple 語音時加速到 1.15 倍也只有約 4.0，稿子照 3.5 排不會念不完
+    - BreezyVoice、Ming、Edge-TTS、雲端與克隆聲音在這裡都沒量過，可能比 3.5 快很多；照樣先用 3.5，渲染階段量到就回填
+    - 同樣片長，用 3.5 排的旁白字數大約是三檔預設的六到八成；稿子念不完時先刪字，不要指望加速
+
+[宣告與實測]
+    - spec § 7 寫一行「旁白語速：N 字/秒（來源：…）」，只寫一個數字
+    - 規格階段不合成聲音：真人旁白寫所選檔位的預設，來源寫「檔位預設」；TTS 旁白寫「3.5 字/秒（來源：合成聲音預設）」
+    - 使用者自己錄：請他用平常的速度念一段 30 字以上的稿子並計時，字數 ÷ 秒數就是他的語速，
+      寫成「實測：念了哪段、幾字幾秒」；「還沒實測」「渲染時再實測」這類還沒量的說法不算實測
+    - 只寫一個數字；來源、換算過程放括號裡（括號裡的數字不算宣告值）
+    - TTS：渲染階段用選定的聲音合成第一段，量音檔長度，回填實測值與來源，再跑一次檢查程式
+    - 語速只能在 0.85-1.15 倍內調（`voice-reply`〈Speaking rate〉）；超出就刪字、把句子移到下一鏡，或拉長這一鏡
+
+[實測比宣告快很多時]（例如照 3.5 排，量到 5.5，每鏡空出三四成）
+    - 一樣照實回填、重跑檢查程式；這不會擋（念得完），但畫面會多出大段沒有旁白的時間
+    - 渲染端只能在 0.85 倍內放慢，不自己加字、不自己移鏡頭邊界（`hyperframes/references/video-spec-handoff.md`〈Narration rate〉）
+    - 放慢後仍空太多，就回到本技能的迭代模式，給使用者選：照新語速補旁白（每鏡補到七到九成）、
+      縮短鏡頭（總時長跟著變，要他同意）、或保留空檔當留白並在 § 9 寫明是刻意的
+
+[旁白字數怎麼算]（檢查程式用同一套）
+    - 中文字（含罕用字、〇）、日文假名、韓文每字算 1；假名的中點「・」和長音「ー」不算
+    - 阿拉伯數字每個數字算 1（年份、編號通常逐位念；「122」口語念「一百二十二」，算 3 會略少估）；「%」算 3
+    - 英文單字照音節粗估：數母音組（a e i o u y 相連的算一組），至少 1；
+      全大寫的縮寫不論長短逐字母念（IFT 算 3、HTML 算 4）；大小寫混寫的字從大小寫交界切開再各自算
+      （ChatGPT＝Chat＋GPT 算 4、iOS 算 3）；撇號不另算（don't 算 1、Tesla's 算 2）
+    - 不算：標點、空白、表情符號與其他符號；括號裡的字——()（）[]【】〔〕{}〖〗〘〙，含巢狀
+      （多半是停頓、語氣的提示，要念的字別放括號）；書名號《》與引號「」裡的字照算
+    - 實測語速本身已含句間停頓，所以標點不另外加時間
+
+[每鏡核對]
+    要的秒數 = 該鏡旁白字數 ÷ 旁白語速
+    - 不超過鏡長：通過
+    - 超過鏡長、多出 15% 以內（含剛好 15%）：警告（在 0.85-1.15 倍內調快，或刪幾個字）
+    - 多出超過 15%：擋（要加速超出 voice-reply 的範圍才念得完）
+    鏡內還要留換氣和畫面動作的時間：hook 段可以念滿；教程型、紀錄型、高潮與留白鏡，
+    旁白最好只占鏡長的七到九成
+```
 
 ---
 
@@ -8390,6 +8613,7 @@ description: 影片節奏與時長規範。
 □ 純 CTA 鏡頭時長 2-3s（不超不少；CTA 只是收尾鏡裡的一行小字時不算）
 □ 末鏡有屏顯文字時比 2s 長（算圖端的 check 要求最後一行字在畫面上停滿 2s，進場和淡出還要佔時間；剛好 2s 會報 line_unread）
 □ 有屏顯文字或旁白的鏡頭不短於 0.8s（三檔裡最短的鏡長；只放反白閃屏的過場鏡除外）
+□ § 7 有「旁白語速」（一個數字＋來源），每鏡旁白在這個語速下念得完；渲染階段實測後已回填
 □ 中長影片（≥ 60s）有節奏重置點
 ```
 
@@ -8743,7 +8967,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
                 1. **真人錄音**（你或同事錄，發我 wav/mp3）
                 2. **AI TTS**（再確認男聲／女聲）
                 3. **不要旁白**（純文字 + 音樂）
-            - 背景音樂打算用版權音樂（Epidemic Sound / Artlist）還是免版稅（YouTube Audio Library）？還是不要？
+            - 背景音樂：你手上有想用的曲子嗎？沒有的話三條路——我從免費授權音樂庫找現成曲（預設只找 CC0、公眾領域、CC BY），你自己去 YouTube Audio Library、Pixabay Music 這類要登入或沒有開放介面的庫挑，或用本機生成一段純配樂。還是不要配樂？
             - 音效（whoosh、click、ding）打算放嗎？
 
         [追問深化]
@@ -8752,22 +8976,24 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
                 - 旁白固定記錄：`voice-reply --use narration --voice-gender female|male`；引擎順序照 `knowledge/聲音生成路由.md`〈一、路線〉，spec 不抄順序，交付時記實際用的引擎與退回原因。
                 - 使用者說"中文配音"但沒有性別 → 仍只追問男聲／女聲，不重新列 provider 或 voice ID 清單。
                 - 使用者說"用 GPT 那種 voice"→ 說明目前已有固定路由；只有使用者明確要比較新 provider 時才另開比較。
-                - 使用者說"語速正常"→ 你回："語速先照該聲音的自然語速記進 spec；兩句試聽和實測微調要等規格和工具評估都過了、進渲染階段才做。你這支偏教程感還是營銷感？"
+                - 使用者說"語速正常"→ 你回："AI 配音的語速我先記合成聲音預設，每秒 3.5 字——這個聲音還沒量過，先用保守的數字排，稿子寧可短（這台電腦量過的 Apple 語音原速約每秒 4 字；其他引擎要合成後才知道，可能快很多）。分鏡照這個數字排、每鏡念不念得完會自動核對；合成第一段、量出這個聲音真正的語速，要等規格和工具評估都過了、進渲染階段才做，量到後回填。你這支偏教程感還是營銷感？"
                 - 機密、個資或不可上傳文字 → 固定記錄離線 `voice-reply --engine say --voice-gender female|male`（只用本機聲音；性別必填，沒講就先問）。
 
             **(b) 真人錄音路徑**
                 - 使用者說"我錄"→ 你回："錄音環境是房間還是錄音棚？房間有反響音的話需要後期降噪。"
-                - 使用者說"我自己錄中文"→ 你回："錄完發 wav 不要 mp3，無損方便調音。"
+                - 使用者說"我自己錄中文"→ 你回："錄完發 wav 不要 mp3，無損方便調音。開錄前先幫我念一段 30 字以上的稿子、用平常的速度，告訴我念了幾秒——我用你的實際語速排每一鏡，不用猜。"
                 - 使用者說"找配音演員"→ 你回："已經找好了？沒找好的話，從找配音到錄完到交付通常 3-7 天，先確認時間夠不夠。"
 
             **(c) 背景音樂**
                 - 使用者說"用一首激勵向的音樂"→ 你回："激勵 = 多少 BPM？120 還是 140？決定剪輯卡點節奏。"
-                - 使用者說"你幫我選"→ 你回："我可以從 Epidemic Sound 推薦 3 首，但你要有賬號能下載。有嗎？沒有就用 YouTube Audio Library。"
+                - 使用者說"你幫我選"→ 你回："我可以從免費授權音樂庫找 2-3 首給你挑（曲名、作者、授權、長度都列給你），你點頭那一首、看過檔名、來源和大小，我才下載，署名一起記好。CC BY 的曲子要在片尾或說明欄署名，可以嗎？要用付費庫（Epidemic Sound、Artlist）就得你自己有帳號下載。"
+                - 使用者說"用 Pixabay Music／YouTube Audio Library 的"→ 你回："那兩個庫要你自己挑、自己下載，我沒辦法代抓。下載後把檔案放進專案，順便記下曲子的頁面網址和授權。"
                 - 使用者說"不要背景音樂"→ 你回："純人聲 + 環境音也行，但要確認旁白音訊本身夠乾淨。再說一次：要有節奏感的影片，沒 BGM 會顯得很赤裸。"
 
         [接受標準]
             - 旁白路徑確定：真人 / TTS（男聲或女聲 + 共享路由）/ 無旁白
-            - BGM 來源確定（具體歌曲或確認讓你推薦）
+            - 旁白語速有一個數字和來源：真人念過測試稿就用實測，沒念過用檔位預設；TTS 先用合成聲音預設 3.5（`pacing-rules.md`〈旁白語速〉）
+            - BGM 來源確定：使用者自己的檔案或自己去庫裡下載的曲子（記來源頁與授權）／由你從免費授權音樂庫找、經他同意後下載／本機生成／不要
             - 是否要音效確定
 
         [不接受的答案]
@@ -8785,6 +9011,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             - 有真人出鏡的素材嗎？（你自己講解、客戶證言、Vlog 風格、演示操作）
             - 有 B-roll 素材嗎？（產品鏡頭、工作場景、城市、自然畫面）這些是版權素材（Pexels / Pond5 / 自己拍）還是要從素材庫找？
             - 有現有的 Lottie 動畫檔案（.json）嗎？
+            - 有照片、螢幕錄影，或想用官方、新聞、圖庫的畫面嗎？（這些都用 `media.*` 元件排進分鏡）
 
         [追問深化]
             **(a) 真人出鏡**
@@ -8797,12 +9024,21 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
                 - 使用者說"我去 Pexels 找"→ 你回："找好了再說。Pexels 的素材有時和你想的差很遠，先找完再敲定節奏。"
                 - 使用者說"我沒有 B-roll"→ 你回："那這支影片就是純文字 + 資料 + 圖表了。可以做，但視覺就靠版式和動效撐。能接受嗎？"
 
-            **(c) Lottie**
+            **(c) 照片、實拍、螢幕錄影（落到 `media.*`）**
+                - 使用者說"我有一段影片要放"→ 你回："放哪一段？原片從幾秒到幾秒。要原速、慢動作，還是加速？原本的聲音留著、關掉，還是講話時壓低？"
+                - 使用者說"照片慢慢推進去那種"→ 你回："每張停幾秒？從整張推到誰的臉？推近時頭頂和臉不能被切掉，我會照這個框起點和終點。"
+                - 使用者的素材比例和成片不同（直式手機影片放橫式片）→ 你回："預設整張放進去，兩側用底色或同一段放大模糊墊底，不裁你的畫面。要裁成滿版，你明說我才這樣寫。"
+                - 使用者說"用官方的發表會畫面"→ 你回："那是別人的畫面，要寫來源和授權，畫面角落掛出處。哪個頁面、什麼授權？確認不了就不用，我改用自己做的畫面。"
+                - 使用者說"錄螢幕教學"→ 你回："哪幾個地方要放大看清楚？第幾秒放大、停多久？畫面裡有沒有帳號、密碼、個資要遮？"
+                - 使用者說"講者放在旁邊"→ 你回："角落小框（子母畫面），還是把你去背後站在畫面前？前者簡單，後者要你同意用去背後的畫面。"
+
+            **(d) Lottie**
                 - 使用者說"有 Lottie"→ 你回："幾個？分別是什麼動畫？時長多少？要迴圈播放還是單次？迴圈的會整個鏡頭一直轉，單次的會停在最後一格。"
                 - 使用者說"沒有 Lottie 但想用"→ 你回："做 Lottie 要 After Effects + Bodymovin，這是單獨工作流。這次時間夠嗎？不夠就改用 CSS/GSAP 動畫。"
 
         [接受標準]
             - 真人出鏡素材列表：檔名 / 時長 / 解析度 / 是否摳像
+            - 照片、實拍、錄影每項：檔案或來源 · 要用的段落（入出點）· 速度 · 原音怎麼處理 · 取景（預設原比例，裁切要使用者明說）· 不是自己拍的寫來源與授權 · 入鏡的人是否同意
             - B-roll 素材列表：來源 / 數量 / 時長 / 是否已下載
             - Lottie 檔案列表：路徑 / 時長 / 迴圈規則
 
@@ -8895,7 +9131,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             "免費商用素材主要從這些平臺搜：
             - 影片 B-roll：Pixabay / Pexels / Mixkit / Coverr（大多 CC0）
             - 圖片：Unsplash / Pexels / Pixabay
-            - 音樂 BGM：Pixabay Music / YouTube Audio Library / Uppbeat
+            - 音樂 BGM：免費授權音樂庫（由你搜尋，使用者同意那個檔才下載；預設只用 CC0、公眾領域、CC BY）；YouTube Audio Library / Pixabay Music / Uppbeat 要使用者自己登入下載
             - 音效：Freesound / Pixabay SFX / Zapsplat
             - 字型：Google Fonts / Adobe Fonts
             - 圖示：Lucide / Heroicons / Feather Icons / Phosphor
@@ -8905,7 +9141,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
 
         [追問深化]
             逐項追問 Phase 2 前幾步使用者答"沒有"的素材（字首代表"該類素材缺口"，回答均為你的追問句）：
-            - 使用者沒 BGM → 你回："要 AI 幫你從 Pixabay Music 找一段 ___ 風格的 BGM 嗎？"
+            - 使用者沒 BGM → 你回："要我從免費授權音樂庫找幾首 ___ 風格的現成配樂給你挑嗎？你點頭那一首才下載。想用 Pixabay Music 那類庫的就得你自己去下載。"
             - 使用者沒 B-roll → 你回："要從 Pexels / Mixkit 搜 ___ 主題的素材嗎？"
             - 使用者沒圖片 → 你回："要從 Unsplash 搜 ___ 風格的圖片嗎？"
             - 使用者沒音效 → 你回："要從 Freesound 搜 ___ 型別的音效嗎？"
@@ -8981,7 +9217,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
                 6. **抽象概念型**：粒子、wireframe、變形、隱喻。Three.js 或 Canvas 2D。
                 7. **真人出鏡型**：talking head、摳像、文字穿人後面。u2net 摳像。
                 8. **3D 場景型**：3D 模型旋轉、剖切、解構。Three.js + GLTF。
-                9. **照片 / 實拍素材型**：使用者自己的照片或影片滿版當底，上面壓字、畫圈或標註。小店宣傳、紀念影片、紀錄片常用；元件怎麼填見 `components-catalog.md` [使用方式]。
+                9. **照片 / 實拍素材型**：使用者自己的照片、影片、螢幕錄影，或標明出處的第三方畫面當主角，上面壓字、畫圈或標註。小店宣傳、紀念影片、紀錄片、軟體教學常用；用 `media.*` 元件（`components-catalog.md` [實拍與照片]）。
 
             你的影片裡會出現哪幾種？按出現順序列。
 
@@ -9074,14 +9310,16 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
         [主問題]
             先告知能力："節奏決定腳本字數和鏡頭數量。推薦三檔："
 
-                1. **Hook 型**：每個鏡頭 0.8-2 秒。60 秒影片 ≈ 30-60 鏡頭。中文旁白約 90-120 字。
-                2. **中等**：每個鏡頭 2-5 秒。3 分鐘影片 ≈ 36-90 鏡頭。中文旁白約 360-540 字。
-                3. **慢節奏**：每個鏡頭 3-8 秒。3 分鐘影片 ≈ 22-60 鏡頭。中文旁白約 280-450 字。
+                1. **Hook 型**：每個鏡頭 0.8-2 秒。60 秒影片 ≈ 30-60 鏡頭。旁白每秒 5.5-7 字，60 秒約 310-420 字。
+                2. **中等**：每個鏡頭 2-5 秒。3 分鐘影片 ≈ 36-90 鏡頭。旁白每秒 5-6.5 字，3 分鐘約 770-1050 字。
+                3. **慢節奏**：每個鏡頭 3-8 秒。3 分鐘影片 ≈ 22-60 鏡頭。旁白每秒 4.5-5 字，3 分鐘約 570-720 字（留白多就更少）。
+                （語速是實測的臺灣華語影片，字數已扣掉各檔的留白；來源見 `pacing-rules.md`〈旁白語速〉）
 
             然後問：
             - 你選哪一檔？和前面說的資訊密度保持一致。
             - 釘一個目標鏡頭數量。
             - 釘一個目標旁白字數。
+            - 旁白語速記哪個數字：使用者自己錄就請他念測試稿實測；TTS 先記合成聲音預設 3.5，渲染階段量到再回填。
 
         [追問深化]
             - 使用者說"節奏快但不要太快"→ 你回："1.5 秒一鏡頭還是 2.5 秒一鏡頭？這是兩種節奏。1.5 秒 = hook 型，2.5 秒 = 中等。挑一個。"
@@ -9094,6 +9332,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             - 節奏檔位確定
             - 目標鏡頭數量精確到 5 鏡頭粒度（60 秒以下的短片精確到 1 鏡）
             - 目標旁白字數精確到 50 字粒度（60 秒以下的短片精確到 10 字）
+            - 旁白語速是一個數字加來源（實測、檔位預設或合成聲音預設），每鏡旁白在這個語速下念得完
 
         [不接受的答案]
             - "看素材定" → 節奏決定素材怎麼剪，必須先定
@@ -9282,7 +9521,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             （例如「要不要圖表、流程圖、介面示意、插畫人物」；不要叫使用者去讀 catalog）
 
         [追問深化]
-            - 使用者說"不知道有哪些"→ 你把 catalog 的分類翻成 4-5 種白話選項（圖表、流程 / 結構圖、介面示意、插畫、大字與引用），讓他說要與不要。
+            - 使用者說"不知道有哪些"→ 你把 catalog 的分類翻成 4-6 種白話選項（圖表、流程 / 結構圖、介面示意、插畫、大字與引用、照片與實拍），讓他說要與不要。
             - 使用者說"全都行"→ 預設白黑名單都為空 = 全開
             - 使用者說"不要圖表"→ 你回："黑名單加 broll-charts.*，確認。"
 
@@ -9555,18 +9794,22 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
     | data | broll-charts.* / broll-hero.big-number |
     | concept | broll-abstract.* / aroll.concept-card |
     | emotion | broll-hero.pull-quote |
-    | demo | broll-ui.* / 真人 + aroll |
-    | versus | broll-abstract.versus / broll-abstract.spectrum |
+    | demo | broll-ui.* / media.screen-recording / media.pip / 真人畫面（media.speaker-cutout、media.footage-clip）+ aroll 疊加 |
+    | versus | broll-abstract.versus / broll-abstract.spectrum / media.before-after（真實畫面的前後） |
     | structure | broll-structure.* / broll-structures2.* |
     | flow | broll-flows.* |
     | cta | broll-hero.big-type |
     | bridge | broll-hero.inversion-flash（注意 ≤2 次）|
     | summary | broll-hero.pull-quote（要有出處與作者）/ aroll.subtitle-highlight |
 
+    畫面主體是照片、實拍或螢幕錄影時，不管打的是哪個標籤，先選 `media.*`（components-catalog [實拍與照片]），
+    再用 `+` 接標籤對應的疊加元件（逐詞字幕、關鍵詞、大字）。例：`[data]` 的實拍鏡 → `media.footage-callout`
+    把讀數標在畫面上，而不是另開一張圖表。
+
     [元件匹配紀律]
         - 不允許"自創元件"——必須落到 components-catalog 已有 ID
         - 某 Scene 沒有合適元件 → 先重寫文案 / 改標籤；真的找不到才用 `broll-abstract.placeholder` 佔位並在 § 9 登記，不要發明元件
-        - 同一元件全片用 ≥ 4 次 → 警告"視覺單調"
+        - 同一元件全片用 ≥ 4 次 → 警告"視覺單調"（`media.*` 不算，每次播的是不同素材）
         - 同一類元件（如 broll-charts.*）用 ≥ 5 次 → 警告"圖表過密集"
 
     [詳細清單]
@@ -9593,6 +9836,7 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
             - 從逐字稿對應段落抽取
             - 如無逐字稿，你根據 Scene 主題 + 屏顯文案補
             - 用 TTS → 在素材依賴裡標 `narration.wav` 對應的秒段（合成走 `voice-reply --use narration --voice-gender female|male`，先問男聲或女聲）
+            - 每鏡旁白字數 ÷ § 7「旁白語速」不能超過鏡長（算字方法見 pacing-rules.md〈旁白語速〉）；念不完就刪字、把後半句移到下一鏡，或拉長這一鏡
 
         - 屏顯文案
             - 旁白的關鍵詞（不是全文！）
@@ -9600,8 +9844,9 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
             - 高亮詞單獨標記
 
         - 素材依賴
-            標註需要的：圖片（路徑）/ 影片（路徑 + 時長 + 起始偏移）/
-            資料檔案（data.json）/ Lottie / 3D 模型（路徑 + camera 引數）/ 非預設字型
+            標註需要的：圖片（路徑）/ 影片（路徑 + 入出點 + 速度 + 原音保留或靜音或壓低）/
+            第三方素材（來源 + 授權）/ 資料檔案（data.json）/ Lottie / 3D 模型（路徑 + camera 引數）/ 非預設字型
+            照片、實拍預設保持原比例；要裁切或改比例，畫面描述寫明是使用者要求的
 
         - 缺素材的鏡頭
             標記 `[待補充素材]` + 退化方案
@@ -9623,7 +9868,7 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
 
     12 個內容欄位（欄名一字不改，檢查程式照這 12 個名字找）：
         1.  型別（A-roll / B-roll / 轉場）
-        2.  元件（來自 components-catalog.md 的真實 ID；實拍片段等素材寫到素材依賴）
+        2.  元件（來自 components-catalog.md 的真實 ID；照片、實拍、錄影用 media.*，檔案寫到素材依賴）
         3.  旁白文案（完整原文；沒有就寫「無」）
         4.  屏顯文案（螢幕顯示的文字；沒有就寫「無」）
         5.  期待內容（本鏡傳達的內容 / 資料 / 概念 / 情緒）
@@ -9633,7 +9878,7 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
         9.  音效描述（無音效寫「無」；有寫具體型別 + 時間點）
         10. 轉場進入（型別級：硬切 / crossfade / shader / 反白閃屏）
         11. 轉場離開（同上）
-        12. 素材依賴（narration.wav 段 / bgm.mp3 / 待搜尋 X / 已有素材 Y）
+        12. 素材依賴（narration.wav 段 / bgm.mp3 / 待搜尋 X / 已有素材 Y；實拍另寫入出點、速度、原音、出處）
 
 [Scene 排版]
 
@@ -9684,15 +9929,16 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
 □ 沒有 jump cut（無轉場切換）
 □ A-roll 字幕高亮的鏡頭有完整的旁白文字
 □ 資料圖表 Scene 標註了資料來源（data.json 或 inline）
-□ 用了真人出鏡元件的 Scene 標註了影片路徑和是否需要摳像
+□ 用了 media.* 的 Scene 寫了素材、入出點、速度、原音與第三方的來源授權；真人要去背用 media.speaker-cutout
+□ 照片、實拍沒有使用者沒要過的裁切或改比例
 □ 每個元件的"何時不用"原則沒被違反（參考 components-catalog）
 □ hook 鏡頭落在影片開頭 3s 內
-□ 同一元件全片使用 ≤ 3 次（第 4 次起檢查程式會警告視覺單調；照片 / 實拍為主的片用同一個疊加元件當標註層時可以超過，在 § 9 說明）
+□ 同一元件全片使用 ≤ 3 次（第 4 次起檢查程式會警告視覺單調；media.* 不算；疊在實拍上的同一層字幕或標註刻意重複時可以超過，在 § 3 或 § 9 說明）
 □ [bridge] 標籤鏡頭佔比 ≤ 15%
 □ 節奏曲線不是均速（有快慢對比；使用者明確指定每鏡固定秒數時照他的，改用旁白留白、音畫錯位做變化，並在 § 9 登記）
 □ 收尾鏡頭有明確的結束方式（淡出 / 靜幀 / CTA 停留）；上面有字時鏡長比 2s 長（見 pacing-rules.md [節奏校驗自檢]）
 □ 缺素材的 Scene 標了 [待補充素材] 和退化方案
-□ 旁白文案的總字數與總時長匹配（照 pacing-rules.md 三檔的字/秒估，渲染階段以 TTS 實測為準）
+□ § 7 寫了「旁白語速」，每鏡旁白在這個語速下念得完（檢查程式逐鏡算；沒實測前真人用檔位預設、TTS 用合成聲音預設 3.5，渲染階段實測後回填）
 □ 所有屏顯文案 ≤ 12 字（hero 句）或 ≤ 8 字（關鍵詞）
 □ 每個 Scene 都有資訊載荷（不存在空幀）
 □ 每個 Scene 都明確寫了 [期待內容]（要傳達的具體資訊）
@@ -9713,13 +9959,14 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
     受眾：3-5 年經驗的 AI 工程師
     核心資訊：模型是 compiler，不是 oracle
     資訊密度：教程型（資訊中等密度，留消化時間）
+    旁白語速：5.0 字/秒（教程型的檔位預設，渲染階段實測後回填）
     場景組合：[大字海報型 + 資料驅動型 + 抽象概念型 + UI 演示型]
     裝飾層：hairline grid + 四角十字
     Accent 色：#FF6B3D（使用者指定）
 
 [逐字稿（30 秒）]
 
-    > "讓我們聊聊上下文工程。它不是提示詞魔法。模型不缺聰明，缺材料。RAG 在'純背誦'和'純檢索'之間偏向後者。87% 的開發者認為提示工程會被上下文工程取代。結論：模型是 compiler，不是 oracle。"
+    > "讓我們聊聊上下文工程。它不是提示詞魔法。模型不缺聰明，缺材料。RAG 在'純背誦'和'純檢索'之間偏向後者。87% 開發者說，上下文工程會取代提示詞。結論：模型是 compiler，不是 oracle。"
 
 [8 Scene 完整拆解]（排版就是 video-spec.md § 6 的寫法，可以直接貼進去；貼進一份完整 spec 後檢查程式對這 8 鏡是 0 個 ERROR）
 
@@ -9825,7 +10072,7 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
 
 - 型別：B-roll
 - 元件：broll-hero.big-number
-- 旁白文案：87% 的開發者認為提示工程會被上下文工程取代。
+- 旁白文案：87% 開發者說，上下文工程會取代提示詞。
 - 屏顯文案：
   主數：「87%」（display 檔主數字，accent 色）
   副標：「開發者看好上下文工程」
@@ -9881,7 +10128,7 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
 ### Scene 07 · 21.0s–25.0s · summary / emotion
 
 - 型別：A-roll（如有真人素材）/ B-roll fallback
-- 元件：aroll.subtitle-highlight（有真人）/ broll-hero.big-type（fallback）
+- 元件：media.speaker-cutout + aroll.subtitle-highlight（有真人：去背講者加逐詞字幕）/ broll-hero.big-type（fallback）
 - 旁白文案：結論：
 - 屏顯文案：
   主標：「結論」（accent 色 marker 橫掃）
@@ -9890,7 +10137,7 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
 - 期待內容：製造"暫停 + 轉折"的語義節拍，告訴觀眾下一句是 takeaway，請集中注意力
 - 期待效果：觀眾身體前傾、停止分心 → 把"結論鏡頭"當成必須記住的關鍵節點 → 準備接收核心句
 - 畫面描述：
-  - 如有真人：真人 talking head 居中，底部字幕高亮關鍵詞
+  - 如有真人：講者去背後站在主題主色背景前、居中（原片比例不變，不裁切），底部字幕高亮關鍵詞
   - 如無真人：主題主色背景 + hero 大字「結論」（serif italic 強調）
   - 上方留白比例大（70%），強調下方"結論"主體
   - 16:9 橫屏，無 3D
@@ -9902,7 +10149,7 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
 - 轉場進入：shader 轉場（接續 Scene 06）
 - 轉場離開：硬切
 - 素材依賴：
-  - 如選 A-roll：真人 4.0s 片段（路徑：./assets/talking-head.mp4）+ u2net 摳像
+  - 如選 A-roll：真人片段 `./assets/talking-head.mp4`（整段 4.0s，原音保留；講者本人同意去背後使用，去背走渲染端 remove-background）
   - 如無：標 [待補充素材] 真人片段；退化用 big-type 大字
 
 ### Scene 08 · 25.0s–30.0s · summary / hook
@@ -9940,9 +10187,10 @@ description: 逐字稿 / 賣點列表 → 分鏡表的拆解方法論。
     - 反白閃屏：1 次（Scene 04→05 的 13.0s 切點，離開與進入寫的是同一次）✅ 還剩 1 次
     - Shader 轉場：1 次（Scene 06→07）✅ 60s 以下上限 1 次
     - hook 鏡頭：Scene 01 落在開頭 2.5s 內 ✅
-    - 元件多樣性：big-type ×1 / big-number ×1 / versus ×2 / spectrum ×1 / concept-card ×1 / terminal ×1 / subtitle-highlight ×1 ✅（沒有元件用到 4 次）
+    - 元件多樣性：big-type ×1 / big-number ×1 / versus ×2 / spectrum ×1 / concept-card ×1 / terminal ×1 / subtitle-highlight ×1 / speaker-cutout ×1 ✅（沒有元件用到 4 次）
     - 每 Scene 都有資訊載荷 + 轉場明確 + 無 jump cut ✅
     - 節奏曲線：2.5-3.0-3.5-4.0-4.5-3.5-4.0-5.0（前快後慢）✅
+    - 旁白：共 77 字（算法見 pacing-rules.md〈旁白語速〉），以 5.0 字/秒約 15.4 秒；最滿的 Scene 04、05 各要 3.4s、4.0s，都在鏡長的九成以內 ✅
 
 ---
 
@@ -10008,6 +10256,9 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/source-adaptation.md" 
 | 個人風格 | 沒有 | 顏色、字型先照個人風格設定檔，再用技能預設 |
 | 照片紀念影片 | 沒有 | SKILL.md 另有一節（來自另一個已封存的來源） |
 | 研究或數據型影片 | 沒有 | 先讀 `video-creation-automation` 的研究證據規則 |
+| 照片與實拍元件 | 沒有播放素材的元件 | 加 `media.*` 11 個（2026-12-18，見下） |
+| 旁白語速 | 三檔 1.5–3 字/秒，只當寫稿參考 | 改成實測範圍；spec § 7 宣告一個數字，檢查程式逐鏡核對（2026-12-18，見下） |
+| 版本 | SKILL.md 沒有 metadata | 2026-12-18 起記 `metadata.version`：2026-12-13 整份對過的那版算 1.0.0，這次記 1.1.0 |
 
 ## 2026-12-13 整份對過之後改的（上游自己前後不一致，或和檢查程式對不上）
 
@@ -10018,14 +10269,48 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/source-adaptation.md" 
 - **數字對齊**：同一元件上限（3 次以內，第 4 次警告）、shader 轉場上限、hook 鏡頭時長、旁白字數、5–10 分鐘的鏡頭數、Phase 1 是七個維度、場景型別 3–5 類、反例三類各一、方案給 2–3 個帶四件套。
 - **指到不存在的東西**：「視覺富化階段」改成渲染端；`chapter-marker` 改成 `broll-hero.big-type` 章節卡；元件目錄裡含糊的 `→ table／stack／grid／flow` 改成完整短名；字型資料夾改成 `assets/fonts/` 加 `@font-face`；Lottie 迴圈的說法改掉。
 - **本機規則**：題庫裡把渲染端 `transcribe` 當字幕預設的一句改成共用聽寫路由；規劃階段不試聽、語速在渲染階段實測後回填。
-- **照片與實拍**：元件目錄沒有播放素材的元件，補上「元件填疊在素材上的那一層，素材寫進素材依賴」；場景型別加第 9 種；範例 spec 的元件欄照這個寫法改過。
+- **照片與實拍**：元件目錄沒有播放素材的元件，補上「元件填疊在素材上的那一層，素材寫進素材依賴」；場景型別加第 9 種；範例 spec 的元件欄照這個寫法改過。（2026-12-18 已由 `media.*` 取代，見下一節）
 - **訪談流程**：開場白在使用者已先講話或迭代模式時怎麼改、逐字稿「單獨問」的意思、比例與幀率可由 Agent 推定後告知、使用者要求一次問完時怎麼辦、「隨便」時三個檔的處理統一、選預設時核對中文字型與主題動態節奏、平臺選項補上臺灣常用的。
 - **繁簡轉換留下的錯字**：腳本（原被轉成程式用語的「指令碼」）、拋出、典範、項目（元件目錄的排序與佔比兩處）、影像素材、連接線、微信視頻號等。
 - **範例 spec**：元件欄、§ 3 補「特殊視覺」、轉場比例與打字機使用處改成和分鏡一致、§ 7 補兩個音效與 BGM 區間、§ 9 改成 `節名 / 子項` 寫法、節奏描述改成實際數字。
 
+## 2026-12-18 加大功能（Arry 決定「以最大功能」）
+
+下次比對上游時，這兩項保留本機版本；上游元件目錄或節奏數字改了，要另外對過再決定。
+
+### 照片與實拍元件 `media.*`
+
+- **為什麼**：原本照片、實拍只能用疊加元件或佔位元件代替，渲染端拿不到入出點、速度、原音、取景與出處。
+- **加了什麼**：新 namespace `media`，11 個元件：`footage-clip`、`photo-still`、`photo-sequence`、`photo-grid`、`before-after`、`pip`、`speaker-cutout`、`screen-recording`、`footage-callout`、`freeze-frame`、`archival-footage`。格式照原有條目（用途、何時用、何時不用、內容期待），內容期待寫到渲染端要的東西；共用規則寫在該節開頭：素材寫素材依賴、預設原比例原取景（裁切要使用者要求）、人像同意與第三方授權、一鏡一個 media 主體。目錄由 69 個、11 個 namespace 變成 80 個、12 個。
+- **一起改的**：`components-catalog.md` [使用方式]（素材上疊字幕、關鍵詞、大字的寫法保留）與佔位元件條目、SKILL.md、`spec-rules.md`（欄位約束與檢查表）、範本的畫面描述與素材依賴、`question-bank.md`（2.3、3.1、4.4）、`workflow-0-1.md`、`workflow-iteration.md`、`scene-breakdown.md`、`spec-mono/` 加一節本主題的套用方式、README 的數字；渲染端做法寫在 `hyperframes/references/video-spec-handoff.md`〈Photo and footage Scenes〉，只用該技能文件裡有的屬性與指令。
+- **檢查程式**：`media.*` 的素材依賴寫「無」→ 擋；`media.archival-footage` 找不到出處 → 擋；畫面描述寫了沒人要求的裁切（同一句要寫誰要求，例如「依 Arry 要求」）、一鏡兩個以上 media 主體 → 擋；播影片的 media 元件沒寫入出點 → 警告；`media.*` 不算進「同一元件 ≥ 4 次」。
+- **範例 spec**：實拍鏡改用 `media.footage-callout`／`media.freeze-frame` 加 `media.archival-footage`，素材依賴寫入出點、速度、原音、出處，畫面上掛出處，§ 9 補授權確認。
+
+### 旁白語速改成實測、宣告、檢查
+
+- **為什麼**：上游三檔寫 1.5–2、2–3、1.5–2.5 字/秒，範例 spec 自己就對不上——範例的旁白中文字 578 個放在 180 秒（每秒 3.2 字），照紀錄型 1.5–2.5 字/秒要 231–385 秒；逐鏡看，Scene 01 五秒裡有 28 個中文字、11 個數字，換算每秒 7.8 字，比實測最快的對談還快。實測的臺灣華語影片（短影音口播約 5.9、對談約 7、個人故事約 4.9、另一位創作者約 6；知識型長片 4.5–6.4）則比上游快兩到三倍。
+- **改了什麼**：三檔結構不變，語速改成實測範圍（hook 型 5.5–7.0、教程型 5.0–6.5、紀錄型 4.5–5.0），預設取下緣（三檔量自成片：真人出鏡的短影音與三種長片版型是真人講，兩種長片版型是合成旁白，動畫短片那批沒記錄旁白是誰），「60s ≈ N 字」照留白比例重算；TTS 旁白在選定的聲音量過之前改用〈合成聲音預設〉3.5 字/秒：這是沒量過的聲音的保守值，依據只有這台電腦量過的 Apple 語音（男聲原速約每秒 4 字、女聲 Meijia 約 4.3，2026-12-11 的驗證片含停頓換算是 3.5–3.8，那幾支加速 1.3–1.77 倍超出 0.85–1.15 倍規則、也沒人試聽過）；BreezyVoice、Ming、Edge-TTS、雲端與克隆聲音沒量過，成片裡的合成旁白也有 4.5–6.2，所以不寫成「合成聲音比真人慢」；`pacing-rules.md` 新增〈旁白語速〉寫來源、算字方法、宣告與實測流程、每鏡核對；範本 § 7 加「旁白語速」一行；`question-bank.md` 3.4 的字數同步。
+- **檢查程式**：逐鏡算旁白字數（中文字、假名、韓文各 1；數字逐位 1；「%」3；英文按母音組估音節、全大寫縮寫逐字母、大小寫混寫從交界切開；標點、符號、各種括號裡的字不算），用宣告的語速換算秒數：超過鏡長 → 警告，超過 15%（`voice-reply` 0.85–1.15 倍的上限）→ 擋；有旁白卻沒宣告語速、寫成範圍或讀不出數字、來源寫合成聲音預設但不是 3.5 → 擋；寫了 TTS 卻用檔位預設 → 警告；`RESULT` 印總字數、語速與秒數，`--json` 有每一鏡。
+- **範例 spec**：旁白是 TTS，所以宣告合成聲音預設 3.5 字/秒；照這個數字把念不完的鏡頭刪字（數字和編號交給畫面標註；第一輪先照紀錄型 4.5 刪過 7 鏡，改成 3.5 後再刪 13 鏡），驗收檢查後再改一輪，補回被刪到語意不完整的句子，並讓每一鏡的旁白都不超過鏡長九成（照〈每鏡核對〉的建議，hook 段也一樣）：全片 476 字約 136 秒，最滿的一鏡 88%；`scene-breakdown.md` 的 8 鏡示例照教程型 5.0 字/秒核對，Scene 05 的句子縮短；`workflow-iteration.md` 改成念不完時給選項、不自己刪稿。
+
+### 2026-12-18 獨立審查後修的（檢查程式）
+
+- 「實測」只認明寫的形式（「實測：…」「來源：實測」）；「還沒有實測」「渲染時再實測」不再被當成已實測而略過合成聲音預設的檢查。
+- 「無，純音樂」「無 [待使用者確認]」算沒有旁白；語速只讀括號外的一個數字（括號裡的範圍、換算不算；括號外兩個不同數字擋）；認得「每秒 5 個字」「5 字/每秒」，「.5」讀成 0.5；長數字串不再拖慢。
+- 英文縮寫不論長短逐字母、大小寫混寫切開算；假名中點不算、罕用字算；〔〕{}〖〗〘〙裡的字不算，巢狀括號全部剝掉；縮排的第二段旁白算進同一格。
+- 出處只認明確寫法；原片時間區間算入出點；照片加第三方畫面不必寫入出點；「無裁切」「不拉伸變形」「裁切：無」不算裁切，「非使用者要求」不算同意；素材依賴整格待補時，出處檢查跟著 `--draft`；「不是 TTS」算否定。
+- 多出剛好 15% 是警告（1.15 倍內還念得完），三份文件與程式說法一致。
+
+### 2026-12-18 驗收檢查後修的
+
+- 三檔來源寫清楚：量自成片；真人出鏡的短影音是真人講（本機 faster-whisper 逐字稿算），動畫短片那批用上傳字幕算、沒記錄旁白是誰；長片裡 AI 分身解說（6.2）與 AI 頭像主講（4.5）是合成旁白。3.5 改寫成「沒量過的聲音的保守值」，依據只有本機 Apple 語音，其他引擎沒量過；不再說合成聲音一定比真人慢。
+- 沒人要求的裁切從警告改成擋（保留原取景是常設規則），認得「依 Arry 要求」這類具名的要求者；一鏡兩個以上 media 主體會擋。
+- 實測語速比宣告快很多時的流程（照實回填、只能放慢到 0.85 倍、其餘回迭代模式由使用者決定）寫進 `pacing-rules.md` 與渲染端交接頁；交接頁補上一個檔超過 3 個計時元素會出 `timeline_track_too_dense` 與拆法。
+- `scene-breakdown.md` 示例：Scene 05 補回「取代什麼」，Scene 07 真人片段改用 `media.speaker-cutout`；`spec-mono` 的底層寫法和目錄一致（放大、模糊）。
+
 ## 保留不動的
 
-- 五階段訪談、追問紀律、能力對照表、69 個元件目錄、節奏規範、分鏡六步法、spec 範本與範例的結構。
+- 五階段訪談、追問紀律、能力對照表、上游 69 個元件的條目、節奏規範（旁白語速除外）、分鏡六步法、spec 範本與範例的結構。
 - `Full Code/`、`spec-mono/`：上游示範主題的原始碼與精簡版，內容照上游（範例資料裡的產品名也照上游）。早期整批取代字詞時改壞過 `Full Code/sections/` 的 5 個 `.jsx` 與 `spec-mono/tokens.css`，2026-12-13 已還原成上游原檔（和上游逐位元組相同），之後不要再對這兩個資料夾做整批取代或繁簡轉換。
 
 ## 比對上游時
@@ -10104,7 +10389,8 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 
 ### § 5 素材清單
 - 已有素材必有具體路徑；路徑不存在直接說，不假裝能用。使用者說有、資料夾裡還沒有的，仍列在這裡並註明「渲染前要放入」，§ 9 登記。檢查程式會給警告的情況：這一節有項目沒寫路徑（只寫「已有」）；寫了路徑但專案資料夾裡找不到檔案；Scene 的「素材依賴」標了已有、路徑卻找不到，或沒寫路徑而這一節也沒列；自訂主題卻找不到 `design.md`。有空白的路徑用反引號包起來；內容其實寫在 spec 裡的（「見本 spec § 6」「inline」）不算檔案
-- 待生成素材必寫生成方式：TTS 旁白寫男聲或女聲與 `voice-reply` 路線（不寫 voice ID，見 § 7）、語速、原始檔；字幕寫共用聽寫路由；其他素材寫工具與輸出檔
+- 不是使用者自己拍的照片、影片（官方、新聞、圖庫、別人提供）寫來源與授權；授權不明的不列為已有素材，也不排進分鏡
+- 待生成素材必寫生成方式：TTS 旁白寫男聲或女聲與 `voice-reply` 路線（不寫 voice ID，見 § 7）、語速（照 § 7「旁白語速」）、原始檔；字幕寫共用聽寫路由；其他素材寫工具與輸出檔
 - 待搜尋素材 4 項（源平臺 / 關鍵詞 / 用途 / 驗收標準）缺一不可；另外寫明由誰找（使用者自己放入，或渲染階段經同意後下載）
 - 關鍵詞具體可搜，中文模糊詞翻譯成英文，不寫「好看 / 有質感」
 
@@ -10114,15 +10400,15 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 
 - **時間**：起止秒，精度 0.1s，禁用「大概 3 秒 / 短暫停頓」；下一鏡的開始 = 上一鏡的結束，中間不留空隙也不重疊（轉場的時間算進前後鏡，或獨立成一鏡）
 - **型別**：A-roll（主線講解）/ B-roll（輔助鏡頭）/ 轉場（獨立成鏡的過場如反白閃屏）
-- **元件**：必須是 components-catalog.md 登記過的 ID；找不到 → `broll-abstract.placeholder` 佔位 + 在 § 9 登記。這一格只放元件 ID（多個用 `+` 連接，括號裡可加一句用途）；實拍片段、圖片這類素材寫到「素材依賴」，不寫在這裡。照片或實拍為主的鏡頭，元件填疊在素材上面的那一層；什麼都不疊才用佔位元件（`components-catalog.md` [使用方式]）
+- **元件**：必須是 components-catalog.md 登記過的 ID；找不到 → `broll-abstract.placeholder` 佔位 + 在 § 9 登記。這一格只放元件 ID（多個用 `+` 連接，括號裡可加一句用途）；檔案路徑寫到「素材依賴」，不寫在這裡。照片、實拍、螢幕錄影為主的鏡頭用 `media.*`，要疊字幕、關鍵詞、大字就用 `+` 接疊加層元件（`components-catalog.md` [使用方式]、[實拍與照片]）
 - **旁白文案 vs 屏顯文案**：哪怕內容一樣也分開寫（一個是聽到的、一個是看到的）
 - **期待內容**：這一鏡傳達的具體資訊（資料 / 概念 / 情緒 / 動作），不接受空話
 - **期待效果**：觀眾該產生的反應，不接受「好看 / 高階」
-- **畫面描述**：鏡頭裡有什麼、佈局如何、是否 3D、9:16 還是 16:9 適配——所有視覺維度都要落進來
+- **畫面描述**：鏡頭裡有什麼、佈局如何、是否 3D、9:16 還是 16:9 適配——所有視覺維度都要落進來。用了 `media.*` 的鏡頭要寫取景：預設保持原比例、原取景，整張放進畫面；要裁切、改比例、推近到切掉人或物，在同一句寫明誰要求的（「使用者要求裁成 9:16」「依 Arry 要求推近到臉」），沒要求就不做；沒寫的檢查程式會擋（保留原取景是常設規則）
 - **動效要點**：動詞級（SLAMS / CASCADE / FLOATS / DRAWS），不寫 ms / ease 引數
 - **音效描述**：每個 Scene 都要寫——無音效寫「無」
 - **轉場**：進入 + 離開必填，「硬切」是合法轉場也必須明寫
-- **素材依賴**：Scene 用到的具體素材都列出
+- **素材依賴**：Scene 用到的具體素材都列出。用了 `media.*` 的鏡頭另寫：路徑或 § 5 待搜的哪一條 · 入出點（原片幾秒到幾秒；用整段寫「整段」、定格寫「定格在原片幾秒」、素材還沒到寫「入出點渲染前選」並在 § 9 登記）· 速度 · 原音保留／靜音／壓低到多少 · 第三方素材的來源與授權
 
 特殊規則：
 
@@ -10130,15 +10416,18 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 - 末鏡是唯一允許 exit 動畫（fade-out 到黑）的 Scene，其他 Scene 只寫 entrance
 - 9:16 豎屏佈局：三列變三行 / 字幕區域上移 / 最大寬度收窄 / 大字收窄到畫面 60% 寬——畫面描述必須考慮
 - A-roll 必須有完整旁白原文（字幕逐詞高亮，省略號不行）
-- 同一元件全片用 ≥ 4 次 → 視覺單調警告，考慮換元件
+- 同一元件全片用 ≥ 4 次 → 視覺單調警告，考慮換元件（`media.*` 不算：每次播的是不同素材）
+- 用了 `media.archival-footage` 的鏡頭，畫面上要有出處文字（如「畫面：NASA」），並在素材依賴寫來源與授權
 - 過場（bridge）鏡頭佔比 ≤ 15%
 - 有屏顯文字或旁白的鏡頭不短於 0.8s（`pacing-rules.md` 三檔裡最短的鏡長）；只放反白閃屏的過場鏡除外
-- 末鏡有屏顯文字時鏡長要比 2s 長：算圖端的 `check` 要求全片最後一行字在畫面上停滿 2s（`line_unread`），進場和淡出還要佔時間，剛好 2s 會不夠。短於這兩條時檢查程式給警告；每鏡該讀多久沒有可用的字/秒數字，不另外設門檻
+- 末鏡有屏顯文字時鏡長要比 2s 長：算圖端的 `check` 要求全片最後一行字在畫面上停滿 2s（`line_unread`），進場和淡出還要佔時間，剛好 2s 會不夠。短於這兩條時檢查程式給警告；屏顯文字每鏡該讀多久沒有實測的字/秒數字，不另外設門檻
+- 每鏡旁白要在鏡長內念完：要的秒數 = 該鏡旁白字數 ÷ § 7「旁白語速」（算字方法見 `pacing-rules.md`〈旁白語速〉）。超過鏡長、多出的部分在 15% 以內（含剛好 15%）→ 警告，還能在 1.15 倍內念完；多出超過 15% → 擋（得加速超出 `voice-reply` 的 0.85–1.15 倍才念得完）。修法：刪字、把後半句移到下一鏡、拉長這一鏡
 - hook 鏡頭必須落在影片開頭 3s 內至少 1 個
 
 ### § 7 音訊時間軸
 - 用 TTS（含「AI 配音」「文字轉語音」「語音合成」或寫了 `voice-reply`）就要在 spec 裡定下男聲或女聲；「男聲或女聲待定」「女聲（待使用者確認）」「男女聲都可以」都不能交付（合成前一定要知道），先回去問使用者。寫「男聲」「女聲」或 `--voice-gender female|male` 其中一個；「女性觀眾」這類描述受眾的字不算
-- TTS 旁白寫清「男聲／女聲、`voice-reply --use narration`、語速、script 檔案」（旁白可以是一個檔分秒段，也可以逐句各一個檔；script 檔在渲染階段照 § 6 的旁白文案建立，規格階段不建）；規格階段不合成，語速先寫「自然語速，渲染階段實測後回填」，不要為了填實測值先合成；引擎順序照 `knowledge/聲音生成路由.md`〈一、路線〉，不抄進 spec，交付時記實際用的引擎與退回原因
+- TTS 旁白寫清「男聲／女聲、`voice-reply --use narration`、語速、script 檔案」（旁白可以是一個檔分秒段，也可以逐句各一個檔；script 檔在渲染階段照 § 6 的旁白文案建立，規格階段不建）；引擎順序照 `knowledge/聲音生成路由.md`〈一、路線〉，不抄進 spec，交付時記實際用的引擎與退回原因
+- 有旁白就要有一行「旁白語速」：一個每秒字數加來源（例：`4.5 字/秒（來源：檔位預設·紀錄型）`）。規格階段不合成聲音，不要為了填實測值先合成：真人旁白寫所選檔位的預設（`pacing-rules.md`〈旁白語速〉三檔下緣），來源寫「檔位預設」；TTS 旁白在選定的聲音量過之前一律寫 `3.5 字/秒（來源：合成聲音預設）`（三檔量自成片，沒量過的合成聲音不一定念得到；3.5 是沒量過時的保守值，見 `pacing-rules.md`〈合成聲音預設〉）；使用者自己錄、當場念過一段計時的，寫成 `實測：念了哪段、幾字幾秒`（「還沒實測」「渲染時再實測」「實測前先用」這類說法不算實測）。數字只寫一個，來源與備註放括號裡；括號外出現兩個不同的每秒字數會被擋。渲染階段合成第一段後實測、回填數字與來源，再跑一次檢查。沒有旁白寫「無」
 - STT（字幕時間戳）寫在 § 5 待生成素材的字幕那一列或這一節都可以，寫清正式順序 Groq → WhisperX → faster-whisper → MacWhisper（兩位以上說話者直接 WhisperX）；whisper.cpp 僅限明確快速預覽，SenseVoice 僅限補充分析
 - BGM volume 通常 0.15-0.25，旁白同時存在時 ducking 到 0.1-0.15
 - 音效時間碼必須能在 § 6 分鏡表找到對應觸發點
@@ -10171,16 +10460,20 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 | § 4 主題 | 沒有「視覺主題」這一行或是空的；寫了兩行而且內容不同；token 來源寫的預設名和選的主題不是同一個（另一處寫對也不抵銷） | 選了預設卻沒寫 token 來源；來源句沒寫〈預設名〉或沒寫 `design.md`；看不出選的是預設還是 `design.md`；「視覺主題」那一行寫了不只一個預設名 |
 | Scene 標題與時間 | § 6 沒有任何 Scene；Scene 標題出現在 § 6 以外；標題格式、編號不連續、時間不是秒數或精度超過 0.1s、結束不大於開始、第一鏡不從 0.0s、兩鏡重疊、兩鏡之間空了超過 0.1s | 兩鏡之間剛好空 0.1s（多半是筆誤）；有屏顯文字或旁白的鏡頭短於 0.8s（只放反白閃屏的過場鏡除外）；末鏡有屏顯文字但鏡長不超過 2s |
 | Scene 欄位 | 12 欄缺任何一欄；欄位空白或只寫「-」「？」「…」（屏顯文案可以只寫一個「？」）；同一欄寫了兩行而且內容不同 | — |
-| 元件 | `x.y` 形式的 ID 不在 catalog；整格沒有任何 catalog 的 ID | 合法 ID 旁邊還有 catalog 以外的文字（括號裡的說明、檔名、網址不算）；同一元件用 4 次以上；用了佔位元件 |
+| 元件 | `x.y` 形式的 ID 不在 catalog；整格沒有任何 catalog 的 ID | 合法 ID 旁邊還有 catalog 以外的文字（括號裡的說明、檔名、網址不算）；同一元件用 4 次以上（`media.*` 不算）；用了佔位元件 |
+| 實拍與照片（`media.*`） | 一鏡有兩個以上 media 主體（`media.archival-footage` 不算）；畫面描述寫了裁切、改比例、重新取景、拉伸，同一句卻沒寫誰要求的（「使用者／本人／客戶／委託人／業主要求或同意」「Arry 要求」「依 某某 要求／指示」都算；「不裁切」「無裁切」「不拉伸變形」「裁切：無」這類否定不算裁切；「非使用者要求」「未經使用者同意」不算同意）；素材依賴寫「無」（「無，…」也算）；用了 `media.archival-footage` 卻在屏顯文案、畫面描述、素材依賴都找不到明確的出處寫法：出處、來源：／來源加名稱或網址／來源頁、版權、授權：、©、credit、courtesy、畫面提供／提供：，或「畫面：」後面接英文名稱（「左畫面：發射塔」「光線來源在左」「素材：a.mp4」不算）。素材依賴整格是待補標記時，出處這條跟著待補規則走（`--draft` 時警告） | 播影片的 media 元件沒寫入出點：「入點」「出點」「原片 …」「整段」「定格」或原片的時間區間（`00:12–00:22`、`12.0s–22.0s`；寫在聲音檔或旁白後面的區間不算）都算；照片元件不必寫，`media.archival-footage` 只接照片元件時也不必 |
 | A-roll 旁白 | 寫「無」或用省略號 | — |
 | 動效、轉場 | 出現 ms、ease、cubic-bezier 這類動畫參數 | — |
 | 反白閃屏 | 超過 2 次；兩次間隔不到 8s（轉場欄、元件、畫面描述、動效要點都算；同一鏡重複描述同一次不重複算，「不用反白閃屏」不算） | — |
 | TTS | 沒寫男聲或女聲；寫了但還是待定（含只寫一種、後面標待確認，或寫都可以） | 沒寫 `voice-reply` 路線；出現 voice ID |
+| 旁白語速（§ 7） | 有旁白卻沒有「旁白語速」這一行，或寫無；寫了兩行而且不同；寫成範圍、括號外有兩個不同的每秒字數，或讀不出每秒幾字；來源寫「合成聲音預設」但數字不是 3.5；某一鏡旁白要的秒數比鏡長多出超過 15%。整格只有待補標記照待補規則（`--draft` 時警告）。全片沒有旁白時這一行不檢查 | 沒寫來源（實測、檔位預設或合成聲音預設；「還沒實測」這類不算來源）；寫了實測卻沒寫怎麼量的（`實測：…` 後面要有數字）；寫檔位預設但數字不是三檔預設之一；§ 5／§ 7 寫了 TTS、來源卻是檔位預設（沒實測時該用合成聲音預設）；數字不在 3–8 字/秒；某一鏡旁白要的秒數超過鏡長、但多出 15% 以內（含剛好 15%） |
 | 已有素材的路徑（`--spec-only` 時也查） | — | § 5「已有素材」有項目沒寫檔案路徑；Scene「素材依賴」寫了已有卻沒有路徑、§ 5 也沒列 |
 | 專案檔案（`--spec-only` 時不查） | — | § 4 是自訂主題但專案根沒有 `frame.md`／`design.md`／`DESIGN.md`；§ 5「已有素材」寫的檔案路徑、或 Scene「素材依賴」標成已有的路徑，在專案資料夾裡找不到 |
 | 工具評估 | 同資料夾沒有 `TOOL_EVALUATION.md`，或它沒通過共享驗證器（`--spec-only` 時略過，只給範例與測試用） | — |
 
-程式判斷不了的（內容是不是空話、hook 強不強、每鏡的字數讀不讀得完、旁白念不念得完、預設風格的動態和分鏡有沒有牴觸、9:16 佈局有沒有落進畫面描述、音效時間碼對不對得上、過場佔比）仍要照下面的清單人工看。
+程式判斷不了的（內容是不是空話、hook 強不強、屏顯文字讀不讀得完、旁白和畫面在鏡內對不對得上、宣告的語速是不是真的量過、預設風格的動態和分鏡有沒有牴觸、9:16 佈局有沒有落進畫面描述、素材的授權是不是真的、音效時間碼對不對得上、過場佔比）仍要照下面的清單人工看。
+
+檢查程式最後一行 `RESULT` 會印旁白總字數、宣告的語速與念完要的秒數（`narration_units`、`narration_rate`、`narration_seconds`）；`--json` 另有每一鏡的字數與秒數（`narration.per_scene`）。
 
 ---
 
@@ -10200,6 +10493,8 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 - [ ] 反白閃屏全片 ≤ 2 次、間隔 ≥ 8s；末鏡是唯一允許 exit 動畫的 Scene
 - [ ] 9:16 豎屏的佈局差異已落進每個 Scene 的畫面描述
 - [ ] § 7 音效時間碼能在 § 6 找到觸發點，BGM 起止時間 = 影片總時長
+- [ ] § 7「旁白語速」寫了一個數字和來源；渲染階段實測後已回填，回填後重跑過檢查
+- [ ] 用 `media.*` 的鏡頭：素材、入出點、速度、原音、第三方的來源與授權都寫了；沒有使用者沒要過的裁切或改比例
 - [ ] 節奏檔位與資訊密度匹配、總時長誤差 ≤ ±0.5s（詳見 `pacing-rules.md`）
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_REFERENCES_SPEC_RULES_MD_89A92D2490
 
@@ -10311,6 +10606,9 @@ description: 0-1 模式工作流。從使用者初次表達需求到生成 video
     - 6 類素材狀態明確（內容 / 音訊 / 影片影像 / 圖形 / 3D / 待搜尋）
     - 每個"無"都判斷過能否由你生成或列入搜尋
     - 待搜尋每條必須 4 欄位齊全（源平臺 / 關鍵詞 / 用途 / 驗收）
+    - 照片、實拍、螢幕錄影每項說得出：要用哪一段（入出點）、速度、原音怎麼處理、取景
+      （預設原比例，裁切要使用者明說）、不是自己拍的來源與授權——之後排進 `media.*` 元件
+    - 旁白有一個語速數字：使用者自己錄的請他念測試稿實測；TTS 先記合成聲音預設 3.5（`pacing-rules.md`〈旁白語速〉）
 
 [圍欄]
     - 不假裝有素材——空缺就標 [待補充]
@@ -10341,6 +10639,7 @@ description: 0-1 模式工作流。從使用者初次表達需求到生成 video
     - 動效語言定調（轉場密度 / 型別 / 音訊反應視覺化與否）
     - 節奏基準精確到平均每鏡頭秒數（釘秒數前必讀 `references/pacing-rules.md`，
       按影片型別 / 平臺查節奏檔位，不許憑印象給秒數）
+    - 旁白語速定成一個數字並說得出來源（實測、檔位預設或合成聲音預設），目標旁白字數照它換算
     - 敘事節拍曲線（hook / 展開 / 高潮 / CTA 時間區間）
     - 情緒曲線（開頭 / 中段 / 收尾 3 個情緒詞）
     - 音畫關係明確（敘事 vs 氛圍 + 至少 1 處錯位點）
@@ -10439,7 +10738,9 @@ description: 0-1 模式工作流。從使用者初次表達需求到生成 video
     選元件時必讀 `references/components-catalog.md`：
     每個 Scene 的「元件」欄位只能填 catalog 裡登記過的真實元件 ID，
     不許自創（不許 `broll-data.*` / `transition.*` 這類編造的命名）；
-    找不到合適元件 → 用 `broll-abstract.placeholder` 佔位並登記。
+    照片、實拍、螢幕錄影為主的鏡頭用 `media.*`，素材還沒到也照樣用，素材依賴寫待補；
+    catalog 真的沒有對應元件 → 用 `broll-abstract.placeholder` 佔位並登記。
+    寫每鏡旁白時照 § 7「旁白語速」算念不念得完（檢查程式會逐鏡核對）。
 
     起草後必做：用 scene-breakdown 的 [自檢清單] 自檢一遍；沒透過改完再自檢；透過進入輸出階段。
 
@@ -10541,7 +10842,9 @@ description: 迭代模式工作流。使用者修改已有 video-spec.md 時使�
 ## 輕度變更
 
 [觸發條件]
-    調整旁白 / 屏顯文案 / 改 accent 色 / 改裝飾層 / 時長 ±0.5s 內 / 確認原本標 `[待使用者確認]` 的欄位（如輸出格式與畫質）。
+    調整旁白 / 屏顯文案 / 改 accent 色 / 改裝飾層 / 時長 ±0.5s 內 / 確認原本標 `[待使用者確認]` 的欄位（如輸出格式與畫質）/
+    回填渲染階段量到的旁白語速（回填後有鏡頭念不完、要動到分鏡時改照中度處理；量到的比宣告快很多、鏡頭空出三四成時，
+    給使用者選：照新語速補旁白、縮短鏡頭（總長會變）或保留當留白，見 `pacing-rules.md`〈實測比宣告快很多時〉）。
 
 [硬指標]
     確認理解正確——改什麼 / 改成什麼。
@@ -10583,7 +10886,11 @@ description: 迭代模式工作流。使用者修改已有 video-spec.md 時使�
     - 刪掉或插入一鏡後，後面的 Scene 要重新編號（檢查程式要求兩位補零、連續），
       § 2 節拍、§ 5 素材用途、§ 7 音訊時間軸、§ 9 開放問題裡提到的 Scene 編號與秒數要一起改
     - 這一版用不到的素材從 § 5「已有素材」拿掉，留一行說明「手上有、這版沒用」
-    - 使用者指定的修改讓旁白字數超過 `pacing-rules.md` 的字／秒基準時照他的做，告訴他風險並在 § 9 登記；不要自己刪他的稿
+    - 改完旁白或換了語速，照 § 7「旁白語速」重算每一鏡：檢查程式對念不完的鏡頭給警告，超過鏡長 15% 以上直接擋。
+      使用者自己寫的稿放不下時不要自己刪，給 2-3 個做法讓他選（刪哪幾個字、把後半句移到下一鏡、
+      拉長這一鏡並說從哪裡拿秒數、在 0.85-1.15 倍內調語速）；擋下的那一條沒解決不能交付
+    - 換了實拍或照片素材：「素材依賴」的入出點、原音、來源授權跟著改；新素材比例不同時照原比例放，
+      要裁切先問使用者
     - 不改文件 markdown 結構（標題層級 / 列表風格）
     - 不刪除使用者的註釋 / 備註
     - 改了分鏡表 → 用 `references/spec-rules.md` 的欄位約束和 [交付前自檢清單] 重新核對
@@ -10613,6 +10920,10 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/scripts/check_video_spec.py" <<'A
 Exit codes: 0 = no errors, 1 = at least one error, 2 = cannot read the input.
 Warnings never change the exit code. `--draft` turns the "whole required cell is
 still a pending mark" errors into warnings; every other rule stays the same.
+
+It also counts each Scene's narration in spoken units and compares it with the
+Scene's length at the rate declared in § 7「旁白語速」(pacing-rules.md〈旁白語速〉),
+and checks the shared rules of the photo and footage components (media.*).
 """
 from __future__ import annotations
 
@@ -10701,11 +11012,14 @@ NEGATED_AFTER = re.compile(
     r"^\s*[:：(（]?\s*(?:無|不用|不使用|不要|不加|否)\s*(?=$|[\s)）。，,;；])")
 AROLL = re.compile(r"^\W*(?:a[\s\-_]*roll|主線講解)", re.I)
 NO_NARRATION = {"", "無", "无", "無旁白", "沒有", "沒有旁白", "none", "na"}
+# "無，純音樂", "無 — 只有環境音", "無 [待使用者確認]": a none-word followed by punctuation or a note.
+# "無人機…" or "沒有人…" are real sentences: the none-word must not run straight into more text.
+NONE_LEAD = re.compile(r"^[\W_]*(?:無旁白|沒有旁白|無|无|沒有)(?=$|[\W_])")
 ELLIPSIS = re.compile(r"…|⋯|\.{3,}|。{3,}")
 _TTS = r"(?:TTS|AI\s*(?:配音|旁白|語音)|文字轉語音|語音合成|合成語音|voice-reply)"
 TTS_WORD = re.compile(_TTS, re.I)
 TTS_NEGATED = re.compile(
-    r"(?:不用|不使用|不需要|不採用|不走|沒有|無|非)\s*(?:任何\s*)?" + _TTS, re.I)
+    r"(?:不用|不使用|不需要|不採用|不走|不是|並非|而非|沒有|無|非)\s*(?:任何\s*)?(?:用\s*)?" + _TTS, re.I)
 _NUM = r"(\d+(?:\.\d+)?)"
 _SEC = r"(?:秒|s(?:ec(?:ond)?s?)?(?![a-z]))"
 _MIN = r"(?:分鐘|分|min(?:ute)?s?(?![a-z])|m(?=\s*\d))"
@@ -10747,10 +11061,98 @@ COMPONENT_JOINER = re.compile(r"^(?:再加上?|加上|疊加|搭配|配上?|和|
 PATH_TOKEN = re.compile(r"[^\s+＋、,，;；&＆|()（）]*\.(?:%s)(?![A-Za-z0-9])" % "|".join(sorted(FILE_EXT)), re.I)
 PAREN_NOTE = re.compile(r"[（(][^（()）]*[)）]")
 GAP_TOLERANCE = 0.1
-# Numbers that already exist in the rule files; the checker does not invent a reading speed.
-# (pacing-rules.md gives 字/秒 for a whole film's narration, not a per-scene limit.)
+# Numbers that already exist in the rule files; the checker does not invent them.
 MIN_SCENE_SECONDS = 0.8    # pacing-rules.md [三檔節奏]: the shortest shot of any tier
 LAST_LINE_SECONDS = 2.0    # hyperframes `check` (line_unread): the film's last line stays 2 s
+
+# --- narration timing: pacing-rules.md〈旁白語速〉 ---
+RATE_FIELD = "旁白語速"
+# Tier defaults = the lower edge of each measured range (used before the chosen voice is measured).
+TIER_DEFAULTS = {"hook 型": 5.5, "教程型": 5.0, "紀錄型": 4.5}
+# TTS narration whose voice is not measured yet (pacing-rules.md〈合成聲音預設〉): the tiers describe finished
+# videos, which a voice nobody has measured may not reach; 3.5 is the conservative figure for that case.
+SYNTH_DEFAULT = 3.5
+SYNTH_DEFAULT_WORD = "合成聲音預設"
+RATE_PLAUSIBLE = (3.0, 8.0)   # outside this a 字/秒 figure is more likely a unit slip than a voice
+RATE_TOLERANCE = 0.15         # voice-reply〈Speaking rate〉: narration stays within 0.85–1.15×
+# A number starts only where no digit or point precedes it: ".5" is 0.5, and a long digit run is
+# tried once, not from every position (that made the search quadratic).
+_RNUM = r"(?<![\d.])(\d+(?:\.\d+)?|\.\d+)"
+_RNUM_BARE = r"(?<![\d.])(?:\d+(?:\.\d+)?|\.\d+)"
+_RATE_UNIT = r"(?:個\s*)?字\s*(?:/\s*每?|每)\s*(?:秒鐘?|sec(?![a-z])|s(?![a-z]))"
+RATE_VALUE = re.compile(_RNUM + r"\s*" + _RATE_UNIT + r"|每秒鐘?\s*" + _RNUM + r"\s*(?:個\s*)?字", re.I)
+_RANGE_SEP = r"\s*(?:[-–—~]|至|到)\s*"
+RATE_RANGE = re.compile(
+    _RNUM_BARE + r"\s*(?:(?:個\s*)?字\s*(?:(?:/\s*每?|每)\s*(?:秒鐘?|sec(?![a-z])|s(?![a-z])))?)?" + _RANGE_SEP
+    + _RNUM_BARE + r"\s*" + _RATE_UNIT
+    + r"|每秒鐘?\s*" + _RNUM_BARE + r"\s*(?:個\s*)?字?" + _RANGE_SEP + r"(?:每秒鐘?\s*)?" + _RNUM_BARE + r"\s*(?:個\s*)?字",
+    re.I)
+# Bracketed notes are not the declared figure: "（實測 6 字/秒，打 9 折）5.4 字/秒" declares 5.4.
+RATE_NOTE = re.compile(r"[(（][^()（）]*[)）]|\[[^\[\]]*\]|【[^【】]*】")
+RATE_MAX_CHARS = 2000  # a 旁白語速 cell longer than this is not a rate line; read only its start
+# "Measured" only in its positive, stated form: 實測 starting a source segment and followed by its
+# description or the segment's end, e.g.「實測：女聲念 Scene 03 旁白 31 字 8.0 秒」「（來源：實測）」.
+# 「還沒有實測」「待渲染階段實測」「渲染時再實測」「實測前先用」do not start a segment or run on.
+RATE_MEASURED = re.compile(r"(?:^|[(（,，;；、]|來源\s*[:：])\s*實測(?:值|結果)?\s*(?=$|[:：(（)）,，;；])")
+RATE_MEASURED_HOW = re.compile(r"實測(?:值|結果)?\s*[:：]\s*[^)）]*\d")
+# CJK ideographs (basic, extension A, compatibility, extensions B and later), 〇, kana (without the
+# middle dot ・ and the length mark ー) and Hangul syllables.
+SPOKEN_CJK = re.compile(
+    "[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3007\u3041-\u3096\u30a1-\u30fa\uac00-\ud7a3"
+    "\U00020000-\U0003134f]")
+# Delivery notes: (), （）, [], 【】, 〔〕, {}, 〖〗, 〘〙. Book titles《》and quotes「」are spoken.
+SPOKEN_NOTE = re.compile(r"[(（][^()（）]*[)）]|\[[^\[\]]*\]|【[^【】]*】|〔[^〔〕]*〕|\{[^{}]*\}|〖[^〖〗]*〗|〘[^〘〙]*〙")
+LATIN_WORD = re.compile(r"[A-Za-z]+(?:['’][A-Za-z]+)*")
+# camelCase and mixed acronyms split where the case changes: ChatGPT = Chat + GPT, iOS = i + OS.
+LATIN_PART = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+")
+VOWEL_GROUP = re.compile(r"[aeiouy]+")
+
+# --- photo and footage components: components-catalog.md〈實拍與照片〉 ---
+MEDIA_NS = "media."
+# Components that play a video source and so need its in/out points.
+MEDIA_TIMED = {
+    "media.footage-clip", "media.footage-callout", "media.freeze-frame", "media.pip",
+    "media.speaker-cutout", "media.screen-recording", "media.archival-footage",
+}
+MEDIA_CREDITED = "media.archival-footage"
+# Photos have no in/out points; archival-footage paired only with a photo component is a still.
+MEDIA_PHOTO = {"media.photo-still", "media.photo-sequence", "media.photo-grid"}
+TRIM_WORDS = re.compile(r"入點|出點|入出點|原片\s*[\d:]|整段|全段|定格|(?<![a-z])in\s*[-/–]\s*out(?![a-z])|(?<![a-z])trim", re.I)
+# A bare time range of the clip also gives its in and out: 00:12–00:22, 12.0s–22.0s.
+_CLOCK_T = r"\d{1,2}:\d{2}(?:\.\d+)?"
+TRIM_RANGE = re.compile(
+    r"(?<![\d:.])" + _CLOCK_T + r"\s*(?:[-–—~]|至|到)\s*" + _CLOCK_T
+    + r"|(?<![\d.])\d+(?:\.\d+)?\s*(?:s|秒)?\s*(?:[-–—~]|至|到)\s*\d+(?:\.\d+)?\s*(?:s|秒)(?![a-z])", re.I)
+# ...unless the range belongs to a sound file or the narration written just before it.
+TRIM_AUDIO_BEFORE = re.compile(r"\.(?:wav|mp3|m4a|aac|flac|ogg|aiff)\b[^·•、，,;；]*$|(?:旁白|配樂|BGM|音樂|音效)[^·•、，,;；]*$", re.I)
+# An explicit credit, not any word that happens to appear in a label or a description:
+# 出處, 來源：/來源 + a name or address/來源頁, 版權, 授權：, ©, credit, courtesy, 畫面提供 or 提供：,
+# and the on-screen form「畫面：NASA」(a Latin name right after the colon).
+CREDIT_WORDS = re.compile(
+    r"出處|來源(?:\s*[:：]|頁|\s+(?=[A-Za-z0-9]))|版權|授權\s*[:：]|©|\(c\)|(?<![a-z])(?:credits?|courtesy)(?![a-z])"
+    r"|(?:畫面|影像|影片|照片|素材)\s*提供|提供\s*[:：]|(?:畫面|影像|影片|照片)\s*[:：]\s*[「『\"']?[A-Za-z]",
+    re.I)
+_CROP_TERMS = r"裁切|裁成|裁掉|裁到|剪裁|重新取景|重新構圖|改比例|拉伸|變形|(?<![a-z])(?:crop|reframe)"
+CROP_WORDS = re.compile(_CROP_TERMS, re.I)
+# A negator just before the term, possibly through other crop terms:「不拉伸變形」「不裁切、不變形」.
+CROP_NEGATOR = re.compile(
+    r"(?:不|不要|不會|不得|不必|不用|不需要|沒有?(?:要求|說要)?|避免|禁止|別|無需|無須|無|未)"
+    r"\s*(?:任何|再|去|被|做|加|會|要)?\s*(?:任何|再|去|被|做|加)?\s*"
+    r"(?:(?:" + _CROP_TERMS + r")\s*(?:[、,，/]|或|和|與|及|也|也不)?\s*)*$", re.I)
+# ...or a "none" right after it:「裁切：無」「裁切（不需要）」.
+CROP_NEGATED_AFTER = re.compile(r"^\s*[:：(（]?\s*(?:無|不|沒有|否|免)")
+# Who asked for the crop: 使用者／本人／客戶／委託人／業主, a Latin name (「Arry 要求」),
+# or「依／照／按／應 + 名字 +（的）要求／指示／指定／同意」(「依 Arry 要求」「照王老師的指示」).
+_ASK = r"(?:明確)?(?:要求|同意|指定|指示|要的|說要|點頭)"
+CROP_APPROVED = re.compile(
+    r"(?:使用者|本人|客戶|委託人|業主)" + _ASK + r"|已同意|已取得同意"
+    r"|(?<![A-Za-z])[A-Z][A-Za-z]{1,20}\s*" + _ASK
+    + r"|(?:依|照|按|應)(?!片)\s*[^\s，,。；;：:]{1,12}?\s*(?:的)?\s*(?:要求|指示|指定|同意)")
+# 「非使用者要求」「不是使用者要求的」do not approve a crop.
+APPROVAL_NEGATOR = re.compile(r"(?:非|不是|並非|而非|未經|沒有經過|沒經過|沒有|沒)\s*$")
+# The approval has to sit in the same clause as the crop:「使用者要求裁成 9:16」「裁成 9:16（使用者要求）」,
+# not「使用者要求保留原比例，另外拉伸成 9:16」.
+CLAUSE_BREAK = re.compile(r"[，,。；;！!？?\n]")
 THEME_FILES = ("frame.md", "design.md", "DESIGN.md")
 _EXT = "|".join(sorted(FILE_EXT))
 # A path in backticks may hold spaces; outside backticks it is one unbroken token.
@@ -10871,9 +11273,17 @@ def field_values(lines: list[str], name: str) -> list[str]:
         if m:
             parts = [m.group(1).strip()]
             base = _indent(ln)
-            for nxt in lines[i + 1:]:
-                if not nxt.strip() or nxt.startswith("#"):
+            rest = lines[i + 1:]
+            for k, nxt in enumerate(rest):
+                if nxt.startswith("#"):
                     break
+                if not nxt.strip():
+                    # A blank line ends the field unless the next text is indented under it
+                    # (a second paragraph of the same cell, as in a Markdown list item).
+                    after = next((x for x in rest[k + 1:] if x.strip()), "")
+                    if not after or after.startswith("#") or _indent(after) <= base:
+                        break
+                    continue
                 # A sibling bullet ends the field; deeper bullets are its own sub-items.
                 if re.match(r"^\s*" + BULLET + r"\S+?\s*[：:]", nxt) and _indent(nxt) <= base:
                     break
@@ -10904,7 +11314,7 @@ def spoken_or_shown(value: str | None) -> str:
     if only_pending(value):
         return ""
     bare = re.sub(r"[\W_]+", "", nfkc(PAREN_NOTE.sub("", value))).lower()
-    return "" if bare in NO_NARRATION else value
+    return "" if bare in NO_NARRATION or NONE_LEAD.match(nfkc(value)) else value
 
 
 def affirmed(pattern: re.Pattern, text: str, negator: re.Pattern) -> bool:
@@ -10936,6 +11346,71 @@ def parse_duration(text: str) -> float | None:
 def count_core_chars(value: str) -> int:
     value = re.sub(r"[（(][^（()）]*[)）]\s*$", "", value).strip().strip("「」\"'“”")
     return text_units(value)
+
+
+def latin_syllables(word: str) -> int:
+    """A rough spoken length of one Latin word (pacing-rules.md〈旁白字數怎麼算〉).
+
+    The word is split where its case changes (ChatGPT = Chat + GPT, iOS = i + OS). An all-caps
+    part is spelled letter by letter whatever its length (HTML = 4); any other part counts its
+    vowel groups, at least 1. An apostrophe adds nothing (don't = 1, Tesla's = 2).
+    """
+    total = 0
+    for part in LATIN_PART.findall(re.sub(r"['’]", "", word)):
+        if part.isupper():
+            total += len(part)
+        else:
+            total += max(1, len(VOWEL_GROUP.findall(part.lower())))
+    return total
+
+
+def spoken_units(text: str) -> dict:
+    """Narration length in spoken units (pacing-rules.md〈旁白字數怎麼算〉).
+
+    CJK characters (extensions included), 〇, kana and Hangul count 1 each; every digit counts 1;
+    "%" counts 3 (百分之); a Latin word counts its estimated syllables (latin_syllables).
+    Punctuation, spaces, other symbols, the kana middle dot and length mark, and anything inside
+    (), [], 【】, 〔〕, {}, 〖〗 or 〘〙 (delivery notes such as （停頓）, nested too) are not counted.
+    """
+    text = nfkc(text or "")
+    for _ in range(20):  # nested notes: （停頓（長））
+        stripped = SPOKEN_NOTE.sub(" ", text)
+        if stripped == text:
+            break
+        text = stripped
+    parts = {
+        "cjk": len(SPOKEN_CJK.findall(text)),
+        "digits": len(re.findall(r"[0-9]", text)),
+        "latin": sum(latin_syllables(w) for w in LATIN_WORD.findall(text)),
+        "symbols": 3 * text.count("%"),
+    }
+    parts["total"] = sum(parts.values())
+    return parts
+
+
+def parse_rate(value: str) -> tuple:
+    """(rate, problem): the one 字/秒 figure in the 旁白語速 row, or why it cannot be read.
+
+    Bracketed notes (the source, how it was measured) are set aside first, so a range or a figure
+    quoted there does not count. Problems: "range" (5–6 字/秒), "multiple" (two different
+    figures), "missing" (no 字/秒 figure).
+    """
+    folded = nfkc(value)[:RATE_MAX_CHARS]
+    main = folded
+    for _ in range(20):
+        stripped = RATE_NOTE.sub(" ", main)
+        if stripped == main:
+            break
+        main = stripped
+    for text in (main, folded):  # a figure written only inside the note is still read
+        if RATE_RANGE.search(text):
+            return None, "range"
+        found = [float(m.group(1) or m.group(2)) for m in RATE_VALUE.finditer(text)]
+        if found:
+            if len({round(f, 3) for f in found}) > 1:
+                return None, "multiple"
+            return (found[0], None) if found[0] > 0 else (None, "missing")
+    return None, "missing"
 
 
 def check_platform_ratio(platform: str, frame: str, rep: Report) -> None:
@@ -11061,11 +11536,139 @@ def component_leftovers(comp: str) -> list[str]:
     return out
 
 
+def has_trim(dep: str) -> bool:
+    """In and out points: a trim word, or a time range that is not the narration's or a sound file's."""
+    if TRIM_WORDS.search(dep):
+        return True
+    return any(not TRIM_AUDIO_BEFORE.search(dep[max(0, m.start() - 60):m.start()])
+               for m in TRIM_RANGE.finditer(dep))
+
+
+def unapproved_crop(look: str) -> bool:
+    """A crop, reframe or stretch is written, not negated, and its clause does not say the person asked."""
+    for m in CROP_WORDS.finditer(look):
+        if CROP_NEGATOR.search(look[:m.start()]) or CROP_NEGATED_AFTER.match(look[m.end():]):
+            continue
+        start = max((b.end() for b in CLAUSE_BREAK.finditer(look, 0, m.start())), default=0)
+        stop = CLAUSE_BREAK.search(look, m.end())
+        clause = look[start:stop.start() if stop else len(look)]
+        if not affirmed(CROP_APPROVED, clause, APPROVAL_NEGATOR):
+            return True
+    return False
+
+
+def check_media_scene(tag: str, media: list[str], values: dict, rep: Report, gate) -> None:
+    """Rules every photo or footage component shares (components-catalog.md〈實拍與照片〉)."""
+    dep = values.get("素材依賴") or ""
+    names = "、".join(media)
+    pending = only_pending(dep)
+    if not pending and not is_blank(dep) and not spoken_or_shown(dep):
+        rep.error(f"{tag}：用了 {names}，「素材依賴」卻寫無；要寫素材的路徑，或 § 5 待搜尋的哪一條")
+        return
+    kinds = set(media)
+    subjects = sorted(kinds - {MEDIA_CREDITED})
+    if len(subjects) > 1:
+        rep.error(f"{tag}：一鏡只能有一個 media 主體，這一鏡有 {'、'.join(subjects)}（`media.archival-footage` 可另外接）；"
+                  "兩個素材同屏用 media.pip、media.before-after 或 media.photo-grid，否則拆成兩鏡")
+    plays_video = bool(kinds & (MEDIA_TIMED - {MEDIA_CREDITED})) or (
+        MEDIA_CREDITED in kinds and not kinds & MEDIA_PHOTO)
+    if plays_video and not pending and not has_trim(dep):
+        rep.warn(f"{tag}：{names} 的「素材依賴」沒寫入出點（原片幾秒到幾秒；用整段寫「整段」，"
+                 "素材還沒到寫「入出點渲染前選」並在 § 9 登記）")
+    if MEDIA_CREDITED in media:
+        said = " ".join(values.get(n) or "" for n in ("屏顯文案", "畫面描述", "素材依賴"))
+        if not CREDIT_WORDS.search(said):
+            msg = (f"{tag}：用了 {MEDIA_CREDITED}，卻沒寫出處（畫面上的出處文字、來源與授權）；"
+                   "例如屏顯文案寫「出處：NASA」、素材依賴寫「來源：images.nasa.gov，公共領域」")
+            # Material that is itself still a pending mark follows the --draft gate like that cell.
+            (gate if pending else rep.error)(msg)
+    look = values.get("畫面描述") or ""
+    if unapproved_crop(look):
+        # The standing rule: source framing is kept unless the person explicitly asked, so this blocks.
+        rep.error(f"{tag}：畫面描述寫了裁切、改比例或重新取景，同一句卻沒寫是誰要求的；預設保持原比例與原取景，"
+                  "真的要裁就在同一句寫明（例如「使用者要求裁成 9:16」「依 Arry 要求推近到臉」），沒人要求就拿掉")
+
+
+def check_narration(s7: list[str], scenes: list[tuple[str, int, float]], rep: Report, gate,
+                    tts: bool = False) -> dict:
+    """Compare each Scene's narration with its length at the declared 旁白語速 (pacing-rules.md)."""
+    total = sum(n for _, n, _ in scenes)
+    out: dict = {"units": total, "rate": None, "seconds": None, "per_scene": []}
+    rows = field_values(s7, RATE_FIELD)
+    if not total:  # no narration: the row is optional and its wording is not checked
+        rate = parse_rate(rows[0])[0] if rows else None
+        out["rate"], out["seconds"] = rate, (0.0 if rate else None)
+        return out
+    if not rows:
+        rep.error(f"§ 7 缺「{RATE_FIELD}」：旁白共 {total} 字，沒有語速就核對不了每一鏡念不念得完"
+                  "（寫一個數字加來源，例如「4.5 字/秒（來源：檔位預設·紀錄型）」；見 pacing-rules.md）")
+        return out
+    if conflicting_rows(s7, [RATE_FIELD]):
+        rep.error(f"§ 7「{RATE_FIELD}」寫了不只一行而且內容不同；只留一行")
+    value = rows[0]
+    if is_blank(value):
+        rep.error(f"§ 7「{RATE_FIELD}」是空的（沒有旁白就寫「無」）")
+        return out
+    if only_pending(value):
+        gate(f"§ 7「{RATE_FIELD}」整格還是待補標記")
+        return out
+    rate, problem = parse_rate(value)
+    if rate is None:
+        if not spoken_or_shown(value):
+            rep.error(f"§ 7「{RATE_FIELD}」寫無，但分鏡有 {total} 字旁白；寫一個每秒字數加來源")
+            return out
+        if problem == "range":
+            rep.error(f"§ 7「{RATE_FIELD}」寫成範圍，要定成一個數字（還沒實測就用檔位預設或合成聲音預設）")
+        elif problem == "multiple":
+            rep.error(f"§ 7「{RATE_FIELD}」寫了不只一個每秒字數，只能有一個；真人和 TTS 各一段時，"
+                      "用念得比較慢的那個排分鏡，另一個寫在括號裡當備註")
+        else:
+            rep.error(f"§ 7「{RATE_FIELD}」沒有寫成每秒幾字（例如「4.5 字/秒」）")
+        return out
+    out["rate"] = rate
+    out["seconds"] = round(total / rate, 1)
+    measured = bool(RATE_MEASURED.search(value))
+    if not measured and SYNTH_DEFAULT_WORD in value:
+        if abs(rate - SYNTH_DEFAULT) > EPS:
+            rep.error(f"§ 7「{RATE_FIELD}」來源寫{SYNTH_DEFAULT_WORD}，數字就要是 {SYNTH_DEFAULT:g} 字/秒，現在是 {rate:g}"
+                      "（pacing-rules.md〈合成聲音預設〉；聲音量過了就寫實測值與「實測」）")
+    elif measured and not RATE_MEASURED_HOW.search(value):
+        rep.warn(f"§ 7「{RATE_FIELD}」寫了實測，卻沒寫怎麼量的（例如「實測：女聲念 Scene 03 旁白 31 字 8.0 秒」）")
+    elif not measured and "預設" not in value:
+        rep.warn(f"§ 7「{RATE_FIELD}」沒寫來源（或只寫了「還沒實測」「渲染時再實測」這類還沒量的說法）："
+                 f"量過就寫「實測：怎麼量的」，沒量過寫預設——真人旁白「檔位預設」、TTS「{SYNTH_DEFAULT_WORD}」")
+    elif not measured:
+        if not any(abs(rate - d) < EPS for d in TIER_DEFAULTS.values()):
+            shown = "／".join(f"{k} {v:g}" for k, v in TIER_DEFAULTS.items())
+            rep.warn(f"§ 7「{RATE_FIELD}」寫的是預設，但 {rate:g} 不是 pacing-rules.md 的檔位預設（{shown}）")
+        if tts:
+            rep.warn(f"§ 7「{RATE_FIELD}」用的是檔位預設，但旁白是 TTS：三檔量自成片，沒量過的合成聲音不一定念得到，選定的聲音還沒量過時寫"
+                     f"「{SYNTH_DEFAULT:g} 字/秒（來源：{SYNTH_DEFAULT_WORD}）」（pacing-rules.md〈合成聲音預設〉）")
+    if not RATE_PLAUSIBLE[0] <= rate <= RATE_PLAUSIBLE[1]:
+        rep.warn(f"§ 7「{RATE_FIELD}」{rate:g} 字/秒不在 {RATE_PLAUSIBLE[0]:g}–{RATE_PLAUSIBLE[1]:g} 之間，"
+                 "確認單位是每秒字數")
+    for tag, units, dur in scenes:
+        need = units / rate
+        out["per_scene"].append({"scene": tag.split()[-1], "units": units,
+                                 "seconds_needed": round(need, 1), "scene_seconds": round(dur, 1)})
+        if units == 0 or need <= dur + EPS:
+            continue
+        over = need / dur - 1
+        msg = (f"{tag}：旁白 {units} 字，以 {rate:g} 字/秒要 {need:.1f}s，鏡長只有 {dur:.1f}s"
+               f"（多 {over:.0%}）")
+        if over > RATE_TOLERANCE + EPS:
+            rep.error(msg + f"；要加速超過 {RATE_TOLERANCE:.0%} 才念得完，超出 voice-reply 的語速範圍。"
+                      "刪字、把後半句移到下一鏡，或拉長這一鏡")
+        else:
+            rep.warn(msg + f"；可在 {RATE_TOLERANCE:.0%} 內調快語速，或刪幾個字")
+    return out
+
+
 def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report,
                draft: bool = False, basic_fields: list[str] | None = None) -> dict:
     text = text.lstrip("﻿")
     lines = text.splitlines()
-    info: dict = {"scenes": 0, "duration": None, "_assets": []}
+    info: dict = {"scenes": 0, "duration": None, "narration": None, "_assets": []}
     basic_fields = basic_fields or load_basic_fields()
 
     def gate(msg: str) -> None:
@@ -11196,6 +11799,7 @@ def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report
     usage: dict[str, int] = {}
     extras: dict[str, list[str]] = {}
     have_no_path: list[str] = []
+    narration: list[tuple[str, int, float]] = []
     for idx, sc in enumerate(scenes, 1):
         tag = f"Scene {sc['num']}"
         if sc["num"] != f"{idx:02d}":
@@ -11274,7 +11878,14 @@ def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report
             elif shown_text and idx == len(scenes) and dur <= LAST_LINE_SECONDS + EPS:
                 rep.warn(f"{tag}：末鏡有屏顯文字但只有 {dur:.1f}s；算圖端要求全片最後一行字在畫面上停滿 "
                          f"{LAST_LINE_SECONDS:g}s（line_unread），進場和淡出還要佔時間，這一鏡要比 {LAST_LINE_SECONDS:g}s 長")
+        # Narration length, compared with the declared rate after the loop.
+        if start is not None and end is not None and end > start:
+            narration.append((tag, spoken_units(said)["total"] if said else 0, end - start))
+
         dep = values.get("素材依賴") or ""
+        media = sorted({g for g in good if g.startswith(MEDIA_NS)})
+        if media:
+            check_media_scene(tag, media, values, rep, gate)
         if HAVE_WORD.search(dep):
             found = asset_paths(dep)
             # A bare file name here is usually shorthand for a generated file (narration.wav); look up real paths only.
@@ -11310,7 +11921,8 @@ def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report
     elif len(uniq) == 2 and uniq[1] - uniq[0] < 8 - EPS:
         rep.error(f"兩次反白閃屏只隔 {uniq[1] - uniq[0]:.1f}s，至少要 8s")
     for cid, n in sorted(usage.items()):
-        if n >= 4 and cid != "broll-abstract.placeholder":
+        # media.* plays a different photo or clip each time, so repeating it is not monotony.
+        if n >= 4 and cid != "broll-abstract.placeholder" and not cid.startswith(MEDIA_NS):
             rep.warn(f"元件 `{cid}` 用了 {n} 次，可能視覺單調")
     ph_n = usage.get("broll-abstract.placeholder", 0)
     if ph_n:
@@ -11331,7 +11943,11 @@ def check_spec(text: str, catalog: set[str], placeholders: set[str], rep: Report
 
     # --- TTS rule (local): gender must be decided in the spec ---
     audio_text = TTS_NEGATED.sub("", nfkc("\n".join(sec(5) + sec(7))))
-    if TTS_WORD.search(audio_text):
+    uses_tts = bool(TTS_WORD.search(audio_text))
+    if 7 in sections:
+        info["narration"] = check_narration(sec(7), narration, rep, gate, tts=uses_tts)
+
+    if uses_tts:
         if GENDER_UNDECIDED.search(audio_text):
             rep.error("TTS 的男聲或女聲還沒決定（寫了待定／未定）；合成前一定要先定下來")
         elif not GENDER_DECIDED.search(audio_text):
@@ -11479,8 +12095,11 @@ def main(argv: list[str] | None = None) -> int:
             print("ERROR " + e)
         for w in rep.warnings:
             print("WARN  " + w)
+        narr = info.get("narration") or {}
         print(f"RESULT {'ok' if ok else 'fail'} errors={len(rep.errors)} warnings={len(rep.warnings)} "
               f"scenes={info['scenes']} duration={info['duration']} "
+              f"narration_units={narr.get('units')} narration_rate={narr.get('rate')} "
+              f"narration_seconds={narr.get('seconds')} "
               f"tool_evaluation={'skipped' if args.spec_only else 'checked'}" + (" draft=yes" if args.draft else ""))
     return 0 if ok else 1
 
@@ -11562,7 +12181,7 @@ motion:
 
 配套檔案:
 - `tokens.css` —— 可複用 CSS(變數 + spec-sheet 裝飾類 + 入場 keyframes),寫鏡頭時直接抄。
-- `spec-mono-components.md` —— 69 個元件的逐個細規格,做具體鏡頭時查。
+- `spec-mono-components.md` —— 69 個元件的逐個細規格（另附本機 `media.*` 一節）,做具體鏡頭時查。
 
 ## Overview
 
@@ -11645,6 +12264,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/spec-mono/spec-mono-components.md
 
 `design.md` 是主題的品牌契約(顏色 / 字型 / 全域性規則)。本檔案是它的**配套細則** ——
 69 個元件在 Spec Mono 下的精確渲染規格,提取自原始設計系統(`assets/v2/sections/`)。
+本機另加的 11 個 `media.*`（實拍與照片）不在原始設計系統裡，文末〈media〉只寫本主題全域規則落到它們身上的樣子。
 
 做某個具體鏡頭時查對應條目,照著寫 HTML/CSS/GSAP,成品才精確貼合設計意圖。
 全域性規則(0 陰影 / 0 漸變 / 單 accent / 1px 描邊 / 跳過字重 500)始終適用,見 `design.md`。
@@ -11752,6 +12372,17 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/spec-mono/spec-mono-components.md
 - 6 張 Open Peeps 風格場景插畫,**僅用於章節封面**(一章一張)。
 - 這是「0 裝飾插畫」鐵律的唯一豁免區 —— 插畫只許出現在章節封面,正文鏡頭一律不用。
 - 注:插畫**畫稿本身是內容素材,不是主題樣式** —— 本主題只規定怎麼用、何時用。主題不匹配時退回 `broll-hero.big-type` 兜底。
+
+## media · 實拍與照片（本機新增，2026-12-18）
+
+上游設計系統沒有這一組；以下只把 `design.md` 的全域規則套到真實畫面上，畫面本身不改色、不加濾鏡（調色由渲染端另外處理）。
+
+- **畫面本身**：照原比例整張放入；多出來的地方用 `primary #000000` 底，或同一素材放大、模糊的底層（本主題可再壓暗一些）。不加圓角、不加陰影。
+- **框**（子母畫面、拼貼格、前後對照）：1px 強 hairline、`rounded.sm`；不用粗邊框或陰影浮起。
+- **標註**（圈、箭頭、引線）：1px 線，被指的那一個用 accent，其餘白色降透明度；標籤用 JetBrains Mono caps；讀數一律 tabular-nums。**一屏仍只有一處 accent。**
+- **出處**：JetBrains Mono 小字、`fg 42%`，放角落；不搶畫面。
+- **前後對照的分界**：1px 強 hairline 豎線，拉桿把手是 accent 小方塊。
+- **定格**：停住那一下可用一格白框閃現（比照反白閃屏的 `steps(1)` 瞬切，但只閃框不閃全屏，不算進反白閃屏次數）。
 AGENT_LAZYPACK_VIDEO_SPEC_BUILDER_SPEC_MONO_SPEC_MONO_COMPONENTS_MD_E08B5788BF
 
 # video-spec-builder/spec-mono/tokens.css
@@ -11988,7 +12619,8 @@ description: video-spec.md 的骨架模板。複製全文、把每個 [佔位符
 填寫時要查的文件：
 
 - 欄位約束 / 規格一致性校驗 / 交付前自檢清單 → `references/spec-rules.md`
-- 分鏡表「元件」欄位填什麼 ID → `references/components-catalog.md`
+- 分鏡表「元件」欄位填什麼 ID → `references/components-catalog.md`（照片、實拍、螢幕錄影用 `media.*`）
+- 旁白語速、每鏡旁白字數怎麼算 → `references/pacing-rules.md`〈旁白語速〉
 - 逐字稿 / 賣點怎麼拆成一鏡一鏡 → `references/scene-breakdown.md`
 
 ---
@@ -12028,7 +12660,7 @@ description: video-spec.md 的骨架模板。複製全文、把每個 [佔位符
 - 3D：[要不要 3D；要的話用在哪、模型從哪來]
 - 轉場風格：[轉場整體怎麼處理——硬切為主還是多用花式轉場，大致比例]
 - 特殊視覺：[要不要 shader 轉場、音訊反應視覺化、路徑動畫這類；要就說用在哪]
-- 節奏基準：[平均每個鏡頭多少秒、旁白總字數大概多少]
+- 節奏基準：[平均每個鏡頭多少秒；旁白總字數（以檢查程式印的 narration_units 為準）]
 
 
 ## 4. 視覺規範
@@ -12043,7 +12675,7 @@ description: video-spec.md 的骨架模板。複製全文、把每個 [佔位符
 
 ### 已有素材
 
-[逐項列出手頭已有的素材——旁白腳本、影片片段、真人出鏡、圖片、資料、Logo、字型、3D 模型等，每項給出具體檔案路徑]
+[逐項列出手頭已有的素材——旁白腳本、影片片段、真人出鏡、圖片、資料、Logo、字型、3D 模型等，每項給出具體檔案路徑；不是自己拍的另寫來源與授權]
 
 ### 待生成素材
 
@@ -12066,12 +12698,12 @@ description: video-spec.md 的骨架模板。複製全文、把每個 [佔位符
 - 屏顯文案：[螢幕上顯示的文字，可以和旁白不一樣；沒有就寫無]
 - 期待內容：[這一鏡要傳達的具體內容——資料、概念、情緒還是動作]
 - 期待效果：[觀眾看完這一鏡該產生什麼反應——震撼、理解、記住、共鳴]
-- 畫面描述：[鏡頭裡有什麼、怎麼佈局、是否 3D、9:16 還是 16:9 怎麼適配、關鍵視覺元素]
+- 畫面描述：[鏡頭裡有什麼、怎麼佈局、是否 3D、9:16 還是 16:9 怎麼適配、關鍵視覺元素；用照片或實拍時寫取景：預設保持原比例整張放入，要裁切就寫明是使用者要求的]
 - 動效要點：[畫面怎麼動，用動詞描述，不寫具體毫秒和緩動引數]
 - 音效描述：[有沒有音效；有就寫什麼音效、什麼時間點、音量多大；沒有寫無]
 - 轉場進入：[這一鏡怎麼切入]
 - 轉場離開：[這一鏡怎麼切出]
-- 素材依賴：[這一鏡用到哪些具體素材]
+- 素材依賴：[這一鏡用到哪些具體素材；照片、實拍、錄影另寫路徑或待搜的哪一條、入出點（原片幾秒到幾秒，或整段）、速度、原音保留／靜音／壓低、第三方素材的來源與授權]
 
 ### Scene 02 · ……
 
@@ -12081,6 +12713,7 @@ description: video-spec.md 的骨架模板。複製全文、把每個 [佔位符
 ## 7. 音訊時間軸
 
 - 旁白：[每段旁白的起止時間、來源、音量]
+- 旁白語速：[每秒幾字，只寫一個數字，再寫來源——量過就寫「實測：念了哪段、幾字幾秒」；還沒量時，真人旁白用 pacing-rules.md 的檔位預設並寫「檔位預設」，TTS 旁白寫「3.5 字/秒（來源：合成聲音預設）」；沒有旁白寫無]
 - 背景音樂：[BGM 的起止時間、檔案、音量、淡入淡出；旁白出現時壓低到多少]
 - 音效：[每個音效的時間點、是什麼、檔案、音量]
 
@@ -12113,6 +12746,7 @@ sys.path.insert(0, str(SKILL / "scripts"))
 import check_video_spec as cvs  # noqa: E402
 
 SCRIPT = SKILL / "scripts" / "check_video_spec.py"
+EPS = 1e-6
 EVAL_EXAMPLE = SKILL.parent / "video-tool-evaluation" / "references" / "example-processing-evaluation.md"
 
 
@@ -12136,7 +12770,7 @@ def scene(num, start, end, comp="broll-hero.big-type", kind="B-roll", narr="無"
 
 
 def spec(scenes=None, platform="YouTube 長影片 · 10 秒", frame="16:9 · 30fps",
-         core="巷口麵包開張", audio="- 旁白：無\n- 背景音樂：0.0–10.0s\n- 音效：無",
+         core="巷口麵包開張", audio="- 旁白：無\n- 旁白語速：5.0 字/秒（來源：檔位預設·教程型）\n- 背景音樂：0.0–10.0s\n- 音效：無",
          first="請你按照以下 script，幫我生成一條影片。", theme="Swiss Pulse"):
     scenes = scenes if scenes is not None else [scene("01", "0.0", "4.0"), scene("02", "4.0", "10.0", comp="broll-hero.big-number")]
     body = "\n".join(scenes)
@@ -12196,8 +12830,33 @@ def run(text):
 
 
 class CheckSpecTests(unittest.TestCase):
-    def test_catalog_has_69_ids(self):
-        self.assertEqual(len(cvs.load_catalog_ids()), 69)
+    def test_catalog_has_80_ids(self):
+        ids = cvs.load_catalog_ids()
+        self.assertEqual(len(ids), 80)
+        self.assertEqual(len([i for i in ids if i.startswith("media.")]), 11)
+
+    def test_catalog_header_counts_match_the_entries(self):
+        """The counts and namespace list written in the catalog must match its entries."""
+        import re
+        from collections import Counter
+        text = (SKILL / "references" / "components-catalog.md").read_text(encoding="utf-8")
+        ids = cvs.load_catalog_ids()
+        by_ns = Counter(i.split(".")[0] for i in ids)
+        self.assertIn(f"description: 影片內容型別詞彙表 · {len(ids)} 個標準內容型別。", text)
+        self.assertIn(f"\n{len(ids)} 個標準內容型別，", text)
+        m = re.search(r"(\d+) 個 namespace（不允許自創）：\n((?:    .*\n)+)", text)
+        listed = [n.strip() for n in m.group(2).replace("\n", " ").split("·") if n.strip()]
+        self.assertEqual(int(m.group(1)), len(by_ns))
+        self.assertEqual(sorted(listed), sorted(by_ns))
+        self.assertIn(f"合計 {len(ids)} 個元件 · {len(by_ns)} 個 namespace。", text)
+        tree = text.split("[元件選型決策樹]", 1)[1]
+        for ns, n in by_ns.items():
+            if ns in ("broll-structure", "broll-structures2"):
+                self.assertIn(f"{ns}.* ({n})", tree, ns)
+            else:
+                self.assertIn(f"{ns}.*（{n} 個）", tree, ns)
+        # the skill's own pointers repeat the total
+        self.assertIn(f"{len(ids)} 個元件的目錄", (SKILL / "SKILL.md").read_text(encoding="utf-8"))
 
     def test_valid_spec_passes(self):
         rep, info = run(spec())
@@ -12210,6 +12869,15 @@ class CheckSpecTests(unittest.TestCase):
         rep, info = run(text)
         self.assertEqual(rep.errors, [])
         self.assertEqual(info["scenes"], 20)
+        # every Scene's narration fits at the declared rate, and the media rules hold without warnings
+        self.assertEqual(info["narration"]["rate"], cvs.SYNTH_DEFAULT)  # its narration is TTS, voice not measured yet
+        self.assertFalse(any("旁白" in w or "media." in w or "入出點" in w or "裁切" in w for w in rep.warnings),
+                         rep.warnings)
+        self.assertLessEqual(info["narration"]["seconds"], info["duration"])
+        rate = info["narration"]["rate"]
+        for row in info["narration"]["per_scene"]:
+            # pacing-rules.md〈每鏡核對〉: 紀錄型 narration fills at most 90% of a Scene
+            self.assertLessEqual(row["units"] / rate, 0.9 * row["scene_seconds"] + EPS, row)
 
     def test_preset_style_without_token_source_warns(self):
         rep, _ = run(spec())
@@ -12524,6 +13192,11 @@ class CheckSpecTests(unittest.TestCase):
         rep, info = run(spec(scenes, platform="YouTube · 30 秒"))
         self.assertEqual(rep.errors, [])
         self.assertEqual((info["scenes"], info["duration"]), (8, 30.0))
+        self.assertFalse(any("念得完" in w or "旁白" in w for w in rep.warnings), rep.warnings)
+        self.assertIn(f"共 {info['narration']['units']} 字", text)
+        for row in info["narration"]["per_scene"]:  # 教程型: at most 90% of each Scene
+            self.assertLessEqual(row["units"] / info["narration"]["rate"], 0.9 * row["scene_seconds"] + EPS, row)
+        self.assertFalse(any("入出點" in w for w in rep.warnings), rep.warnings)  # Scene 07 speaker-cutout: 整段
         layout = text.split("[Scene 排版]", 1)[1].split("```", 2)[1]
         for name in cvs.SCENE_FIELDS:
             self.assertIn(f"\n- {name}：", layout, name)
@@ -12806,6 +13479,410 @@ class CheckSpecTests(unittest.TestCase):
         self.assertFalse(any("沒有路徑" in w for w in rep.warnings))
 
 
+class MediaComponentTests(unittest.TestCase):
+    """components-catalog.md〈實拍與照片〉: the shared rules of the media.* components."""
+
+    def media(self, comp="media.footage-clip", dep="`assets/shop.mp4` 原片 00:12.0–00:22.0，原速，原音靜音",
+              look="店門口實拍，原片 16:9 整張放入，不裁切", shown="開張", n=1):
+        scenes = []
+        for i in range(n):
+            sc = scene(f"{i + 1:02d}", f"{i * 10 // n}.0" if n == 1 else f"{i * 2}.0",
+                       "10.0" if n == 1 else (f"{(i + 1) * 2}.0" if i + 1 < n else "10.0"), comp=comp)
+            sc = sc.replace("- 素材依賴：無", "- 素材依賴：" + dep).replace("- 畫面描述：置中大字，16:9", "- 畫面描述：" + look)
+            sc = sc.replace("- 屏顯文案：開張", "- 屏顯文案：" + shown)
+            scenes.append(sc)
+        return spec(scenes)
+
+    def test_every_media_id_is_in_the_catalog(self):
+        ids = cvs.load_catalog_ids()
+        for name in ("footage-clip", "photo-still", "photo-sequence", "photo-grid", "before-after", "pip",
+                     "speaker-cutout", "screen-recording", "footage-callout", "freeze-frame", "archival-footage"):
+            self.assertIn("media." + name, ids)
+        self.assertTrue(cvs.MEDIA_TIMED <= ids)
+        rep, _ = run(self.media(comp="media.footage-clip + aroll.subtitle-highlight"))
+        self.assertEqual(rep.errors, [])
+        self.assertEqual(rep.warnings, [w for w in rep.warnings if "token 來源" in w])
+        rep, _ = run(self.media(comp="media.video-clip"))
+        self.assertTrue(any("media.video-clip" in e for e in rep.errors))
+
+    def test_media_needs_material(self):
+        rep, _ = run(self.media(dep="無"))
+        self.assertTrue(any("素材依賴" in e and "寫無" in e for e in rep.errors))
+        rep, _ = run(self.media(dep="無（純元件渲染）"))
+        self.assertTrue(any("寫無" in e for e in rep.errors))
+        rep, _ = run(self.media(dep="[待補充素材]"))  # the pending gate reports it, once
+        self.assertFalse(any("寫無" in e for e in rep.errors))
+
+    def test_footage_needs_in_and_out_points(self):
+        rep, _ = run(self.media(dep="`assets/shop.mp4`，原音靜音"))
+        self.assertEqual(rep.errors, [])
+        self.assertTrue(any("入出點" in w for w in rep.warnings))
+        for dep in ("`assets/shop.mp4` 整段", "§ 5 待搜第 1 條；入出點渲染前選", "`a.mp4` 入點 3.0s、出點 8.0s",
+                    "`a.mp4` 定格在原片 12.3s", "`a.mp4` in/out 3–8 s"):
+            rep, _ = run(self.media(dep=dep))
+            self.assertFalse(any("入出點" in w for w in rep.warnings), dep)
+        # a narration range is not a trim, and photos need none
+        rep, _ = run(self.media(dep="narration.wav 0.0–10.0s · `a.mp4`"))
+        self.assertTrue(any("入出點" in w for w in rep.warnings))
+        rep, _ = run(self.media(comp="media.photo-still", dep="`assets/p1.jpg`"))
+        self.assertFalse(any("入出點" in w for w in rep.warnings))
+
+    def test_archival_footage_needs_a_credit(self):
+        rep, _ = run(self.media(comp="media.archival-footage", dep="`a.mp4` 整段"))
+        self.assertTrue(any("出處" in e for e in rep.errors))
+        for shown, dep in (("開張；右下角「畫面：NASA」", "`a.mp4` 整段"),
+                           ("開張", "`a.mp4` 整段；來源 images.nasa.gov，公共領域"),
+                           ("開張 © CNA", "`a.mp4` 整段")):
+            rep, _ = run(self.media(comp="media.footage-callout + media.archival-footage", dep=dep, shown=shown))
+            self.assertEqual(rep.errors, [], (shown, dep))
+
+    def test_crop_needs_the_persons_request(self):
+        # The standing rule keeps source framing unless the person asked: an unrequested crop blocks.
+        rep, _ = run(self.media(look="直式手機影片裁成 16:9 滿版"))
+        self.assertTrue(any("裁切" in e for e in rep.errors), rep.errors)
+        for look in ("原片整張放入，不裁切", "臉不會被裁掉", "保持原比例，不做裁切", "使用者要求裁成 16:9 滿版",
+                     "使用者沒要求裁切，整張放入", "依 Arry 要求裁成直式", "照王老師的指示裁成 9:16", "Arry 要求裁成 9:16",
+                     "客戶同意裁切", "本人同意裁成正方形", "委託人明確要求重新構圖"):
+            rep, _ = run(self.media(look=look))
+            self.assertFalse(any("裁切" in m for m in rep.errors + rep.warnings), look)
+        for look in ("照片要求裁成 9:16", "依照原比例，另外裁成 9:16", "畫面要求裁成 9:16"):
+            rep, _ = run(self.media(look=look))
+            self.assertTrue(any("裁切" in e for e in rep.errors), look)
+
+    def test_one_media_subject_per_scene(self):
+        rep, _ = run(self.media(comp="media.photo-still + media.footage-clip + media.pip", dep="`a.mp4` 整段"))
+        self.assertTrue(any("一個 media 主體" in e and "media.footage-clip" in e for e in rep.errors), rep.errors)
+        for comp in ("media.footage-callout + media.archival-footage", "media.pip", "media.footage-clip + aroll.subtitle-highlight"):
+            rep, _ = run(self.media(comp=comp, dep="`a.mp4` 整段；出處：NASA"))
+            self.assertFalse(any("一個 media 主體" in e for e in rep.errors), comp)
+
+    def test_repeated_media_is_not_monotony(self):
+        rep, _ = run(self.media(n=5))
+        self.assertEqual(rep.errors, [])
+        self.assertFalse(any("視覺單調" in w for w in rep.warnings), rep.warnings)
+        rep, _ = run(spec([scene(f"{i:02d}", f"{(i - 1) * 2}.0", f"{i * 2}.0") for i in range(1, 6)]))
+        self.assertTrue(any("視覺單調" in w for w in rep.warnings))
+
+
+class NarrationRateTests(unittest.TestCase):
+    """pacing-rules.md〈旁白語速〉: declared rate, per-Scene timing, counting rule."""
+
+    RATE = "- 旁白語速：{}\n"
+
+    HUMAN = "真人錄音（使用者自己錄，narration.wav）"
+    TTS = "TTS 女聲，`voice-reply --use narration --voice-gender female`"
+
+    def narrated(self, narr, end="10.0", rate="5.0 字/秒（來源：檔位預設·教程型）", rows=None, voice=HUMAN):
+        audio = f"- 旁白：{voice}\n"
+        if rows is None:
+            audio += self.RATE.format(rate)
+        else:
+            audio += rows
+        audio += "- 背景音樂：無\n- 音效：無"
+        return spec([scene("01", "0.0", end, narr=narr)], platform=f"YouTube 長影片 · {end[:-2]} 秒", audio=audio)
+
+    def test_counting_rule(self):
+        u = cvs.spoken_units
+        self.assertEqual(u("今天巷口麵包店開張。")["total"], 9)
+        self.assertEqual(u("2024 年")["total"], 5)
+        self.assertEqual(u("87%")["total"], 5)
+        self.assertEqual(u("IFT 與 Falcon 9")["total"], 3 + 1 + 2 + 1)
+        self.assertEqual(u("Musk、SpaceX")["latin"], 1 + 2 + 1)  # Space + X
+        self.assertEqual(u("念這句（停頓）[笑]【旁白提示】，再念。")["total"], 5)
+        self.assertEqual(u("ｆａｌｃｏｎ　１")["total"], 3)  # full-width letters and digits fold first
+        self.assertEqual(u("「」……！？——")["total"], 0)
+        self.assertEqual(u("ありがとう")["total"], 5)
+
+    def test_rate_parsing(self):
+        self.assertEqual(cvs.parse_rate("4.5 字/秒（來源：檔位預設·紀錄型）"), (4.5, None))
+        self.assertEqual(cvs.parse_rate("每秒 5.6 字（實測）"), (5.6, None))
+        self.assertEqual(cvs.parse_rate("５．５字／秒"), (5.5, None))
+        self.assertEqual(cvs.parse_rate("6 字每秒"), (6.0, None))
+        self.assertEqual(cvs.parse_rate("5–6 字/秒")[1], "range")
+        self.assertEqual(cvs.parse_rate("每秒 5 到 6 字")[1], "range")
+        self.assertEqual(cvs.parse_rate("正常語速")[1], "missing")
+
+    def test_fits_warns_or_blocks(self):
+        rep, info = run(self.narrated("一" * 50))  # 10.0 s needed, 10 s scene
+        self.assertEqual(rep.errors, [])
+        self.assertFalse(any("念" in w and "Scene 01" in w for w in rep.warnings))
+        self.assertEqual(info["narration"], {"units": 50, "rate": 5.0, "seconds": 10.0, "per_scene": [
+            {"scene": "01", "units": 50, "seconds_needed": 10.0, "scene_seconds": 10.0}]})
+        rep, _ = run(self.narrated("一" * 57))  # 11.4 s: 14% over, inside the 0.85-1.15 range
+        self.assertEqual(rep.errors, [])
+        self.assertTrue(any("Scene 01" in w and "57 字" in w and "15%" in w for w in rep.warnings), rep.warnings)
+        rep, _ = run(self.narrated("一" * 58))  # 11.6 s: 16% over
+        self.assertTrue(any("Scene 01" in e and "58 字" in e and "voice-reply" in e for e in rep.errors), rep.errors)
+        rep = cvs.Report()  # --draft does not relax a script that cannot be spoken in time
+        cvs.check_spec(self.narrated("一" * 58), cvs.load_catalog_ids(), cvs.load_template_placeholders(), rep,
+                       draft=True)
+        self.assertTrue(any("58 字" in e for e in rep.errors))
+
+    def test_rate_row_is_required_with_narration(self):
+        rep, info = run(self.narrated("今天巷口麵包店開張。", rows=""))
+        self.assertTrue(any("缺「旁白語速」" in e for e in rep.errors))
+        self.assertEqual(info["narration"]["units"], 9)
+        for rows in ("", "- 旁白語速：無\n", "- 旁白語速：自然語速\n", "- 旁白語速：[待補充]\n"):
+            rep, info = run(self.narrated("無", rows=rows))  # no narration: the row is optional
+            self.assertFalse(any("旁白語速" in m for m in rep.errors + rep.warnings), rows)
+            self.assertEqual(info["narration"]["units"], 0)
+        for rate, word in (("5–6 字/秒（檔位預設）", "範圍"), ("正常語速", "每秒幾字"), ("無", "寫無")):
+            rep, _ = run(self.narrated("今天巷口麵包店開張。", rate=rate))
+            self.assertTrue(any("旁白語速" in e and word in e for e in rep.errors), (rate, rep.errors))
+        rep, _ = run(self.narrated("今天巷口麵包店開張。", rows="- 旁白語速：5.0 字/秒（檔位預設）\n- 旁白語速：6 字/秒（實測）\n"))
+        self.assertTrue(any("不只一行" in e for e in rep.errors))
+
+    def test_pending_rate_follows_the_draft_gate(self):
+        text = self.narrated("今天巷口麵包店開張。", rate="[待補充]")
+        rep, _ = run(text)
+        self.assertTrue(any("旁白語速" in e and "待補標記" in e for e in rep.errors))
+        rep = cvs.Report()
+        cvs.check_spec(text, cvs.load_catalog_ids(), cvs.load_template_placeholders(), rep, draft=True)
+        self.assertEqual(rep.errors, [])
+
+    def test_rate_source_and_range_warnings(self):
+        rep, _ = run(self.narrated("今天巷口麵包店開張。", rate="5.0 字/秒"))
+        self.assertTrue(any("沒寫來源" in w for w in rep.warnings))
+        rep, _ = run(self.narrated("今天巷口麵包店開張。", rate="5.2 字/秒（檔位預設）"))
+        self.assertTrue(any("不是 pacing-rules.md 的檔位預設" in w for w in rep.warnings))
+        rep, _ = run(self.narrated("今天巷口麵包店開張。", rate="5.2 字/秒（實測：女聲念 Scene 01 旁白 26 字 5.0 秒；檔位預設是 5.0）"))
+        self.assertFalse(any("旁白語速" in w for w in rep.warnings), rep.warnings)
+        rep, _ = run(self.narrated("今天巷口麵包店開張。", rate="4.5 字/秒（檔位預設，渲染階段實測後回填）"))
+        self.assertFalse(any("旁白語速" in w for w in rep.warnings), rep.warnings)
+        rep, _ = run(self.narrated("今天巷口麵包店開張。", rate="300 字/秒（實測）"))
+        self.assertTrue(any("不在 3–8" in w for w in rep.warnings))
+
+    def test_synthetic_voice_default(self):
+        line = "今天巷口麵包店開張。"
+        rep, info = run(self.narrated(line, rate="3.5 字/秒（來源：合成聲音預設）", voice=self.TTS))
+        self.assertEqual(rep.errors, [])
+        self.assertFalse(any("旁白語速" in w for w in rep.warnings), rep.warnings)
+        self.assertEqual(info["narration"]["rate"], 3.5)
+        # a TTS script declared at a human tier default is timed too fast
+        rep, _ = run(self.narrated(line, rate="5.0 字/秒（來源：檔位預設·教程型）", voice=self.TTS))
+        self.assertEqual(rep.errors, [])
+        self.assertTrue(any("TTS" in w and "合成聲音預設" in w and "3.5" in w for w in rep.warnings), rep.warnings)
+        rep, _ = run(self.narrated(line, rate="5.0 字/秒（來源：檔位預設·教程型）"))  # human voice: tier default is right
+        self.assertFalse(any("旁白語速" in w for w in rep.warnings), rep.warnings)
+        # the synthetic default has exactly one value; --draft does not relax it
+        for rate in ("4.5 字/秒（來源：合成聲音預設）", "5.0 字/秒（合成聲音預設）"):
+            text = self.narrated(line, rate=rate, voice=self.TTS)
+            rep, _ = run(text)
+            self.assertTrue(any("合成聲音預設" in e and "3.5" in e for e in rep.errors), rate)
+            rep = cvs.Report()
+            cvs.check_spec(text, cvs.load_catalog_ids(), cvs.load_template_placeholders(), rep, draft=True)
+            self.assertTrue(any("合成聲音預設" in e for e in rep.errors), rate)
+        # once the voice is measured, the measured figure stands
+        rep, _ = run(self.narrated(line, rate="3.9 字/秒（實測：男聲念 Scene 03 旁白 31 字 8.0 秒；合成聲音預設是 3.5）",
+                                   voice=self.TTS))
+        self.assertEqual(rep.errors, [])
+        self.assertFalse(any("旁白語速" in w for w in rep.warnings), rep.warnings)
+        # the same script that fits at a tier default can stop fitting at 3.5
+        rep, _ = run(self.narrated("一" * 45, rate="3.5 字/秒（來源：合成聲音預設）", voice=self.TTS))
+        self.assertTrue(any("Scene 01" in e and "45 字" in e for e in rep.errors), rep.errors)
+
+    def test_rule_files_and_checker_agree(self):
+        import re
+        pacing = (SKILL / "references" / "pacing-rules.md").read_text(encoding="utf-8")
+        for tier, default in cvs.TIER_DEFAULTS.items():
+            self.assertRegex(pacing, re.escape(tier) + r"\s*\|\s*[\d.]+-[\d.]+ 字/秒\s*\|\s*" + re.escape(f"{default:g}"))
+        for old in ("1.5-2 字/秒", "2-3 字/秒", "1.5-2.5 字/秒", "90-120 字", "360-540 字"):
+            self.assertNotIn(old, pacing)
+        bank = (SKILL / "references" / "question-bank.md").read_text(encoding="utf-8")
+        self.assertNotIn("中文旁白約 90-120 字", bank)
+        template = (SKILL / "templates" / "video-spec-template.md").read_text(encoding="utf-8")
+        self.assertIn("\n- 旁白語速：", template)
+        synth = f"{cvs.SYNTH_DEFAULT:g} 字/秒（來源：{cvs.SYNTH_DEFAULT_WORD}）"
+        self.assertIn(synth, template)
+        self.assertIn(synth, pacing)
+        self.assertIn(f"一律寫 {cvs.SYNTH_DEFAULT:g} 字/秒，來源寫「{cvs.SYNTH_DEFAULT_WORD}」", pacing)
+        rules = (SKILL / "references" / "spec-rules.md").read_text(encoding="utf-8")
+        self.assertIn(synth, rules)
+        # the tiers come from finished videos, some with synthetic narration; 3.5 is only a conservative default
+        self.assertNotIn("三檔都是真人", pacing)
+        self.assertIn("AI 分身解說 6.2（照稿合成）", pacing)
+        handoff = (SKILL.parent / "hyperframes" / "references" / "video-spec-handoff.md").read_text(encoding="utf-8")
+        self.assertIn("[實測比宣告快很多時]", pacing)
+        self.assertIn("實測比宣告快很多時", handoff)
+        self.assertNotIn("far slower than people", handoff)
+        self.assertIn("timeline_track_too_dense", handoff)
+        self.assertAlmostEqual(cvs.RATE_TOLERANCE, 0.15)
+
+
+class ReviewFixTests(unittest.TestCase):
+    """Findings of the 2026-12-18 independent review; each test fails if its fix is removed."""
+
+    LINE = "今天巷口麵包店開張。"
+    TTS = NarrationRateTests.TTS
+
+    def narrated(self, *a, **kw):
+        return NarrationRateTests("test_counting_rule").narrated(*a, **kw)
+
+    def check(self, text, draft=False):
+        rep = cvs.Report()
+        info = cvs.check_spec(text, cvs.load_catalog_ids(), cvs.load_template_placeholders(), rep, draft=draft)
+        return rep, info
+
+    def media(self, **kw):
+        return MediaComponentTests("test_media_needs_material").media(**kw)
+
+    # 1 (HIGH)
+    def test_measured_needs_a_stated_measurement(self):
+        for note in ("還沒有實測", "待渲染階段實測", "渲染時再實測", "尚未經過實測", "實測前先用", "未實測", "不是實測"):
+            rep, _ = run(self.narrated(self.LINE, rate=f"5.0 字/秒（來源：合成聲音預設，{note}）", voice=self.TTS))
+            self.assertTrue(any("合成聲音預設" in e and "3.5" in e for e in rep.errors), note)
+            rep, _ = run(self.narrated(self.LINE, rate=f"5.0 字/秒（檔位預設·教程型，{note}）", voice=self.TTS))
+            self.assertTrue(any("TTS" in w and "合成聲音預設" in w for w in rep.warnings), note)
+            rep, _ = run(self.narrated(self.LINE, rate=f"5.0 字/秒（{note}）"))
+            self.assertTrue(any("沒寫來源" in w for w in rep.warnings), note)
+        for rate in ("4.1 字/秒（實測：男聲念 Scene 01 旁白 41 字 10.0 秒）", "4.1 字/秒（來源：實測：41 字 10 秒）",
+                     "4.1 字/秒（實測值：41 字 10.0 秒）"):
+            rep, _ = run(self.narrated(self.LINE, rate=rate, voice=self.TTS))
+            self.assertEqual(rep.errors, [], rate)
+            self.assertFalse(any("旁白語速" in w for w in rep.warnings), (rate, rep.warnings))
+        rep, _ = run(self.narrated(self.LINE, rate="4.1 字/秒（來源：實測）", voice=self.TTS))
+        self.assertTrue(any("沒寫怎麼量的" in w for w in rep.warnings), rep.warnings)
+
+    # 2
+    def test_none_cells_with_a_note_are_no_narration(self):
+        for narr in ("無，純音樂", "無 — 只有環境音", "無 [待使用者確認]", "沒有旁白（只有現場聲）", "無。"):
+            for draft in (False, True):
+                rep, info = self.check(self.narrated(narr, end="1.0", rows=""), draft=draft)
+                self.assertEqual(info["narration"]["units"], 0, (narr, draft))
+                self.assertFalse(any("旁白" in e for e in rep.errors), (narr, rep.errors))
+        for narr, units in (("無人機飛過頭頂。", 7), ("沒有人知道。", 5)):
+            _, info = run(self.narrated(narr))
+            self.assertEqual(info["narration"]["units"], units, narr)
+        rep, _ = run(self.media(dep="無，純元件"))
+        self.assertTrue(any("寫無" in e for e in rep.errors))
+        # "no material" is reported once; the trim and credit rules do not pile on
+        rep, _ = run(self.media(comp="media.archival-footage", dep="無"))
+        self.assertEqual(len(rep.errors), 1, rep.errors)
+        self.assertFalse(any("入出點" in w for w in rep.warnings))
+
+    # 3
+    def test_rate_reads_one_figure_outside_notes(self):
+        p = cvs.parse_rate
+        self.assertEqual(p("5.5 字/秒（來源：hook 型檔位預設，取 5.5-7.0 字/秒的下緣）"), (5.5, None))
+        self.assertEqual(p("（實測 6 字/秒，打 9 折）5.4 字/秒"), (5.4, None))
+        self.assertEqual(p("4.0 字/秒（實測：念 40 字 10 秒，不是 5 字/秒）"), (4.0, None))
+        for v in ("5 字/秒～6 字/秒", "5字/秒到6字/秒", "5 字–6 字/秒", "5–6 字/秒", "每秒 5 字到 6 字"):
+            self.assertEqual(p(v)[1], "range", v)
+        self.assertEqual(p("5 字/秒（真人）、3.5 字/秒（TTS）")[1], "multiple")
+        self.assertEqual(p("5 字/秒，也就是 5.0 字/秒"), (5.0, None))  # the same figure twice is one figure
+        self.assertEqual(p("（約 5.6 字/秒）"), (5.6, None))  # only inside a note: still read
+        rep, _ = run(self.narrated(self.LINE, rate="5 字/秒（真人）、3.5 字/秒（TTS）"))
+        self.assertTrue(any("不只一個每秒字數" in e for e in rep.errors), rep.errors)
+        rep, _ = run(self.narrated(self.LINE, rate="5.5 字/秒（來源：hook 型檔位預設，取 5.5-7.0 字/秒的下緣）"))
+        self.assertEqual(rep.errors, [])
+
+    # 4
+    def test_credit_needs_an_explicit_form(self):
+        for shown, dep in (("左畫面：發射塔", "`a.mp4` 整段"), ("提供現場感", "`a.mp4` 整段"),
+                           ("光線來源在左", "`a.mp4` 整段"), ("開張", "素材：`a.mp4` 整段")):
+            rep, _ = run(self.media(comp="media.archival-footage", dep=dep, shown=shown))
+            self.assertTrue(any("出處" in e for e in rep.errors), (shown, dep))
+        for shown in ("出處：NASA", "來源：images.nasa.gov", "來源 images.nasa.gov", "來源頁見 § 5", "版權所有 CNA",
+                      "授權：CC BY 4.0，NASA", "© SpaceX", "(c) SpaceX", "Credit: NASA", "Courtesy of NASA",
+                      "畫面提供：NASA", "提供：國家電影中心", "畫面：NASA", "影像：「NASA」"):
+            rep, _ = run(self.media(comp="media.archival-footage", dep="`a.mp4` 整段", shown=shown))
+            self.assertEqual(rep.errors, [], shown)
+
+    # 5
+    def test_rate_unit_variants(self):
+        for v in ("每秒 5 個字", "5 個字/秒", "5 字/每秒", "5 字 / 每秒", "5 字/s", "5 字/sec", "每秒鐘 5 字", "5 字每秒"):
+            self.assertEqual(cvs.parse_rate(v), (5.0, None), v)
+        self.assertEqual(cvs.parse_rate(".5 字/秒"), (0.5, None))
+        rep, _ = run(self.narrated(self.LINE, rate=".5 字/秒（實測：念 5 字 10 秒）"))
+        self.assertTrue(any("不在 3–8" in w for w in rep.warnings))
+
+    # 6
+    def test_english_counting(self):
+        u = lambda t: cvs.spoken_units(t)["total"]  # noqa: E731
+        for word, n in (("HTML", 4), ("WWDC", 4), ("ChatGPT", 4), ("iOS", 3), ("don't", 1), ("Tesla's", 2),
+                        ("nth", 1), ("Mr", 1), ("HTMLParser", 6), ("IFT", 3), ("Falcon", 2), ("Musk", 1)):
+            self.assertEqual(u(word), n, word)
+        self.assertEqual(u("用 ChatGPT 寫 HTML 和 CSS，再上傳到 AWS"), 7 + 4 + 4 + 3 + 3)
+
+    # 7
+    def test_indented_second_paragraph_counts(self):
+        sc = scene("01", "0.0", "10.0", narr="一" * 30).replace(
+            "- 旁白文案：" + "一" * 30, "- 旁白文案：" + "一" * 30 + "\n\n  " + "二" * 39)
+        rep, info = run(spec([sc]))
+        self.assertEqual(info["narration"]["units"], 69)
+        self.assertTrue(any("69 字" in e for e in rep.errors), rep.errors)
+        lines = ["- 旁白文案：甲", "", "  乙", "", "- 屏顯文案：丙", "", "不縮排的段落"]
+        self.assertEqual(cvs.field_values(lines, "旁白文案"), ["甲 乙"])
+        self.assertEqual(cvs.field_values(lines, "屏顯文案"), ["丙"])
+
+    # 8
+    def test_not_tts_is_a_negation(self):
+        for note in ("真人錄音，不是 TTS", "並非 AI 配音", "而非語音合成"):
+            rep, _ = run(self.narrated(self.LINE, rate=f"5.0 字/秒（來源：檔位預設·教程型；{note}）"))
+            self.assertFalse(any("男聲或女聲" in e for e in rep.errors), note)
+            self.assertFalse(any("TTS" in w for w in rep.warnings), note)
+
+    # 9
+    def test_exactly_15_percent_is_a_warning(self):
+        rate = "4.0 字/秒（實測：念 Scene 01 旁白 40 字 10.0 秒）"
+        rep, _ = run(self.narrated("一" * 46, rate=rate))  # 11.5 s on 10 s: exactly 15% over
+        self.assertEqual(rep.errors, [])
+        self.assertTrue(any("46 字" in w for w in rep.warnings))
+        rep, _ = run(self.narrated("一" * 47, rate=rate))  # 11.75 s: 17.5% over
+        self.assertTrue(any("47 字" in e for e in rep.errors))
+        for doc in ("pacing-rules.md", "spec-rules.md"):
+            self.assertIn("含剛好 15%", (SKILL / "references" / doc).read_text(encoding="utf-8"), doc)
+
+    # 10
+    def test_media_trim_and_crop_wording(self):
+        rep, _ = run(self.media(comp="media.photo-still + media.archival-footage", dep="`old.jpg`；出處：國史館"))
+        self.assertFalse(any("入出點" in w for w in rep.warnings), rep.warnings)
+        rep, _ = run(self.media(comp="media.archival-footage", dep="`old.mp4`；出處：國史館"))
+        self.assertTrue(any("入出點" in w for w in rep.warnings))
+        for dep in ("`a.mp4` 00:12–00:22", "`a.mp4` 12.0s–22.0s", "`a.mp4` 原片 3 到 8 秒"):
+            rep, _ = run(self.media(dep=dep))
+            self.assertFalse(any("入出點" in w for w in rep.warnings), dep)
+        for dep in ("narration.wav 0.0–10.0s · `a.mp4`", "旁白 0.0–10.0s · `a.mp4`", "`bgm.mp3` 00:00–00:10 · `a.mp4`"):
+            rep, _ = run(self.media(dep=dep))
+            self.assertTrue(any("入出點" in w for w in rep.warnings), dep)
+        for look in ("原比例，無裁切", "不拉伸變形", "裁切：無", "裁切（不需要）", "避免裁切", "不需要裁切", "無需裁切",
+                     "未裁切", "不裁切、不變形"):
+            rep, _ = run(self.media(look=look))
+            self.assertFalse(any("裁切" in m for m in rep.errors + rep.warnings), look)
+        for look in ("非使用者要求，但裁成 9:16", "不是使用者要求的，裁成 9:16", "使用者要求保留原比例，另外拉伸成 9:16",
+                     "拉伸成 9:16", "使用者要求，裁成 9:16", "未經使用者同意就裁成 9:16", "不是使用者要求的裁切"):
+            rep, _ = run(self.media(look=look))
+            self.assertTrue(any("裁切" in e for e in rep.errors), look)
+
+    # 11
+    def test_pending_material_credit_follows_draft(self):
+        text = self.media(comp="media.archival-footage", dep="[待補充素材]")
+        rep, _ = self.check(text, draft=True)
+        self.assertEqual(rep.errors, [])
+        self.assertTrue(any("出處" in w and "--draft" in w for w in rep.warnings))
+        rep, _ = self.check(text)
+        self.assertTrue(any("出處" in e for e in rep.errors))
+
+    # 12
+    def test_character_classes(self):
+        u = lambda t: cvs.spoken_units(t)["total"]  # noqa: E731
+        for text, n in (("伊隆・馬斯克", 5), ("𠀀", 1), ("〔停頓〕念", 1), ("｛停頓｝念", 1), ("〖停頓〗念", 1),
+                        ("〘停頓〙念", 1), ("念（停頓（長（很長）））完", 2), ("감사합니다", 5), ("二〇二四年", 5),
+                        ("コーヒー", 2), ("《沉思錄》", 3), ("「好」", 1)):
+            self.assertEqual(u(text), n, text)
+
+    # 13
+    def test_long_rate_line_is_fast(self):
+        import time
+        for value in ("5" * 30000 + " 字/秒", "每秒" + " " * 30000, "5 " * 15000, "（" * 20000 + "5 字/秒"):
+            t0 = time.perf_counter()
+            cvs.parse_rate(value)
+            self.assertLess(time.perf_counter() - t0, 1.0, value[:12])
+        t0 = time.perf_counter()
+        cvs.spoken_units("（" * 20000 + "字" * 20000)
+        self.assertLess(time.perf_counter() - t0, 2.0)
+
+
 class CliTests(unittest.TestCase):
     def cli(self, *args, env=None):
         return subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True, text=True,
@@ -12921,6 +13998,16 @@ class CliTests(unittest.TestCase):
             self.assertEqual(len(hit), 1, data["warnings"])
             self.assertIn("1 個路徑", hit[0])
             self.assertIn("raw.mov", hit[0])
+
+    def test_result_line_reports_narration(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "video-spec.md"
+            p.write_text(spec([scene("01", "0.0", "10.0", narr="今天巷口麵包店開張。")]), encoding="utf-8")
+            r = self.cli(str(p), "--spec-only")
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertIn("narration_units=9 narration_rate=5.0 narration_seconds=1.8", r.stdout)
+            data = json.loads(self.cli(str(p), "--spec-only", "--json").stdout)
+            self.assertEqual(data["narration"]["per_scene"][0]["units"], 9)
 
     def test_missing_file_exits_2(self):
         self.assertEqual(self.cli("/nonexistent/video-spec.md").returncode, 2)
