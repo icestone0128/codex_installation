@@ -94,7 +94,7 @@
   - AntiGravity 的 MCP 呼叫都經過 `call_mcp_tool`（`ServerName`、`ToolName`、`Arguments`），資源經過 `read_resource`（`Uri`）。
   - `deid_guard_hook.py` 會往 `Arguments` 裡面看（最多兩層，JSON 字串也認得），並認得 `Uri`；新測試 6 項，在舊版上都失敗。
   - 這台 `~/.gemini/config/hooks.json` 的 `deid-guard` matcher 加上 `|call_mcp_tool|read_resource`。`agy -p` 實測：MCP 讀假的還原版被 hook 擋下。
-  - 桌面版 AntiGravity 要重開才會讀到。
+  - 桌面版 AntiGravity 要重開才會讀到（Mac mini 已重開，Arry 12-19 21:39 回報）。
 - **12-19 上午後續修正已自動決定**（要改請說，下一輪不重問）：
   - deid `requirements-ner.txt` 加 `tokenizers<1` 相容上限。原因是 1.0 拿掉了 `Tokenizer.encode` 與字元位置；1.0 以前照樣自動升最新版，比照 AGENTS.md 的相容上限例外，版本寫死檢查是 0。另一個選項：改寫 `detect_ner.py` 的位置對應，就不需要上限。
   - deid 10 碼市話只收 02、04 開頭。另一個選項：任何區碼都收，但座號接學號會被換掉。
@@ -122,7 +122,7 @@
   - report-page：`--record` 遇到元素變少預設拒寫，要 `--accept-fewer`；伺服器拒收「記錄前就開著」的分頁存檔（409）；唯讀檔與有硬連結的檔拒寫。
   - 版本檢查：「相容上限」只放行套件下載與 release 網址，而且前後 8 行內要寫出哪一版起拿掉；LazyPack 其他 Item 裡「以 CLI x.y.z 確認」的查證紀錄（21 行）屬審查紀錄例外，不加全域規則。
   - HyperFrames 說明裡的 `add` 範例一律帶 `--no-clipboard`；`catalog --human-friendly` 安裝時一定寫剪貼簿、沒有選項能關，已註明。
-- **下輪接著做（Agent 可做，選做）**：deid 同一張表裡，人名欄的短值（例如編號 `12`）會被表格自帶的名冊掃描拿去換別欄（12-19 以前就這樣）；要不要比照往外推的長相檢查。
+- **下輪接著做（Agent 可做，選做）**：deid 同一張表的姓名欄名冊（編號 `12`、「已離職」被拿去換分數與備註）。12-19 晚上 Arry 指示做，試了一版、全新代理驗收四輪：前三輪找到的漏遮都修了，第四輪仍有兩類「新版才漏」（畢業、國中這類可能是名字的詞被原樣保留；學號用 `·`、`–` 分隔時認不出），依停止規則退回、沒發布，`~/.deid` 與技能都沒動。進度、九類必測寫法與下次方向在 deid_program `100_Todo/drafts/20261219-table-roster/NOTES.md`（commit `fcc0a4c`）。
 - **給另一個對話（影片技能）**：`video-creation-automation` 第 268–270 行寫「一次同意就涵蓋去背」，和 `video-spec-builder` `components-catalog.md` 的常設同意範圍（去背、別人的臉、未成年人都要另外問）相反。那份正在另一個對話修改，這輪沒動，提交前要對齊。
 - **另一個對話的未提交修改（12-19 17:20 查）**：`arry-assistant`（15:24）、`core-rules.md`（14:53、15:31）、`knowledge/agent-execution-strategy.md` 都有另一個對話的修改。這輪把 LazyPack 09、30、53 還原、沒提交；`lazypack-knowledge-embeds.py` 目前報 `core-rules.md` 公開版含使用者名字，要那個對話提交前處理。
 - **LazyPack Item 30、53 待內嵌**：`media-asset-kit` 與 `video-creation-automation` 的主版本有另一個對話 12-19 09:16～09:18 的未提交修改（「常用音效庫」`sfx_library.py`、`media_kit.py`、`music_library.py`、SKILL 0.30.0，以及兩份 video-creation-automation references）。主版本也含本輪已驗收的 media-asset-kit 修正。等那個對話提交時跑 `sync-lazypack-embeds.py` 一起內嵌；收工時那個對話若已結束，照 `shutdown-sync` 第 10b 步判斷。
@@ -152,5 +152,6 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
+- 2026-12-19 22:58，Claude Code（Opus 5.5，Arry 指示「請做 deid 那項」），device=Mac-mini：同一張表名冊的修正試做後退回；deid_program 程式與上一版相同（只多 drafts，`fcc0a4c`），deid 技能維持 0.8.4，LazyPack 49 `DIFFERS=0`。退回前最後一版 `verify_project.sh` 21 OK、1527 PASS、0 FAIL；第四輪全新代理找到 2 類新漏遮，所以不發布。
 - 2026-12-19 21:40，Claude Code（Opus 5.5，Arry 回報 Mac mini 不用更新、MacBook Air 已完成），device=Mac-mini：`apply-agent-guardrails.py` 檢查 `CODEX hook trust: trusted`、`GUARDRAILS_RESULT=ok`；`codex exec`（gpt-6.2-sol，`-s workspace-write`）在拋棄式 repo 實測 3／3 符合預期（兩條帶 `--dry-run` 的 git 指令被 hook 擋、`git clean -n` 照常），未追蹤檔與本機遠端都沒變；git 指標用 guard 修回後 `GIT_LOCK ok`、`GIT_INDEX ok`，本機與遠端都在 `fcd313c`。
 - 2026-12-19 21:25，Claude Code（Opus 5.5，Arry 指示「現在補」），device=Arrys-MacBook-Air；startup-sync guard 測試兩種 Python（3.15、3.9）各 54 個全過（新增 15 個在舊版全部失敗）；`package_claude_skill.py validate` VALID、`quick_validate.py` 通過、相容性稽核 findings=0；23 個 repo 唯讀檢查沒有新的 broken；LazyPack 10 三個技能逐一 `DIFFERS=0`、版本釘選 0，懶人包鏡像 `diff -qr` 一致；`GUARDRAILS_RESULT=ok`。
