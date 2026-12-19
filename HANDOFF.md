@@ -2,6 +2,13 @@
 
 ## Current state
 
+- 12-19 傍晚「全部接著做」（14:49～17:30，Claude，Mac mini）：上一批留下、Agent 能做的五件都做完，每件都經過全新代理審查與複驗。
+  - deid 0.8.4：一批檔案共用對照表時，已知的值在整批文字類檔都換成同一代號，後面才認出的值讓前面的檔重新處理，最後每個輸出都對最終對照表過閘門（閘門判斷與改前做兩次差分測試，各約 10 萬筆逐筆相同）。三輪審查修掉：佔位字被推到整批、回頭檢查比閘門窄、刪不掉的舊輸出留在磁碟、自動清殘留會刪到使用者的檔。deid_program `verify_project.sh` 1397 PASS，已發布、`~/.deid` 重裝。
+  - HyperFrames：交接說明六項沒試過的做法都用合成素材算圖，改正變速曲線、拍點時間、連動音軌、`timeline split` 的時間、預覽關閉、registry 接法與游標警告層級；`hyperframes-cli`、`hyperframes-registry`、`video-tool-evaluation` 同步修正。
+  - Claude 的危險指令 hook 加管 `git clean` 與改寫歷史（Arry 同意）；`--fail-open` 遇到解析不了的指令先檢查殼照樣會執行的部分。這台已 `--apply`，拋棄式 repo 帶 `--dry-run` 實跑三種寫法都被擋。
+  - report-page 0.3.4：`check_report.py --record` 記元素數量，之後變少就 FAIL。
+  - LazyPack 版本檢查補 `npm pack` 等寫法，「相容上限」要寫出哪一版起拿掉；新增 `200_Reference/scripts/tests/`。
+  - LazyPack 16、26、27、29、49、50、51、55、68 重嵌。
 - 12-19 下午「你能做的全部執行」（12:30～13:45，Claude，Mac mini）：四項都先修，再經全新子代理審查、修正，最後由另一個全新子代理只驗修過的項目，全部通過。
   - AntiGravity 的 deid hook 涵蓋 MCP（主 Agent 做）：`call_mcp_tool`、`read_resource` 加進 matcher，hook 會往 `Arguments`／`params` 裡面看；審查後補上 BOM、雙重編碼、巢狀太深、`filePath`／`URI`；`agy -p` 實測會擋。
   - 11 個影片 media 元件用 HyperFrames 實際算圖：`hyperframes/references/video-spec-handoff.md` 修了約 10 處，加 JS 測試 8 個；video-spec-builder 加「依使用者常設同意」寫法；兩個技能裡的使用者名字都改成中性寫法。
@@ -81,7 +88,7 @@
 
 - **12-19 selfcheck 留給 Arry**（回一句就能繼續）：① 聽寫路由：12-19 11:13 已決定並改好（見 Current state〈聽寫路由〉）。② deid hook：12-19 12:01 已決定並改好（見 Current state〈deid 讀檔防護〉）。③ 排程提示詞：12-19 12:20 照 Arry 同意改好。Claude 每週更新改 5 處：鎖與「接手了過期的鎖」、版本變化看 `.uv.log`／`.installers.log`、照〈跨大版本〉逐項讀升級說明、MCP「其他狀態」只算本機伺服器、逾時與「回報成功但沒升級」。Codex waki 改 3 處：`official_older`（結束碼 11）停下、第 7 步照 SKILL.md 第 11 步（含 `verify`）、鎖照〈失敗處理〉。備份在 `codex_symlink/backups/schedule-prompts.bak.20261219-121635/`；`codex_symlink/automations/` 的 11-29 舊副本留著不動。Codex 那支改的是 `automation.toml`，ChatGPT App 有沒有讀到新內容，要 Arry 打開那個排程看一眼才算確認。④ waki-brain 課程登入：已恢復（Arry 登入後，Codex 排程 12-19 06:51 接續跑完：官網 13 包與本機相同，`up_to_date`，沒有下載或改檔）。⑤ uv 的 Python：12-19 12:25 照 Arry 確認的清單清掉 15 份（3.9.25、3.11 全部、3.12／3.14／3.15 的舊修補版），1.3 GB → 337 MB；deid_program 的測試環境先改建在 3.12.16（51 個套件版本不變，`verify_project.sh` 1027 PASS），換下來的舊環境進垃圾桶。留 3.10.22、3.12.16、3.13.18、3.14.11、3.15.3；37 個執行環境都能啟動、沒有斷掉的捷徑。每週更新之後仍會每次多留一份舊修補版，要不要自動清等 Arry 想到再說。⑥ Codex 開工若提示 deid hook 內容改過（12-19 上午又改一次），到 `/hooks` 重新信任。⑦（選做）future-coach 只寫在 Skill 裡的個人細節要不要搬進記憶檔。另：略過 8 項要你本人或真實素材才能驗的測試，已記在 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
 - **12-19 selfcheck 已自動決定**（要改請說，下一輪不重問）：weekly-update-check 維持 `--greedy`、`:latest` 的 cask 報告寫「已重新安裝」（另一個選項：改 `--greedy-auto-updates`）；`--apply` 沒有設定檔就拒跑、設定檔不能改 `MODE`／`QUICK`／`IFS`；整批升級失敗才重查落後清單；說話者門檻改成每人 ≥ max(1 秒, min(總時間×3%, 30 秒))（另一個選項：原本的 10 秒且 3%）；探測失敗（含代碼 7、0 人）一律停下；MacWhisper 有 `--no-speakers` 就帶上、`MACWHISPER_DISABLE=1` 可整個停用；router 被停時把訊號轉給引擎本身、引擎留在 router 的程序群組；deid 的 `find` 往下走 8 層／2 萬個項目、超過就擋，hook 3 秒時間預算超過就擋，Office 圖片算「沒檢查」（結束碼 3）；waki-brain 匯入暫存放在 `{{SYNC_ROOT}}/.waki-brain-import-*`、`recovered-*` 備份不參與輪替、改檔名接著真正任務的句子不自動路由；media-asset-kit Ming 換字照上游「拼音含聲調逐字相同」才算念對、vc_swap 一律在 vcswap venv 以 `-I` 執行、付費上游工具（img25、sd25_shot、kie_suno、suno_replace）一律擋；`vt_upscale.swift` 維持舊 API（新 API 只有 macOS 27）。
-- **MacBook Air 開工時（Agent 可做，12-19 Arry 已同意）**：`~/.claude/settings.json` 裡 deid 那一組 hook 的 matcher 從 `Read|Grep|Bash` 改成 `Read|Grep|Bash|mcp__.*`。先備份，只改這一組，改完用 `python3 -m json.tool` 確認還能解析；做法見 deid `references/install.md`〈讀檔防護 hook〉。另外 `~/.gemini/config/hooks.json` 的 `deid-guard` matcher 結尾加上 `|call_mcp_tool|read_resource`（同樣先備份、只改這一組，改完重開 AntiGravity）。每台各自設定，雲端硬碟不會同步這兩個檔。
+- **MacBook Air 開工時（Agent 可做，12-19 Arry 已同意）**：`~/.claude/settings.json` 裡 deid 那一組 hook 的 matcher 從 `Read|Grep|Bash` 改成 `Read|Grep|Bash|mcp__.*`。先備份，只改這一組，改完用 `python3 -m json.tool` 確認還能解析；做法見 deid `references/install.md`〈讀檔防護 hook〉。另外 `~/.gemini/config/hooks.json` 的 `deid-guard` matcher 結尾加上 `|call_mcp_tool|read_resource`（同樣先備份、只改這一組，改完重開 AntiGravity）。每台各自設定，雲端硬碟不會同步這兩個檔。另外跑一次 `apply-agent-guardrails.py --sync-root <codex_symlink 路徑> --apply`（見下方 12-16 那則），會把 Claude 第二層 hook 換成 12-19 傍晚加了 `git clean`、改寫歷史的版本，最後一行要是 `GUARDRAILS_RESULT=ok`。
 - **AntiGravity 的 deid hook 也涵蓋 MCP（12-19 12:40 做完）**：
   - AntiGravity 的 MCP 呼叫都經過 `call_mcp_tool`（`ServerName`、`ToolName`、`Arguments`），資源經過 `read_resource`（`Uri`）。
   - `deid_guard_hook.py` 會往 `Arguments` 裡面看（最多兩層，JSON 字串也認得），並認得 `Uri`；新測試 6 項，在舊版上都失敗。
@@ -108,10 +115,16 @@
     - 舊式居留證看檢查碼，第二碼只收 A～D。
   - deid hook：看起來是 JSON、卻讀不懂的 `Arguments` 字串，整段當文字判斷。
   - video-spec-builder：裁切寫「依…常設同意」時，前面一定要有主體；出現「以外、撤回、撤銷、取消、失效、不」就擋。檢查程式不另外認「常設同意」這個詞。
-- **下輪接著做（Agent 可做）**：
-  - deid 批次處理：同一串數字在一個檔被當成電話換掉、另一個檔卻是版本號寫法時，閘門會拒絕輸出整份（不外洩，要重跑）。
-  - HyperFrames 交接頁沒實測過的做法：變速曲線（`rate`）、跟拍點換張、拆成連動的 `<audio>`、工具評估閘門、Studio 預覽、registry 現成區塊 `hw-callout-circle`／`freeze-frame-dressing`／`oversized-cursor`。
+- **12-19 傍晚「全部接著做」已自動決定**（要改請說，下一輪不重問）：
+  - deid：人名要 2–4 字、常見姓氏開頭、不含狀態字（已、中、見、附…），英文要像「名＋姓」，地址要有路街與市縣區，純數字至少 6 碼，才會往同一批別的檔推；不符合的維持閘門拒絕（含「陳中和」這類含「中」的真名，請補名冊）。「陳老師」這種姓加稱謂會推。只有一個字的值不推。
+  - deid：輸出先寫 `x_去識別化.txt.deid-pending`，整批確定才改正式名稱、才印「處理完成」；之前中斷的殘留只提醒、不自動刪。同一個檔在同一批放兩次只處理一次。同一支電話有多種寫法時，哪些檔被拒可能隨順序不同（不外洩）。
+  - Claude hook：註冊 `git_clean`、`git_history` 兩族全部子類；Codex 維持只擋清空檔案（另一個選項：Codex 也加，改完要在 `/hooks` 重新信任）。`--fail-open` 的解析補救最多 0.8 秒；長旗標任何長度的縮寫都算（`git push --f` 這種有歧義的 git 本來就會拒絕）。
+  - report-page：`--record` 遇到元素變少預設拒寫，要 `--accept-fewer`；伺服器拒收「記錄前就開著」的分頁存檔（409）；唯讀檔與有硬連結的檔拒寫。
+  - 版本檢查：「相容上限」只放行套件下載與 release 網址，而且前後 8 行內要寫出哪一版起拿掉；LazyPack 其他 Item 裡「以 CLI x.y.z 確認」的查證紀錄（21 行）屬審查紀錄例外，不加全域規則。
+  - HyperFrames 說明裡的 `add` 範例一律帶 `--no-clipboard`；`catalog --human-friendly` 安裝時一定寫剪貼簿、沒有選項能關，已註明。
+- **下輪接著做（Agent 可做，選做）**：deid 同一張表裡，人名欄的短值（例如編號 `12`）會被表格自帶的名冊掃描拿去換別欄（12-19 以前就這樣）；要不要比照往外推的長相檢查。
 - **給另一個對話（影片技能）**：`video-creation-automation` 第 268–270 行寫「一次同意就涵蓋去背」，和 `video-spec-builder` `components-catalog.md` 的常設同意範圍（去背、別人的臉、未成年人都要另外問）相反。那份正在另一個對話修改，這輪沒動，提交前要對齊。
+- **另一個對話的未提交修改（12-19 17:20 查）**：`arry-assistant`（15:24）、`core-rules.md`（14:53、15:31）、`knowledge/agent-execution-strategy.md` 都有另一個對話的修改。這輪把 LazyPack 09、30、53 還原、沒提交；`lazypack-knowledge-embeds.py` 目前報 `core-rules.md` 公開版含使用者名字，要那個對話提交前處理。
 - **LazyPack Item 30、53 待內嵌**：`media-asset-kit` 與 `video-creation-automation` 的主版本有另一個對話 12-19 09:16～09:18 的未提交修改（「常用音效庫」`sfx_library.py`、`media_kit.py`、`music_library.py`、SKILL 0.30.0，以及兩份 video-creation-automation references）。主版本也含本輪已驗收的 media-asset-kit 修正。等那個對話提交時跑 `sync-lazypack-embeds.py` 一起內嵌；收工時那個對話若已結束，照 `shutdown-sync` 第 10b 步判斷。
 - **12-16 外部教材：只剩 MacBook Air 一件**：開工時跑一次 `python3 ~/.claude/skills/cross-device-sync/scripts/apply-agent-guardrails.py --sync-root <codex_symlink 路徑> --apply`，最後一行要是 `GUARDRAILS_RESULT=ok`（Codex 規則檔隨雲端硬碟同步，Claude 的設定每台各自套用）；沒跑之前那台開工檢查會報 drift。其餘（封鎖規則、掃描腳本、`core-rules.md`、兩個專案的推送腳本）12-16 10:21 Arry 指示「全部做完」後都已完成，紀錄在 `knowledge/upstream-sources.md` 同日一節。
 - **12-16 已自動決定**（要改請說，下一輪不重問）：歷史有敏感檔名時每次推送都擋，確認過的用 `--allow-history` 放行並記進專案 `AGENTS.md`（另一個選項：只在第一次推送或改公開前擋）；抓取網址是別的 repo 時 `commit_gate.py` 擋、`before-push` 只提示（另一個選項：兩邊都擋）；官方網域的端點設定改印 `ENDPOINT_OK`、不算警告（另一個選項：照舊每次開工都問）；`make_vertical.py` 沒給 `--background` 一律印 WARN（另一個選項：看檔名猜）；直式字幕預設照三個平台共同範圍（另一個選項：加平台參數）；燒字幕、混音、切片腳本遇到輸出等於輸入時停下（另一個選項：照舊覆寫）；`apply_vocab.py` 等可能刻意寫回原檔的腳本不動。
@@ -140,6 +153,12 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
+- 2026-12-19 17:30，Claude Code（Opus 5.5，Arry 指示「全部接著做」），device=Mac-mini：
+  - deid_program `verify_project.sh` 20 OK／1397 PASS／0 FAIL／1 SKIP（主 Agent 自己跑）；deid 技能 138；重裝後 `~/.deid` 跑新批次測試全綠，`~/.deid/data` 時間不變。
+  - cross-device-sync 250（3.9 與 3.15）；`GUARDRAILS_RESULT=ok`；拋棄式 repo 實跑 `/usr/bin/git clean -fd --dry-run`、`sh -c "git push --force --dry-run origin main"`、`sh -c "git push --dry-run origin +main"` 都被擋，`git clean -n` 照常。
+  - report-page 167（3.9、3.15），`python-tools-python` 307（四種瀏覽器）；hyperframes JS 95／90（5 個已知上游失敗）；video-tool-evaluation 自我測試 78／78；版本檢查測試 8（兩種 Python）。
+  - 全新代理審查與複驗：deid 三輪（差分 0 差異）、hook 與版本檢查兩輪、HyperFrames 兩輪、report-page 兩輪；最後剩下的幾處由主 Agent 用重現腳本與 CLI 原始碼驗過。
+  - LazyPack 9 份逐一 `DIFFERS=0`、版本釘選 0；Obsidian 懶人包 `diff -qr` 一致；Arry 助手鏡像 `diff -qr` 一致。
 - 2026-12-19 13:45，Claude Code（Opus 5.5，Arry 指示「你能做的全部執行」），device=Mac-mini：
   - deid_program `verify_project.sh` 1164 PASS；deid 技能 138（hook 72），兩種 Python 都過；重裝 `~/.deid` 後工具 1147 PASS，`~/.deid/data` 的時間不變。
   - weekly-update-check 104（bash 3.2 與 5），Homebrew 的三個時間全程不變；waki-brain 87（3.9 與 3.15），真的技能 `VERIFY OK`。

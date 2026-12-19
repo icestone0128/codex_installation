@@ -143,7 +143,7 @@ name: deid
 description: 觸發：去識別化、遮個資、匿名化，或要把含個資的檔案交給 AI 前。先在本機換成代號，Agent 不讀原檔。
 metadata:
   short-description: 本機去識別化：先遮個資再交給 AI
-  version: "0.8.3"
+  version: "0.8.4"
   last-updated: 2026-12-19
 ---
 
@@ -255,6 +255,7 @@ metadata:
 ## 停止條件
 
 - 輸出出現 `REFUSED=`（例如 `RESIDUAL` 驗證後仍有殘留、`UNSUPPORTED` 格式不支援、`FILE_NOT_FOUND`、`ENCODING` 編碼認不出、`NEED_CONVERTER` 缺 LibreOffice）：不要繞過、不要改用原檔。把畫面上的原因轉告使用者，常見解法是補名冊、另存成支援的格式後再跑。表格靠其他欄位仍認得出是誰時，這支工具不會拒絕，只在報告最後寫「表格提醒」，所以流程第 4 步一定要轉告。
+- 一次處理多個檔時，同一批共用一份對照表（2026-12-19 起）：某個值在任何一個檔被認成個資，其他文字類檔（不含圖片）裡逐字相同的那一串也會換成同一個代號，列在那個檔報告的「請你看一眼」；後面的檔才認出的值，會讓前面的檔「重新處理」。人名、地址這類值要先像該類別才會往別的檔推（「同上」「不詳」「已離職」不推，那些檔照舊由閘門拒絕）。看到「請不要使用這個檔案」，或之前中斷留下的 `….deid-pending` 暫存檔提醒時，原樣轉告使用者，Agent 不打開也不刪那些檔；工具不會自動刪。`CANNOT_WRITE` 是結果寫不進輸出資料夾（檔案開在別的程式、資料夾唯讀）。細節見 `assets/deid-installer/USAGE.md`。
 - `check_residual.py` 結束碼 1：不要讀那份乾淨版，把印出的檔名、位置、種類轉告使用者，請他本人在乾淨版改掉（或補名冊後重跑），改完再跑一次檢查。位置：純文字是 `line=` 第幾行；Office 檔是 `part=` 哪個部分加 `para=` 該部分的第幾段（工作表是有資料的第幾列，`xl/sharedStrings.xml` 是第幾個共用字串）；Excel 的命中在儲存格裡時，前面另有 `sheet=第幾張工作表（由左數，隱藏的也算） cell=儲存格`，同一字串用在好幾格時列第一格。結束碼 3：沒檢查到的檔案（`SKIPPED`）或部分（`UNCHECKED_PART`）要使用者本人看過才讀，不要當成通過。結束碼 2：檔名不是 `_去識別化` 乾淨版（可能拿到原檔、對照表或還原版）、名冊路徑錯或給了空值（`REFUSED=ROSTER_EMPTY`）、`REFUSED=ENCODING`（也包含沒有 BOM 的 UTF-16）（不是 UTF-8 也不是 Big5，請使用者另存成 UTF-8）或 `REFUSED=UNREADABLE`（Office 檔壞了，請重新產生乾淨版）；改用正確的檔案，不要改成直接讀。
 - 工具沒安裝且使用者不同意安裝：停下來說明，不要改用 Agent 自己遮（那等於先把原文送出去）。
 - 報告第二段有項目：交付前必須讓使用者本人看過。
@@ -602,6 +603,17 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md" <<'AGENT_LAZYPA
 電話中間用點、長破折號、兩個連字號、底線、斜線、間隔號或好幾個空白隔開（`0912.345.678`、`0912 – 345 – 678`、`0912--345--678`、`0912_345_678`、`0912/345/678`、`0912·345·678`）、國碼寫在括號裡（`(+886) 912-345-678`）、三碼區碼的市話（`037-123456`），以及身分證中間夾空白、點、連字號或底線（`F129 045 678`），也都認得。
 
 長得像號碼的一般寫法不換：小數（`0.0912345678`）、版本號（`v09.1234.5678`）、座號接學號（`05 11200123`）、大多數的統一發票號碼（`AB12345678`；剛好算得過舊式居留證檢查碼的仍會換）、沒有分隔的日期（`20261219`）。同一句前面寫了「電話」「統編」「居留證」這類字時，照樣會換。
+
+例外：同一串字只要在這次處理的任何一個檔裡被認成個資（例如「家長電話 0912-345-678」），一起處理的其他文字類檔案（文字、Word、PowerPoint、PDF、Excel、CSV）裡一模一樣的那串字也會換成同一個代號，就算它在那個檔裡長得像版本號或小數（`v0912-345-678` 會變成 `v[電話①]`）。同一個檔裡本來就是這樣。這些地方會列在報告第二段「請你看一眼的地方」（表格列出是哪幾格）。如果是排在後面的檔才認出來，前面的檔會自動重新處理一次，畫面上會出現「重新處理：檔名」；所以一次處理好幾個檔時，「處理完成」要等整批都檢查完才會出現。
+
+不論檔案的先後順序，留下來的每個檔最後都會對整批的對照表再檢查一次，後面才認出的個資不會漏在前面的檔裡。但同一支電話在不同檔裡寫法不同時（一個檔寫 `0912-345-678`、另一個檔寫 `0912345678`），哪一種寫法先拿到代號要看處理的先後，所以哪些檔被拒絕輸出可能隨順序不同（見下面第二點）；代號的編號也照出現的先後。
+
+圖片（截圖、照片）不在這個範圍內：圖片裡的字只照圖片本身讀到的內容判斷要不要塗黑，不會因為別的檔認出而塗掉。截圖裡寫成版本號樣子的號碼，請自己看一眼。
+
+下面這幾種不會被推到別的檔，而是照原本的做法：別的檔裡若出現一模一樣的字，那個檔不輸出，請你看一眼再處理。
+- 表格欄裡不像該類個資的值：人名欄填的「同上」「不詳」「已離職」「見附件」「Guest」、學員編號 `01`、只填了一個字的姓，地址欄只寫了「某某市」。人名要像人名才會往外推：中文名是常見姓氏開頭的 2～4 個字（含「歐陽」這類複姓），英文名要像「名＋姓」（例如 John Smith）或是常見的英文名。少見姓氏的名字也因此不會往外推，遇到時那個檔會被拒絕，請把名字加進名冊。
+- 同一支電話的另一種寫法：對照表一個代號只記先拿到代號的那種寫法，換掉另一種寫法的話，還原出來就不是原本的字了。
+- 金額、病名、機構名稱這類不是用來認人的內容（就算表格裡那一整欄被換掉了也一樣）。
 
 同一個名字中間多了空白、或寫成全形字，也一樣視為同一個。還原時一律換回第一次出現的那種寫法：號碼與名字本身不變，只是格式統一。名字被拆成兩行也認得出來，還原後是完整的名字，後面接著原本的換行。
 
@@ -2026,14 +2038,20 @@ class DeidWindow:
     def _run_batch(self, launcher, paths, keep_map, session, folder) -> tuple[list[str], bool]:
         """跟拖檔版同一套做法：被拒絕的檔案講原因，意外出錯的檔案記紀錄後跳過，都不中斷整批。"""
         report_lines: list[str] = []
+        # 同一個檔選了兩次只處理一次；上一次中途停止留下的暫存檔先處理掉（跟拖檔版同一支）
+        paths, repeated = launcher.batch.unique_inputs(paths)
+        report_lines += [zh.BATCH_DUPLICATE.format(name=os.path.basename(p)) for p in repeated]
+        report_lines += launcher.sweep_leftovers(paths, folder)
         failed = False
-        done = 0
+        finished: list = []      # 第一輪成功的檔（整批回頭檢查用）
+        line_of: dict[int, int] = {}   # 成功的檔 → 它在 report_lines 的位置（保留原本的順序）
+        claimed: dict = {}
         with mapstore.MapStore.open(session) as codebook:
             for path in paths:
                 shown = os.path.basename(path)
                 try:
-                    clean_path, report_file = launcher._process_one(
-                        path, folder, session, self._detectors, self._rules, codebook)
+                    item = launcher.run_tracked(
+                        path, folder, session, self._detectors, self._rules, codebook, claimed)
                 except launcher.LauncherRefusal as refusal:
                     report_lines.append(refusal.message)
                     failed = True
@@ -2042,8 +2060,23 @@ class DeidWindow:
                     report_lines.append(zh.REPORT_FILE_SKIPPED_UNEXPECTED.format(log=log_path, name=shown))
                     failed = True
                 else:
-                    report_lines.append(zh.DONE_ONE.format(report=report_file, out=clean_path, name=shown))
-                    done += 1
+                    line_of[id(item)] = len(report_lines)
+                    report_lines.append("")   # 整批檢查完才知道結果
+                    finished.append(item)
+            # 跟拖檔版同一支：回頭檢查後面的檔才認出的個資，再從暫存名稱改成正式名稱
+            placed, redone, dropped = launcher.finish_batch(
+                finished, folder, session, self._detectors, self._rules, codebook, claimed)
+            for item in placed:
+                src, clean_path, report_file, _staged = item.key
+                line = zh.DONE_ONE.format(report=report_file, out=clean_path,
+                                          name=os.path.basename(src))
+                if any(item is again for again in redone):
+                    line += "\n" + zh.BATCH_REDONE.format(name=os.path.basename(src))
+                report_lines[line_of[id(item)]] = line
+            for item, why, _tag in dropped:
+                report_lines[line_of[id(item)]] = why
+                failed = True
+            done = len(placed)
             if keep_map and done:
                 map_path = launcher.write_map_file(codebook, paths[0], self._map_dir_for(folder))
                 report_lines.append(zh.MAP_WRITTEN.format(path=map_path))
@@ -2323,10 +2356,12 @@ from __future__ import annotations
 
 import sys
 import os
+import re
+import stat
 import hashlib
 from argparse import ArgumentParser
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 _LAUNCHER_HOME = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _LAUNCHER_HOME)
@@ -2338,7 +2373,7 @@ os.environ.setdefault("AIRLOCK_HOME", _DEID_DATA)
 
 # 以下匯入要等上面把本資料夾放進 sys.path 才找得到 lib（所以標 E402）。
 from lib import (  # noqa: E402
-    cryptobox, deid_core, detect_roster, errorlog, mapfile, mapstore, messages_zh as zh,
+    batch, cryptobox, deid_core, detect_roster, errorlog, mapfile, mapstore, messages_zh as zh,
     pipeline as pipeline_mod, policy as policy_mod, session as sess_mod,
     settings as settings_mod, transform, verify,
 )
@@ -2389,6 +2424,14 @@ class _Job:
     rules: object
     codebook: object
     dest_dir: str | None
+    # 這個檔過殘留閘門時看的文字與保留類別；整批結束前回頭檢查用（見 lib.batch）
+    seen: list = field(default_factory=list)
+    # 有給時：輸出先寫到暫存名稱，記成 {暫存路徑: 正式路徑}，整批確定後才改名（finish_batch）
+    staged: dict | None = None
+    # 有給時：這一批已經用掉的正式輸出路徑 → 哪個原檔（同名檔案各拿不同名稱）
+    claimed: dict | None = None
+    # 這個檔前一輪自己建的紀錄（整批回頭重跑時才有，見 batch.Finished.own）
+    own: frozenset = frozenset()
 
     @property
     def mode(self):
@@ -2396,12 +2439,29 @@ class _Job:
 
     def deid(self, text: str):
         return deid_core.deid_text(text, store=self.codebook, policy=self.rules,
-                                   sess=self.sess, scanners=self.detectors)
+                                   sess=self.sess, scanners=self.detectors, own=self.own)
 
     def keep(self, route: str):
         return self.rules.keep_ids(route, None, self.mode)
 
+    def targets(self, src: str, suffix: str) -> tuple[str, str]:
+        """這個檔要寫的 (乾淨版, 報告) 路徑；整批模式下是暫存名稱。"""
+        clean_path, report_file = _targets(src, self.dest_dir, suffix, self.claimed)
+        if self.staged is None:
+            return clean_path, report_file
+        return self._pending(clean_path), self._pending(report_file)
+
+    def _pending(self, final: str) -> str:
+        temp = _pending_path(final)
+        self.staged[temp] = final
+        return temp
+
+    def known(self, route: str, after_id: int = 0):
+        """對照紀錄裡已經有的值（同一批前面的檔案、這個檔先前換過的）。"""
+        return transform.KnownValues(self.codebook, self.keep(route), after_id)
+
     def leftovers(self, text: str, route: str) -> list[dict]:
+        self.seen.append((text, self.keep(route)))
         return verify.residual_scan(text, self.codebook, tuple(self.detectors),
                                     keep_entities=self.keep(route))
 
@@ -2414,15 +2474,101 @@ def _kind_of_file(src: str) -> str:
     return _KIND_BY_EXT[ext]
 
 
-def _targets(src: str, folder: str | None, suffix: str) -> tuple[str, str]:
-    """回傳 (乾淨版路徑, 報告路徑)；沒有指定資料夾就放在原檔旁邊。"""
+def _targets(src: str, folder: str | None, suffix: str,
+             claimed: dict | None = None) -> tuple[str, str]:
+    """回傳 (乾淨版路徑, 報告路徑)；沒有指定資料夾就放在原檔旁邊。
+
+    claimed 有給時（整批），同一批另一個原檔已經用掉的名稱不再用：x.txt 與 x.md
+    放進同一個資料夾，報告都叫 x_去識別化_報告.txt，以前後一個會蓋掉前一個，收回
+    其中一個時也會刪到另一個的報告。後來的改用 x_2_去識別化…，同一個原檔重跑時
+    拿回同一組名稱。"""
     if folder:
         os.makedirs(folder, exist_ok=True)
     else:
         folder = os.path.dirname(os.path.abspath(src)) or "."
     stem = os.path.splitext(os.path.basename(src))[0]
-    return (os.path.join(folder, stem + "_去識別化" + suffix),
-            os.path.join(folder, stem + "_去識別化_報告.txt"))
+    owner = os.path.abspath(src)
+    serial = 1
+    while True:
+        name = stem if serial == 1 else f"{stem}_{serial}"
+        pair = (os.path.join(folder, name + "_去識別化" + suffix),
+                os.path.join(folder, name + "_去識別化_報告.txt"))
+        if claimed is None or all(claimed.get(p.casefold(), owner) == owner for p in pair):
+            break
+        serial += 1
+    if claimed is not None:
+        for path in pair:
+            claimed[path.casefold()] = owner   # 不分大小寫的檔案系統上也不撞名
+    return pair
+
+
+# 整批模式先寫的暫存名稱：正式名稱後面再加 .deid-pending（x_去識別化.txt.deid-pending）。
+# 副檔名本身就打不開，不會被當成成品誤用；Windows 不隱藏點開頭的檔，所以不靠隱藏。
+_PENDING_MARK = ".deid-pending"
+# 圖片要依副檔名存檔，先存成這個開頭、帶原副檔名的工作檔（.deid-work-<8 位十六進位>.png），
+# 再改成暫存名稱
+_IMAGE_WORK_PREFIX = ".deid-work-"
+
+# 本程式自己取的暫存檔名稱，只認這幾種（見 _targets、_pending_path、_handle_image，以及
+# cryptobox.atomic_write 寫到一半的 <目標>.<pid>.<8 位十六進位>.tmp）：
+#   <原檔名>[_N]_去識別化.<副檔名>.deid-pending
+#   <原檔名>[_N]_去識別化_報告.txt.deid-pending
+#   上面兩種再加 .<pid>.<8 位十六進位>.tmp
+#   .deid-work-<8 位十六進位>.<副檔名>
+_LEFTOVER_NAME = re.compile(
+    r"(?:.+_去識別化(?:_報告)?\.[A-Za-z0-9]+\.deid-pending(?:\.\d+\.[0-9a-f]{8}\.tmp)?"
+    r"|\.deid-work-[0-9a-f]{8}\.[A-Za-z0-9]+)")
+# settings.new_run_dir 建的資料夾名稱：2026-12-19_120000，同一秒第二批起加 _2、_3…
+_RUN_DIR_NAME = re.compile(r"\d{4}-\d{2}-\d{2}_\d{6}(?:_\d+)?")
+
+
+def _pending_path(final: str) -> str:
+    return final + _PENDING_MARK
+
+
+def _real_dir(path: str) -> bool:
+    """是資料夾、而且本身不是捷徑（symlink）。"""
+    try:
+        return stat.S_ISDIR(os.lstat(path).st_mode)
+    except OSError:
+        return False
+
+
+def sweep_leftovers(inputs: list[str], dest_dir: str | None) -> list[str]:
+    """一批開始前，找出本程式之前中途停止（關掉視窗、當機）留下的暫存檔，只提醒、不刪。
+
+    暫存檔不是成品，裡面可能還有後面的檔才認出、還沒換掉的個資。只看兩種地方：這一批
+    要寫的資料夾（-o，或沒有指定時各個原檔旁邊），以及設定的輸出位置底下、名稱是
+    日期時間格式的「去識別化/<日期時間>」資料夾；不跟著捷徑走。只認本程式取的名稱
+    （_LEFTOVER_NAME），而且只認一般檔案（lstat，捷徑與資料夾不算）。
+
+    刻意不刪：複驗時發現自動刪除會刪到使用者自己取名 .deid-pending 的檔、跟著捷徑
+    刪到輸出資料夾以外的檔，同時跑兩批時還會刪掉另一批正在用的暫存檔。所以只列出
+    路徑，請學員確認沒有其他處理正在進行後自己刪。回傳要給學員看的句子（沒有就是空清單）。"""
+    folders = {dest_dir} if dest_dir else {os.path.dirname(os.path.abspath(p)) or "."
+                                           for p in inputs}
+    root = settings_mod.output_root()
+    if root:
+        run_parent = os.path.join(root, settings_mod.DEID_SUBDIR)
+        if _real_dir(run_parent):
+            with suppress(OSError):
+                folders.update(os.path.join(run_parent, name) for name in os.listdir(run_parent)
+                               if _RUN_DIR_NAME.fullmatch(name)
+                               and _real_dir(os.path.join(run_parent, name)))
+    found: list[str] = []
+    for folder in sorted(f for f in folders if f):
+        try:
+            entries = list(os.scandir(folder))
+        except OSError:
+            continue
+        for entry in sorted(entries, key=lambda e: e.name):
+            try:
+                plain_file = entry.is_file(follow_symlinks=False)
+            except OSError:
+                continue
+            if plain_file and _LEFTOVER_NAME.fullmatch(entry.name):
+                found.append(entry.path)
+    return [zh.LEFTOVER_FOUND.format(paths="\n".join(found))] if found else []
 
 
 def _marker_of_reader_error(err: BaseException, fallback: str) -> str:
@@ -2483,6 +2629,7 @@ def _unique_pairs(items) -> list[tuple[str, int]]:
 
 def _review_items(outcome) -> tuple[list[tuple[str, int]], list[tuple[str, int]]]:
     """回傳 (補抓到、不在名冊上的人名, 其他信心偏低的項目)。
+    同一批別的檔認出、這個檔一起換掉的地方另外由 _known_items 列。
 
     補抓到的人名不論信心高低都要列，因為是不是人名只有學員看得出來；
     同一個位置兩邊都有時只留在第一份，免得同一行講兩次、說法還互相矛盾。
@@ -2503,19 +2650,28 @@ def _section_counts(tally: dict[str, int]) -> list[str]:
         zh.REPORT_LINE_COUNT.format(n=n, kind=_label_for(entity)) for entity, n in tally.items()]
 
 
-def _section_review(guessed, unsure, extra: list[str]) -> list[str]:
+def _known_items(outcome) -> list[tuple[str, int]]:
+    """同一批別的檔已經認出、這個檔的偵測器沒認出，一起換掉的地方 (代號, 行號)。"""
+    return _unique_pairs((hit["label"], hit["line"])
+                         for hit in outcome.summary.get("known_reused", []))
+
+
+def _section_review(guessed, unsure, extra: list[str], known=()) -> list[str]:
     """第二段。表格沒有「第幾行」，要看的工作表、欄、格由 extra 直接整句列出。"""
-    if not (guessed or unsure or extra):
+    if not (guessed or unsure or extra or known):
         return [zh.REPORT_SECTION_REVIEW, zh.REPORT_REVIEW_NONE]
     out = [zh.REPORT_SECTION_REVIEW, *extra]
-    if guessed:
-        out.append(zh.REPORT_REVIEW_INTRO)
-        out += [zh.REPORT_REVIEW_LINE.format(line=line, label=label) for label, line in guessed]
-    if unsure:
-        if guessed:
+    blocks = ((guessed, zh.REPORT_REVIEW_INTRO), (unsure, zh.REPORT_REVIEW_LOWCONF_INTRO),
+              (known, zh.REPORT_REVIEW_KNOWN_INTRO))
+    first = True
+    for items, intro in blocks:
+        if not items:
+            continue
+        if not first:
             out.append("")
-        out.append(zh.REPORT_REVIEW_LOWCONF_INTRO)
-        out += [zh.REPORT_REVIEW_LINE.format(line=line, label=label) for label, line in unsure]
+        first = False
+        out.append(intro)
+        out += [zh.REPORT_REVIEW_LINE.format(line=line, label=label) for label, line in items]
     return out
 
 
@@ -2528,12 +2684,12 @@ def _section_limits(detectors, extra: list[str]) -> list[str]:
     return out
 
 
-def _compose_report(tally: dict[str, int], detectors, *, guessed=(), unsure=(),
+def _compose_report(tally: dict[str, int], detectors, *, guessed=(), unsure=(), known=(),
                     limit_extra=(), notes=(), intro_extra=(), review_extra=()) -> str:
     used = "、".join(describe(detectors))
     lines = [zh.REPORT_TITLE, "", zh.REPORT_INTRO, *intro_extra, ""]
     for block in (_section_counts(tally),
-                  _section_review(list(guessed), list(unsure), list(review_extra)),
+                  _section_review(list(guessed), list(unsure), list(review_extra), list(known)),
                   [zh.REPORT_SECTION_KEPT, zh.REPORT_KEPT_ON_PURPOSE],
                   _section_limits(detectors, list(limit_extra))):
         lines += block
@@ -2567,11 +2723,12 @@ def _write_text(path: str, body: str) -> None:
 def _handle_text(src: str, kind: str, job: _Job) -> tuple[str, str]:
     shown = os.path.basename(src)
     suffix = os.path.splitext(shown)[1] if kind == "text" else ".md"
-    clean_path, report_file = _targets(src, job.dest_dir, suffix)
+    clean_path, report_file = job.targets(src, suffix)
     with _read_guard(shown):
         text, notes = pipeline_mod._read_text(src, kind)
 
     outcome = job.deid(text)
+    job.seen.append((outcome.clean, job.keep("text")))
     remaining = outcome.summary["residual"]
     if remaining:
         raise _residual_refusal(shown, len(remaining))
@@ -2584,7 +2741,7 @@ def _handle_text(src: str, kind: str, job: _Job) -> tuple[str, str]:
         ocr_notes = []
     _write_text(report_file, _compose_report(
         outcome.summary.get("entity_counts", {}), job.detectors, guessed=guessed,
-        unsure=unsure, limit_extra=ocr_notes, notes=notes))
+        unsure=unsure, known=_known_items(outcome), limit_extra=ocr_notes, notes=notes))
     cryptobox.atomic_write(clean_path, outcome.clean.encode("utf-8"))
     return clean_path, report_file
 
@@ -2613,7 +2770,10 @@ def _deid_table(heads, body, job: _Job):
     rows_out, changes, name_cols = tabular.transform_table(
         heads, body, layout, job.rules, job.codebook, None, None, transform.apply,
         scanners=job.detectors, mode=job.mode)
-    return heads, layout, rows_out, changes, name_cols
+    # 同一批前面的檔案（或這張表別的欄）已經換成代號的值，還逐字留在哪一格就一起換
+    heads, rows_out, swept = tabular.sweep_known_values(
+        heads, rows_out, job.known("tabular"), plans=layout, summaries=(changes, name_cols))
+    return heads, layout, rows_out, changes + swept, name_cols
 
 
 def _tally_changes(tally: dict[str, int], changes, layout, rows_out) -> None:
@@ -2699,12 +2859,15 @@ def _cell_refs(cells, sheet_label: str = "") -> str:
     return "、".join(sheet_label + get_column_letter(c + 1) + str(r + 1) for r, c in cells)
 
 
-def _table_notes(name_cols: list[str], late_cells: list[str]) -> list[str]:
+def _table_notes(name_cols: list[str], late_cells: list[str],
+                 known_cells: list[str] = ()) -> list[str]:
     found = []
     if name_cols:
         found.append(zh.REPORT_TABLE_RECLASSIFIED_COLS.format(cols="、".join(name_cols)))
     if late_cells:
         found.append(zh.REPORT_TABLE_LATE_NAMES.format(cells="；".join(late_cells)))
+    if known_cells:
+        found.append(zh.REPORT_TABLE_KNOWN_CELLS.format(cells="；".join(known_cells)))
     return found
 
 
@@ -2712,7 +2875,7 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
     """xlsx／xls → xlsx。每一張工作表都處理，而且共用同一個代號表，
     同一個人在不同工作表拿到同一個代號。"""
     shown = os.path.basename(src)
-    clean_path, report_file = _targets(src, job.dest_dir, ".xlsx")
+    clean_path, report_file = job.targets(src, ".xlsx")
     try:
         sheets, notes = tabular.load_sheets(src)
     except ValueError as err:
@@ -2726,8 +2889,9 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
     tally: dict[str, int] = {}
     all_heads: list = []
     all_rows: list = []
-    late_cells: list[str] = []
-    name_cols: list[str] = []
+    # 每張表一筆：版面、改判成人名欄的欄、補換過的格子、因為已知值換掉的格子，以及
+    # 這張表過閘門時對照紀錄最後一筆的編號（mark）
+    per_sheet: list = []
     renamed = False
     for number, sheet in enumerate(sheets, start=1):
         # 工作表名稱也可能就是人名；Excel 不允許名稱有方括號，所以改成編號名稱而不是代號。
@@ -2737,25 +2901,79 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
         if not sheet.raw:
             all_heads.append([])
             all_rows.append([])
+            per_sheet.append(None)
             continue
         heads, layout, rows_out, changes, found_cols = _deid_table(sheet.headers, sheet.rows, job)
         heads, rows_out, touched, remaining = _patch_context_names(heads, rows_out, job)
-        where = f"{sheet.title} 的 "
-        if touched:
-            late_cells.append(_cell_refs(touched, where))
         if remaining:
             raise _residual_refusal(shown, len(remaining))
-        name_cols.extend(_column_title(where, item["index"], item["column"])
-                         for item in found_cols)
         _tally_changes(tally, changes, layout, rows_out)
         all_heads.append(heads)
         all_rows.append(rows_out)
+        per_sheet.append({"layout": layout, "found": found_cols, "touched": touched,
+                          "known": tabular.known_value_cells(changes),
+                          "mark": job.codebook.last_id()})
+
+    # 後面的工作表才建立的紀錄，前面的工作表過閘門時還沒檢查過。每張表都對最後的
+    # 對照紀錄再看一次：可以往外推的值換成同一個代號、整張表重新過閘門；換不掉的
+    # （佔位字、只有一個字、簡稱…）由閘門②③認出，整份拒絕輸出。結果因此跟工作表
+    # 先後無關。補換或補抓又可能建立新紀錄，所以做到對照紀錄不再增加為止。
+    keep = job.keep("tabular")
+    while True:
+        top = job.codebook.last_id()
+        for index, info in enumerate(per_sheet):
+            if info is None or info["mark"] >= top:
+                continue
+            heads, rows_out, swept = tabular.sweep_known_values(
+                all_heads[index], all_rows[index], job.known("tabular", info["mark"]),
+                plans=info["layout"], summaries=(info["found"],))
+            if swept:
+                heads, rows_out, more, remaining = _patch_context_names(heads, rows_out, job)
+                info["touched"] += [cell for cell in more if cell not in info["touched"]]
+                info["known"] += [cell for cell in tabular.known_value_cells(swept)
+                                  if cell not in info["known"]]
+                _tally_changes(tally, swept, info["layout"], rows_out)
+                all_heads[index], all_rows[index] = heads, rows_out
+            else:
+                flat, _cells = _flatten_table(heads, rows_out)
+                remaining = verify.mapped_leftovers(flat, job.codebook, after_id=info["mark"],
+                                                    keep_entities=keep)
+            if remaining:
+                raise _residual_refusal(shown, len(remaining))
+            info["mark"] = top
+        if job.codebook.last_id() == top:
+            break
+
+    # 工作表名稱：含有對照紀錄裡的值（逐字或簡稱，閘門②③的比對）時也改成編號名稱。
+    # 名稱記進回頭檢查的文字，後面的檔才認出的值也會讓這個檔重跑、改名。
+    known_now = job.known("tabular")
+    for number, sheet in enumerate(sheets, start=1):
+        if known_now.hits(sheet.title) or verify.mapped_leftovers(
+                sheet.title, job.codebook, keep_entities=keep):
+            sheet.title = f"工作表{number}"
+            renamed = True
+        job.seen.append((sheet.title, keep))
+
+    late_cells: list[str] = []
+    name_cols: list[str] = []
+    known_cells: list[str] = []
+    for sheet, info in zip(sheets, per_sheet):
+        if info is None:
+            continue
+        where = f"{sheet.title} 的 "
+        if info["touched"]:
+            late_cells.append(_cell_refs(info["touched"], where))
+        if info["known"]:
+            known_cells.append(_cell_refs(info["known"], where))
+        name_cols.extend(_column_title(where, item["index"], item["column"])
+                         for item in info["found"])
 
     notes = [*notes, zh.REPORT_TABLE_QUASI_NOTE, zh.REPORT_XLSX_VALUES_ONLY]
     if renamed:
         notes.append(zh.REPORT_SHEET_TITLE_RENAMED)
     _write_text(report_file, _compose_report(
-        tally, job.detectors, notes=notes, review_extra=_table_notes(name_cols, late_cells)))
+        tally, job.detectors, notes=notes,
+        review_extra=_table_notes(name_cols, late_cells, known_cells)))
     cryptobox.atomic_write(clean_path, tabular.write_xlsx(sheets, all_heads, all_rows))
     return clean_path, report_file
 
@@ -2764,7 +2982,7 @@ def _handle_table(src: str, job: _Job) -> tuple[str, str]:
     if os.path.splitext(src)[1].lower() in (".xlsx", ".xls"):
         return _handle_workbook(src, job)
     shown = os.path.basename(src)
-    clean_path, report_file = _targets(src, job.dest_dir, ".csv")
+    clean_path, report_file = job.targets(src, ".csv")
     with _read_guard(shown):
         heads, body, notes = tabular.load_table(src)
 
@@ -2777,6 +2995,7 @@ def _handle_table(src: str, job: _Job) -> tuple[str, str]:
 
     heads, rows_out, touched, remaining = _patch_context_names(heads, rows_out, job)
     late_cells = [_cell_refs(touched)] if touched else []
+    known = tabular.known_value_cells(changes)
     payload = tabular.write_csv(heads, rows_out)
     if remaining:
         raise _residual_refusal(shown, len(remaining))
@@ -2785,7 +3004,8 @@ def _handle_table(src: str, job: _Job) -> tuple[str, str]:
     _tally_changes(tally, changes, layout, rows_out)
     # 表格不分信心高低（命中就換），所以第二段只列欄與格。
     _write_text(report_file, _compose_report(
-        tally, job.detectors, notes=notes, review_extra=_table_notes(name_cols, late_cells)))
+        tally, job.detectors, notes=notes,
+        review_extra=_table_notes(name_cols, late_cells, [_cell_refs(known)] if known else [])))
     cryptobox.atomic_write(clean_path, payload)
     return clean_path, report_file
 
@@ -2793,13 +3013,27 @@ def _handle_table(src: str, job: _Job) -> tuple[str, str]:
 # ---------------- 圖片 ----------------
 
 def _handle_image(src: str, job: _Job) -> tuple[str, str]:
-    clean_path, report_file = _targets(src, job.dest_dir, os.path.splitext(src)[1])
+    ext = os.path.splitext(src)[1]
+    clean_path, report_file = job.targets(src, ext)
+    work = clean_path
+    if clean_path.endswith(_PENDING_MARK):
+        # 圖片依副檔名決定存檔格式：先存成帶原副檔名的工作檔，再改成暫存名稱
+        import secrets
+        work = os.path.join(os.path.dirname(clean_path),
+                            _IMAGE_WORK_PREFIX + secrets.token_hex(4) + ext)
     try:
         # 桌面入口的圖片本來就走「自動讀字、塗黑、再檢查一次」，報告也會講明限制，
         # 所以直接接受圖片風險，不再多問學員一次。
-        shot = image_reader.process(src, clean_path, True, policy=job.rules, scanners=job.detectors)
-    except image_reader.ImagePiiRiskError as err:
-        raise _reader_refusal(err) from err
+        shot = image_reader.process(src, work, True, policy=job.rules, scanners=job.detectors)
+    except BaseException as err:
+        if work != clean_path:
+            with suppress(OSError):
+                os.remove(work)
+        if isinstance(err, image_reader.ImagePiiRiskError):
+            raise _reader_refusal(err) from err
+        raise
+    if work != clean_path:
+        os.replace(work, clean_path)
 
     # 數量取自真的塗黑的那些個資（entity_counts），不是 EXIF 欄位數；
     # 低信心整行塗黑的說明和 OCR 限制一起放第四段。
@@ -2836,7 +3070,7 @@ def _handle_office(src: str, job: _Job) -> tuple[str, str]:
     shown = os.path.basename(src)
     ext = os.path.splitext(shown)[1].lower()
     new_ext = office_convert.TARGET.get(ext, ext)
-    clean_path, report_file = _targets(src, job.dest_dir, new_ext)
+    clean_path, report_file = job.targets(src, new_ext)
     notes: list[str] = []
     with tempfile.TemporaryDirectory(prefix="deid-office-") as scratch:
         working = src
@@ -2874,7 +3108,7 @@ def _handle_office(src: str, job: _Job) -> tuple[str, str]:
     guessed, unsure = _review_items(outcome)
     _write_text(report_file, _compose_report(
         outcome.summary.get("entity_counts", {}), job.detectors, guessed=guessed,
-        unsure=unsure, notes=notes))
+        unsure=unsure, known=_known_items(outcome), notes=notes))
     cryptobox.atomic_write(clean_path, data)
     return clean_path, report_file
 
@@ -2882,16 +3116,179 @@ def _handle_office(src: str, job: _Job) -> tuple[str, str]:
 _HANDLERS = {"image": _handle_image, "tabular": _handle_table, "office": _handle_office}
 
 
-def _process_one(src: str, dest_dir, sess, detectors, rules, codebook) -> tuple[str, str]:
-    """處理一個檔案，回傳 (乾淨版路徑, 報告路徑)。視窗版也直接呼叫這一支。"""
+def _process_one(src: str, dest_dir, sess, detectors, rules, codebook,
+                 seen: list | None = None, staged: dict | None = None,
+                 claimed: dict | None = None, own: frozenset = frozenset()) -> tuple[str, str]:
+    """處理一個檔案，回傳實際寫出的 (乾淨版路徑, 報告路徑)。視窗版也直接呼叫這一支。
+    seen、staged、claimed 是整批模式用的（見 run_tracked）：記下過閘門的文字、先寫
+    暫存名稱、同名檔案各拿不同名稱。都不給時跟以前一樣直接寫正式名稱。"""
     if not os.path.isfile(src):
         raise FileNotFoundError(src)
     kind = _kind_of_file(src)
-    job = _Job(sess, detectors, rules, codebook, dest_dir)
+    job = _Job(sess, detectors, rules, codebook, dest_dir, [] if seen is None else seen,
+               staged, claimed, frozenset(own))
     handler = _HANDLERS.get(kind)
     if handler is None:
         return _handle_text(src, kind, job)
     return handler(src, job)
+
+
+# ---------------- 整批：後面的檔才認出的值，回頭檢查前面的檔 ----------------
+#
+# 整批模式的輸出先寫成暫存名稱（正式名稱後面加 .deid-pending，見 _pending_path），整批都檢查完
+# 才改成正式名稱、才印「處理完成」。選這個做法而不是「寫正式名稱、有問題再刪」：
+# 第一輪寫出的檔可能還留著後面的檔才認出的個資，正式名稱的檔一旦刪不掉或改寫不了
+# （Windows 上正開在 Word、Excel 裡、資料夾唯讀），就會有一份看起來處理完成、其實
+# 沒遮乾淨的檔留在原位；行程中途被關掉也一樣。暫存檔就算留下來，名字也看得出不是
+# 成品，而且工具會明確說出來。
+
+def run_tracked(src: str, dest_dir, sess, detectors, rules, codebook,
+                claimed: dict | None = None, own: frozenset = frozenset()) -> batch.Finished:
+    """整批模式處理一個檔案：輸出寫成暫存名稱，記下回頭檢查要用的東西。
+    Finished.key 是 (原檔, 正式乾淨版路徑, 正式報告路徑, {暫存路徑: 正式路徑})；
+    claimed 是整批共用的「已用掉的輸出名稱」（同一個原檔重跑時拿回同一組名稱）。"""
+    seen: list = []
+    staged: dict = {}
+    start = codebook.last_id()
+    try:
+        clean_temp, report_temp = _process_one(src, dest_dir, sess, detectors, rules, codebook,
+                                               seen, staged, claimed, own)
+    except BaseException as err:
+        # 被拒絕或出錯的檔不留暫存檔（通常還沒寫，萬一寫了一半也收掉）
+        for temp in staged:
+            with suppress(OSError):
+                os.remove(temp)
+        if _output_write_failed(err, src, dest_dir):
+            raise LauncherRefusal(zh.REFUSED_OUTPUT_NOT_WRITABLE.format(
+                name=os.path.basename(src), folder=_output_folder(src, dest_dir)),
+                "CANNOT_WRITE") from err
+        raise
+    return batch.Finished((src, staged[clean_temp], staged[report_temp], staged),
+                          codebook.last_id(), seen, own | batch.own_records(codebook, start))
+
+
+def _output_folder(src: str, dest_dir) -> str:
+    return os.path.abspath(dest_dir or os.path.dirname(os.path.abspath(src)) or ".")
+
+
+def _output_write_failed(err: BaseException, src: str, dest_dir) -> bool:
+    """這個例外是不是「輸出資料夾寫不進去」（唯讀、沒有權限、檔案被占用）：系統錯誤
+    帶的路徑就是輸出資料夾本身，或在它裡面。讀不到原檔之類的其他錯誤不算。"""
+    if not isinstance(err, OSError) or isinstance(err, FileNotFoundError):
+        return False
+    where = getattr(err, "filename", None)
+    if not where:
+        return False
+    folder = _output_folder(src, dest_dir)
+    where = os.path.abspath(where)
+    return where == folder or os.path.dirname(where) == folder
+
+
+def explain_failure(err: BaseException, shown: str) -> tuple[str, str]:
+    """這個檔案沒有輸出的原因：(給學員看的句子, 機讀標記)。"""
+    if isinstance(err, LauncherRefusal):
+        return err.message, err.marker
+    if isinstance(err, FileNotFoundError):
+        return zh.FILE_NOT_FOUND.format(name=shown), "FILE_NOT_FOUND"
+    # 讀取層還沒對應到專屬說明的意外（例如壞掉的 xlsx）：只跳過這一個檔案並記下紀錄
+    return zh.REPORT_FILE_SKIPPED_UNEXPECTED.format(log=_write_error_log(err), name=shown), "INTERNAL"
+
+
+def _discard(paths, shown: str, unclean: bool = True) -> list[str]:
+    """刪掉這些暫存檔；刪不掉的（被占用、沒有權限）回傳「請不要使用」的說明。
+    unclean：暫存檔可能還留著後面的檔才認出的個資（收回時）；放不進正式位置的檔已經
+    過了全部檢查，只說它不是成品、請手動刪除。"""
+    message = zh.STALE_OUTPUT_KEPT if unclean else zh.PENDING_KEPT
+    stuck = []
+    for path in paths:
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            stuck.append(message.format(path=path, name=shown))
+    return stuck
+
+
+def settle_batch(done: list[batch.Finished], dest_dir, sess, detectors, rules, codebook,
+                 claimed: dict | None = None):
+    """整批跑完後回頭檢查（lib.batch）：後面的檔才認出的個資，若閘門在前面某個檔的
+    輸出裡還認得出來，就把那個檔重跑一次（能換的換成同一個代號，換不掉的由閘門拒絕）。
+
+    重跑被拒絕、出錯，或輪數用完仍沒過的檔，暫存檔刪掉並從 done 拿掉。回傳
+    (重跑成功的檔, [(被收回的檔, 原因句子, 機讀標記)])；每個檔都是 run_tracked 給的
+    同一個 Finished 物件。"""
+    failures: dict[int, tuple[str, str]] = {}
+
+    def rerun(item: batch.Finished):
+        src = item.key[0]
+        try:
+            return run_tracked(src, dest_dir, sess, detectors, rules, codebook, claimed,
+                               item.own)
+        except Exception as err:  # noqa: BLE001 — 跟第一輪一樣，一個檔出錯不中斷整批
+            # 輸出資料夾寫不進去（run_tracked 已經判斷並改成 CANNOT_WRITE）時，說明這是
+            # 重新處理時寫不進去；其他原因照第一輪的說法
+            if isinstance(err, LauncherRefusal) and err.marker == "CANNOT_WRITE":
+                failures[id(item)] = (zh.REFUSED_RERUN_IO.format(name=os.path.basename(src)),
+                                      "CANNOT_WRITE")
+            else:
+                failures[id(item)] = explain_failure(err, os.path.basename(src))
+            return None
+
+    def drop(item: batch.Finished, left) -> None:
+        src, _clean, _report, staged = item.key
+        shown = os.path.basename(src)
+        if left is not None:
+            refusal = _residual_refusal(shown, len(left))
+            failures[id(item)] = (refusal.message, refusal.marker)
+        # 只刪這個檔自己的暫存檔：沒給 claimed 時同名檔案可能共用一個暫存名稱，
+        # 還留在這一批的別的檔用到的不刪（item 這時已經不在 done 裡）
+        others = {path for kept in done for path in kept.key[3]}
+        stuck = _discard([path for path in staged if path not in others], shown)
+        if stuck:
+            why, tag = failures[id(item)]
+            failures[id(item)] = ("\n".join([why, *stuck]), tag)
+
+    redone, dropped = batch.settle(done, codebook, rerun, drop)
+    return redone, [(item, *failures[id(item)]) for item in dropped]
+
+
+def _place(item: batch.Finished) -> tuple[str, str] | None:
+    """把暫存檔改成正式名稱。成功回傳 None；寫不進去時清掉這個檔已經放好的部分，回傳
+    (原因句子, 機讀標記)。"""
+    src, _clean, _report, staged = item.key
+    shown = os.path.basename(src)
+    placed: list[str] = []
+    for temp, final in staged.items():
+        try:
+            os.replace(temp, final)
+        except OSError:
+            waiting = [t for t, f in staged.items() if f not in placed]
+            stuck = _discard(waiting, shown, unclean=False)
+            # 已經放好的那一半（乾淨版或報告）本身過了全部檢查，刪不掉也沒有風險
+            for done_path in placed:
+                with suppress(OSError):
+                    os.remove(done_path)
+            why = zh.REFUSED_CANNOT_PLACE.format(name=shown, path=final)
+            return "\n".join([why, *stuck]), "CANNOT_WRITE"
+        placed.append(final)
+    return None
+
+
+def finish_batch(done: list[batch.Finished], dest_dir, sess, detectors, rules, codebook,
+                 claimed: dict | None = None):
+    """整批收尾：回頭檢查（settle_batch），再把留下來的檔從暫存名稱改成正式名稱。
+
+    回傳 (放好的檔, 重跑過的檔, [(沒有輸出的檔, 原因句子, 機讀標記)])；放好的檔已經
+    對整批最終的對照紀錄過過閘門。done 會被改成只剩放好的檔。"""
+    redone, failed = settle_batch(done, dest_dir, sess, detectors, rules, codebook, claimed)
+    for item in list(done):
+        problem = _place(item)
+        if problem is not None:
+            done[:] = [kept for kept in done if kept is not item]
+            failed.append((item, *problem))
+    redone = [item for item in redone if any(item is kept for kept in done)]
+    return list(done), redone, failed
 
 
 # ---------------- 名冊 ----------------
@@ -3030,6 +3427,10 @@ def main(argv: list[str] | None = None) -> int:
         sess = sess_mod.create()
         rules = policy_mod.load()
         detectors = build_scanners(roster_path, ner=True)
+        # 同一個檔放了兩次只處理一次（以前第二個會搶同一組輸出名稱，被報成寫不進去）
+        opts.files, repeated = batch.unique_inputs(opts.files)
+        for src in repeated:
+            print(zh.BATCH_DUPLICATE.format(name=os.path.basename(src)))
         print(zh.LAUNCHER_START.format(n=len(opts.files)))
 
         # 設定裡有輸出位置時，這一批放進「去識別化/<日期時間>」，對照表放在裡面的
@@ -3039,33 +3440,42 @@ def main(argv: list[str] | None = None) -> int:
             opts.out_dir = run_dir
             if run_dir and not opts.map_dir and not os.environ.get("DEID_MAP_DIR"):
                 opts.map_dir = os.path.join(run_dir, mapfile.MAP_PREFIX)
+        # 上一次中途停止留下的暫存檔：舊的清掉、新的提醒（見 sweep_leftovers）
+        for note in sweep_leftovers(opts.files, opts.out_dir):
+            print(note, file=sys.stderr)
 
-        succeeded = failed = 0
-        finished: list[str] = []
+        failed = 0
+        done: list[batch.Finished] = []
+        claimed: dict = {}
         with mapstore.MapStore.open(sess) as codebook:
             for src in opts.files:
                 shown = os.path.basename(src)
                 try:
-                    clean_path, report_file = _process_one(
-                        src, opts.out_dir, sess, detectors, rules, codebook)
-                except LauncherRefusal as refusal:
-                    why, tag = refusal.message, refusal.marker
-                except FileNotFoundError:
-                    why, tag = zh.FILE_NOT_FOUND.format(name=shown), "FILE_NOT_FOUND"
+                    done.append(run_tracked(src, opts.out_dir, sess, detectors, rules, codebook,
+                                            claimed))
                 except Exception as err:  # noqa: BLE001
-                    # 讀取層還沒對應到專屬說明的意外（例如壞掉的 xlsx）：只跳過這一個檔案，
-                    # 記下紀錄後繼續下一個，不讓整批中斷、也不讓後面排隊的檔案沒機會處理。
-                    why = zh.REPORT_FILE_SKIPPED_UNEXPECTED.format(log=_write_error_log(err), name=shown)
-                    tag = "INTERNAL"
-                else:
-                    print(zh.DONE_ONE.format(report=report_file, out=clean_path, name=shown))
-                    succeeded += 1
-                    if opts.with_map:
-                        finished.append(report_file)
-                    continue
+                    # 被拒絕、找不到檔案，或讀取層還沒對應到專屬說明的意外（例如壞掉的
+                    # xlsx）：只跳過這一個檔案，不讓整批中斷、也不讓後面排隊的檔案沒機會處理。
+                    why, tag = explain_failure(err, shown)
+                    print(why, file=sys.stderr)
+                    print(f"REFUSED={tag} {_short_digest(shown)}")
+                    failed += 1
+
+            # 整批都處理完才回頭檢查、改成正式名稱，然後才說「處理完成」（見 finish_batch）
+            placed, redone, dropped = finish_batch(done, opts.out_dir, sess, detectors, rules,
+                                                   codebook, claimed)
+            for item in placed:
+                src, clean_path, report_file, _staged = item.key
+                print(zh.DONE_ONE.format(report=report_file, out=clean_path,
+                                         name=os.path.basename(src)))
+                if any(item is again for again in redone):
+                    print(zh.BATCH_REDONE.format(name=os.path.basename(src)))
+            for item, why, tag in dropped:
                 print(why, file=sys.stderr)
-                print(f"REFUSED={tag} {_short_digest(shown)}")
+                print(f"REFUSED={tag} {_short_digest(os.path.basename(item.key[0]))}")
                 failed += 1
+            succeeded = len(placed)
+            finished = [item.key[2] for item in placed] if opts.with_map else []
 
             if opts.with_map and succeeded:
                 map_path = write_map_file(codebook, opts.files[0], opts.map_dir)
@@ -3519,6 +3929,131 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/__init__.
 
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_INIT_PY_DD199EFFFD
 
+# deid/assets/deid-installer/app/scripts/lib/batch.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/batch.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/batch.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_BATCH_PY_32CF33AB4C'
+"""batch：一批檔案共用一份對照紀錄時，整批結束前回頭檢查每個已完成的檔。
+
+檔案是一個一個處理的。B 檔先處理完、過了殘留閘門，A 檔才把同一串數字認成電話並
+建了對照；這串數字若也逐字出現在 B 檔（在 B 檔裡長得像版本號，當時沒換），B 檔的
+輸出就留著一個已知的原文值，閘門那時還不知道它是個資。反過來的順序（A 先 B 後）
+由 transform.KnownValues 在處理 B 時直接換掉，或由閘門拒絕輸出；這裡補的是 B 先的
+順序。
+
+保證的範圍：不論順序，每個留下來的輸出最後都對整批最終的對照紀錄過過閘門的②③
+（①偵測器重掃不受紀錄增加影響），後面才認出的值不會留在前面的檔裡。不保證的：
+同一個值有多種寫法時（0912-345-678 與 0912345678 共用一個代號），哪一種寫法先拿到
+代號取決於處理順序，而只有那一種寫法會往外推（KnownValues），所以哪些檔被閘門拒絕
+可能隨順序不同；代號的編號也依出現順序。兩種結果都不會外洩。
+
+做法：每個處理成功的檔記下「處理完時對照紀錄長到第幾筆」（mark）與它過閘門時
+看的文字（seen）。整批跑完後，對 mark 之後才建立的紀錄補做閘門的②③（逐字比對
+原文與簡稱，verify.mapped_leftovers；①偵測器重掃不受紀錄增加影響）。有命中就把
+那個檔整個重跑一次：可以往外推的值會換成同一個代號、報告一併更新；換不掉的（佔位
+字、只有一個字、簡稱…）由重跑時的閘門照常拒絕。重跑又可能建立新紀錄，所以重複到
+沒有命中為止（最多幾輪）；重跑被拒絕、或輪數用完仍有命中的檔，交給呼叫端收回。
+檢查只回傳類別與長度，不印也不回傳任何原文。
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from .verify import mapped_leftovers
+
+# 重跑最多幾輪。重跑只會在「別的檔又認出新的值」時才需要下一輪，實際上一輪就收斂。
+SETTLE_ROUNDS = 3
+
+
+@dataclass
+class Finished:
+    """一個處理成功的檔。"""
+    key: object          # 呼叫端自己認得這個檔的東西（路徑、輸出位置、摘要列…）
+    mark: int            # 處理完時，對照紀錄最後一筆的編號（MapStore.last_id）
+    # [(過殘留閘門時看的文字, 這條路線政策刻意保留的類別)]；圖片沒有，永遠不必重跑
+    seen: list = field(default_factory=list)
+    # 這個檔自己建的對照紀錄 {(類別, 原文值)}：重跑時照換，但報告不說成「別的檔認出的」
+    own: frozenset = frozenset()
+
+
+def own_records(store, since: int) -> frozenset:
+    """編號比 since 大的紀錄，以 (類別, 原文值) 表示（處理一個檔的前後各記一次 last_id）。"""
+    return frozenset((r.entity_type, r.canonical) for r in store.records_after(since))
+
+
+def later_hits(item: Finished, store) -> list[dict]:
+    """item 處理完之後才建立的對照紀錄，閘門②③在它過閘門時的文字裡還認得出的地方。
+    每筆只有類別、長度與種類（跟殘留閘門的回報同一個形狀），沒有原文。"""
+    if store.last_id() <= item.mark:
+        return []
+    found: list[dict] = []
+    for text, keep in item.seen:
+        found += mapped_leftovers(text, store, after_id=item.mark, keep_entities=keep)
+    return found
+
+
+def settle(items: list[Finished], store, rerun, drop, rounds: int = SETTLE_ROUNDS):
+    """回頭檢查，直到沒有檔留著後來才認出的值。
+
+    - rerun(item)：把這個檔重跑一次（同一個輸出位置，覆蓋第一輪的檔案），成功回傳
+      新的 Finished；被拒絕回傳 None（原因由呼叫端自己交代）。
+    - drop(item, hits)：收回這個檔第一輪寫出的檔案。hits 是 None 表示重跑被拒絕；
+      是清單表示輪數用完仍有命中（理論上不會發生），由呼叫端照殘留拒絕交代。
+
+    回傳 (重跑成功的檔, 被收回的檔)；被收回的已經從 items 拿掉，也不會列在重跑成功裡。"""
+    redone: list[Finished] = []
+    dropped: list[Finished] = []
+    for _round in range(rounds):
+        stale = [item for item in items if later_hits(item, store)]
+        if not stale:
+            return redone, dropped
+        for item in stale:
+            fresh = rerun(item)
+            if fresh is None:
+                _remove(items, item)
+                _remove(redone, item)
+                drop(item, None)
+                dropped.append(item)
+                continue
+            item.key, item.mark, item.seen = fresh.key, fresh.mark, fresh.seen
+            item.own = item.own | fresh.own
+            if not any(done is item for done in redone):
+                redone.append(item)
+    for item in list(items):
+        left = later_hits(item, store)
+        if left:
+            _remove(items, item)
+            _remove(redone, item)
+            drop(item, left)
+            dropped.append(item)
+    return redone, dropped
+
+
+def unique_inputs(paths) -> tuple[list[str], list[str]]:
+    """同一個檔在一批裡只處理一次：回傳 (要處理的, 重複的)。以實際的檔案判斷
+    （捷徑、相對路徑、大小寫不同都算同一個）；讀不到的檔照路徑比，交給後面報找不到。
+    以前同一個檔放兩次會各跑一次、搶同一組輸出名稱，第二個被報成寫不進去。"""
+    import os
+    seen: set = set()
+    keep: list[str] = []
+    repeated: list[str] = []
+    for path in paths:
+        try:
+            info = os.stat(path)
+            key: object = (info.st_dev, info.st_ino)
+        except OSError:
+            key = os.path.realpath(path)
+        if key in seen:
+            repeated.append(path)
+            continue
+        seen.add(key)
+        keep.append(path)
+    return keep, repeated
+
+
+def _remove(items: list, target) -> None:
+    items[:] = [item for item in items if item is not target]
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_BATCH_PY_32CF33AB4C
+
 # deid/assets/deid-installer/app/scripts/lib/cryptobox.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/cryptobox.py")"
 cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/lib/cryptobox.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_CRYPTOBOX_PY_ECF31384F4'
@@ -3820,7 +4355,7 @@ from .policy import Policy
 from .engine import Engine
 # 偵測結果的決議、替換、殘留驗證
 from .scanners import Scanner, resolve_entities, describe
-from .transform import apply as _apply_policy
+from .transform import apply as _apply_policy, KnownValues
 from .verify import _surrogate_ranges, _pseudonym_zones, residual_scan, _GATE_MIN, _fully_inside
 from . import cryptobox as _vault
 
@@ -3862,7 +4397,10 @@ def deid_text(text: str,  # 要處理的全文（只在記憶體裡）
               policy: Policy,
               engine: Engine | None = None,
               # 多檔共用的對照表；不給就自己開一份、用完關掉
-              store: MapStore | None = None) -> DeidResult:
+              store: MapStore | None = None,
+              # 這個檔前一輪自己建的紀錄 {(類別, 原文值)}：整批回頭重跑時，它們照換，
+              # 但不算「別的檔認出的」，不列進 known_reused
+              own: frozenset = frozenset()) -> DeidResult:
     """偵測、決定類別、套用政策、驗證殘留，一次做完。
 
     偵測器由呼叫端用 lib.scanners.build_scanners 組好再傳進來，這裡不另寫
@@ -3872,13 +4410,33 @@ def deid_text(text: str,  # 要處理的全文（只在記憶體裡）
     對照表的話，代號會在每個檔案重新從 [人名A] 編起，a.txt 的甲和 b.txt
     的乙都變成 [人名A]，下游的 AI 會以為是同一個人。單檔或 GUI 貼文字可以
     不傳，函式會自己開一份、結束時關閉。
+
+    store 裡已經有、而且長得像它那一類的值（同一批前面的檔案換過的，見
+    transform.KnownValues），這段文字裡逐字一樣的地方也會換成同一個代號，即使這次
+    的偵測器沒把它認成個資（版本號、小數寫法）；這些位置列在 summary 的
+    known_reused。後面的檔案才認出的值，由呼叫端在整批結束後回頭檢查（lib.batch）。
     """
     tier = engine.name if engine else None
 
     hits: list[Span] = []
     for det in scanners:
         hits.extend(det.scan(text))
-    hits = _prune_overlaps(text, resolve_entities(hits))
+    hits = resolve_entities(hits)
+    reused: list[Span] = []
+    if store is not None:
+        # 同一批前面的檔案已經換成代號的值，這個檔裡逐字一樣的地方也一起換
+        # （見 transform.KnownValues）。放在 resolve_entities 之後：同一段字若也被
+        # NER 抓到，兩筆都要留著，這個值才會照紀錄全文替換，而不是只換 NER 的位置。
+        known = KnownValues(store, policy.keep_ids("text", tier, sess.mode)).spans(text)
+        # 偵測器在這個檔裡沒認出來、只因為別的檔認出才換的地方，要列進報告請人看
+        # 這個檔自己也認出同一個值（別處偵測到、全文本來就會換），或是這個檔前一輪自己
+        # 建的紀錄，就不算別的檔認出的
+        detected = {h.text for h in hits}
+        reused = [sp for sp in known
+                  if sp.text not in detected and (sp.entity, sp.text) not in own
+                  and not any(sp.start < h.end and h.start < sp.end for h in hits)]
+        hits += known
+    hits = _prune_overlaps(text, hits)
 
     if engine is not None:
         # 有選 LLM 檔位：語意層的候選只拿來補前面沒抓到的地方
@@ -3891,8 +4449,11 @@ def deid_text(text: str,  # 要處理的全文（只在記憶體裡）
     if store is None:
         with MapStore.open(sess) as scratch:
             outcome, leftovers, review, unlisted = _run(*job, scratch, *extras)
+        known_reused: list[dict] = []
     else:
         outcome, leftovers, review, unlisted = _run(*job, store, *extras)
+        known_reused = sorted(({"label": _safe_label(store, sp), "line": _line_of(text, sp.start)}
+                               for sp in reused), key=lambda hit: (hit["line"], hit["label"]))
 
     # 摘要只放可以公開的東西：類別名稱、計數、行號、代號，不含原文。
     summary: dict = {}
@@ -3910,6 +4471,9 @@ def deid_text(text: str,  # 要處理的全文（只在記憶體裡）
     # NER 抓到、而名冊與規則層都沒抓到的人（等於「不在名冊上」），
     # 跟 review 一樣只有代號與行號。
     summary["ner_unlisted"] = unlisted
+    # 這個檔裡的偵測器沒認出、因為同一批別的檔已經認出而一起換掉的地方（版本號、
+    # 小數那類長相），同樣只有代號與行號。
+    summary["known_reused"] = known_reused
     return DeidResult(outcome.text, summary, review)
 
 
@@ -6864,6 +7428,18 @@ class MapStore:
         return [(r["id"], r["entity_type"], r["canonical"], r["surrogate"])
                 for r in self._db.execute(sql, (last_id,)).fetchall()]
 
+    def last_id(self) -> int:
+        """目前最後一筆紀錄的編號；還沒有紀錄時是 0。編號只增不減（不刪紀錄，
+        upsert 也沿用原本的編號），一批檔案靠它記下「處理到這個檔時對照表長到哪」。"""
+        row = self._db.execute(f"SELECT COALESCE(MAX(id), 0) AS top FROM {_TABLE}").fetchone()
+        return int(row["top"])
+
+    def records_after(self, last_id: int) -> list[MappingRecord]:
+        """編號比 last_id 大的紀錄（完整欄位），依建立順序排列。"""
+        rows = self._db.execute(f"SELECT * FROM {_TABLE} WHERE id > ? ORDER BY id",
+                                (last_id,)).fetchall()
+        return [_record_from_row(r) for r in rows]
+
     def reverse(self) -> list[MappingRecord]:
         """還原時的處理順序：代號越長越先換，避免短代號先換掉長代號的一部分。"""
         records = self.all()
@@ -7030,6 +7606,9 @@ DONE_ONE = "處理完成：{name}\n乾淨版：{out}\n報告：{report}"
 DONE_ALL = "{n} 個檔案都處理好了，乾淨版和報告就在各自的原檔旁邊。"
 DONE_ALL_OUTDIR = "{n} 個檔案都處理好了，乾淨版和報告都存在：{dir}"
 DONE_WITH_FAIL = "成功 {ok} 個；另有 {fail} 個沒有產生結果，原因已寫在上方。成功的那些可以照常使用。"
+# 同一批後面的檔案才認出的個資，也逐字出現在前面已處理完的檔裡：那個檔重新處理過。
+BATCH_REDONE = ("重新處理：{name}\n"
+                "同一批後面的檔案認出的個資也出現在這個檔裡，已換成同一個代號；乾淨版和報告都已更新。")
 ENGINE_NOTICE_STUDENT = (
     "這一次會換掉：名冊裡的名字、工具判斷出的人名、電話、身分證、Email、車牌、地址和出生日期。\n"
     "工具判斷出的人名會列在報告裡，請你確認；健康、家庭和事件經過這類內容保持不動。"
@@ -7089,6 +7668,15 @@ REPORT_TABLE_LATE_NAMES = (
     "請打開乾淨版檢查這幾格；如果不是人名，可以自行改回原本的字。"
 )
 REPORT_REVIEW_LINE = "{label}　第 {line} 行"
+# 這個檔的偵測器沒有單獨認出、但同一批別的檔（或這張表別的欄）已經把同一個值認成個資，一併換掉的地方
+REPORT_REVIEW_KNOWN_INTRO = (
+    "以下幾處，工具在這個檔裡沒有單獨把它認成個資；但同一個值在同一批的其他檔案已經被認成個資，"
+    "所以這裡一模一樣的字也一併換成同一個代號。請確認換掉之後不影響閱讀。"
+)
+REPORT_TABLE_KNOWN_CELLS = (
+    "以下幾格裡的值，在別的地方（同一批的其他檔案，或這個檔案的其他欄、其他工作表）已經被認成個資，"
+    "所以這幾格裡一模一樣的字也一併換成同一個代號：{cells}。請打開乾淨版確認換掉之後不影響閱讀。"
+)
 REPORT_SECTION_KEPT = "三、刻意沒有動的內容"
 REPORT_KEPT_ON_PURPOSE = (
     "健康狀況、家庭互動、事件經過、金額數字和機構名稱都刻意保留原樣，因為後續 AI 分析需要用到。"
@@ -7120,6 +7708,37 @@ REPORT_FILE_SKIPPED_UNEXPECTED = "略過「{name}」：這個檔案處理到一�
 # 開頭固定是同一句，接著依序交代：發生什麼事、為什麼、下一步怎麼做。
 _NOT_OUTPUT_HEAD = "這個檔案沒有輸出：{name}\n"
 
+REFUSED_CANNOT_PLACE = _NOT_OUTPUT_HEAD + (
+    "處理和檢查都完成了，但結果存不進 {path}：那個檔案可能正開在 Word、Excel 這類程式裡，"
+    "或資料夾沒有寫入權限。\n"
+    "可以這樣做：把開著的檔案關掉（或換一個輸出資料夾），再處理一次。"
+)
+# 輸出資料夾一開始就寫不進去（唯讀、沒有權限）
+REFUSED_OUTPUT_NOT_WRITABLE = _NOT_OUTPUT_HEAD + (
+    "結果存不進輸出資料夾 {folder}：資料夾可能沒有寫入權限，或檔案正開在別的程式裡。\n"
+    "可以這樣做：換一個輸出資料夾，或確認這個資料夾可以寫入，再處理一次。"
+)
+# 整批回頭檢查要重跑某個檔，但重跑時寫不進去（輸出資料夾唯讀、檔案被占用）
+REFUSED_RERUN_IO = _NOT_OUTPUT_HEAD + (
+    "同一批後面的檔案認出了這個檔裡也有的個資，需要重新處理一次，但重新處理時結果寫不進去"
+    "（輸出資料夾可能沒有寫入權限，或檔案正開在別的程式裡）。\n"
+    "可以這樣做：確認輸出資料夾可以寫入、把開著的檔案關掉，再處理一次。"
+)
+# 檢查都過了、只是放不進正式位置的暫存檔刪不掉時
+PENDING_KEPT = "這個暫存檔刪不掉，請手動刪除（它不是成品，不要拿來用）：{path}"
+BATCH_DUPLICATE = "「{name}」在這一批裡放了不只一次，只處理一次。"
+# 之前處理中途停止留下的暫存檔：只提醒、不刪（見 deid_launcher.sweep_leftovers）
+LEFTOVER_FOUND = (
+    "發現本工具之前處理到一半停止時留下的暫存檔（檔名是「…_去識別化….deid-pending」，"
+    "或圖片暫存檔「.deid-work-….」開頭）。它們不是成品，裡面可能還有沒換掉的個資，請不要使用。"
+    "工具不會自動刪除；請先確認沒有其他去識別化正在進行，再自己刪掉：\n{paths}"
+)
+# 整批回頭檢查後要收回、卻刪不掉的暫存檔（裡面可能還有後面的檔才認出的個資）
+STALE_OUTPUT_KEPT = (
+    "請不要使用這個檔案：{path}\n"
+    "它是「{name}」第一輪的暫存結果，裡面可能還留著同一批其他檔案認出的個資；"
+    "工具刪不掉它（可能正被別的程式開著，或資料夾沒有寫入權限），請手動刪除。"
+)
 REFUSED_RESIDUAL = _NOT_OUTPUT_HEAD + (
     "換完之後工具又檢查了一遍，發現還有 {n} 處個資沒有換掉。\n"
     "為了避免沒遮乾淨的檔案被交出去，遇到這種情形一律不輸出。\n"
@@ -7405,9 +8024,11 @@ from . import restore as restorer
 from . import verify as checker
 from . import policy as policies
 from . import engine as llm
+from . import batch
+from . import errorlog
 from .mapstore import MapStore as _Store
 from .scanners import describe, build_scanners
-from .transform import apply as _apply_policy
+from .transform import apply as _apply_policy, KnownValues
 
 
 # ---- 輸出 ----------------------------------------------------------------------
@@ -7627,14 +8248,21 @@ def _marker_of(err: BaseException, fallback: str) -> str:
 
 def _deid_files(args, ws, pol, model, tier, dets, dkey, book, finished) -> bool:
     """一個一個檔案處理。某個檔案被拒就印出拒絕訊息、繼續下一個，已經寫好的
-    檔案照樣保留並列入 finished。回傳 True 表示至少一個檔案失敗。"""
-    from .readers import _encoding as encodings
-    from .readers import image_reader as images
-    from .readers import pdf_reader as pdfr
+    檔案照樣保留並列入 finished。回傳 True 表示至少一個檔案失敗。
 
+    全部跑完後再回頭檢查（lib.batch）：後面的檔才建立的對照紀錄，閘門若在前面某個
+    檔的輸出裡還認得出來，就把那個檔重跑一次（能換的換成同一個代號，換不掉的由
+    閘門拒絕）。重跑被拒絕或出錯的檔，第一輪寫出的乾淨版收回、從 finished 拿掉，
+    照一般的拒絕交代；刪不掉時另外印一份 REFUSED=STALE_OUTPUT 明講那個檔不可使用。
+    成功的摘要本來就是整批結束才印，所以這裡不必像拖檔版那樣先寫暫存名稱。"""
     bundle = (args, ws, pol, model, tier, dets, dkey, book, finished)
     any_bad = False
-    for src in args.files:
+    done: list[batch.Finished] = []
+    claimed: dict = {}   # 這一批用掉的輸出名稱 → 哪個原檔（同名檔案各拿不同名稱）
+    files, repeated = batch.unique_inputs(args.files)
+    for src in repeated:
+        _err(msgs.BATCH_DUPLICATE.format(name=os.path.basename(src)))
+    for src in files:
         shown = os.path.basename(src)
         try:
             kind = _file_kind(src)
@@ -7642,51 +8270,120 @@ def _deid_files(args, ws, pol, model, tier, dets, dkey, book, finished) -> bool:
             _refuse_tagged(shown, "UNSUPPORTED", msgs.REFUSED_UNSUPPORTED.format(name=shown))
             any_bad = True
             continue
+        seen: list = []
+        start = book.last_id()
+        if _attempt(bundle, src, shown, kind, seen, claimed):
+            any_bad = True
+        else:
+            done.append(batch.Finished((src, shown, kind, finished[-1]), book.last_id(), seen,
+                                       batch.own_records(book, start)))
 
+    def rerun(item: batch.Finished):
+        src, shown, kind, row = item.key
+        seen: list = []
+        before = len(finished)
+        start = book.last_id()
         try:
-            rejected = _deid_one_file(*bundle, src, shown, kind)
-        except (pdfr.ScannedPdfError, images.ImagePiiRiskError) as exc:
-            _refuse(shown, str(exc), _marker_of(exc, "REFUSED=OTHER"))
-            rejected = True
-        except FileNotFoundError as exc:
-            missing = getattr(exc, "filename", None) or shown
-            _refuse_tagged(shown, "FILE_NOT_FOUND", msgs.FILE_NOT_FOUND.format(name=missing))
-            rejected = True
-        except encodings.UnknownEncodingError:
-            # 讀不出編碼有專屬的學員說明與 REFUSED=ENCODING 標記。它是 ValueError
-            # 的子類，所以這一段一定要排在下面的 ValueError 前面，不然原始英文
-            # 訊息會直接丟給學員，CI 也抓不到正確標記。
-            _refuse_tagged(shown, "ENCODING", msgs.REFUSED_ENCODING.format(name=shown))
-            rejected = True
-        except ValueError as exc:
-            # 其他還沒配專屬說明的拒絕（PDF 加密、表格是空的…），例外訊息本身已是
-            # 完整中文，先用通用標記收下，避免中斷整批；這是已知、刻意留下的缺口。
-            _refuse_tagged(shown, "OTHER", str(exc))
+            rejected = _attempt(bundle, src, shown, kind, seen, claimed, item.own)
+        except Exception as err:  # noqa: BLE001 — 重跑時的意外也只算這個檔被拒，不中斷整批
+            why = msgs.REPORT_FILE_SKIPPED_UNEXPECTED.format(log=errorlog.write_error_log(err),
+                                                             name=shown)
+            _refuse_tagged(shown, "INTERNAL", why)
             rejected = True
         if rejected:
-            any_bad = True
-    return any_bad
+            del finished[before:]   # 萬一寫到一半才出錯，不留半套的摘要列
+            return None
+        fresh_row = finished.pop()   # 重跑時又加了一列，換掉第一輪那一列
+        finished[:] = [fresh_row if r is row else r for r in finished]
+        _err(msgs.BATCH_REDONE.format(name=shown))
+        return batch.Finished((src, shown, kind, fresh_row), book.last_id(), seen,
+                              batch.own_records(book, start))
+
+    def drop(item: batch.Finished, left) -> None:
+        _src, shown, _kind, row = item.key
+        finished[:] = [r for r in finished if r is not row]
+        if left is not None:
+            _refuse_residual(shown, left)
+        path = row["deid_output"]
+        if any(r.get("deid_output") == path for r in finished):
+            return   # 別的成功檔的輸出（名稱已各自唯一，照理不會發生），不刪
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            _refuse_tagged(shown, "STALE_OUTPUT", msgs.STALE_OUTPUT_KEPT.format(path=path, name=shown),
+                           output=path)
+
+    _redone, dropped = batch.settle(done, book, rerun, drop)
+    return any_bad or bool(dropped)
+
+
+def _dest(ws, name: str, src: str, claimed: dict | None) -> str:
+    """session 的 deid 資料夾裡這個檔的輸出路徑。claimed 有給時，同一批另一個原檔已經
+    用掉的名稱不再用（x.csv 與 x.xlsx 都會變成 x_deid.csv），改用 x_deid_2.csv；同一個
+    原檔重跑時拿回同一個名稱。"""
+    if claimed is None:
+        return ws.path("deid", name)
+    owner = os.path.abspath(src)
+    base, ext = os.path.splitext(name)
+    candidate, serial = name, 1
+    while claimed.get(candidate.casefold(), owner) != owner:
+        serial += 1
+        candidate = f"{base}_{serial}{ext}"
+    claimed[candidate.casefold()] = owner
+    return ws.path("deid", candidate)
+
+
+def _attempt(bundle, src: str, shown: str, kind: str, seen: list,
+             claimed: dict | None = None, own: frozenset = frozenset()) -> bool:
+    """處理一個檔案，被拒（含讀檔當下就拒絕的例外）就印出說明並回傳 True。"""
+    from .readers import _encoding as encodings
+    from .readers import image_reader as images
+    from .readers import pdf_reader as pdfr
+
+    try:
+        return _deid_one_file(*bundle, src, shown, kind, seen, claimed, own)
+    except (pdfr.ScannedPdfError, images.ImagePiiRiskError) as exc:
+        _refuse(shown, str(exc), _marker_of(exc, "REFUSED=OTHER"))
+    except FileNotFoundError as exc:
+        missing = getattr(exc, "filename", None) or shown
+        _refuse_tagged(shown, "FILE_NOT_FOUND", msgs.FILE_NOT_FOUND.format(name=missing))
+    except encodings.UnknownEncodingError:
+        # 讀不出編碼有專屬的學員說明與 REFUSED=ENCODING 標記。它是 ValueError
+        # 的子類，所以這一段一定要排在下面的 ValueError 前面，不然原始英文
+        # 訊息會直接丟給學員，CI 也抓不到正確標記。
+        _refuse_tagged(shown, "ENCODING", msgs.REFUSED_ENCODING.format(name=shown))
+    except ValueError as exc:
+        # 其他還沒配專屬說明的拒絕（PDF 加密、表格是空的…），例外訊息本身已是
+        # 完整中文，先用通用標記收下，避免中斷整批；這是已知、刻意留下的缺口。
+        _refuse_tagged(shown, "OTHER", str(exc))
+    return True
 
 
 def _deid_one_file(args, ws, pol, model, tier, dets, dkey, book, finished,
-                   src, shown, kind) -> bool:
+                   src, shown, kind, seen: list | None = None,
+                   claimed: dict | None = None, own: frozenset = frozenset()) -> bool:
     """處理單一檔案；被拒回傳 True，成功寫出回傳 False。
 
     k-匿名與殘留這兩種要等內容跑完才知道的拒絕，在這裡直接 _refuse() 後回傳
     True；讀檔當下就能判定的拒絕（OCR、掃描版 PDF、圖片風險）則由讀取層丟
-    例外，交給 _deid_files 接。"""
+    例外，交給 _deid_files 接。seen 有給時，記下過殘留閘門的文字（lib.batch
+    整批結束前回頭檢查用；圖片不經過對照紀錄，不記）。"""
     if kind == "image":
-        _deid_image(args, ws, pol, dets, finished, src, shown)
+        _deid_image(args, ws, pol, dets, finished, src, shown, claimed)
         return False
     if kind == "tabular":
-        return _deid_table(args, ws, pol, model, tier, dets, dkey, book, finished, src, shown)
-    return _deid_document(ws, pol, model, dets, dkey, book, finished, src, shown, kind)
+        return _deid_table(args, ws, pol, model, tier, dets, dkey, book, finished, src, shown,
+                           seen, claimed)
+    return _deid_document(ws, pol, model, dets, dkey, book, finished, src, shown, kind, seen,
+                          claimed, own)
 
 
-def _deid_image(args, ws, pol, dets, finished, src, shown) -> None:
+def _deid_image(args, ws, pol, dets, finished, src, shown, claimed=None) -> None:
     from .readers import image_reader as images
     stem, suffix = os.path.splitext(shown)
-    dest = ws.path("deid", stem + "_clean" + suffix)
+    dest = _dest(ws, stem + "_clean" + suffix, src, claimed)
     # 圖片和文字、表格用同一組偵測器，免得出現「文字檔遮得到、圖片遮不到」。
     # 拒絕時 image_reader 丟 ImagePiiRiskError，由 _deid_files 接。
     shot = images.process(src, dest, args.accept_image_risk, scanners=dets, policy=pol)
@@ -7715,7 +8412,8 @@ def _reclassified_note(moved: list[dict]) -> str:
     return msgs.REPORT_TABLE_RECLASSIFIED_COLS.format(cols="、".join(labels))
 
 
-def _deid_table(args, ws, pol, model, tier, dets, dkey, book, finished, src, shown) -> bool:
+def _deid_table(args, ws, pol, model, tier, dets, dkey, book, finished, src, shown,
+                seen: list | None = None, claimed: dict | None = None) -> bool:
     from .readers import tabular as tables
     head, body, notes = tables.load_table(src)
     if ws.mode == "reversible":
@@ -7731,6 +8429,11 @@ def _deid_table(args, ws, pol, model, tier, dets, dkey, book, finished, src, sho
     cleaned, col_report, moved = tables.transform_table(
         head, body, plans, pol, book, model, tier, _apply_policy,
         mode=ws.mode, scanners=dets)
+    keep = pol.keep_ids("tabular", tier, ws.mode)
+    # 同一批前面的檔案（或這張表別的欄）已經換成代號的值，還逐字留在哪一格就一起換
+    head, cleaned, swept = tables.sweep_known_values(
+        head, cleaned, KnownValues(book, keep), plans=plans, summaries=(col_report, moved))
+    col_report += swept
     # k-匿名要在欄位重新分類之後才算：重分類會把藏人名的自由文字欄升格為
     # 準識別欄，很多唯一列風險是那之後才出現的。transform_table 會就地更新
     # plans，所以這裡用的是最終分類，而且只算這一次。
@@ -7742,13 +8445,19 @@ def _deid_table(args, ws, pol, model, tier, dets, dkey, book, finished, src, sho
     if moved:
         # 讓學員知道哪幾欄被判定藏有人名，而且是逐格遮、不是整欄抹掉。
         notes = notes + [_reclassified_note(moved)]
+    known_cells = tables.known_value_cells(swept)
+    if known_cells:
+        # 同一批別的檔（或別欄）認出、這幾格一起換掉的地方，請人看一眼
+        notes = notes + [_known_cells_note(known_cells)]
     csv_bytes = tables.write_csv(head, cleaned)
-    keep = pol.keep_ids("tabular", tier, ws.mode)
-    leftovers = checker.residual_scan(csv_bytes.decode(), book, tuple(dets), keep_entities=keep)
+    checked = csv_bytes.decode()
+    leftovers = checker.residual_scan(checked, book, tuple(dets), keep_entities=keep)
+    if seen is not None:
+        seen.append((checked, keep))
     if leftovers:
         _refuse_residual(shown, leftovers)
         return True
-    dest = ws.path("deid", os.path.splitext(shown)[0] + "_deid.csv")
+    dest = _dest(ws, os.path.splitext(shown)[0] + "_deid.csv", src, claimed)
     vault.atomic_write(dest, csv_bytes)
     event = {"cmd": "deid", "kind": "tabular", "file_fp": _fp_of(ws, src)}
     event.update(columns=len(col_report), k_anonymity=kanon, reclassified=len(moved))
@@ -7763,29 +8472,41 @@ def _deid_table(args, ws, pol, model, tier, dets, dkey, book, finished, src, sho
     return False
 
 
+def _known_cells_note(cells) -> str:
+    from openpyxl.utils import get_column_letter as col_letter
+    refs = "、".join(col_letter(col + 1) + str(row + 1) for row, col in cells)
+    return msgs.REPORT_TABLE_KNOWN_CELLS.format(cells=refs)
+
+
 def _refuse_residual(shown: str, leftovers: list) -> None:
     why = msgs.REFUSED_RESIDUAL.format(name=shown, n=len(leftovers))
     _refuse_tagged(shown, "RESIDUAL", why, residual=leftovers[:20])
 
 
 # 文字類檔案的摘要從 _public() 投影照抄的欄位（順序就是輸出順序）。
-_DOC_SUMMARY_KEYS = ("spans_detected", "mappings", "entities", "detectors", "ner_unlisted")
+_DOC_SUMMARY_KEYS = ("spans_detected", "mappings", "entities", "detectors", "ner_unlisted",
+                     "known_reused")
 
 
-def _deid_document(ws, pol, model, dets, dkey, book, finished, src, shown, kind) -> bool:
+def _deid_document(ws, pol, model, dets, dkey, book, finished, src, shown, kind,
+                   seen: list | None = None, claimed: dict | None = None,
+                   own: frozenset = frozenset()) -> bool:
     # 文字與 PDF 一律經過 deid_core.deid_text()；往外送的資料只用 _public()
     # 的投影，原值只待在這個函式的記憶體裡。讀檔被拒的例外交給 _deid_files。
     full, notes = _read_text(src, kind)
     if ws.mode == "reversible":
         vault.encrypt_to_file(ws.path(f"raw_cache_{shown}.enc"), dkey, full.encode())
-    outcome = core.deid_text(full, sess=ws, scanners=dets, policy=pol, engine=model, store=book)
+    outcome = core.deid_text(full, sess=ws, scanners=dets, policy=pol, engine=model, store=book,
+                             own=own)
     visible = core._public(outcome)
     facts = visible["summary"]
     leftovers = outcome.summary["residual"]
+    if seen is not None:
+        seen.append((outcome.clean, pol.keep_ids("text", model.name if model else None, ws.mode)))
     if leftovers:
         _refuse_residual(shown, leftovers)
         return True
-    dest = ws.path("deid", shown if shown.endswith(".md") else shown + ".md")
+    dest = _dest(ws, shown if shown.endswith(".md") else shown + ".md", src, claimed)
     vault.atomic_write(dest, outcome.clean.encode())
     event = {"cmd": "deid", "kind": kind, "file_fp": _fp_of(ws, src)}
     event.update(spans=facts["spans_detected"], mappings=facts["mappings"])
@@ -9136,6 +9857,264 @@ def _replace_everywhere(text: str, pairs: list[tuple[str, str]]) -> str:
     return text
 
 
+# ---- 對照紀錄裡已經有的值：同一批的其他檔案（或同一張表的其他格）換過的 ----------
+
+# 往別處推之前要先「長得像它的類別」（見 spreadable）。這些是表格欄裡常見的佔位字與
+# 稱呼，填在人名欄、地址欄時也會被記成那一類，但拿去別的檔換掉只會把內容切爛。
+_PLACEHOLDERS = frozenset({
+    "同上", "同前", "如上", "見上", "上同", "同左", "同右", "不詳", "不明", "未知", "無", "沒有",
+    "略", "免", "空白", "缺", "待補", "待查", "待確認", "未填", "未提供", "不提供", "無資料",
+    "暫無", "本人", "家長", "父", "母", "父親", "母親", "爸爸", "媽媽", "監護人", "學生",
+    "同學", "老師", "個案", "匿名",
+    "n/a", "na", "none", "null", "nil", "tbd", "unknown", "same", "ditto", "-", "--", "x", "?",
+})
+_CJK_CHAR_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
+_NAME_GAPS = re.compile(r"[\s·・‧]+")
+_ROAD_MARK = re.compile("[路街巷弄號段里村鄰]|大道")
+_AREA_MARK = re.compile("[市縣區鄉鎮]")
+_ID_COMPACT = re.compile(r"[A-Z][A-D0-9]\d{8}")
+_DATE_OR_NUMBER = re.compile(r"[\d\s/\-.年月日民國]+")
+_PHONE_KINDS = frozenset({"tw_mobile", "tw_landline"})
+_ID_KINDS = frozenset({"tw_national_id", "tw_arc_id"})
+# 這幾類是一長串數字（統編、護照、卡號、健保卡、出生日期）：至少 6 碼才往外推
+_DIGIT_KINDS = frozenset({"tw_ubn", "passport", "credit_card", "tw_nhi_card", "dob"})
+
+# 人名用「允許清單」判斷，不靠佔位字清單（佔位字寫法太多，「已離職」「見附件」
+# 「休學中」「Guest」「TBA」都曾漏網，2026-12-19 複驗）：
+# - 中文名 2～4 個字，第一個字是常見單姓（detect_rules._SURNAMES），或開頭是下面的
+#   複姓；而且不含這些表示狀態、指示的字。
+# - 英文名要像「名＋姓」：至少兩個字，第一個字是常見英文名、或最後一個字是常見姓氏
+#   （英文姓或中文姓氏拼音）；只有一個字時要是不容易被當成一般單字的常見英文名。
+_COMPOUND_SURNAMES = ("歐陽", "司馬", "司徒", "諸葛", "上官", "東方", "皇甫", "公孫", "慕容",
+                      "夏侯", "令狐", "長孫", "宇文", "尉遲", "范姜", "張簡", "張廖", "端木")
+_STATUS_CHARS = frozenset("已中見附無未請待休假離職停退詳略補缺免空另暫同")
+_NAME_WORD = re.compile(r"[A-Za-z][A-Za-z'\-]*\.?")
+
+
+def _zh_name_like(core: str) -> bool:
+    from .detect_rules import _SURNAMES
+    if not 2 <= len(core) <= 4 or len(_CJK_CHAR_RE.findall(core)) != len(core):
+        return False
+    if any(ch in _STATUS_CHARS for ch in core):
+        return False
+    return core[0] in _SURNAMES or core.startswith(_COMPOUND_SURNAMES)
+
+
+def _en_name_like(flat: str) -> bool:
+    from . import en_names
+    words = flat.split()
+    if not words or not all(_NAME_WORD.fullmatch(w) for w in words):
+        return False
+    shaped = [w.rstrip(".").capitalize() for w in words]
+    noise = en_names.STOP | {w.capitalize() for w in en_names.FIELD_WORDS}
+    if any(w in noise for w in shaped):
+        return False
+    surnames = en_names.TW_SURNAMES | en_names.EN_SURNAMES
+    if len(shaped) == 1:
+        return shaped[0] in en_names.GIVEN and shaped[0] not in en_names.AMBIG
+    return shaped[0] in en_names.GIVEN or shaped[-1].split("-")[0] in surnames
+
+
+def _name_like(flat: str) -> bool:
+    """人名的長相檢查（允許清單式，見上面的說明）。"""
+    if any(ch.isdigit() for ch in flat):
+        return False
+    core = _NAME_GAPS.sub("", flat)
+    if _CJK_CHAR_RE.search(core):
+        return _zh_name_like(core)
+    return _en_name_like(flat)
+
+
+def spreadable(entity: str, value: str) -> bool:
+    """這個已知值可以拿到別的檔（或同一張表的別格）逐字換掉嗎：要先通過它那一類自己的
+    長相檢查。表格是整欄換的，欄裡的佔位字（同上、不詳、無）、學員編號 01、只填了姓的
+    一個字，都會被記成人名或地址；拿去別處換會把「第12週」「家長聯絡方式同上」切爛。
+    不通過的值維持原本的做法：殘留閘門照樣認出，整份拒絕輸出，請人看。
+
+    只推硬識別資料（人名、地址、電話、證號、Email、車牌，以及至少 6 碼的統編、護照、
+    卡號、健保卡、出生日期）。金額、病名、機構名稱這類不往外推。"""
+    flat = fold_width(value).strip()
+    if not flat or flat.casefold() in _PLACEHOLDERS:
+        return False
+    if entity == "person_name":
+        return _name_like(flat)
+    if entity == "address":
+        return bool(_ROAD_MARK.search(flat) and _AREA_MARK.search(flat))
+    if entity in _PHONE_KINDS:
+        digits = phone_key(flat)
+        return (len(digits) in (9, 10) and digits.startswith("0")
+                and not any(ch.isalpha() and ch.isascii() for ch in flat))
+    if entity in _ID_KINDS:
+        return bool(_ID_COMPACT.fullmatch(_ID_SEPARATORS.sub("", flat).upper()))
+    if entity == "email":
+        from .detect_rules import _EMAIL
+        return re.fullmatch(_EMAIL, flat) is not None
+    if entity == "plate_no":
+        from .detect_rules import _PLATE
+        return re.fullmatch(_PLATE, flat.upper()) is not None
+    if entity in _DIGIT_KINDS:
+        return (_DATE_OR_NUMBER.fullmatch(flat) is not None
+                and sum(ch.isdigit() for ch in flat) >= 6)
+    return False
+
+
+# 多短的文字用「逐段查表」找已知值（表格的一格）；更長的（整份文件）改用開頭兩字篩選
+_SHORT_TEXT = 400
+
+
+def _first_owners(records) -> dict[str, tuple[str, str]]:
+    """每個一致代號第一次配給的那筆紀錄 (類別, 原文)。對照表與還原只認這一筆。"""
+    owners: dict[str, tuple[str, str]] = {}
+    for rec in records:
+        if rec.surrogate and LABEL_TOKEN_RE.fullmatch(rec.surrogate):
+            owners.setdefault(rec.surrogate, (rec.entity_type, rec.canonical))
+    return owners
+
+
+class KnownValues:
+    """對照紀錄裡可以往外推的原文值，整理一次、多段文字重複使用。
+
+    一批檔案共用一份對照紀錄，殘留閘門（verify.residual_scan 第②層）拿紀錄裡的
+    每個原文值去逐字比對每個檔的輸出；但每個檔原本只換「自己偵測到」的值。同一串
+    數字在 A 檔是電話（家長電話 0912-…）、在 B 檔長得像版本號、小數或識別碼而沒被
+    認出來，B 檔就會被閘門整份擋下（2026-12-19 回報）。單一檔案裡不會這樣：偵測到
+    一次，全文每個地方都換（_replace_everywhere）。這裡把同一個原則推到整批：一個
+    值在這批任何一個檔被判成個資、建了對照，其他檔裡逐字一樣的地方也換成同一個替身。
+
+    只推一部分紀錄，其餘留給閘門照原本的做法拒絕輸出：
+    - 刻意保留的（替身就是原文）、只換偵測位置的兩字 NER 人名（span_only）、這條
+      路線政策要保留的類別：閘門本來也不逐字找它們。
+    - 長得不像它那一類的值（spreadable）：表格欄裡的佔位字、編號、只填一個字的姓。
+    - 同一個代號的第二種以後的寫法（0912345678 與 0912-345-678 共用 [電話①]）：
+      對照表一個代號只記第一種寫法，換掉第二種寫法，還原時就變成第一種；別的檔裡
+      那串字（例如小數 0.0912345678）還原後就不是原文了。
+
+    比對方式跟閘門第②層相同（純 ASCII 的值用 ascii_boundary_pattern，其他逐字）；
+    整段落在代號或替身裡的不動（跟閘門的 _fully_inside、_residual_count 一致），
+    只碰到代號一部分的也不動，交給閘門判斷，免得把代號切壞。"""
+
+    def __init__(self, store: MapStore, keep_entities: frozenset = frozenset(),
+                 after_id: int = 0):   # 只看編號比這個大的紀錄（0＝全部）
+        records = store.all()
+        owners = _first_owners(records)
+        # 代號以外、真正換過的替身（假名、遮蔽字樣、抖動後的數字…）出現的地方，
+        # 跟代號一樣不能再換。代號由 LABEL_TOKEN_RE 認，不必逐一找；以前把幾千個
+        # 代號也放進來逐一 find，萬列表格要十幾秒（2026-12-19 審查）。
+        self._fakes: dict[str, list[str]] = {}
+        for rec in records:
+            fake = rec.surrogate
+            if fake and fake != rec.canonical and not LABEL_TOKEN_RE.fullmatch(fake):
+                self._fakes.setdefault(fake[:2], []).append(fake)
+        wanted = store.records_after(after_id) if after_id > 0 else records
+        self._patterns: dict[str, re.Pattern] = {}   # ASCII 值的比對式，編譯一次重複用
+        # 兩種索引。表格一格一格掃時紀錄可能有上萬筆，逐筆用 `in` 試每一格太慢：
+        # 短文字（一格）依每種長度逐段查表（_by_form）；長文字（整份文件，只查一次）
+        # 先看開頭兩個字有沒有出現（_by_head），再用 `in` 細比。
+        self._by_form: dict[str, list[MappingRecord]] = {}
+        for rec in wanted:
+            if rec.canonical == rec.surrogate or rec.span_only or rec.entity_type in keep_entities:
+                continue
+            owner = owners.get(rec.surrogate)
+            if owner is not None and owner != (rec.entity_type, rec.canonical):
+                continue
+            for form in sorted({*rec.forms, rec.canonical}):
+                if len(form) >= 2 and spreadable(rec.entity_type, form):
+                    self._by_form.setdefault(form, []).append(rec)
+        self._sizes = sorted({len(form) for form in self._by_form})
+        self._by_head: dict[str, list[str]] = {}
+        for form in self._by_form:
+            self._by_head.setdefault(form[:2], []).append(form)
+
+    def __bool__(self) -> bool:
+        return bool(self._by_form)
+
+    def _candidates(self, text: str) -> list[tuple[str, MappingRecord]]:
+        # 注意：set.intersection(dict) 會把整個 dict 走一遍，上萬筆時很慢，所以逐一查表
+        if len(text) <= _SHORT_TEXT:
+            pieces = {text[i:i + size] for size in self._sizes for i in range(len(text) - size + 1)}
+            forms = {piece for piece in pieces if piece in self._by_form}
+        else:
+            heads = {text[i:i + 2] for i in range(len(text) - 1)}
+            forms = {form for head in heads if head in self._by_head
+                     for form in self._by_head[head] if form in text}
+        return [(form, rec) for form in sorted(forms) for rec in self._by_form[form]]
+
+    def _zones(self, text: str) -> tuple[list, list]:
+        """(代號的位置, 其他替身的位置)。"""
+        labels = [m.span() for m in LABEL_TOKEN_RE.finditer(text)]
+        others: list[tuple[int, int]] = []
+        heads = {text[i:i + 2] for i in range(len(text) - 1)}
+        heads.update(text)   # 一個字的替身也算
+        for head in [h for h in heads if h in self._fakes]:
+            for fake in self._fakes[head]:
+                at = text.find(fake)
+                while at != -1:
+                    others.append((at, at + len(fake)))
+                    at = text.find(fake, at + 1)
+        return labels, others
+
+    def hits(self, text: str) -> list[tuple[Span, MappingRecord]]:
+        """text 裡每一處可以換的已知原文值，附上它的對照紀錄。紀錄的 forms 目前只有
+        canonical 本身，所以交給 apply() 時以 (類別, 原文值) 查得到同一個替身。"""
+        if not self._by_form or not text:
+            return []
+        candidates = self._candidates(text)
+        if not candidates:
+            return []
+        labels, others = self._zones(text)
+        found: list[tuple[Span, MappingRecord]] = []
+        for form, rec in candidates:
+            for lo, hi in self._positions(text, form):
+                if any(a <= lo and hi <= b for a, b in labels + others):
+                    continue   # 整段在代號或替身裡：閘門也不算它
+                if any(lo < b and a < hi for a, b in labels):
+                    continue   # 只碰到代號的一部分：不切壞代號，交給閘門
+                found.append((Span(lo, hi, text[lo:hi], rec.entity_type, 1.0, "mapstore"), rec))
+        return found
+
+    def _positions(self, text: str, form: str):
+        if not form.isascii():
+            return _literal_positions(text, form)
+        pattern = self._patterns.get(form)
+        if pattern is None:
+            # 上萬個號碼時 re 模組自己的快取（512 個）裝不下，每格都要重新編譯
+            pattern = self._patterns[form] = re.compile(ascii_boundary_pattern(form))
+        return (m.span() for m in pattern.finditer(text))
+
+    def spans(self, text: str) -> list[Span]:
+        return [sp for sp, _rec in self.hits(text)]
+
+    def replace(self, text: str, audit_key: bytes | None = None) -> TransformResult:
+        """把 text 裡的已知原文值換成紀錄裡的替身，只換位置、不碰代號與替身。
+        互相重疊時長的優先。不新增任何對照紀錄。"""
+        found = self.hits(text)
+        if not found:
+            return TransformResult(text, [])
+        taken: list[tuple[int, int]] = []
+        edits: list[tuple[int, int, str]] = []
+        used: dict[int, MappingRecord] = {}
+        for sp, rec in sorted(found, key=lambda pair: (pair[0].start - pair[0].end, pair[0].start)):
+            if any(sp.start < b and a < sp.end for a, b in taken):
+                continue
+            taken.append((sp.start, sp.end))
+            edits.append((sp.start, sp.end, rec.surrogate))
+            used.setdefault(id(rec), rec)
+        trail = []
+        for rec in used.values():
+            how = "label" if LABEL_TOKEN_RE.fullmatch(rec.surrogate) else "reuse"
+            trail.append(_audit_entry(rec.entity_type, how, rec.canonical, rec.surrogate, audit_key))
+        return TransformResult(_replace_at_positions(text, edits), trail)
+
+
+def _literal_positions(text: str, form: str):
+    """非 ASCII 的 form 在 text 裡的每一處（可互相重疊），比對方式同殘留閘門的
+    _residual_count（逐字）；ASCII 的值由 KnownValues._positions 用邊界比對式找。"""
+    at = text.find(form)
+    while at != -1:
+        yield at, at + len(form)
+        at = text.find(form, at + 1)
+
+
 # 證號中間的分隔字（空白、點、各種連字號與破折號），比對鍵不看它們。
 _ID_SEPARATORS = re.compile(r"[^0-9A-Za-z]")
 
@@ -9547,7 +10526,37 @@ def residual_scan(output: str, store: MapStore,   # output：要輸出的去識�
                 if sp.confidence >= floor and _outside_codes(sp):
                     found.append(_hit(sp.entity, sp.start, sp.end))
 
-    for entry in records:
+    found += _mapped_hits(output, records, real_codes, keep_entities)
+    return found
+
+
+def mapped_leftovers(output: str, store: MapStore, *, after_id: int = 0,
+                     keep_entities: frozenset = frozenset()) -> list:
+    """只做殘留閘門的②③（對照紀錄的原文與簡稱逐字比對），而且只看編號比 after_id
+    大的紀錄；比對方式、白名單與回報形狀都跟 residual_scan 完全相同。
+
+    一批檔案依序處理：前面的檔過閘門時，後面的檔還沒建立的紀錄沒被檢查過。①（偵
+    測器重掃）不受對照紀錄增加影響（紀錄只會讓白名單變大），所以對 after_id 之後的
+    紀錄補做②③，就等於用最後的對照紀錄重新過一次閘門（lib.batch 用它決定要不要
+    重跑那個檔）。"""
+    records = store.all()
+    real_codes = {r.surrogate for r in records if r.canonical != r.surrogate}
+    fresh = store.records_after(after_id) if after_id > 0 else records
+    return _mapped_hits(output, fresh, real_codes, keep_entities)
+
+
+def _mapped_hits(output: str, entries, real_codes: set, keep_entities) -> list:
+    """residual_scan 的②③：entries 裡每筆紀錄的原文、各種寫法與簡稱，扣掉正當出現
+    在替身裡的次數後，還出現在 output 的就是殘留。"""
+    found: list[dict] = []
+    # 先記下 output 出現過的每一個字與每兩個字：字串要出現，它開頭的一或兩個字一定
+    # 也出現過；再用 `in` 確認整串真的在裡面，才跑下面逐筆的比對。紀錄有好幾千筆時，
+    # 大多數不在這份文字裡，這樣先排除（只加速，判斷結果不變：_residual_count 本來
+    # 就要整串逐字出現才會算到）。9000 列表格攤平、1.8 萬筆紀錄時，閘門從約 30 秒
+    # 降到約 1 秒（2026-12-19 審查量的情境）。
+    pairs = {output[i:i + 2] for i in range(len(output) - 1)}
+    pairs.update(output)
+    for entry in entries:
         if entry.canonical == entry.surrogate or entry.entity_type in keep_entities:
             continue   # 刻意保留的不算殘留
         if entry.span_only:
@@ -9561,6 +10570,8 @@ def residual_scan(output: str, store: MapStore,   # output：要輸出的去識�
         probes = [(f, "mapped-canonical") for f in literal_forms if f]
         probes += [(alias, "short-form") for alias in name_variants(entry.canonical)]
         for form, label in probes:
+            if form[:2] not in pairs or form not in output:
+                continue
             times = _residual_count(output, form, real_codes)
             if times <= 0:
                 continue
@@ -10961,6 +11972,65 @@ def transform_table(
     return out_rows, summary, upgraded
 
 
+def sweep_known_values(
+        headers: list[str],
+        rows: list[list[str]],
+        known,                  # transform.KnownValues：對照紀錄裡已經有的值
+        plans=(),               # 表頭有換到時，一併更新這些 ColumnPlan 的 header
+        summaries=(),           # 以及這些摘要清單裡的 "column"（報告與 JSON 會印）
+) -> tuple[list[str], list[list[str]], list[dict]]:
+    """表頭與每一格再看一次：對照紀錄裡已經換成代號的原文值（同一批前面的檔案，
+    或這張表別的欄換過的），還逐字留在哪一格，就換成同一個代號。
+
+    表格是一格一格處理的：電話欄在第二步才整欄換掉，同一支號碼若在先處理的自由
+    文字欄裡寫成版本號那種樣子（偵測器不認），殘留閘門會在整張表裡認出這個已知
+    原文而拒絕輸出。回傳 (表頭, 資料列, 摘要)；摘要每個有換到的欄一筆，只有欄名、
+    實體種類與換到的格子 cells（[列, 欄]，第 0 列是表頭），沒有原值。哪些值可以這樣
+    推、哪些維持由閘門拒絕，見 transform.KnownValues。"""
+    if not known:
+        return list(headers), [list(line) for line in rows], []
+    touched: dict[int, set] = {}
+    cells: dict[int, list] = {}
+
+    def sweep(value: str, row: int, col: int) -> str:
+        done = known.replace(value)
+        if done.applied:
+            touched.setdefault(col, set()).update(item["entity"] for item in done.applied)
+            cells.setdefault(col, []).append([row, col])
+        return done.text
+
+    new_heads = [sweep(str(title), 0, col) for col, title in enumerate(headers)]
+    new_rows = [[sweep(str(value), row, col) for col, value in enumerate(line)]
+                for row, line in enumerate(rows, start=1)]
+    _rename_columns(headers, new_heads, plans, summaries)
+    summary = [{"column": new_heads[col] if col < len(new_heads) else "",
+                "entity": None, "action": "known-value", "scope": "span",
+                "entities": sorted(kinds), "cells": cells[col]}
+               for col, kinds in sorted(touched.items())]
+    return new_heads, new_rows, summary
+
+
+def known_value_cells(summary: list[dict]) -> list[tuple[int, int]]:
+    """sweep_known_values 摘要裡換到的格子 (列, 欄)，第 0 列是表頭。"""
+    return sorted((row, col) for item in summary if item.get("action") == "known-value"
+                  for row, col in item.get("cells", []))
+
+
+def _rename_columns(old_heads, new_heads, plans, summaries) -> None:
+    """表頭被換掉時，摘要與 ColumnPlan 記的舊表頭也要跟著換，否則報告與 JSON 會把
+    原文印出來。摘要只記表頭文字（有的另記 index），所以依文字對應。"""
+    renamed = {str(old): new for old, new in zip(old_heads, new_heads) if str(old) != new}
+    if not renamed:
+        return
+    for plan in plans:
+        plan.header = renamed.get(plan.header, plan.header)
+    for listing in summaries:
+        for item in listing:
+            title = item.get("column")
+            if title in renamed:
+                item["column"] = renamed[title]
+
+
 @dataclass
 class Sheet:
     """一張工作表。raw 保留原始型別的值（含表頭列）：寫回 xlsx 時沒被換掉的
@@ -11082,6 +12152,1117 @@ def read(path: str) -> str:
 # pipeline 用副檔名決定交給哪個讀取器
 EXTENSIONS = {".txt", ".md", ".markdown"}
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_LIB_READERS_TEXT_MD_PY_8338FB9D91
+
+# deid/assets/deid-installer/app/scripts/tests/test_batch_known_values.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_batch_known_values.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_batch_known_values.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_BATCH_KNOWN_VALUES_PY_D021144DED'
+"""同一批檔案：一個值在任何一個檔被判成個資，整批每個檔裡逐字一樣的地方都換成同一個代號
+（2026-12-19 回報的問題，全部是捏造的假資料）。執行：
+    python3 tests/test_batch_known_values.py
+
+問題：同一串數字在 A 檔是電話（家長電話 0933-271-845），在 B 檔長得像版本號、小數或
+識別碼（v0933-271-845、0.0933271845、item_0933_271_845）所以沒被認出來。A 先 B 後時，
+殘留閘門在 B 的輸出裡認出這個已知原文，整份拒絕輸出；B 先 A 後時 B 不會被拒，但 B 的
+乾淨版留著這串原文。修好之後兩種順序都通過、都換成同一個代號，閘門標準不變。
+
+涵蓋：拖檔版（三種長相、兩種順序）、第二次出現用同一個代號而新的值拿下一號、只處理一個
+檔時行為不變、--with-map 之後用 deid_restore 換回原文、airlock（pipeline）兩種順序、
+表格（同一張表的別欄、跨檔）、Excel 後面的工作表回頭換前面的工作表、Word、視窗版整批。
+
+2026-12-19 審查後補：整欄的佔位字與編號不往外推（審查 1）；換不掉的值（簡稱、一個字）
+兩種順序都由閘門拒絕、工作表先後無關（審查 2）；抖動後的短替身不擋住號碼（審查 3）；
+輸出資料夾寫不進去時不留看起來完成的檔、airlock 重跑被拒／出錯／刪不掉（審查 4）；同名
+不同副檔名的輸出各自唯一（審查 5）；同一支電話的第二種寫法不往外推（審查 6）；每格都有
+候選、上萬筆紀錄的速度（審查 7）；報告列出補換的地方、工作表名稱改名（審查 8）。
+
+複驗後再補：人名欄的狀態字與英文稱呼（已離職、見附件、Guest…）不往外推；報告說明句講
+實際原因；同一支電話多種寫法時六種順序都不外洩；同一個檔放兩次只處理一次；暫存檔名稱
+打不開、上一次中途停止的殘留會被列出提醒（只認本程式取的名稱、不跟捷徑、一個都不刪）；
+輸出資料夾唯讀時（一開始或重跑時）說明是寫不進去；重新處理時這個檔自己認出的值不算
+別的檔認出的，列出的順序照行號。
+"""
+from __future__ import annotations
+
+import contextlib
+import importlib
+import io
+import os
+import re
+import subprocess
+import sys
+import time
+import types
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+for _stream in (sys.stdout, sys.stderr):
+    try:  # Windows 主控台未必是 UTF-8；印不出的字以問號代替
+        _stream.reconfigure(errors="replace", encoding="utf-8")
+    except Exception:  # 沒有 reconfigure 的串流維持原狀
+        pass
+
+SCRIPTS_DIR = str(Path(os.path.abspath(__file__)).parents[1])
+sys.path.insert(0, SCRIPTS_DIR)
+
+# 單獨執行時也不碰本機的資料夾、鑰匙圈與輸出設定（verify_project.sh 已經設好就沿用）
+_ISOLATION = TemporaryDirectory()
+os.environ.setdefault("AIRLOCK_HOME", os.path.join(_ISOLATION.name, "home"))
+os.environ.setdefault("AIRLOCK_KEY_BACKEND", "file")
+os.environ.setdefault("DEID_SETTINGS_FILE", os.path.join(_ISOLATION.name, "settings.json"))
+
+LAUNCHER = os.path.join(SCRIPTS_DIR, "deid_launcher.py")
+RESTORE = os.path.join(SCRIPTS_DIR, "deid_restore.py")
+
+FAILED: list[str] = []
+
+# 捏造的號碼：家長的手機，以及另一支只出現在 B 檔的手機
+PHONE = "0933-271-845"
+PHONE_DIGITS = "0933271845"
+OTHER_PHONE = "0955-618-204"
+RAW = (PHONE, PHONE_DIGITS, "0933_271_845", OTHER_PHONE)
+
+# (標籤, A 檔：電話語境, B 檔：同一串字長得像別的東西)
+LOOKALIKES = [
+    ("version", "家長電話 0933-271-845，請於週五前回電。\n", "安裝檔版本 v0933-271-845 已更新。\n"),
+    ("decimal", "家長手機 0933271845。\n", "誤差值 0.0933271845，在容許範圍內。\n"),
+    ("identifier", "家長電話 0933_271_845。\n", "檔案代號 item_0933_271_845 已歸檔。\n"),
+]
+
+
+def check(label, ok):
+    """一筆檢查印一行 PASS／FAIL；失敗的標籤最後統計。"""
+    print(("PASS " if ok else "FAIL ") + label)
+    if not ok:
+        FAILED.append(label)
+
+
+def write_text(path: str, body: str) -> str:
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(body)
+    return path
+
+
+def slurp(path: str, enc: str = "utf-8") -> str:
+    if not os.path.isfile(path):
+        return ""
+    with open(path, encoding=enc) as handle:
+        return handle.read()
+
+
+def raw_left(text: str) -> list[str]:
+    """text 裡還留著哪幾種原文寫法（只回傳清單長度給報告，不印內容）。"""
+    return [value for value in RAW if value in text]
+
+
+def codes(text: str) -> list[str]:
+    return re.findall(r"\[電話[^\]]{1,4}\]", text)
+
+
+def mod(name: str):
+    return importlib.import_module(name)
+
+
+def launcher_env(base: str) -> dict:
+    env = dict(os.environ)
+    env.update(AIRLOCK_HOME=os.path.join(base, "home"), AIRLOCK_KEY_BACKEND="file",
+               DEID_SETTINGS_FILE=os.path.join(base, "settings.json"), HOME=os.path.join(base, "user"))
+    os.makedirs(env["HOME"], exist_ok=True)
+    return env
+
+
+def run_launcher(base: str, files: list[str], *extra: str):
+    out = os.path.join(base, "out")
+    proc = subprocess.run([sys.executable, LAUNCHER, "-o", out, *extra, *files],
+                          capture_output=True, text=True, env=launcher_env(base),
+                          timeout=600, stdin=subprocess.DEVNULL)
+    return proc, out
+
+
+def clean_of(out: str, stem: str, ext: str = ".txt") -> str:
+    return os.path.join(out, stem + "_去識別化" + ext)
+
+
+# ---------------- 1. 拖檔版：A 先 B 後，三種長相都不再被拒絕 ----------------
+
+def test_launcher_phone_then_lookalike():
+    for label, first, second in LOOKALIKES:
+        with TemporaryDirectory() as base:
+            a = write_text(os.path.join(base, "a.txt"), first)
+            b = write_text(os.path.join(base, "b.txt"), second)
+            proc, out = run_launcher(base, [a, b])
+            ta, tb = slurp(clean_of(out, "a")), slurp(clean_of(out, "b"))
+            check(f"forward-{label}:rc0", proc.returncode == 0)
+            check(f"forward-{label}:done-2", "DONE=2" in proc.stdout and "REFUSED" not in proc.stdout)
+            check(f"forward-{label}:b-written", bool(tb))
+            check(f"forward-{label}:raw-gone", not raw_left(ta + tb))
+            check(f"forward-{label}:same-code", codes(ta) == ["[電話①]"] and codes(tb) == ["[電話①]"])
+            check(f"forward-{label}:streams-clean", not raw_left(proc.stdout + proc.stderr))
+            report = slurp(os.path.join(out, "b_去識別化_報告.txt"))
+            check(f"forward-{label}:b-report-clean", bool(report) and not raw_left(report))
+
+
+# ---------------- 2. B 先 A 後：回頭重跑 B，結果跟順序無關 ----------------
+
+def test_launcher_lookalike_then_phone():
+    for label, first, second in LOOKALIKES:
+        with TemporaryDirectory() as base:
+            a = write_text(os.path.join(base, "a.txt"), first)
+            b = write_text(os.path.join(base, "b.txt"), second)
+            proc, out = run_launcher(base, [b, a])
+            ta, tb = slurp(clean_of(out, "a")), slurp(clean_of(out, "b"))
+            check(f"reverse-{label}:rc0", proc.returncode == 0)
+            check(f"reverse-{label}:done-2", "DONE=2" in proc.stdout and "REFUSED" not in proc.stdout)
+            check(f"reverse-{label}:raw-gone-from-b", bool(tb) and not raw_left(tb))
+            check(f"reverse-{label}:same-code", codes(ta) == ["[電話①]"] and codes(tb) == ["[電話①]"])
+            check(f"reverse-{label}:told-redone", "重新處理：b.txt" in proc.stdout)
+            check(f"reverse-{label}:streams-clean", not raw_left(proc.stdout + proc.stderr))
+
+
+# ---------------- 3. 只處理一個檔：行為不變 ----------------
+
+def test_single_file_unchanged():
+    lookalike_only = "安裝檔版本 v0933-271-845 已更新。\n"
+    both = "家長電話 0933-271-845。安裝檔版本 v0933-271-845 已更新。\n"
+    with TemporaryDirectory() as base:
+        b = write_text(os.path.join(base, "b.txt"), lookalike_only)
+        proc_b, out_b = run_launcher(base, [b])
+        check("single:lookalike-rc0", proc_b.returncode == 0)
+        check("single:lookalike-untouched", slurp(clean_of(out_b, "b")) == lookalike_only)
+        check("single:no-redo-note", "重新處理" not in proc_b.stdout)
+    with TemporaryDirectory() as base:
+        c = write_text(os.path.join(base, "c.txt"), both)
+        proc_c, out_c = run_launcher(base, [c])
+        tc = slurp(clean_of(out_c, "c"))
+        check("single:both-rc0", proc_c.returncode == 0)
+        check("single:both-same-code-everywhere",
+              tc == "家長電話 [電話①]。安裝檔版本 v[電話①] 已更新。\n")
+
+
+# ---------------- 4. 第二次出現用同一個代號，新的值拿下一號 ----------------
+
+def test_second_appearance_same_code():
+    with TemporaryDirectory() as base:
+        a = write_text(os.path.join(base, "a.txt"), "家長電話 0933-271-845。\n")
+        b = write_text(os.path.join(base, "b.txt"),
+                       "導師電話 0955-618-204。安裝檔版本 v0933-271-845。\n")
+        proc, out = run_launcher(base, [a, b])
+        tb = slurp(clean_of(out, "b"))
+        check("codes:rc0", proc.returncode == 0)
+        check("codes:b-new-phone-next-code", "導師電話 [電話②]" in tb)
+        check("codes:b-known-value-first-code", "v[電話①]" in tb)
+        check("codes:raw-gone", bool(tb) and not raw_left(tb))
+
+
+# ---------------- 5. 留對照表、還原：換回來的是原文，逐字相同 ----------------
+
+def _restored_texts(folder: str) -> dict[str, str]:
+    found = {}
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if name.endswith(".txt") and not name.endswith("報告.txt"):
+            found[name.split("_")[0]] = slurp(os.path.join(folder, name))
+    return found
+
+
+def test_restore_round_trip():
+    original_a = "家長電話 0933-271-845，請於週五前回電。\n"
+    original_b = "安裝檔版本 v0933-271-845 已更新。導師電話 0955-618-204。\n"
+    for order in ("ab", "ba"):
+        with TemporaryDirectory() as base:
+            a = write_text(os.path.join(base, "a.txt"), original_a)
+            b = write_text(os.path.join(base, "b.txt"), original_b)
+            maps = os.path.join(base, "maps")
+            files = [a, b] if order == "ab" else [b, a]
+            proc, out = run_launcher(base, files, "--with-map", "--map-dir", maps)
+            check(f"restore-{order}:deid-rc0", proc.returncode == 0)
+            listed = sorted(f for f in os.listdir(maps) if f.endswith(".xlsx")) if os.path.isdir(maps) else []
+            check(f"restore-{order}:one-map", len(listed) == 1)
+            if len(listed) != 1:
+                continue
+            back_dir = os.path.join(base, "back")
+            rr = subprocess.run([sys.executable, RESTORE, clean_of(out, "a"), clean_of(out, "b"),
+                                 "--map", os.path.join(maps, listed[0]), "-o", back_dir],
+                                capture_output=True, text=True, env=launcher_env(base),
+                                timeout=300, stdin=subprocess.DEVNULL)
+            check(f"restore-{order}:restore-rc0", rr.returncode == 0)
+            back = _restored_texts(back_dir)
+            check(f"restore-{order}:a-exact", back.get("a") == original_a)
+            check(f"restore-{order}:b-exact", back.get("b") == original_b)
+
+
+# ---------------- 6. airlock（pipeline）：兩種順序都通過 ----------------
+
+def _pipeline_run(files: list[str]):
+    pipeline, session = mod("lib.pipeline"), mod("lib.session")
+    made = session.create(ttl_days=1)
+    try:
+        ns = types.SimpleNamespace(session=made.id, files=list(files), roster=None, engine=None,
+                                   k_anon_warn_only=True, accept_image_risk=False,
+                                   intake_profile=None)
+        out_sink, err_sink = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out_sink), contextlib.redirect_stderr(err_sink):
+            code = pipeline.run_deid(ns)
+        texts = {name: slurp(made.path("deid", name)) for name in os.listdir(made.path("deid"))}
+        return code, out_sink.getvalue(), err_sink.getvalue(), texts
+    finally:
+        session.purge(made.id)
+
+
+def test_pipeline_both_orders():
+    _label, first, second = LOOKALIKES[0]
+    for order in ("ab", "ba"):
+        with TemporaryDirectory() as base:
+            a = write_text(os.path.join(base, "a.txt"), first)
+            b = write_text(os.path.join(base, "b.txt"), second)
+            code, out, err, texts = _pipeline_run([a, b] if order == "ab" else [b, a])
+            tb = texts.get("b.txt.md", "")
+            check(f"pipeline-{order}:exit0", code == 0)
+            check(f"pipeline-{order}:ok-true", '"ok": true' in out and "RESIDUAL" not in out)
+            check(f"pipeline-{order}:b-replaced", "v[電話①]" in tb)
+            check(f"pipeline-{order}:raw-gone", not raw_left("".join(texts.values())))
+            check(f"pipeline-{order}:streams-clean", not raw_left(out + err))
+
+
+# ---------------- 7. 表格：同一張表的別欄、跨檔 ----------------
+
+def test_table_same_sheet_and_across_files():
+    import csv
+    rows = [["家長", "手機", "備註"],
+            ["甲", PHONE, "安裝檔版本 v0933-271-845"],
+            ["乙", OTHER_PHONE, "無"]]
+    with TemporaryDirectory() as base:
+        table = os.path.join(base, "t.csv")
+        with open(table, "w", encoding="utf-8", newline="") as handle:
+            csv.writer(handle).writerows(rows)
+        proc, out = run_launcher(base, [table])
+        got = slurp(clean_of(out, "t", ".csv"), enc="utf-8-sig")
+        check("table-same:rc0", proc.returncode == 0)
+        check("table-same:note-replaced", "v[電話①]" in got)
+        check("table-same:raw-gone", bool(got) and not raw_left(got))
+    with TemporaryDirectory() as base:
+        a = write_text(os.path.join(base, "a.txt"), "家長電話 0933-271-845。\n")
+        table = os.path.join(base, "t.csv")
+        with open(table, "w", encoding="utf-8", newline="") as handle:
+            csv.writer(handle).writerows([["項目", "說明"], ["安裝", "版本 v0933-271-845"]])
+        proc, out = run_launcher(base, [a, table])
+        got = slurp(clean_of(out, "t", ".csv"), enc="utf-8-sig")
+        check("table-cross:rc0", proc.returncode == 0)
+        check("table-cross:replaced", "v[電話①]" in got and not raw_left(got))
+
+
+# ---------------- 8. Excel：後面的工作表才換掉的值，前面的工作表也換 ----------------
+
+def test_workbook_later_sheet_reaches_earlier_sheet():
+    openpyxl = mod("openpyxl")
+    with TemporaryDirectory() as base:
+        path = os.path.join(base, "w.xlsx")
+        book = openpyxl.Workbook()
+        first = book.active
+        first.title = "說明"
+        first.append(["項目", "說明"])
+        first.append(["安裝", "版本 v0933-271-845"])
+        second = book.create_sheet("聯絡")
+        second.append(["家長", "手機"])
+        second.append(["甲", PHONE])
+        book.save(path)
+        proc, out = run_launcher(base, [path])
+        check("workbook:rc0", proc.returncode == 0)
+        dest = clean_of(out, "w", ".xlsx")
+        if not os.path.isfile(dest):
+            check("workbook:written", False)
+            return
+        cells = []
+        for sheet in openpyxl.load_workbook(dest).worksheets:
+            for line in sheet.iter_rows(values_only=True):
+                cells += ["" if v is None else str(v) for v in line]
+        blob = "\n".join(cells)
+        check("workbook:earlier-sheet-replaced", "版本 v[電話①]" in blob)
+        check("workbook:raw-gone", not raw_left(blob))
+
+
+# ---------------- 9. Word：跟文字檔同一條路 ----------------
+
+def test_docx_after_phone():
+    docx = mod("docx")
+    with TemporaryDirectory() as base:
+        a = write_text(os.path.join(base, "a.txt"), "家長電話 0933-271-845。\n")
+        path = os.path.join(base, "d.docx")
+        doc = docx.Document()
+        doc.add_paragraph("安裝檔版本 v0933-271-845 已更新。")
+        doc.save(path)
+        proc, out = run_launcher(base, [a, path])
+        dest = clean_of(out, "d", ".docx")
+        text = "\n".join(p.text for p in docx.Document(dest).paragraphs) if os.path.isfile(dest) else ""
+        check("docx:rc0", proc.returncode == 0)
+        check("docx:replaced", "v[電話①]" in text and not raw_left(text))
+
+
+# ---------------- 10. 視窗版整批：跟拖檔版同一支 ----------------
+
+def test_gui_batch_redoes_earlier_file():
+    gui, launcher = mod("deid_gui"), mod("deid_launcher")
+    session, policy, scanners = mod("lib.session"), mod("lib.policy"), mod("lib.scanners")
+    _label, first, second = LOOKALIKES[0]
+    with TemporaryDirectory() as base:
+        a = write_text(os.path.join(base, "a.txt"), first)
+        b = write_text(os.path.join(base, "b.txt"), second)
+        folder = os.path.join(base, "out")
+        host = types.SimpleNamespace(_detectors=scanners.build_scanners(None, ner=True),
+                                     _rules=policy.load(), _map_dir_for=lambda run_dir: None)
+        made = session.create(ttl_days=1)
+        try:
+            lines, failed = gui.DeidWindow._run_batch(host, launcher, [b, a], False, made, folder)
+        finally:
+            session.purge(made.id)
+        tb = slurp(clean_of(folder, "b"))
+        check("gui:no-failure", failed is False)
+        check("gui:b-replaced", "v[電話①]" in tb and not raw_left(tb))
+        check("gui:told-redone", any("重新處理：b.txt" in line for line in lines))
+        check("gui:lines-clean", not raw_left("\n".join(lines)))
+
+
+# ---------------- 11. 重跑被拒絕：第一輪的暫存檔收回，別的檔照常放好 ----------------
+
+def _batch_tools():
+    """同一個行程裡跑整批要用的東西：(launcher, session 模組, 政策, 只有規則層的偵測器)。"""
+    launcher = mod("deid_launcher")
+    session, policy, scanners = mod("lib.session"), mod("lib.policy"), mod("lib.scanners")
+    return launcher, session, policy.load(), scanners.build_scanners(None, ner=False)
+
+
+def test_rerun_refused_withdraws_outputs():
+    launcher, session, rules, dets = _batch_tools()
+    mapstore = mod("lib.mapstore")
+    _label, first, second = LOOKALIKES[0]
+    with TemporaryDirectory() as base:
+        a = write_text(os.path.join(base, "a.txt"), first)
+        b = write_text(os.path.join(base, "b.txt"), second)
+        folder = os.path.join(base, "out")
+        made = session.create(ttl_days=1)
+        try:
+            with mapstore.MapStore.open(made) as book:
+                claimed: dict = {}
+                done = [launcher.run_tracked(src, folder, made, dets, rules, book, claimed)
+                        for src in (b, a)]
+                pending = sorted(os.listdir(folder))
+                check("withdraw:first-round-is-pending",
+                      not os.path.exists(clean_of(folder, "b")) and len(pending) == 4
+                      and all(name.endswith(".deid-pending") for name in pending))
+                original = launcher.run_tracked
+
+                def refuse(*_args, **_kw):
+                    raise launcher.LauncherRefusal("這個檔案沒有輸出：b.txt", "RESIDUAL")
+
+                launcher.run_tracked = refuse
+                try:
+                    placed, redone, dropped = launcher.finish_batch(
+                        done, folder, made, dets, rules, book, claimed)
+                finally:
+                    launcher.run_tracked = original
+        finally:
+            session.purge(made.id)
+        check("withdraw:nothing-redone", redone == [])
+        check("withdraw:b-dropped", [os.path.basename(i.key[0]) for i, _w, _t in dropped] == ["b.txt"])
+        check("withdraw:marker", [t for _i, _w, t in dropped] == ["RESIDUAL"])
+        check("withdraw:a-placed", [os.path.basename(i.key[0]) for i in placed] == ["a.txt"])
+        check("withdraw:only-a-on-disk",
+              sorted(os.listdir(folder)) == ["a_去識別化.txt", "a_去識別化_報告.txt"])
+
+
+def test_settle_gives_up_after_rounds():
+    """重跑之後仍然留著（理論上不會發生）：輪數用完就收回，交給呼叫端當成殘留拒絕。"""
+    batch, mapstore, session = mod("lib.batch"), mod("lib.mapstore"), mod("lib.session")
+    made = session.create(ttl_days=1)
+    try:
+        with mapstore.MapStore.open(made) as book:
+            item = batch.Finished("b", book.last_id(), [("版本 v0933-271-845", frozenset())])
+            book.put(mapstore.MappingRecord("tw_mobile", PHONE, [PHONE], "[電話①]"))
+            calls, drops = [], []
+
+            def rerun(it):
+                calls.append(it.key)
+                return batch.Finished(it.key, 0, list(it.seen))   # 什麼都沒換掉
+
+            items = [item]
+            redone, dropped = batch.settle(items, book, rerun, lambda it, left: drops.append(left))
+    finally:
+        session.purge(made.id)
+    check("give-up:rounds", len(calls) == batch.SETTLE_ROUNDS)
+    check("give-up:dropped", dropped == [item] and items == [] and redone == [])
+    check("give-up:hits-without-text", len(drops) == 1 and drops[0]
+          and all(set(hit) == {"entity", "at", "len", "kind", "count"} for hit in drops[0]))
+
+
+# ---------------- 12. 審查 1：整欄的佔位字、編號不往外推，維持閘門拒絕 ----------------
+
+def _write_csv(path: str, rows) -> str:
+    import csv
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        csv.writer(handle).writerows(rows)
+    return path
+
+
+def _both_orders(base, table, other):
+    """兩種順序各跑一次拖檔版，回傳 {順序: (行程, 輸出資料夾)}。"""
+    runs = {}
+    for order in ("table-first", "other-first"):
+        work = os.path.join(base, order)
+        os.makedirs(work)
+        files = [table, other] if order == "table-first" else [other, table]
+        runs[order] = run_launcher(work, files)
+    return runs
+
+
+def test_column_placeholders_not_spread():
+    cases = [
+        ("numbers", [["學員編號", "備註"]] + [[f"{n:02d}", "已到"] for n in range(1, 13)],
+         "12月5日第12週上課，共30人，第05組報告，教室在10樓。\n"),
+        ("placeholders", [["姓名", "戶籍地址", "通訊地址"],
+                          ["王測試", "臺北市中正區測試路1號", "同上"],
+                          ["不詳", "新北市板橋區範例街2號", "同上"]],
+         "會議紀錄：第二案同上，決議不詳者再補。家長意見同上。\n"),
+    ]
+    for label, rows, note in cases:
+        with TemporaryDirectory() as base:
+            table = _write_csv(os.path.join(base, "t.csv"), rows)
+            other = write_text(os.path.join(base, "n.txt"), note)
+            for order, (proc, out) in _both_orders(base, table, other).items():
+                written = slurp(clean_of(out, "n"))
+                check(f"placeholder-{label}-{order}:note-refused", written == "" and "REFUSED=RESIDUAL" in proc.stdout)
+                check(f"placeholder-{label}-{order}:no-code-in-note", "[人名" not in written and "[地址" not in written)
+    with TemporaryDirectory() as base:   # 單一表格：備註裡的「同上」不被換成地址代號
+        table = _write_csv(os.path.join(base, "f.csv"),
+                           [["姓名", "戶籍地址", "通訊地址", "備註"],
+                            ["王測試", "臺北市中正區測試路1號", "同上", "家長聯絡方式同上"],
+                            ["李範例", "新北市板橋區範例街2號", "同上", "無"]])
+        proc, out = run_launcher(base, [table])
+        got = slurp(clean_of(out, "f", ".csv"), enc="utf-8-sig")
+        check("placeholder-single-table:not-replaced", "家長聯絡方式[地址" not in got)
+        check("placeholder-single-table:refused-as-before", got == "" and "REFUSED=RESIDUAL" in proc.stdout)
+
+
+# ---------------- 13. 審查 2：換不掉的值（簡稱、一個字）兩種順序都拒絕 ----------------
+
+def test_unspreadable_values_refused_in_both_orders():
+    cases = [
+        ("short-form", [["姓名", "居住地址"], ["王測試", "測試市"], ["李範例", "範例縣"]],
+         "明天在測試車站集合，搭車到範例山。\n", "測試"),
+        ("one-char", [["姓名", "備註"], ["郝", "已到"], ["李範例", "已到"]],
+         "這次的成果很郝看。\n", "郝"),
+    ]
+    for label, rows, note, raw in cases:
+        with TemporaryDirectory() as base:
+            table = _write_csv(os.path.join(base, "t.csv"), rows)
+            other = write_text(os.path.join(base, "n.txt"), note)
+            for order, (proc, out) in _both_orders(base, table, other).items():
+                written = slurp(clean_of(out, "n"))
+                check(f"unspread-{label}-{order}:refused", written == "" and "REFUSED=RESIDUAL" in proc.stdout)
+                check(f"unspread-{label}-{order}:no-pending-left",
+                      not any(".deid-pending" in name for name in os.listdir(out)))
+
+
+def test_workbook_sheet_order_does_not_matter():
+    openpyxl = mod("openpyxl")
+    for names_first in (True, False):
+        with TemporaryDirectory() as base:
+            path = os.path.join(base, "w.xlsx")
+            book = openpyxl.Workbook()
+            sheets = [("名單", [["姓名", "居住地址"], ["郝", "測試市"], ["李範例", "範例縣"]]),
+                      ("心得", [["項目", "內容"], ["感想", "這次的成果很郝看，測試車站集合。"]])]
+            if not names_first:
+                sheets.reverse()
+            for index, (title, rows) in enumerate(sheets):
+                sheet = book.active if index == 0 else book.create_sheet()
+                sheet.title = title
+                for line in rows:
+                    sheet.append(line)
+            book.save(path)
+            proc, out = run_launcher(base, [path])
+            label = "names-first" if names_first else "names-last"
+            check(f"sheet-order-{label}:refused",
+                  not os.path.exists(clean_of(out, "w", ".xlsx")) and "REFUSED=RESIDUAL" in proc.stdout)
+
+
+# ---------------- 14. 審查 6：同一支電話的第二種寫法不往外推（還原才會逐字相同） ----------------
+
+def test_second_spelling_not_spread():
+    first = "家長電話 0933-271-845，手機 0933271845。\n"
+    # 只有偵測器不認的寫法（小數）。B 自己若也認出 0933271845（例如 v0933271845 沒有
+    # 分隔字照樣算電話），會依原本的別名規則換成同一個代號，那是單檔就有的行為。
+    second = "誤差值 0.0933271845，在容許範圍內。\n"
+    with TemporaryDirectory() as base:
+        a = write_text(os.path.join(base, "a.txt"), first)
+        b = write_text(os.path.join(base, "b.txt"), second)
+        for order in ("ab", "ba"):
+            work = os.path.join(base, order)
+            os.makedirs(work)
+            proc, out = run_launcher(work, [a, b] if order == "ab" else [b, a])
+            check(f"second-spelling-{order}:a-ok", codes(slurp(clean_of(out, "a"))) == ["[電話①]"] * 2)
+            check(f"second-spelling-{order}:b-refused",
+                  slurp(clean_of(out, "b")) == "" and "REFUSED=RESIDUAL" in proc.stdout)
+
+
+# ---------------- 15. 審查 4：輸出資料夾寫不進去時，不留看起來完成的檔 ----------------
+
+def test_unwritable_output_folder():
+    launcher, session, rules, dets = _batch_tools()
+    mapstore = mod("lib.mapstore")
+    zh = mod("lib.messages_zh")
+    _label, first, second = LOOKALIKES[0]
+    with TemporaryDirectory() as base:
+        a = write_text(os.path.join(base, "a.txt"), first)
+        b = write_text(os.path.join(base, "b.txt"), second)
+        folder = os.path.join(base, "out")
+        made = session.create(ttl_days=1)
+        try:
+            with mapstore.MapStore.open(made) as book:
+                claimed: dict = {}
+                done = [launcher.run_tracked(src, folder, made, dets, rules, book, claimed)
+                        for src in (b, a)]
+                os.chmod(folder, 0o555)
+                try:
+                    placed, redone, dropped = launcher.finish_batch(
+                        done, folder, made, dets, rules, book, claimed)
+                finally:
+                    os.chmod(folder, 0o755)
+        finally:
+            session.purge(made.id)
+        names = sorted(os.listdir(folder))
+        whys = "\n".join(why for _i, why, _t in dropped)
+        check("readonly:nothing-placed", placed == [] and redone == [])
+        check("readonly:no-final-names", not any(".deid-pending" not in name for name in names))
+        check("readonly:both-explained", sorted(os.path.basename(i.key[0]) for i, _w, _t in dropped)
+              == ["a.txt", "b.txt"])
+        stale_head = zh.STALE_OUTPUT_KEPT.split("{path}")[0]
+        check("readonly:b-marked-unusable", stale_head in whys
+              and "b_去識別化.txt.deid-pending" in whys)
+        tags = {os.path.basename(i.key[0]): t for i, _w, t in dropped}
+        check("readonly:said-cannot-write", tags == {"a.txt": "CANNOT_WRITE", "b.txt": "CANNOT_WRITE"})
+        rerun_head = zh.REFUSED_RERUN_IO.split("\n")[1][:20]
+        check("readonly:b-rerun-explained", rerun_head in whys and "INTERNAL" not in "".join(tags.values()))
+        why_a = "".join(w for i, w, _t in dropped if i.key[0].endswith("a.txt"))
+        check("readonly:a-pending-not-called-unclean", zh.PENDING_KEPT.split("{path}")[0] in why_a
+              and stale_head not in why_a)
+
+
+def test_launcher_places_outputs_after_batch():
+    _label, first, second = LOOKALIKES[0]
+    with TemporaryDirectory() as base:
+        a = write_text(os.path.join(base, "a.txt"), first)
+        b = write_text(os.path.join(base, "b.txt"), second)
+        proc, out = run_launcher(base, [b, a])
+        lines = proc.stdout.splitlines()
+        done_at = [i for i, line in enumerate(lines) if line.startswith("處理完成：")]
+        redo_at = [i for i, line in enumerate(lines) if line.startswith("重新處理：")]
+        check("done-late:two-done", len(done_at) == 2)
+        check("done-late:redo-next-to-b", bool(redo_at) and lines[redo_at[0] - 3] == "處理完成：b.txt")
+        check("done-late:no-pending-left", sorted(os.listdir(out)) == sorted(
+            ["a_去識別化.txt", "a_去識別化_報告.txt", "b_去識別化.txt", "b_去識別化_報告.txt"]))
+
+
+def _pipeline_with(files, patch=None, remove=None):
+    """跑 airlock 的 run_deid；patch 換掉 pipeline._deid_one_file，remove 換掉 os.remove。"""
+    pipeline, session = mod("lib.pipeline"), mod("lib.session")
+    made = session.create(ttl_days=1)
+    original_one, original_remove = pipeline._deid_one_file, os.remove
+    try:
+        if patch:
+            pipeline._deid_one_file = patch(original_one)
+        if remove:
+            os.remove = remove
+        ns = types.SimpleNamespace(session=made.id, files=list(files), roster=None, engine=None,
+                                   k_anon_warn_only=True, accept_image_risk=False,
+                                   intake_profile=None)
+        out_sink, err_sink = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out_sink), contextlib.redirect_stderr(err_sink):
+            try:
+                code = pipeline.run_deid(ns)
+            except Exception as err:  # noqa: BLE001
+                code = "raised " + type(err).__name__
+        listing = sorted(os.listdir(made.path("deid")))
+        return code, out_sink.getvalue(), listing
+    finally:
+        pipeline._deid_one_file, os.remove = original_one, original_remove
+        session.purge(made.id)
+
+
+def _second_call_of_b(action):
+    def wrap(original):
+        calls = {"b": 0}
+
+        def patched(*args, **kw):
+            if args[10] == "b.txt":
+                calls["b"] += 1
+                if calls["b"] == 2:
+                    return action(args)
+            return original(*args, **kw)
+        return patched
+    return wrap
+
+
+def test_pipeline_withdraw_paths():
+    pipeline = mod("lib.pipeline")
+    _label, first, second = LOOKALIKES[0]
+    with TemporaryDirectory() as base:
+        a = write_text(os.path.join(base, "a.txt"), first)
+        b = write_text(os.path.join(base, "b.txt"), second)
+
+        def refused(args):
+            pipeline._refuse_tagged("b.txt", "RESIDUAL", "模擬重跑被拒")
+            return True
+
+        code, out, listing = _pipeline_with([b, a], patch=_second_call_of_b(refused))
+        check("airlock-refused:exit1", code == 1)
+        check("airlock-refused:b-removed", listing == ["a.txt.md"])
+        check("airlock-refused:json", '"reason": "REFUSED=RESIDUAL"' in out and '"file": "b.txt"' in out)
+
+        def crash(args):
+            raise RuntimeError("模擬重跑時的意外")
+
+        code, out, listing = _pipeline_with([b, a], patch=_second_call_of_b(crash))
+        check("airlock-crash:exit1-no-raise", code == 1)
+        check("airlock-crash:b-removed", listing == ["a.txt.md"])
+        check("airlock-crash:json", '"reason": "REFUSED=INTERNAL"' in out)
+
+        def locked(path, *args, **kw):
+            raise PermissionError(path)
+
+        code, out, listing = _pipeline_with([b, a], patch=_second_call_of_b(refused), remove=locked)
+        check("airlock-locked:exit1", code == 1)
+        check("airlock-locked:stale-reported", '"reason": "REFUSED=STALE_OUTPUT"' in out
+              and '"output":' in out)
+        check("airlock-locked:b-not-in-summary", out.count('"file": "b.txt"') == 2)
+
+
+# ---------------- 16. 審查 5：同名不同副檔名的檔，輸出名稱各自唯一 ----------------
+
+def test_same_stem_outputs_are_unique():
+    with TemporaryDirectory() as base:
+        x_txt = write_text(os.path.join(base, "x.txt"), "家長電話 0933-271-845。\n")
+        x_md = write_text(os.path.join(base, "x.md"), "導師電話 0955-618-204。\n")
+        proc, out = run_launcher(base, [x_txt, x_md])
+        names = sorted(os.listdir(out)) if os.path.isdir(out) else []
+        check("same-stem:rc0", proc.returncode == 0)
+        check("same-stem:four-files", names == sorted(["x_去識別化.txt", "x_去識別化_報告.txt",
+                                                        "x_2_去識別化.md", "x_2_去識別化_報告.txt"]))
+        check("same-stem:own-report", "[電話①]" in slurp(clean_of(out, "x"))
+              and "[電話②]" in slurp(os.path.join(out, "x_2_去識別化.md")))
+    launcher, session, rules, dets = _batch_tools()
+    mapstore = mod("lib.mapstore")
+    with TemporaryDirectory() as base:
+        x_txt = write_text(os.path.join(base, "x.txt"), "安裝檔版本 v0933-271-845 已更新。\n")
+        x_md = write_text(os.path.join(base, "x.md"), "家長電話 0933-271-845，請回電。\n")
+        folder = os.path.join(base, "out")
+        made = session.create(ttl_days=1)
+        try:
+            with mapstore.MapStore.open(made) as book:
+                claimed: dict = {}
+                done = [launcher.run_tracked(src, folder, made, dets, rules, book, claimed)
+                        for src in (x_txt, x_md)]
+                original = launcher.run_tracked
+                launcher.run_tracked = lambda *_a, **_k: (_ for _ in ()).throw(
+                    launcher.LauncherRefusal("這個檔案沒有輸出：x.txt", "RESIDUAL"))
+                try:
+                    placed, _redone, dropped = launcher.finish_batch(
+                        done, folder, made, dets, rules, book, claimed)
+                finally:
+                    launcher.run_tracked = original
+        finally:
+            session.purge(made.id)
+        check("same-stem-withdraw:x-md-kept",
+              sorted(os.listdir(folder)) == sorted(["x_2_去識別化.md", "x_2_去識別化_報告.txt"]))
+    with TemporaryDirectory() as base:   # airlock：x.csv 與 x.xlsx 都會變成 x_deid.csv
+        openpyxl = mod("openpyxl")
+        csv_path = _write_csv(os.path.join(base, "x.csv"), [["項目", "說明"], ["一", "甲"]])
+        xlsx_path = os.path.join(base, "x.xlsx")
+        book = openpyxl.Workbook()
+        book.active.append(["項目", "說明"])
+        book.active.append(["二", "乙"])
+        book.save(xlsx_path)
+        code, out, listing = _pipeline_with([csv_path, xlsx_path])
+        check("airlock-same-stem:unique", code == 0 and listing == ["x_deid.csv", "x_deid_2.csv"])
+
+
+# ---------------- 17. 報告第二段列出補換的地方；工作表名稱也會改 ----------------
+
+def test_report_lists_reused_places():
+    zh = mod("lib.messages_zh")
+    with TemporaryDirectory() as base:
+        a = write_text(os.path.join(base, "a.txt"), "家長電話 0933-271-845。\n")
+        b = write_text(os.path.join(base, "b.txt"), "第一行\n安裝檔版本 v0933-271-845 已更新。\n")
+        table = _write_csv(os.path.join(base, "t.csv"), [["項目", "說明"], ["安裝", "版本 v0933-271-845"]])
+        proc, out = run_launcher(base, [a, b, table])
+        report_b = slurp(os.path.join(out, "b_去識別化_報告.txt"))
+        report_t = slurp(os.path.join(out, "t_去識別化_報告.txt"))
+        check("report:text-intro", zh.REPORT_REVIEW_KNOWN_INTRO in report_b)
+        check("report:text-line", zh.REPORT_REVIEW_LINE.format(label="[電話①]", line=2) in report_b)
+        check("report:table-cells", zh.REPORT_TABLE_KNOWN_CELLS.format(cells="B2") in report_t)
+        check("report:a-not-listed", zh.REPORT_REVIEW_KNOWN_INTRO
+              not in slurp(os.path.join(out, "a_去識別化_報告.txt")))
+
+
+def test_sheet_title_renamed_both_orders():
+    openpyxl = mod("openpyxl")
+    with TemporaryDirectory() as base:
+        path = os.path.join(base, "w.xlsx")
+        book = openpyxl.Workbook()
+        book.active.title = "v0933-271-845"
+        book.active.append(["項目", "內容"])
+        book.active.append(["安裝", "ok"])
+        book.save(path)
+        a = write_text(os.path.join(base, "a.txt"), "家長電話 0933-271-845。\n")
+        for order in ("wb-first", "a-first"):
+            work = os.path.join(base, order)
+            os.makedirs(work)
+            proc, out = run_launcher(work, [path, a] if order == "wb-first" else [a, path])
+            dest = clean_of(out, "w", ".xlsx")
+            titles = openpyxl.load_workbook(dest).sheetnames if os.path.isfile(dest) else []
+            check(f"title-{order}:renamed", titles == ["工作表1"])
+
+
+# ---------------- 18. KnownValues：不碰代號與刻意保留的值，長的優先 ----------------
+
+def test_known_values_rules():
+    transform, mapstore, session = mod("lib.transform"), mod("lib.mapstore"), mod("lib.session")
+    batch, verify = mod("lib.batch"), mod("lib.verify")
+    rec = mapstore.MappingRecord
+    made = session.create(ttl_days=1)
+    try:
+        with mapstore.MapStore.open(made) as book:
+            book.put(rec("tw_mobile", PHONE, [PHONE], "[電話①]"))
+            book.put(rec("tw_mobile", PHONE_DIGITS, [PHONE_DIGITS], "[電話①]"))   # 第二種寫法
+            book.put(rec("org_name", "某某基金會", ["某某基金會"], "某某基金會"))   # keep：替身就是原文
+            book.put(rec("person_name", "志明", ["志明"], "[人名C]", span_only=True))
+            book.put(rec("person_name", "陳明", ["陳明"], "[人名A]"))
+            book.put(rec("person_name", "陳明德", ["陳明德"], "[人名B]"))
+            known = transform.KnownValues(book)
+            done = known.replace("版本 v0933-271-845；某某基金會；志明；陳明；陳明德；[電話①]")
+            check("known:whole-line",
+                  done.text == "版本 v[電話①]；某某基金會；志明；[人名A]；[人名B]；[電話①]")
+            check("known:applied-codes", sorted(e["surrogate"] for e in done.applied)
+                  == ["[人名A]", "[人名B]", "[電話①]"])
+            check("known:no-raw-in-applied", PHONE not in repr(done.applied))
+            check("known:ascii-boundary", known.replace("10933-271-8456").text == "10933-271-8456")
+            check("known:second-spelling-kept", known.replace("v0933271845").text == "v0933271845")
+            placeholders = (("王", "person_name"), ("同上", "address"), ("不詳", "person_name"),
+                            ("01", "person_name"), ("測試市", "address"), ("家長", "person_name"),
+                            ("N/A", "person_name"), ("12345", "tw_ubn"))
+            for serial, (value, kind) in enumerate(placeholders, start=11):
+                book.put(rec(kind, value, [value], f"[地址{serial}]"))
+            text = "王牌；同上；不詳；01；測試市；家長；N/A；12345"
+            check("known:placeholders-untouched", transform.KnownValues(book).replace(text).text == text)
+            for value, kind, ok in (("王小明", "person_name", True), ("林美", "person_name", True),
+                                    ("Kevin Wu", "person_name", True), ("臺北市中正區測試路1號", "address", True),
+                                    ("+886-912-345-678", "tw_mobile", True), ("02-2736-1948", "tw_landline", True),
+                                    ("F129 045 678", "tw_national_id", True), ("x@example.com", "email", True),
+                                    ("1980/05/17", "dob", True), ("糖尿病", "medical_condition", False),
+                                    ("120000", "financial_info", False), ("無資料", "person_name", False),
+                                    # 複驗：人名改成允許清單式的長相檢查
+                                    ("陳小明", "person_name", True), ("歐陽娜娜", "person_name", True),
+                                    ("John Smith", "person_name", True), ("已離職", "person_name", False),
+                                    ("見附件", "person_name", False), ("Guest", "person_name", False),
+                                    ("休學中", "person_name", False), ("請假中", "person_name", False),
+                                    ("Staff", "person_name", False), ("TBA", "person_name", False),
+                                    ("Staff Member", "person_name", False), ("郝大同", "person_name", False)):
+                check(f"known:spreadable-{value}", transform.spreadable(kind, value) is ok)
+            later = transform.KnownValues(book, after_id=book.last_id())
+            check("known:after-id-empty", not later and later.hits("v0933-271-845") == [])
+            kept = transform.KnownValues(book, frozenset({"tw_mobile"}))
+            check("known:keep-entities", kept.replace("v0933-271-845").text == "v0933-271-845")
+    finally:
+        session.purge(made.id)
+    # 審查 3：抖動後的短替身（金額 452 → 345）剛好在號碼中間，也要換掉，跟閘門一致
+    made = session.create(ttl_days=1)
+    try:
+        with mapstore.MapStore.open(made) as book:
+            book.put(rec("financial_info", "452", ["452"], "345"))
+            output = "安裝檔版本 v0912-345-678 已更新。"
+            item = batch.Finished("b", book.last_id(), [(output, frozenset())])
+            book.put(rec("tw_mobile", "0912-345-678", ["0912-345-678"], "[電話①]"))
+            check("jitter:gate-sees-it", bool(verify.residual_scan(output, book)))
+            check("jitter:later-hits-agree", bool(batch.later_hits(item, book)))
+            check("jitter:replaced", transform.KnownValues(book).replace(output).text
+                  == "安裝檔版本 v[電話①] 已更新。")
+            # 原文整段落在別的替身裡（替身剛好含有這個名字）：不動，閘門也不算它
+            book.put(rec("person_name", "林美玲", ["林美玲"], "林美玲同學"))
+            known = transform.KnownValues(book)
+            check("jitter:inside-surrogate-untouched", known.replace("請找林美玲同學").text == "請找林美玲同學"
+                  and not verify.residual_scan("請找林美玲同學", book))
+            check("jitter:outside-surrogate-replaced", known.replace("林美玲來了").text == "林美玲同學來了")
+    finally:
+        session.purge(made.id)
+
+
+# ---------------- 19. 速度：每一格都有候選、對照紀錄上萬筆 ----------------
+
+def test_speed_with_many_candidates():
+    transform, mapstore, session = mod("lib.transform"), mod("lib.mapstore"), mod("lib.session")
+    tabular, batch, verify = mod("lib.readers.tabular"), mod("lib.batch"), mod("lib.verify")
+    count = 9000
+    made = session.create(ttl_days=1)
+    try:
+        with mapstore.MapStore.open(made) as book:
+            for n in range(count):
+                name = "陳測" + chr(0x4e00 + n)
+                book.put(mapstore.MappingRecord("tw_mobile", f"09{n:08d}", [f"09{n:08d}"], f"[電話{n + 1}]"))
+                book.put(mapstore.MappingRecord("person_name", name, [name], f"[人名{n + 1}]"))
+            rows = [[f"[人名{n + 1}]", f"[電話{n + 1}]",
+                     f"版本 v09{(n * 7) % count:08d} 與 陳測{chr(0x4e00 + (n * 3) % count)} 同組"]
+                    for n in range(count)]
+            started = time.perf_counter()
+            _h, out_rows, swept = tabular.sweep_known_values(["姓名", "手機", "備註"], rows,
+                                                             transform.KnownValues(book))
+            sweep_secs = time.perf_counter() - started
+            # 回頭檢查：大表格過閘門之後，後面的檔才建立一筆新紀錄
+            flat = "\n".join(",".join(line) for line in out_rows) + "\n版本 v0955000123"
+            item = batch.Finished("big", book.last_id(), [(flat, frozenset())] * 3)
+            book.put(mapstore.MappingRecord("tw_mobile", "0955000123", ["0955000123"], "[電話9999]"))
+            started = time.perf_counter()
+            hits = batch.later_hits(item, book)
+            later_secs = time.perf_counter() - started
+            started = time.perf_counter()
+            verify.residual_scan(flat, book, ())
+            gate_secs = time.perf_counter() - started
+    finally:
+        session.purge(made.id)
+    print(f"   sweep {sweep_secs:.2f}s, later_hits {later_secs:.2f}s, gate(rules only) {gate_secs:.2f}s")
+    check("speed:every-row-swept", sum(len(item["cells"]) for item in swept) == count
+          and out_rows[5][2] == "版本 v[電話36] 與 [人名16] 同組")
+    check("speed:later-hits-found", len(hits) == 3)
+    check(f"speed:sweep-under-3s ({sweep_secs:.2f}s)", sweep_secs < 3.0)
+    check(f"speed:later-hits-not-slower-than-gate ({later_secs:.2f}s)", later_secs <= max(gate_secs, 1.0))
+
+
+# ---------------- 20. 複驗 1：人名欄的狀態字、英文稱呼不往外推 ----------------
+
+def test_status_words_in_name_column_not_spread():
+    rows = [["姓名", "手機", "備註"], ["王測試", "0912-345-678", "正常"], ["已離職", "0955-618-204", "無"],
+            ["Guest", "0966-123-456", "講者"], ["見附件", "0977-222-333", "略"]]
+    with TemporaryDirectory() as base:
+        table = _write_csv(os.path.join(base, "t.csv"), rows)
+        memo = write_text(os.path.join(base, "n.txt"), "會議紀錄：陳老師已離職，Guest 講者名單見附件。\n")
+        for order, (proc, out) in _both_orders(base, table, memo).items():
+            written = slurp(clean_of(out, "n"))
+            check(f"status-words-{order}:memo-refused", written == "" and "REFUSED=RESIDUAL" in proc.stdout)
+            check(f"status-words-{order}:table-ok", "[電話④]" in slurp(clean_of(out, "t", ".csv"), enc="utf-8-sig"))
+
+
+# ---------------- 21. 複驗 3：同一支電話多種寫法時，不論順序都不外洩 ----------------
+
+def test_multi_spelling_never_leaks_in_any_order():
+    import itertools
+    texts = {"a": "家長電話 0933-271-845，請於週五前回電。\n", "c": "家長手機 0933271845。\n",
+             "b": "誤差值 0.0933271845，在容許範圍內。\n"}
+    with TemporaryDirectory() as base:
+        paths = {k: write_text(os.path.join(base, k + ".txt"), v) for k, v in texts.items()}
+        outcomes = []
+        for perm in itertools.permutations("abc"):
+            work = os.path.join(base, "".join(perm))
+            os.makedirs(work)
+            proc, out = run_launcher(work, [paths[k] for k in perm])
+            written = {k: slurp(clean_of(out, k)) for k in "abc"}
+            outcomes.append("b" if written["b"] else "-")
+            label = "".join(perm)
+            check(f"multi-spelling-{label}:no-raw", not raw_left("".join(written.values())))
+            check(f"multi-spelling-{label}:a-c-written", bool(written["a"]) and bool(written["c"]))
+            check(f"multi-spelling-{label}:b-either-replaced-or-refused",
+                  (written["b"] == "誤差值 0.[電話①]，在容許範圍內。\n")
+                  or (not written["b"] and "REFUSED=RESIDUAL" in proc.stdout))
+        print("   b written in orders:", "".join(outcomes))
+
+
+# ---------------- 22. 複驗 4：同一個檔放兩次只處理一次 ----------------
+
+def test_same_file_twice():
+    _label, first, _second = LOOKALIKES[0]
+    zh = mod("lib.messages_zh")
+    with TemporaryDirectory() as base:
+        a = write_text(os.path.join(base, "a.txt"), first)
+        proc, out = run_launcher(base, [a, os.path.join(base, ".", "a.txt")])
+        check("dup:rc0", proc.returncode == 0)
+        check("dup:done-1", "DONE=1" in proc.stdout and "REFUSED" not in proc.stdout)
+        check("dup:told", zh.BATCH_DUPLICATE.format(name="a.txt") in proc.stdout)
+        check("dup:two-files", sorted(os.listdir(out)) == ["a_去識別化.txt", "a_去識別化_報告.txt"])
+        code, out_json, listing = _pipeline_with([a, a])
+        check("dup-airlock:exit0-one-row", code == 0 and listing == ["a.txt.md"]
+              and out_json.count('"file": "a.txt"') == 1)
+
+
+# ---------------- 23. 暫存檔殘留：只列出本程式取的名稱，一個都不刪 ----------------
+
+def test_leftover_pending_files():
+    zh = mod("lib.messages_zh")
+    _label, first, _second = LOOKALIKES[0]
+    head = zh.LEFTOVER_FOUND.split("{paths}")[0]
+    old_time = time.time() - 3600
+    with TemporaryDirectory() as base:   # 這一批的輸出資料夾（-o）
+        a = write_text(os.path.join(base, "a.txt"), first)
+        out = os.path.join(base, "out")
+        os.makedirs(out)
+        ours = [write_text(os.path.join(out, name), "暫存") for name in (
+            "x_去識別化.txt.deid-pending", "x_去識別化_報告.txt.deid-pending",
+            ".deid-work-abcd1234.png", "x_去識別化.txt.deid-pending.123.abcd1234.tmp")]
+        for path in ours:
+            os.utime(path, (old_time, old_time))
+        user_file = write_text(os.path.join(out, "我的報告.deid-pending"), "使用者自己的檔")
+        os.utime(user_file, (old_time, old_time))
+        outside = write_text(os.path.join(base, "outside.txt"), "輸出資料夾以外的檔")
+        link = os.path.join(out, "z_去識別化.txt.deid-pending")
+        os.symlink(outside, link)
+        folder_like = os.path.join(out, "w_去識別化.txt.deid-pending")
+        os.makedirs(folder_like)
+        proc, _out = run_launcher(base, [a])
+        check("leftover:nothing-deleted", all(os.path.exists(p) for p in ours + [user_file, outside])
+              and os.path.islink(link) and os.path.isdir(folder_like))
+        check("leftover:ours-listed", head in proc.stderr and all(p in proc.stderr for p in ours))
+        check("leftover:others-not-listed", user_file not in proc.stderr and link not in proc.stderr
+              and folder_like not in proc.stderr)
+        check("leftover:batch-ok", proc.returncode == 0 and os.path.isfile(clean_of(out, "a")))
+    with TemporaryDirectory() as base:   # 設了輸出位置：只看日期時間格式的資料夾，不跟捷徑
+        a = write_text(os.path.join(base, "a.txt"), first)
+        parent = os.path.join(base, "outroot", "去識別化")
+        old_run = os.path.join(parent, "2026-01-01_000000")
+        busy_run = os.path.join(parent, "2026-01-01_000000_2")   # 另一批剛建好的空資料夾
+        user_dir = os.path.join(parent, "我的資料夾")
+        far = os.path.join(base, "far")
+        for folder in (old_run, busy_run, user_dir, far):
+            os.makedirs(folder)
+        listed = write_text(os.path.join(old_run, "z_去識別化.docx.deid-pending"), "暫存")
+        hidden = write_text(os.path.join(user_dir, "q_去識別化.txt.deid-pending"), "暫存")
+        beyond = write_text(os.path.join(far, "r_去識別化.txt.deid-pending"), "暫存")
+        os.symlink(far, os.path.join(parent, "2026-01-02_000000"))
+        import json
+        with open(os.path.join(base, "settings.json"), "w", encoding="utf-8") as handle:
+            json.dump({"output_root": os.path.join(base, "outroot")}, handle)
+        proc = subprocess.run([sys.executable, LAUNCHER, a], capture_output=True, text=True,
+                              env=launcher_env(base), timeout=600, stdin=subprocess.DEVNULL)
+        check("leftover-root:rc0", proc.returncode == 0)
+        check("leftover-root:listed-not-deleted", listed in proc.stderr and os.path.exists(listed))
+        check("leftover-root:other-folders-ignored", hidden not in proc.stderr
+              and beyond not in proc.stderr and os.path.exists(hidden) and os.path.exists(beyond))
+        check("leftover-root:folders-kept", all(os.path.isdir(f) for f in (old_run, busy_run, user_dir)))
+    launcher, session, rules, dets = _batch_tools()   # 另一批正在進行：它的暫存檔照列，但不刪
+    mapstore = mod("lib.mapstore")
+    with TemporaryDirectory() as base:
+        a = write_text(os.path.join(base, "a.txt"), first)
+        folder = os.path.join(base, "out")
+        made = session.create(ttl_days=1)
+        try:
+            with mapstore.MapStore.open(made) as book:
+                claimed: dict = {}
+                done = [launcher.run_tracked(a, folder, made, dets, rules, book, claimed)]
+                for name in os.listdir(folder):
+                    os.utime(os.path.join(folder, name), (old_time, old_time))
+                notes = launcher.sweep_leftovers([a], folder)
+                placed, _redone, dropped = launcher.finish_batch(done, folder, made, dets, rules,
+                                                                 book, claimed)
+        finally:
+            session.purge(made.id)
+        check("leftover-race:listed", len(notes) == 1 and sum(line.endswith(".deid-pending") for line in notes[0].splitlines()) == 2)
+        check("leftover-race:first-batch-ok", len(placed) == 1 and dropped == []
+              and sorted(os.listdir(folder)) == ["a_去識別化.txt", "a_去識別化_報告.txt"])
+
+
+# ---------------- 23b. 輸出資料夾一開始就唯讀：說明是寫不進去 ----------------
+
+def test_readonly_output_folder_from_start():
+    zh = mod("lib.messages_zh")
+    _label, first, _second = LOOKALIKES[0]
+    with TemporaryDirectory() as base:
+        a = write_text(os.path.join(base, "a.txt"), first)
+        out = os.path.join(base, "out")
+        os.makedirs(out)
+        os.chmod(out, 0o555)
+        try:
+            proc, _out = run_launcher(base, [a])
+        finally:
+            os.chmod(out, 0o755)
+        check("readonly-start:cannot-write", "REFUSED=CANNOT_WRITE" in proc.stdout
+              and "INTERNAL" not in proc.stdout)
+        check("readonly-start:explained", zh.REFUSED_OUTPUT_NOT_WRITABLE.split("{folder}")[0].split("\n")[-1]
+              in proc.stderr)
+        check("readonly-start:nothing-written", os.listdir(out) == [])
+
+
+# ---------------- 23c. 重新處理時，這個檔自己認出的值不算「別的檔認出的」；照行號列 ----------------
+
+def test_rerun_reports_only_values_from_other_files():
+    zh = mod("lib.messages_zh")
+    b_text = "家長電話 0933-271-845\n安裝檔 v0933-271-845\n另一個版本 v0922-118-336\n"
+    a_text = "緊急聯絡電話 0922-118-336\n"
+    for order in ("ba", "ab"):
+        with TemporaryDirectory() as base:
+            b = write_text(os.path.join(base, "b.txt"), b_text)
+            a = write_text(os.path.join(base, "a.txt"), a_text)
+            proc, out = run_launcher(base, [b, a] if order == "ba" else [a, b])
+            report = slurp(os.path.join(out, "b_去識別化_報告.txt"))
+            other = "[電話②]" if order == "ba" else "[電話①]"
+            own = "[電話①]" if order == "ba" else "[電話②]"
+            check(f"rerun-report-{order}:other-file-listed",
+                  zh.REPORT_REVIEW_LINE.format(label=other, line=3) in report)
+            check(f"rerun-report-{order}:own-value-not-listed",
+                  zh.REPORT_REVIEW_LINE.format(label=own, line=2) not in report)
+    with TemporaryDirectory() as base:   # 列出的順序照行號
+        a = write_text(os.path.join(base, "a.txt"), "電話 0922-118-336，手機 0955-618-204\n")
+        c = write_text(os.path.join(base, "c.txt"), "版本 v0955-618-204\n中間\n版本 v0922-118-336\n")
+        proc, out = run_launcher(base, [a, c])
+        report = slurp(os.path.join(out, "c_去識別化_報告.txt"))
+        first_line = report.find(zh.REPORT_REVIEW_LINE.format(label="[電話②]", line=1))
+        third_line = report.find(zh.REPORT_REVIEW_LINE.format(label="[電話①]", line=3))
+        check("report-order:by-line", 0 <= first_line < third_line)
+
+
+# ---------------- 24. 複驗 2：報告的說明句講實際原因 ----------------
+
+def test_report_reason_wording():
+    zh = mod("lib.messages_zh")
+    check("wording:no-guess", "版本號" not in zh.REPORT_REVIEW_KNOWN_INTRO
+          and "其他檔案已經被認成個資" in zh.REPORT_REVIEW_KNOWN_INTRO)
+    check("wording:table", "其他工作表）已經被認成個資" in zh.REPORT_TABLE_KNOWN_CELLS)
+
+
+if __name__ == "__main__":
+    tests = [
+        test_launcher_phone_then_lookalike,
+        test_launcher_lookalike_then_phone,
+        test_single_file_unchanged,
+        test_second_appearance_same_code,
+        test_restore_round_trip,
+        test_pipeline_both_orders,
+        test_table_same_sheet_and_across_files,
+        test_workbook_later_sheet_reaches_earlier_sheet,
+        test_docx_after_phone,
+        test_gui_batch_redoes_earlier_file,
+        test_rerun_refused_withdraws_outputs,
+        test_settle_gives_up_after_rounds,
+        test_column_placeholders_not_spread,
+        test_unspreadable_values_refused_in_both_orders,
+        test_workbook_sheet_order_does_not_matter,
+        test_second_spelling_not_spread,
+        test_unwritable_output_folder,
+        test_launcher_places_outputs_after_batch,
+        test_pipeline_withdraw_paths,
+        test_same_stem_outputs_are_unique,
+        test_report_lists_reused_places,
+        test_sheet_title_renamed_both_orders,
+        test_known_values_rules,
+        test_speed_with_many_candidates,
+        test_status_words_in_name_column_not_spread,
+        test_multi_spelling_never_leaks_in_any_order,
+        test_same_file_twice,
+        test_leftover_pending_files,
+        test_readonly_output_folder_from_start,
+        test_rerun_reports_only_values_from_other_files,
+        test_report_reason_wording,
+    ]
+    for test in tests:
+        try:
+            test()
+        except Exception as err:  # noqa: BLE001 — 修正前的版本沒有新介面，算失敗、繼續跑下一個
+            check(f"{test.__name__}:raised-{type(err).__name__}", False)
+    print()
+    print("ALL GREEN" if not FAILED else f"FAILED: {len(FAILED)}")
+    sys.exit(1 if FAILED else 0)
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_BATCH_KNOWN_VALUES_PY_D021144DED
 
 # deid/assets/deid-installer/app/scripts/tests/test_detect_rules.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_detect_rules.py")"

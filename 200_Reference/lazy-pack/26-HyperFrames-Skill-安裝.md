@@ -103,8 +103,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.4.0"
-  last-updated: "2026-12-18"
+  version: "0.4.1"
+  last-updated: "2026-12-19"
 ---
 
 # Video Tool Evaluation
@@ -159,6 +159,17 @@ Use exactly these columns:
 | route_id | tool_or_route | status | project_reason | boundary_and_fallback |
 |---|---|---|---|---|
 ```
+
+Write every `route_id` cell as the bare ID: lower case, no backticks, no bold.
+`references/tool-catalog.md` prints the IDs in backticks, so copying a catalog
+row as it is breaks this. The validator matches the cell exactly, and a
+required row written as `` `route-video-creation` `` is skipped without a
+message about its format, then reported under `Missing route IDs` although the
+row is in the file (checked 2026-12-19: one backticked row gave
+`Missing route IDs: route-video-creation`; a file with every ID in backticks
+listed every required ID). When rows you can see are reported missing, check
+their ID cells for backticks first. Optional rows fail the other way, with a
+line-numbered error (below).
 
 Allowed statuses:
 
@@ -1291,7 +1302,7 @@ from `runtimes.md`.
   `gsap-transforms-and-perf.md`, `website/capabilities.md` and `transitions.md` say so;
   `website/step-5-build.md` fetches the published `@hyperframes/shader-transitions`
   browser build matching the CLI version instead of copying from a repo checkout.
-- 2026-12-06 deep audit (upstream `f5b57c46a`, CLI 0.10.15): upstream's `skills/` changes
+- 2026-12-06 deep audit (upstream `f5b57c46a`, CLI checked that day): upstream's `skills/` changes
   since `8eccfd3d3` were merged three-way into the local files (`SKILL.md` rule 5 on
   nested layers, `references/motion.md`, `review.md`, `runtimes.md`, `storyboard.md`;
   `scripts/plugin-cli.mjs` and its test are again byte-identical to upstream, including
@@ -1347,19 +1358,41 @@ from `runtimes.md`.
   `scripts/media-start-basis.test.mjs`：文件有寫，而且快取裡最新的 CLI 仍認得這兩個名稱（上游改名時會先失敗）。
   本技能沒有版本欄位，照慣例只在這裡記日期。
 - 2026-12-19（本機，算圖驗證）：`references/video-spec-handoff.md`〈Photo and footage Scenes〉的 11 個
-  `media.*` 做法，用一份合成素材的 spec 實際算圖一次（CLI 0.10.49），依結果補上：同一檔案的模糊墊底會報
+  `media.*` 做法，用一份合成素材的 spec 實際算圖一次，依結果補上：同一檔案的模糊墊底會報
   `duplicate_media_discovery_risk`（改指向縮小的副本）、`photo-still` 的推移包在 `<img>` 外層、`photo-grid`
   的格內照片不設時間、`before-after` 用照片時標籤不設時間（否則 `timeline_track_too_dense`；用影片時不會，
   lint 不計 `<video>`、`<audio>`）、去背檔沒有聲音（ffprobe 實測）、遮個資的色塊放進放大的外層、出處加
   `data-layout-ignore` 也會躲過 `line_unread`。新增本機測試 `scripts/video-spec-handoff.test.mjs`：文件寫了
   這些警告名稱與實測結果，而且快取裡最新的 CLI 仍認得那些名稱。
-  同日審查後補：`timeline_track_too_dense` 不計影片、聲音、字幕與場景 host（讀 CLI 0.10.49 原始碼）；
+  同日審查後補：`timeline_track_too_dense` 不計影片、聲音、字幕與場景 host（讀當天的 CLI 原始碼）；
   模糊墊底的 ffmpeg 改成寬度一定是偶數的寫法（1366 寬的合成片原寫法 exit 187、新寫法通過）；出處字級寫成
   短邊的 2.6%，結尾那一行要停 2 秒；去背配的 `<audio>` 補 `data-duration`、`data-playback-rate`（0.5 倍實測：
   沒補時原片 1.0 秒的記號在 1.0 秒出現，補了在 2.0 秒）；推移外層加 `position: absolute; inset: 0`（實測：
   沒加時推移從畫面上緣往下長；外層再加 `overflow: hidden` 照片會整個消失）。測試同步加讀 CLI 的豁免名單與字級比例，
   找不到就 skip。複驗後補：字幕不計的範圍照 CLI 的 `CAPTION_CUE_TOKEN` 寫精確（`caption-wrapper` 會計，lint 實測），
   測試逐一比對文件列的字尾和 CLI。
+- 2026-12-19 下午（本機，合成素材實測六項沒試過的做法）：`references/video-spec-handoff.md` 依實測修正：
+  超出原片長度時停在最後一格（lint 報 `video_slot_outlasts_source`），變速曲線 `rate` 在兩點間是等比變化、
+  lint 會跳過有變速曲線的片段；拍點時間在 `beats/<src>.json`（或 `beats <音樂檔> --json`），換成畫面時間要加上
+  音樂的 `data-start` 再減子組合的；拆成連動 `<audio>` 時影片與聲音在同一點一起切，每一對換自己的 `data-link`；
+  工具評估檔的路線 ID 不加反引號；Studio 預覽用 `preview --background --no-open --json`，關掉時只對它回報的 PID；
+  三個 registry 項目（一個區塊、兩個元件）的接法（`hw-callout-circle` 複製、`freeze-frame-dressing` 閃光在掛載長度的 24%、
+  `oversized-cursor` 掛載且動作固定 2.6 秒）。`references/media-local.md`、`references/audio-reactive.md`
+  的拍點時間句同步修正。`scripts/video-spec-handoff.test.mjs` 多 3 項，從 CLI 原始碼核對拍點輸出格式、
+  變速曲線算法與 lint 豁免。
+  同日再審查後修正（每項先用合成素材在暫存專案實跑，或讀當天的 CLI 原始碼）：`timeline split` 的 `t` 改成片段所在組合
+  自己的秒數（場景檔裡是影片時間減 host 的 `data-start`，上限是 host 長度；先用 `--plan --json` 看 `absStart`），
+  測試多 1 項從 CLI 原始碼核對；評估檔驗證腳本的結束碼照實際輸出寫（重複的 `route_id`、寫錯的選填列只印一行、
+  沒有 `ERROR:`，遇到第一個就停）；Studio 預覽等對方用完、或無人值守流程結束前才關，只關 `state` 是 `started`
+  的，以 `preview --stop` 為主、結束 `pid` 為備用；`freeze-frame-dressing` 改成結束前 0.3 秒開始淡出、約 0.06 秒前
+  全清；`oversized-cursor` 離場的 `check` 提示改成「可能出現」，寫明要有取樣時間落在離場那段才會報；拍點換算只在
+  `hyperframes-cli/references/beats.md` 寫完整算法，handoff、`references/media-local.md`、`references/audio-reactive.md`
+  改成一句話加指標，`media-local.md` 的音樂軌辨識改成整個單字比對，並含未靜音的 `<video data-has-audio="true">`。
+  上游檔 `references/film.md` 改正 `bpmConfidence`：只有不加 `--json` 的文字輸出有。可以照抄的
+  `npx hyperframes add` 一律加 `--no-clipboard`（`references/text-effects.md`、`techniques.md`、`css-patterns.md`、
+  `html-in-canvas-patterns.md`、`transitions/catalog.md`、`lottie.md`、`website/step-3-storyboard.md`、
+  `website/capabilities.md`）。說明、測試註解與本檔不再寫 CLI 版本號，只寫日期（`SKILL.md`、
+  `references/remove-background.md`、handoff 與其測試）。
 
 ## Merged former local skills
 
@@ -1419,8 +1452,8 @@ registry name used was checked with the released CLI's `catalog --json` that day
   agent loader), which makes 18 of its cases fail on the extra variables, not on the
   launcher. Run it as `env -u HYPERFRAMES_SKIP_SKILLS -u HYPERFRAMES_NO_TELEMETRY node --test
   scripts/plugin-cli.test.mjs` (46/46 passed on 2026-12-13; the whole `scripts/` folder:
-  83 cases, 78 pass on 2026-12-14 after `media-start-basis.test.mjs` was added; 91 cases, 86 pass
-  on 2026-12-19 after `video-spec-handoff.test.mjs`).
+  83 cases, 78 pass on 2026-12-14 after `media-start-basis.test.mjs` was added; 95 cases, 90 pass
+  on 2026-12-19 with `video-spec-handoff.test.mjs` at 12 cases).
 - 5 more upstream cases scan the whole upstream repo (`packages/cli`, `media-use`) and
   cannot pass in this skills layout; they are expected failures, not regressions.
 AGENT_LAZYPACK_HYPERFRAMES_NOTICE_MD_53337BF7EA
@@ -1481,7 +1514,7 @@ Studio edits the tags you write.
 
 - One scene per sub-composition, short readable ids; the root holds only scene hosts, media and audio.
 - Timed elements are written in the HTML, not made by script, each with a stable `id`.
-- Ids are unique across the whole page（本機）: with a duplicate, a tween acts on whichever element comes first, and neither `lint` nor `check` reports it (CLI 0.10.15, 2026-12-06: a caption line and a card cell were both `c1l`, so the card's start opacity left the first captions half transparent). When a script writes the HTML, give each component kind its own prefix (`cap…`, `card…`, `kw…`) and scan before rendering: any count above 1 in `collections.Counter(re.findall(r'\bid="([^"]+)"', html))` is a bug.
+- Ids are unique across the whole page（本機）: with a duplicate, a tween acts on whichever element comes first, and neither `lint` nor `check` reports it (measured 2026-12-06: a caption line and a card cell were both `c1l`, so the card's start opacity left the first captions half transparent). When a script writes the HTML, give each component kind its own prefix (`cap…`, `card…`, `kw…`) and scan before rendering: any count above 1 in `collections.Counter(re.findall(r'\bid="([^"]+)"', html))` is a bug.
 - Copy, brand colours and swappable media are variables (`data-var-text`, `data-var-src`, `var(--id)`).
 - One kind per track: `data-track-kind="graphics"` on scene and overlay hosts, `captions` on the one host that holds every caption group.
 - Content stays inside the 90% action-safe box, captions and key text inside 80% title-safe; Studio draws the guides, never add them.
@@ -52249,7 +52282,7 @@ var AUDIO_DATA = {
 };
 ```
 
-`bands[0]` 是低音，索引越大越高音；每個頻段各自在整首歌裡正規化到 0–1。只要節拍時間點（不需要頻段）時，改用 `npx hyperframes beats --json`，命中時間要減掉掛載點的 `data-start`。
+`bands[0]` 是低音，索引越大越高音；每個頻段各自在整首歌裡正規化到 0–1。只要節拍時間點（不需要頻段）時，改用 `npx hyperframes beats <音樂檔> --json`（印出 `beatTimes`）；對整個專案跑時時間寫在 `beats/<src>.json` 的 `beats[].time`，`--json` 只印數量、bpm 與路徑。這些是音樂檔裡的秒數，不是場景時間：要照音樂片段在哪裡、用什麼速度播，以及場景上面每一層掛載點換算，完整算法見 `hyperframes-cli/references/beats.md`。
 
 ## 對應方式
 
@@ -52500,7 +52533,7 @@ cat > "{{SYNC_ROOT}}/skills/hyperframes/references/css-patterns.md" <<'AGENT_LAZ
 
 ## 模式對照（2026-11-29 用已發布 CLI 的 `catalog --json` 查過）
 
-| 模式 | 用途 | registry item（`npx hyperframes add <名稱>`） |
+| 模式 | 用途 | registry item（`npx hyperframes add <名稱> --no-clipboard`） |
 | --- | --- | --- |
 | highlight | 字後面掃過一道螢光筆 | `marker-highlight`、`inline-highlight`；逐字字幕版 `caption-highlight` |
 | circle | 手繪橢圓圈住重點詞 | `hw-callout-circle`、`marker-highlight`（circle 筆觸） |
@@ -52626,7 +52659,7 @@ What is specific to HyperFrames, or was measured on shipped films, when one vide
 ## On music
 
 - Library music, HeyGen's included, comes as 15–30 s loops: loop the bed to the film with a 0.4 s fade-in and a 1.5 s fade-out. A track whose opening is a quiet build drains a short film: start from a stronger later section.
-- Trust beat times only on rhythmic stretches; on calm music the tracker invents a metronome, often at double tempo (`npx hyperframes beats` reports `bpmConfidence`). Cut there on phrase and energy changes; `npx hyperframes audio --only sections,onsets,moments --json` finds them.
+- Trust beat times only on rhythmic stretches; on calm music the tracker invents a metronome, often at double tempo (`npx hyperframes beats` without `--json` prints the tracker's confidence, `high`, `low` or `uncertain`, after the bpm; 本機，2026-12-19 實測：`--json` and the beat file do not carry it). Cut there on phrase and energy changes; `npx hyperframes audio --only sections,onsets,moments --json` finds them.
 - A move that must land on a hit starts 40–190 ms early; a reaction starts 0–45 ms after. The hit itself is a 0 ms `tl.set`: easing a hit kills it. Scenes tile the track with no gaps.
 - A word meant to be read holds at least one beat. Any single treatment goes stale after about 6 s: lengthen a section with a hold or a new treatment, never by slowing tweens. On rhythmic sections give footage one clip per strong beat; on calm ones one slow push from 1.0 to 1.08.
 
@@ -53695,7 +53728,7 @@ tl.to(
 
 ## 先從 registry 找現成的 block
 
-| 想要的效果 | registry item（`npx hyperframes add <名稱>`） |
+| 想要的效果 | registry item（`npx hyperframes add <名稱> --no-clipboard`） |
 | --- | --- |
 | 介面放進 3D 手機／筆電 | `vfx-iphone-device`、`macos-tahoe-liquid-glass` |
 | 傳送門、從另一個空間冒出來 | `vfx-portal` |
@@ -53962,7 +53995,7 @@ For a character that walks, gestures or reacts (a mascot, a walk cycle, a jointe
 - **A short cycle is fine.** A 1 s walk cycle with `loop: true` cycles for the whole scene. Move the character across the stage with GSAP `x` only if the cycle walks in place, and match the travel speed to the stride or the feet slide.
 - **License the character.** Use a file the user or their designer made, or one whose license allows redistribution, and say where it came from. Never ship a character ripped from a site.
 
-The `lottie-character-walk` registry block is a working example: a jointed flat character walks in on planted feet, stops, and points at a card that GSAP brings in on the point (`npx hyperframes add lottie-character-walk`).
+The `lottie-character-walk` registry block is a working example: a jointed flat character walks in on planted feet, stops, and points at a card that GSAP brings in on the point (`npx hyperframes add lottie-character-walk --no-clipboard`).
 
 ## Good Uses
 
@@ -54085,7 +54118,7 @@ Local and free (u2net, Apache-2.0; the first run downloads the model). Full guid
 ## Sound
 
 - Match loudness: `npx hyperframes normalize-audio --target <id> --reference <id> --write`, or `--lufs=-16` (the default target; write a negative value with `=`) without a reference. `--write` edits the volume in the HTML.
-- Beat grid: `npx hyperframes beats --json` reads the local music `<audio>` (marked `data-timeline-role="music"`, or an id containing music, bgm or soundtrack) and writes `beats/<path>.json`, which Studio shows as its beat grid. A beat time minus a scene's `data-start` is its time inside that scene.
+- Beat grid: `npx hyperframes beats --json` reads the local music track in `index.html` (marked `data-timeline-role="music"`, or an id with music, bgm or soundtrack as a whole word: `bg-music` counts, `bgm_track` and `music1` do not; an unmuted `<video data-has-audio="true">` marked the same way counts too) and writes `beats/<path>.json`, which Studio shows as its beat grid; the times are under `beats[].time` in that file, and this `--json` prints only the count, bpm and path (`beats <music file> --json` prints them as `beatTimes` and writes nothing). A beat time is seconds into the music file, not scene time: it moves with where and how fast the music clip plays and with every host above the scene; the full conversion is in `hyperframes-cli/references/beats.md`.
 - Where sounds land and how loud: `npx hyperframes audio <file> --json` (onsets, moments, loudness, silence). Keep the default `--quality local`; `--quality best` uploads to HeyGen and may bill.
 - Fades, gain, ducking lanes, effect chains and buses on placed tracks: [mixing.md](mixing.md).
 - Sound effects: the bundled set in this skill's `assets/sfx/` (`manifest.json`, `CREDITS.md`; copy the files you use into the project's `assets/`), then `media-asset-kit` (CC0 Freesound library, `media_kit.py sfx`). Never HeyGen's catalog or Openverse downloads without a `video-tool-evaluation` row.
@@ -54784,7 +54817,7 @@ If a user asks for "the room **without** the person, displayed standalone" (no s
 
 ## Cartoons and leftovers（本機）
 
-Measured on this machine on 2026-12-06 (CLI 0.10.15). There is no bundled script for the colour key; write it for the project from the steps below.
+Measured on this machine on 2026-12-06. There is no bundled script for the colour key; write it for the project from the steps below.
 
 - The model is made for people. On flat cartoon or Q-style art it removes parts of the subject (a whole bicycle), turns faces and white clothes semi-transparent, and leaves a grey halo by the fingers. Do not use it on illustrations.
 - For illustrations, generate the art on one flat background colour (no gradient, no shadow, a margin around the figure, for example `#8A8A8A`), take the median colour of the border, and key by colour: a pixel more than about 50 away from the background is solid; at the edge, alpha is its distance from the background divided by that of the nearby solid pixels, and the colour is un-mixed (solve C = aF + (1−a)B for F), so a dark outline keeps no grey fringe. Keying by colour instead of flood fill also clears enclosed background, such as the gaps between bicycle spokes.
@@ -55399,7 +55432,7 @@ cat > "{{SYNC_ROOT}}/skills/hyperframes/references/techniques.md" <<'AGENT_LAZYP
 
 > 本機短頁（2026-11-29 改寫）：這份原本是上游 `3c7e2f364` 的 13 種動畫技巧長篇（每種附一段範例程式）。上游在 `688229314`（2026-10-21）刪掉它，技巧本身改由 registry 的 component／block 提供可直接裝的實作，原則併進 `motion.md`、`runtimes.md` 與本技能的 GSAP 參考。網站工作流 Step 3 用這張表挑每個 beat 的技巧、Step 5 照「從哪裡開始」去找做法；表裡的名稱都是 2026-11-29 用已發布 CLI 的 `catalog --json` 查過存在的 registry item。
 
-用法：每個 beat 先想清楚它要讓觀眾感覺到什麼，再從表裡挑 2–3 種性格對得上的技巧組合，不要每個 beat 都只用淡入、放大。裝 registry item 用 `npx hyperframes add <名稱>`，裝完讀它的 HTML 改成自己的內容；找不到合適的再自己寫。
+用法：每個 beat 先想清楚它要讓觀眾感覺到什麼，再從表裡挑 2–3 種性格對得上的技巧組合，不要每個 beat 都只用淡入、放大。裝 registry item 用 `npx hyperframes add <名稱> --no-clipboard`，裝完讀它的 HTML 改成自己的內容；找不到合適的再自己寫。
 
 | # | 技巧 | 一句話 | 從哪裡開始 |
 | --- | --- | --- | --- |
@@ -55433,7 +55466,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/references/text-effects.md
 cat > "{{SYNC_ROOT}}/skills/hyperframes/references/text-effects.md" <<'AGENT_LAZYPACK_HYPERFRAMES_REFERENCES_TEXT_EFFECTS_MD_E1AF2F5645'
 # 文字效果名稱（本機短頁）
 
-> 本機短頁（2026-11-29 改寫）：這份原本是上游 `3c7e2f364` 的文字效果參考，列出第三方 `pixel-point/animate-text` 技能的 24 個效果 ID，並教人另外安裝那個技能。上游在 `211e0adbe`（2026-06-14）把它搬走、`688229314`（2026-10-21）刪除。現在其中 13 個效果已是 HyperFrames registry 的 component，可以直接 `npx hyperframes add <ID>`；其餘 11 個沒有對應 item，照名稱描述的動作自己用 GSAP 寫。
+> 本機短頁（2026-11-29 改寫）：這份原本是上游 `3c7e2f364` 的文字效果參考，列出第三方 `pixel-point/animate-text` 技能的 24 個效果 ID，並教人另外安裝那個技能。上游在 `211e0adbe`（2026-06-14）把它搬走、`688229314`（2026-10-21）刪除。現在其中 13 個效果已是 HyperFrames registry 的 component，可以直接 `npx hyperframes add <ID> --no-clipboard`；其餘 11 個沒有對應 item，照名稱描述的動作自己用 GSAP 寫。
 
 本機規則：不要執行 `npx skills add pixel-point/animate-text`（第三方安裝器在這套環境禁用，會繞過 skills 白名單；該 repo 也沒宣告授權）。只用它的效果名稱當分鏡用語，不收它的檔案。
 
@@ -56137,11 +56170,11 @@ How to take over a brief written by `video-spec-builder`. The rule itself is in 
 ## Order of work
 
 1. Read `video-spec.md` whole. Its nine sections are the approved brief: do not interview again, do not write `SPEC.md` or a storyboard that competes with it. `references/story.md`'s three-storyline stop is skipped, because the person already chose.
-2. `TOOL_EVALUATION.md` beside the spec is the plan gate's evaluation. Run `video-tool-evaluation/scripts/validate_tool_evaluation.py` on it; write a new one only when it is missing. Change a row only where the build really differs from it (a voice route dropped, an asset route added) and say so.
+2. `TOOL_EVALUATION.md` beside the spec is the plan gate's evaluation. Run `video-tool-evaluation/scripts/validate_tool_evaluation.py` on it: exit 0 valid, 2 when the file is not there, 1 otherwise. A duplicate `route_id` or a malformed optional row stops the check at the first one in the file and prints only that line, without an `ERROR:` prefix (`Duplicate route_id … on line 81.`, `Line 81: optional route …`): fix it and run again, because the rest of the file was not checked. Every other problem gets its own `ERROR:` line, and all missing IDs share one `Missing route IDs:` line. Write a new evaluation only when the file is missing. In a new one write every route ID bare: the catalog prints them in backticks, and a backticked ID is not read as a typo but reported under `Missing route IDs`. Change a row only where the build really differs from it (a voice route dropped, an asset route added) and say so.
 3. Section 4 names the look. A preset name: copy that preset's YAML from `visual-styles.md` (this skill's root) into `design.md` at the project root, then add a short list of the choices this film makes (see the conflicts below). A custom theme: the spec says `design.md`, and the file is already there. If `frame.md` also exists it wins (`references/look.md`): tell the person before building.
 4. Section 5 lists the material. Check every path under "已有素材" exists before the first HTML. A missing file is a question for the person, not something to draw quietly; when the run is unattended, build with a clearly labelled stand-in and list it in the handoff.
 5. Section 6 is the shot list: one sub-composition per Scene, the Scene's start and end as the host's `data-start` and `data-duration`, the on-screen copy verbatim.
-6. Then the normal loop: `check --json`, `snapshot --review`, `render --quality draft`, `ffprobe`, decoded frames.
+6. Then the normal loop: `check --json`, `snapshot --review`, `render --quality draft`, `ffprobe`, decoded frames. Before the delivery render open the Studio preview (`SKILL.md`〈Preview and handoff〉): `preview --background --json`, plus `--no-open` when unattended. Hand over the `studioUrl` it prints once that URL answers 200 and leave it running while the person edits there. Close it only after they are done with it, or before an unattended run ends, and only when that result's `state` was `started`: `reused` means a server was already running for this project (the person's or an earlier run's), and its `pid` is not yours to end. Close it with `preview --stop` from the project folder (this project's server only); ending the `pid` from the same result is the fallback. Both shut the server and its helper processes down and left `preview --status` at `not-running` (2026-12-19).
 
 ## Where the spec and this skill use different words
 
@@ -56166,30 +56199,30 @@ Section 7 declares one 字/秒 figure, and `video-spec-builder/scripts/check_vid
 
 ## Photo and footage Scenes（本機）
 
-The eleven `media.*` names are layouts from `components-catalog.md`〈實拍與照片〉, built with ordinary media clips. All eleven were built from one synthetic spec and rendered on 2026-12-19 (CLI 0.10.49): in and out points, speeds, kept, muted and lowered sound and the freeze's continuity came out as written; the warnings and measured notes below come from that run. What every one of them uses (`references/format.md`〈Adding media〉〈Attributes you'll use most〉〈Linked clips〉, `references/motion.md`〈The right mechanism〉, `references/mixing.md`):
+The eleven `media.*` names are layouts from `components-catalog.md`〈實拍與照片〉, built with ordinary media clips. All eleven were built from one synthetic spec and rendered on 2026-12-19: in and out points, speeds, kept, muted and lowered sound and the freeze's continuity came out as written; the warnings and measured notes below come from that run. A second run the same day rendered constant speeds, a speed ramp, photos cut on beats, sound split into linked pieces and three registry items (`hw-callout-circle`, `freeze-frame-dressing`, `oversized-cursor`); its findings are folded in below. What every one of them uses (`references/format.md`〈Adding media〉〈Attributes you'll use most〉〈Linked clips〉, `references/motion.md`〈The right mechanism〉, `references/mixing.md`):
 
 - **The clip.** `<video>` or `<img>` with `id`, `class="clip"`, `data-start`, `data-duration`, `data-track-index`, `src="assets/…"`. In a scene file with a non-zero `data-start`, add `data-hf-media-start-basis="local"`.
-- **In and out.** 入點 is `data-media-start` (seconds into the source); the Scene's slot is `data-duration`. With a speed other than 1, the source used is the duration times the speed (0.8× for 4.5 s uses 3.6 s of source). Keep in-point plus that length inside the file's `ffprobe` length, or the clip ends in black (`references/overlays.md`〈Timing〉).
-- **Speed.** A constant speed is `data-playback-rate` (0.1–10); a ramp is a `rate` lane in `data-automation`. Speech stays within 0.85–1.15.
+- **In and out.** 入點 is `data-media-start` (seconds into the source); the Scene's slot is `data-duration`. At a constant speed the source used is the duration times the speed (0.8× for 4.5 s uses 3.6 s of source; at 2× and 0.5× the burnt-in source clock read exactly that). Keep in-point plus that length inside the file's `ffprobe` length: past the file's end the clip holds its last frame for the rest of the slot, and lint warns `video_slot_outlasts_source`. Lint skips any clip with a `rate` lane, so work a ramp's source length out yourself (next point).
+- **Speed.** A constant speed is `data-playback-rate` (0.1–10, pitch kept: 300 and 400 Hz tones at 0.5× stayed 300 and 400 Hz and lasted twice as long); a ramp is a `rate` lane in `data-automation`, which wins over a `data-playback-rate` on the same element. Between two points the lane changes speed by a constant ratio, not a constant step, so a ramp uses less source than a straight line would: T seconds from speed a to speed b use T × (b − a) ÷ ln(b ÷ a) seconds of source (1× → 3× over 4 s used 7.3 s, not 8). Speech stays within 0.85–1.15 (a voice at 1.1× went from 8.88 s to 8.08 s).
 - **Source sound.** 保留: `data-has-audio="true"` (and `data-volume`). 靜音: `muted`. 壓低: a `volume` lane in `data-automation` on that element, `t` in clip seconds, at the times the spec gives; when the sound needs its own track or effects, detach it into a linked `<audio>` that shares `data-link`, `data-sync-origin`, `data-start`, `data-duration`, `data-media-start` and `data-playback-rate`.
 - **Framing.** Canvas-sized with `object-fit: contain`, which keeps the spec's default of the whole source in frame. Fill the rest with a ground colour from the theme, or with a second muted copy of the same clip behind it at the same `data-start`, `data-media-start` and `data-playback-rate`, enlarged and blurred through `npx hyperframes media-treatment` (blur, never a CSS filter: contract 11). Point that copy at a smaller copy of the file (`ffmpeg -i in.mp4 -vf "scale='trunc(iw/8)*2':-2" -an -g <fps> fill.mp4`; the width stays even, where `iw/4` stops a 1366-wide source with exit 187): the same `src` at the same `data-start` and `data-duration` warns `duplicate_media_discovery_risk`, because lint compares only tag, `src`, `data-start` and `data-duration`. Both forms rendered the same; the small copy keeps the check clean and decodes faster under the blur. `object-fit: cover` or a crop only where the spec says the person asked.
 - **Look.** Grades, darkening and grain go through `media-treatment` (`references/media-local.md`〈Grade and style footage and images〉).
 - **Seeking.** Footage with keyframes more than about 1 s apart freezes on seek: re-encode with `-g <fps>` first (`references/overlays.md`〈Pitfalls〉).
-- **Too many clips in one file.** More than 3 timed elements in one file warns `timeline_track_too_dense`, whatever their lanes (`references/overlays.md`〈Pitfalls〉). Lint counts every element with `data-start` except `<video>`, `<audio>`, caption cues (a class or id that is exactly `caption` or `subtitle`, `caption-` + `group`/`word`/`line`/`block`/`cue`/`text`, `subtitle-` + `group`/`line`/`cue`/`text`, with `_` also in place of `-`, or any name starting `cg-`; `caption-wrapper` and other names do count) and scene hosts: those are not counted (CLI 0.10.49 source), so photos, text and shapes are what fill the three. A `media.photo-sequence` of several photos or a `media.footage-callout` with several callouts reaches that quickly. Split the Scene into several sub-compositions of at most three timed elements each, mounted from the root back to back so their hosts' `data-start` and `data-duration` together cover the Scene's time, and put the callouts in an overlay sub-composition with a transparent root on the next lane above the footage (`references/format.md`〈Lanes〉, `references/overlays.md`〈Pitfalls〉); where a split would break one continuous move, keep it and list the warning as weighed in the handoff.
+- **Too many clips in one file.** More than 3 timed elements in one file warns `timeline_track_too_dense`, whatever their lanes (`references/overlays.md`〈Pitfalls〉). Lint counts every element with `data-start` except `<video>`, `<audio>`, caption cues (a class or id that is exactly `caption` or `subtitle`, `caption-` + `group`/`word`/`line`/`block`/`cue`/`text`, `subtitle-` + `group`/`line`/`cue`/`text`, with `_` also in place of `-`, or any name starting `cg-`; `caption-wrapper` and other names do count) and scene hosts: those are not counted (CLI source read on 2026-12-19), so photos, text and shapes are what fill the three. A `media.photo-sequence` of several photos or a `media.footage-callout` with several callouts reaches that quickly. Split the Scene into several sub-compositions of at most three timed elements each, mounted from the root back to back so their hosts' `data-start` and `data-duration` together cover the Scene's time, and put the callouts in an overlay sub-composition with a transparent root on the next lane above the footage (`references/format.md`〈Lanes〉, `references/overlays.md`〈Pitfalls〉); where a split would break one continuous move, keep it and list the warning as weighed in the handoff.
 - **Missing files.** A path the spec marks as still to search or 入出點渲染前選 is not on disk yet: download only through the route `TOOL_EVALUATION.md` selected and after the person agreed, pick the in and out to the Scene's length and speed, and write the source seconds back into 素材依賴.
 
 | Component | How to build it |
 | --- | --- |
-| `media.footage-clip` | One `<video>` per segment; up to four segments back to back on one lane inside the Scene, each with its own `data-media-start`. |
+| `media.footage-clip` | One `<video>` per segment; up to four segments back to back on one lane inside the Scene, each with its own `data-media-start`. With the sound detached, each segment is a muted `<video>` and its `<audio>` with the same four timing attributes and a `data-link` of their own (`lk-1`, `lk-2`, …); every piece keeps the source's single `data-sync-origin`. `npx hyperframes timeline split <ref> <t>` cuts only the element named. `t` is in seconds of the composition the clip sits in, not of the film: in a Scene file that is film time minus the host's `data-start`, and it can be no larger than the host's `data-duration` (with the host at `data-start="2"` and `#v1` a 4 s clip from the Scene's 0 s, `split '#v1' 3` cut at film 5 s, while `5` was refused as outside the clip; past the host's length the refusal says outside the composition duration instead). Run it with `--plan --json` first and check the new piece's `absStart`, its film time. The split leaves both halves on the old `data-link`: split the `<video>` and its `<audio>` at the same time, then give each later pair a new link id, or lint warns `linked_clips_out_of_sync`. A voice on its own splits the same way, `data-start` and `data-media-start` moving together. Measured across two seams: the sound matched the source to the sample and the picture ran on frame by frame. |
 | `media.photo-still` | One `<img>` with an explicit `data-duration` (an `<img>` without one lasts 3 s). Push or pan by tweening `scale` and `x`/`y` on an untimed wrapper `<div>` around the `<img>` (an `<img>` holds no children), styled `position: absolute; inset: 0` so it fills the frame. A static wrapper around an absolutely placed `<img>` has no height: the push then grows down from the top edge, and with `overflow: hidden` on that wrapper the photo disappears (both measured, at the shot's first and last second). Push only on that wrapper, never on the timed element and never two transform tweens on one element (`references/motion-principles.md`). A calm push is about 1.0 → 1.08 over the shot (`references/film.md`). Start the crop wide enough that faces and heads stay in frame for the whole move (`references/local-workflows.md`). |
-| `media.photo-sequence` | One `<img>` clip per photo, consecutive `data-start` values. To cut on the music, `npx hyperframes beats --json` gives beat times; a beat minus the Scene's `data-start` is its time inside the Scene. Mixed aspect ratios: `contain` plus the fill above. |
+| `media.photo-sequence` | One `<img>` clip per photo, consecutive `data-start` values. To cut on the music: `npx hyperframes beats <music file> --json` prints `beatTimes`. Run on the project instead (the music `<audio>` in `index.html`, marked `data-timeline-role="music"`), `beats` writes `beats/<src>.json` with the times under `beats[].time` (Studio draws them as its beat grid), and its `--json` holds only the count, bpm and that path, no times. Both give seconds in the music file, not scene time: shift them by where and how fast the music clip plays and by every host above the photo (once the Scene is split into parts of three photos, each part counts from its own host); the full conversion is in `hyperframes-cli/references/beats.md`. Measured: every cut showed on the first frame at or after its beat, within one frame of the kick. Mixed aspect ratios: `contain` plus the fill above. |
 | `media.photo-grid` | One `<img>` per cell inside a layout wrapper; size each cell to its photo's aspect or use `contain`. `cover` crops (`references/overlays.md`), so only with the person's recorded yes. Stagger entrances on the wrappers. The cells share the Scene's slot, so leave their `<img>`s untimed (no `class="clip"`; the host times the Scene): four timed `<img>`s in one file warn `timeline_track_too_dense`, and a grid cannot be split in time. |
 | `media.before-after` | The two media at the same size and position, the "after" above; reveal it by tweening `clip-path` or a mask on an inner wrapper (source time is untouched). Two videos share `data-start` and keep their own `data-media-start`. Labels are text faded in on the Scene's timeline. With two photos, two timed labels bring the file to four timed elements and `timeline_track_too_dense`, so leave the labels untimed there; with two videos they do not, because `<video>` is not counted. |
 | `media.pip` | The main source full frame; the speaker in the picture-in-picture rectangle for that canvas and source aspect, 28 px from the edges (`references/overlays.md`〈Where the video sits〉), sized to the speaker clip's aspect. Move or resize it only with transforms on a wrapper, in a gap between cards. As an overlay sub-composition its root is transparent. The voice usually comes from the speaker clip (`data-has-audio="true"`); the main source is `muted` unless the spec keeps its sound. |
 | `media.speaker-cutout` | `npx hyperframes remove-background <in> -o cutout.webm` (local, `references/remove-background.md`), placed over the new background; `--quality best` when it sits over its own source; text behind the person with `--background-output plate.webm`, both clips at the same `data-start` and `data-media-start`. Fade it through an untimed wrapper (the runtime forces `opacity: 1` on a timed clip). The cutout has no sound (`ffprobe` lists one VP9 stream), so its `<video>` is `muted` and the voice comes from an `<audio>` whose `src` is the original file, with the cutout's `data-start`, `data-duration`, `data-media-start` and `data-playback-rate` (as for linked clips); an `<audio>` of an `.mp4` plays that file's sound. Without the rate the voice drifts: with the cutout at 0.5×, a mark at source 1.0 s was heard at 1.0 s instead of 2.0 s. Not for cartoon or drawn characters (`references/remove-background.md`〈Cartoons and leftovers（本機）〉). |
-| `media.screen-recording` | A `muted` `<video>` (keep its sound only when the spec says). Each zoom in the spec's list is a `scale` plus `x`/`y` tween on a wrapper (`references/motion.md`〈The right mechanism〉), held, then back to full frame. Cursor or click emphasis is a timed overlay. `media-treatment` treats the whole element and cannot blur one region, so a private area is covered by an opaque shape inside the zoom wrapper, which then follows every zoom, or the person supplies a redacted recording. |
-| `media.footage-callout` | The `<video>` as in footage-clip, with each callout as a timed element above it at the spec's time. A guessed point misses by 16–24% of the frame: export the frame at that time and find the point with `scripts/locate.mjs`, then confirm with `npx hyperframes snapshot --at <t>` (`references/film.md`). A moving subject: locate it at a few times and tween the callout between them. Search the registry for callout or arrow blocks before drawing one. |
-| `media.freeze-frame` | `references/motion.md`: a freeze mid-source needs a still exported first and placed as its own clip. Play the `<video>` up to the 定格 time, place an `<img>` of that source frame for the hold, and, if the spec continues, a second `<video>` with `data-media-start` at that time. Annotations on the still as in footage-callout. |
+| `media.screen-recording` | A `muted` `<video>` (keep its sound only when the spec says). Each zoom in the spec's list is a `scale` plus `x`/`y` tween on a wrapper (`references/motion.md`〈The right mechanism〉), held, then back to full frame. Cursor or click emphasis is a timed overlay; registry `oversized-cursor` is one. It is a component mounted like a block (host `id` and `data-composition-id` both `oversized-cursor`, `data-composition-src="compositions/components/oversized-cursor.html"`), with `target_x`/`target_y` (percent of the host's box, the whole frame for a full-frame host) and `click_label` in the host's `data-variable-values`. It draws and clicks its own button at that point, labelled at 19 px on a 1080p frame (`text_below_floor`); over a recording that already shows the control, add `#root .oc-target { opacity: 0; }` to the installed copy so only the pointer lands. Its moves follow a fixed 2.6 s plan whatever the host's `data-duration` (in a 3 s slot the pointer left at 2.2 s); for another length change the `"2.6"` fallback in its script, since the `data-duration` on its `#root` and the `data-composition-duration` on its `<html>` changed nothing. From 0.4 s before that plan ends until the host ends, the pointer is leaving or already below the frame, and `check` reports `escaped_container` on `#oc-cursor` only when one of its layout sample times falls in that stretch. Its level depends on how it was caught (CLI source and three runs, 2026-12-19): caught by a single mid-film sample it is info; caught by two or more samples, or on the film's last frame with the pointer already gone, it stays a warning (a 3 s film with the host at 0–3 s, and a 10 s film with the host at 7–10 s, both warned; a host at 6.6–9.6 s in a 10 s film gave one info). `panel_out_of_canvas` on its SVG appears only when a sample lands while the pointer is crossing the frame edge (info, once, in the 3 s run). Weigh them when they appear; a host ending with the film is the usual way to get the warning. `media-treatment` treats the whole element and cannot blur one region, so a private area is covered by an opaque shape inside the zoom wrapper, which then follows every zoom, or the person supplies a redacted recording. |
+| `media.footage-callout` | The `<video>` as in footage-clip, with each callout as a timed element above it at the spec's time. A guessed point misses by 16–24% of the frame: export the frame at that time and find the point with `scripts/locate.mjs`, then confirm with `npx hyperframes snapshot --at <t>` (`references/film.md`). A moving subject: locate it at a few times and tween the callout between them. Search the registry for callout or arrow blocks before drawing one. `hw-callout-circle` (a hand-drawn ring with a connector and label) is a component: copy its `.hw-callout` rules and `@font-face`, the wrapper stack (boil, deform, connector layer, pop) and every helper in its script into the overlay file, size the wrapper around the point, then call `hwCalloutBuild`, `hwCalloutOn(tl, "#id", t)` and `hwCalloutOff` on that file's timeline. The wrapper is untimed, so it takes no density slot, but the copied helpers put the file past lint's length limit (`composition_file_too_large`, weighed). Its label face, Caveat in `assets/fonts/`, is Latin only: a Chinese label needs a Chinese font file (`references/format.md`〈Fonts〉). |
+| `media.freeze-frame` | `references/motion.md`: a freeze mid-source needs a still exported first and placed as its own clip. Play the `<video>` up to the 定格 time, place an `<img>` of that source frame for the hold, and, if the spec continues, a second `<video>` with `data-media-start` at that time. Annotations on the still as in footage-callout. Registry `freeze-frame-dressing` (a block) adds a white flash, a paper tint and two strips of tape as a transparent overlay on the lane above the still. Its flash fires at 24% of its host's `data-duration`; the paper and tape start a 0.24 s fade 0.3 s before the host ends and are fully clear about 0.06 s before it (in a host shorter than about 1.3 s the fade starts 0.7 s after the flash instead). So start the host at the freeze time minus 0.24 × its length: a 2.5 s host at 4.4 s flashed at 5.0 s for a freeze at 5.0 s, began fading at 6.6 s and had cleared by 6.84 s, before the host ended at 6.9 s and the footage resumed at 7.0 s. The snippet `add` prints has no `id`, `data-start` or `data-track-index`: add them, the `id` equal to its `data-composition-id`, or lint warns `studio_missing_editable_id`. |
 | `media.archival-footage` | Build the footage as its partner component says (alone it is a footage clip). Add the 出處 line as a timed text element in small type on a soft dark backing, marked `data-layout-ignore` so the type floor in `check` skips it (the imagery-credit pattern in `references/film.md`〈Maps and real places〉). That also hides the credit from `line_unread`: when the film ends on this Scene, `check` names the last line before it as the closing line. Weigh that warning, or set the credit at the type floor or above without `data-layout-ignore`, which clears both: the floor is 2.6% of the canvas's short side, rounded (28 px at 1080, 56 px at 2160). A credit that is then the film's last line stays on screen at least 2 s (about 0.5 s plus 0.3 s a word), or `line_unread` names it instead. Keep the source page, author and licence note beside the downloaded file, and never crop out a watermark or logo. |
 
 ## Conflicts seen on the first run
@@ -56339,7 +56372,7 @@ cat > "{{SYNC_ROOT}}/skills/hyperframes/references/transitions/catalog.md" <<'AG
 | Blur | blur through、directional blur | `transitions-blur` |
 | Destruction | page burn | `transitions-destruction` |
 
-用法：`npx hyperframes catalog --tag transition --json` 看全部轉場類 item（還有 `whip-pan-cut`、`iris-reveal`、`match-cut` 等單一轉場 component），挑一類 `npx hyperframes add transitions-<類別>`，打開裝進來的 `compositions/transitions-<類別>.html` 找需要的那一段 tween，搬進自己的場景後把示範檔移到垃圾桶（它是整支示範片，不要掛進主片；2026-11-29 實測沒掛載時 lint 不報，但留著容易被誤掛）。
+用法：`npx hyperframes catalog --tag transition --json` 看全部轉場類 item（還有 `whip-pan-cut`、`iris-reveal`、`match-cut` 等單一轉場 component），挑一類 `npx hyperframes add transitions-<類別> --no-clipboard`，打開裝進來的 `compositions/transitions-<類別>.html` 找需要的那一段 tween，搬進自己的場景後把示範檔移到垃圾桶（它是整支示範片，不要掛進主片；2026-11-29 實測沒掛載時 lint 不報，但留著容易被誤掛）。
 
 ## 搬程式時要守的事（本機整理自舊範例的踩坑）
 
@@ -56993,7 +57026,7 @@ You can also **write custom GLSL shaders from scratch** — any fragment shader 
 
 ## 4. CSS scene transitions (30+ named patterns)
 
-本機：code for each category is now the registry showcase block `transitions-<category>` (`npx hyperframes add transitions-push` etc.); `../transitions/catalog.md` maps categories to blocks and keeps the porting gotchas. All GSAP-driven, none mixable with shader transitions in same composition.
+本機：code for each category is now the registry showcase block `transitions-<category>` (`npx hyperframes add transitions-push --no-clipboard` etc.); `../transitions/catalog.md` maps categories to blocks and keeps the porting gotchas. All GSAP-driven, none mixable with shader transitions in same composition.
 
 ### By category
 
@@ -57274,7 +57307,7 @@ window.addEventListener("hf-seek", (e) => {
 
 warm-grain, play-mode, swiss-grid, vignelli, decision-tree, kinetic-type, product-promo, nyt-graph
 
-Install: `npx hyperframes add <name>` for blocks/components, `hyperframes init <dir> --example <name>` for examples.
+Install: `npx hyperframes add <name> --no-clipboard` for blocks/components, `hyperframes init <dir> --example <name>` for examples.
 
 ---
 
@@ -58294,7 +58327,7 @@ ls registry/blocks/ 2>/dev/null | grep vfx || echo "No VFX blocks installed"
 npx hyperframes catalog --type block 2>/dev/null | head -40
 ```
 
-There might be VFX blocks available (vfx-liquid-glass, vfx-iphone-device, vfx-shatter, vfx-portal, etc.), use them for hero treatments instead of basic perspective tilt. You need to install any you want with `npx hyperframes add <name>`. Don't use too many shaders — maximum 2 per video unless user wants differently.
+There might be VFX blocks available (vfx-liquid-glass, vfx-iphone-device, vfx-shatter, vfx-portal, etc.), use them for hero treatments instead of basic perspective tilt. You need to install any you want with `npx hyperframes add <name> --no-clipboard`. Don't use too many shaders — maximum 2 per video unless user wants differently.
 
 **Shader transitions — block name ≠ shader name.** When you run the commands above and see `domain-warp-dissolve` in `registry/blocks/`, the HyperShader runtime name is `domain-warp` (without "-dissolve"). After installing a block, open its showcase HTML (`compositions/<block-name>.html`) and find the actual shader name used in `HyperShader.init()`. That is what you put in the storyboard. Then delete the showcase file — it's a demo only and will pollute your compositions/ directory with lint warnings.
 
@@ -58379,7 +58412,7 @@ Plan your storyboard within these constraints. If you describe "the MacBook stay
 
 ### Device Mockups: Use the Registry Block
 
-If the storyboard calls for a MacBook or iPhone mockup, use the pre-built `vfx-iphone-device` registry block — it has both **iPhone 15 Pro Max AND MacBook Pro** GLTF models with live HTML-in-Canvas screens, camera choreography, and glass lens morphing. Install with `npx hyperframes add vfx-iphone-device`.
+If the storyboard calls for a MacBook or iPhone mockup, use the pre-built `vfx-iphone-device` registry block — it has both **iPhone 15 Pro Max AND MacBook Pro** GLTF models with live HTML-in-Canvas screens, camera choreography, and glass lens morphing. Install with `npx hyperframes add vfx-iphone-device --no-clipboard`.
 
 Do NOT hand-code a Three.js device scene from scratch. The registry block handles UV mapping, screen textures, lighting, and camera angles correctly. Hand-coded versions consistently produce broken screen textures, wrong UV flipping, and path resolution bugs. Use the block.
 
@@ -58522,7 +58555,7 @@ Format (FORMAT EXAMPLES of structure, not prescriptions — pick based on brand/
 - `[element — e.g. "main headline"]`: `[effect-id]`
 - `[element — e.g. "eyebrow label"]`: `[effect-id]`
 
-At build time the build pass implements each named effect. 本機：Pixel Point 的 `animate-text` 技能沒有安裝（第三方安裝器在這套環境禁用，上游也沒宣告授權），所以 registry 有的效果直接 `npx hyperframes add <ID>` 再改內容，沒有的照 [text-effects.md](../text-effects.md) 從效果 ID 與描述用 GSAP 實作。
+At build time the build pass implements each named effect. 本機：Pixel Point 的 `animate-text` 技能沒有安裝（第三方安裝器在這套環境禁用，上游也沒宣告授權），所以 registry 有的效果直接 `npx hyperframes add <ID> --no-clipboard` 再改內容，沒有的照 [text-effects.md](../text-effects.md) 從效果 ID 與描述用 GSAP 實作。
 
 ### Beat Timing
 
@@ -62126,7 +62159,7 @@ AGENT_LAZYPACK_HYPERFRAMES_SCRIPTS_TRUSTED_PROGRAM_PY_E038A50DED
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/scripts/video-spec-handoff.test.mjs")"
 cat > "{{SYNC_ROOT}}/skills/hyperframes/scripts/video-spec-handoff.test.mjs" <<'AGENT_LAZYPACK_HYPERFRAMES_SCRIPTS_VIDEO_SPEC_HANDOFF_TEST_MJS_3C6BF37B0A'
 // 本機（2026-12-19）：references/video-spec-handoff.md〈Photo and footage Scenes〉照 11 個 media 元件
-// 實際算圖驗證過（CLI 0.10.49）。這裡確認文件寫進了算圖時碰到的 lint／check 名稱與實測結果，
+// 實際算圖驗證過。這裡確認文件寫進了算圖時碰到的 lint／check 名稱與實測結果，
 // 而且那些名稱仍在本機 npm 快取裡最新的 HyperFrames CLI 原始碼中（上游改名時會先失敗）；
 // 快取裡沒有 CLI 時只檢查文件。不連網、不執行 CLI。
 import test from "node:test";
@@ -62137,8 +62170,20 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HANDOFF = fileURLToPath(new URL("../references/video-spec-handoff.md", import.meta.url));
-// The warnings a renderer meets when it follows the section as written.
-const RULES = ["duplicate_media_discovery_risk", "timeline_track_too_dense", "line_unread"];
+// The warnings a renderer meets when it follows the section as written (the second group from the
+// 2026-12-19 second run: speed, split sound and the three registry items).
+const RULES = [
+  "duplicate_media_discovery_risk",
+  "timeline_track_too_dense",
+  "line_unread",
+  "video_slot_outlasts_source",
+  "linked_clips_out_of_sync",
+  "studio_missing_editable_id",
+  "composition_file_too_large",
+  "text_below_floor",
+  "escaped_container",
+  "panel_out_of_canvas",
+];
 
 function newer(a, b) {
   const pa = a.split(/[.+-]/).map(Number);
@@ -62298,6 +62343,108 @@ test("the recipes keep media in step and in frame", () => {
     assert.ok(cutout.includes(`\`${attr}\``), `the cutout's <audio> shares ${attr}`);
   }
   assert.ok(/position:\s*absolute;\s*inset:\s*0/.test(row(section, "media.photo-still")), "the push wrapper fills the frame");
+});
+
+// 2026-12-19 second run: run on a project, `beats --json` printed no times; they were in beats/<src>.json,
+// in music-file seconds. The row must say so, and the CLI must still split the two modes that way.
+test("the beat-cut row says where the beat times are", (t) => {
+  const seq = row(mediaSection(), "media.photo-sequence");
+  for (const phrase of ["beatTimes", "beats[].time", "index.html", "no times", "seconds in the music file"]) {
+    assert.ok(seq.includes(phrase), `the photo-sequence row says ${phrase}`);
+  }
+  const cli = cliSources();
+  const src = cli?.sources.find((s) => s.includes("src/commands/beats.ts"));
+  if (!src) {
+    t.skip(cli ? `beats command not found in CLI ${cli.version}` : "no HyperFrames CLI in the npm cache");
+    return;
+  }
+  const between = (from, to) => {
+    const i = src.indexOf(from);
+    const j = i < 0 ? -1 : src.indexOf(to, i + from.length);
+    return i < 0 || j < 0 ? null : src.slice(i, j);
+  };
+  const projectReport = between("function report(", "function answerNoBeats");
+  const fileReport = between("async function analyzeFile(", "var beats_default");
+  if (!projectReport || !fileReport) {
+    t.skip(`beats report functions renamed in CLI ${cli.version}`);
+    return;
+  }
+  // A `beatTimes:` key in the printed object; `result.beatTimes.length` (the count) does not count.
+  const timesKey = /\bbeatTimes\s*:/;
+  assert.ok(!timesKey.test(projectReport), `project-mode --json prints no times in CLI ${cli.version}`);
+  assert.ok(timesKey.test(fileReport), `file-mode --json prints beatTimes in CLI ${cli.version}`);
+  assert.ok(/join\(project\.dir, "beats"/.test(src), `the beat file goes under beats/ in CLI ${cli.version}`);
+  assert.ok(/findMusicSrc\(readFileSync\(project\.indexPath/.test(src), `the music track is read from index.html in CLI ${cli.version}`);
+});
+
+// 2026-12-19 second run: a 1x -> 3x lane over 4 s used 7.3 s of source (a straight line would use 8), and a
+// ramp that ran past the file's end held its last frame with no lint warning.
+test("the speed note matches the runtime's ramp and lint's blind spot", (t) => {
+  const section = mediaSection();
+  const speed = bullet(section, "Speed.");
+  assert.ok(/constant ratio/.test(speed) && speed.includes("ln(b ÷ a)"), "the speed note gives the ratio rule and its area");
+  const used = (4 * (3 - 1)) / Math.log(3);
+  assert.ok(speed.includes(`used ${used.toFixed(1)} s`), `the worked example matches the formula (${used.toFixed(2)} s)`);
+  const inOut = bullet(section, "In and out.");
+  assert.ok(/holds its last frame/.test(inOut) && !/ends in black/.test(inOut), "past the end the clip holds, not black");
+  assert.ok(/skips any clip with a `rate` lane/.test(inOut), "the note says lint skips ramps");
+  const cli = cliSources();
+  if (!cli) {
+    t.skip("no HyperFrames CLI in the npm cache");
+    return;
+  }
+  const logLane = cli.sources.some((s) => /sampleAutomationLane\(\w+, \w+, "log"\)/.test(s));
+  const skip = cli.sources.map((s) => s.match(/function hasUnknownSourcePosition\(\w+\) \{([\s\S]*?)\n\}/)).find(Boolean);
+  if (!logLane || !skip) {
+    t.skip(`rate lane sampling or hasUnknownSourcePosition not found in CLI ${cli.version} (renamed upstream?)`);
+    return;
+  }
+  assert.ok(skip[1].includes('"rate"'), `lint's overrun check skips rate lanes in CLI ${cli.version}`);
+});
+
+// 2026-12-19 third review: `timeline split <ref> <t>` reads `t` in seconds of the clip's own composition,
+// not film seconds (a clip in a Scene hosted at data-start=2, split at 3, was cut at film 5 s; 5 was refused).
+// The row must say so, and the CLI must still take a plain number as is, keep the row's local start when it
+// splits, and bound a nested row by its host's length.
+test("the split row says t is in the clip's own composition seconds", (t) => {
+  const clip = row(mediaSection(), "media.footage-clip");
+  assert.ok(!/`t` in film seconds/.test(clip), "the footage-clip row no longer says t is film time");
+  for (const phrase of ["host's `data-start`", "host's `data-duration`", "`--plan --json`", "`absStart`"]) {
+    assert.ok(clip.includes(phrase), `the footage-clip row says ${phrase}`);
+  }
+  const cli = cliSources();
+  if (!cli) {
+    t.skip("no HyperFrames CLI in the npm cache");
+    return;
+  }
+  const body = (name) =>
+    cli.sources.map((s) => s.match(new RegExp(`function ${name}\\([^)]*\\) \\{([\\s\\S]*?)\\n\\}`))).find(Boolean)?.[1];
+  const timeExpr = body("parseTimeExpression");
+  const mutationTime = body("parseMutationTime");
+  const split = body("splitSource");
+  const hostBound = cli.sources.some((s) =>
+    /row\.nested && row\.hostRow \? rowAt\(timeline, row\.hostRow\)\.duration : timeline\.duration/.test(s),
+  );
+  if (!timeExpr || !mutationTime || !split || !hostBound) {
+    t.skip(`split time parsing not found in CLI ${cli.version} (renamed upstream?)`);
+    return;
+  }
+  assert.ok(/if \(absolute\) return \{ ok: true, seconds: Number\(raw\) \}/.test(timeExpr), `a plain t gets no host offset in CLI ${cli.version}`);
+  assert.ok(/seconds > context\.duration/.test(mutationTime), `t past the composition's length is refused in CLI ${cli.version}`);
+  assert.ok(/start: context\.row\.start\b/.test(split), `split works from the row's local start in CLI ${cli.version}`);
+});
+
+test("split sound and the registry items are wired as measured", () => {
+  const section = mediaSection();
+  const clip = row(section, "media.footage-clip");
+  assert.ok(clip.includes("`data-link` of their own") && clip.includes("`data-sync-origin`"), "each split pair has its own link, one origin");
+  assert.ok(clip.includes("timeline split"), "the row names the CLI split and what it leaves behind");
+  const freeze = row(section, "media.freeze-frame");
+  assert.ok(freeze.includes("freeze-frame-dressing") && freeze.includes("24%"), "the dressing's flash time is stated");
+  const screen = row(section, "media.screen-recording");
+  assert.ok(screen.includes("oversized-cursor") && screen.includes('"2.6"') && screen.includes(".oc-target"), "the cursor's fixed length and its own button are stated");
+  const callout = row(section, "media.footage-callout");
+  assert.ok(callout.includes("hw-callout-circle") && callout.includes("hwCalloutOn"), "the callout component's wiring is stated");
 });
 AGENT_LAZYPACK_HYPERFRAMES_SCRIPTS_VIDEO_SPEC_HANDOFF_TEST_MJS_3C6BF37B0A
 
@@ -63986,12 +64133,12 @@ the published release the launcher resolved on 2026-11-28.
   (fixed upstream in `34a77890d`, not yet released); `references/preview-render.md`
   notes that `preview --context-detail` and the `--browser-path` group are now in the
   released CLI.
-- 2026-12-06 (upstream `f5b57c46a`, CLI 0.10.15 help checked): upstream changes merged
+- 2026-12-06 (upstream `f5b57c46a`, CLI help checked that day): upstream changes merged
   three-way (`SKILL.md` Node 22.19, preview opening Studio only the first time,
   `clean --global`, `memory`; `references/preview-render.md` `--open`/`--no-open` and
   1080p to 1440p; `references/conventions.md`, `references/lint-validate-inspect.md`
   `blank_span`/`data-layout-allow-blank`, `references/cloud.md` dev setting). Local:
-  the 11-29 `text_not_painted` note is removed (0.10.15 no longer reports it; measured),
+  the 11-29 `text_not_painted` note is removed (the release checked that day no longer reports it; measured),
   unattended previews pass `--no-open`, `clean --global` needs a dry-run list and the
   person's go-ahead, `memory` is read only, and `auto`, `media-use`, `reverse`,
   `templates`, `billing` join the consent-gated list.
@@ -64012,6 +64159,23 @@ the published release the launcher resolved on 2026-11-28.
 - `references/cloud.md`, `references/lambda.md`, `references/cloudrun.md`: a consent
   banner; cloud is never chosen automatically on a paid plan.
 - `references/compare-and-batch.md`, `references/unattended.md`: one-line notes.
+- 2026-12-19 (local, measured with the released CLI and its source): `references/beats.md`
+  says the project mode only looks for music in the root `index.html`, that its `--json`
+  answer carries no beat times (they are in `beats/<src>.json`; `beats <file> --json` returns
+  `beatTimes`), that no steady beat is not a failure (`ok: true`, `count: 0`), and how a beat
+  time becomes a scene time (add the music's `data-start`, subtract each sub-composition's).
+  Later the same day, after review (each point run on synthetic files in a scratch project or read in that
+  day's CLI source): `references/beats.md` states which element is the music track (an id matches only
+  `music`, `bgm`, `soundtrack` or `background-music` as a whole word, so `bgm_track`, `music1` and `mymusic`
+  do not; an unmuted `<video data-has-audio="true">` marked the same way counts) and that a track anywhere
+  in `index.html` is found, nested compositions included, while a `data-composition-src` file is not; its
+  beat-to-scene conversion is now the one complete version that the other skills point to. `SKILL.md`
+  closes a background preview the same way as the `hyperframes` handoff page: only after the person is done
+  or before an unattended run ends, only a `started` one, `preview --stop` first and the `pid` as fallback.
+  `references/preview-render.md` (upstream text) gains a 本機 clause: stop only a preview this run
+  started, not one `preview --json` reports as `reused`.
+  `SKILL.md`〈Edit the timeline〉gains a 本機 bullet: edit times are in seconds of the composition the
+  clip sits in (film time minus the host's `data-start` inside a Scene file).
 
 ## Added from a retired local skill
 
@@ -64038,7 +64202,7 @@ description: "觸發：跑 HyperFrames CLI（init、capture、lint、check、sna
 - `HYPERFRAMES_SKIP_SKILLS=1` and `HYPERFRAMES_NO_TELEMETRY=1` are set once as global shell variables for all three Agents. If a shell does not show them (`env | grep HYPERFRAMES_`), stop and report it rather than running `init`, `update` or anything that may write skills. Still pass `--skip-skills` to every `init`.
 - Never run `update`, `skills`, `skills update` or `npx skills add …` (`skills check` only reads and is fine): they write straight into the shared skills master that all three Agents read, and would overwrite the local changes in these four skills. A missing or stale skill is reported to the maintainer, who brings the upstream copy in by hand.
 - No usage reports: do not run the top-level `hyperframes events` (telemetry; not `measure events`, which is a local measurement and fine), `feedback` (including `--search-miss` and `--file-issue`) or `telemetry enable`. Do not run `usage`: it reads the Agent's own login credentials to query plan usage.
-- Paid, account or upload routes need the person's explicit go-ahead and a `video-tool-evaluation` row first: `cloud`, `lambda`, `cloudrun`, `share`, `publish`, `auth login`, `transcribe --engine heygen`, `audio --quality best`, `snapshot --describe`, and `capture` without `--skip-vision`. The 0.10 CLI also lists commands that belong to the upstream skills not installed here; `auto` sends the clip's audio to HeyGen and is billed, and `media-use`, `reverse`, `templates` and `billing` reach HeyGen or a paid plan, so they sit behind the same go-ahead（本機，2026-12-06 依 `--help` 查證）. The default is always the local route.
+- Paid, account or upload routes need the person's explicit go-ahead and a `video-tool-evaluation` row first: `cloud`, `lambda`, `cloudrun`, `share`, `publish`, `auth login`, `transcribe --engine heygen`, `audio --quality best`, `snapshot --describe`, and `capture` without `--skip-vision`. The CLI also lists commands that belong to the upstream skills not installed here; `auto` sends the clip's audio to HeyGen and is billed, and `media-use`, `reverse`, `templates` and `billing` reach HeyGen or a paid plan, so they sit behind the same go-ahead（本機，2026-12-06 依 `--help` 查證）. The default is always the local route.
 - New video plans: for `init` inside a new plan, or any request that still needs tool, provider, asset, speech, motion, caption or renderer choices, invoke `video-tool-evaluation` first and validate `TOOL_EVALUATION.md`. Direct operational commands (`lint`, `check`, `snapshot`, `preview`, `render`, `doctor`, `info`) use the approved project evaluation; return to the evaluation when a request crosses a cloud, cost, download, privacy or framing boundary.
 - After `init`, replace the generated project `AGENTS.md` and `CLAUDE.md` (they point at `/media-use` and `skills update`) with the short local note in `references/init-and-scaffold.md`.
 - Four-box projects: render to `100_Todo/projects/<video-project>/01_Final_Output/<name>.mp4` with `-o`, not the CLI default `renders/`.
@@ -64049,7 +64213,7 @@ Run `npx hyperframes <command>` as above, never a project's own scripts or wrapp
 
 本機：經 launcher 跑時，npm 12 會在 stderr 印 `npm notice run …`；`--json` 只從 stdout 讀，不用 `2>&1`。
 
-本機（2026-12-13 實測）：沒有 TTY 的 `check`（Agent 跑的都是）結束後，會留下一個背景 node 行程（`warmCheck.js`）和它開的 `chrome-headless-shell`，讓下一次 `check` 比較快；閒置 5 分鐘自己結束，不用去關。排程或交接前要確認「沒有殘留行程」時，那次 `check` 前面加 `CI=1`（不留背景行程），或等它自己結束；`preview --background` 則一定要用 `preview --stop` 關。
+本機（2026-12-13 實測）：沒有 TTY 的 `check`（Agent 跑的都是）結束後，會留下一個背景 node 行程（`warmCheck.js`）和它開的 `chrome-headless-shell`，讓下一次 `check` 比較快；閒置 5 分鐘自己結束，不用去關。排程或交接前要確認「沒有殘留行程」時，那次 `check` 前面加 `CI=1`（不留背景行程），或等它自己結束。`preview --background` 開的 Studio 則要等對方用完、或無人值守流程結束前才關，而且只關這次 `--json` 結果 `state` 是 `started` 的那個；`reused` 表示這個專案原本就有預覽在跑（對方或先前流程開的），它的 `pid` 不是你的，不要關。關法以專案資料夾裡的 `preview --stop` 為主（只關這個專案的預覽），備用是結束同一個結果裡的 `pid`；兩種都會連帶結束它的子行程，之後 `preview --status` 是 `not-running`（2026-12-19 實測）。
 
 A `--json` result may carry `_meta.updateNotice`: a newer HyperFrames release is out. The launcher already runs the newest release, so this usually concerns a project's pinned scripts; mention it once and do not run `update`.
 
@@ -64090,6 +64254,7 @@ These are the edits Studio itself makes, so the result stays in Studio's shape.
 
 - `timeline --json` lists clips with absolute `absStart`/`absEnd`, owning `file` and the `#id` ref the edit commands take (`timeline ids` stamps missing ids).
 - `timeline move|trim|split|set|duplicate|delete <ref> … --plan --json` previews one edit; run it again without `--plan`. `--start`, `--end`, `--duration` set one edge or the length.
+- 本機 (2026-12-19, measured): times are in seconds of the composition the clip sits in. For a clip inside a Scene file that is film time minus the host's `data-start`, capped at the host's `data-duration`; `--plan --json` shows the resulting `absStart` in film time.
 - An edit is refused when the clip would overlap a neighbour (`--overwrite`, or move the neighbour first) or end past its composition: raise the root's `data-duration` first. No command changes `data-duration`.
 - Several edits at once: a JSON file such as `[{"verb": "move", "ref": "#outro", "time": "9"}]`, then `timeline apply plan.json --json`. Each run prints a `receipt`; save it and `timeline undo receipt.json` reverts it.
 
@@ -64166,9 +64331,15 @@ npx hyperframes beats ./my-video --json
 
 Given an audio or video file instead of a folder (`npx hyperframes beats music.mp3 --json`), `beats` analyses that file and prints `{ ok, file, count, bpm, beatTimes }`; it writes nothing.
 
-The project must contain a local music `<audio>` source. Mark it with `data-timeline-role="music"`; an id containing `music`, `bgm`, or `soundtrack` is also recognized. The command decodes that file with ffmpeg, tracks its beats, and writes `beats/<audio-relative-path>.json`.
+The project must contain a local music `<audio>` source. Mark it with `data-timeline-role="music"`; an id that has `music`, `bgm`, `soundtrack` or `background-music` (also written `background_music` or `backgroundmusic`) as a whole word is also recognized（本機，2026-12-19 實測）: letters, digits and `_` continue a word, so `bg-music` and `BGM` count but `bgm_track`, `music1` and `mymusic` do not, and an element with any other `data-timeline-role` is skipped whatever its id. An unmuted `<video data-has-audio="true">` marked the same way is a music track too (without `data-has-audio`, or with `muted`, it is not). The first match in the file is used. The command decodes that file with ffmpeg, tracks its beats, and writes `beats/<audio-relative-path>.json`.
 
-If the track has no steady beat, the command fails and writes nothing. If ffmpeg is missing, run `npx hyperframes doctor`.
+Only `index.html` is read（本機，2026-12-19 實測）: a music track anywhere in that file is found, including inside a composition nested there, but one in a sub-composition file mounted with `data-composition-src` is not, and the project then reads as having no music track.
+
+Where the times are（本機）: on a project, `--json` prints only `{ ok, file, count, bpm }`, with no times. `file` is the path of the beat file, and the times are in that file, under `beats[].time` (rounded to the millisecond, each with a `strength`). To get the times directly, run `beats <music file> --json` and read `beatTimes`.
+
+No steady beat（本機）: this is not a failure. The command exits 0 with `ok: true` and `count: 0`; on a project it writes nothing (`file: null`), on a single file it prints an empty `beatTimes`. With `--json`, a project with no music track at all also answers `ok: true`, with `track: null` and `count: 0` (without `--json` it exits 1 and names the attribute to add). Check `count`, not `ok`. If ffmpeg is missing, run `npx hyperframes doctor`.
+
+From music time to scene time（本機）: beat times are seconds in the music file, not on the video's timeline. Film time is the music clip's `data-start` plus (beat time − its `data-media-start`) ÷ its `data-playback-rate`; with neither attribute, just add `data-start`. For an element inside a sub-composition, then subtract its host's `data-start`, and that of every host above it. Example: with the music at `data-start="1"`, a beat at 2.105 s in the file falls at 3.105 s in the film, which is 1.0 s inside a scene whose host has `data-start="2.105"`.
 
 For a whole video cut to a music track, see `/hyperframes` → `references/film.md`.
 AGENT_LAZYPACK_HYPERFRAMES_CLI_REFERENCES_BEATS_MD_004E0E83EB
@@ -65144,7 +65315,7 @@ http://localhost:<port>/#project/<project-name>
 
 Use the actual port and project directory name; treat `index.html` as source-code context, not the preview surface. For example, after `npx hyperframes preview --background --port 3017` in `codex-openai-video`, report `http://localhost:3017/#project/codex-openai-video`.
 
-Two ways a handed URL turns out dead — check both before handing it back: the URL is missing its `#project/<project-name>` hash (Studio loads but has no project to open), or the server is not actually running. Bare `preview` automatically creates a managed persistent session in a non-TTY agent shell; `--background` remains the clearest explicit form. Verify the printed URL returns HTTP 200, keep it alive for the whole review, and stop it explicitly with `npx hyperframes preview --stop` afterward. The desktop app can't edit a project while its preview runs; `npx hyperframes open` stops the background preview before handing the project over. Use the printed URL as-is: HyperFrames URL-encodes project names that contain route metacharacters.
+Two ways a handed URL turns out dead — check both before handing it back: the URL is missing its `#project/<project-name>` hash (Studio loads but has no project to open), or the server is not actually running. Bare `preview` automatically creates a managed persistent session in a non-TTY agent shell; `--background` remains the clearest explicit form. Verify the printed URL returns HTTP 200, keep it alive for the whole review, and stop it explicitly with `npx hyperframes preview --stop` afterward (本機: only a preview this run started; when `preview --json` reports `state: "reused"` the server was already running, so leave it alone). The desktop app can't edit a project while its preview runs; `npx hyperframes open` stops the background preview before handing the project over. Use the printed URL as-is: HyperFrames URL-encodes project names that contain route metacharacters.
 
 ### Agent context from Studio selection
 
@@ -65833,6 +66004,19 @@ Source checked: upstream commit `4ea027eb2` (2026-11-28).
   merged unchanged.
 - 2026-12-13: upstream `529233546` added a `skill-paths` lint marker (a comment) to
   `references/contributing.md`; taken unchanged.
+- 2026-12-19 (local, measured with the released CLI): `SKILL.md` and the two examples run `add` with
+  `--no-clipboard` and say why (a single-item `add` otherwise replaces the clipboard); `SKILL.md`,
+  its components table and `references/wiring-components.md` tell merged components from mounted
+  ones (`oversized-cursor` has a `<template>` root with `data-composition-id`); the beat-to-scene
+  timing sentence adds the music's `data-start` before subtracting the sub-composition's.
+  Later the same day, after review (checked in the CLI source and with scratch installs): `SKILL.md` says
+  what `add --vars` does by type (a block: `data-variable-values` on the printed snippet only; a component,
+  mounted ones included: the defaults in the installed file are rewritten, so every mount changes) and
+  points the beat-to-scene conversion at `hyperframes-cli/references/beats.md` instead of restating it;
+  `references/wiring-components.md` says a component with its own timeline keeps its own length
+  (`oversized-cursor`, 2.6 s); every copyable `add` in `references/search.md`, `discovery.md`,
+  `wiring-blocks.md`, `install-locations.md` and `wiring-components.md` carries `--no-clipboard`, and the
+  `catalog --human-friendly` picker is noted to copy to the clipboard with no way to stop it.
 
 ## Merged local skill
 
@@ -65864,9 +66048,10 @@ There is no `hyperframes registry` command; searching is `catalog`, installing i
 
 ```bash
 npx hyperframes catalog --query "<what the beat should do, in English>" --json
-npx hyperframes add <name> --json        # prints the written files and the mount snippet
+npx hyperframes add <name> --no-clipboard --json   # prints the written files and the mount snippet（本機：--no-clipboard）
 ```
 
+- Clipboard（本機）: `add` with one item name copies the snippet it prints to the system clipboard on every run, replacing whatever the person had copied (`"clipboardCopied": true` in `--json`; a tag or several names skip the copy). When you run it for the person, add `--no-clipboard` (listed in `add --help`); if you leave it off, tell them first that their clipboard will be overwritten.
 - Query in English even when the video is not: the catalog is indexed in English, and another script returns `No searchable words in query`, which is not a gap.
 - Search is local and sends nothing. The default `words` tier only finds items that reuse your words; `--on-device` ranks by meaning after a one-time ~33 MB download. Offer that download and let the person decide; never enable it silently. The `--json` envelope names the tier that answered.
 - Narrow with `--type block|component` and `--tag <tag>`. `add <tag>` installs every block with that tag; dependencies install first. `add` needs the network even for an item installed before; search works offline from the cached manifest.
@@ -65885,7 +66070,7 @@ Tiers, `dropped` and `unindexed`, stale indexes, offline behaviour: `references/
 | Code, charts, data and maps | `code-diff`, `bar-chart-race`, `data-chart` |
 | 3D, shader and backgrounds | `app-showcase`, `aurora`, `blob` |
 
-| Components: a snippet merged into your scene | Examples |
+| Components: merged into your scene, or mounted like a block (本機, see below) | Examples |
 | --- | --- |
 | Motion primitives and text effects | `agent-cursor`, `blur-in`, `bottom-up-letters` |
 | Caption styles | `caption-clip-wipe`, `caption-editorial-emphasis` |
@@ -65896,10 +66081,12 @@ Tiers, `dropped` and `unindexed`, stale indexes, offline behaviour: `references/
 ## Wiring
 
 - **Block**: installs to `compositions/<name>.html`. Mount it with `data-composition-src`, `data-composition-id` matching the block's own id, `data-start` and the `data-duration` you need; the snippet `add` prints is the starting point. `references/wiring-blocks.md`.
-- **Component**: installs to `compositions/components/<name>.html`. Copy its markup, `<style>` and script into your scene, and follow its comment block if it hooks into your timeline. `references/wiring-components.md`.
+- **Component**: installs to `compositions/components/<name>.html`. Copy its markup, `<style>` and script into your scene, and follow its comment block if it hooks into your timeline. `references/wiring-components.md`. Not every component is copied（本機，2026-12-19 實測）; the snippet `add` prints tells you which kind you have:
+  - A pasted snippet (`hw-callout-circle`): the file is a demo page with no `<template>`, and `add` prints `<!-- paste the markup, <style> and <script> from … into your composition -->`. Copy it in as above.
+  - A mounted sub-composition (`oversized-cursor`): the file's `<body>` holds a `<template>` whose root carries `data-composition-id`, and `add` prints `<div id="<name>" data-composition-id="<name>" data-composition-src="compositions/components/<name>.html" data-duration="…">`. Mount it like a block: add `data-start`, `data-track-index` and the `data-duration` you need, set its variables in `data-variable-values`, and leave its markup in its own file.
 - Take the largest unit that fits, then edit it. Keep an installed item's ids prefixed as they are, so two items can't collide.
-- An item keeps its own variables; set them for one mount with `data-variable-values` on its host (`add --vars '{"title":"…"}'` writes that), and point its colour and font variables at your brand's.
-- Beat-synced blocks take hit times from `npx hyperframes beats --json`: the beat times minus the mount's `data-start`.
+- An item keeps its own variables; set them for one mount with `data-variable-values` on its host, and point its colour and font variables at your brand's. `add <name> --no-clipboard --vars '{"title":"…"}'` depends on the type（本機，2026-12-19 實測）: for a block it only adds that `data-variable-values` to the snippet it prints, and the installed file keeps its defaults; for a component, mounted ones such as `oversized-cursor` included, it rewrites the defaults in the installed file's `data-composition-variables` and the snippet carries none, so every mount of that file changes. To change one mount of a component, write `data-variable-values` on that host yourself.
+- Beat-synced blocks take hit times from the music's beats（本機，2026-12-19 實測）: `npx hyperframes beats <music file> --json` prints them as `beatTimes`. Run on the project (music `<audio>` in `index.html`), `beats --json` prints only the count, bpm and the path of `beats/<src>.json`, whose `beats[].time` holds the times. Both are seconds in the music file, not the block's own time: they move with where and how fast the music clip plays and with the mount and every host above it; the full conversion is in `hyperframes-cli` → `references/beats.md`.
 - Install paths come from `hyperframes.json` (`references/install-locations.md`).
 - html-in-canvas 效果元件（本機，2026-11-29 查證）：`vfx-portal`、`vfx-shatter`、`vfx-magnetic` 這類 block 在上游仍寫死 canvas 的 `layoutsubtree`，並用 `"layoutSubtree" in canvas` 判斷支不支援。HyperFrames render 用的 Chrome 已是 157 以後（改成 `content="drawable"`），照原樣用會整段落到備援畫面，lint、check 都不報。`add` 之後先把標記換成 `hyperframes/references/html-in-canvas-patterns.md` 的執行時偵測寫法，再 `snapshot` 確認第 2 格起看得到擷取的內容。`vfx-magnetic` 另外用了 Chrome 158 已沒有的 `gl.texElementImage2D`，要改成 2D 擷取 canvas 再上傳貼圖，做法在同一份參考檔。
 - Examples are not registry items（本機）: start one with `npx hyperframes init <dir> --skip-skills --example <name>` (`hyperframes-cli`).
@@ -65927,7 +66114,7 @@ User has an existing HyperFrames project and wants to add an animated chart alon
 ### 1. Install the block
 
 ```bash
-hyperframes add data-chart
+hyperframes add data-chart --no-clipboard   # 本機: keep the user's clipboard
 ```
 
 ### 2. Wire into index.html
@@ -65983,7 +66170,7 @@ User wants to add a shimmer light sweep effect to their title text.
 ### 1. Install the component
 
 ```bash
-hyperframes add shimmer-sweep
+hyperframes add shimmer-sweep --no-clipboard   # 本機: keep the user's clipboard
 ```
 
 ### 2. Read the snippet
@@ -66567,8 +66754,8 @@ npx hyperframes catalog --human-friendly
 
 - Default output is a readable table. It does not install anything.
 - `--type` accepts `block` or `component`; `--tag` may narrow either result.
-- `--json` is the deterministic agent and CI surface. Select a name, then run `npx hyperframes add <name>`.
-- `--human-friendly` opens a picker and installs the selected item immediately.
+- `--json` is the deterministic agent and CI surface. Select a name, then run `npx hyperframes add <name> --no-clipboard`（本機: keeps the user's clipboard）.
+- `--human-friendly` opens a picker and installs the selected item immediately（本機: that install also copies the snippet to the clipboard, with no flag to stop it）.
 
 ## Read the registry manifest as a fallback
 
@@ -66737,7 +66924,7 @@ A code/terminal window that **types a code or shell session per-character**. The
 
 #### Code Animations (9)
 
-The richer, motion-first counterpart to the static `code-snippet-*` window themes above: each is a self-contained 1920×1080 block (~5–8s) with a paused, deterministic GSAP timeline that _animates_ code — typing, diffing, morphing, spotlighting, or GPU hero reveals — rather than typing a fixed snippet inside editor/terminal chrome. **Reuse-first**: `npx hyperframes add <name>`, then customize the baked code/diff content in place; hand-author only when no block covers the motion you need.
+The richer, motion-first counterpart to the static `code-snippet-*` window themes above: each is a self-contained 1920×1080 block (~5–8s) with a paused, deterministic GSAP timeline that _animates_ code — typing, diffing, morphing, spotlighting, or GPU hero reveals — rather than typing a fixed snippet inside editor/terminal chrome. **Reuse-first**: `npx hyperframes add <name> --no-clipboard`, then customize the baked code/diff content in place; hand-author only when no block covers the motion you need.
 
 **DOM / text reveal (6):**
 
@@ -66816,7 +67003,7 @@ To install blocks into a `scenes/` directory instead of `compositions/`:
 }
 ```
 
-Then `hyperframes add data-chart` writes to `scenes/data-chart.html` instead of `compositions/data-chart.html`. The snippet output reflects the remapped path.
+Then `hyperframes add data-chart --no-clipboard` writes to `scenes/data-chart.html` instead of `compositions/data-chart.html`. The snippet output reflects the remapped path.
 AGENT_LAZYPACK_HYPERFRAMES_REGISTRY_REFERENCES_INSTALL_LOCATIONS_MD_CAAEBFE254
 
 # hyperframes-registry/references/placeholder-material.md
@@ -66985,7 +67172,7 @@ Use the CLI as the primary discovery surface. **Search by intent before browsing
 ```bash
 # Rank the whole catalog against what the beat should do
 npx hyperframes catalog --query "reveal a headline one line at a time"
-npx hyperframes add caption-clip-wipe
+npx hyperframes add caption-clip-wipe --no-clipboard   # 本機: keep the user's clipboard
 ```
 
 Search is local and sends nothing. By default it ranks on vocabulary shared with the item's name, title and description, so it only finds items that reuse your words; `--on-device` ranks by meaning instead, after a one-time model download. With `--json` the envelope names which tier answered, so check that rather than assuming a ranking happened.
@@ -67005,7 +67192,7 @@ npx hyperframes catalog --json
 npx hyperframes catalog --human-friendly
 ```
 
-The normal table and `--json` modes only list matches; install a selected name with `hyperframes add <name>`. `--human-friendly` opens an interactive picker and installs the selected item immediately. In CI or agent workflows, prefer `--json` followed by an explicit `add`.
+The normal table and `--json` modes only list matches; install a selected name with `hyperframes add <name> --no-clipboard`. `--human-friendly` opens an interactive picker and installs the selected item immediately（本機: that install also copies the snippet to the clipboard, with no flag to stop it）. In CI or agent workflows, prefer `--json` followed by an explicit `add`.
 
 ### Report what the catalog does not have（本機）
 
@@ -67466,7 +67653,7 @@ Blocks are standalone compositions with their own `data-composition-id`, dimensi
 
 ## Basic wiring
 
-After `hyperframes add data-chart`, wire it into your `index.html`:
+After `hyperframes add data-chart --no-clipboard`, wire it into your `index.html`:
 
 ```html
 <div id="stage" data-composition-id="main" data-width="1920" data-height="1080" data-duration="20">
@@ -67530,9 +67717,11 @@ cat > "{{SYNC_ROOT}}/skills/hyperframes-registry/references/wiring-components.md
 
 Components are effect snippets — HTML, CSS, and optionally JS that you merge directly into an existing composition. Unlike blocks, components have no standalone timeline; they participate in the host composition's timeline.
 
+本機 (2026-12-19, measured): not every component is merged. When the installed file wraps its content in a `<template>` whose root carries `data-composition-id` (for example `oversized-cursor`), `add` prints a mount `<div … data-composition-src=…>` instead of a paste note; mount it like a block and give it `data-start` and `data-track-index` yourself. The snippet `add` prints tells you which kind you have. Run `add` with `--no-clipboard` when an agent runs it: without the flag a single-item `add` copies the snippet to the system clipboard and replaces whatever the user had copied.
+
 ## General process
 
-1. Run `hyperframes add <component-name>`
+1. Run `hyperframes add <component-name> --no-clipboard`
 2. Open the installed file (e.g., `compositions/components/grain-overlay.html`)
 3. Read the comment header for usage instructions
 4. Copy the parts into your host composition:
@@ -67561,7 +67750,7 @@ See `examples/add-component.md` for the full shimmer-sweep walkthrough (HTML wra
 
 ## Key principles
 
-- Components inherit the host composition's dimensions and duration
+- Components generally inherit the host composition's dimensions and duration; one that runs its own timeline keeps its own length, so read its script（本機，2026-12-19 實測: `oversized-cursor` plays a fixed 2.6 s plan whatever its host's `data-duration`）
 - Place component HTML at the appropriate z-index relative to your content
 - Read the comment header in each snippet for customizable values
 - Run `hyperframes lint` after wiring to catch structural issues

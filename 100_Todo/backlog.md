@@ -11,7 +11,7 @@ Arry 12-18 22:18 指示：要他拍板或本人做的測試驗證全部略過，
 12-19 週六 selfcheck 同樣略過的（要真實素材、帳號、登入或 Windows 實機）：audio-to-md 的 Groq 真實上傳、Windows 的 `install.bat` 新分支與視窗「停止」；deid 的 `deid_gui.py` 實機操作與真實資料；waki-brain 官網版本與真實 ZIP（要課程登入）；ai-study-commander 的 Google 行事曆寫入與真實學生照片；diary-interview-assistant 與 future-coach 的真人多輪訪談、Heptabase 日誌與 Notion 查詢；media-asset-kit 的 `music get … --yes` 真的下載一首曲子。
 
 - **12-13 週日上游（排程＋上午 Arry 指示全部執行）**：提案都已執行、未實跑的補跑、問題修復，細節在 `knowledge/upstream-sources.md` 兩節〈2026-12-13〉（當天的核對報告資料夾已照 Arry 指示清掉）。等 Arry：① ai-level-check 上游回報 12-13 Arry 決定先不送（草稿已隨當天清理移到垃圾桶，要送時從技能的 `references/log-sources.md` 與測試重寫）；② speak-human-tw 評測 SF-08 終判（保留「你會回不去！」算不算過）；③ doc-to-md 透明圖新增「疊灰紙」的行為，用到覺得不對就說；④ 三個取捨（新規則下，下一次週日排程會照 `auto-execute.md` 選保守的做法直接做並記成「已自動決定」；想自己定就先說）：`video-tool-evaluation` 加不加免費音樂庫路線（必填會讓既有評估檔都要補一列）、`video-spec-builder` 元件目錄加不加照片／實拍元件、`pacing-rules.md` 旁白字／秒和範例對不上改哪邊；⑤ 要你提供或本人做才能驗的：真實掃描或手機翻拍檔（OCR）、真人影片（`measure face／hands`）、VoiceOver 走一次 brainstorm 視覺輔助、在 Codex 與 AntiGravity 裡實際啟動視覺輔助、正式旁白（要先說男聲或女聲）。`video-spec-builder` 沿用上游的「渲染」等用語沒有全改成「算圖」。下次 `agent-weekly-review` 的 Antigravity 數字會和上週不連續（讀法修正）。
-- **舊紀錄移出後留下的小事**（12-18 整理；九則已完成的舊紀錄原文移到駕駛艙〈2026-12-18 22:17 HANDOFF 舊紀錄移出〉）：Keynote／PowerPoint 點播要人做（開檔與匯出已用 `soil-motion-deck` 的 `keynote_check.py` 驗過）；RunPod 第一次真的用時要你自己註冊、儲值、建金鑰；Mac 饒舌對決的 DJ 仍先用 Ming（BreezyVoice 有兩句沒過上游的聽寫關卡）；版本檢查腳本補 `npm pack` 規則與「相容上限」允許寫法（選做）。
+- **舊紀錄移出後留下的小事**（12-18 整理；九則已完成的舊紀錄原文移到駕駛艙〈2026-12-18 22:17 HANDOFF 舊紀錄移出〉）：Keynote／PowerPoint 點播要人做（開檔與匯出已用 `soil-motion-deck` 的 `keynote_check.py` 驗過）；RunPod 第一次真的用時要你自己註冊、儲值、建金鑰；Mac 饒舌對決的 DJ 仍先用 Ming（BreezyVoice 有兩句沒過上游的聽寫關卡）。
 - **Google Flow 實拍後續（12-07）**：23:30 已實拍兩鏡成功（google-flow-video 0.2.0，Arry 23:46 看過成片：可以）。23:50 依 Arry 指示清除：本機測試片資料夾移到垃圾桶；Flow 上兩個專案（flow-test-arry 與 12月 07 - 19:47）已刪除，Flow 的刪除是永久的、沒有垃圾桶（我事先誤說可以救回，記在 ad_hoc note `20261207-235500-…`）。待 Arry：到 Flow 帳戶核對這次實際扣的點數（面板寫各 12 點、共 24 點）；決定 Flow 設定「生成前需確認」要不要改成「一律」（實測沒跳確認框）；Flow 專用視窗關掉 Chrome 同步或停用 Grammarly。還沒測：直式 9:16（MacBook Air 登入與 AntiGravity 互動模式 12-12 已測通）。Flow 上另有專案「12月 08 - 00:01」（12-07 清除之後才建，可能是測試殘留），刪除是永久的，由 Arry 決定。
 - **個人風格後續（12-07）**：技能優先序實測、錯題網站手機平板檢查、解說動畫重算圖、排程新產生的觀念頁與遊戲是否照風格：`100_Todo/backlog.md`〈個人風格後續（12-07）〉。
 - **12-07 mathruffian 後續**：都已完成，只剩 media-asset-kit 19 條自動換字給 Arry 有空再看（`media-asset-kit/references/pronunciation-rules.md`〈12-07 自動換字複查〉）（4 條低嚴重度觀察 12-07 已修，見 backlog）。
@@ -246,10 +246,9 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 ## 外部教材：其他沒做完的
 
 - MacBook Air 套用一次新的封鎖規則（指令在 `HANDOFF.md`〈Next action〉）。
-- 選做：把 Claude 既有的清空檔案 hook 擴大到 `git clean` 與 force push，依意思比對、涵蓋比規則清單完整；清歷史的指令刻意不擋（12-16 Arry 同意），兩者的現況在 `cross-device-sync/references/agent-guardrails.md`〈Known gaps〉。
 - Claude 組隊（只在互動式命令列有）與 Claude Workflow（大量用量，要使用者明確要求才啟動）沒有實測；平行工具其他未實測項目 12-16 都已測完，寫在 `parallelization-strategy.md`。
 - 本人確認 Agent 讀得到的主信箱與 GitHub 的兩步驟驗證是驗證器 App 或實體金鑰（要登入，Agent 不代做）；每月資安體檢的第一項就是它。
-- 報告頁修字模式在真的 iOS 裝置上的對焦放大與螢幕鍵盤；`check_report.py` 抓不到「`<main>` 中間被挖掉一段」這類不影響標籤平衡的切壞。
+- 報告頁修字模式在真的 iOS 裝置上的對焦放大與螢幕鍵盤（「`<main>` 中間被挖掉一段」12-19 已由 `check_report.py --record` 補上）。
 - 本機聽寫「不帶前一段文字」只有開關 `--fresh-context`、預設不開，要真人語音對照後再決定。
 
 ## 其他選做

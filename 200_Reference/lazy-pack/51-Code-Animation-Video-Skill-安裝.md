@@ -213,8 +213,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.4.0"
-  last-updated: "2026-12-18"
+  version: "0.4.1"
+  last-updated: "2026-12-19"
 ---
 
 # Video Tool Evaluation
@@ -269,6 +269,17 @@ Use exactly these columns:
 | route_id | tool_or_route | status | project_reason | boundary_and_fallback |
 |---|---|---|---|---|
 ```
+
+Write every `route_id` cell as the bare ID: lower case, no backticks, no bold.
+`references/tool-catalog.md` prints the IDs in backticks, so copying a catalog
+row as it is breaks this. The validator matches the cell exactly, and a
+required row written as `` `route-video-creation` `` is skipped without a
+message about its format, then reported under `Missing route IDs` although the
+row is in the file (checked 2026-12-19: one backticked row gave
+`Missing route IDs: route-video-creation`; a file with every ID in backticks
+listed every required ID). When rows you can see are reported missing, check
+their ID cells for backticks first. Optional rows fail the other way, with a
+line-numbered error (below).
 
 Allowed statuses:
 

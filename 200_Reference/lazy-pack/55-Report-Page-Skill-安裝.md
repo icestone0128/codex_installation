@@ -93,8 +93,8 @@ name: report-page
 description: "觸發：整理成一頁給我看、幫我比較方案、交代這次做了什麼、要我拍板。輸出單檔離線 HTML。"
 metadata:
   short-description: 把要人決定或驗收的事排成一頁離線 HTML
-  version: "0.3.3"
-  last-updated: "2026-12-16"
+  version: "0.3.4"
+  last-updated: "2026-12-19"
 ---
 
 # 一頁報告（report-page）
@@ -201,10 +201,13 @@ metadata:
 | 基本標記 | 有 `<title>` 與 viewport |
 | 檔案完整 | `<style>`、`<script>`、`<main>` 有開有關，`<body>` 與 `<main>` 裡有字，結尾的 `</body></html>` 要寫出來；本機有 `node` 時檢查頁內程式的語法（一般與 `type="module"` 都看，只編譯不執行；一般程式寫在函式外的 `return` 也會被擋）。用取代改檔後切壞的頁面多半會在這裡被擋。CSS 大括號不成對、按鈕找不到對應程式、沒有 `node` 或 `node` 跑不起來只會 WARN：看到就開頁面實際按一次 |
 | 頁內連結 | `<a href="#x">` 指到的 `id="x"` 要在頁面上，找不到就是 FAIL：目錄還在、它指的章節不見了。`href="#"` 與 `#top` 不檢查；同一個 `id` 出現兩次以上是 WARN（多半是同一段貼了兩次）；SVG 的 `<use href="#x">` 找不到 `id` 也是 WARN。`<template>` 裡的 `id` 不算在頁面上，也不列入重複 |
+| 元素數量沒少 | 頁面完成、檢查沒有 FAIL 之後跑一次 `python3 scripts/check_report.py --record <檔案>`，把 `<main>` 裡標題、段落、清單、表格列與格、區塊、連結與行內標記、圖片、`<svg>` 圖裡的圖形與字各有幾個寫進 `<head>` 的 `<meta name="report-outline">`。之後的檢查任何一種變少就是 FAIL，標籤照樣成對也抓得到；變多不算錯。元素被換成別種（`div` 改成 `article`）也算變少。沒有程式會改動 `<main>` 的頁，修字存檔照樣通過；頁內程式在載入時改動 `<main>` 的頁，修字存檔後可能被判變少。故意刪掉時，先拿 `_history/` 最新一份或 git 比對，確認少的就是要刪的，再跑 `--record --accept-fewer`；只跑 `--record` 會被擋下並列出少了什麼 |
 
 找不到 `id` 的頁內連結在這幾種情況只印 WARN，因為目標可能是載入後才有、或根本不是位置：名字裡有 `/`、`=`、`!`（`#/tab/2`、`#tab=2`、`#!` 這類給程式讀的路由）；頁內程式寫到那個名字、會設定 `id`（`.id =`、`setAttribute("id"`）或會讀網址（`hashchange`、`location.hash`）；那個 `id` 只在 `<template>` 裡。代價是：頁內程式有這些寫法的頁，章節被挖掉時只會 WARN，不會 FAIL——看到這個 WARN 要實際點一次連結。
 
-**腳本擋不到的切壞**：`<main>` 中間少了一段、但前後標籤剛好還成對，只有在頁面有目錄（`.jump` 那類站內連結）而且連結指進那一段時才抓得到。沒有目錄的頁、或被挖掉的那段沒有任何連結指著，腳本照樣印 OK。用取代改過檔之後，自己把頁面從頭捲到尾看一次。
+**紀錄不見時**：頁面上的紀錄不見了、但 `_history/` 或上一次 git commit 的版本還有，檢查會拿那一份來比：數量變少是 FAIL，沒少也印 WARN。看到 NOTE（頁面與舊版都沒有紀錄）時，先想這頁是不是記過、被蓋掉了（記錄前就開著的分頁存檔、整頁重寫沒帶上），查清楚再重記，不要直接重跑 `--record`。新頁沿用了舊頁的檔名、`_history/` 又留著舊頁的紀錄時，新頁一開始就會被拿去和舊頁比而 FAIL，第一次記錄也要 `--accept-fewer`；檔名照〈回覆與檔案〉帶日期就很少遇到，遇到時先確認 `_history/` 裡的確是另一份舊頁。
+
+**腳本擋不到的切壞**：沒跑過 `--record` 的頁，`<main>` 中間少了一段、但前後標籤剛好還成對，只有在頁面有目錄（`.jump` 那類站內連結）而且連結指進那一段時才抓得到。跑過的頁也有幾種抓不到：只挖掉字、換行（`br`）或不計數的元素（表單欄位、數學式、`<svg>` 裡的 `defs` 與漸層這類定義）、切壞發生在 `--record` 之前、同一次修改又補進同樣多的同種元素，以及紀錄被蓋掉又沒有任何舊版留著。記錄和檢查最好用同一個 Python。用取代改過檔之後，自己把頁面從頭捲到尾看一次。
 
 **腳本看不到、要自己看的**：
 
@@ -219,8 +222,8 @@ metadata:
 - **怎麼用**：`assets/report-shell.html` 右上角 ✎ 進出修字模式（窄螢幕時按鈕排在畫面底部）。修字只作用在 `<main>` 裡的文字，報告內容要放在 `<main>` 裡。要點在字上才會開小框，點空白處沒有反應；Enter 完成、Esc 取消、點頁面其他地方也算完成。改過之後「存檔」鈕會一直留著並帶一個圓點，直到存好為止；也可以按 ⌘S／Ctrl+S。
 - **改得到什麼**：一次只改一小段文字的字，標籤、表格列、圖表這些結構都碰不到，按錯鍵頂多改壞那幾個字；貼進來的格式或標記也只會變成純文字。一句話中間夾了粗體或標籤時，前、中、後是三段，各點各改。不能改的有：程式碼區（`pre`、`code`）、按鈕、SVG 圖裡的字、表單欄位、保留原始換行的段落（`white-space: pre*`），以及加了 `data-no-fix` 的區塊；要刪整段、改結構或改這些地方，交給 Agent。
 - **存的是什麼**：當下頁面整理過的一份：不含修字小框與提示、不含深淺色的指定（`<html>` 上的 `data-theme` 一律拿掉，回到跟隨系統），摺疊區維持開檔時的狀態，不換行空白與全形空白原樣保留。第一次存檔後，瀏覽器會把標記寫成它的標準寫法（例如 `data-copy` 變成 `data-copy=""`），內容不變，之後靜態頁每次存檔都一致。兩種情況要先知道：頁面裡若有程式在載入後產生內容，產生出來的東西會被一起存進去；瀏覽器外掛（翻譯、深色、文法檢查）往頁面塞的東西也會。修字時用沒有這類外掛的視窗，存完用 `check_report.py` 再看一次。
-- **寫回原檔**：替使用者執行 `python3 scripts/serve_report.py <報告資料夾>`（預設埠 8642，被占用時加 `--port <別的埠>`），把它印出的網址給使用者；子資料夾裡的報告也會列出。它只聽 `127.0.0.1`，只覆蓋資料夾裡已經存在的 `.html`，覆蓋前把上一版放進 `_history/`（檔名帶子資料夾與時間，不會互相蓋掉）；`_history/`、點開頭的檔案與通往它們的連結都不對外提供。影音可以拖曳播放：檔案分小塊邊讀邊送，不會整份讀進記憶體，分段請求只讀要的那一段（一次一段；一次要好幾段時回整份）。每個檔案的回應帶 `ETag`（由檔案大小與修改時間組成），播放器續傳時帶 `If-Range`，檔案沒變才接著送那一段，變了就重送整份；回應不帶 `Last-Modified`，所以用日期當 `If-Range` 一律拿到整份。
-- **寫不回去時**：直接雙擊開檔（網址是 `file://`）、伺服器拒絕，或頁面不是從這台電腦的 `127.0.0.1`／`localhost` 開的（這種情況不會送出寫回請求），都會改成下載一份新檔，原檔不變；提示會留在畫面上直到點掉，而且仍算「未存檔」，關頁面前瀏覽器會再問一次。
+- **寫回原檔**：替使用者執行 `python3 scripts/serve_report.py <報告資料夾>`（預設埠 8642，被占用時加 `--port <別的埠>`），把它印出的網址給使用者；子資料夾裡的報告也會列出。它只聽 `127.0.0.1`，只覆蓋資料夾裡已經存在的 `.html`，覆蓋前把上一版放進 `_history/`（檔名帶子資料夾與時間，不會互相蓋掉）；捷徑（symlink）會寫到它指向的檔，唯讀檔與有其他硬連結的檔不覆蓋，Finder 標籤這類附加屬性不會帶到新檔（`check_report.py --record` 寫檔也一樣）；`_history/`、點開頭的檔案與通往它們的連結都不對外提供。影音可以拖曳播放：檔案分小塊邊讀邊送，不會整份讀進記憶體，分段請求只讀要的那一段（一次一段；一次要好幾段時回整份）。每個檔案的回應帶 `ETag`（由檔案大小與修改時間組成），播放器續傳時帶 `If-Range`，檔案沒變才接著送那一段，變了就重送整份；回應不帶 `Last-Modified`，所以用日期當 `If-Range` 一律拿到整份。
+- **寫不回去時**：直接雙擊開檔（網址是 `file://`）、伺服器拒絕，或頁面不是從這台電腦的 `127.0.0.1`／`localhost` 開的（這種情況不會送出寫回請求），都會改成下載一份新檔，原檔不變；提示會留在畫面上直到點掉，而且仍算「未存檔」，關頁面前瀏覽器會再問一次。檔案在頁面打開之後跑過 `--record`（磁碟上的紀錄和頁面上的不同）時，伺服器也會拒絕，提示改成請讀者重新整理再改一次；下載的那份只是留底，不要拿它取代原檔。這個技能 0.3.4 以前的範本做出的頁不認得這種拒絕，提示仍會叫讀者用下載的檔取代原檔；這類頁加了紀錄之後遇到寫不回，同樣不要照做（下載的那份沒有紀錄），重新整理再改。
 - **拿掉修字的時機**：判準只有一個——讀者改了字會不會讓頁面變成錯的。數字要和來源一致的頁面、給外部看的頁面都屬於這種。刪掉 `data-fix-toggle` 與 `data-fix-keep` 兩顆按鈕即可，其餘功能照常。
 - **交付前**：開修字模式，頁面上用到的每一種元件各改一個字再存檔，然後對存出來的檔跑一次 `check_report.py`。剛進修字模式時左下角的提示不擋點擊，可以直接點它後面的字。
 
@@ -240,7 +243,7 @@ metadata:
 
 ## 驗收標準
 
-- `python3 scripts/check_report.py <檔案>` 沒有 FAIL，〈交付底線〉裡要自己看的三項也看過。
+- `python3 scripts/check_report.py <檔案>` 沒有 FAIL，也跑過 `--record`，〈交付底線〉裡要自己看的三項也看過。
 - 淺色、深色、375px、桌面寬度都實際看過（或截圖）。
 - 只看不用捲動的那一屏（桌面與 375px 都要），答得出「現在怎樣、要我做什麼」。
 - 通過折疊測試。
@@ -262,7 +265,7 @@ metadata:
 
 ## 三 Agent 執行
 
-- 共用步驟：用 `assets/report-shell.html` 起手，寫完跑 `scripts/check_report.py`，再用瀏覽器看淺色、深色與窄螢幕。改了範本或 `scripts/serve_report.py` 之後跑 `python-tools-python -m unittest discover -s tests`：其中 `test_fix_mode_browser.py` 用 Playwright 開 Chromium、WebKit、Firefox 與手機尺寸的 WebKit 測修字與存檔；哪一個顯示 skipped，那一個就不算測過（缺瀏覽器時執行 `python-tools-python -m playwright install firefox` 這類指令補上）。手機尺寸那組不是真的 iOS：對焦放大與螢幕鍵盤要拿實機看。
+- 共用步驟：用 `assets/report-shell.html` 起手，寫完跑 `scripts/check_report.py`，沒有 FAIL 就跑一次 `--record`，再用瀏覽器看淺色、深色與窄螢幕。改了範本或 `scripts/serve_report.py` 之後跑 `python-tools-python -m unittest discover -s tests`：其中 `test_fix_mode_browser.py` 用 Playwright 開 Chromium、WebKit、Firefox 與手機尺寸的 WebKit 測修字與存檔；哪一個顯示 skipped，那一個就不算測過（缺瀏覽器時執行 `python-tools-python -m playwright install firefox` 這類指令補上）。手機尺寸那組不是真的 iOS：對焦放大與螢幕鍵盤要拿實機看。
 - Codex adapter：用可用的瀏覽器工具或 `playwright` skill 截圖檢查；需要寫回原檔時用 `scripts/serve_report.py`。
 - Claude adapter：同上；Claude Code 桌面版可用內建瀏覽器預覽。使用者要一個可分享的私人連結時，可另外發布成 Artifact，但本機檔仍要留一份。
 - AntiGravity adapter：用內建瀏覽器開啟本機檔檢查；寫回原檔同樣用 `scripts/serve_report.py`。
@@ -765,7 +768,11 @@ footer{margin-top:48px;padding:14px 0 0;font-size:.82rem;color:var(--muted);bord
       headers: { "Content-Type": "text/html; charset=utf-8", "X-Report-Writer": "1" },
       body: source
     }).then(function (reply) {
-      if (!reply.ok) throw new Error("HTTP " + reply.status);
+      if (!reply.ok) {
+        var refused = new Error("HTTP " + reply.status);
+        refused.status = reply.status;
+        throw refused;
+      }
       return reply.json();
     }).then(function (receipt) {
       /* only this skill's server answers with a receipt; any other 200 did not save the file */
@@ -786,9 +793,11 @@ footer{margin-top:48px;padding:14px 0 0;font-size:.82rem;color:var(--muted);bord
       fix.savedAt = upTo;
       var more = fix.edits !== upTo ? "；存檔途中又改的部分還沒存，請再按一次「存檔」" : "";
       notify("已存回原檔，上一版在 " + (receipt.previous || "_history/") + more, true);
-    }, function () {
+    }, function (why) {
       asDownload(source);
-      notify((local ? "寫不回原檔。" : "") + "已下載一份新檔，原檔沒有變；請確認下載完成，再用它取代原檔", true);
+      /* 409: the file was recorded after this tab opened, so this copy is older than the file */
+      if (why && why.status === 409) notify("檔案在這一頁打開之後更新過，這次沒有寫回；改過的這份已另外下載留底。請重新整理頁面、再改一次並存檔，不要拿下載的檔取代原檔", true);
+      else notify((local ? "寫不回原檔。" : "") + "已下載一份新檔，原檔沒有變；請確認下載完成，再用它取代原檔", true);
     }).then(done, function () {
       done();
       notify("存檔失敗，修改還在這一頁", true);
@@ -908,7 +917,7 @@ cat > "{{SYNC_ROOT}}/skills/report-page/references/visual-patterns.md" <<'AGENT_
 
 ### 頁面很長時
 
-超過五個段落時，在結論句下面放一列站內連結（範本的 `.jump`），點了跳到那一段；每個段落標題要有 `id`，而且整頁不重複。`check_report.py` 會拿這列連結去對 `id`：連結指到的 `id` 不在頁面上是 FAIL，同一個 `id` 出現兩次是 WARN。改段落標題的 `id` 或刪掉一段時，連結要一起改。還沒有網址的來源連結先寫 `href="#"`（不會被檢查），不要編一個 `#名字`。不做固定在旁邊的目錄：它在窄螢幕會壓到內容，而讀者需要的只是「跳到我要看的那段」。
+超過五個段落時，在結論句下面放一列站內連結（範本的 `.jump`），點了跳到那一段；每個段落標題要有 `id`，而且整頁不重複。`check_report.py` 會拿這列連結去對 `id`：連結指到的 `id` 不在頁面上是 FAIL，同一個 `id` 出現兩次是 WARN。改段落標題的 `id` 或刪掉一段時，連結要一起改；刪掉一段之後，確認少的就是要刪的，再跑 `check_report.py --record --accept-fewer`。還沒有網址的來源連結先寫 `href="#"`（不會被檢查），不要編一個 `#名字`。不做固定在旁邊的目錄：它在窄螢幕會壓到內容，而讀者需要的只是「跳到我要看的那段」。
 
 ## 二、數字怎麼來
 
@@ -983,6 +992,17 @@ FAIL (exit 1):
     the name has "/", "=" or "!" in it (#/tab/2, #tab=2, #!), an inline script spells
     the name out, sets an id (.id = or setAttribute("id") or reads the address
     (hashchange, location.hash), or the id sits only inside a <template>
+  - has fewer parts than its recorded outline. --record writes into <head>, as
+    <meta name="report-outline" content="h2=3 p=9 ...">, how many of each OUTLINE_KINDS
+    part <main> holds (<body>, when there is no <main>): headings, paragraphs, lists, table
+    rows and cells, boxes, links and other marks inside a line, pictures, and the shapes
+    and text of an <svg> drawing. When any kind is now fewer, a piece was cut out or
+    replaced by other kinds (a div rewritten as article counts too), even if every tag
+    still pairs up. More is fine. On a page with no script that changes <main>, a fix-mode
+    save still passes: it changes words only. A page whose own script changes <main> when
+    it loads can be saved with fewer parts.
+    A page that lost its record is held to the newest earlier copy that has one: the
+    _history/ folder serve_report.py keeps, then the last git commit
 WARN:
   - CSS whose braces do not pair up, or a theme or fix button with no inline script
     that mentions it (both can be a cut-off file, both can be a page written another
@@ -994,6 +1014,11 @@ WARN:
   - a <details> whose <summary> only says "more" instead of what it reveals
   - a left border 3px or wider (border-left, border-left-width, border-inline-start):
     a thick coloured stripe used as emphasis; use a thin outline, a shadow or a chip
+  - a recorded outline with pieces that are not kind=number for a known kind, or name a
+    kind twice (those pieces are not compared), or a page with more than one record
+  - a record that is gone from the page while an earlier copy still has one, and no
+    part is fewer than that copy's record
+NOTE (passing is not affected): no record on the page and none in an earlier copy
 
 HTML comments, and /* */ comments inside <style>, <script> and style="" attributes, are
 removed before checking, so a dark-mode block or toggle that exists only in a comment does
@@ -1002,14 +1027,33 @@ not count, and a commented-out border does not warn.
 What it cannot see, and you still have to check by eye: horizontal scrolling at 375px,
 whether samples are really rendered, whether numbers were measured, whether each option
 states its cost. It also cannot see a piece cut out of the middle of <main> when the tags
-around the hole still pair up and no link in the page pointed into the lost piece: a page
-with no jump list has nothing to compare against, so read the page after editing it.
+around the hole still pair up, no link in the page pointed into the lost piece and no
+outline was recorded (or the record was lost with no earlier copy keeping it); nor, on a
+recorded page, a cut that took out only words, line breaks (<br>) or parts that are not
+counted (form fields, <math>, <svg> definitions such as <defs> and gradients), a cut made
+before --record, or one made up for by as many new parts of the same kinds in the same
+edit. Read the page after editing it.
+
+Parts are counted on the page as a browser splits it into tags (see browser_view), so every
+Python version counts the same: the tests compare 3.9 to 3.15 on markup that the versions
+read differently. For markup stranger than that, record and check with the same Python.
 
 Usage: python3 check_report.py <report.html> [more.html ...]
+       python3 check_report.py --record [--accept-fewer] <report.html> [more.html ...]
+         checks, then writes the outline; refused while anything else FAILs. Run it when the
+         page is complete. When the page has fewer parts than its record it is refused too:
+         compare the page with _history/ or git first, and only when the parts were taken out
+         on purpose run it again with --accept-fewer, which prints what it accepted.
+         A link is followed and the file it points at is written (the output says which); a
+         read-only file and a file with other hard links are left alone; extended attributes
+         such as Finder tags are not carried over to the rewritten file.
 """
 from __future__ import annotations
 
+import contextlib
+import errno
 import html
+import os
 import re
 import shutil
 import subprocess
@@ -1092,6 +1136,27 @@ def external_links(text: str) -> int:
 
 SCRIPT_KINDS = {"": "plain", "text/javascript": "plain", "application/javascript": "plain",
                 "module": "module"}
+OUTLINE_NAME = "report-outline"  # <meta name="report-outline" content="h2=3 p=9 ..."> written by --record
+# The parts whose number is recorded. When a browser reads a page back in (fix mode saves what
+# the browser holds) it may add one of these but never drops one, and fix mode only changes text.
+OUTLINE_KINDS = (
+    "h1", "h2", "h3", "h4", "h5", "h6", "p", "blockquote", "pre", "hr", "ul", "ol", "li", "dl", "dt", "dd",
+    "table", "caption", "tr", "th", "td",
+    "header", "footer", "nav", "section", "article", "aside", "div", "details", "summary", "figure", "figcaption",
+    "a", "span", "strong", "em", "b", "i", "u", "s", "mark", "small", "sub", "sup", "code", "kbd", "abbr",
+    "cite", "q", "time", "del", "ins", "button", "label",
+    "img", "picture", "svg", "canvas", "video", "audio", "iframe",
+    # drawing inside an <svg>; <image> is left out because outside an <svg> a browser renames it <img>
+    "g", "rect", "circle", "ellipse", "line", "polyline", "polygon", "path", "text", "tspan", "use")
+IN_TABLE_ONLY = {"caption", "tr", "th", "td"}  # outside a table a browser drops them
+# what a browser reads as plain text up to the matching end tag (plaintext: to the end of the file)
+RAW_TEXT = ("script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript", "plaintext")
+CLOSED_OFF = {"select", *RAW_TEXT}  # nothing inside these counts (a browser drops most of what is in a <select>)
+OUTLINE_ITEM = re.compile(r"([a-z][a-z0-9]*)=(\d+)")
+SHRANK = "fewer parts than"
+ATTRIBUTE = re.compile(r"""[\s/]*([^\s"'>/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s>]*))?""")
+TAG_REST = re.compile(r"""(?:[^>"']|"[^"]*"|'[^']*')*>""")  # the rest of a tag, quoted values may hold ">"
+VIEW_MARK = re.compile(r"<(?:!--|!|\?|/[A-Za-z]?|[A-Za-z])")
 ALWAYS_THERE = {"", "top"}  # href="#" and href="#top" go to the top of any page
 ROUTE_MARKS = set("/=!")  # #/tab/2, #tab=2, #!: an address a script reads, not a place on the page
 # an inline script that gives elements an id, or that reads the part after "#" itself
@@ -1268,6 +1333,415 @@ def anchor_findings(outline: Outline, code: str) -> tuple[list[str], list[str]]:
     return fails, doubts
 
 
+def blank(piece: str) -> str:
+    """Spaces in place of every character but line breaks, so positions and line numbers stay put."""
+    return re.sub(r"[^\r\n]", " ", piece)
+
+
+def tag_end(text: str, start: int) -> int:
+    """Where the tag whose name ends at start stops (just past its ">"), or -1."""
+    found = TAG_REST.match(text, start)
+    if found:
+        return found.end()
+    close = text.find(">", start)
+    return close + 1 if close >= 0 else -1
+
+
+def browser_view(text: str) -> str:
+    """The page as a browser splits it into tags, for counting parts.
+
+    Comments (ended the way a browser ends them: -->, --!>, or right away for <!--> and
+    <!--->), bogus comments (<!x>, <?x>, </ x>, <![CDATA[ in HTML) and whatever sits inside
+    the RAW_TEXT elements become spaces, and their end tags lose anything after the name.
+    Old and new Python versions read those places differently; after this they all see the
+    same tags a browser does. Length and line breaks do not change, so a position in the view
+    is the same position in the page.
+    """
+    pieces: list[str] = []
+    done = 0
+    at = 0
+    size = len(text)
+    while True:
+        mark = VIEW_MARK.search(text, at)
+        if not mark:
+            break
+        start, sign = mark.start(), mark.group(0)
+        if sign == "<!--":
+            rest = start + 4
+            if text.startswith(">", rest):
+                end = rest + 1
+            elif text.startswith("->", rest):
+                end = rest + 2
+            else:
+                close = re.compile(r"--!?>").search(text, rest)
+                end = close.end() if close else size
+        elif sign == "<!" and text[start + 2:start + 9].lower() == "doctype":
+            at = start + 2
+            continue
+        elif sign in ("<!", "<?", "</"):
+            close = text.find(">", start)
+            if close < 0:
+                break
+            end = close + 1
+        else:
+            name = re.match(r"[A-Za-z][^\s/>]*", text[start + 1 + sign.startswith("</"):start + 64]).group(0)
+            after = start + 1 + sign.startswith("</") + len(name)
+            end = tag_end(text, after)
+            if end < 0:
+                break
+            if sign.startswith("</") or name.lower() not in RAW_TEXT:
+                at = end
+                continue
+            name = name.lower()
+            pieces.append(text[done:end])
+            close = (None if name == "plaintext"
+                     else re.compile(r"</%s(?=[\s/>])" % name, re.I).search(text, end))
+            if close is None:
+                pieces.append(blank(text[end:]))
+                done = at = size
+                break
+            stop = tag_end(text, close.end())
+            stop = size if stop < 0 else stop
+            pieces.append(blank(text[end:close.start()]))
+            pieces.append(close.group(0) + blank(text[close.end():stop - 1]) + text[stop - 1:stop])
+            done = at = stop
+            continue
+        pieces.append(text[done:start])
+        pieces.append(blank(text[start:end]))
+        done = at = end
+    pieces.append(text[done:])
+    view = "".join(pieces)
+    assert len(view) == len(text)
+    return view
+
+
+class Parts(HTMLParser):
+    """Reads browser_view(page): how many of each OUTLINE_KINDS part <main> and <body> hold,
+    every recorded outline with where it sits, and where </head> and <body> are."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.main: Counter = Counter()
+        self.body: Counter = Counter()
+        self.had_main = False
+        self.in_main = 0
+        self.in_body = False  # a browser puts everything after <body> in the body, even past </body>
+        self.tables = 0
+        self.in_template = 0
+        self.closed_off: list[str] = []  # CLOSED_OFF elements now open, innermost last
+        self.records: list[tuple[str, int, int, str]] = []  # (content, line, column, tag as written)
+        self.head_end = None  # (line, column)
+        self.body_start = None
+
+    def counts(self) -> Counter:
+        """The parts in <main>, or in <body> when the page has no <main>."""
+        return self.main if self.had_main else self.body
+
+    def handle_starttag(self, tag, attrs):
+        if self.closed_off:
+            if tag in CLOSED_OFF:
+                self.closed_off.append(tag)
+            return
+        given = dict(reversed(attrs))
+        if self.in_body and tag in OUTLINE_KINDS and (tag not in IN_TABLE_ONLY or self.tables):
+            self.body[tag] += 1
+            if self.in_main:
+                self.main[tag] += 1
+        if tag == "meta" and not self.in_template and (given.get("name") or "").strip().lower() == OUTLINE_NAME:
+            self.records.append((given.get("content") or "", *self.getpos(), self.get_starttag_text()))
+        if tag == "body" and self.body_start is None:
+            self.body_start = self.getpos()
+            self.in_body = True
+        self.in_main += tag == "main"
+        self.had_main |= tag == "main"
+        self.tables += tag == "table"
+        self.in_template += tag == "template"
+        if tag in CLOSED_OFF:
+            self.closed_off.append(tag)
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        if tag in CLOSED_OFF:
+            self.handle_endtag(tag)
+
+    def handle_endtag(self, tag):
+        if self.closed_off:
+            if tag in self.closed_off:  # only the matching end tag closes it
+                while self.closed_off.pop() != tag:
+                    pass
+            return
+        if tag == "head" and self.head_end is None:
+            self.head_end = self.getpos()
+        if tag == "main" and self.in_main:
+            self.in_main -= 1
+        if tag == "table" and self.tables:
+            self.tables -= 1
+        if tag == "template" and self.in_template:
+            self.in_template -= 1
+
+
+def read_parts(text: str) -> Parts:
+    parts = Parts()
+    parts.feed(browser_view(text))
+    parts.close()
+    return parts
+
+
+def outline_text(counts: Counter) -> str:
+    return " ".join(f"{kind}={counts[kind]}" for kind in OUTLINE_KINDS if counts[kind])
+
+
+def read_outline(content: str) -> tuple[dict, list[str]]:
+    """({kind: number}, the pieces that cannot be used).
+
+    Every space-separated piece has to be kind=number for a kind this script counts; a kind
+    written twice is left out altogether, since there is no telling which number is right.
+    """
+    pieces = content.split()
+    found = [OUTLINE_ITEM.fullmatch(piece.lower()) for piece in pieces]
+    kinds = Counter(m.group(1) for m in found if m)
+    counts: dict = {}
+    unusable: list[str] = []
+    for piece, m in zip(pieces, found):
+        if m and m.group(1) in OUTLINE_KINDS and kinds[m.group(1)] == 1:
+            counts[m.group(1)] = int(m.group(2))
+        else:
+            unusable.append(piece)
+    return counts, unusable
+
+
+def fewer(recorded: dict, now: Counter) -> list[str]:
+    return [f"{kind} {count} -> {now[kind]}" for kind, count in recorded.items() if now[kind] < count]
+
+
+def history_copies(path: Path) -> list[Path]:
+    """Earlier versions of this page that serve_report.py kept, newest first (at most 50).
+
+    The history folder sits in the folder the server was started on, which may be any folder
+    above the page; a copy is named after the page's path from there, with a timestamp.
+    """
+    try:
+        page = path.resolve()
+    except OSError:
+        return []
+    found = []
+    for folder in page.parents:
+        keep = folder / "_history"
+        if not keep.is_dir():
+            continue
+        label = "__".join(page.relative_to(folder).with_suffix("").parts)
+        named = re.compile(re.escape(label) + r"\.(\d{8}-\d{6})(?:\.(\d+))?\.html")
+        try:
+            for item in keep.iterdir():
+                m = named.fullmatch(item.name)
+                if m:
+                    found.append(((m.group(1), int(m.group(2) or 1)), item))
+        except OSError:
+            continue
+    found.sort(reverse=True)
+    return [item for _, item in found[:50]]
+
+
+def committed_copy(path: Path):
+    """The page as the last git commit has it, or None (no git, not in a repository, not committed)."""
+    git = shutil.which("git")
+    if not git:
+        return None
+    try:
+        ran = subprocess.run([git, "-C", str(path.resolve().parent), "show", f"HEAD:./{path.name}"],
+                             capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return ran.stdout.decode("utf-8", errors="replace") if ran.returncode == 0 else None
+
+
+def earlier_record(path: Path):
+    """(where, content) of the newest earlier copy of this page that carries an outline record:
+    the history kept by serve_report.py first, then the last git commit. None when there is none."""
+    for copy in history_copies(path):
+        try:
+            records = read_parts(copy.read_text(encoding="utf-8", errors="replace")).records
+        except OSError:
+            continue
+        if records:
+            return f"{copy.parent.name}/{copy.name}", records[0][0]
+    committed = committed_copy(path)
+    if committed is not None:
+        records = read_parts(committed).records
+        if records:
+            return "the last git commit", records[0][0]
+    return None
+
+
+def compare_hint(path: Path) -> str:
+    copies = history_copies(path)
+    where = f"the newest copy in {copies[0].parent.name}/ ({copies[0].name})" if copies else "_history/ or git (git diff)"
+    return f"compare the page with {where} to see what is gone"
+
+
+def outline_review(path: Path, parts: Parts) -> tuple[list[str], list[str], list[str]]:
+    """(fails, warns, notes) about the recorded outline.
+
+    Fewer parts than recorded fail; more is fine (a browser save may add an empty <p> for a
+    stray </p>, and adding a section is an ordinary edit). A page whose record is gone is held
+    to the newest earlier copy that had one.
+    """
+    fails: list[str] = []
+    warns: list[str] = []
+    if len(parts.records) > 1:
+        warns.append(f'{len(parts.records)} <meta name="{OUTLINE_NAME}"> records; only the first is compared. '
+                     "Keep the one that belongs to this page, delete the others, and run check_report.py --record")
+    lost_from = None
+    if parts.records:
+        content = parts.records[0][0]
+    else:
+        earlier = earlier_record(path)
+        if earlier is None:
+            return [], [], ["no outline recorded, so a part cut out of the page later is not caught. If this page "
+                            "was recorded before, something overwrote the record (a tab opened before --record, "
+                            "or a rewrite): find out what before recording again. Otherwise run "
+                            "check_report.py --record on it once it is complete"]
+        lost_from, content = earlier
+    recorded, unusable = read_outline(content)
+    if unusable:
+        warns.append(f"the recorded outline has {len(unusable)} piece(s) that cannot be used "
+                     f"({', '.join(unusable[:5])}); they are not compared. Once the page is checked complete, "
+                     "run check_report.py --record on it to write the record again")
+    if not recorded:
+        if not unusable:
+            warns.append(f'the recorded outline (<meta name="{OUTLINE_NAME}">) is empty; once the page is checked '
+                         "complete, run check_report.py --record on it to write it again")
+        return fails, warns, []
+    lost = fewer(recorded, parts.counts())
+    where = "<main>" if parts.had_main else "<body>"
+    gone = (f"the outline record is gone from this page, but {lost_from} still has one, so a tab opened "
+            "before --record or a rewrite overwrote it; " if lost_from else "")
+    if lost:
+        fails.append(f"{gone}{where} has {SHRANK} recorded ({', '.join(lost[:8])}): a piece was cut out or "
+                     "replaced by other kinds of parts (a div rewritten as article counts too), or a script on "
+                     f"the page changed {where} before a fix-mode save. C{compare_hint(path)[1:]}; "
+                     "if it was on purpose, run check_report.py --record --accept-fewer on this page")
+    elif lost_from:
+        warns.append(f"{gone}find out what overwrote it, then run check_report.py --record on this page")
+    return fails, warns, []
+
+
+def place(text: str, line: int, column: int) -> int:
+    """Turn the parser's (line, column) into an index into text."""
+    starts = [0] + [m.end() for m in re.finditer("\n", text)]
+    return starts[line - 1] + column
+
+
+def write_target(target: Path) -> Path:
+    """The file a write to target replaces: a link is followed, and the link itself stays.
+
+    Raises PermissionError for a read-only file, and for a file with other hard links (they
+    would keep the old text once a new file is swapped in).
+    """
+    real = target.resolve()
+    facts = real.stat()
+    if not facts.st_mode & 0o222 or not os.access(real, os.W_OK):
+        raise PermissionError(errno.EACCES, "the file is read-only, so it was left as it is", str(real))
+    if facts.st_nlink > 1:
+        raise PermissionError(errno.EPERM, "the file has other hard links, which a new file would leave "
+                              "holding the old text, so it was left as it is", str(real))
+    return real
+
+
+def replace_text(target: Path, text: str) -> Path:
+    """Write next to the file, then swap it in, so a failed write leaves the file as it was.
+
+    See write_target for links, read-only files and hard links. The new file keeps the
+    permissions; extended attributes such as Finder tags are not carried over. Returns the
+    file that was written.
+    """
+    real = write_target(target)
+    facts = real.stat()
+    handle, draft = tempfile.mkstemp(dir=real.parent, prefix=".", suffix=".writing")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8", newline="") as out:
+            out.write(text)
+        os.chmod(draft, facts.st_mode & 0o7777)  # the new file keeps the old file's permissions
+        os.replace(draft, real)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(draft)
+        raise
+    return real
+
+
+def with_content(tag: str, content: str) -> str:
+    """The same <meta> tag, every other attribute kept, with content set to the new outline.
+
+    Attributes are read one by one, the way a browser reads them, so "content=" written inside
+    another attribute's value is never taken for the attribute; the first content counts.
+    """
+    value = f'"{content}"'
+    at = re.match(r"<[^\s/>]+", tag).end()
+    name_end = at
+    while True:
+        found = ATTRIBUTE.match(tag, at)
+        if not found:
+            return f"{tag[:name_end]} content={value}{tag[name_end:]}"
+        if found.group(1).lower() == "content":
+            if found.group(2) is None:  # written without a value
+                return tag[:found.end(1)] + "=" + value + tag[found.end(1):]
+            return tag[:found.start(2)] + value + tag[found.end(2):]
+        at = found.end()
+
+
+def record_outline(path: Path, data: bytes = None, accept_fewer: bool = False) -> str:
+    """Write how many of each part the page holds into its <head>, or into the record it has.
+
+    data is the file as already read for checking it; the file must still hold exactly that
+    when it is replaced. Fewer parts than the page's record (or, when the page lost its record,
+    than the newest earlier copy's) are written only with accept_fewer. Nothing else in the
+    file changes, line endings and the record's other attributes included. Returns what was
+    written; raises ValueError when it was not written.
+    """
+    data = path.read_bytes() if data is None else data
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError("the file is not UTF-8, so it was left as it is") from None
+    parts = read_parts(text)
+    if len(parts.records) > 1:
+        raise ValueError(f'the page has {len(parts.records)} <meta name="{OUTLINE_NAME}"> records; keep the one '
+                         "that belongs to this page, delete the others, then run --record again")
+    content = outline_text(parts.counts())
+    if not content:
+        raise ValueError("there is nothing to record: no headings, paragraphs, lists, tables or blocks")
+    if parts.records:
+        before, against = parts.records[0][0], "its record"
+    else:
+        earlier = earlier_record(path)
+        before, against = (earlier[1], earlier[0]) if earlier else ("", "")
+    lost = fewer(read_outline(before)[0], parts.counts())
+    if lost and not accept_fewer:
+        raise ValueError(f"the page has fewer parts than {against} ({', '.join(lost)}); {compare_hint(path)}, "
+                         "and if it was on purpose, run again with --record --accept-fewer")
+    if parts.records:
+        _, line, column, old = parts.records[0]
+        at = place(text, line, column)
+        if not text.startswith(old, at):
+            raise ValueError("the earlier record could not be found where the parser saw it")
+        text = text[:at] + with_content(old, content) + text[at + len(old):]
+    else:
+        spot = parts.head_end or parts.body_start
+        if not spot:
+            raise ValueError("no </head> or <body> to put it in front of")
+        at = place(text, *spot)
+        line_end = "\r\n" if "\r\n" in text else "\n"
+        text = text[:at] + f'<meta name="{OUTLINE_NAME}" content="{content}">{line_end}' + text[at:]
+    if path.read_bytes() != data:
+        raise ValueError("the file changed while it was being checked; run --record again")
+    written = replace_text(path, text)
+    said = f"{content} (accepted fewer parts: {', '.join(lost)})" if lost else content
+    if written != Path(os.path.abspath(path)):
+        said += f" (written to {written}, the file the link points at; the link stays)"
+    return said
+
+
 def structure_problems(raw: str) -> list[str]:
     """Say how the document is cut off or unbalanced, if it is (these fail the check)."""
     return structure_findings(raw)[0]
@@ -1316,14 +1790,24 @@ def structure_findings(raw: str) -> tuple[list[str], list[str]]:
     return found, doubts
 
 
-def check(path: Path) -> tuple[list[str], list[str]]:
+def check(path: Path, raw: str = None) -> tuple[list[str], list[str]]:
+    """(fails, warns) for one page; raw is its text when it has been read already."""
+    fails, warns, _ = examine(path, raw)
+    return fails, warns
+
+
+def examine(path: Path, raw: str = None) -> tuple[list[str], list[str], list[str]]:
+    """(fails, warns, notes) for one page; a note changes nothing about passing."""
     fails: list[str] = []
     warns: list[str] = []
-    raw = path.read_text(encoding="utf-8", errors="replace")
+    raw = path.read_text(encoding="utf-8", errors="replace") if raw is None else raw
     text = prepare(raw)
     low = text.lower()
 
     broken, doubts = structure_findings(raw)
+    fails.extend(broken)
+    warns.extend(doubts)
+    broken, doubts, notes = outline_review(path, read_parts(raw))
     fails.extend(broken)
     warns.extend(doubts)
     links = external_links(text)
@@ -1371,7 +1855,7 @@ def check(path: Path) -> tuple[list[str], list[str]]:
     if thick:
         warns.append(f"{len(thick)} left border(s) 3px or wider ({', '.join(thick[:3])}); "
                      "a thick coloured left stripe reads as AI-made emphasis, use a thin outline, shadow or chip")
-    return fails, warns
+    return fails, warns, notes
 
 
 def thick_left_borders(text: str) -> list[str]:
@@ -1396,22 +1880,50 @@ def main(argv: list[str]) -> int:
     if not argv or argv[0] in {"-h", "--help"}:
         print(__doc__)
         return 0 if argv else 2
+    recording = "--record" in argv
+    accepting = "--accept-fewer" in argv
+    names = [name for name in argv if name not in {"--record", "--accept-fewer"}]
+    if accepting and not recording:
+        print("--accept-fewer only goes with --record")
+        return 2
+    if not names:
+        print(__doc__)
+        return 2
     worst = 0
-    for name in argv:
+    for name in names:
         path = Path(name)
         if not path.is_file():
             print(f"FAIL {name}: not a file")
             worst = 1
             continue
-        fails, warns = check(path)
-        for item in fails:
+        try:
+            data = path.read_bytes()  # read once: what is checked is what --record writes over
+        except OSError as err:
+            print(f"FAIL {name}: cannot read: {err.strerror or err}")
+            worst = 1
+            continue
+        fails, warns, notes = examine(path, data.decode("utf-8", errors="replace"))
+        others = [item for item in fails if SHRANK not in item]
+        for item in (others if recording and accepting and not others else fails):
             print(f"FAIL {name}: {item}")
         for item in warns:
             print(f"WARN {name}: {item}")
+        if recording:
+            try:
+                if others:
+                    raise ValueError("fix the FAILs above first")
+                print(f"REC  {name}: outline recorded: {record_outline(path, data, accepting)}")
+            except (OSError, ValueError) as err:
+                print(f"FAIL {name}: outline not recorded: {err}")
+                worst = 1
+            continue
         if not fails and not warns:
             print(f"OK   {name}")
         if fails:
             worst = 1
+        else:
+            for item in notes:
+                print(f"NOTE {name}: {item}")
     return worst
 
 
@@ -1445,7 +1957,14 @@ A write is accepted only when all of these hold:
   - the Host header is this server (127.0.0.1 or localhost on the chosen port), and an
     Origin header, when present, is this server too, so no other web page can write here;
   - the target is an existing regular .html file inside the folder (never the history folder);
-  - the body is UTF-8 text that begins with <!doctype html and is at most 20 MB.
+  - the body is UTF-8 text that begins with <!doctype html and is at most 20 MB;
+  - when the file on disk carries an outline record (check_report.py --record), the body
+    carries the same one. A page opened before that record was written gets 409 and is
+    asked to reload. Only a changed record is caught: a tab opened before some other change
+    to the file, while the record stayed the same, can still write over that change;
+  - the file is not read-only and has no other hard links (those would keep the old text).
+    A link inside the folder is followed and the file it points at is replaced; extended
+    attributes such as Finder tags are not carried over to the new file.
 Before the file is replaced, the version on disk is copied to _history/ under a name that
 carries the sub-folder and a timestamp, so earlier versions are never overwritten.
 
@@ -1453,14 +1972,12 @@ The server listens on 127.0.0.1 only. Stop it with Ctrl+C.
 """
 from __future__ import annotations
 
-import contextlib
 import html
 import mimetypes
 import os
 import re
 import socketserver
 import sys
-import tempfile
 import threading
 import time
 from argparse import ArgumentParser
@@ -1469,6 +1986,9 @@ from http import server as web
 from json import dumps
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_report import read_parts, replace_text, write_target  # noqa: E402  (one writer and one record reader for both)
 
 HISTORY = "_history"
 LIMIT = 20 * 1024 * 1024
@@ -1532,18 +2052,10 @@ def keep_version(root: Path, target: Path) -> Path:
             serial += 1
 
 
-def replace_text(target: Path, text: str) -> None:
-    """Write next to the file, then swap it in, so a failed write leaves the file as it was."""
-    handle, draft = tempfile.mkstemp(dir=target.parent, prefix=".", suffix=".writing")
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8", newline="") as out:
-            out.write(text)
-        os.chmod(draft, target.stat().st_mode & 0o7777)  # the new file keeps the old file's permissions
-        os.replace(draft, target)
-    except BaseException:
-        with contextlib.suppress(OSError):
-            os.unlink(draft)
-        raise
+def outline_record(text: str):
+    """The first outline record check_report.py --record wrote into the page, or None."""
+    records = read_parts(text).records
+    return records[0][0] if records else None
 
 
 def looks_like_page(text: str) -> bool:
@@ -1782,6 +2294,11 @@ def build_handler(root: Path, port: int):
             if not looks_like_page(text):
                 raise Refuse(HTTPStatus.UNPROCESSABLE_ENTITY, "body does not start with <!doctype html")
             with WRITING:
+                on_disk = outline_record(target.read_text(encoding="utf-8", errors="replace"))
+                if on_disk is not None and outline_record(text) != on_disk:
+                    raise Refuse(HTTPStatus.CONFLICT, "the file was recorded with check_report.py --record after "
+                                 "this page was opened; reload the page, make the change again and save")
+                write_target(target)  # a read-only or hard-linked file is refused before any copy is kept
                 kept = keep_version(root, target)
                 replace_text(target, text)
             return target.relative_to(root).as_posix(), kept.name
@@ -1834,6 +2351,8 @@ chmod +x "{{SYNC_ROOT}}/skills/report-page/scripts/serve_report.py"
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/report-page/tests/test_check_report.py")"
 cat > "{{SYNC_ROOT}}/skills/report-page/tests/test_check_report.py" <<'AGENT_LAZYPACK_REPORT_PAGE_TESTS_TEST_CHECK_REPORT_PY_01D457B727'
 """check_report.py 的測試。執行：cd skills/report-page && python3 -m unittest discover -s tests"""
+import json
+import os
 import shutil
 import subprocess
 import sys
@@ -2300,7 +2819,8 @@ class AnchorTest(unittest.TestCase):
         self.assertIn("FAIL", run.stdout)
 
     def test_a_cut_page_without_a_jump_list_is_not_caught(self):
-        """The limit the docs admit to: with no link into the lost piece there is nothing to compare."""
+        """The limit the docs admit to: with no link into the lost piece and no recorded outline
+        there is nothing to compare (OutlineTest covers the recorded case)."""
         text = SHELL.read_text(encoding="utf-8")
         start = text.index('<ul class="jump">')
         text = text[:start] + text[text.index("</ul>", start) + len("</ul>"):]
@@ -2420,6 +2940,573 @@ class AnchorTest(unittest.TestCase):
         self.assertTrue(any("more than once" in w for w in warns), warns)
 
 
+def without_jump_list(text: str) -> str:
+    start = text.index('<ul class="jump">')
+    return text[:start] + text[text.index("</ul>", start) + len("</ul>"):]
+
+
+def cut_out(text: str, start_mark: str, end_mark: str) -> str:
+    """Drop everything from start_mark up to (not including) end_mark, as a bad replace would."""
+    start = text.index(start_mark)
+    return text[:start] + text[text.index(end_mark, start):]
+
+
+class OutlineTest(unittest.TestCase):
+    """A piece cut out of <main> with every tag still paired, caught by the outline --record wrote."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name) / "report.html"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def cli(self, *args):
+        return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
+
+    def recorded(self, text: str) -> str:
+        """Put text in the page, record its outline from the command line, return the page as recorded."""
+        self.path.write_text(text, encoding="utf-8")
+        self.record_run = self.cli("--record", str(self.path))
+        return self.path.read_text(encoding="utf-8")
+
+    def rewrite(self, text: str):
+        self.path.write_text(text, encoding="utf-8")
+
+    def outline_fails(self):
+        return [f for f in cr.check(self.path)[0] if "fewer parts than" in f]
+
+    def test_a_section_cut_out_of_a_recorded_page_without_a_jump_list_fails(self):
+        whole = self.recorded(without_jump_list(SHELL.read_text(encoding="utf-8")))
+        self.rewrite(cut_out(whole, '<h2 id="why">', '<h2 id="next">'))
+        run = self.cli(str(self.path))
+        self.assertEqual(run.returncode, 1, run.stdout)  # the check before --record existed printed OK here
+        self.assertIn("FAIL", run.stdout)
+        self.assertIn("h2 3 -> 2", run.stdout)
+        self.assertIn("--record --accept-fewer", run.stdout)  # it says how to accept a removal made on purpose
+        self.assertIn("_history/ or git", run.stdout)  # and where to look first
+        self.assertEqual(self.record_run.returncode, 0, self.record_run.stdout)
+        self.assertEqual(whole.count('<meta name="report-outline"'), 1)
+
+    def test_rows_and_a_card_cut_out_fail_while_the_jump_list_still_works(self):
+        whole = self.recorded(SHELL.read_text(encoding="utf-8"))
+        text = cut_out(whole, '<tr><td><span class="chip mine">', '<tr><td><span class="chip dropped">')
+        text = cut_out(text, '<div class="card surface raised">\n      <span class="chip pick">', '</div>\n\n  <div class="bars">')
+        self.rewrite(text)
+        fails, warns = cr.check(self.path)
+        self.assertEqual(len(fails), 1, fails)  # every link still finds its id; only the outline sees it
+        self.assertIn("tr 5 -> 3", fails[0])
+        self.assertIn("h3 2 -> 1", fails[0])
+        self.assertNotIn("#", fails[0])
+        self.assertEqual(warns, [])
+
+    def test_wording_changes_and_added_parts_still_pass(self):
+        whole = self.recorded(SHELL.read_text(encoding="utf-8"))
+        changed = (whole.replace("報告標題", "新的標題").replace("項目 A", "第一項").replace("0.9s", "1.2s")
+                   .replace("<p>用什麼工具", "<p>改過的說明：用什麼工具")
+                   .replace('<h2 id="next">', '<h2 id="more">多加的一段</h2><p>新段落</p><ul><li>新項目</li></ul>\n  <h2 id="next">'))
+        self.rewrite(changed)
+        self.assertEqual(cr.check(self.path), ([], []))
+
+    def test_what_a_browser_save_rewrites_does_not_count_as_a_cut(self):
+        written = page(body=('<main><h2>表</h2><table><tr><td>一</td></tr><tr><td>二</td></tr></table>'
+                             '<p>段落<div>區塊</div></p>'
+                             '<div><tr><td>表格外的格子</td></tr></div>'
+                             '<textarea><p>框裡的段落</p><b>框裡的字</b></textarea>'
+                             '<select><div>選單裡</div></select></main>'))
+        self.recorded(written)
+        self.assertEqual(self.record_run.returncode, 0, self.record_run.stdout)
+        # what a browser writes back for the same page: an added <tbody>, the stray </p> as an empty
+        # paragraph, the cells outside a table dropped, markup in a text box escaped, the <select>
+        # emptied, and a valueless attribute spelled out
+        saved = (self.path.read_text(encoding="utf-8")
+                 .replace("<table><tr>", "<table><tbody><tr>").replace("</tr></table>", "</tr></tbody></table>")
+                 .replace("<div>區塊</div></p>", "<div>區塊</div><p></p>")
+                 .replace("<div><tr><td>表格外的格子</td></tr></div>", "<div>表格外的格子</div>")
+                 .replace("<p>框裡的段落</p><b>框裡的字</b>", "&lt;p&gt;框裡的段落&lt;/p&gt;&lt;b&gt;框裡的字&lt;/b&gt;")
+                 .replace("<div>選單裡</div>", "")
+                 .replace("<button data-theme-toggle>", '<button data-theme-toggle="">'))
+        self.rewrite(saved)
+        self.assertEqual(self.outline_fails(), [])
+
+    def test_a_page_without_a_record_is_checked_as_before_with_one_note(self):
+        cut = cut_out(without_jump_list(SHELL.read_text(encoding="utf-8")), '<h2 id="why">', '<h2 id="next">')
+        self.rewrite(cut)
+        self.assertEqual(cr.check(self.path), ([], []))
+        run = self.cli(str(self.path))
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertIn("OK", run.stdout)
+        self.assertIn("NOTE", run.stdout)
+        self.assertIn("--record", run.stdout)
+        self.assertNotIn("FAIL", run.stdout)
+        self.assertNotIn("WARN", run.stdout)
+
+    def test_record_refuses_a_page_that_fails_something_else(self):
+        bad = page(body='<main><p>內容</p></main><script src="https://cdn.example/x.js"></script>')
+        self.path.write_text(bad, encoding="utf-8")
+        run = self.cli("--record", str(self.path))
+        self.assertEqual(run.returncode, 1, run.stdout)
+        self.assertIn("external <script>", run.stdout)
+        self.assertIn("not recorded", run.stdout)
+        self.assertEqual(self.path.read_text(encoding="utf-8"), bad)
+
+    def test_fewer_parts_are_recorded_only_with_accept_fewer_and_the_run_says_what_it_accepted(self):
+        whole = self.recorded(SHELL.read_text(encoding="utf-8"))
+        smaller = cut_out(whole, '<div class="bars">', "<details")
+        self.rewrite(smaller)
+        self.assertEqual(len(self.outline_fails()), 1)
+        refused = self.cli("--record", str(self.path))
+        self.assertEqual(refused.returncode, 1, refused.stdout)
+        self.assertIn("div 23 -> 18", refused.stdout)
+        self.assertIn("--accept-fewer", refused.stdout)
+        self.assertEqual(self.path.read_text(encoding="utf-8"), smaller)  # nothing written
+        with self.assertRaises(ValueError):
+            cr.record_outline(self.path)
+        run = self.cli("--record", "--accept-fewer", str(self.path))
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertIn("accepted fewer parts: ", run.stdout)
+        self.assertIn("div 23 -> 18", run.stdout)  # the run that accepts the removal shows what it accepted
+        self.assertNotIn("FAIL", run.stdout)
+        text = self.path.read_text(encoding="utf-8")
+        self.assertEqual(text.count('name="report-outline"'), 1)
+        self.assertEqual(cr.check(self.path), ([], []))
+
+    def test_record_touches_nothing_else_and_a_second_run_changes_nothing(self):
+        original = SHELL.read_bytes().replace(b"\n", b"\r\n")
+        self.path.write_bytes(original)
+        run = self.cli("--record", str(self.path))
+        self.assertEqual(run.returncode, 0, run.stdout)
+        once = self.path.read_bytes()
+        head_end = original.index(b"</head>")
+        added = once[head_end:len(once) - (len(original) - head_end)]
+        self.assertEqual(once[:head_end] + once[head_end + len(added):], original)  # line ends kept as \r\n
+        self.assertRegex(added.decode("utf-8"), r'^<meta name="report-outline" content="[a-z0-9= ]+">\r\n$')
+        self.assertEqual(self.cli("--record", str(self.path)).returncode, 0)
+        self.assertEqual(self.path.read_bytes(), once)
+
+    def test_an_unreadable_record_warns_and_a_hidden_one_does_not_count(self):
+        body = '<main><h2>一</h2><p>內容</p></main>'
+        for meta, warned in (('<meta name="report-outline" content="">', True),
+                             ('<meta name="report-outline" content="sections: many">', True),
+                             ('<!-- <meta name="report-outline" content="h2=9"> -->', False),
+                             ('<template><meta name="report-outline" content="h2=9"></template>', False)):
+            self.rewrite(page(body=body).replace("</head>", meta + "</head>"))
+            fails, warns = cr.check(self.path)
+            self.assertEqual(fails, [], meta)
+            self.assertEqual(any("outline" in w for w in warns), warned, (meta, warns))
+
+    def test_a_page_without_main_is_measured_on_its_body(self):
+        whole = self.recorded(page(body="<h2>一</h2><p>第一段</p><h2>二</h2><p>第二段</p>"))
+        self.assertEqual(self.record_run.returncode, 0, self.record_run.stdout)
+        self.rewrite(cut_out(whole, "<h2>二</h2>", "<script>"))
+        fails = self.outline_fails()
+        self.assertEqual(len(fails), 1, fails)
+        self.assertIn("<body>", fails[0])
+        self.assertIn("p 2 -> 1", fails[0])
+
+
+# Markup an author may write that browsers and Python versions read differently. Each is put in
+# <main><h1>標題</h1> ... <p>尾段</p></main>; the browser round trip lives in test_fix_mode_browser.py.
+CORPUS = {
+    "p_with_div": '<p class="lede">結論<div class="kpis"><div class="kpi">1</div></div></p>',
+    "p_with_ul": '<p>清單：<ul><li>一<li>二</ul></p>',
+    "td_no_tr": '<table><td>一</td><td>二</td></table>',
+    "tr_outside": '<div><tr><td>表外</td></tr></div>',
+    "svg_title": '<svg viewBox="0 0 10 10"><title>圖</title><rect width="5" height="5"/></svg>',
+    "svg_html_inside": '<svg viewBox="0 0 10 10"><text>x</text><p>跑出去的段落</p></svg>',
+    "svg_chart": ('<figure><svg viewBox="0 0 300 60" role="img"><title>量</title><g fill="currentColor">'
+                  '<rect x="10" y="5" width="80" height="20"/><text x="95" y="20">一月 <tspan>80</tspan></text>'
+                  '<path d="M0 0h10"/><circle cx="5" cy="5" r="2"/><line x1="0" y1="0" x2="1" y2="1"/>'
+                  '<polyline points="0,0 1,1"/><polygon points="0,0 1,1 1,0"/><ellipse cx="1" cy="1" rx="1" ry="1"/>'
+                  '<use href="#dot"/></g></svg><figcaption>每月量</figcaption></figure>'),
+    "inline": ('<p><a href="#">連結</a><strong>粗</strong><em>斜</em><b>b</b><i>i</i><u>u</u><s>s</s>'
+               '<mark>標</mark><small>小</small><sub>下</sub><sup>上</sup><code>碼</code><kbd>鍵</kbd>'
+               '<abbr title="x">縮</abbr><cite>引</cite><q>語</q><time>12-19</time><del>刪</del><ins>加</ins>'
+               '<label>標籤</label><button type="button">鈕</button></p><canvas></canvas>'),
+    "misnested": '<p><b>粗<i>粗斜</b>斜</i></p><p><a href="#">一<a href="#">二</a></a></p>',
+    "textarea": '<textarea><p>框裡</p></textarea>',
+    "select_div": '<select><option>一</option><div>選單</div></select>',
+    "noscript": '<noscript><p>請開 JS</p></noscript>',
+    "template": '<template><section><p>樣板</p></section></template>',
+    "image_tag": '<image src="a.png">',
+    "selfclose_div": '<div/><span/>後面<p>段</p>',
+    "h3_in_h2": '<h2>大<h3>小</h3></h2>',
+    "table_in_p": '<p>前<table><tr><td>格</td></tr></table>後</p>',
+    "dl_loose": '<dl><dt>詞<dd>解釋<dt>詞二<dd>解釋二</dl>',
+    "details_nosum": '<details><p>沒有 summary</p></details>',
+    "nested_table": '<table><tr><td><table><tr><td>內</td></tr></table></td></tr></table>',
+    "caption_tr": '<table><caption>表名<tr><td>x</td></tr></caption></table>',
+    "math": '<math><mi>x</mi><p>跑出</p></math>',
+    "hr_in_p": '<p>上<hr>下</p>',
+    "li_in_p": '<p>段<li>項</li></p>',
+    "pre_in_p": '<p>段<pre>碼</pre></p>',
+    "figure_in_p": '<p><figure><img src="a.png"><figcaption>說明</figcaption></figure></p>',
+    "stray_end_body": '<p>前</p></body><p>後</p>',
+    "button_div": '<button type="button"><div>鈕裡區塊</div></button>',
+    "a_block": '<a href="#"><div>連結裡的區塊</div></a>',
+    "iframe_srcdoc": '<iframe srcdoc="<p>x</p>"><p>fallback</p></iframe>',
+    "summary_outside": '<summary>孤兒</summary>',
+    "object_fallback": '<object data="a.svg"><p>備援</p></object>',
+    "audio_fallback": '<audio src="a.mp3"><p>備援</p></audio>',
+    "picture": '<picture><source srcset="a.webp"><img src="a.png"></picture>',
+    "textarea_unclosed_tag": '<textarea><div>a</textarea><div>真的區塊</div>',
+    "title_in_textarea": '<textarea></title><p>x</p></textarea><p>外</p>',
+    "xmp": '<xmp><p>範例</p></xmp>',
+    "cdata_in_body": '<p>a</p><![CDATA[ x > y ]]><div>區塊</div>',
+    "bogus_comment": '<p>a</p><!x><div>區塊</div>',
+    "comment_bang": '<p>a</p><!-- x --!><div>區塊</div><!-- y -->',
+    "comment_dash_space": '<p>內容</p><!-- 舊版 -- > <div class="old">舊的區塊</div> --><p>後面</p>',
+    "comment_abrupt": '<p>內容</p><!--><div class="x">區塊</div><p>後面</p><!-- 尾 -->',
+    "lt_slash_space": '<p>a</ p><div>區塊</div>',
+    "attribute_with_markup": '<div title="<textarea> <!-- x">屬性裡的字</div><p>後面</p>',
+}
+
+
+def corpus_page(name: str) -> str:
+    return page(body="<main><h1>標題</h1>" + CORPUS[name] + "<p>尾段</p></main>")
+
+
+class BrowserViewTest(unittest.TestCase):
+    """browser_view: comments and raw text read the way a browser reads them, positions kept."""
+
+    def parts(self, body):
+        return cr.read_parts(page(body=f"<main>{body}</main>")).counts()
+
+    def test_length_and_line_breaks_do_not_change(self):
+        for name in CORPUS:
+            text = corpus_page(name).replace("<p>尾段", "\r\n<p>尾\n段")
+            view = cr.browser_view(text)
+            self.assertEqual(len(view), len(text), name)
+            self.assertEqual([i for i, c in enumerate(view) if c in "\r\n"],
+                             [i for i, c in enumerate(text) if c in "\r\n"], name)
+
+    def test_comments_end_where_a_browser_ends_them(self):
+        self.assertEqual(self.parts('<!-- a -- > <div>藏</div> --><p>外</p>')["div"], 0)
+        self.assertEqual(self.parts('<!-- a --!><div>外</div><!-- b -->')["div"], 1)
+        self.assertEqual(self.parts('<!--><div>外</div>')["div"], 1)
+        self.assertEqual(self.parts('<!---><div>外</div>')["div"], 1)
+        self.assertEqual(self.parts('<!-- 沒有結尾 <div>藏</div>')["div"], 0)
+        self.assertEqual(self.parts('<!x><?y><div>外</div></ z><p>外</p>'), {"div": 1, "p": 1})
+
+    def test_raw_text_is_blanked_and_its_end_tag_tidied(self):
+        for tag in ("textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript", "script", "style"):
+            text = f'<{tag} a="1"><p>裡面</p><!-- x</{tag}  data-x="y"><p>外面</p>'
+            view = cr.browser_view(text)
+            self.assertNotIn("<p>裡面", view, tag)
+            self.assertIn(f'</{tag}', view, tag)
+            self.assertNotIn('data-x', view, tag)
+            self.assertIn("<p>外面</p>", view, tag)
+        self.assertEqual(cr.browser_view("<plaintext><p>x</p></body></html>"), "<plaintext>" + " " * 22)
+        # a browser never ends plaintext, not even at its own end tag
+        self.assertEqual(self.parts("<p>前</p><plaintext><p>x</p></plaintext><div>y</div>"), {"p": 1})
+        self.assertEqual(self.parts('<textarea><p>框裡</p><b>字</b></textarea><p>外</p>'), {"p": 1})
+
+    def test_tags_inside_attribute_values_are_not_tags(self):
+        self.assertEqual(self.parts('<div title="<textarea> <!-- x">字</div><p>後</p>'), {"div": 1, "p": 1})
+        self.assertEqual(self.parts("<div title='<script>'>字</div><p>後</p>"), {"div": 1, "p": 1})
+
+    def test_closed_off_elements_close_only_on_their_own_end_tag(self):
+        counts = self.parts('<select><option>一</option></textarea></title><div>選單</div></select><div>外</div>')
+        self.assertEqual(counts["div"], 1)  # </textarea> and </title> do not close a <select>
+
+    def test_every_python_counts_the_same(self):
+        """Record with one Python, check with another: the counts must not depend on the version."""
+        found = {}
+        for candidate in (sys.executable, "/usr/bin/python3", *(shutil.which(f"python3.{n}") or "" for n in range(9, 17))):
+            if not candidate or not Path(candidate).exists():
+                continue
+            ran = subprocess.run([candidate, "-c", "import sys; print('%d.%d' % sys.version_info[:2])"],
+                                 capture_output=True, text=True)
+            if ran.returncode == 0:
+                found.setdefault(ran.stdout.strip(), candidate)
+        if len(found) < 2:
+            self.skipTest(f"only Python {', '.join(found)} here; two versions are needed")
+        with tempfile.TemporaryDirectory() as tmp:
+            pages = Path(tmp) / "pages.json"
+            pages.write_text(json.dumps({name: corpus_page(name) for name in CORPUS}), encoding="utf-8")
+            driver = ("import json, sys; sys.path.insert(0, sys.argv[1]); import check_report as cr; "
+                      "pages = json.load(open(sys.argv[2], encoding='utf-8')); "
+                      "print(json.dumps({n: cr.outline_text(cr.read_parts(t).counts()) for n, t in pages.items()}))")
+            outputs = {}
+            for version, python in found.items():
+                ran = subprocess.run([python, "-c", driver, str(SCRIPT.parent), str(pages)],
+                                     capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+                self.assertEqual(ran.returncode, 0, ran.stderr)
+                outputs[version] = json.loads(ran.stdout)
+        first, *others = outputs.items()
+        for version, counts in others:
+            differ = {n: (first[1][n], counts[n]) for n in CORPUS if first[1][n] != counts[n]}
+            self.assertEqual(differ, {}, f"Python {first[0]} and {version} count differently")
+
+
+class RecordGateTest(unittest.TestCase):
+    """Items that --record refuses, and how a lost record is found again."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name).resolve()
+        self.path = self.root / "report.html"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def cli(self, *args):
+        return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
+
+    def recorded_shell(self) -> str:
+        self.path.write_text(SHELL.read_text(encoding="utf-8"), encoding="utf-8")
+        cr.record_outline(self.path)
+        return self.path.read_text(encoding="utf-8")
+
+    def test_another_fail_does_not_hide_the_shrink_and_accept_fewer_does_not_skip_it(self):
+        whole = self.recorded_shell()
+        bad = cut_out(whole, '<h2 id="why">', '<h2 id="next">').replace("</main>", '<img src="https://x.example/a.png"></main>')
+        self.path.write_text(bad, encoding="utf-8")
+        for flags in (["--record"], ["--record", "--accept-fewer"]):
+            run = self.cli(*flags, self.path)
+            self.assertEqual(run.returncode, 1, run.stdout)
+            self.assertIn("external media", run.stdout)
+            self.assertIn("fewer parts than recorded", run.stdout)
+            self.assertIn("outline not recorded", run.stdout)
+            self.assertEqual(self.path.read_text(encoding="utf-8"), bad)
+
+    def test_accept_fewer_goes_with_record_only(self):
+        self.recorded_shell()
+        run = self.cli("--accept-fewer", self.path)
+        self.assertEqual(run.returncode, 2, run.stdout)
+
+    def keep_in_history(self, text: str, name: str):
+        folder = self.root / "_history"
+        folder.mkdir(exist_ok=True)
+        (folder / name).write_text(text, encoding="utf-8")
+
+    def test_a_record_lost_since_the_newest_history_copy_warns_and_a_cut_fails(self):
+        whole = self.recorded_shell()
+        start = whole.index('<meta name="report-outline"')
+        bare = whole[:start] + whole[whole.index("\n", start) + 1:]
+        self.keep_in_history(SHELL.read_text(encoding="utf-8"), "report.20261219-090000.html")  # older, no record
+        self.keep_in_history(whole, "report.20261219-100000.html")
+        self.keep_in_history(bare, "report.20261219-110000.html")  # the stale tab's first save
+        self.path.write_text(bare, encoding="utf-8")
+        fails, warns = cr.check(self.path)
+        self.assertEqual(fails, [])
+        self.assertTrue(any("record is gone" in w and "report.20261219-100000.html" in w for w in warns), warns)
+        cut = cut_out(without_jump_list(bare), '<h2 id="why">', '<h2 id="next">')
+        self.path.write_text(cut, encoding="utf-8")
+        fails, _ = cr.check(self.path)
+        self.assertEqual(len(fails), 1, fails)
+        self.assertIn("record is gone", fails[0])
+        self.assertIn("h2 3 -> 2", fails[0])
+        self.assertIn("report.20261219-110000.html", fails[0])  # where to compare: the newest copy
+        self.assertEqual(self.cli("--record", self.path).returncode, 1)  # the history record gates too
+        self.assertEqual(self.cli("--record", "--accept-fewer", self.path).returncode, 0)
+        self.assertEqual(cr.check(self.path), ([], []))
+
+    def test_a_page_in_a_sub_folder_finds_its_history_above(self):
+        (self.root / "sub").mkdir()
+        page_path = self.root / "sub" / "report.html"
+        page_path.write_text(SHELL.read_text(encoding="utf-8"), encoding="utf-8")
+        cr.record_outline(page_path)
+        whole = page_path.read_text(encoding="utf-8")
+        self.keep_in_history(whole, "sub__report.20261219-100000.html")
+        self.keep_in_history(whole.replace("<h2", "<h3"), "report.20261219-120000.html")  # another page
+        start = whole.index('<meta name="report-outline"')
+        page_path.write_text(whole[:start] + whole[whole.index("\n", start) + 1:], encoding="utf-8")
+        warns = cr.check(page_path)[1]
+        self.assertTrue(any("sub__report.20261219-100000.html" in w for w in warns), warns)
+
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_a_record_lost_since_the_last_commit_warns(self):
+        whole = self.recorded_shell()
+        git = ["git", "-C", str(self.root), "-c", "user.name=test", "-c", "user.email=test@example.invalid",
+               "-c", "commit.gpgsign=false"]
+        for step in (["init", "-q"], ["add", "report.html"], ["commit", "-q", "-m", "page"]):
+            self.assertEqual(subprocess.run(git + step, capture_output=True).returncode, 0, step)
+        start = whole.index('<meta name="report-outline"')
+        self.path.write_text(whole[:start] + whole[whole.index("\n", start) + 1:], encoding="utf-8")
+        warns = cr.check(self.path)[1]
+        self.assertTrue(any("the last git commit" in w for w in warns), warns)
+
+    def test_a_record_inside_a_text_box_and_head_end_inside_the_title_are_left_alone(self):
+        text = (page(body='<main><h2>怎麼記錄</h2><textarea readonly><meta name="report-outline" content="h2=1">'
+                          '</head></textarea><p>完</p></main>')
+                .replace("<title>測試報告</title>", "<title>示範 </head> 標籤</title>"))
+        self.path.write_text(text, encoding="utf-8")
+        self.assertEqual(self.cli("--record", self.path).returncode, 0)
+        after = self.path.read_text(encoding="utf-8")
+        self.assertIn('<textarea readonly><meta name="report-outline" content="h2=1"></head></textarea>', after)
+        self.assertIn("<title>示範 </head> 標籤</title>", after)
+        self.assertIn('</style><meta name="report-outline" content="h2=1 p=1">\n</head>', after)  # the real </head>
+        self.assertEqual(after.count('name="report-outline"'), 2)
+
+    def test_svg_drawing_and_inline_parts_are_counted(self):
+        self.path.write_text(corpus_page("svg_chart").replace("<h1>標題</h1>", "<h1>標題</h1>" + CORPUS["inline"]),
+                             encoding="utf-8")
+        cr.record_outline(self.path)
+        whole = self.path.read_text(encoding="utf-8")
+        for start, end, lost in (('<rect x="10"', "<path", "rect 1 -> 0"),
+                                 ("<strong>", "<b>", "strong 1 -> 0"),
+                                 ('<a href="#">連結</a>', "<strong>", "a 1 -> 0")):
+            self.path.write_text(cut_out(whole, start, end), encoding="utf-8")
+            fails = cr.check(self.path)[0]
+            self.assertTrue(any(lost in f for f in fails), (lost, fails))
+
+    def test_a_kind_swapped_for_another_reads_as_replaced(self):
+        whole = self.recorded_shell()
+        swapped = (whole.replace('<div class="card surface raised">', '<article class="card surface raised">')
+                   .replace("</p>\n    </div>", "</p>\n    </article>"))
+        self.path.write_text(swapped, encoding="utf-8")
+        fails = cr.check(self.path)[0]
+        self.assertEqual(len(fails), 1, fails)
+        self.assertIn("div 23 -> 21", fails[0])
+        self.assertIn("replaced", fails[0])
+
+
+class RecordFormatTest(unittest.TestCase):
+    def test_every_piece_must_be_a_known_kind_and_a_number_once(self):
+        self.assertEqual(cr.read_outline("h2=1 p=two div=1x"), ({"h2": 1}, ["p=two", "div=1x"]))
+        self.assertEqual(cr.read_outline("p=9 p=1 h2=2"), ({"h2": 2}, ["p=9", "p=1"]))
+        self.assertEqual(cr.read_outline("H2=3  P=4\n"), ({"h2": 3, "p": 4}, []))
+        self.assertEqual(cr.read_outline("blink=2 h2=1"), ({"h2": 1}, ["blink=2"]))
+        self.assertEqual(cr.read_outline(""), ({}, []))
+
+    def test_a_partly_readable_record_warns_and_still_compares_the_rest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.html"
+            head = '<meta name="report-outline" content="h2=2 p=two div=1x">'
+            path.write_text(page(body="<main><h2>一</h2><p>內容</p></main>").replace("</head>", head + "</head>"),
+                            encoding="utf-8")
+            fails, warns = cr.check(path)
+        self.assertTrue(any("h2 2 -> 1" in f for f in fails), fails)
+        self.assertTrue(any("p=two, div=1x" in w for w in warns), warns)
+
+
+class RecordWriteTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name) / "report.html"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def leftovers(self):
+        return [p.name for p in self.path.parent.iterdir() if p.name.endswith(".writing")]
+
+    def test_without_head_end_it_goes_in_front_of_body(self):
+        self.path.write_text(page(body="<main><h2>一</h2><p>內容</p></main>").replace("</head>", ""), encoding="utf-8")
+        cr.record_outline(self.path)
+        after = self.path.read_text(encoding="utf-8")
+        self.assertIn('</style><meta name="report-outline" content="h2=1 p=1">\n<body>', after)
+
+    def test_bom_and_line_ends_are_kept(self):
+        original = ("\ufeff" + page(body="<main><h2>一</h2><p>內容</p></main>")).replace("\n", "\r\n").encode("utf-8")
+        self.path.write_bytes(original)
+        cr.record_outline(self.path)
+        after = self.path.read_bytes()
+        self.assertTrue(after.startswith(b"\xef\xbb\xbf<!doctype"))
+        self.assertEqual(after.replace(b'<meta name="report-outline" content="h2=1 p=1">\r\n', b""), original)
+
+    def test_a_file_that_is_not_utf8_is_left_alone(self):
+        original = page(body="<main><h2>一</h2><p>café</p></main>").encode("utf-8").replace("é".encode("utf-8"), b"\xe9")
+        self.path.write_bytes(original)
+        with self.assertRaises(ValueError):
+            cr.record_outline(self.path)
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_other_attributes_and_the_place_of_an_old_record_are_kept(self):
+        body = '<main><meta name="report-outline" data-note="keep me" content=h2=9 /><h2>一</h2><p>內容</p></main>'
+        self.path.write_text(page(body=body), encoding="utf-8")
+        cr.record_outline(self.path, accept_fewer=True)
+        after = self.path.read_text(encoding="utf-8")
+        self.assertIn('<main><meta name="report-outline" data-note="keep me" content="h2=1 p=1" /><h2>', after)
+        self.assertEqual(after.count("report-outline"), 1)
+
+    def test_content_written_inside_another_attribute_is_not_the_attribute(self):
+        new = "h2=2 p=1"
+        self.assertEqual(cr.with_content('<meta name="report-outline" data-note="old content=1" content="h2=5">', new),
+                         f'<meta name="report-outline" data-note="old content=1" content="{new}">')
+        self.assertEqual(cr.with_content("<meta data-x='a content=b' name=report-outline content=h2=9 />", new),
+                         f"<meta data-x='a content=b' name=report-outline content=\"{new}\" />")
+        self.assertEqual(cr.with_content("<meta name=report-outline content>", new),
+                         f'<meta name=report-outline content="{new}">')
+        self.assertEqual(cr.with_content('<meta name="report-outline" data-note="content=1">', new),
+                         f'<meta content="{new}" name="report-outline" data-note="content=1">')
+        self.assertEqual(cr.with_content("<meta content='a' content='b' name=report-outline>", new),
+                         f"<meta content=\"{new}\" content='b' name=report-outline>")  # the first one counts
+
+    def test_a_link_is_followed_and_stays_a_link(self):
+        real = self.path.with_name("real.html")
+        real.write_text(page(body="<main><h2>一</h2><p>內容</p></main>"), encoding="utf-8")
+        self.path.symlink_to(real)
+        run = subprocess.run([sys.executable, str(SCRIPT), "--record", str(self.path)], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertIn("the file the link points at", run.stdout)
+        self.assertIn(str(real.resolve()), run.stdout)
+        self.assertTrue(self.path.is_symlink())
+        self.assertIn('content="h2=1 p=1"', real.read_text(encoding="utf-8"))
+        self.assertEqual(cr.check(self.path), ([], []))
+
+    def test_read_only_and_hard_linked_files_are_left_alone(self):
+        text = page(body="<main><h2>一</h2><p>內容</p></main>")
+        self.path.write_text(text, encoding="utf-8")
+        os.chmod(self.path, 0o444)
+        try:
+            run = subprocess.run([sys.executable, str(SCRIPT), "--record", str(self.path)], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 1, run.stdout)
+            self.assertIn("read-only", run.stdout)
+            self.assertEqual(self.path.read_text(encoding="utf-8"), text)
+            self.assertEqual(self.path.stat().st_mode & 0o777, 0o444)
+        finally:
+            os.chmod(self.path, 0o644)
+        twin = self.path.with_name("twin.html")
+        os.link(self.path, twin)
+        with self.assertRaises(PermissionError) as refused:
+            cr.record_outline(self.path)
+        self.assertIn("hard links", str(refused.exception))
+        self.assertEqual((self.path.read_text(encoding="utf-8"), twin.read_text(encoding="utf-8")), (text, text))
+        self.assertEqual(self.leftovers(), [])
+
+    def test_two_records_warn_and_record_refuses(self):
+        head = '<meta name="report-outline" content="h2=1"><meta name="report-outline" content="h2=7 p=7">'
+        text = page(body="<main><h2>一</h2><p>內容</p></main>").replace("</head>", head + "</head>")
+        self.path.write_text(text, encoding="utf-8")
+        warns = cr.check(self.path)[1]
+        self.assertTrue(any("2 <meta" in w for w in warns), warns)
+        with self.assertRaises(ValueError):
+            cr.record_outline(self.path)
+        self.assertEqual(self.path.read_text(encoding="utf-8"), text)
+
+    def test_a_failed_write_leaves_the_page_and_no_draft(self):
+        text = page(body="<main><h2>一</h2><p>內容</p></main>")
+        self.path.write_text(text, encoding="utf-8")
+        with mock.patch.object(cr.os, "replace", side_effect=OSError(28, "No space left on device")):
+            with self.assertRaises(OSError):
+                cr.record_outline(self.path)
+            import contextlib
+            import io
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = cr.main(["--record", str(self.path)])
+        self.assertEqual(code, 1)
+        self.assertIn("outline not recorded", out.getvalue())
+        self.assertEqual(self.path.read_text(encoding="utf-8"), text)
+        self.assertEqual(self.leftovers(), [])
+
+    def test_a_file_changed_after_it_was_read_is_not_written(self):
+        text = page(body="<main><h2>一</h2><p>內容</p></main>")
+        self.path.write_text(text, encoding="utf-8")
+        read = self.path.read_bytes()
+        self.path.write_text(text.replace("內容", "別人剛改的"), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            cr.record_outline(self.path, data=read)
+        self.assertIn("別人剛改的", self.path.read_text(encoding="utf-8"))
+
+    def test_permissions_are_kept(self):
+        self.path.write_text(page(body="<main><h2>一</h2><p>內容</p></main>"), encoding="utf-8")
+        os.chmod(self.path, 0o640)
+        cr.record_outline(self.path)
+        self.assertEqual(self.path.stat().st_mode & 0o777, 0o640)
+
+
 class FalseFailTest(unittest.TestCase):
     """R13: valid pages that used to FAIL."""
 
@@ -2472,6 +3559,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(SKILL / "scripts"))
 import check_report as cr  # noqa: E402
 import serve_report as sr  # noqa: E402
+from test_check_report import CORPUS, corpus_page  # noqa: E402
 from test_serve_report import LiveServer  # noqa: E402
 
 try:
@@ -2606,6 +3694,57 @@ class FixModeMixin:
         self.keep()
         self.assertIn("<h1>第二次</h1>", self.saved())
         self.assertEqual(self.saved().replace("第二次", "乾淨的存檔"), first)
+
+    def test_a_recorded_outline_survives_a_save(self):
+        cr.record_outline(self.root / "report.html")
+        recorded = cr.read_parts(self.saved()).counts()
+        self.page.reload()
+        self.fix_on()
+        self.retype("main h1", "記錄過骨架的頁")
+        self.retype("main .cost", "改過的代價")
+        self.keep()
+        text = self.saved()
+        self.assertEqual(text.count('<meta name="report-outline" content="'), 1)
+        self.assertEqual(cr.check(self.root / "report.html")[0], [])
+        # what the browser wrote back has exactly the recorded parts: none lost, none added
+        self.assertEqual(cr.read_parts(text).counts(), recorded)
+
+    def test_a_tab_opened_before_the_record_is_asked_to_reload(self):
+        cr.record_outline(self.root / "report.html")  # recorded after this tab loaded the page
+        recorded = self.saved()
+        self.fix_on()
+        self.retype("main h1", "舊分頁改的字")
+        with self.page.expect_download() as waiting:
+            with self.page.expect_response(lambda r: r.request.method == "PUT") as reply:
+                self.page.click("[data-fix-keep]")
+        self.assertEqual(reply.value.status, 409)
+        self.assertIn("<h1>舊分頁改的字</h1>", Path(waiting.value.path()).read_text(encoding="utf-8"))
+        self.assertEqual(self.saved(), recorded)
+        self.assertEqual(self.history(), [])
+        self.page.wait_for_selector(".fix-note")
+        note = self.page.inner_text(".fix-note")
+        self.assertIn("重新整理", note)
+        self.assertIn("不要拿下載的檔取代原檔", note)
+        self.page.reload()  # a fresh tab carries the record and saves as usual
+        self.fix_on()
+        self.retype("main h1", "新分頁改的字")
+        self.assertEqual(self.keep().status, 200)
+        self.assertEqual(cr.check(self.root / "report.html")[0], [])
+
+    def test_markup_a_browser_rewrites_keeps_every_recorded_part(self):
+        """What fix mode saves is the browser's own copy of the page: it may add parts, never lose one."""
+        lost = {}
+        for name in CORPUS:
+            path = self.root / f"case_{name}.html"
+            path.write_text(corpus_page(name), encoding="utf-8")
+            cr.record_outline(path)
+            self.page.goto(f"{self.base}/{path.name}")
+            path.write_text(self.page.evaluate("'<!doctype html>\\n' + document.documentElement.outerHTML + '\\n'"),
+                            encoding="utf-8")
+            found = [f for f in cr.check(path)[0] if "fewer parts than" in f]
+            if found:
+                lost[name] = found[0][:160]
+        self.assertEqual(lost, {})
 
     def test_text_beside_an_element_keeps_the_element(self):
         self.page.evaluate("""() => {
@@ -3485,6 +4624,45 @@ class ServeReportTest(unittest.TestCase):
         # the 12 kept versions are the original plus every body except the one now on disk
         self.assertEqual(sorted(kept), sorted(["<!doctype html><p>old</p>"] + [b for b in bodies if b != final]))
         self.assertEqual([p.name for p in self.root.iterdir() if p.name.endswith(".writing")], [])
+
+    def test_a_page_opened_before_the_record_cannot_write_over_it(self):
+        record = '<meta name="report-outline" content="p=1">'
+        recorded = f"<!doctype html><html><head>{record}</head><body><p>old</p></body></html>"
+        (self.root / "report.html").write_text(recorded, encoding="utf-8")
+        for body in (PAGE, PAGE.replace("<html>", '<html><head><meta name="report-outline" content="p=2"></head>'),
+                     PAGE.replace("<html>", f'<html><head><!-- {record} --></head>')):
+            status, note = self.put("/report.html", body)
+            self.assertEqual(status, 409, body)
+            self.assertIn("reload", note["error"])
+        self.assertEqual(self.text("report.html"), recorded)
+        self.assertEqual(self.history(), [])
+        same = PAGE.replace("<html>", f"<html><head>{record}</head>")
+        self.assertEqual(self.put("/report.html", same)[0], 200)  # a tab that has the record saves as usual
+        # written by hand with single quotes, given back by the browser with double: the same record
+        (self.root / "report.html").write_text(recorded.replace(record, "<meta name='report-outline' content='p=1'>"),
+                                               encoding="utf-8")
+        self.assertEqual(self.put("/report.html", same)[0], 200)
+        self.assertEqual(self.put("/sub/report.html")[0], 200)  # a page never recorded is not held back
+
+    def test_a_link_is_written_through_and_read_only_or_hard_linked_files_are_refused(self):
+        (self.root / "link.html").symlink_to(self.root / "report.html")
+        self.assertEqual(self.put("/link.html")[0], 200)
+        self.assertTrue((self.root / "link.html").is_symlink())
+        self.assertEqual(self.text("report.html"), PAGE)
+        kept = self.history()
+        os.chmod(self.root / "report.html", 0o444)
+        try:
+            status, note = self.put("/report.html", PAGE.replace("new", "newer"))
+        finally:
+            os.chmod(self.root / "report.html", 0o644)
+        self.assertEqual(status, 500)
+        self.assertIn("read-only", note["error"])
+        os.link(self.root / "report.html", self.root / "twin.html")
+        status, note = self.put("/report.html", PAGE.replace("new", "newer"))
+        self.assertEqual(status, 500)
+        self.assertIn("hard links", note["error"])
+        self.assertEqual(self.text("report.html"), PAGE)
+        self.assertEqual(self.history(), kept)  # a refused write keeps no copy either
 
     def test_a_failed_write_leaves_the_file_and_no_draft(self):
         original = sr.os.replace
