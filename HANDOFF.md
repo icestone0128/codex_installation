@@ -3,34 +3,13 @@
 ## Current state
 
 - 12-19 晚上 20:00～21:25（Claude，MacBook Air）：素材庫四組金鑰已由 Arry 搬到這台（記在下面 MacBook Air 那則）。這台補做完 deid matcher 兩處（Claude 加 `mcp__.*`、AntiGravity 加 `call_mcp_tool|read_resource`，MCP 讀假的還原版實測被擋）與 `apply-agent-guardrails.py --apply`；Arry 在 Codex `/hooks` 信任、重開 AntiGravity 後 `GUARDRAILS_RESULT=ok`。repo 的 git 索引兩度落後：20:05 只剩 17:23 的 `index.lock`，用 guard 修回；21:14 雲端硬碟把 Mac mini 提交後的索引存成 `.git/index 3`，用 `git read-tree HEAD` 重建，兩個副本移到 `$AGENT_DATA_HOME/git-lock-quarantine/20261219-211405/`。21:25 補上 guard 缺口：`startup-sync/scripts/git_index_guard.py` 也認得 `X N`（內容不同照舊判 broken），`FETCH_HEAD` 的副本一律移到隔離區；新測試 15 個在舊版全失敗、改完兩種 Python 各 54 個全過，LazyPack 10 重嵌。其他 repo 的 `FETCH_HEAD 2`（5 個）與 readmoo 的 `index 2` 會在各自開工時由 guard 移走。
-- 12-19 晚上「Codex 也加」（19:51～，Claude，Mac mini）：Codex 的危險指令 hook 註冊換成和 Claude 同一份清單（加管 `git clean` 與改寫歷史，Arry 同意）。這台已 `--apply`；Codex 要 Arry 在 `/hooks` 重新信任後才會跑（信任前連清空檔案那一層也不跑）。檢查模式新增 `CODEX hook trust:`，照 Codex 原始碼的算法讀 `config.toml` 的信任紀錄，沒信任就算失敗。審查後另補：別的 Agent 抄來的註冊不再被保留、Codex `write_stdin` 打進終端機的字也檢查。21:18 Arry 在 Mac mini 信任後判 `trusted`、`GUARDRAILS_RESULT=ok`；21:25 用 `codex exec` 在拋棄式 repo 實測，`git clean -x -q -f --dry-run` 與 `git -C . push --force --dry-run origin main` 都回 `Command blocked by PreToolUse hook`，`git clean -n` 照常執行，repo 與它的遠端都沒變。21:34 這台的 `refs/heads/main`、`refs/remotes/origin/main` 被雲端硬碟留成 `.lock` 名（內容是遠端最新的 `fcd313c`），放滿 10 分鐘後用 guard 改名回來，隔離區 `$AGENT_DATA_HOME/git-lock-quarantine/20261219-213430/`；17:23 留下的 `.git/index 3.lock` 經 Arry 同意 21:08 移到 `…/20261219-210853-codex_installation/`。
-- 12-19 傍晚「全部接著做」（14:49～17:30，Claude，Mac mini）：上一批留下、Agent 能做的五件都做完，每件都經過全新代理審查與複驗。
-  - deid 0.8.4：一批檔案共用對照表時，已知的值在整批文字類檔都換成同一代號，後面才認出的值讓前面的檔重新處理，最後每個輸出都對最終對照表過閘門（閘門判斷與改前做兩次差分測試，各約 10 萬筆逐筆相同）。三輪審查修掉：佔位字被推到整批、回頭檢查比閘門窄、刪不掉的舊輸出留在磁碟、自動清殘留會刪到使用者的檔。deid_program `verify_project.sh` 1397 PASS，已發布、`~/.deid` 重裝。
-  - HyperFrames：交接說明六項沒試過的做法都用合成素材算圖，改正變速曲線、拍點時間、連動音軌、`timeline split` 的時間、預覽關閉、registry 接法與游標警告層級；`hyperframes-cli`、`hyperframes-registry`、`video-tool-evaluation` 同步修正。
-  - Claude 的危險指令 hook 加管 `git clean` 與改寫歷史（Arry 同意）；`--fail-open` 遇到解析不了的指令先檢查殼照樣會執行的部分。這台已 `--apply`，拋棄式 repo 帶 `--dry-run` 實跑三種寫法都被擋。
-  - report-page 0.3.4：`check_report.py --record` 記元素數量，之後變少就 FAIL。
-  - LazyPack 版本檢查補 `npm pack` 等寫法，「相容上限」要寫出哪一版起拿掉；新增 `200_Reference/scripts/tests/`。
-  - LazyPack 16、26、27、29、49、50、51、55、68 重嵌。
-- 12-19 下午「你能做的全部執行」（12:30～13:45，Claude，Mac mini）：四項都先修，再經全新子代理審查、修正，最後由另一個全新子代理只驗修過的項目，全部通過。
-  - AntiGravity 的 deid hook 涵蓋 MCP（主 Agent 做）：`call_mcp_tool`、`read_resource` 加進 matcher，hook 會往 `Arguments`／`params` 裡面看；審查後補上 BOM、雙重編碼、巢狀太深、`filePath`／`URI`；`agy -p` 實測會擋。
-  - 11 個影片 media 元件用 HyperFrames 實際算圖：`hyperframes/references/video-spec-handoff.md` 修了約 10 處，加 JS 測試 8 個；video-spec-builder 加「依使用者常設同意」寫法；兩個技能裡的使用者名字都改成中性寫法。
-  - deid 0.8.3：多換與漏抓的邊角寫法都修了（含審查抓到、這輪改出來的「清單編號後的市話漏遮」），語境查詢加速約 100 倍。deid_program 驗證 1164 PASS，`~/.deid` 已重裝。
-  - weekly-update-check 0.6.2 自動清沒有 owner 的 `takeover`；waki-brain 收沒標旗標的 UTF-8 檔名，並擋 Cf／Zl／Zp 字元與空檔名。
-  - LazyPack 26、27、49、58 已重嵌，公開內嵌裡的使用者名字 16 處都改成中性寫法。
-- deid 讀檔防護（12-19 12:01 Arry 選「照建議」）：
-  - 誤擋不放寬：只在文字裡提到對照表、還原版檔名的指令照樣會被擋。deid 0.8.2 的說明補上替代寫法：`git commit -F <訊息檔>`、Grep 工具、寫檔／編輯工具。
-  - Claude 的 hook 加上 MCP 工具：這台 `~/.claude/settings.json` 的 matcher 改成 `Read|Grep|Bash|mcp__.*`（備份在 `codex_symlink/backups/deid-mcp-matcher.bak.20261219-120219/`）。實測同一個工作階段立即生效：MCP 讀假的還原版被擋，一般 MCP 呼叫照常。
-  - 安裝說明與 LazyPack 49 已更新。
-- 聽寫路由（12-19 11:13 Arry 選「照建議」）：`--speakers auto` 沒辦法數人數時（沒裝 WhisperX、沒有 Hugging Face token）也停下、不上傳，`--local-only` 時一樣；只有數出一位主要說話者才照一般順序。`--speakers` 預設維持 `off`，多人素材由 Agent 加 `on` 或 `auto`。改在 audio-to-md、video-processing-automation 1.2.6 兩支 router、說明與 `knowledge/聲音生成路由.md`，youtube-transcript-collector 補一句停下時怎麼處理。全新審查沒有找到會上傳的路徑；6 個低度問題當輪修掉（影片 router 停下時也印 `engine_failed=`、找不到共用腳本時給安裝提示、補端到端測試）。連帶變化：`--engine whisperx --speakers auto` 沒有 token 時，以前會在本機轉出不分說話者的逐字稿，現在也停下。LazyPack 09、29、31、33 已重嵌。
-- 12-19 上午後續修正（09:03～11:10，Claude，Mac mini，Arry 指示「請修復其他項目」）：selfcheck 留下、不必等 Arry 的項目全部修完。五個技能都先修，再經全新子代理審查，最後由另一個全新子代理只驗修過的項目，全部通過。各技能的修正：
-  - deid 0.8.1：hook 會擋 curl／wget／httpie 把原檔上傳的寫法；引擎補上電話與身分證的常見寫法、CSV 名冊標題列、`deid_gui.py --help`。deid_program `cfd0b62`，`~/.deid` 已重裝。
-  - voice-reply 0.7.8：本機神經語音每次卡滿 10 分鐘，根因是 macOS 27 不再送結束用的空音訊段；現在 1 秒左右完成。
-  - media-asset-kit：sitecustomize 掛鉤、torchaudio 替身、h3／vc_swap。
-  - weekly-update-check 0.6.1：全域鎖、各步驟時間上限、批次升級後重查。
-  - waki-brain：fcntl 鎖、本機 ID、`compare` 在官網比較舊時回 11。productivity_coach 鏡像 `8ac3250`。
-
-  LazyPack 37、49、58 已重嵌；30、53 留給另一個對話（見 Next action）。細節：`knowledge/upstream-sources.md`〈2026-12-19 上午後續修正〉。
-- 週六 selfcheck（12-19 06:07–08:40，Claude 排程，Mac mini）：8 個單位（media-asset-kit、waki-brain、weekly-update-check、ai-study-commander、audio-to-md、deid、diary-interview-assistant、future-coach）＋連帶 video-processing-automation，八項檢查、每個改過程式的技能 2～3 輪全新審查與最後驗收，高／中問題全修；media-asset-kit 元件更新（mlx-audio 0.6.12、mflux 0.25.0、ComfyUI f87f531 等，模型 0 GB）；LazyPack 24、29、33、49、53、58、63 與 README 重嵌，兩個 Obsidian 鏡像一致，productivity_coach 鏡像 `e9b4694`。細節：`knowledge/upstream-sources.md`〈2026-12-19 週六技能自我檢查〉。
+- 12-19 Mac mini 這一串對話（Claude，06:07 週六 selfcheck 起到 22:55 收工；經過見駕駛艙 12-19 各則與 `knowledge/upstream-sources.md` 12-19 各節）。現在的狀態：
+  - 危險指令 hook：Claude 與 Codex 的第二層 hook 都管清空檔案、`git clean` 與改寫歷史；檢查模式多一行 `CODEX hook trust:`，照 Codex 原始碼的算法讀 `config.toml` 的信任紀錄，沒信任就算失敗。兩台都已信任，Mac mini 用 `codex exec` 在拋棄式 repo 實測有擋。
+  - deid 技能 0.8.4：一批檔案共用對照表、多種電話與證號寫法、讀檔 hook 涵蓋 Claude 與 AntiGravity 的 MCP（兩台都已套用、AntiGravity 已重開）；`~/.deid` 已重裝。同一張表名冊的修正試做後退回（見 Next action）。
+  - 聽寫：`--speakers auto` 數不出人數時停下、不上傳（audio-to-md、video-processing-automation）。
+  - 其他技能：voice-reply 0.7.8、weekly-update-check 0.6.2、waki-brain、media-asset-kit、HyperFrames 三個技能、report-page 0.3.4、video-tool-evaluation 0.4.1；LazyPack 版本檢查補 `npm pack` 等寫法並有測試。
+  - LazyPack：這串對話改過的 Item 都已重嵌；09、30、53 與 `core-rules.md` 的知識內嵌是另一個對話的未提交修改（見 Next action）。
+  - Drive 上的 git：今晚兩台同時用同一個 repo 跑 git，`.git` 三度出現雲端硬碟複本（`index 3.lock`、`index (1)`、`index 2`、`refs/heads/main.lock`），都移到 `$AGENT_DATA_HOME/git-lock-quarantine/`，現在 `GIT_LOCK ok`、`GIT_INDEX ok`。兩台不要同時在同一個 repo 跑 git。
 - 週一 mathruffian 上游（12-14 06:01–08:25，Claude 排程，Mac mini）：`math-classroom-kit` 30 個新 commit 已整合（baseline `0323847`），其餘 53 個沒更新；8 個單位深度核對 A 10、B 62 全修，改了 voice-reply 0.7.3、video-processing-automation 1.1.4、code-animation-video 0.10.4、math-concept-page 0.6.2、math-practice-kit 0.7.3、錯題四步流程；Playwright 升級後缺對應瀏覽器的根因修在 `verify_python_tools.py`（STALE）與每週更新設定。LazyPack 29、34、37、51、61、62 已重嵌、兩個 Obsidian 鏡像一致。排程當時 `commit_gate.py` 只收 PRIVATE、擋下提交；12-14 晚上 Arry 決定閘門接受這個 repo 是 Public：`upstream-refresh` 0.4.1 的閘門加 `--allow-public`（預設仍只收 PRIVATE，其他 repo 變 Public 要停下來問），步驟 11 與五個排程檔同步改，之後才提交。straight-a 題庫白名單 `50bd049` 已推送。細節：`knowledge/upstream-sources.md`〈2026-12-14 週一 mathruffian 群組〉。
 - 12-14 晚上～12-15 凌晨（Claude，Mac mini，Arry 指示「處理 voice-reply 卡住問題，並把今日所有高中低問題全部修復」）：當天報告留下的問題全部修完——voice-reply 0.7.4（播放與串流不再卡住事件迴圈、全部有逾時，Ctrl+C 記成使用者取消並以 130 結束，只停自己啟動的程序，`--out` 先寫暫存再搬）、video-processing-automation 1.1.5（`--check` 檢查轉接指令、新增 `shift_srt.py` 與 `validate_srt.py --intro`、Groq key 格式收緊）、video-creation-automation 補字幕對片檢查、code-animation-video 0.10.5（派工範本改寫到和上游重疊 0）、hyperframes 補子組合媒體起點說明、math-practice-kit 0.7.4（SymPy 讀錯的字母給合併 WARN、抽題退路、chain-match 拖曳、`check_game.py --strict`）。每個改過程式的技能都經過兩到三輪全新審查，再由全新 Agent 驗收；LazyPack 26、29、30、37、51、62 重嵌。細節：`knowledge/upstream-sources.md`〈2026-12-14 晚上：修完當天所有問題〉。
 - 收工（12-13 Arry 指示）：`shutdown-sync` 多了第 10a 步清理（`scripts/cleanup_intermediates.py` 把本次對話暫存與可重生快取移到垃圾桶；其餘照 `references/cleanup-and-handover.md` 判斷，留可追溯的、清中繼的，不確定的列出來問；備份超過 7 天照舊由清理腳本處理，跳過同步的收工也會跑）與第 10b 步（其他 Agent 已完成但沒提交、沒推送或沒清理的工作，三個條件都成立就直接替它完成）。`core-rules.md` 加了兩句例外。12-13 11:32 Mac mini 第一次照新流程跑過，13:42 MacBook Air 收工也照跑。
@@ -88,13 +67,8 @@
 
 ## Next action
 
-- **12-19 selfcheck 留給 Arry**（回一句就能繼續）：① 聽寫路由：12-19 11:13 已決定並改好（見 Current state〈聽寫路由〉）。② deid hook：12-19 12:01 已決定並改好（見 Current state〈deid 讀檔防護〉）。③ 排程提示詞：12-19 12:20 照 Arry 同意改好。Claude 每週更新改 5 處：鎖與「接手了過期的鎖」、版本變化看 `.uv.log`／`.installers.log`、照〈跨大版本〉逐項讀升級說明、MCP「其他狀態」只算本機伺服器、逾時與「回報成功但沒升級」。Codex waki 改 3 處：`official_older`（結束碼 11）停下、第 7 步照 SKILL.md 第 11 步（含 `verify`）、鎖照〈失敗處理〉。備份在 `codex_symlink/backups/schedule-prompts.bak.20261219-121635/`；`codex_symlink/automations/` 的 11-29 舊副本留著不動。Codex 那支改的是 `automation.toml`，ChatGPT App 有沒有讀到新內容，要 Arry 打開那個排程看一眼才算確認。④ waki-brain 課程登入：已恢復（Arry 登入後，Codex 排程 12-19 06:51 接續跑完：官網 13 包與本機相同，`up_to_date`，沒有下載或改檔）。⑤ uv 的 Python：12-19 12:25 照 Arry 確認的清單清掉 15 份（3.9.25、3.11 全部、3.12／3.14／3.15 的舊修補版），1.3 GB → 337 MB；deid_program 的測試環境先改建在 3.12.16（51 個套件版本不變，`verify_project.sh` 1027 PASS），換下來的舊環境進垃圾桶。留 3.10.22、3.12.16、3.13.18、3.14.11、3.15.3；37 個執行環境都能啟動、沒有斷掉的捷徑。每週更新之後仍會每次多留一份舊修補版，要不要自動清等 Arry 想到再說。⑥ Codex `/hooks`：兩台都已信任，Mac mini 21:18 檢查 `trusted`（deid hook 本來就是信任狀態），MacBook Air 見 Current state；`codex exec` 實測有擋，完成。⑦（選做）future-coach 只寫在 Skill 裡的個人細節要不要搬進記憶檔。另：略過 8 項要你本人或真實素材才能驗的測試，已記在 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
+- **12-19 還開著、要 Arry 本人的**：① ChatGPT App 打開 Codex 的 waki 排程看一眼，確認讀到 12-19 中午改的 `automation.toml`（備份 `codex_symlink/backups/schedule-prompts.bak.20261219-121635/`）。② 每週更新後每次多留一份舊的 uv Python 修補版，要不要自動清等 Arry 想到再說。③（選做）future-coach 只寫在 Skill 裡的個人細節要不要搬進記憶檔。略過、要你本人或真實素材才能驗的 8 項測試在 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
 - **12-19 selfcheck 已自動決定**（要改請說，下一輪不重問）：weekly-update-check 維持 `--greedy`、`:latest` 的 cask 報告寫「已重新安裝」（另一個選項：改 `--greedy-auto-updates`）；`--apply` 沒有設定檔就拒跑、設定檔不能改 `MODE`／`QUICK`／`IFS`；整批升級失敗才重查落後清單；說話者門檻改成每人 ≥ max(1 秒, min(總時間×3%, 30 秒))（另一個選項：原本的 10 秒且 3%）；探測失敗（含代碼 7、0 人）一律停下；MacWhisper 有 `--no-speakers` 就帶上、`MACWHISPER_DISABLE=1` 可整個停用；router 被停時把訊號轉給引擎本身、引擎留在 router 的程序群組；deid 的 `find` 往下走 8 層／2 萬個項目、超過就擋，hook 3 秒時間預算超過就擋，Office 圖片算「沒檢查」（結束碼 3）；waki-brain 匯入暫存放在 `{{SYNC_ROOT}}/.waki-brain-import-*`、`recovered-*` 備份不參與輪替、改檔名接著真正任務的句子不自動路由；media-asset-kit Ming 換字照上游「拼音含聲調逐字相同」才算念對、vc_swap 一律在 vcswap venv 以 `-I` 執行、付費上游工具（img25、sd25_shot、kie_suno、suno_replace）一律擋；`vt_upscale.swift` 維持舊 API（新 API 只有 macOS 27）。
-- **AntiGravity 的 deid hook 也涵蓋 MCP（12-19 12:40 做完）**：
-  - AntiGravity 的 MCP 呼叫都經過 `call_mcp_tool`（`ServerName`、`ToolName`、`Arguments`），資源經過 `read_resource`（`Uri`）。
-  - `deid_guard_hook.py` 會往 `Arguments` 裡面看（最多兩層，JSON 字串也認得），並認得 `Uri`；新測試 6 項，在舊版上都失敗。
-  - 這台 `~/.gemini/config/hooks.json` 的 `deid-guard` matcher 加上 `|call_mcp_tool|read_resource`。`agy -p` 實測：MCP 讀假的還原版被 hook 擋下。
-  - 桌面版 AntiGravity 要重開才會讀到（Mac mini 已重開，Arry 12-19 21:39 回報）。
 - **12-19 上午後續修正已自動決定**（要改請說，下一輪不重問）：
   - deid `requirements-ner.txt` 加 `tokenizers<1` 相容上限。原因是 1.0 拿掉了 `Tokenizer.encode` 與字元位置；1.0 以前照樣自動升最新版，比照 AGENTS.md 的相容上限例外，版本寫死檢查是 0。另一個選項：改寫 `detect_ner.py` 的位置對應，就不需要上限。
   - deid 10 碼市話只收 02、04 開頭。另一個選項：任何區碼都收，但座號接學號會被換掉。
@@ -124,8 +98,7 @@
   - HyperFrames 說明裡的 `add` 範例一律帶 `--no-clipboard`；`catalog --human-friendly` 安裝時一定寫剪貼簿、沒有選項能關，已註明。
 - **下輪接著做（Agent 可做，選做）**：deid 同一張表的姓名欄名冊（編號 `12`、「已離職」被拿去換分數與備註）。12-19 晚上 Arry 指示做，試了一版、全新代理驗收四輪：前三輪找到的漏遮都修了，第四輪仍有兩類「新版才漏」（畢業、國中這類可能是名字的詞被原樣保留；學號用 `·`、`–` 分隔時認不出），依停止規則退回、沒發布，`~/.deid` 與技能都沒動。進度、九類必測寫法與下次方向在 deid_program `100_Todo/drafts/20261219-table-roster/NOTES.md`（commit `fcc0a4c`）。
 - **給另一個對話（影片技能）**：`video-creation-automation` 第 268–270 行寫「一次同意就涵蓋去背」，和 `video-spec-builder` `components-catalog.md` 的常設同意範圍（去背、別人的臉、未成年人都要另外問）相反。那份正在另一個對話修改，這輪沒動，提交前要對齊。
-- **另一個對話的未提交修改（12-19 17:20 查）**：`arry-assistant`（15:24）、`core-rules.md`（14:53、15:31）、`knowledge/agent-execution-strategy.md` 都有另一個對話的修改。這輪把 LazyPack 09、30、53 還原、沒提交；`lazypack-knowledge-embeds.py` 目前報 `core-rules.md` 公開版含使用者名字，要那個對話提交前處理。
-- **LazyPack Item 30、53 待內嵌**：`media-asset-kit` 與 `video-creation-automation` 的主版本有另一個對話 12-19 09:16～09:18 的未提交修改（「常用音效庫」`sfx_library.py`、`media_kit.py`、`music_library.py`、SKILL 0.30.0，以及兩份 video-creation-automation references）。主版本也含本輪已驗收的 media-asset-kit 修正。等那個對話提交時跑 `sync-lazypack-embeds.py` 一起內嵌；收工時那個對話若已結束，照 `shutdown-sync` 第 10b 步判斷。
+- **另一個對話的未提交修改（12-19 22:58 查）**：LazyPack 09、30、53 已由另一個對話在 22:52～22:53 重新內嵌（與主版本一致、Obsidian 懶人包也一致，知識內嵌 12 個都 identical，`core-rules.md` 的名字問題已解），但還沒提交。收工時離修改不到 30 分鐘、Item 09 又含 `core-rules.md` 內嵌，照 `shutdown-sync` 第 10b 步不代為提交。那個對話結束後若還沒提交：確認 `sync-lazypack-embeds.py --dry-run` 仍是 `0 to change`，再只 add 這三個檔提交。
 - **12-16 已自動決定**（要改請說，下一輪不重問）：歷史有敏感檔名時每次推送都擋，確認過的用 `--allow-history` 放行並記進專案 `AGENTS.md`（另一個選項：只在第一次推送或改公開前擋）；抓取網址是別的 repo 時 `commit_gate.py` 擋、`before-push` 只提示（另一個選項：兩邊都擋）；官方網域的端點設定改印 `ENDPOINT_OK`、不算警告（另一個選項：照舊每次開工都問）；`make_vertical.py` 沒給 `--background` 一律印 WARN（另一個選項：看檔名猜）；直式字幕預設照三個平台共同範圍（另一個選項：加平台參數）；燒字幕、混音、切片腳本遇到輸出等於輸入時停下（另一個選項：照舊覆寫）；`apply_vocab.py` 等可能刻意寫回原檔的腳本不動。
 - **12-14 mathruffian 已自動決定**（要改請說，下一輪不重問）：
   - 已自動決定：voice-reply 播放失敗就停下並保留音檔（另一個選項：換下一個引擎重念）；`--out --play` 播放失敗仍以 0 結束（另一個選項：以 1 結束）；沒有 `--out` 時合成前先確認有播放器（另一個選項：合成後才停）；stdin 安靜 30 秒就用已收到的內容、沒內容以 2 結束（另一個選項：一直等）；短回覆播放器提早以 0 結束：12-14 晚上 Arry 指示修完，改成用位元組數估長度判斷（原本只寫明限制）。
@@ -152,6 +125,4 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-19 22:58，Claude Code（Opus 5.5，Arry 指示「請做 deid 那項」），device=Mac-mini：同一張表名冊的修正試做後退回；deid_program 程式與上一版相同（只多 drafts，`fcc0a4c`），deid 技能維持 0.8.4，LazyPack 49 `DIFFERS=0`。退回前最後一版 `verify_project.sh` 21 OK、1527 PASS、0 FAIL；第四輪全新代理找到 2 類新漏遮，所以不發布。
-- 2026-12-19 21:40，Claude Code（Opus 5.5，Arry 回報 Mac mini 不用更新、MacBook Air 已完成），device=Mac-mini：`apply-agent-guardrails.py` 檢查 `CODEX hook trust: trusted`、`GUARDRAILS_RESULT=ok`；`codex exec`（gpt-6.2-sol，`-s workspace-write`）在拋棄式 repo 實測 3／3 符合預期（兩條帶 `--dry-run` 的 git 指令被 hook 擋、`git clean -n` 照常），未追蹤檔與本機遠端都沒變；git 指標用 guard 修回後 `GIT_LOCK ok`、`GIT_INDEX ok`，本機與遠端都在 `fcd313c`。
-- 2026-12-19 21:25，Claude Code（Opus 5.5，Arry 指示「現在補」），device=Arrys-MacBook-Air；startup-sync guard 測試兩種 Python（3.15、3.9）各 54 個全過（新增 15 個在舊版全部失敗）；`package_claude_skill.py validate` VALID、`quick_validate.py` 通過、相容性稽核 findings=0；23 個 repo 唯讀檢查沒有新的 broken；LazyPack 10 三個技能逐一 `DIFFERS=0`、版本釘選 0，懶人包鏡像 `diff -qr` 一致；`GUARDRAILS_RESULT=ok`。
+- 2026-12-19 22:58，Claude Code（Opus 5.5），device=Mac-mini；收工：Codex 危險指令 hook 已信任（`CODEX hook trust: trusted`、`GUARDRAILS_RESULT=ok`），`codex exec` 實測擋下兩條帶 `--dry-run` 的 git 指令、`git clean -n` 照常；cross-device-sync 258 測試（3.9 與 3.15）；deid 同一張表修正退回後 deid_program 與上一版相同、LazyPack 49 `DIFFERS=0`；codex_installation 推送 `b4f9f84`、deid_program 推送 `fcc0a4c`，兩邊 `PUSHED ok`。
