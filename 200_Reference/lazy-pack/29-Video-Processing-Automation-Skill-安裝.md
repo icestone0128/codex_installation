@@ -1169,8 +1169,8 @@ name: video-processing-automation
 description: "已有影片檔要處理成可上架影片包時使用：剪接、去靜音、字幕、BGM、封面、精華短片、打包。"
 metadata:
   short-description: YouTube/video processing automation workflow
-  version: "1.2.1"
-  last-updated: "2026-12-16"
+  version: "1.2.5"
+  last-updated: "2026-12-19"
 ---
 
 # Video Processing Automation
@@ -1309,7 +1309,11 @@ draft and final folders and document the route before writing files.
      `smart_cut.py` 也會以結束代碼 4 停下。說明原因，問使用者要改手動剪接，
      還是換一支有聲音的檔；
    - honor an existing user/project Groq upload decision; if none exists,
-     confirm once before the first cloud upload.
+     confirm once before the first cloud upload. The router itself does not
+     ask: with no flag it uploads to Groq whenever audio-to-md's standing
+     consent file (`~/.codex/audio-to-md/cloud-upload-approved`) exists or
+     `STT_ALLOW_CLOUD=1` is set, so pass `--local-only` for anything that must
+     stay on this machine;
 3. Smart cut:
    - 使用者說影片已經自己剪好、不要去靜音時跳過這一步：先確認這支就是定稿、之後不會再剪，
      複製成 `<video-id>.cut.mp4` 照常往下（字幕時間軸必須對成片；之後又剪就要重新轉錄）；
@@ -1347,14 +1351,21 @@ draft and final folders and document the route before writing files.
    - two or more speakers (interview, podcast, meeting): `--speakers on` skips
      Groq and lets WhisperX transcribe and label speakers in one run (SRT lines
      start with「說話者 A：」, turns in `<out>.speakers.json`; needs the Hugging
-     Face token); `--speakers auto` probes first. Burned-in subtitles usually
-     want `--speakers off`;
+     Face token); `--speakers auto` probes first and is deny-by-default: only
+     one main speaker, or a probe that never ran (no WhisperX, no Hugging Face
+     token), follows the usual order (and may upload to Groq); a failed
+     diarization, no speaker heard, a crash or a signal stops with nothing
+     uploaded. A main speaker talks for at least max(1 s, min(3% of all
+     speech, 30 s)), the same rule as audio-to-md; `--dry-run` prints
+     `speakers_auto_plan=`.
+     Burned-in subtitles usually want `--speakers off`;
    - when the user explicitly asks for a fast preview, use whisper.cpp
      (`transcribe_whisper_cli.py`) instead of the formal route;
    - use SenseVoice (`transcribe_sensevoice.py`) only as a Chinese/Cantonese
      cross-check or for emotion/audio-event tags;
    - keep MacWhisper (`transcribe_macwhisper.py`) as the last Whisper option or
-     GUI/manual comparison after Groq, WhisperX, faster-whisper, and whisper.cpp;
+     GUI/manual comparison after Groq, WhisperX and faster-whisper (the router's
+     own order; whisper.cpp is only the fast preview above, not a step in it);
    - do not download a local model without confirming the roughly 1.5 GB first
      download (WhisperX also fetches a 1.2 GB Chinese alignment model once);
    - 有較多人名、產品名時，把名詞清單寫成短文字檔，給路由器
@@ -1512,7 +1523,10 @@ draft and final folders and document the route before writing files.
   `600`, or use a shell session variable for the current run.
 - Do not upload audio/video to cloud STT services unless the user has accepted
   that route or the user/project already documents Groq-first. If no decision
-  exists, confirm once before the first upload.
+  exists, confirm once before the first upload. `transcribe_preferred.py` treats
+  the standing consent file `~/.codex/audio-to-md/cloud-upload-approved` and
+  `STT_ALLOW_CLOUD=1` as that decision and uploads without asking; use
+  `--local-only` when the media must not leave the machine.
 - Narration goes through `voice-reply --use narration`; engine order lives only
   in `knowledge/聲音生成路由.md`. Reaching ElevenLabs stops and asks the user
   first (exit 3); reconfirm before an unexpectedly large paid batch. Pexels API
@@ -1721,7 +1735,10 @@ Only subtitle text may be edited.
    local-only (`--local-only`), fall back immediately to WhisperX, then to
    faster-whisper when WhisperX is not installed or fails.
    Two or more speakers: `--speakers on` skips Groq and lets WhisperX
-   transcribe and label speakers in one run (`--speakers auto` probes first).
+   transcribe and label speakers in one run (`--speakers auto` probes first;
+   only one main speaker or a probe that never ran — no WhisperX, no Hugging
+   Face token — follows the usual order, anything else stops without
+   uploading; rule and exit codes in `stt-route-guide.md`).
    Burned-in subtitles usually keep the default `--speakers off`.
 3. Use whisper.cpp when the user explicitly asks for a fast preview.
 4. MacWhisper is the last Whisper option and its timestamps must be validated.
@@ -1730,7 +1747,11 @@ Only subtitle text may be edited.
    as a timed SRT.
 
 Reuse an existing user or project decision that permits Groq uploads. If no
-cloud-upload decision exists, confirm once before the first Groq run. Do not
+cloud-upload decision exists, confirm once before the first Groq run. The
+router does not ask by itself: with no flag it uploads whenever audio-to-md's
+standing consent file (`~/.codex/audio-to-md/cloud-upload-approved`) exists or
+`STT_ALLOW_CLOUD=1` is set, so pass `--local-only` when the media must stay on
+this machine. Do not
 repeatedly retry Groq after a qualifying failure; report the reason and the
 engine actually used.
 
@@ -2155,6 +2176,25 @@ python-tools-python \
 
 The 2026-07-28 smoke test found a timestamp gap in MacWhisper's SRT, so always
 run `validate_srt.py` and compare segment timing before promoting it to final.
+
+Speaker names: without `--no-speakers` the `mw` CLI follows the app's own
+speaker-detection setting, and with it on every subtitle line starts with a
+speaker name. The script reads `mw transcribe --help` first and passes
+`--no-speakers` when it is listed, spelled either `--speakers/--no-speakers`
+(the current `mw`) or `--[no-]speakers` (2026-12-19). When the CLI has no such option,
+or its help cannot be read, it prints a warning and the run continues: look for
+speaker names in the SRT before using it.
+
+Where the CLI is looked for: `~/.codex/python-tools/bin/macwhisper-cli`, the
+app's own `/Applications/MacWhisper.app/Contents/MacOS/mw`, then `macwhisper-cli`
+or `mw` on PATH; every one of these starts the real app. Two variables take over:
+`MACWHISPER_DISABLE=1` makes MacWhisper unavailable (exit 2, nothing runs), and
+`MACWHISPER_APP_BINARY=<path>` uses only that file (a missing path means
+unavailable; nothing else is searched). Every test module sets
+`MACWHISPER_DISABLE=1`, and the tests that need a CLI point
+`MACWHISPER_APP_BINARY` at a fake one, so no test run can start the real app.
+The transcription runs with stdin closed; a CLI killed by a signal makes the
+script exit with 128 + the signal number.
 
 For a plain-language comparison of Whisper, CLI, MacWhisper, and SenseVoice,
 plus the measured M2 smoke comparison, read `stt-route-guide.md`.
@@ -3535,7 +3575,9 @@ MPS 與 CPU 的字錯率相同（5.06% 對 5.08%），速度快約 5.6 倍。
 ## 選擇規則
 
 1. 正式轉錄一律先用 Groq Whisper；既有使用者／專案雲端上傳同意可沿用，
-   沒有既有決定時只確認一次。
+   沒有既有決定時只確認一次。路由器自己不會問：有 audio-to-md 的常駐同意檔
+   （`~/.codex/audio-to-md/cloud-upload-approved`）或 `STT_ALLOW_CLOUD=1` 時，不加任何旗標就直接上傳；
+   不能上傳的素材一律加 `--local-only`。
 2. Groq 因缺少或無效 key、API／網路／額度／模型／上傳失敗而無法使用，
    或素材明確要求 local-only（`--local-only`）時，立即改用 WhisperX；
    WhisperX 不能用（runtime 沒裝、對齊模型沒有這個語言、轉錄失敗）再改
@@ -3545,7 +3587,21 @@ MPS 與 CPU 的字錯率相同（5.06% 對 5.08%），速度快約 5.6 倍。
    WhisperX 同一次做轉錄與說話者分辨，SRT 每段前加「說話者 A：」，說話者時間段另存
    `<輸出>.speakers.json`；WhisperX 失敗就停下回報，不改走沒有說話者的引擎。
    不確定有幾位時用 `--speakers auto`：先只做說話者分辨（約音訊長度的 7%），
-   有兩位以上主要說話者（各自說話時間 ≥ 全部的 3% 且 ≥ 10 秒）才照 `on` 走。
+   有兩位以上主要說話者才照 `on` 走。主要說話者＝說話時間 ≥ max(1 秒, min(總說話時間 × 3%, 30 秒))，
+   和 audio-to-md 同一條規則（2026-12-19 第二輪審查後改；以前的 10 秒門檻會把 12＋8 秒、
+   110＋9 秒的兩人對話判成單人送去 Groq；第三輪加 30 秒上限，一小時訪談裡只講 100 秒的
+   訪問者也算一位）。`auto` 是預設擋下：只有單人與「探測根本沒跑起來」
+   （沒裝 WhisperX、沒有 Hugging Face token，印 `speakers_probe=skipped`）照一般順序，
+   有上傳同意時會先送 Groq；說話者分辨失敗、一位都沒聽到、被訊號結束、當掉、回 0 卻沒寫 JSON，
+   一律印 `speakers_probe=stopped reason=…` 停下、不上傳。`--min-speakers` 大於 `--max-speakers`，
+   或 `auto` 配 `--max-speakers 1` 時結束碼 2；`--dry-run` 印 `speakers_auto_plan=` 說明每一種結果。
+   子程序被訊號結束時，路由器以 128＋訊號編號結束，原因寫 `<引擎>-killed-by-signal-<N>`；
+   MacWhisper 經過 `transcribe_macwhisper.py`，CLI 被訊號結束時那支也回 128＋N，原因寫
+   `macwhisper-exit-<128＋N>`。單一引擎（`--engine …`、`--speakers on`）或最後的 MacWhisper
+   也失敗時印 `engine_failed=<引擎> reason=<原因>`。引擎自己回 127 這類 ≥100 的代碼（例如包裝檔
+   找不到 venv 的 python）照順序改走下一個，不會被當成「後段失敗」。路由器收到 SIGTERM／SIGHUP／
+   SIGINT 時把訊號轉給正在跑的引擎（引擎留在 router 的程序群組裡，整組被 SIGKILL 時也一起結束），等它停下再以 128＋N 結束；輸出逐行送出。
+   探測失敗不留 `.probe.json`。
    燒進畫面的字幕通常不要說話者前綴，用預設 `--speakers off`。
 4. 明確要求快速預覽時使用 whisper.cpp；它不是正式轉錄失敗後取代
    WhisperX、faster-whisper 的一般路線。
@@ -3560,7 +3616,9 @@ MPS 與 CPU 的字錯率相同（5.06% 對 5.08%），速度快約 5.6 倍。
 
 程式裡直接 `from faster_whisper import WhisperModel` 做檢查的工具（挑配音、自審、唱詞核對），用 `scripts/whisperx_client.py`
 換成 WhisperX，不必在那個環境安裝 WhisperX：`WhisperXFirst(建立 faster-whisper 的函式)` 的 `transcribe()` 呼叫方式不變，
-WhisperX 不能用時改走 faster-whisper 並印 `[asr] fallback=faster-whisper reason=…`。目前用在 `media-asset-kit`
+WhisperX 不能用時改走 faster-whisper 並印 `[asr] fallback=faster-whisper reason=…`；worker 回了不是 JSON、缺欄位或和請求對不上
+（錯位）的東西也一樣（原因寫 `whisperx-protocol-error: …`，那支 worker 會關掉，下次重開）。改用 faster-whisper 之後，
+WhisperX worker 也會關掉，不讓兩個模型同時佔記憶體。目前用在 `media-asset-kit`
 （`film_mac`、`vc_swap_mac.py`）與 `local-ai-short-film`（`groq_pick.py`）。換之前先確認三件事，有一項就不換：
 
 - 用到逐字機率（`word.probability`）、`no_speech_prob` 當門檻：WhisperX 沒有這些值。
@@ -10126,11 +10184,24 @@ chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_lo
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_macwhisper.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_macwhisper.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_TRANSCRIBE_MACWHISPER_PY_E211B88715'
 #!/usr/bin/env python3
-"""Create SRT with the MacWhisper command-line interface."""
+"""Create SRT with the MacWhisper command-line interface.
+
+Where the CLI is looked for, in order: ~/.codex/python-tools/bin/macwhisper-cli,
+the app's own /Applications/MacWhisper.app/Contents/MacOS/mw, then macwhisper-cli
+or mw on PATH (those wrappers start the real app too).
+
+Two environment variables take over that search:
+- MACWHISPER_DISABLE=1: MacWhisper is always unavailable (exit 2, nothing runs).
+- MACWHISPER_APP_BINARY=<path>: use only this file; nothing else is looked for,
+  so a path that does not exist means "unavailable".
+Tests set one of them, so a test run can never start the real MacWhisper app.
+A CLI killed by a signal is reported the shell way: exit 128 + the signal number.
+"""
 
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 import re
 import shutil
@@ -10140,6 +10211,8 @@ import tempfile
 
 
 DEFAULT_BINARY = Path("/Applications/MacWhisper.app/Contents/MacOS/mw")
+APP_BINARY_ENV = "MACWHISPER_APP_BINARY"
+DISABLE_ENV = "MACWHISPER_DISABLE"
 DEFAULT_MODEL = "whisperkit:openai_whisper-large-v3-v20240930"
 TIMECODE_LINE = re.compile(
     r"(?m)^(\d{2}:\d{2}:\d{2},\d{3}\s+-->\s+"
@@ -10162,12 +10235,63 @@ def timestamp_seconds(value: str) -> float:
     )
 
 
+def app_binary() -> Path:
+    """The app's own mw; MACWHISPER_APP_BINARY (read on every call) wins over DEFAULT_BINARY."""
+    return Path(os.environ.get(APP_BINARY_ENV) or DEFAULT_BINARY)
+
+
+def disabled() -> bool:
+    return os.environ.get(DISABLE_ENV, "").strip().lower() in {"1", "true", "yes"}
+
+
 def find_binary() -> str | None:
+    if disabled():
+        return None
+    override = os.environ.get(APP_BINARY_ENV)
+    if override:
+        # Only this file: the shared macwhisper-cli and mw on PATH both start the real app
+        return override if Path(override).is_file() else None
     shared = Path.home() / ".codex" / "python-tools" / "bin" / "macwhisper-cli"
-    for candidate in (shared, DEFAULT_BINARY):
-        if candidate.is_file():
+    candidates = (shared, app_binary())
+    for candidate in candidates:
+        if candidate.is_file() and os.access(candidate, os.X_OK):
             return str(candidate)
-    return shutil.which("macwhisper-cli") or shutil.which("mw")
+    found = shutil.which("macwhisper-cli") or shutil.which("mw")
+    if found:
+        return found
+    # Present but not executable: return it so main() says so instead of "unavailable".
+    return next((str(c) for c in candidates if c.is_file()), None)
+
+
+# Help text spells the switch "--speakers/--no-speakers" (the current mw) or "--[no-]speakers" (other CLI styles)
+NO_SPEAKERS_FLAG = re.compile(r"(?<![\w-])--(?:no-|\[no-\])speakers(?![\w-])")
+
+
+def no_speakers_support(binary: str) -> str:
+    """Whether this MacWhisper CLI accepts --no-speakers: "yes", "no" or "unknown".
+
+    Without the flag the CLI follows the app's own setting: with speaker
+    detection turned on in MacWhisper, every subtitle line gets a speaker
+    name. Older builds without the flag reject unknown options, so ask
+    `transcribe --help` first and only add it when it is listed. A help call
+    that times out or fails says nothing either way ("unknown").
+    """
+    try:
+        shown = subprocess.run(
+            [binary, "transcribe", "--help"],
+            check=False,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            stdin=subprocess.DEVNULL,
+            timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return "unknown"
+    text = (shown.stdout or "") + (shown.stderr or "")
+    if NO_SPEAKERS_FLAG.search(text):
+        return "yes"
+    return "no" if shown.returncode == 0 else "unknown"
 
 
 def main() -> int:
@@ -10191,14 +10315,20 @@ def main() -> int:
 
     binary = find_binary()
     if not binary:
-        print(
-            "MacWhisper CLI is unavailable. Install MacWhisper and verify "
-            "`mw --help` or `macwhisper-cli --help`.",
-            file=sys.stderr,
-        )
+        if disabled():
+            print(f"MacWhisper is turned off ({DISABLE_ENV}=1).", file=sys.stderr)
+        else:
+            print(
+                "MacWhisper CLI is unavailable. Install MacWhisper and verify "
+                "`mw --help` or `macwhisper-cli --help`.",
+                file=sys.stderr,
+            )
         return 2
     if not args.input.is_file():
         print(f"Input file does not exist: {args.input}", file=sys.stderr)
+        return 2
+    if not os.access(binary, os.X_OK):
+        print(f"MacWhisper CLI is not executable: {binary}", file=sys.stderr)
         return 2
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -10220,9 +10350,33 @@ def main() -> int:
             "--output",
             str(generated),
             "--overwrite",
-            str(args.input),
         ]
-        completed = subprocess.run(command, check=False)
+        support = no_speakers_support(binary)
+        if support == "yes":
+            command.append("--no-speakers")
+        elif support == "no":
+            print(
+                "Warning: this MacWhisper CLI has no --no-speakers option; if "
+                "speaker detection is on in the app, subtitle lines may carry "
+                "speaker names. Check the SRT before delivery.",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                "Warning: could not read `transcribe --help` from the MacWhisper "
+                "CLI, so speaker detection was left to the app setting; subtitle "
+                "lines may carry speaker names. Check the SRT before delivery.",
+                file=sys.stderr,
+            )
+        command.append(str(args.input))
+        try:
+            completed = subprocess.run(command, check=False, stdin=subprocess.DEVNULL)
+        except OSError as exc:
+            print(f"MacWhisper CLI could not be started: {exc}", file=sys.stderr)
+            return 2
+        if completed.returncode < 0:
+            print(f"MacWhisper CLI was killed by signal {-completed.returncode}.", file=sys.stderr)
+            return 128 - completed.returncode
         if completed.returncode:
             return completed.returncode
         if not generated.is_file():
@@ -10267,6 +10421,13 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_prefe
 正式路線：Groq → WhisperX → faster-whisper → MacWhisper（2026-12-15 起）。
 兩位以上說話者（--speakers on）不經過 Groq，直接用 WhisperX 一次完成轉錄與說話者分辨；
 --speakers auto 先用 WhisperX 的說話者分辨探一次，有兩位以上主要說話者才這樣走。
+--speakers auto 是預設擋下：只有「單人」和「探測根本沒跑起來」（沒裝 WhisperX、沒有 Hugging Face token）
+照一般順序（有上傳同意時會先送 Groq）；說話者分辨失敗、被訊號結束、當掉、沒寫 JSON、一位都沒聽到，
+人數都沒定下來，一律停下、不上傳（2026-12-19 第二輪審查後）。
+子程序被訊號結束時，結束代碼是 128＋訊號編號，原因寫 <引擎>-killed-by-signal-<n>（MacWhisper 經過
+transcribe_macwhisper.py，CLI 被訊號結束時那支腳本也回 128＋N，原因寫 macwhisper-exit-<128＋N>）。
+單一引擎（--engine、--speakers on）或最後的 MacWhisper 也失敗時印 engine_failed=<引擎> reason=<原因>。
+router 自己收到 SIGTERM、SIGHUP、SIGINT 時，把訊號轉給正在跑的引擎本身（引擎留在 router 的程序群組裡，整組被停、包括 SIGKILL 時也一起結束），等它結束再以 128＋N 結束。
 """
 
 from __future__ import annotations
@@ -10277,11 +10438,21 @@ import os
 from pathlib import Path
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
+import time
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
+
+for _console in (sys.stdout, sys.stderr):
+    try:
+        # 逐行送出（和 audio-to-md 的 router 一樣）：route=、fallback= 這幾行要早於子程序的輸出，
+        # 用管線擷取、整組被停時也不會整段不見（第三輪審查第 3 條）
+        _console.reconfigure(line_buffering=True, errors="replace", encoding="utf-8")
+    except Exception:
+        pass
 
 # transcribe_groq.py 的結束代碼 → 改走本機時回報的原因
 GROQ_EXIT_REASONS = {
@@ -10296,8 +10467,20 @@ GROQ_EXIT_REASONS = {
 }
 
 
+def exit_status(code: int) -> int:
+    """被訊號結束的子程序回傳 -N；直接交給 SystemExit，shell 看到的是 256 - N（-9 變成 247）。
+    改成 shell 的慣例：128＋訊號編號（和 audio-to-md 的 router 一致）。"""
+    return 128 - code if code < 0 else code
+
+
+def signal_reason(engine: str, code: int) -> str | None:
+    return f"{engine}-killed-by-signal-{-code}" if code < 0 else None
+
+
 def groq_failure_reason(code: int, env: dict[str, str] | None = None) -> str:
     """把 Groq 失敗代碼換成人看得懂的 fallback 原因；網路失敗時點明是否為沙盒擋網路。"""
+    if code < 0:
+        return signal_reason("groq", code)
     env = os.environ if env is None else env
     if code == 4:
         if env.get("CODEX_SANDBOX_NETWORK_DISABLED") == "1":
@@ -10316,18 +10499,26 @@ WHISPERX_EXIT_REASONS = {
     7: "whisperx-diarize-failed-check-model-terms-or-network",
 }
 WHISPERX_RUNTIME_MISSING = 3
+WHISPERX_NO_TOKEN = 6
+# --speakers auto：只有這兩種代表「探測根本沒跑起來」（沒裝 WhisperX、沒有 Hugging Face token），可以照一般順序；
+# 7（說話者分辨跑了但失敗）不算：人數沒定下來，和其他失敗一樣停下（第二輪審查第 3 條）
+PROBE_NOT_RUN = frozenset({WHISPERX_RUNTIME_MISSING, WHISPERX_NO_TOKEN})
+PROBE_UNSETTLED = 1   # 探測回 0 卻沒寫可用的 JSON，或一位說話者都沒聽到：人數不明，停下
 # 跟 install_whisperx.sh 寫的位置一致：PATH 沒載入共用 env loader 時也找得到
 WHISPERX_PYTHON_FALLBACKS = (
     Path.home() / ".local" / "share" / "agent-tools" / "python-tools" / "bin" / "whisperx-python",
     Path.home() / ".codex" / "python-tools" / "bin" / "whisperx-python",
 )
-# --speakers auto：說話時間至少佔全部的這個比例、而且至少這麼多秒，才算一位主要說話者
+# --speakers auto：說話時間 ≥ max(1 秒, 總說話時間 × 3%) 才算一位主要說話者（和 audio-to-md 完全一致）
 MAIN_SPEAKER_SHARE = 0.03
-MAIN_SPEAKER_SECONDS = 10.0
+MAIN_SPEAKER_MIN_SECONDS = 1.0
+MAIN_SPEAKER_SHARE_CAP_SECONDS = 30.0   # 3% 最多算到 30 秒：長訪談裡話少的訪問者也算一位
 
 
 def whisperx_failure_reason(code: int) -> str:
-    if code >= POST_STEP_FAILED:
+    if code < 0:
+        return signal_reason("whisperx", code)
+    if is_post_step(code):
         return f"whisperx-ok-post-step-failed-exit-{code - POST_STEP_FAILED}"
     return WHISPERX_EXIT_REASONS.get(code, f"whisperx-exit-{code}")
 
@@ -10339,14 +10530,18 @@ def find_whisperx_python() -> str | None:
     return next((str(path) for path in WHISPERX_PYTHON_FALLBACKS if path.is_file() and os.access(path, os.X_OK)), None)
 
 
-def main_speaker_count(turns: list[dict], min_share: float = MAIN_SPEAKER_SHARE,
-                       min_seconds: float = MAIN_SPEAKER_SECONDS) -> int:
-    """說話時間夠多的說話者有幾位；只講一兩句的（笑聲、片頭配音、分辨誤差）不算。"""
+def main_speaker_count(turns: list[dict]) -> int:
+    """主要說話者有幾位：說話時間 ≥ max(1 秒, min(總說話時間 × 3%, 30 秒)) 的說話者才算一位（只講一兩句的笑聲、
+    片頭配音、分辨誤差不算）。沒有絕對秒數的斷崖：不會因為某人跨過 10 秒，另一位就突然不算；
+    3% 最多算到 30 秒，一小時的訪談裡訪問者只講 100 秒也算一位（第三輪審查建議）。
+
+    以前先用 10 秒絕對門檻，12＋8 秒、110＋9 秒的兩人對話都被當成單人送去 Groq（第二輪審查第 1 條）。
+    和 audio-to-md 的 audio_to_md_whisperx.main_speaker_count 必須完全一致，兩邊的測試用同一組案例。"""
     totals: dict[str, float] = {}
     for turn in turns:
         totals[turn["speaker"]] = totals.get(turn["speaker"], 0.0) + max(0.0, float(turn["end"]) - float(turn["start"]))
-    speech = sum(totals.values())
-    threshold = max(min_seconds, speech * min_share)
+    share = min(sum(totals.values()) * MAIN_SPEAKER_SHARE, MAIN_SPEAKER_SHARE_CAP_SECONDS)
+    threshold = max(MAIN_SPEAKER_MIN_SECONDS, share)
     return sum(1 for seconds in totals.values() if seconds >= threshold)
 
 
@@ -10383,7 +10578,88 @@ def run_command(command: list[str], dry_run: bool) -> int:
     if dry_run:
         print("dry-run command=" + shlex.join(command))
         return 0
-    return subprocess.run(command, check=False).returncode
+    return start_child(command)[0]
+
+
+# ── 停止訊號轉送（2026-12-19 第三輪審查第 2 條）────────────────────────────────
+# router 被 SIGTERM／SIGHUP／SIGINT 結束時，正在跑的引擎（Groq 上傳、WhisperX……）要一起停：訊號轉給引擎
+# 本身（Groq 上傳在引擎程序內，引擎一停上傳就斷）；等它結束後 router 以 128＋訊號編號結束。引擎留在 router
+# 的程序群組裡（不開新群組），所以整組被 SIGKILL 時也會一起結束（第三輪驗收：開新群組會讓引擎在整組 SIGKILL
+# 後脫離、把上傳做完）。限制：只對 router 送訊號時，引擎自己再開的子程序（ffmpeg 轉檔、whisperx-python）
+# 要靠引擎轉送，本機處理，不涉及上傳。
+# 引擎不理 SIGTERM 時，KILL_GRACE_SECONDS 秒後強制結束引擎本身（引擎再開的 ffmpeg、whisperx-python 是本機處理，靠引擎自己收尾；選檔視窗按停止時最多等 5 秒，所以要比它短）。
+FORWARDED_SIGNALS = tuple(getattr(signal, name) for name in ("SIGTERM", "SIGHUP", "SIGINT") if hasattr(signal, name))
+KILL_GRACE_SECONDS = 3.0
+_CHILD = {"proc": None, "signalled": None}
+_STOP = {"signum": None}
+
+
+def _signal_child(proc, signum) -> None:
+    try:
+        if os.name == "nt":
+            proc.terminate()
+        else:
+            os.kill(proc.pid, signum)
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+
+
+def _on_stop_signal(signum, frame) -> None:
+    _STOP["signum"] = signum
+    proc = _CHILD["proc"]
+    if proc is not None and proc.poll() is None:
+        _signal_child(proc, signum)
+        _CHILD["signalled"] = proc
+
+
+def install_signal_forwarding() -> None:
+    for signum in FORWARDED_SIGNALS:
+        signal.signal(signum, _on_stop_signal)
+
+
+def exit_if_stopped() -> None:
+    signum = _STOP["signum"]
+    if signum is not None:
+        print(f"stopped_by_signal={signum} (the running engine got the same signal; nothing else runs)", flush=True)
+        raise SystemExit(128 + signum)
+
+
+def _wait_child(proc) -> str:
+    """等引擎結束（有攔 stderr 就一起讀）；收到停止訊號後最多再等 KILL_GRACE_SECONDS 秒，之後強制結束。"""
+    deadline = None
+    while True:
+        try:
+            return proc.communicate(timeout=0.2)[1] or ""
+        except subprocess.TimeoutExpired:
+            signum = _STOP["signum"]
+            if signum is None:
+                continue
+            if _CHILD["signalled"] is not proc:   # 訊號剛好在引擎開起來、還沒登記時到
+                _signal_child(proc, signum)
+                _CHILD["signalled"] = proc
+            deadline = deadline or time.monotonic() + KILL_GRACE_SECONDS
+            if time.monotonic() > deadline:
+                if os.name == "nt":
+                    proc.kill()
+                else:
+                    _signal_child(proc, signal.SIGKILL)
+
+
+def start_child(command: list, capture_stderr: bool = False) -> tuple:
+    """開一個引擎（留在 router 的程序群組、stdin 關閉），等它結束，回傳 (結束代碼, stderr)；被要求停止時直接結束 router。"""
+    exit_if_stopped()
+    proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stderr=subprocess.PIPE if capture_stderr else None,
+                            text=True, encoding="utf-8", errors="replace")
+    _CHILD["proc"] = proc
+    try:
+        stderr = _wait_child(proc)
+    finally:
+        _CHILD["proc"] = None
+    if stderr:
+        sys.stderr.write(stderr)
+        sys.stderr.flush()
+    exit_if_stopped()
+    return proc.returncode, stderr
 
 
 def convert_traditional(output: Path, dry_run: bool) -> int:
@@ -10436,11 +10712,26 @@ def groq_route(args: argparse.Namespace) -> int:
         # Groq JSON and transcribe again locally
         print(f"[ERR] Groq 聽寫成功，但後段（簡轉繁／斷句）失敗，結束碼 {post}；Groq 結果留在 {args.raw_json}，"
               "不改走本機，修好後對這個 JSON 重跑 resegment.py", file=sys.stderr)
-        return POST_STEP_FAILED + post_step_code(post)
+        return post_step_failed(post)
     return 0
 
 
 POST_STEP_FAILED = 100   # added to the post-processing exit code so main() can tell it from a Groq failure
+
+
+class PostStepFailed(int):
+    """「聽寫成功、只是後段（簡轉繁／斷句）失敗」的結束代碼（POST_STEP_FAILED＋後段代碼）。
+
+    用型別標出來，不看數值範圍：引擎自己回 127（包裝檔 exec 不存在的 venv python）這類 ≥100 的代碼，
+    以前被誤當成後段失敗，跳過 faster-whisper（第三輪審查第 1 條）。"""
+
+
+def post_step_failed(post: int) -> PostStepFailed:
+    return PostStepFailed(POST_STEP_FAILED + post_step_code(post))
+
+
+def is_post_step(result: int) -> bool:
+    return isinstance(result, PostStepFailed)
 
 
 def post_step_code(post: int) -> int:
@@ -10493,8 +10784,8 @@ def faster_whisper_route(args: argparse.Namespace) -> int:
     if result:
         return result
     post = resegment_route(args)
-    # 聽寫本身成功、只是後段（簡轉繁／斷句）失敗：加上 POST_STEP_FAILED，main() 才不會說成「聽寫失敗」
-    return POST_STEP_FAILED + post_step_code(post) if post else 0
+    # 聽寫本身成功、只是後段（簡轉繁／斷句）失敗：標成 PostStepFailed，main() 才不會說成「聽寫失敗」
+    return post_step_failed(post) if post else 0
 
 
 def speaker_count_args(args: argparse.Namespace) -> list[str]:
@@ -10534,15 +10825,46 @@ def whisperx_route(args: argparse.Namespace, turns_json: Path | None = None) -> 
     if result:
         return result
     post = resegment_route(args)
-    return POST_STEP_FAILED + post_step_code(post) if post else 0
+    return post_step_failed(post) if post else 0
 
 
-def speaker_probe(args: argparse.Namespace) -> tuple[str, Path | None]:
-    """--speakers auto：先只做說話者分辨（Apple 晶片約音訊長度的 7%），回傳 ("multi"|"single"|"skipped", 時間段檔)。"""
+def probe_stopped(reason: str, code: int) -> tuple[str, None, int]:
+    print(f"speakers_probe=stopped reason={reason}")
+    print(f"[ERR] --speakers auto 在人數確定之前就停了：reason={reason}；沒有上傳任何東西。"
+          "只要文字、不要說話者時改用 --speakers off，素材不能上傳時再加 --local-only", file=sys.stderr)
+    return "stopped", None, code
+
+
+def usual_route(args: argparse.Namespace) -> str:
+    """--speakers off 時會走的順序（給 dry-run 的 speakers_auto_plan 用）。"""
+    if args.engine == "whisperx":
+        return "whisperx only"
+    if args.local_only or not cloud_is_approved(args):
+        return "whisperx, faster-whisper, macwhisper (no upload)"
+    return "groq first (upload approved), then whisperx, faster-whisper, macwhisper"
+
+
+def speakers_auto_plan(args: argparse.Namespace) -> str:
+    """dry-run 時說清楚 --speakers auto 每一種探測結果會怎麼走；探測沒跑起來時照一般順序，可能上傳也照實寫。"""
+    usual = usual_route(args)
+    may_upload = ", may upload" if usual.startswith("groq") else ""
+    return ("probe first; two or more speakers -> whisperx only, never groq; "
+            f"one speaker -> {usual}; "
+            f"probe could not run (no WhisperX, no Hugging Face token) -> usual order{may_upload}: {usual}; "
+            "diarization failed, no speaker heard, crash or signal -> stop, nothing uploaded")
+
+
+def speaker_probe(args: argparse.Namespace) -> tuple[str, Path | None, int]:
+    """--speakers auto：先只做說話者分辨（Apple 晶片約音訊長度的 7%），回傳 (判定, 時間段檔, 停下時的結束碼)。
+
+    判定：multi（兩位以上，照 on 走）、single（一位，照一般順序）、skipped（探測根本沒跑起來：沒裝 WhisperX、
+    沒有 Hugging Face token，照一般順序）、planned（dry-run）、stopped（其他一切：說話者分辨失敗、被訊號結束、
+    當掉、回 0 卻沒寫 JSON、一位都沒聽到；人數沒定下來，不上傳）。以前任何失敗都當成 skipped 照樣上傳 Groq
+    （第二輪審查第 2、3、8 條）。"""
     whisperx_python = find_whisperx_python()
     if whisperx_python is None and not args.dry_run:
         print("speakers_probe=skipped reason=whisperx-runtime-missing")
-        return "skipped", None
+        return "skipped", None, 0
     probe_json = args.speakers_json.with_name(args.speakers_json.stem + ".probe.json")
     command = [
         whisperx_python or "whisperx-python",
@@ -10556,23 +10878,35 @@ def speaker_probe(args: argparse.Namespace) -> tuple[str, Path | None]:
     result = run_command(command, args.dry_run)
     if args.dry_run:
         print("speakers_probe=planned")
-        return "skipped", None
+        return "planned", None, 0
     if result:
+        probe_json.unlink(missing_ok=True)   # 探測失敗時不留半成品的 .probe.json（第三輪審查建議）
+    if result in PROBE_NOT_RUN:
         print(f"speakers_probe=skipped reason={whisperx_failure_reason(result)}")
-        return "skipped", None
-    turns = json.loads(probe_json.read_text(encoding="utf-8")).get("turns") or []
-    count = main_speaker_count(turns)
+        return "skipped", None, 0
+    if result:
+        return probe_stopped(whisperx_failure_reason(result), exit_status(result))
+    try:
+        count = main_speaker_count(json.loads(probe_json.read_text(encoding="utf-8")).get("turns") or [])
+    except (OSError, ValueError, AttributeError, KeyError, TypeError) as exc:
+        probe_json.unlink(missing_ok=True)
+        return probe_stopped(f"whisperx-probe-exit-0-without-usable-speakers-json-{type(exc).__name__}",
+                             PROBE_UNSETTLED)
     if count >= 2:
         print(f"speakers_probe=multi main_speakers={count}")
-        return "multi", probe_json
+        return "multi", probe_json, 0
     probe_json.unlink(missing_ok=True)
+    if count == 0:
+        return probe_stopped("whisperx-probe-heard-no-speaker-count-unknown", PROBE_UNSETTLED)
     print(f"speakers_probe=single main_speakers={count}")
-    return "single", None
+    return "single", None, 0
 
 
 def local_failure_reason(result: int) -> str:
     """本機路線失敗的原因字串：分得出是 faster-whisper 本身失敗，還是聽寫成功但後段失敗。"""
-    if result >= POST_STEP_FAILED:
+    if result < 0:
+        return signal_reason("faster-whisper", result)
+    if is_post_step(result):
         return f"faster-whisper-ok-post-step-failed-exit-{result - POST_STEP_FAILED}"
     return f"faster-whisper-exit-{result}"
 
@@ -10726,6 +11060,16 @@ def planned_or_used(args: argparse.Namespace) -> str:
     return "engine_planned" if args.dry_run else "engine_used"
 
 
+def engine_failed(engine: str, reason: str, result: int) -> int:
+    """單一引擎或最後一個引擎也失敗：和 audio-to-md 一樣印 engine_failed=<引擎> reason=<原因>（第三輪審查第 6 條）。"""
+    print(f"engine_failed={engine} reason={reason}")
+    return result
+
+
+def plain_failure_reason(engine: str, code: int) -> str:
+    return signal_reason(engine, code) or f"{engine}-exit-{code}"
+
+
 def warn_fresh_context_unused(args: argparse.Namespace, engine: str) -> None:
     if getattr(args, "local_fresh_context", False) and args.engine == "auto":
         print(f"[WARN] 這次由 {engine} 完成，--local-fresh-context 沒有用到"
@@ -10752,10 +11096,16 @@ def run_macwhisper_last(args: argparse.Namespace, reason: str) -> int:
     result = macwhisper_route(args)
     if result == 0:
         print(f"{planned_or_used(args)}=macwhisper import_path={args.out}")
-    return result
+        return 0
+    return engine_failed("macwhisper", plain_failure_reason("macwhisper", result), result)
 
 
 def main() -> int:
+    """命令列入口：子程序被訊號結束時回 128＋訊號編號，不讓 -N 變成 256 - N（第二輪審查第 7 條）。"""
+    return exit_status(_main())
+
+
+def _main() -> int:
     args = build_parser().parse_args()
     for note in unused_flag_notes(args):
         print(f"[WARN] {note}", file=sys.stderr)
@@ -10768,6 +11118,13 @@ def main() -> int:
         print("local-only=yes upload=no" + (" (ignored --allow-cloud)" if args.allow_cloud else ""))
     if args.speakers != "off" and args.engine not in ("auto", "whisperx"):
         print(f"--speakers {args.speakers} 需要 WhisperX，只能搭配 --engine auto 或 whisperx", file=sys.stderr)
+        return 2
+    if args.min_speakers and args.max_speakers and args.min_speakers > args.max_speakers:
+        print(f"--min-speakers {args.min_speakers} 大於 --max-speakers {args.max_speakers}", file=sys.stderr)
+        return 2
+    if args.speakers == "auto" and args.max_speakers == 1:
+        print("--speakers auto 搭配 --max-speakers 1 只會探測到一位、永遠判成單人（多人錄音會被送去 Groq）："
+              "單人錄音用 --speakers off，多人錄音用 --speakers on", file=sys.stderr)
         return 2
     if args.speakers == "on" and args.min_speakers is None and (args.max_speakers is None or args.max_speakers >= 2):
         args.min_speakers = 2
@@ -10793,27 +11150,37 @@ def main() -> int:
         result = whisper_cpp_route(args)
         if result == 0:
             print(f"{planned_or_used(args)}=whisper.cpp")
-        return result
+            return 0
+        return engine_failed("whisper.cpp", plain_failure_reason("whisper.cpp", result), result)
 
     if args.engine == "macwhisper":
         print("route=macwhisper purpose=explicit-last-option")
         result = macwhisper_route(args)
         if result == 0:
             print(f"{planned_or_used(args)}=macwhisper")
-        return result
+            return 0
+        return engine_failed("macwhisper", plain_failure_reason("macwhisper", result), result)
 
     if args.engine == "faster-whisper":
         print(f"route=faster-whisper model={args.local_model}")
         result = faster_whisper_route(args)
         if result == 0:
             print(f"{planned_or_used(args)}=faster-whisper")
-        if result >= POST_STEP_FAILED:
+            return 0
+        if is_post_step(result):
             return finish_post_step_error(args, "本機", result)
-        return result
+        return engine_failed("faster-whisper", local_failure_reason(result), result)
 
     probe_turns = None
     if args.speakers == "auto":
-        verdict, probe_turns = speaker_probe(args)
+        verdict, probe_turns, stop_code = speaker_probe(args)
+        if verdict == "planned":
+            # dry-run 不知道探測結果：說清楚每一種結果怎麼走，不假裝已經決定（以前只印 route=groq）
+            print(f"speakers_auto_plan={speakers_auto_plan(args)}")
+            print("engine_planned=decided-by-probe")
+            return 0
+        if verdict == "stopped":
+            return stop_code
         args.speakers = "on" if verdict == "multi" else "off"
 
     if args.speakers == "on":
@@ -10824,20 +11191,21 @@ def main() -> int:
         if result == 0:
             print(f"{planned_or_used(args)}=whisperx speakers_json={args.speakers_json} import_path={args.raw_json}")
             return 0
-        if result >= POST_STEP_FAILED:
+        if is_post_step(result):
             return finish_post_step_error(args, "WhisperX（含說話者分辨）", result)
         print(f"[ERR] --speakers on 要用 WhisperX，這次失敗：reason={whisperx_failure_reason(result)}；"
               "只要文字、不要說話者時改用 --speakers off", file=sys.stderr)
-        return result
+        return engine_failed("whisperx", whisperx_failure_reason(result), result)
 
     if args.engine == "whisperx":
         print(f"route=whisperx model={args.local_model}")
         result = whisperx_route(args)
         if result == 0:
             print(f"{planned_or_used(args)}=whisperx import_path={args.raw_json}")
-        if result >= POST_STEP_FAILED:
+            return 0
+        if is_post_step(result):
             return finish_post_step_error(args, "WhisperX ", result)
-        return result
+        return engine_failed("whisperx", whisperx_failure_reason(result), result)
 
     if args.local_only:
         print("skip=groq reason=local-only")
@@ -10857,10 +11225,10 @@ def main() -> int:
             print(f"{planned_or_used(args)}=groq import_path={args.raw_json}")
             warn_fresh_context_unused(args, "Groq")
             return 0
-        if result >= POST_STEP_FAILED:
+        if is_post_step(result):
             return result - POST_STEP_FAILED
         if args.engine == "groq":
-            return result
+            return engine_failed("groq", groq_failure_reason(result), result)
         if not args.dry_run and args.raw_json.exists():
             args.raw_json.unlink()
         print(f"fallback=whisperx reason={groq_failure_reason(result)}")
@@ -10870,7 +11238,7 @@ def main() -> int:
         print(f"{planned_or_used(args)}=whisperx import_path={args.raw_json}")
         warn_fresh_context_unused(args, "WhisperX")
         return 0
-    if result >= POST_STEP_FAILED:
+    if is_post_step(result):
         # faster-whisper 走同一個後段，重跑也會在同一步失敗：直接改走不需要後段的 MacWhisper
         print(f"[ERR] WhisperX 聽寫成功，但後段（簡轉繁／斷句）失敗，結束碼 {result - POST_STEP_FAILED}；"
               "faster-whisper 用同一個後段，直接改走 MacWhisper", file=sys.stderr)
@@ -10883,14 +11251,17 @@ def main() -> int:
     if result == 0:
         print(f"{planned_or_used(args)}=faster-whisper import_path={args.raw_json}")
         return 0
-    if result >= POST_STEP_FAILED:
+    if is_post_step(result):
         print(f"[ERR] 本機聽寫成功，但後段（簡轉繁／斷句）失敗，結束碼 {result - POST_STEP_FAILED}；改走 MacWhisper",
               file=sys.stderr)
     return run_macwhisper_last(args, local_failure_reason(result))
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    install_signal_forwarding()
+    code = main()
+    exit_if_stopped()
+    raise SystemExit(code)
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_TRANSCRIBE_PREFERRED_PY_BDE428C623
 chmod +x "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_preferred.py"
 
@@ -11934,7 +12305,8 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/whisperx_client.
   讀取時會直接 AttributeError，不給假的值。
 - vad_filter 預設 False，和 faster-whisper 一樣整段照聽；開了就用 faster-whisper 同一個 VAD 與 vad_parameters。
 - 解碼固定溫度 0、每段不參考前文，所以 temperature、condition_on_previous_text 等參數收下但不影響結果。
-WhisperX 沒裝、啟動失敗或單筆失敗都丟 WhisperXUnavailable。檢查工具請用 WhisperXFirst：照全域順序，失敗就改用呼叫端
+WhisperX 沒裝、啟動失敗、單筆失敗，或 worker 回了格式不對的東西（不是 JSON、缺欄位，原因寫
+whisperx-protocol-error: …）都丟 WhisperXUnavailable。檢查工具請用 WhisperXFirst：照全域順序，失敗就改用呼叫端
 給的本機引擎（faster-whisper），並印出原因。這類工具常把「沒有聽寫結果」當成「沒有人聲」，不能只丟錯誤。
 """
 from __future__ import annotations
@@ -11989,16 +12361,31 @@ class _Worker:
         except OSError as exc:
             raise WhisperXUnavailable(f"whisperx-start-failed: {exc}") from None
         atexit.register(self.close)
-        hello = self._read()
+        try:
+            hello = self._read()
+        except WhisperXUnavailable:
+            self.close()
+            raise
         if not hello.get("ready"):
             self.close()
             raise WhisperXUnavailable(f"whisperx-load-failed: {hello.get('error')}")
         self.device, self.version = hello.get("device"), hello.get("version")
 
+    def protocol_error(self, detail: str) -> WhisperXUnavailable:
+        """worker 回的東西讀不懂：關掉它（下一次 WhisperXModel 會重開一支），交給呼叫端改用本機引擎。"""
+        self.close()
+        return WhisperXUnavailable(f"whisperx-protocol-error: {detail}")
+
     def _read(self) -> dict:
         line = self.process.stdout.readline()
         if line:
-            return json.loads(line)
+            try:
+                answer = json.loads(line)
+            except ValueError:
+                raise self.protocol_error(f"not JSON: {line.strip()[:200]}") from None
+            if not isinstance(answer, dict):
+                raise self.protocol_error(f"expected a JSON object, got {type(answer).__name__}")
+            return answer
         code = self.process.wait()
         self.log.seek(0)
         tail = [l.strip() for l in self.log.read().splitlines() if l.strip()][-1:]
@@ -12006,6 +12393,8 @@ class _Worker:
 
     def ask(self, request: dict) -> dict:
         request = {"id": next(self.ids), **request}
+        if self.process.stdin.closed:   # 已經被關掉（協定錯誤或改用本機引擎）：不能再寫
+            raise WhisperXUnavailable("whisperx-worker-closed")
         try:
             self.process.stdin.write(json.dumps(request, ensure_ascii=False) + "\n")
             self.process.stdin.flush()
@@ -12013,7 +12402,8 @@ class _Worker:
             return self._read()   # 程式已經結束：_read 會帶出原因
         answer = self._read()
         if answer.get("id") != request["id"]:
-            raise WhisperXUnavailable("whisperx-worker-out-of-step")
+            # 回覆和請求對不上：之後每一筆都會錯位，關掉這支 worker、下次重開（第三輪審查第 8 條）
+            raise self.protocol_error("worker-out-of-step")
         if "error" in answer:
             raise WhisperXUnavailable(f"whisperx-transcribe-failed: {answer['error']}")
         return answer
@@ -12056,10 +12446,14 @@ class WhisperXModel:
                 answer = self._worker.ask({**request, "pcm": name})
             finally:
                 os.unlink(name)
-        segments = []
-        for row in answer["segments"]:
-            words = [SimpleNamespace(**w) for w in row.pop("words")] if "words" in row else None
-            segments.append(SimpleNamespace(**row, words=words))
+        try:
+            segments = []
+            for row in answer["segments"]:
+                words = [SimpleNamespace(**w) for w in row.pop("words")] if "words" in row else None
+                segments.append(SimpleNamespace(**row, words=words))
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+            # 缺 segments、segment 不是物件、words 形狀不對：當成 WhisperX 這次不能用，不讓上游工具當掉
+            raise self._worker.protocol_error(f"{type(exc).__name__}: {exc}") from None
         # WhisperX 不給語言把握度：留 None，不給假的值
         return segments, SimpleNamespace(language=answer.get("language"), language_probability=None,
                                          duration=answer.get("duration") or 0.0)
@@ -12088,6 +12482,9 @@ class WhisperXFirst:
             except WhisperXUnavailable as exc:
                 self.reason = str(exc)
                 self._note(f"[asr] fallback=faster-whisper reason={self.reason}")
+                if self._whisperx is not None:
+                    # 之後都用本機引擎：關掉 WhisperX worker，不讓兩個模型同時佔記憶體（第三輪審查第 9 條）
+                    self._whisperx._worker.close()
         if self._local is None:
             self._local = self._local_factory()
         self.counts["faster-whisper"] += 1
@@ -12342,6 +12739,7 @@ import subprocess
 import sys
 import unittest
 from unittest import mock
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper（第三輪審查第 4 條）
 
 SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
@@ -13080,6 +13478,8 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+import os
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper（第三輪審查第 4 條）
 
 SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
@@ -13560,6 +13960,8 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest import mock
+import os
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper（第三輪審查第 4 條）
 
 SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
@@ -14058,6 +14460,167 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_LAYOUT_PROBE_PY_1C22CBDFA5
 
+# video-processing-automation/tests/test_macwhisper_speakers.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_macwhisper_speakers.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_macwhisper_speakers.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MACWHISPER_SPEAKERS_PY_0656140BFC'
+"""transcribe_macwhisper.py turns speaker detection off when the CLI allows it.
+
+Without --no-speakers the MacWhisper CLI follows the app setting, and with
+speaker detection on every subtitle line carries a speaker name.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper（第三輪審查第 4 條）
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "transcribe_macwhisper.py"
+
+FAKE_MW = textwrap.dedent(
+    """\
+    #!{python}
+    import json, os, sys
+    from pathlib import Path
+    args = sys.argv[1:]
+    if args[:2] == ["transcribe", "--help"]:
+        mode = os.environ.get("FAKE_MW_HELP", "")
+        if mode == "fail":
+            print("Error: license check failed", file=sys.stderr)
+            sys.exit(1)
+        if mode == "badbytes":
+            sys.stdout.buffer.write(b"Usage \\xff\\xfe --speakers/--no-speakers\\n")
+            sys.exit(0)
+        if mode == "lookalike":
+            print("  --no-speakers-names  something else")
+            sys.exit(0)
+        print("Usage: mw transcribe [OPTIONS] FILE")
+        if os.environ.get("FAKE_MW_HAS_FLAG") == "1":
+            print("  --speakers/--no-speakers  Enable or disable speaker detection")
+        sys.exit(0)
+    log = Path(os.environ["FAKE_MW_LOG"])
+    log.write_text(json.dumps(args), encoding="utf-8")
+    known = {{"transcribe", "--model", "--language", "--format", "--style",
+             "--max-chars-per-line", "--output", "--overwrite", "--no-speakers"}}
+    flags = [a for a in args if a.startswith("--")]
+    if os.environ.get("FAKE_MW_HAS_FLAG") != "1" and "--no-speakers" in flags:
+        print("Error: No such option: --no-speakers", file=sys.stderr)
+        sys.exit(2)
+    out = Path(args[args.index("--output") + 1])
+    out.write_text("1\\n00:00:00,000 --> 00:00:01,000\\n測試\\n", encoding="utf-8")
+    sys.exit(0)
+    """
+)
+
+
+class MacWhisperSpeakersTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.home = root / "home"
+        bin_dir = self.home / ".codex" / "python-tools" / "bin"
+        bin_dir.mkdir(parents=True)
+        fake = bin_dir / "macwhisper-cli"
+        fake.write_text(FAKE_MW.format(python=sys.executable), encoding="utf-8")
+        fake.chmod(0o755)
+        self.log = root / "args.json"
+        self.media = root / "clip.wav"
+        self.media.write_bytes(b"RIFF0000WAVE")
+        self.out = root / "out" / "clip.srt"
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def run_script(self, has_flag: bool, help_mode: str = "") -> subprocess.CompletedProcess[str]:
+        env = dict(os.environ)
+        env.update(
+            {
+                "HOME": str(self.home),
+                "FAKE_MW_LOG": str(self.log),
+                "FAKE_MW_HAS_FLAG": "1" if has_flag else "0",
+                "FAKE_MW_HELP": help_mode,
+                # 只准用這支假的 CLI：MACWHISPER_APP_BINARY 有設時不再找其他位置（PATH 上的 mw、共用包裝檔都會開真的 App）
+                "MACWHISPER_APP_BINARY": str(self.home / ".codex" / "python-tools" / "bin" / "macwhisper-cli"),
+            }
+        )
+        env.pop("MACWHISPER_DISABLE", None)   # 這幾個測試要用假的 CLI，所以拿掉模組層的停用設定
+        # Run main() with the app's own binary path pointed nowhere, so the real
+        # MacWhisper on this machine is never picked up by a test.
+        runner = (
+            "import sys; from pathlib import Path; "
+            f"sys.path.insert(0, {str(SCRIPT.parent)!r}); "
+            "import transcribe_macwhisper as m; "
+            "m.DEFAULT_BINARY = Path('/nonexistent/MacWhisper.app/Contents/MacOS/mw'); "
+            "sys.argv = ['transcribe_macwhisper.py'] + sys.argv[1:]; "
+            "sys.exit(m.main())"
+        )
+        env["PATH"] = "/usr/bin:/bin"
+        return subprocess.run(
+            [sys.executable, "-c", runner, str(self.media), "--out", str(self.out)],
+            env=env,
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            timeout=60,
+        )
+
+    def test_no_speakers_is_passed_when_supported(self) -> None:
+        result = self.run_script(has_flag=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        import json
+
+        args = json.loads(self.log.read_text(encoding="utf-8"))
+        self.assertIn("--no-speakers", args)
+        self.assertEqual(args[-1], str(self.media), "the input file stays last")
+        self.assertTrue(self.out.is_file())
+
+    def test_older_cli_without_flag_still_runs_and_warns(self) -> None:
+        result = self.run_script(has_flag=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        import json
+
+        args = json.loads(self.log.read_text(encoding="utf-8"))
+        self.assertNotIn("--no-speakers", args)
+        self.assertIn("no --no-speakers option", result.stderr)
+        self.assertTrue(self.out.is_file())
+
+    def test_failed_help_is_unknown_not_missing(self) -> None:
+        result = self.run_script(has_flag=True, help_mode="fail")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("could not read", result.stderr)
+        self.assertNotIn("has no --no-speakers option", result.stderr)
+
+    def test_non_utf8_help_does_not_crash(self) -> None:
+        result = self.run_script(has_flag=True, help_mode="badbytes")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        import json
+
+        self.assertIn("--no-speakers", json.loads(self.log.read_text(encoding="utf-8")))
+
+    def test_lookalike_option_is_not_taken_for_the_flag(self) -> None:
+        result = self.run_script(has_flag=False, help_mode="lookalike")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        import json
+
+        self.assertNotIn("--no-speakers", json.loads(self.log.read_text(encoding="utf-8")))
+
+    def test_non_executable_cli_stops_with_2(self) -> None:
+        (self.home / ".codex" / "python-tools" / "bin" / "macwhisper-cli").chmod(0o644)
+        result = self.run_script(has_flag=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("not executable", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MACWHISPER_SPEAKERS_PY_0656140BFC
+
 # video-processing-automation/tests/test_media_regressions.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_media_regressions.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_media_regressions.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_MEDIA_REGRESSIONS_PY_E0EC8D8595'
@@ -14074,6 +14637,7 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest import mock
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper（第三輪審查第 4 條）
 
 SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
@@ -14779,6 +15343,23 @@ class WhisperXRouting(unittest.TestCase):
         self.assertEqual(transcribe_preferred.main_speaker_count(turns), 2)
         self.assertEqual(transcribe_preferred.main_speaker_count([]), 0)
 
+    def test_short_two_person_recording_counts_as_multi(self):
+        # 17 秒、兩人各 8～9 秒：沒有人到 10 秒，不能當成單人（單人會先送 Groq）
+        turns = [{"start": 0, "end": 8, "speaker": "S0"}, {"start": 8, "end": 16, "speaker": "S1"},
+                 {"start": 16, "end": 17, "speaker": "S0"}]
+        self.assertEqual(transcribe_preferred.main_speaker_count(turns), 2)
+        # 一位主講加別人零星一句維持單人
+        lecture = [{"start": 0, "end": 300, "speaker": "A"}, {"start": 300, "end": 302, "speaker": "B"}]
+        self.assertEqual(transcribe_preferred.main_speaker_count(lecture), 1)
+        # 短錄音只有一個人
+        self.assertEqual(transcribe_preferred.main_speaker_count([{"start": 0, "end": 6, "speaker": "S0"}]), 1)
+
+    def test_speakers_auto_short_two_person_does_not_upload(self):
+        turns = [{"start": 0, "end": 8, "speaker": "S0"}, {"start": 8, "end": 16, "speaker": "S1"}]
+        result, out, calls = self.run_router(["--speakers", "auto"], probe_turns=turns)
+        self.assertIn("speakers_probe=multi main_speakers=2", out)
+        self.assertNotIn("transcribe_groq.py", [Path(c[1]).name for c in calls if len(c) > 1])
+
     def test_local_only_never_uploads_even_with_approval(self):
         result, out, calls = self.run_router(["--local-only", "--allow-cloud"], cloud=True)
         self.assertEqual(result, 0)
@@ -15036,6 +15617,7 @@ from fractions import Fraction
 from types import SimpleNamespace
 import unittest
 from unittest import mock
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper（第三輪審查第 4 條）
 
 SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
@@ -15694,6 +16276,8 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+import os
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper（第三輪審查第 4 條）
 
 SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
@@ -15746,6 +16330,741 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_RESEGMENT_NO_SPEECH_PY_3DA7D8EF55
 
+# video-processing-automation/tests/test_review2_fixes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review2_fixes.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review2_fixes.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_REVIEW2_FIXES_PY_1141AA2FE6'
+"""2026-12-19 第二輪審查（audio-to-md＋video-processing-automation 一起改）後補的測試。
+
+- transcribe_preferred.py 的 --speakers auto：新的主要說話者規則、預設擋下（只有單人與「探測根本沒跑起來」照一般順序）、
+  探測回 0 卻沒寫 JSON、一位都沒聽到、dry-run 說明、人數範圍檢查、訊號結束代碼 128＋N。
+- transcribe_macwhisper.py：app 的 mw 路徑可用 MACWHISPER_APP_BINARY 覆寫、認得 --[no-]speakers、轉錄時 stdin 關閉。
+- whisperx_client.py：worker 回了格式不對的東西時丟 WhisperXUnavailable，呼叫端才會改用 faster-whisper。
+
+不上傳、不轉錄、不載入模型：Groq 與 whisperx-python 都是假的。MacWhisper 靠模組層的 MACWHISPER_DISABLE=1 隔開
+（MACWHISPER_APP_BINARY 有設時只用那個路徑，第三輪審查後才成立），測試碰不到真的 App。
+"""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest import mock
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper（第三輪審查第 4 條）
+
+SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPT_DIR))
+
+import transcribe_macwhisper  # noqa: E402
+import transcribe_preferred  # noqa: E402
+import whisperx_client  # noqa: E402
+
+
+def setUpModule():
+    os.environ["MACWHISPER_APP_BINARY"] = "/nonexistent/LAB/MacWhisper.app/Contents/MacOS/mw"
+
+
+def tearDownModule():
+    os.environ.pop("MACWHISPER_APP_BINARY", None)
+
+
+# 和 audio-to-md/tests/test_audio_to_md.py 一模一樣的案例：兩邊的 main_speaker_count 必須一致
+SPEAKER_COUNT_CASES = (
+    ("12＋8 秒兩人對話", (("A", 12), ("B", 8)), 2),
+    ("110＋9 秒兩人對話", (("A", 110), ("B", 9)), 2),
+    ("30＋5 秒兩人對話", (("A", 30), ("B", 5)), 2),
+    ("9.9＋9 秒兩人對話", (("A", 9.9), ("B", 9)), 2),
+    ("10＋9 秒兩人對話", (("A", 10), ("B", 9)), 2),
+    ("8.5＋8.5 秒短對話", (("A", 8.5), ("B", 8.5)), 2),
+    ("一小時單人講課加 5 秒雜訊", (("A", 3600), ("B", 5)), 1),
+    ("60 秒單人", (("A", 60),), 1),
+    ("8 秒加 0.5 秒笑聲", (("A", 8), ("B", 0.5)), 1),
+    ("500 秒主講加 5 秒插話", (("A", 500), ("B", 5)), 1),
+    ("講者 3600 秒＋訪問者 100 秒（3% 最多算到 30 秒）", (("A", 3600), ("B", 100)), 2),
+    ("講者 3600 秒＋訪問者 29 秒", (("A", 3600), ("B", 29)), 1),
+    ("沒有任何說話者", (), 0),
+)
+
+
+def as_turns(pairs) -> list:
+    out, t = [], 0.0
+    for speaker, seconds in pairs:
+        out.append({"start": t, "end": t + seconds, "speaker": speaker})
+        t += seconds
+    return out
+
+
+class SpeakerCountRule(unittest.TestCase):
+    """第二輪審查第 1 條：說話時間 ≥ max(1 秒, 總說話時間 × 3%) 就算一位，兩位以上是多人；沒有 10 秒門檻。"""
+
+    def test_shared_case_table(self):
+        for name, pairs, expected in SPEAKER_COUNT_CASES:
+            with self.subTest(name):
+                self.assertEqual(transcribe_preferred.main_speaker_count(as_turns(pairs)), expected)
+
+    def test_no_cliff_at_ten_seconds(self):
+        count = transcribe_preferred.main_speaker_count
+        self.assertEqual(count(as_turns((("A", 9.9), ("B", 9)))), count(as_turns((("A", 10), ("B", 9)))))
+        previous = 0
+        for tenths in range(0, 400):
+            now = count(as_turns((("A", 30), ("B", tenths / 10))))
+            self.assertGreaterEqual(now, previous, tenths / 10)
+            previous = now
+
+
+def run_router(extra_args, results=None, probe_turns=None, probe_json_text=None, cloud=True,
+               whisperx_python="whisperx-python"):
+    """跑 transcribe_preferred.main（子程序全換成假的）；回傳 (結束碼, stdout, stderr, 呼叫的腳本名稱)。
+
+    results：腳本名稱 → 結束代碼（或依序的清單）；探測（--diarize-only）的代碼用 "probe" 這個鍵。
+    probe_turns：探測回 0 時寫進 JSON 的時間段；probe_json_text：直接寫這段文字；兩個都沒給就不寫 JSON。"""
+    results = dict(results or {})
+    calls = []
+
+    def fake_run(command, dry_run):
+        name = Path(command[1]).name
+        is_probe = name == "transcribe_whisperx.py" and "--diarize-only" in command
+        calls.append("probe" if is_probe else name)
+        key = "probe" if is_probe else name
+        code = results.get(key, 0)
+        code = code.pop(0) if isinstance(code, list) else code
+        if is_probe and code == 0 and not dry_run:
+            target = Path(command[command.index("--speakers-json") + 1])
+            if probe_turns is not None:
+                target.write_text(json.dumps({"turns": probe_turns}), encoding="utf-8")
+            elif probe_json_text is not None:
+                target.write_text(probe_json_text, encoding="utf-8")
+        return code
+
+    with tempfile.TemporaryDirectory() as directory:
+        audio = Path(directory) / "a.wav"
+        audio.write_bytes(b"RIFF0000WAVE")
+        argv = ["transcribe_preferred", str(audio), "--out", str(Path(directory) / "a.srt"), *extra_args]
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with mock.patch.object(sys, "argv", argv), \
+             mock.patch.object(transcribe_preferred, "run_command", side_effect=fake_run), \
+             mock.patch.object(transcribe_preferred, "cloud_is_approved", return_value=cloud), \
+             mock.patch.object(transcribe_preferred, "find_whisperx_python", return_value=whisperx_python), \
+             contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            result = transcribe_preferred.main()
+        return result, stdout.getvalue(), stderr.getvalue(), calls
+
+
+class SpeakersAutoDefaultDeny(unittest.TestCase):
+    """第二輪審查第 2、3、8 條與建議：探測只有「單人」和「根本沒跑起來」能照一般順序，其他一律停下不上傳。"""
+
+    def test_probe_failures_stop_without_groq(self):
+        for code, expected_exit, reason in ((7, 7, "whisperx-diarize-failed"), (1, 1, "whisperx-exit-1"),
+                                            (2, 2, "whisperx-bad-input"), (4, 4, "whisperx-transcribe-failed"),
+                                            (5, 5, "whisperx-align-failed"),
+                                            (-9, 137, "whisperx-killed-by-signal-9"),
+                                            (-11, 139, "whisperx-killed-by-signal-11")):
+            with self.subTest(code=code):
+                result, out, err, calls = run_router(["--speakers", "auto"], {"probe": code})
+                self.assertEqual(result, expected_exit, out + err)
+                self.assertEqual(calls, ["probe"])
+                self.assertNotIn("route=groq", out)
+                self.assertIn(f"speakers_probe=stopped reason={reason}", out)
+                self.assertIn("沒有上傳任何東西", err)
+
+    def test_probe_that_never_ran_follows_the_usual_order(self):
+        # 留給 Arry 決定的部分：沒裝 WhisperX、沒有 token 時照一般順序（有上傳同意時會上傳），這次不改
+        for code, reason in ((3, "whisperx-runtime-missing"), (6, "whisperx-hf-token-missing")):
+            with self.subTest(code=code):
+                result, out, _, calls = run_router(["--speakers", "auto"], {"probe": code})
+                self.assertEqual(result, 0)
+                self.assertIn(f"speakers_probe=skipped reason={reason}", out)
+                self.assertEqual(calls[:2], ["probe", "transcribe_groq.py"])
+        result, out, _, calls = run_router(["--speakers", "auto"], whisperx_python=None)
+        self.assertIn("speakers_probe=skipped reason=whisperx-runtime-missing", out)
+        self.assertIn("transcribe_groq.py", calls)
+
+    def test_probe_exit_0_without_usable_json_stops(self):
+        for text in (None, "not json", "[1, 2]", '{"turns": [{"start": 0}]}'):
+            with self.subTest(text=text):
+                result, out, err, calls = run_router(["--speakers", "auto"], probe_json_text=text)
+                self.assertEqual(result, transcribe_preferred.PROBE_UNSETTLED, out + err)
+                self.assertEqual(calls, ["probe"])
+                self.assertIn("speakers_probe=stopped reason=whisperx-probe-exit-0-without-usable-speakers-json", out)
+                self.assertNotIn("Traceback", err)
+
+    def test_zero_speakers_is_unknown_and_stops(self):
+        result, out, _, calls = run_router(["--speakers", "auto"], probe_turns=[])
+        self.assertEqual(result, transcribe_preferred.PROBE_UNSETTLED)
+        self.assertEqual(calls, ["probe"])
+        self.assertIn("speakers_probe=stopped reason=whisperx-probe-heard-no-speaker-count-unknown", out)
+
+    def test_short_dialogues_skip_groq(self):
+        for pairs in ((("S0", 12), ("S1", 8)), (("S0", 110), ("S1", 9)), (("S0", 30), ("S1", 5)), (("S0", 10), ("S1", 9))):
+            with self.subTest(pairs=pairs):
+                result, out, _, calls = run_router(["--speakers", "auto"], probe_turns=as_turns(pairs))
+                self.assertEqual(result, 0)
+                self.assertIn("speakers_probe=multi main_speakers=2", out)
+                self.assertNotIn("transcribe_groq.py", calls)
+
+    def test_single_speaker_still_follows_the_usual_order(self):
+        result, out, _, calls = run_router(["--speakers", "auto"], probe_turns=as_turns((("S0", 3600), ("S1", 5))))
+        self.assertEqual(result, 0)
+        self.assertIn("speakers_probe=single main_speakers=1", out)
+        self.assertIn("transcribe_groq.py", calls)
+
+
+class SpeakersAutoDryRunAndRanges(unittest.TestCase):
+    """第二輪審查第 9 條與建議：dry-run 說清楚每一種結果；人數範圍不合理時一開始就拒絕。"""
+
+    def plan(self, out):
+        return next(line for line in out.splitlines() if line.startswith("speakers_auto_plan="))
+
+    def test_dry_run_explains_every_outcome_instead_of_showing_groq(self):
+        result, out, _, _ = run_router(["--speakers", "auto", "--dry-run"])
+        self.assertEqual(result, 0)
+        plan = self.plan(out)
+        self.assertIn("two or more speakers -> whisperx only, never groq", plan)
+        self.assertIn("probe could not run (no WhisperX, no Hugging Face token) -> usual order, may upload", plan)
+        self.assertIn("diarization failed, no speaker heard, crash or signal -> stop, nothing uploaded", plan)
+        self.assertIn("engine_planned=decided-by-probe", out)
+        self.assertNotIn("route=groq", out)
+        _, out, _, _ = run_router(["--speakers", "auto", "--dry-run", "--local-only"])
+        self.assertNotIn("may upload", self.plan(out))
+        self.assertIn("(no upload)", self.plan(out))
+
+    def test_speaker_ranges_are_checked_first(self):
+        for flags in (["--speakers", "on", "--min-speakers", "3", "--max-speakers", "2"],
+                      ["--speakers", "auto", "--max-speakers", "1"]):
+            with self.subTest(flags=flags):
+                result, _, err, calls = run_router(flags)
+                self.assertEqual(result, 2)
+                self.assertEqual(calls, [])
+                self.assertIn("speakers", err)
+        result, _, _, calls = run_router(["--speakers", "on", "--max-speakers", "1"])
+        self.assertEqual(result, 0)
+        self.assertIn("transcribe_whisperx.py", calls)
+
+
+class SignalExitCodes(unittest.TestCase):
+    """第二輪審查第 7 條：子程序被訊號結束時，結束代碼是 128＋訊號編號（以前 -9 變成 247），原因寫 killed-by-signal。"""
+
+    def test_every_route_reports_signals_the_shell_way(self):
+        killed = {name: -9 for name in ("transcribe_groq.py", "transcribe_whisperx.py", "transcribe_local.py",
+                                        "transcribe_macwhisper.py", "transcribe_whisper_cli.py")}
+        for flags in (["--engine", "faster-whisper"], ["--engine", "whisperx"], ["--engine", "macwhisper"],
+                      ["--engine", "whisper.cpp"], ["--engine", "groq"], ["--speakers", "on"], []):
+            with self.subTest(flags=flags):
+                result, out, err, _ = run_router(flags, dict(killed))
+                self.assertEqual(result, 137, out + err)
+        _, out, _, _ = run_router([], dict(killed))
+        for reason in ("fallback=whisperx reason=groq-killed-by-signal-9",
+                       "fallback=faster-whisper reason=whisperx-killed-by-signal-9",
+                       "fallback=macwhisper reason=faster-whisper-killed-by-signal-9"):
+            self.assertIn(reason, out)
+        _, _, err, _ = run_router(["--speakers", "on"], dict(killed))
+        self.assertIn("reason=whisperx-killed-by-signal-9", err)
+        self.assertEqual(transcribe_preferred.exit_status(-15), 143)
+        self.assertEqual(transcribe_preferred.exit_status(6), 6)
+
+
+FAKE_GROQ = '''import os, pathlib, sys
+pathlib.Path(os.environ["LAB_MARKER"]).write_text("FAKE_GROQ_UPLOAD " + sys.argv[1] + "\\n")
+sys.exit(0)
+'''
+
+FAKE_WHISPERX = r'''#!/bin/bash
+args=("$@")
+for ((i=0;i<${#args[@]};i++)); do
+  if [ "${args[$i]}" = "--speakers-json" ]; then sj="${args[$((i+1))]}"; fi
+done
+for a in "$@"; do
+  if [ "$a" = "--diarize-only" ]; then
+    if [ -n "${LAB_PROBE_SIG:-}" ]; then kill -"${LAB_PROBE_SIG}" $$; fi
+    if [ -n "${LAB_PROBE_EXIT:-}" ]; then exit "${LAB_PROBE_EXIT}"; fi
+    if [ -n "${LAB_PROBE_NOJSON:-}" ]; then exit 0; fi
+    printf '%s' "${LAB_TURNS}" > "$sj"
+    exit 0
+  fi
+done
+kill -"${LAB_SIG:-KILL}" $$
+'''
+
+
+@unittest.skipIf(os.name == "nt", "假 whisperx-python 是 bash 腳本")
+class SpeakersAutoEndToEnd(unittest.TestCase):
+    """真的跑 transcribe_preferred.py（假 Groq、假 whisperx-python、有常駐同意檔）：審查者的重現情境都不能上傳。"""
+
+    def lab(self) -> Path:
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        shutil.copytree(SCRIPT_DIR, tmp / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+        (tmp / "scripts" / "transcribe_groq.py").write_text(FAKE_GROQ, encoding="utf-8")
+        (tmp / "bin").mkdir()
+        (tmp / "bin" / "whisperx-python").write_text(FAKE_WHISPERX, encoding="utf-8")
+        (tmp / "bin" / "whisperx-python").chmod(0o755)
+        consent = tmp / "home" / ".codex" / "audio-to-md" / "cloud-upload-approved"
+        consent.parent.mkdir(parents=True)
+        consent.write_text("approved\n", encoding="utf-8")
+        (tmp / "interview.m4a").write_bytes(b"x")
+        return tmp
+
+    def run_router(self, lab: Path, name: str, **env):
+        marker = lab / f"marker_{name}.txt"
+        clean = {"HOME": str(lab / "home"), "PATH": f"{lab / 'bin'}:/usr/bin:/bin", "LAB_MARKER": str(marker),
+                 "PYTHONDONTWRITEBYTECODE": "1", "MACWHISPER_APP_BINARY": "/nonexistent/mw", **env}
+        result = subprocess.run([sys.executable, str(lab / "scripts" / "transcribe_preferred.py"),
+                                 str(lab / "interview.m4a"), "--out", str(lab / f"out_{name}" / "x.srt"),
+                                 "--speakers", "auto"],
+                                env=clean, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+        return result, marker
+
+    def test_reviewer_scenarios_never_upload(self):
+        lab = self.lab()
+        two = json.dumps({"turns": as_turns((("S0", 12), ("S1", 8)))})
+        cases = (("probe-kill", {"LAB_PROBE_SIG": "KILL"}, 137, "whisperx-killed-by-signal-9"),
+                 ("probe-segv", {"LAB_PROBE_SIG": "SEGV"}, 139, "whisperx-killed-by-signal-11"),
+                 ("probe-exit-1", {"LAB_PROBE_EXIT": "1"}, 1, "whisperx-exit-1"),
+                 ("probe-exit-4", {"LAB_PROBE_EXIT": "4"}, 4, "whisperx-transcribe-failed"),
+                 ("probe-exit-7", {"LAB_PROBE_EXIT": "7"}, 7, "whisperx-diarize-failed"),
+                 ("probe-no-json", {"LAB_PROBE_NOJSON": "1"}, 1, "without-usable-speakers-json"),
+                 ("12-8-then-kill", {"LAB_TURNS": two, "LAB_SIG": "KILL"}, 137, "whisperx-killed-by-signal-9"))
+        for name, env, expected, reason in cases:
+            with self.subTest(name):
+                result, marker = self.run_router(lab, name, **env)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, expected, output)
+                self.assertNotIn("route=groq", result.stdout, output)
+                self.assertFalse(marker.exists(), output)
+                self.assertIn(reason, output)
+                self.assertNotIn("Traceback", output)
+
+
+class MacWhisperAdapter(unittest.TestCase):
+    """建議：app 的 mw 路徑可覆寫（測試指到不存在的路徑）、認得 --[no-]speakers、轉錄時 stdin 關閉。"""
+
+    def fake_cli(self, directory: Path, help_line: str) -> Path:
+        cli = directory / "mw"
+        cli.write_text(f"#!{sys.executable}\nimport sys\nprint('USAGE: mw transcribe [<options>] <paths>')\n"
+                       f"print({help_line!r})\n", encoding="utf-8")
+        cli.chmod(0o755)
+        return cli
+
+    def test_app_binary_comes_from_the_environment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = self.fake_cli(Path(directory), "")
+            env = {"HOME": directory, "PATH": "/nonexistent", "MACWHISPER_APP_BINARY": str(app)}
+            with mock.patch.dict(os.environ, env, clear=True):
+                self.assertEqual(transcribe_macwhisper.app_binary(), app)
+                self.assertEqual(transcribe_macwhisper.find_binary(), str(app))
+            with mock.patch.dict(os.environ, {"HOME": directory, "PATH": "/nonexistent"}, clear=True):
+                self.assertEqual(transcribe_macwhisper.app_binary(), transcribe_macwhisper.DEFAULT_BINARY)
+
+    def test_both_help_spellings_turn_speakers_off(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for line, expected in (("  --[no-]speakers   Enable or disable speaker detection", "yes"),
+                                   ("  --speakers/--no-speakers   Enable or disable", "yes"),
+                                   ("  --speaker-names/--no-speaker-names", "no")):
+                with self.subTest(line=line):
+                    cli = self.fake_cli(Path(directory), line)
+                    self.assertEqual(transcribe_macwhisper.no_speakers_support(str(cli)), expected)
+
+    def test_transcription_runs_with_stdin_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            media = root / "clip.wav"
+            media.write_bytes(b"RIFF0000WAVE")
+            seen = {}
+
+            def fake_run(command, **kwargs):
+                seen.update(kwargs)
+                Path(command[command.index("--output") + 1]).write_text(
+                    "1\n00:00:00,000 --> 00:00:01,000\n測試\n", encoding="utf-8")
+                return SimpleNamespace(returncode=0)
+
+            argv = ["transcribe_macwhisper.py", str(media), "--out", str(root / "out.srt")]
+            with mock.patch.object(sys, "argv", argv), \
+                 mock.patch.object(transcribe_macwhisper, "find_binary", return_value="/usr/bin/true"), \
+                 mock.patch.object(transcribe_macwhisper, "no_speakers_support", return_value="yes"), \
+                 mock.patch.object(transcribe_macwhisper.subprocess, "run", side_effect=fake_run), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(transcribe_macwhisper.main(), 0)
+            self.assertIs(seen.get("stdin"), subprocess.DEVNULL)
+
+
+BAD_WORKER = """
+import json, sys
+mode = sys.argv[1]
+if mode == "badhello":
+    print("loading model...", flush=True)
+    sys.stdin.read(); sys.exit(0)
+print(json.dumps({"ready": True, "device": "cpu", "version": "t"}), flush=True)
+for line in sys.stdin:
+    q = json.loads(line)
+    if mode == "notjson":
+        print("Traceback: something printed to stdout", flush=True)
+    elif mode == "list":
+        print(json.dumps([q["id"]]), flush=True)
+    elif mode == "nosegments":
+        print(json.dumps({"id": q["id"], "language": "zh"}), flush=True)
+    elif mode == "badrow":
+        print(json.dumps({"id": q["id"], "segments": ["not a row"]}), flush=True)
+"""
+
+
+class WhisperXClientProtocol(unittest.TestCase):
+    """主 Agent 補充：worker 回非 JSON、缺欄位時要丟 WhisperXUnavailable（whisperx-protocol-error），不讓上游工具當掉。"""
+
+    REAL_WORKER = whisperx_client._Worker
+
+    def use(self, mode):
+        real = self.REAL_WORKER
+        command = [sys.executable, "-c", BAD_WORKER, mode]
+        patch = mock.patch.object(whisperx_client, "_Worker", lambda model, device: real(model, device, command))
+        patch.start()
+        self.addCleanup(patch.stop)
+        whisperx_client._workers.clear()
+        self.addCleanup(whisperx_client._workers.clear)
+
+    def test_bad_replies_become_whisperx_unavailable(self):
+        for mode, detail in (("badhello", "not JSON"), ("notjson", "not JSON"), ("list", "expected a JSON object"),
+                             ("nosegments", "KeyError"), ("badrow", "TypeError")):
+            with self.subTest(mode=mode):
+                self.use(mode)
+                with self.assertRaisesRegex(whisperx_client.WhisperXUnavailable,
+                                            f"^whisperx-protocol-error: .*{detail}"):
+                    whisperx_client.WhisperXModel().transcribe("a.wav", language="zh")
+                for worker in whisperx_client._workers.values():
+                    self.assertIsNotNone(worker.process.poll(), "讀不懂的 worker 要關掉，下次重開")
+
+    def test_caller_falls_back_to_faster_whisper(self):
+        for mode in ("notjson", "nosegments"):
+            with self.subTest(mode=mode):
+                self.use(mode)
+                local = mock.Mock()
+                local.transcribe.return_value = (["local"], None)
+                notes = []
+                asr = whisperx_client.WhisperXFirst(lambda: local, note=notes.append)
+                self.assertEqual(asr.transcribe("a.wav", language="zh"), (["local"], None))
+                self.assertTrue(asr.reason.startswith("whisperx-protocol-error: "), asr.reason)
+                self.assertEqual(asr.engine_report()["engine"], "faster-whisper")
+                self.assertTrue(any("fallback=faster-whisper reason=whisperx-protocol-error" in n for n in notes))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_REVIEW2_FIXES_PY_1141AA2FE6
+
+# video-processing-automation/tests/test_review3_fixes.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review3_fixes.py")"
+cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review3_fixes.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_REVIEW3_FIXES_PY_F2C6D38A73'
+"""2026-12-19 第三輪審查（audio-to-md＋video-processing-automation 一起改）後補的測試。
+
+- transcribe_preferred.py：引擎回 ≥100（例如包裝檔 exec 不存在的 venv python → 127）不再被當成「後段失敗」；
+  router 收到 SIGTERM／SIGHUP／SIGINT 時把訊號轉給正在跑的引擎；stdout 逐行送出；單一引擎失敗印 engine_failed；
+  探測失敗不留 .probe.json。
+- transcribe_macwhisper.py：MACWHISPER_DISABLE=1 一律不可用、MACWHISPER_APP_BINARY 有設時只用它；CLI 被訊號結束回 128＋N。
+- whisperx_client.py：回覆錯位時關掉 worker、下次重開；WhisperXFirst 改用本機引擎後關掉 WhisperX worker。
+
+不上傳、不轉錄、不載入模型；每個測試模組都設 MACWHISPER_DISABLE=1，碰不到真的 MacWhisper。
+"""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from types import SimpleNamespace
+import unittest
+from unittest import mock
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper（第三輪審查第 4 條）
+
+TESTS_DIR = Path(__file__).resolve().parent
+SCRIPT_DIR = TESTS_DIR.parent / "scripts"
+sys.path.insert(0, str(SCRIPT_DIR))
+sys.path.insert(0, str(TESTS_DIR))
+
+import transcribe_macwhisper  # noqa: E402
+import transcribe_preferred  # noqa: E402
+import whisperx_client  # noqa: E402
+from test_review2_fixes import run_router  # noqa: E402
+
+
+class EngineCodesAboveHundred(unittest.TestCase):
+    """第三輪審查第 1 條：引擎自己回 127 不是「聽寫成功、後段失敗」，要照順序改走下一個引擎。"""
+
+    def test_whisperx_127_falls_back_to_faster_whisper(self):
+        result, out, err, calls = run_router([], {"transcribe_whisperx.py": 127}, cloud=False)
+        self.assertEqual(result, 0, out + err)
+        self.assertIn("fallback=faster-whisper reason=whisperx-exit-127", out)
+        self.assertNotIn("post-step", out + err)
+        self.assertIn("transcribe_local.py", calls)
+        self.assertIn("engine_used=faster-whisper", out)
+
+    def test_local_127_is_an_engine_failure(self):
+        result, out, err, calls = run_router(["--engine", "faster-whisper"], {"transcribe_local.py": 127})
+        self.assertEqual(result, 127)
+        self.assertIn("engine_failed=faster-whisper reason=faster-whisper-exit-127", out)
+        self.assertNotIn("後段", err)
+        _, out, _, calls = run_router([], {"transcribe_whisperx.py": 4, "transcribe_local.py": 127}, cloud=False)
+        self.assertIn("fallback=macwhisper reason=faster-whisper-exit-127", out)
+
+    def test_a_real_post_step_failure_is_still_recognised(self):
+        result, out, err, calls = run_router([], {"resegment.py": 3}, cloud=False)
+        self.assertIn("fallback=macwhisper reason=whisperx-ok-post-step-failed-exit-3", out)
+        self.assertNotIn("transcribe_local.py", calls)
+
+
+class SingleEngineFailuresAreNamed(unittest.TestCase):
+    """第三輪審查第 6 條：單一引擎路線與最後的 MacWhisper 失敗時，和 audio-to-md 一樣印 engine_failed=… reason=…。"""
+
+    def test_every_single_engine_route_names_its_failure(self):
+        cases = ((["--engine", "whisper.cpp"], {"transcribe_whisper_cli.py": 3}, "engine_failed=whisper.cpp reason=whisper.cpp-exit-3"),
+                 (["--engine", "macwhisper"], {"transcribe_macwhisper.py": -9}, "engine_failed=macwhisper reason=macwhisper-killed-by-signal-9"),
+                 (["--engine", "whisperx"], {"transcribe_whisperx.py": 4}, "engine_failed=whisperx reason=whisperx-transcribe-failed"),
+                 (["--engine", "groq"], {"transcribe_groq.py": 7}, "engine_failed=groq reason=groq-rate-limit-or-quota-http-429"),
+                 (["--speakers", "on"], {"transcribe_whisperx.py": 6}, "engine_failed=whisperx reason=whisperx-hf-token-missing"),
+                 ([], {"transcribe_groq.py": 7, "transcribe_whisperx.py": 4, "transcribe_local.py": 1,
+                       "transcribe_macwhisper.py": 2}, "engine_failed=macwhisper reason=macwhisper-exit-2"))
+        for flags, results, line in cases:
+            with self.subTest(flags=flags):
+                result, out, _, _ = run_router(flags, results)
+                self.assertNotEqual(result, 0)
+                self.assertEqual(out.strip().splitlines()[-1], line)
+
+    def test_macwhisper_cli_killed_by_a_signal_exits_128_plus_n(self):
+        with tempfile.TemporaryDirectory() as directory:
+            media = Path(directory) / "clip.wav"
+            media.write_bytes(b"RIFF0000WAVE")
+            argv = ["transcribe_macwhisper.py", str(media), "--out", str(Path(directory) / "out.srt")]
+            err = io.StringIO()
+            with mock.patch.object(sys, "argv", argv), \
+                 mock.patch.object(transcribe_macwhisper, "find_binary", return_value="/usr/bin/true"), \
+                 mock.patch.object(transcribe_macwhisper, "no_speakers_support", return_value="yes"), \
+                 mock.patch.object(transcribe_macwhisper.subprocess, "run", return_value=SimpleNamespace(returncode=-9)), \
+                 contextlib.redirect_stderr(err):
+                self.assertEqual(transcribe_macwhisper.main(), 137)
+            self.assertIn("killed by signal 9", err.getvalue())
+
+
+class ProbeLeftovers(unittest.TestCase):
+    """第三輪審查建議：探測失敗回非 0 時，不留半成品的 .probe.json。"""
+
+    def test_failed_probe_removes_its_json(self):
+        with tempfile.TemporaryDirectory() as directory:
+            audio = Path(directory) / "a.wav"
+            audio.write_bytes(b"RIFF0000WAVE")
+            probe = Path(directory) / "a.speakers.probe.json"
+
+            def fake_run(command, dry_run):
+                if "--diarize-only" in command:
+                    probe.write_text('{"turns": []}', encoding="utf-8")
+                    return 7
+                return 0
+
+            for code in (7, 6):
+                with self.subTest(code=code):
+                    results = {"code": code}
+
+                    def run(command, dry_run, results=results):
+                        value = fake_run(command, dry_run)
+                        return results["code"] if "--diarize-only" in command else value
+
+                    argv = ["tp", str(audio), "--out", str(Path(directory) / "a.srt"), "--speakers", "auto"]
+                    with mock.patch.object(sys, "argv", argv), \
+                         mock.patch.object(transcribe_preferred, "run_command", side_effect=run), \
+                         mock.patch.object(transcribe_preferred, "cloud_is_approved", return_value=False), \
+                         mock.patch.object(transcribe_preferred, "find_whisperx_python", return_value="whisperx-python"), \
+                         contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                        transcribe_preferred.main()
+                    self.assertFalse(probe.exists())
+
+
+FAKE_SLOW_GROQ = '''import os, pathlib, sys, time
+marker = pathlib.Path(os.environ["LAB_MARKER"])
+marker.write_text("STARTED\\n")
+time.sleep(2)
+marker.write_text("STARTED\\nFINISHED_UPLOAD\\n")
+'''
+
+
+@unittest.skipIf(os.name == "nt", "POSIX signals")
+class RouterStopSignals(unittest.TestCase):
+    """第三輪審查第 2、3 條：router 被停時正在上傳的子程序一起停；用管線擷取時 route= 行不會不見。"""
+
+    def lab(self) -> Path:
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        shutil.copytree(SCRIPT_DIR, tmp / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+        (tmp / "scripts" / "transcribe_groq.py").write_text(FAKE_SLOW_GROQ, encoding="utf-8")
+        (tmp / "home").mkdir()
+        (tmp / "interview.m4a").write_bytes(b"x")
+        return tmp
+
+    def run_and_stop(self, lab: Path, signum: int, whole_group: bool):
+        marker = lab / f"marker_{signum}_{whole_group}.txt"
+        env = {"HOME": str(lab / "home"), "PATH": "/usr/bin:/bin", "LAB_MARKER": str(marker),
+               "MACWHISPER_DISABLE": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+        proc = subprocess.Popen([sys.executable, str(lab / "scripts" / "transcribe_preferred.py"),
+                                 str(lab / "interview.m4a"), "--out", str(lab / "out" / "x.srt"), "--allow-cloud"],
+                                env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, start_new_session=True)
+        deadline = time.time() + 20
+        while not marker.exists() and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertTrue(marker.exists(), "假上傳沒有開始")
+        time.sleep(0.2)
+        if whole_group:
+            os.killpg(proc.pid, signum)
+        else:
+            os.kill(proc.pid, signum)
+        out = proc.communicate(timeout=30)[0]
+        time.sleep(2.5)
+        return proc.returncode, out, marker.read_text()
+
+    def test_stop_signals_reach_the_running_upload(self):
+        lab = self.lab()
+        for signum, whole_group in ((signal.SIGTERM, False), (signal.SIGHUP, False), (signal.SIGINT, False)):
+            with self.subTest(signal=signum):
+                code, out, marker = self.run_and_stop(lab, signum, whole_group)
+                self.assertEqual(code, 128 + signum, out)
+                self.assertNotIn("FINISHED_UPLOAD", marker, out)
+                self.assertIn(f"stopped_by_signal={signum}", out)
+
+    def test_route_lines_survive_a_group_stop_when_piped(self):
+        code, out, marker = self.run_and_stop(self.lab(), signal.SIGTERM, True)
+        self.assertEqual(code, 128 + signal.SIGTERM, out)
+        self.assertIn("route=groq", out)
+        self.assertNotIn("FINISHED_UPLOAD", marker)
+
+    def test_group_sigkill_also_stops_the_upload(self):
+        # 最後驗收：引擎若開在自己的程序群組，整組 SIGKILL（router 攔不到）後會脫離、把上傳做完
+        code, out, marker = self.run_and_stop(self.lab(), signal.SIGKILL, True)
+        self.assertEqual(code, -signal.SIGKILL, out)
+        self.assertNotIn("FINISHED_UPLOAD", marker, out)
+
+
+class MacWhisperIsolation(unittest.TestCase):
+    """第三輪審查第 4 條：MACWHISPER_DISABLE=1 一律不可用；MACWHISPER_APP_BINARY 有設時只用它，不找共用包裝檔與 PATH。"""
+
+    def fake(self, path: Path) -> Path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"#!{sys.executable}\nimport os, pathlib\n"
+                        "pathlib.Path(os.environ['FAKE_MW_LOG']).write_text('ran')\n", encoding="utf-8")
+        path.chmod(0o755)
+        return path
+
+    def test_app_binary_is_the_only_place_looked_at(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shared = self.fake(root / "home" / ".codex" / "python-tools" / "bin" / "macwhisper-cli")
+            on_path = self.fake(root / "bin" / "mw")
+            base = {"HOME": str(root / "home"), "PATH": f"{root / 'bin'}:/usr/bin:/bin"}
+            with mock.patch.dict(os.environ, {**base, "MACWHISPER_APP_BINARY": str(root / "missing")}, clear=True):
+                self.assertIsNone(transcribe_macwhisper.find_binary())
+            with mock.patch.dict(os.environ, {**base, "MACWHISPER_APP_BINARY": str(on_path)}, clear=True):
+                self.assertEqual(transcribe_macwhisper.find_binary(), str(on_path))
+            with mock.patch.dict(os.environ, base, clear=True):
+                self.assertEqual(transcribe_macwhisper.find_binary(), str(shared))   # 沒設時照舊順序
+
+    def test_disable_wins_and_nothing_runs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cli = self.fake(root / "mw")
+            media = root / "clip.wav"
+            media.write_bytes(b"RIFF0000WAVE")
+            log = root / "ran.txt"
+            env = {"HOME": str(root), "PATH": "/usr/bin:/bin", "MACWHISPER_DISABLE": "1",
+                   "MACWHISPER_APP_BINARY": str(cli), "FAKE_MW_LOG": str(log), "PYTHONDONTWRITEBYTECODE": "1"}
+            result = subprocess.run([sys.executable, str(SCRIPT_DIR / "transcribe_macwhisper.py"), str(media),
+                                     "--out", str(root / "out.srt")], env=env, stdin=subprocess.DEVNULL,
+                                    capture_output=True, text=True, timeout=60)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("MACWHISPER_DISABLE", result.stderr)
+            self.assertFalse(log.exists(), "MACWHISPER_DISABLE=1 時還是執行了 CLI")
+
+    def test_every_test_module_turns_macwhisper_off(self):
+        modules = sorted(TESTS_DIR.glob("test*.py"))
+        audio = TESTS_DIR.parents[1] / "audio-to-md" / "tests"
+        modules += sorted(audio.glob("test*.py")) if audio.is_dir() else []
+        missing = [p.name for p in modules if 'os.environ["MACWHISPER_DISABLE"] = "1"' not in p.read_text(encoding="utf-8")]
+        self.assertEqual(missing, [])
+        self.assertEqual(os.environ.get("MACWHISPER_DISABLE"), "1")
+
+
+OUT_OF_STEP_WORKER = r'''
+import json, sys
+print(json.dumps({"ready": True, "device": "cpu", "version": "t"}), flush=True)
+first = True
+for line in sys.stdin:
+    q = json.loads(line)
+    row = {"start": 0, "end": 1, "text": "AUDIO-" + str(q["id"]), "avg_logprob": 0}
+    print(json.dumps({"id": q["id"], "segments": [row]}), flush=True)
+    if first:   # 第一筆回兩次：之後每一筆都會對到上一筆的回覆
+        print(json.dumps({"id": q["id"], "segments": [row]}), flush=True)
+        first = False
+'''
+
+FAILING_WORKER = r'''
+import json, sys
+print(json.dumps({"ready": True, "device": "cpu", "version": "t"}), flush=True)
+for line in sys.stdin:
+    q = json.loads(line)
+    print(json.dumps({"id": q["id"], "error": "RuntimeError: MPS backend out of memory"}), flush=True)
+'''
+
+
+class WhisperXWorkerLifecycle(unittest.TestCase):
+    """第三輪審查第 8、9 條：回覆錯位時關掉 worker、下次重開；改用 faster-whisper 後關掉 WhisperX worker。"""
+
+    REAL_WORKER = whisperx_client._Worker
+
+    def use(self, source):
+        real = self.REAL_WORKER
+        command = [sys.executable, "-c", source]
+        patch = mock.patch.object(whisperx_client, "_Worker", lambda model, device: real(model, device, command))
+        patch.start()
+        self.addCleanup(patch.stop)
+        whisperx_client._workers.clear()
+        self.addCleanup(whisperx_client._workers.clear)
+
+    def test_out_of_step_worker_is_closed_and_restarted(self):
+        self.use(OUT_OF_STEP_WORKER)
+        first, _ = whisperx_client.WhisperXModel().transcribe("a1.wav")
+        self.assertEqual(first[0].text, "AUDIO-1")
+        old = next(iter(whisperx_client._workers.values()))
+        with self.assertRaisesRegex(whisperx_client.WhisperXUnavailable, "whisperx-protocol-error: worker-out-of-step"):
+            whisperx_client.WhisperXModel().transcribe("a2.wav")
+        self.assertIsNotNone(old.process.poll(), "錯位的 worker 要關掉")
+        third, _ = whisperx_client.WhisperXModel().transcribe("a3.wav")   # 重開一支新的，回到正常
+        self.assertEqual(third[0].text, "AUDIO-1")
+        self.assertIsNot(next(iter(whisperx_client._workers.values())), old)
+
+    def test_switching_to_faster_whisper_closes_the_whisperx_worker(self):
+        self.use(FAILING_WORKER)
+        local = mock.Mock()
+        local.transcribe.return_value = (["local"], None)
+        asr = whisperx_client.WhisperXFirst(lambda: local, note=lambda text: None)
+        for n in range(3):
+            self.assertEqual(asr.transcribe(f"a{n}.wav", language="zh"), (["local"], None))
+        self.assertEqual(asr.engine_report()["engine"], "faster-whisper")
+        alive = [w.process.poll() is None for w in whisperx_client._workers.values()]
+        self.assertEqual(alive, [False], "改用 faster-whisper 之後 WhisperX worker 還開著")
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_REVIEW3_FIXES_PY_F2C6D38A73
+
 # video-processing-automation/tests/test_review_fixes.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review_fixes.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review_fixes.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_REVIEW_FIXES_PY_10724A35D6'
@@ -15765,6 +17084,7 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper（第三輪審查第 4 條）
 
 SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
@@ -16104,6 +17424,7 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper（第三輪審查第 4 條）
 
 SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
@@ -16425,6 +17746,7 @@ import tempfile
 import unittest
 import urllib.error
 from unittest import mock
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper（第三輪審查第 4 條）
 
 SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
@@ -16682,6 +18004,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper（第三輪審查第 4 條）
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -16840,6 +18163,7 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper（第三輪審查第 4 條）
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -17450,6 +18774,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper（第三輪審查第 4 條）
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -17666,6 +18991,8 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+import os
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper（第三輪審查第 4 條）
 
 SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
@@ -17921,6 +19248,8 @@ import subprocess
 import sys
 import unittest
 from unittest import mock
+import os
+os.environ["MACWHISPER_DISABLE"] = "1"   # 測試永遠碰不到真的 MacWhisper（第三輪審查第 4 條）
 
 SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))

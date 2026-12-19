@@ -69,7 +69,7 @@
 | 情境 | 卡在哪 | 會用到 | 可以這樣跟 Agent 說 |
 |---|---|---|---|
 | 抓 YouTube 現成字幕 | 想要影片的文字稿，又不想自己聽打 | `youtube-transcript-api` ✅、`yt-dlp` ✅ | 「抓這支影片已有的繁中字幕，整理成分段文字；影片沒有字幕就直接告訴我」（整個頻道要建清單時用 Item 31 的字幕收集技能） |
-| 自己的錄音轉逐字稿 | 會議、課堂錄音需要有時間戳的文字紀錄 | audio-to-md ➕（Item 33；Groq 優先 🔑，失敗改本機 faster-whisper） | 「用 audio-to-md 把 meeting.m4a 轉成帶時間戳的逐字稿」 |
+| 自己的錄音轉逐字稿 | 會議、課堂錄音需要有時間戳的文字紀錄 | audio-to-md ➕（Item 33；Groq 優先 🔑，失敗依序改本機 WhisperX、faster-whisper、MacWhisper） | 「用 audio-to-md 把 meeting.m4a 轉成帶時間戳的逐字稿」 |
 | 中文辨識交叉檢查 | 正式逐字稿有幾段聽不清楚，想用另一個模型對照 | SenseVoice ➕（Item 29 選用工具） | 「用 SenseVoice 把這段再轉一次，列出和正式逐字稿不同的地方」 |
 | 剪掉講話停頓 | 口播影片停頓多，手動粗剪很花時間 | Auto-Editor ✅（Item 34 下載官方版） | 「把 talk.mp4 的長停頓剪掉，畫面比例不變，先輸出預覽版讓我確認」 |
 | 字幕燒進影片 | 一般版 FFmpeg 少了 `subtitles`、`drawtext` | FFmpeg Full 🍺（共用 `ffmpeg` wrapper） | 「把 talk.srt 燒進 talk.mp4，解析度和長寬比都不變」 |
@@ -89,7 +89,7 @@
 | Microsoft Word | ➕ 自行安裝 | `docx2pdf` 只會驅動 Word。 |
 | Playwright 無頭 Chromium | ➕ 加 `INSTALL_PLAYWRIGHT_BROWSER=1` | 解開後約佔 200 MB，錄網頁時才需要。 |
 | `pywin32` | 只在 Windows | 安裝器偵測到 Windows 原生 bash（`MINGW`／`MSYS`／`CYGWIN`）才加，macOS、Linux、WSL 不裝。 |
-| audio-to-md（Groq＋faster-whisper） | ➕ Item 33 | 正式轉錄 Groq 優先，失敗或要求只在本機時改用 faster-whisper；不安裝官方 Python `openai-whisper`。 |
+| audio-to-md（Groq＋本機 WhisperX／faster-whisper／MacWhisper） | ➕ Item 33 | 正式轉錄 Groq 優先，失敗或要求只在本機時依序改用 WhisperX、faster-whisper、MacWhisper（兩人以上說話者不經 Groq）；不安裝官方 Python `openai-whisper`。 |
 | `whisper-cli`、SenseVoice、`macwhisper-cli` | ➕ Item 29 選用工具 | whisper.cpp 只在明確要快速預覽時用；模型放在 `{{CODEX_HOME}}` 底下的本機資料夾，不進 Git 或雲端硬碟。 |
 | voice-reply | ➕ Item 37 | 所有語音合成的入口；先決定男聲或女聲。 |
 | Groq、ElevenLabs、Pexels 的 API | 🔑 | key 只放 `{{CODEX_HOME}}/secrets/`；ElevenLabs 超過免費額度會收費，Pexels 免費但有次數上限。 |

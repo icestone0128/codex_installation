@@ -8,6 +8,8 @@ Arry 12-18 22:18 指示：要他拍板或本人做的測試驗證全部略過，
 
 同一晚擴充後新增、同樣略過的：從網路真的下載一首免費授權曲（`media_kit.py music get … --yes`，要 Arry 同意那個檔）；`--length` 各級秒數界線；真的 Jamendo 或 Freesound 主機在兩次執行之間計畫碼是否不變。
 
+12-19 週六 selfcheck 同樣略過的（要真實素材、帳號、登入或 Windows 實機）：audio-to-md 的 Groq 真實上傳、Windows 的 `install.bat` 新分支與視窗「停止」；deid 的 `deid_gui.py` 實機操作與真實資料；waki-brain 官網版本與真實 ZIP（要課程登入）；ai-study-commander 的 Google 行事曆寫入與真實學生照片；diary-interview-assistant 與 future-coach 的真人多輪訪談、Heptabase 日誌與 Notion 查詢；media-asset-kit 的 `music get … --yes` 真的下載一首曲子。
+
 - **12-13 週日上游（排程＋上午 Arry 指示全部執行）**：提案都已執行、未實跑的補跑、問題修復，細節在 `knowledge/upstream-sources.md` 兩節〈2026-12-13〉（當天的核對報告資料夾已照 Arry 指示清掉）。等 Arry：① ai-level-check 上游回報 12-13 Arry 決定先不送（草稿已隨當天清理移到垃圾桶，要送時從技能的 `references/log-sources.md` 與測試重寫）；② speak-human-tw 評測 SF-08 終判（保留「你會回不去！」算不算過）；③ doc-to-md 透明圖新增「疊灰紙」的行為，用到覺得不對就說；④ 三個取捨（新規則下，下一次週日排程會照 `auto-execute.md` 選保守的做法直接做並記成「已自動決定」；想自己定就先說）：`video-tool-evaluation` 加不加免費音樂庫路線（必填會讓既有評估檔都要補一列）、`video-spec-builder` 元件目錄加不加照片／實拍元件、`pacing-rules.md` 旁白字／秒和範例對不上改哪邊；⑤ 要你提供或本人做才能驗的：真實掃描或手機翻拍檔（OCR）、真人影片（`measure face／hands`）、VoiceOver 走一次 brainstorm 視覺輔助、在 Codex 與 AntiGravity 裡實際啟動視覺輔助、正式旁白（要先說男聲或女聲）。`video-spec-builder` 沿用上游的「渲染」等用語沒有全改成「算圖」。下次 `agent-weekly-review` 的 Antigravity 數字會和上週不連續（讀法修正）。
 - **舊紀錄移出後留下的小事**（12-18 整理；九則已完成的舊紀錄原文移到駕駛艙〈2026-12-18 22:17 HANDOFF 舊紀錄移出〉）：Keynote／PowerPoint 點播要人做（開檔與匯出已用 `soil-motion-deck` 的 `keynote_check.py` 驗過）；RunPod 第一次真的用時要你自己註冊、儲值、建金鑰；Mac 饒舌對決的 DJ 仍先用 Ming（BreezyVoice 有兩句沒過上游的聽寫關卡）；版本檢查腳本補 `npm pack` 規則與「相容上限」允許寫法（選做）。
 - **Google Flow 實拍後續（12-07）**：23:30 已實拍兩鏡成功（google-flow-video 0.2.0，Arry 23:46 看過成片：可以）。23:50 依 Arry 指示清除：本機測試片資料夾移到垃圾桶；Flow 上兩個專案（flow-test-arry 與 12月 07 - 19:47）已刪除，Flow 的刪除是永久的、沒有垃圾桶（我事先誤說可以救回，記在 ad_hoc note `20261207-235500-…`）。待 Arry：到 Flow 帳戶核對這次實際扣的點數（面板寫各 12 點、共 24 點）；決定 Flow 設定「生成前需確認」要不要改成「一律」（實測沒跳確認框）；Flow 專用視窗關掉 Chrome 同步或停用 Grammarly。還沒測：直式 9:16（MacBook Air 登入與 AntiGravity 互動模式 12-12 已測通）。Flow 上另有專案「12月 08 - 00:01」（12-07 清除之後才建，可能是測試殘留），刪除是永久的，由 Arry 決定。
@@ -271,5 +273,4 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 
 - [ ] Windows：還沒有 WhisperX 安裝腳本（`install_whisperx.sh` 只有 bash 版），目前退回 faster-whisper；要補 Windows 版並實跑。
 - [ ] Colab：照上游跑的工具仍用 faster-whisper，WhisperX 沒實測。
-- [ ] `media-asset-kit` `vc_swap_mac.py` 換成 WhisperX 後的完整換聲流程。
-- [ ] 快歌的唱詞核對。
+- 12-19 週六 selfcheck 已實跑、從清單拿掉：`vc_swap_mac.py` 完整換聲流程（`.wav` 與影片輸入各一次，聽寫 `engine=whisperx device=mps`，`FILM_MAC_ASR=faster-whisper` 也照開關改走）；快歌唱詞核對（對決片 `lyric_audit` 用 WhisperX 跑完，快歌聽寫錯字多，工具照設計列出要人聽的字）。細節在 `100_Todo/archive/技能自我檢查/20261219/media-asset-kit.md`。

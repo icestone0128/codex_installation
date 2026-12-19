@@ -1165,8 +1165,8 @@ name: media-asset-kit
 description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.28.0"
-  last-updated: "2026-12-18"
+  version: "0.29.3"
+  last-updated: "2026-12-19"
 ---
 
 # 影音素材工具箱
@@ -1264,7 +1264,7 @@ python3 "$K" install upscale                 # 影片放大，只限 Apple Silic
 python3 "$K" status
 ```
 
-`{{SYNC_ROOT}}/skills` 就是各 Agent 的 skills 入口（例如 `~/.claude/skills`、`~/.codex/skills`），兩種寫法指向同一份。Windows 把 `python3` 換成 `py -3`。安裝位置是 `MEDIA_KIT_HOME`（預設 `$AGENT_DATA_HOME/media-asset-kit`），屬於每台機器可重生的資料，不放 Google Drive、Git 或 Obsidian。每個元件裝之前會先看硬碟夠不夠，不夠就停。各元件的細節、踩過的坑與版本策略在 [references/components.md](references/components.md)。
+`{{SYNC_ROOT}}/skills` 就是各 Agent 的 skills 入口（例如 `~/.claude/skills`、`~/.codex/skills`），兩種寫法指向同一份。Windows 把 `python3` 換成 `py -3`。安裝位置是 `MEDIA_KIT_HOME`（預設 `$AGENT_DATA_HOME/media-asset-kit`），屬於每台機器可重生的資料，不放 Google Drive、Git 或 Obsidian。每個元件裝之前會先看硬碟夠不夠，不夠就停。上面標「同意後加 --yes」的大元件，沒加 `--yes` 時一律先列下載計畫：超過 0.5GB 就停下等使用者同意；計畫 0.5GB 以下（只更新程式、模型已在本機）直接繼續，不必 `--yes`。各元件的細節、踩過的坑與版本策略在 [references/components.md](references/components.md)。
 
 MiniMax 不用安裝，只要金鑰：使用者在 MiniMax 開放平台選「隨用隨付」、儲值、建立 API key 並複製後，執行 `python3 scripts/minimax_h3.py save-key --from-clipboard`，再 `key-check`（不扣款）。
 
@@ -1496,7 +1496,7 @@ media-asset-kit/
 ## Breeze TTS 2（Apple Silicon）
 
 - 來源：社群轉成 MLX 的 `mlx-community/Breeze-TTS-2-mlx`（約 7GB，不是 BreezeBlue 官方發布），由 `mlx-audio` 執行，和 Drama 3、Music 3 共用 `mlx-audio/venv`；`scripts/breeze_tts.py` 照上游 `tools/breeze_batch.py` 的設定（有描述時 cfg 4、重複懲罰 1.1、最多 1500 token、每段一個 seed），模型只載入一次。
-- 用途只有一個：短劇的角色參考音（上游 `voices` 階段，`voice_mode` 為 `h3_ref` 時 H3 拿它當角色聲音）。`media_kit.py voice-design --film <片資料夾>` 讀 `film.json`，每個角色做 `out/voice/ref_<角色>.wav`，已存在就略過。
+- 用途只有一個：短劇的角色參考音（上游 `voices` 階段，`voice_mode` 為 `h3_ref` 時 H3 拿它當角色聲音）。`media_kit.py voice-design --film <片資料夾>` 讀 `film.json`，每個角色做 `out/voice/ref_<角色>.wav`，已存在就略過。`chars` 沒有、是空的或欄位寫錯（例如寫成 `characters`），或 `seeds` 不是物件、`voice_<角色>` 不是整數，都在載入模型前以 `STOP：` 與 2 結束，不會「做了 0 段」還回報成功。
 - 實測（2026-11-26，Mac mini M5 Pro 64GB）：一句 7.4 秒含載入 14 秒；上游範本兩個角色共 23 秒（各約 10 秒），使用者試聽女聲說可以。聽寫有幾個字對不上（童聲的「老師」「水壺」「鉛筆」、女聲的「各位同學」「作業」），可能是念歪也可能是聽寫不準，要人聽確認。
 - 授權：BreezeBlue 研究與非商業授權，權重與產出都算；條款也禁止拿產出訓練其他模型。
 
@@ -1588,16 +1588,16 @@ python3 "$K" image --prompt "ya_local, ..." --lora lora/ya/ya_local.safetensors 
 
 ```bash
 python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" install vcswap --yes   # 要先有 breezyvoice、separator、ming；約 1.2GB 套件（缺套件或檔案不完整才需要 --yes）
-python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py" job.json   # job.json 照上游 vc_swap.py 開頭說明
+python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py" job.json   # job.json 照上游 vc_swap.py 開頭說明；參數不是剛好一個 job.json 時以 2 結束，-h 印說明
 ```
 
-- 分工：人聲分離用 `separator`；念對的字用 `media_kit.py ming`（角色參考音克隆，最多 8 次，用 Whisper 聽寫挑最準的）；整句換聲用上游 `cosy_vc.py` 配 `breezyvoice` 的權重（CPU）；報告的聽寫用本機快取的 faster-whisper large-v3-turbo（上游要 large-v3＋CUDA）。逐字對齊用上游 `pron_check.py` 的 torchaudio MMS_FA：第一次跑會下載約 1.26GB，授權 CC-BY-NC，只能用在非營利作品。
+- 分工：人聲分離用 `separator`；念對的字用 `media_kit.py ming`（角色參考音克隆，最多 8 次，聽寫挑最準的；照上游 `make_ming.py`／`asr_pick.py` 的標準，台詞與聽寫先照上游 `breezyvoice_pick.norm` 正規化（拿掉 `[:ㄅㄆ]` 注音標記、阿拉伯數字轉中文數字、只留中文與英文字母），再比拼音含聲調要逐字相同才算念對（有英文字母時要完全相同），每次用 `--seed 1`～`8`，8 次都沒念對就 `STOP：` 停下、結束碼非 0，不拿念錯的換進去。候選檔名帶台詞、參考逐字稿與參考音內容的 md5，改了台詞或參考音會重做，不沿用舊候選）；整句換聲用上游 `cosy_vc.py` 配 `breezyvoice` 的權重（CPU）。挑 Ming 版本與報告的聽寫從 2026-12-15 起先用 WhisperX（`video-processing-automation/scripts/whisperx_client.py`），WhisperX 不能用時改本機快取的 faster-whisper large-v3-turbo（上游要 large-v3＋CUDA）；`whisperx_client.py` 讀不進來（雲端硬碟還沒下載完、語法錯）也改用 faster-whisper 並寫明原因，不會當掉。每次選擇都在 stderr 印一行 `[asr] …`（有 `FILM_MAC_ASR_LOG` 時也照 film_mac 的格式寫進那份 asr.log），交付時照那行回報實際引擎，有 `fallback=` 就連原因一起回報。`FILM_MAC_ASR`、`FILM_MAC_WHISPER`、`FILM_MAC_WHISPER_DEVICE` 三個開關和 `film_mac` 相同（見 [film-mac.md](film-mac.md)〈聽寫：WhisperX 與 faster-whisper〉）。逐字對齊用上游 `pron_check.py` 的 torchaudio MMS_FA：第一次跑會下載約 1.26GB，授權 CC-BY-NC，只能用在非營利作品。
 - 實測（2026-11-26）：1344×768、3 秒的 H3 片段換掉一個字，全程 29 秒，長度不變、換的字聲調檢查通過；換完 Whisper 把「交上來」聽成「叫上來」、像角色從 0.87 降到 0.81，所以一定要人聽接縫。
 - 踩坑：
   - 參考音的逐字稿和要念的句子一樣時，Ming 會以為已經念完、只吐 0.3 秒；`vc_swap_mac.py` 遇到會提醒。角色參考音用別句話（上游的角色 `voice_ref.wav` 本來就是別句），或在 `swaps` 裡用 `tts` 寫另一句含這個字的話（例如換「交」就念「請把作業交給老師。」，加 `tts_at`、`tts_char`）。
   - 參考音太短（2 秒）時 Ming 克隆不穩；角色參考音照上游準備 8–12 秒。
   - 新版 torchaudio 拿掉了 `set_audio_backend`，讀寫檔案也改成要 torchcodec，`breezyvoice` 的環境兩樣都沒有；`vc_swap_mac.py` 只在 `cosy_vc.py` 那個子程序的 `PYTHONPATH` 放一個 `sitecustomize.py` 補上（讀寫改用 soundfile），不改上游程式也不動 `breezyvoice` 的環境。
-  - 新版 PyAV 拿掉了 faster-whisper 讀檔時傳的一個參數，所以 `vc_swap_mac.py` 先用 librosa 讀成陣列再交給 Whisper。
+  - 新版 PyAV 拿掉了 faster-whisper 讀檔時傳的一個參數，所以 `vc_swap_mac.py` 退回 faster-whisper 時先用 librosa 讀成陣列再交給它。
 
 ## Blender
 
@@ -1608,7 +1608,7 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py" job.json  
 - 要和 Agent 在 Blender 畫面上即時互動（排座位、調走位、截圖確認），裝 Blender MCP（LazyPack Item 02〈Blender MCP〉的安裝器；作者電腦 2026-11-27 已裝）：外掛開本機 `127.0.0.1:9876`，Agent 用 `get_scene_info`、`look`、`execute_blender_code` 操作。AntiGravity 的無人值守模式（`agy -p`）要先在它的共用允許清單放行本機工具（LazyPack Item 02 安裝器的 `--allow-antigravity-headless`；作者電腦 2026-11-27 已加，實測讀得到場景）。這台實測外掛啟動時自己開埠；上游的版本要手動按，Agent 連不上時在 3D 視窗按 N → MCP for Blender → Start MCP Server。外掛能在 Blender 裡跑任意 Python，動手前先看場景、存好檔。
 - 上游的 5.x API 踩坑表是在 5.2.1 LTS 量的，這台是 5.3.0；遇到 API 錯誤先查上游那張表。
 - 攝影機導引片接進本機 H3 的寫法見 [h3-local.md](h3-local.md)〈舞蹈與打鬥：白模動作參考〉的 `camera_video`（2026-11-27 實測可用）。版面圖當首幀參考：在 `film.json` 那一鏡加 `"layout": "<圖檔，相對片資料夾>"`，`codex_frames.py` 會把它附在最後，提示詞寫明只取機位和站位、不照抄方塊外觀（2026-11-27 試跑確認附上）。子技能還寫著舊預設（Qwen-Image 2.1、RTX VSR），以上游 `docs/` 與 `local-ai-short-film` 的對應章節為準。
-- 逐鏡布置圖算完後拼成一張總覽，檢查相鄰鏡沒有重複機位、順序讀得通（上游 blender-previs 要求這一步，它提到的 `make_sheet.py` 上游 repo 沒附）：`python-tools-python "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/layout_sheet.py" <布置圖資料夾> [--cols 4]`，輸出 `<資料夾>/_sheet.jpg`，每格標檔名。導引片怎麼接進 H3 與一個指令做片，見 [h3-local.md](h3-local.md)〈舞蹈與打鬥：白模動作參考〉最後兩點。
+- 逐鏡布置圖算完後拼成一張總覽，檢查相鄰鏡沒有重複機位、順序讀得通（上游 blender-previs 要求這一步，它提到的 `make_sheet.py` 上游 repo 沒附）：`python-tools-python "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/layout_sheet.py" <布置圖資料夾> [--cols 4]`，輸出 `<資料夾>/_sheet.jpg`，每格標檔名；讀不進來的圖（雲端還沒下載完、壞檔）跳過並列出，資料夾不在或一張都讀不進來以 1 結束，`--width` 小於 1 或 `--out` 不是 .jpg／.png 以 2 結束。導引片怎麼接進 H3 與一個指令做片，見 [h3-local.md](h3-local.md)〈舞蹈與打鬥：白模動作參考〉最後兩點。
 - 授權：Blender 為 GPL，只約束程式本身；做出來的圖、影片與 `.blend` 屬於使用者。
 
 ## 本 skill 程式的授權
@@ -1682,7 +1682,8 @@ python-tools-python "$K/vocal_bed.py" --stems stems --out bed.wav --source clip.
 
 ## 驗證
 
-- 報告的 `stem_sum_vs_source_corr` 要 ≥ 0.99。不到就代表取樣偏移或長度不對，腳本會停下來。
+- 報告的 `stem_sum_vs_source_corr` 要 ≥ 0.99。不到就代表取樣偏移或長度不對，腳本會停下來；原音整段靜音（算不出相關係數）也停。每一種停下（缺分軌、分軌配不起來、還原不回原聲、ffmpeg 失敗、峰值）都照樣寫出 `bed.wav.json`，`stopped` 寫原因，旁邊有舊的 `bed.wav` 時註明那不是這次的結果。
+- `--stems` 只認檔名前段相同的那一組伴奏／人聲；資料夾裡有兩組以上時停下，要用 `--instrumental` 與 `--vocals` 指定。`--fade 0` 是不淡入淡出、直接切。
 - `ducking_after_db` 要接近 0，代表說話區間的背景跟停頓差不多大聲。補回前通常是 −5 到 −10 dB。
 - 保留窗以外不能偵測到語音（用 faster-whisper 的 VAD 檢查）：
 
@@ -1690,7 +1691,7 @@ python-tools-python "$K/vocal_bed.py" --stems stems --out bed.wav --source clip.
   ffmpeg -v error -i bed.wav -ac 1 -ar 16000 -f f32le - | audio-to-md-python -c "import sys,numpy as n; from faster_whisper.vad import *; x=n.frombuffer(sys.stdin.buffer.read(),dtype='<f4'); print([(round(s['start']/16000,2),round(s['end']/16000,2)) for s in get_speech_timestamps(x,VadOptions(threshold=.37,min_silence_duration_ms=95,speech_pad_ms=0))])"
   ```
 
-- 峰值低於 −0.1 dBFS。成品長度和影像封包要跟原片相同。
+- 峰值要低於 0.99（約 −0.09 dBFS）：到了 `vocal_bed.py` 會停下來、不寫底軌，終端機印出峰值的 dBFS 與線性值；報告 `bed.wav.json` 照樣寫出，`peak_dbfs` 是實際峰值，`stopped` 寫停下的原因（資料夾寫不進去時只印在終端機）；旁邊已經有舊的 `bed.wav` 時，訊息與 `stopped` 都會註明那是之前的結果、不是這次的。成品長度和影像封包要跟原片相同。
 - 交付前請使用者試聽，並回報 `--unduck` 用了多少。
 
 ## 停止條件
@@ -1796,9 +1797,9 @@ python3 "$F" tool ~/films/作業 clipcheck.py out   # 用同一套環境跑一�
 - 判斷用的是整段片段：最糊的那格就算落在之後會剪掉的尾巴，也算沒過。
 - 對決（battle）照舊只看上游的 BLUR 標記，不自動重拍。
 - 離線測試：`python3 -m unittest discover -s <media-asset-kit>/tests -p 'test_blur*'`。
-- 修完、重拍完用 `qa <片資料夾> <關卡>` 重跑那一關的自審（片：`voices`、`frames`、`h3`、`cut`；對決：`songs`、`audio`、`frames`、`h3`、`cut`）。已經交出去、不要再動的片加 `--check-only`，不修 STUTTER、不改任何片段；但報告照樣重寫（`out/review/qa/` 與各工具自己的輸出，例如 `out/review/clipcheck.json`，數字可能在小數點後差一點），所以要證明片沒被動過時，在 APFS 複本（`cp -cR <片> <暫存>/`，幾乎不佔空間）上跑，原資料夾前後算雜湊比對（2026-11-29 實測：h3 關卡重寫 5 個報告檔，片段一個都沒變）。Colab 做好、同步回這台的片也能直接跑 `qa`（不需要顯卡的工具）；片資料夾裡要有範本程式（`finger_sheet.py`、`poly_check.py` 等），缺的那支算沒跑成，`qa` 不拿上游範本裡那份來跑（那份會審、也會寫進上游資料夾的 `out/`，2026-11-29 修正）。
+- 修完、重拍完用 `qa <片資料夾> <關卡>` 重跑那一關的自審（片：`voices`、`frames`、`h3`、`cut`；對決：`songs`、`audio`、`frames`、`h3`、`cut`）。已經交出去、不要再動的片加 `--check-only`，不修 STUTTER、不改任何片段；但報告照樣重寫（`out/review/qa/` 與各工具自己的輸出，例如 `out/review/clipcheck.json`，數字可能在小數點後差一點），所以要證明片沒被動過時，在 APFS 複本（`cp -cR <片> <暫存>/`，幾乎不佔空間）上跑，原資料夾前後算雜湊比對（2026-11-29 實測：h3 關卡重寫 5 個報告檔，片段一個都沒變）。Colab 做好、同步回這台的片也能直接跑 `qa`（不需要顯卡的工具）；片資料夾裡要有範本程式（`finger_sheet.py`、`poly_check.py` 等），缺的那支算沒跑成，`qa` 不拿上游範本裡那份來跑（那份會審、也會寫進上游資料夾的 `out/`，2026-11-29 修正）。`qa` 不複製程式進片資料夾，但和每個指令一樣會重寫 Mac 用的設定檔 `film_mac.json`／`battle_mac.json`，並在 `out/review/qa/asr.log` 加一行標記。
 - 版本：`run … --ver N`。對決把 `--ver` 交給上游（成片檔名帶 `_vN`、接觸表 `fc_vN`）；短片的範本沒有版號，`film_mac` 在 `cut` 之後把成片與手機版、自審之後把 `out/review/qa/` 複製到 `out/versions/v<N>/`（沒給 `--ver` 是 v1，`--ver 0` 也算），下一版不會蓋掉上一版。`v<N>` 裡已經有另一版成片時（同一個版號重剪），這一版放 `v<N>-2`、`v<N>-3`…，舊的不覆蓋；上游剪到一半的 `*_f.mp4`、`.lock` 不算版本。
-- 其他防護：短片的台詞是 voice-reply 產生的（有 `out/voice/vr/manifest.json`）時，含 `voices` 的 `run` 會擋下，`h3` 之後的階段要先過 `film_voice_reply.py check`（跟 `colab film` 一樣）。對決的 `image_backend` 是 `img25`（OpenAI 付費生圖）時，畫圖的階段先擋下，使用者同意張數與費用才加 `--allow-img25`。短片的片尾名單會依實際紀錄補上 Ming、真人錄音、`vc_swap` 換字、H3 FaceRefine。
+- 其他防護：短片的台詞是 voice-reply 產生的（有 `out/voice/vr/manifest.json`）時，含 `voices` 的 `run` 會擋下，`h3` 之後的階段要先過 `film_voice_reply.py check`（跟 `colab film` 一樣）。對決的 `image_backend` 是 `img25`（OpenAI 付費生圖）時，畫圖的階段先擋下，使用者同意張數與費用才加 `--allow-img25`。上游會直接付費送出、不先估價的工具（`img25.py`、`sd25_shot.py`、`kie_suno.py`、`suno_replace.py`，清單在 `h3_upstream.PAID_TOOLS`）`film_mac.py tool` 與 `h3_upstream.py` 都不跑，以 `STOP：` 與 2 結束並指向先估價的做法（`sd25_shot.py` 改用 `kie_video.py`）；上游的 `vc_swap.py` 也不經 `tool` 跑，改用 `vc_swap_mac.py`。上游程式或工具失敗時 `film_mac.py` 一律以 `STOP：` 與 1 結束，訊息寫出它的結束代碼或訊號；沒有上游副本時 `qa`、`tool` 先停下要你 `install h3local`。`run` 只做 `cut`、沒做 `review` 時，`out/versions/v<N>/` 只放成片，不放上一版的自審報告，結尾也會說自審沒跑。短片的片尾名單會依實際紀錄補上 Ming、真人錄音、`vc_swap` 換字、H3 FaceRefine。
 - Mac 上的差異：
   - `finger_sheet.py` 要 `ultralytics`（AGPL-3.0）。上游只在遠景小臉修補的安裝裡把它裝進 H3 venv，所以 `media_kit.py install h3local` 現在也會裝（只在本機審片用），自審用 H3 的 Python 跑它；舊的安裝沒有它時，自審會說要重跑 `install h3local` 補裝。它用 Windows 反斜線組模型路徑，`film_mac_site` 的啟動修補把它換成 `$MEDIA_KIT_HOME/film-mac/airoot/tools/models/yolo/yolo11x-pose.pt`，第一次執行時 ultralytics 從官方 GitHub 下載（118 MB）。
   - 上游範本把 `h3_shot.py` 的輸出收起來不印，提示詞警告（動作不到 50 字、說話鏡沒分拍、超過 12 秒、尾幀＝首幀）原本看不到；`film_mac_tools/h3_shot.py` 把 `WARN`／`ERROR` 存到每一鏡的 `h3_lint.txt`，自審收進報告。
@@ -1875,7 +1876,7 @@ python3 "$F" tool [--py voice|h3] [--comfy] [--allow-edge-tts] <片資料夾> <�
 
 ## 聽寫：WhisperX 與 faster-whisper（2026-12-15 使用者指定，先比對再換）
 
-上游程式不改，`film_mac_site/sitecustomize.py` 看是誰要用 faster-whisper 來決定：
+上游程式不改，`film_mac_site/sitecustomize.py` 看是誰要用 faster-whisper 來決定（`vc_swap_mac.py` 不經過它：它一律在 vcswap 的 venv 以 `-I` 重新啟動自己，所以就算經 `film_mac.py tool` 跑，這份啟動修補也不會套上；工作開始前還會拿掉 `film_mac` 的啟動設定（`PYTHONPATH` 裡的 `film_mac_site` 與 `MEDIA_KIT_FILM_MAC`），它再叫出的 `media_kit.py ming`、audio-separator、`cosy_vc.py` 就和單獨跑時一樣；它在自己的 `asr_model()` 用同一套選法與開關）：
 
 | 呼叫端 | 引擎 | 為什麼 |
 | :-- | :-- | :-- |
@@ -1887,8 +1888,12 @@ python3 "$F" tool [--py voice|h3] [--comfy] [--allow-edge-tts] <片資料夾> <�
 比對（55 組：正常旁白 14、念錯 14、句尾被切或中間漏字 14、一支短劇成片的台詞 13，各過四道門檻共 220 個判定）：WhisperX（Metal）和 faster-whisper 有 7 個不同，多半是「減四」寫成「-4」這類數學寫法；念錯的 14 組在「必須全對」的兩道門檻都沒放行。門檻照用。那支短劇用 `review.py --asr` 實跑，13 句分數完全相同，61 秒變 18 秒。WhisperX 用 CPU 時不同的有 13 個，所以預設用 Metal。唱詞 24 句漏聽的字數相近（19 對 20），但列出來要人聽的多 2 句。
 
 - 程式在 `video-processing-automation/scripts/whisperx_client.py`（替身）與 `whisperx_worker.py`（常駐，模型只載一次）。開 VAD 時用 faster-whisper 的 Silero VAD：WhisperX 內建的會把純配樂聽成「作詞作曲」。
-- 看 stderr 的 `[asr] engine=whisperx …`；WhisperX 沒裝、載入失敗或單段失敗時印 `[asr] fallback=faster-whisper reason=…`，之後都用 faster-whisper。交付時照實回報。
-- 開關：`FILM_MAC_ASR=faster-whisper` 全部改回；`FILM_MAC_WHISPER_DEVICE=cpu|mps` 指定裝置（faster-whisper 預設 CPU，設 `mps` 先試 Metal）；`FILM_MAC_WHISPER=<模型>` 換 faster-whisper 的模型，設了也會全部改回 faster-whisper（例如 `large-v3`，要多下載約 3GB，先問使用者）。
+- 看 stderr 的 `[asr] engine=whisperx …`；WhisperX 沒裝、載入失敗或單段失敗時印 `[asr] fallback=faster-whisper reason=…`，之後都用 faster-whisper。`whisperx_client.py` 本身讀不進來（雲端硬碟還沒下載完、語法錯）也一樣改用 faster-whisper，原因寫成 `whisperx_client-load-failed: …`，上游程式不會因此當掉。交付時照實回報。
+- 這些選擇（連同照設計留在 faster-whisper 的 `pron_guard.py`、`make_narration.py`、stable-ts 對齊）也逐行記在片資料夾的 `out/review/qa/asr.log`（`film_mac.py` 設 `FILM_MAC_ASR_LOG`，2026-12-19 起）。每行是「時間 `pid=<程序>` 程式名 `[asr] …`」，錯誤訊息裡的換行寫成 ⏎；`engine=whisperx` 要等 WhisperX 真的聽寫成功一次才記（worker 啟動了、但每段都失敗的只記 fallback），faster-whisper 另記一行實際載入的模型與裝置（Metal 失敗退回 CPU 也記）。`film_mac.py run` 每一關開始、`film_mac.py qa` 開始時各記一行 `[film_mac] run gate=…`／`qa gate=…`。每一關的自審報告 `out/review/qa/<關卡>.md` 最後有〈聽寫引擎〉一節：「本次」（最後一行 run／qa 標記之後）與「至今」（這支片所有階段）分開彙整次數，fallback 行全部列在最前面、不截斷，其他選擇最多列 20 種；終端機摘要也印這兩行。回報照這節寫，有 fallback 就連原因一起寫。`vc_swap_mac.py` 有 `FILM_MAC_ASR_LOG` 時（例如經 `film_mac.py tool` 跑）寫同樣格式，沒有時只印在 stderr。
+- 修補後的 faster-whisper 保留上游傳的 `local_files_only=True`（沒快取就報錯，不會背著上游下載）；上游的 `download_root` 不用：那是上游 large-v3 的資料夾，這台用的 large-v3-turbo 在全域共用的 Hugging Face 快取。
+- 上游 `stt.py` 寫的 `transcript.json` 裡 `"model": "large-v3"` 是上游的參數原樣，不是實際引擎（這台是 WhisperX，或 faster-whisper large-v3-turbo）；回報實際引擎看 asr.log，不看這個欄位。上游程式不改。
+- `film_mac.py tool` 在單首歌資料夾跑（沒有 film.json／battle.json）時不設 `FILM_MAC_ASR_LOG`，外層殘留的也會拿掉，不會寫到別支片的紀錄；這時照設計留在 faster-whisper 的選擇改印在 stderr。
+- 開關：`FILM_MAC_ASR=faster-whisper` 全部改回（其他值不認得，印一行 `[asr] warning: …` 後照預設先用 WhisperX）；`FILM_MAC_WHISPER_DEVICE=cpu|mps` 指定裝置（faster-whisper 預設 CPU，設 `mps` 先試 Metal）；`FILM_MAC_WHISPER=<模型>` 換 faster-whisper 的模型，設了也會全部改回 faster-whisper（例如 `large-v3`，要多下載約 3GB，先問使用者）；設成空字串等於沒設。
 - 重驗門檻：上游或 WhisperX 大改版後，拿有原稿的旁白與成片台詞重跑一次比對再信任結果。
 
 ## 踩坑
@@ -1955,6 +1960,7 @@ H3_KEEP_SERVER=1 python3 "$U" make_whitemodel src.mp4 --out wm.mp4 --size 672x38
 ```
 
 - 會自己換用 H3 venv 的 Python；ComfyUI 沒開就自己開，做完關掉（`H3_KEEP_SERVER=1` 留著）。
+- 會付費送出、不先估價的上游工具（`img25`、`sd25_shot`，清單在 `PAID_TOOLS`）不跑，以 `STOP：` 與 2 結束；Seedance 2.5 改用 `kie_video.py`（先估價、`--yes` 要使用者同意並通過工具評估）。
 - ComfyUI 核心節點有幾處只在 NVIDIA 上順，`scripts/comfy_mac_compat.py`（安裝時放進 `custom_nodes/media_kit_mac_compat`，不加節點，只在啟動時修補）處理三件事，都是白模（`make_whitemodel`）踩到的：
   - MoGe 的抗鋸齒縮放沒有半精度版本，改用 float32 算。
   - MoGe 在共用記憶體的 Mac 上被 ComfyUI 放在 CPU，一格跑超過 12 分鐘；改放 GPU 後 14 秒。
@@ -3723,7 +3729,10 @@ blurcheck, colordrift, motion_check, a mouth measure, review.py's five passes ju
 and phone version's levels, poly_check, dj_align, lyric_audit, gap_check, level_scan, voice_diff ...), writes
 out/review/qa/<gate>.md, prints `GATE：` with what a person has to look at and the command for the next group, and
 stops. A battle's `specs h3` group lints every spec with h3_shot.py --dry-run before shooting. Exit codes: 0 done or
-stopped at a gate, 1 STOP, 3 ASK (image engines), 5 a self-check found something upstream says must be fixed.
+stopped at a gate, 1 STOP (also an upstream script or tool that failed: the message names its exit code or the
+signal), 2 a stage or gate name written wrong, or a `tool` call that cannot be run as written (a
+film_mac option after the tool's name, a tool `tool` refuses); these print STOP：too. 3 ASK (image engines), 5 a
+self-check found something upstream says must be fixed.
 What changes on this Mac:
   film chars/masters/frames  local-ai-short-film's codex_frames.py first (Codex CLI, Gemini, then local Qwen;
                              upstream's prompts and seeds); make_film.py then skips what exists
@@ -3787,10 +3796,21 @@ FRAMES = HERE.parents[1] / "local-ai-short-film" / "scripts" / "codex_frames.py"
 
 
 def default_home() -> Path:
-    if os.environ.get("MEDIA_KIT_HOME"):
-        return Path(os.environ["MEDIA_KIT_HOME"]).expanduser()
-    base = Path(os.environ.get("AGENT_DATA_HOME", Path.home() / ".local" / "share" / "agent-tools"))
-    return base / "media-asset-kit"
+    """As media_kit.default_home() (blank variables count as not set), made absolute: the links ai_root() and
+    voice_bin() make would break with a relative MEDIA_KIT_HOME."""
+    env = os.environ.get("MEDIA_KIT_HOME", "").strip()
+    if env:
+        return Path(env).expanduser().resolve()
+    data = os.environ.get("AGENT_DATA_HOME", "").strip()
+    base = Path(data).expanduser() if data else Path.home() / ".local" / "share" / "agent-tools"
+    return (base / "media-asset-kit").resolve()
+
+
+def child_failed(what: str, code: int) -> int:
+    """A child process failed: always STOP 1 (3 is film_mac's own ASK, and a signal would show as an odd number)."""
+    how = f"被訊號 {-code} 結束" if code < 0 else f"子程序結束代碼 {code}"
+    print(f"STOP：{what} 沒有跑成（{how}）；看上面的訊息。", flush=True)
+    return 1
 
 
 def kind_of(folder: Path) -> str | None:
@@ -3824,7 +3844,12 @@ def fonts() -> dict:
 
 
 def overlay_tools(home: Path, upstream_tools: Path) -> Path:
-    """A tools folder for the template: every upstream tool linked as it is, the NVIDIA-only ones replaced."""
+    """A tools folder for the template: every upstream tool linked as it is, the NVIDIA-only ones replaced. No
+    upstream copy (`qa` or `tool` before install h3local): STOP 1 instead of a traceback."""
+    if not upstream_tools.is_dir():
+        print(f"STOP：還沒有上游副本（{upstream_tools}）：先 media_kit.py install h3local（大元件先不加 --yes 看下載量）。",
+              flush=True)
+        raise SystemExit(1)
     mine = HERE / "film_mac_tools"
     dst = home / "film-mac" / "tools"
     dst.mkdir(parents=True, exist_ok=True)
@@ -4011,9 +4036,7 @@ def edge_tts_consent_error(folder: Path, kind: str | None, what: str, allowed: b
 
 
 EDGE_TOOLS = {"breezyvoice_pick.py", "make_narration.py", "make_breezyvoice.cmd"}   # call edge-tts for the answer key
-PAID_TEMPLATE_TOOLS = {"kie_suno.py": "media-asset-kit 的 scripts/kie_suno.py（先估價、--yes 前查工具評估）",
-                       "suno_replace.py": "media-asset-kit 的 scripts/kie_suno.py replace",
-                       "img25.py": "film_mac.py run 的 --allow-img25（先報張數與費用）"}
+PAID_TEMPLATE_TOOLS = h3_upstream.PAID_TOOLS   # one list for film_mac.py tool and h3_upstream.py
 
 
 def tool_sends_to_edge(script: str, rest: list[str]) -> bool:
@@ -4040,6 +4063,8 @@ def tool_refusal(kind: str | None, names: set[str]) -> str | None:
     paid = next((n for n in PAID_TEMPLATE_TOOLS if n in low), None)
     if paid:
         return f"{paid} 會付費送出、又不先估價；改用 {PAID_TEMPLATE_TOOLS[paid]}"
+    if "vc_swap.py" in low:   # upstream's Windows + CUDA version
+        return "vc_swap.py 在這台用 media-asset-kit 的 scripts/vc_swap_mac.py <job.json> 跑（同一份 job.json）"
     return None
 
 
@@ -4253,8 +4278,10 @@ def cmd_run(args, home: Path) -> int:
         server = h3_local.start_server(root)   # started before PYTHONPATH changes: ComfyUI gets none of the patches
     env = build_env(home, up, cfg_path, args.engines, args.h3_size, edge=bool(bv))
     py = env["PY_H3"] if k["python"] == "h3" else env["PY_VOICE"]
+    cut_unreviewed = False
     try:
         for gate, group in todo:
+            qa.mark_asr_log(folder, f"run gate={gate} stages={','.join(group)}")   # "this run" in the gate report
             if kind == "film":
                 imgs = [s for s in group if s in ("chars", "masters", "frames")]
                 if imgs:
@@ -4264,8 +4291,7 @@ def cmd_run(args, home: Path) -> int:
                         print("ASK：codex_frames 停在要換生圖引擎的地方；照上面那行問使用者，同意後加 --engines 接著跑。")
                         return code
                     if code:
-                        print("STOP：codex_frames 沒把圖畫齊；看上面的訊息。")
-                        return code
+                        return child_failed("codex_frames（定妝照、場景、首幀沒畫齊）", code)
             ver = ["--ver", str(args.ver)] if kind == "battle" and args.ver is not None else []
             parts = [group]
             if kind == "battle" and "specs" in group and "h3" in group:   # lint the new specs before hours of H3
@@ -4275,17 +4301,18 @@ def cmd_run(args, home: Path) -> int:
                 print(f"[film_mac] {k['script']} {' '.join(part)}（上游程式原封不動；{cfg_path.name}）", flush=True)
                 code = subprocess.call([py, str(folder / k["script"]), *part, k["flag"], cfg_path.name, *ver], cwd=folder, env=env)
                 if code:
-                    return code
+                    return child_failed(f"{k['script']} {' '.join(part)}", code)
                 if len(parts) > 1 and i == 0:
                     errors = prelint_specs(folder, {k_: v for k_, v in env.items() if k_ != "FILM_MAC_H3_SIZE"})
                     if errors:
                         print("STOP：H3 提示詞有上游 h3_shot.py 會拒拍的錯誤（照 out/review/qa/h3_prelint.txt 改 battle.json，再跑 specs h3）：\n  "
                               + "\n  ".join(errors[:20]), flush=True)
                         return 5
-            kept = None
+            kept, reviewed = None, False
             if gate == "cut" and "cut" in group:
                 kept = keep_version(folder, kind, 1 if args.ver is None else args.ver)
             if qa_due(gate, group, kind):
+                reviewed = True
                 found = qa.run_gate(folder, kind, gate, env, lambda name: find_script(folder, kind, name, env, up))
                 blur = next((x for x in found if x.name == "blurcheck" and x.verdict == "fix" and x.items), None)
                 if gate == "h3" and kind == "film" and blur:
@@ -4297,7 +4324,7 @@ def cmd_run(args, home: Path) -> int:
                     print(f"[film_mac] {k['script']} h3（14 步重拍後重抓台詞與抽格；每一鏡都有片，不會再拍）", flush=True)
                     code = subprocess.call([py, str(folder / k["script"]), "h3", k["flag"], cfg_path.name], cwd=folder, env=env)
                     if code:
-                        return code
+                        return child_failed(f"{k['script']} h3", code)
                     found = qa.run_gate(folder, kind, gate, env, lambda name: find_script(folder, kind, name, env, up))
                 qa.print_summary(folder, gate, found)
                 fix = [x.name for x in found if x.verdict == "fix"]
@@ -4307,8 +4334,12 @@ def cmd_run(args, home: Path) -> int:
                     return 5
                 if args.through_gates and any(x.verdict == "look" for x in found):
                     print(f"[film_mac] {gate} 有要人看的項目（out/review/qa/{gate}.md）：--through-gates 先往下做，交片前一定要看完", flush=True)
-            if kept:
+            if kept and reviewed:   # only reports made for this cut go next to it
                 keep_version(folder, kind, 1 if args.ver is None else args.ver, qa_only=True, dst=kept)
+            elif kept:
+                print(f"[film_mac] 自審沒跑（這次沒有 review 階段）：out/versions/{kept.name}/ 只放成片、沒有自審報告；"
+                      f"要自審就接著跑 review", flush=True)
+                cut_unreviewed = True
             if args.through_gates and gate != todo[-1][0]:
                 print(f"[film_mac] 略過人工關卡（使用者同意）：{qa.human_note(kind, gate)}", flush=True)
     finally:
@@ -4321,7 +4352,10 @@ def cmd_run(args, home: Path) -> int:
         print(f"GATE：{qa.human_note(kind, last_gate)}。{nxt}", flush=True)
     if not rest and "cut" in stages:
         done = sorted((folder / "out" / "cut").glob("*.mp4"))
-        if done:
+        if done and cut_unreviewed:
+            print(f"[film_mac] 成片在 {folder / 'out' / 'cut'}；自審沒跑（要加 review），out/review/qa/ 裡是上一版的報告，"
+                  "最後一定要人看完整成片。")
+        elif done:
             print(f"[film_mac] 成片在 {folder / 'out' / 'cut'}；自審結果在 out/review/ 與 out/review/qa/，最後一定要人看完整成片。")
     return 0
 
@@ -4504,8 +4538,10 @@ def keep_version(folder: Path, kind: str, ver: int, qa_only: bool = False, dst: 
 def qa_script(folder: Path, kind: str, name: str, env: dict, up: Path) -> Path | None:
     """find_script for `qa`, minus upstream's template folder: a template tool (finger_sheet.py, poly_check.py ...)
     works on the out/ next to itself, so run from there it would review, and write into, upstream's copy instead of
-    this film. `run` copies the template's scripts into the folder first; `qa` must not change the folder, so a
-    missing one is reported as not run (the gate then says it must be fixed)."""
+    this film. `run` copies the template's scripts into the folder first; `qa` copies none in, so a missing one is
+    reported as not run (the gate then says it must be fixed). What `qa` writes: film_mac.json / battle_mac.json (the
+    Mac settings file mac_json() makes for every command) and the reports; without --check-only it also mends STUTTER
+    clips in place (out/h3/<shot>/clip.mp4 replaced, the old one kept beside it as clip_before_stutter_fix.mp4)."""
     path = find_script(folder, kind, name, env, up)
     template = (up / "pipeline" / KINDS[kind]["template"]).resolve()
     if path and path.resolve().parent == template:
@@ -4539,6 +4575,7 @@ def cmd_qa(args, home: Path) -> int:
         return 2
     up = home / "h3" / "upstream"
     env = build_env(home, up, mac_json(folder, kind, up), "codex", None, edge=False)
+    qa.mark_asr_log(folder, f"qa gate={args.gate}")   # "this run" in the gate report
     found = qa.run_gate(folder, kind, args.gate, env, lambda name: qa_script(folder, kind, name, env, up),
                         fix_stutter=not args.check_only)
     qa.print_summary(folder, args.gate, found)
@@ -4575,7 +4612,7 @@ def edge_path_dir(home: Path, edge: bool) -> Path:
 
 
 def build_env(home: Path, up: Path, cfg_path: Path, engines: str, h3_size: str | None, edge: bool) -> dict:
-    """The environment upstream's scripts and tools get here (same for `run` and `tool`)."""
+    """The environment upstream's scripts and tools get here (same for `run`, `qa` and `tool`)."""
     root = home / "h3"
     vb = voice_bin(home)
     path_dir = edge_path_dir(home, edge)   # only edge-tts: voice-bin holds a "python" that must not shadow others
@@ -4591,7 +4628,20 @@ def build_env(home: Path, up: Path, cfg_path: Path, engines: str, h3_size: str |
            "FILM_MAC_ALLOW_EDGE_TTS": "1" if edge else "0"}
     if h3_size:
         env["FILM_MAC_H3_SIZE"] = h3_size
+    log = asr_log_path(cfg_path)
+    if log:
+        env["FILM_MAC_ASR_LOG"] = log
+    else:   # a single song's folder: never another film's log left in the shell or a parent film_mac's environment
+        env.pop("FILM_MAC_ASR_LOG", None)
     return env
+
+
+def asr_log_path(cfg_path: Path) -> str | None:
+    """Where film_mac_site records which transcriber each upstream script got: the film's out/review/qa/asr.log
+    (cfg_path is the Mac json inside the film folder). None for `tool` runs outside a film folder."""
+    if str(cfg_path) in ("", "."):
+        return None
+    return str(Path(cfg_path).resolve().parent / "out" / "review" / "qa" / qa.ASR_LOG)
 
 
 FULL_SIZE = (1344, 768)   # upstream's H3 size for films and battles (docs/02, rap-battle video-spec)
@@ -4677,7 +4727,8 @@ def cmd_tool(args, home: Path) -> int:
              "media-asset-kit 自己的工具" if script.parent == HERE else "上游工具原封不動")
     print(f"[film_mac] {script.name} {' '.join(args.rest)}（{args.py} 環境；{whose}）", flush=True)
     try:
-        return subprocess.call([py, str(script), *args.rest], cwd=folder, env=env)
+        code = subprocess.call([py, str(script), *args.rest], cwd=folder, env=env)
+        return child_failed(script.name, code) if code else 0
     finally:
         if server:
             server.terminate()
@@ -4711,6 +4762,7 @@ def main() -> int:
                    help="tools that send lines to Microsoft Edge-TTS (breezyvoice_pick, make_narration, gen_voice --engine edge)")
     p.add_argument("rest", nargs=argparse.REMAINDER, help="arguments for the tool (put them after the script name)")
     args = ap.parse_args()
+    args.home = args.home.expanduser().resolve()   # a relative --home would break the links made under it
     if args.cmd != "check" and sys.platform != "darwin":
         print("film_mac.py 只給 Apple Silicon Mac；其他電腦照 local-ai-short-film 跑上游 make_film.py／make_battle.py 或 colab film。")
         return 1
@@ -4795,6 +4847,7 @@ PHONE_LIMIT_MB = 30          # rap-battle review-checklist G and docs/03: 手機
 SHORT_LINE_S = 0.3           # rap-battle songs.md: an alignment that squeezes a line to ~0.1 s
 FLASH_JUMP = 3.0             # flashcheck's own size for a whole-frame flash (its clip mode: a jump of 3 or more)
 HALLUCINATIONS = ("訂閱", "點贊", "劇場", "明鏡", "字幕")   # Whisper's music-only phantom strings
+ASR_LOG = "asr.log"          # film_mac_site appends every transcriber choice here (out/review/qa/asr.log)
 
 
 def gate_of(kind: str, stage: str) -> str:
@@ -5689,6 +5742,106 @@ def run_gate(folder: Path, kind: str, gate: str, env: dict, tool_path, fix_stutt
     return out
 
 
+# One asr.log line (film_mac_site/sitecustomize.py, vc_swap_mac.py, mark_asr_log): date time [pid=N] script [tag] note.
+# Lines written before 2026-12-19's review have no pid. The script name may have spaces: the tag is the anchor.
+ASR_LOG_LINE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (?:pid=\d+ )?(.+?) (\[(asr|film_mac)\].*)$")
+ASR_DETAIL_MAX = 20   # lines other than fallbacks shown in a report; fallback lines are always all shown
+
+
+def asr_log_lines(folder: Path) -> list[tuple[str, str, str, str]]:
+    """(time, script, tag, note) for every readable line of out/review/qa/asr.log; [] when there is none."""
+    try:
+        # split on "\n" only: splitlines() would also cut a line at \f, \x1d, \x85, \u2028 ... inside an error message
+        raw = (folder / "out" / "review" / "qa" / ASR_LOG).read_text(encoding="utf-8", errors="replace").split("\n")
+    except OSError:
+        return []
+    out = []
+    for line in raw:
+        m = ASR_LOG_LINE.match(line)
+        if m:
+            out.append((m.group(1), m.group(2), m.group(4), m.group(3)))
+    return out
+
+
+def mark_asr_log(folder: Path, what: str) -> None:
+    """A `[film_mac] <what>` line in the film's asr.log when `run` starts a gate or `qa` starts, so a report can tell
+    this run's transcriber choices from the film's so far. Never fails (a report is not worth stopping a film for)."""
+    try:
+        path = folder / "out" / "review" / "qa" / ASR_LOG
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} pid={os.getpid()} film_mac.py [film_mac] {what}\n")
+    except Exception:
+        pass
+
+
+def asr_mark(folder: Path) -> str | None:
+    """The last run/qa mark ("<time> <what>"), or None."""
+    marks = [f"{t} {note[len('[film_mac] '):]}" for t, _s, tag, note in asr_log_lines(folder) if tag == "film_mac"]
+    return marks[-1] if marks else None
+
+
+def asr_engines(folder: Path, current: bool = False) -> tuple[dict, list[str]]:
+    """From out/review/qa/asr.log: how many times each engine was chosen ({"whisperx": n, "faster-whisper": n,
+    "fallback": n}) and one line per distinct choice ("<script> <note> ×n", first seen first; the pid and the time are
+    left out so the same choice groups). current=True: only the lines after the last run/qa mark. Empty when no log."""
+    lines = asr_log_lines(folder)
+    if not lines and not (folder / "out" / "review" / "qa" / ASR_LOG).exists():
+        return {}, []
+    if current:
+        marks = [i for i, (_t, _s, tag, _n) in enumerate(lines) if tag == "film_mac"]
+        lines = lines[marks[-1] + 1:] if marks else lines
+    counts = {"whisperx": 0, "faster-whisper": 0, "fallback": 0}
+    seen: dict[str, int] = {}
+    for _t, script, tag, note in lines:
+        if tag != "asr":
+            continue
+        if "fallback=" in note:
+            counts["fallback"] += 1
+        elif "engine=whisperx" in note:
+            counts["whisperx"] += 1
+        elif "engine=faster-whisper" in note:
+            counts["faster-whisper"] += 1
+        key = f"{script} {note}"
+        seen[key] = seen.get(key, 0) + 1
+    return counts, [f"{k} ×{n}" for k, n in seen.items()]
+
+
+def asr_line(counts: dict) -> str:
+    return (f"WhisperX {counts['whisperx']} 次、faster-whisper（照設計或開關）{counts['faster-whisper']} 次、"
+            f"WhisperX 失敗改用 faster-whisper {counts['fallback']} 次")
+
+
+def md_code(text: str) -> str:
+    """Inline code that survives back-ticks inside (a fence one longer than the longest run, padded)."""
+    runs = re.findall(r"`+", text)
+    if not runs:
+        return f"`{text}`"
+    fence = "`" * (max(len(r) for r in runs) + 1)
+    return f"{fence} {text} {fence}"
+
+
+def asr_section(folder: Path) -> list[str]:
+    """The report's 〈聽寫引擎〉 lines: this run (since the last run/qa mark) and the film so far; every fallback line
+    first and never cut, the other choices up to ASR_DETAIL_MAX."""
+    counts, detail = asr_engines(folder)
+    if not detail:
+        return []
+    now, _ = asr_engines(folder, current=True)
+    mark = asr_mark(folder)
+    lines = ["", f"## 聽寫引擎（{ASR_LOG}）", ""]
+    if mark:
+        lines += [f"- 本次（{mark} 起）：{asr_line(now)}。"]
+    lines += [f"- 至今（這支片到目前為止所有階段）：{asr_line(counts)}。", "",
+              "交付時照實回報；有 fallback 的，原因寫在下面那幾行（fallback 全列在前面）。", ""]
+    falls = [d for d in detail if "fallback=" in d]
+    rest = [d for d in detail if "fallback=" not in d]
+    lines += [f"- {md_code(d)}" for d in falls + rest[:ASR_DETAIL_MAX]]
+    if len(rest) > ASR_DETAIL_MAX:
+        lines.append("- …（完整的看 asr.log）")
+    return lines
+
+
 def write_report(folder: Path, kind: str, gate: str, results: list[Result]) -> Path:
     label = {"fix": "要修", "look": "要人看", "ok": "通過"}
     lines = [f"# 自審：{gate}（{kind}）", "", human_note(kind, gate), "",
@@ -5697,6 +5850,7 @@ def write_report(folder: Path, kind: str, gate: str, results: list[Result]) -> P
     for x in results:
         lines.append(f"| {x.name} | {label[x.verdict]} | {x.summary} | {'、'.join(x.items[:30])} |")
     lines += ["", "重跑一支：" + "；".join(sorted({x.cmd for x in results if x.cmd}))]
+    lines += asr_section(folder)
     dst = folder / "out" / "review" / "qa" / f"{gate}.md"
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -5709,6 +5863,13 @@ def print_summary(folder: Path, gate: str, results: list[Result]) -> None:
     for x in results:
         shots = ("：" + "、".join(x.items[:15]) + ("…" if len(x.items) > 15 else "")) if x.items and x.verdict != "ok" else ""
         print(f"  {mark[x.verdict]} {x.name} {x.summary}{shots}", flush=True)
+    counts, detail = asr_engines(folder)
+    if detail:
+        mark = asr_mark(folder)
+        if mark:
+            now, _ = asr_engines(folder, current=True)
+            print(f"  聽寫引擎（本次，{mark} 起）：{asr_line(now)}", flush=True)
+        print(f"  聽寫引擎（至今）：{asr_line(counts)}（逐行在報告與 out/review/qa/{ASR_LOG}）", flush=True)
     print(f"  報告：{folder / 'out' / 'review' / 'qa' / (gate + '.md')}", flush=True)
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_QA_PY_9B0C3C3F20
 
@@ -6075,10 +6236,13 @@ DRAFT = {"steps": 4, "sampler": "euler", "shift_video": 12.0, "shift_audio": 2.0
 
 
 def default_home() -> Path:
-    if os.environ.get("MEDIA_KIT_HOME"):
-        return Path(os.environ["MEDIA_KIT_HOME"]).expanduser()
-    base = Path(os.environ.get("AGENT_DATA_HOME", Path.home() / ".local" / "share" / "agent-tools")).expanduser()
-    return base / "media-asset-kit"
+    """As media_kit.default_home() (blank variables count as not set), made absolute (ComfyUI starts in another cwd)."""
+    env = os.environ.get("MEDIA_KIT_HOME", "").strip()
+    if env:
+        return Path(env).expanduser().resolve()
+    data = os.environ.get("AGENT_DATA_HOME", "").strip()
+    base = Path(data).expanduser() if data else Path.home() / ".local" / "share" / "agent-tools"
+    return (base / "media-asset-kit").resolve()
 
 
 def frames_for(secs: float) -> int:
@@ -6105,6 +6269,7 @@ def server_up() -> bool:
 
 
 def start_server(root: Path) -> subprocess.Popen:
+    root = Path(root).expanduser().resolve()   # the paths below are used with cwd=root
     log = open(root / "comfy_server.log", "w", encoding="utf-8")
     # H3_FACEREFINE_STRICT_PATHS: ComfyUI-H3-FaceRefine's picker routes read any path a request names unless this is set;
     # with it they stay inside the ComfyUI folder (face_refine never needs more).
@@ -6335,6 +6500,12 @@ import h3_local  # noqa: E402  (server start/stop and the default MEDIA_KIT_HOME
 
 GGUF_UNET = {"ref2va": "minimax_h3_ref2va_pruned-Q8_0.gguf", "fl2va": "minimax_h3_fl2va_pruned-Q8_0.gguf"}
 GGUF_CLIP = "qwen3vl_32b_minimax_h3-Q4_K_M.gguf"
+# Upstream scripts that send work to a paid API without an estimate first (read from upstream's tools/ and templates,
+# 2026-12-19): never run here or through film_mac.py tool; each points at the way that estimates and asks first.
+PAID_TOOLS = {"img25.py": "film_mac.py run 的 --allow-img25（先報張數與費用）",
+              "sd25_shot.py": "media-asset-kit 的 scripts/kie_video.py（先 estimate 估價、--yes 要使用者同意並通過工具評估）",
+              "kie_suno.py": "media-asset-kit 的 scripts/kie_suno.py（先估價、--yes 前查工具評估）",
+              "suno_replace.py": "media-asset-kit 的 scripts/kie_suno.py replace"}
 DROP = {"ModelAttentionBackend", "VedaSparseAttention", "BlockSparseAttention"}
 
 
@@ -6400,8 +6571,14 @@ def main() -> int:
     if not venv_py.exists() or not tools.is_dir():
         print("H3 本機路線或上游工具還沒裝：media_kit.py install h3local 先列下載量，使用者同意後加 --yes。")
         return 1
-    if Path(sys.executable).resolve() != venv_py.resolve():
-        return subprocess.call([str(venv_py), "-I", str(Path(__file__).resolve()), *sys.argv[1:]])
+    # every venv here points at the same uv Python: the venv is told by sys.prefix, not by the interpreter's real path
+    if Path(sys.prefix).resolve() != (root / "venv").resolve():
+        if os.environ.get("MEDIA_KIT_H3_CHILD") == "1":   # never loop
+            print(f"STOP：換到 H3 的 Python 之後仍不在它的環境（sys.prefix={sys.prefix}）；重裝 media_kit.py install h3local。")
+            return 1
+        return subprocess.call([str(venv_py), "-I", str(Path(__file__).resolve()), *sys.argv[1:]],
+                               env={**os.environ, "MEDIA_KIT_H3_CHILD": "1"})
+    os.environ.pop("MEDIA_KIT_H3_CHILD", None)   # checked: not passed on to the tool and what it starts
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
         print(__doc__)
         return 0
@@ -6409,6 +6586,9 @@ def main() -> int:
         print("\n".join(sorted(p.stem for p in tools.glob("*.py"))))
         return 0
     tool = tools / (sys.argv[1] if sys.argv[1].endswith(".py") else sys.argv[1] + ".py")
+    if tool.name.lower() in PAID_TOOLS:   # lower-case: the file system ignores case
+        print(f"STOP：{tool.name} 會付費送出、又不先估價；改用 {PAID_TOOLS[tool.name.lower()]}。")
+        return 2
     if not tool.is_file():
         print(f"上游沒有這支工具：{tool.name}（--list 看清單）")
         return 2
@@ -7343,17 +7523,56 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/layout_sheet.py" <<'AGENT_LA
 
 Upstream's blender-previs skill renders one layout image per shot and then wants them side by side in one grid, to
 check that no two shots repeat the same camera and that the order reads; the make_sheet.py it mentions is not in the
-upstream repository. This tiles every PNG/JPG in a folder (sorted by name) with the file name on each tile:
+upstream repository. This tiles every PNG/JPG in a folder (in natural order: s2 before s10) with the file name on
+each tile:
 
   python3 layout_sheet.py <layouts folder> [--out <sheet.jpg>] [--cols 4] [--width 480]
 
 Default output: <folder>/_sheet.jpg. Needs Pillow (the shared python-tools have it: python-tools-python layout_sheet.py …).
+The file names are drawn with a Chinese-capable font found on this machine (Noto Sans TC first, as film_mac's subtitles,
+then the system's Chinese fonts); the font used is printed. Pillow's built-in font has no Chinese and draws boxes, so it
+is only the last resort, with a note. An image that cannot be read is left out and named. Exit 0 done, 1 no folder or
+no readable image, 2 without Pillow, --width below 1 or --out not .jpg/.png.
 """
 from __future__ import annotations
 
 import argparse
+import os
+import re
 import sys
 from pathlib import Path
+
+LABEL_PX = 16
+
+
+def font_candidates() -> list[Path]:
+    """Chinese-capable fonts, in order: Noto Sans TC (user, then system folder; film_mac uses it for subtitles), the
+    macOS system Chinese fonts, then Windows and Linux ones."""
+    home = Path.home()
+    windows = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+    return [home / "Library" / "Fonts" / "NotoSansTC-Regular.otf", Path("/Library/Fonts/NotoSansTC-Regular.otf"),
+            Path("/System/Library/Fonts/STHeiti Light.ttc"), Path("/System/Library/Fonts/Hiragino Sans GB.ttc"),
+            Path("/System/Library/Fonts/Supplemental/Arial Unicode.ttf"),
+            windows / "msjh.ttc", windows / "msjh.ttf",
+            Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
+            Path("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc")]
+
+
+def label_font(size: int = LABEL_PX, candidates: list[Path] | None = None):
+    """(font, name): the first candidate that loads, else Pillow's built-in font (name None: no Chinese glyphs)."""
+    from PIL import ImageFont
+    for path in (font_candidates() if candidates is None else candidates):
+        if path.is_file():
+            try:
+                return ImageFont.truetype(str(path), size), path.name
+            except OSError:
+                continue
+    return ImageFont.load_default(), None
+
+
+def natural_key(path: Path) -> list:
+    """s2 before s10: numbers compared as numbers, letters case-insensitively."""
+    return [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", path.name)]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -7368,20 +7587,44 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError:
         print("STOP：要 Pillow（python-tools-python layout_sheet.py …）。")
         return 2
+    if a.width < 1:
+        print(f"STOP：--width 要是正整數（收到 {a.width}）。")
+        return 2
     out = (a.out or a.folder / "_sheet.jpg").expanduser()
-    files = sorted(p for p in a.folder.expanduser().iterdir()
-                   if p.suffix.lower() in (".png", ".jpg", ".jpeg") and p.resolve() != out.resolve() and not p.name.startswith("_"))
+    if out.suffix.lower() not in (".jpg", ".jpeg", ".png"):
+        print(f"STOP：--out 要是 .jpg 或 .png（收到 {out.name}）。")
+        return 2
+    folder = a.folder.expanduser()
+    if not folder.is_dir():
+        print(f"STOP：找不到資料夾 {folder}。")
+        return 1
+    files = sorted((p for p in folder.iterdir()
+                    if p.suffix.lower() in (".png", ".jpg", ".jpeg") and p.resolve() != out.resolve() and not p.name.startswith("_")),
+                   key=natural_key)
     if not files:
         print(f"STOP：{a.folder} 裡沒有布置圖（png／jpg）。")
         return 1
-    tiles = []
+    font, font_name = label_font()
+    print(f"標籤字型：{font_name}" if font_name else
+          "注意：這台找不到中文字型（Noto Sans TC、系統黑體），用 Pillow 內建字型標檔名，中文會變成方塊；"
+          "檔名改用英數，或先裝 Noto Sans TC。")
+    tiles, bad = [], []
     for f in files:
-        im = Image.open(f).convert("RGB")
+        try:
+            im = Image.open(f).convert("RGB")
+        except Exception as err:   # a broken or half-written render: leave it out and say so
+            bad.append(f"{f.name}（{type(err).__name__}）")
+            continue
         im = im.resize((a.width, max(1, round(im.height * a.width / im.width))))
         d = ImageDraw.Draw(im)
         d.rectangle([0, 0, a.width, 26], fill=(0, 0, 0))
-        d.text((8, 6), f.stem, fill=(255, 230, 0))
+        d.text((8, 4), f.stem, fill=(255, 230, 0), font=font)
         tiles.append(im)
+    if bad:
+        print(f"注意：這些圖讀不進來，沒放進總覽：{'、'.join(bad)}")
+    if not tiles:
+        print(f"STOP：{a.folder} 裡的圖都讀不進來。")
+        return 1
     h = max(t.height for t in tiles)
     cols = max(1, min(a.cols, len(tiles)))
     rows = (len(tiles) + cols - 1) // cols
@@ -7407,10 +7650,11 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" <<'AGENT_LAZYP
 Subcommands:
   detect    OS, disk, tools, and which components are installed (writes nothing)
   install   sfx | separator | blender | breezyvoice | ming | drama3 | breezetts | music3 | yue2 | acestep | qwenedit |
-            qwenimage | upscale | h3local | all
-            (--dry-run shows the plan; drama3, music3, yue2, acestep, qwenedit, qwenimage and upscale download about
-            10-38GB each,
-            so they need --yes and are never in "all")
+            qwenimage | upscale | h3local | h3motion | h3facerefine | vcswap | loratrain | all
+            (--dry-run shows the plan; the big ones, BIG_COMPONENTS below, are never in "all": without --yes each
+            first prints its download plan and stops when the plan is over 0.5GB, so --yes comes once the person
+            agrees to the size; a plan of 0.5GB or less (an update, models already here, vcswap with its packages in
+            place, loratrain with less than 0.5GB missing) goes on without --yes)
   status    installed versions, sizes and paths, from install-state.json and live checks
   sfx       search the CC0 sound-effect library by keyword / category / length
   music     free-licence music through the Openverse audio API (music_library.py): search, sources, and get
@@ -7430,6 +7674,9 @@ Subcommands:
   song-server  status | stop the local ACE-Step API server (127.0.0.1 only)
   edit      edit an image locally with Qwen-Image-Edit-2511 (Apple Silicon, offline once installed)
   image     draw a new image from text locally with Qwen-Image 2.1 (Apple Silicon; non-commercial licence)
+  lora-dataset  training images for a character LoRA, drawn by the Codex CLI from one bust shot (Gemini only after
+            the person agrees)
+  lora-train    train that character LoRA with AI Toolkit on Qwen-Image 2.1 (Apple Silicon; non-commercial)
   upscale   upscale a video to 1080p (Apple Silicon): --shot near|medium -> Apple's built-in scaler,
             --shot wide|dance -> FlashVSR+ 2x (vpipe)
 
@@ -9291,41 +9538,73 @@ def voice_design(home: Path, *, description: str | None = None, text: str | None
     if ace_health():
         print("STOP：ACE-Step 伺服器還開著，兩個大模型一起跑記憶體不夠；先 media_kit.py song-server stop。")
         return 1
-    work = Path(tempfile.mkdtemp(prefix="breeze_"))
     single = None   # --out of a single clip: rendered in the work folder, then moved over whatever was there
     if film:
         fdir = Path(film).expanduser().resolve()
-        cfgj = json.loads((fdir / "film.json").read_text(encoding="utf-8"))
+        try:
+            cfgj = json.loads((fdir / "film.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError) as err:
+            print(f"STOP：讀不到 {fdir / 'film.json'}（{err}）；--film 要給短劇的片資料夾。")
+            return 2
+        if not isinstance(cfgj, dict):
+            print(f"STOP：{fdir / 'film.json'} 的格式不對（最外層要是物件，角色寫在 chars 底下）。")
+            return 2
+        chars = cfgj.get("chars")
+        if not (isinstance(chars, dict) and chars):   # nothing to make is not a success
+            found = "、".join(str(k) for k in list(cfgj)[:12]) or "（空的）"
+            print(f"STOP：{fdir / 'film.json'} 沒有角色：chars 要是非空的物件（{{\"<角色>\": {{\"voice_design\": …, "
+                  f"\"voice_sample\": …}}}}）；這份最外層的欄位是：{found}。")
+            return 2
         seeds = cfgj.get("seeds", {})
-        jobs, missing = [], []
-        for k, c in cfgj.get("chars", {}).items():
-            if not (c.get("voice_design") and c.get("voice_sample")):
+        if not isinstance(seeds, dict):
+            print(f"STOP：{fdir / 'film.json'} 的 seeds 要是物件（例如 {{\"voice_<角色>\": 7}}），不是 {type(seeds).__name__}。")
+            return 2
+        jobs, missing, bad_seeds = [], [], []
+        for k, c in chars.items():
+            if not (isinstance(c, dict) and all(isinstance(c.get(f), str) and c[f].strip()
+                                                for f in ("voice_design", "voice_sample"))):
                 missing.append(k)
                 continue
-            jobs.append({"name": f"ref_{k}", "text": c["voice_sample"], "instruction": c["voice_design"],
-                         "seed": int(seeds.get(f"voice_{k}", 7))})
+            raw = seeds.get(f"voice_{k}", 7)
+            # a whole number, or text that is one ("12"); not 7.9 (cut to 7 without a word) and not true/false
+            if isinstance(raw, str) and re.fullmatch(r"\s*[+-]?\d+\s*", raw):
+                raw = int(raw)
+            if not (isinstance(raw, int) and not isinstance(raw, bool)):
+                bad_seeds.append(f"voice_{k}={json.dumps(raw, ensure_ascii=False)}")
+                continue
+            jobs.append({"name": f"ref_{k}", "text": c["voice_sample"], "instruction": c["voice_design"], "seed": raw})
         if missing:
-            print(f"STOP：這些角色沒寫 voice_design 或 voice_sample：{'、'.join(missing)}（性別與年齡要寫明，不猜）。")
+            print(f"STOP：這些角色的 voice_design 或 voice_sample 沒寫或不是文字：{'、'.join(missing)}（性別與年齡要寫明，不猜）。")
+            return 2
+        if bad_seeds:
+            print(f"STOP：film.json 的 seeds 要是整數：{'、'.join(bad_seeds)}。")
+            return 2
+        if not jobs:
+            print(f"STOP：{fdir / 'film.json'} 沒有可做的角色參考音。")
             return 2
         out_dir = fdir / "out" / "voice"
     else:
         if not (description and text and out):
             print("要給 --description、--text、--out，或 --film <片資料夾>。")
             return 2
+        if not text.strip():   # blank (spaces, a full-width space, a line break): nothing to say
+            print("STOP：--text 是空白，沒有要念的句子。")
+            return 2
         dst = Path(out).expanduser().resolve()
         if dst.suffix.lower() != ".wav":   # the runner writes WAV only; never touch a same-named .wav behind the caller's back
-            shutil.rmtree(work, ignore_errors=True)
             print(f"STOP：--out 要是 .wav（Breeze TTS 2 只寫 WAV）：{dst.name}")
             return 2
         jobs = [{"name": dst.stem, "text": text, "instruction": description, "seed": seed, "cfg": cfg}]
-        single, out_dir = dst, work / "single"
+        single = dst
     sys.path.insert(0, str(HERE))
     from breeze_tts import design_gaps
     gaps = design_gaps(jobs)
     if gaps:
-        shutil.rmtree(work, ignore_errors=True)
         print(f"STOP：聲音描述沒寫明性別或年齡：{'、'.join(gaps)}（先問使用者，不猜）。")
         return 2
+    work = Path(tempfile.mkdtemp(prefix="breeze_"))   # only once every check passed: a stop leaves nothing behind
+    if single:
+        out_dir = work / "single"
     out_dir.mkdir(parents=True, exist_ok=True)
     spec = work / "jobs.json"
     spec.write_text(json.dumps({"out_dir": str(out_dir), "jobs": jobs}, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -10032,7 +10311,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("components", nargs="+", choices=COMPONENTS + ["all"])
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--yes", action="store_true",
-                   help="drama3、breezetts、music3、yue2、acestep、qwenedit、qwenimage、upscale、h3local、h3motion、h3facerefine、vcswap、loratrain 下載量大，使用者同意後才加")
+                   help="drama3、breezetts、music3、yue2、acestep、qwenedit、qwenimage、upscale、h3local、h3motion、h3facerefine、vcswap、loratrain："
+                        "沒加時先列下載計畫，超過 0.5GB 就停，使用者同意大小後才加；計畫 0.5GB 以下（只更新、模型已在本機）不必加")
     p.set_defaults(func=cmd_install)
     sub.add_parser("status").set_defaults(func=cmd_status)
     p = sub.add_parser("sfx", help="找音效")
@@ -14131,22 +14411,35 @@ Apple Silicon Mac (media-asset-kit, component vcswap).
 Upstream runs it on Windows with CUDA and a ComfyUI Ming node. Here the same tool runs unchanged, with four parts
 handed to what this toolkit already has on the Mac:
   - voice/background split: the separator component's audio-separator and BS-RoFormer model;
-  - the character's voice speaking the right character: `media_kit.py ming` (Ming 3.0 on mlx), four takes, the one
-    whose transcript matches best is kept (upstream's make_ming.py needs its ComfyUI node);
+  - the character's voice speaking the right character: `media_kit.py ming` (Ming 3.0 on mlx), up to eight takes
+    (seeds 1-4, then 5-8 when none read right); of the takes that read like the line, the one whose transcript
+    is closest to it is kept (upstream's make_ming.py
+    needs its ComfyUI node);
   - whole-line voice conversion: upstream's cosy_vc.py with the breezyvoice component's weights, on the CPU;
   - the transcripts (the report, and picking Ming's takes): WhisperX through video-processing-automation's
-    whisperx_client.py, or faster-whisper large-v3-turbo with the reason printed when WhisperX cannot run (upstream asks
-    for faster-whisper large-v3 on CUDA).
+    whisperx_client.py, or faster-whisper large-v3-turbo with the reason printed when WhisperX cannot run or that file
+    cannot be loaded (upstream asks for faster-whisper large-v3 on CUDA). Every choice prints an `[asr] …` line on
+    stderr; report the engine it names. With FILM_MAC_ASR_LOG set (film_mac.py tool passes it on) the same lines go to
+    that asr.log in film_mac's format. film_mac's switches work here too: FILM_MAC_ASR=faster-whisper or
+    FILM_MAC_WHISPER=<model> skips WhisperX (another FILM_MAC_ASR value is warned about; FILM_MAC_WHISPER="" is not
+    set), FILM_MAC_WHISPER_DEVICE=cpu|mps picks the device (faster-whisper tries Metal only with mps).
 Character timing uses upstream's pron_check.py (torchaudio MMS_FA forced alignment: the model, about 1.2 GB, downloads on
 first use and is CC-BY-NC, so it is for non-commercial work).
 
   python3 vc_swap_mac.py job.json          # job.json exactly as in upstream's vc_swap.py docstring
 
-It re-runs itself with the vcswap venv's Python.
+It re-runs itself with the vcswap venv's Python, isolated (-I), unless it already is that (told by sys.prefix: every venv
+here shares one Python), so film_mac_site's start-up patch never applies to it; the job then drops film_mac's
+start-up variables (film_mac_site on PYTHONPATH, MEDIA_KIT_FILM_MAC), so what it starts (media_kit.py ming,
+audio-separator, cosy_vc.py) runs as it does on its own. A Ming take is used only when its transcript reads like the
+line (both normalised as upstream's breezyvoice_pick.norm, then pinyin with tones, as upstream's asr_pick.py); none
+in eight takes stops the job.
+Exit 0 for -h/--help, 2 when not given exactly one job.json, 1 when the vcswap component is not installed or a STOP.
 """
 from __future__ import annotations
 
 import difflib
+import hashlib
 import os
 import re
 import shutil
@@ -14159,10 +14452,14 @@ TURBO = "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
 
 
 def default_home() -> Path:
-    if os.environ.get("MEDIA_KIT_HOME"):
-        return Path(os.environ["MEDIA_KIT_HOME"]).expanduser()
-    base = Path(os.environ.get("AGENT_DATA_HOME", Path.home() / ".local" / "share" / "agent-tools"))
-    return base / "media-asset-kit"
+    """As media_kit.default_home() (blank variables count as not set), made absolute: the links ai_root() makes would
+    break with a relative MEDIA_KIT_HOME."""
+    env = os.environ.get("MEDIA_KIT_HOME", "").strip()
+    if env:
+        return Path(env).expanduser().resolve()
+    data = os.environ.get("AGENT_DATA_HOME", "").strip()
+    base = Path(data).expanduser() if data else Path.home() / ".local" / "share" / "agent-tools"
+    return (base / "media-asset-kit").resolve()
 
 
 # cosy_vc.py runs in the breezyvoice venv with BreezyVoice/winstub first on PYTHONPATH, so a sitecustomize.py there
@@ -14216,33 +14513,277 @@ def ai_root(home: Path) -> Path:
     return root
 
 
+CLIENT_PROBLEM = ""   # why the last whisperx_client() returned None
+
+
 def whisperx_client():
-    """video-processing-automation's WhisperX stand-in, or None when that skill is not installed next to this one."""
-    folder = HERE.parents[1] / "video-processing-automation" / "scripts"
-    if not (folder / "whisperx_client.py").is_file():
+    """video-processing-automation's WhisperX stand-in, or None when that skill is not next to this one or its file
+    cannot be loaded (still being downloaded by the cloud drive, a syntax error); CLIENT_PROBLEM then says which.
+    Loaded by path, so its folder never joins the import path."""
+    global CLIENT_PROBLEM
+    CLIENT_PROBLEM = ""
+    path = HERE.parents[1] / "video-processing-automation" / "scripts" / "whisperx_client.py"
+    if "whisperx_client" in sys.modules:
+        return sys.modules["whisperx_client"]
+    if not path.is_file():
+        CLIENT_PROBLEM = "whisperx_client.py-missing"
         return None
-    if str(folder) not in sys.path:
-        sys.path.append(str(folder))
-    import whisperx_client as client
-    return client
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("whisperx_client", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    except Exception as err:
+        CLIENT_PROBLEM = f"whisperx_client-load-failed: {type(err).__name__}: {err}"
+        return None
+    sys.modules["whisperx_client"] = module
+    return module
 
 
-def hanzi(s: str) -> str:
-    return "".join(c for c in s if "\u4e00" <= c <= "\u9fff" or c.isdigit())
+def asr_log(text: str) -> None:
+    """One line in $FILM_MAC_ASR_LOG when it is set (e.g. passed on by film_mac.py tool), in film_mac_site's format:
+    time, pid, script, note, line breaks shown as ⏎. Never fails."""
+    path = os.environ.get("FILM_MAC_ASR_LOG")
+    if not path:
+        return
+    try:
+        import time
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        flat = " ⏎ ".join(str(text).splitlines())   # every break str.splitlines() knows, not only \n and \r
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} pid={os.getpid()} vc_swap_mac.py {flat}\n")
+    except Exception:
+        pass
+
+
+def asr_note(text: str) -> None:
+    """An `[asr] …` line: asr.log first (when set), then stderr; neither can stop the job."""
+    asr_log(text)
+    try:
+        print(text, file=sys.stderr, flush=True)
+    except Exception:
+        pass
+
+
+class HeardFirst:
+    """WhisperXFirst, but asr.log gets its "engine=whisperx" note only once WhisperX has heard something (it is printed
+    when the worker starts), so a run whose every WhisperX attempt failed counts as a fallback (as in film_mac_site)."""
+
+    def __init__(self, client, local, device):
+        self._held = None
+        self._inner = client.WhisperXFirst(local, device=device, note=self._note)
+
+    def _note(self, text):
+        if str(text).startswith("[asr] engine=whisperx"):
+            self._held = text
+            try:
+                print(text, file=sys.stderr, flush=True)
+            except Exception:
+                pass
+        else:
+            self._held = None
+            asr_note(text)
+
+    def transcribe(self, audio, *a, **k):
+        result = self._inner.transcribe(audio, *a, **k)
+        if self._held and (getattr(self._inner, "counts", None) or {}).get("whisperx"):
+            asr_log(self._held)
+            self._held = None
+        return result
+
+    def __getattr__(self, name):
+        if name == "_inner":
+            raise AttributeError(name)
+        return getattr(self._inner, name)
+
+
+ASR_WARNED: set = set()
+
+
+def asr_model(local):
+    """The transcriber for picking Ming's takes and for the report. `local()` makes the faster-whisper model.
+    WhisperX first (the user's 2026-12-15 decision for text-only checks), faster-whisper when WhisperX cannot run or a
+    film_mac switch asks for it; each choice is printed as an `[asr] …` line on stderr, as in film_mac, and written to
+    $FILM_MAC_ASR_LOG when that is set."""
+    asr = os.environ.get("FILM_MAC_ASR") or ""
+    if asr and asr != "faster-whisper" and asr not in ASR_WARNED:   # once per value, not at every choice
+        ASR_WARNED.add(asr)
+        asr_note(f"[asr] warning: FILM_MAC_ASR={asr} is not a known value (only faster-whisper turns WhisperX off); "
+                 "WhisperX stays first")
+    forced = ("FILM_MAC_ASR=faster-whisper" if asr == "faster-whisper"
+              else "FILM_MAC_WHISPER" if os.environ.get("FILM_MAC_WHISPER") else "")
+    if forced:
+        asr_note(f"[asr] engine=faster-whisper reason={forced}")
+        return local()
+    client = whisperx_client()
+    if client is None:
+        asr_note(f"[asr] fallback=faster-whisper reason={CLIENT_PROBLEM or 'whisperx_client.py-missing'}")
+        return local()
+    try:
+        return HeardFirst(client, local, os.environ.get("FILM_MAC_WHISPER_DEVICE") or "auto")
+    except Exception as err:   # a whisperx_client.py of another shape
+        asr_note(f"[asr] fallback=faster-whisper reason=whisperx_client-unusable: {type(err).__name__}: {err}")
+        return local()
+
+
+def local_whisper(real):
+    """faster-whisper as this Mac runs it (upstream asks for large-v3 on CUDA): large-v3-turbo, or FILM_MAC_WHISPER
+    ("" counts as not set), on the CPU; Metal only with FILM_MAC_WHISPER_DEVICE=mps. The model and the device it
+    really got go to asr.log."""
+    class LocalWhisper(real):
+        def __init__(self, *_a, **_k):
+            name = os.environ.get("FILM_MAC_WHISPER") or TURBO
+            if os.environ.get("FILM_MAC_WHISPER_DEVICE") == "mps":   # opt-in, as in film_mac: ctranslate2's Metal backend
+                try:
+                    super().__init__(name, device="mps", compute_type="float16")
+                    asr_log(f"[asr] faster-whisper model={name} device=mps compute=float16")
+                    return
+                except Exception as err:
+                    asr_log(f"[asr] faster-whisper mps-unavailable: {type(err).__name__}: {err}; using the CPU")
+                    print(f"[asr] faster-whisper MPS unavailable ({err}); using the CPU", file=sys.stderr, flush=True)
+            super().__init__(name, device="cpu", compute_type="int8")
+            asr_log(f"[asr] faster-whisper model={name} device=cpu compute=int8")
+
+        def transcribe(self, audio, *a, **k):
+            # current PyAV dropped an argument faster-whisper's own file decoder passes, so read the wav here
+            if isinstance(audio, (str, Path)):
+                import librosa
+                audio, _sr = librosa.load(str(audio), sr=16000, mono=True)
+            return super().transcribe(audio, *a, **k)
+    return LocalWhisper
+
+
+DIG = "零一二三四五六七八九"
+
+
+def int_zh(n: int) -> str:
+    """Upstream's breezyvoice_pick.int_zh (2026-12-19 copy), rewritten here: importing that file loads faster-whisper,
+    stt.py and pron_compare at its top."""
+    if n < 10:
+        return DIG[n]
+    if n < 100:
+        t, o = divmod(n, 10)
+        return ("" if t == 1 else DIG[t]) + "十" + (DIG[o] if o else "")
+    if n < 1000:
+        h, r = divmod(n, 100)
+        return DIG[h] + "百" + ("" if r == 0 else ("零" + DIG[r] if r < 10 else ("一" + int_zh(r) if r < 20 else int_zh(r))))
+    return "".join(DIG[int(c)] for c in str(n))
+
+
+def norm(s: str) -> str:
+    """Upstream's breezyvoice_pick.norm, which asr_pick.py applies to the line and the transcript before comparing:
+    bopomofo tags [:…] out, numbers as Chinese numerals, only Chinese characters and Latin letters kept, upper-case."""
+    s = re.sub(r"\[:[^\]]*\]", "", s)
+    s = re.sub(r"\d+", lambda m: int_zh(int(m.group())), s)
+    return re.sub(r"[^\u4e00-\u9fffA-Za-z]", "", s).upper()
+
+
+def same_reading(want: str, heard: str) -> bool:
+    """Upstream's test for a Ming take (asr_pick.py, used by make_ming.py): the transcript reads like the line, pinyin
+    with tones, character by character. Here on the simplified characters; without pypinyin, the same characters."""
+    if heard == want:
+        return True
+    if re.search(r"[A-Za-z]", want + heard):   # as upstream's py_same: Latin letters must match exactly
+        return False
+    try:
+        from pypinyin import Style, lazy_pinyin
+    except ImportError:
+        return False
+    return lazy_pinyin(heard, style=Style.TONE3) == lazy_pinyin(want, style=Style.TONE3)
+
+
+def take_key(text: str, ref: Path, ref_text: str) -> str:
+    """md5 of the line, the reference transcript and the reference audio: a take made for another line or voice is
+    never picked up again (the takes stay in ming/cand/)."""
+    h = hashlib.md5()
+    for part in (text.encode("utf-8"), ref_text.encode("utf-8"), Path(ref).read_bytes()):
+        h.update(part)
+        h.update(b"\0")
+    return h.hexdigest()[:10]
+
+
+def ming_take(text: str, ref: Path, ref_text: str, cand: Path) -> None:
+    """One Ming take with `media_kit.py ming`, seed k for <name>_<key>_s<k>.wav (upstream's make_ming.py: seeds 1..N)."""
+    seed = int(Path(cand).stem.rsplit("_s", 1)[1])
+    subprocess.run([sys.executable, str(HERE / "media_kit.py"), "ming", "--text", text, "--ref-audio", str(ref),
+                    "--ref-text", ref_text, "--seed", str(seed), "--out", str(cand)], check=True)
+
+
+def pick_ming_takes(work, items, ref, ref_text, asr, simplify, duration, make_take) -> dict:
+    """vc_swap.py's ming(): for each (name, line) up to eight Ming takes (four, then four more when none read right),
+    each heard by `asr`; a take is right when same_reading() says so. None right: stop with the best one named, as
+    upstream marks the line NEEDS_REVIEW, instead of swapping in a wrong word."""
+    out = work / "ming"
+    (out / "cand").mkdir(parents=True, exist_ok=True)
+    got = {}
+    for name, text in items:
+        want = simplify(norm(text))
+        if want and want == simplify(norm(ref_text))[-len(want):]:
+            print(f"[ming] 注意：要念的「{text}」跟參考音逐字稿的結尾一樣，Ming 會以為念完了、立刻收尾"
+                  "（2026-11-26 實測）；換一段別句話的參考音，或在 swaps 裡用 tts 寫另一句含這個字的話。", flush=True)
+        key = take_key(text, ref, ref_text)
+        best = (False, -1.0, None, "")   # right, score, take, heard
+        for k in range(1, 9):   # four takes, then four more if none is right (upstream: seeds 4 + extra_seeds 4)
+            if k == 5 and best[0]:
+                break
+            cand = out / "cand" / f"{name}_{key}_s{k}.wav"
+            if not cand.exists():
+                make_take(text, ref, ref_text, cand)   # take k is made with seed k (ming_take reads it from the name)
+            sec = duration(cand)
+            if sec < 0.12 * max(1, len(want)):   # an empty or cut-off take: skip it without asking Whisper
+                print(f"[ming] {name} take {k}: 只有 {sec:.1f} 秒，跳過", flush=True)
+                continue
+            segs, _ = asr.transcribe(str(cand), language="zh", initial_prompt="以下是台灣國語的對話。")
+            heard = simplify(norm("".join(s.text for s in segs)))
+            score = difflib.SequenceMatcher(None, want, heard).ratio()
+            right = same_reading(want, heard)
+            print(f"[ming] {name} take {k}: 「{heard}」 {score:.2f}{' 念對' if right else ''}", flush=True)
+            if (right, score) > best[:2]:
+                best = (right, score, cand, heard)
+            if score == 1.0:
+                break
+        if best[2] is None:
+            raise SystemExit(f"[ming] {name}：8 次都沒念出來；換參考音或改 tts 的寫法再跑。")
+        if not best[0]:
+            raise SystemExit(f"STOP：[ming] {name}：8 次沒有一次念對「{text}」（最接近的是 {best[2].name}，聽成「{best[3]}」，"
+                             f"{best[1]:.2f}）；上游會標 NEEDS_REVIEW。換參考音、在 swaps 裡用 tts 換個說法，或把那幾個候選移走再跑。")
+        shutil.copyfile(best[2], out / f"{name}.wav")
+        got[name] = out / f"{name}.wav"
+    return got
 
 
 def main() -> int:
+    if len(sys.argv) >= 2 and sys.argv[1] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    if len(sys.argv) != 2:
+        print(__doc__)
+        print(f"STOP：要給一個 job.json（收到 {len(sys.argv) - 1} 個參數）。")
+        return 2
     home = default_home()
     venv_py = home / "vcswap" / "venv" / "bin" / "python"
     tools = home / "h3" / "upstream" / "tools"
     if not venv_py.exists() or not (tools / "vc_swap.py").exists():
         print("vcswap 還沒裝：media_kit.py install vcswap（要先有 h3local 的上游工具、breezyvoice、separator、ming）。")
         return 1
-    if Path(sys.executable).resolve() != venv_py.resolve():
-        return subprocess.call([str(venv_py), "-I", str(Path(__file__).resolve()), *sys.argv[1:]])
-    if len(sys.argv) != 2 or sys.argv[1] in ("-h", "--help"):
-        print(__doc__)
-        return 0
+    # Every venv here points at the same uv Python, so the venv is told by sys.prefix. The job always runs isolated
+    # (-I): started through film_mac.py tool (its voice python is this venv, with film_mac_site on PYTHONPATH), the
+    # start-up patch would otherwise replace faster-whisper under LocalWhisper.
+    if Path(sys.prefix).resolve() != venv_py.parent.parent.resolve() or not sys.flags.isolated:
+        if os.environ.get("MEDIA_KIT_VCSWAP_CHILD") == "1":   # never loop
+            print(f"STOP：換到 vcswap 的 Python 之後仍不在它的環境（sys.prefix={sys.prefix}）；重裝 media_kit.py install vcswap。")
+            return 1
+        return subprocess.call([str(venv_py), "-I", str(Path(__file__).resolve()), *sys.argv[1:]],
+                               env={**os.environ, "MEDIA_KIT_VCSWAP_CHILD": "1"})
+    # Checked: the marker is not passed on. Started through film_mac.py tool, film_mac's start-up variables would reach
+    # what the job starts (media_kit.py ming, audio-separator ...); drop them so those run as they do on their own.
+    for name in ("MEDIA_KIT_VCSWAP_CHILD", "MEDIA_KIT_FILM_MAC"):
+        os.environ.pop(name, None)
+    kept = [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p and Path(p).name != "film_mac_site"]
+    if kept:
+        os.environ["PYTHONPATH"] = os.pathsep.join(kept)
+    else:
+        os.environ.pop("PYTHONPATH", None)
 
     root = ai_root(home)
     os.environ.update({"AI_ROOT": str(root), "PY_BREEZYVOICE": str(home / "breezyvoice" / "venv" / "bin" / "python"),
@@ -14254,25 +14795,10 @@ def main() -> int:
     import soundfile as sf
     import vc_swap as vc
 
-    real_whisper = faster_whisper.WhisperModel
-
-    class LocalWhisper(real_whisper):   # upstream asks for large-v3 on CUDA
-        def __init__(self, *_a, **_k):
-            super().__init__(TURBO, device="cpu", compute_type="int8")
-
-        def transcribe(self, audio, *a, **k):
-            # current PyAV dropped an argument faster-whisper's own file decoder passes, so read the wav here
-            if isinstance(audio, (str, Path)):
-                import librosa
-                audio, _sr = librosa.load(str(audio), sr=16000, mono=True)
-            return super().transcribe(audio, *a, **k)
+    LocalWhisper = local_whisper(faster_whisper.WhisperModel)
 
     def Whisper(*_a, **_k):
-        client = whisperx_client()
-        if client is None:
-            print("[asr] fallback=faster-whisper reason=whisperx_client.py-missing", file=sys.stderr, flush=True)
-            return LocalWhisper()
-        return client.WhisperXFirst(LocalWhisper)
+        return asr_model(LocalWhisper)
     faster_whisper.WhisperModel = Whisper
     to_simplified = opencc.OpenCC("t2s")
     asr = None
@@ -14280,39 +14806,8 @@ def main() -> int:
     def ming(work, items, ref, ref_text):
         nonlocal asr
         asr = asr or Whisper()
-        out = work / "ming"
-        (out / "cand").mkdir(parents=True, exist_ok=True)
-        got = {}
-        for name, text in items:
-            want = to_simplified.convert(hanzi(text))
-            if want and want == to_simplified.convert(hanzi(ref_text))[-len(want):]:
-                print(f"[ming] 注意：要念的「{text}」跟參考音逐字稿的結尾一樣，Ming 會以為念完了、立刻收尾"
-                      "（2026-11-26 實測）；換一段別句話的參考音，或在 swaps 裡用 tts 寫另一句含這個字的話。", flush=True)
-            best = (-1.0, None)
-            for k in range(1, 9):   # four takes, then four more if none is right (upstream: seeds 4 + extra_seeds 4)
-                if k == 5 and best[0] >= 0.9:
-                    break
-                cand = out / "cand" / f"{name}_s{k}.wav"
-                if not cand.exists():
-                    subprocess.run([sys.executable, str(HERE / "media_kit.py"), "ming", "--text", text, "--ref-audio",
-                                    str(ref), "--ref-text", ref_text, "--out", str(cand)], check=True)
-                sec = sf.info(str(cand)).duration
-                if sec < 0.12 * max(1, len(want)):   # an empty or cut-off take: skip it without asking Whisper
-                    print(f"[ming] {name} take {k}: 只有 {sec:.1f} 秒，跳過", flush=True)
-                    continue
-                segs, _ = asr.transcribe(str(cand), language="zh", initial_prompt="以下是台灣國語的對話。")
-                heard = to_simplified.convert(hanzi("".join(s.text for s in segs)))
-                score = difflib.SequenceMatcher(None, want, heard).ratio()
-                print(f"[ming] {name} take {k}: 「{heard}」 {score:.2f}", flush=True)
-                if score > best[0]:
-                    best = (score, cand)
-                if score == 1.0:
-                    break
-            if best[1] is None:
-                raise SystemExit(f"[ming] {name}：8 次都沒念出來；換參考音或改 tts 的寫法再跑。")
-            shutil.copyfile(best[1], out / f"{name}.wav")
-            got[name] = out / f"{name}.wav"
-        return got
+        return pick_ming_takes(work, items, ref, ref_text, asr, to_simplified.convert,
+                               lambda p: sf.info(str(p)).duration, ming_take)
 
     vc.ming = ming
     sys.argv = [str(tools / "vc_swap.py"), sys.argv[1]]
@@ -14339,7 +14834,12 @@ Usage (needs numpy; use the shared python-tools runtime):
   python-tools-python vocal_bed.py --stems STEMS_DIR --out bed.wav \
       [--keep 43.45-58.55 ...] [--unduck 1.0] [--source original.m4a] [--length 149]
 Prints and writes a JSON report (<out>.json): speech spans lifted, ducking before/after,
-stem alignment against --source, and peak level.
+stem alignment against --source, and peak level. A bed whose peak reaches 0.99 (about -0.09 dBFS)
+is not written: it stops with the peak in dBFS. Every stop (missing or mismatched stems, stems that do
+not add back up to --source, an ffmpeg failure, the peak) still writes the report with a "stopped"
+entry, and says when a bed already at --out is an older result. --stems takes the one instrumental /
+vocals pair whose file names share a prefix; with more than one, name them with --instrumental and
+--vocals. --fade 0 cuts the keep windows in and out without a fade.
 """
 import argparse
 import json
@@ -14349,12 +14849,52 @@ from pathlib import Path
 
 import numpy as np
 
+PEAK_LIMIT = 0.99   # linear; 20*log10(0.99) is about -0.09 dBFS
+
+
+class Stop(Exception):
+    """A reason to stop; main() turns it into the report and the STOP message."""
+
 
 def run(cmd, data=None):
     r = subprocess.run([str(c) for c in cmd], input=data, capture_output=True)
     if r.returncode != 0:
-        sys.exit(f"command failed: {' '.join(map(str, cmd))}\n{r.stderr.decode(errors='replace')[-1500:]}")
+        raise Stop(f"command failed: {' '.join(map(str, cmd))} | {r.stderr.decode(errors='replace')[-1500:].strip()}")
     return r.stdout
+
+
+def stop(out: Path, report: dict, why: str, advice: str = "") -> None:
+    """Every STOP ends here: the report next to --out says why and that no bed was written this time (and that a bed
+    already there is an older one); then exit 1."""
+    report["stopped"] = why + "; no bed written"
+    if out.exists():
+        older = f"the {out.name} already there is an older result, not this run's"
+        report["stopped"] += f"; {older}"
+        why += f"; {older}"
+    rep = out.with_suffix(out.suffix + ".json")
+    saved = ""
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        rep.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        saved = f"; report: {rep}"
+    except OSError:
+        pass
+    sys.exit(f"STOP: {why}{advice}{saved}")
+
+
+def stem_pair(stems: Path):
+    """(instrumental, vocals) of the one pair in `stems` whose names share the part before (Instrumental)/(Vocals);
+    (None, None) when there is none. More than one pair: Stop (which song goes with which is not guessed)."""
+    pairs: dict = {}
+    for tag, key in (("(Instrumental)", "i"), ("(Vocals)", "v")):
+        for f in sorted(stems.glob(f"*{tag}*.wav")):
+            pairs.setdefault(f.name.split(tag)[0], {})[key] = f
+    full = {k: v for k, v in pairs.items() if len(v) == 2}
+    if len(full) > 1:
+        raise Stop(f"--stems has {len(full)} instrumental/vocals pairs ({', '.join(repr(k) for k in full)}); "
+                   "name the pair with --instrumental and --vocals")
+    pair = next(iter(full.values()), {})
+    return pair.get("i"), pair.get("v")
 
 
 def decode(path, rate, channels=2, soxr=False):
@@ -14373,6 +14913,8 @@ def fit(x, n):
 
 def window_gate(n, rate, start, stop, fade):
     t = np.arange(n, dtype=np.float64) / rate
+    if fade <= 0:   # no fade: in at start, out at stop
+        return ((t >= start) & (t < stop)).astype(np.float32)[:, None]
     edge = np.minimum((t - start) / fade, (stop - t) / fade)
     return ((1 - np.cos(np.pi * np.clip(edge, 0, 1))) * 0.5).astype(np.float32)[:, None]
 
@@ -14470,30 +15012,40 @@ def main():
     ap.add_argument("--speech-db", type=float, default=-42.0, help="vocal-stem level counted as speech")
     ap.add_argument("--max-db", type=float, default=12.0, help="largest lift for one speech span")
     args = ap.parse_args()
+    report = {"instrumental": str(args.instrumental or ""), "vocals": str(args.vocals or ""), "keep": args.keep,
+              "unduck": args.unduck}
+    try:
+        build(args, report)
+    except Stop as err:
+        stop(args.out, report, str(err))
 
-    if args.stems:
-        inst_path = args.instrumental or next(args.stems.glob("*(Instrumental)*.wav"), None)
-        voc_path = args.vocals or next(args.stems.glob("*(Vocals)*.wav"), None)
-    else:
-        inst_path, voc_path = args.instrumental, args.vocals
+
+def build(args, report: dict) -> None:
+    inst_path, voc_path = args.instrumental, args.vocals
+    if args.stems and not (inst_path and voc_path):
+        found_i, found_v = stem_pair(args.stems)
+        inst_path, voc_path = inst_path or found_i, voc_path or found_v
     if not (inst_path and voc_path and Path(inst_path).is_file() and Path(voc_path).is_file()):
-        sys.exit("need both stems: --stems DIR, or --instrumental and --vocals")
+        raise Stop("need both stems: --stems DIR (one instrumental/vocals pair with the same name before "
+                   "(Instrumental)/(Vocals)), or --instrumental and --vocals")
     if not 0 <= args.unduck <= 1:
-        sys.exit("--unduck must be between 0 and 1")
+        raise Stop("--unduck must be between 0 and 1")
 
     rate, hop_s = args.rate, 0.1
     inst = decode(inst_path, rate, soxr=True)
     vocals = decode(voc_path, rate, soxr=True)
     n = round(args.length * rate) if args.length else len(inst)
     inst, vocals = fit(inst, n), fit(vocals, n)
-    report = {"instrumental": str(inst_path), "vocals": str(voc_path), "keep": args.keep, "unduck": args.unduck}
+    report.update(instrumental=str(inst_path), vocals=str(voc_path))
 
     if args.source:
         src = fit(decode(args.source, rate), n)
         corr = float(np.corrcoef((inst + vocals).mean(axis=1), src.mean(axis=1))[0, 1])
         report["stem_sum_vs_source_corr"] = round(corr, 6)
-        if corr < 0.99:
-            sys.exit(f"stems do not add back up to the source (corr {corr:.4f}); check sample offset or length")
+        if not np.isfinite(corr) or corr < 0.99:   # NaN: the source (or the stems) is silent, nothing to compare
+            silent = "" if np.isfinite(corr) else "; the source or the stems are silent"
+            report["stem_sum_vs_source_corr"] = round(corr, 6) if np.isfinite(corr) else None
+            raise Stop(f"stems do not add back up to the source (corr {corr:.4f}{silent}); check sample offset or length")
 
     ev = frame_db(vocals, round(hop_s * rate))
     speech, segs = speech_mask(ev, args.speech_db, hop_s)
@@ -14511,16 +15063,20 @@ def main():
         excluded |= (tt >= a - 0.2) & (tt < b + 0.2)
     report["ducking_before_db"] = ducking(frame_db(inst, round(hop_s * rate)), speech, excluded, 30)
     report["ducking_after_db"] = ducking(frame_db(bed, round(hop_s * rate)), speech, excluded, 30)
-    peak = float(np.abs(bed).max())
-    report["peak_dbfs"] = round(20 * np.log10(max(peak, 1e-9)), 2)
+    finite = bool(np.isfinite(bed).all())
+    peak = float(np.abs(bed).max()) if finite else float("nan")
+    report["peak_dbfs"] = round(20 * np.log10(max(peak, 1e-9)), 2) if finite else None
     report["lifted_spans"] = plan
-    if not np.isfinite(bed).all() or peak >= 0.99:
-        sys.exit(f"bed peak too high or invalid ({peak}); lower --unduck or --max-db")
+    rep = args.out.with_suffix(args.out.suffix + ".json")
+    if not finite or peak >= PEAK_LIMIT:
+        why = ("bed has invalid samples (NaN or infinity)" if not finite else
+               f"bed peak {report['peak_dbfs']} dBFS (linear {peak:.4f}) reaches the limit "
+               f"{20 * np.log10(PEAK_LIMIT):.2f} dBFS (linear {PEAK_LIMIT})")
+        stop(args.out, report, why, "; lower --unduck or --max-db")
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "f32le", "-ar", rate, "-ac", 2, "-i", "-",
          "-c:a", "pcm_f32le", args.out], data=bed.astype("<f4", copy=False).tobytes())
-    rep = args.out.with_suffix(args.out.suffix + ".json")
     rep.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     lifted = [p for p in plan if p["gain_db"] > 0]
     print(f"bed: {args.out}  ({n / rate:.2f}s, peak {report['peak_dbfs']} dBFS)")
@@ -14659,8 +15215,14 @@ flag it does nothing. Upstream's code stays unchanged; only what it calls is red
     faster-whisper with the reason printed when WhisperX cannot run. stable-ts and the scripts in NEEDS_FASTER_WHISPER
     always get faster-whisper. Both are large-v3-turbo: WhisperX on Metal (2026-12-15: closer to faster-whisper's verdicts
     than its CPU mode and 7 times faster), faster-whisper on the CPU; FILM_MAC_WHISPER_DEVICE=cpu or mps sets both.
-    FILM_MAC_ASR=faster-whisper turns WhisperX off. faster-whisper's audio files are decoded with ffmpeg (current PyAV
-    no longer accepts an argument its own decoder passes).
+    FILM_MAC_ASR=faster-whisper turns WhisperX off (any other value is warned about and changes nothing);
+    FILM_MAC_WHISPER="" counts as not set. faster-whisper's audio files are decoded with ffmpeg (current PyAV no longer
+    accepts an argument its own decoder passes). A whisperx_client.py that cannot be loaded (still being downloaded by
+    the cloud drive, a syntax error) is a fallback with its reason, never a crash. Every engine choice is appended to
+    $FILM_MAC_ASR_LOG when film_mac sets it (the film's out/review/qa/asr.log), one line each with the pid:
+    "engine=whisperx" once WhisperX has heard something, a fallback and its reason, faster-whisper by design, and
+    faster-whisper's model and device (a Metal failure too); the gate reports summarise it, so the engine actually
+    used can be reported. Without that log (a single song's folder) the by-design choice is printed on stderr instead.
   - torchaudio 2.9+: set_audio_backend comes back as a no-op, and load/save fall back to soundfile when torchcodec is
     missing (BreezyVoice's code still calls all three).
   - torch without CUDA: a tensor asked for on "cuda" by name goes to the CPU (poly_check.py --audio).
@@ -14690,27 +15252,112 @@ def _decode16k(path):
 
 
 def _whisperx_client():
-    """video-processing-automation's stand-in, loaded by path so its folder never joins the tools' import path."""
-    import importlib.util
-    from pathlib import Path
-    scripts = Path(os.environ.get("MEDIA_KIT_SCRIPTS") or Path(__file__).resolve().parents[1]).resolve()
-    path = scripts.parents[1] / "video-processing-automation" / "scripts" / "whisperx_client.py"
-    if not path.is_file():
-        return None
-    if "whisperx_client" not in sys.modules:
+    """(module, "") for video-processing-automation's stand-in, loaded by path so its folder never joins the tools'
+    import path; (None, reason) when it is not there or cannot be loaded. Never raises: every upstream tool that
+    transcribes would die with it."""
+    try:
+        import importlib.util
+        from pathlib import Path
+        if "whisperx_client" in sys.modules:
+            return sys.modules["whisperx_client"], ""
+        scripts = Path(os.environ.get("MEDIA_KIT_SCRIPTS") or Path(__file__).resolve().parents[1]).resolve()
+        path = scripts.parents[1] / "video-processing-automation" / "scripts" / "whisperx_client.py"
+        if not path.is_file():
+            return None, "whisperx_client.py-missing"
         spec = importlib.util.spec_from_file_location("whisperx_client", path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         sys.modules["whisperx_client"] = module
-    return sys.modules["whisperx_client"]
+        return module, ""
+    except Exception as err:   # still being downloaded by the cloud drive (OSError), a syntax error, ...
+        return None, f"whisperx_client-load-failed: {type(err).__name__}: {err}"
+
+
+def _one_line(text) -> str:
+    return " ⏎ ".join(str(text).splitlines())   # every break str.splitlines() knows (\f, \x1d, \x85, \u2028 ...)
+
+
+def _asr_log(text: str) -> None:
+    """One line in $FILM_MAC_ASR_LOG (set by film_mac.py): time, pid, the script that asked, the [asr] note (line
+    breaks shown as ⏎). Never fails. film_mac_qa.asr_engines() reads it; vc_swap_mac.py writes the same format."""
+    path = os.environ.get("FILM_MAC_ASR_LOG")
+    if not path:
+        return
+    try:
+        import time
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        script = os.path.basename(sys.argv[0]) if getattr(sys, "argv", None) and sys.argv[0] else "?"
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} pid={os.getpid()} {script} {_one_line(text)}\n")
+    except Exception:
+        pass
+
+
+def _asr_print(text: str) -> None:
+    try:   # a closed or broken stderr must not stop the tool (nor spill into its stdout)
+        print(text, file=sys.stderr, flush=True)
+    except Exception:
+        pass
+
+
+def _asr_note(text: str) -> None:
+    _asr_log(text)   # the log first: it is what the gate reports count
+    _asr_print(text)
+
+
+_WARNED: list = []
+
+
+def _faster_whisper_reason(frame) -> str:
+    """Why this model stays on faster-whisper ("" when WhisperX may hear it): a switch, stable-ts (it aligns with the
+    model object) or a script listed above. An unknown FILM_MAC_ASR is warned about once and changes nothing."""
+    asr = os.environ.get("FILM_MAC_ASR") or ""
+    if asr == "faster-whisper":
+        return "FILM_MAC_ASR=faster-whisper"
+    if asr and not _WARNED:
+        _WARNED.append(asr)
+        _asr_note(f"[asr] warning: FILM_MAC_ASR={asr} is not a known value (only faster-whisper turns WhisperX off); "
+                  "WhisperX stays first")
+    if os.environ.get("FILM_MAC_WHISPER"):
+        return "FILM_MAC_WHISPER"
+    if str(frame.f_globals.get("__name__", "")).startswith("stable_whisper"):
+        return "stable-ts-alignment"
+    name = os.path.basename(frame.f_code.co_filename)
+    return f"{name}-needs-faster-whisper" if name in NEEDS_FASTER_WHISPER else ""
 
 
 def _wants_faster_whisper(frame) -> bool:
-    """True when the code creating the model is stable-ts (it aligns with the model object) or a script listed above."""
-    if os.environ.get("FILM_MAC_ASR") == "faster-whisper" or os.environ.get("FILM_MAC_WHISPER"):
-        return True
-    return (str(frame.f_globals.get("__name__", "")).startswith("stable_whisper")
-            or os.path.basename(frame.f_code.co_filename) in NEEDS_FASTER_WHISPER)
+    return bool(_faster_whisper_reason(frame))
+
+
+class _HeardFirst:
+    """whisperx_client.WhisperXFirst, whose "[asr] engine=whisperx ..." note comes as soon as the WhisperX worker has
+    started, before anything is heard. stderr gets it at once; asr.log only once a WhisperX transcription has come
+    back, so a model whose every WhisperX attempt failed is counted as a fallback, not as WhisperX."""
+
+    def __init__(self, client, local, device):
+        self._held = None
+        self._inner = client.WhisperXFirst(local, device=device, note=self._note)
+
+    def _note(self, text):
+        if str(text).startswith("[asr] engine=whisperx"):
+            self._held = text
+        else:
+            self._held = None
+            _asr_log(text)
+        _asr_print(text)
+
+    def transcribe(self, audio, *a, **k):
+        result = self._inner.transcribe(audio, *a, **k)
+        if self._held and (getattr(self._inner, "counts", None) or {}).get("whisperx"):
+            _asr_log(self._held)
+            self._held = None
+        return result
+
+    def __getattr__(self, name):   # engine_report(), counts, reason: as WhisperXFirst has them
+        if name == "_inner":
+            raise AttributeError(name)
+        return getattr(self._inner, name)
 
 
 def _patch_faster_whisper(module):
@@ -14722,28 +15369,48 @@ def _patch_faster_whisper(module):
         _film_mac = True
 
         def __new__(cls, *_a, **_k):
-            if cls is not WhisperModel or _wants_faster_whisper(sys._getframe(1)):
+            if cls is not WhisperModel:
                 return super().__new__(cls)
-            client = _whisperx_client()
+            why = _faster_whisper_reason(sys._getframe(1))
+            if why:
+                text = f"[asr] engine=faster-whisper reason={why}"
+                # with a log, the log only (upstream's own output stays as it was); without one (a single song's
+                # folder) stderr is the only place it can be seen
+                if os.environ.get("FILM_MAC_ASR_LOG"):
+                    _asr_log(text)
+                else:
+                    _asr_print(text)
+                return super().__new__(cls)
+            client, problem = _whisperx_client()
             if client is None:
-                print("[asr] fallback=faster-whisper reason=whisperx_client.py-missing", file=sys.stderr, flush=True)
+                _asr_note(f"[asr] fallback=faster-whisper reason={problem}")
                 return super().__new__(cls)
 
-            def local():
+            def local(_a=_a, _k=_k):   # upstream's arguments: __init__ keeps its local_files_only
                 model = real.__new__(WhisperModel)
-                model.__init__()
+                model.__init__(*_a, **_k)
                 return model
-            return client.WhisperXFirst(local, device=os.environ.get("FILM_MAC_WHISPER_DEVICE") or "auto")
+            try:
+                return _HeardFirst(client, local, os.environ.get("FILM_MAC_WHISPER_DEVICE") or "auto")
+            except Exception as err:   # a whisperx_client.py of another shape (no WhisperXFirst, other arguments)
+                _asr_note(f"[asr] fallback=faster-whisper reason=whisperx_client-unusable: {type(err).__name__}: {err}")
+                return super().__new__(cls)
 
         def __init__(self, *_a, **_k):
-            name = os.environ.get("FILM_MAC_WHISPER", TURBO)
+            name = os.environ.get("FILM_MAC_WHISPER") or TURBO   # "" is "not set", as in _faster_whisper_reason
+            # upstream's local_files_only=True stays: no download behind its back. Its download_root does not: it is
+            # upstream's large-v3 folder, while the model here is large-v3-turbo in the shared Hugging Face cache.
+            keep = {"local_files_only": True} if _k.get("local_files_only") else {}
             if os.environ.get("FILM_MAC_WHISPER_DEVICE") == "mps":   # opt-in: ctranslate2's experimental Metal backend
                 try:
-                    super().__init__(name, device="mps", compute_type="float16")
+                    super().__init__(name, device="mps", compute_type="float16", **keep)
+                    _asr_log(f"[asr] faster-whisper model={name} device=mps compute=float16")
                     return
                 except Exception as err:   # an older ctranslate2 in this venv: stay on the CPU
-                    print(f"[film_mac] faster-whisper MPS unavailable ({err}); using the CPU", file=sys.stderr)
-            super().__init__(name, device="cpu", compute_type="int8")
+                    _asr_log(f"[asr] faster-whisper mps-unavailable: {type(err).__name__}: {err}; using the CPU")
+                    _asr_print(f"[film_mac] faster-whisper MPS unavailable ({err}); using the CPU")
+            super().__init__(name, device="cpu", compute_type="int8", **keep)
+            _asr_log(f"[asr] faster-whisper model={name} device=cpu compute=int8")
 
         def transcribe(self, audio, *a, **k):
             if isinstance(audio, (str, os.PathLike)):
@@ -19297,6 +19964,1890 @@ import unittest.mock  # noqa: E402
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_REF_MUSIC_PROFILE_PY_8091E637C2
+
+# media-asset-kit/tests/test_review2_fixes_20261219.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_review2_fixes_20261219.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_review2_fixes_20261219.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_REVIEW2_FIXES_20261219_PY_FE73163ADA'
+"""Regression tests for the second independent review of 2026-12-19 (media-asset-kit 0.29.2):
+- vc_swap_mac.py / h3_upstream.py tell their venv by sys.prefix (every venv here shares one uv Python), and vc_swap_mac
+  always runs the job in an isolated (-I) vcswap process, so film_mac_site's start-up patch never reaches it;
+- vc_swap_mac's Ming takes must read like the line (upstream's pinyin-with-tones test) or the job stops; takes are
+  named by the line and the reference, so a changed line never reuses old takes;
+- vocal_bed.py: a silent --source is a stop, and a stop says an older bed.wav is not this run's;
+- asr.log: script names with spaces, and every character str.splitlines() breaks on;
+- voice-design: voice_design / voice_sample must be text, seeds whole numbers;
+- layout_sheet.py: STOPs instead of tracebacks; MEDIA_KIT_HOME / --home relative paths; film_mac's exit code 2;
+- the patched faster-whisper keeps upstream's local_files_only=True."""
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+import wave
+from pathlib import Path
+from types import SimpleNamespace as NS
+from unittest import mock
+
+TESTS = Path(__file__).resolve().parent
+SCRIPTS = TESTS.parent / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(TESTS))
+import film_mac  # noqa: E402
+import film_mac_qa as qa  # noqa: E402
+import h3_upstream  # noqa: E402
+import media_kit  # noqa: E402
+import vc_swap_mac  # noqa: E402
+
+try:
+    import numpy  # noqa: F401
+    HAVE_NUMPY = True
+except ImportError:
+    HAVE_NUMPY = False
+try:
+    import PIL  # noqa: F401
+    HAVE_PIL = True
+except ImportError:
+    HAVE_PIL = False
+try:
+    import pypinyin  # noqa: F401
+    HAVE_PINYIN = True
+except ImportError:
+    HAVE_PINYIN = False
+
+
+def fake_install(home: Path) -> Path:
+    """A vcswap 'install' whose python is this interpreter (as every venv here points at one uv Python)."""
+    py = home / "vcswap" / "venv" / "bin" / "python"
+    py.parent.mkdir(parents=True)
+    py.symlink_to(Path(sys.executable).resolve())
+    tools = home / "h3" / "upstream" / "tools"
+    tools.mkdir(parents=True)
+    (tools / "vc_swap.py").write_text("", encoding="utf-8")
+    return py
+
+
+class Started(Exception):
+    pass
+
+
+class VcSwapRunsInItsOwnIsolatedVenv(unittest.TestCase):
+    """Bugs 1 and 2."""
+
+    def call(self, prefix: str, isolated: int):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            py = fake_install(home)
+            venv = str(home / "vcswap" / "venv") if prefix == "venv" else prefix
+            with mock.patch.object(vc_swap_mac, "default_home", return_value=home), \
+                    mock.patch.object(sys, "prefix", venv), mock.patch.object(sys, "flags", NS(isolated=isolated)), \
+                    mock.patch.object(sys, "argv", ["vc_swap_mac.py", "job.json"]), \
+                    mock.patch.object(vc_swap_mac.subprocess, "call", return_value=7) as call, \
+                    mock.patch.object(vc_swap_mac, "ai_root", side_effect=Started):
+                try:
+                    code = vc_swap_mac.main()
+                except Started:
+                    code = "started"
+            return code, [list(c.args[0]) for c in call.call_args_list], str(py)
+
+    def test_another_venv_with_the_same_python_re_runs(self):
+        code, calls, py = self.call("/some/other/venv", 1)   # bug 1: same interpreter file, another venv
+        self.assertEqual(code, 7)
+        self.assertEqual(calls[0][:2], [py, "-I"])
+
+    def test_not_isolated_in_the_venv_re_runs(self):
+        code, calls, py = self.call("venv", 0)   # bug 2: film_mac.py tool's voice python, PYTHONPATH with film_mac_site
+        self.assertEqual(code, 7)
+        self.assertEqual(calls[0][:2], [py, "-I"])
+
+    def test_isolated_in_the_venv_starts_the_job(self):
+        code, calls, _ = self.call("venv", 1)
+        self.assertEqual((code, calls), ("started", []))
+
+
+class H3UpstreamTellsItsVenv(unittest.TestCase):
+    def test_same_python_other_venv_re_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            py = home / "h3" / "venv" / "bin" / "python"
+            py.parent.mkdir(parents=True)
+            py.symlink_to(Path(sys.executable).resolve())
+            (home / "h3" / "upstream" / "tools").mkdir(parents=True)
+            with mock.patch.object(h3_upstream.h3_local, "default_home", return_value=home), \
+                    mock.patch.object(sys, "prefix", "/some/other/venv"), \
+                    mock.patch.object(sys, "argv", ["h3_upstream.py", "--list"]), \
+                    mock.patch.object(h3_upstream.subprocess, "call", return_value=7) as call, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                code = h3_upstream.main()
+            self.assertEqual(code, 7)
+            self.assertEqual(list(call.call_args.args[0][:2]), [str(py), "-I"])
+
+
+class FakeAsr:
+    def __init__(self, heard: dict):
+        self.heard = heard   # "<swap>_s<k>" -> transcript (take files are <swap>_<key>_s<k>.wav)
+
+    def transcribe(self, path, **_k):
+        stem = Path(path).stem
+        return [NS(text=self.heard.get(f"{stem.split('_')[0]}_s{stem.rsplit('_s', 1)[1]}", ""))], None
+
+
+class MingTakesMustReadRight(unittest.TestCase):
+    """Bug 3."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.work = Path(tmp.name)
+        self.ref = self.work / "ref.wav"
+        self.ref.write_bytes(b"reference voice")
+        self.made = []
+
+    def make_take(self, text, ref, ref_text, cand, seed=None):
+        self.made.append(cand.name)
+        cand.write_bytes(text.encode("utf-8"))
+
+    def pick(self, text, heard, ref_text="參考的另一句話。"):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            got = vc_swap_mac.pick_ming_takes(self.work, [("swap1", text)], self.ref, ref_text, FakeAsr(heard),
+                                              lambda s: s, lambda p: 3.0, self.make_take)
+        return got, out.getvalue()
+
+    def test_no_take_read_right_stops(self):
+        heard = {f"swap1_s{k}": "完全不對" for k in range(1, 9)}
+        with self.assertRaises(SystemExit) as stop:
+            self.pick("交上來", heard)
+        self.assertNotEqual(stop.exception.code, 0)
+        self.assertIn("swap1", str(stop.exception.code))
+        self.assertEqual(len(self.made), 8)
+        self.assertFalse((self.work / "ming" / "swap1.wav").exists())
+
+    def test_a_right_take_is_used(self):
+        got, _ = self.pick("交上來", {"swap1_s1": "不對", "swap1_s2": "交上來"})
+        self.assertEqual(got["swap1"].read_bytes(), "交上來".encode("utf-8"))
+        self.assertEqual(len(self.made), 2)
+
+    def test_a_changed_line_makes_new_takes(self):
+        self.pick("交上來", {"swap1_s1": "交上來"})
+        self.pick("叫上來", {"swap1_s1": "叫上來"})
+        self.assertEqual(len(self.made), 2)
+        self.assertNotEqual(self.made[0], self.made[1])
+        self.ref.write_bytes(b"another reference voice")   # same path, other voice: new takes too
+        self.pick("叫上來", {"swap1_s1": "叫上來"})
+        self.assertEqual(len(set(self.made)), 3)
+
+    def test_same_pinyin_and_tones_pass_as_upstream(self):
+        if HAVE_PINYIN:
+            self.assertTrue(vc_swap_mac.same_reading("作业", "做业"))
+            self.assertFalse(vc_swap_mac.same_reading("交上来", "叫上来"))
+            return
+        # third review: run it in the vcswap venv (the job's own Python, which has pypinyin) instead of skipping
+        py = vc_swap_mac.default_home() / "vcswap" / "venv" / "bin" / "python"
+        if not py.exists() or subprocess.run([str(py), "-I", "-c", "import pypinyin"], capture_output=True,
+                                             stdin=subprocess.DEVNULL).returncode:
+            self.skipTest("no Python with pypinyin here (neither this one nor the vcswap venv)")
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import vc_swap_mac as v; "
+                "assert v.same_reading('作业', '做业'); assert not v.same_reading('交上来', '叫上来'); print('ok')")
+        r = subprocess.run([str(py), "-I", "-B", "-c", code, str(SCRIPTS)], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL)   # -B: no __pycache__ in the skill's scripts folder
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "ok"), r.stderr)
+
+
+class AsrLogEdgeCases(unittest.TestCase):
+    """Bug 5."""
+
+    def test_writer_keeps_one_line(self):
+        spec = importlib.util.spec_from_file_location("film_mac_site_r2", SCRIPTS / "film_mac_site" / "sitecustomize.py")
+        site = importlib.util.module_from_spec(spec)
+        with mock.patch.dict(os.environ, {"MEDIA_KIT_FILM_MAC": "0"}):
+            spec.loader.exec_module(site)
+        reason = "a\x0cb\x1dc\x85d\u2028e\u2029f\x0bg\x1ch\x1ei\r\nj"
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "asr.log"
+            with mock.patch.dict(os.environ, {"FILM_MAC_ASR_LOG": str(log)}), \
+                    mock.patch.object(sys, "argv", ["/x/my check.py"]):
+                site._asr_log(f"[asr] fallback=faster-whisper reason={reason}")
+            vc_log = Path(tmp) / "vc.log"
+            with mock.patch.dict(os.environ, {"FILM_MAC_ASR_LOG": str(vc_log)}):
+                vc_swap_mac.asr_log(f"[asr] fallback=faster-whisper reason={reason}")
+            for path in (log, vc_log):
+                text = path.read_text(encoding="utf-8")
+                self.assertEqual(len(text.splitlines()), 1, repr(text))
+                self.assertIn("j", text.splitlines()[0])
+
+    def test_reader_keeps_script_names_with_spaces_and_odd_breaks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            log = folder / "out" / "review" / "qa" / qa.ASR_LOG
+            log.parent.mkdir(parents=True)
+            log.write_text("2026-12-19 10:00:00 pid=1 my check.py [asr] fallback=faster-whisper reason=boom\n"
+                           "2026-12-19 10:01:00 pid=2 stt.py [asr] fallback=faster-whisper reason=x\x0cy\u2028z\n",
+                           encoding="utf-8")
+            counts, detail = qa.asr_engines(folder)
+            self.assertEqual(counts["fallback"], 2)
+            self.assertIn("my check.py [asr] fallback=faster-whisper reason=boom ×1", detail)
+            self.assertTrue(any(d.endswith("z ×1") for d in detail), detail)
+
+
+class VoiceDesignFields(unittest.TestCase):
+    """Bug 6."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.home = root / "home"
+        py = media_kit.venv_python(self.home / "mlx-audio" / "venv")
+        py.parent.mkdir(parents=True)
+        py.write_text("", encoding="utf-8")
+        (self.home / "breeze-tts2" / "model").mkdir(parents=True)
+        (self.home / "breeze-tts2" / "model" / "config.json").write_text("{}", encoding="utf-8")
+        self.film = root / "film"
+        self.film.mkdir()
+
+    def call(self, body):
+        (self.film / "film.json").write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")
+        out = io.StringIO()
+        with mock.patch.object(media_kit, "apple_silicon", return_value=True), \
+                mock.patch.object(media_kit, "ace_health", return_value=None), \
+                mock.patch.object(media_kit.tempfile, "mkdtemp", side_effect=AssertionError("temp folder made")), \
+                mock.patch.object(media_kit.subprocess, "run", side_effect=AssertionError("model started")), \
+                contextlib.redirect_stdout(out):
+            code = media_kit.voice_design(self.home, film=str(self.film))
+        return code, out.getvalue()
+
+    def test_fields_must_be_text(self):
+        for char in ({"voice_design": ["a young woman", "20s"], "voice_sample": "你好"},
+                     {"voice_design": "a young woman, 20s", "voice_sample": 12345},
+                     {"voice_design": "a young woman, 20s", "voice_sample": "   "}):
+            code, text = self.call({"chars": {"a": char}})
+            self.assertEqual(code, 2, (char, text))
+            self.assertIn("STOP", text)
+
+    def test_seeds_must_be_whole_numbers(self):
+        char = {"voice_design": "a young woman, 20s", "voice_sample": "你好"}
+        for seed in (7.9, 7.0, "7.9", "", True):
+            code, text = self.call({"chars": {"a": char}, "seeds": {"voice_a": seed}})
+            self.assertEqual(code, 2, (seed, text))
+            self.assertIn("seeds", text)
+
+
+@unittest.skipUnless(HAVE_PIL, "needs Pillow")
+class LayoutSheetStops(unittest.TestCase):
+    """Bug 7."""
+
+    def run_sheet(self, *argv):
+        import layout_sheet
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = layout_sheet.main([str(a) for a in argv])
+        return code, out.getvalue()
+
+    def test_bad_input_stops(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            code, text = self.run_sheet(folder / "nowhere")
+            self.assertEqual(code, 1)
+            self.assertIn("STOP", text)
+            Image.new("RGB", (64, 36)).save(folder / "a.png")
+            (folder / "b.png").write_bytes(b"not an image")
+            code, text = self.run_sheet(folder, "--width", "200")
+            self.assertEqual(code, 0)
+            self.assertIn("b.png", text)   # skipped and named
+            code, text = self.run_sheet(folder, "--width", "0")
+            self.assertEqual(code, 2)
+            self.assertIn("STOP", text)
+            code, text = self.run_sheet(folder, "--out", folder / "sheet")
+            self.assertEqual(code, 2)
+            self.assertIn("STOP", text)
+            (folder / "a.png").unlink()
+            code, text = self.run_sheet(folder)
+            self.assertEqual(code, 1)
+            self.assertIn("STOP", text)
+
+
+class RelativeHome(unittest.TestCase):
+    """Bug 8."""
+
+    def test_homes_are_absolute(self):
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                with mock.patch.dict(os.environ, {"MEDIA_KIT_HOME": "rel/home"}):
+                    for mod in (vc_swap_mac, film_mac):
+                        home = mod.default_home()
+                        self.assertTrue(home.is_absolute(), mod.__name__)
+                        self.assertEqual(home, (Path(tmp) / "rel" / "home").resolve())
+                seen = {}
+                with mock.patch.object(sys, "argv", ["film_mac.py", "--home", "rel/home2", "check"]), \
+                        mock.patch.object(film_mac, "cmd_check", side_effect=lambda args, home: seen.setdefault("home", home) and 0):
+                    film_mac.main()
+                self.assertTrue(seen["home"].is_absolute())
+            finally:
+                os.chdir(cwd)
+
+
+class FilmMacExitCodes(unittest.TestCase):
+    """Bug 9."""
+
+    def test_doc_names_exit_2(self):
+        self.assertIn("2 a stage or gate", film_mac.__doc__)
+
+
+@unittest.skipUnless(HAVE_NUMPY and shutil.which("ffmpeg"), "needs numpy and ffmpeg")
+class VocalBedChecks(unittest.TestCase):
+    """Bug 4 and the suggestion about an older bed.wav."""
+
+    def wav(self, path: Path, amp: int) -> None:
+        with wave.open(str(path), "wb") as w:
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(48000)
+            w.writeframes(int(amp).to_bytes(2, "little", signed=True) * 2 * 48000)
+
+    def bed(self, d: Path, *extra):
+        return subprocess.run([sys.executable, str(SCRIPTS / "vocal_bed.py"), "--stems", str(d), "--out", str(d / "bed.wav"),
+                               *map(str, extra)], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+
+    def test_silent_source_is_a_stop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            self.wav(d / "x (Instrumental).wav", 3000)
+            self.wav(d / "x (Vocals).wav", 1000)
+            self.wav(d / "silent.wav", 0)
+            r = self.bed(d, "--source", d / "silent.wav")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("do not add back up", r.stderr)
+            self.assertFalse((d / "bed.wav").exists())
+
+    def test_a_stop_says_the_old_bed_is_not_this_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            self.wav(d / "x (Instrumental).wav", 32767)
+            self.wav(d / "x (Vocals).wav", 0)
+            (d / "bed.wav").write_bytes(b"an older bed")
+            r = self.bed(d)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("older", r.stderr)
+            self.assertIn("older", json.loads((d / "bed.wav.json").read_text(encoding="utf-8"))["stopped"])
+            self.assertEqual((d / "bed.wav").read_bytes(), b"an older bed")
+
+
+FAKE_FW = """
+    from types import SimpleNamespace as NS
+    class WhisperModel:
+        def __init__(self, *a, **k): self.made = (a, k)
+        def transcribe(self, audio, *a, **k): return [NS(text="fw")], None
+"""
+FAIL_WORKER = """
+    import json, sys
+    print(json.dumps({"ready": True, "device": "cpu", "version": "t"}), flush=True)
+    for line in sys.stdin:
+        print(json.dumps({"id": json.loads(line)["id"], "error": "boom"}), flush=True)
+"""
+
+
+class PatchedModelKeepsLocalFilesOnly(unittest.TestCase):
+    """Suggestion: upstream's local_files_only=True stays (no download behind its back); its download_root, which points
+    at upstream's large-v3 folder, is not used for large-v3-turbo."""
+
+    def run_tool(self, name, use, **env):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "faster_whisper.py").write_text(textwrap.dedent(FAKE_FW), encoding="utf-8")
+            (d / "worker.py").write_text(textwrap.dedent(FAIL_WORKER), encoding="utf-8")
+            wx = d / "wx"
+            wx.write_text(f'#!/bin/sh\nshift\nexec "{sys.executable}" "{d}/worker.py" "$@"\n', encoding="utf-8")
+            wx.chmod(0o755)
+            (d / "numpy.py").write_text("float32 = 0\ndef frombuffer(*a):\n    class A:\n        def copy(self): return self\n"
+                                        "    return A()\n", encoding="utf-8")
+            (d / "ffmpeg").write_text("#!/bin/sh\n", encoding="utf-8")
+            (d / "ffmpeg").chmod(0o755)
+            (d / "a.wav").write_bytes(b"x")
+            (d / name).write_text("import sys\nfrom faster_whisper import WhisperModel\n"
+                                  "m = WhisperModel('large-v3', device='cuda', download_root='/nowhere', local_files_only=True)\n"
+                                  f"{use}\n", encoding="utf-8")
+            full = {**os.environ, "PYTHONPATH": os.pathsep.join([str(SCRIPTS / "film_mac_site"), str(d)]),
+                    "PATH": f"{d}{os.pathsep}{os.environ['PATH']}", "MEDIA_KIT_FILM_MAC": "1", "MEDIA_KIT_SCRIPTS": str(SCRIPTS),
+                    "WHISPERX_PYTHON": str(wx), **env}
+            for key in ("FILM_MAC_ASR", "FILM_MAC_WHISPER", "FILM_MAC_WHISPER_DEVICE", "FILM_MAC_ASR_LOG"):
+                full.pop(key, None)
+            r = subprocess.run([sys.executable, str(d / name), str(d / "a.wav")], env=full, capture_output=True, text=True,
+                               stdin=subprocess.DEVNULL)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return r.stdout.split()
+
+    def test_by_design_and_after_a_fallback(self):
+        self.assertEqual(self.run_tool("pron_guard.py", "print(m.made[1].get('local_files_only'), 'download_root' in m.made[1])"),
+                         ["True", "False"])
+        self.assertEqual(self.run_tool("stt.py", "m.transcribe(sys.argv[1], language='zh')\n"
+                                                 "print(m._local.made[1].get('local_files_only'))"), ["True"])
+
+
+class VcSwapWarnsOnce(unittest.TestCase):
+    def test_unknown_film_mac_asr_once(self):
+        with mock.patch.dict(os.environ, {"FILM_MAC_ASR": "faster_whisper"}), \
+                mock.patch.object(vc_swap_mac, "ASR_WARNED", set(), create=True), \
+                mock.patch.object(vc_swap_mac, "whisperx_client", return_value=None):
+            os.environ.pop("FILM_MAC_ASR_LOG", None)
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                for _ in range(3):
+                    vc_swap_mac.asr_model(lambda: NS(transcribe=lambda *a, **k: ([], None)))
+        self.assertEqual(err.getvalue().count("[asr] warning: FILM_MAC_ASR=faster_whisper"), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_REVIEW2_FIXES_20261219_PY_FE73163ADA
+
+# media-asset-kit/tests/test_review3_fixes_20261219.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_review3_fixes_20261219.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_review3_fixes_20261219.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_REVIEW3_FIXES_20261219_PY_F906D2A633'
+"""Regression tests for the third (last) independent review of 2026-12-19 (media-asset-kit 0.29.3):
+- paid upstream tools (img25.py, sd25_shot.py, kie_suno.py, suno_replace.py) are refused by film_mac.py tool and by
+  h3_upstream.py; vc_swap.py is refused by tool (vc_swap_mac.py runs it on this Mac);
+- vc_swap_mac's "read right" test normalises both sides as upstream's breezyvoice_pick.norm does; takes use --seed k;
+  the job's child drops film_mac's start-up variables and its own re-run marker;
+- a cut without review archives no stale self-review; vocal_bed: every STOP writes the report, stem pairs, --fade 0;
+- homes: relative and empty variables; film_mac: child failures are STOP 1, no upstream copy is a STOP;
+- voice-design single clip needs text; layout_sheet sorts naturally; docs say what the code does."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import wave
+from pathlib import Path
+from types import SimpleNamespace as NS
+from unittest import mock
+
+TESTS = Path(__file__).resolve().parent
+SCRIPTS = TESTS.parent / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import film_mac  # noqa: E402
+import film_mac_qa as qa  # noqa: E402
+import h3_local  # noqa: E402
+import h3_upstream  # noqa: E402
+import media_kit  # noqa: E402
+import vc_swap_mac  # noqa: E402
+
+try:
+    import numpy  # noqa: F401
+    HAVE_NUMPY = True
+except ImportError:
+    HAVE_NUMPY = False
+
+
+def quiet(fn, *a, **k):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        code = fn(*a, **k)
+    return code, out.getvalue()
+
+
+class PaidToolsAreRefused(unittest.TestCase):
+    """Bug 1 (and the suggestion about vc_swap.py)."""
+
+    def test_film_mac_tool_refusal(self):
+        for name in ("sd25_shot.py", "SD25_Shot.py", "img25.py", "kie_suno.py", "suno_replace.py"):
+            why = film_mac.tool_refusal("film", {name})
+            self.assertIsNotNone(why, name)
+        self.assertIn("kie_video.py", film_mac.tool_refusal("film", {"sd25_shot.py"}))
+        self.assertIn("vc_swap_mac.py", film_mac.tool_refusal("film", {"vc_swap.py"}))
+        self.assertIsNone(film_mac.tool_refusal("film", {"vc_swap_mac.py"}))
+
+    def test_film_mac_tool_stops_before_anything_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "film"
+            folder.mkdir()
+            (folder / "film.json").write_text("{}", encoding="utf-8")
+            args = NS(folder=str(folder), script="sd25_shot.py", rest=["submit", "spec.json"], engines="codex", py="voice",
+                      comfy=False, allow_edge_tts=False)
+            with mock.patch.object(film_mac, "build_env") as build, mock.patch.object(film_mac.subprocess, "call") as call:
+                code, out = quiet(film_mac.cmd_tool, args, Path(tmp) / "home")
+            self.assertEqual(code, 2)
+            self.assertIn("STOP", out)
+            build.assert_not_called()
+            call.assert_not_called()
+
+    def test_h3_upstream_stops(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            py = home / "h3" / "venv" / "bin" / "python"
+            py.parent.mkdir(parents=True)
+            py.symlink_to(Path(sys.executable).resolve())
+            tools = home / "h3" / "upstream" / "tools"
+            tools.mkdir(parents=True)
+            for n in ("img25.py", "sd25_shot.py"):
+                (tools / n).write_text("raise SystemExit('PAID RAN')\n", encoding="utf-8")
+            for arg in ("img25", "sd25_shot", "sd25_shot.py", "IMG25.py"):
+                with mock.patch.object(h3_upstream.h3_local, "default_home", return_value=home), \
+                        mock.patch.object(sys, "prefix", str(home / "h3" / "venv")), \
+                        mock.patch.object(sys, "argv", ["h3_upstream.py", arg, "submit"]), \
+                        mock.patch.object(h3_upstream.h3_local, "server_up", return_value=True), \
+                        mock.patch.object(h3_upstream.runpy, "run_path", side_effect=AssertionError("paid tool ran")):
+                    code, out = quiet(h3_upstream.main)
+                self.assertEqual(code, 2, arg)
+                self.assertIn("STOP", out)
+
+
+class MingNormalisesLikeUpstream(unittest.TestCase):
+    """Bug 2 (and the suggestion: each take is made with --seed k)."""
+
+    def pick(self, text, heard):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            ref = work / "ref.wav"
+            ref.write_bytes(b"r")
+            made = []
+
+            def make(t, r, rt, cand):
+                made.append(int(cand.stem.rsplit("_s", 1)[1]))
+                cand.write_bytes(b"take")
+
+            class Asr:
+                def transcribe(self, path, **_k):
+                    return [NS(text=heard)], None
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    got = vc_swap_mac.pick_ming_takes(work, [("swap1", text)], ref, "參考音的另一句話。", Asr(),
+                                                      lambda s: s, lambda p: 3.0, make)
+                return "used", made
+            except SystemExit:
+                return "stop", made
+
+    def test_numbers_and_bopomofo_tags_and_latin_letters(self):
+        self.assertEqual(self.pick("第3點。", "第三點"), ("used", [1]))
+        self.assertEqual(self.pick("第三點。", "第3點"), ("used", [1]))
+        self.assertEqual(self.pick("連假[:ㄐㄧㄚ4]到了。", "連假到了"), ("used", [1]))
+        self.assertEqual(self.pick("我要看MV。", "我要看"), ("stop", list(range(1, 9))))
+        self.assertEqual(self.pick("我要看MV。", "我要看mv"), ("used", [1]))
+
+    def test_each_take_is_made_with_its_seed(self):
+        with mock.patch.object(vc_swap_mac.subprocess, "run") as run:
+            vc_swap_mac.ming_take("交上來", Path("/x/ref.wav"), "參考", Path("/w/ming/cand/swap1_0123456789_s3.wav"))
+        cmd = run.call_args.args[0]
+        self.assertEqual(cmd[cmd.index("--seed") + 1], "3")
+        self.assertEqual(cmd[cmd.index("--out") + 1], "/w/ming/cand/swap1_0123456789_s3.wav")
+
+    def test_norm_matches_upstream_rules(self):
+        self.assertEqual(vc_swap_mac.norm("第12[:ㄉㄧ4]點，ok！105"), "第十二點OK一百零五")
+
+
+def python_with_pypinyin() -> str | None:
+    """This Python when it has pypinyin, else the vcswap venv's (the job's own Python), else None."""
+    try:
+        import pypinyin  # noqa: F401
+        return sys.executable
+    except ImportError:
+        pass
+    py = vc_swap_mac.default_home() / "vcswap" / "venv" / "bin" / "python"
+    if py.exists():
+        r = subprocess.run([str(py), "-I", "-c", "import pypinyin"], capture_output=True, stdin=subprocess.DEVNULL)
+        if r.returncode == 0:
+            return str(py)
+    return None
+
+
+class PinyinCheckRunsWherePypinyinIs(unittest.TestCase):
+    """Suggestion: the pinyin comparison is tested in a Python that has pypinyin (the vcswap venv when this one has none)."""
+
+    def test_same_reading_with_pinyin(self):
+        py = python_with_pypinyin()
+        if py is None:
+            self.skipTest("no Python with pypinyin here (neither this one nor the vcswap venv)")
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import vc_swap_mac as v; "
+                "assert v.same_reading(v.norm('作业'), v.norm('做业')); "
+                "assert not v.same_reading(v.norm('交上来'), v.norm('叫上来')); "
+                "assert v.same_reading(v.norm('第3点'), v.norm('第三點'.replace('點', '点'))); print('ok')")
+        r = subprocess.run([py, "-I", "-B", "-c", code, str(SCRIPTS)], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL)   # -B: no __pycache__ in the skill's scripts folder
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "ok"), r.stderr)
+
+
+class VcSwapChildEnvironment(unittest.TestCase):
+    """Bug 12 (film_mac's variables) and the suggestion about the re-run marker."""
+
+    def test_the_job_drops_film_mac_and_marker_variables(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            py = home / "vcswap" / "venv" / "bin" / "python"
+            py.parent.mkdir(parents=True)
+            py.symlink_to(Path(sys.executable).resolve())
+            (home / "h3" / "upstream" / "tools").mkdir(parents=True)
+            (home / "h3" / "upstream" / "tools" / "vc_swap.py").write_text("", encoding="utf-8")
+            seen = {}
+
+            def started(_home):
+                seen.update({k: os.environ.get(k) for k in ("PYTHONPATH", "MEDIA_KIT_FILM_MAC", "MEDIA_KIT_VCSWAP_CHILD")})
+                raise RuntimeError("started")
+            env = {"PYTHONPATH": os.pathsep.join([str(SCRIPTS / "film_mac_site"), "/other/lib"]), "MEDIA_KIT_FILM_MAC": "1",
+                   "MEDIA_KIT_VCSWAP_CHILD": "1"}
+            with mock.patch.dict(os.environ, env), mock.patch.object(vc_swap_mac, "default_home", return_value=home), \
+                    mock.patch.object(sys, "prefix", str(home / "vcswap" / "venv")), \
+                    mock.patch.object(sys, "flags", NS(isolated=1)), \
+                    mock.patch.object(sys, "argv", ["vc_swap_mac.py", "job.json"]), \
+                    mock.patch.object(vc_swap_mac, "ai_root", side_effect=started):
+                with self.assertRaises(RuntimeError):
+                    vc_swap_mac.main()
+            self.assertEqual(seen, {"PYTHONPATH": "/other/lib", "MEDIA_KIT_FILM_MAC": None, "MEDIA_KIT_VCSWAP_CHILD": None})
+
+    def test_h3_child_marker_is_dropped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            py = home / "h3" / "venv" / "bin" / "python"
+            py.parent.mkdir(parents=True)
+            py.symlink_to(Path(sys.executable).resolve())
+            (home / "h3" / "upstream" / "tools").mkdir(parents=True)
+            with mock.patch.dict(os.environ, {"MEDIA_KIT_H3_CHILD": "1"}), \
+                    mock.patch.object(h3_upstream.h3_local, "default_home", return_value=home), \
+                    mock.patch.object(sys, "prefix", str(home / "h3" / "venv")), \
+                    mock.patch.object(sys, "argv", ["h3_upstream.py", "--list"]):
+                quiet(h3_upstream.main)
+                self.assertNotIn("MEDIA_KIT_H3_CHILD", os.environ)
+
+
+class CutWithoutReview(unittest.TestCase):
+    """Bug 3."""
+
+    def test_no_stale_reports_are_archived(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            tpl = home / "h3" / "upstream" / "pipeline" / "template_local"
+            tpl.mkdir(parents=True)
+            (tpl / "make_film.py").write_text("", encoding="utf-8")
+            folder = root / "film"
+            (folder / "out" / "cut").mkdir(parents=True)
+            (folder / "out" / "review" / "qa").mkdir(parents=True)
+            (folder / "film.json").write_text(json.dumps({"shots": []}), encoding="utf-8")
+            (folder / "out" / "review" / "qa" / "cut.md").write_text("OLD CUT (version A)\n", encoding="utf-8")
+
+            def make_film(cmd, *a, **k):
+                (folder / "out" / "cut" / "film_1080p.mp4").write_bytes(b"NEW CUT (version B)")
+                return 0
+            args = NS(folder=str(folder), stages=["cut"], engines="codex", h3_size=None, keep_server=False,
+                      allow_preview_clips=True, through_gates=False, ver=None, allow_img25=False, allow_edge_tts=False)
+            with mock.patch.object(film_mac, "missing_for", return_value={}), mock.patch.object(film_mac, "refresh_scripts"), \
+                    mock.patch.object(film_mac, "mac_json", return_value=folder / "film_mac.json"), \
+                    mock.patch.object(film_mac, "build_env", return_value={"PY_H3": "py", "PY_VOICE": "py", "AI_TOOLS": "/x"}), \
+                    mock.patch.object(film_mac.h3_local, "server_up", return_value=True), \
+                    mock.patch.object(film_mac.subprocess, "call", side_effect=make_film), \
+                    mock.patch.object(film_mac.qa, "run_gate", side_effect=AssertionError("self-check ran")):
+                code, out = quiet(film_mac.cmd_run, args, home)
+            self.assertEqual(code, 0)
+            v1 = folder / "out" / "versions" / "v1"
+            self.assertEqual((v1 / "film_1080p.mp4").read_bytes(), b"NEW CUT (version B)")
+            self.assertFalse((v1 / "qa").exists())
+            self.assertIn("自審沒跑", out)
+            self.assertNotIn("自審結果在", out)
+
+
+class Homes(unittest.TestCase):
+    """Bugs 7 and 8."""
+
+    def test_relative_home_for_h3(self):
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                with mock.patch.dict(os.environ, {"MEDIA_KIT_HOME": "rel/home"}):
+                    self.assertEqual(h3_local.default_home(), (Path(tmp) / "rel" / "home").resolve())
+                root = Path("rel") / "h3"
+                root.mkdir(parents=True)
+                with mock.patch.object(h3_local.subprocess, "Popen") as popen, \
+                        mock.patch.object(h3_local, "server_up", return_value=True):
+                    h3_local.start_server(root)
+                cmd, kw = popen.call_args.args[0], popen.call_args.kwargs
+                kw["stdout"].close()   # the server log start_server opened for the (mocked) ComfyUI
+                self.assertTrue(Path(cmd[0]).is_absolute() and Path(cmd[1]).is_absolute(), cmd)
+                self.assertTrue(Path(kw["cwd"]).is_absolute())
+            finally:
+                os.chdir(cwd)
+
+    def test_empty_agent_data_home_means_not_set(self):
+        for value in ("", "   "):
+            env = {"AGENT_DATA_HOME": value}
+            with mock.patch.dict(os.environ, env):
+                os.environ.pop("MEDIA_KIT_HOME", None)
+                want = media_kit.default_home().expanduser().resolve()
+                for mod in (film_mac, vc_swap_mac, h3_local):
+                    self.assertEqual(mod.default_home(), want, (mod.__name__, value))
+
+
+class ChildFailuresAreStops(unittest.TestCase):
+    """Bug 9."""
+
+    def tool(self, code_back):
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            folder, tools = t / "film", t / "tools"
+            folder.mkdir()
+            tools.mkdir()
+            (folder / "film.json").write_text("{}", encoding="utf-8")
+            (tools / "clipcheck.py").write_text("", encoding="utf-8")
+            args = NS(folder=str(folder), script="clipcheck.py", rest=[], engines="codex", py="voice", comfy=False,
+                      allow_edge_tts=False)
+            env = {"AI_TOOLS": str(tools), "PY_VOICE": "python3", "PY_H3": "python3"}
+            with mock.patch.object(film_mac, "build_env", return_value=env), \
+                    mock.patch.object(film_mac, "mac_json", return_value=folder / "film_mac.json"), \
+                    mock.patch.object(film_mac.subprocess, "call", return_value=code_back):
+                return quiet(film_mac.cmd_tool, args, t / "home")
+
+    def test_tool(self):
+        self.assertEqual(self.tool(0)[0], 0)
+        code, out = self.tool(3)
+        self.assertEqual(code, 1)
+        self.assertIn("STOP", out)
+        self.assertIn("結束代碼 3", out)
+        code, out = self.tool(-9)
+        self.assertEqual(code, 1)
+        self.assertIn("訊號 9", out)
+
+    def test_run_make_film_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            tpl = home / "h3" / "upstream" / "pipeline" / "template_local"
+            tpl.mkdir(parents=True)
+            (tpl / "make_film.py").write_text("", encoding="utf-8")
+            folder = root / "film"
+            folder.mkdir()
+            (folder / "film.json").write_text(json.dumps({"shots": []}), encoding="utf-8")
+            args = NS(folder=str(folder), stages=["voices"], engines="codex", h3_size=None, keep_server=False,
+                      allow_preview_clips=True, through_gates=False, ver=None, allow_img25=False, allow_edge_tts=False)
+            with mock.patch.object(film_mac, "missing_for", return_value={}), mock.patch.object(film_mac, "refresh_scripts"), \
+                    mock.patch.object(film_mac, "voice_reply_error", return_value=None), \
+                    mock.patch.object(film_mac, "mac_json", return_value=folder / "film_mac.json"), \
+                    mock.patch.object(film_mac, "build_env", return_value={"PY_H3": "py", "PY_VOICE": "py", "AI_TOOLS": "/x"}), \
+                    mock.patch.object(film_mac.h3_local, "server_up", return_value=True), \
+                    mock.patch.object(film_mac.subprocess, "call", return_value=2):
+                code, out = quiet(film_mac.cmd_run, args, home)
+            self.assertEqual(code, 1)
+            self.assertIn("STOP", out)
+            self.assertIn("結束代碼 2", out)
+
+
+class NoUpstreamCopy(unittest.TestCase):
+    """Bug 10."""
+
+    def test_qa_and_tool_stop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            folder = t / "film"
+            folder.mkdir()
+            (folder / "film.json").write_text("{}", encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as stop:
+                film_mac.cmd_qa(NS(folder=str(folder), gate="cut", check_only=True), t / "home")
+            self.assertEqual(stop.exception.code, 1)
+            self.assertIn("install h3local", out.getvalue())
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as stop:
+                film_mac.cmd_tool(NS(folder=str(folder), script="clipcheck.py", rest=[], engines="codex", py="voice",
+                                     comfy=False, allow_edge_tts=False), t / "home")
+            self.assertEqual(stop.exception.code, 1)
+            self.assertIn("install h3local", out.getvalue())
+
+
+class VoiceDesignSingleClipText(unittest.TestCase):
+    """Bug 11."""
+
+    def test_blank_text_stops(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            py = media_kit.venv_python(home / "mlx-audio" / "venv")
+            py.parent.mkdir(parents=True)
+            py.write_text("", encoding="utf-8")
+            (home / "breeze-tts2" / "model").mkdir(parents=True)
+            (home / "breeze-tts2" / "model" / "config.json").write_text("{}", encoding="utf-8")
+            for text in ("   ", "\u3000", "\n"):
+                with mock.patch.object(media_kit, "apple_silicon", return_value=True), \
+                        mock.patch.object(media_kit, "ace_health", return_value=None), \
+                        mock.patch.object(media_kit.tempfile, "mkdtemp", side_effect=AssertionError("temp folder made")), \
+                        mock.patch.object(media_kit.subprocess, "run", side_effect=AssertionError("model started")):
+                    code, out = quiet(media_kit.voice_design, home, description="A young Taiwanese woman in her 20s",
+                                      text=text, out=str(root / "v.wav"))
+                self.assertEqual(code, 2, repr(text))
+
+
+class LayoutSheetOrder(unittest.TestCase):
+    """Suggestion: natural sort."""
+
+    def test_natural_order(self):
+        import layout_sheet
+        names = ["s10.png", "s2.png", "S1.png", "s1b.png"]
+        self.assertEqual(sorted(names, key=lambda n: layout_sheet.natural_key(Path(n))),
+                         ["S1.png", "s1b.png", "s2.png", "s10.png"])
+
+
+class DocsSayWhatTheCodeDoes(unittest.TestCase):
+    """Bug 12."""
+
+    def test_docs(self):
+        import layout_sheet
+        self.assertNotIn("four takes, the one whose transcript matches best", vc_swap_mac.__doc__.replace("\n    ", " "))
+        self.assertIn("up to eight takes", vc_swap_mac.__doc__.replace("\n    ", " "))
+        self.assertIn("2 without Pillow", layout_sheet.__doc__.replace("\n", " "))
+        self.assertIn("film_mac.json", film_mac.qa_script.__doc__)
+        doc = (SCRIPTS.parent / "references" / "film-mac.md").read_text(encoding="utf-8")
+        self.assertIn("MEDIA_KIT_FILM_MAC", doc.split("## 聽寫：WhisperX 與 faster-whisper")[1].split("\n\n")[1])
+
+
+@unittest.skipUnless(HAVE_NUMPY and shutil.which("ffmpeg"), "needs numpy and ffmpeg")
+class VocalBedStops(unittest.TestCase):
+    """Bugs 4, 5 and 6."""
+
+    def wav(self, path: Path, amp: int, freq: float = 0.0, secs: float = 1.0) -> None:
+        import math
+        with wave.open(str(path), "wb") as w:
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(48000)
+            n = int(48000 * secs)
+            frames = bytearray()
+            for i in range(n):
+                v = int(amp * math.sin(2 * math.pi * freq * i / 48000)) if freq else amp
+                frames += v.to_bytes(2, "little", signed=True) * 2
+            w.writeframes(bytes(frames))
+
+    def bed(self, *argv):
+        return subprocess.run([sys.executable, str(SCRIPTS / "vocal_bed.py"), *map(str, argv)], capture_output=True,
+                              text=True, stdin=subprocess.DEVNULL)
+
+    def test_every_stop_writes_the_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            self.wav(d / "x (Instrumental).wav", 3000, 220)
+            self.wav(d / "x (Vocals).wav", 1000, 440)
+            self.wav(d / "other.wav", 3000, 330)
+            (d / "bed.wav").write_bytes(b"an older bed")
+            r = self.bed("--stems", d, "--out", d / "bed.wav", "--source", d / "other.wav")   # correlation too low
+            self.assertNotEqual(r.returncode, 0)
+            rep = json.loads((d / "bed.wav.json").read_text(encoding="utf-8"))
+            self.assertIn("do not add back up", rep["stopped"])
+            self.assertIn("older", rep["stopped"])
+            self.assertEqual((d / "bed.wav").read_bytes(), b"an older bed")
+            (d / "bed.wav.json").unlink()
+            (d / "broken (Instrumental).wav").write_bytes(b"not audio")   # ffmpeg fails
+            r = self.bed("--instrumental", d / "broken (Instrumental).wav", "--vocals", d / "x (Vocals).wav", "--out",
+                         d / "bed.wav")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("STOP", r.stderr)
+            self.assertIn("stopped", json.loads((d / "bed.wav.json").read_text(encoding="utf-8")))
+
+    def test_stem_pairs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            for song, f in (("a_", 220), ("b_", 330)):
+                self.wav(d / f"{song}(Instrumental)_m.wav", 3000, f)
+                self.wav(d / f"{song}(Vocals)_m.wav", 0)
+            r = self.bed("--stems", d, "--out", d / "bed.wav")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("--instrumental", r.stderr)
+            self.assertFalse((d / "bed.wav").exists())
+            r = self.bed("--stems", d, "--instrumental", d / "b_(Instrumental)_m.wav", "--vocals", d / "b_(Vocals)_m.wav",
+                         "--out", d / "bed.wav")
+            self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_fade_zero_is_a_hard_cut(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            self.wav(d / "x (Instrumental).wav", 3000, 220)
+            self.wav(d / "x (Vocals).wav", 1000, 440)
+            r = self.bed("--stems", d, "--out", d / "bed.wav", "--keep", "0.2-0.6", "--fade", "0")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue((d / "bed.wav").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_REVIEW3_FIXES_20261219_PY_F906D2A633
+
+# media-asset-kit/tests/test_review_fixes_20261219.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_review_fixes_20261219.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_review_fixes_20261219.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_REVIEW_FIXES_20261219_PY_732D0BD56E'
+"""Regression tests for the independent review of the 2026-12-19 self-check (media-asset-kit 0.29.1):
+- a whisperx_client.py that cannot be loaded (not yet downloaded from the cloud drive, a syntax error) falls back to
+  faster-whisper with the reason, in film_mac_site and in vc_swap_mac.py, instead of crashing the upstream tool;
+- asr.log: one line per entry (pid, no raw line breaks), "engine=whisperx" only once WhisperX has heard something,
+  faster-whisper's model and device, run/qa marks so the reports show this run and the film so far, fallback lines
+  never cut, back-ticks that cannot break the report;
+- FILM_MAC_WHISPER="" means "not set" everywhere; an unknown FILM_MAC_ASR is warned about; film_mac `tool` outside a
+  film folder never inherits another film's FILM_MAC_ASR_LOG;
+- voice-design --film stops on an empty or missing `chars` and on bad `seeds`;
+- vc_swap_mac.py exits 2 on a wrong argument count; vocal_bed.py reports the peak in dBFS and writes its report when it
+  stops."""
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+import wave
+from pathlib import Path
+from types import SimpleNamespace as NS
+from unittest import mock
+
+TESTS = Path(__file__).resolve().parent
+SCRIPTS = TESTS.parent / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import film_mac  # noqa: E402
+import film_mac_qa as qa  # noqa: E402
+import media_kit  # noqa: E402
+import vc_swap_mac  # noqa: E402
+
+try:
+    import numpy  # noqa: F401
+    HAVE_NUMPY = True
+except ImportError:
+    HAVE_NUMPY = False
+
+ENV_KEYS = ("FILM_MAC_ASR", "FILM_MAC_WHISPER", "FILM_MAC_WHISPER_DEVICE", "WHISPERX_PYTHON", "FILM_MAC_ASR_LOG")
+LINE = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d pid=\d+ \S+ \[(asr|film_mac)\] ")
+
+# faster-whisper stand-in: refuses an empty model name (as the real one does) and Metal when asked to
+FAKE_FW = """
+    import sys
+    from types import SimpleNamespace as NS
+    class WhisperModel:
+        def __init__(self, *a, **k):
+            if a and a[0] == "":
+                raise ValueError("model name is empty")
+            if k.get("device") == "mps":
+                raise ValueError("unsupported device mps")
+            self.made = (a, k)
+        def transcribe(self, audio, *a, **k): return [NS(text="fw")], None
+"""
+FAKE_STABLE = """
+    from faster_whisper import WhisperModel
+    def load_faster_whisper(name, **k): return WhisperModel(name, **k)
+"""
+# WhisperX worker stand-ins: OK answers every request; FAIL starts but fails every one; ONCE answers the first only;
+# MULTILINE fails with an error that spans lines
+WORKERS = {
+    "ok": "{'id': rid, 'language': 'zh', 'duration': 1.0, 'segments': [{'start': 0, 'end': 1, 'text': 'wx', 'avg_logprob': None}]}",
+    "fail": "{'id': rid, 'error': 'RuntimeError: MPS backend out of memory'}",
+    "once": "({'id': rid, 'language': 'zh', 'duration': 1.0, 'segments': [{'start': 0, 'end': 1, 'text': 'wx', "
+            "'avg_logprob': None}]} if rid == 1 else {'id': rid, 'error': 'RuntimeError: second one failed'})",
+    "multiline": "{'id': rid, 'error': 'RuntimeError: Failed to load audio: ffmpeg\\n  built with clang\\r\\n/x/a.wav: "
+                 "Invalid data found when processing input'}",
+}
+WORKER = """
+    import json, sys
+    print(json.dumps({{"ready": True, "device": sys.argv[-1], "version": "t"}}), flush=True)
+    for line in sys.stdin:
+        rid = json.loads(line)["id"]
+        print(json.dumps({answer}), flush=True)
+"""
+USE = "print(m.transcribe(sys.argv[1], language='zh')[0][0].text, m.__class__.__module__)"
+USE_TWICE = "m.transcribe(sys.argv[1], language='zh')\n" + USE
+
+
+def load_site():
+    """film_mac_site/sitecustomize.py as a plain module (MEDIA_KIT_FILM_MAC off: its start-up hooks stay off)."""
+    spec = importlib.util.spec_from_file_location("film_mac_site_under_test", SCRIPTS / "film_mac_site" / "sitecustomize.py")
+    module = importlib.util.module_from_spec(spec)
+    with mock.patch.dict(os.environ, {"MEDIA_KIT_FILM_MAC": "0"}):
+        spec.loader.exec_module(module)
+    return module
+
+
+def broken_skills(root: Path, body: str) -> Path:
+    """A skills folder whose video-processing-automation has a whisperx_client.py that cannot be used; returns the
+    media-asset-kit scripts folder next to it."""
+    scripts = root / "skills" / "media-asset-kit" / "scripts"
+    scripts.mkdir(parents=True)
+    vpa = root / "skills" / "video-processing-automation" / "scripts"
+    vpa.mkdir(parents=True)
+    (vpa / "whisperx_client.py").write_text(body, encoding="utf-8")
+    return scripts
+
+
+BROKEN_CLIENTS = {"syntax": "def broken(:\n", "not-downloaded": "raise OSError(11, 'Resource deadlock avoided')\n",
+                  "no-class": "x = 1\n"}
+
+
+class SiteRun(unittest.TestCase):
+    """Runs a stand-in upstream tool with film_mac_site on PYTHONPATH, as film_mac does."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        for name, text in (("faster_whisper.py", FAKE_FW), ("stable_whisper.py", FAKE_STABLE)):
+            (self.dir / name).write_text(textwrap.dedent(text), encoding="utf-8")
+        for name, answer in WORKERS.items():
+            (self.dir / f"worker_{name}.py").write_text(textwrap.dedent(WORKER.format(answer=answer)), encoding="utf-8")
+            python = self.dir / f"wx-{name}"
+            python.write_text(f'#!/bin/sh\nshift\nexec "{sys.executable}" "{self.dir}/worker_{name}.py" "$@"\n',
+                              encoding="utf-8")
+            python.chmod(0o755)
+        (self.dir / "numpy.py").write_text("float32 = 0\ndef frombuffer(*a):\n    class A:\n        def copy(self): return self\n"
+                                           "    return A()\n", encoding="utf-8")
+        (self.dir / "ffmpeg").write_text("#!/bin/sh\n", encoding="utf-8")
+        (self.dir / "ffmpeg").chmod(0o755)
+        (self.dir / "a.wav").write_bytes(b"x")
+        self.log = self.dir / "film" / "out" / "review" / "qa" / "asr.log"
+
+    def run_tool(self, name, make="from faster_whisper import WhisperModel\nm = WhisperModel('large-v3', device='cuda')",
+                 use=USE, worker="ok", log=True, **env):
+        (self.dir / name).write_text(f"import sys\n{make}\n{use}\n", encoding="utf-8")
+        full = {**os.environ, "PYTHONPATH": os.pathsep.join([str(SCRIPTS / "film_mac_site"), str(self.dir)]),
+                "PATH": f"{self.dir}{os.pathsep}{os.environ['PATH']}", "MEDIA_KIT_FILM_MAC": "1",
+                "MEDIA_KIT_SCRIPTS": str(SCRIPTS), "WHISPERX_PYTHON": str(self.dir / f"wx-{worker}")}
+        for key in ENV_KEYS[:3] + ("FILM_MAC_ASR_LOG",):
+            full.pop(key, None)
+        if log:
+            full["FILM_MAC_ASR_LOG"] = str(self.log)
+        full.update(env)
+        result = subprocess.run([sys.executable, str(self.dir / name), str(self.dir / "a.wav")], env=full,
+                                capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.split(), result.stderr
+
+    def log_lines(self):
+        return self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
+
+    def film_folder(self):
+        return self.dir / "film"
+
+
+class Bug1ClientThatCannotLoad(SiteRun):
+    def test_film_mac_site_falls_back_with_the_reason(self):
+        for case, body in BROKEN_CLIENTS.items():
+            with self.subTest(case=case):
+                root = self.dir / case
+                scripts = broken_skills(root, body)
+                (text, _), err = self.run_tool("stt.py", MEDIA_KIT_SCRIPTS=str(scripts))
+                self.assertEqual(text, "fw", err)
+                want = ("[asr] fallback=faster-whisper reason=whisperx_client-unusable" if case == "no-class" else
+                        "[asr] fallback=faster-whisper reason=whisperx_client-load-failed")
+                self.assertIn(want, err)
+                self.assertTrue(any(want in l for l in self.log_lines()), self.log_lines())
+
+    def test_vc_swap_mac_falls_back_with_the_reason(self):
+        for case, body in BROKEN_CLIENTS.items():
+            with self.subTest(case=case):
+                scripts = broken_skills(self.dir / f"vc-{case}", body)
+                real_path = [p for p in sys.path if "video-processing-automation" not in p]
+                err = io.StringIO()
+                with mock.patch.object(vc_swap_mac, "HERE", scripts), mock.patch.object(sys, "path", real_path), \
+                        mock.patch.dict(sys.modules), mock.patch.dict(os.environ, {"WHISPERX_PYTHON": "/usr/bin/false"}), \
+                        contextlib.redirect_stderr(err):
+                    sys.modules.pop("whisperx_client", None)
+                    for key in ("FILM_MAC_ASR", "FILM_MAC_WHISPER", "FILM_MAC_ASR_LOG"):
+                        os.environ.pop(key, None)
+                    model = vc_swap_mac.asr_model(FakeLocal)
+                    text = model.transcribe("a.wav", language="zh")[0][0].text
+                self.assertEqual(text, "fw")
+                want = "whisperx_client-unusable" if case == "no-class" else "whisperx_client-load-failed"
+                self.assertIn(f"[asr] fallback=faster-whisper reason={want}", err.getvalue())
+
+
+class Bug4WhisperXCountedOnlyWhenItHeard(SiteRun):
+    def test_every_whisperx_attempt_failed(self):
+        (text, _), err = self.run_tool("stt.py", worker="fail")
+        self.assertEqual(text, "fw")
+        lines = self.log_lines()
+        self.assertFalse(any("engine=whisperx" in l for l in lines), lines)
+        self.assertTrue(any("fallback=faster-whisper reason=whisperx-transcribe-failed: RuntimeError: MPS backend out of memory"
+                            in l for l in lines), lines)
+        counts, _ = qa.asr_engines(self.film_folder())
+        self.assertEqual((counts["whisperx"], counts["fallback"]), (0, 1))
+
+    def test_whisperx_heard_once_then_failed(self):
+        (text, _), _err = self.run_tool("stt.py", use=USE_TWICE, worker="once")
+        self.assertEqual(text, "fw")
+        lines = self.log_lines()
+        at = [i for i, l in enumerate(lines) if "engine=whisperx" in l]
+        fb = [i for i, l in enumerate(lines) if "fallback=" in l]
+        self.assertEqual((len(at), len(fb)), (1, 1), lines)
+        self.assertLess(at[0], fb[0])
+        counts, _ = qa.asr_engines(self.film_folder())
+        self.assertEqual((counts["whisperx"], counts["fallback"]), (1, 1))
+
+
+class Bug6OneLinePerEntry(SiteRun):
+    def test_a_multi_line_reason_stays_on_one_line(self):
+        self.run_tool("review.py", worker="multiline")
+        lines = self.log_lines()
+        self.assertTrue(lines)
+        for line in lines:
+            self.assertRegex(line, LINE)
+        fallback = next(l for l in lines if "fallback=" in l)
+        self.assertIn(" ⏎ ", fallback)
+        self.assertIn("Invalid data found", fallback)
+
+
+class Bug7EmptyWhisperModelName(SiteRun):
+    def test_empty_film_mac_whisper_is_not_set(self):
+        (text, _), _err = self.run_tool("stt.py", worker="fail", FILM_MAC_WHISPER="")
+        self.assertEqual(text, "fw")
+        self.assertTrue(any("faster-whisper model=mobiuslabsgmbh/faster-whisper-large-v3-turbo" in l
+                            for l in self.log_lines()), self.log_lines())
+
+
+class SuggestionsInTheStartUpPatch(SiteRun):
+    def test_pid_model_and_device_are_logged(self):
+        self.run_tool("pron_guard.py")
+        lines = self.log_lines()
+        for line in lines:
+            self.assertRegex(line, LINE)
+        self.assertTrue(any("pron_guard.py [asr] engine=faster-whisper reason=pron_guard.py-needs-faster-whisper" in l
+                            for l in lines), lines)
+        self.assertTrue(any("[asr] faster-whisper model=mobiuslabsgmbh/faster-whisper-large-v3-turbo device=cpu "
+                            "compute=int8" in l for l in lines), lines)
+
+    def test_metal_failure_is_logged(self):
+        _out, err = self.run_tool("pron_guard.py", FILM_MAC_WHISPER_DEVICE="mps")
+        lines = self.log_lines()
+        self.assertTrue(any("[asr] faster-whisper mps-unavailable" in l for l in lines), lines)
+        self.assertTrue(any("faster-whisper model=" in l and "device=cpu" in l for l in lines), lines)
+        self.assertIn("MPS unavailable", err)
+
+    def test_without_a_log_the_by_design_choice_is_printed(self):
+        _out, err = self.run_tool("pron_guard.py", log=False)
+        self.assertIn("[asr] engine=faster-whisper reason=pron_guard.py-needs-faster-whisper", err)
+        self.assertFalse(self.log.exists())
+
+    def test_unknown_film_mac_asr_is_warned_about(self):
+        (text, _), err = self.run_tool("stt.py", FILM_MAC_ASR="faster_whisper")
+        self.assertEqual(text, "wx")   # unchanged: WhisperX first
+        self.assertIn("[asr] warning: FILM_MAC_ASR=faster_whisper", err)
+        self.assertTrue(any("[asr] warning: FILM_MAC_ASR=faster_whisper" in l for l in self.log_lines()))
+
+
+class SuggestionNoteNeverFails(unittest.TestCase):
+    def test_closed_stderr_and_unwritable_log(self):
+        site = load_site()
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "qa" / "asr.log"
+            closed = io.StringIO()
+            closed.close()
+            with mock.patch.dict(os.environ, {"FILM_MAC_ASR_LOG": str(log)}), mock.patch.object(sys, "stderr", closed):
+                site._asr_note("[asr] fallback=faster-whisper reason=x")   # must not raise
+            self.assertIn("reason=x", log.read_text(encoding="utf-8"))
+            (Path(tmp) / "dir").mkdir()
+            with mock.patch.dict(os.environ, {"FILM_MAC_ASR_LOG": str(Path(tmp) / "dir")}), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                site._asr_note("[asr] engine=whisperx")
+                site._asr_log("[asr] engine=whisperx")
+
+
+class FakeLocal:
+    def transcribe(self, audio, *a, **k):
+        return [NS(text="fw")], None
+
+
+class VcSwapLogsToo(unittest.TestCase):
+    """Suggestion 4: vc_swap_mac.py writes the same asr.log lines when FILM_MAC_ASR_LOG is set."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        for name, answer in (("ok", WORKERS["ok"]), ("fail", WORKERS["fail"])):
+            (self.dir / f"worker_{name}.py").write_text(textwrap.dedent(WORKER.format(answer=answer)), encoding="utf-8")
+            python = self.dir / f"wx-{name}"
+            python.write_text(f'#!/bin/sh\nshift\nexec "{sys.executable}" "{self.dir}/worker_{name}.py" "$@"\n',
+                              encoding="utf-8")
+            python.chmod(0o755)
+        self.log = self.dir / "vc" / "out" / "review" / "qa" / "asr.log"
+        saved = {k: os.environ.get(k) for k in ENV_KEYS}
+        self.addCleanup(self.restore, saved)
+        for k in ENV_KEYS:
+            os.environ.pop(k, None)
+        os.environ["FILM_MAC_ASR_LOG"] = str(self.log)
+
+    def restore(self, saved):
+        client = sys.modules.get("whisperx_client")
+        if client is not None:
+            for worker in list(client._workers.values()):
+                worker.close()
+            client._workers.clear()
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def choose(self, **env):
+        os.environ.update(env)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            model = vc_swap_mac.asr_model(FakeLocal)
+            text = model.transcribe("a.wav", language="zh")[0][0].text
+        for k in env:
+            os.environ.pop(k)
+        return text, err.getvalue()
+
+    def lines(self):
+        return self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
+
+    def test_forced_and_missing_client(self):
+        self.choose(FILM_MAC_ASR="faster-whisper")
+        with mock.patch.object(vc_swap_mac, "whisperx_client", return_value=None):
+            self.choose()
+        lines = self.lines()
+        for line in lines:
+            self.assertRegex(line, LINE)
+        self.assertTrue(any("[asr] engine=faster-whisper reason=FILM_MAC_ASR=faster-whisper" in l for l in lines), lines)
+        self.assertTrue(any("[asr] fallback=faster-whisper reason=whisperx_client.py-missing" in l for l in lines), lines)
+
+    @unittest.skipUnless(vc_swap_mac.whisperx_client() is not None, "video-processing-automation is not next to this skill")
+    def test_whisperx_only_after_it_heard(self):
+        text, _ = self.choose(WHISPERX_PYTHON=str(self.dir / "wx-fail"))
+        self.assertEqual(text, "fw")
+        self.assertFalse(any("engine=whisperx" in l for l in self.lines()), self.lines())
+        self.restore({})   # a fresh worker for the next choice
+        text, _ = self.choose(WHISPERX_PYTHON=str(self.dir / "wx-ok"))
+        self.assertEqual(text, "wx")
+        self.assertTrue(any("[asr] engine=whisperx version=t" in l for l in self.lines()), self.lines())
+
+    def test_unknown_film_mac_asr_is_warned_about(self):
+        with mock.patch.object(vc_swap_mac, "whisperx_client", return_value=None):
+            _text, err = self.choose(FILM_MAC_ASR="faster_whisper")
+        self.assertIn("[asr] warning: FILM_MAC_ASR=faster_whisper", err)
+
+    def test_local_whisper_logs_model_and_device(self):
+        class Real:
+            def __init__(self, *a, **k):
+                if a and a[0] == "":
+                    raise ValueError("model name is empty")
+                if k.get("device") == "mps":
+                    raise ValueError("no metal here")
+                self.made = (a, k)
+        local = vc_swap_mac.local_whisper(Real)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            os.environ.update({"FILM_MAC_WHISPER": "", "FILM_MAC_WHISPER_DEVICE": "mps"})
+            model = local()
+        self.assertEqual(model.made, (("mobiuslabsgmbh/faster-whisper-large-v3-turbo",), {"device": "cpu", "compute_type": "int8"}))
+        lines = self.lines()
+        self.assertTrue(any("[asr] faster-whisper mps-unavailable" in l for l in lines), lines)
+        self.assertTrue(any("[asr] faster-whisper model=mobiuslabsgmbh/faster-whisper-large-v3-turbo device=cpu compute=int8"
+                            in l for l in lines), lines)
+
+
+class Bug9VcSwapArguments(unittest.TestCase):
+    def call(self, argv):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            py = home / "vcswap" / "venv" / "bin" / "python"
+            py.parent.mkdir(parents=True)
+            py.symlink_to(Path(sys.executable).resolve())   # "installed"
+            tools = home / "h3" / "upstream" / "tools"
+            tools.mkdir(parents=True)
+            (tools / "vc_swap.py").write_text("", encoding="utf-8")
+            out = io.StringIO()
+            # already running in that venv, isolated (second review: the venv is told by sys.prefix, not the interpreter)
+            with mock.patch.object(vc_swap_mac, "default_home", return_value=home), \
+                    mock.patch.object(sys, "prefix", str(home / "vcswap" / "venv")), \
+                    mock.patch.object(sys, "flags", NS(isolated=1)), \
+                    mock.patch.object(vc_swap_mac.subprocess, "call", side_effect=AssertionError("re-ran itself")), \
+                    mock.patch.object(sys, "argv", ["vc_swap_mac.py", *argv]), \
+                    mock.patch.object(vc_swap_mac, "ai_root", side_effect=AssertionError("started the job")), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                code = vc_swap_mac.main()
+        return code, out.getvalue()
+
+    def test_wrong_count_is_2_and_help_is_0(self):
+        self.assertEqual(self.call([])[0], 2)
+        self.assertEqual(self.call(["a.json", "b.json"])[0], 2)
+        code, text = self.call(["--help"])
+        self.assertEqual(code, 0)
+        self.assertIn("job.json", text)
+        self.assertEqual(self.call(["-h"])[0], 0)
+
+
+class Bug8ToolOutsideAFilmFolder(unittest.TestCase):
+    def test_no_inherited_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = Path(tmp) / "stub"
+            stub.mkdir()
+            with mock.patch.object(film_mac, "voice_bin", return_value=stub), \
+                    mock.patch.object(film_mac, "edge_path_dir", return_value=stub), \
+                    mock.patch.object(film_mac, "overlay_tools", return_value=stub), \
+                    mock.patch.object(film_mac, "ai_root", return_value=stub), \
+                    mock.patch.dict(os.environ, {"FILM_MAC_ASR_LOG": "/films/OTHER/out/review/qa/asr.log"}):
+                bare = film_mac.build_env(Path(tmp) / "home", Path(tmp) / "up", Path(""), "codex", None, edge=False)
+        self.assertNotIn("FILM_MAC_ASR_LOG", bare)
+
+
+class VoiceDesignFilmJson(unittest.TestCase):
+    """Bugs 2 and 3: a film.json with no usable chars, or bad seeds, stops before a model or a temp folder."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.home = root / "home"
+        py = media_kit.venv_python(self.home / "mlx-audio" / "venv")
+        py.parent.mkdir(parents=True)
+        py.write_text("", encoding="utf-8")
+        (self.home / "breeze-tts2" / "model").mkdir(parents=True)
+        (self.home / "breeze-tts2" / "model" / "config.json").write_text("{}", encoding="utf-8")
+        self.film = root / "film"
+        self.film.mkdir()
+
+    def call(self, body):
+        (self.film / "film.json").write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")
+        out = io.StringIO()
+        with mock.patch.object(media_kit, "apple_silicon", return_value=True), \
+                mock.patch.object(media_kit, "ace_health", return_value=None), \
+                mock.patch.object(media_kit.tempfile, "mkdtemp", side_effect=AssertionError("temp folder made")), \
+                mock.patch.object(media_kit.subprocess, "run", side_effect=AssertionError("model started")), \
+                contextlib.redirect_stdout(out):
+            code = media_kit.voice_design(self.home, film=str(self.film))
+        return code, out.getvalue()
+
+    CHAR = {"a": {"voice_design": "a young woman, 20s", "voice_sample": "你好"}}
+
+    def test_no_chars(self):
+        for body in ({}, {"chars": {}}, {"title": "x", "characters": self.CHAR}, {"chars": []}):
+            code, text = self.call(body)
+            self.assertEqual(code, 2, (body, text))
+            self.assertIn("STOP", text)
+            self.assertIn("chars", text)
+        self.assertIn("characters", self.call({"title": "x", "characters": self.CHAR})[1])   # names what it found
+
+    def test_bad_seeds(self):
+        for seeds in ([1], {"voice_a": "x"}, {"voice_a": None}, {"voice_a": [3]}):
+            code, text = self.call({"chars": self.CHAR, "seeds": seeds})
+            self.assertEqual(code, 2, (seeds, text))
+            self.assertIn("STOP", text)
+            self.assertIn("seeds", text)
+
+    def test_good_seeds_reach_the_model(self):
+        (self.film / "film.json").write_text(json.dumps({"chars": self.CHAR, "seeds": {"voice_a": "12"}}), encoding="utf-8")
+        seen = {}
+
+        def fake_run(cmd, *a, **k):
+            seen.update(json.loads(Path(cmd[cmd.index("--jobs") + 1]).read_text(encoding="utf-8")))
+            return subprocess.CompletedProcess(cmd, 0, stdout='TAKE {"ok": true, "file": "x", "seconds": 1, '
+                                               '"audio_seconds": 1, "name": "ref_a"}\n', stderr="")
+        with mock.patch.object(media_kit, "apple_silicon", return_value=True), \
+                mock.patch.object(media_kit, "ace_health", return_value=None), \
+                mock.patch.object(media_kit.subprocess, "run", side_effect=fake_run), contextlib.redirect_stdout(io.StringIO()):
+            code = media_kit.voice_design(self.home, film=str(self.film))
+        self.assertEqual(code, 0)
+        self.assertEqual(seen["jobs"][0]["seed"], 12)
+
+
+class ReportSections(unittest.TestCase):
+    """Bug 5 and suggestions 5 and 6: what the gate report shows from asr.log."""
+
+    def write_log(self, folder: Path, lines: list[str]) -> None:
+        log = folder / "out" / "review" / "qa" / qa.ASR_LOG
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def report(self, folder: Path) -> str:
+        return qa.write_report(folder, "film", "cut", [qa.Result("phone", "ok", "x")]).read_text(encoding="utf-8")
+
+    def test_fallback_lines_are_never_cut(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            lines = [f"2026-12-19 10:{i:02d}:00 pid={i} shot{i:02d}_check.py [asr] engine=whisperx version=3.4 device=mps"
+                     for i in range(25)]
+            lines += [f"2026-12-19 11:0{i}:00 pid=9{i} review.py [asr] fallback=faster-whisper reason=whisperx-transcribe-failed: "
+                      f"CUDA out of memory {i}" for i in range(3)]
+            self.write_log(folder, lines)
+            rep = self.report(folder)
+            for i in range(3):
+                self.assertIn(f"CUDA out of memory {i}", rep)
+            sec = rep.split("## 聽寫引擎")[1]
+            self.assertLess(sec.index("CUDA out of memory 0"), sec.index("shot00_check.py"))
+            self.assertIn("…（完整的看 asr.log）", sec)
+            self.assertNotIn("pid=", sec)   # the pid groups nothing: one line per choice
+
+    def test_back_ticks_do_not_break_the_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self.write_log(folder, ["2026-12-19 10:00:00 pid=1 stt.py [asr] fallback=faster-whisper reason=bad `x` and ``y``"])
+            rep = self.report(folder)
+            self.assertIn("- ``` stt.py [asr] fallback=faster-whisper reason=bad `x` and ``y`` ×1 ```", rep)
+
+    def test_this_run_and_so_far(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self.write_log(folder, ["2026-12-19 09:00:00 pid=1 film_mac.py [film_mac] run gate=voices stages=voices",
+                                    "2026-12-19 09:10:00 pid=2 breezyvoice_pick.py [asr] engine=whisperx version=3 device=mps",
+                                    "2026-12-19 09:20:00 pid=3 stt.py [asr] engine=whisperx version=3 device=mps"])
+            qa.mark_asr_log(folder, "qa gate=cut")
+            self.write_log(folder, (folder / "out" / "review" / "qa" / qa.ASR_LOG).read_text(encoding="utf-8").splitlines()
+                           + ["2026-12-19 10:00:00 pid=4 pron_guard.py [asr] engine=faster-whisper reason=pron_guard.py-needs-faster-whisper"])
+            now, _ = qa.asr_engines(folder, current=True)
+            total, _ = qa.asr_engines(folder)
+            self.assertEqual(now, {"whisperx": 0, "faster-whisper": 1, "fallback": 0})
+            self.assertEqual(total, {"whisperx": 2, "faster-whisper": 1, "fallback": 0})
+            rep = self.report(folder)
+            self.assertIn("本次（", rep)
+            self.assertIn("qa gate=cut", rep)
+            self.assertIn("至今", rep)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                qa.print_summary(folder, "cut", [qa.Result("phone", "ok", "x")])
+            self.assertIn("聽寫引擎（本次", out.getvalue())
+            self.assertIn("聽寫引擎（至今）：WhisperX 2 次", out.getvalue())
+
+    def test_marks_alone_make_no_section(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            qa.mark_asr_log(folder, "qa gate=frames")
+            self.assertRegex((folder / "out" / "review" / "qa" / qa.ASR_LOG).read_text(encoding="utf-8"), LINE)
+            self.assertNotIn("聽寫引擎", self.report(folder))
+
+    def test_mark_never_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            blocker = Path(tmp) / "out"
+            blocker.write_text("a file where the folder should be", encoding="utf-8")
+            qa.mark_asr_log(Path(tmp), "qa gate=cut")   # must not raise
+
+
+class FilmMacMarksTheLog(unittest.TestCase):
+    """Suggestion 5: `qa` and every gate of `run` start with a mark in asr.log."""
+
+    def test_qa_marks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "film.json").write_text("{}", encoding="utf-8")
+            args = NS(folder=str(folder), gate="cut", check_only=True)
+            with mock.patch.object(film_mac, "build_env", return_value={}), \
+                    mock.patch.object(film_mac, "mac_json", return_value=folder / "film_mac.json"), \
+                    mock.patch.object(film_mac.qa, "run_gate", return_value=[qa.Result("phone", "ok", "x")]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                film_mac.cmd_qa(args, folder / "home")
+            text = (folder / "out" / "review" / "qa" / qa.ASR_LOG).read_text(encoding="utf-8")
+            self.assertIn("[film_mac] qa gate=cut", text)
+
+    def test_run_marks_every_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            tpl = home / "h3" / "upstream" / "pipeline" / "template_battle"
+            tpl.mkdir(parents=True)
+            (tpl / "make_battle.py").write_text("", encoding="utf-8")
+            folder = root / "battle"
+            (folder / "song").mkdir(parents=True)
+            for who in ("A", "B"):
+                (folder / "song" / f"{who}.mp3").write_bytes(b"x")
+            (folder / "battle.json").write_text(json.dumps({"rappers": {"A": {}, "B": {}}, "shots": []}), encoding="utf-8")
+            args = NS(folder=str(folder), stages=["chars", "scenes", "frames", "specs", "h3"], engines="codex", h3_size=None,
+                      keep_server=False, allow_preview_clips=True, through_gates=True, ver=None, allow_img25=False)
+            with mock.patch.object(film_mac, "missing_for", return_value={}), \
+                    mock.patch.object(film_mac, "refresh_scripts"), \
+                    mock.patch.object(film_mac, "mac_json", return_value=folder / "battle_mac.json"), \
+                    mock.patch.object(film_mac, "build_env", return_value={"PY_H3": "py", "PY_VOICE": "py", "AI_TOOLS": "/x"}), \
+                    mock.patch.object(film_mac.h3_local, "server_up", return_value=True), \
+                    mock.patch.object(film_mac.subprocess, "call", return_value=0), \
+                    mock.patch.object(film_mac, "prelint_specs", return_value=[]), \
+                    mock.patch.object(film_mac.qa, "run_gate", return_value=[qa.Result("x", "ok", "x")]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(film_mac.cmd_run(args, home), 0)
+            text = (folder / "out" / "review" / "qa" / qa.ASR_LOG).read_text(encoding="utf-8")
+            for gate in ("chars", "frames", "h3"):
+                self.assertIn(f"[film_mac] run gate={gate}", text)
+
+
+class Suggestion8InstallHelp(unittest.TestCase):
+    def test_small_plans_need_no_yes(self):
+        self.assertIn("0.5GB or less", media_kit.__doc__)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            media_kit.main(["install", "--help"])
+        self.assertIn("0.5GB", out.getvalue())
+
+
+@unittest.skipUnless(HAVE_NUMPY and shutil.which("ffmpeg"), "needs numpy and ffmpeg")
+class Bug10VocalBedPeak(unittest.TestCase):
+    def test_stop_names_dbfs_and_writes_the_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            for name, amp in (("x (Instrumental).wav", 32767), ("x (Vocals).wav", 0)):
+                with wave.open(str(d / name), "wb") as w:
+                    w.setnchannels(2)
+                    w.setsampwidth(2)
+                    w.setframerate(48000)
+                    frame = int(amp).to_bytes(2, "little", signed=True) * 2
+                    w.writeframes(frame * 48000)
+            out = d / "bed.wav"
+            r = subprocess.run([sys.executable, str(SCRIPTS / "vocal_bed.py"), "--stems", str(d), "--out", str(out)],
+                               capture_output=True, text=True, stdin=subprocess.DEVNULL)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("dBFS", r.stderr)
+            self.assertFalse(out.exists())
+            rep = json.loads((d / "bed.wav.json").read_text(encoding="utf-8"))
+            self.assertGreaterEqual(rep["peak_dbfs"], -0.09)
+            self.assertIn("stopped", rep)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_REVIEW_FIXES_20261219_PY_732D0BD56E
+
+# media-asset-kit/tests/test_selfcheck_20261219.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_selfcheck_20261219.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_selfcheck_20261219.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SELFCHECK_20261219_PY_C835A41B9B'
+"""Regression tests for the 2026-12-19 self-check:
+- vc_swap_mac.py's transcriber choice (WhisperX first, faster-whisper with the reason printed, film_mac's switches);
+- film_mac records every transcriber choice in the film's out/review/qa/asr.log and the gate reports summarise it,
+  so the engine actually used can be reported (global STT rule);
+- layout_sheet.py labels Chinese file names with a Chinese-capable font, not Pillow's built-in one (boxes);
+- voice-design stops leave no temp folder behind, and a missing film.json is a STOP, not a traceback."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+from types import SimpleNamespace as NS
+from unittest import mock
+
+TESTS = Path(__file__).resolve().parent
+SCRIPTS = TESTS.parent / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(TESTS))
+import film_mac  # noqa: E402
+import film_mac_qa as qa  # noqa: E402
+import media_kit  # noqa: E402
+import vc_swap_mac  # noqa: E402
+from test_film_mac_asr import FAKE_FASTER_WHISPER, FAKE_STABLE, FAKE_WORKER, USE  # noqa: E402
+
+try:
+    import PIL  # noqa: F401
+    HAVE_PIL = True
+except ImportError:
+    HAVE_PIL = False
+
+ENV_KEYS = ("FILM_MAC_ASR", "FILM_MAC_WHISPER", "FILM_MAC_WHISPER_DEVICE", "WHISPERX_PYTHON", "FILM_MAC_ASR_LOG")
+
+
+class FakeLocal:
+    made = 0
+
+    def __init__(self):
+        FakeLocal.made += 1
+
+    def transcribe(self, audio, *a, **k):
+        return [NS(text="fw")], None
+
+
+class VcSwapTranscriber(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        (self.dir / "worker.py").write_text(textwrap.dedent(FAKE_WORKER), encoding="utf-8")
+        python = self.dir / "whisperx-python"
+        python.write_text(f'#!/bin/sh\nshift\nexec "{sys.executable}" "{self.dir}/worker.py" "$@"\n', encoding="utf-8")
+        python.chmod(0o755)
+        (self.dir / "a.wav").write_bytes(b"x")
+        saved = {k: os.environ.get(k) for k in ENV_KEYS}
+        self.addCleanup(self.restore, saved)
+        for k in ENV_KEYS:
+            os.environ.pop(k, None)
+        os.environ["WHISPERX_PYTHON"] = str(python)
+        FakeLocal.made = 0
+
+    def restore(self, saved):
+        client = sys.modules.get("whisperx_client")
+        if client is not None:   # a worker started here must not be reused by the next test
+            for worker in list(client._workers.values()):
+                worker.close()
+            client._workers.clear()
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def choose(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            model = vc_swap_mac.asr_model(FakeLocal)
+            text = model.transcribe(str(self.dir / "a.wav"), language="zh", initial_prompt="以下是台灣國語的對話。")[0][0].text
+        return text, err.getvalue()
+
+    @unittest.skipUnless(vc_swap_mac.whisperx_client() is not None, "video-processing-automation is not next to this skill")
+    def test_whisperx_first_and_the_engine_is_printed(self):
+        os.environ["FILM_MAC_WHISPER_DEVICE"] = "cpu"
+        text, err = self.choose()
+        self.assertEqual(text, "wx")
+        self.assertIn("[asr] engine=whisperx version=t device=cpu", err)
+        self.assertEqual(FakeLocal.made, 0)
+
+    @unittest.skipUnless(vc_swap_mac.whisperx_client() is not None, "video-processing-automation is not next to this skill")
+    def test_whisperx_failure_falls_back_with_the_reason(self):
+        os.environ["WHISPERX_PYTHON"] = "/usr/bin/false"
+        text, err = self.choose()
+        self.assertEqual(text, "fw")
+        self.assertIn("[asr] fallback=faster-whisper reason=whisperx-worker-exit-1", err)
+
+    def test_film_mac_switches_skip_whisperx(self):
+        for key, value, reason in (("FILM_MAC_ASR", "faster-whisper", "FILM_MAC_ASR=faster-whisper"),
+                                   ("FILM_MAC_WHISPER", "large-v3", "FILM_MAC_WHISPER")):
+            os.environ[key] = value
+            text, err = self.choose()
+            os.environ.pop(key)
+            self.assertEqual(text, "fw", key)
+            self.assertIn(f"[asr] engine=faster-whisper reason={reason}", err)
+
+    def test_missing_client_is_reported(self):
+        with mock.patch.object(vc_swap_mac, "whisperx_client", return_value=None):
+            text, err = self.choose()
+        self.assertEqual(text, "fw")
+        self.assertIn("[asr] fallback=faster-whisper reason=whisperx_client.py-missing", err)
+
+
+class FilmMacAsrLog(unittest.TestCase):
+    """film_mac_site appends every choice to $FILM_MAC_ASR_LOG (stderr output of upstream's scripts unchanged)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        for name, text in (("faster_whisper.py", FAKE_FASTER_WHISPER), ("stable_whisper.py", FAKE_STABLE),
+                           ("worker.py", FAKE_WORKER)):
+            (self.dir / name).write_text(textwrap.dedent(text), encoding="utf-8")
+        python = self.dir / "whisperx-python"
+        python.write_text(f'#!/bin/sh\nshift\nexec "{sys.executable}" "{self.dir}/worker.py" "$@"\n', encoding="utf-8")
+        python.chmod(0o755)
+        (self.dir / "numpy.py").write_text("float32 = 0\ndef frombuffer(*a):\n    class A:\n        def copy(self): return self\n"
+                                           "    return A()\n", encoding="utf-8")
+        (self.dir / "ffmpeg").write_text("#!/bin/sh\n", encoding="utf-8")
+        (self.dir / "ffmpeg").chmod(0o755)
+        (self.dir / "a.wav").write_bytes(b"x")
+        self.log = self.dir / "film" / "out" / "review" / "qa" / "asr.log"
+
+    def run_tool(self, name, make="from faster_whisper import WhisperModel\nm = WhisperModel('large-v3', device='cuda')",
+                 **env):
+        (self.dir / name).write_text(f"import sys\n{make}\n{USE}\n", encoding="utf-8")
+        full = {**os.environ, "PYTHONPATH": os.pathsep.join([str(SCRIPTS / "film_mac_site"), str(self.dir)]),
+                "PATH": f"{self.dir}{os.pathsep}{os.environ['PATH']}", "MEDIA_KIT_FILM_MAC": "1",
+                "MEDIA_KIT_SCRIPTS": str(SCRIPTS), "WHISPERX_PYTHON": str(self.dir / "whisperx-python"),
+                "FILM_MAC_ASR_LOG": str(self.log), **env}
+        for key in ("FILM_MAC_ASR", "FILM_MAC_WHISPER", "FILM_MAC_WHISPER_DEVICE"):
+            if key not in env:
+                full.pop(key, None)
+        result = subprocess.run([sys.executable, str(self.dir / name), str(self.dir / "a.wav")], env=full,
+                                capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.split(), result.stderr
+
+    def log_lines(self):
+        return self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
+
+    def test_whisperx_choice_is_logged_with_the_script(self):
+        (text, _), err = self.run_tool("stt.py")
+        self.assertEqual(text, "wx")
+        self.assertIn("[asr] engine=whisperx", err)
+        self.assertTrue(any(" stt.py [asr] engine=whisperx version=t device=auto" in l for l in self.log_lines()),
+                        self.log_lines())
+
+    def test_fallback_and_its_reason_are_logged(self):
+        self.run_tool("review.py", WHISPERX_PYTHON="/usr/bin/false")
+        self.assertTrue(any(" review.py [asr] fallback=faster-whisper reason=whisperx-worker-exit-1" in l
+                            for l in self.log_lines()), self.log_lines())
+
+    def test_faster_whisper_by_design_is_logged_but_not_printed(self):
+        (text, _), err = self.run_tool("pron_guard.py")
+        self.assertEqual(text, "fw")
+        self.assertNotIn("[asr]", err)   # upstream's own output stays as it was
+        self.assertTrue(any("pron_guard.py [asr] engine=faster-whisper reason=pron_guard.py-needs-faster-whisper" in l
+                            for l in self.log_lines()), self.log_lines())
+        make = "import stable_whisper\nm = stable_whisper.load_faster_whisper('large-v3', device='cuda')"
+        self.run_tool("pick_song.py", make)
+        self.assertTrue(any("reason=stable-ts-alignment" in l for l in self.log_lines()))
+        self.run_tool("stt.py", FILM_MAC_ASR="faster-whisper")
+        self.assertTrue(any("stt.py [asr] engine=faster-whisper reason=FILM_MAC_ASR=faster-whisper" in l
+                            for l in self.log_lines()))
+
+    def test_no_log_without_the_variable(self):
+        (text, _), _err = self.run_tool("stt.py", FILM_MAC_ASR_LOG="")
+        self.assertEqual(text, "wx")
+        self.assertFalse(self.log.exists())
+
+
+class FilmMacSetsTheLog(unittest.TestCase):
+    def test_log_path_is_in_the_film_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "film.mac.json"
+            self.assertEqual(film_mac.asr_log_path(cfg), str(Path(tmp).resolve() / "out" / "review" / "qa" / "asr.log"))
+        self.assertIsNone(film_mac.asr_log_path(Path("")))
+
+    def test_build_env_carries_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home, up, cfg = Path(tmp) / "home", Path(tmp) / "up", Path(tmp) / "film" / "film.mac.json"
+            stub = Path(tmp) / "stub"
+            stub.mkdir()
+            # 2026-12-19 review: also with another film's log left in the outer environment (a shell, a parent run)
+            with mock.patch.object(film_mac, "voice_bin", return_value=stub), \
+                    mock.patch.object(film_mac, "edge_path_dir", return_value=stub), \
+                    mock.patch.object(film_mac, "overlay_tools", return_value=stub), \
+                    mock.patch.object(film_mac, "ai_root", return_value=stub), \
+                    mock.patch.dict(os.environ, {"FILM_MAC_ASR_LOG": "/films/OTHER/out/review/qa/asr.log"}):
+                env = film_mac.build_env(home, up, cfg, "codex", None, edge=False)
+                bare = film_mac.build_env(home, up, Path(""), "codex", None, edge=False)
+            self.assertEqual(env["FILM_MAC_ASR_LOG"], str(cfg.parent.resolve() / "out" / "review" / "qa" / "asr.log"))
+            self.assertNotIn("FILM_MAC_ASR_LOG", bare)
+
+
+class GateReportNamesTheEngine(unittest.TestCase):
+    LOG = ("2026-12-19 10:00:00 stt.py [asr] engine=whisperx version=3 device=mps\n"
+           "2026-12-19 10:05:00 stt.py [asr] engine=whisperx version=3 device=mps\n"
+           "2026-12-19 10:06:00 pron_guard.py [asr] engine=faster-whisper reason=pron_guard.py-needs-faster-whisper\n"
+           "2026-12-19 10:07:00 review.py [asr] fallback=faster-whisper reason=whisperx-worker-exit-1: boom\n"
+           "garbage line\n")
+
+    def test_report_and_summary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            log = folder / "out" / "review" / "qa" / qa.ASR_LOG
+            log.parent.mkdir(parents=True)
+            log.write_text(self.LOG, encoding="utf-8")
+            counts, detail = qa.asr_engines(folder)
+            self.assertEqual(counts, {"whisperx": 2, "faster-whisper": 1, "fallback": 1})
+            self.assertEqual(detail[0], "stt.py [asr] engine=whisperx version=3 device=mps ×2")
+            report = qa.write_report(folder, "film", "cut", [qa.Result("phone", "ok", "手機版 1.0 MB")]).read_text(encoding="utf-8")
+            self.assertIn("## 聽寫引擎", report)
+            self.assertIn("WhisperX 2 次", report)
+            self.assertIn("review.py [asr] fallback=faster-whisper reason=whisperx-worker-exit-1: boom ×1", report)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                qa.print_summary(folder, "cut", [qa.Result("phone", "ok", "手機版 1.0 MB")])
+            self.assertIn("聽寫引擎（至今）：WhisperX 2 次", out.getvalue())
+
+    def test_no_log_no_section(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = qa.write_report(Path(tmp), "film", "frames", [qa.Result("split", "ok", "沒有")]).read_text(encoding="utf-8")
+            self.assertNotIn("聽寫引擎", report)
+
+
+@unittest.skipUnless(HAVE_PIL, "needs Pillow")
+class LayoutSheetFont(unittest.TestCase):
+    def test_falls_back_to_the_built_in_font_and_says_so(self):
+        import layout_sheet
+        font, name = layout_sheet.label_font(candidates=[Path("/nonexistent/font.ttf")])
+        self.assertIsNone(name)
+        self.assertIsNotNone(font)
+        from PIL import Image   # and the sheet says so (2026-12-19 review)
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            Image.new("RGB", (64, 36), (60, 90, 120)).save(folder / "教室.png")
+            out = io.StringIO()
+            with mock.patch.object(layout_sheet, "font_candidates", return_value=[Path("/nonexistent/font.ttf")]), \
+                    contextlib.redirect_stdout(out):
+                code = layout_sheet.main([str(folder), "--width", "200"])
+            self.assertEqual(code, 0)
+            self.assertIn("注意：這台找不到中文字型", out.getvalue())
+            self.assertNotIn("標籤字型：", out.getvalue())
+            self.assertTrue((folder / "_sheet.jpg").exists())
+
+    def test_chinese_file_names_get_a_chinese_font(self):
+        import layout_sheet
+        found = [p for p in layout_sheet.font_candidates() if p.is_file()]
+        if not found:
+            self.skipTest("no Chinese font on this machine")
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            Image.new("RGB", (64, 36), (60, 90, 120)).save(folder / "教室.png")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = layout_sheet.main([str(folder), "--width", "200"])
+            self.assertEqual(code, 0)
+            self.assertIn("標籤字型：", out.getvalue())
+            self.assertNotIn("注意：這台找不到中文字型", out.getvalue())
+            self.assertTrue((folder / "_sheet.jpg").exists())
+
+
+class VoiceDesignStops(unittest.TestCase):
+    def make_home(self, root: Path) -> Path:
+        home = root / "home"
+        py = media_kit.venv_python(home / "mlx-audio" / "venv")
+        py.parent.mkdir(parents=True)
+        py.write_text("", encoding="utf-8")
+        (home / "breeze-tts2" / "model").mkdir(parents=True)
+        (home / "breeze-tts2" / "model" / "config.json").write_text("{}", encoding="utf-8")
+        return home
+
+    def call(self, home, **kw):
+        out = io.StringIO()
+        with mock.patch.object(media_kit, "apple_silicon", return_value=True), \
+                mock.patch.object(media_kit, "ace_health", return_value=None), \
+                mock.patch.object(media_kit.tempfile, "mkdtemp", side_effect=AssertionError("temp folder made")), \
+                mock.patch.object(media_kit.subprocess, "run", side_effect=AssertionError("model started")), \
+                contextlib.redirect_stdout(out):
+            code = media_kit.voice_design(home, **kw)
+        return code, out.getvalue()
+
+    def test_every_stop_happens_before_a_temp_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = self.make_home(root)
+            film = root / "film"
+            film.mkdir()
+            (film / "film.json").write_text(json.dumps({"chars": {"a": {"voice_sample": "你好"}, "b": "not a dict"}}),
+                                             encoding="utf-8")
+            cases = [dict(film=str(film)), dict(text="x"), dict(description="a young woman", text="x", out=str(root / "v.mp3")),
+                     dict(description="a calm voice", text="x", out=str(root / "v.wav")),
+                     dict(film=str(root / "nowhere"))]
+            for kw in cases:
+                code, text = self.call(home, **kw)
+                self.assertEqual(code, 2, (kw, text))
+            self.assertIn("a、b", self.call(home, film=str(film))[1])
+            code, text = self.call(home, film=str(root / "nowhere"))
+            self.assertIn("STOP：讀不到", text)
+            (film / "film.json").write_text("[1, 2]", encoding="utf-8")
+            self.assertIn("格式不對", self.call(home, film=str(film))[1])
+
+
+class ModuleDocListsEveryComponent(unittest.TestCase):
+    def test_install_line_names_every_component(self):
+        head = media_kit.__doc__.split("status")[0]
+        for name in media_kit.COMPONENTS:
+            self.assertIn(name, head, name)
+        for name in ("lora-dataset", "lora-train", "music"):
+            self.assertIn(f"\n  {name}", media_kit.__doc__)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SELFCHECK_20261219_PY_C835A41B9B
 
 # media-asset-kit/tests/test_selfcheck_followups.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_selfcheck_followups.py")"

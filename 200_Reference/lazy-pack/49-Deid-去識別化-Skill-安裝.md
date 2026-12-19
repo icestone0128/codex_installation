@@ -143,8 +143,8 @@ name: deid
 description: 觸發：去識別化、遮個資、匿名化，或要把含個資的檔案交給 AI 前。先在本機換成代號，Agent 不讀原檔。
 metadata:
   short-description: 本機去識別化：先遮個資再交給 AI
-  version: "0.4.1"
-  last-updated: 2026-11-29
+  version: "0.7.0"
+  last-updated: 2026-12-19
 ---
 
 # 本機去識別化（deid）
@@ -162,6 +162,7 @@ metadata:
 - 不要先 `cat`／Read／預覽原檔「確認一下內容」。只用路徑呼叫工具。
 - 只讀 `_去識別化` 乾淨版與 `_報告.txt`，不讀原檔。
 - **永遠不讀對照表**（`對照表_勿上傳AI_*.xlsx`）與**還原後的檔案**（`*_還原.*`），只讀 `_還原_報告.txt`。這兩種檔案都有真實個資。
+- **名冊也是真名**（`名冊.txt`、`roster.txt`、`~/.deid/data/名冊.txt`，或 `--roster` 指的任何檔）：只把路徑交給工具與 `check_residual.py`，不要讀、不要預覽。讀檔防護 hook 不擋名冊，這條只靠 Agent 自己守。
 - 使用者已經把原文貼進對話：資料已經離開本機，照實告訴使用者，建議下次先用桌面「去識別化」視窗貼文字，再把乾淨版貼進來；不要假裝現在遮還來得及。
 - 裝了讀檔防護 hook（見〈讀檔防護 hook〉）時，讀這幾種檔案會被擋下並顯示「deid 防護：…」。被擋就照訊息做：把路徑交給使用者本人開，不要換別的工具或指令繞過。
 
@@ -192,12 +193,18 @@ metadata:
 - 小寫或檢查碼錯的身分證、沒有 `+` 的 `886` 電話，同一句沒有語境詞時不遮（不然會吃掉訂單號、序號、發票號碼）：流程第 3 步的 `check_residual.py` 會擋這些樣式，結束碼 1 就照停止條件處理。
 - 不在名冊上、前面沒有人物語境、也不是常見英文名的英文姓名（例如句子開頭直接寫 `Ya-Ting 今天請假`）：沒有語境就分不出人名和一般英文詞。有固定名單時一定要用名冊。
 
+工具還不認得、只靠流程第 3 步 `check_residual.py` 擋下的寫法（2026-12-19 實測工具原樣留下、仍顯示完成）：國碼寫在括號裡（`(+886) 912-345-678`）、用點或長破折號分隔（`0912.345.678`、`02–2736–1948`）、`(09)12345678`、`09-1234-5678`、三碼區碼市話（`037-123456`）、身分證中間夾空白或連字號（`F129-048-571`）。所以第 3 步不能省。
+
+第 3 步另外會檢查這些寫法與位置（2026-12-19 獨立審查後補上；工具本身會不會漏遮沒有逐一實測）：日期緊接著電話（`2026-02-19 02-2736-1948`）、分隔符號前後夾空白或連續空白（`0912 – 345 – 678`、`0912  345  678`）、國碼後的區碼加括號（`+886 (2) 2736-1948`）、清單編號後的手機（`1.0912345678`）、夾了零寬字元或軟連字號的號碼與名字、JSON 的 `\uXXXX` 跳脫、HTML／XML 的註解、CDATA、`<script>`／`<style>` 與沒加引號的屬性，以及 Office 檔的超連結目標（`tel:`、`mailto:`）與裡面內嵌的 Word／Excel／PowerPoint 檔。英文名冊名字只算完整的字（名冊的 `Li An` 不會命中 `brilliant`）。第二輪審查後再加上：Office 檔裡寫在屬性的文字（圖片替代文字 `descr`、超連結提示 `tooltip`、欄位代碼 `instr` 裡的 `mailto:`、工作表名稱、批註與追蹤修訂的作者、樞紐分析快取的值）、HTML 裡 `<` 後面接數字的一般文字（`成績<60`）、百分比編碼的連結（`mailto:x.y%40example.com`、`tel:0912%20345%20678`）、Markdown／純文字的數字實體（`&#48;912345678`），以及 Office 檔裡的純文字零件（`notes.txt`、`data.json`）。
+
+第 3 步也不抓的（為了不一直誤報）：Excel 把手機存成數字、掉了開頭的 0（`912345678`），以及分成四段的號碼（`09-12-345-678`，和日期時間分不開）；有這類欄位時請使用者本人看一眼。反過來，小數點後剛好 10 位又是 09 開頭的數字（`3.0912345678`）和清單編號後的手機長得一樣，會被報出來，請使用者確認是不是號碼。
+
 還原的限制：同一個值有幾種寫法時共用一個代號，還原時一律換回「第一次出現的那種寫法」（號碼、名字本身不變，只是格式統一）；斷行的名字還原成完整名字，後面接原本的換行。每個值只用一種寫法、名字沒有斷行時，還原逐字一致。
 
 ## 需要的輸入
 
 - 檔案路徑：Excel（xlsx、xls）、Word（docx、doc）、PowerPoint（pptx、ppt）、csv、txt、md、png、jpg、pdf，以及 log、json、srt 等純文字檔。Excel 輸出 xlsx；Word、PowerPoint 保留原格式輸出（docx／pptx）。doc、ppt 需要本機有 LibreOffice（Mac 的 doc 可用內建 textutil），沒有時工具會拒絕並說明怎麼另存。
-- 選用：名冊 `名冊.txt`（一行一個全名）。名冊上的名字一定換掉；不在名冊上的人名靠 NER 猜。有固定名單時一定要用名冊。
+- 選用：名冊 `名冊.txt`（一行一個全名；csv 只看第一欄）。名冊上的名字一定換掉；不在名冊上的人名靠 NER 猜。有固定名單時一定要用名冊。沒加 `--roster` 時工具會自己找：第一個輸入檔旁的 `名冊.txt`／`roster.txt`，再來是 `~/.deid/data/名冊.txt`（桌面視窗「名冊…」存的那份）；找到時印「找到名冊「名冊.txt」…」（只印檔名）。
 
 ## 流程
 
@@ -216,7 +223,9 @@ metadata:
    python3 <deid 技能資料夾>/scripts/check_residual.py [--roster 名冊.txt] 乾淨版1 [乾淨版2 ...]
    ```
 
-   結束碼 0（每個檔都檢查過、沒命中）才往下；1 代表還有工具漏抓的個資，照停止條件處理；3 代表檢查過的沒命中，但有檔案沒檢查（圖片、PDF、rtf、doc、xls 等，印 `SKIPPED` 與 `UNCHECKED=n`）：那幾份不算通過，先請使用者本人看過，確認沒問題才讀。html、xml 會去掉標籤後檢查。同時有多種情況時，結束碼依 2、1、3、0 的順序取最前面的。
+   結束碼 0（每個檔都檢查過、沒命中）才往下；1 代表還有工具漏抓的個資，照停止條件處理；3 代表檢查過的沒命中，但有東西沒檢查：整份沒檢查的檔（圖片、PDF、rtf、doc、xls 等）印 `SKIPPED`，Word／Excel／PowerPoint 裡的圖片、縮圖、內嵌物件與認不得的零件（例如 `word/activeX/*.bin`）印 `PARTIAL` 和 `UNCHECKED_PART file=… part=…`，最後都算進 `UNCHECKED=n`：那幾份（或那幾個零件）不算通過，先請使用者本人看過，確認沒問題才讀。`UNCHECKED_PART` 的圖片是「圖裡面的內容」沒人看過（照片、截圖上的字、掃描的名單）；圖片的替代文字（`descr`）另外會檢查，但只有文字、不等於看過圖。印表機設定、字型與空的簽章標記不算零件。html、xml 會去掉標籤後檢查（註解、CDATA、script、屬性值也看）。每個檔最多印 200 行 `RESIDUAL`，`CHECKED … hits=n` 與 `RESIDUAL_TOTAL` 是完整數量。同時有多種情況時，結束碼依 2、1、3、0 的順序取最前面的。
+
+   名冊要和第 2 步用的同一份：第 2 步加了 `--roster` 就給同一個路徑。沒加時這支會照工具的順序自己找（乾淨版旁、再來 `~/.deid/data`），印 `ROSTER=…（自動…）` 或 `NO_ROSTER`。乾淨版不在原檔旁（用了 `-o` 或輸出位置）而第 2 步印了「找到名冊」時，先用 `test -f` 看第一個輸入檔旁有沒有 `名冊.txt`／`roster.txt`（不要打開）：有就加 `--roster` 指過去；沒有就是 `~/.deid/data` 那份，這支會自己找到。
 4. 讀報告第二段「請你看一眼的地方」，把列出的代號與行號轉告使用者，請他本人確認（那是工具猜的人名）。表格的報告最後有一行「表格提醒」（部門、職稱、年齡、地區這類欄位沒動），也要轉告。
 5. 之後只用乾淨版做後續分析。
 
@@ -244,7 +253,7 @@ metadata:
 ## 停止條件
 
 - 輸出出現 `REFUSED=`（例如 `RESIDUAL` 驗證後仍有殘留、`UNSUPPORTED` 格式不支援、`FILE_NOT_FOUND`、`ENCODING` 編碼認不出、`NEED_CONVERTER` 缺 LibreOffice）：不要繞過、不要改用原檔。把畫面上的原因轉告使用者，常見解法是補名冊、另存成支援的格式後再跑。表格靠其他欄位仍認得出是誰時，這支工具不會拒絕，只在報告最後寫「表格提醒」，所以流程第 4 步一定要轉告。
-- `check_residual.py` 結束碼 1：不要讀那份乾淨版，把印出的檔名、行號（Office 檔是 `para=` 段落序號）、種類轉告使用者，請他本人在乾淨版改掉（或補名冊後重跑），改完再跑一次檢查。結束碼 3：沒檢查到的檔案（`SKIPPED`）要使用者本人看過才讀，不要當成通過。結束碼 2：檔名不是 `_去識別化` 乾淨版（可能拿到原檔、對照表或還原版）或名冊路徑錯，改用正確的檔案，不要改成直接讀。
+- `check_residual.py` 結束碼 1：不要讀那份乾淨版，把印出的檔名、位置、種類轉告使用者，請他本人在乾淨版改掉（或補名冊後重跑），改完再跑一次檢查。位置：純文字是 `line=` 第幾行；Office 檔是 `part=` 哪個部分加 `para=` 該部分的第幾段（工作表是有資料的第幾列，`xl/sharedStrings.xml` 是第幾個共用字串）；Excel 的命中在儲存格裡時，前面另有 `sheet=第幾張工作表（由左數，隱藏的也算） cell=儲存格`，同一字串用在好幾格時列第一格。結束碼 3：沒檢查到的檔案（`SKIPPED`）或部分（`UNCHECKED_PART`）要使用者本人看過才讀，不要當成通過。結束碼 2：檔名不是 `_去識別化` 乾淨版（可能拿到原檔、對照表或還原版）、名冊路徑錯或給了空值（`REFUSED=ROSTER_EMPTY`）、`REFUSED=ENCODING`（也包含沒有 BOM 的 UTF-16）（不是 UTF-8 也不是 Big5，請使用者另存成 UTF-8）或 `REFUSED=UNREADABLE`（Office 檔壞了，請重新產生乾淨版）；改用正確的檔案，不要改成直接讀。
 - 工具沒安裝且使用者不同意安裝：停下來說明，不要改用 Agent 自己遮（那等於先把原文送出去）。
 - 報告第二段有項目：交付前必須讓使用者本人看過。
 - `deid_restore.py` 結束碼 2（對照表格式不對、拖了兩份對照表）：停下來請使用者指定正確的對照表，不要自己打開對照表檢查。
@@ -252,23 +261,23 @@ metadata:
 ## 驗收
 
 - 乾淨版存在，報告第一段有換掉的數量；`check_residual.py` 結束碼 0；結束碼 3 時，`SKIPPED` 的檔案已請使用者本人看過。
-- Agent 在整個過程沒有讀過原檔內容。
+- Agent 在整個過程沒有讀過原檔與名冊的內容。
 - 報告第二段的待確認項目與「表格提醒」已轉告使用者。
 - 可還原流程：Agent 沒有讀過對照表與還原版；還原報告第二段已轉告使用者。
 
 ## 讀檔防護 hook
 
-**第一道是 Agent 原生權限（2026-11-29 起）**：Claude 的 `permissions.deny` 有一組路徑規則（主版本在 `cross-device-sync/assets/agent-guardrails.json` 的 `forbidden_claude_paths`，用 `cross-device-sync/scripts/apply-agent-guardrails.py --apply` 套用），擋任何位置的對照表（檔名含「勿上傳AI」，不限副檔名，也含那個資料夾）與還原版（`_還原.*`、`_還原 2.txt`、`_還原 copy.txt`、`_還原(2).txt`）；`_還原_報告.txt` 照常可讀。它在所有權限模式都生效，涵蓋 Read 與寫入工具（不含 NotebookEdit），以及直接寫出檔名的 `cat`、`head` 這類指令；Grep、Glob 是盡力而為，搜整個上層資料夾時擋不到；用萬用字元拼出檔名或腳本自己開檔也擋不到（2026-11-29 實測：Read 工具讀還原版、csv 對照表、小寫 `ai` 的對照表都被擋，`_還原_報告.txt` 照常可讀）。原檔沒有固定檔名，不在這一層。Codex 的路徑拒讀只在有沙盒的權限設定檔才生效（本機目前是完全存取，沒有套用），AntiGravity 沒有這種機制，兩者靠下面的 hook。
+**第一道是 Agent 原生權限（2026-11-29 起）**：Claude 的 `permissions.deny` 有一組路徑規則（主版本在 `cross-device-sync/assets/agent-guardrails.json` 的 `forbidden_claude_paths`，用 `cross-device-sync/scripts/apply-agent-guardrails.py --sync-root <SYNC_ROOT> --apply` 套用，不加 `--apply` 是唯讀檢查），擋任何位置的對照表（檔名含「勿上傳AI」，不限副檔名，也含那個資料夾）與還原版（`_還原.*`、`_還原 2.txt`、`_還原 copy.txt`、`_還原(2).txt`）；`_還原_報告.txt` 照常可讀。它在所有權限模式都生效，涵蓋 Read 與寫入工具（不含 NotebookEdit），以及直接寫出檔名的 `cat`、`head` 這類指令；Grep、Glob 是盡力而為，搜整個上層資料夾時擋不到；用萬用字元拼出檔名或腳本自己開檔也擋不到（2026-11-29 實測：Read 工具讀還原版、csv 對照表、小寫 `ai` 的對照表都被擋，`_還原_報告.txt` 照常可讀）。原檔沒有固定檔名，不在這一層。Codex 的路徑拒讀只在有沙盒的權限設定檔才生效（本機目前是完全存取，沒有套用），AntiGravity 沒有這種機制，兩者靠下面的 hook。
 
-`scripts/deid_guard_hook.py` 是三個 Agent 共用的 PreToolUse hook，把「不讀對照表、還原版、原檔」從文字要求變成程式擋下（只比對路徑與檔名，不呼叫模型，每次約 0.03 秒）。
+`scripts/deid_guard_hook.py` 是三個 Agent 共用的 PreToolUse hook，把「不讀對照表、還原版、原檔」從文字要求變成程式擋下（只比對路徑與檔名，不呼叫模型，每次約 0.03 秒；同一次呼叫裡每個資料夾只列一次，萬用字元拿那份清單比對，2 萬個檔的資料夾裡寫 64 KB 的 Markdown heredoc 實測約 0.6 秒）。hook 自己有 3 秒的時間預算（各 Agent 的 hook 逾時是 5 秒，被砍掉等於放行）：3 秒內判斷不完、或指令超過 100 萬字元，一律擋下並說明原因，請 Agent 把指令拆短或改用寫檔工具。
 
-- 擋：讀 `對照表_勿上傳AI_*.xlsx`（副檔名不分大小寫）或 `對照表_勿上傳AI` 資料夾裡的檔案、`*_還原.<副檔名>` 與編號複本（`_還原(2).txt`、`_還原 2.txt`；`_還原_報告.txt` 不擋）、原檔（同資料夾有 `原檔名_去識別化.*` 的那個檔，檔名的 NFC／NFD 寫法都認得）。涵蓋讀檔工具（Claude 的 Read、AntiGravity 的 read_file／view_file 等）、搜尋單一檔案或用檔名樣式搜尋（Grep 的 path／glob），以及終端機指令（盡力而為）：含空白的路徑、拼出這些檔名的萬用字元與變數（`對照表_勿上傳AI_*`、`*還原.txt`、`./對照*`、`f=對照表_勿上傳AI; cat ${f}_….xlsx`）、`$(…)`／反引號／`<(…)` 裡的指令、`bash -lc "…"` 裡的指令（Codex 每個指令都這樣包）、`python -c "…"` 裡提到的檔名或原檔路徑。寫入這些路徑（`echo … > 對照表…`）也一起擋。
-- 放行：deid 自己的工具（`deid_launcher.py`、`deid_restore.py --map …`、`check_residual.py`、`deid_gui.py`），以及不讀內容的檔案管理（`ls`、`open`、`trash`、`mv`、`cp`、`mkdir`、`stat`；裡面夾 `$(…)` 時照樣檢查）。commit 訊息這類帶空白的文字、沒有重新導向或管線的 `echo`／`printf` 提到這些檔名不算讀檔。
-- 已知限制：搜尋整個資料夾（Grep 的 path 是資料夾）不擋；先 `cd` 再用相對路徑時，原檔判斷以 Agent 回報的工作目錄為準；複製成別的檔名後再讀擋不到。輸入壞掉時一律放行（fail-open），因為擋全部會讓 Agent 完全不能工作，而這是文字規則之外的第二道防線。
+- 擋：讀 `對照表_勿上傳AI_*.xlsx`（副檔名不分大小寫）或 `對照表_勿上傳AI` 資料夾裡的檔案（資料夾名稱不分大小寫；看檔案實際所在位置，先 `cd` 進那個資料夾或經過捷徑也算）、`*_還原.<副檔名>` 與編號或複製出來的複本（`_還原(2).txt`、`_還原 2.txt`、`_還原 copy.txt`、`_還原 拷貝.txt`、`_還原 - 複製.txt`；`_還原_報告.txt` 不擋）、原檔（同資料夾有 `原檔名_去識別化.*` 的那個檔，檔名的 NFC／NFD 寫法都認得）。涵蓋讀檔工具（Claude 的 Read、AntiGravity 的 read_file／view_file 等，以及工具參數裡的 `pdf_path`、`document_path`、`uri: file://…` 這類路徑和 AppleScript 的 `script`）、搜尋單一檔案或用檔名樣式搜尋（Grep 的 path／glob；glob 寫的是完整檔名或 `名單.{csv,txt}` 時也做原檔判斷），以及終端機指令（盡力而為）：含空白或 `&`、`;`、`|` 的路徑（引號裡的 `R&D/…`）、`$HOME`／`$PWD`／`~+` 開頭的路徑、大括號展開（`case{.txt,}`）、拼出這些檔名的萬用字元與變數（`對照表_勿上傳AI_*`、`*還原.txt`、`./對照*`、`f=對照表_勿上傳AI; cat ${f}_….xlsx`）、會展開成原檔的萬用字元（`head *.csv`、`cat *`，最後一層的萬用字元和那個資料夾的每個受保護檔比對，不限數量）、`$(…)`／反引號／`<(…)` 裡的指令、`bash -lc "…"` 裡的指令（Codex 每個指令都這樣包），也包括藏在其他程式後面的（`timeout 5 bash -c "…"`、`nice -n 5 sh -c '…'`、`eval "…"`、`osascript -e 'do shell script "…"'`、`echo "…" | bash`）、`python -c "…"` 裡提到的檔名或原檔路徑、`cp`／`mv` 到 `/dev/stdout` 這類輸出裝置、`… | xargs cat` 與 `find … -exec cat {} +` 這類由前段提供檔名的讀檔（前段是含受保護檔的資料夾就擋；`find` 與 `ls -R` 往下走最多 8 層、2 萬個項目，`.git`、`node_modules` 這類略過，超過就當成無法檢查而擋下；有 `-name`／`-iname` 時只看符合的檔），以及同一行的 `cd`／`pushd`（也認 `( cd …)`、`{ cd …; }`、`if cd …; then`、`builtin cd`；之後的相對路徑從原本的工作目錄和每個 `cd` 目的地都判斷一次，所以子殼層結束回到原處也擋得到；`cd` 的路徑用到變數時，只認同一行前面 `W=…` 設的、`$HOME` 與 `$PWD`）。寫入這些路徑（`echo … > 對照表…`）也一起擋。
+- 放行：deid 自己的工具（`deid_launcher.py`、`deid_restore.py --map …`、`check_residual.py`、`deid_gui.py`），以及不讀內容的檔案管理（`ls`、`open`、`trash`、`mv`、`cp`、`mkdir`、`stat`；裡面夾 `$(…)` 時照樣檢查，`cp`／`mv` 的目的地是輸出裝置時不算）。commit 訊息這類帶空白的文字、沒有重新導向或管線的 `echo`／`printf` 提到這些檔名不算讀檔。
+- 已知限制：搜尋整個資料夾（Grep 的 path 是資料夾，glob 是 `*.csv` 這類萬用字元；`grep -r` 整個資料夾）不擋；萬用字元在中間層（`*/名單.csv`）不展開；`ls | while read f; do cat "$f"; done` 這類迴圈、`tar -C 資料夾`、`git -C 資料夾` 換了資料夾再讀、用程式拼出檔名（`open('ca'+'se.txt')`）、`cat $(ls)` 擋不到；`xargs` 只看緊接在前面的那一段；`cd -`、`cd` 到不知道值的變數之後，原檔判斷以 Agent 回報的工作目錄為準；複製成別的檔名後再讀擋不到；自己另寫一支同名的腳本（例如 `check_residual.py`）去開檔也擋不到。Claude 的註冊 matcher 是 `Read|Grep|Bash`，MCP 工具（PDF、Word、AppleScript 等）不會經過這支 hook；要擋 MCP 讀檔得把 matcher 擴大（屬 Agent 設定，請使用者本人決定，見 `references/install.md`）。反過來，`cd` 到別處後讀一個和原資料夾原檔同名的檔也會被擋、大型資料夾的 `find … | xargs grep` 可能因為超過檢查範圍被擋（寧可多擋）。輸入壞掉時一律放行（fail-open），因為擋全部會讓 Agent 完全不能工作，而這是文字規則之外的第二道防線；判斷逾時則改成擋下。
 - 被擋時 Agent 看到「deid 防護：…」的中文原因：照做，把路徑交給使用者本人，不要繞過。
 
 安裝與驗證步驟（三個 Agent 各自的註冊設定）見 `references/install.md`〈讀檔防護 hook〉。
-- 2026-11-29 曾試做加強版（資料夾掃描、掃描快取、複製與萬用字元檢查），獨立複審仍找到多條繞過與會讓 hook 逾時的寫法，已退回這一版；加強方向見專案 HANDOFF〈Next action〉。這支 hook 是字串比對的輔助防線，不是保證，主要防線仍是引擎與 `check_residual.py`。
+- 2026-11-29 曾試做加強版（資料夾掃描、掃描快取、複製與萬用字元檢查），獨立複審仍找到多條繞過與會讓 hook 逾時的寫法，已退回。2026-12-19 獨立審查後補上萬用字元、子殼層 `cd`、`xargs` 與資料夾清單快取；同日第二輪審查發現那一版的萬用字元每次都重新掃資料夾，大段 Markdown heredoc 在 2 萬個檔的資料夾會跑 14～35 秒、超過逾時而被放行，已改成拿快取清單比對並加上時間預算。新舊版用 1 萬 6 千多個指令、6 萬 7 千次判斷比對，舊版擋的新版全部照擋。這支 hook 是字串比對的輔助防線，不是保證，主要防線仍是引擎與 `check_residual.py`。
 
 ## 三 Agent adapter
 
@@ -16020,7 +16029,7 @@ SETUP_REPO="<codex_installation repo 的路徑>" bash "{{SYNC_ROOT}}/skills/deid
 ```
 
 - `install_deid.sh` 會把 `assets/deid-installer/` 複製到暫存資料夾、放入 NER 模型，再執行原本的 `install.sh`。
-- 模型找法：`--model-dir` → `$DEID_MODEL_DIR` → `$SETUP_REPO/200_Reference/lazy-pack/49-assets/ckip-albert-tiny-ner` → 依技能實際位置推回預設配置的同一個資料夾（`<雲端硬碟>/codex_symlink/skills/deid` 對應 `<雲端硬碟>/agentic_projects/codex_installation`，沒設 `SETUP_REPO` 也找得到）→ 上一次安裝留在 `~/.deid` 的模型。都找不到時照樣安裝，只是少了「人名補抓」。
+- 模型找法：`--model-dir` → `$DEID_MODEL_DIR` → `$SETUP_REPO/200_Reference/lazy-pack/49-assets/ckip-albert-tiny-ner` → 依技能實際位置推回預設配置的同一個資料夾（`<雲端硬碟>/codex_symlink/skills/deid` 對應 `<雲端硬碟>/agentic_projects/codex_installation`，沒設 `SETUP_REPO` 也找得到）→ 上一次安裝留在 `~/.deid` 的模型。都找不到時照樣安裝，只是少了「人名補抓」；但明確給了 `--model-dir` 而那個資料夾沒有模型、值是空的（`--model-dir ""`、`--model-dir=`、`--model-dir "$沒設的變數"`）或放在最後沒給值時都會停下（結束碼 2），不會默默裝成少了人名補抓的版本。
 - 需要 Python 3.11–3.13（3.14 以上 onnxruntime／rapidocr 尚未全面支援；macOS 13 以下只到 3.12）。套件不鎖版本，每次重裝都會升到當下最新。
 - 安裝結果：`~/.deid/`（程式、venv、`tier.txt`）。桌面多出一個 `去識別化.command`（有 tkinter 時是視窗版，內含「留對照表」與還原按鈕；沒有 tkinter 時是拖檔版，另外多一個 `還原.command`）。舊版留下的 `拖檔去識別化.command`、`可還原去識別化.command` 會被安裝器移除。
 
@@ -16051,9 +16060,9 @@ cd "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts"
 for fp in tests/test_*.py; do ~/.deid/venv/bin/python "$fp" | tail -1; done
 ```
 
-每支最後一行都要是 `ALL GREEN`（2026-11-29 改版後：9 支、804 個 PASS（另含英文 DOB 格式、「發生於」不算出生、兩字名字斷行的邊界、英文名的平台詞與欄位名排除），新增的 `test_variants.py` 涵蓋國碼電話、全形與小寫身分證、名冊夾空白與斷行（txt／docx）、有語境的英文姓名與誤遮案例、生日語境與個人資料欄位、同號碼同代號、還原，以及獨立審查補的上標圈碼邊界、訂單號不誤遮、電話欄「無／不提供」不共用代號；xls／doc／ppt 的範例檔沒隨發布版附上，會印 `SKIP`）。`AIRLOCK_NER_DIR` 不能省：技能裡的發布版不含 NER 模型，不指到已安裝的模型時 `test_student.py` 的 NER 項目與 `test_entrypoints.py` 的 `launcher-cp950:no-originals` 會失敗（實測 22 項），那是測試環境少模型，不是工具壞掉。
+每支最後一行都要是 `ALL GREEN`（2026-12-19 實跑：9 支、842 個 PASS、4 個 `SKIP`：xls／doc／ppt 的範例檔沒隨發布版附上；同日獨立審查修正後再跑一次，另把 `HOME` 也指到暫存資料夾，9 支照樣全綠）。`test_variants.py` 涵蓋國碼電話、全形與小寫身分證、名冊夾空白與斷行（txt／docx）、有語境的英文姓名與誤遮案例、生日語境與個人資料欄位、同號碼同代號、還原、上標圈碼邊界、訂單號不誤遮、電話欄「無／不提供」不共用代號。`AIRLOCK_NER_DIR` 不能省：技能裡的發布版不含 NER 模型，不指到已安裝的模型時 `test_student.py` 的 NER 項目與 `test_entrypoints.py` 的 `launcher-cp950:no-originals` 會失敗（實測 22 項），那是測試環境少模型，不是工具壞掉。
 
-技能自己的腳本（二次檢查與讀檔防護 hook）：`cd "{{SYNC_ROOT}}/skills/deid" && /usr/bin/python3 -m unittest discover -s scripts/tests`（2026-11-29：47 個，其中 hook 30 個；用 `/usr/bin/python3` 是因為 hook 實際由它執行，要確認 Python 3.9 也能跑）。
+技能自己的腳本（二次檢查、讀檔防護 hook、安裝腳本）：`cd "{{SYNC_ROOT}}/skills/deid" && /usr/bin/python3 -m unittest discover -s scripts/tests < /dev/null`（2026-12-19 第二輪審查修正後：113 個，二次檢查 53、hook 54、安裝腳本 6；hook 測試裡有一項會建 2 萬個空檔量 heredoc 速度，整套約 8 秒；用 `/usr/bin/python3` 是因為 hook 實際由它執行，要確認 Python 3.9 也能跑；`python3` 再跑一次）。測試自己把 `AIRLOCK_HOME` 指到暫存資料夾，不會讀到 `~/.deid/data` 裡的名冊；安裝腳本的測試用假安裝器，不建 venv、不連網、不碰 `~/.deid`。要更保險時在指令前加 `HOME="$(mktemp -d)" AIRLOCK_HOME="$(mktemp -d)"`，連自動找名冊的路徑都不會碰到本機真實資料。
 
 ## 讀檔防護 hook
 
@@ -16070,6 +16079,8 @@ for fp in tests/test_*.py; do ~/.deid/venv/bin/python "$fp" | tail -1; done
   ```
 
   存檔後新的工具呼叫就會生效（2026-11-29 實測同一個工作階段立即生效）。
+
+  這個 matcher 只含 `Read|Grep|Bash`：MCP 工具（例如 PDF、Word、AppleScript 的 `osascript`）不會送進 hook，所以 hook 雖然認得 `pdf_path`、`document_path`、`script` 這類參數，在 Claude 這邊目前用不到。要讓 MCP 讀檔也受檢查，得把 matcher 擴大（例如加上 `mcp__.*`）；這是 Agent 設定與安全邊界的變更，由使用者本人決定，技能不自動修改。
 - Codex adapter：`~/.codex/hooks.json` 的 `hooks.PreToolUse` 加一組（不寫 matcher，腳本自己判斷工具種類；`apply_patch` 一律放行）：
 
   ```json
@@ -16109,55 +16120,169 @@ cat > "{{SYNC_ROOT}}/skills/deid/scripts/check_residual.py" <<'AGENT_LAZYPACK_DE
 """Second-pass check of deid clean outputs for formats the engine is known to miss.
 
 Run it on the `_去識別化` files BEFORE the Agent reads them. It prints only the
-file name, line number and kind of each hit, never the matched text, so the
+file name, location and kind of each hit, never the matched text, so the
 Agent learns that something leaked without seeing the value.
 
-Formats checked (all found leaking through deid_launcher.py on 2026-11-29; the
-engine release of the same day catches them, so this stays as a second line):
-  - Taiwan ID / ARC shapes in any case or full-width digits, checksum ignored
-  - phones written with the +886 / 886 country code, and plain 09xx mobiles
+Formats checked (each one was seen leaking through deid_launcher.py; some are
+caught by later engine releases, so this stays as a second line):
+  - Taiwan ID / ARC shapes in any case or full-width digits, checksum ignored,
+    also with spaces, dots or dashes between the digits (F129-048-571, F129–048–571)
+  - phones written with the +886 / 886 country code, also in brackets
+    ((+886), +886 (2) 2736-1948)
+  - mobiles (09…) and landlines (02…, 037…) whose digit groups are split by
+    spaces (up to three), hyphens, dots or dash look-alikes, also with spaces
+    around the dash (0912 – 345 – 678); a mobile right after a list number
+    (1.0912345678)
   - Email addresses
-  - roster names, also with spaces or line breaks between the characters
-    (only with --roster)
+  - roster names, also with spaces or line breaks between the characters;
+    English roster names only as whole words
+Zero-width characters and soft hyphens are removed first (text and roster),
+JSON \\uXXXX escapes are decoded, HTML/XML comments, CDATA, <script>/<style>
+and attribute values (quoted or not) are read, and Office files are read part
+by part: XML, relationship targets (.rels: tel:, mailto: links), and Office
+files embedded inside (word/embeddings/*.xlsx). Images and other embedded
+objects cannot be read; they are listed as UNCHECKED_PART.
+
+Roster: --roster PATH (txt one name per line; csv takes the first column, like
+the tool). Without --roster the check looks for 名冊.txt / roster.txt the way
+deid_launcher.py does: beside the first clean file (the default output sits
+beside the original), then in $AIRLOCK_HOME or ~/.deid/data; it prints
+`ROSTER=<檔名>（自動）` or `NO_ROSTER` so the caller sees which one was used.
 
 Usage:
   python3 check_residual.py [--roster 名冊.txt] CLEAN_FILE [CLEAN_FILE ...]
 
-Output: `RESIDUAL file=<name> line=<n> kind=<kind>` (Office files use `para=`,
-a paragraph/row count across all XML parts, including headers and metadata).
+Output: `RESIDUAL file=<name> line=<n> kind=<kind>`. Office files print
+`part=<XML part> para=<n>` instead of `line=`: n counts paragraphs (Word,
+PowerPoint), rows (Excel sheets) or strings (xl/sharedStrings.xml) inside that
+part. Excel hits that sit in a cell also start with `sheet=<n> cell=<ref>`:
+the n-th sheet tab from the left (hidden sheets count) and the cell, e.g.
+`sheet=2 cell=B5`; a shared string used in several cells names the first one.
+At most 200 RESIDUAL lines are printed per file; `CHECKED <name> hits=<n>`
+and RESIDUAL_TOTAL always give the full count.
 Exit codes: 0 every file checked and no hits; 1 at least one hit; 2 refused or
-unreadable input; 3 no hits in what was checked, but some files were SKIPPED
-(images, PDF, other formats) and printed as UNCHECKED=n, so they are NOT
-verified. Priority when several apply: 2 > 1 > 3 > 0.
+unreadable input (REFUSED=…: not a clean output, missing, broken Office file,
+unknown text encoding); 3 no hits in what was checked, but some files or
+parts were not checked (images, PDF, other formats, pictures or objects inside
+Office files) and printed as UNCHECKED=n, so they are NOT verified.
+Priority when several apply: 2 > 1 > 3 > 0.
 Only stdlib; reads txt/md/csv/json/srt/log/html/xml/docx/xlsx/pptx.
 """
 from __future__ import annotations
 
 # standard library only (see "Only stdlib" above)
 import argparse
+import bisect
+import csv
 import html
+import io
 import os
 import re
 import sys
 import unicodedata
+import urllib.parse
 import zipfile
+import zlib
 
 CLEAN_MARK = "_去識別化"
 MAP_PREFIX = "對照表_勿上傳AI"
-RESTORED_MARK = "_還原"
+ROSTER_NAMES = ("名冊.txt", "roster.txt")   # same names deid_launcher.py looks for
 TEXT_EXTS = {".txt", ".md", ".csv", ".tsv", ".json", ".srt", ".vtt", ".log"}
 MARKUP_EXTS = {".html", ".htm", ".xml"}
 OOXML_EXTS = {".docx", ".xlsx", ".pptx"}
 SKIP_EXTS = {".png", ".jpg", ".jpeg", ".pdf"}
+ROSTER_KIND = "名冊上的名字"
+MAX_PRINT = 200          # RESIDUAL lines printed per file; the count stays complete
+MAX_PART_LINES = 10      # UNCHECKED_PART lines printed per file
+MAX_EMBED_DEPTH = 3      # Office file inside an Office file inside ...
 
-_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("身分證或居留證樣式", re.compile(r"(?<![A-Za-z0-9])[A-Za-z][1289]\d{8}(?!\d)")),
-    ("舊式居留證樣式", re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{2}\d{8}(?!\d)")),
-    ("國碼電話", re.compile(
-        r"(?<!\d)\+?886[\s-]?\(?0?\)?[2-9](?:[\s-]?\d){7,8}(?!\d)")),
-    ("手機", re.compile(r"(?<!\d)09\d{2}[\s-]?\d{3}[\s-]?\d{3}(?!\d)")),
-    ("Email", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")),
+# Characters that hide inside a value without showing: soft hyphen, zero-width
+# space / non-joiner / joiner, word joiner, BOM. Removed before matching.
+_INVISIBLE = re.compile("[\u00ad\u200b-\u200d\u2060\ufeff]")
+
+# Separator between digit groups: a dot or dash look-alike (‐ ‑ ‒ – — ― −) with
+# optional spaces around it (0912 – 345 – 678), or one to three whitespace
+# characters (0912  345  678).
+_DASHES = r".\-\u2010-\u2015\u2212"
+_SEP = r"(?:\s*[" + _DASHES + r"]\s*|\s{1,3})"
+# IDs: the same marks, but only plain spaces around or between them; a tab or
+# line break (the next Excel cell or CSV row) must not glue a student number
+# S1130001 and a class number 12 into an ID shape.
+_ID_SEP = r"(?: *[" + _DASHES + r"] *| {1,3})"
+# Not glued to a digit, and not the tail of a decimal or dotted date (3.09…, 2026.02…).
+_START = r"(?<!\d)(?<!\d\.)"
+
+
+class _Kind:
+    def __init__(self, name: str, pattern: str, max_gaps: int | None = None,
+                 digits: tuple[int, ...] | None = None, group: int = 0) -> None:
+        self.name = name
+        self.pattern = re.compile(pattern)
+        self.max_gaps = max_gaps   # most separator runs allowed between the digits
+        self.digits = digits       # allowed total digit counts
+        self.group = group         # the part of the match that is the value
+
+    def accepts(self, s: str) -> bool:
+        first = re.search(r"\d", s)
+        if first is None:
+            return True
+        last = len(s) - re.search(r"\d", s[::-1]).start()
+        inner = s[first.start():last]
+        if self.max_gaps is not None and len(re.findall(r"\D+", inner)) > self.max_gaps:
+            return False   # e.g. 09.12.2026 12:00 is a date, not a phone
+        if self.digits is not None and len(re.sub(r"\D", "", s)) not in self.digits:
+            return False
+        return True
+
+    def spans(self, text: str):
+        """(start, end) of every accepted value. A rejected match does not hide
+        a real value that starts inside it: the search goes on from the next
+        character (2026-02-19 02-2736-1948: the landline shape first grabs
+        "02-19 02-2736", which is rejected, then finds 02-2736-1948)."""
+        pos = 0
+        while pos <= len(text):
+            m = self.pattern.search(text, pos)
+            if m is None:
+                return
+            if self.accepts(m.group(self.group)):
+                yield m.span(self.group)
+                pos = max(m.end(), m.start() + 1)
+            else:
+                pos = m.start() + 1
+
+
+_KINDS: list[_Kind] = [
+    _Kind("身分證或居留證樣式",
+          r"(?<![A-Za-z0-9])[A-Za-z]" + _ID_SEP + r"?[1289](?:" + _ID_SEP + r"?\d){8}(?!\d)",
+          max_gaps=3),
+    _Kind("舊式居留證樣式", r"(?<![A-Za-z0-9])[A-Za-z]{2}\d{8}(?!\d)"),
+    _Kind("國碼電話",
+          _START + r"\(?\+?886\)?" + _SEP + r"?(?:\(?0\)?" + _SEP + r"?)?\(?[2-9]\)?(?:"
+          + _SEP + r"?\d){7,8}(?!\d)"),
+    _Kind("手機", _START + r"\(?09\)?(?:" + _SEP + r"?\d){8}(?!\d)", max_gaps=2),
+    # a mobile right after a list number: 1.0912345678, 2.0912-345-678. A decimal
+    # with exactly ten digits after the point that start with 09 looks the same
+    # and is reported too (a person can look; a missed phone cannot be undone).
+    _Kind("手機", r"(?<![\d.])[1-9]\d?\.(09(?:\d{8}|\d{2}[" + _DASHES[2:] + r"]\d{3}["
+          + _DASHES[2:] + r"]\d{3}))(?!\d)", group=1),
+    _Kind("市話", _START + r"\(?0[2-8]\d{0,2}\)?(?:" + _SEP + r"?\d){6,8}(?!\d)",
+          max_gaps=2, digits=(9, 10)),
+    # starts only where a run of address characters starts: a long run with no
+    # "@" (a token, a hash) is then tried once, not from every position
+    _Kind("Email", r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
 ]
+
+# the same rule as the hook: <stem>_還原 plus an optional number or duplicate
+# suffix ((2), 2, " copy", " 拷貝", " 副本", " - 複製") is a restored output;
+# 化學_還原反應_去識別化 is not
+_COPY = (r"(?:\s*\(?\d+\)?|\s*(?:[-–—]\s*)?(?:copy|副本|拷貝|複本|複製|的副本)"
+         r"(?:\s*\(?\d+\)?)?)")
+_RESTORED_STEM = re.compile(r"_還原" + _COPY + r"{0,3}$", re.I)
+
+
+class EncodingRefused(ValueError):
+    """Neither UTF-8 nor Big5 (cp950), and no UTF-16/32 byte-order mark: the
+    engine refuses such files too (REFUSED=ENCODING)."""
 
 
 def refuse_reason(path: str) -> str | None:
@@ -16165,120 +16290,553 @@ def refuse_reason(path: str) -> str | None:
     if name.startswith(MAP_PREFIX):
         return "這是對照表（有真實個資），不檢查也不讀"
     stem = os.path.splitext(name)[0]
-    if RESTORED_MARK in stem:
+    if _RESTORED_STEM.search(stem):
         return "這是還原後的檔案（有真實個資），不檢查也不讀"
     if CLEAN_MARK not in stem:
         return "檔名沒有「_去識別化」，可能是原檔；只檢查工具產生的乾淨版"
     return None
 
 
-def _ooxml_text(path: str) -> str:
-    parts: list[str] = []
-    with zipfile.ZipFile(path) as z:
-        for n in z.namelist():
-            if not n.endswith(".xml"):
-                continue
-            xml = z.read(n).decode("utf-8", "ignore")
-            # paragraph / row ends become line breaks so line numbers mean something
-            xml = re.sub(r"</(?:w:p|a:p|row)>", "\n", xml)
-            xml = re.sub(r"<(?:w:tab|w:br)[^>]*/>", " ", xml)
-            parts.append(re.sub(r"<[^>]+>", "", xml))
-    # html.unescape also decodes numeric entities such as &#64; (@)
-    return html.unescape("\n".join(parts))
+# ---------------- reading: plain text and markup ----------------
+
+_BOMS = ((b"\x00\x00\xfe\xff", "utf-32"), (b"\xff\xfe\x00\x00", "utf-32"),
+         (b"\xff\xfe", "utf-16"), (b"\xfe\xff", "utf-16"))
+
+
+def read_text_file(path: str) -> str:
+    """UTF-8 (with or without BOM), then Big5 (cp950), like the engine; UTF-16
+    and UTF-32 only with a byte-order mark. Anything else is refused instead of
+    being guessed: a wrong guess reads as gibberish and would pass as clean."""
+    with open(path, "rb") as f:
+        raw = f.read()
+    for bom, enc in _BOMS:
+        if raw.startswith(bom):
+            try:
+                return raw.decode(enc)
+            except UnicodeDecodeError:
+                raise EncodingRefused(path) from None
+    for enc in ("utf-8-sig", "cp950"):
+        try:
+            text = raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+        if "\x00" in text:
+            # UTF-16 without a BOM decodes as "valid" UTF-8 when it is all
+            # letters and digits, with a NUL between every character: refuse
+            raise EncodingRefused(path)
+        return text
+    raise EncodingRefused(path)
+
+
+# a named or numeric character reference (&#48; &#x40; &commat;), semicolon required
+_ENTITY_ANY = re.compile(r"&(?:#\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});")
+
+
+def _decode_entities(text: str) -> str:
+    """&#48;912345678 in Markdown or plain text renders as a phone: decode
+    character references; one that decodes to a line break becomes a space."""
+    def rep(m: re.Match[str]) -> str:
+        s = html.unescape(m.group(0))
+        return " " if s in ("\n", "\r", "\r\n") or (len(s) == 1 and ord(s) < 0x20) else s
+    return _ENTITY_ANY.sub(rep, text)
+
+
+_JSON_ESCAPE = re.compile(
+    r"\\u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})"
+    r"|\\u([0-9a-fA-F]{4})|\\[nrt]")
+
+
+def _json_unescape(text: str) -> str:
+    r"""Decode \uXXXX (also surrogate pairs) in place, so json.dumps output
+    ("\u6797\u66c9\u8587") is checked as the name it spells. Escaped control
+    characters (\n, \u000a) become spaces: line numbers stay right and the words
+    on both sides stay apart."""
+    def rep(m: re.Match[str]) -> str:
+        if m.group(1):
+            hi, lo = int(m.group(1), 16), int(m.group(2), 16)
+            return chr(0x10000 + ((hi - 0xD800) << 10) + (lo - 0xDC00))
+        if m.group(3):
+            cp = int(m.group(3), 16)
+            return " " if cp < 0x20 or 0xD800 <= cp <= 0xDFFF else chr(cp)
+        return " "
+    return _JSON_ESCAPE.sub(rep, text)
+
+
+def _hide_brackets(m: re.Match[str]) -> str:
+    # what sits inside a comment, CDATA or script must not look like a tag
+    return " " + m.group(1).replace("<", "&lt;").replace(">", "&gt;") + " "
+
+
+_ATTR_VALUE = re.compile(r"""=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))""")
 
 
 def _tag_to_attrs(m: re.Match[str]) -> str:
-    # keep attribute values (href="mailto:...", title=...): they can hold PII
-    vals = re.findall(r"=\s*(?:\"([^\"]*)\"|'([^']*)')", m.group(0))
-    return " " + " ".join(a or b for a, b in vals) + " "
+    # keep attribute values, quoted or not (href="mailto:…", data-tel=09…):
+    # they can hold PII; keep the line breaks inside the tag so line numbers hold
+    vals = [a or b or c for a, b, c in _ATTR_VALUE.findall(m.group(0))]
+    return " " + " ".join(vals) + " " + "\n" * m.group(0).count("\n")
 
 
-def _markup_text(path: str) -> str:
-    text = read_text_file(path)
-    text = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", text)
-    text = re.sub(r"(?i)<br\s*/?>|</(?:p|div|li|tr|h[1-6])>", "\n", text)
-    text = re.sub(r"<[^>]+>", _tag_to_attrs, text)
-    return html.unescape(text)
+def _markup_text(text: str) -> str:
+    text = re.sub(r"(?s)<!--(.*?)-->", _hide_brackets, text)
+    text = re.sub(r"(?s)<!\[CDATA\[(.*?)\]\]>", _hide_brackets, text)
+    # <script> and <style> are checked too: a value inside them still leaks
+    text = re.sub(r"(?is)(?<=<script)(\b[^>]*>.*?)(?=</script\s*>)",
+                  lambda m: _keep_open_tag(m.group(1)), text)
+    text = re.sub(r"(?is)(?<=<style)(\b[^>]*>.*?)(?=</style\s*>)",
+                  lambda m: _keep_open_tag(m.group(1)), text)
+    # paragraph ends keep two values apart without adding a line, so line=
+    # is the line of the file itself; so does an entity line break (&#10;)
+    text = re.sub(r"(?i)<br\s*/?>|</(?:p|div|li|tr|td|th|h[1-6])>", "\t", text)
+    # a tag starts with a letter, /, ! or ?: "成績<60，… 0912-345-678，分數>80" is text
+    text = re.sub(r"<[A-Za-z/!?][^>]*>", _tag_to_attrs, text)
+    return html.unescape(_ENTITY_BREAK.sub(" ", text))
 
 
-def read_text(path: str) -> str | None:
-    ext = os.path.splitext(path)[1].lower()
-    if ext in OOXML_EXTS:
-        return _ooxml_text(path)
-    if ext in MARKUP_EXTS:
-        return _markup_text(path)
-    if ext in TEXT_EXTS:
-        return read_text_file(path)
+def _keep_open_tag(s: str) -> str:
+    head, _, body = s.partition(">")
+    return head + ">" + body.replace("<", "&lt;").replace(">", "&gt;")
+
+
+# ---------------- reading: Office (OOXML) ----------------
+
+# Paragraph / row / shared-string / comment ends become line breaks so numbers
+# mean something; cell, formula and chart-point ends become tabs so two values
+# never glue together (S1130001 + a123456789 must not read as one token).
+_OOXML_BLOCK_END = re.compile(r"</(?:[A-Za-z]+:)?(?:p|row|si|comment|author)>")
+_OOXML_CELL_END = re.compile(r"</(?:c|f|c:pt)>")
+# tabs and line breaks inside a paragraph (<a:br> may also have children)
+_OOXML_INLINE_BREAK = re.compile(r"<(?:w:tab|w:br|w:cr|a:br)\b[^>]*/>|</a:br>")
+_OOXML_BODY_DIRS = ("word/", "xl/", "ppt/")
+# a line break written as an entity inside a value (Excel writes &#10;): a
+# space, not a new paragraph, or every later paragraph number would be off
+_ENTITY_BREAK = re.compile(r"&#(?:0*1[03]|[xX]0*[aAdD]);")
+# Excel's escape for control characters inside text (_x000D_)
+_XL_ESCAPE = re.compile(r"_x([0-9A-Fa-f]{4})_")
+_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".jpe", ".gif", ".bmp", ".tif", ".tiff", ".emf",
+               ".wmf", ".svg", ".webp", ".heic", ".ico", ".wdp", ".jxr"}
+_EMBEDDED_OOXML = {".docx", ".xlsx", ".pptx", ".docm", ".xlsm", ".pptm",
+                   ".dotx", ".xltx", ".potx", ".dotm", ".xltm", ".potm"}
+
+
+# Attributes that carry words people wrote (local name, lower case): picture
+# alt text (descr, title), shape / sheet / table names, hyperlink tooltip and
+# display text, field codes (instr: HYPERLINK "mailto:…"), comment and tracked-
+# change authors, content-control list items, pivot-cache values (v). Layout
+# and id attributes (rsid, w:w, sz, r:id …) are left out: random hex and
+# numbers there would read as phones.
+_OOXML_TEXT_ATTRS = {"descr", "title", "name", "tooltip", "instr", "author", "initials",
+                     "userid", "providerid", "displaytext", "value", "text", "target",
+                     "location", "display", "action", "v"}
+# elements whose w:val is text (content-control alias and tag, document variables)
+_OOXML_VAL_ELEMENTS = {"alias", "tag", "docvar"}
+_OOXML_OPEN_TAG = re.compile(r"<([A-Za-z_][\w:.-]*)(\s[^<>]*?)?/?>")
+_OOXML_ATTR = re.compile(r"""([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+
+
+def _ooxml_attrs(m: re.Match[str]) -> str:
+    if not m.group(2):
+        return ""
+    elem = m.group(1).rsplit(":", 1)[-1].lower()
+    vals = []
+    for am in _OOXML_ATTR.finditer(m.group(2)):
+        local = am.group(1).rsplit(":", 1)[-1].lower()
+        if local in _OOXML_TEXT_ATTRS or (local == "val" and elem in _OOXML_VAL_ELEMENTS):
+            vals.append(am.group(2) if am.group(2) is not None else am.group(3))
+    # nothing kept: no space either, so two runs of one value still join (F1290 + 48571)
+    return " " + " ".join(vals) + " " if vals else ""
+
+
+def _ooxml_part_text(part: str, xml: str) -> str:
+    xml = _ENTITY_BREAK.sub(" ", xml)
+    # raw line breaks in the XML are not paragraphs (Excel keeps Alt+Enter
+    # breaks inside a cell this way): turn them into spaces
+    xml = re.sub(r"[\r\n]+", " ", xml)
+    if part.startswith(_OOXML_BODY_DIRS):
+        xml = _OOXML_BLOCK_END.sub("\n", xml)
+        xml = _OOXML_CELL_END.sub("\t", xml)
+        xml = _OOXML_INLINE_BREAK.sub(" ", xml)
+    else:
+        # docProps/core.xml and friends: every element is its own field
+        xml = re.sub(r"</[^>]+>", "\n", xml)
+    xml = _OOXML_OPEN_TAG.sub(_ooxml_attrs, xml)
+    # html.unescape also decodes numeric entities such as &#64; (@)
+    return html.unescape(re.sub(r"<[^>]+>", "", xml))
+
+
+def _rels_text(xml: str) -> str:
+    """Relationship targets, one per line: external links (tel:, mailto:,
+    https://…?name=…) live only here, not in document.xml. %-escapes decoded."""
+    targets = re.findall(r"""\bTarget\s*=\s*(?:"([^"]*)"|'([^']*)')""", xml)
+    return "\n".join(urllib.parse.unquote(html.unescape(a or b)) for a, b in targets)
+
+
+def _normalize(text: str) -> str:
+    """What find_hits matches on: NFKC (full-width to half-width) without the
+    invisible characters. Done early for cells so their offsets stay right."""
+    return _INVISIBLE.sub("", unicodedata.normalize("NFKC", text))
+
+
+def _plain(fragment: str) -> str:
+    """Text of an XML fragment on one line (cell values, shared strings)."""
+    fragment = _ENTITY_BREAK.sub(" ", fragment)
+    text = html.unescape(re.sub(r"<[^>]+>", "", fragment))
+    text = _XL_ESCAPE.sub(lambda m: chr(int(m.group(1), 16)), text)
+    # line breaks and other control characters become spaces; tabs (formula /
+    # value boundary) stay, so the two never glue into one value
+    return re.sub(r"[\x00-\x08\x0a-\x1f]+", " ", _normalize(text))
+
+
+class Part:
+    """Text of one readable piece of a file and how to name a place in it."""
+
+    def __init__(self, label: str | None, text: str, cells=None, refs=None,
+                 cell_end: int = 0) -> None:
+        self.label = label          # None for plain files
+        self.text = text
+        self.cells = cells or []    # [(start, cell ref or shared-string index)]
+        self.refs = refs            # shared strings: index -> [(sheet, cell ref)]
+        self.cell_end = cell_end    # text offset where the cell area ends
+        self._starts = [c[0] for c in self.cells]
+
+    def where(self, offset: int, line: int) -> str:
+        if self.label is None:
+            return f"line={line}"
+        place = f"part={self.label} para={line}"
+        if not self.cells or offset >= self.cell_end:
+            return place
+        i = bisect.bisect_right(self._starts, offset) - 1
+        if i < 0:
+            return place
+        ref = self.cells[i][1]
+        if self.refs is not None:   # shared strings: ref is the string index
+            used = self.refs.get(ref, [])
+            if not used:
+                return place
+            sheet, cell = used[0]
+            more = f"（同一字串另 {len(used) - 1} 格）" if len(used) > 1 else ""
+            return f"sheet={sheet} cell={cell}{more} {place}"
+        return f"sheet={ref[0]} cell={ref[1]} {place}"
+
+
+_SHEET_TAG = re.compile(r"<(?:\w+:)?sheet\b([^>]*?)/?>")
+_SHEETDATA = re.compile(r"<(?:\w+:)?sheetData\b[^>]*?(?:/>|>(.*?)</(?:\w+:)?sheetData>)", re.S)
+_ROW = re.compile(r"<(?:\w+:)?row\b([^>]*?)(?:/>|>(.*?)</(?:\w+:)?row>)", re.S)
+_CELL = re.compile(r"<(?:\w+:)?c\b([^>]*?)(?:/>|>(.*?)</(?:\w+:)?c>)", re.S)
+_SI = re.compile(r"<(?:\w+:)?si\b[^>]*?(?:/>|>(.*?)</(?:\w+:)?si>)", re.S)
+
+
+def _attr(attrs: str, name: str) -> str | None:
+    m = re.search(r"(?:^|\s)" + name + r"""\s*=\s*(?:"([^"]*)"|'([^']*)')""", attrs)
+    return (m.group(1) if m.group(1) is not None else m.group(2)) if m else None
+
+
+def _col_name(n: int) -> str:
+    s = ""
+    while n > 0:
+        n, r = divmod(n - 1, 26)
+        s = chr(65 + r) + s
+    return s
+
+
+def _col_number(letters: str) -> int:
+    n = 0
+    for ch in letters:
+        n = n * 26 + ord(ch) - 64
+    return n
+
+
+def _sheet_numbers(z: zipfile.ZipFile, names: set[str]) -> dict[str, int]:
+    """Worksheet part -> its position among the tabs (1 = leftmost)."""
+    try:
+        wb = z.read("xl/workbook.xml").decode("utf-8", "ignore")
+        rels = z.read("xl/_rels/workbook.xml.rels").decode("utf-8", "ignore")
+    except KeyError:
+        return {}
+    targets = {}
+    for m in re.finditer(r"<(?:\w+:)?Relationship\b([^>]*?)/?>", rels):
+        rid, target = _attr(m.group(1), "Id"), _attr(m.group(1), "Target")
+        if rid and target:
+            target = target.lstrip("/") if target.startswith("/") else "xl/" + target
+            targets[rid] = os.path.normpath(target).replace("\\", "/")
+    order: dict[str, int] = {}
+    for i, m in enumerate(_SHEET_TAG.finditer(wb), 1):
+        rid = _attr(m.group(1), r"[\w]+:id")
+        part = targets.get(rid or "")
+        if part in names:
+            order[part] = i
+    return order
+
+
+def _worksheet_part(label: str, xml: str, sheet: int | None,
+                    shared_refs: dict[int, list]) -> Part:
+    """Cells first (one row per line, cells split by tabs, each cell's place
+    remembered), then the rest of the sheet (headers, footers, validation lists)."""
+    pieces: list[str] = []
+    cells: list[tuple[int, object]] = []
+    pos = 0
+    sd = _SHEETDATA.search(xml)
+    row_no = 0
+    for rm in _ROW.finditer(sd.group(1) or "" if sd else ""):
+        r = _attr(rm.group(1), "r")
+        row_no = int(r) if r and r.isdigit() else row_no + 1
+        col_no = 0
+        for cm in _CELL.finditer(rm.group(2) or ""):
+            ref = re.match(r"([A-Z]+)(\d+)$", _attr(cm.group(1), "r") or "")
+            col_no = _col_number(ref.group(1)) if ref else col_no + 1
+            cell_ref = f"{_col_name(col_no)}{ref.group(2) if ref else row_no}"
+            inner = cm.group(2) or ""
+            if _attr(cm.group(1), "t") == "s":
+                # the value is an index into sharedStrings.xml, not content
+                idx = re.search(r"<(?:\w+:)?v>\s*(\d+)\s*</", inner)
+                if idx and sheet is not None:
+                    shared_refs.setdefault(int(idx.group(1)), []).append((sheet, cell_ref))
+                inner = re.sub(r"<(?:\w+:)?v>.*?</(?:\w+:)?v>", "", inner, flags=re.S)
+            text = _plain(re.sub(r"</(?:\w+:)?(?:f|v)>", "\t", inner))
+            cells.append((pos, (sheet, cell_ref)))
+            pieces.append(text + "\t")
+            pos += len(text) + 1
+        pieces.append("\n")
+        pos += 1
+    rest = xml[:sd.start()] + xml[sd.end():] if sd else xml
+    part = Part(label, "".join(pieces) + _ooxml_part_text("xl/", rest),
+                cells if sheet is not None else None, cell_end=pos)
+    return part
+
+
+def _shared_strings_part(label: str, xml: str, shared_refs: dict[int, list]) -> Part:
+    pieces: list[str] = []
+    cells: list[tuple[int, object]] = []
+    pos = 0
+    for i, m in enumerate(_SI.finditer(xml)):
+        text = _plain(m.group(1) or "")
+        cells.append((pos, i))
+        pieces.append(text + "\n")
+        pos += len(text) + 1
+    return Part(label, "".join(pieces), cells, refs=shared_refs, cell_end=pos)
+
+
+def _ooxml_parts(z: zipfile.ZipFile, prefix: str, parts: list[Part],
+                 unchecked: list[str], depth: int) -> None:
+    names = [n for n in z.namelist() if not n.endswith("/")]
+    sheet_names = {n for n in names if re.match(r"xl/worksheets/[^/]+\.xml$", n)}
+    numbers = _sheet_numbers(z, sheet_names)
+    shared_refs: dict[int, list] = {}
+    # sheets first, so shared strings know which cells use them
+    ordered = sorted(names, key=lambda n: (n not in sheet_names, n))
+    for n in ordered:
+        low = n.lower()
+        ext = os.path.splitext(low)[1]
+        label = prefix + n
+        if ext in (".xml", ".vml") and n in sheet_names:
+            xml = z.read(n).decode("utf-8", "ignore")
+            parts.append(_worksheet_part(label, xml, numbers.get(n), shared_refs))
+        elif n == "xl/sharedStrings.xml":
+            xml = z.read(n).decode("utf-8", "ignore")
+            parts.append(_shared_strings_part(label, xml, shared_refs))
+        elif ext in (".xml", ".vml"):
+            parts.append(Part(label, _ooxml_part_text(n, z.read(n).decode("utf-8", "ignore"))))
+        elif low.endswith(".rels"):   # _rels/.rels has no "extension" for splitext
+            parts.append(Part(label, _rels_text(z.read(n).decode("utf-8", "ignore"))))
+        elif "embeddings/" in low and ext in _EMBEDDED_OOXML and depth < MAX_EMBED_DEPTH:
+            try:
+                with zipfile.ZipFile(io.BytesIO(z.read(n))) as inner:
+                    _ooxml_parts(inner, label + "!", parts, unchecked, depth + 1)
+            except _UNREADABLE:
+                unchecked.append(label)   # a broken embedded file: a person looks
+        elif "embeddings/" in low or "/media/" in "/" + low or ext in _IMAGE_EXTS:
+            unchecked.append(label)       # pictures, OLE objects, PDFs inside
+        elif ext in _TEXT_PARTS:
+            text = _part_as_text(z.read(n))
+            if text is None:
+                unchecked.append(label)
+            else:
+                parts.append(Part(label, _json_unescape(_decode_entities(text))))
+        elif not _harmless_part(low, z.getinfo(n).file_size):
+            # anything else (word/activeX/*.bin, custom data, unknown formats):
+            # not read, so never reported as checked
+            unchecked.append(label)
+
+
+# plain-text parts found in some packages (customXml/data.json, notes.txt)
+_TEXT_PARTS = {".txt", ".json", ".csv", ".tsv", ".md", ".htm", ".html", ".log"}
+
+
+def _part_as_text(data: bytes) -> str | None:
+    for bom, enc in _BOMS:
+        if data.startswith(bom):
+            try:
+                return data.decode(enc)
+            except UnicodeDecodeError:
+                return None
+    for enc in ("utf-8-sig", "cp950"):
+        try:
+            text = data.decode(enc)
+        except UnicodeDecodeError:
+            continue
+        return None if "\x00" in text else text
     return None
 
 
+def _harmless_part(low: str, size: int) -> bool:
+    """Parts that hold no words people wrote: printer settings, embedded
+    fonts, empty signature markers."""
+    return (size == 0 or "/printersettings/" in "/" + low or "/fonts/" in "/" + low
+            or low.endswith((".odttf", ".ttf", ".otf", ".fntdata")))
+
+
+def read_parts(path: str) -> tuple[list[Part], list[str]] | None:
+    """(readable parts, names of parts that could not be checked), or None
+    for formats this check cannot read at all."""
+    ext = os.path.splitext(path)[1].lower()
+    if ext in OOXML_EXTS:
+        parts: list[Part] = []
+        unchecked: list[str] = []
+        with zipfile.ZipFile(path) as z:
+            _ooxml_parts(z, "", parts, unchecked, 0)
+        return parts, unchecked
+    if ext in MARKUP_EXTS:
+        return [Part(None, _json_unescape(_markup_text(read_text_file(path))))], []
+    if ext in TEXT_EXTS:
+        return [Part(None, _json_unescape(_decode_entities(read_text_file(path))))], []
+    return None
+
+
+# a damaged Office file: bad zip, broken compressed data, encrypted, unsupported
+_UNREADABLE = (OSError, zipfile.BadZipFile, zipfile.LargeZipFile, zlib.error, EOFError,
+               RuntimeError, NotImplementedError, KeyError, IndexError)
+
+
+# ---------------- roster ----------------
+
 def load_roster(path: str) -> list[str]:
+    """Names, one per line; for a .csv only the first column (as the tool reads it)."""
+    content = read_text_file(path)
+    if os.path.splitext(path)[1].lower() == ".csv":
+        entries = [row[0] for row in csv.reader(content.splitlines()) if row]
+    else:
+        entries = content.splitlines()
     names = []
-    for line in read_text_file(path).splitlines():
-        n = unicodedata.normalize("NFKC", line).strip()
+    for entry in entries:
+        n = _INVISIBLE.sub("", unicodedata.normalize("NFKC", entry)).strip()
         if len(re.sub(r"\s", "", n)) >= 2 and not n.startswith("#"):
             names.append(n)
     return names
 
 
-def read_text_file(path: str) -> str:
-    with open(path, "rb") as f:
-        raw = f.read()
-    for enc in ("utf-8-sig", "cp950", "utf-16"):
-        try:
-            return raw.decode(enc)
-        except UnicodeDecodeError:
-            continue
-    return raw.decode("utf-8", "replace")
+def find_roster(files: list[str]) -> str | None:
+    """The roster deid_launcher.py would pick when no --roster is given."""
+    folders = []
+    if files:
+        folders.append(os.path.dirname(os.path.abspath(files[0])))
+    folders.append(os.path.expanduser(os.environ.get("AIRLOCK_HOME") or "~/.deid/data"))
+    for folder in folders:
+        for name in ROSTER_NAMES:
+            candidate = os.path.join(folder, name)
+            if os.path.isfile(candidate):
+                return candidate
+    return None
 
 
 def roster_patterns(names: list[str]) -> list[re.Pattern[str]]:
+    """Chinese names: any spacing or line break between the characters.
+    English names: whole words only (Li An must not match brilliant alliance),
+    like the engine; any whitespace between the words."""
     pats = []
     for n in names:
-        chars = [c for c in n if not c.isspace()]
-        pats.append(re.compile(r"\s*".join(re.escape(c) for c in chars), re.IGNORECASE))
+        n = _INVISIBLE.sub("", n)
+        if n.isascii():
+            body = r"\s+".join(re.escape(w) for w in n.split())
+            pats.append(re.compile(r"(?<![A-Za-z0-9_])" + body + r"(?![A-Za-z0-9_])",
+                                   re.IGNORECASE))
+        else:
+            chars = [c for c in n if not c.isspace()]
+            pats.append(re.compile(r"\s*".join(re.escape(c) for c in chars), re.IGNORECASE))
     return pats
 
 
-def find_hits(text: str, roster_pats: list[re.Pattern[str]]) -> list[tuple[int, str]]:
-    norm = unicodedata.normalize("NFKC", text)
-    hits: list[tuple[int, str]] = []
-    seen: set[tuple[int, int]] = set()
+# ---------------- matching ----------------
 
-    def add(m: re.Match[str], kind: str) -> None:
-        key = (m.start(), m.end())
-        if key in seen:
-            return
-        seen.add(key)
-        hits.append((norm.count("\n", 0, m.start()) + 1, kind))
+def find_hits(text: str, roster_pats: list[re.Pattern[str]]) -> list[tuple[int, int, str]]:
+    """[(offset, line, kind)] sorted by position, one hit per value."""
+    norm = _normalize(text)
+    # a line ends at \r\n, \n or a lone \r (old Mac files)
+    line_starts = [0] + [m.end() for m in re.finditer(r"\r\n|\r|\n", norm)]
+    starts: list[int] = []   # sorted, non-overlapping taken spans
+    ends: list[int] = []
+    hits: list[tuple[int, int, str]] = []
 
-    for kind, pat in _PATTERNS:
-        for m in pat.finditer(norm):
-            add(m, kind)
+    def add(start: int, end: int, kind: str) -> None:
+        i = bisect.bisect_right(starts, start)
+        if (i and ends[i - 1] > start) or (i < len(starts) and starts[i] < end):
+            return   # one value, one hit (+886-02-… is not also a landline)
+        starts.insert(i, start)
+        ends.insert(i, end)
+        hits.append((start, bisect.bisect_right(line_starts, start), kind))
+
+    for k in _KINDS:
+        for s, e in k.spans(norm):
+            add(s, e, k.name)
     for pat in roster_pats:
         for m in pat.finditer(norm):
-            add(m, "名冊上的名字")
+            add(m.start(), m.end(), ROSTER_KIND)
+    if "%" in norm:
+        # percent-encoded links (mailto:x.y%40example.com, tel:0912%20345%20678,
+        # ?name=%E6%9E%97…): decode each such run and check it as a whole; the
+        # hit points at the start of the run
+        for run in _URL_RUN.finditer(norm):
+            if not _PCT.search(run.group(0)):
+                continue
+            decoded = _normalize(urllib.parse.unquote(run.group(0)))
+            kind = None
+            for k in _KINDS:
+                if next(k.spans(decoded), None) is not None:
+                    kind = k.name
+                    break
+            if kind is None and any(p.search(decoded) for p in roster_pats):
+                kind = ROSTER_KIND
+            if kind:
+                add(run.start(), run.end(), kind)
     return sorted(hits)
+
+
+_URL_RUN = re.compile(r"[^\s\"'<>()\[\]{}]+")
+_PCT = re.compile(r"%[0-9A-Fa-f]{2}")
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         prog="check_residual",
-        description="Second-pass leak check on deid clean outputs; prints line numbers and kinds only.")
-    p.add_argument("--roster", metavar="PATH", help="名冊.txt (one full name per line)")
+        description="Second-pass leak check on deid clean outputs; prints locations and kinds only. "
+                    "Without --roster it finds 名冊.txt/roster.txt the way deid_launcher.py does.")
+    p.add_argument("--roster", metavar="PATH",
+                   help="名冊（txt 一行一個全名；csv 只看第一欄）")
     p.add_argument("files", nargs="+")
     args = p.parse_args(argv)
 
     roster_pats: list[re.Pattern[str]] = []
-    if args.roster:
-        if not os.path.isfile(args.roster):
-            print(f"REFUSED=ROSTER_NOT_FOUND {os.path.basename(args.roster)}")
+    if args.roster is not None and not args.roster.strip():
+        # --roster "$UNSET" would otherwise fall back to another roster silently
+        print("REFUSED=ROSTER_EMPTY：--roster 給了空值，請給名冊路徑，或拿掉 --roster 讓它自己找")
+        return 2
+    roster = args.roster or find_roster(args.files)
+    if args.roster and not os.path.isfile(args.roster):
+        print(f"REFUSED=ROSTER_NOT_FOUND {os.path.basename(args.roster)}")
+        return 2
+    if roster:
+        try:
+            roster_pats = roster_patterns(load_roster(roster))
+        except (EncodingRefused, OSError):
+            print(f"REFUSED=ENCODING {os.path.basename(roster)}：名冊的編碼認不出來（請另存成 UTF-8）")
             return 2
-        roster_pats = roster_patterns(load_roster(args.roster))
+        if not args.roster:
+            print(f"ROSTER={os.path.basename(roster)}（自動，{len(roster_pats)} 個名字）")
+    else:
+        print("NO_ROSTER")
 
     total = 0
     refused = 0
-    skipped = 0
+    unverified = 0
     for fp in args.files:
         name = os.path.basename(fp)
         reason = refuse_reason(fp)
@@ -16292,34 +16850,49 @@ def main(argv: list[str] | None = None) -> int:
             continue
         ext = os.path.splitext(fp)[1].lower()
         try:
-            text = read_text(fp)
-        except (OSError, zipfile.BadZipFile) as exc:
+            read = read_parts(fp)
+        except EncodingRefused:
+            print(f"REFUSED=ENCODING {name}：編碼認不出來（不是 UTF-8 或 Big5），請另存成 UTF-8 再跑")
+            refused += 1
+            continue
+        except (*_UNREADABLE, ValueError) as exc:
             print(f"REFUSED=UNREADABLE {name}：{type(exc).__name__}")
             refused += 1
             continue
-        if text is None:
+        if read is None:
             note = "圖片或 PDF，請本人目視" if ext in SKIP_EXTS else "不支援的格式"
             print(f"SKIPPED {name}：{note}")
-            skipped += 1
+            unverified += 1
             continue
-        hits = find_hits(text, roster_pats)
-        # Office files: the number counts paragraphs/rows across all XML parts
-        # (body, headers, metadata), so it is a pointer, not an exact line.
-        unit = "para" if ext in OOXML_EXTS else "line"
-        for line, kind in hits:
-            print(f"RESIDUAL file={name} {unit}={line} kind={kind}")
-        print(f"CHECKED {name} hits={len(hits)}")
-        total += len(hits)
+        parts, unchecked = read
+        count = 0
+        for part in parts:
+            for offset, line, kind in find_hits(part.text, roster_pats):
+                count += 1
+                if count <= MAX_PRINT:
+                    print(f"RESIDUAL file={name} {part.where(offset, line)} kind={kind}")
+        if count > MAX_PRINT:
+            print(f"RESIDUAL_MORE file={name} n={count - MAX_PRINT}（只印前 {MAX_PRINT} 筆）")
+        print(f"CHECKED {name} hits={count}")
+        if unchecked:
+            # pictures and embedded objects were not read: never report them as a pass
+            print(f"PARTIAL {name}：{len(unchecked)} 個圖片或內嵌物件沒檢查，請本人目視")
+            for label in unchecked[:MAX_PART_LINES]:
+                print(f"UNCHECKED_PART file={name} part={label}")
+            if len(unchecked) > MAX_PART_LINES:
+                print(f"UNCHECKED_PART file={name} 另有 {len(unchecked) - MAX_PART_LINES} 個")
+            unverified += 1
+        total += count
 
     print(f"RESIDUAL_TOTAL={total}")
-    if skipped:
-        # skipped files were not verified: never report them as a pass
-        print(f"UNCHECKED={skipped}")
+    if unverified:
+        # skipped or partly checked files were not verified: never a pass
+        print(f"UNCHECKED={unverified}")
     if refused:
         return 2
     if total:
         return 1
-    return 3 if skipped else 0
+    return 3 if unverified else 0
 
 
 if __name__ == "__main__":
@@ -16334,17 +16907,23 @@ cat > "{{SYNC_ROOT}}/skills/deid/scripts/deid_guard_hook.py" <<'AGENT_LAZYPACK_D
 
 deid writes three kinds of files that hold real personal data:
   - the mapping table   對照表_勿上傳AI_<時間>.xlsx  (also everything inside a
-                        folder named 對照表_勿上傳AI)
-  - restored outputs    <名稱>_還原.<副檔名>, also numbered copies such as
-                        _還原(2).txt (the report <名稱>_還原_報告.txt is fine)
+                        folder named 對照表_勿上傳AI, in any letter case)
+  - restored outputs    <名稱>_還原.<副檔名>, also numbered or duplicated copies
+                        such as _還原(2).txt, _還原 copy.txt, _還原 拷貝.txt
+                        (the report <名稱>_還原_報告.txt is fine)
   - originals           best effort: a file X.<ext> whose folder also holds
                         X_去識別化.* (the tool's default output location)
 Whatever an Agent reads is already sent to the cloud model, so this hook denies
 read-type tool calls that name one of these files and tells the Agent to hand
 the path to the user instead.
 
-Checks are deterministic (path and string matching, a few os.path lookups), no
-model calls, standard library only, Python 3.9 compatible (/usr/bin/python3).
+Checks are deterministic (path and string matching, a few os.path lookups;
+each folder is listed at most once per call, wildcards are matched against that
+cached listing), no model calls, standard library only, Python 3.9 compatible
+(/usr/bin/python3). The hook keeps its own time budget (BUDGET seconds, under
+the 5-second hook timeout): a call it cannot finish judging in time, or a
+command longer than MAX_COMMAND characters, is DENIED with a reason, because
+a hook killed by the timeout would let the call through.
 
 Usage (one script for all three agents; the input format is auto-detected):
   deid_guard_hook.py [--agent auto|claude|codex|antigravity]   < hook JSON on stdin
@@ -16352,6 +16931,7 @@ Usage (one script for all three agents; the input format is auto-detected):
 Agent adapters:
   claude       ~/.claude/settings.json  hooks.PreToolUse, matcher "Read|Grep|Bash";
                input tool_name/tool_input; deny = hookSpecificOutput.permissionDecision
+               (MCP tools do not match this matcher, so they never reach the hook)
   codex        ~/.codex/hooks.json      hooks.PreToolUse (same input/output shape as
                Claude); runs only after the user trusts it in Codex `/hooks`
   antigravity  ~/.gemini/config/hooks.json  named hook "deid-guard", PreToolUse with a
@@ -16360,20 +16940,48 @@ Agent adapters:
 Allowed calls print nothing and exit 0, so each agent's normal permission flow
 is untouched (the hook never auto-approves anything).
 
-What a shell command check covers (best effort, it is not a shell parser):
-  - every token, including quoted paths with spaces ("My Drive/…")
+What a shell command check covers (best effort, it is not a shell parser; the
+command is split twice, by the old character rules and by shlex with shell
+punctuation, and denied if either split finds a protected file):
+  - every token, including quoted paths with spaces or & ; | ("My Drive/…", "R&D/…"),
+    after expanding $HOME, ${HOME}, $PWD, ${PWD}, ~ and ~+ and brace lists
+    (case{.txt,}, 對照表_勿上傳{A,}I/*; at most 64 variants)
   - globs and variables that spell a protected name (對照表_勿上傳AI_*, *還原.txt,
-    ./對照*, f=對照表_勿上傳AI; cat ${f}_….xlsx)
+    ./對照*, f=對照表_勿上傳AI; cat ${f}_….xlsx); a wildcard in the last path part
+    is also matched against every protected file of that folder (head *.csv
+    next to 名單_去識別化.csv), however many other files the folder has
   - $(...), `...`, <(...) even inside otherwise safe programs (ls "$(cat …)")
   - inline code: bash/zsh -c "…" is checked as a command (Codex wraps every
-    command this way), python -c "…" token by token
+    command this way), python -c "…" token by token; after a shell name or eval
+    anywhere in the segment (timeout 5 bash -c "…", nice -n 5 sh -c '…',
+    eval "…") every argument with a space is checked as a command, so is the
+    text of AppleScript's do shell script "…", and "…" | bash
+  - cp / mv whose target is standard output or a device (cp x /dev/stdout, -)
+    are judged as readers
+  - cd / pushd anywhere in the same command, also inside ( … ), { …; },
+    if/then, and as `builtin cd`: relative paths are judged from every folder
+    the command may be in (the reported working directory and each cd target),
+    so a subshell that cds away does not hide the folder it returns to;
+    $NAME is expanded only from NAME=… earlier in the same command, $HOME and $PWD
+  - files that really sit inside a 對照表_勿上傳AI folder (also through a symlink),
+    judged by the resolved path, so cd into that folder and cat a.xlsx is denied
+  - `… | xargs <reader>` and `find … -exec <reader>`: the producer's file names
+    are judged; when it lists a folder (ls, ls -R, find, or no path at all = the
+    working directory) that holds a protected file, the call is denied. find and
+    ls -R folders are walked down to WALK_DEPTH levels / WALK_ENTRIES entries
+    (.git, node_modules and similar are skipped); a larger tree is denied as
+    "cannot be checked". -name / -iname filters are honoured.
 Not blocked on purpose:
   - running deid's own tools (deid_launcher.py, deid_restore.py --map ...,
     check_residual.py, deid_gui.py), and file management that does not read
     content (ls, open, trash, mv, cp, mkdir, stat, test, file, du)
   - echo / printf without a redirect or pipe (they only print the words)
-  - searches over a whole folder (Grep path=<folder>): the folder may contain
-    these files, but blocking every folder search would stop normal work
+  - searches over a whole folder (Grep path=<folder>, also with a wildcard glob
+    such as *.csv): the folder may contain these files, but blocking every folder
+    search would stop normal work. A glob that names one file (glob=名單.csv,
+    also as a brace list 名單.{csv,txt}) is judged like that file.
+Known gaps (string matching cannot follow them): ls | while read …, tar -C,
+git -C, grep -r over a whole folder, file names built by a program.
 Malformed or unexpected input: allow (fail-open) and note it on stderr. This
 hook is a second line behind the skill's written rules; a broken hook that
 denied everything would stop the Agent from working at all.
@@ -16386,19 +16994,28 @@ import argparse
 import json
 import sys
 # path and command matching
+import fnmatch
 import os
 import re
 import shlex
+import time
 import unicodedata
+import urllib.parse
 
 MAP_MARK = "對照表_勿上傳AI"
 MAP_WORD = "勿上傳AI"
+MAP_MARK_L = MAP_MARK.lower()   # APFS ignores letter case: 對照表_勿上傳ai is the same folder
+MAP_WORD_L = MAP_WORD.lower()
 CLEAN_MARK = "_去識別化"
 
-# basename of a restored output: <stem>_還原.<ext>, also numbered copies
-# (_還原(2).txt, _還原 2.txt); never the _還原_報告.txt report. Any case.
-_RESTORED_NAME = re.compile(r"_還原(?:\s*\(?\d+\)?)?\.[^./\\\s]+$", re.I)
-_RESTORED_ANY = re.compile(r"_還原(?:\s*\(?\d+\)?)?\.[A-Za-z0-9*?]{1,6}(?![A-Za-z0-9])", re.I)
+# suffixes a duplicated or numbered copy gets: (2), 2, " copy", " copy 2",
+# " 拷貝" (macOS zh-TW), " 副本", " - 複製" (Windows), " 的副本"
+_COPY = (r"(?:\s*\(?\d+\)?|\s*(?:[-–—]\s*)?(?:copy|副本|拷貝|複本|複製|的副本)"
+         r"(?:\s*\(?\d+\)?)?)")
+# basename of a restored output: <stem>_還原<copy suffix>.<ext>; never the
+# _還原_報告.txt report. Any case.
+_RESTORED_NAME = re.compile(r"_還原" + _COPY + r"{0,3}\.[^./\\\s]+$", re.I)
+_RESTORED_ANY = re.compile(r"_還原" + _COPY + r"{0,3}\.[A-Za-z0-9*?]{1,6}(?![A-Za-z0-9])", re.I)
 # mapping table file; as a glob the extension may be missing (對照表_勿上傳AI_*)
 _MAP_FILE = re.compile(re.escape(MAP_MARK) + r"[^/\\]*\.xlsx$", re.I)
 _MAP_GLOB = re.compile(re.escape(MAP_MARK) + r"[^/\\\s]*[*?\[][^/\\\s]*$", re.I)
@@ -16412,6 +17029,8 @@ SAFE_PROGRAMS = {
     "ls", "open", "trash", "mv", "cp", "mkdir", "stat", "test", "[", "file", "du",
     "cd", "pwd", "true", "false",
 }
+# copy-like programs that become readers when the target is a device or "-"
+COPIERS = {"cp", "mv", "install", "rsync", "ditto", "ln", "scp"}
 TEXT_PROGRAMS = {"echo", "printf"}   # checked only with a redirect or a pipe
 SAFE_SCRIPTS = {
     "deid_launcher.py", "deid_restore.py", "check_residual.py", "deid_gui.py",
@@ -16427,6 +17046,23 @@ _ASSIGN = re.compile(
     r"([A-Za-z_]\w*)=(\"[^\"]*\"|'[^']*'|\S*)")
 _PIECE_SPLIT = re.compile(r"[<>=,(){}\[\]`'\"$]+")
 _APPLY_PATCH = "*** Begin Patch"
+_DO_SHELL = re.compile(r'do\s+shell\s+script\s+"((?:[^"\\]|\\.)*)"', re.I)
+# shell punctuation for the shlex split; redirections stay inside a segment
+_SHELL_PUNCT = "();<>|&\n"
+_REDIRECTS = {">", ">>", "<", "<<", "<<-", "<<<", ">&", "&>", "&>>", "<&", ">|", "<>"}
+# words and brackets that can stand before a command (( cd x, { cd x, then cd x)
+_LEADING_WORDS = {"{", "(", "((", "!", "then", "do", "else", "elif", "if", "while",
+                  "until", "builtin", "time", "command", "exec"}
+_TRAILING_WORDS = {"}", ")", "))", "fi", "done", "esac"}
+MAX_CWDS = 16           # folders a command may be in (reported cwd + cd targets)
+MAX_BRACE = 64          # variants one brace list may expand to
+BUDGET = 3.0            # seconds the hook may spend judging one call
+MAX_COMMAND = 1_000_000  # characters; longer commands are denied unjudged
+WALK_DEPTH = 8          # folder levels find / ls -R sources are walked down
+WALK_ENTRIES = 20000    # entries walked per call before giving up (= deny)
+_SKIP_DIRS = {".git", ".hg", ".svn", "node_modules", ".venv", "venv", "__pycache__",
+              ".tox", ".mypy_cache", ".pytest_cache", ".ruff_cache"}
+_EXEC_FLAGS = {"-exec", "-execdir", "-ok", "-okdir"}
 
 READ_REASON = (
     "deid 防護：{what}「{name}」有真實個資，Agent 讀到就等於送到雲端模型，所以不讀。"
@@ -16434,9 +17070,48 @@ READ_REASON = (
     "「_報告.txt」與「_還原_報告.txt」。要還原請用 deid_restore.py，"
     "要檢查乾淨版請用 check_residual.py。"
 )
+UNJUDGED_REASON = (
+    "deid 防護：{why}，沒辦法確認它不會讀到對照表、還原版或原檔，為了安全先擋下（hook 被逾時砍掉等於放行）。"
+    "請把指令拆短、長內容改用寫檔工具，或縮小資料夾範圍；真的要讀的檔案請把路徑交給使用者本人處理。"
+)
 KIND_MAP = "對照表"
 KIND_RESTORED = "還原後的檔案"
 KIND_ORIGINAL = "去識別化前的原檔"
+KIND_UNJUDGED = "無法判斷"
+WHY_TIME = "這個指令要判斷的內容太多，{budget:g} 秒內判斷不完"
+WHY_LONG = "這個指令超過 {limit} 個字元"
+WHY_TREE = "要走的資料夾「{name}」超過可檢查的範圍（{depth} 層或 {entries} 個項目）"
+
+# Per-call memory: folder listings, path verdicts and wildcard patterns. One
+# hook call is one process, so this never goes stale for the Agent; entry
+# points (evaluate, check_command at depth 0) clear it for in-process callers.
+_CACHE: dict = {}
+_DEADLINE = [float("inf")]
+
+
+class _OutOfTime(BaseException):
+    """Raised when the budget is spent. A BaseException, so the `except
+    Exception` guards around the extra checks cannot swallow it."""
+
+
+def _start_clock() -> bool:
+    """Start the budget unless an outer call (evaluate) already did; True when
+    this call owns the clock and must stop it with _stop_clock()."""
+    if _DEADLINE[0] != float("inf"):
+        return False
+    _CACHE.clear()
+    _DEADLINE[0] = time.monotonic() + BUDGET
+    return True
+
+
+def _stop_clock(owner: bool) -> None:
+    if owner:
+        _DEADLINE[0] = float("inf")
+
+
+def _tick() -> None:
+    if time.monotonic() > _DEADLINE[0]:
+        raise _OutOfTime()
 
 
 # ---------------- classification ----------------
@@ -16452,6 +17127,77 @@ def _abs(path: str, cwd: str | None) -> str:
     return os.path.normpath(path)
 
 
+def _cwd_list(cwd) -> list:
+    if isinstance(cwd, (list, tuple)):
+        return list(cwd) or [None]
+    return [cwd]
+
+
+_KNOWN_VARS = re.compile(r"\$\{(HOME|PWD)\}|\$(HOME|PWD)\b")
+
+
+def _expand_known(t: str, cwd: str | None) -> str:
+    """$HOME, ${HOME}, $PWD, ${PWD} and a leading ~+ (the folder the command is
+    in) spelled out, so "$HOME/Docs/list.csv" is judged like the real path."""
+    if t.startswith("~+") and (len(t) == 2 or t[2] == "/") and cwd:
+        t = cwd + t[2:]
+    if "$" not in t:
+        return t
+
+    def rep(m: re.Match[str]) -> str:
+        name = m.group(1) or m.group(2)
+        if name == "HOME":
+            return os.path.expanduser("~")
+        return cwd or "."
+    return _KNOWN_VARS.sub(rep, t)
+
+
+def _in_map_folder(path: str) -> bool:
+    """Any folder on the way is a 對照表_勿上傳AI folder (any letter case),
+    also after following symlinks."""
+    for cand in (path, os.path.realpath(path)):
+        if any(seg.lower().startswith(MAP_MARK_L) for seg in cand.replace("\\", "/").split("/")):
+            return True
+    return False
+
+
+def _folder(folder: str):
+    """One folder, listed once per call: names (NFC), stems that have a
+    <stem>_去識別化 sibling, and which names are folders, files and symlinks."""
+    key = ("dir", folder)
+    if key not in _CACHE:
+        _tick()
+        try:
+            names, dirs, files, links = [], set(), set(), set()
+            with os.scandir(folder) as it:
+                for e in it:
+                    n = _nfc(e.name)
+                    names.append(n)
+                    if e.is_symlink():
+                        links.add(n)
+                    elif e.is_dir():
+                        dirs.add(n)
+                    elif e.is_file():
+                        files.add(n)
+        except OSError:
+            _CACHE[key] = None
+            return None
+        stems = set()
+        for n in names:
+            i = n.find(CLEAN_MARK)
+            while i >= 0:
+                if i > 0:
+                    stems.add(n[:i])
+                i = n.find(CLEAN_MARK, i + 1)
+        _CACHE[key] = {"names": names, "dirs": dirs, "files": files, "links": links,
+                       "stems": stems}
+    return _CACHE[key]
+
+
+def _original_stem(stem: str) -> bool:
+    return bool(stem) and CLEAN_MARK not in stem and "_還原" not in stem and not stem.endswith("_報告")
+
+
 def _is_original(path: str, cwd: str | None) -> bool:
     """X.ext is an original when its folder also has X_去識別化.* (deid's
     default output sits next to the input). Only checked for existing files.
@@ -16460,10 +17206,77 @@ def _is_original(path: str, cwd: str | None) -> bool:
     if not os.path.isfile(p):
         return False
     stem = _nfc(os.path.splitext(os.path.basename(p))[0])
-    if not stem or CLEAN_MARK in stem or "_還原" in stem or stem.endswith("_報告"):
+    if not _original_stem(stem):
         return False
-    target = stem + CLEAN_MARK
-    return any(_nfc(n).startswith(target) for n in os.listdir(os.path.dirname(p) or "."))
+    listing = _folder(os.path.dirname(p) or ".")
+    return bool(listing) and stem in listing["stems"]
+
+
+def _name_kind(name: str) -> str | None:
+    if _MAP_FILE.search(name):
+        return KIND_MAP
+    if _RESTORED_NAME.search(name) and "_還原_報告" not in name:
+        return KIND_RESTORED
+    return None
+
+
+def _protected_entries(folder: str) -> list:
+    """[(name, kind)] of every protected entry directly in folder: the
+    mapping-table folder and files, restored outputs, originals, and symlinks
+    that point at one of these. Inside a mapping-table folder every entry is."""
+    key = ("prot", folder)
+    if key in _CACHE:
+        return _CACHE[key]
+    listing = _folder(folder)
+    out: list = []
+    if listing:
+        if _in_map_folder(folder):
+            out = [(n, KIND_MAP) for n in listing["names"]]
+        else:
+            for n in listing["names"]:
+                kind = KIND_MAP if n.lower().startswith(MAP_MARK_L) else _name_kind(n)
+                stem = os.path.splitext(n)[0]
+                if (not kind and _original_stem(stem) and stem in listing["stems"]
+                        and (n in listing["files"]
+                             or (n in listing["links"] and os.path.isfile(os.path.join(folder, n))))):
+                    kind = KIND_ORIGINAL
+                if not kind and n in listing["links"]:
+                    kind = _real_kind(os.path.join(folder, n))
+                if kind:
+                    out.append((n, kind))
+    _CACHE[key] = out
+    return out
+
+
+def _real_kind(p: str) -> str | None:
+    """What a path really is after following symlinks."""
+    real = os.path.realpath(p)
+    if _in_map_folder(real):
+        return KIND_MAP
+    base = os.path.basename(real)
+    if base.lower().startswith(MAP_MARK_L):
+        return KIND_MAP
+    kind = _name_kind(base)
+    if kind:
+        return kind
+    if real != p and _is_original(real, None):
+        return KIND_ORIGINAL
+    return None
+
+
+def _resolved_kind(token: str, cwd: str | None) -> str | None:
+    """An existing file judged by where it really is: inside a 對照表_勿上傳AI
+    folder (also when the command cds there first, or through a symlink), or a
+    symlink whose target is a protected file."""
+    p = _abs(token, cwd)
+    if not os.path.exists(p):
+        return None
+    if _in_map_folder(p):
+        return KIND_MAP
+    segs = [s for s in p.replace("\\", "/").split("/") if s]
+    if segs and _name_kind(segs[-1]):
+        return _name_kind(segs[-1])
+    return _real_kind(p)
 
 
 def _wildcard_kind(t: str) -> str | None:
@@ -16475,30 +17288,44 @@ def _wildcard_kind(t: str) -> str | None:
         return None
     if _REPORT_TAIL.search(t):
         return None
-    if MAP_WORD.lower() in t.lower():
+    if MAP_WORD_L in t.lower():
         return KIND_MAP
     if _RESTORED_HINT.search(t):
         return KIND_RESTORED
     for seg in t.replace("\\", "/").split("/"):
         lit = re.split(r"[*?\[$]", seg, maxsplit=1)[0]
-        if len(lit) >= 2 and lit != seg and MAP_MARK.startswith(lit):
+        if len(lit) >= 2 and lit != seg and MAP_MARK_L.startswith(lit.lower()):
             return KIND_MAP
     return None
 
 
-def classify_path(token: str, cwd: str | None = None) -> str | None:
+def classify_path(token: str, cwd=None) -> str | None:
     """Kind of protected file a single path-like token points at, else None.
-    A token may contain spaces (a quoted path such as "My Drive/…")."""
+    A token may contain spaces (a quoted path such as "My Drive/…"). cwd may be
+    one folder or a list of folders the command may be in."""
     t = token.strip().strip("'\"")
     if not t or "\n" in t:
         return None
+    if t.lower().startswith("file://"):
+        t = urllib.parse.unquote(t[7:])
+    cwds = _cwd_list(cwd)
+    key = ("path", t, tuple(cwds))
+    if key in _CACHE:
+        return _CACHE[key]
+    _tick()
+    kind = _classify_path(t, cwds)
+    _CACHE[key] = kind
+    return kind
+
+
+def _classify_path(t: str, cwds: list) -> str | None:
     spaced = any(c.isspace() for c in t)
     norm = t.replace("\\", "/")
     base = norm.rstrip("/").rsplit("/", 1)[-1]
     if _MAP_FILE.search(base) or (not spaced and _MAP_GLOB.search(base)):
         return KIND_MAP
     parts = [seg for seg in norm.split("/") if seg]
-    if "/" in norm and any(seg.startswith(MAP_MARK) for seg in parts):
+    if "/" in norm and any(seg.lower().startswith(MAP_MARK_L) for seg in parts):
         # a path that goes into (or is) the mapping-table folder; a bare word
         # without "/" is just text (a search term, a sentence)
         return KIND_MAP
@@ -16508,18 +17335,26 @@ def classify_path(token: str, cwd: str | None = None) -> str | None:
         kind = _wildcard_kind(t)
         if kind:
             return kind
-    if not any(ch in t for ch in _GLOB_CHARS):
-        try:
-            if _is_original(t, cwd):
-                return KIND_ORIGINAL
-        except OSError:
-            return None
+    for c in cwds:
+        te = _expand_known(t, c)
+        for cand in (t, te) if te != t else (t,):
+            if any(ch in cand for ch in _GLOB_CHARS):
+                continue
+            try:
+                if _is_original(cand, c):
+                    return KIND_ORIGINAL
+                kind = _resolved_kind(cand, c)
+            except (OSError, ValueError):
+                continue
+            if kind:
+                return kind
     return None
 
 
 def classify_text(text: str) -> str | None:
     """Protected names mentioned anywhere inside code or a script body."""
-    if MAP_MARK in text or MAP_WORD in text:
+    low = text.lower()
+    if MAP_MARK_L in low or MAP_WORD_L in low:
         return KIND_MAP
     for m in _RESTORED_ANY.finditer(text):
         if not text[m.start():].startswith("_還原_報告"):
@@ -16527,18 +17362,127 @@ def classify_text(text: str) -> str | None:
     return None
 
 
-def _classify_token(tok: str, cwd: str | None) -> tuple[str, str] | None:
-    """Whole token first (keeps "_還原(2).txt", "My Drive/…" intact), then pieces."""
-    kind = classify_path(tok, cwd)
+def _glob_regex(tail: str):
+    key = ("pat", tail)
+    if key not in _CACHE:
+        try:
+            _CACHE[key] = re.compile(fnmatch.translate(_nfc(tail)), re.I | re.S)
+        except re.error:
+            _CACHE[key] = None
+    return _CACHE[key]
+
+
+def _glob_hit(pattern: str, cwds: list) -> tuple[str, str] | None:
+    """head -3 *.csv: does the wildcard (in the last path part) match any
+    protected entry of its folder? The folder is listed once per call and only
+    its protected entries are matched, so a big folder or many wildcards stay
+    cheap and no match is skipped. Letter case is ignored (stricter)."""
+    for c in cwds:
+        pat = os.path.expanduser(_expand_known(pattern, c))
+        head, tail = os.path.split(pat)
+        if (not tail or not any(ch in tail for ch in _GLOB_CHARS)
+                or any(ch in head for ch in _GLOB_CHARS + "$`")):
+            continue
+        folder = os.path.normpath(head if os.path.isabs(head) else os.path.join(c or ".", head))
+        rx = _glob_regex(tail)
+        if rx is None:
+            continue
+        for name, kind in _protected_entries(folder):
+            if rx.match(name):
+                return kind, os.path.join(folder, name)
+    return None
+
+
+def _find_brace(s: str):
+    """(before, [alternatives], after) of the first brace list, or None.
+    ${VAR} is a variable, not a list; {1..3} and {a..c} are sequences."""
+    i = s.find("{")
+    while i >= 0:
+        if i > 0 and s[i - 1] == "$":
+            i = s.find("{", i + 1)
+            continue
+        depth, start, parts = 0, i + 1, []
+        for j in range(i, len(s)):
+            ch = s[j]
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    parts.append(s[start:j])
+                    if len(parts) > 1:
+                        return s[:i], parts, s[j + 1:]
+                    seq = re.fullmatch(r"(-?\d+)\.\.(-?\d+)|([A-Za-z])\.\.([A-Za-z])", parts[0])
+                    if seq and seq.group(1):
+                        a, b = int(seq.group(1)), int(seq.group(2))
+                        step = 1 if b >= a else -1
+                        vals = [str(v) for v in range(a, b + step, step)][:MAX_BRACE]
+                        return s[:i], vals, s[j + 1:]
+                    if seq:
+                        a, b = ord(seq.group(3)), ord(seq.group(4))
+                        step = 1 if b >= a else -1
+                        vals = [chr(v) for v in range(a, b + step, step)][:MAX_BRACE]
+                        return s[:i], vals, s[j + 1:]
+                    break
+            elif ch == "," and depth == 1:
+                parts.append(s[start:j])
+                start = j + 1
+        i = s.find("{", i + 1)
+    return None
+
+
+def _brace_expand(s: str) -> list[str]:
+    """Shell brace expansion, at most MAX_BRACE results (case{.txt,} -> case.txt case)."""
+    out = [s]
+    for _round in range(6):
+        nxt, changed = [], False
+        for item in out:
+            found = _find_brace(item)
+            if not found:
+                nxt.append(item)
+                continue
+            changed = True
+            pre, alts, post = found
+            nxt.extend(pre + a + post for a in alts)
+            if len(nxt) >= MAX_BRACE:
+                return nxt[:MAX_BRACE]
+        out = nxt
+        if not changed:
+            break
+    return out
+
+
+def _classify_token(tok: str, cwd) -> tuple[str, str] | None:
+    """Whole token first (keeps "_還原(2).txt", "My Drive/…" intact), then pieces;
+    brace lists are expanded and wildcards matched against protected files."""
+    cwds = _cwd_list(cwd)
+    variants = [tok]
+    if "{" in tok and "}" in tok:
+        variants += [v for v in _brace_expand(tok) if v != tok]
+    for v in variants:
+        hit = _classify_one(v, cwds)
+        if hit:
+            return hit
+    return None
+
+
+def _classify_one(tok: str, cwds: list) -> tuple[str, str] | None:
+    kind = classify_path(tok, cwds)
     if kind:
         return kind, tok
     if any(c.isspace() for c in tok):
         return None
+    hit = _glob_hit(tok, cwds)
+    if hit:
+        return hit
     for piece in _PIECE_SPLIT.split(tok):
         if piece and piece != tok:
-            kind = classify_path(piece, cwd)
+            kind = classify_path(piece, cwds)
             if kind:
                 return kind, piece
+            hit = _glob_hit(piece, cwds)
+            if hit:
+                return hit
     return None
 
 
@@ -16579,12 +17523,59 @@ def _program(tokens: list[str]) -> tuple[str, str | None, int]:
     return "", None, 0
 
 
+def _bare(tok: str) -> str:
+    """A token without the unbalanced brackets a subshell or group leaves on it:
+    (cd -> cd, case.txt) -> case.txt; ${W} and f(1) stay as they are."""
+    while tok and tok[0] in "({" and tok.count(tok[0]) > tok.count(")" if tok[0] == "(" else "}"):
+        tok = tok[1:]
+    while tok and tok[-1] in ")};":
+        c = tok[-1]
+        if c != ";" and tok.count(c) <= tok.count("(" if c == ")" else "{"):
+            break
+        tok = tok[:-1]
+    return tok
+
+
+def _strip_syntax(tokens: list[str]) -> list[str]:
+    """Tokens without the shell syntax around a command: (cd x, { cd x,
+    then cd x, builtin cd x, cat y) and }. Used only to recognise cd and
+    shells; every original token is still judged."""
+    toks = list(tokens)
+    while toks:
+        first = toks[0]
+        if first in _LEADING_WORDS:
+            toks.pop(0)
+            continue
+        bare = _bare(first)
+        if bare != first:
+            if bare:
+                toks[0] = bare
+            else:
+                toks.pop(0)
+            continue
+        break
+    while toks:
+        last = toks[-1]
+        if last in _TRAILING_WORDS:
+            toks.pop()
+            continue
+        bare = _bare(last)
+        if bare != last:
+            if bare:
+                toks[-1] = bare
+            else:
+                toks.pop()
+            continue
+        break
+    return toks
+
+
 def _tainted_variables(command: str) -> tuple[str, str] | None:
     """f=對照表_勿上傳AI; cat ${f}_x.xlsx — a variable holding part of a
     protected name and used later in the same command."""
     for m in _ASSIGN.finditer(command):
         name, value = m.group(1), m.group(2)
-        if MAP_WORD in value or MAP_MARK[:3] in value:
+        if MAP_WORD_L in value.lower() or MAP_MARK[:3] in value:
             kind = KIND_MAP
         elif "還原" in value:
             kind = KIND_RESTORED
@@ -16595,56 +17586,453 @@ def _tainted_variables(command: str) -> tuple[str, str] | None:
     return None
 
 
-def check_command(command: str, cwd: str | None = None,
-                  depth: int = 0) -> tuple[str, str] | None:
-    """(kind, offending text) if the shell command reads a protected file."""
+def _cd_target(arg: str, assigned: dict[str, str], cwd: str | None) -> str | None:
+    """Folder a `cd ARG` moves to, after expanding $NAME / ${NAME} from
+    assignments earlier in the same command, $HOME and $PWD; None when unknown."""
+    def expand(m: re.Match[str]) -> str:
+        name = m.group(1) or m.group(2)
+        if name in assigned:
+            return assigned[name]
+        if name == "HOME":
+            return os.path.expanduser("~")
+        if name == "PWD" and cwd:
+            return cwd
+        raise KeyError(name)
+    if arg.startswith("~+") and cwd:
+        arg = cwd + arg[2:]
+    try:
+        arg = re.sub(r"\$\{([A-Za-z_]\w*)\}|\$([A-Za-z_]\w*)", expand, arg)
+    except KeyError:
+        return None
+    if any(c in arg for c in "$`*?["):
+        return None
+    return _abs(arg, cwd)
+
+
+def _regex_segments(command: str) -> list[tuple[list[str], str, bool]]:
+    """[(tokens, separator after, has redirect)] split on | || && ; & newline,
+    ignoring quotes (the original rule, kept so nothing gets looser)."""
+    parts = _SEPARATORS.split(command)
+    segs = []
+    for idx in range(0, len(parts), 2):
+        seg = parts[idx].strip()
+        nxt = parts[idx + 1] if idx + 1 < len(parts) else ""
+        segs.append((_subtokens(seg) if seg else [], nxt, ">" in seg or "<" in seg))
+    return segs
+
+
+def _shlex_segments(command: str) -> list[tuple[list[str], str, bool]]:
+    """The same, but quotes respected: "R&D/case.txt" stays one token. Also
+    splits at ( and ) so a subshell's commands stand alone."""
+    lx = shlex.shlex(command, posix=True, punctuation_chars=_SHELL_PUNCT)
+    lx.whitespace_split = True
+    lx.commenters = ""
+    lx.whitespace = " \t\r"
+    try:
+        toks = list(lx)
+    except ValueError:
+        return []
+    segs: list[tuple[list[str], str, bool]] = []
+    cur: list[str] = []
+    redirect = False
+    for t in toks:
+        if t and all(c in _SHELL_PUNCT for c in t):
+            if t in _REDIRECTS:
+                redirect = True
+                cur.append(t)
+                continue
+            segs.append((cur, t, redirect))
+            cur, redirect = [], False
+        else:
+            cur.append(t)
+    segs.append((cur, "", redirect))
+    return segs
+
+
+def _is_pipe(sep: str) -> bool:
+    return "|" in sep and "||" not in sep
+
+
+def _with_cd_targets(passes, cwds: list) -> list:
+    """The reported cwd plus every folder a cd/pushd in the command may move
+    to (relative targets resolved from every folder known so far)."""
+    out = list(cwds)
+    for segs in passes:
+        assigned: dict[str, str] = {}
+        cur = list(cwds)
+        for tokens, _sep, _redirect in segs:
+            for tok in tokens:
+                am = re.match(r"^(?:export\s+)?([A-Za-z_]\w*)=(.*)$", tok, re.S)
+                if am:
+                    assigned[am.group(1)] = am.group(2)
+            norm = _strip_syntax(tokens)
+            prog, _script, pi = _program(norm)
+            if prog not in ("cd", "pushd"):
+                continue
+            rest = norm[pi + 1:]
+            if "-" in rest:
+                continue   # cd - goes back to a folder this hook cannot know
+            args = [t for t in rest if not t.startswith("-")]
+            targets = ([_cd_target(args[0], assigned, c) for c in cur] if args
+                       else [os.path.expanduser("~")])
+            for t in targets:
+                if t and t not in cur:
+                    cur.append(t)
+                if t and t not in out:
+                    out.append(t)
+            if len(out) >= MAX_CWDS:
+                return out[:MAX_CWDS]
+    return out
+
+
+def _protected_in_folder(folder: str) -> str | None:
+    """Kind of the first protected entry directly inside folder, if any."""
+    entries = _protected_entries(folder)
+    return entries[0][1] if entries else None
+
+
+def _name_filters(tokens: list[str]):
+    """find's -name / -iname patterns as compiled regexes, or None when the
+    expression could select other files too (negation, -path, -regex, and any
+    -o / -or / -prune / ',' : `find d -name '*.md' -o -print` prints every
+    other file, so the -name patterns do not bound what is read)."""
+    if any(t in ("!", "-not", "-path", "-ipath", "-wholename", "-regex", "-iregex",
+                 "-o", "-or", "-prune", ",")
+           for t in tokens):
+        return None
+    # find runs left to right: an action before the first -name (`find d -exec cat {} + -name '*.md'`,
+    # `find d -print -name x | xargs cat`) acts on every file, so -name does not bound it either.
+    actions = ("-print", "-print0", "-printf", "-exec", "-execdir", "-ok", "-okdir", "-ls",
+               "-fls", "-fprint", "-fprint0", "-fprintf", "-delete")
+    first_name = next((i for i, t in enumerate(tokens) if t in ("-name", "-iname")), None)
+    if first_name is not None and any(t in actions for t in tokens[:first_name]):
+        return None
+    pats = [tokens[i + 1] for i, t in enumerate(tokens[:-1]) if t in ("-name", "-iname")]
+    rxs = [_glob_regex(p) for p in pats]
+    if not pats or any(rx is None for rx in rxs):
+        return None
+    return rxs
+
+
+def _walk_hit(root: str, filters, max_depth: int | None) -> tuple[str, str] | None:
+    """Walk root like find would (no symlinked folders), WALK_DEPTH levels and
+    WALK_ENTRIES entries at most; a protected entry (passing the -name filters)
+    is a hit; a tree larger than that cannot be checked and is a hit too."""
+    key = ("walk", root, None if filters is None else tuple(r.pattern for r in filters), max_depth)
+    if key in _CACHE:
+        return _CACHE[key]
+    result = None
+    stack = [(root, 0)]
+    seen = 0
+    while stack and result is None:
+        _tick()
+        folder, depth = stack.pop()
+        listing = _folder(folder)
+        if not listing:
+            continue
+        for name, kind in _protected_entries(folder):
+            if filters is None or any(rx.match(name) for rx in filters):
+                result = (kind, os.path.join(folder, name))
+                break
+        seen += len(listing["names"])
+        if result is None and seen > WALK_ENTRIES:
+            result = (KIND_UNJUDGED, WHY_TREE.format(name=os.path.basename(root) or root,
+                                                    depth=WALK_DEPTH, entries=WALK_ENTRIES))
+        if result is None:
+            for sub in sorted(listing["dirs"]):
+                if sub in _SKIP_DIRS:
+                    continue
+                if max_depth is not None and depth + 1 > max_depth:
+                    continue
+                if depth + 1 > WALK_DEPTH:
+                    result = (KIND_UNJUDGED, WHY_TREE.format(
+                        name=os.path.basename(root) or root, depth=WALK_DEPTH, entries=WALK_ENTRIES))
+                    break
+                stack.append((os.path.join(folder, sub), depth + 1))
+    _CACHE[key] = result
+    return result
+
+
+def _find_sources(tokens: list[str], pi: int, cwds: list) -> list[str]:
+    """Folders `find` starts from (default: the working directory)."""
+    srcs = []
+    for t in tokens[pi + 1:]:
+        if t.startswith("-") or t in ("(", "!", ")"):
+            break
+        srcs.append(t)
+    folders = []
+    for s in srcs or ["."]:
+        for c in cwds:
+            p = _abs(_expand_known(s, c), c)
+            if os.path.isdir(p):
+                folders.append(p)
+    return folders
+
+
+def _max_depth(tokens: list[str]) -> int | None:
+    for i, t in enumerate(tokens[:-1]):
+        if t == "-maxdepth" and tokens[i + 1].isdigit():
+            return int(tokens[i + 1])
+    return None
+
+
+def _xargs_source_hit(tokens: list[str], cwds: list) -> tuple[str, str] | None:
+    """`producer | xargs reader`: the reader opens whatever the producer
+    prints. Judge the producer's own file names, and when it lists a folder
+    (ls DIR, find DIR, or no path = the working directory), the files there;
+    find and ls -R list whole trees, so those are walked."""
+    for tok in tokens:
+        hit = _classify_token(tok, cwds)
+        if hit:
+            return hit
+    prog, _script, pi = _program(tokens)
+    if prog == "find":
+        filters, depth = _name_filters(tokens), _max_depth(tokens)
+        for f in _find_sources(tokens, pi, cwds):
+            hit = _walk_hit(f, filters, depth)
+            if hit:
+                return hit
+        return None
+    recursive = prog == "ls" and any(t.startswith("-") and "R" in t for t in tokens[pi + 1:])
+    paths, folders = [], []
+    for a in tokens[pi + 1:]:
+        if a.startswith("-") or a in _REDIRECTS:
+            continue
+        if any(c in a for c in _GLOB_CHARS):
+            paths.append(a)
+            continue
+        for c in cwds:
+            p = _abs(_expand_known(a, c), c)
+            if os.path.isdir(p):
+                paths.append(a)
+                folders.append(p)
+            elif os.path.exists(p):
+                paths.append(a)
+    if not paths:
+        folders = [c or "." for c in cwds]
+    for f in folders:
+        if recursive:
+            hit = _walk_hit(f, None, None)
+            if hit:
+                return hit
+            continue
+        kind = _protected_in_folder(f)
+        if kind:
+            return kind, f
+    return None
+
+
+def _find_exec_hit(tokens: list[str], cwds: list) -> tuple[str, str] | None:
+    """find … -exec cat {} +: the executed program reads what find selects."""
+    prog, _script, pi = _program(tokens)
+    if prog != "find":
+        return None
+    readers = []
+    for i, t in enumerate(tokens[:-1]):
+        if t in _EXEC_FLAGS:
+            run = [x for x in tokens[i + 1:] if x not in (";", "+", "{}")]
+            rprog, rscript, _ri = _program(run)
+            if rprog and not (rprog in SAFE_PROGRAMS or rprog in TEXT_PROGRAMS
+                              or (rscript and rscript in SAFE_SCRIPTS)):
+                readers.append(rprog)
+    if not readers:
+        return None
+    filters, depth = _name_filters(tokens), _max_depth(tokens)
+    for f in _find_sources(tokens, pi, cwds):
+        hit = _walk_hit(f, filters, depth)
+        if hit:
+            return hit
+    return None
+
+
+def _hidden_commands(tokens: list[str], cwds: list, depth: int) -> tuple[str, str] | None:
+    """Command strings that a shell will run although the program in front
+    is something else: timeout 5 bash -c "…", nice -n 5 sh -c '…', eval "…",
+    osascript -e 'do shell script "…"'."""
+    names = [os.path.basename(t) for t in tokens]
+    start = next((i for i, n in enumerate(names) if SHELLS.match(n) or n == "eval"), None)
+    if start is not None:
+        for tok in tokens[start + 1:]:
+            if any(c.isspace() for c in tok):
+                hit = check_command(tok, cwds, depth + 1)
+                if hit:
+                    return hit
+    for tok in tokens:
+        for body in _DO_SHELL.findall(tok):
+            hit = check_command(body.replace('\\"', '"'), cwds, depth + 1)
+            if hit:
+                return hit
+    return None
+
+
+def _writes_to_output(tokens: list[str], pi: int) -> bool:
+    """cp/mv x /dev/stdout, cp x - … : the content lands in the Agent's output."""
+    for t in tokens[pi + 1:]:
+        if "<" in t or ">" in t:
+            continue   # a redirection token such as 2>/dev/null
+        if t == "-" or (t.startswith("/dev/") and t != "/dev/null"):
+            return True
+    return False
+
+
+def _check_segments(segs, cwds: list, depth: int) -> tuple[str, str] | None:
+    prev_tokens: list[str] = []
+    prev_sep = ""
+    for tokens, nxt_sep, redirect in segs:
+        hit = _check_segment(tokens, nxt_sep, redirect, prev_tokens, prev_sep, cwds, depth)
+        if hit:
+            return hit
+        prev_tokens, prev_sep = tokens, nxt_sep
+    return None
+
+
+def _extra_checks(tokens, prog, pi, nxt_sep, redirect, prev_tokens, prev_sep, cwds, depth):
+    """Checks added in the 2026-12-19 reviews. They only add denials; a failure
+    inside one skips that check, never the original ones."""
+    try:
+        if not (prog in TEXT_PROGRAMS and not _is_pipe(nxt_sep) and not redirect):
+            hit = _hidden_commands(tokens, cwds, depth)
+            if hit:
+                return hit
+        if _is_pipe(prev_sep) and prev_tokens:
+            norm = _strip_syntax(tokens)
+            nprog, _s, _i = _program(norm)
+            if SHELLS.match(nprog) or nprog == "eval":
+                # echo "cat case.txt" | bash: the shell runs what the producer prints
+                for tok in prev_tokens:
+                    if any(c.isspace() for c in tok):
+                        hit = check_command(tok, cwds, depth + 1)
+                        if hit:
+                            return hit
+        hit = _find_exec_hit(tokens, cwds)
+        if hit:
+            return hit
+    except Exception:  # noqa: BLE001
+        return None
+    return None
+
+
+def _check_segment(tokens, nxt_sep, redirect, prev_tokens, prev_sep, cwds, depth):
+    if not tokens:
+        return None
+    _tick()
+    prog, script, pi = _program(tokens)
+    if prog in ("cd", "pushd"):
+        return None   # where it goes is in cwds (see _with_cd_targets)
+    hit = _extra_checks(tokens, prog, pi, nxt_sep, redirect, prev_tokens, prev_sep, cwds, depth)
+    if hit:
+        return hit
+    safe = prog in SAFE_PROGRAMS or bool(script and script in SAFE_SCRIPTS)
+    if safe and prog in COPIERS and _writes_to_output(tokens, pi):
+        safe = False   # cp case.txt /dev/stdout prints the file
+    if (_is_pipe(prev_sep) and prev_tokens and not safe and prog not in TEXT_PROGRAMS
+            and any(os.path.basename(t) == "xargs" for t in tokens[:pi])):
+        try:
+            hit = _xargs_source_hit(prev_tokens, cwds)
+        except Exception:  # noqa: BLE001 - an extra check; its failure must not fail-open the rest
+            hit = None
+        if hit:
+            return hit
+    if safe:
+        return None
+    if prog in TEXT_PROGRAMS and not _is_pipe(nxt_sep) and not redirect:
+        return None  # echo see x_還原.txt only prints the words
+    if SHELLS.match(prog):
+        # bash -lc "…" (Codex wraps every command this way): check the inner command
+        for tok in tokens[pi + 1:]:
+            if not tok.startswith("-"):
+                hit = check_command(tok, cwds, depth + 1)
+                if hit:
+                    return hit
+        return None
+    norm = _strip_syntax(tokens)
+    nprog, _nscript, npi = _program(norm)
+    if SHELLS.match(nprog):
+        # (bash -lc "…"), then bash -lc "…": the inner command too (extra check)
+        for tok in norm[npi + 1:]:
+            if not tok.startswith("-"):
+                hit = check_command(tok, cwds, depth + 1)
+                if hit:
+                    return hit
+    interp = bool(INTERPRETERS.match(prog))
+    for tok in tokens:
+        bare = _bare(tok)
+        for variant in (tok, bare) if bare and bare != tok else (tok,):
+            hit = _classify_token(variant, cwds)
+            if hit:
+                return hit
+        if interp and (any(c.isspace() for c in tok) or "(" in tok):
+            # inline code (python -c "…"): names inside, and paths token by token
+            kind = classify_text(tok)
+            if kind:
+                return kind, _short(tok)
+            for sub in _subtokens(tok):
+                hit = _classify_token(sub, cwds)
+                if hit:
+                    return hit
+    return None
+
+
+def check_command(command: str, cwd=None, depth: int = 0) -> tuple[str, str] | None:
+    """(kind, offending text) if the shell command reads a protected file.
+    At depth 0 this also starts the time budget; running out of it, or a
+    command over MAX_COMMAND characters, is a denial (KIND_UNJUDGED)."""
+    if depth == 0:
+        if command and len(command) > MAX_COMMAND:
+            return KIND_UNJUDGED, WHY_LONG.format(limit=MAX_COMMAND)
+        owner = _start_clock()
+        try:
+            return _check_command(command, cwd, depth)
+        except _OutOfTime:
+            return KIND_UNJUDGED, WHY_TIME.format(budget=BUDGET)
+        finally:
+            _stop_clock(owner)
+    return _check_command(command, cwd, depth)
+
+
+def _check_command(command: str, cwd, depth: int) -> tuple[str, str] | None:
     if not command or command.lstrip().startswith(_APPLY_PATCH) or depth > 4:
         return None
     hit = _tainted_variables(command)
     if hit:
         return hit
-    # $(...), `...`, <(...) run even inside "safe" programs (ls "$(cat …)")
+    passes = [_regex_segments(command)]
+    # the extra split and the cd scan are additions: if either fails, the
+    # original checks still run (an exception here would fail-open the call)
+    try:
+        passes.append(_shlex_segments(command))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        cwds = _with_cd_targets(passes, _cwd_list(cwd))
+    except Exception:  # noqa: BLE001
+        cwds = _cwd_list(cwd)
+    # $(...), `...`, <(...) run even inside "safe" programs (ls "$(cat …)"),
+    # judged from every folder the command may be in (cd x && echo "$(cat y)")
     for m in _SUBST.finditer(command):
         body = next(g for g in m.groups() if g is not None)
-        hit = check_command(body, cwd, depth + 1)
+        hit = check_command(body, cwds, depth + 1)
         if hit:
             return hit
-    parts = _SEPARATORS.split(command)
-    for idx in range(0, len(parts), 2):
-        seg = parts[idx].strip()
-        nxt_sep = parts[idx + 1] if idx + 1 < len(parts) else ""
-        if not seg:
-            continue
-        tokens = _subtokens(seg)
-        if not tokens:
-            continue
-        prog, script, pi = _program(tokens)
-        if prog in SAFE_PROGRAMS or (script and script in SAFE_SCRIPTS):
-            continue
-        if prog in TEXT_PROGRAMS and nxt_sep != "|" and ">" not in seg and "<" not in seg:
-            continue  # echo see x_還原.txt only prints the words
-        if SHELLS.match(prog):
-            # bash -lc "…" (Codex wraps every command this way): check the inner command
-            for tok in tokens[pi + 1:]:
-                if not tok.startswith("-"):
-                    hit = check_command(tok, cwd, depth + 1)
+    # bash -lc "cd x && cat y" (Codex wraps every command this way): the split
+    # below ignores quotes and would cut the inner command at &&, losing the cd;
+    # check the quoted inner command as a whole first (extra check, never fewer)
+    try:
+        whole = shlex.split(command, posix=True)
+    except ValueError:
+        whole = []
+    if whole:
+        wprog, _wscript, wpi = _program(whole)
+        if SHELLS.match(wprog):
+            for tok in whole[wpi + 1:]:
+                if not tok.startswith("-") and any(c.isspace() for c in tok):
+                    hit = check_command(tok, cwds, depth + 1)
                     if hit:
                         return hit
-            continue
-        interp = bool(INTERPRETERS.match(prog))
-        for tok in tokens:
-            hit = _classify_token(tok, cwd)
-            if hit:
-                return hit
-            if interp and (any(c.isspace() for c in tok) or "(" in tok):
-                # inline code (python -c "…"): names inside, and paths token by token
-                kind = classify_text(tok)
-                if kind:
-                    return kind, _short(tok)
-                for sub in _subtokens(tok):
-                    hit = _classify_token(sub, cwd)
-                    if hit:
-                        return hit
+    for segs in passes:
+        hit = _check_segments(segs, cwds, depth)
+        if hit:
+            return hit
     return None
 
 
@@ -16656,9 +18044,13 @@ def _short(text: str) -> str:
 # ---------------- per-agent payloads ----------------
 
 PATH_KEYS = ("file_path", "path", "notebook_path", "AbsolutePath", "FilePath", "File",
-             "SearchPath", "DirectoryPath", "TargetFile", "Path")
+             "SearchPath", "DirectoryPath", "TargetFile", "Path", "pdf_path", "document_path",
+             "input_path", "image_path", "source_path", "source", "filename", "filepath",
+             "file", "files", "file_paths", "paths", "uri", "url")
 GLOB_KEYS = ("glob", "Includes", "include", "Glob", "pattern_glob")
 COMMAND_KEYS = ("command", "CommandLine", "cmd", "Input")
+SCRIPT_KEYS = ("script",)   # AppleScript (osascript tools)
+SEARCH_ROOT_KEYS = ("path", "SearchPath", "DirectoryPath", "Path")
 
 
 def _strings(value) -> list[str]:
@@ -16671,6 +18063,23 @@ def _strings(value) -> list[str]:
     return []
 
 
+def _script_hit(script: str, cwd) -> tuple[str, str] | None:
+    """AppleScript: do shell script "…" bodies are shell commands; quoted
+    strings may be file paths (read POSIX file "…"); names may be mentioned."""
+    for body in _DO_SHELL.findall(script):
+        hit = check_command(body.replace('\\"', '"'), cwd, 1)
+        if hit:
+            return hit
+    for q in re.findall(r'"((?:[^"\\]|\\.)*)"', script):
+        kind = classify_path(q, cwd)
+        if kind:
+            return kind, q
+    kind = classify_text(script)
+    if kind:
+        return kind, _short(script)
+    return None
+
+
 def evaluate(tool_name: str, tool_input: dict, cwd: str | None) -> tuple[str, str] | None:
     """(kind, name) when the call should be denied, else None."""
     if not isinstance(tool_input, dict):
@@ -16678,23 +18087,56 @@ def evaluate(tool_name: str, tool_input: dict, cwd: str | None) -> tuple[str, st
     name = (tool_name or "").lower()
     if name == "apply_patch":
         return None
+    owner = _start_clock()
+    try:
+        return _evaluate(tool_input, cwd)
+    except _OutOfTime:
+        return KIND_UNJUDGED, WHY_TIME.format(budget=BUDGET)
+    finally:
+        _stop_clock(owner)
+
+
+def _evaluate(tool_input: dict, cwd: str | None) -> tuple[str, str] | None:
     for key in COMMAND_KEYS:
         cmd = tool_input.get(key)
         if isinstance(cmd, list):
             cmd = " ".join(shlex.quote(str(c)) for c in cmd)
         if isinstance(cmd, str) and cmd.strip():
-            return check_command(cmd, tool_input.get("workdir") or tool_input.get("Cwd") or cwd)
+            hit = check_command(cmd, tool_input.get("workdir") or tool_input.get("Cwd") or cwd)
+            if hit:
+                return hit
+            break   # {"command": "view", "path": …}: the path is judged below too
+    for key in SCRIPT_KEYS:
+        for val in _strings(tool_input.get(key)):
+            hit = _script_hit(val, cwd)
+            if hit:
+                return hit
     for key in PATH_KEYS:
         for val in _strings(tool_input.get(key)):
             kind = classify_path(val, cwd)
             if kind:
                 return kind, val
+            if "{" in val:
+                for v in _brace_expand(val):
+                    kind = classify_path(v, cwd)
+                    if kind:
+                        return kind, v
+    root = next((v for k in SEARCH_ROOT_KEYS for v in _strings(tool_input.get(k)) if v.strip()), None)
+    root = _abs(root, cwd) if root else cwd
     for key in GLOB_KEYS:
         for val in _strings(tool_input.get(key)):
-            for piece in re.split(r"[,{}\s]+", val):
+            pieces = re.split(r"[,{}\s]+", val)
+            # 名單.{csv,txt} names two files: expand the list first
+            pieces += [p for v in _brace_expand(val) if v != val for p in re.split(r"[,\s]+", v)]
+            for piece in pieces:
                 kind = classify_path(piece, None) if piece else None
                 if kind in (KIND_MAP, KIND_RESTORED):
                     return kind, val
+                if piece and root and not any(c in piece for c in _GLOB_CHARS):
+                    # glob=名單.csv names one file: judge it like that file
+                    kind = classify_path(os.path.join(root, piece), None)
+                    if kind:
+                        return kind, piece
     return None
 
 
@@ -16719,7 +18161,10 @@ def decide(payload: dict, agent: str = "auto") -> tuple[str, dict | None]:
     if not hit:
         return agent, None
     kind, offending = hit
-    reason = READ_REASON.format(what=kind, name=os.path.basename(offending.rstrip("/")) or offending)
+    if kind == KIND_UNJUDGED:
+        reason = UNJUDGED_REASON.format(why=offending)
+    else:
+        reason = READ_REASON.format(what=kind, name=os.path.basename(offending.rstrip("/")) or offending)
     if agent == "antigravity":
         return agent, {"decision": "deny", "reason": reason}
     return agent, {"hookSpecificOutput": {
@@ -16778,7 +18223,9 @@ cat > "{{SYNC_ROOT}}/skills/deid/scripts/install_deid.sh" <<'AGENT_LAZYPACK_DEID
 #      so an agent that runs this script without SETUP_REPO still finds the model
 #   5. ~/.deid/app/assets/models/ckip-albert-tiny-ner (an earlier install)
 # Without a model the tool still installs; only "extra name detection" (NER)
-# is unavailable, and names on the roster are still always replaced.
+# is unavailable, and names on the roster are still always replaced. An
+# explicit --model-dir that holds no model, is empty (--model-dir "" or an
+# unset variable) or has no value stops with exit code 2 instead.
 
 set -euo pipefail
 
@@ -16786,15 +18233,27 @@ SKILL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 INSTALLER_SRC="$SKILL_DIR/assets/deid-installer"
 MODEL_NAME="ckip-albert-tiny-ner"
 MODEL_DIR=""
+MODEL_DIR_GIVEN=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --model-dir) MODEL_DIR="${2:-}"; shift 2 ;;
-        --model-dir=*) MODEL_DIR="${1#*=}"; shift ;;
-        -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+        --model-dir)
+            if [ $# -lt 2 ]; then
+                echo "--model-dir needs a folder (the one with model.onnx)." >&2
+                exit 2
+            fi
+            MODEL_DIR="$2"; MODEL_DIR_GIVEN=1; shift 2 ;;
+        --model-dir=*) MODEL_DIR="${1#*=}"; MODEL_DIR_GIVEN=1; shift ;;
+        -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
         *) echo "Unknown argument: $1" >&2; exit 2 ;;
     esac
 done
+
+if [ "$MODEL_DIR_GIVEN" = 1 ] && [ -z "$MODEL_DIR" ]; then
+    # --model-dir "$UNSET_VAR" would otherwise quietly install without NER
+    echo "--model-dir was given but is empty; pass the folder with model.onnx, or leave the flag out." >&2
+    exit 2
+fi
 
 if [ ! -f "$INSTALLER_SRC/install.sh" ]; then
     echo "Installer not found: $INSTALLER_SRC/install.sh" >&2
@@ -16808,6 +18267,12 @@ has_model() {
 # Default setup repo, guessed from the skill's real (symlink-resolved) location.
 SKILL_REAL="$(cd "$SKILL_DIR" && pwd -P)"
 GUESSED_SETUP="$(dirname "$(dirname "$(dirname "$SKILL_REAL")")")/agentic_projects/codex_installation"
+
+if [ -n "$MODEL_DIR" ] && ! has_model "$MODEL_DIR"; then
+    # an explicit folder without the model is a mistake, not "install without NER"
+    echo "No NER model in --model-dir $MODEL_DIR (needs model.onnx, tokenizer.json, config.json)." >&2
+    exit 2
+fi
 
 if [ -z "$MODEL_DIR" ]; then
     for candidate in \
@@ -16849,8 +18314,10 @@ import sys
 import os
 import tempfile
 import unittest
+import urllib.parse
 import zipfile
 from contextlib import redirect_stdout
+from unittest import mock
 
 # the scripts folder, one level above this tests folder
 SCRIPTS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
@@ -16873,9 +18340,26 @@ class CheckResidualTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.d = self.tmp.name
+        # without --roster the check looks in $AIRLOCK_HOME (default ~/.deid/data):
+        # point it at an empty folder so a real roster on this machine is never read
+        self.home = os.path.join(self.d, "airlock_home")
+        os.makedirs(self.home)
+        self.env = mock.patch.dict(os.environ, {"AIRLOCK_HOME": self.home})
+        self.env.start()
 
     def tearDown(self):
+        self.env.stop()
         self.tmp.cleanup()
+
+    def write_zip(self, name, parts):
+        p = os.path.join(self.d, name)
+        with zipfile.ZipFile(p, "w") as z:
+            for part, body in parts.items():
+                z.writestr(part, body)
+        return p
+
+    def hit_lines(self, out):
+        return [ln for ln in out.splitlines() if ln.startswith("RESIDUAL file=")]
 
     def write(self, name, text):
         p = os.path.join(self.d, name)
@@ -17009,7 +18493,8 @@ class CheckResidualTest(unittest.TestCase):
         kinds = [ln.split("kind=")[1] for ln in out.splitlines() if ln.startswith("RESIDUAL file=")]
         self.assertIn("Email", kinds)
         self.assertIn("身分證或居留證樣式", kinds)
-        self.assertNotIn("手機", kinds)  # script content is ignored
+        # 2026-12-19 起 <script>／<style> 的內容也檢查（獨立審查建議，主 Agent 決定照做）
+        self.assertIn("手機", kinds)
         x = self.write("n_去識別化.xml", "<r><v>+886-937-216-485</v></r>")
         rc, out = run([x])
         self.assertEqual(rc, 1)
@@ -17033,6 +18518,439 @@ class CheckResidualTest(unittest.TestCase):
         rc, out = run([p])
         self.assertEqual(rc, 0, out)
 
+    # ---- 2026-12-19 自我檢查補的寫法：引擎漏遮、舊版二次檢查也沒抓 ----
+
+    def test_split_phones_and_ids_are_caught(self):
+        lines = [
+            "聯絡方式 (+886) 912-345-678",      # 括號國碼
+            "Tel：(+886)2-2736-1948",
+            "手機 0912.345.678",                # 點分隔
+            "手機 09-1234-5678",                # 少見分組
+            "手機 0912–345–678",                # 長破折號（Word 自動校正）
+            "手機:(09)12345678",
+            "電話 02.2736.1948",                # 市話
+            "電話 037-123456",                  # 三碼區碼
+            "電話 (037)123456",
+            "Tel.02-2736-1948",
+            "證號 F129-048-571",                # 身分證夾連字號
+            "證號 F 129 048 571",               # 身分證夾空白
+        ]
+        p = self.write("p_去識別化.txt", "\n".join(lines))
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+        hits = self.hit_lines(out)
+        self.assertEqual({int(ln.split("line=")[1].split()[0]) for ln in hits},
+                         set(range(1, len(lines) + 1)), out)
+        self.assertEqual(len(hits), len(lines), out)   # one value, one hit
+        for v in ("912-345-678", "2736", "345.678", "123456", "048"):
+            self.assertNotIn(v, out)
+
+    def test_dates_times_and_decimals_are_not_phones(self):
+        text = "\n".join([
+            "報名 09.12.2026 12:00 截止",       # 歐式日期加時間：三段以上分隔不算手機
+            "2026.02.19 上課",
+            "2026-02-19 10:30 開會",
+            # 小數點後剛好 10 碼又是 09 開頭（3.0912345678）和清單編號「1.0912345678」
+            # 長得一樣，2026-12-19 起寧可多報，見 test_numbered_list_mobiles
+            "比值 3.09123456789",
+            "訂單 20260219083000",
+            "金額 12345678",
+        ])
+        p = self.write("q_去識別化.txt", text)
+        rc, out = run([p])
+        self.assertEqual(rc, 0, out)
+
+    def test_country_code_landline_counts_once(self):
+        p = self.write("r_去識別化.txt", "Tel +886-02-2736-1948")
+        rc, out = run([p])
+        self.assertEqual(rc, 1)
+        self.assertEqual(len(self.hit_lines(out)), 1, out)
+        self.assertIn("kind=國碼電話", out)
+
+    def test_xlsx_cells_do_not_glue_together(self):
+        # 舊版把同一列的儲存格直接接起來：S1130001 + n214680357 變成一串，身分證樣式漏抓
+        sheet = ('<worksheet><sheetData>'
+                 '<row r="1"><c t="inlineStr"><is><t>學號</t></is></c>'
+                 '<c t="inlineStr"><is><t>代碼</t></is></c></row>'
+                 '<row r="2"><c t="inlineStr"><is><t>S1130001</t></is></c>'
+                 '<c t="inlineStr"><is><t>n214680357</t></is></c></row>'
+                 '<row r="3"><c><v>20261219</v></c>'
+                 '<c t="inlineStr"><is><t>0918552731</t></is></c></row>'
+                 '</sheetData></worksheet>')
+        p = self.write_zip("s_去識別化.xlsx", {"xl/worksheets/sheet1.xml": sheet})
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("part=xl/worksheets/sheet1.xml para=2 kind=身分證或居留證樣式", out)
+        self.assertIn("part=xl/worksheets/sheet1.xml para=3 kind=手機", out)
+
+    def test_xlsx_shared_strings_and_cell_line_breaks(self):
+        shared = ('<sst><si><t>Note</t></si><si><t>a123456789</t></si>'
+                  f'<si><t>{FAKE_NAME[:2]}\n{FAKE_NAME[2:]}</t></si></sst>')
+        p = self.write_zip("t_去識別化.xlsx", {"xl/sharedStrings.xml": shared})
+        r = self.write("roster.txt", FAKE_NAME + "\n")
+        rc, out = run(["--roster", r, p])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("kind=身分證或居留證樣式", out)
+        self.assertIn("kind=名冊上的名字", out)
+
+    def test_formula_and_pptx_line_break_do_not_glue(self):
+        sheet = ('<worksheet><sheetData><row r="1"><c><f>A1&amp;B1</f>'
+                 '<v>n214680357</v></c></row></sheetData></worksheet>')
+        slide = ('<p:sld><a:p><a:r><a:t>Note</a:t></a:r><a:br><a:rPr lang="en-US"/></a:br>'
+                 '<a:r><a:t>a123456789</a:t></a:r></a:p></p:sld>')
+        p = self.write_zip("s2_去識別化.xlsx", {"xl/worksheets/sheet1.xml": sheet})
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+        q = self.write_zip("s3_去識別化.pptx", {"ppt/slides/slide1.xml": slide})
+        rc, out = run([q])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("part=ppt/slides/slide1.xml para=1 kind=身分證或居留證樣式", out)
+
+    def test_docx_properties_do_not_glue_together(self):
+        core = ('<cp:coreProperties><dc:creator>Wang</dc:creator>'
+                '<cp:keywords>n214680357</cp:keywords></cp:coreProperties>')
+        body = '<w:document><w:body><w:p><w:r><w:t>[人名A]</w:t></w:r></w:p></w:body></w:document>'
+        p = self.write_zip("u_去識別化.docx",
+                           {"docProps/core.xml": core, "word/document.xml": body})
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("part=docProps/core.xml", out)
+
+    def test_docx_runs_split_inside_one_value_still_join(self):
+        body = ('<w:document><w:body><w:p><w:r><w:t>證號 F1290</w:t></w:r>'
+                '<w:r><w:rPr><w:b/></w:rPr><w:t>48571</w:t></w:r></w:p></w:body></w:document>')
+        p = self.write_zip("v_去識別化.docx", {"word/document.xml": body})
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("part=word/document.xml para=1 kind=身分證或居留證樣式", out)
+
+    def test_roster_csv_uses_first_column(self):
+        p = self.write("w_去識別化.txt", f"受訪者{FAKE_NAME}今天來了")
+        r = self.write("名單.csv", f"姓名,班級\n{FAKE_NAME},3年2班\n")
+        rc, out = run(["--roster", r, p])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("kind=名冊上的名字", out)
+
+    def test_auto_roster_beside_clean_file(self):
+        p = self.write("x_去識別化.txt", f"受訪者{FAKE_NAME}今天來了")
+        self.write("名冊.txt", FAKE_NAME + "\n")
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("ROSTER=名冊.txt（自動", out)
+        self.assertIn("kind=名冊上的名字", out)
+        self.assertNotIn(FAKE_NAME, out)
+
+    def test_auto_roster_from_airlock_home(self):
+        sub = os.path.join(self.d, "out")
+        os.makedirs(sub)
+        p = os.path.join(sub, "y_去識別化.txt")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(f"甲：{FAKE_NAME[0]} {FAKE_NAME[1:]}")
+        with open(os.path.join(self.home, "名冊.txt"), "w", encoding="utf-8") as f:
+            f.write(FAKE_NAME + "\n")
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("ROSTER=名冊.txt（自動", out)
+
+    def test_no_roster_is_announced(self):
+        p = self.write("z_去識別化.txt", f"受訪者{FAKE_NAME}今天來了")
+        rc, out = run([p])
+        self.assertEqual(rc, 0, out)
+        self.assertIn("NO_ROSTER", out)
+
+    # ---- 2026-12-19 獨立審查找到的漏抓（每條對應審查清單的編號） ----
+
+    def kinds_by_line(self, out):
+        return [(int(ln.split("line=")[1].split()[0]), ln.split("kind=")[1])
+                for ln in self.hit_lines(out)]
+
+    def test_date_right_before_landline_does_not_hide_it(self):  # 1
+        cases = ["2026-02-19 02.2736.1948", "2026-02-19 02–2736–1948",
+                 "2026-02-19 02-2736-1948", "05-12 07-123-4567",
+                 "預約 2026-03-05 04-2345-6789"]
+        for i, text in enumerate(cases):
+            p = self.write(f"b1_{i}_去識別化.txt", text)
+            rc, out = run([p])
+            self.assertEqual(rc, 1, (text, out))
+            self.assertEqual(self.kinds_by_line(out), [(1, "市話")], text)
+        p = self.write("b1_去識別化.tsv", "日期\t電話\n2026-02-19\t02-2736-1948\n")
+        rc, out = run([p])
+        self.assertEqual(self.kinds_by_line(out), [(2, "市話")], out)
+
+    def test_wide_separators_and_bracketed_area_codes(self):  # 2
+        lines = ["手機 0912 – 345 – 678", "電話 02 – 2736 – 1948", "0912 - 345 - 678",
+                 "0912  345  678", "+886  912  345  678", "Tel: +886 (2) 2736-1948",
+                 "+886(2)2736-1948", "證號 F129–048–571", "證號 F129\u2011048\u2011571",
+                 "電話 (02)  2736  1948"]
+        p = self.write("b2_去識別化.txt", "\n".join(lines))
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+        found = self.kinds_by_line(out)
+        self.assertEqual([ln for ln, _ in found], list(range(1, len(lines) + 1)), out)
+
+    def test_numbered_list_mobiles(self):  # 3
+        p = self.write("b3_去識別化.txt", "緊急聯絡：1.0912345678（母）2.0987654321（父）")
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(self.kinds_by_line(out), [(1, "手機"), (1, "手機")])
+
+    def test_embedded_office_files_are_checked(self):  # 4
+        import io as _io
+        inner = _io.BytesIO()
+        with zipfile.ZipFile(inner, "w") as z:
+            z.writestr("xl/sharedStrings.xml",
+                       f"<sst><si><t>{FAKE_NAME}</t></si><si><t>0918552731</t></si></sst>")
+        body = '<w:document><w:body><w:p><w:r><w:t>[人名A]</w:t></w:r></w:p></w:body></w:document>'
+        p = self.write_zip("b4_去識別化.docx", {
+            "word/document.xml": body,
+            "word/embeddings/Microsoft_Excel_Worksheet.xlsx": inner.getvalue()})
+        r = self.write("roster.txt", FAKE_NAME + "\n")
+        rc, out = run(["--roster", r, p])
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(len(self.hit_lines(out)), 2, out)
+        self.assertIn("word/embeddings/Microsoft_Excel_Worksheet.xlsx", out)
+        self.assertNotIn(FAKE_NAME, out)
+
+    def test_images_and_other_embeddings_are_unchecked(self):  # 4
+        body = '<w:document><w:body><w:p><w:r><w:t>[人名A]</w:t></w:r></w:p></w:body></w:document>'
+        for name, extra in (("b4m_去識別化.docx", "word/media/image1.png"),
+                            ("b4o_去識別化.pptx", "ppt/embeddings/oleObject1.bin"),
+                            ("b4t_去識別化.xlsx", "docProps/thumbnail.jpeg")):
+            p = self.write_zip(name, {"word/document.xml": body, extra: b"\x89PNG"})
+            rc, out = run([p])
+            self.assertEqual(rc, 3, (name, out))
+            self.assertIn("UNCHECKED=1", out)
+            self.assertIn(extra, out)
+
+    def test_relationship_targets_are_checked(self):  # 5
+        rels = ('<?xml version="1.0"?><Relationships><Relationship Id="rId9" '
+                'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" '
+                'Target="tel:0912.345.678" TargetMode="External"/>'
+                '<Relationship Id="rId10" Target="mailto:x.y%40example.com" TargetMode="External"/>'
+                '</Relationships>')
+        doc = '<w:document><w:body><w:p><w:r><w:t>[電話①]</w:t></w:r></w:p></w:body></w:document>'
+        p = self.write_zip("b5_去識別化.docx",
+                           {"word/document.xml": doc, "word/_rels/document.xml.rels": rels})
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("word/_rels/document.xml.rels", out)
+        self.assertIn("kind=手機", out)
+        self.assertIn("kind=Email", out)
+
+    def test_html_comments_cdata_and_unquoted_attributes(self):  # 6
+        cases = {"b6a_去識別化.html": "<p>[人名A]</p><!-- 手機 0912.345.678 -->",
+                 "b6b_去識別化.xml": "<r><note><![CDATA[手機 0912.345.678]]></note></r>",
+                 "b6c_去識別化.html": "<td data-tel=0912.345.678>[電話①]</td>",
+                 "b6d_去識別化.html": "<p>x</p><script>if (a<b) { tel='0912.345.678' }</script>"}
+        for name, text in cases.items():
+            rc, out = run([self.write(name, text)])
+            self.assertEqual(rc, 1, (name, out))
+            self.assertIn("kind=手機", out, name)
+
+    def test_json_unicode_escapes(self):  # 7
+        import json
+        p = self.write("b7_去識別化.json",
+                       json.dumps({"name": FAKE_NAME, FAKE_NAME[::-1]: "x", "id": "\nF129045678"}))
+        r = self.write("roster.txt", f"{FAKE_NAME}\n{FAKE_NAME[::-1]}\n")
+        rc, out = run(["--roster", r, p])
+        self.assertEqual(rc, 1, out)
+        kinds = [k for _, k in self.kinds_by_line(out)]
+        self.assertEqual(kinds.count("名冊上的名字"), 2, out)
+        self.assertIn("身分證或居留證樣式", kinds)
+
+    def test_english_roster_names_need_word_boundaries(self):  # 8
+        r = self.write("roster.txt", "Li An\n")
+        p = self.write("b8a_去識別化.txt", "這是一個 brilliant 的想法，我們的 alliance。")
+        rc, out = run(["--roster", r, p])
+        self.assertEqual(rc, 0, out)
+        p = self.write("b8b_去識別化.txt", "學生 LI AN 今天請假，Li\nAn 明天來")
+        rc, out = run(["--roster", r, p])
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(len(self.hit_lines(out)), 2, out)
+
+    def test_xlsx_hits_point_to_sheet_and_cell(self):  # 9
+        wb = ('<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/>'
+              '<sheet name="B" sheetId="2" r:id="rId2"/></sheets></workbook>')
+        wrels = ('<Relationships><Relationship Id="rId2" Target="worksheets/sheet1.xml"/>'
+                 '<Relationship Id="rId1" Target="/xl/worksheets/sheet2.xml"/></Relationships>')
+        shared = ('<sst><si><t>A&#10;B&#10;C</t></si><si><t>學號</t></si><si><t>S1130001</t></si>'
+                  '<si><t>n214680357</t></si></sst>')
+        sheet1 = ('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>1</v></c></row>'
+                  '<row r="5"><c r="A5" t="s"><v>2</v></c><c r="B5" t="s"><v>3</v></c>'
+                  '<c r="C5" t="inlineStr"><is><t>0918552731</t></is></c></row></sheetData>'
+                  '</worksheet>')
+        sheet2 = '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>'
+        p = self.write_zip("b9_去識別化.xlsx", {
+            "xl/workbook.xml": wb, "xl/_rels/workbook.xml.rels": wrels,
+            "xl/sharedStrings.xml": shared, "xl/worksheets/sheet1.xml": sheet1,
+            "xl/worksheets/sheet2.xml": sheet2})
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+        hits = self.hit_lines(out)
+        self.assertEqual(len(hits), 2, out)
+        self.assertIn("sheet=2 cell=B5 part=xl/sharedStrings.xml para=4 kind=身分證或居留證樣式", out)
+        self.assertIn("sheet=2 cell=C5 part=xl/worksheets/sheet1.xml para=2 kind=手機", out)
+
+    def test_many_hits_are_fast_and_output_is_capped(self):  # 10
+        import time
+        p = os.path.join(self.d, "b10_去識別化.csv")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("學號,手機\n")
+            for i in range(20000):
+                f.write(f"S{i:07d},09{i:08d}\n")
+        t0 = time.perf_counter()
+        rc, out = run([p])
+        took = time.perf_counter() - t0
+        self.assertEqual(rc, 1)
+        self.assertIn("CHECKED b10_去識別化.csv hits=20000", out)
+        self.assertIn("RESIDUAL_TOTAL=20000", out)
+        self.assertEqual(len(self.hit_lines(out)), cr.MAX_PRINT, out[-300:])
+        self.assertLess(took, 2.5)
+
+    def test_corrupt_office_file_is_refused_and_others_still_checked(self):  # 11
+        p = os.path.join(self.d, "b11_去識別化.docx")
+        body = ("<w:document><w:body>" + "<w:p><w:r><w:t>[人名A] 一般內容</w:t></w:r></w:p>" * 200
+                + "</w:body></w:document>")
+        with zipfile.ZipFile(p, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("word/document.xml", body)
+        with open(p, "rb") as f:
+            data = bytearray(f.read())
+        off = 30 + len("word/document.xml") + 10
+        for i in range(off, off + 20):
+            data[i] ^= 0xFF
+        with open(p, "wb") as f:
+            f.write(bytes(data))
+        other = self.write("b11_去識別化.txt", FAKE_ID)
+        rc, out = run([p, other])
+        self.assertEqual(rc, 2, out)
+        self.assertIn("REFUSED=UNREADABLE b11_去識別化.docx", out)
+        self.assertIn("CHECKED b11_去識別化.txt hits=1", out)
+
+    def test_unknown_encoding_is_refused_not_misread(self):  # 12
+        for extra in (b"\xff", b"\xff\xff"):
+            p = os.path.join(self.d, f"b12_{len(extra)}_去識別化.txt")
+            with open(p, "wb") as f:
+                f.write("手機 0912345678 證號 F129045678\n".encode("utf-8") + extra)
+            rc, out = run([p])
+            self.assertEqual(rc, 2, out)
+            self.assertIn("REFUSED=ENCODING", out)
+        p = os.path.join(self.d, "b12_bom_去識別化.txt")
+        with open(p, "wb") as f:
+            f.write("證號 F129045678".encode("utf-16"))   # 有 BOM 的 UTF-16 照常讀
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+
+    # ---- 2026-12-19 第二輪審查（編號對應 C1～C8） ----
+
+    def test_office_attributes_are_checked(self):  # C1
+        r = self.write("roster.txt", FAKE_NAME + "\n")
+        doc = ('<w:document><w:body><w:p><w:r><w:drawing><wp:inline><wp:docPr id="1" '
+               f'name="文字方塊 1" descr="家長{FAKE_NAME}"/></wp:inline></w:drawing></w:r>'
+               '<w:hyperlink w:tooltip="0912345678"><w:r><w:t>聯絡</w:t></w:r></w:hyperlink></w:p>'
+               '<w:p><w:fldSimple w:instr=" HYPERLINK &quot;mailto:a.b@example.com&quot; ">'
+               '<w:r><w:t>寄信</w:t></w:r></w:fldSimple></w:p></w:body></w:document>')
+        rc, out = run(["--roster", r, self.write_zip("c1a_去識別化.docx", {"word/document.xml": doc})])
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(len(self.hit_lines(out)), 3, out)
+        wb = '<workbook><sheets><sheet name="F129-048-571" sheetId="1" r:id="rId1"/></sheets></workbook>'
+        rc, out = run([self.write_zip("c1b_去識別化.xlsx", {"xl/workbook.xml": wb})])
+        self.assertEqual(rc, 1, out)
+        # layout and id attributes (rsid, paraId, sizes) are not read: random hex is not a phone
+        plain = ('<w:document><w:body><w:p w:rsidR="09123456" w:rsidRDefault="00A1B2C3" '
+                 'w14:paraId="0912ABCD"><w:pPr><w:spacing w:after="160" w:line="259"/></w:pPr>'
+                 '<w:r><w:t>[人名A]</w:t></w:r></w:p></w:body></w:document>')
+        rc, out = run([self.write_zip("c1c_去識別化.docx", {"word/document.xml": plain})])
+        self.assertEqual(rc, 0, out)
+
+    def test_html_less_than_before_a_digit_is_text(self):  # C2
+        p = self.write("c2_去識別化.html", "<p>成績<60，家長電話 0912-345-678，分數>80 者</p>")
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("kind=手機", out)
+
+    def test_utf16_without_bom_is_refused(self):  # C3
+        p = os.path.join(self.d, "c3_去識別化.csv")
+        with open(p, "wb") as f:
+            f.write("id,phone\nF129045678,0912345678\n".encode("utf-16-le"))
+        rc, out = run([p])
+        self.assertEqual(rc, 2, out)
+        self.assertIn("REFUSED=ENCODING", out)
+
+    def test_percent_encoded_values(self):  # C4
+        r = self.write("roster.txt", FAKE_NAME + "\n")
+        cases = {"c4a_去識別化.html": '<a href="mailto:x.y%40example.com">寄信</a>',
+                 "c4b_去識別化.md": "[寄信](mailto:x.y%40example.com)",
+                 "c4c_去識別化.txt": "撥打 tel:0912%20345%20678",
+                 "c4d_去識別化.txt": "https://example.com/?n=" + urllib.parse.quote(FAKE_NAME)}
+        for name, text in cases.items():
+            rc, out = run(["--roster", r, self.write(name, text)])
+            self.assertEqual(rc, 1, (name, out))
+            self.assertNotIn(FAKE_NAME, out)
+
+    def test_long_run_without_at_sign_is_fast(self):  # C5
+        import time
+        p = self.write("c5_去識別化.txt", "a" * 80000 + "\n")
+        t0 = time.perf_counter()
+        rc, out = run([p])
+        self.assertEqual(rc, 0, out)
+        self.assertLess(time.perf_counter() - t0, 1.0)
+
+    def test_other_office_parts_are_read_or_listed(self):  # C6
+        body = '<w:document><w:body><w:p><w:r><w:t>[人名A]</w:t></w:r></w:p></w:body></w:document>'
+        rc, out = run([self.write_zip("c6a_去識別化.docx", {
+            "word/document.xml": body, "word/activeX/activeX1.bin": "0912345678".encode("utf-16-le")})])
+        self.assertEqual(rc, 3, out)
+        self.assertIn("UNCHECKED_PART file=c6a_去識別化.docx part=word/activeX/activeX1.bin", out)
+        for name, part in (("c6b_去識別化.docx", "word/notes.txt"),
+                           ("c6c_去識別化.docx", "customXml/data.json")):
+            rc, out = run([self.write_zip(name, {"word/document.xml": body, part: '{"tel":"0912345678"}'})])
+            self.assertEqual(rc, 1, (name, out))
+            self.assertIn(f"part={part}", out)
+        # printer settings, fonts, empty signature markers and _rels/.rels are not "unchecked"
+        rels = '<Relationships><Relationship Id="rId1" Target="word/document.xml"/></Relationships>'
+        rc, out = run([self.write_zip("c6d_去識別化.xlsx", {
+            "xl/workbook.xml": "<workbook/>", "xl/printerSettings/printerSettings1.bin": b"\x01\x02",
+            "word/fonts/font1.odttf": b"\x00\x01", "_xmlsignatures/origin.sigs": b"",
+            "_rels/.rels": rels})])
+        self.assertEqual(rc, 0, out)
+
+    def test_clean_file_with_restore_word_in_its_name(self):  # C7
+        p = self.write("化學_還原反應_去識別化.txt", "[人名A]")
+        rc, out = run([p])
+        self.assertEqual(rc, 0, out)
+        for name in ("x_去識別化_還原 copy.txt", "x_去識別化_還原 拷貝.txt", "x_去識別化_還原(2).txt"):
+            rc, out = run([self.write(name, "x")])
+            self.assertEqual(rc, 2, name)
+            self.assertIn("REFUSED=NOT_CLEAN_OUTPUT", out)
+
+    def test_cr_only_line_endings(self):  # C8
+        p = os.path.join(self.d, "c8_去識別化.txt")
+        with open(p, "wb") as f:
+            f.write("a\rb\rc\r手機 0912345678\r".encode())
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(self.kinds_by_line(out), [(4, "手機")])
+
+    def test_empty_roster_value_is_refused(self):  # 第二輪主 Agent 決定
+        p = self.write("c9_去識別化.txt", f"受訪者{FAKE_NAME}")
+        rc, out = run(["--roster", "", p])
+        self.assertEqual(rc, 2, out)
+        self.assertIn("REFUSED=ROSTER_EMPTY", out)
+
+    def test_numeric_character_references_in_text(self):  # 第二輪主 Agent 決定
+        p = self.write("c10_去識別化.md", "手機 &#48;912345678，信箱 x.y&#64;example.com")
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(len(self.hit_lines(out)), 2, out)
+
+    def test_zero_width_characters_do_not_hide_values(self):  # 審查建議
+        p = self.write("zw_去識別化.txt",
+                       f"手機 0912\u200b345\u200b678\n受訪者{FAKE_NAME[0]}\u00ad{FAKE_NAME[1:]}")
+        r = self.write("roster.txt", FAKE_NAME[0] + "\u200d" + FAKE_NAME[1:] + "\n")
+        rc, out = run(["--roster", r, p])
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(self.kinds_by_line(out), [(1, "手機"), (2, "名冊上的名字")])
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -17054,6 +18972,7 @@ import unittest
 import subprocess
 import tempfile
 import time
+import unittest.mock
 
 # the scripts folder, one level above this tests folder
 SCRIPTS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
@@ -17351,6 +19270,288 @@ class ReviewFindingsTest(Fixture):
         self.assertTrue(self.denied(f"echo x > {self.map}"))
         self.assertTrue(self.denied("echo x_還原.txt | xargs cat"))
 
+    # 2026-12-19 自我檢查：Agent 常寫「cd 資料夾 && head 原檔」，舊版用工作階段的
+    # cwd 判斷相對路徑，實測 head 原檔.csv 放行
+    def test_cd_in_same_command_moves_relative_paths(self):
+        for c in (f"cd {self.d} && head -2 case.txt",
+                  f"cd '{self.d}'; cat case.txt",
+                  f"W={self.d}; cd \"$W\" && head case.txt",
+                  f"export W={self.d} && cd ${{W}} && sed -n 1p case.txt",
+                  f"pushd {self.d} >/dev/null && cat case.txt",
+                  f"bash -lc \"cd {self.d} && cat case.txt\""):
+            self.assertTrue(self.denied(c, cwd="/"), c)
+        p = codex("ignored", cwd="/")
+        p["tool_input"] = {"command": ["bash", "-lc", f"cd {self.d} && head case.txt"]}
+        _, out, _ = run_hook(p)
+        self.assertTrue(denied_claude(out))
+
+    def test_cd_keeps_normal_work_allowed(self):
+        for c in (f"cd {self.d} && cat case_去識別化.txt case_去識別化_報告.txt",
+                  f"cd {self.d} && ls && git status",
+                  f"cd {self.d} && ~/.deid/venv/bin/python ~/.deid/app/scripts/deid_launcher.py case.txt",
+                  f"cd {self.d} && python3 check_residual.py case_去識別化.txt",
+                  "cd - && cat case.txt",            # 回上一個資料夾：不知道在哪，照舊用 cwd
+                  "cd $UNKNOWN && cat case.txt"):    # 變數不知道值：照舊用 cwd
+            self.assertFalse(self.denied(c, cwd="/"), c)
+
+
+class IndependentReviewTest(Fixture):
+    """2026-12-19 獨立審查找到的放行（編號對應審查清單）。hook 只能變嚴，不能放寬。"""
+
+    def setUp(self):
+        super().setUp()
+        self.w = os.path.join(self.d, "work")
+        os.makedirs(self.w)
+        self.touch(os.path.join(self.w, "名單.csv"))
+        self.touch(os.path.join(self.w, "名單_去識別化.csv"))
+        self.touch(os.path.join(self.w, "notes.md"))
+        self.rd = os.path.join(self.d, "R&D")
+        os.makedirs(self.rd)
+        self.touch(os.path.join(self.rd, "case.txt"))
+        self.touch(os.path.join(self.rd, "case_去識別化.txt"))
+        self.semi = os.path.join(self.d, "a;b")
+        os.makedirs(self.semi)
+        self.touch(os.path.join(self.semi, "case.txt"))
+        self.touch(os.path.join(self.semi, "case_去識別化.txt"))
+
+    def denied(self, cmd, cwd="/"):
+        _, out, _ = run_hook(claude("Bash", command=cmd, _cwd=cwd))
+        return denied_claude(out)
+
+    def test_subshell_and_builtin_cd(self):  # 13
+        w = self.w
+        for c in (f"(cd {w} && cat 名單.csv)", f"( cd {w} && cat 名單.csv )",
+                  f"builtin cd {w} && cat 名單.csv", f"{{ cd {w}; cat 名單.csv; }}",
+                  f"if cd {w}; then head 名單.csv; fi"):
+            self.assertTrue(self.denied(c), c)
+        # 子殼層結束後回到原本的資料夾：原本資料夾的原檔照樣要擋（只能更嚴）
+        self.assertTrue(self.denied("(cd /tmp && ls); cat 名單.csv", cwd=w))
+        for c in (f"(cd {w} && ls)", f"(cd {w} && cat 名單_去識別化.csv)"):
+            self.assertFalse(self.denied(c), c)
+
+    def test_substitution_after_cd(self):  # 14
+        w = self.w
+        for c in (f'cd {w} && echo "$(cat 名單.csv)"', f'cd {w} && ls "$(head -1 名單.csv)"',
+                  f'cd {w} && echo "$(cat 名單.csv | head -1)"', f"cd {w} && echo `cat 名單.csv`"):
+            self.assertTrue(self.denied(c), c)
+        self.assertFalse(self.denied(f'cd {w} && echo "$(cat 名單_去識別化.csv)"'))
+
+    def test_wildcards_that_reach_originals(self):  # 15
+        w = self.w
+        self.assertTrue(self.denied("head -3 *.csv", cwd=w))
+        self.assertTrue(self.denied("cat 名單.c?v", cwd=w))
+        self.assertTrue(self.denied(f"cd {w} && head -3 *.csv"))
+        self.assertTrue(self.denied(f"grep -n 09 {w}/*.csv"))
+        self.assertFalse(self.denied("cat *.md", cwd=w))
+        self.assertFalse(self.denied("ls *.csv", cwd=w))
+        self.assertFalse(self.denied("head -3 *_去識別化.csv", cwd=w))
+
+    def test_map_folder_by_resolved_path(self):  # 15
+        plain = self.touch(os.path.join(self.mapdir, "plain.xlsx"))
+        self.assertTrue(self.denied(f"cd {self.mapdir} && cat *.xlsx"))
+        self.assertTrue(self.denied(f"cd {self.mapdir} && cat plain.xlsx"))
+        self.assertTrue(self.denied("cat plain.xlsx", cwd=self.mapdir))
+        _, out, _ = run_hook(claude("Read", file_path="plain.xlsx", _cwd=self.mapdir))
+        self.assertTrue(denied_claude(out))
+        self.assertTrue(os.path.exists(plain))
+        self.assertFalse(self.denied(f"cd {self.mapdir} && git status"))
+
+    def test_xargs_reading_from_original_folder(self):  # 15
+        w = self.w
+        for c in (f"cd {w} && ls 名單.csv | xargs cat", f"ls {w} | xargs head -2",
+                  f"cd {w} && ls | xargs cat", f"find {w} -type f | xargs -n 1 cat"):
+            self.assertTrue(self.denied(c), c)
+        for c in (f"cd {w} && ls *.md | xargs wc -l", f"cd {w} && ls | xargs trash",
+                  f"cd {self.d}/R\\&D && ls case_去識別化.txt | xargs cat"):
+            self.assertFalse(self.denied(c), c)
+
+    def test_quoted_paths_with_shell_operators(self):  # 16
+        for folder in (self.rd, self.semi):
+            for c in (f'cat "{folder}/case.txt"', f"cat '{folder}/case.txt'",
+                      f'cd "{folder}" && cat case.txt'):
+                self.assertTrue(self.denied(c), c)
+            self.assertFalse(self.denied(f'cat "{folder}/case_去識別化.txt"'))
+
+    def test_big_folder_is_listed_once_per_call(self):  # 17
+        big = os.path.join(self.d, "big")
+        os.makedirs(big)
+        for i in range(300):
+            open(os.path.join(big, f"f{i:04d}.txt"), "w").close()
+        calls = []
+        real_listdir, real_scandir = os.listdir, os.scandir
+
+        def counting_listdir(path="."):
+            calls.append(os.path.normpath(str(path)))
+            return real_listdir(path)
+
+        def counting_scandir(path="."):
+            calls.append(os.path.normpath(str(path)))
+            return real_scandir(path)
+
+        cmd = f"cd {big} && cat " + " ".join(f"f{i:04d}.txt" for i in range(200))
+        with unittest.mock.patch.object(g.os, "listdir", side_effect=counting_listdir), \
+                unittest.mock.patch.object(g.os, "scandir", side_effect=counting_scandir):
+            self.assertIsNone(g.check_command(cmd, "/"))
+        self.assertLessEqual(calls.count(os.path.normpath(big)), 1, len(calls))
+
+    def test_grep_glob_naming_one_original(self):  # 審查建議
+        _, out, _ = run_hook(claude("Grep", pattern="09", path=self.w, glob="名單.csv"))
+        self.assertTrue(denied_claude(out))
+        _, out, _ = run_hook(claude("Grep", pattern="09", path=self.w, glob="notes.md"))
+        self.assertIsNone(out)
+
+
+class SecondReviewTest(Fixture):
+    """2026-12-19 第二輪審查（編號對應 H1～H10）。hook 只能變嚴，不能放寬。"""
+
+    def setUp(self):
+        super().setUp()
+        self.w = os.path.join(self.d, "work")
+        os.makedirs(self.w)
+        self.touch(os.path.join(self.w, "名單.csv"))
+        self.touch(os.path.join(self.w, "名單_去識別化.csv"))
+        self.touch(os.path.join(self.w, "notes.md"))
+        self.nest = os.path.join(self.d, "nest")
+        os.makedirs(os.path.join(self.nest, "sub"))
+        self.touch(os.path.join(self.nest, "sub", "roll.csv"))
+        self.touch(os.path.join(self.nest, "sub", "roll_去識別化.csv"))
+        self.plain_map = self.touch(os.path.join(self.mapdir, "plain.xlsx"))
+
+    def denied(self, cmd, cwd=None):
+        _, out, _ = run_hook(claude("Bash", command=cmd, _cwd=cwd or self.d))
+        return denied_claude(out)
+
+    def test_big_markdown_heredoc_stays_fast(self):  # H7
+        big = os.path.join(self.d, "big")
+        os.makedirs(big)
+        for i in range(20000):
+            open(os.path.join(big, f"f{i:05d}.txt"), "w").close()
+        py = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
+        for n in (400, 1000):   # about 25 KB and 64 KB
+            md = "\n".join(f"- **重點{i}**：見 [說明{i}](https://example.com/p?id={i}) 與 `code_{i}*`"
+                           for i in range(n))
+            payload = json.dumps(claude("Bash", command=f"cat > NOTES.md <<'EOF'\n{md}\nEOF", _cwd=big),
+                                 ensure_ascii=False)
+            t0 = time.monotonic()
+            r = subprocess.run([py, SCRIPT], input=payload, capture_output=True, text=True, timeout=60)
+            took = time.monotonic() - t0
+            self.assertEqual(r.stdout.strip(), "", n)   # allowed, and not by a timeout
+            self.assertLess(took, 1.0, (n, len(md)))
+
+    def test_running_out_of_time_denies(self):  # H7
+        with unittest.mock.patch.object(g, "BUDGET", -1.0):
+            hit = g.check_command("cat notes.md", self.w)
+        self.assertEqual(hit[0], g.KIND_UNJUDGED)
+        with unittest.mock.patch.object(g, "MAX_COMMAND", 10):
+            hit = g.check_command("echo " + "x" * 20, self.w)
+        self.assertEqual(hit[0], g.KIND_UNJUDGED)
+        with unittest.mock.patch.object(g, "BUDGET", -1.0):
+            _agent, out = g.decide(claude("Bash", command="cat notes.md", _cwd=self.w))
+        self.assertIn("擋下", out["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_wildcard_checks_every_file_of_a_big_folder(self):  # H6
+        many = os.path.join(self.d, "many")
+        os.makedirs(many)
+        for i in range(3000):
+            open(os.path.join(many, f"scan_{i:04d}.jpg"), "w").close()
+        self.touch(os.path.join(many, "zz_roster.csv"))
+        self.touch(os.path.join(many, "zz_roster_去識別化.csv"))
+        self.assertTrue(self.denied("head -n 3 *", cwd=many))
+        self.assertTrue(self.denied("cat *", cwd=many))
+
+    def test_copy_to_standard_output_reads(self):  # H1
+        for c in ("cp case.txt /dev/stdout", f"cp '{self.map}' /dev/stdout",
+                  f"cp '{self.restored}' /dev/fd/1", "mv case.txt /dev/stderr"):
+            self.assertTrue(self.denied(c), c)
+        p = codex("ignored", cwd=self.d)
+        p["tool_input"] = {"command": ["bash", "-lc", "cp case.txt /dev/stdout"]}
+        self.assertTrue(denied_claude(run_hook(p)[1]))
+        for c in ("cp case.txt backup.txt", "cp case.txt /tmp/x 2>/dev/null", "cp notes.md /dev/null"):
+            self.assertFalse(self.denied(c), c)
+
+    def test_home_and_pwd_spellings(self):  # H2
+        home = os.path.join(self.d, "home")
+        os.makedirs(os.path.join(home, "Docs"))
+        self.touch(os.path.join(home, "Docs", "list.csv"))
+        self.touch(os.path.join(home, "Docs", "list_去識別化.csv"))
+        with unittest.mock.patch.dict(os.environ, {"HOME": home}):
+            for c in ('head -3 "$HOME/Docs/list.csv"', "cat ${HOME}/Docs/list.csv",
+                      "cat ~/Docs/list.csv", "cd $HOME/Docs && cat list.csv"):
+                self.assertIsNotNone(g.check_command(c, "/"), c)
+            self.assertIsNone(g.check_command('cat "$HOME/Docs/list_去識別化.csv"', "/"))
+        for c in ('cat "$PWD/case.txt"', "cat ${PWD}/case.txt", "cat ~+/case.txt"):
+            self.assertIsNotNone(g.check_command(c, self.d), c)
+
+    def test_brace_lists(self):  # H3
+        for c in ("cat case{.txt,}", "cat summary_還{原,}.docx", "cat 對照表_勿上傳{A,}I/*",
+                  "head case.{md,txt}"):
+            self.assertTrue(self.denied(c), c)
+        self.assertFalse(self.denied("cat notes.{md,txt}", cwd=self.w))
+        _, out, _ = run_hook(claude("Grep", pattern="09", path=self.w, glob="名單.{csv,txt}"))
+        self.assertTrue(denied_claude(out))
+
+    def test_command_strings_behind_other_programs(self):  # H4
+        for c in ('timeout 5 bash -c "cat case.txt"', 'nice -n 5 bash -c "cat case.txt"',
+                  "stdbuf -oL sh -c 'cat case.txt'", 'eval "cat case.txt"',
+                  "osascript -e 'do shell script \"cat case.txt\"'", 'echo "cat case.txt" | bash'):
+            self.assertTrue(self.denied(c), c)
+        for c in ('timeout 5 bash -c "ls -la"', 'eval "git status"', 'echo "ls -la" | bash'):
+            self.assertFalse(self.denied(c), c)
+
+    def test_find_exec_and_nested_folders(self):  # H5
+        for c in (f"find {self.w} -name '*.csv' -exec cat {{}} +",
+                  f"find {self.w} -type f -exec head -2 {{}} \\;",
+                  f"find {self.nest} -name '*.csv' | xargs cat",
+                  f"cd {self.nest} && find . -type f -exec cat {{}} +"):
+            self.assertTrue(self.denied(c, cwd="/"), c)
+        for c in (f"find {self.w} -name '*.md' -exec cat {{}} +",
+                  f"find {self.w} -name '*.csv' -exec ls -l {{}} +",
+                  f"find {self.w} -name '*.csv'",
+                  f"find {self.nest} -name '*_去識別化.csv' | xargs cat"):
+            self.assertFalse(self.denied(c, cwd="/"), c)
+
+    def test_find_with_or_or_prune_is_not_bounded_by_name(self):  # 驗收發現的放寬
+        # `-name X -o -print` 會印出其他所有檔：-name 不能當成挑檔條件
+        for c in (f"find {self.w} -name '*.md' -prune -o -print | xargs cat",
+                  f"find {self.w} -name '*.md' -o -type f | xargs cat",
+                  f"find {self.w} -name '*.md' -or -type f | xargs cat",
+                  f"find {self.w} -name zzz -o -true | xargs cat",
+                  f"find {self.w} -name '*.md' -o -exec cat {{}} +"):
+            self.assertTrue(self.denied(c, cwd="/"), c)
+        # 動作寫在 -name 前面時，動作作用在每個檔上，-name 也不能當挑檔條件
+        for c in (f"find {self.w} -exec cat {{}} + -name '*.md'",
+                  f"find {self.w} -print -name '*.md' | xargs cat"):
+            self.assertTrue(self.denied(c, cwd="/"), c)
+        # 只有 -name 的照舊不擋
+        self.assertFalse(self.denied(f"find {self.w} -name '*.md' | xargs cat", cwd="/"))
+        self.assertFalse(self.denied(f"find {self.w} -name '*.md' -exec cat {{}} +", cwd="/"))
+
+    def test_find_over_a_tree_too_big_to_check_denies(self):  # H5
+        with unittest.mock.patch.object(g, "WALK_ENTRIES", 2):
+            hit = g.check_command(f"find {self.w} -name '*.md' | xargs cat", "/")
+        self.assertEqual(hit[0], g.KIND_UNJUDGED)
+
+    def test_more_tool_input_shapes(self):  # H8 與主 Agent 決定
+        for payload in (claude("mcp__pdf__read", pdf_path=self.orig),
+                        claude("mcp__doc__open", document_path=self.map),
+                        claude("mcp__mac__osascript", script='do shell script "cat case.txt"', _cwd=self.d),
+                        claude("mcp__mac__osascript", script=f'read POSIX file "{self.restored}"'),
+                        claude("str_replace_based_edit_tool", command="view", path=self.map),
+                        claude("mcp__x__open", uri="file://" + self.map)):
+            self.assertTrue(denied_claude(run_hook(payload)[1]), payload["tool_name"])
+        _, out, _ = run_hook(claude("str_replace_based_edit_tool", command="view", path=self.clean))
+        self.assertIsNone(out)
+
+    def test_copy_names_and_map_folder_letter_case(self):  # H10
+        for n in ("x_還原 copy.txt", "x_還原 copy 2.txt", "x_還原 拷貝.txt", "x_還原 - 複製.txt",
+                  "x_還原 的副本.docx"):
+            p = self.touch(os.path.join(self.d, n))
+            _, out, _ = run_hook(claude("Read", file_path=p))
+            self.assertTrue(denied_claude(out), n)
+        self.assertIsNone(g.classify_path("x_還原_報告 copy.txt"))
+        self.assertTrue(self.denied("cat 對照表_勿上傳ai/plain.xlsx"))
+        self.assertEqual(g.classify_path(os.path.join(self.d, "對照表_勿上傳ai", "plain.xlsx")), g.KIND_MAP)
+
 
 class ChemistryTermTest(unittest.TestCase):
     """「氧化還原」是一般詞彙：和 JSON 的方括號、萬用字元擺在一起，不能被當成還原檔的萬用字元寫法（2026-12-05）。"""
@@ -17373,6 +19574,111 @@ class ChemistryTermTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_DEID_GUARD_HOOK_PY_CD6AF763ED
+
+# deid/scripts/tests/test_install_deid.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_install_deid.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/scripts/tests/test_install_deid.py" <<'AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_INSTALL_DEID_PY_C625CBA8F3'
+"""install_deid.sh 的測試：把腳本複製到暫存的假技能資料夾，裡面的 install.sh 換成只留記號的假安裝器，
+所以不會建 venv、不會連網、不會碰 ~/.deid。
+
+執行：python3 -m unittest discover -s scripts/tests（在 deid 技能資料夾）
+"""
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+SCRIPTS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
+SCRIPT = os.path.join(SCRIPTS_DIR, "install_deid.sh")
+MODEL_FILES = ("model.onnx", "tokenizer.json", "config.json")
+
+
+class InstallDeidTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        d = self.tmp.name
+        self.skill = os.path.join(d, "skills", "deid")
+        os.makedirs(os.path.join(self.skill, "scripts"))
+        inst = os.path.join(self.skill, "assets", "deid-installer")
+        os.makedirs(inst)
+        self.marker = os.path.join(d, "installed.txt")
+        # fake installer: records whether the model was copied in, nothing else
+        with open(os.path.join(inst, "install.sh"), "w", encoding="utf-8") as f:
+            f.write('#!/bin/bash\nhere="$(cd "$(dirname "$0")" && pwd)"\n'
+                    f'if [ -f "$here/app/assets/models/ckip-albert-tiny-ner/model.onnx" ]; '
+                    f'then echo with-model > "{self.marker}"; else echo no-model > "{self.marker}"; fi\n')
+        self.script = os.path.join(self.skill, "scripts", "install_deid.sh")
+        shutil.copy(SCRIPT, self.script)
+        self.home = os.path.join(d, "home")   # empty HOME: no earlier install to fall back on
+        os.makedirs(self.home)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_script(self, *args):
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": self.home,
+               "TMPDIR": self.tmp.name}
+        return subprocess.run(["bash", self.script, *args], env=env, capture_output=True,
+                              text=True, stdin=subprocess.DEVNULL, timeout=60)
+
+    def make_model(self, name="model"):
+        m = os.path.join(self.tmp.name, name)
+        os.makedirs(m)
+        for f in MODEL_FILES:
+            open(os.path.join(m, f), "w").close()
+        return m
+
+    def installed(self):
+        if not os.path.exists(self.marker):
+            return None
+        with open(self.marker, encoding="utf-8") as f:
+            return f.read().strip()
+
+    def test_help_shows_whole_header(self):
+        r = self.run_script("--help")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("an earlier install", r.stdout)
+        self.assertIn("exit code 2", r.stdout)
+        self.assertIsNone(self.installed())
+
+    def test_explicit_model_dir_without_model_stops(self):
+        empty = os.path.join(self.tmp.name, "empty")
+        os.makedirs(empty)
+        r = self.run_script("--model-dir", empty)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("No NER model", r.stderr)
+        self.assertIsNone(self.installed())   # did not go on to install
+
+    def test_explicit_model_dir_is_copied(self):
+        r = self.run_script(f"--model-dir={self.make_model()}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.installed(), "with-model")
+
+    def test_no_model_anywhere_still_installs(self):
+        r = self.run_script()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("NER model not found", r.stdout)
+        self.assertEqual(self.installed(), "no-model")
+
+    def test_unknown_argument(self):
+        r = self.run_script("--nope")
+        self.assertEqual(r.returncode, 2)
+        self.assertIsNone(self.installed())
+
+    # 2026-12-19 獨立審查：給了 --model-dir 卻是空值（變數沒設），或放在最後沒給值，
+    # 舊版會照樣安裝（結束碼 0）或無聲結束（結束碼 1）
+    def test_empty_or_missing_model_dir_value_stops(self):  # 18
+        for args in (("--model-dir", ""), ("--model-dir=",), ("--model-dir",)):
+            r = self.run_script(*args)
+            self.assertEqual(r.returncode, 2, (args, r.stdout, r.stderr))
+            self.assertIn("--model-dir", r.stderr, args)
+            self.assertIsNone(self.installed(), args)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_DEID_SCRIPTS_TESTS_TEST_INSTALL_DEID_PY_C625CBA8F3
 
 test -f "{{SYNC_ROOT}}/skills/deid/SKILL.md" && echo "deid installed for Codex, Claude, and AntiGravity"
 ````

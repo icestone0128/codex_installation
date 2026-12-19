@@ -3,7 +3,8 @@
 #
 # The engine is the shared weekly-update-check skill; this repo only supplies the local
 # config next to this file (weekly-update-check.conf). All arguments pass through:
-#   weekly-update-check.sh --dry-run | --apply | --print-config | --report-dir DIR
+#   weekly-update-check.sh --dry-run [--quick] | --apply | --print-config | --report-dir DIR
+#   weekly-update-check.sh --init-config | --help   (see the engine's --help for what each does)
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENGINE=""

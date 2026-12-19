@@ -190,7 +190,8 @@ Cover these five directions, adapting wording to the user's context:
 1. Facts: what they did, tried, read, changed, discussed, decided, or noticed.
 2. Surprise: one moment that felt interesting, unexpected, energizing, or
    unusually clear.
-3. Reflection: what went well, what could be better, and where they got stuck.
+3. Reflection: pick one angle per question — what went well, what could be
+   better, or where they got stuck.
 4. Controllable improvement: one small thing they can adjust next time.
 5. Next actions: up to three concrete things worth doing next.
 
@@ -198,10 +199,19 @@ The empty-start questions should feel conversational, not like a form. Keep the
 same one-question-per-message rhythm. After the fifth answer, synthesize the
 answers into the same 3-highlight final output used for diary interviews.
 
+### Ending Early
+
+In either scenario, if the user asks for the result before the planned
+questions are done (for example 「直接給我結果」 or 「不用再問了」), stop asking
+and synthesize from the diary and the answers so far. Name the angles that were
+not covered in one line before the highlights, and apply the thin-material rule
+in 〈Final Output〉 instead of padding.
+
 ### Non-Interactive Runs
 
 When answers cannot be awaited (single-shot `claude -p`, `codex exec`,
-`agy -p`, a scheduled task, or the user asks for the result in one go):
+`agy -p`, a scheduled task, or the user asks for the result in one go before
+any question is asked; once the interview has started, use 〈Ending Early〉):
 
 - Never invent the user's answers or fill gaps with imagined events.
 - `Diary Provided`: output the 3 to 5 interview questions you would have asked
@@ -209,8 +219,7 @@ When answers cannot be awaited (single-shot `claude -p`, `codex exec`,
   from the diary text, and mark it `（未經訪談，僅依日記）`.
 - `Empty Start` with no material: output only the five empty-start questions as
   a list the user can answer later; do not produce highlights.
-- If the material cannot support 3 distinct highlights, write as many as it
-  supports and say what is missing, instead of padding.
+- The thin-material rule in 〈Final Output〉 applies here too.
 
 ## Question Style
 
@@ -233,6 +242,12 @@ user remember, but still concrete:
 ## Final Output
 
 After the interview, output Markdown with 3 independent highlight sections.
+
+Thin-material rule (interviews, early endings, and non-interactive runs alike):
+if the diary and answers cannot support 3 distinct highlights — for example
+most questions were skipped with 「跳過」 — write only as many as the material
+supports and say in one line what is missing. Never invent feelings, events,
+or reasons the user did not give in order to reach 3.
 
 Each section must use this order:
 
@@ -279,14 +294,16 @@ prompts, not a full article:
 **追根究底** <回到核心觀點的收束方向>
 ```
 
-Repeat the same structure for three highlights.
+Repeat the same structure for each highlight (three, unless the thin-material
+rule applies).
 
 ## Constraints
 
 - Interview phase: one question per message only.
-- Total interview questions: 3 to 5.
+- Total interview questions: 3 to 5 (fewer only when the user ends early, see
+  〈Ending Early〉).
 - Final synthesis: exactly 3 key highlights (fewer only under the thin-material
-  rule in 〈Non-Interactive Runs〉, stated explicitly).
+  rule in 〈Final Output〉, stated explicitly).
 - Draft prompts are directions, not complete articles.
 - If the diary is missing but the user wants to proceed, use the empty-start
   interview instead of fabricating diary content.
