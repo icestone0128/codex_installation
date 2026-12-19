@@ -317,7 +317,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.7.5"
+  version: "0.7.6"
   last-updated: "2026-12-19"
 ---
 
@@ -2805,9 +2805,9 @@ def compare(sent, heard, pairs, exempt_fillers=True):
     """Step 3 without STT: the script (reading-table swaps applied, one sentence per line) against the STT
     text. Returns (differences, excused fillers, STT hallucinations removed), each difference printable."""
     want, got = norm(regional(sent)), norm(heard)
-    ignored = [h for h in HALLUCINATIONS if h in got]
+    ignored = [h for h in HALLUCINATIONS if norm(h) in got]   # got has lost its dots and spaces: so must h
     for h in ignored:
-        got = got.replace(h, "")
+        got = got.replace(norm(h), "")
     edges = clause_edges(sent) if exempt_fillers else None
     diffs, fillers = [], []
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, want, got, autojunk=False).get_opcodes():
@@ -6321,6 +6321,30 @@ class FillerExemption(unittest.TestCase):
 
     def test_homophone_pair_still_works_next_to_fillers(self):
         self.assertEqual(compare(["後來試了三個禮拜啦。"], "後來是了三個禮拜了", {("是", "試")}), (0, 1))
+
+
+class HallucinationList(unittest.TestCase):
+    """STT invents these lines over music. The heard text has its punctuation and spaces dropped by norm()
+    before the list is checked, so an entry with a dot (Amara.org) never matched before 2026-12-19."""
+
+    def test_amara_line_is_removed(self):
+        diffs, _, ignored = vvd.compare("今天天氣很好。", "今天天氣很好。字幕由Amara.org社群提供", set())
+        self.assertEqual((diffs, ignored), ([], ["字幕由Amara.org社群提供"]))
+
+    def test_amara_line_with_spaces_is_removed(self):
+        diffs, _, ignored = vvd.compare("今天天氣很好。", "今天天氣很好 字幕由 Amara.org 社群提供", set())
+        self.assertEqual((diffs, ignored), ([], ["字幕由Amara.org社群提供"]))
+
+    def test_every_entry_is_removed(self):
+        for h in vvd.HALLUCINATIONS:
+            with self.subTest(h=h):
+                diffs, _, ignored = vvd.compare("今天天氣很好。", "今天天氣很好。" + h, set())
+                self.assertEqual((diffs, ignored), ([], [h]))
+
+    def test_script_text_is_not_removed(self):
+        # a line that only shares words with an entry is still compared
+        diffs, _, ignored = vvd.compare("謝謝大家。", "謝謝", set())
+        self.assertEqual((len(diffs), ignored), (1, []))
 
 
 class ReadingTable(unittest.TestCase):
