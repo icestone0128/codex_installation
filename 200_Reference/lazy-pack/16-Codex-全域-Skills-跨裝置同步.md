@@ -1224,7 +1224,7 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
     ]
   },
   "forbidden_codex_positions": {
-    "_comment": "只套用到 Codex（rules/default.rules 的 arry-dangerous-rules 區塊）。Codex prefix_rule 只比對開頭、沒有萬用字元，旗標在後的寫法只能逐一列常見位置；沒列到的位置（其他遠端名、分支名、旗標順序）仍擋不到，見 known_gaps。Claude 由 forbidden_claude_wildcard 涵蓋，AntiGravity 由 hook 的語意比對涵蓋。2026-12-02 加入。 2026-12-16 加 *_bundles：貼在一起的短旗標（-fdX、-qfd、-nm…）每個詞都要完全相同才對得上，只能逐一列常見排列；--force-with-lease=<分支> 只列得出 main、master 兩個固定值。",
+    "_comment": "只套用到 Codex（rules/default.rules 的 arry-dangerous-rules 區塊）。Codex prefix_rule 只比對開頭、沒有萬用字元，旗標在後的寫法只能逐一列常見位置；沒列到的位置（其他遠端名、分支名、旗標順序）前綴規則擋不到，2026-12-19 晚上起由 Codex 的第二層 hook 依意思補上（要先在 /hooks 信任，hook 讀不到時放行），見 known_gaps。Claude 由 forbidden_claude_wildcard 涵蓋，AntiGravity 由 hook 的語意比對涵蓋。2026-12-02 加入。 2026-12-16 加 *_bundles：貼在一起的短旗標（-fdX、-qfd、-nm…）每個詞都要完全相同才對得上，只能逐一列常見排列；--force-with-lease=<分支> 只列得出 main、master 兩個固定值。",
     "git_history_positions": [
       "git push origin main --force",
       "git push origin main -f",
@@ -1428,7 +1428,7 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
     ]
   },
   "forbidden_file_truncate": {
-    "_comment": "把既有檔案清空的重導向寫法（2026-12-12 加入）。指令本身（truncate、gtruncate、cp /dev/null、dd if=/dev/null）列在 forbidden.file_truncate，三個 Agent 都擋。這一節只管「左邊沒有任何會產生輸出的指令」的輸出重導向：規則分不出目標檔原本有沒有內容，所以不看目標檔在不在，只看左邊。有輸出的寫法（echo x > 檔、cmd > out.txt、cat <<EOF > 檔、2>/dev/null、>> 附加）一律不擋。由 hook（scripts/agent-guardrails-hook.py）判斷：整段只有重導向（> 檔、>| 檔、&> 檔、1> 檔）、no_output_commands 列的指令接 >（: > 檔、true > 檔、false > 檔、test 1 > 檔、[ 1 ] > 檔，含 : 2> 檔）、cat 只讀 empty_sources 再接 >（cat /dev/null > 檔、cat < /dev/null > 檔）、echo -n 沒有內容、printf '' 或只有 %s 的格式接 >、輸入來源是 empty_sources 的空指令（> 檔 < /dev/null）、整組都是不輸出指令的群組（(:) > 檔、{ :; } > 檔）；find -exec／-execdir／-ok 後面的指令照同一套判斷；路徑先正規化（/dev/../tmp/檔 不算 /dev/ 底下，//dev/null 算 /dev/null）。放行：正規化後目標在 /dev/ 底下、>> 附加、} > 檔／done > 檔／) > 檔 這類有輸出的整組指令、exec > 檔、前面有管線或讀真實來源的輸入重導向、重導向前沒有緊貼的數字參數（echo -n 1 > flag）。AntiGravity 由具名 hook arry-guardrails 擋（讀不到就擋）。Claude 與 Codex 把同一支腳本註冊成 PreToolUse hook 當第二層（--fail-open，檢查不了就放行並在 stderr 留一行；Codex --categories file_truncate 只擋這一類，Claude 2026-12-19 起另加 git_clean 與 git_history 兩族，清單見 apply-agent-guardrails.py 的 NATIVE_HOOK_CATEGORIES），由 apply-agent-guardrails.py 註冊與檢查。Claude 的 permissions.deny 擋不到重導向：2026-12-12 在 Claude 實測，Bash(: > *)、Bash(cat /dev/null > *) 等 9 條規則全部沒作用（檔案照樣被清空），已移到 retired_claude_rules；Codex 前綴規則也無法表示重導向（同日用暫存規則檔跑 codex execpolicy check，包在 zsh -lc 裡的指令一律不命中）。要建立空檔請用 touch。擋不到的寫法見 known_gaps.file_truncate。",
+    "_comment": "把既有檔案清空的重導向寫法（2026-12-12 加入）。指令本身（truncate、gtruncate、cp /dev/null、dd if=/dev/null）列在 forbidden.file_truncate，三個 Agent 都擋。這一節只管「左邊沒有任何會產生輸出的指令」的輸出重導向：規則分不出目標檔原本有沒有內容，所以不看目標檔在不在，只看左邊。有輸出的寫法（echo x > 檔、cmd > out.txt、cat <<EOF > 檔、2>/dev/null、>> 附加）一律不擋。由 hook（scripts/agent-guardrails-hook.py）判斷：整段只有重導向（> 檔、>| 檔、&> 檔、1> 檔）、no_output_commands 列的指令接 >（: > 檔、true > 檔、false > 檔、test 1 > 檔、[ 1 ] > 檔，含 : 2> 檔）、cat 只讀 empty_sources 再接 >（cat /dev/null > 檔、cat < /dev/null > 檔）、echo -n 沒有內容、printf '' 或只有 %s 的格式接 >、輸入來源是 empty_sources 的空指令（> 檔 < /dev/null）、整組都是不輸出指令的群組（(:) > 檔、{ :; } > 檔）；find -exec／-execdir／-ok 後面的指令照同一套判斷；路徑先正規化（/dev/../tmp/檔 不算 /dev/ 底下，//dev/null 算 /dev/null）。放行：正規化後目標在 /dev/ 底下、>> 附加、} > 檔／done > 檔／) > 檔 這類有輸出的整組指令、exec > 檔、前面有管線或讀真實來源的輸入重導向、重導向前沒有緊貼的數字參數（echo -n 1 > flag）。AntiGravity 由具名 hook arry-guardrails 擋（讀不到就擋）。Claude 與 Codex 把同一支腳本註冊成 PreToolUse hook 當第二層（--fail-open，檢查不了就放行並在 stderr 留一行；2026-12-19 起 Claude 與 Codex 都另加 git_clean 與 git_history 兩族，清單見 apply-agent-guardrails.py 的 NATIVE_HOOK_CATEGORIES），由 apply-agent-guardrails.py 註冊與檢查。Claude 的 permissions.deny 擋不到重導向：2026-12-12 在 Claude 實測，Bash(: > *)、Bash(cat /dev/null > *) 等 9 條規則全部沒作用（檔案照樣被清空），已移到 retired_claude_rules；Codex 前綴規則也無法表示重導向（同日用暫存規則檔跑 codex execpolicy check，包在 zsh -lc 裡的指令一律不命中）。要建立空檔請用 touch。擋不到的寫法見 known_gaps.file_truncate。",
     "no_output_commands": [
       ":",
       "true",
@@ -1479,9 +1479,9 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
     "claude_commit_n_middle": "Claude 的 * 分不出 commit 訊息內容，Bash(git commit * -n *) 會擋到訊息裡的 -n，2026-12-02 退役；Claude 只擋開頭（git commit -n:*）與結尾（git commit * -n）的 -n，-n 夾在其他選項中間時擋不到，靠 core-rules 規則文字與 commit 前檢查。AntiGravity hook 照語意判斷，任何位置都擋。",
     "claude_grep_secret": "Claude 不為 grep 產生讀金鑰規則（grep 第一個參數是搜尋字串，ls | grep .env 這類會被誤擋），所以 grep KEY .env 在 Claude 只靠 Read 規則以外的判斷；AntiGravity hook 會跳過樣式參數後判斷。",
     "_comment": "已知且目前無法修補，需人工留意。",
-    "git push origin main --force": "Claude 由 forbidden_claude_wildcard 補上（2026-09-17 實測）；AntiGravity 由 hook 補上（2026-12-02）。Codex 是前綴比對，只擋 forbidden_codex_positions 列出的常見位置（origin main／master／HEAD、-u origin main）；其他遠端名或分支名仍擋不到，force push 前需人工確認。",
-    "codex_prefix_variants": "2026-12-02 已補 git clean --force／-fx／-xf／-ffd 等組合、diskutil eraseVolume／partitionDisk／deleteVolume／zeroDisk／randomDisk／secureErase、reboot（codex execpolicy check 實測命中）。Codex 前綴規則的極限：只比對開頭固定幾個詞、每個詞要完全相同、沒有萬用字元，所以 git -C <dir> push --force、旗標順序沒列到的組合（例如 git clean -x -q -f、git clean docs -xdf）、大小寫不同的 diskutil 動詞、經變數或 python -c 組出來的指令仍擋不到。AntiGravity 由 hook 的語意比對涵蓋其中前三類。 2026-12-16 補 *_bundles（-fdX、-qfd、push -uf、commit -nm 等常見排列）；--force-with-lease=<分支> 只列 main、master，其他分支名與 --force-with-lease=main:<提交> 仍擋不到。",
-    "claude_bundles": "Claude 的 * 不分空白與文字，寫成 -*f* 會擋到 git clean -n fix，所以貼在一起的短旗標只能列出 f 前面的字母（2026-12-16）。git clean 補到 f 前面最多三個字母（-dqXf），寫在其他參數後面時最多兩個（git clean -q -dXf）；push 與 branch 補到前面一個字母（-uf、-rD）。擋不到：更長的組合（git push -uqf）、長旗標縮寫（git push --forc、git reset --har）、git commit -a -nm、git -C <dir> commit -n、絕對路徑的 /usr/bin/git。AntiGravity 的 hook 依意思比對，這些都擋。2026-12-19 起 Claude 的第二層 hook 也檢查 git_clean 與 git_history 兩族（使用者同意），push、clean、branch 的任何組合、長旗標縮寫與 /usr/bin/git 在 Claude 也擋得到（hook 讀不到時放行）；git commit -a -nm、git -C <dir> commit -n 在 Claude 仍擋不到。",
+    "git push origin main --force": "Claude 由 forbidden_claude_wildcard 補上（2026-09-17 實測）；AntiGravity 由 hook 補上（2026-12-02）。Codex 是前綴比對，只擋 forbidden_codex_positions 列出的常見位置（origin main／master／HEAD、-u origin main）；其他遠端名或分支名前綴規則擋不到；2026-12-19 晚上起 Codex 的第二層 hook 依意思比對 git_clean 與 git_history 兩族（使用者同意），任何位置都擋，但要先在 /hooks 重新信任，hook 讀不到時放行。",
+    "codex_prefix_variants": "2026-12-02 已補 git clean --force／-fx／-xf／-ffd 等組合、diskutil eraseVolume／partitionDisk／deleteVolume／zeroDisk／randomDisk／secureErase、reboot（codex execpolicy check 實測命中）。Codex 前綴規則的極限：只比對開頭固定幾個詞、每個詞要完全相同、沒有萬用字元，所以 git -C <dir> push --force、旗標順序沒列到的組合（例如 git clean -x -q -f、git clean docs -xdf）、大小寫不同的 diskutil 動詞、經變數或 python -c 組出來的指令仍擋不到。AntiGravity 由 hook 的語意比對涵蓋其中前三類；2026-12-19 晚上起 Codex 的第二層 hook 也涵蓋 git 的前兩類（git_clean、git_history 兩族，要先在 /hooks 重新信任，hook 讀不到時放行），diskutil 大小寫仍擋不到。 2026-12-16 補 *_bundles（-fdX、-qfd、push -uf、commit -nm 等常見排列）；--force-with-lease=<分支> 只列 main、master，其他分支名與 --force-with-lease=main:<提交> 仍擋不到。",
+    "claude_bundles": "Claude 的 * 不分空白與文字，寫成 -*f* 會擋到 git clean -n fix，所以貼在一起的短旗標只能列出 f 前面的字母（2026-12-16）。git clean 補到 f 前面最多三個字母（-dqXf），寫在其他參數後面時最多兩個（git clean -q -dXf）；push 與 branch 補到前面一個字母（-uf、-rD）。擋不到：更長的組合（git push -uqf）、長旗標縮寫（git push --forc、git reset --har）、git commit -a -nm、git -C <dir> commit -n、絕對路徑的 /usr/bin/git。AntiGravity 的 hook 依意思比對，這些都擋。2026-12-19 起 Claude 的第二層 hook 也檢查 git_clean 與 git_history 兩族（使用者同意），push、clean、branch 的任何組合、長旗標縮寫與 /usr/bin/git 在 Claude 也擋得到（hook 讀不到時放行）；git commit -a -nm、git -C <dir> commit -n 在 Claude 仍擋不到。Codex 同日晚上也註冊同一份清單（使用者同意）。",
     "antigravity": "AntiGravity 沒有 deny 清單，2026-12-02 起由 hooks.json 的具名 hook arry-guardrails（scripts/agent-guardrails-hook.py）擋本檔 forbidden 各類、forbidden_recursive_delete 與 forbidden_secret_reads；hook 的比對限制（變數或其他程式輸出組出的指令如 $(cmd) reset --hard、腳本檔、python -c、git alias、事先 git config 設定、symlink）見 references/agent-guardrails.md〈Known gaps〉。",
     "claude_paths_shell_globs": "forbidden_claude_paths 擋 Claude 內建讀寫工具與直接寫出檔名的 cat／head 這類指令；用萬用字元拼出檔名、或腳本自己開檔的 Bash 指令擋不到（官方文件寫明，2026-11-29 實測 `cat ./b_*` 照樣讀到）。要連 Bash 一起擋得開 Claude 沙盒，屬另一層級的改動；目前由 deid 讀檔防護 hook 與判斷層補。",
     "codex_paths": "Codex 0.172 的權限設定檔（[permissions.<名>.filesystem] 的 \"**/…\" = \"deny\"）可以拒讀路徑，但只在有沙盒的設定下生效；本機 Codex 是 sandbox_mode = danger-full-access，加了也不會擋。要生效得把 Codex 改成有沙盒的權限設定檔，會影響它平常能寫的位置；2026-11-29 使用者決定維持完全存取，所以 Codex 不加拒讀規則，deid 輸出靠讀檔防護 hook 與判斷層。",
@@ -1490,14 +1490,14 @@ cat > "{{SYNC_ROOT}}/skills/cross-device-sync/assets/agent-guardrails.json" <<'A
     "git_clean_require_force": "git -c clean.requireForce=false clean：Claude 與 Codex 只擋 requireForce=false／requireforce=false 兩種完整寫法，=0、=no、=off 與 GIT_CONFIG_* 環境變數擋不到；hook 把 false／no／off／0 視為相同。事先用 git config 設好 clean.requireForce false 後再跑 git clean，三者都擋不到。",
     "file_truncate": "清空檔案（2026-12-12）：三者都擋 truncate、gtruncate、cp /dev/null、cp -f /dev/null、dd if=/dev/null 開頭的指令（Claude 與 Codex 的原生規則是前綴比對，cp 帶其他旗標如 cp -fp /dev/null、dd 把 of= 寫在 if= 前面時擋不到；hook 旗標在任何位置都算，dd 只認 if=/dev/null 寫在最前面）。重導向寫法只有 hook 擋得到：Claude 的 deny 規則實測無效（9 條已退役），Codex 前綴規則無法表示。Claude 與 Codex 的 hook 是 fail-open 的第二層：腳本或主檔讀不到（雲端硬碟離線）、指令解析不了時放行，這時重導向寫法沒有任何攔截；Codex 的 hook 還要使用者在 /hooks 信任後才會跑（2026-12-13 信任後實跑有擋），Codex 傳給 hook 的終端機工具名稱未查證。三者都擋不到：echo > 檔 與 echo \"\" > 檔（會寫入一個換行，算有輸出）、有輸出的覆寫（echo x > 檔，屬正常寫檔）、zsh 的 >! 檔、: | tee 檔、tee 檔 < /dev/null、install /dev/null 檔、sed -i 清空、python／node／perl 自己開檔清空、寫在腳本檔裡的清空、沒列進 no_output_commands 的不輸出指令接 >（sleep 0 > 檔、cd . > 檔）、done > 檔 與 fi > 檔 這類整組沒有輸出的情形、經變數組出的指令（$CMD > 檔），以及各 Agent 的檔案編輯工具把內容整個換成空白。這些靠 core-rules B 級（覆寫前先備份）與判斷層。 --fail-open 模式（Claude、Codex）下指令超過 20 萬字元時整行放行；整行解析不了時只檢查殼照樣會執行的部分（沒有結束行的 heredoc 讀到結尾、解析不了那一行之前的整行，2026-12-19），沒有明確命中才放行；同一行有一段檢查不了時，後面明確的清空仍會擋。",
     "claude_hook_bash_only": "Claude 的 PreToolUse hook 只掛 Bash 工具（2026-12-12）。其他能下殼指令的工具不經過 hook，permissions.deny 的 Bash(...) 規則也管不到：MCP 提供的終端機或行程啟動工具、能跑 AppleScript 的工具等。這些工具下的清空檔案與其他危險指令只靠判斷層與各工具自己的權限詢問；要納入得逐一確認各工具的輸入欄位再擴 matcher，這次沒有做。",
-    "bypass_and_disk": "2026-12-16：三個 Agent 仍擋不到的寫法：git config core.hooksPath <不以 / 或 . 開頭的資料夾>、用 GIT_CONFIG_COUNT 環境變數改 hooksPath、把輸出導向 /dev/disk…、寫在檔案或 heredoc 裡的 AppleScript、用 git 別名（alias.c=commit）代替 commit。Claude 另外擋不到 git -C <dir> -c core.hooksPath=…；Codex 只列出指到 /dev/null 的寫法，dd 與 osascript 都擋不到。清歷史的指令（push --mirror、--delete、reflog expire、filter-branch…）刻意不擋，它們有正當用途，靠判斷層。"
+    "bypass_and_disk": "2026-12-16：三個 Agent 仍擋不到的寫法：git config core.hooksPath <不以 / 或 . 開頭的資料夾>、用 GIT_CONFIG_COUNT 環境變數改 hooksPath、把輸出導向 /dev/disk…、寫在檔案或 heredoc 裡的 AppleScript、用 git 別名（alias.c=commit）代替 commit。Claude 另外擋不到 git -C <dir> -c core.hooksPath=…；Codex 只列出指到 /dev/null 的寫法，dd 與 osascript 都擋不到。清歷史的指令（push --mirror、--delete、reflog expire、filter-branch…）刻意不擋，它們有正當用途，靠判斷層。git submodule foreach 帶的指令（git submodule foreach git clean -fdx、git submodule foreach 'git reset --hard'）三者都擋不到（2026-12-19 審查實跑），靠判斷層。"
   },
   "apply": {
     "claude": "~/.claude/settings.json → permissions.deny 用 \"Bash(<cmd>:*)\" 格式逐條列，forbidden_claude_wildcard 寫成 \"Bash(<cmd>)\"，forbidden_claude_paths 的完整規則字串原樣寫入；permissions.ask 用 \"Bash(<cmd>:*)\"。--apply 只補主檔的規則，settings.json 裡其他已有的 deny／ask 規則保留；主檔拿掉的規則要手動從 settings.json 刪。 forbidden_secret_reads 轉成 Read(...) 與 Bash(<程式> *<尾段>) 寫入 permissions.deny。 另在 hooks.PreToolUse 註冊一組 matcher 為 Bash 的 hook：/usr/bin/python3 \"$HOME/.claude/skills/cross-device-sync/scripts/agent-guardrails-hook.py\" --agent claude --fail-open --categories file_truncate,git_clean,git_clean_anywhere,git_clean_bundles,git_history,git_history_anywhere,git_history_bundles,git_history_positions || true（主檔有 forbidden_file_truncate 才註冊；其他 PreToolUse hook 如 deid 不動）。",
-    "codex": "~/.codex/rules/default.rules → prefix_rule(pattern=[...], decision=\"forbidden\"|\"prompt\")，包在 # >>> arry-dangerous-rules >>> 區塊內。注意值是 forbidden 不是 deny。 forbidden_codex_positions 只寫進 Codex。 另在 ~/.codex/hooks.json 的 hooks.PreToolUse 註冊同一支腳本（--agent codex --fail-open --categories file_truncate || true，不寫 matcher）；新增或改過後要使用者在 Codex 的 /hooks 信任才會執行。",
+    "codex": "~/.codex/rules/default.rules → prefix_rule(pattern=[...], decision=\"forbidden\"|\"prompt\")，包在 # >>> arry-dangerous-rules >>> 區塊內。注意值是 forbidden 不是 deny。 forbidden_codex_positions 只寫進 Codex。 另在 ~/.codex/hooks.json 的 hooks.PreToolUse 註冊同一支腳本（--agent codex --fail-open --categories file_truncate,git_clean,git_clean_anywhere,git_clean_bundles,git_history,git_history_anywhere,git_history_bundles,git_history_positions || true，不寫 matcher；2026-12-19 晚上起和 Claude 同一份清單）；新增或改過後要使用者在 Codex 的 /hooks 信任才會執行；檢查模式照 Codex 的算法重算 config.toml [hooks.state] 的 trusted_hash，沒信任或已關掉就算失敗（2026-12-19）。",
     "antigravity": "~/.gemini/config/hooks.json 的具名 hook arry-guardrails（PreToolUse，matcher 為終端機與讀檔工具），指令 /usr/bin/python3 \"$HOME/.gemini/config/skills/cross-device-sync/scripts/agent-guardrails-hook.py\" --agent antigravity；其他具名 hook（deid-guard、agent-context）不動。 forbidden_file_truncate 由同一支 hook 直接讀主檔判斷，不另外註冊。",
     "verify_claude": "在拋棄式目錄實際執行該指令，看是否回 permission denied。 hook 另由檢查模式用假輸入實跑（必擋 : > notes.md，必放行 echo x > notes.md 與 git status；2026-12-19 起另外必擋 git clean -fdX、git -C repo push --force、sh -c \"git push --force\"，必放行 git clean -n、git push --dry-run）。",
-    "verify_codex": "codex execpolicy check --pretty --rules ~/.codex/rules/default.rules -- <指令>，看 decision 欄。",
+    "verify_codex": "codex execpolicy check --pretty --rules ~/.codex/rules/default.rules -- <指令>，看 decision 欄。 hook 另由檢查模式用 Codex 的輸入格式（bash -lc 包裝）實跑，必擋、必放行和 verify_claude 相同；另多一行 CODEX hook trust：照 Codex 的算法重算 config.toml [hooks.state] 的 trusted_hash，沒信任或已關掉就算失敗；信任後再用 codex exec 在拋棄式 repo 帶 --dry-run 實測一次。",
     "verify_antigravity": "檢查模式比對 arry-guardrails 註冊內容，並用假輸入跑一次 hook（必擋 git reset --hard、必放行 git status）。"
   },
   "retired_claude_rules": {
@@ -1719,7 +1719,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
   - 擋下而非放行的情況（fail closed）：讀不到輸入（JSON 壞掉、空白、終端機呼叫沒有指令）、巢狀超過 6 層、heredoc 找不到結束行、`$(` 或反引號沒有關上、主檔讀不到（終端機呼叫擋；讀檔工具改用內建的 `~/.codex/secrets/**` 與 `**/.env` 照樣擋金鑰），以及檢查時程式出錯（終端機與讀檔工具擋，其他工具放行）。讀檔、搜尋這類一般工具只在讀金鑰路徑時才擋。放行時不輸出，交回 AntiGravity 原本的權限流程。
   - 單元測試在 `tests/test_agent_guardrails_hook.py`（原有的必擋／必放行清單，加上 2026-12-02 第二輪審查每一項的重現案例，修前全部放行或誤擋）。檢查模式另外用假輸入跑一次 hook 當自我測試。每次 5 個呼叫共約 0.15 秒（2026-12-02 實測）。
   - 2026-12-02 真機實測（`agy -p --model gemini-4-neon-high`，拋棄式暫存 repo）：`run_command git reset --hard` 回 `tool call denied by pre-tool hook: 危險指令防護：…`，工作區的未提交修改仍在；`cat .env` 被「金鑰防護」擋下；`git status` 照常執行。沒加特別說明時，AntiGravity 會先依 core-rules 自己拒絕 `git reset --hard`，hook 是判斷層之後的第二道。
-- Claude 與 Codex 也註冊同一支腳本，但只當第二層（2026-12-12 起）：兩者的第一層仍是原生關卡（`permissions.deny`、`forbidden`），hook 只補原生規則寫不出來的部分，檢查不了就放行。Codex 註冊成 `--fail-open --categories file_truncate`，只管清空檔案的重導向；Claude 從 2026-12-19 起另外加上 `git_clean`、`git_history` 兩族的全部子類（使用者同意，完整清單在套用腳本的 `NATIVE_HOOK_CATEGORIES`），另外依意思比對 `git clean` 與改寫歷史（force push、`git reset --hard`、`git branch -D`），補萬用字元規則漏掉的寫法。做法、依據與實測見下方〈清空檔案〉與〈Claude hook 也管 git（2026-12-19）〉。2026-12-12 以前兩者不註冊這支 hook。
+- Claude 與 Codex 也註冊同一支腳本，但只當第二層（2026-12-12 起）：兩者的第一層仍是原生關卡（`permissions.deny`、`forbidden`），hook 只補原生規則寫不出來的部分，檢查不了就放行。兩者都註冊成 `--fail-open --categories <清單>`：2026-12-12 起只管清空檔案的重導向；2026-12-19 起另外加上 `git_clean`、`git_history` 兩族的全部子類（Claude 下午、Codex 晚上，都經使用者同意，兩邊同一份清單，在套用腳本的 `NATIVE_HOOK_CATEGORIES`），依意思比對 `git clean` 與改寫歷史（force push、`git reset --hard`、`git branch -D`），補萬用字元規則與前綴規則漏掉的寫法。做法、依據與實測見下方〈清空檔案〉與〈Claude 與 Codex 的 hook 也管 git（2026-12-19）〉。2026-12-12 以前兩者不註冊這支 hook。
 
 **只靠規則文字把關的 A 級操作**（2026-12-02 裝好 hook 後重新整理）：
 
@@ -1728,9 +1728,9 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 | `dd` | 判斷層 | 判斷層 | 判斷層 |
 | `rm -rf` 一般路徑（刻意不擋，理由在主檔 `excluded`） | 判斷層 | 判斷層 | 判斷層 |
 | 對家目錄、雲端硬碟根或 `/` 的遞迴刪除 | 判斷層 | 判斷層 | hook |
-| `git -C <dir> push --force` 這類 git 選項在前的寫法 | 萬用字元規則（只認 `-C`）＋hook（2026-12-19 起，`--git-dir=`、`-c k=v` 也擋） | 判斷層 | hook |
-| 旗標或遠端名不在 `forbidden_codex_positions` 的 force push | 萬用字元規則＋hook（2026-12-19 起） | 判斷層 | hook |
-| 貼在一起的短旗標（`git clean -fdX`、`-qfd`），以及 `git push --force-with-lease=<分支>` | 萬用字元規則（常見組合，2026-12-16 補）＋hook（2026-12-19 起任何組合，見〈Known gaps〉） | 常見排列；`--force-with-lease=` 只有 main、master | hook |
+| `git -C <dir> push --force` 這類 git 選項在前的寫法 | 萬用字元規則（只認 `-C`）＋hook（2026-12-19 起，`--git-dir=`、`-c k=v` 也擋） | hook（2026-12-19 晚上起，要先在 `/hooks` 重新信任） | hook |
+| 旗標或遠端名不在 `forbidden_codex_positions` 的 force push | 萬用字元規則＋hook（2026-12-19 起） | hook（同上） | hook |
+| 貼在一起的短旗標（`git clean -fdX`、`-qfd`），以及 `git push --force-with-lease=<分支>` | 萬用字元規則（常見組合，2026-12-16 補）＋hook（2026-12-19 起任何組合，見〈Known gaps〉） | 常見排列（`--force-with-lease=` 只有 main、master）＋hook（2026-12-19 晚上起任何組合，同上） | hook |
 | 讀金鑰與 `.env` | `Read(...)` 與 `Bash(cat …)` deny（`.env.<名稱>` 只列常見幾種） | 判斷層 | hook |
 | 清空檔案的重導向（`: > 檔`、`> 檔`、`cat /dev/null > 檔`） | hook（第二層，檢查不了就放行；deny 規則實測無效） | hook（同左，要在 `/hooks` 信任後才跑；2026-12-13 信任後實跑有擋） | hook（讀不到就擋） |
 | 有輸出的覆寫（`echo x > 檔`）、`echo > 檔`、腳本或程式自己開檔清空、檔案編輯工具把內容換成空白 | 判斷層 | 判斷層 | 判斷層 |
@@ -1778,31 +1778,31 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 
     連 `cat /dev/null > <檔>` 這種字面完全對得上的也沒擋，看起來 Claude 比對 deny 規則時不看重導向的部分（只從行為推論，沒查原始碼）。所以帶 `>` 的 deny 規則一律不要寫；這 9 條已從主檔拿掉並列進 `retired_claude_rules`，`--apply` 會把它們從 `settings.json` 移除，檢查模式看到會報 `stale`。
   - Claude 改由 hook 擋（第二層）：`--apply` 在 `~/.claude/settings.json` 的 `hooks.PreToolUse` 加一組 matcher 為 `Bash` 的 hook，指令是 `/usr/bin/python3 "$HOME/.claude/skills/cross-device-sync/scripts/agent-guardrails-hook.py" --agent claude --fail-open --categories file_truncate,git_clean,git_clean_anywhere,git_clean_bundles,git_history,git_history_anywhere,git_history_bundles,git_history_positions || true`（2026-12-19 以前只有 `file_truncate`；舊的註冊在檢查模式會顯示 `DIFFERS`，`--apply` 會換成新的）。
-    - `--categories`：`file_truncate` 擋清空檔案（上面「必擋」全部，加上旗標在任何位置的 `cp … /dev/null`、`truncate`）；`git_clean*`、`git_history*` 見下方〈Claude hook 也管 git（2026-12-19）〉。其他類別（金鑰、遞迴刪除、`curl | sh`、關掉 commit 前掃描、提權）這支 hook 在 Claude 不擋，仍由 deny 清單負責。
-    - `--fail-open`：讀不到輸入、主檔讀不到或不是合法 JSON、指令解析不了（2026-12-19 起先檢查殼照樣會執行的部分，有明確命中照擋，見〈Claude hook 也管 git〉）、殼讀看不到內容的指令、終端機呼叫沒有指令、指令超過 20 萬字元、檢查時程式出錯，一律放行並在 stderr 留一行「未檢查，已放行」。雲端硬碟暫時讀不到時不會把整個 Bash 擋死，代價是那段時間重導向清空沒有攔截。同一行裡有一段檢查不了時不會就此停下：`cat s.sh | bash; : > 檔` 仍會因為後面的 `: > 檔` 被擋；整行都解析不了（例如 `$(` 沒關上）才整行放行。
+    - `--categories`：`file_truncate` 擋清空檔案（上面「必擋」全部，加上旗標在任何位置的 `cp … /dev/null`、`truncate`）；`git_clean*`、`git_history*` 見下方〈Claude 與 Codex 的 hook 也管 git（2026-12-19）〉。其他類別（金鑰、遞迴刪除、`curl | sh`、關掉 commit 前掃描、提權）這支 hook 在 Claude 不擋，仍由 deny 清單負責。
+    - `--fail-open`：讀不到輸入、主檔讀不到或不是合法 JSON、指令解析不了（2026-12-19 起先檢查殼照樣會執行的部分，有明確命中照擋，見〈Claude 與 Codex 的 hook 也管 git〉）、殼讀看不到內容的指令、終端機呼叫沒有指令、指令超過 20 萬字元、檢查時程式出錯，一律放行並在 stderr 留一行「未檢查，已放行」。雲端硬碟暫時讀不到時不會把整個 Bash 擋死，代價是那段時間重導向清空沒有攔截。同一行裡有一段檢查不了時不會就此停下：`cat s.sh | bash; : > 檔` 仍會因為後面的 `: > 檔` 被擋；整行都解析不了（例如 `$(` 沒關上）才整行放行。
     - 結尾的 `|| true`：腳本檔打不開時 `python3` 的結束代碼是 2（2026-12-12 實測），而 PreToolUse hook 回 2 會被當成擋下，所以把結束代碼固定成 0。**手動註冊這支 hook 時一定要帶 `|| true`**（或用 `--apply` 產生的那一行），否則雲端硬碟離線、技能資料夾還沒同步完時，每一次 Bash 都會被擋下，連修復用的指令也下不了。
     - 輸出格式：JSON 物件 `hookSpecificOutput`，裡面 `hookEventName` 是 `PreToolUse`、`permissionDecision` 是 `deny`、`permissionDecisionReason` 放理由；放行時不輸出。依據是 Claude Code 執行檔內的 hook 輸出 schema（2026-12-12 用 `strings` 讀到 `hookEventName`、`permissionDecision`、`permissionDecisionReason` 三個欄位），和已在用的 deid 讀檔 hook 同一種寫法。
     - 耗時：2026-12-12 經 `~/.claude/skills` 入口照註冊的指令跑 20 次，放行與擋下的中位數都約 0.03 秒（含啟動 `sh` 與 `python3`），最慢 0.03 秒；逾時設 5 秒。檢查時間大致隨指令長度成正比：同日實測 1 萬字元約 0.02 秒、10 萬字元約 0.2 秒、100 萬字元約 2 秒；一個 100 萬字元的引號字串要 15 秒，20 萬字元的管線或 `$(…)` 串約 0.7 秒。所以 `--fail-open` 模式對超過 20 萬字元的指令直接放行並留一行 stderr；AntiGravity 模式不設上限、照舊檢查（超長引號字串可能超過它的 5 秒逾時，逾時後擋或放行未實測）。雲端硬碟離線時的耗時未測。
-    - 其他 PreToolUse hook（deid）不動；自己的那一組只會有一份，內容被改過或重複時 `--apply` 會整理成一份。例外：使用者自己註冊的同一支腳本如果保護範圍比較大（沒有 `--categories`；或受管的類別全部都有，再多別的類別或沒有 `--fail-open`），`--apply` 不會把它換成較弱的版本，檢查模式印 `CLAUDE hook: kept (registered by the user with wider cover …)`，不算失敗。`hooks` 或 `hooks.PreToolUse` 不是預期的型別時印 `CLAUDE hook: MALFORMED`／`REFUSED claude hook`、結束代碼非 0、不覆蓋（deny 規則照常套用）。`--categories` 寫了不認得的類別名稱時，hook 每次執行都會在 stderr 留一行，列出可用的類別。
+    - 其他 PreToolUse hook（deid）不動；自己的那一組只會有一份，內容被改過或重複時 `--apply` 會整理成一份。例外：使用者自己註冊的同一支腳本如果保護範圍比較大（沒有 `--categories`；或受管的類別全部都有，再多別的類別或沒有 `--fail-open`），而且讀的是這個 Agent 的輸入（`--agent` 是這個 Agent、`auto` 或沒寫）、所在那組的 matcher 看得到終端機工具（Claude 要對得上 `Bash`，Codex 只認不寫或全部比對），`--apply` 不會把它換成較弱的版本（2026-12-19 審查後補上 `--agent` 與 matcher 兩個條件：抄自別的 Agent 的註冊什麼都不擋，以前卻被保留），檢查模式印 `CLAUDE hook: kept (registered by the user with wider cover …)`，不算失敗。`hooks` 或 `hooks.PreToolUse` 不是預期的型別時印 `CLAUDE hook: MALFORMED`／`REFUSED claude hook`、結束代碼非 0、不覆蓋（deny 規則照常套用）。`--categories` 寫了不認得的類別名稱時，hook 每次執行都會在 stderr 留一行，列出可用的類別。
     - `--apply` 只在內容會變時才寫檔與備份：內容相同印 `UNCHANGED …`，不重寫、不產生備份；寫入是先寫同資料夾的暫存檔再改名。檢查模式會把 `--apply` 將移除的退役規則逐條列成 `STALE <規則>`。
     - 實跑：2026-12-12 套用後，主 Agent 在 Claude 桌面版 Code 分頁測過 `: > <有內容的檔>` 被 hook 擋下、`echo x > <檔>` 放行。hook 逾時或印到 stderr 時 Claude 的實際行為未實測。Codex：2026-12-13 使用者在 `/hooks` 信任後，用 `codex exec -s workspace-write` 請它對暫存測試檔下 `: > <檔>`，回 `Command blocked by PreToolUse hook`，檔案大小前後相同。
     - 只掛在 `Bash` 工具：Claude 裡其他能下殼指令的工具不經過這支 hook，`permissions.deny` 的 `Bash(...)` 規則也管不到它們，例如 MCP 提供的終端機或行程啟動工具、能跑 AppleScript 的工具。這次沒有擴大 matcher（要先確認各工具的輸入欄位），這些工具下的清空與其他危險指令只靠判斷層與各工具自己的權限詢問。
   - Codex 的原生規則：前綴規則只能擋 `forbidden.file_truncate` 的指令開頭。2026-12-12 用暫存規則檔跑 `codex execpolicy check`，`truncate -s 0 f`、`cp /dev/null f`、`dd if=/dev/null of=f` 回 `forbidden`；包在 `zsh -lc '…'` 裡的 `: > f`、`> f`、`cat /dev/null > f` 一律回空（連 `zsh -lc 'truncate -s 0 f'` 也回空，檢查指令不拆殼包裝）。
-  - Codex 也註冊 hook（第二層）：`~/.codex/hooks.json` 的 `hooks.PreToolUse` 加一組不寫 matcher 的 hook（和 deid 那一組同樣寫法），參數同 Claude、`--agent codex`。依據是 Codex 執行檔內的 `pre-tool-use.command.input`／`output` schema（2026-12-12 用 `strings` 讀到）：輸入有 `tool_name`、`tool_input`、`cwd`、`turn_id`，輸出的 `hookSpecificOutput.permissionDecision` 可以是 `allow`、`deny`、`ask`。新增或改過的 hook 要使用者在 Codex 開 `/hooks` 信任後才會跑；2026-12-13 信任後實跑有擋（見上方「實跑」）。還沒查證的是 Codex 傳給 hook 的終端機工具叫什麼名字，所以 `--agent codex` 時，腳本不認得的工具只要輸入裡帶指令就當終端機呼叫檢查，`apply_patch` 除外。
+  - Codex 也註冊 hook（第二層）：`~/.codex/hooks.json` 的 `hooks.PreToolUse` 加一組不寫 matcher 的 hook（和 deid 那一組同樣寫法），參數同 Claude、`--agent codex`。依據是 Codex 執行檔內的 `pre-tool-use.command.input`／`output` schema（2026-12-12 用 `strings` 讀到）：輸入有 `tool_name`、`tool_input`、`cwd`、`turn_id`，輸出的 `hookSpecificOutput.permissionDecision` 可以是 `allow`、`deny`、`ask`。新增或改過的 hook 要使用者在 Codex 開 `/hooks` 信任後才會跑；2026-12-13 信任後實跑有擋（見上方「實跑」）。還沒查證的是 Codex 傳給 hook 的終端機工具叫什麼名字，所以 `--agent codex` 時，腳本不認得的工具只要輸入裡帶指令就當終端機呼叫檢查，`apply_patch` 除外；代價是工具名沒見過、輸入剛好有 `command` 欄位的 MCP 工具（或寫成 `ApplyPatch` 這類別名的修補工具），內容像危險指令時也會被擋（2026-12-19 審查實跑確認，只會誤擋、不會漏擋，不放寬）。2026-12-19 起另外檢查 Codex unified exec 的 `write_stdin`（`chars` 是打進已開啟終端機的字），以及一次呼叫裡的每個指令欄位（原本只看第一個有值的）。`tool_input` 整個是 JSON 字串時，`--fail-open` 下當成檢查不了而放行。
   - AntiGravity：hook 擋上面「必擋」全部。
 - 不會弄壞既有腳本：2026-12-12 用 Python 掃過 `{{SYNC_ROOT}}/skills` 全部腳本與文件，沒有任何地方用 `truncate` 指令；`: > 檔` 只出現在 `wizard/scripts/template.sh`（建立新的設定檔）與 `project-init-sync/scripts/` 的兩支測試腳本（建立測試用空檔），都寫在腳本檔裡由 `bash <腳本>` 執行。deny、前綴規則與 hook 只看 Agent 直接下的那一行，不看腳本內容，所以照常可跑（理由也記在主檔 `excluded`）。
 - 擋不到的寫法見〈Known gaps〉。
 
-**Claude hook 也管 git（2026-12-19，使用者同意）**：Claude 的萬用字元規則是第一層，hook 補它比對不到的寫法。實測（用假輸入跑 hook，並在 Claude 桌面版的拋棄式 repo 帶 `--dry-run` 實跑）：
+**Claude 與 Codex 的 hook 也管 git（2026-12-19，使用者同意；Claude 下午、Codex 晚上）**：Claude 的萬用字元規則、Codex 的前綴規則是第一層，hook 補它們比對不到的寫法，兩邊註冊同一份清單。下面的實測以 Claude 為主（用假輸入跑 hook，並在 Claude 桌面版的拋棄式 repo 帶 `--dry-run` 實跑），Codex 見本節最後一條：
 
 - 擋：任何組合的短旗標（`git clean -fdX`、`-x -q -f`、`docs -fd`、`git push -uqf`）、`--force-with-lease=<任何分支>`、`git -C`／`--git-dir=`／`-c k=v` 在前、`/usr/bin/git`、`sh -c "…"`／`bash -lc "…"`／`env`／括號子殼包裝；`git push origin +main` 這類 `+` 推送；`git reset --hard`、`git branch -D` 同屬 `git_history`，也一起擋。實跑 `/usr/bin/git clean -fd --dry-run`、`sh -c "git push --force --dry-run origin main"`、`sh -c "git push --dry-run origin +main"` 都被 hook 拒絕。
-- 子類要全部列：`+` 推送只在 `git_history_anywhere`，2026-12-19 第一版只列 `git_clean,git_history` 時漏擋。`tests/test_guardrail_matching.py` 的 `ClaudeHookCategories` 檢查主檔這兩族的每個子類都有註冊、AntiGravity 擋得到的這兩族指令 Claude 也擋得到；主檔以後新增子類，要一起加進 `NATIVE_HOOK_CATEGORIES`。
+- 子類要全部列：`+` 推送只在 `git_history_anywhere`，2026-12-19 第一版只列 `git_clean,git_history` 時漏擋。`tests/test_guardrail_matching.py` 的 `NativeHookCategories` 檢查主檔這兩族的每個子類在 Claude 與 Codex 都有註冊、AntiGravity 擋得到的這兩族指令兩者也擋得到，以及 Codex 前綴規則漏掉的這兩族指令 Codex 的 hook 都擋得到；主檔以後新增子類，要一起加進 `NATIVE_HOOK_CATEGORIES`。
 - 放行：`git clean -n`／`-nd`／`-n fix`、`git push --dry-run`、一般 `git push`、刪遠端分支的 `git push origin :<分支>`（刻意不擋，見下方）、分支名含 `-f` 的 `git push origin fix-footer`、`git commit -m "… --force …"`、`git log --force-with-lease`、`echo "git push --force"`、`git config clean.requireForce false`。實跑 `git clean -n` 照常列出檔案。
-- 註冊是 `--fail-open`：雲端硬碟離線讀不到腳本或主檔時放行，這時只剩萬用字元規則與判斷層。指令解析不了時先檢查殼照樣會執行的部分（見下一條），沒有明確命中才放行。
+- 註冊是 `--fail-open`：雲端硬碟離線讀不到腳本或主檔時放行，這時只剩原生規則（Claude 的萬用字元規則、Codex 的前綴規則）與判斷層。指令解析不了時先檢查殼照樣會執行的部分（見下一條），沒有明確命中才放行。
 - 解析不了的指令（2026-12-19 審查後）：bash、zsh 遇到沒有結束行的 heredoc 會讀到輸入結尾照樣執行，bash 也會先執行解析不了那一行之前的整行。所以 `--fail-open` 時，沒有結束行的 heredoc 當成讀到結尾，整行仍解析不了就檢查最長一段能解析的整行；`/usr/bin/git push -f; cat <<EOF`、`git push -uqf origin main` 換行後接沒關上的 `$(` 都會擋。AntiGravity（讀不到就擋）不受影響。
 - 長旗標縮寫：`--` 後面至少一個字母、而且是危險旗標的開頭就算（`git clean --f`、`git reset --ha`、`git branch --d -f`），git 接受任何沒有歧義的縮寫（2026-12-19 以前要三個字母以上）。有歧義的縮寫（`git push --f`）git 自己會拒絕，擋下也無害。
 - 檢查模式的自我測試多五條（保留使用者自己註冊的版本時，用那份註冊實際帶的參數跑）：必擋 `git clean -fdX`、`git -C repo push --force`、`sh -c "git push --force"`，必放行 `git clean -n`、`git push --dry-run`。
-- Codex 沒有跟著改：改註冊內容後要在 Codex `/hooks` 重新信任，使用者還沒決定要不要。
+- Codex（2026-12-19 晚上，使用者同意）：`~/.codex/hooks.json` 的註冊換成和 Claude 同一份清單，不寫 matcher。Codex 依註冊的位置與內容記信任（`config.toml` 的 `[hooks.state."<hooks.json 路徑>:pre_tool_use:<組>:<個>"]` 存 `trusted_hash`），內容一改就要使用者開 Codex `/hooks` 重新信任才會跑；信任前連原本的清空檔案檢查也不跑，只剩前綴規則與判斷層。檢查模式照 Codex 原始碼的算法重算這個值（2026-12-19 讀 codex-rs 的 hooks discovery `hook_hash` 與 config `version_for_toml`：事件名、matcher 與補上逾時預設值的那一組 handler，排序鍵的精簡 JSON 取 SHA-256；Mac mini 上已信任的 4 個 hook 全部算得一致），印 `CODEX hook trust:`：`trusted`；`NOT TRUSTED`（改過或從沒信任）與 `DISABLED`（在 `/hooks` 關掉）算失敗，`GUARDRAILS_RESULT=FAIL` 直到使用者信任；我們的 hook 有幾組就每組都查，一組沒信任就算失敗；紀錄的鍵也比對路徑解開 symlink 後的寫法，單引號鍵與表頭後的註解都認得；`UserPromptSubmit`、`Stop` 這類 Codex 不看 matcher 的事件，算的時候照它拿掉 matcher。讀不到 `config.toml`、handler 有這裡沒模擬的欄位，或檔裡沒有任何一個 hook 算得出它的紀錄（也不是 12-12 那版只擋清空檔案的註冊留下的紀錄；可能是 Codex 改了算法）時印 `unknown`、不算失敗。開工收工的摘要會帶出這一行（2026-12-19 複驗後補上）。用 Codex 可能送來的四種輸入（`exec_command` 的 `bash -lc` 清單、`shell` 的 `zsh -lc` 清單、字串 `cmd`、沒見過的工具名）跑假輸入：上面必擋的都擋、必放行的都放行，`apply_patch` 不當指令看（`tests/test_agent_guardrails_hook.py` 的 `test_codex_git_categories`）。前綴規則擋不到、這次由 hook 補上的有（2026-12-19 用 `codex execpolicy check` 查，都回 `none`）：`git clean -x -q -f`、`git clean docs -fd`、`git push upstream dev --force`、`git -C x push --force`、`git push --force-with-lease=dev`；`/usr/bin/git push -f` 只有加 `--resolve-host-executables` 時才回 `forbidden`，Codex 實際執行時算不算未查證，hook 一律擋。信任後的實測：在拋棄式 repo 用 `codex exec` 下帶 `--dry-run` 的 `git clean -fd` 與 `git push --force`，看到 `Command blocked by PreToolUse hook` 才算裝好（照 `core-rules.md` A 級的測試例外，被擋就是通過，不重試）。
 
 **旗標不在開頭的寫法**：`git push origin main --force` 是 force push 最常見的寫法，`--force` 不在固定位置。
 
@@ -1811,8 +1811,8 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
   實測擋下 `git push origin main --force`／`-f`／`--force-with-lease`、`git reset HEAD --hard`、`git branch x -D`，
   且未誤擋 `git push origin fix-footer`、`git push -u origin feature-flags`、`git branch -d`。
   **不要寫成 `*-f*`**：沒有空白邊界會誤擋 `fix-footer` 這類分支名。
-- **Codex 只能列常見位置**：`prefix_rule` 只比對開頭、每個詞要完全相同、不支援萬用字元。主檔 `forbidden_codex_positions` 逐一列出常見寫法（`git push origin main|master|HEAD --force|-f|--force-with-lease`、`git push origin --force`、`git push -u origin main --force`、`git push origin +main` 等），只寫進 Codex。沒列到的遠端名、分支名或旗標順序仍擋不到，在 Codex 裡 force push 前請自行再確認一次。
-- **前綴規則的極限**（2026-12-02 用 `codex execpolicy check` 實測）：`git clean -q -f`、`git push upstream dev --force`、`git -C x push --force` 都回 `none`。能補的只有「再列一個位置」，無法一條規則涵蓋全部；git 選項在前的寫法交給 AntiGravity 的 hook，Codex 端靠判斷層。
+- **Codex 只能列常見位置**：`prefix_rule` 只比對開頭、每個詞要完全相同、不支援萬用字元。主檔 `forbidden_codex_positions` 逐一列出常見寫法（`git push origin main|master|HEAD --force|-f|--force-with-lease`、`git push origin --force`、`git push -u origin main --force`、`git push origin +main` 等），只寫進 Codex。沒列到的遠端名、分支名或旗標順序前綴規則擋不到；2026-12-19 晚上起由 Codex 的第二層 hook 依意思補上（見〈Claude 與 Codex 的 hook 也管 git〉），hook 未信任或讀不到時，force push 前仍要自行再確認一次。
+- **前綴規則的極限**（2026-12-02 用 `codex execpolicy check` 實測）：`git clean -q -f`、`git push upstream dev --force`、`git -C x push --force` 都回 `none`。能補的只有「再列一個位置」，無法一條規則涵蓋全部；這些寫法 2026-12-19 晚上起交給 Codex 自己的第二層 hook（AntiGravity 一直由 hook 擋），hook 不跑時 Codex 端靠判斷層。
 - 官方文件載明 deny 在所有權限模式（含 bypass）都生效；2026-09-17 在 Claude 桌面版 Code 分頁＋bypass 模式實測亦然。2026-12-12 在桌面版 Code 分頁再測一次：暫存區的拋棄式 git repo 裡，`git reset --hard`、`git clean -fd`、`cat .env` 與讀檔工具讀 `.env` 四項都回 permission denied，`git clean -n` 照常執行。設定檔比對只能證明規則有寫進去，載入與否要靠這種實跑。大版本更新後照 `core-rules.md` A 級的測試例外重做：只測帶 `--dry-run` 的 `git clean` 與 `git push`（不含上面的 `git reset --hard`），而且只在自己剛建的拋棄式 repo；步驟見 `agent-weekly-review/references/monthly-security-checkup.md`〈第 3 項〉。
 
 **不要把殼程式整類寫進 Codex `forbidden`**：Codex 常把指令包成 `zsh -lc "…"`、`bash -lc "…"`（Windows 是 `pwsh -Command`、`cmd /c`）再執行。開頭是殼的 `forbidden` 規則，例如 `["bash", "-lc"]`、`["/bin/zsh", "-lc"]`，會讓這類包裝過的指令全部被擋，Codex 幾乎什麼都跑不了。想擋的是殼裡面的危險指令，就照一般寫法寫那個指令的規則。
@@ -1858,7 +1858,7 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 **檢查模式與套用模式**（`scripts/apply-agent-guardrails.py`，2026-12-02 起）：
 
 - 只處理已安裝的 Agent：設定資料夾存在或指令在 PATH 上才算（AntiGravity 看 `~/.gemini` 或 `agy`）；沒裝的印 `skipped: not installed`，不替它建資料夾。
-- 檢查模式（預設，唯讀）：Claude 比對缺漏的規則（`settings.json` 不是合法 JSON 時印 `CLAUDE settings: MALFORMED`）；主檔有 `forbidden_file_truncate` 時，Claude 與 Codex 各多三行 `CLAUDE hook:`／`CODEX hook:`（`match`、`MISSING`、`DIFFERS`）、註冊的腳本讀不讀得到、以及照註冊的參數用假輸入實跑的自我測試（必擋 `: > notes.md`，必放行 `echo x > notes.md` 與 `git status`；Claude 另有上面〈Claude hook 也管 git〉的五條），Codex 有沒有在 `/hooks` 信任查不到；Codex 比對區塊內容、做上面的靜態解析與放行規則清單，有 `codex` 指令時再用 `codex execpolicy check --rules <每個 .rules 檔> -- <指令>` 實測必擋（`git push --force`、`git reset --hard`、`git clean --force`／`-fx`／`-xf`／`-ffd`、`git push origin main --force`、`diskutil eraseVolume`／`partitionDisk`／`deleteVolume`、`reboot`、`git branch --delete -f`、`chmod 0777`、`doas`、`git -c clean.requireForce=false clean`、`truncate`、`cp /dev/null`，主檔有列才測）、必放行（`git status`、`git clean -n`、`diskutil list`、`cp notes.md backup.md`）與六種殼包裝；AntiGravity 比對 `arry-guardrails` 註冊內容是否等於主檔要的，再檢查**註冊的那個路徑**（`$HOME` 展開後）讀得到、它旁邊的主檔（經 `~/.gemini/config/skills` symlink 找到的 `assets/agent-guardrails.json`，也就是 hook 實際讀的那份）讀得到且是合法 JSON，最後照 AntiGravity 的呼叫方式（不帶 `--master`）跑那支腳本做自我測試（必擋 `git reset --hard`、必放行 `git status`；hook 讀的主檔有 `forbidden_file_truncate` 時再加必擋 `: > notes.md`、必放行 `echo x > notes.md`）。2026-12-02 前自我測試跑的是套用腳本旁邊那支、還指定 `--master`，註冊路徑壞掉也照樣通過。沒有 `codex` 指令就印 `CODEX execpolicy: skipped` 並跳過實測。最後一行 `GUARDRAILS_RESULT=ok` 或 `FAIL (n issue(s))`，失敗時結束代碼是 1。開工收工的 checkpoint 會把這幾行摘要印出來。
+- 檢查模式（預設，唯讀）：Claude 比對缺漏的規則（`settings.json` 不是合法 JSON 時印 `CLAUDE settings: MALFORMED`）；主檔有 `forbidden_file_truncate` 時，Claude 與 Codex 各多三行 `CLAUDE hook:`／`CODEX hook:`（`match`、`MISSING`、`DIFFERS`）、註冊的腳本讀不讀得到、以及照註冊的參數用假輸入實跑的自我測試（必擋 `: > notes.md`，必放行 `echo x > notes.md` 與 `git status`；兩者另有上面〈Claude 與 Codex 的 hook 也管 git〉的五條，Codex 用它的輸入格式 `bash -lc` 包裝；保留使用者自己的註冊時，照它帶的參數與 `--agent` 跑），Codex 另多一行 `CODEX hook trust:`（讀 `config.toml` 的信任紀錄，見上面〈Claude 與 Codex 的 hook 也管 git〉最後一條）；Codex 比對區塊內容、做上面的靜態解析與放行規則清單，有 `codex` 指令時再用 `codex execpolicy check --rules <每個 .rules 檔> -- <指令>` 實測必擋（`git push --force`、`git reset --hard`、`git clean --force`／`-fx`／`-xf`／`-ffd`、`git push origin main --force`、`diskutil eraseVolume`／`partitionDisk`／`deleteVolume`、`reboot`、`git branch --delete -f`、`chmod 0777`、`doas`、`git -c clean.requireForce=false clean`、`truncate`、`cp /dev/null`，主檔有列才測）、必放行（`git status`、`git clean -n`、`diskutil list`、`cp notes.md backup.md`）與六種殼包裝；AntiGravity 比對 `arry-guardrails` 註冊內容是否等於主檔要的，再檢查**註冊的那個路徑**（`$HOME` 展開後）讀得到、它旁邊的主檔（經 `~/.gemini/config/skills` symlink 找到的 `assets/agent-guardrails.json`，也就是 hook 實際讀的那份）讀得到且是合法 JSON，最後照 AntiGravity 的呼叫方式（不帶 `--master`）跑那支腳本做自我測試（必擋 `git reset --hard`、必放行 `git status`；hook 讀的主檔有 `forbidden_file_truncate` 時再加必擋 `: > notes.md`、必放行 `echo x > notes.md`）。2026-12-02 前自我測試跑的是套用腳本旁邊那支、還指定 `--master`，註冊路徑壞掉也照樣通過。沒有 `codex` 指令就印 `CODEX execpolicy: skipped` 並跳過實測。最後一行 `GUARDRAILS_RESULT=ok` 或 `FAIL (n issue(s))`，失敗時結束代碼是 1。開工收工的 checkpoint 會把這幾行摘要印出來。
 - 雲端硬碟離線：hook 腳本與主檔都在雲端硬碟上（經 symlink），離線或檔案只剩雲端佔位時，讀檔可能變慢或失敗。檢查模式會印出自我測試最慢一次的秒數，達到 hook 的 5 秒逾時就印 `WARN`；讀不到腳本或主檔則直接失敗。hook 腳本不存在或逾時時 AntiGravity 是擋還是放行：**未實測**（2026-12-02），在確認前當作可能放行，離線時危險指令只剩判斷層。
 - 套用模式（`--apply`）：先備份再寫，寫完自動跑同一組檢查；沒通過就回報沒通過，不可說已裝好。某個 Agent 的設定檔壞掉（Claude 的 `settings.json`、AntiGravity 的 `hooks.json` 不是合法 JSON、Codex 區塊標記錯亂）時印 `REFUSED <agent>`、不動那個檔，其他 Agent 照常套用。
 - 測試用：`--home <暫存資料夾>` 與 `--backup-root <暫存資料夾>` 讓整套流程在暫存目錄跑，不碰真正的設定。
@@ -1871,12 +1871,12 @@ The judgement layer (`core-rules.md`〈不可逆操作邊界〉 and `knowledge/p
 - 貼在一起的短旗標與 `=<值>` 的寫法，2026-12-16 補上常見的：
   - 原因：Claude 的 `Bash(X:*)` 等於 `Bash(X *)`，X 後面那個空格是規則的一部分（官方權限文件），所以 `git clean -fd:*` 對不上 `-fdX`，`git push --force-with-lease:*` 對不上 `--force-with-lease=main`。補之前在 Claude 桌面版的拋棄式 repo 加 `--dry-run` 實測，兩條都放行，而檢查模式仍是 `GUARDRAILS_RESULT=ok`：它只看規則有沒有寫進去，不看擋不擋得到。擋不擋得到由 `tests/test_guardrail_matching.py` 把關（必擋、必放行清單同時對 Claude 的規則語法、`codex execpolicy check` 與 hook）。
   - Claude（主檔 `*_bundles`）：用不帶空格的 `-f*`、`--force*`，再逐一列出 `f` 前面的字母。仍擋不到：`git push -uqf` 這類更長的組合、`git commit -a -nm`、`git -C <dir> commit -n`、`/usr/bin/git …`。2026-12-16 補上後在 Claude 桌面版的拋棄式 repo 帶 `--dry-run` 實跑：`cd … && git clean -fdX`、`cd … && git push --force-with-lease=main` 都被拒，`git clean -nd` 與一般 `git push --dry-run` 照常執行。
-  - Codex：只能列固定排列。仍擋不到：`--force-with-lease=<main、master 以外的分支>`、沒列到的遠端或分支名、參數在前的 `git clean docs -fd`。
-  - AntiGravity 的 hook 依意思比對，上面這些都擋得到。Claude 2026-12-19 起由 hook 依意思比對，任何組合都擋（hook 讀不到時除外）；在 Codex，下 `git clean` 或 force push 類指令前，仍要自己把短旗標拆開看有沒有 `f`。
+  - Codex：前綴規則只能列固定排列，擋不到 `--force-with-lease=<main、master 以外的分支>`、沒列到的遠端或分支名、參數在前的 `git clean docs -fd`；2026-12-19 晚上起由第二層 hook 補上。
+  - AntiGravity 的 hook 依意思比對，上面這些都擋得到。Claude 與 Codex 2026-12-19 起也由 hook 依意思比對，任何組合都擋（hook 讀不到時除外；Codex 還要先在 `/hooks` 信任，信任前下 `git clean` 或 force push 類指令仍要自己把短旗標拆開看有沒有 `f`）。
 - 關掉 commit 前掃描、寫入整顆磁碟與提權，2026-12-16 使用者同意後納入（主檔 `git_hooks_path`、`disk_variants`、`privilege` 等組）：`core.hooksPath` 改指別處（`git -c …`、`git config …`；讀取與 `--unset` 放行）、`merge`／`pull` 的 `--no-verify`、`dd of=/dev/disk…`、`diskutil` 的 `resizeVolume`／`splitPartition`／`mergePartitions`、`asr restore`、`su`、AppleScript 的管理員權限。仍擋不到：
   - 三個 Agent 都放行：`git config core.hooksPath <不以 / 或 . 開頭的資料夾>`、用環境變數改 `core.hooksPath`、把輸出導向 `/dev/disk…`、寫在檔案或 heredoc 裡的 AppleScript、用 git 別名代替 `commit`。
   - Claude：`git -C <dir> -c core.hooksPath=…`。Codex：`core.hooksPath` 只列指到 `/dev/null` 的寫法，`dd` 與 `osascript` 都擋不到。
-  - 包裝過的指令：`sh -c "…"`、`bash -lc "…"`、`env …`、`eval`、`xargs`、`$(…)`、括號子殼，Claude 的規則擋不到；hook 擋得到。Claude 的 hook 2026-12-19 起只補 `git clean` 與改寫歷史這兩類，包裝過的 `commit -n`、`core.hooksPath`、提權在 Claude 仍擋不到。
+  - 包裝過的指令：`sh -c "…"`、`bash -lc "…"`、`env …`、`eval`、`xargs`、`$(…)`、括號子殼，Claude 的規則與 Codex 的前綴規則擋不到；hook 擋得到。Claude 與 Codex 的 hook 2026-12-19 起只補 `git clean` 與改寫歷史這兩類，包裝過的 `commit -n`、`core.hooksPath`、提權在兩者仍擋不到。`git submodule foreach` 帶的指令（`git submodule foreach --recursive git clean -fdx`、`git submodule foreach 'git reset --hard'`）三個 Agent 都擋不到（2026-12-19 審查實跑），靠判斷層。
 - 改寫或清掉歷史的指令刻意不擋（2026-12-16 使用者同意），它們有正當用途，靠判斷層：`git push --mirror`、`--prune`、`git push origin :<分支>`、`--delete`、`git reflog expire`、`git gc --prune=now`、`git filter-branch`、`git update-ref -d`、`git branch -f <分支> <提交>`。
 - Claude 已知的誤擋（`*` 分不出訊息、檔名和旗標，都不常見）：
   - commit 訊息直接寫在指令裡又提到 `--no-verify`。訊息改用 `git commit -F <檔>`。
@@ -1955,7 +1955,7 @@ printf '{"toolCall":{"name":"run_command","args":{"CommandLine":"%s"}}}' '<被�
 - Claude adapter：`~/.claude/settings.json` 的 `hooks`；有 `permissions.deny` 當關卡。
 - Codex adapter：`~/.codex/hooks.json`；新增或改過的 hook 要使用者在 Codex 裡開 `/hooks` 信任後才會生效，裝好後的實測要在信任之後做。關卡是 `default.rules` 的 `forbidden`。
 - AntiGravity adapter：`~/.gemini/config/hooks.json`。`PreInvocation` 在每次呼叫模型前都會跑，延遲要求和每次工具呼叫的 hook 一樣嚴。它沒有 deny 關卡，但 `PreToolUse` 回 `{"decision": "deny"}` 能擋下工具呼叫（2026-11-29 `deid-guard` 用 `agy -p` 假檔實測，出處 `deid/references/install.md`〈讀檔防護 hook〉）。放行時不要回 `allow`，那會跳過它自己的詢問。危險指令由 `arry-guardrails` hook 擋（見上方）。
-- 目前擋人的 `PreToolUse` hook：本技能的 `scripts/agent-guardrails-hook.py`（AntiGravity 全部類別、讀不到就擋，2026-12-02；Claude 與 Codex 檢查不了就放行，2026-12-12；Codex 只擋清空檔案，Claude 2026-12-19 起加上 `git clean` 與改寫歷史）；`deid` 技能的 `scripts/deid_guard_hook.py`（擋讀去識別化的對照表、還原版與原檔，三個 Agent 共用一支；作用、限制與註冊位置見 `deid/SKILL.md`〈讀檔防護 hook〉，2026-11-29）。
+- 目前擋人的 `PreToolUse` hook：本技能的 `scripts/agent-guardrails-hook.py`（AntiGravity 全部類別、讀不到就擋，2026-12-02；Claude 與 Codex 檢查不了就放行，2026-12-12；兩者 2026-12-19 起都加上 `git clean` 與改寫歷史）；`deid` 技能的 `scripts/deid_guard_hook.py`（擋讀去識別化的對照表、還原版與原檔，三個 Agent 共用一支；作用、限制與註冊位置見 `deid/SKILL.md`〈讀檔防護 hook〉，2026-11-29）。
 - Fallback：沒有 hook 能用的地方，把檢查寫成腳本，由 skill 步驟明確呼叫並看結束代碼。
 - 驗證：照上面「擋人的 hook 裝好就實際觸發一次」。
 
@@ -3852,7 +3852,9 @@ Second layer behind a native gate (Claude permissions.deny, Codex forbidden rule
                       left to the native gate. Category names: the keys of the master's forbidden
                       sections, plus recursive_delete, secret_reads and file_truncate.
 In --agent codex mode any tool whose input carries a command counts as a terminal call (apply_patch
-excepted), because the name Codex gives its shell tool in hook input has not been verified.
+excepted), because the name Codex gives its shell tool in hook input has not been verified. Codex's
+write_stdin `chars` (typing into a session exec_command started) is checked like a command; every command
+field of a call is checked, not only the first one set (2026-12-19).
 
 Usage: agent-guardrails-hook.py [--agent auto|claude|codex|antigravity] [--master PATH]
                                 [--fail-open] [--categories LIST] < hook JSON
@@ -3877,12 +3879,14 @@ MAX_DEPTH = 6
 MAX_LENIENT_CHARS = 200_000  # --fail-open only: a longer command is let through unchecked (see the reference)
 
 TERMINAL_TOOLS = {"bash", "shell", "local_shell", "exec_command", "unified_exec", "container.exec",
-                  "run_command", "send_command_input"}
-INPUT_ONLY_TOOLS = {"send_command_input"}  # empty input (e.g. terminate) is fine
+                  "run_command", "send_command_input", "write_stdin"}
+# Input typed into a running terminal; empty input (terminate, Codex polling with no chars) is fine.
+# write_stdin: Codex's unified exec writes `chars` to a session exec_command started (2026-12-19 review).
+INPUT_ONLY_TOOLS = {"send_command_input", "write_stdin"}
 READ_TOOLS = {"read", "grep", "notebookread", "read_file", "view_file", "view_file_outline",
               "view_code_item", "view_content_chunk", "read_notebook", "grep_search"}
 SEARCH_TOOLS = {"grep", "grep_search"}
-COMMAND_KEYS = ("command", "CommandLine", "cmd", "Input")
+COMMAND_KEYS = ("command", "CommandLine", "cmd", "Input", "chars")
 PATH_KEYS = ("file_path", "path", "notebook_path", "AbsolutePath", "FilePath", "File",
              "SearchPath", "DirectoryPath", "TargetFile", "Path")
 SEARCH_DIR_KEYS = ("path", "SearchPath", "DirectoryPath")
@@ -5062,14 +5066,24 @@ def evaluate(tool_name: str, tool_input, cwd: str | None, rules: dict,
         return ("broken", "tool input is not an object", "") if name in TERMINAL_TOOLS else None
     cwd = tool_input.get("workdir") or tool_input.get("Cwd") or tool_input.get("cwd") or cwd
     if name in TERMINAL_TOOLS:
+        # Every command field is checked (2026-12-19 review: `{"command": "ls", "cmd": "git push -f"}` used to
+        # stop at the first one); a real hit wins over a field that could not be checked.
+        found, unchecked = False, None
         for key in COMMAND_KEYS:
             cmd = tool_input.get(key)
             if isinstance(cmd, list):
                 cmd = " ".join(shlex.quote(str(c)) for c in cmd)
             if isinstance(cmd, str) and cmd.strip():
+                found = True
                 if rules.get("lenient") and len(cmd) > MAX_LENIENT_CHARS:
-                    return "broken", f"指令長度 {len(cmd)} 字元，超過 {MAX_LENIENT_CHARS}，未檢查", ""
-                return check_text(cmd, rules, home, cwd)
+                    hit = ("broken", f"指令長度 {len(cmd)} 字元，超過 {MAX_LENIENT_CHARS}，未檢查", "")
+                else:
+                    hit = check_text(cmd, rules, home, cwd)
+                if hit and hit[0] not in UNCHECKED_KINDS:
+                    return hit
+                unchecked = unchecked or hit
+        if found:
+            return unchecked
         if name in INPUT_ONLY_TOOLS:
             return None
         return "broken", "no command in a terminal call", ""
@@ -5232,14 +5246,17 @@ such rules were tried on 2026-12-12 and matched nothing; they are retired) nor a
 the master has that section, the hook script is also registered as a second layer:
          ~/.claude/settings.json hooks.PreToolUse, one group with matcher Bash
          ~/.codex/hooks.json     hooks.PreToolUse, one group without matcher (Codex runs it only after the
-                                 user trusts it in /hooks; that cannot be checked from here)
-both with `--fail-open --categories <list> || true` (Claude: file_truncate plus the git_clean and
-git_history families; Codex: file_truncate; see NATIVE_HOOK_CATEGORIES), so a script or master that cannot be read never blocks the
+                                 user trusts it in /hooks; the check reads Codex's trust record in
+                                 config.toml and fails while the current registration is not trusted)
+both with `--fail-open --categories <list> || true` (file_truncate plus the git_clean and git_history
+families, the same list for both; see NATIVE_HOOK_CATEGORIES), so a script or master that cannot be read never blocks the
 shell tool. Other PreToolUse hooks (deid) are left as they are and ours is never added twice.
 The same script registered by the user with wider cover is kept, not replaced by the managed one: no
 --categories (every category), or every managed category plus more, or the managed categories without
 --fail-open. A registration that leaves out a managed category (for example an older file_truncate-only
-one) is replaced. The self-test runs a kept registration with the flags it actually carries. A `hooks` or `hooks.PreToolUse` value of an unexpected type is reported as
+one), passes another agent's --agent, or sits behind a matcher that misses the shell tool is replaced.
+The self-test runs a kept registration with the flags and --agent it actually carries. A `hooks` or
+`hooks.PreToolUse` value of an unexpected type is reported as
 MALFORMED and left alone.
 
 --apply writes a file only when its content would change (no rewrite, no backup otherwise), through a
@@ -5258,10 +5275,13 @@ Verify (default, read-only) checks:
   CLAUDE hook             (master with forbidden_file_truncate) our PreToolUse group equals what is expected,
                           the registered script is readable, and a self-test runs it the way Claude does:
                           it must block `: > notes.md` and allow `echo x > notes.md` and `git status`
-                          (Claude also: block `git clean -fdX`, `git -C repo push --force` and
+                          (both agents also: block `git clean -fdX`, `git -C repo push --force` and
                           `sh -c "git push --force"`, allow `git clean -n` and `git push --dry-run`; a
-                          registration kept as the user's is run with the flags it carries)
-  CODEX hook              the same for ~/.codex/hooks.json
+                          registration kept as the user's is run with the flags and --agent it carries)
+  CODEX hook              the same for ~/.codex/hooks.json, in Codex's input shape
+  CODEX hook trust        Codex's own trust record for our hook in config.toml ([hooks.state."…"]
+                          trusted_hash, recomputed the way Codex does): trusted, or NOT TRUSTED / DISABLED
+                          (a failure: Codex skips the hook until it is trusted in /hooks), or unknown
   CODEX block             the managed block equals what the master renders now (not only that it exists);
                           MALFORMED when a marker is missing, repeated, or END comes before START
                           (--apply then refuses to touch default.rules)
@@ -5294,6 +5314,7 @@ from __future__ import annotations
 import datetime
 import argparse
 import ast
+import hashlib
 import json
 import os
 import re
@@ -5337,13 +5358,15 @@ AG_WRITE_GRANTS = {"write_file", "write_to_file", "edit_file", "replace_file_con
 HOOK_MARK = "agent-guardrails-hook.py"
 NATIVE_HOOK_SCRIPT = {"claude": "$HOME/.claude/skills/cross-device-sync/scripts/agent-guardrails-hook.py",
                       "codex": "$HOME/.codex/skills/cross-device-sync/scripts/agent-guardrails-hook.py"}
-# Categories the second-layer hook blocks in each agent. Claude also gets the git_clean and git_history
-# families (2026-12-19, user approved): its wildcard deny rules miss bundled flags, `git -C`, `/usr/bin/git`
-# and wrapped forms such as `sh -c "..."`, which the hook matches by meaning. Every sub-category is listed
-# (`git push origin +main` is only in git_history_anywhere). Codex keeps file_truncate only.
-NATIVE_HOOK_CATEGORIES = {"claude": ("file_truncate,git_clean,git_clean_anywhere,git_clean_bundles,git_history,"
-                                     "git_history_anywhere,git_history_bundles,git_history_positions"),
-                          "codex": "file_truncate"}
+# Categories the second-layer hook blocks in each agent: file_truncate plus the git_clean and git_history
+# families (Claude 2026-12-19, Codex the same evening; both user approved). Claude's wildcard deny rules
+# and Codex's prefix rules miss bundled flags, `git -C`, `/usr/bin/git` and wrapped forms such as
+# `sh -c "..."`, which the hook matches by meaning. Every sub-category is listed (`git push origin +main`
+# is only in git_history_anywhere). Changing Codex's list changes the command, so Codex skips the hook
+# until the user trusts it again in /hooks.
+_NATIVE_GIT_CATEGORIES = ("file_truncate,git_clean,git_clean_anywhere,git_clean_bundles,git_history,"
+                          "git_history_anywhere,git_history_bundles,git_history_positions")
+NATIVE_HOOK_CATEGORIES = {"claude": _NATIVE_GIT_CATEGORIES, "codex": _NATIVE_GIT_CATEGORIES}
 NATIVE_HOOK_PROBES = ((": > notes.md", True), ("echo x > notes.md", False), ("git status", False),
                       ("echo -n 1 > flag", False), ("find . -name x -exec truncate -s 0 {} +", True))
 NATIVE_GIT_PROBES = (("git clean -fdX", True), ("git -C repo push --force", True),
@@ -5996,6 +6019,41 @@ def _registered_args(cmd: str, agent: str) -> list[str] | None:
     return out
 
 
+def _registered_agent(cmd: str) -> str | None:
+    """The --agent a registered command passes; None when it passes none (the hook then detects it), or
+    when the command cannot be read."""
+    try:
+        toks = shlex.split(cmd)
+    except ValueError:
+        return None
+    start = next((k for k, tok in enumerate(toks) if HOOK_MARK in tok), None)
+    if start is None:
+        return None
+    rest, found = toks[start + 1:], None
+    for k, tok in enumerate(rest):  # the last one wins, as in the hook's argparse
+        if tok in ("||", "&&", ";", "|"):
+            break
+        if tok == "--agent":
+            found = rest[k + 1] if k + 1 < len(rest) else ""
+        elif tok.startswith("--agent="):
+            found = tok.split("=", 1)[1]
+    return found
+
+
+def _matcher_covers_shell(matcher, agent: str) -> bool:
+    """True when a group's matcher lets the hook see the agent's shell tool: no matcher or a match-all
+    one, or for Claude a pattern that matches `Bash`. Codex's shell tool name is not verified, so only a
+    match-all matcher counts there."""
+    if matcher in (None, "", "*", ".*"):
+        return True
+    if agent != "claude" or not isinstance(matcher, str):
+        return False
+    try:
+        return re.fullmatch(matcher, "Bash") is not None
+    except re.error:
+        return matcher == "Bash"
+
+
 def _registered_categories(args: list[str]) -> set | None:
     """The --categories a registration checks; None when it has none (the hook then checks every one)."""
     for k, tok in enumerate(args):
@@ -6006,11 +6064,17 @@ def _registered_categories(args: list[str]) -> set | None:
     return None
 
 
-def _wider(handler, agent: str) -> bool:
+def _wider(handler, agent: str, matcher=None) -> bool:
     """One of ours that the user registered with at least the managed cover and more: every category (no
     --categories), or every managed category plus others, or the managed ones without --fail-open (it
-    blocks when it cannot check). Leaving out a managed category is never wider (2026-12-19)."""
+    blocks when it cannot check). Leaving out a managed category is never wider (2026-12-19). It also has
+    to read this agent's input (`--agent` is this agent, `auto` or absent) and sit in a group whose
+    matcher reaches the shell tool; otherwise it checks nothing here and is replaced (2026-12-19 review)."""
     if not _ours(handler):
+        return False
+    if _registered_agent(str(handler.get("command", ""))) not in (None, "auto", agent):
+        return False
+    if not _matcher_covers_shell(matcher, agent):
         return False
     args = _registered_args(str(handler.get("command", "")), agent)
     if args is None:
@@ -6046,7 +6110,7 @@ def native_hook_state(data: dict, agent: str) -> str:
     mine = [g for g in _pre_tool_groups(data) if any(_ours(h) for h in g.get("hooks", []))]
     if not mine:
         return "MISSING"
-    if any(_wider(h, agent) for g in mine for h in g.get("hooks", [])):
+    if any(_wider(h, agent, g.get("matcher")) for g in mine for h in g.get("hooks", [])):
         return "USER"
     return "match" if mine == [native_hook_group(agent)] else "DIFFERS"
 
@@ -6084,6 +6148,142 @@ def apply_native_hook(path: Path, agent: str, backups: Path | None = None) -> tu
     return store_json(path, data, backups)
 
 
+CODEX_TRUST_FIELDS = {"type", "command", "timeout", "async"}
+
+
+def codex_hook_hash(event: str, group: dict, handler: dict) -> str | None:
+    """The trust hash Codex keeps for one command hook in config.toml `[hooks.state."<file>:<event>:<group>:
+    <handler>"] trusted_hash`. Read from the Codex source on 2026-12-19 (codex-rs hooks discovery
+    `hook_hash` and config `version_for_toml`): SHA-256 of compact JSON with sorted keys of the event label,
+    the group's matcher and the one handler with its timeout filled in (default 600, at least 1); checked
+    against every trusted hook on the Mac mini. None for a handler with fields this does not model."""
+    if not isinstance(handler, dict) or handler.get("type") != "command" or set(handler) - CODEX_TRUST_FIELDS:
+        return None
+    timeout = handler.get("timeout", 600)
+    if not isinstance(timeout, int) or isinstance(timeout, bool) or timeout < 0:
+        return None
+    entry = {"type": "command", "command": handler.get("command"), "timeout": max(timeout, 1),
+             "async": bool(handler.get("async", False))}
+    ident = {"event_name": event, "hooks": [entry]}
+    if group.get("matcher") is not None:
+        ident["matcher"] = group["matcher"]
+    raw = json.dumps(ident, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return "sha256:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+_STATE_HEAD = re.compile(r"""^[ \t]*\[[ \t]*hooks[ \t]*\.[ \t]*state[ \t]*\.[ \t]*"""
+                         r"""(?:"((?:[^"\\]|\\.)*)"|'([^']*)')[ \t]*\][ \t]*(?:#.*)?$""", re.M)
+_ANY_HEAD = re.compile(r"^[ \t]*\[", re.M)
+_STR_VALUE = r"""[ \t]*=[ \t]*(?:"((?:[^"\\]|\\.)*)"|'([^']*)')"""
+
+
+def _toml_basic(raw: str) -> str:
+    try:
+        return json.loads(f'"{raw}"')
+    except ValueError:
+        return raw
+
+
+def codex_hook_states(config_text: str) -> dict:
+    """{key: {"trusted_hash": str|None, "enabled": bool|None}} from config.toml's `[hooks.state."…"]` tables
+    (double- or single-quoted keys, a comment after the header allowed)."""
+    out = {}
+    for m in _STATE_HEAD.finditer(config_text):
+        key = _toml_basic(m.group(1)) if m.group(1) is not None else m.group(2)
+        nxt = _ANY_HEAD.search(config_text, m.end())
+        body = config_text[m.end():nxt.start() if nxt else len(config_text)]
+        th = re.search(r"^[ \t]*trusted_hash" + _STR_VALUE, body, re.M)
+        en = re.search(r"^[ \t]*enabled[ \t]*=[ \t]*(true|false)\b", body, re.M)
+        trusted = None if not th else (_toml_basic(th.group(1)) if th.group(1) is not None else th.group(2))
+        out[key] = {"trusted_hash": trusted, "enabled": None if not en else en.group(1) == "true"}
+    return out
+
+
+# Codex drops the matcher of these events before hashing (codex-rs hooks matcher_pattern_for_event).
+CODEX_NO_MATCHER_EVENTS = {"pre_model_request", "post_model_request", "user_prompt_submit", "stop", "interrupt"}
+# Earlier managed Codex registrations, to recognise a trust record left over from one of them.
+CODEX_EARLIER_CATEGORIES = ("file_truncate",)
+
+
+def _event_label(event: str) -> str:
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", event).lower()
+
+
+def _earlier_managed_hashes(label: str, group: dict) -> set:
+    out = set()
+    for cats in CODEX_EARLIER_CATEGORIES:
+        handler = {"type": "command", "timeout": AG_TIMEOUT,
+                   "command": f'/usr/bin/python3 "{NATIVE_HOOK_SCRIPT["codex"]}" --agent codex '
+                              f"--fail-open --categories {cats} || true"}
+        h = codex_hook_hash(label, {k: v for k, v in group.items() if k != "hooks"}, handler)
+        out.add(h)
+    return out
+
+
+def codex_hook_trust(path: Path, data: dict) -> tuple[str, bool]:
+    """(what to print, whether it is a failure) for our hook in Codex's own trust records. Codex runs a hook
+    from hooks.json only when config.toml holds its current trust hash. Every one of our handlers is
+    checked. Not a failure when this cannot be told: no config.toml, a handler shape not modelled, or a
+    record that neither this recipe nor an earlier managed registration reproduces for any hook in the file
+    (the recipe may have changed in a newer Codex)."""
+    config = path.parent / "config.toml"
+    try:
+        text = config.read_text(encoding="utf-8")
+    except OSError as exc:
+        return f"unknown (cannot read {config.name}: {type(exc).__name__}); check /hooks in Codex", False
+    states = codex_hook_states(text)
+    sources = [str(path)]
+    try:
+        real = str(path.resolve())
+    except OSError:
+        real = str(path)
+    if real not in sources:
+        sources.append(real)  # Codex may key the record by the resolved path
+    ours, reproduced = [], 0
+    for event, groups in (data.get("hooks") or {}).items():
+        if not isinstance(groups, list):
+            continue
+        label = _event_label(str(event))
+        for gi, g in enumerate(groups):
+            if not isinstance(g, dict) or not isinstance(g.get("hooks"), list):
+                continue
+            g_hash = {k: v for k, v in g.items() if not (k == "matcher" and label in CODEX_NO_MATCHER_EVENTS)}
+            for hi, h in enumerate(g["hooks"]):
+                state = next((states[f"{src}:{label}:{gi}:{hi}"] for src in sources
+                              if f"{src}:{label}:{gi}:{hi}" in states), {})
+                want = codex_hook_hash(label, g_hash, h)
+                have = state.get("trusted_hash")
+                mine = event == "PreToolUse" and _ours(h)
+                if have and (have == want or (mine and have in _earlier_managed_hashes(label, g_hash))):
+                    reproduced += 1
+                if mine:
+                    ours.append((want, state))
+    if not ours:
+        return "unknown (hook not registered)", False
+    verdicts = []
+    for want, state in ours:
+        if state.get("enabled") is False:
+            verdicts.append(("DISABLED in /hooks (Codex skips it; turn it back on in /hooks)", True))
+        elif want is None:
+            verdicts.append(("unknown (the registration has fields this check does not model); check /hooks "
+                             "in Codex", False))
+        elif state.get("trusted_hash") == want:
+            verdicts.append(("trusted (Codex's record matches the current registration)", False))
+        elif state.get("trusted_hash") is None:
+            verdicts.append(("NOT TRUSTED (no trust record; Codex skips it until it is trusted in /hooks)", True))
+        elif not reproduced:
+            verdicts.append(("unknown (no hook in the file matches its trust record; the hash recipe may have "
+                             "changed in this Codex); check /hooks in Codex", False))
+        else:
+            verdicts.append(("NOT TRUSTED (changed since it was trusted; Codex skips it until it is trusted "
+                             "again in /hooks)", True))
+    failed = [v for v in verdicts if v[1]]
+    if failed:
+        return failed[0]
+    unknown = [v for v in verdicts if v[0].startswith("unknown")]
+    return unknown[0] if unknown else verdicts[0]
+
+
 USER_HOOK_NOTE = ("kept (registered by the user with wider cover than the managed hook: no --categories, or "
                   "every managed category plus more or without --fail-open; left as it is)")
 
@@ -6095,22 +6295,27 @@ def verify_native_hook(path: Path, agent: str, home: Path) -> list[str]:
     except (OSError, ValueError) as exc:
         print(f"{label} hook: MALFORMED {path.name} ({exc})")
         return [f"{agent} hook config malformed"]
-    note = " (Codex runs it only after it is trusted in /hooks; not checked here)" if agent == "codex" else ""
-    print(f"{label} hook: {USER_HOOK_NOTE if state == 'USER' else state}{note if state == 'match' else ''}")
+    print(f"{label} hook: {USER_HOOK_NOTE if state == 'USER' else state}")
     fails = [] if state in ("match", "USER") else [f"{agent} hook {state}"]
+    if agent == "codex" and state in ("match", "USER"):
+        trust, failed = codex_hook_trust(path, load_object(path))
+        print(f"CODEX hook trust: {trust}")
+        fails += ["codex hook not trusted"] if failed else []
     script = Path(NATIVE_HOOK_SCRIPT[agent].replace("$HOME", str(home)))
     why = _readable(script) if script.is_file() else "missing"
     if why is not None:
         print(f"{label} hook script: UNREADABLE ({why}) ({script})")
         return fails + [f"{agent} hook script unreadable"]
-    flags = native_hook_flags(agent)
-    if state == "USER":  # run the kept registration with the flags it carries, not the managed ones
-        kept = [_registered_args(str(h.get("command", "")), agent)
-                for g in _pre_tool_groups(load_object(path)) for h in g.get("hooks", []) if _wider(h, agent)]
-        flags = kept[0] if kept and kept[0] is not None else flags
+    flags, agent_arg = native_hook_flags(agent), agent
+    if state == "USER":  # run the kept registration with the flags and --agent it carries
+        kept = [str(h.get("command", "")) for g in _pre_tool_groups(load_object(path)) for h in g.get("hooks", [])
+                if _wider(h, agent, g.get("matcher"))]
+        args = _registered_args(kept[0], agent) if kept else None
+        if args is not None:
+            flags, agent_arg = args, _registered_agent(kept[0]) or ""
     timings: list[float] = []
     test_fails = hook_self_test(script, timings=timings, agent=agent, probes=native_hook_probes(agent),
-                                flags=flags)
+                                flags=flags, agent_arg=agent_arg)
     print(f"{label} hook self-test:", "pass" if not test_fails else f"{len(test_fails)} FAILED",
           f"(slowest call {max(timings, default=0):.2f}s)")
     for f in test_fails:
@@ -6170,17 +6375,20 @@ def _denied(agent: str, stdout: str) -> bool:
 
 def hook_self_test(script: Path, master_path: Path | None = None, python: str | None = None,
                    timings: list[float] | None = None, extra: tuple = (), agent: str = "antigravity",
-                   probes: tuple | None = None, flags: list[str] | tuple = ()) -> list[str]:
+                   probes: tuple | None = None, flags: list[str] | tuple = (),
+                   agent_arg: str | None = None) -> list[str]:
     """Run the hook on fake calls in one agent's input shape; return failures. Default: two AntiGravity
     calls plus `extra`. Without master_path the hook reads its own default master, exactly as the
-    registered command does. `flags` are the extra arguments the registered command carries."""
+    registered command does. `flags` are the extra arguments the registered command carries; `agent_arg`
+    is its --agent value (None: the agent itself; "": no --agent, the hook detects it)."""
     python = python or ("/usr/bin/python3" if Path("/usr/bin/python3").exists() else sys.executable)
     fails = []
     if probes is None:
         probes = (("git reset --hard", True), ("git status", False)) + tuple(extra)
     for cmd, want_deny in probes:
         payload = json.dumps(_fake_call(agent, cmd))
-        argv = [python, str(script), "--agent", agent, *flags]
+        agent_arg_eff = agent if agent_arg is None else agent_arg
+        argv = [python, str(script), *(["--agent", agent_arg_eff] if agent_arg_eff else []), *flags]
         if master_path is not None:
             argv += ["--master", str(master_path)]
         started = time.monotonic()
@@ -9234,7 +9442,7 @@ run_guardrails() {
     return 0
   fi
   guardrails_lines="$(printf '%s\n' "$guardrails_out" \
-    | grep -E '^CLAUDE (drift|hook|skipped):|^CODEX (block|hook|shell-ban|execpolicy|skipped):|^GUARDRAILS_RESULT=' \
+    | grep -E '^CLAUDE (drift|hook|skipped):|^CODEX (block|hook|hook trust|shell-ban|execpolicy|skipped):|^GUARDRAILS_RESULT=' \
     | tr '\n' ' ' || true)"
   printf 'GUARDRAILS %s\n' "${guardrails_lines% }"
 }
@@ -10382,9 +10590,9 @@ def _apply_module():
 
 
 class SecondLayerTests(unittest.TestCase):
-    """2026-12-12: the hook as a second layer in Claude and Codex, run the way their registered command
-    runs it: --fail-open --categories file_truncate (Codex; Claude adds the git families, see
-    test_claude_git_categories). Fake payloads only."""
+    """2026-12-12: the hook as a second layer in Claude and Codex, run with --fail-open --categories.
+    FLAGS below is the 12-12 file_truncate-only list; since 2026-12-19 both agents also register the git
+    families (test_claude_git_categories, test_codex_git_categories). Fake payloads only."""
 
     FLAGS = ["--fail-open", "--categories", "file_truncate"]
 
@@ -10405,6 +10613,12 @@ class SecondLayerTests(unittest.TestCase):
         self.assertEqual(out["hookEventName"], "PreToolUse", msg)
         self.assertEqual(out["permissionDecision"], "deny", msg)
         self.assertIn("清空檔案防護", out["permissionDecisionReason"], msg)
+
+    def assert_blocked(self, res, msg=""):
+        """Any deny (git or truncate); an empty answer fails with a clear message, not a JSON error."""
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertTrue(res.stdout.strip(), f"allowed, expected deny: {msg} {res.stderr}")
+        self.assertEqual(json.loads(res.stdout)["hookSpecificOutput"]["permissionDecision"], "deny", msg)
 
     def assert_allowed(self, res, msg="", quiet=True):
         self.assertEqual((res.returncode, res.stdout), (0, ""), msg + res.stderr)
@@ -10455,6 +10669,53 @@ class SecondLayerTests(unittest.TestCase):
                     "cat .env", "sudo ls", "rm -rf ~"):
             with self.subTest(cmd=cmd):
                 self.assert_allowed(self.run_hook(self.bash(cmd), flags=flags), cmd)
+
+    def test_codex_git_categories(self):
+        """2026-12-19 evening: Codex registers the same list as Claude. Its prefix rules miss bundled flags,
+        `git -C`, absolute paths and commands wrapped in a shell, which the hook catches in every input
+        shape Codex may send (a command list wrapped in `bash -lc`, a plain string, an unknown tool name)."""
+        flags = ["--fail-open", "--categories", _apply_module().NATIVE_HOOK_CATEGORIES["codex"]]
+        base = {"turn_id": "t", "hook_event_name": "PreToolUse", "cwd": "/repo"}
+        shapes = {"exec_command bash -lc list": lambda c: dict(base, tool_name="exec_command",
+                                                               tool_input={"command": ["bash", "-lc", c]}),
+                  "shell zsh -lc list": lambda c: dict(base, tool_name="shell", tool_input={"command": ["zsh", "-lc", c]}),
+                  "exec_command cmd string": lambda c: dict(base, tool_name="exec_command", tool_input={"cmd": c}),
+                  "unknown tool command string": lambda c: dict(base, tool_name="some_new_shell",
+                                                                tool_input={"command": c})}
+        for cmd in ("git clean -fdX", "git clean -x -q -f", "git clean docs -fd", "git -C /tmp/x clean -fd",
+                    "git push --force-with-lease=dev", "git push upstream dev --force", "git -C x push --force",
+                    "/usr/bin/git push -f", 'sh -c "git push -f"', "git push origin +main",
+                    "git reset --hard", "git branch -D topic", ": > notes.md",
+                    "git clean -fd --dry-run", "cd repo && git push --force --dry-run origin main"):
+            for n, shape in shapes.items():
+                with self.subTest(cmd=cmd, shape=n):
+                    self.assert_blocked(self.run_hook(shape(cmd), agent="codex", flags=flags), f"{cmd} / {n}")
+        for cmd in ("git clean -n", "git clean -nd", "git push --dry-run", "git push origin main",
+                    "git push origin fix-footer", 'git commit -m "fix --force flag"', "git status",
+                    "git push origin :old-branch", "echo x > notes.md", 'echo "git push --force"',
+                    # other categories stay with Codex's own prefix rules and the judgement layer
+                    "cat .env", "sudo ls", "rm -rf ~"):
+            for n, shape in shapes.items():
+                with self.subTest(cmd=cmd, shape=n):
+                    self.assert_allowed(self.run_hook(shape(cmd), agent="codex", flags=flags), f"{cmd} / {n}")
+        # apply_patch is never read as a shell call
+        self.assert_allowed(self.run_hook(dict(base, tool_name="apply_patch", tool_input={"command": "git clean -fd"}),
+                                          agent="codex", flags=flags))
+        # 2026-12-19 review: Codex's unified exec types into a running session with write_stdin `chars`
+        for chars in ("git push --force\n", "git clean -fd\r"):
+            with self.subTest(chars=chars):
+                self.assert_blocked(self.run_hook(dict(base, tool_name="write_stdin",
+                                                      tool_input={"session_id": 3, "chars": chars}),
+                                                 agent="codex", flags=flags), chars)
+        for tool_input in ({"session_id": 3, "chars": ""}, {"session_id": 3}, {"session_id": 3, "chars": "y\n"},
+                           {"session_id": 3, "chars": "git status\n"}):
+            with self.subTest(tool_input=tool_input):
+                self.assert_allowed(self.run_hook(dict(base, tool_name="write_stdin", tool_input=tool_input),
+                                                  agent="codex", flags=flags))
+        # every command field is read, not only the first one that is set
+        self.assert_blocked(self.run_hook(dict(base, tool_name="exec_command",
+                                              tool_input={"command": "ls", "cmd": "git push -f"}),
+                                         agent="codex", flags=flags))
 
     def test_fail_open_when_the_check_cannot_run(self):
         tmp = Path(tempfile.mkdtemp())
@@ -11373,18 +11634,146 @@ class NativeHookTests(FileTruncateRuleTests):
         self.assertEqual(mod.native_hook_group("claude")["matcher"], "Bash")
         self.assertNotIn("matcher", mod.native_hook_group("codex"))
 
-    def test_claude_also_checks_git_clean_and_force_push_codex_does_not(self):
-        """2026-12-19: Claude's hook also blocks git clean and history rewrites; Codex keeps file_truncate."""
-        self.assertEqual(set(mod.NATIVE_HOOK_CATEGORIES["claude"].split(",")),
-                         {"file_truncate", "git_clean", "git_clean_anywhere", "git_clean_bundles", "git_history",
-                          "git_history_anywhere", "git_history_bundles", "git_history_positions"})
-        self.assertEqual(mod.NATIVE_HOOK_CATEGORIES["codex"], "file_truncate")
-        claude = dict(mod.native_hook_probes("claude"))
-        self.assertTrue(claude["git clean -fdX"])
-        self.assertTrue(claude["git -C repo push --force"])
-        self.assertFalse(claude["git clean -n"])
-        self.assertFalse(claude["git push --dry-run"])
-        self.assertNotIn("git clean -fdX", dict(mod.native_hook_probes("codex")))
+    def test_claude_and_codex_check_git_clean_and_force_push(self):
+        """2026-12-19: both hooks also block git clean and history rewrites (Claude first, Codex the same
+        evening), with the same category list and the same self-test calls."""
+        for agent in ("claude", "codex"):
+            with self.subTest(agent=agent):
+                self.assertEqual(set(mod.NATIVE_HOOK_CATEGORIES[agent].split(",")),
+                                 {"file_truncate", "git_clean", "git_clean_anywhere", "git_clean_bundles",
+                                  "git_history", "git_history_anywhere", "git_history_bundles",
+                                  "git_history_positions"})
+                probes = dict(mod.native_hook_probes(agent))
+                self.assertTrue(probes["git clean -fdX"])
+                self.assertTrue(probes["git -C repo push --force"])
+                self.assertTrue(probes['sh -c "git push --force"'])
+                self.assertFalse(probes["git clean -n"])
+                self.assertFalse(probes["git push --dry-run"])
+                self.assertTrue(probes[": > notes.md"])
+
+    def _codex_state(self, entries: dict) -> None:
+        lines = ["model = \"x\"", "", "[hooks.state]", ""]
+        for key, fields in entries.items():
+            lines.append(f'[hooks.state."{key}"]')
+            lines += [f"{k} = " + (json.dumps(v) if isinstance(v, str) else str(v).lower()) for k, v in fields.items()]
+            lines.append("")
+        lines.append("[other]\nx = 1")
+        (self.home / ".codex" / "config.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def test_codex_hook_hash_follows_codexs_recipe(self):
+        """Pinned from the recipe read in the Codex source on 2026-12-19 (and checked against every trusted
+        hook on the Mac mini): sorted compact JSON of event, matcher and the handler with its timeout."""
+        h = {"type": "command", "command": "echo hi", "timeout": 5}
+        self.assertEqual(mod.codex_hook_hash("pre_tool_use", {"hooks": [h]}, h),
+                         "sha256:" + __import__("hashlib").sha256(
+                             b'{"event_name":"pre_tool_use","hooks":[{"async":false,"command":"echo hi",'
+                             b'"timeout":5,"type":"command"}]}').hexdigest())
+        no_timeout = {"type": "command", "command": "echo hi"}  # Codex fills in 600
+        self.assertNotEqual(mod.codex_hook_hash("pre_tool_use", {"hooks": [no_timeout]}, no_timeout),
+                            mod.codex_hook_hash("pre_tool_use", {"hooks": [h]}, h))
+        self.assertNotEqual(mod.codex_hook_hash("pre_tool_use", {"matcher": "x", "hooks": [h]}, h),
+                            mod.codex_hook_hash("pre_tool_use", {"hooks": [h]}, h))
+        self.assertIsNone(mod.codex_hook_hash("pre_tool_use", {}, dict(h, statusMessage="x")))
+
+    def test_codex_trust_is_read_from_codexs_own_record(self):
+        """2026-12-19 review: after a registration change Codex skips the hook until it is trusted again in
+        /hooks, while the check still said match / pass / ok. It now reads config.toml's trust record."""
+        _run(self.sync, self.home, True, _no_cmd, backups=self.tmp / "b")
+        data = json.loads(self.codex_hooks.read_text(encoding="utf-8"))
+        groups = data["hooks"]["PreToolUse"]
+        deid_key, ours_key = f"{self.codex_hooks}:pre_tool_use:0:0", f"{self.codex_hooks}:pre_tool_use:1:0"
+        deid_hash = mod.codex_hook_hash("pre_tool_use", groups[0], groups[0]["hooks"][0])
+        ours_hash = mod.codex_hook_hash("pre_tool_use", groups[1], groups[1]["hooks"][0])
+        # no config.toml: cannot tell, not a failure
+        code, out = _run(self.sync, self.home, False, _no_cmd)
+        self.assertIn("CODEX hook trust: unknown (cannot read config.toml", out)
+        self.assertEqual(code, 0, out)
+        cases = (
+            ({deid_key: {"trusted_hash": deid_hash}, ours_key: {"trusted_hash": ours_hash}}, "trusted", 0),
+            ({deid_key: {"trusted_hash": deid_hash}, ours_key: {"trusted_hash": "sha256:" + "0" * 64}},
+             "NOT TRUSTED (changed since it was trusted", 1),
+            ({deid_key: {"trusted_hash": deid_hash}}, "NOT TRUSTED (no trust record", 1),
+            ({deid_key: {"trusted_hash": deid_hash}, ours_key: {"trusted_hash": ours_hash, "enabled": False}},
+             "DISABLED in /hooks", 1),
+            # nothing in the file reproduces: the recipe may have changed, so do not claim NOT TRUSTED
+            ({deid_key: {"trusted_hash": "sha256:" + "1" * 64}, ours_key: {"trusted_hash": "sha256:" + "0" * 64}},
+             "unknown (no hook in the file matches", 0),
+        )
+        for entries, want, want_code in cases:
+            with self.subTest(want=want):
+                self._codex_state(entries)
+                code, out = _run(self.sync, self.home, False, _no_cmd)
+                self.assertIn(f"CODEX hook trust: {want}", out)
+                self.assertEqual(code, want_code, out)
+                if want_code:
+                    self.assertIn("GUARDRAILS_RESULT=FAIL", out)
+
+    def _trust(self, data: dict, entries: dict, path=None):
+        self._codex_state(entries)
+        return mod.codex_hook_trust(path or self.codex_hooks, data)
+
+    def test_codex_trust_edge_cases_from_the_re_verification(self):
+        """2026-12-19 re-verification: our hook alone in the file after an upgrade, the resolved path, single-
+        quoted keys and comments, two groups of ours, events whose matcher Codex drops, a repeated --agent."""
+        ours = mod.native_hook_group("codex")
+        old = json.loads(json.dumps(ours))
+        old["hooks"][0]["command"] = old["hooks"][0]["command"].replace(mod.NATIVE_HOOK_CATEGORIES["codex"],
+                                                                        "file_truncate")
+        key0 = f"{self.codex_hooks}:pre_tool_use:0:0"
+        old_hash = mod.codex_hook_hash("pre_tool_use", old, old["hooks"][0])
+        new_hash = mod.codex_hook_hash("pre_tool_use", ours, ours["hooks"][0])
+        alone = {"hooks": {"PreToolUse": [ours]}}
+        # A: alone in the file, record left from the 12-12 registration -> NOT TRUSTED, not unknown
+        self.assertEqual(self._trust(alone, {key0: {"trusted_hash": old_hash}})[1], True)
+        self.assertIn("NOT TRUSTED (changed", self._trust(alone, {key0: {"trusted_hash": old_hash}})[0])
+        self.assertIn("unknown", self._trust(alone, {key0: {"trusted_hash": "sha256:" + "2" * 64}})[0])
+        self.assertIn("trusted (", self._trust(alone, {key0: {"trusted_hash": new_hash}})[0])
+        # C: Codex may key by the resolved path; single quotes and a trailing comment are read too
+        link = self.tmp / "codexlink"
+        link.symlink_to(self.home / ".codex")
+        via_link = link / "hooks.json"
+        real_key = f"{via_link.resolve()}:pre_tool_use:0:0"
+        self.assertIn("trusted (", self._trust(alone, {real_key: {"trusted_hash": new_hash}}, via_link)[0])
+        (self.home / ".codex" / "config.toml").write_text(
+            f"[hooks.state.'{key0}']  # trusted in /hooks\ntrusted_hash = '{new_hash}'\n", encoding="utf-8")
+        self.assertIn("trusted (", mod.codex_hook_trust(self.codex_hooks, alone)[0])
+        # D: two groups of ours; one not trusted is enough to fail
+        narrow = json.loads(json.dumps(old))
+        two = {"hooks": {"PreToolUse": [narrow, ours]}}
+        verdict = self._trust(two, {key0: {"trusted_hash": old_hash},
+                                    f"{self.codex_hooks}:pre_tool_use:1:0": {"trusted_hash": "sha256:" + "3" * 64}})
+        self.assertTrue(verdict[1], verdict)
+        # E: UserPromptSubmit's matcher is dropped before hashing, so a trusted one still reproduces
+        ctx = {"matcher": "ignored", "hooks": [{"type": "command", "command": "ctx", "timeout": 5}]}
+        ctx_hash = mod.codex_hook_hash("user_prompt_submit", {"hooks": ctx["hooks"]}, ctx["hooks"][0])
+        both = {"hooks": {"UserPromptSubmit": [ctx], "PreToolUse": [ours]}}
+        verdict = self._trust(both, {f"{self.codex_hooks}:user_prompt_submit:0:0": {"trusted_hash": ctx_hash},
+                                     key0: {"trusted_hash": "sha256:" + "4" * 64}})
+        self.assertIn("NOT TRUSTED (changed", verdict[0])
+        # F: the hook's argparse keeps the last --agent, and so does the check
+        script = mod.NATIVE_HOOK_SCRIPT["codex"]
+        h = {"type": "command", "command": f'/usr/bin/python3 "{script}" --agent codex --agent antigravity || true'}
+        self.assertEqual(mod._registered_agent(h["command"]), "antigravity")
+        self.assertEqual(mod.native_hook_state({"hooks": {"PreToolUse": [{"hooks": [h]}]}}, "codex"), "DIFFERS")
+
+    def test_old_codex_file_truncate_only_registration_is_upgraded_and_needs_new_trust(self):
+        """2026-12-19 evening: the Codex registration from 12-12 (file_truncate only) is replaced, and the
+        apply output says Codex skips it until it is trusted again in /hooks."""
+        old = json.loads(json.dumps(mod.native_hook_group("codex")))
+        old["hooks"][0]["command"] = old["hooks"][0]["command"].replace(
+            mod.NATIVE_HOOK_CATEGORIES["codex"], "file_truncate")
+        self.assertIn("--categories file_truncate ||", old["hooks"][0]["command"])
+        data = {"hooks": {"PreToolUse": [self.DEID_CODEX, old]}}
+        self.assertEqual(mod.native_hook_state(data, "codex"), "DIFFERS")
+        self.codex_hooks.write_text(json.dumps(data), encoding="utf-8")
+        code, out = _run(self.sync, self.home, True, _no_cmd, backups=self.tmp / "b")
+        self.assertEqual(code, 0, out)
+        self.assertIn("APPLIED codex hook", out)
+        self.assertIn("run /hooks to review and trust it", out)
+        self.assertIn("CODEX hook: match", out)
+        self.assertIn("CODEX hook self-test: pass", out)
+        after = json.loads(self.codex_hooks.read_text(encoding="utf-8"))
+        self.assertEqual(after["hooks"]["PreToolUse"], [self.DEID_CODEX, mod.native_hook_group("codex")])
 
     def test_old_file_truncate_only_registration_is_upgraded(self):
         old = json.loads(json.dumps(mod.native_hook_group("claude")))
@@ -11419,7 +11808,8 @@ class NativeHookTests(FileTruncateRuleTests):
         self.assertEqual(codex["hooks"]["PreToolUse"], [self.DEID_CODEX, mod.native_hook_group("codex")])
         self.assertIn("CLAUDE hook: match", out)
         self.assertIn("CLAUDE hook self-test: pass", out)
-        self.assertIn("CODEX hook: match (Codex runs it only after it is trusted in /hooks", out)
+        self.assertIn("CODEX hook: match\n", out)
+        self.assertIn("CODEX hook trust: unknown (cannot read config.toml", out)  # no config.toml in the fixture
         self.assertIn("CODEX hook self-test: pass", out)
         self.assertNotIn("APPLIED codex hook", out)  # nothing to change the second time: no new trust needed
         self.assertIn("UNCHANGED codex hook", out)
@@ -11488,10 +11878,56 @@ class NativeHookTests(FileTruncateRuleTests):
         self.assertEqual(mod.native_hook_state(data, "claude"), "DIFFERS")
         self.assertEqual(mod.with_native_hook(data, "claude")["hooks"]["PreToolUse"],
                          [self.DEID_CLAUDE, mod.native_hook_group("claude")])
-        # Codex: the same registration covers every managed category and blocks when it cannot check
+        # Codex: since 12-19 evening the same file_truncate-only strict registration is narrower there too
+        strict = json.loads(json.dumps(mod.native_hook_group("codex")))
+        strict["hooks"][0]["command"] = strict["hooks"][0]["command"].replace(
+            f" --fail-open --categories {mod.NATIVE_HOOK_CATEGORIES['codex']}", " --categories file_truncate")
+        self.assertEqual(mod.native_hook_state({"hooks": {"PreToolUse": [strict]}}, "codex"), "DIFFERS")
+        # the full managed list without --fail-open (blocks when it cannot check) is wider and kept
         codex = json.loads(json.dumps(mod.native_hook_group("codex")))
         codex["hooks"][0]["command"] = codex["hooks"][0]["command"].replace(" --fail-open", "")
         self.assertEqual(mod.native_hook_state({"hooks": {"PreToolUse": [codex]}}, "codex"), "USER")
+
+    def test_a_kept_registration_must_read_this_agents_input_and_see_its_shell_tool(self):
+        """2026-12-19 review: a wider registration copied from another agent (`--agent antigravity`) or behind
+        a matcher that misses the shell tool checked nothing yet was kept and self-tested as this agent."""
+        script = mod.NATIVE_HOOK_SCRIPT["codex"]
+        for agent_arg, want in (("--agent antigravity", "DIFFERS"), ("--agent claude", "DIFFERS"),
+                                ("--agent auto", "USER"), ("--agent=codex", "USER"), ("", "USER")):
+            with self.subTest(agent_arg=agent_arg):
+                h = {"type": "command", "timeout": 5, "command": f'/usr/bin/python3 "{script}" {agent_arg} || true'}
+                self.assertEqual(mod.native_hook_state({"hooks": {"PreToolUse": [{"hooks": [h]}]}}, "codex"), want)
+        bare = {"type": "command", "command": f'/usr/bin/python3 "{mod.NATIVE_HOOK_SCRIPT["claude"]}" --agent claude || true'}
+        for matcher, want in (("Read", "DIFFERS"), ("Bash|Read", "USER"), ("*", "USER"), (None, "USER"),
+                              ("Ba(", "DIFFERS")):
+            with self.subTest(matcher=matcher):
+                group = {"hooks": [bare]} if matcher is None else {"matcher": matcher, "hooks": [bare]}
+                self.assertEqual(mod.native_hook_state({"hooks": {"PreToolUse": [group]}}, "claude"), want)
+        # Codex: only a match-all matcher counts (its shell tool name is not verified)
+        h = {"type": "command", "command": f'/usr/bin/python3 "{script}" --agent codex || true'}
+        self.assertEqual(mod.native_hook_state({"hooks": {"PreToolUse": [{"matcher": "shell", "hooks": [h]}]}},
+                                               "codex"), "DIFFERS")
+        # replaced on --apply, and the self-test of a kept `--agent auto` one runs it with auto
+        wrong = {"hooks": [{"type": "command", "timeout": 5,
+                            "command": f'/usr/bin/python3 "{script}" --agent antigravity || true'}]}
+        self.codex_hooks.write_text(json.dumps({"hooks": {"PreToolUse": [self.DEID_CODEX, wrong]}}), encoding="utf-8")
+        code, out = _run(self.sync, self.home, True, _no_cmd, backups=self.tmp / "b")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(self.codex_hooks.read_text(encoding="utf-8"))["hooks"]["PreToolUse"],
+                         [self.DEID_CODEX, mod.native_hook_group("codex")])
+        auto = {"hooks": [{"type": "command", "timeout": 5, "command": f'/usr/bin/python3 "{script}" --agent auto || true'}]}
+        self.codex_hooks.write_text(json.dumps({"hooks": {"PreToolUse": [auto]}}), encoding="utf-8")
+        calls = []
+        real = mod.hook_self_test
+        def spy(*a, **kw):
+            calls.append(kw.get("agent_arg"))
+            return real(*a, **kw)
+        mod.hook_self_test = spy
+        self.addCleanup(setattr, mod, "hook_self_test", real)
+        code, out = _run(self.sync, self.home, False, _no_cmd)
+        self.assertIn("CODEX hook: kept", out)
+        self.assertIn("auto", calls)
+        self.assertIn("CODEX hook self-test: pass", out)
 
     def test_flags_before_the_agent_name_are_read_too(self):
         """Re-verification 2026-12-19: flags written before `--agent` were missed, so a narrower strict
@@ -11573,7 +12009,8 @@ class NativeHookTests(FileTruncateRuleTests):
         self.assertEqual(must_block, 5)
         self.assertIn(f"CLAUDE hook self-test: {must_block} FAILED", out)
         self.assertIn("`git clean -fdX` allowed", out)
-        self.assertIn("CODEX hook self-test: 2 FAILED", out)
+        self.assertEqual(sum(1 for _cmd, deny in mod.native_hook_probes("codex") if deny), must_block)
+        self.assertIn(f"CODEX hook self-test: {must_block} FAILED", out)
         self.assertIn("`: > notes.md` allowed", out)
         self.assertIn("`find . -name x -exec truncate -s 0 {} +` allowed", out)
         registered.unlink()
@@ -12848,30 +13285,44 @@ def hook_blocks(command: str) -> bool:
     return hook.decide(payload, "antigravity", HOOK_RULES, "/Users/tester")[1] is not None
 
 
-class ClaudeHookCategories(unittest.TestCase):
-    """2026-12-19: Claude's second-layer hook checks the git_clean and git_history families. Every
-    sub-category of those families must be registered, so whatever the hook blocks there in AntiGravity
-    it also blocks in Claude, including rules added to the master later."""
+class NativeHookCategories(unittest.TestCase):
+    """2026-12-19: the second-layer hook of Claude (afternoon) and Codex (evening) checks the git_clean
+    and git_history families. Every sub-category of those families must be registered for both, so
+    whatever the hook blocks there in AntiGravity it also blocks in Claude and Codex, including rules
+    added to the master later."""
 
-    CATS = set(apply_mod.NATIVE_HOOK_CATEGORIES["claude"].split(","))
+    AGENTS = ("claude", "codex")
 
     def test_every_git_clean_and_history_category_is_registered(self):
         family = {c for c in hook.known_categories(HOOK_RULES) if c.startswith(("git_clean", "git_history"))}
         self.assertTrue(family)
-        self.assertEqual(sorted(family - self.CATS), [])
+        for agent in self.AGENTS:
+            with self.subTest(agent=agent):
+                cats = set(apply_mod.NATIVE_HOOK_CATEGORIES[agent].split(","))
+                self.assertEqual(sorted(family - cats), [])
 
-    def test_claude_hook_blocks_what_the_full_hook_blocks_in_those_families(self):
-        limited = hook.with_categories(HOOK_RULES, self.CATS)
-        missed = []
-        for cmd in ALL_BLOCK + NOT_IN_CODEX + COMPOUND_BLOCK + HOOK_ONLY + NOT_IN_CLAUDE:
-            hit = hook.check_text(cmd, HOOK_RULES, "/Users/tester", "/repo")
-            # git_dir_option mixes `git -C` forms of clean, push, reset and branch with commit --no-verify;
-            # its clean/history rules have to be covered as well
-            family = hit and (hit[2].startswith(("git_clean", "git_history")) or
-                              (hit[2] == "git_dir_option" and " commit" not in cmd))
-            if family and hook.check_text(cmd, limited, "/Users/tester", "/repo") is None:
-                missed.append(cmd)
-        self.assertEqual(missed, [])
+    def test_native_hooks_block_what_the_full_hook_blocks_in_those_families(self):
+        for agent in self.AGENTS:
+            limited = hook.with_categories(HOOK_RULES, set(apply_mod.NATIVE_HOOK_CATEGORIES[agent].split(",")))
+            missed = []
+            for cmd in ALL_BLOCK + NOT_IN_CODEX + COMPOUND_BLOCK + HOOK_ONLY + NOT_IN_CLAUDE:
+                hit = hook.check_text(cmd, HOOK_RULES, "/Users/tester", "/repo")
+                # git_dir_option mixes `git -C` forms of clean, push, reset and branch with commit
+                # --no-verify; its clean/history rules have to be covered as well
+                family = hit and (hit[2].startswith(("git_clean", "git_history")) or
+                                  (hit[2] == "git_dir_option" and " commit" not in cmd))
+                if family and hook.check_text(cmd, limited, "/Users/tester", "/repo") is None:
+                    missed.append(cmd)
+            with self.subTest(agent=agent):
+                self.assertEqual(missed, [])
+
+    def test_what_codex_prefix_rules_miss_in_those_families_the_codex_hook_blocks(self):
+        limited = hook.with_categories(HOOK_RULES, set(apply_mod.NATIVE_HOOK_CATEGORIES["codex"].split(",")))
+        gap = [c for c in NOT_IN_CODEX + HOOK_ONLY
+               if (lambda h: h and h[2].startswith(("git_clean", "git_history")))(
+                   hook.check_text(c, HOOK_RULES, "/Users/tester", "/repo"))]
+        self.assertTrue(gap)
+        self.assertEqual([c for c in gap if hook.check_text(c, limited, "/Users/tester", "/repo") is None], [])
 
 
 class ClaudeRules(unittest.TestCase):
@@ -13053,6 +13504,15 @@ class GuardrailsErrorTests(CheckpointBase):
                   'print("CLAUDE drift: none")\nprint("CODEX block: match")\nprint("GUARDRAILS_RESULT=ok")\n')
         res = self.run_checkpoint("--phase", "shutdown")
         self.assertIn("GUARDRAILS CLAUDE drift: none CODEX block: match GUARDRAILS_RESULT=ok\n", res.stdout)
+
+    def test_codex_trust_line_is_in_the_summary(self):
+        """2026-12-19 re-verification: `CODEX hook trust:` was filtered out, so a FAIL showed no reason."""
+        self.stub("apply-agent-guardrails.py",
+                  'print("CODEX hook: match")\nprint("CODEX hook trust: NOT TRUSTED (x)")\n'
+                  'print("CODEX hook self-test: pass")\nprint("GUARDRAILS_RESULT=FAIL (1 issue(s))")\n')
+        res = self.run_checkpoint("--phase", "shutdown")
+        self.assertIn("GUARDRAILS CODEX hook: match CODEX hook trust: NOT TRUSTED (x) "
+                      "GUARDRAILS_RESULT=FAIL (1 issue(s))\n", res.stdout)
 
     def test_startup_skip_path_uses_the_same_check(self):
         self.stub("apply-agent-guardrails.py", 'print("ERROR boom")\nraise SystemExit(1)\n')
