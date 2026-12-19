@@ -111,8 +111,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.4.0"
-  last-updated: "2026-12-18"
+  version: "0.4.1"
+  last-updated: "2026-12-19"
 ---
 
 # Video Tool Evaluation
@@ -167,6 +167,17 @@ Use exactly these columns:
 | route_id | tool_or_route | status | project_reason | boundary_and_fallback |
 |---|---|---|---|---|
 ```
+
+Write every `route_id` cell as the bare ID: lower case, no backticks, no bold.
+`references/tool-catalog.md` prints the IDs in backticks, so copying a catalog
+row as it is breaks this. The validator matches the cell exactly, and a
+required row written as `` `route-video-creation` `` is skipped without a
+message about its format, then reported under `Missing route IDs` although the
+row is in the file (checked 2026-12-19: one backticked row gave
+`Missing route IDs: route-video-creation`; a file with every ID in backticks
+listed every required ID). When rows you can see are reported missing, check
+their ID cells for backticks first. Optional rows fail the other way, with a
+line-numbered error (below).
 
 Allowed statuses:
 
@@ -2810,7 +2821,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-a-fast-cu
 | 對談開場報導卡 | 手寫 HTML 卡片，外層容器 `scale` 輕微推近 | 第 0 格就清楚（縮圖），停約 1 秒；registry `soft-blur-in` 不用在第 0 格 |
 | 片尾留言 | 兩行字幕；要演留言框打字可用 registry `yt-comment-card` | 只在真的會送東西時用 |
 | 配樂 | `audio-score-generation`：照使用者的配樂選路清單（個人助手資料層 `knowledge/music-generation-options.md`，有的話）先列選項；本機器樂用 `media_kit.py score`，備案 `code-animation-video/scripts/synth_score.py` | 份量照〈聲音〉：從頭到尾、固定音量、比人聲低約 8–10 dB，混音用 `mix_audio.py --no-duck --target-lufs -14`：混之前先用 ffmpeg `ebur128` 把配樂調到比旁白低約 9 LU，再用 `--music-volume 1`（預設 0.16 會讓配樂低到約 −34 dB）。本機合成做法（2026-12-06 實測，速度約 117 BPM、音色重心約 2.5 kHz，和參考片一致）：`synth_score.py --mood bright --bpm 120`（口播用 `--bpm 105`）→ ffmpeg `treble=g=12:f=3500:t=s,highpass=f=60` → 用 `sfx_synth.py cues` 每十六分音符放一個高頻 `whoosh`（`dur 0.07、f0 7000、f1 9000、peak 0.1`，每四個裡第三個 `gain 0.35`、其餘 `0.18`，cue sheet `target_lufs -25`）當沙鈴疊上去。用 `score` 時 caption 寫明「明亮的輕節奏、清脆的 hi-hat、不要主旋律」並做 3 版挑人聲殘留最低的；2026-12-06 三套風格各試 1 版，速度沒照指定、音量起伏 16–22 dB、有一版人聲殘留偏高，要貼近參考片時先用上面的合成做法 |
-| 音效 | `audio-sfx-synth`：`code-animation-video/scripts/sfx_synth.py cues <cues.json>`（已實測可產出 `whoosh`、`pop`、`click`、`blip`、`riser`、`impact`）；`media_kit.py sfx` 的本機錄音只有生活與校園類，短影音音效用合成的 | 只在貼紙、滿版橫條、速度線出現的那一格放（〈聲音〉）；把時間寫成 cue sheet 一次合成，再和人聲、配樂混。起點：貼紙 `{"sound": "pop", "args": {"f0": 700, "f1": 1300}}`（實測 0.09 秒、重心約 1 kHz），橫條與速度線 `{"sound": "whoosh", "args": {"dur": 0.5, "f0": 400, "f1": 3000}}`；峰值要和人聲差不多大，音量照 `type-defaults.md` Type 04〈節奏與聲音〉的音效音量換算（一支只有兩到四個，`target_lufs` 約 −14 起，混完再量） |
+| 音效 | `audio-sfx-synth`：`code-animation-video/scripts/sfx_synth.py cues <cues.json>`（已實測可產出 `whoosh`、`pop`、`click`、`blip`、`riser`、`impact`）；強調手法的 pop、whoosh 用合成的，真實聲音（快門、打字、通知、笑聲…）先照 `media-asset-kit`〈判斷與規則〉的素材取用順序找 | 只在貼紙、滿版橫條、速度線出現的那一格放（〈聲音〉）；把時間寫成 cue sheet 一次合成，再和人聲、配樂混。起點：貼紙 `{"sound": "pop", "args": {"f0": 700, "f1": 1300}}`（實測 0.09 秒、重心約 1 kHz），橫條與速度線 `{"sound": "whoosh", "args": {"dur": 0.5, "f0": 400, "f1": 3000}}`；峰值要和人聲差不多大，音量照 `type-defaults.md` Type 04〈節奏與聲音〉的音效音量換算（一支只有兩到四個，`target_lufs` 約 −14 起，混完再量） |
 | 混音、響度 | HyperFrames 音軌，或 `video-processing-automation/scripts/mix_audio.py`；`voice-reply/scripts/verify_voice_delivery.py --loudness -14` 驗 | −14 LUFS、真峰值不超過 −1.5 dB（`mix_audio.py` 的 loudnorm 已設 `TP=-2`） |
 | 安全區與成片檢查 | `npx hyperframes check --safe-zone reels`（多平台用預設） | 沒有 `outside_safe_zone`；字幕高度照〈字幕〉 |
 
@@ -3331,6 +3342,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 先照旁白與字幕排時間，再對音樂。以旁白為主的短片，配樂用持續墊底、沒有強節拍的氛圍音樂就夠了，節奏跟著旁白走，不必卡拍；改成強節拍配樂時，重要的出現與切換才落在拍點上（`npx hyperframes audio <檔> --json` 輸出的 `beats`）。
 - 要用強節拍配樂卡拍、但還沒選曲時，先用 120 BPM（一拍 0.5 秒）排，曲子定了再照實際拍點重排；墊底的氛圍音樂不需要這一步。
 - 交片響度：整體約 −14 LUFS、真峰值不超過 −1.5 dB（`verify_voice_delivery.py` 的上限；AAC 編碼會把真峰值推高約 0.2 dB，自己跑 loudnorm 時 `TP` 設 −2，`mix_audio.py` 已是 −2）<!-- 2026-12-08 改寫，原為「真峰值不超過 −1 dB」 -->，配樂固定比旁白低約 20–26 dB（`gotchas.md`〈Narration, Real Recordings And Music〉；選了風格時配樂份量照風格檔，例如風格 A 只低約 8–10 dB）；用 `npx hyperframes audio <檔> --json` 量完寫進交付說明；用 HyperFrames 調音量時，`normalize-audio` 要帶 `--lufs=-14`（它的預設是 −16）。用 `mix_audio.py` 混時，它的 `--music-volume` 預設 0.16 實測會讓配樂比旁白低約 34 dB（壓低模式說話時再低約 8 dB），比任何一套風格都小聲：混之前先用 ffmpeg `ebur128` 量旁白與配樂各自的 LUFS，把配樂調到風格要的差距，再用 `--music-volume 1` 混，混完再量一次。壓低模式（沒加 `--no-duck`）時成品會比調好的差距再低約 18 dB：2026-12-11 兩次實測，先調到低 3 LU 得到說話時低 21.3 dB、先調到低 4 LU 得到低 22.6 dB（壓低量 4.8–6.5 dB）；先調到低 13 LU 會變成低 31.5 dB、幾乎聽不到。加 `--no-duck` 時成品和調好的差距只差約 1 dB。<!-- 2026-12-11 改寫，原為「壓低模式要多留約 8 dB，例如說話時要低 21 dB 就先調到低 13 LU」 -->音效音量換算（2026-12-06 用 −14 LUFS 的旁白實測）：`sfx_synth.py cues` 會把整條音效軌調到 `target_lufs`，所以音效越稀疏每個越響——每 4 秒一個時 `target_lufs -14` 的峰值約比旁白平均低 10 dB，`target_lufs` 每加 6 峰值就加 6 dB，同一個 target 下音效數量減半峰值約高 3 dB；照風格要的峰值（風格 B 約 −7 dB、風格 A 約 0 dB、風格 C −9～−15 dB、Type 02 段落轉換約 +7 dB）算出起點，混完聽一遍不蓋過字。
+- 音效從哪裡來照 `media-asset-kit`〈判斷與規則〉的素材取用順序：先 `media_kit.py sfx` 找常用音效庫與 CC0 錄音，介面與轉場類用 `sfx_synth.py` 合成，都沒有才上 Freesound 找 CC0 收進常用音效庫。現成配樂與穿插畫面（B-roll）同樣先找自己的庫：`media_kit.py bgmlib list <關鍵字>`、`brolllib list <關鍵字>`，順序見同一條；CC BY 配樂的署名句用 `bgmlib credits <id>` 印出放進說明欄。
 - 強調音效不壓在關鍵句的字上（每套風格都照）：峰值接近人聲的音效（例如風格 A 橫條與速度線的 `whoosh`）放在那句開口前的空隙，畫面上的強調手法跟著提早一點進場；空隙不夠就拿掉音效。2026-12-06 試作時，一個和人聲一樣大的 `whoosh` 正好蓋在全片最重要的那個詞上，把成片人聲分出來再聽寫，那個詞被聽成別的字。混完用 `media_kit.py stems` 分出成片的人聲聽寫一次，被蓋住的字會在這一步現形。
 - 使用者用感覺描述配樂（「不要太可愛，要像在講知識」）時，自己換算成具體配器並回報換了什麼（例如拿掉木琴、撥弦，改柔音鋼琴加低音），不要反問他要哪種樂器。
 

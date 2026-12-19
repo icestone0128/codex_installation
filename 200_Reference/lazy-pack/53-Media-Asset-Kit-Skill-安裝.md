@@ -235,8 +235,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.4.0"
-  last-updated: "2026-12-18"
+  version: "0.4.1"
+  last-updated: "2026-12-19"
 ---
 
 # Video Tool Evaluation
@@ -291,6 +291,17 @@ Use exactly these columns:
 | route_id | tool_or_route | status | project_reason | boundary_and_fallback |
 |---|---|---|---|---|
 ```
+
+Write every `route_id` cell as the bare ID: lower case, no backticks, no bold.
+`references/tool-catalog.md` prints the IDs in backticks, so copying a catalog
+row as it is breaks this. The validator matches the cell exactly, and a
+required row written as `` `route-video-creation` `` is skipped without a
+message about its format, then reported under `Missing route IDs` although the
+row is in the file (checked 2026-12-19: one backticked row gave
+`Missing route IDs: route-video-creation`; a file with every ID in backticks
+listed every required ID). When rows you can see are reported missing, check
+their ID cells for backticks first. Optional rows fail the other way, with a
+line-numbered error (below).
 
 Allowed statuses:
 
@@ -1165,7 +1176,7 @@ name: media-asset-kit
 description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.29.3"
+  version: "0.35.0"
   last-updated: "2026-12-19"
 ---
 
@@ -1176,6 +1187,9 @@ metadata:
 | 元件 | 做什麼 | 本機／雲端 |
 | :-- | :-- | :-- |
 | CC0 音效庫 | 58 個真實錄音（腳步、門、紙、球、歡呼、環境音…），可商用、不必標示 | 本機，約 20MB |
+| 常用音效庫 | 日常常用音效（快門、打字、通知、笑聲、收銀機、上課鐘…）加上 Freesound 下載量排行的熱門音效，抓的只收 Freesound CC0，自己下載匯入的另照匯入授權表；清單在 `{{SYNC_ROOT}}/knowledge/sfx-library/manifest.json`（`MEDIA_KIT_SFX_MANIFEST` 可改），旁邊的 `CATALOG.md` 是給人和其他技能查的完整清單，各台照清單下載 | 本機，檔案照清單重抓 |
+| 常用配樂庫 | Freesound 音樂下載量排行（依情緒分類、附英文關鍵字）與 Openverse 挑的常用配樂，抓的只收 CC0、公眾領域標示、CC BY（CC BY 存好署名句），自己下載匯入的另照匯入授權表；清單在 `{{SYNC_ROOT}}/knowledge/bgm-library/manifest.json`（`MEDIA_KIT_BGM_MANIFEST` 可改），旁邊有完整清單 `CATALOG.md` 與各類關鍵字 `keywords.json`，各台照清單下載 | 本機，檔案照清單重抓 |
+| 常用 B-roll 庫 | 打字手部、辦公桌、滑手機、咖啡廳、街景、天空等穿插畫面，Pexels 影片（1080p，不抓 4K），每段旁邊有縮圖；清單在 `{{SYNC_ROOT}}/knowledge/broll-library/manifest.json`（`MEDIA_KIT_BROLL_MANIFEST` 可改），旁邊的 `CATALOG.md` 是完整清單（含每段的畫面描述），各台照清單下載 | 本機，檔案照清單重抓 |
 | 人聲／伴奏分離 | 把歌或錄音拆成人聲與伴奏兩軌（BS-RoFormer）；影片去人聲時做出不忽大忽小的背景底軌 | 本機，約 1.5GB |
 | MiniMax H3 | 文字、首幀、首尾幀或參考圖＋參考聲音生成 4–15 秒影片；768P 可再重製成 2K | 雲端，按秒計費 |
 | MiniMax H3 本機版 | 首幀＋參考圖＋參考聲音生成有聲影片，預設上游的 DMAD 4 步；給短劇在 Mac 上一鏡一鏡拍 | 本機，約 47GB，**只限 Apple Silicon Mac、統一記憶體 64GB** |
@@ -1271,7 +1285,23 @@ MiniMax 不用安裝，只要金鑰：使用者在 MiniMax 開放平台選「隨
 ## 日常用法
 
 ```bash
-python3 "$K" sfx 關門                   # 找音效；含分類名的說法也找得到；--list-categories、--json
+python3 "$K" sfx 關門                   # 找音效：先找常用音效庫，再找 CC0 錄音；含分類名的說法也找得到；--list-categories、--json
+python3 "$K" sfxlib sync                # 常用音效庫：照清單下載這台還沒有的檔（不用金鑰）；verify 檢查、page 產生試聽頁
+python3 "$K" bgmlib sync fs112071 556abeff   # 只下載指定編號（三個庫都有；編號是 CATALOG.md 的編號欄，Openverse 給前 6 碼以上即可）：別台電腦找到要用的素材時用這個，不必整庫下載；會印出存放位置並比對雜湊
+python3 "$K" sfxlib search camera shutter --max-secs 2   # 庫裡沒有時上 Freesound 找 CC0（唯讀，要 Freesound 金鑰）
+python3 "$K" sfxlib add <id> --category 快門 --note "單眼快門"   # 先列出，使用者同意後加 --yes；build 照清單旁的 wishlist.json 一次補齊
+python3 "$K" bgmlib list 鋼琴             # 常用配樂庫：先從自己的庫找（分類、曲名、說明都比對）；credits <id> 印署名句；sync 下載這台還沒有的檔
+python3 "$K" bgmlib build                 # 照清單旁的 wishlist.json 列出要補的曲子（每列只查一次 Openverse，不下載）與計畫碼；planpage 做成可試聽的 plan.html
+python3 "$K" bgmlib apply <計畫碼>         # 使用者看過計畫、同意後才跑：只下載那份計畫，不再搜尋；計畫檔或檔案大小變了就停（9）
+python3 "$K" brolllib list 咖啡廳          # 常用 B-roll 庫：先從自己的庫找；build／planpage／apply 和配樂庫同一套（Pexels，要金鑰 ~/.codex/secrets/pexels_api_key）
+python3 "$K" bgmlib top --count 300      # Freesound 音樂下載量排行：依情緒分類、從標籤取英文關鍵字；先列出，同意後加 --yes（屬大量抓，先看〈判斷與規則〉的來源條款）
+python3 "$K" bgmlib keywords --wishlist ov.json   # 各類別常見關鍵字寫進 keywords.json；--wishlist 產生 Openverse 願望清單給 build
+python3 "$K" bgmlib reclassify          # 照目前的 45 類規則重新歸類 Freesound 曲子（Openverse、匯入的與 move 鎖定的不動；判斷不出的留原類）；先列出，--yes 才搬
+python3 "$K" bgmlib move fs12345 --category 科技感   # 規則分錯的單首手動換類別並鎖定（例：歌名有 wedding 的太空曲）；先列出，--yes 才搬
+python3 "$K" bgmlib ovtags              # 替沒有關鍵字的 Openverse 曲子補上來源的曲風與標籤（每個原本的搜尋字搜一次）；先列出，--yes 才寫
+python3 "$K" sfxlib tags                # 替還沒有標籤的音效向 Freesound 補標籤（每 150 個一次請求）；sfxlib reclassify 照影片用途的 40 類重新歸類
+python3 "$K" sfxlib catalog               # 重建 knowledge 裡的完整清單 CATALOG.md（bgmlib、brolllib 同名指令；改動庫的指令跑完會自動重建）
+python3 "$K" bgmlib import ~/Downloads/calm.mp3 --category 溫柔鋼琴 --source-url <頁面網址> --licence pixabay   # 匯入自己下載的檔（sfxlib、brolllib 同名指令）：記授權與來源頁，檔案放 knowledge/media-imports/，各台 sync 時從那裡複製；先列出，同意後加 --yes
 python3 "$K" music search calm piano --max-secs 240   # 免費授權配樂（Openverse，唯讀）：編號清單含曲名、作者、授權與版本、長度、來源、來源頁；預設只列 CC0、公眾領域、CC BY；--json、--source jamendo、--category any
 python3 "$K" music get <openverse-id> --out assets/music   # 計畫：只用 HEAD 查轉址與大小，印出檔名、來源主機、大小、授權、署名句與計畫碼（exit 3），不下載；先問使用者。評估檔不在 --out 的上層資料夾時加 --tool-evaluation <路徑>
 python3 "$K" music get <openverse-id> --out assets/music --yes --approved-plan <計畫碼>   # 使用者同意那次計畫後才加；計畫變了（主機、大小、署名…）或收到的大小、長度、主機和計畫不一致就停（9），不覆蓋、確認是聲音檔、寫 music_credits.json 與 MUSIC_CREDITS.md
@@ -1323,7 +1353,14 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 - Ming 3.0 只在 Apple Silicon Mac 由本工具箱執行；`voice-reply` 在 `engines.json` 打開 `ming` 又沒填 `command` 時自動呼叫 `media_kit.py ming`。繁體字會念錯，`ming_tts.py` 送進模型前自動逐字轉簡體並把數字轉國字，字幕與原稿不動（細節見 [references/components.md](references/components.md)〈Ming 3.0〉）。內建聲音是中國口音，旁白要用哪一個由使用者試聽後挑選，寫進 `engines.json` 的 `ming.voices`；不替使用者決定。Ming 沒有台灣腔的內建聲音，所以 `voice-reply` 在 `engines.json` 設 `ask_ref: true` 的電腦上，每次用 Ming 生成前都會停下來（`stop=ref-ask`），先問使用者這次用哪一段台灣腔參考音（2026-11-26 決定）。`--instruct` 描述出來的聲音（聲音設計）只給 Ming 自己用：不當作其他模型（Drama 3、BreezyVoice）的參考音，也不存下來當預設，有需要時再重新生成，並且要使用者當次選它才用。
 - Fish Audio Drama 3 只在 Apple Silicon Mac（統一記憶體 48GB 以上）由本工具箱執行；`voice-reply` 的本機 Drama 3 在 `drama3_voices.json` 設成 `mlx` 時呼叫 `media_kit.py drama3`，點名才用，不進預設路線。Drama 3 沒有台灣腔的內建聲音：`ask_ref: true` 的電腦每次生成前先問使用者用哪一段台灣腔參考音（`voice-reply --ref-set` 或 `--ref-audio`），不用固定的預設；參考聲音只用本人或已同意者的錄音，Ming 設計出來的聲音不能拿來當 Drama 3 的參考音（2026-11-26 決定）。繁體直接念、不轉簡體；裝好後離線執行；ACE-Step 伺服器開著時會停下來。授權是 Fish Audio Community License（年營收 50 萬美元以下可商用、要保留浮水印）。細節見 [references/components.md](references/components.md)〈Fish Audio Drama 3〉。
 - 音效當提示音、和台詞放在一起時（原專案團隊公開教學影片的做法，當起點用）：短促的提示音比台詞早約 0.35 秒響起；尾音拖長的（例如「叮」）響起後至少等約 0.8 秒再開口。兩者疊在一起會蓋掉台詞的第一個音，片中 Boarding 就被聽成 Warding。調完要聽混好的版本。
-- 音效庫只放 CC0；要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進 `manifest.json`。
+- **素材取用順序**（所有會用到配樂、音效、B-roll 的技能都照這一條；2026-12-19 定）：① 技能或腳本本來就有固定的搜尋來源（例如 `pexels_media.py`、`music search`、技能自帶的音效集、配樂預設用生成），照原本的做法搜或做，不改；搜到的和常用庫比對（音效 `sfx <關鍵字>`、配樂 `bgmlib list <關鍵字>`、B-roll `brolllib list <關鍵字>`），挑比較合適的用 ② 沒有固定來源的，先從常用庫挑；完整清單在 `{{SYNC_ROOT}}/knowledge/<sfx|bgm|broll>-library/CATALOG.md`，用搜尋找類別或關鍵字，不整份讀 ③ 庫裡也沒有合適的，才到來源網站找：音效 `sfxlib search`（介面與轉場音效也可用 `code-animation-video/scripts/sfx_synth.py` 合成）、配樂 `bgmlib build`（Openverse）或 `music search`、B-roll 在 `wishlist.json` 加一列 → `brolllib build` → 看縮圖；配樂還是沒有，才照使用者的配樂選路清單用 AI 生成 ④ 影片用到庫以外的音效、配樂或 B-roll（技能自己的來源抓的、網站下載的、使用者提供的），交付前一次列出來（名稱、來源、授權），問使用者要不要收進對應的庫，同意的才收，下次就直接找得到；AI 生成或合成的不在匯入授權表裡，不收：`sfxlib add <Freesound 編號> --category …`、`bgmlib add <Openverse 編號> --category …`、`brolllib add <Pexels 編號> --category … --orientation …`；使用者自己下載的（YouTube Audio Library、Pixabay、Mixkit、Coverr、Uppbeat、Zapsplat…）用 `<庫> import <檔> --category … --source-url <頁面> --licence <代碼>` 收。庫裡的檔照常複製到影片專案的素材資料夾再用，不直接改庫裡的檔。
+- CC0 錄音庫只放 CC0；常用音效庫抓的只收 CC0（`sfxlib add`／`build`／`top` 經 Freesound API 確認授權才收），自己下載匯入的照匯入授權表，`license` 欄與 `CATALOG.md` 的「授權」欄標出來；CC0 錄音庫要新增檔案，先確認 Freesound 頁面標示 CC0，再把編號、網址、授權寫進它的 `manifest.json`。
+- **來源網站的條款**（2026-12-19 讀過）：Freesound API 免費只限非商業用途，§4(f) 禁止用程式系統性抓取內容或建立類似的資料庫，§1(b) 只允許必要的暫存副本；Pexels 服務條款 §8 禁止未經許可大量、系統性複製內容。素材本身的授權（CC0、CC BY、Pexels License）都允許拿來做片、包括營利，風險在抓的手法（金鑰可能被停用）。`sfxlib top`、`bgmlib top` 和一次幾十類的 `brolllib build` 都算大量抓：跑之前先把這段講給使用者聽、取得同意；平常補庫照需要少量加。遇到 429 或金鑰被停就停下回報，不換金鑰、不繞過。
+- 兩個庫下載一律先給使用者看計畫：`build` 或 `add` 只列出曲名或影片、大小、授權、來源主機與計畫碼（`planpage` 做成可以直接從來源試聽、預覽的頁面），使用者同意後才 `apply <計畫碼>`；`apply` 不重新搜尋，計畫檔被改過、檔案大小或轉址主機和計畫不同就停（9），重新列計畫再問。B-roll 是照 Pexels 的搜尋相關度挑的（Pexels 不給下載數），常混進跑題或同一組重複的片段：列完計畫先看每段縮圖，跑題、太暗、重複的用 `brolllib reject <id> --reason …` 記進淘汰清單再重列，看過才給使用者確認。
+- **匯入授權表**（`library_common.IMPORT_LICENCES`，2026-12-19 定）：CC0、PDM、CC BY、Pexels、Pixabay、Mixkit、Coverr、Uppbeat、YouTube Audio Library、Zapsplat；Mixkit、Coverr、Uppbeat、YouTube Audio Library、Zapsplat 要不要署名依各素材頁面，匯入時要給 `--credit yes|no`，要署名的存署名句；付費訂閱（Epidemic Sound、Artlist、Musicbed）不收，因為訂閱授權通常只保障訂閱期間發布的作品，這類曲子照舊在影片專案裡當使用者提供的素材用。匯入一律要附素材頁面網址。
+- 配樂庫抓的授權規則和 `music` 相同（只收 CC0、PDM、CC BY；判斷不出或互相矛盾的一律不收）；用到 CC BY 的曲子時，`bgmlib credits <id>` 印出的署名句放進片尾或說明欄。B-roll 是 Pexels License：可商用、不必署名（建議在說明欄寫出處，`brolllib credits`）；不可原封不動販售或上架其他圖庫，畫面中可辨識的人物或品牌不可用來暗示代言或做負面描繪。Pexels 的 API 也不能拿來複製它的服務：只抓自己做片會用的少量影片。
+- Openverse 匿名搜尋一天只有 10 次。有註冊金鑰時（`~/.codex/secrets/openverse_client_id`＋`openverse_client_secret`，或環境變數 `OPENVERSE_CLIENT_ID`／`OPENVERSE_CLIENT_SECRET`），`music` 與 `bgmlib` 會自動換 token：每分鐘 100 次、每天 10,000 次、一次 50 筆（2026-12-19 實測）。檔案裡的金鑰只送官方 API，token 不跟著轉址；換不到 token 時印一行提醒並改用匿名。不論有沒有金鑰，`bgmlib build` 每個缺曲的類別都只查一次；沒有金鑰的電腦，願望清單維持在 10 類以內。碰到 429 會停下並印出要等的秒數。
+- Openverse 沒替 Freesound 的聲音標類別，`music search --category sound_effect` 因此改成只找 Freesound；Openverse 匿名搜尋一天只有 10 次（2026-12-19 實測，超過回 429、要等十幾小時），要找很多音效時用 `sfxlib search`。
 - **免費授權配樂（`music`）**：
   - 授權：預設只列、只下載 CC0、公眾領域標示（PDM）、CC BY（可公開、可商用；CC BY 要署名）。CC BY-SA 要加 `--allow-sa`（CC 把配上影像的音樂算成改作，用了的影片要用相同授權釋出），NC 要加 `--allow-nc`（只限不營利的作品），ND 要加 `--allow-nd`，而且 `get` 只在 `--not-for-video` 時下載（不能放進影片，只能試聽或當 `ref_music_profile.py` 的風格參考）；這三個旗標都要使用者對那段警告點頭後才加。授權代碼、版本、條款網址與署名句裡寫的授權必須全部一致才算判斷得出來；已停用的 Sampling+、認不出來、互相矛盾、版本看不懂、沒有版本也沒有條款網址，以及 CC BY 類卻沒有作者（寫不出署名）的紀錄，一律不列、不下載（`get` 以 4 結束）。Openverse 的授權資料抄自來源網站，用在公開作品前打開來源頁核對。
   - **下載一定先問**：`get` 沒有 `--yes` 只用 HEAD 查轉址與大小（不下載內容），印出檔名、最後的來源主機（有轉址時列出經過的主機）、大小、長度、授權與署名句並以 3 結束；主機說是網頁（text/html 等）就直接停（7）；把這些在對話裡告訴使用者、拿到同意才在同一個指令後面加計畫最後一行印出的 `--yes --approved-plan <計畫碼>`（下載檔案要使用者明確同意，一個檔問一次）。計畫碼是這次計畫內容（id、存放資料夾、檔名、來源主機、大小、授權、署名）的雜湊：只給 `--yes` 沒給計畫碼以 2 結束；`--yes` 那次重查到的計畫和計畫碼不合（例如中間主機或大小變了）就不下載、以 9 結束，要把新的計畫重新給使用者看。超過 `--max-mb`（預設 200）不下載（8）；大小未知時照實說「大小未知」。結束代碼的完整清單在 `scripts/music_library.py` 開頭。
@@ -1378,7 +1415,8 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 
 - 安裝：`status` 顯示要用的元件已安裝；BreezyVoice 的試念檔 `breezyvoice/smoke/smoke.wav`、Ming 的 `ming/smoke/smoke.wav`、Drama 3 的 `drama3/smoke/smoke.wav`、Breeze TTS 2 的 `breeze-tts2/smoke/smoke.wav`、Music 3 的 `music3/smoke/smoke_s1.wav`、YuE2 的 `yue2/smoke/smoke_s42.flac`、ACE-Step 的 `ace-step/smoke/smoke_s42.wav` 有聲音；本機改圖的 `mflux/smoke/smoke_edit.png` 畫面正中有紅色圓形；本機生圖的 `mflux/smoke/smoke_image.png` 是一顆紅蘋果；影片放大的 `upscale/smoke/smoke_near.mp4`、`smoke_wide.mp4` 都是 960×544、24 格；本機 H3 的 `h3/smoke/clip.mp4` 是 256×160、39 格、有聲音。
 - 放大：輸出的格數與原片相同、有原片的聲音（ffprobe 確認），全景鏡逐鏡看過臉與手沒有被改。
-- 音效：`sfx` 找得到檔案，路徑存在。
+- 音效：`sfx` 找得到檔案，路徑存在；常用音效庫 `sfxlib verify` 是 `RESULT ok`，新收的音效用 `sfxlib page` 產生的試聽頁給使用者聽過。
+- 常用配樂庫、B-roll 庫：`bgmlib verify`、`brolllib verify` 是 `RESULT ok`（檔案在、sha256 對得上、配樂要署名的都有署名句、B-roll 縮圖在）；新收的先用 `page` 產生的試聽與預覽頁給使用者看過，不要的用 `remove <id> --yes` 拿掉。三個庫的 `CATALOG.md` 開頭寫的筆數和各自 `manifest.json` 一致（改動庫的指令跑完會自動重建，或跑 `<庫> catalog`）。
 - 免費授權配樂：輸出資料夾的 `music_credits.json` 有這個檔的 Openverse id、授權與條款網址、來源頁、署名句與 sha256，檔案的 sha256 對得上；ffprobe 看得到聲音軌；有人聽過；CC BY 類的署名句已放進片尾或說明欄；回報寫明授權與來源頁。
 - 分離：輸出要求的軌道（預設人聲與伴奏兩個 wav；`--single` 只出一軌），長度與原檔相同。
 - 去人聲底軌：`vocal_bed.py` 報告的伴奏加人聲對原聲相關係數 ≥ 0.99、補回後說話時段比停頓的差距接近 0 dB、保留窗以外 VAD 偵測不到語音，並且有人試聽過。
@@ -1412,6 +1450,9 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/components.md" <<'AGENT_L
 media-asset-kit/
   install-state.json        每個元件的安裝紀錄（版本、commit、時間）
   sfx/                      音效庫＋manifest.json
+  sfx-library/              常用音效庫的檔案（照 knowledge/sfx-library/manifest.json 下載；index.html 是試聽頁）
+  bgm-library/              常用配樂庫的檔案（照 knowledge/bgm-library/manifest.json 下載；index.html 試聽頁、plan.html 待確認的計畫、.plan.json 計畫檔）
+  broll-library/            常用 B-roll 庫的影片與縮圖（照 knowledge/broll-library/manifest.json 下載；index.html 預覽頁、plan.html、.plan.json）
   separator/venv, models/   audio-separator 與 BS-RoFormer 模型
   breezyvoice/code, venv, model, textstub/, smoke/
   ming/venv, model, smoke/  Ming 3.0（只限 Apple Silicon Mac）
@@ -1439,6 +1480,31 @@ media-asset-kit/
 - 用法：`media_kit.py sfx <關鍵字>`，關鍵字會比對分類、檔名、英文標題與中文備註；含分類名的說法（關門、腳步聲、鬧鐘響）也算符合。裁切：`ffmpeg -ss 3 -t 2 -i <檔> out.wav`。
 - 看得到臉的 AI 影片鏡頭不要用模型自帶的人聲類音效（角色會自己嘟囔），改疊這裡的真實錄音。
 - 授權：CC0 1.0，可商用、可修改、不必標示；每檔的 Freesound 編號與網址在 `manifest.json`。
+
+## 常用音效庫
+
+- 補 CC0 錄音庫沒有的日常音效（快門、打字、通知、笑聲、收銀機、上課鐘…）。清單 `{{SYNC_ROOT}}/knowledge/sfx-library/manifest.json` 隨雲端硬碟同步，檔案放在各台的 `sfx-library/`，`media_kit.py sfxlib sync` 照清單裡的 Freesound 預覽網址下載，不用金鑰。
+- 想要的分類寫在清單旁的 `wishlist.json`（分類、英文關鍵字、要幾個、最長秒數、說明）；`sfxlib build` 對還不夠數的分類上 Freesound 找 CC0、依下載數挑，先列出，使用者同意才加 `--yes`。
+- 收進來前由 Freesound API 再確認一次授權是 Creative Commons 0，下載的檔要是 MP3；`sfxlib verify` 檢查每一筆的檔案、大小、授權與編號重複。
+- 自動挑的不一定好聽：`sfxlib page` 產生試聽頁，使用者聽過，不要的用 `sfxlib remove <id> --yes` 拿掉。
+- 搜尋要 Freesound API 金鑰（使用者自己到 freesound.org/apiv2/apply 申請，存成 `~/.codex/secrets/freesound_api_key`）；`media_kit.py sfx` 會先找這裡，再找 CC0 錄音庫。
+
+## 常用配樂庫與 B-roll 庫
+
+- 做法和常用音效庫一樣分兩半：清單在 `{{SYNC_ROOT}}/knowledge/bgm-library/`、`broll-library/`（`manifest.json` 與 `wishlist.json`，隨雲端硬碟同步），檔案放在各台的 `bgm-library/`、`broll-library/`，`sync` 照清單下載，不用金鑰。程式 `scripts/bgm_library.py`、`scripts/broll_library.py`，共用 `scripts/library_common.py`。清單旁的 `CATALOG.md` 是給人和其他技能查的完整清單（類別總覽＋每類一張表；音效庫也有），由 `library_common.write_catalog` 在 `apply`、`top`、`add`、`build`、`remove` 後自動重建，`catalog` 指令手動重建，不要手改。
+- 願望清單一列是一類：分類、英文關鍵字、要幾個、長度範圍、說明；B-roll 另有方向（`landscape`／`portrait`）。`build` 對還不夠數的每一列查一次（配樂查 Openverse、B-roll 查 Pexels），挑出候選後只用 HEAD 查大小與轉址主機，把計畫寫進 `.plan.json` 並印出計畫碼；`planpage` 把計畫做成 `plan.html`，影片和曲子直接從來源播放，使用者看過、聽過再決定。
+- `apply <計畫碼>` 只下載那份計畫、不再搜尋：計畫檔的內容和計畫碼要一致，下載的大小要等於計畫，轉址只能到計畫列出的主機、不能從 https 降到 http；配樂要真的是聲音檔（檔案結構＋ffprobe，不能有影像軌），B-roll 要是有影像軌的 MP4；長度和紀錄差太多也不收。每收一筆就寫一次清單，中途停下不會丟掉已收的。
+- 配樂只收 CC0、公眾領域標示、CC BY，授權判斷沿用 `music_library.py`（版本、條款網址、署名句互相對得上才算）；每筆存署名句，`credits <id>` 印出來放片尾或說明欄。B-roll 每段選短邊 1080 的 MP4（沒有短邊 1080 以上的檔就不列，不抓 4K），旁邊存一張 JPEG 縮圖；檔案只接受 `videos.pexels.com`、縮圖只接受 `images.pexels.com`。
+- `verify` 檢查每一筆的檔案、sha256、授權（配樂要署名的有署名句）、B-roll 縮圖；`page` 產生試聽、預覽頁；`remove <id> --yes` 拿掉不要的（只刪這台的檔，清單同步後其他台下次 `verify` 會看到少了一筆，不會誤報）。
+- 限流：Openverse 匿名搜尋一天 10 次（429 時印出 Retry-After 並停下後面的類別）。有註冊金鑰時（`music_library.credentials`）每分鐘 100 次、每天 10,000 次、一次 50 筆（`ml.page_size_limit`），token 每次執行換一次、有效 12 小時。Pexels 每小時 200 次、每月 2 萬次。
+- 2026-12-19 實測：B-roll 照 19 列願望清單列出 34 段、約 361 MB，檔案都在 `videos.pexels.com`；配樂當天 Openverse 匿名額度已用完，計畫延到晚上。
+- 挑片照 Pexels 搜尋結果的預設順序（它的相關度；API 沒有下載數也不能照熱門排序）：2026-12-19 擴充到 209 段的過程中，縮圖檢查剔除了 18 段（購物拱廊當咖啡廳、玩具火車當書桌、同一組機器人三段、太暗、空床、只拍到腳…）。列完計畫先看縮圖，跑題的用 `brolllib reject <id>... --reason …` 記進 `rejected.json`（不必在庫裡），重列後只看新換上的；已收的用 `remove <id> --yes --reject …`。關鍵字寫具體的場景比寫地點準（`coffee shop` 會抓到美食街，`cafe interior barista making coffee` 才對）。
+- Pexels 偶爾把 720p 的檔標成 1080p（2026-12-19 實測 34 段有 4 段，網址和 API 都寫 1920x1080，內容是 1280x720）：`apply` 下載後用 ffprobe 量實際解析度寫進清單（`declared` 記原本的標示），檔名不含解析度，`verify` 也比對解析度。
+- 配樂 `top`（2026-12-19）：Freesound「Music」分類依下載量排序（30–300 秒、CC0／CC BY），名稱像音效或單音取樣的（心跳、風鈴、鈴聲、調音、掌聲、時鐘…）、標籤是 sound effect 的、標成限制級的都不收；先比名稱再比標籤，分成 22 種情緒類別（史詩電影感、懸疑恐怖、鋼琴…，對不到的放「其他配樂」），標籤去掉 music、loop、bpm 這類雜字後留 10 個當關鍵字。檔案是 Freesound 的 HQ MP3 預覽（約 128 kbps、全長；原檔要 OAuth）。前 800 名實測：略過 72 首音效或取樣，收 728 首，約六成是 CC BY。`keywords` 依各類關鍵字頻率寫 `keywords.json`，`--wishlist` 用前兩個關鍵字產生 Openverse 願望清單。
+- 匯入（2026-12-19）：`<庫> import <檔>` 收使用者自己下載的檔。檔案依內容雜湊取編號 `imp<10 碼>`，同一個檔不會收兩次；原檔複製到 `knowledge/media-imports/<bgm|sfx|broll>/`（雲端硬碟同步，`MEDIA_KIT_IMPORTS` 可改；Obsidian 鏡像排除這個資料夾），本機庫也放一份；別台 `sync` 時從那裡複製、比對 sha256。配樂要是聲音檔（檔案結構＋ffprobe），音效同樣檢查檔案結構，B-roll 用 ffprobe 量寬高、格率、長度，短邊不到 1080 不收，縮圖用 ffmpeg 擷取。授權照 `library_common.IMPORT_LICENCES`，`verify` 也照這張表查。
+- 分類（2026-12-19）：配樂庫 45 類（`bgm_library.MOODS`：節慶與在地 → 影片用途 → 情緒 → 曲風與樂器，名稱先比、標籤後比），兩個來源共用，`bgmlib reclassify` 只動 Freesound 曲子、判斷不出的留原類，`bgmlib move` 手動換過的（`category_locked`）也不動。Openverse 的 `category` 篩選只分音樂、音效、Podcast、有聲書、新聞、發音 6 種，沒有曲風或情緒；配樂庫的類別是「用哪個搜尋字找到的」。每首曲子另帶來源網站（多半是 Jamendo）的 `genres` 與 `tags`，2026-12-19 起存進 `keywords`（速度標籤 `speed_high`／`speed_low` 轉成 fast／slow），和 Freesound 的關鍵字一起給 `bgmlib list` 搜尋；之前存的用 `bgmlib ovtags` 補。`bgmlib list` 另外比對每首所在類別的規則用字（`bgm_library.CATEGORY_WORDS`，由 `rule_words` 從 `MOODS` 轉出：可有可無的空格兩種寫法都收，例 lofi／lo fi；look-around 不算，例 singing bowls 不會變成合唱字），所以 Openverse 用別的字搜到的曲子，用類別的英文字也找得到（2026-12-19 實測：workout 0 → 10、lofi 13 → 35、8bit 3 → 34）。中文詞先經 `library_common.ZH_EN` 轉英文（同日補了快樂、日本、日式、探戈、健身、中國、中國風）。音效庫照影片用途 40 類（`sfx_library.SFX_GROUPS`：轉場、介面點擊、提示音、答對答錯、撞擊、爆炸、槍械…），名稱先比、再比 Freesound 標籤（`sfxlib tags` 分批補，每 150 個一次請求，2,568 個用 18 次）；名稱和標籤都看不出用途的，照 Freesound 自己的子分類落到動物、交通工具、物品雜項等。照用途挑的舊類名（快門、上課鐘…）存在 `aliases`，`sfx 上課鐘` 照樣找得到；Freesound 子分類存在 `fs_category`，不參與搜尋（2026-12-19 實測：當別名會讓「爆炸」把 259 個自然類音效一起帶出來）。`sfx` 搜尋也比對標籤。
+- 關鍵字搜尋（2026-12-19 實測後補強）：三個庫都是每個詞都要對到（AND），中英文都可以。`brolllib list` 也比對畫面描述，「直式／橫式／vertical」當方向篩選；中文關鍵字另外帶上 `library_common.ZH_EN` 對照表的英文同義字一起找（「玻璃」→ glass，「槍聲」→ gun、gunshot；只用最長的對照詞，「快門」不會帶到「門」），英文比對整個單字、允許複數與常見字尾（car 找得到 cars，不會找到 cartoon）。三個庫找不到時都會列出字面相近的類別（「窗戶」→ 雨天窗景），並建議改用英文。對照表缺詞時直接補進 `ZH_EN`。注意：zsh 不會拆開變數裡的空白，腳本裡要把多個關鍵字分開傳，不要包成一個字串。
+- B-roll 的 `CATALOG.md` 有「畫面」欄，取自 Pexels 頁面網址裡的描述字（`…/video/<描述>-<編號>/`），找片段時可以搜畫面內容，不只搜類別。
 
 ## 人聲／伴奏分離
 
@@ -1591,12 +1657,12 @@ python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" install vcsw
 python3 "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/vc_swap_mac.py" job.json   # job.json 照上游 vc_swap.py 開頭說明；參數不是剛好一個 job.json 時以 2 結束，-h 印說明
 ```
 
-- 分工：人聲分離用 `separator`；念對的字用 `media_kit.py ming`（角色參考音克隆，最多 8 次，聽寫挑最準的；照上游 `make_ming.py`／`asr_pick.py` 的標準，台詞與聽寫先照上游 `breezyvoice_pick.norm` 正規化（拿掉 `[:ㄅㄆ]` 注音標記、阿拉伯數字轉中文數字、只留中文與英文字母），再比拼音含聲調要逐字相同才算念對（有英文字母時要完全相同），每次用 `--seed 1`～`8`，8 次都沒念對就 `STOP：` 停下、結束碼非 0，不拿念錯的換進去。候選檔名帶台詞、參考逐字稿與參考音內容的 md5，改了台詞或參考音會重做，不沿用舊候選）；整句換聲用上游 `cosy_vc.py` 配 `breezyvoice` 的權重（CPU）。挑 Ming 版本與報告的聽寫從 2026-12-15 起先用 WhisperX（`video-processing-automation/scripts/whisperx_client.py`），WhisperX 不能用時改本機快取的 faster-whisper large-v3-turbo（上游要 large-v3＋CUDA）；`whisperx_client.py` 讀不進來（雲端硬碟還沒下載完、語法錯）也改用 faster-whisper 並寫明原因，不會當掉。每次選擇都在 stderr 印一行 `[asr] …`（有 `FILM_MAC_ASR_LOG` 時也照 film_mac 的格式寫進那份 asr.log），交付時照那行回報實際引擎，有 `fallback=` 就連原因一起回報。`FILM_MAC_ASR`、`FILM_MAC_WHISPER`、`FILM_MAC_WHISPER_DEVICE` 三個開關和 `film_mac` 相同（見 [film-mac.md](film-mac.md)〈聽寫：WhisperX 與 faster-whisper〉）。逐字對齊用上游 `pron_check.py` 的 torchaudio MMS_FA：第一次跑會下載約 1.26GB，授權 CC-BY-NC，只能用在非營利作品。
+- 分工：人聲分離用 `separator`；念對的字用 `media_kit.py ming`（角色參考音克隆，最多 8 次，聽寫挑最準的；照上游 `make_ming.py`／`asr_pick.py` 的標準，台詞與聽寫先照上游 `breezyvoice_pick.norm` 正規化（拿掉 `[:ㄅㄆ]` 注音標記、阿拉伯數字轉中文數字、只留中文與英文字母），再比拼音含聲調要逐字相同才算念對（有英文字母時要完全相同），每次用 `--seed 1`～`8`，8 次都沒念對就 `STOP：` 停下、結束碼非 0，不拿念錯的換進去。候選檔名帶台詞、參考逐字稿與參考音內容的 md5；讀音規則有換到這句的字時，換字後實際送給 Ming 的文字也算進去。改了台詞、參考音，或改了會換到這句的讀音規則（`pron_rules.json`、本機 `pron_guard_rules.local.json`、`MEDIA_KIT_PRON_RULES=0`），都會重做，不沿用舊候選；沒有任何規則換到字的句子，檔名和以前一樣，舊候選照用）；整句換聲用上游 `cosy_vc.py` 配 `breezyvoice` 的權重（CPU）。挑 Ming 版本與報告的聽寫從 2026-12-15 起先用 WhisperX（`video-processing-automation/scripts/whisperx_client.py`），WhisperX 不能用時改本機快取的 faster-whisper large-v3-turbo（上游要 large-v3＋CUDA）；`whisperx_client.py` 讀不進來（雲端硬碟還沒下載完、語法錯）也改用 faster-whisper 並寫明原因，不會當掉。每次選擇都在 stderr 印一行 `[asr] …`（有 `FILM_MAC_ASR_LOG` 時也照 film_mac 的格式寫進那份 asr.log），交付時照那行回報實際引擎，有 `fallback=` 就連原因一起回報。`FILM_MAC_ASR`、`FILM_MAC_WHISPER`、`FILM_MAC_WHISPER_DEVICE` 三個開關和 `film_mac` 相同（見 [film-mac.md](film-mac.md)〈聽寫：WhisperX 與 faster-whisper〉）。逐字對齊用上游 `pron_check.py` 的 torchaudio MMS_FA：第一次跑會下載約 1.26GB，授權 CC-BY-NC，只能用在非營利作品。
 - 實測（2026-11-26）：1344×768、3 秒的 H3 片段換掉一個字，全程 29 秒，長度不變、換的字聲調檢查通過；換完 Whisper 把「交上來」聽成「叫上來」、像角色從 0.87 降到 0.81，所以一定要人聽接縫。
 - 踩坑：
   - 參考音的逐字稿和要念的句子一樣時，Ming 會以為已經念完、只吐 0.3 秒；`vc_swap_mac.py` 遇到會提醒。角色參考音用別句話（上游的角色 `voice_ref.wav` 本來就是別句），或在 `swaps` 裡用 `tts` 寫另一句含這個字的話（例如換「交」就念「請把作業交給老師。」，加 `tts_at`、`tts_char`）。
   - 參考音太短（2 秒）時 Ming 克隆不穩；角色參考音照上游準備 8–12 秒。
-  - 新版 torchaudio 拿掉了 `set_audio_backend`，讀寫檔案也改成要 torchcodec，`breezyvoice` 的環境兩樣都沒有；`vc_swap_mac.py` 只在 `cosy_vc.py` 那個子程序的 `PYTHONPATH` 放一個 `sitecustomize.py` 補上（讀寫改用 soundfile），不改上游程式也不動 `breezyvoice` 的環境。
+  - 新版 torchaudio 拿掉了 `set_audio_backend`，讀寫檔案也改成要 torchcodec，`breezyvoice` 的環境兩樣都沒有；`vc_swap_mac.py` 只在 `cosy_vc.py` 那個子程序的 `PYTHONPATH` 放一個 `sitecustomize.py` 補上（讀寫改用 soundfile，替身直接載入 `film_mac_site/sitecustomize.py` 那一份，兩條路線同一套），不改上游程式也不動 `breezyvoice` 的環境。替身照 torchaudio 的參數走：`frame_offset`、`num_frames`、`channels_first`、檔案物件（`BytesIO`；不能 seek 的先經記憶體）都照做；存檔的 `format`、`encoding`／`bits_per_sample` 換成對應的格式與位元深度，`.opus` 存成 Opus。讀檔的 `format` 和真的 torchaudio 一樣只是提示：和檔案不符時只發警告、照檔案實際格式讀。soundfile 做不到的（存成不認得的格式、`compression`、網址）直接 `ValueError`，不默默略過。
   - 新版 PyAV 拿掉了 faster-whisper 讀檔時傳的一個參數，所以 `vc_swap_mac.py` 退回 faster-whisper 時先用 librosa 讀成陣列再交給它。
 
 ## Blender
@@ -1841,7 +1907,7 @@ python3 "$F" tool [--py voice|h3] [--comfy] [--allow-edge-tts] <片資料夾> <�
 ## 怎麼換掉工具（給要維護的人）
 
 - `film-mac/tools/`（在 `MEDIA_KIT_HOME`）：每次執行重建，上游 `tools/` 每支都用符號連結接過來，只有 `film_mac_tools/` 裡同名的幾支換掉（`breeze_batch`、`gen_image`、`gen_music3`、`h3_shot`（只在 `--h3-size` 時改 spec 尺寸，其餘照上游）、`make_ming`、`upscale_vsr`、`yue_song`、`ace_song`（上游 ACE-Step Plan C 的替身，2026-11-27 加；這台只有 XL turbo，風格裡的 BPM 改成參數）。上游程式讀 `AI_TOOLS` 找工具。
-- `film_mac_site/sitecustomize.py`：放在上游程式啟動的每個 Python 的 `PYTHONPATH`（有 `MEDIA_KIT_FILM_MAC=1` 才作用）。它裝上 H3 節點圖改寫，並在第一次 import 時修補 faster-whisper（只讀文字的檢查交給 WhisperX，其他改 turbo＋CPU、用 ffmpeg 解碼）與 torchaudio（`set_audio_backend`、沒有 torchcodec 時的讀寫）。ComfyUI 本身不帶這些修補。
+- `film_mac_site/sitecustomize.py`：放在上游程式啟動的每個 Python 的 `PYTHONPATH`（有 `MEDIA_KIT_FILM_MAC=1` 才作用）。它裝上 H3 節點圖改寫，並在第一次 import 完成時修補 faster-whisper（只讀文字的檢查交給 WhisperX，其他改 turbo＋CPU、用 ffmpeg 解碼）與 torchaudio（`set_audio_backend`、沒有 torchcodec 時的讀寫）。程式先用 `importlib.util.find_spec` 探測、之後才 import，也一樣會修補（模組真的執行完才算用掉）。啟動修補不改各程序的 stdout／stderr 編碼設定。ComfyUI 本身不帶這些修補。
 - BreezyVoice：上游 `breezyvoice_batch.py` 在 `AI_ROOT/BreezyVoice/code` 執行、讀旁邊的 `model/` 與 `winstub/`；`film_mac.py` 在 `film-mac/airoot/BreezyVoice/` 連到 `breezyvoice` 元件的 `code`、`model`、`venv`，`winstub/tn` 連到它的文字正規化替身，torchaudio 的相容修補由 `film_mac_site` 負責。`edge-tts` 放進只含它的 `film-mac/path/` 加到 PATH 最前面（上游 `gen_voice.py` 從 PATH 找；`voice-bin` 裡有個 `python`，不能放進 PATH）。
 - `PY_H3`＝H3 venv、`PY_VOICE`＝`film-mac/voice-bin/python`（轉到 vcswap 的 venv，旁邊放 `audio-separator` 連結；vcswap venv 的 bin 也放一個，因為 `pick_song.py` 在「執行它的 Python 旁邊」找）、`PY_BREEZE`＝系統 Python（跑替身再轉 mlx-audio）、`AI_ROOT`＝`film-mac/airoot`（分離模型連結；對決字卡避臉的 YuNet 模型第一次會從 OpenCV 官方下載約 230KB 到這裡）。
 
@@ -2536,6 +2602,1103 @@ python3 "$S" poll song/kie_task_r1.json                     # 下載 2 版
 - 有人聽過並選定。
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_REFERENCES_SONG_VOCALS_MD_10A66B5B7A
 
+# media-asset-kit/scripts/bgm_library.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/bgm_library.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/bgm_library.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_BGM_LIBRARY_PY_01066D0148'
+#!/usr/bin/env python3
+"""Personal everyday music-bed library (media-asset-kit skill): CC0, Public Domain Mark and CC BY tracks found through
+the Openverse audio API, plus the most-downloaded CC0 / CC BY music on Freesound (`top`).
+
+The library has two halves:
+  - the curated list, knowledge/bgm-library/manifest.json in the shared sync root (small, synced: the asset);
+  - the audio files, $MEDIA_KIT_HOME/bgm-library/<category>/<title>_<id8>.<ext> (per machine, rebuilt with sync).
+
+Subcommands (run through `media_kit.py bgmlib ...`):
+  search  <words>          Openverse search, default licences only (read-only; anonymous daily limit, or a registered
+                           client in ~/.codex/secrets/openverse_client_id + openverse_client_secret: 50 a page)
+  add     <id> --category  plan one track: licence check, HEAD for size and hosts; prints the plan code
+  build   [wishlist.json]  plan the tracks every wishlist row still lacks (one search per short row)
+  apply   <code>           download exactly the approved plan (no new searches), then add it to the list
+  list    [words]          the library: category, title, licence, credit duty, local file
+  credits <id>...          the credit lines to put in a video's end card or description
+  sync                     download every listed track this machine lacks
+  verify                   every listed track: file present, sha256 as recorded, licence allowed, credit line present
+  page                     write index.html in the audio folder to listen to the whole library
+  remove  <id>             drop a track from the list and its local file (plan without --yes; --reject keeps it out)
+  top                      the most-downloaded CC0 / CC BY tracks in Freesound's Music category, filed by mood with
+                           English keywords from their tags (list without --yes; needs the Freesound key)
+  import  <file>           a track the person downloaded themselves (YouTube Audio Library, Pixabay, Uppbeat…):
+                           licence and page URL recorded, the file kept in knowledge/media-imports/bgm/ so every
+                           machine's sync gets it (list without --yes; paid subscriptions refused)
+  keywords                 each category's most common keywords into keywords.json; --wishlist writes Openverse
+                           wishlist rows built from them, for `build`
+
+Freesound tracks are its HQ MP3 previews (about 128 kbps, full length): the original files need OAuth, a key only
+reaches the previews. Their ids are written fs<number>; Openverse ids stay as they are.
+
+Licences: only what music_library.py offers by default (CC0, PDM, CC BY), with its checks; CC BY tracks keep their
+credit line and `credits` prints it. Openverse forbids scraping: one search per wishlist row, never page loops.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import time
+import types
+import urllib.parse
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import library_common as lc  # noqa: E402
+import music_library as ml  # noqa: E402
+import sfx_library as fs  # noqa: E402  (Freesound key, API calls and preview URLs)
+
+SYNC_ROOT = HERE.parents[2]
+DEFAULT_MANIFEST = SYNC_ROOT / "knowledge" / "bgm-library" / "manifest.json"
+AGENT = "media-asset-kit-bgmlib/0.1"
+KIND = "bgm"
+MAX_BYTES = 60_000_000
+SEARCH_SIZE = 20          # Openverse's anonymous page-size ceiling; a registered client asks for ml.AUTH_PAGE_SIZE
+FS_FIELDS = "id,name,username,license,duration,previews,num_downloads,tags,url,is_explicit"
+FS_LICENCES = '("Creative Commons 0" OR "Attribution")'
+# Freesound files some sound effects and single-note samples under Music; the name tells them apart
+NOT_MUSIC = re.compile(r"\b(heart ?beats?|heartbeats?|hearth ?beats?|heatbeats?|heart failure|ecg|ekg|stethoscope|"
+                       r"cardiac|ring ?tones?|ringtones?|marching boots|footsteps?|wind chimes?|metronome|tuning|"
+                       r"test tone|sine wave|one shot|single note|scales?|scraping|sfx|sound effects?|notification|"
+                       r"alarm|siren|applause|countdown|count down|record noise|vinyl noise|vinyl crackle|praying|"
+                       r"prayer|pray|clock|ticks?|noise|strikes|claps?|static|lamp|morse\w*|walla|saber|lightsaber)\b",
+                       re.I)
+NOT_MUSIC_TAGS = {"sound effect", "sound effects", "sfx", "foley", "one tone"}
+# mood categories, first match wins; the name is tried before the tags. 45 categories shared by every source of the
+# library (Freesound top downloads, Openverse wishlist rows), 2026-12-19: festivals and places first, then what the
+# video is for, then moods, then genres and instruments, so a specific word wins over a broad one.
+MOODS = [
+    # festivals and places
+    ("聖誕節慶", r"christmas|xmas|jingle bells|santa|holiday"),
+    ("農曆新年", r"chinese new year|lunar new year|lunar|spring festival|red envelope"),
+    ("生日", r"birthday|happy birthday"),
+    ("婚禮", r"wedding|bridal|bride|marriage"),
+    ("中國風", r"chinese|china|guzheng|erhu|pipa|kung fu|oriental|pentatonic"),
+    ("日式", r"japan\w*|koto|shamisen|shakuhachi|anime|j ?pop"),
+    ("8-bit 遊戲", r"8 ?bit|chiptune|chip tune|arcade|pixel|video ?game|game music|retro game|nes|gameboy"),
+    ("懸疑恐怖", r"horror|scary|creepy|spooky|eerie|haunt\w*|suspense\w*|thriller|tension|halloween|sinister|evil|"
+             r"nightmare|dark ambient"),
+    # what the video is for
+    ("新聞報導", r"news|broadcast|headline|documentary|reportage"),
+    ("片頭片尾", r"intro|outro|jingle|logo|ident|stinger|opening|theme song|fanfare"),
+    ("企業簡報", r"corporate|business|presentation|commercial|advert\w*|marketing"),
+    ("教學說明", r"tutorial|education\w*|explainer|learning|elearning"),
+    ("Vlog 日常", r"vlog|vlogs|daily life|everyday|lifestyle"),
+    ("旅遊", r"travel\w*|journey|road trip|vacation|wanderlust"),
+    ("運動健身", r"sports?|workout|fitness|gym|running|training"),
+    ("科技感", r"technolog\w*|tech|futuristic|digital|sci ?fi|cyber\w*|robot\w*"),
+    ("動作追逐", r"action|\w*chase|fight\w*|pursuit"),
+    ("勵志激昂", r"inspir\w*|motivat\w*|uplifting|triumph\w*|hopeful|victory|success"),
+    ("史詩電影感", r"epic|cinematic|trailer|heroic|battle|orchestra\w*|dramatic|film score|soundtrack"),
+    ("兒童節目", r"kids|children|childrens|nursery|preschool"),
+    ("搞笑趣味", r"comedy|comic|funny|silly|clown|circus|whimsical|quirky|cartoon|goofy"),
+    # moods
+    ("浪漫溫馨", r"romantic|romance|love|tender|heartwarming"),
+    ("傷感抒情", r"sad|melanchol\w*|sorrow\w*|tragic|emotional|lament|grief|nostalgi\w*"),
+    ("歡樂輕快", r"happy|upbeat|cheerful|joyful|fun|playful|positive|bright|carnival|calliope|merry go round"),
+    # genres and instruments
+    ("鋼琴", r"piano|rhodes"),
+    ("音樂盒與鐘琴", r"\w*music ?box|musi[ck]al box|musik ?box\w*|lullaby|glockenspiel|celesta|chimes?|bells?|"
+                r"xylophone|marimba|kalimba"),
+    ("人聲合唱", r"choir|chorus|choral|humming|hum|vocals?|a ?cappella|acapella|chant\w*|gospel|mantra\w*|"
+             r"singing(?! bowls?)"),
+    ("嘻哈 Lo-fi", r"hip ?hop|lo ?fi|rap|boom bap|trap|chillhop"),
+    ("R&B 靈魂", r"r ?n ?b|r b|rnb|rhythm and blues|soul|neo soul|motown"),
+    ("藍調", r"blues\w*"),
+    ("爵士放克", r"jazz\w*|funk\w*|swing|lounge|elevator|smooth|sax\w*"),
+    ("雷鬼", r"reggae|dub|ska|dancehall"),
+    ("拉丁", r"latin\w*|salsa|bossa|samba|tango|flamenco|mariachi|cumbia"),
+    ("搖滾金屬", r"rock|metal\w*|punk|grunge|riff|distort\w*"),
+    ("流行", r"pop|pop music|catchy"),
+    ("電子舞曲", r"electro\w*|edm|techno|house|trance|dubstep|dnb|drum (and|n) bass|synth\w*|club|dance|disco"),
+    ("鄉村", r"country|bluegrass|western|cowboy"),
+    ("原聲吉他民謠", r"acoustic|guitar|folk|ukulele|banjo"),
+    ("進行曲與銅管", r"march\w*|parade|brass band|brass|military band|patriotic|anthem|bugle\w*"),
+    ("管弦古典", r"classical|strings?|violin|cello|viola|waltz|baroque|symphon\w*|quartet|harp|flute|organ"),
+    ("世界民族", r"ethnic|world|sitar|tabla|african|asian|arabic|indian|celtic|tribal|traditional|middle east\w*|"
+             r"medieval|tavern|renaissance|accord\w*|bagpipes?|santur|santoor|bouzouki|dulcimer|busker"),
+    ("復古懷舊", r"gramophone|phonograph|78 ?rpm|vintage|oldies|retro|old time"),
+    ("放鬆冥想", r"meditat\w*|relax\w*|yoga|zen|spa|healing|sleep|singing bowls?|bowls?"),
+    ("環境氛圍", r"ambient|ambience|atmospher\w*|drone|pad|calm|chill|dream\w*|space|ethereal|soundscape|peaceful"),
+    ("節奏鼓組", r"drums?|drumming|percussion|beats?|rhythm|groove|loop"),
+]
+MOOD_RX = [(c, re.compile(rf"\b(?:{p})\b", re.I)) for c, p in MOODS]
+OTHER = "其他配樂"
+GENERIC_TAGS = {"music", "loop", "loops", "sound", "sounds", "audio", "wav", "mp3", "aif", "aiff", "flac", "ogg",
+                "stereo", "mono", "sample", "samples", "freesound", "recording", "field recording", "bpm", "track",
+                "song", "songs", "instrumental", "background", "background music", "bgm", "free", "royalty free",
+                "royalty", "cc0", "mix", "composition", "original", "piece", "tune", "musical", "multisample",
+                "short", "long", "full", "version", "edit", "remix", "demo", "test", "new", "my", "the", "and"}
+TECH_TAG = re.compile(r"^\d+( ?(bpm|khz|hz|bit|bits|k))?$|^\d+ ?\d* ?khz$")
+
+
+def manifest_path(arg: str | None = None) -> Path:
+    if arg:
+        return Path(arg).expanduser()
+    env = os.environ.get("MEDIA_KIT_BGM_MANIFEST", "").strip()
+    return Path(env).expanduser() if env else DEFAULT_MANIFEST
+
+
+def root(home: Path) -> Path:
+    return home / "bgm-library"
+
+
+def entries(home: Path, manifest: Path | None = None) -> list[tuple[Path, dict]]:
+    r = root(home)
+    return [(r / i["file"], i) for i in lc.load_list(manifest or manifest_path())]
+
+
+def tid(i: dict) -> str:
+    """A track's id in this library: the Openverse UUID, or fs<number> for Freesound."""
+    return i.get("openverse_id") or i.get("import_id") or f"fs{i.get('freesound_id', '')}"
+
+
+def hits(items: list[dict], key: str) -> list[dict]:
+    key = (key or "").strip()
+    return [i for i in items if key and (tid(i) == key or tid(i).startswith(key) or i["file"] == key
+                                         or str(i.get("freesound_id", "")) == key)]
+
+
+def rejected_path(manifest: Path) -> Path:
+    return manifest.parent / "rejected.json"
+
+
+def rejected(manifest: Path) -> set[str]:
+    path = rejected_path(manifest)
+    return {str(r.get("id")) for r in lc.load_list(path)} if path.exists() else set()
+
+
+# ---------------------------------------------------------------- Openverse
+
+def base() -> str:
+    return ml.api_base(types.SimpleNamespace(api_base=None))
+
+
+def allowed() -> list[str]:
+    return ml.allowed_licences(False, False, False)
+
+
+def checked(raw: dict, min_secs: float | None = None, max_secs: float | None = None) -> tuple[dict | None, str]:
+    """(record ready for the library, "") or (None, why it is left out)."""
+    if not isinstance(raw, dict):
+        return None, "紀錄格式不對"
+    rec = ml.normalise(raw)
+    problem = ml.licence_problem(rec, allowed())
+    if problem:
+        return None, problem[1]
+    if rec["mature"]:
+        return None, "標成敏感內容"
+    if not ml.usable_url(rec["url"]) or not ml.UUID_RE.match(rec["id"]):
+        return None, "沒有可用的檔案網址或編號"
+    d = rec["duration_s"]
+    if (min_secs is not None or max_secs is not None) and (
+            d is None or (min_secs is not None and d < min_secs) or (max_secs is not None and d > max_secs)):
+        return None, "長度不符或未知"
+    rec["license_version"] = ml.resolved_version(rec)
+    rec["license_url"] = ml.resolved_url(rec)
+    rec["license_label"] = ml.licence_label(rec)
+    rec["credit_required"] = ml.LICENCES[rec["license"]]["credit"]
+    return rec, ""
+
+
+def search(words: str, min_secs: float | None, max_secs: float | None) -> list[dict]:
+    params = {"q": words, "license": ",".join(allowed()), "page": 1, "page_size": ml.page_size_limit(base()), "mature": "false",
+              "category": "music", "format": "json"}
+    try:
+        data = ml.api_get(f"{base()}/audio/?{urllib.parse.urlencode(params)}", 30)
+    except ml.ApiError as e:
+        raise lc.LibError(str(e)) from None
+    if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+        raise lc.LibError("Openverse 回應裡沒有 results 清單")
+    out = []
+    for raw in data["results"]:
+        rec, _ = checked(raw, min_secs, max_secs)
+        if rec:
+            out.append(rec)
+    return out
+
+
+def one(track_id: str) -> dict:
+    if not ml.UUID_RE.match(track_id or ""):
+        raise lc.LibError(f"Openverse 編號格式不對：{track_id}")
+    try:
+        raw = ml.api_get(f"{base()}/audio/{track_id}/", 30)
+    except ml.ApiError as e:
+        raise lc.LibError(str(e)) from None
+    rec, why = checked(raw)
+    if not rec:
+        raise lc.LibError(f"{track_id} 不能收：{why}")
+    return rec
+
+
+def describe(rec: dict) -> str:
+    return (f"{rec['title']} — {rec['creator']}｜{rec['license_label']}"
+            f"（{'要署名' if rec['credit_required'] else '不必署名'}）｜{ml.fmt_duration(rec['duration_s'])}｜"
+            f"{rec['provider'] or rec['source'] or '?'}")
+
+
+# ---------------------------------------------------------------- plans
+
+def plan_item(rec: dict, category: str, note: str, query: str) -> dict:
+    info = lc.head(rec["url"], AGENT)
+    if info["type"].startswith(("text/", "application/json", "application/xml")):
+        raise lc.LibError(f"{rec['id']} 的檔案網址回的是網頁（{info['type']}），不收")
+    ext = ml.pick_ext(rec, info["final_url"], info["type"]) or "mp3"
+    return {"category": category, "file": f"{category}/{lc.slug(rec['title'])}_{rec['id'][:8]}.{ext}",
+            "openverse_id": rec["id"], "title": rec["title"], "creator": rec["creator"],
+            "creator_url": rec["creator_url"], "license": rec["license"], "license_version": rec["license_version"],
+            "license_url": rec["license_url"], "license_label": rec["license_label"],
+            "credit_required": rec["credit_required"], "attribution": rec["attribution"],
+            "page": rec["foreign_landing_url"], "provider": rec["provider"] or rec["source"],
+            "duration": rec["duration_s"], "source_url": rec["url"], "hosts": info["hosts"], "size": info["size"],
+            "note": note, "query": query, "keywords": ov_keywords(rec)}
+
+
+def show_plan(items: list[dict], code: str) -> None:
+    total = sum(i["size"] or 0 for i in items)
+    for n, i in enumerate(items, 1):
+        print(f"{n:2}. [{i['category']}] {i['title']} — {i['creator']}｜{i['license_label']}"
+              f"（{'要署名' if i['credit_required'] else '不必署名'}）｜{ml.fmt_duration(i['duration'])}｜"
+              f"{lc.fmt_mb(i['size'])}｜{'、'.join(i['hosts'])}")
+        print(f"    來源頁：{i['page'] or '（沒有）'}")
+    print(f"共 {len(items)} 首，約 {lc.fmt_mb(total)}；存到 {DEFAULT_MANIFEST.parent.name} 清單與本機配樂庫資料夾。")
+    print("把這份清單給使用者看；同意後跑：media_kit.py bgmlib apply " + code)
+    print(f"PLAN {code}")
+
+
+# ---------------------------------------------------------------- commands
+
+def cmd_search(a) -> int:
+    found = search(" ".join(a.words), a.min_secs, a.max_secs)
+    have = {tid(i) for i in lc.load_list(manifest_path(a.manifest))}
+    for n, rec in enumerate(found, 1):
+        mark = "（已在配樂庫）" if rec["id"] in have else ""
+        print(f"{n:2}. {describe(rec)}{mark}\n    id：{rec['id']}\n    頁面：{rec['foreign_landing_url'] or '（沒有）'}")
+    if not found:
+        print("找不到可用的曲子：換英文關鍵字或放寬長度。")
+    return lc.EXIT_OK if found else lc.EXIT_FAIL
+
+
+def cmd_add(a, home: Path) -> int:
+    items = lc.load_list(manifest_path(a.manifest))
+    if any(tid(i) == a.id for i in items):
+        print(f"{a.id} 已經在配樂庫裡。")
+        return lc.EXIT_OK
+    if a.id in rejected(manifest_path(a.manifest)):
+        print(f"{a.id} 在淘汰清單（{rejected_path(manifest_path(a.manifest)).name}），不收。")
+        return lc.EXIT_FAIL
+    item = plan_item(one(a.id), lc.safe_category(a.category), a.note, "")
+    code = lc.write_plan(root(home) / ".plan.json", KIND, [item])
+    show_plan([item], code)
+    return lc.EXIT_PLAN
+
+
+def cmd_build(a, home: Path) -> int:
+    mpath = manifest_path(a.manifest)
+    rows = lc.load_list(Path(a.wishlist) if a.wishlist else mpath.parent / "wishlist.json")
+    items = lc.load_list(mpath)
+    bad = rejected(mpath)
+    planned, failed = [], 0
+    for row in rows:
+        category = lc.safe_category(row["category"])
+        # the wishlist asks Openverse for tracks: Freesound ones filed under the same mood do not count towards it
+        need = int(row.get("count", 1)) - sum(1 for i in items if i["category"] == category and i.get("openverse_id"))
+        if need <= 0:
+            continue
+        try:
+            found = search(row["query"], row.get("min_secs"), row.get("max_secs"))
+        except lc.LibError as e:
+            print(f"✗ {category}：{e}")
+            failed += 1
+            if "429" in str(e):
+                print("Openverse 限流，後面的類別先不查；等它要求的秒數過了再跑 build。")
+                break
+            continue
+        taken = {tid(i) for i in items} | {p["openverse_id"] for p in planned} | bad
+        got = 0
+        for rec in found:
+            if got >= need:
+                break
+            if rec["id"] in taken:
+                continue
+            try:
+                planned.append(plan_item(rec, category, row.get("note", ""), row["query"]))
+                got += 1
+            except lc.LibError as e:
+                print(f"  跳過 {rec['id']}：{e}")
+        if got < need:
+            print(f"✗ {category}：「{row['query']}」只找到 {got}／{need} 首可用的")
+            failed += 1
+    if not planned:
+        print("沒有要補的曲子。" if not failed else "這次沒有列出任何曲子。")
+        return lc.EXIT_FAIL if failed else lc.EXIT_OK
+    show_plan(planned, lc.write_plan(root(home) / ".plan.json", KIND, planned))
+    return lc.EXIT_PLAN
+
+
+def audio_check(expect_secs: float | None):
+    def check(path: Path) -> str | None:
+        if not ml.sniff(path):
+            return "下載到的不是聲音檔（可能是網頁、文字或影片）"
+        pr = ml.probe(path)
+        if pr["ok"] is False:
+            return pr["summary"]
+        d = pr.get("duration")
+        if expect_secs and d and abs(d - expect_secs) > max(2.0, 0.05 * expect_secs):
+            return f"長度 {d:.1f} 秒和紀錄的 {expect_secs:.1f} 秒差太多，不收"
+        return None
+    return check
+
+
+def download(item: dict, dest: Path, expect_bytes: int | None) -> tuple[int, str]:
+    return lc.fetch(item["source_url"], dest, AGENT, allowed=set(item["hosts"]), max_bytes=MAX_BYTES,
+                    expect_bytes=expect_bytes, check=audio_check(item.get("duration")))
+
+
+def cmd_apply(a, home: Path) -> int:
+    mpath = manifest_path(a.manifest)
+    planned = lc.read_plan(root(home) / ".plan.json", KIND, a.code)
+    items = lc.load_list(mpath)
+    have = {tid(i) for i in items}
+    failed = changed = 0
+    for p in planned:
+        if p["openverse_id"] in have:
+            continue
+        dest = root(home) / p["file"]
+        try:
+            size, digest = download(p, dest, p.get("size"))
+        except lc.Mismatch as e:
+            print(f"✗ {p['title']}：{e}")
+            changed += 1
+            continue
+        except lc.LibError as e:
+            print(f"✗ {p['title']}：{e}")
+            failed += 1
+            continue
+        entry = {k: v for k, v in p.items() if k != "size"}
+        entry.update(bytes=size, sha256=digest, added=lc.today())
+        items.append(entry)
+        have.add(p["openverse_id"])
+        lc.save_json(mpath, items)          # after every track, so a stop halfway keeps what is done
+        print(f"✓ [{p['category']}] {p['title']}（{lc.fmt_mb(size)}）")
+    print(f"完成：配樂庫共 {len(items)} 首；失敗 {failed}，和計畫不符 {changed}。")
+    if changed:
+        print("和計畫不符的曲子沒有下載：重新跑 build 或 add，把新的計畫給使用者看。")
+        return lc.EXIT_MISMATCH
+    return lc.EXIT_FAIL if failed else lc.EXIT_OK
+
+
+def rule_words(rx: str) -> str:
+    """The plain words of a category rule: "sports?|hip ?hop|japan\\w*" -> "sports hip hop hiphop japan". An optional
+    space gives both spellings (lofi and lo fi), a look-around is left out (singing(?! bowls?) must not make "bowls" a
+    choir word), and a character class reads as its first letter."""
+    words = []
+    for alt in rx.split("|"):
+        alt = re.sub(r"\(\?[!=<][^)]*\)", "", alt)
+        alt = re.sub(r"\[(\w)\w*\]", r"\1", alt)
+        alt = re.sub(r"\\w\*|\\b|[()]", "", alt)
+        if " ?" in alt:
+            words += [alt.replace(" ?", " "), alt.replace(" ?", "")]
+        else:
+            words.append(alt)
+    return " ".join(w.replace("?", "").strip() for w in words if w.strip())
+
+
+CATEGORY_WORDS = {name: rule_words(rx) for name, rx in MOODS}
+
+
+def match(i: dict, words: list[str]) -> bool:
+    text = " ".join(str(i.get(k, "")) for k in ("category", "title", "creator", "note", "query")).lower()
+    text += " " + " ".join(i.get("keywords") or []).lower()
+    # the words that define the track's category (2026-12-19: "workout" found nothing, although every 運動健身
+    # track was searched for as workout music; the Openverse ones came from the query "energetic")
+    text += " " + CATEGORY_WORDS.get(i.get("category", ""), "")
+    return all(lc.matches(w, text) for w in words)
+
+
+def cmd_list(a, home: Path) -> int:
+    shown = 0
+    for path, i in entries(home, manifest_path(a.manifest)):
+        if a.words and not match(i, a.words):
+            continue
+        shown += 1
+        gone = "" if path.exists() else "（這台還沒下載：media_kit.py bgmlib sync）"
+        print(f"[{i['category']}] {i['title']} — {i['creator']}｜{i['license_label']}"
+              f"（{'要署名' if i['credit_required'] else '不必署名'}）｜{ml.fmt_duration(i.get('duration'))}｜"
+              f"{i.get('note', '')}\n    {path}{gone}\n    id：{tid(i)}"
+              + (f"\n    關鍵字：{', '.join(i['keywords'])}" if i.get("keywords") else ""))
+    if not shown:
+        cats = [i["category"] for _, i in entries(home, manifest_path(a.manifest))] + [c for c, _ in MOODS]
+        print("配樂庫裡沒有符合的曲子。" + lc.no_hit_hint(a.words, cats, "piano、epic、happy"))
+    return lc.EXIT_OK if shown else lc.EXIT_FAIL
+
+
+def cmd_credits(a, home: Path) -> int:
+    items = lc.load_list(manifest_path(a.manifest))
+    bad = 0
+    for key in a.ids:
+        hit = hits(items, key)
+        if not hit:
+            print(f"✗ 配樂庫裡沒有 {key}")
+            bad += 1
+            continue
+        i = hit[0]
+        duty = "要署名，放片尾或說明欄" if i["credit_required"] else "不必署名，建議仍寫出處"
+        print(f"{i['attribution']}\n    （{duty}；來源頁 {i['page'] or '無'}）")
+    return lc.EXIT_FAIL if bad else lc.EXIT_OK
+
+
+def cmd_sync(a, home: Path) -> int:
+    got = failed = 0
+    rows, missing = entries(home, manifest_path(a.manifest)), []
+    if a.ids:                                     # only the named tracks (another machine fetching what it needs)
+        rows, missing = lc.pick_ids(rows, a.ids, tid)
+        for m in missing:
+            print(f"✗ {m}")
+    for path, i in rows:
+        if path.exists() and lc.sha256_file(path) == i.get("sha256"):
+            if a.ids:
+                print(f"已在本機：{tid(i)} {i['title']}\n    {path}")
+            continue
+        try:
+            if i.get("import_id"):
+                lc.import_restore(i["file"], kind=KIND, manifest=manifest_path(a.manifest), dest=path,
+                                  sha256=i.get("sha256"))
+            else:
+                download(i, path, i.get("bytes"))
+            got += 1
+            if a.ids:
+                print(f"✓ {tid(i)} {i['title']}\n    {path}")
+        except lc.LibError as e:
+            print(f"✗ {i['title']}：{e}")
+            failed += 1
+    print(f"下載 {got} 首，失敗 {failed} 首；位置 {root(home)}")
+    return lc.EXIT_FAIL if failed or missing else lc.EXIT_OK
+
+
+def problems(home: Path, manifest: Path) -> list[str]:
+    out, seen = [], set()
+    for path, i in entries(home, manifest):
+        t = tid(i)
+        if t in seen:
+            out.append(f"{t}：編號重複")
+        seen.add(t)
+        ok = lc.IMPORT_LICENCES if i.get("import_id") else allowed()
+        if i.get("license") not in ok:
+            out.append(f"{t}：授權 {i.get('license')} 不在允許的範圍")
+        if i.get("credit_required") and not i.get("attribution"):
+            out.append(f"{t}：要署名卻沒有署名句")
+        if not path.exists():
+            out.append(f"{t}：本機沒有檔案（media_kit.py bgmlib sync）")
+        elif lc.sha256_file(path) != i.get("sha256"):
+            out.append(f"{t}：檔案內容和清單記的 sha256 不同")
+    return out
+
+
+def cmd_verify(a, home: Path) -> int:
+    mpath = manifest_path(a.manifest)
+    items = lc.load_list(mpath)
+    bad = problems(home, mpath)
+    for p in bad:
+        print(f"✗ {p}")
+    cats = len({i["category"] for i in items})
+    credit = sum(1 for i in items if i.get("credit_required"))
+    print(f"RESULT {'ok' if not bad else 'fail'} tracks={len(items)} categories={cats} credit_required={credit} "
+          f"problems={len(bad)}")
+    return lc.EXIT_FAIL if bad else lc.EXIT_OK
+
+
+def cmd_page(a, home: Path) -> int:
+    r = root(home)
+    items = lc.load_list(manifest_path(a.manifest))
+    r.mkdir(parents=True, exist_ok=True)
+    rows, last = [], None
+    for i in sorted(items, key=lambda x: (x["category"], x["file"])):
+        if i["category"] != last:
+            rows.append(f"<h2>{lc.esc(i['category'])}</h2>")
+            last = i["category"]
+        duty = "要署名" if i["credit_required"] else "不必署名"
+        rows.append(f"<div class=r><audio controls preload=none src=\"{lc.esc(urllib.parse.quote(i['file']))}\"></audio>"
+                    f"<div><b>{lc.esc(i['title'])}</b> — {lc.esc(i['creator'])}｜{lc.esc(ml.fmt_duration(i.get('duration')))}"
+                    f"｜{lc.esc(i['license_label'])}（{duty}）<br><small>{lc.esc(i.get('note', ''))}｜"
+                    f"<a href=\"{lc.esc(i['page'])}\">來源頁</a>｜id {lc.esc(tid(i)[:10])}"
+                    + (f"｜{lc.esc(', '.join(i['keywords'][:6]))}" if i.get("keywords") else "")
+                    + "</small></div></div>")
+    page = ("<!DOCTYPE html><html lang=zh-Hant><meta charset=utf-8><title>常用配樂庫</title>"
+            "<style>body{font-family:sans-serif;max-width:960px;margin:2em auto;padding:0 1em}"
+            ".r{display:flex;gap:1em;align-items:center;margin:.6em 0}audio{width:300px;flex:none}</style>"
+            f"<h1>常用配樂庫（{len(items)} 首）</h1><p>授權只收 CC0、公眾領域標示、CC BY；標「要署名」的曲子，"
+            "用在影片時把 <code>media_kit.py bgmlib credits &lt;id&gt;</code> 印出的署名句放進片尾或說明欄。</p>"
+            + "".join(rows) + "</html>")
+    out = r / "index.html"
+    out.write_text(page, encoding="utf-8")
+    print(out)
+    return lc.EXIT_OK
+
+
+def cmd_planpage(a, home: Path) -> int:
+    """The pending plan as a page with the tracks streamed from their source, so the person can listen first."""
+    plan = root(home) / ".plan.json"
+    if not plan.exists():
+        print("沒有待確認的計畫：先跑 build 或 add")
+        return lc.EXIT_FAIL
+    data = json.loads(plan.read_text(encoding="utf-8"))
+    items, code = data.get("items") or [], data.get("code", "")
+    rows, last = [], None
+    for n, i in enumerate(items, 1):
+        if i["category"] != last:
+            rows.append(f"<h2>{lc.esc(i['category'])}</h2>")
+            last = i["category"]
+        duty = "要署名" if i["credit_required"] else "不必署名"
+        rows.append(f"<div class=r><audio controls preload=none src=\"{lc.esc(i['source_url'])}\"></audio><div>"
+                    f"<b>{n}. {lc.esc(i['title'])}</b> — {lc.esc(i['creator'])}｜{lc.esc(ml.fmt_duration(i['duration']))}"
+                    f"｜{lc.esc(lc.fmt_mb(i['size']))}｜{lc.esc(i['license_label'])}（{duty}）<br><small>"
+                    f"{lc.esc(i.get('note', ''))}｜<a href=\"{lc.esc(i['page'])}\">來源頁</a></small></div></div>")
+    total = sum(i.get("size") or 0 for i in items)
+    out = root(home) / "plan.html"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("<!DOCTYPE html><html lang=zh-Hant><meta charset=utf-8><meta name=viewport "
+                   "content=\"width=device-width,initial-scale=1\"><title>配樂下載計畫</title>"
+                   "<style>body{font-family:sans-serif;max-width:960px;margin:1.5em auto;padding:0 1em}"
+                   ".r{display:flex;flex-wrap:wrap;gap:.8em;align-items:center;margin:.6em 0}audio{width:300px}</style>"
+                   f"<h1>配樂下載計畫（{len(items)} 首，約 {lc.esc(lc.fmt_mb(total))}）</h1>"
+                   f"<p>還沒下載；按播放直接從來源試聽。計畫碼 <code>{lc.esc(code)}</code></p>"
+                   + "".join(rows) + "</html>", encoding="utf-8")
+    print(out)
+    return lc.EXIT_OK
+
+
+def cmd_remove(a, home: Path) -> int:
+    mpath = manifest_path(a.manifest)
+    items = lc.load_list(mpath)
+    hit = hits(items, a.id)
+    if len(hit) != 1:
+        print(f"配樂庫裡{'沒有' if not hit else '有不只一首開頭是'} {a.id}")
+        return lc.EXIT_FAIL
+    i = hit[0]
+    if not a.yes:
+        print(f"會移除：[{i['category']}] {i['title']} — {i['creator']}；確認後加 --yes。")
+        return lc.EXIT_PLAN
+    lc.save_json(mpath, [x for x in items if x is not i])
+    if a.reject:
+        rows = lc.load_list(rejected_path(mpath)) if rejected_path(mpath).exists() else []
+        rows.append({"id": tid(i), "title": i["title"], "category": i["category"], "reason": a.reason or "",
+                     "date": lc.today()})
+        lc.save_json(rejected_path(mpath), rows)
+    local = root(home) / i["file"]
+    if local.exists():
+        local.unlink()        # a per-machine copy; the track stays at its source
+    print(f"已移除 {i['title']}")
+    return lc.EXIT_OK
+
+
+# ---------------------------------------------------------------- Freesound top downloads
+
+def norm(text: str) -> str:
+    return re.sub(r"[_\W]+", " ", text or "").strip().lower()
+
+
+def fs_licence(text: str | None) -> tuple[str, str] | None:
+    """(code, version) for CC0 or CC BY; None for anything else (NC, Sampling+, unknown)."""
+    t = (text or "").strip()
+    if t == "Creative Commons 0":
+        return "cc0", "1.0"
+    got = ml.parse_cc_url(t)
+    return got if got and got[0] in ("cc0", "by") else None
+
+
+def mood(name: str, tags: list[str]) -> str:
+    for text in (norm(re.sub(r"\.[A-Za-z0-9]{2,4}$", "", name)), norm(" ".join(tags))):
+        for cat, rx in MOOD_RX:
+            if rx.search(text):
+                return cat
+    return OTHER
+
+
+def keywords(tags: list[str], limit: int = 10) -> list[str]:
+    out: list[str] = []
+    for t in tags:
+        t = norm(str(t))
+        if not t or t in GENERIC_TAGS or TECH_TAG.match(t) or len(t) < 3 or len(t) > 24 or t in out:
+            continue
+        out.append(t)
+    out.sort(key=lambda w: 0 if any(rx.search(w) for _, rx in MOOD_RX) else 1)   # mood and genre words first
+    return out[:limit]
+
+
+SPEED_TAGS = {"speed_high": "fast", "speed_low": "slow", "speed_medium": ""}   # Jamendo tempo tags
+
+
+def ov_keywords(rec: dict) -> list[str]:
+    """Keywords for an Openverse track: the source site's genres first, then its tags; tempo tags read fast / slow."""
+    words = []
+    for t in list(rec.get("genres") or []) + list(rec.get("tags") or []):
+        t = SPEED_TAGS.get(str(t).lower(), t)
+        if t:
+            words.append(t)
+    return keywords(words, limit=12)
+
+
+def top_reason(r: dict, have: set, bad: set) -> str:
+    """Why a top-downloaded track is left out, or "" when it is taken."""
+    name, tags = str(r.get("name", "")), [str(t) for t in (r.get("tags") or [])]
+    sid = f"fs{r.get('id')}"
+    if not fs_licence(r.get("license")):
+        return "授權不是 CC0 或 CC BY"
+    if r.get("is_explicit") or fs.TOP_BLOCK.search(norm(f"{name} {' '.join(tags)}")):
+        return "限制級或粗話"
+    if NOT_MUSIC.search(norm(name)) or NOT_MUSIC_TAGS & {norm(t) for t in tags}:
+        return "其實是音效或單音取樣"
+    if sid in have:
+        return "已在配樂庫"
+    if sid in bad:
+        return "在淘汰清單"
+    if not fs.preview_url(r):
+        return "沒有預覽檔"
+    return ""
+
+
+def fs_item(r: dict) -> dict:
+    sid = str(r["id"])
+    code, ver = fs_licence(r.get("license"))
+    title = re.sub(r"\.(wav|mp3|aiff?|flac|ogg|m4a)$", "", str(r.get("name", "")).strip(), flags=re.I) or f"freesound {sid}"
+    tags = [str(t) for t in (r.get("tags") or [])]
+    cat = lc.safe_category(mood(title, tags))
+    user = str(r.get("username", ""))
+    lurl = ml.canonical_licence_url(code, ver)
+    label = ml.licence_label({"license": code, "license_version": ver, "license_url": lurl})
+    page = f"https://freesound.org/s/{sid}/"
+    url = fs.preview_url(r)
+    downloads = int(r.get("num_downloads") or 0)
+    return {"category": cat, "file": f"{cat}/{lc.slug(title)}_fs{sid}.mp3", "freesound_id": sid, "title": title,
+            "creator": user, "creator_url": f"https://freesound.org/people/{urllib.parse.quote(user)}/",
+            "license": code, "license_version": ver, "license_url": lurl, "license_label": label,
+            "credit_required": ml.LICENCES[code]["credit"],
+            "attribution": f'"{title}" by {user} ({page}) is licensed under {label}. '
+                           f"To view a copy of this license, visit {lurl}",
+            "page": page, "provider": "freesound", "duration": round(float(r.get("duration") or 0), 2),
+            "source_url": url, "hosts": sorted({lc.host_of(url)} | set(fs.PREVIEW_HOSTS)),
+            "keywords": keywords(tags), "downloads": downloads, "note": f"Freesound 熱門配樂（下載 {downloads} 次）",
+            "query": "freesound top downloads"}
+
+
+def ranked_music(key: str, count: int, min_secs: float, max_secs: float) -> list[dict]:
+    filt = f'license:{FS_LICENCES} category:"Music" duration:[{min_secs:g} TO {max_secs:g}]'
+    ranked, seen, page = [], set(), 1
+    while len(ranked) < count:
+        params = {"query": "", "filter": filt, "fields": FS_FIELDS, "sort": "downloads_desc", "page_size": 150,
+                  "page": page}
+        try:
+            data = fs.api_get("/search/", params, key)
+        except (fs.ApiError, FileNotFoundError) as e:
+            raise lc.LibError(f"Freesound：{e}") from None
+        new = [r for r in (data.get("results") or []) if isinstance(r, dict) and str(r.get("id")) not in seen]
+        if not new:
+            break
+        seen.update(str(r.get("id")) for r in new)
+        ranked.extend(new)
+        if not data.get("next"):
+            break
+        page += 1
+    return ranked[:count]
+
+
+def cmd_top(a, home: Path) -> int:
+    key = fs.need_key()
+    if not key:
+        return lc.EXIT_FAIL
+    mpath = manifest_path(a.manifest)
+    items = lc.load_list(mpath)
+    have, bad = {tid(i) for i in items}, rejected(mpath)
+    ranked = ranked_music(key, a.count, a.min_secs, a.max_secs)
+    take, skipped = [], Counter()
+    for r in ranked:
+        why = top_reason(r, have, bad)
+        if why:
+            skipped[why] += 1
+        else:
+            take.append(fs_item(r))
+    print(f"Freesound 音樂下載量前 {len(ranked)} 名（CC0／CC BY、{a.min_secs:g}–{a.max_secs:g} 秒）：會收 {len(take)} 首"
+          + ("；略過 " + "、".join(f"{k} {v}" for k, v in skipped.items()) if skipped else ""))
+    for c, n in Counter(i["category"] for i in take).most_common():
+        print(f"  {c}：{n} 首")
+    if take:
+        credit = sum(1 for i in take if i["credit_required"])
+        print(f"  下載量 {take[0]['downloads']}–{take[-1]['downloads']} 次；要署名（CC BY）{credit} 首")
+    listing = root(home) / "top-plan.txt"
+    listing.parent.mkdir(parents=True, exist_ok=True)
+    listing.write_text("".join(f"{i['category']}｜{i['title']}｜{i['creator']}｜{i['license_label']}｜"
+                               f"{ml.fmt_duration(i['duration'])}｜下載 {i['downloads']}｜{', '.join(i['keywords'])}\n"
+                               for i in take), encoding="utf-8")
+    print(f"完整清單：{listing}")
+    if not a.yes:
+        print("使用者同意後加 --yes 下載。")
+        return lc.EXIT_PLAN if take else lc.EXIT_OK
+    failed = 0
+    for n, item in enumerate(take, 1):
+        try:
+            size, digest = download(item, root(home) / item["file"], None)
+        except lc.LibError as e:
+            print(f"✗ {item['title']}：{e}")
+            failed += 1
+            continue
+        item.update(bytes=size, sha256=digest, added=lc.today())
+        items.append(item)
+        if n % 25 == 0:
+            lc.save_json(mpath, items)
+            print(f"  已處理 {n}／{len(take)}")
+    lc.save_json(mpath, items)
+    write_keywords(mpath, items)
+    print(f"完成：配樂庫共 {len(items)} 首；失敗 {failed}。")
+    return lc.EXIT_FAIL if failed else lc.EXIT_OK
+
+
+def keyword_summary(items: list[dict]) -> dict:
+    by: dict[str, list[dict]] = {}
+    for i in items:
+        by.setdefault(i["category"], []).append(i)
+    out = {}
+    for cat, rows in sorted(by.items()):
+        count = Counter(k for i in rows for k in (i.get("keywords") or []))
+        top = [k for k, _ in count.most_common(15)]
+        out[cat] = {"tracks": len(rows), "keywords": top, "openverse_query": " ".join(top[:2])}
+    return out
+
+
+def write_keywords(mpath: Path, items: list[dict]) -> Path:
+    path = mpath.parent / "keywords.json"
+    lc.save_json(path, keyword_summary(items))
+    return path
+
+
+def cmd_import(a, home: Path) -> int:
+    mpath = manifest_path(a.manifest)
+    items = lc.load_list(mpath)
+    terms = lc.import_terms(a.licence, KIND, a.credit)
+    url = lc.page_url(a.source_url)
+    src = Path(a.file).expanduser()
+    if not src.is_file():
+        raise lc.LibError(f"找不到檔案：{src}")
+    if src.stat().st_size > MAX_BYTES:
+        raise lc.LibError(f"檔案超過 {lc.fmt_mb(MAX_BYTES)}，不收")
+    digest = lc.sha256_file(src)
+    same = next((i for i in items if i.get("sha256") == digest), None)
+    if same:
+        print(f"這個檔已經在配樂庫（{tid(same)}：{same['title']}）。")
+        return lc.EXIT_OK
+    problem = audio_check(None)(src)
+    if problem:
+        raise lc.LibError(problem)
+    title = (a.title or src.stem).strip()
+    category = lc.safe_category(a.category)
+    iid = lc.import_id(digest)
+    kw = [w for w in (norm(x) for x in (a.keywords or "").split(",")) if w]
+    entry = {"category": category, "file": f"{category}/{lc.slug(title)}_{iid}{src.suffix.lower() or '.mp3'}",
+             "import_id": iid, "title": title, "creator": (a.creator or "").strip(), "creator_url": "",
+             "license": terms["code"], "license_version": "", "license_url": "", "license_label": terms["label"],
+             "credit_required": terms["credit_required"],
+             "attribution": lc.import_attribution(title, a.creator, url, terms, a.attribution), "page": url,
+             "provider": lc.host_of(url), "duration": ml.probe(src).get("duration"), "source_url": "", "hosts": [],
+             "keywords": kw, "note": a.note or "", "query": "import", "imported": True,
+             "bytes": src.stat().st_size, "sha256": digest}
+    print(f"[{category}] {title} — {entry['creator'] or '（作者未填）'}｜{terms['label']}"
+          f"（{'要署名' if terms['credit_required'] else '不必署名'}）｜{ml.fmt_duration(entry['duration'])}｜"
+          f"{lc.fmt_mb(entry['bytes'])}\n    來源頁：{url}\n    署名句：{entry['attribution']}\n    編號：{iid}")
+    if not a.yes:
+        print("確認後加 --yes：檔案複製到雲端硬碟的匯入資料夾與本機配樂庫，記進清單。")
+        return lc.EXIT_PLAN
+    lc.import_copy(src, entry["file"], kind=KIND, manifest=mpath, lib_root=root(home))
+    entry["added"] = lc.today()
+    items.append(entry)
+    lc.save_json(mpath, items)
+    write_keywords(mpath, items)
+    print(f"✓ 已匯入 {title}（{iid}）")
+    return lc.EXIT_OK
+
+
+def cmd_ovtags(a, home: Path) -> int:
+    """Fill keywords (genres and tags) for Openverse tracks saved without them: one search per stored query (the
+    search that found them, never a page loop), then one look-up for each track those searches no longer return."""
+    mpath = manifest_path(a.manifest)
+    items = lc.load_list(mpath)
+    todo = [i for i in items if i.get("openverse_id") and not i.get("keywords")]
+    queries = sorted({i["query"] for i in todo if i.get("query")})
+    print(f"Openverse 曲子沒有關鍵字的：{len(todo)} 首；每個原本的搜尋字搜一次，共 {len(queries)} 次，搜不到的再逐首查。")
+    if not todo:
+        return lc.EXIT_OK
+    if not a.yes:
+        print("確認後加 --yes：只把 Openverse 的曲風與標籤寫進清單，不下載任何檔案。")
+        return lc.EXIT_PLAN
+    by_id = {i["openverse_id"]: i for i in todo}
+    calls = filled = 0
+    stopped = False
+
+    def take(rec: dict) -> None:
+        nonlocal filled
+        i = by_id.get(rec["id"])
+        if i is not None and not i.get("keywords"):
+            kw = ov_keywords(rec)
+            if kw:
+                i["keywords"] = kw
+                filled += 1
+
+    for q in queries:
+        try:
+            found = search(q, None, None)
+        except lc.LibError as e:
+            print(f"✗ 「{q}」：{e}")
+            stopped = "429" in str(e)
+            if stopped:
+                break
+            continue
+        calls += 1
+        for rec in found:
+            take(rec)
+        time.sleep(a.pause)
+    left = [i for i in todo if not i.get("keywords")]
+    for i in ([] if stopped else left[: a.max_lookups]):
+        try:
+            rec = one(i["openverse_id"])
+        except lc.LibError as e:
+            print(f"  ✗ {i['title']}：{e}")
+            if "429" in str(e):
+                break
+            continue
+        calls += 1
+        take(rec)
+        time.sleep(a.pause)
+    lc.save_json(mpath, items)
+    write_keywords(mpath, items)
+    still = sum(1 for i in todo if not i.get("keywords"))
+    print(f"完成：{filled} 首補上關鍵字；查了 Openverse {calls} 次；仍沒有關鍵字 {still} 首（來源沒給曲風與標籤，或這次查不到）。")
+    return lc.EXIT_OK
+
+
+def drop_empty_dirs(home: Path) -> None:
+    for d in sorted(root(home).iterdir()) if root(home).exists() else []:
+        if d.is_dir() and not any(d.iterdir()):
+            d.rmdir()                                  # an emptied category folder on this machine
+
+
+def cmd_move(a, home: Path) -> int:
+    """File one track under another category by hand (its file moves on this machine) and lock it there, so
+    reclassify never moves it back. For a track the rules get wrong (a title word that means something else)."""
+    mpath = manifest_path(a.manifest)
+    items = lc.load_list(mpath)
+    hit = [i for i in items if tid(i) == a.id]
+    if not hit:
+        print(f"配樂庫裡沒有 {a.id}")
+        return lc.EXIT_FAIL
+    i, new = hit[0], lc.safe_category(a.category)
+    known = [c for c, _ in MOODS] + [OTHER]
+    if new not in known:
+        print(f"沒有「{new}」這個類別；配樂庫的類別：{'、'.join(known)}")
+        return lc.EXIT_FAIL
+    if not a.yes:
+        print(f"會把〈{i['title']}〉從「{i['category']}」移到「{new}」並鎖定（之後 reclassify 不再動它）；確認後加 --yes。")
+        return lc.EXIT_PLAN
+    dest_rel = f"{new}/{Path(i['file']).name}"
+    src, dest = root(home) / i["file"], root(home) / dest_rel
+    if src.exists() and src != dest:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(src, dest)
+    i["category"], i["file"], i["category_locked"] = new, dest_rel, True
+    lc.save_json(mpath, items)
+    write_keywords(mpath, items)
+    drop_empty_dirs(home)
+    print(f"完成：〈{i['title']}〉現在在「{new}」，已鎖定；其他電腦跑 bgmlib sync 會照新位置重抓。")
+    return lc.EXIT_OK
+
+
+def cmd_reclassify(a, home: Path) -> int:
+    """File every Freesound track again under the current MOODS rules (its title and stored keywords); Openverse
+    rows and imports keep the category they were given. Lists the moves without --yes."""
+    mpath = manifest_path(a.manifest)
+    items = lc.load_list(mpath)
+    moves = [(i, lc.safe_category(mood(i["title"], i.get("keywords") or []))) for i in items
+             if i.get("freesound_id") and not i.get("category_locked")]      # a track filed by hand (move) stays
+    # the stored keywords are fewer than the tags the track was first filed by: never drop a track into OTHER
+    moves = [(i, new) for i, new in moves if new != i["category"] and new != OTHER]
+    for (old, new), n in Counter((i["category"], new) for i, new in moves).most_common():
+        print(f"  {old} → {new}：{n} 首")
+    print(f"重新分類：{len(moves)} 首要換類別（Freesound 曲子共 {sum(1 for i in items if i.get('freesound_id'))} 首）")
+    if not a.yes:
+        print("確認後加 --yes：搬本機檔案到新類別的資料夾，更新清單。")
+        return lc.EXIT_PLAN if moves else lc.EXIT_OK
+    for i, new in moves:
+        dest_rel = f"{new}/{Path(i['file']).name}"
+        src, dest = root(home) / i["file"], root(home) / dest_rel
+        if src.exists():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(src, dest)
+        i["category"], i["file"] = new, dest_rel
+    lc.save_json(mpath, items)
+    write_keywords(mpath, items)
+    for d in sorted(root(home).iterdir()) if root(home).exists() else []:
+        if d.is_dir() and not any(d.iterdir()):
+            d.rmdir()                                  # an emptied category folder on this machine
+    print(f"完成：{len(moves)} 首換了類別；其他電腦跑 bgmlib sync 會照新位置重抓。")
+    return lc.EXIT_OK
+
+
+def cmd_keywords(a, home: Path) -> int:
+    mpath = manifest_path(a.manifest)
+    summary = keyword_summary(lc.load_list(mpath))
+    path = write_keywords(mpath, lc.load_list(mpath))
+    for cat, info in summary.items():
+        print(f"[{cat}] {info['tracks']} 首｜Openverse 查詢：{info['openverse_query'] or '（沒有關鍵字）'}\n"
+              f"    {', '.join(info['keywords'])}")
+    print(f"寫入 {path}")
+    if a.wishlist:
+        rows = [{"category": cat, "query": info["openverse_query"], "count": a.count, "min_secs": 60,
+                 "max_secs": 300, "note": "由配樂庫的分類關鍵字產生"}
+                for cat, info in summary.items() if cat != OTHER and info["openverse_query"]]
+        lc.save_json(Path(a.wishlist), rows)
+        print(f"Openverse 願望清單 {len(rows)} 列：{a.wishlist}（media_kit.py bgmlib build {a.wishlist}）")
+    return lc.EXIT_OK
+
+
+# ---------------------------------------------------------------- catalogue
+
+CATALOG_AFTER = {"apply", "top", "remove", "import", "reclassify", "ovtags", "move"}
+
+
+def write_catalog(mpath: Path) -> Path:
+    items = lc.load_list(mpath)
+    kw = keyword_summary(items)
+    return lc.write_catalog(
+        mpath.parent / "CATALOG.md", title="常用配樂庫完整清單", items=items,
+        intro=["影片、簡報、動畫要配樂時先查這份清單；技能本來就有固定來源（例如 `music search`）的照原本的來源找，"
+               "再和這份比對挑合適的。從 Freesound、Openverse 下載來用的曲子都收進配樂庫（規則見 `knowledge/影片素材庫.md`）。", "",
+               "- 找曲子：`media_kit.py bgmlib list <類別或英文關鍵字>`，會印出本機完整路徑；試聽頁是 "
+               "`<MEDIA_KIT_HOME>/bgm-library/index.html`（`bgmlib page` 重建）。",
+               "- 署名：授權欄寫「要署名」的曲子，用 `media_kit.py bgmlib credits <編號>` 印出署名句，放進片尾或說明欄。",
+               "- 本機檔案在 `<MEDIA_KIT_HOME>/bgm-library/` 加上「檔案」欄（預設 "
+               "`~/.local/share/agent-tools/media-asset-kit`，可用 `MEDIA_KIT_HOME` 或 `AGENT_DATA_HOME` 改）；"
+               "換電腦先跑 `media_kit.py bgmlib sync`。",
+               "- 擴充：`bgmlib top --count N`（Freesound 音樂下載量排行）；`bgmlib build`（Openverse，"
+               "查詢字可用 `bgmlib keywords --wishlist` 從本庫關鍵字產生，存在 `keywords.json`）。",
+               "- 可以擴充的來源（各技能原本會去的地方）：Openverse、Freesound（可直接收進庫）；YouTube Audio Library、"
+               "Pixabay Music、Uppbeat、Epidemic Sound、Artlist、Musicbed（要自己登入下載；付費訂閱的不收，其餘下載後用 `bgmlib import` 收）。授權、取得方式與"
+               "哪些技能在用，見 `knowledge/影片素材庫.md`〈擴充來源〉。",
+               "- 清單很長：用搜尋找類別或關鍵字，不要整份讀進對話。"],
+        columns=[("編號", tid), ("曲名", lambda i: i.get("title", "")), ("作者", lambda i: i.get("creator", "")),
+                 ("長度", lambda i: ml.fmt_duration(i.get("duration"))),
+                 ("授權", lambda i: f"{i.get('license_label', '?')}（{'要署名' if i.get('credit_required') else '不必署名'}）"),
+                 ("關鍵字", lambda i: ", ".join((i.get("keywords") or [])[:6]) or i.get("note", "")),
+                 ("檔案", lambda i: i["file"])],
+        summary=[("常見關鍵字", lambda rows: ", ".join(kw.get(rows[0]["category"], {}).get("keywords", [])[:6])),
+                 ("要署名", lambda rows: sum(1 for i in rows if i.get("credit_required")))])
+
+
+def cmd_catalog(a, home: Path) -> int:
+    print(write_catalog(manifest_path(a.manifest)))
+    return lc.EXIT_OK
+
+
+def build_parser(prog: str | None) -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog=prog, description=__doc__.split("\n")[0])
+    ap.add_argument("--manifest", help="清單位置（預設 knowledge/bgm-library/manifest.json，或 MEDIA_KIT_BGM_MANIFEST）")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("search", help="在 Openverse 找 CC0／PDM／CC BY 的曲子（唯讀）")
+    p.add_argument("words", nargs="+")
+    p.add_argument("--min-secs", type=float)
+    p.add_argument("--max-secs", type=float)
+    p = sub.add_parser("add", help="列出加入一首的計畫（不下載）")
+    p.add_argument("id")
+    p.add_argument("--category", required=True)
+    p.add_argument("--note", default="")
+    p = sub.add_parser("build", help="照願望清單列出要補的曲子（不下載）")
+    p.add_argument("wishlist", nargs="?", help="預設是清單旁的 wishlist.json")
+    p = sub.add_parser("apply", help="照使用者同意的計畫碼下載")
+    p.add_argument("code")
+    p = sub.add_parser("list", help="列出配樂庫（可加關鍵字）")
+    p.add_argument("words", nargs="*")
+    p = sub.add_parser("credits", help="印出署名句")
+    p.add_argument("ids", nargs="+")
+    p = sub.add_parser("sync", help="下載這台還沒有的曲子；給編號就只下載那幾首（例：sync fs112071）")
+    p.add_argument("ids", nargs="*", help="只下載這些編號（CATALOG.md 的編號欄或 list 印的 id；Openverse 給前 6 碼以上即可）")
+    sub.add_parser("verify", help="檢查清單與本機檔案")
+    sub.add_parser("page", help="產生試聽頁 index.html")
+    sub.add_parser("planpage", help="把待確認的計畫做成試聽頁 plan.html（直接從來源播放）")
+    p = sub.add_parser("remove", help="從配樂庫移除一首（沒有 --yes 只列出）")
+    p.add_argument("id")
+    p.add_argument("--yes", action="store_true")
+    p.add_argument("--reject", action="store_true", help="同時記進淘汰清單 rejected.json，之後不再收")
+    p.add_argument("--reason", default="")
+    p = sub.add_parser("top", help="Freesound 音樂分類下載量最高的 CC0／CC BY 曲子（沒有 --yes 只列出）")
+    p.add_argument("--count", type=int, default=300, help="看下載量前幾名（預設 300）")
+    p.add_argument("--min-secs", type=float, default=30)
+    p.add_argument("--max-secs", type=float, default=300)
+    p.add_argument("--yes", action="store_true")
+    sub.add_parser("catalog", help="重建 knowledge 裡的完整清單 CATALOG.md（改動配樂庫的指令跑完會自動重建）")
+    p = sub.add_parser("import", help="匯入自己下載的曲子（記授權與來源頁；沒有 --yes 只列出）")
+    p.add_argument("file")
+    p.add_argument("--category", required=True)
+    p.add_argument("--source-url", required=True, help="素材頁面網址")
+    p.add_argument("--licence", "--license", dest="licence", required=True,
+                   help="授權代碼：" + "、".join(k for k, v in lc.IMPORT_LICENCES.items() if "bgm" in v["kinds"]))
+    p.add_argument("--credit", choices=("yes", "no"), help="要不要署名（授權依頁面標示的才需要）")
+    p.add_argument("--title")
+    p.add_argument("--creator", default="")
+    p.add_argument("--attribution", help="頁面給的署名句；不給就照曲名、作者、網址、授權組一句")
+    p.add_argument("--keywords", default="", help="英文關鍵字，逗號分隔")
+    p.add_argument("--note", default="")
+    p.add_argument("--yes", action="store_true")
+    p = sub.add_parser("reclassify", help="照目前的分類規則重新歸類 Freesound 曲子（沒有 --yes 只列出）")
+    p.add_argument("--yes", action="store_true")
+    p = sub.add_parser("move", help="手動把一首換到別的類別並鎖定，reclassify 不再動它（沒有 --yes 只列出）")
+    p.add_argument("id")
+    p.add_argument("--category", required=True)
+    p.add_argument("--yes", action="store_true")
+    p = sub.add_parser("ovtags", help="替沒有關鍵字的 Openverse 曲子補上來源的曲風與標籤（沒有 --yes 只列出）")
+    p.add_argument("--yes", action="store_true")
+    p.add_argument("--pause", type=float, default=0.7, help="每次查詢之間等幾秒（預設 0.7，低於每分鐘 100 次）")
+    p.add_argument("--max-lookups", type=int, default=300, help="搜不到時最多逐首查幾首（預設 300）")
+    p = sub.add_parser("keywords", help="整理各類別的關鍵字到 keywords.json；--wishlist 另寫 Openverse 願望清單")
+    p.add_argument("--wishlist", help="寫出 build 用的願望清單路徑")
+    p.add_argument("--count", type=int, default=3, help="願望清單每類要幾首（預設 3）")
+    return ap
+
+
+def main(argv: list[str] | None = None, prog: str | None = None, home: Path | None = None) -> int:
+    a = build_parser(prog).parse_args(argv)
+    if home is None:
+        from media_kit import default_home
+        home = default_home()
+    try:
+        if a.cmd == "search":
+            return cmd_search(a)
+        rc = {"add": cmd_add, "build": cmd_build, "apply": cmd_apply, "list": cmd_list, "credits": cmd_credits,
+              "sync": cmd_sync, "verify": cmd_verify, "page": cmd_page, "planpage": cmd_planpage,
+              "remove": cmd_remove, "top": cmd_top, "keywords": cmd_keywords, "catalog": cmd_catalog,
+              "import": cmd_import, "reclassify": cmd_reclassify, "ovtags": cmd_ovtags,
+              "move": cmd_move}[a.cmd](a, home)
+        if a.cmd in CATALOG_AFTER and manifest_path(a.manifest).exists():
+            print(f"完整清單：{write_catalog(manifest_path(a.manifest))}")
+        return rc
+    except lc.Mismatch as e:
+        print(f"STOP：{e}")
+        return lc.EXIT_MISMATCH
+    except (lc.LibError, ValueError, KeyError) as e:
+        print(f"錯誤：{e}")
+        return lc.EXIT_FAIL
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_BGM_LIBRARY_PY_01066D0148
+
 # media-asset-kit/scripts/breeze_tts.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/breeze_tts.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/breeze_tts.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_BREEZE_TTS_PY_39C9305780'
@@ -2938,6 +4101,929 @@ def main() -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_BREEZYVOICE_TTS_PY_567CC9C4E6
+
+# media-asset-kit/scripts/broll_library.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/broll_library.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/broll_library.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_BROLL_LIBRARY_PY_F95A51549E'
+#!/usr/bin/env python3
+"""Personal everyday B-roll library (media-asset-kit skill): stock video clips from Pexels.
+
+The library has two halves:
+  - the curated list, knowledge/broll-library/manifest.json in the shared sync root (small, synced: the asset);
+  - the video files, $MEDIA_KIT_HOME/broll-library/<category>/pexels_<id>_<w>x<h>.mp4 with a .jpg thumbnail beside
+    each (per machine, rebuilt with sync).
+
+Subcommands (run through `media_kit.py brolllib ...`):
+  search  <words>          Pexels video search (read-only, needs the Pexels key)
+  add     <id> --category  plan one clip: picks the 1080p MP4, HEAD for size and host; prints the plan code
+  build   [wishlist.json]  plan the clips every wishlist row still lacks (one search per short row)
+  apply   <code>           download exactly the approved plan (no new searches), then add it to the list
+  list    [words]          the library: category, orientation, size, length, local file
+  credits <id>...          "Video by … on Pexels" lines for a description (credit is optional but kind)
+  sync                     download every listed clip this machine lacks (no key needed)
+  verify                   every listed clip: file and thumbnail present, sha256 as recorded, no duplicate id
+  page                     write index.html in the video folder to preview the whole library
+  remove  <id>             drop a clip from the list and its local files (plan without --yes); --reject <why> also
+                           puts it on knowledge/broll-library/rejected.json so build never picks it again
+  planpage                 the pending plan as plan.html, the clips streamed from Pexels, to look at before agreeing
+  reject  <id>... --reason put plan candidates that do not fit on rejected.json; build never picks them again
+
+While planning, each candidate's resolution is read from the file header with ffprobe (nothing is saved): Pexels
+sometimes serves 720p under a 1080p label, and such clips are skipped.
+
+Pexels licence: free to use, also commercially, credit not required; not allowed: selling unaltered copies,
+redistributing them on another stock site, or using identifiable people or brands in a way that suggests
+endorsement or shows them badly. The key is read from PEXELS_API_KEY or ~/.codex/secrets/pexels_api_key and is
+never printed. Clips are chosen at 1080 or more on the short side, the smallest such file (never 4K when a 1080p one exists); a video
+without one is skipped, and a file measured below 1080 after download is not kept.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.parse
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import library_common as lc  # noqa: E402
+
+SYNC_ROOT = HERE.parents[2]
+DEFAULT_MANIFEST = SYNC_ROOT / "knowledge" / "broll-library" / "manifest.json"
+API_BASE = "https://api.pexels.com"
+PEXELS_HOSTS = {"videos.pexels.com", "images.pexels.com"}
+AGENT = "media-asset-kit-brolllib/0.1"
+KIND = "broll"
+MAX_BYTES = 200_000_000
+TARGET_SHORT_SIDE = 1080
+LICENSE = "Pexels License"
+LICENSE_URL = "https://www.pexels.com/license/"
+LICENSE_NOTE = ("免費使用（含商用）、不必署名（建議在說明欄寫出處）；不可原封不動販售或上架到其他圖庫；"
+                "畫面中可辨識的人物或品牌不可用來暗示代言或做負面描繪")
+ORIENTATIONS = ("landscape", "portrait", "square")
+
+
+def manifest_path(arg: str | None = None) -> Path:
+    if arg:
+        return Path(arg).expanduser()
+    env = os.environ.get("MEDIA_KIT_BROLL_MANIFEST", "").strip()
+    return Path(env).expanduser() if env else DEFAULT_MANIFEST
+
+
+def root(home: Path) -> Path:
+    return home / "broll-library"
+
+
+def rejected_path(manifest: Path) -> Path:
+    return manifest.parent / "rejected.json"
+
+
+def rejected_ids(manifest: Path) -> set:
+    """Clips removed with --reject (for example Pexels serving 720p under a 1080p label): never planned again."""
+    return {r.get("pexels_id") for r in lc.load_list(rejected_path(manifest))} - {None}
+
+
+def vid(i: dict) -> str:
+    """A clip's id in this library: its Pexels number, or imp… for a file the person imported."""
+    return str(i.get("pexels_id") or i.get("import_id") or "")
+
+
+def licence_text(i: dict) -> str:
+    if not i.get("import_id"):
+        return LICENSE
+    return f"{i.get('license_label', i.get('license', '?'))}（{'要署名' if i.get('credit_required') else '不必署名'}）"
+
+
+def entries(home: Path, manifest: Path | None = None) -> list[tuple[Path, dict]]:
+    r = root(home)
+    return [(r / i["file"], i) for i in lc.load_list(manifest or manifest_path())]
+
+
+# ---------------------------------------------------------------- Pexels
+
+def api_key() -> str | None:
+    env = os.environ.get("PEXELS_API_KEY", "").strip()
+    if env:
+        return env
+    f = Path.home() / ".codex" / "secrets" / "pexels_api_key"
+    if f.exists():
+        return f.read_text(encoding="utf-8").strip() or None
+    return None
+
+
+def need_key() -> str:
+    key = api_key()
+    if not key:
+        raise lc.LibError("找不到 Pexels 金鑰：存成 ~/.codex/secrets/pexels_api_key（權限 600）或設 PEXELS_API_KEY；"
+                          "sync、verify、page、list 不需要金鑰")
+    return key
+
+
+def api_base() -> str:
+    return os.environ.get("MEDIA_KIT_PEXELS_BASE", "").strip().rstrip("/") or API_BASE
+
+
+def allowed_hosts() -> set[str]:
+    # a test or mirror server set through MEDIA_KIT_PEXELS_BASE serves its own files
+    return PEXELS_HOSTS | ({lc.host_of(api_base())} if api_base() != API_BASE else set())
+
+
+def api(path: str, params: dict) -> dict:
+    url = f"{api_base()}{path}" + (f"?{urllib.parse.urlencode(params)}" if params else "")
+    data = lc.api_json(url, AGENT, headers={"Authorization": need_key()}, what="Pexels ")
+    if not isinstance(data, dict):
+        raise lc.LibError("Pexels 的回應格式不對")
+    return data
+
+
+def pick_file(video: dict, orientation: str) -> dict | None:
+    """The MP4 whose short side is 1080 (else the largest under it, else the smallest above), in the asked
+    orientation; None when there is none."""
+    files = []
+    for f in video.get("video_files") or []:
+        if not isinstance(f, dict) or f.get("file_type") != "video/mp4" or not f.get("link"):
+            continue
+        w, h = f.get("width"), f.get("height")
+        if not isinstance(w, int) or not isinstance(h, int) or w <= 0 or h <= 0:
+            continue
+        if (orientation == "landscape" and w <= h) or (orientation == "portrait" and h <= w):
+            continue
+        if lc.host_of(f["link"]) not in allowed_hosts():
+            continue
+        files.append(f)
+    if not files:
+        return None
+    short = lambda f: min(f["width"], f["height"])  # noqa: E731
+    # at least 1080 on the short side (a 2048x968 cinema crop or a 720p file cannot fill a 1080p frame), and the
+    # smallest such file so 4K is never taken; a video without one is not offered (2026-12-19: 13 of 516 slipped in)
+    enough = [f for f in files if short(f) >= TARGET_SHORT_SIDE]
+    if not enough:
+        return None
+    return min(enough, key=lambda f: (short(f), -(f.get("fps") or 0)))
+
+
+def candidate(video: dict, orientation: str, min_secs: float | None, max_secs: float | None) -> tuple[dict | None, str]:
+    if not isinstance(video, dict) or not isinstance(video.get("id"), int):
+        return None, "紀錄格式不對"
+    d = video.get("duration")
+    if not isinstance(d, (int, float)) or (min_secs is not None and d < min_secs) or (
+            max_secs is not None and d > max_secs):
+        return None, "長度不符或未知"
+    f = pick_file(video, orientation)
+    if not f:
+        return None, f"沒有 {orientation} 的 MP4 檔"
+    thumb = video.get("image") if isinstance(video.get("image"), str) else ""
+    if thumb and lc.host_of(thumb) not in allowed_hosts():
+        thumb = ""
+    user = video.get("user") if isinstance(video.get("user"), dict) else {}
+    return {"id": video["id"], "duration": d, "page": str(video.get("url") or ""), "thumb_url": thumb,
+            "creator": str(user.get("name") or "（作者不明）"), "creator_url": str(user.get("url") or ""),
+            "file_url": f["link"], "width": f["width"], "height": f["height"], "fps": f.get("fps"),
+            "orientation": orientation}, ""
+
+
+def search(words: str, orientation: str, min_secs: float | None, max_secs: float | None,
+           per_page: int = 15) -> list[dict]:
+    data = api("/videos/search", {"query": words, "orientation": orientation, "per_page": per_page, "page": 1})
+    out = []
+    for v in data.get("videos") or []:
+        c, _ = candidate(v, orientation, min_secs, max_secs)
+        if c:
+            out.append(c)
+    return out
+
+
+def one(video_id: str, orientation: str) -> dict:
+    if not str(video_id).isdigit():
+        raise lc.LibError(f"Pexels 影片編號要是數字：{video_id}")
+    try:
+        v = api(f"/videos/videos/{video_id}", {})
+    except FileNotFoundError:
+        raise lc.LibError(f"Pexels 沒有編號 {video_id} 的影片") from None
+    c, why = candidate(v, orientation, None, None)
+    if not c:
+        raise lc.LibError(f"{video_id} 不能收：{why}")
+    return c
+
+
+def describe(c: dict) -> str:
+    return (f"{c['id']}｜{c['width']}x{c['height']}｜{c['duration']} 秒｜{c['creator']}")
+
+
+# ---------------------------------------------------------------- plans
+
+def plan_item(c: dict, category: str, note: str, query: str) -> dict:
+    info = lc.head(c["file_url"], AGENT, allowed=allowed_hosts())
+    if info["type"] and not info["type"].startswith(("video/", "application/octet-stream", "binary/")):
+        raise lc.LibError(f"{c['id']} 的檔案網址回的是 {info['type']}，不是影片")
+    # read the resolution from the file header (ffprobe streams a little of it, nothing is saved): Pexels sometimes
+    # serves 720p under a 1080p label (2026-12-19, 4 of 34)
+    real = probe_size(info["final_url"])
+    if real and real != (c["width"], c["height"]):
+        raise lc.LibError(f"Pexels 標 {c['width']}x{c['height']}，實際是 {real[0]}x{real[1]}，跳過")
+    # no size in the name: Pexels sometimes serves 720p under a 1080p label (2026-12-19, 4 of 34), and apply
+    # records the size measured from the file
+    stem = f"pexels_{c['id']}"
+    return {"category": category, "file": f"{category}/{stem}.mp4",
+            "thumb": f"{category}/{stem}.jpg" if c["thumb_url"] else "", "pexels_id": c["id"],
+            "orientation": c["orientation"], "width": c["width"], "height": c["height"], "fps": c["fps"],
+            "duration": c["duration"], "creator": c["creator"], "creator_url": c["creator_url"], "page": c["page"],
+            "source_url": c["file_url"], "thumb_url": c["thumb_url"], "hosts": info["hosts"], "size": info["size"],
+            "license": LICENSE, "license_url": LICENSE_URL, "note": note, "query": query}
+
+
+def show_plan(items: list[dict], code: str) -> None:
+    total = sum(i["size"] or 0 for i in items)
+    for n, i in enumerate(items, 1):
+        print(f"{n:2}. [{i['category']}｜{'直式' if i['orientation'] == 'portrait' else '橫式'}] "
+              f"{i['width']}x{i['height']}｜{i['duration']} 秒｜{lc.fmt_mb(i['size'])}｜{i['creator']}")
+        print(f"    {i['page'] or '（沒有來源頁）'}")
+    print(f"共 {len(items)} 段，約 {lc.fmt_mb(total)}；授權 {LICENSE}：{LICENSE_NOTE}。")
+    print("把這份清單給使用者看；同意後跑：media_kit.py brolllib apply " + code)
+    print(f"PLAN {code}")
+
+
+# ---------------------------------------------------------------- commands
+
+def cmd_search(a) -> int:
+    found = search(" ".join(a.words), a.orientation, a.min_secs, a.max_secs)
+    have = {i.get("pexels_id") for i in lc.load_list(manifest_path(a.manifest))} - {None}
+    bad = rejected_ids(manifest_path(a.manifest))
+    for n, c in enumerate(found, 1):
+        mark = "（已在 B-roll 庫）" if c["id"] in have else "（淘汰過）" if c["id"] in bad else ""
+        print(f"{n:2}. {describe(c)}{mark}\n    {c['page']}")
+    if not found:
+        print("找不到符合的影片：換英文關鍵字、換方向或放寬長度。")
+    return lc.EXIT_OK if found else lc.EXIT_FAIL
+
+
+def cmd_add(a, home: Path) -> int:
+    items = lc.load_list(manifest_path(a.manifest))
+    if any(str(i.get("pexels_id")) == str(a.id) for i in items):
+        print(f"{a.id} 已經在 B-roll 庫裡。")
+        return lc.EXIT_OK
+    if a.id.isdigit() and int(a.id) in rejected_ids(manifest_path(a.manifest)):
+        print(f"{a.id} 在淘汰清單 rejected.json 裡；真的要收，先把它從那份清單拿掉。")
+        return lc.EXIT_FAIL
+    item = plan_item(one(a.id, a.orientation), lc.safe_category(a.category), a.note, "")
+    code = lc.write_plan(root(home) / ".plan.json", KIND, [item])
+    show_plan([item], code)
+    return lc.EXIT_PLAN
+
+
+def search_mixed(words: str, min_secs: float | None, max_secs: float | None, per_page: int = 80) -> dict:
+    """One search without an orientation filter, split into landscape and portrait candidates: half the API calls
+    of one search per orientation (Pexels allows about 200 requests an hour)."""
+    data = api("/videos/search", {"query": words, "per_page": per_page, "page": 1})
+    out = {o: [] for o in ORIENTATIONS}
+    for v in data.get("videos") or []:
+        for o in ("landscape", "portrait"):
+            c, _ = candidate(v, o, min_secs, max_secs)
+            if c:
+                out[o].append(c)
+    return out
+
+
+def cmd_build(a, home: Path) -> int:
+    mpath = manifest_path(a.manifest)
+    rows = lc.load_list(Path(a.wishlist) if a.wishlist else mpath.parent / "wishlist.json")
+    items = lc.load_list(mpath)
+    bad = rejected_ids(mpath)
+    planned, failed = [], 0
+    groups: dict = {}
+    for row in rows:
+        category = lc.safe_category(row["category"])
+        orientation = row.get("orientation", "landscape")
+        if orientation not in ORIENTATIONS:
+            raise lc.LibError(f"{category} 的 orientation 要是 {'、'.join(ORIENTATIONS)}")
+        groups.setdefault((category, row["query"]), []).append(row)
+    limited = False
+    for (category, query), grp in groups.items():
+        needs = {}
+        for row in grp:
+            o = row.get("orientation", "landscape")
+            needs[o] = needs.get(o, 0) + int(row.get("count", 1)) - sum(
+                1 for i in items if i["category"] == category and i["orientation"] == o)
+        needs = {o: n for o, n in needs.items() if n > 0}
+        if not needs:
+            continue
+        lo, hi = grp[0].get("min_secs"), grp[0].get("max_secs")
+        try:
+            pool = search_mixed(query, lo, hi) if len(needs) > 1 or "square" not in needs else {}
+        except lc.LibError as e:
+            print(f"✗ {category}：{e}")
+            failed += 1
+            limited = "429" in str(e)
+            if limited:
+                break
+            continue
+        for o, need in needs.items():
+            got = 0
+            for attempt in (0, 1):
+                found = pool.get(o, []) if attempt == 0 else None
+                if attempt == 1:
+                    if got >= need:
+                        break
+                    try:               # the mixed results held too few in this orientation: ask for it directly
+                        found = search(query, o, lo, hi, per_page=30)
+                    except lc.LibError as e:
+                        print(f"✗ {category}（{o}）：{e}")
+                        limited = "429" in str(e)
+                        break
+                taken = ({i.get("pexels_id") for i in items} - {None}) | {p["pexels_id"] for p in planned} | bad
+                note = next((r.get("note", "") for r in grp if r.get("orientation", "landscape") == o), "")
+                for c in found:
+                    if got >= need:
+                        break
+                    if c["id"] in taken:
+                        continue
+                    try:
+                        planned.append(plan_item(c, category, note, query))
+                        taken.add(c["id"])
+                        got += 1
+                    except lc.LibError as e:
+                        print(f"  跳過 {c['id']}：{e}")
+            if got < need:
+                print(f"✗ {category}（{o}）：「{query}」只找到 {got}／{need} 段")
+                failed += 1
+            if limited:
+                break
+        if limited:
+            break
+    if limited:
+        print("Pexels 限流，後面的類別先不查；過一小時再跑 build（已列出的照常可以 apply）。")
+    if not planned:
+        print("沒有要補的影片。" if not failed else "這次沒有列出任何影片。")
+        return lc.EXIT_FAIL if failed else lc.EXIT_OK
+    show_plan(planned, lc.write_plan(root(home) / ".plan.json", KIND, planned))
+    return lc.EXIT_PLAN
+
+
+def probe_video(path: Path) -> tuple[bool | None, float | None, str]:
+    """(has a video stream, duration, message); None when there is no ffprobe."""
+    exe = shutil.which("ffprobe")
+    if not exe:
+        return None, None, "這台沒有 ffprobe，只看檔案結構"
+    run = subprocess.run([exe, "-v", "error", "-show_entries", "stream=codec_type:format=duration", "-of", "json",
+                          str(path)], capture_output=True, text=True, timeout=120)
+    if run.returncode != 0:
+        return False, None, "ffprobe 讀不了這個檔"
+    try:
+        data = json.loads(run.stdout or "{}")
+    except ValueError:
+        return False, None, "ffprobe 的輸出讀不懂"
+    has_video = any(s.get("codec_type") == "video" for s in data.get("streams", []) if isinstance(s, dict))
+    try:
+        dur = float((data.get("format") or {}).get("duration"))
+    except (TypeError, ValueError):
+        dur = None
+    return has_video, dur, "" if has_video else "ffprobe 找不到影像軌"
+
+
+def probe_size(path: Path) -> tuple[int, int] | None:
+    """Width and height of the first video stream, measured; None without ffprobe."""
+    exe = shutil.which("ffprobe")
+    if not exe:
+        return None
+    run = subprocess.run([exe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                          "-of", "csv=p=0", str(path)], capture_output=True, text=True, timeout=120)
+    try:
+        w, h = (int(x) for x in run.stdout.strip().split(",")[:2])
+        return w, h
+    except ValueError:
+        return None
+
+
+def video_check(expect_secs: float | None):
+    def check(path: Path) -> str | None:
+        with open(path, "rb") as f:
+            head = f.read(12)
+        if head[4:8] != b"ftyp":
+            return "下載到的不是 MP4 影片（可能是網頁或錯誤訊息）"
+        ok, dur, msg = probe_video(path)
+        if ok is False:
+            return msg
+        if expect_secs and dur and abs(dur - expect_secs) > max(2.0, 0.1 * expect_secs):
+            return f"長度 {dur:.1f} 秒和紀錄的 {expect_secs} 秒差太多，不收"
+        return None
+    return check
+
+
+def jpeg_check(path: Path) -> str | None:
+    with open(path, "rb") as f:
+        return None if f.read(3) == b"\xff\xd8\xff" else "縮圖不是 JPEG"
+
+
+def download(item: dict, home: Path, expect_bytes: int | None) -> tuple[int, str]:
+    r = root(home)
+    size, digest = lc.fetch(item["source_url"], r / item["file"], AGENT, allowed=set(item["hosts"]) & allowed_hosts(),
+                            max_bytes=MAX_BYTES, expect_bytes=expect_bytes, check=video_check(item.get("duration")))
+    if item.get("thumb") and item.get("thumb_url"):
+        try:
+            lc.fetch(item["thumb_url"], r / item["thumb"], AGENT, allowed=allowed_hosts(), max_bytes=5_000_000,
+                     check=jpeg_check)
+        except lc.LibError as e:
+            print(f"  ⚠ {item['pexels_id']} 縮圖沒抓到：{e}（影片照收，試看頁會沒有封面）")
+    return size, digest
+
+
+def cmd_apply(a, home: Path) -> int:
+    mpath = manifest_path(a.manifest)
+    planned = lc.read_plan(root(home) / ".plan.json", KIND, a.code)
+    items = lc.load_list(mpath)
+    have = {i.get("pexels_id") for i in items} - {None}
+    bad = rejected_ids(mpath)
+    failed = changed = skipped = 0
+    for p in planned:
+        if p["pexels_id"] in have:
+            continue
+        if p["pexels_id"] in bad:          # rejected after the plan was shown: the approval covers less, never more
+            skipped += 1
+            continue
+        try:
+            size, digest = download(p, home, p.get("size"))
+        except lc.Mismatch as e:
+            print(f"✗ {p['pexels_id']}：{e}")
+            changed += 1
+            continue
+        except lc.LibError as e:
+            print(f"✗ {p['pexels_id']}：{e}")
+            failed += 1
+            continue
+        entry = {k: v for k, v in p.items() if k != "size"}
+        entry.update(bytes=size, sha256=digest, added=lc.today())
+        real = probe_size(root(home) / p["file"])
+        note = ""
+        if real and min(real) < TARGET_SHORT_SIDE:
+            for rel in (p["file"], p.get("thumb")):
+                if rel and (root(home) / rel).exists():
+                    (root(home) / rel).unlink()
+            print(f"✗ {p['pexels_id']}：實際解析度 {real[0]}x{real[1]}，短邊不到 {TARGET_SHORT_SIDE}，不收")
+            failed += 1
+            continue
+        if real and real != (p["width"], p["height"]):
+            entry.update(width=real[0], height=real[1], declared=f"{p['width']}x{p['height']}")
+            note = f"；Pexels 標 {p['width']}x{p['height']}，實際是 {real[0]}x{real[1]}"
+        items.append(entry)
+        have.add(p["pexels_id"])
+        lc.save_json(mpath, items)          # after every clip, so a stop halfway keeps what is done
+        print(f"✓ [{p['category']}] pexels {p['pexels_id']}（{lc.fmt_mb(size)}{note}）")
+    print(f"完成：B-roll 庫共 {len(items)} 段；失敗 {failed}，和計畫不符 {changed}，已淘汰略過 {skipped}。")
+    if changed:
+        print("和計畫不符的影片沒有下載：重新跑 build 或 add，把新的計畫給使用者看。")
+        return lc.EXIT_MISMATCH
+    return lc.EXIT_FAIL if failed else lc.EXIT_OK
+
+
+ORIENT_WORDS = {"直式": "portrait", "直": "portrait", "豎式": "portrait", "vertical": "portrait", "portrait": "portrait",
+                "橫式": "landscape", "橫": "landscape", "horizontal": "landscape", "landscape": "landscape"}
+
+
+def match(i: dict, words: list[str]) -> bool:
+    """Every word must appear in the category, notes, search words, scene description or file name; an
+    orientation word (直式, vertical, 橫式…) filters by orientation instead."""
+    text = " ".join(str(i.get(k, "")) for k in ("category", "note", "query", "creator", "file")).lower()
+    text += " " + scene(i).lower()
+    for w in words:
+        want = ORIENT_WORDS.get(w.lower())
+        if want:
+            if i.get("orientation") != want:
+                return False
+        elif not lc.matches(w, text):
+            return False
+    return True
+
+
+def cmd_list(a, home: Path) -> int:
+    shown = 0
+    for path, i in entries(home, manifest_path(a.manifest)):
+        if a.words and not match(i, a.words):
+            continue
+        shown += 1
+        gone = "" if path.exists() else "（這台還沒下載：media_kit.py brolllib sync）"
+        print(f"[{i['category']}｜{'直式' if i['orientation'] == 'portrait' else '橫式'}] {i['width']}x{i['height']}｜"
+              f"{i['duration']} 秒｜{i.get('note', '')}\n    {path}{gone}\n"
+              f"    {'pexels ' if i.get('pexels_id') else ''}{vid(i)}｜{licence_text(i)}｜{i['page']}")
+    if not shown:
+        cats = [i["category"] for _, i in entries(home, manifest_path(a.manifest))]
+        print("B-roll 庫裡沒有符合的影片。" + lc.no_hit_hint(a.words, cats, "rain、coffee、typing"))
+    return lc.EXIT_OK if shown else lc.EXIT_FAIL
+
+
+def cmd_credits(a, home: Path) -> int:
+    items = {vid(i): i for i in lc.load_list(manifest_path(a.manifest))}
+    bad = 0
+    for key in a.ids:
+        i = items.get(str(key))
+        if not i:
+            print(f"✗ B-roll 庫裡沒有 {key}")
+            bad += 1
+            continue
+        if i.get("import_id"):
+            duty = "要署名，放片尾或說明欄" if i.get("credit_required") else "不必署名，建議仍寫出處"
+            print(f"{i.get('attribution') or i['page']}\n    （{duty}）")
+        else:
+            print(f"Video by {i['creator']} on Pexels: {i['page']}")
+    return lc.EXIT_FAIL if bad else lc.EXIT_OK
+
+
+def cmd_sync(a, home: Path) -> int:
+    got = failed = 0
+    rows, missing = entries(home, manifest_path(a.manifest)), []
+    if a.ids:                                     # only the named clips (another machine fetching what it needs)
+        rows, missing = lc.pick_ids(rows, a.ids, vid)
+        for m in missing:
+            print(f"✗ {m}")
+    for path, i in rows:
+        thumb = root(home) / i["thumb"] if i.get("thumb") else None
+        if path.exists() and lc.sha256_file(path) == i.get("sha256") and (thumb is None or thumb.exists()):
+            if a.ids:
+                print(f"已在本機：{vid(i)}\n    {path}")
+            continue
+        try:
+            if i.get("import_id"):
+                mpath = manifest_path(a.manifest)
+                lc.import_restore(i["file"], kind="broll", manifest=mpath, dest=path, sha256=i.get("sha256"))
+                if i.get("thumb"):
+                    lc.import_restore(i["thumb"], kind="broll", manifest=mpath, dest=root(home) / i["thumb"])
+            else:
+                download(i, home, i.get("bytes"))
+            got += 1
+            if a.ids:
+                print(f"✓ {vid(i)}\n    {path}")
+        except lc.LibError as e:
+            print(f"✗ {vid(i)}：{e}")
+            failed += 1
+    print(f"下載 {got} 段，失敗 {failed} 段；位置 {root(home)}")
+    return lc.EXIT_FAIL if failed or missing else lc.EXIT_OK
+
+
+def problems(home: Path, manifest: Path) -> list[str]:
+    out, seen = [], set()
+    for path, i in entries(home, manifest):
+        n = vid(i)
+        if n in seen:
+            out.append(f"{n}：編號重複")
+        seen.add(n)
+        if i.get("import_id"):
+            if i.get("license") not in lc.IMPORT_LICENCES:
+                out.append(f"{n}：匯入的授權 {i.get('license')} 不在可匯入的清單")
+            if i.get("credit_required") and not i.get("attribution"):
+                out.append(f"{n}：要署名卻沒有署名句")
+        elif i.get("license") != LICENSE:
+            out.append(f"{n}：授權欄位不是 {LICENSE}")
+        if not path.exists():
+            out.append(f"{n}：本機沒有檔案（media_kit.py brolllib sync）")
+        elif lc.sha256_file(path) != i.get("sha256"):
+            out.append(f"{n}：檔案內容和清單記的 sha256 不同")
+        else:
+            real = probe_size(path)
+            if real and real != (i.get("width"), i.get("height")):
+                out.append(f"{n}：實際解析度 {real[0]}x{real[1]}，清單記的是 {i.get('width')}x{i.get('height')}")
+        if i.get("thumb") and not (root(home) / i["thumb"]).exists():
+            out.append(f"{n}：本機沒有縮圖（media_kit.py brolllib sync）")
+    return out
+
+
+def cmd_verify(a, home: Path) -> int:
+    mpath = manifest_path(a.manifest)
+    items = lc.load_list(mpath)
+    bad = problems(home, mpath)
+    for p in bad:
+        print(f"✗ {p}")
+    cats = len({i["category"] for i in items})
+    total = sum(i.get("bytes") or 0 for i in items)
+    print(f"RESULT {'ok' if not bad else 'fail'} clips={len(items)} categories={cats} size={lc.fmt_mb(total)} "
+          f"problems={len(bad)}")
+    return lc.EXIT_FAIL if bad else lc.EXIT_OK
+
+
+def cmd_page(a, home: Path) -> int:
+    r = root(home)
+    items = lc.load_list(manifest_path(a.manifest))
+    r.mkdir(parents=True, exist_ok=True)
+    rows, last = [], None
+    for i in sorted(items, key=lambda x: (x["category"], x["orientation"], x["file"])):
+        if i["category"] != last:
+            if last is not None:
+                rows.append("</div>")
+            rows.append(f"<h2>{lc.esc(i['category'])}</h2><div class=g>")
+            last = i["category"]
+        poster = f" poster=\"{lc.esc(urllib.parse.quote(i['thumb']))}\"" if i.get("thumb") else ""
+        rows.append(f"<figure class=\"{lc.esc(i['orientation'])}\"><video controls muted preload=none{poster} "
+                    f"src=\"{lc.esc(urllib.parse.quote(i['file']))}\"></video><figcaption>"
+                    f"{'直式' if i['orientation'] == 'portrait' else '橫式'} {i['width']}x{i['height']}｜{i['duration']} 秒"
+                    f"｜{lc.esc(i.get('note', ''))}<br><small>"
+                    + (f"{lc.esc(vid(i))}｜{lc.esc(licence_text(i))}｜<a href=\"{lc.esc(i['page'])}\">來源頁</a>"
+                       if i.get("import_id") else
+                       f"pexels {i['pexels_id']}｜Video by <a href=\"{lc.esc(i['creator_url'])}\">"
+                       f"{lc.esc(i['creator'])}</a> on <a href=\"{lc.esc(i['page'])}\">Pexels</a>")
+                    + "</small></figcaption></figure>")
+    if last is not None:
+        rows.append("</div>")
+    page = ("<!DOCTYPE html><html lang=zh-Hant><meta charset=utf-8><title>常用 B-roll 庫</title>"
+            "<style>body{font-family:sans-serif;max-width:1200px;margin:2em auto;padding:0 1em}"
+            ".g{display:flex;flex-wrap:wrap;gap:1em}figure{margin:0;width:360px}figure.portrait{width:180px}"
+            "video{width:100%;background:#222}figcaption{font-size:.85em}</style>"
+            f"<h1>常用 B-roll 庫（{len(items)} 段）</h1><p>影片來自 <a href=\"https://www.pexels.com\">Pexels</a>"
+            f"（{LICENSE}：{LICENSE_NOTE}）。不要的用 <code>media_kit.py brolllib remove &lt;編號&gt;</code> 移除。</p>"
+            + "".join(rows) + "</html>")
+    out = r / "index.html"
+    out.write_text(page, encoding="utf-8")
+    print(out)
+    return lc.EXIT_OK
+
+
+def cmd_planpage(a, home: Path) -> int:
+    """The pending plan as a page with the clips streamed from Pexels, so the person can look before agreeing."""
+    plan = root(home) / ".plan.json"
+    if not plan.exists():
+        print("沒有待確認的計畫：先跑 build 或 add")
+        return lc.EXIT_FAIL
+    data = json.loads(plan.read_text(encoding="utf-8"))
+    items, code = data.get("items") or [], data.get("code", "")
+    rows, last = [], None
+    for n, i in enumerate(items, 1):
+        if i["category"] != last:
+            if last is not None:
+                rows.append("</div>")
+            rows.append(f"<h2>{lc.esc(i['category'])}</h2><div class=g>")
+            last = i["category"]
+        rows.append(f"<figure class=\"{lc.esc(i['orientation'])}\"><video controls muted preload=none "
+                    f"poster=\"{lc.esc(i['thumb_url'])}\" src=\"{lc.esc(i['source_url'])}\"></video><figcaption>"
+                    f"<b>{n}</b>｜{'直式' if i['orientation'] == 'portrait' else '橫式'} {i['width']}x{i['height']}｜"
+                    f"{i['duration']} 秒｜{lc.esc(lc.fmt_mb(i['size']))}<br><small>{lc.esc(i.get('note', ''))}｜"
+                    f"<a href=\"{lc.esc(i['page'])}\">Pexels 頁面</a>｜{lc.esc(i['creator'])}</small></figcaption></figure>")
+    if last is not None:
+        rows.append("</div>")
+    total = sum(i.get("size") or 0 for i in items)
+    out = root(home) / "plan.html"
+    out.write_text("<!DOCTYPE html><html lang=zh-Hant><meta charset=utf-8><meta name=viewport "
+                   "content=\"width=device-width,initial-scale=1\"><title>B-roll 下載計畫</title>"
+                   "<style>body{font-family:sans-serif;max-width:1200px;margin:1.5em auto;padding:0 1em}"
+                   ".g{display:flex;flex-wrap:wrap;gap:1em}figure{margin:0;width:340px}figure.portrait{width:170px}"
+                   "video{width:100%;background:#222}figcaption{font-size:.85em}</style>"
+                   f"<h1>B-roll 下載計畫（{len(items)} 段，約 {lc.esc(lc.fmt_mb(total))}）</h1>"
+                   f"<p>還沒下載；點影片可以直接從 Pexels 播放預覽。授權 {LICENSE}：{LICENSE_NOTE}。計畫碼 <code>{lc.esc(code)}</code></p>"
+                   + "".join(rows) + "</html>", encoding="utf-8")
+    print(out)
+    return lc.EXIT_OK
+
+
+def cmd_reject(a, home: Path) -> int:
+    """Put clips on the rejected list without them being in the library: candidates seen in a plan that do not fit."""
+    mpath = manifest_path(a.manifest)
+    rej = lc.load_list(rejected_path(mpath))
+    have = {r.get("pexels_id") for r in rej}
+    added = 0
+    for vid in a.ids:
+        if not vid.isdigit():
+            print(f"✗ {vid}：Pexels 影片編號要是數字")
+            return lc.EXIT_USAGE
+        if int(vid) in have:
+            continue
+        rej.append({"pexels_id": int(vid), "category": a.category or "", "reason": a.reason, "date": lc.today(),
+                    "page": f"https://www.pexels.com/video/{vid}/"})
+        have.add(int(vid))
+        added += 1
+    lc.save_json(rejected_path(mpath), rej)
+    print(f"淘汰清單加了 {added} 個（共 {len(rej)} 個）；重新跑 build 列出新的計畫。")
+    return lc.EXIT_OK
+
+
+def cmd_remove(a, home: Path) -> int:
+    mpath = manifest_path(a.manifest)
+    items = lc.load_list(mpath)
+    hit = [i for i in items if vid(i) == str(a.id)]
+    if not hit:
+        print(f"B-roll 庫裡沒有 {a.id}")
+        return lc.EXIT_FAIL
+    i = hit[0]
+    if not a.yes:
+        print(f"會移除：[{i['category']}] {vid(i)} {i['width']}x{i['height']}；確認後加 --yes。")
+        return lc.EXIT_PLAN
+    lc.save_json(mpath, [x for x in items if x is not i])
+    if a.reject:
+        rej = lc.load_list(rejected_path(mpath))
+        rej.append({"pexels_id": i.get("pexels_id"), "import_id": i.get("import_id"), "category": i["category"],
+                    "reason": a.reject, "date": lc.today(),
+                    "page": i["page"]})
+        lc.save_json(rejected_path(mpath), rej)
+    for rel in (i["file"], i.get("thumb")):
+        if rel and (root(home) / rel).exists():
+            (root(home) / rel).unlink()        # per-machine copies; the clip stays on Pexels
+    print(f"已移除 {vid(i)}")
+    return lc.EXIT_OK
+
+
+def build_parser(prog: str | None) -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog=prog, description=__doc__.split("\n")[0])
+    ap.add_argument("--manifest", help="清單位置（預設 knowledge/broll-library/manifest.json，或 MEDIA_KIT_BROLL_MANIFEST）")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("search", help="在 Pexels 找影片（唯讀，要金鑰）")
+    p.add_argument("words", nargs="+")
+    p.add_argument("--orientation", choices=ORIENTATIONS, default="landscape")
+    p.add_argument("--min-secs", type=float, default=5)
+    p.add_argument("--max-secs", type=float, default=30)
+    p = sub.add_parser("add", help="列出加入一段的計畫（不下載）")
+    p.add_argument("id")
+    p.add_argument("--category", required=True)
+    p.add_argument("--orientation", choices=ORIENTATIONS, default="landscape")
+    p.add_argument("--note", default="")
+    p = sub.add_parser("build", help="照願望清單列出要補的影片（不下載）")
+    p.add_argument("wishlist", nargs="?", help="預設是清單旁的 wishlist.json")
+    p = sub.add_parser("apply", help="照使用者同意的計畫碼下載")
+    p.add_argument("code")
+    p = sub.add_parser("list", help="列出 B-roll 庫（可加關鍵字）")
+    p.add_argument("words", nargs="*")
+    p = sub.add_parser("credits", help="印出出處句")
+    p.add_argument("ids", nargs="+")
+    p = sub.add_parser("sync", help="下載這台還沒有的影片；給編號就只下載那幾段（例：sync 7744417）")
+    p.add_argument("ids", nargs="*", help="只下載這些編號（CATALOG.md 的編號欄，也就是 Pexels 編號；匯入的是 imp…）")
+    sub.add_parser("verify", help="檢查清單與本機檔案")
+    sub.add_parser("page", help="產生預覽頁 index.html")
+    sub.add_parser("planpage", help="把待確認的計畫做成預覽頁 plan.html（影片從 Pexels 直接播放）")
+    p = sub.add_parser("reject", help="把計畫裡不合適的候選記進淘汰清單（不必在庫裡）")
+    p.add_argument("ids", nargs="+")
+    p.add_argument("--reason", required=True)
+    p.add_argument("--category", default="")
+    sub.add_parser("catalog", help="重建 knowledge 裡的完整清單 CATALOG.md（改動 B-roll 庫的指令跑完會自動重建）")
+    p = sub.add_parser("import", help="匯入自己下載的影片（記授權與來源頁；沒有 --yes 只列出）")
+    p.add_argument("file")
+    p.add_argument("--category", required=True)
+    p.add_argument("--source-url", required=True, help="素材頁面網址")
+    p.add_argument("--licence", "--license", dest="licence", required=True,
+                   help="授權代碼：" + "、".join(k for k, v in lc.IMPORT_LICENCES.items() if "broll" in v["kinds"]))
+    p.add_argument("--credit", choices=("yes", "no"), help="要不要署名（授權依頁面標示的才需要）")
+    p.add_argument("--title")
+    p.add_argument("--creator", default="")
+    p.add_argument("--attribution", help="頁面給的署名句；不給就照名稱、作者、網址、授權組一句")
+    p.add_argument("--note", default="", help="畫面描述，例如 barista pouring latte art")
+    p.add_argument("--yes", action="store_true")
+    p = sub.add_parser("remove", help="從 B-roll 庫移除一段（沒有 --yes 只列出）")
+    p.add_argument("id")
+    p.add_argument("--yes", action="store_true")
+    p.add_argument("--reject", metavar="理由", help="同時記進淘汰清單 rejected.json，之後 build 不再挑它")
+    return ap
+
+
+CATALOG_AFTER = {"apply", "remove", "import"}
+
+
+def scene(i: dict) -> str:
+    """What the clip shows, from the words Pexels puts in its page address (…/video/<words>-<id>/)."""
+    last = str(i.get("page") or "").rstrip("/").rsplit("/", 1)[-1]
+    words = re.sub(r"-?\d+$", "", last).replace("-", " ").strip()
+    return words or str(i.get("query", ""))
+
+
+def write_catalog(mpath: Path) -> Path:
+    items = lc.load_list(mpath)
+    return lc.write_catalog(
+        mpath.parent / "CATALOG.md", title="常用 B-roll 庫完整清單", items=items,
+        intro=["影片要 B-roll（空景、情境畫面）時先查這份清單；技能本來就有固定來源（例如 `pexels_media.py`）的照原本的"
+               "來源找，再和這份比對挑合適的。從 Pexels 下載來用的影片都收進 B-roll 庫（`brolllib add <編號>`；"
+               "規則見 `knowledge/影片素材庫.md`）。", "",
+               "- 找片段：`media_kit.py brolllib list <類別或關鍵字>`，會印出本機完整路徑；縮圖總覽是 "
+               "`<MEDIA_KIT_HOME>/broll-library/index.html`（`brolllib page` 重建）。",
+               "- 授權：Pexels License，可商用、不必署名（`brolllib credits <編號>` 印出建議的致謝句）；"
+               "不可原封不動轉售或放上其他素材站，認得出的人物與品牌不可用來代言或負面用途。",
+               "- 規格：全部實測短邊 1080 以上；每類目標 5 段橫式、2 段直式。",
+               "- 本機檔案在 `<MEDIA_KIT_HOME>/broll-library/` 加上「檔案」欄（預設 "
+               "`~/.local/share/agent-tools/media-asset-kit`，可用 `MEDIA_KIT_HOME` 或 `AGENT_DATA_HOME` 改）；"
+               "換電腦先跑 `media_kit.py brolllib sync`。",
+               "- 擴充：在 `wishlist.json` 加一列（類別、英文查詢字、方向、段數），跑 `brolllib build`，看縮圖淘汰跑題的，"
+               "再 `brolllib apply <計畫碼>`。",
+               "- 可以擴充的來源（各技能原本會去的地方）：Pexels（可直接收進庫）；Pixabay 影片、Mixkit、Coverr（要自己下載，"
+               "下載後用 `brolllib import` 收）。授權、取得方式與哪些技能在用，見 `knowledge/影片素材庫.md`〈擴充來源〉。",
+               "- 清單很長：用搜尋找類別或關鍵字，不要整份讀進對話。"],
+        columns=[("編號", vid),
+                 ("方向", lambda i: "直" if i.get("orientation") == "portrait" else "橫"),
+                 ("解析度", lambda i: f"{i.get('width')}×{i.get('height')}"),
+                 ("長度", lambda i: f"{i.get('duration')} 秒"), ("畫面", scene), ("拍攝者", lambda i: i.get("creator", "")), ("授權", licence_text),
+                 ("檔案", lambda i: i["file"])],
+        summary=[("橫／直", lambda rows: f"{sum(1 for i in rows if i.get('orientation') != 'portrait')}／"
+                                        f"{sum(1 for i in rows if i.get('orientation') == 'portrait')}"),
+                 ("查詢字", lambda rows: rows[0].get("query", ""))])
+
+
+def cmd_catalog(a, home: Path) -> int:
+    print(write_catalog(manifest_path(a.manifest)))
+    return lc.EXIT_OK
+
+
+def measure_video(path: Path) -> dict:
+    """width, height, fps and duration of the first video stream (ffprobe), or LibError."""
+    exe = shutil.which("ffprobe")
+    if not exe:
+        raise lc.LibError("這台沒有 ffprobe，量不了影片規格，不能匯入")
+    run = subprocess.run([exe, "-v", "error", "-select_streams", "v:0", "-show_entries",
+                          "stream=width,height,r_frame_rate:format=duration", "-of", "json", str(path)],
+                         capture_output=True, text=True, timeout=120)
+    try:
+        data = json.loads(run.stdout or "{}")
+        st = (data.get("streams") or [])[0]
+        num, _, den = str(st.get("r_frame_rate", "0/1")).partition("/")
+        return {"width": int(st["width"]), "height": int(st["height"]),
+                "fps": round(float(num) / float(den or 1), 2) if float(den or 1) else 0.0,
+                "duration": round(float((data.get("format") or {}).get("duration") or 0))}
+    except (IndexError, KeyError, ValueError, TypeError):
+        raise lc.LibError("這個檔沒有影像軌，不是影片") from None
+
+
+def import_thumb(video: Path, out: Path, secs: float) -> bool:
+    exe = shutil.which("ffmpeg")
+    if not exe:
+        return False
+    out.parent.mkdir(parents=True, exist_ok=True)
+    run = subprocess.run([exe, "-v", "error", "-y", "-ss", f"{secs:.2f}", "-i", str(video), "-frames:v", "1",
+                          "-vf", "scale=640:-2", str(out)], capture_output=True, timeout=120)
+    return run.returncode == 0 and out.exists()
+
+
+def cmd_import(a, home: Path) -> int:
+    """A clip the person downloaded themselves (Pixabay, Mixkit, Coverr…), kept with its licence and page."""
+    mpath = manifest_path(a.manifest)
+    items = lc.load_list(mpath)
+    terms = lc.import_terms(a.licence, "broll", a.credit)
+    url = lc.page_url(a.source_url)
+    src = Path(a.file).expanduser()
+    if not src.is_file():
+        raise lc.LibError(f"找不到檔案：{src}")
+    if src.stat().st_size > MAX_BYTES:
+        raise lc.LibError(f"檔案超過 {lc.fmt_mb(MAX_BYTES)}，不收")
+    info = measure_video(src)
+    if min(info["width"], info["height"]) < TARGET_SHORT_SIDE:
+        raise lc.LibError(f"實際解析度 {info['width']}x{info['height']}，短邊不到 {TARGET_SHORT_SIDE}，不收")
+    digest = lc.sha256_file(src)
+    same = next((i for i in items if i.get("sha256") == digest), None)
+    if same:
+        print(f"這個檔已經在 B-roll 庫（{vid(same)}：{same['category']}）。")
+        return lc.EXIT_OK
+    category = lc.safe_category(a.category)
+    iid = lc.import_id(digest)
+    title = (a.title or src.stem).strip()
+    orientation = ("square" if info["width"] == info["height"] else
+                   "portrait" if info["height"] > info["width"] else "landscape")
+    stem = f"{lc.slug(title)}_{iid}"
+    entry = {"category": category, "file": f"{category}/{stem}{src.suffix.lower() or '.mp4'}",
+             "thumb": f"{category}/{stem}.jpg", "import_id": iid, "orientation": orientation, **info,
+             "creator": (a.creator or "").strip(), "creator_url": "", "page": url, "source_url": "",
+             "thumb_url": "", "license": terms["code"], "license_label": terms["label"],
+             "credit_required": terms["credit_required"],
+             "attribution": lc.import_attribution(title, a.creator, url, terms, a.attribution),
+             "note": a.note or title, "query": "import", "imported": True, "bytes": src.stat().st_size,
+             "sha256": digest}
+    print(f"[{category}｜{'直式' if orientation == 'portrait' else '橫式'}] {info['width']}x{info['height']}｜"
+          f"{info['duration']} 秒｜{terms['label']}（{'要署名' if terms['credit_required'] else '不必署名'}）｜"
+          f"{lc.fmt_mb(entry['bytes'])}\n    來源頁：{url}\n    署名句：{entry['attribution']}\n    編號：{iid}")
+    if not a.yes:
+        print("確認後加 --yes：檔案複製到雲端硬碟的匯入資料夾與本機 B-roll 庫，記進清單。")
+        return lc.EXIT_PLAN
+    lc.import_copy(src, entry["file"], kind="broll", manifest=mpath, lib_root=root(home))
+    shared_thumb = lc.imports_dir(mpath, "broll") / entry["thumb"]
+    if import_thumb(src, shared_thumb, min(1.0, info["duration"] / 2 or 0)):
+        lc.import_copy(shared_thumb, entry["thumb"], kind="broll", manifest=mpath, lib_root=root(home))
+    else:
+        entry["thumb"] = ""
+    entry["added"] = lc.today()
+    items.append(entry)
+    lc.save_json(mpath, items)
+    print(f"✓ 已匯入 {title}（{iid}）")
+    return lc.EXIT_OK
+
+
+def main(argv: list[str] | None = None, prog: str | None = None, home: Path | None = None) -> int:
+    a = build_parser(prog).parse_args(argv)
+    if home is None:
+        from media_kit import default_home
+        home = default_home()
+    try:
+        if a.cmd == "search":
+            return cmd_search(a)
+        rc = {"add": cmd_add, "build": cmd_build, "apply": cmd_apply, "list": cmd_list, "credits": cmd_credits,
+              "sync": cmd_sync, "verify": cmd_verify, "page": cmd_page, "planpage": cmd_planpage,
+              "reject": cmd_reject, "remove": cmd_remove, "catalog": cmd_catalog,
+              "import": cmd_import}[a.cmd](a, home)
+        if a.cmd in CATALOG_AFTER and manifest_path(a.manifest).exists():
+            print(f"完整清單：{write_catalog(manifest_path(a.manifest))}")
+        return rc
+    except lc.Mismatch as e:
+        print(f"STOP：{e}")
+        return lc.EXIT_MISMATCH
+    except (lc.LibError, ValueError, KeyError) as e:
+        print(f"錯誤：{e}")
+        return lc.EXIT_FAIL
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_BROLL_LIBRARY_PY_F95A51549E
 
 # media-asset-kit/scripts/castcheck.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/castcheck.py")"
@@ -4735,6 +6821,7 @@ def cmd_tool(args, home: Path) -> int:
 
 
 def main() -> int:
+    h3_local.utf8_streams()   # was a side effect of importing h3_local; now each script asks for it in main()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--home", type=Path, default=default_home())
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -6219,12 +8306,6 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-for _stream in (sys.stdout, sys.stderr):
-    try:
-        _stream.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
-
 FPS = 24
 PORT = 8189
 UNET = "minimax_h3_ref2va_pruned-Q8_0.gguf"
@@ -6233,6 +8314,17 @@ VIDEO_VAE = "minimax_h3_video_vae_fp16.safetensors"
 AUDIO_VAE = "minimax_h3_audio_vae_fp32.safetensors"
 DMAD_LORA = "dmad_h3_4step_lora_critic_comfy.safetensors"
 DRAFT = {"steps": 4, "sampler": "euler", "shift_video": 12.0, "shift_audio": 2.0}   # upstream h3_shot.py DRAFT
+
+
+def utf8_streams() -> None:
+    """stdout/stderr as UTF-8, characters they cannot take replaced. Called by the scripts' main() (this one,
+    h3_upstream's, film_mac's), never at import: film_mac_site's start-up patch imports this module, through
+    h3_upstream, into every upstream process, whose streams stay as that process set them."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
 
 
 def default_home() -> Path:
@@ -6361,6 +8453,7 @@ def stage_tag() -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    utf8_streams()
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--home", type=Path, default=default_home(), help="MEDIA_KIT_HOME")
     p.add_argument("--first-frame", type=Path, required=True, help="<Picture 1>, pinned at frame 0")
@@ -6481,7 +8574,9 @@ The upstream tools live in h3/upstream (a sparse clone of the upstream repo, mad
   python3 h3_upstream.py <tool> [tool arguments]        e.g.  h3_shot out/h3/S1/spec.json --out out/h3/S1
   python3 h3_upstream.py --list                         tools found in the upstream copy
 
-It re-runs itself with the H3 venv's Python, because the tools need numpy, Pillow and the like.
+It re-runs itself with the H3 venv's Python, because the tools need numpy, Pillow and the like. -h / --help (or no
+arguments) prints this text even before the install. The tool's exit code is passed on; a tool that exits with a
+message (SystemExit("...")) has it printed on stderr, as Python itself would, and exits 1.
 """
 from __future__ import annotations
 
@@ -6519,11 +8614,20 @@ def map_unet(name: str) -> str:
     return name
 
 
+def _inputs(node) -> dict | None:
+    """A node's inputs, or None for what is not a node with an inputs dict (a note, a list): both passes skip those."""
+    if not isinstance(node, dict):
+        return None
+    inp = node.get("inputs", {})
+    return inp if isinstance(inp, dict) else None
+
+
 def rewrite(graph: dict) -> dict:
     for node in graph.values():
-        if not isinstance(node, dict):
+        inp = _inputs(node)
+        if inp is None:
             continue
-        ct, inp = node.get("class_type"), node.get("inputs", {})
+        ct = node.get("class_type")
         if ct == "UNETLoader" and str(inp.get("unet_name", "")).startswith("minimax_h3"):
             node["class_type"], node["inputs"] = "UnetLoaderGGUF", {"unet_name": map_unet(inp["unet_name"])}
         elif ct == "CLIPLoader" and inp.get("type") == "minimax":
@@ -6531,12 +8635,15 @@ def rewrite(graph: dict) -> dict:
         elif ct == "MoGeInference" and os.environ.get("H3_MOGE_REFINE"):
             inp["refine_steps"] = int(os.environ["H3_MOGE_REFINE"])   # optional override; upstream's 3 runs in ~14 s on MPS
     for nid in [k for k, v in graph.items() if isinstance(v, dict) and v.get("class_type") in DROP]:
-        src = graph[nid].get("inputs", {}).get("model")
+        src = (_inputs(graph[nid]) or {}).get("model")
         del graph[nid]
         for node in graph.values():
-            for key, val in list(node.get("inputs", {}).items()):
+            inp = _inputs(node)
+            if inp is None:
+                continue
+            for key, val in list(inp.items()):
                 if isinstance(val, list) and len(val) == 2 and str(val[0]) == nid:
-                    node["inputs"][key] = src
+                    inp[key] = src
     return graph
 
 
@@ -6554,8 +8661,11 @@ def install_hook() -> None:
             if isinstance(req, urllib.request.Request) and req.full_url.startswith(h):
                 req.full_url = here + req.full_url[len(h):]
         if isinstance(req, urllib.request.Request) and req.full_url.endswith("/prompt") and req.data:
-            body = json.loads(req.data.decode("utf-8"))
-            if isinstance(body.get("prompt"), dict):
+            try:
+                body = json.loads(req.data.decode("utf-8"))
+            except (AttributeError, UnicodeDecodeError, ValueError):   # not JSON bytes (a file, a form): sent as is
+                body = None
+            if isinstance(body, dict) and isinstance(body.get("prompt"), dict):
                 body["prompt"] = rewrite(body["prompt"])
                 req.data = json.dumps(body).encode("utf-8")
                 req.headers["Content-length"] = str(len(req.data))
@@ -6564,6 +8674,10 @@ def install_hook() -> None:
 
 
 def main() -> int:
+    h3_local.utf8_streams()
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):   # before the install check: help works on a new Mac too
+        print(__doc__)
+        return 0
     home = h3_local.default_home()
     root = home / "h3"
     venv_py = root / "venv" / "bin" / "python"
@@ -6579,9 +8693,6 @@ def main() -> int:
         return subprocess.call([str(venv_py), "-I", str(Path(__file__).resolve()), *sys.argv[1:]],
                                env={**os.environ, "MEDIA_KIT_H3_CHILD": "1"})
     os.environ.pop("MEDIA_KIT_H3_CHILD", None)   # checked: not passed on to the tool and what it starts
-    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
-        print(__doc__)
-        return 0
     if sys.argv[1] == "--list":
         print("\n".join(sorted(p.stem for p in tools.glob("*.py"))))
         return 0
@@ -6605,7 +8716,7 @@ def main() -> int:
     except SystemExit as e:
         code = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
         if not isinstance(e.code, int) and e.code is not None:
-            print(e.code)
+            print(e.code, file=sys.stderr)   # as Python prints a SystemExit message: stdout may be the tool's data
     finally:
         if proc and os.environ.get("H3_KEEP_SERVER") != "1":
             proc.terminate()
@@ -7641,6 +9752,512 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_LAYOUT_SHEET_PY_9FE11C9BF2
 
+# media-asset-kit/scripts/library_common.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/library_common.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/library_common.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_LIBRARY_COMMON_PY_3AC196192B'
+#!/usr/bin/env python3
+"""Shared parts of the personal asset libraries (bgm_library.py for music beds, broll_library.py for B-roll video).
+
+Each library keeps two halves, like the sound-effect library (sfx_library.py):
+  - the curated list, knowledge/<library>/manifest.json in the shared sync root (small, synced: the asset);
+  - the media files, $MEDIA_KIT_HOME/<library>/<category>/... (per machine, rebuilt from the list with `sync`).
+
+Downloads are bound to a plan the person saw: `build` and `add` only search and resolve sizes and hosts, write the
+plan to $MEDIA_KIT_HOME/<library>/.plan.json and print a 12-character plan code; `apply <code>` downloads exactly
+that plan, with no new searches, and stops if the plan file no longer matches the code.
+Standard library only.
+"""
+from __future__ import annotations
+
+import datetime as _dt
+import hashlib
+import json
+import os
+import re
+import shutil
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_PLAN, EXIT_MISMATCH = 0, 1, 2, 3, 9
+CHUNK = 256 * 1024
+
+
+class LibError(Exception):
+    """A clear message for the person; the command prints it and exits 1."""
+
+
+class Mismatch(LibError):
+    """The plan file, a size or a host differs from what was approved; exit 9."""
+
+
+# ---------------------------------------------------------------- lists and plans
+
+def today() -> str:
+    return _dt.date.today().isoformat()
+
+
+def load_list(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, list):
+        raise LibError(f"{path} 不是清單格式")
+    return data
+
+
+def save_json(path: Path, data) -> None:
+    """Write JSON atomically (temp file in the same folder, then rename)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+            f.write("\n")
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def plan_code(items: list[dict]) -> str:
+    blob = json.dumps(items, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    return hashlib.sha256(blob).hexdigest()[:12]
+
+
+def write_plan(path: Path, kind: str, items: list[dict]) -> str:
+    code = plan_code(items)
+    save_json(path, {"kind": kind, "code": code, "created": _dt.datetime.now().isoformat(timespec="seconds"),
+                     "items": items})
+    return code
+
+
+def read_plan(path: Path, kind: str, code: str) -> list[dict]:
+    if not re.fullmatch(r"[0-9a-f]{12}", code or ""):
+        raise LibError("計畫碼是 12 個小寫英數字，照 build／add 最後印出的那一行")
+    if not path.exists():
+        raise LibError("找不到計畫檔：先跑 build 或 add 列出計畫，給使用者看過再 apply")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    items = data.get("items") if isinstance(data, dict) else None
+    if not isinstance(items, list) or data.get("kind") != kind:
+        raise LibError("計畫檔格式不對：重新跑 build 或 add")
+    actual = plan_code(items)
+    if actual != data.get("code") or actual != code:
+        raise Mismatch(f"計畫已經變了（計畫檔是 {actual}，同意的是 {code}）：重新列出計畫給使用者看，拿到新的同意再 apply")
+    return items
+
+
+# ---------------------------------------------------------------- names
+
+def safe_category(cat: str) -> str:
+    cat = (cat or "").strip()
+    if not cat or any(c in cat for c in "/\\:*?\"<>|") or cat.startswith(".") or len(cat.encode("utf-8")) > 60:
+        raise LibError(f"分類名稱不能空白、太長或含路徑符號：{cat!r}")
+    return cat
+
+
+def slug(text: str, limit: int = 40) -> str:
+    s = re.sub(r"\.[A-Za-z0-9]{2,4}$", "", text or "")
+    s = re.sub(r"[^A-Za-z0-9]+", "_", s).strip("_").lower()
+    return s[:limit].strip("_") or "item"
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(CHUNK), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def fmt_mb(size: int | None) -> str:
+    if size is None:
+        return "大小未知"
+    return f"{size / 1_000_000:.1f} MB" if size >= 100_000 else f"{size / 1000:.0f} KB"
+
+
+# ---------------------------------------------------------------- HTTP
+
+def host_of(url: str) -> str:
+    try:
+        return (urllib.parse.urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+class _Policy(urllib.request.HTTPRedirectHandler):
+    """Follow redirects only to https and only to the allowed hosts; keep HEAD a HEAD."""
+
+    def __init__(self, allowed: set[str] | None):
+        super().__init__()
+        self.allowed = allowed
+        self.hosts: list[str] = []
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is None:
+            return None
+        old_s, new_s = urllib.parse.urlsplit(req.full_url).scheme, urllib.parse.urlsplit(new.full_url).scheme
+        if new_s not in ("http", "https") or (old_s == "https" and new_s == "http"):
+            raise Mismatch(f"轉址到 {new_s or '空白'}: 網址（{host_of(new.full_url)}），不跟")
+        h = host_of(new.full_url)
+        if self.allowed is not None and h not in self.allowed:
+            raise Mismatch(f"轉址到 {h or '空白'}，不是計畫列出的主機（{'、'.join(sorted(self.allowed))}）")
+        if h not in self.hosts:
+            self.hosts.append(h)
+        if req.get_method() == "HEAD":
+            new.method = "HEAD"
+        return new
+
+
+def _open(url: str, agent: str, *, method: str = "GET", allowed: set[str] | None = None, timeout: float = 60,
+          headers: dict | None = None):
+    if urllib.parse.urlsplit(url).scheme not in ("http", "https"):
+        raise LibError(f"不是 http(s) 網址：{url[:80]}")
+    policy = _Policy(allowed)
+    opener = urllib.request.build_opener(policy)
+    req = urllib.request.Request(url, method=method, headers={"User-Agent": agent, **(headers or {})})
+    return opener.open(req, timeout=timeout), policy
+
+
+def head(url: str, agent: str, *, allowed: set[str] | None = None, timeout: float = 30) -> dict:
+    """Resolve redirects with HEAD, nothing downloaded: {"final_url", "hosts", "size", "type"}."""
+    try:
+        resp, policy = _open(url, agent, method="HEAD", allowed=allowed, timeout=timeout)
+    except urllib.error.HTTPError as e:
+        raise LibError(f"檔案主機回 HTTP {e.code}：{host_of(url)}") from None
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise LibError(f"連不上檔案主機 {host_of(url)}：{getattr(e, 'reason', e)}") from None
+    with resp:
+        length = (resp.headers.get("Content-Length") or "").strip()
+        hosts = [host_of(url)] + [h for h in policy.hosts if h != host_of(url)]
+        return {"final_url": resp.geturl(), "hosts": hosts,
+                "size": int(length) if length.isdigit() and int(length) > 0 else None,
+                "type": (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()}
+
+
+def fetch(url: str, dest: Path, agent: str, *, allowed: set[str], max_bytes: int, expect_bytes: int | None = None,
+          check=None, timeout: float = 120) -> tuple[int, str]:
+    """Download to a temp file beside dest, refuse redirects outside `allowed`, stop past max_bytes, compare the
+    size with expect_bytes, run check(tmp_path) -> error text or None, then move it in place.
+    Returns (size, sha256)."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".dl-", suffix=dest.suffix)
+    out = os.fdopen(fd, "wb")
+    try:
+        try:
+            resp, _ = _open(url, agent, allowed=allowed, timeout=timeout)
+        except urllib.error.HTTPError as e:
+            raise LibError(f"下載失敗（HTTP {e.code}）：{host_of(url)}") from None
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            raise LibError(f"下載失敗：{getattr(e, 'reason', e)}") from None
+        size = 0
+        h = hashlib.sha256()
+        with resp, out as f:
+            for block in iter(lambda: resp.read(CHUNK), b""):
+                size += len(block)
+                if size > max_bytes:
+                    raise LibError(f"檔案超過上限 {fmt_mb(max_bytes)}，停下")
+                h.update(block)
+                f.write(block)
+        if expect_bytes and size != expect_bytes:
+            raise Mismatch(f"收到 {size} bytes，計畫是 {expect_bytes} bytes：檔案變了，重新列計畫")
+        if check:
+            why = check(Path(tmp))
+            if why:
+                raise LibError(why)
+        os.replace(tmp, dest)
+        return size, h.hexdigest()
+    finally:
+        if not out.closed:
+            out.close()
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def api_json(url: str, agent: str, *, headers: dict | None = None, what: str = "API", timeout: float = 30,
+             max_bytes: int = 8_000_000):
+    try:
+        resp, _ = _open(url, agent, headers={"Accept": "application/json", **(headers or {})}, timeout=timeout)
+        with resp:
+            body = resp.read(max_bytes + 1)
+    except urllib.error.HTTPError as e:
+        if e.code == 429:
+            wait = e.headers.get("Retry-After", "?") if e.headers else "?"
+            raise LibError(f"{what}限流（HTTP 429），伺服器要求等 {wait} 秒；不要連續重打") from None
+        if e.code in (401, 403):
+            raise LibError(f"{what}拒絕這個請求（HTTP {e.code}）：檢查金鑰") from None
+        if e.code == 404:
+            raise FileNotFoundError(url) from None
+        raise LibError(f"{what}回 HTTP {e.code}") from None
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise LibError(f"連不到{what}：{getattr(e, 'reason', e)}") from None
+    if len(body) > max_bytes:
+        raise LibError(f"{what}的回應太大，不處理")
+    try:
+        return json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise LibError(f"{what}的回應不是 JSON") from None
+
+
+def esc(text) -> str:
+    import html
+    return html.escape(str(text if text is not None else ""), quote=True)
+
+
+# ---------------------------------------------------------------- search help
+
+_CJK = re.compile(r"[\u4e00-\u9fff]")
+
+
+def suggest_categories(words: list[str], categories, limit: int = 8) -> list[str]:
+    """Categories sharing Chinese characters with the words, most shared first: a Chinese phrase that is not a
+    category name (下雨) still points to the right ones (撐傘雨天、雨天窗景)."""
+    chars = {c for w in words for c in w if _CJK.match(c)}
+    scored = sorted(((sum(1 for c in chars if c in cat), cat) for cat in set(categories)), key=lambda x: (-x[0], x[1]))
+    return [cat for n, cat in scored if n][:limit]
+
+
+# Chinese words a video editor says, with the English words the sources use (titles, tags, scene descriptions).
+# A Chinese query word also searches every English word whose Chinese key it contains (槍聲 → 槍 → gun, gunshot).
+ZH_EN = {
+    "玻璃": "glass", "碎": "break|shatter|smash", "打雷": "thunder", "雷聲": "thunder", "閃電": "lightning|thunder",
+    "下雨": "rain", "雨": "rain", "風": "wind", "雪": "snow", "暴風": "storm", "颱風": "storm|typhoon|hurricane",
+    "狗": "dog|bark", "貓": "cat|meow", "鳥": "bird", "雞": "chicken|rooster", "牛": "cow", "馬": "horse",
+    "蟲": "insect|cricket|bee", "青蛙": "frog", "獅": "lion|roar", "狼": "wolf|howl", "動物": "animal",
+    "汽車": "car|cars", "車": "car|vehicle|traffic", "機車": "motorcycle|scooter", "腳踏車": "bike|bicycle",
+    "火車": "train", "飛機": "plane|airplane|jet", "直升機": "helicopter", "船": "boat|ship", "喇叭": "horn|honk",
+    "警笛": "siren", "救護車": "ambulance|siren", "引擎": "engine|motor", "剎車": "brake|skid",
+    "槍": "gun|gunshot|shot|rifle|pistol", "刀": "knife|sword|blade", "劍": "sword", "箭": "arrow|bow",
+    "爆炸": "explosion|blast|boom", "拳": "punch", "打擊": "hit|punch|impact", "撞": "impact|crash|hit",
+    "跌倒": "fall|falling", "掉落": "drop|fall", "笑": "laugh|giggle", "哭": "cry|sob", "尖叫": "scream",
+    "嘆氣": "sigh", "呼吸": "breath|breathing", "咳": "cough", "噴嚏": "sneeze", "嬰兒": "baby", "小孩": "child|kids",
+    "掌聲": "applause|clap", "拍手": "clap|applause", "歡呼": "cheer|crowd", "人群": "crowd|people", "心跳": "heartbeat",
+    "腳步": "footstep|footsteps|steps|walking", "跑步": "running|run", "門": "door", "敲門": "knock", "鑰匙": "keys|key",
+    "鍵盤": "keyboard|typing", "打字": "typing|keyboard", "滑鼠": "mouse|click", "點擊": "click|tap|button",
+    "按鈕": "button|click", "快門": "shutter|camera", "相機": "camera|shutter", "拍照": "camera|shutter|photo",
+    "手機": "phone|mobile|vibrate", "電話": "phone|ring|telephone", "鈴": "bell|ring", "鐘": "bell|clock",
+    "時鐘": "clock|tick", "計時": "timer|countdown|tick", "鬧鐘": "alarm|clock", "通知": "notification|ding|alert",
+    "叮": "ding|chime", "提示": "notification|alert|beep", "嗶": "beep", "正確": "correct|success|win",
+    "答對": "correct|success", "錯誤": "wrong|error|fail", "答錯": "wrong|buzzer|fail", "失敗": "fail|lose",
+    "成功": "success|win|victory", "錢": "coin|cash|money", "硬幣": "coin", "收銀": "cash register|register",
+    "紙": "paper|page", "書": "book|page", "寫字": "writing|pencil|pen", "鉛筆": "pencil", "粉筆": "chalk",
+    "拉鍊": "zipper|zip", "衣服": "cloth|clothes|fabric", "吃": "eat|chew|crunch|bite", "喝": "drink|sip|gulp",
+    "倒水": "pour", "水": "water|splash|drip", "滴": "drip|drop", "泡泡": "bubble", "冰": "ice", "火": "fire|flame",
+    "煙火": "firework|fireworks", "拉炮": "party popper|popper", "機器": "machine|robot", "電": "electric|electricity|zap",
+    "雷射": "laser", "科幻": "sci fi|scifi|space|futuristic", "魔法": "magic|sparkle", "閃光": "sparkle|shimmer|flash",
+    "卡通": "cartoon|boing", "彈跳": "boing|bounce|spring", "轉場": "whoosh|swoosh|transition|swish", "咻": "whoosh|swoosh",
+    "恐怖": "horror|scary|creepy", "鬼": "ghost|haunt", "怪物": "monster", "遊戲": "game|arcade|8bit",
+    "海浪": "waves|ocean|sea", "海": "ocean|sea|beach", "森林": "forest|nature", "城市": "city|street|traffic",
+    "咖啡": "coffee|cafe", "辦公室": "office", "會議": "meeting|conference", "家庭": "family", "晚餐": "dinner",
+    "吃飯": "eating|dinner|meal", "下廚": "cooking|kitchen", "睡覺": "sleep|bed", "運動": "sport|workout|exercise",
+    "學校": "school|classroom", "上課": "classroom|school|teacher", "醫院": "hospital|doctor|nurse",
+    "鋼琴": "piano", "吉他": "guitar", "鼓": "drum|drums", "小提琴": "violin", "合唱": "choir|chorus",
+    "史詩": "epic|cinematic", "悲傷": "sad|melancholy", "開心": "happy|upbeat", "快樂": "happy|joyful|cheerful", "日本": "japan|japanese", "日式": "japan|japanese|anime", "中國": "chinese|china|oriental", "中國風": "chinese|china|oriental|erhu|guzheng", "探戈": "tango", "健身": "workout|fitness|gym", "輕快": "upbeat|happy|playful",
+    "放鬆": "relax|calm|chill", "安靜": "calm|quiet|peaceful", "懸疑": "suspense|tension|mystery", "浪漫": "romantic|love",
+    "企業": "corporate|business", "科技": "technology|tech|digital", "旅遊": "travel|journey", "婚禮": "wedding",
+    "生日": "birthday", "聖誕": "christmas|xmas", "新年": "new year", "搞笑": "funny|comedy", "兒童": "kids|children",
+}
+
+
+def alternatives(word: str) -> list[str]:
+    """The word itself plus, for a Chinese word, the English words of every glossary key it contains."""
+    w = (word or "").strip().lower()
+    alts = [w]
+    if _CJK.search(w):
+        keys = [zh for zh in ZH_EN if zh in w]
+        # the longest key wins: 快門 is a shutter, not a door; 敲門 is a knock
+        keys = [k for k in keys if not any(k != o and k in o for o in keys)]
+        for zh in keys:
+            alts += [e for e in ZH_EN[zh].split("|") if e not in alts]
+    return alts
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"[_\W]+", " ", text.lower())
+
+
+def word_hit(word: str, text: str) -> bool:
+    """Chinese: contained anywhere. English: a whole word, plural and common endings allowed (car finds cars, not
+    cartoon; laugh finds laughing)."""
+    w = word.strip().lower()
+    if not w:
+        return True
+    if _CJK.search(w) or not re.fullmatch(r"[a-z0-9][a-z0-9 ]*", w):
+        return w in text.lower()
+    return re.search(rf"\b{re.escape(w)}(?:s|es|ing|ed|er|y)?\b", _norm(text)) is not None
+
+
+def matches(word: str, text: str) -> bool:
+    """One query word: the word or any of its glossary alternatives."""
+    return any(word_hit(a, text) for a in alternatives(word))
+
+
+def no_hit_hint(words: list[str], categories, english_example: str) -> str:
+    near = suggest_categories(words, categories)
+    tip = f"相近的類別：{'、'.join(near)}；" if near else ""
+    return f"{tip}也可以改用英文關鍵字（例如 {english_example}），或看 knowledge 裡該庫的 CATALOG.md 類別總覽。"
+
+
+# ---------------------------------------------------------------- catalogue
+
+def _cell(v) -> str:
+    return str(v if v is not None else "").replace("|", "／").replace("\n", " ").strip()
+
+
+def pick_ids(rows: list, ids: list[str], ident) -> tuple[list, list[str]]:
+    """The (path, item) rows named by `ids`, and one message per id that names none. An id is the library's own id
+    (the 編號 column of CATALOG.md: an Openverse UUID, fs<number>, a Freesound or Pexels number, imp…), case ignored;
+    a Freesound number also works without its fs; a unique prefix of 6 or more characters is enough. A prefix that
+    fits several rows is reported, never guessed."""
+    def forms(text: str) -> set[str]:
+        text = text.lower()
+        return {text, text[2:]} if text.startswith("fs") and text[2:].isdigit() else {text}
+
+    chosen, taken, problems = [], set(), []
+    for want in ids:
+        w = want.strip().lower()
+        hits = [r for r in rows if w in forms(ident(r[1]))]
+        if not hits and len(w) >= 6:
+            hits = [r for r in rows if any(f.startswith(w) for f in forms(ident(r[1])))]
+        if not hits:
+            problems.append(f"{want}：清單裡沒有這個編號")
+        elif len(hits) > 1:
+            problems.append(f"{want}：符合 {len(hits)} 筆，請給完整編號")
+        elif ident(hits[0][1]) not in taken:
+            taken.add(ident(hits[0][1]))
+            chosen.append(hits[0])
+    return chosen, problems
+
+
+def write_catalog(path: Path, *, title: str, intro: list[str], items: list[dict], columns: list[tuple],
+                  summary: list[tuple] | None = None) -> Path:
+    """The whole library as one Markdown file beside its manifest, for every skill to read: a category overview,
+    then one table per category. columns / summary are (header, fn(item)) / (header, fn(rows)) pairs."""
+    by: dict[str, list[dict]] = {}
+    for i in items:
+        by.setdefault(i.get("category", "?"), []).append(i)
+    summary = summary or []
+    out = [f"# {title}", "",
+           f"> 由程式自動產生，不要手改（下次更新會蓋掉）。更新於 {today()}；共 {len(items)} 筆、{len(by)} 類。", ""]
+    out += intro + ["", "## 類別總覽", "",
+                    "| 類別 | 數量 | " + " | ".join(h for h, _ in summary) + (" |" if summary else "|"),
+                    "| :-- | --: | " + " | ".join(":--" for _ in summary) + (" |" if summary else "|")]
+    for cat in sorted(by):
+        rows = by[cat]
+        out.append(f"| {_cell(cat)} | {len(rows)} | " + " | ".join(_cell(fn(rows)) for _, fn in summary)
+                   + (" |" if summary else "|"))
+    for cat in sorted(by):
+        rows = by[cat]
+        out += ["", f"## {cat}（{len(rows)}）", "",
+                "| " + " | ".join(h for h, _ in columns) + " |",
+                "| " + " | ".join(":--" for _ in columns) + " |"]
+        out += ["| " + " | ".join(_cell(fn(i)) for _, fn in columns) + " |" for i in rows]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".md.tmp")
+    tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+    return path
+
+
+# ---------------------------------------------------------------- imports (files the person downloaded themselves)
+
+# Licences a file the person downloaded may carry into a library. credit: True / False, or None when it varies per
+# item (the item's own page says), so the importer must say --credit yes|no. Paid subscriptions (Epidemic Sound,
+# Artlist, Musicbed) are refused: they usually cover only what is published while subscribed (decided 2026-12-19).
+IMPORT_LICENCES = {
+    "cc0": {"label": "CC0 1.0", "credit": False, "kinds": ("sfx", "bgm", "broll")},
+    "pdm": {"label": "Public Domain Mark", "credit": False, "kinds": ("sfx", "bgm", "broll")},
+    "by": {"label": "CC BY", "credit": True, "kinds": ("sfx", "bgm", "broll")},
+    "pexels": {"label": "Pexels License", "credit": False, "kinds": ("broll",)},
+    "pixabay": {"label": "Pixabay Content License", "credit": False, "kinds": ("sfx", "bgm", "broll")},
+    "mixkit": {"label": "Mixkit License", "credit": None, "kinds": ("sfx", "bgm", "broll")},
+    "coverr": {"label": "Coverr License", "credit": None, "kinds": ("broll",)},
+    "uppbeat": {"label": "Uppbeat License", "credit": None, "kinds": ("sfx", "bgm")},
+    "youtube-audio-library": {"label": "YouTube Audio Library", "credit": None, "kinds": ("sfx", "bgm")},
+    "zapsplat": {"label": "Zapsplat License", "credit": None, "kinds": ("sfx",)},
+}
+SUBSCRIPTION = re.compile(r"epidemic|artlist|musicbed|subscription|訂閱", re.I)
+
+
+def import_terms(code: str, kind: str, credit: str | None) -> dict:
+    """{"code", "label", "credit_required"} for an import, or LibError saying why it cannot go in."""
+    code = (code or "").strip().lower()
+    if SUBSCRIPTION.search(code):
+        raise LibError("付費訂閱授權（Epidemic Sound、Artlist、Musicbed）不收進素材庫：通常只保障訂閱期間發布的作品"
+                       "（2026-12-19 決定）。這類曲子照舊在影片專案裡當使用者提供的素材用。")
+    info = IMPORT_LICENCES.get(code)
+    if not info:
+        raise LibError(f"授權 {code or '（空白）'} 不在可匯入的清單：{', '.join(IMPORT_LICENCES)}")
+    if kind not in info["kinds"]:
+        raise LibError(f"{info['label']} 的素材不收進這個庫")
+    need = info["credit"]
+    if need is None:
+        if credit not in ("yes", "no"):
+            raise LibError(f"{info['label']} 要不要署名依各素材頁面標示：看過頁面後加 --credit yes 或 --credit no")
+        need = credit == "yes"
+    elif credit == "no" and need:
+        raise LibError(f"{info['label']} 一定要署名，不能 --credit no")
+    elif credit == "yes":
+        need = True                       # crediting a work that does not require it is always allowed
+    return {"code": code, "label": info["label"], "credit_required": need}
+
+
+def page_url(url: str) -> str:
+    """The page the file came from: required, http(s), so its terms can be found again."""
+    url = (url or "").strip()
+    if urllib.parse.urlsplit(url).scheme not in ("http", "https") or not host_of(url):
+        raise LibError("要附上素材頁面的網址（--source-url https://…），日後才查得到授權條款")
+    return url
+
+
+def import_attribution(title: str, creator: str, url: str, terms: dict, given: str | None) -> str:
+    if given and given.strip():
+        return given.strip()
+    if terms["credit_required"] and not (creator or "").strip():
+        raise LibError("這個授權要署名：加 --creator（作者名）或直接用 --attribution 寫頁面給的署名句")
+    who = f" by {creator.strip()}" if (creator or "").strip() else ""
+    return f'"{title}"{who} ({url}), {terms["label"]}'
+
+
+def imports_dir(manifest: Path, kind: str) -> Path:
+    """Where imported originals live: beside the libraries' lists on the synced drive, so every machine gets them
+    (knowledge/media-imports/<kind>/ by default, or MEDIA_KIT_IMPORTS)."""
+    env = os.environ.get("MEDIA_KIT_IMPORTS", "").strip()
+    base = Path(env).expanduser() if env else manifest.parent.parent / "media-imports"
+    return base / kind
+
+
+def _copy(src: Path, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(f".imp-{dest.name}")
+    shutil.copyfile(src, tmp)
+    os.replace(tmp, dest)
+
+
+def import_copy(src: Path, rel: str, *, kind: str, manifest: Path, lib_root: Path) -> None:
+    """Copy an imported file to the shared imports folder and to this machine's library folder."""
+    _copy(src, imports_dir(manifest, kind) / rel)
+    _copy(src, lib_root / rel)
+
+
+def import_restore(rel: str, *, kind: str, manifest: Path, dest: Path, sha256: str | None = None) -> int:
+    """Copy an imported file from the shared imports folder to this machine (sync for imports). Returns its size."""
+    shared = imports_dir(manifest, kind) / rel
+    if not shared.exists():
+        raise LibError(f"匯入檔不在 {imports_dir(manifest, kind)}（雲端硬碟可能還沒同步完）：{rel}")
+    if sha256 and sha256_file(shared) != sha256:
+        raise LibError(f"雲端硬碟上的匯入檔和清單記的 sha256 不同：{rel}")
+    _copy(shared, dest)
+    return dest.stat().st_size
+
+
+def import_id(digest: str) -> str:
+    return "imp" + digest[:10]
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_LIBRARY_COMMON_PY_3AC196192B
+
 # media-asset-kit/scripts/media_kit.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/media_kit.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_MEDIA_KIT_PY_144A7BD3F4'
@@ -7656,7 +10273,14 @@ Subcommands:
             agrees to the size; a plan of 0.5GB or less (an update, models already here, vcswap with its packages in
             place, loratrain with less than 0.5GB missing) goes on without --yes)
   status    installed versions, sizes and paths, from install-state.json and live checks
-  sfx       search the CC0 sound-effect library by keyword / category / length
+  sfx       search the sound effects by keyword / category: the personal everyday library first, then the CC0
+            recordings
+  sfxlib    the personal everyday library (sfx_library.py, Freesound CC0 only): search, add, build, sync, verify,
+            page, remove
+  bgmlib    the personal music-bed library (bgm_library.py, Openverse CC0 / PDM / CC BY): search, add, build,
+            apply <plan code>, list, credits, sync, verify, page, remove
+  brolllib  the personal B-roll library (broll_library.py, Pexels videos at 1080p): search, add, build,
+            apply <plan code>, list, credits, sync, verify, page, remove
   music     free-licence music through the Openverse audio API (music_library.py): search, sources, and get
             <id> --out <dir> (prints file, source, size and licence; --yes downloads after the person agrees)
   stems     split a song or recording into vocals and accompaniment (BS-RoFormer)
@@ -9385,37 +12009,87 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 # ---------------------------------------------------------------- everyday commands
 
+def sfx_pool(home: Path) -> list[tuple[str, Path, dict]]:
+    """(library label, local file, item): the personal everyday library first, then the CC0 recordings."""
+    sys.path.insert(0, str(HERE))
+    import sfx_library
+    pool = [("常用", path, item) for path, item in sfx_library.entries(home)]
+    manifest = home / "sfx" / "manifest.json"
+    if manifest.exists():
+        pool += [("錄音", home / "sfx" / i["file"], i) for i in json.loads(manifest.read_text(encoding="utf-8"))]
+    return pool
+
+
 def cmd_sfx(args: argparse.Namespace) -> int:
-    root = args.home / "sfx"
-    manifest = root / "manifest.json"
-    if not manifest.exists():
-        print("音效庫還沒裝：media_kit.py install sfx")
+    pool = sfx_pool(args.home)
+    if not pool:
+        print("音效庫還沒裝：media_kit.py install sfx（CC0 錄音）；常用音效庫用 media_kit.py sfxlib sync")
         return 1
-    items = json.loads(manifest.read_text(encoding="utf-8"))
     if args.list_categories:
         counts: dict[str, int] = {}
-        for i in items:
-            counts[i["category"]] = counts.get(i["category"], 0) + 1
+        for label, _, i in pool:
+            key = f"{label}・{i['category']}"
+            counts[key] = counts.get(key, 0) + 1
         print("、".join(f"{k}（{v}）" for k, v in counts.items()))
         return 0
     words = [w.lower() for w in args.keywords]
+    cats = {i["category"] for _, _, i in pool}
+
+    def named(w: str) -> set:
+        # a natural phrase such as 關門 or 腳步聲 names the category inside it; when several fit (快門 holds 門),
+        # only the longest counts, so 快門 is the shutter and not the door
+        inside = [c for c in cats if c in w]
+        return {c for c in inside if len(c) == max(map(len, inside))} if inside else set()
+
+    in_word = {w: named(w) for w in words}
+    import library_common as lc
     hits = []
-    for i in items:
-        hay = " ".join(str(i.get(k, "")) for k in ("category", "file", "title", "note")).lower()
+    for label, path, i in pool:
+        hay = " ".join(str(i.get(k, "")) for k in ("category", "file", "title", "note", "query")).lower()
+        hay += " " + " ".join(list(i.get("tags") or []) + list(i.get("aliases") or [])).lower()
         if args.category and i["category"] != args.category:
             continue
-        # a natural phrase such as 關門 or 腳步聲 still matches when it contains the category name
-        if words and not all(w in hay or i["category"] in w for w in words):
+        if words and not all(i["category"] in in_word[w] or lc.matches(w, hay) for w in words):
             continue
-        hits.append(i)
+        hits.append((label, path, i))
     if args.json:
-        print(json.dumps([{**i, "path": str(root / i["file"])} for i in hits], ensure_ascii=False, indent=2))
+        print(json.dumps([{**i, "library": label, "path": str(path), "present": path.exists()}
+                          for label, path, i in hits], ensure_ascii=False, indent=2))
         return 0 if hits else 1
-    for i in hits:
-        print(f"{root / i['file']}\n   {i['category']}｜{i.get('note', '')}｜{i.get('title', '')}｜{i['page']}")
+    missing = 0
+    for label, path, i in hits:
+        gone = "" if path.exists() else "（這台還沒下載：media_kit.py sfxlib sync）"
+        missing += not path.exists()
+        lic = (f"｜{i.get('license')}（{'要署名' if i.get('credit_required') else '不必署名'}）"
+               if i.get("import_id") else "")
+        print(f"{path}{gone}\n   {label}・{i['category']}｜{i.get('note', '')}｜{i.get('title', '')}｜{i['page']}{lic}")
     if not hits:
-        print("找不到。用 --list-categories 看分類，或換個關鍵字（中英文都可以，例如 門、door、腳步）。")
+        near = lc.suggest_categories(args.keywords, cats)
+        print("找不到。" + (f"相近的類別：{'、'.join(near)}；" if near else "") +
+              "用 --list-categories 看分類，或換個關鍵字（中英文都可以，例如 門、door、腳步）；"
+              "庫裡沒有就用 sfx_synth.py 合成，或 media_kit.py sfxlib search 上 Freesound 找 CC0 再 add。")
     return 0 if hits else 1
+
+
+def cmd_sfxlib(args: argparse.Namespace) -> int:
+    """Hand everything after `sfxlib` to sfx_library.py (the personal everyday CC0 library)."""
+    sys.path.insert(0, str(HERE))
+    import sfx_library
+    return sfx_library.main(list(args.rest), prog="media_kit.py sfxlib", home=args.home)
+
+
+def cmd_bgmlib(args: argparse.Namespace) -> int:
+    """Hand everything after `bgmlib` to bgm_library.py (the personal music-bed library)."""
+    sys.path.insert(0, str(HERE))
+    import bgm_library
+    return bgm_library.main(list(args.rest), prog="media_kit.py bgmlib", home=args.home)
+
+
+def cmd_brolllib(args: argparse.Namespace) -> int:
+    """Hand everything after `brolllib` to broll_library.py (the personal B-roll library)."""
+    sys.path.insert(0, str(HERE))
+    import broll_library
+    return broll_library.main(list(args.rest), prog="media_kit.py brolllib", home=args.home)
 
 
 def cmd_music(args: argparse.Namespace) -> int:
@@ -10321,6 +12995,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--list-categories", action="store_true")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_sfx)
+    p = sub.add_parser("sfxlib", add_help=False,
+                       help="常用音效庫（Freesound CC0）：search、add、build、sync、verify、page、remove")
+    p.add_argument("rest", nargs=argparse.REMAINDER)
+    p.set_defaults(func=cmd_sfxlib)
+    p = sub.add_parser("bgmlib", add_help=False,
+                       help="常用配樂庫（Openverse CC0／PDM／CC BY）：search、add、build、apply、list、credits、sync、verify、page、remove")
+    p.add_argument("rest", nargs=argparse.REMAINDER)
+    p.set_defaults(func=cmd_bgmlib)
+    p = sub.add_parser("brolllib", add_help=False,
+                       help="常用 B-roll 庫（Pexels 影片 1080p）：search、add、build、apply、list、credits、sync、verify、page、remove")
+    p.add_argument("rest", nargs=argparse.REMAINDER)
+    p.set_defaults(func=cmd_brolllib)
     p = sub.add_parser("music", add_help=False,
                        help="免費授權配樂（Openverse）：search 找曲、get 先列出再經同意 --yes 下載、sources 來源清單")
     p.add_argument("rest", nargs=argparse.REMAINDER)
@@ -11546,6 +14232,9 @@ downgrade).
 API base: https://api.openverse.org/v1, or $MEDIA_KIT_OPENVERSE_BASE / --api-base (the tests point it at a local
 mock). Openverse's terms forbid scraping: search for what the project needs, never loop over pages to collect
 tracks. Anonymous use is rate limited (HTTP 429; the limits are in the x-ratelimit-* response headers).
+A registered client (~/.codex/secrets/openverse_client_id and openverse_client_secret, or the environment
+variables OPENVERSE_CLIENT_ID and OPENVERSE_CLIENT_SECRET) gets a bearer token first: higher limits and up to
+50 results a page. The files are only ever sent to the official API; the token never follows a redirect.
 Standard library only, Python 3.9+, macOS / Linux / Windows.
 """
 from __future__ import annotations
@@ -11589,6 +14278,8 @@ ROUTE = "asset-music-library"
 MANIFEST_JSON = "music_credits.json"
 MANIFEST_MD = "MUSIC_CREDITS.md"
 MAX_PAGE_SIZE = 20          # anonymous page-size ceiling
+AUTH_PAGE_SIZE = 50         # with a registered client (tested 2026-12-19: 50 a page, 100/min, 10000/day)
+CRED_ENV = ("OPENVERSE_CLIENT_ID", "OPENVERSE_CLIENT_SECRET")
 MAX_QUERY_CHARS = 200       # the API's own limit for q
 MAX_API_BYTES = 8_000_000   # an API answer larger than this is refused, never parsed
 MAX_TIMEOUT_S = 600.0
@@ -11844,6 +14535,20 @@ def licence_problem(rec: dict, allowed: list[str]) -> tuple[str, str] | None:
     return None
 
 
+def labels(value, limit: int = 30) -> list[str]:
+    """Genre or tag names from the API (plain strings, or {"name": ...} objects), cleaned and de-duplicated."""
+    if not isinstance(value, list):
+        return []
+    out: list[str] = []
+    for v in value:
+        text = _text(v.get("name") if isinstance(v, dict) else v)[:40]
+        if text and text not in out:
+            out.append(text)
+        if len(out) >= limit:
+            break
+    return out
+
+
 def normalise(raw: dict) -> dict:
     """The fields this tool uses, cleaned and typed; nothing here is trusted beyond its type."""
     duration_ms = finite_number(raw.get("duration"), 1, 10 ** 10)
@@ -11869,6 +14574,8 @@ def normalise(raw: dict) -> dict:
         "foreign_landing_url": _text(raw.get("foreign_landing_url")),
         "attribution": _text(raw.get("attribution")),
         "mature": flag_true(raw.get("mature")),
+        "genres": labels(raw.get("genres")),
+        "tags": labels(raw.get("tags")),
     }
     if not rec["attribution"] and rec["license"] in LICENCES and resolved_version(rec):
         by = f" by {creator}" if creator else ""
@@ -11888,6 +14595,71 @@ def credit_duty(code: str) -> str:
 
 def api_base(args: argparse.Namespace) -> str:
     return (getattr(args, "api_base", None) or os.environ.get(BASE_ENV) or DEFAULT_BASE).rstrip("/")
+
+
+# ---------------------------------------------------------------- registered client (optional)
+
+_TOKENS: dict[str, tuple[str, float]] = {}
+
+
+def credentials(base: str) -> tuple[str, str] | None:
+    """(client id, client secret) of a registered Openverse client, or None for anonymous use. The two environment
+    variables apply to any base (the tests); the files in ~/.codex/secrets only ever go to the official API."""
+    cid, secret = (os.environ.get(name, "").strip() for name in CRED_ENV)
+    if cid and secret:
+        return cid, secret
+    if base.rstrip("/") != DEFAULT_BASE:
+        return None
+    folder = Path.home() / ".codex" / "secrets"
+    try:
+        cid = (folder / "openverse_client_id").read_text(encoding="utf-8").strip()
+        secret = (folder / "openverse_client_secret").read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return (cid, secret) if cid and secret else None
+
+
+def auth_base(url: str) -> str | None:
+    """The API base a URL belongs to (official or $MEDIA_KIT_OPENVERSE_BASE), or None: a token goes nowhere else."""
+    for candidate in (DEFAULT_BASE, os.environ.get(BASE_ENV, "")):
+        candidate = candidate.rstrip("/")
+        if candidate and url.startswith(candidate + "/"):
+            return candidate
+    return None
+
+
+def page_size_limit(base: str) -> int:
+    return AUTH_PAGE_SIZE if credentials(base) else MAX_PAGE_SIZE
+
+
+def bearer(url: str, timeout: float) -> str | None:
+    """A bearer token for the URL's API base, fetched once per run; None means anonymous (no client, or the token
+    request failed, which is said once and never shows the id or secret)."""
+    base = auth_base(url)
+    creds = credentials(base) if base else None
+    if not creds:
+        return None
+    cached = _TOKENS.get(base)
+    if cached and cached[1] > time.time() + 60:
+        return cached[0] or None
+    body = urllib.parse.urlencode({"grant_type": "client_credentials", "client_id": creds[0],
+                                   "client_secret": creds[1]}).encode()
+    req = urllib.request.Request(f"{base}/auth_tokens/token/", data=body, method="POST",
+                                 headers={"User-Agent": USER_AGENT, "Accept": "application/json",
+                                          "Content-Type": "application/x-www-form-urlencoded"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read(MAX_API_BYTES).decode("utf-8"))
+        token = str(data["access_token"])
+        life = float(data.get("expires_in") or 3600)
+    except Exception as err:            # anything at all: fall back to anonymous, never print what was sent
+        why = f"HTTP {err.code}" if isinstance(err, urllib.error.HTTPError) else type(err).__name__
+        print(f"注意：Openverse 金鑰換不到 token（{why}），這次改用匿名查詢，額度較低；"
+              "檢查 ~/.codex/secrets/openverse_client_id 與 openverse_client_secret。", file=sys.stderr)
+        _TOKENS[base] = ("", time.time() + 600)
+        return None
+    _TOKENS[base] = (token, time.time() + life)
+    return token
 
 
 def url_host(url: str) -> str:
@@ -11959,12 +14731,15 @@ class PolicyRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def open_url(url: str, *, timeout: float, method: str = "GET", accept: str = "*/*",
-             allowed_hosts: set | None = None) -> tuple:
-    """(response, redirect handler). Never sends anything but the generic User-Agent and Accept."""
+             allowed_hosts: set | None = None, token: str | None = None) -> tuple:
+    """(response, redirect handler). Sends only the generic User-Agent, Accept and, for an API call with a
+    registered client, the bearer token, which is never passed on to a redirect."""
     handler = PolicyRedirect(allowed_hosts)
     opener = urllib.request.build_opener(handler)
     req = urllib.request.Request(encode_url(url), method=method,
                                  headers={"User-Agent": USER_AGENT, "Accept": accept})
+    if token:
+        req.add_unredirected_header("Authorization", f"Bearer {token}")
     return opener.open(req, timeout=timeout), handler
 
 
@@ -12009,7 +14784,7 @@ def network_message(err: BaseException, what: str, timeout: float) -> str:
 def api_get(url: str, timeout: float):
     what = "Openverse "
     try:
-        resp, _ = open_url(url, timeout=timeout, accept="application/json")
+        resp, _ = open_url(url, timeout=timeout, accept="application/json", token=bearer(url, timeout))
         with resp:
             body = resp.read(MAX_API_BYTES + 1)
     except RedirectRefused as err:
@@ -12433,8 +15208,9 @@ def cmd_search(args: argparse.Namespace) -> int:
     if len(query) > MAX_QUERY_CHARS:
         print(f"關鍵字太長：Openverse 上限 {MAX_QUERY_CHARS} 字元，目前 {len(query)}")
         return EXIT_USAGE
-    if not 1 <= args.page_size <= MAX_PAGE_SIZE or args.page < 1:
-        print(f"--page-size 要在 1–{MAX_PAGE_SIZE}（匿名上限），--page 從 1 起")
+    limit = page_size_limit(api_base(args))
+    if not 1 <= args.page_size <= limit or args.page < 1:
+        print(f"--page-size 要在 1–{limit}（{'註冊用戶' if limit > MAX_PAGE_SIZE else '匿名'}上限），--page 從 1 起")
         return EXIT_USAGE
     for problem in (finite_arg(args.min_secs, "--min-secs", 0, 10 ** 7),
                     finite_arg(args.max_secs, "--max-secs", 0, 10 ** 7)):
@@ -12455,7 +15231,12 @@ def cmd_search(args: argparse.Namespace) -> int:
     allowed = allowed_licences(args.allow_sa, args.allow_nc, args.allow_nd)
     params = {"q": query, "license": ",".join(allowed), "page": args.page, "page_size": args.page_size,
               "mature": "false", "format": "json"}
-    if args.category != "any":
+    if args.category == "sound_effect":
+        # Openverse leaves Freesound clips without a category, so category=sound_effect hid all of them
+        # (2026-12-19: "camera shutter" gave 0 with it, about 240 Freesound clips without it): ask Freesound instead
+        if not args.source:
+            params["source"] = "freesound"
+    elif args.category != "any":
         params["category"] = args.category
     if lengths:
         params["length"] = ",".join(lengths)
@@ -12818,14 +15599,16 @@ def build_parser(prog: str | None = None) -> argparse.ArgumentParser:
 
     p = sub.add_parser("search", help="搜尋 Openverse 的免費授權音樂（唯讀）")
     p.add_argument("query", nargs="*", help="關鍵字（英文結果較多）")
-    p.add_argument("--category", choices=CATEGORIES, default="music", help="預設 music；any 不限類別")
+    p.add_argument("--category", choices=CATEGORIES, default="music",
+                   help="預設 music；any 不限類別；sound_effect 改成只找 Freesound（Openverse 沒替 Freesound 標類別）")
     p.add_argument("--length", help=f"Openverse 的長度分級：{', '.join(LENGTHS)}（逗號列多個）")
     p.add_argument("--min-secs", type=float, help="最短秒數（在本機過濾，長度未知的會略過）")
     p.add_argument("--max-secs", type=float, help="最長秒數（在本機過濾）")
     p.add_argument("--source", help="只找這些來源（sources 列出的 source_name，逗號分隔）")
     p.add_argument("--extension", help="只要這些副檔名，例如 mp3,flac")
     p.add_argument("--page", type=int, default=1)
-    p.add_argument("--page-size", type=int, default=10, help=f"每頁幾筆（1–{MAX_PAGE_SIZE}）")
+    p.add_argument("--page-size", type=int, default=10,
+                   help=f"每頁幾筆（匿名 1–{MAX_PAGE_SIZE}，有 Openverse 註冊金鑰 1–{AUTH_PAGE_SIZE}）")
     p.add_argument("--json", action="store_true")
     common(p)
     p.set_defaults(func=cmd_search)
@@ -14281,6 +17064,975 @@ if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_REF_MUSIC_PROFILE_PY_318ACF4FD0
 
+# media-asset-kit/scripts/sfx_library.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/sfx_library.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/sfx_library.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_SFX_LIBRARY_PY_4596FA252F'
+#!/usr/bin/env python3
+"""Personal everyday sound-effect library (media-asset-kit skill): CC0 sounds from Freesound only.
+
+The library has two halves:
+  - the curated list, knowledge/sfx-library/manifest.json in the shared sync root (small, synced, the asset);
+  - the audio files, $MEDIA_KIT_HOME/sfx-library/<category>/<name>_<id>.mp3 (per machine, rebuilt from the list).
+
+Subcommands (run through `media_kit.py sfxlib ...`):
+  search  <words>          Freesound search, CC0 only (read-only; needs the Freesound API key)
+  add     <id> --category  add one sound: the API confirms CC0, then the HQ preview is downloaded (plan without --yes)
+  build   <wishlist.json>  pick and add sounds for every wishlist row that is still short (plan without --yes)
+  sync                     download every listed sound this machine lacks (no key needed)
+  verify                   every listed sound: file present, size as recorded, CC0, no duplicate id
+  page                     write index.html in the audio folder to listen to the whole library
+  remove  <id>             drop a sound from the list and its local file (plan without --yes)
+  reject  <id>... --reason put sounds that do not fit on knowledge/sfx-library/rejected.json; build skips them
+  top     [--count N]      the N most-downloaded CC0 sounds (10 s or less), sound effects and soundscapes only, no
+                           explicit or profane ones, filed as 熱門・<Freesound subcategory> (plan without --yes)
+
+The key is read from FREESOUND_API_KEY or ~/.codex/secrets/freesound_api_key and is never printed.
+Only sounds whose Freesound licence is Creative Commons 0 are ever added.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as _dt
+import html
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import library_common as lc  # noqa: E402
+SYNC_ROOT = HERE.parents[2]
+DEFAULT_MANIFEST = SYNC_ROOT / "knowledge" / "sfx-library" / "manifest.json"
+API_BASE = "https://freesound.org/apiv2"
+AGENT = "media-asset-kit-sfxlib/0.1"
+FIELDS = "id,name,username,license,duration,previews,avg_rating,num_downloads,tags,url"
+PREVIEW_HOSTS = ("freesound.org", "cdn.freesound.org")
+SORTS = {"downloads": "downloads_desc", "rating": "rating_desc", "score": "score"}
+TOP_FIELDS = FIELDS + ",category,subcategory,is_explicit"
+TOP_KEEP = ("Sound effects", "Soundscapes")       # Freesound's own top categories worth keeping for video work
+TOP_BLOCK = re.compile(r"(fuck|shit|bitch|cunt|dick|porn|sex|orgasm|moan|nsfw|nude|naked|penis|vagina|rape|nigg)", re.I)
+SUBCATEGORY = {"Electronic / Design": "電子設計", "Objects / House appliances": "物品居家",
+               "Human sounds and actions": "人聲動作", "Natural elements and explosions": "自然爆炸",
+               "Experimental": "實驗音效", "Animals": "動物", "Other mechanisms, engines, machines": "機械引擎",
+               "Vehicles": "交通工具", "Urban": "城市環境", "Nature": "自然環境", "Domestic": "居家環境",
+               "Industrial": "工業環境", "Other": "其他", "Synthetic / Artificial": "合成音", "Indoors": "室內環境"}
+EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_PLAN = 0, 1, 2, 3
+
+
+class ApiError(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- paths and manifest
+
+def manifest_path(arg: str | None = None) -> Path:
+    if arg:
+        return Path(arg).expanduser()
+    env = os.environ.get("MEDIA_KIT_SFX_MANIFEST", "").strip()
+    return Path(env).expanduser() if env else DEFAULT_MANIFEST
+
+
+def audio_root(home: Path) -> Path:
+    return home / "sfx-library"
+
+
+def load_manifest(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, list):
+        raise ValueError(f"{path} 不是清單格式")
+    return data
+
+
+def save_manifest(path: Path, items: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".manifest-", suffix=".json")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(items, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def rejected_path(manifest: Path) -> Path:
+    return manifest.parent / "rejected.json"
+
+
+def rejected_ids(manifest: Path) -> set:
+    """Sounds that did not fit their category (e.g. "Bonfire Being Lit" for crickets): never planned again."""
+    return {str(r.get("freesound_id")) for r in load_manifest(rejected_path(manifest))}
+
+
+def sid(i: dict) -> str:
+    """A sound's id in this library: its Freesound number, or imp… for a file the person imported."""
+    return str(i.get("freesound_id") or i.get("import_id") or "")
+
+
+def licence_text(i: dict) -> str:
+    """CC0 for Freesound sounds; an import's own licence, with its credit duty."""
+    if not i.get("import_id"):
+        return "CC0"
+    return f"{i.get('license', '?')}（{'要署名' if i.get('credit_required') else '不必署名'}）"
+
+
+def entries(home: Path, manifest: Path | None = None) -> list[tuple[Path, dict]]:
+    """(local file, item) for every listed sound; used by `media_kit.py sfx` to search this library too."""
+    root = audio_root(home)
+    return [(root / i["file"], i) for i in load_manifest(manifest or manifest_path())]
+
+
+# ---------------------------------------------------------------- Freesound API
+
+def api_key() -> str | None:
+    env = os.environ.get("FREESOUND_API_KEY", "").strip()
+    if env:
+        return env
+    f = Path.home() / ".codex" / "secrets" / "freesound_api_key"
+    if f.exists():
+        key = f.read_text(encoding="utf-8").strip()
+        return key or None
+    return None
+
+
+def api_base() -> str:
+    return os.environ.get("MEDIA_KIT_FREESOUND_BASE", "").strip().rstrip("/") or API_BASE
+
+
+def api_get(path: str, params: dict, key: str, timeout: float = 30) -> dict:
+    url = f"{api_base()}{path}?{urllib.parse.urlencode(params)}"
+    req = urllib.request.Request(url, headers={"Authorization": f"Token {key}", "User-Agent": AGENT})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read(4_000_000).decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            raise ApiError("Freesound 不接受這把金鑰（HTTP 401）：確認 ~/.codex/secrets/freesound_api_key 是 API key") from e
+        if e.code == 404:
+            raise FileNotFoundError(path) from e
+        if e.code == 429:
+            wait = e.headers.get("Retry-After", "?") if e.headers else "?"
+            raise ApiError(f"Freesound 限流（HTTP 429），伺服器要求等 {wait} 秒；不要連續重打") from e
+        raise ApiError(f"Freesound 回 HTTP {e.code}") from e
+    except (urllib.error.URLError, TimeoutError) as e:
+        raise ApiError(f"連不到 Freesound：{getattr(e, 'reason', e)}") from e
+    except json.JSONDecodeError as e:
+        raise ApiError("Freesound 的回應不是 JSON") from e
+
+
+def is_cc0(licence: str | None) -> bool:
+    text = (licence or "").strip()
+    return text == "Creative Commons 0" or "publicdomain/zero/1.0" in text
+
+
+def search(words: str, key: str, max_secs: float = 10, min_secs: float = 0, sort: str = "downloads",
+           page_size: int = 15) -> list[dict]:
+    filt = f'license:"Creative Commons 0" duration:[{min_secs:g} TO {max_secs:g}]'
+    params = {"query": words, "filter": filt, "fields": FIELDS, "sort": SORTS[sort], "page_size": page_size}
+    try:
+        data = api_get("/search/", params, key)
+    except FileNotFoundError:
+        data = api_get("/search/text/", params, key)        # the older endpoint, for servers that lack /search/
+    results = data.get("results") if isinstance(data, dict) else None
+    if not isinstance(results, list):
+        raise ApiError("Freesound 回應裡沒有 results 清單")
+    # the filter asks for CC0 already; check again so a changed server never lets another licence through
+    return [r for r in results if isinstance(r, dict) and is_cc0(r.get("license"))]
+
+
+def sound_info(sound_id: str, key: str) -> dict:
+    try:
+        return api_get(f"/sounds/{sound_id}/", {"fields": FIELDS}, key)
+    except FileNotFoundError:
+        raise ApiError(f"Freesound 沒有編號 {sound_id} 的聲音") from None
+
+
+def preview_url(info: dict) -> str | None:
+    url = (info.get("previews") or {}).get("preview-hq-mp3")
+    if not isinstance(url, str):
+        return None
+    p, base = urllib.parse.urlparse(url), urllib.parse.urlparse(api_base())
+    if p.scheme == "https" and p.hostname in PREVIEW_HOSTS:
+        return url
+    # a test or mirror server set through MEDIA_KIT_FREESOUND_BASE serves its own previews
+    same = (p.scheme, p.hostname, p.port) == (base.scheme, base.hostname, base.port)
+    return url if same and api_base() != API_BASE else None
+
+
+# ---------------------------------------------------------------- downloads
+
+def looks_like_mp3(head: bytes) -> bool:
+    return head[:3] == b"ID3" or (len(head) > 1 and head[0] == 0xFF and (head[1] & 0xE0) == 0xE0)
+
+
+def download(url: str, dest: Path, timeout: float = 60) -> int:
+    """Download to a temp file beside dest, check it is MP3, then move it in place. Returns its size."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    req = urllib.request.Request(url, headers={"User-Agent": AGENT})
+    fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".sfx-", suffix=".mp3")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r, os.fdopen(fd, "wb") as f:
+            shutil.copyfileobj(r, f)
+        data = Path(tmp).read_bytes()[:4]
+        size = Path(tmp).stat().st_size
+        if size < 1000 or not looks_like_mp3(data):
+            raise ApiError(f"下載到的不是 MP3（{size} bytes）：{url}")
+        os.replace(tmp, dest)
+        return size
+    except urllib.error.URLError as e:
+        raise ApiError(f"下載失敗：{getattr(e, 'reason', e)}") from e
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def probe_secs(path: Path) -> float | None:
+    if not shutil.which("ffprobe"):
+        return None
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                         capture_output=True, text=True)
+    try:
+        return float(out.stdout.strip())
+    except ValueError:
+        return None
+
+
+# ---------------------------------------------------------------- building entries
+
+def slug(name: str) -> str:
+    s = re.sub(r"\.[A-Za-z0-9]{2,4}$", "", name)
+    s = re.sub(r"[^A-Za-z0-9]+", "_", s).strip("_").lower()
+    return s[:40] or "sound"
+
+
+def safe_category(cat: str) -> str:
+    cat = (cat or "").strip()
+    if not cat or any(c in cat for c in "/\\:") or cat.startswith("."):
+        raise ValueError(f"分類名稱不能空白或含路徑符號：{cat!r}")
+    return cat
+
+
+def clean_tags(tags) -> list[str]:
+    """Freesound tags, lower case, punctuation as spaces, no bare numbers, at most 20."""
+    out: list[str] = []
+    for t in tags or []:
+        t = re.sub(r"[_\W]+", " ", str(t)).strip().lower()
+        if t and not t.isdigit() and len(t) <= 30 and t not in out:
+            out.append(t)
+    return out[:20]
+
+
+def fetch_tags(ids: list[str], key: str) -> dict[str, list[str]]:
+    """Tags of many sounds, 150 per request (one search filtered by id), not one request per sound."""
+    got: dict[str, list[str]] = {}
+    for n in range(0, len(ids), 150):
+        chunk = [str(x) for x in ids[n:n + 150] if str(x).isdigit()]
+        if not chunk:
+            continue
+        data = api_get("/search/", {"query": "", "filter": "id:(" + " OR ".join(chunk) + ")", "fields": "id,tags",
+                                    "page_size": 150}, key)
+        for r in (data.get("results") or []) if isinstance(data, dict) else []:
+            if isinstance(r, dict):
+                got[str(r.get("id"))] = clean_tags(r.get("tags"))
+    return got
+
+
+def make_entry(info: dict, category: str, note: str, query: str = "") -> dict:
+    sid = str(info["id"])
+    today = _dt.date.today().isoformat()
+    return {
+        "category": category,
+        "file": f"{category}/{slug(str(info.get('name', '')))}_{sid}.mp3",
+        "freesound_id": sid,
+        "page": f"https://freesound.org/s/{sid}/",
+        "preview_url": preview_url(info),
+        "title": str(info.get("name", "")),
+        "note": note,
+        "license": f"CC0 1.0（Freesound API 確認 license 為 Creative Commons 0；{today} 下載）",
+        "username": str(info.get("username", "")),
+        "duration": round(float(info.get("duration") or 0), 2),
+        "query": query,
+        "tags": clean_tags(info.get("tags")),
+        "added": today,
+    }
+
+
+def describe(info: dict) -> str:
+    return (f"{info.get('id')}｜{info.get('name')}｜{float(info.get('duration') or 0):.1f}s｜"
+            f"{info.get('username')}｜下載 {info.get('num_downloads', '?')}｜評分 {info.get('avg_rating', '?')}")
+
+
+def add_one(info: dict, category: str, note: str, query: str, home: Path, items: list[dict]) -> dict:
+    if not is_cc0(info.get("license")):
+        raise ApiError(f"{info.get('id')} 不是 CC0（{info.get('license')}），不收")
+    entry = make_entry(info, category, note, query)
+    if not entry["preview_url"]:
+        raise ApiError(f"{info.get('id')} 沒有可用的 HQ 預覽檔網址")
+    dest = audio_root(home) / entry["file"]
+    entry["bytes"] = download(entry["preview_url"], dest)
+    secs = probe_secs(dest)
+    if secs is not None:
+        entry["duration"] = round(secs, 2)
+    items.append(entry)
+    return entry
+
+
+# ---------------------------------------------------------------- commands
+
+def need_key() -> str | None:
+    key = api_key()
+    if not key:
+        print("找不到 Freesound 金鑰：請使用者到 https://freesound.org/apiv2/apply 申請，存成 "
+              "~/.codex/secrets/freesound_api_key（權限 600）或設 FREESOUND_API_KEY。sync、verify、page 不需要金鑰。")
+    return key
+
+
+def cmd_search(a) -> int:
+    key = need_key()
+    if not key:
+        return EXIT_FAIL
+    found = search(" ".join(a.words), key, a.max_secs, a.min_secs, a.sort, a.page_size)
+    have = {sid(i) for i in load_manifest(manifest_path(a.manifest))}
+    if a.json:
+        print(json.dumps(found, ensure_ascii=False, indent=1))
+        return EXIT_OK if found else EXIT_FAIL
+    for n, r in enumerate(found, 1):
+        mark = "（已在音效庫）" if str(r.get("id")) in have else ""
+        print(f"{n:2}. {describe(r)}{mark}\n    https://freesound.org/s/{r.get('id')}/")
+    if not found:
+        print("找不到 CC0 的結果：換英文關鍵字或放寬 --max-secs。")
+    return EXIT_OK if found else EXIT_FAIL
+
+
+def cmd_add(a, home: Path) -> int:
+    key = need_key()
+    if not key:
+        return EXIT_FAIL
+    mpath = manifest_path(a.manifest)
+    items = load_manifest(mpath)
+    if any(sid(i) == str(a.id) for i in items):
+        print(f"{a.id} 已經在音效庫裡。")
+        return EXIT_OK
+    if str(a.id) in rejected_ids(mpath):
+        print(f"{a.id} 在淘汰清單 rejected.json 裡；真的要收，先把它從那份清單拿掉。")
+        return EXIT_FAIL
+    info = sound_info(str(a.id), key)
+    if not is_cc0(info.get("license")):
+        print(f"STOP：{a.id} 的授權是 {info.get('license')}，音效庫只收 CC0。")
+        return EXIT_FAIL
+    category = safe_category(a.category)
+    if not a.yes:
+        print(f"會加入：{describe(info)}\n  分類 {category}｜說明 {a.note}\n確認後加 --yes。")
+        return EXIT_PLAN
+    entry = add_one(info, category, a.note, "", home, items)
+    save_manifest(mpath, items)
+    print(f"已加入 {audio_root(home) / entry['file']}（{entry['bytes']} bytes）")
+    return EXIT_OK
+
+
+def cmd_build(a, home: Path) -> int:
+    key = need_key()
+    if not key:
+        return EXIT_FAIL
+    mpath = manifest_path(a.manifest)
+    rows = json.loads(Path(a.wishlist or mpath.parent / "wishlist.json").read_text(encoding="utf-8"))
+    items = load_manifest(mpath)
+    bad = rejected_ids(mpath)
+    planned, failed = [], 0
+    for row in rows:
+        category = safe_category(row["category"])
+        want = int(row.get("count", 1))
+        have = [i for i in items if i["category"] == category]
+        if len(have) >= want:
+            continue
+        try:
+            found = search(row["query"], key, float(row.get("max_secs", 10)), float(row.get("min_secs", 0)),
+                           row.get("sort", "downloads"), 15)
+        except ApiError as e:
+            print(f"✗ {category}：{e}")
+            failed += 1
+            continue
+        taken = {sid(i) for i in items} | {str(p[0]["id"]) for p in planned} | bad
+        picks = [r for r in found if str(r.get("id")) not in taken and preview_url(r)][: want - len(have)]
+        if not picks:
+            print(f"✗ {category}：「{row['query']}」找不到可用的 CC0 聲音")
+            failed += 1
+        for r in picks:
+            planned.append((r, category, row.get("note", ""), row["query"]))
+    for r, category, note, _ in planned:
+        print(f"{'加入' if a.yes else '會加入'} {category}：{describe(r)}")
+    if not a.yes:
+        print(f"共 {len(planned)} 個；確認後加 --yes。")
+        return EXIT_PLAN if planned else (EXIT_FAIL if failed else EXIT_OK)
+    for r, category, note, query in planned:
+        try:
+            add_one(r, category, note, query, home, items)
+        except ApiError as e:
+            print(f"✗ {r.get('id')}：{e}")
+            failed += 1
+    save_manifest(mpath, items)
+    print(f"完成：音效庫共 {len(items)} 個；失敗 {failed}。")
+    return EXIT_FAIL if failed else EXIT_OK
+
+
+def cmd_sync(a, home: Path) -> int:
+    failed = got = 0
+    rows, missing = entries(home, manifest_path(a.manifest)), []
+    if a.ids:                                     # only the named sounds (another machine fetching what it needs)
+        rows, missing = lc.pick_ids(rows, a.ids, sid)
+        for m in missing:
+            print(f"✗ {m}")
+    for path, item in rows:
+        if path.exists() and path.stat().st_size == item.get("bytes"):
+            if a.ids:
+                print(f"已在本機：{sid(item)} {item.get('title', '')}\n    {path}")
+            continue
+        try:
+            if item.get("import_id"):
+                size = lc.import_restore(item["file"], kind="sfx", manifest=manifest_path(a.manifest), dest=path,
+                                         sha256=item.get("sha256"))
+            else:
+                size = download(item["preview_url"], path)
+        except (ApiError, lc.LibError, KeyError, TypeError) as e:
+            print(f"✗ {sid(item)}：{e}")
+            failed += 1
+            continue
+        if item.get("bytes") and size != item["bytes"]:
+            print(f"⚠ {sid(item)}：大小 {size} 和清單記的 {item['bytes']} 不同（Freesound 可能重產了預覽檔）")
+        got += 1
+        if a.ids:
+            print(f"✓ {sid(item)} {item.get('title', '')}\n    {path}")
+    print(f"下載 {got} 個，失敗 {failed} 個；位置 {audio_root(home)}")
+    return EXIT_FAIL if failed or missing else EXIT_OK
+
+
+def problems(home: Path, manifest: Path) -> list[str]:
+    out, seen = [], set()
+    for path, item in entries(home, manifest):
+        n = sid(item)
+        if n in seen:
+            out.append(f"{n}：編號重複")
+        seen.add(n)
+        if item.get("import_id"):
+            if item.get("license_code") not in lc.IMPORT_LICENCES:
+                out.append(f"{n}：匯入的授權 {item.get('license_code')} 不在可匯入的清單")
+            if item.get("credit_required") and not item.get("attribution"):
+                out.append(f"{n}：要署名卻沒有署名句")
+            if not item.get("category") or not item.get("page"):
+                out.append(f"{n}：缺分類或來源頁")
+        else:
+            if "CC0" not in str(item.get("license", "")):
+                out.append(f"{n}：授權不是 CC0")
+            if not item.get("category") or not item.get("preview_url"):
+                out.append(f"{n}：缺分類或預覽網址")
+        if not path.exists():
+            out.append(f"{n}：本機沒有檔案（media_kit.py sfxlib sync）")
+        elif item.get("bytes") and path.stat().st_size != item["bytes"]:
+            out.append(f"{n}：檔案大小和清單不同")
+    return out
+
+
+def cmd_verify(a, home: Path) -> int:
+    mpath = manifest_path(a.manifest)
+    items = load_manifest(mpath)
+    bad = problems(home, mpath)
+    for p in bad:
+        print(f"✗ {p}")
+    cats = len({i["category"] for i in items})
+    print(f"RESULT {'ok' if not bad else 'fail'} sounds={len(items)} categories={cats} problems={len(bad)}")
+    return EXIT_FAIL if bad else EXIT_OK
+
+
+def cmd_page(a, home: Path) -> int:
+    root = audio_root(home)
+    items = load_manifest(manifest_path(a.manifest))
+    root.mkdir(parents=True, exist_ok=True)
+    rows, last = [], None
+    for i in sorted(items, key=lambda x: (x["category"], x["file"])):
+        if i["category"] != last:
+            rows.append(f"<h2>{html.escape(i['category'])}</h2>")
+            last = i["category"]
+        src = urllib.parse.quote(i["file"])
+        rows.append(f"<div class=r><audio controls preload=none src=\"{src}\"></audio>"
+                    f"<span><b>{html.escape(i.get('note') or i['title'])}</b>｜{i.get('duration', '?')}s｜"
+                    f"{html.escape(sid(i))}｜{html.escape(licence_text(i))}｜<a href=\"{html.escape(i['page'])}\">{html.escape(i['title'])}</a>"
+                    f"</span></div>")
+    page = ("<!DOCTYPE html><html lang=zh-Hant><meta charset=utf-8><title>常用音效庫</title>"
+            "<style>body{font-family:sans-serif;max-width:900px;margin:2em auto;padding:0 1em}"
+            ".r{display:flex;gap:1em;align-items:center;margin:.4em 0}audio{width:280px}</style>"
+            f"<h1>常用音效庫（{len(items)} 個，CC0 為主；匯入的另標授權）</h1>" + "".join(rows) + "</html>")
+    out = root / "index.html"
+    out.write_text(page, encoding="utf-8")
+    print(out)
+    return EXIT_OK
+
+
+# ---------------------------------------------------------------- use-based categories (2026-12-19)
+
+# What a video editor looks for, first match wins: the name is tried before the tags. Specific sounds come before
+# broad ones (a gun shot is a weapon before it is an impact; a camera click is a shutter before it is a UI click).
+SFX_GROUPS = [
+    ("節慶", r"fireworks?|firecrackers?|party popper|popper|party blower|blower|party horn|confetti|celebrat\w*|"
+           r"new year|santa|ho ho ho|christmas|xmas"),
+    ("拍照快門", r"camera|shutter|photo\w*|snapshot"),
+    ("打字鍵盤", r"typing|typewriter|keyboard|keystrokes?"),
+    ("科幻雷射", r"lasers?|blaster\w*|phaser\w*"),          # a laser gun is sci-fi before it is a weapon
+    ("槍械武器", r"guns?|gunshots?|gunfire|shots?|shoot\w*|firing|pistol|rifle|shotgun|reload\w*|sniper|machine ?gun|"
+             r"bullets?|weapons?|swords?|blade|knife|knives|arrows?|bow|grenade|cannon"),
+    ("爆炸", r"explosions?|explod\w*|blast|boom|booms|bomb\w*|detonat\w*|kaboom|nuke"),
+    ("恐怖驚悚", r"horror|scary|creepy|spooky|eerie|monsters?|zombies?|ghosts?|haunt\w*|demons?|evil|jump ?scare|suspense"),
+    ("金錢收銀", r"coins?|cash|money|cash register|cha ?ching|ka ?ching|purchase|payment|wallet"),
+    ("時鐘計時", r"clocks?|tick\w*|tock|timer|countdown|stopwatch"),
+    ("鈴鐺鐘聲", r"bells?|gong|church|school bell|doorbell"),
+    ("電話鈴聲", r"phones?|telephone|ringing|ringtones?|dial\w*|vibrat\w*|mobile|smartphone|cellphone"),
+    ("答對答錯", r"correct|right answer|success\w*|win|winning|victory|level up|achievement|wrong|errors?|fail\w*|"
+             r"buzzer|incorrect|game over|lose|losing|reward"),
+    ("提示音", r"notifications?|notify|alerts?|ding|dings|ping|chimes?|messages?|beeps?|bleeps?|blip"),
+    ("介面點擊", r"clicks?|clicking|buttons?|menu|interface|ui|tap|taps|toggle|switch\w*|select\w*|hover|press"),
+    ("開關門", r"doors?|knock\w*|creak\w*|gate|locks?|unlock\w*|latch|keys"),
+    ("破碎碎裂", r"glass|shatter\w*|break|breaking|broken"),
+    ("腳步", r"footsteps?|foot ?steps?|steps|walk\w*|running|stomp\w*|jog\w*"),
+    ("紙筆書寫", r"papers?|pages?|books?|pen|pencil|writ\w*|chalk\w*|scribbl\w*|crumpl\w*|envelope|marker"),
+    ("布料衣物", r"cloth\w*|fabric|zip\w*|velcro|rustl\w*|bags?|jacket|clothes"),
+    ("廚房餐飲", r"kitchen|cook\w*|fry\w*|sizzl\w*|cups?|mugs?|plates?|dish\w*|cutlery|fork|spoon|chop\w*|eat\w*|"
+             r"chew\w*|crunch\w*|bite|drink\w*|sip|gulp|soda|soda can|can open\w*|bottles?|cork|fizz\w*|cheers|"
+             r"clink\w*|microwave|kettle|coffee"),
+    ("水", r"water\w*|splash\w*|drips?|dripping|droplets?|bubbl\w*|pour\w*|liquid|underwater|plop|faucet|shower"),
+    ("火", r"fire|flames?|burn\w*|crackl\w*|torch|campfire|bonfire|fireplace"),
+    ("風雨雷", r"wind\w*|rain\w*|thunder\w*|storms?|lightning|weather|hail|blizzard|gust\w*"),
+    ("動物", r"animals?|dogs?|bark\w*|pupp\w*|cats?|meow\w*|kitten|purr\w*|birds?|chirp\w*|tweet\w*|crows?|owls?|"
+           r"chickens?|rooster|hen|cows?|moo|horses?|pigs?|sheep|goats?|ducks?|frogs?|crickets?|insects?|bees?|"
+           r"mosquito|lions?|tigers?|roar\w*|wolf|wolves|howl\w*|monkeys?|elephants?|snakes?|hiss\w*|dinosaurs?|"
+           r"growl\w*|rats?|mouse|mice|squirrels?"),
+    ("交通工具", r"cars?|engines?|horn|honk\w*|trains?|plane|airplane|aircraft|jet|helicopter|motorcycle|motorbike|"
+             r"bike|bicycle|trucks?|bus|sirens?|brakes?|tires?|tyres?|vehicles?|boats?|ship|driv\w*|rac\w*|skid\w*"),
+    ("機械", r"machines?|machinery|motors?|gears?|mechani\w*|servo|printer|drill\w*|hydraulic|pump|lever|crank|"
+           r"ratchet|chainsaw|saw|tools?|hammer\w*"),
+    ("群眾歡呼", r"crowd\w*|applause|clap\w*|cheer\w*|audience|stadium"),
+    ("人聲反應", r"scream\w*|yell\w*|shout\w*|laugh\w*|giggl\w*|gasp\w*|sigh\w*|breath\w*|cough\w*|sneez\w*|"
+             r"cry|crying|sob\w*|yawn\w*|burp\w*|fart\w*|grunt\w*|groan\w*|kiss\w*|pain|hurt|death|dying|"
+             r"vocals?|voices?|male|female|man|woman|girl|boy|baby|human"),
+    ("身體與心跳", r"heart ?beats?|heartbeat\w*|pulse|stomach|bones?|flesh|gore|blood|squish\w*|splat\w*"),
+    ("卡通音效", r"cartoon\w*|boing\w*|spring|slide whistle|squeak\w*|funny|comic\w*|wobbl\w*|bonk|toy|cute|silly|pop|pops"),
+    ("魔法閃光", r"poof\w*|magic\w*|sparkl\w*|shimmer\w*|fairy|spell|twinkl\w*|glitter|wand|enchant\w*|mystic\w*"),
+    ("科幻雷射", r"lasers?|sci ?fi|scifi|spaceship|space|aliens?|ufo|teleport\w*|phaser|blaster|futuristic|robots?|"
+             r"cyber\w*|force field"),
+    ("轉場", r"whoosh\w*|whosh\w*|woosh\w*|swoosh\w*|swosh\w*|swish\w*|swhish|swash|swoop\w*|whip\w*|swing\w*|swipe\w*|"
+           r"transitions?|risers?|sweep\w*|pass ?by|fly ?by|zoom"),
+    ("撞擊打擊", r"hits?|hitting|impacts?|punch\w*|slap\w*|smack\w*|thud\w*|thump\w*|bump\w*|bang\w*|smash\w*|"
+             r"kick\w*|strike|whack|falls?|falling|dropped|drop|crash\w*"),
+    ("電子訊號", r"glitch\w*|static|electric\w*|electronic|digital|computer|data|buzz\w*|zap\w*|power (?:up|down|on|off)|"
+             r"radio|tv|signal|synth\w*|modem|noise"),
+    ("樂器短句", r"drums?|drum ?roll|cymbals?|trombone|fanfare|stinger|jingle|guitar|piano|chord|harp|xylophone|"
+             r"marimba|music\w*|riff|record scratch|scratch\w*|vinyl|dj"),
+    ("遊戲音效", r"games?|video ?game|8 ?bit|8bit|arcade|retro|pick ?up|power ?up|jumps?|collect\w*|chiptune"),
+    ("自然環境", r"nature|forest|ocean|sea|waves?|river|stream|creek|jungle|beach|park|countryside"),
+    ("城市環境", r"city|streets?|traffic|urban|market|subway|metro|construction|downtown"),
+    ("室內環境", r"room ?tone|office|cafe|restaurant|indoors?|ambience|ambiance|hall|library|classroom"),
+]
+SFX_RX = [(c, re.compile(rf"\b(?:{p})\b", re.I)) for c, p in SFX_GROUPS]
+SFX_OTHER = "其他音效"
+# the hand-picked categories map straight onto the use-based ones (the old name stays as an alias for search)
+CURATED_MAP = {"快門": "拍照快門", "打字": "打字鍵盤", "滑鼠": "介面點擊", "手機通知": "提示音", "手機震動": "電話鈴聲",
+               "敲門": "開關門", "掌聲": "群眾歡呼", "笑聲": "人聲反應", "驚呼": "群眾歡呼", "收銀機": "金錢收銀",
+               "錢幣": "金錢收銀", "碰杯": "廚房餐飲", "水滴": "水", "氣泡": "卡通音效", "心跳": "身體與心跳",
+               "時鐘滴答": "時鐘計時", "鼓聲": "樂器短句", "鈸": "樂器短句", "失敗音": "答對答錯", "蟋蟀": "動物",
+               "答錯": "答對答錯", "答對": "答對答錯", "粉筆": "紙筆書寫", "上課鐘": "鈴鐺鐘聲", "開罐": "廚房餐飲",
+               "彈跳": "卡通音效", "電話鈴": "電話鈴聲", "喇叭": "交通工具", "狗叫": "動物", "貓叫": "動物",
+               "煙火": "節慶", "拉炮": "節慶", "咀嚼": "廚房餐飲", "倒水": "水", "拉鍊": "布料衣物", "雨聲": "風雨雷",
+               "咖啡廳": "室內環境"}
+# when neither the name nor the tags say what a top-downloaded sound is for, Freesound's own subcategory decides
+HOT_FALLBACK = {"熱門・動物": "動物", "熱門・交通工具": "交通工具", "熱門・機械引擎": "機械", "熱門・自然環境": "自然環境",
+                "熱門・城市環境": "城市環境", "熱門・室內環境": "室內環境", "熱門・人聲動作": "人聲反應",
+                "熱門・合成音": "電子訊號", "熱門・電子設計": "電子訊號", "熱門・物品居家": "物品雜項",
+                "熱門・自然爆炸": "自然環境"}
+
+
+def sfx_norm(text: str) -> str:
+    return re.sub(r"[_\W]+", " ", re.sub(r"\.[A-Za-z0-9]{2,4}$", "", text or "")).strip().lower()
+
+
+def classify(title: str, tags: list[str]) -> str | None:
+    """The use-based category of a sound from its name, then its tags; None when neither says."""
+    for text in (sfx_norm(title), sfx_norm(" ".join(tags or []))):
+        for cat, rx in SFX_RX:
+            if rx.search(text):
+                return cat
+    return None
+
+
+def new_category(i: dict) -> str:
+    old = i.get("category", "")
+    if old in CURATED_MAP:
+        return CURATED_MAP[old]
+    if old in {c for c, _ in SFX_GROUPS} or old in (SFX_OTHER, "物品雜項"):
+        return classify(i.get("title", ""), i.get("tags") or []) or old
+    return classify(i.get("title", ""), i.get("tags") or []) or HOT_FALLBACK.get(old, SFX_OTHER)
+
+
+def cmd_reclassify(a, home: Path) -> int:
+    """File every Freesound sound under the use-based categories (imports keep theirs). Lists without --yes."""
+    mpath = manifest_path(a.manifest)
+    items = load_manifest(mpath)
+    moves = [(i, safe_category(new_category(i))) for i in items if i.get("freesound_id")]
+    moves = [(i, new) for i, new in moves if new != i["category"]]
+    after = {}
+    for i in items:
+        after[i["category"]] = after.get(i["category"], 0) + 1
+    for i, new in moves:
+        after[i["category"]] -= 1
+        after[new] = after.get(new, 0) + 1
+    print(f"重新分類：{len(moves)} 個音效要換類別；分完共 {sum(1 for v in after.values() if v)} 類")
+    for cat, n in sorted(after.items(), key=lambda x: -x[1]):
+        if n:
+            print(f"  {cat}：{n}")
+    if not a.yes:
+        print("確認後加 --yes：搬本機檔案到新類別的資料夾，舊類別名留作搜尋別名，更新清單與願望清單。")
+        return EXIT_PLAN if moves else EXIT_OK
+    root = audio_root(home)
+    for i, new in moves:
+        old = i["category"]
+        dest_rel = f"{new}/{Path(i['file']).name}"
+        src, dest = root / i["file"], root / dest_rel
+        if src.exists():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(src, dest)
+        if old.startswith("熱門・"):
+            i["fs_category"] = old                 # Freesound's own subcategory: kept for reference, not searched
+        elif old not in (i.get("aliases") or []):
+            i["aliases"] = (i.get("aliases") or []) + [old]   # a hand-picked name such as 上課鐘 stays searchable
+        i.update(category=new, file=dest_rel)
+    save_manifest(mpath, items)
+    wish = mpath.parent / "wishlist.json"
+    if wish.exists():
+        rows = load_manifest(wish)
+        for r in rows:
+            if r.get("category") in CURATED_MAP:
+                r.setdefault("aliases", []).append(r["category"])
+                r["category"] = CURATED_MAP[r["category"]]
+        save_manifest(wish, rows)
+    if root.exists():
+        for d in sorted(root.iterdir()):
+            if d.is_dir() and not any(d.iterdir()):
+                d.rmdir()
+    print(f"完成：{len(moves)} 個換了類別；其他電腦跑 sfxlib sync 會照新位置重抓。")
+    return EXIT_OK
+
+
+def top_category(r: dict) -> str:
+    sub = str(r.get("subcategory") or "").strip()
+    name = SUBCATEGORY.get(sub) or re.sub(r"\s*/\s*", "、", sub) or "其他"
+    return safe_category(f"熱門・{name}")
+
+
+def top_reason(r: dict, have: set, bad: set, exclude=None) -> str:
+    """Why a top-downloaded sound is left out, or "" when it is taken."""
+    sid = str(r.get("id"))
+    # underscores and punctuation become spaces, so "Girl_Scream.wav" still matches a word like "scream"
+    text = re.sub(r"[_\W]+", " ", f"{r.get('name', '')} {' '.join(str(x) for x in (r.get('tags') or []))}")
+    if not is_cc0(r.get("license")):
+        return "不是 CC0"
+    if r.get("category") not in TOP_KEEP:
+        return "音樂、樂器取樣或說話"
+    if r.get("is_explicit") or TOP_BLOCK.search(text):
+        return "限制級或粗話"
+    if exclude is not None and exclude.search(text):
+        return "排除的關鍵字"
+    if sid in have:
+        return "已在音效庫"
+    if sid in bad:
+        return "在淘汰清單"
+    if not preview_url(r):
+        return "沒有預覽檔"
+    return ""
+
+
+def cmd_top(a, home: Path) -> int:
+    """The most-downloaded CC0 sounds on Freesound, filed by Freesound's own subcategory (plan without --yes)."""
+    key = need_key()
+    if not key:
+        return EXIT_FAIL
+    mpath = manifest_path(a.manifest)
+    items = load_manifest(mpath)
+    have, bad = {sid(i) for i in items}, rejected_ids(mpath)
+    ranked, page = [], 1
+    while len(ranked) < a.count:
+        params = {"query": "", "filter": f'license:"Creative Commons 0" duration:[0 TO {a.max_secs:g}]',
+                  "fields": TOP_FIELDS, "sort": "downloads_desc", "page_size": 150, "page": page}
+        data = api_get("/search/", params, key)
+        res = [r for r in (data.get("results") or []) if isinstance(r, dict)]
+        new = [r for r in res if str(r.get("id")) not in {str(x.get("id")) for x in ranked}]
+        if not new:
+            break
+        ranked.extend(new)
+        if not data.get("next"):
+            break
+        page += 1
+    ranked = ranked[: a.count]
+    take, skipped = [], {}
+    exclude = re.compile(a.exclude, re.I) if a.exclude else None
+    for r in ranked:
+        why = top_reason(r, have, bad, exclude)
+        if why:
+            skipped[why] = skipped.get(why, 0) + 1
+        else:
+            take.append(r)
+    cats: dict = {}
+    for r in take:
+        cats[top_category(r)] = cats.get(top_category(r), 0) + 1
+    print(f"下載量前 {len(ranked)} 名（CC0、{a.max_secs:g} 秒以內）：會收 {len(take)} 個，略過 "
+          + "、".join(f"{k} {v}" for k, v in skipped.items()) if skipped else f"下載量前 {len(ranked)} 名：會收 {len(take)} 個")
+    for c, n in sorted(cats.items(), key=lambda x: -x[1]):
+        print(f"  {c}：{n} 個")
+    if take:
+        lo = take[-1].get("num_downloads", "?")
+        print(f"  收進來的下載量從 {take[0].get('num_downloads', '?')} 到 {lo} 次")
+    listing = audio_root(home) / "top-plan.txt"
+    listing.parent.mkdir(parents=True, exist_ok=True)
+    listing.write_text("\n".join(f"{top_category(r)}｜{describe(r)}" for r in take) + "\n", encoding="utf-8")
+    print(f"完整清單：{listing}")
+    if not a.yes:
+        print("確認後加 --yes。")
+        return EXIT_PLAN if take else EXIT_OK
+    failed = 0
+    for n, r in enumerate(take, 1):
+        try:
+            add_one(r, top_category(r), str(r.get("name", "")), "top downloads", home, items)
+        except ApiError as e:
+            print(f"✗ {r.get('id')}：{e}")
+            failed += 1
+        if n % 50 == 0:
+            save_manifest(mpath, items)
+            print(f"  已處理 {n}／{len(take)}")
+    save_manifest(mpath, items)
+    print(f"完成：音效庫共 {len(items)} 個；失敗 {failed}。")
+    return EXIT_FAIL if failed else EXIT_OK
+
+
+def cmd_tags(a, home: Path) -> int:
+    """Fill in Freesound tags for sounds that have none (older entries), 150 sounds per request."""
+    key = need_key()
+    if not key:
+        return EXIT_FAIL
+    mpath = manifest_path(a.manifest)
+    items = load_manifest(mpath)
+    todo = [i for i in items if i.get("freesound_id") and not i.get("tags")]
+    got = fetch_tags([i["freesound_id"] for i in todo], key)
+    for i in todo:
+        if i["freesound_id"] in got:
+            i["tags"] = got[i["freesound_id"]]
+    save_manifest(mpath, items)
+    miss = sum(1 for i in todo if i["freesound_id"] not in got)
+    print(f"查了 {len(todo)} 個音效的標籤（{(len(todo) + 149) // 150} 次請求）：查到 {len(todo) - miss}，"
+          f"查不到 {miss}（可能已從 Freesound 移除）")
+    return EXIT_OK
+
+
+def cmd_import(a, home: Path) -> int:
+    """A sound the person downloaded themselves (Pixabay, Zapsplat, Mixkit…), kept with its licence and page."""
+    import music_library as ml
+    mpath = manifest_path(a.manifest)
+    items = load_manifest(mpath)
+    terms = lc.import_terms(a.licence, "sfx", a.credit)
+    url = lc.page_url(a.source_url)
+    src = Path(a.file).expanduser()
+    if not src.is_file():
+        raise lc.LibError(f"找不到檔案：{src}")
+    if src.stat().st_size > 30_000_000:
+        raise lc.LibError("音效檔超過 30 MB，不收")
+    if not ml.sniff(src):
+        raise lc.LibError("這個檔不是聲音檔（可能是網頁、文字或影片）")
+    digest = lc.sha256_file(src)
+    same = next((i for i in items if i.get("sha256") == digest), None)
+    if same:
+        print(f"這個檔已經在音效庫（{sid(same)}：{same['title']}）。")
+        return EXIT_OK
+    title = (a.title or src.stem).strip()
+    category = safe_category(a.category)
+    iid = lc.import_id(digest)
+    secs = probe_secs(src)
+    entry = {"category": category, "file": f"{category}/{slug(title)}_{iid}{src.suffix.lower() or '.mp3'}",
+             "import_id": iid, "page": url, "title": title, "note": a.note or "", "license": terms["label"],
+             "license_code": terms["code"], "credit_required": terms["credit_required"],
+             "attribution": lc.import_attribution(title, a.creator, url, terms, a.attribution),
+             "username": (a.creator or "").strip(), "duration": round(secs, 2) if secs else None, "query": "import",
+             "imported": True, "bytes": src.stat().st_size, "sha256": digest}
+    print(f"[{category}] {title}｜{terms['label']}（{'要署名' if terms['credit_required'] else '不必署名'}）｜"
+          f"{entry['duration'] or '?'} 秒｜{entry['bytes']} bytes\n    來源頁：{url}\n    署名句：{entry['attribution']}"
+          f"\n    編號：{iid}")
+    if not a.yes:
+        print("確認後加 --yes：檔案複製到雲端硬碟的匯入資料夾與本機音效庫，記進清單。")
+        return EXIT_PLAN
+    lc.import_copy(src, entry["file"], kind="sfx", manifest=mpath, lib_root=audio_root(home))
+    entry["added"] = _dt.date.today().isoformat()
+    items.append(entry)
+    save_manifest(mpath, items)
+    print(f"✓ 已匯入 {title}（{iid}）")
+    return EXIT_OK
+
+
+def cmd_reject(a, home: Path) -> int:
+    mpath = manifest_path(a.manifest)
+    rej = load_manifest(rejected_path(mpath))
+    have = {str(r.get("freesound_id")) for r in rej}
+    added = 0
+    for sid in a.ids:
+        if not sid.isdigit():
+            print(f"✗ {sid}：Freesound 編號要是數字")
+            return EXIT_USAGE
+        if sid in have:
+            continue
+        rej.append({"freesound_id": sid, "category": a.category or "", "reason": a.reason,
+                    "date": _dt.date.today().isoformat(), "page": f"https://freesound.org/s/{sid}/"})
+        have.add(sid)
+        added += 1
+    save_manifest(rejected_path(mpath), rej)
+    print(f"淘汰清單加了 {added} 個（共 {len(rej)} 個）；重新跑 build 列出新的計畫。")
+    return EXIT_OK
+
+
+def cmd_remove(a, home: Path) -> int:
+    mpath = manifest_path(a.manifest)
+    items = load_manifest(mpath)
+    hit = [i for i in items if sid(i) == str(a.id)]
+    if not hit:
+        print(f"音效庫裡沒有 {a.id}")
+        return EXIT_FAIL
+    if not a.yes:
+        print(f"會移除：{hit[0]['category']}｜{hit[0]['title']}｜{hit[0].get('note', '')}；確認後加 --yes。")
+        return EXIT_PLAN
+    save_manifest(mpath, [i for i in items if sid(i) != str(a.id)])
+    local = audio_root(home) / hit[0]["file"]
+    if local.exists():
+        local.unlink()        # a per-machine copy; the sound stays on Freesound
+    print(f"已移除 {a.id}")
+    return EXIT_OK
+
+
+# ---------------------------------------------------------------- catalogue
+
+CATALOG_AFTER = {"add", "build", "top", "remove", "import", "reclassify"}
+
+
+def write_catalog(mpath: Path) -> Path:
+    sys.path.insert(0, str(HERE))
+    import library_common as lc
+    items = load_manifest(mpath)
+    return lc.write_catalog(
+        mpath.parent / "CATALOG.md", title="常用音效庫完整清單", items=items,
+        intro=["影片、簡報、動畫要音效時先查這份清單；技能本來就有固定來源（例如自帶的音效集）的照原本的來源找，"
+               "再和這份比對挑合適的。從 Freesound 下載來用的音效都收進音效庫（規則見 `knowledge/影片素材庫.md`）。"
+               "大多是 CC0、不必署名；匯入的素材看「授權」欄，要署名的照 `manifest.json` 的 attribution 放進片尾或說明欄。", "",
+               "- 找音效：`media_kit.py sfx <英文關鍵字>` 會先查這個庫，再查本機其他音效；試聽頁是 "
+               "`<MEDIA_KIT_HOME>/sfx-library/index.html`（`sfxlib page` 重建）。",
+               "- " + "本機檔案在 `<MEDIA_KIT_HOME>/sfx-library/` 加上「檔案」欄（預設 "
+               "`~/.local/share/agent-tools/media-asset-kit`，可用 `MEDIA_KIT_HOME` 或 `AGENT_DATA_HOME` 改）；"
+               "換電腦先跑 `media_kit.py sfxlib sync`。",
+               "- 擴充：`sfxlib add <Freesound 編號> --category <類別>`、`sfxlib build`（願望清單）、"
+               "`sfxlib top --count N`（Freesound 下載量排行）。",
+               "- 類別照影片用途分（轉場、介面點擊、提示音、撞擊、爆炸…）；說明欄有 Freesound 標籤，找不到類別時用標籤搜。",
+               "- 可以擴充的來源（各技能原本會去的地方）：Freesound（可直接收進庫）；Pixabay 音效、Zapsplat（要自己下載、"
+               "不是 CC0，下載後用 `sfxlib import` 收，清單會標授權）。授權、取得方式與哪些技能在用，見 `knowledge/影片素材庫.md`〈擴充來源〉。",
+               "- 清單很長：用搜尋找類別或關鍵字，不要整份讀進對話。"],
+        columns=[("編號", sid), ("名稱", lambda i: i["title"]), ("授權", licence_text),
+                 ("長度", lambda i: f"{float(i.get('duration') or 0):.1f} 秒"),
+                 ("說明", lambda i: "；".join(x for x in ("" if i.get("note") == i["title"] else i.get("note", ""),
+                                                        "、".join(i.get("aliases") or []),
+                                                        ", ".join((i.get("tags") or [])[:6])) if x)),
+                 ("檔案", lambda i: i["file"])],
+        summary=[("例子", lambda rows: "、".join(i["title"] for i in rows[:3]))])
+
+
+def cmd_catalog(a, home: Path) -> int:
+    print(write_catalog(manifest_path(a.manifest)))
+    return EXIT_OK
+
+
+def build_parser(prog: str | None) -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog=prog, description=__doc__.split("\n")[0])
+    ap.add_argument("--manifest", help="清單位置（預設 knowledge/sfx-library/manifest.json，或 MEDIA_KIT_SFX_MANIFEST）")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("search", help="在 Freesound 找 CC0 音效（唯讀，要金鑰）")
+    p.add_argument("words", nargs="+")
+    p.add_argument("--max-secs", type=float, default=10)
+    p.add_argument("--min-secs", type=float, default=0)
+    p.add_argument("--sort", choices=list(SORTS), default="downloads")
+    p.add_argument("--page-size", type=int, default=15, choices=range(1, 151), metavar="1-150")
+    p.add_argument("--json", action="store_true")
+    p = sub.add_parser("add", help="加一個聲音（沒有 --yes 只列出）")
+    p.add_argument("id")
+    p.add_argument("--category", required=True)
+    p.add_argument("--note", default="")
+    p.add_argument("--yes", action="store_true")
+    p = sub.add_parser("build", help="照願望清單補齊每一類（沒有 --yes 只列出）")
+    p.add_argument("wishlist", nargs="?", help="預設是清單旁的 wishlist.json")
+    p.add_argument("--yes", action="store_true")
+    p = sub.add_parser("sync", help="下載這台還沒有的聲音（不用金鑰）；給編號就只下載那幾個（例：sync 433721）")
+    p.add_argument("ids", nargs="*", help="只下載這些編號（CATALOG.md 的編號欄，也就是 Freesound 編號）")
+    sub.add_parser("verify", help="檢查清單與本機檔案")
+    sub.add_parser("page", help="產生試聽頁 index.html")
+    p = sub.add_parser("top", help="下載量最高的 CC0 音效，照 Freesound 分類收（沒有 --yes 只列出）")
+    p.add_argument("--count", type=int, default=1000, help="看下載量前幾名")
+    p.add_argument("--max-secs", type=float, default=10)
+    p.add_argument("--exclude", help="名稱或標籤符合這個正規表示式的不收（不分大小寫），例如槍聲、尖叫")
+    p.add_argument("--yes", action="store_true")
+    p = sub.add_parser("reject", help="把不合適的候選記進淘汰清單，之後 build 不再挑")
+    p.add_argument("ids", nargs="+")
+    p.add_argument("--reason", required=True)
+    p.add_argument("--category", default="")
+    sub.add_parser("catalog", help="重建 knowledge 裡的完整清單 CATALOG.md（改動音效庫的指令跑完會自動重建）")
+    sub.add_parser("tags", help="替還沒有標籤的音效向 Freesound 補標籤（每 150 個一次請求）")
+    p = sub.add_parser("reclassify", help="照影片用途的分類重新歸類 Freesound 音效（沒有 --yes 只列出）")
+    p.add_argument("--yes", action="store_true")
+    p = sub.add_parser("import", help="匯入自己下載的音效（記授權與來源頁；沒有 --yes 只列出）")
+    p.add_argument("file")
+    p.add_argument("--category", required=True)
+    p.add_argument("--source-url", required=True, help="素材頁面網址")
+    p.add_argument("--licence", "--license", dest="licence", required=True,
+                   help="授權代碼：" + "、".join(k for k, v in lc.IMPORT_LICENCES.items() if "sfx" in v["kinds"]))
+    p.add_argument("--credit", choices=("yes", "no"), help="要不要署名（授權依頁面標示的才需要）")
+    p.add_argument("--title")
+    p.add_argument("--creator", default="")
+    p.add_argument("--attribution", help="頁面給的署名句；不給就照名稱、作者、網址、授權組一句")
+    p.add_argument("--note", default="", help="用途說明，例如「拍照、截圖」")
+    p.add_argument("--yes", action="store_true")
+    p = sub.add_parser("remove", help="從音效庫移除一個（沒有 --yes 只列出）")
+    p.add_argument("id")
+    p.add_argument("--yes", action="store_true")
+    return ap
+
+
+def main(argv: list[str] | None = None, prog: str | None = None, home: Path | None = None) -> int:
+    a = build_parser(prog).parse_args(argv)
+    if home is None:
+        sys.path.insert(0, str(HERE))
+        from media_kit import default_home
+        home = default_home()
+    try:
+        if a.cmd == "search":
+            return cmd_search(a)
+        rc = {"add": cmd_add, "build": cmd_build, "sync": cmd_sync, "verify": cmd_verify, "page": cmd_page,
+              "reject": cmd_reject, "remove": cmd_remove, "top": cmd_top, "catalog": cmd_catalog,
+              "import": cmd_import, "tags": cmd_tags, "reclassify": cmd_reclassify}[a.cmd](a, home)
+        if a.cmd in CATALOG_AFTER and manifest_path(a.manifest).exists():
+            print(f"完整清單：{write_catalog(manifest_path(a.manifest))}")
+        return rc
+    except (ApiError, ValueError, lc.LibError) as e:
+        print(f"錯誤：{e}")
+        return EXIT_FAIL
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_SFX_LIBRARY_PY_4596FA252F
+
 # media-asset-kit/scripts/tool_eval_gate.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/tool_eval_gate.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/scripts/tool_eval_gate.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_TOOL_EVAL_GATE_PY_F0466A79A1'
@@ -14464,29 +18216,25 @@ def default_home() -> Path:
 
 # cosy_vc.py runs in the breezyvoice venv with BreezyVoice/winstub first on PYTHONPATH, so a sitecustomize.py there
 # patches that one process: torchaudio 2.9+ dropped set_audio_backend (cosyvoice's data pipeline still calls it) and
-# reads/writes files only through torchcodec, which the breezyvoice venv does not have.
-SITECUSTOMIZE = '''# written by media-asset-kit vc_swap_mac.py (only on cosy_vc.py's PYTHONPATH)
+# reads/writes files only through torchcodec, which the breezyvoice venv does not have. The stand-ins are
+# film_mac_site/sitecustomize.py's (one copy for both routes), loaded by path; under that name its film_mac start-up
+# part stays off.
+FILM_MAC_SITE = HERE / "film_mac_site" / "sitecustomize.py"
+SITECUSTOMIZE = f'''# written by media-asset-kit vc_swap_mac.py (only on cosy_vc.py's PYTHONPATH)
 try:
     import torchaudio
 except Exception:
     torchaudio = None
 if torchaudio is not None:
-    import importlib.util
-    if not hasattr(torchaudio, "set_audio_backend"):
-        torchaudio.set_audio_backend = lambda *a, **k: None
-    if importlib.util.find_spec("torchcodec") is None:
-        import numpy as np
-        import soundfile as sf
-        import torch
-
-        def _load(path, *a, **k):
-            data, sr = sf.read(str(path), dtype="float32", always_2d=True)
-            return torch.from_numpy(np.ascontiguousarray(data.T)), sr
-
-        def _save(path, src, sample_rate, *a, **k):
-            x = src.detach().cpu().float().numpy()
-            sf.write(str(path), x.T if x.ndim == 2 else x, int(sample_rate))
-        torchaudio.load, torchaudio.save = _load, _save
+    try:
+        import importlib.util
+        _spec = importlib.util.spec_from_file_location("media_kit_film_mac_site", {str(FILM_MAC_SITE)!r})
+        _site = importlib.util.module_from_spec(_spec)
+        _spec.loader.exec_module(_site)
+        _site._patch_torchaudio(torchaudio)
+    except Exception as _err:   # cosy_vc then stops at torchaudio's own torchcodec error; say why first
+        import sys
+        print(f"[vc_swap_mac] torchaudio stand-ins not installed: {{type(_err).__name__}}: {{_err}}", file=sys.stderr)
 '''
 
 
@@ -14692,13 +18440,42 @@ def same_reading(want: str, heard: str) -> bool:
     return lazy_pinyin(heard, style=Style.TONE3) == lazy_pinyin(want, style=Style.TONE3)
 
 
+_PRON = None
+
+
+def pron_rules():
+    """This skill's pron_rules.py, loaded by path: the job runs isolated (-I, so this folder is not on sys.path) and
+    upstream's tools folder comes first on it."""
+    global _PRON
+    if _PRON is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("media_kit_pron_rules", HERE / "pron_rules.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _PRON = module
+    return _PRON
+
+
+def ming_input(text: str) -> str:
+    """The line as Ming is given it after the pronunciation swaps: the same pron_rules.engine_input(text, "ming") call
+    ming_tts.py makes, with the same skill table, $MEDIA_KIT_HOME local rules and MEDIA_KIT_PRON_RULES switch (the
+    take is made in a child that inherits this environment). A broken skill table stops here, as it would stop the
+    take."""
+    return pron_rules().engine_input(text, "ming", log=lambda _msg: None)
+
+
 def take_key(text: str, ref: Path, ref_text: str) -> str:
-    """md5 of the line, the reference transcript and the reference audio: a take made for another line or voice is
-    never picked up again (the takes stay in ming/cand/)."""
+    """md5 of the line, the reference transcript and the reference audio, plus what Ming is really given when the
+    pronunciation swaps change the line: a take made for another line or voice, or under other swaps for this line,
+    is never picked up again (the takes stay in ming/cand/). A line no swap touches keeps the key it always had, so
+    its takes made before swaps were counted are still used."""
     h = hashlib.md5()
+    spoken = ming_input(text)
     for part in (text.encode("utf-8"), ref_text.encode("utf-8"), Path(ref).read_bytes()):
         h.update(part)
         h.update(b"\0")
+    if spoken != text:
+        h.update(b"swapped\0" + spoken.encode("utf-8") + b"\0")
     return h.hexdigest()[:10]
 
 
@@ -15224,13 +19001,21 @@ flag it does nothing. Upstream's code stays unchanged; only what it calls is red
     faster-whisper's model and device (a Metal failure too); the gate reports summarise it, so the engine actually
     used can be reported. Without that log (a single song's folder) the by-design choice is printed on stderr instead.
   - torchaudio 2.9+: set_audio_backend comes back as a no-op, and load/save fall back to soundfile when torchcodec is
-    missing (BreezyVoice's code still calls all three).
+    missing (BreezyVoice's code still calls all three). The stand-ins keep torchaudio's arguments (frame_offset,
+    num_frames, channels_first, file objects; format and encoding / bits_per_sample when saving, .opus as Opus) and
+    refuse with ValueError what soundfile cannot do (saving to an unknown format, compression, a URL) instead of
+    ignoring it. load's format is a hint, as in torchaudio: one that does not match the file is warned about and the
+    file is read as it is. A file object that cannot seek is written through memory.
+    vc_swap_mac.py's cosy_vc stub loads this file by path and uses the same _patch_torchaudio.
   - torch without CUDA: a tensor asked for on "cuda" by name goes to the CPU (poly_check.py --audio).
   - glob: Windows "\\" separators in a pattern become "/" (voice_diff.py's campplus.onnx search).
   - edge_tts: refused unless FILM_MAC_ALLOW_EDGE_TTS=1 (film_mac --allow-edge-tts, the user's consent this time).
   - ultralytics: a YOLO weights path written with "\\" becomes a real path (finger_sheet.py's pose model, which
     ultralytics then downloads by name on first use).
-The module patches run right after the module is first imported, so interpreters that never import it pay nothing.
+The module patches run right after the module has first been imported and run (a lookup alone, such as
+importlib.util.find_spec("torchaudio") before the import, does not use them up), so interpreters that never import it
+pay nothing. The start-up part runs only as the interpreter's own sitecustomize; loaded by path under another name
+(tests, vc_swap_mac's stub) it only defines the functions.
 """
 import os
 import sys
@@ -15294,8 +19079,11 @@ def _asr_log(text: str) -> None:
 
 
 def _asr_print(text: str) -> None:
+    stream = sys.stderr
+    if stream is None:   # started with 2>&- : print(file=None) would write to stdout instead
+        return
     try:   # a closed or broken stderr must not stop the tool (nor spill into its stdout)
-        print(text, file=sys.stderr, flush=True)
+        print(text, file=stream, flush=True)
     except Exception:
         pass
 
@@ -15420,6 +19208,160 @@ def _patch_faster_whisper(module):
     module.WhisperModel = WhisperModel
 
 
+# torchaudio format names that are not soundfile's own container names; anything else is looked up in
+# soundfile.available_formats() as it is (upper-case)
+_SF_ALIASES = {"wave": "WAV", "vorbis": "OGG", "opus": "OGG", "aif": "AIFF", "aifc": "AIFF"}
+_SF_CODEC = {"vorbis": "VORBIS", "opus": "OPUS"}   # a codec named as the format picks the codec too
+_SF_SAME = {"WAVEX": "WAV", "RF64": "WAV"}           # what soundfile reports for WAV files that are still WAV files
+_PCM_BITS = {8: "PCM_S8", 16: "PCM_16", 24: "PCM_24", 32: "PCM_32"}
+_STAND_IN = "torchaudio stand-in (soundfile, no torchcodec)"
+
+
+def _format_key(name) -> str:
+    """A format name or a file extension, compared without case or a leading dot ("opus", ".OPUS")."""
+    return str(name).strip().lower().lstrip(".")
+
+
+def _sf_format(name, sf) -> str:
+    """torchaudio's format name (or a file extension) as soundfile's container name; ValueError when soundfile has none."""
+    key = _format_key(name)
+    fmt = _SF_ALIASES.get(key, key.upper())
+    if not key or fmt not in sf.available_formats():
+        raise ValueError(f"{_STAND_IN}: format {name!r} cannot be read or written here; install torchcodec in this venv "
+                         "or convert the file first (ffmpeg)")
+    return fmt
+
+
+def _sf_subtype(fmt: str, encoding, bits):
+    """torchaudio's encoding / bits_per_sample as a soundfile subtype (None: soundfile's default for the format)."""
+    if encoding is None and bits is None:
+        return None
+    enc = None if encoding is None else str(encoding).upper()
+    if enc is None:
+        sub = "PCM_U8" if bits == 8 and fmt == "WAV" else _PCM_BITS.get(bits)   # 8-bit WAV is unsigned
+    elif enc == "PCM_S":
+        sub = _PCM_BITS.get(16 if bits is None else bits)
+    elif enc == "PCM_U":
+        sub = "PCM_U8" if bits in (None, 8) else None
+    elif enc == "PCM_F":
+        sub = {None: "FLOAT", 32: "FLOAT", 64: "DOUBLE"}.get(bits)
+    elif enc in ("ULAW", "ALAW"):
+        sub = enc if bits in (None, 8) else None
+    else:
+        sub = None
+    if sub is None:
+        raise ValueError(f"{_STAND_IN}: encoding={encoding!r} with bits_per_sample={bits!r} is not something it can "
+                         "write (PCM_S 8/16/24/32, PCM_U 8, PCM_F 32/64, ULAW, ALAW)")
+    return sub
+
+
+def _soundfile_io(np, sf, torch):
+    """torchaudio.load / torchaudio.save on soundfile, with torchaudio 2.9+'s signatures: the arguments that change the
+    result are honoured, the ones torchaudio itself only warns about (normalize=False, buffer_size, backend) are warned
+    about here too, and what soundfile cannot do raises ValueError instead of being dropped."""
+    import io
+    import operator
+    import warnings
+
+    def unused(**given):
+        for name, value in given.items():
+            warnings.warn(f"{_STAND_IN}: {name}={value!r} is not used (torchaudio 2.9+ ignores it too)", UserWarning,
+                          stacklevel=3)
+
+    def can_seek(obj) -> bool:
+        seekable = getattr(obj, "seekable", None)
+        try:
+            if callable(seekable):
+                return bool(seekable())
+            if not (hasattr(obj, "seek") and hasattr(obj, "tell")):
+                return False
+            obj.seek(obj.tell())   # an object whose seek/tell only raise is not seekable
+            return True
+        except Exception:
+            return False
+
+    def source(uri):
+        if isinstance(uri, (str, bytes, os.PathLike)):
+            path = os.fsdecode(uri)
+            if "://" in path:
+                raise ValueError(f"{_STAND_IN}: reads local files and file objects, not {path}")
+            return path
+        if hasattr(uri, "read"):
+            return uri if can_seek(uri) else io.BytesIO(uri.read())   # soundfile seeks: a pipe or a response is read first
+        raise TypeError(f"{_STAND_IN}: uri must be a path or a file object, not {type(uri).__name__}")
+
+    def load(uri, frame_offset=0, num_frames=-1, normalize=True, channels_first=True, format=None, buffer_size=4096,
+             backend=None):
+        frame_offset, num_frames = operator.index(frame_offset), operator.index(num_frames)
+        if frame_offset < 0:
+            raise ValueError(f"{_STAND_IN}: frame_offset must be 0 or more, not {frame_offset}")
+        if num_frames < -1:
+            raise ValueError(f"{_STAND_IN}: num_frames must be -1 (all), 0 or more, not {num_frames}")
+        if not normalize:
+            unused(normalize=normalize)   # float32 in [-1, 1] either way, as with torchcodec
+        if buffer_size != 4096:
+            unused(buffer_size=buffer_size)
+        if backend is not None:
+            unused(backend=backend)
+        with sf.SoundFile(source(uri)) as f:
+            if format is not None:   # a hint, as in torchaudio (whose 2.9+ load ignores it with a warning)
+                want = _SF_ALIASES.get(_format_key(format), _format_key(format).upper())
+                if _SF_SAME.get(f.format, f.format) != _SF_SAME.get(want, want):
+                    warnings.warn(f"{_STAND_IN}: format={format!r} was given, but the file is {f.format}; read as "
+                                  f"{f.format}", UserWarning, stacklevel=2)
+            start = min(frame_offset, f.frames)
+            count = f.frames - start if num_frames == -1 else min(num_frames, f.frames - start)
+            f.seek(start)
+            data = f.read(count, dtype="float32", always_2d=True)
+            rate = f.samplerate
+        return torch.from_numpy(np.ascontiguousarray(data.T if channels_first else data)), rate
+
+    def save(uri, src, sample_rate, channels_first=True, format=None, encoding=None, bits_per_sample=None,
+             buffer_size=4096, backend=None, compression=None):
+        if compression is not None:
+            raise ValueError(f"{_STAND_IN}: compression={compression!r} (bit rate or level) needs torchcodec; leave it "
+                             "out for soundfile's default")
+        if buffer_size != 4096:
+            unused(buffer_size=buffer_size)
+        if backend is not None:
+            unused(backend=backend)
+        if not hasattr(src, "detach"):
+            raise ValueError(f"{_STAND_IN}: src must be a torch.Tensor, not {type(src).__name__}")
+        rate = int(sample_rate)
+        if rate <= 0:
+            raise ValueError(f"{_STAND_IN}: sample_rate must be positive, not {sample_rate}")
+        x = src.detach().cpu().float().numpy()
+        if x.ndim == 1:
+            x = x[:, None]
+        elif x.ndim == 2:
+            x = x.T if channels_first else x
+        else:
+            raise ValueError(f"{_STAND_IN}: expected a 1D or 2D tensor, got {x.ndim}D")
+        if isinstance(uri, (str, bytes, os.PathLike)):
+            target = os.fsdecode(uri)
+            name = format if format is not None else os.path.splitext(target)[1]
+        elif hasattr(uri, "write"):
+            if format is None:
+                raise ValueError(f"{_STAND_IN}: saving to a file object needs format= (no file name to tell it by)")
+            target, name = uri, format
+        else:
+            raise TypeError(f"{_STAND_IN}: uri must be a path or a file object, not {type(uri).__name__}")
+        fmt = _sf_format(name, sf)
+        sub = _sf_subtype(fmt, encoding, bits_per_sample)
+        if sub is None:   # .opus / format="opus" is Opus, not the Ogg default (Vorbis)
+            sub = _SF_CODEC.get(_format_key(name))
+        if sub is not None and not sf.check_format(fmt, sub):
+            raise ValueError(f"{_STAND_IN}: {fmt} cannot hold {sub}")
+        data = np.ascontiguousarray(x)
+        if isinstance(target, str) or can_seek(target):
+            sf.write(target, data, rate, subtype=sub, format=fmt)
+            return
+        buf = io.BytesIO()   # soundfile goes back to fill in the header: a pipe or a write-only object gets the bytes
+        sf.write(buf, data, rate, subtype=sub, format=fmt)
+        target.write(buf.getvalue())
+    return load, save
+
+
 def _patch_torchaudio(module):
     import importlib.util
     if not hasattr(module, "set_audio_backend"):
@@ -15428,15 +19370,7 @@ def _patch_torchaudio(module):
         import numpy as np
         import soundfile as sf
         import torch
-
-        def load(path, *a, **k):
-            data, sr = sf.read(str(path), dtype="float32", always_2d=True)
-            return torch.from_numpy(np.ascontiguousarray(data.T)), sr
-
-        def save(path, src, sample_rate, *a, **k):
-            x = src.detach().cpu().float().numpy()
-            sf.write(str(path), x.T if x.ndim == 2 else x, int(sample_rate))
-        module.load, module.save = load, save
+        module.load, module.save = _soundfile_io(np, sf, torch)
 
 
 def _patch_torch(module):
@@ -15503,31 +19437,50 @@ def _block_edge_tts():
 
 
 def _after_import(hooks):
+    """hooks[name](module) runs right after `name` has been imported and its code has run. A hook is taken out of
+    `hooks` only once it has patched the module: a lookup such as importlib.util.find_spec("torchaudio") before the
+    import, a module whose code raised, or a patch that failed (said on stderr, never raising) leaves it waiting."""
     import importlib.abc
     import importlib.util
+    import threading
 
     class AfterImport(importlib.abc.MetaPathFinder):
+        mine = threading.local()   # per thread: names this finder is asking importlib about (the question comes back here)
+
         def find_spec(self, name, path=None, target=None):
-            fn = hooks.pop(name, None)
-            if fn is None:
+            if name not in hooks:   # every other import passes straight through
                 return None
-            spec = importlib.util.find_spec(name)
+            looking = self.mine.__dict__.setdefault("names", set())
+            if name in looking:
+                return None
+            looking.add(name)
+            try:
+                spec = importlib.util.find_spec(name)
+            finally:
+                looking.discard(name)
             if spec is None or spec.loader is None or not hasattr(spec.loader, "exec_module"):
                 return spec
             exec_module = spec.loader.exec_module
 
-            def run(module, _exec=exec_module, _fn=fn, _name=name):
+            def run(module, _exec=exec_module, _name=name):
                 _exec(module)
+                fn = hooks.get(_name)
+                if fn is None:   # patched already by an earlier import of the same name
+                    return
                 try:
-                    _fn(module)
-                except Exception as err:   # never break the tool over a patch
-                    print(f"[film_mac] {_name} patch failed: {err}", file=sys.stderr)
+                    fn(module)
+                except Exception as err:   # never break the tool over a patch, nor over a broken stderr
+                    _asr_print(f"[film_mac] {_name} patch failed: {err}")
+                    return   # the hook stays: the next run of this module's code tries again
+                hooks.pop(_name, None)
             spec.loader.exec_module = run
             return spec
     sys.meta_path.insert(0, AfterImport())
 
 
-if os.environ.get("MEDIA_KIT_FILM_MAC") == "1":
+# Only as the interpreter's own sitecustomize: loaded by path under another name (tests, vc_swap_mac's cosy_vc stub)
+# this file just defines the functions above.
+if os.environ.get("MEDIA_KIT_FILM_MAC") == "1" and __name__ == "sitecustomize":
     _scripts = os.environ.get("MEDIA_KIT_SCRIPTS")
     if _scripts:
         try:
@@ -16174,6 +20127,813 @@ for s in todo:   # one call per seed, so any seed list upstream gives (not only 
     if code:
         sys.exit(f"STOP：YuE2 seed {s} 失敗（media_kit.py song exit {code}）")
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_SCRIPTS_FILM_MAC_TOOLS_YUE_SONG_PY_15BDC27D82
+
+# media-asset-kit/tests/test_asset_libraries.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_asset_libraries.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_asset_libraries.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_ASSET_LIBRARIES_PY_41D79C7FBD'
+"""bgm_library.py (music beds from Openverse) and broll_library.py (B-roll from Pexels), always against a local
+http.server mock, never the real APIs: build only plans (nothing downloaded) and prints a plan code; apply downloads
+exactly that plan and refuses a wrong code, a changed plan file, a changed size or a payload that is not the media
+it should be; licences outside CC0 / PDM / CC BY never appear; the 1080p file is picked and other hosts are refused;
+sync, verify, credits, page and remove; the Pexels key is sent as a header and never printed."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import math
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+import wave
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import bgm_library as bgm  # noqa: E402
+import broll_library as broll  # noqa: E402
+import library_common as lc  # noqa: E402
+import music_library as ml  # noqa: E402
+
+KEY = "PEXELS-TESTKEY-not-real-42"
+
+
+def tiny_wav(frames: int = 800) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(b"".join(struct.pack("<h", int(6000 * math.sin(i / 6))) for i in range(frames)))
+    return buf.getvalue()
+
+
+def tiny_mp4(w: int, h: int) -> bytes | None:
+    exe = shutil.which("ffmpeg")
+    if not exe:
+        return None
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d) / "t.mp4"
+        run = subprocess.run([exe, "-v", "error", "-f", "lavfi", "-i", f"color=c=red:s={w}x{h}:d=1:r=10",
+                              "-c:v", "mpeg4", "-movflags", "+faststart", "-y", str(out)], capture_output=True)
+        return out.read_bytes() if run.returncode == 0 and out.exists() else None
+
+
+WAV = tiny_wav()
+# the mock's "1080p" is 64x36 (portrait 36x64); the tests lower TARGET_SHORT_SIDE to 36 to match
+SIZES = [(64, 36), (128, 72), (42, 24), (36, 64), (72, 128), (24, 42)]
+MP4S = {s: tiny_mp4(*s) for s in SIZES} if shutil.which("ffmpeg") else {}
+MP4 = MP4S.get((64, 36))
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 200
+HTML = b"<!DOCTYPE html><html><body>Sign in</body></html>"
+IDS = {k: f"{i:08x}-0000-4000-8000-{i:012x}" for i, k in enumerate(["cc0", "by", "pdm", "nc", "html", "grow"], 1)}
+
+
+def ov_record(base: str, key: str, licence: str, path: str) -> dict:
+    name = ml.LICENCES[licence]["name"]
+    return {"id": IDS[key], "title": f"Track {key}", "creator": f"Artist {key}", "creator_url": "https://example.org/a",
+            "license": licence, "license_version": "4.0" if licence not in ("cc0", "pdm") else "1.0",
+            "license_url": ml.canonical_licence_url(licence, "4.0" if licence not in ("cc0", "pdm") else "1.0"),
+            "provider": "jamendo", "source": "jamendo", "category": "music", "filetype": "wav", "filesize": None,
+            "duration": 100, "url": base + path, "foreign_landing_url": f"https://example.org/t/{key}",
+            "attribution": "", "mature": False, "genres": ["corporate", "indie"],
+            "tags": [{"name": "happy"}, {"name": "speed_high"}, {"name": "instrumental"}]}
+
+
+CC0_URL = "http://creativecommons.org/publicdomain/zero/1.0/"
+
+
+def fs_sound(base: str, sid: int, name: str, licence: str, tags: list[str], explicit: bool = False) -> dict:
+    return {"id": sid, "name": name, "username": f"user{sid}", "license": licence, "duration": 0.1,
+            "previews": {"preview-hq-mp3": f"{base}/fsprev/{sid}.mp3"}, "num_downloads": 5000 - sid,
+            "tags": tags, "url": f"https://freesound.org/s/{sid}/", "is_explicit": explicit}
+
+
+def fs_music(base: str) -> list[dict]:
+    return [fs_sound(base, 11, "Happy Ukulele.wav", CC0_URL, ["ukulele", "happy", "music", "120bpm", "loop"]),
+            fs_sound(base, 12, "Epic Orchestra - LOOP.wav", "https://creativecommons.org/licenses/by/4.0/",
+                     ["cinematic", "epic", "orchestra", "44.1khz"]),
+            fs_sound(base, 13, "nc song", "https://creativecommons.org/licenses/by-nc/4.0/", ["calm"]),
+            fs_sound(base, 14, "Heart Beat", CC0_URL, ["heart", "beat"]),
+            fs_sound(base, 15, "Party", CC0_URL, ["dance"], explicit=True),
+            fs_sound(base, 16, "Untitled 3", CC0_URL, ["piano", "calm"])]
+
+
+def pexels_video(base: str, vid: int, link_host: str | None = None, w: int = 64, h: int = 36) -> dict:
+    lh = link_host or base
+    files = [
+        {"id": 1, "quality": "uhd", "file_type": "video/mp4", "width": w * 2, "height": h * 2, "fps": 25,
+         "link": f"{lh}/vfiles/{vid}_4k_{w * 2}x{h * 2}.mp4"},
+        {"id": 2, "quality": "hd", "file_type": "video/mp4", "width": w, "height": h, "fps": 25,
+         "link": f"{lh}/vfiles/{vid}_hd_{w}x{h}.mp4"},
+        {"id": 3, "quality": "sd", "file_type": "video/mp4", "width": w * 2 // 3, "height": h * 2 // 3, "fps": 25,
+         "link": f"{lh}/vfiles/{vid}_sd_{w * 2 // 3}x{h * 2 // 3}.mp4"},
+    ]
+    return {"id": vid, "width": w, "height": h, "duration": 1, "url": f"https://www.pexels.com/video/{vid}/",
+            "image": f"{base}/img/{vid}.jpg", "user": {"name": f"Maker {vid}", "url": "https://www.pexels.com/@m"},
+            "video_files": files}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send(self, code: int, body: bytes, ctype: str):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def payload(self):
+        st = self.server.state
+        p = self.path.split("?")[0]
+        if p == "/files/good.wav":
+            return 200, WAV, "audio/wav"
+        if p == "/files/page.wav":
+            return 200, HTML, "audio/wav"           # lies about its type
+        if p == "/files/grow.wav":
+            return 200, (WAV if self.command == "HEAD" or not st["grow"] else tiny_wav(1600)), "audio/wav"
+        if p.startswith("/vfiles/"):
+            if st.get("video_html"):
+                return 200, HTML, "video/mp4"
+            name = p.rsplit("/", 1)[1]
+            vid, kind, dims = name[:-4].split("_")
+            w, h = (int(x) for x in dims.split("x"))
+            if int(vid) in st.get("mislabel", ()) and kind == "hd":
+                w, h = w * 2 // 3, h * 2 // 3          # Pexels-style: a smaller file under the hd label
+            return 200, MP4S.get((w, h)) or b"", "video/mp4"
+        if p.startswith("/img/"):
+            return 200, JPEG, "image/jpeg"
+        if p.startswith("/fsprev/"):
+            return 200, WAV, "audio/mpeg"
+        return None
+
+    def do_HEAD(self):
+        got = self.payload()
+        if got:
+            self.send(*got)
+        else:
+            self.send(404, b"", "text/plain")
+
+    def do_GET(self):
+        st = self.server.state
+        base = st["base"]
+        p = self.path.split("?")[0]
+        st["auth"].append(self.headers.get("Authorization"))
+        if st.get("rate_limit"):
+            self.send_response(429)
+            self.send_header("Retry-After", "60")
+            self.end_headers()
+            return
+        if p == "/audio/":
+            recs = [ov_record(base, "cc0", "cc0", "/files/good.wav"), ov_record(base, "by", "by", "/files/good.wav"),
+                    ov_record(base, "pdm", "pdm", "/files/good.wav"), ov_record(base, "nc", "by-nc", "/files/good.wav")]
+            if st.get("html_track"):
+                recs = [ov_record(base, "html", "cc0", "/files/page.wav")]
+            if st.get("grow_track"):
+                recs = [ov_record(base, "grow", "cc0", "/files/grow.wav")]
+            return self.send(200, json.dumps({"result_count": len(recs), "page_count": 1, "results": recs}).encode(),
+                             "application/json")
+        if p.startswith("/audio/"):
+            key = next((k for k, v in IDS.items() if v in p), None)
+            if not key:
+                return self.send(404, b"{}", "application/json")
+            return self.send(200, json.dumps(ov_record(base, key, "cc0", "/files/good.wav")).encode(),
+                             "application/json")
+        if p == "/apiv2/search/":
+            return self.send(200, json.dumps({"count": 6, "next": None, "results": fs_music(base)}).encode(),
+                             "application/json")
+        if p == "/videos/search":
+            vids = [pexels_video(base, 101), pexels_video(base, 102), pexels_video(base, 103, w=36, h=64)]
+            if st.get("evil_host"):
+                vids = [pexels_video(base, 201, link_host="https://evil.example")]
+            return self.send(200, json.dumps({"videos": vids}).encode(), "application/json")
+        if p.startswith("/videos/videos/"):
+            vid = int(p.rsplit("/", 1)[1])
+            return self.send(200, json.dumps(pexels_video(base, vid)).encode(), "application/json")
+        got = self.payload()
+        if got:
+            return self.send(*got)
+        self.send(404, b"", "text/plain")
+
+
+class Base(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        cls.base = f"http://127.0.0.1:{cls.srv.server_address[1]}"
+        cls.srv.state = {"base": cls.base, "auth": []}
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+
+    def setUp(self):
+        self.srv.state.update(auth=[], rate_limit=False, html_track=False, grow_track=False, grow=False,
+                              evil_host=False, video_html=False, mislabel=set())
+        self.tmp = Path(tempfile.mkdtemp())
+        self.home = self.tmp / "home"
+        self.env = mock.patch.dict(os.environ, {"MEDIA_KIT_OPENVERSE_BASE": self.base,
+                                                "MEDIA_KIT_PEXELS_BASE": self.base, "PEXELS_API_KEY": KEY})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_main(self, mod, *argv) -> tuple[int, str]:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = mod.main(list(argv), home=self.home)
+        return rc, buf.getvalue()
+
+    def code_of(self, out: str) -> str:
+        return [l.split()[1] for l in out.splitlines() if l.startswith("PLAN ")][-1]
+
+
+class Bgm(Base):
+    def setUp(self):
+        super().setUp()
+        self.manifest = self.tmp / "bgm" / "manifest.json"
+        self.wish = self.tmp / "bgm" / "wishlist.json"
+        self.wish.parent.mkdir(parents=True)
+        self.wish.write_text(json.dumps([{"category": "墊底", "query": "upbeat", "count": 3}]), encoding="utf-8")
+
+    def m(self, *argv):
+        return self.run_main(bgm, "--manifest", str(self.manifest), *argv)
+
+    def test_build_only_plans_and_keeps_the_default_licences(self):
+        rc, out = self.m("build", str(self.wish))
+        self.assertEqual(rc, lc.EXIT_PLAN, out)
+        self.assertIn("PLAN ", out)
+        self.assertIn("Track cc0", out)
+        self.assertIn("Track by", out)
+        self.assertNotIn("Track nc", out)                    # BY-NC is never offered
+        self.assertFalse(self.manifest.exists())
+        self.assertFalse(any((self.home / "bgm-library").glob("*/*.wav")))
+
+    def test_apply_downloads_the_plan_and_records_credits(self):
+        _, out = self.m("build", str(self.wish))
+        rc, out2 = self.m("apply", self.code_of(out))
+        self.assertEqual(rc, lc.EXIT_OK, out2)
+        items = json.loads(self.manifest.read_text(encoding="utf-8"))
+        self.assertEqual(len(items), 3)
+        for i in items:
+            self.assertTrue((self.home / "bgm-library" / i["file"]).exists())
+            self.assertEqual(len(i["sha256"]), 64)
+        by = next(i for i in items if i["license"] == "by")
+        self.assertTrue(by["credit_required"])
+        rc, out3 = self.m("credits", by["openverse_id"])
+        self.assertEqual(rc, 0)
+        self.assertIn("Artist by", out3)
+        self.assertIn("要署名", out3)
+        rc, out4 = self.m("verify")
+        self.assertEqual(rc, 0, out4)
+        self.assertIn("RESULT ok tracks=3", out4)
+
+    def test_wrong_code_or_changed_plan_downloads_nothing(self):
+        _, out = self.m("build", str(self.wish))
+        rc, out2 = self.m("apply", "0" * 12)
+        self.assertEqual(rc, lc.EXIT_MISMATCH, out2)
+        plan = self.home / "bgm-library" / ".plan.json"
+        data = json.loads(plan.read_text(encoding="utf-8"))
+        data["items"][0]["source_url"] = "https://evil.example/x.wav"
+        plan.write_text(json.dumps(data), encoding="utf-8")
+        rc, out3 = self.m("apply", self.code_of(out))
+        self.assertEqual(rc, lc.EXIT_MISMATCH, out3)
+        self.assertFalse(self.manifest.exists())
+
+    def test_a_page_posing_as_audio_is_refused(self):
+        self.srv.state["html_track"] = True
+        _, out = self.m("build", str(self.wish))
+        rc, out2 = self.m("apply", self.code_of(out))
+        self.assertEqual(rc, lc.EXIT_FAIL, out2)
+        self.assertIn("不是聲音檔", out2)
+        self.assertFalse(self.manifest.exists())
+
+    def test_a_file_that_changed_size_after_the_plan_is_refused(self):
+        self.srv.state["grow_track"] = True
+        _, out = self.m("build", str(self.wish))
+        self.srv.state["grow"] = True
+        rc, out2 = self.m("apply", self.code_of(out))
+        self.assertEqual(rc, lc.EXIT_MISMATCH, out2)
+        self.assertFalse(self.manifest.exists())
+
+    def test_sync_page_and_remove(self):
+        _, out = self.m("build", str(self.wish))
+        self.m("apply", self.code_of(out))
+        items = json.loads(self.manifest.read_text(encoding="utf-8"))
+        local = self.home / "bgm-library" / items[0]["file"]
+        local.unlink()
+        rc, out2 = self.m("verify")
+        self.assertEqual(rc, lc.EXIT_FAIL)
+        self.assertIn("本機沒有檔案", out2)
+        rc, out3 = self.m("sync")
+        self.assertEqual(rc, 0, out3)
+        self.assertTrue(local.exists())
+        rc, out4 = self.m("page")
+        self.assertEqual(rc, 0)
+        self.assertIn("Track cc0", (self.home / "bgm-library" / "index.html").read_text(encoding="utf-8"))
+        rc, out5 = self.m("remove", items[0]["openverse_id"])
+        self.assertEqual(rc, lc.EXIT_PLAN)
+        rc, out6 = self.m("remove", items[0]["openverse_id"], "--yes")
+        self.assertEqual(rc, 0, out6)
+        self.assertFalse(local.exists())
+        self.assertEqual(len(json.loads(self.manifest.read_text(encoding="utf-8"))), 2)
+
+    def test_sync_with_ids_fetches_only_those_tracks(self):
+        _, out = self.m("build", str(self.wish))
+        self.m("apply", self.code_of(out))
+        items = json.loads(self.manifest.read_text(encoding="utf-8"))
+        paths = [self.home / "bgm-library" / i["file"] for i in items]
+        for p in paths:
+            p.unlink()                                                      # a machine with none of the files
+        rc, out = self.m("sync", items[0]["openverse_id"][:8].upper())      # a 6+ character prefix, any case
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        self.assertEqual([p.exists() for p in paths], [True, False, False])
+        self.assertIn(str(paths[0]), out)
+        self.assertIn("下載 1 首", out)
+        rc, out = self.m("sync", items[0]["openverse_id"], "nosuchid")
+        self.assertEqual(rc, lc.EXIT_FAIL, out)
+        self.assertIn("已在本機", out)
+        self.assertIn("nosuchid：清單裡沒有這個編號", out)
+        self.assertEqual([p.exists() for p in paths], [True, False, False])
+        self.assertEqual(self.m("sync", "0000")[0], lc.EXIT_FAIL)           # too short to be a prefix
+        rows, problems = lc.pick_ids([(Path("a"), {"id": "fs12"}), (Path("b"), {"id": "abcdef01"}),
+                                      (Path("c"), {"id": "abcdef02"})], ["12", "FS12", "abcdef"], lambda i: i["id"])
+        self.assertEqual([r[0] for r in rows], [Path("a")])                 # fs12 by its number, once
+        self.assertEqual(problems, ["abcdef：符合 2 筆，請給完整編號"])
+
+    def test_add_plans_one_track(self):
+        rc, out = self.m("add", IDS["cc0"], "--category", "鋼琴")
+        self.assertEqual(rc, lc.EXIT_PLAN, out)
+        rc, out2 = self.m("apply", self.code_of(out))
+        self.assertEqual(rc, 0, out2)
+        self.assertEqual(json.loads(self.manifest.read_text(encoding="utf-8"))[0]["category"], "鋼琴")
+        rc, out3 = self.m("add", IDS["cc0"], "--category", "鋼琴")
+        self.assertEqual(rc, 0)
+        self.assertIn("已經在配樂庫裡", out3)
+
+    def test_rate_limit_is_a_clear_stop(self):
+        self.srv.state["rate_limit"] = True
+        rc, out = self.m("build", str(self.wish))
+        self.assertEqual(rc, lc.EXIT_FAIL, out)
+        self.assertIn("429", out)
+
+    def test_planpage_shows_the_plan_without_downloading(self):
+        rc, out = self.m("planpage")
+        self.assertEqual(rc, lc.EXIT_FAIL)
+        _, out = self.m("build", str(self.wish))
+        rc, out2 = self.m("planpage")
+        self.assertEqual(rc, 0, out2)
+        page = (self.home / "bgm-library" / "plan.html").read_text(encoding="utf-8")
+        self.assertIn(self.code_of(out), page)
+        self.assertIn("Track by", page)
+        self.assertIn("<audio", page)
+        self.assertFalse(self.manifest.exists())
+
+    def test_category_with_a_path_is_refused(self):
+        rc, out = self.m("add", IDS["cc0"], "--category", "../x")
+        self.assertEqual(rc, lc.EXIT_FAIL)
+        self.assertIn("分類名稱", out)
+
+    def test_openverse_genres_and_tags_become_searchable_keywords_and_ovtags_backfills_old_tracks(self):
+        _, out = self.m("build", str(self.wish))
+        self.assertEqual(self.m("apply", self.code_of(out))[0], lc.EXIT_OK)
+        items = json.loads(self.manifest.read_text(encoding="utf-8"))
+        self.assertTrue(all(i["keywords"][:2] == ["happy", "fast"] or "corporate" in i["keywords"] for i in items))
+        self.assertTrue(all("instrumental" not in i["keywords"] for i in items))      # generic tags dropped
+        rc, out = self.m("list", "indie")                                              # a genre word only
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        self.assertEqual(out.count("id："), 3)
+        for i in items:                                                                # tracks saved before the change
+            i.pop("keywords")
+        self.manifest.write_text(json.dumps(items), encoding="utf-8")
+        rc, out = self.m("ovtags")
+        self.assertEqual(rc, lc.EXIT_PLAN, out)
+        self.assertNotIn("keywords", json.loads(self.manifest.read_text(encoding="utf-8"))[0])
+        rc, out = self.m("ovtags", "--yes", "--pause", "0")
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        self.assertIn("3 首補上關鍵字", out)
+        after = json.loads(self.manifest.read_text(encoding="utf-8"))
+        self.assertTrue(all("corporate" in i["keywords"] and "fast" in i["keywords"] for i in after))
+        self.assertIn("corporate", (self.manifest.parent / "CATALOG.md").read_text(encoding="utf-8"))
+        self.assertEqual(self.m("ovtags")[0], lc.EXIT_OK)                              # nothing left to do
+
+    def test_reclassify_moves_freesound_tracks_and_leaves_openverse_ones(self):
+        self.manifest.parent.mkdir(parents=True, exist_ok=True)
+        lib = self.home / "bgm-library"
+        rows = [{"category": "歡樂輕快", "file": "歡樂輕快/corp_fs1.mp3", "freesound_id": "1",
+                 "title": "Corporate Upbeat", "keywords": ["corporate", "happy"]},
+                {"category": "鋼琴", "file": "鋼琴/p_fs2.mp3", "freesound_id": "2", "title": "Soft Piano", "keywords": []},
+                {"category": "歡樂輕快", "file": "歡樂輕快/ov.mp3", "openverse_id": IDS["cc0"],
+                 "title": "Corporate Theme", "keywords": []}]
+        for r in rows:
+            (lib / r["file"]).parent.mkdir(parents=True, exist_ok=True)
+            (lib / r["file"]).write_bytes(WAV)
+        self.manifest.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        rc, out = self.m("reclassify")
+        self.assertEqual(rc, lc.EXIT_PLAN, out)
+        self.assertIn("歡樂輕快 → 企業簡報：1 首", out)
+        rc, out = self.m("reclassify", "--yes")
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        items = {i.get("freesound_id") or i["openverse_id"]: i for i in json.loads(self.manifest.read_text())}
+        self.assertEqual((items["1"]["category"], items["1"]["file"]), ("企業簡報", "企業簡報/corp_fs1.mp3"))
+        self.assertTrue((lib / "企業簡報/corp_fs1.mp3").exists())
+        self.assertEqual(items["2"]["category"], "鋼琴")
+        self.assertEqual(items[IDS["cc0"]]["category"], "歡樂輕快")    # an Openverse row keeps its category
+
+    def test_list_finds_a_track_by_its_category_rule_words_and_new_glossary_words(self):
+        self.manifest.parent.mkdir(parents=True, exist_ok=True)
+        rows = [{"category": "運動健身", "file": "運動健身/a.mp3", "openverse_id": IDS["cc0"], "title": "Power Up",
+                 "creator": "x", "query": "energetic", "keywords": ["electronic"], "license_label": "CC0",
+                 "credit_required": False},
+                {"category": "拉丁", "file": "拉丁/b.mp3", "openverse_id": IDS["by"], "title": "Noche",
+                 "creator": "y", "query": "latin", "keywords": [], "license_label": "CC BY 4.0", "credit_required": True}]
+        self.manifest.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        for word, title in (("workout", "Power Up"), ("gym", "Power Up"), ("健身", "Power Up"),
+                            ("tango", "Noche"), ("探戈", "Noche"), ("flamenco", "Noche")):
+            rc, out = self.m("list", word)
+            self.assertEqual(rc, lc.EXIT_OK, (word, out))
+            self.assertIn(title, out, word)
+            self.assertEqual(out.count("id："), 1, word)
+        self.assertEqual(bgm.rule_words(r"sports?|hip ?hop|japan\w*"), "sports hip hop hiphop japan")
+        self.assertEqual(bgm.rule_words(r"singing(?! bowls?)|musi[ck]al box"), "singing musical box")
+
+    def test_move_files_a_track_by_hand_and_reclassify_leaves_it(self):
+        self.manifest.parent.mkdir(parents=True, exist_ok=True)
+        lib = self.home / "bgm-library"
+        rows = [{"category": "懸疑恐怖", "file": "懸疑恐怖/tw_fs9.mp3", "freesound_id": "9", "title": "Tentacle Wedding",
+                 "keywords": ["space", "tension", "alien"]}]
+        (lib / rows[0]["file"]).parent.mkdir(parents=True, exist_ok=True)
+        (lib / rows[0]["file"]).write_bytes(WAV)
+        self.manifest.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        self.assertIn("懸疑恐怖 → 婚禮：1 首", self.m("reclassify")[1])          # the title word misleads the rules
+        self.assertEqual(self.m("move", "fs9", "--category", "沒有這類")[0], lc.EXIT_FAIL)
+        self.assertEqual(self.m("move", "fs9", "--category", "科技感")[0], lc.EXIT_PLAN)
+        rc, out = self.m("move", "fs9", "--category", "科技感", "--yes")
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        [i] = json.loads(self.manifest.read_text(encoding="utf-8"))
+        self.assertEqual((i["category"], i["file"], i["category_locked"]), ("科技感", "科技感/tw_fs9.mp3", True))
+        self.assertTrue((lib / "科技感/tw_fs9.mp3").exists())
+        self.assertFalse((lib / "懸疑恐怖").exists())                              # emptied folder removed
+        rc, out = self.m("reclassify")
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        self.assertIn("重新分類：0 首", out)
+
+    def test_build_counts_only_openverse_tracks_towards_a_row(self):
+        self.manifest.parent.mkdir(parents=True, exist_ok=True)
+        fs_tracks = [{"category": "墊底", "file": f"墊底/x_fs{n}.mp3", "freesound_id": str(n), "title": f"x{n}"}
+                     for n in range(5)]
+        self.manifest.write_text(json.dumps(fs_tracks), encoding="utf-8")
+        rc, out = self.m("build", str(self.wish))
+        self.assertEqual(rc, lc.EXIT_PLAN, out)          # five Freesound tracks in 墊底 do not fill the Openverse row
+        self.assertEqual(len(json.loads((self.home / "bgm-library" / ".plan.json").read_text())["items"]), 3)
+
+    def fs_env(self):
+        return mock.patch.dict(os.environ, {"MEDIA_KIT_FREESOUND_BASE": f"{self.base}/apiv2",
+                                            "FREESOUND_API_KEY": "FS-TESTKEY-not-real"})
+
+    def test_top_lists_then_downloads_popular_music_by_mood_with_keywords(self):
+        with self.fs_env():
+            rc, out = self.m("top", "--count", "10")
+            self.assertEqual(rc, lc.EXIT_PLAN, out)
+            self.assertIn("會收 3 首", out)
+            for why in ("授權不是 CC0 或 CC BY 1", "其實是音效或單音取樣 1", "限制級或粗話 1"):
+                self.assertIn(why, out)
+            self.assertFalse(self.manifest.exists())
+            rc, out = self.m("top", "--count", "10", "--yes")
+            self.assertEqual(rc, lc.EXIT_OK, out)
+            items = {i["freesound_id"]: i for i in json.loads(self.manifest.read_text(encoding="utf-8"))}
+            self.assertEqual(set(items), {"11", "12", "16"})
+            self.assertEqual((items["11"]["category"], items["12"]["category"], items["16"]["category"]),
+                             ("歡樂輕快", "史詩電影感", "鋼琴"))
+            self.assertTrue(items["12"]["credit_required"])
+            self.assertIn("CC BY 4.0", items["12"]["attribution"])
+            self.assertFalse(items["11"]["credit_required"])
+            self.assertIn("happy", items["11"]["keywords"])
+            for noise in ("music", "120bpm", "loop"):
+                self.assertNotIn(noise, items["11"]["keywords"])
+            self.assertNotIn("44 1khz", items["12"]["keywords"])
+            kw = json.loads((self.manifest.parent / "keywords.json").read_text(encoding="utf-8"))
+            self.assertIn("epic", kw["史詩電影感"]["keywords"])
+            rc, out = self.m("verify")
+            self.assertEqual(rc, lc.EXIT_OK, out)
+            rc, out = self.m("credits", "fs12")
+            self.assertIn('"Epic Orchestra - LOOP" by user12', out)
+            catalog = (self.manifest.parent / "CATALOG.md").read_text(encoding="utf-8")
+            self.assertIn("## 史詩電影感（1）", catalog)
+            self.assertIn("| fs12 | Epic Orchestra - LOOP | user12 |", catalog)
+            self.assertIn("CC BY 4.0（要署名）", catalog)
+
+    def test_a_rejected_track_stays_out_and_keywords_make_an_openverse_wishlist(self):
+        with self.fs_env():
+            self.m("top", "--count", "10", "--yes")
+            rc, out = self.m("remove", "fs11", "--yes", "--reject", "--reason", "太吵")
+            self.assertEqual(rc, lc.EXIT_OK, out)
+            rc, out = self.m("top", "--count", "10")
+            self.assertIn("在淘汰清單 1", out)
+            self.assertIn("已在配樂庫 2", out)
+            wish = self.tmp / "ov-wish.json"
+            rc, out = self.m("keywords", "--wishlist", str(wish))
+            self.assertEqual(rc, lc.EXIT_OK, out)
+        rows = json.loads(wish.read_text(encoding="utf-8"))
+        self.assertTrue(rows and all(r["query"] for r in rows))
+        self.assertIn("史詩電影感", {r["category"] for r in rows})
+
+    def own_track(self) -> Path:
+        f = self.tmp / "downloads" / "Calm Morning.wav"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(WAV)
+        return f
+
+    def test_import_keeps_licence_and_page_and_copies_to_the_shared_folder(self):
+        src = self.own_track()
+        args = ("import", str(src), "--category", "溫柔鋼琴", "--source-url", "https://pixabay.com/music/calm-1/",
+                "--licence", "pixabay", "--creator", "Someone", "--keywords", "Calm,Piano")
+        rc, out = self.m(*args)
+        self.assertEqual(rc, lc.EXIT_PLAN, out)
+        self.assertFalse(self.manifest.exists())
+        rc, out = self.m(*args, "--yes")
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        [i] = json.loads(self.manifest.read_text(encoding="utf-8"))
+        self.assertTrue(i["import_id"].startswith("imp"))
+        self.assertEqual((i["license"], i["license_label"], i["credit_required"]),
+                         ("pixabay", "Pixabay Content License", False))
+        self.assertEqual(i["keywords"], ["calm", "piano"])
+        shared = self.tmp / "media-imports" / "bgm" / i["file"]
+        local = self.home / "bgm-library" / i["file"]
+        self.assertEqual(shared.read_bytes(), WAV)
+        self.assertEqual(local.read_bytes(), WAV)
+        self.assertEqual(self.m("verify")[0], lc.EXIT_OK)
+        self.assertIn("https://pixabay.com/music/calm-1/", self.m("credits", i["import_id"])[1])
+        self.assertIn(f"| {i['import_id']} | Calm Morning | Someone |",
+                      (self.manifest.parent / "CATALOG.md").read_text(encoding="utf-8"))
+        local.unlink()                                  # another machine: sync copies it from the shared folder
+        rc, out = self.m("sync")
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        self.assertEqual(local.read_bytes(), WAV)
+        self.assertIn("已經在配樂庫", self.m(*args, "--yes")[1])     # never twice
+
+    def test_import_refuses_subscriptions_missing_credit_answers_and_pages(self):
+        src = self.own_track()
+        base = ("import", str(src), "--category", "墊底", "--source-url", "https://example.org/t/1")
+        rc, out = self.m(*base, "--licence", "epidemic-sound", "--yes")
+        self.assertEqual(rc, lc.EXIT_FAIL)
+        self.assertIn("付費訂閱", out)
+        rc, out = self.m(*base, "--licence", "uppbeat", "--yes")
+        self.assertIn("--credit yes 或 --credit no", out)
+        rc, out = self.m(*base, "--licence", "by", "--yes")
+        self.assertIn("要署名", out)
+        rc, out = self.m("import", str(src), "--category", "墊底", "--source-url", "not a url", "--licence", "cc0")
+        self.assertIn("素材頁面的網址", out)
+        page = self.tmp / "downloads" / "page.mp3"
+        page.write_bytes(HTML)
+        rc, out = self.m("import", str(page), "--category", "墊底", "--source-url", "https://example.org/t/2",
+                         "--licence", "cc0", "--yes")
+        self.assertEqual(rc, lc.EXIT_FAIL)
+        self.assertFalse(self.manifest.exists())
+
+
+@unittest.skipUnless(MP4 and shutil.which("ffprobe"), "這台沒有 ffmpeg／ffprobe，做不出或量不了測試用的 MP4")
+class Broll(Base):
+    def setUp(self):
+        super().setUp()
+        self.target = mock.patch.object(broll, "TARGET_SHORT_SIDE", 36)
+        self.target.start()
+        self.addCleanup(self.target.stop)
+        self.manifest = self.tmp / "broll" / "manifest.json"
+        self.wish = self.tmp / "broll" / "wishlist.json"
+        self.wish.parent.mkdir(parents=True)
+        self.wish.write_text(json.dumps([
+            {"category": "打字", "query": "typing", "orientation": "landscape", "count": 2},
+            {"category": "打字", "query": "typing", "orientation": "portrait", "count": 1}]), encoding="utf-8")
+
+    def m(self, *argv):
+        return self.run_main(broll, "--manifest", str(self.manifest), *argv)
+
+    def test_import_measures_the_clip_keeps_its_licence_and_restores_on_sync(self):
+        src = self.tmp / "downloads" / "latte.mp4"
+        src.parent.mkdir(parents=True)
+        src.write_bytes(MP4S[(64, 36)])
+        args = ("import", str(src), "--category", "咖啡廳", "--source-url", "https://mixkit.co/free-stock-video/latte-1/",
+                "--licence", "mixkit", "--credit", "no", "--note", "barista pouring latte art")
+        self.assertEqual(self.m(*args)[0], lc.EXIT_PLAN)
+        rc, out = self.m(*args, "--yes")
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        [i] = json.loads(self.manifest.read_text(encoding="utf-8"))
+        self.assertEqual((i["orientation"], i["width"], i["height"], i["license"]), ("landscape", 64, 36, "mixkit"))
+        self.assertTrue((self.home / "broll-library" / i["thumb"]).exists())
+        self.assertEqual(self.m("verify")[0], lc.EXIT_OK)
+        catalog = (self.manifest.parent / "CATALOG.md").read_text(encoding="utf-8")
+        self.assertIn("Mixkit License（不必署名）", catalog)
+        rc, out = self.m("search", "typing", "--min-secs", "0")   # an imported clip has no Pexels id
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        rc, out = self.m("build", str(self.wish))
+        self.assertIn(rc, (lc.EXIT_OK, lc.EXIT_PLAN), out)
+        (self.home / "broll-library" / i["file"]).unlink()
+        (self.home / "broll-library" / i["thumb"]).unlink()
+        rc, out = self.m("sync")
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        self.assertEqual(self.m("verify")[0], lc.EXIT_OK)
+        small = self.tmp / "downloads" / "small.mp4"
+        small.write_bytes(MP4S[(42, 24)])
+        rc, out = self.m("import", str(small), "--category", "咖啡廳", "--source-url", "https://coverr.co/v/1",
+                         "--licence", "coverr", "--credit", "no", "--yes")
+        self.assertEqual(rc, lc.EXIT_FAIL)
+        self.assertIn("短邊不到", out)
+        rc, out = self.m("remove", i["import_id"], "--yes", "--reject", "not needed")
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        self.assertEqual(json.loads(self.manifest.read_text(encoding="utf-8")), [])
+
+    def test_list_matches_scene_words_orientation_words_and_suggests_near_categories(self):
+        self.manifest.parent.mkdir(parents=True, exist_ok=True)
+        base = {"width": 1920, "height": 1080, "duration": 10, "creator": "x", "query": "q", "note": "",
+                "license": "Pexels License"}
+        rows = [dict(base, category="雨天窗景", orientation="landscape", file="雨天窗景/a.mp4", pexels_id=1,
+                     page="https://www.pexels.com/video/raindrops-on-a-window-1/"),
+                dict(base, category="雨天窗景", orientation="portrait", width=1080, height=1920, file="雨天窗景/b.mp4",
+                     pexels_id=2, page="https://www.pexels.com/video/rain-on-glass-2/")]
+        self.manifest.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        rc, out = self.m("list", "raindrops")                  # a word only in the scene description
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        self.assertEqual(out.count("[雨天窗景"), 1)
+        rc, out = self.m("list", "直式", "雨天")                # an orientation word filters
+        self.assertEqual(out.count("[雨天窗景｜直式]"), 1)
+        self.assertNotIn("橫式", out)
+        rc, out = self.m("list", "下雨")                        # Chinese word → its English words (rain)
+        self.assertEqual(rc, lc.EXIT_OK, out)
+        self.assertEqual(out.count("[雨天窗景"), 1)          # "rain on glass"; "raindrops" is another word
+        rc, out = self.m("list", "窗戶")                        # no glossary word, no hit: point to near categories
+        self.assertEqual(rc, lc.EXIT_FAIL)
+        self.assertIn("相近的類別：雨天窗景", out)
+
+    def test_a_video_without_a_1080p_file_is_not_offered(self):
+        with mock.patch.object(broll, "TARGET_SHORT_SIDE", 1080):
+            v = pexels_video(self.base, 3, w=1280, h=720)       # files 2560x1440, 1280x720, 853x480
+            self.assertEqual(broll.pick_file(v, "landscape")["height"], 1440)
+            v["video_files"] = v["video_files"][1:]             # only 720p and 480p left
+            self.assertIsNone(broll.pick_file(v, "landscape"))
+            wide = pexels_video(self.base, 4, w=2048, h=968)
+            wide["video_files"] = wide["video_files"][1:]       # a 2048x968 cinema crop and smaller
+            self.assertIsNone(broll.pick_file(wide, "landscape"))
+
+    def test_picks_the_1080p_file_in_the_asked_orientation(self):
+        with mock.patch.object(broll, "TARGET_SHORT_SIDE", 1080):
+            v = pexels_video(self.base, 1, w=1920, h=1080)
+            self.assertEqual(broll.pick_file(v, "landscape")["height"], 1080)
+            self.assertIsNone(broll.pick_file(v, "portrait"))
+            p = pexels_video(self.base, 2, w=1080, h=1920)
+            self.assertEqual(broll.pick_file(p, "portrait")["width"], 1080)
+
+    def test_build_apply_verify_credits_page(self):
+        rc, out = self.m("build", str(self.wish))
+        self.assertEqual(rc, lc.EXIT_PLAN, out)
+        self.assertFalse(self.manifest.exists())
+        rc, out2 = self.m("apply", self.code_of(out))
+        self.assertEqual(rc, 0, out2)
+        items = json.loads(self.manifest.read_text(encoding="utf-8"))
+        self.assertEqual(sorted(i["orientation"] for i in items), ["landscape", "landscape", "portrait"])
+        for i in items:
+            self.assertTrue((self.home / "broll-library" / i["file"]).exists())
+            self.assertTrue((self.home / "broll-library" / i["thumb"]).exists())
+            self.assertNotIn("_4k_", i["source_url"])
+            self.assertIn((i["width"], i["height"]), ((64, 36), (36, 64)))
+            self.assertNotIn("declared", i)
+            self.assertEqual(i["file"], f"{i['category']}/pexels_{i['pexels_id']}.mp4")
+        rc, out3 = self.m("verify")
+        self.assertEqual(rc, 0, out3)
+        self.assertIn("RESULT ok clips=3", out3)
+        rc, out4 = self.m("credits", str(items[0]["pexels_id"]))
+        self.assertIn("on Pexels", out4)
+        self.m("page")
+        page = (self.home / "broll-library" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("<video", page)
+        self.assertIn("pexels.com", page)
+        catalog = (self.manifest.parent / "CATALOG.md").read_text(encoding="utf-8")   # rebuilt by apply
+        self.assertIn("共 3 筆", catalog)
+        self.assertIn(f"| {items[0]['pexels_id']} |", catalog)
+        self.assertIn("## 類別總覽", catalog)
+
+    def test_key_is_a_header_and_never_printed(self):
+        rc, out = self.m("search", "typing", "--min-secs", "0")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("101", out)
+        self.assertIn(KEY, self.srv.state["auth"])
+        self.assertNotIn(KEY, out)
+
+    def test_missing_key_is_a_clear_message(self):
+        with mock.patch.dict(os.environ, {"PEXELS_API_KEY": ""}), \
+                mock.patch.object(broll.Path, "home", return_value=self.tmp):
+            rc, out = self.m("search", "typing")
+        self.assertEqual(rc, lc.EXIT_FAIL)
+        self.assertIn("找不到 Pexels 金鑰", out)
+
+    def test_files_on_other_hosts_are_never_offered(self):
+        self.srv.state["evil_host"] = True
+        rc, out = self.m("search", "typing", "--min-secs", "0")
+        self.assertEqual(rc, lc.EXIT_FAIL)
+        self.assertNotIn("201", out)
+
+    def test_a_page_instead_of_a_video_is_refused(self):
+        _, out = self.m("build", str(self.wish))
+        self.srv.state["video_html"] = True
+        rc, out2 = self.m("apply", self.code_of(out))
+        self.assertIn(rc, (lc.EXIT_FAIL, lc.EXIT_MISMATCH), out2)
+        self.assertFalse(self.manifest.exists())
+
+    def test_planpage_shows_the_plan_without_downloading(self):
+        _, out = self.m("build", str(self.wish))
+        rc, out2 = self.m("planpage")
+        self.assertEqual(rc, 0, out2)
+        page = (self.home / "broll-library" / "plan.html").read_text(encoding="utf-8")
+        self.assertIn(self.code_of(out), page)
+        self.assertEqual(page.count("<video"), 3)
+        self.assertFalse(self.manifest.exists())
+
+    def test_a_smaller_file_under_the_hd_label_is_skipped_while_planning(self):
+        self.srv.state["mislabel"] = {101}
+        rc, out = self.m("build", str(self.wish))
+        self.assertEqual(rc, lc.EXIT_PLAN, out)
+        self.assertIn("跳過 101", out)
+        self.assertIn("實際是 42x24", out)
+        plan = json.loads((self.home / "broll-library" / ".plan.json").read_text(encoding="utf-8"))
+        self.assertNotIn(101, [i["pexels_id"] for i in plan["items"]])
+
+    def test_without_ffprobe_at_plan_time_apply_records_the_measured_size(self):
+        self.srv.state["mislabel"] = {101}
+        with mock.patch.object(broll, "probe_size", return_value=None):
+            _, out = self.m("build", str(self.wish))
+        rc, out2 = self.m("apply", self.code_of(out))
+        self.assertEqual(rc, lc.EXIT_FAIL, out2)                 # measured 42x24 is below the 36 short side
+        self.assertIn("短邊不到 36", out2)
+        self.assertNotIn(101, [x["pexels_id"] for x in json.loads(self.manifest.read_text(encoding="utf-8"))])
+        self.assertFalse((self.home / "broll-library" / "打字" / "pexels_101.mp4").exists())
+        rc, out3 = self.m("verify")
+        self.assertEqual(rc, 0, out3)
+
+    def test_rejected_clips_are_never_planned_again(self):
+        _, out = self.m("build", str(self.wish))
+        self.m("apply", self.code_of(out))
+        rc, out2 = self.m("remove", "101", "--yes", "--reject", "720p 標成 1080p")
+        self.assertEqual(rc, 0, out2)
+        rej = json.loads((self.manifest.parent / "rejected.json").read_text(encoding="utf-8"))
+        self.assertEqual(rej[0]["pexels_id"], 101)
+        rc, out3 = self.m("build", str(self.wish))
+        self.assertNotIn("pexels.com/video/101/", out3)
+        rc, out4 = self.m("add", "101", "--category", "打字")
+        self.assertEqual(rc, lc.EXIT_FAIL)
+        self.assertIn("淘汰清單", out4)
+
+    def test_reject_drops_a_plan_candidate_from_the_next_build(self):
+        _, out = self.m("build", str(self.wish))
+        self.assertIn("pexels.com/video/101/", out)
+        rc, out2 = self.m("reject", "101", "--reason", "跑題")
+        self.assertEqual(rc, 0, out2)
+        _, out3 = self.m("build", str(self.wish))
+        self.assertNotIn("pexels.com/video/101/", out3)
+        rc, out4 = self.m("reject", "abc", "--reason", "x")
+        self.assertEqual(rc, lc.EXIT_USAGE)
+
+    def test_apply_skips_candidates_rejected_after_the_plan(self):
+        _, out = self.m("build", str(self.wish))
+        self.m("reject", "101", "--reason", "跑題")
+        rc, out2 = self.m("apply", self.code_of(out))
+        self.assertEqual(rc, 0, out2)
+        self.assertIn("已淘汰略過 1", out2)
+        self.assertNotIn(101, [i["pexels_id"] for i in json.loads(self.manifest.read_text(encoding="utf-8"))])
+
+    def test_one_search_fills_both_orientations_of_a_category(self):
+        self.srv.state["auth"] = []
+        rc, out = self.m("build", str(self.wish))
+        self.assertEqual(rc, lc.EXIT_PLAN, out)
+        self.assertEqual(sum(1 for x in self.srv.state["auth"] if x == KEY), 1)     # landscape and portrait together
+        plan = json.loads((self.home / "broll-library" / ".plan.json").read_text(encoding="utf-8"))
+        self.assertEqual(sorted(i["orientation"] for i in plan["items"]), ["landscape", "landscape", "portrait"])
+
+    def test_remove_drops_video_and_thumbnail(self):
+        _, out = self.m("build", str(self.wish))
+        self.m("apply", self.code_of(out))
+        i = json.loads(self.manifest.read_text(encoding="utf-8"))[0]
+        rc, out2 = self.m("remove", str(i["pexels_id"]), "--yes")
+        self.assertEqual(rc, 0, out2)
+        self.assertFalse((self.home / "broll-library" / i["file"]).exists())
+        self.assertFalse((self.home / "broll-library" / i["thumb"]).exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_ASSET_LIBRARIES_PY_41D79C7FBD
 
 # media-asset-kit/tests/test_auto_review_20261207.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_auto_review_20261207.py")"
@@ -17704,6 +22464,750 @@ if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FILM_MAC_REVIEW_FIXES_PY_809001C764
 
+# media-asset-kit/tests/test_followup_20261219.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_followup_20261219.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_followup_20261219.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FOLLOWUP_20261219_PY_B7AF884387'
+"""Follow-up fixes of 2026-12-19 (Arry's 09:03 request, after the self-check of media-asset-kit 0.29.3):
+1. film_mac_site's after-import hook stays until the module has really run, so a tool that first asks
+   importlib.util.find_spec("torchaudio") and imports it afterwards still gets the patch;
+2. importing h3_local leaves stdout/stderr alone (film_mac_site imports it, through h3_upstream, into every upstream
+   process); h3_local, h3_upstream and film_mac still switch their own streams to UTF-8 when they run;
+3. the soundfile stand-ins for torchaudio.load/save take frame_offset, num_frames, channels_first, format and file
+   objects, and refuse what they cannot do instead of ignoring it; vc_swap_mac's cosy_vc stub uses the same ones;
+4. vc_swap_mac's Ming take key follows the pronunciation swaps Ming really gets, so a changed rule means new takes;
+5. h3_upstream: a tool's SystemExit message goes to stderr, rewrite() skips non-dict nodes in its second pass too,
+   and -h / --help work before the install."""
+from __future__ import annotations
+
+import contextlib
+import importlib
+import importlib.util
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+import uuid
+import warnings
+from pathlib import Path
+from types import SimpleNamespace as NS
+from unittest import mock
+
+TESTS = Path(__file__).resolve().parent
+SCRIPTS = TESTS.parent / "scripts"
+SITE_DIR = SCRIPTS / "film_mac_site"
+sys.path.insert(0, str(SCRIPTS))
+import h3_upstream  # noqa: E402
+import vc_swap_mac  # noqa: E402
+
+try:
+    import numpy
+    import soundfile
+    HAVE_AUDIO = True
+except ImportError:   # macOS's own /usr/bin/python3 has neither
+    HAVE_AUDIO = False
+
+
+def load_site(name="film_mac_site_followup"):
+    """film_mac_site/sitecustomize.py as a plain module (its start-up hooks stay off)."""
+    spec = importlib.util.spec_from_file_location(name, SITE_DIR / "sitecustomize.py")
+    module = importlib.util.module_from_spec(spec)
+    with mock.patch.dict(os.environ, {"MEDIA_KIT_FILM_MAC": "0"}):
+        spec.loader.exec_module(module)
+    return module
+
+
+def clean_env(tmp, **extra):
+    """The test's environment without this toolkit's switches or Python's own variables, HOME in the temp folder."""
+    keep = {k: v for k, v in os.environ.items()
+            if not k.startswith(("MEDIA_KIT", "FILM_MAC", "PYTHON", "AGENT_DATA_HOME"))}
+    keep.update({"HOME": str(tmp), "PYTHONDONTWRITEBYTECODE": "1"})
+    keep.update(extra)
+    return keep
+
+
+class AfterImportWaitsForTheModule(unittest.TestCase):
+    """Item 1."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.name = f"fu_probe_{uuid.uuid4().hex[:8]}"
+        self.meta, self.path = list(sys.meta_path), list(sys.path)
+        sys.path.insert(0, str(self.dir))
+
+    def tearDown(self):
+        sys.meta_path[:] = self.meta
+        sys.path[:] = self.path
+        sys.modules.pop(self.name, None)
+        self.tmp.cleanup()
+
+    def module(self, body="VALUE = 1\n"):
+        (self.dir / f"{self.name}.py").write_text(body, encoding="utf-8")
+        importlib.invalidate_caches()
+
+    def test_find_spec_first_then_import(self):
+        self.module()
+        hooks = {self.name: lambda m: setattr(m, "PATCHED", True)}
+        load_site()._after_import(hooks)
+        self.assertIsNotNone(importlib.util.find_spec(self.name))
+        self.assertIn(self.name, hooks, "a lookup alone must not use up the patch")
+        module = importlib.import_module(self.name)
+        self.assertTrue(getattr(module, "PATCHED", False))
+        self.assertEqual(hooks, {})
+
+    def test_failed_import_keeps_the_hook(self):
+        self.module("import os\nif not os.environ.get('FU_PROBE_OK'):\n    raise RuntimeError('not yet')\n")
+        hooks = {self.name: lambda m: setattr(m, "PATCHED", True)}
+        load_site()._after_import(hooks)
+        with self.assertRaises(RuntimeError):
+            importlib.import_module(self.name)
+        self.assertIn(self.name, hooks)
+        sys.modules.pop(self.name, None)
+        with mock.patch.dict(os.environ, {"FU_PROBE_OK": "1"}):
+            module = importlib.import_module(self.name)
+        self.assertTrue(getattr(module, "PATCHED", False))
+
+    def test_patched_once(self):
+        self.module()
+        calls = []
+        hooks = {self.name: lambda m: calls.append(1)}
+        load_site()._after_import(hooks)
+        module = importlib.import_module(self.name)
+        importlib.reload(module)
+        self.assertEqual(module.VALUE, 1)
+        self.assertEqual(calls, [1])
+
+    def test_a_broken_patch_does_not_stop_the_import(self):
+        self.module()
+        hooks = {self.name: lambda m: 1 / 0}
+        load_site()._after_import(hooks)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            module = importlib.import_module(self.name)
+        self.assertEqual(module.VALUE, 1)
+        self.assertIn("patch failed", err.getvalue())
+
+    def test_real_start_up_with_a_find_spec_probe(self):
+        pkg = self.dir / "torchaudio"
+        pkg.mkdir()
+        (pkg / "__init__.py").write_text("X = 1\n", encoding="utf-8")
+        (self.dir / "torchcodec").mkdir()   # torchcodec present: only set_audio_backend is added
+        (self.dir / "torchcodec" / "__init__.py").write_text("", encoding="utf-8")
+        code = ("import importlib.util\nassert importlib.util.find_spec('torchaudio') is not None\n"
+                "import torchaudio\nprint(hasattr(torchaudio, 'set_audio_backend'))\n")
+        env = clean_env(self.dir, PYTHONPATH=os.pathsep.join([str(SITE_DIR), str(self.dir)]), MEDIA_KIT_FILM_MAC="1")
+        r = subprocess.run([sys.executable, "-B", "-c", code], env=env, cwd=self.dir, capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, timeout=60)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "True"), r.stderr)
+
+
+class StreamsAreLeftAlone(unittest.TestCase):
+    """Item 2."""
+
+    def run_py(self, args, tmp, **extra):
+        env = clean_env(tmp, PYTHONIOENCODING="ascii", MEDIA_KIT_HOME=str(Path(tmp) / "home"), **extra)
+        r = subprocess.run([sys.executable, "-B", *args], env=env, cwd=tmp, capture_output=True,
+                           stdin=subprocess.DEVNULL, timeout=120)
+        return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
+
+    def test_import_changes_nothing(self):
+        probe = ("import sys\nsys.path.insert(0, {scripts!r})\n"
+                 "before = [(s.encoding, s.errors) for s in (sys.stdout, sys.stderr)]\n"
+                 "import {name}\n"
+                 "print(before == [(s.encoding, s.errors) for s in (sys.stdout, sys.stderr)])\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("h3_local", "h3_upstream"):
+                code, out, err = self.run_py(["-c", probe.format(scripts=str(SCRIPTS), name=name)], tmp)
+                self.assertEqual((code, out.strip()), (0, "True"), name + err)
+
+    def test_scripts_still_print_chinese_on_an_ascii_terminal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, out, err = self.run_py([str(SCRIPTS / "h3_local.py"), "--first-frame", "x.png", "--prompt", "x",
+                                          "--out", "o"], tmp)
+            self.assertEqual(code, 1, err)
+            self.assertIn("H3 本機路線還沒裝好", out)
+            code, out, err = self.run_py([str(SCRIPTS / "h3_upstream.py"), "--list"], tmp)
+            self.assertEqual(code, 1, err)
+            self.assertIn("還沒裝", out)
+            code, out, err = self.run_py([str(SCRIPTS / "film_mac.py"), "--help"], tmp)
+            self.assertEqual(code, 0, err)
+            self.assertNotIn("UnicodeEncodeError", err)
+
+
+class FakeTensor:
+    """The few torch.Tensor methods the stand-ins use, on a numpy array."""
+
+    def __init__(self, a):
+        self.a = numpy.asarray(a)
+
+    def detach(self):
+        return self
+
+    def cpu(self):
+        return self
+
+    def float(self):
+        return FakeTensor(self.a.astype(numpy.float32))
+
+    def numpy(self):
+        return self.a
+
+    @property
+    def ndim(self):
+        return self.a.ndim
+
+    @property
+    def shape(self):
+        return self.a.shape
+
+
+def fake_torch():
+    return types.SimpleNamespace(from_numpy=FakeTensor, Tensor=FakeTensor)
+
+
+def no_torchcodec():
+    real = importlib.util.find_spec
+    return mock.patch.object(importlib.util, "find_spec",
+                             side_effect=lambda name, *a, **k: None if name == "torchcodec" else real(name, *a, **k))
+
+
+@unittest.skipUnless(HAVE_AUDIO, "numpy and soundfile are needed")
+class TorchaudioStandIns(unittest.TestCase):
+    """Item 3."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.ta = types.ModuleType("torchaudio")
+        with mock.patch.dict(sys.modules, {"torch": fake_torch()}), no_torchcodec():
+            load_site()._patch_torchaudio(self.ta)
+        t = numpy.arange(800, dtype=numpy.float32) / 16000
+        self.data = numpy.stack([0.5 * numpy.sin(2 * numpy.pi * 440 * t), 0.25 * numpy.sin(2 * numpy.pi * 220 * t)])
+        self.wav = self.dir / "two.wav"
+        soundfile.write(str(self.wav), self.data.T, 16000)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def close(self, got, want):
+        self.assertTrue(numpy.allclose(got, want, atol=2e-4), (got.shape, want.shape))
+
+    def test_old_calls_still_work(self):
+        x, sr = self.ta.load(str(self.wav))
+        self.assertEqual((x.shape, sr, x.numpy().dtype), ((2, 800), 16000, numpy.float32))
+        self.close(x.numpy(), self.data)
+        x, _ = self.ta.load(self.wav)
+        self.assertEqual(x.shape, (2, 800))
+        mono = self.dir / "mono.wav"
+        self.ta.save(mono, FakeTensor(self.data[0]), 16000)
+        info = soundfile.info(str(mono))
+        self.assertEqual((info.channels, info.frames, info.subtype), (1, 800, "PCM_16"))
+
+    def test_offset_and_count(self):
+        x, _ = self.ta.load(self.wav, frame_offset=100, num_frames=50)
+        self.assertEqual(x.shape, (2, 50))
+        self.close(x.numpy(), self.data[:, 100:150])
+        x, _ = self.ta.load(self.wav, 700)          # positional, as torchaudio allows
+        self.assertEqual(x.shape, (2, 100))
+        self.assertEqual(self.ta.load(self.wav, frame_offset=900)[0].shape, (2, 0))
+        self.assertEqual(self.ta.load(self.wav, num_frames=0)[0].shape, (2, 0))
+        for bad in ({"frame_offset": -1}, {"num_frames": -2}):
+            with self.assertRaises(ValueError, msg=bad):
+                self.ta.load(self.wav, **bad)
+
+    def test_channels_last(self):
+        x, _ = self.ta.load(self.wav, channels_first=False)
+        self.assertEqual(x.shape, (800, 2))
+        self.close(x.numpy(), self.data.T)
+        out = self.dir / "last.wav"
+        self.ta.save(out, FakeTensor(self.data.T), 16000, channels_first=False)
+        info = soundfile.info(str(out))
+        self.assertEqual((info.channels, info.frames), (2, 800))
+
+    def test_file_objects(self):
+        buf = io.BytesIO()
+        self.ta.save(buf, FakeTensor(self.data), 16000, format="wav")
+        buf.seek(0)
+        x, sr = self.ta.load(buf, frame_offset=10, num_frames=20)
+        self.assertEqual((x.shape, sr), ((2, 20), 16000))
+        self.close(x.numpy(), self.data[:, 10:30])
+        with open(self.wav, "rb") as fh:
+            self.assertEqual(self.ta.load(fh)[0].shape, (2, 800))
+
+        class ReadOnly:   # a stream with read() only (no seek), e.g. a pipe
+            def __init__(self, raw):
+                self.raw = io.BytesIO(raw)
+
+            def read(self, n=-1):
+                return self.raw.read(n)
+        self.assertEqual(self.ta.load(ReadOnly(self.wav.read_bytes()))[0].shape, (2, 800))
+        with self.assertRaises(ValueError):   # no file name to tell the format by
+            self.ta.save(io.BytesIO(), FakeTensor(self.data), 16000)
+
+    def test_format(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")          # a matching hint says nothing
+            self.assertEqual(self.ta.load(self.wav, format="wav")[0].shape, (2, 800))
+        # a hint that does not match the file (or one soundfile does not know) is only warned about, as in
+        # torchaudio; the file is read as it is (the 2026-12-19 review: no ValueError here)
+        for hint in ("flac", "m4a"):
+            with warnings.catch_warnings(record=True) as seen:
+                warnings.simplefilter("always")
+                self.assertEqual(self.ta.load(self.wav, format=hint)[0].shape, (2, 800), hint)
+            self.assertTrue(any("format=" in str(w.message) for w in seen), hint)
+        with self.assertRaises(ValueError):        # saving to a format soundfile cannot write
+            self.ta.save(self.dir / "x.m4a", FakeTensor(self.data), 16000)
+        out = self.dir / "named.bin"
+        self.ta.save(out, FakeTensor(self.data), 16000, format="flac")
+        self.assertEqual(soundfile.info(str(out)).format, "FLAC")
+
+    def test_encoding_and_bits(self):
+        cases = [({"encoding": "PCM_S", "bits_per_sample": 24}, "PCM_24"), ({"encoding": "PCM_F"}, "FLOAT"),
+                 ({"bits_per_sample": 32}, "PCM_32"), ({"encoding": "PCM_U", "bits_per_sample": 8}, "PCM_U8")]
+        for kwargs, subtype in cases:
+            out = self.dir / f"enc_{subtype}.wav"
+            self.ta.save(out, FakeTensor(self.data), 16000, **kwargs)
+            self.assertEqual(soundfile.info(str(out)).subtype, subtype, kwargs)
+        for kwargs in ({"bits_per_sample": 12}, {"encoding": "PCM_X"}, {"encoding": "PCM_U", "bits_per_sample": 16},
+                       {"compression": 128000}):
+            with self.assertRaises(ValueError, msg=kwargs):
+                self.ta.save(self.dir / "bad.wav", FakeTensor(self.data), 16000, **kwargs)
+
+    def test_refusals(self):
+        with self.assertRaises(ValueError):
+            self.ta.save(self.dir / "x.wav", FakeTensor(numpy.zeros((1, 2, 3), numpy.float32)), 16000)
+        with self.assertRaises(ValueError):
+            self.ta.save(self.dir / "x.wav", FakeTensor(self.data), 0)
+        with self.assertRaises(ValueError):
+            self.ta.load("https://example.invalid/a.wav")
+        with self.assertRaises(TypeError):        # a keyword torchaudio does not have is not swallowed
+            self.ta.load(self.wav, offset=3)
+        with self.assertRaises(TypeError):
+            self.ta.save(self.dir / "x.wav", FakeTensor(self.data), 16000, True, None, None, None, 4096, None, None, 9)
+
+    def test_normalize_false_warns_like_torchaudio(self):
+        with warnings.catch_warnings(record=True) as seen:
+            warnings.simplefilter("always")
+            x, _ = self.ta.load(self.wav, normalize=False)
+        self.assertEqual(x.numpy().dtype, numpy.float32)
+        self.assertTrue(any("normalize" in str(w.message) for w in seen))
+
+    def test_vc_swap_stub_uses_the_same_stand_ins(self):
+        ta = types.ModuleType("torchaudio")
+        meta = list(sys.meta_path)
+        try:
+            with mock.patch.dict(sys.modules, {"torchaudio": ta, "torch": fake_torch()}), no_torchcodec(), \
+                    mock.patch.dict(os.environ, {"MEDIA_KIT_FILM_MAC": "1"}):
+                exec(compile(vc_swap_mac.SITECUSTOMIZE, "sitecustomize.py", "exec"), {"__name__": "sitecustomize"})
+            self.assertEqual(len(sys.meta_path), len(meta), "film_mac's start-up patches must stay off here")
+        finally:
+            sys.meta_path[:] = meta
+        self.assertTrue(hasattr(ta, "set_audio_backend"))
+        x, _ = ta.load(self.wav, frame_offset=100, num_frames=50)
+        self.assertEqual(x.shape, (2, 50))
+        buf = io.BytesIO()
+        ta.save(buf, FakeTensor(self.data), 16000, format="wav")
+        self.assertGreater(len(buf.getvalue()), 44)
+
+
+class MingKeyFollowsTheSwaps(unittest.TestCase):
+    """Item 4."""
+
+    TEXT = "請把作業交給老師測字"
+    RULE = {"match": "測字", "src": "測試用規則", "char": "測", "tone": 4, "auto": True, "engines": ["ming"],
+            "tts": {"測字": "策字"}}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name) / "home"
+        self.ref = Path(self.tmp.name) / "ref.wav"
+        self.ref.write_bytes(b"RIFF-fake-reference")
+        self.env = mock.patch.dict(os.environ, {"MEDIA_KIT_HOME": str(self.home)})
+        self.env.start()
+        os.environ.pop("MEDIA_KIT_PRON_RULES", None)
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+
+    def local_rules(self, *rules):
+        path = self.home / "film-mac" / "pron_guard_rules.local.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"rules": list(rules)}, ensure_ascii=False), encoding="utf-8")
+
+    def key(self):
+        return vc_swap_mac.take_key(self.TEXT, self.ref, "參考音的另一句話。")
+
+    def test_key_changes_only_when_the_spoken_line_does(self):
+        plain = self.key()
+        self.local_rules({**self.RULE, "match": "別的詞", "tts": {"別的詞": "鱉的詞"}})
+        self.assertEqual(self.key(), plain, "a rule that does not touch this line keeps its takes")
+        self.local_rules(self.RULE)
+        swapped = self.key()
+        self.assertNotEqual(swapped, plain)
+        with mock.patch.dict(os.environ, {"MEDIA_KIT_PRON_RULES": "0"}):
+            self.assertEqual(self.key(), plain)
+
+    def test_old_takes_are_not_reused_after_a_rule_change(self):
+        made = []
+
+        def make_take(text, ref, ref_text, cand):
+            made.append(Path(cand).name)
+            Path(cand).write_bytes(b"take")
+
+        class Asr:
+            def transcribe(self, path, **_k):
+                return [NS(text=MingKeyFollowsTheSwaps.TEXT)], None
+        work = Path(self.tmp.name) / "work"
+        args = (work, [("swap1", self.TEXT)], self.ref, "參考音的另一句話。", Asr(), lambda s: s, lambda p: 3.0, make_take)
+        with contextlib.redirect_stdout(io.StringIO()):
+            vc_swap_mac.pick_ming_takes(*args)
+            vc_swap_mac.pick_ming_takes(*args)
+            self.assertEqual(len(made), 1, "same rules: the take is reused")
+            self.local_rules(self.RULE)
+            vc_swap_mac.pick_ming_takes(*args)
+        self.assertEqual(len(made), 2, made)
+        self.assertNotEqual(made[0], made[1])
+
+
+class H3UpstreamFixes(unittest.TestCase):
+    """Item 5."""
+
+    def test_rewrite_skips_odd_nodes_in_both_passes(self):
+        graph = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "x.safetensors"}},
+                 "2": {"class_type": "ModelAttentionBackend", "inputs": {"model": ["1", 0]}},
+                 "3": {"class_type": "KSampler", "inputs": {"model": ["2", 0], "steps": 4}},
+                 "4": "a note left in the graph", "5": {"class_type": "Note", "inputs": ["not", "a", "dict"]},
+                 "6": {"class_type": "Note"}}
+        out = h3_upstream.rewrite(graph)
+        self.assertNotIn("2", out)
+        self.assertEqual(out["3"]["inputs"]["model"], ["1", 0])
+        self.assertEqual(out["4"], "a note left in the graph")
+
+    def test_help_before_install(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for argv in (["h3_upstream.py", "-h"], ["h3_upstream.py", "--help"], ["h3_upstream.py"]):
+                out = io.StringIO()
+                with mock.patch.object(h3_upstream.h3_local, "default_home", return_value=Path(tmp)), \
+                        mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
+                    code = h3_upstream.main()
+                self.assertEqual(code, 0, argv)
+                self.assertIn("h3_upstream.py <tool>", out.getvalue())
+
+    def test_tool_exit_message_goes_to_stderr(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            py = home / "h3" / "venv" / "bin" / "python"
+            py.parent.mkdir(parents=True)
+            py.symlink_to(Path(sys.executable).resolve())
+            tools = home / "h3" / "upstream" / "tools"
+            tools.mkdir(parents=True)
+            (tools / "boom.py").write_text("raise SystemExit('上游工具的錯誤訊息')\n", encoding="utf-8")
+            out, err = io.StringIO(), io.StringIO()
+            with mock.patch.object(h3_upstream.h3_local, "default_home", return_value=home), \
+                    mock.patch.object(sys, "prefix", str(home / "h3" / "venv")), \
+                    mock.patch.object(sys, "argv", ["h3_upstream.py", "boom"]), \
+                    mock.patch.object(sys, "path", list(sys.path)), \
+                    mock.patch.dict(os.environ), \
+                    mock.patch.object(h3_upstream.urllib.request, "urlopen", h3_upstream.urllib.request.urlopen), \
+                    mock.patch.object(h3_upstream.h3_local, "server_up", return_value=True), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = h3_upstream.main()
+            self.assertEqual(code, 1)
+            self.assertIn("上游工具的錯誤訊息", err.getvalue())
+            self.assertNotIn("上游工具的錯誤訊息", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FOLLOWUP_20261219_PY_B7AF884387
+
+# media-asset-kit/tests/test_followup_review_20261219.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_followup_review_20261219.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_followup_review_20261219.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FOLLOWUP_REVIEW_20261219_PY_432AD65287'
+"""The fresh review of the 2026-12-19 follow-up fixes (three low findings and three suggestions):
+1. .opus (or format=".opus", with its dot) is saved as Opus, not Ogg Vorbis: format and extension share one key;
+2. a line no pronunciation swap touches keeps its old Ming take key (only a swapped line adds what Ming is given);
+3. a failed start-up patch never breaks the import, even with a broken stderr, and its hook stays until a patch works;
+suggestions: h3_upstream's /prompt rewrite sends a body it cannot read as it is; load(format=...) that does not match
+the file only warns (as torchaudio does); saving to an object that cannot seek goes through memory."""
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import importlib
+import importlib.util
+import io
+import json
+import os
+import sys
+import tempfile
+import types
+import unittest
+import urllib.request
+import uuid
+import warnings
+from pathlib import Path
+from unittest import mock
+
+TESTS = Path(__file__).resolve().parent
+SCRIPTS = TESTS.parent / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import h3_upstream  # noqa: E402
+import vc_swap_mac  # noqa: E402
+
+try:
+    import numpy
+    import soundfile
+    HAVE_AUDIO = True
+except ImportError:   # macOS's own /usr/bin/python3 has neither
+    HAVE_AUDIO = False
+
+
+def load_site(name="film_mac_site_review"):
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / "film_mac_site" / "sitecustomize.py")
+    module = importlib.util.module_from_spec(spec)
+    with mock.patch.dict(os.environ, {"MEDIA_KIT_FILM_MAC": "0"}):
+        spec.loader.exec_module(module)
+    return module
+
+
+class Tensor:
+    """The few torch.Tensor methods the stand-ins use, on a numpy array."""
+
+    def __init__(self, a):
+        self.a = numpy.asarray(a)
+
+    def detach(self):
+        return self
+
+    def cpu(self):
+        return self
+
+    def float(self):
+        return Tensor(self.a.astype(numpy.float32))
+
+    def numpy(self):
+        return self.a
+
+    @property
+    def ndim(self):
+        return self.a.ndim
+
+    @property
+    def shape(self):
+        return self.a.shape
+
+
+@unittest.skipUnless(HAVE_AUDIO, "numpy and soundfile are needed")
+class StandIns(unittest.TestCase):
+    """Finding 1 and the load / save suggestions."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.ta = types.ModuleType("torchaudio")
+        real = importlib.util.find_spec
+        with mock.patch.dict(sys.modules, {"torch": types.SimpleNamespace(from_numpy=Tensor)}), \
+                mock.patch.object(importlib.util, "find_spec",
+                                  side_effect=lambda n, *a, **k: None if n == "torchcodec" else real(n, *a, **k)):
+            load_site()._patch_torchaudio(self.ta)
+        t = numpy.arange(1600, dtype=numpy.float32) / 16000
+        self.data = numpy.stack([0.5 * numpy.sin(2 * numpy.pi * 440 * t), 0.25 * numpy.sin(2 * numpy.pi * 220 * t)])
+        self.wav = self.dir / "two.wav"
+        soundfile.write(str(self.wav), self.data.T, 16000)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    @unittest.skipUnless(HAVE_AUDIO and soundfile.check_format("OGG", "OPUS"), "this libsndfile has no Opus")
+    def test_opus_is_opus(self):
+        cases = [(self.dir / "a.opus", {}), (self.dir / "b.OPUS", {}), (self.dir / "c.bin", {"format": ".opus"}),
+                 (self.dir / "d.bin", {"format": "opus"})]
+        for path, kwargs in cases:
+            self.ta.save(path, Tensor(self.data), 16000, **kwargs)
+            info = soundfile.info(str(path))
+            self.assertEqual((info.format, info.subtype), ("OGG", "OPUS"), (path.name, kwargs))
+        self.ta.save(self.dir / "e.ogg", Tensor(self.data), 16000)
+        self.assertEqual(soundfile.info(str(self.dir / "e.ogg")).subtype, "VORBIS")   # plain Ogg stays Vorbis
+
+    def test_load_format_hint_only_warns(self):
+        with warnings.catch_warnings(record=True) as seen:
+            warnings.simplefilter("always")
+            x, rate = self.ta.load(self.wav, format="flac")
+        self.assertEqual((x.shape, rate), ((2, 1600), 16000))
+        self.assertTrue(any("flac" in str(w.message) for w in seen))
+
+    def test_save_to_an_object_that_cannot_seek(self):
+        class WriteOnly:   # a pipe, a socket file, an upload stream
+            def __init__(self):
+                self.chunks = []
+
+            def write(self, data):
+                self.chunks.append(bytes(data))
+                return len(data)
+        sink = WriteOnly()
+        self.ta.save(sink, Tensor(self.data), 16000, format="wav")
+        got, rate = soundfile.read(io.BytesIO(b"".join(sink.chunks)), dtype="float32", always_2d=True)
+        self.assertEqual((got.shape, rate), ((1600, 2), 16000))
+        self.assertTrue(numpy.allclose(got.T, self.data, atol=2e-4))
+
+    def test_save_to_an_object_whose_seek_only_raises(self):
+        class FakeSeek:   # has seek and tell but no seekable(), and both raise
+            def __init__(self):
+                self.chunks = []
+
+            def write(self, data):
+                self.chunks.append(bytes(data))
+                return len(data)
+
+            def seek(self, *_a):
+                raise OSError("not seekable")
+
+            def tell(self):
+                raise OSError("not seekable")
+        sink = FakeSeek()
+        self.ta.save(sink, Tensor(self.data), 16000, format="wav")
+        got, rate = soundfile.read(io.BytesIO(b"".join(sink.chunks)), dtype="float32", always_2d=True)
+        self.assertEqual((got.shape, rate), ((1600, 2), 16000))
+
+
+class MingKeyWithoutSwaps(unittest.TestCase):
+    """Finding 2."""
+
+    TEXT = "請把作業交給老師測字"
+    REF_TEXT = "參考音的另一句話。"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name) / "home"
+        self.ref = Path(self.tmp.name) / "ref.wav"
+        self.ref.write_bytes(b"RIFF-fake-reference")
+        self.env = mock.patch.dict(os.environ, {"MEDIA_KIT_HOME": str(self.home)})
+        self.env.start()
+        os.environ.pop("MEDIA_KIT_PRON_RULES", None)
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+
+    def old_key(self):
+        """The key as it was before swaps were counted (media-asset-kit 0.29.3)."""
+        h = hashlib.md5()
+        for part in (self.TEXT.encode("utf-8"), self.REF_TEXT.encode("utf-8"), self.ref.read_bytes()):
+            h.update(part)
+            h.update(b"\0")
+        return h.hexdigest()[:10]
+
+    def test_unswapped_line_keeps_its_old_key(self):
+        self.assertEqual(vc_swap_mac.ming_input(self.TEXT), self.TEXT)
+        self.assertEqual(vc_swap_mac.take_key(self.TEXT, self.ref, self.REF_TEXT), self.old_key())
+
+    def test_swapped_line_gets_a_new_key(self):
+        rules = self.home / "film-mac" / "pron_guard_rules.local.json"
+        rules.parent.mkdir(parents=True)
+        rules.write_text(json.dumps({"rules": [{"match": "測字", "src": "測試用規則", "char": "測", "tone": 4,
+                                                 "auto": True, "engines": ["ming"], "tts": {"測字": "策字"}}]},
+                                    ensure_ascii=False), encoding="utf-8")
+        self.assertNotEqual(vc_swap_mac.ming_input(self.TEXT), self.TEXT)
+        self.assertNotEqual(vc_swap_mac.take_key(self.TEXT, self.ref, self.REF_TEXT), self.old_key())
+
+
+class BrokenStderr:
+    def write(self, _text):
+        raise BrokenPipeError(32, "Broken pipe")
+
+    def flush(self):
+        pass
+
+
+class FailedPatches(unittest.TestCase):
+    """Finding 3."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.name = f"fu_review_{uuid.uuid4().hex[:8]}"
+        (self.dir / f"{self.name}.py").write_text("VALUE = 1\n", encoding="utf-8")
+        self.meta, self.path = list(sys.meta_path), list(sys.path)
+        sys.path.insert(0, str(self.dir))
+        importlib.invalidate_caches()
+
+    def tearDown(self):
+        sys.meta_path[:] = self.meta
+        sys.path[:] = self.path
+        sys.modules.pop(self.name, None)
+        self.tmp.cleanup()
+
+    def test_broken_stderr_does_not_break_the_import(self):
+        hooks = {self.name: lambda m: (_ for _ in ()).throw(ImportError("No module named 'soundfile'"))}
+        load_site()._after_import(hooks)
+        with mock.patch.object(sys, "stderr", BrokenStderr()):
+            module = importlib.import_module(self.name)
+        self.assertEqual(module.VALUE, 1)
+        self.assertIn(self.name, hooks, "a patch that failed must not use up its hook")
+
+    def test_closed_stderr_does_not_spill_into_stdout(self):
+        site = load_site()
+        out = io.StringIO()
+        with mock.patch.object(sys, "stderr", None), contextlib.redirect_stdout(out):
+            site._asr_print("[film_mac] patch failed")
+        self.assertEqual(out.getvalue(), "")
+
+    def test_the_hook_waits_for_a_patch_that_works(self):
+        tries = []
+
+        def patch(module):
+            tries.append(1)
+            if len(tries) == 1:
+                raise RuntimeError("not yet")
+            module.PATCHED = True
+        hooks = {self.name: patch}
+        load_site()._after_import(hooks)
+        with contextlib.redirect_stderr(io.StringIO()):
+            module = importlib.import_module(self.name)
+        self.assertIn(self.name, hooks)
+        module = importlib.reload(module)
+        self.assertTrue(getattr(module, "PATCHED", False))
+        self.assertEqual(hooks, {})
+
+
+class PromptBodies(unittest.TestCase):
+    """Suggestion: h3_upstream's /prompt rewrite never crashes the upstream tool."""
+
+    def sent(self, data):
+        seen = []
+        with mock.patch.object(h3_upstream.urllib.request, "urlopen", lambda req, *a, **k: seen.append(req) or "ok"):
+            h3_upstream.install_hook()
+            req = urllib.request.Request("http://127.0.0.1:8188/prompt", data=data)
+            self.assertEqual(urllib.request.urlopen(req), "ok")
+        return seen[0]
+
+    def test_odd_bodies_go_as_they_are(self):
+        for data in (b"not json", b"\xff\xfe", json.dumps([1, 2]).encode(), json.dumps({"prompt": "text"}).encode()):
+            req = self.sent(data)
+            self.assertEqual(req.data, data)
+            self.assertTrue(req.full_url.startswith(f"http://127.0.0.1:{h3_upstream.h3_local.PORT}/"), req.full_url)
+
+    def test_graphs_are_still_rewritten(self):
+        graph = {"1": {"class_type": "ModelAttentionBackend", "inputs": {"model": ["2", 0]}},
+                 "2": {"class_type": "UNETLoader", "inputs": {"unet_name": "minimax_h3_ref2va_int8.safetensors"}},
+                 "3": {"class_type": "KSampler", "inputs": {"model": ["1", 0]}}}
+        req = self.sent(json.dumps({"prompt": graph}).encode())
+        body = json.loads(req.data)
+        self.assertNotIn("1", body["prompt"])
+        self.assertEqual(body["prompt"]["2"]["class_type"], "UnetLoaderGGUF")
+        self.assertEqual(body["prompt"]["3"]["inputs"]["model"], ["2", 0])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_FOLLOWUP_REVIEW_20261219_PY_432AD65287
+
 # media-asset-kit/tests/test_install_planned.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_install_planned.py")"
 cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_install_planned.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_INSTALL_PLANNED_PY_67F2A95A84'
@@ -18397,13 +23901,26 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.route(head=False)
 
+    def do_POST(self):
+        srv = self.server
+        length = int(self.headers.get("Content-Length") or 0)
+        form = {k: v[0] for k, v in urllib.parse.parse_qs(self.rfile.read(length).decode("utf-8")).items()}
+        srv.log.append({"method": "POST", "path": self.path, "form": form,
+                        "ctype": self.headers.get("Content-Type", ""), "auth": self.headers.get("Authorization", "")})
+        if self.path == "/v1/auth_tokens/token/" and form.get("grant_type") == "client_credentials":
+            if form.get("client_id") == "cid" and form.get("client_secret") == "good-secret":
+                return self.send(200, json.dumps({"access_token": "tok-123", "token_type": "Bearer",
+                                                  "expires_in": 43200, "scope": "read write"}).encode())
+            return self.send(401, b'{"error": "invalid_client"}')
+        return self.send(404, b'{"detail": "Not found."}')
+
     def route(self, head: bool) -> None:
         srv = self.server
         parsed = urllib.parse.urlparse(self.path)
         path = urllib.parse.unquote(parsed.path)
         qs = {k: v[0] for k, v in urllib.parse.parse_qs(parsed.query).items()}
         srv.log.append({"method": self.command, "host": self.headers.get("Host", ""), "path": path, "query": qs,
-                        "ua": self.headers.get("User-Agent", "")})
+                        "ua": self.headers.get("User-Agent", ""), "auth": self.headers.get("Authorization", "")})
         local = f"http://localhost:{srv.server_address[1]}"
         try:
             if path == "/v1/audio/":
@@ -18584,6 +24101,18 @@ class Search(Base):
         q = self.server.log[-1]["query"]
         self.assertEqual((q["q"], q["license"], q["category"], q["mature"], q["page_size"]),
                          ("calm piano", "cc0,pdm,by", "music", "false", "10"))
+
+    def test_sound_effect_asks_freesound_without_the_category(self):
+        # 2026-12-19: Openverse leaves Freesound clips without a category, so category=sound_effect found nothing
+        code, out = self.run_ml("search", "camera", "shutter", "--category", "sound_effect")
+        self.assertEqual(code, 0, out)
+        q = self.server.log[-1]["query"]
+        self.assertNotIn("category", q)
+        self.assertEqual(q["source"], "freesound")
+        code, out = self.run_ml("search", "door", "--category", "sound_effect", "--source", "wikimedia_audio")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.server.log[-1]["query"]["source"], "wikimedia_audio")
+        self.assertNotIn("category", self.server.log[-1]["query"])
 
     def test_search_json(self):
         code, out = self.run_ml("search", "calm", "--json", "--page-size", "20")
@@ -19340,6 +24869,62 @@ class FrontDoor(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RegisteredClientTests(Base):
+    """A registered Openverse client: one token per run, sent as a bearer header, never the secret or token in output;
+    the saved files only ever go to the official API."""
+
+    def setUp(self):
+        super().setUp()
+        ml._TOKENS.clear()
+        self.addCleanup(ml._TOKENS.clear)
+
+    def calls(self, method, path):
+        return [e for e in self.server.log if e["method"] == method and e["path"] == path]
+
+    def test_registered_client_sends_a_bearer_token_and_larger_pages(self):
+        with mock.patch.dict(os.environ, {"OPENVERSE_CLIENT_ID": "cid", "OPENVERSE_CLIENT_SECRET": "good-secret"}):
+            code, out = self.run_ml("search", "calm", "piano", "--page-size", "50")
+            code2, out2 = self.run_ml("search", "rain")
+        self.assertEqual((code, code2), (0, 0), out + out2)
+        gets = self.calls("GET", "/v1/audio/")
+        self.assertEqual([g["auth"] for g in gets[-2:]], ["Bearer tok-123"] * 2)
+        self.assertEqual(gets[-2]["query"]["page_size"], "50")
+        [post] = self.calls("POST", "/v1/auth_tokens/token/")          # fetched once, reused by the second search
+        self.assertEqual(post["ctype"], "application/x-www-form-urlencoded")
+        for text in (out, out2):
+            self.assertNotIn("good-secret", text)
+            self.assertNotIn("tok-123", text)
+
+    def test_a_refused_secret_falls_back_to_anonymous_and_says_so(self):
+        with mock.patch.dict(os.environ, {"OPENVERSE_CLIENT_ID": "cid", "OPENVERSE_CLIENT_SECRET": "wrong-secret"}):
+            code, out = self.run_ml("search", "calm", "piano")
+        self.assertEqual(code, 0, out)
+        self.assertIn("改用匿名查詢", out)
+        self.assertIn("HTTP 401", out)
+        self.assertNotIn("wrong-secret", out)
+        self.assertEqual(self.calls("GET", "/v1/audio/")[-1]["auth"], "")
+
+    def test_saved_files_never_go_to_another_server(self):
+        folder = self.root / "home" / ".codex" / "secrets"
+        folder.mkdir(parents=True)
+        (folder / "openverse_client_id").write_text("cid", encoding="utf-8")
+        (folder / "openverse_client_secret").write_text("good-secret", encoding="utf-8")
+        self.assertEqual(ml.credentials(ml.DEFAULT_BASE), ("cid", "good-secret"))
+        code, out = self.run_ml("search", "calm", "piano")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.calls("POST", "/v1/auth_tokens/token/"), [])
+        self.assertEqual(self.calls("GET", "/v1/audio/")[-1]["auth"], "")
+        code, out = self.run_ml("search", "calm", "piano", "--page-size", "50")
+        self.assertEqual(code, 2, out)                                   # the mock base keeps the anonymous ceiling
+        self.assertIn("匿名上限", out)
+
+    def test_no_token_for_urls_outside_the_api_base(self):
+        with mock.patch.dict(os.environ, {"OPENVERSE_CLIENT_ID": "cid", "OPENVERSE_CLIENT_SECRET": "good-secret"}):
+            self.assertIsNone(ml.bearer("https://files.example.org/v1/audio/x.mp3", 5))
+            self.assertIsNone(ml.bearer(self.base + "/files/track", 5))
+        self.assertEqual(self.calls("POST", "/v1/auth_tokens/token/"), [])
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_MUSIC_LIBRARY_PY_8949A67BA3
 
 # media-asset-kit/tests/test_pron_rules.py
@@ -22286,6 +27871,426 @@ class ReviewFixes(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SELFCHECK_FOLLOWUPS_PY_9434160BEF
+
+# media-asset-kit/tests/test_sfx_library.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_sfx_library.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_sfx_library.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SFX_LIBRARY_PY_809A735934'
+"""sfx_library.py (the personal everyday CC0 library) and `media_kit.py sfx` searching it, always against a local
+http.server standing in for the Freesound API and its preview files: never the real API, never a real key."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import media_kit as kit  # noqa: E402
+import sfx_library as sl  # noqa: E402
+
+KEY = "TESTKEY-not-a-real-one-123"
+MP3 = b"ID3\x03\x00\x00\x00\x00\x00\x00" + b"\xff\xfb\x90\x64" + b"\x00" * 3000
+CC0 = "http://creativecommons.org/publicdomain/zero/1.0/"
+BY = "https://creativecommons.org/licenses/by/4.0/"
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        srv = self.server
+        url = urllib.parse.urlparse(self.path)
+        q = dict(urllib.parse.parse_qsl(url.query))
+        srv.log.append({"path": url.path, "query": q, "auth": self.headers.get("Authorization")})
+        if url.path.startswith("/previews/"):
+            body = srv.files.get(url.path)
+            return self.reply(200 if body else 404, body or b"", "audio/mpeg")
+        if self.headers.get("Authorization") != f"Token {KEY}":
+            return self.reply(401, b'{"detail":"bad"}')
+        if url.path == "/apiv2/search/" and srv.old_search_only:
+            return self.reply(404, b"{}")
+        if url.path in ("/apiv2/search/", "/apiv2/search/text/"):
+            if q.get("query") == "ratelimit":
+                self.send_response(429)
+                self.send_header("Retry-After", "9")
+                self.end_headers()
+                return
+            flt = q.get("filter", "")
+            if flt.startswith("id:("):                   # a batch lookup by id
+                want = flt[4:-1].split(" OR ")
+                return self.reply(200, json.dumps({"results": [s for k, s in srv.sounds.items() if k in want]}).encode())
+            return self.reply(200, json.dumps({"results": list(srv.sounds.values())}).encode())
+        if url.path.startswith("/apiv2/sounds/"):
+            sid = url.path.rstrip("/").split("/")[-1]
+            s = srv.sounds.get(sid)
+            return self.reply(200 if s else 404, json.dumps(s or {}).encode())
+        self.reply(404, b"{}")
+
+    def reply(self, code, body, ctype="application/json"):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.log, self.server.old_search_only = [], False
+        base = f"http://127.0.0.1:{self.server.server_port}"
+        self.server.files = {"/previews/1.mp3": MP3, "/previews/2.mp3": MP3 + b"\x00" * 10,
+                             "/previews/3.mp3": MP3, "/previews/html.mp3": b"<html>sign in</html>" * 100}
+
+        def sound(sid, name, licence=CC0, preview=None, duration=1.5):
+            return {"id": int(sid), "name": name, "username": f"user{sid}", "license": licence,
+                    "duration": duration, "num_downloads": 100 - int(sid), "avg_rating": 4.0,
+                    "previews": {"preview-hq-mp3": f"{base}{preview or f'/previews/{sid}.mp3'}"},
+                    "tags": ["Camera-Shutter", "click", sid]}
+        self.server.sounds = {"1": sound("1", "Camera Shutter.wav"), "2": sound("2", "Shutter Click"),
+                              "3": sound("3", "Shutter fast"), "4": sound("4", "Shutter BY", BY),
+                              "5": sound("5", "Fake", preview="/previews/html.mp3")}
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.tmp = Path(tempfile.mkdtemp())
+        self.home = self.tmp / "home"
+        self.manifest = self.tmp / "knowledge" / "sfx-library" / "manifest.json"
+        self.env = mock.patch.dict(os.environ, {"MEDIA_KIT_FREESOUND_BASE": f"{base}/apiv2",
+                                                "FREESOUND_API_KEY": KEY, "MEDIA_KIT_SFX_MANIFEST": str(self.manifest),
+                                                "HOME": str(self.tmp)})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.server.shutdown()
+        self.server.server_close()
+
+    def run_sl(self, *argv):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = sl.main(list(argv), home=self.home)
+        out = buf.getvalue()
+        self.assertNotIn(KEY, out)          # the key is never printed
+        return code, out
+
+    def items(self):
+        return json.loads(self.manifest.read_text(encoding="utf-8")) if self.manifest.exists() else []
+
+
+class Search(Base):
+    def test_search_asks_for_cc0_and_drops_anything_else(self):
+        code, out = self.run_sl("search", "camera", "shutter", "--max-secs", "5")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Camera Shutter.wav", out)
+        self.assertNotIn("Shutter BY", out)       # the server ignored the filter: the client still refuses it
+        call = self.server.log[-1]
+        self.assertEqual(call["path"], "/apiv2/search/")
+        self.assertEqual(call["query"]["filter"], 'license:"Creative Commons 0" duration:[0 TO 5]')
+        self.assertEqual(call["query"]["sort"], "downloads_desc")
+        self.assertEqual(call["auth"], f"Token {KEY}")
+        self.assertNotIn("token", call["query"])  # the key travels in the header, never in the URL
+
+    def test_older_search_endpoint_is_the_fallback(self):
+        self.server.old_search_only = True
+        code, out = self.run_sl("search", "shutter")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.server.log[-1]["path"], "/apiv2/search/text/")
+
+    def test_missing_key_rate_limit_and_bad_key_are_clear(self):
+        with mock.patch.dict(os.environ, {"FREESOUND_API_KEY": ""}):
+            code, out = self.run_sl("search", "shutter")
+        self.assertEqual(code, 1)
+        self.assertIn("freesound.org/apiv2/apply", out)
+        code, out = self.run_sl("search", "ratelimit")
+        self.assertEqual(code, 1)
+        self.assertIn("HTTP 429", out)
+        self.assertIn("9 秒", out)
+        with mock.patch.dict(os.environ, {"FREESOUND_API_KEY": "wrong"}):
+            code, out = self.run_sl("search", "shutter")
+        self.assertEqual(code, 1)
+        self.assertIn("HTTP 401", out)
+
+    def test_key_file_is_read(self):
+        f = self.tmp / ".codex" / "secrets" / "freesound_api_key"
+        f.parent.mkdir(parents=True)
+        f.write_text(KEY + "\n", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"FREESOUND_API_KEY": ""}):
+            self.assertEqual(self.run_sl("search", "shutter")[0], 0)
+
+
+class AddAndBuild(Base):
+    def test_add_plans_then_downloads_and_records(self):
+        code, out = self.run_sl("add", "1", "--category", "快門", "--note", "單眼快門")
+        self.assertEqual(code, 3, out)
+        self.assertEqual(self.items(), [])
+        code, out = self.run_sl("add", "1", "--category", "快門", "--note", "單眼快門", "--yes")
+        self.assertEqual(code, 0, out)
+        [e] = self.items()
+        self.assertEqual((e["category"], e["freesound_id"], e["note"], e["bytes"]), ("快門", "1", "單眼快門", len(MP3)))
+        self.assertEqual(e["file"], "快門/camera_shutter_1.mp3")
+        self.assertIn("CC0", e["license"])
+        self.assertEqual((self.home / "sfx-library" / e["file"]).read_bytes(), MP3)
+        self.assertEqual(self.run_sl("add", "1", "--category", "快門", "--yes")[0], 0)
+        self.assertEqual(len(self.items()), 1)    # never twice
+        catalog = (self.manifest.parent / "CATALOG.md").read_text(encoding="utf-8")   # rebuilt by add
+        self.assertIn("## 快門（1）", catalog)
+        self.assertIn("| 1 | Camera Shutter", catalog)
+        self.assertIn("單眼快門", catalog)
+
+    def test_add_refuses_other_licences_bad_payloads_and_paths(self):
+        code, out = self.run_sl("add", "4", "--category", "快門", "--yes")
+        self.assertEqual(code, 1)
+        self.assertIn("只收 CC0", out)
+        code, out = self.run_sl("add", "5", "--category", "快門", "--yes")
+        self.assertEqual(code, 1)
+        self.assertIn("不是 MP3", out)
+        self.assertEqual(code, 1)
+        code, out = self.run_sl("add", "1", "--category", "../x", "--yes")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.items(), [])
+        self.assertEqual([p for p in self.home.rglob("*") if p.is_file()], [])
+
+    def test_build_fills_each_row_up_to_its_count(self):
+        wish = self.tmp / "wish.json"
+        wish.write_text(json.dumps([{"category": "快門", "query": "shutter", "count": 2, "note": "快門"}]),
+                        encoding="utf-8")
+        code, out = self.run_sl("build", str(wish))
+        self.assertEqual(code, 3, out)
+        self.assertEqual(self.items(), [])
+        code, out = self.run_sl("build", str(wish), "--yes")
+        self.assertEqual(code, 0, out)
+        self.assertEqual([e["freesound_id"] for e in self.items()], ["1", "2"])   # CC0 only, in the server's order
+        self.assertEqual({e["query"] for e in self.items()}, {"shutter"})
+        code, out = self.run_sl("build", str(wish), "--yes")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(self.items()), 2)                                     # already full: nothing added
+
+    def test_top_takes_popular_sound_effects_and_leaves_out_music_explicit_and_profanity(self):
+        base = f"http://127.0.0.1:{self.server.server_port}"
+        for sid, extra in (("1", {}), ("2", {"subcategory": "Animals"}), ("3", {}),
+                           ("6", {"category": "Music"}), ("7", {"is_explicit": True}), ("8", {"name": "Fuck You All.wav"})):
+            s = self.server.sounds.get(sid) or {"id": int(sid), "name": f"s{sid}", "username": "u", "license": CC0,
+                                                 "duration": 1.0, "num_downloads": 10, "avg_rating": 4.0,
+                                                 "previews": {"preview-hq-mp3": f"{base}/previews/1.mp3"}}
+            s.update({"category": "Sound effects", "subcategory": "Electronic / Design"})
+            s.update(extra)
+            self.server.sounds[sid] = s
+        code, out = self.run_sl("top", "--count", "50")
+        self.assertEqual(code, 3, out)
+        self.assertEqual(self.items(), [])
+        self.assertIn("音樂、樂器取樣或說話 2", out)        # 6 is Music; 5 has no category at all
+        self.assertIn("限制級或粗話 2", out)
+        q = [x for x in self.server.log if x["path"] == "/apiv2/search/"][-1]["query"]
+        self.assertEqual(q["sort"], "downloads_desc")
+        self.assertIn('license:"Creative Commons 0"', q["filter"])
+        code, out = self.run_sl("top", "--count", "50", "--yes")
+        got = {e["freesound_id"]: e["category"] for e in self.items()}
+        self.assertEqual(got, {"1": "熱門・電子設計", "2": "熱門・動物", "3": "熱門・電子設計"})   # 4 is CC BY, 5 is a page
+        self.assertEqual(code, 0, out)
+
+    def test_top_exclude_leaves_out_matching_names(self):
+        for sid in ("1", "2", "3"):
+            self.server.sounds[sid].update({"category": "Sound effects", "subcategory": "Electronic / Design"})
+        self.server.sounds["2"]["name"] = "Pistol Shot"
+        code, out = self.run_sl("top", "--count", "50", "--exclude", r"\b(pistol|gun)\b", "--yes")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(sorted(e["freesound_id"] for e in self.items()), ["1", "3"])
+        self.assertIn("排除的關鍵字 1", out)
+
+    def test_rejected_sounds_are_skipped_by_build_and_add(self):
+        wish = self.tmp / "wish.json"
+        wish.write_text(json.dumps([{"category": "快門", "query": "shutter", "count": 1}]), encoding="utf-8")
+        code, out = self.run_sl("reject", "1", "--reason", "跑題", "--category", "快門")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_sl("build", str(wish), "--yes")
+        self.assertEqual(code, 0, out)
+        self.assertEqual([e["freesound_id"] for e in self.items()], ["2"])        # 1 is rejected, the next one taken
+        code, out = self.run_sl("add", "1", "--category", "快門", "--yes")
+        self.assertEqual(code, 1)
+        self.assertIn("淘汰清單", out)
+        self.assertEqual(self.run_sl("reject", "abc", "--reason", "x")[0], 2)
+
+
+class Import(Base):
+    def wav(self) -> Path:
+        import math, struct, wave
+        f = self.tmp / "downloads" / "Door Slam.wav"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        with wave.open(str(f), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
+            w.writeframes(b"".join(struct.pack("<h", int(5000 * math.sin(i / 5))) for i in range(4000)))
+        return f
+
+    def test_import_a_pixabay_sound_with_its_licence_and_refuse_subscriptions(self):
+        src = self.wav()
+        args = ("import", str(src), "--category", "關門", "--source-url", "https://pixabay.com/sound-effects/door-1/",
+                "--licence", "pixabay", "--note", "用力關門")
+        code, out = self.run_sl(*args)
+        self.assertEqual(code, 3, out)
+        self.assertEqual(self.items(), [])
+        code, out = self.run_sl(*args, "--yes")
+        self.assertEqual(code, 0, out)
+        [e] = self.items()
+        self.assertEqual((e["license"], e["license_code"], e["credit_required"]),
+                         ("Pixabay Content License", "pixabay", False))
+        self.assertTrue((self.tmp / "knowledge" / "media-imports" / "sfx" / e["file"]).exists())
+        self.assertEqual(self.run_sl("verify")[0], 0)
+        catalog = (self.manifest.parent / "CATALOG.md").read_text(encoding="utf-8")
+        self.assertIn("Pixabay Content License（不必署名）", catalog)
+        hits = io.StringIO()
+        with contextlib.redirect_stdout(hits):
+            kit.main(["--home", str(self.home), "sfx", "關門"])
+        self.assertIn("Pixabay Content License（不必署名）", hits.getvalue())
+        (self.home / "sfx-library" / e["file"]).unlink()
+        self.assertEqual(self.run_sl("sync")[0], 0)
+        self.assertEqual(self.run_sl("verify")[0], 0)
+        code, out = self.run_sl("import", str(src), "--category", "關門", "--source-url", "https://zapsplat.com/x",
+                                "--licence", "zapsplat", "--yes")
+        self.assertIn("--credit yes 或 --credit no", out)
+        code, out = self.run_sl("import", str(src), "--category", "關門", "--source-url", "https://artlist.io/x",
+                                "--licence", "artlist", "--yes")
+        self.assertIn("付費訂閱", out)
+
+
+class Tags(Base):
+    def test_tags_are_kept_on_add_and_filled_in_batches_for_older_sounds(self):
+        self.assertEqual(self.run_sl("add", "1", "--category", "快門", "--yes")[0], 0)
+        [e] = self.items()
+        self.assertEqual(e["tags"], ["camera shutter", "click"])        # bare numbers dropped
+        self.manifest.write_text(json.dumps([{**e, "tags": []}], ensure_ascii=False), encoding="utf-8")
+        before = len(self.server.log)
+        code, out = self.run_sl("tags")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.items()[0]["tags"], ["camera shutter", "click"])
+        batch = [l for l in self.server.log[before:] if l["query"].get("filter", "").startswith("id:(")]
+        self.assertEqual(len(batch), 1)
+        self.assertIn("1 次請求", out)
+
+
+class Reclassify(Base):
+    def test_sounds_move_to_use_based_categories_and_old_names_stay_searchable(self):
+        lib = self.home / "sfx-library"
+        rows = [{"category": "快門", "file": "快門/a_1.mp3", "freesound_id": "1", "title": "Camera Shutter.wav",
+                 "note": "拍照", "tags": ["camera"], "preview_url": "x", "license": "CC0 1.0", "page": "p", "bytes": 4},
+                {"category": "熱門・電子設計", "file": "熱門・電子設計/b_2.mp3", "freesound_id": "2", "title": "Whoosh 3",
+                 "note": "Whoosh 3", "tags": ["air"], "preview_url": "x", "license": "CC0 1.0", "page": "p", "bytes": 4},
+                {"category": "熱門・動物", "file": "熱門・動物/c_3.mp3", "freesound_id": "3", "title": "AE0092",
+                 "note": "AE0092", "tags": [], "preview_url": "x", "license": "CC0 1.0", "page": "p", "bytes": 4}]
+        for r in rows:
+            (lib / r["file"]).parent.mkdir(parents=True, exist_ok=True)
+            (lib / r["file"]).write_bytes(b"abcd")
+        self.manifest.parent.mkdir(parents=True, exist_ok=True)
+        self.manifest.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        (self.manifest.parent / "wishlist.json").write_text(json.dumps(
+            [{"category": "快門", "query": "camera shutter", "count": 2}], ensure_ascii=False), encoding="utf-8")
+        code, out = self.run_sl("reclassify")
+        self.assertEqual(code, 3, out)
+        self.assertEqual(self.items()[0]["category"], "快門")          # nothing moved without --yes
+        code, out = self.run_sl("reclassify", "--yes")
+        self.assertEqual(code, 0, out)
+        got = {i["freesound_id"]: i for i in self.items()}
+        self.assertEqual((got["1"]["category"], got["1"]["aliases"]), ("拍照快門", ["快門"]))
+        self.assertEqual(got["2"]["category"], "轉場")                   # from its name
+        self.assertEqual(got["3"]["category"], "動物")                   # nothing to go by: Freesound's subcategory
+        self.assertTrue((lib / "拍照快門" / "a_1.mp3").exists())
+        self.assertFalse((lib / "快門").exists())                        # the emptied folder is gone
+        wish = json.loads((self.manifest.parent / "wishlist.json").read_text(encoding="utf-8"))
+        self.assertEqual(wish[0]["category"], "拍照快門")
+        hits = io.StringIO()
+        with contextlib.redirect_stdout(hits):
+            kit.main(["--home", str(self.home), "sfx", "快門"])             # the old name still finds it
+        self.assertIn("a_1.mp3", hits.getvalue())
+
+
+class Library(Base):
+    def fill(self):
+        for sid in ("1", "2"):
+            self.assertEqual(self.run_sl("add", sid, "--category", "快門", "--note", f"n{sid}", "--yes")[0], 0)
+
+    def test_sync_needs_no_key_and_restores_missing_files(self):
+        self.fill()
+        first = self.home / "sfx-library" / self.items()[0]["file"]
+        first.unlink()
+        with mock.patch.dict(os.environ, {"FREESOUND_API_KEY": ""}):
+            code, out = self.run_sl("sync")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(first.exists())
+        self.assertIn("下載 1 個", out)
+
+    def test_sync_with_ids_fetches_only_those_sounds(self):
+        self.fill()
+        items = self.items()
+        files = [self.home / "sfx-library" / i["file"] for i in items]
+        for f in files:
+            f.unlink()
+        with mock.patch.dict(os.environ, {"FREESOUND_API_KEY": ""}):
+            code, out = self.run_sl("sync", str(items[1]["freesound_id"]))
+        self.assertEqual(code, 0, out)
+        self.assertEqual([f.exists() for f in files], [False, True] + [False] * (len(files) - 2))
+        self.assertIn(str(files[1]), out)
+        code, out = self.run_sl("sync", "999999999")
+        self.assertEqual(code, 1, out)
+        self.assertIn("清單裡沒有這個編號", out)
+
+    def test_verify_finds_missing_resized_and_duplicate(self):
+        self.fill()
+        self.assertEqual(self.run_sl("verify")[0], 0)
+        items = self.items()
+        (self.home / "sfx-library" / items[0]["file"]).unlink()
+        (self.home / "sfx-library" / items[1]["file"]).write_bytes(b"x")
+        sl.save_manifest(self.manifest, items + [dict(items[1])])
+        code, out = self.run_sl("verify")
+        self.assertEqual(code, 1)
+        for text in ("本機沒有檔案", "大小和清單不同", "編號重複", "RESULT fail"):
+            self.assertIn(text, out)
+
+    def test_page_and_remove(self):
+        self.fill()
+        code, out = self.run_sl("page")
+        self.assertEqual(code, 0)
+        page = (self.home / "sfx-library" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("常用音效庫（2 個，CC0 為主；匯入的另標授權）", page)
+        self.assertIn(urllib.parse.quote("快門/camera_shutter_1.mp3"), page)
+        self.assertEqual(self.run_sl("remove", "1")[0], 3)
+        self.assertEqual(len(self.items()), 2)
+        self.assertEqual(self.run_sl("remove", "1", "--yes")[0], 0)
+        self.assertEqual([e["freesound_id"] for e in self.items()], ["2"])
+        self.assertFalse((self.home / "sfx-library" / "快門" / "camera_shutter_1.mp3").exists())
+
+    def test_media_kit_sfx_searches_the_everyday_library_first(self):
+        self.fill()
+        rec = self.home / "sfx" / "門"
+        rec.mkdir(parents=True)
+        (rec / "door.mp3").write_bytes(MP3)
+        (self.home / "sfx" / "manifest.json").write_text(json.dumps([{
+            "category": "門", "file": "門/door.mp3", "page": "https://freesound.org/s/9/", "title": "door",
+            "note": "關門"}], ensure_ascii=False), encoding="utf-8")
+        (self.home / "sfx-library" / self.items()[1]["file"]).unlink()
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = kit.main(["--home", str(self.home), "sfx", "快門"])
+        out = buf.getvalue()
+        self.assertEqual(code, 0, out)
+        self.assertIn("常用・快門｜n1", out)
+        self.assertIn("這台還沒下載", out)
+        self.assertNotIn("門/door.mp3", out)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            kit.main(["--home", str(self.home), "sfx", "--list-categories"])
+        self.assertEqual(buf.getvalue().strip(), "常用・快門（2）、錄音・門（1）")
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_SFX_LIBRARY_PY_809A735934
 
 # media-asset-kit/tests/test_small_fixes.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_small_fixes.py")"
