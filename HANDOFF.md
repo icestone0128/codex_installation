@@ -135,4 +135,5 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
+- 2026-12-20 06:25，Claude Code（Opus 5.5，排程 weekly-update-check），device=Mac-mini；每週更新 `--apply` 結束碼 0（失敗 0、警告 3）；vendor／extra 四個單位深度核對並記 ledger、baseline 推進（hyperframes `8eecb40`、RapidOCR `37de834`、speak-human-tw `5d83011`、nlm `1306f19`）；測試：doc-to-md 130、code-animation-video 263、agent-wrapped 31、hyperframes `local-adaptations`＋`plugin-cli` 61、版本檢查器 19；LazyPack `63 identical, 0 to change`、版本寫死 0、knowledge 內嵌 12 個一致、懶人包鏡像 `diff -qr` 一致；推送 `4c4a2a9`，`PUSHED ok`。
 - 2026-12-19 22:58，Claude Code（Opus 5.5），device=Mac-mini；收工：Codex 危險指令 hook 已信任（`CODEX hook trust: trusted`、`GUARDRAILS_RESULT=ok`），`codex exec` 實測擋下兩條帶 `--dry-run` 的 git 指令、`git clean -n` 照常；cross-device-sync 258 測試（3.9 與 3.15）；deid 同一張表修正退回後 deid_program 與上一版相同、LazyPack 49 `DIFFERS=0`；codex_installation 推送 `b4f9f84`、deid_program 推送 `fcc0a4c`，兩邊 `PUSHED ok`。
