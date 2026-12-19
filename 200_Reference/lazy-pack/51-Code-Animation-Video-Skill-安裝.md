@@ -1154,8 +1154,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.10.7"
-  last-updated: "2026-12-18"
+  version: "0.10.8"
+  last-updated: "2026-12-20"
 ---
 
 # 程式動畫影片
@@ -1215,6 +1215,7 @@ metadata:
 
 - **不動全域 skills**：HyperFrames CLI 一律經 `scripts/hf_cli.py`（文件裡寫成 `hf`）：它走共用 launcher（`hyperframes/scripts/plugin-cli.mjs`），不在專案資料夾直接跑 `npx hyperframes`，免得專案的 `package.json`／`.npmrc` 換掉 CLI；帶上 `HYPERFRAMES_SKIP_SKILLS=1 HYPERFRAMES_NO_TELEMETRY=1`，只放行本流程用得到的子指令與旗標（允許清單，照上游的 argv 規則判斷），其餘一律拒絕；CLI 會讀的服務金鑰都設成空字串，專案有 `.env` 時停下（上游每個指令都會讀它）。A 模式開專案用 `explainer_build.py new`（`init --skip-skills`，換掉 init 產生的 AGENTS.md／CLAUDE.md）。上游 2026-10-21 已退役 faceless-explainer 工作流，不再抓任何官方副本，舊的 `hf_official.py` 已退役。理由與實測見 [references/pitfalls.md](references/pitfalls.md)〈隱私與全域設定〉。
 - **畫面不上傳**：`snapshot` 只經 `hf_cli.py` 跑，它清空所有服務金鑰，`--describe` 只收 `false`（其他值會把每一格送去 Gemini）。看整支片用 `hf snapshot --review`，單格或放大字型用 `preview_frames.py`，看成品用 `sheet.py` 與 `check_render.py`。
+- **專案外的檔案**：HyperFrames 只替「這台電腦 `init` 建的專案」帶入專案資料夾外的圖片、字型與媒體；複製或解壓來的專案算圖會略過它們、只印一行警告、照樣以 0 結束。`hf render` 與 `make_pilot.py` 看到警告裡寫了略過哪些檔、或說引用沒能全部檢查（追蹤到的 HTML、CSS 超過 500 個、有檔案大到讀不完整，或某個引用判斷不了時會這樣說，沒查到的可能缺），就以 3 結束並把成片改名成 `<名>.incomplete.mp4`（沒給 `-o` 時改的是這次寫進 `renders/` 的那支）：把檔案複製進專案的 `assets/` 再算，`--include-outside-files` 只由本人決定要不要下。只說「沒能檢查完收到的檔案紀錄」、後面沒有接略過清單的那句不算（2026-12-20 讀 CLI 原始碼並實測）。
 - **旁白只走共用 `voice-reply`**：一律用 `scripts/narrate_lines.py`，它帶 `--use narration`，引擎順序見 `knowledge/聲音生成路由.md`。不直接呼叫 edge-tts、Kokoro、HeyGen 或 Breeze TTS 2。機密文字加 `--engine say`；使用者自己的克隆聲音用 `--breeze-profile <名稱>`，要有本人同意。
 - **轉錄只走共用路線**：A 模式的念錯初篩 `voice_check.py` 呼叫 `video-processing-automation/scripts/transcribe_preferred.py`（Groq 優先，失敗改本機 WhisperX、再來 faster-whisper），機密旁白加 `--local-only`（只走本機）；B 模式的歌詞聽寫照 production-workflow。字幕文字一律用原稿。
 - **會上傳、花錢或佔用機器很久的先問**：H3 雲端影片（先估價，拿到同意才加 `--yes`）；Mac 本機 H3（`--runner h3local`）不上傳、不花錢，但一段要等幾分鐘，先報預估時間再加 `--yes`；在 Codex 以外的 Agent 用 `codex_images.py` 會用到 Codex 額度；私人素材上傳聽寫前要有同意，沒有就改走本機。
@@ -9268,8 +9269,8 @@ own `package.json`, `node_modules` or `.npmrc` (a received project, or a parent 
 own Node setup) cannot choose which CLI or registry runs. Calling `npx hyperframes` inside the
 project folder gives up that protection, so this skill's scripts never do it.
 
-    from hf_cli import cli_command, cli_env
-    subprocess.run(cli_command() + ["render", str(project), "-o", out], env=cli_env())
+    from hf_cli import cli_command, cli_env, run_watching
+    run_watching(cli_command() + ["render", str(project), "-o", out], cli_env(), Path(out))
 
 It is also the command line every document of this skill calls `hf`:
 
@@ -9467,6 +9468,123 @@ def cli_env(drop_upload_keys: bool = True) -> dict[str, str]:
     return env
 
 
+# What a local render prints on stderr when the film lacks something it points at (CLI 0.10.47 and
+# later, read from 0.10.52's source): the outside-files refusal (`READS_NOTHING_OUTSIDE`) followed by
+# `refusedReferences` naming what it leaves out, or saying its reference scan was cut short (over 500
+# files or a 2 MB page: what it did not scan may be missing, so that also counts), and the per-file
+# `leftOutWarning(..., "render")`. The refusal alone, without that tail, is printed when the CLI could
+# not finish its received-files check on a project that points at nothing outside: that film is
+# complete, so it is not matched. The render exits 0 in every case.
+OUTSIDE_FILES_PATTERNS = (
+    # The not-your-project refusal puts "If you trust it, run <command> once ..." between the two parts;
+    # the command quotes the project path, so allow a long gap but stay inside one message.
+    re.compile(r"reads nothing outside the project\.(?:(?!reads nothing outside).){0,4000}?"
+               r"(?:It leaves out |It stops on the compositions |Some files could not be checked for references)"),
+    re.compile(r"it was left out of the render\."),
+)
+OUTSIDE_FILES_EXIT = 3
+
+
+def left_out_outside_files(stderr_text: str) -> bool:
+    """True when the CLI said the render went ahead without files the project points at."""
+    text = " ".join(stderr_text.split())
+    return any(pattern.search(text) for pattern in OUTSIDE_FILES_PATTERNS)
+
+
+def render_output(args: list[str]) -> Path | None:
+    """The `-o`/`--output` path of a render command line, if one was given.
+
+    The last one wins, as in the CLI's argument parser (citty): `-o a.mp4 -o b.mp4` writes b.mp4.
+    """
+    found = None
+    for i, arg in enumerate(args):
+        if arg in ("-o", "--output") and i + 1 < len(args):
+            found = Path(args[i + 1])
+        elif arg.startswith("--output="):
+            found = Path(arg.split("=", 1)[1])
+        elif arg.startswith("-o") and len(arg) > 2 and not arg.startswith("--"):
+            found = Path(arg[2:])
+    return found
+
+
+FILM_SUFFIXES = (".mp4", ".mov", ".webm", ".mkv", ".gif")
+
+
+def render_folder(args: list[str], cwd: Path | None = None) -> Path:
+    """Where a render without `-o` writes its film: `<project>/renders/` (CLI default)."""
+    words = [a for a in args if not a.startswith("-")]
+    after = words[words.index("render") + 1:] if "render" in words else []
+    project = Path(after[0]) if after and Path(after[0]).is_dir() else (cwd or Path.cwd())
+    return project / "renders"
+
+
+def films_in(folder: Path) -> dict[Path, tuple[float, int]]:
+    """Film files directly in ``folder`` with their (mtime, size), to spot the one a render wrote."""
+    if not folder.is_dir():
+        return {}
+    return {f: (f.stat().st_mtime, f.stat().st_size) for f in folder.iterdir()
+            if f.is_file() and f.suffix.lower() in FILM_SUFFIXES and ".incomplete" not in f.name}
+
+
+def set_aside_incomplete(film: Path | None) -> Path | None:
+    """Rename a film that lacks files to `<name>.incomplete<ext>`, so no later check can pass it."""
+    if film is None or not film.is_file():
+        return None
+    target = film.with_name(f"{film.stem}.incomplete{film.suffix}")
+    n = 1
+    while target.exists():
+        n += 1
+        target = film.with_name(f"{film.stem}.incomplete-{n}{film.suffix}")
+    film.rename(target)
+    return target
+
+
+def run_watching(command: list[str], env: dict[str, str], film: Path | None = None,
+                 watch_folder: Path | None = None) -> int:
+    """Run one render, pass its output through as it comes, and fail it when it left files out.
+
+    A render of a project the CLI does not count as the person's own (cloned, unzipped, made before
+    2026-12-17 and never opened in Studio) quietly drops the images, fonts and media its HTML and CSS
+    point at outside the folder: one stderr warning, exit 0 (measured 2026-12-20 on 0.10.52). That
+    film would pass every later step, so this returns OUTSIDE_FILES_EXIT and renames `film` (the
+    output path, when known) to `<name>.incomplete<ext>`; without one, every film that appeared or
+    changed in `watch_folder` (the CLI's default `renders/`) during the run. Only renders go through
+    here: Studio and `snapshot` print the same refusal for any project with a received-files record.
+    """
+    before = films_in(watch_folder) if film is None and watch_folder is not None else {}
+    proc = subprocess.Popen(command, env=env, stderr=subprocess.PIPE)
+    seen = bytearray()
+    out = getattr(sys.stderr, "buffer", None)
+    while True:
+        chunk = proc.stderr.read1(65536) if hasattr(proc.stderr, "read1") else proc.stderr.read(65536)
+        if not chunk:
+            break
+        seen += chunk
+        if out is not None:
+            out.write(chunk)
+            out.flush()
+        else:
+            sys.stderr.write(chunk.decode("utf-8", "replace"))
+    code = proc.wait()
+    if code == 0 and left_out_outside_files(seen.decode("utf-8", "replace")):
+        if film is not None:
+            written = [film]
+        elif watch_folder is not None:
+            written = [f for f, seen_as in films_in(watch_folder).items() if before.get(f) != seen_as]
+        else:
+            written = []
+        moved = [m for m in (set_aside_incomplete(f) for f in written) if m is not None]
+        where = (" Renamed: " + ", ".join(str(m) for m in moved) + ".") if moved else \
+            " The film was not found to rename; do not use it."
+        print("STOP: the render left out files the project points at, or could not check them all "
+              f"(warning above), so the film may be missing them.{where} Copy them into the project's "
+              "assets/ and render again. This wrapper "
+              "never passes --include-outside-files: that flag also lists the project as the person's own "
+              "for every later render, so only the person runs it.", file=sys.stderr)
+        return OUTSIDE_FILES_EXIT
+    return code
+
+
 def dotenv_files(args: list[str], cwd: Path | None = None) -> list[Path]:
     """`.env` files the CLI could load: the working folder's, and any project folder named in args."""
     cwd = cwd or Path.cwd()
@@ -9593,6 +9711,9 @@ def main(argv: list[str] | None = None) -> int:
         print("run=" + shlex.join(command) + "  (provider keys set empty: " + ", ".join(SECRET_KEYS)
               + "; no project .env found)")
         return 0
+    word = next((a for a in allowed if not a.startswith("-")), None)
+    if word == "render" and "--help" not in allowed and "-h" not in allowed:
+        return run_watching(command, cli_env(), render_output(allowed), render_folder(allowed))
     return subprocess.run(command, env=cli_env()).returncode
 
 
@@ -10534,12 +10655,11 @@ import json
 from pathlib import Path
 import re
 import shlex
-import subprocess
 import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hf_cli import cli_command, cli_env  # noqa: E402  the sibling launcher helper
+from hf_cli import cli_command, cli_env, run_watching  # noqa: E402  the sibling launcher helper
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 MARK = "<!-- generated by make_pilot.py; deleted after the pilot render -->\n"
@@ -10619,7 +10739,8 @@ def main() -> int:
         print(f"moved the earlier {out.name} to {keep}")
     pilot.write_text(body, encoding="utf-8")
     try:
-        result = subprocess.run(command, env=env, check=False).returncode
+        # a render that dropped files fails with 3 and the film is renamed to <name>.incomplete.mp4
+        result = run_watching(command, env, out)
     finally:
         pilot.unlink(missing_ok=True)
     if result or not out.is_file():
@@ -16663,6 +16784,137 @@ class SecretTests(unittest.TestCase):
             out = subprocess.run(["node", "--input-type=module", "-e", script, module, tmp],
                                  capture_output=True, text=True, env=env)
         self.assertEqual(json.loads(out.stdout.strip().splitlines()[-1]), ["", None], out.stderr)
+
+
+class OutsideFilesTests(unittest.TestCase):
+    """A render that leaves files the project points at out exits 0 upstream; here it fails (2026-12-20)."""
+
+    # The refusal and the tail `refusedReferences` adds, as 0.10.52 prints them on one stderr line.
+    REFUSAL = ("This project is not one you made on this machine, so the render reads nothing outside the "
+               "project. If you trust it, run hyperframes render . --include-outside-files once to add it "
+               "to your own projects.")
+    WARNING = REFUSAL + " It leaves out ../shared/logo.png."
+    # Printed when the received-files scan could not finish; nothing is left out of this film.
+    UNCHECKED = ("Could not check every project folder for a received-files record, so the render reads "
+                 "nothing outside the project.")
+
+    def fake(self, stderr_text: str, code: int = 0, stdout_text: str = "", write: str | None = None) -> list[str]:
+        script = (f"import sys, pathlib; sys.stdout.write({stdout_text!r}); sys.stdout.flush(); "
+                  f"sys.stderr.write({stderr_text!r}); sys.stderr.flush(); "
+                  + (f"pathlib.Path({write!r}).write_bytes(b'film'); " if write else "")
+                  + f"sys.exit({code})")
+        return [sys.executable, "-c", script]
+
+    def run_child(self, command: list[str], film: str | None = None) -> subprocess.CompletedProcess:
+        runner = ("import sys, json, os; sys.path.insert(0, sys.argv[1]); import hf_cli; from pathlib import Path; "
+                  "film = Path(sys.argv[3]) if sys.argv[3] else None; "
+                  "sys.exit(hf_cli.run_watching(json.loads(sys.argv[2]), dict(os.environ), film))")
+        return subprocess.run([sys.executable, "-c", runner, str(SCRIPTS), json.dumps(command), film or ""],
+                              capture_output=True, text=True)
+
+    def test_warning_turns_a_clean_exit_into_a_failure(self):
+        out = self.run_child(self.fake(self.WARNING + "\n", stdout_text="renders/out.mp4\n"))
+        self.assertEqual(out.returncode, hf_cli.OUTSIDE_FILES_EXIT)
+        self.assertIn("not one you made", out.stderr)  # the CLI's own line is passed through
+        self.assertIn("STOP:", out.stderr)
+        self.assertIn("renders/out.mp4", out.stdout)  # stdout is not captured or swallowed
+
+    def test_every_left_out_form_counts(self):
+        for tail in (" It stops on the compositions ../a.html; move them into the project to render them.",
+                     " Some files could not be checked for references."):
+            self.assertTrue(hf_cli.left_out_outside_files(self.REFUSAL + tail), tail)
+        per_file = ("index.html references /Users/x/secret.js, which is outside the project and is not an "
+                    "image, video, audio, font, CSS or JS file; it was left out of the render.")
+        self.assertTrue(hf_cli.left_out_outside_files(per_file))
+
+    def test_refusal_without_anything_left_out_passes(self):
+        self.assertFalse(hf_cli.left_out_outside_files(self.UNCHECKED))
+        self.assertFalse(hf_cli.left_out_outside_files(self.REFUSAL))
+        self.assertEqual(self.run_child(self.fake(self.UNCHECKED + "\n")).returncode, 0)
+        self.assertFalse(hf_cli.left_out_outside_files("[studio] " + self.UNCHECKED))
+
+    def test_warning_wrapped_over_two_lines_still_counts(self):
+        wrapped = self.WARNING.replace("reads nothing ", "reads nothing\n   ").replace(" It leaves", "\nIt leaves")
+        self.assertEqual(self.run_child(self.fake(wrapped)).returncode, hf_cli.OUTSIDE_FILES_EXIT)
+
+    def test_a_render_without_the_warning_keeps_its_exit_code(self):
+        self.assertEqual(self.run_child(self.fake("frame 30/30\n")).returncode, 0)
+        self.assertEqual(self.run_child(self.fake("boom\n", code=4)).returncode, 4)
+
+    def test_an_already_failing_render_keeps_its_own_code(self):
+        self.assertEqual(self.run_child(self.fake(self.WARNING, code=1)).returncode, 1)
+
+    def test_incomplete_film_is_renamed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            film = Path(tmp) / "out.mp4"
+            out = self.run_child(self.fake(self.WARNING, write=str(film)), str(film))
+            self.assertEqual(out.returncode, hf_cli.OUTSIDE_FILES_EXIT)
+            self.assertFalse(film.exists())
+            self.assertTrue((Path(tmp) / "out.incomplete.mp4").is_file())
+            self.assertIn("out.incomplete.mp4", out.stderr)
+            ok = self.run_child(self.fake("done\n", write=str(film)), str(film))
+            self.assertEqual(ok.returncode, 0)
+            self.assertTrue(film.is_file())  # a complete film stays where it was written
+
+    def test_render_output_is_read_from_every_spelling(self):
+        for args in (["render", ".", "-o", "a.mp4"], ["render", ".", "--output", "a.mp4"],
+                     ["render", ".", "--output=a.mp4"], ["render", ".", "-oa.mp4"]):
+            self.assertEqual(hf_cli.render_output(args), Path("a.mp4"), args)
+        self.assertIsNone(hf_cli.render_output(["render", "."]))
+
+    def test_only_renders_go_through_the_watcher(self):
+        cli = (SCRIPTS / "hf_cli.py").read_text(encoding="utf-8")
+        pilot = (SCRIPTS / "make_pilot.py").read_text(encoding="utf-8")
+        self.assertIn('if word == "render"', cli)
+        self.assertIn("return run_watching(command, cli_env(), render_output(allowed), render_folder(allowed))", cli)
+        self.assertIn("run_watching(command, env, out)", pilot)
+        self.assertNotIn("subprocess.run(command", pilot)
+        with mock.patch.object(hf_cli, "run_watching", return_value=0) as watched, \
+                mock.patch.object(hf_cli.subprocess, "run") as plain:
+            plain.return_value.returncode = 0
+            hf_cli.main(["snapshot", "."])
+            self.assertFalse(watched.called)
+            hf_cli.main(["render", ".", "-o", "x.mp4"])
+            self.assertTrue(watched.called)
+
+    def test_last_output_flag_wins_like_the_cli(self):
+        self.assertEqual(hf_cli.render_output(["render", ".", "-o", "a.mp4", "-o", "b.mp4"]), Path("b.mp4"))
+        self.assertEqual(hf_cli.render_output(["render", ".", "--output=a.mp4", "-ob.mp4"]), Path("b.mp4"))
+
+    def test_without_output_the_new_film_in_renders_is_renamed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            renders = Path(tmp) / "renders"
+            renders.mkdir()
+            old = renders / "older.mp4"
+            old.write_bytes(b"complete film from an earlier render")
+            new = renders / "proj_2026.mp4"
+            out = self.run_child_folder(self.fake(self.WARNING, write=str(new)), str(renders))
+            self.assertEqual(out.returncode, hf_cli.OUTSIDE_FILES_EXIT)
+            self.assertTrue(old.is_file())  # an untouched earlier film keeps its name
+            self.assertFalse(new.exists())
+            self.assertTrue((renders / "proj_2026.incomplete.mp4").is_file())
+            self.assertEqual(hf_cli.render_folder(["render", tmp]), Path(tmp) / "renders")
+            self.assertEqual(hf_cli.render_folder(["render"], cwd=Path(tmp)), Path(tmp) / "renders")
+
+    def test_film_not_found_is_said_plainly(self):
+        out = self.run_child(self.fake(self.WARNING))
+        self.assertEqual(out.returncode, hf_cli.OUTSIDE_FILES_EXIT)
+        self.assertIn("do not use it", out.stderr)
+
+    def run_child_folder(self, command: list[str], folder: str) -> subprocess.CompletedProcess:
+        runner = ("import sys, json, os; sys.path.insert(0, sys.argv[1]); import hf_cli; from pathlib import Path; "
+                  "sys.exit(hf_cli.run_watching(json.loads(sys.argv[2]), dict(os.environ), None, Path(sys.argv[3])))")
+        return subprocess.run([sys.executable, "-c", runner, str(SCRIPTS), json.dumps(command), folder],
+                              capture_output=True, text=True)
+
+    def test_docstring_example_uses_the_watcher(self):
+        self.assertIn("run_watching(cli_command() + [\"render\"", hf_cli.__doc__)
+        self.assertNotIn("subprocess.run(cli_command() + [\"render\"", hf_cli.__doc__)
+
+    def test_wrapper_never_passes_the_include_flag(self):
+        allowed, refused = hf_cli.guard(["render", ".", "--include-outside-files"])
+        self.assertIsNone(allowed)
+        self.assertIn("include-outside-files", refused)
 
 
 if __name__ == "__main__":

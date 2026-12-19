@@ -8,7 +8,7 @@
 
 - 已有 Google / Firebase 帳號。
 - 已建立 Firebase project，取得 `{{FIREBASE_PROJECT_ID}}`。
-- 已安裝 Node.js 與 npm。
+- 已安裝 Node.js 22 以上與 npm（firebase-tools 16 起不支援 Node.js 20）。
 - Codex 可讀寫專案資料夾。
 
 ## 建立本機 Firebase 設定
@@ -216,7 +216,8 @@ npx -y firebase-tools@latest firestore:databases:list --project "{{FIREBASE_PROJ
 
 ## 踩坑修正
 
-- 全域安裝可用 `npm install -g firebase-tools`；若只想臨時使用，可改用 `npx -y firebase-tools@latest ...`。
+- 全域安裝用 `npm install -g --allow-scripts=protobufjs,re2 firebase-tools`（npm 12 起預設擋套件的安裝腳本）；若只想臨時使用，可改用 `npx -y firebase-tools@latest ...`。
+- Firebase emulator 從 firebase-tools 16 起需要 Java 25 以上；只用 Firestore rules 與部署不需要 Java。
 - npm cache 權限錯誤可用 `--cache /private/tmp/npm-cache` 暫時避開。
 - Homebrew npm 的全域目錄可能需要系統授權才能寫入，不要把這類權限錯誤誤判成 Firebase 帳號或 project 問題。
 - 如果 Node.js 版本太新，安裝時可能出現 package engine warning；只要安裝與 `firebase --version` 驗證成功，先記錄警告即可。若後續 emulator 或 hosting 功能異常，再切到 Firebase CLI 支援的 Node LTS 版本。

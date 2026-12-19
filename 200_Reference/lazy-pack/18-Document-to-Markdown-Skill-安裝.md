@@ -274,8 +274,8 @@ cat > "{{SYNC_ROOT}}/skills/doc-to-md/SKILL.md" <<'AGENT_LAZYPACK_DOC_TO_MD_SKIL
 name: doc-to-md
 description: "要把 PDF、EPUB、Word／Office、掃描檔、截圖、圖片或整個資料夾轉成 Markdown，或用本機 OCR 校對掃描 PDF 時使用。"
 metadata:
-  version: "1.10.3"
-  last-updated: "2026-12-13"
+  version: "1.10.4"
+  last-updated: "2026-12-20"
 ---
 
 # doc-to-md Skill
@@ -546,6 +546,21 @@ tables, columns and pictures. A plain two-column page (every line on one side
 of the middle, both columns side by side, mostly prose lines) is put in reading
 order, left column then right, and marked 請檢查 with a note to confirm the
 order; tables and mixed layouts keep the engine's order and stay 需看圖.
+RapidOCR silently drops a line it framed but returned no characters for; its
+default model has no Hangul, Cyrillic or Arabic, so such lines used to vanish
+from pages marked 未見疑點. A detector-only pass now catches them: the page is
+需看圖, the report names how many, and the manifest lists their pixel boxes as
+`unread_boxes` (a logo or very blurred text can show up there too). A line
+that keeps its Latin words but loses a foreign word comes back with a double
+space in the middle (`TOTAL  1,000 WON`) or a space at either end
+(` TOTAL 21,000 WON`); it is flagged `gap-in-line`, the page is at least
+請檢查, and the report quotes the line. A bullet the model does not know
+(○, □, ☐) leaves the same space, so such lists get flagged too. A foreign
+word that turns into a wrong letter or vanishes without a gap (`AB합CD` read
+as `ABCD`) is not caught. Lines too faint or blurred to be
+framed at all are not caught either. The extra pass costs about 0.5 s per
+2400 px page on this Mac: about half again on a near-empty page, a quarter
+on ten lines, a tenth on a full page.
 If no selected page yields any text, the run exits
 1 with `[ERROR]` and cannot be approved or packaged; send photos and handwriting
 through `--ocr off` instead. Read
@@ -590,7 +605,12 @@ what happened:
 
 **Supported formats:** `.pdf` `.epub` `.txt` `.docx` plus images
 (`.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`, `.tif`, `.tiff`, `.gif`), image
-folders, and folders of documents.
+folders, and folders of documents. Local files only: a `file://` address on
+this computer is read as the path it names; a `file://` address on another
+machine, any web address and any address that cannot be parsed stop with
+exit 2 and a request to copy the file here first. Nothing is downloaded, and
+the message leaves out everything after `?` or `#` (signed links keep their
+keys there) and everything before the last `@` (logins).
 
 **Simplified → Traditional:** the text converter converts only when the text is
 actually Simplified (2% or more of its Han characters exist only in Simplified
@@ -1370,6 +1390,10 @@ doc-to-md "old-scan.pdf" -o "<out>" --ocr always
 
 依賴採安裝當下最新相容版本。首次暖機會下載公開模型到本機 `$AGENT_DATA_HOME/doc-to-md/ocr-models/`（未設定時位於 `~/.local/share/agent-tools/`）；文件不會傳給 OCR 服務。暖機完成後可離線辨識。
 
+輸入只收本機檔案。指向這台電腦的 `file://`（含 `file://localhost/`）會換成它指的路徑照常轉；指向其他電腦的 `file://主機/…`、其他網址、以及解析不了的網址，router 與 `ocr_to_md.py` 都直接停下（結束代碼 2、不印 traceback），請你先複製到這台電腦。訊息只照原字串印出協定、主機與路徑：`?`、`#` 之後的參數不印（有時效的下載連結把存取權杖放在那裡），最後一個 `@` 之前的部分換成「…」（`帳號:密碼@`；密碼裡有 `/` 時一般解析會把它當成主機，所以不靠解析結果）；解析不了的網址只印「協定://（無法解析的網址）」。工具不替你下載，也就碰不到 RapidOCR 自己抓網址圖片時的壓縮解碼與連線錯誤問題。
+
+模型授權：用到的三個模型檔（PP-OCRv6 偵測與辨識、文字方向分類）由 RapidOCR 從它公布的來源下載，來自 PaddleOCR 官方模型，授權是 Apache-2.0，商業與非商業用途都允許，本機辨識沒有問題（2026-12-20 依 RapidOCR 的模型授權說明核對）。本技能與 LazyPack 都不附帶模型檔；哪天改成隨包附帶，要一起放 Apache-2.0 授權全文與「轉自 PaddleOCR 官方模型」的出處說明。
+
 模型檔每次載入引擎後都會核對 SHA-256，對照的是已安裝 RapidOCR 自帶的模型表，所以升級後跟著新表走，不在這裡寫死某一版。RapidOCR 只檢查已存在的快取檔，重新下載的檔案它不檢查，這一步補上；雜湊不符就停止並說明要刪哪個檔重抓。核對結果寫進 manifest 的 `engine_models` 和 `報告.txt`。
 
 ## 圖片也能在本機辨識
@@ -1409,11 +1433,11 @@ Mac／Linux 的腳本 Python 為 `~/.codex/doc-to-md/venv/bin/python3`；Windows
 每次執行建立獨立的 `<文件名>_ocr_<時間>_<識別碼>/`，保留以前的校對成果。
 
 - `*_知識庫.md` 或 `*_完整知識庫.md`：依來源頁排列的草稿，圖像相鄰而非精確依 PDF 座標放置。
-- `*_manifest.json`：來源雜湊、引擎與 onnxruntime 版本、模型雜湊、頁碼、處理方法、原始 OCR 行、保留的原生行、信心分數與可疑行；整份失敗時 `error` 寫明原因。產生後不改寫。
+- `*_manifest.json`：來源雜湊、引擎與 onnxruntime 版本、模型雜湊、頁碼、處理方法、原始 OCR 行、保留的原生行、信心分數、可疑行與讀不出字的區塊（`unread_boxes`）；整份失敗時 `error` 寫明原因。產生後不改寫。
 - `review/original.md`：原始比較副本，不可修改。
 - `review/review.json`：助手透過校對 CLI 更新的確認紀錄；與 manifest 分開。
 - `assets/ocr/`：各頁來源影像，讓需要複查的頁有依據；保存影像不代表已讓 AI 看過。
-- `報告.txt`：每頁結果、保留幾行原生文字、圖片區辨識、讀不到字的頁、模型核對與錯誤。
+- `報告.txt`：每頁結果、保留幾行原生文字、圖片區辨識、讀不到字的頁、讀不出字的區塊、模型核對與錯誤。
 
 原始 OCR 保留在 manifest；預設正文僅用 OpenCC `s2t` 轉換字形，不套用台灣詞彙替換，避免把原稿的「文件」「保存」改成其他詞。需逐字保留辨識字形時加 `--no-convert-chinese`。轉換字形不表示已校對正確。
 
@@ -1423,6 +1447,10 @@ Mac／Linux 的腳本 Python 為 `~/.codex/doc-to-md/venv/bin/python3`；Windows
 - **掃描頁**（方法 `ocr`；大圖蓋住半頁以上而文字層不到 80 字，或完全沒有文字層）以兩種尺寸辨識。頁上看得見的數位文字（頁碼、戳記、頁首）原樣保留、不經 OCR，否則 I／l／1、O／0 這類字會被猜錯；這些行列在 manifest 的 `native_lines`，依高度插進 OCR 行之間。看不見的舊 OCR 文字層不保留，整頁重新辨識。
 - **兩欄頁**：辨識引擎是一列一列讀，兩欄頁會左右交錯。每一行都落在頁面中線的同一側、兩邊各至少三行、兩欄高度大半重疊、而且多數是長句（不是表格的短格子）時，才排成先左欄再右欄，標 `請檢查` 並註明要對照原圖確認順序（`signals.columns_reordered`）。有跨欄標題、表格或混合版面的頁維持引擎順序、標 `需看圖`。
 - **亂碼文字層**：兩成以上是替代字元（U+FFFD）、私用區或控制字元時，路由會把整份 PDF 送進 OCR，該頁丟掉文字層、整頁辨識（`signals.unusable_text_layer`）。字形正常但內容錯的舊文字層偵測不到，靠 `需看圖` 頁的看圖校對把關。
+
+**讀不出字的區塊**：RapidOCR 框到一行字、辨識卻回空字串（或信心低於它內建的 0.5）時，會把這行整個丟掉，結果裡看不出來。預設的 PP-OCRv6 模型認得中文、英文、日文與拉丁字母語言，不認得韓文、俄文（西里爾字母）與阿拉伯文，這幾種行會整行消失，頁面還可能判成未見疑點而鎖定（2026-12-20 實測）。所以第一輪辨識後再跑一次只偵測、不辨識，沒有對上任何結果行的框記在 manifest 的 `unread_boxes`（頁圖像素座標）與 `signals.unread_regions`，該頁一律 `需看圖`，報告寫明幾處、要看圖補字；標誌、圖案或糊得厲害的字也可能被框到，看圖確認即可。比對用每一行自己的四角框，不用外接矩形，掃描歪幾度時相鄰行才不會互相蓋到。這一步每頁固定多約 0.5 秒（2400 px 頁圖，這台 Mac 實測）：幾乎空白的頁約多五成、十行左右約多兩成半、滿版文字約多一成。
+
+同一行裡夾著讀不出的外文時，英數字通常還在：外文在中間時字中間空出兩格以上（`TOTAL 합계 1,000 WON` 讀成 `TOTAL  1,000 WON`），在行首或行尾時那一端多一格空白（讀成 ` TOTAL 21,000 WON`），這兩種行都標 `gap-in-line`，該頁至少 `請檢查`，報告直接引用那一行（正文前面插了原生行時行號會對不上，所以不寫行號）。只因空缺被標、信心仍在 0.9 以上的行，不算進決定 `需看圖` 與「建議重掃」的比例（manifest 的 `unclear_ratio`；`flagged_ratio` 仍算全部被標的行），這種頁也不會被說成掃描模糊；信心低於 0.9 的照樣算。一般文字、表格、左右對齊段落與中文段首縮排實測都沒有連續空格或首尾空白；模型不認得的項目符號（○、●、□、☐、▪、✔、◎ 等）會在行首或行尾留下一格空白，所以這類清單也會被標，看圖確認只是符號即可。外文被讀成別的字母或直接消失、沒留下空格（`AB합CD` 讀成 `ABCD`，信心仍高）時抓不到。太淡或太模糊、偵測器根本沒框到的行，這一步也抓不到。希伯來文、泰文、希臘文會被讀成錯字，靠信心門檻標出來。整份都讀不出字時，失敗訊息會提到可能是模型不支援的文字或字太糊。需看圖的頁很多時，只有讀不出字或有空缺的頁其餘各行都讀得清楚，報告才說是語言問題；其餘行也模糊時，照樣建議 300 DPI 重掃。混合頁（文字層頁裡另辨識的圖片區）也算這兩個比例，圖片模糊時不會被說成語言問題。
 
 掃描與圖片區都用行級信心、雙尺寸差異與版面線索分流。`未見疑點`、`文字層`、`空白頁`的正文先鎖定；`請檢查`與`需看圖`需要對照來源影像。這是啟發式分流，沒有疑點仍可能有錯。
 
@@ -2932,6 +2960,8 @@ ANYDOC_EXTS = {
     ".xlsx", ".xlsm", ".xlsb", ".xls", ".odt", ".ods", ".odp", ".rtf", ".csv",
 }
 LOCAL_OCR = ("force", "always")  # --ocr values that send work to the local engine
+# A pasted web address; Path() would fold "//" and report a nonsense local path.
+URL_INPUT = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]+://")
 SCANNED_CHARS_PER_PAGE = 80
 VECTOR_DRAW_THRESHOLD = 25
 # An embedded image smaller than this, or stretched thinner than 1:8, is treated as decoration.
@@ -2945,6 +2975,42 @@ LEGACY_VLM_TO_MD = Path.home() / ".codex" / "vlm-to-md" / "vlm-to-md"
 
 def script_dir() -> Path:
     return Path(__file__).resolve().parent
+
+
+def local_input(text: str) -> tuple[str, str]:
+    """(path to use, "") for a path or a file:// address on this computer;
+    (text, printable address) for anything else that looks like an address.
+
+    file:// and file://localhost/ become the path they name. A file:// address
+    on another machine (file://server/share/...) is refused like a web
+    address: some Python versions raise instead of returning a network path.
+    Nothing is fetched. The printable form is built from the text itself, not
+    from a parser that can raise on malformed input: everything after "?" or
+    "#" is left out (signed download links keep their key there, such as
+    X-Amz-Signature=...), and everything before the last "@" in front of
+    them is replaced by "…", because a login (user:password@) sits there and
+    a "/" inside the password moves it out of what a parser calls the host.
+    An address that cannot be read at all is shown only as "<scheme>://".
+    """
+    if not URL_INPUT.match(text) or Path(text).expanduser().exists():
+        return text, ""
+    scheme, rest = text.split("://", 1)
+    cut = re.split(r"[?#]", rest, maxsplit=1)
+    head = cut[0]
+    shown = f"{scheme}://…@{head.rsplit('@', 1)[1]}" if "@" in head else f"{scheme}://{head}"
+    if len(cut) > 1:
+        shown += "（? 或 # 之後的參數不顯示）"
+    from urllib.parse import urlsplit
+    from urllib.request import url2pathname
+    try:
+        parts = urlsplit(text)
+        if scheme.lower() != "file":
+            return text, shown
+        if parts.netloc.lower() not in ("", "localhost"):
+            return text, shown + "（其他電腦上的檔案，請先複製到這台電腦）"
+        return url2pathname(parts.path), ""
+    except Exception:  # ValueError (e.g. "http://[::1/"), URLError: not an address we can read
+        return text, f"{scheme}://（無法解析的網址）"
 
 
 def run(cmd: list[str]) -> int:
@@ -3246,6 +3312,13 @@ def main() -> int:
         parser.error(f"--ocr {args.ocr} 不可與明確視覺覆寫同時使用")
     if (args.pages or args.single_pass or args.max_side) and args.ocr not in LOCAL_OCR:
         parser.error("--pages／--single-pass／--max-side 須搭配 --ocr force 或 always，避免在其他路線被忽略")
+
+    args.input, web = local_input(args.input)
+    if web:
+        print(f"[ERROR] 這是網址，不是本機檔案：{web}", file=sys.stderr)
+        print("[HINT] doc-to-md 只轉本機檔案，不替你下載網址（下載的內容與來源要先確認）；"
+              "請先存到電腦，再對存好的檔案執行。", file=sys.stderr)
+        return 2
 
     input_path = Path(args.input).expanduser().resolve()
     if not input_path.exists():
@@ -5057,6 +5130,43 @@ MIN_PICTURE_SHARE = 0.02  # smaller pictures are logos and icons, not text to re
 READ_ALREADY = 40         # text-layer characters inside a picture meaning it was transcribed
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp", ".gif"}
 PAGE_LIMIT = 14000        # points; a PDF page cannot be much larger than 200 inches
+SPECK = 8                 # px; a detected box shorter than this on both sides is a dot, not a line
+# Two or more spaces inside a read line: the recogniser left out glyphs it has no
+# character for ("TOTAL 합계 1,000" comes back "TOTAL  1,000"). At either end of
+# the line the same loss leaves one space (" TOTAL 21,000 WON"). Ordinary pages,
+# tables and justified text gave neither (2026-12-20; see has_gap).
+INNER_GAP = re.compile(r"\S {2,}\S")
+
+
+def has_gap(text: str) -> bool:
+    """True when a read line shows where unreadable glyphs were left out."""
+    return bool(INNER_GAP.search(text)) or (bool(text.strip()) and (text[0].isspace() or text[-1].isspace()))
+
+
+GAP_SCORE_FLOOR = 0.9  # a gap explains a small drop in confidence, not a garbled line
+
+
+def share_signals(flagged: list[dict], lines: list[dict]) -> dict:
+    """Page signals from the flagged lines (numbered from 1 into ``lines``).
+
+    ``flagged_ratio`` counts every flagged line. ``unclear_ratio`` is the share
+    that decides 需看圖 and "rescan" advice, and it leaves out a line flagged
+    for a gap whose confidence is still ``GAP_SCORE_FLOOR`` or more: the gap
+    means glyphs the model has no character for (a foreign word, or a bullet
+    such as ○ or ☐) and the slight drop in confidence has the same cause, so
+    that line needs checking against the picture, not a blur verdict on the
+    page. A gap line read below the floor is garbled and still counts.
+    """
+    gaps = unsure = 0
+    for f in flagged:
+        gap = "gap-in-line" in f["reasons"]
+        gaps += gap
+        unsure += not (gap and lines[f["line"] - 1]["score"] >= GAP_SCORE_FLOOR)
+    shares = {"flagged_ratio": round(len(flagged) / max(1, len(lines)), 3),
+              "unclear_ratio": round(unsure / max(1, len(lines)), 3)}
+    if gaps:
+        shares["gap_lines"] = gaps
+    return shares
 
 
 def model_dir() -> Path:
@@ -5423,7 +5533,10 @@ class Engine:
 
     def recognize(self, image) -> list[dict]:
         # Pillow input avoids color-order ambiguity and never uploads the image.
-        result = self.engine(ocr_ready(image))
+        # Every switch is passed on purpose: RapidOCR 3.10.1 stores call-time
+        # switches on the engine, so the detector-only call in unread_regions
+        # would otherwise leave recognition off for every later page.
+        result = self.engine(ocr_ready(image), use_det=True, use_cls=True, use_rec=True)
         if result.boxes is None or result.txts is None:
             return []
         return [
@@ -5431,6 +5544,58 @@ class Engine:
              "box": [[float(x), float(y)] for x, y in box]}
             for box, text, score in zip(result.boxes, result.txts, result.scores)
         ]
+
+    def unread_regions(self, image, lines: list[dict]) -> list:
+        """Text boxes the detector finds on ``image`` that none of ``lines`` covers.
+
+        RapidOCR throws away a detected line when its recogniser returns no
+        characters, and one scored under ``Global.text_score`` (0.5), without
+        any sign in the result. The default PP-OCRv6 model has no Hangul,
+        Cyrillic or Arabic, so such a line simply vanishes and the page can
+        still come out "未見疑點" (measured 2026-12-20). A detector-only pass
+        makes those holes visible.
+        """
+        found = self.engine(ocr_ready(image), use_det=True, use_cls=False, use_rec=False)
+        boxes = getattr(found, "boxes", None)
+        if boxes is None:
+            return []
+        return unread_boxes([[[float(x), float(y)] for x, y in box] for box in boxes], lines)
+
+
+def _on_shape(point, shape, slack: float = 2.0) -> bool:
+    """True when ``point`` lies inside the polygon ``shape`` or within ``slack`` px of its outline."""
+    x, y = point
+    inside = False
+    for (x1, y1), (x2, y2) in zip(shape, [*shape[1:], shape[0]]):
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            inside = not inside
+        dx, dy = x2 - x1, y2 - y1
+        length = dx * dx + dy * dy
+        t = max(0.0, min(1.0, ((x - x1) * dx + (y - y1) * dy) / length)) if length else 0.0
+        if math.hypot(x - x1 - t * dx, y - y1 - t * dy) <= slack:
+            return True
+    return inside
+
+
+def unread_boxes(found: list, lines: list[dict]) -> list:
+    """The boxes in ``found`` whose centre lies on no line of ``lines``.
+
+    Both come from the same detector on the same picture, so a read line has
+    the box the detector drew. The centre is tested against each line's own
+    four-cornered box, not its upright bounding rectangle: on a page scanned
+    3 degrees askew the rectangles of neighbouring lines overlap, and a lost
+    line's centre fell inside the line above. 2 px of slack absorbs rounding.
+    Boxes under ``SPECK`` pixels on both sides are dots or dust, not lost words.
+    """
+    missed = []
+    for box in found:
+        xs, ys = [p[0] for p in box], [p[1] for p in box]
+        if max(max(xs) - min(xs), max(ys) - min(ys)) < SPECK:
+            continue
+        centre = (sum(xs) / len(xs), sum(ys) / len(ys))
+        if not any(_on_shape(centre, line["box"]) for line in lines):
+            missed.append(box)
+    return missed
 
 
 def open_source(path: Path):
@@ -5588,19 +5753,25 @@ def blank_out(image, page, rects, scale: float):
 
 
 def read_twice(engine, image, two_pass: bool):
+    """(lines, lines read at 0.8x or None, detected boxes that no line covers).
+
+    The last check runs only when the engine offers ``unread_regions``.
+    """
     first = engine.recognize(image)
+    finder = getattr(engine, "unread_regions", None)
+    unread = finder(image, first) if finder else []
     second = None
     if two_pass:
         from PIL import Image
         small = image.resize((max(1, round(image.width * 0.8)), max(1, round(image.height * 0.8))),
                              Image.Resampling.LANCZOS)
         second = engine.recognize(small)
-    return first, second
+    return first, second, unread
 
 
 def read_pictures(engine, masked, page, boxes, scale: float, two_pass: bool):
-    """OCR each uncovered picture; line boxes are returned in page-image pixels."""
-    lines, flagged, texts, empty = [], [], [], 0
+    """OCR each uncovered picture; line and unread boxes are returned in page-image pixels."""
+    lines, flagged, texts, empty, unread = [], [], [], 0, []
     for box in boxes:
         x0, y0, x1, y1 = pixel_box(page, box, scale)
         x0, y0 = max(0, x0), max(0, y0)
@@ -5608,15 +5779,16 @@ def read_pictures(engine, masked, page, boxes, scale: float, two_pass: bool):
         if x1 - x0 < 8 or y1 - y0 < 8:
             continue
         crop = masked.crop((x0, y0, x1, y1))
-        first, second = read_twice(engine, crop, two_pass)
+        first, second, missed = read_twice(engine, crop, two_pass)
         _, marks, _ = suspicious(first, second, crop.width, crop.height)
         flagged.extend(dict(m, line=m["line"] + len(lines)) for m in marks)
         lines.extend(dict(line, box=[[x + x0, y + y0] for x, y in line["box"]]) for line in first)
+        unread.extend([[x + x0, y + y0] for x, y in hole] for hole in missed)
         if first:
             texts.append("\n".join(line["text"] for line in first))
         else:
             empty += 1
-    return lines, flagged, texts, empty
+    return lines, flagged, texts, empty, unread
 
 
 def column_order(lines: list[dict], width: float) -> tuple[list[dict], bool]:
@@ -5685,6 +5857,10 @@ def page_notes(record: dict) -> list[str]:
         notes.append(f"另辨識 {signals['image_regions']} 個圖片區，圖中文字接在原生文字後面，位置要看圖調整")
     if signals.get("regions_without_text"):
         notes.append(f"{signals['regions_without_text']} 個圖片區沒有辨識出文字")
+    if signals.get("unread_regions"):
+        notes.append(f"有 {signals['unread_regions']} 處像文字的區塊沒有讀出字，要看圖確認正文有沒有漏掉"
+                     "（常見於目前模型不支援的文字，例如韓文、俄文、阿拉伯文；也可能是字太糊，或只是圖案、標誌；"
+                     "位置在 manifest 的 unread_boxes）")
     if signals.get("no_text_found"):
         notes.append("沒有辨識出任何文字，可能是照片、手寫或字太淡，要看圖")
     if signals.get("forced_ocr"):
@@ -5692,6 +5868,13 @@ def page_notes(record: dict) -> list[str]:
         notes.append("依要求不採用文字層、整頁重新辨識" + same)
     if signals.get("columns_reordered"):
         notes.append("偵測到兩欄，已排成先左欄再右欄，請對照原圖確認順序")
+    # Quote the line itself: native lines and picture text shift OCR line numbers in the body.
+    gaps = [f["text"].strip() for f in record.get("flagged_lines", []) if "gap-in-line" in f["reasons"]]
+    if gaps:
+        quoted = "、".join(f"「{g[:24]}{'…' if len(g) > 24 else ''}」" for g in gaps[:3])
+        more = f"等 {len(gaps)} 行" if len(gaps) > 3 else ""
+        notes.append(f"{quoted}{more}有空缺（字中間或行首、行尾），可能漏了讀不出的字（例如夾在行中的韓文），"
+                     "也可能只是模型不認得的項目符號（例如 ○、□、☐），請看圖")
     return notes
 
 
@@ -5718,17 +5901,21 @@ def choose_pages(spec: str | None, count: int) -> list[int]:
 
 
 def suspicious(first: list[dict], second: list[dict] | None, width: int, height: int,
-               columns_resolved: bool = False) -> tuple[str, list[dict], dict]:
+               columns_resolved: bool = False, unread: int = 0) -> tuple[str, list[dict], dict]:
     """Use confidence, scale disagreement and layout as review hints, not accuracy.
 
     ``columns_resolved`` means column_order already regrouped a plain two-column
     page; the page then asks for a check of the order instead of a full rebuild.
+    ``unread`` counts detected text the engine returned no words for; the
+    missing words can only come from the picture, so the page needs it.
     """
     flagged = []
     for i, line in enumerate(first):
         reasons = []
         if line["score"] < 0.97:
             reasons.append("low-confidence")
+        if has_gap(line["text"]):
+            reasons.append("gap-in-line")
         if second is not None:
             ax = sum(p[0] for p in line["box"]) / 4 / width
             ay = sum(p[1] for p in line["box"]) / 4 / height
@@ -5741,8 +5928,10 @@ def suspicious(first: list[dict], second: list[dict] | None, width: int, height:
         if reasons:
             flagged.append({"line": i + 1, "text": line["text"], "reasons": reasons})
     short = sum(len(x["text"].strip()) <= 8 for x in first) / max(1, len(first))
-    # Any material amount of low confidence or a compact grid merits whole-page review.
-    ratio = len(flagged) / max(1, len(first))
+    shares = share_signals(flagged, first)
+    # Any material amount of low confidence or a compact grid merits whole-page review;
+    # lines flagged only for a gap ask for a check of those lines (請檢查).
+    ratio = shares["unclear_ratio"]
     grid = len(first) >= 6 and short > 0.45
     # Parallel boxes may be columns or table cells. Keep their order auditable
     # and ask for visual reconstruction instead of guessing column semantics.
@@ -5759,10 +5948,13 @@ def suspicious(first: list[dict], second: list[dict] | None, width: int, height:
                 column_pairs += 1
     columns = column_pairs >= 2
     rebuild = columns and not columns_resolved
-    status = ("需看圖" if not first or ratio >= 0.25 or grid or rebuild
+    status = ("需看圖" if not first or ratio >= 0.25 or grid or rebuild or unread
               else "請檢查" if flagged or columns_resolved else "未見疑點")
-    return status, flagged, {"flagged_ratio": round(ratio, 3), "grid_hint": grid,
-                            "columns_hint": columns, "two_pass": second is not None}
+    signals = {**shares, "grid_hint": grid,
+               "columns_hint": columns, "two_pass": second is not None}
+    if unread:
+        signals["unread_regions"] = unread
+    return status, flagged, signals
 
 
 REVIEW_LOAD_LIMIT = 0.30  # share of 需看圖 pages that is worth a remark
@@ -5772,15 +5964,23 @@ def review_load_advice(records: list[dict]) -> str:
     """Explain a high share of 需看圖 pages: a poor scan, or pages that are mostly visuals.
 
     Rescanning only helps the first kind; tables, columns and illustrations
-    need visual review however clean the scan is.
+    need visual review however clean the scan is. Text the engine framed but
+    could not read, and lines with a gap, are put down to the language only on
+    pages whose other lines read cleanly (``unclear_ratio``, which does not
+    count gap lines); on a blurred scan they are one more sign of the blur.
     """
     look = [r for r in records if r["status"] == "需看圖"]
     if not records or len(look) / len(records) <= REVIEW_LOAD_LIMIT:
         return ""
     unclear = [r for r in look if r["method"] == "ocr"
-               and r["signals"].get("flagged_ratio", 0) >= 0.25
+               and r["signals"].get("unclear_ratio", 0) >= 0.25
                and not r["signals"].get("grid_hint") and not r["signals"].get("columns_hint")]
+    foreign = [r for r in look if (r["signals"].get("unread_regions") or r["signals"].get("gap_lines"))
+               and r.get("raw_lines") and r["signals"].get("unclear_ratio", 0) < 0.25]
     share = len(look) / len(records)
+    if len(foreign) * 2 >= len(look):
+        return (f"有 {share:.0%} 的頁面要看圖，多半是有像文字的區塊讀不出字，或行裡漏字留下空缺，"
+                "常見於目前模型不支援的文字（例如韓文、俄文、阿拉伯文）；重掃沒有幫助，請看圖補上缺的字。")
     if len(unclear) * 2 >= len(look):
         return (f"有 {share:.0%} 的頁面要看圖，多半是辨識信心低或兩次辨識不一致，"
                 "通常代表掃描太模糊、歪斜或有陰影；用掃描器 300 DPI 重掃會省下很多校對時間。")
@@ -5823,7 +6023,7 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
             page = doc[n - 1]
             error = ""
             raw_lines, flags, signals = [], [], {}
-            kept = []
+            kept, unread = [], []
             method = "text"
             raw = ""
             image_path = run_dir / f"assets/ocr/page_{n:04d}.jpg"
@@ -5844,13 +6044,19 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
                         # Text-layer words stay exact; only the pictures go to OCR.
                         method = "mixed"
                         masked = blank_out(image, page, [r for _, r in text_lines(page)], scale)
-                        raw_lines, flags, texts, empty = read_pictures(engine, masked, page, pictures, scale, two_pass)
+                        raw_lines, flags, texts, empty, unread = read_pictures(
+                            engine, masked, page, pictures, scale, two_pass)
                         if texts:
                             raw = "\n\n".join([native_text, *texts])
                         signals = {"image_regions": len(pictures), "regions_without_text": empty,
-                                   "two_pass": two_pass}
-                    # Text pages with illustrations still need native visual interpretation.
-                    if page.get_images() or len(page.get_drawings()) >= 25 or len(page.find_tables().tables):
+                                   "two_pass": two_pass, **share_signals(flags, raw_lines)}
+                        if unread:
+                            signals["unread_regions"] = len(unread)
+                    # Text pages with illustrations still need native visual interpretation, and
+                    # OCR'd picture text sits after the native text, so its place needs the picture.
+                    # get_image_info() also lists inline images, which get_images() leaves out.
+                    if (method == "mixed" or page.get_image_info() or len(page.get_drawings()) >= 25
+                            or len(page.find_tables().tables)):
                         status = "需看圖"
                 else:
                     method = "ocr"
@@ -5860,10 +6066,10 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
                     # Invisible spans are an older OCR guess and are re-read instead.
                     kept = text_lines(page, visible_only=True) if usable and not ignore_text_layer else []
                     target = blank_out(image, page, [r for _, r in kept], scale) if kept else image
-                    raw_lines, second = read_twice(engine, target, two_pass)
+                    raw_lines, second, unread = read_twice(engine, target, two_pass)
                     raw_lines, reordered = column_order(raw_lines, target.width)
                     status, flags, signals = suspicious(raw_lines, second, target.width, target.height,
-                                                        columns_resolved=reordered)
+                                                        columns_resolved=reordered, unread=len(unread))
                     raw = "\n".join(interleave(raw_lines, kept, page, scale))
                     if reordered:
                         signals["columns_reordered"] = True
@@ -5886,6 +6092,8 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
             except Exception as exc:
                 error = f"{type(exc).__name__}: {exc}"
                 status, body = "失敗", ""
+                unread = []  # a failed page is redone as a whole; no half-finished hints
+                signals.pop("unread_regions", None)
             notes = f"![來源第 {n} 頁](assets/ocr/page_{n:04d}.jpg)\n\n<!-- 待校對：填寫本頁摘要、關鍵字，必要時看圖修正正文。 -->\n"
             block = (f"<!-- doc-md-page: {n} -->\n## 來源第 {n} 頁\n\n"
                      f"<!-- doc-md-body: {n} -->\n{body}<!-- /doc-md-body: {n} -->\n\n"
@@ -5901,6 +6109,8 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
             }
             if kept:
                 record["native_lines"] = [text for text, _ in kept]
+            if unread:  # page-image pixels, so the reviewer knows where words are missing
+                record["unread_boxes"] = [[[round(x, 1), round(y, 1)] for x, y in box] for box in unread]
             if signals.get("forced_ocr"):
                 record["replaced_text_layer"] = native_text
             records.append(record)
@@ -5908,8 +6118,10 @@ def convert(pdf: Path, out: Path, *, output_mode: str = "separate", pages: str |
         # Nothing to proofread is not a draft: photos, handwriting or blank pages
         # belong to the visual route, so the run fails instead of handing over an empty file.
         run_error = "" if any(r["raw_text"].strip() for r in records) else (
-            "選取頁都沒有抽到文字（可能是照片、手寫、太淡或空白頁）；不適合當 OCR 草稿，"
-            "請改走看圖流程（doc-to-md 加 --ocr off）")
+            "選取頁都沒有抽到文字（可能是照片、手寫、太淡或空白頁"
+            + ("；有像文字的區塊卻讀不出字，可能是目前模型不支援的文字（例如韓文、俄文、阿拉伯文）或字太糊"
+               if any(r["signals"].get("unread_regions") for r in records) else "")
+            + "）；不適合當 OCR 草稿，請改走看圖流程（doc-to-md 加 --ocr off）")
         models = getattr(engine, "models", None)
         used = needs_ocr and engine is not None
         title = json.dumps(pdf.stem, ensure_ascii=False)
@@ -5984,7 +6196,7 @@ def doctor(warmup: bool = False) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="把掃描或混合 PDF、截圖或照片交給本機 OCR，產生草稿與逐頁校對紀錄")
-    ap.add_argument("input", nargs="?", type=Path)
+    ap.add_argument("input", nargs="?")  # kept as text so a pasted URL keeps its "//"
     ap.add_argument("-o", "--output", type=Path)
     ap.add_argument("--pages")
     ap.add_argument("--max-side", help=f"頁圖長邊像素，{MAX_SIDE_RANGE[0]}–{MAX_SIDE_RANGE[1]}",
@@ -6000,9 +6212,16 @@ def main() -> int:
     try:
         if a.doctor:
             return doctor(a.warmup)
-        if not a.input or not a.input.is_file() or a.input.suffix.lower() not in {".pdf", *IMAGE_EXTS}:
+        given, web = "", ""
+        if a.input:
+            from doc_md_router import local_input  # stdlib only; file:// becomes a path
+            given, web = local_input(a.input)
+        if web:
+            ap.error(f"這是網址，不是本機檔案：{web}；本工具不下載網址，請先存到電腦再對檔案執行")
+        source = Path(given) if given else None
+        if not source or not source.is_file() or source.suffix.lower() not in {".pdf", *IMAGE_EXTS}:
             ap.error("需要存在的 PDF 或圖片（" + "、".join(sorted(IMAGE_EXTS)) + "）")
-        md, manifest, ok = convert(a.input.resolve(), (a.output or a.input.parent).resolve(),
+        md, manifest, ok = convert(source.resolve(), (a.output or source.parent).resolve(),
                                    output_mode=a.output_mode, pages=a.pages, max_side=a.max_side,
                                    two_pass=not a.single_pass, convert_chinese=not a.no_convert_chinese,
                                    ignore_text_layer=a.ignore_text_layer)
@@ -8276,7 +8495,7 @@ class OCRInputColours(unittest.TestCase):
             boxes = txts = scores = None
 
         engine = ocr_to_md.Engine.__new__(ocr_to_md.Engine)
-        engine.engine = lambda image: seen.append(image.mode) or Result()
+        engine.engine = lambda image, **switches: seen.append(image.mode) or Result()
         self.assertEqual(engine.recognize(Image.new("CMYK", (4, 4))), [])
         self.assertEqual(seen, ["RGB"])
 
@@ -9126,18 +9345,103 @@ class RouterLocalOcr(unittest.TestCase):
         code, calls = self.routed(str(folder))
         self.assertFalse([c for c in calls if c[2].endswith("b.png")])
 
+    def test_web_address_is_refused_by_name_instead_of_a_folded_local_path(self):
+        import io
+        from contextlib import redirect_stderr
+        url = "https://example.org/scan.png"
+        err = io.StringIO()
+        with redirect_stderr(err):
+            code, calls = self.routed(url, "--ocr", "force")
+        self.assertEqual(code, 2)
+        self.assertEqual(calls, [])
+        self.assertIn(url, err.getvalue())  # Path() would have printed https:/example.org/...
+        self.assertIn("網址", err.getvalue())
+        err = io.StringIO()
+        with patch.object(sys, "argv", ["ocr_to_md.py", url]), redirect_stderr(err), \
+                self.assertRaises(SystemExit) as stop:
+            ocr_to_md.main()
+        self.assertEqual(stop.exception.code, 2)
+        self.assertIn(url, err.getvalue())
+        # A real local file is still converted, whatever its name looks like.
+        code, calls = self.routed(str(self.png), "--ocr", "force")
+        self.assertEqual((code, len(calls)), (0, 1))
+
+    def test_signed_link_key_and_login_are_not_printed(self):
+        import io
+        from contextlib import redirect_stderr
+        url = "https://reader:hunter2@storage.example.com:8443/bucket/scan.pdf?X-Amz-Signature=s3cr3tKEY#page=2"  # secret-scan: allow (made-up example.com login, checks it is never printed)
+        err = io.StringIO()
+        with redirect_stderr(err):
+            code, calls = self.routed(url, "--ocr", "force")
+        self.assertEqual((code, calls), (2, []))
+        self.assertIn("https://…@storage.example.com:8443/bucket/scan.pdf", err.getvalue())
+        for secret in ("s3cr3tKEY", "X-Amz-Signature", "hunter2", "reader", "page=2"):
+            self.assertNotIn(secret, err.getvalue())
+        err = io.StringIO()
+        with patch.object(sys, "argv", ["ocr_to_md.py", url]), redirect_stderr(err), \
+                self.assertRaises(SystemExit):
+            ocr_to_md.main()
+        self.assertIn("storage.example.com", err.getvalue())
+        self.assertNotIn("s3cr3tKEY", err.getvalue())
+        self.assertNotIn("hunter2", err.getvalue())
+
+    def test_odd_addresses_stop_with_exit_2_and_print_no_login(self):
+        import io
+        from contextlib import redirect_stderr
+        cases = {  # review round 2: each used to raise, leak a login or drop the IPv6 brackets
+            "http://[::1/scan.pdf?token=abc": ("http://（無法解析的網址）", ["token", "abc"]),
+            "https://reader:pa/ss@host.example/dir/scan.pdf": ("https://…@host.example/dir/scan.pdf", ["reader", "pa/"]),
+            "http://[::1]:8080/a.pdf": ("http://[::1]:8080/a.pdf", []),
+            "file://fileserver/share/scan.pdf": ("其他電腦上的檔案", []),
+        }
+        for url, (shown, hidden) in cases.items():
+            with self.subTest(url=url):
+                err = io.StringIO()
+                with redirect_stderr(err):
+                    code, calls = self.routed(url, "--ocr", "force")
+                self.assertEqual((code, calls), (2, []))
+                self.assertIn(shown, err.getvalue())
+                self.assertNotIn("Traceback", err.getvalue())
+                for secret in hidden:
+                    self.assertNotIn(secret, err.getvalue())
+                err = io.StringIO()
+                with patch.object(sys, "argv", ["ocr_to_md.py", url]), redirect_stderr(err), \
+                        self.assertRaises(SystemExit) as stop:
+                    ocr_to_md.main()
+                self.assertEqual(stop.exception.code, 2)
+                self.assertIn(shown, err.getvalue())
+        # Some Python versions raise from url2pathname for a host; that must not escape either.
+        from urllib.error import URLError
+        with patch("urllib.request.url2pathname", side_effect=URLError("non-local file")):
+            self.assertEqual(doc_md_router.local_input("file:///tmp/x.pdf")[1], "file://（無法解析的網址）")
+
+    def test_file_address_is_read_as_the_local_file(self):
+        from urllib.parse import quote
+        spaced = self.root / "my shot.png"
+        spaced.write_bytes(self.png.read_bytes())
+        for given in ("file://" + quote(str(spaced)), "file://localhost" + quote(str(spaced))):
+            with self.subTest(given=given):
+                code, calls = self.routed(given, "--ocr", "force")
+                self.assertEqual((code, len(calls)), (0, 1))
+                self.assertEqual(Path(calls[0][2]), spaced.resolve())
+        with patch.object(sys, "argv", ["ocr_to_md.py", "file://" + quote(str(spaced))]), \
+                patch.object(ocr_to_md, "convert", return_value=(spaced, spaced, True)) as convert:
+            self.assertEqual(ocr_to_md.main(), 0)
+        self.assertEqual(convert.call_args.args[0], spaced.resolve())
+
 
 class ReviewLoadAdvice(unittest.TestCase):
     @staticmethod
-    def page(status: str, method: str = "ocr", **signals) -> dict:
-        return {"status": status, "method": method, "signals": signals}
+    def page(status: str, method: str = "ocr", lines: int = 3, **signals) -> dict:
+        return {"status": status, "method": method, "signals": signals,
+                "raw_lines": [{"text": "x"}] * lines}
 
     def test_low_share_gives_no_advice(self) -> None:
-        records = [self.page("未見疑點")] * 8 + [self.page("需看圖", flagged_ratio=0.6)] * 2
+        records = [self.page("未見疑點")] * 8 + [self.page("需看圖", unclear_ratio=0.6)] * 2
         self.assertEqual(ocr_to_md.review_load_advice(records), "")
 
     def test_unclear_scan_suggests_rescanning(self) -> None:
-        records = [self.page("未見疑點")] * 4 + [self.page("需看圖", flagged_ratio=0.6)] * 6
+        records = [self.page("未見疑點")] * 4 + [self.page("需看圖", unclear_ratio=0.6)] * 6
         self.assertIn("重掃", ocr_to_md.review_load_advice(records))
 
     def test_tables_and_columns_are_not_blamed_on_the_scan(self) -> None:
@@ -9146,6 +9450,278 @@ class ReviewLoadAdvice(unittest.TestCase):
         advice = ocr_to_md.review_load_advice(records)
         self.assertIn("不是掃描品質問題", advice)
         self.assertNotIn("重掃", advice)
+
+    def test_unread_text_on_clear_pages_is_not_blamed_on_the_scan(self) -> None:
+        records = [self.page("未見疑點")] * 4 + [self.page("需看圖", unclear_ratio=0.0, unread_regions=2)] * 6
+        advice = ocr_to_md.review_load_advice(records)
+        self.assertIn("讀不出字", advice)
+        self.assertIn("重掃沒有幫助", advice)
+
+    def test_unread_text_on_blurred_pages_still_suggests_rescanning(self) -> None:
+        records = [self.page("未見疑點")] * 4 + [self.page("需看圖", unclear_ratio=0.6, unread_regions=2)] * 6
+        advice = ocr_to_md.review_load_advice(records)
+        self.assertIn("300 DPI 重掃", advice)
+        self.assertNotIn("重掃沒有幫助", advice)
+        # Nothing else read on the page: no evidence that the language is the cause.
+        records = [self.page("未見疑點")] * 4 + [self.page("需看圖", lines=0, unread_regions=3)] * 6
+        self.assertNotIn("重掃沒有幫助", ocr_to_md.review_load_advice(records))
+
+    def test_gap_lines_point_to_the_language_not_to_blur(self) -> None:
+        # Review case t_gap_advice.py: every line "TOTAL  n,000 WON", two of them also below 0.97.
+        records = [self.page("需看圖", flagged_ratio=1.0, unclear_ratio=0.0, gap_lines=8, unread_regions=1)] * 2
+        advice = ocr_to_md.review_load_advice(records)
+        self.assertIn("重掃沒有幫助", advice)
+        self.assertNotIn("300 DPI", advice)
+        lines = [{"text": f"TOTAL  {i},000 WON", "score": 0.95 if i in (4, 6) else 0.99,
+                  "box": [[10, 50 * i], [400, 50 * i], [400, 50 * i + 30], [10, 50 * i + 30]]} for i in range(1, 9)]
+        status, _, signals = ocr_to_md.suspicious(lines, None, 1000, 500)
+        self.assertEqual((status, signals["unclear_ratio"], signals["gap_lines"]), ("請檢查", 0.0, 8))
+        # A garbled gap line (review case t_real.py: "T 0 " at 0.574) still counts as unclear.
+        status, _, signals = ocr_to_md.suspicious([dict(lines[0], text="T 0 ", score=0.574)], None, 1000, 500)
+        self.assertEqual((status, signals["unclear_ratio"]), ("需看圖", 1.0))
+
+
+class HoleEngine(RecordingEngine):
+    """Reads one line, and reports one more detected line it could not read."""
+
+    def unread_regions(self, image, lines):
+        w, h = image.size
+        return [[[w * .1, h * .5], [w * .6, h * .5], [w * .6, h * .5 + 20], [w * .1, h * .5 + 20]]]
+
+
+class UnreadRegions(unittest.TestCase):
+    """RapidOCR drops a detected line it returns no words for; the page must say so."""
+
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def convert(self, pdf, engine, **kw):
+        with patch.object(ocr_to_md, "version", return_value="test-engine"):
+            return ocr_to_md.convert(pdf, self.root, engine=engine, max_side=800, two_pass=False, **kw)
+
+    @staticmethod
+    def line(text, x0, y0, x1, y1):
+        return {"text": text, "score": 1.0, "box": [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]}
+
+    def scan_pdf(self, name):
+        pdf = self.root / f"{name}.pdf"
+        with fitz.open() as doc:
+            doc.new_page().insert_image(fitz.Rect(0, 0, 595, 842), stream=scan_raster(["第一行", "第二行"]))
+            doc.save(pdf)
+        return pdf
+
+    def test_only_detected_boxes_without_a_line_are_unread(self):
+        lines = [self.line("first", 10, 10, 200, 40), self.line("third", 10, 110, 200, 140)]
+        dropped = [[12, 60], [190, 60], [190, 90], [12, 90]]
+        speck = [[300, 300], [305, 300], [305, 304], [300, 304]]
+        found = [lines[0]["box"], dropped, lines[1]["box"], speck]
+        self.assertEqual(ocr_to_md.unread_boxes(found, lines), [dropped])
+        self.assertEqual(ocr_to_md.unread_boxes([], lines), [])
+        self.assertEqual(ocr_to_md.unread_boxes([dropped], []), [dropped])
+
+    def test_skewed_neighbours_do_not_hide_an_unread_line(self):
+        # Boxes the detector drew on a three-line page turned 12 degrees (review case skew2.py):
+        # the middle line's centre (436, 343) lies inside the upright rectangles of both neighbours.
+        first = self.line("FIRST LINE", 0, 0, 1, 1)
+        first["box"] = [[70, 332], [770, 184], [779, 223], [78, 371]]
+        third = self.line("THIRD LINE", 0, 0, 1, 1)
+        third["box"] = [[99, 467], [810, 317], [819, 359], [108, 510]]
+        middle = [[82, 395], [780, 246], [790, 291], [92, 440]]
+        found = [first["box"], middle, third["box"]]
+        self.assertEqual(ocr_to_md.unread_boxes(found, [first, third]), [middle])
+        nudged = [[x + 1.5, y - 1] for x, y in third["box"]]  # rounding still counts as the same line
+        self.assertEqual(ocr_to_md.unread_boxes([nudged], [third]), [])
+
+    def inline_picture_pdf(self, name):
+        """A text page whose picture is an inline image (BI ... EI), so get_images() lists nothing."""
+        import io
+        from PIL import Image
+        pdf = self.root / f"{name}.pdf"
+        pic = Image.open(io.BytesIO(scan_raster(["樣本數 280 人"], (600, 300)))).convert("L").resize((600, 300))
+        with fitz.open() as doc:
+            page = doc.new_page()
+            page.insert_textbox(fitz.Rect(72, 60, 520, 200), PARAGRAPH, fontname="china-t", fontsize=14)
+            stream = (b"q 448 0 0 220 72 362 cm BI /W 600 /H 300 /BPC 8 /CS /G /F /AHx ID\n"
+                      + pic.tobytes().hex().encode() + b">\nEI Q\n")
+            extra = doc.get_new_xref()
+            doc.update_object(extra, "<<>>")
+            doc.update_stream(extra, stream)
+            parts = " ".join(f"{c} 0 R" for c in page.get_contents())
+            doc.xref_set_key(page.xref, "Contents", f"[{parts} {extra} 0 R]")
+            doc.save(pdf)
+        with fitz.open(pdf) as doc:
+            self.assertEqual(doc[0].get_images(), [])
+            self.assertEqual(len(doc[0].get_image_info()), 1)
+        return pdf
+
+    def test_inline_picture_page_is_never_locked_as_plain_text(self):
+        for engine in (HoleEngine("樣本數 280 人", top=0.2), RecordingEngine("樣本數 280 人", top=0.2)):
+            with self.subTest(engine=type(engine).__name__):
+                _, manifest, ok = self.convert(self.inline_picture_pdf(type(engine).__name__), engine)
+                self.assertTrue(ok)
+                record = json.loads(manifest.read_text())["page_results"][0]
+                self.assertEqual(record["method"], "mixed")
+                self.assertEqual(record["status"], "需看圖")
+                self.assertFalse(record["locked"])
+
+    def test_gap_inside_a_line_is_flagged(self):
+        page = [self.line(f"ITEM {i} PAID 1,000 WON", 10, 10 + 50 * i, 400, 40 + 50 * i) for i in range(5)]
+        page[2]["text"] = "TOTAL  1,000 WON"
+        status, flags, _ = ocr_to_md.suspicious(page, None, 1000, 400)
+        self.assertEqual(status, "請檢查")
+        self.assertEqual([(f["line"], f["reasons"]) for f in flags], [(3, ["gap-in-line"])])
+        for text in ("TOTAL 1,000 WON", "合計：1,234 元", "• First bullet (n = 280)"):
+            self.assertEqual(ocr_to_md.suspicious([self.line(text, 10, 10, 400, 40)], None, 1000, 400)[0], "未見疑點")
+        # A word lost at either end leaves one space there (review case t_e2e_lead.py).
+        for text in (" TOTAL 21,000 WON", "TOTAL 21,000 WON ", " TOTAL 1,000 "):
+            status, flags, _ = ocr_to_md.suspicious([self.line(text, 10, 10, 400, 40)], None, 1000, 400)
+            self.assertEqual((status, flags[0]["reasons"]), ("請檢查", ["gap-in-line"]), text)
+        _, manifest, ok = self.convert(self.scan_pdf("gap"), RecordingEngine("TOTAL  1,000 WON"))
+        record = json.loads(manifest.read_text())["page_results"][0]
+        self.assertNotEqual(record["status"], "未見疑點")
+        self.assertFalse(record["locked"])
+        self.assertIn("「TOTAL  1,000 WON」有空缺", (manifest.parent / "報告.txt").read_text(encoding="utf-8"))
+
+    def test_gap_note_names_the_line_even_after_native_lines(self):
+        # Review case t_linenum.py: a kept native header shifts OCR line numbers in the body.
+        class ThreeRows:
+            def recognize(self, image):
+                w, h = image.size
+                rows = (("ITEM ONE PAID 1,000 WON", .3), ("TOTAL  1,000 WON", .4), ("ITEM TWO PAID 2,000 WON", .5))
+                return [{"text": t, "score": 1.0, "box": [[w * .1, h * y], [w * .7, h * y],
+                                                           [w * .7, h * y + 20], [w * .1, h * y + 20]]}
+                        for t, y in rows]
+        pdf = self.root / "header.pdf"
+        with fitz.open() as src:
+            src.new_page().insert_text((72, 400), "scan body", fontsize=20)
+            raster = src[0].get_pixmap(matrix=fitz.Matrix(2, 2)).tobytes("png")
+        with fitz.open() as doc:
+            page = doc.new_page()
+            page.insert_image(page.rect, stream=raster)
+            page.insert_text((72, 40), "Page 7 Header")
+            doc.save(pdf)
+        md, manifest, _ = self.convert(pdf, ThreeRows())
+        report = (manifest.parent / "報告.txt").read_text(encoding="utf-8")
+        self.assertIn("「TOTAL  1,000 WON」有空缺", report)
+        self.assertNotIn("第 2 行", report)
+        self.assertIn("TOTAL  1,000 WON", md.read_text(encoding="utf-8"))
+
+    def test_blurred_picture_on_a_mixed_page_is_not_put_down_to_language(self):
+        # Review case t_mixed_advice.py: chart pictures read at 0.62 plus one unread box each.
+        class BlurryChart(HoleEngine):
+            def recognize(self, image):
+                w, h = image.size
+                return [{"text": t, "score": 0.62, "box": [[w * .1, h * y], [w * .6, h * y],
+                                                            [w * .6, h * y + 12], [w * .1, h * y + 12]]}
+                        for t, y in (("Sa1es 2O26", .2), ("Q3 rn1x", .5))]
+        pdf = self.root / "deck.pdf"
+        with fitz.open() as doc:
+            for _ in range(3):
+                page = doc.new_page()
+                page.insert_textbox(fitz.Rect(72, 60, 520, 200), "Born-digital page with a chart below. " * 3, fontsize=12)
+                page.insert_image(fitz.Rect(72, 260, 520, 480), stream=scan_raster(["chart"], (600, 300)))
+            doc.save(pdf)
+        _, manifest, _ = self.convert(pdf, BlurryChart())
+        signals = json.loads(manifest.read_text())["page_results"][0]["signals"]
+        self.assertEqual((signals["flagged_ratio"], signals["unclear_ratio"]), (1.0, 1.0))
+        self.assertNotIn("重掃沒有幫助", (manifest.parent / "報告.txt").read_text(encoding="utf-8"))
+
+    def test_failed_page_keeps_no_unread_hints(self):
+        with patch.object(ocr_to_md, "interleave", side_effect=RuntimeError("simulated")):
+            _, manifest, ok = self.convert(self.scan_pdf("broken"), HoleEngine())
+        self.assertFalse(ok)
+        record = json.loads(manifest.read_text())["page_results"][0]
+        self.assertEqual(record["status"], "失敗")
+        self.assertNotIn("unread_boxes", record)
+        self.assertNotIn("unread_regions", record["signals"])
+
+    def test_detector_pass_does_not_leave_recognition_switched_off(self):
+        import types
+        from PIL import Image
+
+        class Sticky:
+            """Keeps call-time switches between calls, as RapidOCR 3.10.1 does."""
+
+            def __init__(self):
+                self.switches = {"use_det": True, "use_cls": True, "use_rec": True}
+                self.calls = []
+
+            def __call__(self, image, **switches):
+                self.switches.update(switches)
+                self.calls.append(dict(self.switches))
+                box = [[10, 60], [190, 60], [190, 90], [10, 90]]
+                if not self.switches["use_rec"]:
+                    return types.SimpleNamespace(boxes=[box, [[10, 5], [90, 5], [90, 30], [10, 30]]])
+                return types.SimpleNamespace(boxes=[box], txts=("read",), scores=(0.99,))
+
+        engine = ocr_to_md.Engine.__new__(ocr_to_md.Engine)
+        engine.engine = Sticky()
+        image = Image.new("RGB", (200, 100), "white")
+        lines = engine.recognize(image)
+        self.assertEqual(len(engine.unread_regions(image, lines)), 1)
+        self.assertEqual([x["text"] for x in engine.recognize(image)], ["read"])
+        self.assertEqual([c["use_rec"] for c in engine.engine.calls], [True, False, True])
+
+    def test_page_with_an_unread_line_needs_the_picture(self):
+        _, manifest, ok = self.convert(self.scan_pdf("plain"), RecordingEngine())
+        self.assertEqual(json.loads(manifest.read_text())["page_results"][0]["status"], "未見疑點")
+        _, manifest, ok = self.convert(self.scan_pdf("hole"), HoleEngine())
+        self.assertTrue(ok)
+        record = json.loads(manifest.read_text())["page_results"][0]
+        self.assertEqual(record["status"], "需看圖")
+        self.assertFalse(record["locked"])
+        self.assertEqual(record["signals"]["unread_regions"], 1)
+        self.assertEqual(len(record["unread_boxes"]), 1)
+        report = (manifest.parent / "報告.txt").read_text(encoding="utf-8")
+        self.assertIn("沒有讀出字", report)
+
+    def test_unread_line_inside_a_picture_is_placed_on_the_page(self):
+        pdf = self.root / "mixed.pdf"
+        with fitz.open() as doc:
+            page = doc.new_page()
+            page.insert_textbox(fitz.Rect(72, 60, 520, 200), PARAGRAPH, fontname="china-t", fontsize=14)
+            page.insert_image(fitz.Rect(72, 260, 520, 480), stream=scan_raster(["樣本數 280 人"], (600, 300)))
+            doc.save(pdf)
+            scale = 800 / page.rect.height
+        _, manifest, ok = self.convert(pdf, HoleEngine("樣本數 280 人", top=0.2))
+        self.assertTrue(ok)
+        record = json.loads(manifest.read_text())["page_results"][0]
+        self.assertEqual(record["method"], "mixed")
+        self.assertEqual(record["signals"]["unread_regions"], 1)
+        y = record["unread_boxes"][0][0][1]
+        self.assertTrue(260 * scale - 2 <= y <= 480 * scale, y)  # page pixels, not the cut-out's
+
+    def test_whole_run_unread_names_the_language_limit(self):
+        class OnlyHoles(HoleEngine):
+            def recognize(self, image):
+                return []
+
+        _, manifest, ok = self.convert(self.scan_pdf("korean"), OnlyHoles())
+        self.assertFalse(ok)
+        self.assertIn("模型不支援的文字", json.loads(manifest.read_text())["error"])
+
+    def test_real_engine_reports_a_line_it_cannot_read(self):
+        from PIL import Image, ImageDraw, ImageFont
+        font = Path("/System/Library/Fonts/AppleSDGothicNeo.ttc")
+        available, _ = ocr_to_md.engine_available()
+        if not available or not font.is_file() or not any(ocr_to_md.model_dir().glob("*.onnx")):
+            self.skipTest("needs rapidocr, its cached models and a Hangul font")
+        image = Image.new("RGB", (1200, 330), "white")
+        draw = ImageDraw.Draw(image)
+        latin = ImageFont.load_default(size=44)
+        draw.text((60, 50), "FIRST LINE ALPHA 1001", fill="black", font=latin)
+        draw.text((60, 140), "안녕하세요 반갑습니다", fill="black", font=ImageFont.truetype(str(font), 44))
+        draw.text((60, 230), "THIRD LINE CHARLIE 3003", fill="black", font=latin)
+        engine = ocr_to_md.Engine()
+        lines = engine.recognize(image)
+        unread = engine.unread_regions(image, lines)
+        hangul = any("\uac00" <= c <= "\ud7a3" for x in lines for c in x["text"])
+        # Either the model reads Hangul by now, or the dropped line is reported.
+        self.assertTrue(hangul or unread, [x["text"] for x in lines])
+        self.assertTrue(any("1001" in x["text"] for x in lines))
+        self.assertTrue(any("3003" in x["text"] for x in engine.recognize(image)))
 
 
 if __name__ == "__main__":

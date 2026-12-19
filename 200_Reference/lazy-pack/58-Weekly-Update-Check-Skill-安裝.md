@@ -82,8 +82,8 @@ name: weekly-update-check
 description: "觸發：每週更新、更新所有工具、檢查 CLI 或 App 有沒有新版、設定每週自動更新。先 dry-run 再安裝。"
 metadata:
   short-description: 每週更新 Homebrew、npm、uv 與自訂工具並驗證回報
-  version: "0.6.2"
-  last-updated: "2026-12-19"
+  version: "0.6.3"
+  last-updated: "2026-12-20"
 ---
 
 # 每週更新檢查（weekly-update-check）
@@ -149,7 +149,7 @@ metadata:
 Agent 讀完報告後要做的事：
 
 1. 列出這次實際升級了什麼，分成 Homebrew、npm、uv／Python、自訂安裝器四區，寫出版本由多少變成多少（Homebrew、npm、uv 工具看報告；uv Python 與自訂安裝器看 `.uv.log`、`.installers.log`）。
-2. 報告〈跨大版本〉一節列的每一項（標「這次沒有升級」的除外；標「無法確認」的先看 `.brew.log`／`.uv.log` 確認裝上了沒），到上游的 CHANGELOG 或 release notes 找不相容變更（最低 Node／Python 需求、指令或參數改名、預設路徑或行為改變、安全修補），判斷會不會影響本機設定或文件。自訂安裝器升級的套件不在這一節，從 `.installers.log` 自己找第一個數字變了的。
+2. 報告〈跨大版本〉一節列的每一項（標「這次沒有升級」的除外；標「無法確認」的先看 `.brew.log`／`.uv.log` 確認裝上了沒），到上游的 CHANGELOG 或 release notes 找不相容變更（最低 Node／Python 需求、指令或參數改名、預設路徑或行為改變、安全修補），判斷會不會影響本機設定或文件。自訂安裝器升級的套件不在這一節，從 `.installers.log` 自己找第一個數字變了的。同一輪 Homebrew 升了 `node` 時，這一節的 npm 大版本跳動多半是 node 內附的舊版 npm 蓋回 `/opt/homebrew/bin/npm`、接著 npm 步驟又升回來：先比對上一份報告〈現在的版本〉的 npm，新版號已經是上次的版號就寫「上週已讀過」，不用重讀。
 3. 失敗與警告逐條說明原因與建議；npm 報告「安裝腳本仍被擋」時，確認套件可信後才建議加進 `NPM_ALLOW_SCRIPTS`。Claude MCP 那行的「其他狀態」：本機設定的伺服器（名稱不以 `claude.ai` 開頭）沒連上算警告；`claude.ai` 連接器沒連上只列出來，有些是使用者刻意不登入的，不要自己去登入。
 4. 「其他工具的版本（只回報）」區：✅ 已是最新、🆕 有新版（不算警告）、⚠️ 查不到版本（算警告；指令出錯，例如 traceback 或沒定義的變數，也算這一類，不會寫成 🆕）。🆕 照設定檔標籤寫的方式處理；標籤寫「只回報」的工具列給使用者決定，不要自己升級，這類工具通常是刻意釘版，或改版會改變輸出（例如轉錄引擎）。
 5. 需要改文件、skill 或設定時，預設只列待辦、不自動改；排程的提示詞明確授權直接修改的範圍（例如設定檔的 `NPM_ALLOW_SCRIPTS`），照提示詞做完並回報。

@@ -1316,8 +1316,13 @@ Inside the draft folder, produce or prepare:
   stretching, noted in the asset map); cropping photos or people still needs a
   separate yes. For a live-action Type 04, one yes in the shooting checklist
   covers punch-ins, moving the frame and background removal on the user's own
-  footage for the whole film; when the footage is already recorded, ask for
-  that yes in the first round.
+  footage for the whole film, because that question names all three; when the
+  footage is already recorded, ask for that yes in the first round. A standing
+  consent from the user's settings or memory covers only what it names
+  (usually punch-ins and moving the frame): background removal, other people's
+  faces, minors and footage the user did not shoot still need this film's yes
+  (`references/type-defaults.md`〈真人出鏡版〉; `video-spec-builder`
+  `references/components-catalog.md`, standing-consent rule).
 - Type 04、Type 05：不編造評價、成果、購買人數或產品功能，傳達知識時也不編造數據或
   引用；不放無關或冒充真實的圖庫畫面、假介面（風格檔允許的情境空景可以用，但
   不能當證據）；缺證據時提出可以實際拍或錄的替代畫面。

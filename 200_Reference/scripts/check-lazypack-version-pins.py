@@ -30,7 +30,19 @@ Deliberate exceptions (decided by the user, see AGENTS.md):
     ("r161 起拿掉", "dropped in", "removed in" ...) within CEILING_WINDOW lines
   - upstream review provenance (commit hashes recorded as "已讀來源／驗證
     commit", upstream reference versions of embedded snapshots)
+
+Outside the rule's scope (neither an installer fetch nor a statement of the
+current version, so not one of AGENTS.md's exceptions):
   - a skill's own semver metadata, license text, example parameters
+  - versions inside a test file named as one (`*.test.mjs`, `*.spec.ts`,
+    `test_*.py`, `*_test.py`): fixtures a test feeds in, never run to install.
+    A helper that merely sits in a `tests/` folder gets no pass.
+  - a digest that is also the file name of a media or font file in a URL on a
+    nearby line (`.../<sha256>.webp`): it names that exact asset in the
+    manifest the skill was written for (agent-wrapped `assets/hosted.json`).
+    Archives, scripts and binaries named by digest get no pass, nor does a
+    URL that goes on past the asset name (`.../<sha256>.png/../x.sh`).
+    (These two added 2026-12-20.)
 
 Usage: python3 check-lazypack-version-pins.py [--root LAZYPACK_DIR] [--show-allowed]
 """
@@ -78,6 +90,28 @@ CEILING_REASON = re.compile(
     r"|(?:dropped|removed)\s+(?:in|from|since)\s+(?:r|v)?\d", re.I)
 CEILING_WINDOW = 8
 
+# An embedded file starts with `cat > "<path>" <<'DELIM'` and ends at the line `DELIM`.
+EMBED_START = re.compile(r"""^cat\s+>\s+"([^"]+)"\s+<<\s*'([A-Za-z0-9_]+)'\s*$""")
+TEST_FILE = re.compile(r"(?:^|/)(?:test_[^/]*\.py|[^/]*_test\.py|[^/]*\.(?:test|spec)\.[cm]?[jt]sx?)$")
+ASSET_SUFFIXES = r"(?:webp|png|jpe?g|gif|avif|svg|mp3|m4a|aac|wav|ogg|opus|flac|mp4|webm|mov|woff2?|ttf|otf)"
+DIGEST = re.compile(r"\b[0-9a-f]{64}\b")
+ADDRESSED_WINDOW = 3
+
+
+def content_addressed(lines: list[str], idx: int) -> bool:
+    """True when every digest on the line is also a file name in a URL within ADDRESSED_WINDOW lines."""
+    digests = DIGEST.findall(lines[idx])
+    if not digests:
+        return False
+    lo, hi = max(0, idx - ADDRESSED_WINDOW), min(len(lines), idx + ADDRESSED_WINDOW + 1)
+    near = "\n".join(lines[k] for k in range(lo, hi) if k != idx)
+    return all(re.search(r"https?://[^\s\"']*/" + d + r"\." + ASSET_SUFFIXES + r"(?![\w./])", near) for d in digests)
+
+
+def test_fixture(rel: str, embedded: str | None) -> bool:
+    """True for a line inside a test file, scanned directly (path relative to the scan root) or embedded."""
+    return bool(TEST_FILE.search(embedded if embedded else rel))
+
 
 def ceiling_allowed(name: str, lines: list[str], idx: int) -> bool:
     if name not in CEILING_RULES or not CEILING.search(lines[idx]):
@@ -92,17 +126,33 @@ def scan(root: Path, show_allowed: bool) -> int:
     for path in files:
         text = path.read_text(encoding="utf-8", errors="replace")
         lines = text.splitlines()
+        rel = path.relative_to(root).as_posix()
+        embedded, delim, opened = None, None, 0
         for lineno, line in enumerate(lines, 1):
+            if delim is not None and line == delim:
+                embedded, delim = None, None
+                continue
+            # Embedded files may hold their own `cat > ... <<'X'` lines, so a start only counts outside one;
+            # an end line that was lost or altered leaves the file open and is reported at the end.
+            start = EMBED_START.match(line) if delim is None else None
+            if start:
+                embedded, delim, opened = start.group(1), start.group(2), lineno
+                continue
             for name, pattern in RULES:
                 if not pattern.search(line):
                     continue
-                allowed = bool(ALLOW.search(line)) or ceiling_allowed(name, lines, lineno - 1)
+                allowed = (bool(ALLOW.search(line)) or ceiling_allowed(name, lines, lineno - 1)
+                           or test_fixture(rel, embedded)
+                           or (name == "hardcoded-digest" and content_addressed(lines, lineno - 1)))
                 if allowed and not show_allowed:
                     continue
                 tag = "ALLOWED" if allowed else "PIN"
                 if not allowed:
                     findings += 1
-                print(f"{tag:7} {name:24} {path.relative_to(root)}:{lineno}: {line.strip()[:160]}")
+                print(f"{tag:7} {name:24} {rel}:{lineno}: {line.strip()[:160]}")
+        if delim is not None:
+            findings += 1
+            print(f"PIN     unclosed-embed           {rel}:{opened}: {embedded} has no end line `{delim}`")
     print(f"summary: {findings} version pin(s) in {root}")
     return 1 if findings else 0
 

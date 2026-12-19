@@ -311,6 +311,8 @@ SECTIONS = {
     "26-HyperFrames-Skill-安裝.md": [
         "video-tool-evaluation", "hyperframes", "hyperframes-cli", "hyperframes-registry",
         "remotion-to-hyperframes",
+        # 2026-12-20: upstream's on-demand community skill, adapted (no events beacon, shared launcher).
+        "agent-wrapped",
     ],
     "27-Video-Spec-Builder-Skill-安裝.md": [
         "video-tool-evaluation", "video-spec-builder",

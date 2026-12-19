@@ -2,13 +2,14 @@
 
 ## Current state
 
+- 12-20 04:38～06:25 週日每週更新＋vendor／extra 上游核對（Claude 排程，Mac mini）：`--apply` 失敗 0、警告 3（見 Next action）；跨大版本 6 項（firebase-tools 16、npm 12、uv 0.14、mcpvault 0.19、gemini-cli 0.74、nlm 0.20.3）都沒影響本機設定，firebase 16 唯讀查專案成功。新收全域技能 `agent-wrapped`（HyperFrames 社群技能，個人 AI 年度回顧片，LazyPack 26）；HyperFrames 四技能照上游整合；`code-animation-video` 0.10.8（算圖略過專案外檔案時失敗）；`doc-to-md` 1.10.4（讀不出字的外文行標出，`~/.codex/doc-to-md/` 已重新部署）；`speak-human-tw`、`video-creation-automation`、`weekly-update-check` 0.6.3 文件修正；LazyPack 07、08 與版本檢查器。兩輪獨立審查、全新驗收與複驗都修完。經過見 `knowledge/upstream-sources.md`〈2026-12-20〉與駕駛艙 12-20 那則。
 - 12-19 晚上 20:00～21:25（Claude，MacBook Air）：素材庫四組金鑰已由 Arry 搬到這台（記在下面 MacBook Air 那則）。這台補做完 deid matcher 兩處（Claude 加 `mcp__.*`、AntiGravity 加 `call_mcp_tool|read_resource`，MCP 讀假的還原版實測被擋）與 `apply-agent-guardrails.py --apply`；Arry 在 Codex `/hooks` 信任、重開 AntiGravity 後 `GUARDRAILS_RESULT=ok`。repo 的 git 索引兩度落後：20:05 只剩 17:23 的 `index.lock`，用 guard 修回；21:14 雲端硬碟把 Mac mini 提交後的索引存成 `.git/index 3`，用 `git read-tree HEAD` 重建，兩個副本移到 `$AGENT_DATA_HOME/git-lock-quarantine/20261219-211405/`。21:25 補上 guard 缺口：`startup-sync/scripts/git_index_guard.py` 也認得 `X N`（內容不同照舊判 broken），`FETCH_HEAD` 的副本一律移到隔離區；新測試 15 個在舊版全失敗、改完兩種 Python 各 54 個全過，LazyPack 10 重嵌。其他 repo 的 `FETCH_HEAD 2`（5 個）與 readmoo 的 `index 2` 會在各自開工時由 guard 移走。
 - 12-19 Mac mini 這一串對話（Claude，06:07 週六 selfcheck 起到 22:55 收工；經過見駕駛艙 12-19 各則與 `knowledge/upstream-sources.md` 12-19 各節）。現在的狀態：
   - 危險指令 hook：Claude 與 Codex 的第二層 hook 都管清空檔案、`git clean` 與改寫歷史；檢查模式多一行 `CODEX hook trust:`，照 Codex 原始碼的算法讀 `config.toml` 的信任紀錄，沒信任就算失敗。兩台都已信任，Mac mini 用 `codex exec` 在拋棄式 repo 實測有擋。
   - deid 技能 0.8.4：一批檔案共用對照表、多種電話與證號寫法、讀檔 hook 涵蓋 Claude 與 AntiGravity 的 MCP（兩台都已套用、AntiGravity 已重開）；`~/.deid` 已重裝。同一張表名冊的修正試做後退回（見 Next action）。
   - 聽寫：`--speakers auto` 數不出人數時停下、不上傳（audio-to-md、video-processing-automation）。
   - 其他技能：voice-reply 0.7.8、weekly-update-check 0.6.2、waki-brain、media-asset-kit、HyperFrames 三個技能、report-page 0.3.4、video-tool-evaluation 0.4.1；LazyPack 版本檢查補 `npm pack` 等寫法並有測試。
-  - LazyPack：這串對話改過的 Item 都已重嵌；09、30、53 與 `core-rules.md` 的知識內嵌是另一個對話的未提交修改（見 Next action）。
+  - LazyPack：這串對話改過的 Item 都已重嵌；09、30、53 與 `core-rules.md` 的知識內嵌由另一個對話提交（`c52f898`，12-20 確認 `0 to change`）。
   - Drive 上的 git：今晚兩台同時用同一個 repo 跑 git，`.git` 三度出現雲端硬碟複本（`index 3.lock`、`index (1)`、`index 2`、`refs/heads/main.lock`），都移到 `$AGENT_DATA_HOME/git-lock-quarantine/`，現在 `GIT_LOCK ok`、`GIT_INDEX ok`。兩台不要同時在同一個 repo 跑 git。
 - 週一 mathruffian 上游（12-14 06:01–08:25，Claude 排程，Mac mini）：`math-classroom-kit` 30 個新 commit 已整合（baseline `0323847`），其餘 53 個沒更新；8 個單位深度核對 A 10、B 62 全修，改了 voice-reply 0.7.3、video-processing-automation 1.1.4、code-animation-video 0.10.4、math-concept-page 0.6.2、math-practice-kit 0.7.3、錯題四步流程；Playwright 升級後缺對應瀏覽器的根因修在 `verify_python_tools.py`（STALE）與每週更新設定。LazyPack 29、34、37、51、61、62 已重嵌、兩個 Obsidian 鏡像一致。排程當時 `commit_gate.py` 只收 PRIVATE、擋下提交；12-14 晚上 Arry 決定閘門接受這個 repo 是 Public：`upstream-refresh` 0.4.1 的閘門加 `--allow-public`（預設仍只收 PRIVATE，其他 repo 變 Public 要停下來問），步驟 11 與五個排程檔同步改，之後才提交。straight-a 題庫白名單 `50bd049` 已推送。細節：`knowledge/upstream-sources.md`〈2026-12-14 週一 mathruffian 群組〉。
 - 12-14 晚上～12-15 凌晨（Claude，Mac mini，Arry 指示「處理 voice-reply 卡住問題，並把今日所有高中低問題全部修復」）：當天報告留下的問題全部修完——voice-reply 0.7.4（播放與串流不再卡住事件迴圈、全部有逾時，Ctrl+C 記成使用者取消並以 130 結束，只停自己啟動的程序，`--out` 先寫暫存再搬）、video-processing-automation 1.1.5（`--check` 檢查轉接指令、新增 `shift_srt.py` 與 `validate_srt.py --intro`、Groq key 格式收緊）、video-creation-automation 補字幕對片檢查、code-animation-video 0.10.5（派工範本改寫到和上游重疊 0）、hyperframes 補子組合媒體起點說明、math-practice-kit 0.7.4（SymPy 讀錯的字母給合併 WARN、抽題退路、chain-match 拖曳、`check_game.py --strict`）。每個改過程式的技能都經過兩到三輪全新審查，再由全新 Agent 驗收；LazyPack 26、29、30、37、51、62 重嵌。細節：`knowledge/upstream-sources.md`〈2026-12-14 晚上：修完當天所有問題〉。
@@ -67,7 +68,18 @@
 
 ## Next action
 
-- **12-19 還開著、要 Arry 本人的**：① ChatGPT App 打開 Codex 的 waki 排程看一眼，確認讀到 12-19 中午改的 `automation.toml`（備份 `codex_symlink/backups/schedule-prompts.bak.20261219-121635/`）。② 每週更新後每次多留一份舊的 uv Python 修補版，要不要自動清等 Arry 想到再說。③（選做）future-coach 只寫在 Skill 裡的個人細節要不要搬進記憶檔。略過、要你本人或真實素材才能驗的 8 項測試在 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
+- **12-20 週日每週更新要 Arry 本人的**：① 在桌面跑一次 `nlm login --check`，鑰匙圈視窗輸入 Mac 密碼按「永遠允許」（uv 0.14 原地重裝了 Python 3.12.16，nlm 用的 Python 換了）。② Edge-TTS 男聲 `zh-TW-YunJheNeural` 從 12-19 起每次都被微軟端斷線（女聲正常），男聲回覆會落到 Apple 神經語音或 `say`；這輪不動路由，下週仍失敗就請你回一句「男聲改用 X」或「維持」。③ 略過 2 項要真實素材才能驗的測試，已加進 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
+- **12-20 已自動決定**（要改請說，下一輪不重問）：
+  - 收 HyperFrames 社群技能 `agent-wrapped` 成全域技能（另一個選項：不收，只列在 `video-tool-evaluation`）；不加必評 route（加了舊評估檔會過不了）。
+  - agent-wrapped：點名哪個 App 或原版外觀就算〈個人風格優先序〉第 ① 順位、沒點名先問（另一個選項：在 core-rules 的「不適用」清單加 agent-wrapped，要你同意）；主題沒有的中文字型照第 ② 順位用個人風格檔的內文字型；在專案裡做時成品放 `100_Todo/projects/`，不在專案才放 `~/Movies/Agent-Wrapped/`（另一個選項：一律放 Movies）；`sdk-` 開頭的對話與非 human 訊息不算提示；Codex 資料庫沒開著時用 `immutable=1`、只剩 `-wal` 時 256 MB 以下先複製到暫存讀（另一個選項：一律就地讀，會留邊檔）；`--source` 指到 `~/.claude` 時請改指 `projects`，不自動往下讀。
+  - HyperFrames：不收上游 `skills/.claude-plugin/plugin.json`（會改 launcher 的釘版）；usage 同意只在你點名看用量時問；`cloud.md` 保留上游「200 MB」原句另加本機註記（實際 2 GiB）。
+  - code-animation-video：`hf render`、`make_pilot.py` 看到略過專案外檔案（含「引用沒能全部檢查」）就以 3 結束並把成片改名 `.incomplete`（另一個選項：只警告）；包裝不放行 `--include-outside-files`。
+  - doc-to-md：讀不出字的外文只標出、不加 `--lang` 換模型；混合頁一律需看圖；行首尾或行中有空缺標 `gap-in-line`，信心高時最多「請檢查」（項目符號清單也可能被標）；網址拒收、不代下載；`file://其他主機` 拒收。
+  - LazyPack 版本檢查：檔名型測試檔裡的範例版本、媒體與字型的內容定址雜湊算「不在規則範圍」，不改 `AGENTS.md` 的「例外只有五類」（另一個選項：在 AGENTS.md 補一行指向檢查程式的說明）；舊有限制：用 Python 串列寫的 `pip install` 仍抓不到。
+  - weekly-update-check 0.6.3：同一輪 node 有升級時，npm 大版本跳動只比對上一份報告，不重讀說明。
+  - video-creation-automation：常設同意只涵蓋它講到的（通常是推近與移位），去背、別人的臉、未成年人仍要本片同意，和 video-spec-builder 對齊（12-19 那則「給另一個對話」已處理）。
+  - speak-human-tw：未改改寫規則，不跑 42 條評測。
+- **12-19 還開著、要 Arry 本人的**：① ChatGPT App 打開 Codex 的 waki 排程看一眼，確認讀到 12-19 中午改的 `automation.toml`（備份 `codex_symlink/backups/schedule-prompts.bak.20261219-121635/`）。② 每週更新後每次多留一份舊的 uv Python 修補版，要不要自動清等 Arry 想到再說（12-20 這輪 uv 0.14 原地重裝同版號，沒有多留）。③（選做）future-coach 只寫在 Skill 裡的個人細節要不要搬進記憶檔。略過、要你本人或真實素材才能驗的 8 項測試在 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
 - **12-19 selfcheck 已自動決定**（要改請說，下一輪不重問）：weekly-update-check 維持 `--greedy`、`:latest` 的 cask 報告寫「已重新安裝」（另一個選項：改 `--greedy-auto-updates`）；`--apply` 沒有設定檔就拒跑、設定檔不能改 `MODE`／`QUICK`／`IFS`；整批升級失敗才重查落後清單；說話者門檻改成每人 ≥ max(1 秒, min(總時間×3%, 30 秒))（另一個選項：原本的 10 秒且 3%）；探測失敗（含代碼 7、0 人）一律停下；MacWhisper 有 `--no-speakers` 就帶上、`MACWHISPER_DISABLE=1` 可整個停用；router 被停時把訊號轉給引擎本身、引擎留在 router 的程序群組；deid 的 `find` 往下走 8 層／2 萬個項目、超過就擋，hook 3 秒時間預算超過就擋，Office 圖片算「沒檢查」（結束碼 3）；waki-brain 匯入暫存放在 `{{SYNC_ROOT}}/.waki-brain-import-*`、`recovered-*` 備份不參與輪替、改檔名接著真正任務的句子不自動路由；media-asset-kit Ming 換字照上游「拼音含聲調逐字相同」才算念對、vc_swap 一律在 vcswap venv 以 `-I` 執行、付費上游工具（img25、sd25_shot、kie_suno、suno_replace）一律擋；`vt_upscale.swift` 維持舊 API（新 API 只有 macOS 27）。
 - **12-19 上午後續修正已自動決定**（要改請說，下一輪不重問）：
   - deid `requirements-ner.txt` 加 `tokenizers<1` 相容上限。原因是 1.0 拿掉了 `Tokenizer.encode` 與字元位置；1.0 以前照樣自動升最新版，比照 AGENTS.md 的相容上限例外，版本寫死檢查是 0。另一個選項：改寫 `detect_ner.py` 的位置對應，就不需要上限。
@@ -97,8 +109,6 @@
   - 版本檢查：「相容上限」只放行套件下載與 release 網址，而且前後 8 行內要寫出哪一版起拿掉；LazyPack 其他 Item 裡「以 CLI x.y.z 確認」的查證紀錄（21 行）屬審查紀錄例外，不加全域規則。
   - HyperFrames 說明裡的 `add` 範例一律帶 `--no-clipboard`；`catalog --human-friendly` 安裝時一定寫剪貼簿、沒有選項能關，已註明。
 - **下輪接著做（Agent 可做，選做）**：deid 同一張表的姓名欄名冊（編號 `12`、「已離職」被拿去換分數與備註）。12-19 晚上 Arry 指示做，試了一版、全新代理驗收四輪：前三輪找到的漏遮都修了，第四輪仍有兩類「新版才漏」（畢業、國中這類可能是名字的詞被原樣保留；學號用 `·`、`–` 分隔時認不出），依停止規則退回、沒發布，`~/.deid` 與技能都沒動。進度、九類必測寫法與下次方向在 deid_program `100_Todo/drafts/20261219-table-roster/NOTES.md`（commit `fcc0a4c`）。
-- **給另一個對話（影片技能）**：`video-creation-automation` 第 268–270 行寫「一次同意就涵蓋去背」，和 `video-spec-builder` `components-catalog.md` 的常設同意範圍（去背、別人的臉、未成年人都要另外問）相反。那份正在另一個對話修改，這輪沒動，提交前要對齊。
-- **另一個對話的未提交修改（12-19 22:58 查）**：LazyPack 09、30、53 已由另一個對話在 22:52～22:53 重新內嵌（與主版本一致、Obsidian 懶人包也一致，知識內嵌 12 個都 identical，`core-rules.md` 的名字問題已解），但還沒提交。收工時離修改不到 30 分鐘、Item 09 又含 `core-rules.md` 內嵌，照 `shutdown-sync` 第 10b 步不代為提交。那個對話結束後若還沒提交：確認 `sync-lazypack-embeds.py --dry-run` 仍是 `0 to change`，再只 add 這三個檔提交。
 - **12-16 已自動決定**（要改請說，下一輪不重問）：歷史有敏感檔名時每次推送都擋，確認過的用 `--allow-history` 放行並記進專案 `AGENTS.md`（另一個選項：只在第一次推送或改公開前擋）；抓取網址是別的 repo 時 `commit_gate.py` 擋、`before-push` 只提示（另一個選項：兩邊都擋）；官方網域的端點設定改印 `ENDPOINT_OK`、不算警告（另一個選項：照舊每次開工都問）；`make_vertical.py` 沒給 `--background` 一律印 WARN（另一個選項：看檔名猜）；直式字幕預設照三個平台共同範圍（另一個選項：加平台參數）；燒字幕、混音、切片腳本遇到輸出等於輸入時停下（另一個選項：照舊覆寫）；`apply_vocab.py` 等可能刻意寫回原檔的腳本不動。
 - **12-14 mathruffian 已自動決定**（要改請說，下一輪不重問）：
   - 已自動決定：voice-reply 播放失敗就停下並保留音檔（另一個選項：換下一個引擎重念）；`--out --play` 播放失敗仍以 0 結束（另一個選項：以 1 結束）；沒有 `--out` 時合成前先確認有播放器（另一個選項：合成後才停）；stdin 安靜 30 秒就用已收到的內容、沒內容以 2 結束（另一個選項：一直等）；短回覆播放器提早以 0 結束：12-14 晚上 Arry 指示修完，改成用位元組數估長度判斷（原本只寫明限制）。
