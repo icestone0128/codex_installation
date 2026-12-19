@@ -143,7 +143,7 @@ name: deid
 description: 觸發：去識別化、遮個資、匿名化，或要把含個資的檔案交給 AI 前。先在本機換成代號，Agent 不讀原檔。
 metadata:
   short-description: 本機去識別化：先遮個資再交給 AI
-  version: "0.8.1"
+  version: "0.8.2"
   last-updated: 2026-12-19
 ---
 
@@ -275,6 +275,7 @@ metadata:
 - 放行：deid 自己的工具（`deid_launcher.py`、`deid_restore.py --map …`、`check_residual.py`、`deid_gui.py`），以及不讀內容的檔案管理（`ls`、`open`、`trash`、`mv`、`cp`、`mkdir`、`stat`；裡面夾 `$(…)` 時照樣檢查，`cp`／`mv` 的目的地是輸出裝置時不算）。commit 訊息這類帶空白的文字、沒有重新導向或管線的 `echo`／`printf` 提到這些檔名不算讀檔。上傳乾淨版、報告或一般檔案（`curl -F f=@名單_去識別化.csv …`、`curl -d @payload.json …`）照常放行。
 - 已知限制：搜尋整個資料夾（Grep 的 path 是資料夾，glob 是 `*.csv` 這類萬用字元；`grep -r` 整個資料夾）不擋；萬用字元在中間層（`*/名單.csv`）不展開；`ls | while read f; do cat "$f"; done` 這類迴圈、`tar -C 資料夾`、`git -C 資料夾` 換了資料夾再讀、用程式拼出檔名（`open('ca'+'se.txt')`）、`cat $(ls)` 擋不到；`xargs` 只看緊接在前面的那一段；`cd -`、`cd` 到不知道值的變數之後，原檔判斷以 Agent 回報的工作目錄為準；複製成別的檔名後再讀擋不到；自己另寫一支同名的腳本（例如 `check_residual.py`）去開檔也擋不到。Claude 的註冊 matcher 是 `Read|Grep|Bash`，MCP 工具（PDF、Word、AppleScript 等）不會經過這支 hook；要擋 MCP 讀檔得把 matcher 擴大（屬 Agent 設定，請使用者本人決定，見 `references/install.md`）。反過來，`cd` 到別處後讀一個和原資料夾原檔同名的檔也會被擋、大型資料夾的 `find … | xargs grep` 可能因為超過檢查範圍被擋（寧可多擋）。輸入壞掉時一律放行（fail-open），因為擋全部會讓 Agent 完全不能工作，而這是文字規則之外的第二道防線；判斷逾時則改成擋下。
 - 被擋時 Agent 看到「deid 防護：…」的中文原因：照做，把路徑交給使用者本人，不要繞過。
+- 只在文字裡提到這些檔名、並沒有要讀那個檔時，也可能被擋（2026-12-19 實測：`git commit -m` 的訊息、`grep` 在別的檔裡搜這個檔名、`echo … >> .gitignore`、heredoc 寫文件、`git log --grep`、Python 只印出檔名）。hook 不為這些放寬（2026-12-19 使用者決定），改用不經過這種判斷的寫法：commit 訊息先用寫檔工具寫成檔，再 `git commit -F <訊息檔>`；搜尋用 Grep 工具，或只搜「還原」兩個字；文件和 `.gitignore` 用寫檔或編輯工具改。這些寫法只用在「提到檔名」；要看那個檔的內容，一律交給使用者本人。
 
 安裝與驗證步驟（三個 Agent 各自的註冊設定）見 `references/install.md`〈讀檔防護 hook〉。
 - 2026-11-29 曾試做加強版（資料夾掃描、掃描快取、複製與萬用字元檢查），獨立複審仍找到多條繞過與會讓 hook 逾時的寫法，已退回。2026-12-19 獨立審查後補上萬用字元、子殼層 `cd`、`xargs` 與資料夾清單快取；同日第二輪審查發現那一版的萬用字元每次都重新掃資料夾，大段 Markdown heredoc 在 2 萬個檔的資料夾會跑 14～35 秒、超過逾時而被放行，已改成拿快取清單比對並加上時間預算。新舊版用 1 萬 6 千多個指令、6 萬 7 千次判斷比對，舊版擋的新版全部照擋。同日後續修正補上 `curl`／`wget`／httpie 的上傳寫法，以及 Grep 的 glob 是含空白的完整檔名時被拆開而放行的漏洞：同日審查後再補 `-T` 黏在短選項裡、欄位名稱有空白、`$(pwd)`、大寫檔名：用 3 萬 3 千多個指令和四個舊版逐一比對，舊版擋、新版放行的是 0 次；一般開發指令與上傳一般檔案沒有新擋，每次仍約 0.03 秒。這支 hook 是字串比對的輔助防線，不是保證，主要防線仍是引擎與 `check_residual.py`。
@@ -282,7 +283,7 @@ metadata:
 ## 三 Agent adapter
 
 - 共用步驟：上面的指令是唯一路線，三個 Agent 都呼叫同一支 `deid_launcher.py`、`check_residual.py`（可還原流程加 `deid_restore.py`）；讀檔防護是同一支 `deid_guard_hook.py`，各 Agent 只加註冊設定。
-- Hook adapter：Claude 在 `~/.claude/settings.json` 的 `hooks.PreToolUse`（matcher `Read|Grep|Bash`）；Codex 在 `~/.codex/hooks.json` 的 `hooks.PreToolUse`（不寫 matcher，所有工具都經過），裝好後要使用者在 Codex 開 `/hooks` 信任才生效；AntiGravity 在 `~/.gemini/config/hooks.json` 的具名 hook `deid-guard`（`PreToolUse`，matcher 是讀檔與終端機工具），裝好後重開 AntiGravity。
+- Hook adapter：Claude 在 `~/.claude/settings.json` 的 `hooks.PreToolUse`（matcher `Read|Grep|Bash|mcp__.*`：讀檔、搜尋、終端機與所有 MCP 工具，2026-12-19 起加上 MCP）；Codex 在 `~/.codex/hooks.json` 的 `hooks.PreToolUse`（不寫 matcher，所有工具都經過），裝好後要使用者在 Codex 開 `/hooks` 信任才生效；AntiGravity 在 `~/.gemini/config/hooks.json` 的具名 hook `deid-guard`（`PreToolUse`，matcher 是讀檔與終端機工具），裝好後重開 AntiGravity。
 - Codex adapter：用 shell 工具執行。sandbox 需能寫入輸入檔所在資料夾與 `~/.deid/data`；不行就加 `-o` 指到可寫資料夾，或請使用者核准該次執行。
 - Claude adapter：用 Bash 工具執行；不要用 Read 開原檔。
 - AntiGravity adapter：用終端機工具執行；同樣不開原檔。
@@ -16978,14 +16979,14 @@ for fp in tests/test_*.py; do ~/.deid/venv/bin/python "$fp" | tail -1; done
 - Claude adapter：`~/.claude/settings.json` 的 `hooks.PreToolUse` 加一組：
 
   ```json
-  {"matcher": "Read|Grep|Bash",
+  {"matcher": "Read|Grep|Bash|mcp__.*",
    "hooks": [{"type": "command", "timeout": 5,
               "command": "/usr/bin/python3 \"$HOME/.claude/skills/deid/scripts/deid_guard_hook.py\" --agent claude"}]}
   ```
 
   存檔後新的工具呼叫就會生效（2026-11-29 實測同一個工作階段立即生效）。
 
-  這個 matcher 只含 `Read|Grep|Bash`：MCP 工具（例如 PDF、Word、AppleScript 的 `osascript`）不會送進 hook，所以 hook 雖然認得 `pdf_path`、`document_path`、`script` 這類參數，在 Claude 這邊目前用不到。要讓 MCP 讀檔也受檢查，得把 matcher 擴大（例如加上 `mcp__.*`）；這是 Agent 設定與安全邊界的變更，由使用者本人決定，技能不自動修改。
+  matcher 含 `mcp__.*`（2026-12-19 起，使用者決定）：PDF、Word、Obsidian、AppleScript 的 `osascript`、終端機面板、送檔與匯入這類 MCP 工具也會送進 hook，hook 照 `path`、`file_path`、`pdf_path`、`document_path`、`files`、`script`、`command` 這類參數判斷。2026-12-19 實測：MCP 讀還原版或對照表、終端機面板 `cat` 還原版、送出還原版檔案都擋；一般 MCP 呼叫（寫筆記、寄信草稿內文提到檔名、搜尋、截圖、5 MB 的頁面內容）都放行，每次約 0.03～0.08 秒；同一個工作階段改完立即生效。已經用舊 matcher `Read|Grep|Bash` 裝好的電腦，先備份 `settings.json`，再把 deid 那一組的 matcher 改成上面的寫法（只改這一組，不動其他 hook）。
 - Codex adapter：`~/.codex/hooks.json` 的 `hooks.PreToolUse` 加一組（不寫 matcher，腳本自己判斷工具種類；`apply_patch` 一律放行）：
 
   ```json
@@ -17882,9 +17883,10 @@ Usage (one script for all three agents; the input format is auto-detected):
   deid_guard_hook.py [--agent auto|claude|codex|antigravity]   < hook JSON on stdin
 
 Agent adapters:
-  claude       ~/.claude/settings.json  hooks.PreToolUse, matcher "Read|Grep|Bash";
+  claude       ~/.claude/settings.json  hooks.PreToolUse, matcher "Read|Grep|Bash|mcp__.*";
                input tool_name/tool_input; deny = hookSpecificOutput.permissionDecision
-               (MCP tools do not match this matcher, so they never reach the hook)
+               (MCP tools reach the hook since 2026-12-19; an older install with the
+               matcher "Read|Grep|Bash" leaves them unchecked)
   codex        ~/.codex/hooks.json      hooks.PreToolUse (same input/output shape as
                Claude); runs only after the user trusts it in Codex `/hooks`
   antigravity  ~/.gemini/config/hooks.json  named hook "deid-guard", PreToolUse with a

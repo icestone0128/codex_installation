@@ -2,6 +2,10 @@
 
 ## Current state
 
+- deid 讀檔防護（12-19 12:01 Arry 選「照建議」）：
+  - 誤擋不放寬：只在文字裡提到對照表、還原版檔名的指令照樣會被擋。deid 0.8.2 的說明補上替代寫法：`git commit -F <訊息檔>`、Grep 工具、寫檔／編輯工具。
+  - Claude 的 hook 加上 MCP 工具：這台 `~/.claude/settings.json` 的 matcher 改成 `Read|Grep|Bash|mcp__.*`（備份在 `codex_symlink/backups/deid-mcp-matcher.bak.20261219-120219/`）。實測同一個工作階段立即生效：MCP 讀假的還原版被擋，一般 MCP 呼叫照常。
+  - 安裝說明與 LazyPack 49 已更新。
 - 聽寫路由（12-19 11:13 Arry 選「照建議」）：`--speakers auto` 沒辦法數人數時（沒裝 WhisperX、沒有 Hugging Face token）也停下、不上傳，`--local-only` 時一樣；只有數出一位主要說話者才照一般順序。`--speakers` 預設維持 `off`，多人素材由 Agent 加 `on` 或 `auto`。改在 audio-to-md、video-processing-automation 1.2.6 兩支 router、說明與 `knowledge/聲音生成路由.md`，youtube-transcript-collector 補一句停下時怎麼處理。全新審查沒有找到會上傳的路徑；6 個低度問題當輪修掉（影片 router 停下時也印 `engine_failed=`、找不到共用腳本時給安裝提示、補端到端測試）。連帶變化：`--engine whisperx --speakers auto` 沒有 token 時，以前會在本機轉出不分說話者的逐字稿，現在也停下。LazyPack 09、29、31、33 已重嵌。
 - 12-19 上午後續修正（09:03～11:10，Claude，Mac mini，Arry 指示「請修復其他項目」）：selfcheck 留下、不必等 Arry 的項目全部修完。五個技能都先修，再經全新子代理審查，最後由另一個全新子代理只驗修過的項目，全部通過。各技能的修正：
   - deid 0.8.1：hook 會擋 curl／wget／httpie 把原檔上傳的寫法；引擎補上電話與身分證的常見寫法、CSV 名冊標題列、`deid_gui.py --help`。deid_program `cfd0b62`，`~/.deid` 已重裝。
@@ -69,8 +73,10 @@
 
 ## Next action
 
-- **12-19 selfcheck 留給 Arry**（回一句就能繼續）：① 聽寫路由：12-19 11:13 已決定並改好（見 Current state 第一則）。② deid hook：`git commit -m`、`grep` 這類只在文字裡提到還原版或對照表檔名的指令會被誤擋（12-19 主 Agent 寫 HANDOFF 時就被擋過一次），要不要放寬；Claude 的 hook matcher 只含 `Read|Grep|Bash`，要不要擴大到 MCP 讀檔工具（改 `~/.claude/settings.json`）。③ 排程提示詞（改了才生效）：`~/.claude/scheduled-tasks/weekly-update-check/SKILL.md` 建議照報告〈跨大版本〉逐項讀升級說明、MCP「其他狀態」的處理、版本變化看 `.uv.log`／`.installers.log`；Codex `~/.codex/automations/waki-brain-weekly-update/automation.toml` 第 7 步改成照 SKILL.md 第 11 步（含 `verify`）；`{{SYNC_ROOT}}/automations/waki-brain-weekly-update/` 是 11-29 的舊快照（暫停、週日），要不要留；12-19 上午後續修正又多兩處要排程知道：weekly-update-check 0.6.1 的報告可能出現「接手了過期的鎖」WARNING（排程提示詞要不要寫怎麼處理），waki-brain 的 `compare` 新增結束碼 11（官網比本機舊：不下載、停下回報），Codex automation 第 7 步要認得它。④ waki-brain 本週排程又卡在課程登入，要你先恢復登入。⑤ uv 曾被每週更新誤裝的 Python（`cpython-3.9.25`、3.15 系列）與 13 個舊修補版本要不要清（刪除要你決定；3.14.11 有工具在用）。⑥ Codex 開工若提示 deid hook 內容改過（12-19 上午又改一次），到 `/hooks` 重新信任。⑦（選做）future-coach 只寫在 Skill 裡的個人細節要不要搬進記憶檔。另：略過 8 項要你本人或真實素材才能驗的測試，已記在 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
+- **12-19 selfcheck 留給 Arry**（回一句就能繼續）：① 聽寫路由：12-19 11:13 已決定並改好（見 Current state〈聽寫路由〉）。② deid hook：12-19 12:01 已決定並改好（見 Current state〈deid 讀檔防護〉）。③ 排程提示詞（改了才生效）：`~/.claude/scheduled-tasks/weekly-update-check/SKILL.md` 建議照報告〈跨大版本〉逐項讀升級說明、MCP「其他狀態」的處理、版本變化看 `.uv.log`／`.installers.log`；Codex `~/.codex/automations/waki-brain-weekly-update/automation.toml` 第 7 步改成照 SKILL.md 第 11 步（含 `verify`）；`{{SYNC_ROOT}}/automations/waki-brain-weekly-update/` 是 11-29 的舊快照（暫停、週日），要不要留；12-19 上午後續修正又多兩處要排程知道：weekly-update-check 0.6.1 的報告可能出現「接手了過期的鎖」WARNING（排程提示詞要不要寫怎麼處理），waki-brain 的 `compare` 新增結束碼 11（官網比本機舊：不下載、停下回報），Codex automation 第 7 步要認得它。④ waki-brain 本週排程又卡在課程登入，要你先恢復登入。⑤ uv 曾被每週更新誤裝的 Python（`cpython-3.9.25`、3.15 系列）與 13 個舊修補版本要不要清（刪除要你決定；3.14.11 有工具在用）。⑥ Codex 開工若提示 deid hook 內容改過（12-19 上午又改一次），到 `/hooks` 重新信任。⑦（選做）future-coach 只寫在 Skill 裡的個人細節要不要搬進記憶檔。另：略過 8 項要你本人或真實素材才能驗的測試，已記在 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
 - **12-19 selfcheck 已自動決定**（要改請說，下一輪不重問）：weekly-update-check 維持 `--greedy`、`:latest` 的 cask 報告寫「已重新安裝」（另一個選項：改 `--greedy-auto-updates`）；`--apply` 沒有設定檔就拒跑、設定檔不能改 `MODE`／`QUICK`／`IFS`；整批升級失敗才重查落後清單；說話者門檻改成每人 ≥ max(1 秒, min(總時間×3%, 30 秒))（另一個選項：原本的 10 秒且 3%）；探測失敗（含代碼 7、0 人）一律停下；MacWhisper 有 `--no-speakers` 就帶上、`MACWHISPER_DISABLE=1` 可整個停用；router 被停時把訊號轉給引擎本身、引擎留在 router 的程序群組；deid 的 `find` 往下走 8 層／2 萬個項目、超過就擋，hook 3 秒時間預算超過就擋，Office 圖片算「沒檢查」（結束碼 3）；waki-brain 匯入暫存放在 `{{SYNC_ROOT}}/.waki-brain-import-*`、`recovered-*` 備份不參與輪替、改檔名接著真正任務的句子不自動路由；media-asset-kit Ming 換字照上游「拼音含聲調逐字相同」才算念對、vc_swap 一律在 vcswap venv 以 `-I` 執行、付費上游工具（img25、sd25_shot、kie_suno、suno_replace）一律擋；`vt_upscale.swift` 維持舊 API（新 API 只有 macOS 27）。
+- **MacBook Air 開工時（Agent 可做，12-19 Arry 已同意）**：`~/.claude/settings.json` 裡 deid 那一組 hook 的 matcher 從 `Read|Grep|Bash` 改成 `Read|Grep|Bash|mcp__.*`。先備份，只改這一組，改完用 `python3 -m json.tool` 確認還能解析；做法見 deid `references/install.md`〈讀檔防護 hook〉。每台各自設定，雲端硬碟不會同步這個檔。
+- **下輪接著做（Agent 可做）**：查 AntiGravity 的 MCP 工具在 hook 裡叫什麼名字，看 `deid-guard` 的 matcher 能不能也涵蓋 MCP。Claude 這邊 12-19 已加，AntiGravity 還沒查。
 - **12-19 上午後續修正已自動決定**（要改請說，下一輪不重問）：
   - deid `requirements-ner.txt` 加 `tokenizers<1` 相容上限。原因是 1.0 拿掉了 `Tokenizer.encode` 與字元位置；1.0 以前照樣自動升最新版，比照 AGENTS.md 的相容上限例外，版本寫死檢查是 0。另一個選項：改寫 `detect_ner.py` 的位置對應，就不需要上限。
   - deid 10 碼市話只收 02、04 開頭。另一個選項：任何區碼都收，但座號接學號會被換掉。
@@ -114,6 +120,12 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
+- 2026-12-19 12:15，Claude Code（Opus 5.5，Arry 決定 deid hook「照建議」），device=Mac-mini。
+  - 用假檔名實測目前的 hook（HOME 與工作資料夾都在暫存）：真的讀個資的 8 種寫法全擋；只提到檔名的 9 種有 6 種被擋，替代寫法 4 種都放行。
+  - MCP：讀檔類 8 種全擋；這個 App 裡 15 種實際的 MCP 輸入全部放行，每次最多 0.08 秒，含 5 MB 的頁面。
+  - 改完 `settings.json` 後在本工作階段實測：`mcp__obsidian__read_note` 讀假的還原版被 hook 擋下。
+  - 測試：deid 123（python3 與 `/usr/bin/python3`）、cross-device-sync guardrails 67 全過，`GUARDRAILS_RESULT=ok`；deid VALID、相容性 findings=0、`skill_hygiene` 0／0。
+  - 同步：LazyPack 49 `DIFFERS=0`、版本釘選 0，Obsidian 懶人包 `diff -qr` 一致。
 - 2026-12-19 11:40，Claude Code（Opus 5.5，Arry 決定聽寫路由「照建議」），device=Mac-mini。
   - 測試：audio-to-md 167（`/usr/bin/python3` 略過 1）、video-processing-automation 514（`/usr/bin/python3` 484、略過 5）全過；新的端到端測試拿到修改前的程式上，兩邊各 6 個子測試失敗。
   - 隔離環境實跑：HOME 在暫存、沒有 WhisperX、加 `--allow-cloud`，兩支 router 都以結束碼 3 停下，沒有呼叫 Groq；真實環境的 dry-run 說明行寫明「探測沒辦法跑 → 停下」。
