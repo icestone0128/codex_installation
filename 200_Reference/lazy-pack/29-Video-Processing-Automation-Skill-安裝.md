@@ -1169,7 +1169,7 @@ name: video-processing-automation
 description: "已有影片檔要處理成可上架影片包時使用：剪接、去靜音、字幕、BGM、封面、精華短片、打包。"
 metadata:
   short-description: YouTube/video processing automation workflow
-  version: "1.2.5"
+  version: "1.2.6"
   last-updated: "2026-12-19"
 ---
 
@@ -1352,11 +1352,12 @@ draft and final folders and document the route before writing files.
      Groq and lets WhisperX transcribe and label speakers in one run (SRT lines
      start with「說話者 A：」, turns in `<out>.speakers.json`; needs the Hugging
      Face token); `--speakers auto` probes first and is deny-by-default: only
-     one main speaker, or a probe that never ran (no WhisperX, no Hugging Face
-     token), follows the usual order (and may upload to Groq); a failed
-     diarization, no speaker heard, a crash or a signal stops with nothing
-     uploaded. A main speaker talks for at least max(1 s, min(3% of all
-     speech, 30 s)), the same rule as audio-to-md; `--dry-run` prints
+     one main speaker follows the usual order (and may upload to Groq); a
+     probe that could not run (no WhisperX, no Hugging Face token; since
+     2026-12-19), a failed diarization, no speaker heard, a crash or a signal
+     stops with nothing uploaded. The default stays `--speakers off`.
+     A main speaker talks for at least max(1 s, min(3% of all speech,
+     30 s)), the same rule as audio-to-md; `--dry-run` prints
      `speakers_auto_plan=`.
      Burned-in subtitles usually want `--speakers off`;
    - when the user explicitly asks for a fast preview, use whisper.cpp
@@ -1736,9 +1737,9 @@ Only subtitle text may be edited.
    faster-whisper when WhisperX is not installed or fails.
    Two or more speakers: `--speakers on` skips Groq and lets WhisperX
    transcribe and label speakers in one run (`--speakers auto` probes first;
-   only one main speaker or a probe that never ran — no WhisperX, no Hugging
-   Face token — follows the usual order, anything else stops without
-   uploading; rule and exit codes in `stt-route-guide.md`).
+   only one main speaker follows the usual order, anything else — including
+   a probe that could not run: no WhisperX, no Hugging Face token — stops
+   without uploading; rule and exit codes in `stt-route-guide.md`).
    Burned-in subtitles usually keep the default `--speakers off`.
 3. Use whisper.cpp when the user explicitly asks for a fast preview.
 4. MacWhisper is the last Whisper option and its timestamps must be validated.
@@ -3590,10 +3591,11 @@ MPS 與 CPU 的字錯率相同（5.06% 對 5.08%），速度快約 5.6 倍。
    有兩位以上主要說話者才照 `on` 走。主要說話者＝說話時間 ≥ max(1 秒, min(總說話時間 × 3%, 30 秒))，
    和 audio-to-md 同一條規則（2026-12-19 第二輪審查後改；以前的 10 秒門檻會把 12＋8 秒、
    110＋9 秒的兩人對話判成單人送去 Groq；第三輪加 30 秒上限，一小時訪談裡只講 100 秒的
-   訪問者也算一位）。`auto` 是預設擋下：只有單人與「探測根本沒跑起來」
-   （沒裝 WhisperX、沒有 Hugging Face token，印 `speakers_probe=skipped`）照一般順序，
-   有上傳同意時會先送 Groq；說話者分辨失敗、一位都沒聽到、被訊號結束、當掉、回 0 卻沒寫 JSON，
-   一律印 `speakers_probe=stopped reason=…` 停下、不上傳。`--min-speakers` 大於 `--max-speakers`，
+   訪問者也算一位）。`auto` 是預設擋下：只有單人照一般順序，有上傳同意時會先送 Groq；
+   探測根本沒跑起來（沒裝 WhisperX、沒有 Hugging Face token；2026-12-19 使用者決定，以前照一般順序）、
+   說話者分辨失敗、一位都沒聽到、被訊號結束、當掉、回 0 卻沒寫 JSON，
+   一律印 `speakers_probe=stopped reason=…` 停下、不上傳（`--local-only` 時也一樣）。
+   `--speakers` 預設維持 `off`（同日決定），多人素材由 Agent 加 `on` 或 `auto`。`--min-speakers` 大於 `--max-speakers`，
    或 `auto` 配 `--max-speakers 1` 時結束碼 2；`--dry-run` 印 `speakers_auto_plan=` 說明每一種結果。
    子程序被訊號結束時，路由器以 128＋訊號編號結束，原因寫 `<引擎>-killed-by-signal-<N>`；
    MacWhisper 經過 `transcribe_macwhisper.py`，CLI 被訊號結束時那支也回 128＋N，原因寫
@@ -10421,8 +10423,8 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/transcribe_prefe
 正式路線：Groq → WhisperX → faster-whisper → MacWhisper（2026-12-15 起）。
 兩位以上說話者（--speakers on）不經過 Groq，直接用 WhisperX 一次完成轉錄與說話者分辨；
 --speakers auto 先用 WhisperX 的說話者分辨探一次，有兩位以上主要說話者才這樣走。
---speakers auto 是預設擋下：只有「單人」和「探測根本沒跑起來」（沒裝 WhisperX、沒有 Hugging Face token）
-照一般順序（有上傳同意時會先送 Groq）；說話者分辨失敗、被訊號結束、當掉、沒寫 JSON、一位都沒聽到，
+--speakers auto 是預設擋下：只有「單人」照一般順序（有上傳同意時會先送 Groq）；探測根本沒跑起來（沒裝 WhisperX、
+沒有 Hugging Face token；2026-12-19 使用者決定）、說話者分辨失敗、被訊號結束、當掉、沒寫 JSON、一位都沒聽到，
 人數都沒定下來，一律停下、不上傳（2026-12-19 第二輪審查後）。
 子程序被訊號結束時，結束代碼是 128＋訊號編號，原因寫 <引擎>-killed-by-signal-<n>（MacWhisper 經過
 transcribe_macwhisper.py，CLI 被訊號結束時那支腳本也回 128＋N，原因寫 macwhisper-exit-<128＋N>）。
@@ -10500,8 +10502,8 @@ WHISPERX_EXIT_REASONS = {
 }
 WHISPERX_RUNTIME_MISSING = 3
 WHISPERX_NO_TOKEN = 6
-# --speakers auto：只有這兩種代表「探測根本沒跑起來」（沒裝 WhisperX、沒有 Hugging Face token），可以照一般順序；
-# 7（說話者分辨跑了但失敗）不算：人數沒定下來，和其他失敗一樣停下（第二輪審查第 3 條）
+# --speakers auto：這兩種代表「探測根本沒跑起來」（沒裝 WhisperX、沒有 Hugging Face token）。2026-12-19 以前會照
+# 一般順序、可能上傳 Groq；使用者當天決定也要停下，只是提示不同（裝 WhisperX 或補 token）
 PROBE_NOT_RUN = frozenset({WHISPERX_RUNTIME_MISSING, WHISPERX_NO_TOKEN})
 PROBE_UNSETTLED = 1   # 探測回 0 卻沒寫可用的 JSON，或一位說話者都沒聽到：人數不明，停下
 # 跟 install_whisperx.sh 寫的位置一致：PATH 沒載入共用 env loader 時也找得到
@@ -10828,10 +10830,17 @@ def whisperx_route(args: argparse.Namespace, turns_json: Path | None = None) -> 
     return post_step_failed(post) if post else 0
 
 
-def probe_stopped(reason: str, code: int) -> tuple[str, None, int]:
+def probe_stopped(reason: str, code: int, not_run: bool = False) -> tuple[str, None, int]:
     print(f"speakers_probe=stopped reason={reason}")
-    print(f"[ERR] --speakers auto 在人數確定之前就停了：reason={reason}；沒有上傳任何東西。"
-          "只要文字、不要說話者時改用 --speakers off，素材不能上傳時再加 --local-only", file=sys.stderr)
+    # 和 audio-to-md 一樣也印 engine_failed=，Agent 解析停下的原因時只要認一種格式（12-19 審查第 5 條）
+    print(f"engine_failed=whisperx reason={reason}")
+    if not_run:
+        print(f"[ERR] --speakers auto 沒辦法數人數（沒裝 WhisperX 或沒有 Hugging Face token）：reason={reason}；"
+              "沒有上傳任何東西。裝 WhisperX（install_whisperx.sh）或補 Hugging Face token；確定只有一個人講時改用 "
+              "--speakers off，素材不能上傳時再加 --local-only", file=sys.stderr)
+    else:
+        print(f"[ERR] --speakers auto 在人數確定之前就停了：reason={reason}；沒有上傳任何東西。"
+              "只要文字、不要說話者時改用 --speakers off，素材不能上傳時再加 --local-only", file=sys.stderr)
     return "stopped", None, code
 
 
@@ -10845,30 +10854,32 @@ def usual_route(args: argparse.Namespace) -> str:
 
 
 def speakers_auto_plan(args: argparse.Namespace) -> str:
-    """dry-run 時說清楚 --speakers auto 每一種探測結果會怎麼走；探測沒跑起來時照一般順序，可能上傳也照實寫。"""
+    """dry-run 時說清楚 --speakers auto 每一種探測結果會怎麼走；只有單人照一般順序，探測沒跑起來也停下（2026-12-19 使用者決定）。"""
     usual = usual_route(args)
-    may_upload = ", may upload" if usual.startswith("groq") else ""
     return ("probe first; two or more speakers -> whisperx only, never groq; "
             f"one speaker -> {usual}; "
-            f"probe could not run (no WhisperX, no Hugging Face token) -> usual order{may_upload}: {usual}; "
-            "diarization failed, no speaker heard, crash or signal -> stop, nothing uploaded")
+            "probe could not run (no WhisperX, no Hugging Face token), diarization failed, no speaker heard, "
+            "crash or signal -> stop, nothing uploaded")
 
 
 def speaker_probe(args: argparse.Namespace) -> tuple[str, Path | None, int]:
     """--speakers auto：先只做說話者分辨（Apple 晶片約音訊長度的 7%），回傳 (判定, 時間段檔, 停下時的結束碼)。
 
-    判定：multi（兩位以上，照 on 走）、single（一位，照一般順序）、skipped（探測根本沒跑起來：沒裝 WhisperX、
-    沒有 Hugging Face token，照一般順序）、planned（dry-run）、stopped（其他一切：說話者分辨失敗、被訊號結束、
+    判定：multi（兩位以上，照 on 走）、single（一位，照一般順序）、planned（dry-run）、stopped（其他一切：
+    探測根本沒跑起來〔沒裝 WhisperX、沒有 Hugging Face token；2026-12-19 使用者決定〕、說話者分辨失敗、被訊號結束、
     當掉、回 0 卻沒寫 JSON、一位都沒聽到；人數沒定下來，不上傳）。以前任何失敗都當成 skipped 照樣上傳 Groq
-    （第二輪審查第 2、3、8 條）。"""
+    （第二輪審查第 2、3、8 條），12-19 以前沒跑起來的探測也是。"""
     whisperx_python = find_whisperx_python()
     if whisperx_python is None and not args.dry_run:
-        print("speakers_probe=skipped reason=whisperx-runtime-missing")
-        return "skipped", None, 0
+        return probe_stopped("whisperx-runtime-missing", WHISPERX_RUNTIME_MISSING, not_run=True)
+    probe_script = SCRIPT_DIR / "transcribe_whisperx.py"
+    if not probe_script.is_file() and not args.dry_run:
+        # 共用腳本不見了：和沒裝 WhisperX 一樣給安裝提示，不要被當成 2「輸入或參數」（12-19 審查第 2 條）
+        return probe_stopped("whisperx-script-missing", WHISPERX_RUNTIME_MISSING, not_run=True)
     probe_json = args.speakers_json.with_name(args.speakers_json.stem + ".probe.json")
     command = [
         whisperx_python or "whisperx-python",
-        str(SCRIPT_DIR / "transcribe_whisperx.py"),
+        str(probe_script),
         str(args.input),
         "--diarize-only",
         "--speakers-json",
@@ -10882,8 +10893,7 @@ def speaker_probe(args: argparse.Namespace) -> tuple[str, Path | None, int]:
     if result:
         probe_json.unlink(missing_ok=True)   # 探測失敗時不留半成品的 .probe.json（第三輪審查建議）
     if result in PROBE_NOT_RUN:
-        print(f"speakers_probe=skipped reason={whisperx_failure_reason(result)}")
-        return "skipped", None, 0
+        return probe_stopped(whisperx_failure_reason(result), result, not_run=True)
     if result:
         return probe_stopped(whisperx_failure_reason(result), exit_status(result))
     try:
@@ -16335,7 +16345,8 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_review2_fixes.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_REVIEW2_FIXES_PY_1141AA2FE6'
 """2026-12-19 第二輪審查（audio-to-md＋video-processing-automation 一起改）後補的測試。
 
-- transcribe_preferred.py 的 --speakers auto：新的主要說話者規則、預設擋下（只有單人與「探測根本沒跑起來」照一般順序）、
+- transcribe_preferred.py 的 --speakers auto：新的主要說話者規則、預設擋下（只有單人照一般順序；「探測根本沒跑起來」
+  原本也照一般順序，2026-12-19 使用者決定改成停下）、
   探測回 0 卻沒寫 JSON、一位都沒聽到、dry-run 說明、人數範圍檢查、訊號結束代碼 128＋N。
 - transcribe_macwhisper.py：app 的 mw 路徑可用 MACWHISPER_APP_BINARY 覆寫、認得 --[no-]speakers、轉錄時 stdin 關閉。
 - whisperx_client.py：worker 回了格式不對的東西時丟 WhisperXUnavailable，呼叫端才會改用 faster-whisper。
@@ -16458,7 +16469,8 @@ def run_router(extra_args, results=None, probe_turns=None, probe_json_text=None,
 
 
 class SpeakersAutoDefaultDeny(unittest.TestCase):
-    """第二輪審查第 2、3、8 條與建議：探測只有「單人」和「根本沒跑起來」能照一般順序，其他一律停下不上傳。"""
+    """第二輪審查第 2、3、8 條與建議：探測只有「單人」能照一般順序，其他一律停下不上傳（「根本沒跑起來」原本也照
+    一般順序，2026-12-19 使用者決定改成停下）。"""
 
     def test_probe_failures_stop_without_groq(self):
         for code, expected_exit, reason in ((7, 7, "whisperx-diarize-failed"), (1, 1, "whisperx-exit-1"),
@@ -16474,17 +16486,24 @@ class SpeakersAutoDefaultDeny(unittest.TestCase):
                 self.assertIn(f"speakers_probe=stopped reason={reason}", out)
                 self.assertIn("沒有上傳任何東西", err)
 
-    def test_probe_that_never_ran_follows_the_usual_order(self):
-        # 留給 Arry 決定的部分：沒裝 WhisperX、沒有 token 時照一般順序（有上傳同意時會上傳），這次不改
+    def test_probe_that_could_not_run_stops_without_upload(self):
+        # 2026-12-19 使用者決定：沒裝 WhisperX（3）、沒有 token（6）時也停下；--local-only 也一樣停
         for code, reason in ((3, "whisperx-runtime-missing"), (6, "whisperx-hf-token-missing")):
-            with self.subTest(code=code):
-                result, out, _, calls = run_router(["--speakers", "auto"], {"probe": code})
-                self.assertEqual(result, 0)
-                self.assertIn(f"speakers_probe=skipped reason={reason}", out)
-                self.assertEqual(calls[:2], ["probe", "transcribe_groq.py"])
-        result, out, _, calls = run_router(["--speakers", "auto"], whisperx_python=None)
-        self.assertIn("speakers_probe=skipped reason=whisperx-runtime-missing", out)
-        self.assertIn("transcribe_groq.py", calls)
+            for extra in ([], ["--local-only"]):
+                with self.subTest(code=code, extra=extra):
+                    result, out, err, calls = run_router(["--speakers", "auto", *extra], {"probe": [code, 0]})
+                    self.assertEqual(result, code, out + err)
+                    self.assertEqual(calls, ["probe"])
+                    self.assertNotIn("route=groq", out)
+                    self.assertNotIn("speakers_probe=skipped", out)
+                    self.assertIn(f"speakers_probe=stopped reason={reason}", out)
+                    self.assertIn("沒有上傳任何東西", err)
+                    self.assertIn("install_whisperx.sh", err)
+        result, out, err, calls = run_router(["--speakers", "auto"], whisperx_python=None)
+        self.assertEqual(result, transcribe_preferred.WHISPERX_RUNTIME_MISSING, out + err)
+        self.assertEqual(calls, [])
+        self.assertIn("speakers_probe=stopped reason=whisperx-runtime-missing", out)
+        self.assertIn("沒辦法數人數", err)
 
     def test_probe_exit_0_without_usable_json_stops(self):
         for text in (None, "not json", "[1, 2]", '{"turns": [{"start": 0}]}'):
@@ -16527,8 +16546,9 @@ class SpeakersAutoDryRunAndRanges(unittest.TestCase):
         self.assertEqual(result, 0)
         plan = self.plan(out)
         self.assertIn("two or more speakers -> whisperx only, never groq", plan)
-        self.assertIn("probe could not run (no WhisperX, no Hugging Face token) -> usual order, may upload", plan)
-        self.assertIn("diarization failed, no speaker heard, crash or signal -> stop, nothing uploaded", plan)
+        self.assertIn("probe could not run (no WhisperX, no Hugging Face token), diarization failed, "
+                      "no speaker heard, crash or signal -> stop, nothing uploaded", plan)
+        self.assertNotIn("may upload", plan)
         self.assertIn("engine_planned=decided-by-probe", out)
         self.assertNotIn("route=groq", out)
         _, out, _, _ = run_router(["--speakers", "auto", "--dry-run", "--local-only"])
@@ -16611,13 +16631,13 @@ class SpeakersAutoEndToEnd(unittest.TestCase):
         (tmp / "interview.m4a").write_bytes(b"x")
         return tmp
 
-    def run_router(self, lab: Path, name: str, **env):
+    def run_router(self, lab: Path, name: str, extra=(), **env):
         marker = lab / f"marker_{name}.txt"
         clean = {"HOME": str(lab / "home"), "PATH": f"{lab / 'bin'}:/usr/bin:/bin", "LAB_MARKER": str(marker),
                  "PYTHONDONTWRITEBYTECODE": "1", "MACWHISPER_APP_BINARY": "/nonexistent/mw", **env}
         result = subprocess.run([sys.executable, str(lab / "scripts" / "transcribe_preferred.py"),
                                  str(lab / "interview.m4a"), "--out", str(lab / f"out_{name}" / "x.srt"),
-                                 "--speakers", "auto"],
+                                 "--speakers", "auto", *extra],
                                 env=clean, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
         return result, marker
 
@@ -16640,6 +16660,39 @@ class SpeakersAutoEndToEnd(unittest.TestCase):
                 self.assertFalse(marker.exists(), output)
                 self.assertIn(reason, output)
                 self.assertNotIn("Traceback", output)
+
+    def test_probe_that_could_not_run_never_uploads(self):
+        # 2026-12-19 使用者決定：沒辦法數人數（沒裝 WhisperX、找不到共用腳本、沒有 token）也停下；
+        # --local-only、--engine whisperx 一樣停，而且任何引擎都不跑
+        cases = (("exit-3", {"LAB_PROBE_EXIT": "3"}, (), "whisperx-runtime-missing"),
+                 ("exit-6", {"LAB_PROBE_EXIT": "6"}, (), "whisperx-hf-token-missing"),
+                 ("exit-6-local", {"LAB_PROBE_EXIT": "6"}, ("--local-only",), "whisperx-hf-token-missing"),
+                 ("exit-6-whisperx", {"LAB_PROBE_EXIT": "6"}, ("--engine", "whisperx"), "whisperx-hf-token-missing"))
+        lab = self.lab()
+        for name, env, extra, reason in cases:
+            with self.subTest(name):
+                result, marker = self.run_router(lab, name, extra, **env)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, int(env["LAB_PROBE_EXIT"]), output)
+                self.assertNotIn("route=", result.stdout, output)
+                self.assertFalse(marker.exists(), output)
+                self.assertIn(f"speakers_probe=stopped reason={reason}", result.stdout)
+                self.assertIn(f"engine_failed=whisperx reason={reason}", result.stdout)
+                self.assertIn("install_whisperx.sh", result.stderr)
+        no_python = self.lab()
+        (no_python / "bin" / "whisperx-python").unlink()
+        no_script = self.lab()
+        (no_script / "scripts" / "transcribe_whisperx.py").unlink()
+        for name, missing_lab, reason in (("no-python", no_python, "whisperx-runtime-missing"),
+                                          ("no-script", no_script, "whisperx-script-missing")):
+            with self.subTest(name):
+                result, marker = self.run_router(missing_lab, name)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, transcribe_preferred.WHISPERX_RUNTIME_MISSING, output)
+                self.assertNotIn("route=", result.stdout, output)
+                self.assertFalse(marker.exists(), output)
+                self.assertIn(f"speakers_probe=stopped reason={reason}", result.stdout)
+                self.assertIn("install_whisperx.sh", result.stderr)
 
 
 class MacWhisperAdapter(unittest.TestCase):
