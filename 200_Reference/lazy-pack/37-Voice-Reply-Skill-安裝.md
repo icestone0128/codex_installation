@@ -317,7 +317,7 @@ name: voice-reply
 description: "觸發：用語音回覆、念出來、朗讀、語音摘要、TTS 旁白。先確認男聲或女聲再合成，不預設性別。"
 metadata:
   short-description: Ask female or male, then use the matching TTS route
-  version: "0.7.6"
+  version: "0.7.8"
   last-updated: "2026-12-19"
 ---
 
@@ -592,6 +592,23 @@ Default voice priority:
   blocks it, the result is `macos-neural-failed` (female then uses `say`, male
   stops); rerun that command with escalated permissions instead of switching
   voices.
+- On-device time limits (2026-12-19): `macos_voice.js` ends a take when the
+  synthesizer reports it finished. It used to wait for an empty last buffer, which
+  macOS 27 no longer sends, so every take sat until a 10-minute deadline (AppleScript
+  error -2700) although the audio was ready in about two seconds. The wait for the
+  take may now last the time `say` would need to speak the text × 1.5 + 30 s (whole
+  seconds, on the monotonic clock; a dry run's voice check 30 s), and osascript gets
+  10 s more for starting up and finding the voice. Audio that stops for 15 s with no
+  end signal is `stalled`, never passed as a whole take; a take file that cannot be
+  opened or refuses a write (a full disk) is `write-failed`, never a short file passed
+  as the take. Past a limit, or on either failure, the reason is
+  `macos-neural-failed:timeout:...` / `...:stalled:...` / `...:write-failed:...` and the
+  route goes on as for any failure: female uses `say`, male stops with
+  `stop=no-male-on-device-voice`. `say` writing a file for `--out` has say's playback
+  limit (`macos-say-failed:timeout:...`); a say that fails reports only how it ended
+  (`macos-say-failed:exit-<n>` or `signal-<n>`). No reason repeats the text or the
+  folder of `--out`. `osascript -l JavaScript scripts/macos_voice.js selftest` checks the
+  waiting and writing logic against simulated synthesizers and files (no voice, no sound).
 
 ## When To Use
 
@@ -1078,9 +1095,11 @@ voice-reply --engine say --voice-gender male --dry-run "男聲本機測試"    #
 voice-reply --engine say --voice-gender female --dry-run "女聲本機測試"  # 預期 mode=macos-neural voice=Shufen
 voice-reply --breeze-profile <只在本機的 profile> --dry-run "本機克隆測試"  # 預期 skip=breeze-clone reason=local-only-profile；VoxCPM2 沒開時 stop=local-only-clone 加 how=
 voice-reply --list-macos-voices
+osascript -l JavaScript {{SYNC_ROOT}}/skills/voice-reply/scripts/macos_voice.js selftest  # 預期 selftest ok 9（模擬合成器與檔案，不載入聲音、不出聲、不寫檔）
 voice-reply --voice-gender female --dry-run "逐家好，今仔日欲學啥物？"  # 預期 stop=taigi-ask、exit 3，不合成
 voice-reply --voice-gender female --dry-run --out /tmp/play-test.mp3 --play "存檔並播放測試"  # 預期 dry-run play=after-save
-python3 {{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py < /dev/null  # 離線單元測試：失敗原因、--no-fallback、臺語防呆、--play、播放失敗、播放逾時、Ctrl+C 與文字編碼，用假的播放器，不出聲、不呼叫任何 TTS 服務
+python3 {{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py < /dev/null  # 離線單元測試：失敗原因、--no-fallback、臺語防呆、--play、播放失敗、播放逾時、本機聲音逾時、Ctrl+C 與文字編碼，用假的播放器與假 osascript／say，不出聲、不呼叫任何 TTS 服務
+VOICE_REPLY_TEST_MAC_VOICE=1 python3 {{SYNC_ROOT}}/skills/voice-reply/scripts/tests/test_voice_reply.py MacNeuralTimeLimitTests < /dev/null  # 選用：用本機女聲合成一句到暫存檔（不出聲、不上傳），要在 30 秒內完成
 python-tools-python -m unittest discover -s {{SYNC_ROOT}}/skills/voice-reply/scripts/tests -p 'test_verify*'  # 交付前驗證腳本的離線測試：句尾殘音、重複出現、同音字豁免
 ```
 
@@ -2490,13 +2509,37 @@ cat > "{{SYNC_ROOT}}/skills/voice-reply/scripts/macos_voice.js" <<'AGENT_LAZYPAC
 // Speak text with an Apple system voice into a .caf file, for voice-reply's macOS route.
 //
 //   osascript -l JavaScript macos_voice.js check <voice-identifier>
-//   osascript -l JavaScript macos_voice.js speak <voice-identifier> <utf8-text-file> <out.caf>
+//   osascript -l JavaScript macos_voice.js speak <voice-identifier> <utf8-text-file> <out.caf> [<limit-seconds>]
+//   osascript -l JavaScript macos_voice.js selftest
 //
 // The Apple neural voices (identifiers like com.apple.ttsbundle.gryphon-neural_...) cannot be
 // reached with `say`, which silently uses the default voice instead, and processes without
 // Apple's signature do not see them at all. osascript can, through AVSpeechSynthesizer.
 // Synthesis runs on this Mac; no text is sent anywhere.
+//
+// When the take is finished (2026-12-19): the synthesizer tells its delegate
+// (speechSynthesizer:didFinishSpeechUtterance:). Older macOS also ended the buffer callbacks with
+// an empty buffer, and this script used to wait for that alone; on macOS 27 the last buffer has one
+// frame and no empty one follows, so every take sat until the 10-minute deadline (AppleScript
+// error -2700) although the audio was complete within two seconds. Either signal ends the wait now.
+// Limits: <limit-seconds> (voice-reply passes one worked out from the text) caps the wait for the
+// take, counted on the system's monotonic clock from the moment synthesis is requested; starting
+// osascript, reading the text and finding the voice come before it (voice-reply gives osascript
+// 10 s more for those). Once audio has started, STALL_SECONDS without a new buffer and without an
+// end signal fails as "stalled" rather than passing a take that may be cut short.
+// Writing: AVAudioFile reports a file it cannot open (nil) or a refused write (false: a full disk,
+// an I/O error) by its return value, not by throwing; both stop the take as "write-failed" (a
+// refused write once left a short file that passed as the whole take; 2026-12-19 review).
+// `selftest` runs the waiting and writing logic against simulated synthesizers and files (no voice,
+// no sound, nothing written) and exits non-zero on a mismatch.
 ObjC.import("AVFoundation");
+
+const DEFAULT_LIMIT_SECONDS = 600;
+const STALL_SECONDS = 15; // measured 2026-12-19: buffers came at most 0.033 s apart (17 s of audio in 1.8 s)
+const DRAIN_SECONDS = 0.3; // buffers still queued behind the end signal are written before closing
+// The synthesizer holds its delegate weakly, and nothing after the wait uses the synthesizer or the
+// utterance again: they are kept here so none of them is collected while the take is still coming.
+const KEEP_ALIVE = [];
 
 function findVoice(identifier) {
   const voices = $.AVSpeechSynthesisVoice.speechVoices;
@@ -2507,47 +2550,177 @@ function findVoice(identifier) {
   throw new Error(`voice-not-installed:${identifier}`);
 }
 
-function speak(voice, textPath, outPath) {
+function newStatus() {
+  return { frames: 0, lastBuffer: null, emptyBuffer: false, finished: false, cancelled: false, failure: "" };
+}
+
+// One buffer arrived at time `now`; `write` stores its frames (the real run writes them to the file).
+// After a failed write nothing more is written: the take is already lost.
+function onBuffer(status, frameLength, now, write) {
+  status.lastBuffer = now;
+  if (status.failure) return;
+  if (frameLength === 0) { status.emptyBuffer = true; return; }
+  try {
+    write();
+    status.frames += frameLength;
+  } catch (error) {
+    status.failure = (error && error.message) || String(error);
+  }
+}
+
+function errorText(error) {
+  return error && !error.isNil() ? `${error.domain.js} ${error.code}` : "no reason given";
+}
+
+// Write one buffer to the take's file, opening it at the first buffer; throws when either is refused.
+function writeBuffer(take, buffer, outPath) {
+  if (!take.file) {
+    const format = buffer.format;
+    const openError = $();
+    const file = $.AVAudioFile.alloc.initForWritingSettingsCommonFormatInterleavedError(
+      $.NSURL.fileURLWithPath(outPath), format.settings, format.commonFormat, format.isInterleaved, openError);
+    if (!file || file.isNil()) throw new Error(`cannot-open-output:${errorText(openError)}`);
+    take.file = file;
+  }
+  const writeError = $();
+  if (!take.file.writeFromBufferError(buffer, writeError)) throw new Error(`write-returned-false:${errorText(writeError)}`);
+}
+
+// Wait for the end of the take. `now()` gives seconds; `pump(seconds)` lets callbacks run that long.
+function waitForTake(status, now, pump, limit, stall, drain) {
+  const start = now();
+  while (!status.failure && !status.emptyBuffer && !status.finished && !status.cancelled) {
+    const t = now();
+    if (t - start >= limit) throw new Error(`timeout:no end of the take within ${Math.round(limit)}s frames=${status.frames}`);
+    if (status.lastBuffer !== null && t - status.lastBuffer >= stall) {
+      throw new Error(`stalled:no new audio and no end signal for ${stall}s frames=${status.frames}`);
+    }
+    pump(0.1);
+  }
+  if (status.failure) throw new Error(`write-failed:${status.failure}`);
+  if (status.cancelled) throw new Error("cancelled:the synthesizer cancelled the take");
+  while (status.lastBuffer !== null && now() - status.lastBuffer < drain && now() - start < limit) pump(0.05);
+  if (status.failure) throw new Error(`write-failed:${status.failure}`);
+  if (status.frames === 0) throw new Error("no-audio");
+  return `frames=${status.frames}`;
+}
+
+function registerDelegate(status) {
+  ObjC.registerSubclass({
+    name: "VoiceReplySpeechDelegate",
+    protocols: ["AVSpeechSynthesizerDelegate"],
+    methods: {
+      "speechSynthesizer:didFinishSpeechUtterance:": {
+        types: ["void", ["id", "id"]],
+        implementation: function () { status.finished = true; },
+      },
+      "speechSynthesizer:didCancelSpeechUtterance:": {
+        types: ["void", ["id", "id"]],
+        implementation: function () { status.cancelled = true; },
+      },
+    },
+  });
+  return $.VoiceReplySpeechDelegate.alloc.init;
+}
+
+function speak(voice, textPath, outPath, limitSeconds) {
   const text = $.NSString.stringWithContentsOfFileEncodingError(textPath, $.NSUTF8StringEncoding, null);
   if (!text || text.isNil()) throw new Error(`text-unreadable:${textPath}`);
   const utterance = $.AVSpeechUtterance.speechUtteranceWithString(text);
   utterance.voice = voice;
   const synth = $.AVSpeechSynthesizer.alloc.init;
-  let file = null;
-  let frames = 0;
-  let done = false;
-  let failure = "";
+  const status = newStatus();
+  const delegate = registerDelegate(status);
+  synth.delegate = delegate;
+  KEEP_ALIVE.push(synth, delegate, utterance);
+  const take = { file: null };
+  const clock = () => $.NSProcessInfo.processInfo.systemUptime; // monotonic: a clock change does not move it
   synth.writeUtteranceToBufferCallback(utterance, function (buffer) {
-    try {
-      if (buffer.frameLength === 0) { done = true; return; }
-      if (!file) {
-        const format = buffer.format;
-        file = $.AVAudioFile.alloc.initForWritingSettingsCommonFormatInterleavedError(
-          $.NSURL.fileURLWithPath(outPath), format.settings, format.commonFormat, format.isInterleaved, null);
-      }
-      file.writeFromBufferError(buffer, null);
-      frames += buffer.frameLength;
-    } catch (error) {
-      failure = String(error);
-      done = true;
-    }
+    onBuffer(status, buffer.frameLength, clock(), function () { writeBuffer(take, buffer, outPath); });
   });
-  // About 10 minutes covers long scripts; one short sentence takes a second or two.
-  const deadline = $.NSDate.dateWithTimeIntervalSinceNow(600);
-  while (!done && $.NSDate.date.compare(deadline) < 0) {
-    $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.1));
+  const pump = (seconds) => $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(seconds));
+  const limit = limitSeconds > 0 ? limitSeconds : DEFAULT_LIMIT_SECONDS;
+  return waitForTake(status, clock, pump, limit, STALL_SECONDS, DRAIN_SECONDS);
+}
+
+// Simulated synthesizers for `selftest`: events at virtual times; pump() moves the virtual clock.
+function simulate(events, limit) {
+  const status = newStatus();
+  let clock = 0;
+  let next = 0;
+  const pump = (seconds) => {
+    clock += seconds;
+    while (next < events.length && events[next][0] <= clock + 1e-9) {
+      const [at, kind, frames] = events[next++];
+      if (kind === "buffer") onBuffer(status, frames, at, function () {});
+      // a file that refuses the write (returns false, as AVAudioFile does on a full disk)
+      if (kind === "refuse") {
+        onBuffer(status, frames, at, function () { writeBuffer({ file: { writeFromBufferError: () => false } }, null, ""); });
+      }
+      // a file that cannot be opened: a real format, a folder that cannot exist (nothing is written)
+      if (kind === "noopen") {
+        const format = $.AVAudioFormat.alloc.initStandardFormatWithSampleRateChannels(48000, 1);
+        const buffer = $.AVAudioPCMBuffer.alloc.initWithPCMFormatFrameCapacity(format, 16);
+        onBuffer(status, frames, at, function () {
+          writeBuffer({ file: null }, buffer, "/nonexistent-voice-reply-selftest/take.caf");
+        });
+      }
+      if (kind === "finish") status.finished = true;
+      if (kind === "cancel") status.cancelled = true;
+    }
+  };
+  pump(0);
+  try {
+    return { result: waitForTake(status, () => clock, pump, limit, STALL_SECONDS, DRAIN_SECONDS), clock: clock };
+  } catch (error) {
+    return { result: String(error.message), clock: clock };
   }
-  if (failure) throw new Error(`write-failed:${failure}`);
-  if (!done) throw new Error("timeout");
-  if (frames === 0) throw new Error("no-audio");
-  return `frames=${frames}`;
+}
+
+function selftest() {
+  const buffers = (from, to, count, frames) => {
+    const list = [];
+    for (let i = 0; i < count; i++) list.push([from + ((to - from) * i) / count, "buffer", frames]);
+    return list;
+  };
+  const cases = [
+    // macOS 27: the last buffer has one frame, no empty buffer, then the delegate's didFinish.
+    ["macos27-delegate-finish", buffers(0.2, 0.34, 99, 512).concat([[0.34, "buffer", 1], [0.35, "finish"]]),
+     /^frames=50689$/, 1],
+    // Older macOS: an empty buffer ends the take.
+    ["empty-buffer-end", buffers(0.2, 0.3, 10, 512).concat([[0.31, "buffer", 0]]), /^frames=5120$/, 1],
+    // didFinish arrives before the last buffer: the drain still writes it.
+    ["finish-before-last-buffer", buffers(0.2, 0.3, 10, 512).concat([[0.3, "finish"], [0.4, "buffer", 7]]),
+     /^frames=5127$/, 1],
+    // Audio then silence with no end signal: stalled after STALL_SECONDS, not passed as whole.
+    ["no-end-signal", buffers(0.2, 0.3, 10, 512), /^stalled:/, STALL_SECONDS + 1],
+    // The speech service never answers: the limit from voice-reply ends it.
+    ["no-audio-at-all", [], /^timeout:/, 20 + 0.2],
+    ["cancelled", buffers(0.2, 0.3, 3, 512).concat([[0.35, "cancel"]]), /^cancelled:/, 1],
+    ["finished-without-audio", [[0.3, "finish"]], /^no-audio$/, 1],
+    // A refused write stops the take at once, even with more audio and didFinish still to come.
+    ["write-refused", buffers(0.2, 0.3, 3, 512).concat([[0.31, "refuse", 512]], buffers(0.32, 0.34, 3, 512),
+     [[0.35, "finish"]]), /^write-failed:write-returned-false:no reason given$/, 1],
+    ["cannot-open-output", [[0.2, "noopen", 512], [0.3, "finish"]], /^write-failed:cannot-open-output:/, 1],
+  ];
+  const lines = [];
+  for (const [name, events, expected, maxClock] of cases) {
+    const { result, clock } = simulate(events, 20);
+    if (!expected.test(result) || clock > maxClock) {
+      throw new Error(`selftest-failed:${name} result=${result} after=${clock.toFixed(2)}s`);
+    }
+    lines.push(`ok ${name} ${result} after=${clock.toFixed(2)}s`);
+  }
+  lines.push(`selftest ok ${cases.length}`);
+  return lines.join("\n");
 }
 
 function run(argv) {
-  const [action, identifier, textPath, outPath] = argv;
+  const [action, identifier, textPath, outPath, limit] = argv;
   if (action === "check" && identifier) return `ok ${findVoice(identifier).name.js}`;
-  if (action === "speak" && outPath) return speak(findVoice(identifier), textPath, outPath);
-  throw new Error("usage: check <voice-id> | speak <voice-id> <text-file> <out.caf>");
+  if (action === "speak" && outPath) return speak(findVoice(identifier), textPath, outPath, Number(limit || 0));
+  if (action === "selftest") return selftest();
+  throw new Error("usage: check <voice-id> | speak <voice-id> <text-file> <out.caf> [<limit-seconds>] | selftest");
 }
 AGENT_LAZYPACK_VOICE_REPLY_SCRIPTS_MACOS_VOICE_JS_3829388D61
 
@@ -2961,7 +3134,9 @@ on a 48GB+ Apple Silicon Mac, media-asset-kit's MLX runner (server "mlx").
 1. Edge-TTS streaming or whole-file generation.
 2. macOS on-device voice: Apple neural Chenghan (male) or Shufen (female) through
    osascript; if that voice is missing, the female route uses say (Meijia) and the
-   male route stops with an error instead of changing voice.
+   male route stops with an error instead of changing voice. The take ends on the
+   synthesizer's "finished" signal; the run has a limit worked out from the text
+   (see MACOS_NEURAL_MARGIN_SECONDS), and past it the route goes on as for any failure.
 
 With --out every route only saves the file (add --play to hear the saved take); without it,
 the audio plays. Without --out a machine with no audio player (afplay, ffplay, mpv) stops with
@@ -2996,6 +3171,7 @@ import importlib.metadata
 import io
 import ipaddress
 import json
+import math
 import os
 import re
 import select
@@ -4161,8 +4337,9 @@ def edge_error(prefix: str, exc: Exception) -> str:
         version = "unknown"
     message = f"{concise_error(prefix, exc)} edge-tts={version}"
     if "403" in str(exc):
-        installer = Path(__file__).resolve().with_name("install_voice_reply.sh")
-        message += f" hint=edge-tts-may-be-outdated;upgrade-with:bash '{installer}'"
+        # named from the skill folder: the full path would put the user's folder (a cloud-drive account name)
+        # into logs and reports (2026-12-19 review)
+        message += " hint=edge-tts-may-be-outdated;upgrade-with:bash voice-reply/scripts/install_voice_reply.sh"
     if any(cls.__name__ == "ConnectionClosedBeforeAudio" for cls in type(exc).__mro__):
         # edge-tts already retried; its own explanation (busy voice or rate limit) is often cut off above.
         message += " hint=edge-closed-before-audio-after-retries:rate-limited-or-busy-voice"
@@ -4176,6 +4353,28 @@ def macos_voice_label(voice_id: str) -> str:
     return voice_id.rsplit(".", 1)[-1]
 
 
+# Time limits for the on-device neural voice (2026-12-19). macos_voice.js used to wait for an end marker
+# (an empty buffer) that macOS 27 no longer sends, so every take sat until its 10-minute deadline (AppleScript
+# error -2700) and voice-reply allowed 11 minutes, although the audio was complete within 2 seconds. The
+# script now ends on the synthesizer's own "finished" signal, and both limits follow the text:
+# - the script's limit: the time say would take to speak the text (say_seconds, the same estimate as say's own
+#   playback limit) x PLAY_SLACK, plus MACOS_NEURAL_MARGIN_SECONDS for loading the voice on a cold start. The
+#   neural voice writes far faster than it speaks (measured: 17 s of audio in 1.8 s), so this is generous;
+# - osascript itself gets MACOS_NEURAL_GRACE_SECONDS more, in case it hangs outside the script; then it is
+#   stopped and the reason is macos-neural-failed:timeout. Either way the route goes on as for any failure
+#   (female: say; male: stop=no-male-on-device-voice).
+# - `check` (dry run) only looks the voice up: MACOS_CHECK_SECONDS.
+MACOS_NEURAL_MARGIN_SECONDS = 30.0
+MACOS_NEURAL_GRACE_SECONDS = 10.0
+MACOS_CHECK_SECONDS = 30.0
+OSASCRIPT_ERROR = re.compile(r"execution error: (?:Error: )*(.*?)(?: \(-?\d+\))?$")
+
+
+def macos_neural_limit(text: str) -> int:
+    """Whole seconds macos_voice.js may take for text before it reports a timeout (see MACOS_NEURAL_MARGIN_SECONDS)."""
+    return math.ceil(say_seconds(text) * PLAY_SLACK + MACOS_NEURAL_MARGIN_SECONDS)
+
+
 def macos_neural_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
     """Speak with the route's Apple neural voice on this Mac, through osascript."""
     env_name = MACOS_VOICE_ENV_BY_GENDER[args.voice_gender]
@@ -4187,7 +4386,13 @@ def macos_neural_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         return False, f"macos-neural-unavailable:{'osascript' if not osascript else script.name}"
 
     def failure(result: subprocess.CompletedProcess) -> str:
-        detail = " ".join((result.stderr or result.stdout or "").split())
+        # osascript prefixes the script's full path (a long, personal folder name) and wraps the error in
+        # "execution error: Error: ... (-2700)"; keep the script's own message
+        raw = (result.stderr or result.stdout or "").replace(str(script), script.name)
+        detail = " ".join(raw.split())
+        found = OSASCRIPT_ERROR.search(detail)
+        if found and found.group(1):
+            detail = found.group(1)
         if "voice-not-installed" in detail:
             return (
                 f"macos-neural-voice-missing:{label} hint=install the Chinese (Taiwan) "
@@ -4197,14 +4402,18 @@ def macos_neural_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         return f"macos-neural-failed:{detail[-200:] or 'unknown-error'}"
 
     if args.dry_run:
-        check = engine_run(
-            [osascript, "-l", "JavaScript", str(script), "check", voice_id],
-            capture_output=True, text=True, check=False,
-        )
+        try:
+            check = engine_run(
+                [osascript, "-l", "JavaScript", str(script), "check", voice_id],
+                capture_output=True, text=True, check=False, timeout=MACOS_CHECK_SECONDS,
+            )
+        except subprocess.TimeoutExpired:
+            return False, f"macos-neural-failed:timeout:the voice check did not answer within {math.ceil(MACOS_CHECK_SECONDS)}s"
         if check.returncode:
             return False, failure(check)
         return True, f"dry-run mode=macos-neural voice={label}"
 
+    limit = macos_neural_limit(text)
     with tempfile.TemporaryDirectory(prefix="voice-reply-macos-") as tmp:
         engine_temp_folder(Path(tmp))  # a cancel removes it even while osascript's thread still waits
         text_path = Path(tmp) / "text.txt"
@@ -4212,11 +4421,13 @@ def macos_neural_file(text: str, args: argparse.Namespace) -> tuple[bool, str]:
         caf = Path(tmp) / "speech.caf"
         try:
             result = engine_run(
-                [osascript, "-l", "JavaScript", str(script), "speak", voice_id, str(text_path), str(caf)],
-                capture_output=True, text=True, check=False, timeout=660,
+                [osascript, "-l", "JavaScript", str(script), "speak", voice_id, str(text_path), str(caf),
+                 str(limit)],
+                capture_output=True, text=True, check=False, timeout=limit + MACOS_NEURAL_GRACE_SECONDS,
             )
         except subprocess.TimeoutExpired:
-            return False, "macos-neural-failed:timeout"
+            return False, (f"macos-neural-failed:timeout:osascript did not finish within "
+                           f"{math.ceil(limit + MACOS_NEURAL_GRACE_SECONDS)}s")
         if result.returncode or not caf.is_file():
             return False, failure(result)
         if not args.out:
@@ -5689,11 +5900,16 @@ def say_fallback(text: str, args: argparse.Namespace) -> tuple[bool, str]:
             else:
                 final = None  # converted by deliver_audio, which stages and publishes on its own
             spoken = engine_temp(".voice-reply-say-", ".aiff", real_folder(final or out_path))
+            # say -o writes faster than it speaks, so its own playback limit is a generous cap (2026-12-19)
+            limit = math.ceil(playback_limit(say_seconds(text)))
             try:
-                engine_run(
-                    [say, "-v", args.say_voice, "-o", str(spoken), text],
-                    check=True,
-                )
+                try:
+                    engine_run(
+                        [say, "-v", args.say_voice, "-o", str(spoken), text],
+                        check=True, timeout=limit,
+                    )
+                except subprocess.TimeoutExpired:  # its message would repeat the text: say only how long
+                    return False, f"macos-say-failed:timeout:say did not finish writing within {limit}s"
                 if final is not None:
                     publish(spoken, final)
                     return True, f"mode=say voice={args.say_voice} output={final}"
@@ -5716,6 +5932,14 @@ def say_fallback(text: str, args: argparse.Namespace) -> tuple[bool, str]:
             note_cancel(f"stop=cancelled engine=say reason=user-cancel -> stopped by the user (Ctrl+C) while "
                         f"{program} {doing}; nothing else was tried.")
             raise KeyboardInterrupt from None
+        if isinstance(exc, subprocess.CalledProcessError):
+            # its message is the whole command line: the text (maybe confidential, which is why it is on say)
+            # and the folder of --out; say only which program ended how (2026-12-19 review)
+            program = Path(str(exc.cmd[0] if isinstance(exc.cmd, (list, tuple)) and exc.cmd else exc.cmd)).name
+            ended = f"exit-{exc.returncode}" if exc.returncode >= 0 else f"signal-{-exc.returncode}"
+            return False, f"macos-say-failed:{ended if program == 'say' else f'{program}-{ended}'}"
+        if isinstance(exc, OSError):  # a folder it cannot write: the reason, without the path
+            return False, f"macos-say-failed:{type(exc).__name__}:{exc.strerror or exc}"
         return False, concise_error("macos-say-failed", exc)
 
 
@@ -7941,7 +8165,7 @@ class PlaybackFailureTests(unittest.TestCase):
 
     def test_mac_voice_that_does_not_play_does_not_switch_to_say(self) -> None:
         def speak(argv, **_kwargs):
-            Path(argv[-1]).write_bytes(b"caff")  # osascript ... speak <voice> <text> <out.caf>
+            Path(argv[7]).write_bytes(b"caff")  # osascript -l JavaScript <js> speak <voice> <text> <out.caf> <limit>
             return subprocess.CompletedProcess(argv, 0, "frames=1", "")
 
         with mock.patch.object(vr.shutil, "which", return_value="/usr/bin/osascript"), \
@@ -10310,6 +10534,280 @@ class FinalVerifyFixTests(unittest.TestCase):
         self.assertIn(str(kept[0]), str(caught.exception))
         self.assertIn(f"old-take-kept={kept[0].resolve()}", err.getvalue())  # whole, even if the engine's line is cut
         self.assertNotIn(kept[0], vr.ENGINE_TEMPS)  # a cancel's clean-up does not remove it
+
+
+class MacNeuralTimeLimitTests(unittest.TestCase):
+    """2026-12-19: weekly-update-check's dry run sat about 10 minutes in the on-device route (Edge failed, then
+    `macos_voice.js speak` until AppleScript error -2700) before stop=no-male-on-device-voice. Cause: the script
+    waited for an empty buffer that macOS 27 no longer sends, though the take was complete within 2 seconds.
+    The script now ends on the synthesizer's "finished" signal, and the limits follow the text. Every test here
+    uses fake osascript / say programs (no voice, no sound); the JS selftest runs simulated synthesizers."""
+
+    MALE_TEXT = "每週更新檢查"
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory(prefix="vr-macos-")
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        patcher = mock.patch.object(vr.tempfile, "tempdir", str(self.dir))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        vr.reset_engines()
+        self.addCleanup(vr.reset_engines)
+        self.bin = self.dir / "bin"
+        self.bin.mkdir()
+        self.pidfile = self.dir / "fake.pid"
+        self.argsfile = self.dir / "fake.args"
+
+    def fake(self, name: str, body: str) -> None:
+        """A fake program on PATH: notes its pid and arguments, then runs body under /bin/sh."""
+        path = self.bin / name
+        path.write_text(f"#!/bin/sh\necho $$ >> '{self.pidfile}'\nprintf '%s\\n' \"$@\" > '{self.argsfile}'\n{body}\n",
+                        encoding="utf-8")
+        path.chmod(0o755)
+
+    def run_timed(self, *argv: str) -> tuple[int, str, float]:
+        with mock.patch.dict(os.environ, {"PATH": f"{self.bin}:/usr/bin:/bin"}):
+            start = time.monotonic()
+            code, out, err = run_cli(*argv)
+            return code, err, time.monotonic() - start
+
+    def assert_fakes_gone(self) -> None:
+        for line in self.pidfile.read_text().split():
+            pid = int(line)
+            for _ in range(60):
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.05)
+            else:
+                os.kill(pid, signal.SIGKILL)
+                self.fail(f"the fake program (pid {pid}) was left running")
+
+    def test_a_hanging_osascript_is_stopped_at_its_limit_and_the_male_route_stops(self) -> None:
+        """Before: timeout=660 (11 minutes) whatever the text. Now the text's limit plus a grace period."""
+        self.fake("osascript", "exec sleep 300")
+        with mock.patch.object(vr, "macos_neural_limit", return_value=1), \
+                mock.patch.object(vr, "MACOS_NEURAL_GRACE_SECONDS", 1.0):
+            code, err, took = self.run_timed("--engine", "say", "--voice-gender", "male",
+                                             "--out", str(self.dir / "check.mp3"), self.MALE_TEXT)
+        self.assertEqual(code, 1, err)
+        self.assertIn("macos-neural-failed:timeout:osascript did not finish within 2s", err)
+        self.assertIn("stop=no-male-on-device-voice", err)
+        self.assertLess(took, 10, err)
+        self.assert_fakes_gone()
+        self.assertEqual(self.argsfile.read_text().split("\n")[-2], "1")  # the limit reaches the script too
+
+    def test_the_limit_follows_the_text_instead_of_eleven_minutes(self) -> None:
+        seen = []
+
+        def speak(argv, **kwargs):
+            seen.append((argv, kwargs.get("timeout")))
+            Path(argv[7]).write_bytes(b"caff")  # osascript -l JavaScript <js> speak <voice> <text> <out.caf> <limit>
+            return subprocess.CompletedProcess(argv, 0, "frames=1", "")
+
+        long_text = "今天的每週更新檢查已經完成。" * 20
+        with mock.patch.object(vr.shutil, "which", side_effect=lambda name: f"/usr/bin/{name}" if name == "osascript"
+                               else None), \
+                mock.patch.object(vr.subprocess, "run", side_effect=speak):
+            for text in (self.MALE_TEXT, long_text):
+                code, _, err = run_cli("--engine", "say", "--voice-gender", "male",
+                                       "--out", str(self.dir / "line.caf"), text)
+                self.assertEqual(code, 0, err)
+        (short_argv, short_timeout), (long_argv, long_timeout) = seen
+        short_limit = vr.say_seconds(self.MALE_TEXT) * vr.PLAY_SLACK + vr.MACOS_NEURAL_MARGIN_SECONDS
+        self.assertEqual(short_argv[-1], str(-int(-short_limit // 1)))  # whole seconds, rounded up
+        self.assertEqual(short_timeout, int(short_argv[-1]) + vr.MACOS_NEURAL_GRACE_SECONDS)
+        self.assertLess(short_timeout, 60)  # was 660 for every text
+        self.assertGreater(long_timeout, short_timeout)
+        self.assertEqual(long_argv[-1], str(vr.macos_neural_limit(long_text)))
+
+    def test_the_scripts_own_timeout_is_reported_without_its_folder(self) -> None:
+        script = SCRIPTS_DIR / "macos_voice.js"
+        self.fake("osascript", f"echo '{script}: execution error: Error: Error: timeout:no end of the take within "
+                               "35s frames=0 (-2700)' >&2\nexit 1")
+        code, err, took = self.run_timed("--engine", "say", "--voice-gender", "male",
+                                         "--out", str(self.dir / "check.mp3"), self.MALE_TEXT)
+        self.assertEqual(code, 1, err)
+        self.assertIn("macos-neural-failed:timeout:no end of the take within 35s frames=0 "
+                      "stop=no-male-on-device-voice", err)
+        self.assertNotIn(str(SCRIPTS_DIR), err)  # the long personal folder name stays out of logs and reports
+        self.assertLess(took, 5, err)
+
+    def test_a_missing_voice_is_skipped_at_once(self) -> None:
+        self.fake("osascript", "echo 'macos_voice.js: execution error: Error: Error: voice-not-installed:x (-2700)' >&2\n"
+                               "exit 1")
+        self.fake("say", 'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then shift; printf FORM > "$1"; fi; shift; done')
+        code, err, took = self.run_timed("--engine", "say", "--voice-gender", "male",
+                                         "--out", str(self.dir / "check.mp3"), self.MALE_TEXT)
+        self.assertEqual(code, 1, err)
+        self.assertIn("macos-neural-voice-missing:Chenghan", err)
+        self.assertIn("stop=no-male-on-device-voice", err)
+        self.assertLess(took, 5, err)
+        out = self.dir / "female.aiff"
+        code, err, took = self.run_timed("--engine", "say", "--voice-gender", "female", "--out", str(out), "測試")
+        self.assertEqual(code, 0, err)
+        self.assertIn("fallback=say reason=macos-neural-voice-missing:Shufen", err)
+        self.assertEqual(out.read_bytes(), b"FORM")
+        self.assertLess(took, 5, err)
+
+    def test_the_dry_run_voice_check_has_a_limit(self) -> None:
+        self.fake("osascript", "exec sleep 300")
+        with mock.patch.object(vr, "MACOS_CHECK_SECONDS", 1.0):
+            code, err, took = self.run_timed("--engine", "say", "--voice-gender", "male", "--dry-run", self.MALE_TEXT)
+        self.assertEqual(code, 1, err)
+        self.assertIn("macos-neural-failed:timeout:the voice check did not answer within 1s", err)
+        self.assertLess(took, 10, err)
+        self.assert_fakes_gone()
+
+    def test_say_writing_a_file_has_a_limit_and_does_not_repeat_the_text(self) -> None:
+        self.fake("osascript", "echo 'execution error: Error: voice-not-installed:x (-2700)' >&2\nexit 1")
+        self.fake("say", "exec sleep 300")
+        secret = "機密測試"
+        with mock.patch.object(vr, "PLAY_MARGIN_SECONDS", 0.5):
+            code, err, took = self.run_timed("--engine", "say", "--voice-gender", "female",
+                                             "--out", str(self.dir / "line.aiff"), secret)
+        self.assertEqual(code, 1, err)
+        limit = -int(-(vr.say_seconds(secret) * vr.PLAY_SLACK + 0.5) // 1)
+        self.assertIn(f"macos-say-failed:timeout:say did not finish writing within {limit}s", err)
+        self.assertNotIn(secret, err)
+        self.assertLess(took, limit + 5, err)
+        self.assert_fakes_gone()
+        self.assertEqual([p.name for p in self.dir.iterdir() if p.name.startswith(".voice-reply-say-")], [])
+
+    @unittest.skipUnless(sys.platform == "darwin" and os.path.exists("/usr/bin/osascript"), "needs macOS osascript")
+    def test_macos_voice_js_ends_on_the_finished_signal(self) -> None:
+        """The JS waiting logic against simulated synthesizers (no voice is loaded, nothing is written): the
+        macOS 27 pattern (last buffer of one frame, then didFinish) ends in under a second of simulated time,
+        an empty buffer still ends it, and no end signal fails as stalled instead of passing a cut take."""
+        result = subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", str(SCRIPTS_DIR / "macos_voice.js"),
+                                 "selftest"], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ok macos27-delegate-finish frames=50689", result.stdout)
+        self.assertIn("ok no-end-signal stalled:", result.stdout)
+        self.assertIn("ok write-refused write-failed:write-returned-false:", result.stdout)
+        self.assertIn("ok cannot-open-output write-failed:cannot-open-output:", result.stdout)
+        self.assertIn("selftest ok 9", result.stdout)
+
+    # Fresh review the same morning (1 medium, 1 low, and its suggestions), each one tested here.
+
+    # A file AVAudioFile was writing, closed after 3 buffers: every later write returns false (as on a full
+    # disk) without throwing. Runs macos_voice.js's own functions (its run() left out).
+    REFUSED_WRITE_JS = (
+        'ObjC.import("AVFoundation");\n'
+        "function run(argv) {\n"
+        "  const src = $.NSString.stringWithContentsOfFileEncodingError(argv[0], $.NSUTF8StringEncoding, null).js;\n"
+        '  const lib = eval("(function(){" + src.replace(/function run\\(argv\\)[\\s\\S]*$/, "") +\n'
+        '                   "; return {newStatus, onBuffer, waitForTake, writeBuffer};})()");\n'
+        "  const fmt = $.AVAudioFormat.alloc.initStandardFormatWithSampleRateChannels(48000, 1);\n"
+        "  const buf = $.AVAudioPCMBuffer.alloc.initWithPCMFormatFrameCapacity(fmt, 512);\n"
+        "  buf.frameLength = 512;\n"
+        "  const take = { file: null };\n"
+        "  const status = lib.newStatus();\n"
+        "  let clock = 0;\n"
+        "  for (let i = 0; i < 10; i++) {\n"
+        "    if (i === 3) take.file.close;\n"
+        "    clock += 0.01;\n"
+        "    lib.onBuffer(status, 512, clock, function () { lib.writeBuffer(take, buf, argv[1]); });\n"
+        "  }\n"
+        "  status.finished = true;\n"
+        "  return lib.waitForTake(status, () => clock, (s) => { clock += s; }, 20, 15, 0.3);\n"
+        "}\n"
+    )
+
+    @unittest.skipUnless(sys.platform == "darwin" and os.path.exists("/usr/bin/osascript"), "needs macOS osascript")
+    def test_a_refused_write_fails_instead_of_passing_a_short_take(self) -> None:
+        """Review 1 (medium): writeFromBufferError's false was not checked, so 3 of 10 buffers written ended
+        as frames=5120 with exit 0 and the short file passed as the take. Now write-failed, exit 1."""
+        harness = self.dir / "refused_write.js"
+        harness.write_text(self.REFUSED_WRITE_JS, encoding="utf-8")
+        result = subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", str(harness),
+                                 str(SCRIPTS_DIR / "macos_voice.js"), str(self.dir / "take.caf")],
+                                capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("write-failed:write-returned-false:", result.stderr)
+        self.assertNotIn("frames=", result.stdout)
+
+    def test_a_write_failure_in_the_script_follows_the_stop_rule(self) -> None:
+        self.fake("osascript", "echo 'macos_voice.js: execution error: Error: Error: write-failed:write-returned-false:"
+                               "com.apple.coreaudio.avfaudio -43 (-2700)' >&2\nexit 1")
+        code, err, _ = self.run_timed("--engine", "say", "--voice-gender", "male",
+                                      "--out", str(self.dir / "check.mp3"), self.MALE_TEXT)
+        self.assertEqual(code, 1, err)
+        self.assertIn("macos-neural-failed:write-failed:write-returned-false:com.apple.coreaudio.avfaudio -43 "
+                      "stop=no-male-on-device-voice", err)
+        self.assertFalse((self.dir / "check.mp3").exists())
+
+    def test_the_female_voice_moves_on_to_say_after_a_stall_or_a_timeout(self) -> None:
+        say_writes = 'while [ $# -gt 0 ]; do if [ "$1" = -o ]; then shift; printf FORM > "$1"; fi; shift; done'
+        script = SCRIPTS_DIR / "macos_voice.js"
+        self.fake("osascript", f"echo '{script}: execution error: Error: Error: stalled:no new audio and no end "
+                               "signal for 15s frames=5120 (-2700)' >&2\nexit 1")
+        self.fake("say", say_writes)
+        out = self.dir / "stalled.aiff"
+        code, err, _ = self.run_timed("--engine", "say", "--voice-gender", "female", "--out", str(out), "測試")
+        self.assertEqual(code, 0, err)
+        self.assertIn("fallback=say reason=macos-neural-failed:stalled:no new audio and no end signal for 15s "
+                      "frames=5120", err)
+        self.assertNotIn(str(SCRIPTS_DIR), err)
+        self.assertEqual(out.read_bytes(), b"FORM")
+
+        self.fake("osascript", "exec sleep 300")
+        self.fake("say", say_writes)
+        out = self.dir / "timeout.aiff"
+        with mock.patch.object(vr, "macos_neural_limit", return_value=1), \
+                mock.patch.object(vr, "MACOS_NEURAL_GRACE_SECONDS", 1.0):
+            code, err, took = self.run_timed("--engine", "say", "--voice-gender", "female", "--out", str(out), "測試")
+        self.assertEqual(code, 0, err)
+        self.assertIn("fallback=say reason=macos-neural-failed:timeout:osascript did not finish within 2s", err)
+        self.assertEqual(out.read_bytes(), b"FORM")
+        self.assertLess(took, 10, err)
+        self.assert_fakes_gone()
+
+    def test_a_failed_say_names_neither_the_text_nor_the_out_folder(self) -> None:
+        """Review 2 (low): say's CalledProcessError went through concise_error, which printed the whole command:
+        the text and the folder of --out (a cloud-drive path carries the account's e-mail address)."""
+        self.fake("osascript", "echo 'execution error: Error: voice-not-installed:x (-2700)' >&2\nexit 1")
+        folder = self.dir / "GoogleDrive-someone@example.com" / "我的雲端硬碟"
+        folder.mkdir(parents=True)
+        secret = "機密文字不可出現"
+        for body, ended in (("exit 1", "exit-1"), ("kill -TERM $$", "signal-15")):
+            with self.subTest(say=body):
+                self.fake("say", body)
+                code, err, _ = self.run_timed("--engine", "say", "--voice-gender", "female",
+                                              "--out", str(folder / "line.aiff"), secret)
+                self.assertEqual(code, 1, err)
+                self.assertIn(f"macos-say-failed:{ended}", err)
+                self.assertNotIn(secret, err)
+                self.assertNotIn("example.com", err)
+                self.assertNotIn(str(self.dir), err)
+                self.assertEqual([p.name for p in folder.iterdir()], [])  # the temp AIFF was removed too
+
+    def test_the_edge_upgrade_hint_names_no_personal_folder(self) -> None:
+        msg = vr.edge_error("edge-file-failed", Exception("403, message='Invalid response status'"))
+        self.assertIn("hint=edge-tts-may-be-outdated;upgrade-with:bash voice-reply/scripts/install_voice_reply.sh",
+                      msg)
+        self.assertNotIn(str(SCRIPTS_DIR), msg)
+        self.assertNotIn(str(Path.home()), msg)
+
+    @unittest.skipUnless(os.environ.get("VOICE_REPLY_TEST_MAC_VOICE") == "1",
+                         "opt-in: VOICE_REPLY_TEST_MAC_VOICE=1 synthesizes one short line with the female on-device "
+                         "voice into a temp file (no sound, nothing sent anywhere)")
+    def test_real_female_on_device_voice_finishes_in_seconds(self) -> None:
+        out = self.dir / "real.caf"
+        env = {k: v for k, v in os.environ.items() if not k.startswith("VOICE_REPLY_")}
+        env.update(TMPDIR=str(self.dir), PYTHONDONTWRITEBYTECODE="1",
+                   VOICE_REPLY_ENGINES_CONFIG=str(self.dir / "no-engines.json"))
+        start = time.monotonic()
+        result = subprocess.run([sys.executable, str(SCRIPT), "--engine", "say", "--voice-gender", "female",
+                                 "--out", str(out), "測試"], capture_output=True, text=True, timeout=120, env=env,
+                                stdin=subprocess.DEVNULL)
+        took = time.monotonic() - start
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("mode=macos-neural voice=Shufen", result.stdout)
+        self.assertLess(took, 30, result.stderr)
+        self.assertGreater(out.stat().st_size, 1000)
 
 
 if __name__ == "__main__":

@@ -82,7 +82,7 @@ name: weekly-update-check
 description: "觸發：每週更新、更新所有工具、檢查 CLI 或 App 有沒有新版、設定每週自動更新。先 dry-run 再安裝。"
 metadata:
   short-description: 每週更新 Homebrew、npm、uv 與自訂工具並驗證回報
-  version: "0.5.2"
+  version: "0.6.1"
   last-updated: "2026-12-19"
 ---
 
@@ -108,12 +108,12 @@ metadata:
 
 | 範圍 | 怎麼做 | 設定開關 |
 | :-- | :-- | :-- |
-| Homebrew formula | `brew upgrade --formula`；被釘住（`brew pin`）的另列、不算落後 | `UPDATE_BREW` |
+| Homebrew formula | `brew upgrade --formula`；被釘住（`brew pin`）的另列、不算落後。升級回 0 後再查一次落後清單，仍落後的標「brew 回報成功但沒有升級」（警告） | `UPDATE_BREW` |
 | Homebrew cask | 先用可續傳的 curl 下載並比對官方 SHA-256，再 `brew upgrade --cask`；預設連自動更新的 cask 也升（`--greedy`），`version :latest` 的 cask（例如字型）因此每週重裝一次，報告寫「已重新安裝（:latest，沒有版本可比）」，不列進〈跨大版本〉；被釘住的不升級、不關 App；brew 印「Not upgrading」（例如停用的 cask）算警告，不算已升級 | `UPDATE_BREW_CASKS`、`CASK_GREEDY`、`PREFETCH_CASKS` |
-| 執行中的 App | 升級對應 cask 前用 AppleScript 正常關閉、升級後開回來；用 App 的執行檔名稱（`Info.plist` 的 `CFBundleExecutable`，例如 LibreOffice 是 `soffice`）找程序；超過時間關不掉就跳過，絕不強制結束；開不回來算警告 | `QUIT_AND_REOPEN_APPS`、`APP_QUIT_TIMEOUT` |
+| 執行中的 App | 升級對應 cask 前用 AppleScript 正常關閉、升級後開回來；用 App 的執行檔名稱（`Info.plist` 的 `CFBundleExecutable`，例如 LibreOffice 是 `soffice`）找程序；cask 用 `target` 把 App 裝成別的名字時，照裝好的名字與位置找；超過時間關不掉就跳過，絕不強制結束；開不回來算警告 | `QUIT_AND_REOPEN_APPS`、`APP_QUIT_TIMEOUT` |
 | npm 全域套件 | 逐一 `npm install -g <pkg>@latest`；npm 12 起被擋的安裝腳本要列進放行清單。已裝版本比 latest 新（預覽版、自己編的）或安裝位置是 `npm link` 的連結時不換，列成警告 | `UPDATE_NPM`、`NPM_ALLOW_SCRIPTS` |
-| uv | `uv tool upgrade --all`，再升級每個 uv 自己裝的 Python 小版本（`--managed-python`，不碰系統與 Homebrew 的 Python） | `UPDATE_UV`、`UPDATE_UV_PYTHON` |
-| 你自己的東西 | 設定檔裡的安裝器、重啟指令與檢查 | `EXTRA_INSTALLERS`、`RESTART_COMMANDS`、`CHECKS` |
+| uv | `uv tool upgrade --all`（回 0 卻仍落後的標「uv 回報成功但沒有升級」），再升級每個 uv 自己裝的 Python 小版本（`--managed-python`，不碰系統與 Homebrew 的 Python）；`+freethreaded`、`+debug` 這類變體不升級、只列在報告，免得另外裝一份一般版本 | `UPDATE_UV`、`UPDATE_UV_PYTHON` |
+| 你自己的東西 | 設定檔裡的安裝器、重啟指令與檢查；每一項有時間上限，超過就連同它開的程序一起停掉，報告寫「逾時」 | `EXTRA_INSTALLERS`、`RESTART_COMMANDS`、`CHECKS`、`*_TIMEOUT` |
 | 只看版本、不更新的工具 | brew、npm、uv 管不到的工具（例如另一個 venv 裡的 Python 套件），列出已裝版本與最新版，從不安裝；PyPI 套件用內建的 `pypi_status PYTHON 套件名` | `STATUS_COMMANDS` |
 
 所有更新都直接安裝，包括大版本。報告列出每個落後項目的現有版本與最新版，另有〈跨大版本〉一節標出第一個數字變了的大版本，以及 0.x 工具的次版號變動（0.x 的次版號也可能不相容），方便事後讀升級說明。`--apply` 時這一輪沒裝上的（失敗、略過、brew 說沒升級）移到這一節最後，標「這次沒有升級（不用讀升級說明）」與原因。
@@ -127,7 +127,7 @@ metadata:
    ```
 
    預設路徑是 `~/.config/agent-tools/weekly-update.conf`，也可以用 `WEEKLY_UPDATE_CONFIG` 或 `--config` 指定；指定的檔案不存在時回 2，不會改用全開的內建預設值。
-2. 依 `assets/weekly-update.example.conf` 裡的說明修改。設定檔會被 bash `source`，只放自己寫的內容。自己的安裝器要選「每次都抓最新版」的那種。`CHECKS` 的每一項都要能自己結束：工具有備援路線時加它「只用這一條」的選項（例如 `voice-reply --no-fallback`），否則主要路線失敗後會改走備援，一項卡住就讓整輪停住、鎖一直佔著。
+2. 依 `assets/weekly-update.example.conf` 裡的說明修改。設定檔會被 bash `source`，只放自己寫的內容。自己的安裝器要選「每次都抓最新版」的那種。`CHECKS` 的每一項都要能自己結束：工具有備援路線時加它「只用這一條」的選項（例如 `voice-reply --no-fallback`），否則主要路線失敗後會改走備援，一項卡住就讓整輪等到它的時間上限。時間上限（秒，0 是不限）：`VERSION_TIMEOUT` 60、`STATUS_TIMEOUT` 120、`CHECK_TIMEOUT` 300（檢查與重啟）、`INSTALLER_TIMEOUT` 1800、`MCP_LIST_TIMEOUT` 120；brew、npm、uv 的升級本身不設上限（下載可能很久）。上限靠 `/usr/bin/perl` 執行，找不到時照舊不限時，並在報告寫一條警告。
 3. 檢查設定有沒有讀對：`bash scripts/weekly_update_check.sh --print-config`。
 4. 先跑一次不安裝的：`bash scripts/weekly_update_check.sh --dry-run`，確認報告各區都合理。`--dry-run` 不安裝、不升級、不重啟 App，但不是完全唯讀：有啟用 Homebrew 時會先跑 `brew update`（更新 Homebrew 本身與 tap 資料），設定檔的 `CHECKS` 也會全部執行，`CHECK_CLAUDE_MCP=1` 時還會跑 `claude mcp list`（會啟動各 MCP 做連線檢查）。檢查項目會呼叫外部服務時（例如做一次雲端 TTS 合成），dry-run 一樣會呼叫；設定 `CHECKS` 時要把這點講清楚，機密內容不要放進檢查。`STATUS_COMMANDS` 只查版本（例如問 PyPI 最新版），兩種模式和 `--quick` 都會跑。
 5. 再正式安裝：`--apply`。`--apply` 一定要有設定檔，找不到就不跑（回 2）。
@@ -144,7 +144,7 @@ metadata:
 
 ## 跑完之後怎麼讀報告
 
-腳本最後一行印出報告路徑（被中斷時也一樣），結束碼 0 代表全部成功、1 代表至少一步失敗（或另一次執行還佔著鎖，或 `--init-config` 寫不進設定檔）、128 加訊號編號代表被外部中斷（INT 130、QUIT 131、HUP 129、TERM 143，USR1、ALRM、PIPE 也算；報告結尾有一行「這次執行被中斷」，已經為了升級關掉的 App 會開回來，記在那一行後面）、2 代表參數、設定檔或報告資料夾有問題（指名的設定檔不存在、`--apply` 沒有設定檔、報告資料夾建不起來或不能寫）；設定檔有語法錯誤，或載入時中斷（用到沒定義的變數、裡面有 `exit`）時，會指出原因並且什麼都不執行，免得錯誤之後的安裝器與檢查被默默跳過。查不到落後清單（`brew outdated`、`npm -g outdated`（包括結束碼不是 0 卻沒列出任何套件）、`uv tool list --outdated`、`uv python list` 失敗）、找不到 brew／npm／uv，或 `claude mcp list` 跑不起來都算失敗；設定要檢查 MCP 卻找不到 `claude`、`uv python list` 的內容看不懂，算警告。這些都不會寫成「已是最新」或「落後 0 個」（Homebrew 那兩行會寫「查不到」，沒開的寫「這次沒有檢查」）；`brew update` 失敗算警告，因為落後清單用的是舊資料。重啟指令與 `CHECKS` 在子 shell 裡跑：設定檔函式裡的 `exit`、`trap … EXIT` 或少帶參數只會結束那一項，不會讓整輪提早結束或留下鎖。整批升級（formula、uv 工具）失敗時會再查一次落後清單，仍落後的才標「這次沒有升級」，再查也失敗就標「無法確認這次有沒有升級」。執行被中斷時（TERM、HUP、INT、QUIT、USR1、ALRM、PIPE），報告結尾寫「這次執行被中斷」與當時的失敗數，後面可能接著 App 有沒有開回來的紀錄。報告旁邊有各步驟的 log（`.brew.log`、`.npm.log`、`.uv.log`、`.installers.log`、`.checks.log`；沒有內容、報告也沒提到的不留），出錯時細看；uv Python 與自訂安裝器的版本變化只記在 `.uv.log`、`.installers.log`。
+腳本最後一行印出報告路徑（被中斷時也一樣），結束碼 0 代表全部成功、1 代表至少一步失敗（或另一次執行還佔著鎖，或 `--init-config` 寫不進設定檔）、128 加訊號編號代表被外部中斷（INT 130、QUIT 131、HUP 129、TERM 143，USR1、ALRM、PIPE 也算；報告結尾有一行「這次執行被中斷」，已經為了升級關掉的 App 會開回來，記在那一行後面）、2 代表參數、設定檔或報告資料夾有問題（指名的設定檔不存在、`--apply` 沒有設定檔、報告資料夾建不起來或不能寫）；設定檔有語法錯誤，或載入時中斷（用到沒定義的變數、裡面有 `exit`）時，會指出原因並且什麼都不執行，免得錯誤之後的安裝器與檢查被默默跳過。查不到落後清單（`brew outdated`、`npm -g outdated`（包括結束碼不是 0 卻沒列出任何套件）、`uv tool list --outdated`、`uv python list` 失敗）、找不到 brew／npm／uv，或 `claude mcp list` 跑不起來都算失敗；設定要檢查 MCP 卻找不到 `claude`、`uv python list` 的內容看不懂，算警告。這些都不會寫成「已是最新」或「落後 0 個」（Homebrew 那兩行會寫「查不到」，沒開的寫「這次沒有檢查」）；`brew update` 失敗算警告，因為落後清單用的是舊資料。超過時間上限的步驟（版本查詢、只回報版本、檢查、重啟、安裝器、`claude mcp list`）會連同它開的程序一起被停掉，報告在那一項寫「逾時」並算失敗（`warn:` 檢查與只回報版本算警告）。重啟指令與 `CHECKS` 在子 shell 裡跑：設定檔函式裡的 `exit`、`trap … EXIT` 或少帶參數只會結束那一項，不會讓整輪提早結束或留下鎖。整批升級（formula、uv 工具）失敗時會再查一次落後清單，仍落後的才標「這次沒有升級」，再查也失敗就標「無法確認這次有沒有升級」；成功時也再查一次，仍落後的標「brew／uv 回報成功但沒有升級」（警告），再查失敗只記一條警告。執行被中斷時（TERM、HUP、INT、QUIT、USR1、ALRM、PIPE），報告結尾寫「這次執行被中斷」與當時的失敗數，後面可能接著 App 有沒有開回來的紀錄。報告旁邊有各步驟的 log（`.brew.log`、`.npm.log`、`.uv.log`、`.installers.log`、`.checks.log`；沒有內容、報告也沒提到的不留），出錯時細看；uv Python 與自訂安裝器的版本變化只記在 `.uv.log`、`.installers.log`。
 
 Agent 讀完報告後要做的事：
 
@@ -159,7 +159,8 @@ Agent 讀完報告後要做的事：
 - `npm -g outdated` 有落後套件時本來就以 1 結束，結束碼分不出成敗；出錯時它在標準輸出印 `{"error": {...}}`。引擎只認帶版本欄位的項目，其餘一律算查詢失敗、不安裝任何東西。
 - `brew outdated` 要加 `--verbose` 才有「現有版本 < 最新版」；`--quiet` 只有名稱，看不出跨大版本。
 - `claude mcp list` 的「! Needs authentication」既不是 ✔ 也不是 ✗，只數這兩種會把它漏掉。
-- 檢查項目卡住時整輪都停在那裡（見〈第一次設定〉第 2 步），`--dry-run` 也一樣。
+- 檢查項目卡住時整輪會等到它的時間上限（見〈第一次設定〉第 2 步）才繼續，`--dry-run` 也一樣；上限設 0 或沒有 perl 時會一直等。
+- launchd 不會替 `StandardOutPath` 建資料夾：新電腦載入排程前先 `mkdir -p` log 資料夾（見 `references/scheduling.md`）。
 - `uv python list --only-installed` 會連 macOS 與 Homebrew 的 Python 一起列；對那些小版本跑 `uv python upgrade` 等於新裝一份 uv 的 Python，所以要加 `--managed-python`。
 - 被釘住的 cask 指名升級會失敗，停用的 cask 則是 brew 印「Not upgrading」卻回 0；只看結束碼會誤判。
 - macOS 內建的 bash 3.2 跑 `bash -n` 遇到語法錯誤仍回 0，只能看有沒有印出錯誤訊息。
@@ -167,13 +168,13 @@ Agent 讀完報告後要做的事：
 ## 停止條件
 
 - 腳本要求 `sudo`、密碼或互動確認：停下來請使用者自己處理，不要想辦法繞過。
-- 同一時間已有另一次執行（報告資料夾裡有 `.lock`，腳本回 1 並說明）：不要刪鎖硬跑。先看最新的報告與 `ps` 確認上一次是否還在進行；確定沒有在跑（例如當機或重開機後留下的）才請使用者自己移除那個空資料夾。
+- 同一時間已有另一次執行（腳本回 1，印出佔著的鎖與它 `owner` 檔裡的 PID、主機、開始時間）：不要刪鎖硬跑。每次執行（`--dry-run --quick` 也是）都要拿固定位置的全域鎖 `~/.local/state/weekly-update-check/run.lock` 與報告資料夾裡的 `.lock`；同一台電腦上佔著鎖的那次已經不在時，下一次會自動接手，報告開頭寫「接手了過期的鎖」；接手到一半被強制結束而留下的 `takeover` 子資料夾，在它記的那次執行已經不在時也會被清掉重試。仍被擋表示那次還在跑，或鎖來自另一台電腦、沒有 `owner` 檔（舊版留下的）：先看最新的報告與 `ps` 確認，確定沒有在跑才請使用者自己移除那個資料夾。
 - `python3` 變成系統內建版或缺少模組：只回報，不自動修，請使用者決定。
 - 升級後某個關鍵服務起不來：回報為阻塞問題，不要自行降版。
 
 ## 驗收標準
 
-- 在本 skill 根目錄以 `python3 -m unittest discover -s scripts/tests < /dev/null` 執行報告回歸（`BASH_BIN=/opt/homebrew/bin/bash` 再跑一次測 bash 5）；測試跑的是拿掉兩行 `brew shellenv` 的引擎複本，環境從零建立：HOME 是暫存資料夾，PATH 只有放假指令與守門指令（記錄後失敗）的資料夾加上系統資料夾，沒有 Homebrew 的資料夾；每份測試設定的開頭都是全部關閉的安全設定。所以參數或設定檢查改壞了，也碰不到真的 brew／npm／uv，不會更新工具或重啟 App。涵蓋成功、警告、失敗、Python 版本訊息、dry-run／apply 的計數及退出碼、只回報版本區與 `pypi_status` 的版本比對（用假的 curl 與 dist-info，不連網），以及反向情況：查詢失敗不能寫成已是最新或 0 個、npm 的錯誤物件不能被當成套件安裝、npm 不降版也不覆蓋 link、uv 只升級自己的 Python、釘住與停用的套件不算已升級、App 開不回來算警告、大版本標示、MCP 其他狀態、設定函式裡的 `exit`／`trap`、設定檔語法錯誤與載入中斷、鎖被佔、`--init-config` 不覆寫，以及第二輪審查的：整批升級失敗後只標仍落後的、相似名稱不互相誤判、npm 回非 0 的空物件、指名的設定檔不存在與 `--apply` 沒有設定檔、用執行檔名稱找 App、迴圈裡的指令不吃掉清單、TERM／HUP 中斷的結尾。中文標點緊接 shell 變數時，使用 `${name}` 明確界定名稱。
+- 在本 skill 根目錄以 `python3 -m unittest discover -s scripts/tests < /dev/null` 執行報告回歸（`BASH_BIN=/opt/homebrew/bin/bash` 再跑一次測 bash 5）；測試跑的是拿掉三行 `brew shellenv`（Apple 晶片、Intel、Linux 三個位置）的引擎複本，環境從零建立：HOME 是暫存資料夾，PATH 只有放假指令與守門指令（記錄後失敗）的資料夾加上系統資料夾，沒有 Homebrew 的資料夾；每份測試設定的開頭都是全部關閉的安全設定。所以參數或設定檢查改壞了，也碰不到真的 brew／npm／uv，不會更新工具或重啟 App。涵蓋成功、警告、失敗、Python 版本訊息、dry-run／apply 的計數及退出碼、只回報版本區與 `pypi_status` 的版本比對（用假的 curl 與 dist-info，不連網），以及反向情況：查詢失敗不能寫成已是最新或 0 個、npm 的錯誤物件不能被當成套件安裝、npm 不降版也不覆蓋 link、uv 只升級自己的 Python、釘住與停用的套件不算已升級、App 開不回來算警告、大版本標示、MCP 其他狀態、設定函式裡的 `exit`／`trap`、設定檔語法錯誤與載入中斷、鎖被佔、`--init-config` 不覆寫，以及後續修正的：全域鎖（不同報告資料夾互擋、`owner` 內容、過期鎖接手、三個同時搶只有一個接手、別台與沒有 `owner` 的鎖不動、`ps` 讀不到程序表時不接手、接手到一半被強制結束留下的 `takeover` 資料夾會被清掉）、各步驟的時間上限（連同子程序一起停、沒有 perl 的警告、受限的步驟照舊在前景跑：Ctrl-C 送得到、設定函式裡的 `wait` 不會等看門狗、只對引擎送 TERM 時最多等到該步的上限、很短的步驟不會讓看門狗盯錯程序、上一步晚到的看門狗不會把下一步判成逾時、留在背景的程序佔住輸出時上限照樣有效）、整批升級成功後仍落後、cask 的 `target` 名稱、uv Python 變體、launchd log 資料夾、Linux 的 Homebrew 位置，還有第二輪審查的：整批升級失敗後只標仍落後的、相似名稱不互相誤判、npm 回非 0 的空物件、指名的設定檔不存在與 `--apply` 沒有設定檔、用執行檔名稱找 App、迴圈裡的指令不吃掉清單、TERM／HUP 中斷的結尾。中文標點緊接 shell 變數時，使用 `${name}` 明確界定名稱。
 - `--print-config` 顯示的設定與使用者的意圖一致。
 - `--dry-run` 不安裝、不升級、不重啟任何東西，報告各區都有內容或明確寫「已是最新」。它仍會跑 `brew update`、全部 `CHECKS` 與 `claude mcp list` 連線檢查（各自要設定檔有開才跑，見步驟 4），驗收時不要把這些副作用當成異常；只想看落後清單時加 `--quick`，三者都略過，也關掉 Homebrew 的自動更新（只能搭配 `--dry-run`；`STATUS_COMMANDS` 與 `VERSION_COMMANDS` 照跑）。
 - `--apply` 的報告列出每個升級項目、每個失敗與警告都有原因；結束碼與報告最後一行的失敗數一致。
@@ -252,7 +253,7 @@ RESTART_COMMANDS=(
 
 # Checks run in both modes, "label|command"; prefix the label with warn: to report without failing.
 # A check must end on its own: when a tool falls back to another route on failure, call it with its
-# no-fallback option, or one stuck check holds the whole run (and its lock).
+# no-fallback option, or a stuck check holds the whole run (and its locks) until CHECK_TIMEOUT stops it.
 # Restarts and checks each run in a subshell: they can read every setting (MODE, REPORT_DIR, ...),
 # and an exit or trap inside one ends only that step; variables they set are not kept.
 # Helpers available: port_listening PORT, wait_for_port PORT SECONDS.
@@ -282,6 +283,17 @@ CHECK_CLAUDE_MCP=1
 
 # Commands whose --version goes into the report.
 VERSION_COMMANDS="brew git node npm python3 uv gh chezmoi codex claude"
+
+# Time limits in seconds, 0 = none. A step that runs over is stopped together with the processes it
+# started, and the report marks it 逾時 (a failure; for a warn: check or a STATUS_COMMANDS entry, a
+# warning). brew, npm and uv upgrades never get a limit: a large download may take long. The limits use
+# TIMEOUT_PERL (macOS ships /usr/bin/perl); when it is missing the run warns and goes on without them.
+VERSION_TIMEOUT=60        # each --version above
+STATUS_TIMEOUT=120        # each STATUS_COMMANDS entry (they may ask PyPI more than once)
+CHECK_TIMEOUT=300         # each CHECKS and RESTART_COMMANDS entry
+INSTALLER_TIMEOUT=1800    # each EXTRA_INSTALLERS entry
+MCP_LIST_TIMEOUT=120      # claude mcp list
+# TIMEOUT_PERL="/usr/bin/perl"
 AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_ASSETS_WEEKLY_UPDATE_EXAMPLE_CONF_74C2D24914
 
 # weekly-update-check/assets/weekly-update.launchd.plist.template
@@ -295,7 +307,10 @@ cat > "{{SYNC_ROOT}}/skills/weekly-update-check/assets/weekly-update.launchd.pli
      It needs a config file: the apply run refuses to start without one. Create it first with the
      engine's init-config option (default path ~/.config/agent-tools/weekly-update.conf), or add the
      config option and a path to ProgramArguments.
-     Replace {{SKILL_DIR}} and {{HOME}}, save as ~/Library/LaunchAgents/local.weekly-update-check.plist,
+     Replace {{SKILL_DIR}} and {{HOME}}, save as ~/Library/LaunchAgents/local.weekly-update-check.plist.
+     launchd does not create the folder of the two log files below, and on a new computer it is not
+     there until the first run, so create it first:
+       mkdir -p ~/.local/share/agent-tools/weekly-update-check
      then: launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.weekly-update-check.plist -->
 <plist version="1.0">
 <dict>
@@ -326,7 +341,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/weekly-update-check/references/schedul
 cat > "{{SYNC_ROOT}}/skills/weekly-update-check/references/scheduling.md" <<'AGENT_LAZYPACK_WEEKLY_UPDATE_CHECK_REFERENCES_SCHEDULING_MD_D5270E7B0E'
 # 排程：讓每週更新自動跑
 
-建議時間是每週一次、使用者通常不在電腦前的時段（例如週日清晨）。電腦要開著而且沒有睡眠。下面三種方式擇一，不要同時設，否則會撞到報告資料夾裡的 `.lock`。
+建議時間是每週一次、使用者通常不在電腦前的時段（例如週日清晨）。電腦要開著而且沒有睡眠。下面三種方式擇一，不要同時設：同一時間只會有一次執行拿到鎖（固定位置的全域鎖 `~/.local/state/weekly-update-check/run.lock` 與報告資料夾裡的 `.lock`），另一次會直接結束。
 
 ## Claude adapter：Claude 桌面版排程任務
 
@@ -349,7 +364,14 @@ cat > "{{SYNC_ROOT}}/skills/weekly-update-check/references/scheduling.md" <<'AGE
 沒有 Agent 排程、或 Agent 的權限不夠寫入套件管理器時，讓 macOS 自己跑腳本：
 
 1. 先確定設定檔存在（`--init-config` 建立，`--print-config` 檢查）：`--apply` 沒有設定檔就不跑。複製 `assets/weekly-update.launchd.plist.template`，把 `{{SKILL_DIR}}` 換成本 skill 的實際路徑、`{{HOME}}` 換成家目錄，存成 `~/Library/LaunchAgents/local.weekly-update-check.plist`。要用自己的設定檔時，在 `ProgramArguments` 加上 `--config` 與路徑。範本預設每週日 04:30；要換時段就改 `StartCalendarInterval` 的 `Hour` 與 `Minute`，挑一個沒有其他排程在跑的時間，因為這支腳本會重啟共用服務。
-2. 載入：`launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.weekly-update-check.plist`。
+2. 先建 log 資料夾，再載入。範本把 launchd 的輸出寫進報告資料夾，launchd 不會自己建資料夾，新電腦在第一次執行前還沒有它：
+
+   ```bash
+   mkdir -p ~/.local/share/agent-tools/weekly-update-check
+   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.weekly-update-check.plist
+   ```
+
+   改過範本裡 `StandardOutPath`、`StandardErrorPath` 的話，`mkdir -p` 換成那兩個路徑所在的資料夾。
 3. 立刻試跑一次：`launchctl kickstart -k gui/$(id -u)/local.weekly-update-check`，再看報告資料夾有沒有新報告。
 4. 之後請任一 Agent（包括 AntiGravity）讀最新的報告並整理回報。
 
@@ -358,7 +380,8 @@ cat > "{{SYNC_ROOT}}/skills/weekly-update-check/references/scheduling.md" <<'AGE
 ## 驗證
 
 - 排程跑完後，報告資料夾裡有新的 `*-apply.md`，最後一行寫著失敗與警告數。
-- 沒有殘留的 `.lock`（腳本結束時會自動移除）。如果排程回報「Another run holds …/.lock」，代表上一次還在跑或曾異常中斷：不要自動刪鎖，回報給使用者。
+- 沒有殘留的鎖（`run.lock` 與 `.lock`，腳本結束時會自動移除）。鎖裡的 `owner` 檔寫著那一次執行的 PID、主機名稱與開始時間；那一次在這台電腦上已經不在了（當機、被強制結束、重開機），下一次會自動接手，報告開頭有一行「接手了過期的鎖」（警告），要轉告並看上一份報告有沒有跑完。排程回報「Another run holds …」時，代表另一次還在跑，或鎖來自另一台電腦、沒有 `owner` 檔（舊版留下的）：不要自動刪鎖，回報給使用者。
+- 報告裡寫「逾時」的步驟被時間上限停掉了（版本查詢 60 秒、只回報版本 120 秒、檢查與重啟 300 秒、安裝器 1800 秒、`claude mcp list` 120 秒，設定檔可改）：照失敗回報，並看對應的 log 找卡住的原因。
 - 結束碼 2 代表參數、設定檔或報告資料夾有問題（包括語法錯誤、載入時因沒定義的變數或 `exit` 而中斷、指名的設定檔不存在、`--apply` 沒有設定檔、報告資料夾建不起來或不能寫），這時什麼都沒執行，要當成阻塞問題回報。
 - 結束碼是 128 加訊號編號（例如 TERM 143、HUP 129、INT 130、QUIT 131），報告結尾有「這次執行被中斷（收到 …）」那一行時，排程或系統在中途停掉了這一輪：照當時的失敗數回報，說明後面的步驟沒有跑；報告裡「中斷前為了升級關掉的 … 已重新開啟／沒能重新開啟」那幾行也要轉告。
 - 回報內容符合 SKILL.md 的四區格式。
@@ -405,6 +428,16 @@ cat > "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/weekly_update_check.sh" 
 # The report lists installed and newest versions and a section of major-version jumps, whose
 # release notes are read afterwards. A listing that fails (brew outdated, npm outdated, uv tool
 # list, claude mcp list) is a failed step, never an empty "all current" list.
+# One run at a time: besides the report folder's .lock, every run (--dry-run --quick too) takes a global
+# lock at ${XDG_STATE_HOME:-~/.local/state}/weekly-update-check/run.lock. A lock names the pid, host and
+# start time of its run; when that run is gone (a crash, kill -9, a restart) on this computer, the next
+# run takes the lock over with a WARNING (a takeover folder left by a run killed while taking over is
+# cleared the same way).
+# Time limits (seconds, set in the config; 0 = none): VERSION_TIMEOUT 60 for each --version,
+# STATUS_TIMEOUT 120 for each STATUS_COMMANDS entry, CHECK_TIMEOUT 300 for each check and restart,
+# INSTALLER_TIMEOUT 1800 for each installer, MCP_LIST_TIMEOUT 120 for `claude mcp list`. A step that
+# runs over is stopped with the processes it started and counts as failed, marked 逾時. brew, npm and uv
+# upgrades have no limit. The limits need /usr/bin/perl (TIMEOUT_PERL); without it they are off (WARNING).
 # Never runs sudo. Exit code 0 = finished, 1 = at least one step failed, another run holds the lock,
 # or --init-config could not write the config; 2 = bad usage, a missing config, a report folder that
 # cannot be written, or a config with a syntax error or one that stops while loading (for example an
@@ -481,6 +514,13 @@ PYTHON_MIN="3.12"
 PYTHON_MODULES="yaml tomllib"
 CHECK_CLAUDE_MCP=1
 VERSION_COMMANDS="brew git node npm python3 uv gh chezmoi codex claude"
+# Time limits in seconds (0 = none) for steps that can hang; brew, npm and uv upgrades never get one.
+VERSION_TIMEOUT=60
+STATUS_TIMEOUT=120
+CHECK_TIMEOUT=300
+INSTALLER_TIMEOUT=1800
+MCP_LIST_TIMEOUT=120
+TIMEOUT_PERL="/usr/bin/perl"
 
 # Helpers a config may use inside RESTART_COMMANDS or CHECKS.
 port_listening() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
@@ -583,7 +623,17 @@ fi
 
 [ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"
 [ -x /usr/local/bin/brew ] && ! command -v brew >/dev/null 2>&1 && eval "$(/usr/local/bin/brew shellenv)"
+[ -x /home/linuxbrew/.linuxbrew/bin/brew ] && ! command -v brew >/dev/null 2>&1 && eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 [ -n "$EXTRA_PATH" ] && export PATH="$EXTRA_PATH:$PATH"
+WUC_PERL=""
+[ -n "$TIMEOUT_PERL" ] && [ -x "$TIMEOUT_PERL" ] && WUC_PERL="$TIMEOUT_PERL"
+timeouts_wanted() {
+  local t
+  for t in "$VERSION_TIMEOUT" "$STATUS_TIMEOUT" "$CHECK_TIMEOUT" "$INSTALLER_TIMEOUT" "$MCP_LIST_TIMEOUT"; do
+    case "$t" in ''|*[!0-9]*|0) ;; *) return 0 ;; esac
+  done
+  return 1
+}
 
 if [ "$ACTION" = "print" ]; then
   printf 'config file      %s\n' "$([ -f "$CONFIG_FILE" ] && echo "$CONFIG_FILE" || echo "(none, built-in defaults)")"
@@ -601,6 +651,9 @@ if [ "$ACTION" = "print" ]; then
   for e in "${CHECKS[@]:-}"; do [ -n "$e" ] && printf 'check            %s\n' "${e%%|*}"; done
   for e in "${STATUS_COMMANDS[@]:-}"; do [ -n "$e" ] && printf 'status           %s\n' "${e%%|*}"; done
   printf 'versions         %s\n' "$VERSION_COMMANDS"
+  printf 'time limits      version=%s status=%s check=%s installer=%s mcp-list=%s (seconds, 0 = none; %s)\n' \
+    "$VERSION_TIMEOUT" "$STATUS_TIMEOUT" "$CHECK_TIMEOUT" "$INSTALLER_TIMEOUT" "$MCP_LIST_TIMEOUT" \
+    "$([ -n "$WUC_PERL" ] && echo "perl $WUC_PERL" || echo "no perl at ${TIMEOUT_PERL:-(TIMEOUT_PERL empty)}: no limits")"
   exit 0
 fi
 
@@ -613,6 +666,7 @@ REPORT="$REPORT_DIR/$STAMP-$MODE.md"
 n=2
 while [ -e "$REPORT" ]; do REPORT="$REPORT_DIR/$STAMP-$n-$MODE.md"; n=$((n + 1)); done
 LOCK="$REPORT_DIR/.lock"
+GLOBAL_LOCK="${XDG_STATE_HOME:-$HOME/.local/state}/weekly-update-check/run.lock"
 FAILURES=0
 WARNINGS=0
 REOPEN_APPS=()
@@ -621,16 +675,113 @@ REOPEN_APPS=()
 QUIT_SENT=""
 REOPENED=""
 
-if ! lock_err="$(mkdir "$LOCK" 2>&1)"; then
-  if [ ! -d "$LOCK" ]; then
-    printf 'Could not create the lock %s, nothing was run: %s\n' "$LOCK" "$lock_err" >&2
-    exit 2
+# Locks: the global one keeps runs with different report folders apart, the report folder's .lock is kept
+# as before. Each lock folder holds an "owner" file naming its run. A run that is gone (on this computer)
+# loses its lock to the next run, with a WARNING; a lock without an owner file (an older engine's) or one
+# from another computer is never taken over.
+LOCK_HOST="$(scutil --get ComputerName 2>/dev/null </dev/null || hostname 2>/dev/null </dev/null || echo unknown)"
+LOCK_OWNER="$(printf 'pid=%s\nhost=%s\nstarted=%s\nscript=%s' "$$" "$LOCK_HOST" "$(date '+%Y-%m-%d %H:%M:%S')" \
+  "${BASH_SOURCE[0]##*/}")"
+LOCKS_HELD=""
+LOCKS_TAKEN_OVER=""
+lock_field() { printf '%s\n' "$1" | sed -n "s/^$2=//p" | head -n 1; }
+# The owner is still running when its pid exists and runs this script: a pid that a restart handed to some
+# other program does not count. ps also sees other users' processes. ps exits 1 with no output for a pid
+# that does not exist, but it fails the same way when it cannot read the process table; so that answer
+# counts only when ps can see this very run, and anything else counts as alive: a lock is never taken by
+# mistake.
+lock_owner_alive() {
+  local cmd rc
+  cmd="$(ps -ww -p "$1" -o command= 2>/dev/null </dev/null)"; rc=$?
+  if [ "$rc" -ne 0 ] || [ -z "$cmd" ]; then
+    [ "$rc" -eq 1 ] && [ -z "$cmd" ] && [ -n "$(ps -p "$$" -o pid= 2>/dev/null </dev/null)" ] && return 1
+    return 0
   fi
-  printf 'Another run holds %s; exiting. If no run is active (for example after a crash or a\n' "$LOCK" >&2
-  printf 'restart), check the newest report first, then remove that empty folder yourself.\n' >&2
-  exit 1
+  case "$cmd" in *"${2:-weekly_update_check}"*) return 0 ;; esac
+  return 1
+}
+# take_lock DIR: 0 = this run holds it, 1 = another run holds it (LOCK_INFO names it), 2 = cannot create it.
+take_lock() {
+  local dir="$1" tries=0 owner pid err taker
+  LOCK_INFO=""
+  while :; do
+    if err="$(mkdir "$dir" 2>&1)"; then
+      if printf '%s\n' "$LOCK_OWNER" >"$dir/owner"; then
+        LOCKS_HELD="${LOCKS_HELD}${dir}"$'\n'; return 0
+      fi
+      rmdir "$dir" 2>/dev/null; LOCK_INFO="cannot write $dir/owner"; return 2
+    fi
+    [ -d "$dir" ] || { LOCK_INFO="$err"; return 2; }
+    owner="$(cat "$dir/owner" 2>/dev/null)"
+    pid="$(lock_field "$owner" pid)"
+    LOCK_INFO="$(printf '%s\n' "$owner" | awk 'NF { printf "%s%s", (n++ ? " " : ""), $0 }')"
+    if [ -n "$pid" ]; then
+      if [ "$(lock_field "$owner" host)" != "$LOCK_HOST" ] || lock_owner_alive "$pid" "$(lock_field "$owner" script)"; then
+        return 1
+      fi
+      # Gone: take it over. Only the run that creates the takeover folder may, and only from that owner.
+      # The folder names its taker, so one left by a run killed while taking over can be cleared later.
+      if mkdir "$dir/takeover" 2>/dev/null; then
+        printf '%s\n' "$LOCK_OWNER" >"$dir/takeover/owner"
+        if [ "$(cat "$dir/owner" 2>/dev/null)" = "$owner" ] && printf '%s\n' "$LOCK_OWNER" >"$dir/owner.new" \
+           && mv -f "$dir/owner.new" "$dir/owner"; then
+          rm -f "$dir/takeover/owner"; rmdir "$dir/takeover"
+          LOCKS_HELD="${LOCKS_HELD}${dir}"$'\n'
+          LOCKS_TAKEN_OVER="${LOCKS_TAKEN_OVER}${dir}"$'\t'"${LOCK_INFO}"$'\n'
+          printf 'WARNING: took over the lock %s from a run that is gone (%s)\n' "$dir" "$LOCK_INFO" >&2
+          return 0
+        fi
+        rm -f "$dir/owner.new" "$dir/takeover/owner"; rmdir "$dir/takeover" 2>/dev/null
+      else
+        taker="$(cat "$dir/takeover/owner" 2>/dev/null)"
+        if [ -n "$(lock_field "$taker" pid)" ] && [ "$(lock_field "$taker" host)" = "$LOCK_HOST" ] \
+           && ! lock_owner_alive "$(lock_field "$taker" pid)" "$(lock_field "$taker" script)"; then
+          rm -f "$dir/takeover/owner"; rmdir "$dir/takeover" 2>/dev/null
+          printf 'WARNING: cleared %s/takeover, left by a run that died while taking the lock over\n' "$dir" >&2
+        fi
+      fi
+    fi
+    # No owner file (a run that is starting or ending, or an older engine's lock) or another run is taking
+    # it over: look again a few times, then leave it alone.
+    tries=$((tries + 1))
+    [ "$tries" -gt 3 ] && { LOCK_INFO="${LOCK_INFO:-no owner file}"; return 1; }
+    sleep 1
+  done
+}
+# Remove the locks this run still owns (one taken over by another run in the meantime stays).
+release_locks() {
+  local dir
+  while IFS= read -r dir; do
+    [ -n "$dir" ] || continue
+    [ "$(lock_field "$(cat "$dir/owner" 2>/dev/null)" pid)" = "$$" ] || continue
+    rm -f "$dir/owner"; rmdir "$dir" 2>/dev/null
+  done <<<"$LOCKS_HELD"
+}
+# At exit: the locks, and the time limits' temp folder (made below, after the locks).
+on_exit() {
+  release_locks
+  if [ -n "$WUC_TMP" ]; then rm -f "$WUC_TMP"/*; rmdir "$WUC_TMP" 2>/dev/null; fi
+}
+WUC_TMP=""
+trap on_exit EXIT
+for lock_dir in "$GLOBAL_LOCK" "$LOCK"; do
+  [ "$lock_dir" = "$GLOBAL_LOCK" ] && ! mkdir -p "${GLOBAL_LOCK%/*}" 2>/dev/null && {
+    printf 'Could not create the lock folder %s, nothing was run\n' "${GLOBAL_LOCK%/*}" >&2; exit 2; }
+  take_lock "$lock_dir"
+  case "$?" in
+    0) ;;
+    1) printf 'Another run holds %s (%s); exiting. If no run is active (for example after a crash or a\n' \
+         "$lock_dir" "$LOCK_INFO" >&2
+       printf 'restart), check the newest report first, then remove that folder yourself.\n' >&2
+       exit 1 ;;
+    *) printf 'Could not create the lock %s, nothing was run: %s\n' "$lock_dir" "$LOCK_INFO" >&2
+       exit 2 ;;
+  esac
+done
+# The time limits' watchdog marks a stopped step with a file in a folder of this run's own.
+if [ -n "$WUC_PERL" ] && ! WUC_TMP="$(mktemp -d "${TMPDIR:-/tmp}/weekly-update.XXXXXX" 2>/dev/null)"; then
+  WUC_TMP=""
 fi
-trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 
 # The wuc_ prefix keeps these out of the way of the system's `say` and `log`: restarts and checks run in
 # subshells that inherit every function defined here.
@@ -638,10 +789,84 @@ wuc_say() { printf '%s\n' "$*" | tee -a "$REPORT"; }
 wuc_log() { printf '[weekly-update] %s\n' "$*" >&2; }
 step_failed() { FAILURES=$((FAILURES + 1)); wuc_say "- ⛔ $1"; }
 step_warned() { WARNINGS=$((WARNINGS + 1)); wuc_say "- ⚠️ $1"; }
+
+# Time limits. A step that hangs (a check waiting on a dead service, a --version that never returns)
+# would hold the whole run and its locks. wuc_limited SECONDS LOG COMMAND... runs the command in a
+# subshell in the foreground, as before (config functions, settings, signals and traps behave the same),
+# and that subshell first starts a perl watchdog and waits until it has noted the subshell's pid and
+# forked away (so a very short step cannot end first and leave it watching whatever adopts it, and a
+# `wait` in a config function does not wait for it). The watchdog watches the subshell; past the limit,
+# if the step is still there, it writes the step's own flag file and stops the step with every process it
+# started (TERM, KILL 5 seconds later); it ends by itself when the step ends. Returns 124 after a stop
+# (WUC_TIMED_OUT=1 in this shell), else the command's exit code. LOG gets the command's output appended;
+# with LOG "" (inside a command substitution) standard output goes through a temp file, so a process the
+# step leaves running in the background cannot hold the substitution open. With no perl, no temp folder
+# or a limit of 0 the command runs without a limit, as before.
+WUC_WATCHDOG_PL='
+use Time::HiRes qw(time);
+my ($limit, $flag) = @ARGV;
+my $step = getppid();
+exit 0 if $step <= 1;
+my $pid = fork();
+exit 0 if !defined $pid || $pid;
+my $end = time + $limit;
+my $nap = 0.02;
+while (kill 0, $step) {
+  if (time >= $end) {
+    my %kids;
+    for (`ps -A -o pid= -o ppid=`) { my ($p, $pp) = split; push @{ $kids{$pp} }, $p if defined $pp }
+    exit 0 unless kill 0, $step;
+    my @tree = ($step);
+    for (my $i = 0; $i < @tree; $i++) { push @tree, grep { $_ != $$ } @{ $kids{ $tree[$i] } || [] } }
+    if (open(my $fh, ">", $flag)) { print $fh "timed out\n"; close $fh; }
+    kill "TERM", @tree;
+    for (1 .. 50) { last unless grep { kill 0, $_ } @tree; select undef, undef, undef, 0.1 }
+    kill "KILL", grep { kill 0, $_ } @tree;
+    exit 0;
+  }
+  select undef, undef, undef, $nap;
+  $nap *= 1.5 if $nap < 0.5;
+}
+exit 0;
+'
+WUC_TIMED_OUT=0
+limits_on() { [ -n "$WUC_PERL" ] && [ -n "$WUC_TMP" ]; }
+wuc_limited() {
+  local limit="$1" log="$2" rc flag out=""
+  shift 2
+  WUC_TIMED_OUT=0
+  case "$limit" in ''|*[!0-9]*) limit=0 ;; esac
+  flag=""
+  if limits_on && [ "$limit" -gt 0 ]; then
+    flag="$(mktemp "$WUC_TMP/flag.XXXXXX" 2>/dev/null)" || flag=""
+    [ -n "$flag" ] && [ -z "$log" ] && { out="$(mktemp "$WUC_TMP/out.XXXXXX" 2>/dev/null)" || out=""; }
+  fi
+  if [ -z "$flag" ] || { [ -z "$log" ] && [ -z "$out" ]; }; then
+    [ -n "$flag" ] && rm -f "$flag"
+    if [ -n "$log" ]; then ( "$@" ) >>"$log" 2>&1; else ( "$@" ); fi
+    return
+  fi
+  if [ -n "$log" ]; then
+    ( "$WUC_PERL" -e "$WUC_WATCHDOG_PL" "$limit" "$flag" </dev/null >/dev/null 2>&1 & wait $!
+      "$@" ) >>"$log" 2>&1
+    rc=$?
+  else
+    ( "$WUC_PERL" -e "$WUC_WATCHDOG_PL" "$limit" "$flag" </dev/null >/dev/null 2>&1 & wait $!
+      "$@" ) >"$out"
+    rc=$?
+    cat "$out"; rm -f "$out"
+  fi
+  if [ -s "$flag" ]; then rc=124; WUC_TIMED_OUT=1; fi
+  rm -f "$flag"
+  return "$rc"
+}
+# A limited step whose standard error belongs with its output (the --version lines).
+wuc_with_stderr() { "$@" 2>&1; }
+
 # Stopped from outside (the scheduler, a closed terminal, Ctrl-C): end the report with a line saying so,
 # so a half report is never read as a finished one; reopen the apps this run closed and has not opened
 # again; print the report path; exit with 128 + the signal number. Written straight to the file (the
-# terminal may be gone); further signals are ignored meanwhile; the EXIT trap still removes the lock.
+# terminal may be gone); further signals are ignored meanwhile; the EXIT trap still removes the locks.
 stopped() {
   local entry name proc
   trap '' INT QUIT TERM HUP USR1 ALRM PIPE
@@ -711,6 +936,26 @@ note_leftovers() {
   else
     for name in $names; do not_upgraded "$kind" "$name" "?升級後重查落後清單失敗，請看 log"; done
   fi
+  return 0
+}
+# After a batch upgrade that exited 0 with nothing skipped: list again, and any NAMES still outdated were
+# not upgraded although the manager said it succeeded (a warning). A failed listing is a warning too: the
+# upgrade itself reported success, so its packages stay in the major-version section.
+# Usage: note_unchanged KIND WHO NAMES LISTING_FUNCTION STEP_LOG
+note_unchanged() {
+  local kind="$1" who="$2" names="$3" listing="$4" log="$5" still name left=""
+  [ -n "$names" ] || return 0
+  if ! still="$("$listing")"; then
+    step_warned "${who} 升級後重查落後清單失敗，無法確認是否全部升級（詳見 ${log}）"
+    return 0
+  fi
+  for name in $names; do
+    if printf '%s\n' "$still" | grep -qxF -- "$name"; then
+      left="${left:+${left}、}${name}"
+      not_upgraded "$kind" "$name" "${who} 回報成功但沒有升級"
+    fi
+  done
+  [ -n "$left" ] && step_warned "${who} 回報成功但沒有升級：${left}（詳見 ${log}）"
   return 0
 }
 brew_formulae_still_outdated() {
@@ -844,6 +1089,24 @@ wuc_say "# 每週更新檢查 $STAMP"
 wuc_say ""
 wuc_say "模式：\`$MODE\`／主機：$(scutil --get ComputerName 2>/dev/null || hostname)／設定檔：$([ -f "$CONFIG_FILE" ] && basename "$CONFIG_FILE" || echo 預設值)"
 wuc_say ""
+# Only on an unusual start: a lock taken over from a run that is gone, or no perl for the time limits.
+start_notes=0
+while IFS="$(printf '\t')" read -r lock_dir lock_info; do
+  [ -n "$lock_dir" ] || continue
+  step_warned "接手了過期的鎖 ${lock_dir}：上一次執行（${lock_info}）已經不在了，可能當機、被強制結束或重開機；看一下上一份報告有沒有跑完"
+  start_notes=1
+done <<<"$LOCKS_TAKEN_OVER"
+if [ -z "$WUC_PERL" ] && [ -n "$TIMEOUT_PERL" ] && timeouts_wanted; then
+  printf 'WARNING: no perl at %s, so steps run without time limits this time\n' "$TIMEOUT_PERL" >&2
+  step_warned "找不到 ${TIMEOUT_PERL}，這次的版本查詢、檢查、安裝器與 MCP 檢查都沒有逾時保護，卡住就會停在那裡"
+  start_notes=1
+elif [ -n "$WUC_PERL" ] && [ -z "$WUC_TMP" ] && timeouts_wanted; then
+  printf 'WARNING: could not create a temp folder in %s, so steps run without time limits this time\n' \
+    "${TMPDIR:-/tmp}" >&2
+  step_warned "在 ${TMPDIR:-/tmp} 建不了暫存資料夾，這次的版本查詢、檢查、安裝器與 MCP 檢查都沒有逾時保護，卡住就會停在那裡"
+  start_notes=1
+fi
+[ "$start_notes" = 1 ] && wuc_say ""
 
 # ---------------------------------------------------------------- Homebrew ---
 if [ "$UPDATE_BREW" = 1 ] || [ "$UPDATE_BREW_CASKS" = 1 ]; then
@@ -957,10 +1220,13 @@ print(hashlib.sha256(url.encode()).hexdigest() + '--' + os.path.basename(urllib.
 
     # The process name of an installed app is its CFBundleExecutable, which can differ from the app's
     # name (LibreOffice.app runs as soffice); falls back to the app name when the plist is unreadable.
+    # $1 is the app as brew lists it: a name ("Foo.app", looked up in /Applications and ~/Applications)
+    # or the full path it was installed to.
     app_process_name() {
-      local base="$1" plist dir exe
-      for dir in /Applications "$HOME/Applications"; do
-        plist="$dir/$base/Contents/Info.plist"
+      local app="$1" base="${1##*/}" plist exe
+      for plist in "$app/Contents/Info.plist" "/Applications/$base/Contents/Info.plist" \
+                   "$HOME/Applications/$base/Contents/Info.plist"; do
+        case "$plist" in /*) ;; *) continue ;; esac
         [ -f "$plist" ] || continue
         exe="$(plutil -extract CFBundleExecutable raw -o - "$plist" 2>/dev/null </dev/null)" && [ -n "$exe" ] \
           && { printf '%s\n' "$exe"; return 0; }
@@ -974,7 +1240,7 @@ print(hashlib.sha256(url.encode()).hexdigest() + '--' + os.path.basename(urllib.
       while IFS= read -r app; do
         [ -n "$app" ] || continue
         name="${app##*/}"; name="${name%.app}"
-        proc="$(app_process_name "${app##*/}")"
+        proc="$(app_process_name "$app")"
         if pgrep -x "$proc" >/dev/null 2>&1 </dev/null; then
           wuc_log "quitting $name for cask $token"
           QUIT_SENT="${QUIT_SENT}${name}"$'\t'"${proc}"$'\n'
@@ -989,12 +1255,24 @@ print(hashlib.sha256(url.encode()).hexdigest() + '--' + os.path.basename(urllib.
           fi
           REOPEN_APPS+=("$name")
         fi
+      # An app installed under another name has a target: brew's JSON puts the installed path next to the
+      # list (app: [Foo.app], target: /Applications/Foo.app) and the stanza's own target inside it
+      # (app: [Foo.app, {target: Bar.app}]). Printed: that target, else the name in the download.
       done < <(brew info --cask --json=v2 "$token" 2>/dev/null | python3 -c "
-import sys, json
+import os, sys, json
 for artifact in json.load(sys.stdin)['casks'][0].get('artifacts', []):
-    for app in (artifact.get('app') or []) if isinstance(artifact, dict) else []:
-        if isinstance(app, str):
-            print(app)
+    apps = artifact.get('app') if isinstance(artifact, dict) else None
+    if not isinstance(apps, list):
+        continue
+    target = artifact.get('target')
+    if not isinstance(target, str) or not target.endswith('.app'):
+        target = next((a['target'] for a in apps if isinstance(a, dict) and isinstance(a.get('target'), str)), None)
+    if target:
+        print(os.path.expanduser(target))
+    else:
+        for app in apps:
+            if isinstance(app, str):
+                print(app)
 ")
       return 0
     }
@@ -1010,6 +1288,8 @@ for artifact in json.load(sys.stdin)['casks'][0].get('artifacts', []):
           if [ -n "$skipped" ]; then
             step_warned "brew 有 formula 沒有升級：$(printf '%s\n' "$skipped" | head -n 3 | tr '\n' ' ')（詳見 $REPORT.brew.log）"
             note_leftovers formula "brew 沒有升級" "$outdated_formulae" brew_formulae_still_outdated
+          else
+            note_unchanged formula brew "$outdated_formulae" brew_formulae_still_outdated "$REPORT.brew.log"
           fi
         else
           step_failed "formula 升級失敗，詳見 $REPORT.brew.log"
@@ -1139,6 +1419,8 @@ if [ "$UPDATE_UV" = 1 ]; then
     if applying; then
       if uv tool upgrade --all >>"$REPORT.uv.log" 2>&1; then
         wuc_say "- ✅ uv 工具已升級"
+        note_unchanged uv uv "$(printf '%s\n' "${uv_outdated:-}" | awk 'NF { print $1 }')" uv_tools_still_outdated \
+          "$REPORT.uv.log"
       else
         step_failed "uv tool upgrade 失敗，詳見 $REPORT.uv.log"
         note_leftovers uv "uv tool upgrade 失敗" "$(printf '%s\n' "${uv_outdated:-}" | awk 'NF { print $1 }')" \
@@ -1149,9 +1431,15 @@ if [ "$UPDATE_UV" = 1 ]; then
         # --managed-python matters: without it the list also shows macOS's and Homebrew's Pythons, and
         # `uv python upgrade` for such a series installs a new uv copy instead of upgrading anything.
         if uv_pythons="$(uv python list --only-installed --managed-python 2>>"$REPORT.uv.log")"; then
+          # Plain builds only ("cpython-3.14.2-macos-..."). A variant ("cpython-3.14.2+freethreaded-...",
+          # "+debug") is not its plain series: `uv python upgrade 3.14` would install a plain 3.14 next to it.
           py_series="$(printf '%s\n' "$uv_pythons" \
-                       | awk '{print $1}' | sed -n 's/^cpython-\([0-9]*\.[0-9]*\)\..*/\1/p' | sort -u)"
-          if [ -n "$(printf '%s' "$uv_pythons" | tr -d '[:space:]')" ] && [ -z "$py_series" ]; then
+                       | awk '{print $1}' | sed -n 's/^cpython-\([0-9]*\.[0-9]*\)\.[0-9][^+-]*-.*/\1/p' | sort -u)"
+          py_variants="$(printf '%s\n' "$uv_pythons" | awk '{print $1}' \
+                         | sed -n 's/^cpython-\([0-9]*\.[0-9]*\)\.[0-9][^+-]*\(+[^-]*\)-.*/\1\2/p' | sort -u \
+                         | awk 'NF { printf "%s%s", (n++ ? "、" : ""), $0 }')"
+          [ -n "$py_variants" ] && wuc_say "- ℹ️ uv Python 的變體不在這裡升級（只升級一般版本）：${py_variants}"
+          if [ -n "$(printf '%s' "$uv_pythons" | tr -d '[:space:]')" ] && [ -z "$py_series" ] && [ -z "$py_variants" ]; then
             # Listed something, but not as "cpython-X.Y.Z-..." names: a changed uv output format.
             step_warned "uv python list 的內容看不懂，這次沒有升級 uv 的 Python（詳見 $REPORT.uv.log）"
             printf '%s\n' "$uv_pythons" >>"$REPORT.uv.log"
@@ -1178,8 +1466,9 @@ fi
 
 # ------------------------------------------------------ major versions ---
 # Built from the outdated lists above (pinned packages and npm rows that are not installed left out).
-# With --apply, a jump that this run did not install (failed, skipped, or brew said "Not upgrading")
-# moves to the end with its reason, so only what really changed is up for reading release notes.
+# With --apply, a jump that this run did not install (failed, skipped, brew said "Not upgrading", or still
+# listed after a batch that reported success) moves to the end with its reason, so only what really
+# changed is up for reading release notes.
 if [ "$UPDATE_BREW" = 1 ] || [ "$UPDATE_BREW_CASKS" = 1 ] || [ "$UPDATE_NPM" = 1 ] || [ "$UPDATE_UV" = 1 ]; then
   wuc_say "## 跨大版本（升級後要讀升級說明）"
   wuc_say ""
@@ -1200,8 +1489,11 @@ if [ "${#EXTRA_INSTALLERS[@]}" -gt 0 ]; then
   for entry in "${EXTRA_INSTALLERS[@]}"; do
     label="${entry%%|*}"; cmd="${entry#*|}"
     if applying; then
-      if (eval "$cmd") >>"$REPORT.installers.log" 2>&1; then
+      if wuc_limited "$INSTALLER_TIMEOUT" "$REPORT.installers.log" eval "$cmd"; then
         wuc_say "- ✅ $label"
+      elif [ "$WUC_TIMED_OUT" = 1 ]; then
+        printf '[weekly-update] %s：逾時（%s 秒），已停止\n' "$label" "$INSTALLER_TIMEOUT" >>"$REPORT.installers.log"
+        step_failed "$label 逾時（${INSTALLER_TIMEOUT} 秒）已停止，詳見 $REPORT.installers.log"
       else
         step_failed "$label 失敗，詳見 $REPORT.installers.log"
       fi
@@ -1226,9 +1518,11 @@ if [ "${#STATUS_COMMANDS[@]}" -gt 0 ]; then
   for entry in "${STATUS_COMMANDS[@]}"; do
     [ -n "$entry" ] || continue
     label="${entry%%|*}"; cmd="${entry#*|}"
-    out="$(eval "$cmd" 2>"$status_err")"; rc=$?
+    out="$(wuc_limited "$STATUS_TIMEOUT" "" eval "$cmd" 2>"$status_err")"; rc=$?
     out="$(printf '%s\n' "$out" | awk 'NF { print; exit }')"
     err="$(awk 'NF { last = $0 } END { print last }' "$status_err" 2>/dev/null)"
+    # 124 is a stop by the time limit (wuc_limited ran in the command substitution, so only its code is here).
+    [ "$rc" -eq 124 ] && limits_on && [ "$STATUS_TIMEOUT" != 0 ] && { out=""; err="逾時（${STATUS_TIMEOUT} 秒）已停止，查不到版本"; }
     case "$rc" in
       0) wuc_say "- ✅ ${label}：${out:-${err:-已是最新}}" ;;
       1) if [ -n "$out" ]; then
@@ -1253,13 +1547,22 @@ if applying; then
   for entry in "${RESTART_COMMANDS[@]:-}"; do
     [ -n "$entry" ] || continue
     label="${entry%%|*}"; cmd="${entry#*|}"
-    if (eval "$cmd") >>"$REPORT.checks.log" 2>&1; then
+    if wuc_limited "$CHECK_TIMEOUT" "$REPORT.checks.log" eval "$cmd"; then
       wuc_say "- ↻ 已重啟：$label"
+    elif [ "$WUC_TIMED_OUT" = 1 ]; then
+      printf '[weekly-update] %s：逾時（%s 秒），已停止\n' "$label" "$CHECK_TIMEOUT" >>"$REPORT.checks.log"
+      step_failed "重啟失敗：${label}（逾時 ${CHECK_TIMEOUT} 秒，已停止）"
     else
       step_failed "重啟失敗：$label"
     fi
   done
 fi
+# A check stopped by its time limit says so in the report and in the step log.
+check_timeout_note() {
+  [ "$WUC_TIMED_OUT" = 1 ] || return 0
+  printf '[weekly-update] %s：逾時（%s 秒），已停止\n' "$1" "$CHECK_TIMEOUT" >>"$REPORT.checks.log"
+  printf '逾時 %s 秒，已停止；' "$CHECK_TIMEOUT"
+}
 
 [ "$QUICK" = 1 ] && [ "${#CHECKS[@]}" -gt 0 ] && wuc_say "- ⏭️ --quick：略過 ${#CHECKS[@]} 項 CHECKS"
 for entry in "${CHECKS[@]:-}"; do
@@ -1268,12 +1571,12 @@ for entry in "${CHECKS[@]:-}"; do
   label="${entry%%|*}"; cmd="${entry#*|}"
   warn_only=0
   case "$label" in warn:*) warn_only=1; label="${label#warn:}" ;; esac
-  if (eval "$cmd") >>"$REPORT.checks.log" 2>&1; then
+  if wuc_limited "$CHECK_TIMEOUT" "$REPORT.checks.log" eval "$cmd"; then
     wuc_say "- ✅ $label"
   elif [ "$warn_only" = 1 ]; then
-    step_warned "${label}（詳見 $REPORT.checks.log）"
+    step_warned "${label}（$(check_timeout_note "$label")詳見 $REPORT.checks.log）"
   else
-    step_failed "${label}（詳見 $REPORT.checks.log）"
+    step_failed "${label}（$(check_timeout_note "$label")詳見 $REPORT.checks.log）"
   fi
 done
 
@@ -1307,7 +1610,7 @@ if [ "$CHECK_CLAUDE_MCP" = 1 ] && [ "$QUICK" != 1 ] && ! command -v claude >/dev
 fi
 if [ "$CHECK_CLAUDE_MCP" = 1 ] && [ "$QUICK" != 1 ] && command -v claude >/dev/null 2>&1; then
   # A list that cannot be produced would otherwise read as "0 connected, 0 failed" and pass.
-  if mcp_list="$(claude mcp list 2>>"$REPORT.checks.log")"; then
+  if mcp_list="$(wuc_limited "$MCP_LIST_TIMEOUT" "" claude mcp list 2>>"$REPORT.checks.log")"; then
     claude_ok="$(printf '%s' "$mcp_list" | grep -cE '✔|✓' || true)"
     claude_bad="$(printf '%s' "$mcp_list" | grep -cE '✘|✗' || true)"
     # Servers in neither state, for example "! Needs authentication": "name: target - status".
@@ -1323,8 +1626,13 @@ if [ "$CHECK_CLAUDE_MCP" = 1 ] && [ "$QUICK" != 1 ] && command -v claude >/dev/n
     [ -n "$local_other" ] && step_warned "本機設定的 MCP 沒有連上：${local_other}"
     [ -n "$account_other" ] && wuc_say "- ℹ️ claude.ai 連接器沒有連上（只回報）：${account_other}"
   else
-    printf '[weekly-update] claude mcp list exited %s\n' "$?" >>"$REPORT.checks.log"
-    step_failed "claude mcp list 執行失敗，這次沒有檢查到 MCP 連線（詳見 $REPORT.checks.log）"
+    mcp_rc=$?
+    printf '[weekly-update] claude mcp list exited %s\n' "$mcp_rc" >>"$REPORT.checks.log"
+    if [ "$mcp_rc" -eq 124 ] && limits_on && [ "$MCP_LIST_TIMEOUT" != 0 ]; then
+      step_failed "claude mcp list 逾時（${MCP_LIST_TIMEOUT} 秒）已停止，這次沒有檢查到 MCP 連線（詳見 $REPORT.checks.log）"
+    else
+      step_failed "claude mcp list 執行失敗，這次沒有檢查到 MCP 連線（詳見 $REPORT.checks.log）"
+    fi
   fi
 fi
 wuc_say ""
@@ -1333,12 +1641,19 @@ wuc_say ""
 wuc_say "## 現在的版本"
 wuc_say ""
 wuc_say '```'
+version_timeouts=""
 for c in $VERSION_COMMANDS; do
   if command -v "$c" >/dev/null 2>&1; then
-    wuc_say "$(printf '%-10s %s' "$c" "$("$c" --version 2>&1 | head -1)")"
+    ver="$(wuc_limited "$VERSION_TIMEOUT" "" wuc_with_stderr "$c" --version 2>&1)"; rc=$?
+    if [ "$rc" -eq 124 ] && limits_on && [ "$VERSION_TIMEOUT" != 0 ]; then
+      ver="逾時（${VERSION_TIMEOUT} 秒）已停止，查不到版本"
+      version_timeouts="${version_timeouts:+${version_timeouts}、}${c}"
+    fi
+    wuc_say "$(printf '%-10s %s' "$c" "$(printf '%s\n' "$ver" | head -1)")"
   fi
 done
 wuc_say '```'
+[ -n "$version_timeouts" ] && step_failed "版本查詢逾時（${VERSION_TIMEOUT} 秒）：${version_timeouts}"
 wuc_say ""
 wuc_say "失敗步驟：${FAILURES}／警告：$WARNINGS"
 
@@ -1371,18 +1686,20 @@ import unittest
 ENGINE = Path(os.environ.get("WEEKLY_UPDATE_ENGINE", Path(__file__).resolve().parents[1] / "weekly_update_check.sh"))
 BASH = os.environ.get("BASH_BIN", "/bin/bash")
 
-# The tests never run ENGINE itself: its two `brew shellenv` lines put the real Homebrew back in front
-# of PATH. They run a copy without those lines (next to a copy of the example config, for
-# --init-config), with a PATH of fake or guard commands plus the system folders, which hold no brew,
-# npm or uv. A changed shellenv line stops the whole suite instead of running anything.
+# The tests never run ENGINE itself: its three `brew shellenv` lines (macOS on Apple silicon and Intel,
+# Linux) put the real Homebrew back in front of PATH. They run a copy without those lines (next to a copy
+# of the example config, for --init-config), with a PATH of fake or guard commands plus the system
+# folders, which hold no brew, npm or uv. A changed shellenv line stops the whole suite instead of
+# running anything.
 _COPY_DIR = tempfile.TemporaryDirectory()
 RUN_ENGINE = Path(_COPY_DIR.name) / "skill" / "scripts" / "weekly_update_check.sh"
+SHELLENV_LINES = 3
 
 
 def setUpModule():
     text = ENGINE.read_text()
     shellenv = [line for line in text.splitlines() if "brew shellenv" in line and "eval" in line]
-    if len(shellenv) != 2:
+    if len(shellenv) != SHELLENV_LINES:
         raise RuntimeError("the engine's brew shellenv lines changed; update the test harness first")
     for line in shellenv:
         text = text.replace(line, ": # Homebrew PATH setup left out by the tests")
@@ -1428,11 +1745,14 @@ case "$1" in
     [ -f "$FAKE_DIR/brew-outdated-fails" ] && { echo "Error: fake outdated failure" >&2; exit 1; }
     case "$*" in
       *--formula*)
-        # After `brew upgrade --formula`: formula-after.txt (when present) is what is still outdated.
+        # After `brew upgrade --formula`: formula-after.txt (when present) is what is still outdated;
+        # without it a failed upgrade left the list as it was and a successful one only the pinned formulae.
         if [ -f "$FAKE_DIR/upgraded-formula" ] && [ -f "$FAKE_DIR/recheck-fails" ]; then exit 1
         elif [ -f "$FAKE_DIR/upgraded-formula" ] && [ -f "$FAKE_DIR/formula-after.txt" ]; then cat "$FAKE_DIR/formula-after.txt"
-        elif [ -f "$FAKE_DIR/formula.txt" ]; then cat "$FAKE_DIR/formula.txt"
-        else printf '%s\n' "fake-node (26.15.0) < 27.0.1" "fake-lib (1.2.3, 1.2.4) < 1.2.5" "fake-uv (0.13.15) < 0.14.0" "fake-pinned (2.0) < 3.0 [pinned at 2.0]" "==> Fake notice"
+        else
+          if [ -f "$FAKE_DIR/formula.txt" ]; then cat "$FAKE_DIR/formula.txt"
+          else printf '%s\n' "fake-node (26.15.0) < 27.0.1" "fake-lib (1.2.3, 1.2.4) < 1.2.5" "fake-uv (0.13.15) < 0.14.0" "fake-pinned (2.0) < 3.0 [pinned at 2.0]" "==> Fake notice"
+          fi | if [ -f "$FAKE_DIR/upgraded-formula" ] && [ ! -f "$FAKE_DIR/brew-upgrade-fails" ]; then grep 'pinned at' || true; else cat; fi
         fi ;;
       *--cask*)
         if [ -f "$FAKE_DIR/cask.txt" ]; then cat "$FAKE_DIR/cask.txt"
@@ -1487,6 +1807,7 @@ case "$*" in
     [ -f "$FAKE_DIR/uv-list-fails" ] && { echo "error: fake" >&2; exit 2; }
     if [ -f "$FAKE_DIR/upgraded-tools" ] && [ -f "$FAKE_DIR/recheck-fails" ]; then exit 2
     elif [ -f "$FAKE_DIR/upgraded-tools" ] && [ -f "$FAKE_DIR/tools-after.txt" ]; then cat "$FAKE_DIR/tools-after.txt"
+    elif [ -f "$FAKE_DIR/upgraded-tools" ] && [ ! -f "$FAKE_DIR/uv-upgrade-fails" ]; then :
     elif [ -f "$FAKE_DIR/tools.txt" ]; then cat "$FAKE_DIR/tools.txt"
     else printf '%s\n' "fake-tool v0.19.2 [latest: 0.20.2]" "- fake-tool"
     fi ;;
@@ -2181,6 +2502,7 @@ class ReportTests(unittest.TestCase):
         self.assertIn("Another run holds", result.stderr)
         self.assertEqual(list((root / "reports").glob("*.md")), [])
         self.assertTrue((root / "reports" / ".lock").is_dir())  # someone else's lock is left alone
+        self.assertFalse((root / "home" / ".local" / "state" / "weekly-update-check" / "run.lock").exists())
 
     def test_init_config_writes_once_and_never_overwrites(self):
         root, _, env = self.make_sandbox()
@@ -2506,6 +2828,385 @@ class ReportTests(unittest.TestCase):
         self.assertNotIn("未綁定的變數", result.stderr)
         self.assertIn("WARNING: the config sets MODE, QUICK or IFS", result.stderr)
         self.assertIn("- ✅ 正常服務", report)
+
+    # ---- follow-up fixes (2026-12-19) ----------------------------------------------------------
+
+    @staticmethod
+    def global_lock(root):
+        return root / "home" / ".local" / "state" / "weekly-update-check" / "run.lock"
+
+    @staticmethod
+    def lock_host():
+        """The host name the engine writes into a lock (ComputerName on macOS, else hostname)."""
+        for command in (["scutil", "--get", "ComputerName"], ["hostname"]):
+            try:
+                out = subprocess.run(command, capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL,
+                                     env={"PATH": SYSTEM_PATH})
+            except OSError:
+                continue
+            if out.returncode == 0 and out.stdout.strip():
+                return out.stdout.rstrip("\n")
+        return "unknown"
+
+    @staticmethod
+    def leftover(marker):
+        """Processes whose command line still carries the marker (a step that was not stopped)."""
+        out = subprocess.run(["ps", "-A", "-o", "command="], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        return [line for line in out.stdout.splitlines() if marker in line]
+
+    def test_global_lock_keeps_runs_with_different_report_folders_apart(self):
+        # Follow-up 1: the lock used to live in the report folder only. A --dry-run --quick takes it too.
+        root, conf, env = self.fake_sandbox('STATUS_COMMANDS=("慢的版本查詢|sleep 4; echo 甲 1.0")\n')
+        first = subprocess.Popen([BASH, str(RUN_ENGINE), "--config", str(conf), "--report-dir", str(root / "reports-a"),
+                                  "--dry-run", "--quick"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, env=env, start_new_session=True, text=True)
+        self.addCleanup(lambda: first.poll() is None and os.killpg(first.pid, signal.SIGKILL))
+        owner = self.global_lock(root) / "owner"
+        deadline = time.time() + 15
+        while time.time() < deadline and not owner.exists():
+            time.sleep(0.1)
+        text = owner.read_text()
+        self.assertIn(f"pid={first.pid}\n", text)
+        self.assertIn(f"host={self.lock_host()}\n", text)
+        self.assertRegex(text, r"started=\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\n")
+        second = self.run_engine("--config", str(conf), "--report-dir", str(root / "reports-b"), "--apply", env=env)
+        self.assertEqual(second.returncode, 1, second.stderr)
+        self.assertIn(f"Another run holds {self.global_lock(root)} (pid={first.pid}", second.stderr)
+        self.assertFalse(list((root / "reports-b").glob("*.md")))
+        self.assertNotIn("upgrade", (root / "calls.log").read_text())
+        first.communicate(timeout=30)
+        self.assertEqual(first.returncode, 0)
+        self.assertFalse(self.global_lock(root).exists())
+
+    def test_global_lock_of_a_run_that_is_gone_is_taken_over(self):
+        # Follow-up 1: a dead pid, or a pid that now runs another program, on this host.
+        gone = subprocess.Popen(["/usr/bin/true"], stdin=subprocess.DEVNULL)
+        gone.wait()
+        other = subprocess.Popen(["/bin/sleep", "30"], stdin=subprocess.DEVNULL)
+        self.addCleanup(lambda: (other.kill(), other.wait()))
+        for pid in (gone.pid, other.pid):
+            with self.subTest(pid=pid):
+                root, _, env = self.make_sandbox()
+                lock = self.global_lock(root)
+                lock.mkdir(parents=True)
+                (lock / "owner").write_text(f"pid={pid}\nhost={self.lock_host()}\nstarted=2026-12-13 04:30:00\n"
+                                            "script=weekly_update_check.sh\n")
+                result = self.run_engine("--config", str(root / "safe.conf"), "--report-dir", str(root / "reports"),
+                                         "--dry-run", "--quick", env=env)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"WARNING: took over the lock {lock} from a run that is gone (pid={pid}", result.stderr)
+                report = next((root / "reports").glob("*.md")).read_text()
+                self.assertIn(f"- ⚠️ 接手了過期的鎖 {lock}：上一次執行（pid={pid}", report)
+                self.assertIn("失敗步驟：0／警告：1", report)
+                self.assertFalse(lock.exists())
+
+    def test_lock_from_another_host_or_without_an_owner_is_left_alone(self):
+        # Also a dead pid on this host when ps cannot answer: it may be alive, so the lock stays.
+        gone = subprocess.Popen(["/usr/bin/true"], stdin=subprocess.DEVNULL)
+        gone.wait()
+        here = f"pid={gone.pid}\nhost={self.lock_host()}\nstarted=2026-12-13 04:30:00\nscript=weekly_update_check.sh\n"
+        # ps that cannot read the process table may exit 1 with no output, the same answer as "no such pid"
+        # (review of the follow-up, item 4).
+        cases = [(f"pid={gone.pid}\nhost=another-computer.invalid\nstarted=2026-12-13 04:30:00\n", None), (None, None),
+                 (here, 2), (here, 1)]
+        for owner, broken_ps in cases:
+            with self.subTest(owner=owner, broken_ps=broken_ps):
+                root, binary, env = self.make_sandbox()
+                if broken_ps:
+                    write_executable(binary / "ps", f"#!/bin/sh\necho 'ps: fake failure' >&2\nexit {broken_ps}\n")
+                lock = self.global_lock(root)
+                lock.mkdir(parents=True)
+                if owner:
+                    (lock / "owner").write_text(owner)
+                result = self.run_engine("--config", str(root / "safe.conf"), "--report-dir", str(root / "reports"),
+                                         "--dry-run", "--quick", env=env)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(f"Another run holds {lock}", result.stderr)
+                self.assertTrue(lock.is_dir())
+                self.assertEqual((lock / "owner").read_text() if owner else None, owner)
+                self.assertFalse(list((root / "reports").glob("*.md")) if (root / "reports").exists() else [])
+
+    def test_only_one_of_three_runs_takes_over_a_stale_lock(self):
+        # Three runs start together against the same stale lock: one takes it over, the other two stop.
+        gone = subprocess.Popen(["/usr/bin/true"], stdin=subprocess.DEVNULL)
+        gone.wait()
+        root, conf, env = self.fake_sandbox('STATUS_COMMANDS=("慢的版本查詢|sleep 3; echo 甲 1.0")\n')
+        lock = self.global_lock(root)
+        lock.mkdir(parents=True)
+        (lock / "owner").write_text(f"pid={gone.pid}\nhost={self.lock_host()}\nstarted=2026-12-13 04:30:00\n"
+                                    "script=weekly_update_check.sh\n")
+        runs = [subprocess.Popen([BASH, str(RUN_ENGINE), "--config", str(conf), "--report-dir", str(root / f"reports-{n}"),
+                                  "--dry-run", "--quick"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, env=env, start_new_session=True, text=True) for n in range(3)]
+        for run in runs:
+            self.addCleanup(lambda r=run: r.poll() is None and os.killpg(r.pid, signal.SIGKILL))
+        codes = sorted(run.communicate(timeout=40) and run.returncode for run in runs)
+        self.assertEqual(codes, [0, 1, 1])
+        self.assertEqual(sum(len(list((root / f"reports-{n}").glob("*.md"))) for n in range(3)
+                             if (root / f"reports-{n}").exists()), 1)
+        self.assertFalse(lock.exists())
+
+    def test_check_that_hangs_is_stopped_at_its_time_limit(self):
+        # Follow-up 2: a stuck check used to hold the whole run (and its locks) until it ended.
+        def prepare(root, binary):
+            write_executable(binary / "hangcheck", "#!/bin/sh\nsleep 30.4321 &\nwait\n")
+        start = time.time()
+        result, report, root = self.run_report(
+            'CHECK_TIMEOUT=2\nCHECKS=("卡住的檢查|hangcheck" "warn:卡住的選用檢查|hangcheck" "之後的檢查|true")\n',
+            prepare=prepare)
+        self.assertLess(time.time() - start, 25)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("- ⛔ 卡住的檢查（逾時 2 秒，已停止；詳見", report)
+        self.assertIn("- ⚠️ 卡住的選用檢查（逾時 2 秒，已停止；詳見", report)
+        self.assertIn("- ✅ 之後的檢查", report)
+        self.assertIn("失敗步驟：1／警告：1", report)
+        self.assertIn("卡住的檢查：逾時（2 秒），已停止", next((root / "reports").glob("*.checks.log")).read_text())
+        time.sleep(0.5)
+        self.assertEqual(self.leftover("sleep 30.4321"), [])
+
+    def test_every_limited_step_stops_at_its_own_limit(self):
+        # Follow-up 2: installers, restarts, report-only versions, --version and claude mcp list.
+        def prepare(root, binary):
+            write_executable(binary / "hangstep", "#!/bin/sh\nsleep 30.4322 &\nwait\n")
+            write_executable(binary / "hangversion", "#!/bin/sh\nexec sleep 30.4323\n")
+            write_executable(binary / "claude", "#!/bin/sh\nexec sleep 30.4324\n")
+        extra = ('VERSION_TIMEOUT=1\nSTATUS_TIMEOUT=1\nCHECK_TIMEOUT=1\nINSTALLER_TIMEOUT=1\nMCP_LIST_TIMEOUT=1\n'
+                 'CHECK_CLAUDE_MCP=1\nVERSION_COMMANDS="hangversion"\n'
+                 'EXTRA_INSTALLERS=("卡住的安裝器|hangstep" "之後的安裝器|true")\n'
+                 'RESTART_COMMANDS=("卡住的重啟|hangstep")\n'
+                 'STATUS_COMMANDS=("卡住的版本查詢|hangstep" "正常的版本查詢|echo 甲 1.0")\n')
+        start = time.time()
+        result, report, _ = self.run_report(extra, mode="--apply", prepare=prepare)
+        self.assertLess(time.time() - start, 40)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("- ⛔ 卡住的安裝器 逾時（1 秒）已停止，詳見", report)
+        self.assertIn("- ✅ 之後的安裝器", report)
+        self.assertIn("- ⛔ 重啟失敗：卡住的重啟（逾時 1 秒，已停止）", report)
+        self.assertIn("- ⚠️ 卡住的版本查詢：逾時（1 秒）已停止，查不到版本", report)
+        self.assertIn("- ✅ 正常的版本查詢：甲 1.0", report)
+        self.assertIn("- ⛔ claude mcp list 逾時（1 秒）已停止", report)
+        self.assertIn("hangversion 逾時（1 秒）已停止，查不到版本", report)
+        self.assertIn("- ⛔ 版本查詢逾時（1 秒）：hangversion", report)
+        self.assertIn("失敗步驟：4／警告：1", report)
+        time.sleep(0.5)
+        for marker in ("sleep 30.4322", "sleep 30.4323", "sleep 30.4324"):
+            self.assertEqual(self.leftover(marker), [], marker)
+
+    @unittest.skipIf(signal.getsignal(signal.SIGINT) == signal.SIG_IGN, "started with Ctrl-C ignored (a background job)")
+    def test_limited_steps_run_as_before(self):
+        # A limited step still runs in the foreground: Ctrl-C reaches its commands (a background job would
+        # ignore it), and a config function's bare `wait` does not wait for the watchdog.
+        probe = ("import signal, sys; sys.exit(0 if signal.getsignal(signal.SIGINT) is signal.default_int_handler"
+                 " else 1)")
+        start = time.time()
+        result, report, _ = self.run_report(
+            f'bg_wait() {{ sleep 0.2 & wait; }}\nCHECK_TIMEOUT=30\n'
+            f'CHECKS=("Ctrl-C 照常送得到|python3 -c {shlex.quote(probe)}" "背景工作的 wait|bg_wait")\n',
+            fake_python=False)
+        self.assertLess(time.time() - start, 15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("- ✅ Ctrl-C 照常送得到", report)
+        self.assertIn("- ✅ 背景工作的 wait", report)
+
+    def test_without_perl_steps_run_unlimited_with_a_warning(self):
+        result, report, _ = self.run_report('TIMEOUT_PERL=/nonexistent/perl\nCHECK_TIMEOUT=1\n'
+                                            'CHECKS=("兩秒的檢查|sleep 2")\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("WARNING: no perl at /nonexistent/perl", result.stderr)
+        self.assertIn("- ⚠️ 找不到 /nonexistent/perl，這次的版本查詢、檢查、安裝器與 MCP 檢查都沒有逾時保護", report)
+        self.assertIn("- ✅ 兩秒的檢查", report)
+        self.assertIn("失敗步驟：0／警告：1", report)
+        # All limits at 0 is a choice, not a missing tool: no warning.
+        result, report, _ = self.run_report('TIMEOUT_PERL=/nonexistent/perl\nVERSION_TIMEOUT=0\nSTATUS_TIMEOUT=0\n'
+                                            'CHECK_TIMEOUT=0\nINSTALLER_TIMEOUT=0\nMCP_LIST_TIMEOUT=0\n')
+        self.assertNotIn("WARNING", result.stderr)
+        self.assertIn("失敗步驟：0／警告：0", report)
+
+    def test_print_config_shows_the_time_limits(self):
+        root, _, env = self.make_sandbox()
+        result = self.run_engine("--config", str(root / "safe.conf"), "--print-config", env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("time limits      version=60 status=120 check=300 installer=1800 mcp-list=120", result.stdout)
+
+    def test_stop_signal_during_a_stuck_check_waits_only_until_its_limit(self):
+        # Follow-up 2: a TERM to the engine alone waits for the running step, as before; a stuck step used
+        # to keep the run (and its locks) alive until it ended by itself, now only until its time limit.
+        root, conf, env = self.fake_sandbox('CHECK_TIMEOUT=3\nCHECKS=("必要服務|false" "卡住的檢查|sleep 30.4325")\n')
+        ready = lambda r: any("必要服務" in f.read_text() for f in (r / "reports").glob("*.md"))
+        start = time.time()
+        rc, out, text, report = self.stop_engine(root, conf, env, "--dry-run", ready, signal.SIGTERM, group=False)
+        self.assertLess(time.time() - start, 20)
+        self.assertEqual(rc, 143)
+        self.assertIn("這次執行被中斷（收到 TERM）", text)
+        self.assertEqual(out.strip().splitlines()[-1], str(report))
+        time.sleep(0.5)
+        self.assertEqual(self.leftover("sleep 30.4325"), [])
+        self.assertFalse(self.global_lock(root).exists())
+
+    def test_successful_batch_upgrade_that_left_packages_behind_is_a_warning(self):
+        # Follow-up 3: brew or uv exit 0 but the package is still outdated afterwards.
+        files = {"formula.txt": "fake-node (26.15.0) < 27.0.1\nfake-lib (1.2.3) < 2.0.0\n",
+                 "formula-after.txt": "fake-lib (1.2.3) < 2.0.0\n",
+                 "tools.txt": "tool-a v1.0.0 [latest: 2.0.0]\ntool-b v1.0.0 [latest: 2.0.0]\n",
+                 "tools-after.txt": "tool-b v1.0.0 [latest: 2.0.0]\n"}
+        result, report, calls = self.run_with_fakes("UPDATE_BREW=1\nUPDATE_UV=1\n", mode="--apply", files=files)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls.count("brew outdated --formula"), 2)
+        self.assertEqual(calls.count("uv tool list --outdated"), 2)
+        self.assertIn("- ✅ formula 已升級", report)
+        self.assertIn("- ⚠️ brew 回報成功但沒有升級：fake-lib（詳見", report)
+        self.assertIn("- ⚠️ uv 回報成功但沒有升級：tool-b（詳見", report)
+        self.assertIn("- 大版本：fake-node（formula）26.15.0 → 27.0.1", report)
+        self.assertIn("- 這次沒有升級（不用讀升級說明）：fake-lib（formula）1.2.3 → 2.0.0：brew 回報成功但沒有升級", report)
+        self.assertIn("- 大版本：tool-a（uv）1.0.0 → 2.0.0", report)
+        self.assertIn("- 這次沒有升級（不用讀升級說明）：tool-b（uv）1.0.0 → 2.0.0：uv 回報成功但沒有升級", report)
+        self.assertIn("失敗步驟：0／警告：2", report)
+
+    def test_recheck_failure_after_a_successful_batch_is_a_warning(self):
+        files = {"formula.txt": "fake-node (26.15.0) < 27.0.1\n"}
+        result, report, _ = self.run_with_fakes("UPDATE_BREW=1\n", mode="--apply", flags=("recheck-fails",), files=files)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("- ⚠️ brew 升級後重查落後清單失敗，無法確認是否全部升級", report)
+        self.assertIn("- 大版本：fake-node（formula）26.15.0 → 27.0.1", report)
+        self.assertIn("失敗步驟：0／警告：1", report)
+
+    @unittest.skipUnless(os.access("/usr/bin/plutil", os.X_OK), "reads Info.plist with macOS plutil")
+    def test_app_installed_under_a_target_name_is_quit_by_that_name(self):
+        # Follow-up 4: `app "Download.app", target: "Other.app"`, as brew info --json=v2 lists it: the
+        # stanza's own target inside the list, and the installed path next to it.
+        def plist(exe):
+            return ('<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>'
+                    f'<key>CFBundleExecutable</key><string>{exe}</string></dict></plist>\n')
+        cases = [
+            ({"app": ["Download Name.app", {"target": "Fake Target Test.app"}]}, "Fake Target Test", "faketarget",
+             {"Applications/Fake Target Test.app/Contents/Info.plist": plist("faketarget")}),
+            ({"app": ["Download Name.app"], "target": "@ROOT@/home/Apps/Fake Path Test.app"}, "Fake Path Test", "fakepath",  # fake HOME under the test root  secret-scan: allow
+             {"Apps/Fake Path Test.app/Contents/Info.plist": plist("fakepath")}),
+        ]
+        for artifact, name, exe, home_files in cases:
+            with self.subTest(name=name):
+                files = {"cask.txt": "fake-renamed (1.0) != 1.1\n", "running-exe": exe,
+                         "caskinfo-fake-renamed.json": json.dumps({"casks": [{"artifacts": [artifact]}]})}
+                result, report, calls = self.run_with_fakes(
+                    "UPDATE_BREW_CASKS=1\nQUIT_AND_REOPEN_APPS=1\n", mode="--apply", files=files, home_files=home_files)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"pgrep -x {exe}", calls)
+                self.assertIn(f'osascript -e tell application "{name}" to quit', calls)
+                self.assertNotIn("Download Name", calls)
+                self.assertIn(f"- ↩️ 已重新開啟 {name}", report)
+
+    def test_uv_python_variants_are_not_upgraded_as_their_plain_series(self):
+        # Follow-up 5: `uv python upgrade 3.14` for a free-threaded 3.14 installs a plain 3.14 next to it.
+        files = {"uv-pythons.txt": "cpython-3.14.2+freethreaded-macos-aarch64-none    /x/a/bin/python3.14t\n"
+                                   "cpython-3.13.9-macos-aarch64-none    /x/b/bin/python3.13\n"
+                                   "cpython-3.15.0a2+debug-macos-aarch64-none    /x/c/bin/python3.15d\n"}
+        result, report, calls = self.run_with_fakes("UPDATE_UV=1\nUPDATE_UV_PYTHON=1\n", mode="--apply", files=files)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(re.findall(r"uv python upgrade (\S+)", calls), ["3.13"])
+        self.assertIn("- ℹ️ uv Python 的變體不在這裡升級（只升級一般版本）：3.14+freethreaded、3.15+debug", report)
+        self.assertIn("失敗步驟：0／警告：0", report)
+        files = {"uv-pythons.txt": "cpython-3.14.2+freethreaded-macos-aarch64-none    /x/a/bin/python3.14t\n"}
+        result, report, calls = self.run_with_fakes("UPDATE_UV=1\nUPDATE_UV_PYTHON=1\n", mode="--apply", files=files)
+        self.assertNotIn("uv python upgrade", calls)
+        self.assertNotIn("看不懂", report)
+        self.assertIn("失敗步驟：0／警告：0", report)
+
+    def test_launchd_log_folder_is_created_before_loading(self):
+        # Follow-up 6: launchd does not create the folder of StandardOutPath; on a new computer it is missing.
+        import plistlib
+        template = (ENGINE.parents[1] / "assets" / "weekly-update.launchd.plist.template").read_text()
+        data = plistlib.loads(template.replace("{{SKILL_DIR}}", "/skill").replace("{{HOME}}", "~").encode())
+        folder = os.path.dirname(data["StandardOutPath"])
+        self.assertEqual(folder, os.path.dirname(data["StandardErrorPath"]))
+        self.assertIn(f"mkdir -p {folder}", template)
+        scheduling = (ENGINE.parents[1] / "references" / "scheduling.md").read_text()
+        self.assertIn(f"mkdir -p {folder}", scheduling)
+
+    def test_linux_homebrew_is_found_too(self):
+        # Follow-up 7: Homebrew on Linux lives in /home/linuxbrew/.linuxbrew (the tests strip all three lines).
+        self.assertIn('[ -x /home/linuxbrew/.linuxbrew/bin/brew ] && ! command -v brew', ENGINE.read_text())
+        self.assertNotIn("brew shellenv", RUN_ENGINE.read_text())
+        self.assertIn("拿掉三行 `brew shellenv`", (ENGINE.parents[1] / "SKILL.md").read_text())
+
+    # ---- review of the follow-up (2026-12-19) ------------------------------------------------
+
+    def test_watchdog_starts_while_a_short_step_is_still_there(self):
+        # Review item 1: a step that ended before perl read getppid() left the watchdog watching the
+        # process that adopted it (PID 1 on macOS; on Linux maybe `systemd --user`, whose tree it would stop).
+        # A slow-starting perl shows it: it notes its parent after the short step has had time to end.
+        def prepare(root, binary):
+            write_executable(binary / "slowperl", '#!/bin/sh\nsleep 0.3\n'
+                             '/bin/ps -o ppid= -p $$ >> "$FAKE_DIR/watchdog-parents"\nexec /usr/bin/perl "$@"\n')
+        result, report, root = self.run_report(
+            'TIMEOUT_PERL="$CONFIG_DIR/bin/slowperl"\nCHECK_TIMEOUT=5\n'
+            'CHECKS=("很短的檢查一|true" "很短的檢查二|true" "很短的檢查三|:")\n', prepare=prepare)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        time.sleep(1)  # a watchdog that the step did not wait for is still starting when the run ends
+        parents = [int(p) for p in (root / "watchdog-parents").read_text().split()]
+        self.assertEqual(len(parents), 3)
+        self.assertNotIn(1, parents)
+        self.assertNotIn("逾時", report)
+
+    def test_late_watchdog_of_one_step_does_not_mark_the_next(self):
+        # Review item 2: every step shared one flag file; the watchdog of a step that ended while it was
+        # still listing processes wrote it later and the next step read as stopped. A slow ps makes it so.
+        # A step that really hangs comes last, so the limits are shown to work in the same run.
+        def prepare(root, binary):
+            write_executable(binary / "ps", '#!/bin/sh\nsleep 2\nexec /bin/ps "$@"\n')
+            write_executable(binary / "hangversion", "#!/bin/sh\nexec sleep 30.4327\n")
+        result, report, _ = self.run_report(
+            'INSTALLER_TIMEOUT=1\nEXTRA_INSTALLERS=("差一點逾時的安裝器|sleep 2.2")\n'
+            'CHECK_TIMEOUT=30\nCHECKS=("接著的檢查|sleep 3.5")\n'
+            'VERSION_TIMEOUT=1\nVERSION_COMMANDS="hangversion"\n', mode="--apply", prepare=prepare)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("- ✅ 差一點逾時的安裝器", report)
+        self.assertIn("- ✅ 接著的檢查", report)
+        self.assertIn("- ⛔ 版本查詢逾時（1 秒）：hangversion", report)
+        self.assertIn("失敗步驟：1／警告：0", report)
+
+    def test_background_process_holding_the_output_does_not_defeat_the_limit(self):
+        # Review item 3: steps run inside $( ) waited for every process holding their output.
+        def prepare(root, binary):
+            write_executable(binary / "bgver", "#!/bin/sh\nsleep 8.124 &\necho bgver 1.0\n")
+            write_executable(binary / "claude", "#!/bin/sh\nsleep 8.125 &\nprintf 'a: x - ✓ Connected\\n'\n")
+        start = time.time()
+        result, report, _ = self.run_report(
+            'STATUS_TIMEOUT=1\nSTATUS_COMMANDS=("背景佔住輸出|sleep 8.123 & echo 甲 1.0")\n'
+            'VERSION_TIMEOUT=1\nVERSION_COMMANDS="bgver"\nMCP_LIST_TIMEOUT=1\nCHECK_CLAUDE_MCP=1\n',
+            prepare=prepare)
+        self.assertLess(time.time() - start, 6)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("- ✅ 背景佔住輸出：甲 1.0", report)
+        self.assertIn("bgver      bgver 1.0", report)
+        self.assertIn("- Claude MCP：1 個連線正常，0 個失敗，0 個是其他狀態", report)
+
+    def test_takeover_folder_left_by_a_killed_run_is_cleared(self):
+        # Review suggestion: a run killed while taking the lock over left `takeover` behind for good.
+        gone = subprocess.Popen(["/usr/bin/true"], stdin=subprocess.DEVNULL)
+        gone.wait()
+        alive = subprocess.Popen(["/bin/sh", "-c", "sleep 30; :", "weekly_update_check.sh"], stdin=subprocess.DEVNULL)
+        self.addCleanup(lambda: (alive.kill(), alive.wait()))
+        for taker, cleared in ((gone.pid, True), (alive.pid, False)):
+            with self.subTest(cleared=cleared):
+                root, _, env = self.make_sandbox()
+                lock = self.global_lock(root)
+                (lock / "takeover").mkdir(parents=True)
+                stale = f"pid={gone.pid}\nhost={self.lock_host()}\nstarted=2026-12-13 04:30:00\nscript=weekly_update_check.sh\n"
+                (lock / "owner").write_text(stale)
+                (lock / "takeover" / "owner").write_text(
+                    f"pid={taker}\nhost={self.lock_host()}\nstarted=2026-12-13 04:31:00\nscript=weekly_update_check.sh\n")
+                result = self.run_engine("--config", str(root / "safe.conf"), "--report-dir", str(root / "reports"),
+                                         "--dry-run", "--quick", env=env)
+                if cleared:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(f"cleared {lock}/takeover", result.stderr)
+                    self.assertIn(f"WARNING: took over the lock {lock}", result.stderr)
+                    self.assertFalse(lock.exists())
+                else:
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertTrue((lock / "takeover" / "owner").exists())
+                    self.assertEqual((lock / "owner").read_text(), stale)
+
 
 if __name__ == "__main__":
     unittest.main()
