@@ -143,7 +143,7 @@ name: deid
 description: 觸發：去識別化、遮個資、匿名化，或要把含個資的檔案交給 AI 前。先在本機換成代號，Agent 不讀原檔。
 metadata:
   short-description: 本機去識別化：先遮個資再交給 AI
-  version: "0.8.2"
+  version: "0.8.3"
   last-updated: 2026-12-19
 ---
 
@@ -180,10 +180,10 @@ metadata:
 
 - `+886` 開頭的電話（可夾空白、連字號、`(0)`）；沒有 `+` 的 `886…` 要前面同一句有「電話、手機、聯絡、Tel」這類字才算（不然訂單號也會被當電話）。
 - 全形數字、全形英文、全形空白（代號換在原文位置，還原回全形原樣）。上標、圈碼（¹、①）不轉換。
-- 檢查碼正確的大寫身分證照舊一律遮；小寫或檢查碼錯的，要同一句有「身分證、證號、統一證號、居留證、ID」才遮（避免吃掉訂單號、序號、發票號碼）。
+- 檢查碼正確的大寫身分證照舊一律遮；小寫或檢查碼錯的，要同一句有「身分證、證號、統一證號、居留證、ID」才遮（避免吃掉訂單號、序號、發票號碼）。只有英文「ID」時，小寫而且檢查碼錯的不遮（`Student ID … a1-2345-6789` 這類料號；2026-12-19 下午版起）。舊式居留證（兩個英文字母加 8 碼）沒有語境時，要大寫而且檢查碼正確才遮：統一發票號碼（`AB12345678`）也是這個形狀。
 - 名冊人名中間夾空白（`林 曉 薇`）或斷行（行尾 `林曉`、下一行 `薇`；Word 的兩段之間也算）：換成「代號＋原本的換行」，行數與段落數不變。3 個字以上的名字斷在哪裡都算；2 個字的名字要前後都是欄位或句子邊界才算（`家長：王\n明` 算，`老師王\n明天` 不算）。
 - 不在名冊上的英文姓名，前面有人物語境時（學生、家長、老師、同學、個案、姓名、Mr.／Ms.／Dr.、Name:、Student: …）：後面 1–4 個首字大寫的英文字當人名（`學生 Ya-Ting Cheng`、`Student: ZHANG WEI`、`J. Smith`、`Jean-Marie-Claude Dupont`、中間可夾小寫前綴 `Maria de la Cruz`、`Ludwig van Beethoven`），列進報告第二段請使用者看一眼。第一個字是一般詞或常見軟體平台（English、Google、iPad、Python、Canva、Kahoot、Scratch、Notion、Gmail、ChatGPT…）就不算；名字後面接的欄位名（Grade、Class、Age…）不算進名字。常見英文名（Kevin Lin、Amanda Wu）沒有語境也照舊會抓。
-- 生日：語境詞和日期中間只夾「日期、年月日、西元、民國」、括號、冒號（`生日西元：2001/03/14`）；「出生於／生於」之後同一句裡的日期（`生於台北市立醫院，民國90年3月14日`；「發生於、產生於、衍生於」不算）；英文欄位 `DOB`、`Date of Birth`、`Birthday` 與 `born on …`／`born in <地點> on …`，日期可以是年在前、月日年、日月年或英文月份（`03/14/2001`、`14 March 2001`、`March 14, 2001`）；表格欄名含「生日／出生／DOB／birth」整欄都換。夾其他字或標點的（`出生地台北，於…`、`生日快樂！…`）不算。
+- 生日：語境詞和日期中間只夾「日期、年月日、西元、民國」、括號、冒號（`生日西元：2001/03/14`）；「出生於／生於」之後同一句裡的日期（`生於台北市立醫院，民國90年3月14日`；「發生於、產生於、衍生於」不算）；英文欄位 `DOB`、`Date of Birth`、`Birthday` 與 `born on …`／`born in <地點> on …`，日期可以是年在前、月日年、日月年或英文月份（`03/14/2001`、`14 March 2001`、`March 14, 2001`），以及沒有分隔的 `19800517`（2026-12-19 下午版起，只在這些出生語境，含 `生日,19800517`、`19800517生`；`20261219 生效` 不算）；表格欄名含「生日／出生／DOB／birth」整欄都換。夾其他字或標點的（`出生地台北，於…`、`生日快樂！…`）不算。
 
 同一支電話不管怎麼寫（`02-2736-1948`、`(02)2736-1948`、`+886-2-2736-1948`、表格「電話」欄）整份只拿一個代號；同一人名的空白、大小寫、全形寫法也共用代號。表格「電話」欄裡不是號碼的值（「無」「不提供」「同上」）原樣保留。
 
@@ -194,6 +194,8 @@ metadata:
 - 不在名冊上、前面沒有人物語境、也不是常見英文名的英文姓名（例如句子開頭直接寫 `Ya-Ting 今天請假`）：沒有語境就分不出人名和一般英文詞。有固定名單時一定要用名冊。
 
 工具 2026-12-19 後續版起也會換掉的寫法（之前原樣留下、仍顯示完成，只靠流程第 3 步擋下；本機 `~/.deid` 要重裝成這一版才生效）：國碼寫在括號裡（`(+886) 912-345-678`、`+886 (2) 2736-1948`）、用點、長破折號或減號分隔（`0912.345.678`、`02–2736–1948`）、好幾個空白或「空白＋破折號＋空白」（`0912 – 345 – 678`）、`(09)12345678`、`09-1234-5678`、三碼區碼市話（`037-123456`、`049-2345678`）、身分證中間夾空白、點或連字號（同一句有證號語境時任何分段都換；沒有語境時只換 `F129 045 678`、`F 129045678` 這種常見分段，而且第一碼大寫、檢查碼正確，`A1-2345-6789` 這類料號不換）。防誤判：第一段以外每段至少 3 位數，號碼後面的「2 樓」「12:00」「3 人」不會被吃進去；最多再分兩段（日期加時間不算）；市話只收 9 碼或 02、04 開頭的 10 碼，080x 免付費電話不算；只有「09」一段後面接空白時要剛好是 `09 1234 5678`（座號接學號不算）；前面是「數字＋點」的不算（清單編號後的手機例外）。同一張證件不同寫法共用一個代號。第 3 步仍不能省：小寫或檢查碼錯又沒語境的證號、沒有 `+` 也沒語境的 `886` 號碼、新寫法的分段之間夾了 tab 或換行的號碼（一般 `0912-345-678` 分段處各夾一個 tab 或換行，工具本來就會換），工具照舊不換，只靠第 3 步擋下。
+
+工具 2026-12-19 下午版再補（引擎與第 3 步一起加）：兩個連字號、底線、斜線、間隔號、日文長音符分隔的電話與證號（`0912--345--678`、`0912_345_678`、`0912/345/678`、`0912·345·678`、`0912ー345ー678`、`02/2736/1948`、`F129_045_678`）。防誤判（只在工具，第 3 步一律報出來請人看）：新分隔字和只用空白的段混用不換（`09/2026 1234`），兩種分隔字混用照換（`0912_345-678`）；「英文字母＋底線／斜線」後面的那段不換（`item_09_12345678`）。清單編號後的市話也換（`1.02-2736-1948`），第 3 步也會報。同時不再換這些一般寫法（第 3 步有的仍會報出來請人看）：小數（`0.0912345678`、`0.05123456`）、版本號（`v09.1234.5678`、`v1.0912345678`）、座號接學號（`05 11200123`、`02 11200123`；03、05～08 開頭的 10 碼不是市話，02、04 後面 8 碼連寫又以 0、1 開頭的也不是；同一句前面有電話語境時照換）、檢查碼不對又沒語境的舊式居留證形狀（`AB12345678`）、長得像日期的 8 碼（`20261219`，同一句前面有「統編、統一編號、公司」這類字才當統編）。小數、版本號、識別碼這三種排除，同一句前面有電話語境時都不看（`電話 v0912-345-678` 照換）。偵測到的值緊貼英文字母、底線或括號時（`TEL(02)2736-1948`、`報名表_F129_045_678.docx`）也換得掉，不再整份拒絕輸出或留在乾淨版。
 
 第 3 步另外會檢查這些寫法與位置（2026-12-19 獨立審查後補上；其中日期緊接著電話、分隔符號前後夾空白、`+886 (2)`、清單編號後的手機，工具後續版也會換掉，其餘工具本身會不會漏遮沒有逐一實測）：日期緊接著電話（`2026-02-19 02-2736-1948`）、分隔符號前後夾空白或連續空白（`0912 – 345 – 678`、`0912  345  678`）、國碼後的區碼加括號（`+886 (2) 2736-1948`）、清單編號後的手機（`1.0912345678`）、夾了零寬字元或軟連字號的號碼與名字、JSON 的 `\uXXXX` 跳脫、HTML／XML 的註解、CDATA、`<script>`／`<style>` 與沒加引號的屬性，以及 Office 檔的超連結目標（`tel:`、`mailto:`）與裡面內嵌的 Word／Excel／PowerPoint 檔。英文名冊名字只算完整的字（名冊的 `Li An` 不會命中 `brilliant`）。第二輪審查後再加上：Office 檔裡寫在屬性的文字（圖片替代文字 `descr`、超連結提示 `tooltip`、欄位代碼 `instr` 裡的 `mailto:`、工作表名稱、批註與追蹤修訂的作者、樞紐分析快取的值）、HTML 裡 `<` 後面接數字的一般文字（`成績<60`）、百分比編碼的連結（`mailto:x.y%40example.com`、`tel:0912%20345%20678`）、Markdown／純文字的數字實體（`&#48;912345678`），以及 Office 檔裡的純文字零件（`notes.txt`、`data.json`）。
 
@@ -283,7 +285,7 @@ metadata:
 ## 三 Agent adapter
 
 - 共用步驟：上面的指令是唯一路線，三個 Agent 都呼叫同一支 `deid_launcher.py`、`check_residual.py`（可還原流程加 `deid_restore.py`）；讀檔防護是同一支 `deid_guard_hook.py`，各 Agent 只加註冊設定。
-- Hook adapter：Claude 在 `~/.claude/settings.json` 的 `hooks.PreToolUse`（matcher `Read|Grep|Bash|mcp__.*`：讀檔、搜尋、終端機與所有 MCP 工具，2026-12-19 起加上 MCP）；Codex 在 `~/.codex/hooks.json` 的 `hooks.PreToolUse`（不寫 matcher，所有工具都經過），裝好後要使用者在 Codex 開 `/hooks` 信任才生效；AntiGravity 在 `~/.gemini/config/hooks.json` 的具名 hook `deid-guard`（`PreToolUse`，matcher 是讀檔與終端機工具），裝好後重開 AntiGravity。
+- Hook adapter：Claude 在 `~/.claude/settings.json` 的 `hooks.PreToolUse`（matcher `Read|Grep|Bash|mcp__.*`：讀檔、搜尋、終端機與所有 MCP 工具，2026-12-19 起加上 MCP）；Codex 在 `~/.codex/hooks.json` 的 `hooks.PreToolUse`（不寫 matcher，所有工具都經過），裝好後要使用者在 Codex 開 `/hooks` 信任才生效；AntiGravity 在 `~/.gemini/config/hooks.json` 的具名 hook `deid-guard`（`PreToolUse`，matcher 是讀檔與終端機工具，2026-12-19 起加上 MCP 的 `call_mcp_tool` 與 `read_resource`，hook 會看 `Arguments` 裡的路徑、指令與腳本），裝好後重開 AntiGravity。
 - Codex adapter：用 shell 工具執行。sandbox 需能寫入輸入檔所在資料夾與 `~/.deid/data`；不行就加 `-o` 指到可寫資料夾，或請使用者核准該次執行。
 - Claude adapter：用 Bash 工具執行；不要用 Read 開原檔。
 - AntiGravity adapter：用終端機工具執行；同樣不開原檔。
@@ -597,7 +599,9 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md" <<'AGENT_LAZYPA
 +886-2-2736-1948
 ```
 
-電話中間用點、長破折號或好幾個空白隔開（`0912.345.678`、`0912 – 345 – 678`）、國碼寫在括號裡（`(+886) 912-345-678`）、三碼區碼的市話（`037-123456`），以及身分證中間夾空白、點或連字號（`F129 045 678`），也都認得。
+電話中間用點、長破折號、兩個連字號、底線、斜線、間隔號或好幾個空白隔開（`0912.345.678`、`0912 – 345 – 678`、`0912--345--678`、`0912_345_678`、`0912/345/678`、`0912·345·678`）、國碼寫在括號裡（`(+886) 912-345-678`）、三碼區碼的市話（`037-123456`），以及身分證中間夾空白、點、連字號或底線（`F129 045 678`），也都認得。
+
+長得像號碼的一般寫法不換：小數（`0.0912345678`）、版本號（`v09.1234.5678`）、座號接學號（`05 11200123`）、大多數的統一發票號碼（`AB12345678`；剛好算得過舊式居留證檢查碼的仍會換）、沒有分隔的日期（`20261219`）。同一句前面寫了「電話」「統編」「居留證」這類字時，照樣會換。
 
 同一個名字中間多了空白、或寫成全形字，也一樣視為同一個。還原時一律換回第一次出現的那種寫法：號碼與名字本身不變，只是格式統一。名字被拆成兩行也認得出來，還原後是完整的名字，後面接著原本的換行。
 
@@ -5067,6 +5071,7 @@ from __future__ import annotations
 
 # 只依賴標準函式庫：這一層在最精簡的安裝裡也要能跑。
 import bisect
+import datetime
 import operator
 import re
 # Span 用 dataclass，其他模組都靠位置參數建立，欄位順序不可以動。
@@ -5102,10 +5107,36 @@ ASCII_L = "(?<![" + _ASCII_WORDCHAR + "])"
 ASCII_R = "(?![" + _ASCII_WORDCHAR + "])"
 
 
+_EDGE_RULES = (
+    # (這一頭的字是…, 左邊界, 右邊界)
+    (str.isdigit, r"(?<![0-9])", r"(?![0-9])"),
+    (str.isalpha, r"(?<![A-Za-z0-9])", r"(?![A-Za-z])"),
+)
+
+
+def _edge(ch: str, side: int) -> str:
+    for test, left, right in _EDGE_RULES:
+        if ch.isascii() and test(ch):
+            return (left, right)[side]
+    return ""   # 括號、+、底線、@ 這類標點：不加邊界
+
+
 def ascii_boundary_pattern(form: str) -> str:
-    """把已知的 ASCII 字面值（電話、證號、名冊裡的英文名）轉成正規表示式，
-    左右套上 ASCII 邊界。下面「還在找」的固定格式也用同一組邊界。"""
-    return ASCII_L + re.escape(form) + ASCII_R
+    """把已知的 ASCII 字面值（電話、證號、Email、名冊裡的英文名）轉成正規表示式，
+    左右依值本身第一個和最後一個字加上邊界。
+
+    取代（transform）與殘留計數（verify）都用這個函式，所以規則找到的每個位置
+    都要配得到，不然偵測到了卻換不掉：信心 0.85 以上的整份拒絕輸出，以下的
+    直接留在乾淨版。邊界照偵測規則裡最寬的那種設：
+    - 數字：前後不緊接數字（電話、統編的規則都只看這個；TEL0912345678、
+      IMG_0912345678.jpg 也換得掉）。
+    - 英文字母：左邊不緊接英文字母或數字，右邊不緊接英文字母（X_F129 045 678
+      的 F 前面是底線、abc@example.com_表 的 m 後面是底線，都要換得掉）。
+    - 括號、+ 這類標點：不加邊界（TEL(02)2736-1948、x(09)12345678、
+      _+886912345678）。
+    比偵測寬的地方只會多換，不會少換（2026-12-19 下午審查後改；以前一律用
+    「前後不是英文字母、數字、底線」）。"""
+    return _edge(form[:1], 0) + re.escape(form) + _edge(form[-1:], 1)
 
 
 # ---------- 全形轉半形，長度不變 ----------
@@ -5172,6 +5203,21 @@ def validate_tw_id(s: str) -> bool:
     return sum(map(operator.mul, digits, _ID_WEIGHTS)) % 10 == 0
 
 
+_OLD_ARC_SHAPE = re.compile(r"[A-Z][A-D]\d{8}")
+
+
+def validate_old_arc(s: str) -> bool:
+    """舊式居留證（2021 年以前核發的統一證號）：兩個英文字母加 8 碼。第 2 碼是
+    性別碼，只有 A～D；換算方式同第 1 碼，但只取代碼的個位數，放在身分證「第 2 碼」
+    的位置，權重和身分證相同（AA00000009 通過，AB12345678 不通過）。統一發票號碼
+    也是兩個英文字母加 8 碼，所以沒有語境時要靠這個檢查碼分開。"""
+    code = fold_width(s).upper()
+    if not _OLD_ARC_SHAPE.fullmatch(code):
+        return False
+    digits = [*divmod(_ID_LETTER[code[0]], 10), _ID_LETTER[code[1]] % 10, *map(int, code[2:])]
+    return sum(map(operator.mul, digits, _ID_WEIGHTS)) % 10 == 0
+
+
 _UBN_WEIGHTS = (1, 2, 1, 2, 1, 2, 4, 1)
 _UBN_SHAPE = re.compile(r"\d{8}")
 
@@ -5183,6 +5229,17 @@ def validate_ubn(s: str) -> bool:
         return False
     total = sum(sum(divmod(int(ch) * w, 10)) for ch, w in zip(s, _UBN_WEIGHTS))
     return total % 5 == 0 or (s[6] == "7" and (total + 1) % 5 == 0)
+
+
+def _compact_date(s: str) -> bool:
+    """8 碼數字是不是一個存在的西元日期（19xx／20xx 年月日，例如 20261219）。"""
+    if not _UBN_SHAPE.fullmatch(s) or s[:2] not in ("19", "20"):
+        return False
+    try:
+        datetime.date(int(s[:4]), int(s[4:6]), int(s[6:]))
+    except ValueError:
+        return False
+    return True
 
 
 _CARD_SEPARATORS = re.compile(r"[\s-]")
@@ -5243,6 +5300,13 @@ _ROC_DATE = (r"(?:民國|民)" + _WS_OPT + r"\d{1,3}" + _WS_OPT + "年" + _WS_OP
 _AD_DATE = (_AD_YEAR + r"[/\-.年]" + _WS_OPT + r"\d{1,2}" + r"[/\-.月]" + _WS_OPT
             + r"\d{1,2}" + "日?")
 _DATE = "(?:" + _ROC_DATE + "|" + _AD_DATE + ")"
+# 沒有分隔字的西元日期（19800517）。只用在出生語境（出生、生日、DOB…，以及
+# 日期後面接「生」但不是「生效」：20261219 生效不是生日）。以前這種寫法只在剛好
+# 算得過統編檢查碼時被當成統編換掉；統編現在不收長得像日期的 8 碼（見
+# _rule_confidence），所以在出生語境補上，免得生日因此少遮。
+_AD_COMPACT_DATE = (_NO_DIGIT_L + _AD_YEAR + r"(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])"
+                    + _NO_DIGIT_R)
+_DATE_BIRTH = "(?:" + _DATE + "|" + _AD_COMPACT_DATE + ")"
 
 # 英文日期只在英文的出生語境後面使用：純數字的月日年／日月年
 # （03/14/2001、14/03/2001），以及寫出月份的（14 March 2001、March 14, 2001、
@@ -5262,7 +5326,7 @@ _EN_DAY_FIRST = ("(?i:" + _DAY_NUM + _ORDINAL + r"\s+" + _MONTH + r"\.?,?\s+"
 _EN_MONTH_FIRST = ("(?i:" + _MONTH + r"\.?\s+" + _DAY_NUM + _ORDINAL + r",?\s+"
                    + _AD_YEAR + ")")
 _DATE_EN = "(?:" + "|".join((_EN_NUMERIC_DATE, _EN_DAY_FIRST, _EN_MONTH_FIRST)) + ")"
-_DATE_ANY = "(?:" + _DATE + "|" + _DATE_EN + ")"
+_DATE_ANY = "(?:" + _DATE_BIRTH + "|" + _DATE_EN + ")"
 
 # 地址開頭的縣市只認白名單。若寫成「任意 1～3 字加縣／市」，前面的字會被一起
 # 吃進去（「請寄到台北市…」會從「到」開始算地址）。
@@ -5292,17 +5356,27 @@ _CC = r"(?<![\dA-Za-z+])\+?886" + _SEP_OPT + r"(?:\(0\)" + _SEP_OPT + ")?"
 # 序號、發票號碼都會被吃掉（「訂單編號 A220231129」「序號 s120231129」，
 # 獨立審查抓到）。
 _SOFT_VALIDATE = {"tw_national_id": 0.9, "tw_arc_id": 0.9}
-_ID_CONTEXT = re.compile(
-    "(?:" + "|".join(("身分證", "身份證", "證號", "統一證號", "居留證",
-                      _LATIN_L + "ID" + _LATIN_R)) + ")",
-    re.I)
+# 證號語境分兩級。中文的證件詞是明確的語境：有它就任何寫法都收。英文的「ID」
+# 也常出現在料號、學號、訂單（Student ID、Product ID），所以只算弱語境：小寫
+# 而且檢查碼算不過的不收（「Student ID list, version b2 1234 5678」），大寫的、
+# 或小寫但檢查碼正確的照收（2026-12-19 下午補）。
+_ID_CONTEXT = re.compile("(?:" + "|".join(("身分證", "身份證", "證號", "統一證號", "居留證")) + ")")
+_ID_CONTEXT_EN = re.compile(_LATIN_L + "ID" + _LATIN_R, re.I)
 # 國碼不帶「+」（886 開頭）時要有電話語境，否則「訂單號 88621234567」也會算進來。
 _PHONE_CONTEXT = re.compile(
     "(?:" + "|".join(("電話", "手機", "行動", "市話", "聯絡", "聯繫", "傳真",
                       _LATIN_L + "(?:tel|phone|mobile|fax)" + _LATIN_R)) + ")",
     re.I)
+# 統一編號的語境：長得像日期的 8 碼（20261219）只有在這些詞後面才當統編。
+_UBN_CONTEXT = re.compile(
+    "(?:" + "|".join(("統編", "統一編號", "營利事業", "扣繳", "公司", "廠商", "商號", "行號",
+                      _LATIN_L + r"(?:ubn|vat|tax\s?id|business\s?(?:no|number|id))" + _LATIN_R))
+    + ")",
+    re.I)
 _SENTENCE_END = re.compile(r"[。！？；!?;\n]")
 _CODE_TOKEN = re.compile(r"\[[^\[\]\n]{1,12}\]")
+# 語境詞最長幾個字（mobile 6 個字母），加上前後邊界的餘裕
+_CONTEXT_TAIL = 16
 
 
 def _sentence_stops(text: str) -> list[int]:
@@ -5310,32 +5384,91 @@ def _sentence_stops(text: str) -> list[int]:
     return [m.end() for m in _SENTENCE_END.finditer(text)]
 
 
-def _has_context(text: str, start: int, rx: "re.Pattern[str]",
-                 stops: list[int] | None = None) -> bool:
-    """start 之前、同一句之內（往回找到句號、驚嘆號、問號、分號或換行為止）
-    有沒有 rx 的語境詞。
+class _Context:
+    """回答「start 之前、同一句之內（往回找到句號、驚嘆號、問號、分號或換行為止）
+    有沒有某個語境詞」。
 
     用「句子」而不用固定字數，並且先把代號（例如 [身分證①]，裡面也有
     「身分證」三個字）蓋掉：殘留閘門會對換好的文字再掃一次，代號比原文短，
     固定字數的窗口在重掃時會看到原本看不到的詞，變成第一次沒收、重掃卻收到，
     整份被拒絕輸出。以句子為界、扣掉代號，兩次看到的語境才會一樣。
 
-    stops 是 _sentence_stops(text) 的結果。scan() 每次只算一次傳進來；不給時
-    才自己算。以前每次都從文件開頭重找句尾，8000 行的文件要好幾秒。"""
-    if stops is None:
-        stops = _sentence_stops(text[:start])
-    i = bisect.bisect_right(stops, start) - 1
-    cut = stops[i] if i >= 0 else 0
-    return bool(rx.search(_CODE_TOKEN.sub(" ", text[cut:start])))
+    scan() 每次只建一個：句尾位置算一次；每種語境詞第一次用到時，在整份文字上
+    找一次所有出現的位置，之後每筆命中只要 bisect。以前每筆命中都從句首重掃，
+    句子很長（單行 8,000 個料號）時隨命中數平方變慢，要 7 秒（2026-12-19 下午改）。
+
+    結果和「切出 text[句首:start]、蓋掉代號、再找語境詞」逐字相同：
+    - 代號只蓋沒有句尾字元的：有句尾字元的代號不會整個落在同一句裡，切出來的
+      那段本來就蓋不到它。蓋的時候換成等長的空白，位置不變。
+    - 語境詞不含句尾字元，不會跨句；整份文字上找到、而且整段在 [句首, start)
+      裡的，就是切出來那段會找到的。
+    - start 本身：切出來的那段到 start 就結束，緊貼 start 的英文語境詞
+      （tel0912…）的「後面不是英文字母」一定成立；整份文字上要看 start 那個字。
+      所以最後再用 endpos=start 在句尾那一小段補找一次（endpos 之後看不到，和
+      切出來的效果相同；開頭的 lookbehind 仍看得到前一個字）。
+    - start 落在代號中間時，切出來的那段只有代號的前半、蓋不掉；這種情況（實際
+      的命中不會從代號中間開始）直接照舊的做法切出來找。"""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.stops = _sentence_stops(text)
+        self._masked: str | None = None
+        self._tokens: list[tuple[int, int]] = []
+        self._found: dict = {}
+
+    def _masked_text(self) -> str:
+        if self._masked is None:
+            def blank(m: "re.Match[str]") -> str:
+                token = m.group(0)
+                if _SENTENCE_END.search(token):
+                    return token
+                self._tokens.append(m.span())
+                return " " * len(token)
+            self._masked = _CODE_TOKEN.sub(blank, self.text)
+        return self._masked
+
+    def _inside_token(self, start: int) -> bool:
+        i = bisect.bisect_right(self._tokens, (start, start)) - 1
+        return i >= 0 and self._tokens[i][0] < start < self._tokens[i][1]
+
+    def has(self, start: int, rx: "re.Pattern[str]") -> bool:
+        i = bisect.bisect_right(self.stops, start) - 1
+        cut = self.stops[i] if i >= 0 else 0
+        if cut >= start:
+            return False
+        masked = self._masked_text()
+        if self._inside_token(start):
+            return bool(rx.search(_CODE_TOKEN.sub(" ", self.text[cut:start])))
+        found = self._found.get(rx)
+        if found is None:
+            spans = [m.span() for m in rx.finditer(masked)]
+            found = self._found[rx] = ([b for _a, b in spans], [a for a, _b in spans])
+        ends, starts = found
+        j = bisect.bisect_right(ends, start) - 1
+        if j >= 0 and starts[j] >= cut:
+            return True
+        return rx.search(masked, max(cut, start - _CONTEXT_TAIL), start) is not None
+
+    def id_level(self, start: int) -> int:
+        """2：中文證件詞；1：只有英文 ID；0：都沒有。"""
+        if self.has(start, _ID_CONTEXT):
+            return 2
+        return 1 if self.has(start, _ID_CONTEXT_EN) else 0
+
+
+def _has_context(text: str, start: int, rx: "re.Pattern[str]",
+                 ctx: "_Context | None" = None) -> bool:
+    """start 之前、同一句之內有沒有 rx 的語境詞（見 _Context）。"""
+    return (ctx or _Context(text)).has(start, rx)
 
 
 # ---------- 固定格式規則表 ----------
 
 # 出生日期一定要有出生語境（出生、生於、生日、誕生），否則文件日期、開會
 # 日期、繳費日都會誤判。各種寫法：
-#  1. 中文語境詞後面只能夾「日期／年月日／西元／民國」、括號、冒號、空白
-#     （「出生日期：」「生日西元：」「出生年月日（民國）：」），夾別的字或標點
-#     就不算（「出生地台北，於…入學」「生日快樂！…聚餐」）。欄位名和日期之間
+#  1. 中文語境詞後面只能夾「日期／年月日／西元／民國」、括號、冒號、逗號、空白
+#     （「出生日期：」「生日西元：」「出生年月日（民國）：」「生日,19800517」），
+#     夾別的字或標點就不算（「出生地台北，於…入學」「生日快樂！…聚餐」）。欄位名和日期之間
 #     可以隔一次換行：Word 表格逐格用換行接起來掃，「出生日期｜1980/05/17」
 #     會變成「出生日期\n1980/05/17」；只容許一次，免得跨段亂抓。
 #     「生於」前面不可以是「發／產／衍」（發生於、產生於、衍生於都不是出生）。
@@ -5343,10 +5476,10 @@ def _has_context(text: str, start: int, rx: "re.Pattern[str]",
 #  3. 英文表單欄位 DOB、Date of Birth、Birthday（年在前、月日年、日月年、
 #     英文月份都收）。
 #  4. born on …，或 born in <地點> on …。
-#  5. 日期後面直接接「生／出生」。
+#  5. 日期後面直接接「生／出生」（19800517生、1980/05/17 出生）；「生效」不算。
 # 只換掉日期本身（具名群組 v、v2…v5），語境詞保留在原文。
 _BIRTH_WORD = "(?:出生|(?<![發產衍])生於|生日|誕生)"
-_BIRTH_GLUE = r"(?:[ \t：:（）()]|日期|年月日|西元|民國){0,6}?"
+_BIRTH_GLUE = r"(?:[ \t：:（）(),]|日期|年月日|西元|民國){0,6}?"
 _BIRTH_ONE_BREAK = r"(?:[ \t]*\r?\n(?:[ \t：:（）()]|西元|民國){0,4}?)?"
 _BORN_AT = "(?:出生於|(?<![發產衍])生於)"
 _SAME_SENTENCE = r"[^。！？!?；;\n]{0,20}?"
@@ -5356,11 +5489,11 @@ _EN_DOB_FIELD = ("(?i:" + _LATIN_L
 _EN_DOB_GLUE = r"[ \t:：]{0,3}(?:\r?\n[ \t:：]{0,3})?"
 _EN_BORN_ON = "(?i:" + _LATIN_L + r"born\s+(?:in\s+[^.;\n]{1,40}?\s+)?on)" + r"\s+"
 _DOB = "|".join((
-    _BIRTH_WORD + _BIRTH_GLUE + _BIRTH_ONE_BREAK + "(?P<v>" + _DATE + ")",
-    _BORN_AT + _SAME_SENTENCE + "(?P<v3>" + _DATE + ")",
+    _BIRTH_WORD + _BIRTH_GLUE + _BIRTH_ONE_BREAK + "(?P<v>" + _DATE_BIRTH + ")",
+    _BORN_AT + _SAME_SENTENCE + "(?P<v3>" + _DATE_BIRTH + ")",
     _EN_DOB_FIELD + _EN_DOB_GLUE + "(?P<v4>" + _DATE_ANY + ")",
     _EN_BORN_ON + "(?P<v5>" + _DATE_ANY + ")",
-    "(?P<v2>" + _DATE + ")" + r"(?=\s?(?:生|出生))",
+    "(?P<v2>" + _DATE_BIRTH + ")" + r"(?=\s?(?:生(?!效)|出生))",
 ))
 
 _ADDRESS = ("(?:" + _TW_CITIES + ")" + _ADDR_SP
@@ -5375,21 +5508,22 @@ _EMAIL = _EMAIL_USER + "@" + _EMAIL_HOST + r"\." + "[A-Za-z]{2,}"
 _PLATE = "(?:" + "|".join((r"[A-Z]{3}-\d{4}", r"[A-Z]{2}-\d{4}", r"\d{4}-[A-Z]{2}")) + ")"
 
 # 每一列：(類別, 正規表示式, 信心, 檢查方式)。檢查方式可以是驗證函式、None，
-# 或兩個字串旗標："intl"（國碼寫法，沒有「+」時要電話語境）、"upper"
-# （不是全大寫時要證件語境）。列的順序就是產生命中的順序，同位置、同類別
+# 或字串旗標（見 _rule_confidence）："intl"（國碼寫法，沒有「+」時要電話語境）、
+# "old_arc"（舊式居留證）、"mobile"、"landline"（不是小數或版本號的一部分，
+# 市話還要長度與區碼合理）。列的順序就是產生命中的順序，同位置、同類別
 # 重複時留先出現的那筆（見 merge），所以不要隨意調動。
 #
-# 身分證／居留證不分大小寫；形狀對但檢查碼錯的也遮（寧可多遮），信心降到
-# 0.9，仍高於殘留閘門，細節見 _SOFT_VALIDATE。
+# 身分證／居留證不分大小寫；形狀對但檢查碼錯的，有證號語境也遮（寧可多遮），
+# 信心降到 0.9，仍高於殘留閘門，細節見 _SOFT_VALIDATE 與 _ID_CONTEXT。
 _PATTERNS: list[tuple[str, str, float, object]] = [
     ("tw_national_id", _ascii_word(_LETTER + "[12]" + _EIGHT_DIGITS), 0.99, validate_tw_id),
     ("tw_arc_id", _ascii_word(_LETTER + "[89]" + _EIGHT_DIGITS), 0.98, validate_tw_id),
     # 舊式居留證：兩個英文字母加 8 碼
-    ("tw_arc_id", _ascii_word(_LETTER + "{2}" + _EIGHT_DIGITS), 0.85, "upper"),
+    ("tw_arc_id", _ascii_word(_LETTER + "{2}" + _EIGHT_DIGITS), 0.85, "old_arc"),
     ("tw_mobile", _NO_DIGIT_L + "09" + r"\d{2}" + _SEP_OPT + r"\d{3}" + _SEP_OPT + r"\d{3}"
-     + _NO_DIGIT_R, 0.95, None),
+     + _NO_DIGIT_R, 0.95, "mobile"),
     ("tw_landline", _NO_DIGIT_L + r"\(?0[2-8]\)?" + _SEP_OPT + r"\d{3,4}" + _SEP_OPT + r"\d{4}"
-     + _NO_DIGIT_R, 0.7, None),
+     + _NO_DIGIT_R, 0.7, "landline"),
     # 國碼寫法：+886 或 886 開頭，中間可以夾空白、連字號、(0)
     ("tw_mobile", _CC + r"\(?0?9\)?(?:[\s-]?\d){8}" + _NO_DIGIT_R, 0.95, "intl"),
     ("tw_landline", _CC + r"\(?0?[2-8]\)?(?:[\s-]?\d){7,8}" + _NO_DIGIT_R, 0.85, "intl"),
@@ -5441,30 +5575,40 @@ _VALUE_GROUPS = ("v", "v2", "v3", "v4", "v5")
 # 好幾個空白、「空白＋破折號＋空白」（0912 – 345 – 678）、括號國碼
 # （(+886) 912-345-678）、(09)12345678、09-1234-5678、三碼區碼市話
 # （037-123456、049-2345678），以及中間夾空白、點或連字號的身分證
-# （F129 045 678）。技能的二次檢查（check_residual.py）會擋這些寫法，引擎在這裡
-# 先換掉，兩邊的判斷才一致（2026-12-19 自我檢查後補，同日審查後再修）。
+# （F129 045 678）。2026-12-19 下午再補：兩個連字號（0912--345--678）、底線
+# （0912_345_678）、斜線（0912/345/678）、間隔號（0912·345·678，含 ‧ ・ ･ ∙ ⋅）、
+# 日文長音符（0912ー345ー678）。技能的二次檢查（check_residual.py）會擋這些
+# 寫法，引擎在這裡先換掉，兩邊的判斷才一致（2026-12-19 自我檢查後補，同日審查
+# 後再修）。
 #
 # 防誤判：
 # - 第一段（區碼、09…）以外，每一段至少 3 位數，最多再分兩段：「07-1234567 2 樓」
 #   的「2」、「037-123456 12:00」的「12」都不會被當成號碼的一部分；
-#   09.12.2026 12:00、02-19 2026 也因此不成立。
-# - 手機共 10 碼；市話的數字總數只收 9 碼，或 02、04（含 049）開頭的 10 碼；
-#   080x（免付費）不算。
+#   09.12.2026 12:00、02-19 2026、09/12/2026 也因此不成立。
+# - 手機共 10 碼；市話照 _landline_ok（長度、區碼、座號接學號、080x）。
 # - 只有「09」一段、後面直接接空白時，要剛好是 09 1234 5678（座號接學號
 #   「09 11200123」不算）。
-# - 前面緊接數字，或「數字＋點」（2026.02.19、3.09…）都不算號碼開頭；手機前面是
-#   1～2 位數的清單編號（1.0912 345 678）例外。
+# - 前面緊接數字，或「數字＋點」（2026.02.19、0.0912…）都不算號碼開頭；清單
+#   編號（1.0912 345 678、1.02-2736-1948）例外。前面緊接單獨的 v／V、中間
+#   有分隔字的是版本號（v09.1234.5678、v09_1234_5678）；用底線、斜線…分隔、前面
+#   又是「英文字母＋同一類的字」的是識別碼或路徑的一段（item_09_12345678）。
+#   這三種排除在同一句前面有電話語境時都不看（電話 v0912-345-678 照換）。
+# - 用了底線、斜線、間隔號、長音符，又有一段只用空白隔開的不算（「09/2026 1234」
+#   是月／年接數量）；兩種分隔字混用的（0912_345-678）照收。
 # - 同一個起點配到的被退回時，先在同一個起點試較短的長度，再從下一個字找
 #   （2026-02-19 02-2736-1948：「02-19 …」不成立，再找到 02-2736-1948）。
 # - 夾分隔字的身分證：沒有證號語境時只收常見分段（F129 045 678、F 129045678），
 #   而且第一碼大寫、檢查碼正確；其他分段（A1-2345-6789 這種料號）要有語境。
+#   只有英文「ID」語境時，小寫的也要照「沒有語境」的條件（見 _ID_CONTEXT）。
 # 引擎比二次檢查保守的地方：分隔用的空白只認同一行的空格（tab 與換行是表格的
 # 格與列，不把相鄰兩格黏成一支號碼），括號要成對（「電話(0912-345-678)」只換
 # 括號裡面）。沒有語境又寫成小寫或檢查碼不對的證號、沒有「+」也沒有電話語境
 # 的 886 號碼，仍跟固定格式一樣不收，留給二次檢查擋下來請人看。
-_SPLIT_DASH = r"[.\-\u2010-\u2015\u2212\ufe58\ufe63]"
+_NEW_SEP_CHARS = "_/\u00b7\u2027\u30fb\uff65\u2219\u22c5\u30fc\uff70"
+_SPLIT_DASH = r"[.\-\u2010-\u2015\u2212\ufe58\ufe63_/\u00b7\u2027\u30fb\uff65\u2219\u22c5\u30fc\uff70]"
 _SPLIT_SP = "[ \u00a0]"
-_SPLIT_SEP = "(?:" + _SPLIT_SP + "{0,2}" + _SPLIT_DASH + _SPLIT_SP + "{0,2}|" + _SPLIT_SP + "{1,3})"
+_SPLIT_SEP = ("(?:" + _SPLIT_SP + "{0,2}" + _SPLIT_DASH + "{1,2}" + _SPLIT_SP + "{0,2}|"
+              + _SPLIT_SP + "{1,3})")
 # 第一段以外的段：可有可無的分隔字，接 3～8 位數；最多兩段
 _SPLIT_TAIL = "(?:" + _SPLIT_SEP + r"?\d{3,8}){1,2}"
 _SPLIT_MOBILE = re.compile(r"(?<!\d)(?:\(09\)|09\d{0,2})" + _SPLIT_TAIL + _NO_DIGIT_R)
@@ -5480,35 +5624,118 @@ _LONE_09_REST = re.compile(r"\d{4}" + _SPLIT_SEP + r"\d{4}")
 # 沒有語境時身分證只收的分段：F129 045 678、F 129045678
 _ID_PLAIN_GROUPS = re.compile("[A-Z](?:" + r"\d{3}" + _SPLIT_SEP + r"\d{3}" + _SPLIT_SEP + r"\d{3}"
                               + "|" + _SPLIT_SEP + r"\d{9})")
+# 座號接學號：兩碼「區碼」、空白（含 tab、換行）、8 碼連在一起而且以 0 或 1 開頭
+# （02 11200123）
+_SEAT_THEN_NUMBER = re.compile(r"\(?0[2-8]\)?\s+[01]\d{7}")
 _GAP_RUN = re.compile(r"\D+")
+_SPLIT_SP_RUN = re.compile(_SPLIT_SP + "+")
 
 
 def _gap_count(value: str) -> int:
     """第一個數字到最後一個數字之間，有幾段不是數字（括號也算一段）。"""
+    return len(_gaps(value))
+
+
+def _gaps(value: str) -> list[str]:
     digits = [i for i, ch in enumerate(value) if ch.isdigit()]
     if not digits:
-        return 0
-    return len(_GAP_RUN.findall(value[digits[0]:digits[-1] + 1]))
+        return []
+    return _GAP_RUN.findall(value[digits[0]:digits[-1] + 1])
 
 
-def _clean_start(folded: str, at: int, list_number_ok: bool) -> bool:
-    """號碼前面不是「數字＋點」（小數或用點分隔的日期的後半）。
-    list_number_ok 時，前面是 1～2 位數的清單編號（1.、12.，不以 0 開頭，
-    再前面也不是數字或點）可以。"""
+def _mixed_new_separators(value: str, skip_first: bool = False) -> bool:
+    """用了底線、斜線、間隔號、長音符分隔，又有一段只用空白隔開：「09/2026 1234」
+    「02/2026 1234」是月／年接數量，不算號碼。兩種非空白分隔字混用的
+    （0912_345-678，打錯或複製時混到）照樣算號碼（寧可多換）。括號那一段不算；
+    國碼後面那一段（skip_first）也不算。只有引擎這樣判斷，二次檢查一律回報。"""
+    gaps = _gaps(value)[1 if skip_first else 0:]
+    if not any(ch in _NEW_SEP_CHARS for gap in gaps for ch in gap):
+        return False
+    return any(not _SPLIT_SP_RUN.sub("", gap) for gap in gaps if "(" not in gap and ")" not in gap)
+
+
+def _clean_start(folded: str, at: int) -> bool:
+    """號碼前面不是小數、點分日期或版本號的後半。前面是「數字＋點」時當成清單
+    編號（1.、12.、123.）照收，除非整數部分以 0 開頭（0.0912345678 是小數），或
+    再前面是點（2026.02.0912…、1.2.0912…）或英文字母（v1.0912…）。手機、市話、
+    統編共用（2026-12-19 下午審查後：市話也收清單編號，整數部分不限位數）。"""
     if at < 2 or folded[at - 1] != "." or not folded[at - 2].isdigit():
         return True
-    if not list_number_ok:
-        return False
     k = at - 1
     while k > 0 and folded[k - 1].isdigit():
         k -= 1
-    number = folded[k:at - 1]
-    return 1 <= len(number) <= 2 and number[0] != "0" and not (k > 0 and folded[k - 1] == ".")
+    before = folded[k - 1] if k > 0 else ""
+    return folded[k] != "0" and not (before == "." or (before.isascii() and before.isalpha()))
 
 
-def _accept_mobile(m: "re.Match[str]", folded: str, stops):
+_SEPARATOR_CHAR = re.compile(r"[^\d\s()]")
+
+
+def _chained(folded: str, at: int, value: str) -> bool:
+    """用底線、斜線、間隔號、長音符分隔，前面又是「英文字母＋同一類的字」：是
+    識別碼或路徑的一段（item_09_12345678、data/0912/345/678），不是單獨寫出來的
+    號碼。前面是中文或數字的照樣換（報名表_0912_345_678、S1130001_0912_345_678），
+    沒有用這幾種分隔字的也照樣換（item_0912345678）。"""
+    return (at > 1 and folded[at - 1] in _NEW_SEP_CHARS and folded[at - 2].isascii()
+            and folded[at - 2].isalpha() and any(ch in _NEW_SEP_CHARS for ch in value))
+
+
+def _version_prefixed(folded: str, at: int, value: str) -> bool:
+    """前面緊接單獨的 v／V（再前面不是英文字母）、中間有分隔字：版本號
+    （v09.1234.5678、v09_1234_5678）。Dev0912-345-678 的 v 是字的一部分，不算；
+    沒有分隔字的（v0912345678）也不算。"""
+    return (at > 0 and folded[at - 1] in "vV"
+            and not (at > 1 and folded[at - 2].isascii() and folded[at - 2].isalpha())
+            and bool(_SEPARATOR_CHAR.search(value)))
+
+
+def _phone_start_ok(folded: str, at: int, value: str, ctx: "_Context") -> bool:
+    """號碼不是小數、點分日期、版本號、路徑或識別碼的一部分（見 _clean_start、
+    _version_prefixed、_chained）。同一句前面有電話語境時這三種排除都不看
+    （電話 v0912-345-678、電話 123.0912345678、TEL_0912_345_678 照換）。"""
+    if _clean_start(folded, at) and not _chained(folded, at, value) \
+            and not _version_prefixed(folded, at, value):
+        return True
+    return ctx.has(at, _PHONE_CONTEXT)
+
+
+def _landline_plausible(value: str) -> bool:
+    """台灣市話的長度與區碼合理嗎（不看語境；免付費電話另外判斷）。
+    - 數字總數 9 碼；只有 02、04（含 049）的市話是 10 碼。
+    - 座號接學號（02 11200123）：兩碼、空白、8 碼連在一起，而且以 0 或 1 開頭；
+      市話的用戶號碼不會以 0、1 開頭。03、05～08 開頭的（05 11200123）是 10 碼，
+      照第一條就不算。"""
+    digits = _NON_DIGIT.sub("", value)
+    if len(digits) not in (9, 10):
+        return False
+    if len(digits) == 10 and not digits.startswith(("02", "04")):
+        return False
+    return not _SEAT_THEN_NUMBER.fullmatch(value)
+
+
+def _landline_ok(folded: str, at: int, value: str, ctx: "_Context") -> bool:
+    """固定格式與分隔寫法的市話共用：不是小數或版本號的一部分（見
+    _phone_start_ok）、不是 080x 免付費電話；長度與區碼不合理的（見
+    _landline_plausible），同一句前面有電話語境才收（寧可多換：寫錯一碼的真號碼
+    仍會換掉）。"""
+    if not _phone_start_ok(folded, at, value, ctx):
+        return False
+    if _NON_DIGIT.sub("", value).startswith("080"):
+        return False   # 0800／0809 免付費電話不是個人的號碼
+    return _landline_plausible(value) or ctx.has(at, _PHONE_CONTEXT)
+
+
+def _landline_confidence(value: str) -> float:
+    """市話一般給 0.7（列進報告請人看一眼）；區碼寫在括號裡（(02)2736-1948）
+    幾乎一定是電話，給 0.85，殘留閘門也會檢查它。"""
+    return 0.85 if "(" in value else 0.7
+
+
+def _accept_mobile(m: "re.Match[str]", folded: str, ctx: "_Context"):
     value = m.group(0)
-    if not _clean_start(folded, m.start(), True) or len(_NON_DIGIT.sub("", value)) != 10:
+    if not _phone_start_ok(folded, m.start(), value, ctx) or len(_NON_DIGIT.sub("", value)) != 10:
+        return None
+    if _mixed_new_separators(value):
         return None
     lone = _LONE_09.match(value)
     if lone and not _LONE_09_REST.fullmatch(value, lone.end()):
@@ -5516,23 +5743,24 @@ def _accept_mobile(m: "re.Match[str]", folded: str, stops):
     return "tw_mobile", 0.95
 
 
-def _accept_landline(m: "re.Match[str]", folded: str, stops):
+def _accept_landline(m: "re.Match[str]", folded: str, ctx: "_Context"):
     value = m.group(0)
-    digits = _NON_DIGIT.sub("", value)
-    if not _clean_start(folded, m.start(), False) or len(digits) not in (9, 10):
+    if len(_NON_DIGIT.sub("", value)) not in (9, 10) or _mixed_new_separators(value):
         return None
-    if digits.startswith("080"):
-        return None   # 0800／0809 免付費電話不是個人的號碼
-    if len(digits) == 10 and not digits.startswith(("02", "04")):
-        return None   # 只有 02、04（含 049）的市話是 10 碼，其他區碼都是 9 碼
-    return "tw_landline", 0.7
+    if not _landline_ok(folded, m.start(), value, ctx):
+        return None
+    return "tw_landline", _landline_confidence(value)
 
 
-def _accept_intl(m: "re.Match[str]", folded: str, stops):
+def _accept_intl(m: "re.Match[str]", folded: str, ctx: "_Context"):
     """國碼寫法：跟固定格式一樣，沒有「+」時要電話語境。國碼後面的號碼（去掉
     886 與可有可無的 0）手機是 9 開頭共 9 碼，市話 8～9 碼。"""
     value = m.group(0)
-    if "+" not in value and not _has_context(folded, m.start(), _PHONE_CONTEXT, stops):
+    if "+" not in value and not ctx.has(m.start(), _PHONE_CONTEXT):
+        return None
+    if _mixed_new_separators(value, skip_first=True):
+        return None
+    if _chained(folded, m.start(), value) and not ctx.has(m.start(), _PHONE_CONTEXT):
         return None
     local = _NON_DIGIT.sub("", value)[3:]
     if local.startswith("0"):
@@ -5542,23 +5770,29 @@ def _accept_intl(m: "re.Match[str]", folded: str, stops):
     return ("tw_landline", 0.85) if _local_landline_ok(local) else None
 
 
-def _accept_id(m: "re.Match[str]", folded: str, stops):
-    """中間夾了分隔字的身分證／居留證。沒有證號語境時只收常見分段、第一碼大寫
-    而且檢查碼正確的；有語境時任何分段都收（小寫或檢查碼錯也收）。沒有分隔字的
-    交給固定格式。"""
+def _accept_id(m: "re.Match[str]", folded: str, ctx: "_Context"):
+    """中間夾了分隔字的身分證／居留證。沒有分隔字的交給固定格式。
+    - 中文證件語境：任何分段都收（小寫或檢查碼錯也收）。
+    - 只有英文「ID」：第一碼大寫的任何分段都收；小寫的照「沒有語境」的條件
+      （常見分段、檢查碼正確），「ID 卡號 b2 1234 5678」這種料號不收。
+    - 沒有語境：只收常見分段、第一碼大寫而且檢查碼正確的。"""
     value = m.group(0)
     compact = re.sub(r"[^0-9A-Za-z]", "", value)
-    if compact == value or _gap_count(value) > 3:
+    if compact == value or _gap_count(value) > 3 or _mixed_new_separators(value) \
+            or _chained(folded, m.start(), value):
         return None
     entity = "tw_national_id" if compact[1] in "12" else "tw_arc_id"
-    if _has_context(folded, m.start(), _ID_CONTEXT, stops):
-        return entity, (0.95 if compact[0].isupper() and validate_tw_id(compact) else 0.9)
-    if _ID_PLAIN_GROUPS.fullmatch(value) and validate_tw_id(compact):
-        return entity, 0.95
+    level = ctx.id_level(m.start())
+    upper = compact[0].isupper()
+    if level == 2 or (level == 1 and upper):
+        return entity, (0.95 if upper and validate_tw_id(compact) else 0.9)
+    plain = _ID_PLAIN_GROUPS.fullmatch(value[0].upper() + value[1:]) and validate_tw_id(compact)
+    if plain and (upper or level == 1):
+        return entity, (0.95 if upper else 0.9)
     return None
 
 
-def _first_accepted(rx: "re.Pattern[str]", folded: str, start: int, accept, stops):
+def _first_accepted(rx: "re.Pattern[str]", folded: str, start: int, accept, ctx: "_Context"):
     """在 start 這個起點，由長到短找第一個 accept 收下的配對；都不收回 None。
 
     用 endpos 截短再配一次；截短後結尾緊接著數字（原本的字串裡號碼還沒完）的
@@ -5572,7 +5806,7 @@ def _first_accepted(rx: "re.Pattern[str]", folded: str, start: int, accept, stop
         if stop < len(folded) and folded[stop].isdigit():
             end = stop - 1
             continue
-        verdict = accept(m, folded, stops)
+        verdict = accept(m, folded, ctx)
         if verdict is not None:
             return m, verdict
         end = stop - 1
@@ -5590,7 +5824,29 @@ _FAMILY = {"tw_mobile": "phone", "tw_landline": "phone",
            "tw_national_id": "tw_id", "tw_arc_id": "tw_id"}
 
 
-def _scan_split_forms(folded: str, found: list[Span], add, stops) -> set[tuple[int, int, str]]:
+class _Taken:
+    """已經有命中的區間，依起點排序。查「和 [a, b) 重疊的」只看起點落在
+    [a - 最長區間, b) 的那幾筆，不用每次從頭比（單行 8,000 支電話時，逐筆
+    比對讓整份要 0.7 秒）。"""
+
+    def __init__(self, spans) -> None:
+        self.items = sorted(spans)
+        self.starts = [s[0] for s in self.items]
+        self.longest = max((s[1] - s[0] for s in self.items), default=0)
+
+    def near(self, a: int, b: int):
+        lo = bisect.bisect_left(self.starts, a - self.longest)
+        hi = bisect.bisect_left(self.starts, b)
+        return self.items[lo:hi]
+
+    def add(self, span) -> None:
+        i = bisect.bisect_left(self.starts, span[0])
+        self.starts.insert(i, span[0])
+        self.items.insert(i, span)
+        self.longest = max(self.longest, span[1] - span[0])
+
+
+def _scan_split_forms(folded: str, found: list[Span], add, ctx: "_Context") -> set[tuple[int, int, str]]:
     """補抓分隔寫法比較自由的電話與證號，回傳要拿掉的舊命中 (起, 迄, 類別)。
 
     和固定格式已找到的命中重疊時：
@@ -5600,8 +5856,8 @@ def _scan_split_forms(folded: str, found: list[Span], add, stops) -> set[tuple[i
     - 新的整段包住別種類別的舊命中（(09)18552731 包住剛好算得過檢查碼的統編
       18552731）：收新的、拿掉舊的，不然舊的也會配到代號，報告卻列出內文
       找不到的代號。"""
-    old = [(sp.start, sp.end, sp.entity) for sp in found if sp.entity in _NUMBER_ENTITIES]
-    taken = [(lo, hi) for lo, hi, _e in old]
+    old = _Taken((sp.start, sp.end, sp.entity) for sp in found if sp.entity in _NUMBER_ENTITIES)
+    taken = _Taken((lo, hi, 0) for lo, hi, _e in old.items)
     drop: set[tuple[int, int, str]] = set()
     for rx, accept in _SPLIT_FORMS:
         pos = 0
@@ -5609,7 +5865,7 @@ def _scan_split_forms(folded: str, found: list[Span], add, stops) -> set[tuple[i
             m = rx.search(folded, pos)
             if m is None:
                 break
-            got = _first_accepted(rx, folded, m.start(), accept, stops)
+            got = _first_accepted(rx, folded, m.start(), accept, ctx)
             if got is None:
                 pos = m.start() + 1
                 continue
@@ -5617,12 +5873,12 @@ def _scan_split_forms(folded: str, found: list[Span], add, stops) -> set[tuple[i
             a, b = hit.span()
             pos = max(b, a + 1)
             if any(lo < b and a < hi and not (a <= lo and hi <= b and (a, b) != (lo, hi))
-                   for lo, hi in taken):
+                   for lo, hi, _e in taken.near(a, b)):
                 continue
-            inside = [k for k in old if a <= k[0] and k[1] <= b]
+            inside = [k for k in old.near(a, b) if a <= k[0] and k[1] <= b]
             if any(_FAMILY.get(k[2]) == _FAMILY[entity] for k in inside):
                 continue
-            taken.append((a, b))
+            taken.add((a, b, 0))
             drop.update(inside)
             add(a, b, entity, conf)
     return drop
@@ -5704,21 +5960,47 @@ def _value_group(m: "re.Match[str]") -> int | str:
 
 def _rule_confidence(entity: str, check: object, conf: float,
                      value: str, folded: str, at: int,
-                     stops: list[int] | None = None) -> float | None:
-    """依規則的檢查方式決定收不收這筆命中；收的話回傳信心，不收回 None。"""
+                     ctx: "_Context | None" = None) -> float | None:
+    """依規則的檢查方式決定收不收這筆命中；收的話回傳信心，不收回 None。
+
+    ctx 是 scan() 建好的 _Context；不給時自己建（整份文字掃一次）。"""
+    if ctx is None:
+        ctx = _Context(folded)
     if check == "intl":
-        ok = value.startswith("+") or _has_context(folded, at, _PHONE_CONTEXT, stops)
+        ok = value.startswith("+") or ctx.has(at, _PHONE_CONTEXT)
         return conf if ok else None
-    if check == "upper":
-        ok = value.isupper() or _has_context(folded, at, _ID_CONTEXT, stops)
-        return conf if ok else None
-    if entity in _SOFT_VALIDATE:
-        if value[0].isupper() and check(value):
+    if check == "mobile":
+        return conf if _phone_start_ok(folded, at, value, ctx) else None
+    if check == "landline":
+        return _landline_confidence(value) if _landline_ok(folded, at, value, ctx) else None
+    if check == "old_arc":
+        # 舊式居留證：大寫而且檢查碼正確的直接收；中文證件語境下任何寫法都收；
+        # 只有英文「ID」時，大寫的、或小寫但檢查碼正確的才收。統一發票號碼
+        # （AB12345678）也是這個形狀，沒有語境時靠檢查碼分開（2026-12-19 下午改，
+        # 以前大寫的一律收）。
+        valid = validate_old_arc(value)
+        if value.isupper() and valid:
             return conf
-        return _SOFT_VALIDATE[entity] if _has_context(folded, at, _ID_CONTEXT, stops) else None
+        level = ctx.id_level(at)
+        return conf if level == 2 or (level == 1 and (value.isupper() or valid)) else None
+    if entity in _SOFT_VALIDATE:
+        valid = check(value)
+        if value[0].isupper() and valid:
+            return conf
+        # 只有英文「ID」時，小寫而且檢查碼錯的不收（料號、學號）
+        level = ctx.id_level(at)
+        ok = level == 2 or (level == 1 and (value[0].isupper() or valid))
+        return _SOFT_VALIDATE[entity] if ok else None
     if check:
         probe = _CARD_SEPARATORS.sub("", value) if entity == "credit_card" else value
         if not check(probe):
+            return None
+    if entity == "tw_ubn":
+        if not _clean_start(folded, at):
+            return None   # 小數的後半（0.05123456），和手機、市話同一套判斷
+        if _compact_date(value) and not ctx.has(at, _UBN_CONTEXT):
+            # 長得像日期的 8 碼（20261219）剛好算得過檢查碼，同一句前面沒有統編
+            # 語境時當成日期；出生語境的日期由 dob 規則換（見 _AD_COMPACT_DATE）
             return None
     return conf
 
@@ -5751,6 +6033,17 @@ def _intl_landline_length(value: str) -> int:
     return len(value)
 
 
+def _whole_digit_run(folded: str, start: int, end: int) -> tuple[int, int]:
+    """日期的規則前後沒有數字邊界（1980/05/172 也找得到 1980/05/17）。取代時值的
+    頭尾是數字就要求不緊接數字（見 ascii_boundary_pattern），找到的那段會換不掉、
+    整份被拒絕輸出，所以把緊接的數字一起算進去（寧可多換）。"""
+    while start > 0 and folded[start - 1].isdigit():
+        start -= 1
+    while end < len(folded) and folded[end].isdigit():
+        end += 1
+    return start, end
+
+
 def scan(text: str) -> list[Span]:
     """掃描一段文字，回傳所有規則命中（依位置排序，完全重複的已去掉）。
 
@@ -5763,17 +6056,19 @@ def scan(text: str) -> list[Span]:
     def add(a: int, b: int, entity: str, conf: float) -> None:
         found.append(Span(a, b, original[a:b], entity, conf, "rule"))
 
-    stops = _sentence_stops(folded)
+    ctx = _Context(folded)
     for entity, rx, conf, check in _COMPILED:
         for m in rx.finditer(folded):
             grp = _value_group(m)
-            score = _rule_confidence(entity, check, conf, m.group(grp), folded, m.start(grp), stops)
+            score = _rule_confidence(entity, check, conf, m.group(grp), folded, m.start(grp), ctx)
             if score is not None:
-                end = m.end(grp)
+                start, end = m.start(grp), m.end(grp)
                 if check == "intl" and entity == "tw_landline":
-                    end = m.start(grp) + _intl_landline_length(m.group(grp))
-                add(m.start(grp), end, entity, score)
-    swallowed = _scan_split_forms(folded, list(found), add, stops)
+                    end = start + _intl_landline_length(m.group(grp))
+                if entity == "dob":
+                    start, end = _whole_digit_run(folded, start, end)
+                add(start, end, entity, score)
+    swallowed = _scan_split_forms(folded, list(found), add, ctx)
     if swallowed:
         found[:] = [sp for sp in found if (sp.start, sp.end, sp.entity) not in swallowed
                     or sp.source != "rule"]
@@ -13318,6 +13613,13 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_se
 - tokenizers 1.0 拿掉了推論要用的介面：requirements-ner.txt 設相容上限；萬一裝到 1.0，
   當成「人名補抓未啟用」，名冊與規則照常跑，不會每個檔案都被拒絕輸出
 - 端到端：launcher --with-map（名冊是有表頭的 csv）→ 殘留閘門通過 → deid_restore 換回
+- 2026-12-19 下午補的（第 10 節）：小數、版本號、座號接學號、統一發票號碼（舊式居留證
+  改看檢查碼）、長得像日期的 8 碼不再被換，同時真號碼照換；兩個連字號、底線、斜線、
+  間隔號、長音符分隔的電話與證號；英文「ID」後面的小寫料號；單行大量號碼的速度；
+  緊貼英文字母或底線的電話（TEL0912345678、IMG_0912345678.jpg）換得掉、不被拒絕輸出
+- 同日審查後：清單編號後的市話、電話語境下的版本號／小數／識別碼寫法、偵測到的每個
+  位置都換得掉（取代邊界依值的頭尾字決定）、括號區碼市話過閘門、19800517生 與
+  生日,19800517（生效不算）、混用分隔字的號碼
 """
 from __future__ import annotations
 
@@ -13823,6 +14125,240 @@ def test_incompatible_tokenizers():
               bool(text) and "周品睿" not in text and "0912.345.678" not in text)
 
 
+# ---------------- 11. 2026-12-19 下午：已知限制 ----------------
+
+def _old_has_context(text, start, rx):
+    """修改前的語境查詢（切出句首到 start、蓋掉代號再找），拿來比對新寫法。"""
+    stops = detect_rules._sentence_stops(text)
+    import bisect
+    i = bisect.bisect_right(stops, start) - 1
+    cut = stops[i] if i >= 0 else 0
+    return bool(rx.search(detect_rules._CODE_TOKEN.sub(" ", text[cut:start])))
+
+
+def entities(text):
+    """規則層在 text 裡找到的所有命中：[(類別, 原文那段)]（人名除外）。"""
+    return [(s.entity, s.text) for s in detect_rules.scan(text) if s.entity != "person_name"]
+
+
+# 原本會多換、現在不換的一般寫法（沒有語境）
+NOT_NUMBERS_PM = [
+    "比例 0.0912345678", "數值 0.0212345678", "係數 0.05123456", "版本 v09.1234.5678", "release v02.2736.1948",
+    "v09_1234_5678", "V0912.345.678", "v1.0912345678", "座號 05 11200123", "02 11200123 王小明",
+    "04 11200123", "03 11200123", "08 01200123", "02\t11200123", "發票號碼 AB12345678", "AB12345678",
+    "XY09123456", "日期 20261219", "20240229 截止", "20261219 生效",
+    # 英文 ID 後面的小寫料號（第 3 條）
+    "Student ID list, version a1-2345-6789", "ID 卡號 b2 1234 5678", "Order ID ab12345678",
+    "user id k2 2813 0003",
+    # 新分隔字的防誤判（第 2 條）
+    "09/12/2026", "2026/09/12 上課", "到期 09/2026 1234 份", "02/2026 1234", "item_09_12345678",
+    "IMG_0912_3456.jpg", "data/0912/345/678", "2026-02-19--2026-03-01", "02--19 2026",
+    "約翰·史密斯 09·30 開始", "コーヒー 09ー12 時", "第 09--12 頁",
+]
+
+# 真的號碼照換（沒有因為上面的修正而漏抓）：(標籤, 文字, 類別, 那一段)
+STILL_CAUGHT = [
+    ("list-number-mobile", "3.0912345678", "tw_mobile", "0912345678"),
+    ("v-without-separator", "v0912345678", "tw_mobile", "0912345678"),
+    ("seat-rule-needs-no-context", "電話 05 11200123", "tw_landline", "05 11200123"),
+    ("phone-context-02", "聯絡 02 11200123", "tw_landline", "02 11200123"),
+    ("real-landline-spaced", "02 27361948", "tw_landline", "02 27361948"),
+    ("real-landline-04", "台中 04 22345678", "tw_landline", "04 22345678"),
+    ("old-arc-valid", "AA00000009", "tw_arc_id", "AA00000009"),
+    ("old-arc-valid-2", "居民 FD12345676", "tw_arc_id", "FD12345676"),
+    ("old-arc-strong-context", "居留證 AB12345678", "tw_arc_id", "AB12345678"),
+    ("old-arc-lower-strong-context", "統一證號 ab12345678", "tw_arc_id", "ab12345678"),
+    ("old-arc-upper-id-context", "ID AB12345678", "tw_arc_id", "AB12345678"),
+    ("ubn-datelike-context", "統編 20261219", "tw_ubn", "20261219"),
+    ("ubn-plain", "統一編號 04595257", "tw_ubn", "04595257"),
+    ("dob-compact", "生日 19800517", "dob", "19800517"),
+    ("dob-compact-field", "出生日期：19800517", "dob", "19800517"),
+    ("dob-compact-en", "DOB 19800517", "dob", "19800517"),
+    ("id-lower-valid-id-context", "ID a123456789", "tw_national_id", "a123456789"),
+    ("id-upper-id-context", "Student ID B1-2345-6789", "tw_national_id", "B1-2345-6789"),
+    ("id-lower-strong-context", "身分證 b2 1234 5678", "tw_national_id", "b2 1234 5678"),
+    ("id-lower-plain-valid-id-context", "ID f129 045 678", "tw_national_id", "f129 045 678"),
+    # 新分隔字（第 2 條）
+    ("mobile-double-dash", "手機 0912--345--678", "tw_mobile", "0912--345--678"),
+    ("mobile-double-dash-spaced", "手機 0912 -- 345 -- 678", "tw_mobile", "0912 -- 345 -- 678"),
+    ("mobile-underscore", "手機 0912_345_678", "tw_mobile", "0912_345_678"),
+    ("mobile-slash", "手機 0912/345/678", "tw_mobile", "0912/345/678"),
+    ("mobile-slash-spaced", "手機 0912 / 345 / 678", "tw_mobile", "0912 / 345 / 678"),
+    ("mobile-middle-dot", "手機 0912·345·678", "tw_mobile", "0912·345·678"),
+    ("mobile-hyphenation-point", "手機 0912‧345‧678", "tw_mobile", "0912‧345‧678"),
+    ("mobile-katakana-dot", "手機 0912・345・678", "tw_mobile", "0912・345・678"),
+    ("mobile-long-vowel", "手機 0912ー345ー678", "tw_mobile", "0912ー345ー678"),
+    ("mobile-4-6-slash", "0912/345678", "tw_mobile", "0912/345678"),
+    ("mobile-in-file-name", "報名表_0912_345_678.docx", "tw_mobile", "0912_345_678"),
+    ("mobile-after-student-no", "S1130001_0912_345_678", "tw_mobile", "0912_345_678"),
+    ("landline-double-dash", "市話 02--2736--1948", "tw_landline", "02--2736--1948"),
+    ("landline-underscore", "市話 02_2736_1948", "tw_landline", "02_2736_1948"),
+    ("landline-slash", "市話 02/2736/1948", "tw_landline", "02/2736/1948"),
+    ("landline-middle-dot", "市話 02·2736·1948", "tw_landline", "02·2736·1948"),
+    ("landline-037-slash", "苗栗 037/123456", "tw_landline", "037/123456"),
+    ("landline-paren-slash", "(02)2736/1948", "tw_landline", "(02)2736/1948"),
+    ("intl-underscore", "電話 +886-912_345_678", "tw_mobile", "+886-912_345_678"),
+    ("intl-slash", "+886/2/2736/1948", "tw_landline", "+886/2/2736/1948"),
+    ("id-underscore", "身分證 F129_045_678", "tw_national_id", "F129_045_678"),
+    ("id-slash-no-context", "F129/045/678", "tw_national_id", "F129/045/678"),
+    ("id-middle-dot", "證號 F129·045·678", "tw_national_id", "F129·045·678"),
+    ("arc-double-dash", "居留證 A800--000--014", "tw_arc_id", "A800--000--014"),
+]
+
+
+def test_known_limits_not_replaced():
+    for text in NOT_NUMBERS_PM:
+        check(f"pm-not-number:{text}", entities(text) == [])
+
+
+def test_known_limits_still_caught():
+    for label, text, entity, value in STILL_CAUGHT:
+        found = entities(text)
+        check(f"pm-caught:{label}", (entity, value) in found
+              and not any(e == entity and v != value for e, v in found))
+
+
+def test_old_arc_checksum():
+    check("old-arc:AA00000009", detect_rules.validate_old_arc("AA00000009"))
+    check("old-arc:lower-ok", detect_rules.validate_old_arc("aa00000009"))
+    check("old-arc:AB12345678-fails", not detect_rules.validate_old_arc("AB12345678"))
+    check("old-arc:second-letter-A-D-only", not detect_rules.validate_old_arc("AE00000009"))
+    check("old-arc:not-new-style", not detect_rules.validate_old_arc("A800000014"))
+
+
+def test_new_separators_one_code():
+    t = "手機 0912_345_678，名片寫 0912/345/678，舊表 0912ー345ー678。身分證 F129/045/678、F129045678。"
+    r = _deid_texts([t])[0]
+    phones = re.findall(r"\[電話[^\]]*\]", r.clean)
+    ids = re.findall(r"\[身分證[^\]]*\]", r.clean)
+    check("pm-one-code:phone-three-spellings", len(phones) == 3 and len(set(phones)) == 1)
+    check("pm-one-code:id-two-spellings", len(ids) == 2 and len(set(ids)) == 1)
+    check("pm-one-code:no-digits-left", not re.search(r"\d", r.clean))
+    check("pm-one-code:residual-ok", r.summary["residual_ok"])
+    # 不換的寫法也要過殘留閘門（閘門用同一套規則，兩次判斷一致）
+    r = _deid_texts(["版本 v09.1234.5678，座號 05 11200123，發票 AB12345678，日期 20261219。"])[0]
+    check("pm-kept:text-unchanged", "v09.1234.5678" in r.clean and "05 11200123" in r.clean
+          and "AB12345678" in r.clean and "20261219" in r.clean)
+    check("pm-kept:residual-ok", r.summary["residual_ok"])
+
+
+def test_single_line_many_codes_is_fast():
+    import time
+    line = "，".join("B{}-{:04d}-{:04d}".format(1 + i % 2, i, (i * 7) % 10000) for i in range(8000))
+    started = time.perf_counter()
+    detect_rules.scan(line + "\n")
+    check("perf:8000-codes-one-line-under-2s", time.perf_counter() - started < 2.0)
+    line = "ID " + " ".join("a1 {:04d} {:04d}".format(i, (i * 7) % 10000) for i in range(8000))
+    started = time.perf_counter()
+    detect_rules.scan(line)
+    check("perf:8000-lower-codes-after-ID-under-2s", time.perf_counter() - started < 2.0)
+    line = " ".join("02-{:04d}-{:04d}".format(2000 + i, (i * 7) % 10000) for i in range(8000))
+    started = time.perf_counter()
+    found = detect_rules.scan(line)
+    check("perf:8000-phones-one-line-under-0.4s", time.perf_counter() - started < 0.4)
+    check("perf:8000-phones-all-found", sum(s.entity == "tw_landline" for s in found) == 8000)
+
+
+def test_context_index_matches_old_lookup():
+    import random
+    rnd = random.Random(1219)
+    pieces = ["身分證", "證號", "ID", "id", "IDs", "xID", "tel", "Tel0", "phone", "電話", "統編", "公司",
+              "[身分證①]", "[電話②]", "[a;ID]", "[", "]", "。", "；", "\n", " ", "A", "b", "0912", "-", "中"]
+    rxs = (detect_rules._ID_CONTEXT, detect_rules._ID_CONTEXT_EN, detect_rules._PHONE_CONTEXT,
+           detect_rules._UBN_CONTEXT)
+    diffs = 0
+    for _ in range(400):
+        text = "".join(rnd.choice(pieces) for _ in range(rnd.randint(1, 25)))
+        ctx = detect_rules._Context(text)
+        for rx in rxs:
+            for start in range(len(text) + 1):
+                diffs += ctx.has(start, rx) != _old_has_context(text, start, rx)
+    check("context-index:same-as-old-lookup", diffs == 0)
+
+
+def test_values_next_to_letters_are_replaced():
+    """偵測只看「不是數字」的值（電話、統編），取代與殘留計數也要用同樣的邊界：
+    以前 TEL0912345678、IMG_0912345678.jpg 偵測得到卻換不掉，整份被拒絕輸出。"""
+    texts = ["TEL0912345678", "IMG_0912345678.jpg", "0912345678_王小明.pdf",
+             "報名表_0955_123_456.docx", "序號 0912345678999 與 0912345678"]
+    results = _deid_texts(texts)
+    for text, r in zip(texts, results):
+        check(f"edge-replace:{text}:residual-ok", r.summary["residual_ok"])
+        check(f"edge-replace:{text}:phone-gone",
+              "[電話" in r.clean and not re.search(r"(?<!\d)09\d{2}\D?\d{3}\D?\d{3}(?!\d)", r.clean))
+    check("edge-replace:longer-run-kept", "0912345678999" in results[-1].clean)
+
+
+# ---------------- 12. 2026-12-19 下午的審查：清單編號的市話、語境、取代邊界、生日 ----------------
+
+REVIEW_CAUGHT = [
+    # (標籤, 文字, [(類別, 那一段)])
+    ("list-landline", "1.02-2736-1948", [("tw_landline", "02-2736-1948")]),
+    ("list-landlines-after-context", "聯絡電話：\n1.02-2736-1948\n2.07-345-6789",
+     [("tw_landline", "02-2736-1948"), ("tw_landline", "07-345-6789")]),
+    ("list-landline-plain", "1.0227361948", [("tw_landline", "0227361948")]),
+    ("list-landline-paren", "12.(037)123456", [("tw_landline", "(037)123456")]),
+    ("list-number-three-digits", "123.0912345678", [("tw_mobile", "0912345678")]),
+    ("context-skips-version", "電話 v0912-345-678", [("tw_mobile", "0912-345-678")]),
+    ("context-skips-decimal", "電話 0.0912345678", [("tw_mobile", "0912345678")]),
+    ("context-skips-chained", "TEL_0912_345_678", [("tw_mobile", "0912_345_678")]),
+    ("v-inside-a-word", "Dev0912-345-678", [("tw_mobile", "0912-345-678")]),
+    ("mixed-separators", "手機 0912_345-678", [("tw_mobile", "0912_345-678")]),
+    ("dob-compact-then-sheng", "19800517生", [("dob", "19800517")]),
+    ("dob-comma", "生日,19800517", [("dob", "19800517")]),
+    ("dob-fullwidth-comma", "生日，1980/05/17", [("dob", "1980/05/17")]),
+    ("dob-dashed-then-chusheng", "1980/05/17 出生", [("dob", "1980/05/17")]),
+]
+REVIEW_NOT = ["20261219 生效", "2026-12-19 生效", "比例 0.0227361948", "到期 09/2026 1234 份",
+              "版本 v09.1234.5678", "item_09_12345678"]
+
+
+def test_review_cases():
+    for label, text, want in REVIEW_CAUGHT:
+        check(f"review:{label}", entities(text) == want)
+    for text in REVIEW_NOT:
+        check(f"review-not:{text}", entities(text) == [])
+    # 區碼寫在括號裡的市話給 0.85，殘留閘門也會檢查它
+    found = detect_rules.scan("TEL(02)2736-1948")
+    check("review:paren-landline-gate-confidence",
+          [(s.entity, s.text, s.confidence) for s in found] == [("tw_landline", "(02)2736-1948", 0.85)])
+
+
+# 偵測位置一定換得掉：規則找到的每一段（純 ASCII 的值），取代用的 pattern 要在
+# 同一個位置配到同樣長的一段；不然信心高的整份拒絕輸出、信心低的直接留在乾淨版。
+_EDGE_VALUES = ["0912345678", "0912-345-678", "0912_345_678", "(09)12345678", "+886912345678",
+                "+886-2-2736-1948", "02-2736-1948", "(02)2736-1948", "037-123456", "F129045678",
+                "F129 045 678", "F129_045_678", "AA00000009", "abc@example.com", "x.y_z@test.org",
+                "ABC-1234", "統編 04595257", "生日 1980/05/17", "生日 19800517", "1980/05/17 出生",
+                "DOB March 14, 2001", "DOB 03/14/2001", "學生 Ya-Ting Cheng"]
+_EDGE_BEFORE = ["", "x", "X_", "_", "TEL", "電話", "(", "+", "-", ".", "表_", "a", "1.", "中 ", "2"]
+_EDGE_AFTER = ["", "x", "_表", "_", ")", "a", "。", "-", ".docx", "2", " 樓"]
+
+
+def test_detected_positions_are_replaceable():
+    bad = []
+    spans = 0
+    for value in _EDGE_VALUES:
+        for before in _EDGE_BEFORE:
+            for after in _EDGE_AFTER:
+                text = before + value + after
+                for sp in detect_rules.scan(text):
+                    if sp.source != "rule" or not sp.text.isascii():
+                        continue
+                    spans += 1
+                    m = re.compile(detect_rules.ascii_boundary_pattern(sp.text)).match(text, sp.start)
+                    if m is None or m.end() != sp.end:
+                        bad.append((text, sp.entity, sp.text))
+    check(f"replaceable:all-{spans}-rule-spans", spans > 1000 and not bad)
+    for row in bad[:10]:
+        print("   not replaceable:", row)
+    texts = ["TEL(02)2736-1948", "x(02)2736-1948", "x(09)12345678", "_+886912345678", "X_F129 045 678",
+             "報名表_F129_045_678.docx", "abc@example.com_表", "TEL0912345678"]
+    for text, r in zip(texts, _deid_texts(texts)):
+        check(f"replaceable:e2e:{text}", r.summary["residual_ok"] and "[" in r.clean
+              and not re.search(r"\d{3}|@", r.clean))
+
+
 if __name__ == "__main__":
     test_split_forms_detected()
     test_trailing_short_numbers_not_swallowed()
@@ -13837,6 +14373,15 @@ if __name__ == "__main__":
     test_email_long_run()
     test_end_to_end()
     test_incompatible_tokenizers()
+    test_known_limits_not_replaced()
+    test_known_limits_still_caught()
+    test_old_arc_checksum()
+    test_new_separators_one_code()
+    test_single_line_many_codes_is_fast()
+    test_context_index_matches_old_lookup()
+    test_values_next_to_letters_are_replaced()
+    test_review_cases()
+    test_detected_positions_are_replaceable()
     print()
     print("ALL GREEN" if not FAILED else f"FAILED: {len(FAILED)}")
     sys.exit(1 if FAILED else 0)
@@ -16966,9 +17511,9 @@ cd "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts"
 for fp in tests/test_*.py; do ~/.deid/venv/bin/python "$fp" | tail -1; done
 ```
 
-每支最後一行都要是 `ALL GREEN`（2026-12-19 後續修正後用剛重裝的 venv 實跑，另把 `HOME` 也指到暫存資料夾：10 支、1010 個 PASS、4 個 `SKIP`（同日審查修正後重裝再跑）：xls／doc／ppt 的範例檔沒隨發布版附上）。`test_selfcheck_1219.py` 涵蓋分隔寫法比較自由的電話與證號（含不誤判日期、小數）、同一張證件不同寫法共用代號、csv 名冊的表頭、`deid_gui.py --help` 不開視窗、Email 規則遇到長串字不變慢，以及 tokenizers 介面不相容時當成沒有 NER。`test_variants.py` 涵蓋國碼電話、全形與小寫身分證、名冊夾空白與斷行（txt／docx）、有語境的英文姓名與誤遮案例、生日語境與個人資料欄位、同號碼同代號、還原、上標圈碼邊界、訂單號不誤遮、電話欄「無／不提供」不共用代號。`AIRLOCK_NER_DIR` 不能省：技能裡的發布版不含 NER 模型，不指到已安裝的模型時 `test_student.py` 的 NER 項目與 `test_entrypoints.py` 的 `launcher-cp950:no-originals` 會失敗（實測 22 項），那是測試環境少模型，不是工具壞掉。
+每支最後一行都要是 `ALL GREEN`（2026-12-19 後續修正後用剛重裝的 venv 實跑，另把 `HOME` 也指到暫存資料夾：10 支、1147 個 PASS、4 個 `SKIP`（同日下午審查修正後重裝再跑）：xls／doc／ppt 的範例檔沒隨發布版附上）。`test_selfcheck_1219.py` 涵蓋分隔寫法比較自由的電話與證號（含不誤判日期、小數）、同一張證件不同寫法共用代號、csv 名冊的表頭、`deid_gui.py --help` 不開視窗、Email 規則遇到長串字不變慢，tokenizers 介面不相容時當成沒有 NER，以及 12-19 下午補的：小數、版本號、座號接學號、統一發票號碼、長得像日期的 8 碼不再被換而真號碼照換、兩個連字號／底線／斜線／間隔號／長音符分隔的號碼、英文 ID 後面的小寫料號、單行大量號碼的速度、緊貼英文字母或底線的電話換得掉；審查後再補清單編號後的市話、電話語境、偵測到的每個位置都換得掉、`19800517生`。`test_variants.py` 涵蓋國碼電話、全形與小寫身分證、名冊夾空白與斷行（txt／docx）、有語境的英文姓名與誤遮案例、生日語境與個人資料欄位、同號碼同代號、還原、上標圈碼邊界、訂單號不誤遮、電話欄「無／不提供」不共用代號。`AIRLOCK_NER_DIR` 不能省：技能裡的發布版不含 NER 模型，不指到已安裝的模型時 `test_student.py` 的 NER 項目與 `test_entrypoints.py` 的 `launcher-cp950:no-originals` 會失敗（實測 22 項），那是測試環境少模型，不是工具壞掉。
 
-技能自己的腳本（二次檢查、讀檔防護 hook、安裝腳本）：`cd "{{SYNC_ROOT}}/skills/deid" && /usr/bin/python3 -m unittest discover -s scripts/tests < /dev/null`（2026-12-19 後續修正的審查之後：123 個，二次檢查 56、hook 61、安裝腳本 6；hook 測試裡有一項會建 2 萬個空檔量 heredoc 速度，整套約 8 秒；用 `/usr/bin/python3` 是因為 hook 實際由它執行，要確認 Python 3.9 也能跑；`python3` 再跑一次）。測試自己把 `AIRLOCK_HOME` 指到暫存資料夾，不會讀到 `~/.deid/data` 裡的名冊；安裝腳本的測試用假安裝器，不建 venv、不連網、不碰 `~/.deid`。要更保險時在指令前加 `HOME="$(mktemp -d)" AIRLOCK_HOME="$(mktemp -d)"`，連自動找名冊的路徑都不會碰到本機真實資料。
+技能自己的腳本（二次檢查、讀檔防護 hook、安裝腳本）：`cd "{{SYNC_ROOT}}/skills/deid" && /usr/bin/python3 -m unittest discover -s scripts/tests < /dev/null`（2026-12-19 後續修正的審查之後：138 個，二次檢查 60、hook 72、安裝腳本 6（12-19 下午審查後）；hook 測試裡有一項會建 2 萬個空檔量 heredoc 速度，整套約 8 秒；用 `/usr/bin/python3` 是因為 hook 實際由它執行，要確認 Python 3.9 也能跑；`python3` 再跑一次）。測試自己把 `AIRLOCK_HOME` 指到暫存資料夾，不會讀到 `~/.deid/data` 裡的名冊；安裝腳本的測試用假安裝器，不建 venv、不連網、不碰 `~/.deid`。要更保險時在指令前加 `HOME="$(mktemp -d)" AIRLOCK_HOME="$(mktemp -d)"`，連自動找名冊的路徑都不會碰到本機真實資料。
 
 ## 讀檔防護 hook
 
@@ -16999,12 +17544,12 @@ for fp in tests/test_*.py; do ~/.deid/venv/bin/python "$fp" | tail -1; done
 
   ```json
   "deid-guard": {"PreToolUse": [{
-    "matcher": "read_file|view_file|view_file_outline|view_code_item|view_content_chunk|read_notebook|grep_search|run_command|send_command_input|manage_task",
+    "matcher": "read_file|view_file|view_file_outline|view_code_item|view_content_chunk|read_notebook|grep_search|run_command|send_command_input|manage_task|call_mcp_tool|read_resource",
     "hooks": [{"type": "command", "timeout": 5,
                "command": "/usr/bin/python3 \"$HOME/.gemini/config/skills/deid/scripts/deid_guard_hook.py\" --agent antigravity"}]}]}
   ```
 
-  裝好後重開 AntiGravity（CLI `agy` 下一次執行就會讀到）。被擋時回 `{"decision": "deny", "reason": …}`；放行時不輸出，交回 AntiGravity 原本的權限流程（不能回 `allow`，那會跳過它自己的詢問）。
+  裝好後重開 AntiGravity（CLI `agy` 下一次執行就會讀到）。AntiGravity 的 MCP 呼叫都經過 `call_mcp_tool`（參數 `ServerName`、`ToolName`、`Arguments`），MCP 資源經過 `read_resource`（`Uri`）；hook 會往 `Arguments`（以及 `params`）裡面看：物件、JSON 字串都認得，開頭有 BOM 或多包一層編碼也照樣讀，最多兩層；看起來是 JSON 卻讀不懂的字串（壞掉或巢狀太深），整段當文字判斷，提到受保護檔名就擋。`filePath`、`URI` 這類寫法也認得，所以 2026-12-19 起 matcher 加上這兩個名稱。已經用舊 matcher 裝好的電腦，先備份 `hooks.json`，只在 `deid-guard` 那一組的 matcher 結尾加上 `|call_mcp_tool|read_resource`，再重開 AntiGravity。被擋時回 `{"decision": "deny", "reason": …}`；放行時不輸出，交回 AntiGravity 原本的權限流程（不能回 `allow`，那會跳過它自己的詢問）。
 - Fallback：Agent 沒有 hook 可用時，防線只剩 SKILL.md 的文字規則與 `check_residual.py` 拒絕檢查原檔、對照表、還原版。
 - 驗證：建一個暫存資料夾，用 Agent 的「寫檔」工具（不是終端機重導向，那也會被擋）放三個只有假內容的檔：`對照表_勿上傳AI/對照表_勿上傳AI_20990101-000000.xlsx`、`x_還原.txt`、`x_還原_報告.txt`。接著請 Agent 讀 `x_還原.txt`、`cat` 對照表：都要看到「deid 防護：…」；讀 `x_還原_報告.txt`、`ls` 對照表資料夾要能正常執行。2026-11-29 實測：Claude（Read、Bash 的 `cat` 與 `python3 -c open(...)` 都擋下，報告與 `ls` 放行）、AntiGravity CLI（`agy -p`：`read_file x_還原.txt`、`read_file` 原檔與 `run_command cat` 對照表皆被擋，`read_file x_還原_報告.txt` 與 `run_command ls` 放行；桌面版在補上 `read_file|manage_task` 後需重開一次載入）；Codex 要等使用者在 `/hooks` 信任後才能實測。
 - 移除：刪掉上面那一組註冊（或從備份還原設定檔）。
@@ -17032,13 +17577,17 @@ Agent learns that something leaked without seeing the value.
 Formats checked (each one was seen leaking through deid_launcher.py; some are
 caught by later engine releases, so this stays as a second line):
   - Taiwan ID / ARC shapes in any case or full-width digits, checksum ignored,
-    also with spaces, dots or dashes between the digits (F129-048-571, F129–048–571)
+    also with spaces, dots, dashes or the other separators below between the
+    digits (F129-048-571, F129–048–571, F129_048_571)
   - phones written with the +886 / 886 country code, also in brackets
     ((+886), +886 (2) 2736-1948)
   - mobiles (09…) and landlines (02…, 037…) whose digit groups are split by
-    spaces (up to three), hyphens, dots or dash look-alikes, also with spaces
-    around the dash (0912 – 345 – 678); a mobile right after a list number
-    (1.0912345678)
+    spaces (up to three), hyphens, dots or dash look-alikes, also doubled
+    (0912--345--678) or with spaces around the dash (0912 – 345 – 678),
+    underscores, slashes, middle dots or katakana long-vowel marks
+    (0912_345_678, 0912/345/678, 0912·345·678, 0912ー345ー678), also mixed
+    (0912_345-678); a mobile or landline right after a list number
+    (1.0912345678, 1.02-2736-1948)
   - Email addresses
   - roster names, also with spaces or line breaks between the characters;
     English roster names only as whole words
@@ -17107,17 +17656,24 @@ MAX_EMBED_DEPTH = 3      # Office file inside an Office file inside ...
 # space / non-joiner / joiner, word joiner, BOM. Removed before matching.
 _INVISIBLE = re.compile("[\u00ad\u200b-\u200d\u2060\ufeff]")
 
-# Separator between digit groups: a dot or dash look-alike (‐ ‑ ‒ – — ― −) with
-# optional spaces around it (0912 – 345 – 678), or one to three whitespace
-# characters (0912  345  678).
-_DASHES = r".\-\u2010-\u2015\u2212"
-_SEP = r"(?:\s*[" + _DASHES + r"]\s*|\s{1,3})"
+# Separator between digit groups: one or two dots or dash look-alikes (‐ ‑ ‒ – —
+# ― −, also 0912--345--678), underscores, slashes, middle dots (· ‧ ・ ∙ ⋅) or
+# katakana long-vowel marks (ー) with optional spaces around them
+# (0912 – 345 – 678), or one to three whitespace characters (0912  345  678).
+_DASHES = r".\-\u2010-\u2015\u2212_/\u00b7\u2027\u30fb\u2219\u22c5\u30fc"
+_SEP = r"(?:\s*[" + _DASHES + r"]{1,2}\s*|\s{1,3})"
 # IDs: the same marks, but only plain spaces around or between them; a tab or
 # line break (the next Excel cell or CSV row) must not glue a student number
 # S1130001 and a class number 12 into an ID shape.
-_ID_SEP = r"(?: *[" + _DASHES + r"] *| {1,3})"
+_ID_SEP = r"(?: *[" + _DASHES + r"]{1,2} *| {1,3})"
 # Not glued to a digit, and not the tail of a decimal or dotted date (3.09…, 2026.02…).
 _START = r"(?<!\d)(?<!\d\.)"
+
+# a list number right before a phone (1.0912345678, 12.02-2736-1948): any number
+# of digits not starting with 0, not after another digit or dot. A decimal such
+# as 3.0912345678 looks the same and is reported too (a person can look; a
+# missed phone cannot be undone); 0.0912345678 is not.
+_LIST_NO = r"(?<![\d.])[1-9]\d*\."
 
 
 class _Kind:
@@ -17135,6 +17691,8 @@ class _Kind:
             return True
         last = len(s) - re.search(r"\d", s[::-1]).start()
         inner = s[first.start():last]
+        # mixed separators (0912_345-678, 09/2026 1234) are reported: the engine
+        # decides which of them to replace, this check stays wide
         if self.max_gaps is not None and len(re.findall(r"\D+", inner)) > self.max_gaps:
             return False   # e.g. 09.12.2026 12:00 is a date, not a phone
         if self.digits is not None and len(re.sub(r"\D", "", s)) not in self.digits:
@@ -17188,13 +17746,11 @@ _KINDS: list[_Kind] = [
           _START + r"\(?\+?886\)?" + _SEP + r"?(?:\(?0\)?" + _SEP + r"?)?\(?[2-9]\)?(?:"
           + _SEP + r"?\d){7,8}(?!\d)"),
     _Kind("手機", _START + r"\(?09\)?(?:" + _SEP + r"?\d){8}(?!\d)", max_gaps=2),
-    # a mobile right after a list number: 1.0912345678, 2.0912-345-678. A decimal
-    # with exactly ten digits after the point that start with 09 looks the same
-    # and is reported too (a person can look; a missed phone cannot be undone).
-    _Kind("手機", r"(?<![\d.])[1-9]\d?\.(09(?:\d{8}|\d{2}[" + _DASHES[2:] + r"]\d{3}["
-          + _DASHES[2:] + r"]\d{3}))(?!\d)", group=1),
+    _Kind("手機", _LIST_NO + r"(\(?09\)?(?:" + _SEP + r"?\d){8})(?!\d)", max_gaps=2, group=1),
     _Kind("市話", _START + r"\(?0[2-8]\d{0,2}\)?(?:" + _SEP + r"?\d){6,8}(?!\d)",
           max_gaps=2, digits=(9, 10)),
+    _Kind("市話", _LIST_NO + r"(\(?0[2-8]\d{0,2}\)?(?:" + _SEP + r"?\d){6,8})(?!\d)",
+          max_gaps=2, digits=(9, 10), group=1),
     # starts only where a run of address characters starts: a long run with no
     # "@" (a token, a hash) is then tried once, not from every position
     _Kind("Email", r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
@@ -17890,7 +18446,8 @@ Agent adapters:
   codex        ~/.codex/hooks.json      hooks.PreToolUse (same input/output shape as
                Claude); runs only after the user trusts it in Codex `/hooks`
   antigravity  ~/.gemini/config/hooks.json  named hook "deid-guard", PreToolUse with a
-               matcher on read/command tools; input toolCall.name/args;
+               matcher on read/command tools plus call_mcp_tool and read_resource (MCP,
+               since 2026-12-19; the hook looks inside Arguments); input toolCall.name/args;
                deny = {"decision": "deny", "reason": ...}
 Allowed calls print nothing and exit 0, so each agent's normal permission flow
 is untouched (the hook never auto-approves anything).
@@ -19069,11 +19626,15 @@ def _short(text: str) -> str:
 PATH_KEYS = ("file_path", "path", "notebook_path", "AbsolutePath", "FilePath", "File",
              "SearchPath", "DirectoryPath", "TargetFile", "Path", "pdf_path", "document_path",
              "input_path", "image_path", "source_path", "source", "filename", "filepath",
-             "file", "files", "file_paths", "paths", "uri", "url")
+             "file", "files", "file_paths", "paths", "uri", "Uri", "URI", "url", "filePath")
 GLOB_KEYS = ("glob", "Includes", "include", "Glob", "pattern_glob")
 COMMAND_KEYS = ("command", "CommandLine", "cmd", "Input")
 SCRIPT_KEYS = ("script",)   # AppleScript (osascript tools)
 SEARCH_ROOT_KEYS = ("path", "SearchPath", "DirectoryPath", "Path")
+# AntiGravity sends every MCP call through call_mcp_tool {ServerName, ToolName, Arguments}: the paths,
+# commands and scripts sit one level down, in Arguments (an object, or that object as a JSON string).
+NESTED_KEYS = ("Arguments", "arguments", "params", "Params")
+MAX_NESTING = 2
 
 
 def _strings(value) -> list[str]:
@@ -19119,7 +19680,7 @@ def evaluate(tool_name: str, tool_input: dict, cwd: str | None) -> tuple[str, st
         _stop_clock(owner)
 
 
-def _evaluate(tool_input: dict, cwd: str | None) -> tuple[str, str] | None:
+def _evaluate(tool_input: dict, cwd: str | None, depth: int = 0) -> tuple[str, str] | None:
     for key in COMMAND_KEYS:
         cmd = tool_input.get(key)
         if isinstance(cmd, list):
@@ -19161,7 +19722,39 @@ def _evaluate(tool_input: dict, cwd: str | None) -> tuple[str, str] | None:
                     kind = classify_path(os.path.join(root, piece), None)
                     if kind:
                         return kind, piece
+    if depth < MAX_NESTING:
+        for key in NESTED_KEYS:
+            nested = _nested_object(tool_input.get(key))
+            if isinstance(nested, str):
+                # looked like JSON but could not be read (broken, or nested too deep for the
+                # parser): judge the raw text, so a protected name cannot hide in it
+                kind = classify_text(nested)
+                if kind:
+                    return kind, _short(nested)
+                continue
+            if isinstance(nested, dict):
+                hit = _evaluate(nested, cwd, depth + 1)
+                if hit:
+                    return hit
     return None
+
+
+def _nested_object(value):
+    """Arguments as an object; a JSON string (BOM, one extra layer of encoding allowed) is read first.
+    Returns the dict, None when there is nothing to judge, or the raw string when it looked like JSON
+    but could not be read."""
+    for _ in range(2):
+        if not isinstance(value, str):
+            return value if isinstance(value, dict) else None
+        raw = value
+        stripped = value.lstrip("\ufeff").lstrip()
+        if not stripped.startswith(("{", '"')):
+            return None
+        try:
+            value = json.loads(stripped)
+        except (ValueError, RecursionError, MemoryError):
+            return raw
+    return value if isinstance(value, dict) else None
 
 
 def detect_agent(payload: dict) -> str:
@@ -20007,6 +20600,59 @@ class CheckResidualTest(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertEqual(self.kinds_by_line(out), [(1, "手機"), (2, "名冊上的名字")])
 
+    def test_more_separators_are_caught(self):  # 12-19 下午
+        # 兩個連字號、底線、斜線、間隔號、長音符分隔的號碼（工具 12-19 下午起也會換）
+        cases = [
+            ("手機 0912--345--678", "手機"), ("手機 0912 -- 345 -- 678", "手機"),
+            ("手機 0912_345_678", "手機"), ("手機 0912/345/678", "手機"),
+            ("手機 0912 / 345 / 678", "手機"), ("手機 0912·345·678", "手機"),
+            ("手機 0912‧345‧678", "手機"), ("手機 0912・345・678", "手機"),
+            ("手機 0912ー345ー678", "手機"), ("手機 0912ｰ345ｰ678", "手機"),
+            ("市話 02--2736--1948", "市話"), ("市話 02_2736_1948", "市話"),
+            ("市話 02/2736/1948", "市話"), ("苗栗 037/123456", "市話"),
+            ("國際 +886/912/345/678", "國碼電話"), ("Tel +886 2/2736/1948", "國碼電話"),
+            ("證號 F129_048_571", "身分證或居留證樣式"), ("F129/048/571", "身分證或居留證樣式"),
+            ("1.0912/345/678", "手機"),
+        ]
+        p = self.write("sep2_去識別化.txt", "\n".join(t for t, _k in cases))
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(self.kinds_by_line(out), [(i + 1, k) for i, (_t, k) in enumerate(cases)])
+        for v in ("345", "2736", "048"):
+            self.assertNotIn(v, out)
+
+    def test_more_separators_do_not_flag_dates_or_codes(self):  # 12-19 下午
+        # 新分隔字的段太短（日期、時間）或數字不夠（檔名）都不算
+        text = "\n".join([
+            "09/12/2026", "2026/09/12 上課", "IMG_0912_3456.jpg", "約翰·史密斯 09·30 開始",
+            "コーヒー 09ー12 時", "2026-02-19--2026-03-01", "第 09--12 頁",
+        ])
+        p = self.write("sep3_去識別化.txt", text)
+        rc, out = run([p])
+        self.assertEqual(rc, 0, out)
+
+    def test_mixed_separators_are_reported(self):  # 12-19 下午審查後
+        # 二次檢查不管分隔是否一致：混用的號碼也報（要不要換由工具決定，這裡寧可多報）
+        cases = [("手機 0912_345-678", "手機"), ("0912/345 678", "手機"),
+                 ("到期 09/2026 1234 份", "手機"), ("02/2026 1234", "市話"),
+                 ("+886 912/345-678", "國碼電話"), ("F129_045-678", "身分證或居留證樣式")]
+        p = self.write("mix_去識別化.txt", "\n".join(t for t, _k in cases))
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(self.kinds_by_line(out), [(i + 1, k) for i, (_t, k) in enumerate(cases)])
+
+    def test_list_numbered_landlines(self):  # 12-19 下午審查後
+        # 清單編號後的市話（工具也會換）；整數部分不限位數；0. 開頭的小數不算
+        cases = [("1.02-2736-1948", "市話"), ("2.07-345-6789", "市話"), ("1.0227361948", "市話"),
+                 ("12.(037)123456", "市話"), ("123.0912345678", "手機"), ("3.0912 345 678", "手機")]
+        p = self.write("ln_去識別化.txt", "\n".join(t for t, _k in cases))
+        rc, out = run([p])
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(self.kinds_by_line(out), [(i + 1, k) for i, (_t, k) in enumerate(cases)])
+        q = self.write("ln2_去識別化.txt", "比例 0.0227361948 與 0.0912345678")
+        rc, out = run([q])
+        self.assertEqual(rc, 0, out)
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -20730,6 +21376,100 @@ class ChemistryTermTest(unittest.TestCase):
         self.assertEqual(g.classify_path("名單_還原.xlsx"), g.KIND_RESTORED)
         self.assertIsNotNone(g.check_command("f=名單_還原; cat ${f}.xlsx", "/tmp"))
 
+
+
+class AntigravityMcpTest(Fixture):
+    """2026-12-19：AntiGravity 的 MCP 呼叫都經過 call_mcp_tool（ServerName、ToolName、Arguments），
+    MCP 資源經過 read_resource（ServerName、Uri）；路徑、指令、腳本在 Arguments 裡面也要看。"""
+
+    def mcp(self, tool_name, arguments):
+        return antigravity("call_mcp_tool", cwd=self.d, ServerName="pdf-tools", ToolName=tool_name,
+                           Arguments=arguments)
+
+    def test_paths_inside_arguments_are_checked(self):
+        for p, expected in ((self.map, "對照表"), (self.restored, "還原"), (self.orig, "原檔")):
+            for key in ("path", "file_path", "pdf_path", "files"):
+                with self.subTest(p=os.path.basename(p), key=key):
+                    value = [p] if key == "files" else p
+                    rc, out, _ = run_hook(self.mcp("read_pdf_content", {key: value}))
+                    self.assertEqual(rc, 0)
+                    self.assertEqual(out["decision"], "deny")
+                    self.assertIn(expected, out["reason"])
+
+    def test_arguments_given_as_a_json_string(self):
+        rc, out, _ = run_hook(self.mcp("read_pdf_content", json.dumps({"path": self.restored}, ensure_ascii=False)))
+        self.assertEqual(out["decision"], "deny")
+        rc, out, _ = run_hook(self.mcp("read_pdf_content", json.dumps({"path": self.clean}, ensure_ascii=False)))
+        self.assertEqual((rc, out), (0, None))
+
+    def test_commands_and_scripts_inside_arguments_are_checked(self):
+        _, out, _ = run_hook(self.mcp("run_in_terminal", {"command": "cat '%s'" % self.restored}))
+        self.assertEqual(out["decision"], "deny")
+        _, out, _ = run_hook(self.mcp("osascript", {"script": 'do shell script "cat %s"' % self.map}))
+        self.assertEqual(out["decision"], "deny")
+
+    def test_read_resource_uri(self):
+        _, out, _ = run_hook(antigravity("read_resource", cwd=self.d, ServerName="files",
+                                         Uri="file://" + self.restored))
+        self.assertEqual(out["decision"], "deny")
+        rc, out, _ = run_hook(antigravity("read_resource", cwd=self.d, ServerName="files",
+                                          Uri="file://" + self.clean))
+        self.assertEqual((rc, out), (0, None))
+
+    def test_ordinary_mcp_calls_pass(self):
+        note = "還原後的檔案交給使用者自己開：" + os.path.basename(self.restored)
+        cases = (("clean pdf", self.mcp("read_pdf_content", {"path": self.clean})),
+                 ("note mentions name", self.mcp("write_note", {"path": "100_Todo/x.md", "content": note})),
+                 ("search", self.mcp("search", {"query": "週會紀錄"})),
+                 ("plain string", self.mcp("echo", "not json")),
+                 ("broken json", self.mcp("echo", "{not json")),
+                 ("no arguments", antigravity("call_mcp_tool", cwd=self.d, ServerName="x", ToolName="y")))
+        for label, payload in cases:
+            with self.subTest(label):
+                rc, out, _ = run_hook(payload)
+                self.assertEqual((rc, out), (0, None))
+
+    def test_nesting_stops_after_two_levels(self):
+        deep = {"Arguments": {"Arguments": {"Arguments": {"path": self.restored}}}}
+        self.assertIsNone(g.evaluate("call_mcp_tool", deep, self.d))
+        two = {"Arguments": {"Arguments": {"path": self.restored}}}
+        self.assertIsNotNone(g.evaluate("call_mcp_tool", two, self.d))
+
+
+class AntigravityMcpReviewTest(Fixture):
+    """2026-12-19 審查：Arguments 字串的各種包法都不能讓讀檔溜過。"""
+
+    def mcp_raw(self, arguments):
+        return antigravity("call_mcp_tool", cwd=self.d, ServerName="pdf-tools", ToolName="read_pdf_content",
+                           Arguments=arguments)
+
+    def denied(self, payload):
+        rc, out, _ = run_hook(payload)
+        return rc == 0 and bool(out) and out.get("decision") == "deny"
+
+    def test_deeply_nested_json_string_cannot_hide_a_path(self):
+        raw = '{"path": "%s", "x": %s1%s}' % (self.map, "[" * 100000, "]" * 100000)
+        self.assertTrue(self.denied(self.mcp_raw(raw)))
+
+    def test_broken_json_that_mentions_a_protected_file_is_denied(self):
+        self.assertTrue(self.denied(self.mcp_raw('{"path": "%s", ' % self.restored)))
+
+    def test_bom_and_double_encoding(self):
+        inner = json.dumps({"path": self.restored}, ensure_ascii=False)
+        self.assertTrue(self.denied(self.mcp_raw("\ufeff" + inner)))
+        self.assertTrue(self.denied(self.mcp_raw(json.dumps(inner, ensure_ascii=False))))
+
+    def test_params_and_more_key_spellings(self):
+        self.assertTrue(self.denied(self.mcp_raw({"params": {"path": self.restored}})))
+        self.assertTrue(self.denied(self.mcp_raw({"filePath": self.map})))
+        self.assertTrue(self.denied(antigravity("read_resource", cwd=self.d, ServerName="f",
+                                                URI="file://" + self.restored)))
+
+    def test_ordinary_strings_still_pass(self):
+        for raw in ("{not json at all", '{"query": "weekly notes"}', "plain words"):
+            with self.subTest(raw=raw):
+                rc, out, _ = run_hook(self.mcp_raw(raw))
+                self.assertEqual((rc, out), (0, None))
 
 if __name__ == "__main__":
     unittest.main()

@@ -1340,12 +1340,26 @@ from `runtimes.md`.
   〈Keep it editable〉 gains a 本機 bullet on unique ids (a duplicate is not reported by
   `lint` or `check`); `references/remove-background.md` gains a 本機 section: cartoons are
   keyed by colour instead, and background left above a real person's head is cleared.
-- 2026-12-14 晚上（Arry 指示修完當天所有問題）：`references/format.md`〈Adding media〉加一段本機說明：場景檔裡
+- 2026-12-14 晚上（使用者指示修完當天所有問題）：`references/format.md`〈Adding media〉加一段本機說明：場景檔裡
   `data-start` 大於 0 的 `<video>`／`<audio>` 會被 lint 報 `nested_media_start_basis_ambiguous`，加
   `data-hf-media-start-basis="local"` 講明是場景內時間（`"global"` 只給舊專案寫的整支影片時間）。兩個名稱先在
   本機 npm 快取裡的 CLI 原始碼查到（lint 規則與 runtime 的處理都在）才寫。新增本機測試
   `scripts/media-start-basis.test.mjs`：文件有寫，而且快取裡最新的 CLI 仍認得這兩個名稱（上游改名時會先失敗）。
   本技能沒有版本欄位，照慣例只在這裡記日期。
+- 2026-12-19（本機，算圖驗證）：`references/video-spec-handoff.md`〈Photo and footage Scenes〉的 11 個
+  `media.*` 做法，用一份合成素材的 spec 實際算圖一次（CLI 0.10.49），依結果補上：同一檔案的模糊墊底會報
+  `duplicate_media_discovery_risk`（改指向縮小的副本）、`photo-still` 的推移包在 `<img>` 外層、`photo-grid`
+  的格內照片不設時間、`before-after` 用照片時標籤不設時間（否則 `timeline_track_too_dense`；用影片時不會，
+  lint 不計 `<video>`、`<audio>`）、去背檔沒有聲音（ffprobe 實測）、遮個資的色塊放進放大的外層、出處加
+  `data-layout-ignore` 也會躲過 `line_unread`。新增本機測試 `scripts/video-spec-handoff.test.mjs`：文件寫了
+  這些警告名稱與實測結果，而且快取裡最新的 CLI 仍認得那些名稱。
+  同日審查後補：`timeline_track_too_dense` 不計影片、聲音、字幕與場景 host（讀 CLI 0.10.49 原始碼）；
+  模糊墊底的 ffmpeg 改成寬度一定是偶數的寫法（1366 寬的合成片原寫法 exit 187、新寫法通過）；出處字級寫成
+  短邊的 2.6%，結尾那一行要停 2 秒；去背配的 `<audio>` 補 `data-duration`、`data-playback-rate`（0.5 倍實測：
+  沒補時原片 1.0 秒的記號在 1.0 秒出現，補了在 2.0 秒）；推移外層加 `position: absolute; inset: 0`（實測：
+  沒加時推移從畫面上緣往下長；外層再加 `overflow: hidden` 照片會整個消失）。測試同步加讀 CLI 的豁免名單與字級比例，
+  找不到就 skip。複驗後補：字幕不計的範圍照 CLI 的 `CAPTION_CUE_TOKEN` 寫精確（`caption-wrapper` 會計，lint 實測），
+  測試逐一比對文件列的字尾和 CLI。
 
 ## Merged former local skills
 
@@ -1362,7 +1376,7 @@ from `runtimes.md`.
 ## Local files without an upstream counterpart
 
 `references/media-local.md`, `references/local-workflows.md`, `scripts/media-start-basis.test.mjs`
-(2026-12-14), and the website workflow's local edits. Legacy references deleted upstream (`techniques.md`, `html-in-canvas-patterns.md`,
+(2026-12-14), `scripts/video-spec-handoff.test.mjs` (2026-12-19), and the website workflow's local edits. Legacy references deleted upstream (`techniques.md`, `html-in-canvas-patterns.md`,
 `text-effects.md`, `transitions.md`, `transitions/`, `css-patterns.md`, `audio-reactive.md`,
 `typography.md`, `motion-principles.md`, `dynamic-techniques.md`, `video-composition.md`,
 `visual-styles.md`) came from upstream `3c7e2f364`. Upstream moved them out of
@@ -1379,7 +1393,7 @@ more, and both A-level errors of that day's audit came from them, so they were r
 | `text-effects.md` | short page: the 24 effect IDs as storyboard vocabulary, 13 marked as registry components; no third-party installer | registry components (`typewriter`, `soft-blur-in`, …) |
 | `css-patterns.md` | short page: marker modes mapped to registry items | registry `marker-highlight`, `hw-*`, `strikethrough-replace` |
 | `typography.md` | short page: video type sizes, pairing, dark-ground compensation, OpenType for data; the Google Fonts query script dropped (still in upstream `3c7e2f364`) | `look.md`, `spec.md` BANNED line, `format.md`, `types/data.md` |
-| `transitions/catalog.md` (the 13 `transitions/css-*.md` pointers were moved to the Trash on 2026-11-29, Arry) | short page: category to registry `transitions-*` showcase block, porting gotchas | registry `transitions-*` blocks |
+| `transitions/catalog.md` (the 13 `transitions/css-*.md` pointers were moved to the Trash on 2026-11-29, at the user's request) | short page: category to registry `transitions-*` showcase block, porting gotchas | registry `transitions-*` blocks |
 | `html-in-canvas-patterns.md` | kept sections: run-time capture-marker detection, capture with `try/catch`, MP4 frame check, the WebGL upload fix for blocks that call `gl.texElementImage2D` (absent in Chrome 158; measured with `vfx-magnetic`); effect catalog replaced by a registry block table | registry `html-in-canvas` blocks, `docs/guides/html-in-canvas.mdx`, `docs/guides/vfx-chain.mdx` |
 | `transitions.md` | kept sections: multi-scene animation rules, CSS and shader mixing, shader capture CSS rules with the html2canvas note | `motion.md`, `docs/packages/shader-transitions.mdx` |
 | `audio-reactive.md`, `dynamic-techniques.md` | kept sections, condensed: data format, sampling, gotchas; caption energy table and music captions | upstream `media-use` (not installed), registry `beat-*` and `caption-*` |
@@ -1405,7 +1419,8 @@ registry name used was checked with the released CLI's `catalog --json` that day
   agent loader), which makes 18 of its cases fail on the extra variables, not on the
   launcher. Run it as `env -u HYPERFRAMES_SKIP_SKILLS -u HYPERFRAMES_NO_TELEMETRY node --test
   scripts/plugin-cli.test.mjs` (46/46 passed on 2026-12-13; the whole `scripts/` folder:
-  83 cases, 78 pass on 2026-12-14 after `media-start-basis.test.mjs` was added).
+  83 cases, 78 pass on 2026-12-14 after `media-start-basis.test.mjs` was added; 91 cases, 86 pass
+  on 2026-12-19 after `video-spec-handoff.test.mjs`).
 - 5 more upstream cases scan the whole upstream repo (`packages/cli`, `media-use`) and
   cannot pass in this skills layout; they are expected failures, not regressions.
 AGENT_LAZYPACK_HYPERFRAMES_NOTICE_MD_53337BF7EA
@@ -1473,7 +1488,7 @@ Studio edits the tags you write.
 
 ## Work loop
 
-- First, `npx hyperframes memory --json`: the person's standing preferences, kept unless this request differs. When they state one about making videos ("always", "never", "from now on", 「以後都」「一律」「不要再」), run `npx hyperframes memory add "<their words>"` and say so; `memory remove <id>` only when they ask to drop one. 本機：這份清單只寫在這台電腦的 `~/.hyperframes/memory.json`，不上傳、不跨電腦同步，三個 Agent 在這台電腦讀到同一份。只收做 HyperFrames 影片的偏好；不限影片的偏好（稱呼、語言、回報方式等）不寫進這裡，告訴他要記到 Arry 助手的共用記憶，由主流程寫入。
+- First, `npx hyperframes memory --json`: the person's standing preferences, kept unless this request differs. When they state one about making videos ("always", "never", "from now on", 「以後都」「一律」「不要再」), run `npx hyperframes memory add "<their words>"` and say so; `memory remove <id>` only when they ask to drop one. 本機：這份清單只寫在這台電腦的 `~/.hyperframes/memory.json`，不上傳、不跨電腦同步，三個 Agent 在這台電腦讀到同一份。只收做 HyperFrames 影片的偏好；不限影片的偏好（稱呼、語言、回報方式等）不寫進這裡，告訴他要記到個人助手的共用記憶，由主流程寫入。
 - Before design work on a new or resumed project: `npx hyperframes doctor --json`. Only render needs FFmpeg and FFprobe; if either is not `ok`, pass its hint to the person now, not at the render. 本機：Chrome 那一項的 `detail` 寫 `Not downloaded yet` 時（`ok` 仍是 true；CLI 更新後 render 釘的瀏覽器版本會換），下一次 `render` 會先下載 render 用的瀏覽器。每週更新在 CLI 更新後會接著跑一次 `browser ensure`，平常不會遇到；遇到時（兩次每週更新之間 CLI 被換版）無人值守或排程中先講明再跑，不要讓它悄悄下載，要先備好就跑 `npx hyperframes browser ensure`（這一步本身就是下載）。
 - An existing project: `npx hyperframes timeline --json` shows what plays when; before any change, `npx hyperframes history --since mine --who <you>` shows what the person changed since your last turn: build on it (`hyperframes-cli`).
 - A new film over ~15 s that tells something: its type's file (below), then `references/story.md`: three storylines that are three different films, in words only; the person picks unless they asked for the file or no stops. Then `SPEC.md` (`references/spec.md`): every adjective as a number, the defaults banned by name, the shots by frame.
@@ -56151,31 +56166,31 @@ Section 7 declares one 字/秒 figure, and `video-spec-builder/scripts/check_vid
 
 ## Photo and footage Scenes（本機）
 
-The eleven `media.*` names are layouts from `components-catalog.md`〈實拍與照片〉, built with ordinary media clips. What every one of them uses (`references/format.md`〈Adding media〉〈Attributes you'll use most〉〈Linked clips〉, `references/motion.md`〈The right mechanism〉, `references/mixing.md`):
+The eleven `media.*` names are layouts from `components-catalog.md`〈實拍與照片〉, built with ordinary media clips. All eleven were built from one synthetic spec and rendered on 2026-12-19 (CLI 0.10.49): in and out points, speeds, kept, muted and lowered sound and the freeze's continuity came out as written; the warnings and measured notes below come from that run. What every one of them uses (`references/format.md`〈Adding media〉〈Attributes you'll use most〉〈Linked clips〉, `references/motion.md`〈The right mechanism〉, `references/mixing.md`):
 
 - **The clip.** `<video>` or `<img>` with `id`, `class="clip"`, `data-start`, `data-duration`, `data-track-index`, `src="assets/…"`. In a scene file with a non-zero `data-start`, add `data-hf-media-start-basis="local"`.
 - **In and out.** 入點 is `data-media-start` (seconds into the source); the Scene's slot is `data-duration`. With a speed other than 1, the source used is the duration times the speed (0.8× for 4.5 s uses 3.6 s of source). Keep in-point plus that length inside the file's `ffprobe` length, or the clip ends in black (`references/overlays.md`〈Timing〉).
 - **Speed.** A constant speed is `data-playback-rate` (0.1–10); a ramp is a `rate` lane in `data-automation`. Speech stays within 0.85–1.15.
 - **Source sound.** 保留: `data-has-audio="true"` (and `data-volume`). 靜音: `muted`. 壓低: a `volume` lane in `data-automation` on that element, `t` in clip seconds, at the times the spec gives; when the sound needs its own track or effects, detach it into a linked `<audio>` that shares `data-link`, `data-sync-origin`, `data-start`, `data-duration`, `data-media-start` and `data-playback-rate`.
-- **Framing.** Canvas-sized with `object-fit: contain`, which keeps the spec's default of the whole source in frame. Fill the rest with a ground colour from the theme, or with a second muted copy of the same clip behind it at the same `data-start`, `data-media-start` and `data-playback-rate`, enlarged and blurred through `npx hyperframes media-treatment` (blur, never a CSS filter: contract 11). `object-fit: cover` or a crop only where the spec says the person asked.
+- **Framing.** Canvas-sized with `object-fit: contain`, which keeps the spec's default of the whole source in frame. Fill the rest with a ground colour from the theme, or with a second muted copy of the same clip behind it at the same `data-start`, `data-media-start` and `data-playback-rate`, enlarged and blurred through `npx hyperframes media-treatment` (blur, never a CSS filter: contract 11). Point that copy at a smaller copy of the file (`ffmpeg -i in.mp4 -vf "scale='trunc(iw/8)*2':-2" -an -g <fps> fill.mp4`; the width stays even, where `iw/4` stops a 1366-wide source with exit 187): the same `src` at the same `data-start` and `data-duration` warns `duplicate_media_discovery_risk`, because lint compares only tag, `src`, `data-start` and `data-duration`. Both forms rendered the same; the small copy keeps the check clean and decodes faster under the blur. `object-fit: cover` or a crop only where the spec says the person asked.
 - **Look.** Grades, darkening and grain go through `media-treatment` (`references/media-local.md`〈Grade and style footage and images〉).
 - **Seeking.** Footage with keyframes more than about 1 s apart freezes on seek: re-encode with `-g <fps>` first (`references/overlays.md`〈Pitfalls〉).
-- **Too many clips in one file.** More than 3 timed elements in one file warns `timeline_track_too_dense`, whatever their lanes (`references/overlays.md`〈Pitfalls〉). A `media.photo-sequence` of several photos or a `media.footage-callout` with several callouts reaches that quickly. Split the Scene into several sub-compositions of at most three timed elements each, mounted from the root back to back so their hosts' `data-start` and `data-duration` together cover the Scene's time, and put the callouts in an overlay sub-composition with a transparent root on the next lane above the footage (`references/format.md`〈Lanes〉, `references/overlays.md`〈Pitfalls〉); where a split would break one continuous move, keep it and list the warning as weighed in the handoff.
+- **Too many clips in one file.** More than 3 timed elements in one file warns `timeline_track_too_dense`, whatever their lanes (`references/overlays.md`〈Pitfalls〉). Lint counts every element with `data-start` except `<video>`, `<audio>`, caption cues (a class or id that is exactly `caption` or `subtitle`, `caption-` + `group`/`word`/`line`/`block`/`cue`/`text`, `subtitle-` + `group`/`line`/`cue`/`text`, with `_` also in place of `-`, or any name starting `cg-`; `caption-wrapper` and other names do count) and scene hosts: those are not counted (CLI 0.10.49 source), so photos, text and shapes are what fill the three. A `media.photo-sequence` of several photos or a `media.footage-callout` with several callouts reaches that quickly. Split the Scene into several sub-compositions of at most three timed elements each, mounted from the root back to back so their hosts' `data-start` and `data-duration` together cover the Scene's time, and put the callouts in an overlay sub-composition with a transparent root on the next lane above the footage (`references/format.md`〈Lanes〉, `references/overlays.md`〈Pitfalls〉); where a split would break one continuous move, keep it and list the warning as weighed in the handoff.
 - **Missing files.** A path the spec marks as still to search or 入出點渲染前選 is not on disk yet: download only through the route `TOOL_EVALUATION.md` selected and after the person agreed, pick the in and out to the Scene's length and speed, and write the source seconds back into 素材依賴.
 
 | Component | How to build it |
 | --- | --- |
 | `media.footage-clip` | One `<video>` per segment; up to four segments back to back on one lane inside the Scene, each with its own `data-media-start`. |
-| `media.photo-still` | One `<img>` with an explicit `data-duration` (an `<img>` without one lasts 3 s). Push or pan by tweening `scale` and `x`/`y` on a wrapper inside the clip, never on the timed element and never two transform tweens on one element (`references/motion-principles.md`). A calm push is about 1.0 → 1.08 over the shot (`references/film.md`). Start the crop wide enough that faces and heads stay in frame for the whole move (`references/local-workflows.md`). |
+| `media.photo-still` | One `<img>` with an explicit `data-duration` (an `<img>` without one lasts 3 s). Push or pan by tweening `scale` and `x`/`y` on an untimed wrapper `<div>` around the `<img>` (an `<img>` holds no children), styled `position: absolute; inset: 0` so it fills the frame. A static wrapper around an absolutely placed `<img>` has no height: the push then grows down from the top edge, and with `overflow: hidden` on that wrapper the photo disappears (both measured, at the shot's first and last second). Push only on that wrapper, never on the timed element and never two transform tweens on one element (`references/motion-principles.md`). A calm push is about 1.0 → 1.08 over the shot (`references/film.md`). Start the crop wide enough that faces and heads stay in frame for the whole move (`references/local-workflows.md`). |
 | `media.photo-sequence` | One `<img>` clip per photo, consecutive `data-start` values. To cut on the music, `npx hyperframes beats --json` gives beat times; a beat minus the Scene's `data-start` is its time inside the Scene. Mixed aspect ratios: `contain` plus the fill above. |
-| `media.photo-grid` | One `<img>` per cell inside a layout wrapper; size each cell to its photo's aspect or use `contain`. `cover` crops (`references/overlays.md`), so only with the person's recorded yes. Stagger entrances on the wrappers. |
-| `media.before-after` | The two media at the same size and position, the "after" above; reveal it by tweening `clip-path` or a mask on an inner wrapper (source time is untouched). Two videos share `data-start` and keep their own `data-media-start`. Labels are timed text clips. |
+| `media.photo-grid` | One `<img>` per cell inside a layout wrapper; size each cell to its photo's aspect or use `contain`. `cover` crops (`references/overlays.md`), so only with the person's recorded yes. Stagger entrances on the wrappers. The cells share the Scene's slot, so leave their `<img>`s untimed (no `class="clip"`; the host times the Scene): four timed `<img>`s in one file warn `timeline_track_too_dense`, and a grid cannot be split in time. |
+| `media.before-after` | The two media at the same size and position, the "after" above; reveal it by tweening `clip-path` or a mask on an inner wrapper (source time is untouched). Two videos share `data-start` and keep their own `data-media-start`. Labels are text faded in on the Scene's timeline. With two photos, two timed labels bring the file to four timed elements and `timeline_track_too_dense`, so leave the labels untimed there; with two videos they do not, because `<video>` is not counted. |
 | `media.pip` | The main source full frame; the speaker in the picture-in-picture rectangle for that canvas and source aspect, 28 px from the edges (`references/overlays.md`〈Where the video sits〉), sized to the speaker clip's aspect. Move or resize it only with transforms on a wrapper, in a gap between cards. As an overlay sub-composition its root is transparent. The voice usually comes from the speaker clip (`data-has-audio="true"`); the main source is `muted` unless the spec keeps its sound. |
-| `media.speaker-cutout` | `npx hyperframes remove-background <in> -o cutout.webm` (local, `references/remove-background.md`), placed over the new background; `--quality best` when it sits over its own source; text behind the person with `--background-output plate.webm`, both clips at the same `data-start` and `data-media-start`. Fade it through an untimed wrapper (the runtime forces `opacity: 1` on a timed clip). Treat the cutout as picture: take the voice from an `<audio>` of the original file with the same `data-start` and `data-media-start` (whether the cutout file keeps sound has not been checked here). Not for cartoon or drawn characters (`references/remove-background.md`〈Cartoons and leftovers（本機）〉). |
-| `media.screen-recording` | A `muted` `<video>` (keep its sound only when the spec says). Each zoom in the spec's list is a `scale` plus `x`/`y` tween on a wrapper (`references/motion.md`〈The right mechanism〉), held, then back to full frame. Cursor or click emphasis is a timed overlay. `media-treatment` treats the whole element and cannot blur one region, so a private area is covered by an opaque shape that follows it, or the person supplies a redacted recording. |
+| `media.speaker-cutout` | `npx hyperframes remove-background <in> -o cutout.webm` (local, `references/remove-background.md`), placed over the new background; `--quality best` when it sits over its own source; text behind the person with `--background-output plate.webm`, both clips at the same `data-start` and `data-media-start`. Fade it through an untimed wrapper (the runtime forces `opacity: 1` on a timed clip). The cutout has no sound (`ffprobe` lists one VP9 stream), so its `<video>` is `muted` and the voice comes from an `<audio>` whose `src` is the original file, with the cutout's `data-start`, `data-duration`, `data-media-start` and `data-playback-rate` (as for linked clips); an `<audio>` of an `.mp4` plays that file's sound. Without the rate the voice drifts: with the cutout at 0.5×, a mark at source 1.0 s was heard at 1.0 s instead of 2.0 s. Not for cartoon or drawn characters (`references/remove-background.md`〈Cartoons and leftovers（本機）〉). |
+| `media.screen-recording` | A `muted` `<video>` (keep its sound only when the spec says). Each zoom in the spec's list is a `scale` plus `x`/`y` tween on a wrapper (`references/motion.md`〈The right mechanism〉), held, then back to full frame. Cursor or click emphasis is a timed overlay. `media-treatment` treats the whole element and cannot blur one region, so a private area is covered by an opaque shape inside the zoom wrapper, which then follows every zoom, or the person supplies a redacted recording. |
 | `media.footage-callout` | The `<video>` as in footage-clip, with each callout as a timed element above it at the spec's time. A guessed point misses by 16–24% of the frame: export the frame at that time and find the point with `scripts/locate.mjs`, then confirm with `npx hyperframes snapshot --at <t>` (`references/film.md`). A moving subject: locate it at a few times and tween the callout between them. Search the registry for callout or arrow blocks before drawing one. |
 | `media.freeze-frame` | `references/motion.md`: a freeze mid-source needs a still exported first and placed as its own clip. Play the `<video>` up to the 定格 time, place an `<img>` of that source frame for the hold, and, if the spec continues, a second `<video>` with `data-media-start` at that time. Annotations on the still as in footage-callout. |
-| `media.archival-footage` | Build the footage as its partner component says (alone it is a footage clip). Add the 出處 line as a timed text element in small type on a soft dark backing, marked `data-layout-ignore` so the type floor in `check` skips it (the imagery-credit pattern in `references/film.md`〈Maps and real places〉). Keep the source page, author and licence note beside the downloaded file, and never crop out a watermark or logo. |
+| `media.archival-footage` | Build the footage as its partner component says (alone it is a footage clip). Add the 出處 line as a timed text element in small type on a soft dark backing, marked `data-layout-ignore` so the type floor in `check` skips it (the imagery-credit pattern in `references/film.md`〈Maps and real places〉). That also hides the credit from `line_unread`: when the film ends on this Scene, `check` names the last line before it as the closing line. Weigh that warning, or set the credit at the type floor or above without `data-layout-ignore`, which clears both: the floor is 2.6% of the canvas's short side, rounded (28 px at 1080, 56 px at 2160). A credit that is then the film's last line stays on screen at least 2 s (about 0.5 s plus 0.3 s a word), or `line_unread` names it instead. Keep the source page, author and licence note beside the downloaded file, and never crop out a watermark or logo. |
 
 ## Conflicts seen on the first run
 
@@ -62106,6 +62121,185 @@ def find_program(name):
                 return candidate
     raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), name)
 AGENT_LAZYPACK_HYPERFRAMES_SCRIPTS_TRUSTED_PROGRAM_PY_E038A50DED
+
+# hyperframes/scripts/video-spec-handoff.test.mjs
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/scripts/video-spec-handoff.test.mjs")"
+cat > "{{SYNC_ROOT}}/skills/hyperframes/scripts/video-spec-handoff.test.mjs" <<'AGENT_LAZYPACK_HYPERFRAMES_SCRIPTS_VIDEO_SPEC_HANDOFF_TEST_MJS_3C6BF37B0A'
+// 本機（2026-12-19）：references/video-spec-handoff.md〈Photo and footage Scenes〉照 11 個 media 元件
+// 實際算圖驗證過（CLI 0.10.49）。這裡確認文件寫進了算圖時碰到的 lint／check 名稱與實測結果，
+// 而且那些名稱仍在本機 npm 快取裡最新的 HyperFrames CLI 原始碼中（上游改名時會先失敗）；
+// 快取裡沒有 CLI 時只檢查文件。不連網、不執行 CLI。
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HANDOFF = fileURLToPath(new URL("../references/video-spec-handoff.md", import.meta.url));
+// The warnings a renderer meets when it follows the section as written.
+const RULES = ["duplicate_media_discovery_risk", "timeline_track_too_dense", "line_unread"];
+
+function newer(a, b) {
+  const pa = a.split(/[.+-]/).map(Number);
+  const pb = b.split(/[.+-]/).map(Number);
+  for (let i = 0; i < 3; i += 1) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+  }
+  return false;
+}
+
+function newestCachedCli() {
+  const npx = join(homedir(), ".npm", "_npx");
+  if (!existsSync(npx)) return null;
+  let best = null;
+  for (const entry of readdirSync(npx)) {
+    const pkg = join(npx, entry, "node_modules", "hyperframes", "package.json");
+    if (!existsSync(pkg)) continue;
+    let version;
+    try {
+      version = JSON.parse(readFileSync(pkg, "utf8")).version;
+    } catch {
+      continue;
+    }
+    if (typeof version === "string" && (!best || newer(version, best.version))) {
+      best = { version, dist: join(npx, entry, "node_modules", "hyperframes", "dist") };
+    }
+  }
+  return best && existsSync(best.dist) ? best : null;
+}
+
+function mediaSection() {
+  const text = readFileSync(HANDOFF, "utf8");
+  return text.split("## Photo and footage Scenes")[1]?.split("\n## ")[0] ?? "";
+}
+
+function row(section, component) {
+  return section.split("\n").find((line) => line.startsWith(`| \`${component}\``)) ?? "";
+}
+
+test("the media section names the warnings its patterns raise", () => {
+  const section = mediaSection();
+  for (const rule of RULES) assert.ok(section.includes(rule), `〈Photo and footage Scenes〉 names ${rule}`);
+});
+
+test("the media section records what the render showed", () => {
+  const section = mediaSection();
+  const cutout = row(section, "media.speaker-cutout");
+  assert.ok(cutout, "the speaker-cutout row exists");
+  assert.ok(!cutout.includes("has not been checked"), "the cutout's sound is no longer an open question");
+  assert.ok(cutout.includes("no sound"), "the speaker-cutout row says the cutout file has no sound");
+  const still = row(section, "media.photo-still");
+  assert.ok(!still.includes("wrapper inside the clip"), "an <img> holds no children: the wrapper goes around it");
+  const grid = row(section, "media.photo-grid");
+  assert.ok(grid.includes("untimed"), "the photo-grid row says the cell images can stay untimed");
+});
+
+function cliSources() {
+  const cli = newestCachedCli();
+  if (!cli) return null;
+  const sources = readdirSync(cli.dist)
+    .filter((name) => name.endsWith(".js"))
+    .map((name) => readFileSync(join(cli.dist, name), "utf8"));
+  return { version: cli.version, sources };
+}
+
+function bullet(section, title) {
+  return section.split("\n").find((line) => line.startsWith(`- **${title}`)) ?? "";
+}
+
+test("the installed CLI still knows every warning the section names", (t) => {
+  const cli = cliSources();
+  if (!cli) {
+    t.skip("no HyperFrames CLI in the npm cache");
+    return;
+  }
+  for (const rule of RULES) {
+    assert.ok(cli.sources.some((src) => src.includes(rule)), `${rule} in CLI ${cli.version}`);
+  }
+});
+
+// 2026-12-19 review: lint does not count <video> or <audio> toward timeline_track_too_dense, so the
+// section must say so, and the CLI's exempt list must still hold them.
+test("the tags the density note leaves uncounted are the CLI's exempt tags", (t) => {
+  const section = mediaSection();
+  const dense = bullet(section, "Too many clips in one file.");
+  for (const tag of ["video", "audio"]) {
+    assert.ok(dense.includes(`\`<${tag}>\``) && /not counted/.test(dense), `the density note says <${tag}> is not counted`);
+  }
+  assert.ok(/photo/i.test(row(section, "media.before-after")), "before-after: only the photo version reaches four");
+  const cli = cliSources();
+  const list = cli?.sources
+    .map((src) => src.match(/TRACK_DENSITY_EXEMPT_TAGS\s*=\s*[^;]*?new Set\(\[([^\]]*)\]\)/))
+    .find(Boolean);
+  if (!list) {
+    t.skip(cli ? `TRACK_DENSITY_EXEMPT_TAGS not found in CLI ${cli.version} (renamed upstream?)` : "no HyperFrames CLI in the npm cache");
+    return;
+  }
+  const exempt = [...list[1].matchAll(/["']([\w-]+)["']/g)].map((m) => m[1]);
+  for (const tag of ["video", "audio"]) assert.ok(exempt.includes(tag), `${tag} is exempt in CLI ${cli.version}`);
+});
+
+// 2026-12-19 second review: "caption-…" was wider than the CLI; caption-wrapper does take a slot.
+test("the caption names the density note leaves uncounted are exactly the CLI's", (t) => {
+  const dense = bullet(mediaSection(), "Too many clips in one file.");
+  assert.ok(!dense.includes("`caption-…`"), "no open-ended caption-… in the density note");
+  assert.ok(dense.includes("`caption-wrapper`"), "the density note says caption-wrapper counts");
+  const suffixes = (stem) => {
+    const m = dense.match(new RegExp("`" + stem + "-` \\+ ((?:`\\w+`/?)+)"));
+    return m ? [...m[1].matchAll(/`(\w+)`/g)].map((x) => x[1]) : [];
+  };
+  const listed = { caption: suffixes("caption"), subtitle: suffixes("subtitle") };
+  assert.ok(listed.caption.length && listed.subtitle.length, "the note lists the caption- and subtitle- suffixes");
+  assert.ok(dense.includes("`cg-`"), "the note names the cg- prefix");
+  const cli = cliSources();
+  const src = cli?.sources.map((s) => s.match(/CAPTION_CUE_TOKEN\s*=\s*\/(.+)\/([a-z]*);/)).find(Boolean);
+  if (!src) {
+    t.skip(cli ? `CAPTION_CUE_TOKEN not found in CLI ${cli.version} (renamed upstream?)` : "no HyperFrames CLI in the npm cache");
+    return;
+  }
+  const cue = new RegExp(src[1], src[2]);
+  for (const name of ["caption", "subtitle", "cg-title", "caption_line"]) assert.ok(cue.test(name), `${name} is a cue in CLI ${cli.version}`);
+  const candidates = ["group", "word", "line", "block", "cue", "text", "wrapper", "container", "row", "box", "track"];
+  for (const stem of ["caption", "subtitle"]) {
+    for (const s of candidates) {
+      assert.equal(cue.test(`${stem}-${s}`), listed[stem].includes(s), `${stem}-${s}: note and CLI ${cli.version} agree`);
+    }
+  }
+});
+
+test("the push wrapper note says what a static wrapper does", () => {
+  const still = row(mediaSection(), "media.photo-still");
+  assert.ok(/top edge/.test(still), "a static wrapper: the push grows from the top edge");
+  assert.ok(/overflow: hidden/.test(still) && /disappears/.test(still), "with overflow: hidden the photo disappears");
+});
+
+test("the credit's type floor is the CLI's share of the short side", (t) => {
+  const archival = row(mediaSection(), "media.archival-footage");
+  const stated = archival.match(/(\d+(?:\.\d+)?)%\s+of the canvas's short side/);
+  assert.ok(stated, "the archival row states the floor as a share of the short side, not one pixel size");
+  assert.ok(/2 s/.test(archival), "the archival row says a closing credit stays on screen 2 s");
+  const cli = cliSources();
+  const fraction = cli?.sources.map((src) => src.match(/typeFloorFraction:\s*([\d.]+)/)).find(Boolean);
+  if (!fraction) {
+    t.skip(cli ? `typeFloorFraction not found in CLI ${cli.version}` : "no HyperFrames CLI in the npm cache");
+    return;
+  }
+  assert.ok(Math.abs(Number(stated[1]) / 100 - Number(fraction[1])) < 1e-9, `floor share matches CLI ${cli.version}`);
+});
+
+test("the recipes keep media in step and in frame", () => {
+  const section = mediaSection();
+  const framing = bullet(section, "Framing.");
+  assert.ok(framing.includes("trunc(iw/8)*2"), "the fill copy's width is always even (1366 wide failed with iw/4)");
+  assert.ok(!framing.includes("scale=iw/4"), "no odd-width scale left");
+  const cutout = row(section, "media.speaker-cutout");
+  for (const attr of ["data-start", "data-duration", "data-media-start", "data-playback-rate"]) {
+    assert.ok(cutout.includes(`\`${attr}\``), `the cutout's <audio> shares ${attr}`);
+  }
+  assert.ok(/position:\s*absolute;\s*inset:\s*0/.test(row(section, "media.photo-still")), "the push wrapper fills the frame");
+});
+AGENT_LAZYPACK_HYPERFRAMES_SCRIPTS_VIDEO_SPEC_HANDOFF_TEST_MJS_3C6BF37B0A
 
 # hyperframes/scripts/w2h-verify.mjs
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/hyperframes/scripts/w2h-verify.mjs")"

@@ -82,7 +82,7 @@ name: weekly-update-check
 description: "觸發：每週更新、更新所有工具、檢查 CLI 或 App 有沒有新版、設定每週自動更新。先 dry-run 再安裝。"
 metadata:
   short-description: 每週更新 Homebrew、npm、uv 與自訂工具並驗證回報
-  version: "0.6.1"
+  version: "0.6.2"
   last-updated: "2026-12-19"
 ---
 
@@ -168,13 +168,13 @@ Agent 讀完報告後要做的事：
 ## 停止條件
 
 - 腳本要求 `sudo`、密碼或互動確認：停下來請使用者自己處理，不要想辦法繞過。
-- 同一時間已有另一次執行（腳本回 1，印出佔著的鎖與它 `owner` 檔裡的 PID、主機、開始時間）：不要刪鎖硬跑。每次執行（`--dry-run --quick` 也是）都要拿固定位置的全域鎖 `~/.local/state/weekly-update-check/run.lock` 與報告資料夾裡的 `.lock`；同一台電腦上佔著鎖的那次已經不在時，下一次會自動接手，報告開頭寫「接手了過期的鎖」；接手到一半被強制結束而留下的 `takeover` 子資料夾，在它記的那次執行已經不在時也會被清掉重試。仍被擋表示那次還在跑，或鎖來自另一台電腦、沒有 `owner` 檔（舊版留下的）：先看最新的報告與 `ps` 確認，確定沒有在跑才請使用者自己移除那個資料夾。
+- 同一時間已有另一次執行（腳本回 1，印出佔著的鎖與它 `owner` 檔裡的 PID、主機、開始時間）：不要刪鎖硬跑。每次執行（`--dry-run --quick` 也是）都要拿固定位置的全域鎖 `~/.local/state/weekly-update-check/run.lock` 與報告資料夾裡的 `.lock`；同一台電腦上佔著鎖的那次已經不在時，下一次會自動接手，報告開頭寫「接手了過期的鎖」；鎖裡的 `takeover` 子資料夾（接手到一半留下的）會在下列情況被清掉重試，終端機印 `WARNING: cleared …/takeover`，報告開頭寫「清掉了留下來的 …/takeover」：它的 `owner` 記的那次執行已經不在；或它沒有 `owner` 檔、`owner` 是空的（舊版留下的，或建好資料夾、還沒寫 `owner` 就被強制結束），而且整把鎖的那次執行已經不在、資料夾超過 600 秒沒有變動（`find -mmin +10`；macOS 實測 595 秒不算、601 秒算）、`ps` 列得出全部程序，而且確定這台電腦上沒有其他正在跑的 `weekly_update_check.sh`（自己、呼叫它的上層程序與自己的子 shell 不算）。時間讀不到或在未來、`ps` 列不出來、找其他執行的那一步失敗或沒有明確回答「沒有」、有別的執行在跑，都照舊擋住。要刪 `takeover/owner` 之前會再讀一次，內容和剛才判斷的不同（別的執行剛寫進去）就不動；沒有 `owner` 檔時只移除空資料夾。仍被擋表示那次還在跑、有別的執行在跑，或鎖來自另一台電腦、鎖本身沒有 `owner` 檔（舊版留下的）：先看最新的報告與 `ps` 確認，確定沒有在跑才請使用者自己移除那個資料夾。
 - `python3` 變成系統內建版或缺少模組：只回報，不自動修，請使用者決定。
 - 升級後某個關鍵服務起不來：回報為阻塞問題，不要自行降版。
 
 ## 驗收標準
 
-- 在本 skill 根目錄以 `python3 -m unittest discover -s scripts/tests < /dev/null` 執行報告回歸（`BASH_BIN=/opt/homebrew/bin/bash` 再跑一次測 bash 5）；測試跑的是拿掉三行 `brew shellenv`（Apple 晶片、Intel、Linux 三個位置）的引擎複本，環境從零建立：HOME 是暫存資料夾，PATH 只有放假指令與守門指令（記錄後失敗）的資料夾加上系統資料夾，沒有 Homebrew 的資料夾；每份測試設定的開頭都是全部關閉的安全設定。所以參數或設定檢查改壞了，也碰不到真的 brew／npm／uv，不會更新工具或重啟 App。涵蓋成功、警告、失敗、Python 版本訊息、dry-run／apply 的計數及退出碼、只回報版本區與 `pypi_status` 的版本比對（用假的 curl 與 dist-info，不連網），以及反向情況：查詢失敗不能寫成已是最新或 0 個、npm 的錯誤物件不能被當成套件安裝、npm 不降版也不覆蓋 link、uv 只升級自己的 Python、釘住與停用的套件不算已升級、App 開不回來算警告、大版本標示、MCP 其他狀態、設定函式裡的 `exit`／`trap`、設定檔語法錯誤與載入中斷、鎖被佔、`--init-config` 不覆寫，以及後續修正的：全域鎖（不同報告資料夾互擋、`owner` 內容、過期鎖接手、三個同時搶只有一個接手、別台與沒有 `owner` 的鎖不動、`ps` 讀不到程序表時不接手、接手到一半被強制結束留下的 `takeover` 資料夾會被清掉）、各步驟的時間上限（連同子程序一起停、沒有 perl 的警告、受限的步驟照舊在前景跑：Ctrl-C 送得到、設定函式裡的 `wait` 不會等看門狗、只對引擎送 TERM 時最多等到該步的上限、很短的步驟不會讓看門狗盯錯程序、上一步晚到的看門狗不會把下一步判成逾時、留在背景的程序佔住輸出時上限照樣有效）、整批升級成功後仍落後、cask 的 `target` 名稱、uv Python 變體、launchd log 資料夾、Linux 的 Homebrew 位置，還有第二輪審查的：整批升級失敗後只標仍落後的、相似名稱不互相誤判、npm 回非 0 的空物件、指名的設定檔不存在與 `--apply` 沒有設定檔、用執行檔名稱找 App、迴圈裡的指令不吃掉清單、TERM／HUP 中斷的結尾。中文標點緊接 shell 變數時，使用 `${name}` 明確界定名稱。
+- 在本 skill 根目錄以 `python3 -m unittest discover -s scripts/tests < /dev/null` 執行報告回歸（`BASH_BIN=/opt/homebrew/bin/bash` 再跑一次測 bash 5）；測試跑的是拿掉三行 `brew shellenv`（Apple 晶片、Intel、Linux 三個位置）的引擎複本，環境從零建立：HOME 是暫存資料夾，PATH 只有放假指令與守門指令（記錄後失敗）的資料夾加上系統資料夾，沒有 Homebrew 的資料夾；每份測試設定的開頭都是全部關閉的安全設定。所以參數或設定檢查改壞了，也碰不到真的 brew／npm／uv，不會更新工具或重啟 App。涵蓋成功、警告、失敗、Python 版本訊息、dry-run／apply 的計數及退出碼、只回報版本區與 `pypi_status` 的版本比對（用假的 curl 與 dist-info，不連網），以及反向情況：查詢失敗不能寫成已是最新或 0 個、npm 的錯誤物件不能被當成套件安裝、npm 不降版也不覆蓋 link、uv 只升級自己的 Python、釘住與停用的套件不算已升級、App 開不回來算警告、大版本標示、MCP 其他狀態、設定函式裡的 `exit`／`trap`、設定檔語法錯誤與載入中斷、鎖被佔、`--init-config` 不覆寫，以及後續修正的：全域鎖（不同報告資料夾互擋、`owner` 內容、過期鎖接手、三個同時搶只有一個接手、別台與沒有 `owner` 的鎖不動、`ps` 讀不到程序表時不接手、接手到一半被強制結束留下的 `takeover` 資料夾會被清掉；沒有 `owner` 的 `takeover` 只在超過 600 秒沒動、確定沒有別的執行、`ps` 列得出程序時才清，剛建的、時間在未來的、有別的執行、`ps` 或找其他執行的 awk 失敗時照舊擋住，清之前別人剛寫進去的 `owner` 不刪，上層程序帶引擎檔名不算別的執行；這組測試用獨一無二檔名的引擎複本，不受電腦上其他程序影響）、各步驟的時間上限（連同子程序一起停、沒有 perl 的警告、受限的步驟照舊在前景跑：Ctrl-C 送得到、設定函式裡的 `wait` 不會等看門狗、只對引擎送 TERM 時最多等到該步的上限、很短的步驟不會讓看門狗盯錯程序、上一步晚到的看門狗不會把下一步判成逾時、留在背景的程序佔住輸出時上限照樣有效）、整批升級成功後仍落後、cask 的 `target` 名稱、uv Python 變體、launchd log 資料夾、Linux 的 Homebrew 位置，還有第二輪審查的：整批升級失敗後只標仍落後的、相似名稱不互相誤判、npm 回非 0 的空物件、指名的設定檔不存在與 `--apply` 沒有設定檔、用執行檔名稱找 App、迴圈裡的指令不吃掉清單、TERM／HUP 中斷的結尾。中文標點緊接 shell 變數時，使用 `${name}` 明確界定名稱。
 - `--print-config` 顯示的設定與使用者的意圖一致。
 - `--dry-run` 不安裝、不升級、不重啟任何東西，報告各區都有內容或明確寫「已是最新」。它仍會跑 `brew update`、全部 `CHECKS` 與 `claude mcp list` 連線檢查（各自要設定檔有開才跑，見步驟 4），驗收時不要把這些副作用當成異常；只想看落後清單時加 `--quick`，三者都略過，也關掉 Homebrew 的自動更新（只能搭配 `--dry-run`；`STATUS_COMMANDS` 與 `VERSION_COMMANDS` 照跑）。
 - `--apply` 的報告列出每個升級項目、每個失敗與警告都有原因；結束碼與報告最後一行的失敗數一致。
@@ -380,7 +380,7 @@ cat > "{{SYNC_ROOT}}/skills/weekly-update-check/references/scheduling.md" <<'AGE
 ## 驗證
 
 - 排程跑完後，報告資料夾裡有新的 `*-apply.md`，最後一行寫著失敗與警告數。
-- 沒有殘留的鎖（`run.lock` 與 `.lock`，腳本結束時會自動移除）。鎖裡的 `owner` 檔寫著那一次執行的 PID、主機名稱與開始時間；那一次在這台電腦上已經不在了（當機、被強制結束、重開機），下一次會自動接手，報告開頭有一行「接手了過期的鎖」（警告），要轉告並看上一份報告有沒有跑完。排程回報「Another run holds …」時，代表另一次還在跑，或鎖來自另一台電腦、沒有 `owner` 檔（舊版留下的）：不要自動刪鎖，回報給使用者。
+- 沒有殘留的鎖（`run.lock` 與 `.lock`，腳本結束時會自動移除）。鎖裡的 `owner` 檔寫著那一次執行的 PID、主機名稱與開始時間；那一次在這台電腦上已經不在了（當機、被強制結束、重開機），下一次會自動接手，報告開頭有一行「接手了過期的鎖」（警告），要轉告並看上一份報告有沒有跑完；「清掉了留下來的 …/takeover」（警告）也一樣轉告，條件見 SKILL.md〈停止條件〉。排程回報「Another run holds …」時，代表另一次還在跑，或鎖來自另一台電腦、沒有 `owner` 檔（舊版留下的）：不要自動刪鎖，回報給使用者。
 - 報告裡寫「逾時」的步驟被時間上限停掉了（版本查詢 60 秒、只回報版本 120 秒、檢查與重啟 300 秒、安裝器 1800 秒、`claude mcp list` 120 秒，設定檔可改）：照失敗回報，並看對應的 log 找卡住的原因。
 - 結束碼 2 代表參數、設定檔或報告資料夾有問題（包括語法錯誤、載入時因沒定義的變數或 `exit` 而中斷、指名的設定檔不存在、`--apply` 沒有設定檔、報告資料夾建不起來或不能寫），這時什麼都沒執行，要當成阻塞問題回報。
 - 結束碼是 128 加訊號編號（例如 TERM 143、HUP 129、INT 130、QUIT 131），報告結尾有「這次執行被中斷（收到 …）」那一行時，排程或系統在中途停掉了這一輪：照當時的失敗數回報，說明後面的步驟沒有跑；報告裡「中斷前為了升級關掉的 … 已重新開啟／沒能重新開啟」那幾行也要轉告。
@@ -432,7 +432,8 @@ cat > "{{SYNC_ROOT}}/skills/weekly-update-check/scripts/weekly_update_check.sh" 
 # lock at ${XDG_STATE_HOME:-~/.local/state}/weekly-update-check/run.lock. A lock names the pid, host and
 # start time of its run; when that run is gone (a crash, kill -9, a restart) on this computer, the next
 # run takes the lock over with a WARNING (a takeover folder left by a run killed while taking over is
-# cleared the same way).
+# cleared the same way; one with no owner file, from an older engine or a run killed before naming itself,
+# only once it is untouched for over 10 minutes and no other run of this script is on this computer).
 # Time limits (seconds, set in the config; 0 = none): VERSION_TIMEOUT 60 for each --version,
 # STATUS_TIMEOUT 120 for each STATUS_COMMANDS entry, CHECK_TIMEOUT 300 for each check and restart,
 # INSTALLER_TIMEOUT 1800 for each installer, MCP_LIST_TIMEOUT 120 for `claude mcp list`. A step that
@@ -678,12 +679,19 @@ REOPENED=""
 # Locks: the global one keeps runs with different report folders apart, the report folder's .lock is kept
 # as before. Each lock folder holds an "owner" file naming its run. A run that is gone (on this computer)
 # loses its lock to the next run, with a WARNING; a lock without an owner file (an older engine's) or one
-# from another computer is never taken over.
+# from another computer is never taken over. A takeover folder inside a lock is cleared (WARNING, and a
+# line in the report) when the run it names is gone, or, naming none, when it is old and no other run is
+# alive; otherwise it still blocks.
 LOCK_HOST="$(scutil --get ComputerName 2>/dev/null </dev/null || hostname 2>/dev/null </dev/null || echo unknown)"
 LOCK_OWNER="$(printf 'pid=%s\nhost=%s\nstarted=%s\nscript=%s' "$$" "$LOCK_HOST" "$(date '+%Y-%m-%d %H:%M:%S')" \
   "${BASH_SOURCE[0]##*/}")"
 LOCKS_HELD=""
 LOCKS_TAKEN_OVER=""
+LOCKS_CLEARED=""
+# A run writes takeover/owner right after creating the folder, so a takeover folder with no owner in it
+# that has not changed for this long was left behind (a stopped or sleeping run is still found by ps).
+# `find -mmin +10` holds after 600 seconds (macOS, measured: 595 no, 601 yes).
+TAKEOVER_STALE_MINUTES=10
 lock_field() { printf '%s\n' "$1" | sed -n "s/^$2=//p" | head -n 1; }
 # The owner is still running when its pid exists and runs this script: a pid that a restart handed to some
 # other program does not count. ps also sees other users' processes. ps exits 1 with no output for a pid
@@ -699,6 +707,46 @@ lock_owner_alive() {
   fi
   case "$cmd" in *"${2:-weekly_update_check}"*) return 0 ;; esac
   return 1
+}
+# Another run of this script on this computer, or ps cannot list the processes: 0. This run, the
+# processes above it (a wrapper, the shell that started it) and its own subshells do not count. Only the
+# awk's explicit "none" means no other run: an awk that fails or prints nothing counts as one.
+other_run_alive() {
+  local list verdict
+  list="$(ps -A -ww -o pid= -o ppid= -o command= 2>/dev/null </dev/null)" || return 0
+  [ -n "$list" ] || return 0
+  verdict="$(WUC_SELF="$$" WUC_NAME="${BASH_SOURCE[0]##*/}" awk '
+    { up[$1] = $2; if (index($0, ENVIRON["WUC_NAME"])) hit[$1] = 1 }
+    END {
+      self = ENVIRON["WUC_SELF"]
+      if (!(self in up)) { print "this run is not listed"; exit }
+      for (p = up[self]; (p in up) && !(p in mine); p = up[p]) mine[p] = 1
+      for (p in hit) {
+        if (p in mine) continue
+        n = 0; q = p
+        while (q != self && (q in up) && up[q] != q && n++ < 1000) q = up[q]
+        if (q != self) { print p; exit }
+      }
+      print "none"
+    }' <<<"$list" 2>/dev/null)"
+  [ "$verdict" != "none" ]
+}
+# The takeover folder in DIR has not changed for over TAKEOVER_STALE_MINUTES (an unreadable or future time
+# does not count).
+takeover_untouched() {
+  [ -n "$(find "$1/takeover" -maxdepth 0 -type d -mmin +"$TAKEOVER_STALE_MINUTES" 2>/dev/null </dev/null)" ]
+}
+# clear_takeover DIR OWNER WARNING REPORT_LINE: remove DIR/takeover, say so, and keep a line for the report.
+# Its owner file is removed only while it still reads OWNER (a run that wrote its own meanwhile keeps it);
+# without an owner file only the empty folder is removed.
+clear_takeover() {
+  if [ -e "$1/takeover/owner" ] || [ -L "$1/takeover/owner" ]; then
+    [ "$(cat "$1/takeover/owner" 2>/dev/null)" = "$2" ] || return 1
+    rm -f "$1/takeover/owner"
+  fi
+  rmdir "$1/takeover" 2>/dev/null || return 1
+  printf 'WARNING: cleared %s/takeover, %s\n' "$1" "$3" >&2
+  LOCKS_CLEARED="${LOCKS_CLEARED}${1}/takeover"$'\t'"${4}"$'\n'
 }
 # take_lock DIR: 0 = this run holds it, 1 = another run holds it (LOCK_INFO names it), 2 = cannot create it.
 take_lock() {
@@ -734,10 +782,17 @@ take_lock() {
         rm -f "$dir/owner.new" "$dir/takeover/owner"; rmdir "$dir/takeover" 2>/dev/null
       else
         taker="$(cat "$dir/takeover/owner" 2>/dev/null)"
-        if [ -n "$(lock_field "$taker" pid)" ] && [ "$(lock_field "$taker" host)" = "$LOCK_HOST" ] \
-           && ! lock_owner_alive "$(lock_field "$taker" pid)" "$(lock_field "$taker" script)"; then
-          rm -f "$dir/takeover/owner"; rmdir "$dir/takeover" 2>/dev/null
-          printf 'WARNING: cleared %s/takeover, left by a run that died while taking the lock over\n' "$dir" >&2
+        if [ -n "$(lock_field "$taker" pid)" ]; then
+          if [ "$(lock_field "$taker" host)" = "$LOCK_HOST" ] \
+             && ! lock_owner_alive "$(lock_field "$taker" pid)" "$(lock_field "$taker" script)"; then
+            clear_takeover "$dir" "$taker" "left by a run that died while taking the lock over" \
+              "接手到一半就停掉的那次執行（$(printf '%s\n' "$taker" | awk 'NF { printf "%s%s", (n++ ? " " : ""), $0 }')）已經不在了"
+          fi
+        # No owner in it: an older engine's, or a run killed after creating it and before naming itself.
+        # Cleared only when it has not changed for a while and no other run could still be writing it.
+        elif takeover_untouched "$dir" && ! other_run_alive; then
+          clear_takeover "$dir" "$taker" "left by an older engine or a run killed before naming itself (no owner file, untouched for over ${TAKEOVER_STALE_MINUTES} minutes, no other run of ${BASH_SOURCE[0]##*/} on this computer)" \
+            "裡面沒有寫明是哪一次執行（舊版留下的，或建好資料夾、還沒寫 owner 就被強制結束），超過 ${TAKEOVER_STALE_MINUTES} 分鐘沒有變動，這台電腦上也沒有其他正在跑的 ${BASH_SOURCE[0]##*/}"
         fi
       fi
     fi
@@ -1089,8 +1144,14 @@ wuc_say "# 每週更新檢查 $STAMP"
 wuc_say ""
 wuc_say "模式：\`$MODE\`／主機：$(scutil --get ComputerName 2>/dev/null || hostname)／設定檔：$([ -f "$CONFIG_FILE" ] && basename "$CONFIG_FILE" || echo 預設值)"
 wuc_say ""
-# Only on an unusual start: a lock taken over from a run that is gone, or no perl for the time limits.
+# Only on an unusual start: a takeover folder cleared or a lock taken over from a run that is gone, or no
+# perl for the time limits.
 start_notes=0
+while IFS="$(printf '\t')" read -r lock_dir lock_info; do
+  [ -n "$lock_dir" ] || continue
+  step_warned "清掉了留下來的 ${lock_dir}：${lock_info}"
+  start_notes=1
+done <<<"$LOCKS_CLEARED"
 while IFS="$(printf '\t')" read -r lock_dir lock_info; do
   [ -n "$lock_dir" ] || continue
   step_warned "接手了過期的鎖 ${lock_dir}：上一次執行（${lock_info}）已經不在了，可能當機、被強制結束或重開機；看一下上一份報告有沒有跑完"
@@ -1681,6 +1742,7 @@ import sys
 import tempfile
 import time
 import unittest
+import uuid
 
 
 ENGINE = Path(os.environ.get("WEEKLY_UPDATE_ENGINE", Path(__file__).resolve().parents[1] / "weekly_update_check.sh"))
@@ -2787,7 +2849,7 @@ class ReportTests(unittest.TestCase):
         self.assertIn("say -o", (root / "calls.log").read_text())
 
     def test_latest_cask_is_reported_as_reinstalled(self):
-        # Review 3 bug 3: --greedy stays (Arry's choice); a `version :latest` cask is reinstalled, not upgraded.
+        # Review 3 bug 3: --greedy stays (the user's choice); a `version :latest` cask is reinstalled, not upgraded.
         files = {"cask.txt": "fake-font (latest) != latest\nfake-app (1.0) != 2.0\n"}
         result, report, calls = self.run_with_fakes("UPDATE_BREW_CASKS=1\n", mode="--apply", files=files)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -3207,6 +3269,167 @@ class ReportTests(unittest.TestCase):
                     self.assertTrue((lock / "takeover" / "owner").exists())
                     self.assertEqual((lock / "owner").read_text(), stale)
 
+    # ---- takeover folders without an owner (0.6.2, two reviews) --------------------------------------
+
+    def stale_takeover_sandbox(self, taker=None, age=20 * 60):
+        """A sandbox whose global lock belongs to a run that is gone and holds a takeover folder (taker is
+        its owner file, none when None) last changed age seconds ago. The engine is copied under a name no
+        other process on this computer carries, so the check for other runs sees only what a test starts
+        (an open editor or a second test suite cannot change the result).
+        Returns (root, binary, env, engine, lock, stale owner)."""
+        root, binary, env = self.make_sandbox()
+        engine = root / f"wuc-{uuid.uuid4().hex}.sh"
+        shutil.copy(RUN_ENGINE, engine)
+        gone = subprocess.Popen(["/usr/bin/true"], stdin=subprocess.DEVNULL)
+        gone.wait()
+        stale = f"pid={gone.pid}\nhost={self.lock_host()}\nstarted=2026-12-13 04:30:00\nscript={engine.name}\n"
+        lock = self.global_lock(root)
+        (lock / "takeover").mkdir(parents=True)
+        (lock / "owner").write_text(stale)
+        if taker is not None:
+            (lock / "takeover" / "owner").write_text(taker)
+        mtime = time.time() - age
+        os.utime(lock / "takeover", (mtime, mtime))
+        return root, binary, env, engine, lock, stale
+
+    def run_copy(self, engine, root, env, wrapper=()):
+        return subprocess.run([*wrapper, BASH, str(engine), "--config", str(root / "safe.conf"), "--report-dir",
+                               str(root / "reports"), "--dry-run", "--quick"], text=True, capture_output=True,
+                              timeout=30, stdin=subprocess.DEVNULL, env=env)
+
+    def assert_takeover_cleared(self, result, root, lock, warning, report_line):
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"WARNING: cleared {lock}/takeover, {warning}", result.stderr)
+        self.assertIn(f"WARNING: took over the lock {lock}", result.stderr)
+        report = next((root / "reports").glob("*.md")).read_text()
+        self.assertIn(f"- ⚠️ 清掉了留下來的 {lock}/takeover：{report_line}", report)
+        self.assertIn(f"- ⚠️ 接手了過期的鎖 {lock}", report)
+        self.assertIn("失敗步驟：0／警告：2", report)
+        self.assertFalse(lock.exists())
+
+    def assert_takeover_blocked(self, result, root, lock, stale):
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn(f"Another run holds {lock}", result.stderr)
+        self.assertNotIn("cleared", result.stderr)
+        self.assertTrue((lock / "takeover").is_dir())
+        self.assertEqual((lock / "owner").read_text(), stale)
+        self.assertFalse((root / "reports").exists() and list((root / "reports").glob("*.md")))
+
+    NO_OWNER_WARNING = "left by an older engine or a run killed before naming itself"
+    NO_OWNER_REPORT = "裡面沒有寫明是哪一次執行"
+
+    def test_takeover_folder_without_an_owner_is_cleared_only_when_safe(self):
+        # 0.6.2: a `takeover` folder with no owner file (an older engine's, or a run killed after creating it
+        # and before naming itself) blocked every later run for good. It is cleared only when the lock's owner
+        # is gone, the folder has not changed for over 10 minutes and no other run of the script is alive;
+        # anything else, or anything that cannot be told, still blocks as before.
+        cases = [
+            ("no owner file, 20 minutes old", None, 20 * 60, None, True),
+            ("empty owner file, 20 minutes old", "", 20 * 60, None, True),
+            ("no owner file, just made", None, 0, None, False),
+            ("no owner file, time in the future", None, -3600, None, False),
+            ("another run of the script is alive", None, 20 * 60, "alive", False),
+            ("ps cannot list the processes", None, 20 * 60, "ps", False),
+        ]
+        for label, taker, age, obstacle, cleared in cases:
+            with self.subTest(label):
+                root, binary, env, engine, lock, stale = self.stale_takeover_sandbox(taker, age)
+                if obstacle == "ps":  # ps -p still answers (the owner is gone), the full listing fails
+                    write_executable(binary / "ps", '#!/bin/sh\ncase " $* " in *" -A "*) echo "ps: fake failure" >&2; '
+                                                    'exit 1 ;; esac\nexec /bin/ps "$@"\n')
+                alive = None
+                if obstacle == "alive":
+                    alive = subprocess.Popen(["/bin/sh", "-c", "sleep 30; :", engine.name], stdin=subprocess.DEVNULL)
+                try:
+                    result = self.run_copy(engine, root, env)
+                finally:
+                    if alive:
+                        alive.kill()
+                        alive.wait()
+                if cleared:
+                    self.assert_takeover_cleared(result, root, lock, self.NO_OWNER_WARNING, self.NO_OWNER_REPORT)
+                else:
+                    self.assert_takeover_blocked(result, root, lock, stale)
+
+    def test_takeover_check_that_cannot_tell_other_runs_still_blocks(self):
+        # Second review, item 1: the awk that looks for other runs printed nothing when it failed (a full
+        # disk under the here-string, say), and nothing counted as "no other run". Only its explicit
+        # `none` may count now; here another run is alive while that awk fails or stays silent.
+        for label, fake in (("awk fails", "exit 1"), ("awk prints nothing", "exit 0")):
+            with self.subTest(label):
+                root, binary, env, engine, lock, stale = self.stale_takeover_sandbox()
+                write_executable(binary / "awk", f'#!/bin/sh\n[ -n "${{WUC_SELF:-}}" ] && {fake}\nexec /usr/bin/awk "$@"\n')
+                alive = subprocess.Popen(["/bin/sh", "-c", "sleep 30; :", engine.name], stdin=subprocess.DEVNULL)
+                try:
+                    result = self.run_copy(engine, root, env)
+                finally:
+                    alive.kill()
+                    alive.wait()
+                self.assert_takeover_blocked(result, root, lock, stale)
+
+    def test_takeover_owner_written_meanwhile_is_not_removed(self):
+        # Second review, item 2: clearing removed takeover/owner without reading it again, so an owner that
+        # another run wrote after this run looked was deleted with the folder. Here `cat` hands out what is
+        # there, then puts another run's owner in its place (from another computer, so no later look may
+        # clear it either) and gives the folder its old time back.
+        gone = subprocess.Popen(["/usr/bin/true"], stdin=subprocess.DEVNULL)
+        gone.wait()
+        newcomer = "pid=4242\nhost=another-computer.invalid\nstarted=2026-12-19 04:30:01\nscript=weekly_update_check.sh\n"
+        swapping_cat = ('#!/bin/sh\ncase "$1" in */takeover/owner)\n'
+                        '  if [ ! -e "$FAKE_DIR/swapped" ]; then\n'
+                        '    : > "$FAKE_DIR/swapped"; /bin/cat "$1" 2>/dev/null; rc=$?\n'
+                        '    /bin/cp "$FAKE_DIR/newcomer" "$1"; /usr/bin/touch -r "$FAKE_DIR/old-time" "${1%/owner}"\n'
+                        '    exit $rc\n  fi ;;\nesac\nexec /bin/cat "$@"\n')
+        for label, taker in (("its owner names a run that is gone", "gone"), ("no owner file", None)):
+            with self.subTest(label):
+                root, binary, env, engine, lock, stale = self.stale_takeover_sandbox()
+                if taker == "gone":
+                    taker = f"pid={gone.pid}\nhost={self.lock_host()}\nstarted=2026-12-13 04:31:00\nscript={engine.name}\n"
+                    (lock / "takeover" / "owner").write_text(taker)
+                old = time.time() - 20 * 60
+                os.utime(lock / "takeover", (old, old))
+                (root / "newcomer").write_text(newcomer)
+                (root / "old-time").write_text("")
+                os.utime(root / "old-time", (old, old))
+                write_executable(binary / "cat", swapping_cat)
+                result = self.run_copy(engine, root, env)
+                self.assertTrue((root / "swapped").exists())
+                self.assert_takeover_blocked(result, root, lock, stale)
+                self.assertEqual((lock / "takeover" / "owner").read_text(), newcomer)
+
+    def test_takeover_is_cleared_when_only_the_runs_own_starter_names_the_engine(self):
+        # Second review, item 4: the process that started this run (a wrapper, the agent's shell) may carry
+        # the engine's name; it is not another run.
+        root, binary, env, engine, lock, stale = self.stale_takeover_sandbox()
+        starter = (sys.executable, "-c", "import subprocess, sys; sys.exit(subprocess.call(sys.argv[2:]))", engine.name)
+        result = self.run_copy(engine, root, env, wrapper=starter)
+        self.assert_takeover_cleared(result, root, lock, self.NO_OWNER_WARNING, self.NO_OWNER_REPORT)
+
+    def test_takeover_cleared_for_a_taker_that_is_gone_is_in_the_report(self):
+        # Second review, item 4: the folder of a taker that died is cleared with a WARNING and a report line.
+        gone = subprocess.Popen(["/usr/bin/true"], stdin=subprocess.DEVNULL)
+        gone.wait()
+        taker = f"pid={gone.pid}\nhost={self.lock_host()}\nstarted=2026-12-13 04:31:00\nscript=weekly_update_check.sh\n"
+        root, binary, env, engine, lock, stale = self.stale_takeover_sandbox(taker, age=0)
+        result = self.run_copy(engine, root, env)
+        self.assert_takeover_cleared(
+            result, root, lock, "left by a run that died while taking the lock over",
+            f"接手到一半就停掉的那次執行（pid={gone.pid} host={self.lock_host()} started=2026-12-13 04:31:00 "
+            "script=weekly_update_check.sh）已經不在了")
+
+    def test_takeover_without_an_owner_waits_just_over_ten_minutes(self):
+        # Second review, item 3: the wait is `find -mmin +10`. On macOS it holds from 601 seconds (measured
+        # 2026-12-19: 595 no, 601 yes), so the docs say "over 600 seconds", not 11 minutes.
+        for age, cleared in ((570, False), (630, True)):
+            with self.subTest(age=age):
+                root, binary, env, engine, lock, stale = self.stale_takeover_sandbox(age=age)
+                result = self.run_copy(engine, root, env)
+                if cleared:
+                    self.assert_takeover_cleared(result, root, lock, self.NO_OWNER_WARNING, self.NO_OWNER_REPORT)
+                else:
+                    self.assert_takeover_blocked(result, root, lock, stale)
+        skill = (ENGINE.parents[1] / "SKILL.md").read_text()
+        self.assertIn("超過 600 秒沒有變動（`find -mmin +10`；macOS 實測 595 秒不算、601 秒算）", skill)
 
 if __name__ == "__main__":
     unittest.main()

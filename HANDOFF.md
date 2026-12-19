@@ -2,6 +2,12 @@
 
 ## Current state
 
+- 12-19 下午「你能做的全部執行」（12:30～13:45，Claude，Mac mini）：四項都先修，再經全新子代理審查、修正，最後由另一個全新子代理只驗修過的項目，全部通過。
+  - AntiGravity 的 deid hook 涵蓋 MCP（主 Agent 做）：`call_mcp_tool`、`read_resource` 加進 matcher，hook 會往 `Arguments`／`params` 裡面看；審查後補上 BOM、雙重編碼、巢狀太深、`filePath`／`URI`；`agy -p` 實測會擋。
+  - 11 個影片 media 元件用 HyperFrames 實際算圖：`hyperframes/references/video-spec-handoff.md` 修了約 10 處，加 JS 測試 8 個；video-spec-builder 加「依使用者常設同意」寫法；兩個技能裡的使用者名字都改成中性寫法。
+  - deid 0.8.3：多換與漏抓的邊角寫法都修了（含審查抓到、這輪改出來的「清單編號後的市話漏遮」），語境查詢加速約 100 倍。deid_program 驗證 1164 PASS，`~/.deid` 已重裝。
+  - weekly-update-check 0.6.2 自動清沒有 owner 的 `takeover`；waki-brain 收沒標旗標的 UTF-8 檔名，並擋 Cf／Zl／Zp 字元與空檔名。
+  - LazyPack 26、27、49、58 已重嵌，公開內嵌裡的使用者名字 16 處都改成中性寫法。
 - deid 讀檔防護（12-19 12:01 Arry 選「照建議」）：
   - 誤擋不放寬：只在文字裡提到對照表、還原版檔名的指令照樣會被擋。deid 0.8.2 的說明補上替代寫法：`git commit -F <訊息檔>`、Grep 工具、寫檔／編輯工具。
   - Claude 的 hook 加上 MCP 工具：這台 `~/.claude/settings.json` 的 matcher 改成 `Read|Grep|Bash|mcp__.*`（備份在 `codex_symlink/backups/deid-mcp-matcher.bak.20261219-120219/`）。實測同一個工作階段立即生效：MCP 讀假的還原版被擋，一般 MCP 呼叫照常。
@@ -75,8 +81,13 @@
 
 - **12-19 selfcheck 留給 Arry**（回一句就能繼續）：① 聽寫路由：12-19 11:13 已決定並改好（見 Current state〈聽寫路由〉）。② deid hook：12-19 12:01 已決定並改好（見 Current state〈deid 讀檔防護〉）。③ 排程提示詞：12-19 12:20 照 Arry 同意改好。Claude 每週更新改 5 處：鎖與「接手了過期的鎖」、版本變化看 `.uv.log`／`.installers.log`、照〈跨大版本〉逐項讀升級說明、MCP「其他狀態」只算本機伺服器、逾時與「回報成功但沒升級」。Codex waki 改 3 處：`official_older`（結束碼 11）停下、第 7 步照 SKILL.md 第 11 步（含 `verify`）、鎖照〈失敗處理〉。備份在 `codex_symlink/backups/schedule-prompts.bak.20261219-121635/`；`codex_symlink/automations/` 的 11-29 舊副本留著不動。Codex 那支改的是 `automation.toml`，ChatGPT App 有沒有讀到新內容，要 Arry 打開那個排程看一眼才算確認。④ waki-brain 課程登入：已恢復（Arry 登入後，Codex 排程 12-19 06:51 接續跑完：官網 13 包與本機相同，`up_to_date`，沒有下載或改檔）。⑤ uv 的 Python：12-19 12:25 照 Arry 確認的清單清掉 15 份（3.9.25、3.11 全部、3.12／3.14／3.15 的舊修補版），1.3 GB → 337 MB；deid_program 的測試環境先改建在 3.12.16（51 個套件版本不變，`verify_project.sh` 1027 PASS），換下來的舊環境進垃圾桶。留 3.10.22、3.12.16、3.13.18、3.14.11、3.15.3；37 個執行環境都能啟動、沒有斷掉的捷徑。每週更新之後仍會每次多留一份舊修補版，要不要自動清等 Arry 想到再說。⑥ Codex 開工若提示 deid hook 內容改過（12-19 上午又改一次），到 `/hooks` 重新信任。⑦（選做）future-coach 只寫在 Skill 裡的個人細節要不要搬進記憶檔。另：略過 8 項要你本人或真實素材才能驗的測試，已記在 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
 - **12-19 selfcheck 已自動決定**（要改請說，下一輪不重問）：weekly-update-check 維持 `--greedy`、`:latest` 的 cask 報告寫「已重新安裝」（另一個選項：改 `--greedy-auto-updates`）；`--apply` 沒有設定檔就拒跑、設定檔不能改 `MODE`／`QUICK`／`IFS`；整批升級失敗才重查落後清單；說話者門檻改成每人 ≥ max(1 秒, min(總時間×3%, 30 秒))（另一個選項：原本的 10 秒且 3%）；探測失敗（含代碼 7、0 人）一律停下；MacWhisper 有 `--no-speakers` 就帶上、`MACWHISPER_DISABLE=1` 可整個停用；router 被停時把訊號轉給引擎本身、引擎留在 router 的程序群組；deid 的 `find` 往下走 8 層／2 萬個項目、超過就擋，hook 3 秒時間預算超過就擋，Office 圖片算「沒檢查」（結束碼 3）；waki-brain 匯入暫存放在 `{{SYNC_ROOT}}/.waki-brain-import-*`、`recovered-*` 備份不參與輪替、改檔名接著真正任務的句子不自動路由；media-asset-kit Ming 換字照上游「拼音含聲調逐字相同」才算念對、vc_swap 一律在 vcswap venv 以 `-I` 執行、付費上游工具（img25、sd25_shot、kie_suno、suno_replace）一律擋；`vt_upscale.swift` 維持舊 API（新 API 只有 macOS 27）。
-- **MacBook Air 開工時（Agent 可做，12-19 Arry 已同意）**：`~/.claude/settings.json` 裡 deid 那一組 hook 的 matcher 從 `Read|Grep|Bash` 改成 `Read|Grep|Bash|mcp__.*`。先備份，只改這一組，改完用 `python3 -m json.tool` 確認還能解析；做法見 deid `references/install.md`〈讀檔防護 hook〉。每台各自設定，雲端硬碟不會同步這個檔。
-- **下輪接著做（Agent 可做）**：查 AntiGravity 的 MCP 工具在 hook 裡叫什麼名字，看 `deid-guard` 的 matcher 能不能也涵蓋 MCP。Claude 這邊 12-19 已加，AntiGravity 還沒查。
+- **MacBook Air 開工時（Agent 可做，12-19 Arry 已同意）**：`~/.claude/settings.json` 裡 deid 那一組 hook 的 matcher 從 `Read|Grep|Bash` 改成 `Read|Grep|Bash|mcp__.*`。先備份，只改這一組，改完用 `python3 -m json.tool` 確認還能解析；做法見 deid `references/install.md`〈讀檔防護 hook〉。另外 `~/.gemini/config/hooks.json` 的 `deid-guard` matcher 結尾加上 `|call_mcp_tool|read_resource`（同樣先備份、只改這一組，改完重開 AntiGravity）。每台各自設定，雲端硬碟不會同步這兩個檔。
+- **AntiGravity 的 deid hook 也涵蓋 MCP（12-19 12:40 做完）**：
+  - AntiGravity 的 MCP 呼叫都經過 `call_mcp_tool`（`ServerName`、`ToolName`、`Arguments`），資源經過 `read_resource`（`Uri`）。
+  - `deid_guard_hook.py` 會往 `Arguments` 裡面看（最多兩層，JSON 字串也認得），並認得 `Uri`；新測試 6 項，在舊版上都失敗。
+  - 這台 `~/.gemini/config/hooks.json` 的 `deid-guard` matcher 加上 `|call_mcp_tool|read_resource`。`agy -p` 實測：MCP 讀假的還原版被 hook 擋下。
+  - 桌面版 AntiGravity 要重開才會讀到。
+  - MacBook Air 開工時要改同一行（見上一則的做法，說明在 deid `references/install.md`）。
 - **12-19 上午後續修正已自動決定**（要改請說，下一輪不重問）：
   - deid `requirements-ner.txt` 加 `tokenizers<1` 相容上限。原因是 1.0 拿掉了 `Tokenizer.encode` 與字元位置；1.0 以前照樣自動升最新版，比照 AGENTS.md 的相容上限例外，版本寫死檢查是 0。另一個選項：改寫 `detect_ner.py` 的位置對應，就不需要上限。
   - deid 10 碼市話只收 02、04 開頭。另一個選項：任何區碼都收，但座號接學號會被換掉。
@@ -85,12 +96,22 @@
   - voice-reply 已開始出聲後，15 秒沒有新音訊、也沒有結束訊號，就判 `stalled`。
   - weekly-update-check 的時間上限：版本 60 秒、狀態 120 秒、檢查與重啟 300 秒、安裝 1800 秒、`claude mcp list` 120 秒。
   - waki-brain 的鎖與本機 ID 放在 `${AGENT_DATA_HOME:-~/.local/share/agent-tools}`（資料夾 700）。
-- **12-19 下輪接著做（Agent 可做）**：
-  - deid 原本就會多換的寫法：`0.0912345678`、`v09.1234.5678`、02～08 開頭的座號接學號、`AB12345678`、`20261219`。
-  - deid 不抓的號碼：`--`、底線、斜線、`·`、`ー` 分隔的號碼；要加的話引擎和二次檢查一起加，並重跑誤判掃描。
-  - deid「ID」字樣後的小寫料號仍會被換；單行 8,000 個料號要約 7 秒。
-  - waki-brain 不帶 UTF-8 旗標的 macOS `zip`／`ditto` 壓縮檔一律拒收（安全側，原本就這樣）。
-  - weekly-update-check 沒有 `owner` 檔的 `takeover` 資料夾不會自動清。
+- **12-19 下午「能做的全部執行」已自動決定**（要改請說，下一輪不重問）：
+  - weekly-update-check 0.6.2：沒有 owner（或 owner 是空的）的 `takeover`，要同時符合下面全部條件才清：超過 600 秒沒動、整把鎖的那次執行已不在、`ps` 能用、這台沒有別的同名腳本在跑；判斷不了照舊擋。另一個選項：門檻 1 小時。
+  - waki-brain：沒標 UTF-8 旗標的名稱，照嚴格 UTF-8 讀得通才收，讀不通的外層與巢狀一律拒收；Unicode Cf／Zl／Zp 字元與空檔名一律拒收。
+  - deid 0.8.3：
+    - 「ID」後面的小寫證號，檢查碼正確的照換。
+    - 9 碼的 `07 1120012` 照換。
+    - 二次檢查照舊回報 `item_09_12345678`。
+    - 前面有電話語境時，不套用小數、版本號、識別碼這三種排除。
+    - 括號區碼的市話信心值調成 0.85，讓殘留閘門也查。
+    - 舊式居留證看檢查碼，第二碼只收 A～D。
+  - deid hook：看起來是 JSON、卻讀不懂的 `Arguments` 字串，整段當文字判斷。
+  - video-spec-builder：裁切寫「依…常設同意」時，前面一定要有主體；出現「以外、撤回、撤銷、取消、失效、不」就擋。檢查程式不另外認「常設同意」這個詞。
+- **下輪接著做（Agent 可做）**：
+  - deid 批次處理：同一串數字在一個檔被當成電話換掉、另一個檔卻是版本號寫法時，閘門會拒絕輸出整份（不外洩，要重跑）。
+  - HyperFrames 交接頁沒實測過的做法：變速曲線（`rate`）、跟拍點換張、拆成連動的 `<audio>`、工具評估閘門、Studio 預覽、registry 現成區塊 `hw-callout-circle`／`freeze-frame-dressing`／`oversized-cursor`。
+- **給另一個對話（影片技能）**：`video-creation-automation` 第 268–270 行寫「一次同意就涵蓋去背」，和 `video-spec-builder` `components-catalog.md` 的常設同意範圍（去背、別人的臉、未成年人都要另外問）相反。那份正在另一個對話修改，這輪沒動，提交前要對齊。
 - **LazyPack Item 30、53 待內嵌**：`media-asset-kit` 與 `video-creation-automation` 的主版本有另一個對話 12-19 09:16～09:18 的未提交修改（「常用音效庫」`sfx_library.py`、`media_kit.py`、`music_library.py`、SKILL 0.30.0，以及兩份 video-creation-automation references）。主版本也含本輪已驗收的 media-asset-kit 修正。等那個對話提交時跑 `sync-lazypack-embeds.py` 一起內嵌；收工時那個對話若已結束，照 `shutdown-sync` 第 10b 步判斷。
 - **12-16 外部教材：只剩 MacBook Air 一件**：開工時跑一次 `python3 ~/.claude/skills/cross-device-sync/scripts/apply-agent-guardrails.py --sync-root <codex_symlink 路徑> --apply`，最後一行要是 `GUARDRAILS_RESULT=ok`（Codex 規則檔隨雲端硬碟同步，Claude 的設定每台各自套用）；沒跑之前那台開工檢查會報 drift。其餘（封鎖規則、掃描腳本、`core-rules.md`、兩個專案的推送腳本）12-16 10:21 Arry 指示「全部做完」後都已完成，紀錄在 `knowledge/upstream-sources.md` 同日一節。
 - **12-16 已自動決定**（要改請說，下一輪不重問）：歷史有敏感檔名時每次推送都擋，確認過的用 `--allow-history` 放行並記進專案 `AGENTS.md`（另一個選項：只在第一次推送或改公開前擋）；抓取網址是別的 repo 時 `commit_gate.py` 擋、`before-push` 只提示（另一個選項：兩邊都擋）；官方網域的端點設定改印 `ENDPOINT_OK`、不算警告（另一個選項：照舊每次開工都問）；`make_vertical.py` 沒給 `--background` 一律印 WARN（另一個選項：看檔名猜）；直式字幕預設照三個平台共同範圍（另一個選項：加平台參數）；燒字幕、混音、切片腳本遇到輸出等於輸入時停下（另一個選項：照舊覆寫）；`apply_vocab.py` 等可能刻意寫回原檔的腳本不動。
@@ -106,7 +127,6 @@
 - **12-18 下午已自動決定**（Arry 指示「現在一起修」後的兩支程式，要改請說）：`verify_suite.py` 的 frontmatter 與 `openai.yaml` 不收 tab、控制字元、NEL、別名、明確標籤與超過 20 層的巢狀，兩種讀法一律報看不懂（另一個選項：照 YAML 規格逐一支援）；加了引號的 `"false"` 不算關掉自動觸發（另一個選項：當成 false）；agent-dev-coach 給了 `--spec` 就重新排版逐字比對，換版後沒重跑 render 的舊頁面也會 FAIL（另一個選項：只檢查頁面本身）；render 排出來的頁面過不了驗收就不寫檔；spec 與 schema 超過 2 MB、整數超過 4300 位、非 void 標籤寫成 `<名稱/>` 都算不合格；自訂樣板不能帶外部網址或 CSS 的 `url(`、`@import`（另一個選項：自訂樣板一律信任）。
 - **12-18 已自動決定**（要改請說，下一輪不重問）：agent-dev-coach 驗收器改白名單，頁面的 `<style>` 要和內附樣板一字不差、不准 `style` 屬性（另一個選項：維持黑名單淨化，兩位審查者都繞過了）；render 遇到型別錯的規格直接 FAIL、不排版（另一個選項：照舊排版交給驗收）；`verify_suite.py` 沒有 PyYAML 時看不懂的 frontmatter 一律 FAIL（另一個選項：盡量猜）；成功條件含數字門檻也照樣擋模糊詞（另一個選項：降成提醒）；teach 舊工作區只在再次引用時重開網址（另一個選項：每次接著上課都重開整份 `RESOURCES.md`）；agent-dev-coach 第 4 關把重構移出紅綠循環、留到第 5 關審查後，跟本機 `$tdd` 一致（另一個選項：保留紅綠重構三段式，還原 `references/04-implement.md` 第 10、34 行）；精靈的多行金鑰存檔時不帶結尾換行，需要時讀檔再補（另一個選項：存檔就帶換行，但每次重跑都會被當成不同值）。
 - **12-18 晚上已自動決定**（Arry 指示三個影片技能「以最大功能去擴充」，要改請說）：免費音樂庫程式獨立成 `media-asset-kit/scripts/music_library.py`、由 `media_kit.py music` 轉呼叫（另一個選項：併進 `media_kit.py`）；預設只收 CC0、公眾領域標示、CC BY，BY-SA／NC／ND 各有旗標，ND 只在 `--not-for-video` 下載（另一個選項：ND 一律拒絕）；授權欄位互相矛盾或 CC BY 沒有作者一律不列不下載；同意綁在計畫碼 `--approved-plan`，大小、主機、署名任何一項變了就停（另一個選項：只綁大小與主機）；`--max-mb` 預設 200；`get --yes` 要求評估列是 selected 或 fallback；`code-animation-video` 的現成免費授權曲是使用者選了才走，不改「Music 3 優先」。video-spec-builder 新分類叫 `media`（另一個選項：`broll-footage`）；真人旁白用各檔下緣當預設，沒量過的合成聲音用 3.5 字/秒（另一個選項：一律用檔位預設）；每鏡多出 15% 以內警告、超過才擋；合成聲音預設數字錯會擋、檔位預設數字錯只警告；沒寫誰要求的裁切與一鏡兩個 `media` 主體都擋（另一個選項：只警告）；出處只認明寫形式（「畫面：中文名」要改寫成「出處：…」）；紀錄型七到九成比例不由程式查、範例照做（另一個選項：加警告）；範例照 3.5 字/秒刪字（另一個選項：拉長鏡頭）。有旁白的舊規格要補「旁白語速」一行、舊評估檔要補 `asset-music-library` 一列才會通過；其他專案 archive 裡 5 份舊評估與舊規格沒有改。
-- **下輪接著做（Agent 可做）**：video-spec-builder 新增的 11 個 `media` 元件，照 `hyperframes/references/video-spec-handoff.md` 用 HyperFrames 實際算圖驗一次（12-18 只核對了文件，沒算圖）；`video-spec-builder` 的裁切規則寫明可以引用使用者的常設同意（ad_hoc `20261216-064300-真人短片素材裁切移位預設同意.md`：Arry 本人錄的口播素材預設同意裁切推近與移位，規格寫「依 Arry 指示…」才會過 `check_video_spec.py`），並決定要不要讓檢查程式直接認得「預設同意」。
 - **`find_images.py` 有沒有個人信箱（Arry 12-19 回「先不要」，不主動再提）**：12-18 子代理讀 `code-animation-video/scripts/find_images.py` 時被隱私外掛擋下，理由是檔內有帳號 email；這支有內嵌在公開的 Item 51。沒有換方法去讀；Arry 之後要確認時，只數出現次數、不印內容。
 - **Claude CLI 登入 2027-01-16 03:45（台北）到期**（Mac mini；12-18 22:08 Arry 在終端機跑 `claude auth login` 重新登入，`claude auth status` 查到）：到期前請 Arry 自己再登入一次；排程與 `claude -p` 互調會用到。
 - **Engineering Methods 舊注意事項**：implement-spec 的主 checkout 路徑與續跑規則（12-12）只以單元測試與真 pytest 報告驗證過，第一次實際用 `$implement-spec` 跑多票 spec 時要特別留意；research-worker 換電腦要跑 `research/scripts/install_agent_types.py`（加 MCP 後也要重跑）。
@@ -120,6 +140,12 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
+- 2026-12-19 13:45，Claude Code（Opus 5.5，Arry 指示「你能做的全部執行」），device=Mac-mini：
+  - deid_program `verify_project.sh` 1164 PASS；deid 技能 138（hook 72），兩種 Python 都過；重裝 `~/.deid` 後工具 1147 PASS，`~/.deid/data` 的時間不變。
+  - weekly-update-check 104（bash 3.2 與 5），Homebrew 的三個時間全程不變；waki-brain 87（3.9 與 3.15），真的技能 `VERIFY OK`。
+  - video-spec-builder 110（兩種 Python）、hyperframes 交接 JS 測試 8／8；11 個元件算圖後逐格看過。
+  - 最後一輪全新子代理只驗修過的項目：video 8／8 加 3 條、wuc／waki 7／7、deid 6／6。
+  - LazyPack 26、27、49、58 逐一 `DIFFERS=0`，版本釘選 0；Obsidian 懶人包 `diff -qr` 一致。
 - 2026-12-19 12:15，Claude Code（Opus 5.5，Arry 決定 deid hook「照建議」），device=Mac-mini。
   - 用假檔名實測目前的 hook（HOME 與工作資料夾都在暫存）：真的讀個資的 8 種寫法全擋；只提到檔名的 9 種有 6 種被擋，替代寫法 4 種都放行。
   - MCP：讀檔類 8 種全擋；這個 App 裡 15 種實際的 MCP 輸入全部放行，每次最多 0.08 秒，含 5 MB 的頁面。

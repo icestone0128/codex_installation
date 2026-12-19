@@ -1564,7 +1564,7 @@ metadata:
 
 [個人風格優先序]
     - 決定顏色、字型、元件樣式時依序取用：使用者當次指示 → `{{SYNC_ROOT}}/knowledge/arry-personal-style.yaml`（存在時用到才讀，只用有定義的項目）→ 本技能的預設。
-    - 片子是替別的品牌或店家做的時候，個人風格設定檔不套（那是 Arry 自己作品的風格），除非使用者說要；照對方的品牌色與字型，沒有就問。
+    - 片子是替別的品牌或店家做的時候，個人風格設定檔不套（那是使用者自己作品的風格），除非使用者說要；照對方的品牌色與字型，沒有就問。
     - 只換風格值，不改本技能的輸出格式、檔案類型、版型結構與流程，也不把設定檔的值抄進本技能或它的 references。完整規則見 `core-rules.md`〈個人風格優先序〉。
 
 [啟動檢查]
@@ -7944,8 +7944,12 @@ description: 影片內容型別詞彙表 · 80 個標準內容型別。
       元件欄只放元件 ID。
     - 原比例、原取景：預設整張放進畫面，比例和畫面不合的地方用底色或同一素材放大模糊的底層補。
       裁切、改比例、推近到切掉人或物，只在使用者明確要求時才做，並在「畫面描述」同一句寫明誰要求的
-      （「使用者要求裁成 9:16」「依 Arry 要求推近到臉」）；沒寫的檢查程式會擋
+      （「使用者要求裁成 9:16」「依王老師要求推近到臉」）；沒寫的檢查程式會擋
       （和 `video-creation-automation`〈Guardrails〉、`video-processing-automation` 不擅自裁切的規則同一條）。
+      使用者對某一類素材給過常設同意（例如自己錄的口播素材，預設同意裁切推近與移位）時不必每支片重問，
+      在同一句引用並寫清楚是誰的同意：「依使用者常設同意：裁切推近到胸上」（用冒號，不用逗號隔開；
+      只寫「常設同意」沒寫是誰的，檢查程式會擋）。常設同意只涵蓋它講到的素材與動作，
+      去背、別人的臉、未成年人、不是使用者自己拍的素材，照樣要問。
     - 權利：畫面裡有可辨識的人，要寫本人是否同意；不是使用者自己拍的素材，要寫來源與授權，
       需要在畫面上署名的接 `media.archival-footage`。授權不明的素材不用。
     - 一鏡一個 media 主體（兩個以上檢查程式會擋）；兩個素材要同屏就用 `pip`、`before-after` 或 `photo-grid`，
@@ -10274,7 +10278,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/source-adaptation.md" 
 - **繁簡轉換留下的錯字**：腳本（原被轉成程式用語的「指令碼」）、拋出、典範、項目（元件目錄的排序與佔比兩處）、影像素材、連接線、微信視頻號等。
 - **範例 spec**：元件欄、§ 3 補「特殊視覺」、轉場比例與打字機使用處改成和分鏡一致、§ 7 補兩個音效與 BGM 區間、§ 9 改成 `節名 / 子項` 寫法、節奏描述改成實際數字。
 
-## 2026-12-18 加大功能（Arry 決定「以最大功能」）
+## 2026-12-18 加大功能（使用者決定「以最大功能」）
 
 下次比對上游時，這兩項保留本機版本；上游元件目錄或節奏數字改了，要另外對過再決定。
 
@@ -10283,7 +10287,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/source-adaptation.md" 
 - **為什麼**：原本照片、實拍只能用疊加元件或佔位元件代替，渲染端拿不到入出點、速度、原音、取景與出處。
 - **加了什麼**：新 namespace `media`，11 個元件：`footage-clip`、`photo-still`、`photo-sequence`、`photo-grid`、`before-after`、`pip`、`speaker-cutout`、`screen-recording`、`footage-callout`、`freeze-frame`、`archival-footage`。格式照原有條目（用途、何時用、何時不用、內容期待），內容期待寫到渲染端要的東西；共用規則寫在該節開頭：素材寫素材依賴、預設原比例原取景（裁切要使用者要求）、人像同意與第三方授權、一鏡一個 media 主體。目錄由 69 個、11 個 namespace 變成 80 個、12 個。
 - **一起改的**：`components-catalog.md` [使用方式]（素材上疊字幕、關鍵詞、大字的寫法保留）與佔位元件條目、SKILL.md、`spec-rules.md`（欄位約束與檢查表）、範本的畫面描述與素材依賴、`question-bank.md`（2.3、3.1、4.4）、`workflow-0-1.md`、`workflow-iteration.md`、`scene-breakdown.md`、`spec-mono/` 加一節本主題的套用方式、README 的數字；渲染端做法寫在 `hyperframes/references/video-spec-handoff.md`〈Photo and footage Scenes〉，只用該技能文件裡有的屬性與指令。
-- **檢查程式**：`media.*` 的素材依賴寫「無」→ 擋；`media.archival-footage` 找不到出處 → 擋；畫面描述寫了沒人要求的裁切（同一句要寫誰要求，例如「依 Arry 要求」）、一鏡兩個以上 media 主體 → 擋；播影片的 media 元件沒寫入出點 → 警告；`media.*` 不算進「同一元件 ≥ 4 次」。
+- **檢查程式**：`media.*` 的素材依賴寫「無」→ 擋；`media.archival-footage` 找不到出處 → 擋；畫面描述寫了沒人要求的裁切（同一句要寫誰要求，例如「依王老師要求」）、一鏡兩個以上 media 主體 → 擋；播影片的 media 元件沒寫入出點 → 警告；`media.*` 不算進「同一元件 ≥ 4 次」。
 - **範例 spec**：實拍鏡改用 `media.footage-callout`／`media.freeze-frame` 加 `media.archival-footage`，素材依賴寫入出點、速度、原音、出處，畫面上掛出處，§ 9 補授權確認。
 
 ### 旁白語速改成實測、宣告、檢查
@@ -10304,9 +10308,15 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/source-adaptation.md" 
 ### 2026-12-18 驗收檢查後修的
 
 - 三檔來源寫清楚：量自成片；真人出鏡的短影音是真人講（本機 faster-whisper 逐字稿算），動畫短片那批用上傳字幕算、沒記錄旁白是誰；長片裡 AI 分身解說（6.2）與 AI 頭像主講（4.5）是合成旁白。3.5 改寫成「沒量過的聲音的保守值」，依據只有本機 Apple 語音，其他引擎沒量過；不再說合成聲音一定比真人慢。
-- 沒人要求的裁切從警告改成擋（保留原取景是常設規則），認得「依 Arry 要求」這類具名的要求者；一鏡兩個以上 media 主體會擋。
+- 沒人要求的裁切從警告改成擋（保留原取景是常設規則），認得「依王老師要求」這類具名的要求者；一鏡兩個以上 media 主體會擋。
 - 實測語速比宣告快很多時的流程（照實回填、只能放慢到 0.85 倍、其餘回迭代模式由使用者決定）寫進 `pacing-rules.md` 與渲染端交接頁；交接頁補上一個檔超過 3 個計時元素會出 `timeline_track_too_dense` 與拆法。
 - `scene-breakdown.md` 示例：Scene 05 補回「取代什麼」，Scene 07 真人片段改用 `media.speaker-cutout`；`spec-mono` 的底層寫法和目錄一致（放大、模糊）。
+
+### 2026-12-19 算圖驗證與常設同意
+
+- 11 個 `media.*` 各寫一鏡（合成素材），照 `hyperframes/references/video-spec-handoff.md` 實際算圖一次；元件目錄這邊不用改，渲染端補的說明記在 hyperframes 的 `NOTICE.md`。
+- 裁切規則加一句常設同意：使用者對某類素材給過常設同意時，同一句寫「依使用者常設同意：…」引用，不必每支片重問；只涵蓋同意講到的素材與動作。檢查程式只認「常設」前面寫了是誰的寫法（使用者、本人、客戶、委託人、業主、英文名字、帶稱謂的名字，例如「依使用者常設同意」「（使用者常設同意）」「依 Alex 常設同意」）；「依常設同意」「依先前的常設同意」「依該常設同意」「依常設之同意」沒寫是誰的，擋。同一輪審查後補：括號裡的逗號不再把句子切開；錯誤訊息註明常設同意的範例只在使用者真的給過時才寫，去背、別人的臉不在涵蓋範圍。複驗後再補：主體和同意之間可以寫時間（「依使用者 2026 年 12 月的常設同意」），寫了「以外」「撤回」「撤銷」這類字就擋，「依…同意」那條也一樣。
+- 裁切規則與檢查程式訊息裡的範例改成中性寫法（不用真人名字）。
 
 ## 保留不動的
 
@@ -10404,7 +10414,7 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 - **旁白文案 vs 屏顯文案**：哪怕內容一樣也分開寫（一個是聽到的、一個是看到的）
 - **期待內容**：這一鏡傳達的具體資訊（資料 / 概念 / 情緒 / 動作），不接受空話
 - **期待效果**：觀眾該產生的反應，不接受「好看 / 高階」
-- **畫面描述**：鏡頭裡有什麼、佈局如何、是否 3D、9:16 還是 16:9 適配——所有視覺維度都要落進來。用了 `media.*` 的鏡頭要寫取景：預設保持原比例、原取景，整張放進畫面；要裁切、改比例、推近到切掉人或物，在同一句寫明誰要求的（「使用者要求裁成 9:16」「依 Arry 要求推近到臉」），沒要求就不做；沒寫的檢查程式會擋（保留原取景是常設規則）
+- **畫面描述**：鏡頭裡有什麼、佈局如何、是否 3D、9:16 還是 16:9 適配——所有視覺維度都要落進來。用了 `media.*` 的鏡頭要寫取景：預設保持原比例、原取景，整張放進畫面；要裁切、改比例、推近到切掉人或物，在同一句寫明誰要求的（「使用者要求裁成 9:16」「依王老師要求推近到臉」），沒要求就不做；沒寫的檢查程式會擋（保留原取景是常設規則）。使用者給過常設同意的素材，同一句寫「依使用者常設同意：…」引用，不必每支片重問；涵蓋範圍見 `components-catalog.md`〈實拍與照片〉
 - **動效要點**：動詞級（SLAMS / CASCADE / FLOATS / DRAWS），不寫 ms / ease 引數
 - **音效描述**：每個 Scene 都要寫——無音效寫「無」
 - **轉場**：進入 + 離開必填，「硬切」是合法轉場也必須明寫
@@ -10461,7 +10471,7 @@ description: 填寫 video-spec.md 模板時的欄位約束、規格一致性校�
 | Scene 標題與時間 | § 6 沒有任何 Scene；Scene 標題出現在 § 6 以外；標題格式、編號不連續、時間不是秒數或精度超過 0.1s、結束不大於開始、第一鏡不從 0.0s、兩鏡重疊、兩鏡之間空了超過 0.1s | 兩鏡之間剛好空 0.1s（多半是筆誤）；有屏顯文字或旁白的鏡頭短於 0.8s（只放反白閃屏的過場鏡除外）；末鏡有屏顯文字但鏡長不超過 2s |
 | Scene 欄位 | 12 欄缺任何一欄；欄位空白或只寫「-」「？」「…」（屏顯文案可以只寫一個「？」）；同一欄寫了兩行而且內容不同 | — |
 | 元件 | `x.y` 形式的 ID 不在 catalog；整格沒有任何 catalog 的 ID | 合法 ID 旁邊還有 catalog 以外的文字（括號裡的說明、檔名、網址不算）；同一元件用 4 次以上（`media.*` 不算）；用了佔位元件 |
-| 實拍與照片（`media.*`） | 一鏡有兩個以上 media 主體（`media.archival-footage` 不算）；畫面描述寫了裁切、改比例、重新取景、拉伸，同一句卻沒寫誰要求的（「使用者／本人／客戶／委託人／業主要求或同意」「Arry 要求」「依 某某 要求／指示」都算；「不裁切」「無裁切」「不拉伸變形」「裁切：無」這類否定不算裁切；「非使用者要求」「未經使用者同意」不算同意）；素材依賴寫「無」（「無，…」也算）；用了 `media.archival-footage` 卻在屏顯文案、畫面描述、素材依賴都找不到明確的出處寫法：出處、來源：／來源加名稱或網址／來源頁、版權、授權：、©、credit、courtesy、畫面提供／提供：，或「畫面：」後面接英文名稱（「左畫面：發射塔」「光線來源在左」「素材：a.mp4」不算）。素材依賴整格是待補標記時，出處這條跟著待補規則走（`--draft` 時警告） | 播影片的 media 元件沒寫入出點：「入點」「出點」「原片 …」「整段」「定格」或原片的時間區間（`00:12–00:22`、`12.0s–22.0s`；寫在聲音檔或旁白後面的區間不算）都算；照片元件不必寫，`media.archival-footage` 只接照片元件時也不必 |
+| 實拍與照片（`media.*`） | 一鏡有兩個以上 media 主體（`media.archival-footage` 不算）；畫面描述寫了裁切、改比例、重新取景、拉伸，同一句卻沒寫誰要求的（「使用者／本人／客戶／委託人／業主（的）要求或同意」「Alex 要求」這類英文名字、「王老師的要求」這類帶稱謂的名字、「依 某某 要求／指示」都算；常設同意要在「常設」前面寫是誰的：「依使用者常設同意：…」「（使用者常設同意）」「依 Alex 常設同意」算，「依常設同意」「依先前的常設同意」「依常設之同意」不算；主體和常設之間可以寫時間（「依使用者 2026 年 12 月的常設同意」算），寫了「以外」「撤回」「撤銷」這類排除或收回的字不算；括號裡的逗號不切句；「不裁切」「無裁切」「不拉伸變形」「裁切：無」這類否定不算裁切；「非使用者要求」「未經使用者同意」不算同意）；素材依賴寫「無」（「無，…」也算）；用了 `media.archival-footage` 卻在屏顯文案、畫面描述、素材依賴都找不到明確的出處寫法：出處、來源：／來源加名稱或網址／來源頁、版權、授權：、©、credit、courtesy、畫面提供／提供：，或「畫面：」後面接英文名稱（「左畫面：發射塔」「光線來源在左」「素材：a.mp4」不算）。素材依賴整格是待補標記時，出處這條跟著待補規則走（`--draft` 時警告） | 播影片的 media 元件沒寫入出點：「入點」「出點」「原片 …」「整段」「定格」或原片的時間區間（`00:12–00:22`、`12.0s–22.0s`；寫在聲音檔或旁白後面的區間不算）都算；照片元件不必寫，`media.archival-footage` 只接照片元件時也不必 |
 | A-roll 旁白 | 寫「無」或用省略號 | — |
 | 動效、轉場 | 出現 ms、ease、cubic-bezier 這類動畫參數 | — |
 | 反白閃屏 | 超過 2 次；兩次間隔不到 8s（轉場欄、元件、畫面描述、動效要點都算；同一鏡重複描述同一次不重複算，「不用反白閃屏」不算） | — |
@@ -11141,18 +11151,29 @@ CROP_NEGATOR = re.compile(
     r"(?:(?:" + _CROP_TERMS + r")\s*(?:[、,，/]|或|和|與|及|也|也不)?\s*)*$", re.I)
 # ...or a "none" right after it:「裁切：無」「裁切（不需要）」.
 CROP_NEGATED_AFTER = re.compile(r"^\s*[:：(（]?\s*(?:無|不|沒有|否|免)")
-# Who asked for the crop: 使用者／本人／客戶／委託人／業主, a Latin name (「Arry 要求」),
-# or「依／照／按／應 + 名字 +（的）要求／指示／指定／同意」(「依 Arry 要求」「照王老師的指示」).
+# Who asked for the crop: 使用者／本人／客戶／委託人／業主, a Latin name (「Alex 要求」), a name with a title
+# (「王老師的要求」), or「依／照／按／應 + 名字 +（的）要求／指示／指定／同意」(「依 Alex 要求」「照王老師的指示」).
+# A standing consent (常設) counts only when whose it is comes before 常設:「依使用者常設同意」「（使用者常設同意）」
+#「依 Alex 常設同意」「依使用者 2026 年 12 月的常設同意」.「依先前的常設同意」「依該常設同意」「依常設之同意」name no one.
+# Words between whose and the consent may date it, but may not exclude or withdraw it:
+#「依使用者以外的常設同意」「依使用者撤回的常設同意」do not count.
 _ASK = r"(?:明確)?(?:要求|同意|指定|指示|要的|說要|點頭)"
+_WHO = (r"(?:使用者|本人|客戶|委託人|業主|(?<![A-Za-z])[A-Z][A-Za-z]{1,20}"
+        r"|[㐀-鿿]{1,3}(?:老師|先生|小姐|女士|教授|醫師|主任|經理|老闆))")
+_VOIDING = r"以外|之外|除外|撤回|撤銷|收回|取消|作廢|失效|過期|不再|不"
+_GAP_CHAR = r"(?:(?!常設|" + _VOIDING + r")[^，,。；;：:\n])"
+_STANDING = r"(?:" + _GAP_CHAR + r"{0,16}?\s*(?:的|之)?\s*常設\s*(?:的|之)?\s*|的\s*)"
 CROP_APPROVED = re.compile(
-    r"(?:使用者|本人|客戶|委託人|業主)" + _ASK + r"|已同意|已取得同意"
-    r"|(?<![A-Za-z])[A-Z][A-Za-z]{1,20}\s*" + _ASK
-    + r"|(?:依|照|按|應)(?!片)\s*[^\s，,。；;：:]{1,12}?\s*(?:的)?\s*(?:要求|指示|指定|同意)")
+    _WHO + r"\s*" + _STANDING + "?" + _ASK + r"|已同意|已取得同意"
+    + r"|(?:依|照|按|應)(?!片)\s*(?:(?!常設|" + _VOIDING + r")[^\s，,。；;：:]){1,12}?\s*(?:的)?\s*"
+    r"(?:要求|指示|指定|同意)")
 # 「非使用者要求」「不是使用者要求的」do not approve a crop.
 APPROVAL_NEGATOR = re.compile(r"(?:非|不是|並非|而非|未經|沒有經過|沒經過|沒有|沒)\s*$")
 # The approval has to sit in the same clause as the crop:「使用者要求裁成 9:16」「裁成 9:16（使用者要求）」,
-# not「使用者要求保留原比例，另外拉伸成 9:16」.
+# not「使用者要求保留原比例，另外拉伸成 9:16」. A break inside brackets（本人口播素材，裁切推近與移位）
+# does not end the clause; a line break always does.
 CLAUSE_BREAK = re.compile(r"[，,。；;！!？?\n]")
+BRACKET_OPEN, BRACKET_CLOSE = "（(「『【[", "）)」』】]"
 THEME_FILES = ("frame.md", "design.md", "DESIGN.md")
 _EXT = "|".join(sorted(FILE_EXT))
 # A path in backticks may hold spaces; outside backticks it is one unbroken token.
@@ -11544,14 +11565,31 @@ def has_trim(dep: str) -> bool:
                for m in TRIM_RANGE.finditer(dep))
 
 
+def clause_breaks(text: str) -> list[int]:
+    """Positions of the clause breaks outside brackets; a line break always counts and closes open brackets."""
+    out, depth = [], 0
+    for i, ch in enumerate(text):
+        if ch == "\n":
+            out.append(i)
+            depth = 0
+        elif ch in BRACKET_OPEN:
+            depth += 1
+        elif ch in BRACKET_CLOSE:
+            depth = max(0, depth - 1)
+        elif depth == 0 and CLAUSE_BREAK.match(ch):
+            out.append(i)
+    return out
+
+
 def unapproved_crop(look: str) -> bool:
     """A crop, reframe or stretch is written, not negated, and its clause does not say the person asked."""
+    breaks = clause_breaks(look)
     for m in CROP_WORDS.finditer(look):
         if CROP_NEGATOR.search(look[:m.start()]) or CROP_NEGATED_AFTER.match(look[m.end():]):
             continue
-        start = max((b.end() for b in CLAUSE_BREAK.finditer(look, 0, m.start())), default=0)
-        stop = CLAUSE_BREAK.search(look, m.end())
-        clause = look[start:stop.start() if stop else len(look)]
+        start = max((b + 1 for b in breaks if b < m.start()), default=0)
+        stop = min((b for b in breaks if b >= m.end()), default=len(look))
+        clause = look[start:stop]
         if not affirmed(CROP_APPROVED, clause, APPROVAL_NEGATOR):
             return True
     return False
@@ -11586,7 +11624,9 @@ def check_media_scene(tag: str, media: list[str], values: dict, rep: Report, gat
     if unapproved_crop(look):
         # The standing rule: source framing is kept unless the person explicitly asked, so this blocks.
         rep.error(f"{tag}：畫面描述寫了裁切、改比例或重新取景，同一句卻沒寫是誰要求的；預設保持原比例與原取景，"
-                  "真的要裁就在同一句寫明（例如「使用者要求裁成 9:16」「依 Arry 要求推近到臉」），沒人要求就拿掉")
+                  "真的要裁就在同一句寫明（例如「使用者要求裁成 9:16」；只有使用者真的給過這類素材的常設同意時，"
+                  "才寫「依使用者常設同意：裁切推近到胸上」，去背、別人的臉、未成年人不在常設同意涵蓋範圍），"
+                  "沒人要求就拿掉")
 
 
 def check_narration(s7: list[str], scenes: list[tuple[str, int, float]], rep: Report, gate,
@@ -13373,7 +13413,7 @@ class CheckSpecTests(unittest.TestCase):
             rep, _ = run(spec(audio="- 旁白：" + line + tail))
             self.assertEqual(rep.errors, [], line)
         for line in ("TTS 女聲待定", "TTS 女聲（待使用者確認）", "TTS，女聲 [待使用者確認]", "TTS，男女聲都可以",
-                     "TTS 旁白，性別不拘", "TTS 由男聲或女聲待 Arry 決定"):
+                     "TTS 旁白，性別不拘", "TTS 由男聲或女聲待王老師決定"):
             rep, _ = run(spec(audio="- 旁白：" + line + tail))
             self.assertTrue(any("還沒決定" in e for e in rep.errors), line)
         for line in ("TTS，旁白面向女性觀眾", "TTS，講男性保養", "文字轉語音，聲音待定", "語音合成（未定男女）",
@@ -13541,13 +13581,63 @@ class MediaComponentTests(unittest.TestCase):
         rep, _ = run(self.media(look="直式手機影片裁成 16:9 滿版"))
         self.assertTrue(any("裁切" in e for e in rep.errors), rep.errors)
         for look in ("原片整張放入，不裁切", "臉不會被裁掉", "保持原比例，不做裁切", "使用者要求裁成 16:9 滿版",
-                     "使用者沒要求裁切，整張放入", "依 Arry 要求裁成直式", "照王老師的指示裁成 9:16", "Arry 要求裁成 9:16",
+                     "使用者沒要求裁切，整張放入", "依 Alex 要求裁成直式", "照王老師的指示裁成 9:16", "Alex 要求裁成 9:16",
                      "客戶同意裁切", "本人同意裁成正方形", "委託人明確要求重新構圖"):
             rep, _ = run(self.media(look=look))
             self.assertFalse(any("裁切" in m for m in rep.errors + rep.warnings), look)
         for look in ("照片要求裁成 9:16", "依照原比例，另外裁成 9:16", "畫面要求裁成 9:16"):
             rep, _ = run(self.media(look=look))
             self.assertTrue(any("裁切" in e for e in rep.errors), look)
+
+    def test_standing_consent_says_whose(self):
+        # A standing consent the person gave once (for example for their own talking-head footage) is cited
+        # in the crop's own clause. Whose consent it is has to come before 常設: a 常設同意 that names
+        # no one ("先前的", "該", "既有的", "之") blocks.
+        for look in ("依使用者常設同意：裁切推近到胸上", "依本人常設同意：裁成近景",
+                     "依使用者常設同意（本人口播素材的裁切推近與移位）：裁成近景", "裁成近景（依使用者常設同意）",
+                     "裁切推近到胸上（使用者常設同意）", "依 Alex 常設同意裁成近景", "根據使用者常設同意：裁成近景",
+                     "依使用者的常設同意：裁成近景", "依使用者先前的常設同意：裁成近景", "依王老師的常設同意：裁成近景"):
+            rep, _ = run(self.media(look=look))
+            self.assertFalse(any("裁切" in m for m in rep.errors + rep.warnings), look)
+        for look in ("依常設同意裁切推近到臉", "依照常設同意裁成近景", "依據常設的同意裁成近景", "應常設要求裁成近景",
+                     "裁成近景（常設同意）", "依使用者常設同意，裁切推近到胸上",
+                     "依先前的常設同意：裁成近景", "依該常設同意：裁成近景", "依既有的常設同意：裁成近景",
+                     "依常設之同意：裁成近景", "裁成近景（非使用者常設同意）"):
+            rep, _ = run(self.media(look=look))
+            self.assertTrue(any("裁切" in e for e in rep.errors), look)
+
+    def test_standing_consent_words_between_whom_and_consent(self):
+        # What sits between whose and 常設 may date it, but may not exclude or withdraw it.
+        for look in ("依使用者2026年12月的常設同意：裁成近景", "依使用者 2026 年 12 月的常設同意：裁成近景"):
+            rep, _ = run(self.media(look=look))
+            self.assertFalse(any("裁切" in m for m in rep.errors + rep.warnings), look)
+        for look in ("依使用者以外的常設同意：裁成近景", "依使用者撤回的常設同意：裁成近景",
+                     "依使用者已撤銷的常設同意：裁成近景", "依使用者撤回的同意：裁成近景"):
+            rep, _ = run(self.media(look=look))
+            self.assertTrue(any("裁切" in e for e in rep.errors), look)
+
+    def test_comma_inside_brackets_stays_in_the_clause(self):
+        # A comma inside （…） does not end the clause; one outside still does.
+        for look in ("依使用者常設同意（本人口播素材，裁切推近與移位）：裁成近景",
+                     "裁成 9:16（使用者要求，見 § 9）"):
+            rep, _ = run(self.media(look=look))
+            self.assertFalse(any("裁切" in m for m in rep.errors + rep.warnings), look)
+        for look in ("使用者要求保留原比例，另外拉伸成 9:16", "裁成 9:16（非使用者要求，另外加字）",
+                     "（使用者要求的是加字），裁成 9:16"):
+            rep, _ = run(self.media(look=look))
+            self.assertTrue(any("裁切" in e for e in rep.errors), look)
+
+    def test_crop_error_examples_are_neutral(self):
+        # The skill is published: the error shows the standing-consent form, and its examples name roles,
+        # not a person (no「依 <Name> 要求」). The standing-consent example is not a phrase to paste: it says
+        # it applies only when the person really gave one, and what it never covers.
+        rep, _ = run(self.media(look="直式手機影片裁成 16:9 滿版"))
+        msg = next(e for e in rep.errors if "裁切" in e)
+        self.assertIn("依使用者常設同意", msg)
+        self.assertNotRegex(msg, r"[A-Z][a-z]+\s*(?:要求|指示|同意)")
+        self.assertIn("真的給過", msg)
+        for scope in ("去背", "別人的臉"):
+            self.assertIn(scope, msg)
 
     def test_one_media_subject_per_scene(self):
         rep, _ = run(self.media(comp="media.photo-still + media.footage-clip + media.pip", dep="`a.mp4` 整段"))
