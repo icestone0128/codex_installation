@@ -10,10 +10,10 @@
 - **排程**（都在 Claude，每個排程自己設 Opus 5.5、effort xhigh，不吃互動預設）：週一 mathruffian、週三外部教材、週五 Engineering Methods、週六 06:00 技能自我檢查、週日 04:30 每週更新接 vendor／extra 上游核對。每次都深度核對、有變更就 commit 並推送；提案、未實跑與低度問題當輪做完，只有 `upstream-refresh/references/auto-execute.md` 第 4 節的留給 Arry。
 - **收工流程**：`shutdown-sync` 有第 10a 步清理與第 10b 步接手其他 Agent 已完成的工作（12-13 起）。
 - **安全防線**：Claude 與 Codex 的第二層危險指令 hook 都管清空檔案、`git clean` 與改寫歷史，兩台都已信任（`GUARDRAILS_RESULT=ok`）；AntiGravity 用共用 hook `arry-guardrails`；deid 讀檔 hook 三個 Agent 都已註冊（含 Claude、AntiGravity 的 MCP）；機密掃描 `commit_secret_scan.py` 是共用 commit hook。
-- **Drive 上的 git**：`startup-sync/scripts/git_index_guard.py` 會處理停在 `.lock` 檔名的 git 檔與雲端硬碟副本（`X N`、`X (N)`，`FETCH_HEAD` 副本移到隔離區）。兩台不要同時在同一個 repo 跑 git（12-19 晚上同時提交，`.git` 三度出現副本）。
+- **Drive 上的 git**：`startup-sync/scripts/git_index_guard.py` 會處理停在 `.lock` 檔名的 git 檔與雲端硬碟副本（`X N`、`X (N)`，`FETCH_HEAD` 副本移到隔離區）。兩台不要同時在同一個 repo 跑 git（12-19 晚上同時提交，`.git` 三度出現副本；12-20 Air 10:11 跑 `git status` 留下的舊 index 晚兩個多小時才同步到 Mac mini，蓋掉 10:22 的修正，12:47 再用 `git read-tree HEAD` 重建）。
 - **技能現況重點**：deid 0.8.4（同一張表名冊修正退回，見 Next action）；聽寫 `--speakers auto` 數不出人數時停下、不上傳；voice-reply 0.7.8；media-asset-kit 0.35.0 有三個素材庫（清單在 `knowledge/<sfx|bgm|broll>-library/CATALOG.md`）；video-tool-evaluation 0.4.1 必填 78 列；report-page 0.3.4。個人風格主版本 `knowledge/arry-personal-style.yaml`（v4.9）；影片 Type 04 指名風格 A／B／C 就整支照該風格。
 - **聲音**：路由只寫在 `knowledge/聲音生成路由.md`。Mac mini 開 Ming（`ask_ref`）、BreezyVoice 關、VoxCPM2 不用；MacBook Air 關 Ming、BreezyVoice、VoxCPM2，旁白從 Breeze Blue 起跑。ElevenLabs 女 Anna Su、男 Juin 免費方案 API 叫不到（402）。Edge 男聲 YunJhe 12-19 起合成失敗（見 Next action）。唱詞歌要付費 Suno，尚無 Kie key。台灣腔聲音收藏在 `knowledge/arry-voice-profiles/tw-refs/`。
-- **MacBook Air**（M2、8 GB）：MCP 開關與 Mac mini 一致；素材庫四組金鑰已搬過去；deid matcher 與防護規則 12-19 補齊；沒有每週更新排程，要偶爾手動跑。
+- **MacBook Air**（M2、8 GB）：MCP 開關與 Mac mini 一致；素材庫四組金鑰已搬過去；deid matcher 與防護規則 12-19 補齊；12-20 起有自己的每週排程 `weekly-update-check-air`（Claude，週日 08:00，只更新本機工具：不改雲端硬碟上的檔、不 commit、不跑上游整合，上游新版交給 Mac mini 那輪）；12-20 08:47 首輪 `--apply` 失敗 0、警告 3（Edge 男聲、HyperFrames 上游新版〔Mac mini 已整合〕、nlm 用的 Python 被換〔12:44 Arry 跑 `nlm login --check`，登入有效〕），doc-to-md 1.10.4 已部署到這台。
 - **雲端與帳號**：Firestore `codex-4e80b` deny-all（本 repo `firebase use codex-4e80b`，firebase-tools 16 起要 Node 22 以上）；`live-wordcloud-89273` 的網頁 apiKey 建議到 Google Cloud Console 確認已限制網域（未確認）。Supabase MCP 三個 Agent 唯讀連通；Google Flow 用專用 Chrome 設定檔（本機埠 9334）；nlm 用 protected 模式（每週更新換了 Python 後要本人按一次鑰匙圈）；Colab 免費單元一直是 0。
 - **資料層**：每個主題一個主版本（`knowledge/agent-execution-strategy.md`〈主題主版本表〉）；`codex_symlink` 不在 Git，舊版靠 `backups/`（保留 7 天）與 LazyPack 的 Git 紀錄；Claude 自動記憶已關閉。
 - **本機整合**：Excalidraw 遠端 MCP、Heptabase Explainer Studio CLI 已接三個 Agent（Item 02）；`antigravity-cli` 納入每週更新。
@@ -71,7 +71,7 @@
 - **12-14 晚上修正的已自動決定**（要改請說）：video-processing-automation 安裝步驟找不到 whisper-cli 改成非 0 結束（另一個選項：維持 0、只印提示）；`validate_srt.py --intro 0` 視同沒給（另一個選項：拒收 0）；`shift_srt.py --prepend` 容許片頭字幕超出 0.25 秒、可用 `--intro-tolerance` 調（另一個選項：0.05 秒）；Groq key 遮罩門檻 8 字元。math-practice-kit `check_game.py --strict` 預設不開、只建議交付前加（另一個選項：預設開）；「附圖數據」用語維持。voice-reply 的 `say` 估長度規則（中日韓每秒 2 字、表情符號每個 2 秒、網址每秒 3 字，上限再乘 1.5 加 10 秒）；預設 BreezyVoice 與 `reuses_output: true` 的 runner 仍直接寫 `--out`（依規格沿用既有輸出，取消時可能留下不完整的檔）；雲端合成請求中斷不了，只保證主程序 2 秒內結束。
 - **要 Arry 拍板或本人做的測試驗證：一律略過、不再詢問**（Arry 12-18 22:18 指示）：等實作出問題時再決定。原本在這裡的 13 則（Colab、Google Flow、實機觸控、真實素材、評測終判、帳戶後台核對等）原文移到 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉；排程也照 `upstream-refresh/references/auto-execute.md` 第 4 節，不再把這類項目寫進這裡。
 - **ElevenLabs `api-default`**：11-29 Arry 決定等 Default 聲音 2026-12-31 停用後再決定怎麼處理，到時再提。
-- **MacBook Air**：這台沒有每週更新排程，要偶爾手動跑（12-13 有 6 個小套件可更新，Arry 先不跑）。kie、minimax、runpod、notion token 兩台都還沒建。下次在這台開工時，`~/.claude/settings.json` 照 Mac mini 12-20 的改法：加 `"model": "claude-opus-5-5"`、`modelSettings.claude-opus-5-5.effortLevel` 改 `high`（先備份）。
+- **MacBook Air**：Claude 桌面 App 的排程「每週本機工具更新（MacBook Air）」建立時沒存到權限模式，要 Arry 在 App 左側 Scheduled 打開它按 Edit，設成和 Mac mini 那個排程一樣。kie、minimax、runpod、notion token 兩台都還沒建。下次在這台開工時，`~/.claude/settings.json` 照 Mac mini 12-20 的改法：加 `"model": "claude-opus-5-5"`、`modelSettings.claude-opus-5-5.effortLevel` 改 `high`（先備份）。
 - **12-18 下午已自動決定**（Arry 指示「現在一起修」後的兩支程式，要改請說）：`verify_suite.py` 的 frontmatter 與 `openai.yaml` 不收 tab、控制字元、NEL、別名、明確標籤與超過 20 層的巢狀，兩種讀法一律報看不懂（另一個選項：照 YAML 規格逐一支援）；加了引號的 `"false"` 不算關掉自動觸發（另一個選項：當成 false）；agent-dev-coach 給了 `--spec` 就重新排版逐字比對，換版後沒重跑 render 的舊頁面也會 FAIL（另一個選項：只檢查頁面本身）；render 排出來的頁面過不了驗收就不寫檔；spec 與 schema 超過 2 MB、整數超過 4300 位、非 void 標籤寫成 `<名稱/>` 都算不合格；自訂樣板不能帶外部網址或 CSS 的 `url(`、`@import`（另一個選項：自訂樣板一律信任）。
 - **12-18 已自動決定**（要改請說，下一輪不重問）：agent-dev-coach 驗收器改白名單，頁面的 `<style>` 要和內附樣板一字不差、不准 `style` 屬性（另一個選項：維持黑名單淨化，兩位審查者都繞過了）；render 遇到型別錯的規格直接 FAIL、不排版（另一個選項：照舊排版交給驗收）；`verify_suite.py` 沒有 PyYAML 時看不懂的 frontmatter 一律 FAIL（另一個選項：盡量猜）；成功條件含數字門檻也照樣擋模糊詞（另一個選項：降成提醒）；teach 舊工作區只在再次引用時重開網址（另一個選項：每次接著上課都重開整份 `RESOURCES.md`）；agent-dev-coach 第 4 關把重構移出紅綠循環、留到第 5 關審查後，跟本機 `$tdd` 一致（另一個選項：保留紅綠重構三段式，還原 `references/04-implement.md` 第 10、34 行）；精靈的多行金鑰存檔時不帶結尾換行，需要時讀檔再補（另一個選項：存檔就帶換行，但每次重跑都會被當成不同值）。
 - **12-18 晚上已自動決定**（Arry 指示三個影片技能「以最大功能去擴充」，要改請說）：免費音樂庫程式獨立成 `media-asset-kit/scripts/music_library.py`、由 `media_kit.py music` 轉呼叫（另一個選項：併進 `media_kit.py`）；預設只收 CC0、公眾領域標示、CC BY，BY-SA／NC／ND 各有旗標，ND 只在 `--not-for-video` 下載（另一個選項：ND 一律拒絕）；授權欄位互相矛盾或 CC BY 沒有作者一律不列不下載；同意綁在計畫碼 `--approved-plan`，大小、主機、署名任何一項變了就停（另一個選項：只綁大小與主機）；`--max-mb` 預設 200；`get --yes` 要求評估列是 selected 或 fallback；`code-animation-video` 的現成免費授權曲是使用者選了才走，不改「Music 3 優先」。video-spec-builder 新分類叫 `media`（另一個選項：`broll-footage`）；真人旁白用各檔下緣當預設，沒量過的合成聲音用 3.5 字/秒（另一個選項：一律用檔位預設）；每鏡多出 15% 以內警告、超過才擋；合成聲音預設數字錯會擋、檔位預設數字錯只警告；沒寫誰要求的裁切與一鏡兩個 `media` 主體都擋（另一個選項：只警告）；出處只認明寫形式（「畫面：中文名」要改寫成「出處：…」）；紀錄型七到九成比例不由程式查、範例照做（另一個選項：加警告）；範例照 3.5 字/秒刪字（另一個選項：拉長鏡頭）。有旁白的舊規格要補「旁白語速」一行、舊評估檔要補 `asset-music-library` 一列才會通過；其他專案 archive 裡 5 份舊評估與舊規格沒有改。
@@ -80,7 +80,7 @@
 - **Engineering Methods 舊注意事項**：implement-spec 的主 checkout 路徑與續跑規則（12-12）只以單元測試與真 pytest 報告驗證過，第一次實際用 `$implement-spec` 跑多票 spec 時要特別留意；research-worker 換電腦要跑 `research/scripts/install_agent_types.py`（加 MCP 後也要重跑）。
 - **12-12 外部教材提案（剩下等 Arry 的）**：① 本人確認主信箱與 GitHub 的兩步驟驗證方式；② 第一次每月資安體檢時處理金鑰掃描命中的檔。
 - 外部教材其他沒做完的（選做）：`100_Todo/backlog.md`〈外部教材：其他沒做完的〉。
-- 每週復盤（vault 重整 → 協作週報）11-01 起都還沒跑；11-29、12-13 週日開工提醒，Arry 都決定當天不跑，下次週日再提醒，建議一次跑完、涵蓋 11-01 起。
+- 每週復盤（vault 重整 → 協作週報）11-01 起都還沒跑；11-29、12-13、12-20 週日開工提醒，Arry 都決定當天不跑，下次週日再提醒，建議一次跑完、涵蓋 11-01 起。
 
 ## Blockers
 
@@ -88,4 +88,4 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-20 08:59，Claude Code（Opus 5.5），device=Mac-mini；收工：Claude 互動預設改 Opus 5.5＋high，`claude -p` 不帶參數實跑回應模型是 `claude-opus-5-5`；core-rules 只改第 299 行一處（備份 `backups/core-rules.md.bak.20261220-085812`、`backups/claude-settings.json.bak.20261220-085716`）；五個啟用中的 Claude 排程 effort 仍是 xhigh。
+- 2026-12-20 12:48，Claude Code（Opus 5.5），device=Mac-mini；收工補完：index 又被 Air 10:11 的舊 index 蓋回（guard `broken`），`git read-tree HEAD` 重建後兩份副本移到 `git-lock-quarantine/20261220-124742-codex_installation/`，guard ok；提交 Air 12-20 寫的 HANDOFF 修改（Air 那輪紀錄在駕駛艙 08:40–10:30 那則）；〈Arry 助手〉鏡像 `copied=0`、`diff -qr` 一致。
