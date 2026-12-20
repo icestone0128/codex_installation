@@ -157,7 +157,7 @@ Both sources are Copyright (c) 2026 mathruffian-dot and licensed under the MIT L
 
 - MathJax — Apache-2.0; loaded from the jsDelivr CDN, or copied into a deck folder by `new_deck.py --mathjax-local`.
 - CairoSVG — LGPL-3.0; installed in the shared python-tools runtime, not bundled.
-- `mathruffian-dot/math-classroom-kit` teaching content — `scripts/classroom_kit.py` (new code) reads a local read-only clone of the public repo at run time. No lesson, quiz, homework or rubric content is bundled: the repo's README states the teaching content is copyrighted by the textbook publisher (only its code is MIT). Slides marked 課本原題 are listed by title only, and textbook screenshots and `content/sources/` are never read. Since 2026-12-14 `classroom_kit.py skills` also reads the repo's `content/mastery/` skill maps (skill ids, lesson codes, prerequisites, tips) at run time; nothing from them is bundled either, and the teacher's own study links are not printed.
+- `mathruffian-dot/math-classroom-kit` teaching content — `scripts/classroom_kit.py` (new code) reads a local read-only clone of the repo at run time (public until 2026-12; from 2026-12-21 GitHub answers 404, so existing copies stay at commit 0323847 and are not re-cloned). No lesson, quiz, homework or rubric content is bundled: the repo's README states the teaching content is copyrighted by the textbook publisher (only its code is MIT). Slides marked 課本原題 are listed by title only, and textbook screenshots and `content/sources/` are never read. Since 2026-12-14 `classroom_kit.py skills` also reads the repo's `content/mastery/` skill maps (skill ids, lesson codes, prerequisites, tips) at run time; nothing from them is bundled either, and the teacher's own study links are not printed.
 
 ## Source URLs
 
@@ -181,8 +181,8 @@ name: math-concept-page
 description: "觸發：觀念教學頁（各科，數學可拖滑桿）、把單元做成互動網頁、不會的題目請你教、幾何或統計配圖、先備知識鏈。"
 metadata:
   short-description: "各科觀念做成一頁一重點的離線教學網頁、題型卡直接產生觀念頁、一題教學；數學另有可拖滑桿的繪圖、幾何與統計配圖"
-  version: "0.6.3"
-  last-updated: "2026-12-16"
+  version: "0.6.4"
+  last-updated: "2026-12-21"
 ---
 
 # 觀念教學頁（math-concept-page）
@@ -5386,7 +5386,7 @@ python3 scripts/content_repo.py notes --keyword 二次函數          # 觀念�
 
 ## 第二來源（選用）：math-classroom-kit
 
-`mathruffian-dot/math-classroom-kit` 是公開 repo，裡面有八上、九上的逐節上課教材。格式是 lesson JSON，和上面的教材 repo 不同，所以用另一支 `scripts/classroom_kit.py` 查。
+`mathruffian-dot/math-classroom-kit` 原本是公開 repo（2026-12-21 起 GitHub 回 404，可能已刪除或改成私有），裡面有八上、九上的逐節上課教材。格式是 lesson JSON，和上面的教材 repo 不同，所以用另一支 `scripts/classroom_kit.py` 查。
 
 - **涵蓋範圍**（2026-12-03 副本）：八上 1-1～1-3 乘法公式與多項式、2-1～2-3 平方根、根式與畢氏定理、3-1～3-2 因式分解、4-1～4-3 一元二次方程式、第 5 章統計資料處理；九上 1-1～1-4 比例與相似、2-1～2-2 圓、3-1～3-2 證明與三角形的心，共 20 個單元、84 堂（課號像 `g8-3-1a`；第 5 章沒有小節，課號是 `g8-5a`～`g8-5d`，用 `--section 5` 或 `--section 8-5` 查；舊的和的平方 `g8-sum-square` 也還在，算在 `--section 1-1`）。副本會隨上游增加，以 `lessons` 列出的為準；沒有的單元照常用上面的教材 repo。小節編號跨年級重複（八上 2-2 是根式、九上 2-2 是圓），`--section 2-2` 會兩冊混在一起並在最後提醒；要分開就加 `--grade 8` 或直接寫 `--section 8-2-2`。
 - **內容**：
@@ -5396,7 +5396,8 @@ python3 scripts/content_repo.py notes --keyword 二次函數          # 觀念�
   - 評分規準：先收投影片活動上的規準（出場券短答、沒有規準檔的小節只有這一份），再用 `content/written/` 的手寫題與拍照題規準檔覆蓋同一題；拍照題會印出規準管第幾小題。會考 0～3 分，附參考答案與常見錯誤。
   - 技能地圖（`skills`，上游 2026-12-07 為線上精熟評量新增的 `content/mastery`）：八上 2-2～4-1 共 20 個技能、九年級總複習 B1～B4 共 20 個技能（小節寫成 `B3-2` 這種冊別寫法），每個技能有課綱代碼、先備技能與一句口訣。技能的連結（`study_links`）指向上游老師自己的課堂網站，練功坊要登入，所以不輸出。共用副本的題庫同步 2026-12-14 起帶這個資料夾；從共用副本自動選到、但它還沒有（或資料夾是空的）時，改讀本機副本並在 stderr 說明；`--repo` 指定的副本沒有就結束碼 1。`--id`、`--code`、`--section` 都不分大小寫。型別不對的條目（代號或名稱不是文字、代碼或先備不是文字的 list）跳過並在 stderr 說明；把自己列成先備的那一條先備拿掉並提醒；課綱代碼裡有空字串只拿掉那一個值。兩個代號只差大小寫時兩筆都保留並提醒。`--id` 查得到但被 `--grade`、`--section`、`--code`、`--keyword` 濾掉時，訊息會說是哪個條件濾掉的。
   - 暖身（哪一個不一樣、估一估；上游 2026-12-02 起不再放進課堂，檔案還在，只當題目參考）、魔王戰題庫（每個單元一份，掛在單元最後一堂，用 `--section` 查最方便）（攻擊、防禦、大招、分析題；分析題有提示與理由）、步驟格鬥（起始式與每一步的規則和算式）；湊數挑戰只有完整 clone 才有，共用副本沒複製。
-- **位置**：找的順序和上面相同：`--repo` → `MATH_KIT_REPO` → 雲端共用副本（登錄表裡 `local_copy` 結尾是 `math-classroom-kit` 的 `project_copy`）→ 本機副本 `$AGENT_DATA_HOME/content-repos/math-classroom-kit`。有雲端共用副本的電腦不必 clone。沒有的話先跑 `python3 scripts/classroom_kit.py sync`，它會淺層 clone 到本機；之後也用 `sync` 做 fast-forward 更新。`path` 會印出用的是哪一份。
+- **位置**：找的順序和上面相同：`--repo` → `MATH_KIT_REPO` → 雲端共用副本（登錄表裡 `local_copy` 結尾是 `math-classroom-kit` 的 `project_copy`）→ 本機副本 `$AGENT_DATA_HOME/content-repos/math-classroom-kit`。有雲端共用副本的電腦不必 clone。`path` 會印出用的是哪一份。
+- **上游連不到時（2026-12-21 起）**：已經不能重新 clone，手上的雲端共用副本與本機副本都停在 `0323847`（2026-12-11），可能是僅存的副本，不要移走或刪除。兩支工具的 `sync` 結束碼一樣：0 已更新（或已 clone）；2 參數錯，或更新後副本裡沒有可用的教材資料夾；3 連不到上游或時間內沒回應（訊息有「could not be reached」，原有的副本不動，並寫出查詢實際讀哪一份；第一次 clone 逾時才可能留下不完整的資料夾，訊息會說）；4 目標是登錄表裡任何一份雲端共用副本（兩支工具的都算）、包含它的資料夾或它裡面的資料夾，或其他沒有 git 的副本：`sync` 拒絕、不在那裡寫任何東西，照訊息把它留在原處；1 其他情況：要手動處理（分岔、有未提交的修改、不在分支上或沒有追蹤分支、`.git` 不是這個資料夾自己的 repo、是 git repo 但不是教材副本、快轉做到一半逾時）、沒裝 git、目標是檔案或無關的資料夾、`content_repo.py` 第一次 clone 沒給網址（`classroom_kit.py` 有預設網址），或這次更新會刪掉超過 20 個、而且超過 5% 的檔（確定是上游真的刪了，再加 `--allow-deletions` 重跑）；被訊號中止時是 128 加訊號編號（先停掉 git）。`sync` 只寫教材的 git clone；沒有終端機時不跳終端機提示、ssh 不問密碼（呼叫端自己設的 askpass 程式照用），單次 fetch、merge 或 clone 最多 4 分鐘（`CONTENT_SYNC_GIT_TIMEOUT` 可改；三步加起來不超過每週排程給的 10 分鐘）。上游恢復後照舊用 `sync` 做 fast-forward 更新；沒有任何副本的電腦（例如公開版使用者）這組查詢就不能用，照常改用上面的教材 repo。
 
 ```bash
 python3 scripts/classroom_kit.py lessons --grade 8                 # 小節清單：標題、頁數、課本原題幾頁、有沒有作業與規準
@@ -8324,7 +8325,8 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/scripts/classroom_ki
 cat > "{{SYNC_ROOT}}/skills/math-concept-page/scripts/classroom_kit.py" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_SCRIPTS_CLASSROOM_KIT_PY_0EEE9DB3E2'
 #!/usr/bin/env python3
 """Look up the second, optional teaching-content source: a local read-only copy of
-the public `mathruffian-dot/math-classroom-kit` repo (lesson JSON, not chN.js).
+the `mathruffian-dot/math-classroom-kit` repo (lesson JSON, not chN.js). The repo was public until
+December 2026; from 2026-12-21 GitHub answers 404, so `sync` keeps whatever copy exists and says so.
 
 Only these folders are read:
   content/lessons/*.json   lesson slides: phase, title, body, bullets, step captions, activity prompt,
@@ -8353,7 +8355,19 @@ MIT), so use it as a local reference: do not copy it into a skill, LazyPack or a
 
 Subcommands
   path                                 print the repo path, its source and commit (exit 2 when missing)
-  sync [--remote URL]                  shallow-clone or fast-forward the local clone (never the shared copy)
+  sync [--remote URL]                  shallow-clone or fast-forward the local clone; the first clone uses
+           --remote, $MATH_KIT_REMOTE or the kit's GitHub URL.
+           Exit 0 updated (or cloned); 2 bad arguments, or the copy has no usable content folder afterwards;
+           3 the upstream could not be reached or did not answer in time (an existing copy is left as it was;
+             the message names the copy queries read); 4 the target is the shared copy, a folder holding it
+             or inside it, or another copy without git (refused, nothing written there); 1 anything else: a
+             manual fix (diverged, local changes, detached HEAD or no upstream branch, a .git that is not this
+             folder's own repository, a git repository that is not a content copy, a fast-forward cut off by
+             the timeout), git missing, the target is a file or an unrelated folder, an update
+             that would delete more than 20 files and more than 5% of them (rerun with --allow-deletions);
+             128 + n when a signal stopped it (git is stopped first). Only a git content clone is written.
+           Without a terminal git never shows a terminal prompt (an askpass program the caller set is used)
+           and ssh never asks; one fetch, merge or clone gets at most 240 s ($CONTENT_SYNC_GIT_TIMEOUT).
   lessons [--grade 8|9] [--section 3-1] [--keyword K]
   lesson <id> [--json]                 e.g. g8-3-1a
   quiz [--lesson ID] [--section S] [--keyword K] [--limit N] [--json]   (--json includes inline SVG figures)
@@ -8386,14 +8400,17 @@ Repo location, first match wins: --repo, $MATH_KIT_REPO, the shared copy named i
 private upstream registry ({{SYNC_ROOT}}/knowledge/upstream-watch.json, the content block
 whose local_copy ends in math-classroom-kit, field project_copy; a cloud-synced folder every
 computer can read), then the local clone $AGENT_DATA_HOME/content-repos/math-classroom-kit
-(rebuilt on any computer with `sync`).
+(built with `sync` while the upstream was reachable; when it is not, `sync` leaves the copy as is).
 """
 import argparse
 import json
 import os
 import re
+import shutil
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 DEFAULT_REMOTE = "https://github.com/mathruffian-dot/math-classroom-kit.git"
@@ -8420,9 +8437,12 @@ def shared_copy():
         data = json.loads(registry.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    for group in (data.get("groups") or {}).values():
-        for entry in group.get("repos", []):
-            content = entry.get("content") or {}
+    groups = data.get("groups") if isinstance(data, dict) else None
+    for group in groups.values() if isinstance(groups, dict) else []:
+        for entry in group.get("repos", []) if isinstance(group, dict) else []:
+            content = entry.get("content") if isinstance(entry, dict) else None
+            if not isinstance(content, dict):
+                continue
             if Path(str(content.get("local_copy", ""))).name == LOCAL_NAME and content.get("project_copy"):
                 raw = str(content["project_copy"]).replace("{{SYNC_ROOT}}", str(sync_root))
                 return Path(os.path.normpath(os.path.expanduser(raw)))
@@ -8530,8 +8550,14 @@ def lesson_file(repo: Path, lesson_id: str):
 def revision(repo: Path) -> str:
     """Commit of a git clone, or the source commit a shared copy recorded in MANIFEST.json."""
     if (repo / ".git").exists():
-        out = subprocess.run(["git", "-C", str(repo), "log", "-1", "--format=%h %cs"],
-                             capture_output=True, text=True).stdout.strip()
+        try:   # stay inside repo: a broken repo/.git must not report an enclosing repository's commit
+            out = subprocess.run(["git", "-C", str(repo), "log", "-1", "--format=%h %cs"], capture_output=True,
+                                 text=True, stdin=subprocess.DEVNULL, timeout=30,
+                                 env={**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+                                      "GIT_CEILING_DIRECTORIES": str(repo.resolve().parent)}
+                                 ).stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            out = ""
         return out or "unknown"
     try:
         commit = load(repo / "MANIFEST.json").get("source_commit", "")
@@ -8553,20 +8579,420 @@ def cmd_path(a):
     return report(*locate(a.repo))
 
 
+# --- sync helpers: identical in classroom_kit.py and content_repo.py (tests/test_sync_unreachable.py compares) ---
+UNREACHABLE = "deleted, made private, needs sign-in, or offline"
+EXIT_UNREACHABLE = 3     # the upstream could not be reached or did not answer in time; an existing copy is
+#                          left as it was (a first clone cut off by the timeout may leave part of a folder:
+#                          the message then says so)
+EXIT_NOT_A_CLONE = 4     # the target is the shared copy, a folder holding it or inside it, or another copy
+#                          without git: sync refuses and writes nothing there
+try:                     # seconds for one fetch, merge or clone: fetch + merge + probe stay under the 600 s
+    GIT_TIMEOUT = float(os.environ.get("CONTENT_SYNC_GIT_TIMEOUT") or 240)   # the weekly runner allows
+except ValueError:
+    GIT_TIMEOUT = 240.0
+if not 0 < GIT_TIMEOUT < float("inf"):   # 0, negative or nan would never time out (or always)
+    GIT_TIMEOUT = 240.0
+GIT_LOCAL_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                  "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_SHALLOW_FILE",
+                  "GIT_GRAFT_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE", "GIT_CONFIG",
+                  "GIT_NAMESPACE")
+PROBE_TIMEOUT = 60       # seconds for the ls-remote probe after a failure
+MASS_DELETE = (20, 0.05)  # an update deleting more than 20 files and more than 5 % of them waits for
+#                           --allow-deletions: the copies may be the only ones left
+
+
+class StopSync(BaseException):
+    """Raised by the signal handler while git runs, so git is stopped before sync leaves."""
+
+
+def interactive() -> bool:
+    """True when someone at a terminal can answer a git credential prompt."""
+    return bool(sys.stdin) and sys.stdin.isatty()
+
+
+def require_git() -> None:
+    """Exit 1 when git is not installed: that is not an unreachable upstream."""
+    if not shutil.which("git"):
+        sys.exit("SYNC failed: git is not installed or not on PATH; nothing was changed")
+
+
+def clean_env() -> dict:
+    """The caller's environment without the variables that point git at a particular repository
+    (GIT_DIR and friends): sync always names its repository itself."""
+    env = dict(os.environ)
+    for key in GIT_LOCAL_VARS:
+        env.pop(key, None)
+    return env
+
+
+def local_env(repo: Path) -> dict:
+    """Environment for git inside repo: no GIT_DIR and friends, and git never looks above repo for a
+    repository, so an unusable repo/.git cannot make it work on an enclosing repository (the shared copy
+    sits inside a project repo)."""
+    env = clean_env()
+    env["GIT_CEILING_DIRECTORIES"] = str(Path(repo).resolve().parent)
+    return env
+
+
+def git_output(repo, *args) -> str:
+    """Trimmed stdout of a local git query ('' when it fails); repo None runs from / (outside any repository,
+    so only the user's and the system's git config count)."""
+    cmd = ["git", *(["-C", str(repo)] if repo is not None else []), *args]
+    try:
+        done = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=30,
+                              env=local_env(repo) if repo is not None else clean_env(),
+                              cwd=None if repo is not None else os.path.abspath(os.sep))
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def git_env(probe: bool = False, repo: Path = None) -> dict:
+    """Environment for git in sync.
+
+    Always: a transfer slower than 1 KB/s for 60 s is dropped (values the caller set are kept); with repo,
+    git stays inside repo (local_env). Without a terminal: no terminal prompt (GIT_TERMINAL_PROMPT=0,
+    GCM_INTERACTIVE=never, unless the caller set them) and ssh never asks (BatchMode); an askpass program
+    the caller set is still used, for at most GIT_TIMEOUT. The probe: no prompt, askpass or ssh question at
+    all, whatever the caller set."""
+    env = local_env(repo) if repo is not None else clean_env()
+    env.setdefault("GIT_HTTP_LOW_SPEED_LIMIT", "1000")
+    env.setdefault("GIT_HTTP_LOW_SPEED_TIME", "60")
+    if probe:
+        env.update({"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never",
+                    "GIT_ASKPASS": shutil.which("true") or "true", "SSH_ASKPASS_REQUIRE": "never"})
+    elif not interactive():
+        env.setdefault("GIT_TERMINAL_PROMPT", "0")
+        env.setdefault("GCM_INTERACTIVE", "never")
+    if (probe or not interactive()) and not env.get("GIT_SSH"):   # GIT_SSH names a program: leave it
+        base = env.get("GIT_SSH_COMMAND") or git_output(repo, "config", "--get", "core.sshCommand") or "ssh"
+        env["GIT_SSH_COMMAND"] = f"{base} -o BatchMode=yes"
+    return env
+
+
+def ps_table() -> dict:
+    """pid -> (parent pid, command) for every process, from ps; {} when ps fails."""
+    try:
+        out = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,comm="], capture_output=True, text=True,
+                             timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    table = {}
+    for line in out.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+            table[int(parts[0])] = (int(parts[1]), parts[2])
+    return table
+
+
+def process_tree(pid: int) -> dict:
+    """pid -> command for pid and every process below it."""
+    table = ps_table()
+    found, todo = {}, [pid]
+    while todo:
+        current = todo.pop()
+        if current in table and current not in found:
+            found[current] = table[current][1]
+            todo.extend(child for child, (parent, _) in table.items() if parent == current)
+    return found or {pid: ""}
+
+
+def stop_git(proc, alone: bool, seen: dict = None) -> None:
+    """SIGTERM to git and everything it started (git then removes a half-made clone and its lock files),
+    SIGKILL 5 s later to whatever is left. Without a terminal git leads its own process group. At a terminal
+    it shares ours (it may need the terminal): its processes are the ones seen while it ran plus those found
+    now, and get SIGKILL only while their command is unchanged; git itself always gets it. Further SIGTERM,
+    SIGHUP and Ctrl-C are ignored until this is done."""
+    saved = {}
+    for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        try:
+            saved[sig] = signal.signal(sig, signal.SIG_IGN)
+        except (ValueError, OSError):
+            pass
+    try:
+        tree = {} if alone else {**(seen or {}), **process_tree(proc.pid)}
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            if alone:
+                try:
+                    os.killpg(proc.pid, sig)
+                except OSError:
+                    pass
+            else:
+                if sig == signal.SIGKILL:
+                    tree.update(process_tree(proc.pid))   # children git started while stopping
+                now = ps_table() if sig == signal.SIGKILL else {}
+                for pid, name in tree.items():
+                    if sig == signal.SIGKILL and pid != proc.pid and not (pid in now and (not name or now[pid][1] == name)):
+                        continue
+                    if pid == proc.pid and proc.poll() is not None:
+                        continue
+                    try:
+                        os.kill(pid, sig)
+                    except OSError:
+                        pass
+            if sig == signal.SIGTERM:
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    pass
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+    finally:
+        for sig, handler in saved.items():
+            signal.signal(sig, handler)
+
+
+def run_git(args: list, env: dict, timeout: float, quiet: bool = False, alone: bool = None):
+    """Exit code of `git args`, or None when it ran past timeout.
+
+    alone (default: no terminal) runs git in its own process group with no stdin; the probe always does,
+    so nothing it starts can ask at the terminal. git and everything it started are stopped on a timeout,
+    and also when sync itself gets SIGTERM, SIGHUP or Ctrl-C (then StopSync or KeyboardInterrupt goes on
+    up). A signal the caller set to be ignored stays ignored."""
+    alone = (not interactive()) if alone is None else alone
+    out = subprocess.DEVNULL if quiet else None
+
+    def on_signal(signum, _frame):
+        for again in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):   # a second signal must not cut
+            try:                                                         # the stopping short
+                signal.signal(again, signal.SIG_IGN)
+            except (ValueError, OSError):
+                pass
+        if signum == signal.SIGINT:
+            raise KeyboardInterrupt
+        raise StopSync(signum)
+
+    previous = {}                     # installed before git starts, so no signal finds git unattended
+    for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        try:
+            if signal.getsignal(sig) is not signal.SIG_IGN:
+                previous[sig] = signal.signal(sig, on_signal)
+        except (ValueError, OSError):
+            pass                      # not the main thread: the caller handles signals
+    try:
+        proc = subprocess.Popen(["git", *args], env=env, stdout=out, stderr=out,
+                                stdin=subprocess.DEVNULL if alone else None, start_new_session=alone,
+                                cwd=None if args[:1] == ["-C"] else os.path.abspath(os.sep))
+    except OSError as error:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+        sys.exit(f"SYNC failed: could not start git ({error}); nothing was changed")
+    seen = {}
+    deadline = time.monotonic() + timeout
+    try:
+        while True:
+            try:
+                return proc.wait(timeout=max(0.0, deadline - time.monotonic()) if alone else 0.5)
+            except subprocess.TimeoutExpired:
+                if not alone:
+                    seen.update(process_tree(proc.pid))
+                if time.monotonic() >= deadline:
+                    stop_git(proc, alone, seen)
+                    return None
+    except BaseException:
+        stop_git(proc, alone, seen)
+        raise
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+
+
+def tracked_remote(repo: Path) -> str:
+    """Remote the current branch pulls from ('' when HEAD is detached or the branch has no upstream)."""
+    branch = git_output(repo, "symbolic-ref", "--short", "-q", "HEAD")
+    return git_output(repo, "config", "--get", f"branch.{branch}.remote") if branch else ""
+
+
+def remote_reachable(target: str, repo: Path = None) -> bool:
+    """True when `git ls-remote target` answers within PROBE_TIMEOUT, never asking anything.
+
+    target is a remote name of the clone at repo, or a URL when repo is None."""
+    args = (["-C", str(repo)] if repo is not None else []) + ["ls-remote", "-q", target]
+    return run_git(args, git_env(probe=True, repo=repo), PROBE_TIMEOUT, quiet=True, alone=True) == 0
+
+
+def same_path(a: Path, b: Path) -> bool:
+    """The same folder or file on disk (case and symlinks do not matter); False when either is missing."""
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
+def overlaps(target: Path, shared: Path) -> bool:
+    """target is shared, holds it, or lies inside it. Checked on disk (case and symlinks do not matter,
+    `..` after a symlink is resolved the way the system does); when either is missing, by the resolved
+    paths compared without case."""
+    target, shared = Path(os.path.realpath(target)), Path(os.path.realpath(shared))
+    if any(same_path(up, shared) for up in (target, *target.parents)):
+        return True
+    if target.exists() and any(same_path(up, target) for up in (shared, *shared.parents)):
+        return True
+    a, b = str(target).casefold().rstrip(os.sep), str(shared).casefold().rstrip(os.sep)
+    return a == b or a.startswith(b + os.sep) or b.startswith(a + os.sep)
+
+
+def registered_copies() -> list:
+    """Every shared copy (content.project_copy) in the private upstream registry, for any tool."""
+    sync_root = Path(__file__).resolve().parents[3]
+    registry = Path(os.environ.get("UPSTREAM_WATCH_STATE") or sync_root / "knowledge" / "upstream-watch.json")
+    try:
+        data = json.loads(registry.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    found = []
+    for group in (data.get("groups") or {}).values() if isinstance(data, dict) else []:
+        for entry in group.get("repos", []) if isinstance(group, dict) else []:
+            content = entry.get("content") if isinstance(entry, dict) else None
+            if isinstance(content, dict) and content.get("project_copy"):
+                raw = str(content["project_copy"]).replace("{{SYNC_ROOT}}", str(sync_root))
+                found.append(Path(os.path.normpath(os.path.expanduser(raw))))
+    return found
+
+
+def repo_state(repo: Path) -> str:
+    """'none' (no .git), 'clone' (repo is the top of its own git repository) or 'broken'."""
+    if not (repo / ".git").exists():
+        return "none"
+    top = git_output(repo, "rev-parse", "--show-toplevel")
+    return "clone" if top and same_path(Path(top), repo) else "broken"
+
+
+def refuse_copy(repo: Path, what: str) -> None:
+    print(f"SYNC refused: {repo} is {what}. sync never updates it and changed nothing; leave it where it "
+          f"is. sync only writes a git clone (default {default_repo()}).", file=sys.stderr)
+    sys.exit(EXIT_NOT_A_CLONE)
+
+
+def check_target(repo: Path) -> str:
+    """repo's state when sync may write there ('clone' or 'none'); exits for anything else."""
+    for shared in [c for c in (shared_copy(),) if c is not None] + registered_copies():
+        if overlaps(repo, shared):
+            refuse_copy(repo, f"a shared copy named in the upstream registry, a folder holding it or a folder "
+                        f"inside it ({shared})")
+    state = repo_state(repo)
+    if state == "clone":
+        if not (repo / MARKER).is_dir():
+            sys.exit(f"SYNC refused: {repo} is a git repository but not a copy of the teaching content (it has "
+                     f"no {MARKER}); nothing was changed. Pass the content clone with --repo; if this is a clone "
+                     "that was cut off half way, move it aside by hand and sync again")
+        return state
+    if state == "broken":
+        sys.exit(f"SYNC refused: {repo}/.git is not a usable repository of this folder; nothing was "
+                 "changed. Repair it by hand")
+    if not repo.exists():
+        return state
+    if not repo.is_dir():
+        sys.exit(f"SYNC refused: {repo} is a file, not a folder; pass a folder with --repo")
+    if (repo / MARKER).is_dir() or (repo / "MANIFEST.json").is_file():
+        refuse_copy(repo, "a copy without git (the shared copy is one)")
+    if any(repo.iterdir()):
+        sys.exit(f"SYNC refused: {repo} is not empty and not a git clone; sync only writes a git clone, "
+                 "so pass another --repo")
+    return state
+
+
+def reading_note(arg) -> str:
+    """Which copy the query commands read right now, for the sync messages."""
+    where, source = locate(arg)
+    if not (where / MARKER).is_dir():
+        return f"Queries have no usable copy (looked at {where}, source={source})."
+    return f"Queries read {where} (source={source}, {revision(where)})."
+
+
+def unreachable(what: str, arg, changed: str = "Nothing was changed.", timed_out: bool = False) -> None:
+    """Exit EXIT_UNREACHABLE with a message saying what changed and which copy queries read."""
+    why = (f"no answer within {GIT_TIMEOUT:g} s: slow network, offline"
+           + (", or a sign-in prompt at the terminal went unanswered" if interactive() else "")
+           if timed_out else UNREACHABLE)
+    print(f"SYNC failed: {what} could not be reached ({why}). {changed} {reading_note(arg)} Do not move or "
+          "delete any copy: if the upstream is gone they may be the only ones.", file=sys.stderr)
+    sys.exit(EXIT_UNREACHABLE)
+
+
+def pull(repo: Path, arg, remote_flag, allow_deletions: bool = False) -> None:
+    """Fast-forward the clone at repo (fetch, look at what it would delete, merge); exit on any failure."""
+    remote = tracked_remote(repo)
+    if not remote:
+        sys.exit(f"SYNC failed: {repo} is not on a branch that tracks a remote (detached HEAD or no "
+                 "upstream branch); resolve it by hand, nothing was changed")
+    if remote_flag:
+        url = git_output(repo, "remote", "get-url", remote)
+        if url != remote_flag:
+            print(f"WARN --remote is only used for a first clone; {repo} pulls from {url or remote}",
+                  file=sys.stderr)
+    code = run_git(["-C", str(repo), "fetch", "-q", remote], git_env(repo=repo), GIT_TIMEOUT)
+    if code is None:
+        unreachable(f"the upstream of {repo} (still at {revision(repo)})", arg, timed_out=True)
+    if code != 0:
+        if not remote_reachable(remote, repo):
+            unreachable(f"the upstream of {repo} (still at {revision(repo)})", arg)
+        sys.exit("SYNC failed: git fetch did not succeed although the upstream answers; resolve it by hand, "
+                 "nothing was changed")
+    gone = [name for name in git_output(repo, "diff", "--diff-filter=D", "--name-only", "HEAD", "@{u}")
+            .splitlines() if name]
+    total = len(git_output(repo, "ls-files").splitlines()) or 1
+    if len(gone) > MASS_DELETE[0] and len(gone) / total > MASS_DELETE[1] and not allow_deletions:
+        sys.exit(f"SYNC stopped: the update would delete {len(gone)} of {total} files (for example "
+                 f"{gone[0]}); nothing was changed. If the upstream really removed them, run sync again "
+                 "with --allow-deletions")
+    code = run_git(["-C", str(repo), "merge", "--ff-only", "-q", "@{u}"], git_env(repo=repo), GIT_TIMEOUT)
+    if code is None:
+        sys.exit(f"SYNC failed: the fast-forward of {repo} did not finish within {GIT_TIMEOUT:g} s and was "
+                 "stopped; the clone may be half updated, check it with git status before using it")
+    if code != 0:
+        sys.exit("SYNC failed: the clone cannot be fast-forwarded (diverged or local changes); resolve it "
+                 "by hand, nothing was deleted")
+
+
+def clone(remote: str, repo: Path, arg) -> None:
+    """Shallow-clone remote into repo; exit on any failure."""
+    if remote.startswith("-"):
+        sys.exit(f"SYNC refused: the remote {remote!r} looks like an option; give a URL or a path")
+    repo.parent.mkdir(parents=True, exist_ok=True)
+    code = run_git(["clone", "-q", "--depth", "1", "--", remote, os.path.abspath(repo)], git_env(), GIT_TIMEOUT)
+    if code == 0:
+        return
+    left = repo.is_dir() and any(repo.iterdir())
+    note = f"The clone did not finish; check {repo}, part of it may be left." if left else "Nothing was cloned."
+    if code is None:
+        unreachable(remote, arg, note, timed_out=True)
+    if not remote_reachable(remote):
+        unreachable(remote, arg, note)
+    sys.exit(f"SYNC failed: git clone did not succeed although {remote} answers. {note}")
+
+
+def run_sync(work) -> None:
+    """Run work() (the sync steps); a signal or Ctrl-C that stopped git ends sync with 128 + its number."""
+    try:
+        work()
+    except StopSync as stop:
+        print(f"SYNC stopped by signal {stop.args[0]}; git was stopped first. If it was fetching or merging, "
+              "check the clone with git status before using it", file=sys.stderr)
+        sys.exit(128 + stop.args[0])
+    except KeyboardInterrupt:
+        print("SYNC stopped (Ctrl-C); git was stopped first. If it was fetching or merging, check the clone "
+              "with git status before using it", file=sys.stderr)
+        sys.exit(130)
+# --- end of sync helpers ---
+
+
 def cmd_sync(a):
-    # sync only ever writes the local clone (or an explicit --repo / env path), never the shared copy
+    # sync writes only a git clone: the local one, or an explicit --repo / $MATH_KIT_REPO path.
+    # The shared copy and any other copy without git are refused with exit 4 and never touched.
     explicit = a.repo or os.environ.get("MATH_KIT_REPO")
     repo = Path(explicit).expanduser() if explicit else default_repo()
-    if (repo / ".git").is_dir():
-        if subprocess.run(["git", "-C", str(repo), "pull", "--ff-only", "-q"]).returncode:
-            sys.exit("SYNC failed: git pull --ff-only did not succeed; resolve it by hand, nothing was deleted")
-    else:
-        if repo.exists() and any(repo.iterdir()):
-            sys.exit(f"SYNC refused: {repo} exists and is not a git clone; move it away first")
-        repo.parent.mkdir(parents=True, exist_ok=True)
-        remote = a.remote or os.environ.get("MATH_KIT_REMOTE") or DEFAULT_REMOTE
-        if subprocess.run(["git", "clone", "-q", "--depth", "1", remote, str(repo)]).returncode:
-            sys.exit("SYNC failed: git clone did not succeed")
+
+    def work():
+        require_git()
+        if check_target(repo) == "clone":
+            pull(repo, a.repo, a.remote, a.allow_deletions)
+        else:
+            clone(a.remote or os.environ.get("MATH_KIT_REMOTE") or DEFAULT_REMOTE, repo, a.repo)
+
+    run_sync(work)
     return report(repo, "arg" if a.repo else "env" if explicit else "local")
 
 
@@ -9203,6 +9629,8 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("path")
     s = sub.add_parser("sync"); s.add_argument("--remote")
+    s.add_argument("--allow-deletions", action="store_true",
+                   help="apply an update that deletes more than 20 files and more than 5%% of them")
     s = sub.add_parser("lessons"); s.add_argument("--grade"); s.add_argument("--section"); s.add_argument("--keyword")
     s = sub.add_parser("lesson"); s.add_argument("id"); s.add_argument("--json", action="store_true")
     for name in ("quiz", "homework", "raids", "duels"):
@@ -9255,7 +9683,20 @@ The repo follows the layout of a 國中數學 review/quiz project:
 
 Subcommands
   path                      print the repo path and which source it came from (exit 2 when missing)
-  sync                      shallow-clone or fast-forward the local clone (never touches the shared copy)
+  sync [--remote URL]       shallow-clone or fast-forward the local clone; the first clone needs --remote
+           or $MATH_CONTENT_REMOTE.
+           Exit 0 updated (or cloned); 2 bad arguments, or the copy has no usable content folder afterwards;
+           3 the upstream could not be reached or did not answer in time (an existing copy is left as it was;
+             the message names the copy queries read); 4 the target is the shared copy, a folder holding it
+             or inside it, or another copy without git (refused, nothing written there); 1 anything else: a
+             manual fix (diverged, local changes, detached HEAD or no upstream branch, a .git that is not this
+             folder's own repository, a git repository that is not a content copy, a fast-forward cut off by
+             the timeout), git missing, the target is a file or an unrelated folder, no --remote for a first
+             clone, an update
+             that would delete more than 20 files and more than 5% of them (rerun with --allow-deletions);
+             128 + n when a signal stopped it (git is stopped first). Only a git content clone is written.
+           Without a terminal git never shows a terminal prompt (an askpass program the caller set is used)
+           and ssh never asks; one fetch, merge or clone gets at most 240 s ($CONTENT_SYNC_GIT_TIMEOUT).
   books                     list B1-B6 chapters and which review-deck folder holds each book
   curriculum [--code X]     show curriculum codes (學習內容 / 學習表現)
   prereq --code A-8-7 [--depth 3] [--json]      prerequisite chain for one 學習內容 code; links that the
@@ -9292,7 +9733,7 @@ Repo location, first match wins: --repo, $MATH_CONTENT_REPO, the shared copy nam
 the private upstream registry ({{SYNC_ROOT}}/knowledge/upstream-watch.json, the content
 block whose local_copy ends in math_teaching_slides, field project_copy; a cloud-synced
 folder every computer can read), then the local clone
-$AGENT_DATA_HOME/content-repos/math_teaching_slides (rebuilt on any computer with `sync`).
+$AGENT_DATA_HOME/content-repos/math_teaching_slides (built with `sync` while the upstream is reachable).
 Never read student answers, archived papers, grades or config files from the repo.
 """
 import argparse
@@ -9300,8 +9741,10 @@ import glob
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 DEFAULT_REMOTE_ENV = "MATH_CONTENT_REMOTE"  # optional git URL used by `sync`
@@ -9332,9 +9775,12 @@ def shared_copy():
         data = json.loads(registry.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    for group in (data.get("groups") or {}).values():
-        for entry in group.get("repos", []):
-            content = entry.get("content") or {}
+    groups = data.get("groups") if isinstance(data, dict) else None
+    for group in groups.values() if isinstance(groups, dict) else []:
+        for entry in group.get("repos", []) if isinstance(group, dict) else []:
+            content = entry.get("content") if isinstance(entry, dict) else None
+            if not isinstance(content, dict):
+                continue
             if Path(str(content.get("local_copy", ""))).name == LOCAL_NAME and content.get("project_copy"):
                 raw = str(content["project_copy"]).replace("{{SYNC_ROOT}}", str(sync_root))
                 return Path(os.path.normpath(os.path.expanduser(raw)))
@@ -9373,8 +9819,14 @@ def load_json(p: Path):
 def revision(repo: Path) -> str:
     """Commit of a git clone, or the source commit a shared copy recorded in MANIFEST.json."""
     if (repo / ".git").exists():
-        out = subprocess.run(["git", "-C", str(repo), "log", "-1", "--format=%h %cs"],
-                             capture_output=True, text=True).stdout.strip()
+        try:   # stay inside repo: a broken repo/.git must not report an enclosing repository's commit
+            out = subprocess.run(["git", "-C", str(repo), "log", "-1", "--format=%h %cs"], capture_output=True,
+                                 text=True, stdin=subprocess.DEVNULL, timeout=30,
+                                 env={**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+                                      "GIT_CEILING_DIRECTORIES": str(repo.resolve().parent)}
+                                 ).stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            out = ""
         return out or "unknown"
     try:
         commit = load_json(repo / "MANIFEST.json").get("source_commit", "")
@@ -9396,24 +9848,423 @@ def cmd_path(a):
     return report(*locate(a.repo))
 
 
+# --- sync helpers: identical in classroom_kit.py and content_repo.py (tests/test_sync_unreachable.py compares) ---
+UNREACHABLE = "deleted, made private, needs sign-in, or offline"
+EXIT_UNREACHABLE = 3     # the upstream could not be reached or did not answer in time; an existing copy is
+#                          left as it was (a first clone cut off by the timeout may leave part of a folder:
+#                          the message then says so)
+EXIT_NOT_A_CLONE = 4     # the target is the shared copy, a folder holding it or inside it, or another copy
+#                          without git: sync refuses and writes nothing there
+try:                     # seconds for one fetch, merge or clone: fetch + merge + probe stay under the 600 s
+    GIT_TIMEOUT = float(os.environ.get("CONTENT_SYNC_GIT_TIMEOUT") or 240)   # the weekly runner allows
+except ValueError:
+    GIT_TIMEOUT = 240.0
+if not 0 < GIT_TIMEOUT < float("inf"):   # 0, negative or nan would never time out (or always)
+    GIT_TIMEOUT = 240.0
+GIT_LOCAL_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                  "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_SHALLOW_FILE",
+                  "GIT_GRAFT_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE", "GIT_CONFIG",
+                  "GIT_NAMESPACE")
+PROBE_TIMEOUT = 60       # seconds for the ls-remote probe after a failure
+MASS_DELETE = (20, 0.05)  # an update deleting more than 20 files and more than 5 % of them waits for
+#                           --allow-deletions: the copies may be the only ones left
+
+
+class StopSync(BaseException):
+    """Raised by the signal handler while git runs, so git is stopped before sync leaves."""
+
+
+def interactive() -> bool:
+    """True when someone at a terminal can answer a git credential prompt."""
+    return bool(sys.stdin) and sys.stdin.isatty()
+
+
+def require_git() -> None:
+    """Exit 1 when git is not installed: that is not an unreachable upstream."""
+    if not shutil.which("git"):
+        sys.exit("SYNC failed: git is not installed or not on PATH; nothing was changed")
+
+
+def clean_env() -> dict:
+    """The caller's environment without the variables that point git at a particular repository
+    (GIT_DIR and friends): sync always names its repository itself."""
+    env = dict(os.environ)
+    for key in GIT_LOCAL_VARS:
+        env.pop(key, None)
+    return env
+
+
+def local_env(repo: Path) -> dict:
+    """Environment for git inside repo: no GIT_DIR and friends, and git never looks above repo for a
+    repository, so an unusable repo/.git cannot make it work on an enclosing repository (the shared copy
+    sits inside a project repo)."""
+    env = clean_env()
+    env["GIT_CEILING_DIRECTORIES"] = str(Path(repo).resolve().parent)
+    return env
+
+
+def git_output(repo, *args) -> str:
+    """Trimmed stdout of a local git query ('' when it fails); repo None runs from / (outside any repository,
+    so only the user's and the system's git config count)."""
+    cmd = ["git", *(["-C", str(repo)] if repo is not None else []), *args]
+    try:
+        done = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=30,
+                              env=local_env(repo) if repo is not None else clean_env(),
+                              cwd=None if repo is not None else os.path.abspath(os.sep))
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def git_env(probe: bool = False, repo: Path = None) -> dict:
+    """Environment for git in sync.
+
+    Always: a transfer slower than 1 KB/s for 60 s is dropped (values the caller set are kept); with repo,
+    git stays inside repo (local_env). Without a terminal: no terminal prompt (GIT_TERMINAL_PROMPT=0,
+    GCM_INTERACTIVE=never, unless the caller set them) and ssh never asks (BatchMode); an askpass program
+    the caller set is still used, for at most GIT_TIMEOUT. The probe: no prompt, askpass or ssh question at
+    all, whatever the caller set."""
+    env = local_env(repo) if repo is not None else clean_env()
+    env.setdefault("GIT_HTTP_LOW_SPEED_LIMIT", "1000")
+    env.setdefault("GIT_HTTP_LOW_SPEED_TIME", "60")
+    if probe:
+        env.update({"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never",
+                    "GIT_ASKPASS": shutil.which("true") or "true", "SSH_ASKPASS_REQUIRE": "never"})
+    elif not interactive():
+        env.setdefault("GIT_TERMINAL_PROMPT", "0")
+        env.setdefault("GCM_INTERACTIVE", "never")
+    if (probe or not interactive()) and not env.get("GIT_SSH"):   # GIT_SSH names a program: leave it
+        base = env.get("GIT_SSH_COMMAND") or git_output(repo, "config", "--get", "core.sshCommand") or "ssh"
+        env["GIT_SSH_COMMAND"] = f"{base} -o BatchMode=yes"
+    return env
+
+
+def ps_table() -> dict:
+    """pid -> (parent pid, command) for every process, from ps; {} when ps fails."""
+    try:
+        out = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,comm="], capture_output=True, text=True,
+                             timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    table = {}
+    for line in out.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+            table[int(parts[0])] = (int(parts[1]), parts[2])
+    return table
+
+
+def process_tree(pid: int) -> dict:
+    """pid -> command for pid and every process below it."""
+    table = ps_table()
+    found, todo = {}, [pid]
+    while todo:
+        current = todo.pop()
+        if current in table and current not in found:
+            found[current] = table[current][1]
+            todo.extend(child for child, (parent, _) in table.items() if parent == current)
+    return found or {pid: ""}
+
+
+def stop_git(proc, alone: bool, seen: dict = None) -> None:
+    """SIGTERM to git and everything it started (git then removes a half-made clone and its lock files),
+    SIGKILL 5 s later to whatever is left. Without a terminal git leads its own process group. At a terminal
+    it shares ours (it may need the terminal): its processes are the ones seen while it ran plus those found
+    now, and get SIGKILL only while their command is unchanged; git itself always gets it. Further SIGTERM,
+    SIGHUP and Ctrl-C are ignored until this is done."""
+    saved = {}
+    for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        try:
+            saved[sig] = signal.signal(sig, signal.SIG_IGN)
+        except (ValueError, OSError):
+            pass
+    try:
+        tree = {} if alone else {**(seen or {}), **process_tree(proc.pid)}
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            if alone:
+                try:
+                    os.killpg(proc.pid, sig)
+                except OSError:
+                    pass
+            else:
+                if sig == signal.SIGKILL:
+                    tree.update(process_tree(proc.pid))   # children git started while stopping
+                now = ps_table() if sig == signal.SIGKILL else {}
+                for pid, name in tree.items():
+                    if sig == signal.SIGKILL and pid != proc.pid and not (pid in now and (not name or now[pid][1] == name)):
+                        continue
+                    if pid == proc.pid and proc.poll() is not None:
+                        continue
+                    try:
+                        os.kill(pid, sig)
+                    except OSError:
+                        pass
+            if sig == signal.SIGTERM:
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    pass
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+    finally:
+        for sig, handler in saved.items():
+            signal.signal(sig, handler)
+
+
+def run_git(args: list, env: dict, timeout: float, quiet: bool = False, alone: bool = None):
+    """Exit code of `git args`, or None when it ran past timeout.
+
+    alone (default: no terminal) runs git in its own process group with no stdin; the probe always does,
+    so nothing it starts can ask at the terminal. git and everything it started are stopped on a timeout,
+    and also when sync itself gets SIGTERM, SIGHUP or Ctrl-C (then StopSync or KeyboardInterrupt goes on
+    up). A signal the caller set to be ignored stays ignored."""
+    alone = (not interactive()) if alone is None else alone
+    out = subprocess.DEVNULL if quiet else None
+
+    def on_signal(signum, _frame):
+        for again in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):   # a second signal must not cut
+            try:                                                         # the stopping short
+                signal.signal(again, signal.SIG_IGN)
+            except (ValueError, OSError):
+                pass
+        if signum == signal.SIGINT:
+            raise KeyboardInterrupt
+        raise StopSync(signum)
+
+    previous = {}                     # installed before git starts, so no signal finds git unattended
+    for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        try:
+            if signal.getsignal(sig) is not signal.SIG_IGN:
+                previous[sig] = signal.signal(sig, on_signal)
+        except (ValueError, OSError):
+            pass                      # not the main thread: the caller handles signals
+    try:
+        proc = subprocess.Popen(["git", *args], env=env, stdout=out, stderr=out,
+                                stdin=subprocess.DEVNULL if alone else None, start_new_session=alone,
+                                cwd=None if args[:1] == ["-C"] else os.path.abspath(os.sep))
+    except OSError as error:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+        sys.exit(f"SYNC failed: could not start git ({error}); nothing was changed")
+    seen = {}
+    deadline = time.monotonic() + timeout
+    try:
+        while True:
+            try:
+                return proc.wait(timeout=max(0.0, deadline - time.monotonic()) if alone else 0.5)
+            except subprocess.TimeoutExpired:
+                if not alone:
+                    seen.update(process_tree(proc.pid))
+                if time.monotonic() >= deadline:
+                    stop_git(proc, alone, seen)
+                    return None
+    except BaseException:
+        stop_git(proc, alone, seen)
+        raise
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+
+
+def tracked_remote(repo: Path) -> str:
+    """Remote the current branch pulls from ('' when HEAD is detached or the branch has no upstream)."""
+    branch = git_output(repo, "symbolic-ref", "--short", "-q", "HEAD")
+    return git_output(repo, "config", "--get", f"branch.{branch}.remote") if branch else ""
+
+
+def remote_reachable(target: str, repo: Path = None) -> bool:
+    """True when `git ls-remote target` answers within PROBE_TIMEOUT, never asking anything.
+
+    target is a remote name of the clone at repo, or a URL when repo is None."""
+    args = (["-C", str(repo)] if repo is not None else []) + ["ls-remote", "-q", target]
+    return run_git(args, git_env(probe=True, repo=repo), PROBE_TIMEOUT, quiet=True, alone=True) == 0
+
+
+def same_path(a: Path, b: Path) -> bool:
+    """The same folder or file on disk (case and symlinks do not matter); False when either is missing."""
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
+def overlaps(target: Path, shared: Path) -> bool:
+    """target is shared, holds it, or lies inside it. Checked on disk (case and symlinks do not matter,
+    `..` after a symlink is resolved the way the system does); when either is missing, by the resolved
+    paths compared without case."""
+    target, shared = Path(os.path.realpath(target)), Path(os.path.realpath(shared))
+    if any(same_path(up, shared) for up in (target, *target.parents)):
+        return True
+    if target.exists() and any(same_path(up, target) for up in (shared, *shared.parents)):
+        return True
+    a, b = str(target).casefold().rstrip(os.sep), str(shared).casefold().rstrip(os.sep)
+    return a == b or a.startswith(b + os.sep) or b.startswith(a + os.sep)
+
+
+def registered_copies() -> list:
+    """Every shared copy (content.project_copy) in the private upstream registry, for any tool."""
+    sync_root = Path(__file__).resolve().parents[3]
+    registry = Path(os.environ.get("UPSTREAM_WATCH_STATE") or sync_root / "knowledge" / "upstream-watch.json")
+    try:
+        data = json.loads(registry.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    found = []
+    for group in (data.get("groups") or {}).values() if isinstance(data, dict) else []:
+        for entry in group.get("repos", []) if isinstance(group, dict) else []:
+            content = entry.get("content") if isinstance(entry, dict) else None
+            if isinstance(content, dict) and content.get("project_copy"):
+                raw = str(content["project_copy"]).replace("{{SYNC_ROOT}}", str(sync_root))
+                found.append(Path(os.path.normpath(os.path.expanduser(raw))))
+    return found
+
+
+def repo_state(repo: Path) -> str:
+    """'none' (no .git), 'clone' (repo is the top of its own git repository) or 'broken'."""
+    if not (repo / ".git").exists():
+        return "none"
+    top = git_output(repo, "rev-parse", "--show-toplevel")
+    return "clone" if top and same_path(Path(top), repo) else "broken"
+
+
+def refuse_copy(repo: Path, what: str) -> None:
+    print(f"SYNC refused: {repo} is {what}. sync never updates it and changed nothing; leave it where it "
+          f"is. sync only writes a git clone (default {default_repo()}).", file=sys.stderr)
+    sys.exit(EXIT_NOT_A_CLONE)
+
+
+def check_target(repo: Path) -> str:
+    """repo's state when sync may write there ('clone' or 'none'); exits for anything else."""
+    for shared in [c for c in (shared_copy(),) if c is not None] + registered_copies():
+        if overlaps(repo, shared):
+            refuse_copy(repo, f"a shared copy named in the upstream registry, a folder holding it or a folder "
+                        f"inside it ({shared})")
+    state = repo_state(repo)
+    if state == "clone":
+        if not (repo / MARKER).is_dir():
+            sys.exit(f"SYNC refused: {repo} is a git repository but not a copy of the teaching content (it has "
+                     f"no {MARKER}); nothing was changed. Pass the content clone with --repo; if this is a clone "
+                     "that was cut off half way, move it aside by hand and sync again")
+        return state
+    if state == "broken":
+        sys.exit(f"SYNC refused: {repo}/.git is not a usable repository of this folder; nothing was "
+                 "changed. Repair it by hand")
+    if not repo.exists():
+        return state
+    if not repo.is_dir():
+        sys.exit(f"SYNC refused: {repo} is a file, not a folder; pass a folder with --repo")
+    if (repo / MARKER).is_dir() or (repo / "MANIFEST.json").is_file():
+        refuse_copy(repo, "a copy without git (the shared copy is one)")
+    if any(repo.iterdir()):
+        sys.exit(f"SYNC refused: {repo} is not empty and not a git clone; sync only writes a git clone, "
+                 "so pass another --repo")
+    return state
+
+
+def reading_note(arg) -> str:
+    """Which copy the query commands read right now, for the sync messages."""
+    where, source = locate(arg)
+    if not (where / MARKER).is_dir():
+        return f"Queries have no usable copy (looked at {where}, source={source})."
+    return f"Queries read {where} (source={source}, {revision(where)})."
+
+
+def unreachable(what: str, arg, changed: str = "Nothing was changed.", timed_out: bool = False) -> None:
+    """Exit EXIT_UNREACHABLE with a message saying what changed and which copy queries read."""
+    why = (f"no answer within {GIT_TIMEOUT:g} s: slow network, offline"
+           + (", or a sign-in prompt at the terminal went unanswered" if interactive() else "")
+           if timed_out else UNREACHABLE)
+    print(f"SYNC failed: {what} could not be reached ({why}). {changed} {reading_note(arg)} Do not move or "
+          "delete any copy: if the upstream is gone they may be the only ones.", file=sys.stderr)
+    sys.exit(EXIT_UNREACHABLE)
+
+
+def pull(repo: Path, arg, remote_flag, allow_deletions: bool = False) -> None:
+    """Fast-forward the clone at repo (fetch, look at what it would delete, merge); exit on any failure."""
+    remote = tracked_remote(repo)
+    if not remote:
+        sys.exit(f"SYNC failed: {repo} is not on a branch that tracks a remote (detached HEAD or no "
+                 "upstream branch); resolve it by hand, nothing was changed")
+    if remote_flag:
+        url = git_output(repo, "remote", "get-url", remote)
+        if url != remote_flag:
+            print(f"WARN --remote is only used for a first clone; {repo} pulls from {url or remote}",
+                  file=sys.stderr)
+    code = run_git(["-C", str(repo), "fetch", "-q", remote], git_env(repo=repo), GIT_TIMEOUT)
+    if code is None:
+        unreachable(f"the upstream of {repo} (still at {revision(repo)})", arg, timed_out=True)
+    if code != 0:
+        if not remote_reachable(remote, repo):
+            unreachable(f"the upstream of {repo} (still at {revision(repo)})", arg)
+        sys.exit("SYNC failed: git fetch did not succeed although the upstream answers; resolve it by hand, "
+                 "nothing was changed")
+    gone = [name for name in git_output(repo, "diff", "--diff-filter=D", "--name-only", "HEAD", "@{u}")
+            .splitlines() if name]
+    total = len(git_output(repo, "ls-files").splitlines()) or 1
+    if len(gone) > MASS_DELETE[0] and len(gone) / total > MASS_DELETE[1] and not allow_deletions:
+        sys.exit(f"SYNC stopped: the update would delete {len(gone)} of {total} files (for example "
+                 f"{gone[0]}); nothing was changed. If the upstream really removed them, run sync again "
+                 "with --allow-deletions")
+    code = run_git(["-C", str(repo), "merge", "--ff-only", "-q", "@{u}"], git_env(repo=repo), GIT_TIMEOUT)
+    if code is None:
+        sys.exit(f"SYNC failed: the fast-forward of {repo} did not finish within {GIT_TIMEOUT:g} s and was "
+                 "stopped; the clone may be half updated, check it with git status before using it")
+    if code != 0:
+        sys.exit("SYNC failed: the clone cannot be fast-forwarded (diverged or local changes); resolve it "
+                 "by hand, nothing was deleted")
+
+
+def clone(remote: str, repo: Path, arg) -> None:
+    """Shallow-clone remote into repo; exit on any failure."""
+    if remote.startswith("-"):
+        sys.exit(f"SYNC refused: the remote {remote!r} looks like an option; give a URL or a path")
+    repo.parent.mkdir(parents=True, exist_ok=True)
+    code = run_git(["clone", "-q", "--depth", "1", "--", remote, os.path.abspath(repo)], git_env(), GIT_TIMEOUT)
+    if code == 0:
+        return
+    left = repo.is_dir() and any(repo.iterdir())
+    note = f"The clone did not finish; check {repo}, part of it may be left." if left else "Nothing was cloned."
+    if code is None:
+        unreachable(remote, arg, note, timed_out=True)
+    if not remote_reachable(remote):
+        unreachable(remote, arg, note)
+    sys.exit(f"SYNC failed: git clone did not succeed although {remote} answers. {note}")
+
+
+def run_sync(work) -> None:
+    """Run work() (the sync steps); a signal or Ctrl-C that stopped git ends sync with 128 + its number."""
+    try:
+        work()
+    except StopSync as stop:
+        print(f"SYNC stopped by signal {stop.args[0]}; git was stopped first. If it was fetching or merging, "
+              "check the clone with git status before using it", file=sys.stderr)
+        sys.exit(128 + stop.args[0])
+    except KeyboardInterrupt:
+        print("SYNC stopped (Ctrl-C); git was stopped first. If it was fetching or merging, check the clone "
+              "with git status before using it", file=sys.stderr)
+        sys.exit(130)
+# --- end of sync helpers ---
+
+
 def cmd_sync(a):
-    # sync only ever writes the local clone (or an explicit --repo / env path), never the shared copy
+    # sync writes only a git clone: the local one, or an explicit --repo / $MATH_CONTENT_REPO path.
+    # The shared copy and any other copy without git are refused with exit 4 and never touched.
     explicit = a.repo or os.environ.get("MATH_CONTENT_REPO")
     repo = Path(explicit).expanduser() if explicit else default_repo()
-    remote = a.remote or os.environ.get(DEFAULT_REMOTE_ENV)
-    if (repo / ".git").is_dir():
-        r = subprocess.run(["git", "-C", str(repo), "pull", "--ff-only", "-q"])
-        if r.returncode:
-            sys.exit("SYNC failed: git pull --ff-only did not succeed; resolve it by hand, nothing was deleted")
-    else:
+
+    def work():
+        require_git()
+        if check_target(repo) == "clone":
+            pull(repo, a.repo, a.remote, a.allow_deletions)
+            return
+        remote = a.remote or os.environ.get(DEFAULT_REMOTE_ENV)
         if not remote:
             sys.exit("SYNC needs --remote <git url> or $MATH_CONTENT_REMOTE for the first clone")
-        if repo.exists() and any(repo.iterdir()):
-            sys.exit(f"SYNC refused: {repo} exists and is not a git clone; move it away first")
-        repo.parent.mkdir(parents=True, exist_ok=True)
-        r = subprocess.run(["git", "clone", "-q", "--depth", "1", remote, str(repo)])
-        if r.returncode:
-            sys.exit("SYNC failed: git clone did not succeed")
+        clone(remote, repo, a.repo)
+
+    run_sync(work)
     return report(repo, "arg" if a.repo else "env" if explicit else "local")
 
 
@@ -10053,6 +10904,8 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("path")
     s = sub.add_parser("sync"); s.add_argument("--remote")
+    s.add_argument("--allow-deletions", action="store_true",
+                   help="apply an update that deletes more than 20 files and more than 5%% of them")
     sub.add_parser("books")
     s = sub.add_parser("curriculum"); s.add_argument("--code")
     s = sub.add_parser("prereq"); s.add_argument("--code", required=True); s.add_argument("--depth", type=int, default=2)
@@ -16059,6 +16912,778 @@ class SubjectRule(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_SUBJECT_RULE_PY_B6A11AD5B2
+
+# math-concept-page/tests/test_sync_unreachable.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_sync_unreachable.py")"
+cat > "{{SYNC_ROOT}}/skills/math-concept-page/tests/test_sync_unreachable.py" <<'AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_SYNC_UNREACHABLE_PY_D2674BEE02'
+#!/usr/bin/env python3
+"""`sync` of both content tools against local bare repos.
+
+Covers: fast-forward; an upstream that disappeared (exit 3, every copy untouched, the message names the
+copy queries read); a diverged clone or one without an upstream branch (exit 1, manual fix); a first
+clone from an unreachable remote (exit 3); a copy without git such as the shared copy (exit 4, never
+touched, no "move it away"); a file or an unrelated folder as target; a .git file clone; the default
+target with a shared copy registered (and that copy itself, even empty, as target); a broken .git inside
+an enclosing repository; an update deleting many files; git missing; a remote that looks like an option;
+--remote on an existing clone; a closed stdin; the environment git really receives (through a wrapper on
+PATH); timeouts and a SIGTERM stopping git and helpers that ignore SIGTERM, with and without a terminal;
+and that the sync helper block is identical in both scripts.
+
+Run: python3 -m unittest discover -s tests
+"""
+import hashlib
+import importlib.util
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+TOOLS = {
+    "classroom_kit": (SCRIPTS / "classroom_kit.py", Path("content") / "lessons", "math-classroom-kit"),
+    "content_repo": (SCRIPTS / "content_repo.py", Path("會考題庫") / "data", "math_teaching_slides"),
+}
+REAL_GIT = shutil.which("git")
+BLOCK_START, BLOCK_END = "# --- sync helpers", "# --- end of sync helpers ---"
+
+
+def load(name):
+    script = TOOLS[name][0]
+    spec = importlib.util.spec_from_file_location(f"{name}_under_test", script)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def snapshot(folder: Path) -> dict:
+    """path -> (sha256, mtime_ns) of every file below folder, outside .git (a failed fetch empties
+    .git/FETCH_HEAD; that is git's own bookkeeping, not the copy's content)."""
+    out = {}
+    for p in sorted(folder.rglob("*")):
+        if p.is_file() and ".git" not in p.relative_to(folder).parts:
+            out[str(p.relative_to(folder))] = (hashlib.sha256(p.read_bytes()).hexdigest(), p.stat().st_mtime_ns)
+    return out
+
+
+class Base(unittest.TestCase):
+    def fresh(self):
+        """A new temp folder, git wrapper and environment for one subtest; removed when the test ends."""
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.log = self.tmp / "git-calls.log"
+        wrap = self.tmp / "bin"
+        wrap.mkdir()
+        (wrap / "git").write_text(
+            "#!/bin/sh\n"
+            'printf "%s|%s|%s\\n" "${GIT_TERMINAL_PROMPT-unset}" "${GCM_INTERACTIVE-unset}" "$*" >> "$GIT_CALL_LOG"\n'
+            f'exec "{REAL_GIT}" "$@"\n', encoding="utf-8")
+        (wrap / "git").chmod(0o755)
+        env = dict(os.environ)
+        for key in ("MATH_KIT_REPO", "MATH_KIT_REMOTE", "MATH_CONTENT_REPO", "MATH_CONTENT_REMOTE",
+                    "GIT_TERMINAL_PROMPT", "GCM_INTERACTIVE", "GIT_ASKPASS"):
+            env.pop(key, None)
+        env.update({
+            "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "HOME": str(self.tmp),
+            "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
+            "AGENT_DATA_HOME": str(self.tmp / "agent-data"),
+            "UPSTREAM_WATCH_STATE": str(self.tmp / "no-registry.json"),
+            "GIT_CALL_LOG": str(self.log),
+        })
+        self.setup_env = dict(env)                       # plain git for building fixtures
+        env["PATH"] = f"{wrap}{os.pathsep}{env.get('PATH', '')}"
+        self.env = env                                   # the tool sees the wrapper first
+
+    def git(self, *args, cwd=None):
+        r = subprocess.run([REAL_GIT, *args], cwd=cwd, env=self.setup_env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    def make_upstream(self, marker: Path, clone_to: Path = None, base: Path = None) -> tuple:
+        root = base or self.tmp
+        root.mkdir(parents=True, exist_ok=True)
+        work = root / "work"
+        (work / marker).mkdir(parents=True)
+        (work / marker / "a.json").write_text("{}", encoding="utf-8")
+        self.git("init", "-q", "-b", "main", str(work))
+        self.git("add", ".", cwd=work)
+        self.git("commit", "-q", "-m", "one", cwd=work)
+        bare = root / "origin.git"
+        self.git("clone", "-q", "--bare", str(work), str(bare))
+        self.git("remote", "add", "origin", str(bare), cwd=work)
+        self.git("fetch", "-q", "origin", cwd=work)
+        self.git("branch", "-q", "--set-upstream-to=origin/main", "main", cwd=work)
+        clone = clone_to or root / "clone"
+        clone.parent.mkdir(parents=True, exist_ok=True)
+        self.git("clone", "-q", str(bare), str(clone))
+        return work, bare, clone
+
+    def upstream_commit(self, work: Path, marker: Path, name: str):
+        (work / marker / name).write_text("{}", encoding="utf-8")
+        self.git("add", ".", cwd=work)
+        self.git("commit", "-q", "-m", name, cwd=work)
+        self.git("push", "-q", "origin", "main", cwd=work)
+
+    def sync(self, script: Path, repo, *extra, stdin=subprocess.DEVNULL):
+        args = [sys.executable, str(script)] + (["--repo", str(repo)] if repo else []) + ["sync", *extra]
+        return subprocess.run(args, env=self.env, capture_output=True, text=True, stdin=stdin)
+
+    def fake_git_dir(self, tag: str) -> Path:
+        """A folder whose git starts a helper that ignores SIGTERM (like a stuck git-remote-https)."""
+        fake = Path(tempfile.mkdtemp(dir=self.tmp))
+        (fake / "git").write_text(f'#!/bin/sh\n(trap "" TERM; exec sleep {tag}) &\nwait\n', encoding="utf-8")
+        (fake / "git").chmod(0o755)
+        return fake
+
+    def assert_no_leftover(self, tag: str):
+        for _ in range(20):
+            left = subprocess.run(["pgrep", "-f", f"sleep {tag}"], capture_output=True, text=True).stdout.strip()
+            if not left:
+                return
+            time.sleep(0.2)
+        subprocess.run(["pkill", "-9", "-f", f"sleep {tag}"])
+        self.fail(f"a git helper outlived the stop: {left}")
+
+    def calls(self) -> list:
+        return [line.split("|", 2) for line in self.log.read_text(encoding="utf-8").splitlines()] \
+            if self.log.exists() else []
+
+
+class SyncTest(Base):
+    def test_fast_forward_then_unreachable_keeps_copy(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                work, bare, clone = self.make_upstream(marker)
+                self.upstream_commit(work, marker, "b.json")
+                r = self.sync(script, clone)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertTrue((clone / marker / "b.json").exists())
+                head = self.git("rev-parse", "HEAD", cwd=clone)
+                before = snapshot(clone)
+
+                bare.rename(self.tmp / "gone.git")          # upstream deleted or made private
+                r = self.sync(script, clone)
+                self.assertEqual(r.returncode, 3, r.stderr)
+                self.assertIn("could not be reached", r.stderr)
+                self.assertIn("Nothing was changed", r.stderr)
+                self.assertIn(f"Queries read {clone}", r.stderr)
+                self.assertIn("Do not move or delete any copy", r.stderr)
+                self.assertNotIn("resolve it by hand", r.stderr)
+                self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone), head)
+                self.assertEqual(snapshot(clone), before)
+
+    def test_git_gets_no_prompt_environment_without_terminal(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                _work, bare, clone = self.make_upstream(marker)
+                bare.rename(self.tmp / "gone.git")
+                r = self.sync(script, clone)
+                self.assertEqual(r.returncode, 3, r.stderr)
+                seen = self.calls()
+                pulls = [c for c in seen if " fetch " in f" {c[2]} "]
+                probes = [c for c in seen if "ls-remote" in c[2]]
+                self.assertTrue(pulls and probes, seen)
+                for prompt, gcm, _args in pulls + probes:
+                    self.assertEqual((prompt, gcm), ("0", "never"))
+
+    def test_caller_prompt_setting_is_kept_for_pull_but_not_for_probe(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                _work, bare, clone = self.make_upstream(marker)
+                bare.rename(self.tmp / "gone.git")
+                self.env["GIT_TERMINAL_PROMPT"] = "1"
+                r = self.sync(script, clone)
+                self.assertEqual(r.returncode, 3, r.stderr)
+                seen = self.calls()
+                self.assertEqual({c[0] for c in seen if " fetch " in f" {c[2]} "}, {"1"})
+                self.assertEqual({c[0] for c in seen if "ls-remote" in c[2]}, {"0"})
+
+    def test_diverged_clone_still_asks_for_manual_fix(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                work, _bare, clone = self.make_upstream(marker)
+                self.upstream_commit(work, marker, "up.json")
+                (clone / marker / "local.json").write_text("{}", encoding="utf-8")
+                self.git("add", ".", cwd=clone)
+                self.git("commit", "-q", "-m", "local", cwd=clone)
+                r = self.sync(script, clone)
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("resolve it by hand", r.stderr)
+                self.assertNotIn("could not be reached", r.stderr)
+                self.assertTrue((clone / marker / "local.json").exists())
+
+    def test_clone_without_upstream_branch_is_a_manual_fix_not_unreachable(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                _work, _bare, clone = self.make_upstream(marker)
+                self.git("remote", "remove", "origin", cwd=clone)
+                r = self.sync(script, clone)
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertIn("resolve it by hand", r.stderr)
+                self.assertNotIn("could not be reached", r.stderr)
+
+    def test_first_clone_from_unreachable_remote(self):
+        for name, (script, _marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                target = self.tmp / "fresh"
+                r = self.sync(script, target, "--remote", str(self.tmp / "missing.git"))
+                self.assertEqual(r.returncode, 3, r.stderr)
+                self.assertIn("could not be reached", r.stderr)
+                self.assertIn("Nothing was cloned", r.stderr)
+                self.assertFalse((target / ".git").exists())
+
+    def test_first_clone_works(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                _work, bare, _clone = self.make_upstream(marker)
+                target = self.tmp / "fresh"
+                r = self.sync(script, target, "--remote", str(bare))
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn("ok path=", r.stdout)
+                self.assertTrue((target / marker / "a.json").exists())
+
+    def test_copy_without_git_is_refused_and_untouched(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                shared = self.tmp / "shared"
+                (shared / marker).mkdir(parents=True)
+                (shared / marker / "a.json").write_text("{}", encoding="utf-8")
+                (shared / "MANIFEST.json").write_text('{"source_commit": "abc1234 2026-12-11"}', encoding="utf-8")
+                before = snapshot(shared)
+                for extra in ([], ["--remote", str(self.tmp / "x.git")]):
+                    r = self.sync(script, shared, *extra)
+                    self.assertEqual(r.returncode, 4, r.stderr)
+                    self.assertIn("copy without git", r.stderr)
+                    self.assertIn("leave it where it is", r.stderr)
+                    self.assertNotIn("move it away", r.stderr)
+                self.assertEqual(snapshot(shared), before)
+                self.assertEqual(self.calls(), [])        # git never ran
+
+    def test_file_or_unrelated_folder_as_target(self):
+        for name, (script, _marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                a_file = self.tmp / "a-file.txt"
+                a_file.write_text("x", encoding="utf-8")
+                r = self.sync(script, a_file, "--remote", str(self.tmp / "x.git"))
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("is a file", r.stderr)
+                self.assertNotIn("Traceback", r.stderr)
+                other = self.tmp / "other"
+                other.mkdir()
+                (other / "notes.txt").write_text("x", encoding="utf-8")
+                r = self.sync(script, other, "--remote", str(self.tmp / "x.git"))
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("not empty and not a git clone", r.stderr)
+                self.assertNotIn("move it away", r.stderr)
+
+    def test_clone_with_git_file_is_pulled(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                work, bare, _clone = self.make_upstream(marker)
+                linked = self.tmp / "linked"
+                self.git("clone", "-q", "--separate-git-dir", str(self.tmp / "linked.git"), str(bare), str(linked))
+                self.assertTrue((linked / ".git").is_file())
+                self.upstream_commit(work, marker, "c.json")
+                r = self.sync(script, linked)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertTrue((linked / marker / "c.json").exists())
+
+    def test_default_target_never_touches_registered_shared_copy(self):
+        for name, (script, marker, local_name) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                local = self.tmp / "agent-data" / "content-repos" / local_name
+                work, bare, _ = self.make_upstream(marker, clone_to=local)
+                shared = self.tmp / "drive" / "shared"
+                (shared / marker).mkdir(parents=True)
+                (shared / marker / "a.json").write_text("{}", encoding="utf-8")
+                (shared / "MANIFEST.json").write_text('{"source_commit": "abc1234 2026-12-11"}', encoding="utf-8")
+                registry = self.tmp / "registry.json"
+                registry.write_text(json.dumps({"groups": {"g": {"repos": [{"repo": "x/y", "content": {
+                    "local_copy": f"$AGENT_DATA_HOME/content-repos/{local_name}",
+                    "project_copy": str(shared)}}]}}}), encoding="utf-8")
+                self.env["UPSTREAM_WATCH_STATE"] = str(registry)
+                before = snapshot(shared)
+                self.upstream_commit(work, marker, "d.json")
+                r = self.sync(script, None)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn(f"path={local}", r.stdout)
+                self.assertTrue((local / marker / "d.json").exists())
+                bare.rename(self.tmp / "gone.git")
+                r = self.sync(script, None)
+                self.assertEqual(r.returncode, 3, r.stderr)
+                self.assertIn(f"Queries read {shared} (source=shared", r.stderr)
+                self.assertEqual(snapshot(shared), before)
+
+    def test_remote_flag_on_existing_clone_warns(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                _work, _bare, clone = self.make_upstream(marker)
+                r = self.sync(script, clone, "--remote", str(self.tmp / "elsewhere.git"))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn("WARN --remote is only used for a first clone", r.stderr)
+
+    def test_closed_stdin_does_not_crash(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                _work, _bare, clone = self.make_upstream(marker)
+                cmd = f'exec "{sys.executable}" "{script}" --repo "{clone}" sync <&-'
+                r = subprocess.run(["/bin/sh", "-c", cmd], env=self.env, capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertNotIn("Traceback", r.stderr)
+
+
+    def test_broken_git_folder_never_reaches_the_enclosing_repo(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                work, _bare, outer = self.make_upstream(marker)
+                self.upstream_commit(work, marker, "new.json")
+                inner = outer / "qb" / "kit"
+                (inner / marker).mkdir(parents=True)
+                (inner / ".git").mkdir()                     # empty: not a repository
+                head = self.git("rev-parse", "HEAD", cwd=outer)
+                r = self.sync(script, inner)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("not a usable repository", r.stderr)
+                self.assertEqual(self.git("rev-parse", "HEAD", cwd=outer), head)
+
+    def test_registered_shared_copy_is_refused_even_when_empty(self):
+        for name, (script, _marker, local_name) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                shared = self.tmp / "drive" / "shared"
+                shared.mkdir(parents=True)
+                registry = self.tmp / "registry.json"
+                registry.write_text(json.dumps({"groups": {"g": {"repos": [{"repo": "x/y", "content": {
+                    "local_copy": f"$AGENT_DATA_HOME/content-repos/{local_name}",
+                    "project_copy": str(shared)}}]}}}), encoding="utf-8")
+                self.env["UPSTREAM_WATCH_STATE"] = str(registry)
+                r = self.sync(script, shared, "--remote", str(self.tmp / "x.git"))
+                self.assertEqual(r.returncode, 4, r.stderr)
+                self.assertIn("shared copy named in the upstream registry", r.stderr)
+                self.assertEqual(list(shared.iterdir()), [])
+
+    def test_update_deleting_many_files_waits_for_allow_deletions(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                work, _bare, clone = self.make_upstream(marker)
+                for i in range(30):
+                    (work / marker / f"f{i:02d}.json").write_text("{}", encoding="utf-8")
+                self.git("add", ".", cwd=work)
+                self.git("commit", "-q", "-m", "many", cwd=work)
+                self.git("push", "-q", "origin", "main", cwd=work)
+                self.assertEqual(self.sync(script, clone).returncode, 0)
+                for i in range(25):
+                    (work / marker / f"f{i:02d}.json").unlink()
+                self.git("add", "-A", ".", cwd=work)
+                self.git("commit", "-q", "-m", "drop", cwd=work)
+                self.git("push", "-q", "origin", "main", cwd=work)
+                r = self.sync(script, clone)
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertIn("would delete 25 of 31 files", r.stderr)
+                self.assertTrue((clone / marker / "f00.json").exists())
+                r = self.sync(script, clone, "--allow-deletions")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertFalse((clone / marker / "f00.json").exists())
+
+    def test_missing_git_is_not_an_unreachable_upstream(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                _work, bare, clone = self.make_upstream(marker)
+                env = dict(self.env, PATH=str(self.tmp / "no-bin-here"))
+                for target, extra in ((clone, []), (self.tmp / "fresh", ["--remote", str(bare)])):
+                    r = subprocess.run([sys.executable, str(script), "--repo", str(target), "sync", *extra],
+                                       env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+                    self.assertEqual(r.returncode, 1, r.stderr)
+                    self.assertIn("git is not installed", r.stderr)
+                    self.assertNotIn("Traceback", r.stderr)
+
+    def test_remote_that_looks_like_an_option_is_refused(self):
+        for name, (script, _marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                r = self.sync(script, self.tmp / "fresh", "--remote=--upload-pack=touch")
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertIn("looks like an option", r.stderr)
+                self.assertEqual(self.calls(), [])
+
+
+    def registry_for(self, local_name: str, shared: Path):
+        registry = self.tmp / "registry.json"
+        registry.write_text(json.dumps({"groups": {"g": {"repos": [{"repo": "x/y", "content": {
+            "local_copy": f"$AGENT_DATA_HOME/content-repos/{local_name}", "project_copy": str(shared)}}]}}}),
+            encoding="utf-8")
+        self.env["UPSTREAM_WATCH_STATE"] = str(registry)
+
+    def test_folders_holding_or_inside_the_shared_copy_are_refused(self):
+        for name, (script, marker, local_name) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                work, _bare, project = self.make_upstream(Path("other"))   # a project repo with a remote
+                self.upstream_commit(work, Path("other"), "new.json")
+                shared = project / "qb" / local_name
+                (shared / marker).mkdir(parents=True)
+                (shared / marker / "a.json").write_text('{"v": 1}', encoding="utf-8")
+                self.registry_for(local_name, shared)
+                head, before = self.git("rev-parse", "HEAD", cwd=project), snapshot(shared)
+                for target in (project, shared / "sub"):
+                    r = self.sync(script, target, "--remote", str(self.tmp / "x.git"))
+                    self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+                    self.assertIn("shared copy named in the upstream registry", r.stderr)
+                self.assertFalse((shared / "sub").exists())
+                self.assertEqual(self.git("rev-parse", "HEAD", cwd=project), head)
+                self.assertEqual(snapshot(shared), before)
+                variant = Path(str(shared).replace(local_name, local_name.upper()))
+                if variant.exists():                                  # case-insensitive disk (macOS default)
+                    r = self.sync(script, variant, "--remote", str(self.tmp / "x.git"))
+                    self.assertEqual(r.returncode, 4, r.stderr)
+
+    def test_git_repository_without_content_is_refused(self):
+        for name, (script, _marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                work, _bare, other = self.make_upstream(Path("other"))
+                self.upstream_commit(work, Path("other"), "new.json")
+                head = self.git("rev-parse", "HEAD", cwd=other)
+                r = self.sync(script, other)
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertIn("not a copy of the teaching content", r.stderr)
+                self.assertEqual(self.git("rev-parse", "HEAD", cwd=other), head)
+
+    def test_case_variant_of_a_healthy_clone_still_syncs(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                work, _bare, clone = self.make_upstream(marker)
+                variant = clone.parent / clone.name.upper()
+                if not variant.exists():
+                    self.skipTest("case-sensitive disk")
+                self.upstream_commit(work, marker, "c.json")
+                r = self.sync(script, variant)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertTrue((clone / marker / "c.json").exists())
+
+    def test_path_of_a_broken_git_folder_does_not_report_the_enclosing_commit(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                _work, _bare, outer = self.make_upstream(marker)
+                inner = outer / "qb" / "kit"
+                (inner / marker).mkdir(parents=True)
+                (inner / ".git").mkdir()
+                r = subprocess.run([sys.executable, str(script), "--repo", str(inner), "path"], env=self.env,
+                                   capture_output=True, text=True, stdin=subprocess.DEVNULL)
+                self.assertIn("commit=unknown", r.stdout)
+
+    def slow_git(self, verb: str, tag: str) -> dict:
+        """Environment whose git sleeps (ignoring SIGTERM) on `verb` and is real git otherwise."""
+        fake = Path(tempfile.mkdtemp(dir=self.tmp))
+        (fake / "git").write_text(
+            "#!/bin/sh\n"
+            f'case " $* " in *" {verb} "*) (trap "" TERM HUP INT; exec sleep {tag}) & wait ;; '
+            f'*) exec "{REAL_GIT}" "$@" ;; esac\n', encoding="utf-8")
+        (fake / "git").chmod(0o755)
+        return dict(self.env, PATH=f"{fake}{os.pathsep}{self.env['PATH']}", CONTENT_SYNC_GIT_TIMEOUT="2")
+
+    def test_fetch_timeout_is_exit_3_and_merge_timeout_says_check_the_clone(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            for verb, code, words in (("fetch", 3, "no answer within 2 s"), ("merge", 1, "did not finish within 2 s")):
+                with self.subTest(tool=name, verb=verb):
+                    self.fresh()
+                    work, _bare, clone = self.make_upstream(marker)
+                    self.upstream_commit(work, marker, "d.json")
+                    tag = f"{60 + os.getpid() % 400}.{len(verb)}{len(name)}1"
+                    r = subprocess.run([sys.executable, str(script), "--repo", str(clone), "sync"],
+                                       env=self.slow_git(verb, tag), capture_output=True, text=True,
+                                       stdin=subprocess.DEVNULL, timeout=60)
+                    self.assertEqual(r.returncode, code, r.stderr)
+                    self.assertIn(words, r.stderr)
+                    self.assert_no_leftover(tag)
+
+    def test_second_sigterm_while_stopping_still_stops_git(self):
+        script, marker, _local = TOOLS["classroom_kit"]
+        self.fresh()
+        _work, _bare, clone = self.make_upstream(marker)
+        tag = f"{60 + os.getpid() % 400}.222"
+        proc = subprocess.Popen([sys.executable, str(script), "--repo", str(clone), "sync"],
+                                env=self.slow_git("fetch", tag), stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        for _ in range(100):
+            if subprocess.run(["pgrep", "-f", f"sleep {tag}"], capture_output=True).returncode == 0:
+                break
+            time.sleep(0.1)
+        proc.terminate()
+        time.sleep(0.3)
+        proc.terminate()
+        _out, err = proc.communicate(timeout=30)
+        self.assertEqual(proc.returncode, 128 + 15, err)
+        self.assert_no_leftover(tag)
+
+    def test_ignored_sighup_stays_ignored(self):
+        script, marker, _local = TOOLS["classroom_kit"]
+        self.fresh()
+        _work, _bare, clone = self.make_upstream(marker)
+        tag = f"{60 + os.getpid() % 400}.333"
+        launcher = ("import os, signal, sys; signal.signal(signal.SIGHUP, signal.SIG_IGN); "
+                    "os.execv(sys.executable, [sys.executable] + sys.argv[1:])")
+        proc = subprocess.Popen([sys.executable, "-c", launcher, str(script), "--repo", str(clone), "sync"],
+                                env=self.slow_git("fetch", tag), stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        for _ in range(100):
+            if subprocess.run(["pgrep", "-f", f"sleep {tag}"], capture_output=True).returncode == 0:
+                break
+            time.sleep(0.1)
+        proc.send_signal(signal.SIGHUP)
+        time.sleep(0.5)
+        self.assertIsNone(proc.poll(), "SIGHUP was ignored by the caller and must stay ignored")
+        proc.terminate()
+        proc.communicate(timeout=30)
+        self.assert_no_leftover(tag)
+
+
+    def test_any_registered_shared_copy_is_refused_even_missing_or_through_a_symlink(self):
+        locals_ = {name: local for name, (_s, _m, local) in TOOLS.items()}
+        for name, (script, marker, _local) in TOOLS.items():
+            other = next(n for n in TOOLS if n != name)
+            with self.subTest(tool=name):
+                self.fresh()
+                proj = self.tmp / "proj"
+                mine, theirs = proj / "qb" / locals_[name], proj / "qb" / locals_[other]
+                theirs.mkdir(parents=True)
+                (proj / "qb" / "elsewhere").mkdir()
+                (self.tmp / "link").symlink_to(proj / "qb" / "elsewhere")
+                registry = self.tmp / "registry.json"
+                registry.write_text(json.dumps({"groups": {"g": {"repos": [
+                    {"repo": "a/b", "content": {"local_copy": f"x/{locals_[name]}", "project_copy": str(mine)}},
+                    {"repo": "c/d", "content": {"local_copy": f"x/{locals_[other]}", "project_copy": str(theirs)}},
+                ]}}}), encoding="utf-8")
+                self.env["UPSTREAM_WATCH_STATE"] = str(registry)
+                remote = str(self.tmp / "x.git")
+                targets = (theirs / "sub",                                   # the other tool's copy
+                           mine,                                             # registered but missing
+                           mine / "deep",
+                           self.tmp / "link" / ".." / locals_[other] / "sub")  # symlink, then ..
+                for target in targets:
+                    r = self.sync(script, target, "--remote", remote)
+                    self.assertEqual(r.returncode, 4, f"{target}: {r.stderr}")
+                self.assertFalse(mine.exists())
+                self.assertEqual(sorted(x.name for x in theirs.iterdir()), [])
+
+    def test_git_dir_in_the_environment_cannot_redirect_sync(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                work, _bare, clone = self.make_upstream(marker)
+                self.upstream_commit(work, marker, "e.json")
+                pwork, _pbare, project = self.make_upstream(Path("other"), base=self.tmp / "p")
+                (pwork / "NEW.txt").write_text("x", encoding="utf-8")
+                self.git("add", ".", cwd=pwork)
+                self.git("commit", "-q", "-m", "proj", cwd=pwork)
+                self.git("push", "-q", "origin", "main", cwd=pwork)
+                head = self.git("rev-parse", "HEAD", cwd=project)
+                env = dict(self.env, GIT_DIR=str(project / ".git"), GIT_WORK_TREE=str(project))
+                r = subprocess.run([sys.executable, str(script), "--repo", str(clone), "sync"], env=env,
+                                   capture_output=True, text=True, stdin=subprocess.DEVNULL)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertTrue((clone / marker / "e.json").exists())
+                self.assertFalse((clone / "NEW.txt").exists())
+                self.assertEqual(self.git("rev-parse", "HEAD", cwd=project), head)
+
+    def test_probe_ignores_the_callers_working_folder_config(self):
+        for name, (script, _marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                cwdrepo = self.tmp / "cwdrepo"
+                self.git("init", "-q", str(cwdrepo))
+                missing = str(self.tmp / "missing.git")
+                _work, bare, _clone = self.make_upstream(Path("other"))
+                self.git("-C", str(cwdrepo), "config", f"url.{bare}.insteadOf", missing)
+                r = subprocess.run([sys.executable, str(script), "--repo", str(self.tmp / "fresh"), "sync",
+                                    "--remote", missing], env=self.env, cwd=cwdrepo, capture_output=True,
+                                   text=True, stdin=subprocess.DEVNULL)
+                self.assertEqual(r.returncode, 3, r.stderr)        # clone and probe agree: not reachable
+                self.assertIn("could not be reached", r.stderr)
+
+
+class HelperTest(Base):
+    def test_env_rules(self):
+        for name in TOOLS:
+            with self.subTest(tool=name):
+                mod = load(name)
+                saved_interactive = mod.interactive
+                saved = {k: os.environ.pop(k, None) for k in ("GIT_TERMINAL_PROMPT", "GCM_INTERACTIVE",
+                                                              "GIT_HTTP_LOW_SPEED_LIMIT", "GIT_ASKPASS",
+                                                              "GIT_SSH_COMMAND", "GIT_SSH")}
+                try:
+                    mod.interactive = lambda: False
+                    env = mod.git_env()
+                    self.assertEqual((env["GIT_TERMINAL_PROMPT"], env["GCM_INTERACTIVE"]), ("0", "never"))
+                    self.assertEqual(env["GIT_HTTP_LOW_SPEED_LIMIT"], "1000")
+                    os.environ["GIT_TERMINAL_PROMPT"] = "1"
+                    self.assertEqual(mod.git_env()["GIT_TERMINAL_PROMPT"], "1")
+                    self.assertEqual(mod.git_env(probe=True)["GIT_TERMINAL_PROMPT"], "0")
+                    mod.interactive = lambda: True
+                    os.environ.pop("GIT_TERMINAL_PROMPT")
+                    self.assertNotIn("GIT_TERMINAL_PROMPT", mod.git_env())
+                    probe = mod.git_env(probe=True)
+                    self.assertEqual((probe["GIT_TERMINAL_PROMPT"], probe["GCM_INTERACTIVE"]), ("0", "never"))
+                    self.assertTrue(probe["GIT_ASKPASS"])
+                    self.assertTrue(probe["GIT_SSH_COMMAND"].endswith("-o BatchMode=yes"))
+                    mod.interactive = lambda: False
+                    os.environ["GIT_ASKPASS"] = "/some/askpass"
+                    os.environ["GIT_SSH_COMMAND"] = "ssh -i key"
+                    env = mod.git_env()
+                    self.assertEqual(env["GIT_ASKPASS"], "/some/askpass")   # the caller's program is kept
+                    self.assertEqual(env["GIT_SSH_COMMAND"], "ssh -i key -o BatchMode=yes")
+                    self.assertEqual(mod.git_env(probe=True)["GIT_ASKPASS"], shutil.which("true") or "true")
+                    os.environ["GIT_SSH"] = "/some/ssh-wrapper"
+                    self.assertEqual(mod.git_env()["GIT_SSH_COMMAND"], "ssh -i key")
+                finally:
+                    mod.interactive = saved_interactive
+                    for k, v in saved.items():
+                        os.environ.pop(k, None)
+                        if v is not None:
+                            os.environ[k] = v
+
+    def test_interactive_with_closed_stdin(self):
+        mod = load("classroom_kit")
+        saved = sys.stdin
+        try:
+            sys.stdin = None
+            self.assertFalse(mod.interactive())
+        finally:
+            sys.stdin = saved
+
+    def test_timeout_stops_git_and_helpers_that_ignore_sigterm(self):
+        self.fresh()
+        for name in TOOLS:
+            for at_terminal in (False, True):
+                with self.subTest(tool=name, terminal=at_terminal):
+                    tag = f"{40 + os.getpid() % 500}.{31 if at_terminal else 13}{len(name)}"
+                    fake = self.fake_git_dir(tag)
+                    mod = load(name)
+                    saved_interactive, saved_path = mod.interactive, os.environ.get("PATH", "")
+                    try:
+                        mod.interactive = (lambda: True) if at_terminal else (lambda: False)
+                        os.environ["PATH"] = f"{fake}{os.pathsep}{saved_path}"
+                        started = time.monotonic()
+                        self.assertIsNone(mod.run_git(["fetch"], dict(os.environ), timeout=1, quiet=True))
+                        self.assertLess(time.monotonic() - started, 20)
+                    finally:
+                        mod.interactive = saved_interactive
+                        os.environ["PATH"] = saved_path
+                    self.assert_no_leftover(tag)
+
+    def test_sigterm_to_sync_stops_git_first(self):
+        for name, (script, marker, _local) in TOOLS.items():
+            with self.subTest(tool=name):
+                self.fresh()
+                _work, _bare, clone = self.make_upstream(marker)
+                tag = f"{40 + os.getpid() % 500}.7{len(name)}"
+                fake = self.tmp / "slowgit"
+                fake.mkdir()
+                (fake / "git").write_text(
+                    "#!/bin/sh\n"
+                    f'case " $* " in *" fetch "*) (trap "" TERM; exec sleep {tag}) & wait ;; '
+                    f'*) exec "{REAL_GIT}" "$@" ;; esac\n', encoding="utf-8")
+                (fake / "git").chmod(0o755)
+                env = dict(self.env, PATH=f"{fake}{os.pathsep}{self.env['PATH']}")
+                proc = subprocess.Popen([sys.executable, str(script), "--repo", str(clone), "sync"], env=env,
+                                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                        text=True)
+                for _ in range(100):
+                    if subprocess.run(["pgrep", "-f", f"sleep {tag}"], capture_output=True).returncode == 0:
+                        break
+                    time.sleep(0.1)
+                proc.terminate()
+                _out, err = proc.communicate(timeout=30)
+                self.assertEqual(proc.returncode, 128 + 15, err)
+                self.assertIn("git was stopped first", err)
+                self.assert_no_leftover(tag)
+
+    def test_terminal_mode_stops_late_children_and_git_without_ps(self):
+        self.fresh()
+        for name in TOOLS:
+            for with_ps in (True, False):
+                with self.subTest(tool=name, ps=with_ps):
+                    tag = f"{60 + os.getpid() % 400}.{44 if with_ps else 55}{len(name)}"
+                    fake = Path(tempfile.mkdtemp(dir=self.tmp))
+                    (fake / "git").write_text(
+                        "#!/bin/sh\ntrap '' TERM HUP INT\n/bin/sleep 1\n"
+                        f"(trap '' TERM HUP INT; exec /bin/sleep {tag}) &\n/bin/sleep 600\n", encoding="utf-8")
+                    (fake / "git").chmod(0o755)
+                    mod = load(name)
+                    saved_interactive, saved_path = mod.interactive, os.environ.get("PATH", "")
+                    try:
+                        mod.interactive = lambda: True
+                        os.environ["PATH"] = str(fake) if not with_ps else f"{fake}{os.pathsep}{saved_path}"
+                        self.assertIsNone(mod.run_git(["fetch"], dict(os.environ), timeout=3, quiet=True))
+                    finally:
+                        mod.interactive = saved_interactive
+                        os.environ["PATH"] = saved_path
+                    if with_ps:
+                        self.assert_no_leftover(tag)
+                    else:                       # without ps only git itself can be found; it must be gone
+                        left = subprocess.run(["pgrep", "-f", f"{fake}/git"], capture_output=True, text=True)
+                        subprocess.run(["pkill", "-9", "-f", f"sleep {tag}"])
+                        self.assertEqual(left.stdout.strip(), "")
+
+    def test_probe_runs_alone_and_reads_no_config_from_the_working_folder(self):
+        self.fresh()
+        repo = self.tmp / "cwdrepo"
+        self.git("init", "-q", str(repo))
+        self.git("-C", str(repo), "config", "core.sshCommand", "ssh-from-cwd-repo")
+        for name in TOOLS:
+            with self.subTest(tool=name):
+                mod = load(name)
+                calls = []
+                saved_run, saved_cwd = mod.run_git, os.getcwd()
+                saved_env = {k: os.environ.pop(k, None) for k in ("GIT_SSH_COMMAND", "GIT_SSH")}
+                try:
+                    mod.run_git = lambda *a, **k: calls.append(k) or 0
+                    os.chdir(repo)
+                    self.assertTrue(mod.remote_reachable("https://example.invalid/x.git"))
+                    self.assertTrue(calls and calls[0].get("alone") is True)
+                    self.assertNotIn("ssh-from-cwd-repo", mod.git_env(probe=True)["GIT_SSH_COMMAND"])
+                finally:
+                    mod.run_git = saved_run
+                    os.chdir(saved_cwd)
+                    for k, v in saved_env.items():
+                        if v is not None:
+                            os.environ[k] = v
+
+    def test_helper_block_is_identical_in_both_scripts(self):
+        def block(script):
+            text = script.read_text(encoding="utf-8")
+            self.assertEqual(text.count(BLOCK_START), 1)
+            return text[text.index(BLOCK_START):text.index(BLOCK_END)]
+        self.assertEqual(block(TOOLS["classroom_kit"][0]), block(TOOLS["content_repo"][0]))
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MATH_CONCEPT_PAGE_TESTS_TEST_SYNC_UNREACHABLE_PY_D2674BEE02
 
 # math-concept-page/tests/fixtures/braces-plot.js
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/math-concept-page/tests/fixtures/braces-plot.js")"

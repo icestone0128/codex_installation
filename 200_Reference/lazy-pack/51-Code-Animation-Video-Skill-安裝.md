@@ -1154,8 +1154,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.10.8"
-  last-updated: "2026-12-20"
+  version: "0.10.12"
+  last-updated: "2026-12-21"
 ---
 
 # 程式動畫影片
@@ -4039,6 +4039,17 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 88. **獨立審查抓到的兩處（同日）**：第一版把 `sfx_timing.py` 接進 `build` 時，音效全被 `assemble` 略過（檔案不在、那一格刪了）或某句旁白沒放進 index，`build` 會以 2 結束還說「移動或調小音效」；現在 index 真的有音效才檢查，被略過的音效由 `build` 逐一列出並以 1 結束。`place_media.py` 以前一格一格寫檔，後面那格出錯時前面已經放好；現在全部算好才寫，`after` 錨點的檢查與插入用同一套 id 讀法。
 89. **第二輪獨立審查（同日）**：用正規式找錨點時，註解裡的元素、別的屬性值裡的 `id=` 都被當成真的，`<div … />` 被當成已關閉，錨點在 `<svg>` 裡時 `<div>` 被塞進 SVG；現在改用標準函式庫的 HTML 解析器找，`<svg>` 裡的錨點直接停下。`sfx_timing.py` 遇到放進 index 的旁白沒有子句時間會說「沒有旁白子句」並通過，現在以 2 停下。`preview_frames.py`、`make_pilot.py` 會把輸出資料夾裡上一次的 PNG／MP4 當成這次的產出，現在先移到 `_prev/`。
 90. **第三輪驗證（同日）**：錨點的位置規則修了三次仍有漏網（MathML、`<noscript>`、`<li>`、`<span>`），改成保守的白名單：只收 root 裡、有自己結束標籤的區塊元素，外層不能是段落、表格、清單、SVG 這類容器，其餘一律停下。同時：音效 cue 的 `frame` 要整數、`offset_s` 要有限數字，不合的由 `build` 列為略過原因；`place_media.py` 重跑會多一個換行（已修成逐位元組相同）；`preview_frames.py` 只搬、只算 CLI 自己命名的截圖。
+
+## 排程深度核對（2026-12-21，對上游影片版 `d84b1c2`）
+
+91. **`ai_video.py run` 失敗也以 0 結束**：上游的 `run` 不看結果、一律回 0，本 skill 的 `video_config.json` 與雲端 `--yes` 兩條沿用；只有 Mac 本機 `h3local` 會回 1。現在任何一段沒生出 `clip.mp4` 或被擋下就以 1 結束。
+92. **改了 spec 卻沿用舊的 `prompt.txt`**：`run` 只在 `prompt.txt` 不存在時才產生，spec 改了動作描述、沒重跑 `prompt` 就照舊提示詞生成（雲端照樣收費）。上游參考 runner 送出前會核對提示詞格式，本 skill 加的雲端與 `h3local` 兩條原本沒有。現在每條 runner 送出前都核對格式，`prompt.txt` 比 spec 舊又和 spec 對不上就不生成。
+93. **影片比那一格先播完會留空框，程式原本不提醒**：上游第 26 條只寫成規則，`place_media.py` 只檢查 `out` 是否太晚。現在讀 `index.html` 的格長：影片卡沒有 `out` 又提早播完就停下（HyperFrames 0.10.52 算圖確認卡片只剩空框），背景影片只警告；`duration` 比檔案長時最後一個畫面會停住（同樣算圖確認），也警告。
+94. **公有領域或 CC 的實拍影片沒有路線**：上游允許確定能自由使用的實拍片段（例如 NASA），本 skill 只寫了 AI 影片，`place_media.py` 還會叫人把任何影片標成「AI 生成影片」。現在實拍片放 `assets/videos/web/`，缺 `credit` 停下、不要求 AI 標示。
+
+95. **獨立審查（同日）抓到的六處**：①雲端估價時 `minimax_h3.py` 會重寫專案的 `prompt.txt`、讓它看起來比 spec 新，舊提示詞接著就被當成手改版送出；現在估價寫在暫存資料夾，過期改看 `prompt.meta.json` 的內容雜湊。②雲端秒數四捨五入（4.5 送成 4 秒，片子會停格），改成無條件進位、夾在 4–15 秒，切換時間照送出秒數查。③估價失敗（例如 3.4 秒）也印「加 `--yes`」、以 0 結束；`prompt` 對 4 秒以下只警告。④送出後任務還在跑（已扣款）時只印失敗，下次 `--yes` 會再送再扣；現在印 task_id 與查狀態的指令，`meta.json` 有未完成的任務就不再送。⑤`prompt` 會無聲蓋掉手改過的提示詞；現在跳過並警告，`--force` 才重寫、舊檔進 `_prev/`。⑥影片卡的 `out` 寫在 `at` 之前或影片播完之後都照樣放；現在停下。另有 `check` 拼圖失敗或缺片仍以 0 結束、舊的 `check-1.png` 留在原地，`--only` 打錯什麼都不做，實拍片路徑寫成 `./web/` 就認不出來，沒有擺放的格檔也被重寫（CRLF 變 LF），都已修。
+96. **第二輪獨立審查（同日）**：①雲端片段下載後因為不合格刪掉 `clip.mp4`，`run` 卻因為 `meta.json` 記著成功的任務永遠擋下；現在有 `output`（已下載）就把舊紀錄移到 `_prev/` 照常重送，只有沒狀態、還沒結束或成功但沒下載時才擋。②不加 `--only` 的 `--keep-edits` 會把「沒手改、只是 spec 變了」的舊提示詞收成新 spec 的，之後照舊內容生成；現在只收手改過的檔，其餘照常重寫。③短於 4 秒：`prompt` 說會擋，`run` 卻照做（雲端還照 4 秒收費）；現在雲端在送出前擋下，本機與自己的 runner 只警告。④⑤照片的署名檢查與寫進格檔的路徑，比照實拍影片改用解析後的路徑、寫專案內相對路徑並網址編碼（檔名有 `#` 時 lint 原本報缺檔、算圖靜靜略過）。另有只改 seed 被當成過期、`--keep-edits` 之後每次都再警告、`h3local` 估時間時對壞提示詞只警告、沒有 ffprobe 時 `check` 噴 traceback，都已修。
+97. **最終審查（同日）**：①收下手改版之後 `prompt --force` 不重寫；現在 `--force` 永遠優先。②沒有 `prompt.meta.json` 的舊專案，不加 `--only` 的 `--keep-edits` 會把過期提示詞也收下；現在沒有紀錄的檔要點名才收，否則列出差異。③照片 `src` 在專案外或經過 symlink 的資料夾時署名檢查被略過；改回連寫法也比對、路徑段裡出現 `assets/images/web` 就要署名。另外切換時間改回照 spec 的秒數查、讀不到報價算估價失敗、缺片時也先把舊的 `check-*.png` 移走，`sheet.py` 失敗照它自己的原因說。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_LESSONS_MD_68619CAD57
 
 # code-animation-video/references/explainer-workflow.md
@@ -4127,7 +4138,7 @@ python3 "$SKILL/hw_check.py" --project "$V"
 | motion-three-webgl | 有 3D 格時 selected，否則 not-needed | 寫出哪幾格是 3D、為什麼 2D 講不清楚；`three.min.js` 放專案 `assets/lib/`，接法照 [threejs-frames.md](threejs-frames.md) |
 | asset-image-generator | 有生成圖時 selected | 用 `image-generator` 或 `codex_images.py`，畫面標 AI 生成示意圖 |
 | asset-wikimedia-commons | 有照片證據卡時 selected | `find_images.py` 只收公有領域、CC0、CC BY、CC BY-SA；作者、授權、來源寫進 `CREDITS.md` 並上畫面；CC BY-SA 裁切或套色後仍是 CC BY-SA |
-| gen-minimax-h3-cloud、gen-colab-ai-film | 有 AI 影片時其一 selected | 先估價（雲端估錢，Mac 本機估時間），取得使用者同意才生成；Apple Silicon 64 GB 已裝 `h3local` 的 Mac 走本機（`ai_video.py run --runner h3local`），選 `gen-minimax-h3-cloud`（這一列涵蓋 `media-asset-kit` 的雲端與本機 H3），理由寫明本機 `h3local`、尺寸與每段實際秒數；Colab 要使用者自己登入 |
+| gen-minimax-h3-cloud、gen-colab-ai-film | 有 AI 影片時其一 selected | 先估價（雲端估錢，Mac 本機估時間），取得使用者同意才生成；Apple Silicon 64 GB 已裝 `h3local` 的 Mac 走本機（`ai_video.py run --runner h3local`），選 `gen-minimax-h3-cloud`（這一列涵蓋 `media-asset-kit` 的雲端與本機 H3），理由寫明本機 `h3local`、尺寸與每段實際秒數；Colab 要使用者自己登入；用 ComfyUI 參考 runner（`video_config.json` 叫 `h3_runner.py`，NVIDIA 或租來的 GPU）時共用 catalog 還沒有自己的列，先記在 `gen-minimax-h3-cloud`，理由寫明 `h3_runner.py` 與 ComfyUI 在哪台電腦（在別台等於把首幀與提示詞上傳） |
 | verify-hyperframes、verify-ffprobe | selected | `hf check --json`、`hf snapshot --review`，加 `check_render.py --loudness`，抽查畫面逐張看 |
 | exclude-hyperframes-built-in-speech、exclude-kokoro | excluded | 旁白一律走共用 voice-reply 路線，不用內建語音 |
 | exclude-vertical-short | excluded | 使用者沒有指定直式，不自動裁成 9:16 |
@@ -4264,7 +4275,7 @@ cd "$P" && hf lint . && hf check --json .
 3. **`theme.py`**（有 `theme.json` 時）：從「配色前原檔」（`.hyperframes/pre-theme/`）重套，可以一直換顏色。套過色的檔案留有標記：字幕或 index 重新產生後沒有標記，它會自動更新原檔。`--restore` 回到原色。**直接手改套過色的檔案沒有用**：下次 `theme.py` 會從 `pre-theme/` 的原檔重新套色，手改的內容被蓋掉；要改就改 `.hyperframes/pre-theme/` 裡的同名檔，再跑 `build`。
 4. **`transitions inject`**：上游現在的 `transition_in` 只是註記，要自己做（`HF/references/storyboard-format.md`）；這一步替每個不是 `cut` 的邊界讓前一格多留一段，下一格在上面淡入，兩格分到 0／1 兩條軌，並把補間寫進 `index.html` 主時間軸（含一條全長的錨點，Studio 才讀得到正確長度）。前一格的根元素與「原本撐到格尾」的 clip 一起延長，畫面才不會在轉場中途消失。能用的種類：`crossfade`（0.5 秒）、`blur-crossfade`（0.6 秒，模糊換場）、`push-slide LEFT|RIGHT|UP|DOWN`（0.5 秒），可加秒數（`crossfade 0.4s`，上限 2 秒），括號或 `#` 後面的註記不影響（`cut（硬切）` 仍是硬切）；其他名稱會警告並改用 crossfade。前一格的延長不管格檔用雙引號或單引號寫 `data-duration` 都改得到。更有戲的轉場（物件變成下一個場景、顏色淹沒、從點擊處展開）照 `HF/references/motion.md`〈Transitions with a cause〉在格裡自己做，或用 registry 的轉場元件。它每次都從 `STORYBOARD.md` 的長度重算、換掉自己上次寫的區塊，**重跑幾次結果都一樣**（舊版連跑兩次會把格延長兩次）。
 5. **`transitions verify`**：每個轉場兩格確實重疊、在不同軌、補間有寫到兩格、前一格的格檔真的延長到轉場結束；同一條軌沒有重疊；`index.html` 裡沒有任何格時直接失敗，不會回報「0 個轉場沒問題」。
-6. **`place_media.py`**（有 `media.json` 時）：照片與 AI 影片放進套過色的格。放之前先逐筆檢查，有一筆不對就整批不放、以 1 結束（2026-12-14 起；以前這些情況都安靜地以 0 結束）：`frame` 對不到格檔、`mode` 不是 `card` 或 `background`、`assets/images/treated/<image>.jpg` 不存在、影片檔不存在或不在專案資料夾裡、卡片沒有 `box`、背景的 `after` 不是那一格裡的 id、`assets/images/web/` 的照片沒有 `credit`、沒有 `theme.json`（標籤要用它的 fg、bg）。每一格的新內容都先在記憶體算好，插入點找不到（沒有 `id="root"`、沒有 `</template>`）也算問題，全部沒問題才一次寫檔，不會放了一半。AI 媒體畫得出來的字（卡片看圖說與來源，背景只看來源）沒有獨立的「AI」字樣、`hide` 的 id 不在格檔裡，只警告。錨點用標準 HTML 解析器找，只收格子裡的區塊元素（白名單與限制見 [media-layers.md](media-layers.md)〈擺放〉）。
+6. **`place_media.py`**（有 `media.json` 時）：照片與影片放進套過色的格（影片卡比那一格先播完卻沒有 `out` 時停下；背景影片同樣情況、`duration` 比影片檔長時警告，見 [media-layers.md](media-layers.md)）。放之前先逐筆檢查，有一筆不對就整批不放、以 1 結束（2026-12-14 起；以前這些情況都安靜地以 0 結束）：`frame` 對不到格檔、`mode` 不是 `card` 或 `background`、`assets/images/treated/<image>.jpg` 不存在、影片檔不存在或不在專案資料夾裡、卡片沒有 `box`、背景的 `after` 不是那一格裡的 id、`assets/images/web/` 的照片沒有 `credit`、沒有 `theme.json`（標籤要用它的 fg、bg）。每一格的新內容都先在記憶體算好，插入點找不到（沒有 `id="root"`、沒有 `</template>`）也算問題，全部沒問題才一次寫檔，不會放了一半。AI 媒體畫得出來的字（卡片看圖說與來源，背景只看來源）沒有獨立的「AI」字樣、`hide` 的 id 不在格檔裡，只警告。錨點用標準 HTML 解析器找，只收格子裡的區塊元素（白名單與限制見 [media-layers.md](media-layers.md)〈擺放〉）。
 7. **`sfx_timing.py`**（有 `audio_meta.json` 時）：`index.html` 真的有音效時才跑。音效離下一個子句不到 0.3 秒、或蓋到旁白卻沒壓低 6 dB，就列出來並以 1 結束（`index.html` 已經組好）；移動或調小那幾個音效後重跑 `build`。它讀不了資料（某句旁白在 `audio_meta.json` 裡卻不在 `index.html`、放進去的旁白沒有子句時間、子句的 start／end 不是數字）時以 2 結束，`build` 的 STOP 訊息會帶上它印的原因。音效的 `frame` 寫成整數字串（`"1"`）也照數字收；`1.9`、`"1.0"`、不是有限數字的 `offset_s`／`duration_s`（NaN、`"0.5s"`、null）與不是物件的 cue 都算略過，原因照實列出。`index.html` 沒有音效時印「沒有放進 index.html 的音效，不用檢查」並通過；但 `audio_meta.json` 列了、第 2 步卻略過的音效，`build` 最後會逐一列出（檔案不在、那一格不在分鏡）並以 1 結束：補檔，或從 `audio_meta.json` 的 `sfx` 拿掉。上游說它的組裝腳本會查這條，公開版沒有那支腳本，所以由 `build` 跑本 skill 的檢查。
 
 單獨的子指令（`captions`、`assemble`、`transitions inject|verify`）可以分開跑來查問題；改完一律回到 `build`。
@@ -4594,6 +4605,7 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/media-layers.md" <<'
 - 照片只用**公有領域、CC0、CC BY、CC BY-SA**。`find_images.py` 只查 Wikimedia Commons，會自動擋掉 NC、ND 與其他授權，下載時把作者、授權、網址寫進 `assets/images/web/CREDITS.md`。
 - 用了 CC BY-SA 的照片，就算裁過、套過色，授權仍然是 CC BY-SA：畫面上的出處和 `CREDITS.md` 兩邊都要標明。
 - 品牌官方發的新聞照、宣傳圖、宣傳片與 logo 都不用，也不用沒有授權資訊的網路圖片（搜尋引擎找到的圖預設都不能用）。新聞畫面、YouTube 片段、圖庫影片幾乎都有版權，拍不到、找不到的畫面就用 AI 生成。
+- 例外是確定可以自由使用的實拍影片：公有領域（例如 NASA 的部分素材）或明白標了 CC 授權的片段。放在 `assets/videos/web/`，作者、授權與來源頁記進同一個資料夾的 `CREDITS.md`，畫面寫「影片：作者 · 授權 · 來源」，不標「AI 生成」。`place_media.py` 對這個資料夾的影片缺 `credit` 會停下，其他位置的影片一律當 AI 生成影片檢查標示。
 - 照片裡有路人、其他品牌的 logo 或浮水印：裁掉，或換一張。NASA 照片多半是公有領域，但還是要讓腳本確認那一張的授權。
 - 生成的畫面不模仿真實產品的外型；主角是某品牌的產品時，生成「同類型但沒有品牌」的示意。
 - MiniMax H3 的模型與輸出受 MiniMax H3 Community License 約束（含使用限制與排除地區），使用前讀過；雲端 API 按秒計費。
@@ -4623,8 +4635,8 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
 ## AI 影片（MiniMax H3）
 
 1. **第一格用生成的靜態圖**：先照上一節生成符合主題配色的圖，H3 再從這張圖開始動，影片的風格、配色才和片子一致；同一張圖可以生成好幾段不同動作。
-2. **寫 spec**：`assets/videos/gen/specs/<名稱>.json`（範例 `assets/explainer/video-specs/`）。每段 4–15 秒（Mac 本機 4–12 秒），`first_frame` 是相對 spec 檔的路徑；主體寫「沒有品牌、沒有文字」；動作寫成一句清楚的事件，加上鏡頭運動與聲音描述。
-3. **產生提示詞**（不花錢）：`python3 "$SKILL/ai_video.py" prompt --project "$P"`，在 `assets/videos/gen/<名稱>/prompt.txt` 寫出 H3 官方的六段格式。首幀圖還沒做也可以先跑（只警告），雲端估價也不需要首幀，所以可以先估價、等使用者同意再花生圖額度；真的生成（`--yes` 或自己的 runner）才一定要有首幀。
+2. **寫 spec**：`assets/videos/gen/specs/<名稱>.json`（範例 `assets/explainer/video-specs/`）。每段 4–15 秒（H3 官方範圍；Mac 本機 4–12 秒最穩，實測也做過 3 秒，見〈Mac 本機參數〉），`first_frame` 是相對 spec 檔的路徑；主體寫「沒有品牌、沒有文字」；動作寫成一句清楚的事件，加上鏡頭運動與聲音描述。
+3. **產生提示詞**（不花錢）：`python3 "$SKILL/ai_video.py" prompt --project "$P"`，在 `assets/videos/gen/<名稱>/prompt.txt` 寫出 H3 官方的六段格式，並用參考 runner 的檢查規則逐段核對（六段的名稱與順序、每段結尾冒號、`[Shot N]` 連號、第二鏡起要有切換時間）；不合格印 `ERROR` 並以 1 結束，通常是 spec 第二個鏡頭以後漏寫 `at`。片段短於 4 秒只警告：雲端 runner 會擋（它會照 4 秒收費），Mac 本機 `h3local` 與自己的 runner 只警告照做。同一個資料夾另寫 `prompt.meta.json`，記下這份提示詞是從哪個 spec 內容產生的。已經存在、又被手改過的 `prompt.txt`（和 `prompt` 上次產生的版本不同，或根本沒有紀錄）不會被蓋掉，只印警告：要重寫就加 `--force`（舊檔先移到 `_prev/<時間>/`，不刪），要把手改版當成目前 spec 的提示詞就加 `--keep-edits`（只對手改過的檔有作用；沒手改、只是 spec 變了的照常重寫，舊檔同樣先進 `_prev/`；收下後不再警告；沒有 `prompt.meta.json` 的舊專案分不出手改與過期，要用 `--only <名稱>` 點名才收，否則列出差異、以 1 結束）。`--force` 永遠優先，連已收下的手改版也會重寫（舊檔先進 `_prev/`）。這兩個旗標只給 `prompt`，`run`、`check` 加了會被拒絕。手改過的提示詞可以單獨核對：`python3 "$SKILL/h3_runner.py" --lint <prompt.txt> --duration <秒數>`。首幀圖還沒做也可以先跑（只警告），雲端估價也不需要首幀，所以可以先估價、等使用者同意再花生圖額度；真的生成（`--yes` 或自己的 runner）才一定要有首幀。
 4. **生成**，依機器擇一：
    - **Apple Silicon Mac 本機**（64 GB 統一記憶體，`media_kit.py status` 顯示 `h3local` 已安裝）：`python3 "$SKILL/ai_video.py" run --project "$P" --runner h3local` 先印每段的預估時間，把要等多久告訴使用者，同意後加 `--yes` 重跑。它逐段呼叫 `media-asset-kit` 的 `h3_local.py`（`duration`→`--secs`、`size`→`--size`、`seed`→`--seed`、首幀→`--first-frame`、`prompt.txt`→`--prompt-file`；spec 寫 `"full14": true` 才跑 14 步），ComfyUI 只啟動一次、段與段之間不關、全部做完自動關；原本就開著的伺服器沿用，不會關掉它。不上傳、不花錢，代價是時間；每段都一定要有首幀，一次只跑一個 GPU 工作。`h3_local.py` 用 ComfyUI 的 SaveVideo 存檔，位元率比上游 `h3_shot.py` 低，當解說片的卡片或半透明背景夠用。參數照下面〈Mac 本機參數〉。
    - **雲端（沒有 GPU 也能用）**：`python3 "$SKILL/ai_video.py" run --project "$P" --runner minimax-cloud` 只估價（實測 5 秒 768P 約 US$0.40），把價格給使用者，同意後加 `--yes` 重跑；單段上限 `--max-usd`（預設 2）。它呼叫 `media-asset-kit` 的 `minimax_h3.py`（首幀模式；畫面有人開口時台詞由 H3 自己念，先告知並詢問，解說片的片段預設不讓人物說話），金鑰由使用者本人存，`key-check` 不扣款。第一次 `--yes` 之前 `TOOL_EVALUATION.md` 要已經通過。
@@ -4633,13 +4645,15 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
    - **手動**：請使用者在 ComfyUI 用官方「MiniMax H3 Reference to Video」模板生成，把 `clip.mp4` 放回同一個位置。
    - **都沒有時**，選一個退路並寫進需求摘要：只給使用者 `prompt.txt` 和首幀，請他自己找地方生成；用同一張生成圖當 `background` 或 `card`（`media.json` 用 `image`），標「AI 生成示意圖」；或不放影片。
 
+   `run` 不論走哪條 runner，送出前（連只估價也一樣）都先做同一套提示詞檢查：spec 現在產生的提示詞和 `prompt.meta.json` 記的不同（改了 spec 卻忘了重跑 `prompt`；只改 seed、size 這類不影響提示詞的欄位不算），或沒有紀錄而 `prompt.txt` 又和 spec 現在會產生的不同，那一段不估價也不生成、印 `[fail]`、算進結束碼（`h3local` 加 `--yes` 時直接停下，不加時也不估時間）；判斷只看內容雜湊，不看檔案時間（複製或同步專案會改時間）。雲端只收整數秒、不收 seed（每次都是隨機結果）：spec 的秒數無條件進位、上限 15 秒（4.4 秒送 5 秒），提示詞的切換時間照 spec 自己的秒數核對（進位只用來決定送幾秒）；短於 4 秒直接擋下。雲端估價寫在暫存資料夾（`minimax_h3.py` 估價時也會重寫輸出資料夾的 `prompt.txt`），專案裡的提示詞估價前後一個位元組都不變；估價沒有走到「等你確認」（結束碼 3），讀不到報價，或報價超過 `--max-usd`（那樣加 `--yes` 也會停下不送），都算失敗，不會叫你加 `--yes`。加 `--yes` 送出後任務還在跑（`minimax_h3.py` 回 5，已扣款）時印出 task_id 與 `status <task_id> --download --out <資料夾>` 指令；之後那個資料夾的 `meta.json` 有 task_id、卻沒有 `clip.mp4` 時：任務沒有狀態、還沒結束，或標成功卻還沒下載（沒有 `output`），`run` 就不再送同一段，先查狀態把片子下載回來；已經下載過（有 `output`）、後來因為不合格刪掉 `clip.mp4` 的，`run` 把舊的 `meta.json` 移到 `_prev/<時間>/` 後照常估價或送出；任務標失敗或取消的也照常送。有任何一段失敗、被擋下或還在跑，`run` 以 1 結束。
+
    `ai_video.py run` 的 runner 規格（自己寫 runner 時照這個）：`video_config.json` 的 `runner` 是一串指令，四個代號會被換掉——`{spec}`（spec JSON；`seed`、`size`、`duration`、`draft` 等欄位由 runner 自己讀）、`{out}`（這段影片的資料夾）、`{prompt}`（已組好的官方六段提示詞 `{out}/prompt.txt`）、`{first_frame}`（首幀的絕對路徑，沒有首幀時是空字串）。runner 只要把結果存成 `{out}/clip.mp4`（H.264；放進片子時會靜音），log 會寫到 `{out}/gen.log`。
-5. **檢查**：`$PY "$SKILL/ai_video.py" check --project "$P"`，每段抽 8 格拼成 `check-1.png`，**每一張都要親眼看**：
+5. **檢查**：`$PY "$SKILL/ai_video.py" check --project "$P"`，每段抽 8 格拼成 `check-1.png`（上一次的 `check-*.png` 一律先移到 `_prev/<時間>/`，缺片或讀不了的片也一樣；缺片、讀不了的片或拼圖失敗都以 1 結束，拼圖失敗時照 `sheet.py` 自己的訊息說原因；找不到 ffprobe 時一開始就停下），**每一張都要親眼看**：
    - 物體有沒有變形或改變形狀（當半透明背景通常可以接受，當主畫面就不行）
    - 有沒有多出零件、手腳，或零件憑空出現（實例：懸浮時被噴氣擋住的輪子，落地後才長出來）
    - 有沒有冒出文字、logo、浮水印（H3 偶爾在角落留下很淡的痕跡）
    - 動作的時間點能不能對上旁白；對不上就把卡片出現時間往前或往後推
-   - 不合格就刪掉 `clip.mp4`，換一個 seed 重跑（雲端每次都會再收費，先問；Mac 本機要再等一次，先報時間）。
+   - 不合格就刪掉 `clip.mp4` 重跑：本機與 ComfyUI 換一個 seed（只改 seed 不算改了提示詞，不必重跑 `prompt`）；雲端不收 seed，再送一次就是新的隨機結果，而且每次都會再收費，先問；Mac 本機要再等一次，先報時間。
 
 ### Mac 本機參數
 
@@ -4647,13 +4661,13 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
 
 | 用途 | spec 的 `size` | 做法 | 實測時間 |
 | :-- | :-- | :-- | :-- |
-| 影片卡（`card`；上游卡框 560×315） | `[672, 384]` | 直接用 | 3 秒約 3–4 分鐘（2026-11-27 經 `--runner h3local` 驗收：生成 170 秒，含啟動 ComfyUI 共 178 秒） |
+| 影片卡（`card`；上游卡框 560×315） | `[672, 384]` | 直接用 | 3 秒約 3–4 分鐘（2026-11-27 經 `--runner h3local` 驗收：生成 170 秒，含啟動 ComfyUI 共 178 秒；3 秒短於 H3 官方的 4 秒，本機照做、只警告） |
 | 滿版背景（`background`） | `[672, 384]` | 小尺寸生成，再 `media_kit.py upscale <clip.mp4> --out <clip_1080.mp4> --shot medium` 放大，`media.json` 的 `video` 指向放大後的檔案 | 3 秒約 4 分鐘，加放大 |
 | 真的需要原生全尺寸 | `[1344, 768]` | 直接用 | 3 秒約 751 秒，約慢 3.5 倍 |
 
 - 寬、高都要是 32 的倍數（560×315 不行，腳本會停下來）。
 - 草稿用預設的 DMAD 4 步；定稿也維持 4 步，只有 4 步明顯做不好時才在 spec 加 `"full14": true`（2026-11-27 實測 672×384 三秒：4 步約 4 分鐘、14 步約 6 分鐘，約慢 1.4 倍）。同一個 seed 換了步數，出來是另一個畫面，不是同一個畫面變精細；定稿前要換步數，就把它當成新的一段重新檢查。
-- 每段 4–12 秒最穩；超過 12 秒腳本會警告，拆成兩段 spec。
+- 每段 4–12 秒最穩；超過 12 秒腳本會警告，拆成兩段 spec；短於 4 秒（表上的實測用的是 3 秒）本機照做、只警告，同一份 spec 改走雲端會被擋。
 
 ## 擺放：`media.json`
 
@@ -4674,7 +4688,7 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
 1. 先看每一格「落定後」的 contact sheet，找**真的空著的區域**，記下 1920×1080 座標的 `box`（x、y、寬、高），不要蓋住線稿、標籤，也不要掉進字幕帶。
 2. **證據卡**放在那一格的停留段（旁白講完重點、畫面靜止時），`at` 是格內秒數；下面空間不夠時加 `"label_side": "right"`。
 3. **背景**：`after` 填該格背景圖層的 id，背景才會疊在網格上、內容下面；原本有同一個東西的線稿時，用 `"hide": ["<線稿 id>"]` 與 `"hide_at": 0` 藏起來。背景的來源字樣在右上角（`top: 72px`），不要蓋住頁碼。
-4. **影片**：加 `duration`（在畫面上幾秒），必要時加 `out`（影片結束前把整張卡淡出：播完的 clip 會被隱藏，留下空框）。
+4. **影片**：加 `duration`（在畫面上幾秒），必要時加 `out`（影片結束前把整張卡淡出：播完的 clip 會被隱藏，留下空框）。`place_media.py` 會從 `index.html` 讀出那一格的長度：影片卡在格子結束前就播完、又沒寫 `out` 時停下（播完的 clip 被藏起來，只剩空框；2026-12-21 用 HyperFrames 0.10.52 算圖看過），背景影片同樣情況只警告（背景會突然消失）；`duration` 比影片檔本身長時警告（最後一個畫面會停住不動，同日算圖看過），這一項用 ffprobe 量檔案長度，量不到就略過。寫了 `out` 的影片卡，`out` 要在 `at` 之後，而且 `out` 加 0.45 秒的淡出要在影片播完（`at` + `duration`）之前做完，否則同樣停下（`out` 比 `at` 早，淡出在進場前就跑完、卡片一直留著；太晚則先變空框）；背景影片只警告。
 5. 處理與放入：
 
 ```bash
@@ -4684,7 +4698,7 @@ python3 "$SKILL/place_media.py" --project "$P"       # 可重複執行，每次�
 hf lint . && hf check .   # hf 的定義見 explainer-workflow.md 開頭
 ```
 
-- `place_media.py` 放之前會逐筆檢查，有一筆不對就整批不放、以 1 結束：`frame` 對不到 `compositions/frames/` 裡的檔、`mode` 不是 `card` 或 `background`、`assets/images/treated/<image>.jpg` 不存在（先跑 `treat_images.py`）、影片檔不存在或不在專案資料夾裡（先複製到 `assets/videos/`）、卡片沒有 `box`、背景的 `after` 不是那一格裡的 id、`assets/images/web/` 的照片沒有 `credit`（授權要求的署名）、沒有 `theme.json`。每一格先在記憶體算好，插入點找不到也算問題，全部沒問題才寫檔。生成圖或 AI 影片畫得出來的字（卡片是圖說與來源，背景只有來源）沒有獨立的「AI」字樣（只寫「生成」不算）、`hide` 的 id 不在那一格裡時只警告，照警告補上。以前這幾種情況都安靜地以 0 結束：卡片整張不見、變成空框，或照片沒有署名就上畫面。
+- `place_media.py` 放之前會逐筆檢查，有一筆不對就整批不放、以 1 結束：`frame` 對不到 `compositions/frames/` 裡的檔、`mode` 不是 `card` 或 `background`、`assets/images/treated/<image>.jpg` 不存在（先跑 `treat_images.py`）、影片檔不存在或不在專案資料夾裡（先複製到 `assets/videos/`）、卡片沒有 `box`、背景的 `after` 不是那一格裡的 id、`assets/images/web/` 的照片或 `assets/videos/web/` 的實拍影片沒有 `credit`（授權要求的署名）、影片卡比那一格先播完卻沒有 `out`、影片卡的 `out` 不在 `at` 與影片結束前 0.45 秒之間、圖片卡的 `out` 不在 `at` 之後、沒有 `theme.json`。照片的 `src`、實拍影片與生成圖看的是寫法正規化後與解析後兩種路徑，任何一種裡面出現 `assets/images/web`（影片是 `assets/videos/web`、生成圖是 `assets/images/gen`）就照那一類處理：`./`、`//`、大小寫不同、放在專案外（`../shared/assets/images/web/`）或經過 symlink 的資料夾都算；寫進格檔的影片與圖片路徑一律是專案內的相對路徑並做網址編碼（絕對路徑、`../<專案>/…`、檔名裡的 `#`、`?` 都能放，HyperFrames 的 lint 也不會誤報缺檔）；格長讀 `index.html`，`./compositions/frames/…` 這種寫法也認得。每一格先在記憶體算好，插入點找不到也算問題，全部沒問題才寫檔。生成圖或 AI 影片畫得出來的字（卡片是圖說與來源，背景只有來源）沒有獨立的「AI」字樣（只寫「生成」不算）、`hide` 的 id 不在那一格裡、背景影片比那一格先播完卻沒有 `out` 或 `out` 不在影片裡、`duration` 比影片檔長、實拍影片的圖說或來源寫了「AI」時只警告，照警告補上。沒有任何擺放的格檔不會被重寫（原本的換行格式照留）。以前這幾種情況都安靜地以 0 結束：卡片整張不見、變成空框，或照片沒有署名就上畫面。
 - `after` 錨點只收格子裡的區塊元素（2026-12-14 起的保守白名單）：標籤是 `div`、`section`、`article`、`figure`、`aside`、`header`、`footer`、`main`、`svg`（只限 `<svg>` 本身）、`canvas`、`img`、`video`、`picture`，要在 `id="root"` 裡面、有自己的結束標籤，而且外層沒有 `p`、`math`、`svg`、表格、清單、`span`、`a`、`button`、`label`、`noscript`、`script`、`template`（root 外面那層除外）、`foreignObject`；root 與 template 本身也不行。不符合就停下，請改用格子裡的 `div`、`section` 這類元素。同一個錨點有多筆時，後列的插在前面。
 - `after`、`hide` 認的是真正的 `id` 屬性（任何標籤，例如 `<section id=…>`；雙引號、單引號、`id = "…"` 都可以），`data-id`、`data-composition-id`、別的屬性值裡的 `id=`、註解裡的元素都不算。`after` 不能是 `<svg>` 裡面的元素（`<div>` 放不進 SVG）：改用 `<svg>` 本身或它外層元素的 id。一般 HTML 元素寫成 `<div … />` 不會自己關閉（瀏覽器忽略那個 `/`），背景會插在它真正結束的地方之後。`at`、`duration`、`out`、`opacity` 這類欄位和 `box` 的四個值都要寫有限的數字（`"1s"`、過大的整數會被擋下）；`frame`、`after`、`image`、`video` 要寫文字，`hide` 要寫 id 陣列（`["a"]`），`theme.json` 的 `font` 要是物件。同一份設定重跑，格檔內容逐位元組相同。
 - 照片署名的檢查看的是 `media.json` 裡那個條目的 `src`；條目改名或刪掉後，`assets/images/treated/` 留下的舊圖不會被追查，改名時順手刪掉舊圖。
@@ -5801,7 +5815,11 @@ Built-in cloud runner (no GPU needed; MiniMax bills per second):
   python3 ai_video.py run --project <dir> --runner minimax-cloud            # estimate only
   python3 ai_video.py run --project <dir> --runner minimax-cloud --yes      # after the user agreed
 It calls the media-asset-kit skill's minimax_h3.py in first-frame mode with this clip's prompt.txt;
-without --yes that script only prices the job (exit 3) and spends nothing.
+without --yes that script only prices the job (exit 3) and spends nothing. The cloud takes whole seconds
+of 4-15 (the spec's length is rounded up; shorter than 4 s is refused rather than billed as 4 s) and no
+seed (every take is random). A price above --max-usd fails the estimate. A task sent earlier whose clip was
+never fetched blocks a new send (fetch it with `minimax_h3.py status <id> --download`); one whose clip was
+downloaded and then deleted is sent again, its meta.json moved to _prev/.
 
 Built-in Apple Silicon runner (local, offline; needs media-asset-kit component h3local, 64 GB Mac):
   python3 ai_video.py run --project <dir> --runner h3local                  # time estimate only
@@ -5812,23 +5830,46 @@ Every spec needs a first frame. The cost is time (measured on an M5 Pro 64 GB: 6
 1344x768 about 3.5x that), so it prints an estimate and generates only with --yes. ComfyUI is started once,
 kept up between clips and stopped at the end; a server that was already running is reused and left running.
 
+Before any runner spends money or machine time, every clip's prompt.txt is checked the way the
+reference runner h3_runner.py checks it (official six-section layout, shot numbers and cut times): a
+broken prompt, or a prompt.txt built for an older version of the spec (prompt.meta.json, content hashes;
+run `prompt` again), stops that clip. `prompt` prints the same check and leaves a hand-edited prompt.txt
+alone (--force rewrites it, --keep-edits keeps it for the current spec; a rewritten file goes to _prev/).
+`run` exits 1 when any clip failed, was stopped or is still running.
+
 Adapted from mathruffian-dot/claude-motion-explainer-video (MIT; cloud and local Mac runners added, check
-uses the sibling sheet.py); see references/third-party-licenses.md.
+uses the sibling sheet.py, the prompt check runs for every runner); see references/third-party-licenses.md.
 """
 import argparse
+import difflib
+import hashlib
 import importlib.util
 import json
 import math
+import re
 import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 SECTIONS = ["subject_definitions", "summary", "retention_analysis", "detailed_description",
             "overall_soundscape", "non_diegetic_music"]
+H3_RUNNER = Path(__file__).resolve().parent / "h3_runner.py"
+
+
+def _load_h3_lint():
+    """h3_runner.py's lint(), loaded once at import (it reconfigures stdout, so load it while stdout is real)."""
+    loader = importlib.util.spec_from_file_location("h3_runner_lint", H3_RUNNER)
+    mod = importlib.util.module_from_spec(loader)
+    loader.loader.exec_module(mod)
+    return mod.lint
+
+
+_H3_LINT = _load_h3_lint()
 
 
 def build_prompt(spec):
@@ -5870,9 +5911,16 @@ def build_prompt(spec):
 
 
 def specs(project, only):
+    """The shot specs to work on; stops when there are none or a --only name matches no spec (it used to do nothing)."""
     d = project / "assets" / "videos" / "gen" / "specs"
-    out = sorted(d.glob("*.json"))
-    return [p for p in out if not only or p.stem in only]
+    found = sorted(d.glob("*.json")) if d.is_dir() else []
+    if not found:
+        sys.exit(f"STOP: no shot specs in {d} (check --project; a spec is assets/videos/gen/specs/<name>.json)")
+    names = {p.stem for p in found}
+    unknown = [n for n in (only or []) if n not in names]
+    if unknown:
+        sys.exit(f"STOP: no spec named {', '.join(unknown)} in {d} (there are: {', '.join(sorted(names))})")
+    return [p for p in found if not only or p.stem in only]
 
 
 def clip_dir(project, name):
@@ -5881,57 +5929,321 @@ def clip_dir(project, name):
     return p
 
 
-def cmd_prompt(project, only):
+def lint_prompt(text, duration):
+    """(errors, warnings) for a prompt, from the reference runner's own check (h3_runner.lint)."""
+    return _H3_LINT(text, duration)
+
+
+# prompt.meta.json, next to prompt.txt: which spec content `prompt` built it from and what it wrote. File times
+# are not used (a copy, a sync or a tool that rewrites prompt.txt changes them; review 2026-12-21).
+RECORD = "prompt.meta.json"
+
+
+def spec_digest(spec):
+    return hashlib.sha256(json.dumps(spec, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+                          .encode("utf-8")).hexdigest()
+
+
+def text_digest(text):
+    # minimax_h3.py writes the prompt back without its final newline, so surrounding blanks do not count
+    return hashlib.sha256(text.strip().encode("utf-8")).hexdigest()
+
+
+def read_record(out):
+    try:
+        rec = json.loads((out / RECORD).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return rec if isinstance(rec, dict) else None
+
+
+def write_record(out, spec, built, kept=None):
+    """prompt.meta.json: the spec content, the prompt `prompt` built from it, and the text accepted as
+    prompt.txt (the built one, or the hand edit `--keep-edits` kept)."""
+    (out / RECORD).write_text(json.dumps({"spec_sha256": spec_digest(spec), "built_sha256": text_digest(built),
+                                          "prompt_sha256": text_digest(built if kept is None else kept),
+                                          "by": "ai_video.py prompt"}, indent=1) + "\n", encoding="utf-8")
+
+
+def built_digest(rec):
+    # records written before 2026-12-21's second review have no built_sha256; their prompt_sha256 was the built one
+    return rec.get("built_sha256", rec.get("prompt_sha256"))
+
+
+def record_fresh(rec, spec, built):
+    """True when the record belongs to this spec: same content, or a change (seed, size …) that builds the same
+    prompt (second review 2026-12-21, #7)."""
+    return rec.get("spec_sha256") == spec_digest(spec) or built_digest(rec) == text_digest(built)
+
+
+def write_prompt(out, spec, built):
+    (out / "prompt.txt").write_text(built, encoding="utf-8")
+    write_record(out, spec, built)
+
+
+def shelve(path):
+    """Move a file into <its folder>/_prev/<time>/ (kept, never deleted); returns where it went."""
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    dest, n = path.parent / "_prev" / stamp, 1
+    while (dest / path.name).exists():
+        n += 1
+        dest = path.parent / "_prev" / f"{stamp}-{n}"
+    dest.mkdir(parents=True, exist_ok=True)
+    return Path(shutil.move(str(path), str(dest / path.name)))
+
+
+def check_prompt(sp, spec, out, cloud=False):
+    """(problem, warnings) for the prompt.txt a runner would use; a problem means do not generate.
+
+    h3_runner.py lints its prompt before it queues anything; the cloud and h3local runners did not, and
+    no runner noticed a prompt.txt left over from an older spec (`run` reuses an existing prompt.txt).
+    With a prompt.meta.json, a spec whose prompt changed since `prompt` is stale (a change that builds the
+    same prompt, such as the seed, is not) and a prompt.txt edited by hand for the same spec is used as it
+    is. Without one (older projects), a prompt.txt that differs from what the spec builds cannot be told
+    apart from a stale one, so it is held. Cut times are checked against the spec's own duration (the
+    cloud's rounded-up seconds only decide its 4-15 s range; final review 2026-12-21, #4). Shorter than
+    4 s: the cloud refuses it (it would bill 4 s), the other runners only warn.
+    """
+    built = build_prompt(spec)
+    path = out / "prompt.txt"
+    text = built
+    if path.exists():
+        text = path.read_text(encoding="utf-8")
+        rec = read_record(out)
+        if rec is not None and not record_fresh(rec, spec, built):
+            return (f"the spec changed after `ai_video.py prompt` wrote prompt.txt: run `ai_video.py prompt --only "
+                    f"{sp.stem}` again (a hand edit is left alone: `--force` rewrites it and keeps your copy in "
+                    "_prev/, `--keep-edits` keeps it for the new spec)"), []
+        if rec is None and text.strip() != built.strip():
+            return (f"prompt.txt has no {RECORD} and differs from what the spec builds now, so it may be left over "
+                    f"from an older spec: if the spec changed, run `ai_video.py prompt --force --only {sp.stem}` (the "
+                    f"old file goes to _prev/); if this prompt.txt is your own edit for the current spec, run "
+                    f"`ai_video.py prompt --keep-edits --only {sp.stem}`"), []
+    notes = []
+    if spec.get("duration") is not None and float(spec["duration"]) < 4:
+        if cloud:
+            return (f"{spec['duration']} s is shorter than the cloud's 4–15 s: it would be sent and billed as 4 s; "
+                    "make the shot at least 4 s, or use h3local or your own runner"), []
+        notes.append(f"{spec['duration']} s is shorter than 4 s (H3's official range is 4–15 s; the cloud runner "
+                     "refuses it)")
+    seconds = float(spec["duration"]) if spec.get("duration") is not None else None
+    errors, warnings = lint_prompt(text, seconds)
+    if errors:
+        return "prompt.txt breaks the official H3 layout: " + "; ".join(errors), notes + warnings
+    return None, notes + warnings
+
+
+def cmd_prompt(project, only, force=False, keep_edits=False):
+    """Write prompt.txt (and prompt.meta.json) for each spec.
+
+    A prompt.txt that is not what `prompt` last wrote (edited by hand, or there is no record) is left alone
+    with a warning; --force rewrites it and --keep-edits records it as the prompt for the current spec.
+    One that is exactly what `prompt` last wrote for an older spec is simply rewritten, with or without
+    those flags (second review 2026-12-21, #2), and an edit already kept for this spec is used quietly (#6).
+    Whatever is rewritten with different content first goes to _prev/<time>/.
+    """
+    broken = held = 0
     for sp in specs(project, only):
         spec = json.loads(sp.read_text(encoding="utf-8"))
-        if not 4 <= float(spec["duration"]) <= 15:
-            print(f"! {sp.stem}: H3 clips are 4–15 s (got {spec['duration']})")
+        name, dur = sp.stem, float(spec["duration"])
+        if dur < 4:
+            print(f"! {name}: {spec['duration']} s is shorter than 4 s (H3's official range is 4–15 s): "
+                  "`run --runner minimax-cloud` refuses it; h3local and your own runner only warn")
+        elif dur > 15:
+            print(f"! {name}: H3 clips are 4–15 s (got {spec['duration']}); the cloud makes 15 s — split it into two specs")
         ff = spec.get("first_frame")
         if ff and not (sp.parent / ff).exists():
             # the prompt only names <Picture 1>; the still is needed to generate, not to write or price
-            print(f"! {sp.stem}: first frame not made yet: {(sp.parent / ff).resolve()} (needed before `run`)")
-        out = clip_dir(project, sp.stem) / "prompt.txt"
-        out.write_text(build_prompt(spec), encoding="utf-8")
-        print(f"{sp.stem}: {out}" + (f"  (first frame {(sp.parent / ff).resolve()})" if ff else ""))
+            print(f"! {name}: first frame not made yet: {(sp.parent / ff).resolve()} (needed before `run`)")
+        out = clip_dir(project, name)
+        path = out / "prompt.txt"
+        built = build_prompt(spec)
+        text = built
+        current = path.read_text(encoding="utf-8") if path.exists() else None
+        if current is not None and current.strip() != built.strip():
+            rec = read_record(out)
+            fresh = rec is not None and record_fresh(rec, spec, built)
+            edited = rec is None or text_digest(current) != built_digest(rec)
+            kept = rec is not None and text_digest(current) == rec.get("prompt_sha256")
+            if force or not edited:  # --force always wins (final review #1); an unedited old prompt is just redone
+                moved = shelve(path)
+                write_prompt(out, spec, built)
+                print(f"{name}: {path}  (the previous one is in {moved})")
+            elif kept and fresh:  # an edit already kept for this spec
+                text = current
+                print(f"{name}: {path} (your kept edit)")
+            elif keep_edits and rec is None and name not in (only or []):
+                # no record (an older project): a hand edit and a prompt left from an older spec look the same, so
+                # keep it only when it is named with --only (final review #2); show what differs meanwhile
+                text = current
+                held += 1
+                diff = list(difflib.unified_diff(built.splitlines(), current.splitlines(), lineterm="", n=0,
+                                                 fromfile="what the spec builds now", tofile=str(path)))
+                print(f"! {name}: {path} has no {RECORD}, so --keep-edits cannot tell your edit from a prompt left "
+                      f"over from an older spec; it is left as it is. Compare:")
+                for line in diff[:40]:
+                    print(f"    {line}")
+                print(f"  if it is your edit for the current spec: `prompt --keep-edits --only {name}`; if not: "
+                      f"`prompt --force --only {name}`")
+            elif keep_edits:
+                write_record(out, spec, built, kept=current)
+                text = current
+                print(f"{name}: kept your {path} and recorded it for the current spec")
+            else:
+                text = current
+                held += not fresh
+                print(f"! {name}: {path} was edited by hand" + (" (or comes from an older spec; there is no record)"
+                                                                 if rec is None else "") +
+                      f", so it is left as it is. `prompt --force --only {name}` rewrites it (your copy goes to "
+                      f"_prev/); `prompt --keep-edits --only {name}` keeps it for the current spec"
+                      + ("; until then `run` refuses it" if not fresh else ""))
+        else:
+            write_prompt(out, spec, built)
+            print(f"{name}: {path}" + (f"  (first frame {(sp.parent / ff).resolve()})" if ff else ""))
+        errors, warnings = lint_prompt(text, dur)
+        for w in warnings:
+            print(f"  WARN  {w}")
+        for e in errors:
+            print(f"  ERROR {e}")
+        broken += bool(errors)
+    if broken:
+        print(f"{broken} prompt(s) break the official H3 layout: fix the spec (every shot after the first needs "
+              "\"at\") and run prompt again; run stops on them")
+    return 1 if broken or held else 0
+
+
+MINIMAX_H3 = Path(__file__).resolve().parents[2] / "media-asset-kit" / "scripts" / "minimax_h3.py"
+
+
+def cloud_seconds(duration):
+    """Whole seconds asked of the cloud: rounded up (a shorter clip would freeze on screen; MiniMax rounds up too)
+    and kept inside H3's 4-15 s."""
+    return max(4, min(15, math.ceil(float(duration))))
+
+
+def earlier_task(out):
+    """("again" | "wait", task id) for the last --yes recorded in <out>/meta.json when its clip.mp4 is not there.
+
+    "again": that task's clip was downloaded ("output" is recorded) and later deleted to make a new one, so
+    a new clip may be sent (second review 2026-12-21, #1). "wait": no status, a status that has not ended,
+    or "succeeded" without a download: it may still be running and is paid for, so fetch it with
+    `minimax_h3.py status <id> --download` instead of sending again. None: nothing recorded, or that task
+    failed or was cancelled (nothing to fetch, nothing charged for a clip).
+    """
+    try:
+        meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(meta, dict) or (out / "clip.mp4").exists():
+        return None
+    task = str(meta.get("task_id") or "")
+    status = meta["task"].get("status") if isinstance(meta.get("task"), dict) else None
+    if not task or status in ("failed", "cancelled"):
+        return None
+    return ("again" if meta.get("output") else "wait"), task
+
+
+def quoted_price(text):
+    """The first US$ amount minimax_h3.py printed (its estimate), or None when there is none to read."""
+    m = re.search(r"US\$\s*([0-9]+(?:\.[0-9]+)?)", text or "")
+    return float(m.group(1)) if m else None
+
+
+def priced(name, r, ok_code, max_usd, what):
+    """Report one estimate run (captured); True when it is a usable price within --max-usd."""
+    sys.stdout.write(r.stdout or "")
+    sys.stderr.write(r.stderr or "")
+    price = quoted_price(r.stdout)
+    if r.returncode != ok_code:
+        print(f"[fail] {name}: pricing stopped (exit {r.returncode}); see the lines above")
+        return False
+    if price is None:  # final review #5: no price read means no price to show the user
+        print(f"[fail] {name}: no US$ price found in what minimax_h3.py printed, so there is nothing to show the user; "
+              "price it by hand with `minimax_h3.py estimate` before any --yes")
+        return False
+    if price > max_usd:
+        print(f"[fail] {name}: the estimate US${price:.2f} is above --max-usd {max_usd:g}, so --yes would stop "
+              "without sending: show the price to the user first; only if they agree, rerun with a higher --max-usd")
+        return False
+    print(f"  {what}")
+    return True
 
 
 def minimax_cloud(project, only, yes, max_usd):
-    tool = Path(__file__).resolve().parents[2] / "media-asset-kit" / "scripts" / "minimax_h3.py"
+    tool = MINIMAX_H3
     if not tool.exists():
         sys.exit(f"media-asset-kit not installed ({tool}); install it or use video_config.json / prompt.txt by hand")
+    failed = 0
     for sp in specs(project, only):
         spec = json.loads(sp.read_text(encoding="utf-8"))
-        out = clip_dir(project, sp.stem)
+        name, out = sp.stem, clip_dir(project, sp.stem)
         if (out / "clip.mp4").exists():
-            print(f"[skip] {sp.stem} (delete clip.mp4 to regenerate)")
+            print(f"[skip] {name} (delete clip.mp4 to regenerate)")
             continue
         if not (out / "prompt.txt").exists():
-            sys.exit(f"{sp.stem}: run `ai_video.py prompt` first")
-        seconds = str(int(round(float(spec["duration"]))))
+            sys.exit(f"{name}: run `ai_video.py prompt` first")
+        seconds = cloud_seconds(spec["duration"])  # only for the 4-15 s range; cuts are checked against the spec
+        problem, warnings = check_prompt(sp, spec, out, cloud=True)
+        for w in warnings:
+            print(f"  WARN  {name}: {w}")
+        if problem:  # nothing is priced, sent or charged for this clip
+            print(f"[fail] {name}: {problem}", flush=True)
+            failed += 1
+            continue
+        if seconds != float(spec["duration"]):
+            print(f"  {name}: the cloud makes whole seconds of 4–15: {spec['duration']} s is sent as {seconds} s")
+        earlier = earlier_task(out)
+        if earlier and earlier[0] == "wait":
+            print(f"[fail] {name}: task {earlier[1]} was already sent for this clip (paid for) and its clip.mp4 was "
+                  f"never fetched: check it with `python3 {tool} status {earlier[1]} --download --out {out}`; send "
+                  "again only after it shows failed or cancelled", flush=True)
+            failed += 1
+            continue
+        if earlier:  # its clip was downloaded and deleted: make a new one, keep the old record
+            moved = shelve(out / "meta.json")
+            print(f"  {name}: task {earlier[1]}'s clip was downloaded and then deleted; its meta.json is now {moved}")
         ff = (sp.parent / spec["first_frame"]).resolve() if spec.get("first_frame") else None
         if ff and not ff.exists():
             if yes:
-                sys.exit(f"{sp.stem}: first frame not found: {ff} — make the still before generating")
-            # price the clip without the still: one input image, same length (minimax_h3.py estimate)
-            print(f"[estimate] {sp.stem} (first frame not made yet: {ff})", flush=True)
-            subprocess.run([sys.executable, str(tool), "estimate", "--duration", seconds, "--images", "1"],
-                           stdin=subprocess.DEVNULL)
-            print("  estimate only; make the first frame, show the price to the user, then rerun with --yes")
+                print(f"[fail] {name}: first frame not found: {ff} — make the still before generating", flush=True)
+                failed += 1
+                continue
+            # price the clip without the still: one input image, same length (`estimate` writes nothing)
+            print(f"[estimate] {name} (first frame not made yet: {ff})", flush=True)
+            r = subprocess.run([sys.executable, str(tool), "estimate", "--duration", str(seconds), "--images", "1"],
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            failed += not priced(name, r, 0, max_usd, "estimate only; make the first frame, show the price to the "
+                                                      "user, then rerun with --yes")
             continue
-        cmd = [sys.executable, str(tool), "run", "--prompt-file", str(out / "prompt.txt"), "--out", str(out),
-               "--duration", seconds, "--max-usd", str(max_usd)]
+        base = [sys.executable, str(tool), "run", "--prompt-file", str(out / "prompt.txt"),
+                "--duration", str(seconds), "--max-usd", str(max_usd)]
         if ff:
-            cmd += ["--first-frame", str(ff)]
+            base += ["--first-frame", str(ff)]
         w, h = (spec.get("size") or [16, 9])[:2]
-        cmd += ["--ratio", "16:9" if w > h else ("9:16" if h > w else "1:1")]
-        if yes:
-            cmd.append("--yes")
-        print(f"[{'run' if yes else 'estimate'}] {sp.stem}", flush=True)
-        r = subprocess.run(cmd, stdin=subprocess.DEVNULL)
+        base += ["--ratio", "16:9" if w > h else ("9:16" if h > w else "1:1")]
+        print(f"[{'run' if yes else 'estimate'}] {name}", flush=True)
         if not yes:
-            print(f"  estimate only (exit {r.returncode}); show the price to the user, rerun with --yes after they agree")
+            # minimax_h3.py `run` rewrites <--out>/prompt.txt even when it only prices the job, so pricing
+            # writes into a throw-away folder: the project's prompt.txt stays exactly as `prompt` left it
+            with tempfile.TemporaryDirectory(prefix="ai_video_estimate_") as scratch:
+                r = subprocess.run(base + ["--out", scratch], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            # exit 3 = priced, waiting for the user's yes (minimax_h3.py EXIT_NEEDS_CONFIRM)
+            failed += not priced(name, r, 3, max_usd, "estimate only, nothing sent: show the price to the user, "
+                                                      "rerun with --yes after they agree")
+            continue
+        r = subprocess.run(base + ["--out", str(out), "--yes"], stdin=subprocess.DEVNULL)
+        if r.returncode == 0 and (out / "clip.mp4").exists():
+            print(f"[ok]   {out / 'clip.mp4'}")
+            continue
+        failed += 1
+        earlier = earlier_task(out)
+        if r.returncode == 5 or (earlier and earlier[0] == "wait"):  # EXIT_PENDING: still running, paid for
+            task = earlier[1] if earlier else "<task_id>"
+            print(f"[pending] {name}: task {task} is still running (paid for); fetch it later with "
+                  f"`python3 {tool} status {task} --download --out {out}` — do not run --yes again")
         else:
-            print(("[ok]   " if (out / "clip.mp4").exists() else "[fail] ") + str(out / "clip.mp4"))
+            print(f"[fail] {name}: exit {r.returncode}, no {out / 'clip.mp4'}; see the lines above")
+    return 1 if failed else 0
 
 
 H3_LOCAL = Path(__file__).resolve().parents[2] / "media-asset-kit" / "scripts" / "h3_local.py"
@@ -5990,7 +6302,7 @@ def h3_local_run(project, only, yes):
     if root is None:
         sys.exit("STOP: local H3 is not installed on this Mac. media-asset-kit `media_kit.py install h3local` lists the "
                  "download first (about 50 GB; add --yes after the user agrees); or use --runner minimax-cloud.")
-    todo, total = [], 0.0
+    todo, total, bad = [], 0.0, 0
     for sp in specs(project, only):
         spec = json.loads(sp.read_text(encoding="utf-8"))
         out = clip_dir(project, sp.stem)
@@ -6011,18 +6323,28 @@ def h3_local_run(project, only, yes):
                   "(split it into two specs)")
         if size[0] % 32 or size[1] % 32:
             sys.exit(f"STOP: {sp.stem}: size {size[0]}x{size[1]} must be multiples of 32 (e.g. 672 384 or 1344 768)")
+        problem, warnings = check_prompt(sp, spec, out)
+        for w in warnings:
+            print(f"  WARN  {sp.stem}: {w}")
+        if problem:
+            if yes:
+                sys.exit(f"STOP: {sp.stem}: {problem}")
+            # no time estimate for a clip that cannot be generated as it is (second review 2026-12-21, #8)
+            print(f"[fail] {sp.stem}: {problem}", flush=True)
+            bad += 1
+            continue
         mins = h3_local_minutes(secs, size, spec.get("full14"))
         total += mins
         print(f"[estimate] {sp.stem}: {secs:g} s {size[0]}x{size[1]} "
               f"{'14 steps' if spec.get('full14') else 'DMAD 4 steps'}, about {mins:.0f} min")
         todo.append((sp, spec, out))
     if not todo:
-        return 0
+        return 1 if bad else 0
     print(f"total about {total:.0f} min on this Mac, one clip at a time (measured on an M5 Pro 64 GB: 672x384 x 3 s "
           f"about 4 min, 1344x768 about {H3_LOCAL_FULL_FACTOR:g}x); nothing else heavy on the GPU meanwhile")
     if not yes:
         print("estimate only; tell the user how long it takes, then rerun with --yes")
-        return 0
+        return 1 if bad else 0
     started = None
     if h3.server_up():
         print(f"ComfyUI already running on 127.0.0.1:{h3.PORT}: reusing it and leaving it running")
@@ -6033,9 +6355,8 @@ def h3_local_run(project, only, yes):
     failed = 0
     try:
         for sp, spec, out in todo:
-            prompt = out / "prompt.txt"
-            if not prompt.exists():
-                prompt.write_text(build_prompt(spec), encoding="utf-8")
+            if not (out / "prompt.txt").exists():
+                write_prompt(out, spec, build_prompt(spec))
             print(f"[run] {sp.stem}", flush=True)
             t0 = time.time()
             r = subprocess.run(h3_local_cmd(sp, spec, out), stdin=subprocess.DEVNULL)
@@ -6064,18 +6385,27 @@ def cmd_run(project, only, runner_name="config", yes=False, max_usd=2.0):
         sys.exit("no video_config.json — set a runner (see this script's help), use --runner minimax-cloud, "
                  "or generate by hand from prompt.txt")
     runner = json.loads(cfg_path.read_text(encoding="utf-8"))["runner"]
+    failed = 0
     for sp in specs(project, only):
         out = clip_dir(project, sp.stem)
         if (out / "clip.mp4").exists():
             print(f"[skip] {sp.stem} (delete clip.mp4 to regenerate)")
             continue
         spec = json.loads(sp.read_text(encoding="utf-8"))
+        problem, warnings = check_prompt(sp, spec, out)
+        for w in warnings:
+            print(f"  WARN  {sp.stem}: {w}")
+        if problem:
+            print(f"[fail] {sp.stem}: {problem}")
+            failed += 1
+            continue
         prompt = out / "prompt.txt"
         if not prompt.exists():
-            prompt.write_text(build_prompt(spec), encoding="utf-8")
+            write_prompt(out, spec, build_prompt(spec))
         ff = (sp.parent / spec["first_frame"]).resolve() if spec.get("first_frame") else ""
         if ff and not ff.exists():
             print(f"[fail] {sp.stem}: first frame not found: {ff} — make the still first")
+            failed += 1
             continue
         # runner contract: {spec} spec JSON, {out} clip folder (must end with clip.mp4 in it),
         # {prompt} the official six-section prompt, {first_frame} absolute path of the still ("" if none)
@@ -6084,27 +6414,59 @@ def cmd_run(project, only, runner_name="config", yes=False, max_usd=2.0):
         print(f"[run] {sp.stem}")
         with open(out / "gen.log", "w", encoding="utf-8") as log:
             subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
-        print(("[ok]   " if (out / "clip.mp4").exists() else "[fail] ") + str(out / "clip.mp4"))
+        ok = (out / "clip.mp4").exists()  # the runner contract: success is the clip being there
+        failed += not ok
+        print(("[ok]   " if ok else f"[fail] (see {out / 'gen.log'}) ") + str(out / "clip.mp4"))
+    return 1 if failed else 0
 
 
 def cmd_check(project, only):
+    """Probe each clip and draw its 8-frame contact sheet; exit 1 when a clip is missing, unreadable or its
+    sheet failed (review 2026-12-21: these used to print and exit 0, leaving an older check-1.png in place)."""
+    if not shutil.which("ffprobe"):
+        sys.exit("STOP: `check` needs ffprobe (FFmpeg) to read the clips; install FFmpeg or run with the shared "
+                 "python-tools PATH (~/.config/agent-tools/python-tools.env)")
     sheet = Path(__file__).resolve().parent / "sheet.py"
+    problems = 0
     for sp in specs(project, only):
         clip = project / "assets" / "videos" / "gen" / sp.stem / "clip.mp4"
+        old = sorted(clip.parent.glob("check-*.png"))
+        if old:  # first, so no earlier sheet stays next to a missing or broken clip (final review #6)
+            moved = [shelve(f) for f in old]
+            print(f"  {sp.stem}: earlier sheets moved to {moved[0].parent}", flush=True)
         if not clip.exists():
-            print(f"[missing] {clip}")
+            print(f"[missing] {clip}", flush=True)
+            problems += 1
             continue
-        dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
-                                    "default=nw=1:nk=1", str(clip)], capture_output=True, text=True).stdout.strip())
+        probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
+                                "default=nw=1:nk=1", str(clip)], capture_output=True, text=True)
+        try:
+            dur = float(probe.stdout.strip())
+        except ValueError:
+            print(f"[fail] {sp.stem}: ffprobe cannot read {clip} ({probe.stderr.strip()[:200] or 'no duration'})",
+                  flush=True)
+            problems += 1
+            continue
         wh = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
                              "-of", "csv=p=0", str(clip)], capture_output=True, text=True).stdout.strip()
-        print(f"{sp.stem}: {dur:.2f}s {wh}")
-        if sheet.exists() and shutil.which("ffmpeg"):
-            step = max(0.2, (dur - 0.4) / 7)
-            subprocess.run([sys.executable, str(sheet), "--video", str(clip), "--from", "0.2", "--to", f"{dur - 0.2:.2f}",
-                            "--every", f"{step:.2f}", "--out", str(clip.parent), "--name", "check", "--width", "480"])
+        print(f"{sp.stem}: {dur:.2f}s {wh}", flush=True)
+        if not (sheet.exists() and shutil.which("ffmpeg")):
+            print(f"[fail] {sp.stem}: needs ffmpeg and {sheet} to draw the sheet", flush=True)
+            problems += 1
+            continue
+        step = max(0.2, (dur - 0.4) / 7)
+        r = subprocess.run([sys.executable, str(sheet), "--video", str(clip), "--from", "0.2", "--to", f"{dur - 0.2:.2f}",
+                            "--every", f"{step:.2f}", "--out", str(clip.parent), "--name", "check", "--width", "480"],
+                           capture_output=True, text=True)
+        sys.stdout.write(r.stdout or "")
+        if r.returncode != 0:
+            sys.stderr.write(r.stderr or "")
+            reason = ((r.stderr or "").strip().splitlines() or ["it printed no reason"])[-1]
+            print(f"[fail] {sp.stem}: sheet.py exited {r.returncode}: {reason}", flush=True)
+            problems += 1
     print("Look at every check-1.png: morphing objects, extra wheels/limbs, text or logos, warping. Re-roll a bad clip "
-          "with a new seed (delete its clip.mp4) — never ship one you have not looked at.")
+          "with a new seed (delete its clip.mp4) — never ship one you have not looked at.", flush=True)
+    return 1 if problems else 0
 
 
 def main():
@@ -6118,12 +6480,22 @@ def main():
     ap.add_argument("--yes", action="store_true",
                     help="run --runner minimax-cloud / h3local: spend money / machine time after the user agreed")
     ap.add_argument("--max-usd", type=float, default=2.0, help="run --runner minimax-cloud: cap per clip")
+    edits = ap.add_mutually_exclusive_group()
+    edits.add_argument("--force", action="store_true",
+                       help="prompt: also rewrite a prompt.txt edited by hand (the old one goes to _prev/<time>/)")
+    edits.add_argument("--keep-edits", action="store_true",
+                       help="prompt: keep a hand-edited prompt.txt and record it as the prompt for the current spec")
     a = ap.parse_args()
+    if a.cmd != "prompt" and (a.force or a.keep_edits):
+        ap.error("--force and --keep-edits only go with `prompt` (they decide what happens to a prompt.txt edited by "
+                 "hand); `run` and `check` never rewrite one")
     project = Path(a.project).resolve()
     if a.cmd == "run":
         sys.exit(cmd_run(project, a.only, a.runner, a.yes, a.max_usd) or 0)
+    elif a.cmd == "prompt":
+        sys.exit(cmd_prompt(project, a.only, a.force, a.keep_edits) or 0)
     else:
-        {"prompt": cmd_prompt, "check": cmd_check}[a.cmd](project, a.only)
+        sys.exit(cmd_check(project, a.only) or 0)
 
 
 if __name__ == "__main__":
@@ -11390,8 +11762,15 @@ Before writing anything it checks every placement and stops (exit 1, nothing pla
 otherwise vanish or show wrong without an error: a "frame" with no compositions/frames/<frame>.html,
 an image whose assets/images/treated/<image>.jpg is missing, a clip file that is not there, a card
 without "box", a background "after" anchor that is not an id in the frame, or a photo from
-assets/images/web/ without its on-screen "credit". It warns when AI media has no separate "AI" in its
-label or credit, and when a "hide" id is not in the frame file.
+assets/images/web/ (or real footage from assets/videos/web/) without its on-screen "credit". It warns
+when AI media has no separate "AI" in its label or credit, when a "hide" id is not in the frame file,
+when a background clip ends before its frame does and has no "out" (it drops away) or its "out" is not
+inside the clip, when "duration" plays past the end of the clip file (ffprobe; its last picture
+freezes), and when a real-footage credit says "AI". A video card stops the run when it ends before its
+frame with no "out" (frame lengths come from index.html, so this needs an assembled film) or when its
+"out" is not after "at" with the 0.45 s fade done by the clip end: either way the finished clip is
+hidden and leaves an empty box. Real footage is any clip under assets/videos/web/ (however spelled).
+Frames with nothing to place are not rewritten.
 
 media.json "placements": [
   {"frame": "03-suction", "image": "speirling", "mode": "card",
@@ -11419,9 +11798,14 @@ font); see references/third-party-licenses.md.
 import argparse
 import html as _html
 import math
+import os
 from html.parser import HTMLParser
 import json
+import posixpath
 import re
+import shutil
+import subprocess
+from urllib.parse import quote
 from pathlib import Path
 import sys
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
@@ -11468,7 +11852,25 @@ def strip_previous(t):
     return re.sub(re.escape(JS_START) + r".*?" + re.escape(JS_END) + r"\n?", "", t, flags=re.S)
 
 
-def media(p, k, extra_style=""):
+def media_src(p, project=None):
+    """What goes into src= / url(): a project-relative POSIX path, URL-encoded (second review 2026-12-21, #5).
+
+    HyperFrames' lint reads an absolute path, a ../<project>/ detour or a raw "#" / "?" in a name as a missing
+    asset (missing_local_asset) and the render skips it; check_placements() has already made sure the file
+    is inside the project. Without a project (unit tests), the path as written is normalised instead.
+    """
+    if p.get("video"):
+        written = str(p["video"]).replace("\\", "/")
+        if project is not None:
+            rel = (project / written).resolve().relative_to(project.resolve()).as_posix()
+        else:
+            rel = posixpath.normpath(written)
+    else:
+        rel = f"assets/images/treated/{p['image']}.jpg"
+    return quote(rel, safe="/")
+
+
+def media(p, k, extra_style="", project=None):
     """The picture inside a card/background: a treated still, or a muted video clip.
 
     Videos follow the HyperFrames media contract: <video class="clip" muted> with its own
@@ -11483,10 +11885,10 @@ def media(p, k, extra_style=""):
         # id is required: the renderer discovers media by id (without one the clip renders frozen).
         # data-hf-media-start-basis="local": data-start is frame-local; the runtime already reads it
         # that way, and saying so clears lint's nested_media_start_basis_ambiguous warning
-        return (f'<video id="{p["frame"]}-place-{k}-video" class="clip" src="{safe_attr(p["video"])}" muted playsinline data-start="{at}" '
+        return (f'<video id="{p["frame"]}-place-{k}-video" class="clip" src="{safe_attr(media_src(p, project))}" muted playsinline data-start="{at}" '
                 f'data-hf-media-start-basis="local" data-duration="{dur}" data-track-index="{30 + k}"{rate}{mstart} '
                 f'style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;{extra_style}"></video>')
-    src = css_url(f"assets/images/treated/{p['image']}.jpg")
+    src = css_url(media_src(p, project))
     return f'<div style="position:absolute;inset:0;background:url(\'{src}\') center/cover no-repeat;{extra_style}"></div>'
 
 
@@ -11496,7 +11898,7 @@ def sizes(p, text):
             int(p.get("credit_px", text.get("credit_px", 28))))
 
 
-def element(p, k, theme, text):
+def element(p, k, theme, text, project=None):
     pid = f"{p['frame']}-place-{k}"
     lpx, cpx = sizes(p, text)
     fg, bg = theme["fg"], theme["bg"]
@@ -11512,12 +11914,12 @@ def element(p, k, theme, text):
                       f'letter-spacing:0.06em;color:{fg};opacity:0.7;">{safe_text(p["credit"])}</div>')
         bright = f"filter:brightness({p['brightness']});" if p.get("brightness") else ""
         return pid, (f'<div id="{pid}" style="position:absolute;inset:0;z-index:0;opacity:0;">'
-                     f'{media(p, k, bright)}{credit}</div>')
+                     f'{media(p, k, bright, project)}{credit}</div>')
     x, y, w, h = p["box"]
     label = safe_text(p.get("label", ""))
     credit = safe_text(p.get("credit", ""))
     frame_box = (f'<div style="position:relative;flex:none;width:{w}px;height:{h}px;border:2px solid {fg};'
-                 f'background:{bg};overflow:hidden;">{media(p, k)}</div>')
+                 f'background:{bg};overflow:hidden;">{media(p, k, project=project)}</div>')
     if p.get("label_side") == "right":
         tw = p.get("text_width", 420)
         return pid, (
@@ -11701,6 +12103,114 @@ def inside(path, folder):
     return folder == path or folder in path.parents
 
 
+# real public-domain / CC footage lives here (credit required, never labelled AI); AI clips stay in videos/gen/
+WEB_VIDEO = ("assets", "videos", "web")
+WEB_IMAGE = ("assets", "images", "web")   # find_images.py downloads: credit required
+GEN_IMAGE = ("assets", "images", "gen")   # generated stills: say "AI" on screen
+SCENE_HOST = re.compile(r"<div\b[^>]*>")
+FADE = 0.45  # the "out" fade, seconds
+
+
+def under(path, project, parts):
+    """True when the path names the folder in parts (for example assets/images/web) anywhere along it, in either
+    its written form (normalised, symlinks not followed) or its resolved form, letter case ignored.
+
+    Deliberately broad (final review 2026-12-21, #3): a photo kept outside the project
+    (../shared/assets/images/web/) or reached through a symlinked folder (assets/images/web -> library/photos)
+    is still a web photo that needs its credit, as the plain string test before 2026-12-21 also found; the
+    resolved form adds ./, // and letter-case spellings. `project` is kept for the callers' symmetry only.
+    """
+    def has(p):
+        lowered = tuple(part.lower() for part in Path(p).parts)
+        return any(lowered[i:i + len(parts)] == parts for i in range(len(lowered) - len(parts) + 1))
+    written = os.path.normpath(str(path))
+    try:
+        resolved = path.resolve()
+    except (OSError, RuntimeError):  # a symlink loop: the written form still counts
+        resolved = written
+    return has(written) or has(resolved)
+
+
+def is_web_footage(clip, project):
+    return under(clip, project, WEB_VIDEO)
+
+
+def frame_lengths(project):
+    """{frame file stem: seconds on screen} from index.html's scene hosts; {} before the first assemble.
+
+    The host's data-duration already includes a transition's held tail (explainer_build.py rewrites it).
+    """
+    try:
+        text = (project / "index.html").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return {}
+    found = {}
+    for m in SCENE_HOST.finditer(text):
+        src = re.search(r"""data-composition-src\s*=\s*(["'])(.*?)\1""", m.group(0))
+        dur = re.search(r"""data-duration\s*=\s*["']([0-9]+(?:\.[0-9]+)?)["']""", m.group(0))
+        if not (src and dur):
+            continue
+        # STORYBOARD's "- src:" is copied as written, so ./compositions/... is as good as compositions/...
+        path = posixpath.normpath(src.group(2).strip().replace("\\", "/"))
+        head, name = posixpath.split(path)
+        if head == "compositions/frames" and name.endswith(".html"):
+            found[name[:-5]] = float(dur.group(1))
+    return found
+
+
+def probe_seconds(path):
+    """A media file's length in seconds from ffprobe, or None (no ffprobe, no file, not readable as media)."""
+    exe = shutil.which("ffprobe")
+    if not exe or not path.is_file():
+        return None
+    try:
+        r = subprocess.run([exe, "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1",
+                            str(path)], capture_output=True, text=True, timeout=60)
+        return float(r.stdout.strip())
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def clip_timing(p, clip, frame_len):
+    """(problem, warnings) for a video placement whose picture runs out before the frame does.
+
+    HyperFrames hides a clip once data-start + data-duration has passed (upstream lesson 26). A card
+    whose clip ends before its frame does, with no "out", is left as an empty bordered box: that is a
+    problem, like a missing still (rendered and seen 2026-12-21 with HyperFrames 0.10.52). A background
+    just drops away there: a warning. frame_len comes from index.html and is None before the first
+    assemble. A "duration" that plays past the end of the file freezes on its last picture (also
+    rendered and seen): a warning, measured with ffprobe and skipped when it cannot read the file.
+    """
+    problem, notes = None, []
+    at, dur = float(p.get("at", 0)), float(p["duration"])
+    end = at + dur
+    out = p.get("out")
+    if out is not None and (float(out) <= at or fade_overrun(p) is not None):
+        # before "at" the fade-out runs before the entrance and the card stays; after end - 0.45 s the clip is
+        # hidden before the card has faded, so an empty box shows (review 2026-12-21, #6)
+        why = (f'"out" {out} must come after "at" {at:g} and finish its {FADE} s fade by the clip end ({end:.2f} s): '
+               f'use an "out" between {at:g} and {end - FADE:.2f}')
+        if p.get("mode") == "background":
+            notes.append(why)
+        else:
+            problem = why
+    if frame_len is not None and out is None and end < frame_len - 0.05:
+        fix = f'add "out" <= {end - 0.5:.2f} or a longer "duration"'
+        if p.get("mode") == "background":
+            notes.append(f'the clip ends at {end:.2f} s but the frame runs to {frame_len:.2f} s and there is no '
+                         f'"out": the background drops away when HyperFrames hides the finished clip; {fix}')
+        else:
+            problem = (f'the clip ends at {end:.2f} s but the frame runs to {frame_len:.2f} s and there is no "out": '
+                       f'the card is left as an empty box when HyperFrames hides the finished clip; {fix}')
+    length = probe_seconds(clip) if clip is not None else None
+    if length is not None:
+        need = float(p.get("media_start") or 0) + dur * float(p.get("rate") or 1)
+        if need > length + 0.05:
+            notes.append(f'"duration" {dur:g} s needs {need:.2f} s of {p["video"]}, which is {length:.2f} s long: '
+                         'its last picture freezes on screen; shorten "duration" or make a longer clip')
+    return problem, notes
+
+
 def check_placements(project, spec):
     """(problems, warnings) found before anything is written.
 
@@ -11715,6 +12225,7 @@ def check_placements(project, spec):
     """
     frames_dir = project / "compositions" / "frames"
     stems = {f.stem: f for f in frames_dir.glob("*.html")} if frames_dir.is_dir() else {}
+    lengths = frame_lengths(project)
     treated_dir = project / "assets" / "images" / "treated"
     problems, warnings = [], []
     text = spec.get("text", {})
@@ -11755,8 +12266,22 @@ def check_placements(project, spec):
                 problems.append(f'{where}: video {p["video"]} is not in the project')
             if not p.get("duration"):
                 problems.append(f'{where}: a video placement needs "duration" (seconds on screen)')
-            if not AI_MARK.search(shown):
-                warnings.append(f'{where}: the on-screen text of an AI clip should say 「AI 生成影片」')
+            if is_web_footage(project / str(p["video"]).replace("\\", "/"), project):
+                # real footage (public domain or CC, e.g. NASA): its source is shown, it is never labelled AI
+                if not str(p.get("credit", "")).strip():
+                    problems.append(f'{where}: {p["video"]} is real footage from the web; its "credit" '
+                                    "(Video: author · licence · source) must be on screen")
+                elif AI_MARK.search(shown):
+                    warnings.append(f'{where}: {p["video"]} is real footage from assets/videos/web/, yet its text says '
+                                    '"AI": write its real source, or move an AI clip to assets/videos/gen/')
+            elif not AI_MARK.search(shown):
+                warnings.append(f'{where}: the on-screen text of an AI clip should say 「AI 生成影片」 (real '
+                                "public-domain or CC footage goes under assets/videos/web/ with its credit instead)")
+            if not not_numbers and p.get("duration"):
+                problem, notes = clip_timing(p, clip if inside(clip, project) else None, lengths.get(frame))
+                if problem:
+                    problems.append(f"{where}: {problem}")
+                warnings += [f"{where}: {w}" for w in notes]
         elif p.get("image"):
             name = str(p["image"])
             still = (treated_dir / f"{name}.jpg").resolve()
@@ -11767,10 +12292,18 @@ def check_placements(project, spec):
                                 f'entry "{name}" and run treat_images.py')
             entry = spec.get(name) if isinstance(spec.get(name), dict) else {}
             src = str(entry.get("src", "")).replace("\\", "/")
-            if "assets/images/web/" in src and not str(p.get("credit", "")).strip():
+            source = (project / src) if src else None
+            if source is not None and under(source, project, WEB_IMAGE) and not str(p.get("credit", "")).strip():
                 problems.append(f'{where}: {src} is a web photo; its "credit" (Photo: author · licence · source, '
                                 "as find_images.py printed it) must be on screen")
-            if "assets/images/gen/" in src and not AI_MARK.search(shown):
+            if not_numbers == [] and p.get("out") is not None and float(p["out"]) <= float(p.get("at", 0)):
+                why = (f'"out" {p["out"]} must come after "at" {p.get("at", 0)}: the fade-out would run before the '
+                       "entrance and the picture would stay")
+                if p.get("mode") == "background":
+                    warnings.append(f"{where}: {why}")
+                else:
+                    problems.append(f"{where}: {why}")
+            if source is not None and under(source, project, GEN_IMAGE) and not AI_MARK.search(shown):
                 warnings.append(f'{where}: the on-screen text of a generated image should say 「AI 生成示意圖」'
                                 + (" (a background shows only its credit)" if p.get("mode") == "background" else ""))
         else:
@@ -11788,22 +12321,26 @@ def check_placements(project, spec):
 
 
 def plan_frames(project, spec, theme, text):
-    """({frame file: (new text, placements in it)}, problems): every frame's new content, built in memory.
+    """({frame file: (new text, placements in it, text as read)}, problems): every frame's new content, in memory.
 
-    Every frame is rewritten (previous injections removed, this run's added) only after every frame
-    has been planned without a problem, so a failure never leaves the film half placed.
+    Frames are written (previous injections removed, this run's added) only after every frame has been
+    planned without a problem, so a failure never leaves the film half placed; main() writes only the
+    frames whose text changed. Files are read and written without newline translation, so a CRLF frame
+    stays CRLF (review 2026-12-21, #9).
     """
     by_frame = {}
     for k, p in enumerate(spec.get("placements", [])):
         by_frame.setdefault(p["frame"], []).append((k, p))
     plans, problems = {}, []
     for f in sorted((project / "compositions" / "frames").glob("*.html")):
-        t = strip_previous(f.read_text(encoding="utf-8"))
+        with open(f, encoding="utf-8", newline="") as fh:
+            original = fh.read()
+        t = strip_previous(original)
         items = by_frame.get(f.stem, [])
         if items:
             tws = []
             for k, p in items:
-                pid, html = element(p, k, theme, text)
+                pid, html = element(p, k, theme, text, project)
                 tws.append(tween(p, pid))
                 block = f"{START}\n{html}\n{END}\n"
                 if p["mode"] == "background" and p.get("after"):
@@ -11828,7 +12365,7 @@ def plan_frames(project, spec, theme, text):
                 js = (f'{JS_START}\n<script>(function(){{var tl=window.__timelines["{f.stem}"];'
                       f'if(!tl)return;{"".join(tws)}}})();</script>\n{JS_END}\n')
                 t = t[:close] + js + t[close:]
-        plans[f] = (t, len(items))
+        plans[f] = (t, len(items), original)
     return plans, problems
 
 
@@ -11896,15 +12433,13 @@ def main():
             if bottom > band:
                 print(f'warning: {p["frame"]} placement {k}: label + credit end near y={bottom:.0f} px, inside the '
                       f'caption band (y > {band:.0f}); move the box up, use "label_side": "right", or shorten the credit')
-        end = fade_overrun(p)
-        if end is not None:
-            print(f'warning: {p["frame"]} {p["video"]}: "out" {p["out"]} + 0.45 s fade ends after the clip '
-                  f'({end:.2f} s) — the card shows an empty box; use "out" <= {end - 0.5:.2f}')
     plans, problems = plan_frames(project, spec, theme, text)
     if problems:
         sys.exit("STOP: nothing placed; fix these first:\n" + "\n".join(f"  - {x}" for x in problems))
-    for f, (new_text, count) in plans.items():
-        f.write_text(new_text, encoding="utf-8")
+    for f, (new_text, count, original) in plans.items():
+        if new_text != original:  # a frame with nothing to place (or no change) keeps its bytes, CRLF included
+            with open(f, "w", encoding="utf-8", newline="") as fh:
+                fh.write(new_text)
         if count:
             print("placed", count, "item(s) in", f.name)
 
@@ -14776,6 +15311,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -14968,6 +15504,599 @@ class H3LocalRunnerTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("[fail]", buf.getvalue())
         self.assertTrue(self.server.terminated)
+
+
+
+class PromptCheckAndExitCodeTests(unittest.TestCase):
+    """2026-12-21 deep audit: every runner gets h3_runner.py's prompt check, a stale prompt.txt stops a
+    generation, and `run` / `prompt` exit 1 when a clip failed (they used to print [fail] and exit 0)."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.project = self.tmp / "film"
+        self.specs_dir = self.project / "assets" / "videos" / "gen" / "specs"
+        self.specs_dir.mkdir(parents=True)
+
+    def write_spec(self, name, shots=None, **extra):
+        spec = {"duration": 5, "size": [672, 384], "seed": 7,
+                "subjects": [{"key": "ball", "desc": "a plain red ball, no text"}],
+                "shots": shots or [{"camera": "Static shot.", "action": "The ball rolls to the right.", "at": None}]}
+        spec.update(extra)
+        path = self.specs_dir / f"{name}.json"
+        path.write_text(json.dumps(spec), encoding="utf-8")
+        return path
+
+    def config(self, *runner):
+        (self.project / "video_config.json").write_text(json.dumps({"runner": list(runner)}), encoding="utf-8")
+
+    def quiet(self, fn, *args):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = fn(*args)
+        return code, buf.getvalue()
+
+    def test_prompt_exits_1_on_a_layout_error_and_0_when_clean(self):
+        self.write_spec("v-ok")
+        code, out = self.quiet(ai_video.cmd_prompt, self.project, None)
+        self.assertEqual(code, 0, out)
+        self.write_spec("v-two", shots=[{"camera": "A.", "action": "B.", "at": None},
+                                        {"camera": "C.", "action": "D.", "at": None}])
+        code, out = self.quiet(ai_video.cmd_prompt, self.project, None)
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR [Shot 2] needs 'At MM:SS.mmm,'", out)
+
+    def test_config_runner_without_a_clip_exits_1(self):
+        self.write_spec("v-a")
+        self.config(sys.executable, "-c", "pass")  # finishes without writing clip.mp4
+        code, out = self.quiet(ai_video.cmd_run, self.project, None)
+        self.assertEqual(code, 1, out)
+        self.assertIn("[fail]", out)
+
+    def test_config_runner_that_writes_the_clip_exits_0(self):
+        self.write_spec("v-a")
+        self.config(sys.executable, "-c", "import sys, pathlib; (pathlib.Path(sys.argv[1]) / 'clip.mp4').write_bytes(b'x')",
+                    "{out}")
+        code, out = self.quiet(ai_video.cmd_run, self.project, None)
+        self.assertEqual(code, 0, out)
+        self.assertTrue((self.project / "assets/videos/gen/v-a/clip.mp4").exists())
+
+    def test_stale_prompt_stops_the_config_runner_before_it_runs(self):
+        sp = self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        prompt = self.project / "assets/videos/gen/v-a/prompt.txt"
+        spec = json.loads(sp.read_text(encoding="utf-8"))
+        spec["shots"][0]["action"] = "The ball bounces twice."
+        sp.write_text(json.dumps(spec), encoding="utf-8")
+        old = prompt.stat().st_mtime - 60
+        import os
+        os.utime(prompt, (old, old))
+        marker = self.tmp / "ran"
+        self.config(sys.executable, "-c", "import pathlib, sys; pathlib.Path(sys.argv[1]).write_text('x')", str(marker))
+        code, out = self.quiet(ai_video.cmd_run, self.project, None)
+        self.assertEqual(code, 1, out)
+        self.assertIn("the spec changed after `ai_video.py prompt` wrote prompt.txt", out)
+        self.assertFalse(marker.exists(), "the runner must not start on a stale prompt")
+
+    def test_prompt_edited_by_hand_after_the_spec_is_kept(self):
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        prompt = self.project / "assets/videos/gen/v-a/prompt.txt"
+        prompt.write_text(prompt.read_text(encoding="utf-8").replace("rolls to the right", "rolls slowly to the right"),
+                          encoding="utf-8")
+        self.config(sys.executable, "-c", "import sys, pathlib; (pathlib.Path(sys.argv[1]) / 'clip.mp4').write_bytes(b'x')",
+                    "{out}")
+        code, out = self.quiet(ai_video.cmd_run, self.project, None)
+        self.assertEqual(code, 0, out)
+        self.assertIn("slowly", prompt.read_text(encoding="utf-8"))
+
+    def test_hand_broken_prompt_stops_h3local_with_yes_but_only_warns_without(self):
+        self.write_spec("v-a", first_frame="../../../images/gen/first.png")
+        (self.project / "assets/images/gen").mkdir(parents=True)
+        (self.project / "assets/images/gen/first.png").write_bytes(b"png")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        prompt = self.project / "assets/videos/gen/v-a/prompt.txt"
+        prompt.write_text(prompt.read_text(encoding="utf-8").replace("summary:", "summary"), encoding="utf-8")
+        home = self.tmp / "kit"
+        (home / "h3" / "venv" / "bin").mkdir(parents=True)
+        (home / "h3" / "venv" / "bin" / "python").write_text("")
+        (home / "h3" / "ComfyUI" / "models" / "loras").mkdir(parents=True)
+        (home / "h3" / "ComfyUI" / "models" / "loras" / "dmad.safetensors").write_text("")
+        fake = types.SimpleNamespace(default_home=lambda: home, DMAD_LORA="dmad.safetensors", PORT=8189,
+                                     server_up=lambda: False, start_server=mock.Mock())
+        with mock.patch.object(ai_video, "load_h3_local", return_value=fake):
+            code, out = self.quiet(ai_video.cmd_run, self.project, None, "h3local", False)
+            self.assertEqual(code, 1, out)  # second review #8: no estimate for a prompt that cannot be sent
+            self.assertIn("must end with a colon", out)
+            self.assertIn("[fail]", out)
+            self.assertNotIn("[estimate] v-a", out)
+            with self.assertRaises(SystemExit) as cm, contextlib.redirect_stdout(io.StringIO()):
+                ai_video.cmd_run(self.project, None, "h3local", True)
+        self.assertIn("official H3 layout", str(cm.exception.code))
+        fake.start_server.assert_not_called()
+
+    def test_cloud_yes_without_a_clip_exits_1(self):
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        tool = self.tmp / "minimax_h3.py"
+        tool.write_text("", encoding="utf-8")
+        with mock.patch.object(ai_video, "MINIMAX_H3", tool), \
+                mock.patch.object(ai_video.subprocess, "run", return_value=types.SimpleNamespace(returncode=1)):
+            code, out = self.quiet(ai_video.cmd_run, self.project, None, "minimax-cloud", True)
+        self.assertEqual(code, 1, out)
+        self.assertIn("[fail]", out)
+
+    def test_main_exit_codes(self):
+        self.write_spec("v-two", shots=[{"camera": "A.", "action": "B.", "at": None},
+                                        {"camera": "C.", "action": "D.", "at": None}])
+        import subprocess as sp
+        r = sp.run([sys.executable, str(SCRIPT), "prompt", "--project", str(self.project)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        r = sp.run([sys.executable, str(SCRIPT), "check", "--project", str(self.project)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)  # no clip yet: check fails (review 2026-12-21, #10)
+
+
+
+class FakeMinimax:
+    """Stands in for media-asset-kit's minimax_h3.py the way it behaves (read 2026-12-21, not changed):
+    `run` prints the plan with "估計費用：US$<price>", rewrites <--out>/prompt.txt (stripped) even when it only
+    prices the job and then exits 3; --yes writes meta.json with the task id right after sending, and after a
+    finished download also the task status and "output" (exit 0), or leaves the task id only (exit 5, still
+    running); a length outside 4-15 s exits 2; `estimate` writes nothing."""
+
+    def __init__(self, estimate_rc=None, yes_rc=0, task="T-1", price=0.40):
+        self.calls, self.estimate_rc, self.yes_rc, self.task, self.price = [], estimate_rc, yes_rc, task, price
+
+    def done(self, rc, text=""):
+        return types.SimpleNamespace(returncode=rc, stdout=text, stderr="")
+
+    def __call__(self, cmd, **kw):
+        cmd = [str(c) for c in cmd]
+        self.calls.append(cmd)
+        args = cmd[2:]
+        plan = f"估計費用：US${self.price:.2f}（影片 {self.price:.2f}）；上限 --max-usd\n"
+        if args[0] == "estimate":
+            return self.done(self.estimate_rc or 0, plan)
+        out = Path(args[args.index("--out") + 1])
+        out.mkdir(parents=True, exist_ok=True)
+        if not 4 <= int(args[args.index("--duration") + 1]) <= 15:
+            return self.done(2, "不能送出：長度要在 4–15 秒\n")
+        text = Path(args[args.index("--prompt-file") + 1]).read_text(encoding="utf-8").strip()
+        (out / "prompt.txt").write_text(text, encoding="utf-8")
+        if "--yes" not in args:
+            return self.done(3 if self.estimate_rc is None else self.estimate_rc, plan)
+        meta = {"task_id": self.task}
+        if self.yes_rc == 0:
+            (out / "clip.mp4").write_bytes(b"mp4")
+            meta.update(task={"status": "succeeded"}, output=str(out / "clip.mp4"))
+        (out / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+        return self.done(self.yes_rc)
+
+    def sent(self):
+        return [c for c in self.calls if "--yes" in c]
+
+    def durations(self):
+        return [c[c.index("--duration") + 1] for c in self.calls if "--duration" in c]
+
+
+class CloudProjectHelpers:
+    """A throw-away film folder with shot specs, plus helpers to run prompt / run / check on it."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.project = self.tmp / "film"
+        self.specs_dir = self.project / "assets" / "videos" / "gen" / "specs"
+        self.specs_dir.mkdir(parents=True)
+
+    def write_spec(self, name, shots=None, **extra):
+        spec = {"duration": 5, "size": [672, 384], "seed": 7,
+                "subjects": [{"key": "ball", "desc": "a plain red ball, no text"}],
+                "shots": shots or [{"camera": "Static shot.", "action": "The ball rolls to the right.", "at": None}]}
+        spec.update(extra)
+        path = self.specs_dir / f"{name}.json"
+        path.write_text(json.dumps(spec), encoding="utf-8")
+        return path
+
+    def quiet(self, fn, *args, **kw):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = fn(*args, **kw)
+        return code, buf.getvalue()
+
+    def cloud(self, fake, yes, only=None, max_usd=2.0):
+        # review 2026-12-21 (#13): the tool is replaced, so these run whether or not media-asset-kit is next door
+        tool = self.tmp / "minimax_h3.py"
+        tool.write_text("", encoding="utf-8")
+        with mock.patch.object(ai_video, "MINIMAX_H3", tool), \
+                mock.patch.object(ai_video.subprocess, "run", side_effect=fake):
+            return self.quiet(ai_video.cmd_run, self.project, only, "minimax-cloud", yes, max_usd)
+
+    def change_spec(self, sp, action="The ball bounces twice."):
+        spec = json.loads(sp.read_text(encoding="utf-8"))
+        spec["shots"][0]["action"] = action
+        sp.write_text(json.dumps(spec), encoding="utf-8")
+
+    def prompt_file(self, name="v-a"):
+        return self.project / "assets/videos/gen" / name / "prompt.txt"
+
+    def age(self, path, seconds):
+        stamp = path.stat().st_mtime + seconds
+        os.utime(path, (stamp, stamp))
+
+    def run_main(self, *args):
+        import subprocess as sp
+        return sp.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
+
+
+class Review1221Tests(CloudProjectHelpers, unittest.TestCase):
+    """Independent review of the 2026-12-21 changes (#1-#5, #10, #11 and test #13)."""
+
+    def test_estimate_leaves_project_prompt_alone_and_stale_prompt_is_not_sent(self):  # review #1, #13
+        sp = self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        self.change_spec(sp)
+        self.age(self.prompt_file(), -60)
+        before = self.prompt_file().read_bytes()
+        fake = FakeMinimax()
+        code, out = self.cloud(fake, yes=False)
+        self.assertEqual(self.prompt_file().read_bytes(), before, "pricing must not rewrite the project's prompt.txt")
+        self.assertEqual(code, 1, out)
+        code, out = self.cloud(fake, yes=True)
+        self.assertEqual(code, 1, out)
+        self.assertEqual(fake.sent(), [], "a prompt.txt written for an older spec must never be sent")
+
+    def test_stale_prompt_is_caught_even_when_it_is_newer_than_the_spec(self):  # review #1 (no mtime)
+        sp = self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        self.change_spec(sp)
+        self.age(self.prompt_file(), 3600)  # a copy or a sync can make it look newer
+        marker = self.tmp / "ran"
+        (self.project / "video_config.json").write_text(json.dumps(
+            {"runner": [sys.executable, "-c", "import pathlib, sys; pathlib.Path(sys.argv[1]).write_text('x')",
+                        str(marker)]}), encoding="utf-8")
+        code, out = self.quiet(ai_video.cmd_run, self.project, None)
+        self.assertEqual(code, 1, out)
+        self.assertFalse(marker.exists())
+
+    def test_prompt_without_a_record_that_differs_is_held_until_confirmed(self):  # review #1 (old projects)
+        self.write_spec("v-a")
+        self.prompt_file().parent.mkdir(parents=True)
+        self.prompt_file().write_text(ai_video.build_prompt(json.loads((self.specs_dir / "v-a.json").read_text()))
+                                      .replace("rolls to the right", "rolls left"), encoding="utf-8")
+        self.age(self.prompt_file(), 3600)
+        (self.project / "video_config.json").write_text(json.dumps({"runner": [sys.executable, "-c", "pass"]}),
+                                                        encoding="utf-8")
+        code, out = self.quiet(ai_video.cmd_run, self.project, None)
+        self.assertEqual(code, 1, out)
+        self.assertIn("--keep-edits", out)
+        # without a record it has to be named (final review #2)
+        code, out = self.quiet(ai_video.cmd_prompt, self.project, ["v-a"], keep_edits=True)
+        self.assertEqual(code, 0, out)
+        self.assertIn("rolls left", self.prompt_file().read_text(encoding="utf-8"))
+        problem, _ = ai_video.check_prompt(self.specs_dir / "v-a.json",
+                                           json.loads((self.specs_dir / "v-a.json").read_text()), self.prompt_file().parent)
+        self.assertIsNone(problem)
+
+    def test_cloud_seconds_round_up_and_stay_in_range(self):  # review #2
+        for name, secs in (("a44", 4.4), ("b85", 8.5), ("c16", 16)):
+            self.write_spec(name, duration=secs)
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        fake = FakeMinimax()
+        self.cloud(fake, yes=False)
+        self.assertEqual(fake.durations(), ["5", "9", "15"])
+
+    def test_cut_times_are_checked_against_the_spec_length(self):  # review #2, final review #4
+        # the rounded-up seconds only decide the 4-15 s range; a cut at 4.8 s in a 4.4 s shot is outside the shot
+        # even though 5 s are sent (the >15 s case is left for the next round, see the report)
+        self.write_spec("v-a", duration=4.4, shots=[{"camera": "A.", "action": "B.", "at": None},
+                                                    {"camera": "C.", "action": "D.", "at": 4.8}])
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        fake = FakeMinimax()
+        code, out = self.cloud(fake, yes=False)
+        self.assertEqual(code, 1, out)
+        self.assertEqual(fake.calls, [])
+        self.assertIn("inside the clip", out)
+
+    def test_failed_estimate_exits_1_and_does_not_ask_for_yes(self):  # review #3
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        code, out = self.cloud(FakeMinimax(estimate_rc=2), yes=False)
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("--yes after they agree", out)
+
+    def test_prompt_under_four_seconds_warns_that_the_cloud_refuses_it(self):  # review #3, second round #3
+        self.write_spec("v-a", duration=3.4)
+        code, out = self.quiet(ai_video.cmd_prompt, self.project, None)
+        self.assertEqual(code, 0, out)
+        self.assertIn("cloud", out)
+
+    def test_task_still_running_is_reported_and_never_sent_twice(self):  # review #4
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        fake = FakeMinimax(yes_rc=5)
+        code, out = self.cloud(fake, yes=True)
+        self.assertEqual(code, 1, out)
+        self.assertIn("T-1", out)
+        self.assertIn("status T-1 --download", out)
+        code, out = self.cloud(fake, yes=True)
+        self.assertEqual(code, 1, out)
+        self.assertEqual(len(fake.sent()), 1, "the second run must not send (and pay for) the clip again")
+
+    def test_prompt_keeps_hand_edits_unless_forced_and_backs_up_before_overwriting(self):  # review #5
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        edited = self.prompt_file().read_text(encoding="utf-8").replace("rolls to the right", "rolls slowly")
+        self.prompt_file().write_text(edited, encoding="utf-8")
+        self.write_spec("v-b")
+        code, out = self.quiet(ai_video.cmd_prompt, self.project, None)
+        self.assertEqual(self.prompt_file().read_text(encoding="utf-8"), edited, out)
+        self.assertIn("--force", out)
+        code, out = self.quiet(ai_video.cmd_prompt, self.project, None, force=True)
+        self.assertNotIn("rolls slowly", self.prompt_file().read_text(encoding="utf-8"))
+        kept = list((self.prompt_file().parent / "_prev").glob("*/prompt.txt"))
+        self.assertEqual([k.read_text(encoding="utf-8") for k in kept], [edited])
+
+    def test_check_fails_on_missing_or_unreadable_clips(self):  # review #10
+        self.write_spec("v-a")
+        self.write_spec("v-b")
+        r = self.run_main("check", "--project", str(self.project))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        clip = self.project / "assets/videos/gen/v-a/clip.mp4"
+        clip.parent.mkdir(parents=True, exist_ok=True)
+        clip.write_bytes(b"not a video")
+        r = self.run_main("check", "--project", str(self.project), "--only", "v-a")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+    def test_check_shelves_old_sheets_and_fails_when_the_sheet_fails(self):  # review #10
+        import subprocess as sp
+        self.write_spec("v-a")
+        clip = self.project / "assets/videos/gen/v-a/clip.mp4"
+        clip.parent.mkdir(parents=True, exist_ok=True)
+        sp.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=24", "-t", "1",
+                "-pix_fmt", "yuv420p", str(clip)], check=True)
+        (clip.parent / "check-1.png").write_bytes(b"old sheet")
+        real_run = sp.run
+
+        def failing_sheet(cmd, **kw):
+            if any(str(c).endswith("sheet.py") for c in cmd):
+                return types.SimpleNamespace(returncode=1, stdout="", stderr="")
+            return real_run(cmd, **kw)
+
+        with mock.patch.object(ai_video.subprocess, "run", side_effect=failing_sheet):
+            code, out = self.quiet(ai_video.cmd_check, self.project, None)
+        self.assertEqual(code, 1, out)
+        self.assertFalse((clip.parent / "check-1.png").exists(), "an old sheet must not stay where the new one goes")
+        self.assertEqual([p.read_bytes() for p in (clip.parent / "_prev").glob("*/check-1.png")], [b"old sheet"])
+
+    def test_unknown_only_name_or_missing_project_stops(self):  # review #11
+        self.write_spec("v-a")
+        for args in (("prompt", "--project", str(self.project), "--only", "v-typo"),
+                     ("check", "--project", str(self.tmp / "nowhere"))):
+            r = self.run_main(*args)
+            self.assertEqual(r.returncode, 1, (args, r.stdout, r.stderr))
+            self.assertIn("STOP", r.stdout + r.stderr)
+
+
+
+class Review1221SecondTests(CloudProjectHelpers, unittest.TestCase):
+    """Second independent review of the 2026-12-21 changes (#1-#3, #6-#10 and the suggestions taken)."""
+
+    def config_runner(self, marker):
+        (self.project / "video_config.json").write_text(json.dumps({"runner": [
+            sys.executable, "-c",
+            "import pathlib, sys; out = pathlib.Path(sys.argv[2]); (out / 'clip.mp4').write_bytes(b'x'); "
+            "pathlib.Path(sys.argv[1]).open('a').write(out.name + '\\n')", str(marker), "{out}"]}), encoding="utf-8")
+
+    def test_downloaded_then_deleted_cloud_clip_is_made_again(self):  # second review #1
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        fake = FakeMinimax()
+        self.assertEqual(self.cloud(fake, yes=True)[0], 0)
+        out_dir = self.prompt_file().parent
+        (out_dir / "clip.mp4").unlink()  # rejected after looking at check-1.png (media-layers.md step 5)
+        code, out = self.cloud(fake, yes=False)
+        self.assertEqual(code, 0, out)
+        self.assertFalse((out_dir / "meta.json").exists())
+        self.assertEqual(len(list((out_dir / "_prev").glob("*/meta.json"))), 1)
+        code, out = self.cloud(fake, yes=True)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(fake.sent()), 2, "a clip that was downloaded and then deleted is made again")
+
+    def test_unfinished_or_unfetched_task_still_blocks(self):  # second review #1
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        out_dir = self.prompt_file().parent
+        for meta, blocked in (({"task_id": "T"}, True), ({"task_id": "T", "task": {"status": "processing"}}, True),
+                              ({"task_id": "T", "task": {"status": "succeeded"}}, True),
+                              ({"task_id": "T", "task": {"status": "failed"}}, False)):
+            (out_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+            fake = FakeMinimax()
+            code, out = self.cloud(fake, yes=True)
+            self.assertEqual(bool(fake.sent()), not blocked, (meta, out))
+            for f in out_dir.glob("clip.mp4"):
+                f.unlink()
+
+    def test_keep_edits_only_adopts_hand_edits(self):  # second review #2
+        a, b = self.write_spec("v-a"), self.write_spec("v-b")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        edited = self.prompt_file("v-a").read_text(encoding="utf-8").replace("rolls to the right", "rolls slowly")
+        self.prompt_file("v-a").write_text(edited, encoding="utf-8")
+        self.change_spec(b, "The ball bounces twice.")
+        code, out = self.quiet(ai_video.cmd_prompt, self.project, None, keep_edits=True)
+        self.assertEqual(self.prompt_file("v-a").read_text(encoding="utf-8"), edited, out)
+        self.assertIn("bounces twice", self.prompt_file("v-b").read_text(encoding="utf-8"),
+                      "an unedited prompt from an older spec is rewritten, not adopted")
+        self.assertEqual(len(list((self.prompt_file("v-b").parent / "_prev").glob("*/prompt.txt"))), 1)
+        marker = self.tmp / "ran"
+        self.config_runner(marker)
+        code, out = self.quiet(ai_video.cmd_run, self.project, None)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(sorted(marker.read_text().split()), ["v-a", "v-b"])
+
+    def test_a_kept_edit_is_not_warned_about_again(self):  # second review #6
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        edited = self.prompt_file().read_text(encoding="utf-8").replace("rolls to the right", "rolls slowly")
+        self.prompt_file().write_text(edited, encoding="utf-8")
+        self.quiet(ai_video.cmd_prompt, self.project, None, keep_edits=True)
+        code, out = self.quiet(ai_video.cmd_prompt, self.project, None)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("edited by hand", out)
+        self.assertEqual(self.prompt_file().read_text(encoding="utf-8"), edited)
+
+    def test_short_clip_rule_per_runner(self):  # second review #3
+        self.write_spec("v-a", duration=3.4)
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        fake = FakeMinimax()
+        code, out = self.cloud(fake, yes=False)
+        self.assertEqual(code, 1, out)
+        self.assertEqual(fake.calls, [], "the cloud would bill 4 s for it: refused before pricing")
+        marker = self.tmp / "ran"
+        self.config_runner(marker)
+        code, out = self.quiet(ai_video.cmd_run, self.project, None)
+        self.assertEqual(code, 0, out)
+        self.assertTrue(marker.exists())
+        self.assertIn("4 s", out)
+
+    def test_changing_only_the_seed_is_not_stale(self):  # second review #7
+        sp = self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        spec = json.loads(sp.read_text(encoding="utf-8"))
+        spec["seed"] = 8
+        sp.write_text(json.dumps(spec), encoding="utf-8")
+        problem, _ = ai_video.check_prompt(sp, spec, self.prompt_file().parent)
+        self.assertIsNone(problem)
+
+    def test_check_without_ffprobe_stops(self):  # second review #9
+        self.write_spec("v-a")
+        real = shutil.which
+        with mock.patch.object(ai_video.shutil, "which", side_effect=lambda n: None if n == "ffprobe" else real(n)):
+            with self.assertRaises(SystemExit) as cm, contextlib.redirect_stdout(io.StringIO()):
+                ai_video.cmd_check(self.project, None)
+        self.assertIn("STOP", str(cm.exception.code))
+
+    def test_estimate_writes_only_to_a_scratch_folder(self):  # second review #10
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        before = self.prompt_file().read_bytes()
+        fake = FakeMinimax()
+        code, out = self.cloud(fake, yes=False)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(fake.calls), 1, "the estimate itself must run in this test")
+        used = Path(fake.calls[0][fake.calls[0].index("--out") + 1])
+        self.assertNotEqual(used.resolve(), self.prompt_file().parent.resolve())
+        self.assertEqual(self.prompt_file().read_bytes(), before)
+
+    def test_force_and_keep_edits_only_go_with_prompt(self):  # suggestion
+        self.write_spec("v-a")
+        for flag in ("--force", "--keep-edits"):
+            r = self.run_main("run", "--project", str(self.project), flag)
+            self.assertEqual(r.returncode, 2, (flag, r.stdout, r.stderr))
+            self.assertIn("prompt", r.stderr)
+
+    def test_quote_above_the_budget_fails_the_estimate(self):  # suggestion
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        code, out = self.cloud(FakeMinimax(price=2.40), yes=False, max_usd=2.0)
+        self.assertEqual(code, 1, out)
+        self.assertIn("--max-usd", out)
+        self.assertNotIn("--yes after they agree", out)
+
+
+
+class Review1221FinalTests(CloudProjectHelpers, unittest.TestCase):
+    """Final review of the 2026-12-21 changes (#1, #2, #5, #6; #4 is test_cut_times_are_checked_against_the_spec_length)."""
+
+    def hand_edit(self, name="v-a", new="rolls slowly"):
+        edited = self.prompt_file(name).read_text(encoding="utf-8").replace("rolls to the right", new)
+        self.prompt_file(name).write_text(edited, encoding="utf-8")
+        return edited
+
+    def test_force_rewrites_even_a_kept_edit(self):  # final review #1
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        edited = self.hand_edit()
+        self.quiet(ai_video.cmd_prompt, self.project, None, keep_edits=True)
+        code, out = self.quiet(ai_video.cmd_prompt, self.project, None, force=True)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("rolls slowly", self.prompt_file().read_text(encoding="utf-8"))
+        kept = [k.read_text(encoding="utf-8") for k in (self.prompt_file().parent / "_prev").glob("*/prompt.txt")]
+        self.assertEqual(kept, [edited])
+
+    def old_project_prompt(self, name, action):
+        """A prompt.txt from before prompt.meta.json existed, built from an older version of the spec."""
+        sp = self.write_spec(name)
+        old = json.loads(sp.read_text(encoding="utf-8"))
+        old["shots"][0]["action"] = action
+        self.prompt_file(name).parent.mkdir(parents=True, exist_ok=True)
+        self.prompt_file(name).write_text(ai_video.build_prompt(old), encoding="utf-8")
+        return sp
+
+    def test_keep_edits_without_a_record_needs_the_name(self):  # final review #2
+        self.old_project_prompt("v-a", "The ball rolls left.")
+        self.old_project_prompt("v-b", "The ball rolls back.")
+        before = {n: self.prompt_file(n).read_text(encoding="utf-8") for n in ("v-a", "v-b")}
+        code, out = self.quiet(ai_video.cmd_prompt, self.project, None, keep_edits=True)
+        self.assertEqual(code, 1, out)
+        for n in ("v-a", "v-b"):
+            self.assertEqual(self.prompt_file(n).read_text(encoding="utf-8"), before[n])
+            self.assertFalse((self.prompt_file(n).parent / ai_video.RECORD).exists(), n)
+        self.assertIn("rolls left", out)            # the differences are listed …
+        self.assertIn("rolls to the right", out)    # … against what the spec builds now
+        code, out = self.quiet(ai_video.cmd_prompt, self.project, ["v-a"], keep_edits=True)
+        self.assertEqual(code, 0, out)
+        self.assertTrue((self.prompt_file("v-a").parent / ai_video.RECORD).exists())
+        self.assertIn("rolls left", self.prompt_file("v-a").read_text(encoding="utf-8"))
+
+    def test_unreadable_quote_fails_the_estimate(self):  # final review #5
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        fake = FakeMinimax()
+        silent = lambda cmd, **kw: types.SimpleNamespace(returncode=fake(cmd, **kw).returncode, stdout="no price here\n",
+                                                         stderr="")
+        code, out = self.cloud(silent, yes=False)
+        self.assertEqual(code, 1, out)
+        self.assertIn("[fail]", out)
+        self.assertNotIn("--yes after they agree", out)
+
+    def test_check_shelves_old_sheets_for_missing_or_broken_clips(self):  # final review #6
+        self.write_spec("v-a")
+        folder = self.project / "assets/videos/gen/v-a"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "check-1.png").write_bytes(b"old sheet")
+        code, out = self.quiet(ai_video.cmd_check, self.project, None)
+        self.assertEqual(code, 1, out)
+        self.assertFalse((folder / "check-1.png").exists(), "a missing clip must not leave an older sheet in place")
+        (folder / "clip.mp4").write_bytes(b"not a video")
+        (folder / "check-1.png").write_bytes(b"older sheet")
+        code, out = self.quiet(ai_video.cmd_check, self.project, None)
+        self.assertEqual(code, 1, out)
+        self.assertFalse((folder / "check-1.png").exists())
+        self.assertEqual(len(list((folder / "_prev").glob("*/check-1.png"))), 2)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+    def test_sheet_failure_reports_its_own_reason(self):  # final review #6
+        import subprocess as sp
+        self.write_spec("v-a")
+        clip = self.project / "assets/videos/gen/v-a/clip.mp4"
+        clip.parent.mkdir(parents=True, exist_ok=True)
+        sp.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=24", "-t", "1",
+                "-pix_fmt", "yuv420p", str(clip)], check=True)
+        real_run = sp.run
+
+        def failing_sheet(cmd, **kw):
+            if any(str(c).endswith("sheet.py") for c in cmd):
+                return types.SimpleNamespace(returncode=2, stdout="", stderr="sheet.py: error: --to must be after --from\n")
+            return real_run(cmd, **kw)
+
+        with mock.patch.object(ai_video.subprocess, "run", side_effect=failing_sheet):
+            code, out = self.quiet(ai_video.cmd_check, self.project, None)
+        self.assertEqual(code, 1, out)
+        self.assertIn("--to must be after --from", out)
+        self.assertNotIn("Pillow", out)
 
 
 if __name__ == "__main__":
@@ -16529,6 +17658,20 @@ class LauncherTests(unittest.TestCase):
             os.environ["CAV_HF_CLI_VERSION"] = "../x"
             with self.assertRaises(SystemExit):
                 hf_cli.cli_command()
+        # review 2026-12-21 (#15): the scripts themselves, not only hf_cli.cli_command(), print the pinned release
+        env = dict(os.environ, CAV_HF_LAUNCHER=str(LAUNCHER), CAV_HF_CLI_VERSION="0.10.40")
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            (proj / "index.html").write_text(
+                '<div id="root" data-composition-id="main" data-start="0" data-duration="40"></div>', encoding="utf-8")
+            for argv in ([str(SCRIPTS / "make_pilot.py"), str(proj / "index.html"), "--out", str(Path(tmp) / "p.mp4"),
+                          "--dry-run"],
+                         [str(SCRIPTS / "preview_frames.py"), str(proj), "--at", "1", "--out", str(Path(tmp) / "prev"),
+                          "--dry-run"]):
+                out = subprocess.run([sys.executable, *argv], capture_output=True, text=True, env=env, cwd=tmp)
+                self.assertEqual(out.returncode, 0, (argv[0], out.stderr))
+                self.assertIn("--cli-version 0.10.40", out.stdout, argv[0])
 
     def test_command_line_reads_the_pin_like_the_scripts(self):
         # review 2026-12-14 (L7): cli_command() stripped CAV_HF_CLI_VERSION, main() refused the same value
@@ -16607,7 +17750,9 @@ class LauncherTests(unittest.TestCase):
 
 class DryRunTests(unittest.TestCase):
     def run_script(self, *args):
-        return subprocess.run([sys.executable, *args], capture_output=True, text=True, check=True).stdout
+        # a CAV_HF_CLI_VERSION left in the shell (functional-smoke pins one) must not change the expected "latest"
+        env = {k: v for k, v in os.environ.items() if k != "CAV_HF_CLI_VERSION"}
+        return subprocess.run([sys.executable, *args], capture_output=True, text=True, check=True, env=env).stdout
 
     def project(self, tmp):
         proj = Path(tmp) / "proj"
@@ -16643,8 +17788,9 @@ class CommandLineTests(unittest.TestCase):
     """`hf_cli.py <command>` is the `hf` every document uses: launcher, safe env, and the refusals."""
 
     def run_cli(self, *args):
+        env = {k: v for k, v in os.environ.items() if k != "CAV_HF_CLI_VERSION"}  # same as DryRunTests
         return subprocess.run([sys.executable, str(SCRIPTS / "hf_cli.py"), *args],
-                              capture_output=True, text=True, env=dict(os.environ, CAV_HF_LAUNCHER=str(LAUNCHER)))
+                              capture_output=True, text=True, env=dict(env, CAV_HF_LAUNCHER=str(LAUNCHER)))
 
     def test_dry_run_prints_the_launcher_command(self):
         out = self.run_cli("--dry-run", "render", ".", "-q", "draft")
@@ -16742,10 +17888,18 @@ class AllowlistTests(unittest.TestCase):
             self.assertIsNone(reason, (args, reason))
 
     def test_cli_version_must_be_latest_or_exact(self):
-        env = dict(os.environ, CAV_HF_LAUNCHER=str(LAUNCHER))
-        bad = subprocess.run([sys.executable, str(SCRIPTS / "hf_cli.py"), "--dry-run", "--cli-version", "../x", "lint", "."],
-                             capture_output=True, text=True, env=env)
+        # review 2026-12-21 (#15): exit 2 alone also comes from a .env in the working folder, so run in an empty
+        # folder and check the reason, and show that a valid pin in the same place is accepted
+        env = {k: v for k, v in os.environ.items() if k != "CAV_HF_CLI_VERSION"}
+        env["CAV_HF_LAUNCHER"] = str(LAUNCHER)
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = subprocess.run([sys.executable, str(SCRIPTS / "hf_cli.py"), "--dry-run", "--cli-version", "../x",
+                                  "lint", "."], capture_output=True, text=True, env=env, cwd=tmp)
+            good = subprocess.run([sys.executable, str(SCRIPTS / "hf_cli.py"), "--dry-run", "--cli-version", "0.10.40",
+                                   "lint", "."], capture_output=True, text=True, env=env, cwd=tmp)
         self.assertEqual(bad.returncode, 2)
+        self.assertIn("latest or an exact version", bad.stdout + bad.stderr)
+        self.assertEqual(good.returncode, 0, good.stderr)
 
 
 class SecretTests(unittest.TestCase):
@@ -16772,10 +17926,25 @@ class SecretTests(unittest.TestCase):
             self.assertEqual(out.returncode, 2, out.stdout)
             self.assertIn(".env", out.stderr)
 
+    @staticmethod
+    def newest_cached_dotenv():
+        """dist/dotEnv-*.js of the newest cached HyperFrames by its package.json version (review 2026-12-21, #14:
+        sorting the paths sorted npx's hashed folder names and picked 0.10.40 out of 0.9.104-0.10.52)."""
+        best = None
+        for pkg in glob.glob(os.path.expanduser("~/.npm/_npx/*/node_modules/hyperframes/package.json")):
+            try:
+                version = tuple(int(x) for x in json.loads(Path(pkg).read_text(encoding="utf-8"))["version"].split("."))
+            except (OSError, ValueError, KeyError):
+                continue
+            found = sorted(glob.glob(str(Path(pkg).parent / "dist" / "dotEnv-*.js")))
+            if found and (best is None or version > best[0]):
+                best = (version, found[-1])
+        return best
+
     @unittest.skipUnless(glob.glob(os.path.expanduser("~/.npm/_npx/*/node_modules/hyperframes/dist/dotEnv-*.js"))
                          and shutil.which("node"), "needs the cached HyperFrames CLI")
     def test_blank_keys_beat_upstreams_dotenv_loader(self):
-        module = sorted(glob.glob(os.path.expanduser("~/.npm/_npx/*/node_modules/hyperframes/dist/dotEnv-*.js")))[-1]
+        module = self.newest_cached_dotenv()[1]
         script = ("const m = await import(process.argv[1]); m.loadProjectDotEnv(process.argv[2], process.env, () => {});"
                   "console.log(JSON.stringify([process.env.GEMINI_API_KEY ?? null, m.visionCredential() ?? null]));")
         with tempfile.TemporaryDirectory() as tmp:
@@ -17314,7 +18483,9 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_place_
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_place_media.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_PLACE_MEDIA_PY_50BA6A1294'
 import html as _html
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -17387,7 +18558,7 @@ class TextEscapingTests(unittest.TestCase):
         p = {"frame": "01-hook", "video": 'clip".mp4', "mode": "background", "at": 0, "duration": 3,
              "credit": "AI 生成 <示意>"}
         html = place_media.element(p, 0, self.THEME, {})[1]
-        self.assertIn('src="clip&quot;.mp4"', html)
+        self.assertIn('src="clip%22.mp4"', html)  # URL-encoded since the second review of 2026-12-21 (#5)
         self.assertIn("AI 生成 &lt;示意&gt;", html)
 
     def test_plain_chinese_label_unchanged(self):
@@ -17403,11 +18574,15 @@ class TextEscapingTests(unittest.TestCase):
         css = _html.unescape(style.group(1))     # what CSS reads after the browser undoes the attribute
         body = re.search(r"url\('((?:\\.|[^'\\])*)'\)", css)
         self.assertIsNotNone(body, css)          # the url() string was not closed early
-        self.assertEqual(re.sub(r"\\(.)", r"\1", body.group(1)), f"assets/images/treated/{name}.jpg")
+        from urllib.parse import quote, unquote
+        url = re.sub(r"\\(.)", r"\1", body.group(1))
+        self.assertEqual(url, quote(f"assets/images/treated/{name}.jpg", safe="/"))  # URL-encoded (2026-12-21)
+        self.assertEqual(unquote(url), f"assets/images/treated/{name}.jpg")
 
-    def test_plain_image_path_unchanged(self):
+    def test_plain_image_path_is_only_url_encoded(self):
+        from urllib.parse import quote
         self.assertIn("url('assets/images/treated/speirling.jpg')", self.card(image="speirling"))
-        self.assertIn("url('assets/images/treated/月相-1.jpg')", self.card(image="月相-1"))
+        self.assertIn(f"url('{quote('assets/images/treated/月相-1.jpg', safe='/')}')", self.card(image="月相-1"))
 
 
 class TextBottomTests(unittest.TestCase):
@@ -17435,7 +18610,8 @@ CREDIT = "Photo: liz west · CC BY 2.0 · Wikimedia Commons"
 class PlacementHelpers:
     """Tiny fake projects for running the real place_media.py."""
 
-    def run_place(self, placements, entries=None, treated=("ice", "hook"), clips=(), frames=None, theme=True):
+    def run_place(self, placements, entries=None, treated=("ice", "hook"), clips=(), frames=None, theme=True,
+                  prepare=None, inspect=None):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)
             (p / "compositions" / "frames").mkdir(parents=True)
@@ -17455,10 +18631,14 @@ class PlacementHelpers:
             (p / "media.json").write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
             if theme:
                 (p / "theme.json").write_text(json.dumps({"fg": "#F2F0EA", "bg": "#121212"}), encoding="utf-8")
+            if prepare:
+                prepare(p)
             before = {f.name: f.read_text(encoding="utf-8") for f in (p / "compositions" / "frames").glob("*.html")}
             out = subprocess.run([sys.executable, str(SKILL / "scripts" / "place_media.py"), "--project", str(p)],
                                  capture_output=True, text=True)
             after = {f.name: f.read_text(encoding="utf-8") for f in (p / "compositions" / "frames").glob("*.html")}
+            if inspect:
+                inspect(p)
         return out, before != after, after
 
     def card(self, **extra):
@@ -17746,6 +18926,246 @@ class PlacementRoundFourTests(PlacementHelpers, unittest.TestCase):
                                  capture_output=True, text=True)
         self.assertEqual(out.returncode, 1)
         self.assertIn('"font" must be an object', out.stderr)
+
+
+
+INDEX = """<div id="root" data-composition-id="main" data-start="0" data-duration="12">
+  <div id="el-01-hook" class="scene" data-composition-id="01-hook" data-composition-src="compositions/frames/01-hook.html" data-start="0" data-duration="4" data-track-index="1"></div>
+  <div id="el-02-answer" class="scene" data-composition-id="02-answer" data-composition-src='compositions/frames/02-answer.html' data-start="4" data-duration="8" data-track-index="1"></div>
+</div>
+"""
+
+
+class VideoTimingAndFootageTests(PlacementHelpers, unittest.TestCase):
+    """2026-12-21 deep audit of claude-motion-explainer-video: a clip that ends before its frame with no
+    "out" (empty box, upstream lesson 26), a "duration" longer than the file, and real web footage."""
+
+    CLIP = "assets/videos/gen/v/clip.mp4"
+
+    def video(self, **extra):
+        p = {"frame": "02-answer", "video": self.CLIP, "mode": "card", "box": [100, 100, 560, 315],
+             "at": 1.5, "duration": 3.0, "label": "示意", "credit": "AI 生成影片（H3）"}
+        p.update(extra)
+        return p
+
+    @staticmethod
+    def with_index(p):
+        (p / "index.html").write_text(INDEX, encoding="utf-8")
+
+    def test_card_clip_ending_before_its_frame_without_out_stops(self):
+        out, changed, _ = self.run_place([self.video()], clips=(self.CLIP,), prepare=self.with_index)
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertFalse(changed)
+        self.assertIn('ends at 4.50 s but the frame runs to 8.00 s and there is no "out"', out.stderr)
+        self.assertIn("empty box", out.stderr)
+
+    def test_out_or_a_full_length_clip_or_no_index_is_quiet(self):
+        for placement, prepare in ((self.video(out=4.0), self.with_index),
+                                   (self.video(at=0, duration=8.0), self.with_index),
+                                   (self.video(), None)):
+            out, _, _ = self.run_place([placement], clips=(self.CLIP,), prepare=prepare)
+            self.assertEqual(out.returncode, 0, out.stderr)
+            self.assertNotIn('no "out"', out.stdout, placement)
+
+    def test_background_clip_ending_early_says_it_drops_away(self):
+        bg = self.video(frame="02-answer", mode="background", after="02-answer-bg", credit="AI 生成影片（H3）")
+        bg.pop("box")
+        out, _, _ = self.run_place([bg], clips=(self.CLIP,), prepare=self.with_index)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("the background drops away", out.stdout)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg and ffprobe")
+    def test_duration_longer_than_the_file_warns(self):
+        def real_clip(p):
+            target = p / self.CLIP
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24",
+                            "-t", "2", "-pix_fmt", "yuv420p", str(target)], check=True)
+        out, _, _ = self.run_place([self.video(duration=3.0, out=4.0)], clips=(self.CLIP,), prepare=real_clip)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("which is 2.00 s long", out.stdout)
+        out, _, _ = self.run_place([self.video(duration=1.5, out=2.4)], clips=(self.CLIP,), prepare=real_clip)
+        self.assertNotIn("freezes", out.stdout)
+
+    def test_web_footage_needs_its_credit_and_is_not_called_ai(self):
+        clip = "assets/videos/web/nasa-launch.mp4"
+        real = {"frame": "02-answer", "video": clip, "mode": "card", "box": [100, 100, 560, 315],
+                "at": 1.0, "duration": 3.0, "label": "真實的發射畫面", "credit": ""}
+        out, changed, _ = self.run_place([real], clips=(clip,))
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("real footage", out.stderr)
+        self.assertFalse(changed)
+        real["credit"] = "Video: NASA · Public domain · NASA Image and Video Library"
+        out, changed, _ = self.run_place([real], clips=(clip,))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertTrue(changed)
+        self.assertNotIn("AI 生成影片", out.stdout)
+
+    def test_unlabelled_ai_clip_points_to_the_web_folder(self):
+        out, _, _ = self.run_place([self.video(credit="H3")], clips=(self.CLIP,))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("「AI 生成影片」", out.stdout)
+        self.assertIn("assets/videos/web/", out.stdout)
+
+
+
+class Review1221PlacementTests(PlacementHelpers, unittest.TestCase):
+    """Independent review of the 2026-12-21 changes: #6 "out" must sit inside the clip, #7 real-footage
+    paths, #8 "./" scene sources, #9 frames without placements keep their bytes, and "AI" in a real credit."""
+
+    CLIP = "assets/videos/gen/v/clip.mp4"
+
+    def video(self, **extra):
+        p = {"frame": "02-answer", "video": self.CLIP, "mode": "card", "box": [100, 100, 560, 315],
+             "at": 1.5, "duration": 3.0, "label": "示意", "credit": "AI 生成影片（H3）"}
+        p.update(extra)
+        return p
+
+    def test_card_out_before_at_or_past_the_clip_stops(self):  # review #6
+        for out_at in (0.5, 7.0, 100):
+            out, changed, _ = self.run_place([self.video(out=out_at)], clips=(self.CLIP,))
+            self.assertEqual(out.returncode, 1, (out_at, out.stdout))
+            self.assertFalse(changed)
+            self.assertIn('"out"', out.stderr)
+        out, changed, _ = self.run_place([self.video(out=4.0)], clips=(self.CLIP,))
+        self.assertEqual(out.returncode, 0, out.stderr)
+
+    def test_background_out_outside_the_clip_only_warns(self):  # review #6: backgrounds stay warnings
+        bg = self.video(mode="background", after="02-answer-bg", out=0.5)
+        bg.pop("box")
+        out, changed, _ = self.run_place([bg], clips=(self.CLIP,))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertTrue(changed)
+        self.assertIn('"out"', out.stdout)
+
+    def test_web_footage_found_through_dot_and_case_variants(self):  # review #7
+        for clip in ("assets/videos/./web/nasa.mp4", "assets/Videos/web/nasa.mp4"):
+            real = {"frame": "02-answer", "video": clip, "mode": "card", "box": [100, 100, 560, 315],
+                    "at": 1.0, "duration": 3.0, "label": "真實的發射畫面", "credit": ""}
+            out, changed, _ = self.run_place([real], clips=(clip,))
+            self.assertEqual(out.returncode, 1, (clip, out.stdout))
+            self.assertIn("real footage", out.stderr)
+
+    def test_dot_slash_scene_source_still_gives_the_frame_length(self):  # review #8
+        def index(p):
+            (p / "index.html").write_text(INDEX.replace('"compositions/frames/02-answer.html',
+                                                        '"./compositions/frames/02-answer.html')
+                                          .replace("'compositions/frames/02-answer.html'",
+                                                   "'./compositions/frames/02-answer.html'"), encoding="utf-8")
+        out, changed, _ = self.run_place([self.video()], clips=(self.CLIP,), prepare=index)
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("empty box", out.stderr)
+
+    def test_frames_without_placements_keep_their_bytes(self):  # review #9
+        seen = {}
+
+        def crlf(p):
+            path = p / "compositions" / "frames" / "01-hook.html"
+            path.write_bytes(path.read_text(encoding="utf-8").replace("\n", "\r\n").encode("utf-8"))
+            os.utime(path, ns=(1_700_000_000_000_000_000, 1_700_000_000_000_000_000))  # a time no rewrite can keep
+            seen["before"] = (path.read_bytes(), path.stat().st_mtime_ns)
+
+        def after(p):
+            path = p / "compositions" / "frames" / "01-hook.html"
+            seen["after"] = (path.read_bytes(), path.stat().st_mtime_ns)
+
+        out, _, _ = self.run_place([self.video(out=4.0)], clips=(self.CLIP,), prepare=crlf, inspect=after)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        # second review (#11): same bytes is not enough (a rewrite with newline="" keeps them); the file is not opened
+        self.assertEqual(seen["after"], seen["before"])
+
+    def test_ai_in_a_real_footage_credit_warns(self):  # suggestion
+        clip = "assets/videos/web/nasa.mp4"
+        real = {"frame": "02-answer", "video": clip, "mode": "card", "box": [100, 100, 560, 315],
+                "at": 1.0, "duration": 3.0, "label": "發射", "credit": "AI 生成影片"}
+        out, _, _ = self.run_place([real], clips=(clip,))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("real footage", out.stdout)
+
+
+
+class Review1221SecondPlacementTests(PlacementHelpers, unittest.TestCase):
+    """Second review of the 2026-12-21 changes: #4 web photos found however the path is spelled, #5 src written
+    as a project-relative, URL-encoded path, and image cards whose "out" comes before "at"."""
+
+    def test_web_photo_found_through_path_variants(self):  # second review #4
+        for src in ("assets/images/./web/ice.jpg", "assets/Images/web/ice.jpg", "./assets//images/web/ice.jpg"):
+            entries = {"ice": {"src": src, "mode": "duotone"}}
+            out, changed, _ = self.run_place([self.card(credit="")], entries=entries)
+            self.assertEqual(out.returncode, 1, (src, out.stdout))
+            self.assertIn("web photo", out.stderr)
+            self.assertFalse(changed)
+
+    def test_generated_still_found_through_path_variants(self):  # second review #4
+        bg = {"frame": "01-hook", "image": "hook", "mode": "background", "after": "01-hook-bg", "at": 0,
+              "credit": "示意"}
+        out, _, _ = self.run_place([bg], entries={"hook": {"src": "./assets/images/./gen/hook.png", "mode": "keep"}})
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("AI 生成示意圖", out.stdout)
+
+    def test_video_src_is_project_relative_and_url_encoded(self):  # second review #5
+        from urllib.parse import quote
+        clip = "assets/videos/gen/v/take#2 月相.mp4"
+        for spelled in ("plain", "absolute", "via-parent"):
+            def spell(p, spelled=spelled):
+                name = {"plain": clip, "absolute": str((p / clip).resolve()), "via-parent": f"../{p.name}/{clip}"}[spelled]
+                spec = json.loads((p / "media.json").read_text(encoding="utf-8"))
+                spec["placements"][0]["video"] = name
+                (p / "media.json").write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+            video = {"frame": "02-answer", "video": clip, "mode": "card", "box": [100, 100, 560, 315], "at": 1.0,
+                     "duration": 2.0, "out": 1.5, "label": "示意", "credit": "AI 生成影片（H3）"}
+            out, _, after = self.run_place([video], clips=(clip,), prepare=spell)
+            self.assertEqual(out.returncode, 0, (spelled, out.stderr))
+            self.assertIn(f'src="{quote(clip, safe="/")}"', after["02-answer.html"], spelled)
+
+    def test_image_src_is_url_encoded(self):  # second review #5
+        from urllib.parse import quote
+        out, _, after = self.run_place([self.card(image="ice #2?")], treated=("ice #2?",),
+                                       entries={"ice #2?": {"src": "assets/images/web/ice.jpg", "mode": "duotone"}})
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn(f"url('{quote('assets/images/treated/ice #2?.jpg', safe='/')}')", after["02-answer.html"])
+
+    def test_image_card_out_before_at_stops(self):  # suggestion
+        out, changed, _ = self.run_place([self.card(at=2.0, out=1.0)])
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn('"out"', out.stderr)
+        self.assertFalse(changed)
+        out, _, _ = self.run_place([self.card(at=1.0, out=3.0)])
+        self.assertEqual(out.returncode, 0, out.stderr)
+
+
+
+class Review1221FinalPlacementTests(PlacementHelpers, unittest.TestCase):
+    """Final review of the 2026-12-21 changes (#3): a photo whose src lies outside the project or reaches
+    assets/images/web through a symlink still needs its credit; a generated still reached that way still
+    gets the "AI" reminder."""
+
+    def test_web_photo_outside_the_project_needs_its_credit(self):
+        entries = {"ice": {"src": "../shared/assets/images/web/ice.jpg", "mode": "duotone"}}
+        out, changed, _ = self.run_place([self.card(credit="")], entries=entries)
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("web photo", out.stderr)
+        self.assertFalse(changed)
+
+    def test_web_photo_through_a_symlinked_folder_needs_its_credit(self):
+        def link(p):
+            (p / "library" / "photos").mkdir(parents=True)
+            (p / "library" / "photos" / "ice.jpg").write_bytes(b"jpg")
+            (p / "assets" / "images" / "web").parent.mkdir(parents=True, exist_ok=True)
+            os.symlink("../../library/photos", p / "assets" / "images" / "web")
+        out, changed, _ = self.run_place([self.card(credit="")], prepare=link)
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("web photo", out.stderr)
+
+    def test_generated_still_through_a_symlinked_folder_gets_the_ai_reminder(self):
+        def link(p):
+            (p / "library" / "gen").mkdir(parents=True)
+            (p / "library" / "gen" / "hook.png").write_bytes(b"png")
+            os.symlink("../../library/gen", p / "assets" / "images" / "gen")
+        bg = {"frame": "01-hook", "image": "hook", "mode": "background", "after": "01-hook-bg", "at": 0,
+              "credit": "示意"}
+        out, _, _ = self.run_place([bg], prepare=link)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("AI 生成示意圖", out.stdout)
 
 
 if __name__ == "__main__":

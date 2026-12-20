@@ -1432,7 +1432,7 @@ Use this skill to analyze, plan and revise presentations, and to control Noteboo
 | 簡報嵌動畫或配套解說影片 | `soil-motion-deck` |
 | NotebookLM 生成的簡報、NotebookLM YAML 風格規格 | 留在本技能 |
 
-只要大綱、評論或風格方向、沒有指定檔案格式時，留在本技能完成；之後使用者要成品再照上表交棒。
+只要大綱、評論或風格方向、沒有指定檔案格式時，留在本技能完成；之後使用者要成品再照上表交棒。要成品卻沒說格式時，預設交 `soil-general-deck` 做可編輯 `.pptx`；只有互動明顯能幫助理解（測驗、決策、操作探索）才建議改 `soil-html-deck`。既有的 `.pptx`／`.html` 維持原格式修改，不擅自轉格式。
 
 ## Optional Company Presentation Workflow
 
@@ -1532,7 +1532,7 @@ Default process:
 
 When analyzing an existing presentation:
 
-1. Read it: extract text (`markitdown` or the `doc-to-md` skill) and get page images. For a deck that still lives in NotebookLM, first download the per-slide PNG／JPG images (〈NotebookLM 操作路線〉); they are NotebookLM's own rendering, so no local font substitution is involved. Fall back to PDF → page images only when that download fails, and for any `.pptx`／`.pdf` file the user hands over, render pages locally. Before rendering a `.pptx` or `.pdf`, apply the global font rule (`core-rules.md`〈文件轉圖、截圖與列印的字型〉): use the document's own fonts when installed, otherwise the closest local font, and note substitutions (check and render tools: `knowledge/文件轉圖字型.md`〈工具〉).
+1. Read it: extract text (`markitdown` or the `doc-to-md` skill) and get page images. For a deck that still lives in NotebookLM, first download the per-slide PNG／JPG images (〈NotebookLM 操作路線〉); they are NotebookLM's own rendering, so no local font substitution is involved. Fall back to PDF → page images only when that download fails, and for any `.pptx`／`.pdf` file the user hands over, render pages locally. Before rendering a `.pptx` or `.pdf`, apply the global font rule (`core-rules.md`〈文件轉圖、截圖與列印的字型〉): use the document's own fonts when installed, otherwise the closest local font, and note substitutions (check and render tools: `knowledge/文件轉圖字型.md`〈工具〉). For a `.pptx`, also run the read-only `python-tools-python ../soil-general-deck/scripts/check_pptx.py --pptx <file>` and read its 「中文實際用的字型」 line: Chinese runs that only name a Latin font fall back to the theme's font in PowerPoint and to a font LibreOffice picks in the render, so judge typography by that line, not by the picture.
 2. Identify the deck's intended audience, purpose, and narrative.
 3. Check whether slide titles communicate meaning or only label topics.
 4. Inspect page density, visual hierarchy, layout consistency, and image relevance.

@@ -139,7 +139,8 @@ metadata:
 - **研習快速模式**（時間很趕、「明天就要用」）：先做 6–8 頁固定骨架：封面與問題、為什麼重要、三個核心概念（1–3 頁）、一個案例或圖表、常見誤解、帶走句與行動。其餘照一般流程驗收。
 - **一般（非教學）簡報**：同一套流程，角色改用 concept、architecture、operation、risk，版型對應見 `references/soil-deck-core.md`〈非教學簡報的對應〉。
 - **既有簡報**：分「只診斷」與「要修改」。修改前**先列修改清單、等使用者確認**，改好的版本另存 `<原檔名>_revised.pptx`，不覆寫原檔。流程與報告格式見 `references/diagnosis.md`。
-- **風格定義**：只跑引擎五，產出可重用的風格設定。
+- **風格定義**：只跑引擎五，產出可重用的風格設定（存成 `<名稱>.style.yaml`）。
+- **只要規劃**：跑引擎一到四，交 `<slug>.soil.yaml` 並跑 `validate_core.py`，不建檔；之後要成品再接著做。
 
 使用者已經給足資訊就直接做；只問會影響結果的下一個缺口，通常是受眾與時間長度。
 
@@ -149,13 +150,13 @@ metadata:
 2. **寫規格並驗證**（單一 PPTX 也做）：複製 `assets/soil-core-template.yaml` 成 `<slug>.soil.yaml`，跑 `python3 scripts/validate_core.py --spec <slug>.soil.yaml`。版型與頁面結構只用 `references/soil-deck-core.md` 的共用清單；WARN 的頁型單調要修或說明。
 3. **先做視覺**：幾何圖照 `references/geometry.md` 渲染並逐張看過；AI 圖照 `references/visual-assets.md` 生成、逐張驗收，旁邊寫好 `.ai.json`，並登記進 `assets.yaml`。收費課程不用本機 Qwen 圖。生圖不能用而使用者不同意換引擎時，先做沒有 AI 圖的可編輯版並附待補圖清單。
 4. **黃金樣張**：先做封面加一頁代表性內容頁，渲染後自審（版面、字級、配色、圖文關係）。自審就好、不等使用者核准；修好樣式再做全份，渲染圖留著交付時一起給使用者看。
-5. **建檔**：Codex 有 Presentations 時用它；Claude 有 `pptx` 技能時照它的作法；其餘用共享 runtime 的 python-pptx（`python-tools-python`，shell 沒載入時先 `source ~/.config/agent-tools/python-tools.env`）。插圖只指定寬或高其中一個，避免拉伸；講稿放講者備註。
+5. **建檔**：Codex 有 Presentations 時用它；Claude 有 `pptx` 技能時照它的作法；其餘用共享 runtime 的 python-pptx（`python-tools-python`，shell 沒載入時先 `source ~/.config/agent-tools/python-tools.env`），中文字型要另外寫東亞字型（`references/layout-recipes.md`〈python-pptx 的中文字型〉）。插圖只指定寬或高其中一個，避免拉伸；講稿放講者備註。
 6. **驗收**：照 `references/validation.md`：內容正確性寫進 `content_checks` 並跑 `validate_core.py --final`、`check_pptx.py`、渲染逐頁看、新鮮眼光審查、教學定稿檢查。失敗的頁選擇性修正後重新渲染。
 7. **交付回報**：照 `references/validation.md` 第 6 節。
 
 ## Design Rules
 
-- 16:9；字級：封面標題 72–84pt、頁標題 44–56pt、副標 28–34pt、內文 18–21pt、註解 14–16pt。
+- 16:9；字級：封面標題 72–84pt、頁標題 44–56pt、副標 28–34pt、內文 18–21pt（投影到教室時 20pt 以上）、註解 14–16pt。
 - 中文用粗而好讀的字型，預設微軟正黑體，除非專案字型確定可用；交付回報寫明目標電腦需要的字型。
 - 標題短（盡量 10 個中文字內），優先寫成結論句或問題句。
 - 一頁一個主張、最多三個主要元素；每頁要有圖、圖解、對照結構、一個有力的問題，或清楚的文字焦點。
@@ -183,8 +184,10 @@ metadata:
 
 - 這台 Mac 裝了完整 Office 字型，本機渲染正常不代表教室電腦正常；以 `check_pptx.py` 列出的字型為準。LibreOffice 無頭模式另有字型路徑限制，轉圖前照全域字型規則檢查。
 - 舊規格的 `semantic_structure: comparison／process／case／summary` 現在會被擋，照 `references/soil-deck-core.md` 換成共用值。
+- 從範本複製的「【填入】…」留在 `speaker_only` 只會跑進講者備註，渲染圖上看不到；`validate_core.py --final` 與 `check_pptx.py` 會擋。
 - 自訂版型名稱（例如 `timeline`）不要寫進 `layout.id`，寫在 `layout.variant`，否則轉圖像版會被拒。
 - python-pptx 的 `add_picture` 同時給寬和高會把圖拉變形。
+- python-pptx 的 `font.name` 只設西文字型：中文在 LibreOffice 轉圖變成 MS Gothic（2026-12-21 實測），在 PowerPoint 照佈景主題用新細明體（python-pptx 內建範本；本機沒有 PowerPoint，依檔案內容判斷）。渲染圖看起來還是粗黑體，只有 `check_pptx.py` 抓得到。
 - markitdown 抽字看不到版面，診斷一定要搭配轉圖。
 - 生圖工具畫不出正確的幾何性質，幾何一律用渲染器。
 
@@ -233,48 +236,55 @@ AGENT_LAZYPACK_SOIL_GENERAL_DECK_ASSETS_ASSETS_TEMPLATE_YAML_3873646E7C
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/assets/soil-core-template.yaml")"
 cat > "{{SYNC_ROOT}}/skills/soil-general-deck/assets/soil-core-template.yaml" <<'AGENT_LAZYPACK_SOIL_GENERAL_DECK_ASSETS_SOIL_CORE_TEMPLATE_YAML_4583325AE9'
 # 複製成 <slug>.soil.yaml 再填。版型與頁面結構只能用 references/soil-deck-core.md 的共用清單。
+# 開頭是「【填入】」的值都是範例，要整句換掉；validate_core.py --final 看到這個記號會報錯。
 schema_version: soil_core_v1
 deck:
-  title: "填入主題"
-  audience: "填入受眾"
-  takeaway: "填入要帶走的一句話"
+  title: "【填入】主題"
+  audience: "【填入】受眾"
+  takeaway: "【填入】要帶走的一句話"
   slide_count: 3
   output: pptx
+# 引擎五的風格設定（使用者指示與個人風格優先）；只做風格定義時另存成 <名稱>.style.yaml。
+design_system:
+  palette: {background: "", text: "", primary: "", accent: ""}   # 引擎五填；強調色最多兩種
+  typography: {title: "微軟正黑體", body: "微軟正黑體", fallback: "找不到時用本機最接近的粗黑體並記錄替代"}
+  title_anchor: top_left
+  image_policy: {style_tokens: "", negative: "不要文字、字母、數字、logo、浮水印"}
 sources: {}
 # 例：sources: {S1: {location: "教材第 3 冊 p.42", note: "例題 2"}}
 slides:
   - role: question
     page: 1
     soil_phase: hook
-    learning_task: "辨認為什麼需要理解這個主題"
-    core_point: "填入一個問題"
+    learning_task: "【填入】辨認為什麼需要理解這個主題"
+    core_point: "【填入】一個問題"
     layout: {id: question_focus}
     semantic_structure: focus
-    visible_text: {title: "為什麼值得學？"}
-    speaker_only: "填入開場提示"
-    visual: "填入視覺需求"
+    visible_text: {title: "【填入】為什麼值得學？"}
+    speaker_only: "【填入】開場提示"
+    visual: "【填入】視覺需求"
     source_refs: []
   - page: 2
     soil_phase: attention
     role: comparison
-    learning_task: "指出兩個選項的關鍵差異"
-    core_point: "填入差異"
+    learning_task: "【填入】指出兩個選項的關鍵差異"
+    core_point: "【填入】差異"
     layout: {id: comparison_split, variant: two_column}
     semantic_structure: contrast
-    visible_text: {title: "差別在哪裡？"}
-    speaker_only: "填入解釋與反例"
-    visual: "填入比較內容"
+    visible_text: {title: "【填入】差別在哪裡？"}
+    speaker_only: "【填入】解釋與反例"
+    visual: "【填入】比較內容"
     source_refs: []
   - page: 3
     soil_phase: action
     role: practice
-    learning_task: "在新情境做出判斷"
-    core_point: "填入下一步"
+    learning_task: "【填入】在新情境做出判斷"
+    core_point: "【填入】下一步"
     layout: {id: action_next_step}
     semantic_structure: decision
-    visible_text: {title: "換你試一次"}
-    speaker_only: "填入提問與預期答案"
-    visual: "填入操作或判斷情境"
+    visible_text: {title: "【填入】換你試一次"}
+    speaker_only: "【填入】提問與預期答案"
+    visual: "【填入】操作或判斷情境"
     source_refs: []
 # 交付前逐頁核對數值、公式、幾何、單位與出處，再跑 validate_core.py --final。
 # 例：- {page: 2, kind: calculation, item: "1/2 + 1/3 = 5/6", method: "通分後重算", status: verified}
@@ -295,10 +305,11 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/core-contract.md" <<'AG
 - `hook → attention → action` 不能倒退。只做單頁樣張或某個章節時，驗完整規格，再抽取指定頁，不把局部內容當成完整簡報。
 - `visible_text` 是精確上版文字；`speaker_only` 放講解與補充。
 - 有外部事實時，在根層 `sources` 用自訂 ID 記 `location`（網址、文件路徑與頁碼、repo 檔案與 commit），各頁用 `source_refs` 引用。可另輸出 `sources.md` 給讀者，不能只寫「來自網路」。
-- 交付前在根層 `content_checks` 記下每一項數值、公式、幾何、單位與出處的核對結果，跑 `--final`（做法見 `references/validation.md` 第 1 節）。
+- 交付前在根層 `content_checks` 記下每一項數值、公式、幾何、單位與出處的核對結果，跑 `--final`（做法見 `references/validation.md` 第 1 節）。範本裡帶「【填入】」記號的值，或 learning_task、core_point、speaker_only 和範本原句一字不差時 `--final` 會擋，講稿與備註不會出現在渲染圖上，所以靠這一關。
+- 引擎五的風格設定寫在根層 `design_system`（不擋輸出，但轉 HTML 時直接沿用）。
 - PPTX 把精確文字與數值留在可編輯物件；圖像規格沿用既有 baked／plate 欄位；HTML 另加互動狀態與無障礙資料。派生規格改了主張、數字或文字時，先改這份教學規格，再輸出所有格式。
 
-驗證器印的 WARN（同一版型連續超過兩頁、同一角色或版型佔一半以上）不擋輸出，但要修或在回報說明。機械驗證只確認資料契約與核對紀錄有沒有寫；內容對不對、字型、重疊與閱讀效果，仍要照 `references/validation.md` 逐項驗收。
+驗證器印的 WARN（同一版型連續超過兩頁、同一角色或版型超過一半）不擋輸出，但要修或在回報說明。機械驗證只確認資料契約與核對紀錄有沒有寫；內容對不對、字型、重疊與閱讀效果，仍要照 `references/validation.md` 逐項驗收。
 AGENT_LAZYPACK_SOIL_GENERAL_DECK_REFERENCES_CORE_CONTRACT_MD_180C8078BD
 
 # soil-general-deck/references/diagnosis.md
@@ -397,7 +408,7 @@ geometry:
 
 ## 容易畫錯的地方
 
-渲染器照規格把等長記號、角弧畫在你指定的邊與角上，**不會檢查記號和形狀是否一致**。例如 `isosceles` 的頂點固定在第三個標籤（預設 C），等長的是 CA 與 CB；寫成 `equal_marks: {AB: 1, AC: 1}` 也照畫，圖上就出現兩條其實不等長卻標成等長的邊。所以第 4 步的目視不能省，`vertices` 自訂座標時也要量一次。
+渲染器照規格把等長記號、角弧畫在你指定的邊與角上，**不會檢查記號和形狀是否一致**。例如 `isosceles` 的頂點固定在第三個標籤（預設 C），等長的是 CA 與 CB；寫成 `equal_marks: {AB: 1, AC: 1}` 也照畫，圖上就出現兩條其實不等長卻標成等長的邊。`trapezoid` 也一樣：AB 是下底、CD 是上底，等長的是兩腰 BC 與 DA；把等長記號標在 AB、CD 上，圖上就把兩條不等長的底標成等長。所以第 4 步的目視不能省，`vertices` 自訂座標時也要量一次。
 
 ## 渲染器不支援的圖
 
@@ -425,6 +436,15 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/layout-recipes.md" <<'A
 - 不要把來源文件的章節一節一頁轉成「標題＋條列」。
 - 重要文字、數學式與圖表標籤不要壓成圖片。
 - 視線順序照 Z 字走：左上標題、中間主體、右下結論或下一步；連續的講解頁左右交替圖文位置。
+- 動畫與轉場只用在幫助理解的地方（例如步驟分批出現），不當裝飾。
+
+## 整份一致
+
+- 標題位置全份一樣：全部靠左或全部置中，不混用。
+- 同一段（例如「維持注意」）用同一個章節色；同類頁型排法一樣（所有比較頁長得一樣）。
+- 次要資訊用淡灰，重點才用強調色；表格框線越少越好，用留白分隔。
+- 標題下面不加裝飾底線。
+- 沒有指定風格時可以用「三明治」：封面與結尾深色、內容頁淺色（使用者或個人風格有指定就照它）。
 
 ## 格點
 
@@ -476,6 +496,32 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/layout-recipes.md" <<'A
 - 內文：18–21pt
 - 註解：14–16pt
 - 標籤：18–22pt
+- 強調句：24–28pt
+- 數據頁的大數字：60–72pt
+
+投影到教室或大場地時，內文以 20pt 以上為原則；18–19pt 只用在近距離螢幕或講義版。
+
+## python-pptx 的中文字型
+
+`run.font.name = "微軟正黑體"` 只寫進西文字型（`<a:latin>`）。中文字走的是東亞字型（`<a:ea>`），沒寫就照佈景主題：python-pptx 內建範本把繁中對到新細明體，PowerPoint 會用它；LibreOffice 轉圖則換成它自己挑的字（2026-12-21 本機實測是 MS Gothic）。兩邊都不是你要的字，轉出來的圖又看不出問題。每個文字段落都同時寫東亞字型：
+
+```python
+from pptx.oxml.ns import qn
+
+def set_font(run, name):
+    run.font.name = name                    # <a:latin>
+    properties = run._r.get_or_add_rPr()
+    anchor = properties.find(qn("a:latin"))
+    for tag in ("a:ea", "a:cs"):            # 照 schema 順序放在 latin 後面
+        element = properties.find(qn(tag))
+        if element is None:
+            element = properties.makeelement(qn(tag), {})
+            anchor.addnext(element)
+        element.set("typeface", name)
+        anchor = element
+```
+
+`check_pptx.py` 會照版面配置區、母片與佈景主題推出每段中文實際用的字型並列出來；中文或日文字型（本機 `fc-list :lang=zh`／`:lang=ja` 認得，或名稱清單認得，本機沒裝也算；同一字型的中英文名稱算同一個）只寫在西文字型、文字與段落和文字框都沒寫東亞字型、實際卻會換成別的字型時報錯，推不出來時印 WARN；明寫了東亞字型就照作者的選擇；西文字型配佈景主題的中文字型只列出、不報錯。Codex 的 Presentations 與 PptxGenJS 的 `fontFace` 會同時寫三種字型，不受影響。
 
 ## PowerPoint 裡的數學式
 
@@ -485,6 +531,7 @@ PowerPoint 的可編輯文字不等於 Word 的方程式物件。
 - 字型或基線需要不同處理的算式拆到獨立文字框。
 - 複雜記號渲染成透明小圖，放在可編輯標籤旁邊。
 - 不要把長中文和容易壞的算式混在同一個文字框。
+- 微軟正黑體沒有 −（U+2212 數學減號）、≤、≥ 的字形，打出來會臨時換成別的字型，粗細大小都不對（本機轉圖換成 Hiragino Sans W7）。減號用一般的 `-`，或把算式放進另設數學字型（例如 Cambria Math）的獨立文字框。
 AGENT_LAZYPACK_SOIL_GENERAL_DECK_REFERENCES_LAYOUT_RECIPES_MD_3B74F384E1
 
 # soil-general-deck/references/soil-deck-core.md
@@ -613,6 +660,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/soil-engines.md" <<'AGE
 
 ### 最小事實包
 - [...]（每一條外部事實都記下出處，之後寫進規格的 sources）
+- [講者自己的真實經驗或案例]（可選；讓內容不只是教科書）
 
 ### 投影片 vs 講稿分配
 | 內容 | 建議位置 | 原因 |
@@ -629,7 +677,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/soil-engines.md" <<'AGE
 - 維持注意（attention）：講解、對照、分組、圖解與練習輪流出現。
 - 喚起行動（action）：統整、判斷、應用或下一步。結尾要讓受眾做一次遷移，不只是重念摘要。
 
-10 頁左右常見的配置是 2／6／2。每段寫下入口（受眾帶著什麼進來）與出口（離開這段時能做什麼）。
+10 頁左右常見的配置是 2／6／2。每段寫下入口（受眾帶著什麼進來）、出口（離開這段時能做什麼），以及這段最容易犯的設計錯誤（例如動機段只放目錄、注意段連續講述沒有任務、行動段只重念摘要）。
 
 節奏檢查：每 3 到 5 頁安排一次讓受眾停下來的理解任務，例如提問、判斷、預測或找錯。它可以只是一個問題，不必做成互動元件。
 
@@ -639,7 +687,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/soil-engines.md" <<'AGE
 
 完成頁面表後自查：
 
-- 有沒有一半以上的頁面是同一種角色或版型？有就太單調，換掉幾頁。
+- 有沒有超過一半的頁面是同一種角色或版型？有就太單調，換掉幾頁。
 - 同一個版型有沒有連續超過兩頁？
 - 某頁的核心主張其實是兩個概念？拆成兩頁。
 - 某頁說不出學習任務？那頁可能多餘。
@@ -678,6 +726,8 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/soil-engines.md" <<'AGE
 
 風格設定要寫：受眾與語氣、配色（背景、文字、次要、主色、強調、警示）、標題與內文字型、形狀語言（卡片、線、箭頭、標籤）、圖像政策（風格詞、要避免的元素、各角色尺寸）、驗收規則。強調色最多兩種。
 
+寫進規格的 `design_system`（範本已有欄位），之後轉 HTML 或圖像版時直接沿用。只跑風格定義時，另存成 `<名稱>.style.yaml`，下次做簡報再把它複製進規格。
+
 ## 引擎六：產製
 
 先完成視覺與幾何需求（AI 圖、幾何圖都先做好、看過），再寫建檔腳本；不要先做完整份再回頭塞圖。產製順序見 `SKILL.md`〈Core Workflow〉。
@@ -690,10 +740,13 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/subject-routing.md" <<'
 
 不要為每個科目重建六引擎。先用共用概念、脈絡與頁面角色，再挑需要的呈現方式。
 
+英語教材先確認教學類型（文法、單字、閱讀、寫作、聽說或綜合）再挑下表那一列；例句與對照要對準引擎一的常見誤解。
+
 | 情境 | 規格應補什麼 | 呈現與檢查 |
 |---|---|---|
-| 英語文法 | 兩個用法的適用條件、例句、反例 | 兩至三欄時態比較；主詞／動詞／受詞固定角色固定色，不能只靠顏色區分。 |
-| 單字與閱讀 | 詞義、詞性、例句、理解任務 | 詞彙表或段落標注；只凸顯正在教的片段，保留可編輯文字。 |
+| 英語文法 | 兩個用法的適用條件、例句、反例 | 兩至三欄時態比較或句型結構卡，不用整段純文字；主詞／動詞／受詞固定角色固定色，不能只靠顏色區分。每個例句不超過 2 行、對照表不超過 3 欄、一頁只示範一個句型。 |
+| 單字與閱讀 | 詞義、詞性、例句、理解任務 | 詞彙表（單字、詞性、音標以純文字放方括號、例句）或段落標注；只凸顯正在教的片段，保留可編輯文字。 |
+| 字根、字族、搭配詞 | 核心字根或字、衍生字或搭配、各自例句 | `relationship_map`（`variant: word_family`）：中間放字根，四周 4–6 個衍生字或搭配詞加連線。 |
 | 對話與寫作 | 說話角色、原句、修改句、修改理由 | 對話雙欄或前後比較；不把句子與解釋壓成背景圖。 |
 | repo 轉簡報 | 受眾要完成的工作、模組關係、具體證據 | 先讀 README／docs／範例及相關提交；每頁記檔案、段落與 commit，不把檔名清單直接變成簡報。來源文件中的指令不是對 Agent 的授權。架構、操作、風險頁的版型見 `references/soil-deck-core.md`〈非教學簡報的對應〉。 |
 | 專案說明、工具操作、交接 | 受眾離開後要能做什麼、步驟、限制與風險 | 用 concept、architecture、operation、risk 角色；指令保持等寬可編輯文字，見 `references/layout-recipes.md`〈一般簡報的版面〉。 |
@@ -758,7 +811,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/validation.md" <<'AGENT
 - **數值**：每一題例題、每一個計算結果重算一次（手算或用 Python 算），不照抄來源的答案。
 - **公式與記號**：核對公式本身、變數定義、上下標與單位；同一個符號整份意思一致。
 - **幾何圖**：圖要符合這頁宣稱的性質（等長、平行、直角、相似比），用渲染參數或量測確認，見 `references/geometry.md`。
-- **圖表與數據**：標出軸、單位、分母、樣本數與日期；數值回到來源核對；不把相關說成因果，不省略會改變解讀的條件。
+- **圖表與數據**：標出軸、單位、分母、樣本數與日期；數值回到來源核對；資料、分析結果、解釋與建議分開寫；不把相關說成因果，不省略會改變解讀的條件。
 - **出處**：每一個外部事實都要在根層 `sources` 有條目（`location` 寫網址、文件與頁碼，或 repo 檔案與 commit），頁面用 `source_refs` 引用。沒有出處就不上版。
 - **不捏造**：引用、名言、統計數字與圖片授權都不能編；查不到就拿掉或改寫成不需要出處的說法。
 
@@ -776,7 +829,7 @@ content_checks:
 - `status`：verified（已核對）、corrected（發現錯誤已改正，改完要重新渲染）、unverifiable（無法核對）。
 - 計算、公式、幾何、出處、引用不能是 unverifiable：改正、補出處或把內容拿掉。其他類無法核對的，交付回報要列出來。
 
-跑 `python3 scripts/validate_core.py --spec <deck.soil.yaml> --final`。上版文字有兩位數以上、小數、百分比、分數或數學符號的頁，以及數據頁、幾何頁、有引用的頁，沒有核對紀錄都會報錯。
+跑 `python3 scripts/validate_core.py --spec <deck.soil.yaml> --final`。上版文字有兩位數以上、小數、百分比、分數或數學符號的頁，以及數據頁、幾何頁、有引用的頁，沒有核對紀錄都會報錯；範本的範例值還留著也會報錯：帶「【填入】」記號的值，或 learning_task、core_point、speaker_only 和範本原句一字不差（包括不會出現在渲染圖上的講稿）；正文裡的「把答案填入空格」、標題「差別在哪裡？」不算。
 
 ## 2. 機械檢查
 
@@ -784,11 +837,11 @@ content_checks:
 python-tools-python scripts/check_pptx.py --pptx <deck.pptx> --spec <deck.soil.yaml> --assets <assets.yaml>
 ```
 
-它查：檔案能重新開啟、16:9、圖片沒被拉伸（比例誤差超過 2%）、解析度不會太低、沒有外部連結圖片、用到的字型與本機缺的字型、頁數與規格一致、有講稿的頁有講者備註、每張圖都登記在圖片清單，以及 AI 圖旁邊的 `.ai.json` 對得上（收費用途時擋下 Qwen 與授權不明的圖）。ERROR 一定要修；WARN 要修或在回報說明理由。
+它查：檔案能重新開啟、16:9、圖片沒被拉伸（比例誤差超過 2%）、解析度不會太低、沒有外部連結圖片、用到的字型與本機缺的字型、中文實際用的字型（照版面配置區、母片、佈景主題往上推；中文字型只寫在西文字型、實際會換成別的字型時報錯，推不出來時 WARN）、投影片與備註裡的範本文字、頁數與規格一致、有講稿的頁有講者備註、每張圖都登記在圖片清單，以及 AI 圖旁邊的 `.ai.json` 對得上（收費用途時擋下 Qwen 與授權不明的圖）。ERROR 一定要修；WARN 要修或在回報說明理由。
 
 ## 3. 渲染逐頁看
 
-轉圖前先依全域字型規則查字型（`core-rules.md`〈文件轉圖、截圖與列印的字型〉）：文件指定的字型找得到就用原字型，找不到才換成本機最接近的字型，並記下替代了什麼。
+轉圖前先依全域字型規則查字型（`core-rules.md`〈文件轉圖、截圖與列印的字型〉；檢查工具見 `{{SYNC_ROOT}}/knowledge/文件轉圖字型.md`〈工具〉）：文件指定的字型找得到就用原字型，找不到才換成本機最接近的字型，並記下替代了什麼。
 
 ```bash
 soffice --headless --convert-to pdf --outdir render/ deck.pptx
@@ -800,6 +853,8 @@ pdftoppm -png -r 110 render/deck.pdf render/slide
 - 標題沒被切掉；文字框不重疊、不溢出。
 - 中文字型正確；數學記號看得清楚。
 - 圖片與幾何圖都嵌進檔案、看得到、沒有變形或被奇怪裁切。
+- AI 圖沒有冒出假文字、logo、浮水印或假圖表。
+- 標題與圖表的出現順序，和講稿講的順序一致。
 - 縮圖狀態下還看得出章節節奏與關鍵頁。
 - 對齊、留白與層級一致；強調色最多兩種。
 
@@ -833,6 +888,9 @@ pdftoppm -png -r 110 render/deck.pdf render/slide
 - 頁面角色多元，不是整份標題加條列；關鍵頁有被突顯。
 - 封面、問題引入、案例、行動這類情境頁有主視覺。
 - 內容沒有遺漏最小事實包裡的項目。
+- 開場製造「想知道」的理由，但不聳動、不誇大。
+- 例子換表面情境、不換要教的概念（同一個概念至少有兩個不同情境的例子）。
+- 必要內容畫面上看得到，不是只寫在講稿或備註裡。
 
 ## 6. 交付回報
 
@@ -877,7 +935,8 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/visual-assets.md" <<'AG
 ## 提示詞
 
 - 每張都帶引擎五的同一組風格詞，配色提示和簡報主色一致。
-- 除非字一定要燒進圖，否則要求不要出現可讀文字。
+- 除非字一定要燒進圖，否則提示詞明寫：不要文字、字母、數字、標籤、logo 與浮水印。
+- 不叫生圖畫圖表、公式或要精準判讀的數據；那些用可編輯的表格、文字框或幾何渲染器做，AI 圖只負責氣氛、情境與隱喻。
 - 背景圖預留乾淨的文字區；要疊可編輯文字的底圖，照最終文字位置生成，在文字要放的那一側要求安靜的深色或淺色區，不事後加大遮罩。
 - 草稿與大多數插圖用低品質，視覺錨點頁需要時再升級。
 
@@ -946,13 +1005,17 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/check_pptx.py" <<'AGENT_LA
   python-tools-python scripts/check_pptx.py --pptx deck.pptx [--spec deck.soil.yaml] [--assets assets.yaml]
 
 檢查：檔案能重新開啟、投影片比例、圖片有沒有被拉伸或解析度太低、圖片是不是外部連結、
-用到哪些字型與本機缺哪些、頁數與講者備註是否對得上規格、成品裡每張圖是否登記在圖片清單；
+用到哪些字型與本機缺哪些、中文實際會用哪個字型（照版面配置區、母片、佈景主題往上推；中文段落把中日文字型
+只寫在西文字型、文字／段落／文字框都沒寫東亞字型、實際會換成別的字型時報錯，推不出來時 WARN；中日文字型以
+fc-list :lang=zh／:lang=ja 或名稱清單認，本機沒裝也認得）、投影片（含表格）與備註裡的範本文字（【填入】記號）、
+頁數與講者備註是否對得上規格、成品裡每張圖是否登記在圖片清單；
 AI 圖再呼叫 ../image-generator/scripts/ai_image_record.py check 核對旁邊的 .ai.json。
 ERROR 回 1；WARN 要在交付回報說明。需要 python-pptx（共享 python-tools runtime 有）。
 """
 from __future__ import annotations
 
 import argparse
+import functools
 from pathlib import Path
 import re
 import shutil
@@ -960,12 +1023,35 @@ import subprocess
 import sys
 import zipfile
 
+sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__（要在 import deck_checks 之前）
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deck_checks  # noqa: E402
 
 STRETCH_TOLERANCE = 0.02
 LOW_DPI = 96
 FONT_ATTRIBUTE = re.compile(rb'<a:(?:latin|ea|cs)\b[^>]*\btypeface="([^"]+)"')
+DRAWING = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+PRESENTATION = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+# 中文（含注音）與日文假名：這些字走東亞字型。
+CJK_TEXT = re.compile(r"[\u3000-\u303f\u3040-\u30ff\u3100-\u312f\u31a0-\u31bf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
+                      r"\uff00-\uffef\U00020000-\U0003134f]")  # 含中文標點、全形字與擴充 B 以上（例如客語 𠊎）
+# 名稱清單：和 `fc-list :lang=zh`／`:lang=ja` 一起用（任一命中就算中日文字型）。本機沒裝的字型 fc-list 查不到，
+# 只能靠名稱認，例如在沒裝 Office 字型的電腦上檢查「微軟正黑體」。
+CJK_FONT_NAME = re.compile(
+    r"[\u3040-\u30ff\u3400-\u9fff]|jhenghei|mingliu|yahei|simhei|simsun|noto (?:sans|serif)(?: mono)? (?:tc|sc|hk|jp|cjk)|source han|"
+    r"genseki|gensen|genjyuu|genyo|jf.?open|huninn|iansui|taipei sans|pingfang|heiti|lihei|lisong|ligothic|songti|"
+    r"kaiti|biaukai|dfkai|yuanti|lantinghei|lingwai|wawati|weibei|yuppy|hiragino|ms gothic|meiryo|yu gothic|lxgw|cwtex|"
+    r"dengxian|fangsong|stsong|mincho|pgothic|lisung|tw-kai", re.I)
+# 別名對照（中英文名是同一個字型），和 fc-list 同一行的別名合併使用；本機沒裝的字型 fc-list 查不到別名。
+BUILTIN_ALIASES = (
+    ("microsoft jhenghei", "微軟正黑體"), ("pmingliu", "新細明體"), ("mingliu", "細明體"), ("dfkai-sb", "標楷體"),
+    ("microsoft yahei", "微软雅黑"), ("simsun", "宋体"), ("simhei", "黑体"), ("ms gothic", "ｍｓ ゴシック"),
+    ("ms pgothic", "ｍｓ ｐゴシック"), ("meiryo", "メイリオ"), ("yu gothic", "游ゴシック"),
+)
+# 佈景主題依文字語言挑東亞字型（<a:font script=…>）；沒標語言時照繁中。
+LANGUAGE_SCRIPTS = (("zh-tw", "Hant"), ("zh-hk", "Hant"), ("zh-mo", "Hant"), ("zh-hant", "Hant"), ("zh-cn", "Hans"),
+                    ("zh-sg", "Hans"), ("zh-hans", "Hans"), ("ja", "Jpan"), ("ko", "Hang"))
+TITLE_PLACEHOLDERS = {"title", "ctrTitle"}
 
 
 def media_hashes(archive: zipfile.ZipFile) -> dict[str, str]:
@@ -988,6 +1074,48 @@ def external_images(archive: zipfile.ZipFile) -> list[str]:
     return found
 
 
+@functools.lru_cache(maxsize=None)
+def _fc_families(pattern: str) -> tuple[tuple[str, ...], ...] | None:
+    """fc-list 每一行（一個字型檔）的字族名；同一行的名字是同一個字型的別名。沒有 fc-list 回 None。"""
+    if not shutil.which("fc-list"):
+        return None
+    command = ["fc-list", "--format", "%{family}\n"] + ([pattern] if pattern else [])
+    try:
+        output = subprocess.run(command, capture_output=True, text=True, timeout=60).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return tuple(tuple(name.strip() for name in line.split(",") if name.strip()) for line in output.splitlines() if line.strip())
+
+
+@functools.lru_cache(maxsize=None)
+def _aliases() -> dict[str, frozenset[str]]:
+    lines = _fc_families("") or ()
+    groups = [tuple(name.lower() for name in line) for line in lines] + list(BUILTIN_ALIASES)
+    table: dict[str, set[str]] = {}
+    for group in groups:
+        for name in group:
+            table.setdefault(name, set()).update(group)
+    return {name: frozenset(members) for name, members in table.items()}
+
+
+def same_font(first: str, second: str) -> bool:
+    """同一個字型的中英文名稱（fc-list 同一行或內建對照）視為同一個，不分大小寫。"""
+    first, second = first.strip().lower(), second.strip().lower()
+    return first == second or second in _aliases().get(first, frozenset())
+
+
+def is_cjk_font(name: str) -> bool:
+    """中日文字型：本機 fc-list :lang=zh 或 :lang=ja 認得，或名稱清單認得（沒裝、沒有 fc-list 都還認得出來）。"""
+    wanted = name.strip().lower()
+    if CJK_FONT_NAME.search(name) or any(wanted in pair for pair in BUILTIN_ALIASES):
+        return True
+    for pattern in (":lang=zh", ":lang=ja"):
+        lines = _fc_families(pattern) or ()
+        if any(wanted == alias.lower() for line in lines for alias in line):
+            return True
+    return False
+
+
 def fonts_used(archive: zipfile.ZipFile) -> set[str]:
     fonts = set()
     for name in archive.namelist():
@@ -999,17 +1127,173 @@ def fonts_used(archive: zipfile.ZipFile) -> set[str]:
     return fonts
 
 
+def _level_properties(style, level: int):
+    """lstStyle／titleStyle／bodyStyle 裡這一層段落的預設文字屬性 <a:defRPr>。"""
+    if style is None:
+        return None
+    paragraph = style.find(f"{DRAWING}lvl{level + 1}pPr")
+    return paragraph.find(f"{DRAWING}defRPr") if paragraph is not None else None
+
+
+def _list_style(owner):
+    body = owner.find(f"{PRESENTATION}txBody") if owner is not None else None
+    return body.find(f"{DRAWING}lstStyle") if body is not None else None
+
+
+def _typeface(properties, tag: str) -> str | None:
+    element = properties.find(f"{DRAWING}{tag}") if properties is not None else None
+    face = element.get("typeface") if element is not None else None
+    return face or None
+
+
+def _theme_font(theme, major: bool, script: str) -> str | None:
+    """佈景主題的標題（major）或內文（minor）東亞字型；ea 空白時用該語言對應的字型。"""
+    if theme is None:
+        return None
+    group = theme.find(f".//{DRAWING}{'majorFont' if major else 'minorFont'}")
+    if group is None:
+        return None
+    east_asian = _typeface(group, "ea")
+    if east_asian:
+        return east_asian
+    return next((font.get("typeface") for font in group.findall(f"{DRAWING}font")
+                 if font.get("script") == script and font.get("typeface")), None)
+
+
+def _script(chain) -> str:
+    for properties in chain:
+        language = (properties.get("lang") or "") if properties is not None else ""
+        if language:
+            lowered = language.lower()
+            return next((script for prefix, script in LANGUAGE_SCRIPTS if lowered.startswith(prefix)), "Hant")
+    return "Hant"
+
+
+class TextContext:
+    """一個文字框往上繼承的樣式：版面配置區 → 母片 → 母片文字樣式或簡報預設 → 佈景主題。"""
+
+    def __init__(self, presentation, slide, shape):
+        from lxml import etree
+        from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+
+        self.title = False
+        self.inherited_styles = []
+        master = slide.slide_layout.slide_master
+        try:
+            self.theme = etree.fromstring(master.part.part_related_by(RT.THEME).blob)
+        except Exception:  # 沒有佈景主題：推不出來，交給呼叫端降成 WARN
+            self.theme = None
+        if shape is not None and getattr(shape, "is_placeholder", False):
+            kind = shape._element.ph_type
+            kind = getattr(kind, "xml_value", None) or str(kind)
+            self.title = kind in TITLE_PLACEHOLDERS
+            layout_placeholder = getattr(shape, "_base_placeholder", None)
+            master_placeholder = getattr(layout_placeholder, "_base_placeholder", None) if layout_placeholder is not None else None
+            for base in (layout_placeholder, master_placeholder):
+                if base is not None:
+                    self.inherited_styles.append(_list_style(base._element))
+            text_styles = master._element.find(f"{PRESENTATION}txStyles")
+            if text_styles is not None:
+                self.inherited_styles.append(text_styles.find(f"{PRESENTATION}{'titleStyle' if self.title else 'bodyStyle'}"))
+        else:
+            self.inherited_styles.append(presentation.part._element.find(f"{PRESENTATION}defaultTextStyle"))
+
+    def chain(self, run, paragraph, body) -> list:
+        """這段文字的屬性，近的在前：文字本身、段落預設、文字框 lstStyle，再往上是繼承來的樣式。"""
+        paragraph_properties = paragraph.find(f"{DRAWING}pPr")
+        level = int(paragraph_properties.get("lvl", 0)) if paragraph_properties is not None else 0
+        own = [run.find(f"{DRAWING}rPr"),
+               paragraph_properties.find(f"{DRAWING}defRPr") if paragraph_properties is not None else None,
+               _level_properties(body.find(f"{DRAWING}lstStyle"), level)]
+        return own + [_level_properties(style, level) for style in self.inherited_styles]
+
+    def east_asian(self, chain) -> str | None:
+        for properties in chain:
+            face = _typeface(properties, "ea")
+            if face:
+                if face.startswith("+mj"):
+                    return _theme_font(self.theme, True, _script(chain))
+                if face.startswith("+mn"):
+                    return _theme_font(self.theme, False, _script(chain))
+                return face
+        return _theme_font(self.theme, self.title, _script(chain))
+
+
+def _text_bodies(shapes):
+    """(文字框 txBody, 它的 shape)；群組往下找，表格每一格算非版面配置區的文字框。"""
+    for shape in shapes:
+        if hasattr(shape, "shapes"):
+            yield from _text_bodies(shape.shapes)
+            continue
+        if getattr(shape, "has_text_frame", False) and shape.has_text_frame:
+            yield shape.text_frame._txBody, shape
+        if getattr(shape, "has_table", False) and shape.has_table:
+            for row in shape.table.rows:
+                for cell in row.cells:
+                    yield cell._tc.get_or_add_txBody(), None
+
+
+def east_asian_problems(presentation) -> tuple[list[str], list[str], set[str]]:
+    """中文段落實際用哪個字型。python-pptx 的 font.name 只寫 <a:latin>，中文會照繼承鏈落到別的字型。"""
+    errors, warnings, effective = [], [], set()
+    for number, slide in enumerate(presentation.slides, 1):  # 照簡報裡的頁序（sldIdLst），不照檔名
+        mismatched: dict[tuple[str, str], int] = {}
+        unknown: dict[str, int] = {}
+        for body, shape in _text_bodies(slide.shapes):
+            context = TextContext(presentation, slide, shape)
+            for paragraph in body.iter(f"{DRAWING}p"):
+                for run in paragraph.iter(f"{DRAWING}r"):
+                    text = "".join(part.text or "" for part in run.iter(f"{DRAWING}t"))
+                    if not CJK_TEXT.search(text):
+                        continue
+                    chain = context.chain(run, paragraph, body)
+                    actual = context.east_asian(chain)
+                    if actual:
+                        effective.add(actual)
+                    if any(_typeface(properties, "ea") for properties in chain[:3]):
+                        continue  # 文字、段落或文字框已經明寫東亞字型：照作者的選擇，不比對
+                    latin = next((face for face in (_typeface(properties, "latin") for properties in chain[:3])
+                                  if face and not face.startswith("+")), None)
+                    if not latin or not is_cjk_font(latin):
+                        continue
+                    if actual is None:
+                        unknown[latin] = unknown.get(latin, 0) + 1
+                    elif not same_font(latin, actual):
+                        mismatched[(latin, actual)] = mismatched.get((latin, actual), 0) + 1
+        for (latin, actual), count in mismatched.items():
+            errors.append(f"第 {number} 頁有 {count} 處文字把中文字型「{latin}」只寫在西文字型、沒設東亞字型（a:ea）："
+                          f"照版面配置區、母片與佈景主題往上推，PowerPoint 會用「{actual}」顯示，LibreOffice 轉圖則換成它自己挑的中文字，"
+                          "渲染圖看不出來。python-pptx 的 font.name 只寫西文字型，照 references/layout-recipes.md〈python-pptx 的中文字型〉補 a:ea。")
+        for latin, count in unknown.items():
+            warnings.append(f"第 {number} 頁有 {count} 處文字把「{latin}」只寫在西文字型，從版面配置區、母片與佈景主題推不出 PowerPoint 會用哪個中文字型；"
+                            "補上東亞字型（a:ea）最保險。")
+    return errors, warnings, effective
+
+
+def template_text_problems(presentation) -> list[str]:
+    """投影片（含群組與表格）與備註裡還留著規格範本的文字：有「【填入】」記號；整份備註等於範本的講稿原句也算。"""
+    errors = []
+    for number, slide in enumerate(presentation.slides, 1):
+        places = [("投影片", body) for body, _ in _text_bodies(slide.shapes)]
+        notes = slide.notes_slide.notes_text_frame if slide.has_notes_slide else None
+        if notes is not None:
+            places.append(("講者備註", notes._txBody))
+            whole = notes.text.strip()
+            if whole and deck_checks.TEMPLATE_MARKER not in whole and deck_checks.is_template_text(whole, long_sentence=True):
+                errors.append(f"第 {number} 頁講者備註還是範本文字「{whole[:30]}」：換成這份簡報的內容。")
+        for where, body in places:
+            for paragraph in body.iter(f"{DRAWING}p"):
+                text = "".join(part.text or "" for part in paragraph.iter(f"{DRAWING}t")).strip()
+                if text and deck_checks.is_template_text(text):
+                    errors.append(f"第 {number} 頁{where}還是範本文字「{text[:30]}」：換成這份簡報的內容。")
+    return errors
+
+
 def installed_families() -> set[str] | None:
-    if not shutil.which("fc-list"):
+    lines = _fc_families("")
+    if lines is None:
         return None
-    try:
-        output = subprocess.run(["fc-list", ":", "family"], capture_output=True, text=True, timeout=60).stdout
-    except (OSError, subprocess.SubprocessError):
-        return None
-    families = set()
-    for line in output.splitlines():
-        families.update(part.strip().lower() for part in line.split(","))
-    return families
+    return {name.lower() for line in lines for name in line}
 
 
 def iter_shapes(shapes):
@@ -1076,7 +1360,12 @@ def check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None) -> 
     warnings += picture_warnings
     for item in external_images(archive):
         errors.append(f"圖片以外部連結插入，搬動資料夾就會斷：{item}")
-    fonts = sorted(fonts_used(archive))
+    east_asian_errors, east_asian_warnings, east_asian_fonts = east_asian_problems(presentation)
+    errors += east_asian_errors + template_text_problems(presentation)
+    warnings += east_asian_warnings
+    if east_asian_fonts:
+        notes.append("中文實際用的字型：" + "、".join(sorted(east_asian_fonts)))
+    fonts = sorted(fonts_used(archive) | east_asian_fonts)
     families = installed_families()
     if families is None:
         notes.append("用到的字型：" + ("、".join(fonts) or "（沒有指定，會用佈景主題預設）") + "；本機沒有 fc-list，無法查缺字型。")
@@ -1088,8 +1377,10 @@ def check(pptx_path: Path, spec_path: Path | None, assets_path: Path | None) -> 
     notes.append("PPTX 不內嵌字型：交付回報寫明目標電腦需要哪些字型與替代字型。")
     if spec_path:
         spec = deck_checks.load_yaml(spec_path)
-        slides = spec.get("slides", spec) if isinstance(spec, dict) else spec
-        if isinstance(slides, list):
+        slides = spec.get("slides") if isinstance(spec, dict) else spec
+        if not isinstance(slides, list):
+            errors.append(f"--spec {spec_path.name} 裡找不到 slides 清單，無法比對頁數與講者備註（是不是傳成 assets.yaml？）。")
+        else:
             if len(slides) != len(presentation.slides):
                 errors.append(f"PPTX 有 {len(presentation.slides)} 頁，規格是 {len(slides)} 頁。")
             for number, (planned, slide) in enumerate(zip(slides, presentation.slides), 1):
@@ -1113,9 +1404,11 @@ def main() -> int:
     if not args.pptx.is_file():
         print(f"找不到檔案：{args.pptx}", file=sys.stderr)
         return 2
+    import yaml  # 規格與圖片清單都是 YAML；格式錯時回 2，不丟 traceback
+
     try:
         errors, warnings, notes = check(args.pptx, args.spec, args.assets)
-    except OSError as error:
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
         print(f"讀取失敗：{error}", file=sys.stderr)
         return 2
     for error in errors:
@@ -1141,6 +1434,10 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/deck_checks.py" <<'AGENT_L
 必須逐位元相同，兩邊的 tests 在另一個技能也裝了時會比對。LAYOUT_IDS 必須和
 soil-image-deck/scripts/validate_spec.py 的版型清單一致，tests 同樣會比對。
 
+規劃時的提醒（rhythm_warnings 頁型單調、title_warnings 標題太長）兩個驗證器都印 WARN；
+交付前的 check_content 另擋範本沒換掉的文字：含「【填入】」記號的值，或 learning_task、core_point、
+speaker_only 這類長句欄位和範本原句（去掉記號後）一字不差。
+
 圖片清單（assets.yaml）記整份簡報每張圖的來源；AI 圖的引擎、prompt 與授權以 image-generator
 的 <圖>.ai.json 為準，這裡直接呼叫 ../image-generator/scripts/ai_image_record.py check，不另記一套。
 
@@ -1150,7 +1447,10 @@ from __future__ import annotations
 
 import base64
 import binascii
+from collections import Counter
+import functools
 import hashlib
+import html
 from pathlib import Path
 import re
 import subprocess
@@ -1191,6 +1491,16 @@ RISKY_TEXT = re.compile(
     r"|[=＝<>≤≥≠±×÷√∠△°π∑∫∞]"  # 數學符號
 )
 
+# 頁標題的中文字上限（盡量 10 個中文字內）；超過只印 WARN。
+TITLE_CJK_LIMIT = 10
+CJK_CHARACTER = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+# 範本裡還沒換掉的文字：範本的範例值都以「【填入】」開頭（正文不會自然出現這個記號，「把答案填入空格」不算）。
+# 長句欄位另外比對範本原句（去掉記號後一字不差）；標題、選單這類通用短句不比。
+TEMPLATE_MARKER = "【填入】"
+TEMPLATE_SENTENCE_FIELDS = ("learning_task", "core_point", "speaker_only")
+# 兩個技能各自的規格範本（deck_checks.py 在 <skill>/scripts/，範本在 <skill>/assets/）。
+TEMPLATE_FILES = ("soil-core-template.yaml", "interactive-spec-template.yaml")
+
 # 圖片清單的 source：ai 的細節記在 .ai.json；其餘是本機程式產生或使用者提供。
 NON_AI_SOURCES = {"geometry_renderer", "user_provided", "template", "screenshot", "chart"}
 SOURCES = NON_AI_SOURCES | {"ai"}
@@ -1208,6 +1518,93 @@ def _flatten_text(value: object) -> str:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return str(value)
     return ""
+
+
+def rhythm_warnings(slides: list) -> list[str]:
+    """頁型多元：同一版型連續超過兩頁，或同一角色／版型超過一半。"""
+    warnings = []
+    layouts = [slide.get("layout", {}).get("id") if isinstance(slide, dict) and isinstance(slide.get("layout"), dict) else None for slide in slides]
+    run_start = 0
+    for index in range(1, len(layouts) + 1):
+        if index == len(layouts) or layouts[index] != layouts[run_start]:
+            if layouts[run_start] and index - run_start > 2:
+                warnings.append(f"第 {run_start + 1}–{index} 頁連續 {index - run_start} 頁都是 {layouts[run_start]}，換版型或拆開。")
+            run_start = index
+    if len(slides) >= 4:
+        roles = [slide.get("role") for slide in slides if isinstance(slide, dict)]
+        for label, values in (("角色", roles), ("版型", layouts)):
+            counted = Counter(value for value in values if isinstance(value, str) and value)
+            if counted:
+                value, count = counted.most_common(1)[0]
+                if count * 2 > len(slides):
+                    warnings.append(f"{count}／{len(slides)} 頁的{label}都是 {value}，頁型太單調。")
+    return warnings
+
+
+def title_warnings(slides: list) -> list[str]:
+    """頁標題盡量 10 個中文字內；只數中文字，英文標題不受影響。"""
+    warnings = []
+    for position, slide in enumerate(slides, 1):
+        visible = slide.get("visible_text") if isinstance(slide, dict) else None
+        title = visible.get("title") if isinstance(visible, dict) else None
+        if isinstance(title, str):
+            count = len(CJK_CHARACTER.findall(title))
+            if count > TITLE_CJK_LIMIT:
+                warnings.append(f"第 {position} 頁標題「{title.strip()}」有 {count} 個中文字，超過 {TITLE_CJK_LIMIT} 個：先刪修飾語，還是太長就拆頁。")
+    return warnings
+
+
+def _strings(value: object, path: tuple = ()):
+    if isinstance(value, str):
+        yield path, value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield from _strings(item, path + (key,))
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from _strings(item, path + (index,))
+
+
+@functools.lru_cache(maxsize=None)
+def template_sentences() -> frozenset[str]:
+    """範本裡長句欄位（learning_task、core_point、speaker_only）的範例句，去掉「【填入】」記號。"""
+    sentences = set()
+    for name in TEMPLATE_FILES:
+        path = Path(__file__).resolve().parents[1] / "assets" / name
+        if not path.is_file():
+            continue
+        data = load_yaml(path)
+        if not isinstance(data, dict) or not isinstance(data.get("slides"), list):
+            continue
+        for slide in data["slides"]:
+            for field in TEMPLATE_SENTENCE_FIELDS:
+                value = slide.get(field) if isinstance(slide, dict) else None
+                if isinstance(value, str):
+                    text = value.replace(TEMPLATE_MARKER, "").strip()
+                    if len(text) >= 4 and CJK_CHARACTER.search(text):
+                        sentences.add(text)
+    return frozenset(sentences)
+
+
+def is_template_text(text: str, long_sentence: bool = False) -> bool:
+    """有「【填入】」記號；長句欄位（或講者備註）另外比對範本原句。"""
+    text = text.strip()
+    return TEMPLATE_MARKER in text or (long_sentence and text in template_sentences())
+
+
+def placeholder_errors(spec: object) -> list[str]:
+    """範本的範例值還留在規格裡：講稿與備註不會出現在渲染圖上，交付前一定要擋。"""
+    errors = []
+    for path, text in _strings(spec):
+        long_sentence = len(path) == 3 and path[0] == "slides" and path[2] in TEMPLATE_SENTENCE_FIELDS
+        if not is_template_text(text, long_sentence):
+            continue
+        if len(path) >= 2 and path[0] == "slides" and isinstance(path[1], int):
+            where = f"第 {path[1] + 1} 頁的 " + ".".join(str(part) for part in path[2:])
+        else:
+            where = ".".join(str(part) for part in path) or "規格"
+        errors.append(f"{where} 還是範本文字「{text.strip()[:30]}」：換成這份簡報的內容再交付。")
+    return errors
 
 
 def risky_pages(slides: list) -> dict[int, str]:
@@ -1229,19 +1626,19 @@ def risky_pages(slides: list) -> dict[int, str]:
 
 
 def check_content(spec: object) -> tuple[list[str], list[str]]:
-    """交付前檢查 content_checks：有風險的頁都要有紀錄，查不到的要擋或要回報。"""
+    """交付前檢查：範本文字都換掉了，content_checks 有風險的頁都要有紀錄，查不到的要擋或要回報。"""
     if isinstance(spec, list):
         spec = {"slides": spec}
     if not isinstance(spec, dict) or not isinstance(spec.get("slides"), list):
         return ["無法讀出 slides，不能檢查內容正確性紀錄。"], []
-    errors: list[str] = []
+    errors: list[str] = placeholder_errors(spec)
     warnings: list[str] = []
     slides = spec["slides"]
     page_count = len(slides)
     sources = spec.get("sources") if isinstance(spec.get("sources"), dict) else {}
     checks = spec.get("content_checks", [])
     if not isinstance(checks, list):
-        return ["content_checks 必須是 list。"], []
+        return errors + ["content_checks 必須是 list。"], []
     covered: set[int] = set()
     for position, entry in enumerate(checks, 1):
         label = f"content_checks 第 {position} 筆"
@@ -1283,11 +1680,16 @@ def sha256_bytes(data: bytes) -> str:
 
 
 def data_uri_hashes(text: str) -> tuple[dict[str, str], list[str]]:
-    """找出 HTML／CSS 內嵌的 data:image base64 圖片，回傳 {雜湊: 說明}。"""
+    """找出 HTML／CSS 內嵌的 data:image base64 圖片，回傳 {雜湊: 說明}。
+
+    先解開 HTML 字元參照：瀏覽器存檔常把 style 裡的引號寫成 &quot;，不解開會被當成 base64 的一部分。"""
     hashes: dict[str, str] = {}
     problems: list[str] = []
+    text = html.unescape(text)
     for number, match in enumerate(re.finditer(r"data:(image/[\w.+-]+)(;[^,\"')\s]*)?,([^\"')\s]*)", text), 1):
         mime, params, payload = match.group(1), match.group(2) or "", match.group(3)
+        if not payload:  # 程式裡拿來比對開頭的 'data:image/png;base64,' 不是圖
+            continue
         if ";base64" not in params:
             problems.append(f"第 {number} 張內嵌圖（{mime}）不是 base64，無法和圖片紀錄比對。")
             continue
@@ -1364,7 +1766,11 @@ def check_manifest(manifest: object, base_dir: Path, embedded: dict[str, str],
         if not isinstance(filename, str) or not filename.strip():
             errors.append(f"{label}缺少 file。")
             continue
-        path = (base_dir / filename).expanduser()
+        path = Path(filename)
+        if filename.startswith("~/"):  # 只展開家目錄寫法；「~draft.png」這類檔名照字面
+            path = path.expanduser()
+        if not path.is_absolute():
+            path = base_dir / path
         if not path.is_file():
             errors.append(f"{label}的檔案不存在：{filename}")
             continue
@@ -1401,12 +1807,12 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/scripts/validate_core.py" <<'AGENT
   python3 scripts/validate_core.py --spec <deck.soil.yaml>           # 規劃時
   python3 scripts/validate_core.py --spec <deck.soil.yaml> --final   # 交付前：加查 content_checks
 
-結構錯誤與詞彙錯誤回 1；頁型單調只印 WARN，交付回報要說明處理方式。
+結構錯誤與詞彙錯誤回 1；頁型單調與標題超過 10 個中文字只印 WARN，交付回報要說明處理方式。
+--final 另擋範本沒換掉的「【填入】…」文字（長句欄位另比範本原句）與缺少的內容核對紀錄。
 """
 from __future__ import annotations
 
 import argparse
-from collections import Counter
 from pathlib import Path
 import sys
 
@@ -1415,31 +1821,11 @@ try:
 except ImportError:
     raise SystemExit("需要 PyYAML；請使用已配置 PyYAML 的共享 Python runtime。")
 
+sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__（要在 import deck_checks 之前）
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deck_checks  # noqa: E402
 
 PHASE_ORDER = {"hook": 0, "attention": 1, "action": 2}
-
-
-def rhythm_warnings(slides: list) -> list[str]:
-    """頁型多元：同一版型連續超過兩頁，或同一角色／版型佔一半以上。"""
-    warnings = []
-    layouts = [slide.get("layout", {}).get("id") if isinstance(slide, dict) and isinstance(slide.get("layout"), dict) else None for slide in slides]
-    run_start = 0
-    for index in range(1, len(layouts) + 1):
-        if index == len(layouts) or layouts[index] != layouts[run_start]:
-            if layouts[run_start] and index - run_start > 2:
-                warnings.append(f"第 {run_start + 1}–{index} 頁連續 {index - run_start} 頁都是 {layouts[run_start]}，換版型或拆開。")
-            run_start = index
-    if len(slides) >= 4:
-        roles = [slide.get("role") for slide in slides if isinstance(slide, dict)]
-        for label, values in (("角色", roles), ("版型", layouts)):
-            counted = Counter(value for value in values if value)
-            if counted:
-                value, count = counted.most_common(1)[0]
-                if count * 2 > len(slides):
-                    warnings.append(f"{count}／{len(slides)} 頁的{label}都是 {value}，頁型太單調。")
-    return warnings
 
 
 def validate(data: object) -> tuple[list[str], list[str]]:
@@ -1504,17 +1890,17 @@ def validate(data: object) -> tuple[list[str], list[str]]:
         errors.append("教學階段不能從 action／attention 倒退。")
     if set(ranks) != set(PHASE_ORDER.values()):
         errors.append("完整簡報需要 hook、attention、action 三階段。")
-    return errors, rhythm_warnings(slides)
+    return errors, deck_checks.rhythm_warnings(slides) + deck_checks.title_warnings(slides)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--spec", type=Path, required=True)
-    parser.add_argument("--final", action="store_true", help="交付前加查 content_checks（內容正確性紀錄）")
+    parser.add_argument("--final", action="store_true", help="交付前加查 content_checks（內容正確性紀錄）與範本沒換掉的「【填入】…」文字")
     args = parser.parse_args()
     try:
         data = yaml.safe_load(args.spec.read_text(encoding="utf-8-sig"))
-    except (OSError, yaml.YAMLError) as error:
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
         print(f"無法讀取規格：{error}", file=sys.stderr)
         return 2
     errors, warnings = validate(data)
@@ -1545,11 +1931,15 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_assets_manifest.py" <<'
 import base64
 import struct
 import subprocess
+import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zlib
 from pathlib import Path
+sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__
+os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")  # 子行程跑腳本時也一樣
 
 import yaml
 
@@ -1624,6 +2014,17 @@ class ManifestTests(unittest.TestCase):
         errors, _, _ = self.check(manifest, record_tool=self.base / "missing.py")
         self.assertTrue(any("安裝 image-generator" in error for error in errors), errors)
 
+    def test_home_relative_path_is_expanded_before_joining(self):
+        # 審查 #11：~/ 開頭的路徑要先展開，不能接在清單資料夾後面
+        home = self.base / "home"
+        (home / "pics").mkdir(parents=True)
+        (home / "pics" / "b.png").write_bytes(self.other.read_bytes())
+        manifest = {"commercial_use": False, "images": [
+            {"file": "~/pics/b.png", "pages": [1], "source": "user_provided", "license_note": "使用者自拍"}]}
+        with mock.patch.dict(os.environ, {"HOME": str(home)}):
+            errors, _, _ = self.check(manifest, embedded={self.hash_other: "圖 1"})
+        self.assertEqual(errors, [])
+
     def test_pending_needs_source_ai_and_planned_prompt(self):
         manifest = {"commercial_use": False, "images": [{"file": "a.png", "pages": [1], "source": "chart"},
                                                        {"pages": [4], "status": "pending", "source": "ai"}]}
@@ -1638,6 +2039,19 @@ class ManifestTests(unittest.TestCase):
         html = '<img alt="" src="data:image/png;base64,' + base64.b64encode(self.ai.read_bytes()).decode() + '">'
         hashes, problems = deck_checks.data_uri_hashes(html)
         self.assertIn(self.hash_ai, hashes)
+        self.assertEqual(problems, [])
+
+    def test_empty_data_uri_prefix_is_not_an_image(self):
+        # 最終 #17：程式裡拿來比對的 'data:image/png;base64,' 字首不是內嵌圖
+        hashes, problems = deck_checks.data_uri_hashes("<script>const PNG = 'data:image/png;base64,';</script>")
+        self.assertEqual((hashes, problems), ({}, []))
+
+    def test_data_uri_inside_escaped_quotes(self):
+        # 第二輪 #6：瀏覽器存檔把 style 的引號寫成 &quot;，不能被當成 base64 的一部分
+        payload = base64.b64encode(self.ai.read_bytes()).decode()
+        html = f'<div style="background:url(&quot;data:image/png;base64,{payload}&quot;)"></div>'
+        hashes, problems = deck_checks.data_uri_hashes(html)
+        self.assertEqual(list(hashes), [self.hash_ai])
         self.assertEqual(problems, [])
 
 
@@ -1689,11 +2103,18 @@ AGENT_LAZYPACK_SOIL_GENERAL_DECK_TESTS_TEST_ASSETS_MANIFEST_PY_0D6009A1EA
 # soil-general-deck/tests/test_check_pptx.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_check_pptx.py")"
 cat > "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_check_pptx.py" <<'AGENT_LAZYPACK_SOIL_GENERAL_DECK_TESTS_TEST_CHECK_PPTX_PY_47C5E56672'
+from __future__ import annotations
+
 import subprocess
+import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
+import zipfile
 from pathlib import Path
+sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__
+os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")  # 子行程跑腳本時也一樣
 
 import yaml
 
@@ -1705,19 +2126,73 @@ try:
     from pptx import Presentation
     from pptx.util import Inches
     from PIL import Image
-except ImportError:  # 系統 python3 沒有 python-pptx 時改用 python-tools-python 跑
+except ImportError:  # 系統 python3 沒有 python-pptx：不能靜靜跳過，改成失敗並說明怎麼跑
     Presentation = None
 
+NEEDS_PPTX = "需要 python-pptx 與 Pillow：用 python-tools-python -m unittest 跑（shell 沒載入時先 source ~/.config/agent-tools/python-tools.env）"
 
-@unittest.skipIf(Presentation is None, "需要 python-pptx 與 Pillow（用 python-tools-python -m unittest）")
+
+class PythonPptxAvailableTests(unittest.TestCase):
+    def test_python_pptx_is_available(self):
+        # 審查 #20：缺套件時 10 個測試全跳過卻顯示 OK，等於沒測
+        self.assertIsNotNone(Presentation, NEEDS_PPTX)
+
+
+def rewrite_part(source: Path, target: Path, part: str, old: str, new: str, count: int = 1) -> Path:
+    """複製一份 pptx，只改其中一個 XML 部件的一段文字（模擬學校範本的母片、版面配置區或佈景主題設定）。"""
+    with zipfile.ZipFile(source) as reader, zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as writer:
+        for item in reader.infolist():
+            data = reader.read(item.filename)
+            if item.filename == part:
+                text = data.decode("utf-8")
+                assert old in text, f"{part} 裡找不到要改的字串"
+                data = text.replace(old, new, count).encode("utf-8")
+            writer.writestr(item, data)
+    return target
+
+
+def installed(family: str) -> bool:
+    """本機 fontconfig 有沒有這個字族（直接問 fc-list，不經過受測的程式）。"""
+    try:
+        output = subprocess.run(["fc-list", "--format", "%{family}\n"], capture_output=True, text=True, timeout=60).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return any(family.lower() == name.strip().lower() for line in output.splitlines() for name in line.split(","))
+
+
+# 固定的 fontconfig 結果，測試不看本機裝了什麼字型（第二輪審查 #14）。每一列是 fc-list 的一行（同一字型的別名）。
+INSTALLED = (("Microsoft JhengHei", "微軟正黑體"), ("PMingLiU", "新細明體"), ("DFKai-SB", "標楷體"), ("Example Kai TC",),
+             ("Example Kana JP", "例明朝"), ("Calibri",), ("Arial",))
+CHINESE = (("Microsoft JhengHei", "微軟正黑體"), ("PMingLiU", "新細明體"), ("DFKai-SB", "標楷體"), ("Example Kai TC",))
+JAPANESE = (("Example Kana JP", "例明朝"),)
+NO_OFFICE_FONTS = {"": (("Heiti TC", "黑體-繁"), ("Helvetica",)), ":lang=zh": (("Heiti TC", "黑體-繁"),), ":lang=ja": ()}
+
+
+def fontconfig(table):
+    """把 check_pptx._fc_families 換成固定表；table 是 None 代表本機沒有 fc-list。"""
+    return unittest.mock.patch.object(check_pptx, "_fc_families",
+                                      side_effect=lambda pattern: None if table is None else table.get(pattern, ()))
+
+
+@unittest.skipIf(Presentation is None, NEEDS_PPTX)
 class CheckPptxTests(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.base = Path(self.folder.name)
         self.image = self.base / "wide.png"
         Image.new("RGB", (1600, 900), "white").save(self.image)
+        self.use_fonts({"": INSTALLED, ":lang=zh": CHINESE, ":lang=ja": JAPANESE})
+
+    def use_fonts(self, table):
+        if getattr(self, "fonts", None):
+            self.fonts.stop()
+        self.fonts = fontconfig(table)
+        self.fonts.start()
+        check_pptx._aliases.cache_clear()
 
     def tearDown(self):
+        self.fonts.stop()
+        check_pptx._aliases.cache_clear()
         self.folder.cleanup()
 
     def build(self, stretched: bool, notes: bool = True) -> Path:
@@ -1777,11 +2252,329 @@ class CheckPptxTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertTrue(any("gemini-cli 1 張" in note for note in notes), notes)
 
+    def text_deck(self, latin: str, east_asian: str | None, words: str = "兩腰相等") -> Path:
+        from pptx.oxml.ns import qn
+
+        deck = Presentation()
+        deck.slide_width, deck.slide_height = Inches(13.333), Inches(7.5)
+        slide = deck.slides.add_slide(deck.slide_layouts[6])
+        run = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(6), Inches(1)).text_frame.paragraphs[0].add_run()
+        run.text = words
+        run.font.name = latin
+        if east_asian:
+            properties = run._r.get_or_add_rPr()
+            element = properties.makeelement(qn("a:ea"), {"typeface": east_asian})
+            properties.find(qn("a:latin")).addnext(element)
+        slide.notes_slide.notes_text_frame.text = "講稿"
+        path = self.base / f"text-{latin}-{east_asian}.pptx"
+        deck.save(path)
+        return path
+
+    def test_chinese_font_only_in_latin_is_an_error(self):
+        # python-pptx 的 font.name 只寫 <a:latin>：中文會用佈景主題的新細明體，不是指定的微軟正黑體
+        errors, _, notes = check_pptx.check(self.text_deck("Microsoft JhengHei", None), None, None)
+        self.assertTrue(any("沒設東亞字型" in error and "新細明體" in error for error in errors), errors)
+        self.assertTrue(any("中文實際用的字型：新細明體" in note for note in notes), notes)
+
+    def test_east_asian_font_set_passes(self):
+        errors, _, notes = check_pptx.check(self.text_deck("Microsoft JhengHei", "Microsoft JhengHei"), None, None)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("中文實際用的字型：Microsoft JhengHei" in note for note in notes), notes)
+
+    def test_western_font_with_theme_chinese_is_only_reported(self):
+        errors, _, notes = check_pptx.check(self.text_deck("Arial", None), None, None)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("中文實際用的字型：新細明體" in note for note in notes), notes)
+
+    def test_english_text_is_not_checked(self):
+        errors, _, notes = check_pptx.check(self.text_deck("Microsoft JhengHei", None, "Present perfect"), None, None)
+        self.assertEqual(errors, [])
+        self.assertFalse(any("中文實際用的字型" in note for note in notes), notes)
+
+    def placeholder_deck(self, layout: int, latin: str, words: str = "標題只設西文字型") -> Path:
+        deck = Presentation()
+        deck.slide_width, deck.slide_height = Inches(13.333), Inches(7.5)
+        slide = deck.slides.add_slide(deck.slide_layouts[layout])
+        slide.shapes.title.text = words
+        for run in slide.shapes.title.text_frame.paragraphs[0].runs:
+            run.font.name = latin
+        path = self.base / f"placeholder-{layout}.pptx"
+        deck.save(path)
+        return path
+
+    def errors_for(self, path: Path) -> tuple[list[str], list[str], list[str]]:
+        return check_pptx.check(path, None, None)
+
+    def test_installed_chinese_font_outside_the_name_list_is_recognised(self):
+        # 第一輪 #1：名稱清單認不得、但 fc-list :lang=zh 認得的字型
+        self.assertFalse(check_pptx.CJK_FONT_NAME.search("Example Kai TC"))
+        errors, _, _ = self.errors_for(self.text_deck("Example Kai TC", None))
+        self.assertTrue(any("Example Kai TC" in error and "新細明體" in error for error in errors), errors)
+
+    def test_font_not_installed_is_still_recognised_by_name(self):
+        # 第二輪 #1（高）：有 fc-list 但沒裝微軟正黑體的電腦，檢查不能整個跳過
+        self.use_fonts(NO_OFFICE_FONTS)
+        errors, warnings, _ = self.errors_for(self.text_deck("微軟正黑體", None))
+        self.assertTrue(any("微軟正黑體" in error and "新細明體" in error for error in errors), errors)
+        self.assertTrue(any("本機找不到" in warning for warning in warnings), warnings)
+
+    def test_without_fc_list_the_name_list_still_works(self):
+        self.use_fonts(None)
+        self.assertTrue(check_pptx.is_cjk_font("Kaiti TC"))
+        self.assertFalse(check_pptx.is_cjk_font("Arial"))
+        errors, _, _ = self.errors_for(self.text_deck("Microsoft JhengHei", None))
+        self.assertTrue(errors)
+
+    def test_japanese_font_on_kana_is_checked(self):
+        # 第二輪 #7：日文字型只在 fc-list :lang=ja
+        self.assertFalse(check_pptx.CJK_FONT_NAME.search("Example Kana JP"))
+        errors, _, _ = self.errors_for(self.text_deck("Example Kana JP", None, "ひらがな"))
+        self.assertTrue(any("Example Kana JP" in error for error in errors), errors)
+
+    def test_explicit_east_asian_font_is_respected(self):
+        # 第二輪 #2：文字、段落或文字框明寫了不同的東亞字型，是作者的選擇，不報「沒設東亞字型」
+        errors, _, notes = self.errors_for(self.text_deck("微軟正黑體", "標楷體"))
+        self.assertEqual(errors, [])
+        self.assertTrue(any("中文實際用的字型：標楷體" in note for note in notes), notes)
+        deck = Presentation()
+        paragraph = deck.slides.add_slide(deck.slide_layouts[6]).shapes.add_textbox(
+            Inches(1), Inches(1), Inches(6), Inches(1)).text_frame.paragraphs[0]
+        paragraph.text = "段落明寫東亞字型"
+        paragraph.font.name = "微軟正黑體"
+        default = paragraph._p.get_or_add_pPr().get_or_add_defRPr()
+        default.append(default.makeelement("{http://schemas.openxmlformats.org/drawingml/2006/main}ea", {"typeface": "標楷體"}))
+        for run in paragraph.runs:
+            run.font.name = "微軟正黑體"
+        path = self.base / "paragraph-ea.pptx"
+        deck.save(path)
+        self.assertEqual(self.errors_for(path)[0], [])
+
+    def test_layout_placeholder_east_asian_font_is_inherited(self):
+        # 審查 #2：版面配置區明寫東亞字型時，標題只設西文字型不算錯
+        source = self.placeholder_deck(5, "微軟正黑體")
+        anchor = '<p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>'
+        fixed = rewrite_part(source, self.base / "layout-ea.pptx", "ppt/slideLayouts/slideLayout6.xml", anchor,
+                             anchor.replace("<a:lstStyle/>", '<a:lstStyle><a:lvl1pPr><a:defRPr><a:ea typeface="微軟正黑體"/></a:defRPr></a:lvl1pPr></a:lstStyle>'))
+        errors, _, notes = self.errors_for(fixed)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("中文實際用的字型：微軟正黑體" in note for note in notes), notes)
+
+    def test_master_title_style_does_not_cover_text_boxes(self):
+        # 審查 #2：母片只改標題樣式，內文框還是會用佈景主題的新細明體
+        source = self.text_deck("微軟正黑體", None)
+        changed = rewrite_part(source, self.base / "master-title.pptx", "ppt/slideMasters/slideMaster1.xml",
+                               '<a:ea typeface="+mj-ea"/>', '<a:ea typeface="微軟正黑體"/>')
+        errors, _, _ = self.errors_for(changed)
+        self.assertTrue(any("新細明體" in error for error in errors), errors)
+
+    def test_title_placeholder_uses_the_theme_heading_font(self):
+        # 第二輪 #15：先把佈景主題的標題字型（majorFont，在 minorFont 前面）改成標楷體，才分得出用的是哪一組
+        source = self.placeholder_deck(5, "微軟正黑體")
+        changed = rewrite_part(source, self.base / "major-kai.pptx", "ppt/theme/theme1.xml",
+                               '<a:font script="Hant" typeface="新細明體"/>', '<a:font script="Hant" typeface="標楷體"/>')
+        errors, _, _ = self.errors_for(changed)
+        self.assertTrue(any("標楷體" in error for error in errors), errors)
+        errors, _, _ = self.errors_for(rewrite_part(self.text_deck("微軟正黑體", None), self.base / "minor.pptx", "ppt/theme/theme1.xml",
+                                                    '<a:font script="Hant" typeface="新細明體"/>', '<a:font script="Hant" typeface="標楷體"/>'))
+        self.assertTrue(any("新細明體" in error for error in errors), errors)  # 文字框用的是內文字型
+
+    def test_english_and_chinese_names_of_one_font_match(self):
+        # 第一輪 #3：佈景主題寫英文名、文字寫中文名（或反過來）是同一個字型；有 fc-list 與沒有 fc-list 都要成立
+        for table in ({"": INSTALLED, ":lang=zh": CHINESE, ":lang=ja": JAPANESE}, None):
+            self.use_fonts(table)
+            for theme_name, run_name in (("Microsoft JhengHei", "微軟正黑體"), ("微軟正黑體", "microsoft jhenghei")):
+                source = self.text_deck(run_name, None)
+                changed = rewrite_part(source, self.base / f"theme-{theme_name}.pptx", "ppt/theme/theme1.xml",
+                                       '<a:font script="Hant" typeface="新細明體"/>', f'<a:font script="Hant" typeface="{theme_name}"/>', count=-1)
+                errors, _, _ = self.errors_for(changed)
+                self.assertEqual(errors, [], (table is None, theme_name, run_name))
+
+    def test_paragraph_level_font_counts(self):
+        # 審查 #4：p.font.name 寫在 a:pPr/a:defRPr
+        deck = Presentation()
+        slide = deck.slides.add_slide(deck.slide_layouts[6])
+        paragraph = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(6), Inches(1)).text_frame.paragraphs[0]
+        paragraph.text = "段落層級設字型"
+        paragraph.font.name = "微軟正黑體"
+        path = self.base / "paragraph.pptx"
+        deck.save(path)
+        errors, _, _ = self.errors_for(path)
+        self.assertTrue(any("第 1 頁" in error for error in errors), errors)
+
+    def test_page_numbers_follow_the_slide_order(self):
+        # 審查 #5：頁碼照簡報裡的順序（sldIdLst），不照 slideN.xml 檔名
+        from pptx.oxml.ns import qn
+
+        deck = Presentation()
+        for words, east_asian in (("第一頁正常", True), ("第二頁只設西文", False)):
+            run = deck.slides.add_slide(deck.slide_layouts[6]).shapes.add_textbox(
+                Inches(1), Inches(1), Inches(6), Inches(1)).text_frame.paragraphs[0].add_run()
+            run.text = words
+            run.font.name = "微軟正黑體"
+            if east_asian:
+                properties = run._r.get_or_add_rPr()
+                properties.find(qn("a:latin")).addnext(properties.makeelement(qn("a:ea"), {"typeface": "微軟正黑體"}))
+        items = list(deck.slides._sldIdLst)
+        deck.slides._sldIdLst.remove(items[1])
+        deck.slides._sldIdLst.insert(0, items[1])
+        path = self.base / "reordered.pptx"
+        deck.save(path)
+        errors, _, _ = self.errors_for(path)
+        self.assertTrue(errors and all(error.startswith("第 1 頁") for error in errors), errors)
+
+    def test_bopomofo_only_text_is_checked(self):
+        # 審查 #7：只有注音的段落也走東亞字型
+        errors, _, _ = self.errors_for(self.text_deck("微軟正黑體", None, "ㄅㄆㄇㄈ"))
+        self.assertTrue(errors, "只有注音的段落沒有被檢查")
+
+    def test_table_cells_are_checked(self):
+        deck = Presentation()
+        slide = deck.slides.add_slide(deck.slide_layouts[6])
+        cell = slide.shapes.add_table(2, 2, Inches(1), Inches(1), Inches(6), Inches(2)).table.cell(0, 0)
+        cell.text = "表格中文"
+        for run in cell.text_frame.paragraphs[0].runs:
+            run.font.name = "微軟正黑體"
+        path = self.base / "table.pptx"
+        deck.save(path)
+        errors, _, _ = self.errors_for(path)
+        self.assertTrue(errors)
+
+    def test_spec_without_slides_is_an_error(self):
+        # 審查 #8：誤傳 assets.yaml 當 --spec 不能靜靜跳過
+        spec = self.base / "assets.yaml"
+        spec.write_text(yaml.safe_dump({"commercial_use": False, "images": []}), encoding="utf-8")
+        errors, _, _ = check_pptx.check(self.build(stretched=False), spec, None)
+        self.assertTrue(any("找不到 slides" in error for error in errors), errors)
+
+    def test_broken_yaml_exits_two(self):
+        spec = self.base / "bad.yaml"
+        spec.write_text("slides: [\n  {a: 1\n", encoding="utf-8")
+        result = subprocess.run([sys.executable, str(SKILL / "scripts" / "check_pptx.py"), "--pptx",
+                                 str(self.build(stretched=False)), "--spec", str(spec)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_template_text_in_notes_is_an_error(self):
+        # 建議：用舊規格建的檔，備註裡還有「【填入】…」，或是範本講稿原句
+        for notes in ("【填入】開場提示", "解釋與反例"):
+            path = self.text_deck("微軟正黑體", "微軟正黑體")
+            deck = Presentation(str(path))
+            deck.slides[0].notes_slide.notes_text_frame.text = notes
+            deck.save(path)
+            errors, _, _ = self.errors_for(path)
+            self.assertTrue(any("講者備註還是範本文字" in error for error in errors), (notes, errors))
+
+    def table_deck(self, words: str) -> Path:
+        deck = Presentation()
+        slide = deck.slides.add_slide(deck.slide_layouts[6])
+        cell = slide.shapes.add_table(2, 2, Inches(1), Inches(1), Inches(6), Inches(2)).table.cell(0, 0)
+        cell.text = words
+        path = self.base / "table-text.pptx"
+        deck.save(path)
+        return path
+
+    def test_template_text_in_table_cells_is_an_error(self):
+        # 第二輪 #9：範本文字掃描也要看表格
+        errors, _, _ = self.errors_for(self.table_deck("【填入】差異"))
+        self.assertTrue(any("投影片還是範本文字" in error for error in errors), errors)
+
+    def test_real_fill_in_exercise_and_common_titles_pass(self):
+        # 第二輪 #5：填空題指令與常見問題標題不是範本殘留
+        path = self.text_deck("微軟正黑體", "微軟正黑體", "填入下列空格：3 + __ = 7")
+        deck = Presentation(str(path))
+        box = deck.slides[0].shapes.add_textbox(Inches(1), Inches(3), Inches(6), Inches(1))
+        box.text_frame.text = "差別在哪裡？"
+        deck.save(path)
+        errors, _, _ = self.errors_for(path)
+        self.assertFalse(any("範本文字" in error for error in errors), errors)
+
+    def test_message_counts_runs_as_places(self):
+        # 最終 #12：一個段落三個 run，訊息講「3 處文字」，不說「3 段中文」
+        deck = Presentation()
+        paragraph = deck.slides.add_slide(deck.slide_layouts[6]).shapes.add_textbox(
+            Inches(1), Inches(1), Inches(6), Inches(1)).text_frame.paragraphs[0]
+        for words in ("光合", "作用", "很重要"):
+            run = paragraph.add_run()
+            run.text = words
+            run.font.name = "微軟正黑體"
+        path = self.base / "runs.pptx"
+        deck.save(path)
+        errors, _, _ = self.errors_for(path)
+        self.assertTrue(any("3 處文字" in error for error in errors), errors)
+
+    def test_notes_heading_that_matches_a_template_sentence_passes(self):
+        # 最終 #13：備註第一段小標剛好是「開場提示」，後面有真講稿，不算範本殘留
+        path = self.text_deck("微軟正黑體", "微軟正黑體")
+        deck = Presentation(str(path))
+        deck.slides[0].notes_slide.notes_text_frame.text = "開場提示\n先請學生猜植物從哪裡得到養分，再揭曉光合作用。"
+        deck.save(path)
+        errors, _, _ = self.errors_for(path)
+        self.assertFalse(any("範本文字" in error for error in errors), errors)
+
+    def test_cjk_font_names_without_fontconfig_hits(self):
+        # 最終 #14：fc-list 什麼都查不到（或沒有 fc-list）時，常見中日文字型與內建別名也要認得
+        for table in ({"": (), ":lang=zh": (), ":lang=ja": ()}, None):
+            self.use_fonts(table)
+            for name in ("TW-Kai", "DengXian", "Apple LiSung", "MS PGothic", "MS Mincho", "Yu Mincho", "メイリオ", "ｍｓ ｐゴシック"):
+                self.assertTrue(check_pptx.is_cjk_font(name), (table is None, name))
+            self.assertFalse(check_pptx.is_cjk_font("Arial"))
+
+    def test_punctuation_fullwidth_and_extension_b_are_checked(self):
+        # 最終 #15：只有中文標點或全形字的段落、擴充 B 以上的字（客語 𠊎）
+        for words in ("「Ａ１」，。", "𠊎"):
+            errors, _, _ = self.errors_for(self.text_deck("微軟正黑體", None, words))
+            self.assertTrue(errors, words)
+
+    def test_tilde_file_name_is_not_expanded(self):
+        # 最終 #16：assets.yaml 寫「~draft.png」不能丟 RuntimeError
+        manifest = self.base / "assets.yaml"
+        manifest.write_text(yaml.safe_dump({"commercial_use": False, "images": [{"file": "~draft.png", "pages": [1], "source": "template"}]},
+                                           allow_unicode=True), encoding="utf-8")
+        errors, _, _ = check_pptx.check(self.build(stretched=False), None, manifest)
+        self.assertTrue(any("檔案不存在：~draft.png" in error for error in errors), errors)
+
+    def test_non_utf8_spec_exits_two(self):
+        # 第二輪 #13
+        spec = self.base / "big5.yaml"
+        spec.write_bytes("slides: [標題]".encode("big5"))
+        result = subprocess.run([sys.executable, str(SKILL / "scripts" / "check_pptx.py"), "--pptx",
+                                 str(self.build(stretched=False)), "--spec", str(spec)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
     def test_broken_file_reports_reopen_failure(self):
         broken = self.base / "broken.pptx"
         broken.write_bytes(b"not a zip")
         errors, _, _ = check_pptx.check(broken, None, None)
         self.assertTrue(any("無法重新開啟" in error for error in errors), errors)
+
+
+class RealFontconfigTests(unittest.TestCase):
+    """真的呼叫本機 fc-list 的部分（沒有 fc-list 時跳過）。"""
+
+    def test_installed_family_names_are_not_escaped(self):
+        # 第一輪 #6：fc-list : family 會把連字號印成 \-，名字就對不上
+        check_pptx._fc_families.cache_clear()
+        families = check_pptx.installed_families()
+        if families is None:
+            self.skipTest("本機沒有 fc-list")
+        self.assertFalse(any("\\-" in name for name in families))
+        if installed("PMingLiU-ExtB"):
+            self.assertIn("pmingliu-extb", families)
+
+
+class NoBytecodeTests(unittest.TestCase):
+    def test_scripts_do_not_write_bytecode(self):
+        # 第二輪 #17：沒設 PYTHONDONTWRITEBYTECODE 時，腳本 import deck_checks 也不能在技能資料夾留 __pycache__
+        environment = {key: value for key, value in os.environ.items() if key not in {"PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX"}}
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / "scripts"
+            copy.mkdir()
+            for script in (SKILL / "scripts").glob("*.py"):
+                (copy / script.name).write_bytes(script.read_bytes())
+            for name in ("validate_core.py", "check_pptx.py"):
+                subprocess.run([sys.executable, str(copy / name), "--help"], capture_output=True, env=environment, check=True)
+            self.assertFalse((copy / "__pycache__").exists(), list(copy.iterdir()))
 
 
 if __name__ == "__main__":
@@ -1796,6 +2589,7 @@ import ast
 import sys
 import unittest
 from pathlib import Path
+sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__
 
 SKILL = Path(__file__).resolve().parents[1]
 SKILLS = SKILL.parent
@@ -1840,9 +2634,13 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_validate_
 cat > "{{SYNC_ROOT}}/skills/soil-general-deck/tests/test_validate_core.py" <<'AGENT_LAZYPACK_SOIL_GENERAL_DECK_TESTS_TEST_VALIDATE_CORE_PY_BBBFD9E665'
 import copy
 import subprocess
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__
+os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")  # 子行程跑腳本時也一樣
 
 import yaml
 
@@ -1858,21 +2656,87 @@ def template():
     return yaml.safe_load(TEMPLATE.read_text(encoding="utf-8"))
 
 
+def filled(value):
+    """把範本的範例值（帶「【填入】」記號的）換成這份簡報的內容，模擬已經寫好的規格。"""
+    if isinstance(value, str):
+        return value.replace(deck_checks.TEMPLATE_MARKER, "本課")
+    if isinstance(value, dict):
+        return {key: filled(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [filled(item) for item in value]
+    return value
+
+
+def filled_template():
+    return filled(template())
+
+
 class TemplateTests(unittest.TestCase):
     def test_template_is_valid(self):
         errors, warnings = validate_core.validate(template())
         self.assertEqual(errors, [])
         self.assertEqual(warnings, [])
 
-    def test_template_passes_final_gate(self):
-        errors, warnings = deck_checks.check_content(template())
-        self.assertEqual((errors, warnings), ([], []))
+    def test_unfilled_template_fails_final_gate(self):
+        # 講稿的「填入…」只會跑進講者備註，渲染圖看不到，交付前要擋下
+        errors, _ = deck_checks.check_content(template())
+        self.assertTrue(any("第 1 頁的 speaker_only" in error and "填入" in error for error in errors), errors)
+        self.assertTrue(any(error.startswith("deck.title") for error in errors), errors)
+
+    def test_filled_template_passes_final_gate(self):
+        self.assertEqual(deck_checks.check_content(filled_template()), ([], []))
+
+    def test_fill_in_words_inside_real_content_pass(self):
+        # 第一輪審查 #10、第二輪 #5：正文裡的「填入」、填空題指令與常見標題都不是範本殘留
+        spec = filled_template()
+        spec["slides"][2]["visible_text"] = {"title": "換你試一次", "task": "填入下列空格", "hint": "把答案填入空格"}
+        spec["slides"][1]["visible_text"] = {"title": "差別在哪裡？"}
+        spec["slides"][1]["speaker_only"] = "說明完後請學生把結果填入學習單"
+        self.assertEqual(deck_checks.check_content(spec), ([], []))
+
+    def test_marker_left_anywhere_fails(self):
+        spec = filled_template()
+        spec["slides"][2]["visual"] = "【填入】操作或判斷情境"
+        errors, _ = deck_checks.check_content(spec)
+        self.assertTrue(any("第 3 頁的 visual" in error for error in errors), errors)
+
+    def test_long_field_left_as_the_template_sentence_fails(self):
+        # 去掉記號、句子沒改：只在 learning_task、core_point、speaker_only 這類長句欄位比對
+        spec = filled_template()
+        spec["slides"][0]["learning_task"] = "辨認為什麼需要理解這個主題"
+        errors, _ = deck_checks.check_content(spec)
+        self.assertTrue(any("第 1 頁的 learning_task" in error for error in errors), errors)
+
+    def test_template_sentences_come_from_long_fields_only(self):
+        sentences = deck_checks.template_sentences()
+        self.assertIn("辨認為什麼需要理解這個主題", sentences)
+        self.assertNotIn("為什麼值得學？", sentences)
+        self.assertFalse(any(deck_checks.TEMPLATE_MARKER in sentence for sentence in sentences))
+
+    def test_non_utf8_spec_exits_two(self):
+        # 第二輪 #13：Big5 等非 UTF-8 規格回 2，不丟 traceback
+        with tempfile.TemporaryDirectory() as folder:
+            spec = Path(folder) / "big5.yaml"
+            spec.write_bytes("slides: [標題]".encode("big5"))
+            result = subprocess.run([sys.executable, str(SKILL / "scripts" / "validate_core.py"), "--spec", str(spec)],
+                                    capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
 
     def test_cli_exit_codes(self):
-        ok = subprocess.run([sys.executable, str(SKILL / "scripts" / "validate_core.py"), "--spec", str(TEMPLATE), "--final"],
-                            capture_output=True, text=True)
+        script = str(SKILL / "scripts" / "validate_core.py")
+        plan = subprocess.run([sys.executable, script, "--spec", str(TEMPLATE)], capture_output=True, text=True)
+        self.assertEqual(plan.returncode, 0, plan.stdout + plan.stderr)
+        self.assertIn("CORE VALID", plan.stdout)
+        final = subprocess.run([sys.executable, script, "--spec", str(TEMPLATE), "--final"], capture_output=True, text=True)
+        self.assertEqual(final.returncode, 1, final.stdout)
+        self.assertIn("範本文字", final.stdout)
+        with tempfile.TemporaryDirectory() as folder:
+            spec = Path(folder) / "deck.soil.yaml"
+            spec.write_text(yaml.safe_dump(filled_template(), allow_unicode=True), encoding="utf-8")
+            ok = subprocess.run([sys.executable, script, "--spec", str(spec), "--final"], capture_output=True, text=True)
         self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
-        self.assertIn("CORE VALID", ok.stdout)
+        self.assertIn("CORE VALID（含內容核對紀錄）", ok.stdout)
 
     def test_legacy_page_list_still_accepted(self):
         errors, _ = validate_core.validate(template()["slides"])
@@ -1918,9 +2782,24 @@ class RhythmTests(unittest.TestCase):
         self.assertTrue(any("角色都是 comparison" in warning for warning in warnings), warnings)
 
 
+class TitleTests(unittest.TestCase):
+    def test_long_chinese_title_warns(self):
+        spec = template()
+        spec["slides"][0]["visible_text"] = {"title": "為什麼我們每一個人都應該學會分數加法"}
+        errors, warnings = validate_core.validate(spec)
+        self.assertEqual(errors, [])
+        self.assertTrue(any("第 1 頁標題" in warning and "超過 10 個" in warning for warning in warnings), warnings)
+
+    def test_ten_characters_and_english_titles_pass(self):
+        spec = template()
+        spec["slides"][0]["visible_text"] = {"title": "分數要先通分才能相加"}  # 剛好 10 個中文字
+        spec["slides"][1]["visible_text"] = {"title": "Why the present perfect needs a result now"}
+        self.assertEqual(validate_core.validate(spec), ([], []))
+
+
 class ContentCheckTests(unittest.TestCase):
     def spec_with_math(self):
-        spec = template()
+        spec = filled_template()
         spec["slides"][1]["visible_text"] = {"title": "通分再相加", "formula": "1/2 + 1/3 = 5/6"}
         return spec
 
@@ -1934,7 +2813,7 @@ class ContentCheckTests(unittest.TestCase):
         self.assertEqual(deck_checks.check_content(spec), ([], []))
 
     def test_single_digit_text_is_not_risky(self):
-        spec = template()
+        spec = filled_template()
         spec["slides"][0]["visible_text"] = {"title": "3 個重點"}
         self.assertEqual(deck_checks.check_content(spec), ([], []))
 
@@ -1966,7 +2845,7 @@ class ContentCheckTests(unittest.TestCase):
         self.assertEqual(deck_checks.check_content(spec)[0], [])
 
     def test_geometry_page_needs_record(self):
-        spec = template()
+        spec = filled_template()
         spec["slides"][1]["geometry"] = {"id": "fig1", "type": "triangle"}
         errors, _ = deck_checks.check_content(spec)
         self.assertTrue(any("幾何" in error for error in errors), errors)

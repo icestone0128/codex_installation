@@ -1439,7 +1439,7 @@ Read before implementing any generated video.
 - 每一段動畫是在幫觀眾看懂，還是只是裝飾？只為了好看就拿掉或減弱。
 - 用 16:9 投影或全螢幕播放時，最小的字在教室後排也看得到嗎？（Type 04 改問：照手機上的實際大小看，最小的字讀得到嗎？）
 
-（這八題改寫自 NTCU 工作坊的課堂操作卡。）
+（這八題改寫自外部教材的課堂操作卡。）
 
 ### 修改回合（第一版預覽之後，各類型都適用；預覽前就改需求時也照同一順序，從受影響的最上層改起）
 
@@ -1534,7 +1534,10 @@ python-tools-python "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/reco
   `setInterval`、`requestAnimationFrame`、`Date`、`performance` 只在腳本推進時
   前進；每一格推進 1000/fps 毫秒，把所有 CSS／Web Animations 暫停並設到該格
   時間，再截一張 PNG，最後由 ffmpeg 編成 H.264＋`yuv420p`＋`+faststart`。
-  有 `--audio` 時轉 AAC 並加 `-shortest`。同一頁錄兩次，解碼畫面與 MP4 檔案
+  有 `--audio` 時轉 AAC，片長以錄到的格數為準：音訊比較短就在後面補靜音（同上游先把每頁
+  旁白 `apad` 到頁長再接），比較長就截掉（2026-12-21 起；以前用 `-shortest`，旁白比錄影短時
+  整支片被剪到旁白結束，下面「再加約 1 秒」的尾巴與最後停格都會不見）。音訊比錄影長時，錄影前就印 `[WARN]`
+  說後面幾秒會被截掉；`--audio` 給的檔沒有音軌、或 `--duration`×`--fps` 不到 1 格，錄影前就停下說明。同一頁錄兩次，解碼畫面與 MP4 檔案
   都逐位元相同（測試：`python-tools-python -m unittest discover -s tests`）。
 - 載入時就有的動畫從第 0 格起算；計時器中途觸發的動畫從第一次被看到的那一格
   起算，最多晚一格。頁面自己暫停的動畫不接管。Chromium 以
@@ -1632,8 +1635,12 @@ python-tools-python "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/reco
 
 ## HyperFrames Rendering
 
-- Run `npx --yes hyperframes@latest lint`, then `check` before render
-  (`validate` and `inspect` are deprecated aliases of `check`). Record the
+- 本技能各檔寫成 `npx hyperframes <指令>` 的地方（風格檔裡的 `remove-background`、
+  `check --safe-zone` 也算），一律照共用 `hyperframes` 技能〈Running the CLI（本機）〉
+  經它的 launcher 跑：`node "{{SYNC_ROOT}}/skills/hyperframes/scripts/plugin-cli.mjs" <指令>`。
+  不在專案資料夾直接打 `npx --yes hyperframes@latest`：專案自己的 `package.json`
+  或 `.npmrc` 會換掉 CLI 版本，`--yes` 也會在沒問過的情況下下載新版。
+- 算圖前先 `lint` 再 `check`（`validate`、`inspect` 是 `check` 的舊名）。Record the
   version the render log prints. If media loads from Google Drive or a slow local folder, use
   longer timeouts such as `--timeout 30000`.
 - If headless Chrome fails inside the Codex sandbox but `hyperframes browser
@@ -2656,9 +2663,10 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/source-adaptati
 Source repository: `mathruffian-dot/claude-video-specs` (MIT). The three video
 types, the SCRIPT/DESIGN approval gates and the gotchas below match that repo.
 
-Snapshot checked: commit `3bcb03f` at first adaptation (recorded without the repo
-name; a shallow clone on 2026-11-28 could not confirm which repo it belongs to).
-Last compared: `1584c7a` on 2026-11-28.
+Snapshot checked: commit `3bcb03f` at first adaptation. A full clone on
+2026-12-21 confirmed it is this repo's own commit (2026-05-28, "v0.5.0", the
+detailed GOTCHAS rewrite), four commits before `1584c7a`.
+Last compared: `1584c7a` on 2026-12-21 (scheduled deep audit; same commit as 2026-11-28).
 
 This shared Codex／Claude／AntiGravity skill keeps the useful production ideas:
 
@@ -2688,8 +2696,8 @@ Excluded:
 
 2026-11-28 補齊（以自己的話改寫）：開工訪談加「素材有沒有個資或授權受限的
 東西」與「只要預覽還是要 MP4」兩問；Verification 加個資與肖像授權檢查，沒有授權
-就改用場景、手部畫面或去識別化，必要時接 `deid` 或 `data-review-bridge`；NTCU
-工作坊課堂操作卡的腳本與視覺審查題改寫進 `gotchas.md`〈Approval Gates〉。
+就改用場景、手部畫面或去識別化，必要時接 `deid` 或 `data-review-bridge`；外部
+教材課堂操作卡的腳本與視覺審查題改寫進 `gotchas.md`〈Approval Gates〉。
 
 2026-11-28 第二次補齊（對照 `claude-video-specs` `1584c7a`，以自己的話改寫）：
 三類影片的預設數值與旁白文案規則收進 `type-defaults.md`，每支片的
@@ -2701,6 +2709,13 @@ Excluded:
 多一節記這兩張清單，交付前逐項核對（`type-defaults.md`〈必講與禁出〉）。
 
 2026-12-14 晚上（Arry 指示修完當天所有問題）：`long-style-a1-screen-talk.md` 的字幕步驟補一列「字幕對片檢查」，用 `video-processing-automation/scripts/validate_srt.py --raw … --clean … --video <剪好的片>` 確認字幕配的是去停頓後的那支，擋下拿原片逐字稿配剪好的片；交片前檢查同步加一句。同一晚再掃全部 references，`long-style-a2-live-talk.md`、`long-style-c-card-pip.md`（另註明片頭接精華快剪時要對接好之後的成片）、`style-a-fast-cut.md` 照同一種寫法補上，Type 04〈真人出鏡版〉（短片與 Type 05 真人版共用）的轉字幕也寫明剪之前的逐字稿只拿來挑句子、要交的字幕對剪好的片重轉再驗證。風格 B、D 與知識型 D 的字幕從講稿切段、配的是合成旁白，沒有剪真人片這一步，不適用。片頭接東西的兩處（C 的本集精華快剪、Type 04 對談片的開場金句）改成「接片頭 → `shift_srt.py` 把正片字幕整段往後移片頭長度 → `validate_srt.py --intro <片頭秒數>` 再驗 → `--prepend` 併入片頭自己的字幕 → 不帶 `--intro` 再驗一次，交付那份」。本技能的 `SKILL.md` 沒有版本欄位，照既有慣例只在這裡記日期。
+
+2026-12-21 排程深度核對（對 `1584c7a` 全部檔案重新清點，以自己的話改寫）：
+Type 02 在 `SCRIPT.md` 開頭先寫 SOIL 引擎一到三的三份產出，指向
+`soil-general-deck/references/soil-engines.md`，跟著 SCRIPT 一起送審，不每顆引擎
+各停一次；Type 01 補素材先後（實拍、補生成圖並調成同一色調、最後才純色大字卡）；
+`gotchas.md` 的 HyperFrames 指令一律經共用 launcher。刻意不照收（本輪記錄）：
+Type 03 字幕加 emoji。同日兩輪獨立審查後：`record_html.py` 音訊比錄影長時在錄影前警告、沒有音軌或不到 1 格時錄影前就停下。
 
 ## Relationship To Video Processing Automation
 
@@ -3050,7 +3065,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 寫 `SCRIPT.md` 與 `DESIGN.md` 時從這裡起手，不必每支片從零決定風格。
 
 - **可以覆寫**：每支片的 `DESIGN.md` 開一節「與類型預設不同的地方」，逐條寫改了哪一項、改成什麼、為什麼。沒寫到的項目照這份。使用者明講的要求永遠優先。
-- **出處**：數值與規則改寫自 `mathruffian-dot/claude-video-specs` 的三份類型規範（MIT；2026-11-28 對照 `1584c7a`），以自己的話重新整理。
+- **出處**：數值與規則改寫自 `mathruffian-dot/claude-video-specs` 的三份類型規範（MIT；2026-11-28 對照 `1584c7a`，2026-12-21 排程深度核對再對一次同一版），以自己的話重新整理。
 - **Type 04 出處**：改寫自外部教材的廣告短片提示詞，以及同一份直播教材裡兩個剪輯案例的做法與踩坑（2026-12-06），只取策略、關卡、界線與修改方式；畫面規則改指向 HyperFrames 既有的 `types/launch.md`、`types/vertical.md`。〈畫面〉〈片尾〉裡的字幕樣式、數字對比、比喻物件與畫出動作的 CTA，另外參考一個 AI 教學短影音頻道的實際成片（2026-12-06 下載六支逐格量測：字幕時間碼、畫面變化、響度與低頻；只取通用做法，不取角色與品牌識別）。〈真人出鏡版〉與風格 A（`style-a-fast-cut.md`）另外量測同一位創作者的五支真人短片（2026-12-06 逐格量剪接、語速、響度與字幕的位置、大小、底框、顏色和進場；字型只比對字形特徵，改用免費的 Noto Sans TC）。風格 C（`style-c-fast-cut.md`）量自另一位知識型創作者的五支真人短片（2026-12-06 逐格量測，作法同上）。
 - **Type 05 出處**：量自四位創作者自己 YouTube 頻道的橫式講者片 17 支（2026-12-08～09，1080p 原片；每支抽開頭 180 秒、中段 180 秒、結尾 120 秒逐格量剪點、人臉版面、燒錄字幕，整支量響度與章節，抽段分人聲與伴奏量配樂，本機逐字稿量語速；另分析 12 支的上傳字幕檔），只取通用做法，不取名字、標誌、口號與內容。流程與關卡沿用 Type 04。
 - **刻意沒照收**：TTS 引擎、語速與音調參數（旁白一律走 `voice-reply --use narration`，順序見 `knowledge/聲音生成路由.md`）；配樂在旁白下壓低的比例（照 `gotchas.md`〈Narration, Real Recordings And Music〉的本機偏好）；Unsplash 直連（理由見 `video-types.md`）。
@@ -3133,6 +3148,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 色溫跟著情緒走：開場偏冷、高潮偏暖、收尾回到中性，不要整支片同一個色溫。
 - 字型：字卡用襯線粗體（Noto Serif TC，700–900，約 48–92 px）；字幕用 Noto Sans TC 400；章節編號用細的等寬字（`fetch_fonts.py` 會放 DM Mono）。用 `code-animation-video/scripts/fetch_fonts.py <草稿資料夾> --noto` 把字型放進 `assets/fonts/`。
 - 鏡頭：每張照片慢慢推近，從 1.00 線性放大到 1.06–1.08，這一拍做完為止。推的方向跟著情緒：出發的畫面往右、低潮往下沉、終點或有光的畫面往光源。不用快速縮放、旋轉或 3D 翻轉。
+- 素材先後：活動當天拍的照片優先；缺某個鏡頭時才補生成圖（缺口要先讓使用者同意，見 `video-types.md`〈Type 01〉），和實拍混在一起時把色調、亮度調到跟相鄰的實拍一致，交付說明列出哪幾張是生成的；兩樣都沒有時，最後才用純色底加一句大字卡撐那一拍。
 
 ### 字卡
 
@@ -3161,6 +3177,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 ### 結構
 
+- 動手寫旁白與分頁之前，先照 `soil-general-deck/references/soil-engines.md` 的引擎一到三寫好三份：概念定位稿（總概念、三個子概念、三個常見誤解、看完要帶走的一句話、最少要講的事實、哪些放畫面哪些交給旁白）、脈絡定位稿（下一條的三段）、頁面架構表（每頁的時間、標題、頁面角色、唯一主重點、動畫，關鍵動畫打 ★）。三份放在 `SCRIPT.md` 開頭，跟著 SCRIPT 一起送審（上游每顆引擎各停一次；本技能併成 SCRIPT 這一關，不另外多停）。頁面寫完再用同一份檔案引擎四的六個認知詞逐頁檢查一次。
 - 時間照 SOIL 的三段分：引起動機 15–20%、維持注意 60–70%、喚起行動 15–20%。
 - 每頁只有一個主重點；同一種頁面角色（例如「定義」「例題」「迷思」）最多佔全片四分之一。
 - 每支片安排二到三個關鍵動畫：把數學結構一步步建起來（因數樹、文氏圖、坐標系）、把各觀念連成知識地圖、把算式一步一步拆開。
@@ -3247,6 +3264,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 結尾可以加一句預告（「下次聊⋯」），不是必要。
 - 字幕整句出現，不逐字高亮、不在字幕裡換色；要強調的詞放到畫面上的大字或圖解，亮黃只用在本節開頭列的那幾處。
 - 另交上傳用字幕檔（SRT），文字和燒錄字幕同一份。
+- 字幕不加 emoji（上游說可以加來強化；本技能不收：上傳的 SRT 要和燒錄字幕同一份，emoji 在播放器與字型裡又常變方框）。要提示重點，放在畫面的大字或圖解上。
 
 ### 聲音
 
@@ -3967,7 +3985,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/record_html.py" <<
    只在腳本推進時才前進；
 2. 每一格把假時鐘推進 1000/fps 毫秒，再把所有 CSS／Web Animations 暫停並設到
    對應時間，截一張 PNG；
-3. ffmpeg 把整串 PNG 編成 H.264＋yuv420p（+faststart），可選擇接上音訊（AAC）。
+3. ffmpeg 把整串 PNG 編成 H.264＋yuv420p（+faststart），可選擇接上音訊（AAC；片長以錄影為準，音訊短就補靜音）。
 
 用共用 runtime 執行：python-tools-python record_html.py page.html --duration 12 --out out.mp4
 只用標準函式庫、playwright 與 ffmpeg；瀏覽器缺少時只提示安裝指令，不自動下載。
@@ -4082,7 +4100,35 @@ def capture_frames(url: str, args: argparse.Namespace, frames_dir: Path) -> int:
     return len(times)
 
 
-def encode(frames_dir: Path, args: argparse.Namespace, ffmpeg: str) -> None:
+def audio_seconds(path: Path) -> float | None:
+    """音訊檔第一條音軌的長度（秒）；沒有 ffprobe、讀不到或沒有音軌時回傳 None。"""
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        return None
+    result = subprocess.run([ffprobe, "-v", "error", "-select_streams", "a:0", "-show_entries",
+                             "stream=duration:format=duration", "-of", "default=nw=1:nk=1", str(path)],
+                            capture_output=True, text=True)
+    for line in result.stdout.split():
+        try:
+            return float(line)
+        except ValueError:
+            continue
+    return None
+
+
+def has_audio_track(path: Path) -> bool | None:
+    """有沒有音軌；沒有 ffprobe 時回傳 None（不擋，交給 ffmpeg）。"""
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        return None
+    result = subprocess.run([ffprobe, "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
+                             "-of", "csv=p=0", str(path)], capture_output=True, text=True)
+    return bool(result.stdout.strip())
+
+
+def encode(frames_dir: Path, args: argparse.Namespace, ffmpeg: str, frames: int | None = None) -> None:
+    if frames is None:
+        frames = len(list(frames_dir.glob("frame_*.png")))
     command = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
                "-framerate", str(args.fps), "-i", str(frames_dir / "frame_%06d.png")]
     if args.audio:
@@ -4092,9 +4138,14 @@ def encode(frames_dir: Path, args: argparse.Namespace, ffmpeg: str) -> None:
     if args.audio:
         # 一律轉成雙聲道：ffmpeg 9.1 內建的 aac 編碼器遇到單聲道＋192k 會卡住不結束
         # （2026-12-11 實測，TTS 旁白多半是單聲道）；雙聲道 1 秒就編完。
-        command += ["-ac", "2", "-c:a", "aac", "-b:a", "192k", "-shortest"]
+        # 影片長度以錄下的格數為準：音訊比較短就在後面補靜音（上游先把每頁旁白 apad 到頁長再接），
+        # 比較長就截掉。以前用 -shortest，旁白比錄影短時整支片被剪到旁白結束，
+        # 「錄影秒數＝旁白總長再加約 1 秒」留的尾巴與最後停格都會不見。
+        command += ["-ac", "2", "-c:a", "aac", "-b:a", "192k", "-af", "apad", "-t", f"{frames / args.fps:.6f}"]
     command += ["-movflags", "+faststart", str(args.out)]
-    subprocess.run(command, check=True)
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != 0:
+        sys.exit(f"[STOP] ffmpeg 編碼失敗（結束碼 {result.returncode}）：{result.stderr.strip()[-600:]}")
 
 
 def main() -> int:
@@ -4106,7 +4157,8 @@ def main() -> int:
     parser.add_argument("--fps", type=int, default=30)
     parser.add_argument("--width", type=int, default=1920)
     parser.add_argument("--height", type=int, default=1080)
-    parser.add_argument("--audio", type=Path, help="選用：接上的音訊檔，轉 AAC 並以較短者為準")
+    parser.add_argument("--audio", type=Path,
+                        help="選用：接上的音訊檔，轉 AAC；片長以錄影為準，音訊較短時補靜音、較長時截掉")
     parser.add_argument("--wait-selector", help="選用：開始錄之前等這個 CSS selector 出現")
     parser.add_argument("--crf", type=int, default=18, help="libx264 畫質，數字越小越清楚（預設 18）")
     parser.add_argument("--timeout", type=int, default=60, help="載入與等待 selector 的秒數上限")
@@ -4114,10 +4166,20 @@ def main() -> int:
 
     if args.duration <= 0 or args.fps <= 0:
         parser.error("--duration 與 --fps 必須大於 0")
+    if not frame_times(args.duration, args.fps):
+        parser.error(f"--duration {args.duration:g} × --fps {args.fps} 不到 1 格，請加長 --duration")
     if args.width % 2 or args.height % 2:
         parser.error("yuv420p 需要偶數寬高，請調整 --width／--height")
     if args.audio and not args.audio.is_file():
         parser.error(f"找不到音訊檔：{args.audio}")
+    if args.audio and has_audio_track(args.audio) is False:  # 在花時間錄影之前就擋下
+        parser.error(f"--audio 給的檔案沒有音軌：{args.audio}")
+    if args.audio:  # 錄影前就提醒（第二輪審查建議）：錄完才說，已經白等一輪
+        recorded = len(frame_times(args.duration, args.fps)) / args.fps
+        length = audio_seconds(args.audio)
+        if length is not None and length > recorded + 0.05:
+            print(f"[WARN] 音訊 {length:.2f} 秒比錄影 {recorded:.2f} 秒長，後面 {length - recorded:.2f} 秒會被截掉；"
+                  "要整段旁白就把 --duration 加長", flush=True)
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         sys.exit("[STOP] 找不到 ffmpeg；請先安裝（macOS：brew install ffmpeg-full）。")
@@ -4127,7 +4189,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="record_html_") as temp:
         frames_dir = Path(temp)
         count = capture_frames(url, args, frames_dir)
-        encode(frames_dir, args, ffmpeg)
+        encode(frames_dir, args, ffmpeg, count)
     print(f"[OK] {args.out}（{count} 格，{args.fps} fps，{args.width}x{args.height}）")
     return 0
 
@@ -4287,7 +4349,7 @@ class RecordHtmlTest(unittest.TestCase):
         self.assertEqual(stream["codec_name"], "h264")
         self.assertEqual(stream["pix_fmt"], "yuv420p")
         self.assertEqual((stream["width"], stream["height"]), (WIDTH, HEIGHT))
-        self.assertLessEqual(abs(int(stream["nb_read_frames"]) - FPS), 1)
+        self.assertEqual(int(stream["nb_read_frames"]), FPS)  # exactly duration × fps frames (review 12-21)
 
     def test_first_and_last_frames_differ(self) -> None:
         from PIL import Image, ImageChops
@@ -4318,6 +4380,130 @@ class RecordHtmlTest(unittest.TestCase):
         second = self.root / "b.mp4"
         record(self.html, second)
         self.assertEqual(framemd5(self.video), framemd5(second), "兩次錄製的解碼畫面不一致")
+
+
+
+def media_seconds(video: Path, stream: str) -> float:
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", stream, "-show_entries", "stream=duration",
+         "-of", "default=nw=1:nk=1", str(video)], check=True, capture_output=True, text=True)
+    return float(probe.stdout.strip())
+
+
+@unittest.skipIf(SKIP_REASON is not None, SKIP_REASON or "")
+class RecordHtmlAudioLengthTest(unittest.TestCase):
+    """2026-12-21：片長以錄影為準。旁白比錄影短時以前被 -shortest 剪到旁白結束，尾巴與停格不見。"""
+
+    def run_with_audio(self, seconds: float) -> Path:
+        root = Path(self.temp.name)
+        html = root / "page.html"
+        html.write_text(PAGE, encoding="utf-8")
+        audio = root / f"tone_{seconds}.wav"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                        f"sine=frequency=440:duration={seconds}", "-ac", "1", str(audio)], check=True)
+        out = root / f"with_audio_{seconds}.mp4"
+        subprocess.run([sys.executable, str(SCRIPT), str(html), "--out", str(out), "--duration", "1",
+                        "--fps", str(FPS), "--width", str(WIDTH), "--height", str(HEIGHT), "--audio", str(audio)],
+                       check=True, capture_output=True, text=True)
+        return out
+
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory(prefix="test_record_audio_")
+        self.addCleanup(self.temp.cleanup)
+
+    def test_short_narration_is_padded_not_the_video_cut(self) -> None:
+        out = self.run_with_audio(0.3)
+        self.assertAlmostEqual(media_seconds(out, "v:0"), 1.0, delta=0.11)
+        self.assertGreaterEqual(media_seconds(out, "a:0"), 0.9)
+
+    def test_long_audio_is_cut_at_the_recording(self) -> None:
+        out = self.run_with_audio(2.0)
+        self.assertAlmostEqual(media_seconds(out, "v:0"), 1.0, delta=0.11)
+        self.assertLessEqual(media_seconds(out, "a:0"), 1.1)
+
+
+
+NEEDS_FFMPEG = "缺少 ffmpeg／ffprobe" if not (shutil.which("ffmpeg") and shutil.which("ffprobe")) else None
+
+
+def load_record_html():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("record_html_under_test", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@unittest.skipIf(NEEDS_FFMPEG is not None, NEEDS_FFMPEG or "")
+class RecordHtmlWithoutBrowserTest(unittest.TestCase):
+    """Review 2026-12-21 (#12, #15 and two suggestions): checks that need ffmpeg but no Chromium."""
+
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory(prefix="test_record_nobrowser_")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.html = self.root / "page.html"
+        self.html.write_text(PAGE, encoding="utf-8")
+
+    def tone(self, seconds: float) -> Path:
+        audio = self.root / f"tone_{seconds}.wav"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                        f"sine=frequency=440:duration={seconds}", "-ac", "1", str(audio)], check=True)
+        return audio
+
+    def frames(self, count: int) -> Path:
+        folder = self.root / "frames"
+        folder.mkdir()
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                        f"color=c=red:s={WIDTH}x{HEIGHT}:r={FPS}", "-frames:v", str(count),
+                        str(folder / "frame_%06d.png")], check=True)
+        return folder
+
+    def encode(self, audio: Path):
+        import argparse
+        import contextlib
+        import io
+        module = load_record_html()
+        out = self.root / "out.mp4"
+        args = argparse.Namespace(fps=FPS, crf=18, audio=audio, out=out)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            module.encode(self.frames(FPS), args, shutil.which("ffmpeg"), FPS)
+        return out, buf.getvalue()
+
+    def test_short_narration_is_padded_without_a_browser(self) -> None:  # review #15
+        out, _ = self.encode(self.tone(0.3))
+        self.assertAlmostEqual(media_seconds(out, "v:0"), 1.0, delta=0.11)
+        self.assertGreaterEqual(media_seconds(out, "a:0"), 0.9)
+
+    def test_longer_narration_is_cut(self) -> None:  # suggestion: still cut at the recording's length
+        out, _ = self.encode(self.tone(2.0))
+        self.assertLessEqual(media_seconds(out, "a:0"), 1.1)
+
+    def run_script(self, *extra: str) -> subprocess.CompletedProcess:
+        # second review (#12): a page that does not exist, so a check that only runs after the recording (or only
+        # without Playwright) cannot pass here: the run must stop on the argument before it looks for the page
+        return subprocess.run([sys.executable, str(SCRIPT), str(self.root / "no-such-page.html"),
+                               "--out", str(self.root / "x.mp4"), *extra], capture_output=True, text=True)
+
+    def test_longer_narration_is_reported_before_recording(self) -> None:  # second review suggestion
+        result = self.run_script("--duration", "1", "--audio", str(self.tone(2.0)))
+        self.assertIn("WARN", result.stdout)
+        self.assertIn("找不到 HTML", result.stdout + result.stderr)  # the warning came before the page was even opened
+
+    def test_fewer_than_one_frame_is_refused_with_a_message(self) -> None:  # review #12
+        result = self.run_script("--duration", "0.01", "--fps", "30")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_audio_without_a_sound_track_is_refused_before_recording(self) -> None:  # review #12
+        silent = self.root / "picture_only.mp4"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=64x64:r=5",
+                        "-t", "1", "-pix_fmt", "yuv420p", str(silent)], check=True)
+        result = self.run_script("--duration", "1", "--audio", str(silent))
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("音軌", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
 
 
 if __name__ == "__main__":

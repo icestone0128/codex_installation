@@ -175,8 +175,9 @@ editable PPTX, and HTML-only choices stay in the HTML spec. The shared vocabular
   libraries, wordcloud2.js, Firebase browser SDK, and fonts only when the user
   accepts external network dependencies; set `deck.portability` to match:
   `single_file` (the default) requires every script, style, font and image to be
-  embedded, so `verify_html.py` rejects CDN links; any other value, such as
-  `online`, allows CDN and relative resources.
+  embedded, so `verify_html.py` rejects CDN links; `online` allows CDN and
+  relative resources. No other value is accepted, and `--strict-offline`
+  rejects every resource that is not `data:` or `#`, whatever the portability.
 - Embed images as `data:image/...;base64,...`; do not rely on relative image
   paths unless the user explicitly asks for a folder-based Reveal.js project.
 - Every visual image (background, illustration, card, cover, section visual,
@@ -238,7 +239,7 @@ editable PPTX, and HTML-only choices stay in the HTML spec. The shared vocabular
 
    ```bash
    python3 scripts/validate_interactive_spec.py --spec spec.yaml --final
-   python3 scripts/verify_html.py --html deck.html --spec spec.yaml --strict-offline --assets assets.yaml
+   python3 scripts/verify_html.py --html deck.html --spec spec.yaml --strict-offline --assets assets.yaml --final
    ```
 
 10. Browser acceptance at desktop and narrow sizes, per
@@ -249,7 +250,8 @@ user's confirmation; save the result as a new file, never over the original.
 
 ## Design Rules
 
-- Follow the SOIL rhythm: 引起動機 -> 維持注意 -> 喚起行動; one core message per slide.
+- Follow the SOIL rhythm: 引起動機 -> 維持注意 -> 喚起行動; one core message
+  and at most three main elements per slide.
 - Every 3-5 slides, stop the audience with a question, prediction or judgment
   task; it can be plain text and does not have to be an interaction.
 - Page titles no more than 10 Chinese characters when possible, ideally a
@@ -281,8 +283,9 @@ user's confirmation; save the result as a new file, never over the original.
 ## Acceptance Criteria
 
 - `validate_interactive_spec.py --final` prints `SPEC VALID（含內容核對紀錄）`.
-- `verify_html.py --strict-offline --assets` prints `STATIC VALID` (or the
-  deck is declared `online` and the report says so); WARN lines are handled.
+- `verify_html.py --strict-offline --assets --final` prints `STATIC VALID`
+  (or the deck is declared `online` and the report says so); WARN lines are
+  handled (layout runs, long titles, `innerHTML`-style writes).
 - Browser acceptance done, or the report says 「靜態檢查完成，操作驗收待補」.
 - Report: path, page count, how to present, browser results, external
   dependencies, content checks split into verified and unverifiable, the
@@ -294,6 +297,10 @@ user's confirmation; save the result as a new file, never over the original.
 - `onclick` on `div`, `article` or `th` looks fine with a mouse but cannot be
   reached by keyboard; `verify_html.py` now fails it even on `interaction: none` pages.
 - A CDN `<script>` or Google Fonts link fails `single_file`; embed or declare `online`.
+- Starter text left in place ("請在這裡放…", the title 「互動簡報起始檔」) passes
+  structure checks; only `verify_html.py --final` stops it.
+- Audience input (word cloud, poll) written with `innerHTML` runs as HTML on every
+  viewer's screen; use `textContent` (`references/firebase-interactions.md`).
 - Re-encoding images to JPEG loses transparency and animation; embed original bytes.
 - Old `semantic_structure` words (comparison, process, case, summary) and custom
   layout ids fail validation; see `references/soil-deck-core.md`.
@@ -363,10 +370,11 @@ AGENT_LAZYPACK_SOIL_HTML_DECK_ASSETS_ASSETS_TEMPLATE_YAML_3873646E7C
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/assets/interactive-spec-template.yaml")"
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/assets/interactive-spec-template.yaml" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_ASSETS_INTERACTIVE_SPEC_TEMPLATE_YAML_586434F9E0'
 # 複製成專案的 spec.yaml 再填。版型與頁面結構只能用 references/soil-deck-core.md 的共用清單。
+# 開頭是「【填入】」的值都是範例，要整句換掉；--final 看到這個記號（或 learning_task、core_point、speaker_only 和範本原句一字不差）會報錯。
 deck:
-  title: "互動簡報主題"
+  title: "【填入】互動簡報主題"
   slide_count: 3
-  portability: single_file  # or online: allows CDN scripts and relative resources
+  portability: single_file  # 只收 single_file 或 online（online 才能用 CDN 與相對路徑資源）
 schema_version: soil_interactive_deck_v1
 canvas:
   target_ratio: "16:9"
@@ -385,42 +393,42 @@ slides:
   - page: 1
     soil_phase: hook
     role: question
-    learning_task: "理解要解決的問題"
-    core_point: "一個核心問題"
+    learning_task: "【填入】學生在這頁要完成的事"
+    core_point: "【填入】一個核心問題"
     semantic_structure: focus
     layout: {id: question_focus}
-    visible_text: {title: "為什麼值得學？"}
-    speaker_only: "開場提問與預期反應"
+    visible_text: {title: "【填入】為什麼值得學？"}
+    speaker_only: "【填入】開場提問與預期反應"
     visual: {mode: native}
     interaction: {type: none}
     accessibility: {touch: true, reduced_motion: true, keyboard: true}
   - page: 2
     soil_phase: attention
     role: data
-    learning_task: "觀察輸入與結果的關係"
-    core_point: "改變條件會改變結果"
+    learning_task: "【填入】要觀察的輸入與結果關係"
+    core_point: "【填入】改變條件後看到的結果"
     semantic_structure: data
     layout: {id: data_focus, variant: slider_with_summary}
-    visible_text: {title: "調整並觀察"}
-    speaker_only: "先預測，再操作與說明"
+    visible_text: {title: "【填入】調整並觀察"}
+    speaker_only: "【填入】先預測、再操作與說明的講法"
     visual: {mode: native}
     interaction:
       type: slider
-      goal: "比較三個設定的結果"
+      goal: "【填入】這個互動要幫學生看出什麼"
       trigger: input
-      initial_state: "中間值"
-      states: ["低設定", "中設定", "高設定", "重設回中間值"]
-      fallback: "低、中、高設定與結果同時列出"
+      initial_state: "【填入】中間值"
+      states: ["【填入】低設定", "【填入】中設定", "【填入】高設定", "【填入】重設回中間值"]
+      fallback: "【填入】不能操作時的靜態對照"
     accessibility: {touch: true, reduced_motion: true, keyboard: true}
   - page: 3
     soil_phase: action
     role: practice
-    learning_task: "將概念用在一個新情境"
-    core_point: "做出下一個判斷"
+    learning_task: "【填入】要遷移應用的新情境"
+    core_point: "【填入】下一個判斷"
     semantic_structure: synthesis
     layout: {id: action_next_step}
-    visible_text: {title: "換你判斷"}
-    speaker_only: "收束與下一步"
+    visible_text: {title: "【填入】換你判斷"}
+    speaker_only: "【填入】收束與下一步"
     visual: {mode: native}
     interaction: {type: none}
     accessibility: {touch: true, reduced_motion: true, keyboard: true}
@@ -823,8 +831,9 @@ Section:
   <h2>你第一個想到的是什麼？</h2>
   <div class="wordcloud-layout">
     <div class="wordcloud-controls">
+      <label for="wc-input">你的關鍵詞</label>
       <input id="wc-input" type="text" maxlength="20" placeholder="輸入關鍵詞">
-      <button id="wc-btn">送出</button>
+      <button type="button" id="wc-btn">送出</button>
       <div>總提交：<span id="wc-total">0</span></div>
       <div>不同關鍵詞：<span id="wc-unique">0</span></div>
       <div id="wc-list"></div>
@@ -867,7 +876,17 @@ onSnapshot(query(wordsRef, orderBy("created_at", "asc")), snap => {
   wcData = Object.entries(counts).sort((a,b) => b[1] - a[1]);
   document.getElementById("wc-total").textContent = String(words.length);
   document.getElementById("wc-unique").textContent = String(wcData.length);
-  document.getElementById("wc-list").innerHTML = wcData.slice(0, 12).map(([w,c]) => `<div><span>${w}</span><b>${c}</b></div>`).join("");
+  // 觀眾送來的字只用 textContent 放進頁面，不拼成 HTML 字串（會被當成 HTML 與程式執行）。
+  const list = document.getElementById("wc-list");
+  list.replaceChildren(...wcData.slice(0, 12).map(([w, c]) => {
+    const row = document.createElement("div");
+    const label = document.createElement("span");
+    const count = document.createElement("b");
+    label.textContent = w;
+    count.textContent = String(c);
+    row.append(label, count);
+    return row;
+  }));
   drawWordCloud();
 });
 
@@ -930,8 +949,16 @@ let myVote = null;
 const container = document.getElementById("poll-options");
 options.forEach(opt => {
   const btn = document.createElement("button");
+  btn.type = "button";
   btn.id = `poll-btn-${opt.id}`;
-  btn.innerHTML = `<span>${opt.label}</span><span id="poll-bar-${opt.id}"></span><b id="poll-pct-${opt.id}">0%</b>`;
+  const label = document.createElement("span");
+  const bar = document.createElement("span");
+  const pct = document.createElement("b");
+  label.textContent = opt.label;
+  bar.id = `poll-bar-${opt.id}`;
+  pct.id = `poll-pct-${opt.id}`;
+  pct.textContent = "0%";
+  btn.append(label, bar, pct);
   btn.addEventListener("click", () => vote(opt.id));
   container.appendChild(btn);
 });
@@ -959,7 +986,13 @@ onSnapshot(pollRef, snap => {
 
 ## Safety Notes
 
-- Firestore rules must match the classroom use case.
+- 觀眾或學生送出的文字（文字雲、投票、留言）一律用 `textContent` 或
+  `createElement` 放進頁面，不用 `innerHTML`、`insertAdjacentHTML` 拼字串：
+  設定檔是公開的，任何人都能繞過輸入框直接寫一段 HTML 或程式進資料庫，
+  頁面一顯示就會在每台看簡報的電腦上執行。`verify_html.py` 看到這類寫法會印 WARN。
+- Firestore rules must match the classroom use case: 只允許新增，限制欄位
+  （例如文字雲只收一個不超過 20 字的 `word` 字串與伺服器時間），不允許刪改
+  別人的資料；`maxlength` 只擋得住正常使用的人。
 - For public decks, assume the browser config is visible to viewers. Protect the
   project with Firestore rules and collection-level boundaries, not by hiding
   client-side config.
@@ -979,7 +1012,9 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/html-patterns.md" <<'AGENT
 - 10–12 頁，一頁一個全視窗段落，不做長捲動頁（窄螢幕時目前頁可以垂直捲動）。
 - 每頁 `<section class="slide" data-slide="N" data-section="引起動機|維持注意|喚起行動" data-interaction="…">`。
 - 內容是真的 HTML 文字與元素；圖片是視覺素材，不是整份簡報（刻意的封面與結尾滿版頁除外）。
-- 頁型照 SOIL 節奏變化，同一版型不連續超過兩頁。
+- 頁型照 SOIL 節奏變化，同一版型不連續超過兩頁（`validate_interactive_spec.py` 會印 WARN）。
+- 一頁一個主張、最多三個主要元素（例如一張圖、一組卡片、一句結論）；更多就拆頁或分步出現。
+- 用留白、對齊與大小排出閱讀順序，不靠疊陰影、外框這類裝飾。
 
 ## 風格
 
@@ -1090,6 +1125,8 @@ starter 會監聽 `hashchange`，所以 `href="#slide-5"` 就能換頁並保留�
 - 能點的元素都是 `<button>` 或 `<a href>`；排序真的改變表格列。
 - 圖表只在該頁出現時才初始化；決策選項是即時 HTML，不是燒在圖裡。
 - 不依賴瀏覽器由 id 自動產生的全域變數，DOM 參照都明確用 `getElementById`／`querySelector` 取得。
+- 文字用 `textContent` 或 `createElement` 放進頁面，不用 `innerHTML` 拼字串；觀眾或學生輸入的內容（投票、文字雲）尤其不行（`verify_html.py` 會印 WARN）。
+- 講者備註補充口頭要講的，不重複畫面上的字。
 AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_HTML_PATTERNS_MD_627EF3EE29
 
 # soil-html-deck/references/html-slide-builder-adapter.md
@@ -1262,7 +1299,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/references/interaction-
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/interaction-router.md" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_REFERENCES_INTERACTION_ROUTER_MD_5A21B46551'
 # 從理解任務選互動
 
-先問操作能讓學生看出什麼；沒有額外理解收益就選 `none`，不湊互動數量。數量的共同說法：8–12 頁的簡報建議 2–4 個有教學目的的互動，`interaction_policy.minimum` 依教材設定（純講述的內容可以是 0 或 1）。每頁只留一個主要操作。
+先問操作能讓學生看出什麼；沒有額外理解收益就選 `none`，不湊互動數量，也不放只是好看的計數器或動態。數量的共同說法：8–12 頁的簡報建議 2–4 個有教學目的的互動，`interaction_policy.minimum` 依教材設定（純講述的內容可以是 0 或 1）。每頁只留一個主要操作。
 
 | 頁面結構 | 可用互動 | 驗收焦點 |
 |---|---|---|
@@ -1270,10 +1307,12 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/interaction-router.md" <<'
 | contrast（對照） | toggle_compare、sortable_table、reveal | 比較條件固定，排序能以鍵盤操作。 |
 | sequence（步驟） | stepper、reveal | 目前步驟、前後關係與重設明確。 |
 | classification（分類） | filter_cards、tabs | 選取狀態與結果數可讀。 |
-| causality、hierarchy（因果、層級） | reveal、decision_tree、tabs、hotspot | 導向的解釋完整，點位可用鍵盤到達。 |
+| causality（因果） | reveal、decision_tree | 導向的解釋完整，每一步的原因看得見。 |
+| hierarchy（層級） | reveal、tabs、hotspot | 主從關係清楚，點位可用鍵盤到達。 |
 | scenario（情境） | tabs、decision_tree | 選項與結果能對上情境。 |
 | data（數據） | chart、slider、sortable_table | 值域／單位／來源清楚，數據另有文字摘要。 |
-| decision、practice（決策、練習） | decision_tree、quiz、drag_match、slider | 有回饋、重設與不用拖曳也能作答的路線。 |
+| decision（決策） | decision_tree、quiz | 選了之後結果看得見，有回饋與重設。 |
+| practice（練習） | quiz、drag_match、slider | 有回饋、重設與不用拖曳也能作答的路線。 |
 | synthesis（收束） | reveal、tabs、none | 不靠動畫也能看懂結論。 |
 
 ## 每個互動要寫進規格的欄位
@@ -1288,7 +1327,7 @@ interaction:
   fallback: "兩個方案並排列出"    # JS、動畫、hover 或精細操作都不能用時的完整靜態意義
 ```
 
-瀏覽器驗收時把 `states` 逐一點過，再測重設與換頁回來的狀態。
+表上沒列的組合 `validate_interactive_spec.py` 會擋（例如 hierarchy 配 decision_tree）。瀏覽器驗收時把 `states` 逐一點過，再測重設與換頁回來的狀態。
 
 ## 控制項
 
@@ -1308,7 +1347,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/interactive-workflow.md" <
 
 1. 定義每頁的學習任務、核心主張、版型與互動類型；先看 `references/interaction-router.md`。`layout.id` 與 `semantic_structure` 只用 `references/soil-deck-core.md` 的共用清單。
 2. 在規格裡鎖定 `canvas`（目標比例、窄螢幕斷點）與 `design_system`（配色、字型堆疊與替代規則、固定外殼、動畫時間）。沒有指定風格時沿用 starter 的淺色。
-3. 寫 HTML 之前先驗規格。它檢查型別、頁數、階段順序、共用詞彙、語意路由、互動的 goal／trigger／states／fallback、visual.mode、畫布與設計系統、無障礙宣告；不會判斷教材對不對。
+3. 寫 HTML 之前先驗規格。它檢查型別、頁數、階段順序、共用詞彙、語意路由、互動的 goal／trigger／states／fallback、visual.mode、畫布與設計系統、無障礙宣告，並對同一版型連續超過兩頁、標題超過 10 個中文字印 WARN；不會判斷教材對不對。
 
    ```bash
    python3 scripts/validate_interactive_spec.py --spec spec.yaml
@@ -1329,13 +1368,15 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/interactive-workflow.md" <
    python3 scripts/validate_interactive_spec.py --spec spec.yaml --final
    ```
 
-8. 靜態驗證成品。它只回報 **STATIC VALID**：檢查頁數、互動宣告、控制項種類、標籤、fallback、備註、id、打包資源，以及**任何用 onclick 這類屬性接點擊卻不能用鍵盤聚焦的元素**（不管規格有沒有宣告互動）；`--assets` 會比對每張內嵌圖都登記在圖片清單，再把 `source: ai` 的圖交給 `../image-generator/scripts/ai_image_record.py check`（`commercial_use: true` 時加 `--commercial`），沒有 `.ai.json`、sha256 對不上、沒記 prompt、收費用途用了 Qwen 或授權不明的圖都會報錯；印出的 `AI 圖紀錄` 那一行照抄進交付回報。用 JavaScript `addEventListener` 綁的點擊看不到，靠下一步實測。
+8. 靜態驗證成品。它只回報 **STATIC VALID**：檢查頁數、互動宣告、控制項種類、標籤、fallback、備註、id、打包資源，以及**任何用 onclick 這類屬性接點擊卻不能用 Tab 到達的元素**（不管規格有沒有宣告互動；原生控制項加 `tabindex="-1"` 也算，roving tabindex 的一組裡有一個 `tabindex="0"` 就算可達）；`--strict-offline` 時凡不是 `data:` 或 `#` 開頭的資源都報錯（含 SVG `<image>`／`<use>`、`data-background-*`、CSS `image-set()`、script 寫死的 `import`；JavaScript 執行時才組出的網址與 `fetch` 掃不到，要關網路重新載入實測）；Reveal.js 的 `.reveal .slides > section` 也算投影片；互動頁的控制項也認 `summary` 與鍵盤到得了的 widget role（連結 `a[href]` 不算）；`--assets` 會比對每張內嵌圖都登記在圖片清單，再把 `source: ai` 的圖交給 `../image-generator/scripts/ai_image_record.py check`（`commercial_use: true` 時加 `--commercial`），沒有 `.ai.json`、sha256 對不上、沒記 prompt、收費用途用了 Qwen 或授權不明的圖都會報錯；印出的 `AI 圖紀錄` 那一行照抄進交付回報。用 JavaScript `addEventListener` 綁的點擊看不到，靠下一步實測。
 
    ```bash
-   python3 scripts/verify_html.py --html deck.html --spec spec.yaml --strict-offline --assets assets.yaml
+   python3 scripts/verify_html.py --html deck.html --spec spec.yaml --strict-offline --assets assets.yaml --final
    ```
 
-9. 在真瀏覽器測桌面與窄螢幕、首末頁、鍵盤換頁（含 Tab 走過每個可點元素、Enter／Space 能觸發）、slider／表單不誤換頁、焦點、觸控、hash 重載、講者備註、列印、reduced motion，以及規格 `states` 的每個狀態與重設。關閉網路後重載，檢查 console 與資產；JavaScript 停用時也要讀得到靜態意義。
+   `--final` 另擋 starter 的示範內容還沒換掉：某個元素的整段文字和示範句一字不差（示範句子、講者備註、示範數值）；選單、標題、標籤這類短字要整組都還在才算；不看 script 與 style。規格裡帶「【填入】」記號的值也要換掉；寫到一半檢查時可以先不加。印出的 innerHTML 類 WARN 要改成 `textContent` 或在回報說明內容不是來自使用者輸入。
+
+9. 在真瀏覽器測桌面（1280×720 與 1920×1080 都要讀得清楚）與窄螢幕，看首頁、末頁與至少一張內容最密的頁：沒有水平捲軸、標題與文字沒被切掉、元素不重疊、控制項點得到。接著測鍵盤換頁（含 Tab 走過每個可點元素、Enter／Space 能觸發）、slider／表單不誤換頁、焦點、觸控、hash 重載、講者備註、列印、reduced motion，以及規格 `states` 的每個狀態與重設。關閉網路後重載，檢查 console 與資產；JavaScript 停用時也要讀得到靜態意義。
 
    用共用 Playwright 包裝腳本（`../playwright/scripts/playwright_cli.sh`，以絕對路徑呼叫）做這一步時：
 
@@ -1387,6 +1428,14 @@ or `simple`, take the palette from the spec's `design_system`, and change the
 panel and line colors to translucent dark values. Clickable items in these
 snippets must stay `<button>` or `<a href>` elements.
 
+`verify_html.py` counts every `section` directly under `.reveal .slides` as a
+slide (numbered in order when `data-slide` is missing). Still give each one
+`data-slide="N"` and `data-interaction="<type or none>"` so the HTML lines up
+with `spec.yaml`, keep an `<h1>` or `<h2>` per slide, notes in
+`<aside class="notes">`, and add an `aria-live` region and a
+`prefers-reduced-motion` rule. Vertical (nested) stacks are not counted; keep
+sections flat. A CDN Reveal.js build makes the deck `portability: online`.
+
 ## Minimal Skeleton
 
 ```html
@@ -1436,7 +1485,7 @@ snippets must stay `<button>` or `<a href>` elements.
 </head>
 <body>
 <div class="reveal"><div class="slides">
-  <section data-background-image="data:image/jpeg;base64,<!-- cover -->" data-background-opacity="0.35" data-background-size="cover">
+  <section data-slide="1" data-interaction="none" data-background-image="data:image/png;base64,<!-- cover -->" data-background-opacity="0.35" data-background-size="cover">
     <div class="tag"><!-- section --></div>
     <h1><!-- title --></h1>
     <p><!-- promise --></p>
@@ -1901,6 +1950,10 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/deck_checks.py" <<'AGENT_LAZY
 必須逐位元相同，兩邊的 tests 在另一個技能也裝了時會比對。LAYOUT_IDS 必須和
 soil-image-deck/scripts/validate_spec.py 的版型清單一致，tests 同樣會比對。
 
+規劃時的提醒（rhythm_warnings 頁型單調、title_warnings 標題太長）兩個驗證器都印 WARN；
+交付前的 check_content 另擋範本沒換掉的文字：含「【填入】」記號的值，或 learning_task、core_point、
+speaker_only 這類長句欄位和範本原句（去掉記號後）一字不差。
+
 圖片清單（assets.yaml）記整份簡報每張圖的來源；AI 圖的引擎、prompt 與授權以 image-generator
 的 <圖>.ai.json 為準，這裡直接呼叫 ../image-generator/scripts/ai_image_record.py check，不另記一套。
 
@@ -1910,7 +1963,10 @@ from __future__ import annotations
 
 import base64
 import binascii
+from collections import Counter
+import functools
 import hashlib
+import html
 from pathlib import Path
 import re
 import subprocess
@@ -1951,6 +2007,16 @@ RISKY_TEXT = re.compile(
     r"|[=＝<>≤≥≠±×÷√∠△°π∑∫∞]"  # 數學符號
 )
 
+# 頁標題的中文字上限（盡量 10 個中文字內）；超過只印 WARN。
+TITLE_CJK_LIMIT = 10
+CJK_CHARACTER = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+# 範本裡還沒換掉的文字：範本的範例值都以「【填入】」開頭（正文不會自然出現這個記號，「把答案填入空格」不算）。
+# 長句欄位另外比對範本原句（去掉記號後一字不差）；標題、選單這類通用短句不比。
+TEMPLATE_MARKER = "【填入】"
+TEMPLATE_SENTENCE_FIELDS = ("learning_task", "core_point", "speaker_only")
+# 兩個技能各自的規格範本（deck_checks.py 在 <skill>/scripts/，範本在 <skill>/assets/）。
+TEMPLATE_FILES = ("soil-core-template.yaml", "interactive-spec-template.yaml")
+
 # 圖片清單的 source：ai 的細節記在 .ai.json；其餘是本機程式產生或使用者提供。
 NON_AI_SOURCES = {"geometry_renderer", "user_provided", "template", "screenshot", "chart"}
 SOURCES = NON_AI_SOURCES | {"ai"}
@@ -1968,6 +2034,93 @@ def _flatten_text(value: object) -> str:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return str(value)
     return ""
+
+
+def rhythm_warnings(slides: list) -> list[str]:
+    """頁型多元：同一版型連續超過兩頁，或同一角色／版型超過一半。"""
+    warnings = []
+    layouts = [slide.get("layout", {}).get("id") if isinstance(slide, dict) and isinstance(slide.get("layout"), dict) else None for slide in slides]
+    run_start = 0
+    for index in range(1, len(layouts) + 1):
+        if index == len(layouts) or layouts[index] != layouts[run_start]:
+            if layouts[run_start] and index - run_start > 2:
+                warnings.append(f"第 {run_start + 1}–{index} 頁連續 {index - run_start} 頁都是 {layouts[run_start]}，換版型或拆開。")
+            run_start = index
+    if len(slides) >= 4:
+        roles = [slide.get("role") for slide in slides if isinstance(slide, dict)]
+        for label, values in (("角色", roles), ("版型", layouts)):
+            counted = Counter(value for value in values if isinstance(value, str) and value)
+            if counted:
+                value, count = counted.most_common(1)[0]
+                if count * 2 > len(slides):
+                    warnings.append(f"{count}／{len(slides)} 頁的{label}都是 {value}，頁型太單調。")
+    return warnings
+
+
+def title_warnings(slides: list) -> list[str]:
+    """頁標題盡量 10 個中文字內；只數中文字，英文標題不受影響。"""
+    warnings = []
+    for position, slide in enumerate(slides, 1):
+        visible = slide.get("visible_text") if isinstance(slide, dict) else None
+        title = visible.get("title") if isinstance(visible, dict) else None
+        if isinstance(title, str):
+            count = len(CJK_CHARACTER.findall(title))
+            if count > TITLE_CJK_LIMIT:
+                warnings.append(f"第 {position} 頁標題「{title.strip()}」有 {count} 個中文字，超過 {TITLE_CJK_LIMIT} 個：先刪修飾語，還是太長就拆頁。")
+    return warnings
+
+
+def _strings(value: object, path: tuple = ()):
+    if isinstance(value, str):
+        yield path, value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield from _strings(item, path + (key,))
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from _strings(item, path + (index,))
+
+
+@functools.lru_cache(maxsize=None)
+def template_sentences() -> frozenset[str]:
+    """範本裡長句欄位（learning_task、core_point、speaker_only）的範例句，去掉「【填入】」記號。"""
+    sentences = set()
+    for name in TEMPLATE_FILES:
+        path = Path(__file__).resolve().parents[1] / "assets" / name
+        if not path.is_file():
+            continue
+        data = load_yaml(path)
+        if not isinstance(data, dict) or not isinstance(data.get("slides"), list):
+            continue
+        for slide in data["slides"]:
+            for field in TEMPLATE_SENTENCE_FIELDS:
+                value = slide.get(field) if isinstance(slide, dict) else None
+                if isinstance(value, str):
+                    text = value.replace(TEMPLATE_MARKER, "").strip()
+                    if len(text) >= 4 and CJK_CHARACTER.search(text):
+                        sentences.add(text)
+    return frozenset(sentences)
+
+
+def is_template_text(text: str, long_sentence: bool = False) -> bool:
+    """有「【填入】」記號；長句欄位（或講者備註）另外比對範本原句。"""
+    text = text.strip()
+    return TEMPLATE_MARKER in text or (long_sentence and text in template_sentences())
+
+
+def placeholder_errors(spec: object) -> list[str]:
+    """範本的範例值還留在規格裡：講稿與備註不會出現在渲染圖上，交付前一定要擋。"""
+    errors = []
+    for path, text in _strings(spec):
+        long_sentence = len(path) == 3 and path[0] == "slides" and path[2] in TEMPLATE_SENTENCE_FIELDS
+        if not is_template_text(text, long_sentence):
+            continue
+        if len(path) >= 2 and path[0] == "slides" and isinstance(path[1], int):
+            where = f"第 {path[1] + 1} 頁的 " + ".".join(str(part) for part in path[2:])
+        else:
+            where = ".".join(str(part) for part in path) or "規格"
+        errors.append(f"{where} 還是範本文字「{text.strip()[:30]}」：換成這份簡報的內容再交付。")
+    return errors
 
 
 def risky_pages(slides: list) -> dict[int, str]:
@@ -1989,19 +2142,19 @@ def risky_pages(slides: list) -> dict[int, str]:
 
 
 def check_content(spec: object) -> tuple[list[str], list[str]]:
-    """交付前檢查 content_checks：有風險的頁都要有紀錄，查不到的要擋或要回報。"""
+    """交付前檢查：範本文字都換掉了，content_checks 有風險的頁都要有紀錄，查不到的要擋或要回報。"""
     if isinstance(spec, list):
         spec = {"slides": spec}
     if not isinstance(spec, dict) or not isinstance(spec.get("slides"), list):
         return ["無法讀出 slides，不能檢查內容正確性紀錄。"], []
-    errors: list[str] = []
+    errors: list[str] = placeholder_errors(spec)
     warnings: list[str] = []
     slides = spec["slides"]
     page_count = len(slides)
     sources = spec.get("sources") if isinstance(spec.get("sources"), dict) else {}
     checks = spec.get("content_checks", [])
     if not isinstance(checks, list):
-        return ["content_checks 必須是 list。"], []
+        return errors + ["content_checks 必須是 list。"], []
     covered: set[int] = set()
     for position, entry in enumerate(checks, 1):
         label = f"content_checks 第 {position} 筆"
@@ -2043,11 +2196,16 @@ def sha256_bytes(data: bytes) -> str:
 
 
 def data_uri_hashes(text: str) -> tuple[dict[str, str], list[str]]:
-    """找出 HTML／CSS 內嵌的 data:image base64 圖片，回傳 {雜湊: 說明}。"""
+    """找出 HTML／CSS 內嵌的 data:image base64 圖片，回傳 {雜湊: 說明}。
+
+    先解開 HTML 字元參照：瀏覽器存檔常把 style 裡的引號寫成 &quot;，不解開會被當成 base64 的一部分。"""
     hashes: dict[str, str] = {}
     problems: list[str] = []
+    text = html.unescape(text)
     for number, match in enumerate(re.finditer(r"data:(image/[\w.+-]+)(;[^,\"')\s]*)?,([^\"')\s]*)", text), 1):
         mime, params, payload = match.group(1), match.group(2) or "", match.group(3)
+        if not payload:  # 程式裡拿來比對開頭的 'data:image/png;base64,' 不是圖
+            continue
         if ";base64" not in params:
             problems.append(f"第 {number} 張內嵌圖（{mime}）不是 base64，無法和圖片紀錄比對。")
             continue
@@ -2124,7 +2282,11 @@ def check_manifest(manifest: object, base_dir: Path, embedded: dict[str, str],
         if not isinstance(filename, str) or not filename.strip():
             errors.append(f"{label}缺少 file。")
             continue
-        path = (base_dir / filename).expanduser()
+        path = Path(filename)
+        if filename.startswith("~/"):  # 只展開家目錄寫法；「~draft.png」這類檔名照字面
+            path = path.expanduser()
+        if not path.is_absolute():
+            path = base_dir / path
         if not path.is_file():
             errors.append(f"{label}的檔案不存在：{filename}")
             continue
@@ -2307,6 +2469,8 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/validate_interactive_spec.py"
 
   python3 scripts/validate_interactive_spec.py --spec <spec.yaml>           # 寫 HTML 之前
   python3 scripts/validate_interactive_spec.py --spec <spec.yaml> --final   # 交付前：加查 content_checks
+
+同一版型連續超過兩頁、同一角色或版型超過一半、標題超過 10 個中文字只印 WARN（和一般簡報共用 deck_checks）。
 """
 from __future__ import annotations
 
@@ -2319,6 +2483,7 @@ try:
 except ImportError:
     raise SystemExit("需要 PyYAML；請使用已配置 PyYAML 的共享 Python runtime。")
 
+sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__（要在 import deck_checks 之前）
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deck_checks  # noqa: E402
 
@@ -2339,6 +2504,7 @@ PHASES = {"hook": 0, "attention": 1, "action": 2}
 VISUAL_MODES = {"native", "asset", "plate", "baked"}
 TRIGGERS = {"click", "input", "drag", "keyboard", "auto_after_user_action"}
 HERO_ROLES = {"cover", "section", "closing", "section_divider"}
+PORTABILITY = ("single_file", "online")
 
 
 def check_shell(data: dict) -> list[str]:
@@ -2354,7 +2520,7 @@ def check_shell(data: dict) -> list[str]:
         errors.append("缺少 design_system mapping（palette、typography、fixed_shell）。")
     else:
         palette = design.get("palette")
-        if not isinstance(palette, dict) or not all(str(palette.get(key, "")).strip() for key in ("background", "text")):
+        if not isinstance(palette, dict) or not all(isinstance(palette.get(key), str) and palette[key].strip() for key in ("background", "text")):
             errors.append("design_system.palette 至少要有 background 與 text。")
         typography = design.get("typography")
         if not isinstance(typography, dict) or not typography:
@@ -2374,6 +2540,12 @@ def validate(data: object) -> list[str]:
     deck = data.get("deck")
     if not isinstance(deck, dict) or type(deck.get("slide_count")) is not int or deck.get("slide_count") != len(slides):
         errors.append("deck.slide_count 必須與 slides 相符。")
+    if isinstance(deck, dict) and deck.get("portability", "single_file") not in PORTABILITY:
+        errors.append(f"deck.portability 只能是 {'、'.join(PORTABILITY)}（目前是 {deck.get('portability')!r}）；打錯會讓單檔檢查失效。")
+    sources = data.get("sources", {})
+    if not isinstance(sources, dict):
+        errors.append("sources 必須是以來源 ID 為 key 的 mapping。")
+        sources = {}
     errors += check_shell(data)
     phases = []
     interactions = 0
@@ -2401,6 +2573,14 @@ def validate(data: object) -> list[str]:
             errors.append(f"{label}的 visible_text 必須是 mapping。")
         if "speaker_only" not in slide:
             errors.append(f"{label}缺少 speaker_only。")
+        references = slide.get("source_refs", [])
+        if not isinstance(references, list) or any(not isinstance(reference, str) for reference in references):
+            errors.append(f"{label}的 source_refs 必須是字串 list。")
+        else:
+            for reference in references:
+                source = sources.get(reference)
+                if not isinstance(source, dict) or not isinstance(source.get("location"), str) or not source["location"].strip():
+                    errors.append(f"{label}的來源 {reference!r} 缺少 sources 中的 location。")
         visual = slide.get("visual", slide.get("visual_intent"))
         if not isinstance(visual, dict) or visual.get("mode") not in VISUAL_MODES:
             errors.append(f"{label}的 visual 必須是 mapping，mode 只能是 native、asset、plate、baked。")
@@ -2412,7 +2592,11 @@ def validate(data: object) -> list[str]:
             continue
         kind = interaction.get("type", "none")
         semantic = slide.get("semantic_structure")
-        if not isinstance(semantic, str) or semantic not in ROUTES or not isinstance(kind, str) or kind not in ROUTES[semantic]:
+        if not isinstance(semantic, str) or not semantic.strip():
+            errors.append(f"{label}缺少 semantic_structure。")
+        elif semantic not in ROUTES:
+            errors.append(f"{label}的 semantic_structure {semantic!r} 不在共用清單：{'、'.join(ROUTES)}。")
+        elif not isinstance(kind, str) or kind not in ROUTES[semantic]:
             errors.append(f"{label}的 {semantic!r} 不適用互動 {kind!r}。")
         if kind != "none":
             interactions += 1
@@ -2450,18 +2634,21 @@ def validate(data: object) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--spec", required=True, type=Path)
-    parser.add_argument("--final", action="store_true", help="交付前加查 content_checks（內容正確性紀錄）")
+    parser.add_argument("--final", action="store_true", help="交付前加查 content_checks（內容正確性紀錄）與範本沒換掉的「【填入】…」文字")
     args = parser.parse_args()
     try:
         data = yaml.safe_load(args.spec.read_text(encoding="utf-8-sig"))
-    except (OSError, yaml.YAMLError) as error:
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
         print(f"規格讀取失敗：{error}", file=sys.stderr)
         return 2
     errors = validate(data)
     warnings: list[str] = []
+    if isinstance(data, dict) and isinstance(data.get("slides"), list):
+        warnings += deck_checks.rhythm_warnings(data["slides"]) + deck_checks.title_warnings(data["slides"])
     if args.final and not errors:
-        content_errors, warnings = deck_checks.check_content(data)
+        content_errors, content_warnings = deck_checks.check_content(data)
         errors += content_errors
+        warnings += content_warnings
     for error in errors:
         print(f"ERROR：{error}")
     for warning in warnings:
@@ -2484,9 +2671,24 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/verify_html.py"
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/verify_html.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_VERIFY_HTML_PY_75D35C2CA3'
 """Inspect HTML structure and packaged resources; this is not a browser test.
 
-  python3 scripts/verify_html.py --html <deck.html> --spec <spec.yaml> --strict-offline [--assets assets.yaml]
+  python3 scripts/verify_html.py --html <deck.html> --spec <spec.yaml> --strict-offline [--assets assets.yaml] [--final]
 
-不論規格有沒有宣告互動，用 onclick 這類屬性接點擊、卻無法用鍵盤聚焦的元素一律報錯。
+不論規格有沒有宣告互動，用 onclick 這類屬性接點擊、卻無法用 Tab 到達的元素一律報錯（原生控制項加 tabindex="-1"
+也算；同一組 tab／menuitem／option 用 roving tabindex、有一個 tabindex="0" 時算可達）。
+內嵌 script 或 on… 屬性用 HTML 字串寫內容（innerHTML、outerHTML、insertAdjacentHTML、document.write、setHTMLUnsafe、
+createContextualFragment、jQuery .html()）時印 WARN；只是清空（= ''）不算。
+--strict-offline：凡不是 data: 或 # 開頭的資源都報錯：src、srcset、poster、object data、input type=image、
+SVG <image>／<use> 的 href 與 xlink:href、Reveal 的 data-background（像網址或檔名時）與 data-background-image／video／
+iframe、任何元素的 data-src、link 的 stylesheet／preload／modulepreload（另加 icon、apple-touch-icon、manifest），
+CSS url() 與 image-set()，以及 type="module" 的 script 裡寫死字串的 import … from "…" 與 import("…")（先去掉註解與
+其他字串）。about:blank 不算資源。掃不到的：JavaScript 執行時才組出網址的載入（fetch、動態建立 script 或圖片、
+用變數的 import()），這些要在瀏覽器關掉網路重新載入才看得出來。
+互動頁的語意控制項：button、input（type=hidden 除外）、select、textarea、summary，以及鍵盤到得了的 widget role
+（含 roving tabindex 的成員與 listbox／grid／tree／menu／combobox 等組合型容器用 aria-activedescendant 管理的項目）；
+disabled 的不算。連結 a[href] 不算互動控制項。
+Reveal.js 的 .reveal .slides > section 也算投影片；沒有 data-slide 時照順序編號。
+--final（交付時加）另擋 assets/starter/index.html 的示範內容還沒換掉：整個元素的文字和示範句一字不差才算
+（標題、選單、標籤這類短字要整組都還在才算），不看 script／style。
 --assets 比對每張內嵌圖都在圖片清單；AI 圖呼叫 ../image-generator/scripts/ai_image_record.py check。
 用 JavaScript addEventListener 綁定的點擊靜態看不到，仍要在瀏覽器用鍵盤實測。
 """
@@ -2503,6 +2705,7 @@ try:
 except ImportError:
     raise SystemExit("需要 PyYAML；請使用已配置 PyYAML 的共享 Python runtime。")
 
+sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__（要在 import deck_checks 之前）
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deck_checks  # noqa: E402
 from validate_interactive_spec import validate  # noqa: E402
@@ -2512,6 +2715,39 @@ POINTER_HANDLERS = ("onclick", "ondblclick", "onmousedown", "onmouseup", "onpoin
 WIDGET_ROLES = {"button", "link", "tab", "checkbox", "radio", "switch", "menuitem", "option", "slider", "spinbutton", "treeitem", "gridcell"}
 NATIVE_CONTROLS = {"button", "select", "textarea", "summary", "iframe"}
 HANDLER_EXEMPT = {"html", "body", "label"}
+# roving tabindex：同一組裡只有一個 tabindex="0"，其餘 -1、用方向鍵切換。
+ROVING_ROLES = {"tab", "menuitem", "menuitemradio", "menuitemcheckbox", "option", "treeitem", "radio", "gridcell"}
+COMPOSITE_ROLES = {"tablist", "menu", "menubar", "listbox", "tree", "treegrid", "grid", "radiogroup", "toolbar"}
+# assets/starter/index.html 的示範內容；交付時（--final）還在就代表範本沒換成教材。tests 會確認每一句都真的在 starter 裡。
+STARTER_SENTENCES = (  # 某個元素的整段文字和它一字不差才算（不比子字串）
+    "互動簡報起始檔", "請在這裡放入核心問題與受眾需要完成的任務。", "開場提問與預期反應。",
+    "將這個控制項接到教材的輸入與結果；保留文字說明與靜態對照。", "目前設定：50",
+    "靜態對照：低設定 0、中設定 50、高設定 100。請替換成教材的三種條件與對應結果。", "先預測，再操作與說明。",
+    "請在這裡放一個能檢查遷移應用的新情境與下一步。", "收束與下一步。",
+)
+STARTER_GROUPS = (  # 通用短字：單獨出現可能是真內容，整組都還在才算沒換
+    ("1 問題", "2 觀察", "3 應用"), ("為什麼值得學？", "調整並觀察", "換你判斷"), ("設定值", "重設設定"),
+)
+# 嚴格離線也要擋的 link rel（一般單檔只擋會影響閱讀的 stylesheet／preload／modulepreload）。
+RESOURCE_RELS = {"stylesheet", "preload", "modulepreload"}
+OFFLINE_RELS = {"icon", "apple-touch-icon", "mask-icon", "manifest"}
+BACKGROUND_ATTRIBUTES = ("data-background-image", "data-background-video", "data-background-iframe", "data-src")
+# 只有 aria-activedescendant 寫在這些組合型容器上，裡面的項目才算用鍵盤到得了。
+ACTIVE_DESCENDANT_ROLES = {"listbox", "grid", "treegrid", "tree", "menu", "menubar", "combobox", "tablist", "radiogroup", "toolbar"}
+# 掃 module script 的 import 前，先把註解拿掉、字串換成記號（字串裡的 'import' 不算）。
+JS_TOKEN = re.compile(r"//[^\n]*|/\*.*?\*/" r"|`(?:\\.|[^`\\])*`" r"|'(?:\\.|[^'\\\n])*'" r'|"(?:\\.|[^"\\\n])*"', re.S)
+SCRIPT_IMPORTS = (re.compile(r"\bimport\s*(?:[\w$*{}\s,]+?\s*from\s*)?__STRING(\d+)__"),
+                  re.compile(r"\bimport\s*\(\s*__STRING(\d+)__"))
+# 把 HTML 字串寫進頁面的寫法。清空（= '' 之類）不算。
+HTML_SINKS = (  # 第二欄：True 時接著看是不是只是清空
+    (re.compile(r"\.(innerHTML|outerHTML)\s*(?:\+|\|\||\?\?|&&)?=(?!=)"), True),
+    (re.compile(r"\[\s*['\"](innerHTML|outerHTML)['\"]\s*\]\s*(?:\+|\|\||\?\?|&&)?=(?!=)"), True),
+    (re.compile(r"[{,]\s*['\"]?(innerHTML|outerHTML)['\"]?\s*:"), True),
+    (re.compile(r"\b(insertAdjacentHTML|setHTMLUnsafe|createContextualFragment)\s*\("), False),
+    (re.compile(r"\b(document\.writeln|document\.write)\s*\("), False),
+    (re.compile(r"\.(html)\((?!\s*\))"), True),
+)
+CLEARING = re.compile(r"\s*(?:''|\"\"|``)\s*(?:[;,)}\r\n]|$)")
 
 
 class DocumentParser(HTMLParser):
@@ -2523,9 +2759,15 @@ class DocumentParser(HTMLParser):
 
     def handle_starttag(self, tag, attributes):
         attributes = {name: value or "" for name, value in attributes}
-        owner = self.stack[-1]["owner"] if self.stack else None
-        node = {"tag": tag, "attrs": attributes, "text": "", "owner": owner}
-        if tag == "section" and "slide" in attributes.get("class", "").split():
+        parent = self.stack[-1] if self.stack else None
+        owner = parent["owner"] if parent else None
+        node = {"tag": tag, "attrs": attributes, "text": "", "owner": owner, "parent": parent, "children": []}
+        if parent:
+            parent["children"].append(node)
+        classes = attributes.get("class", "").split()
+        reveal_slide = (parent is not None and "slides" in parent["attrs"].get("class", "").split()
+                        and any("reveal" in ancestor["attrs"].get("class", "").split() for ancestor in self.stack))
+        if tag == "section" and owner is None and ("slide" in classes or reveal_slide):
             node["owner"] = node
             self.slides.append(node)
         self.nodes.append(node)
@@ -2561,13 +2803,136 @@ def natively_focusable(node: dict) -> bool:
     return "contenteditable" in attributes and attributes["contenteditable"].lower() in {"", "true", "plaintext-only"}
 
 
-def focusable(node: dict) -> bool:
-    if natively_focusable(node):
-        return True
+def tab_index(node: dict) -> int | None:
     try:
-        return int(node["attrs"].get("tabindex", "")) >= 0
+        return int(node["attrs"].get("tabindex", ""))
     except ValueError:
+        return None
+
+
+def focusable(node: dict) -> bool:
+    """用 Tab 走得到：明寫的 tabindex 優先（負數就走不到），沒寫才看是不是原生控制項。"""
+    index = tab_index(node)
+    if index is not None:
+        return index >= 0
+    return natively_focusable(node)
+
+
+def _descendants(node: dict):
+    for child in node["children"]:
+        yield child
+        yield from _descendants(child)
+
+
+def roving_reachable(node: dict) -> bool:
+    """roving tabindex：同一組（最近的 tablist／menu／listbox／toolbar…，沒有就同一個父元素）裡有成員走得到。"""
+    role = node["attrs"].get("role", "").strip().lower()
+    group = node["parent"]
+    ancestor = node["parent"]
+    while ancestor is not None:
+        if ancestor["attrs"].get("role", "").strip().lower() in COMPOSITE_ROLES:
+            group = ancestor
+            break
+        ancestor = ancestor["parent"]
+    if group is None or (role not in ROVING_ROLES and group is not ancestor):
+        return False  # 原生控制項只在 composite 容器裡才算 roving
+    for member in _descendants(group):
+        if member is node:
+            continue
+        member_role = member["attrs"].get("role", "").strip().lower()
+        same_kind = member_role == role if role else (member_role in ROVING_ROLES or natively_focusable(member))
+        if same_kind and focusable(member):
+            return True
+    return False
+
+
+def active_descendant_managed(node: dict) -> bool:
+    """aria-activedescendant：焦點留在組合型容器上（tabindex 0），選項本身不帶 tabindex。"""
+    ancestor = node["parent"]
+    while ancestor is not None:
+        role = ancestor["attrs"].get("role", "").strip().lower()
+        if role in ACTIVE_DESCENDANT_ROLES and "aria-activedescendant" in ancestor["attrs"] and focusable(ancestor):
+            return True
+        ancestor = ancestor["parent"]
+    return False
+
+
+def reachable(node: dict) -> bool:
+    return focusable(node) or roving_reachable(node) or active_descendant_managed(node)
+
+
+def is_control(node: dict) -> bool:
+    """互動頁算得上「語意控制項」的元素。"""
+    tag, attributes = node["tag"], node["attrs"]
+    if "disabled" in attributes or (tag == "input" and attributes.get("type", "").lower() == "hidden"):
         return False
+    if tag in {"button", "input", "select", "textarea", "summary"}:
+        return True
+    role = attributes.get("role", "").strip().lower()
+    return role == "button" or (role in WIDGET_ROLES and reachable(node))
+
+
+def srcset_urls(value: str) -> list[str]:
+    """照 HTML 規格解析 srcset：網址是一段不含空白的字串（data URI 本身可以帶逗號），結尾的逗號拿掉；
+    後面的寬度／密度描述讀到括號外的逗號為止，下一個候選可以緊接在逗號後面。"""
+    urls, position, length = [], 0, len(value)
+    while position < length:
+        while position < length and (value[position].isspace() or value[position] == ","):
+            position += 1
+        start = position
+        while position < length and not value[position].isspace():
+            position += 1
+        url = value[start:position]
+        if url.endswith(","):
+            url = url.rstrip(",")
+        else:
+            depth = 0
+            while position < length:
+                character = value[position]
+                position += 1
+                if character == "(":
+                    depth += 1
+                elif character == ")":
+                    depth = max(0, depth - 1)
+                elif character == "," and depth == 0:
+                    break
+        if url:
+            urls.append(url)
+    return urls
+
+
+def hidden_from_user(node: dict) -> bool:
+    """自己或祖先有 hidden、inert、aria-hidden="true"：使用者現在碰不到，不檢查 Tab 能不能到。"""
+    current = node
+    while current is not None:
+        attributes = current["attrs"]
+        if "hidden" in attributes or "inert" in attributes or attributes.get("aria-hidden", "").strip().lower() == "true":
+            return True
+        current = current["parent"]
+    return False
+
+
+def module_imports(code: str) -> list[str]:
+    """module script 裡寫死字串的 import 來源；註解拿掉，其他字串（例如 ['import', 'from']）不算。"""
+    strings: list[str] = []
+
+    def replace(match):
+        token = match.group(0)
+        if token.startswith(("//", "/*")):
+            return " "
+        if token.startswith("`"):
+            return " 0 "
+        strings.append(token[1:-1])
+        return f" __STRING{len(strings) - 1}__ "
+
+    cleaned = JS_TOKEN.sub(replace, code)
+    return [strings[int(index)] for pattern in SCRIPT_IMPORTS for index in pattern.findall(cleaned)]
+
+
+def resource_like(value: str) -> bool:
+    """Reveal 的 data-background 可以是顏色或網址；像網址或檔名才當資源。"""
+    value = value.strip()
+    return bool(value) and not value.startswith(("#", "rgb", "hsl")) and bool(re.search(r"[/.:]", value))
 
 
 def describe(node: dict) -> str:
@@ -2589,16 +2954,19 @@ def keyboard_problems(document: DocumentParser) -> tuple[list[str], list[str]]:
         handler = next((name for name in POINTER_HANDLERS if name in attributes), None)
         role = attributes.get("role", "").strip().lower()
         if handler and node["tag"] not in HANDLER_EXEMPT:
-            if not focusable(node):
-                hint = "表頭改成 <th><button>" if node["tag"] in {"th", "td"} else "改用 <button> 或 <a href>"
+            if not reachable(node):
+                hint = "表頭改成 <th><button>" if node["tag"] in {"th", "td"} else "改用 <button> 或 <a href>，不要加 tabindex=\"-1\""
                 errors.append(f"{describe(node)} 用 {handler} 接點擊，鍵盤卻無法聚焦；{hint}。")
             elif not natively_focusable(node):
                 if role not in WIDGET_ROLES:
                     errors.append(f"{describe(node)} 有 tabindex 但沒有控制項 role；建議直接改用 <button>。")
                 else:
                     warnings.append(f"{describe(node)} 是自製 role={role} 控制項，要另寫 Enter／Space 鍵處理並在瀏覽器實測；能改 <button> 就改。")
-        elif role in WIDGET_ROLES and not focusable(node):
-            errors.append(f"{describe(node)} 宣告 role={role}，鍵盤卻無法聚焦；改用原生控制項或加 tabindex=\"0\"。")
+        elif role in WIDGET_ROLES and not reachable(node):
+            errors.append(f"{describe(node)} 宣告 role={role}，鍵盤卻無法聚焦；改用原生控制項或加 tabindex=\"0\"（roving tabindex 要有一個成員是 0）。")
+        elif (natively_focusable(node) and node["tag"] != "iframe" and (tab_index(node) or 0) < 0 and not roving_reachable(node)
+              and "disabled" not in node["attrs"] and not hidden_from_user(node)):
+            errors.append(f"{describe(node)} 的 tabindex=\"-1\" 讓它沒辦法用 Tab 到達，也不在 roving tabindex 的一組裡；拿掉 tabindex 或補可達的入口。")
     return errors, warnings
 
 
@@ -2627,11 +2995,76 @@ def pointer_style_warnings(document: DocumentParser, css_text: str) -> list[str]
                     continue
                 if identifiers and attributes.get("id") not in identifiers:
                     continue
-                if node["tag"] in {"label", "html", "body"} or focusable(node):
+                if node["tag"] in {"label", "html", "body"} or reachable(node):
                     continue
                 warnings.append(f"CSS「{selector.strip()}」讓 {describe(node)} 看起來能點，但它無法用鍵盤聚焦。")
                 break
     return warnings
+
+
+def html_sinks(code: str) -> list[str]:
+    """程式碼裡把 HTML 字串寫進頁面的寫法（清空不算）。"""
+    found = []
+    for pattern, assignment in HTML_SINKS:
+        for match in pattern.finditer(code):
+            if assignment and CLEARING.match(code, match.end()):
+                continue
+            found.append(match.group(1))
+    return sorted(set(found))
+
+
+def script_sink_warnings(document: DocumentParser) -> list[str]:
+    """用 HTML 字串寫進頁面：內容若來自觀眾或學生輸入（例如投票、文字雲），會被當成 HTML 執行。"""
+    warnings = []
+    for node in document.nodes:
+        places = [("內嵌 script", node["text"])] if node["tag"] == "script" else []
+        places += [(f"{describe(node)} 的 {name} 屬性", value) for name, value in node["attrs"].items() if name.startswith("on")]
+        for where, code in places:
+            for name in html_sinks(code):
+                warnings.append(f"{where} 用 {name} 寫入 HTML 字串：改用 textContent 或 createElement；觀眾或學生輸入的文字一定不能走這條。")
+    return warnings
+
+
+def template_leftovers(html: str) -> list[str]:
+    """交付時還留著 starter 的示範內容：某個元素的整段文字和示範句一樣；短字要整組都在。不看 script／style。"""
+    document = DocumentParser()
+    document.feed(html)
+    texts = {" ".join(node["text"].split()) for node in document.nodes if node["tag"] not in {"script", "style"}}
+    leftovers = [sentence for sentence in STARTER_SENTENCES if sentence in texts]
+    for group in STARTER_GROUPS:
+        if all(item in texts for item in group):
+            leftovers.append("、".join(group))
+    return [f"還留著 starter 的示範內容「{phrase}」：換成教材內容再交付。" for phrase in leftovers]
+
+
+def accessible_name(node: dict, labelled_controls: set, named_nodes: set) -> bool:
+    attributes = node["attrs"]
+    if attributes.get("aria-label", "").strip() or attributes.get("title", "").strip():
+        return True
+    if attributes.get("id") and attributes["id"] in labelled_controls:
+        return True
+    references = attributes.get("aria-labelledby", "").split()
+    if references and all(reference in named_nodes for reference in references):
+        return True
+    ancestor = node["parent"]
+    while ancestor is not None:  # <label><input> 選項 A</label>；控制項自己的文字（例如 select 的選項）不算
+        if ancestor["tag"] == "label" and ancestor["text"].replace(node["text"], "", 1).strip():
+            return True
+        ancestor = ancestor["parent"]
+    kind = attributes.get("type", "").lower()
+    if node["tag"] == "input":
+        if kind in {"submit", "reset"}:
+            return True  # 瀏覽器有預設名稱（送出、重設）
+        if kind == "button":
+            return bool(attributes.get("value", "").strip())
+        if kind == "image":
+            return bool(attributes.get("alt", "").strip())
+    if node["tag"] == "button" or attributes.get("role") == "button":
+        if node["text"].strip():
+            return True
+        return any(child["attrs"].get("alt", "").strip() or child["attrs"].get("aria-label", "").strip()
+                   for child in _descendants(node))
+    return False
 
 
 def inspect(html: str, spec: dict, strict_offline: bool) -> tuple[list[str], list[str]]:
@@ -2640,49 +3073,63 @@ def inspect(html: str, spec: dict, strict_offline: bool) -> tuple[list[str], lis
     errors = []
     slides = spec["slides"]
     if len(document.slides) != len(slides):
-        errors.append("HTML 投影片數與規格不同。")
+        errors.append(f"HTML 投影片數（{len(document.slides)} 頁）與規格（{len(slides)} 頁）不同。")
     identifiers = [node["attrs"]["id"] for node in document.nodes if "id" in node["attrs"]]
     if len(identifiers) != len(set(identifiers)):
         errors.append("HTML 有重複 id。")
-    pages = [slide["attrs"].get("data-slide") for slide in document.slides]
+    pages = [slide["attrs"].get("data-slide") or str(number) for number, slide in enumerate(document.slides, 1)]
     if pages != [str(number) for number in range(1, len(slides) + 1)]:
-        errors.append("HTML 的 data-slide 必須連續編號。")
+        errors.append("HTML 的 data-slide 必須連續編號（沒寫 data-slide 的頁照順序算）。")
     labelled_controls = {node["attrs"]["for"] for node in document.nodes if node["tag"] == "label" and node["attrs"].get("for") and node["text"].strip()}
-    named_nodes = {node["attrs"]["id"] for node in document.nodes if node["attrs"].get("id") and node["text"].strip()}
+    named_nodes = {node["attrs"]["id"] for node in document.nodes
+                   if node["attrs"].get("id") and (node["text"].strip() or node["attrs"].get("aria-label", "").strip()
+                                                   or any(child["attrs"].get("alt", "").strip() for child in _descendants(node)))}
     single_file = spec.get("deck", {}).get("portability", "single_file") == "single_file"
     for node in document.nodes:
         attributes = node["attrs"]
         if node["tag"] == "img":
             if "alt" not in attributes:
                 errors.append("圖片缺少 alt，裝飾圖也要明列空 alt。")
-            if single_file and not attributes.get("src", "").startswith("data:image/"):
+            sources = [attributes["src"]] if attributes.get("src") else srcset_urls(attributes.get("srcset", ""))
+            if single_file and (not sources or not all(source.startswith("data:image/") for source in sources)):
                 errors.append("單檔圖片必須是嵌入的 data:image URI。")
         if node["tag"] in {"button", "input", "select", "textarea"} or attributes.get("role") == "button":
-            named = attributes.get("aria-label", "").strip() or attributes.get("title", "").strip()
-            named = named or bool(attributes.get("id") and attributes["id"] in labelled_controls)
-            references = attributes.get("aria-labelledby", "").split()
-            named = named or bool(references and all(reference in named_nodes for reference in references))
-            if node["tag"] == "button" or attributes.get("role") == "button":
-                named = named or node["text"].strip()
-            if not named and attributes.get("type") != "hidden":
-                errors.append(f"{node['tag']} 控制項缺少可存取名稱。")
+            if attributes.get("type") != "hidden" and not accessible_name(node, labelled_controls, named_nodes):
+                errors.append(f"{describe(node)} 控制項缺少可存取名稱。")
+        tag = node["tag"]
         resources = []
-        if node["tag"] in {"script", "img", "iframe", "audio", "video", "source", "track", "embed"}:
-            resources.extend(attributes.get(key, "") for key in ("src", "poster", "srcset"))
-        if node["tag"] == "link" and attributes.get("rel") in {"stylesheet", "preload", "modulepreload"}:
-            resources.append(attributes.get("href", ""))
-        if node["tag"] == "object":
+        if tag in {"script", "img", "iframe", "audio", "video", "source", "track", "embed"} or (
+                tag == "input" and attributes.get("type", "").lower() == "image"):
+            resources.extend(attributes.get(key, "") for key in ("src", "poster"))
+            resources.extend(srcset_urls(attributes.get("srcset", "")))
+        if tag in {"image", "use", "feimage"}:  # 內嵌 SVG
+            resources.extend(attributes.get(key, "") for key in ("href", "xlink:href"))
+        resources.extend(attributes.get(key, "") for key in BACKGROUND_ATTRIBUTES)
+        if resource_like(attributes.get("data-background", "")):
+            resources.append(attributes["data-background"])
+        if tag == "link":
+            rel = set(attributes.get("rel", "").lower().split())
+            if rel & RESOURCE_RELS or (strict_offline and rel & OFFLINE_RELS):
+                resources.append(attributes.get("href", ""))
+        if tag == "object":
             resources.append(attributes.get("data", ""))
-        for resource in filter(None, resources):
+        if tag == "script" and attributes.get("type", "").strip().lower() == "module":
+            resources.extend(module_imports(node["text"]))
+        for resource in filter(None, (resource.strip() for resource in resources)):
+            if resource.startswith(("data:", "#")) or resource.lower() == "about:blank":
+                continue
             remote = re.match(r"(?:https?:|//|file:)", resource, re.I)
-            if strict_offline and remote:
-                errors.append(f"離線檔案包含外部資源：{resource[:100]}")
-            elif single_file and not resource.startswith(("data:", "#")):
+            if strict_offline:
+                errors.append(f"嚴格離線檔案包含{'外部' if remote else '未嵌入'}資源：{resource[:100]}")
+            elif single_file:
                 errors.append(f"單檔包含未嵌入資源：{resource[:100]}")
     css_text = "\n".join(node["text"] for node in document.nodes if node["tag"] == "style")
     css_text += "\n" + "\n".join(node["attrs"].get("style", "") for node in document.nodes)
-    for address in re.findall(r"url\(\s*['\"]?([^)'\"]+)", css_text, re.I):
-        if (strict_offline or single_file) and not address.startswith(("data:", "#")):
+    addresses = re.findall(r"url\(\s*['\"]?([^)'\"]+)", css_text, re.I)
+    for image_set in re.finditer(r"image-set\(([^;{}]*)\)", css_text, re.I):
+        addresses += re.findall(r"['\"]([^'\"]+)['\"]", image_set.group(1))
+    for address in addresses:
+        if (strict_offline or single_file) and not address.strip().startswith(("data:", "#")):
             errors.append(f"CSS 包含未嵌入資源：{address[:100]}")
     if re.search(r"@import\s+['\"]", css_text, re.I) and (strict_offline or single_file):
         errors.append("CSS @import 尚未內嵌。")
@@ -2693,7 +3140,7 @@ def inspect(html: str, spec: dict, strict_offline: bool) -> tuple[list[str], lis
         kind = planned.get("interaction", {}).get("type", "none")
         if slide["attrs"].get("data-interaction", "none") != kind:
             errors.append(f"第 {planned['page']} 頁互動類型與規格不同。")
-        controls = [node for node in descendants if node["tag"] in {"button", "input", "select", "textarea"} or node["attrs"].get("role") == "button"]
+        controls = [node for node in descendants if is_control(node)]
         if kind == "slider":
             usable = any(node["tag"] == "input" and node["attrs"].get("type") == "range" for node in controls)
         elif kind == "sortable_table":
@@ -2715,6 +3162,7 @@ def inspect(html: str, spec: dict, strict_offline: bool) -> tuple[list[str], lis
     keyboard_errors, warnings = keyboard_problems(document)
     errors += keyboard_errors
     warnings += pointer_style_warnings(document, css_text)
+    warnings += script_sink_warnings(document)
     return list(dict.fromkeys(errors)), list(dict.fromkeys(warnings))
 
 
@@ -2724,6 +3172,7 @@ def main() -> int:
     parser.add_argument("--spec", required=True, type=Path)
     parser.add_argument("--strict-offline", action="store_true")
     parser.add_argument("--assets", type=Path, help="圖片清單 assets.yaml：比對每張內嵌圖的來歷，AI 圖再查 .ai.json")
+    parser.add_argument("--final", action="store_true", help="交付時加：starter 的示範文字還在就報錯")
     args = parser.parse_args()
     warnings: list[str] = []
     notes: list[str] = []
@@ -2733,13 +3182,15 @@ def main() -> int:
         if not errors:
             html = args.html.read_text(encoding="utf-8-sig")
             errors, warnings = inspect(html, spec, args.strict_offline)
+            if args.final:
+                errors += template_leftovers(html)
             if args.assets:
                 embedded, problems = deck_checks.data_uri_hashes(html)
                 warnings += problems
                 manifest_errors, manifest_warnings, notes = deck_checks.check_manifest(deck_checks.load_yaml(args.assets), args.assets.parent, embedded)
                 errors += manifest_errors
                 warnings += manifest_warnings
-    except (OSError, yaml.YAMLError) as error:
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
         print(f"讀取失敗：{error}", file=sys.stderr)
         return 2
     for error in errors:
@@ -2760,10 +3211,15 @@ AGENT_LAZYPACK_SOIL_HTML_DECK_SCRIPTS_VERIFY_HTML_PY_75D35C2CA3
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/soil-html-deck/tests/test_validate_interactive_spec.py")"
 cat > "{{SYNC_ROOT}}/skills/soil-html-deck/tests/test_validate_interactive_spec.py" <<'AGENT_LAZYPACK_SOIL_HTML_DECK_TESTS_TEST_VALIDATE_INTERACTIVE_SPEC_PY_29E5964535'
 import ast
+import copy
 import subprocess
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__
+os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")  # 子行程跑腳本時也一樣
 
 import yaml
 
@@ -2780,6 +3236,20 @@ def template():
     return yaml.safe_load(TEMPLATE.read_text(encoding="utf-8"))
 
 
+RECORD = [{"page": 2, "kind": "data", "item": "三個設定的結果", "method": "對照教材表 2", "status": "verified"}]
+
+
+def filled(value):
+    """把範本的範例值（帶「【填入】」記號的）換成這份簡報的內容，模擬已經寫好的規格。"""
+    if isinstance(value, str):
+        return value.replace(deck_checks.TEMPLATE_MARKER, "本課")
+    if isinstance(value, dict):
+        return {key: filled(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [filled(item) for item in value]
+    return value
+
+
 def has(errors, *needles):
     return any(all(needle in error for needle in needles) for error in errors)
 
@@ -2788,14 +3258,23 @@ class TemplateTests(unittest.TestCase):
     def test_template_is_valid(self):
         self.assertEqual(spec_check.validate(template()), [])
 
-    def test_unfilled_template_fails_final_gate(self):
-        # 範本第 2 頁是數據頁，原樣交付不能通過交付前檢查
-        errors, _ = deck_checks.check_content(template())
-        self.assertTrue(has(errors, "第 2 頁"), errors)
+    def test_data_page_without_record_fails_final_gate(self):
+        # 第二輪 #16：填好的規格（沒有範本殘留）只少數據頁的核對紀錄，也要擋
+        errors, _ = deck_checks.check_content(filled(template()))
+        self.assertTrue(has(errors, "第 2 頁", "content_checks 沒有這頁的核對紀錄"), errors)
+        self.assertFalse(has(errors, "範本文字"), errors)
 
-    def test_filled_record_passes_final_gate(self):
+    def test_untouched_template_with_record_still_fails_final_gate(self):
+        # 審查 #12：範本原封不動只補一筆核對紀錄，不能過 --final
         spec = template()
-        spec["content_checks"] = [{"page": 2, "kind": "data", "item": "三個設定的結果", "method": "對照教材表 2", "status": "verified"}]
+        spec["content_checks"] = RECORD
+        errors, _ = deck_checks.check_content(spec)
+        self.assertTrue(has(errors, "deck.title", "範本文字"), errors)
+        self.assertTrue(has(errors, "第 1 頁的 speaker_only"), errors)
+
+    def test_filled_template_with_record_passes_final_gate(self):
+        spec = filled(template())
+        spec["content_checks"] = RECORD
         self.assertEqual(deck_checks.check_content(spec), ([], []))
 
     def test_cli(self):
@@ -2806,6 +3285,43 @@ class TemplateTests(unittest.TestCase):
                                capture_output=True, text=True)
         self.assertEqual(final.returncode, 1)
         self.assertIn("SPEC INVALID", final.stdout)
+
+
+class WarningTests(unittest.TestCase):
+    def run_cli(self, spec, *extra):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "spec.yaml"
+            path.write_text(yaml.safe_dump(spec, allow_unicode=True), encoding="utf-8")
+            return subprocess.run([sys.executable, str(SKILL / "scripts" / "validate_interactive_spec.py"), "--spec", str(path), *extra],
+                                  capture_output=True, text=True)
+
+    def test_layout_run_and_long_title_warn_but_pass(self):
+        spec = template()
+        middle = spec["slides"][1]
+        slides = [spec["slides"][0]]
+        for number in (2, 3, 4):
+            slide = copy.deepcopy(middle)
+            slide["page"] = number
+            slides.append(slide)
+        last = spec["slides"][2]
+        last["page"] = 5
+        slides.append(last)
+        slides[0]["visible_text"] = {"title": "為什麼我們每一個人都應該學會調整參數"}
+        spec["slides"] = slides
+        spec["deck"]["slide_count"] = 5
+        result = self.run_cli(spec)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("連續 3 頁都是 data_focus", result.stdout)
+        self.assertIn("第 1 頁標題", result.stdout)
+
+    def test_template_marker_fails_final(self):
+        # 審查 #12：用真的範本（不另外塞「填入」），--final 要擋
+        spec = template()
+        spec["content_checks"] = RECORD
+        result = self.run_cli(spec, "--final")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("第 3 頁的 speaker_only", result.stdout)
+        self.assertIn("deck.title", result.stdout)
 
 
 class RuleTests(unittest.TestCase):
@@ -2845,6 +3361,62 @@ class RuleTests(unittest.TestCase):
         errors = spec_check.validate(spec)
         self.assertTrue(has(errors, "canvas"), errors)
         self.assertTrue(has(errors, "design_system"), errors)
+
+    def test_routes_match_the_router_table(self):
+        # interaction-router.md 的表要和驗證器一致：hierarchy 不能配 decision_tree、causality 不能配 tabs
+        spec = template()
+        spec["slides"][1]["semantic_structure"] = "hierarchy"
+        spec["slides"][1]["interaction"]["type"] = "decision_tree"
+        self.assertTrue(has(spec_check.validate(spec), "hierarchy", "decision_tree"))
+        text = (SKILL / "references" / "interaction-router.md").read_text(encoding="utf-8")
+        for structure, allowed in spec_check.ROUTES.items():
+            row = next((line for line in text.splitlines() if line.startswith(f"| {structure}")), "")
+            self.assertTrue(row, f"interaction-router.md 沒有 {structure} 那一列")
+            listed = {name for name in row.split("|")[2].replace("、", " ").split()}
+            self.assertEqual(listed, allowed - {"none"} if structure != "synthesis" else allowed, structure)
+
+    def test_portability_values_are_checked(self):
+        # 審查 #14：打錯的 portability 會讓單檔檢查悄悄失效
+        spec = template()
+        spec["deck"]["portability"] = "singlefile"
+        self.assertTrue(has(spec_check.validate(spec), "portability", "singlefile"))
+        spec["deck"]["portability"] = "online"
+        self.assertEqual(spec_check.validate(spec), [])
+
+    def test_source_refs_must_point_at_sources(self):
+        # 審查 #17：和 validate_core.py 一樣檢查來源
+        spec = template()
+        spec["slides"][2]["source_refs"] = ["S9"]
+        spec["slides"][0]["source_refs"] = "S1"
+        errors = spec_check.validate(spec)
+        self.assertTrue(has(errors, "第 3 頁", "S9"), errors)
+        self.assertTrue(has(errors, "第 1 頁", "source_refs"), errors)
+        spec["slides"][0]["source_refs"] = ["S9"]
+        spec["sources"] = {"S9": {"location": "教材第 2 冊 p.10"}}
+        self.assertEqual(spec_check.validate(spec), [])
+
+    def test_palette_values_must_be_text(self):
+        # 第二輪 #12：null 不能當成色碼
+        spec = template()
+        spec["design_system"]["palette"] = {"background": None, "text": None}
+        self.assertTrue(has(spec_check.validate(spec), "palette"))
+
+    def test_missing_semantic_structure_is_named(self):
+        spec = template()
+        del spec["slides"][0]["semantic_structure"]
+        errors = spec_check.validate(spec)
+        self.assertTrue(has(errors, "第 1 頁缺少 semantic_structure"), errors)
+        self.assertFalse(has(errors, "None"), errors)
+
+    def test_non_utf8_spec_exits_two(self):
+        # 第二輪 #13
+        with tempfile.TemporaryDirectory() as folder:
+            spec = Path(folder) / "big5.yaml"
+            spec.write_bytes("deck: {title: 標題}".encode("big5"))
+            result = subprocess.run([sys.executable, str(SKILL / "scripts" / "validate_interactive_spec.py"), "--spec", str(spec)],
+                                    capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
 
     def test_baked_only_on_hero_roles(self):
         spec = template()
@@ -2888,11 +3460,14 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/tests/test_verify_html.py" <<'AGENT_L
 import base64
 import struct
 import subprocess
+import os
 import sys
 import tempfile
 import unittest
 import zlib
 from pathlib import Path
+sys.dont_write_bytecode = True  # 不在技能資料夾留 __pycache__
+os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")  # 子行程跑腳本時也一樣
 
 import yaml
 
@@ -2912,11 +3487,31 @@ def starter():
     return STARTER.read_text(encoding="utf-8")
 
 
+def insert_before(html: str, anchor: str, markup: str) -> str:
+    """在插入點前加內容；插入點不在（starter 改過）就直接失敗，不讓測試空轉通過（審查 #21）。"""
+    assert html.count(anchor) == 1, f"插入點 {anchor!r} 不在 starter 裡或不只一個"
+    return html.replace(anchor, markup + anchor)
+
+
+NOTES_ANCHOR = '<aside class="notes">開場提問與預期反應。</aside>'
+
+
 def with_extra(markup: str, css: str = "") -> str:
     """把測試用元素塞進第 1 頁（interaction: none）。"""
-    html = starter().replace('<aside class="notes">開場提問與預期反應。</aside>', markup + '<aside class="notes">開場提問與預期反應。</aside>')
+    html = insert_before(starter(), NOTES_ANCHOR, markup)
     if css:
-        html = html.replace("</style>", css + "</style>")
+        html = insert_before(html, "</style>", css)
+    return html
+
+
+def replaced_starter() -> str:
+    """把 starter 的示範內容全部換掉（模擬已經換成教材的簡報）。"""
+    html = starter()
+    for sentence in verify_html.STARTER_SENTENCES:
+        html = html.replace(f">{sentence}<", ">教材內容句<")
+    for group in verify_html.STARTER_GROUPS:
+        for item in group:
+            html = html.replace(f">{item}<", ">教材標籤<")
     return html
 
 
@@ -2931,9 +3526,426 @@ class StarterTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
+class StarterFeatureTests(unittest.TestCase):
+    """starter 是每份簡報的起點：導覽、列印、備註與 reduced motion 不能被改掉。"""
+
+    def test_starter_keeps_required_features(self):
+        html = starter()
+        for needle in ("ArrowRight", "ArrowLeft", "PageDown", "PageUp", "'Home'", "'End'", "hashchange",
+                       "history.replaceState", "@media print", 'class="notes"', "prefers-reduced-motion",
+                       'data-nav="previous"', 'data-nav="next"', 'id="page-info"', 'aria-live="polite"',
+                       "event.target.closest(controlSelector)"):
+            self.assertIn(needle, html)
+        self.assertEqual(html.count("<section"), html.count("</section>"))
+
+    def test_final_flag_rejects_starter_text(self):
+        command = [sys.executable, str(SKILL / "scripts" / "verify_html.py"), "--html", str(STARTER),
+                   "--spec", str(TEMPLATE), "--strict-offline", "--final"]
+        result = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("請在這裡放", result.stdout)
+        self.assertIn("互動簡報起始檔", result.stdout)
+
+    def test_final_flag_passes_replaced_text(self):
+        html = replaced_starter()
+        self.assertEqual(verify_html.template_leftovers(html), [])
+        self.assertEqual(verify_html.inspect(html, spec(), strict_offline=True), ([], []))
+
+    def test_every_listed_starter_text_is_really_in_the_starter(self):
+        # 清單和 starter 一起改，不然 --final 會漏：每一句都是某個元素的整段文字
+        texts = {" ".join(node["text"].split()) for node in self.parse(starter()).nodes}
+        for sentence in verify_html.STARTER_SENTENCES:
+            self.assertIn(sentence, texts)
+        for group in verify_html.STARTER_GROUPS:
+            for item in group:
+                self.assertIn(item, texts)
+
+    @staticmethod
+    def parse(html):
+        document = verify_html.DocumentParser()
+        document.feed(html)
+        return document
+
+    def test_notes_values_and_menu_left_are_caught(self):
+        # 第一輪 #13：只換掉正文句子，講者備註、示範數值與選單還在
+        html = starter()
+        for sentence in ("請在這裡放入核心問題與受眾需要完成的任務。", "將這個控制項接到教材的輸入與結果；保留文字說明與靜態對照。",
+                         "請在這裡放一個能檢查遷移應用的新情境與下一步。", "互動簡報起始檔"):
+            html = html.replace(f">{sentence}<", ">教材內容<")
+        leftovers = " ".join(verify_html.template_leftovers(html))
+        for expected in ("開場提問與預期反應。", "低設定 0、中設定 50、高設定 100", "1 問題、2 觀察、3 應用", "收束與下一步。"):
+            self.assertIn(expected, leftovers)
+
+    def test_real_content_that_resembles_the_starter_passes(self):
+        # 第二輪 #5：子字串不算；通用短字單獨出現不算
+        html = replaced_starter()
+        html = insert_before(html, "</main>", "<p>最後收束與下一步行動：寫一句反思。</p>")
+        html = html.replace('<option value="0">教材標籤</option>', '<option value="0">1 問題</option>', 1)
+        html = html.replace('<h1 id="title-3" tabindex="-1">教材標籤</h1>', '<h1 id="title-3" tabindex="-1">換你判斷</h1>', 1)
+        self.assertIn(">1 問題<", html)
+        self.assertIn(">換你判斷<", html)
+        self.assertEqual(verify_html.template_leftovers(html), [])
+
+    def test_script_text_is_not_scanned_and_real_sentences_pass(self):
+        html = insert_before(replaced_starter(), "</script>", "// 原本的「請在這裡放入核心問題與受眾需要完成的任務」段落已換掉\n")
+        html = insert_before(html, "</main>", "<p>請在這裡放上你的預測，再按下一頁。</p>")
+        self.assertEqual(verify_html.template_leftovers(html), [])
+
+
+def interaction_page(kind: str, semantic: str, markup: str):
+    """把第 1 頁改成指定的互動頁（含 data-fallback），回傳 (html, spec)。"""
+    data = spec()
+    data["slides"][0]["semantic_structure"] = semantic
+    data["slides"][0]["interaction"] = {"type": kind, "goal": "看出差別", "trigger": "click", "initial_state": "收合",
+                                        "states": ["收合", "展開"], "fallback": "答案直接列在下方"}
+    html = starter().replace('data-interaction="none" data-section="引起動機"', f'data-interaction="{kind}" data-section="引起動機"', 1)
+    html = insert_before(html, NOTES_ANCHOR, markup + "<p data-fallback>答案：月亮本身不發光。</p>")
+    return html, data
+
+
+class InteractionControlTests(unittest.TestCase):
+    """第二輪 #3、#10：合法的互動控制項寫法。"""
+
+    def errors_for(self, kind, semantic, markup):
+        html, data = interaction_page(kind, semantic, markup)
+        return verify_html.inspect(html, data, strict_offline=True)[0]
+
+    def test_valid_controls_count(self):
+        for kind, semantic, markup in (
+                ("reveal", "focus", "<details><summary>看答案</summary><p>月亮反射太陽光。</p></details>"),
+                ("hotspot", "hierarchy", '<button type="button" aria-controls="part-a">看 A 區</button><p id="part-a">A</p>'),
+                ("tabs", "classification", '<ul role="tablist" aria-label="分類"><li role="tab" tabindex="0">甲</li><li role="tab" tabindex="-1">乙</li></ul>'),
+                ("tabs", "classification", '<ul role="listbox" tabindex="0" aria-label="選項" aria-activedescendant="o1">'
+                                           '<li role="option" id="o1" aria-selected="true">甲</li><li role="option" id="o2">乙</li></ul>')):
+            self.assertEqual(self.errors_for(kind, semantic, markup), [], markup)
+
+    def test_unreachable_widget_is_not_a_control(self):
+        errors = self.errors_for("tabs", "classification", '<ul role="tablist"><li role="tab">甲</li><li role="tab">乙</li></ul>')
+        self.assertTrue(any("語意控制項" in error for error in errors), errors)
+
+    def test_listbox_without_active_descendant_still_needs_reachable_options(self):
+        errors = verify_html.inspect(with_extra('<ul role="listbox" tabindex="0" aria-label="選項"><li role="option">甲</li></ul>'),
+                                     spec(), strict_offline=True)[0]
+        self.assertTrue(any("role=option" in error for error in errors), errors)
+
+
+class ScriptSinkTests(unittest.TestCase):
+    def warnings_for(self, script):
+        html = insert_before(starter(), "</body>", f"<script>{script}</script>")
+        return verify_html.inspect(html, spec(), strict_offline=True)
+
+    def test_inner_html_assignment_warns(self):
+        errors, warnings = self.warnings_for('document.getElementById("wc-list").innerHTML = words.join("");')
+        self.assertEqual(errors, [])
+        self.assertTrue(any("innerHTML" in warning and "textContent" in warning for warning in warnings), warnings)
+
+    def test_other_sinks_warn(self):
+        _, warnings = self.warnings_for('box.insertAdjacentHTML("beforeend", x); document.write(y); el.outerHTML += z;')
+        joined = " ".join(warnings)
+        for name in ("insertAdjacentHTML", "document.write", "outerHTML"):
+            self.assertIn(name, joined)
+
+    def test_reading_or_comparing_is_fine(self):
+        self.assertEqual(self.warnings_for('if (box.innerHTML === "") { label.textContent = box.innerHTML; }'), ([], []))
+
+    def test_more_sink_forms_warn(self):
+        # 審查 #19：中括號、Object.assign、setHTMLUnsafe、createContextualFragment、jQuery .html()
+        for script, name in (("list['innerHTML'] = answer.value;", "innerHTML"),
+                             ("Object.assign(list, {innerHTML: answer.value});", "innerHTML"),
+                             ("list.setHTMLUnsafe(answer.value);", "setHTMLUnsafe"),
+                             ("list.append(document.createRange().createContextualFragment(answer.value));", "createContextualFragment"),
+                             ("$(list).html(answer.value);", "html")):
+            _, warnings = self.warnings_for(script)
+            self.assertTrue(any(f"用 {name} 寫入" in warning for warning in warnings), (script, warnings))
+
+    def test_handler_attribute_is_scanned(self):
+        _, warnings = verify_html.inspect(with_extra('<button type="button" onclick="out.innerHTML = ans.value">顯示</button>'),
+                                          spec(), strict_offline=True)
+        self.assertTrue(any("onclick 屬性" in warning for warning in warnings), warnings)
+
+    def test_clearing_is_not_a_sink(self):
+        for script in ("list.innerHTML = '';", 'list.innerHTML = ""', "list.innerHTML = ``;", 'list.innerHTML = ""\n  render(list)\n'):
+            self.assertEqual(self.warnings_for(script), ([], []), script)
+        self.assertEqual(self.warnings_for("$(list).html();"), ([], []))
+
+    def test_firebase_reference_has_no_html_sinks(self):
+        text = (SKILL / "references" / "firebase-interactions.md").read_text(encoding="utf-8")
+        code = "\n".join(block for index, block in enumerate(text.split("```")) if index % 2)
+        self.assertEqual(verify_html.html_sinks(code), [], "參考程式碼不能用 innerHTML 類寫法放觀眾輸入")
+
+
+class ResourceTests(unittest.TestCase):
+    """審查 #14：portability 與 --strict-offline 對相對路徑的處理要一致。"""
+
+    def html_with(self, markup):
+        return insert_before(starter(), NOTES_ANCHOR, markup)
+
+    def online_spec(self):
+        data = spec()
+        data["deck"]["portability"] = "online"
+        return data
+
+    def test_strict_offline_rejects_relative_resources_even_online(self):
+        for markup in ('<img alt="" src="images/cover.png">', '<script src="js/app.js"></script>',
+                       '<div style="background:url(images/bg.png)"></div>'):
+            errors, _ = verify_html.inspect(self.html_with(markup), self.online_spec(), strict_offline=True)
+            self.assertTrue(any("未嵌入" in error for error in errors), (markup, errors))
+
+    def test_online_without_strict_allows_relative_resources(self):
+        errors, _ = verify_html.inspect(self.html_with('<img alt="" src="images/cover.png">'), self.online_spec(), strict_offline=False)
+        self.assertEqual(errors, [])
+
+    def test_single_file_rejects_relative_resources(self):
+        errors, _ = verify_html.inspect(self.html_with('<script src="js/app.js"></script>'), spec(), strict_offline=False)
+        self.assertTrue(any("單檔包含未嵌入資源" in error for error in errors), errors)
+
+
+class OfflineScanTests(unittest.TestCase):
+    """第二輪 #4：--strict-offline 要看到的外部或相對資源。"""
+
+    def errors_for(self, markup="", css="", script="", strict=True, data=None):
+        html = insert_before(starter(), NOTES_ANCHOR, markup)
+        if css:
+            html = insert_before(html, "</style>", css)
+        if script:
+            html = insert_before(html, "</body>", script)
+        return verify_html.inspect(html, data or spec(), strict_offline=strict)[0]
+
+    def test_more_resource_forms_are_rejected(self):
+        for markup in ('<svg viewBox="0 0 10 10" role="img" aria-label="圖"><image href="https://example.com/a.png" width="10" height="10"/></svg>',
+                       '<svg><image xlink:href="images/a.png" width="10" height="10"/></svg>',
+                       '<svg><use href="icons.svg#star"/></svg>',
+                       '<input type="image" src="go.png" alt="前往">',
+                       '<div data-background-image="images/cover.png"></div>',
+                       '<link rel="Stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC">',
+                       '<link rel="icon" href="https://example.com/favicon.png">'):
+            self.assertTrue(any("資源" in error for error in self.errors_for(markup)), markup)
+        self.assertTrue(any("CSS 包含未嵌入資源" in error for error in self.errors_for(css='.x{background-image:image-set("images/a.png" 1x)}')))
+        for script in ('<script type="module">import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";</script>',
+                       '<script type="module">import("https://example.com/m.js").then(m => m.go());</script>'):
+            self.assertTrue(any("外部資源" in error for error in self.errors_for(script=script)), script)
+
+    def test_firebase_poll_snippet_is_not_strict_offline(self):
+        text = (SKILL / "references" / "firebase-interactions.md").read_text(encoding="utf-8")
+        poll = text.split("## Poll")[1].split("```html")[2].split("```")[0]
+        self.assertTrue(any("gstatic" in error for error in self.errors_for(script=poll)))
+
+    def test_local_references_and_online_mode_pass(self):
+        self.assertEqual(self.errors_for('<svg><use href="#star"/></svg><img alt="" srcset="data:image/png;base64,iVBORw0KGgo= 1x">'), [])
+        online = spec()
+        online["deck"]["portability"] = "online"
+        self.assertEqual(self.errors_for('<input type="image" src="go.png" alt="前往">', strict=False, data=online), [])
+
+    def test_srcset_must_be_embedded_in_single_file(self):
+        # 第二輪 #11：只寫 srcset 的 data URI 圖片不算違規；srcset 裡有相對路徑就擋
+        errors = self.errors_for('<img alt="" srcset="data:image/png;base64,iVBORw0KGgo= 1x, images/b.png 2x">', strict=False)
+        self.assertTrue(any("images/b.png" in error for error in errors), errors)
+
+
+class FinalReviewTests(unittest.TestCase):
+    """第四位審查者（最終審查）：退回這輪改出來的退步與便宜的小修。"""
+
+    def errors_for(self, markup, strict=True, data=None):
+        return verify_html.inspect(with_extra(markup), data or spec(), strict_offline=strict)
+
+    def test_links_are_not_interaction_controls(self):
+        # 最終 #1：出處連結或「下一頁」錨點不能讓互動頁的「缺控制項」失效
+        for markup in ('<p>資料來源：<a href="https://example.gov/report">報告</a></p>', '<p>見<a href="#slide-3">下一頁</a></p>'):
+            html, data = interaction_page("tabs", "classification", markup)
+            errors = verify_html.inspect(html, data, strict_offline=False)[0]
+            self.assertTrue(any("缺少 tabs 對應的語意控制項" in error for error in errors), (markup, errors))
+
+    def test_hidden_or_disabled_inputs_are_not_controls(self):
+        # 最終 #18
+        for markup in ('<input type="hidden" name="x" value="1">', '<button type="button" disabled>停用</button>'):
+            html, data = interaction_page("tabs", "classification", markup)
+            errors = verify_html.inspect(html, data, strict_offline=True)[0]
+            self.assertTrue(any("缺少 tabs 對應的語意控制項" in error for error in errors), (markup, errors))
+
+    def test_active_descendant_only_counts_on_composite_roles(self):
+        # 最終 #6：沒有組合型 role 的容器帶 aria-activedescendant，裡面的 role=button 還是要能聚焦
+        errors, _ = self.errors_for('<div tabindex="0" aria-activedescendant="" aria-label="x"><div role="button" onclick="go()">下一步</div></div>')
+        self.assertTrue(any("下一步" in error and "鍵盤卻無法聚焦" in error for error in errors), errors)
+
+    def test_hidden_ancestors_skip_the_tab_check(self):
+        # 最終 #7：藏起來的對話框裡的 tabindex=-1 按鈕不檢查
+        for wrapper in ('<div hidden>{}</div>', '<div inert>{}</div>', '<div aria-hidden="true">{}</div>'):
+            errors, _ = self.errors_for(wrapper.format('<button type="button" tabindex="-1">關閉</button>'))
+            self.assertEqual(errors, [], wrapper)
+
+    def test_label_text_must_not_come_from_the_control_itself(self):
+        # 最終 #5：<label> 只包著 select、沒有自己的字
+        errors, _ = self.errors_for('<label><select><option>強</option><option>弱</option></select></label>')
+        self.assertTrue(any("select" in error and "可存取名稱" in error for error in errors), errors)
+        self.assertEqual(self.errors_for('<label>光照 <select><option>強</option></select></label>')[0], [])
+
+    def test_srcset_candidates_after_a_comma_without_space(self):
+        # 最終 #4：照 HTML 規格解析 srcset
+        pixel = "data:image/png;base64,iVBORw0KGgo="
+        for strict in (True, False):
+            errors, _ = self.errors_for(f'<img alt="" src="{pixel}" srcset="{pixel} 1x,{pixel} 2x">', strict=strict)
+            self.assertEqual(errors, [], strict)
+        self.assertEqual(verify_html.srcset_urls("a.png, b.png 2x,c.png 3x"), ["a.png", "b.png", "c.png"])
+
+    def test_imports_only_from_module_scripts_without_comments_or_strings(self):
+        # 最終 #8：字串裡的 'import'、註解裡的 import、一般 script 都不算
+        for script in ("<script>const KEYWORDS = ['import', 'from', 'def'];</script>",
+                       '<script>// 先 import "./old.js" 的寫法已淘汰\nconsole.log("ok")</script>',
+                       '<script type="module">const words = ["import", "x"]; /* import "./old.js" */</script>'):
+            html = insert_before(starter(), "</body>", script)
+            self.assertEqual(verify_html.inspect(html, spec(), strict_offline=True)[0], [], script)
+
+    def test_clearing_and_logical_assignments(self):
+        # 最終 #10
+        for code in ("$('#x').html('');", "Object.assign(el, {innerHTML: ''});", "const s = $(el).html( );"):
+            self.assertEqual(verify_html.html_sinks(code), [], code)
+        for code in ("el.innerHTML ||= user;", "el.innerHTML ??= user;", "el.innerHTML &&= user;"):
+            self.assertEqual(verify_html.html_sinks(code), ["innerHTML"], code)
+
+    def test_parser_keeps_no_unused_visible_text(self):
+        # 最終 #11：沒人讀的 visible 清單已刪掉
+        self.assertFalse(hasattr(verify_html.DocumentParser(), "visible"))
+
+    def test_reveal_shorthand_and_lazy_sources(self):
+        # 最終 #2：data-background（像網址時）與任何元素的 data-src
+        for markup in ('<section data-background="images/bg.png"></section>', '<iframe data-src="https://example.com/embed" title="x"></iframe>',
+                       '<img alt="" data-src="pic.png" src="data:image/png;base64,iVBORw0KGgo=">'):
+            self.assertTrue(any("資源" in error for error in self.errors_for(markup)[0]), markup)
+        self.assertEqual(self.errors_for('<div data-background="#ffffff"></div>')[0], [])
+
+    def test_about_blank_is_allowed(self):
+        # 最終 #19
+        self.assertEqual(self.errors_for('<iframe src="about:blank" title="畫布"></iframe>')[0], [])
+
+    def test_labelledby_target_named_by_image_alt(self):
+        # 最終 #20
+        errors, _ = self.errors_for('<span id="ic"><img alt="放大" src="data:image/png;base64,iVBORw0KGgo="></span>'
+                                    '<button type="button" aria-labelledby="ic"></button>')
+        self.assertEqual(errors, [])
+
+
+class SmallFixTests(unittest.TestCase):
+    """第二輪 #8、#11、#13 與「投影片數附頁數」的建議。"""
+
+    def test_labelledby_target_with_aria_label_names_the_control(self):
+        errors = verify_html.inspect(with_extra('<span id="lbl2" aria-label="音量"></span><input type="range" aria-labelledby="lbl2">'),
+                                     spec(), strict_offline=True)[0]
+        self.assertEqual(errors, [])
+
+    def test_roving_member_with_pointer_cursor_does_not_warn(self):
+        _, warnings = verify_html.inspect(with_extra('<div role="tablist" aria-label="分頁"><button role="tab" class="tb" tabindex="0">甲</button>'
+                                                     '<span role="tab" class="tb2" tabindex="-1">乙</span></div>', ".tb2{cursor:pointer}"),
+                                          spec(), strict_offline=True)
+        self.assertFalse(any("tb2" in warning for warning in warnings), warnings)
+
+    def test_word_cloud_controls_have_names(self):
+        text = (SKILL / "references" / "firebase-interactions.md").read_text(encoding="utf-8")
+        section = text.split("## Word Cloud")[1].split("```html")[2].split("```")[0]
+        controls = section.split('<div class="wordcloud-controls">')[1].split("<canvas")[0]
+        errors = verify_html.inspect(with_extra(controls), spec(), strict_offline=True)[0]
+        self.assertFalse(any("可存取名稱" in error for error in errors), errors)
+
+    def test_slide_count_message_shows_both_counts(self):
+        errors = verify_html.inspect(starter().replace('<section aria-labelledby="title-3"', '<div aria-labelledby="title-3"', 1),
+                                     spec(), strict_offline=True)[0]
+        self.assertTrue(any("2 頁" in error and "3 頁" in error for error in errors), errors)
+
+    def test_non_utf8_html_exits_two(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = Path(folder) / "big5.html"
+            page.write_bytes("<p>中文</p>".encode("big5"))
+            result = subprocess.run([sys.executable, str(SKILL / "scripts" / "verify_html.py"), "--html", str(page),
+                                     "--spec", str(TEMPLATE)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_scripts_do_not_write_bytecode(self):
+        # 第二輪 #17
+        environment = {key: value for key, value in os.environ.items() if key not in {"PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX"}}
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / "scripts"
+            copy.mkdir()
+            for script in (SKILL / "scripts").glob("*.py"):
+                (copy / script.name).write_bytes(script.read_bytes())
+            for name in ("validate_interactive_spec.py", "verify_html.py"):
+                subprocess.run([sys.executable, str(copy / name), "--help"], capture_output=True, env=environment, check=True)
+            self.assertFalse((copy / "__pycache__").exists(), list(copy.iterdir()))
+
+
+class RevealTests(unittest.TestCase):
+    """審查 #15：照 references/reveal-components.md 做的 Reveal.js 簡報也要拿得到結果。"""
+
+    def deck(self, attributes: bool) -> str:
+        sections = []
+        for number, (title, kind) in enumerate((("為何要學", "none"), ("拖拉看看", "slider"), ("換你試", "none")), 1):
+            extra = f' data-slide="{number}" data-interaction="{kind}"' if attributes else ""
+            body = (f'<h2>{title}</h2><aside class="notes">講稿</aside>')
+            if kind == "slider":
+                body += '<label for="s">值</label><input id="s" type="range"><p data-fallback>靜態對照</p>'
+            sections.append(f"<section{extra}>{body}</section>")
+        return ('<!doctype html><html lang="zh-Hant"><head><meta name="viewport" content="width=device-width">'
+                '<style>@media (prefers-reduced-motion: reduce){*{transition:none}}</style></head><body>'
+                '<div class="reveal"><div class="slides">' + "".join(sections) + '</div></div>'
+                '<p aria-live="polite" id="status"></p></body></html>')
+
+    def online(self):
+        data = spec()
+        data["deck"]["portability"] = "online"
+        return data
+
+    def test_reveal_sections_are_slides(self):
+        errors, _ = verify_html.inspect(self.deck(attributes=True), self.online(), strict_offline=False)
+        self.assertEqual(errors, [])
+
+    def test_reveal_sections_without_data_slide_are_numbered_in_order(self):
+        errors, _ = verify_html.inspect(self.deck(attributes=False), self.online(), strict_offline=False)
+        self.assertFalse(any("投影片數" in error or "data-slide" in error for error in errors), errors)
+        self.assertTrue(any("第 2 頁互動類型與規格不同" in error for error in errors), errors)  # 沒寫 data-interaction 照 none 算
+
+
+class AccessibleNameTests(unittest.TestCase):
+    """審查 #16：合法的名稱寫法不能被擋。"""
+
+    def errors_for(self, markup):
+        return verify_html.inspect(with_extra(markup), spec(), strict_offline=True)[0]
+
+    def test_valid_names_pass(self):
+        for markup in ('<label><input type="radio" name="q1" value="a"> 選項 A</label>',
+                       '<button type="button"><img alt="放大圖表" src="data:image/png;base64,iVBORw0KGgo="></button>',
+                       '<form><input type="submit" value="送出答案"></form>',
+                       '<input type="button" value="看答案">'):
+            self.assertEqual(self.errors_for(markup), [], markup)
+
+    def test_missing_names_still_fail(self):
+        for markup in ('<input type="button">', '<button type="button"><img alt="" src="data:image/png;base64,iVBORw0KGgo="></button>',
+                       '<input type="text">'):
+            self.assertTrue(any("可存取名稱" in error for error in self.errors_for(markup)), markup)
+
+
 class KeyboardTests(unittest.TestCase):
     def errors_for(self, markup, css=""):
         return verify_html.inspect(with_extra(markup, css), spec(), strict_offline=True)
+
+    def test_roving_tabindex_group_is_reachable(self):
+        # 審查 #18：標準 ARIA 分頁只有一個 tabindex=0，其餘 -1
+        errors, _ = self.errors_for('<ul role="tablist"><li role="tab" tabindex="0" aria-selected="true">甲</li>'
+                                    '<li role="tab" tabindex="-1" aria-selected="false">乙</li></ul>')
+        self.assertEqual(errors, [])
+
+    def test_roving_group_without_an_entry_fails(self):
+        errors, _ = self.errors_for('<ul role="tablist"><li role="tab" tabindex="-1">甲</li><li role="tab" tabindex="-1">乙</li></ul>')
+        self.assertTrue(any("role=tab" in error for error in errors), errors)
+
+    def test_native_control_with_negative_tabindex_fails(self):
+        errors, _ = self.errors_for('<button type="button" tabindex="-1" onclick="go()">看答案</button>')
+        self.assertTrue(any("看答案" in error for error in errors), errors)
+        errors, _ = self.errors_for('<button type="button" tabindex="-1">看答案</button>')
+        self.assertTrue(any("tabindex=\"-1\"" in error for error in errors), errors)
+
+    def test_native_roving_toolbar_is_reachable(self):
+        errors, _ = self.errors_for('<div role="toolbar" aria-label="工具"><button type="button" tabindex="0">甲</button>'
+                                    '<button type="button" tabindex="-1">乙</button></div>')
+        self.assertEqual(errors, [])
 
     def test_div_onclick_fails_even_without_declared_interaction(self):
         errors, _ = self.errors_for('<div class="type-card" onclick="goto(2)"><h3>卡片</h3></div>')

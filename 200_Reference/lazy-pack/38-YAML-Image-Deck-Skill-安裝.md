@@ -166,6 +166,12 @@ cat > "{{SYNC_ROOT}}/skills/yaml-image-deck/NOTICE.md" <<'AGENT_LAZYPACK_YAML_IM
 - `scripts/validate_spec.py`、`scripts/verify_images.py` 已有本機改動，檔頭逐項列出；上游更新時逐段合併，不直接覆蓋。
 - `tests/` 是本機新增；`assets/spec-template.yaml` 的字型候選加上 macOS 內建的圓體-繁。
 - 其餘 `references/`、`agents/openai.yaml` 維持上游內容。
+
+## 2026-12-21
+
+- `scripts/verify_images.py` 加上黃金樣張核對：除了樣張本身，每一頁的 AI 紀錄要是這張圖現在的版本（檔名與雜湊對得上），
+  而且 `references` 有目前樣張的雜湊；和 `soil-image-deck/scripts/verify_images.py` 的同名函式逐字相同，改一邊就改另一邊。
+- 本技能沒有版本號或 CHANGELOG，改動記在這裡。
 AGENT_LAZYPACK_YAML_IMAGE_DECK_NOTICE_MD_53337BF7EA
 
 # yaml-image-deck/SKILL.md
@@ -248,7 +254,9 @@ Windows PowerShell 寫成 `$S = "<同步根目錄>\skills\yaml-image-deck\script
 7. 其餘頁一頁一次生圖，每次都把樣張當參考圖送進引擎（見〈黃金樣張〉）。使用者明確要求平行時讀 `references/subagent-batching.md`，
    每個 worker 拿同一份 YAML 與樣張。
 8. 檢查逐字文字、版型、主體數量、safe area、粗圓字與風格一致性，只重生沒過的頁（退件條件見 `references/validation.md`）。
-9. 跑 `verify_images.py`，要 `VALID`：每頁的圖都在、資料夾裡沒有 spec 沒列的圖、比例是 16:9。再跑 `ai_image_record.py check`。
+9. 跑 `verify_images.py`，要 `VALID`：每頁的圖都在、資料夾裡沒有 spec 沒列的圖、比例是 16:9；`style_lock: golden_sample` 時，
+   除了樣張本身每一頁的 AI 紀錄都要是這張圖現在的版本，而且附了目前的樣張（比對雜湊；只有使用者同意改用不能帶參考圖的
+   引擎時才加 `--allow-missing-style-ref`，回報寫明）。再跑 `ai_image_record.py check`。
 10. 打包與轉圖複查（見〈打包〉）。
 11. 回報 PPTX、模式、圖資料夾、spec、AI 紀錄摘要（各引擎張數）與每頁最終提示詞的位置，全部寫絕對路徑。
 
@@ -694,8 +702,18 @@ Local changes (2026-11-28; no longer byte-identical, merge upstream updates by h
 - also reports image files in the folder that the spec does not list (for example page_02_bad.png
   left over from a regeneration) and fails, so the folder holds exactly the planned pages;
 - reports every missing page at once; duplicate output names fail.
+Local changes (2026-12-21, same check as soil-image-deck/scripts/verify_images.py; keep the two in step):
+- style_lock golden_sample: every page other than the sample itself must have an AI image record
+  (<image>.ai.json, image-generator's ai-image-record-v1) that belongs to the image as it is now (name and
+  sha256 match, otherwise it is stale) and lists the current sample among its references (by sha256).
+  A wrong name and a wrong sha256 are reported separately (a renamed picture needs a new record).
+  Only one page may be the golden sample picture itself; further pages with it are duplicates.
+- a spec that is not a mapping, or a page whose output is not a text path, is INVALID instead of a crash.
+  --allow-missing-style-ref turns these into warnings for an engine that cannot take a reference image.
 """
 import argparse
+import hashlib
+import json
 from pathlib import Path
 import sys
 
@@ -708,14 +726,99 @@ except ImportError:
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 
 
+def sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def find_reference(value, spec_path, folder):
+    """The golden sample file: as written, then relative to the spec, the working folder, the images folder."""
+    given = Path(str(value)).expanduser()
+    candidates = [given] if given.is_absolute() else [spec_path.parent / given, Path.cwd() / given, folder / given.name]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def style_reference_problems(spec, spec_path, folder, names):
+    """Pages whose AI record does not show the current golden sample among its reference images."""
+    deck = spec.get("deck") if isinstance(spec.get("deck"), dict) else {}
+    if deck.get("style_lock", "golden_sample") != "golden_sample":
+        return []
+    design = spec.get("design_system") if isinstance(spec.get("design_system"), dict) else {}
+    value = str(design.get("style_reference") or "").strip()
+    if not value:
+        return ["style_lock golden_sample needs design_system.style_reference (the approved sample's path)"]
+    sample = find_reference(value, spec_path, folder)
+    if sample is None:
+        return [f"golden sample not found: {value} (checked next to the spec, the working folder and the images folder)"]
+    sample_sha = sha256(sample)
+    problems = []
+    # The sample may sit in the deck (one of the pages) or elsewhere; either way only one page may be that picture.
+    sample_pages = 1 if any((folder / name).resolve() == sample.resolve() for name in names) else 0
+    for name in names:
+        image = folder / name
+        if not image.is_file():
+            continue
+        image_sha = sha256(image)
+        if image.resolve() == sample.resolve():
+            continue
+        if image_sha == sample_sha:
+            if sample_pages == 0:
+                sample_pages = 1  # the first page holding the sample picture is the sample
+            else:
+                problems.append(f"{name}: the same picture as the golden sample {sample.name} (a duplicate page)")
+            continue
+        record = folder / f"{name}.ai.json"
+        if not record.is_file():
+            problems.append(f"{name}: no AI image record ({record.name}), so nothing shows the golden sample was attached")
+            continue
+        try:
+            data = json.loads(record.read_text(encoding="utf-8"))
+            refs = data.get("references") or []
+        except (ValueError, AttributeError):
+            problems.append(f"{name}: {record.name} is not a valid record")
+            continue
+        if data.get("image") != name:
+            problems.append(f"{name}: the record names {data.get('image')!r}, not {name!r}; after renaming a picture, "
+                            "rewrite its record (image-generator ai_image_record.py write)")
+        if data.get("sha256") != image_sha:
+            problems.append(f"{name}: the record is stale (its sha256 belongs to another picture); "
+                            "the picture was redrawn or replaced without rewriting its record")
+        if data.get("image") != name or data.get("sha256") != image_sha:
+            continue
+        if not isinstance(refs, list):
+            refs = []
+        shas = {ref.get("sha256") for ref in refs if isinstance(ref, dict)}
+        files = {Path(str(ref.get("file", ""))).name for ref in refs if isinstance(ref, dict)}
+        if sample_sha in shas:
+            continue
+        if sample.name in files:
+            problems.append(f"{name}: drawn with an older version of the golden sample {sample.name}; redraw it with the current sample")
+        else:
+            problems.append(f"{name}: the golden sample {sample.name} was not attached as a reference image")
+    return problems
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--spec", required=True)
     parser.add_argument("--images-dir", required=True)
     parser.add_argument("--ratio-tolerance", type=float, default=0.01)
+    parser.add_argument("--allow-missing-style-ref", action="store_true",
+                        help="golden-sample problems become warnings (only for an engine that cannot take a "
+                             "reference image, after the user agreed; say so in the delivery report)")
     args = parser.parse_args(argv)
 
-    spec = yaml.safe_load(Path(args.spec).read_text(encoding="utf-8"))
+    spec_path = Path(args.spec)
+    spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
+    if not isinstance(spec, dict):
+        print(f"INVALID\n- {spec_path} is not a YAML mapping (run validate_spec.py first)")
+        return 1
     folder = Path(args.images_dir)
     target_ratio = 16 / 9
     errors = []
@@ -724,9 +827,11 @@ def main(argv=None):
         return 1
 
     expected_names = []
-    for slide in spec.get("slides", []):
-        page = int(slide["page"])
-        expected = Path(slide.get("output", f"page_{page:02d}.png")).name
+    for index, slide in enumerate(spec.get("slides") or [], 1):
+        if not isinstance(slide, dict) or not isinstance(slide.get("output"), str) or not slide["output"].strip():
+            errors.append(f"slides[{index}]: output must be a file path written as text (run validate_spec.py first)")
+            continue
+        expected = Path(slide["output"]).name
         expected_names.append(expected)
         path = folder / expected
         if not path.exists():
@@ -745,12 +850,22 @@ def main(argv=None):
     for name in extra:
         errors.append(f"extra {name}: not in the spec; move rejected versions to a rejected/ folder")
 
+    style_problems = style_reference_problems(spec, spec_path, folder, expected_names)
+    if args.allow_missing_style_ref:
+        for problem in style_problems:
+            print(f"WARN {problem} (allowed by --allow-missing-style-ref; report it)")
+    else:
+        errors += style_problems
+
     if errors:
         print("INVALID")
         for error in errors:
             print(f"- {error}")
         return 1
-    print(f"VALID: exactly the {len(expected_names)} planned images exist and match the target ratio")
+    print(f"VALID: exactly the {len(expected_names)} planned images exist and match the target ratio"
+          + ("" if style_problems or (spec.get("deck") if isinstance(spec.get("deck"), dict) else {}).get(
+              "style_lock", "golden_sample") != "golden_sample"
+             else "; every page other than the golden sample was drawn with it"))
     return 0
 
 
@@ -768,8 +883,10 @@ when soil-image-deck sits next to this skill and python-pptx is installed.
 """
 import contextlib
 import copy
+import hashlib
 import importlib.util
 import io
+import json
 import sys
 import tempfile
 import unittest
@@ -799,6 +916,15 @@ except ImportError:
     PACK = None
 
 
+def write_record(image, refs=()):
+    """A minimal ai-image-record-v1 sidecar like image-generator writes (only the fields read here)."""
+    def digest(path):
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    record = {"schema": "ai-image-record-v1", "image": image.name, "sha256": digest(image),
+              "references": [{"file": Path(ref).name, "sha256": digest(ref)} for ref in refs]}
+    Path(f"{image}.ai.json").write_text(json.dumps(record), encoding="utf-8")
+
+
 def quiet(function, *args, **kwargs):
     with contextlib.redirect_stdout(io.StringIO()) as out:
         result = function(*args, **kwargs)
@@ -817,6 +943,10 @@ class YamlDeckTests(unittest.TestCase):
             image = Image.new("RGB", (192, 108), (30 * page, 90, 140))
             image.paste((250, 250, 250), (20, 20, 120, 60))
             image.save(self.images / f"page_{page:02d}.png")
+        sample = self.images / "page_02.png"  # the template's style_reference
+        write_record(sample)
+        for page in (1, 3):
+            write_record(self.images / f"page_{page:02d}.png", [sample])
 
     def write(self, spec=None):
         path = self.root / "spec.yaml"
@@ -858,6 +988,86 @@ class YamlDeckTests(unittest.TestCase):
         self.assertIn("extra page_01_old.png", out)
         (self.images / "page_01_old.png").unlink()
         self.assertEqual(quiet(VERIFY.main, ["--spec", str(self.write()), "--images-dir", str(self.images)])[0], 0)
+
+    def verify(self, *extra, spec=None):
+        return quiet(VERIFY.main, ["--spec", str(self.write(spec)), "--images-dir", str(self.images), *extra])
+
+    def test_verify_checks_golden_sample_records(self):
+        code, out = self.verify()
+        self.assertEqual(code, 0, out)
+        self.assertIn("drawn with it", out)
+        write_record(self.images / "page_03.png")  # drawn without the sample
+        code, out = self.verify()
+        self.assertEqual(code, 1)
+        self.assertIn("page_03.png: the golden sample page_02.png was not attached", out)
+        code, out = self.verify("--allow-missing-style-ref")
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN", out)
+        (self.images / "page_01.png.ai.json").unlink()
+        code, out = self.verify()
+        self.assertIn("page_01.png: no AI image record", out)
+        spec = copy.deepcopy(self.spec)
+        spec["deck"]["style_lock"] = "none"
+        self.assertEqual(self.verify(spec=spec)[0], 0)
+
+    def test_verify_reports_stale_record_and_older_sample(self):
+        Image.new("RGB", (192, 108), "blue").save(self.images / "page_03.png")  # redrawn, record not rewritten
+        code, out = self.verify()
+        self.assertEqual(code, 1)
+        self.assertIn("page_03.png: the record is stale", out)
+        write_record(self.images / "page_03.png", [self.images / "page_02.png"])
+        Image.new("RGB", (192, 108), "red").save(self.images / "page_02.png")  # sample redrawn afterwards
+        write_record(self.images / "page_02.png")
+        code, out = self.verify()
+        self.assertEqual(code, 1)
+        self.assertIn("older version of the golden sample", out)
+
+    # final review #7, #10, #11
+    def test_verify_duplicate_sample_and_malformed_spec(self):
+        (self.images / "page_03.png").write_bytes((self.images / "page_02.png").read_bytes())
+        code, out = self.verify()
+        self.assertEqual(code, 1)
+        self.assertIn("page_03.png: the same picture as the golden sample page_02.png (a duplicate page)", out)
+        listed = self.root / "list.yaml"
+        listed.write_text("- a\n", encoding="utf-8")
+        code, out = quiet(VERIFY.main, ["--spec", str(listed), "--images-dir", str(self.images)])
+        self.assertEqual(code, 1)
+        self.assertIn("is not a YAML mapping", out)
+        spec = copy.deepcopy(self.spec)
+        spec["slides"][0]["output"] = None
+        code, out = self.verify(spec=spec)
+        self.assertEqual(code, 1)
+        self.assertIn("slides[1]: output must be a file path written as text", out)
+
+    def test_verify_helpers_match_soil_image_deck(self):
+        other = SKILL.parent / "soil-image-deck" / "scripts" / "verify_images.py"
+        if not other.is_file():
+            self.skipTest("soil-image-deck not installed next to this skill")
+        import ast
+
+        def functions(path):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            return {node.name: ast.dump(node) for node in tree.body if isinstance(node, ast.FunctionDef)}
+        mine, theirs = functions(SCRIPTS / "verify_images.py"), functions(other)
+        for name in ("sha256", "find_reference", "style_reference_problems"):
+            self.assertEqual(mine[name], theirs[name], f"{name} differs between the two verify_images.py")
+
+    @unittest.skipUnless(PACK, "needs soil-image-deck next to this skill and python-pptx (python-tools-python)")
+    def test_soil_packer_accepts_this_schema_in_plate_mode(self):
+        spec = copy.deepcopy(self.spec)
+        spec["deck"]["output_mode"] = "plate"
+        for slide in spec["slides"]:
+            slide["overlay_blocks"] = [{"type": "title", "text": "標題", "x": 0.8, "y": 0.5, "w": 11.5, "h": 1.8},
+                                       {"type": "body", "text": "一句說明", "x": 0.8, "y": 2.6, "w": 6, "h": 0.8}]
+        self.assertEqual(self.validate(spec)[0], 0)
+        self.assertEqual(spec["schema_version"], "yaml_image_deck_v1")
+        out = self.root / "plate.pptx"
+        quiet(PACK.pack_plate, self.images, out, spec, families=[["Yuanti TC", "圓體-繁"]],
+              coverage=lambda font: None, ratio_of=lambda font: 1.25)
+        from pptx import Presentation
+        slides = list(Presentation(str(out)).slides)
+        self.assertEqual(len(slides), 3)
+        self.assertIn("標題", [shape.text_frame.text for shape in slides[0].shapes if shape.has_text_frame])
 
     @unittest.skipUnless(PACK, "needs soil-image-deck next to this skill and python-pptx (python-tools-python)")
     def test_soil_packer_accepts_this_schema(self):

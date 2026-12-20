@@ -163,6 +163,41 @@ cat > "{{SYNC_ROOT}}/skills/soil-image-deck/NOTICE.md" <<'AGENT_LAZYPACK_SOIL_IM
 - `scripts/render_check.py` 與 `tests/` 是本機新增。
 - `assets/soil-spec-template.yaml`：同版型連續上限改成 2（與 `references/layout-recipes.md` 一致），字型候選加上 macOS 內建的圓體-繁。
 - 其餘 `references/`、`agents/openai.yaml` 維持上游內容。
+
+## 2026-12-21 深度核對後的改動
+
+- `pack_pptx.py`：WebP 另存 PNG 再放進簡報；plate 檢查顏色寫法與 palette 名稱，用到內建深色預設時警告；
+  `title_font`、`body_font` 與框裡的 `font` 要和本機字族名稱完全相同。
+- `render_check.py`：字型名稱只認完全相同的字族；轉完讀 PDF 內嵌字型，被換字就判失敗；結果另存 `render_check.txt`。
+- `verify_images.py`：`style_lock: golden_sample` 時，第 2 頁起每張圖的 AI 紀錄都要附目前的樣張（比對雜湊）。
+- `validate_spec.py`：接受 `visual_intent`；`source_refs` 要對到根層 `sources`；共用 11 個 `semantic_structure` 以外的值印警告。
+  範本第 3 頁的 `semantic_structure` 與 `layout_router` 由 `action` 改成共用詞 `decision`。
+- `SKILL.md`：接手 `soil-general-deck`／`soil-html-deck` 規格時教學欄位照搬；要成品時做到轉圖複查才算完成；
+  中文字多或要逐字正確的頁選 plate 的判斷（另參考同作者 `opencode-presentation-skills` 的 soil-image-deck 變體，自己改寫）。
+
+- 獨立審查後（同日）：`pack_pptx.py` 的字型偏好只認完全相同或「spec 名稱是字族名稱開頭」並算替換、核對字型涵蓋框裡的字、
+  數值欄位與 align／anchor／bold 的寫法、字數估算改成字型行高與照單字換行、`--mode` 要和 spec 一致、暫存不放圖片資料夾、
+  舊 PPTX 移到 `_prev/`、Windows 字型名稱整理；`render_check.py` 核對不了時回 `UNVERIFIED`（結束代碼 3）、PDF 多出未指定
+  字型時 WARN、崩潰也寫紀錄、上一次輸出移到 `_prev/`；`verify_images.py` 擋過期的 AI 紀錄；`validate_spec.py` 擋沒有 `id`
+  的版型、空白必填欄位、格式錯的 spec。
+- 第二次獨立審查後（同日）：形狀框不套用 `font`、數值欄位的 null 當成沒寫並寫回預設值、`--output` 要是一般 `.pptx`、
+  baked 遇到 `overlay_blocks` 就停、`validate_spec.py` 要求 `output_mode` 與 `soil_image_deck_v2`、`render_check.py`
+  用 `--allow-missing-fonts` 時判 `UNVERIFIED` 並把判決放在最後一行、紀錄檔名不符與雜湊不符分開報、CMYK 圖可裁切、
+  fc-list 列不出字型時改讀字型檔、先存檔再清暫存。
+- 最終審查後（同日）：沒有 fontconfig 時 `render_check.py` 不核對 PDF 字型、判 `UNVERIFIED`；選填欄位空字串當成沒寫；
+  缺字檢查略過格式字元並附 U+XXXX；字族名稱換寫時印出；多頁與樣張同圖報重複；`validate_spec.py` 擋空 `deck`、
+  baked 帶 `overlay_blocks`、非對照表的 `palette`。尚未做：可變字型具名樣式（fvar）的 PostScript 名稱、Windows 實機。
+- 另參考同作者 `mathruffian-dot/codex-presentation-skills` 的 `image-poster-deck` 與 `image-editable-deck`（MIT），只取想法、
+  自己改寫：baked 每頁畫進圖的字最多 20 字（`validate_spec.py` 擋）、中文畫錯不反覆重生、plate 底圖不畫假圖表、
+  成段文字與小字標籤不交給生圖。
+
+## 刻意不跟
+
+- 上游 plate 舊格式的局部擺圖（每頁 `img_x`、`img_y`、`img_w`、`img_h`、`no_crop`）：本技能的 plate 底圖一律滿版，
+  要局部配圖的頁改用 `soil-general-deck`。上游這段讀的是 `pages`／`style`／`blocks` 舊欄位，和它自己的 v2 範本對不上。
+- `opencode-presentation-skills` 變體的三處：plate 沒有粗圓字時可改用「穩重」的非圓字（本技能照主 repo 與
+  `soil-deck-skills`：沒有粗圓字就停）；生圖改走 OpenCode 的 `draw` 技能（本技能照 `image-generator`）；
+  繁中教學簡報一律預設 plate（本技能不改範本預設，改成依每頁的字量判斷，見 `SKILL.md`〈兩種輸出〉）。
 AGENT_LAZYPACK_SOIL_IMAGE_DECK_NOTICE_MD_53337BF7EA
 
 # soil-image-deck/SKILL.md
@@ -196,7 +231,7 @@ description: "觸發：SOIL 圖像簡報、純圖教學投影片、YAML 驅動 S
 
 | 欄位（`deck.`） | 可選值 | 預設 |
 | :-- | :-- | :-- |
-| `output_mode` | `baked`、`plate` | 依需求（見〈兩種輸出〉） |
+| `output_mode` | `baked`、`plate` | 一定要寫，依需求選（見〈兩種輸出〉）；`validate_spec.py` 沒看到就擋 |
 | `planning_mode` | `quick`、`yaml_spec` | `yaml_spec` |
 | `generation_strategy` | `sequential`、`subagents` | `sequential`；使用者明確要求平行、環境也允許才用 `subagents` |
 | `style_lock` | `none`、`golden_sample` | `golden_sample` |
@@ -208,7 +243,7 @@ description: "觸發：SOIL 圖像簡報、純圖教學投影片、YAML 驅動 S
 
 - 每一頁的圖都經 `image-generator`：Codex 用原生生圖；Claude 沒有內建生圖工具，用 `codex_image.py`，這就是 Claude
   的正式路線，照用不必另外問；AntiGravity 用原生生圖。不寫 API 程式，也不要求 API key。
-- 不拿 Pillow、CSS、SVG、程式畫的形狀或佔位圖充當投影片的圖。
+- 不拿 Pillow、CSS、SVG、程式畫的形狀、通用漸層底、假截圖或佔位圖充當投影片的圖。
 - 換到下一個引擎（Gemini、本機 Qwen）之前一律先問使用者，見〈中途換引擎與授權〉。
 - 收下的圖存進專案的 `slides/images/`，檔名就是 spec 那頁的 `output`。退件的舊版連同紀錄移到 `slides/rejected/`，
   不留在 images 資料夾（`verify_images.py` 會擋）。
@@ -217,8 +252,8 @@ description: "觸發：SOIL 圖像簡報、純圖教學投影片、YAML 驅動 S
 
 ## 黃金樣張要真的送進引擎
 
-1. 先生一張有代表性的內容頁（不是封面）當樣張，檢查教學清楚度、版型、文字、粗圓字與風格，通過後把路徑寫進
-   `design_system.style_reference`。
+1. 先生一張有代表性的內容頁（不是封面）當樣張，檢查教學清楚度、主體數量、閱讀動線、版型、文字、粗圓字、
+   safe area 與風格，通過後把路徑寫進 `design_system.style_reference`。使用者說要先看樣張時，停下給他看，同意再往下。
 2. 後面每一頁都把樣張「當成圖」帶進生圖，不能只在 YAML 寫路徑。各路線帶法與提示詞寫法見
    `image-generator/references/series-consistency.md`（Codex、AntiGravity 原生附圖尚未實測，第一次先試一頁比對）。
    Claude 的指令：
@@ -230,7 +265,12 @@ description: "觸發：SOIL 圖像簡報、純圖教學投影片、YAML 驅動 S
    ```
 
 3. 本機 Qwen 不能帶參考圖；換過去前問使用者時要先講風格可能漂移。
-4. 簡報要剛好 16:9：引擎的橫圖多半不是 16:9，`--size 1920x1080` 會置中裁掉邊緣，重要內容要在 safe area 內。
+4. `verify_images.py` 會核對除了樣張本身以外每一頁（封面也算）的 AI 紀錄：紀錄要是這張圖現在的版本（檔名與雜湊對得上，
+   圖重生過卻沒重寫紀錄會報 stale），`references` 裡要有「目前這張」樣張；樣張重生過，之前用舊樣張畫的頁要重畫。
+   只有使用者同意改用不能帶參考圖的引擎時，才加 `--allow-missing-style-ref` 放行，回報要寫明。
+   `validate_spec.py` 在生圖前就要 `style_reference`：先填好樣張要存的路徑（範本是 `slides/images/page_02.png`），
+   樣張生好後檔名要一致。
+5. 簡報要剛好 16:9：引擎的橫圖多半不是 16:9，`--size 1920x1080` 會置中裁掉邊緣，重要內容要在 safe area 內。
 
 ## 中途換引擎與授權
 
@@ -247,6 +287,18 @@ description: "觸發：SOIL 圖像簡報、純圖教學投影片、YAML 驅動 S
   `design_system.typography.plate_font_preferences`；都沒裝才由 `pack_pptx.py` 依內建候選挑本機有的粗圓字
   （jf open 粉圓、GenSenRounded TW、GenJyuuGothic／源柔ゴシック，最後是 macOS 內建的「圓體-繁」Yuanti TC），
   並印出實際用了哪一套。全都沒有就停下回報，不換成尖角字。
+- plate 另外指定的 `title_font`、`body_font` 與框裡的 `font`，要和本機字族名稱完全相同（`Yuanti TC` 或 `圓體-繁` 可以，
+  `Yuanti` 不行：轉檔程式與 PowerPoint 照名稱找字，差一點就換成尖角字）；`--check-only` 會擋，並提示本機有的名稱。
+- `plate_font_preferences` 先找名稱完全相同的字族；找不到時只接受「spec 寫的名稱是本機字族名稱的開頭」
+  （`jf open 粉圓` → `jf open 粉圓 2.1`），而且當成替換印出 `[font] … 改用 …`；`PingFang TC Rounded` 不會落到 `PingFang TC`。
+- `--check-only` 也核對字型涵蓋框裡每個字（讀字型的字表）；缺字時 PowerPoint 會拿別的字補，常是尖角黑體，所以擋下。
+  字表讀不到會印 `[warn]`，那就靠轉圖複查。
+- `render_check.py` 轉完會讀 PDF 內嵌的字型，PPTX 指定的字沒出現在 PDF 就判失敗（代表轉檔時被換字）；PDF 另外多了
+  PPTX 沒指定的字型時印 `WARN`（多半是缺字被補），要看 montage 那幾個字。字型名稱查不到、核對不了時最後一行是
+  `UNVERIFIED`、結束代碼 3，不算通過：這台沒有 fontconfig 時轉檔字型無法核對，裝 fontconfig（Homebrew）後重跑；讀不到 PDF 字型時補裝 poppler。加了 `--allow-missing-fonts`
+  照轉時，只要有字型沒裝或被換掉，判決也是 `UNVERIFIED`。螢幕上第一行印 `report=` 紀錄位置，最後一行是判決
+  （`PASS`／`FAIL`／`UNVERIFIED`），`render_check.txt` 的最後一行也是。LibreOffice
+  轉出的粗體可能是合成粗體，總覽的字重會和 PowerPoint 略有差別，不算失敗。
 - PPTX 不內嵌字型：plate 簡報要在別台電腦（特別是 Windows）打開時，對方也要有那套字，否則 PowerPoint 會換字；交付時寫明。
 
 ## SOIL 六引擎
@@ -260,6 +312,15 @@ description: "觸發：SOIL 圖像簡報、純圖教學投影片、YAML 驅動 S
 
 使用者交來的 SOIL YAML 已驗證、而且概念、流程、頁面角色與視覺系統都寫清楚時，才可以略過引擎 1–5。
 
+### 接手 `soil-general-deck`、`soil-html-deck` 的規格
+
+- 拿到 `<slug>.soil.yaml`（`soil_core_v1`）或 HTML 簡報規格時，教學欄位照搬：`learning_task`、`core_point`、
+  `visible_text`、`speaker_only`、`source_refs` 與根層 `sources` 不改寫；只補本技能的欄位（`deck` 的四個設定軸、
+  `canvas`、`design_system`、每頁 `output`、plate 的 `overlay_blocks`）。`visual_intent` 可以代替 `visual`。
+- 發現教學上的問題要改字或改學習任務時，先回報，改核心那份，再同步進 `spec.yaml`，兩份不各改各的。
+- `semantic_structure` 用三種 SOIL 簡報共用的 11 個值（清單在 `soil-general-deck/references/soil-deck-core.md`）；
+  `validate_spec.py` 遇到舊詞（例如 `action`）會印 `WARN`，之後要轉 HTML 前先換掉。
+
 ## 製作流程與指令
 
 先設兩個變數（`{{SYNC_ROOT}}` 換成本機的同步根目錄）。`python-tools-python` 是三個 Agent 共用、已裝 PyYAML、Pillow、
@@ -270,7 +331,7 @@ python-pptx 的 Python；沒有它時改用裝了這三個套件的 `python3`。
 S="{{SYNC_ROOT}}/skills/soil-image-deck/scripts"
 G="{{SYNC_ROOT}}/skills/image-generator/scripts"
 python-tools-python "$S/validate_spec.py" --spec spec.yaml                                   # 1. 生圖前
-python-tools-python "$S/verify_images.py" --spec spec.yaml --images-dir slides/images         # 5. 缺檔、多出來的檔、16:9
+python-tools-python "$S/verify_images.py" --spec spec.yaml --images-dir slides/images         # 5. 缺檔、多餘檔、16:9、樣張
 python3 "$G/ai_image_record.py" check slides/images                                          # 6. 收費課程加 --commercial
 python-tools-python "$S/pack_pptx.py" --mode baked --spec spec.yaml --images-dir slides/images --output slides/deck.pptx
 python-tools-python "$S/pack_pptx.py" --mode plate --spec spec.yaml --images-dir slides/images --check-only   # plate 先檢查
@@ -280,29 +341,44 @@ python-tools-python "$S/render_check.py" --pptx slides/deck.pptx --out-dir slide
 1. `validate_spec.py` 要 `VALID` 才開始生圖。
 2. 生黃金樣張並驗收，路徑寫回 spec。
 3. 逐頁生圖：帶樣張、寫紀錄。平行生成先讀 `references/subagent-batching.md`，每個 worker 拿同一份 spec 與樣張。
-4. 看每一張原圖和總覽；只重生沒過的頁，舊版移到 `slides/rejected/`。檢查項目見 `references/validation.md`。
-5. `verify_images.py` 要 `VALID`：每頁的圖都在、資料夾裡沒有 spec 沒列的圖、比例是 16:9。
+4. 逐張看原圖；只重生沒過的頁，舊版移到 `slides/rejected/`。檢查項目見 `references/validation.md`。整份的總覽是第 8 步
+   `render_check.py` 拼的 `montage.png`，在那裡看出風格不一致的頁，一樣只重生那幾頁再重新打包。
+5. `verify_images.py` 要 `VALID`：每頁的圖都在、資料夾裡沒有 spec 沒列的圖、比例是 16:9，除了樣張本身每一頁都附了樣張。
 6. `ai_image_record.py check` 要 `PASS`；最後一行的各引擎張數照抄進回報。
 7. 打包（見下一節）。
-8. `render_check.py` 要 `PASS`，再打開 `slides/render/montage.png` 逐頁看。
-9. 回報 PPTX、模式、圖資料夾、spec、AI 紀錄摘要、plate 實際用的字型，全部寫絕對路徑。
+8. `render_check.py` 要 `PASS`（結果另存在 `slides/render/render_check.txt`；上一次的總覽與紀錄移到 `slides/render/_prev/`），
+   再打開 `slides/render/montage.png` 逐頁看。
+9. 回報 PPTX、模式、圖資料夾、spec、AI 紀錄摘要、plate 實際用的字型、`montage.png` 與 `render_check.txt`，全部寫絕對路徑。
+
+使用者要的是成品時，做到第 9 步才算完成，不停在提示詞或大綱。中途只在使用者要求逐步確認，或要換引擎（見〈中途換引擎與授權〉）時停下問。
 
 ## 打包：三個 Agent 都用本機 `pack_pptx.py`
 
 - 不用 Codex 的 Presentations 外掛：它預設把簡報放到雲端並回傳連結，投影片圖會上傳。三個 Agent 一律在本機打包，成品留在專案。
 - baked 一律給 `--spec`：只打包 spec 列出的頁，缺圖就停，資料夾裡多出來的圖列為「略過」；有 `speaker_only` 就寫進備忘稿。
   不給 `--spec` 時只收嚴格命名的 `page_NN.png`，頁碼要從 1 連續，也不會有備忘稿。
-- plate：每頁的 `overlay_blocks` 寫法見 `references/plate-overlay.md`。先跑 `--check-only`：字型、底圖、文字框有沒有超出
-  投影片、估算字數放不放得下。估算偏保守，轉圖目視確認沒溢出後才可以加 `--allow-overflow`。
+- plate：每頁的 `overlay_blocks` 寫法見 `references/plate-overlay.md`。先跑 `--check-only`：字型與缺字、底圖、顏色、
+  數值欄位、文字框有沒有超出投影片、估算字數放不放得下。字數是估算，轉圖複查為準；轉圖目視確認沒溢出後才可以加 `--allow-overflow`。
+- `--mode` 要和 spec 的 `deck.output_mode` 一樣，不一樣就停（plate 的 spec 用 baked 打包會做出沒字的簡報）；baked 打包時
+  只要有一頁寫了 `overlay_blocks` 也停。`--output` 要是 `.pptx`，已存在時要是一般檔案，不是就停、什麼都不搬。
+- 打包時的裁切與轉檔暫存放在輸出檔旁邊、用完就清，圖片資料夾不會多東西；同名 PPTX 已存在時，舊檔先移到同資料夾的
+  `_prev/`（檔名加時間戳），會印出位置。
 - 轉圖複查用 `render_check.py`：先列出 PPTX 用到的字型、沒裝就停（LibreOffice 無頭模式只讀它自己的字型資料夾，
-  見全域〈文件轉圖字型〉），再用 LibreOffice 轉 PDF、轉成每頁 PNG，核對頁數、空白頁，拼出 `montage.png`。
+  見全域〈文件轉圖字型〉），再用 LibreOffice 轉 PDF、轉成每頁 PNG，核對頁數、空白頁與 PDF 內嵌的字型，拼出 `montage.png`。
 
 ## 兩種輸出
 
 - `baked`：短文字直接畫在圖裡。適合示範、社群分享、開場與視覺敘事。
 - `plate`：生無字底圖、留好文字區，打包時疊上可編輯文字。適合要長期使用、會再修改、有公式或精確數據的教材。
 
-公式、精確幾何、圖表與數據要正確時，用 plate 疊原生文字或另做可編輯頁，不交給生圖畫。
+使用者沒指定時看每頁的字：中文超過一句短標題、或每個字都要對（定義、步驟、題目）的頁，選 plate。生圖引擎常把中文畫錯、
+多畫或少畫字，baked 只放短句，而且每張都要逐字核對。公式、精確幾何、圖表、表格、數據與引用出處要正確時，
+用 plate 疊原生文字或另做可編輯頁，不交給生圖畫。
+
+- baked 每頁要畫進圖裡的字（`visible_text`）最多 20 個中文字（英數算半個、標點不算），`validate_spec.py` 會擋；
+  多的放進 `speaker_only`，或改用 plate。成段文字、表格、長公式與小字標籤都不交給生圖。
+- 中文字畫錯時，只針對那個問題重生一次；還是錯就縮短字，或把這份改成 plate，不要一直重生同一張。
+- plate 的底圖只管氣氛、情境與視覺比喻：提示詞要排除假圖表、假公式與要讀數字的圖，數字與圖表標籤放進可編輯的框。
 
 ## Agent 執行
 
@@ -317,21 +393,26 @@ python-tools-python "$S/render_check.py" --pptx slides/deck.pptx --out-dir slide
 ## 常見錯誤
 
 - 重生的圖存成 `page_02_v2.png`，spec 還指著舊的 `page_02.png`：`verify_images.py` 會報 `extra`。新圖改成 spec 的檔名，舊版移到 `rejected/`。
+  改名後要用 `ai_image_record.py write` 重寫紀錄（紀錄裡記的是舊檔名，`verify_images.py` 會報「the record names …」）。
 - 只在 YAML 寫 `style_reference`、生圖時沒附樣張：每頁只收到文字描述，風格會漂移。
 - Claude 路線沒加 `--size`：Codex 常回 3:2，`verify_images.py` 判不是 16:9。
 - 用 Homebrew 的 `python3` 跑打包：它沒有 python-pptx，改用 `python-tools-python`。
 - 在 zsh 照抄 Windows 寫法 `.\scripts\x.py`：反斜線會被吃掉，找不到檔。
+- plate 的顏色名稱打錯（例如 `txet`）或寫成三碼 `#FFF`：`--check-only` 會擋（以前會悄悄變成白字或打包到一半中斷）。
+  `card`、`muted` 沒寫進 palette 時用的是內建深色主題的值，淺色底會看不清楚，檢查會印 `[warn]`，照提示補上。
+- 樣張驗收後又重生：舊樣張畫的頁 `verify_images.py` 會報「older version」，要用新樣張重畫，不是改紀錄。
 
 ## 停止條件
 
-- `validate_spec.py` 沒過不生圖；`verify_images.py` 或 AI 圖紀錄檢查沒過不打包；`render_check.py` 沒過不交付。
+- `validate_spec.py` 沒過不生圖；`verify_images.py` 或 AI 圖紀錄檢查沒過不打包；`render_check.py` 沒過不交付
+  （`UNVERIFIED`／結束代碼 3 也不算過：補工具重跑，補不了就在回報寫明字型沒核對到）。
 - 使用者不同意換引擎：停下回報已完成與待補頁。
 - plate 找不到任何粗圓字型：停下回報缺字型。
 
 ## 驗收
 
 - 每頁一個學習任務與核心觀點，節奏照引起動機 → 維持注意 → 喚起行動（`references/validation.md`）。
-- 第 2 頁起每張圖的紀錄都帶著樣張；收費課程的 `--commercial` 檢查通過。
+- 除了樣張本身，每張圖的紀錄都帶著目前的樣張；收費課程的 `--commercial` 檢查通過。
 - PPTX 頁數等於 spec 頁數；`montage.png` 看過，文字正確、沒有裁到重點、沒有螢幕或 mockup、plate 文字沒有溢出。
 
 ## 參考檔
@@ -417,7 +498,7 @@ rhythm_policy:
 layout_router:
   focus: "question_focus"
   hierarchy: "relationship_map"
-  action: "action_next_step"
+  decision: "action_next_step"
 
 slides:
   - page: 1
@@ -447,7 +528,7 @@ slides:
     role: "action"
     learning_task: "Apply the method"
     core_point: "Start with the learning task"
-    semantic_structure: "action"
+    semantic_structure: "decision"
     layout: {id: "action_next_step", variant: "center_statement"}
     visible_text: {title: "先決定學習任務"}
     speaker_only: "Ask the audience to apply the method"
@@ -499,6 +580,7 @@ plate 模式的每一頁是「無字底圖＋可編輯文字」。底圖照一�
 - 座標與尺寸用 PowerPoint 英吋：`x`、`y` 是左上角，`w`、`h` 是寬高，整個框要在投影片內。
   生圖提示詞用的是百分比版位；換算是 `x = 百分比 ÷ 100 × 13.333`、`y = 百分比 ÷ 100 × 7.5`。
 - 文字框要落在底圖預留的安靜區；轉圖後在 `montage.png` 看文字有沒有壓到圖案。
+- 底圖不畫假圖表、假公式或要讀數字的圖；圖表數字、標籤與成段說明都寫成這裡的框。
 
 ## 欄位
 
@@ -509,10 +591,18 @@ plate 模式的每一頁是「無字底圖＋可編輯文字」。底圖照一�
 | `x`、`y`、`w`、`h` | 英吋，必填 |
 | `size` | 字級（pt）；不填用下表預設 |
 | `bold`、`color`、`align`、`anchor` | 粗體、顏色（色票名稱或 `#RRGGBB`）、水平對齊 `left／center／right`、垂直對齊 `top／middle／bottom` |
-| `font` | 只有這個框要用別的字型時才填；平常用 spec 的字型 |
+| `font` | 只有這個框要用別的字型時才填；平常用 spec 的字型。要和本機字族名稱完全相同 |
 | `bg`、`border`、`border_width` | `badge`、`card` 的底色與框線 |
 | `line_spacing` | 行距倍數，預設 1.2 |
-| `current`、`total` | `progress` 用，0 ≤ current ≤ total |
+| `current`、`total`、`track` | `progress` 用：0 ≤ current ≤ total；`track` 是底條顏色（預設 `card`），`color` 是已完成段（預設 `primary`） |
+
+每一頁（和 `overlay_blocks` 同一層）也可以寫 `bg`：底圖後面墊的底色，預設 `bg`。
+
+數值與選項的寫法（`--check-only` 會擋）：`x`、`y`、`w`、`h`、`size`、`line_spacing`、`border_width` 要是數字，寫成 `"30"`
+這種數字字串也收（會轉成數字）；`border_width` 不能小於 0，`size`、`line_spacing` 要大於 0；`current`、`total` 要是整數；
+`bold` 寫 `true` 或 `false`（不加引號）；`align` 只能 `left／center／right`，`anchor` 只能 `top／middle／bottom`；
+`text` 要是文字，純數字請加引號（`"2026"`）；`type` 要是文字。寫成 `null` 的數值欄位當成沒寫，用預設值（行距 1.2、框線 1.5 pt、
+進度 1／10）。`card`、`bar`、`progress` 沒有文字，寫了 `text` 或 `font` 會印 `[warn]` 並略過。
 
 | 類型 | 預設字級 | 預設粗細 | 預設顏色 |
 | :-- | --: | :-- | :-- |
@@ -524,7 +614,11 @@ plate 模式的每一頁是「無字底圖＋可編輯文字」。底圖照一�
 | `muted` | 14 | 一般 | `muted` |
 
 顏色名稱來自 `design_system.palette`：`background`（也可寫 `bg`）、`primary`、`highlight`、`text`，另可加 `card`、`muted`。
-字型取 `design_system.typography.plate_font_preferences` 第一個本機有裝的；也可以加 `title_font`、`body_font` 分開指定。
+顏色要寫 `#RRGGBB` 六碼或 palette 裡的名稱，其他寫法檢查不過。palette 沒寫 `card`、`muted` 時用的是內建的深色主題值
+（`card` 深藍、`muted` 淺灰藍），淺色底會看不清楚，檢查會印 `[warn]`；用到就補進 palette。
+字型取 `design_system.typography.plate_font_preferences` 第一個本機有裝的；也可以加 `title_font`、`body_font` 分開指定，
+這兩個與框裡的 `font` 不做近似比對，名稱要和本機字族完全相同（`Yuanti TC`、`圓體-繁` 可以，`Yuanti` 不行），
+而且字型要有框裡的每個字（例如 `Arial Rounded MT Bold` 沒有中文，放中文標題會被擋）。
 
 ## 範例
 
@@ -535,7 +629,7 @@ slides:
   - page: 2
     output: "slides/images/page_02.png"
     overlay_blocks:
-      - {type: "title", text: "三層一起工作", x: 0.8, y: 0.6, w: 7.2, h: 1.4, color: "text"}
+      - {type: "title", text: "三層一起工作", x: 0.8, y: 0.5, w: 7.2, h: 1.8, color: "text"}
       - {type: "badge", text: "概念", x: 0.8, y: 2.5, w: 1.6, h: 0.6, bg: "primary"}
       - {type: "body", text: "先定學習任務，再決定畫面。", x: 0.8, y: 3.4, w: 6.0, h: 0.9}
 ```
@@ -547,9 +641,13 @@ python-tools-python "{{SYNC_ROOT}}/skills/soil-image-deck/scripts/pack_pptx.py" 
   --spec spec.yaml --images-dir slides/images --check-only
 ```
 
-會檢查：字型（spec 指定的優先，沒有才換本機最接近的粗圓字，並印出用了哪一套）、每頁底圖在不在、`type` 與座標合不合法、
-框有沒有超出投影片，以及依字級、框寬估算的行數放不放得進框高。估算把中文全形字當 1 個字寬、英數當約半個字寬，偏保守；
-轉圖後確認沒有溢出，才可以在打包時加 `--allow-overflow` 放行估算超框的那幾個框。
+會檢查：字型（spec 指定的優先，沒有才換本機最接近的粗圓字，並印出用了哪一套；`title_font`、`body_font`、`font`
+要完全相同）、字型有沒有框裡的字、每頁底圖在不在、`type` 與數值欄位、顏色寫法、框有沒有超出投影片，以及估算的行數放不放得進框高。
+
+估算的算法：中文全形字 1 個字寬、英數約 0.68 個字寬，英文照單字換行、中文任兩字之間都能斷；每行高度是
+字級 × `line_spacing` × 字型自己的行高（字型 hhea 的 ascent＋descent，至少 1.2，讀不到時用 1.25）。72 pt 的標題用
+圓體-繁大約要 1.7 吋高。這是估算，轉圖複查為準；轉圖後確認沒有溢出，才可以在打包時加 `--allow-overflow`
+放行估算超框的那幾個框。
 AGENT_LAZYPACK_SOIL_IMAGE_DECK_REFERENCES_PLATE_OVERLAY_MD_18A5D95147
 
 # soil-image-deck/references/prompting.md
@@ -765,15 +863,48 @@ Copyright (c) 2026 三師爸 Sense Bar；授權全文見技能資料夾的 LICEN
 4. plate 疊字前先檢查：文字框不得超出投影片、估算字數放不放得下；--check-only 只檢查不輸出。
 5. spec 有 speaker_only 時寫進每頁備忘稿。
 6. 字級註解改成中性描述；schema_version 也接受 yaml_image_deck_v1。
+本機改動（2026-12-21 深度核對與獨立審查，實測重現後修正）：
+7. WebP 這類 PowerPoint 不收的格式另存 PNG 再放進簡報（原本剛好 16:9 的 WebP 會讓打包整個中斷）。
+8. plate 檢查顏色：color、bg、border、track 要是 #RRGGBB 或 palette 裡的名稱；原本打錯字會悄悄變成白字。
+   用到 spec 沒定義、改用內建深色主題預設的名稱（常見是 card、muted）時印出警告。
+9. 字型名稱：title_font、body_font 與框的 font 要和本機字族名稱完全相同；plate_font_preferences 先找完全相同的，
+   再只接受「spec 名稱是本機字族名稱的前段」（例如 jf open 粉圓 → jf open 粉圓 2.1），而且算替換、會印出來。
+   原本雙向子字串比對，PingFang TC Rounded 會被當成已指定的 PingFang TC（尖角字）。
+10. 指定的字型要涵蓋框裡每個字（讀字型的字表），缺字時 PowerPoint 會拿別的字補，常是尖角黑體。
+11. 數值欄位：數字字串轉成數字寫回框；其他型別、範圍不對、bold 不是真假值、align／anchor 不在允許值都擋下
+    （原本 --check-only 通過、正式打包才當掉，或打錯字悄悄靠上靠左）。
+12. 字數估算：行高 = 字級 × 行距 × 字型行高（hhea 的 ascent＋descent，至少 1.2，讀不到用 1.25）；英數字寬 0.68
+    並照單字換行。這是估算，轉圖複查為準。
+13. --mode 和 spec 的 deck.output_mode 不同就停（原本 plate 的 spec 用 baked 打包會做出沒字的簡報）。
+14. 裁切與轉檔的暫存放在 --output 旁邊、用完即清；不在使用者的圖片資料夾建 cropped/。
+15. 輸出檔已存在時先移到同資料夾的 _prev/（檔名加時間戳）再寫新檔。
+16. Windows 登錄檔的字型名稱去掉 (TrueType)／(OpenType)、拆開「A & B」、去掉字重字尾後才當字族名稱（只模擬測試）。
+本機改動（2026-12-21 第二次獨立審查後）：
+17. 只有文字類框套用 font；card、bar、progress 寫了 font 會在檢查時警告並略過（原本打包時 KeyError）。
+18. 數值欄位寫 null 當成沒寫：把預設值寫回框，檢查估算與打包用同一個值（原本 null 打包當掉，line_spacing 變單倍）。
+19. --output 要是 .pptx，已存在時要是一般檔案；不是就停、什麼都不搬（原本會把整個資料夾或圖檔搬進 _prev/）。
+20. baked 打包遇到有 overlay_blocks 的頁就停（plate 的字會整個不見）。
+21. type 不是文字、CMYK 圖要裁切、fc-list 列不出字型、可變字型的序號高位元、長英文字先換行再斷，都照實處理。
+22. 先存檔再清暫存；暫存清不掉只警告。
+本機改動（2026-12-21 最終審查後）：
+23. 比對到的字族名稱和 spec 寫的不同時（例如 圓體-繁 → Yuanti TC、Hiragino Sans W8 → Hiragino Sans）印 [font] … 改用 …。
+24. 選填的 font、size、align、anchor 寫空字串，比照 null 當成沒寫。
+25. 缺字檢查略過 Unicode 格式字元（Cf，例如零寬空白），缺的字附 U+XXXX。
+26. palette 不是對照表時當成沒寫，不當掉（validate_spec.py 會擋）。
 """
 from __future__ import annotations
 
 import argparse
+import datetime
+import functools
 import math
+import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import unicodedata
 from pathlib import Path
 
@@ -791,20 +922,31 @@ SLIDE_H_IN = 7.5
 SUPPORTED_SCHEMAS = {"soil_image_deck_v2", "yaml_image_deck_v1"}
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 STRICT_NAME = re.compile(r"^page_(\d{2,3})\.png$")
+# python-pptx 放得進簡報的點陣格式（Pillow 的格式名）；其餘（例如 WebP）先另存 PNG。
+PPTX_IMAGE_FORMATS = {"PNG", "JPEG", "GIF", "BMP", "TIFF"}
+HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
+FONT_FILE_SUFFIXES = {".ttf", ".otf", ".ttc", ".otc"}
+# LibreOffice 與 PowerPoint 的單倍行高約為字級的 1.2 倍（2026-12-21 用 LibreOffice 實轉量過四種字型都一樣）。
+MIN_LINE_RATIO = 1.2
+FALLBACK_LINE_RATIO = 1.25
+NARROW_EM = 0.68
+SPACE_EM = 0.3
 
 
-def crop_to_ratio(src_path: str, target_w_in: float, target_h_in: float,
-                  images_dir: Path = None) -> str:
-    """依目標寬高比中央裁切，避免 python-pptx 強制拉伸變形。"""
-    if not src_path:
-        return src_path
+def crop_to_ratio(src_path: str, target_w_in: float, target_h_in: float, cache_dir: Path) -> str:
+    """依目標寬高比中央裁切，避免 python-pptx 強制拉伸變形；PowerPoint 不收的格式另存 PNG。
+
+    新檔寫進 cache_dir（打包用的暫存資料夾），原圖與圖片資料夾都不動。
+    """
     target_ratio = target_w_in / target_h_in
     with Image.open(src_path) as source:
         w, h = source.size
         current_ratio = w / h
         if abs(current_ratio - target_ratio) < 0.01:
-            return src_path
-        if current_ratio > target_ratio:
+            if source.format in PPTX_IMAGE_FORMATS:
+                return src_path
+            img = source.copy()
+        elif current_ratio > target_ratio:
             new_w = int(h * target_ratio)
             left = (w - new_w) // 2
             img = source.crop((left, 0, left + new_w, h))
@@ -812,9 +954,9 @@ def crop_to_ratio(src_path: str, target_w_in: float, target_h_in: float,
             new_h = int(w / target_ratio)
             top = (h - new_h) // 2
             img = source.crop((0, top, w, top + new_h))
-    cache_dir = (images_dir or Path(src_path).parent) / "cropped"
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    out = cache_dir / f"{Path(src_path).stem}__{target_w_in:.2f}x{target_h_in:.2f}.png"
+    if img.mode not in ("1", "L", "LA", "P", "RGB", "RGBA", "I;16"):  # CMYK, YCbCr… cannot be written as PNG
+        img = img.convert("RGBA" if "A" in img.mode else "RGB")
+    out = Path(cache_dir) / f"{Path(src_path).stem}__{target_w_in:.2f}x{target_h_in:.2f}.png"
     img.save(out)
     return str(out)
 
@@ -847,75 +989,222 @@ MAC_FONT_DIRS = [
 ]
 
 
-def _families_from_files() -> list[list[str]]:
-    """Fallback when fc-list is missing (plain macOS): read family names from font files with Pillow."""
+def font_dirs() -> list[Path]:
+    system = platform.system()
+    if system == "Darwin":
+        dirs = MAC_FONT_DIRS
+    elif system == "Windows":
+        dirs = [os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"),
+                os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "Windows", "Fonts")]
+    else:
+        dirs = ["/usr/share/fonts", "/usr/local/share/fonts", "~/.fonts", "~/.local/share/fonts"]
+    return [Path(d).expanduser() for d in dirs]
+
+
+def _face(families: list[str], ps: str = "", style: str = "", file: str = "", index: int = 0) -> dict:
+    return {"families": families, "ps": ps, "style": style, "file": file, "index": index}
+
+
+def _faces_from_fc_list() -> list[dict] | None:
+    """Every face fontconfig knows; None when fc-list is missing, fails or lists nothing (then font files are read)."""
+    try:
+        done = subprocess.run(
+            ["fc-list", "--format=%{family}|%{style}|%{postscriptname}|%{index}|%{file}\n"],
+            capture_output=True, text=True, check=False)
+    except OSError:
+        return None
+    if done.returncode != 0:
+        return None
+    listing = done.stdout
+    faces = []
+    for line in listing.splitlines():
+        parts = line.split("|", 4)
+        if len(parts) < 5:
+            continue
+        families = [p.strip().replace("\\-", "-") for p in parts[0].split(",") if p.strip()]
+        if families:
+            # fontconfig puts a variable font's named-instance number in the high 16 bits; the face is the low part.
+            index = int(parts[3]) & 0xFFFF if parts[3].strip().isdigit() else 0
+            faces.append(_face(families, parts[2].strip(), parts[1].split(",")[0].strip(), parts[4].strip(), index))
+    return faces or None  # an fc-list that lists nothing (broken config) is treated like a missing one
+
+
+def _ttc_count(path: Path) -> int:
+    try:
+        with open(path, "rb") as handle:
+            head = handle.read(12)
+    except OSError:
+        return 0
+    return int.from_bytes(head[8:12], "big") if head[:4] == b"ttcf" else 1
+
+
+def _faces_with_fonttools(path: Path) -> list[dict]:
+    from fontTools.ttLib import TTFont
+
+    faces = []
+    for index in range(_ttc_count(path)):
+        try:
+            font = TTFont(str(path), fontNumber=index, lazy=True)
+            table = font["name"]
+            names = [table.getDebugName(16), table.getDebugName(1)]
+            for record in table.names:
+                if record.nameID in (1, 16):
+                    try:
+                        names.append(record.toUnicode())
+                    except Exception:
+                        pass
+            ps = table.getDebugName(6) or ""
+            style = table.getDebugName(17) or table.getDebugName(2) or ""
+            font.close()
+        except Exception:
+            continue
+        families = list(dict.fromkeys(n.strip() for n in names if n and n.strip()))
+        if families:
+            faces.append(_face(families, ps, style, str(path), index))
+    return faces
+
+
+def _faces_with_pillow(path: Path) -> list[dict]:
     from PIL import ImageFont
 
-    families: list[list[str]] = []
-    for root in MAC_FONT_DIRS:
-        base = Path(root).expanduser()
+    faces = []
+    for index in range(max(1, _ttc_count(path))):
+        try:
+            name, style = ImageFont.truetype(str(path), size=12, index=index).getname()
+        except Exception:
+            break
+        if name:
+            faces.append(_face([name], "", style or "", str(path), index))
+    return faces
+
+
+def _faces_from_files() -> list[dict]:
+    """Without fc-list: read the fonts' name tables (fontTools; family names only through Pillow without it)."""
+    try:
+        import fontTools.ttLib  # noqa: F401
+        reader = _faces_with_fonttools
+    except ImportError:
+        reader = _faces_with_pillow
+    faces = []
+    for base in font_dirs():
         if not base.is_dir():
             continue
         pattern = "com_apple_MobileAsset_Font*/*/AssetData/*" if base.name == "AssetsV2" else "**/*"
         for path in base.glob(pattern):
-            if path.suffix.lower() not in {".ttf", ".otf", ".ttc"}:
-                continue
-            for index in range(8 if path.suffix.lower() == ".ttc" else 1):
-                try:
-                    name = ImageFont.truetype(str(path), size=12, index=index).getname()[0]
-                except Exception:
-                    break
-                if name:
-                    families.append([name])
-    return families
+            if path.suffix.lower() in FONT_FILE_SUFFIXES:
+                faces += reader(path)
+    return faces
+
+
+@functools.lru_cache(maxsize=1)
+def font_faces() -> tuple:
+    """Installed faces: families (every name), ps (PostScript name), style, file, index."""
+    faces = _faces_from_fc_list()
+    if faces is None:
+        faces = _faces_from_files()
+    return tuple(faces)
+
+
+WIN_SUFFIX = re.compile(r"\s*\((?:TrueType|OpenType|All res|VGA res)[^)]*\)\s*$", re.IGNORECASE)
+WIN_WEIGHT = re.compile(
+    r"\s+(?:Thin|Hairline|ExtraLight|UltraLight|Light|SemiLight|Regular|Normal|Book|Medium|SemiBold|DemiBold|"
+    r"Bold|ExtraBold|UltraBold|Heavy|ExtraBlack|Italic|Oblique|EL|XL|UL|L|R|M|SB|DB|B|EB|XB|H|W[1-9])$",
+    re.IGNORECASE)
+
+
+def windows_family_names(display_name: str) -> list[list[str]]:
+    """A Windows registry font entry -> family name lists.
+
+    "GenSenRounded TW R (OpenType)" -> [["GenSenRounded TW"], ["GenSenRounded TW R"]];
+    "Microsoft JhengHei & Microsoft JhengHei UI (TrueType)" -> [["Microsoft JhengHei"], ["Microsoft JhengHei UI"]].
+    The name before stripping stays as its own entry, because some weights are separate families in Windows
+    (for example "Segoe UI Light").
+    """
+    result: list[list[str]] = []
+    for part in WIN_SUFFIX.sub("", display_name).split("&"):
+        part = part.strip()
+        family = part
+        while True:
+            stripped = WIN_WEIGHT.sub("", family).strip()
+            if stripped == family or not stripped:
+                break
+            family = stripped
+        for name in dict.fromkeys([family, part]):
+            if name and [name] not in result:
+                result.append([name])
+    return result
+
+
+def _windows_registry_names() -> list[str]:
+    import winreg
+
+    names = []
+    key_path = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts"
+    for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        try:
+            with winreg.OpenKey(hive, key_path) as key:
+                index = 0
+                while True:
+                    try:
+                        display_name, _, _ = winreg.EnumValue(key, index)
+                    except OSError:
+                        break
+                    names.append(display_name)
+                    index += 1
+        except OSError:
+            continue
+    return names
 
 
 def installed_font_families() -> list[list[str]]:
     """Installed fonts as name lists (the first name is the one written into the PPTX)."""
-    families: list[list[str]] = []
     if platform.system() == "Windows":
+        families: list[list[str]] = []
         try:
-            import winreg
-
-            key_path = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts"
-            for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
-                try:
-                    with winreg.OpenKey(hive, key_path) as key:
-                        index = 0
-                        while True:
-                            try:
-                                display_name, _, _ = winreg.EnumValue(key, index)
-                            except OSError:
-                                break
-                            families.append([display_name.replace(" (TrueType)", "").strip()])
-                            index += 1
-                except OSError:
-                    continue
+            for display_name in _windows_registry_names():
+                for names in windows_family_names(display_name):
+                    if names not in families:
+                        families.append(names)
         except Exception:
             pass
         return families
-    try:
-        result = subprocess.run(["fc-list", "--format=%{family}\n"], capture_output=True, text=True, check=False)
-        for line in result.stdout.splitlines():
-            names = [part.strip().replace("\\-", "-") for part in line.split(",") if part.strip()]
-            if names:
-                families.append(names)
-    except OSError:
-        if platform.system() == "Darwin":
-            families = _families_from_files()
-    return families
+    seen: dict[tuple, None] = {}
+    for face in font_faces():
+        seen.setdefault(tuple(face["families"]), None)
+    return [list(names) for names in seen]
 
 
 def _norm_font(value: str) -> str:
     return "".join(value.casefold().split())
 
 
-def find_font(candidate: str, families: list[list[str]]) -> str | None:
-    """The PPTX name of the installed font matching candidate, or None."""
+TRADITIONAL_MARK = re.compile(r"tc|tw|hk|繁")
+
+
+def find_font(candidate: str, families: list[list[str]], exact: bool = False, prefix: bool = False) -> str | None:
+    """The PPTX name of the installed font matching candidate, or None.
+
+    exact=True only accepts one of the family's own names (spaces and case ignored): PowerPoint and LibreOffice
+    look a family up by its full name, so "Yuanti" does not reach "Yuanti TC" there.
+    prefix=True also accepts a family whose name starts with candidate ("jf open 粉圓" -> "jf open 粉圓 2.1");
+    when several do, a Traditional Chinese one (TC/TW/HK/繁) and then the shortest name wins.
+    Neither flag: the old two-way substring match, kept only for "did you mean" hints.
+    """
     wanted = _norm_font(candidate)
     for names in families:
         if any(_norm_font(name) == wanted for name in names):
             return names[0]
+    if exact:
+        return None
+    if prefix:
+        if len(wanted) < 4:
+            return None
+        hits = [(names[0], _norm_font(alias)) for names in families for alias in names
+                if _norm_font(alias).startswith(wanted)]
+        if not hits:
+            return None
+        hits.sort(key=lambda hit: (not TRADITIONAL_MARK.search(hit[1][len(wanted):]), len(hit[1])))
+        return hits[0][0]
     for names in families:
         for name in names:
             have = _norm_font(name)
@@ -926,19 +1215,18 @@ def find_font(candidate: str, families: list[list[str]]) -> str | None:
 
 
 def resolve_rounded_font(preferences, families: list[list[str]] | None = None) -> tuple[str, bool]:
-    """(font name, substituted) — spec fonts first, then the built-in rounded list; never an angular default."""
+    """(font name, substituted): a spec font with exactly that family name, else a family the spec name is the
+    start of, else the built-in rounded list. Never an angular default."""
     if isinstance(preferences, str):
         preferences = [preferences]
     preferences = [p for p in (preferences or []) if isinstance(p, str) and p.strip()]
     families = installed_font_families() if families is None else families
     for candidate in preferences:
-        found = find_font(candidate, families)
+        found = find_font(candidate, families, exact=True)
         if found:
             return found, False
-    for candidate in ROUNDED_FONT_CANDIDATES:
-        if candidate in preferences:
-            continue
-        found = find_font(candidate, families)
+    for candidate in preferences + [c for c in ROUNDED_FONT_CANDIDATES if c not in preferences]:
+        found = find_font(candidate, families, exact=True) or find_font(candidate, families, prefix=True)
         if found:
             return found, True
     raise SystemExit(
@@ -946,6 +1234,58 @@ def resolve_rounded_font(preferences, families: list[list[str]] | None = None) -
         + "、".join(dict.fromkeys([*preferences, *ROUNDED_FONT_CANDIDATES]))
         + "。macOS 可在「字體簿」下載「圓體-繁」；本技能不會默默換成尖角字型。"
     )
+
+
+def resolve_named_font(name, families: list[list[str]]) -> tuple[str | None, str | None]:
+    """(PPTX name, problem) for a font the spec names directly: title_font, body_font or a block's font."""
+    if not isinstance(name, str) or not name.strip():
+        return None, f"字型名稱要是文字：{name!r}"
+    found = find_font(name, families, exact=True)
+    if found:
+        return found, None
+    wanted = _norm_font(name)
+    near = list(dict.fromkeys(names[0] for names in families for alias in names
+                              if len(min(wanted, _norm_font(alias), key=len)) >= 4
+                              and (wanted in _norm_font(alias) or _norm_font(alias) in wanted)))
+    hint = f"；本機相近的有「{'」「'.join(near[:4])}」，要用就照字族名稱寫" if near else ""
+    return None, f"字型「{name}」沒裝（要和字族名稱完全相同{hint}）"
+
+
+def face_of(family: str) -> dict | None:
+    """The installed face of family that a normal-weight run would use (Regular when there is one)."""
+    wanted = _norm_font(family)
+    matches = [face for face in font_faces() if any(_norm_font(n) == wanted for n in face["families"])]
+    regular = [face for face in matches if re.search(r"regular|normal|book|roman|標準|常规|^w4$|^r$", face["style"].casefold())]
+    return (regular or matches or [None])[0]
+
+
+@functools.lru_cache(maxsize=None)
+def font_tables(family: str) -> tuple[float | None, frozenset | None]:
+    """(hhea ascent+descent per em, characters in the cmap) of the family; (None, None) when unreadable."""
+    face = face_of(family)
+    if not face or not face["file"]:
+        return None, None
+    try:
+        from fontTools.ttLib import TTFont
+
+        font = TTFont(face["file"], fontNumber=face["index"], lazy=True)
+        upm = font["head"].unitsPerEm
+        ratio = (font["hhea"].ascent - font["hhea"].descent) / upm
+        cmap = frozenset(font.getBestCmap() or {})
+        font.close()
+    except Exception:
+        return None, None
+    return ratio, cmap
+
+
+def line_ratio(family: str) -> float:
+    """Line height per font size for the overflow estimate: the font's own, at least 1.2; 1.25 when unknown."""
+    ratio = font_tables(family)[0]
+    return max(MIN_LINE_RATIO, ratio) if ratio else FALLBACK_LINE_RATIO
+
+
+def font_coverage(family: str) -> frozenset | None:
+    return font_tables(family)[1]
 
 
 def hex_to_rgb(h: str) -> RGBColor:
@@ -990,68 +1330,213 @@ SHAPE_TYPES = {"card", "bar", "progress"}
 BLOCK_TYPES = TEXT_TYPES | SHAPE_TYPES
 TITLE_TYPES = {"title", "subtitle", "badge", "highlight"}
 BADGE_MARGIN_IN = 2 * 30000 / 914400
+ALIGNS = {"left", "center", "right"}
+ANCHORS = {"top", "middle", "bottom"}
+
+
+def block_colors(block: dict) -> list[tuple[str, object]]:
+    """(field, value) for every colour this block paints with, defaults included (same as add_textbox)."""
+    btype = block.get("type", "body")
+    if btype == "badge":
+        return [("color", block.get("color") or TYPE_DEFAULTS["badge"]["color"]), ("bg", block.get("bg") or "primary")]
+    if btype == "card":
+        pairs = [("bg", block.get("bg") or "card")]
+        if block.get("border"):
+            pairs.append(("border", block["border"]))
+        return pairs
+    if btype == "bar":
+        return [("color", block.get("color") or TYPE_DEFAULTS["body"]["color"])]
+    if btype == "progress":
+        return [("track", block.get("track") or "card"), ("color", block.get("color") or "primary")]
+    return [("color", block.get("color") or TYPE_DEFAULTS[btype]["color"])]
+
+
+def color_problem(value, palette: dict) -> str | None:
+    """Why value cannot be painted (None when it can): a #RRGGBB code or a palette name with a valid code."""
+    if isinstance(value, str) and value.startswith("#"):
+        return None if HEX_COLOR.match(value) else f"顏色 {value} 要寫成 #RRGGBB（六碼）"
+    if isinstance(value, str) and value in palette:
+        code = palette[value]
+        return None if isinstance(code, str) and HEX_COLOR.match(code) else f"palette 的 {value} 是 {code!r}，要寫成 #RRGGBB"
+    return f"顏色 {value!r} 不是 #RRGGBB，也不是 palette 裡的名稱（{', '.join(sorted(palette))}）"
 
 
 def char_em(ch: str) -> float:
     if ch.isspace():
-        return 0.3
-    return 1.0 if unicodedata.east_asian_width(ch) in ("W", "F", "A") else 0.55
+        return SPACE_EM
+    return 1.0 if unicodedata.east_asian_width(ch) in ("W", "F", "A") else NARROW_EM
 
 
-def estimate_height_in(text: str, size_pt: float, box_w_in: float, line_spacing: float = 1.2) -> float:
-    """Rough height a wrapped text needs; math.inf when one character is wider than the box."""
-    em_in = size_pt / 72
-    lines = 0
+def wrapped_lines(paragraph: str, em_in: float, box_w_in: float) -> float:
+    """Lines one paragraph takes: Chinese breaks between any two characters, other text only between words.
+
+    math.inf when a single character is wider than the box.
+    """
+    tokens: list[str] = []  # a line may break before any token
+    word = ""
+    for ch in paragraph:
+        if ch.isspace() or char_em(ch) == 1.0:
+            if word:
+                tokens.append(word)
+                word = ""
+            tokens.append(ch)
+        else:
+            word += ch
+    if word:
+        tokens.append(word)
+    lines, used = 1, 0.0
+    for text in tokens:
+        if text.isspace():
+            used += char_em(text) * em_in  # a space at the end of a line may hang past the edge
+            continue
+        width = sum(char_em(ch) for ch in text) * em_in
+        if width <= box_w_in:
+            if used > 0 and used + width > box_w_in + 1e-9:
+                lines, used = lines + 1, 0.0
+            used += width
+            continue
+        if used > 0:  # a word longer than the box starts on a new line, then breaks between characters
+            lines, used = lines + 1, 0.0
+        for ch in text:
+            w = char_em(ch) * em_in
+            if w > box_w_in:
+                return math.inf
+            if used > 0 and used + w > box_w_in + 1e-9:
+                lines, used = lines + 1, 0.0
+            used += w
+    return lines
+
+
+def estimate_height_in(text: str, size_pt: float, box_w_in: float, line_spacing: float = 1.2,
+                       ratio: float = FALLBACK_LINE_RATIO) -> float:
+    """Estimated height of the wrapped text (an estimate: the rendered deck is what counts)."""
+    if box_w_in <= 0:
+        return math.inf
+    lines = 0.0
     for paragraph in text.split("\n"):
-        widths = [char_em(ch) * em_in for ch in paragraph]
-        if widths and max(widths) > box_w_in:
+        lines += wrapped_lines(paragraph, size_pt / 72, box_w_in)
+        if lines == math.inf:
             return math.inf
-        lines += max(1, math.ceil(sum(widths) / box_w_in)) if box_w_in > 0 else 1
-    return lines * size_pt * line_spacing / 72
+    return lines * size_pt * line_spacing * ratio / 72
 
 
-def check_block(block, where: str, allow_overflow: bool) -> tuple[list[str], list[str]]:
-    """(errors, warnings) for one overlay block."""
+def _number(block: dict, key: str, where: str, errors: list[str], *, default=None, integer: bool = False,
+            minimum: float | None = None, above: float | None = None, blank_is_missing: bool = False):
+    """The number in block[key] (a numeric string is converted and written back); None after an error.
+
+    A missing key gives default. A key written as null counts as not written: default is written back into the
+    block (when there is one), so the overflow estimate and the packed PPTX use the same value.
+    """
+    value = block.get(key)
+    if value is None or (blank_is_missing and isinstance(value, str) and not value.strip()):
+        if key in block and default is not None:
+            block[key] = default
+        return default
+    if isinstance(value, str):
+        try:
+            value = float(value.strip())
+        except ValueError:
+            errors.append(f"{where}: {key} 要是數字，現在是 {block[key]!r}")
+            return None
+        if integer and value.is_integer():
+            value = int(value)
+        block[key] = value
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        errors.append(f"{where}: {key} 要是數字，現在是 {value!r}")
+        return None
+    if integer and not float(value).is_integer():
+        errors.append(f"{where}: {key} 要是整數，現在是 {value!r}")
+        return None
+    if minimum is not None and value < minimum:
+        errors.append(f"{where}: {key} 不能小於 {minimum:g}，現在是 {value!r}")
+        return None
+    if above is not None and value <= above:
+        errors.append(f"{where}: {key} 要大於 {above:g}，現在是 {value!r}")
+        return None
+    return int(value) if integer else value
+
+
+def _unset(value) -> bool:
+    """An optional field left out: missing, null or an empty string (add_textbox treats all three as not given)."""
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+def check_block(block, where: str, allow_overflow: bool, palette: dict | None = None,
+                ratio: float = FALLBACK_LINE_RATIO) -> tuple[list[str], list[str]]:
+    """(errors, warnings) for one overlay block; numeric strings are normalised in place.
+
+    palette is the merged plate palette (default: built-in); ratio is the font's line height per size.
+    """
     errors: list[str] = []
     warnings: list[str] = []
     if not isinstance(block, dict):
         return [f"{where}: 要是對照表（type、x、y、w、h…）"], warnings
     btype = block.get("type", "body")
-    if btype not in BLOCK_TYPES:
-        return [f"{where}: type={btype} 不支援，可用 {', '.join(sorted(BLOCK_TYPES))}"], warnings
-    try:
-        x, y, w, h = (float(block[k]) for k in ("x", "y", "w", "h"))
-    except (KeyError, TypeError, ValueError):
-        return [f"{where}: x、y、w、h 要是數字（PowerPoint 英吋，投影片 {SLIDE_W_IN}×{SLIDE_H_IN}）"], warnings
+    if not isinstance(btype, str) or btype not in BLOCK_TYPES:
+        return [f"{where}: type={btype!r} 不支援，可用 {', '.join(sorted(BLOCK_TYPES))}"], warnings
+    for field, value in block_colors(block):
+        problem = color_problem(value, DEFAULT_PALETTE if palette is None else palette)
+        if problem:
+            errors.append(f"{where}: {field} 的{problem}")
+    box = [_number(block, key, where, errors) for key in ("x", "y", "w", "h")]
+    if any(block.get(key) is None for key in ("x", "y", "w", "h")):
+        errors.append(f"{where}: x、y、w、h 都要填（PowerPoint 英吋，投影片 {SLIDE_W_IN}×{SLIDE_H_IN}）")
+    if None in box:
+        return errors, warnings
+    x, y, w, h = box
     if min(x, y) < 0 or w <= 0 or h <= 0:
         errors.append(f"{where}: 位置不能是負的，寬高要大於 0")
     if x + w > SLIDE_W_IN + 0.01 or y + h > SLIDE_H_IN + 0.01:
         errors.append(f"{where}: 超出投影片（{x + w:.2f}×{y + h:.2f} > {SLIDE_W_IN}×{SLIDE_H_IN}）")
+    _number(block, "border_width", where, errors, default=1.5, minimum=0)  # same default as add_textbox
     if btype == "progress":
-        try:
-            current, total = int(block.get("current", 1)), int(block.get("total", 10))
-            if total <= 0 or not 0 <= current <= total:
-                raise ValueError
-        except (TypeError, ValueError):
-            errors.append(f"{where}: progress 要有 0 ≤ current ≤ total、total > 0")
-    if btype in TEXT_TYPES:
-        text = block.get("text")
-        if not isinstance(text, str) or not text.strip():
-            errors.append(f"{where}: {btype} 要有 text")
+        total = _number(block, "total", where, errors, default=10, integer=True, above=0)
+        current = _number(block, "current", where, errors, default=1, integer=True, minimum=0)
+        if total is not None and current is not None and current > total:
+            errors.append(f"{where}: progress 要 0 ≤ current ≤ total（現在 {current}／{total}）")
+    if "bold" in block and block["bold"] is not None and not isinstance(block["bold"], bool):
+        errors.append(f"{where}: bold 要寫 true 或 false（不加引號），現在是 {block['bold']!r}")
+    for key, allowed in (("align", ALIGNS), ("anchor", ANCHORS)):
+        value = block.get(key)
+        if not _unset(value) and (not isinstance(value, str) or value.strip().lower() not in allowed):
+            errors.append(f"{where}: {key} 只能是 {'／'.join(sorted(allowed))}，現在是 {value!r}")
+    if btype in SHAPE_TYPES:
+        if block.get("text"):
+            warnings.append(f"{where}: {btype} 不顯示 text，這段字會被略過；要字請另加文字框")
+        if not _unset(block.get("font")):
+            warnings.append(f"{where}: {btype} 沒有文字，不用 font，已略過")
+        return errors, warnings
+    text = block.get("text")
+    if text is None or (isinstance(text, str) and not text.strip()):
+        errors.append(f"{where}: {btype} 要有 text")
+        return errors, warnings
+    if not isinstance(text, str):
+        errors.append(f"{where}: text 要是文字，現在是 {type(text).__name__}（數字請加引號，例如 \"2026\"）")
+        return errors, warnings
+    size = _number(block, "size", where, errors, default=TYPE_DEFAULTS[btype]["size"], above=0, blank_is_missing=True)
+    spacing = 1.2 if btype == "badge" else _number(block, "line_spacing", where, errors, default=1.2, above=0)
+    if size is None or spacing is None:
+        return errors, warnings
+    width = w - BADGE_MARGIN_IN if btype == "badge" else w
+    need = estimate_height_in(text, size, width, spacing, ratio)
+    if need > h + 0.02:
+        message = (f"{where}: 「{text[:16]}」估計需要高 {need:.2f} 吋，框只有 {h:.2f} 吋（估算，轉圖複查為準）"
+                   if need != math.inf else f"{where}: 框寬 {w:.2f} 吋放不下單一個 {size:g} pt 的字")
+        if allow_overflow:
+            warnings.append(message + "（已用 --allow-overflow 放行，轉圖後要目視確認）")
         else:
-            size = float(block.get("size") or TYPE_DEFAULTS[btype]["size"])
-            width = w - BADGE_MARGIN_IN if btype == "badge" else w
-            spacing = 1.2 if btype == "badge" else float(block.get("line_spacing", 1.2))
-            need = estimate_height_in(text, size, width, spacing)
-            if need > h + 0.02:
-                message = (f"{where}: 「{text[:16]}」估計需要高 {need:.2f} 吋，框只有 {h:.2f} 吋"
-                           if need != math.inf else f"{where}: 框寬 {w:.2f} 吋放不下單一個 {size:g} pt 的字")
-                (warnings if allow_overflow else errors).append(message)
+            errors.append(message)
     return errors, warnings
 
 
-def add_textbox(slide, block: dict, palette: dict, default_font: str, title_font: str | None = None, body_font: str | None = None):
-    """依 block 規格在 slide 上加一個文字框或形狀。
+def block_font(block: dict, default_font: str, title_font: str | None, body_font: str | None) -> str:
+    """The font a text block is written with: its own font, else title or body font by type, else the default."""
+    return block.get("font") or (title_font if block.get("type", "body") in TITLE_TYPES else body_font) or default_font
+
+
+def add_textbox(slide, block: dict, palette: dict, default_font: str, title_font: str | None = None,
+                body_font: str | None = None) -> str | None:
+    """依 block 規格在 slide 上加一個文字框或形狀；回傳文字用的字型（形狀回 None）。
     block keys: type, text, x, y, w, h, size, bold, color, align, anchor, font, bg, border, line_spacing
     """
     btype = block.get("type", "body")
@@ -1063,20 +1548,16 @@ def add_textbox(slide, block: dict, palette: dict, default_font: str, title_font
     size = block.get("size")
     bold = block.get("bold")
     color_name = block.get("color")
-    align_name = (block.get("align") or "left").lower()
+    align_name = (block.get("align") or "left").strip().lower()
     align_map = {"left": PP_ALIGN.LEFT, "center": PP_ALIGN.CENTER, "right": PP_ALIGN.RIGHT}
     anchor_map = {"top": MSO_ANCHOR.TOP, "middle": MSO_ANCHOR.MIDDLE, "bottom": MSO_ANCHOR.BOTTOM}
-    anchor_name = (block.get("anchor") or "top").lower()
+    anchor_name = (block.get("anchor") or "top").strip().lower()
 
     d = TYPE_DEFAULTS.get(btype, TYPE_DEFAULTS["body"])
     size = size or d["size"]
     bold = d["bold"] if bold is None else bold
     color_name = color_name or d["color"]
-
-    # 決定字型：block.font > 類型配對 > default_font
-    font_name = block.get("font")
-    if not font_name:
-        font_name = (title_font if btype in TITLE_TYPES else body_font) or default_font
+    font_name = block_font(block, default_font, title_font, body_font)
 
     # badge = 先畫圓角矩形底色，再放文字
     if btype == "badge":
@@ -1097,7 +1578,7 @@ def add_textbox(slide, block: dict, palette: dict, default_font: str, title_font
             run.font.bold = True
             run.font.color.rgb = _resolve_color(color_name, palette)
             set_run_font(run, font_name)
-        return
+        return font_name
 
     # card = 矩形卡片底，無文字（僅背景）
     if btype == "card":
@@ -1111,7 +1592,7 @@ def add_textbox(slide, block: dict, palette: dict, default_font: str, title_font
             shape.line.width = Pt(block.get("border_width", 1.5))
         else:
             shape.line.fill.background()
-        return
+        return None
 
     # bar = 細橫條
     if btype == "bar":
@@ -1119,7 +1600,7 @@ def add_textbox(slide, block: dict, palette: dict, default_font: str, title_font
         shape.fill.solid()
         shape.fill.fore_color.rgb = _resolve_color(color_name, palette)
         shape.line.fill.background()
-        return
+        return None
 
     # progress = 進度條（current／total）
     if btype == "progress":
@@ -1138,7 +1619,7 @@ def add_textbox(slide, block: dict, palette: dict, default_font: str, title_font
             fill.fill.solid()
             fill.fill.fore_color.rgb = _resolve_color(fill_color, palette)
             fill.line.fill.background()
-        return
+        return None
 
     # 一般文字框
     tb = slide.shapes.add_textbox(x, y, w, h)
@@ -1147,7 +1628,7 @@ def add_textbox(slide, block: dict, palette: dict, default_font: str, title_font
     tf.vertical_anchor = anchor_map.get(anchor_name, MSO_ANCHOR.TOP)
     tf.margin_left = tf.margin_right = Emu(0)
     tf.margin_top = tf.margin_bottom = Emu(0)
-    line_spacing = block.get("line_spacing", 1.2)  # 行距約為字高的 1.2 倍
+    line_spacing = block.get("line_spacing", 1.2)  # 行距倍數，乘在單倍行高上
     for i, line in enumerate(text.split("\n")):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         p.alignment = align_map.get(align_name, PP_ALIGN.LEFT)
@@ -1158,6 +1639,7 @@ def add_textbox(slide, block: dict, palette: dict, default_font: str, title_font
             run.font.bold = bold
             run.font.color.rgb = _resolve_color(color_name, palette)
             set_run_font(run, font_name)
+    return font_name
 
 
 def load_spec(spec_path: Path) -> dict:
@@ -1216,9 +1698,52 @@ def new_presentation():
     return prs, prs.slide_layouts[6]
 
 
+def check_output(output: Path) -> None:
+    """Stop unless output is a .pptx path that is free or an existing regular file (never a folder, link or image)."""
+    if output.suffix.lower() != ".pptx":
+        raise SystemExit(f"--output 要是 .pptx 檔，現在是 {output}；沒有打包，也沒有搬動任何檔案")
+    if output.is_symlink() or (output.exists() and not output.is_file()):
+        raise SystemExit(f"--output {output} 已存在，但不是一般檔案（資料夾或連結）；換一個檔名，沒有搬動任何東西")
+
+
+def remove_temp(work: Path) -> None:
+    """Delete this script's own scratch folder; a failure (for example on a cloud drive) is only a warning."""
+    try:
+        shutil.rmtree(work)
+    except OSError as error:
+        print(f"  [warn] 打包暫存 {work} 沒清掉（{error}）；簡報已經存好，這個資料夾可以自己移到垃圾桶")
+
+
+def keep_previous(output: Path) -> Path | None:
+    """Move an existing output into _prev/ next to it (time-stamped name) before a new one is written."""
+    check_output(output)
+    if not output.exists():
+        return None
+    folder = output.parent / "_prev"
+    folder.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    target = folder / f"{output.stem}-{stamp}{output.suffix}"
+    count = 1
+    while target.exists():
+        target = folder / f"{output.stem}-{stamp}-{count}{output.suffix}"
+        count += 1
+    shutil.move(str(output), str(target))
+    print(f"  [prev] 原本的 {output.name} 移到 {target}")
+    return target
+
+
+def save_presentation(prs, output: Path) -> None:
+    keep_previous(output)
+    prs.save(output)
+
+
 def pack_baked(images_dir: Path, output: Path, spec: dict | None = None):
     if spec is not None:
         pages = planned_pages(spec)
+        with_text = [page for page, _, slide in pages if slide.get("overlay_blocks")]
+        if with_text:
+            raise SystemExit(f"spec 第 {'、'.join(str(n) for n in with_text)} 頁有 overlay_blocks（plate 的可編輯字），"
+                             "用 baked 打包這些字會整個不見；拿掉 overlay_blocks，或把 spec 改成 plate 並重生無字底圖")
         missing = [name for _, name, _ in pages if not (images_dir / name).is_file()]
         if missing:
             raise SystemExit("缺少 spec 列出的圖，沒有打包：" + "、".join(missing))
@@ -1234,98 +1759,210 @@ def pack_baked(images_dir: Path, output: Path, spec: dict | None = None):
     for path in ignored:
         print(f"  [略過] {path.name}（不在打包清單；退件的圖請移到 rejected/）")
 
-    prs, blank = new_presentation()
-    for path, slide_def in entries:
-        png = crop_to_ratio(str(path), SLIDE_W_IN, SLIDE_H_IN, images_dir)
-        slide = prs.slides.add_slide(blank)
-        slide.shapes.add_picture(png, 0, 0, prs.slide_width, prs.slide_height)
-        add_notes(slide, slide_def.get("speaker_only"))
-        print(f"  [baked] {path.name}  <-  {Path(png).name}")
-
+    check_output(output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    prs.save(output)
+    prs, blank = new_presentation()
+    work = Path(tempfile.mkdtemp(dir=output.parent, prefix=".pack_pptx_"))
+    try:
+        for path, slide_def in entries:
+            png = crop_to_ratio(str(path), SLIDE_W_IN, SLIDE_H_IN, work)
+            slide = prs.slides.add_slide(blank)
+            slide.shapes.add_picture(png, 0, 0, prs.slide_width, prs.slide_height)
+            add_notes(slide, slide_def.get("speaker_only"))
+            print(f"  [baked] {path.name}  <-  {Path(png).name}")
+        save_presentation(prs, output)
+    finally:
+        remove_temp(work)
     print(f"[OK] {output.resolve()}  ({len(entries)} 頁)")
 
 
+def _given_palette(spec: dict) -> dict:
+    """design_system.palette when it is a mapping; anything else counts as not written (validate_spec.py reports it)."""
+    design = spec.get("design_system")
+    palette = design.get("palette") if isinstance(design, dict) else None
+    return dict(palette) if isinstance(palette, dict) else {}
+
+
 def plate_palette(spec: dict) -> dict:
-    given = dict(((spec.get("design_system") or {}).get("palette") or {}))
+    given = _given_palette(spec)
     if "background" in given and "bg" not in given:
         given["bg"] = given["background"]
     return {**DEFAULT_PALETTE, **given}
 
 
+def spec_palette_names(spec: dict) -> set[str]:
+    """Colour names the spec itself defines (background also counts as bg, as in plate_palette)."""
+    given = set(_given_palette(spec))
+    return given | {"bg"} if "background" in given else given
+
+
 def pack_plate(images_dir: Path, output: Path, spec: dict, check_only: bool = False,
-               allow_overflow: bool = False, families: list[list[str]] | None = None):
+               allow_overflow: bool = False, families: list[list[str]] | None = None,
+               coverage=font_coverage, ratio_of=line_ratio):
+    """Check, then pack a plate deck. coverage(font) -> characters or None; ratio_of(font) -> line height per size."""
+    if not check_only:
+        check_output(output)
+    families = installed_font_families() if families is None else families
     typography = (spec.get("design_system") or {}).get("typography") or {}
     preferences = typography.get("plate_font_preferences") or []
+    if isinstance(preferences, str):
+        preferences = [preferences]
+    elif not isinstance(preferences, list):
+        raise SystemExit("design_system.typography.plate_font_preferences 要是字型名稱的清單")
     default_font, substituted = resolve_rounded_font(preferences, families)
     if substituted:
-        listed = "、".join(preferences) if preferences else "（spec 沒指定）"
-        print(f"[font] spec 指定的字型 {listed} 都沒裝，改用本機有的最接近字型：{default_font}")
+        listed = "、".join(p for p in preferences if isinstance(p, str)) or "（spec 沒指定）"
+        print(f"[font] spec 指定的字型 {listed} 本機都沒有完全相同的字族，改用 {default_font}")
     else:
-        print(f"[font] 使用 spec 指定的字型：{default_font}")
-    title_font = typography.get("title_font") or default_font
-    body_font = typography.get("body_font") or default_font
+        asked = next((p for p in preferences if isinstance(p, str)
+                      and find_font(p, families, exact=True) == default_font), default_font)
+        if _norm_font(asked) != _norm_font(default_font):
+            print(f"[font] spec 指定的字型「{asked}」改用本機的字族名稱「{default_font}」寫進簡報")
+        else:
+            print(f"[font] 使用 spec 指定的字型：{default_font}")
     palette = plate_palette(spec)
+    defined = spec_palette_names(spec)
 
     errors: list[str] = []
     warnings: list[str] = []
+    fallbacks: set[str] = set()
+    unread: set[str] = set()
+    named_fonts: dict[str, str | None] = {}
+
+    def use_font(name, where: str) -> str | None:
+        key = name if isinstance(name, str) else repr(name)
+        if key not in named_fonts:
+            found, problem = resolve_named_font(name, families)
+            if problem:
+                errors.append(f"{where}: {problem}")
+            elif _norm_font(found) != _norm_font(name):
+                print(f"[font] {where} 寫的「{name}」改用本機的字族名稱「{found}」寫進簡報")
+            named_fonts[key] = found
+        return named_fonts[key]
+
+    def note_fallback(value) -> None:
+        if isinstance(value, str) and not value.startswith("#") and value not in defined and value in palette:
+            fallbacks.add(value)
+
+    title_font = (use_font(typography["title_font"], "design_system.typography.title_font")
+                  if typography.get("title_font") else default_font)
+    body_font = (use_font(typography["body_font"], "design_system.typography.body_font")
+                 if typography.get("body_font") else default_font)
+    fonts_used: set[str] = set()
     pages = planned_pages(spec)
     for page, name, slide_def in pages:
         if not (images_dir / name).is_file():
             errors.append(f"page {page}: 找不到底圖 {name}")
+        slide_bg = slide_def.get("bg") or "bg"
+        problem = color_problem(slide_bg, palette)
+        if problem:
+            errors.append(f"page {page} bg: {problem}")
+        note_fallback(slide_bg)
         blocks = slide_def.get("overlay_blocks")
         if not isinstance(blocks, list) or not blocks:
             errors.append(f"page {page}: plate 模式每頁要有非空的 overlay_blocks")
             continue
         for index, block in enumerate(blocks, 1):
-            found, warned = check_block(block, f"page {page} overlay_blocks[{index}]", allow_overflow)
+            where = f"page {page} overlay_blocks[{index}]"
+            btype = block.get("type", "body") if isinstance(block, dict) else None
+            if not isinstance(btype, str) or btype not in BLOCK_TYPES:
+                errors += check_block(block, where, allow_overflow, palette)[0]
+                continue
+            font = None
+            if btype in TEXT_TYPES:
+                own = use_font(block["font"], where) if not _unset(block.get("font")) else None
+                font = own or (None if not _unset(block.get("font"))
+                               else block_font({**block, "font": None}, default_font, title_font, body_font))
+            found, warned = check_block(block, where, allow_overflow, palette,
+                                        ratio_of(font) if font else FALLBACK_LINE_RATIO)
             errors += found
             warnings += warned
+            for _, value in block_colors(block):
+                note_fallback(value)
+            text = block.get("text")
+            if font and isinstance(text, str):
+                fonts_used.add(font)
+                chars = coverage(font)
+                if chars is None:
+                    unread.add(font)
+                else:
+                    missing = list(dict.fromkeys(ch for ch in text if not ch.isspace()
+                                                 and unicodedata.category(ch) != "Cf" and ord(ch) not in chars))
+                    if missing:
+                        listed = "、".join(f"{ch} U+{ord(ch):04X}" for ch in missing[:20])
+                        errors.append(f"{where}: 字型「{font}」沒有這些字：{listed}（PowerPoint 與轉檔程式會拿別的字型補，"
+                                      "常是尖角黑體；換一套有這些字的圓體，或改字）")
     for message in warnings:
-        print(f"  [warn] {message}（已用 --allow-overflow 放行，轉圖後要目視確認）")
+        print(f"  [warn] {message}")
+    for color in sorted(fallbacks):
+        print(f"  [warn] design_system.palette 沒有 {color}，用內建預設 {palette[color]}（內建值配深色底；"
+              f"淺色底請在 palette 加 {color}）")
+    for font in sorted(unread):
+        print(f"  [warn] 讀不到字型「{font}」的字表，沒核對缺字；轉圖後看 montage 與 render_check 的字型結果")
     if errors:
         raise SystemExit("plate 檢查沒過，沒有打包：\n- " + "\n- ".join(errors))
+    font_summary = "、".join(sorted(fonts_used)) or default_font
     if check_only:
-        print(f"[OK] plate 檢查通過：{len(pages)} 頁，字型 {default_font}")
+        print(f"[OK] plate 檢查通過：{len(pages)} 頁，字型 {font_summary}")
         return
 
-    prs, blank = new_presentation()
-    for page, name, slide_def in pages:
-        slide = prs.slides.add_slide(blank)
-        bg_shape = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, prs.slide_width, prs.slide_height)
-        bg_shape.fill.solid()
-        bg_shape.fill.fore_color.rgb = _resolve_color(slide_def.get("bg") or "bg", palette)
-        bg_shape.line.fill.background()
-        img_path = crop_to_ratio(str(images_dir / name), SLIDE_W_IN, SLIDE_H_IN, images_dir)
-        slide.shapes.add_picture(img_path, 0, 0, prs.slide_width, prs.slide_height)
-        for block in slide_def["overlay_blocks"]:
-            add_textbox(slide, block, palette, default_font, title_font, body_font)
-        add_notes(slide, slide_def.get("speaker_only"))
-        print(f"  [plate] page {page}  img={name}  blocks={len(slide_def['overlay_blocks'])}")
-
     output.parent.mkdir(parents=True, exist_ok=True)
-    prs.save(output)
-    print(f"[OK] {output.resolve()}  ({len(pages)} 頁，字型 {default_font})")
+    prs, blank = new_presentation()
+    written: set[str] = set()
+    work = Path(tempfile.mkdtemp(dir=output.parent, prefix=".pack_pptx_"))
+    try:
+        for page, name, slide_def in pages:
+            slide = prs.slides.add_slide(blank)
+            bg_shape = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, prs.slide_width, prs.slide_height)
+            bg_shape.fill.solid()
+            bg_shape.fill.fore_color.rgb = _resolve_color(slide_def.get("bg") or "bg", palette)
+            bg_shape.line.fill.background()
+            img_path = crop_to_ratio(str(images_dir / name), SLIDE_W_IN, SLIDE_H_IN, work)
+            slide.shapes.add_picture(img_path, 0, 0, prs.slide_width, prs.slide_height)
+            for block in slide_def["overlay_blocks"]:
+                btype = block.get("type", "body")
+                if btype in SHAPE_TYPES:
+                    block = {key: value for key, value in block.items() if key != "font"}  # shapes have no text
+                elif not _unset(block.get("font")):
+                    block = {**block, "font": named_fonts[block["font"]]}
+                elif "font" in block:  # an empty font means not given
+                    block = {key: value for key, value in block.items() if key != "font"}
+                font = add_textbox(slide, block, palette, default_font, title_font, body_font)
+                if font:
+                    written.add(font)
+            add_notes(slide, slide_def.get("speaker_only"))
+            print(f"  [plate] page {page}  img={name}  blocks={len(slide_def['overlay_blocks'])}")
+        save_presentation(prs, output)
+    finally:
+        remove_temp(work)
+    print(f"[OK] {output.resolve()}  ({len(pages)} 頁，字型 {'、'.join(sorted(written)) or default_font})")
 
 
 def main(argv: list[str] | None = None):
     p = argparse.ArgumentParser(description="soil-image-deck／yaml-image-deck 打包 pptx（本機，不上傳）")
     p.add_argument("--images-dir", default="slides/images", help="圖片目錄")
-    p.add_argument("--output", default="slides/output.pptx", help="輸出 pptx")
+    p.add_argument("--output", default="slides/output.pptx",
+                   help="輸出 pptx；同名檔已存在時先移到同資料夾的 _prev/（檔名加時間戳）")
     p.add_argument("--mode", choices=["baked", "plate"], default="baked",
-                   help="baked=圖內含文字；plate=底圖+可編輯文字框")
+                   help="baked=圖內含文字；plate=底圖+可編輯文字框；要和 spec 的 deck.output_mode 相同")
     p.add_argument("--spec", default=None, help="spec.yaml；plate 必填，baked 也應給（只打包 spec 列出的頁）")
-    p.add_argument("--check-only", action="store_true", help="plate：只檢查字型、底圖與 overlay_blocks，不輸出")
+    p.add_argument("--check-only", action="store_true", help="plate：只檢查字型、缺字、底圖與 overlay_blocks，不輸出")
     p.add_argument("--allow-overflow", action="store_true",
-                   help="plate：字數估算超框時只警告（估算偏保守；轉圖目視確認過才用）")
+                   help="plate：字數估算超框時只警告（估算，轉圖目視確認沒溢出才用）")
     args = p.parse_args(argv)
 
     images_dir = Path(args.images_dir)
     if not images_dir.is_dir():
         raise SystemExit(f"找不到圖片目錄：{images_dir}")
     output = Path(args.output)
+    if not args.check_only:
+        check_output(output)
     spec = load_spec(Path(args.spec)) if args.spec else None
+    if spec is not None:
+        declared = (spec.get("deck") or {}).get("output_mode") if isinstance(spec.get("deck"), dict) else None
+        if declared is not None and declared != args.mode:
+            raise SystemExit(f"spec 的 deck.output_mode 是 {declared}，--mode 卻是 {args.mode}；兩者要一致"
+                             "（plate 的 spec 用 baked 打包會做出沒有文字的簡報）")
 
     if args.mode == "baked":
         if args.check_only:
@@ -1356,11 +1993,24 @@ Written for soil-image-deck and yaml-image-deck (2026-11-28); not from upstream.
 2. Converts with LibreOffice (headless, the user's normal profile so its font folder is used) to PDF,
    then to one PNG per page with pdftoppm (PyMuPDF when pdftoppm is missing).
 3. Compares the page count with the spec (or the PPTX), flags blank pages, and writes montage.png.
-Nothing is uploaded. Exit 1 on any failure.
+4. (2026-12-21) Reads the fonts embedded in the PDF (pdffonts, or PyMuPDF) and fails when a font the PPTX
+   names is not among them, i.e. the converter swapped it. Font names must match an installed family
+   exactly: a near name such as "Yuanti" for "Yuanti TC" passed the old check and rendered in Hiragino Sans.
+5. Writes everything it printed to render_check.txt in --out-dir, so the QA result stays with the render.
+6. (2026-12-21 review) PostScript names come from fc-list. Without a working fontconfig the embedded fonts are
+   not checked at all (font files alone miss the PostScript names of variable fonts' named styles and would fail
+   a correct render): the last line is UNVERIFIED and the exit code 3, never PASS. A font in the PDF that
+   the PPTX does not name is a WARN (usually a missing glyph filled from another font). The report is written
+   even when the check crashes; the previous montage, report, PDF and page images move to _prev/<time>/.
+7. (2026-12-21 second review) --allow-missing-fonts still converts, but a missing or swapped font makes the
+   verdict UNVERIFIED (exit 3), never PASS. The report path is printed first and the verdict is the last line,
+   on screen and in render_check.txt.
+Nothing is uploaded. Exit 0 PASS, 1 FAIL, 3 UNVERIFIED.
 """
 from __future__ import annotations
 
 import argparse
+import datetime
 import re
 import shutil
 import subprocess
@@ -1370,10 +2020,102 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pack_pptx import find_font, installed_font_families  # noqa: E402
+from pack_pptx import _faces_from_fc_list, find_font, installed_font_families  # noqa: E402
 
 THEME_FONT = re.compile(r"^\+(mn|mj)-")
 SOFFICE_CANDIDATES = ["soffice", "libreoffice", "/Applications/LibreOffice.app/Contents/MacOS/soffice"]
+SUBSET_PREFIX = re.compile(r"^[A-Z]{6}\+")
+
+
+def _norm_ps(value: str) -> str:
+    return re.sub(r"[^0-9a-z]", "", value.casefold())
+
+
+NO_FONTCONFIG = "這台沒有 fontconfig，轉檔字型無法核對；裝 fontconfig 後重跑"
+
+
+def postscript_names() -> dict[str, set[str]] | None:
+    """Installed family name (normalised, every alias) -> PostScript names of its faces, from fc-list.
+
+    None when fc-list is missing or lists nothing: the caller then reports UNVERIFIED. A family with no
+    PostScript name here cannot be checked either; the caller reports it as UNVERIFIED, not passed.
+    """
+    faces = _faces_from_fc_list()
+    if faces is None:
+        return None
+    table: dict[str, set[str]] = {}
+    for face in faces:
+        if not face["ps"]:
+            continue
+        for family in face["families"]:
+            table.setdefault("".join(family.casefold().split()), set()).add(_norm_ps(face["ps"]))
+    return table
+
+
+def pdf_fonts(pdf: Path) -> list[str] | None:
+    """Base names of the fonts embedded in pdf (subset prefix removed); None when no reader is available."""
+    if shutil.which("pdffonts"):
+        done = subprocess.run(["pdffonts", str(pdf)], capture_output=True, text=True)
+        if done.returncode == 0:
+            names = []
+            for line in done.stdout.splitlines()[2:]:
+                parts = line.split()
+                if parts and parts[0] != "[none]":
+                    names.append(SUBSET_PREFIX.sub("", parts[0]))
+            return names
+    try:
+        import pymupdf as fitz
+    except ImportError:
+        try:
+            import fitz  # older PyMuPDF
+        except ImportError:
+            return None
+    names = []
+    with fitz.open(pdf) as document:
+        for page in document:
+            for font in page.get_fonts():
+                if font[3]:
+                    names.append(SUBSET_PREFIX.sub("", font[3]))
+    return names
+
+
+def swapped_fonts(used: list[str], embedded: list[str], table: dict[str, set[str]]) -> tuple[list[str], list[str]]:
+    """(fonts the PDF does not contain, fonts that could not be checked) for the families named in the PPTX."""
+    have = {_norm_ps(name) for name in embedded}
+    swapped, unknown = [], []
+    for family in used:
+        faces = table.get("".join(family.casefold().split()))
+        if not faces:
+            unknown.append(family)
+        elif not faces & have:
+            swapped.append(family)
+    return swapped, unknown
+
+
+def extra_fonts(used: list[str], embedded: list[str], table: dict[str, set[str]]) -> list[str]:
+    """Fonts in the PDF that belong to none of the families the PPTX names (a missing glyph was filled)."""
+    expected: set[str] = set()
+    for family in used:
+        expected |= table.get("".join(family.casefold().split()), set())
+    return sorted({name for name in embedded if _norm_ps(name) not in expected})
+
+
+def keep_previous_render(out_dir: Path, keep: set[Path]) -> Path | None:
+    """Move the last run's montage, report, PDF and page images into _prev/<time>/ (nothing is deleted)."""
+    old = [path for path in [out_dir / "montage.png", out_dir / "render_check.txt", out_dir / "deck.pdf",
+                             *sorted(out_dir.glob("page-*.png"))]
+           if path.is_file() and path.resolve() not in keep]
+    if not old:
+        return None
+    target = out_dir / "_prev" / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    count = 1
+    while target.exists():
+        target = target.with_name(f"{target.name.split('-v')[0]}-v{count}")
+        count += 1
+    target.mkdir(parents=True)
+    for path in old:
+        shutil.move(str(path), str(target / path.name))
+    return target
 
 
 def fonts_used(pptx: Path) -> list[str]:
@@ -1418,15 +2160,16 @@ def to_pdf(pptx: Path, work: Path) -> Path:
 
 
 def pdf_to_pngs(pdf: Path, out_dir: Path, dpi: int) -> list[Path]:
-    for old in out_dir.glob("page-*.png"):
-        old.unlink()
     if shutil.which("pdftoppm"):
         subprocess.run(["pdftoppm", "-png", "-r", str(dpi), str(pdf), str(out_dir / "page")], check=True)
     else:
         try:
-            import fitz  # PyMuPDF
+            import pymupdf as fitz
         except ImportError:
-            raise RuntimeError("需要 pdftoppm（poppler）或 PyMuPDF 才能把 PDF 轉成圖")
+            try:
+                import fitz  # older PyMuPDF
+            except ImportError:
+                raise RuntimeError("需要 pdftoppm（poppler）或 PyMuPDF 才能把 PDF 轉成圖")
         with fitz.open(pdf) as document:
             for index, page in enumerate(document, 1):
                 page.get_pixmap(dpi=dpi).save(str(out_dir / f"page-{index:02d}.png"))
@@ -1464,28 +2207,22 @@ def montage(pages: list[Path], target: Path, columns: int = 4, width: int = 480)
     return target
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--pptx", type=Path, required=True)
-    ap.add_argument("--out-dir", type=Path, required=True, help="轉出的 page-N.png 與 montage.png 放這裡")
-    ap.add_argument("--spec", type=Path, help="spec.yaml：頁數要和 slides 一致")
-    ap.add_argument("--pdf", type=Path, help="已經匯出的 PDF（不用 LibreOffice 轉）")
-    ap.add_argument("--dpi", type=int, default=72)
-    ap.add_argument("--allow-missing-fonts", action="store_true",
-                    help="字型沒裝也照轉（轉出的畫面字型會被換掉，不能當成品樣子）")
-    a = ap.parse_args(argv)
-
+def check(a: argparse.Namespace, say) -> int:
     if not a.pptx.is_file():
-        print(f"FAIL：找不到 {a.pptx}")
+        say(f"FAIL：找不到 {a.pptx}")
         return 1
+    unverified: list[str] = []
     fonts = fonts_used(a.pptx)
     families = installed_font_families() if fonts else []
-    missing = [name for name in fonts if not find_font(name, families)]
-    print(f"fonts_used={', '.join(fonts) or '（沒有指定，baked 圖片頁）'} missing={', '.join(missing) or '無'}")
+    # 轉檔程式照名稱找字族，差一點就會換字，所以這裡只認完全相同的字族名稱（不分大小寫與空白）。
+    missing = [name for name in fonts if not find_font(name, families, exact=True)]
+    say(f"fonts_used={', '.join(fonts) or '（沒有指定，baked 圖片頁）'} missing={', '.join(missing) or '無'}")
     if missing and not a.allow_missing_fonts:
-        print("FAIL：上面這些字型沒裝，轉檔程式會悄悄換字。先裝字型（LibreOffice 無頭模式只讀它自己的字型資料夾，"
-              "見全域〈文件轉圖字型〉），或改 spec 的 plate_font_preferences 重新打包。")
+        say("FAIL：上面這些字型沒裝（名稱要和字族完全相同），轉檔程式會悄悄換字。先裝字型（LibreOffice 無頭模式只讀"
+            "它自己的字型資料夾，見全域〈文件轉圖字型〉），或改 spec 的字型名稱重新打包。")
         return 1
+    if missing:
+        unverified.append(f"{', '.join(missing)} 沒裝，用 --allow-missing-fonts 照轉，畫面上的字型不對")
 
     expected = slide_count(a.pptx)
     if a.spec:
@@ -1493,20 +2230,21 @@ def main(argv: list[str] | None = None) -> int:
 
         expected_spec = len((yaml.safe_load(a.spec.read_text(encoding="utf-8")) or {}).get("slides") or [])
         if expected_spec != expected:
-            print(f"FAIL：PPTX 有 {expected} 頁，spec 有 {expected_spec} 頁")
+            say(f"FAIL：PPTX 有 {expected} 頁，spec 有 {expected_spec} 頁")
             return 1
 
-    a.out_dir.mkdir(parents=True, exist_ok=True)
     try:
         if a.pdf:
             pdf = a.pdf
+            pages = pdf_to_pngs(pdf, a.out_dir, a.dpi)
         else:
-            work = Path(tempfile.mkdtemp(prefix="render_check_"))
-            pdf = to_pdf(a.pptx, work)
-            shutil.copyfile(pdf, a.out_dir / "deck.pdf")
-        pages = pdf_to_pngs(pdf, a.out_dir, a.dpi)
+            with tempfile.TemporaryDirectory(prefix="render_check_") as work:
+                converted = to_pdf(a.pptx, Path(work))
+                pdf = a.out_dir / "deck.pdf"
+                shutil.copyfile(converted, pdf)
+            pages = pdf_to_pngs(pdf, a.out_dir, a.dpi)
     except (RuntimeError, subprocess.CalledProcessError, OSError) as error:
-        print(f"FAIL：{error}")
+        say(f"FAIL：{error}")
         return 1
     problems = []
     if len(pages) != expected:
@@ -1514,15 +2252,78 @@ def main(argv: list[str] | None = None) -> int:
     blank = [p.name for p in pages if is_blank(p)]
     if blank:
         problems.append("空白頁：" + "、".join(blank))
+    if fonts:
+        embedded = pdf_fonts(pdf)
+        table = postscript_names() if embedded is not None else None
+        if embedded is not None:
+            say(f"pdf_fonts={', '.join(sorted(set(embedded))) or '無'}")
+        if embedded is None:
+            unverified.append("讀不到 PDF 內嵌的字型（沒有 pdffonts 也沒有 PyMuPDF；裝 Homebrew 的 poppler 後重跑）")
+        elif table is None:
+            unverified.append(NO_FONTCONFIG)
+        else:
+            swapped, unknown = swapped_fonts(fonts, embedded, table)
+            unknown_installed = [name for name in unknown if name not in missing]
+            if unknown_installed:
+                unverified.append(f"fc-list 查不到 {', '.join(unknown_installed)} 的 PostScript 名稱，轉檔字型無法核對")
+            if swapped:
+                message = f"轉出的 PDF 沒有用到 {', '.join(swapped)}，轉檔時被換成別的字"
+                if a.allow_missing_fonts:
+                    say(f"WARN：{message}（已用 --allow-missing-fonts 放行，畫面不能當成品樣子）")
+                    unverified.append(message)
+                else:
+                    problems.append(message + "；確認轉檔程式看得到這套字（全域〈文件轉圖字型〉）")
+            extra = extra_fonts(fonts, embedded, table) if not unknown else []
+            if extra:
+                say(f"WARN：PDF 另外用到 PPTX 沒指定的字型 {', '.join(extra)}：多半是指定的字型缺字、被別的字補上，"
+                    "看 montage 確認那些字的字形")
     if pages:
         sheet = montage(pages, a.out_dir / "montage.png")
-        print(f"montage={sheet.resolve()}")
+        say(f"montage={sheet.resolve()}")
     for problem in problems:
-        print(f"FAIL：{problem}")
+        say(f"FAIL：{problem}")
     if problems:
         return 1
-    print(f"PASS：{len(pages)} 頁都轉出來了；打開 montage.png 逐頁看文字、裁切與字型，plate 再看文字有沒有溢出框")
+    if unverified:
+        say("UNVERIFIED：字型沒有核對到（" + "；".join(unverified) + "）。這不算通過")
+        return 3
+    say(f"PASS：{len(pages)} 頁都轉出來了；打開 montage.png 逐頁看文字、裁切與字型，plate 再看文字有沒有溢出框")
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--pptx", type=Path, required=True)
+    ap.add_argument("--out-dir", type=Path, required=True,
+                    help="轉出的 page-N.png、montage.png 與 render_check.txt（這次的檢查紀錄）放這裡")
+    ap.add_argument("--spec", type=Path, help="spec.yaml：頁數要和 slides 一致")
+    ap.add_argument("--pdf", type=Path, help="已經匯出的 PDF（不用 LibreOffice 轉）")
+    ap.add_argument("--dpi", type=int, default=72)
+    ap.add_argument("--allow-missing-fonts", action="store_true",
+                    help="字型沒裝或轉檔時被換掉也照轉（轉出的畫面字型不對，不能當成品樣子）")
+    a = ap.parse_args(argv)
+
+    lines: list[str] = []
+
+    def say(line: str) -> None:
+        print(line)
+        lines.append(line)
+
+    a.out_dir.mkdir(parents=True, exist_ok=True)
+    report = a.out_dir / "render_check.txt"
+    print(f"report={report.resolve()}")  # first, so the last line printed is always the verdict
+    code = 1
+    try:
+        previous = keep_previous_render(a.out_dir, {a.pdf.resolve()} if a.pdf else set())
+        if previous:
+            say(f"previous={previous.resolve()}（上一次的總覽與紀錄）")
+        code = check(a, say)
+    except Exception as error:  # the report must not keep the last run's PASS
+        say(f"FAIL：{type(error).__name__}: {error}")
+        code = 1
+    finally:
+        report.write_text(f"pptx={a.pptx.resolve()}\nexit={code}\n" + "\n".join(lines) + "\n", encoding="utf-8")
+    return code
 
 
 if __name__ == "__main__":
@@ -1543,10 +2344,35 @@ Local changes (2026-11-28; no longer byte-identical, merge upstream updates by h
 - no layout may repeat more than rhythm_policy.max_same_layout_in_row times in a row (default 2);
 - output_mode plate needs a non-empty overlay_blocks list on every slide
   (pack_pptx.py --mode plate --check-only checks the blocks themselves).
+Local changes (2026-12-21):
+- a slide may carry visual_intent instead of visual (specs handed over from soil-general-deck or soil-html-deck);
+- source_refs must be a list of IDs that exist in the root sources mapping with a location (same rule as
+  soil-general-deck's validate_core.py);
+- a semantic_structure outside the 11 values shared by the three SOIL deck skills is a warning (exit 0):
+  this deck does not route on it, but soil-html-deck rejects it if the plan is turned into HTML later.
+Local changes (2026-12-21 review):
+- layout must be a mapping with an id from the 12 shared layouts (a string or a missing id used to skip
+  both the layout check and the repeat check);
+- required page fields must have content, not just a key ("" / null / {} fail); speaker_only may be empty;
+- output must name an image file (.png/.jpg/.jpeg/.webp);
+- a malformed spec (slides: null, design_system as text, slide_count as text) is reported, not a crash;
+- baked: the words to be drawn into one image (visible_text) may not exceed 20 characters (a Latin letter or
+  digit counts half, punctuation is not counted). Longer text is shortened or the deck goes plate, because
+  image engines get long Chinese wrong (idea from mathruffian-dot/codex-presentation-skills image-poster-deck).
+Local changes (2026-12-21 second review):
+- deck.output_mode must be written (a plate spec without it used to be packed as baked, every word lost);
+- schema_version must be soil_image_deck_v2 (pack_pptx.py refuses anything else after the images are made);
+- output must be a text path.
+Local changes (2026-12-21 final review):
+- deck must be a non-empty mapping when it is there, and output_mode is required whatever deck holds;
+- baked pages may not carry overlay_blocks (that text would be dropped by pack_pptx.py);
+- visual or visual_intent: either one with content is enough;
+- design_system.palette must be a mapping.
 """
 import argparse
 from pathlib import Path
 import sys
+import unicodedata
 
 try:
     import yaml
@@ -1561,12 +2387,66 @@ ALLOWED_LAYOUTS = {
     "relationship_map", "data_focus", "summary_three", "action_next_step",
     "section_divider",
 }
+# Shared with soil-general-deck/scripts/deck_checks.py SEMANTIC_STRUCTURES (tests compare them when installed).
+SEMANTIC_STRUCTURES = (
+    "focus", "contrast", "sequence", "classification", "causality", "hierarchy",
+    "scenario", "data", "decision", "practice", "synthesis",
+)
+OLD_SEMANTIC = {"comparison": "contrast", "process": "sequence", "case": "scenario", "summary": "synthesis",
+                "action": "decision or practice"}
+SCHEMA_VERSION = "soil_image_deck_v2"
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
+BAKED_TEXT_LIMIT = 20
+CONTENT_KEYS = ("role", "learning_task", "core_point", "semantic_structure", "visible_text", "output")
 DECK_ENUMS = {
     "output_mode": {"baked", "plate"},
     "planning_mode": {"quick", "yaml_spec"},
     "generation_strategy": {"sequential", "subagents"},
     "style_lock": {"none", "golden_sample"},
 }
+
+
+def _has_content(value) -> bool:
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, (dict, list)):
+        return any(_has_content(item) for item in (value.values() if isinstance(value, dict) else value))
+    return value is not None and not isinstance(value, bool)
+
+
+def _strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item)
+    elif isinstance(value, (int, float)) and not isinstance(value, bool):
+        yield str(value)
+
+
+def drawn_length(visible_text) -> float:
+    """Characters an image engine has to draw: a Chinese character 1, a Latin letter or digit 0.5,
+    spaces and punctuation 0."""
+    total = 0.0
+    for text in _strings(visible_text):
+        for ch in text:
+            if ch.isspace() or unicodedata.category(ch).startswith("P"):
+                continue
+            total += 1.0 if unicodedata.east_asian_width(ch) in ("W", "F") else 0.5
+    return total
+
+
+def _mapping(data, key, errors):
+    value = data.get(key) if isinstance(data, dict) else None
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        errors.append(f"root: {key} must be a mapping, not {type(value).__name__}")
+        return {}
+    return value
 
 
 def main(argv=None):
@@ -1576,52 +2456,119 @@ def main(argv=None):
     path = Path(args.spec)
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     errors = []
+    warnings = []
 
     required_root = ("schema_version", "deck", "canvas", "soil_flow", "design_system", "layout_router", "slides", "validation")
     for key in required_root:
         if not isinstance(data, dict) or key not in data:
             errors.append(f"root: missing {key}")
+    if isinstance(data, dict) and "schema_version" in data and data["schema_version"] != SCHEMA_VERSION:
+        errors.append(f"schema_version must be {SCHEMA_VERSION}, not {data['schema_version']!r}")
+    deck = _mapping(data, "deck", errors)
+    design = _mapping(data, "design_system", errors)
+    rhythm = _mapping(data, "rhythm_policy", errors)
+    sources = data.get("sources") if isinstance(data, dict) else None
+    if sources is None:
+        sources = {}
+    elif not isinstance(sources, dict):
+        errors.append("root: sources must be a mapping of source ID to {location: ...}")
+        sources = {}
 
-    slides = data.get("slides", []) if isinstance(data, dict) else []
+    slides = data.get("slides") if isinstance(data, dict) else None
+    if not isinstance(slides, list) or not slides:
+        errors.append("root: slides must be a non-empty list")
+        slides = slides if isinstance(slides, list) else []
+    if isinstance(data, dict) and "deck" in data and (data["deck"] is None or data["deck"] == {}):
+        errors.append("root: deck must be a non-empty mapping (output_mode and the other deck settings)")
+    if isinstance(data, dict) and "output_mode" not in deck:
+        errors.append("deck.output_mode is required: baked (text drawn into the image) or plate (editable text on top)")
+    baked = deck.get("output_mode") == "baked"
     pages = []
+    layout_ids = []
     for index, slide in enumerate(slides, 1):
         where = f"slides[{index}]"
-        for key in ("page", "soil_phase", "role", "learning_task", "core_point", "semantic_structure", "layout", "visible_text", "speaker_only", "visual", "output"):
-            if not isinstance(slide, dict) or key not in slide:
-                errors.append(f"{where}: missing {key}")
         if not isinstance(slide, dict):
+            errors.append(f"{where}: must be a mapping of page fields")
+            layout_ids.append(None)
             continue
+        for key in ("page", "soil_phase", "role", "learning_task", "core_point", "semantic_structure", "layout", "visible_text", "speaker_only", "output"):
+            if key not in slide:
+                errors.append(f"{where}: missing {key}")
+        for key in CONTENT_KEYS:
+            if key in slide and not _has_content(slide[key]):
+                errors.append(f"{where}: {key} is empty")
+        if "visual" not in slide and "visual_intent" not in slide:
+            errors.append(f"{where}: missing visual (or visual_intent)")
+        elif not (_has_content(slide.get("visual")) or _has_content(slide.get("visual_intent"))):
+            errors.append(f"{where}: visual is empty")
+        output = slide.get("output")
+        if "output" in slide and output is not None and not isinstance(output, str):
+            errors.append(f"{where}: output must be a file path written as text, not {output!r}")
+        elif isinstance(output, str) and output.strip() and Path(output).suffix.lower() not in IMAGE_SUFFIXES:
+            errors.append(f"{where}: output {output!r} must be an image file ({', '.join(sorted(IMAGE_SUFFIXES))})")
+        semantic = slide.get("semantic_structure")
+        if "semantic_structure" in slide and semantic not in SEMANTIC_STRUCTURES:
+            hint = f"; the shared value is {OLD_SEMANTIC[semantic]}" if isinstance(semantic, str) and semantic in OLD_SEMANTIC else ""
+            warnings.append(f"{where}: semantic_structure {semantic!r} is not one of the shared values "
+                            f"({', '.join(SEMANTIC_STRUCTURES)}){hint}")
+        refs = slide.get("source_refs")
+        refs = [] if refs is None else refs
+        if not isinstance(refs, list) or not all(isinstance(ref, str) for ref in refs):
+            errors.append(f"{where}: source_refs must be a list of source IDs")
+        else:
+            for ref in refs:
+                entry = sources.get(ref)
+                if not isinstance(entry, dict) or not str(entry.get("location") or "").strip():
+                    errors.append(f"{where}: source {ref!r} needs an entry with a location in the root sources")
         pages.append(slide.get("page"))
-        if slide.get("soil_phase") not in ALLOWED_PHASES:
+        if not isinstance(slide.get("soil_phase"), str) or slide["soil_phase"] not in ALLOWED_PHASES:
             errors.append(f"{where}: invalid soil_phase")
-        layout_id = (slide.get("layout") or {}).get("id") if isinstance(slide.get("layout"), dict) else None
-        if layout_id and layout_id not in ALLOWED_LAYOUTS:
+        layout = slide.get("layout")
+        layout_id = layout.get("id") if isinstance(layout, dict) else None
+        if "layout" in slide and not isinstance(layout, dict):
+            errors.append(f"{where}: layout must be a mapping such as {{id: question_focus, variant: ...}}, not {layout!r}")
+        elif isinstance(layout, dict) and not layout_id:
+            errors.append(f"{where}: layout needs an id")
+        elif isinstance(layout, dict) and (not isinstance(layout_id, str) or layout_id not in ALLOWED_LAYOUTS):
             errors.append(f"{where}: unsupported layout id {layout_id}")
+        layout_ids.append(layout_id if isinstance(layout_id, str) else None)
+        if baked and "visible_text" in slide:
+            length = drawn_length(slide["visible_text"])
+            if length > BAKED_TEXT_LIMIT:
+                errors.append(f"{where}: baked visible_text has {length:g} characters to draw (limit {BAKED_TEXT_LIMIT}); "
+                              "shorten it, move the rest to speaker_only, or use plate")
 
-    if not slides:
-        errors.append("root: slides must be a non-empty list")
-    if len(pages) != len(set(pages)):
+    try:
+        duplicate_pages = len(pages) != len(set(pages))
+    except TypeError:
+        duplicate_pages = False
+        errors.append("slides: page must be a number")
+    if duplicate_pages:
         errors.append("slides: duplicate page numbers")
     if pages and pages != list(range(1, len(pages) + 1)):
         errors.append("slides: page numbers must be sequential from 1")
 
-    expected = (data.get("deck") or {}).get("slide_count") if isinstance(data, dict) else None
-    if expected is not None and expected != len(slides):
-        errors.append(f"deck.slide_count={expected}, but slides has {len(slides)} entries")
+    expected = deck.get("slide_count")
+    if expected is not None:
+        if isinstance(expected, bool) or not isinstance(expected, int):
+            errors.append(f"deck.slide_count must be an integer, not {expected!r}")
+        elif expected != len(slides):
+            errors.append(f"deck.slide_count={expected}, but slides has {len(slides)} entries")
 
-    font_feel = (((data.get("design_system") or {}).get("typography") or {}).get("font_feel", ""))
+    if "palette" in design and not isinstance(design["palette"], dict):
+        errors.append("design_system.palette must be a mapping of colour name to #RRGGBB")
+    typography = design.get("typography") if isinstance(design.get("typography"), dict) else {}
+    font_feel = typography.get("font_feel", "")
     if not any(token in str(font_feel).lower() for token in ("圓", "round")):
         errors.append("design_system.typography.font_feel must require rounded typography")
 
-    phases = {slide.get("soil_phase") for slide in slides if isinstance(slide, dict)}
-    if slides and phases != ALLOWED_PHASES:
+    phases = {slide["soil_phase"] for slide in slides if isinstance(slide, dict) and isinstance(slide.get("soil_phase"), str)}
+    if slides and not ALLOWED_PHASES <= phases:
         errors.append("slides must include hook, attention, and action phases")
 
-    deck = (data.get("deck") or {}) if isinstance(data, dict) else {}
     for key, allowed in DECK_ENUMS.items():
-        if key in deck and deck[key] not in allowed:
+        if key in deck and (not isinstance(deck[key], str) or deck[key] not in allowed):
             errors.append(f"deck.{key} must be one of {', '.join(sorted(allowed))}")
-    design = (data.get("design_system") or {}) if isinstance(data, dict) else {}
     if deck.get("style_lock", "golden_sample") == "golden_sample" and not str(design.get("style_reference") or "").strip():
         errors.append("style_lock golden_sample needs design_system.style_reference (the approved sample's path)")
 
@@ -1629,25 +2576,30 @@ def main(argv=None):
     if len(names) != len(set(names)):
         errors.append("slides: output file names must be unique")
 
-    rhythm = (data.get("rhythm_policy") or {}) if isinstance(data, dict) else {}
     limit = rhythm.get("max_same_layout_in_row", 2)
-    if not isinstance(limit, int) or limit < 1:
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
         errors.append("rhythm_policy.max_same_layout_in_row must be a positive integer")
         limit = 2
     run, previous = 0, None
-    for slide in slides:
-        layout = slide.get("layout") if isinstance(slide, dict) else None
-        layout_id = layout.get("id") if isinstance(layout, dict) else None
+    for page_index, layout_id in enumerate(layout_ids, 1):
         run = run + 1 if layout_id is not None and layout_id == previous else 1
         previous = layout_id
         if run > limit:
-            errors.append(f"page {slide.get('page')}: layout {layout_id} repeats more than {limit} times in a row")
+            errors.append(f"page {page_index}: layout {layout_id} repeats more than {limit} times in a row")
+
+    if baked:
+        for slide in slides:
+            if isinstance(slide, dict) and slide.get("overlay_blocks"):
+                errors.append(f"page {slide.get('page')}: baked pages cannot carry overlay_blocks (pack_pptx.py would drop "
+                              "that text); remove them, or switch the spec to plate and redraw text-free plates")
 
     if deck.get("output_mode") == "plate":
         for slide in slides:
             if isinstance(slide, dict) and (not isinstance(slide.get("overlay_blocks"), list) or not slide["overlay_blocks"]):
                 errors.append(f"page {slide.get('page')}: plate mode needs a non-empty overlay_blocks list")
 
+    for warning in warnings:
+        print(f"WARN {warning}")
     if errors:
         print("INVALID")
         for error in errors:
@@ -1673,8 +2625,22 @@ Local changes (2026-11-28; no longer byte-identical, merge upstream updates by h
 - also reports image files in the folder that the spec does not list (for example page_02_bad.png
   left over from a regeneration) and fails, so the folder holds exactly the planned pages;
 - reports every missing page at once; duplicate output names fail.
+Local changes (2026-12-21):
+- style_lock golden_sample: every page other than the sample itself must have an AI image record
+  (<image>.ai.json, image-generator's ai-image-record-v1) whose references include the current sample,
+  matched by sha256. Writing style_reference into the YAML alone does not send the sample to the engine;
+  this is how the deck proves each page was drawn with it. --allow-missing-style-ref turns these into
+  warnings for a route that cannot take a reference image (local Qwen, after the user agreed).
+- (2026-12-21 review) the record must belong to the image as it is now: its image name and sha256 must match,
+  otherwise the record is stale (the picture was redrawn without rewriting the record) and fails. A wrong name
+  and a wrong sha256 are reported separately (a renamed picture keeps its sha256 but needs a new record).
+- (2026-12-21 second review) an output that is not a text path is reported instead of crashing.
+- (2026-12-21 final review) a spec that is not a mapping is INVALID; only one page may be the golden sample
+  itself (same sha256), every further page with that picture is reported as a duplicate.
 """
 import argparse
+import hashlib
+import json
 from pathlib import Path
 import sys
 
@@ -1687,13 +2653,98 @@ except ImportError:
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 
 
+def sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def find_reference(value, spec_path, folder):
+    """The golden sample file: as written, then relative to the spec, the working folder, the images folder."""
+    given = Path(str(value)).expanduser()
+    candidates = [given] if given.is_absolute() else [spec_path.parent / given, Path.cwd() / given, folder / given.name]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def style_reference_problems(spec, spec_path, folder, names):
+    """Pages whose AI record does not show the current golden sample among its reference images."""
+    deck = spec.get("deck") if isinstance(spec.get("deck"), dict) else {}
+    if deck.get("style_lock", "golden_sample") != "golden_sample":
+        return []
+    design = spec.get("design_system") if isinstance(spec.get("design_system"), dict) else {}
+    value = str(design.get("style_reference") or "").strip()
+    if not value:
+        return ["style_lock golden_sample needs design_system.style_reference (the approved sample's path)"]
+    sample = find_reference(value, spec_path, folder)
+    if sample is None:
+        return [f"golden sample not found: {value} (checked next to the spec, the working folder and the images folder)"]
+    sample_sha = sha256(sample)
+    problems = []
+    # The sample may sit in the deck (one of the pages) or elsewhere; either way only one page may be that picture.
+    sample_pages = 1 if any((folder / name).resolve() == sample.resolve() for name in names) else 0
+    for name in names:
+        image = folder / name
+        if not image.is_file():
+            continue
+        image_sha = sha256(image)
+        if image.resolve() == sample.resolve():
+            continue
+        if image_sha == sample_sha:
+            if sample_pages == 0:
+                sample_pages = 1  # the first page holding the sample picture is the sample
+            else:
+                problems.append(f"{name}: the same picture as the golden sample {sample.name} (a duplicate page)")
+            continue
+        record = folder / f"{name}.ai.json"
+        if not record.is_file():
+            problems.append(f"{name}: no AI image record ({record.name}), so nothing shows the golden sample was attached")
+            continue
+        try:
+            data = json.loads(record.read_text(encoding="utf-8"))
+            refs = data.get("references") or []
+        except (ValueError, AttributeError):
+            problems.append(f"{name}: {record.name} is not a valid record")
+            continue
+        if data.get("image") != name:
+            problems.append(f"{name}: the record names {data.get('image')!r}, not {name!r}; after renaming a picture, "
+                            "rewrite its record (image-generator ai_image_record.py write)")
+        if data.get("sha256") != image_sha:
+            problems.append(f"{name}: the record is stale (its sha256 belongs to another picture); "
+                            "the picture was redrawn or replaced without rewriting its record")
+        if data.get("image") != name or data.get("sha256") != image_sha:
+            continue
+        if not isinstance(refs, list):
+            refs = []
+        shas = {ref.get("sha256") for ref in refs if isinstance(ref, dict)}
+        files = {Path(str(ref.get("file", ""))).name for ref in refs if isinstance(ref, dict)}
+        if sample_sha in shas:
+            continue
+        if sample.name in files:
+            problems.append(f"{name}: drawn with an older version of the golden sample {sample.name}; redraw it with the current sample")
+        else:
+            problems.append(f"{name}: the golden sample {sample.name} was not attached as a reference image")
+    return problems
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--spec", required=True)
     parser.add_argument("--images-dir", required=True)
     parser.add_argument("--ratio-tolerance", type=float, default=0.01)
+    parser.add_argument("--allow-missing-style-ref", action="store_true",
+                        help="golden-sample problems become warnings (only for an engine that cannot take a "
+                             "reference image, after the user agreed; say so in the delivery report)")
     args = parser.parse_args(argv)
-    spec = yaml.safe_load(Path(args.spec).read_text(encoding="utf-8"))
+    spec_path = Path(args.spec)
+    spec = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
+    if not isinstance(spec, dict):
+        print(f"INVALID\n- {spec_path} is not a YAML mapping (run validate_spec.py first)")
+        return 1
     folder = Path(args.images_dir)
     errors = []
     if not folder.is_dir():
@@ -1701,7 +2752,10 @@ def main(argv=None):
         return 1
 
     expected_names = []
-    for slide in spec.get("slides", []):
+    for index, slide in enumerate(spec.get("slides") or [], 1):
+        if not isinstance(slide, dict) or not isinstance(slide.get("output"), str) or not slide["output"].strip():
+            errors.append(f"slides[{index}]: output must be a file path written as text (run validate_spec.py first)")
+            continue
         expected = Path(slide["output"]).name
         expected_names.append(expected)
         path = folder / expected
@@ -1721,12 +2775,22 @@ def main(argv=None):
     for name in extra:
         errors.append(f"extra {name}: not in the spec; move rejected versions to a rejected/ folder")
 
+    style_problems = style_reference_problems(spec, spec_path, folder, expected_names)
+    if args.allow_missing_style_ref:
+        for problem in style_problems:
+            print(f"WARN {problem} (allowed by --allow-missing-style-ref; report it)")
+    else:
+        errors += style_problems
+
     if errors:
         print("INVALID")
         for error in errors:
             print(f"- {error}")
         return 1
-    print(f"VALID: exactly the {len(expected_names)} planned images exist and match the target ratio")
+    print(f"VALID: exactly the {len(expected_names)} planned images exist and match the target ratio"
+          + ("" if style_problems or (spec.get("deck") if isinstance(spec.get("deck"), dict) else {}).get(
+              "style_lock", "golden_sample") != "golden_sample"
+             else "; every page other than the golden sample was drawn with it"))
     return 0
 
 
@@ -1740,19 +2804,25 @@ cat > "{{SYNC_ROOT}}/skills/soil-image-deck/tests/test_scripts.py" <<'AGENT_LAZY
 """Tests for the soil-image-deck scripts. Run with the shared runtime (it has python-pptx):
 
     python-tools-python -m unittest discover -s tests
+    RUN_RENDER_TEST=1 python-tools-python -m unittest discover -s tests   # also converts with LibreOffice
 
 Under a Python without python-pptx the packing and render tests are skipped, the rest still run.
 """
 import contextlib
 import copy
+import hashlib
 import importlib.util
 import io
+import json
 import os
+import re
+import subprocess
 import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 import yaml
 from PIL import Image
@@ -1779,12 +2849,38 @@ except ImportError:
     PACK = RENDER = None
 
 FAMILIES = [["Yuanti TC", "圓體-繁", "圆体-繁"], ["Helvetica"]]
+# Names the review found being matched the wrong way round (installed name inside the spec name).
+NEAR_FAMILIES = [["PingFang TC"], ["Noto Sans TC"], ["Heiti TC"], ["Arial"], ["Yuanti SC", "圓體-簡"],
+                 ["Yuanti TC", "圓體-繁"], ["jf open 粉圓 2.1"], ["Arial Rounded MT Bold"]]
+EVERYTHING = None  # coverage stub: unreadable font table
+
+
+def no_table(_font):
+    return EVERYTHING
+
+
+def digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def write_record(image, refs=()):
+    """A minimal ai-image-record-v1 sidecar like image-generator writes (only the fields read here)."""
+    record = {"schema": "ai-image-record-v1", "image": image.name, "sha256": digest(image),
+              "references": [{"file": Path(ref).name, "sha256": digest(ref)} for ref in refs]}
+    Path(f"{image}.ai.json").write_text(json.dumps(record), encoding="utf-8")
 
 
 def quiet(function, *args, **kwargs):
     with contextlib.redirect_stdout(io.StringIO()) as out:
         result = function(*args, **kwargs)
     return result, out.getvalue()
+
+
+def exit_message(test, function, *args, **kwargs):
+    """Run function, require SystemExit, return its message."""
+    with test.assertRaises(SystemExit) as caught:
+        quiet(function, *args, **kwargs)
+    return str(caught.exception)
 
 
 class DeckCase(unittest.TestCase):
@@ -1813,19 +2909,19 @@ class DeckCase(unittest.TestCase):
         spec["deck"]["output_mode"] = "plate"
         for slide in spec["slides"]:
             slide["overlay_blocks"] = [
-                {"type": "title", "text": slide["visible_text"]["title"], "x": 0.8, "y": 0.6, "w": 11.5, "h": 1.4},
-                {"type": "body", "text": "一句說明", "x": 0.8, "y": 2.4, "w": 6, "h": 0.8},
+                {"type": "title", "text": slide["visible_text"]["title"], "x": 0.8, "y": 0.5, "w": 11.5, "h": 1.8},
+                {"type": "body", "text": "一句說明", "x": 0.8, "y": 2.6, "w": 6, "h": 0.8},
             ]
         return spec
 
 
 class ValidateSpecTests(DeckCase):
-    def test_template_is_valid(self):
-        code, _ = self._validate_quiet(self.spec)
-        self.assertEqual(code, 0)
-
     def _validate_quiet(self, spec):
         return quiet(self._validate, spec)
+
+    def test_template_is_valid(self):
+        code, out = self._validate_quiet(self.spec)
+        self.assertEqual(code, 0, out)
 
     def test_three_same_layouts_in_a_row_fail(self):
         spec = copy.deepcopy(self.spec)
@@ -1855,17 +2951,206 @@ class ValidateSpecTests(DeckCase):
     def test_unknown_mode_fails(self):
         spec = copy.deepcopy(self.spec)
         spec["deck"]["planning_mode"] = "fast"
+        code, out = self._validate_quiet(spec)
+        self.assertEqual(code, 1)
+        self.assertIn("deck.planning_mode must be one of", out)
+
+    def test_template_has_no_warnings(self):
+        self.assertNotIn("WARN", self._validate_quiet(self.spec)[1])
+
+    def test_visual_intent_counts_as_visual(self):
+        spec = copy.deepcopy(self.spec)
+        brief = spec["slides"][0].pop("visual")
+        code, out = self._validate_quiet(spec)
+        self.assertEqual(code, 1)
+        self.assertIn("missing visual", out)
+        spec["slides"][0]["visual_intent"] = {"mode": "plate", "brief": brief}
+        self.assertEqual(self._validate_quiet(spec)[0], 0)
+
+    def test_old_semantic_value_only_warns(self):
+        spec = copy.deepcopy(self.spec)
+        spec["slides"][2]["semantic_structure"] = "action"
+        code, out = self._validate_quiet(spec)
+        self.assertEqual(code, 0)
+        self.assertIn("WARN", out)
+        self.assertIn("decision or practice", out)
+        spec["slides"][2]["semantic_structure"] = {"not": "a string"}
+        self.assertEqual(self._validate_quiet(spec)[0], 0)
+
+    def test_source_refs_need_a_located_source(self):
+        spec = copy.deepcopy(self.spec)
+        spec["slides"][1]["source_refs"] = ["S1"]
+        code, out = self._validate_quiet(spec)
+        self.assertEqual(code, 1)
+        self.assertIn("'S1'", out)
+        spec["sources"] = {"S1": {"location": ""}}
         self.assertEqual(self._validate_quiet(spec)[0], 1)
+        spec["sources"] = {"S1": {"location": "textbook vol. 3 p.42"}}
+        self.assertEqual(self._validate_quiet(spec)[0], 0)
+        spec["slides"][1]["source_refs"] = "S1"
+        self.assertEqual(self._validate_quiet(spec)[0], 1)
+        spec["slides"][1]["source_refs"] = None  # null means none
+        self.assertEqual(self._validate_quiet(spec)[0], 0)
+
+    def test_semantic_values_match_soil_general_deck(self):
+        shared = SKILL.parent / "soil-general-deck" / "scripts" / "deck_checks.py"
+        if not shared.is_file():
+            self.skipTest("soil-general-deck not installed next to this skill")
+        import ast
+        tree = ast.parse(shared.read_text(encoding="utf-8"))
+        values = next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
+                      and any(getattr(target, "id", None) == "SEMANTIC_STRUCTURES" for target in node.targets))
+        self.assertEqual(tuple(values), VALIDATE.SEMANTIC_STRUCTURES)
+
+    # review #8
+    def test_layout_must_be_a_mapping_with_an_id(self):
+        for layout, expected in (("made_up_layout", "layout must be a mapping"), ({"variant": "x"}, "layout needs an id"),
+                                 ({"id": "made_up"}, "unsupported layout id made_up")):
+            spec = copy.deepcopy(self.spec)
+            for slide in spec["slides"]:
+                slide["layout"] = copy.deepcopy(layout)
+            code, out = self._validate_quiet(spec)
+            self.assertEqual(code, 1, layout)
+            self.assertIn(expected, out)
+
+    # review #12
+    def test_malformed_spec_is_reported_not_crashed(self):
+        spec = copy.deepcopy(self.spec)
+        spec["slides"] = None
+        code, out = self._validate_quiet(spec)
+        self.assertEqual(code, 1)
+        self.assertIn("slides must be a non-empty list", out)
+        spec = copy.deepcopy(self.spec)
+        spec["design_system"] = "warm"
+        code, out = self._validate_quiet(spec)
+        self.assertEqual(code, 1)
+        self.assertIn("design_system must be a mapping", out)
+        spec = copy.deepcopy(self.spec)
+        spec["deck"]["slide_count"] = "3"
+        code, out = self._validate_quiet(spec)
+        self.assertEqual(code, 1)
+        self.assertIn("slide_count must be an integer", out)
+        spec = copy.deepcopy(self.spec)
+        spec["slides"][0]["soil_phase"] = ["hook"]
+        self.assertEqual(self._validate_quiet(spec)[0], 1)
+
+    # review #13
+    def test_required_fields_need_content(self):
+        for key, value in (("learning_task", ""), ("core_point", None), ("visual", ""), ("visible_text", {}),
+                           ("output", "  ")):
+            spec = copy.deepcopy(self.spec)
+            spec["slides"][0][key] = value
+            code, out = self._validate_quiet(spec)
+            self.assertEqual(code, 1, key)
+            self.assertIn("is empty", out)
+        spec = copy.deepcopy(self.spec)
+        spec["slides"][0]["speaker_only"] = ""
+        self.assertEqual(self._validate_quiet(spec)[0], 0)
+        spec["slides"][0]["output"] = "slides/images/page_01"
+        code, out = self._validate_quiet(spec)
+        self.assertEqual(code, 1)
+        self.assertIn("must be an image file", out)
+
+    # second review #4, #13, #14
+    def test_output_mode_schema_and_output_type(self):
+        spec = copy.deepcopy(self.plate_spec())
+        del spec["deck"]["output_mode"]
+        code, out = self._validate_quiet(spec)
+        self.assertEqual(code, 1)
+        self.assertIn("deck.output_mode is required", out)
+        spec = copy.deepcopy(self.spec)
+        spec["schema_version"] = "soil_image_deck_v1"
+        code, out = self._validate_quiet(spec)
+        self.assertEqual(code, 1)
+        self.assertIn("schema_version must be soil_image_deck_v2", out)
+        for value in (1, {"path": "slides/images/page_01.png"}):
+            spec = copy.deepcopy(self.spec)
+            spec["slides"][0]["output"] = value
+            code, out = self._validate_quiet(spec)
+            self.assertEqual(code, 1, value)
+            self.assertIn("output must be a file path written as text", out)
+
+    # final review #2, #8, #12, #13
+    def test_final_review_spec_rules(self):
+        spec = copy.deepcopy(self.spec)
+        spec["deck"] = None
+        spec["slides"][1]["visible_text"] = {"title": "這是一段超過二十個中文字的標題文字會被畫進圖片裡面嗎"}
+        code, out = self._validate_quiet(spec)
+        self.assertEqual(code, 1)
+        self.assertIn("deck must be a non-empty mapping", out)
+        self.assertIn("deck.output_mode is required", out)
+        spec = self.plate_spec()
+        spec["deck"]["output_mode"] = "baked"
+        code, out = self._validate_quiet(spec)
+        self.assertEqual(code, 1)
+        self.assertIn("baked pages cannot carry overlay_blocks", out)
+        spec = copy.deepcopy(self.spec)
+        spec["slides"][0]["visual"] = ""
+        spec["slides"][0]["visual_intent"] = {"brief": "一個具體的衝突"}
+        code, out = self._validate_quiet(spec)
+        self.assertEqual(code, 0, out)
+        spec = copy.deepcopy(self.spec)
+        spec["design_system"]["palette"] = ["#FFFFFF"]
+        code, out = self._validate_quiet(spec)
+        self.assertEqual(code, 1)
+        self.assertIn("design_system.palette must be a mapping", out)
+
+    # codex-presentation-skills image-poster-deck: at most 20 characters drawn into one image
+    def test_baked_text_is_limited_to_twenty_characters(self):
+        spec = copy.deepcopy(self.spec)
+        spec["slides"][1]["visible_text"] = {"title": "三層一起工作", "labels": ["概念定位與誤解", "脈絡與節奏安排", "頁面架構"]}
+        code, out = self._validate_quiet(spec)
+        self.assertEqual(code, 1)
+        self.assertIn("characters to draw (limit 20)", out)
+        self.assertEqual(VALIDATE.drawn_length({"title": "SOIL 為什麼？"}), 5.0)  # 4 letters = 2, 3 Chinese, no "？"
+        plate = self.plate_spec()
+        plate["slides"][1]["visible_text"] = spec["slides"][1]["visible_text"]
+        self.assertEqual(self._validate_quiet(plate)[0], 0)
+
+
+class SkillFilesTests(unittest.TestCase):
+    def test_frontmatter_and_codex_prompt(self):
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("---\nname: soil-image-deck\n"))
+        prompt = yaml.safe_load((SKILL / "agents" / "openai.yaml").read_text(encoding="utf-8"))["interface"]["default_prompt"]
+        self.assertIn("$soil-image-deck", prompt)
+
+    def test_verify_helpers_match_yaml_image_deck(self):
+        other = SKILL.parent / "yaml-image-deck" / "scripts" / "verify_images.py"
+        if not other.is_file():
+            self.skipTest("yaml-image-deck not installed next to this skill")
+        import ast
+
+        def functions(path):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            return {node.name: ast.dump(node) for node in tree.body if isinstance(node, ast.FunctionDef)}
+        mine, theirs = functions(SCRIPTS / "verify_images.py"), functions(other)
+        for name in ("sha256", "find_reference", "style_reference_problems"):
+            self.assertEqual(mine[name], theirs[name], f"{name} differs between the two verify_images.py")
+
+    # review #17
+    def test_skill_describes_the_sample_check_like_the_program(self):
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        self.assertNotIn("第 2 頁起", text)
+        self.assertIn("除了樣張本身", text)
 
 
 class VerifyImagesTests(DeckCase):
-    def run_verify(self):
-        path = self.write_spec()
-        return quiet(VERIFY.main, ["--spec", str(path), "--images-dir", str(self.images)])
+    def setUp(self):
+        super().setUp()
+        sample = self.images / "page_02.png"  # the template's style_reference
+        write_record(sample)
+        for page in (1, 3):
+            write_record(self.images / f"page_{page:02d}.png", [sample])
+
+    def run_verify(self, *extra, spec=None):
+        path = self.write_spec(spec)
+        return quiet(VERIFY.main, ["--spec", str(path), "--images-dir", str(self.images), *extra])
 
     def test_clean_folder_passes(self):
         code, out = self.run_verify()
         self.assertEqual(code, 0, out)
+        self.assertIn("drawn with it", out)
 
     def test_leftover_and_missing_are_reported(self):
         Image.new("RGB", (192, 108)).save(self.images / "page_02_bad.png")
@@ -1876,8 +3161,87 @@ class VerifyImagesTests(DeckCase):
         self.assertIn("missing page_03.png", out)
 
     def test_record_sidecars_are_not_extra(self):
-        (self.images / "page_01.png.ai.json").write_text("{}", encoding="utf-8")
+        self.assertTrue((self.images / "page_01.png.ai.json").is_file())
         self.assertEqual(self.run_verify()[0], 0)
+
+    def test_page_without_golden_sample_fails(self):
+        write_record(self.images / "page_03.png")
+        code, out = self.run_verify()
+        self.assertEqual(code, 1)
+        self.assertIn("page_03.png: the golden sample page_02.png was not attached", out)
+
+    def test_missing_record_fails(self):
+        (self.images / "page_01.png.ai.json").unlink()
+        code, out = self.run_verify()
+        self.assertEqual(code, 1)
+        self.assertIn("page_01.png: no AI image record", out)
+
+    def test_older_sample_is_reported(self):
+        Image.new("RGB", (192, 108), "red").save(self.images / "page_02.png")  # sample redrawn afterwards
+        write_record(self.images / "page_02.png")
+        code, out = self.run_verify()
+        self.assertEqual(code, 1)
+        self.assertIn("older version of the golden sample", out)
+
+    # review #7
+    def test_stale_record_fails(self):
+        Image.new("RGB", (192, 108), "blue").save(self.images / "page_03.png")  # redrawn, record not rewritten
+        code, out = self.run_verify()
+        self.assertEqual(code, 1)
+        self.assertIn("page_03.png: the record is stale", out)
+
+    # second review #15
+    def test_renamed_picture_and_redrawn_picture_are_told_apart(self):
+        Image.new("RGB", (192, 108), "green").save(self.images / "page_03_v2.png")
+        write_record(self.images / "page_03_v2.png", [self.images / "page_02.png"])
+        (self.images / "page_03.png").unlink()
+        (self.images / "page_03_v2.png").rename(self.images / "page_03.png")
+        (self.images / "page_03_v2.png.ai.json").rename(self.images / "page_03.png.ai.json")
+        code, out = self.run_verify()
+        self.assertEqual(code, 1)
+        self.assertIn("the record names 'page_03_v2.png', not 'page_03.png'", out)
+        self.assertNotIn("stale", out)
+
+    # final review #7
+    def test_second_copy_of_the_sample_is_a_duplicate(self):
+        (self.images / "page_03.png").write_bytes((self.images / "page_02.png").read_bytes())
+        (self.images / "page_03.png.ai.json").unlink()
+        code, out = self.run_verify()
+        self.assertEqual(code, 1)
+        self.assertIn("page_03.png: the same picture as the golden sample page_02.png (a duplicate page)", out)
+        self.assertNotIn("drawn with it", out)
+
+    # final review #11
+    def test_spec_that_is_not_a_mapping_is_invalid(self):
+        path = self.root / "list.yaml"
+        path.write_text("- a\n- b\n", encoding="utf-8")
+        code, out = quiet(VERIFY.main, ["--spec", str(path), "--images-dir", str(self.images)])
+        self.assertEqual(code, 1)
+        self.assertIn("is not a YAML mapping", out)
+
+    # second review #14
+    def test_non_text_output_is_reported(self):
+        spec = copy.deepcopy(self.spec)
+        spec["slides"][0]["output"] = 1
+        code, out = self.run_verify(spec=spec)
+        self.assertEqual(code, 1)
+        self.assertIn("slides[1]: output must be a file path written as text", out)
+
+    def test_allow_flag_and_style_lock_none(self):
+        write_record(self.images / "page_03.png")
+        code, out = self.run_verify("--allow-missing-style-ref")
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN", out)
+        spec = copy.deepcopy(self.spec)
+        spec["deck"]["style_lock"] = "none"
+        self.assertEqual(self.run_verify(spec=spec)[0], 0)
+
+    def test_missing_sample_file_fails(self):
+        spec = copy.deepcopy(self.spec)
+        spec["design_system"]["style_reference"] = "slides/images/sample_gone.png"
+        code, out = self.run_verify(spec=spec)
+        self.assertEqual(code, 1)
+        self.assertIn("golden sample not found", out)
 
 
 @unittest.skipUnless(PACK, "python-pptx not installed; run with python-tools-python")
@@ -1885,6 +3249,12 @@ class PackTests(DeckCase):
     def slides_of(self, path):
         from pptx import Presentation
         return list(Presentation(str(path)).slides)
+
+    def plate(self, spec, **kwargs):
+        kwargs.setdefault("families", FAMILIES)
+        kwargs.setdefault("coverage", no_table)
+        kwargs.setdefault("ratio_of", lambda font: 1.25)
+        return quiet(PACK.pack_plate, self.images, self.root / "plate.pptx", spec, **kwargs)
 
     def test_baked_with_spec_ignores_leftovers_and_writes_notes(self):
         Image.new("RGB", (192, 108)).save(self.images / "page_02_bad.png")
@@ -1903,27 +3273,43 @@ class PackTests(DeckCase):
 
     def test_baked_without_spec_stops_on_gap(self):
         (self.images / "page_02.png").unlink()
-        with self.assertRaises(SystemExit):
-            quiet(PACK.pack_baked, self.images, self.root / "deck.pptx", None)
+        message = exit_message(self, PACK.pack_baked, self.images, self.root / "deck.pptx", None)
+        self.assertIn("頁碼要從 1 連續", message)
 
     def test_baked_missing_planned_page_stops(self):
         (self.images / "page_03.png").unlink()
-        with self.assertRaises(SystemExit):
-            quiet(PACK.pack_baked, self.images, self.root / "deck.pptx", self.spec)
+        message = exit_message(self, PACK.pack_baked, self.images, self.root / "deck.pptx", self.spec)
+        self.assertIn("缺少 spec 列出的圖", message)
+        self.assertIn("page_03.png", message)
+        self.assertFalse((self.root / "deck.pptx").exists())
 
     def test_font_resolution(self):
         self.assertEqual(PACK.resolve_rounded_font(["Yuanti TC"], FAMILIES), ("Yuanti TC", False))
         self.assertEqual(PACK.resolve_rounded_font(["jf open 粉圓 2.1"], FAMILIES), ("Yuanti TC", True))
         self.assertEqual(PACK.resolve_rounded_font(["圓體-繁"], FAMILIES), ("Yuanti TC", False))
-        with self.assertRaises(SystemExit):
-            PACK.resolve_rounded_font(["jf open 粉圓 2.1"], [["Helvetica"]])
+        message = exit_message(self, PACK.resolve_rounded_font, ["jf open 粉圓 2.1"], [["Helvetica"]])
+        self.assertIn("不會默默換成尖角字型", message)
+
+    # review #1
+    def test_preferences_never_fall_to_a_shorter_family(self):
+        for wanted in (["PingFang TC Rounded"], ["Noto Sans TC Rounded"], ["Heiti TC Rounded"], ["Arial Rounded"]):
+            found, substituted = PACK.resolve_rounded_font(wanted, NEAR_FAMILIES)
+            self.assertNotIn(found, {"PingFang TC", "Noto Sans TC", "Heiti TC", "Arial"}, wanted)
+            self.assertTrue(substituted, wanted)
+        self.assertEqual(PACK.resolve_rounded_font(["Yuanti"], NEAR_FAMILIES), ("Yuanti TC", True))  # not SC
+        self.assertEqual(PACK.resolve_rounded_font(["jf open 粉圓"], NEAR_FAMILIES), ("jf open 粉圓 2.1", True))
+        spec = self.plate_spec()
+        spec["design_system"]["typography"]["plate_font_preferences"] = ["PingFang TC Rounded"]
+        _, text = self.plate(spec, check_only=True, families=NEAR_FAMILIES)
+        self.assertIn("沒有完全相同的字族，改用", text)
+        self.assertNotIn("使用 spec 指定的字型", text)
 
     def test_plate_writes_east_asian_font(self):
         spec = self.plate_spec()
         spec["design_system"]["typography"]["plate_font_preferences"] = ["jf open 粉圓 2.1"]
         out = self.root / "plate.pptx"
-        _, text = quiet(PACK.pack_plate, self.images, out, spec, families=FAMILIES)
-        self.assertIn("改用本機有的最接近字型：Yuanti TC", text)
+        _, text = self.plate(spec)
+        self.assertIn("改用 Yuanti TC", text)
         with zipfile.ZipFile(out) as archive:
             xml = archive.read("ppt/slides/slide1.xml").decode("utf-8")
         self.assertIn('<a:ea typeface="Yuanti TC"', xml)
@@ -1932,33 +3318,522 @@ class PackTests(DeckCase):
 
     def test_plate_check_only_and_missing_image(self):
         out = self.root / "plate.pptx"
-        quiet(PACK.pack_plate, self.images, out, self.plate_spec(), check_only=True, families=FAMILIES)
+        self.plate(self.plate_spec(), check_only=True)
         self.assertFalse(out.exists())
         (self.images / "page_02.png").unlink()
-        with self.assertRaises(SystemExit):
-            quiet(PACK.pack_plate, self.images, out, self.plate_spec(), families=FAMILIES)
+        message = exit_message(self, PACK.pack_plate, self.images, out, self.plate_spec(), families=FAMILIES,
+                               coverage=no_table)
+        self.assertIn("page 2: 找不到底圖 page_02.png", message)
 
+    # review #4 and #19
     def test_overflow_and_bounds(self):
         long_text = {"type": "body", "text": "這是一段很長的說明文字" * 6, "x": 1, "y": 1, "w": 2, "h": 0.5}
-        errors, warnings = PACK.check_block(long_text, "b", allow_overflow=False)
-        self.assertTrue(errors)
-        errors, warnings = PACK.check_block(long_text, "b", allow_overflow=True)
+        errors, warnings = PACK.check_block(dict(long_text), "b", allow_overflow=False)
+        self.assertTrue(any("估算，轉圖複查為準" in e for e in errors))
+        errors, warnings = PACK.check_block(dict(long_text), "b", allow_overflow=True)
         self.assertEqual(errors, [])
-        self.assertTrue(warnings)
-        outside = {"type": "title", "text": "標題", "x": 12, "y": 1, "w": 3, "h": 1.4}
-        self.assertTrue(PACK.check_block(outside, "b", False)[0])
-        fits = {"type": "title", "text": "為什麼要學？", "x": 0.8, "y": 0.6, "w": 11.5, "h": 1.4}
-        self.assertEqual(PACK.check_block(fits, "b", False), ([], []))
+        self.assertTrue(any("--allow-overflow" in w for w in warnings))
+        outside = {"type": "title", "text": "標題", "x": 12, "y": 1, "w": 3, "h": 1.8}
+        self.assertTrue(any("超出投影片" in e for e in PACK.check_block(outside, "b", False)[0]))
+        # 72 pt in 1.4 inch: LibreOffice needs about 1.44 inch (review #19)
+        tight = {"type": "title", "text": "為什麼要學？", "x": 0.8, "y": 0.6, "w": 11.5, "h": 1.4}
+        self.assertTrue(PACK.check_block(dict(tight), "b", False)[0])
+        self.assertEqual(PACK.check_block(dict(tight, h=1.6), "b", False), ([], []))
+
+    def test_estimate_covers_the_rendered_heights(self):
+        # Heights LibreOffice drew for the review's three boxes (Yuanti TC, 144 dpi): 1.25, 1.44 and 0.97 inch.
+        yuanti = 1.4  # hhea ascent+descent of Yuanti TC
+        self.assertGreaterEqual(PACK.estimate_height_in("第一行說明\n第二行說明\n第三行說明", 21, 6, 1.2, yuanti), 1.25)
+        self.assertGreaterEqual(PACK.estimate_height_in("三層一起工作", 72, 11.5, 1.2, yuanti), 1.44)
+        self.assertGreaterEqual(PACK.estimate_height_in("MMMM WWWW MMMM WWWW", 26, 3.6, 1.2, yuanti), 0.97)
+        self.assertEqual(PACK.wrapped_lines("MMMM WWWW MMMM WWWW", 26 / 72, 3.6), 2)  # breaks between words
+        self.assertEqual(PACK.wrapped_lines("一二三四五六", 1.0, 3.0), 2)  # Chinese breaks anywhere
+        self.assertEqual(PACK.wrapped_lines("", 1.0, 3.0), 1)
+        self.assertEqual(PACK.estimate_height_in("字", 72, 0.5), float("inf"))
+
+    # review #3 and #14
+    def test_numeric_strings_are_converted_and_bad_values_stop(self):
+        block = {"type": "body", "text": "一句", "x": "0.8", "y": 1, "w": 6, "h": "1.0", "size": "30",
+                 "line_spacing": "1.5", "align": "Center", "anchor": "middle"}
+        self.assertEqual(PACK.check_block(block, "b", False)[0], [])
+        self.assertEqual((block["x"], block["size"], block["line_spacing"]), (0.8, 30.0, 1.5))
+        card = {"type": "card", "x": 1, "y": 1, "w": 2, "h": 1, "border": "primary", "border_width": "2"}
+        self.assertEqual(PACK.check_block(card, "b", False)[0], [])
+        self.assertEqual(card["border_width"], 2.0)
+        bad = [({"border_width": -3, "type": "card", "border": "primary"}, "border_width 不能小於 0"),
+               ({"bold": "false"}, "bold 要寫 true 或 false"),
+               ({"align": 1}, "align 只能是"), ({"align": "centre"}, "align 只能是"),
+               ({"anchor": "center"}, "anchor 只能是"),
+               ({"size": "big"}, "size 要是數字"), ({"size": True}, "size 要是數字"),
+               ({"type": "progress", "current": 1, "total": 3.5}, "total 要是整數"),
+               ({"type": "progress", "current": 4, "total": 3}, "0 ≤ current ≤ total"),
+               ({"text": 2026}, "text 要是文字"), ({"x": None}, "x、y、w、h 都要填")]
+        for change, expected in bad:
+            case = {"type": "body", "text": "一句", "x": 1, "y": 1, "w": 6, "h": 1, **change}
+            errors = PACK.check_block(case, "b", False)[0]
+            self.assertTrue(any(expected in e for e in errors), (change, errors))
+        shape_text = PACK.check_block({"type": "bar", "x": 1, "y": 1, "w": 2, "h": 0.1, "text": "略過"}, "b", False)
+        self.assertEqual(shape_text[0], [])
+        self.assertTrue(any("不顯示 text" in w for w in shape_text[1]))
+
+    def test_numeric_strings_pack_without_crashing(self):
+        spec = self.plate_spec()
+        spec["slides"][0]["overlay_blocks"].append({"type": "card", "x": "1", "y": "4", "w": "3", "h": "1",
+                                                     "border": "primary", "border_width": "2"})
+        spec["slides"][0]["overlay_blocks"][1].update(size="24", line_spacing="1.5")
+        self.plate(spec)
+        self.assertEqual(len(self.slides_of(self.root / "plate.pptx")), 3)
+
+    def test_webp_is_converted_for_powerpoint(self):
+        spec = copy.deepcopy(self.spec)
+        for slide in spec["slides"]:
+            name = Path(slide["output"]).stem
+            Image.open(self.images / f"{name}.png").save(self.images / f"{name}.webp")
+            slide["output"] = f"slides/images/{name}.webp"
+        out = self.root / "deck.pptx"
+        quiet(PACK.pack_baked, self.images, out, spec)
+        self.assertEqual(len(self.slides_of(out)), 3)
+
+    # review #15
+    def test_nothing_is_left_in_the_image_folder(self):
+        for page in (1, 2, 3):  # 3:2 images force a crop
+            Image.new("RGB", (300, 200), (60 * page, 90, 90)).save(self.images / f"page_{page:02d}.png")
+        before = sorted(p.name for p in self.images.iterdir())
+        out_dir = self.root / "slides" / "out"
+        quiet(PACK.pack_baked, self.images, out_dir / "deck.pptx", self.spec)
+        self.assertEqual(sorted(p.name for p in self.images.iterdir()), before)
+        self.assertEqual(sorted(p.name for p in out_dir.iterdir()), ["deck.pptx"])
+
+    # review #16
+    def test_existing_output_moves_to_prev(self):
+        out = self.root / "deck.pptx"
+        out.write_bytes(b"old deck")
+        _, text = quiet(PACK.pack_baked, self.images, out, self.spec)
+        kept = list((self.root / "_prev").glob("deck-*.pptx"))
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(kept[0].read_bytes(), b"old deck")
+        self.assertIn(str(kept[0]), text)
+        self.assertEqual(len(self.slides_of(out)), 3)
+
+    def test_colour_names_are_checked(self):
+        typo = {"type": "title", "text": "標題", "x": 0.8, "y": 0.6, "w": 11.5, "h": 1.8, "color": "txet"}
+        self.assertTrue(any("txet" in e for e in PACK.check_block(dict(typo), "b", False)[0]))
+        short = dict(typo, color="#FFF")
+        self.assertTrue(any("#RRGGBB" in e for e in PACK.check_block(short, "b", False)[0]))
+        card = {"type": "card", "x": 1, "y": 1, "w": 2, "h": 1, "bg": "nope"}
+        self.assertTrue(any("nope" in e for e in PACK.check_block(card, "b", False)[0]))
+        palette = PACK.plate_palette({"design_system": {"palette": {"primary": "blue"}}})
+        self.assertTrue(any("要寫成 #RRGGBB" in e for e in PACK.check_block(dict(typo, color="primary"), "b", False, palette)[0]))
+        self.assertEqual(PACK.check_block(dict(typo, color="#173042"), "b", False)[0], [])
+
+    def test_plate_rejects_typo_and_warns_on_builtin_fallback(self):
+        spec = self.plate_spec()
+        spec["slides"][0]["overlay_blocks"][0]["color"] = "txet"
+        message = exit_message(self, PACK.pack_plate, self.images, self.root / "p.pptx", spec, check_only=True,
+                               families=FAMILIES, coverage=no_table)
+        self.assertIn("txet", message)
+        spec = self.plate_spec()
+        spec["slides"][0]["overlay_blocks"].append({"type": "muted", "text": "註", "x": 0.8, "y": 6, "w": 4, "h": 0.5})
+        _, text = self.plate(spec, check_only=True)
+        self.assertIn("palette 沒有 muted", text)
+        self.assertNotIn("palette 沒有 bg", text)
+
+    def test_named_fonts_must_match_exactly(self):
+        spec = self.plate_spec()
+        spec["design_system"]["typography"]["title_font"] = "GenSenRounded TW"
+        spec["slides"][1]["overlay_blocks"][1]["font"] = "Yuanti"
+        message = exit_message(self, PACK.pack_plate, self.images, self.root / "p.pptx", spec, check_only=True,
+                               families=FAMILIES, coverage=no_table)
+        self.assertIn("title_font: 字型「GenSenRounded TW」沒裝", message)
+        self.assertIn("字型「Yuanti」沒裝", message)
+        self.assertIn("Yuanti TC", message)  # the near name is offered as a hint, not used
+        spec = self.plate_spec()
+        spec["design_system"]["typography"]["title_font"] = "圓體-繁"
+        self.plate(spec)
+        self.assertEqual(RENDER.fonts_used(self.root / "plate.pptx"), ["Yuanti TC"])
+
+    # review #6
+    def test_font_must_cover_the_text(self):
+        spec = self.plate_spec()
+        spec["design_system"]["typography"]["title_font"] = "Arial Rounded MT Bold"
+        families = FAMILIES + [["Arial Rounded MT Bold"]]
+        latin_only = frozenset(range(32, 127))
+        message = exit_message(self, PACK.pack_plate, self.images, self.root / "p.pptx", spec, check_only=True,
+                               families=families,
+                               coverage=lambda font: latin_only if font == "Arial Rounded MT Bold" else None)
+        self.assertIn("字型「Arial Rounded MT Bold」沒有這些字：為 U+70BA、什 U+4EC0、麼 U+9EBC、要 U+8981、學 U+5B78", message)
+        _, text = self.plate(self.plate_spec(), check_only=True)
+        self.assertIn("讀不到字型「Yuanti TC」的字表", text)
+
+    # review #11
+    def test_summary_names_the_fonts_actually_written(self):
+        spec = self.plate_spec()
+        spec["design_system"]["typography"]["title_font"] = "Helvetica"
+        _, text = self.plate(spec)
+        self.assertIn("字型 Helvetica、Yuanti TC", text.splitlines()[-1])
+        self.assertEqual(RENDER.fonts_used(self.root / "plate.pptx"), ["Helvetica", "Yuanti TC"])
+
+    # review #2
+    def test_mode_must_match_the_spec(self):
+        path = self.write_spec(self.plate_spec())
+        message = exit_message(self, PACK.main, ["--images-dir", str(self.images), "--mode", "baked", "--spec", str(path),
+                                                 "--output", str(self.root / "x.pptx")])
+        self.assertIn("deck.output_mode 是 plate", message)
+        self.assertFalse((self.root / "x.pptx").exists())
+
+    # review #9 (simulated; not run on Windows)
+    def test_windows_registry_names(self):
+        self.assertEqual(PACK.windows_family_names("GenSenRounded TW R (OpenType)"),
+                         [["GenSenRounded TW"], ["GenSenRounded TW R"]])
+        self.assertEqual(PACK.windows_family_names("Microsoft JhengHei & Microsoft JhengHei UI (TrueType)"),
+                         [["Microsoft JhengHei"], ["Microsoft JhengHei UI"]])
+        self.assertEqual(PACK.windows_family_names("Microsoft JhengHei Bold & Microsoft JhengHei UI Bold (TrueType)"),
+                         [["Microsoft JhengHei"], ["Microsoft JhengHei Bold"], ["Microsoft JhengHei UI"],
+                          ["Microsoft JhengHei UI Bold"]])
+        self.assertEqual(PACK.windows_family_names("Noto Sans TC (TrueType)"), [["Noto Sans TC"]])
+        with mock.patch.object(PACK.platform, "system", return_value="Windows"), \
+                mock.patch.object(PACK, "_windows_registry_names",
+                                  return_value=["GenSenRounded TW R (OpenType)", "Segoe UI Light (TrueType)",
+                                                "Microsoft JhengHei & Microsoft JhengHei UI (TrueType)"]):
+            families = PACK.installed_font_families()
+        self.assertEqual(PACK.resolve_rounded_font(["GenSenRounded TW"], families), ("GenSenRounded TW", False))
+        self.assertEqual(PACK.find_font("Microsoft JhengHei", families, exact=True), "Microsoft JhengHei")
+        self.assertEqual(PACK.find_font("Segoe UI Light", families, exact=True), "Segoe UI Light")
+
+    # second review #1
+    def test_shapes_ignore_font(self):
+        spec = self.plate_spec()
+        spec["slides"][0]["overlay_blocks"].append({"type": "card", "x": 1, "y": 4, "w": 3, "h": 1, "font": "Yuanti TC"})
+        _, text = self.plate(copy.deepcopy(spec), check_only=True)
+        self.assertIn("card 沒有文字，不用 font，已略過", text)
+        self.plate(spec)
+        self.assertEqual(len(self.slides_of(self.root / "plate.pptx")), 3)
+
+    # second review #2
+    def test_null_numbers_mean_not_written(self):
+        spec = self.plate_spec()
+        extra = [{"type": "progress", "x": 1, "y": 7, "w": 3, "h": 0.2, "current": None, "total": 3},
+                 {"type": "progress", "x": 5, "y": 7, "w": 3, "h": 0.2, "current": 1, "total": None},
+                 {"type": "card", "x": 1, "y": 4, "w": 3, "h": 1, "border": "primary", "border_width": None}]
+        spec["slides"][0]["overlay_blocks"] += extra
+        body = spec["slides"][0]["overlay_blocks"][1]
+        body.update(text="第一行\n第二行", h=1.5, line_spacing=None)
+        self.plate(spec)
+        self.assertEqual((extra[0]["current"], extra[1]["total"], extra[2]["border_width"], body["line_spacing"]),
+                         (1, 10, 1.5, 1.2))
+        with zipfile.ZipFile(self.root / "plate.pptx") as archive:
+            xml = archive.read("ppt/slides/slide1.xml").decode("utf-8")
+        # every paragraph of the title and of the two-line body carries the 1.2 spacing the estimate used
+        self.assertEqual(xml.count('<a:spcPct val="120000"/>'), 3)
+
+    # second review #3
+    def test_output_must_be_a_pptx_file(self):
+        folder = self.root / "slides"
+        message = exit_message(self, PACK.pack_baked, self.images, folder, self.spec)
+        self.assertIn(".pptx", message)
+        self.assertTrue((self.images / "page_01.png").is_file())
+        picture = self.images / "page_01.png"
+        message = exit_message(self, PACK.pack_baked, self.images, picture, self.spec)
+        self.assertIn(".pptx", message)
+        self.assertEqual(Image.open(picture).format, "PNG")
+        odd = self.root / "deck.pptx"
+        odd.mkdir()
+        message = exit_message(self, PACK.main, ["--images-dir", str(self.images), "--spec", str(self.write_spec()),
+                                                 "--output", str(odd)])
+        self.assertIn("不是一般檔案", message)
+        self.assertTrue(odd.is_dir())
+        self.assertFalse((self.root / "_prev").exists())
+
+    # second review #4
+    def test_baked_stops_on_overlay_blocks(self):
+        spec = self.plate_spec()
+        spec["deck"]["output_mode"] = "baked"
+        message = exit_message(self, PACK.pack_baked, self.images, self.root / "deck.pptx", spec)
+        self.assertIn("overlay_blocks", message)
+        self.assertFalse((self.root / "deck.pptx").exists())
+
+    # second review #6, #9
+    def test_list_type_and_single_string_preferences(self):
+        spec = self.plate_spec()
+        spec["slides"][0]["overlay_blocks"].append({"type": ["title"], "text": "x", "x": 1, "y": 4, "w": 3, "h": 1})
+        message = exit_message(self, PACK.pack_plate, self.images, self.root / "p.pptx", spec, check_only=True,
+                               families=FAMILIES, coverage=no_table)
+        self.assertIn("type=['title'] 不支援", message)
+        spec = self.plate_spec()
+        spec["design_system"]["typography"]["plate_font_preferences"] = "jf open 粉圓"
+        _, text = self.plate(spec, check_only=True, families=[["Yuanti TC"], ["jf open 粉圓 2.1"]])
+        self.assertIn("spec 指定的字型 jf open 粉圓 本機", text)
+
+    # second review #7
+    def test_cmyk_images_are_cropped(self):
+        spec = copy.deepcopy(self.spec)
+        for page, slide in enumerate(spec["slides"], 1):
+            Image.new("CMYK", (300, 200), (10 * page, 20, 30, 0)).save(self.images / f"page_{page:02d}.jpg")
+            (self.images / f"page_{page:02d}.png").unlink()
+            slide["output"] = f"slides/images/page_{page:02d}.jpg"
+        quiet(PACK.pack_baked, self.images, self.root / "cmyk.pptx", spec)
+        self.assertEqual(len(self.slides_of(self.root / "cmyk.pptx")), 3)
+
+    # second review #8 and #11
+    def test_fc_list_that_lists_nothing_falls_back_and_index_low_bits(self):
+        for code, out in ((0, ""), (1, "")):
+            done = subprocess.CompletedProcess(["fc-list"], code, out, "Fontconfig error")
+            with mock.patch.object(PACK.subprocess, "run", return_value=done):
+                self.assertIsNone(PACK._faces_from_fc_list())
+        line = "Some Var,Some Var Bold|Bold|SomeVar-Bold|22675456|/fonts/SomeVar.ttc\n"
+        with mock.patch.object(PACK.subprocess, "run", return_value=subprocess.CompletedProcess(["fc-list"], 0, line, "")):
+            faces = PACK._faces_from_fc_list()
+        self.assertEqual(faces[0]["index"], 22675456 & 0xFFFF)
+
+    # second review #10
+    def test_long_word_starts_a_new_line(self):
+        self.assertEqual(PACK.wrapped_lines("一二三四五六" + "A" * 20, 20 / 72, 3.0), 3)
+        blk = {"type": "body", "text": "一二三四五六" + "A" * 20, "x": 1, "y": 1, "w": 3.0, "h": 0.8, "size": 20,
+               "line_spacing": 1.0}
+        self.assertTrue(PACK.check_block(blk, "b", False, None, 1.4)[0])
+
+    # final review #4
+    def test_matched_alias_is_reported_as_replaced(self):
+        spec = self.plate_spec()
+        spec["design_system"]["typography"]["title_font"] = "圓體-繁"
+        _, text = self.plate(copy.deepcopy(spec), check_only=True)
+        self.assertIn("title_font 寫的「圓體-繁」改用本機的字族名稱「Yuanti TC」", text)
+        spec["design_system"]["typography"]["plate_font_preferences"] = ["圓體-繁"]
+        _, text = self.plate(spec, check_only=True)
+        self.assertIn("spec 指定的字型「圓體-繁」改用本機的字族名稱「Yuanti TC」", text)
+
+    # final review #5
+    def test_empty_optional_fields_mean_not_written(self):
+        spec = self.plate_spec()
+        spec["slides"][0]["overlay_blocks"][1].update(font="", size="", align="", anchor="")
+        spec["slides"][1]["overlay_blocks"][1].update(font="  ")
+        spec["slides"][2]["overlay_blocks"].append({"type": "card", "x": 1, "y": 4, "w": 3, "h": 1, "font": ""})
+        _, text = self.plate(copy.deepcopy(spec), check_only=True)
+        self.assertNotIn("card 沒有文字", text)
+        self.plate(spec)
+        self.assertEqual(RENDER.fonts_used(self.root / "plate.pptx"), ["Yuanti TC"])
+        self.assertEqual(spec["slides"][0]["overlay_blocks"][1]["size"], 21)
+
+    # final review #6
+    def test_format_characters_are_not_missing_glyphs(self):
+        spec = self.plate_spec()
+        spec["slides"][0]["overlay_blocks"][1]["text"] = "一句\u200b說明\ufeff"
+        chars = frozenset(ord(c) for c in "為什麼要學？三層一起工作先決定學習任務一句說明")
+        self.plate(copy.deepcopy(spec), check_only=True, coverage=lambda font: chars)
+        spec["slides"][0]["overlay_blocks"][1]["text"] = "一句說明囧"
+        message = exit_message(self, PACK.pack_plate, self.images, self.root / "p.pptx", spec, check_only=True,
+                               families=FAMILIES, coverage=lambda font: chars)
+        self.assertIn("沒有這些字：囧 U+56E7", message)
+
+    # final review #8 (message) and #13
+    def test_baked_overlay_message_and_palette_list(self):
+        spec = self.plate_spec()
+        spec["deck"]["output_mode"] = "baked"
+        message = exit_message(self, PACK.pack_baked, self.images, self.root / "deck.pptx", spec)
+        self.assertIn("把 spec 改成 plate 並重生無字底圖", message)
+        spec = self.plate_spec()
+        spec["design_system"]["palette"] = ["#FFFFFF"]
+        _, text = self.plate(spec, check_only=True)
+        self.assertIn("plate 檢查通過", text)
+
+    # suggestion: save first, then clean; a cleanup failure only warns
+    def test_temp_cleanup_failure_only_warns(self):
+        with mock.patch.object(PACK.shutil, "rmtree", side_effect=OSError("drive busy")):
+            _, text = quiet(PACK.pack_baked, self.images, self.root / "deck.pptx", self.spec)
+        self.assertIn("沒清掉（drive busy）", text)
+        self.assertEqual(len(self.slides_of(self.root / "deck.pptx")), 3)
+        for leftover in self.root.glob(".pack_pptx_*"):  # the test's own leftover from the simulated failure
+            for item in leftover.iterdir():
+                item.unlink()
+            leftover.rmdir()
 
     def test_cli_rejects_legacy_schema(self):
         legacy = self.root / "legacy.yaml"
         legacy.write_text("pages: []\nstyle: {}\n", encoding="utf-8")
-        with self.assertRaises(SystemExit):
-            quiet(PACK.main, ["--images-dir", str(self.images), "--mode", "plate", "--spec", str(legacy)])
+        message = exit_message(self, PACK.main, ["--images-dir", str(self.images), "--mode", "plate", "--spec", str(legacy)])
+        self.assertIn("schema_version", message)
 
 
 @unittest.skipUnless(RENDER, "python-pptx not installed; run with python-tools-python")
 class RenderTests(DeckCase):
+    def plate_deck(self):
+        out = self.root / "plate.pptx"
+        quiet(PACK.pack_plate, self.images, out, self.plate_spec(), families=FAMILIES, coverage=no_table)
+        return out
+
+    def run_mocked(self, pptx_path, embedded, table, families=FAMILIES):
+        """render_check.main with LibreOffice and the font lookups replaced (no conversion is run)."""
+        dummy = self.root / "converted.pdf"
+        dummy.write_bytes(b"%PDF-1.4\n")
+        pages = sorted(self.images.glob("page_*.png"))
+        with mock.patch.object(RENDER, "to_pdf", return_value=dummy), \
+                mock.patch.object(RENDER, "pdf_to_pngs", return_value=pages), \
+                mock.patch.object(RENDER, "pdf_fonts", return_value=embedded), \
+                mock.patch.object(RENDER, "postscript_names", return_value=table), \
+                mock.patch.object(RENDER, "installed_font_families", return_value=families):
+            return quiet(RENDER.main, ["--pptx", str(pptx_path), "--out-dir", str(self.root / "render")])
+
+    def test_swapped_fonts(self):
+        table = {"yuantitc": {"styuantitcregular", "styuantitcbold"}}
+        self.assertEqual(RENDER.swapped_fonts(["Yuanti TC"], ["STYuanti-TC-Regular"], table), ([], []))
+        self.assertEqual(RENDER.swapped_fonts(["Yuanti TC"], ["HiraginoSans-W7"], table), (["Yuanti TC"], []))
+        self.assertEqual(RENDER.swapped_fonts(["Other"], [], table), ([], ["Other"]))
+
+    def test_mocked_render_pass_fail_and_extra_font(self):
+        deck = self.plate_deck()
+        table = {"yuantitc": {"styuantitcregular"}}
+        code, text = self.run_mocked(deck, ["STYuanti-TC-Regular"], table)
+        self.assertEqual(code, 0, text)
+        lines = text.splitlines()
+        self.assertTrue(lines[0].startswith("report="), lines[0])  # second review #12
+        self.assertTrue(lines[-1].startswith("PASS"), lines[-1])
+        report = (self.root / "render" / "render_check.txt").read_text(encoding="utf-8").splitlines()
+        self.assertTrue(report[-1].startswith("PASS"))
+        code, text = self.run_mocked(deck, ["HiraginoSans-W7"], table)
+        self.assertEqual(code, 1)
+        self.assertIn("沒有用到 Yuanti TC", text)
+        # review #6: part of the text came from another font
+        code, text = self.run_mocked(deck, ["STYuanti-TC-Regular", "HiraginoSans-W7"], table)
+        self.assertEqual(code, 0, text)
+        self.assertIn("WARN：PDF 另外用到 PPTX 沒指定的字型 HiraginoSans-W7", text)
+
+    # review #5 and #18
+    def test_unverifiable_fonts_are_not_a_pass(self):
+        deck = self.plate_deck()
+        code, text = self.run_mocked(deck, ["STYuanti-TC-Regular"], {})
+        self.assertEqual(code, 3, text)
+        self.assertTrue(text.splitlines()[-1].startswith("UNVERIFIED"))
+        self.assertNotIn("PASS", text)
+        code, text = self.run_mocked(deck, None, {"yuantitc": {"styuantitcregular"}})
+        self.assertEqual(code, 3, text)
+        self.assertIn("exit=3", (self.root / "render" / "render_check.txt").read_text(encoding="utf-8"))
+
+    # second review #5
+    def test_allow_missing_fonts_is_never_a_pass(self):
+        deck = self.plate_deck()
+        table = {"yuantitc": {"styuantitcregular"}}
+        with mock.patch.object(RENDER, "installed_font_families", return_value=[["Helvetica"]]):
+            code, text = self.run_mocked_allow(deck, ["HiraMaruPro-W4"], table)
+        self.assertEqual(code, 3, text)
+        self.assertTrue(text.splitlines()[-1].startswith("UNVERIFIED"))
+        self.assertIn("Yuanti TC 沒裝", text)
+        code, text = self.run_mocked_allow(deck, ["HiraginoSans-W7"], table)  # installed but swapped
+        self.assertEqual(code, 3, text)
+        self.assertIn("WARN", text)
+        code, text = self.run_mocked(deck, ["HiraginoSans-W7"], table)  # without the flag it fails
+        self.assertEqual(code, 1, text)
+
+    def run_mocked_allow(self, pptx_path, embedded, table):
+        dummy = self.root / "converted.pdf"
+        dummy.write_bytes(b"%PDF-1.4\n")
+        pages = sorted(self.images.glob("page_*.png"))
+        families = RENDER.installed_font_families() if isinstance(RENDER.installed_font_families, mock.Mock) else FAMILIES
+        with mock.patch.object(RENDER, "to_pdf", return_value=dummy), \
+                mock.patch.object(RENDER, "pdf_to_pngs", return_value=pages), \
+                mock.patch.object(RENDER, "pdf_fonts", return_value=embedded), \
+                mock.patch.object(RENDER, "postscript_names", return_value=table), \
+                mock.patch.object(RENDER, "installed_font_families", return_value=families):
+            return quiet(RENDER.main, ["--pptx", str(pptx_path), "--out-dir", str(self.root / "render"),
+                                       "--allow-missing-fonts"])
+
+    def test_font_files_are_read_without_fc_list(self):
+        """The real fallback (no mock): reads the font files with fontTools and finds what fc-list finds."""
+        try:
+            import fontTools  # noqa: F401
+        except ImportError:
+            self.skipTest("fontTools not installed; the fallback then only reads family names with Pillow")
+        listed = PACK._faces_from_fc_list() or []
+        reference = [face for face in listed if "Yuanti TC" in face["families"] and face["ps"]]
+        if not reference:
+            self.skipTest("this computer has no Yuanti TC (圓體-繁) known to fc-list to compare against")
+        faces = PACK._faces_from_files()
+        found = {face["ps"] for face in faces if "Yuanti TC" in face["families"]}
+        self.assertIn(reference[0]["ps"], found)
+        self.assertTrue(any("圓體-繁" in face["families"] for face in faces))
+
+    def test_postscript_names_come_from_fc_list_only(self):
+        faces = [PACK._face(["Yuanti TC", "圓體-繁"], "STYuanti-TC-Regular"), PACK._face(["Nameless"], "")]
+        with mock.patch.object(RENDER, "_faces_from_fc_list", return_value=faces):
+            table = RENDER.postscript_names()
+        self.assertEqual(table, {"yuantitc": {"styuantitcregular"}, "圓體-繁": {"styuantitcregular"}})
+        with mock.patch.object(RENDER, "_faces_from_fc_list", return_value=None):
+            self.assertIsNone(RENDER.postscript_names())
+
+    # final review #1
+    def test_no_fontconfig_is_unverified_not_fail(self):
+        deck = self.plate_deck()
+        dummy = self.root / "converted.pdf"
+        dummy.write_bytes(b"%PDF-1.4\n")
+        pages = sorted(self.images.glob("page_*.png"))
+        with mock.patch.object(RENDER, "to_pdf", return_value=dummy), \
+                mock.patch.object(RENDER, "pdf_to_pngs", return_value=pages), \
+                mock.patch.object(RENDER, "pdf_fonts", return_value=["STYuanti-TC-Regular"]), \
+                mock.patch.object(RENDER, "installed_font_families", return_value=FAMILIES), \
+                mock.patch.object(RENDER, "_faces_from_fc_list", return_value=None):
+            code, text = quiet(RENDER.main, ["--pptx", str(deck), "--out-dir", str(self.root / "render")])
+        self.assertEqual(code, 3, text)
+        self.assertIn("這台沒有 fontconfig，轉檔字型無法核對；裝 fontconfig 後重跑", text.splitlines()[-1])
+        self.assertNotIn("FAIL", text)
+
+    # final review #3
+    def test_previous_render_that_cannot_move_is_a_fail_record(self):
+        out_dir = self.root / "render"
+        out_dir.mkdir()
+        (out_dir / "_prev").write_text("a file, not a folder", encoding="utf-8")
+        (out_dir / "render_check.txt").write_text("pptx=old\nexit=0\nPASS\n", encoding="utf-8")
+        code, text = quiet(RENDER.main, ["--pptx", str(self.root / "missing.pptx"), "--out-dir", str(out_dir)])
+        self.assertEqual(code, 1)
+        self.assertTrue(text.splitlines()[0].startswith("report="))
+        report = (out_dir / "render_check.txt").read_text(encoding="utf-8").splitlines()
+        self.assertIn("exit=1", report)
+        self.assertTrue(report[-1].startswith("FAIL"))
+
+    def test_pack_reads_font_files_without_fc_list(self):
+        faces = (PACK._face(["Yuanti TC", "圓體-繁"], "STYuanti-TC-Regular"),)
+        with mock.patch.object(PACK, "_faces_from_fc_list", return_value=None), \
+                mock.patch.object(PACK, "_faces_from_files", return_value=list(faces)):
+            PACK.font_faces.cache_clear()
+            try:
+                self.assertEqual(PACK.font_faces(), faces)
+            finally:
+                PACK.font_faces.cache_clear()
+
+    def test_near_font_name_fails_before_converting(self):
+        from pptx import Presentation
+        from pptx.util import Inches
+        prs = Presentation()
+        slide = prs.slides.add_slide(prs.slide_layouts[6])
+        run = slide.shapes.add_textbox(0, 0, Inches(4), Inches(1)).text_frame.paragraphs[0].add_run()
+        run.text = "標題"
+        PACK.set_run_font(run, "Yuanti")  # an installed family is called "Yuanti TC", never just "Yuanti"
+        pptx_path = self.root / "near.pptx"
+        prs.save(pptx_path)
+        out_dir = self.root / "render"
+        code, text = quiet(RENDER.main, ["--pptx", str(pptx_path), "--out-dir", str(out_dir)])
+        self.assertEqual(code, 1)
+        self.assertIn("missing=Yuanti", text)
+        report = (out_dir / "render_check.txt").read_text(encoding="utf-8")
+        self.assertIn("exit=1", report)
+        self.assertIn("missing=Yuanti", report)
+
+    # review #10
+    def test_crash_rewrites_report_and_keeps_previous_render(self):
+        out_dir = self.root / "render"
+        out_dir.mkdir()
+        (out_dir / "render_check.txt").write_text("pptx=old\nexit=0\nPASS\n", encoding="utf-8")
+        (out_dir / "montage.png").write_bytes(b"old montage")
+        broken = self.root / "broken.pptx"
+        broken.write_text("not a zip", encoding="utf-8")
+        code, text = quiet(RENDER.main, ["--pptx", str(broken), "--out-dir", str(out_dir)])
+        self.assertEqual(code, 1)
+        report = (out_dir / "render_check.txt").read_text(encoding="utf-8")
+        self.assertIn("exit=1", report)
+        self.assertIn("BadZipFile", report)
+        kept = list((out_dir / "_prev").glob("*/montage.png"))
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(kept[0].read_bytes(), b"old montage")
+        self.assertFalse((out_dir / "montage.png").exists())
+
     def test_montage_and_blank_detection(self):
         pages = sorted(self.images.glob("page_*.png"))
         sheet = RENDER.montage(pages, self.root / "montage.png")
@@ -1976,6 +3851,24 @@ class RenderTests(DeckCase):
                                          "--spec", str(self.write_spec())])
         self.assertEqual(code, 0, text)
         self.assertTrue((self.root / "render" / "montage.png").is_file())
+
+    @unittest.skipUnless(os.environ.get("RUN_RENDER_TEST") == "1", "set RUN_RENDER_TEST=1 to run LibreOffice")
+    def test_full_plate_render_checks_embedded_fonts(self):
+        out = self.root / "plate.pptx"
+        quiet(PACK.pack_plate, self.images, out, self.plate_spec())
+        code, text = quiet(RENDER.main, ["--pptx", str(out), "--out-dir", str(self.root / "render")])
+        self.assertEqual(code, 0, text)  # UNVERIFIED would be 3
+        fonts_line = next(line for line in text.splitlines() if line.startswith("pdf_fonts="))
+        embedded = [name.strip() for name in fonts_line.split("=", 1)[1].split(",") if name.strip()]
+        table = RENDER.postscript_names()
+        allowed = set()
+        for family in RENDER.fonts_used(out):
+            allowed |= table.get("".join(family.casefold().split()), set())
+        self.assertTrue(embedded)
+        for name in embedded:  # every embedded font belongs to a family the PPTX names
+            self.assertIn(re.sub(r"[^0-9a-z]", "", name.casefold()), allowed, name)
+        self.assertNotIn("UNVERIFIED", text)
+        self.assertIn("exit=0", (self.root / "render" / "render_check.txt").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

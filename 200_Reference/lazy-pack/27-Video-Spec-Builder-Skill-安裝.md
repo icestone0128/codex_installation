@@ -1560,8 +1560,8 @@ name: video-spec-builder
 description: "想做影片、宣傳片、產品展示或短影音，或要改分鏡、節奏、鏡頭、字幕、配音、轉場時使用。"
 metadata:
   short-description: "把影片需求追問到鏡頭粒度，寫成交給 HyperFrames 的 video-spec.md，並用檢查程式驗過"
-  version: "1.1.0"
-  last-updated: "2026-12-18"
+  version: "1.1.1"
+  last-updated: "2026-12-21"
 ---
 
 [任務]
@@ -9145,7 +9145,7 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
         [告知能力]
             "免費商用素材主要從這些平臺搜：
             - 影片 B-roll：Pixabay / Pexels / Mixkit / Coverr（大多 CC0）
-            - 圖片：Unsplash / Pexels / Pixabay
+            - 圖片：Pexels / Pixabay / Wikimedia Commons（不推 Unsplash：本機沒有它的下載工具，常見的直連做法留不下作者與來源頁，搜尋結果還混著付費圖；理由見 `video-creation-automation` 的 `references/video-types.md`〈Type 03〉）
             - 音樂 BGM：免費授權音樂庫（由你搜尋，使用者同意那個檔才下載；預設只用 CC0、公眾領域、CC BY）；YouTube Audio Library / Pixabay Music / Uppbeat 要使用者自己登入下載
             - 音效：Freesound / Pixabay SFX / Zapsplat
             - 字型：Google Fonts / Adobe Fonts
@@ -9158,14 +9158,14 @@ description: 影片需求收集追問問題庫，5 個 Phase。你在收集需�
             逐項追問 Phase 2 前幾步使用者答"沒有"的素材（字首代表"該類素材缺口"，回答均為你的追問句）：
             - 使用者沒 BGM → 你回："要我從免費授權音樂庫找幾首 ___ 風格的現成配樂給你挑嗎？你點頭那一首才下載。想用 Pixabay Music 那類庫的就得你自己去下載。"
             - 使用者沒 B-roll → 你回："要從 Pexels / Mixkit 搜 ___ 主題的素材嗎？"
-            - 使用者沒圖片 → 你回："要從 Unsplash 搜 ___ 風格的圖片嗎？"
+            - 使用者沒圖片 → 你回："要從 Pexels 或 Wikimedia Commons 搜 ___ 風格的圖片嗎？"
             - 使用者沒音效 → 你回："要從 Freesound 搜 ___ 型別的音效嗎？"
             - 使用者沒插畫 → 你回："要從 unDraw / Storyset 搜 ___ 風格的插畫嗎？"
             - 使用者沒圖示 → 你回："預設用 Lucide 圖示庫（內建），還是要自定義？"
             - 使用者沒 3D 模型 → 你回："要從 Sketchfab / Poly Pizza 搜 ___ 模型嗎？注意篩選 CC 協議。"
 
         [每條搜尋需求要寫齊 4 個欄位]
-            1. **源平臺**（Pixabay / Pexels / Unsplash / Freesound / ...）
+            1. **源平臺**（Pixabay / Pexels / Wikimedia Commons / Freesound / ...）
             2. **關鍵詞**（具體英文/中文搜尋詞，你幫翻譯最佳化）
             3. **用途**（哪個 Scene / 用作什麼）
             4. **驗收標準**（解析度 / 時長 / 風格 / 協議要求）
@@ -10273,7 +10273,7 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/source-adaptation.md" 
 | 研究或數據型影片 | 沒有 | 先讀 `video-creation-automation` 的研究證據規則 |
 | 照片與實拍元件 | 沒有播放素材的元件 | 加 `media.*` 11 個（2026-12-18，見下） |
 | 旁白語速 | 三檔 1.5–3 字/秒，只當寫稿參考 | 改成實測範圍；spec § 7 宣告一個數字，檢查程式逐鏡核對（2026-12-18，見下） |
-| 版本 | SKILL.md 沒有 metadata | 2026-12-18 起記 `metadata.version`：2026-12-13 整份對過的那版算 1.0.0，這次記 1.1.0 |
+| 版本 | SKILL.md 沒有 metadata | 2026-12-18 起記 `metadata.version`：2026-12-13 整份對過的那版算 1.0.0，2026-12-18 記 1.1.0，2026-12-21 記 1.1.1 |
 
 ## 2026-12-13 整份對過之後改的（上游自己前後不一致，或和檢查程式對不上）
 
@@ -10328,6 +10328,10 @@ cat > "{{SYNC_ROOT}}/skills/video-spec-builder/references/source-adaptation.md" 
 - 11 個 `media.*` 各寫一鏡（合成素材），照 `hyperframes/references/video-spec-handoff.md` 實際算圖一次；元件目錄這邊不用改，渲染端補的說明記在 hyperframes 的 `NOTICE.md`。
 - 裁切規則加一句常設同意：使用者對某類素材給過常設同意時，同一句寫「依使用者常設同意：…」引用，不必每支片重問；只涵蓋同意講到的素材與動作。檢查程式只認「常設」前面寫了是誰的寫法（使用者、本人、客戶、委託人、業主、英文名字、帶稱謂的名字，例如「依使用者常設同意」「（使用者常設同意）」「依 Alex 常設同意」）；「依常設同意」「依先前的常設同意」「依該常設同意」「依常設之同意」沒寫是誰的，擋。同一輪審查後補：括號裡的逗號不再把句子切開；錯誤訊息註明常設同意的範例只在使用者真的給過時才寫，去背、別人的臉不在涵蓋範圍。複驗後再補：主體和同意之間可以寫時間（「依使用者 2026 年 12 月的常設同意」），寫了「以外」「撤回」「撤銷」這類字就擋，「依…同意」那條也一樣。
 - 裁切規則與檢查程式訊息裡的範例改成中性寫法（不用真人名字）。
+
+### 2026-12-21 和影片製作技能對齊圖庫來源（1.1.1）
+
+- 題庫〈素材搜尋〉原本把 Unsplash 列為圖片的第一個平臺、追問也只問 Unsplash。`video-creation-automation` 早已記下不用「Unsplash 直連」（`references/video-types.md`〈Type 03〉），本機也沒有 Unsplash 的下載工具，規格寫了 Unsplash，到渲染端就只剩直連一條路。改成 Pexels（`video-creation-automation` 的 Pexels adapter）與 Wikimedia Commons。下次比對上游時保留本機寫法。
 
 ## 保留不動的
 

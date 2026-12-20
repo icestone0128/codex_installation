@@ -5,6 +5,7 @@
 快照（2026-12-20 收工改寫；各次經過在 Obsidian 駕駛艙與 `knowledge/upstream-sources.md`，舊版本文在 git）。
 
 - **最近一輪（12-20 週日，Claude 排程，Mac mini）**：每週更新 `--apply` 失敗 0、警告 3（Edge 男聲、nlm 鑰匙圈〔08:20 已跑 `nlm login --check`，有效〕、HyperFrames 技能上游新版〔已整合〕）；跨大版本 6 項都沒影響本機。新收全域技能 `agent-wrapped`（LazyPack 26）；HyperFrames 四技能照上游整合（baseline `7733ec5`）；`code-animation-video` 0.10.8、`doc-to-md` 1.10.4（`~/.codex/doc-to-md/` 已重新部署）、`speak-human-tw`、`video-creation-automation`、`weekly-update-check` 0.6.3、LazyPack 07／08 與版本檢查器。
+- **12-21 週一 mathruffian（Claude 排程，Mac mini）**：53 個上游沒變；`mathruffian-dot/math-classroom-kit` 回 404，本機副本與 straight-a 的雲端共用副本停在 `0323847`、照舊可查，兩份可能是僅存的，不要刪（watch 檔、`knowledge/REPOS.md` 已註記）。深度核對 8 個單位、改了 11 個技能（數學教材查詢、上游排程、SOIL 簡報四個、圖像簡報兩個、影片三個），每組經四輪全新審查與一次全新驗收；細節在 `knowledge/upstream-sources.md`〈2026-12-21〉。
 - **Repo 與 LazyPack**：main，GitHub Public（12-13 起；12-13 改寫全部歷史，那之前文件裡的 SHA 都是舊的）。LazyPack 68 份序號文件，內嵌 `0 to change`、版本寫死 0、knowledge 內嵌 12 個一致、懶人包鏡像一致。全域技能 102 個（含必裝 `pdf`、`playwright`），Obsidian〈全域 Skills 同步〉技能表 100 列已對齊。
 - **Claude 模型**：互動預設 12-20 起改 Opus 5.5、思考 high（core-rules〈跨環境與腳本執行一致性規範〉第 4 點已同步；Mac mini 的 `~/.claude/settings.json` 加 `"model"`、`modelSettings.claude-opus-5-5.effortLevel` 改 `high`，MacBook Air 還沒改，見 Next action）；`claude -p` 非互動維持 xhigh。
 - **排程**（都在 Claude，每個排程自己設 Opus 5.5、effort xhigh，不吃互動預設）：週一 mathruffian、週三外部教材、週五 Engineering Methods、週六 06:00 技能自我檢查、週日 04:30 每週更新接 vendor／extra 上游核對。每次都深度核對、有變更就 commit 並推送；提案、未實跑與低度問題當輪做完，只有 `upstream-refresh/references/auto-execute.md` 第 4 節的留給 Arry。
@@ -21,6 +22,14 @@
 
 ## Next action
 
+- **12-21 mathruffian 留給 Arry 的**：沒有要你提供或決定的。① 驗收查到一筆舊的出處字樣（`video-creation-automation` 的課堂操作卡寫了工作坊與學校名稱，12-21 前就已推上公開 repo）：本輪已改成「外部教材」並重嵌 LazyPack 30；git 歷史裡的舊版要清得改寫歷史，屬 A 級，排程不做，你若想清再自己決定。② 略過 4 項要真實環境才能驗的測試，已加進 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
+- **12-21 mathruffian 已自動決定**（要改請說，下一輪不重問）：
+  - `math-classroom-kit` 上游 404：保留追蹤與 baseline，每週列 `error`、教材檢查照跑（另一個選項：移出追蹤清單）。`math-concept-page` 的 `sync`：一次刪超過 20 個且超過 5% 的檔要加 `--allow-deletions`（另一個選項：不設門檻）；沒有終端機時呼叫端自己設的 askpass 照用（另一個選項：一律關掉）；單步逾時 240 秒。
+  - `soil-image-deck`：沒有 fontconfig 時轉檔字型一律判 `UNVERIFIED`（另一個選項：用 fontTools 讀字型檔核對，下輪接著做）；baked 每頁畫進圖的字超過 20 個算錯誤（另一個選項：只警告）；`output_mode` 必填；數值寫 null 當成沒寫；`--output` 只收一般 `.pptx` 檔，舊檔移到 `_prev/`。
+  - `soil-motion-deck`：公開 NOTICE 不加 SOIL 方法的人名（另一個選項：照上游加）；靜音版算圖帶 `--fps 30`；Keynote 檢查只認「新出現、名稱相符、未存檔、投影片數相符」的那份（另一個選項：只看名稱）；失敗的複本改名 `.incomplete-<時間>` 留著不刪。
+  - SOIL 簡報：範本範例值改用「【填入】」記號，範本原句比對只用在 `learning_task`、`core_point`、`speaker_only`（另一個選項：保留「填入」開頭加允許清單）；中日文字型判定是名稱清單或 fc-list 任一命中；`portability` 只收 `single_file`／`online`；一般 `<a href>` 不算互動控制項。
+  - 影片：雲端短於 4 秒擋下、本機 runner 只警告（另一個選項：一律擋）；提示詞過期看內容雜湊，舊專案沒紀錄時 `--keep-edits` 要 `--only` 點名才收；下載過又刪掉 `clip.mp4` 的照常重送；ComfyUI 參考 runner 不加進 `video-tool-evaluation` 必評路線（加了舊評估檔會過不了）。
+- **12-21 mathruffian 下輪接著做（Agent 可做）**：`soil-html-deck` 誤擋 W3C APG 的 listbox／combobox／menu button 寫法（ledger 記 open-A，下輪 `plan` 會自動排進來）與嚴格離線還掃不到的六種寫法；`soil-image-deck` 讀可變字型具名樣式（fvar）讓沒有 fontconfig 的電腦也能核對、Windows 字族名稱（要 Windows）；`code-animation-video` 雲端超過 15 秒、`--yes` 綁定估過的價等 7 條；`soil-motion-deck` 格內容雜湊比對等 7 條；`math-concept-page` 終端機模式下晚起子程序的極小時間窗。各報告第 8–11 節有逐條清單（`100_Todo/archive/上游深度核對/20261221-mathruffian/`）。
 - **12-20 週日每週更新要 Arry 本人的**：① ~~`nlm login --check`~~ 08:20 已跑，登入有效、讀得到 5 本筆記本，鑰匙圈這關已過，不用重登。② Edge-TTS 男聲 `zh-TW-YunJheNeural` 從 12-19 起每次都被微軟端斷線（女聲正常），男聲回覆會落到 Apple 神經語音或 `say`；這輪不動路由，下週仍失敗就請你回一句「男聲改用 X」或「維持」。③ 略過 2 項要真實素材才能驗的測試，已加進 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
 - **12-20 已自動決定**（要改請說，下一輪不重問）：
   - 收 HyperFrames 社群技能 `agent-wrapped` 成全域技能（另一個選項：不收，只列在 `video-tool-evaluation`）；不加必評 route（加了舊評估檔會過不了）。
@@ -88,4 +97,4 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-20 12:48，Claude Code（Opus 5.5），device=Mac-mini；收工補完：index 又被 Air 10:11 的舊 index 蓋回（guard `broken`），`git read-tree HEAD` 重建後兩份副本移到 `git-lock-quarantine/20261220-124742-codex_installation/`，guard ok；提交 Air 12-20 寫的 HANDOFF 修改（Air 那輪紀錄在駕駛艙 08:40–10:30 那則）；〈Arry 助手〉鏡像 `copied=0`、`diff -qr` 一致。
+- 2026-12-21 06:15，Claude Code（Opus 5.5），device=Mac-mini；週一 mathruffian 排程：各技能測試全過（math-concept-page 115＋node、upstream-refresh 81、soil-image-deck 82、yaml-image-deck 11、soil-motion-deck 86＋node、soil-general-deck 79、soil-html-deck 85、presentation-workflow 28、code-animation-video 318、video-creation-automation 16、video-spec-builder 110）；LazyPack `63 identical, 0 to change`、版本寫死 0、knowledge 內嵌 12 個一致；懶人包與〈Arry 助手〉鏡像 `diff -qr` 一致；全新驗收代理通過。
