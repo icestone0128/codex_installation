@@ -29,7 +29,13 @@
   - `soil-motion-deck`：公開 NOTICE 不加 SOIL 方法的人名（另一個選項：照上游加）；靜音版算圖帶 `--fps 30`；Keynote 檢查只認「新出現、名稱相符、未存檔、投影片數相符」的那份（另一個選項：只看名稱）；失敗的複本改名 `.incomplete-<時間>` 留著不刪。
   - SOIL 簡報：範本範例值改用「【填入】」記號，範本原句比對只用在 `learning_task`、`core_point`、`speaker_only`（另一個選項：保留「填入」開頭加允許清單）；中日文字型判定是名稱清單或 fc-list 任一命中；`portability` 只收 `single_file`／`online`；一般 `<a href>` 不算互動控制項。
   - 影片：雲端短於 4 秒擋下、本機 runner 只警告（另一個選項：一律擋）；提示詞過期看內容雜湊，舊專案沒紀錄時 `--keep-edits` 要 `--only` 點名才收；下載過又刪掉 `clip.mp4` 的照常重送；ComfyUI 參考 runner 不加進 `video-tool-evaluation` 必評路線（加了舊評估檔會過不了）。
-- **12-21 mathruffian 下輪接著做（Agent 可做）**：`soil-html-deck` 誤擋 W3C APG 的 listbox／combobox／menu button 寫法（ledger 記 open-A，下輪 `plan` 會自動排進來）與嚴格離線還掃不到的六種寫法；`soil-image-deck` 讀可變字型具名樣式（fvar）讓沒有 fontconfig 的電腦也能核對、Windows 字族名稱（要 Windows）；`code-animation-video` 雲端超過 15 秒、`--yes` 綁定估過的價等 7 條；`soil-motion-deck` 格內容雜湊比對等 7 條；`math-concept-page` 終端機模式下晚起子程序的極小時間窗。各報告第 8–11 節有逐條清單（`100_Todo/archive/上游深度核對/20261221-mathruffian/`）。
+- **12-21 上午「剩下的全部修完」（Arry 06:37 指示）**：不需要 Windows 或 PowerPoint 的剩餘項目都已修完，每組各經一輪全新審查與一次全新驗收；細節在 `knowledge/upstream-sources.md`〈2026-12-21 上午〉。只剩要 Windows 或 PowerPoint 實機的 4 項，已記在 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。別的專案 `work_note_organization` 的 `font_check.py` 也補好了（本機 commit）。
+- **12-21 上午已自動決定**（要改請說）：
+  - `soil-html-deck`：APG 寫法要有靜態證據（屬性或頁內 script），完全沒有 script 的可聚焦 listbox 仍報錯（另一個選項：可聚焦就放行）；combobox 的彈出只認 listbox／menu（用 grid、tree 當彈出會被擋）。
+  - `soil-image-deck`：讀字型檔的家族名收 Windows、Mac Roman、Unicode 平台（另一個選項：只收 Windows 平台）。`soil-motion-deck`：`keynote_check.py --timeout` 小於 25 秒直接拒絕；Ctrl-C 也只關自己認定的那份文件。
+  - 影片：MiniMax 送出結果不明改用結束碼 7（還在跑維持 5），送出前先記 `submitting`；本機 h3local 失敗留下的片也改名 `clip.failed-…`。
+  - 數學 sync：拿掉第一版的「同程序群組孤兒清理」（會誤殺不相干程序；另一個選項：保留但只限看過的程序）；`--state` 指定別的登錄表時也照樣守預設登錄表的副本。
+  - `work_note_organization` 的字型檢查：`ALLOW_EA_MISMATCH=1` 只放行已報出不一致的簡報，完全沒寫字型、佈景主題又空白的中文簡報照舊 FAIL；`rerender_build.py` 預設照轉並把換字的檔列進報告（另一個選項：遇到就停，加 `--stop-on-ea-mismatch`）。
 - **12-20 週日每週更新要 Arry 本人的**：① ~~`nlm login --check`~~ 08:20 已跑，登入有效、讀得到 5 本筆記本，鑰匙圈這關已過，不用重登。② Edge-TTS 男聲 `zh-TW-YunJheNeural` 從 12-19 起每次都被微軟端斷線（女聲正常），男聲回覆會落到 Apple 神經語音或 `say`；這輪不動路由，下週仍失敗就請你回一句「男聲改用 X」或「維持」。③ 略過 2 項要真實素材才能驗的測試，已加進 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
 - **12-20 已自動決定**（要改請說，下一輪不重問）：
   - 收 HyperFrames 社群技能 `agent-wrapped` 成全域技能（另一個選項：不收，只列在 `video-tool-evaluation`）；不加必評 route（加了舊評估檔會過不了）。
@@ -97,4 +103,5 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
+- 2026-12-21 07:36，Claude Code（Opus 5.5），device=Mac-mini；上午修完其餘項目：各技能測試全過（soil-html-deck 111、soil-general-deck 81、soil-image-deck 92、soil-motion-deck 104＋node、code-animation-video 323＋find_images 12、media-asset-kit 520、math-concept-page sync 78、upstream-refresh 85）；LazyPack `63 identical, 0 to change`、版本寫死 0；懶人包與〈Arry 助手〉鏡像一致；全新驗收代理 07:36 通過。
 - 2026-12-21 06:15，Claude Code（Opus 5.5），device=Mac-mini；週一 mathruffian 排程：各技能測試全過（math-concept-page 115＋node、upstream-refresh 81、soil-image-deck 82、yaml-image-deck 11、soil-motion-deck 86＋node、soil-general-deck 79、soil-html-deck 85、presentation-workflow 28、code-animation-video 318、video-creation-automation 16、video-spec-builder 110）；LazyPack `63 identical, 0 to change`、版本寫死 0、knowledge 內嵌 12 個一致；懶人包與〈Arry 助手〉鏡像 `diff -qr` 一致；全新驗收代理通過。

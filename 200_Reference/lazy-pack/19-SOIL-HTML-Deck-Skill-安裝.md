@@ -1368,7 +1368,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/interactive-workflow.md" <
    python3 scripts/validate_interactive_spec.py --spec spec.yaml --final
    ```
 
-8. 靜態驗證成品。它只回報 **STATIC VALID**：檢查頁數、互動宣告、控制項種類、標籤、fallback、備註、id、打包資源，以及**任何用 onclick 這類屬性接點擊卻不能用 Tab 到達的元素**（不管規格有沒有宣告互動；原生控制項加 `tabindex="-1"` 也算，roving tabindex 的一組裡有一個 `tabindex="0"` 就算可達）；`--strict-offline` 時凡不是 `data:` 或 `#` 開頭的資源都報錯（含 SVG `<image>`／`<use>`、`data-background-*`、CSS `image-set()`、script 寫死的 `import`；JavaScript 執行時才組出的網址與 `fetch` 掃不到，要關網路重新載入實測）；Reveal.js 的 `.reveal .slides > section` 也算投影片；互動頁的控制項也認 `summary` 與鍵盤到得了的 widget role（連結 `a[href]` 不算）；`--assets` 會比對每張內嵌圖都登記在圖片清單，再把 `source: ai` 的圖交給 `../image-generator/scripts/ai_image_record.py check`（`commercial_use: true` 時加 `--commercial`），沒有 `.ai.json`、sha256 對不上、沒記 prompt、收費用途用了 Qwen 或授權不明的圖都會報錯；印出的 `AI 圖紀錄` 那一行照抄進交付回報。用 JavaScript `addEventListener` 綁的點擊看不到，靠下一步實測。
+8. 靜態驗證成品。它只回報 **STATIC VALID**：檢查頁數、互動宣告、控制項種類、標籤、fallback、備註、id、打包資源，以及**任何用 onclick 這類屬性接點擊卻不能用 Tab 到達的元素**（不管規格有沒有宣告互動；原生控制項加 `tabindex="-1"` 也算，roving tabindex 的一組裡有一個 `tabindex="0"` 就算可達）；`--strict-offline` 時凡不是 `data:` 或 `#` 開頭的資源都報錯（含 SVG `<image>`／`<use>`／`<script>` 的 `href`、SVG `fill`／`stroke`／`filter`／`clip-path`／`mask`／`marker-*` 裡不是 `#` 開頭的 `url(…)`、`body`／`table`／`tr`／`td`／`th` 等表格元素的舊式 `background` 屬性、`data-background-*`、CSS `url()` 與 `image-set()` 第一層的每一個字串（data URI 裡面不再往下掃，`type(…)` 的參數不算）、module script 寫死的 `import`／`export … from`，以及 `<iframe srcdoc>` 裡的內容（最多三層，更深會報錯請你手動檢查）；JavaScript 執行時才組出的網址、`fetch`／`XMLHttpRequest`、動態建立的 script 或圖片、用變數的 `import()` 與 `new Worker` 掃不到，要關網路重新載入實測）；Reveal.js 的 `.reveal .slides > section` 也算投影片；互動頁的控制項也認 `summary` 與鍵盤到得了的 widget role（連結 `a[href]` 不算）。W3C APG 的三種寫法算鍵盤到得了，而且只算對應 role 的項目（listbox 只認 option、menu 只認 menuitem 類、tree 只認 treeitem、grid 只認 gridcell／row／表頭）：可聚焦（`tabindex="0"`）的 listbox／tree／grid／treegrid／menu／menubar，容器上有 `aria-activedescendant`，或頁內 script 會設它（`aria-activedescendant`／`ariaActiveDescendantElement`）；`role="combobox"` 的輸入框用 `aria-controls`／`aria-owns` 指到的 listbox 或 menu；帶 `aria-haspopup` 的按鈕指到的 menu 或 listbox（項目全是 `tabindex="-1"` 也可以）。入口要鍵盤到得了、不能 `disabled` 或在 `hidden`／`inert` 裡；沒寫 `aria-haspopup` 的按鈕、沒有 role 的 `div`、指到自己祖先的入口都不算；tablist、toolbar、radiogroup 照 APG 用 roving tabindex；`--assets` 會比對每張內嵌圖都登記在圖片清單，再把 `source: ai` 的圖交給 `../image-generator/scripts/ai_image_record.py check`（`commercial_use: true` 時加 `--commercial`），沒有 `.ai.json`、sha256 對不上、沒記 prompt、收費用途用了 Qwen 或授權不明的圖都會報錯；印出的 `AI 圖紀錄` 那一行照抄進交付回報。用 JavaScript `addEventListener` 綁的點擊看不到，靠下一步實測。
 
    ```bash
    python3 scripts/verify_html.py --html deck.html --spec spec.yaml --strict-offline --assets assets.yaml --final
@@ -2014,7 +2014,9 @@ CJK_CHARACTER = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 # 長句欄位另外比對範本原句（去掉記號後一字不差）；標題、選單這類通用短句不比。
 TEMPLATE_MARKER = "【填入】"
 TEMPLATE_SENTENCE_FIELDS = ("learning_task", "core_point", "speaker_only")
-# 兩個技能各自的規格範本（deck_checks.py 在 <skill>/scripts/，範本在 <skill>/assets/）。
+# 兩個技能各自的規格範本（deck_checks.py 在 <skill>/scripts/，範本在 <skill>/assets/）。兩份範本的長句都比對：
+# 一般簡報規格轉成 HTML（或反過來）時，另一份範本的範例句也可能原封不動留下來。
+TEMPLATE_SKILLS = ("soil-general-deck", "soil-html-deck")
 TEMPLATE_FILES = ("soil-core-template.yaml", "interactive-spec-template.yaml")
 
 # 圖片清單的 source：ai 的細節記在 .ai.json；其餘是本機程式產生或使用者提供。
@@ -2083,10 +2085,13 @@ def _strings(value: object, path: tuple = ()):
 
 @functools.lru_cache(maxsize=None)
 def template_sentences() -> frozenset[str]:
-    """範本裡長句欄位（learning_task、core_point、speaker_only）的範例句，去掉「【填入】」記號。"""
+    """兩個技能範本裡長句欄位（learning_task、core_point、speaker_only）的範例句，去掉「【填入】」記號。
+    先找自己技能的 assets/，再找旁邊的 soil-general-deck、soil-html-deck（技能資料夾改名或只裝一個時，找得到幾份算幾份）。"""
     sentences = set()
-    for name in TEMPLATE_FILES:
-        path = Path(__file__).resolve().parents[1] / "assets" / name
+    here = Path(__file__).resolve()
+    folders = [here.parents[1] / "assets"] + [here.parents[2] / skill / "assets" for skill in TEMPLATE_SKILLS]
+    paths = dict.fromkeys(folder / name for folder in folders for name in TEMPLATE_FILES)
+    for path in paths:
         if not path.is_file():
             continue
         data = load_yaml(path)
@@ -2678,14 +2683,23 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/verify_html.py" <<'AGENT_LAZY
 內嵌 script 或 on… 屬性用 HTML 字串寫內容（innerHTML、outerHTML、insertAdjacentHTML、document.write、setHTMLUnsafe、
 createContextualFragment、jQuery .html()）時印 WARN；只是清空（= ''）不算。
 --strict-offline：凡不是 data: 或 # 開頭的資源都報錯：src、srcset、poster、object data、input type=image、
-SVG <image>／<use> 的 href 與 xlink:href、Reveal 的 data-background（像網址或檔名時）與 data-background-image／video／
-iframe、任何元素的 data-src、link 的 stylesheet／preload／modulepreload（另加 icon、apple-touch-icon、manifest），
-CSS url() 與 image-set()，以及 type="module" 的 script 裡寫死字串的 import … from "…" 與 import("…")（先去掉註解與
-其他字串）。about:blank 不算資源。掃不到的：JavaScript 執行時才組出網址的載入（fetch、動態建立 script 或圖片、
-用變數的 import()），這些要在瀏覽器關掉網路重新載入才看得出來。
-互動頁的語意控制項：button、input（type=hidden 除外）、select、textarea、summary，以及鍵盤到得了的 widget role
-（含 roving tabindex 的成員與 listbox／grid／tree／menu／combobox 等組合型容器用 aria-activedescendant 管理的項目）；
-disabled 的不算。連結 a[href] 不算互動控制項。
+SVG <image>／<use>／<script> 的 href 與 xlink:href、SVG fill／stroke／filter／clip-path／mask／marker 屬性裡的 url(…)、
+body／table／thead／tbody／tfoot／tr／td／th 的舊式 background 屬性、Reveal 的 data-background（像網址或檔名時）與
+data-background-image／video／iframe、任何元素的 data-src、link 的 stylesheet／preload／modulepreload（另加 icon、
+apple-touch-icon、manifest），CSS url() 與 image-set() 第一層的每一個字串（data URI 裡面不再往下掃；image-set 裡
+type(…) 的參數不算），type="module" 的 script 裡寫死字串的 import … from "…"、export … from "…" 與 import("…")（先去掉
+註解與其他字串），以及 <iframe srcdoc> 裡的內容（當成另一份 HTML 再掃，最多三層；更深就報錯請人手動檢查）。
+about:blank 不算資源。
+掃不到的：JavaScript 執行時才組出網址的載入（fetch、XMLHttpRequest、動態建立 script 或圖片、用變數的 import()、
+new Worker），這些要在瀏覽器關掉網路重新載入才看得出來。
+互動頁的語意控制項：button、input（type=hidden 除外）、select、textarea、summary，以及鍵盤到得了的 widget role；
+disabled 的不算，連結 a[href] 不算。鍵盤到得了的 widget role 包括：roving tabindex 的成員；可聚焦（tabindex≥0）的
+listbox／tree／grid／treegrid／menu／menubar 裡對應 role 的項目（listbox 只認 option、menu 只認 menuitem 類…），條件是
+容器有 aria-activedescendant 屬性，或頁內 script 出現 aria-activedescendant／ariaActiveDescendantElement（等聚焦時才設）；
+W3C APG 的 combobox 與 menu button：role=combobox 的輸入框用 aria-controls／aria-owns 指到的 listbox 或 menu、帶
+aria-haspopup 的按鈕指到（沒寫就緊接在後）的 menu 或 listbox，同樣只認對應 role 的項目。入口要鍵盤到得了、不能 disabled
+或在 hidden／inert 裡；沒有 aria-haspopup 的按鈕、沒有 role 的 div、入口自己的祖先都不算。tablist、toolbar、radiogroup
+在 APG 用 roving tabindex，不走這兩條路。
 Reveal.js 的 .reveal .slides > section 也算投影片；沒有 data-slide 時照順序編號。
 --final（交付時加）另擋 assets/starter/index.html 的示範內容還沒換掉：整個元素的文字和示範句一字不差才算
 （標題、選單、標籤這類短字要整組都還在才算），不看 script／style。
@@ -2732,12 +2746,34 @@ STARTER_GROUPS = (  # 通用短字：單獨出現可能是真內容，整組都�
 RESOURCE_RELS = {"stylesheet", "preload", "modulepreload"}
 OFFLINE_RELS = {"icon", "apple-touch-icon", "mask-icon", "manifest"}
 BACKGROUND_ATTRIBUTES = ("data-background-image", "data-background-video", "data-background-iframe", "data-src")
-# 只有 aria-activedescendant 寫在這些組合型容器上，裡面的項目才算用鍵盤到得了。
-ACTIVE_DESCENDANT_ROLES = {"listbox", "grid", "treegrid", "tree", "menu", "menubar", "combobox", "tablist", "radiogroup", "toolbar"}
+# 用 aria-activedescendant 管理焦點的組合型容器，以及各自只帶哪些項目 role（tablist、toolbar、radiogroup 在 APG 用
+# roving tabindex，不在這裡）。容器可聚焦、而且有靜態證據時，裡面這些 role 的項目才算鍵盤到得了。
+MANAGED_ITEM_ROLES = {
+    "listbox": {"option"},
+    "menu": {"menuitem", "menuitemcheckbox", "menuitemradio"},
+    "menubar": {"menuitem", "menuitemcheckbox", "menuitemradio"},
+    "tree": {"treeitem"},
+    "grid": {"gridcell", "row", "columnheader", "rowheader"},
+    "treegrid": {"gridcell", "row", "columnheader", "rowheader"},
+}
+ACTIVE_DESCENDANT_ROLES = set(MANAGED_ITEM_ROLES)
+# 靜態證據：容器有 aria-activedescendant 屬性，或頁內 script 會設它。
+ACTIVE_DESCENDANT_SCRIPT = re.compile(r"aria-activedescendant|ariaActiveDescendantElement")
+# combobox 與 menu button 用 aria-controls／aria-owns 指到的彈出清單只認這兩種（tree、grid 不走這條路）。
+POPUP_ROLES = {"menu", "listbox"}
 # 掃 module script 的 import 前，先把註解拿掉、字串換成記號（字串裡的 'import' 不算）。
 JS_TOKEN = re.compile(r"//[^\n]*|/\*.*?\*/" r"|`(?:\\.|[^`\\])*`" r"|'(?:\\.|[^'\\\n])*'" r'|"(?:\\.|[^"\\\n])*"', re.S)
 SCRIPT_IMPORTS = (re.compile(r"\bimport\s*(?:[\w$*{}\s,]+?\s*from\s*)?__STRING(\d+)__"),
-                  re.compile(r"\bimport\s*\(\s*__STRING(\d+)__"))
+                  re.compile(r"\bimport\s*\(\s*__STRING(\d+)__"),
+                  re.compile(r"\bexport\s*(?:\*\s*(?:as\s+[\w$]+\s*)?|\{[^}]*\}\s*)from\s*__STRING(\d+)__"))
+# CSS 逐字掃描用：字串、註解、括號與函式名稱。
+CSS_TOKEN = re.compile(r"""['"]|/\*|\)|(-?[A-Za-z_][\w-]*)?\(""")
+# 舊式 background 屬性只有這些 HTML 元素認（自訂元素的 background="transparent" 不是網址）。
+CSS_UNQUOTED_URL = re.compile(r"\s*([^'\")\s][^)]*?)\s*\)")
+LEGACY_BACKGROUND_TAGS = {"body", "table", "thead", "tbody", "tfoot", "tr", "td", "th"}
+SRCDOC_DEPTH = 3
+# SVG 的繪製屬性可以用 url(…) 參照外部檔案；url(#id) 是同一份文件裡的定義，不算。
+SVG_PAINT_ATTRIBUTES = ("fill", "stroke", "filter", "clip-path", "mask", "marker-start", "marker-mid", "marker-end")
 # 把 HTML 字串寫進頁面的寫法。清空（= '' 之類）不算。
 HTML_SINKS = (  # 第二欄：True 時接著看是不是只是清空
     (re.compile(r"\.(innerHTML|outerHTML)\s*(?:\+|\|\||\?\?|&&)?=(?!=)"), True),
@@ -2846,19 +2882,78 @@ def roving_reachable(node: dict) -> bool:
     return False
 
 
-def active_descendant_managed(node: dict) -> bool:
-    """aria-activedescendant：焦點留在組合型容器上（tabindex 0），選項本身不帶 tabindex。"""
-    ancestor = node["parent"]
-    while ancestor is not None:
-        role = ancestor["attrs"].get("role", "").strip().lower()
-        if role in ACTIVE_DESCENDANT_ROLES and "aria-activedescendant" in ancestor["attrs"] and focusable(ancestor):
+def _role(node: dict) -> str:
+    return node["attrs"].get("role", "").strip().lower()
+
+
+def _contains(ancestor: dict, node: dict) -> bool:
+    current = node
+    while current is not None:
+        if current is ancestor:
             return True
-        ancestor = ancestor["parent"]
+        current = current["parent"]
     return False
 
 
+def _mark_items(container: dict, how: str) -> bool:
+    """只標容器 role 對應的項目 role（listbox 只標 option、menu 只標 menuitem…），不標整棵子樹。"""
+    changed = False
+    for item in _descendants(container):
+        if _role(item) in MANAGED_ITEM_ROLES[_role(container)] and not item.get("managed"):
+            item["managed"] = how
+            changed = True
+    return changed
+
+
+def popup_targets(node: dict, by_id: dict) -> list[dict]:
+    """W3C APG 的入口指到的彈出清單（role 只能是 menu 或 listbox，也不能是入口自己的祖先）：
+    role=combobox（或帶 aria-activedescendant 的 input／textarea）用 aria-controls／aria-owns 指到的；
+    帶 aria-haspopup 的按鈕或選單項目指到的，沒寫 aria-controls／aria-owns 就看緊接在後面的元素。
+    沒帶 aria-haspopup 的按鈕不算入口；沒有 role 的 div 也不算。"""
+    tag, attributes = node["tag"], node["attrs"]
+    role = _role(node)
+    written = (attributes.get("aria-controls", "") + " " + attributes.get("aria-owns", "")).split()
+    if role == "combobox" or (tag in {"input", "textarea"} and "aria-activedescendant" in attributes):
+        targets = [by_id[reference] for reference in written if reference in by_id]
+    elif (tag in {"button", "input"} or role in {"button", "menuitem"}) and \
+            attributes.get("aria-haspopup", "").strip().lower() not in {"", "false"}:
+        if written:
+            targets = [by_id[reference] for reference in written if reference in by_id]
+        elif node["parent"] is not None:
+            siblings = node["parent"]["children"]
+            position = next(index for index, sibling in enumerate(siblings) if sibling is node)
+            targets = siblings[position + 1:position + 2]
+        else:
+            targets = []
+    else:
+        return []
+    return [target for target in targets if _role(target) in POPUP_ROLES and not _contains(target, node)]
+
+
+def mark_managed_items(document: DocumentParser) -> None:
+    """標出不在 Tab 順序裡、但由別的元素帶著鍵盤操作的項目（node["managed"] 記是怎麼到的）：
+    一、可聚焦的 listbox／tree／grid／treegrid／menu／menubar，有 aria-activedescendant 屬性或頁內 script 會設它；
+    二、鍵盤到得了、沒有 disabled、不在 hidden／inert 裡的 combobox 或 menu button 入口指到的清單。
+    子選單的入口本身也可能是這樣到達的，所以做到不再變。"""
+    scripted = any(node["tag"] == "script" and ACTIVE_DESCENDANT_SCRIPT.search(node["text"]) for node in document.nodes)
+    for node in document.nodes:
+        if _role(node) in ACTIVE_DESCENDANT_ROLES and focusable(node) and ("aria-activedescendant" in node["attrs"] or scripted):
+            _mark_items(node, f"{_role(node)} 容器的 aria-activedescendant")
+    by_id = {node["attrs"]["id"]: node for node in document.nodes if node["attrs"].get("id")}
+    changed = True
+    while changed:
+        changed = False
+        for node in document.nodes:
+            if "disabled" in node["attrs"] or hidden_from_user(node):
+                continue
+            if not (focusable(node) or roving_reachable(node) or node.get("managed")):
+                continue
+            for target in popup_targets(node, by_id):
+                changed = _mark_items(target, f"{describe(node)} 的彈出{_role(target)}") or changed
+
+
 def reachable(node: dict) -> bool:
-    return focusable(node) or roving_reachable(node) or active_descendant_managed(node)
+    return focusable(node) or roving_reachable(node) or bool(node.get("managed"))
 
 
 def is_control(node: dict) -> bool:
@@ -2949,6 +3044,7 @@ def describe(node: dict) -> str:
 def keyboard_problems(document: DocumentParser) -> tuple[list[str], list[str]]:
     """可以點、卻不能用鍵盤到達或沒有語意的元素。"""
     errors, warnings = [], []
+    mark_managed_items(document)
     for node in document.nodes:
         attributes = node["attrs"]
         handler = next((name for name in POINTER_HANDLERS if name in attributes), None)
@@ -2957,6 +3053,9 @@ def keyboard_problems(document: DocumentParser) -> tuple[list[str], list[str]]:
             if not reachable(node):
                 hint = "表頭改成 <th><button>" if node["tag"] in {"th", "td"} else "改用 <button> 或 <a href>，不要加 tabindex=\"-1\""
                 errors.append(f"{describe(node)} 用 {handler} 接點擊，鍵盤卻無法聚焦；{hint}。")
+            elif node.get("managed") and not focusable(node) and not roving_reachable(node):
+                warnings.append(f"{describe(node)} 不在 Tab 順序裡，由{node['managed']}帶著操作：{handler} 的動作也要接到"
+                                "容器或入口的 Enter／Space 與方向鍵，並在瀏覽器實測。")
             elif not natively_focusable(node):
                 if role not in WIDGET_ROLES:
                     errors.append(f"{describe(node)} 有 tabindex 但沒有控制項 role；建議直接改用 <button>。")
@@ -2964,7 +3063,7 @@ def keyboard_problems(document: DocumentParser) -> tuple[list[str], list[str]]:
                     warnings.append(f"{describe(node)} 是自製 role={role} 控制項，要另寫 Enter／Space 鍵處理並在瀏覽器實測；能改 <button> 就改。")
         elif role in WIDGET_ROLES and not reachable(node):
             errors.append(f"{describe(node)} 宣告 role={role}，鍵盤卻無法聚焦；改用原生控制項或加 tabindex=\"0\"（roving tabindex 要有一個成員是 0）。")
-        elif (natively_focusable(node) and node["tag"] != "iframe" and (tab_index(node) or 0) < 0 and not roving_reachable(node)
+        elif (natively_focusable(node) and node["tag"] != "iframe" and (tab_index(node) or 0) < 0 and not reachable(node)
               and "disabled" not in node["attrs"] and not hidden_from_user(node)):
             errors.append(f"{describe(node)} 的 tabindex=\"-1\" 讓它沒辦法用 Tab 到達，也不在 roving tabindex 的一組裡；拿掉 tabindex 或補可達的入口。")
     return errors, warnings
@@ -3067,9 +3166,121 @@ def accessible_name(node: dict, labelled_controls: set, named_nodes: set) -> boo
     return False
 
 
+def node_resources(node: dict, strict_offline: bool) -> list[str]:
+    """一個元素會載入的資源網址（還沒判斷是不是內嵌）。"""
+    tag, attributes = node["tag"], node["attrs"]
+    resources = []
+    if tag in {"script", "img", "iframe", "audio", "video", "source", "track", "embed"} or (
+            tag == "input" and attributes.get("type", "").lower() == "image"):
+        resources.extend(attributes.get(key, "") for key in ("src", "poster"))
+        resources.extend(srcset_urls(attributes.get("srcset", "")))
+    if tag in {"image", "use", "feimage", "script"}:  # 內嵌 SVG（SVG 的 <script> 用 href 載入）
+        resources.extend(attributes.get(key, "") for key in ("href", "xlink:href"))
+    resources.extend(attributes.get(key, "") for key in BACKGROUND_ATTRIBUTES)
+    if resource_like(attributes.get("data-background", "")):
+        resources.append(attributes["data-background"])
+    if tag in LEGACY_BACKGROUND_TAGS:
+        resources.append(attributes.get("background", ""))  # 舊式 HTML 屬性
+    for key in SVG_PAINT_ATTRIBUTES:
+        resources.extend(css_addresses(attributes.get(key, "")))
+    if tag == "link":
+        rel = set(attributes.get("rel", "").lower().split())
+        if rel & RESOURCE_RELS or (strict_offline and rel & OFFLINE_RELS):
+            resources.append(attributes.get("href", ""))
+    if tag == "object":
+        resources.append(attributes.get("data", ""))
+    if tag == "script" and attributes.get("type", "").strip().lower() == "module":
+        resources.extend(module_imports(node["text"]))
+    return [resource.strip() for resource in resources if resource and resource.strip()]
+
+
+def css_addresses(css_text: str) -> list[str]:
+    """CSS 的 url(…) 與 image-set(…) 第一層的字串。逐字掃：字串整段跳過（data URI 裡面的 url(%23g) 不再算），
+    同一種引號才配成一對，image-set 裡 type("image/avif") 這類函式的參數不收。"""
+    addresses: list[str] = []
+    stack: list[str] = []
+    position, length = 0, len(css_text)
+    while True:
+        match = CSS_TOKEN.search(css_text, position)
+        if match is None:
+            break
+        token = match.group(0)
+        if token in {"'", '"'}:
+            end = match.end()
+            while True:
+                end = css_text.find(token, end)
+                if end < 0:
+                    end = length
+                    break
+                back = end - 1
+                while back >= match.end() and css_text[back] == "\\":
+                    back -= 1
+                if (end - 1 - back) % 2 == 0:  # 前面的反斜線是偶數個：這個引號沒被跳脫
+                    break
+                end += 1
+            if stack and stack[-1] in {"url", "image-set"}:
+                addresses.append(css_text[match.end():end])
+            position = end + 1
+        elif token == "/*":
+            end = css_text.find("*/", match.end())
+            position = length if end < 0 else end + 2
+        elif token == ")":
+            if stack:
+                stack.pop()
+            position = match.end()
+        else:
+            name = (match.group(1) or "").lower()
+            name = "image-set" if name.endswith("image-set") else name
+            position = match.end()
+            if name == "url":
+                unquoted = CSS_UNQUOTED_URL.match(css_text, position)
+                if unquoted:
+                    addresses.append(unquoted.group(1))
+                    position = unquoted.end()
+                    continue
+            stack.append(name)
+    return [address.strip() for address in addresses if address.strip()]
+
+
+def resource_errors(document: DocumentParser, strict_offline: bool, single_file: bool, where: str = "", depth: int = 0) -> list[str]:
+    """不是 data: 或 # 開頭的資源；<iframe srcdoc> 的內容當另一份 HTML 再掃（最多 SRCDOC_DEPTH 層，再深就報錯請人手動檢查）。"""
+    errors = []
+
+    def report(resource: str, kind: str = "") -> None:
+        if resource.startswith(("data:", "#")) or resource.lower() == "about:blank":
+            return
+        remote = re.match(r"(?:https?:|//|file:)", resource, re.I)
+        if strict_offline:
+            errors.append(f"{where}嚴格離線檔案包含{kind}{'外部' if remote else '未嵌入'}資源：{resource[:100]}")
+        elif single_file:
+            errors.append(f"{where}單檔包含{kind}未嵌入資源：{resource[:100]}")
+
+    for node in document.nodes:
+        for resource in node_resources(node, strict_offline):
+            report(resource)
+        if node["tag"] == "iframe" and node["attrs"].get("srcdoc", "").strip():
+            if depth + 1 > SRCDOC_DEPTH:
+                if strict_offline or single_file:
+                    errors.append(f"{where}iframe srcdoc 巢狀超過 {SRCDOC_DEPTH} 層，靜態檢查沒有往下掃；請手動檢查裡面的資源或拆掉一層。")
+                continue
+            inner = DocumentParser()
+            inner.feed(node["attrs"]["srcdoc"])
+            errors += resource_errors(inner, strict_offline, single_file, f"{where}iframe srcdoc 裡：", depth + 1)
+    css_text = "\n".join(node["text"] for node in document.nodes if node["tag"] == "style")
+    css_text += "\n" + "\n".join(node["attrs"].get("style", "") for node in document.nodes)
+    if strict_offline or single_file:
+        for address in css_addresses(css_text):
+            if not address.startswith(("data:", "#")):
+                errors.append(f"{where}CSS 包含未嵌入資源：{address[:100]}")
+        if re.search(r"@import\s+['\"]", css_text, re.I):
+            errors.append(f"{where}CSS @import 尚未內嵌。")
+    return errors
+
+
 def inspect(html: str, spec: dict, strict_offline: bool) -> tuple[list[str], list[str]]:
     document = DocumentParser()
     document.feed(html)
+    mark_managed_items(document)
     errors = []
     slides = spec["slides"]
     if len(document.slides) != len(slides):
@@ -3096,43 +3307,9 @@ def inspect(html: str, spec: dict, strict_offline: bool) -> tuple[list[str], lis
         if node["tag"] in {"button", "input", "select", "textarea"} or attributes.get("role") == "button":
             if attributes.get("type") != "hidden" and not accessible_name(node, labelled_controls, named_nodes):
                 errors.append(f"{describe(node)} 控制項缺少可存取名稱。")
-        tag = node["tag"]
-        resources = []
-        if tag in {"script", "img", "iframe", "audio", "video", "source", "track", "embed"} or (
-                tag == "input" and attributes.get("type", "").lower() == "image"):
-            resources.extend(attributes.get(key, "") for key in ("src", "poster"))
-            resources.extend(srcset_urls(attributes.get("srcset", "")))
-        if tag in {"image", "use", "feimage"}:  # 內嵌 SVG
-            resources.extend(attributes.get(key, "") for key in ("href", "xlink:href"))
-        resources.extend(attributes.get(key, "") for key in BACKGROUND_ATTRIBUTES)
-        if resource_like(attributes.get("data-background", "")):
-            resources.append(attributes["data-background"])
-        if tag == "link":
-            rel = set(attributes.get("rel", "").lower().split())
-            if rel & RESOURCE_RELS or (strict_offline and rel & OFFLINE_RELS):
-                resources.append(attributes.get("href", ""))
-        if tag == "object":
-            resources.append(attributes.get("data", ""))
-        if tag == "script" and attributes.get("type", "").strip().lower() == "module":
-            resources.extend(module_imports(node["text"]))
-        for resource in filter(None, (resource.strip() for resource in resources)):
-            if resource.startswith(("data:", "#")) or resource.lower() == "about:blank":
-                continue
-            remote = re.match(r"(?:https?:|//|file:)", resource, re.I)
-            if strict_offline:
-                errors.append(f"嚴格離線檔案包含{'外部' if remote else '未嵌入'}資源：{resource[:100]}")
-            elif single_file:
-                errors.append(f"單檔包含未嵌入資源：{resource[:100]}")
+    errors += resource_errors(document, strict_offline, single_file)
     css_text = "\n".join(node["text"] for node in document.nodes if node["tag"] == "style")
     css_text += "\n" + "\n".join(node["attrs"].get("style", "") for node in document.nodes)
-    addresses = re.findall(r"url\(\s*['\"]?([^)'\"]+)", css_text, re.I)
-    for image_set in re.finditer(r"image-set\(([^;{}]*)\)", css_text, re.I):
-        addresses += re.findall(r"['\"]([^'\"]+)['\"]", image_set.group(1))
-    for address in addresses:
-        if (strict_offline or single_file) and not address.strip().startswith(("data:", "#")):
-            errors.append(f"CSS 包含未嵌入資源：{address[:100]}")
-    if re.search(r"@import\s+['\"]", css_text, re.I) and (strict_offline or single_file):
-        errors.append("CSS @import 尚未內嵌。")
     for slide, planned in zip(document.slides, slides):
         descendants = [node for node in document.nodes if node["owner"] is slide]
         if not any(node["tag"] in {"h1", "h2"} and node["text"].strip() for node in descendants):
@@ -3322,6 +3499,21 @@ class WarningTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("第 3 頁的 speaker_only", result.stdout)
         self.assertIn("deck.title", result.stdout)
+
+
+class OtherTemplateTests(unittest.TestCase):
+    def test_general_deck_template_sentence_also_fails(self):
+        # 最終審查建議：一般簡報規格轉成 HTML 時，soil-general-deck 範本的長句原封不動也要擋
+        other = SKILLS / "soil-general-deck" / "assets" / "soil-core-template.yaml"
+        if not other.is_file():
+            self.skipTest("soil-general-deck 未安裝")
+        sentence = "辨認為什麼需要理解這個主題"
+        self.assertIn(sentence, other.read_text(encoding="utf-8"))
+        spec = filled(template())
+        spec["content_checks"] = RECORD
+        spec["slides"][0]["core_point"] = sentence
+        errors, _ = deck_checks.check_content(spec)
+        self.assertTrue(has(errors, "第 1 頁的 core_point"), errors)
 
 
 class RuleTests(unittest.TestCase):
@@ -3623,10 +3815,189 @@ class InteractionControlTests(unittest.TestCase):
         errors = self.errors_for("tabs", "classification", '<ul role="tablist"><li role="tab">甲</li><li role="tab">乙</li></ul>')
         self.assertTrue(any("語意控制項" in error for error in errors), errors)
 
-    def test_listbox_without_active_descendant_still_needs_reachable_options(self):
-        errors = verify_html.inspect(with_extra('<ul role="listbox" tabindex="0" aria-label="選項"><li role="option">甲</li></ul>'),
+    def test_listbox_that_cannot_be_focused_still_needs_reachable_options(self):
+        # 最終審查 #3 起，可聚焦的 listbox 不必先寫 aria-activedescendant；容器本身不能聚焦時選項仍然到不了
+        errors = verify_html.inspect(with_extra('<ul role="listbox" aria-label="選項"><li role="option">甲</li></ul>'),
                                      spec(), strict_offline=True)[0]
         self.assertTrue(any("role=option" in error for error in errors), errors)
+
+
+class ApgPatternTests(unittest.TestCase):
+    """最終審查 #3：W3C APG 的 listbox、combobox、menu button 寫法不誤擋；入口到不了或不是組合型元件仍然擋。"""
+
+    def errors_for(self, markup, kind="tabs"):
+        html, data = interaction_page(kind, "classification", markup)
+        return verify_html.inspect(html, data, strict_offline=True)[0]
+
+    LISTBOX = ('<span id="lbl">選光照</span><ul role="listbox" tabindex="0" aria-labelledby="lbl">'
+               '<li role="option" id="o1">強</li><li role="option" id="o2">弱</li></ul>')
+
+    def test_focusable_listbox_sets_active_descendant_on_focus(self):
+        # 審查者 c1 加上 APG 那種聚焦時才設 aria-activedescendant 的 script；選項也算 tabs 頁的語意控制項
+        for code in ("box.setAttribute('aria-activedescendant', 'o1');", "box.ariaActiveDescendantElement = first;"):
+            markup = self.LISTBOX + f"<script>const box = document.querySelector('[role=listbox]'); {code}</script>"
+            self.assertEqual(self.errors_for(markup), [], code)
+
+    def test_focusable_listbox_without_any_evidence_fails(self):
+        # 第六次修改 #3：HTML 沒有 aria-activedescendant、頁內 script 也沒提到，選項就算到不了（審查者 c1 原樣）
+        errors = self.errors_for(self.LISTBOX)
+        self.assertTrue(any("role=option" in error for error in errors), errors)
+        self.assertTrue(any("tabs 對應的語意控制項" in error for error in errors), errors)
+
+    def test_combobox_input_controls_a_sibling_listbox(self):
+        # 審查者 c2：aria-activedescendant 在 <input> 上，選項清單是兄弟元素（aria-controls 或 aria-owns）
+        for reference in ("aria-controls", "aria-owns"):
+            markup = (f'<label for="cb">光照</label><input id="cb" role="combobox" {reference}="lb" aria-expanded="true" '
+                      'aria-activedescendant="o1"><ul role="listbox" id="lb" aria-label="光照選項">'
+                      '<li role="option" id="o1">強</li><li role="option" id="o2">弱</li></ul>')
+            self.assertEqual(self.errors_for(markup), [], reference)
+
+    def test_menu_button_reaches_menu_items_with_negative_tabindex(self):
+        # 審查者 c3：選單項目全是 tabindex="-1"，入口是外面帶 aria-haspopup 的按鈕
+        markup = ('<button type="button" aria-haspopup="true" aria-controls="m1">動作</button>'
+                  '<ul role="menu" id="m1" tabindex="-1" aria-label="動作"><li role="menuitem" tabindex="-1">一</li>'
+                  '<li role="menuitem" tabindex="-1">二</li></ul>')
+        self.assertEqual(self.errors_for(markup), [])
+        links = ('<button type="button" aria-haspopup="menu" aria-controls="m2">前往</button>'
+                 '<ul role="menu" id="m2" aria-label="前往"><li role="none">'
+                 '<a role="menuitem" href="#slide-2" tabindex="-1">第二頁</a></li></ul>')
+        self.assertEqual(self.errors_for(links), [])
+
+    def test_menu_button_without_aria_controls_uses_the_next_menu(self):
+        markup = ('<button type="button" aria-haspopup="true">動作</button>'
+                  '<ul role="menu" aria-label="動作"><li role="menuitem" tabindex="-1">一</li></ul>')
+        self.assertEqual(self.errors_for(markup), [])
+
+    def test_non_composite_container_still_fails(self):
+        # 審查者 c7：沒有 role 的 div 掛 aria-activedescendant 不是組合型元件，裡面的假按鈕仍然到不了
+        errors = verify_html.inspect(with_extra('<div tabindex="0" aria-activedescendant="" aria-label="x">'
+                                                '<div role="button" onclick="go()">下一步</div></div>'),
+                                     spec(), strict_offline=True)[0]
+        self.assertTrue(any("下一步" in error and "無法聚焦" in error for error in errors), errors)
+
+    def test_popup_entry_must_be_reachable_and_point_at_the_menu(self):
+        for markup in (
+                '<button type="button" tabindex="-1" aria-haspopup="true" aria-controls="m3">動作</button>'
+                '<ul role="menu" id="m3" aria-label="動作"><li role="menuitem">一</li></ul>',
+                '<button type="button" aria-haspopup="true" aria-controls="nowhere">動作</button>'
+                '<ul role="menu" aria-label="動作"><li role="menuitem">一</li></ul>',
+                '<div tabindex="0" aria-controls="m4">動作</div><ul role="menu" id="m4" aria-label="動作"><li role="menuitem">一</li></ul>'):
+            errors = verify_html.inspect(with_extra(markup), spec(), strict_offline=True)[0]
+            self.assertTrue(any("role=menuitem" in error for error in errors), (markup, errors))
+
+
+class ManagedItemTests(unittest.TestCase):
+    """第六次修改（全新審查者）：popup 與 activedescendant 只帶對應 role 的項目，入口與容器都要有根據。"""
+
+    def errors_for(self, markup):
+        return verify_html.inspect(with_extra(markup), spec(), strict_offline=True)
+
+    def assertReports(self, markup, *needles):
+        errors, _ = self.errors_for(markup)
+        for needle in needles:
+            self.assertTrue(any(needle in error for error in errors), (needle, markup, errors))
+
+    def test_popup_target_must_be_a_menu_or_listbox(self):
+        # #1 高：haspopup 指到一般 div、combobox 指到不是 listbox 的元素，裡面的東西都不算到得了
+        self.assertReports('<button type="button" aria-haspopup="dialog" aria-controls="dlg">開</button>'
+                           '<div id="dlg"><div role="button" onclick="go()">下一步</div><span onclick="x()">X</span></div>',
+                           "「下一步」 用 onclick", "「X」 用 onclick")
+        self.assertReports('<input aria-label="c" aria-activedescendant="" aria-controls="zz">'
+                           '<div id="zz"><div role="button" onclick="go()">下一步</div></div>', "「下一步」 用 onclick")
+        self.assertReports('<input role="combobox" aria-label="c" aria-controls="g"><div role="grid" id="g" aria-label="g">'
+                           '<div role="row"><div role="gridcell" onclick="pick()">甲</div></div></div>', "「甲」 用 onclick")
+        # 審查者 K2：haspopup 指到的面板裡，原生按鈕加 tabindex="-1"（Chromium 實按 Tab 到不了）
+        self.assertReports('<button type="button" aria-haspopup="true" aria-expanded="false" aria-controls="p">更多</button>'
+                           '<div id="p"><button type="button" tabindex="-1" onclick="a()">選項一</button></div>', "「選項一」")
+
+    def test_combobox_pointing_at_its_own_ancestor_fails(self):
+        self.assertReports('<div id="wrap"><input role="combobox" aria-label="c" aria-controls="wrap">'
+                           '<div role="button" onclick="go()">下一步</div></div>', "「下一步」 用 onclick")
+        self.assertReports('<ul role="listbox" id="w" aria-label="w"><li role="option">甲</li>'
+                           '<li><input role="combobox" aria-label="c" aria-controls="w"></li></ul>', "role=option")
+
+    def test_only_item_roles_inside_the_container_count(self):
+        self.assertReports('<button type="button" aria-haspopup="true" aria-controls="m">動作</button>'
+                           '<ul role="menu" id="m" aria-label="動作"><li role="menuitem">一</li>'
+                           '<li role="none"><span onclick="x()">二</span></li></ul>', "「二」 用 onclick")
+        errors, _ = self.errors_for('<button type="button" aria-haspopup="true" aria-controls="m">動作</button>'
+                                    '<ul role="menu" id="m" aria-label="動作"><li role="menuitemcheckbox" aria-checked="false">粗體</li></ul>')
+        self.assertEqual(errors, [])
+
+    def test_button_without_haspopup_is_not_an_entry(self):
+        # #2 中：沒寫 aria-haspopup 的按鈕用 aria-controls 指到 grid 或 menu 都不放行（審查者 K1）
+        self.assertReports('<button type="button" aria-controls="g">重新排序</button><table role="grid" id="g" aria-label="資料">'
+                           '<tr><td role="gridcell" onclick="pick()">甲</td></tr></table>', "「甲」 用 onclick")
+        self.assertReports('<button type="button" aria-controls="m5" aria-expanded="false">動作</button>'
+                           '<ul role="menu" id="m5" aria-label="動作"><li role="menuitem" tabindex="-1">一</li></ul>', "role=menuitem")
+
+    def test_roving_containers_do_not_manage_items(self):
+        # #3 中：toolbar、tablist 在 APG 用 roving tabindex，可聚焦也不帶裡面的項目（審查者 F、G）
+        self.assertReports('<div role="toolbar" tabindex="0" aria-label="t"><div role="button" onclick="a()">甲</div>'
+                           '<button tabindex="-1" onclick="b()">乙</button></div>', "「甲」 用 onclick", "「乙」 用 onclick")
+        html, data = interaction_page("tabs", "classification",
+                                      '<ul role="tablist" tabindex="0" aria-label="分類"><li role="tab">甲</li><li role="tab">乙</li></ul>')
+        errors = verify_html.inspect(html, data, strict_offline=True)[0]
+        self.assertTrue(any("tabs 對應的語意控制項" in error for error in errors), errors)
+        self.assertTrue(any("role=tab" in error for error in errors), errors)
+
+    def test_disabled_hidden_or_inert_entry_is_not_an_entry(self):
+        # #5 低：審查者 D、E、E2
+        menu = '<ul role="menu" id="m" aria-label="動作"><li role="menuitem">一</li></ul>'
+        for entry in ('<button type="button" disabled aria-haspopup="true" aria-controls="m">動作</button>',
+                      '<div inert><button type="button" aria-haspopup="true" aria-controls="m">動作</button></div>',
+                      '<button type="button" hidden aria-haspopup="true" aria-controls="m">動作</button>'):
+            self.assertReports(entry + menu, "role=menuitem")
+
+    def test_managed_item_with_handler_gets_its_own_message(self):
+        # #8 低：靠 activedescendant 到得了的 row 接 onclick，不再說「有 tabindex 但沒有控制項 role」
+        errors, warnings = self.errors_for('<table role="grid" tabindex="0" aria-activedescendant="r1" aria-label="g">'
+                                           '<tr role="row" id="r1" onclick="pick()"><td role="gridcell">甲</td></tr></table>')
+        self.assertFalse(any("沒有控制項 role" in error for error in errors), errors)
+        self.assertTrue(any("不在 Tab 順序裡" in warning and "aria-activedescendant" in warning for warning in warnings), warnings)
+
+
+class CssScanTests(unittest.TestCase):
+    """第六次修改（全新審查者）#4、#10：CSS 字串與 data URI 的掃描不誤擋合法內嵌圖。"""
+
+    def errors_for(self, markup="", css="", strict=True):
+        html = insert_before(starter(), NOTES_ANCHOR, markup)
+        if css:
+            html = insert_before(html, "</style>", css)
+        return verify_html.inspect(html, spec(), strict_offline=strict)[0]
+
+    def test_image_set_type_and_svg_quotes_pass(self):
+        png, avif = "data:image/png;base64,iVBORw0KGgo=", "data:image/avif;base64,AAAAIGZ0eXA="
+        svg = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'><rect width='1' height='1'/></svg>"
+        for css in (f'.x{{background-image:image-set("{avif}" type("image/avif"), "{png}" type("image/png"))}}',
+                    f'.x{{background-image:image-set("{svg}" 1x)}}',
+                    f'.x{{background-image:image-set(url("{svg}") 1x)}}',
+                    f".x{{background-image:image-set('{png}' 1x, \"{png}\" 2x)}}"):
+            self.assertEqual(self.errors_for(css=css), [], css)
+        self.assertTrue(any("b.png" in error for error in self.errors_for(css=f'.x{{background:image-set("{svg}" 1x, \'b.png\' 2x)}}')))
+
+    def test_url_inside_a_data_uri_is_not_scanned(self):
+        # #10（修改前就有）：SVG data URI 裡的 fill='url(%23g)' 不是外部資源
+        css = """.x{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect fill='url(%23g)'/%3E%3C/svg%3E")}"""
+        self.assertEqual(self.errors_for(css=css), [])
+        self.assertEqual(verify_html.css_addresses('a{background:url(data:image/png;base64,AAAA)} b{mask:url( "#m" )}'),
+                         ["data:image/png;base64,AAAA", "#m"])
+
+    def test_background_attribute_only_on_legacy_tags(self):
+        # #6 低：自訂元素的 background="transparent" 不是網址（審查者 R3）
+        player = '<lottie-player src="data:image/png;base64,iVBORw0KGgo=" background="transparent" aria-hidden="true"></lottie-player>'
+        self.assertEqual(self.errors_for(player), [])
+        self.assertEqual(self.errors_for(player, strict=False), [])
+        self.assertTrue(any("tex.png" in error for error in self.errors_for('<table><tr><td background="tex.png">甲</td></tr></table>')))
+
+    def test_srcdoc_deeper_than_the_limit_is_reported(self):
+        # #7 低：超過層數不放行，請人手動檢查（審查者 R4）
+        import html as html_module
+        document = '<img alt="" src="https://cdn.example/deep.png">'
+        for level in range(getattr(verify_html, "SRCDOC_DEPTH", 3) + 1):
+            document = f'<iframe title="t{level}" srcdoc="{html_module.escape(document, quote=True)}"></iframe>'
+        errors = self.errors_for(document)
+        self.assertTrue(any("巢狀超過" in error for error in errors), errors)
 
 
 class ScriptSinkTests(unittest.TestCase):
@@ -3740,6 +4111,61 @@ class OfflineScanTests(unittest.TestCase):
         # 第二輪 #11：只寫 srcset 的 data URI 圖片不算違規；srcset 裡有相對路徑就擋
         errors = self.errors_for('<img alt="" srcset="data:image/png;base64,iVBORw0KGgo= 1x, images/b.png 2x">', strict=False)
         self.assertTrue(any("images/b.png" in error for error in errors), errors)
+
+
+class MoreOfflineScanTests(unittest.TestCase):
+    """最終審查 #9：--strict-offline 再補六種寫法；url(#id) 與 data URI 不算。"""
+
+    def errors_for(self, markup="", css="", script=""):
+        html = insert_before(starter(), NOTES_ANCHOR, markup)
+        if css:
+            html = insert_before(html, "</style>", css)
+        if script:
+            html = insert_before(html, "</body>", script)
+        return verify_html.inspect(html, spec(), strict_offline=True)[0]
+
+    def assertFlags(self, needle, **parts):
+        errors = self.errors_for(**parts)
+        self.assertTrue(any(needle in error for error in errors), (parts, errors))
+
+    def test_image_set_checks_every_string_after_a_data_uri(self):
+        # 審查者 s5：data URI 自己帶分號，後面的遠端圖原本被略過
+        data_uri = "data:image/png;base64,iVBORw0KGgo="
+        self.assertFlags("remote.png", css=f'.x{{background-image:image-set("{data_uri}" 1x, "remote.png" 2x)}}')
+        self.assertFlags("remote.png", markup=f'<div style="background-image:image-set(&quot;{data_uri}&quot; 1x, &quot;remote.png&quot; 2x)"></div>')
+        self.assertFlags("b.png", css=f'.x{{background-image:-webkit-image-set(url("{data_uri}") 1x, url(b.png) 2x)}}')
+
+    def test_export_from_in_module_script(self):
+        # 審查者 s7
+        for code in ('export { x } from "https://cdn.example/x.js";', "export * from './lib.js';", 'export * as m from "https://cdn.example/m.js";'):
+            errors = self.errors_for(script=f'<script type="module">{code}</script>')
+            self.assertTrue(any("資源" in error for error in errors), (code, errors))
+
+    def test_svg_script_href(self):
+        # 審查者 s8
+        self.assertFlags("cdn.example/a.js", markup='<svg aria-hidden="true"><script href="https://cdn.example/a.js"></script></svg>')
+        self.assertFlags("lib.js", markup='<svg aria-hidden="true"><script xlink:href="lib.js"></script></svg>')
+
+    def test_iframe_srcdoc_is_scanned_as_html(self):
+        # 審查者 i2
+        self.assertFlags("iframe srcdoc 裡", markup='<iframe title="示範" srcdoc="&lt;img alt=&quot;&quot; src=&quot;https://cdn.example/x.png&quot;&gt;"></iframe>')
+        self.assertFlags("bg.png", markup='<iframe title="示範" srcdoc="&lt;p style=&quot;background:url(bg.png)&quot;&gt;字&lt;/p&gt;"></iframe>')
+        self.assertEqual(self.errors_for('<iframe title="示範" srcdoc="&lt;p&gt;只有文字&lt;/p&gt;"></iframe>'), [])
+
+    def test_legacy_background_attribute(self):
+        # 審查者 s9
+        self.assertFlags("tex.png", markup='<table background="tex.png"><tr><td>甲</td></tr></table>')
+
+    def test_svg_paint_attributes_with_external_url(self):
+        # 審查者 s10
+        for attribute in ("fill", "stroke", "filter", "clip-path", "mask", "marker-end"):
+            self.assertFlags("other.svg#g", markup=f'<svg viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" {attribute}="url(other.svg#g)"/></svg>')
+
+    def test_same_document_references_and_data_uris_pass(self):
+        markup = ('<svg viewBox="0 0 10 10" aria-hidden="true"><defs><linearGradient id="g"><stop offset="0"/></linearGradient></defs>'
+                  '<rect width="10" height="10" fill="url(#g)" stroke="url( \'#g\' )" mask="none"/></svg>'
+                  '<div style="background-image:image-set(&quot;data:image/png;base64,iVBORw0KGgo=&quot; 1x)"></div>')
+        self.assertEqual(self.errors_for(markup, script='<script type="module">export const ready = true;</script>'), [])
 
 
 class FinalReviewTests(unittest.TestCase):

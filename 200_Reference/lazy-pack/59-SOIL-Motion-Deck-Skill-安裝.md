@@ -224,11 +224,11 @@ python3 <CAV>/scripts/hf_cli.py render . -q high --fps 30 -o renders/silent.mp4
 python3 <skill>/scripts/cut_clips.py --project <影片專案> --video <靜音專案>/renders/silent.mp4 --map p03=02-concept p06=04-proof p09=06-myths@1.0 --out <工作區>/deck/media
 ```
 
-靜音版一樣經 code-animation-video 的 `hf_cli.py`（它的文件寫成 `hf`）算圖，不在專案資料夾直接跑 `npx hyperframes`：`hf_cli.py` 走共用 launcher，自動帶 `HYPERFRAMES_SKIP_SKILLS=1`、`HYPERFRAMES_NO_TELEMETRY=1`，把服務金鑰設成空值，專案有 `.env` 就停下。更要緊的是孿生版是複製出來的資料夾，HyperFrames 不把它算成這台電腦 `init` 建的專案，算圖時會略過專案外的圖片、字型與媒體、只印一行警告、照樣以 0 結束；`hf_cli.py` 看到這行會以結束碼 3 結束，並把片子改名成 `silent.incomplete.mp4`。遇到結束碼 3 就把警告列出的檔複製進原專案的 `assets/`、引用改成 `assets/…`、重跑 `build`，再整串重做（見下面〈影片有任何修改〉）；不要自己加 `--include-outside-files`，那個旗標要由使用者決定。`make_silent.py` 會把原專案裡經 symlink 連出去的檔案複製成實體檔，所以 `assets/` 裡的 symlink 不會在孿生版消失。它先複製到同層的 `<孿生>.copying-<時間>`，拿掉旁白與字幕、核對 index 與每個影片格引用的本機檔都在之後才改名成孿生資料夾；任何一步失敗（斷掉的 symlink、雲端硬碟還沒下載的檔、引用的檔不見）就以結束碼 2 停下，說明原因，把那份改名成 `<孿生>.incomplete-<時間>` 留著（不刪），不會留下還有聲音、卻叫孿生名字的半成品。`renders/`、`review/`、`capture/`、`node_modules/` 這類資料夾只在專案最上層略過；影片格引用到裡面的檔仍會帶過去。
+靜音版一樣經 code-animation-video 的 `hf_cli.py`（它的文件寫成 `hf`）算圖，不在專案資料夾直接跑 `npx hyperframes`：`hf_cli.py` 走共用 launcher，自動帶 `HYPERFRAMES_SKIP_SKILLS=1`、`HYPERFRAMES_NO_TELEMETRY=1`，把服務金鑰設成空值，專案有 `.env` 就停下。更要緊的是孿生版是複製出來的資料夾，HyperFrames 不把它算成這台電腦 `init` 建的專案，算圖時會略過專案外的圖片、字型與媒體、只印一行警告、照樣以 0 結束；`hf_cli.py` 看到這行會以結束碼 3 結束，並把片子改名成 `silent.incomplete.mp4`。遇到結束碼 3 就把警告列出的檔複製進原專案的 `assets/`、引用改成 `assets/…`、重跑 `build`，再整串重做（見下面〈影片有任何修改〉）；不要自己加 `--include-outside-files`，那個旗標要由使用者決定。`make_silent.py` 會把原專案裡經 symlink 連出去的檔案複製成實體檔，所以 `assets/` 裡的 symlink 不會在孿生版消失。它先複製到同層的 `<孿生>.copying-<時間>`，拿掉旁白與字幕、核對 index 與每個影片格引用的本機檔都在之後才改名成孿生資料夾；任何一步失敗（斷掉的 symlink、雲端硬碟還沒下載的檔、引用的檔不見）就以結束碼 2 停下，說明原因，把那份改名成 `<孿生>.incomplete-<時間>` 留著（不刪），不會留下還有聲音、卻叫孿生名字的半成品。`renders/`、`review/`、`capture/`、`node_modules/` 這類資料夾只在專案最上層略過；影片格引用到裡面的檔仍會帶過去。引用核對只看 HTML 屬性與 CSS，看不到 script 在執行時才載入的檔：這種檔請放在 `assets/` 裡。`make_silent.py` 會掃 index 與影片格的 inline script，以及它們引用的專案 `.js` 檔，找 `fetch()`、`import()`、`import … from "…"`、`import "…"`、`.load()`（例如 three.js 的 `TextureLoader`）、`.src =` 與 import map 裡寫成字串的路徑，指向最上層被略過的資料夾時印 `WARN`（那個檔孿生版裡沒有）；執行時才拼出來的路徑（字串相加、`${…}`）和只被別的 script 載入的 script 掃不到。被 Ctrl-C、SIGTERM 或 SIGHUP 中斷時，暫存資料夾一樣改名 `.incomplete-…`（結束碼 130／143／129）；孿生資料夾已經改好名之後才收到訊號，算完成（結束碼 0，並說明）。
 
 靜音腳本只移除真正的 audio／字幕節點，不把註解或 script 裡的字串當標籤；輸出前會核對其餘節點與場景保全。它只動 `index.html`：影片格檔裡手寫的 `<audio>`（code-animation-video 的媒體層允許）會留在靜音版裡，算出的靜音版可能有聲音；這由 `cut_clips.py` 擋住：剪片一律 `-an` 去掉音軌，剪完再確認片段沒有音軌，有就停。
 
-剪片腳本依影片時間資料避開相鄰場景的重疊區，輸出無音軌 H.264 MP4 與 PNG 封面；封面預設取片段結尾的定格，`--map` 的 `@first` 或 `@秒數` 照對照表的封面欄逐段指定，秒數要落在片段裡，超過就停（`@first` 常是空白畫面，見第 3 步）。剪片時間讀的是靜音影片所在孿生資料夾的 `index.html`（所以靜音版要照上面的指令算到孿生資料夾的 `renders/`），並和 `--project` 原專案的影片格時間比對，不同就停（原專案在建孿生版後改過：重建孿生版、重算；只比各格時間，格裡畫的內容改了比不出來，改了就照下面〈影片有任何修改〉整串重做）；孿生版的 `index.html` 還有音軌或字幕、資料夾名稱有 `.copying-` 或 `.incomplete-`（沒做完的複本）、算在原專案裡的影片（有旁白字幕的原片）和檔名有 `.incomplete` 的影片都不收。剪之前先比靜音影片長度和孿生版的影片長度，差超過 0.1 秒就停（算錯專案或算到一半）。片段與封面先寫成 `<名稱>.partial.mp4／.png`，每段用 ffprobe 量過長度與畫面數、全部通過才改成正式檔名；量測不符、出錯、Ctrl-C 或 SIGTERM 中斷時，這一輪寫出的檔都改名成 `<名稱>.incomplete.mp4／.png`（不刪）；被強制結束（SIGKILL）留下的 `.partial` 檔會擋住下一輪，先移走再剪。表格印的是實測秒數與實際取封面的秒數，講者備註照這張表寫。
+剪片腳本依影片時間資料避開相鄰場景的重疊區，輸出無音軌 H.264 MP4 與 PNG 封面；封面預設取片段結尾的定格，`--map` 的 `@first` 或 `@秒數` 照對照表的封面欄逐段指定，秒數要落在片段裡，超過就停（`@first` 常是空白畫面，見第 3 步）。剪片時間讀的是靜音影片所在孿生資料夾的 `index.html`（所以靜音版要照上面的指令算到孿生資料夾的 `renders/`），並和 `--project` 原專案的影片格時間比對，不同就停（原專案在建孿生版後改過：重建孿生版、重算）；`make_silent.py` 在複製前先記下原專案 `index.html`（取靜音處理後的內容，只改旁白或字幕不算）與引用核對走得到的每個本機檔（影片格、樣式、圖、js、字型、影片）的 SHA-256，複製完核對複本一致才寫進孿生資料夾的 `.silent-twin.json`（只記相對路徑）；`cut_clips.py` 拿原專案現況比對，內容改了或讀不到都會停並分開列出，沒有這份紀錄（舊版建的孿生版）也停（script 在執行時才載入的檔不在紀錄裡）；孿生版的 `index.html` 還有音軌或字幕、資料夾名稱有 `.copying-` 或 `.incomplete-`（沒做完的複本）、算在原專案裡的影片（有旁白字幕的原片）和檔名有 `.incomplete` 的影片都不收。剪之前先比靜音影片長度和孿生版的影片長度，差超過 0.1 秒就停（算錯專案或算到一半）。片段與封面先寫成 `<名稱>.partial.mp4／.png`，每段用 ffprobe 量過長度與畫面數、全部通過才改成正式檔名；量測不符、出錯、Ctrl-C 或 SIGTERM 中斷時，這一輪寫出的檔都改名成 `<名稱>.incomplete.mp4／.png`（不刪）；被強制結束（SIGKILL）留下的 `.partial` 檔會擋住下一輪，先移走再剪。表格印的是實測秒數與實際取封面的秒數（`last` 印片段結尾前 0.1 秒的秒數），講者備註照這張表寫。
 
 影片有任何修改（任一格、旁白、配色、長度），都要整串重跑：靜音孿生 → 靜音 render → cut_clips.py → 重建簡報 → check_pptx_media.py；孿生版只是當下的快照，不會跟著原專案變。這幾支腳本和 `deck.save()` 都不覆寫既有檔案，所以每一輪換新路徑：`make_silent.py --out <影片專案>-silent-v2`、`cut_clips.py --out <工作區>/deck/media-v2`，並把簡報腳本的 `mediaDirectory` 與輸出檔名一起改成新版（例如 `<單元>-v2.pptx`）。漏改 `mediaDirectory` 會把舊片段嵌進新簡報，第 7 步的內嵌檢查會抓出來。舊檔由使用者自行整理。
 
@@ -264,7 +264,7 @@ python3 <skill>/scripts/cut_clips.py --project <影片專案> --video <靜音專
 
 macOS 的 LibreOffice 可能未讀到桌面繁中字型；縮圖腳本會在已存在 `fc-list` 及其同一安裝前綴的 `etc/fonts/fonts.conf` 時，只為該次 renderer 子程序傳入 `FONTCONFIG_FILE`，不改系統設定或安裝字型。使用者明設的值會保留；即使 family 存在，縮圖仍有方塊／空字就不能通過字形驗收。轉檔用一次性的 LibreOffice 設定檔，使用者已開著的 LibreOffice 視窗不會攔走這次轉檔，也不套用使用者自己的設定；沒產生 PDF、或轉檔超過 10 分鐘沒結束就停下。逐頁圖依頁碼排序（100 頁以上也對），輸出資料夾名稱有 `[`、`]` 也可以。Windows 走 PowerPoint 時，這份簡報已在 PowerPoint 開著就停（免得關掉使用者未存的修改），只關自己開的那份，PowerPoint 是腳本自己啟動、又沒有別份簡報開著才結束它；匯出逾時只會停掉 PowerShell，背景的 PowerPoint 可能還開著這份簡報，訊息會請使用者到工作管理員結束 POWERPNT（依程式碼修正，沒有在 Windows 實跑）。
 
-macOS 可再用 Keynote 做選配的目視與播放檢查：`python3 <skill>/scripts/keynote_check.py <簡報.pptx> <新的或空的輸出資料夾>` 用新版 Keynote（Keynote Creator Studio，`com.apple.Keynote`，15 版起）開檔、每頁匯出 PNG、列出每頁的影片數，不存回原檔。它只動這次開的那一份：Keynote 沒在跑時先啟動，等開著的文件清單連兩次一樣（Keynote 可能會重開使用者上次的文件）才記下已開的文件，開檔後只認「之前沒有、名稱又是簡報檔名」的那一份，用它的 id 匯出並不存檔關閉，名稱對不上的新文件一律不碰（Keynote 每次開 PPTX 都轉成一份新文件，同一份已開著也一樣；這時新的那份叫「<名稱>2」，腳本不認、停下來，請先關掉已開的那份再跑，2026-12-21 實測）；匯入警告視窗只關標題是「警告 – <這份文件名>」的那一個，而且是認出文件之後才關；`open` 失敗就立刻停，匯出失敗也會關掉自己開的那份，本來沒在跑的 Keynote 結束時若沒有任何文件就關掉；認文件還要求它沒有存檔位置（`file` 是 missing value，剛匯入的那份；使用者自己存過的同名 `lesson.key` 不算），名稱兩邊都先做 Unicode NFC 正規化；認到之後文件清單要再穩定兩輪才往下，途中多出第二份同名、未存檔的新文件就停；等不到恰好一份就停下，什麼都不動；投影片數也要等於 PPTX 的頁數（從 `ppt/presentation.xml` 讀；匯入警告開著時也讀得到，2026-12-21 實測），任一邊讀不到就不認、等到逾時停下，所以前一次被強制中斷留下、又被 Keynote 重開的同名未存檔文件，頁數不同就不會被認錯。已知限制：同名、未存檔、頁數也相同、又比這次的文件早兩輪以上被重開的舊匯入仍可能被認成這次的，照每輪換新檔名的做法內容一樣，後果是 Keynote 多一份文件開著；查字型的 osascript 失敗時回報「無法確認字型」，不算通過；輸出資料夾要是新的或空的；舊版 Keynote（14 版）會說要用新版而打不開。Keynote 開檔會跳匯入警告：源石黑體會被列成遺失（簡報用 PowerPoint 認的字型名「GenSekiGothic2 TW M／H」，Keynote 實際仍用已安裝的源石黑體顯示），主題字型照上游維持 Calibri＋新細明體（只有空白版位用到，2026-11-27 作者決定），沒裝 Office 字型時也會列進警告，有影片的頁會提示封面可能不同；腳本關掉警告後，改從 Keynote 讀出每個文字框實際用的字型並確認都有安裝，有沒裝的字型、或有文字框讀不到字型，就回報失敗（表格與圖形裡的文字目前沒讀，表格方框靠前面的 `fix_cjk_fonts.py --check`）；第一次要在「系統設定 → 隱私權與安全性」的「自動化」與「輔助使用」允許終端機或 Agent 控制 Keynote。看匯出的動畫頁有沒有封面，並由人實際點播一個動畫頁。這一步不能取代上面的內嵌與字型檢查。
+macOS 可再用 Keynote 做選配的目視與播放檢查：`python3 <skill>/scripts/keynote_check.py <簡報.pptx> <新的或空的輸出資料夾>`（最多等 `--timeout` 預設 600 秒，最少要 25 秒；Agent 的 Bash 工具預設 2 分鐘就會強制結束指令，所以要把工具逾時設得比 `--timeout` 長，或在背景執行；收到 SIGTERM、SIGHUP 或 Ctrl-C 時，腳本會關掉已認定是自己開的那份匯入再結束，還沒認定就什麼都不動） 用新版 Keynote（Keynote Creator Studio，`com.apple.Keynote`，15 版起）開檔、每頁匯出 PNG、列出每頁的影片數，不存回原檔。它只動這次開的那一份：Keynote 沒在跑時先啟動，等開著的文件清單連三次一樣、而且 Keynote 回報在執行後至少 10 秒（Keynote 可能會重開使用者上次的文件；原本就開著時連兩次一樣即可）才記下已開的文件，開檔後只認「之前沒有、名稱又是簡報檔名」的那一份，用它的 id 匯出並不存檔關閉，名稱對不上的新文件一律不碰（Keynote 每次開 PPTX 都轉成一份新文件，同一份已開著也一樣；這時新的那份叫「<名稱>2」，腳本不認、停下來，請先關掉已開的那份再跑，2026-12-21 實測）；匯入警告視窗只關標題是「警告 – <這份文件名>」的那一個，而且是認出文件之後才關；`open` 失敗就立刻停，匯出失敗也會關掉自己開的那份，本來沒在跑的 Keynote 結束時若沒有任何文件就關掉；認文件還要求它沒有存檔位置（`file` 是 missing value，剛匯入的那份；使用者自己存過的同名 `lesson.key` 不算），名稱兩邊都先做 Unicode NFC 正規化；認到之後文件清單要再穩定兩輪才往下，途中多出第二份同名、未存檔的新文件就停；等不到恰好一份就停下，什麼都不動；投影片數也要等於 PPTX 的頁數（從 `ppt/presentation.xml` 讀；匯入警告開著時也讀得到，2026-12-21 實測），任一邊讀不到就不認、等到逾時停下，所以前一次被強制中斷留下、又被 Keynote 重開的同名未存檔文件，頁數不同就不會被認錯。已知限制：同名、未存檔、頁數也相同、在那 10 秒的等待之後才被重開、又比這次的文件早兩輪以上出現的舊匯入仍可能被認成這次的，照每輪換新檔名的做法內容一樣，後果是 Keynote 多一份文件開著；查字型的 osascript 失敗時回報「無法確認字型」，不算通過；輸出資料夾要是新的或空的；舊版 Keynote（14 版）會說要用新版而打不開。Keynote 開檔會跳匯入警告：源石黑體會被列成遺失（簡報用 PowerPoint 認的字型名「GenSekiGothic2 TW M／H」，Keynote 實際仍用已安裝的源石黑體顯示），主題字型照上游維持 Calibri＋新細明體（只有空白版位用到，2026-11-27 作者決定），沒裝 Office 字型時也會列進警告，有影片的頁會提示封面可能不同；腳本關掉警告後，改從 Keynote 讀出每個文字框實際用的字型並確認都有安裝，有沒裝的字型、或有文字框讀不到字型，就回報失敗（表格與圖形裡的文字目前沒讀，表格方框靠前面的 `fix_cjk_fonts.py --check`）；第一次要在「系統設定 → 隱私權與安全性」的「自動化」與「輔助使用」允許終端機或 Agent 控制 Keynote。看匯出的動畫頁有沒有封面，並由人實際點播一個動畫頁。這一步不能取代上面的內嵌與字型檢查。
 
 交付 PPTX、MP4、工作原始檔的絕對路徑，列出動畫頁碼、秒數、封面取哪一格與實際字型；播放電腦也要有同一 family，檔案不隨附字型。交付紀錄另外寫明兩件事：是否用了 fallback 字型（用了就寫實際 family，並說明和影片的源石 B 不同）；是否在 Keynote 或 PowerPoint 實際點播過動畫頁（沒有就寫「未驗證播放」）。旁白需由使用者聽一次確認發音（只交 PPTX 時略過）；有字唸錯時用 code-animation-video 的 `fix_voice.py` 只換那一句，修完照第 5 步整串重跑。Google Slides 匯入可能不保留內嵌影片，若使用者選擇該平台，另提供媒體檔讓其上傳並插入。
 
@@ -387,6 +387,24 @@ PptxGenJS 由簡報專案自己的 package.json 安裝。字型由 helper 唯讀
 - `project_html.py`：srcset 只在「逗號後接空白」處切開、略過 `data:`；image-set 先拿掉 `type(...)` 再找檔名。
 - `check_pptx_media.py`：不給 `--names` 時只收檔名只有英數字、底線、連字號的片段（`.incomplete`、`.partial` 不算）。
 - `thumbs.py`：PowerPoint 匯出逾時的訊息請使用者到工作管理員結束 POWERPNT（依程式碼，Windows 未實跑）。
+
+## 2026-12-21 補做（Arry 指示：不需要 Windows 的剩餘項目）
+
+- `make_silent.py` 在孿生資料夾寫 `.silent-twin.json`（原專案 `index.html`、每個影片格檔與樣式檔的 SHA-256），`cut_clips.py` 拿原專案現況比對，格的時間或內容改了都停；沒有紀錄的舊孿生版也停。
+- `keynote_check.py`：腳本自己啟動 Keynote 時，文件清單要連三輪相同、而且啟動後至少 10 秒才記下已開的文件；已知限制縮小成「10 秒之後才被重開、又早兩輪以上出現的同名同頁數未存檔舊匯入」。
+- `make_silent.py` 被 Ctrl-C 或 SIGTERM 中斷時，暫存資料夾一樣改名 `.incomplete-…`（130／143）。
+- 引用核對的限制：script 在執行時才載入的檔（`fetch()`、`import()`、`.load()`、import map）看不到；這類載入指向最上層被略過的資料夾時印 `WARN`。這種檔請放在 `assets/`。
+- `cut_clips.py` 表格：封面 `last` 印實際取的秒數（片段結尾前 0.1 秒）。
+- SKILL 提醒：`keynote_check.py` 最多等 600 秒，Agent 的 Bash 工具預設 2 分鐘就會強制結束，要給夠長的逾時或在背景執行。
+- 不做：`export_thumbs.ps1` 的 OneDrive／UNC 路徑（`ProviderPath`），要 Windows 才能做與驗。
+
+## 2026-12-21 補做後的再一次審查
+
+- `.silent-twin.json`：改記引用核對走得到的所有本機檔（影片格、樣式、圖、js、字型、影片）；雜湊在複製前從原專案算（index 用一開始讀到、經靜音處理後的內容），複製完核對複本一致才寫，不一致就停並改名 `.incomplete-`；不再寫原專案的絕對路徑。`cut_clips.py` 把「讀不到」和「內容不同」分開報，兩種都停。
+- script 載入的 WARN：另外掃 index 與影片格引用的專案 `.js`，並認得靜態 `import … from`、`import "…"`、`.src =`；掃不到執行時拼出來的路徑與只被別的 script 載入的 script。
+- `make_silent.py`：也處理 SIGHUP（129）；暫存資料夾的建立放進失敗處理範圍；孿生資料夾改好名之後才收到訊號就算完成（結束碼 0，並說明）。
+- `keynote_check.py`：Keynote 自己啟動時的 10 秒改從它回報在執行起算；文件清單到逾時都還在變時，照實說是逾時（不再說成權限問題）；`--timeout` 少於 25 秒直接拒絕；收到 SIGTERM、SIGHUP 或 Ctrl-C 時關掉已認定是自己開的那份再結束，還沒認定就不碰。
+- 測試：子程序先把 SIGINT 設回 Python 預設處理，背景執行（SIGINT 被忽略的環境）也測得到；新增端到端測試（CAV 組專案 → make_silent → 假算圖 → cut_clips → 改圖再剪要停）。
 
 ## 使用者資料保護
 
@@ -646,9 +664,13 @@ cat > "{{SYNC_ROOT}}/skills/soil-motion-deck/scripts/cut_clips.py" <<'AGENT_LAZY
 The timing comes from the index.html of the folder the silent render sits in (the twin made by
 make_silent.py, `<twin>/renders/silent.mp4`). That index.html must really be silent (no audio, no
 captions), the folder must not be an unfinished copy (`.copying-` / `.incomplete-` in its name), and
-its frame times must match --project's: if a frame's start or length changed after the twin was made,
-the run stops (rebuild the twin and render again). Only the times are compared, not what the frames
-draw. A render inside --project itself (the narrated film) and a file marked `.incomplete` are refused.
+its frame times must match --project's, and the files the film is made of must still be what they were
+when the twin was made: make_silent.py notes in the twin's `.silent-twin.json` the SHA-256 of index.html
+(in its silent form: a narration-only change does not count) and of every project file the reference check
+reaches (compositions, stylesheets, images, scripts, fonts, video); a file that differs or cannot be read
+now stops the run (rebuild the twin and render again), each reported as such. Files that scripts load at
+run time are not in the record. A twin without that record is refused too.
+A render inside --project itself (the narrated film) and a file marked `.incomplete` are refused.
 Before anything is cut, the render's length is compared with the twin's #root data-duration (more than
 0.1 s apart stops the run: a short or stale render gives short or empty clips). Clips and posters are
 written as `<name>.partial.mp4/.png`; ffprobe measures each clip's length and frame count, and only
@@ -674,7 +696,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
-from project_html import a_scenes, replace_unprintable, root_duration, silent_markup
+from project_html import TWIN_RECORD, a_scenes, changed_since_twin, replace_unprintable, root_duration, silent_markup
 
 OUTPUT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
@@ -808,11 +830,11 @@ def poster_problem(poster: str, length: float | None = None) -> str | None:
 
 
 def poster_seek(poster: str, length: float) -> tuple[list[str], str]:
-    """FFmpeg seek arguments for the poster frame, and what the table shows for it."""
+    """FFmpeg seek arguments for the poster frame, and the second of the clip it is taken at (for the table)."""
     if poster == "last":
-        return ["-sseof", "-0.1"], "last"
+        return ["-sseof", "-0.1"], f"{max(length - 0.1, 0):.2f}s"   # 0.1 s before the end of the measured clip
     if poster == "first":
-        return ["-ss", "0"], "first"
+        return ["-ss", "0"], "0.00s"
     seconds = min(float(poster), max(length - 0.1, 0))   # the last 0.1 s may hold no frame to grab
     return ["-ss", f"{seconds:.3f}"], f"{seconds:.2f}s"
 
@@ -869,6 +891,16 @@ def main() -> int:
                             for a, b in zip(scenes, twin_scenes) if a != b), "影片格數量不同")
             raise ValueError(f"原專案和孿生版 {twin.name} 的影片格時間不同（{changed}）：原專案在建孿生版之後改過；"
                              "用 make_silent.py --out <新路徑> 重建孿生版、重算靜音版再剪")
+        comparison = changed_since_twin(project, twin)
+        if comparison is None:
+            raise ValueError(f"{twin.name} 裡沒有可用的 {TWIN_RECORD}（建孿生版時記下的內容紀錄，可能是舊版 make_silent.py 建的），"
+                             "分不出影片改過沒有；用 make_silent.py --out <新路徑> 重建孿生版、重算靜音版再剪")
+        unreadable, different = comparison
+        if unreadable or different:
+            listed = lambda files: "、".join(files[:5]) + (" 等" if len(files) > 5 else "")  # noqa: E731
+            parts = ([f"原專案裡讀不到（不見了、雲端還沒下載或沒有權限）：{listed(unreadable)}"] if unreadable else []) \
+                + ([f"原專案在建孿生版 {twin.name} 之後內容改了：{listed(different)}"] if different else [])
+            raise ValueError("；".join(parts) + "；用 make_silent.py --out <新路徑> 重建孿生版、重算靜音版再剪")
         if not scenes:
             raise ValueError("index.html 中找不到動畫格的時間資料")
         mappings = [parse_map(entry, args.poster) for entry in args.map]
@@ -926,7 +958,7 @@ def main() -> int:
                     f"{name}：剪出 {measured.duration:.2f} 秒、{measured.frames} 格"
                     f"{'、有音軌' if measured.has_audio else ''}，應為 {duration:.2f} 秒"
                     + (f"、約 {wanted_frames} 格" if wanted_frames is not None else "") + "（靜音影片可能不完整）")
-            seek, shown = poster_seek(poster, duration)
+            seek, shown = poster_seek(poster, measured.duration if poster == "last" else duration)
             run_ffmpeg([*seek, "-i", str(clip), "-frames:v", "1", "-update", "1", str(poster_file)])
             if not poster_file.is_file() or poster_file.stat().st_size == 0:
                 raise RuntimeError(f"封面輸出失敗：{poster_file}")
@@ -1137,8 +1169,9 @@ which is closed without saving).
 
 Only the document this run opened is touched:
   - When Keynote is not running, the script starts it first and waits until its list of open documents stops
-    changing (two polls in a row the same: Keynote may reopen the person's documents on launch), and only then notes
-    the documents already open.
+    changing (three polls in a row the same AND at least 10 seconds after Keynote reports it is running: it may reopen the
+    person's documents on launch), and only then notes the documents already open. When Keynote was already
+    running, two polls in a row the same are enough.
   - After opening the deck it waits for exactly one document that was not open before, whose name is the deck's
     file name or its name without ".pptx" (Keynote names an imported PPTX after the file; both sides are compared
     in Unicode NFC, since file names on macOS may come decomposed), and that has no file yet (`file of d` is missing
@@ -1150,14 +1183,19 @@ Only the document this run opened is touched:
     sldIdLst); while either count cannot be read, no document is taken and the script stops at the timeout.
     Measured 2026-12-21: the slide count can be read while the import-warnings window is still open.
     Known limit: an unsaved import with the deck's name AND the same slide count, left open by an earlier run that
-    was killed, which Keynote reopens two or more polls before this run's own import shows up, is still taken
-    (exported and closed unsaved); this run's own import then stays open. With a new file name each round (as the
-    skill asks) that old import holds the same content, so the result is one extra document left open.
+    was killed, which Keynote reopens only after that 10-second / three-poll wait and still two or more polls before
+    this run's own import shows up, is still taken (exported and closed unsaved); this run's own import then stays
+    open. With a new file name each round (as the skill asks) that old import holds the same content, so the result
+    is one extra document left open.
   - Every later step names that document by its id; the script never works on "the front document".
   - If the deck cannot be opened (`open` fails) it stops at once instead of waiting.
   - If no single matching document appears, it stops without exporting or closing anything.
   - If the export fails, it still closes the document it opened (without saving).
   - If it started Keynote itself and no document is left open at the end, it quits Keynote again.
+  - On SIGTERM, SIGHUP or Ctrl-C it closes the document it has already confirmed as its own (unsaved) and stops;
+    before that point it touches nothing. Exit 143 / 129 / 130.
+  - --timeout must be at least 25 seconds (the 10-second wait after a launch plus time to import); a wait that
+    runs out is reported as such, not as a permission problem.
 Measured 2026-12-21 (Keynote Creator Studio): opening a PPTX always converts it into a new document, even when the
 same PPTX is already open, so a deck the person has open stays open and unchanged; documents have an `id`. When the
 same PPTX is already open, the new copy is named "<name>2" (then 3 ...): that name is not the deck's, so the script
@@ -1188,6 +1226,7 @@ Exit status: 0 when every slide exported and every font the text uses is install
 """
 import argparse
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -1259,18 +1298,46 @@ return ""''', timeout=30)
     return found
 
 
-def settled_documents(bundle: str, deadline: float) -> list[tuple[str, str, bool]] | None:
-    """The open documents once two polls in a row agree (Keynote may still be reopening documents); None on failure."""
-    previous = None
+LAUNCH_SETTLE_POLLS, LAUNCH_SETTLE_SECONDS = 3, 10
+MINIMUM_TIMEOUT = LAUNCH_SETTLE_SECONDS + 15
+
+
+class SettleTimeout(Exception):
+    """The document list kept changing until the deadline."""
+
+
+class Interrupted(Exception):
+    """SIGTERM or SIGHUP arrived."""
+
+    def __init__(self, signum: int):
+        super().__init__(f"收到結束訊號（{signal.Signals(signum).name}）")
+        self.code = 128 + signum
+
+
+def stop_on_signal(signum, frame):
+    raise Interrupted(signum)
+
+
+OWNED: dict[str, str | None] = {"document": None}   # the document confirmed as this run's, until it is closed
+
+
+def settled_documents(bundle: str, deadline: float, polls: int = 2, seconds: float = 0,
+                      since: float | None = None) -> list[tuple[str, str, bool]] | None:
+    """The open documents once `polls` polls in a row agree and at least `seconds` have passed since `since`
+    (Keynote may still be reopening documents after a launch); None when Keynote cannot be asked; SettleTimeout
+    when the deadline comes first."""
+    since = time.time() if since is None else since
+    history: list[list[tuple[str, str, bool]]] = []
     while time.time() < deadline:
         current = documents(bundle)
         if current is None:
             return None
-        if previous is not None and sorted(current) == sorted(previous):
+        history.append(sorted(current))
+        if len(history) >= polls and all(item == history[-1] for item in history[-polls:]) \
+                and time.time() - since >= seconds:
             return current
-        previous = current
         time.sleep(POLL_SECONDS)
-    return None
+    raise SettleTimeout
 
 
 def deck_candidates(current: list[tuple[str, str, bool]], before: set[str], names: set[str]) -> list[tuple[str, str]]:
@@ -1392,10 +1459,19 @@ def installed_fonts(names: list[str]) -> dict[str, bool] | None:
 def open_and_export(bundle: str, deck: Path, out: Path, deadline: float, timeout: int, launched: bool):
     """Open the deck, find its document, export it and close it. Returns an exit code on failure, or the export's
     osascript result and whether a warnings window was closed."""
-    if launched:
-        while time.time() < deadline and not is_running(bundle):
-            time.sleep(POLL_SECONDS)
-    before_documents = settled_documents(bundle, deadline)
+    try:
+        if launched:
+            while time.time() < deadline and not is_running(bundle):
+                time.sleep(POLL_SECONDS)
+            running_since = time.time()   # the 10 seconds count from when Keynote says it is running
+            before_documents = settled_documents(bundle, deadline, LAUNCH_SETTLE_POLLS, LAUNCH_SETTLE_SECONDS,
+                                                 running_since)
+        else:
+            before_documents = settled_documents(bundle, deadline)
+    except SettleTimeout:
+        print(f"Keynote 的文件清單到 --timeout（{timeout} 秒）都還在變（可能還在重開上次的文件，或逾時設得太短），"
+              "所以沒有開簡報、什麼都沒動；等 Keynote 開好後重跑，或把 --timeout 加長")
+        return 1
     if before_documents is None:
         print("問不到 Keynote 目前開著哪些文件：第一次要在「系統設定 → 隱私權與安全性 → 自動化」允許這個終端機或 Agent"
               " 控制 Keynote，然後重跑（沒問到就不開簡報，免得動到別的文件）")
@@ -1431,6 +1507,7 @@ def open_and_export(bundle: str, deck: Path, out: Path, deadline: float, timeout
                 if close_warnings(bundle, found[1]):
                     warned = True
                 if document_ready(bundle, found[0]):
+                    OWNED["document"] = found[0]
                     break
         time.sleep(POLL_SECONDS)
     else:
@@ -1448,8 +1525,10 @@ def open_and_export(bundle: str, deck: Path, out: Path, deadline: float, timeout
     r = osa(export_script(bundle, document, out, timeout), timeout=timeout + 30)
     if r.returncode:
         close_document(bundle, document)   # the export stopped before its own "close d saving no"
+        OWNED["document"] = None
         print("Keynote 匯出失敗：" + (r.stderr.strip() or "（沒有訊息）"))
         return 1
+    OWNED["document"] = None   # the export script closed it
     warned = close_warnings(bundle, name) or warned   # the warnings window can outlive the closed document
     return r, warned
 
@@ -1460,6 +1539,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("out", type=Path, help="new or empty folder for the slide images")
     ap.add_argument("--timeout", type=int, default=600, help="seconds to wait for Keynote (large decks convert slowly)")
     a = ap.parse_args(argv)
+    if a.timeout < MINIMUM_TIMEOUT:
+        ap.error(f"--timeout 至少要 {MINIMUM_TIMEOUT} 秒：Keynote 沒在跑時要先等 {LAUNCH_SETTLE_SECONDS} 秒讓它開好，"
+                 "還要時間匯入簡報")
     if sys.platform != "darwin":
         print("只給 macOS；其他系統用 PowerPoint 或 LibreOffice 檢查")
         return 1
@@ -1487,9 +1569,20 @@ def main(argv: list[str] | None = None) -> int:
         if started.returncode:
             print(f"開不了 Keynote（open 結束碼 {started.returncode}）")
             return 1
+    OWNED["document"] = None
+    previous = {number: signal.signal(number, stop_on_signal) for number in (signal.SIGTERM, signal.SIGHUP)}
     try:
         result = open_and_export(bundle, deck, out, deadline, a.timeout, launched=not was_running)
+    except (Interrupted, KeyboardInterrupt) as error:
+        mine = OWNED["document"]
+        if mine:
+            close_document(bundle, mine)   # confirmed as this run's import: close it unsaved
+        print(f"中斷了（{error or 'Ctrl-C'}）："
+              + ("已關掉這次開的簡報文件。" if mine else "還沒認定這次開的文件，Keynote 裡什麼都沒動。"))
+        return 130 if isinstance(error, KeyboardInterrupt) else error.code
     finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
         if not was_running:
             quit_if_idle(bundle)   # this run started Keynote: leave it as it was when nothing else is open
     if isinstance(result, int):
@@ -1548,7 +1641,19 @@ The copy goes into a new sibling folder `<twin>.copying-<time>-<random>` (made b
 never collides with another run's) first and only becomes `<twin>` after
 the audio and captions are out and every file index.html and its frames point at is there. When
 something fails, that folder is renamed `<twin>.incomplete-<time>-<random>` and left in place (nothing is
-deleted), so a half copy that still talks is never mistaken for the twin.
+deleted), so a half copy that still talks is never mistaken for the twin. Ctrl-C (exit 130), SIGTERM
+(143) and SIGHUP (129) rename it the same way; a signal that arrives after the twin got its name counts
+as done (exit 0, with a note).
+The twin gets `.silent-twin.json`: the SHA-256 of index.html (in its silent form, so a narration-only change
+does not count) and of every project file the reference check reaches from it (compositions, stylesheets,
+images, scripts, fonts, video ...), taken BEFORE copying; after copying, the twin's files must match those
+fingerprints, or the run stops (the project changed during the copy). cut_clips.py compares the project
+with them later. Only project-relative paths are written. Files that scripts load at run time are not in it.
+Files that scripts load while they run are not followed by the reference check. A WARN line names such a
+path when it points into a folder skipped at the top of the project (the twin will not have it). Scanned:
+inline <script> in index.html and its compositions, and the project .js files they reference, for fetch(),
+import(), `import ... from "x"`, `import "x"`, a loader's .load(), `.src =` and import maps. Not seen: paths
+built at run time (concatenation, ${...}) and scripts loaded only by other scripts.
 Folders such as renders/, review/, capture/ and node_modules/ are skipped only at the top of the
 project; a file the film points at inside one of them is still copied. Files that sit behind a
 symlink are copied as real files, so the twin (a copied project, which HyperFrames treats as not
@@ -1562,13 +1667,15 @@ import argparse
 import os
 import posixpath
 import shutil
+import signal
 import sys
 import tempfile
 import time
 from pathlib import Path
 
-from project_html import (NotAssembledError, a_scenes, clean_reference, css_references, local_references,
-                          project_path, replace_unprintable, silent_markup)
+from project_html import (TWIN_RECORD, NotAssembledError, a_scenes, clean_reference, css_references, dynamic_load_paths,
+                          file_digest, local_references, project_path, replace_unprintable, script_load_paths,
+                          silent_markup, text_digest, write_twin_record)
 
 IGNORED_DIRS = ("renders", "review", "deck", "node_modules", "voice", ".git", "capture")
 EXIT_STOP, EXIT_UNASSEMBLED, EXIT_NO_PROJECT = 2, 3, 4
@@ -1576,6 +1683,50 @@ EXIT_STOP, EXIT_UNASSEMBLED, EXIT_NO_PROJECT = 2, 3, 4
 
 class TwinError(RuntimeError):
     """The twin could not be finished; the message says why and where the unfinished copy is."""
+
+
+class Interrupted(Exception):
+    """SIGTERM or SIGHUP arrived while the twin was being made."""
+
+    def __init__(self, signum: int):
+        super().__init__(f"收到結束訊號（{signal.Signals(signum).name}）")
+        self.code = 128 + signum
+
+
+def stop_on_signal(signum, frame):
+    raise Interrupted(signum)
+
+
+FINISHED: Path | None = None   # set once the twin has its final name; a later interruption counts as done
+
+
+def dynamic_load_warnings(source: Path, twin: Path) -> list[str]:
+    """WARN lines for files that scripts load while they run (inline scripts of index.html and its compositions,
+    and the project .js files they reference) when the path points into a folder skipped at the top of the
+    project and so is missing from the twin."""
+    warnings = []
+    targets = [target for _, target in walk_references(twin)]
+    pages = ["index.html"] + [target for target in targets if target.lower().endswith((".html", ".htm"))]
+    scripts = [target for target in targets if target.lower().endswith((".js", ".mjs"))]
+    for relative in dict.fromkeys(pages + scripts):
+        try:
+            text = (twin / relative).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        if relative in scripts:
+            # a module's own imports are relative to the module; fetch() and friends to the page (project root)
+            folder = posixpath.dirname(relative)
+            paths = script_load_paths(text)
+            paths += [project_path(posixpath.join(folder, path)) for path in paths if folder]
+        else:
+            paths = dynamic_load_paths(text)
+        for path in dict.fromkeys(paths):
+            top = path.split("/", 1)[0]
+            if top in IGNORED_DIRS and (source / top).is_dir() and not (twin / path).exists():
+                warnings.append(f"WARN {relative}：script 在執行時載入 {path}（fetch、import、.load()、.src = 或 import map），"
+                                f"引用核對看不到這種載入；{top}/ 在專案最上層被略過，孿生版裡沒有這個檔。"
+                                "請把它放進 assets/ 並改引用，或確認靜音版用不到它")
+    return warnings
 
 
 def top_level_ignore(source: Path):
@@ -1604,12 +1755,13 @@ def copy_failures(error: shutil.Error) -> str:
             + "\n".join(lines))
 
 
-def references_of(root: Path, relative: str) -> list[str]:
-    """Project-relative files one HTML or CSS file of the project points at."""
-    try:
-        text = (root / relative).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return []
+def references_of(root: Path, relative: str, text: str | None = None) -> list[str]:
+    """Project-relative files one HTML or CSS file of the project points at (`text`: its content, if given)."""
+    if text is None:
+        try:
+            text = (root / relative).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return []
     if relative.lower().endswith(".css"):
         # url() in a stylesheet is relative to the stylesheet itself
         folder = posixpath.dirname(relative)
@@ -1618,15 +1770,16 @@ def references_of(root: Path, relative: str) -> list[str]:
     return local_references(text)
 
 
-def walk_references(root: Path) -> list[tuple[str, str]]:
-    """(file that points, file it points at) for index.html, every composition it mounts and their CSS."""
+def walk_references(root: Path, index_text: str | None = None) -> list[tuple[str, str]]:
+    """(file that points, file it points at) for index.html (or `index_text` in its place), every composition
+    it mounts and their CSS."""
     found, queue, seen = [], ["index.html"], set()
     while queue:
         relative = queue.pop(0)
         if relative in seen:
             continue
         seen.add(relative)
-        for target in references_of(root, relative):
+        for target in references_of(root, relative, index_text if relative == "index.html" else None):
             if target in ("", ".") or target.startswith("../"):
                 continue   # outside the project: hf_cli.py reports that at render time (exit 3)
             found.append((relative, target))
@@ -1656,6 +1809,16 @@ def complete_references(source: Path, twin: Path) -> list[str]:
     return list(dict.fromkeys(missing))
 
 
+def copied_digest(twin: Path, relative: str) -> str | None:
+    """Fingerprint of a file in the twin, the way the record has it (index.html as text, the rest as bytes)."""
+    if relative == "index.html":
+        try:
+            return text_digest((twin / relative).read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            return None
+    return file_digest(twin / relative)
+
+
 def build_twin(source: Path, destination: Path) -> tuple[int, int]:
     source = source.resolve()
     destination = destination.resolve()
@@ -1666,13 +1829,22 @@ def build_twin(source: Path, destination: Path) -> tuple[int, int]:
     if destination.exists():
         raise FileExistsError(f"目的地已存在，為避免覆寫而停止：{destination}")
 
+    global FINISHED
+    FINISHED = None
     page = (source / "index.html").read_text(encoding="utf-8")
     a_scenes(page)
     page, audio_count, caption_count = silent_markup(page)
+    # Fingerprints come from the project as it is now, before anything is copied; the twin must match them.
+    uses = sorted({target for _, target in walk_references(source, index_text=page) if (source / target).is_file()})
+    digests = {"index.html": text_digest(page), **{relative: file_digest(source / relative) for relative in uses}}
+    unreadable = [relative for relative, digest in digests.items() if digest is None]
+    if unreadable:
+        raise ValueError("讀不到這些檔（雲端硬碟還沒下載到這台電腦，或沒有權限）：" + "、".join(unreadable))
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    # Only the folder this run created is ever renamed below; another run's .copying- folder is left alone.
-    staging = Path(tempfile.mkdtemp(prefix=f"{destination.name}.copying-{stamp}-", dir=destination.parent))
+    staging = None
     try:
+        # Only the folder this run created is ever renamed below; another run's .copying- folder is left alone.
+        staging = Path(tempfile.mkdtemp(prefix=f"{destination.name}.copying-{stamp}-", dir=destination.parent))
         try:
             shutil.copytree(source, staging, ignore=top_level_ignore(source), dirs_exist_ok=True)
         except shutil.Error as error:
@@ -1681,13 +1853,27 @@ def build_twin(source: Path, destination: Path) -> tuple[int, int]:
         missing = complete_references(source, staging)
         if missing:
             raise TwinError("index.html 或影片格引用的檔不在靜音專案裡：\n" + "\n".join(missing))
+        for line in dynamic_load_warnings(source, staging):
+            print(line, file=sys.stderr)
+        moved = [relative for relative, digest in digests.items() if copied_digest(staging, relative) != digest]
+        if moved:
+            raise TwinError("複製途中原專案的這些檔變了（或複本讀不到），複本和紀錄對不上：" + "、".join(moved)
+                            + "；等專案不再變動後重跑")
+        write_twin_record(staging, digests)
         if destination.exists():
             raise FileExistsError(f"目的地在複製途中出現，為避免覆寫而停止：{destination}")
         staging.rename(destination)
-    except (OSError, ValueError, TwinError) as error:
-        if staging.exists():
+        FINISHED = destination
+    except (OSError, ValueError, TwinError, KeyboardInterrupt, Interrupted) as error:
+        if staging is not None and not staging.exists() and (destination / TWIN_RECORD).is_file():
+            FINISHED = destination   # the rename went through just before the signal: the twin is complete
+        if staging is not None and staging.exists():
             unfinished = staging.with_name(staging.name.replace(".copying-", ".incomplete-", 1))
             staging.rename(unfinished)
+            if isinstance(error, (KeyboardInterrupt, Interrupted)):
+                print(f"中斷了：沒做完的複本留在 {unfinished}（沒有刪除；確認後可自行移到垃圾桶），原專案沒有被改動。",
+                      file=sys.stderr)
+                raise
             raise TwinError(f"{error}\n沒做完的複本留在 {unfinished}（沒有刪除；確認後可自行移到垃圾桶），"
                             "原專案沒有被改動。") from error
         raise
@@ -1714,7 +1900,22 @@ def main() -> int:
             print(f"RESULT mode=A scenes={len(scenes)} ready=yes")
             return 0
         destination = Path(args.out).expanduser().resolve() if args.out else source.with_name(source.name + "-silent")
-        audio_count, caption_count = build_twin(source, destination)
+        previous = {number: signal.signal(number, stop_on_signal) for number in (signal.SIGTERM, signal.SIGHUP)}
+        try:
+            audio_count, caption_count = build_twin(source, destination)
+            print(f"靜音專案：{destination}")
+            print(f"移除音軌 {audio_count} 組、字幕區塊 {caption_count} 個")
+            if caption_count == 0:
+                print("提示：找不到字幕區塊；若影片原本沒有字幕可忽略。")
+        finally:
+            for number, handler in previous.items():
+                signal.signal(number, handler)
+        return 0
+    except (KeyboardInterrupt, Interrupted) as error:
+        if FINISHED is not None:
+            print(f"靜音專案已建好：{FINISHED}（建好之後才收到中斷訊號；靜音專案是完整的）")
+            return 0
+        return 130 if isinstance(error, KeyboardInterrupt) else error.code
     except NotAssembledError as error:
         print("RESULT mode=unassembled ready=no")
         print(error, file=sys.stderr)
@@ -1725,11 +1926,6 @@ def main() -> int:
     except (OSError, ValueError, TwinError) as error:
         print(error, file=sys.stderr)
         return EXIT_STOP
-    print(f"靜音專案：{destination}")
-    print(f"移除音軌 {audio_count} 組、字幕區塊 {caption_count} 個")
-    if caption_count == 0:
-        print("提示：找不到字幕區塊；若影片原本沒有字幕可忽略。")
-    return 0
 
 
 if __name__ == "__main__":
@@ -1996,6 +2192,112 @@ def local_references(page: str) -> list[str]:
     parser.feed(page)
     parser.close()
     return list(dict.fromkeys(ref for ref in map(clean_reference, parser.found) if ref))
+
+
+# ---- what a twin was made from (make_silent.py writes it, cut_clips.py checks it) ----
+TWIN_RECORD = ".silent-twin.json"
+
+
+def text_digest(text: str) -> str:
+    import hashlib
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def file_digest(path) -> str | None:
+    """SHA-256 of a file, or None when it cannot be read."""
+    import hashlib
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def silent_index_digest(page: str) -> str:
+    """The index.html fingerprint: of its silent version, so a change to the narration or captions alone does
+    not make a twin stale (the twin has neither)."""
+    return text_digest(silent_markup(page)[0])
+
+
+def write_twin_record(twin, digests: dict[str, str]) -> None:
+    """Write the fingerprints (project-relative path -> SHA-256) into the twin. Only relative paths: the record
+    says nothing about where the project lives."""
+    import json
+    record = {"made_by": "soil-motion-deck make_silent.py", "files": digests}
+    (twin / TWIN_RECORD).write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def changed_since_twin(project, twin) -> tuple[list[str], list[str]] | None:
+    """(unreadable, different): files of `project` that cannot be read now, and files whose content differs from
+    when `twin` was made (index.html compared in its silent form). None when the twin has no usable record."""
+    import json
+    try:
+        record = json.loads((twin / TWIN_RECORD).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    files = record.get("files") if isinstance(record, dict) else None
+    if not isinstance(files, dict) or "index.html" not in files:
+        return None
+    unreadable, different = [], []
+    for relative, digest in files.items():
+        if relative == "index.html":
+            try:
+                now = silent_index_digest((project / relative).read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, ValueError):
+                now = None
+        else:
+            now = file_digest(project / relative)
+        if now is None:
+            unreadable.append(relative)
+        elif now != digest:
+            different.append(relative)
+    return unreadable, different
+
+
+class _Scripts(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.texts: list[tuple[str, str]] = []   # (type attribute, inline text)
+        self.current = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "script":
+            self.current = [dict(attrs).get("type") or "", ""]
+
+    def handle_data(self, data):
+        if self.current is not None:
+            self.current[1] += data
+
+    def handle_endtag(self, tag):
+        if tag == "script" and self.current is not None:
+            self.texts.append(tuple(self.current))
+            self.current = None
+
+
+# Ways a script loads a file while it runs; the reference check (HTML attributes, CSS) cannot see them.
+RUN_TIME_LOAD = re.compile(r"""fetch\(|\bimport\s*\(|\.load\(|\bimport\s[^;]*?\bfrom\s*['"`]|\bimport\s*['"`]|\.src\s*=""")
+STRING_LITERAL = re.compile(r"""(['"`])([^'"`\s]+?)\1""")
+
+
+def script_load_paths(text: str, importmap: bool = False) -> list[str]:
+    """Relative paths (with a folder) written as string literals in script text that loads files while it runs:
+    fetch(), import(), static `import ... from "x"` and `import "x"`, a loader's .load(), `.src =`, or an import
+    map. Paths built at run time (concatenation, ${...}) cannot be seen."""
+    if not importmap and not RUN_TIME_LOAD.search(text):
+        return []
+    found = [ref for ref in (clean_reference(match.group(2)) for match in STRING_LITERAL.finditer(text))
+             if ref and "/" in ref]
+    return list(dict.fromkeys(found))
+
+
+def dynamic_load_paths(page: str) -> list[str]:
+    """script_load_paths() for every inline <script> of an HTML page (import maps included)."""
+    parser = _Scripts()
+    parser.feed(page)
+    parser.close()
+    found = []
+    for kind, text in parser.texts:
+        found += script_load_paths(text, importmap=kind.lower() == "importmap")
+    return list(dict.fromkeys(found))
 AGENT_LAZYPACK_SOIL_MOTION_DECK_SCRIPTS_PROJECT_HTML_PY_59E9D303D0
 
 # soil-motion-deck/scripts/thumbs.py
@@ -2864,7 +3166,8 @@ for argv in (["captions"], ["assemble"], ["transitions", "inject"]):
         if eb.main(argv + ["--project", str(p)]):
             sys.exit(f"explainer_build {argv} failed")
 '''
-from project_html import NotAssembledError, a_scenes, local_references, silent_markup
+from project_html import (TWIN_RECORD, NotAssembledError, a_scenes, dynamic_load_paths, local_references,
+                          silent_index_digest, silent_markup, write_twin_record)
 from thumbs import export_with_libreoffice, export_with_powerpoint, render_environment, sheet_python, slide_images
 
 FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
@@ -2900,11 +3203,24 @@ def write_project(folder: Path, page: str = PROJECT) -> Path:
     return folder
 
 
-def silent_render_path(folder: Path, page: str) -> Path:
-    """A twin folder next to the film, holding the same index.html, and the path its silent render would have."""
+# Runs cut_clips.py with SIGINT handled by Python even when the test itself was started with SIGINT ignored
+# (a background job in a non-interactive shell), so Ctrl-C can be tested there too.
+CUT_WITH_PYTHON_SIGINT = ("import runpy, signal, sys\n"
+                          "signal.signal(signal.SIGINT, signal.default_int_handler)\n"
+                          f"sys.argv = [{str(SCRIPTS / 'cut_clips.py')!r}, *sys.argv[1:]]\n"
+                          f"sys.path.insert(0, {str(SCRIPTS)!r})\n"
+                          f"runpy.run_path({str(SCRIPTS / 'cut_clips.py')!r}, run_name='__main__')\n")
+
+
+def silent_render_path(folder: Path, page: str, project: Path | None = None) -> Path:
+    """A twin folder next to the film, holding the same index.html, and the path its silent render would have.
+    Like make_silent.py, it notes what the film (`project`, default <folder>/film when it exists) was made of."""
     twin = folder / "film-silent"
     (twin / "renders").mkdir(parents=True, exist_ok=True)
     (twin / "index.html").write_text(page, encoding="utf-8")
+    project = project or folder / "film"
+    if (project / "index.html").is_file():
+        write_twin_record(twin, {"index.html": silent_index_digest((project / "index.html").read_text(encoding="utf-8"))})
     return twin / "renders" / "silent.mp4"
 
 
@@ -3235,6 +3551,8 @@ class MarkupAndClipTests(unittest.TestCase):
             self.assertIn("5.00s", result.stdout)
             self.assertIn("4.50s", result.stdout)
             self.assertIn("4.20s", result.stdout)   # the poster second actually used
+            self.assertIn("4.90s", result.stdout)   # "last" is shown as the second it is taken at, not as "last"
+            self.assertNotIn("  last", result.stdout)
 
     @unittest.skipUnless(FFMPEG, "ffmpeg / ffprobe are not on PATH")
     def test_poster_beyond_the_clip_is_refused_before_cutting(self):
@@ -3429,6 +3747,249 @@ class MarkupAndClipTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "POWERPNT"):
                 export_with_powerpoint(Path("/tmp/lesson.pptx"), Path("/tmp/thumbs"), 960)
 
+    # ---- the twin's record of what the film was made of ----
+    def content_case(self, folder: Path) -> tuple[Path, Path]:
+        project = folder / "film"
+        frames = project / "compositions" / "frames"
+        frames.mkdir(parents=True)
+        (project / "index.html").write_text(self.CUT_PAGE, encoding="utf-8")
+        (frames / "01-a.html").write_text('<template><link href="assets/look.css"><p>一</p><img src="assets/pic.png">'
+                                          '</template>', encoding="utf-8")
+        (frames / "02-b.html").write_text("<template><p>二</p></template>", encoding="utf-8")
+        (project / "assets").mkdir()
+        (project / "assets" / "look.css").write_text("p { color: red }", encoding="utf-8")
+        (project / "assets" / "pic.png").write_bytes(b"picture one")
+        twin = folder / "film-silent"
+        build_twin(project, twin)
+        (twin / "renders").mkdir()
+        video = twin / "renders" / "silent.mp4"
+        video.write_bytes(b"render")
+        return project, video
+
+    def test_twin_records_index_frames_and_stylesheets(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            _, video = self.content_case(Path(temporary))
+            import json
+            record = json.loads((video.parents[1] / TWIN_RECORD).read_text(encoding="utf-8"))
+            self.assertEqual(sorted(record["files"]), ["assets/look.css", "assets/pic.png", "compositions/frames/01-a.html",
+                                                       "compositions/frames/02-b.html", "index.html"])
+            self.assertNotIn("source", record)                  # no absolute path of the project in the twin
+            self.assertNotIn(temporary, json.dumps(record))
+
+    @unittest.skipUnless(FFMPEG, "ffmpeg / ffprobe are not on PATH")
+    def test_changed_frame_content_after_the_twin_stops_the_cut(self):
+        for changed in ("compositions/frames/02-b.html", "assets/look.css", "assets/pic.png"):
+            with self.subTest(changed=changed), tempfile.TemporaryDirectory() as temporary:
+                project, video = self.content_case(Path(temporary))
+                (project / changed).write_text((project / changed).read_text(encoding="utf-8") + " ",
+                                               encoding="utf-8")   # same times, other content
+                out = Path(temporary) / "media"
+                result = run_script("cut_clips.py", "--project", project, "--video", video, "--map", "p01=01-a",
+                                    "--out", out)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn(changed, result.stderr)
+                self.assertIn("重建孿生版", result.stderr)
+                self.assertFalse(out.exists())
+
+    @unittest.skipUnless(FFMPEG, "ffmpeg / ffprobe are not on PATH")
+    def test_twin_without_a_record_is_refused(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project, video = self.content_case(Path(temporary))
+            (video.parents[1] / TWIN_RECORD).rename(video.parents[1] / "record-moved.json")
+            result = run_script("cut_clips.py", "--project", project, "--video", video, "--map", "p01=01-a",
+                                "--out", Path(temporary) / "media")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn(TWIN_RECORD, result.stderr)
+
+    @unittest.skipUnless(FFMPEG, "ffmpeg / ffprobe are not on PATH")
+    def test_unreadable_and_changed_files_are_reported_apart(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project, video = self.content_case(Path(temporary))
+            (project / "assets" / "pic.png").rename(project / "assets" / "pic-moved.png")   # cannot be read now
+            (project / "assets" / "look.css").write_text("p { color: blue }", encoding="utf-8")
+            result = run_script("cut_clips.py", "--project", project, "--video", video, "--map", "p01=01-a",
+                                "--out", Path(temporary) / "media")
+            self.assertEqual(result.returncode, 2)
+            unreadable, _, different = result.stderr.partition("內容改了")
+            self.assertIn("讀不到", unreadable)
+            self.assertIn("assets/pic.png", unreadable)
+            self.assertIn("assets/look.css", different)
+            self.assertNotIn("assets/pic.png", different)
+
+    @unittest.skipUnless(FFMPEG, "ffmpeg / ffprobe are not on PATH")
+    def test_narration_only_change_does_not_make_the_twin_stale(self):
+        talking = self.CUT_PAGE.replace('</div></div>', '</div><audio src="assets/voice/01.wav"></audio>'
+                                        '<div id="el-captions" data-composition-src="compositions/captions.html">'
+                                        '</div></div>')
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            project = folder / "film"
+            (project / "compositions" / "frames").mkdir(parents=True)
+            (project / "assets" / "voice").mkdir(parents=True)
+            (project / "assets" / "voice" / "01.wav").write_bytes(b"RIFF")
+            (project / "index.html").write_text(talking, encoding="utf-8")
+            for frame in ("01-a", "02-b"):
+                (project / "compositions" / "frames" / f"{frame}.html").write_text("<template></template>")
+            twin = folder / "film-silent"
+            build_twin(project, twin)
+            (twin / "renders").mkdir()
+            video = twin / "renders" / "silent.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-n", "-f", "lavfi", "-i", "color=c=blue:s=320x180:r=30:d=10",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", str(video)], check=True)
+            # a new narration take: only the audio element of index.html changes
+            (project / "index.html").write_text(talking.replace("01.wav", "01-take2.wav"), encoding="utf-8")
+            result = run_script("cut_clips.py", "--project", project, "--video", video, "--map", "p01=01-a",
+                                "--out", folder / "media")
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_project_changing_during_the_copy_is_caught(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            project = folder / "film"
+            frames = project / "compositions" / "frames"
+            frames.mkdir(parents=True)
+            (project / "index.html").write_text(self.CUT_PAGE, encoding="utf-8")
+            for frame in ("01-a", "02-b"):
+                (frames / f"{frame}.html").write_text("<template>old</template>", encoding="utf-8")
+            original = make_silent.shutil.copytree
+
+            def edit_then_copy(*args, **kwargs):   # the frame changes after it was fingerprinted, before the copy
+                (frames / "02-b.html").write_text("<template>new</template>", encoding="utf-8")
+                return original(*args, **kwargs)
+
+            with patch.object(make_silent.shutil, "copytree", edit_then_copy):
+                with self.assertRaisesRegex(TwinError, "compositions/frames/02-b.html"):
+                    build_twin(project, folder / "film-silent")
+            self.assertFalse((folder / "film-silent").exists())
+            self.assertEqual(len(list(folder.glob("film-silent.incomplete-*"))), 1)
+
+    def test_signal_after_the_twin_is_named_counts_as_done(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = write_project(Path(temporary) / "film")
+            destination = Path(temporary) / "film-silent"
+            real_rename = Path.rename
+
+            def rename_then_interrupt(self, target):
+                result = real_rename(self, target)
+                if Path(target).resolve() == destination.resolve():   # the twin just got its final name
+                    raise KeyboardInterrupt
+                return result
+
+            argv = ["make_silent.py", "--project", str(source)]
+            with patch.object(Path, "rename", rename_then_interrupt), patch.object(sys, "argv", argv), \
+                    patch("sys.stdout", new_callable=io.StringIO) as printed, \
+                    patch("sys.stderr", new_callable=io.StringIO):
+                self.assertEqual(make_silent.main(), 0)
+            self.assertIn("已建好", printed.getvalue())
+            self.assertTrue((destination / TWIN_RECORD).is_file())
+            self.assertFalse(list(Path(temporary).glob("film-silent.incomplete-*")))
+
+    @unittest.skipUnless(CAV_BUILD.is_file() and FFMPEG, "needs code-animation-video and ffmpeg")
+    def test_end_to_end_twin_render_cut_and_a_changed_picture(self):
+        # explainer_build.py project -> make_silent.py -> a stand-in silent render (ffmpeg) -> cut_clips.py
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            project = folder / "film"
+            built = subprocess.run([sys.executable, "-c", CAV_PROJECT, str(CAV / "scripts"), str(project)],
+                                   capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+            self.assertEqual(built.returncode, 0, built.stderr)
+            frame = project / "compositions" / "frames" / "02-why.html"
+            frame.write_text(frame.read_text(encoding="utf-8").replace(
+                "</template>", '<img src="assets/diagram.png"></template>'), encoding="utf-8")
+            (project / "assets" / "diagram.png").write_bytes(b"diagram one")
+            twin = run_script("make_silent.py", "--project", project)
+            self.assertEqual(twin.returncode, 0, twin.stderr)
+            video = folder / "film-silent" / "renders" / "silent.mp4"
+            video.parent.mkdir()
+            subprocess.run(["ffmpeg", "-v", "error", "-n", "-f", "lavfi", "-i", "color=c=blue:s=320x180:r=30:d=16",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", str(video)], check=True)
+            cut = run_script("cut_clips.py", "--project", project, "--video", video,
+                             "--map", "p02=01-hook", "p03=02-why@1.0", "p05=03-end", "--out", folder / "media")
+            self.assertEqual(cut.returncode, 0, cut.stderr)
+            self.assertEqual(sorted(path.name for path in (folder / "media").iterdir()),
+                             ["p02.mp4", "p02.png", "p03.mp4", "p03.png", "p05.mp4", "p05.png"])
+            (project / "assets" / "diagram.png").write_bytes(b"diagram two")
+            again = run_script("cut_clips.py", "--project", project, "--video", video, "--map", "p03=02-why",
+                               "--out", folder / "media-2")
+            self.assertEqual(again.returncode, 2)
+            self.assertIn("assets/diagram.png", again.stderr)
+
+    # ---- make_silent: run-time loads and interruptions ----
+    def test_dynamic_load_into_a_skipped_folder_warns(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = write_project(Path(temporary) / "film")
+            (source / "capture").mkdir()
+            (source / "capture" / "tex.png").write_bytes(b"x")
+            (source / "assets").mkdir()
+            (source / "assets" / "data.json").write_text("{}")
+            (source / "compositions/frames/first.html").write_text(
+                '<template><script>new THREE.TextureLoader().load("capture/tex.png");'
+                'fetch("assets/data.json")</script></template>', encoding="utf-8")
+            self.assertEqual(dynamic_load_paths((source / "compositions/frames/first.html").read_text()),
+                             ["capture/tex.png", "assets/data.json"])
+            result = run_script("make_silent.py", "--project", source)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("WARN compositions/frames/first.html", result.stderr)
+            self.assertIn("capture/tex.png", result.stderr)
+            self.assertNotIn("assets/data.json", result.stderr)   # inside assets/: copied, nothing to warn about
+
+    def test_scripts_in_js_files_and_static_imports_are_scanned(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = write_project(Path(temporary) / "film")
+            (source / "capture").mkdir()
+            (source / "assets").mkdir()
+            (source / "assets" / "app.js").write_text(
+                'import { scene } from "capture/scene.js";\nconst img = new Image(); img.src = "capture/photo.png";\n',
+                encoding="utf-8")
+            (source / "compositions/frames/first.html").write_text(
+                '<template><script src="assets/app.js"></script><script type="module">import "capture/side.js";'
+                '</script></template>', encoding="utf-8")
+            result = run_script("make_silent.py", "--project", source)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for path in ("capture/scene.js", "capture/photo.png", "capture/side.js"):
+                self.assertIn(path, result.stderr)
+            self.assertIn("WARN assets/app.js", result.stderr)
+
+    @unittest.skipUnless(hasattr(os, "killpg"), "needs process groups")
+    def test_interrupted_twin_copy_is_renamed_incomplete(self):
+        # The copy is slowed down (0.3 s a file) so the signal arrives mid-copy; the signal itself is real.
+        slow = ("import shutil, signal, sys, time, types\n"
+                "signal.signal(signal.SIGINT, signal.default_int_handler)   # even when started with SIGINT ignored\n"
+                f"sys.path.insert(0, {str(SCRIPTS)!r})\n"
+                "import make_silent\n"
+                "def copy(source, target, **kwargs):\n"
+                "    time.sleep(0.3)\n"
+                "    return shutil.copy2(source, target, **kwargs)\n"
+                "slowed = types.ModuleType('shutil')\n"
+                "slowed.__dict__.update(shutil.__dict__)\n"
+                "slowed.copytree = lambda *args, **kwargs: shutil.copytree(*args, copy_function=copy, **kwargs)\n"
+                "make_silent.shutil = slowed\n"
+                "sys.argv = ['make_silent.py', '--project', sys.argv[1]]\n"
+                "raise SystemExit(make_silent.main())\n")
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            source = write_project(folder / "film")
+            (source / "assets").mkdir()
+            for number in range(40):
+                (source / "assets" / f"f{number:02d}.png").write_bytes(b"x")
+            for name, code in (("SIGTERM", 143), ("SIGINT", 130), ("SIGHUP", 129)):
+                with self.subTest(signal=name):
+                    process = subprocess.Popen([sys.executable, "-c", slow, str(source)], start_new_session=True,
+                                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                               env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+                    deadline = time.time() + 30
+                    while not list(folder.glob("film-silent.copying-*")) and time.time() < deadline:
+                        time.sleep(0.05)
+                    time.sleep(0.6)
+                    self.assertIsNone(process.poll(), "the copy finished before it could be interrupted")
+                    os.killpg(process.pid, getattr(signal, name))
+                    _, errors = process.communicate(timeout=30)
+                    self.assertEqual(process.returncode, code, errors)
+                    self.assertFalse(list(folder.glob("film-silent.copying-*")))
+                    self.assertFalse((folder / "film-silent").exists())
+                    self.assertIn("中斷了", errors)
+            self.assertEqual(len(list(folder.glob("film-silent.incomplete-*"))), 3)
+
     @unittest.skipUnless(FFMPEG and hasattr(os, "killpg"), "needs ffmpeg, ffprobe and process groups")
     def test_interrupted_cut_leaves_only_incomplete_files(self):
         page = ('<div id="root" data-composition-id="main" data-start="0" data-duration="40">'
@@ -3446,7 +4007,7 @@ class MarkupAndClipTests(unittest.TestCase):
                 with self.subTest(signal=name):
                     out = folder / f"media-{name}"
                     process = subprocess.Popen(
-                        [sys.executable, str(SCRIPTS / "cut_clips.py"), "--project", str(project), "--video", str(video),
+                        [sys.executable, "-c", CUT_WITH_PYTHON_SIGINT, "--project", str(project), "--video", str(video),
                          "--map", "p01=01-a", "p02=02-b", "--out", str(out)], start_new_session=True,
                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                         env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
@@ -3539,6 +4100,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-motion-deck/tests/test_keynote_check.py" <<'AGE
 """keynote_check.py must only ever touch the Keynote document it opened itself (Keynote is faked here)."""
 import io
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -3740,13 +4302,124 @@ class KeynoteCheckTests(unittest.TestCase):
 
     def test_unsaved_same_name_leftover_with_other_slide_count_is_not_taken(self):
         # The edge left after the second review: an unsaved "lesson" from an earlier, killed run, reopened by Keynote
-        # after the deck was opened and two or more polls before the deck's own document. Its slide count (5) is not
+        # only after the launch wait and two or more polls before the deck's own document. Its slide count (5) is not
         # the PPTX's (3), so it is never taken; when the deck's document then appears, two same-named documents
         # are open and the script stops without touching either.
-        fake = FakeKeynote(running=False, restore=[("OLD-DOC", "lesson", False, 5)], restore_after=3, deck_after=5)
+        fake = FakeKeynote(running=False, restore=[("OLD-DOC", "lesson", False, 5)], restore_after=8, deck_after=6)
         self.assertEqual(run_check(fake, self.deck, self.out), 1, fake.printed)
         self.assertFalse(fake.sent("export d") or fake.sent("close document id") or fake.sent("System Events"))
         self.assertIn(("OLD-DOC", "lesson", False, 5), fake.docs)
+
+    def test_import_reopened_during_the_launch_wait_is_not_taken(self):
+        # The final review's case: Keynote was not running and reopens an unsaved "lesson" with the same slide count
+        # a few polls after the launch; the real import shows up later. The longer wait after a launch (three equal
+        # polls and at least 10 seconds) counts the reopened one as already open, so the deck's own import is taken.
+        fake = FakeKeynote(running=False, restore=[("OLD-DOC", "lesson", False)], restore_after=3, deck_after=8)
+        self.assertEqual(run_check(fake, self.deck, self.out, timeout="200"), 0, fake.printed)
+        self.assertEqual(self.exported_ids(fake), ["NEW-DOC"])
+        self.assertIn(("OLD-DOC", "lesson", False), fake.docs)
+
+    def test_launch_wait_needs_three_equal_polls_and_ten_seconds(self):
+        clock = {"now": 0.0}
+        polls = {"count": 0}
+
+        def documents(bundle):
+            polls["count"] += 1
+            return []
+
+        def sleep(seconds):
+            clock["now"] += seconds
+
+        with mock.patch.object(keynote_check, "documents", documents), \
+                mock.patch.object(keynote_check.time, "time", lambda: clock["now"]), \
+                mock.patch.object(keynote_check.time, "sleep", sleep):
+            self.assertEqual(keynote_check.settled_documents(keynote_check.NEW, 100, 3, 10, since=0), [])
+            self.assertGreaterEqual(clock["now"], 10)
+            self.assertEqual(polls["count"], 6)        # polls at 0, 2, 4, 6, 8, 10 s
+            clock["now"], polls["count"] = 0.0, 0
+            self.assertEqual(keynote_check.settled_documents(keynote_check.NEW, 100), [])
+            self.assertEqual(polls["count"], 2)        # Keynote was already running: two equal polls are enough
+
+    def test_short_timeout_is_refused(self):
+        fake = FakeKeynote()
+        with self.assertRaises(SystemExit) as stopped, mock.patch("sys.stderr", new_callable=io.StringIO) as errors:
+            run_check(fake, self.deck, self.out, timeout="20")
+        self.assertEqual(stopped.exception.code, 2)
+        self.assertIn(str(keynote_check.MINIMUM_TIMEOUT), errors.getvalue())
+        self.assertEqual(fake.scripts, [])
+
+    def test_document_list_that_keeps_changing_is_reported_as_a_timeout(self):
+        fake = FakeKeynote(running=False)
+        original = fake.osa
+        counter = {"n": 0}
+
+        def osa(script, timeout=120):
+            if "repeat with d in documents" in script:   # Keynote keeps reopening documents: never settles
+                counter["n"] += 1
+                fake.docs.append((f"R{counter['n']}", f"restored {counter['n']}", True))
+            return original(script, timeout)
+
+        fake.osa = osa
+        self.assertEqual(run_check(fake, self.deck, self.out, timeout="40"), 1)
+        self.assertIn("還在變", fake.printed)
+        self.assertNotIn("自動化", fake.printed)
+        self.assertFalse(fake.deck_opened)
+
+    def test_launch_wait_counts_from_when_keynote_reports_running(self):
+        clock = {"now": 0.0}
+        answers = iter([False, False, False, True])
+        seen = {}
+
+        def is_running(bundle):
+            running = next(answers, True)
+            if running and "at" not in seen:
+                seen["at"] = clock["now"]
+            return running
+
+        def settled(bundle, deadline, polls=2, seconds=0, since=None):
+            seen["since"], seen["polls"], seen["seconds"] = since, polls, seconds
+            return None
+
+        def sleep(seconds):
+            clock["now"] += seconds
+
+        with mock.patch.object(keynote_check, "is_running", is_running), \
+                mock.patch.object(keynote_check, "settled_documents", settled), \
+                mock.patch.object(keynote_check.time, "time", lambda: clock["now"]), \
+                mock.patch.object(keynote_check.time, "sleep", sleep), redirect_stdout(io.StringIO()):
+            self.assertEqual(keynote_check.open_and_export(keynote_check.NEW, self.deck, self.out, 100, 100,
+                                                           launched=True), 1)
+        self.assertEqual(seen["since"], seen["at"])
+        self.assertGreater(seen["since"], 0)          # not the moment of the launch
+        self.assertEqual((seen["polls"], seen["seconds"]), (3, 10))
+
+    def test_signal_after_confirmation_closes_only_its_own_document(self):
+        fake = FakeKeynote(before=[("USER-DOC", "notes")])
+        original = fake.osa
+
+        def osa(script, timeout=120):
+            if "export d to POSIX file" in script:     # SIGTERM arrives while the slides are being exported
+                raise keynote_check.Interrupted(signal.SIGTERM)
+            return original(script, timeout)
+
+        fake.osa = osa
+        self.assertEqual(run_check(fake, self.deck, self.out), 143)
+        self.assertEqual([re.search(r'document id "([^"]*)"', s).group(1) for s in fake.sent("close document id")],
+                         ["NEW-DOC"])
+        self.assertIn(("USER-DOC", "notes"), fake.docs)
+
+    def test_signal_before_confirmation_touches_nothing(self):
+        fake = FakeKeynote(deck_after=1)
+        original = fake.osa
+
+        def osa(script, timeout=120):
+            if "repeat with d in documents" in script and fake.deck_opened and fake.deck_seen_at is not None:
+                raise keynote_check.Interrupted(signal.SIGHUP)   # right after the deck shows, before it is confirmed
+            return original(script, timeout)
+
+        fake.osa = osa
+        self.assertEqual(run_check(fake, self.deck, self.out), 129)
+        self.assertFalse(fake.sent("close document id") or fake.sent("export d"))
 
     def test_document_with_other_slide_count_alone_is_not_taken(self):
         fake = FakeKeynote(deck=("NEW-DOC", "lesson", False, 7))

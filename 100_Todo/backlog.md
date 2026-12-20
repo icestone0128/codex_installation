@@ -12,7 +12,7 @@ Arry 12-18 22:18 指示：要他拍板或本人做的測試驗證全部略過，
 
 12-20 週日 vendor／extra 同樣略過的（要真實素材）：doc-to-md 用真實掃描檔校準「字太淡或太模糊、偵測器沒框到」的行（RapidOCR 單元 B2）；agent-wrapped 的 ChatGPT 讀取器用真實的 `conversations.json` 匯出檔實跑（目前只有合成資料的測試）。
 
-12-21 週一 mathruffian 同樣略過的（要真實環境）：① PowerPoint 實機：`check_pptx.py` 推算的東亞字型繼承是否和 PowerPoint 一致、soil-motion-deck 的 PowerPoint 匯出縮圖；② Windows：soil-image-deck／soil-motion-deck 的登錄檔字族名稱與 `export_thumbs.ps1`；③ 真的 H3 生成（本機每段要等幾分鐘、雲端要付費），這輪用假 runner 驗流程；④ 人在 PowerPoint／Keynote 實際點播動畫頁、聽旁白。
+12-21 週一 mathruffian 同樣略過的（要真實環境）：① PowerPoint 實機：`check_pptx.py` 推算的東亞字型繼承是否和 PowerPoint 一致、soil-motion-deck 的 PowerPoint 匯出縮圖；② Windows：soil-image-deck／soil-motion-deck 的登錄檔字族名稱與 `export_thumbs.ps1`；③ 真的 H3 生成（本機每段要等幾分鐘、雲端要付費），這輪用假 runner 驗流程；④ 人在 PowerPoint／Keynote 實際點播動畫頁、聽旁白。12-21 上午修完其餘項目後，剩下要 Windows 才能做與驗的：⑤ soil-image-deck 以捷徑安裝的字型（登錄檔記在別處的檔）與中文家族名；⑥ soil-motion-deck `export_thumbs.ps1` 的 OneDrive／UNC 路徑（`ProviderPath`）。
 
 - **12-13 週日上游（排程＋上午 Arry 指示全部執行）**：提案都已執行、未實跑的補跑、問題修復，細節在 `knowledge/upstream-sources.md` 兩節〈2026-12-13〉（當天的核對報告資料夾已照 Arry 指示清掉）。等 Arry：① ai-level-check 上游回報 12-13 Arry 決定先不送（草稿已隨當天清理移到垃圾桶，要送時從技能的 `references/log-sources.md` 與測試重寫）；② speak-human-tw 評測 SF-08 終判（保留「你會回不去！」算不算過）；③ doc-to-md 透明圖新增「疊灰紙」的行為，用到覺得不對就說；④ 三個取捨（新規則下，下一次週日排程會照 `auto-execute.md` 選保守的做法直接做並記成「已自動決定」；想自己定就先說）：`video-tool-evaluation` 加不加免費音樂庫路線（必填會讓既有評估檔都要補一列）、`video-spec-builder` 元件目錄加不加照片／實拍元件、`pacing-rules.md` 旁白字／秒和範例對不上改哪邊；⑤ 要你提供或本人做才能驗的：真實掃描或手機翻拍檔（OCR）、真人影片（`measure face／hands`）、VoiceOver 走一次 brainstorm 視覺輔助、在 Codex 與 AntiGravity 裡實際啟動視覺輔助、正式旁白（要先說男聲或女聲）。`video-spec-builder` 沿用上游的「渲染」等用語沒有全改成「算圖」。下次 `agent-weekly-review` 的 Antigravity 數字會和上週不連續（讀法修正）。
 - **舊紀錄移出後留下的小事**（12-18 整理；九則已完成的舊紀錄原文移到駕駛艙〈2026-12-18 22:17 HANDOFF 舊紀錄移出〉）：Keynote／PowerPoint 點播要人做（開檔與匯出已用 `soil-motion-deck` 的 `keynote_check.py` 驗過）；RunPod 第一次真的用時要你自己註冊、儲值、建金鑰；Mac 饒舌對決的 DJ 仍先用 Ming（BreezyVoice 有兩句沒過上游的聽寫關卡）。
@@ -257,7 +257,7 @@ Arry 11-26 23:51 指示：核對上游所有影像技能，Mac 都要有解法�
 
 ## 其他選做
 
-- **12-21 mathruffian 交給別的專案的**：`work_note_organization` 的 `200_Reference/scripts/font_check.py`、`render_pptx_pages.sh` 抓不到「python-pptx 只設西文字型、沒設東亞字型」的中文段落（XML 裡的字型名稱都在，報 `missing=none`），轉圖會變 MS Gothic。在那個專案補檢查（寫法可參考 `soil-general-deck/scripts/check_pptx.py` 的東亞字型推算）；坑已記在 `knowledge/文件轉圖字型.md`。
+- **12-21 mathruffian 交給別的專案的**：已完成（12-21 上午）。`work_note_organization` 的 `font_check.py`／`render_pptx_pages.sh`／`rerender_build.py` 補了「只設西文字型」的東亞字型檢查，細節在 `knowledge/文件轉圖字型.md`。
 
 其餘沒有立即待辦。`local-ai-short-film` 的遠景小臉精修（上游 `tools/face_refine.py`）Arry 決定這台不下載模型，等真的要用時再評估（2026-10-25）。Eleven Music 要付費方案才能用 API；Arry 若升級，再試做 10 秒純音樂。MiniMax 金鑰 Arry 決定等真的要用雲端 H3 時再註冊（2026-10-10）；屆時照 `media-asset-kit` 的步驟：開放平台選隨用隨付、儲值、建立金鑰 → `minimax_h3.py save-key --from-clipboard` → `key-check`，再用一個 4 秒 768P 鏡頭（約 US$0.32）實測首幀與參考兩種模式。其餘選做：用全新 Agent 第三次照教師節範例重做整支 MV，驗證 2026-10-10 修正後的完整流程（素材與兩次成品在全域 skill 的 `code-animation-video/references/local-examples/teachers-day-mv/`，不進 git、不進 LazyPack）。拿到 Windows 11＋NVIDIA（16GB VRAM、32GB RAM、C 槽 250GB 以上）的電腦時，照 Item 50 在那台跑 `install` → 上游 `AGENT_SETUP.md` → `record-runtime` → `groq-pick --enable` → 示範片，並確認 `asr_engine.json` 是 `groq`、本人聲音換進台詞的做法可行（兩者都只在仿真環境驗證過）。
 

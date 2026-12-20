@@ -184,9 +184,13 @@ cat > "{{SYNC_ROOT}}/skills/soil-image-deck/NOTICE.md" <<'AGENT_LAZYPACK_SOIL_IM
   baked 遇到 `overlay_blocks` 就停、`validate_spec.py` 要求 `output_mode` 與 `soil_image_deck_v2`、`render_check.py`
   用 `--allow-missing-fonts` 時判 `UNVERIFIED` 並把判決放在最後一行、紀錄檔名不符與雜湊不符分開報、CMYK 圖可裁切、
   fc-list 列不出字型時改讀字型檔、先存檔再清暫存。
-- 最終審查後（同日）：沒有 fontconfig 時 `render_check.py` 不核對 PDF 字型、判 `UNVERIFIED`；選填欄位空字串當成沒寫；
-  缺字檢查略過格式字元並附 U+XXXX；字族名稱換寫時印出；多頁與樣張同圖報重複；`validate_spec.py` 擋空 `deck`、
-  baked 帶 `overlay_blocks`、非對照表的 `palette`。尚未做：可變字型具名樣式（fvar）的 PostScript 名稱、Windows 實機。
+- 最終審查後（同日）：選填欄位空字串當成沒寫；缺字檢查略過格式字元並附 U+XXXX；字族名稱換寫時印出；多頁與樣張同圖報重複；
+  `validate_spec.py` 擋空 `deck`、baked 帶 `overlay_blocks`、非對照表的 `palette`。沒有 fontconfig 時，`render_check.py`
+  用 fontTools 讀字型檔核對 PDF 字型（可變字型每個具名樣式的 PostScript 名稱都收進來）；fontconfig 與 fontTools 都沒有、
+  或指定的字型在字型檔裡找不到時判 `UNVERIFIED`。有 fontconfig 時也併入字型檔讀到的具名樣式名稱（fontconfig 把可變字型的
+  預設字重記成 nameID 6，例如 OpenSans-Regular，LibreOffice 嵌的是 OpenSansRoman-Regular）。讀字型檔時照 fontconfig 只收
+  Windows、Mac Roman 與 Unicode 平台的家族名；fvar 壞掉只略過具名樣式；缺 nameID 6 時照 fontconfig 的寫法補。
+  `requirements.txt` 加上 fonttools。尚未做：Windows 實機的字族名稱、Windows 以捷徑安裝的字型、字重比對。
 - 另參考同作者 `mathruffian-dot/codex-presentation-skills` 的 `image-poster-deck` 與 `image-editable-deck`（MIT），只取想法、
   自己改寫：baked 每頁畫進圖的字最多 20 字（`validate_spec.py` 擋）、中文畫錯不反覆重生、plate 底圖不畫假圖表、
   成段文字與小字標籤不交給生圖。
@@ -295,7 +299,9 @@ description: "觸發：SOIL 圖像簡報、純圖教學投影片、YAML 驅動 S
   字表讀不到會印 `[warn]`，那就靠轉圖複查。
 - `render_check.py` 轉完會讀 PDF 內嵌的字型，PPTX 指定的字沒出現在 PDF 就判失敗（代表轉檔時被換字）；PDF 另外多了
   PPTX 沒指定的字型時印 `WARN`（多半是缺字被補），要看 montage 那幾個字。字型名稱查不到、核對不了時最後一行是
-  `UNVERIFIED`、結束代碼 3，不算通過：這台沒有 fontconfig 時轉檔字型無法核對，裝 fontconfig（Homebrew）後重跑；讀不到 PDF 字型時補裝 poppler。加了 `--allow-missing-fonts`
+  `UNVERIFIED`、結束代碼 3，不算通過。沒有 fontconfig 時改用 fontTools 讀字型檔核對（可變字型的每個具名樣式都算；
+  有 fontconfig 時也會併入這些名稱，因為 fontconfig 把預設字重記成另一個名字）；
+  兩個都沒有、或指定的字型在字型檔裡找不到時判 `UNVERIFIED`，補裝 fontconfig 或 fontTools 後重跑；讀不到 PDF 字型時補裝 poppler。加了 `--allow-missing-fonts`
   照轉時，只要有字型沒裝或被換掉，判決也是 `UNVERIFIED`。螢幕上第一行印 `report=` 紀錄位置，最後一行是判決
   （`PASS`／`FAIL`／`UNVERIFIED`），`render_check.txt` 的最後一行也是。LibreOffice
   轉出的粗體可能是合成粗體，總覽的字重會和 PowerPoint 略有差別，不算失敗。
@@ -434,6 +440,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-image-deck/requirements.txt" <<'AGENT_LAZYPACK_
 PyYAML
 Pillow
 python-pptx
+fonttools
 AGENT_LAZYPACK_SOIL_IMAGE_DECK_REQUIREMENTS_TXT_4D7C51B1EF
 
 # soil-image-deck/agents/openai.yaml
@@ -891,6 +898,11 @@ Copyright (c) 2026 三師爸 Sense Bar；授權全文見技能資料夾的 LICEN
 24. 選填的 font、size、align、anchor 寫空字串，比照 null 當成沒寫。
 25. 缺字檢查略過 Unicode 格式字元（Cf，例如零寬空白），缺的字附 U+XXXX。
 26. palette 不是對照表時當成沒寫，不當掉（validate_spec.py 會擋）。
+27. 沒有 fc-list 時用 fontTools 讀字型檔，可變字型的每個具名樣式也收進字型清單：PostScript 名稱用 fvar 的
+    postscriptNameID，沒有就用 nameID 25（或家族名，去掉空白與符號）加「-」加子家族名（去掉空白）。這是轉檔程式嵌進
+    PDF 的名稱；fontconfig 對落在預設位置的那個樣式改列 nameID 6，所以 render_check.py 有 fc-list 時也會併入這些名稱。
+28. 讀字型檔時只收 Windows 平台（platformID 3）的家族名，和 fontconfig 一致；沒有才用 Mac 平台的。名稱表缺 nameID 6 時，
+    照 fontconfig 的寫法用家族名（去掉空白）加「-」加樣式名。fvar 壞掉時只略過具名樣式，這套字本身照收。
 """
 from __future__ import annotations
 
@@ -1001,8 +1013,11 @@ def font_dirs() -> list[Path]:
     return [Path(d).expanduser() for d in dirs]
 
 
-def _face(families: list[str], ps: str = "", style: str = "", file: str = "", index: int = 0) -> dict:
-    return {"families": families, "ps": ps, "style": style, "file": file, "index": index}
+def _face(families: list[str], ps: str = "", style: str = "", file: str = "", index: int = 0,
+          source: str = "file", instance: bool = False) -> dict:
+    """One installed face. source: "fc-list" or "file"; instance: a named style of a variable font read from the file."""
+    return {"families": families, "ps": ps, "style": style, "file": file, "index": index,
+            "source": source, "instance": instance}
 
 
 def _faces_from_fc_list() -> list[dict] | None:
@@ -1025,7 +1040,8 @@ def _faces_from_fc_list() -> list[dict] | None:
         if families:
             # fontconfig puts a variable font's named-instance number in the high 16 bits; the face is the low part.
             index = int(parts[3]) & 0xFFFF if parts[3].strip().isdigit() else 0
-            faces.append(_face(families, parts[2].strip(), parts[1].split(",")[0].strip(), parts[4].strip(), index))
+            faces.append(_face(families, parts[2].strip(), parts[1].split(",")[0].strip(), parts[4].strip(), index,
+                               source="fc-list"))
     return faces or None  # an fc-list that lists nothing (broken config) is treated like a missing one
 
 
@@ -1038,30 +1054,83 @@ def _ttc_count(path: Path) -> int:
     return int.from_bytes(head[8:12], "big") if head[:4] == b"ttcf" else 1
 
 
+def _name_strings(table, ids: tuple) -> list[str]:
+    """The font's names with these nameIDs, in that order, English first.
+
+    Read like fontconfig: Windows-platform (platformID 3), Mac Roman (platformID 1, encoding 0) and Unicode-platform
+    records. Other Mac encodings are left out: Apple LiGothic's Big5 record 蘋果儷中黑 is not a name fontconfig
+    lists or LibreOffice finds, while Al Bayan's Mac Roman name is.
+    """
+    records = [r for r in table.names if r.nameID in ids
+               and (r.platformID in (0, 3) or (r.platformID == 1 and r.platEncID == 0))]
+    records.sort(key=lambda r: (ids.index(r.nameID), r.langID not in (0x409, 0), r.platformID != 3))
+    found: list[str] = []
+    for record in records:
+        try:
+            text = record.toUnicode().strip()
+        except Exception:
+            continue
+        if text and text not in found:
+            found.append(text)
+    return found
+
+
 def _faces_with_fonttools(path: Path) -> list[dict]:
     from fontTools.ttLib import TTFont
 
     faces = []
     for index in range(_ttc_count(path)):
+        font = None
         try:
             font = TTFont(str(path), fontNumber=index, lazy=True)
             table = font["name"]
-            names = [table.getDebugName(16), table.getDebugName(1)]
-            for record in table.names:
-                if record.nameID in (1, 16):
-                    try:
-                        names.append(record.toUnicode())
-                    except Exception:
-                        pass
+            families = _name_strings(table, (16, 1))
+            styles = _name_strings(table, (17, 2))
+            style = styles[0] if styles else ""
             ps = table.getDebugName(6) or ""
-            style = table.getDebugName(17) or table.getDebugName(2) or ""
-            font.close()
+            if not ps and families:  # fontconfig's rule when the font has no PostScript name
+                ps = "-".join(part for part in (re.sub(r"\s", "", families[0]), re.sub(r"\s", "", style)) if part)
+            instances = _named_instances(font, table, families, ps)
         except Exception:
             continue
-        families = list(dict.fromkeys(n.strip() for n in names if n and n.strip()))
+        finally:
+            if font is not None:
+                font.close()
         if families:
             faces.append(_face(families, ps, style, str(path), index))
+            faces += [_face(families, instance_ps, instance_style, str(path), index, instance=True)
+                      for instance_ps, instance_style in instances]
     return faces
+
+
+def _named_instances(font, table, families: list, default_ps: str) -> list[tuple[str, str]]:
+    """(PostScript name, style) of every named style of a variable font; [] for a static font or a broken fvar.
+
+    The PostScript name is the instance's own postscriptNameID; without one, the usual construction (the
+    variations prefix nameID 25, else the family name, without spaces or punctuation, else the part of nameID 6
+    before "-"; then "-", then the style name without spaces). These are the names converters embed in a PDF.
+    """
+    try:
+        if "fvar" not in font:
+            return []
+        instances = list(font["fvar"].instances)
+    except Exception:
+        return []
+    prefix = re.sub(r"[^A-Za-z0-9]", "", table.getDebugName(25) or (families[0] if families else ""))
+    prefix = prefix or default_ps.split("-")[0]
+    found = []
+    for instance in instances:
+        try:
+            style = table.getDebugName(instance.subfamilyNameID) or ""
+            ps_id = getattr(instance, "postscriptNameID", 0xFFFF)
+            ps = table.getDebugName(ps_id) if ps_id not in (None, 0xFFFF) else None
+        except Exception:
+            continue
+        if not ps and prefix and style:
+            ps = f"{prefix}-{re.sub(r'[^A-Za-z0-9]', '', style)}"
+        if ps:
+            found.append((ps, style))
+    return found
 
 
 def _faces_with_pillow(path: Path) -> list[dict]:
@@ -1097,11 +1166,22 @@ def _faces_from_files() -> list[dict]:
 
 
 @functools.lru_cache(maxsize=1)
+def file_faces() -> tuple:
+    """Every face read from the font files (cached; see _faces_from_files)."""
+    return tuple(_faces_from_files())
+
+
+def clear_font_caches() -> None:
+    for cached in (font_faces, file_faces, font_tables):
+        cached.cache_clear()
+
+
+@functools.lru_cache(maxsize=1)
 def font_faces() -> tuple:
     """Installed faces: families (every name), ps (PostScript name), style, file, index."""
     faces = _faces_from_fc_list()
     if faces is None:
-        faces = _faces_from_files()
+        faces = list(file_faces())
     return tuple(faces)
 
 
@@ -1997,9 +2077,11 @@ Written for soil-image-deck and yaml-image-deck (2026-11-28); not from upstream.
    names is not among them, i.e. the converter swapped it. Font names must match an installed family
    exactly: a near name such as "Yuanti" for "Yuanti TC" passed the old check and rendered in Hiragino Sans.
 5. Writes everything it printed to render_check.txt in --out-dir, so the QA result stays with the render.
-6. (2026-12-21 review) PostScript names come from fc-list. Without a working fontconfig the embedded fonts are
-   not checked at all (font files alone miss the PostScript names of variable fonts' named styles and would fail
-   a correct render): the last line is UNVERIFIED and the exit code 3, never PASS. A font in the PDF that
+6. (2026-12-21 review) PostScript names come from fc-list; without a working fontconfig, from the font files read
+   with fontTools (pack_pptx.font_faces, cached). With fontTools the named styles of variable fonts read from the
+   files are always added: fontconfig lists the style at the default position under nameID 6 (OpenSans-Regular),
+   while LibreOffice embeds the style's own name (OpenSansRoman-Regular). With neither source, or when a named
+   font is in none of the sources used, the last line is UNVERIFIED and the exit code 3, never PASS. A font in the PDF that
    the PPTX does not name is a WARN (usually a missing glyph filled from another font). The report is written
    even when the check crashes; the previous montage, report, PDF and page images move to _prev/<time>/.
 7. (2026-12-21 second review) --allow-missing-fonts still converts, but a missing or swapped font makes the
@@ -2020,7 +2102,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pack_pptx import _faces_from_fc_list, find_font, installed_font_families  # noqa: E402
+from pack_pptx import file_faces, find_font, font_faces, installed_font_families  # noqa: E402
 
 THEME_FONT = re.compile(r"^\+(mn|mj)-")
 SOFFICE_CANDIDATES = ["soffice", "libreoffice", "/Applications/LibreOffice.app/Contents/MacOS/soffice"]
@@ -2031,18 +2113,35 @@ def _norm_ps(value: str) -> str:
     return re.sub(r"[^0-9a-z]", "", value.casefold())
 
 
-NO_FONTCONFIG = "這台沒有 fontconfig，轉檔字型無法核對；裝 fontconfig 後重跑"
+NO_FONT_TABLE = "這台沒有 fontconfig 也沒有 fontTools，轉檔字型無法核對；補裝 fontconfig 或 fontTools 後重跑"
+
+
+def fonttools_available() -> bool:
+    try:
+        import fontTools.ttLib  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def name_sources() -> tuple[bool, bool]:
+    """(fc-list listed the fonts, fontTools can read the font files)."""
+    return any(face.get("source") == "fc-list" for face in font_faces()), fonttools_available()
 
 
 def postscript_names() -> dict[str, set[str]] | None:
-    """Installed family name (normalised, every alias) -> PostScript names of its faces, from fc-list.
+    """Installed family name (normalised, every alias) -> PostScript names of its faces.
 
-    None when fc-list is missing or lists nothing: the caller then reports UNVERIFIED. A family with no
-    PostScript name here cannot be checked either; the caller reports it as UNVERIFIED, not passed.
+    From fc-list, plus the named styles of variable fonts read from the files when fontTools is there; without
+    fontconfig, from the font files alone. None when neither is available: the caller then reports UNVERIFIED.
+    A family with no PostScript name here cannot be checked either; the caller reports it as UNVERIFIED.
     """
-    faces = _faces_from_fc_list()
-    if faces is None:
+    listed, readable = name_sources()
+    if not listed and not readable:
         return None
+    faces = list(font_faces())
+    if listed and readable:
+        faces += [face for face in file_faces() if face.get("instance")]
     table: dict[str, set[str]] = {}
     for face in faces:
         if not face["ps"]:
@@ -2260,12 +2359,14 @@ def check(a: argparse.Namespace, say) -> int:
         if embedded is None:
             unverified.append("讀不到 PDF 內嵌的字型（沒有 pdffonts 也沒有 PyMuPDF；裝 Homebrew 的 poppler 後重跑）")
         elif table is None:
-            unverified.append(NO_FONTCONFIG)
+            unverified.append(NO_FONT_TABLE)
         else:
             swapped, unknown = swapped_fonts(fonts, embedded, table)
             unknown_installed = [name for name in unknown if name not in missing]
             if unknown_installed:
-                unverified.append(f"fc-list 查不到 {', '.join(unknown_installed)} 的 PostScript 名稱，轉檔字型無法核對")
+                listed, readable = name_sources()
+                where = ("fc-list 與字型檔都" if listed and readable else "fc-list " if listed else "字型檔裡")
+                unverified.append(f"{where}查不到 {', '.join(unknown_installed)} 的 PostScript 名稱，轉檔字型無法核對")
             if swapped:
                 message = f"轉出的 PDF 沒有用到 {', '.join(swapped)}，轉檔時被換成別的字"
                 if a.allow_missing_fonts:
@@ -2835,6 +2936,7 @@ sys.path.insert(0, str(SCRIPTS))
 def load(name):
     spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # render_check's "from pack_pptx import ..." then shares PACK, so one patch covers both
     spec.loader.exec_module(module)
     return module
 
@@ -2857,6 +2959,24 @@ EVERYTHING = None  # coverage stub: unreadable font table
 
 def no_table(_font):
     return EVERYTHING
+
+
+@contextlib.contextmanager
+def font_sources(fc=mock.DEFAULT, files=mock.DEFAULT, tools=None):
+    """Replace where fonts are listed: fc (fc-list faces, None = no fontconfig), files (faces read from font files),
+    tools (whether fontTools is there for render_check). The font caches are cleared before and after."""
+    with contextlib.ExitStack() as stack:
+        if fc is not mock.DEFAULT:
+            stack.enter_context(mock.patch.object(PACK, "_faces_from_fc_list", return_value=fc))
+        if files is not mock.DEFAULT:
+            stack.enter_context(mock.patch.object(PACK, "_faces_from_files", return_value=files))
+        if tools is not None:
+            stack.enter_context(mock.patch.object(RENDER, "fonttools_available", return_value=tools))
+        PACK.clear_font_caches()
+        try:
+            yield
+        finally:
+            PACK.clear_font_caches()
 
 
 def digest(path):
@@ -3751,16 +3871,75 @@ class RenderTests(DeckCase):
         self.assertIn(reference[0]["ps"], found)
         self.assertTrue(any("圓體-繁" in face["families"] for face in faces))
 
-    def test_postscript_names_come_from_fc_list_only(self):
-        faces = [PACK._face(["Yuanti TC", "圓體-繁"], "STYuanti-TC-Regular"), PACK._face(["Nameless"], "")]
-        with mock.patch.object(RENDER, "_faces_from_fc_list", return_value=faces):
-            table = RENDER.postscript_names()
-        self.assertEqual(table, {"yuantitc": {"styuantitcregular"}, "圓體-繁": {"styuantitcregular"}})
-        with mock.patch.object(RENDER, "_faces_from_fc_list", return_value=None):
-            self.assertIsNone(RENDER.postscript_names())
+    def test_postscript_names_fall_back_to_font_files(self):
+        listed = [PACK._face(["Yuanti TC", "圓體-繁"], "STYuanti-TC-Regular", source="fc-list"),
+                  PACK._face(["Nameless"], "", source="fc-list")]
+        read = [PACK._face(["Yuanti TC", "圓體-繁"], "STYuanti-TC-Regular")]
+        expected = {"yuantitc": {"styuantitcregular"}, "圓體-繁": {"styuantitcregular"}}
+        with font_sources(fc=listed, files=[], tools=True):
+            self.assertEqual(RENDER.postscript_names(), expected)
+        with font_sources(fc=None, files=read, tools=True):
+            self.assertEqual(RENDER.postscript_names(), expected)  # no fontconfig: the font files
+        with font_sources(fc=None, files=read, tools=False):
+            self.assertIsNone(RENDER.postscript_names())  # neither: nothing to check against
 
-    # final review #1
-    def test_no_fontconfig_is_unverified_not_fail(self):
+    # review 5 #1: fontconfig names the default style of a variable font by nameID 6
+    def test_named_styles_from_files_are_merged_into_fc_list(self):
+        listed = [PACK._face(["Open Sans"], "OpenSans-Regular", source="fc-list"),
+                  PACK._face(["Open Sans"], "OpenSansRoman-Bold", source="fc-list")]
+        read = [PACK._face(["Open Sans"], "OpenSans-Regular"),
+                PACK._face(["Open Sans"], "OpenSansRoman-Regular", instance=True),
+                PACK._face(["Open Sans"], "OpenSansRoman-Bold", instance=True)]
+        with font_sources(fc=listed, files=read, tools=True):
+            table = RENDER.postscript_names()
+        self.assertEqual(table["opensans"], {"opensansregular", "opensansromanregular", "opensansromanbold"})
+        self.assertEqual(RENDER.swapped_fonts(["Open Sans"], ["OpenSansRoman-Regular"], table), ([], []))
+        with font_sources(fc=listed, files=read, tools=False):
+            self.assertNotIn("opensansromanregular", RENDER.postscript_names()["opensans"])
+
+    def test_variable_font_named_styles_are_read_from_the_file(self):
+        """No mock: every PostScript name fc-list lists for a real variable font comes out of the file reader too."""
+        if not RENDER.fonttools_available():
+            self.skipTest("fontTools not installed")
+        listed = PACK._faces_from_fc_list()
+        if listed is None:
+            self.skipTest("no fc-list on this computer to compare the file reader against")
+        from fontTools.ttLib import TTFont
+
+        def variable(path):
+            try:
+                font = TTFont(path, lazy=True, fontNumber=0)
+                found = "fvar" in font
+                font.close()
+                return found
+            except Exception:
+                return False
+        files = sorted({face["file"] for face in listed if face["index"] == 0 and face["file"].lower().endswith((".ttf", ".otf"))})
+        preferred = [f for f in files if "OpenSans" in f] + files
+        target = next((f for f in preferred if variable(f)), None)
+        if target is None:
+            self.skipTest("no variable font installed on this computer")
+        norm = lambda name: re.sub(r"[^0-9a-z]", "", name.casefold())  # noqa: E731
+        expected = {norm(face["ps"]) for face in listed if face["file"] == target and face["ps"]}
+        read = {norm(face["ps"]) for face in PACK._faces_with_fonttools(Path(target)) if face["ps"]}
+        self.assertGreater(len(expected), 1, target)
+        self.assertLessEqual(expected, read, target)
+
+    def test_open_sans_named_style_without_fontconfig(self):
+        """No mock of the font files: only fontconfig is hidden; the reviewer's Open Sans PDF name must be known."""
+        if not RENDER.fonttools_available():
+            self.skipTest("fontTools not installed")
+        if not any("Open Sans" in face["families"] for face in (PACK._faces_from_fc_list() or [])):
+            self.skipTest("Open Sans (variable) is not installed on this computer")
+        with font_sources(fc=None, tools=True):  # only fontconfig is hidden; the files are read for real
+            table = RENDER.postscript_names()
+        self.assertIn("opensansromanbold", table["opensans"])
+        swapped, unknown = RENDER.swapped_fonts(["Open Sans"], ["OpenSansRoman-Bold"], table)
+        self.assertEqual((swapped, unknown), ([], []))
+        self.assertEqual(RENDER.extra_fonts(["Open Sans"], ["OpenSansRoman-Bold"], table), [])
+
+    # final review #1: neither fontconfig nor fontTools
+    def test_no_font_table_is_unverified_not_fail(self):
         deck = self.plate_deck()
         dummy = self.root / "converted.pdf"
         dummy.write_bytes(b"%PDF-1.4\n")
@@ -3769,11 +3948,28 @@ class RenderTests(DeckCase):
                 mock.patch.object(RENDER, "pdf_to_pngs", return_value=pages), \
                 mock.patch.object(RENDER, "pdf_fonts", return_value=["STYuanti-TC-Regular"]), \
                 mock.patch.object(RENDER, "installed_font_families", return_value=FAMILIES), \
-                mock.patch.object(RENDER, "_faces_from_fc_list", return_value=None):
+                font_sources(fc=None, files=[PACK._face(["Yuanti TC"])], tools=False):
             code, text = quiet(RENDER.main, ["--pptx", str(deck), "--out-dir", str(self.root / "render")])
         self.assertEqual(code, 3, text)
-        self.assertIn("這台沒有 fontconfig，轉檔字型無法核對；裝 fontconfig 後重跑", text.splitlines()[-1])
+        self.assertIn("這台沒有 fontconfig 也沒有 fontTools，轉檔字型無法核對；補裝 fontconfig 或 fontTools 後重跑",
+                      text.splitlines()[-1])
         self.assertNotIn("FAIL", text)
+
+    def test_font_missing_from_the_files_is_unverified(self):
+        deck = self.plate_deck()
+        dummy = self.root / "converted.pdf"
+        dummy.write_bytes(b"%PDF-1.4\n")
+        pages = sorted(self.images.glob("page_*.png"))
+        with mock.patch.object(RENDER, "to_pdf", return_value=dummy), \
+                mock.patch.object(RENDER, "pdf_to_pngs", return_value=pages), \
+                mock.patch.object(RENDER, "pdf_fonts", return_value=["STYuanti-TC-Regular"]), \
+                mock.patch.object(RENDER, "installed_font_families", return_value=FAMILIES), \
+                font_sources(fc=None, files=[PACK._face(["Other"], "Other-Regular")], tools=True):
+            code, text = quiet(RENDER.main, ["--pptx", str(deck), "--out-dir", str(self.root / "render")])
+        self.assertEqual(code, 3, text)
+        # review 5 #5: the message names the source that was actually searched
+        self.assertIn("字型檔裡查不到 Yuanti TC 的 PostScript 名稱", text.splitlines()[-1])
+        self.assertNotIn("fc-list", text.splitlines()[-1])
 
     # final review #3
     def test_previous_render_that_cannot_move_is_a_fail_record(self):
@@ -3790,13 +3986,113 @@ class RenderTests(DeckCase):
 
     def test_pack_reads_font_files_without_fc_list(self):
         faces = (PACK._face(["Yuanti TC", "圓體-繁"], "STYuanti-TC-Regular"),)
-        with mock.patch.object(PACK, "_faces_from_fc_list", return_value=None), \
-                mock.patch.object(PACK, "_faces_from_files", return_value=list(faces)):
-            PACK.font_faces.cache_clear()
-            try:
-                self.assertEqual(PACK.font_faces(), faces)
-            finally:
-                PACK.font_faces.cache_clear()
+        with font_sources(fc=None, files=list(faces)):
+            self.assertEqual(PACK.font_faces(), faces)
+
+    # review 5 #2, #4, #6, #8: small fonts built here, independent of the fonts on this computer
+    def build_font(self, path, names, instances=None, ps_names=None, mac_family=None, drop_ps=False):
+        from fontTools.fontBuilder import FontBuilder
+        from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+        pen = TTGlyphPen(None)
+        pen.moveTo((0, 0)); pen.lineTo((0, 500)); pen.lineTo((500, 500)); pen.closePath()  # noqa: E702
+        builder = FontBuilder(1000, isTTF=True)
+        builder.setupGlyphOrder([".notdef", "A"])
+        builder.setupCharacterMap({0x41: "A"})
+        builder.setupGlyf({".notdef": pen.glyph(), "A": pen.glyph()})
+        builder.setupHorizontalMetrics({".notdef": (500, 0), "A": (500, 0)})
+        builder.setupHorizontalHeader(ascent=800, descent=-200)
+        builder.setupNameTable(names, mac=False)
+        builder.setupOS2()
+        builder.setupPost()
+        if instances:
+            styles = []
+            for number, (style, weight) in enumerate(instances):
+                entry = {"location": {"wght": weight}, "stylename": style}
+                if ps_names and ps_names[number]:
+                    entry["postscriptfontname"] = ps_names[number]
+                styles.append(entry)
+            builder.setupFvar([("wght", 100, 400, 900, "Weight")], styles)
+        for text, encoding, language in mac_family or ():
+            builder.font["name"].setName(text, 1, 1, encoding, language)
+        if drop_ps:
+            builder.font["name"].removeNames(nameID=6)
+        builder.font.save(path)
+        return path
+
+    def synthetic(self):
+        try:
+            import fontTools.fontBuilder  # noqa: F401
+        except ImportError:
+            self.skipTest("fontTools not installed")
+        folder = self.root / "fonts"
+        folder.mkdir(exist_ok=True)
+        return folder
+
+    def ps_of(self, path):
+        return [face["ps"] for face in PACK._faces_with_fonttools(path)]
+
+    def test_named_styles_of_synthetic_variable_fonts(self):
+        folder = self.synthetic()
+        own = self.build_font(folder / "own.ttf", {"familyName": "Synth Own", "styleName": "Regular",
+                                                    "psName": "SynthOwn-Regular"},
+                              [("Light", 300), ("Bold", 700)], ["SynthOwnPS-Light", "SynthOwnPS-Bold"])
+        self.assertEqual(self.ps_of(own), ["SynthOwn-Regular", "SynthOwnPS-Light", "SynthOwnPS-Bold"])
+        prefixed = self.build_font(folder / "prefix.ttf", {"familyName": "Synth Prefix", "styleName": "Regular",
+                                                            "psName": "SynthPrefix-Regular"},
+                                   [("Semi Bold", 600)])
+        from fontTools.ttLib import TTFont
+        font = TTFont(prefixed)
+        font["name"].setName("SynthPrefixRoman", 25, 3, 1, 0x409)
+        font.save(prefixed)
+        self.assertEqual(self.ps_of(prefixed), ["SynthPrefix-Regular", "SynthPrefixRoman-SemiBold"])
+        family = self.build_font(folder / "family.ttf", {"familyName": "Synth Var Sans", "styleName": "Regular",
+                                                          "psName": "SynthVarSans-Regular"},
+                                 [("Light", 300), ("Regular", 400)])
+        self.assertEqual(self.ps_of(family), ["SynthVarSans-Regular", "SynthVarSans-Light", "SynthVarSans-Regular"])
+        faces = PACK._faces_with_fonttools(family)
+        self.assertEqual([face["instance"] for face in faces], [False, True, True])
+
+    def test_variable_font_second_in_a_collection(self):
+        folder = self.synthetic()
+        from fontTools.ttLib import TTCollection, TTFont
+        static = self.build_font(folder / "s.ttf", {"familyName": "Synth Static", "styleName": "Regular",
+                                                     "psName": "SynthStatic-Regular"})
+        variable = self.build_font(folder / "v.ttf", {"familyName": "Synth Coll", "styleName": "Regular",
+                                                       "psName": "SynthColl-Regular"}, [("Black", 900)])
+        collection = TTCollection()
+        collection.fonts = [TTFont(static), TTFont(variable)]
+        collection.save(folder / "both.ttc")
+        faces = PACK._faces_with_fonttools(folder / "both.ttc")
+        self.assertEqual([(face["ps"], face["index"]) for face in faces],
+                         [("SynthStatic-Regular", 0), ("SynthColl-Regular", 1), ("SynthColl-Black", 1)])
+
+    def test_broken_fvar_keeps_the_font(self):
+        folder = self.synthetic()
+        from fontTools.ttLib import TTFont
+        from fontTools.ttLib.tables.DefaultTable import DefaultTable
+        path = self.build_font(folder / "broken.ttf", {"familyName": "Synth Broken", "styleName": "Regular",
+                                                        "psName": "SynthBroken-Regular"}, [("Bold", 700)])
+        font = TTFont(path)
+        table = DefaultTable("fvar")
+        table.data = font.getTableData("fvar")[:18]
+        font["fvar"] = table
+        font.save(path)
+        faces = PACK._faces_with_fonttools(path)
+        self.assertEqual([(face["families"], face["ps"]) for face in faces], [(["Synth Broken"], "SynthBroken-Regular")])
+
+    def test_missing_postscript_name_and_mac_only_names(self):
+        folder = self.synthetic()
+        path = self.build_font(folder / "nops.ttf", {"familyName": "Synth No PS", "styleName": "Regular"}, drop_ps=True)
+        self.assertEqual(self.ps_of(path), ["SynthNoPS-Regular"])  # fontconfig's rule
+        # like fontconfig: Windows and Mac Roman names count, other Mac encodings (Big5 here) do not
+        path = self.build_font(folder / "mac.ttf", {"familyName": "Synth Win", "styleName": "Regular",
+                                                     "psName": "SynthWin-Regular"},
+                               mac_family=[("Synth Mac Roman", 0, 0), ("蘋果測試黑", 2, 19)])
+        from fontTools.ttLib import TTFont
+        records = TTFont(path)["name"].names
+        self.assertTrue(any(r.platformID == 1 and r.platEncID == 2 and r.toUnicode() == "蘋果測試黑" for r in records))
+        self.assertEqual(PACK._faces_with_fonttools(path)[0]["families"], ["Synth Win", "Synth Mac Roman"])
 
     def test_near_font_name_fails_before_converting(self):
         from pptx import Presentation
@@ -3851,6 +4147,55 @@ class RenderTests(DeckCase):
                                          "--spec", str(self.write_spec())])
         self.assertEqual(code, 0, text)
         self.assertTrue((self.root / "render" / "montage.png").is_file())
+
+    @unittest.skipUnless(os.environ.get("RUN_RENDER_TEST") == "1", "set RUN_RENDER_TEST=1 to run LibreOffice")
+    def test_full_render_of_variable_fonts_without_fontconfig(self):
+        """LibreOffice converts for real; only fontconfig is hidden, so the font files are read with fontTools."""
+        listed = PACK._faces_from_fc_list() or []
+        if not RENDER.fonttools_available():
+            self.skipTest("fontTools not installed")
+        if not any("Open Sans" in face["families"] for face in listed):
+            self.skipTest("Open Sans (variable) is not installed on this computer")
+        spec = self.plate_spec()
+        spec["design_system"]["typography"]["title_font"] = "Open Sans"
+        for slide in spec["slides"]:
+            slide["overlay_blocks"][0]["text"] = "Three Layers"
+            slide["overlay_blocks"][1]["text"] = "One idea"
+        out = self.root / "variable.pptx"
+        quiet(PACK.pack_plate, self.images, out, spec)
+        with font_sources(fc=None, tools=True):  # pack_pptx and render_check both lose fontconfig
+            code, text = quiet(RENDER.main, ["--pptx", str(out), "--out-dir", str(self.root / "render")])
+        self.assertEqual(code, 0, text)
+        self.assertNotIn("WARN", text)
+        self.assertIn("OpenSansRoman-Bold", text)
+
+    @unittest.skipUnless(os.environ.get("RUN_RENDER_TEST") == "1", "set RUN_RENDER_TEST=1 to run LibreOffice")
+    def test_full_render_of_variable_default_style_with_fontconfig(self):
+        """Review 5 #1: with fontconfig, the regular (default) style of a variable font used to FAIL."""
+        listed = PACK._faces_from_fc_list() or []
+        if listed == []:
+            self.skipTest("no fc-list on this computer")
+        if not RENDER.fonttools_available():
+            self.skipTest("fontTools not installed")
+        checked = 0
+        for family in ("Open Sans", "STIX Two Text"):
+            if not any(family in face["families"] for face in listed):
+                continue
+            spec = self.plate_spec()
+            spec["design_system"]["typography"]["body_font"] = family
+            spec["design_system"]["typography"]["title_font"] = family
+            for slide in spec["slides"]:
+                slide["overlay_blocks"][0].update(text="Three Layers", bold=False)
+                slide["overlay_blocks"][1]["text"] = "One idea"
+            out = self.root / f"{family}.pptx"
+            quiet(PACK.pack_plate, self.images, out, spec)
+            code, text = quiet(RENDER.main, ["--pptx", str(out), "--out-dir", str(self.root / f"render-{family}")])
+            self.assertEqual(code, 0, text)
+            self.assertNotIn("WARN", text)
+            self.assertIn("Roman-Regular", text)
+            checked += 1
+        if not checked:
+            self.skipTest("neither Open Sans nor STIX Two Text (variable) is installed")
 
     @unittest.skipUnless(os.environ.get("RUN_RENDER_TEST") == "1", "set RUN_RENDER_TEST=1 to run LibreOffice")
     def test_full_plate_render_checks_embedded_fonts(self):

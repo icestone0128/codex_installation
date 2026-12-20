@@ -246,7 +246,7 @@ deck:
   output: pptx
 # 引擎五的風格設定（使用者指示與個人風格優先）；只做風格定義時另存成 <名稱>.style.yaml。
 design_system:
-  palette: {background: "", text: "", primary: "", accent: ""}   # 引擎五填；強調色最多兩種
+  palette: {background: "", text: "", primary: "", accent: ""}   # 引擎五填；強調色最多兩種。轉 HTML 前要先填好，否則 HTML 驗證器會擋
   typography: {title: "微軟正黑體", body: "微軟正黑體", fallback: "找不到時用本機最接近的粗黑體並記錄替代"}
   title_anchor: top_left
   image_policy: {style_tokens: "", negative: "不要文字、字母、數字、logo、浮水印"}
@@ -306,7 +306,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-general-deck/references/core-contract.md" <<'AG
 - `visible_text` 是精確上版文字；`speaker_only` 放講解與補充。
 - 有外部事實時，在根層 `sources` 用自訂 ID 記 `location`（網址、文件路徑與頁碼、repo 檔案與 commit），各頁用 `source_refs` 引用。可另輸出 `sources.md` 給讀者，不能只寫「來自網路」。
 - 交付前在根層 `content_checks` 記下每一項數值、公式、幾何、單位與出處的核對結果，跑 `--final`（做法見 `references/validation.md` 第 1 節）。範本裡帶「【填入】」記號的值，或 learning_task、core_point、speaker_only 和範本原句一字不差時 `--final` 會擋，講稿與備註不會出現在渲染圖上，所以靠這一關。
-- 引擎五的風格設定寫在根層 `design_system`（不擋輸出，但轉 HTML 時直接沿用）。
+- 引擎五的風格設定寫在根層 `design_system`（不擋輸出，但轉 HTML 時直接沿用）。`design_system.palette` 轉 HTML 前要先填好：範本留的是空字串，`soil-html-deck` 的規格驗證器至少要有 background 與 text，空的會擋。
 - PPTX 把精確文字與數值留在可編輯物件；圖像規格沿用既有 baked／plate 欄位；HTML 另加互動狀態與無障礙資料。派生規格改了主張、數字或文字時，先改這份教學規格，再輸出所有格式。
 
 驗證器印的 WARN（同一版型連續超過兩頁、同一角色或版型超過一半）不擋輸出，但要修或在回報說明。機械驗證只確認資料契約與核對紀錄有沒有寫；內容對不對、字型、重疊與閱讀效果，仍要照 `references/validation.md` 逐項驗收。
@@ -1498,7 +1498,9 @@ CJK_CHARACTER = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 # 長句欄位另外比對範本原句（去掉記號後一字不差）；標題、選單這類通用短句不比。
 TEMPLATE_MARKER = "【填入】"
 TEMPLATE_SENTENCE_FIELDS = ("learning_task", "core_point", "speaker_only")
-# 兩個技能各自的規格範本（deck_checks.py 在 <skill>/scripts/，範本在 <skill>/assets/）。
+# 兩個技能各自的規格範本（deck_checks.py 在 <skill>/scripts/，範本在 <skill>/assets/）。兩份範本的長句都比對：
+# 一般簡報規格轉成 HTML（或反過來）時，另一份範本的範例句也可能原封不動留下來。
+TEMPLATE_SKILLS = ("soil-general-deck", "soil-html-deck")
 TEMPLATE_FILES = ("soil-core-template.yaml", "interactive-spec-template.yaml")
 
 # 圖片清單的 source：ai 的細節記在 .ai.json；其餘是本機程式產生或使用者提供。
@@ -1567,10 +1569,13 @@ def _strings(value: object, path: tuple = ()):
 
 @functools.lru_cache(maxsize=None)
 def template_sentences() -> frozenset[str]:
-    """範本裡長句欄位（learning_task、core_point、speaker_only）的範例句，去掉「【填入】」記號。"""
+    """兩個技能範本裡長句欄位（learning_task、core_point、speaker_only）的範例句，去掉「【填入】」記號。
+    先找自己技能的 assets/，再找旁邊的 soil-general-deck、soil-html-deck（技能資料夾改名或只裝一個時，找得到幾份算幾份）。"""
     sentences = set()
-    for name in TEMPLATE_FILES:
-        path = Path(__file__).resolve().parents[1] / "assets" / name
+    here = Path(__file__).resolve()
+    folders = [here.parents[1] / "assets"] + [here.parents[2] / skill / "assets" for skill in TEMPLATE_SKILLS]
+    paths = dict.fromkeys(folder / name for folder in folders for name in TEMPLATE_FILES)
+    for path in paths:
         if not path.is_file():
             continue
         data = load_yaml(path)
@@ -2706,6 +2711,25 @@ class TemplateTests(unittest.TestCase):
         spec["slides"][0]["learning_task"] = "辨認為什麼需要理解這個主題"
         errors, _ = deck_checks.check_content(spec)
         self.assertTrue(any("第 1 頁的 learning_task" in error for error in errors), errors)
+
+    def test_html_template_sentence_also_fails(self):
+        # 最終審查建議：soil-html-deck 範本的長句留在一般簡報規格裡（例如從互動規格改回來）也要擋
+        other = SKILL.parent / "soil-html-deck" / "assets" / "interactive-spec-template.yaml"
+        if not other.is_file():
+            self.skipTest("soil-html-deck 未安裝")
+        sentence = "開場提問與預期反應"
+        self.assertIn(sentence, other.read_text(encoding="utf-8"))
+        spec = filled_template()
+        spec["slides"][0]["speaker_only"] = sentence
+        errors, _ = deck_checks.check_content(spec)
+        self.assertTrue(any("第 1 頁的 speaker_only" in error for error in errors), errors)
+
+    def test_empty_palette_is_flagged_for_html_conversion(self):
+        # 最終審查建議：palette 留空字串，轉 HTML 會被 soil-html-deck 的規格驗證器擋，範本註解要寫明先填好
+        palette = template()["design_system"]["palette"]
+        self.assertTrue(all(value == "" for value in palette.values()), palette)
+        line = next(line for line in TEMPLATE.read_text(encoding="utf-8").splitlines() if line.strip().startswith("palette:"))
+        self.assertIn("轉 HTML 前要先填好", line)
 
     def test_template_sentences_come_from_long_fields_only(self):
         sentences = deck_checks.template_sentences()

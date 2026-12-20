@@ -1176,8 +1176,8 @@ name: media-asset-kit
 description: "觸發：找音效與免費配樂、影片去人聲、分離人聲伴奏、AI 唱詞歌、MiniMax H3 雲端影片、BreezyVoice／Ming／Drama 3 本機配音、Mac 本機生圖改圖、Blender 預演。"
 metadata:
   short-description: "CC0 音效、免費授權配樂、去人聲底軌、人聲分離、唱詞歌選路、H3 雲端影片、本機配音、本機生圖改圖、Blender"
-  version: "0.35.0"
-  last-updated: "2026-12-19"
+  version: "0.35.2"
+  last-updated: "2026-12-21"
 ---
 
 # 影音素材工具箱
@@ -1344,7 +1344,7 @@ MiniMax 的兩種模式、`--shot` 怎麼轉換、費用怎麼算、2K 重製，
 
 ## 判斷與規則
 
-- **花錢一定先問**：先跑 `minimax_h3.py key-check`，沒有金鑰就先請使用者建立，不要先談付費。`run／regen` 沒有 `--yes` 只會估價（exit 3）；把估價告訴使用者，拿到同意才加 `--yes`；單次超過 `--max-usd`（預設 US$2）會停。整支片先用 `estimate --count` 給總數，重抽要算進去（見 [references/minimax-h3.md](references/minimax-h3.md)〈費用〉）。
+- **花錢一定先問**：先跑 `minimax_h3.py key-check`，沒有金鑰就先請使用者建立，不要先談付費。`run／regen` 沒有 `--yes` 只會估價（exit 3）；把估價告訴使用者，拿到同意才加 `--yes`；單次超過 `--max-usd`（預設 US$2）會停（exit 4）。送出後任務還在跑是 exit 5（之後用 `status <task_id> --download` 取回）；送出結果不明（逾時、斷線、HTTP 5xx 等）是 exit 7，`meta.json` 記 `submit-unknown`，不會自動重送，先查 MiniMax 後台的任務清單（見 [references/minimax-h3.md](references/minimax-h3.md)〈送出的關卡〉第 5 步）。整支片先用 `estimate --count` 給總數，重抽要算進去（見 [references/minimax-h3.md](references/minimax-h3.md)〈費用〉）。
 - **付費雲端影片（Seedance 2.5）**：`--yes` 只管會花錢的送出：`kie_video.py submit` 沒有 `--yes` 只估價（exit 3），`--dry-run` 只印出請求、不讀 key 也不連網；`poll` 不用 `--yes`，但會用 key 連網查已送出的任務、下載做好的片（不扣點）；加 `--yes` 前把每鏡秒數、點數與美元總額給使用者看並取得同意，程式還會依序擋沒有 key（exit 2）、工具評估沒有寫成 `selected` 的 `paid-seedance-kie` 列（選填列，缺列當 excluded；exit 6，會印出要加的那一列）、點數不夠（exit 1）。價格以 kie.ai 官方頁為準，細節見 [references/paid-cloud-video.md](references/paid-cloud-video.md)。
 - **讀音換字**：`ming_tts.py`、`breezyvoice_tts.py`、`drama3_tts.py` 合成前套用 `pron_rules.json` 裡這個引擎的 `auto` 規則（只改送進模型的文字，參考音逐字稿不換，`MEDIA_KIT_PRON_RULES=0`／`false`／`off`／`no` 關掉）；`auto: false` 的只列成建議，由人看語境。**行為改變（0.25.0）**：使用者自己的 `$MEDIA_KIT_HOME/film-mac/pron_guard_rules.local.json` 以前只用在 `film_mac` 的讀音自審，現在標 `auto: true` 的條目也會在這三個引擎合成前自動換字。內建規則表壞掉時合成停下（不會沒換字就念）。`film_mac` 把同一份規則（只取短片會用到的引擎、一律不自動換）併進上游 `pron_guard` 的自審。
 - **工具評估**：MiniMax 與 Kie.ai 會上傳素材又會花錢，依全域規則，第一次 `--yes` 之前要有通過 `validate_tool_evaluation.py` 的 `TOOL_EVALUATION.md`（同一個專案已有核准過的就沿用，不重做）；只估價不需要。程式會擋（`tool_eval_gate.py`）：`minimax_h3.py run／regen` 與 `kie_suno.py submit／replace` 加 `--yes` 時，從 `--out`（與 `--shot`、歌詞檔、任務檔）往上找這份檔案（找到專案根，也就是有 `AGENTS.md`、`.git` 或 `HANDOFF.md` 的那層就停，不撿上層別專案的），或用 `--tool-evaluation <檔案或資料夾>` 指定，跑共用驗證腳本，並要求 `gen-minimax-h3-cloud`（MiniMax）或 `audio-song-generation`（Kie.ai）那一列是 `selected` 或 `fallback`；不通過就 `STOP：` 並以 6 結束，不送出。用過的評估記在 `meta.json`／任務檔，`regen`、`replace` 自動沿用。不是影片工作的單首歌，`kie_suno.py` 加 `--not-for-video`。
@@ -2190,6 +2190,7 @@ cat > "{{SYNC_ROOT}}/skills/media-asset-kit/references/minimax-h3.md" <<'AGENT_L
 3. 使用者同意後加 `--yes`。估價超過 `--max-usd`（預設 2）會 exit 4。專案還沒有通過驗證的 `TOOL_EVALUATION.md`（從 `--out`、`--shot` 往上找，或 `--tool-evaluation <路徑>`），或 `gen-minimax-h3-cloud` 列不是 `selected`／`fallback`，會 exit 6、不送出；同一個專案已核准的評估直接沿用，`regen` 沿用該資料夾 `meta.json` 記的那份。
 4. 送出後每 10 秒查一次狀態；完成就下載成 `clip.mp4`（重製為 `clip_2k.mp4`），`meta.json` 記錄 task_id、估價、實際用量。
 5. 等太久（預設 30 分鐘）會留下 task_id 並 exit 5，之後用 `status <task_id> --download --out <資料夾>` 接回來。排隊中的任務可以 `cancel`（不扣款）。
+   送出前 `meta.json` 先記 `"status": "submitting"`（程式在送出途中被中斷也會留下這個標記）。送出時逾時、連線中斷、TLS 錯誤、回 HTTP 408 或 5xx、回 2xx 卻不是 JSON 或沒有 task_id，都表示不知道雲端有沒有收下：`meta.json` 改記 `"status": "submit-unknown"` 並 **exit 7**（exit 5 只表示任務還在跑），不重試。同一個 `--out` 之後的 `run`／`regen --yes`，遇到這兩種標記，或已經有 task_id 卻還沒下載、任務也沒失敗或取消的，都會拒送（exit 1）；先到 MiniMax 後台查任務清單或等幾分鐘，再用 `status <task_id> --download --out <資料夾>`：片子取回、或任務是失敗／取消時標記才清掉，任務還在跑時保留（2026-12-21 起）。只有連線被拒、網域查不到、憑證驗證失敗（確定沒送出）與 MiniMax 自己拒收（4xx，限速 429 會自動重試）照一般失敗 exit 1。
 
 錯誤對照：401 金鑰錯、402 餘額不足、422 內容被判定敏感（改寫提示詞或換圖）、429 限速（送出時自動退避重試 3 次）。
 
@@ -13300,6 +13301,14 @@ the shots in the cloud.
 
 Nothing is sent and nothing is charged unless --yes is given; the estimate is printed
 first and the agent must show it to the user before re-running with --yes.
+Just before the POST, <out>/meta.json says "status": "submitting" (a run killed while sending leaves it). A send
+whose answer never comes back (time-out, dropped connection, TLS error, HTTP 408 / 5xx, a 2xx without JSON or
+task_id) may still have created a paid task: meta.json gets "status": "submit-unknown" and the command exits 7
+(exit 5 stays "task still running"); it is never sent again on its own. run / regen --yes refuse a folder marked
+so, or holding a task whose clip was never fetched, until a person has checked MiniMax's task list (`status <id>
+--download --out` fetches a task that is there; the mark clears once the clip is downloaded or the task failed
+or was cancelled; with no task there, move meta.json aside). Only connection refused, a name not resolved or a
+certificate not accepted (surely never sent) and MiniMax's own refusals (4xx) are plain failures (exit 1).
 With --yes, run / regen also need the project's TOOL_EVALUATION.md (found above --out / --shot, or
 --tool-evaluation <path>) to pass video-tool-evaluation's validator with `gen-minimax-h3-cloud` selected or
 fallback (tool_eval_gate.py); otherwise they stop with exit 6 before anything is sent.
@@ -13310,6 +13319,7 @@ import argparse
 import base64
 import datetime as dt
 import getpass
+import http.client
 import importlib.util
 import json
 import math
@@ -13317,6 +13327,8 @@ import mimetypes
 import os
 import platform
 import shutil
+import socket
+import ssl
 import subprocess
 import sys
 import time
@@ -13357,7 +13369,8 @@ INLINE_MAX_MB = 8          # larger local files go through /v1/files/upload inst
 DEFAULT_MAX_USD = 2.0
 EXIT_NEEDS_CONFIRM = 3
 EXIT_OVER_BUDGET = 4
-EXIT_PENDING = 5
+EXIT_PENDING = 5          # a task was sent and is still running (paid for): fetch it later with `status`
+EXIT_SUBMIT_UNKNOWN = 7   # a send whose answer never came: a task may exist; meta.json says submit-unknown
 EXIT_NO_EVALUATION = tool_eval_gate.EXIT_NO_EVALUATION
 ROUTE = "gen-minimax-h3-cloud"
 
@@ -13824,6 +13837,73 @@ def finish(task: dict, out: Path, meta: dict, name: str) -> int:
     return EXIT_PENDING
 
 
+SUBMIT_UNKNOWN = "submit-unknown"
+SUBMITTING = "submitting"   # written just before the POST: a run killed while sending leaves it behind
+UNSETTLED = (SUBMIT_UNKNOWN, SUBMITTING)
+
+
+def outcome_unknown(error: BaseException) -> bool:
+    """False only when the request surely never left this machine: connection refused, name not resolved, or the
+    server's certificate not accepted. Anything else (time-outs, resets, a connection closed mid-request, TLS
+    errors after the handshake, HTTP protocol errors, an unreachable network) may have reached MiniMax and
+    created a paid task, so it counts as unknown (fifth review 2026-12-21: the other way round let new error
+    kinds pass as plain failures)."""
+    reason = error.reason if isinstance(error, urllib.error.URLError) else error
+    return not isinstance(reason, (ConnectionRefusedError, socket.gaierror, ssl.SSLCertVerificationError))
+
+
+def read_meta(out: Path) -> dict:
+    try:
+        meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return meta if isinstance(meta, dict) else {}
+
+
+def earlier_send(out: Path) -> str | None:
+    """Why <out> must not be sent again, or None. "unknown": the last send's answer never came (or the run was
+    killed while sending). "pending": a task was sent and its clip never fetched (no "output"), and it did not
+    fail or get cancelled — the same rule as code-animation-video's ai_video.py."""
+    meta = read_meta(out)
+    if meta.get("status") in UNSETTLED:
+        return "unknown"
+    task = meta.get("task") if isinstance(meta.get("task"), dict) else {}
+    if meta.get("task_id") and not meta.get("output") and task.get("status") not in ("failed", "cancelled"):
+        return "pending"
+    return None
+
+
+def refuse_earlier(out: Path, why: str) -> int:
+    meta = read_meta(out)
+    if why == "unknown":
+        print(f"沒有送出：{out / 'meta.json'} 記錄上一次送出沒有收到回應（{meta.get('status')}），MiniMax 那邊可能已經建立任務並計費。"
+              f"\n請先到 MiniMax 後台的任務清單查看（或等幾分鐘）：有任務就用 status <task_id> --download --out {out} 取回；"
+              "確定沒有任務，才把 meta.json 移到別處後重新估價。", file=sys.stderr)
+    else:
+        print(f"沒有送出：這個資料夾已經送過任務 {meta.get('task_id')}（已計費），片子還沒取回。先用 "
+              f"status {meta.get('task_id')} --download --out {out} 查詢並取回；任務失敗或取消後才能再送。", file=sys.stderr)
+    return 1
+
+
+def send_unknown(out: Path, meta: dict, why: str, detail: dict) -> int:
+    meta["status"] = SUBMIT_UNKNOWN
+    meta["error"] = detail
+    meta["submitted_at"] = dt.datetime.now().isoformat(timespec="seconds")
+    write_meta(out, meta)
+    print(f"送出結果不明：{why}。請求可能已經送到 MiniMax，任務可能已建立並計費，所以不會自動重送。"
+          f"\n請到 MiniMax 後台的任務清單查看，或等幾分鐘再查：有任務就用 status <task_id> --download --out {out} 取回；"
+          f"確定沒有任務，才把 {out / 'meta.json'}（status {SUBMIT_UNKNOWN}）移到別處後重新估價送出。", file=sys.stderr)
+    return EXIT_SUBMIT_UNKNOWN
+
+
+def send_failed(out: Path, meta: dict, message: str, detail: dict) -> int:
+    meta.pop("status", None)
+    meta["error"] = detail
+    write_meta(out, meta)
+    print(message, file=sys.stderr)
+    return 1
+
+
 def submit(kind: str, endpoint: str, payload: dict, media: list[Media], out: Path, meta: dict,
            args: argparse.Namespace, name: str) -> int:
     key = need_key()
@@ -13831,22 +13911,36 @@ def submit(kind: str, endpoint: str, payload: dict, media: list[Media], out: Pat
         m.resolve(key)
     if "content" in payload:
         payload["content"] = payload["content"] + [m.item() for m in media]
+    meta["status"] = SUBMITTING
+    meta["submitting_since"] = dt.datetime.now().isoformat(timespec="seconds")
+    write_meta(out, meta)
     for attempt in range(4):
         try:
             result = api("POST", endpoint, payload, key=key)
             break
         except ApiError as e:
-            if e.status == 429 and attempt < 3:
+            if e.status == 429 and attempt < 3:  # refused for now: nothing was created
                 time.sleep(15 * (attempt + 1))
                 continue
-            print(f"送出失敗：{e}" + (f"\n提示：{HINTS[e.status]}" if e.status in HINTS else ""), file=sys.stderr)
-            meta["error"] = {"status": e.status, "type": e.kind, "message": e.message, "request_id": e.request_id}
-            write_meta(out, meta)
-            return 1
-    task_id = str(result.get("task_id") or "")
-    if not task_id:
-        print(f"沒有拿到 task_id：{json.dumps(result)[:300]}", file=sys.stderr)
-        return 1
+            detail = {"status": e.status, "type": e.kind, "message": e.message, "request_id": e.request_id}
+            if e.status == 408 or e.status >= 500:  # the gateway or server broke off: it may have taken the job
+                return send_unknown(out, meta, f"HTTP {e.status} {e.message[:200]}", detail)
+            return send_failed(out, meta, f"送出失敗：{e}" + (f"\n提示：{HINTS[e.status]}" if e.status in HINTS else ""),
+                               detail)
+        except (OSError, http.client.HTTPException) as e:  # URLError and ssl.SSLError are OSErrors; never retried
+            # (before ValueError: ssl.SSLCertVerificationError is both)
+            reason = e.reason if isinstance(e, urllib.error.URLError) else e
+            detail = {"type": type(reason).__name__, "message": str(reason)}
+            if outcome_unknown(e):
+                return send_unknown(out, meta, str(reason), detail)
+            return send_failed(out, meta, f"送出失敗（請求沒有送到 MiniMax，沒有扣款）：{reason}", detail)
+        except ValueError as e:  # a 2xx whose body is not JSON
+            return send_unknown(out, meta, f"回應不是 JSON（{e}）", {"type": "ValueError", "message": str(e)})
+    task_id = str(result.get("task_id") or "") if isinstance(result, dict) else ""
+    if not task_id:  # MiniMax answered 2xx but named no task: it may still have made one
+        return send_unknown(out, meta, f"回應裡沒有 task_id：{json.dumps(result, ensure_ascii=False)[:300]}",
+                            {"type": "no_task_id", "message": json.dumps(result, ensure_ascii=False)[:300]})
+    meta.pop("status", None)
     meta["task_id"] = task_id
     meta["submitted_at"] = dt.datetime.now().isoformat(timespec="seconds")
     write_meta(out, meta)
@@ -13919,6 +14013,9 @@ def cmd_run(args: argparse.Namespace) -> int:
     if cost["usd"] > args.max_usd:
         print(f"估計 US${cost['usd']:.2f} 超過上限 {args.max_usd:.2f}，沒有送出。確認後用 --max-usd 調高。")
         return EXIT_OVER_BUDGET
+    earlier = earlier_send(out)
+    if earlier:
+        return refuse_earlier(out, earlier)
     stop, evaluation = tool_eval_gate.gate(args.tool_evaluation, [out] + ([Path(args.shot)] if args.shot else []),
                                            ROUTE, "MiniMax H3 雲端生成")
     if stop:
@@ -13981,6 +14078,9 @@ def cmd_regen(args: argparse.Namespace) -> int:
     if cost["usd"] > args.max_usd:
         print(f"估計 US${cost['usd']:.2f} 超過上限 {args.max_usd:.2f}，沒有送出。")
         return EXIT_OVER_BUDGET
+    earlier = earlier_send(out)
+    if earlier:
+        return refuse_earlier(out, earlier)
     stop, evaluation = tool_eval_gate.gate(args.tool_evaluation or recorded_evaluation(out), [out], ROUTE, "MiniMax H3 2K 重製")
     if stop:
         return stop
@@ -13998,8 +14098,18 @@ def cmd_status(args: argparse.Namespace) -> int:
         out = Path(args.out).expanduser().resolve()
         meta_file = out / "meta.json"
         meta = json.loads(meta_file.read_text(encoding="utf-8")) if meta_file.exists() else {"task_id": args.task_id}
+        unsettled = meta.get("status") in UNSETTLED
+        if unsettled:  # a person found the task the unanswered send made
+            meta["task_id"] = args.task_id
         name = "clip_2k.mp4" if task.get("task_type") == "regeneration" else "clip.mp4"
-        return finish(task, out, meta, name)
+        code = finish(task, out, meta, name)
+        if unsettled and (code == 0 or task.get("status") in ("failed", "cancelled")):
+            # settled: the clip is here, or that task is over and charged nothing for a clip; a task still
+            # running keeps the mark (fifth review 2026-12-21)
+            meta.pop("status", None)
+            meta["submit_unknown_resolved"] = dt.datetime.now().isoformat(timespec="seconds")
+            write_meta(out, meta)
+        return code
     return 0
 
 
@@ -23692,6 +23802,291 @@ class Paid(Base):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_KIE_VIDEO_PY_3652066D34
+
+# media-asset-kit/tests/test_minimax_submit_unknown.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_minimax_submit_unknown.py")"
+cat > "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_minimax_submit_unknown.py" <<'AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_MINIMAX_SUBMIT_UNKNOWN_PY_1996B6BB96'
+"""2026-12-21: a MiniMax send whose answer never arrived may already be a paid task.
+
+Before the POST, out/meta.json says "status": "submitting" (a killed run leaves it there); a time-out, a dropped
+connection, a TLS error, HTTP 408 / 5xx, a 2xx that is not JSON or has no task_id all turn it into
+"submit-unknown" and exit 7 (EXIT_SUBMIT_UNKNOWN; 5 stays "task still running"), never retried. Only a send that
+surely never left (connection refused, name not resolved, certificate not accepted) or that MiniMax refused
+(4xx) is a plain failure. Folders marked so, or holding a task that was never fetched, are refused by run / regen
+--yes. Only fakes and a server on 127.0.0.1: no request reaches the real API.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import errno
+import http.client
+import http.server
+import io
+import json
+import shutil
+import socket
+import ssl
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import minimax_h3  # noqa: E402
+
+UNKNOWN = getattr(minimax_h3, "EXIT_SUBMIT_UNKNOWN", "EXIT_SUBMIT_UNKNOWN missing")
+
+
+def args(timeout: int = 5) -> argparse.Namespace:
+    return argparse.Namespace(poll=1, timeout=timeout)
+
+
+def new_out(test: unittest.TestCase) -> Path:
+    out = Path(tempfile.mkdtemp())
+    test.addCleanup(shutil.rmtree, out, True)
+    return out
+
+
+def read_meta(out: Path) -> dict:
+    path = out / "meta.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+class SubmitOutcomeTests(unittest.TestCase):
+    def submit(self, error: BaseException | None = None, result=None, task=None):
+        out = new_out(self)
+        calls, marks = [], []
+
+        def fake_api(method, path, payload=None, **kw):
+            calls.append(path)
+            marks.append(read_meta(out).get("status"))
+            if error is not None:
+                raise error
+            return result
+
+        buf = io.StringIO()
+        with mock.patch.object(minimax_h3, "need_key", return_value="k"), \
+                mock.patch.object(minimax_h3, "api", side_effect=fake_api), \
+                mock.patch.object(minimax_h3, "poll", return_value=task or {"status": "processing"}), \
+                mock.patch.object(minimax_h3.time, "sleep"), \
+                contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            code = minimax_h3.submit("影片生成", "/v2/video_generation", {"model": "MiniMax-H3", "content": []}, [],
+                                     out, {"kind": "generation"}, args(), "clip.mp4")
+        self.assertEqual(len(calls), 1, "a send is never repeated on its own")
+        self.assertEqual(marks, ["submitting"], "meta.json says submitting before the POST leaves")
+        return code, read_meta(out), buf.getvalue()
+
+    def assertUnknown(self, error=None, result=None):
+        code, meta, printed = self.submit(error, result)
+        self.assertEqual(code, UNKNOWN, (error, result, printed))
+        self.assertEqual(meta.get("status"), "submit-unknown", (error, result))
+        self.assertNotIn("task_id", meta)
+        self.assertIn("status", printed)
+
+    def test_no_answer_is_unknown(self):
+        for error in (TimeoutError("timed out"), socket.timeout("timed out"),
+                      urllib.error.URLError(TimeoutError("timed out")), urllib.error.URLError("timed out"),
+                      http.client.RemoteDisconnected("Remote end closed connection without response"),
+                      http.client.IncompleteRead(b"{"), ConnectionResetError("reset by peer"), BrokenPipeError(),
+                      urllib.error.URLError(ConnectionResetError("reset")),
+                      OSError(errno.ENETUNREACH, "Network is unreachable")):
+            self.assertUnknown(error)
+
+    def test_tls_errors_mid_send_are_unknown(self):
+        for error in (ssl.SSLEOFError(8, "EOF occurred in violation of protocol"),
+                      urllib.error.URLError(ssl.SSLEOFError(8, "EOF")),
+                      ssl.SSLZeroReturnError(6, "TLS/SSL connection has been closed"),
+                      ssl.SSLError(1, "record layer failure")):
+            self.assertUnknown(error)
+
+    def test_http_408_and_5xx_are_unknown(self):
+        for status in (408, 500, 502, 503, 504):
+            self.assertUnknown(minimax_h3.ApiError(status, "error", "upstream trouble"))
+
+    def test_2xx_that_is_not_json_or_has_no_task_id_is_unknown(self):
+        self.assertUnknown(ValueError("Expecting value: line 1 column 1 (char 0)"))
+        for result in ({}, {"base_resp": {"status_code": 0}}, {"task_id": ""}, [], "ok"):
+            self.assertUnknown(result=result)
+
+    def test_a_send_that_never_left_or_was_refused_is_a_plain_failure(self):
+        cert = ssl.SSLCertVerificationError(1, "certificate verify failed")
+        for error in (urllib.error.URLError(ConnectionRefusedError("refused")),
+                      urllib.error.URLError(socket.gaierror("nodename nor servname provided")),
+                      urllib.error.URLError(cert), cert,
+                      minimax_h3.ApiError(400, "invalid_request", "bad"), minimax_h3.ApiError(401, "auth", "bad key"),
+                      minimax_h3.ApiError(402, "billing", "no balance"), minimax_h3.ApiError(422, "sensitive", "x"),
+                      minimax_h3.ApiError(200, "base_resp", "insufficient balance (1008)")):
+            code, meta, printed = self.submit(error)
+            self.assertEqual(code, 1, (error, printed))
+            self.assertNotIn("status", meta, error)
+            self.assertIn("error", meta)
+
+    def test_a_task_id_clears_the_mark(self):
+        code, meta, _ = self.submit(result={"task_id": "T-1"})
+        self.assertEqual(code, minimax_h3.EXIT_PENDING)
+        self.assertEqual(meta["task_id"], "T-1")
+        self.assertNotIn("status", meta)
+
+    def test_a_run_killed_while_sending_leaves_the_mark(self):
+        out = new_out(self)
+        with mock.patch.object(minimax_h3, "need_key", return_value="k"), \
+                mock.patch.object(minimax_h3, "api", side_effect=KeyboardInterrupt), \
+                self.assertRaises(KeyboardInterrupt):
+            minimax_h3.submit("影片生成", "/v2/video_generation", {"model": "MiniMax-H3", "content": []}, [], out,
+                              {"kind": "generation"}, args(), "clip.mp4")
+        self.assertEqual(read_meta(out).get("status"), "submitting")
+
+
+class LocalServerTests(unittest.TestCase):
+    """The real api() against a throw-away HTTP server on 127.0.0.1."""
+
+    def serve(self, status, body, ctype="application/json"):
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def reply(self):
+                data = body.encode("utf-8")
+                self.send_response(status)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                self.reply()
+
+            def do_GET(self):
+                self.send_response(200)
+                data = b'{"task": {"status": "processing"}}'
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *a):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_address[1]}"
+
+    def send(self, status, body, ctype="application/json"):
+        out = new_out(self)
+        buf = io.StringIO()
+        with mock.patch.object(minimax_h3, "API_BASE", self.serve(status, body, ctype)), \
+                mock.patch.object(minimax_h3, "need_key", return_value="k"), \
+                mock.patch.object(minimax_h3.time, "sleep"), \
+                contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            code = minimax_h3.submit("影片生成", "/v2/video_generation", {"model": "MiniMax-H3", "content": []}, [],
+                                     out, {"kind": "generation"}, args(timeout=-1), "clip.mp4")
+        return code, read_meta(out)
+
+    def test_gateway_errors_and_odd_2xx_answers(self):
+        for status, body, ctype in ((502, "bad gateway", "text/html"),
+                                    (504, '{"error": {"type": "gateway_timeout", "message": "upstream"}}', "application/json"),
+                                    (200, "<html></html>", "text/html"), (200, "{}", "application/json")):
+            code, meta = self.send(status, body, ctype)
+            self.assertEqual((code, meta.get("status")), (UNKNOWN, "submit-unknown"), (status, body))
+
+    def test_refused_request_and_normal_task(self):
+        code, meta = self.send(422, '{"error": {"type": "sensitive", "message": "no"}}')
+        self.assertEqual(code, 1)
+        self.assertNotIn("status", meta)
+        code, meta = self.send(200, '{"task_id": "T-7"}')
+        self.assertEqual((code, meta.get("task_id"), meta.get("status")), (minimax_h3.EXIT_PENDING, "T-7", None))
+
+
+class FolderGuardTests(unittest.TestCase):
+    """run / regen --yes refuse a folder whose last send is unknown, half-sent, or a task never fetched; `status
+    --download` clears the mark only when the clip came back or the task failed / was cancelled."""
+
+    def folder(self, meta: dict) -> Path:
+        out = new_out(self) / "S01"
+        out.mkdir()
+        (out / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+        return out
+
+    def cli(self, argv):
+        buf = io.StringIO()
+        with mock.patch.object(minimax_h3, "load_key", return_value="k"), \
+                mock.patch.object(minimax_h3.tool_eval_gate, "gate", return_value=(None, Path("TOOL_EVALUATION.md"))), \
+                mock.patch.object(minimax_h3, "submit", return_value=0) as submit, \
+                contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            code = minimax_h3.main(argv)
+        return code, buf.getvalue(), submit
+
+    def sends(self, out):
+        return [["run", "--prompt", "a cat", "--out", str(out), "--yes"],
+                ["regen", "--source-task", "T-1", "--duration", "5", "--out", str(out), "--yes"]]
+
+    def test_unknown_or_half_sent_folders_are_refused(self):
+        for mark in ("submit-unknown", "submitting"):
+            out = self.folder({"kind": "generation", "status": mark})
+            for argv in self.sends(out):
+                code, printed, submit = self.cli(argv)
+                self.assertEqual(code, 1, printed)
+                self.assertIn(mark, printed)
+                submit.assert_not_called()
+            code, _, _ = self.cli(["run", "--prompt", "a cat", "--out", str(out)])
+            self.assertEqual(code, minimax_h3.EXIT_NEEDS_CONFIRM, "pricing alone is still allowed")
+
+    def test_a_task_never_fetched_is_refused(self):
+        for meta in ({"task_id": "T-3"}, {"task_id": "T-3", "task": {"status": "processing"}},
+                     {"task_id": "T-3", "task": {"status": "succeeded"}}):
+            out = self.folder(meta)
+            for argv in self.sends(out):
+                code, printed, submit = self.cli(argv)
+                self.assertEqual(code, 1, (meta, printed))
+                self.assertIn("status T-3 --download", printed)
+                submit.assert_not_called()
+
+    def test_fetched_failed_or_cancelled_tasks_do_not_block(self):
+        for meta in ({"task_id": "T-3", "task": {"status": "succeeded"}, "output": "clip.mp4"},
+                     {"task_id": "T-3", "task": {"status": "failed"}},
+                     {"task_id": "T-3", "task": {"status": "cancelled"}}, {"error": {"status": 402}}):
+            out = self.folder(meta)
+            code, printed, submit = self.cli(self.sends(out)[0])
+            self.assertEqual(code, 0, (meta, printed))
+            submit.assert_called_once()
+
+    def status(self, out, task, download_ok=True):
+        def fake_download(url, dest):
+            dest.write_bytes(b"mp4")
+
+        buf = io.StringIO()
+        with mock.patch.object(minimax_h3, "need_key", return_value="k"), \
+                mock.patch.object(minimax_h3, "api", return_value={"task": task}), \
+                mock.patch.object(minimax_h3, "download", side_effect=fake_download), \
+                mock.patch.object(minimax_h3, "probe_seconds", return_value=None), \
+                contextlib.redirect_stdout(buf):
+            code = minimax_h3.main(["status", str(task["id"]), "--download", "--out", str(out)])
+        return code, read_meta(out)
+
+    def test_status_download_clears_the_mark_only_when_settled(self):
+        out = self.folder({"kind": "generation", "status": "submit-unknown"})
+        code, meta = self.status(out, {"id": "T-9", "status": "processing"})
+        self.assertEqual(code, minimax_h3.EXIT_PENDING)
+        self.assertEqual(meta.get("status"), "submit-unknown", "a task still running keeps the mark")
+        self.assertEqual(meta.get("task_id"), "T-9")
+        code, meta = self.status(out, {"id": "T-9", "status": "succeeded", "content": {"url": "https://x/clip.mp4"}})
+        self.assertEqual(code, 0)
+        self.assertNotIn("status", meta)
+        self.assertTrue((out / "clip.mp4").exists())
+        for mark in ("submit-unknown", "submitting"):
+            out = self.folder({"kind": "generation", "status": mark})
+            code, meta = self.status(out, {"id": "T-8", "status": "failed", "error": {"message": "x"}})
+            self.assertEqual(code, 1)
+            self.assertNotIn("status", meta)
+            self.assertEqual(meta.get("task_id"), "T-8")
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_MEDIA_ASSET_KIT_TESTS_TEST_MINIMAX_SUBMIT_UNKNOWN_PY_1996B6BB96
 
 # media-asset-kit/tests/test_music_library.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/media-asset-kit/tests/test_music_library.py")"

@@ -1154,7 +1154,7 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.10.12"
+  version: "0.10.14"
   last-updated: "2026-12-21"
 ---
 
@@ -4050,6 +4050,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 95. **獨立審查（同日）抓到的六處**：①雲端估價時 `minimax_h3.py` 會重寫專案的 `prompt.txt`、讓它看起來比 spec 新，舊提示詞接著就被當成手改版送出；現在估價寫在暫存資料夾，過期改看 `prompt.meta.json` 的內容雜湊。②雲端秒數四捨五入（4.5 送成 4 秒，片子會停格），改成無條件進位、夾在 4–15 秒，切換時間照送出秒數查。③估價失敗（例如 3.4 秒）也印「加 `--yes`」、以 0 結束；`prompt` 對 4 秒以下只警告。④送出後任務還在跑（已扣款）時只印失敗，下次 `--yes` 會再送再扣；現在印 task_id 與查狀態的指令，`meta.json` 有未完成的任務就不再送。⑤`prompt` 會無聲蓋掉手改過的提示詞；現在跳過並警告，`--force` 才重寫、舊檔進 `_prev/`。⑥影片卡的 `out` 寫在 `at` 之前或影片播完之後都照樣放；現在停下。另有 `check` 拼圖失敗或缺片仍以 0 結束、舊的 `check-1.png` 留在原地，`--only` 打錯什麼都不做，實拍片路徑寫成 `./web/` 就認不出來，沒有擺放的格檔也被重寫（CRLF 變 LF），都已修。
 96. **第二輪獨立審查（同日）**：①雲端片段下載後因為不合格刪掉 `clip.mp4`，`run` 卻因為 `meta.json` 記著成功的任務永遠擋下；現在有 `output`（已下載）就把舊紀錄移到 `_prev/` 照常重送，只有沒狀態、還沒結束或成功但沒下載時才擋。②不加 `--only` 的 `--keep-edits` 會把「沒手改、只是 spec 變了」的舊提示詞收成新 spec 的，之後照舊內容生成；現在只收手改過的檔，其餘照常重寫。③短於 4 秒：`prompt` 說會擋，`run` 卻照做（雲端還照 4 秒收費）；現在雲端在送出前擋下，本機與自己的 runner 只警告。④⑤照片的署名檢查與寫進格檔的路徑，比照實拍影片改用解析後的路徑、寫專案內相對路徑並網址編碼（檔名有 `#` 時 lint 原本報缺檔、算圖靜靜略過）。另有只改 seed 被當成過期、`--keep-edits` 之後每次都再警告、`h3local` 估時間時對壞提示詞只警告、沒有 ffprobe 時 `check` 噴 traceback，都已修。
 97. **最終審查（同日）**：①收下手改版之後 `prompt --force` 不重寫；現在 `--force` 永遠優先。②沒有 `prompt.meta.json` 的舊專案，不加 `--only` 的 `--keep-edits` 會把過期提示詞也收下；現在沒有紀錄的檔要點名才收，否則列出差異。③照片 `src` 在專案外或經過 symlink 的資料夾時署名檢查被略過；改回連寫法也比對、路徑段裡出現 `assets/images/web` 就要署名。另外切換時間改回照 spec 的秒數查、讀不到報價算估價失敗、缺片時也先把舊的 `check-*.png` 移走，`sheet.py` 失敗照它自己的原因說。
+98. **剩餘項目補完（同日，Arry 指示：不需要 Windows 或 PowerPoint 的都修）**：①雲端 spec 長於 15 秒原本靜靜截成 15 秒，現在和短於 4 秒一樣擋下，請你拆成兩個 spec；本機 runner 只警告。②`--yes` 原本不管估價後 spec 有沒有改，現在估價寫 `estimate.json`（秒數、報價、提示詞雜湊），`--yes` 重新估一次、三項全同才送，送出就用掉那份估價。③自己的 runner 以非 0 結束卻留下 `clip.mp4`，原本當成功；現在改名 `clip.failed-<時間>.mp4` 留著、算失敗（`h3local` 同）。④片子和提示詞脫鉤：成功時寫 `clip.meta.json`，提示詞變了 `run`、`check` 會警告，`run --force-clip` 只重做那幾段。⑤`place_media.py` 卡片的 `at` 超過格長原本照放（永遠看不到），現在停下，背景只警告。⑥影片長度原本量整個檔，聲音比畫面長的片會漏掉「畫面停住」的警告，現在量第一條影像軌。⑦`minimax_h3.py` 送出時逾時或斷線原本直接噴錯、沒有紀錄，`run` 可能再送一次（再扣一次款）；現在記 `submit-unknown`、回 5，`run --yes` 與 `ai_video.py` 都不再自動重送，要人先查任務清單。⑧`references/local-examples/` 4 個 JSON 裡的家目錄路徑換成 `{{DRIVE}}`。
+99. **第五次獨立審查（同日）**：①`minimax_h3.py` 送出時回 HTTP 408／5xx 原本當成確定失敗、沒有標記，可能重複付費；現在和逾時一樣記 `submit-unknown`。②回 2xx 卻不是 JSON 或沒有 task_id 也算結果不明。③「結果不明」改成反過來判斷：只有連線被拒、網域查不到、憑證驗證失敗算確定沒送出，其他網路錯誤（含 TLS）都算不明。④`status --download` 只在片子取回或任務失敗、取消時清標記；`run`／`regen --yes` 遇到已送出卻還沒取回的任務也拒送。⑤`--yes` 時 `minimax_h3.py` 在送出前就停下，`estimate.json` 與移走的舊片放回原位。⑥送出前先記 `submitting`（中途被砍也留下標記），結果不明改用結束碼 7，5 只表示任務還在跑；`clip.meta.json` 的雜湊在生成前算好；`--force-clip` 連 `h3_meta.json` 一起移走。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_LESSONS_MD_68619CAD57
 
 # code-animation-video/references/explainer-workflow.md
@@ -4636,7 +4638,7 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
 
 1. **第一格用生成的靜態圖**：先照上一節生成符合主題配色的圖，H3 再從這張圖開始動，影片的風格、配色才和片子一致；同一張圖可以生成好幾段不同動作。
 2. **寫 spec**：`assets/videos/gen/specs/<名稱>.json`（範例 `assets/explainer/video-specs/`）。每段 4–15 秒（H3 官方範圍；Mac 本機 4–12 秒最穩，實測也做過 3 秒，見〈Mac 本機參數〉），`first_frame` 是相對 spec 檔的路徑；主體寫「沒有品牌、沒有文字」；動作寫成一句清楚的事件，加上鏡頭運動與聲音描述。
-3. **產生提示詞**（不花錢）：`python3 "$SKILL/ai_video.py" prompt --project "$P"`，在 `assets/videos/gen/<名稱>/prompt.txt` 寫出 H3 官方的六段格式，並用參考 runner 的檢查規則逐段核對（六段的名稱與順序、每段結尾冒號、`[Shot N]` 連號、第二鏡起要有切換時間）；不合格印 `ERROR` 並以 1 結束，通常是 spec 第二個鏡頭以後漏寫 `at`。片段短於 4 秒只警告：雲端 runner 會擋（它會照 4 秒收費），Mac 本機 `h3local` 與自己的 runner 只警告照做。同一個資料夾另寫 `prompt.meta.json`，記下這份提示詞是從哪個 spec 內容產生的。已經存在、又被手改過的 `prompt.txt`（和 `prompt` 上次產生的版本不同，或根本沒有紀錄）不會被蓋掉，只印警告：要重寫就加 `--force`（舊檔先移到 `_prev/<時間>/`，不刪），要把手改版當成目前 spec 的提示詞就加 `--keep-edits`（只對手改過的檔有作用；沒手改、只是 spec 變了的照常重寫，舊檔同樣先進 `_prev/`；收下後不再警告；沒有 `prompt.meta.json` 的舊專案分不出手改與過期，要用 `--only <名稱>` 點名才收，否則列出差異、以 1 結束）。`--force` 永遠優先，連已收下的手改版也會重寫（舊檔先進 `_prev/`）。這兩個旗標只給 `prompt`，`run`、`check` 加了會被拒絕。手改過的提示詞可以單獨核對：`python3 "$SKILL/h3_runner.py" --lint <prompt.txt> --duration <秒數>`。首幀圖還沒做也可以先跑（只警告），雲端估價也不需要首幀，所以可以先估價、等使用者同意再花生圖額度；真的生成（`--yes` 或自己的 runner）才一定要有首幀。
+3. **產生提示詞**（不花錢）：`python3 "$SKILL/ai_video.py" prompt --project "$P"`，在 `assets/videos/gen/<名稱>/prompt.txt` 寫出 H3 官方的六段格式，並用參考 runner 的檢查規則逐段核對（六段的名稱與順序、每段結尾冒號、`[Shot N]` 連號、第二鏡起要有切換時間）；不合格印 `ERROR` 並以 1 結束，通常是 spec 第二個鏡頭以後漏寫 `at`。片段短於 4 秒或長於 15 秒只警告：雲端 runner 會擋（短的會照 4 秒收費，長的只會做 15 秒、把鏡頭截短；長片段拆成兩個 spec），Mac 本機 `h3local` 與自己的 runner 只警告照做。同一個資料夾另寫 `prompt.meta.json`，記下這份提示詞是從哪個 spec 內容產生的。已經存在、又被手改過的 `prompt.txt`（和 `prompt` 上次產生的版本不同，或根本沒有紀錄）不會被蓋掉，只印警告：要重寫就加 `--force`（舊檔先移到 `_prev/<時間>/`，不刪），要把手改版當成目前 spec 的提示詞就加 `--keep-edits`（只對手改過的檔有作用；沒手改、只是 spec 變了的照常重寫，舊檔同樣先進 `_prev/`；收下後不再警告；沒有 `prompt.meta.json` 的舊專案分不出手改與過期，要用 `--only <名稱>` 點名才收，否則列出差異、以 1 結束）。`--force` 永遠優先，連已收下的手改版也會重寫（舊檔先進 `_prev/`）。這兩個旗標只給 `prompt`，`run`、`check` 加了會被拒絕。手改過的提示詞可以單獨核對：`python3 "$SKILL/h3_runner.py" --lint <prompt.txt> --duration <秒數>`。首幀圖還沒做也可以先跑（只警告），雲端估價也不需要首幀，所以可以先估價、等使用者同意再花生圖額度；真的生成（`--yes` 或自己的 runner）才一定要有首幀。
 4. **生成**，依機器擇一：
    - **Apple Silicon Mac 本機**（64 GB 統一記憶體，`media_kit.py status` 顯示 `h3local` 已安裝）：`python3 "$SKILL/ai_video.py" run --project "$P" --runner h3local` 先印每段的預估時間，把要等多久告訴使用者，同意後加 `--yes` 重跑。它逐段呼叫 `media-asset-kit` 的 `h3_local.py`（`duration`→`--secs`、`size`→`--size`、`seed`→`--seed`、首幀→`--first-frame`、`prompt.txt`→`--prompt-file`；spec 寫 `"full14": true` 才跑 14 步），ComfyUI 只啟動一次、段與段之間不關、全部做完自動關；原本就開著的伺服器沿用，不會關掉它。不上傳、不花錢，代價是時間；每段都一定要有首幀，一次只跑一個 GPU 工作。`h3_local.py` 用 ComfyUI 的 SaveVideo 存檔，位元率比上游 `h3_shot.py` 低，當解說片的卡片或半透明背景夠用。參數照下面〈Mac 本機參數〉。
    - **雲端（沒有 GPU 也能用）**：`python3 "$SKILL/ai_video.py" run --project "$P" --runner minimax-cloud` 只估價（實測 5 秒 768P 約 US$0.40），把價格給使用者，同意後加 `--yes` 重跑；單段上限 `--max-usd`（預設 2）。它呼叫 `media-asset-kit` 的 `minimax_h3.py`（首幀模式；畫面有人開口時台詞由 H3 自己念，先告知並詢問，解說片的片段預設不讓人物說話），金鑰由使用者本人存，`key-check` 不扣款。第一次 `--yes` 之前 `TOOL_EVALUATION.md` 要已經通過。
@@ -4645,9 +4647,11 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
    - **手動**：請使用者在 ComfyUI 用官方「MiniMax H3 Reference to Video」模板生成，把 `clip.mp4` 放回同一個位置。
    - **都沒有時**，選一個退路並寫進需求摘要：只給使用者 `prompt.txt` 和首幀，請他自己找地方生成；用同一張生成圖當 `background` 或 `card`（`media.json` 用 `image`），標「AI 生成示意圖」；或不放影片。
 
-   `run` 不論走哪條 runner，送出前（連只估價也一樣）都先做同一套提示詞檢查：spec 現在產生的提示詞和 `prompt.meta.json` 記的不同（改了 spec 卻忘了重跑 `prompt`；只改 seed、size 這類不影響提示詞的欄位不算），或沒有紀錄而 `prompt.txt` 又和 spec 現在會產生的不同，那一段不估價也不生成、印 `[fail]`、算進結束碼（`h3local` 加 `--yes` 時直接停下，不加時也不估時間）；判斷只看內容雜湊，不看檔案時間（複製或同步專案會改時間）。雲端只收整數秒、不收 seed（每次都是隨機結果）：spec 的秒數無條件進位、上限 15 秒（4.4 秒送 5 秒），提示詞的切換時間照 spec 自己的秒數核對（進位只用來決定送幾秒）；短於 4 秒直接擋下。雲端估價寫在暫存資料夾（`minimax_h3.py` 估價時也會重寫輸出資料夾的 `prompt.txt`），專案裡的提示詞估價前後一個位元組都不變；估價沒有走到「等你確認」（結束碼 3），讀不到報價，或報價超過 `--max-usd`（那樣加 `--yes` 也會停下不送），都算失敗，不會叫你加 `--yes`。加 `--yes` 送出後任務還在跑（`minimax_h3.py` 回 5，已扣款）時印出 task_id 與 `status <task_id> --download --out <資料夾>` 指令；之後那個資料夾的 `meta.json` 有 task_id、卻沒有 `clip.mp4` 時：任務沒有狀態、還沒結束，或標成功卻還沒下載（沒有 `output`），`run` 就不再送同一段，先查狀態把片子下載回來；已經下載過（有 `output`）、後來因為不合格刪掉 `clip.mp4` 的，`run` 把舊的 `meta.json` 移到 `_prev/<時間>/` 後照常估價或送出；任務標失敗或取消的也照常送。有任何一段失敗、被擋下或還在跑，`run` 以 1 結束。
+   `run` 不論走哪條 runner，送出前（連只估價也一樣）都先做同一套提示詞檢查：spec 現在產生的提示詞和 `prompt.meta.json` 記的不同（改了 spec 卻忘了重跑 `prompt`；只改 seed、size 這類不影響提示詞的欄位不算），或沒有紀錄而 `prompt.txt` 又和 spec 現在會產生的不同，那一段不估價也不生成、印 `[fail]`、算進結束碼（`h3local` 加 `--yes` 時直接停下，不加時也不估時間）；判斷只看內容雜湊，不看檔案時間（複製或同步專案會改時間）。雲端只收整數秒、不收 seed（每次都是隨機結果）：spec 的秒數無條件進位（4.4 秒送 5 秒），提示詞的切換時間照 spec 自己的秒數核對（進位只用來決定送幾秒）；短於 4 秒或長於 15 秒直接擋下，訊息會請你拆成兩個 spec 或改用本機 runner。雲端估價寫在暫存資料夾（`minimax_h3.py` 估價時也會重寫輸出資料夾的 `prompt.txt`），專案裡的提示詞估價前後一個位元組都不變；估價沒有走到「等你確認」（結束碼 3），讀不到報價，或報價超過 `--max-usd`（那樣加 `--yes` 也會停下不送），都算失敗，不會叫你加 `--yes`。估價成功時在那一段的資料夾寫 `estimate.json`（送出的秒數、報價、`prompt.txt` 的雜湊）；加 `--yes` 時先在暫存資料夾重新估一次，三項有任何一項和 `estimate.json` 不同（例如估價後改了 spec 秒數或提示詞），或根本沒有估價紀錄，就不送、印 `[fail]`，請你重新估價、把新價格給使用者看；送出前把 `estimate.json` 移到 `_prev/<時間>/`，所以每一次付費送出都要先有一次對應的估價（送出失敗、沒扣款時也要重估）。加 `--yes` 送出後任務還在跑（`minimax_h3.py` 回 5，已扣款）時印出 task_id 與 `status <task_id> --download --out <資料夾>` 指令；之後那個資料夾的 `meta.json` 有 task_id、卻沒有 `clip.mp4` 時：任務沒有狀態、還沒結束，或標成功卻還沒下載（沒有 `output`），`run` 就不再送同一段，先查狀態把片子下載回來；已經下載過（有 `output`）、後來因為不合格刪掉 `clip.mp4` 的，`run` 把舊的 `meta.json` 移到 `_prev/<時間>/` 後照常估價或送出；任務標失敗或取消的也照常送。`minimax_h3.py` 送出前會先在 `meta.json` 記 `"status": "submitting"`；送出後沒等到回應（逾時、連線中斷、HTTP 5xx、回應裡沒有 task_id 等）時改記 `"status": "submit-unknown"` 並回 7（回 5 只表示任務還在跑）：MiniMax 那邊可能已經建立任務並扣款，所以 `run` 之後不論估價或 `--yes` 都擋下那一段（留著 `submitting` 的，也就是送出途中被中斷的，同樣擋下），要人先到 MiniMax 後台的任務清單查（或等幾分鐘）：有任務就用 `status <task_id> --download --out <資料夾>` 取回（片子取回或任務失敗、取消時才清掉標記）；確定沒有任務，才把 `meta.json` 移到別處再估價。`minimax_h3.py` 在送出前就停下（沒有金鑰、結束碼 2、4、6，`meta.json` 沒被動過）時，`estimate.json` 與 `--force-clip` 移走的舊片都放回原位，修好後直接 `--yes`，不必重估。有任何一段失敗、被擋下或還在跑，`run` 以 1 結束。
 
-   `ai_video.py run` 的 runner 規格（自己寫 runner 時照這個）：`video_config.json` 的 `runner` 是一串指令，四個代號會被換掉——`{spec}`（spec JSON；`seed`、`size`、`duration`、`draft` 等欄位由 runner 自己讀）、`{out}`（這段影片的資料夾）、`{prompt}`（已組好的官方六段提示詞 `{out}/prompt.txt`）、`{first_frame}`（首幀的絕對路徑，沒有首幀時是空字串）。runner 只要把結果存成 `{out}/clip.mp4`（H.264；放進片子時會靜音），log 會寫到 `{out}/gen.log`。
+   每一段由 `run` 生成成功時，同一個資料夾另寫 `clip.meta.json`，記下這段片是用哪一份 `prompt.txt`（雜湊，在開始生成前就算好，生成途中改了檔也不算）做的。之後提示詞變了（重跑 `prompt` 或手改），`run` 遇到已經有片的那一段會印 `WARN`、照舊跳過，`check` 也會列出；要重做就加 `--force-clip`（只給 `run`），只重做紀錄不符的那幾段，舊片連同紀錄（`clip.meta.json`、雲端的 `meta.json`、Mac 本機的 `h3_meta.json`）先移到 `_prev/<時間>/` 再生成（雲端沒加 `--yes` 時只估價、舊片不動）。沒有 `clip.meta.json` 的片（手動放的、用 `status --download` 取回的）分不出來，不會被警告。
+
+   `ai_video.py run` 的 runner 規格（自己寫 runner 時照這個）：`video_config.json` 的 `runner` 是一串指令，四個代號會被換掉——`{spec}`（spec JSON；`seed`、`size`、`duration`、`draft` 等欄位由 runner 自己讀）、`{out}`（這段影片的資料夾）、`{prompt}`（已組好的官方六段提示詞 `{out}/prompt.txt`）、`{first_frame}`（首幀的絕對路徑，沒有首幀時是空字串）。runner 要把結果存成 `{out}/clip.mp4`（H.264；放進片子時會靜音）並以 0 結束，log 會寫到 `{out}/gen.log`。以非 0 結束卻留下 `clip.mp4` 的，那段片不算數：改名成 `clip.failed-<時間>.mp4` 留著（不刪），那一段算失敗、`run` 以 1 結束；Mac 本機 `h3local` 也照這個規則。
 5. **檢查**：`$PY "$SKILL/ai_video.py" check --project "$P"`，每段抽 8 格拼成 `check-1.png`（上一次的 `check-*.png` 一律先移到 `_prev/<時間>/`，缺片或讀不了的片也一樣；缺片、讀不了的片或拼圖失敗都以 1 結束，拼圖失敗時照 `sheet.py` 自己的訊息說原因；找不到 ffprobe 時一開始就停下），**每一張都要親眼看**：
    - 物體有沒有變形或改變形狀（當半透明背景通常可以接受，當主畫面就不行）
    - 有沒有多出零件、手腳，或零件憑空出現（實例：懸浮時被噴氣擋住的輪子，落地後才長出來）
@@ -4688,7 +4692,7 @@ python3 "$SKILL/find_images.py" get "File:<檔名>" --name <短名> --project "$
 1. 先看每一格「落定後」的 contact sheet，找**真的空著的區域**，記下 1920×1080 座標的 `box`（x、y、寬、高），不要蓋住線稿、標籤，也不要掉進字幕帶。
 2. **證據卡**放在那一格的停留段（旁白講完重點、畫面靜止時），`at` 是格內秒數；下面空間不夠時加 `"label_side": "right"`。
 3. **背景**：`after` 填該格背景圖層的 id，背景才會疊在網格上、內容下面；原本有同一個東西的線稿時，用 `"hide": ["<線稿 id>"]` 與 `"hide_at": 0` 藏起來。背景的來源字樣在右上角（`top: 72px`），不要蓋住頁碼。
-4. **影片**：加 `duration`（在畫面上幾秒），必要時加 `out`（影片結束前把整張卡淡出：播完的 clip 會被隱藏，留下空框）。`place_media.py` 會從 `index.html` 讀出那一格的長度：影片卡在格子結束前就播完、又沒寫 `out` 時停下（播完的 clip 被藏起來，只剩空框；2026-12-21 用 HyperFrames 0.10.52 算圖看過），背景影片同樣情況只警告（背景會突然消失）；`duration` 比影片檔本身長時警告（最後一個畫面會停住不動，同日算圖看過），這一項用 ffprobe 量檔案長度，量不到就略過。寫了 `out` 的影片卡，`out` 要在 `at` 之後，而且 `out` 加 0.45 秒的淡出要在影片播完（`at` + `duration`）之前做完，否則同樣停下（`out` 比 `at` 早，淡出在進場前就跑完、卡片一直留著；太晚則先變空框）；背景影片只警告。
+4. **影片**：加 `duration`（在畫面上幾秒），必要時加 `out`（影片結束前把整張卡淡出：播完的 clip 會被隱藏，留下空框）。`place_media.py` 會從 `index.html` 讀出那一格的長度：影片卡在格子結束前就播完、又沒寫 `out` 時停下（播完的 clip 被藏起來，只剩空框；2026-12-21 用 HyperFrames 0.10.52 算圖看過），背景影片同樣情況只警告（背景會突然消失）；`duration` 比影片本身長時警告（最後一個畫面會停住不動，同日算圖看過），這一項用 ffprobe 量第一條影像軌的長度（聲音軌比畫面長的檔，整個檔的長度會偏長；沒有影像軌或讀不到軌長時才用整個檔的長度），量不到就略過。卡片的 `at` 不在那一格裡（等於或超過 `index.html` 記的格長）時停下，因為那張卡永遠不會出現；背景只警告。寫了 `out` 的影片卡，`out` 要在 `at` 之後，而且 `out` 加 0.45 秒的淡出要在影片播完（`at` + `duration`）之前做完，否則同樣停下（`out` 比 `at` 早，淡出在進場前就跑完、卡片一直留著；太晚則先變空框）；背景影片只警告。
 5. 處理與放入：
 
 ```bash
@@ -4698,7 +4702,7 @@ python3 "$SKILL/place_media.py" --project "$P"       # 可重複執行，每次�
 hf lint . && hf check .   # hf 的定義見 explainer-workflow.md 開頭
 ```
 
-- `place_media.py` 放之前會逐筆檢查，有一筆不對就整批不放、以 1 結束：`frame` 對不到 `compositions/frames/` 裡的檔、`mode` 不是 `card` 或 `background`、`assets/images/treated/<image>.jpg` 不存在（先跑 `treat_images.py`）、影片檔不存在或不在專案資料夾裡（先複製到 `assets/videos/`）、卡片沒有 `box`、背景的 `after` 不是那一格裡的 id、`assets/images/web/` 的照片或 `assets/videos/web/` 的實拍影片沒有 `credit`（授權要求的署名）、影片卡比那一格先播完卻沒有 `out`、影片卡的 `out` 不在 `at` 與影片結束前 0.45 秒之間、圖片卡的 `out` 不在 `at` 之後、沒有 `theme.json`。照片的 `src`、實拍影片與生成圖看的是寫法正規化後與解析後兩種路徑，任何一種裡面出現 `assets/images/web`（影片是 `assets/videos/web`、生成圖是 `assets/images/gen`）就照那一類處理：`./`、`//`、大小寫不同、放在專案外（`../shared/assets/images/web/`）或經過 symlink 的資料夾都算；寫進格檔的影片與圖片路徑一律是專案內的相對路徑並做網址編碼（絕對路徑、`../<專案>/…`、檔名裡的 `#`、`?` 都能放，HyperFrames 的 lint 也不會誤報缺檔）；格長讀 `index.html`，`./compositions/frames/…` 這種寫法也認得。每一格先在記憶體算好，插入點找不到也算問題，全部沒問題才寫檔。生成圖或 AI 影片畫得出來的字（卡片是圖說與來源，背景只有來源）沒有獨立的「AI」字樣（只寫「生成」不算）、`hide` 的 id 不在那一格裡、背景影片比那一格先播完卻沒有 `out` 或 `out` 不在影片裡、`duration` 比影片檔長、實拍影片的圖說或來源寫了「AI」時只警告，照警告補上。沒有任何擺放的格檔不會被重寫（原本的換行格式照留）。以前這幾種情況都安靜地以 0 結束：卡片整張不見、變成空框，或照片沒有署名就上畫面。
+- `place_media.py` 放之前會逐筆檢查，有一筆不對就整批不放、以 1 結束：`frame` 對不到 `compositions/frames/` 裡的檔、`mode` 不是 `card` 或 `background`、`assets/images/treated/<image>.jpg` 不存在（先跑 `treat_images.py`）、影片檔不存在或不在專案資料夾裡（先複製到 `assets/videos/`）、卡片沒有 `box`、背景的 `after` 不是那一格裡的 id、`assets/images/web/` 的照片或 `assets/videos/web/` 的實拍影片沒有 `credit`（授權要求的署名）、影片卡比那一格先播完卻沒有 `out`、影片卡的 `out` 不在 `at` 與影片結束前 0.45 秒之間、圖片卡的 `out` 不在 `at` 之後、卡片的 `at` 等於或超過那一格的長度、沒有 `theme.json`。照片的 `src`、實拍影片與生成圖看的是寫法正規化後與解析後兩種路徑，任何一種裡面出現 `assets/images/web`（影片是 `assets/videos/web`、生成圖是 `assets/images/gen`）就照那一類處理：`./`、`//`、大小寫不同、放在專案外（`../shared/assets/images/web/`）或經過 symlink 的資料夾都算；寫進格檔的影片與圖片路徑一律是專案內的相對路徑並做網址編碼（絕對路徑、`../<專案>/…`、檔名裡的 `#`、`?` 都能放，HyperFrames 的 lint 也不會誤報缺檔）；格長讀 `index.html`，`./compositions/frames/…` 這種寫法也認得。每一格先在記憶體算好，插入點找不到也算問題，全部沒問題才寫檔。生成圖或 AI 影片畫得出來的字（卡片是圖說與來源，背景只有來源）沒有獨立的「AI」字樣（只寫「生成」不算）、`hide` 的 id 不在那一格裡、背景影片比那一格先播完卻沒有 `out` 或 `out` 不在影片裡、`duration` 比影片檔長、實拍影片的圖說或來源寫了「AI」時只警告，照警告補上。沒有任何擺放的格檔不會被重寫（原本的換行格式照留）。以前這幾種情況都安靜地以 0 結束：卡片整張不見、變成空框，或照片沒有署名就上畫面。
 - `after` 錨點只收格子裡的區塊元素（2026-12-14 起的保守白名單）：標籤是 `div`、`section`、`article`、`figure`、`aside`、`header`、`footer`、`main`、`svg`（只限 `<svg>` 本身）、`canvas`、`img`、`video`、`picture`，要在 `id="root"` 裡面、有自己的結束標籤，而且外層沒有 `p`、`math`、`svg`、表格、清單、`span`、`a`、`button`、`label`、`noscript`、`script`、`template`（root 外面那層除外）、`foreignObject`；root 與 template 本身也不行。不符合就停下，請改用格子裡的 `div`、`section` 這類元素。同一個錨點有多筆時，後列的插在前面。
 - `after`、`hide` 認的是真正的 `id` 屬性（任何標籤，例如 `<section id=…>`；雙引號、單引號、`id = "…"` 都可以），`data-id`、`data-composition-id`、別的屬性值裡的 `id=`、註解裡的元素都不算。`after` 不能是 `<svg>` 裡面的元素（`<div>` 放不進 SVG）：改用 `<svg>` 本身或它外層元素的 id。一般 HTML 元素寫成 `<div … />` 不會自己關閉（瀏覽器忽略那個 `/`），背景會插在它真正結束的地方之後。`at`、`duration`、`out`、`opacity` 這類欄位和 `box` 的四個值都要寫有限的數字（`"1s"`、過大的整數會被擋下）；`frame`、`after`、`image`、`video` 要寫文字，`hide` 要寫 id 陣列（`["a"]`），`theme.json` 的 `font` 要是物件。同一份設定重跑，格檔內容逐位元組相同。
 - 照片署名的檢查看的是 `media.json` 裡那個條目的 `src`；條目改名或刪掉後，`assets/images/treated/` 留下的舊圖不會被追查，改名時順手刪掉舊圖。
@@ -5802,7 +5806,8 @@ Shot spec — <project>/assets/videos/gen/specs/<name>.json (keep specs OUTSIDE 
 
 video_config.json (project root) — how THIS machine generates H3 clips. Placeholders: {spec} (spec JSON),
 {out} (clip folder), {prompt} (<out>/prompt.txt, the official prompt), {first_frame} (absolute path of the
-still, "" if none). The runner must leave <out>/clip.mp4 (H.264 MP4, any audio — it is muted when placed).
+still, "" if none). The runner must leave <out>/clip.mp4 (H.264 MP4, any audio — it is muted when placed)
+and exit 0; a clip left by a runner that exited non-zero is not used: it is renamed clip.failed-<time>.mp4.
 The reference runner h3_runner.py (next to this script) drives ComfyUI, local or remote:
   {"runner": ["python3", "<skill>/scripts/h3_runner.py", "{spec}", "--out", "{out}",
               "--prompt", "{prompt}", "--first-frame", "{first_frame}"]}
@@ -5816,10 +5821,16 @@ Built-in cloud runner (no GPU needed; MiniMax bills per second):
   python3 ai_video.py run --project <dir> --runner minimax-cloud --yes      # after the user agreed
 It calls the media-asset-kit skill's minimax_h3.py in first-frame mode with this clip's prompt.txt;
 without --yes that script only prices the job (exit 3) and spends nothing. The cloud takes whole seconds
-of 4-15 (the spec's length is rounded up; shorter than 4 s is refused rather than billed as 4 s) and no
-seed (every take is random). A price above --max-usd fails the estimate. A task sent earlier whose clip was
-never fetched blocks a new send (fetch it with `minimax_h3.py status <id> --download`); one whose clip was
-downloaded and then deleted is sent again, its meta.json moved to _prev/.
+of 4-15 (the spec's length is rounded up; shorter than 4 s or longer than 15 s is refused: split a long
+shot into two specs) and no seed (every take is random). A price above --max-usd fails the estimate. The
+estimate is recorded in <out>/estimate.json (seconds sent, quoted US$, prompt hash); --yes prices the clip
+again and sends only when all three are unchanged, then moves estimate.json to _prev/ (one estimate, one
+paid send). A task sent earlier whose clip was never fetched blocks a new send (fetch it with
+`minimax_h3.py status <id> --download`); so does a send whose answer never came back (meta.json status
+"submit-unknown", minimax_h3.py exit 7) or that was killed while sending ("submitting"): a person checks
+MiniMax's task list first; one whose clip was downloaded and then deleted is sent again, its meta.json moved
+to _prev/. When minimax_h3.py stops before sending anything (no key, exit 2 / 4 / 6: meta.json untouched),
+estimate.json and any clip moved aside by --force-clip go back in place.
 
 Built-in Apple Silicon runner (local, offline; needs media-asset-kit component h3local, 64 GB Mac):
   python3 ai_video.py run --project <dir> --runner h3local                  # time estimate only
@@ -5835,7 +5846,10 @@ reference runner h3_runner.py checks it (official six-section layout, shot numbe
 broken prompt, or a prompt.txt built for an older version of the spec (prompt.meta.json, content hashes;
 run `prompt` again), stops that clip. `prompt` prints the same check and leaves a hand-edited prompt.txt
 alone (--force rewrites it, --keep-edits keeps it for the current spec; a rewritten file goes to _prev/).
-`run` exits 1 when any clip failed, was stopped or is still running.
+`run` exits 1 when any clip failed, was stopped or is still running. Each clip made by `run` gets
+<out>/clip.meta.json with the hash of the prompt it was made from; `run` and `check` warn about a clip made
+from another prompt than prompt.txt now, and `run --force-clip` makes only those again (the old clip goes to
+_prev/<time>/).
 
 Adapted from mathruffian-dot/claude-motion-explainer-video (MIT; cloud and local Mac runners added, check
 uses the sibling sheet.py, the prompt check runs for every runner); see references/third-party-licenses.md.
@@ -5981,15 +5995,110 @@ def write_prompt(out, spec, built):
     write_record(out, spec, built)
 
 
-def shelve(path):
-    """Move a file into <its folder>/_prev/<time>/ (kept, never deleted); returns where it went."""
+def shelve(path, *more):
+    """Move a file (and any of `more` from the same folder that exist) into <its folder>/_prev/<time>/ together
+    (kept, never deleted); returns where the first one went."""
+    paths = [path] + [m for m in more if m.exists()]
     stamp = time.strftime("%Y%m%d-%H%M%S")
     dest, n = path.parent / "_prev" / stamp, 1
-    while (dest / path.name).exists():
+    while any((dest / f.name).exists() for f in paths):
         n += 1
         dest = path.parent / "_prev" / f"{stamp}-{n}"
     dest.mkdir(parents=True, exist_ok=True)
-    return Path(shutil.move(str(path), str(dest / path.name)))
+    return [Path(shutil.move(str(f), str(dest / f.name))) for f in paths][0]
+
+
+CLIP_RECORD = "clip.meta.json"
+
+
+def prompt_now(out):
+    path = out / "prompt.txt"
+    return path.read_text(encoding="utf-8") if path.exists() else ""
+
+
+def write_clip_record(out, runner, made_from):
+    """clip.meta.json: which prompt.txt a clip was made from, so a later prompt change is noticed. made_from is the
+    hash taken just before the runner started (fifth review 2026-12-21): a prompt.txt edited during a long run is
+    not the one the clip was made from."""
+    (out / CLIP_RECORD).write_text(json.dumps({"prompt_sha256": made_from, "runner": runner,
+                                               "made_at": time.strftime("%Y-%m-%dT%H:%M:%S")}, indent=1) + "\n",
+                                   encoding="utf-8")
+
+
+def clip_stale(out):
+    """True when clip.meta.json records another prompt than prompt.txt has now. False without a record (clips
+    made by hand or fetched with `minimax_h3.py status --download`): which prompt made them is not known."""
+    try:
+        rec = json.loads((out / CLIP_RECORD).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    made = rec.get("prompt_sha256") if isinstance(rec, dict) else None
+    return bool(made) and (out / "prompt.txt").exists() and made != text_digest(prompt_now(out))
+
+
+STALE_CLIP = ("clip.mp4 was made from another prompt than prompt.txt has now (clip.meta.json): "
+              "`run --force-clip` makes it again (the old clip goes to _prev/)")
+
+
+def keep_clip(name, out, force_clip):
+    """True when <out>/clip.mp4 is there and stays, so the runner skips it (with a warning when it was made from
+    another prompt). False when there is no clip, or --force-clip and the clip is from another prompt: the
+    runner moves it to _prev/ with remake() just before it generates, so a stopped run keeps the clip."""
+    if not (out / "clip.mp4").exists():
+        return False
+    stale = clip_stale(out)
+    if stale and force_clip:
+        print(f"  {name}: {STALE_CLIP.split(':')[0]}; --force-clip makes it again")
+        return False
+    if stale:
+        print(f"  WARN  {name}: {STALE_CLIP}")
+    print(f"[skip] {name} (" + ("--force-clip remakes only a clip made from another prompt; " if force_clip else "")
+          + "delete clip.mp4 to regenerate)")
+    return True
+
+
+def remake(name, out):
+    """Move the clip being made again, with its records (clip.meta.json, the cloud's meta.json, h3local's
+    h3_meta.json), to _prev/<time>/ right before generating; returns [(where it went, where it was)] for
+    put_back()."""
+    clip = out / "clip.mp4"
+    if not clip.exists():
+        return []
+    present = [clip] + [f for f in (out / CLIP_RECORD, out / "meta.json", out / "h3_meta.json") if f.exists()]
+    moved = shelve(*present)
+    print(f"  {name}: the old clip is now {moved}")
+    return [(moved.parent / f.name, f) for f in present]
+
+
+def put_back(moved):
+    """Move files shelved for this send back where they were: nothing was sent, so nothing replaces them."""
+    for went, was in moved:
+        if went.exists() and not was.exists():
+            shutil.move(str(went), str(was))
+
+
+def meta_bytes(out):
+    path = out / "meta.json"
+    return path.read_bytes() if path.exists() else None
+
+
+def settle(out, rc, runner, made_from):
+    """(ok, why) after a runner: success is exit 0 with clip.mp4 there (then clip.meta.json is written). A clip left
+    by a runner that exited non-zero is not trusted (it may be cut short): it is renamed clip.failed-<time>.mp4
+    and kept, so the next run neither skips it as done nor places it (2026-12-21)."""
+    clip = out / "clip.mp4"
+    if rc == 0 and clip.exists():
+        write_clip_record(out, runner, made_from)
+        return True, ""
+    if clip.exists():
+        stamp, n = time.strftime("%Y%m%d-%H%M%S"), 1
+        dest = out / f"clip.failed-{stamp}.mp4"
+        while dest.exists():
+            n += 1
+            dest = out / f"clip.failed-{stamp}-{n}.mp4"
+        clip.rename(dest)
+        return False, f"the runner exited {rc} but left a clip: kept as {dest.name}, not used"
+    return False, f"the runner exited {rc}" + ("" if rc else " without making clip.mp4")
 
 
 def check_prompt(sp, spec, out, cloud=False):
@@ -6002,7 +6111,8 @@ def check_prompt(sp, spec, out, cloud=False):
     is. Without one (older projects), a prompt.txt that differs from what the spec builds cannot be told
     apart from a stale one, so it is held. Cut times are checked against the spec's own duration (the
     cloud's rounded-up seconds only decide its 4-15 s range; final review 2026-12-21, #4). Shorter than
-    4 s: the cloud refuses it (it would bill 4 s), the other runners only warn.
+    4 s: the cloud refuses it (it would bill 4 s), the other runners only warn; longer than 15 s likewise (the
+    cloud would make 15 s and cut the shot short: split it into two specs).
     """
     built = build_prompt(spec)
     path = out / "prompt.txt"
@@ -6026,6 +6136,13 @@ def check_prompt(sp, spec, out, cloud=False):
                     "make the shot at least 4 s, or use h3local or your own runner"), []
         notes.append(f"{spec['duration']} s is shorter than 4 s (H3's official range is 4–15 s; the cloud runner "
                      "refuses it)")
+    if spec.get("duration") is not None and float(spec["duration"]) > 15:
+        if cloud:
+            return (f"{spec['duration']} s is longer than the cloud's 4–15 s: it would make only 15 s and cut the "
+                    "shot short; split it into two specs (two clips of at most 15 s), or use h3local or your own "
+                    "runner"), []
+        notes.append(f"{spec['duration']} s is longer than 15 s (H3's official range is 4–15 s; the cloud runner "
+                     "refuses it): consider two specs")
     seconds = float(spec["duration"]) if spec.get("duration") is not None else None
     errors, warnings = lint_prompt(text, seconds)
     if errors:
@@ -6050,7 +6167,8 @@ def cmd_prompt(project, only, force=False, keep_edits=False):
             print(f"! {name}: {spec['duration']} s is shorter than 4 s (H3's official range is 4–15 s): "
                   "`run --runner minimax-cloud` refuses it; h3local and your own runner only warn")
         elif dur > 15:
-            print(f"! {name}: H3 clips are 4–15 s (got {spec['duration']}); the cloud makes 15 s — split it into two specs")
+            print(f"! {name}: H3 clips are 4–15 s (got {spec['duration']}); `run --runner minimax-cloud` refuses it — "
+                  "split it into two specs")
         ff = spec.get("first_frame")
         if ff and not (sp.parent / ff).exists():
             # the prompt only names <Picture 1>; the still is needed to generate, not to write or price
@@ -6127,8 +6245,10 @@ def earlier_task(out):
     "again": that task's clip was downloaded ("output" is recorded) and later deleted to make a new one, so
     a new clip may be sent (second review 2026-12-21, #1). "wait": no status, a status that has not ended,
     or "succeeded" without a download: it may still be running and is paid for, so fetch it with
-    `minimax_h3.py status <id> --download` instead of sending again. None: nothing recorded, or that task
-    failed or was cancelled (nothing to fetch, nothing charged for a clip).
+    `minimax_h3.py status <id> --download` instead of sending again. ("unknown", status): the send's answer never
+    came back (minimax_h3.py wrote status "submit-unknown", exit 7) or the run was killed while sending (status
+    "submitting" left behind): a task may exist and be paid for, so nothing is sent until a person has checked. None: nothing recorded, or that task failed or was cancelled (nothing to
+    fetch, nothing charged for a clip).
     """
     try:
         meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
@@ -6136,11 +6256,42 @@ def earlier_task(out):
         return None
     if not isinstance(meta, dict) or (out / "clip.mp4").exists():
         return None
+    if meta.get("status") in ("submit-unknown", "submitting"):  # "submitting": a run killed while it was sending
+        return "unknown", meta["status"]
     task = str(meta.get("task_id") or "")
     status = meta["task"].get("status") if isinstance(meta.get("task"), dict) else None
     if not task or status in ("failed", "cancelled"):
         return None
     return ("again" if meta.get("output") else "wait"), task
+
+
+ESTIMATE = "estimate.json"
+
+
+def write_estimate(out, seconds, usd):
+    """estimate.json: what the price shown to the user was for (seconds sent, quoted US$, prompt hash)."""
+    (out / ESTIMATE).write_text(json.dumps({"seconds": seconds, "usd": usd, "prompt_sha256": text_digest(prompt_now(out)),
+                                            "estimated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                                            "by": "ai_video.py run --runner minimax-cloud"}, indent=1) + "\n",
+                                encoding="utf-8")
+
+
+def estimate_changes(out, seconds, usd):
+    """[] when estimate.json matches what --yes would send now; else what differs (or why there is no record)."""
+    try:
+        est = json.loads((out / ESTIMATE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        est = None
+    if not isinstance(est, dict):
+        return [f"there is no {ESTIMATE} for this clip (no price was recorded)"]
+    changed = []
+    if est.get("seconds") != seconds:
+        changed.append(f"seconds {est.get('seconds')} -> {seconds}")
+    if not isinstance(est.get("usd"), (int, float)) or usd is None or abs(float(est["usd"]) - usd) > 1e-9:
+        changed.append(f"price US${est.get('usd')} -> US${usd}")
+    if est.get("prompt_sha256") != text_digest(prompt_now(out)):
+        changed.append("prompt.txt changed")
+    return changed
 
 
 def quoted_price(text):
@@ -6163,13 +6314,14 @@ def priced(name, r, ok_code, max_usd, what):
         return False
     if price > max_usd:
         print(f"[fail] {name}: the estimate US${price:.2f} is above --max-usd {max_usd:g}, so --yes would stop "
-              "without sending: show the price to the user first; only if they agree, rerun with a higher --max-usd")
+              "without sending: show the price to the user first; only if they agree, estimate again with a higher "
+              "--max-usd and then --yes with that --max-usd")
         return False
     print(f"  {what}")
     return True
 
 
-def minimax_cloud(project, only, yes, max_usd):
+def minimax_cloud(project, only, yes, max_usd, force_clip=False):
     tool = MINIMAX_H3
     if not tool.exists():
         sys.exit(f"media-asset-kit not installed ({tool}); install it or use video_config.json / prompt.txt by hand")
@@ -6177,8 +6329,7 @@ def minimax_cloud(project, only, yes, max_usd):
     for sp in specs(project, only):
         spec = json.loads(sp.read_text(encoding="utf-8"))
         name, out = sp.stem, clip_dir(project, sp.stem)
-        if (out / "clip.mp4").exists():
-            print(f"[skip] {name} (delete clip.mp4 to regenerate)")
+        if keep_clip(name, out, force_clip):
             continue
         if not (out / "prompt.txt").exists():
             sys.exit(f"{name}: run `ai_video.py prompt` first")
@@ -6193,6 +6344,14 @@ def minimax_cloud(project, only, yes, max_usd):
         if seconds != float(spec["duration"]):
             print(f"  {name}: the cloud makes whole seconds of 4–15: {spec['duration']} s is sent as {seconds} s")
         earlier = earlier_task(out)
+        if earlier and earlier[0] == "unknown":
+            print(f"[fail] {name}: {out / 'meta.json'} says {earlier[1]}: an earlier --yes sent this clip but no "
+                  "answer came back (or it was stopped while sending), so a task may exist and be paid for. Nothing is sent until a person checks "
+                  "MiniMax's task list (or waits a few minutes): if the task is there, fetch it with "
+                  f"`python3 {tool} status <task_id> --download --out {out}`; only if there is none, move meta.json "
+                  "to _prev/ and estimate again", flush=True)
+            failed += 1
+            continue
         if earlier and earlier[0] == "wait":
             print(f"[fail] {name}: task {earlier[1]} was already sent for this clip (paid for) and its clip.mp4 was "
                   f"never fetched: check it with `python3 {tool} status {earlier[1]} --download --out {out}`; send "
@@ -6212,8 +6371,9 @@ def minimax_cloud(project, only, yes, max_usd):
             print(f"[estimate] {name} (first frame not made yet: {ff})", flush=True)
             r = subprocess.run([sys.executable, str(tool), "estimate", "--duration", str(seconds), "--images", "1"],
                                stdin=subprocess.DEVNULL, capture_output=True, text=True)
-            failed += not priced(name, r, 0, max_usd, "estimate only; make the first frame, show the price to the "
-                                                      "user, then rerun with --yes")
+            failed += not priced(name, r, 0, max_usd, "estimate only; make the first frame, then estimate again "
+                                                      "(that run records the price --yes checks), show it to the "
+                                                      "user, then --yes")
             continue
         base = [sys.executable, str(tool), "run", "--prompt-file", str(out / "prompt.txt"),
                 "--duration", str(seconds), "--max-usd", str(max_usd)]
@@ -6228,16 +6388,52 @@ def minimax_cloud(project, only, yes, max_usd):
             with tempfile.TemporaryDirectory(prefix="ai_video_estimate_") as scratch:
                 r = subprocess.run(base + ["--out", scratch], stdin=subprocess.DEVNULL, capture_output=True, text=True)
             # exit 3 = priced, waiting for the user's yes (minimax_h3.py EXIT_NEEDS_CONFIRM)
-            failed += not priced(name, r, 3, max_usd, "estimate only, nothing sent: show the price to the user, "
-                                                      "rerun with --yes after they agree")
+            ok = priced(name, r, 3, max_usd, "estimate only, nothing sent: show the price to the user, "
+                                             f"rerun with --yes after they agree (it sends only this price: {ESTIMATE})")
+            if ok:
+                write_estimate(out, seconds, quoted_price(r.stdout))
+            failed += not ok
             continue
+        # --yes sends only what was priced and shown: same seconds, same US$, same prompt.txt (2026-12-21)
+        with tempfile.TemporaryDirectory(prefix="ai_video_estimate_") as scratch:
+            r = subprocess.run(base + ["--out", scratch], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        price = quoted_price(r.stdout) if r.returncode == 3 else None
+        changes = estimate_changes(out, seconds, price)
+        if price is None or changes or price > max_usd:
+            if price is None:
+                sys.stdout.write(r.stdout or "")
+                sys.stderr.write(r.stderr or "")
+            why = "; ".join(changes) or (f"pricing stopped (exit {r.returncode})" if price is None else
+                                         f"US${price:.2f} is above --max-usd {max_usd:g}")
+            print(f"[fail] {name}: nothing sent — the clip does not match the price shown to the user ({why}). Run "
+                  "without --yes to estimate again, show the new price to the user, then --yes", flush=True)
+            failed += 1
+            continue
+        moved = remake(name, out)
+        used = shelve(out / ESTIMATE)  # one estimate, one paid send
+        moved.append((used, out / ESTIMATE))
+        print(f"  {name}: sending {seconds} s at US${price:.2f} as estimated ({used} is used up)", flush=True)
+        made_from, before = text_digest(prompt_now(out)), meta_bytes(out)
         r = subprocess.run(base + ["--out", str(out), "--yes"], stdin=subprocess.DEVNULL)
         if r.returncode == 0 and (out / "clip.mp4").exists():
+            write_clip_record(out, "minimax-cloud", made_from)
             print(f"[ok]   {out / 'clip.mp4'}")
             continue
         failed += 1
+        if r.returncode != 0 and meta_bytes(out) == before and not (out / "clip.mp4").exists():
+            # minimax_h3.py writes meta.json ("submitting") before the POST: untouched means it stopped before
+            # sending (no key, exit 2 / 4 / 6), so the estimate and any old clip go back (fifth review 2026-12-21)
+            put_back(moved)
+            print(f"[fail] {name}: minimax_h3.py stopped before sending anything (exit {r.returncode}; see the lines "
+                  f"above); {ESTIMATE}" + (" and the old clip are" if len(moved) > 1 else " is") +
+                  " back in place: fix that and rerun --yes")
+            continue
         earlier = earlier_task(out)
-        if r.returncode == 5 or (earlier and earlier[0] == "wait"):  # EXIT_PENDING: still running, paid for
+        if r.returncode == 7 or (earlier and earlier[0] == "unknown"):  # EXIT_SUBMIT_UNKNOWN
+            print(f"[unknown] {name}: the send got no answer (meta.json status submit-unknown, exit 7): a task may exist "
+                  "and be paid for. Check MiniMax's task list or wait a few minutes, then fetch it with "
+                  f"`python3 {tool} status <task_id> --download --out {out}` — do not run --yes again")
+        elif r.returncode == 5 or (earlier and earlier[0] == "wait"):  # EXIT_PENDING: still running, paid for
             task = earlier[1] if earlier else "<task_id>"
             print(f"[pending] {name}: task {task} is still running (paid for); fetch it later with "
                   f"`python3 {tool} status {task} --download --out {out}` — do not run --yes again")
@@ -6296,7 +6492,7 @@ def h3_local_cmd(sp, spec, out, keep_server=True):
     return cmd
 
 
-def h3_local_run(project, only, yes):
+def h3_local_run(project, only, yes, force_clip=False):
     h3 = load_h3_local()
     root = h3_local_root(h3)
     if root is None:
@@ -6306,8 +6502,7 @@ def h3_local_run(project, only, yes):
     for sp in specs(project, only):
         spec = json.loads(sp.read_text(encoding="utf-8"))
         out = clip_dir(project, sp.stem)
-        if (out / "clip.mp4").exists():
-            print(f"[skip] {sp.stem} (delete clip.mp4 to regenerate)")
+        if keep_clip(sp.stem, out, force_clip):
             continue
         if not spec.get("first_frame"):
             sys.exit(f"STOP: {sp.stem} has no first_frame. Local H3 always starts from a still: make one in the film's "
@@ -6358,11 +6553,12 @@ def h3_local_run(project, only, yes):
             if not (out / "prompt.txt").exists():
                 write_prompt(out, spec, build_prompt(spec))
             print(f"[run] {sp.stem}", flush=True)
-            t0 = time.time()
+            remake(sp.stem, out)
+            t0, made_from = time.time(), text_digest(prompt_now(out))
             r = subprocess.run(h3_local_cmd(sp, spec, out), stdin=subprocess.DEVNULL)
-            ok = r.returncode == 0 and (out / "clip.mp4").exists()
+            ok, why = settle(out, r.returncode, "h3local", made_from)
             failed += not ok
-            print(("[ok]   " if ok else "[fail] ") + f"{out / 'clip.mp4'}  {time.time() - t0:.0f}s", flush=True)
+            print(("[ok]   " if ok else f"[fail] {why}: ") + f"{out / 'clip.mp4'}  {time.time() - t0:.0f}s", flush=True)
     finally:
         signal.signal(signal.SIGTERM, old_term)
         if started:
@@ -6375,11 +6571,11 @@ def h3_local_run(project, only, yes):
     return 1 if failed else 0
 
 
-def cmd_run(project, only, runner_name="config", yes=False, max_usd=2.0):
+def cmd_run(project, only, runner_name="config", yes=False, max_usd=2.0, force_clip=False):
     if runner_name == "minimax-cloud":
-        return minimax_cloud(project, only, yes, max_usd)
+        return minimax_cloud(project, only, yes, max_usd, force_clip)
     if runner_name == "h3local":
-        return h3_local_run(project, only, yes)
+        return h3_local_run(project, only, yes, force_clip)
     cfg_path = project / "video_config.json"
     if not cfg_path.exists():
         sys.exit("no video_config.json — set a runner (see this script's help), use --runner minimax-cloud, "
@@ -6388,8 +6584,7 @@ def cmd_run(project, only, runner_name="config", yes=False, max_usd=2.0):
     failed = 0
     for sp in specs(project, only):
         out = clip_dir(project, sp.stem)
-        if (out / "clip.mp4").exists():
-            print(f"[skip] {sp.stem} (delete clip.mp4 to regenerate)")
+        if keep_clip(sp.stem, out, force_clip):
             continue
         spec = json.loads(sp.read_text(encoding="utf-8"))
         problem, warnings = check_prompt(sp, spec, out)
@@ -6412,11 +6607,14 @@ def cmd_run(project, only, runner_name="config", yes=False, max_usd=2.0):
         cmd = [a.replace("{spec}", str(sp)).replace("{out}", str(out)).replace("{prompt}", str(prompt))
                .replace("{first_frame}", str(ff)) for a in runner]
         print(f"[run] {sp.stem}")
+        remake(sp.stem, out)
+        made_from = text_digest(prompt_now(out))
         with open(out / "gen.log", "w", encoding="utf-8") as log:
-            subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
-        ok = (out / "clip.mp4").exists()  # the runner contract: success is the clip being there
+            r = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+        # the runner contract: exit 0 and clip.mp4 there (a clip left by a failed run is set aside, 2026-12-21)
+        ok, why = settle(out, r.returncode, "config", made_from)
         failed += not ok
-        print(("[ok]   " if ok else f"[fail] (see {out / 'gen.log'}) ") + str(out / "clip.mp4"))
+        print(("[ok]   " if ok else f"[fail] {why} (see {out / 'gen.log'}) ") + str(out / "clip.mp4"))
     return 1 if failed else 0
 
 
@@ -6438,6 +6636,8 @@ def cmd_check(project, only):
             print(f"[missing] {clip}", flush=True)
             problems += 1
             continue
+        if clip_stale(clip.parent):  # a warning: the clip may still be the one wanted
+            print(f"  WARN  {sp.stem}: {STALE_CLIP}", flush=True)
         probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
                                 "default=nw=1:nk=1", str(clip)], capture_output=True, text=True)
         try:
@@ -6480,6 +6680,9 @@ def main():
     ap.add_argument("--yes", action="store_true",
                     help="run --runner minimax-cloud / h3local: spend money / machine time after the user agreed")
     ap.add_argument("--max-usd", type=float, default=2.0, help="run --runner minimax-cloud: cap per clip")
+    ap.add_argument("--force-clip", action="store_true",
+                    help="run: make again the clips whose clip.meta.json records another prompt than prompt.txt now "
+                         "(the old clip goes to _prev/<time>/); other clips are still skipped")
     edits = ap.add_mutually_exclusive_group()
     edits.add_argument("--force", action="store_true",
                        help="prompt: also rewrite a prompt.txt edited by hand (the old one goes to _prev/<time>/)")
@@ -6489,9 +6692,11 @@ def main():
     if a.cmd != "prompt" and (a.force or a.keep_edits):
         ap.error("--force and --keep-edits only go with `prompt` (they decide what happens to a prompt.txt edited by "
                  "hand); `run` and `check` never rewrite one")
+    if a.cmd != "run" and a.force_clip:
+        ap.error("--force-clip only goes with `run` (it makes again a clip made from another prompt)")
     project = Path(a.project).resolve()
     if a.cmd == "run":
-        sys.exit(cmd_run(project, a.only, a.runner, a.yes, a.max_usd) or 0)
+        sys.exit(cmd_run(project, a.only, a.runner, a.yes, a.max_usd, a.force_clip) or 0)
     elif a.cmd == "prompt":
         sys.exit(cmd_prompt(project, a.only, a.force, a.keep_edits) or 0)
     else:
@@ -12158,17 +12363,41 @@ def frame_lengths(project):
     return found
 
 
+def seconds_of(value):
+    """Seconds from ffprobe's "12.5" or a Matroska DURATION tag "00:00:12.500000000"; None when unreadable."""
+    try:
+        if isinstance(value, str) and ":" in value:
+            h, m, s = value.split(":")
+            return int(h) * 3600 + int(m) * 60 + float(s)
+        secs = float(value)
+    except (TypeError, ValueError):
+        return None
+    return secs if secs > 0 else None
+
+
 def probe_seconds(path):
-    """A media file's length in seconds from ffprobe, or None (no ffprobe, no file, not readable as media)."""
+    """How long a clip's picture lasts, from ffprobe: the first video stream (its duration, or the DURATION tag
+    Matroska / WebM carry instead; cover art does not count), else the whole file when it has no video stream
+    or neither can be read. None when there is no ffprobe or file, or it cannot be read as media. The picture
+    is what freezes: a clip whose sound runs longer than its picture reports the longer length as the file's
+    (2026-12-21)."""
     exe = shutil.which("ffprobe")
     if not exe or not path.is_file():
         return None
     try:
-        r = subprocess.run([exe, "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1",
-                            str(path)], capture_output=True, text=True, timeout=60)
-        return float(r.stdout.strip())
+        r = subprocess.run([exe, "-v", "error", "-show_entries",
+                            "stream=codec_type,duration:stream_tags=DURATION:stream_disposition=attached_pic"
+                            ":format=duration", "-of", "json", str(path)], capture_output=True, text=True, timeout=60)
+        info = json.loads(r.stdout or "{}")
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
+    for s in info.get("streams") or []:
+        if s.get("codec_type") == "video" and not (s.get("disposition") or {}).get("attached_pic"):
+            secs = seconds_of(s.get("duration")) or seconds_of((s.get("tags") or {}).get("DURATION"))
+            if secs:
+                return secs
+            break
+    return seconds_of((info.get("format") or {}).get("duration"))
 
 
 def clip_timing(p, clip, frame_len):
@@ -12258,6 +12487,15 @@ def check_placements(project, spec):
                                           and all(is_number(v) for v in p["box"])):
             problems.append(f'{where}: a card needs "box": [x, y, w, h] in numbers (px)')
         shown = shown_text(p)
+        frame_len = lengths.get(frame)
+        if frame_len is not None and not not_numbers and float(p.get("at", 0)) >= frame_len - 1e-6:
+            # the frame ends before the media would enter: a card never shows (2026-12-21); a background only warns
+            why = (f'"at" {float(p.get("at", 0)):g} s is not inside {frame}, which runs {frame_len:g} s (index.html): '
+                   f'it would never show; use an "at" below {frame_len:g}')
+            if p.get("mode") == "background":
+                warnings.append(f"{where}: {why}")
+            else:
+                problems.append(f"{where}: {why}")
         if p.get("video"):
             clip = (project / str(p["video"])).resolve()
             if not inside(clip, project):
@@ -12278,7 +12516,7 @@ def check_placements(project, spec):
                 warnings.append(f'{where}: the on-screen text of an AI clip should say 「AI 生成影片」 (real '
                                 "public-domain or CC footage goes under assets/videos/web/ with its credit instead)")
             if not not_numbers and p.get("duration"):
-                problem, notes = clip_timing(p, clip if inside(clip, project) else None, lengths.get(frame))
+                problem, notes = clip_timing(p, clip if inside(clip, project) else None, frame_len)
                 if problem:
                     problems.append(f"{where}: {problem}")
                 warnings += [f"{where}: {w}" for w in notes]
@@ -15378,19 +15616,45 @@ class H3LocalRunnerTests(unittest.TestCase):
         (self.specs_dir / f"{name}.json").write_text(json.dumps(spec), encoding="utf-8")
         return spec
 
-    def run_runner(self, yes):
+    def run_runner(self, yes, rc=0, force_clip=False):
         calls = []
 
         def fake_run(cmd, **kw):
             calls.append(cmd)
             out = Path(cmd[cmd.index("--out") + 1])
             (out / "clip.mp4").write_bytes(b"mp4")
-            return types.SimpleNamespace(returncode=0)
+            (out / "h3_meta.json").write_text("{}", encoding="utf-8")
+            return types.SimpleNamespace(returncode=rc)
 
         buf = io.StringIO()
         with mock.patch.object(ai_video.subprocess, "run", side_effect=fake_run), contextlib.redirect_stdout(buf):
-            code = ai_video.cmd_run(self.project, None, "h3local", yes)
+            code = ai_video.cmd_run(self.project, None, "h3local", yes, 2.0, force_clip)
         return code, calls, buf.getvalue()
+
+    def test_failed_run_with_a_clip_and_stale_clips(self):  # 2026-12-21: same runner contract as video_config.json
+        self.install()
+        self.write_spec("v-a")
+        self.quiet_prompt()
+        out = self.project / "assets" / "videos" / "gen" / "v-a"
+        code, calls, printed = self.run_runner(True, rc=1)
+        self.assertEqual(code, 1, printed)
+        self.assertFalse((out / "clip.mp4").exists())
+        self.assertEqual(len(list(out.glob("clip.failed-*.mp4"))), 1)
+        code, calls, printed = self.run_runner(True)
+        self.assertEqual((code, len(calls)), (0, 1), printed)
+        self.assertTrue((out / "clip.meta.json").exists())
+        (out / "prompt.txt").write_text((out / "prompt.txt").read_text(encoding="utf-8") + " Slowly.", encoding="utf-8")
+        code, calls, printed = self.run_runner(True)
+        self.assertEqual(calls, [], printed)
+        self.assertIn("--force-clip", printed)
+        code, calls, printed = self.run_runner(True, force_clip=True)
+        self.assertEqual((code, len(calls)), (0, 1), printed)
+        self.assertEqual(len(list((out / "_prev").glob("*/clip.mp4"))), 1)
+        self.assertEqual(len(list((out / "_prev").glob("*/h3_meta.json"))), 1, "fifth review: h3_meta.json goes too")
+
+    def quiet_prompt(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            ai_video.cmd_prompt(self.project, None)
 
     def test_argument_mapping(self):
         self.write_spec("v-a", duration=3.5, size=[672, 384], seed=2026, full14=True)
@@ -15621,7 +15885,8 @@ class PromptCheckAndExitCodeTests(unittest.TestCase):
         tool = self.tmp / "minimax_h3.py"
         tool.write_text("", encoding="utf-8")
         with mock.patch.object(ai_video, "MINIMAX_H3", tool), \
-                mock.patch.object(ai_video.subprocess, "run", return_value=types.SimpleNamespace(returncode=1)):
+                mock.patch.object(ai_video.subprocess, "run",
+                                  return_value=types.SimpleNamespace(returncode=1, stdout="", stderr="")):
             code, out = self.quiet(ai_video.cmd_run, self.project, None, "minimax-cloud", True)
         self.assertEqual(code, 1, out)
         self.assertIn("[fail]", out)
@@ -15642,10 +15907,14 @@ class FakeMinimax:
     `run` prints the plan with "估計費用：US$<price>", rewrites <--out>/prompt.txt (stripped) even when it only
     prices the job and then exits 3; --yes writes meta.json with the task id right after sending, and after a
     finished download also the task status and "output" (exit 0), or leaves the task id only (exit 5, still
-    running); a length outside 4-15 s exits 2; `estimate` writes nothing."""
+    running); a length outside 4-15 s exits 2; `estimate` writes nothing.
+    2026-12-21 (fifth review): sends=False stops before anything is sent (no key, exit 2 / 4 / 6), writing no
+    meta.json; yes_rc=7 is a send whose answer never came (meta.json "submit-unknown", EXIT_SUBMIT_UNKNOWN);
+    yes_rc=1 with sends=True is a send MiniMax refused (meta.json with only an error)."""
 
-    def __init__(self, estimate_rc=None, yes_rc=0, task="T-1", price=0.40):
+    def __init__(self, estimate_rc=None, yes_rc=0, task="T-1", price=0.40, sends=True):
         self.calls, self.estimate_rc, self.yes_rc, self.task, self.price = [], estimate_rc, yes_rc, task, price
+        self.sends = sends
 
     def done(self, rc, text=""):
         return types.SimpleNamespace(returncode=rc, stdout=text, stderr="")
@@ -15665,6 +15934,12 @@ class FakeMinimax:
         (out / "prompt.txt").write_text(text, encoding="utf-8")
         if "--yes" not in args:
             return self.done(3 if self.estimate_rc is None else self.estimate_rc, plan)
+        if not self.sends:
+            return self.done(self.yes_rc, "沒有送出\n")
+        if self.yes_rc in (1, 7):
+            meta = {"status": "submit-unknown"} if self.yes_rc == 7 else {"error": {"status": 402}}
+            (out / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+            return self.done(self.yes_rc)
         meta = {"task_id": self.task}
         if self.yes_rc == 0:
             (out / "clip.mp4").write_bytes(b"mp4")
@@ -15704,13 +15979,13 @@ class CloudProjectHelpers:
             code = fn(*args, **kw)
         return code, buf.getvalue()
 
-    def cloud(self, fake, yes, only=None, max_usd=2.0):
+    def cloud(self, fake, yes, only=None, max_usd=2.0, force_clip=False):
         # review 2026-12-21 (#13): the tool is replaced, so these run whether or not media-asset-kit is next door
         tool = self.tmp / "minimax_h3.py"
         tool.write_text("", encoding="utf-8")
         with mock.patch.object(ai_video, "MINIMAX_H3", tool), \
                 mock.patch.object(ai_video.subprocess, "run", side_effect=fake):
-            return self.quiet(ai_video.cmd_run, self.project, only, "minimax-cloud", yes, max_usd)
+            return self.quiet(ai_video.cmd_run, self.project, only, "minimax-cloud", yes, max_usd, force_clip)
 
     def change_spec(self, sp, action="The ball bounces twice."):
         spec = json.loads(sp.read_text(encoding="utf-8"))
@@ -15778,17 +16053,19 @@ class Review1221Tests(CloudProjectHelpers, unittest.TestCase):
                                            json.loads((self.specs_dir / "v-a.json").read_text()), self.prompt_file().parent)
         self.assertIsNone(problem)
 
-    def test_cloud_seconds_round_up_and_stay_in_range(self):  # review #2
+    def test_cloud_seconds_round_up_and_stay_in_range(self):  # review #2; over 15 s refused since 2026-12-21
         for name, secs in (("a44", 4.4), ("b85", 8.5), ("c16", 16)):
             self.write_spec(name, duration=secs)
         self.quiet(ai_video.cmd_prompt, self.project, None)
         fake = FakeMinimax()
-        self.cloud(fake, yes=False)
-        self.assertEqual(fake.durations(), ["5", "9", "15"])
+        code, out = self.cloud(fake, yes=False)
+        self.assertEqual(fake.durations(), ["5", "9"])
+        self.assertEqual(code, 1, out)
+        self.assertIn("c16: 16 s is longer", out)
 
     def test_cut_times_are_checked_against_the_spec_length(self):  # review #2, final review #4
         # the rounded-up seconds only decide the 4-15 s range; a cut at 4.8 s in a 4.4 s shot is outside the shot
-        # even though 5 s are sent (the >15 s case is left for the next round, see the report)
+        # even though 5 s are sent (longer than 15 s is refused outright, see Fix1221RemainingTests)
         self.write_spec("v-a", duration=4.4, shots=[{"camera": "A.", "action": "B.", "at": None},
                                                     {"camera": "C.", "action": "D.", "at": 4.8}])
         self.quiet(ai_video.cmd_prompt, self.project, None)
@@ -15815,6 +16092,7 @@ class Review1221Tests(CloudProjectHelpers, unittest.TestCase):
         self.write_spec("v-a")
         self.quiet(ai_video.cmd_prompt, self.project, None)
         fake = FakeMinimax(yes_rc=5)
+        self.cloud(fake, yes=False)  # --yes sends only an estimated clip (2026-12-21)
         code, out = self.cloud(fake, yes=True)
         self.assertEqual(code, 1, out)
         self.assertIn("T-1", out)
@@ -15894,6 +16172,7 @@ class Review1221SecondTests(CloudProjectHelpers, unittest.TestCase):
         self.write_spec("v-a")
         self.quiet(ai_video.cmd_prompt, self.project, None)
         fake = FakeMinimax()
+        self.cloud(fake, yes=False)  # --yes sends only an estimated clip (2026-12-21)
         self.assertEqual(self.cloud(fake, yes=True)[0], 0)
         out_dir = self.prompt_file().parent
         (out_dir / "clip.mp4").unlink()  # rejected after looking at check-1.png (media-layers.md step 5)
@@ -15914,6 +16193,7 @@ class Review1221SecondTests(CloudProjectHelpers, unittest.TestCase):
                               ({"task_id": "T", "task": {"status": "failed"}}, False)):
             (out_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
             fake = FakeMinimax()
+            self.cloud(fake, yes=False)  # --yes sends only an estimated clip (2026-12-21)
             code, out = self.cloud(fake, yes=True)
             self.assertEqual(bool(fake.sent()), not blocked, (meta, out))
             for f in out_dir.glob("clip.mp4"):
@@ -16097,6 +16377,220 @@ class Review1221FinalTests(CloudProjectHelpers, unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("--to must be after --from", out)
         self.assertNotIn("Pillow", out)
+
+
+
+class Fix1221RemainingTests(CloudProjectHelpers, unittest.TestCase):
+    """The items left after the 2026-12-21 reviews (Arry: fix everything that needs no Windows or PowerPoint)."""
+
+    def runner(self, script):
+        (self.project / "video_config.json").write_text(json.dumps(
+            {"runner": [sys.executable, "-c", script, "{out}", str(self.tmp / "runner.log")]}), encoding="utf-8")
+
+    MAKE_CLIP = ("import sys, pathlib; out = pathlib.Path(sys.argv[1]); (out / 'clip.mp4').write_bytes(b'x'); "
+                 "pathlib.Path(sys.argv[2]).open('a').write(out.name + '\\n')")
+
+    def runs(self):
+        log = self.tmp / "runner.log"
+        return log.read_text().split() if log.exists() else []
+
+    def test_cloud_refuses_specs_longer_than_15_s_and_local_runners_only_warn(self):  # 1
+        self.write_spec("v-a", duration=16)
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        fake = FakeMinimax()
+        code, out = self.cloud(fake, yes=False)
+        self.assertEqual(code, 1, out)
+        self.assertEqual(fake.calls, [])
+        self.assertIn("two", out)
+        self.runner(self.MAKE_CLIP)
+        code, out = self.quiet(ai_video.cmd_run, self.project, None)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.runs(), ["v-a"])
+        self.assertIn("15 s", out)
+
+    def test_yes_needs_an_estimate_that_still_matches(self):  # 2
+        sp = self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        out_dir = self.prompt_file().parent
+        fake = FakeMinimax()
+        code, out = self.cloud(fake, yes=True)
+        self.assertEqual((code, fake.sent()), (1, []), "no estimate yet: nothing is sent")
+        self.assertIn("estimate", out)
+        code, out = self.cloud(fake, yes=False)
+        self.assertEqual(code, 0, out)
+        record = json.loads((out_dir / "estimate.json").read_text(encoding="utf-8"))
+        self.assertEqual((record["seconds"], record["usd"]), (5, 0.40))
+        self.assertEqual(record["prompt_sha256"], ai_video.text_digest(self.prompt_file().read_text(encoding="utf-8")))
+        spec = json.loads(sp.read_text(encoding="utf-8"))
+        spec["duration"] = 7                      # same prompt, longer (dearer) clip
+        sp.write_text(json.dumps(spec), encoding="utf-8")
+        code, out = self.cloud(fake, yes=True)
+        self.assertEqual((code, fake.sent()), (1, []), out)
+        self.cloud(fake, yes=False)                # estimated again: 7 s
+        fake.price = 0.56
+        code, out = self.cloud(fake, yes=True)    # the price changed since the estimate
+        self.assertEqual((code, fake.sent()), (1, []), out)
+        self.cloud(fake, yes=False)
+        code, out = self.cloud(fake, yes=True)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(fake.sent()), 1)
+
+    def test_runner_exit_code_counts_even_when_it_left_a_clip(self):  # 3
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        self.runner(self.MAKE_CLIP + "; sys.exit(3)")
+        code, out = self.quiet(ai_video.cmd_run, self.project, None)
+        self.assertEqual(code, 1, out)
+        out_dir = self.prompt_file().parent
+        self.assertFalse((out_dir / "clip.mp4").exists())
+        self.assertEqual(len(list(out_dir.glob("clip.failed-*.mp4"))), 1)
+
+    def test_a_clip_made_from_another_prompt_is_flagged_and_remade_only_with_force_clip(self):  # 4
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        self.runner(self.MAKE_CLIP)
+        self.assertEqual(self.quiet(ai_video.cmd_run, self.project, None)[0], 0)
+        out_dir = self.prompt_file().parent
+        made = json.loads((out_dir / "clip.meta.json").read_text(encoding="utf-8"))
+        self.assertEqual(made["prompt_sha256"], ai_video.text_digest(self.prompt_file().read_text(encoding="utf-8")))
+        self.prompt_file().write_text(self.prompt_file().read_text(encoding="utf-8").replace("rolls", "glides"),
+                                      encoding="utf-8")
+        code, out = self.quiet(ai_video.cmd_run, self.project, None)
+        self.assertIn("--force-clip", out)
+        self.assertEqual(self.runs(), ["v-a"], "not remade without --force-clip")
+        code, out = self.quiet(ai_video.cmd_run, self.project, None, "config", False, 2.0, True)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.runs(), ["v-a", "v-a"])
+        self.assertEqual(len(list((out_dir / "_prev").glob("*/clip.mp4"))), 1)
+        for args in (("check", "--project", str(self.project), "--force-clip"),
+                     ("prompt", "--project", str(self.project), "--force-clip")):
+            r = self.run_main(*args)
+            self.assertEqual(r.returncode, 2, (args, r.stderr))
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+    def test_check_lists_clips_made_from_another_prompt(self):  # 4
+        import subprocess as sp
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        clip = self.prompt_file().parent / "clip.mp4"
+        sp.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=24", "-t", "1",
+                "-pix_fmt", "yuv420p", str(clip)], check=True)
+        (clip.parent / "clip.meta.json").write_text(json.dumps({"prompt_sha256": "0" * 64}), encoding="utf-8")
+        code, out = self.quiet(ai_video.cmd_check, self.project, None)
+        self.assertIn("--force-clip", out)
+        self.assertIn("v-a", out)
+
+    def test_a_send_with_an_unknown_outcome_is_never_repeated(self):  # 7 (ai_video side)
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        (self.prompt_file().parent / "meta.json").write_text(
+            json.dumps({"status": "submit-unknown", "error": "timed out"}), encoding="utf-8")
+        fake = FakeMinimax()
+        for yes in (False, True):
+            code, out = self.cloud(fake, yes=yes)
+            self.assertEqual(code, 1, out)
+            self.assertIn("submit-unknown", out)
+        self.assertEqual(fake.sent(), [])
+
+    def test_local_examples_carry_no_home_path_or_email(self):  # 8
+        root = Path(ai_video.__file__).resolve().parents[1] / "references" / "local-examples"
+        if not root.is_dir():
+            self.skipTest("local-examples exist only in the author's master copy")
+        for f in root.rglob("*.json"):
+            text = f.read_text(encoding="utf-8")
+            self.assertNotIn("/Users/", text, f)
+            self.assertNotIn("@gmail.com", text, f)
+
+
+
+class Review1221FifthTests(CloudProjectHelpers, unittest.TestCase):
+    """Fifth review of 2026-12-21: what happens around a --yes send (unknown outcome, a send that never left,
+    a second --yes on the same estimate), the clip record and what --force-clip moves."""
+
+    def estimate(self, fake=None):
+        code, out = self.cloud(fake or FakeMinimax(), yes=False)
+        self.assertEqual(code, 0, out)
+        return self.prompt_file().parent
+
+    def test_a_send_that_turns_unknown_is_reported_and_blocks(self):
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        fake = FakeMinimax(yes_rc=7)
+        self.estimate(fake)
+        code, out = self.cloud(fake, yes=True)
+        self.assertEqual(code, 1, out)
+        self.assertIn("[unknown]", out)
+        self.assertNotIn("[pending]", out)
+        for yes in (False, True):
+            code, out = self.cloud(fake, yes=yes)
+            self.assertEqual(code, 1, out)
+            self.assertIn("submit-unknown", out)
+        self.assertEqual(len(fake.sent()), 1)
+
+    def test_a_half_sent_marker_blocks_like_an_unknown_one(self):
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        (self.prompt_file().parent / "meta.json").write_text(json.dumps({"status": "submitting"}), encoding="utf-8")
+        fake = FakeMinimax()
+        for yes in (False, True):
+            code, out = self.cloud(fake, yes=yes)
+            self.assertEqual(code, 1, out)
+            self.assertIn("submitting", out)
+        self.assertEqual(fake.calls, [])
+
+    def test_a_send_stopped_before_it_left_keeps_the_estimate(self):
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        out_dir = self.estimate()
+        record = (out_dir / "estimate.json").read_text(encoding="utf-8")
+        for rc in (1, 2, 4, 6):  # 1: no key (SystemExit before the POST)
+            code, out = self.cloud(FakeMinimax(yes_rc=rc, sends=False), yes=True)
+            self.assertEqual(code, 1, out)
+            self.assertEqual((out_dir / "estimate.json").read_text(encoding="utf-8"), record, rc)
+        fake = FakeMinimax()
+        code, out = self.cloud(fake, yes=True)  # no new estimate needed: nothing was sent
+        self.assertEqual((code, len(fake.sent())), (0, 1), out)
+
+    def test_a_remade_clip_comes_back_when_nothing_was_sent(self):
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        out_dir = self.estimate()
+        self.assertEqual(self.cloud(FakeMinimax(), yes=True)[0], 0)
+        self.prompt_file().write_text(self.prompt_file().read_text(encoding="utf-8").replace("rolls", "glides"),
+                                      encoding="utf-8")
+        self.assertEqual(self.cloud(FakeMinimax(), yes=False, force_clip=True)[0], 0)
+        code, out = self.cloud(FakeMinimax(yes_rc=6, sends=False), yes=True, force_clip=True)
+        self.assertEqual(code, 1, out)
+        for name in ("clip.mp4", "clip.meta.json", "meta.json", "estimate.json"):
+            self.assertTrue((out_dir / name).exists(), (name, out))
+
+    def test_a_second_yes_needs_a_new_estimate(self):
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        self.estimate()
+        fake = FakeMinimax(yes_rc=1)  # sent, refused by MiniMax (nothing charged, but it did leave)
+        self.assertEqual(self.cloud(fake, yes=True)[0], 1)
+        code, out = self.cloud(fake, yes=True)
+        self.assertEqual((code, len(fake.sent())), (1, 1), out)
+        self.assertIn("estimate.json", out)
+        self.estimate()
+        fake = FakeMinimax()
+        self.assertEqual(self.cloud(fake, yes=True)[0], 0)
+        (self.prompt_file().parent / "clip.mp4").unlink()
+        code, out = self.cloud(fake, yes=True)
+        self.assertEqual((code, len(fake.sent())), (1, 1), out)
+
+    def test_the_clip_record_holds_the_prompt_from_before_the_run(self):
+        self.write_spec("v-a")
+        self.quiet(ai_video.cmd_prompt, self.project, None)
+        before = ai_video.text_digest(self.prompt_file().read_text(encoding="utf-8"))
+        script = ("import sys, pathlib; out = pathlib.Path(sys.argv[1]); (out / 'clip.mp4').write_bytes(b'x'); "
+                  "p = out / 'prompt.txt'; p.write_text(p.read_text() + ' Edited while running.')")
+        (self.project / "video_config.json").write_text(json.dumps({"runner": [sys.executable, "-c", script, "{out}"]}),
+                                                        encoding="utf-8")
+        self.assertEqual(self.quiet(ai_video.cmd_run, self.project, None)[0], 0)
+        made = json.loads((self.prompt_file().parent / "clip.meta.json").read_text(encoding="utf-8"))
+        self.assertEqual(made["prompt_sha256"], before)
 
 
 if __name__ == "__main__":
@@ -19166,6 +19660,47 @@ class Review1221FinalPlacementTests(PlacementHelpers, unittest.TestCase):
         out, _, _ = self.run_place([bg], prepare=link)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("AI 生成示意圖", out.stdout)
+
+
+
+class Fix1221RemainingPlacementTests(PlacementHelpers, unittest.TestCase):
+    """Items left after the 2026-12-21 reviews: #5 a card whose "at" is not inside its frame, #6 clip length
+    measured on the first video stream."""
+
+    @staticmethod
+    def with_index(p):
+        (p / "index.html").write_text(INDEX, encoding="utf-8")
+
+    def test_card_starting_at_or_after_its_frame_end_stops(self):  # 5
+        out, changed, _ = self.run_place([self.card(at=8.5)], prepare=self.with_index)
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn('"at"', out.stderr)
+        self.assertFalse(changed)
+        out, _, _ = self.run_place([self.card(at=8.0)], prepare=self.with_index)
+        self.assertEqual(out.returncode, 1, out.stdout)
+        out, _, _ = self.run_place([self.card(at=7.0)], prepare=self.with_index)
+        self.assertEqual(out.returncode, 0, out.stderr)
+
+    def test_background_starting_after_its_frame_end_only_warns(self):  # 5
+        bg = {"frame": "02-answer", "image": "hook", "mode": "background", "after": "02-answer-bg", "at": 9,
+              "credit": "AI 生成示意圖"}
+        out, changed, _ = self.run_place([bg], prepare=self.with_index)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn('"at"', out.stdout)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg and ffprobe")
+    def test_clip_length_is_the_video_stream_not_the_file(self):  # 6
+        clip = "assets/videos/gen/v/clip.mp4"
+
+        def make(p):  # 2 s of picture, 4 s of sound: the file reports 4 s
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-t", "2", "-i", "testsrc2=size=320x180:rate=24",
+                            "-f", "lavfi", "-i", "sine=frequency=440:duration=4", "-map", "0:v", "-map", "1:a",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(p / clip)], check=True)
+        video = {"frame": "02-answer", "video": clip, "mode": "card", "box": [100, 100, 560, 315], "at": 1.0,
+                 "duration": 3.0, "out": 3.5, "label": "示意", "credit": "AI 生成影片（H3）"}
+        out, _, _ = self.run_place([video], clips=(clip,), prepare=make)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("freezes", out.stdout)
 
 
 if __name__ == "__main__":
