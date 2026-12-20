@@ -68,7 +68,7 @@
 
 ## Next action
 
-- **12-20 週日每週更新要 Arry 本人的**：① 在桌面跑一次 `nlm login --check`，鑰匙圈視窗輸入 Mac 密碼按「永遠允許」（uv 0.14 原地重裝了 Python 3.12.16，nlm 用的 Python 換了）。② Edge-TTS 男聲 `zh-TW-YunJheNeural` 從 12-19 起每次都被微軟端斷線（女聲正常），男聲回覆會落到 Apple 神經語音或 `say`；這輪不動路由，下週仍失敗就請你回一句「男聲改用 X」或「維持」。③ 略過 2 項要真實素材才能驗的測試，已加進 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
+- **12-20 週日每週更新要 Arry 本人的**：① ~~`nlm login --check`~~ 08:20 已跑，登入有效、讀得到 5 本筆記本，鑰匙圈這關已過，不用重登。② Edge-TTS 男聲 `zh-TW-YunJheNeural` 從 12-19 起每次都被微軟端斷線（女聲正常），男聲回覆會落到 Apple 神經語音或 `say`；這輪不動路由，下週仍失敗就請你回一句「男聲改用 X」或「維持」。③ 略過 2 項要真實素材才能驗的測試，已加進 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
 - **12-20 已自動決定**（要改請說，下一輪不重問）：
   - 收 HyperFrames 社群技能 `agent-wrapped` 成全域技能（另一個選項：不收，只列在 `video-tool-evaluation`）；不加必評 route（加了舊評估檔會過不了）。
   - agent-wrapped：點名哪個 App 或原版外觀就算〈個人風格優先序〉第 ① 順位、沒點名先問（另一個選項：在 core-rules 的「不適用」清單加 agent-wrapped，要你同意）；主題沒有的中文字型照第 ② 順位用個人風格檔的內文字型；在專案裡做時成品放 `100_Todo/projects/`，不在專案才放 `~/Movies/Agent-Wrapped/`（另一個選項：一律放 Movies）；`sdk-` 開頭的對話與非 human 訊息不算提示；Codex 資料庫沒開著時用 `immutable=1`、只剩 `-wal` 時 256 MB 以下先複製到暫存讀（另一個選項：一律就地讀，會留邊檔）；`--source` 指到 `~/.claude` 時請改指 `projects`，不自動往下讀。
@@ -135,5 +135,5 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-20 06:25，Claude Code（Opus 5.5，排程 weekly-update-check），device=Mac-mini；每週更新 `--apply` 結束碼 0（失敗 0、警告 3）；vendor／extra 四個單位深度核對並記 ledger、baseline 推進（hyperframes `8eecb40`、RapidOCR `37de834`、speak-human-tw `5d83011`、nlm `1306f19`）；測試：doc-to-md 130、code-animation-video 263、agent-wrapped 31、hyperframes `local-adaptations`＋`plugin-cli` 61、版本檢查器 19；LazyPack `63 identical, 0 to change`、版本寫死 0、knowledge 內嵌 12 個一致、懶人包鏡像 `diff -qr` 一致；推送 `4c4a2a9`，`PUSHED ok`。
+- 2026-12-20 06:25，Claude Code（Opus 5.5，排程 weekly-update-check），device=Mac-mini；每週更新 `--apply` 結束碼 0（失敗 0、警告 3）；vendor／extra 四個單位深度核對並記 ledger、baseline 推進（hyperframes `8eecb40`、RapidOCR `37de834`、speak-human-tw `5d83011`、nlm `1306f19`）；測試：doc-to-md 130、code-animation-video 263、agent-wrapped 31、hyperframes `local-adaptations`＋`plugin-cli` 61、版本檢查器 19；LazyPack `63 identical, 0 to change`、版本寫死 0、knowledge 內嵌 12 個一致、懶人包鏡像 `diff -qr` 一致；推送 `4c4a2a9`，`PUSHED ok`。08:20 補：`nlm login --check` 有效；HyperFrames 上游又多 9 個 commit，範圍內只有不收的 `plugin.json` 版本號，baseline 推進到 `7733ec5`（npm 的 CLI 已有 0.10.54，下週更新會裝）。
 - 2026-12-19 22:58，Claude Code（Opus 5.5），device=Mac-mini；收工：Codex 危險指令 hook 已信任（`CODEX hook trust: trusted`、`GUARDRAILS_RESULT=ok`），`codex exec` 實測擋下兩條帶 `--dry-run` 的 git 指令、`git clean -n` 照常；cross-device-sync 258 測試（3.9 與 3.15）；deid 同一張表修正退回後 deid_program 與上一版相同、LazyPack 49 `DIFFERS=0`；codex_installation 推送 `b4f9f84`、deid_program 推送 `fcc0a4c`，兩邊 `PUSHED ok`。
