@@ -143,8 +143,8 @@ name: deid
 description: 觸發：去識別化、遮個資、匿名化，或要把含個資的檔案交給 AI 前。先在本機換成代號，Agent 不讀原檔。
 metadata:
   short-description: 本機去識別化：先遮個資再交給 AI
-  version: "0.8.6"
-  last-updated: 2026-12-21
+  version: "0.8.7"
+  last-updated: 2026-12-22
 ---
 
 # 本機去識別化（deid）
@@ -600,7 +600,7 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md" <<'AGENT_LAZYPA
 +886-2-2736-1948
 ```
 
-電話中間用點、長破折號、兩個連字號、底線、斜線、間隔號或好幾個空白隔開（`0912.345.678`、`0912 – 345 – 678`、`0912--345--678`、`0912_345_678`、`0912/345/678`、`0912·345·678`）、國碼寫在括號裡（`(+886) 912-345-678`）、三碼區碼的市話（`037-123456`），以及身分證中間夾空白、點、連字號或底線（`F129 045 678`），也都認得。
+電話中間用點、長破折號、兩個連字號、底線、斜線、間隔號或好幾個空白隔開（`0912.345.678`、`0912 – 345 – 678`、`0912--345--678`、`0912_345_678`、`0912/345/678`、`0912·345·678`）、國碼寫在括號裡（`(+886) 912-345-678`）、三碼區碼的市話（`037-123456`），以及身分證中間夾空白、點、連字號或底線（`F129 045 678`），也都認得；每個字都隔一個空白的身分證（`A 1 2 3 4 5 6 7 8 9`）前面寫了「身分證」這類字時也認得（2026-12-22 起；沒有這種字的不換，免得把答案卡、版本號換掉）。
 
 長得像號碼的一般寫法不換：小數（`0.0912345678`）、版本號（`v09.1234.5678`）、座號接學號（`05 11200123`）、大多數的統一發票號碼（`AB12345678`；剛好算得過舊式居留證檢查碼的仍會換）、沒有分隔的日期（`20261219`）。同一句前面寫了「電話」「統編」「居留證」這類字時，照樣會換。
 
@@ -615,12 +615,12 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md" <<'AGENT_LAZYPA
 - 同一支電話的另一種寫法：對照表一個代號只記先拿到代號的那種寫法，換掉另一種寫法的話，還原出來就不是原本的字了。
 - 金額、病名、機構名稱這類不是用來認人的內容（就算表格裡那一整欄被換掉了也一樣）。
 
-同一張表裡（2026-12-21 起）：姓名欄的值，表格其他格子出現一樣的字時會一起換成同一個代號。中文、日文、韓文名字的字之間多了空白、寫成全形也認得；換行只有三個字以上的名字，或兩個字的名字前後是空白、標點時才認得；全是英文字母（不含 é、ü 這類字母）的名字大小寫不同也認得；英文字母或數字中間多了空白則認不出。這些以前就是這樣。姓名欄填的不是名字時這樣處理：
+同一張表裡（2026-12-21 起）：姓名欄的值，表格其他格子出現一樣的字時會一起換成同一個代號。中文、日文、韓文名字的字之間多了空白、寫成全形也認得；換行只有三個字以上的名字，或兩個字的名字前後是空白、標點時才認得；全是英文字母（不含 é、ü 這類字母）的名字大小寫不同也認得；英文名字的字之間是不換行空白也認得；至少 6 個數字的學號、證號，字之間多了空白、間隔號（`410 512 345`、`410·512·345`）或被換行拆開也認得（2026-12-22 起）；點和連字號不算，價格、日期、電話常用它們分段。姓名欄填的不是名字時這樣處理：
 - 整格只有數字、標點、空白，而且數字最多 3 個（座號 `12`、`01`、`-`、`?`），或是 `n/a`、`none`：姓名欄那一格照樣換成代號，但認不出是誰，所以不拿去換別的格子，分數欄的 `12`、備註的「第12組」不會被換掉，同一批別的檔寫到 `12` 也不受影響。報告第二段會列出是哪幾格。有任何其他字的（漢字、假名、英文字母、從 PDF 複製來的部首字、圈字、emoji、看不見的格式字元）都不算這一種。
 - 確定不是名字的值：清單上的佔位字與狀態詞（「同上」「保密」「已離職」「高三」「失聯」）；「已」「見」「轉」「不」這類字開頭的；含數字、去掉數字後又不像人名的（學號、「第3組」「B2」「Lee2」「畢小華2」）；整格都是英文欄名的（Name、Note、Score）。姓名欄那一格照樣換成代號。別的格子整格就是這個值時（部門欄也填「保密」）一起換掉，報告第二段會列出是哪幾格；夾在一段話裡時（備註寫「已離職人員資料另存」），換了會把句子切爛，所以那個檔不輸出，訊息會寫出姓名欄是哪幾格、別處是哪幾格（只有位置，例如 A3、C2；Excel 寫成「第1張工作表!A3」，不寫工作表名稱）。那幾格其實是人名（例如名字欄只填了名「新生」）時，把它們加進名冊再處理一次，名冊上有的值一律當人名；是學號這類也要遮的資料時，別處那幾格也要自己刪掉或改掉，只改姓名欄的話，別處那串字就不會被換掉；都不是時，把姓名欄那幾格清空或改成該填的名字。規則層本來就認得的身分證、電話填在姓名欄，不算這一種，照常換掉。
 - 其他值照以前的做法在別的格子一起換掉，不會拒絕。開頭是常見姓氏的（名字裡有「中」「同」的「陳中和」也算）和長得像英文姓名的（Mary Wang）不列出；其餘的（例如「出差中」、少見姓氏的名字、日文名字、英文亂填的 zz）報告第二段會列出那幾格，請你看一眼句子有沒有被換得不通順。
 
-表頭不在第一列時（2026-12-21 起）：工具還是拿第一列當表頭，整張表照以前處理；另外往下找「也像表頭」的列，那一列底下、它認得的欄（姓名、電話、身分證、Email、地址、生日這類認得出是誰的欄；收入、病名這類照樣保留）再整欄換成代號，到下一個這種列為止。所以第一列是標題（「113學年度名單」）、製表日期，Excel 從 C3 才開始，「姓名」分成兩層（「中文姓名」「英文姓名」），或下面接了第二張表時，名字也會換掉；而且只會比以前多換，不會少換。「也像表頭」是指：有「姓名」這類欄名（「姓名（必填）」「Full Name」也算），下面 8 個有字的格子至少一半像名字、至少一個是常見姓氏開頭的三個字（複姓四個字）或英文名字，那一列本身又沒有人名或電話號碼；或是上面只有空白列的第一個有字的列（要有「姓名」「電話」這類欄名）。直式個案資料表（「姓名｜王測試」下面接「連絡人」「日期」）不算。那一列本身和上面的標題原樣保留；姓名欄裡「已離職」「同上」這類狀態字和「無」這類佔位字不在這一步換。報告第二段會寫哪一列看起來也是表頭、哪幾欄另外換掉（只有列號和欄的字母），請打開乾淨版確認那幾欄真的是名字或聯絡資料。這些情形仍然認不出，名字只靠工具猜（跟以前一樣）：那一列在第一個有字的列往下 20 列以外；姓名欄往下沒有常見姓氏開頭的名字或英文名字；欄名不是「姓名」「名字」「Name」這類寫法（例如只寫「學生」）；名字前面加了座號（「01王小明」）。遇到這些情形，請先把表頭移到第一列，或把名字加進名冊。另外要注意：以前有些這種表格會因為別處留著沒換掉的名字整份不輸出；現在那些名字換掉了，檔案會照常輸出，但兩版都認不出的內容（不在「生日」欄的日期、不完整的地址、單獨寫在備註裡的英文名字）也會跟著出現在乾淨版，交出去前請打開看一眼。
+表頭不在第一列時（2026-12-21 起）：工具還是拿第一列當表頭，整張表照以前處理；另外往下找「也像表頭」的列，那一列底下、它認得的欄（姓名、電話、身分證、Email、地址、生日這類認得出是誰的欄；收入、病名這類照樣保留）再整欄換成代號，到下一個這種列為止。所以第一列是標題（「113學年度名單」）、製表日期，Excel 從 C3 才開始，「姓名」分成兩層（「中文姓名」「英文姓名」），或下面接了第二張表時，名字也會換掉；而且只會比以前多換，不會少換。「也像表頭」是指：有「姓名」這類欄名（「姓名（必填）」「姓名1」「Name / 姓名」「Full Name」也算），下面 8 個有字的格子至少一半像名字、至少一個是常見姓氏開頭的三個字（複姓四個字）或英文名字（或至少 3 格、每一格都像名字；名字前面的座號「01王小明」不影響），那一列本身又沒有人名或電話號碼；或是上面只有空白列的第一個有字的列（要有「姓名」「電話」這類欄名）。另外，任何一列（包括第一列）裡單獨一格是「生日」「地址」「姓名」或整格寫「學生」「家長」「導師」這類欄名、正下方和下面大多也真的是日期、地址、名字的，那一欄也照樣換（側邊另外畫的小表，2026-12-22 起）；這種單獨一格認出的生日、地址欄，只換看起來是日期、地址的格子。直式個案資料表（「姓名｜王測試」下面接「連絡人」「日期」）不算。那一列本身和上面的標題原樣保留；姓名欄裡「已離職」「同上」這類狀態字和「無」這類佔位字不在這一步換。報告第二段會寫哪一列看起來也是表頭、哪幾欄另外換掉（只有列號和欄的字母），請打開乾淨版確認那幾欄真的是名字或聯絡資料。這些情形仍然認不出，名字只靠工具猜（跟以前一樣）：那一列在第一個有字的列往下 30 列以外；姓名欄往下只有一兩格，又都不是常見姓氏開頭；欄名不是上面那幾種寫法。遇到這些情形，請先把表頭移到第一列，或把名字加進名冊。每張表最後還會用原檔整張表再找一次漏掉的人名（2026-12-22 起；人名補抓會受旁邊格子影響，換成代號的格子多了就可能認不出）；CSV 的列比表頭長時，超出表頭的欄也逐格檢查。另外要注意：以前有些這種表格會因為別處留著沒換掉的名字整份不輸出；現在那些名字換掉了，檔案會照常輸出，但兩版都認不出的內容（不在「生日」欄的日期、不完整的地址、單獨寫在備註裡的英文名字）也會跟著出現在乾淨版，交出去前請打開看一眼。
 
 同一個名字中間多了空白、或寫成全形字，也一樣視為同一個。還原時一律換回第一次出現的那種寫法：號碼與名字本身不變，只是格式統一。名字被拆成兩行也認得出來，還原後是完整的名字，後面接著原本的換行。
 
@@ -2624,15 +2624,22 @@ def _extra_header_lines(parts) -> list[str]:
     """下面也像表頭的列，它底下哪幾欄另外整欄換掉（tabular.extra_header_rows）。
     parts：[(工作表標示, transform_table 的摘要)]；只寫列號與欄的字母，不寫那一列的字。"""
     from openpyxl.utils import get_column_letter
-    rows, cols = [], []
+    rows, cols, first = [], [], []
     for label, summary in parts:
         found = tabular.extra_header_rows(summary)
         for row in sorted(found):
+            refs = [f"{label}{get_column_letter(col + 1)}{row + 2}以下" for col in sorted(found[row])]
+            if row == 0:   # 第一列本來就是表頭：只是那幾欄另外換
+                first.extend(refs)
+                continue
             rows.append(f"{label[:-1]}的第 {row + 1} 列" if label else f"第 {row + 1} 列")
-            cols.extend(f"{label}{get_column_letter(col + 1)}{row + 2}以下" for col in sorted(found[row]))
-    if not rows:
-        return []
-    return [zh.REPORT_TABLE_EXTRA_HEADER.format(rows="、".join(rows), cols="、".join(cols))]
+            cols.extend(refs)
+    lines = []
+    if rows:
+        lines.append(zh.REPORT_TABLE_EXTRA_HEADER.format(rows="、".join(rows), cols="、".join(cols)))
+    if first:
+        lines.append(zh.REPORT_TABLE_EXTRA_FIRST.format(cols="、".join(first)))
+    return lines
 
 
 def _spill_lines(parts) -> list[str]:
@@ -2903,6 +2910,25 @@ def _patch_context_names(heads, body, job: _Job):
     return heads, body, touched, remaining
 
 
+def _patch_more(raw_heads, raw_rows, heads, rows_out, changes, layout, found_cols, before, job,
+                touched) -> list:
+    """以前那三輪補抓（_patch_context_names）之後，再用原檔與「第二步之二之前」的表補抓一次
+    （tabular.patch_from_raw，2026-12-22 起每張表都做）；有補到就再跑一次補抓輪，讓最後的
+    殘留檢查看到的是補完的表。表頭格子被補換時，記的欄名跟著換。回傳新補換的格子。
+    放在以前那三輪之後，那三輪看到的上下文就跟以前一樣，不會因為這裡多換而少認出名字。"""
+    heads_now = list(heads)
+    more = tabular.patch_from_raw(raw_heads, raw_rows, heads, rows_out, changes, job.detectors,
+                                  job.codebook, job.keep("tabular"), job.rules, None, None,
+                                  transform.apply, mode=job.mode, before=before)
+    if not more:
+        return []
+    tabular._rename_columns(heads_now, heads, layout, (changes, found_cols))
+    heads_pre = list(heads)
+    heads, rows_out, again, _left = _patch_context_names(heads, rows_out, job)
+    tabular._rename_columns(heads_pre, heads, layout, (changes, found_cols))
+    return [cell for cell in more + again if cell not in touched]
+
+
 def _column_title(sheet_label: str, index: int, header: str) -> str:
     from openpyxl.utils import get_column_letter
     title = str(header or "").strip()
@@ -2965,13 +2991,14 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
         # 位置寫「第幾張工作表」：工作表名稱可能就是人名，改名那一輪在後面才跑
         spill = _check_name_spill(shown, layout, found_cols, sheet.rows, rows_out, job.detectors,
                                   f"第{number}張工作表!")
-        heads_now = list(heads)
-        early = tabular.patch_from_raw(sheet.headers, sheet.rows, heads, rows_out, changes,
-                                       job.detectors, job.codebook, job.keep("tabular"), job.rules,
-                                       None, None, transform.apply, mode=job.mode, before=before)
-        tabular._rename_columns(heads_now, heads, layout, (changes, found_cols))
+        heads_pre = list(heads)
         heads, rows_out, touched, remaining = _patch_context_names(heads, rows_out, job)
-        touched = early + [cell for cell in touched if cell not in early]
+        tabular._rename_columns(heads_pre, heads, layout, (changes, found_cols))
+        touched += _patch_more(sheet.headers, sheet.rows, heads, rows_out, changes, layout,
+                               found_cols, before, job, touched)
+        if touched:
+            _flat, _cells = _flatten_table(heads, rows_out)
+            remaining = job.leftovers(_flat, "tabular")
         if remaining:
             raise _residual_refusal(shown, len(remaining))
         _tally_changes(tally, changes, layout, rows_out)
@@ -3029,7 +3056,8 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
     for number, (sheet, info) in enumerate(zip(sheets, per_sheet), start=1):
         if info is None:
             continue
-        where = f"{sheet.title} 的 "
+        # 位置一律寫「第幾張工作表」：工作表名稱可能就是沒被認出的人名（2026-12-22）
+        where = f"第{number}張工作表!"
         if info["touched"]:
             late_cells.append(_cell_refs(info["touched"], where))
         if info["known"]:
@@ -3062,19 +3090,19 @@ def _handle_table(src: str, job: _Job) -> tuple[str, str]:
     before: list = []
     heads, layout, rows_out, changes, found_cols = _deid_table(heads, body, job, before)
     spill = _check_name_spill(shown, layout, found_cols, body, rows_out, job.detectors)
-    heads_now = list(heads)
-    early = tabular.patch_from_raw(raw_heads, body, heads, rows_out, changes, job.detectors,
-                                   job.codebook, job.keep("tabular"), job.rules, None, None,
-                                   transform.apply, mode=job.mode, before=before)
-    tabular._rename_columns(heads_now, heads, layout, (changes, found_cols))
     # 不再因為 k-匿名拒絕輸出：姓名欄整欄都會換成代號，拿它算唯一性等於「名字各不相同就拒絕」，
     # 有姓名欄的問卷幾乎全被擋。部門、職稱、年齡這類欄位本來就不動，要不要改粗只有學員判斷得了，
     # 所以每份表格報告固定提醒一句。
     notes = [*notes, zh.REPORT_TABLE_QUASI_NOTE]
-    name_cols = [_column_title("", item["index"], item["column"]) for item in found_cols]
 
+    heads_pre = list(heads)
     heads, rows_out, touched, remaining = _patch_context_names(heads, rows_out, job)
-    touched = early + [cell for cell in touched if cell not in early]
+    tabular._rename_columns(heads_pre, heads, layout, (changes, found_cols))
+    touched += _patch_more(raw_heads, body, heads, rows_out, changes, layout, found_cols, before,
+                           job, touched)
+    _flat, _cells = _flatten_table(heads, rows_out)
+    remaining = job.leftovers(_flat, "tabular") if touched else remaining
+    name_cols = [_column_title("", item["index"], item["column"]) for item in found_cols]
     late_cells = [_cell_refs(touched)] if touched else []
     known = tabular.known_value_cells(changes)
     payload = tabular.write_csv(heads, rows_out)
@@ -5469,7 +5497,11 @@ def _line_break_ok(name: str, text: str, start: int, end: int) -> bool:
 # 字與字之間允許的間隔：一次換行（換行前後可以有空白），或最多兩個空白。
 # 全形空白在 fold_width 之後已經是半形。跨行的命中在 transform 會換成
 # 「代號＋原本的換行」，行數不變（docx 一段一行，行數不合會整份退回逐段處理）。
-_GAP = r"(?:[ \t]*\r?\n[ \t]*|[ \t]{0,2})"
+_GAP = r"(?:[ \t]*\r?\n[ \t]*|[ \t\u00a0]{0,2})"
+# 學號、證號這種至少 6 個數字的英數字串：字與字之間可以多一兩個空白、一個間隔號或一次換行
+# （410 512 345、410·512·345、換行拆開的學號；2026-12-22）。點、連字號不算：價格、日期、
+# 電話常用它們分段
+_DIGIT_GAP = r"(?:[ \t\u00a0]{1,2}|[ \t]*\r?\n[ \t]*|[·‧・])?"
 
 
 @lru_cache(maxsize=8192)
@@ -5479,8 +5511,10 @@ def _name_pattern(name: str) -> "re.Pattern[str]":
         letters = [ch for ch in form if not ch.isspace()]
         return re.compile(_GAP.join(map(re.escape, letters)))
     # 英文名不分大小寫（名單常寫全大寫 FELIX LAI，內文寫 Felix Lai），
-    # 兩側用 ASCII 邊界，緊貼中文字也配得到。
-    words = r"[ \t]+".join(re.escape(w) for w in form.split())
+    # 兩側用 ASCII 邊界，緊貼中文字也配得到。字與字之間的空白可以是不換行空白。
+    if len(form.split()) == 1 and sum(ch.isdigit() for ch in form) >= 6:
+        return re.compile(ASCII_L + _DIGIT_GAP.join(map(re.escape, form)) + ASCII_R, re.I)
+    words = r"[ \t\u00a0]+".join(re.escape(w) for w in form.split())
     return re.compile(ASCII_L + words + ASCII_R, re.I)
 
 
@@ -6289,6 +6323,12 @@ _GAP_RUN = re.compile(r"\D+")
 _SPLIT_SP_RUN = re.compile(_SPLIT_SP + "+")
 
 
+def _per_char_spaced(value: str) -> bool:
+    """「A 1 2 3 4 5 6 7 8 9」這種每個字之間都隔一個相同的分隔字（2026-12-22）。"""
+    seps = re.findall(r"[^0-9A-Za-z]+", value)
+    return len(seps) == 9 and len(set(seps)) == 1 and len(seps[0]) == 1
+
+
 def _gap_count(value: str) -> int:
     """第一個數字到最後一個數字之間，有幾段不是數字（括號也算一段）。"""
     return len(_gaps(value))
@@ -6436,12 +6476,26 @@ def _accept_id(m: "re.Match[str]", folded: str, ctx: "_Context"):
     - 沒有語境：只收常見分段、第一碼大寫而且檢查碼正確的。"""
     value = m.group(0)
     compact = re.sub(r"[^0-9A-Za-z]", "", value)
-    if compact == value or _gap_count(value) > 3 or _mixed_new_separators(value) \
-            or _chained(folded, m.start(), value):
+    spaced = _per_char_spaced(value)
+    if compact == value or (_gap_count(value) > 3 and not spaced) \
+            or (not spaced and _mixed_new_separators(value)) or _chained(folded, m.start(), value):
         return None
     entity = "tw_national_id" if compact[1] in "12" else "tw_arc_id"
     level = ctx.id_level(m.start())
     upper = compact[0].isupper()
+    if spaced:   # 每個字都隔開的寫法：沒有證件語境時要第一碼大寫、檢查碼正確
+        sep = re.findall(r"[^0-9A-Za-z]+", value)[0]
+        after = folded[m.end():m.end() + 2]
+        before = folded[max(0, m.start() - 2):m.start()]
+
+        def ascii_word(ch: str) -> bool:
+            return ch.isascii() and ch.isalnum()
+
+        if (after[:1] == sep and ascii_word(after[1:2])) or (before[1:] == sep and ascii_word(before[:1])):
+            return None   # 前後還接著同樣隔開的英數字：是一長串（版本號、答案），不是證號
+        if sep.strip() or level < 1:
+            return None   # 只收空白隔開的，而且要有證件語境（答案卡「A 1 2 3 4…」不算；審查）
+        return entity, (0.95 if upper and validate_tw_id(compact) else 0.9)
     if level == 2 or (level == 1 and upper):
         return entity, (0.95 if upper and validate_tw_id(compact) else 0.9)
     plain = _ID_PLAIN_GROUPS.fullmatch(value[0].upper() + value[1:]) and validate_tw_id(compact)
@@ -7790,8 +7844,13 @@ REPORT_TABLE_NAME_KEPT_CELLS = (
 # 表頭不在第一列（2026-12-21）：下面也像表頭的列，它底下那幾欄另外整欄換掉
 REPORT_TABLE_EXTRA_HEADER = (
     "{rows}看起來也是表頭（有「姓名」「電話」這類欄名；表頭上面有標題、從中間開始，或分成兩層時"
-    "會這樣），所以那一列底下的這幾欄也整欄換成代號：{cols}。請打開乾淨版確認那幾欄真的是名字或"
+    "會這樣），所以那一列底下的這幾欄也換成代號：{cols}。請打開乾淨版確認那幾欄真的是名字或"
     "聯絡資料；不是的話，把表頭移到第一列再處理一次。"
+)
+# 第一列整格寫「學生」「家長」這類人名欄名、下面是名字的欄，另外整欄換掉（2026-12-22）
+REPORT_TABLE_EXTRA_FIRST = (
+    "第 1 列有整格寫「學生」「家長」「導師」這類欄名、下面是名字的欄，這幾欄也換成代號：{cols}。"
+    "請打開乾淨版確認那幾欄真的是名字。"
 )
 REPORT_SECTION_KEPT = "三、刻意沒有動的內容"
 REPORT_KEPT_ON_PURPOSE = (
@@ -8584,7 +8643,7 @@ def _deid_table(args, ws, pol, model, tier, dets, dkey, book, finished, src, sho
     head_now = list(head)
     early = tables.patch_from_raw(raw_head, body, head, cleaned, col_report, dets, book, keep,
                                   pol, model, tier, _apply_policy, mode=ws.mode, before=before,
-                                  fmt="csv")
+                                  fmt="csv", current=True)
     # 表頭格子也補換到時，摘要與報告記的欄名跟著換（不然 JSON 會印出原文）
     tables._rename_columns(head_now, head, plans, (col_report, moved))
     if early:
@@ -8635,10 +8694,17 @@ def _deid_table(args, ws, pol, model, tier, dets, dkey, book, finished, src, sho
 def _extra_header_note(extra_cols: dict, sheet_label: str = "") -> str:
     """extra_header_rows 的結果寫成報告的一句；列號從 1 起算。"""
     from openpyxl.utils import get_column_letter as col_letter
-    rows = "、".join(f"{sheet_label}第 {row + 1} 列" for row in sorted(extra_cols))
+    lower = [row for row in sorted(extra_cols) if row]
+    rows = "、".join(f"{sheet_label}第 {row + 1} 列" for row in lower)
     cols = "、".join(f"{sheet_label}{col_letter(col + 1)}{row + 2}以下"
-                     for row in sorted(extra_cols) for col in sorted(extra_cols[row]))
-    return msgs.REPORT_TABLE_EXTRA_HEADER.format(rows=rows, cols=cols)
+                     for row in lower for col in sorted(extra_cols[row]))
+    first = "、".join(f"{sheet_label}{col_letter(col + 1)}2以下" for col in sorted(extra_cols.get(0, [])))
+    lines = []
+    if lower:
+        lines.append(msgs.REPORT_TABLE_EXTRA_HEADER.format(rows=rows, cols=cols))
+    if first:
+        lines.append(msgs.REPORT_TABLE_EXTRA_FIRST.format(cols=first))
+    return "\n".join(lines)
 
 
 def _known_cells_note(cells) -> str:
@@ -11971,7 +12037,7 @@ _FORMULA_NOTE = "Excel 含公式：一律移除公式、只保留計算值"
 _EMPTY_TABLE = "空表格"
 
 # 表頭不在第一列（2026-12-21）：從第一個有字的列往下最多看幾列找「也像表頭」的列（整列空白的不算）
-EXTRA_HEADER_ROWS = 20
+EXTRA_HEADER_ROWS = 30
 # 算表格有幾欄時看的列數
 _WIDTH_ROWS = 50
 # 人名欄的欄名：整格就是這幾個字，或結尾是它的短欄名（學生姓名、Full Name）
@@ -11989,10 +12055,18 @@ _FIELD_WORDS = frozenset(
     "數量 費用 次數 身分 身份 家長 學生 父親 母親 監護人 來源 目的 原因 問題 建議 評語 簽名 簽章 "
     "附件 檔案 頁碼 星期 週次 節次 課程 科目 教室 組別 小組 隊伍 角色 負責人 承辦人 填表人 填表日期 "
     "高年級 中年級 低年級 高中部 國中部 國小部 連絡方式 聯絡方式 羅馬拼音 簡要說明 曾任職務 曾經就讀 "
-    "施打疫苗 游泳成績 方便時段 何時到校 許可證號 周記分數 週記分數 製表人 製表日期 寄件人 收件人".split())
+    "施打疫苗 游泳成績 方便時段 何時到校 許可證號 周記分數 週記分數 製表人 製表日期 寄件人 收件人 "
+    "許可證 游泳課 高血壓 高風險 方便性 曾就讀 何時 周記 林地".split())
 _WEEKDAY = re.compile(r"(?:週|周|星期|禮拜)[一二三四五六日天]")
 # 這些字開頭的「…姓名」是姓名欄裡的值（未填姓名、沒有名字、無姓名），不是欄名
 _NOT_TITLE_PREFIX = ("未", "沒", "無", "不", "免", "缺", "待")
+# 整格就是這幾個字的欄名也是人名欄（2026-12-22）：「學生」「家長」「導師」這種欄放的是名字。
+# 只認整格相同的，「學生人數」「家長電話」不算
+_PERSON_TITLES = frozenset(
+    "學生 學童 幼兒 兒童 家長 監護人 聯絡人 連絡人 緊急聯絡人 導師 老師 教師 班導 父親 母親 "
+    "病人 患者 員工 會員 負責人 承辦人 填表人 申請人 受訪者 參加者 參與者".split())
+# 名字前面的座號（01王小明、3. 王小明）
+_LEADING_NO = re.compile(r"^\d{1,4}[\s.、．:：\-_)）]*")
 
 
 @dataclass
@@ -12123,8 +12197,11 @@ def _row_hints(line) -> dict[int, str]:
 
 
 def _without_notes(text: str) -> str:
-    """去掉括號裡的補充說明與結尾的星號：「姓名（必填）」「王測試(轉入)」「高雅*」。"""
-    return _BRACKETED.sub("", text).rstrip("*＊ ").strip()
+    """去掉括號裡的補充說明、結尾的星號與開頭的座號：「姓名（必填）」「王測試(轉入)」「高雅*」
+    「01王小明」。"""
+    flat = _BRACKETED.sub("", text).rstrip("*＊ ").strip()
+    rest = _LEADING_NO.sub("", flat)
+    return rest if rest else flat
 
 
 def _title_text(value) -> str:
@@ -12149,9 +12226,15 @@ def _title_cell(value) -> bool:
 def _name_title(value) -> bool:
     """整格就是人名欄的欄名：姓名、名字、name，或結尾是它的短欄名（學生姓名、
     英文姓名、Full Name、姓名（必填））；不含數字，也不是「未填姓名」這種狀態寫法。"""
-    flat = _title_text(value)
+    text = _title_text(value)
+    parts = [part for part in re.split(r"[/／|｜、]", text) if part]
+    if len(parts) > 1:   # 「Name / 姓名」：其中一段是人名欄名就算
+        return any(_name_title(part) for part in parts)
+    flat = re.sub(r"\d{1,2}$", "", text)   # 「姓名1」「組員姓名2」
     if not flat or any(ch.isdigit() for ch in flat) or flat.startswith(_NOT_TITLE_PREFIX):
         return False   # 「未填姓名」「沒有名字」是姓名欄裡的值，不是欄名
+    if flat in _PERSON_TITLES:
+        return True
     return any(flat == word or (flat.endswith(word) and len(flat) <= (12 if word == "name" else 6))
                for word in _NAME_TITLE_WORDS)
 
@@ -12197,13 +12280,15 @@ def _name_like(value) -> bool:
     return 2 <= len(joined) <= (4 if len(parts) == 1 else 10)
 
 
-def _sure_name(value) -> bool:
+def _sure_name(value, keep_number: bool = False) -> bool:
     """比 _name_like 嚴：常見單姓開頭的 3 個漢字、複姓開頭的 4 個漢字（transform.surname_led），
     或英文姓名（spreadable），又不是狀態詞、表頭關鍵詞、常見欄位名稱（_field_word：連絡人、周一）。
     兩個字的「方法」「連結」與四個字的「連絡方式」「羅馬拼音」「曾任職務」開頭也是常見姓氏，
     都是欄名常見的長度，所以不算（2026-12-21 複驗兩輪）。"""
     from ..transform import _COMPOUND_SURNAMES, spreadable, surname_led, table_roster_name
     flat = _without_notes(str(value).strip())
+    if keep_number and _LEADING_NO.match(str(value).strip()):
+        return False   # 判斷表頭時：「1.馬拉松」是欄名，不是座號接名字（2026-12-22 審查）
     if not flat or not table_roster_name(flat) or _field_word(flat):
         return False
     if flat.isascii():
@@ -12214,20 +12299,73 @@ def _sure_name(value) -> bool:
     return len(core) == 4 and core.startswith(_COMPOUND_SURNAMES)
 
 
+def _names_below(grid, row: int, col: int, relaxed: bool = True) -> bool:
+    """(row, col) 下面最多 8 格有字的格子至少一半像人名（_name_like），而且至少一個確定是人名
+    （_sure_name），或（relaxed 時）至少 3 格、每一格都像人名。單一格的欄名不放寬：「會員」
+    「員工」這種分類詞也都「像人名」（2026-12-22 審查）。"""
+    below = list(islice((line[col] for line in grid[row + 1:]
+                         if col < len(line) and str(line[col]).strip()), 8))
+    names = sum(1 for cell in below if _name_like(cell))
+    return bool(below) and 2 * names >= len(below) and (
+        any(_sure_name(cell) for cell in below) or (relaxed and len(below) >= 3 and names == len(below)))
+
+
+# 日期（2010/01/02、99/05/06、2010-01-02 00:00:00、2010年1月2日、20100102）
+_DATE_CELL = re.compile(r"(?:\d{2,4}[/.\-年]\d{1,2}[/.\-月]\d{1,2}日?|\d{8})(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?")
+# 地址的字（路、街、巷、弄、號、村、里、鄰、段）
+_ADDRESS_MARK = re.compile(r"[路街巷弄號村里鄰段]")
+
+
+def _values_below(grid, row: int, col: int, entity: str) -> bool:
+    """(row, col) 正下方那一格，以及下面最多 8 格有字的格子裡至少一半、至少 2 格，看起來是這一類：
+    人名（_names_below）、日期（生日）、有地址字的（地址）。只用在單一格的欄名（_cell_titles）。"""
+    below = [str(v).strip() for v in islice((line[col] for line in grid[row + 1:]
+                                             if col < len(line) and str(line[col]).strip()), 8)]
+    if not below:
+        return False
+    if entity == "person_name":   # 正下方那格也要像人名：資料格「導師」下面是「副導」就不算
+        return (_name_like(below[0]) and _names_below(grid, row, col, relaxed=False)
+                and not _label_column(grid, row, col))
+    if entity == "dob":
+        fits = [bool(_DATE_CELL.fullmatch(v)) for v in below]
+    elif entity == "address":
+        fits = [bool(_ADDRESS_MARK.search(v)) and not v.isdigit() for v in below]
+    else:
+        return False
+    return fits[0] and sum(fits) >= 2 and 2 * sum(fits) >= len(below)
+
+
+def _cell_titles(grid, row: int) -> dict[int, str]:
+    """這一列裡單一格就是欄名、下面也真的是那一類值的欄（2026-12-22）：側邊小表的「生日」「地址」
+    「姓名」、第一列整格是「學生」「家長」的欄。那一列本身不必像表頭（同一列別格可能就是名字）。
+    只認人名、生日、地址；電話、證號、Email 規則層本來就認得。回傳 {欄: 實體}。"""
+    found = {}
+    for col, value in enumerate(grid[row]):
+        if not str(value).strip():
+            continue
+        flat = _title_text(value)
+        if flat in _PERSON_TITLES or _name_title(value):
+            entity = "person_name"
+        elif _title_cell(value):
+            entity = _entity_from_header(flat)
+        else:
+            continue
+        if entity in ("person_name", "dob", "address") and _values_below(grid, row, col, entity):
+            found[col] = entity
+    return found
+
+
 def _name_header_cols(grid, row: int) -> set[int]:
     """這一列裡「姓名」這類欄名的欄（_name_title），而且下面最多 8 格有字的格子至少一半像人名
     （_name_like）、至少一個確定是人名（_sure_name），也不是直式表單
     的標籤欄（_label_column）：真的是人名欄的欄名，不是資料裡剛好寫了「英文姓名」、下面是
     「遲到」「早退」，也不是個案資料表下面接著「連絡人」「日期」。
-    名單裡沒有常見姓氏時認不出（維持以前的做法）。"""
+    名單裡沒有常見姓氏時，下面至少 3 格、每一格都像人名也算（2026-12-22）。"""
     found = set()
     for col, value in enumerate(grid[row]):
         if not _name_title(value) or _label_column(grid, row, col):
             continue
-        below = list(islice((line[col] for line in grid[row + 1:]
-                             if col < len(line) and str(line[col]).strip()), 8))
-        if (below and 2 * sum(1 for cell in below if _name_like(cell)) >= len(below)
-                and any(_sure_name(cell) for cell in below)):
+        if _names_below(grid, row, col):
             found.add(col)
     return found
 
@@ -12239,13 +12377,18 @@ def _header_like(grid, row: int, width: int) -> bool:
     （只有「姓名」那格有欄名的表頭）；只有一欄時那一格整格就是欄名。"""
     line = grid[row]
     hints = _row_hints(line)
-    if not hints or _rule_hit(line) or any(_sure_name(value) for value in line):
+    if not hints or _rule_hit(line) or any(_sure_name(value, keep_number=True) for value in line):
         return False   # 表頭不會寫人名（「導師姓名」「謝欣怡」、直式表單的「姓名」「王測試」）
     if width == 1:
         return any(_title_cell(value) for value in line)
     if _filled(line) < 2 and not _name_header_cols(grid, row):
         return False
     return not all(_label_column(grid, row, col) for col in hints)
+
+
+class _Hints(dict):
+    """extra_headers 每一列的 {欄: 實體}；whole_row 表示整列像表頭（不是只有單一格的欄名）。"""
+    whole_row = False
 
 
 def extra_headers(grid) -> list[tuple[int, dict]]:
@@ -12260,18 +12403,28 @@ def extra_headers(grid) -> list[tuple[int, dict]]:
     標籤欄）的列都算：
     - 第一個有字的列、但不是第 0 列（上面只有空白列，Excel 從 C3 開始那種）；
     - 有「姓名」這類欄名、下面真的是名字（_name_header_cols）。
+    另外，任何一列（含第 0 列）單一格就是人名、生日、地址欄名、下面也真的是那一類值的欄
+    （_cell_titles：側邊小表、第一列整格寫「學生」「家長」），那一欄也算（2026-12-22）。
     回傳 [(列, {欄: 實體})]，列是整張表的第幾列（第 0 列是原本的表頭），由上往下排。"""
     filled = [_filled(line) for line in grid]
     rows = [r for r, n in enumerate(filled) if n][:EXTRA_HEADER_ROWS]
     if not rows:
         return []
     width = max(filled[rows[0]:rows[0] + _WIDTH_ROWS])
+    first_hints = _row_hints(grid[0]) if grid else {}
     found = []
     for at, row in enumerate(rows):
-        if row == 0 or not _header_like(grid, row, width):
-            continue
-        if at == 0 or _name_header_cols(grid, row):
-            found.append((row, _row_hints(grid[row])))
+        hints = _Hints()
+        if row and _header_like(grid, row, width) and (at == 0 or _name_header_cols(grid, row)):
+            hints = _Hints(_row_hints(grid[row]))
+            hints.whole_row = True
+        for col, entity in _cell_titles(grid, row).items():
+            if row == 0 and first_hints.get(col) is not None:
+                continue   # 第一列本來就認得的欄，照以前整欄處理
+            # 單一格的欄名：生日、地址欄只換看起來是日期、地址的格子（實體後面加 ?）
+            hints.setdefault(col, entity + "?" if entity in ("dob", "address") else entity)
+        if hints:
+            found.append((row, hints))
     return found
 
 
@@ -12565,6 +12718,7 @@ def transform_table(
         before[:] = [list(line) for line in out_rows]
     summary += _extra_header_cells(extra, plans, rows, out_rows, upgraded_cols,
                                    shared, transform_apply, mode)
+    summary += _ragged_cells(plans, rows, out_rows, all_scanners, shared, transform_apply, mode)
 
     # 第三步：自由文字欄做了什麼也要列進摘要（只有欄名與實體種類，沒有原值）。
     for plan in plans:
@@ -12589,10 +12743,15 @@ _EXTRA_ENTITIES = frozenset({"person_name", "tw_national_id", "tw_mobile", "tw_l
                              "address", "dob", "tw_ubn"})
 
 
+def _column_label(value) -> bool:
+    """這一格寫的是欄名：表頭關鍵詞、常見欄位名稱或整格就是欄名。"""
+    return bool(str(value).strip()) and (_field_word(value) or _title_cell(value) or _name_title(value))
+
+
 def _extra_header_cells(extra, plans, rows, out_rows, upgraded_cols, shared, transform_apply,
                         mode) -> list[dict]:
-    """transform_table 第二步之二（2026-12-21）：extra_headers 找到的每一列，到下一個這種列之前，
-    它認出實體的那幾欄整格換掉。上兩步（照第一列表頭的處理）已經整格換成同一種或別種的格子不動；
+    """transform_table 第二步之二（2026-12-21）：extra_headers 找到的每一列，它認出實體的那幾欄
+    整格換掉，每一欄各自換到同一欄的下一個欄名之前。上兩步（照第一列表頭的處理）已經整格換成同一種或別種的格子不動；
     只逐格換過片段（「畢[人名A]」）或沒換到的，拿原文整格換，所以只會多換、不會少換。
     人名欄的「已離職」「同上」這類狀態字與佔位字不換（不是個資，換了反而讓別格被擋）；
     12、- 這種只換那一格（transform.NAME_CELL_ONLY）。電話欄只換號碼。
@@ -12600,14 +12759,33 @@ def _extra_header_cells(extra, plans, rows, out_rows, upgraded_cols, shared, tra
     from openpyxl.utils import get_column_letter
     from ..detect_rules import Span
     from ..transform import NAME_CELL_ONLY, _PLACEHOLDERS, name_cell_blank, table_roster_name
-    extra = [(at, {col: entity for col, entity in hints.items() if entity in _EXTRA_ENTITIES})
-             for at, hints in extra]
+    kept = []
+    for at, hints in extra:
+        only = _Hints({col: entity for col, entity in hints.items()
+                       if entity.rstrip("?") in _EXTRA_ENTITIES})
+        only.whole_row = getattr(hints, "whole_row", False)   # 整列表頭的記號要留著（範圍到它為止）
+        kept.append((at, only))
+    extra = kept
     by_col = {plan.index: plan for plan in plans}
-    marks = [row for row, _hints in extra]
     summary = []
+    whole_rows = [at for at, hints in extra if getattr(hints, "whole_row", False)]
     for number, (at, hints) in enumerate(extra):
-        stop = marks[number + 1] - 1 if number + 1 < len(marks) else len(rows)
         for col, entity in sorted(hints.items()):
+            strict = entity.endswith("?")
+            entity = entity.rstrip("?")
+            # 換到下一個像表頭的整列、或同一欄下一個欄名為止（那一列本身不換）。同一欄後面
+            # 單一格的同種欄名（只換像的格子）不截斷前面整欄換的範圍（2026-12-22 審查）
+            # 下一個整列表頭在這一欄寫的是欄名（「備註」）才算這一欄的新表頭；寫的是資料
+            # （側邊小表的「阿美」）或空白時，這一欄照舊往下換（審查後再修）
+            stop = min([later - 1 for later in whole_rows if later > at
+                        and _column_label(rows[later - 1][col] if col < len(rows[later - 1]) else "")]
+                       + [later - 1 for later, more in extra[number + 1:]
+                          if col in more and not (not strict and more[col] == entity + "?")]
+                       + [len(rows)])
+            if strict and any(earlier < at and getattr(more, "whole_row", False)
+                              and more.get(col) == entity for earlier, more in extra[:number]
+                              if not any(earlier < mid <= at for mid in whole_rows if mid != earlier)):
+                continue   # 前面整列表頭的同一欄已經整欄換到這裡
             plan = by_col.get(col)
             known = plan.entity if plan is not None and col not in upgraded_cols else None
             if known == entity:
@@ -12627,6 +12805,10 @@ def _extra_header_cells(extra, plans, rows, out_rows, upgraded_cols, shared, tra
                     if not detect_rules.phone_key(cell):
                         continue
                     label = detect_rules.phone_entity(cell)
+                if strict and label == "dob" and not _DATE_CELL.fullmatch(cell.strip()):
+                    continue   # 單一格欄名的生日欄：「有」「通過」不是日期（2026-12-22）
+                if strict and label == "address" and not _ADDRESS_MARK.search(cell):
+                    continue
                 blank = label == "person_name" and name_cell_blank(cell)
                 if label == "person_name" and not blank and not table_roster_name(cell):
                     continue
@@ -12641,6 +12823,30 @@ def _extra_header_cells(extra, plans, rows, out_rows, upgraded_cols, shared, tra
                                 "action": "extra-header", "scope": "span", "entities": [entity],
                                 "row": at, "index": col})
     return summary
+
+
+def _ragged_cells(plans, rows, out_rows, scanners, shared, transform_apply, mode) -> list[dict]:
+    """資料列比表頭長時（CSV 常見），超出表頭寬度的欄沒有判定、第一步沒掃到；這裡逐格用同一組
+    掃描器（含這張表的名冊）掃、只換掉命中的片段（2026-12-22）。在第二步之二之後做，跟它一樣只多換。"""
+    width = len(plans)
+    seen: set = set()
+    cols: set = set()
+    for row_no, line in enumerate(rows):
+        for col in range(width, len(line)):
+            cell = line[col]
+            if not cell.strip():
+                continue
+            hits = _spans_in(cell, scanners)
+            if not hits:
+                continue
+            done = transform_apply(cell, hits, *shared, path="text", mode=mode)
+            out_rows[row_no][col] = done.text
+            seen.update(item["entity"] for item in done.applied)
+            cols.add(col)
+    if not cols:
+        return []
+    return [{"column": "", "entity": None, "action": "extra-cells", "scope": "span",
+             "entities": sorted(seen), "index": min(cols)}]
 
 
 def extra_header_rows(summary: list[dict]) -> dict[int, list[int]]:
@@ -12699,26 +12905,27 @@ def _flatten_csv(lines) -> tuple[str, list[tuple[int, int, int, int]]]:
 
 def patch_from_raw(raw_heads, raw_rows, heads, rows, summary, scanners, store, keep,
                    policy, engine, engine_name, transform_apply, mode: str = "reversible",
-                   before=(), fmt: str = "flat") -> list:
-    """transform_table 第二步之二有另外換掉東西時（2026-12-21），把兩種「以前看得到的」整張表
-    再跑殘留閘門的偵測器重掃（verify.detector_hits，同一組偵測器；對照紀錄比對留給最後的閘門）：
-    原檔，以及第二步之二之前的樣子
-    （before，就是以前最後檢查時看到的表；照以前最多看三輪，每輪把找到的也換進這份表）。
-    找到、而且輸出那一格還原樣留著的字補換掉。fmt 是以前那一關看到的文字寫法：學員入口的補抓
-    是 "flat"（_flatten_lines），airlock 的殘留閘門是 "csv"（_flatten_csv）；人名補抓會受寫法影響。
+                   before=(), fmt: str = "flat", current: bool = False) -> list:
+    """表格最後補抓一次人名（2026-12-21 起，2026-12-22 改成每張表都做）：拿原檔整張表跑殘留閘門的
+    偵測器重掃（verify.detector_hits，同一組偵測器；對照紀錄比對留給最後的閘門），找到、而且輸出
+    那一格還原樣留著的字補換掉。transform_table 第二步之二有另外換掉東西時，再加看「另外換之前」
+    的表（before，就是以前最後檢查時看到的表；照以前最多看三輪，每輪把找到的也換進這份表）。
+    fmt 是最後那一關看到的文字寫法：學員入口的補抓是 "flat"（_flatten_lines），airlock 的殘留
+    閘門是 "csv"（_flatten_csv）；人名補抓會受寫法影響。current=True 時先看輸出現在的樣子
+    （airlock 沒有補抓輪，殘留閘門看到的就是它；先在這裡換掉，免得閘門因為上下文變了而認不出）。
 
-    人名補抓看的是整張表的上下文：第二步之二把姓名欄先換成代號後，旁邊格子的名字可能就認不出來，
-    以前卻認得出（第三輪複驗）。就地改 heads、rows；回傳補換過的格子 [(列, 欄)]，第 0 列是表頭。
-    沒有另外換掉東西時什麼都不做，跟以前一樣。"""
-    if not extra_header_rows(summary):
-        return []
+    人名補抓看的是整張表的上下文：換成代號的格子越多，旁邊格子的名字越可能認不出來（12-21
+    複驗）；原檔的上下文最完整，名字一律還在，所以每張表都用它補一次，只會多換。表頭格子也算。
+    就地改 heads、rows；回傳補換過的格子 [(列, 欄)]，第 0 列是表頭。"""
     from .. import verify
     from ..detect_rules import Span
     flatten = _flatten_csv if fmt == "csv" else _flatten_lines
     raw = [[str(v) for v in raw_heads], *[[str(v) for v in line] for line in raw_rows]]
-    contexts = [(raw, 1)]
-    if before:
-        contexts.append(([[str(v) for v in heads], *[[str(v) for v in line] for line in before]], 3))
+    contexts = [(raw, 1, 0)]
+    if current:   # 輸出現在的樣子（airlock 最後那一關看到的就是它）
+        contexts.insert(0, ([[str(v) for v in heads], *[[str(v) for v in line] for line in rows]], 1, 0))
+    if before and any(item.get("action") in ("extra-header", "extra-cells") for item in summary):
+        contexts.append(([[str(v) for v in heads], *[[str(v) for v in line] for line in before]], 3, 0))
     touched: list[tuple[int, int]] = []
 
     def fix(line, c, text, entity) -> bool:
@@ -12734,7 +12941,7 @@ def patch_from_raw(raw_heads, raw_rows, heads, rows, summary, scanners, store, k
         return True
 
     from bisect import bisect_right
-    for lines, rounds in contexts:
+    for lines, rounds, offset in contexts:
         for _round in range(rounds):
             flat, cells = flatten(lines)
             placed = [cell for cell in cells if cell[0] >= 0]   # 依起點排好（攤平時就是這個順序）
@@ -12749,11 +12956,11 @@ def patch_from_raw(raw_heads, raw_rows, heads, rows, summary, scanners, store, k
                 owner = placed[spot] if spot >= 0 and end <= placed[spot][1] else None
                 if owner is None:
                     continue
-                r, c, text = owner[2], owner[3], flat[start:end]
+                r, c, text = owner[2] + offset, owner[3], flat[start:end]
                 if fix(heads if r == 0 else rows[r - 1], c, text, hit["entity"]) and (r, c) not in touched:
                     touched.append((r, c))
                 if rounds > 1:
-                    changed = fix(lines[r], c, text, hit["entity"]) or changed
+                    changed = fix(lines[r - offset], c, text, hit["entity"]) or changed
             if not changed:
                 break
     return touched
@@ -15087,6 +15294,11 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:  # 沒有 reconfigure 的串流維持原狀
         pass
 
+# 單獨執行時也不讀本機的輸出設定（~/.deid/settings.json 的 output_root），輸出才不會寫進真正的
+# 輸出資料夾；verify_project.sh 已經設好就沿用（2026-12-22）
+_ISOLATION = tempfile.TemporaryDirectory()
+os.environ.setdefault("DEID_SETTINGS_FILE", os.path.join(_ISOLATION.name, "settings.json"))
+
 # tests/ 的上一層就是 app/scripts。fixtures 資料夾裡的 make_office_fixtures 負責現場建 docx／pptx。
 SCRIPTS_DIR = str(Path(os.path.abspath(__file__)).parents[1])
 FIXTURES_DIR = os.path.join(SCRIPTS_DIR, "tests", "fixtures")
@@ -15936,6 +16148,11 @@ from pathlib import Path
 
 import openpyxl
 
+# 單獨執行時也不讀本機的輸出設定（~/.deid/settings.json 的 output_root），輸出才不會寫進真正的
+# 輸出資料夾；verify_project.sh 已經設好就沿用（2026-12-22）
+_ISOLATION = tempfile.TemporaryDirectory()
+os.environ.setdefault("DEID_SETTINGS_FILE", os.path.join(_ISOLATION.name, "settings.json"))
+
 for _stream in (sys.stdout, sys.stderr):
     try:  # Windows 主控台未必是 UTF-8；印不出的字以問號代替
         _stream.reconfigure(errors="replace", encoding="utf-8")
@@ -16434,7 +16651,7 @@ def test_table_context_only_names_are_mopped_up():
 
 def test_reclassified_columns_one_line():
     """表頭空白、整欄都是人名的欄位：不能每個工作表每一欄各印一句「「」這一欄…」，
-    要合併成一句、用「工作表 的 欄字母」標位置，放在報告第二段。"""
+    要合併成一句、用「第幾張工作表!欄字母」標位置（不寫工作表名稱，2026-12-22），放在報告第二段。"""
     with tempfile.TemporaryDirectory() as tmp:
         src = os.path.join(tmp, "表單.xlsx")
         wb = openpyxl.Workbook()
@@ -16453,7 +16670,8 @@ def test_reclassified_columns_one_line():
         check("reclass:no-empty-quotes", "「」" not in rep)
         sec2 = rep.split("二、", 1)[-1].split("三、", 1)[0]
         check("reclass:one-line-in-section-2",
-              sec2.count("甲表 的 B") == 1 and sec2.count("乙表 的 B") == 1
+              sec2.count("第1張工作表!B") == 1 and sec2.count("第2張工作表!B") == 1
+              and "甲表" not in sec2 and "乙表" not in sec2
               and rep.count("大多數格子") == 1)
 
 
@@ -19465,6 +19683,78 @@ def test_csv_batch_known_values():
         check("batch:text-replaced", text != "" and not leaked(text))
 
 
+def test_improvements_1222():
+    """2026-12-22 backlog〈表格讀取〉的改進。"""
+    tabular = mod("lib.readers.tabular")
+    # 欄名整格是「學生」「家長」「導師」、下面是名字：第一列就是表頭時也整欄換（第二步之二做，
+    # 第一列本身的判定不變）
+    found = dict(tabular.extra_headers([["座號", "學生", "學生人數"], ["1", "王測試", "30"],
+                                        ["2", "陳中和", "28"], ["3", "鍾範例", "31"]]))
+    check("1222:person-title", found == {0: {1: "person_name"}}
+          and tabular._entity_from_header("學生") is None)
+    said, written, report = one_csv([["座號", "學生", "家長"], ["1", "王測試", "陳中和"],
+                                     ["2", "畢小華", "符文彬"], ["3", "鍾範例", "林曉薇"]])
+    check("1222:student-column", written != "" and not leaked(written))
+    # 名字前面有座號、或名單全是少見姓氏：下面的「姓名」列照樣認得
+    find = tabular.extra_headers
+    check("1222:seat-prefix", [r for r, _h in find([["113學年度名單", ""], ["姓名", "備註"],
+                                                     ["01王測試", ""], ["02陳中和", ""], ["03畢小華", ""]])] == [1])
+    check("1222:slash-title", [r for r, _h in find([["學生住址調查", "三年一班"], ["Name / 姓名", "備註"],
+                                                     ["王測試", "已到"], ["畢小華", "請假"]])] == [1])
+    check("1222:rare-surnames", [r for r, _h in find([["113學年度名單", ""], ["姓名", "備註"],
+                                                      ["畢小華", ""], ["符文彬", ""], ["闕立文", ""]])] == [1])
+    # CSV 的列比表頭長：多出來的欄也逐格掃
+    said, written, report = one_csv([["姓名", "電話"], ["王測試", "0912345678", "0922333444"],
+                                     ["陳中和", "0933444555", "0911222333"]])
+    check("1222:ragged-written", written != "" and "0922333444" not in written)
+    # 名冊比對：學號中間多了空白、分隔字或換行，英文名字中間是不換行空白
+    roster = mod("lib.detect_roster")
+    names = roster.Roster(names=["410512345", "Mary Wang"])
+    hits = [sp.text for text in ("學號 410 512 345", "410·512·345", "410\n512345", "Mary\u00a0Wang")
+            for sp in roster.scan(text, names)]
+    check("1222:roster-gaps", hits == ["410 512 345", "410·512·345", "410\n512345", "Mary\u00a0Wang"])
+    check("1222:roster-no-longer", roster.scan("4105123456", names) == [])
+    # 每個字都隔開的身分證：只收空白隔開、前面有證件語境的；答案卡、版本號不收
+    rules = mod("lib.detect_rules")
+    check("1222:spaced-id", [sp.entity for sp in rules.scan("身分證字號 A 1 2 3 4 5 6 7 8 9")]
+          == ["tw_national_id"] and rules.scan("A 1 2 3 4 5 6 7 8 9") == []
+          and rules.scan("版本 A.1.2.3.4.5.6.7.8.9") == [])
+
+
+def test_review_087():
+    """0.8.7 全新代理審查找到的（2026-12-22）。"""
+    tabular = mod("lib.readers.tabular")
+    find = tabular.extra_headers
+    # 高：欄名有編號（「1.馬拉松」）時整列表頭照樣認得，生日、地址欄照樣換
+    rows_in = [["113學年度運動會報名表", "", "", "", ""], ["姓名", "出生日期", "住址", "1.馬拉松", "2.拔河"],
+               ["王測試", "99/05/06", "新竹縣竹北市", "是", ""], ["陳中和", "98/03/15", "新竹縣湖口鄉", "", "是"],
+               ["畢小華", "99/07/21", "新竹縣新豐鄉", "是", "是"]]
+    check("087:numbered-titles", [r for r, _h in find(rows_in)] == [1])
+    said, written, report = one_csv(rows_in)
+    check("087:numbered-written", written != "" and not leaked(written)
+          and "99/05/06" not in written and "新竹縣竹北市" not in written)
+    # 高：同一欄下面出現單格「聯絡地址」不可以把上面整欄換的範圍截斷、改成只換像地址的格子
+    rows_in = [["學生名冊", "", ""], ["姓名", "住址", "生日"], ["王測試", "屏東縣潮州鎮", "99/05/06"],
+               ["陳中和", "宜蘭縣羅東鎮", "98/03/15"], ["", "", ""], ["關係", "聯絡地址", "出生年月日"],
+               ["父", "屏東縣潮州鎮中山路1號", "60/01/02"], ["母", "宜蘭縣羅東鎮中正路2號", "61/02/03"]]
+    said, written, report = one_csv(rows_in)
+    check("087:range-not-cut", written != "" and "屏東縣潮州鎮," not in written and "宜蘭縣羅東鎮," not in written)
+    # 中：資料格「會員」「員工」不是欄名
+    check("087:category-not-title", find([["編號", "身分", "備註"], ["1", "會員", ""], ["2", "員工", ""],
+                                          ["3", "會員", ""], ["4", "志工", ""], ["5", "員工", ""]]) == [])
+    # 中：第二張表別的欄（「備註」）不被第一張表的人名欄一路換下去
+    rows_in = [["113學年度名單", ""], ["電話", "姓名"], ["0912345678", "王測試"], ["0922333444", "陳中和"],
+               ["", ""], ["家長姓名", "備註"], ["林曉薇", "今天請假一天"], ["黃柏翰", "表現良好"]]
+    said, written, report = one_csv(rows_in)
+    check("087:second-table-kept", written != "" and "今天請假一天" in written and "表現良好" in written
+          and not leaked(written))
+    # 中：姓名欄的 4 碼數字不拿去配價格、日期
+    roster = mod("lib.detect_roster")
+    names = roster.Roster(names=["1120", "41051234"])
+    check("087:roster-digits", roster.scan("單價 11.20 元，11-20 開會", names) == []
+          and roster.scan("電話 2-4105-1234", names) == [])
+
+
 # ---------------- 3. Excel ----------------
 
 def _write_book(path: str, sheets) -> str:
@@ -19538,6 +19828,8 @@ if __name__ == "__main__":
         test_csv_second_block_and_side_table,
         test_csv_two_level_and_group,
         test_csv_review_final,
+        test_improvements_1222,
+        test_review_087,
         test_csv_unchanged_tables,
         test_csv_batch_known_values,
         test_xlsx_starts_at_c3,
