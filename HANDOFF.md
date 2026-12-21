@@ -2,10 +2,11 @@
 
 ## Current state
 
-快照（2026-12-20 收工改寫；各次經過在 Obsidian 駕駛艙與 `knowledge/upstream-sources.md`，舊版本文在 git）。
+快照（2026-12-22 收工改寫；各次經過在 Obsidian 駕駛艙與 `knowledge/upstream-sources.md`，舊版本文在 git）。
 
 - **最近一輪（12-20 週日，Claude 排程，Mac mini）**：每週更新 `--apply` 失敗 0、警告 3（Edge 男聲、nlm 鑰匙圈〔08:20 已跑 `nlm login --check`，有效〕、HyperFrames 技能上游新版〔已整合〕）；跨大版本 6 項都沒影響本機。新收全域技能 `agent-wrapped`（LazyPack 26）；HyperFrames 四技能照上游整合（baseline `7733ec5`）；`code-animation-video` 0.10.8、`doc-to-md` 1.10.4（`~/.codex/doc-to-md/` 已重新部署）、`speak-human-tw`、`video-creation-automation`、`weekly-update-check` 0.6.3、LazyPack 07／08 與版本檢查器。
 - **12-21 週一 mathruffian（Claude 排程，Mac mini）**：53 個上游沒變；`mathruffian-dot/math-classroom-kit` 回 404，本機副本與 straight-a 的雲端共用副本停在 `0323847`、照舊可查，兩份可能是僅存的，不要刪（watch 檔、`knowledge/REPOS.md` 已註記）。深度核對 8 個單位、改了 11 個技能（數學教材查詢、上游排程、SOIL 簡報四個、圖像簡報兩個、影片三個），每組經四輪全新審查與一次全新驗收；細節在 `knowledge/upstream-sources.md`〈2026-12-21〉。
+- **12-21～22 互動（Claude，Mac mini，Arry 在場）**：12-21 排程剩下、不需要 Windows 或 PowerPoint 的問題與驗收另外找到的三個小問題都修完（細節在 `knowledge/upstream-sources.md`〈2026-12-21 上午〉〈2026-12-21 下午〉；`work_note_organization` 的 `font_check.py`、`rerender_build.py` 修正只在那個專案本機 commit）。deid 0.8.5（名冊）→ 0.8.6（表頭不在第一列）→ 0.8.7（表格讀取改進），每版都重嵌 LazyPack 49、重裝 `~/.deid`；第 9 項限制（以前整份拒絕的表現在輸出時，兩版都認不出的內容會跟著出現）減少但無法根除，剩下的在 deid_program `HANDOFF.md` 與 `100_Todo/backlog.md`〈表格讀取〉。
 - **Repo 與 LazyPack**：main，GitHub Public（12-13 起；12-13 改寫全部歷史，那之前文件裡的 SHA 都是舊的）。LazyPack 68 份序號文件，內嵌 `0 to change`、版本寫死 0、knowledge 內嵌 12 個一致、懶人包鏡像一致。全域技能 102 個（含必裝 `pdf`、`playwright`），Obsidian〈全域 Skills 同步〉技能表 100 列已對齊。
 - **Claude 模型**：互動預設 12-20 起改 Opus 5.5、思考 high（core-rules〈跨環境與腳本執行一致性規範〉第 4 點已同步；Mac mini 的 `~/.claude/settings.json` 加 `"model"`、`modelSettings.claude-opus-5-5.effortLevel` 改 `high`，MacBook Air 還沒改，見 Next action）；`claude -p` 非互動維持 xhigh。
 - **排程**（都在 Claude，每個排程自己設 Opus 5.5、effort xhigh，不吃互動預設）：週一 mathruffian、週三外部教材、週五 Engineering Methods、週六 06:00 技能自我檢查、週日 04:30 每週更新接 vendor／extra 上游核對。每次都深度核對、有變更就 commit 並推送；提案、未實跑與低度問題當輪做完，只有 `upstream-refresh/references/auto-execute.md` 第 4 節的留給 Arry。
@@ -29,8 +30,6 @@
   - `soil-motion-deck`：公開 NOTICE 不加 SOIL 方法的人名（另一個選項：照上游加）；靜音版算圖帶 `--fps 30`；Keynote 檢查只認「新出現、名稱相符、未存檔、投影片數相符」的那份（另一個選項：只看名稱）；失敗的複本改名 `.incomplete-<時間>` 留著不刪。
   - SOIL 簡報：範本範例值改用「【填入】」記號，範本原句比對只用在 `learning_task`、`core_point`、`speaker_only`（另一個選項：保留「填入」開頭加允許清單）；中日文字型判定是名稱清單或 fc-list 任一命中；`portability` 只收 `single_file`／`online`；一般 `<a href>` 不算互動控制項。
   - 影片：雲端短於 4 秒擋下、本機 runner 只警告（另一個選項：一律擋）；提示詞過期看內容雜湊，舊專案沒紀錄時 `--keep-edits` 要 `--only` 點名才收；下載過又刪掉 `clip.mp4` 的照常重送；ComfyUI 參考 runner 不加進 `video-tool-evaluation` 必評路線（加了舊評估檔會過不了）。
-- **12-21 上午「剩下的全部修完」（Arry 06:37 指示）**：不需要 Windows 或 PowerPoint 的剩餘項目都已修完，每組各經一輪全新審查與一次全新驗收；細節在 `knowledge/upstream-sources.md`〈2026-12-21 上午〉。只剩要 Windows 或 PowerPoint 實機的 4 項，已記在 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。別的專案 `work_note_organization` 的 `font_check.py` 也補好了（本機 commit）。
-- **12-21 下午「驗收另外找到的三個小問題」（Arry 13:01 指示）**：已修完並經一輪全新審查（審查找到 2 中 3 低也已修）。`soil-image-deck` 的 `render_check.py` 改用自己的 LibreOffice 設定檔 `~/.local/share/agent-tools/render-check/lo-profile`（字型資料夾連到平常那個）；`soil-html-deck` 的 roving tabindex 提示；`work_note_organization` 的 `rerender_build.py` 暫存資料夾（本機 commit）。細節在 `knowledge/upstream-sources.md`〈2026-12-21 下午〉。
 - **12-21 上午已自動決定**（要改請說）：
   - `soil-html-deck`：APG 寫法要有靜態證據（屬性或頁內 script），完全沒有 script 的可聚焦 listbox 仍報錯（另一個選項：可聚焦就放行）；combobox 的彈出只認 listbox／menu（用 grid、tree 當彈出會被擋）。
   - `soil-image-deck`：讀字型檔的家族名收 Windows、Mac Roman、Unicode 平台（另一個選項：只收 Windows 平台）。`soil-motion-deck`：`keynote_check.py --timeout` 小於 25 秒直接拒絕；Ctrl-C 也只關自己認定的那份文件。
@@ -77,9 +76,6 @@
   - report-page：`--record` 遇到元素變少預設拒寫，要 `--accept-fewer`；伺服器拒收「記錄前就開著」的分頁存檔（409）；唯讀檔與有硬連結的檔拒寫。
   - 版本檢查：「相容上限」只放行套件下載與 release 網址，而且前後 8 行內要寫出哪一版起拿掉；LazyPack 其他 Item 裡「以 CLI x.y.z 確認」的查證紀錄（21 行）屬審查紀錄例外，不加全域規則。
   - HyperFrames 說明裡的 `add` 範例一律帶 `--no-clipboard`；`catalog --human-friendly` 安裝時一定寫剪貼簿、沒有選項能關，已註明。
-- **12-21 傍晚 deid 名冊（Arry 指示「deid 的名冊功能請執行」）**：已完成並發布 skill `deid` 0.8.5，LazyPack 49 重嵌，`~/.deid` 重裝。姓名欄填了學號、「已離職」這類不是名字的值，夾在別格句子裡時整份不輸出並列出格子；只有數字、符號的格子（座號 12）只換姓名欄那一格。經全新審查、驗收與兩輪複驗，和舊版逐案對照沒有回歸。細節在 deid_program `HANDOFF.md`；複驗另外找到「表頭不在第一列時姓名欄認不出來」（舊版就這樣），記在 deid_program `100_Todo/backlog.md`〈表格讀取〉。
-- **12-21 深夜 deid 表頭不在第一列（Arry 指示「現在修」）**：已完成並發布 skill `deid` 0.8.6，LazyPack 49 重嵌（IDENTICAL=81），`~/.deid` 重裝。第一列照以前當表頭，另外找下面也像表頭的列，它底下的姓名、電話、身分證、Email、地址、生日欄再整欄換掉，只多換不少換；先試的「換表頭」被三輪全新代理複驗打回後改成這個做法。剩下的限制與可再做的在 deid_program `100_Todo/backlog.md`〈表格讀取〉第 5～9 項（第 9 項：以前因別的殘留整份拒絕的表現在會輸出，兩版都認不出的日期、地址片段、英文名字會跟著出現）。
-- **12-22 凌晨 deid 表格讀取的改進（Arry 指示「完成 deid 可以再改進的地方」）**：已發布 skill `deid` 0.8.7，LazyPack 49 重嵌（IDENTICAL=81），`~/.deid` 重裝。deid_program backlog〈表格讀取〉第 2、3、5、8 項修好，第 4、7 項改善，第 9 項減少但無法根除（以前會整份拒絕的表現在輸出時，兩版都認不出的內容會跟著出現）。經全新代理審查、修正後用它的重現資料與前面各輪的版面全部重跑：0.8.6 有輸出而新版多漏 0 個。
 - **12-16 已自動決定**（要改請說，下一輪不重問）：歷史有敏感檔名時每次推送都擋，確認過的用 `--allow-history` 放行並記進專案 `AGENTS.md`（另一個選項：只在第一次推送或改公開前擋）；抓取網址是別的 repo 時 `commit_gate.py` 擋、`before-push` 只提示（另一個選項：兩邊都擋）；官方網域的端點設定改印 `ENDPOINT_OK`、不算警告（另一個選項：照舊每次開工都問）；`make_vertical.py` 沒給 `--background` 一律印 WARN（另一個選項：看檔名猜）；直式字幕預設照三個平台共同範圍（另一個選項：加平台參數）；燒字幕、混音、切片腳本遇到輸出等於輸入時停下（另一個選項：照舊覆寫）；`apply_vocab.py` 等可能刻意寫回原檔的腳本不動。
 - **12-14 mathruffian 已自動決定**（要改請說，下一輪不重問）：
   - 已自動決定：voice-reply 播放失敗就停下並保留音檔（另一個選項：換下一個引擎重念）；`--out --play` 播放失敗仍以 0 結束（另一個選項：以 1 結束）；沒有 `--out` 時合成前先確認有播放器（另一個選項：合成後才停）；stdin 安靜 30 秒就用已收到的內容、沒內容以 2 結束（另一個選項：一直等）；短回覆播放器提早以 0 結束：12-14 晚上 Arry 指示修完，改成用位元組數估長度判斷（原本只寫明限制）。
@@ -106,6 +102,4 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-21 13:36，Claude Code（Opus 5.5），device=Mac-mini；下午三個小問題：soil-html-deck 116、soil-image-deck 102（`RUN_RENDER_TEST=1` 含 4 個實轉）、yaml-image-deck 11、work_note_organization 28 全過，新測試在舊版會失敗；LazyPack `63 identical, 0 to change`、版本寫死 0；skill_hygiene 102 個 0 error；全新驗收代理 13:50 回報三項都重現成功，指出的兩處紀錄數字與兩個小缺口已於 13:52 前修完。
-- 2026-12-21 07:36，Claude Code（Opus 5.5），device=Mac-mini；上午修完其餘項目：各技能測試全過（soil-html-deck 111、soil-general-deck 81、soil-image-deck 92、soil-motion-deck 104＋node、code-animation-video 323＋find_images 12、media-asset-kit 520、math-concept-page sync 78、upstream-refresh 85）；LazyPack `63 identical, 0 to change`、版本寫死 0；懶人包與〈Arry 助手〉鏡像一致；全新驗收代理 07:36 通過。
-- 2026-12-21 06:15，Claude Code（Opus 5.5），device=Mac-mini；週一 mathruffian 排程：各技能測試全過（math-concept-page 115＋node、upstream-refresh 81、soil-image-deck 82、yaml-image-deck 11、soil-motion-deck 86＋node、soil-general-deck 79、soil-html-deck 85、presentation-workflow 28、code-animation-video 318、video-creation-automation 16、video-spec-builder 110）；LazyPack `63 identical, 0 to change`、版本寫死 0、knowledge 內嵌 12 個一致；懶人包與〈Arry 助手〉鏡像 `diff -qr` 一致；全新驗收代理通過。
+- 2026-12-22 06:10，Claude Code（Opus 5.5），device=Mac-mini；收工：deid 0.8.7 發布後 `verify_project.sh` 22 OK、1682 PASS、0 FAIL、1 SKIP（OCR），`test_table_header_row` 64 PASS（裝好的 `~/.deid` 也是）；LazyPack 49 IDENTICAL=81、`63 identical, 0 to change`、版本寫死 0；deid_program `ba76b8e`、本 repo `c4ff8f3` 都 `PUSHED ok`。
