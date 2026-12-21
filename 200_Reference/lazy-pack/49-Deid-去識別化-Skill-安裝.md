@@ -143,7 +143,7 @@ name: deid
 description: 觸發：去識別化、遮個資、匿名化，或要把含個資的檔案交給 AI 前。先在本機換成代號，Agent 不讀原檔。
 metadata:
   short-description: 本機去識別化：先遮個資再交給 AI
-  version: "0.8.5"
+  version: "0.8.6"
   last-updated: 2026-12-21
 ---
 
@@ -228,7 +228,7 @@ metadata:
    結束碼 0（每個檔都檢查過、沒命中）才往下；1 代表還有工具漏抓的個資，照停止條件處理；3 代表檢查過的沒命中，但有東西沒檢查：整份沒檢查的檔（圖片、PDF、rtf、doc、xls 等）印 `SKIPPED`，Word／Excel／PowerPoint 裡的圖片、縮圖、內嵌物件與認不得的零件（例如 `word/activeX/*.bin`）印 `PARTIAL` 和 `UNCHECKED_PART file=… part=…`，最後都算進 `UNCHECKED=n`：那幾份（或那幾個零件）不算通過，先請使用者本人看過，確認沒問題才讀。`UNCHECKED_PART` 的圖片是「圖裡面的內容」沒人看過（照片、截圖上的字、掃描的名單）；圖片的替代文字（`descr`）另外會檢查，但只有文字、不等於看過圖。印表機設定、字型與空的簽章標記不算零件。html、xml 會去掉標籤後檢查（註解、CDATA、script、屬性值也看）。每個檔最多印 200 行 `RESIDUAL`，`CHECKED … hits=n` 與 `RESIDUAL_TOTAL` 是完整數量。同時有多種情況時，結束碼依 2、1、3、0 的順序取最前面的。
 
    名冊要和第 2 步用的同一份：第 2 步加了 `--roster` 就給同一個路徑。沒加時這支會照工具的順序自己找（乾淨版旁、再來 `~/.deid/data`），印 `ROSTER=…（自動…）` 或 `NO_ROSTER`。乾淨版不在原檔旁（用了 `-o` 或輸出位置）而第 2 步印了「找到名冊」時，先用 `test -f` 看第一個輸入檔旁有沒有 `名冊.txt`／`roster.txt`（不要打開）：有就加 `--roster` 指過去；沒有就是 `~/.deid/data` 那份，這支會自己找到。
-4. 讀報告第二段「請你看一眼的地方」，把列出的代號與行號轉告使用者，請他本人確認（那是工具猜的人名）。表格的報告最後有一行「表格提醒」（部門、職稱、年齡、地區這類欄位沒動），也要轉告。
+4. 讀報告第二段「請你看一眼的地方」，把列出的代號與行號轉告使用者，請他本人確認（那是工具猜的人名）。表格的報告最後有一行「表格提醒」（部門、職稱、年齡、地區這類欄位沒動），也要轉告；第二段寫「第 N 列看起來也是表頭」時（表頭上面有標題、從中間開始或分成兩層，2026-12-21 起），請使用者確認列出的那幾欄真的是名字或聯絡資料。
 5. 之後只用乾淨版做後續分析。
 
 ## 可還原流程（整理完要換回真名）
@@ -619,6 +619,8 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md" <<'AGENT_LAZYPA
 - 整格只有數字、標點、空白，而且數字最多 3 個（座號 `12`、`01`、`-`、`?`），或是 `n/a`、`none`：姓名欄那一格照樣換成代號，但認不出是誰，所以不拿去換別的格子，分數欄的 `12`、備註的「第12組」不會被換掉，同一批別的檔寫到 `12` 也不受影響。報告第二段會列出是哪幾格。有任何其他字的（漢字、假名、英文字母、從 PDF 複製來的部首字、圈字、emoji、看不見的格式字元）都不算這一種。
 - 確定不是名字的值：清單上的佔位字與狀態詞（「同上」「保密」「已離職」「高三」「失聯」）；「已」「見」「轉」「不」這類字開頭的；含數字、去掉數字後又不像人名的（學號、「第3組」「B2」「Lee2」「畢小華2」）；整格都是英文欄名的（Name、Note、Score）。姓名欄那一格照樣換成代號。別的格子整格就是這個值時（部門欄也填「保密」）一起換掉，報告第二段會列出是哪幾格；夾在一段話裡時（備註寫「已離職人員資料另存」），換了會把句子切爛，所以那個檔不輸出，訊息會寫出姓名欄是哪幾格、別處是哪幾格（只有位置，例如 A3、C2；Excel 寫成「第1張工作表!A3」，不寫工作表名稱）。那幾格其實是人名（例如名字欄只填了名「新生」）時，把它們加進名冊再處理一次，名冊上有的值一律當人名；是學號這類也要遮的資料時，別處那幾格也要自己刪掉或改掉，只改姓名欄的話，別處那串字就不會被換掉；都不是時，把姓名欄那幾格清空或改成該填的名字。規則層本來就認得的身分證、電話填在姓名欄，不算這一種，照常換掉。
 - 其他值照以前的做法在別的格子一起換掉，不會拒絕。開頭是常見姓氏的（名字裡有「中」「同」的「陳中和」也算）和長得像英文姓名的（Mary Wang）不列出；其餘的（例如「出差中」、少見姓氏的名字、日文名字、英文亂填的 zz）報告第二段會列出那幾格，請你看一眼句子有沒有被換得不通順。
+
+表頭不在第一列時（2026-12-21 起）：工具還是拿第一列當表頭，整張表照以前處理；另外往下找「也像表頭」的列，那一列底下、它認得的欄（姓名、電話、身分證、Email、地址、生日這類認得出是誰的欄；收入、病名這類照樣保留）再整欄換成代號，到下一個這種列為止。所以第一列是標題（「113學年度名單」）、製表日期，Excel 從 C3 才開始，「姓名」分成兩層（「中文姓名」「英文姓名」），或下面接了第二張表時，名字也會換掉；而且只會比以前多換，不會少換。「也像表頭」是指：有「姓名」這類欄名（「姓名（必填）」「Full Name」也算），下面 8 個有字的格子至少一半像名字、至少一個是常見姓氏開頭的三個字（複姓四個字）或英文名字，那一列本身又沒有人名或電話號碼；或是上面只有空白列的第一個有字的列（要有「姓名」「電話」這類欄名）。直式個案資料表（「姓名｜王測試」下面接「連絡人」「日期」）不算。那一列本身和上面的標題原樣保留；姓名欄裡「已離職」「同上」這類狀態字和「無」這類佔位字不在這一步換。報告第二段會寫哪一列看起來也是表頭、哪幾欄另外換掉（只有列號和欄的字母），請打開乾淨版確認那幾欄真的是名字或聯絡資料。這些情形仍然認不出，名字只靠工具猜（跟以前一樣）：那一列在第一個有字的列往下 20 列以外；姓名欄往下沒有常見姓氏開頭的名字或英文名字；欄名不是「姓名」「名字」「Name」這類寫法（例如只寫「學生」）；名字前面加了座號（「01王小明」）。遇到這些情形，請先把表頭移到第一列，或把名字加進名冊。另外要注意：以前有些這種表格會因為別處留著沒換掉的名字整份不輸出；現在那些名字換掉了，檔案會照常輸出，但兩版都認不出的內容（不在「生日」欄的日期、不完整的地址、單獨寫在備註裡的英文名字）也會跟著出現在乾淨版，交出去前請打開看一眼。
 
 同一個名字中間多了空白、或寫成全形字，也一樣視為同一個。還原時一律換回第一次出現的那種寫法：號碼與名字本身不變，只是格式統一。名字被拆成兩行也認得出來，還原後是完整的名字，後面接著原本的換行。
 
@@ -2618,6 +2620,21 @@ def _check_name_spill(shown: str, layout, found_cols, body, rows_out, detectors,
     return spill
 
 
+def _extra_header_lines(parts) -> list[str]:
+    """下面也像表頭的列，它底下哪幾欄另外整欄換掉（tabular.extra_header_rows）。
+    parts：[(工作表標示, transform_table 的摘要)]；只寫列號與欄的字母，不寫那一列的字。"""
+    from openpyxl.utils import get_column_letter
+    rows, cols = [], []
+    for label, summary in parts:
+        found = tabular.extra_header_rows(summary)
+        for row in sorted(found):
+            rows.append(f"{label[:-1]}的第 {row + 1} 列" if label else f"第 {row + 1} 列")
+            cols.extend(f"{label}{get_column_letter(col + 1)}{row + 2}以下" for col in sorted(found[row]))
+    if not rows:
+        return []
+    return [zh.REPORT_TABLE_EXTRA_HEADER.format(rows="、".join(rows), cols="、".join(cols))]
+
+
 def _spill_lines(parts) -> list[str]:
     """報告第二段交代姓名欄的幾種情形。parts：[(格子前面加的工作表標示, name_value_spill 結果)]。
     工作表一律寫「第幾張工作表」：有的名稱沒被改掉，報告不另外寫出來（2026-12-21 驗收）。"""
@@ -2800,13 +2817,15 @@ def _distinct_in_column(record: dict, layout, rows_out) -> int:
     return len(distinct) or 1
 
 
-def _deid_table(heads, body, job: _Job):
+def _deid_table(heads, body, job: _Job, before=None):
+    # 表頭不在第一列時，下面也像表頭的列（2026-12-21）：它底下那幾欄另外整欄換掉
+    extra = tabular.extra_headers([heads, *body])
     heads = tabular.redact_headers(heads, job.detectors, job.rules, job.codebook, None, None,
                                    transform.apply, mode=job.mode)
     layout = tabular.classify_columns(heads, body)
     rows_out, changes, name_cols = tabular.transform_table(
         heads, body, layout, job.rules, job.codebook, None, None, transform.apply,
-        scanners=job.detectors, mode=job.mode)
+        scanners=job.detectors, mode=job.mode, extra=extra, before=before)
     # 同一批前面的檔案（或這張表別的欄）已經換成代號的值，還逐字留在哪一格就一起換
     heads, rows_out, swept = tabular.sweep_known_values(
         heads, rows_out, job.known("tabular"), plans=layout, summaries=(changes, name_cols))
@@ -2940,11 +2959,19 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
             all_rows.append([])
             per_sheet.append(None)
             continue
-        heads, layout, rows_out, changes, found_cols = _deid_table(sheet.headers, sheet.rows, job)
+        before: list = []
+        heads, layout, rows_out, changes, found_cols = _deid_table(sheet.headers, sheet.rows, job,
+                                                                   before)
         # 位置寫「第幾張工作表」：工作表名稱可能就是人名，改名那一輪在後面才跑
         spill = _check_name_spill(shown, layout, found_cols, sheet.rows, rows_out, job.detectors,
                                   f"第{number}張工作表!")
+        heads_now = list(heads)
+        early = tabular.patch_from_raw(sheet.headers, sheet.rows, heads, rows_out, changes,
+                                       job.detectors, job.codebook, job.keep("tabular"), job.rules,
+                                       None, None, transform.apply, mode=job.mode, before=before)
+        tabular._rename_columns(heads_now, heads, layout, (changes, found_cols))
         heads, rows_out, touched, remaining = _patch_context_names(heads, rows_out, job)
+        touched = early + [cell for cell in touched if cell not in early]
         if remaining:
             raise _residual_refusal(shown, len(remaining))
         _tally_changes(tally, changes, layout, rows_out)
@@ -2952,7 +2979,7 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
         all_rows.append(rows_out)
         per_sheet.append({"layout": layout, "found": found_cols, "touched": touched,
                           "known": tabular.known_value_cells(changes), "spill": spill,
-                          "mark": job.codebook.last_id()})
+                          "changes": changes, "mark": job.codebook.last_id()})
 
     # 後面的工作表才建立的紀錄，前面的工作表過閘門時還沒檢查過。每張表都對最後的
     # 對照紀錄再看一次：可以往外推的值換成同一個代號、整張表重新過閘門；換不掉的
@@ -2998,6 +3025,7 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
     name_cols: list[str] = []
     known_cells: list[str] = []
     spill_parts: list = []
+    extra_parts: list = []
     for number, (sheet, info) in enumerate(zip(sheets, per_sheet), start=1):
         if info is None:
             continue
@@ -3007,6 +3035,7 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
         if info["known"]:
             known_cells.append(_cell_refs(info["known"], where))
         spill_parts.append((f"第{number}張工作表!", info["spill"]))
+        extra_parts.append((f"第{number}張工作表!", info["changes"]))
         name_cols.extend(_column_title(where, item["index"], item["column"])
                          for item in info["found"])
 
@@ -3015,7 +3044,8 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
         notes.append(zh.REPORT_SHEET_TITLE_RENAMED)
     _write_text(report_file, _compose_report(
         tally, job.detectors, notes=notes,
-        review_extra=_table_notes(name_cols, late_cells, known_cells, _spill_lines(spill_parts))))
+        review_extra=_table_notes(name_cols, late_cells, known_cells,
+                                  _extra_header_lines(extra_parts) + _spill_lines(spill_parts))))
     cryptobox.atomic_write(clean_path, tabular.write_xlsx(sheets, all_heads, all_rows))
     return clean_path, report_file
 
@@ -3028,8 +3058,15 @@ def _handle_table(src: str, job: _Job) -> tuple[str, str]:
     with _read_guard(shown):
         heads, body, notes = tabular.load_table(src)
 
-    heads, layout, rows_out, changes, found_cols = _deid_table(heads, body, job)
+    raw_heads = list(heads)
+    before: list = []
+    heads, layout, rows_out, changes, found_cols = _deid_table(heads, body, job, before)
     spill = _check_name_spill(shown, layout, found_cols, body, rows_out, job.detectors)
+    heads_now = list(heads)
+    early = tabular.patch_from_raw(raw_heads, body, heads, rows_out, changes, job.detectors,
+                                   job.codebook, job.keep("tabular"), job.rules, None, None,
+                                   transform.apply, mode=job.mode, before=before)
+    tabular._rename_columns(heads_now, heads, layout, (changes, found_cols))
     # 不再因為 k-匿名拒絕輸出：姓名欄整欄都會換成代號，拿它算唯一性等於「名字各不相同就拒絕」，
     # 有姓名欄的問卷幾乎全被擋。部門、職稱、年齡這類欄位本來就不動，要不要改粗只有學員判斷得了，
     # 所以每份表格報告固定提醒一句。
@@ -3037,6 +3074,7 @@ def _handle_table(src: str, job: _Job) -> tuple[str, str]:
     name_cols = [_column_title("", item["index"], item["column"]) for item in found_cols]
 
     heads, rows_out, touched, remaining = _patch_context_names(heads, rows_out, job)
+    touched = early + [cell for cell in touched if cell not in early]
     late_cells = [_cell_refs(touched)] if touched else []
     known = tabular.known_value_cells(changes)
     payload = tabular.write_csv(heads, rows_out)
@@ -3049,7 +3087,7 @@ def _handle_table(src: str, job: _Job) -> tuple[str, str]:
     _write_text(report_file, _compose_report(
         tally, job.detectors, notes=notes,
         review_extra=_table_notes(name_cols, late_cells, [_cell_refs(known)] if known else [],
-                                  _spill_lines([("", spill)]))))
+                                  _extra_header_lines([("", changes)]) + _spill_lines([("", spill)]))))
     cryptobox.atomic_write(clean_path, payload)
     return clean_path, report_file
 
@@ -7749,6 +7787,12 @@ REPORT_TABLE_NAME_KEPT_CELLS = (
     "姓名欄有幾格只填了編號或符號（例如 12、-、n/a），這幾格照樣換成代號，"
     "但認不出是誰，所以不會拿去換別的格子（分數欄的 12、備註的「第12組」維持原樣）：{cells}。"
 )
+# 表頭不在第一列（2026-12-21）：下面也像表頭的列，它底下那幾欄另外整欄換掉
+REPORT_TABLE_EXTRA_HEADER = (
+    "{rows}看起來也是表頭（有「姓名」「電話」這類欄名；表頭上面有標題、從中間開始，或分成兩層時"
+    "會這樣），所以那一列底下的這幾欄也整欄換成代號：{cols}。請打開乾淨版確認那幾欄真的是名字或"
+    "聯絡資料；不是的話，把表頭移到第一列再處理一次。"
+)
 REPORT_SECTION_KEPT = "三、刻意沒有動的內容"
 REPORT_KEPT_ON_PURPOSE = (
     "健康狀況、家庭互動、事件經過、金額數字和機構名稱都刻意保留原樣，因為後續 AI 分析需要用到。"
@@ -8502,6 +8546,10 @@ def _deid_table(args, ws, pol, model, tier, dets, dkey, book, finished, src, sho
     if ws.mode == "reversible":
         raw_csv = tables.write_csv(head, body)
         vault.encrypt_to_file(ws.path(f"raw_cache_{shown}.enc"), dkey, raw_csv)
+    # 表頭不在第一列時，下面也像表頭的列（2026-12-21）：它底下那幾欄另外整欄換掉
+    extra = tables.extra_headers([head, *body])
+    raw_head = list(head)
+    before: list = []
     # 表頭也當自由文字掃：學員常把人名或電話寫在表頭（「王小明的名單」
     # 「聯絡電話 0912-345-678」），沒掃的話會原樣印進輸出 CSV 與摘要。
     head = tables.redact_headers(head, dets, pol, book, model, tier, _apply_policy,
@@ -8511,7 +8559,7 @@ def _deid_table(args, ws, pol, model, tier, dets, dkey, book, finished, src, sho
     # 文字兩條路線的偵測能力才一致。
     cleaned, col_report, moved = tables.transform_table(
         head, body, plans, pol, book, model, tier, _apply_policy,
-        mode=ws.mode, scanners=dets)
+        mode=ws.mode, scanners=dets, extra=extra, before=before)
     keep = pol.keep_ids("tabular", tier, ws.mode)
     # 同一批前面的檔案（或這張表別的欄）已經換成代號的值，還逐字留在哪一格就一起換
     head, cleaned, swept = tables.sweep_known_values(
@@ -8532,6 +8580,19 @@ def _deid_table(args, ws, pol, model, tier, dets, dkey, book, finished, src, sho
         why = msgs.REFUSED_KANON.format(name=shown, unique=kanon["unique_rows"])
         _refuse_tagged(shown, "KANON", why, k_anonymity=kanon)
         return True
+    # 另外換掉的欄讓人名補抓少了上下文：用原檔整張表再找一次（只在有另外換掉時）
+    head_now = list(head)
+    early = tables.patch_from_raw(raw_head, body, head, cleaned, col_report, dets, book, keep,
+                                  pol, model, tier, _apply_policy, mode=ws.mode, before=before,
+                                  fmt="csv")
+    # 表頭格子也補換到時，摘要與報告記的欄名跟著換（不然 JSON 會印出原文）
+    tables._rename_columns(head_now, head, plans, (col_report, moved))
+    if early:
+        notes = notes + [msgs.REPORT_TABLE_LATE_NAMES.format(cells=_listed_cells(early))]
+    extra_cols = tables.extra_header_rows(col_report)
+    if extra_cols:
+        # 下面也像表頭的列，它底下哪幾欄另外整欄換掉（只寫列號與欄的字母）
+        notes = notes + [_extra_header_note(extra_cols)]
     if moved:
         # 讓學員知道哪幾欄被判定藏有人名，而且是逐格遮、不是整欄抹掉。
         notes = notes + [_reclassified_note(moved)]
@@ -8569,6 +8630,15 @@ def _deid_table(args, ws, pol, model, tier, dets, dkey, book, finished, src, sho
     row["warnings"] = notes
     finished.append(row)
     return False
+
+
+def _extra_header_note(extra_cols: dict, sheet_label: str = "") -> str:
+    """extra_header_rows 的結果寫成報告的一句；列號從 1 起算。"""
+    from openpyxl.utils import get_column_letter as col_letter
+    rows = "、".join(f"{sheet_label}第 {row + 1} 列" for row in sorted(extra_cols))
+    cols = "、".join(f"{sheet_label}{col_letter(col + 1)}{row + 2}以下"
+                     for row in sorted(extra_cols) for col in sorted(extra_cols[row]))
+    return msgs.REPORT_TABLE_EXTRA_HEADER.format(rows=rows, cols=cols)
 
 
 def _known_cells_note(cells) -> str:
@@ -10727,6 +10797,18 @@ def residual_scan(output: str, store: MapStore,   # output：要輸出的去識�
     哪些，掃到保留的實體就會誤判成漏遮、整份拒絕輸出（計畫工單 2c #4，用假的
     scanner 回傳 org_name 就能重現，不必接 NER）。
     """
+    records = store.all()
+    found = detector_hits(output, store, scanners, surrogate_ranges=surrogate_ranges,
+                          keep_entities=keep_entities)
+    real_codes = {r.surrogate for r in records if r.canonical != r.surrogate}
+    found += _mapped_hits(output, records, real_codes, keep_entities)
+    return found
+
+
+def detector_hits(output: str, store: MapStore, scanners: tuple = (), *, surrogate_ranges=None,
+                  keep_entities: frozenset = frozenset()) -> list:
+    """殘留閘門的①：用偵測器重掃，落在代號裡的不算（白名單規則與 residual_scan 相同）。
+    不做②③（對照紀錄原文比對）；表格拿原檔上下文補抓時用（2026-12-21，readers.tabular）。"""
     found: list[dict] = []
     records = store.all()
     # 白名單只收真正換過的代號：處理方式是 keep 的紀錄 surrogate 就是原文，
@@ -10754,8 +10836,6 @@ def residual_scan(output: str, store: MapStore,   # output：要輸出的去識�
                     continue
                 if sp.confidence >= floor and _outside_codes(sp):
                     found.append(_hit(sp.entity, sp.start, sp.end))
-
-    found += _mapped_hits(output, records, real_codes, keep_entities)
     return found
 
 
@@ -11843,8 +11923,12 @@ import csv
 import io
 # 副檔名
 import os
+# 正規表示式
+import re
 # 抽樣投票、組合計數
 from collections import Counter
+# 只看下面前幾格
+from itertools import islice
 # 欄位判定結果與工作表的資料類別
 from dataclasses import dataclass
 
@@ -11885,6 +11969,30 @@ _PHONE_ENTITIES = ("tw_mobile", "tw_landline")
 
 _FORMULA_NOTE = "Excel 含公式：一律移除公式、只保留計算值"
 _EMPTY_TABLE = "空表格"
+
+# 表頭不在第一列（2026-12-21）：從第一個有字的列往下最多看幾列找「也像表頭」的列（整列空白的不算）
+EXTRA_HEADER_ROWS = 20
+# 算表格有幾欄時看的列數
+_WIDTH_ROWS = 50
+# 人名欄的欄名：整格就是這幾個字，或結尾是它的短欄名（學生姓名、Full Name）
+_NAME_TITLE_WORDS = ("姓名", "名字", "name")
+# 名字中間的間隔號（瓦歷斯‧諾幹）
+_NAME_DOTS = re.compile(r"[‧·・．•]")
+# 括號裡的補充說明（姓名（必填）、王測試(轉入)）
+_BRACKETED = re.compile(r"[(（\[【][^)）\]】]*[)）\]】]")
+# 表格與個案資料表常見的欄位名稱：開頭剛好是常見姓氏（連絡人、簡報、方法、周一），
+# 但不是人名；也拿來認直式表單的標籤欄（2026-12-21 複驗）
+_FIELD_WORDS = frozenset(
+    "日期 時間 內容 備註 說明 摘要 主旨 主題 班級 年級 年班 導師 老師 教師 連絡人 聯絡人 聯絡 連絡 "
+    "性別 年齡 學校 科別 科系 系所 職稱 職務 單位 部門 機關 關係 稱謂 地點 地區 區域 主訴 處遇 紀錄 "
+    "記錄 案號 編號 座號 學號 狀態 結果 分數 成績 等第 簡報 連結 網址 方法 方式 項目 類別 種類 金額 "
+    "數量 費用 次數 身分 身份 家長 學生 父親 母親 監護人 來源 目的 原因 問題 建議 評語 簽名 簽章 "
+    "附件 檔案 頁碼 星期 週次 節次 課程 科目 教室 組別 小組 隊伍 角色 負責人 承辦人 填表人 填表日期 "
+    "高年級 中年級 低年級 高中部 國中部 國小部 連絡方式 聯絡方式 羅馬拼音 簡要說明 曾任職務 曾經就讀 "
+    "施打疫苗 游泳成績 方便時段 何時到校 許可證號 周記分數 週記分數 製表人 製表日期 寄件人 收件人".split())
+_WEEKDAY = re.compile(r"(?:週|周|星期|禮拜)[一二三四五六日天]")
+# 這些字開頭的「…姓名」是姓名欄裡的值（未填姓名、沒有名字、無姓名），不是欄名
+_NOT_TITLE_PREFIX = ("未", "沒", "無", "不", "免", "缺", "待")
 
 
 @dataclass
@@ -11998,6 +12106,173 @@ def _entity_from_samples(rows: list[list[str]], col: int, sample_n: int) -> str 
         return None
     leader, count = votes.most_common(1)[0]
     return leader if count >= max(2, len(picked) // 2) else None
+
+
+def _filled(line) -> int:
+    return sum(1 for value in line if str(value).strip())
+
+
+def _row_hints(line) -> dict[int, str]:
+    """這一列每一格比對表頭關鍵詞（跟 classify_columns 同一套），回傳 {欄: 實體}。"""
+    found = {}
+    for col, value in enumerate(line):
+        entity = _entity_from_header(str(value).strip().lower())
+        if entity is not None:
+            found[col] = entity
+    return found
+
+
+def _without_notes(text: str) -> str:
+    """去掉括號裡的補充說明與結尾的星號：「姓名（必填）」「王測試(轉入)」「高雅*」。"""
+    return _BRACKETED.sub("", text).rstrip("*＊ ").strip()
+
+
+def _title_text(value) -> str:
+    """比對欄名用：全形轉半形、去掉括號說明與所有空白、結尾冒號，英文小寫。"""
+    import unicodedata
+    flat = _without_notes(unicodedata.normalize("NFKC", str(value)))
+    return "".join(flat.split()).rstrip(":").casefold()
+
+
+def _title_cell(value) -> bool:
+    """整格就是一個欄名：等於表頭關鍵詞，或結尾是關鍵詞、不超過 6 個字（聯絡電話、
+    學員姓名；英文關鍵詞放寬到 12 個字：Full Name、姓名/Name）；不含數字。
+    「電話很難打通」這種句子、「學員名單」這種標題不算。"""
+    flat = _title_text(value)
+    if not flat or any(ch.isdigit() for ch in flat):
+        return False
+    words = [word for group in _HEADER_HINTS.values() for word in group]
+    return any(flat == word or (flat.endswith(word) and len(flat) <= (12 if word.isascii() else 6))
+               for word in words)
+
+
+def _name_title(value) -> bool:
+    """整格就是人名欄的欄名：姓名、名字、name，或結尾是它的短欄名（學生姓名、
+    英文姓名、Full Name、姓名（必填））；不含數字，也不是「未填姓名」這種狀態寫法。"""
+    flat = _title_text(value)
+    if not flat or any(ch.isdigit() for ch in flat) or flat.startswith(_NOT_TITLE_PREFIX):
+        return False   # 「未填姓名」「沒有名字」是姓名欄裡的值，不是欄名
+    return any(flat == word or (flat.endswith(word) and len(flat) <= (12 if word == "name" else 6))
+               for word in _NAME_TITLE_WORDS)
+
+
+def _field_word(value) -> bool:
+    """常見的欄位名稱（_FIELD_WORDS、星期幾）或表頭關鍵詞。"""
+    flat = _title_text(value)
+    return (flat in _FIELD_WORDS or bool(_WEEKDAY.fullmatch(flat))
+            or _entity_from_header(flat) is not None)
+
+
+def _label_column(grid, row: int, col: int) -> bool:
+    """(row, col) 下面最多 5 格有字的格子裡，至少 2 格也是欄位名稱（電話、地址、日期、連絡人…）：
+    這是直式表單一列一個欄位的標籤欄，不是表頭。"""
+    below = islice((line[col] for line in grid[row + 1:]
+                    if col < len(line) and str(line[col]).strip()), 5)
+    return sum(1 for value in below if _field_word(value)) >= 2
+
+
+def _rule_hit(line) -> bool:
+    """這一列有規則層認得的個資（電話、證號、Email）：表頭不會寫這些。"""
+    return any(sp.confidence >= _SAMPLE_MIN_CONF
+               for value in line if str(value).strip() for sp in detect_rules.scan(str(value)))
+
+
+def _name_like(value) -> bool:
+    """看起來像一個人名：transform.spreadable 認得的（常見姓氏開頭、英文姓名），或 2～4 個漢字、
+    不在佔位字與狀態詞清單、不是表頭關鍵詞；中間有間隔號的（原住民族名、譯名）最多 10 個漢字。
+    括號說明與結尾星號先拿掉（王測試(轉入)、高雅*）。「遲到」「班級」這種兩個字的詞也會算，
+    所以只拿來數「大多數」，一定要有一個 _sure_name。"""
+    from ..transform import spreadable, table_roster_name
+    flat = _without_notes(str(value).strip())
+    if not flat:
+        return False
+    if spreadable("person_name", flat):
+        return True
+    if _entity_from_header(flat.lower()) is not None or not table_roster_name(flat):
+        return False
+    parts = [part for part in _NAME_DOTS.split(flat) if part]
+    joined = "".join(parts)
+    if not joined or not all("\u3400" <= ch <= "\u9fff" for ch in joined):
+        return False
+    return 2 <= len(joined) <= (4 if len(parts) == 1 else 10)
+
+
+def _sure_name(value) -> bool:
+    """比 _name_like 嚴：常見單姓開頭的 3 個漢字、複姓開頭的 4 個漢字（transform.surname_led），
+    或英文姓名（spreadable），又不是狀態詞、表頭關鍵詞、常見欄位名稱（_field_word：連絡人、周一）。
+    兩個字的「方法」「連結」與四個字的「連絡方式」「羅馬拼音」「曾任職務」開頭也是常見姓氏，
+    都是欄名常見的長度，所以不算（2026-12-21 複驗兩輪）。"""
+    from ..transform import _COMPOUND_SURNAMES, spreadable, surname_led, table_roster_name
+    flat = _without_notes(str(value).strip())
+    if not flat or not table_roster_name(flat) or _field_word(flat):
+        return False
+    if flat.isascii():
+        return spreadable("person_name", flat)
+    core = "".join(flat.split())
+    if len(core) == 3:
+        return surname_led(core)
+    return len(core) == 4 and core.startswith(_COMPOUND_SURNAMES)
+
+
+def _name_header_cols(grid, row: int) -> set[int]:
+    """這一列裡「姓名」這類欄名的欄（_name_title），而且下面最多 8 格有字的格子至少一半像人名
+    （_name_like）、至少一個確定是人名（_sure_name），也不是直式表單
+    的標籤欄（_label_column）：真的是人名欄的欄名，不是資料裡剛好寫了「英文姓名」、下面是
+    「遲到」「早退」，也不是個案資料表下面接著「連絡人」「日期」。
+    名單裡沒有常見姓氏時認不出（維持以前的做法）。"""
+    found = set()
+    for col, value in enumerate(grid[row]):
+        if not _name_title(value) or _label_column(grid, row, col):
+            continue
+        below = list(islice((line[col] for line in grid[row + 1:]
+                             if col < len(line) and str(line[col]).strip()), 8))
+        if (below and 2 * sum(1 for cell in below if _name_like(cell)) >= len(below)
+                and any(_sure_name(cell) for cell in below)):
+            found.add(col)
+    return found
+
+
+def _header_like(grid, row: int, width: int) -> bool:
+    """這一列像表頭：至少一格是表頭關鍵詞、沒有規則層認得的個資（電話、證號）、沒有確定是人名的
+    格子（_sure_name）。表格有兩欄以上
+    時不是直式表單的標籤欄，而且至少兩格有字，或有一格是下面真的接著名字的「姓名」欄名
+    （只有「姓名」那格有欄名的表頭）；只有一欄時那一格整格就是欄名。"""
+    line = grid[row]
+    hints = _row_hints(line)
+    if not hints or _rule_hit(line) or any(_sure_name(value) for value in line):
+        return False   # 表頭不會寫人名（「導師姓名」「謝欣怡」、直式表單的「姓名」「王測試」）
+    if width == 1:
+        return any(_title_cell(value) for value in line)
+    if _filled(line) < 2 and not _name_header_cols(grid, row):
+        return False
+    return not all(_label_column(grid, row, col) for col in hints)
+
+
+def extra_headers(grid) -> list[tuple[int, dict]]:
+    """第一列以外、也像表頭的列（2026-12-21）。表格一律照以前拿第一列當表頭；表頭其實在下面時
+    （上面有標題「113學年度名單」、製表日期，Excel 從 C3 開始，「姓名」分成兩層，下面接了第二張
+    表），「姓名」那欄認不出來，名字只能靠人名補抓，漏掉的就原樣留在乾淨版。這裡找出那種列，
+    transform_table 在它底下、它認出的那幾欄再整格換掉；第一列的處理完全不變，所以只會多換、
+    不會比以前少換，也不會換掉表頭本身、不會把那一列印進報告。
+
+    從第一個有字的列往下看最多 EXTRA_HEADER_ROWS 列（整列空白的不算），符合下面任一種、
+    而且像表頭（_header_like：有表頭關鍵詞、沒有確定是人名的格子與電話證號、不是直式表單的
+    標籤欄）的列都算：
+    - 第一個有字的列、但不是第 0 列（上面只有空白列，Excel 從 C3 開始那種）；
+    - 有「姓名」這類欄名、下面真的是名字（_name_header_cols）。
+    回傳 [(列, {欄: 實體})]，列是整張表的第幾列（第 0 列是原本的表頭），由上往下排。"""
+    filled = [_filled(line) for line in grid]
+    rows = [r for r, n in enumerate(filled) if n][:EXTRA_HEADER_ROWS]
+    if not rows:
+        return []
+    width = max(filled[rows[0]:rows[0] + _WIDTH_ROWS])
+    found = []
+    for at, row in enumerate(rows):
+        if row == 0 or not _header_like(grid, row, width):
+            continue
+        if at == 0 or _name_header_cols(grid, row):
+            found.append((row, _row_hints(grid[row])))
+    return found
 
 
 def classify_columns(
@@ -12225,6 +12500,8 @@ def transform_table(
         transform_apply,        # transform.apply（由呼叫端傳入）
         mode: str = "reversible",
         scanners=(),            # 不給就只處理已判定的欄
+        extra=(),               # extra_headers 的結果：下面也像表頭的列（列號以表頭為第 0 列）
+        before=None,            # 給一個空清單時，填入第二步之二之前的資料列（patch_from_raw 用）
 ) -> tuple[list[list[str]], list[dict], list[dict]]:
     """逐欄套用動作，回傳 (新的資料列, applied 摘要, reclassified 摘要)。
 
@@ -12283,6 +12560,12 @@ def transform_table(
         summary.append({"column": plan.header, "entity": plan.entity,
                         "action": plan.action, "scope": "column"})
 
+    # 第二步之二（2026-12-21）：下面也像表頭的列，它底下、它認出的那幾欄整格換掉
+    if before is not None:
+        before[:] = [list(line) for line in out_rows]
+    summary += _extra_header_cells(extra, plans, rows, out_rows, upgraded_cols,
+                                   shared, transform_apply, mode)
+
     # 第三步：自由文字欄做了什麼也要列進摘要（只有欄名與實體種類，沒有原值）。
     for plan in plans:
         col = plan.index
@@ -12299,6 +12582,181 @@ def transform_table(
                         # 這一欄實際換掉過哪些實體
                         "entities": sorted(seen_entities.get(col, ()))})
     return out_rows, summary, upgraded
+
+
+# 第二步之二只換這幾種認得出是誰的欄；收入、病名這類政策要原樣保留的欄不換（2026-12-21 審查）
+_EXTRA_ENTITIES = frozenset({"person_name", "tw_national_id", "tw_mobile", "tw_landline", "email",
+                             "address", "dob", "tw_ubn"})
+
+
+def _extra_header_cells(extra, plans, rows, out_rows, upgraded_cols, shared, transform_apply,
+                        mode) -> list[dict]:
+    """transform_table 第二步之二（2026-12-21）：extra_headers 找到的每一列，到下一個這種列之前，
+    它認出實體的那幾欄整格換掉。上兩步（照第一列表頭的處理）已經整格換成同一種或別種的格子不動；
+    只逐格換過片段（「畢[人名A]」）或沒換到的，拿原文整格換，所以只會多換、不會少換。
+    人名欄的「已離職」「同上」這類狀態字與佔位字不換（不是個資，換了反而讓別格被擋）；
+    12、- 這種只換那一格（transform.NAME_CELL_ONLY）。電話欄只換號碼。
+    回傳摘要：每個有換到的欄一筆，「column」只寫欄的英文字母，不寫那一列的字。"""
+    from openpyxl.utils import get_column_letter
+    from ..detect_rules import Span
+    from ..transform import NAME_CELL_ONLY, _PLACEHOLDERS, name_cell_blank, table_roster_name
+    extra = [(at, {col: entity for col, entity in hints.items() if entity in _EXTRA_ENTITIES})
+             for at, hints in extra]
+    by_col = {plan.index: plan for plan in plans}
+    marks = [row for row, _hints in extra]
+    summary = []
+    for number, (at, hints) in enumerate(extra):
+        stop = marks[number + 1] - 1 if number + 1 < len(marks) else len(rows)
+        for col, entity in sorted(hints.items()):
+            plan = by_col.get(col)
+            known = plan.entity if plan is not None and col not in upgraded_cols else None
+            if known == entity:
+                continue   # 照第一列表頭就是同一種欄，已經整欄換了
+            changed = False
+            for row_no in range(at, stop):
+                line = rows[row_no]
+                if col >= len(line) or not line[col].strip():
+                    continue
+                cell = line[col]
+                if known is not None and out_rows[row_no][col] != cell:
+                    continue   # 照第一列表頭已經整格換成別種
+                if cell.strip().casefold() in _PLACEHOLDERS:
+                    continue
+                label = entity
+                if label in _PHONE_ENTITIES:
+                    if not detect_rules.phone_key(cell):
+                        continue
+                    label = detect_rules.phone_entity(cell)
+                blank = label == "person_name" and name_cell_blank(cell)
+                if label == "person_name" and not blank and not table_roster_name(cell):
+                    continue
+                whole = [Span(0, len(cell), cell, label, 1.0, NAME_CELL_ONLY if blank else "rule")]
+                done = transform_apply(cell, whole, *shared, path="tabular", mode=mode).text
+                if done == cell:
+                    continue   # 政策是原樣保留：不要蓋掉第一步逐格換好的結果
+                out_rows[row_no][col] = done
+                changed = True
+            if changed:
+                summary.append({"column": get_column_letter(col + 1), "entity": entity,
+                                "action": "extra-header", "scope": "span", "entities": [entity],
+                                "row": at, "index": col})
+    return summary
+
+
+def extra_header_rows(summary: list[dict]) -> dict[int, list[int]]:
+    """transform_table 摘要裡第二步之二換到的欄：{表頭那一列（第 0 列是原本的表頭）: [欄…]}。"""
+    found: dict[int, list[int]] = {}
+    for item in summary:
+        if item.get("action") == "extra-header":
+            found.setdefault(item["row"], []).append(item["index"])
+    return found
+
+
+def _flatten_lines(lines) -> tuple[str, list[tuple[int, int, int, int]]]:
+    """表格攤成一段文字（一列一行、格之間用逗號），記下每格的 (起點, 終點, 列, 欄)；
+    跟學員入口 _flatten_table 同一種寫法，人名補抓看到的上下文才一樣。"""
+    pieces: list[str] = []
+    cells: list[tuple[int, int, int, int]] = []
+    cursor = 0
+    for r, row in enumerate(lines):
+        for c, value in enumerate(row):
+            cell = str(value)
+            if c > 0:
+                pieces.append(",")
+                cursor += 1
+            cells.append((cursor, cursor + len(cell), r, c))
+            pieces.append(cell)
+            cursor += len(cell)
+        pieces.append("\n")
+        cursor += 1
+    return "".join(pieces), cells
+
+
+def _flatten_csv(lines) -> tuple[str, list[tuple[int, int, int, int]]]:
+    """跟 write_csv 輸出、airlock 殘留閘門看到的文字同一種寫法（開頭 BOM、需要時加引號、
+    \r\n 換行），記下每格內容的 (起點, 終點, 列, 欄)；格子裡有雙引號的對不準位置，記成 -1。"""
+    pieces: list[str] = ["\ufeff"]
+    cells: list[tuple[int, int, int, int]] = []
+    cursor = 1
+    for r, row in enumerate(lines):
+        for c, value in enumerate(row):
+            cell = str(value)
+            if c > 0:
+                pieces.append(",")
+                cursor += 1
+            if any(ch in cell for ch in ',"\r\n'):
+                body = '"' + cell.replace('"', '""') + '"'
+                cells.append((-1, -1, r, c) if '"' in cell else (cursor + 1, cursor + 1 + len(cell), r, c))
+            else:
+                body = cell
+                cells.append((cursor, cursor + len(cell), r, c))
+            pieces.append(body)
+            cursor += len(body)
+        pieces.append("\r\n")
+        cursor += 2
+    return "".join(pieces), cells
+
+
+def patch_from_raw(raw_heads, raw_rows, heads, rows, summary, scanners, store, keep,
+                   policy, engine, engine_name, transform_apply, mode: str = "reversible",
+                   before=(), fmt: str = "flat") -> list:
+    """transform_table 第二步之二有另外換掉東西時（2026-12-21），把兩種「以前看得到的」整張表
+    再跑殘留閘門的偵測器重掃（verify.detector_hits，同一組偵測器；對照紀錄比對留給最後的閘門）：
+    原檔，以及第二步之二之前的樣子
+    （before，就是以前最後檢查時看到的表；照以前最多看三輪，每輪把找到的也換進這份表）。
+    找到、而且輸出那一格還原樣留著的字補換掉。fmt 是以前那一關看到的文字寫法：學員入口的補抓
+    是 "flat"（_flatten_lines），airlock 的殘留閘門是 "csv"（_flatten_csv）；人名補抓會受寫法影響。
+
+    人名補抓看的是整張表的上下文：第二步之二把姓名欄先換成代號後，旁邊格子的名字可能就認不出來，
+    以前卻認得出（第三輪複驗）。就地改 heads、rows；回傳補換過的格子 [(列, 欄)]，第 0 列是表頭。
+    沒有另外換掉東西時什麼都不做，跟以前一樣。"""
+    if not extra_header_rows(summary):
+        return []
+    from .. import verify
+    from ..detect_rules import Span
+    flatten = _flatten_csv if fmt == "csv" else _flatten_lines
+    raw = [[str(v) for v in raw_heads], *[[str(v) for v in line] for line in raw_rows]]
+    contexts = [(raw, 1)]
+    if before:
+        contexts.append(([[str(v) for v in heads], *[[str(v) for v in line] for line in before]], 3))
+    touched: list[tuple[int, int]] = []
+
+    def fix(line, c, text, entity) -> bool:
+        """line[c] 裡還留著 text 就換掉；回傳有沒有換。"""
+        if c >= len(line):
+            return False
+        cell = str(line[c])
+        at = cell.find(text)
+        if at < 0 or not text.strip():
+            return False
+        line[c] = transform_apply(cell, [Span(at, at + len(text), text, entity, 0.6, "ner")],
+                                  policy, store, engine, engine_name, path="text", mode=mode).text
+        return True
+
+    from bisect import bisect_right
+    for lines, rounds in contexts:
+        for _round in range(rounds):
+            flat, cells = flatten(lines)
+            placed = [cell for cell in cells if cell[0] >= 0]   # 依起點排好（攤平時就是這個順序）
+            starts = [cell[0] for cell in placed]
+            changed = False
+            for hit in verify.detector_hits(flat, store, tuple(scanners), keep_entities=keep):
+                start = hit.get("at", -1)
+                if start < 0:
+                    continue
+                end = start + hit["len"]
+                spot = bisect_right(starts, start) - 1
+                owner = placed[spot] if spot >= 0 and end <= placed[spot][1] else None
+                if owner is None:
+                    continue
+                r, c, text = owner[2], owner[3], flat[start:end]
+                if fix(heads if r == 0 else rows[r - 1], c, text, hit["entity"]) and (r, c) not in touched:
+                    touched.append((r, c))
+                if rounds > 1:
+                    changed = fix(lines[r], c, text, hit["entity"]) or changed
+            if not changed:
+                break
+    return touched
 
 
 def sweep_known_values(
@@ -18810,6 +19268,291 @@ def main() -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_STUDENT_PY_23DDEC18F0
+
+# deid/assets/deid-installer/app/scripts/tests/test_table_header_row.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_table_header_row.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_table_header_row.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_TABLE_HEADER_ROW_PY_FD955EC828'
+"""表頭不在第一列（2026-12-21，全部是捏造的假資料）。執行：
+    python3 tests/test_table_header_row.py
+
+問題：表格一律把第一列當表頭。第一列是標題（113學年度名單）、Excel 從 C3 才開始、「姓名」分成
+兩層、下面接了第二張表時，「姓名」那一欄認不出來，名字只靠人名補抓，漏掉的原樣留在乾淨版，
+報告也沒提。
+
+現在的做法（tabular.extra_headers、transform_table 第二步之二）：
+- 第一列照以前當表頭，整張表照以前處理，一格都不少換。
+- 另外找下面也像表頭的列（有「姓名」這類欄名、下面真的是名字；或上面只有空白列的第一個有字的
+  列），它底下、它認出的那幾欄再整格換掉。只會多換、不會少換；那一列本身不動、不印進報告。
+- 報告第二段寫哪一列看起來也是表頭、哪幾欄另外換掉（只有列號與欄的字母）。
+- 拖檔版（CSV、Excel）與 airlock（pipeline）兩條路線都一樣。
+前一版（換掉表頭）在三輪全新代理複驗裡都找得到比以前多漏的版面，所以改成這種只加不減的做法；
+那幾輪找到的版面都在這裡當必測項目。
+"""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+sys.path.insert(0, str(Path(os.path.abspath(__file__)).parent))
+# 共用輔助函式（啟動器、寫檔、讀檔）；這個模組的測試不會在 import 時執行
+from test_table_roster import (_pipeline_run, mod, one_csv, read_rows, run_launcher,  # noqa: E402
+                               slurp, write_csv, write_text)
+
+FAILED: list[str] = []
+NOTE = "看起來也是表頭"
+NAMES = ("王測試", "鍾範例", "畢小華", "高雅", "阿美", "陳中和", "林曉薇", "符文彬")
+TITLED = [["113學年度名單", "", ""], ["姓名", "電話", "備註"],
+          ["王測試", "0912345678", "已到"], ["鍾範例", "0922333444", "第3組"],
+          ["畢小華", "0933444555", "請假"]]
+
+
+def check(label, ok):
+    print(("PASS " if ok else "FAIL ") + label)
+    if not ok:
+        FAILED.append(label)
+
+
+def leaked(text: str) -> list[str]:
+    return [name for name in NAMES if name in text]
+
+
+# ---------------- 1. 哪些列算「也像表頭」 ----------------
+
+def test_extra_headers():
+    find = mod("lib.readers.tabular").extra_headers
+    header = ["姓名", "電話", "備註"]
+    data = [["王測試", "0912345678", "已到"], ["鍾範例", "0922333444", "第3組"]]
+    person = "person_name"
+    cases = [
+        # (標籤, 表格, 預期哪幾列也像表頭)
+        ("normal", [header, *data], []),
+        ("title", [["113學年度名單", "", ""], header, *data], [1]),
+        ("blank-rows-c3", [["", "", "", ""], ["", "", "", ""], ["", "", "姓名", "電話"],
+                           ["", "", "王測試", "0912345678"]], [2]),
+        ("two-titles", [["三年一班"], ["製表：2026/12/1"], [], header, *data], [3]),
+        ("group-header", [["基本資料", "", "聯絡方式", ""], ["姓名", "性別", "電話", "地址"],
+                          ["王測試", "男", "0912345678", "某市某路1號"],
+                          ["陳中和", "女", "0922333444", "某市某路2號"]], [1]),
+        ("two-level-name", [["座號", "姓名", "", "電話"], ["", "中文姓名", "英文姓名", ""],
+                            ["1", "王測試", "Amy Wang", "0912345678"],
+                            ["2", "陳中和", "John Smith", "0922333444"]], [1]),
+        ("second-block", [["姓名", "連絡方式", "職稱", "", ""], ["王測試", "分機101", "導師", "", ""],
+                          ["", "", "", "", ""], ["", "座號", "學生姓名", "家長電話", "備註"],
+                          ["", "1", "畢小華", "0933444555", ""], ["", "2", "陳中和", "0933444556", ""]], [3]),
+        ("single-column", [["113學年度名單"], ["姓名"], ["王測試"], ["鍾範例"]], [1]),
+        # 不算：直式表單、資料裡剛好寫了欄名、沒有關鍵詞的表頭
+        ("form-title", [["個案資料表", ""], ["姓名", "畢測試"], ["連絡人", "陳中和"],
+                        ["日期", "2026/12/1"], ["內容", "晤談"]], []),
+        ("form-labels", [["個案資料表", ""], ["姓名", "王測試"], ["班級", "301"], ["導師", "林範例"],
+                         ["備註", "無"]], []),
+        ("memo-says-name", [["姓名", "狀態", "備註"], ["王測試", "已到", "英文姓名"],
+                            ["游曉晴", "請假", "遲到"], ["高雅", "已到", "早退"]], []),
+        ("plain-header", [["座號", "類別", "備註"], ["1", "學員", "電話聯絡"], ["2", "講師", "已到"]], []),
+        ("single-column-text", [["意見"], ["電話很難打通"], ["很好"]], []),
+        ("empty", [], []),
+    ]
+    for label, grid, rows in cases:
+        got = find(grid)
+        check(f"extra:{label}", [row for row, _hints in got] == rows)
+    got = dict(find([["座號", "姓名", "", "電話"], ["", "中文姓名", "英文姓名", ""],
+                     ["1", "王測試", "Amy Wang", "0912345678"], ["2", "陳中和", "John Smith", "0922333444"]]))
+    check("extra:two-level-cols", got.get(1, {}).get(1) == person and got.get(1, {}).get(2) == person)
+    # 「連絡方式」「羅馬拼音」開頭是常見姓氏，但不算人名，這一列照樣算表頭
+    sure = mod("lib.readers.tabular")._sure_name
+    check("sure-name:field-words", not any(sure(word) for word in
+                                           ("連絡方式", "羅馬拼音", "曾任職務", "連絡人", "高年級", "方法", "周一")))
+    check("sure-name:names", all(sure(name) for name in ("王測試", "歐陽某某", "Mary Wang")))
+
+
+# ---------------- 2. CSV（拖檔版） ----------------
+
+def test_csv_title_row():
+    said, written, report = one_csv(TITLED)
+    rows = read_rows(written)
+    check("csv-title:written", written != "" and not leaked(written))
+    check("csv-title:title-and-header-kept", rows[:2] == [["113學年度名單", "", ""], ["姓名", "電話", "備註"]])
+    check("csv-title:phones", "0912345678" not in written)
+    check("csv-title:note", NOTE in report and "第 2 列" in report and "A3以下" in report
+          and not leaked(report))
+
+
+def test_csv_blank_rows():
+    rows_in = [["", "", ""], ["", "", ""], ["姓名", "電話", "備註"], *TITLED[2:]]
+    said, written, report = one_csv(rows_in)
+    check("csv-blank:written", written != "" and not leaked(written) and read_rows(written)[2] == rows_in[2])
+
+
+def test_csv_title_keyword_column():
+    # 標題「學員名單」在 A 欄：以前 A 欄整欄換掉（「導師：王測試」也換）；現在一樣，而且「姓名」欄也換
+    rows_in = [["學員名單", "", ""], ["導師：王測試", "", ""], ["電話", "姓名", "備註"],
+               ["0912000000", "畢小華", ""], ["請洽高雅", "陳中和", ""]]
+    said, written, report = one_csv(rows_in)
+    check("csv-keyword:written", written != "" and not leaked(written))
+
+
+def test_csv_second_block_and_side_table():
+    second = [["姓名", "連絡方式", "職稱", "", ""], ["王測試", "分機101", "導師", "", ""],
+              ["鍾範例", "分機102", "副導", "", ""], ["", "", "", "", ""],
+              ["", "座號", "學生姓名", "家長電話", "備註"], ["", "1", "畢小華", "0933444555", ""],
+              ["", "2", "陳中和", "0933444556", ""], ["", "3", "林曉薇", "0933444557", ""]]
+    said, written, report = one_csv(second)
+    check("csv-second-block:written", written != "" and not leaked(written))
+    side = [["組別", "組員姓名1", "組員姓名2", "", ""], ["1", "高雅", "阿美", "", "聯絡人姓名"],
+            ["2", "符文彬", "林立", "", "王測試"], ["3", "陳中和", "林曉薇", "", "鍾範例"]]
+    said, written, report = one_csv(side)
+    check("csv-side-table:written", written != "" and not leaked(written))
+    check("csv-side-table:row-kept", read_rows(written)[1][4] == "聯絡人姓名")
+
+
+def test_csv_two_level_and_group():
+    two = [["座號", "姓名", "", "電話"], ["", "中文姓名", "英文姓名", ""],
+           ["1", "王測試", "Amy Wang", "0912345678"], ["2", "鍾範例", "John Smith", "0922333444"]]
+    said, written, report = one_csv(two)
+    check("csv-two-level:written", written != "" and not leaked(written) and "Amy Wang" not in written)
+    group = [["學生資料", "", "住址", "", "出生日期", ""], ["座號", "姓名", "縣市", "村里鄰", "年", "月"],
+             ["1", "王測試", "南投縣", "某村1鄰", "50", "3"], ["2", "鍾範例", "台中市", "某里2鄰", "51", "4"]]
+    said, written, report = one_csv(group)
+    body = read_rows(written)[2:]
+    check("csv-group:written", written != "" and not leaked(written))
+    # 以前第一列的「住址」「出生日期」讓 C、E 欄整欄換掉；現在一樣
+    check("csv-group:head-parity", all(line[2] not in ("南投縣", "台中市") and line[4] not in ("50", "51")
+                                       for line in body))
+
+
+def test_csv_review_final():
+    # 高（最終審查）：下面那列的欄名是「收入」「診斷」（政策原樣保留）時，不可以把第一步換好的名字蓋回去
+    rows_in = [["113學年度輔導名單", "", ""], ["姓名", "收入", "診斷"], ["林曉薇", "3萬", "感冒"],
+               ["鍾範例", "4萬", "高雅轉介"], ["畢小華", "5萬", "陳中和說頭痛"]]
+    said, written, report = one_csv(rows_in)
+    # 「高雅轉介」兩版的人名補抓都認不出；要看的是姓名欄換掉、診斷欄第一步換好的「陳中和」沒被蓋回去
+    column_names = ("林曉薇", "鍾範例", "畢小華")
+    check("csv-keep-cols:written", written != "" and not any(n in written for n in column_names)
+          and "陳中和說頭痛" not in written)
+    check("csv-keep-cols:note-only-name", "A3以下" in report and "B3以下" not in report
+          and "C3以下" not in report)
+    with TemporaryDirectory() as base:
+        _code, said, texts = _pipeline_run([write_csv(os.path.join(base, "k.csv"), rows_in)])
+        got = texts.get("k_deid.csv", "")
+        check("pipeline-keep-cols", got == "" or (not any(n in got for n in column_names)
+                                                     and "陳中和說頭痛" not in got))
+    # 高（最終審查）：表頭格子補換到時，airlock 的 JSON 摘要也不可以印出原文
+    rows_in = [["導師王測試", "", ""], ["姓名", "電話", "備註"], ["林曉薇", "0912345678", "已到"],
+               ["鍾範例", "0922333444", ""], ["畢小華", "0933444555", ""]]
+    with TemporaryDirectory() as base:
+        _code, said, texts = _pipeline_run([write_csv(os.path.join(base, "h.csv"), rows_in)])
+        got = texts.get("h_deid.csv", "")
+        check("pipeline-header-renamed", got == "" or (not leaked(got) and not leaked(said)))
+
+
+def test_csv_unchanged_tables():
+    plain = [["座號", "類別", "備註"], ["1", "學員", "電話聯絡"], ["2", "講師", "已到"]]
+    said, written, report = one_csv(plain)
+    check("csv-plain:written-as-is", read_rows(written) == plain and NOTE not in report)
+    form = [["個案資料表", ""], ["姓名", "畢測試"], ["連絡人", "陳中和"], ["日期", "2026/12/1"], ["內容", "晤談"]]
+    said, written, report = one_csv(form)
+    check("csv-form:no-extra", NOTE not in report and "畢測試" not in report)
+
+
+def test_csv_batch_known_values():
+    with TemporaryDirectory() as base:
+        table = write_csv(os.path.join(base, "list.csv"), TITLED)
+        note = write_text(os.path.join(base, "note.txt"), "今天王測試請假，鍾範例代課。\n")
+        proc, out = run_launcher(base, [table, note])
+        text = slurp(os.path.join(out, "note_去識別化.txt"))
+        check("batch:written", "DONE=2" in proc.stdout)
+        check("batch:text-replaced", text != "" and not leaked(text))
+
+
+# ---------------- 3. Excel ----------------
+
+def _write_book(path: str, sheets) -> str:
+    """sheets：[(名稱, {儲存格: 值})]。"""
+    from openpyxl import Workbook
+    book = Workbook()
+    book.remove(book.active)
+    for title, cells in sheets:
+        sheet = book.create_sheet(title)
+        for ref, value in cells.items():
+            sheet[ref] = value
+    book.save(path)
+    return path
+
+
+def _read_book(path: str) -> list[list[list]]:
+    from openpyxl import load_workbook
+    return [[[cell.value for cell in line] for line in ws.iter_rows()]
+            for ws in load_workbook(path).worksheets]
+
+
+def test_xlsx_starts_at_c3():
+    cells = {"C3": "姓名", "D3": "分數", "C4": "王測試", "D4": 88, "C5": "畢小華", "D5": 90}
+    with TemporaryDirectory() as base:
+        proc, out = run_launcher(base, [_write_book(os.path.join(base, "w.xlsx"), [("名單", cells)])])
+        target = os.path.join(out, "w_去識別化.xlsx")
+        check("xlsx-c3:written", "DONE=1" in proc.stdout and os.path.exists(target))
+        if os.path.exists(target):
+            grid = _read_book(target)[0]
+            check("xlsx-c3:position", grid[2][2] == "姓名" and str(grid[3][2]).startswith("[人名"))
+            check("xlsx-c3:numbers", grid[3][3] == 88 and grid[4][3] == 90)
+            check("xlsx-c3:no-names", not leaked(str(grid)))
+
+
+def test_xlsx_two_sheets():
+    titled = {"A1": "113學年度名單", "A2": "姓名", "B2": "分數", "A3": "王測試", "B3": 88,
+              "A4": "畢小華", "B4": 75}
+    normal = {"A1": "姓名", "B1": "備註", "A2": "鍾範例", "B2": "已到"}
+    with TemporaryDirectory() as base:
+        book = _write_book(os.path.join(base, "w.xlsx"), [("王測試", titled), ("第二張", normal)])
+        proc, out = run_launcher(base, [book])
+        target = os.path.join(out, "w_去識別化.xlsx")
+        report = slurp(os.path.join(out, "w_去識別化_報告.txt"))
+        check("xlsx-two:written", os.path.exists(target))
+        if os.path.exists(target):
+            grid = _read_book(target)
+            check("xlsx-two:title-row", grid[0][0][0] == "113學年度名單" and grid[0][1][0] == "姓名")
+            check("xlsx-two:no-names", not leaked(str(grid)) and grid[0][2][1] == 88)
+        check("xlsx-two:note", "第1張工作表的第 2 列" in report and "第1張工作表!A3以下" in report
+              and "第二張" not in report and not leaked(report))
+
+
+# ---------------- 4. airlock（pipeline）路線 ----------------
+
+def test_pipeline():
+    with TemporaryDirectory() as base:
+        _code, said, texts = _pipeline_run([write_csv(os.path.join(base, "t.csv"), TITLED)])
+        got = texts.get("t_deid.csv", "")
+        check("pipeline-title:written", got != "" and not leaked(got))
+        check("pipeline-title:title-kept", read_rows(got)[:1] == [["113學年度名單", "", ""]])
+        check("pipeline-title:note", NOTE in said or any(NOTE in t for t in texts.values()))
+        check("pipeline-title:no-name-in-summary", not leaked(said))
+
+
+if __name__ == "__main__":
+    tests = [
+        test_extra_headers,
+        test_csv_title_row,
+        test_csv_blank_rows,
+        test_csv_title_keyword_column,
+        test_csv_second_block_and_side_table,
+        test_csv_two_level_and_group,
+        test_csv_review_final,
+        test_csv_unchanged_tables,
+        test_csv_batch_known_values,
+        test_xlsx_starts_at_c3,
+        test_xlsx_two_sheets,
+        test_pipeline,
+    ]
+    for test in tests:
+        try:
+            test()
+        except Exception as err:  # noqa: BLE001 — 修正前的版本沒有新介面，算失敗、繼續跑下一個
+            check(f"{test.__name__}:raised-{type(err).__name__}", False)
+    print()
+    print("ALL GREEN" if not FAILED else f"FAILED: {len(FAILED)}")
+    sys.exit(1 if FAILED else 0)
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_TABLE_HEADER_ROW_PY_FD955EC828
 
 # deid/assets/deid-installer/app/scripts/tests/test_table_roster.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_table_roster.py")"
