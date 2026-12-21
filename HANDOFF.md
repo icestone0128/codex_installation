@@ -30,6 +30,7 @@
   - SOIL 簡報：範本範例值改用「【填入】」記號，範本原句比對只用在 `learning_task`、`core_point`、`speaker_only`（另一個選項：保留「填入」開頭加允許清單）；中日文字型判定是名稱清單或 fc-list 任一命中；`portability` 只收 `single_file`／`online`；一般 `<a href>` 不算互動控制項。
   - 影片：雲端短於 4 秒擋下、本機 runner 只警告（另一個選項：一律擋）；提示詞過期看內容雜湊，舊專案沒紀錄時 `--keep-edits` 要 `--only` 點名才收；下載過又刪掉 `clip.mp4` 的照常重送；ComfyUI 參考 runner 不加進 `video-tool-evaluation` 必評路線（加了舊評估檔會過不了）。
 - **12-21 上午「剩下的全部修完」（Arry 06:37 指示）**：不需要 Windows 或 PowerPoint 的剩餘項目都已修完，每組各經一輪全新審查與一次全新驗收；細節在 `knowledge/upstream-sources.md`〈2026-12-21 上午〉。只剩要 Windows 或 PowerPoint 實機的 4 項，已記在 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。別的專案 `work_note_organization` 的 `font_check.py` 也補好了（本機 commit）。
+- **12-21 下午「驗收另外找到的三個小問題」（Arry 13:01 指示）**：已修完並經一輪全新審查（審查找到 2 中 3 低也已修）。`soil-image-deck` 的 `render_check.py` 改用自己的 LibreOffice 設定檔 `~/.local/share/agent-tools/render-check/lo-profile`（字型資料夾連到平常那個）；`soil-html-deck` 的 roving tabindex 提示；`work_note_organization` 的 `rerender_build.py` 暫存資料夾（本機 commit）。細節在 `knowledge/upstream-sources.md`〈2026-12-21 下午〉。
 - **12-21 上午已自動決定**（要改請說）：
   - `soil-html-deck`：APG 寫法要有靜態證據（屬性或頁內 script），完全沒有 script 的可聚焦 listbox 仍報錯（另一個選項：可聚焦就放行）；combobox 的彈出只認 listbox／menu（用 grid、tree 當彈出會被擋）。
   - `soil-image-deck`：讀字型檔的家族名收 Windows、Mac Roman、Unicode 平台（另一個選項：只收 Windows 平台）。`soil-motion-deck`：`keynote_check.py --timeout` 小於 25 秒直接拒絕；Ctrl-C 也只關自己認定的那份文件。
@@ -103,5 +104,6 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
+- 2026-12-21 13:36，Claude Code（Opus 5.5），device=Mac-mini；下午三個小問題：soil-html-deck 116、soil-image-deck 102（`RUN_RENDER_TEST=1` 含 4 個實轉）、yaml-image-deck 11、work_note_organization 28 全過，新測試在舊版會失敗；LazyPack `63 identical, 0 to change`、版本寫死 0；skill_hygiene 102 個 0 error；全新驗收代理 13:50 回報三項都重現成功，指出的兩處紀錄數字與兩個小缺口已於 13:52 前修完。
 - 2026-12-21 07:36，Claude Code（Opus 5.5），device=Mac-mini；上午修完其餘項目：各技能測試全過（soil-html-deck 111、soil-general-deck 81、soil-image-deck 92、soil-motion-deck 104＋node、code-animation-video 323＋find_images 12、media-asset-kit 520、math-concept-page sync 78、upstream-refresh 85）；LazyPack `63 identical, 0 to change`、版本寫死 0；懶人包與〈Arry 助手〉鏡像一致；全新驗收代理 07:36 通過。
 - 2026-12-21 06:15，Claude Code（Opus 5.5），device=Mac-mini；週一 mathruffian 排程：各技能測試全過（math-concept-page 115＋node、upstream-refresh 81、soil-image-deck 82、yaml-image-deck 11、soil-motion-deck 86＋node、soil-general-deck 79、soil-html-deck 85、presentation-workflow 28、code-animation-video 318、video-creation-automation 16、video-spec-builder 110）；LazyPack `63 identical, 0 to change`、版本寫死 0、knowledge 內嵌 12 個一致；懶人包與〈Arry 助手〉鏡像 `diff -qr` 一致；全新驗收代理通過。

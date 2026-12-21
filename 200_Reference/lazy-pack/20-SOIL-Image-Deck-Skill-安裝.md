@@ -371,6 +371,10 @@ python-tools-python "$S/render_check.py" --pptx slides/deck.pptx --out-dir slide
   `_prev/`（檔名加時間戳），會印出位置。
 - 轉圖複查用 `render_check.py`：先列出 PPTX 用到的字型、沒裝就停（LibreOffice 無頭模式只讀它自己的字型資料夾，
   見全域〈文件轉圖字型〉），再用 LibreOffice 轉 PDF、轉成每頁 PNG，核對頁數、空白頁與 PDF 內嵌的字型，拼出 `montage.png`。
+  LibreOffice 用自己的設定檔（`$AGENT_DATA_HOME/render-check/lo-profile`，字型資料夾連到平常那個），不碰平常的設定檔，
+  所以已經開著的 LibreOffice 不會被牽動；同時跑第二份時改用暫存資料夾裡的一次性設定檔（Windows 沒有這種檔案鎖，
+  每次都用一次性設定檔）。做不出連結時（Windows 沒有建立
+  連結的權限）退回平常的設定檔，這時要先關掉 LibreOffice 視窗。
 
 ## 兩種輸出
 
@@ -2070,8 +2074,16 @@ Written for soil-image-deck and yaml-image-deck (2026-11-28); not from upstream.
 
 1. Lists every font the PPTX names (Latin and East Asian) and stops when one is not installed,
    because the converter would silently swap it (global rule: check the document's fonts first).
-2. Converts with LibreOffice (headless, the user's normal profile so its font folder is used) to PDF,
-   then to one PNG per page with pdftoppm (PyMuPDF when pdftoppm is missing).
+2. Converts with LibreOffice (headless) to PDF, then to one PNG per page with pdftoppm (PyMuPDF when pdftoppm is
+   missing). (2026-12-21 acceptance) LibreOffice runs with its own profile, not the normal one, so a LibreOffice that is
+   already running (it holds the normal profile and takes over the conversion, then quits) is left alone. Headless
+   LibreOffice reads fonts only from its bundled set and the profile's user/fonts folder, so that folder is a link to the
+   normal profile's one: the same fonts and fc_local.conf are used. The profile lives at a fixed path,
+   $AGENT_DATA_HOME/render-check/lo-profile (default ~/.local/share/agent-tools), because fontconfig keys its cache by
+   folder path: a new path per run left about 8 MB of cache behind and rescanned every font each time. A file lock keeps
+   two runs off it; a run that finds it busy, or cannot lock (Windows has no fcntl), uses a one-off profile in its
+   temporary folder. When the
+   link cannot be made at all (Windows without the right to make links), it falls back to the normal profile.
 3. Compares the page count with the spec (or the PPTX), flags blank pages, and writes montage.png.
 4. (2026-12-21) Reads the fonts embedded in the PDF (pdffonts, or PyMuPDF) and fails when a font the PPTX
    names is not among them, i.e. the converter swapped it. Font names must match an installed family
@@ -2092,7 +2104,9 @@ Nothing is uploaded. Exit 0 PASS, 1 FAIL, 3 UNVERIFIED.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
+import os
 import re
 import shutil
 import subprocess
@@ -2243,18 +2257,79 @@ def find_soffice() -> str | None:
     return None
 
 
+def libreoffice_font_folder() -> Path | None:
+    """The normal profile's user/fonts folder: headless LibreOffice reads fonts only from there and its bundled set."""
+    candidates = [Path.home() / "Library" / "Application Support" / "LibreOffice" / "4" / "user" / "fonts",
+                  Path.home() / ".config" / "libreoffice" / "4" / "user" / "fonts"]
+    if os.environ.get("APPDATA"):
+        candidates.append(Path(os.environ["APPDATA"]) / "LibreOffice" / "4" / "user" / "fonts")
+    return next((folder for folder in candidates if folder.is_dir()), None)
+
+
+def profile_home() -> Path:
+    """Where the shared profile lives (local data that can be rebuilt; nothing personal is kept there)."""
+    base = os.environ.get("AGENT_DATA_HOME")
+    return (Path(base) if base else Path.home() / ".local" / "share" / "agent-tools") / "render-check"
+
+
+def prepare_profile(profile: Path, fonts: Path | None) -> bool:
+    """Make profile/user/fonts a link to fonts (no link when there is no font folder); False when it cannot."""
+    try:
+        link = profile / "user" / "fonts"
+        link.parent.mkdir(parents=True, exist_ok=True)
+        if link.is_symlink() and (fonts is None or os.readlink(link) != str(fonts)):
+            link.unlink()  # the font folder moved or went away
+        if fonts is not None and not link.is_symlink():
+            os.symlink(fonts, link, target_is_directory=True)  # fails when a real folder is in the way
+        (profile / ".lock").unlink(missing_ok=True)  # LibreOffice's own lock, left by a run that was killed
+    except OSError:
+        return False
+    return True
+
+
+@contextlib.contextmanager
+def libreoffice_profile(work: Path):
+    """Yield (the -env option, a note for errors). The shared profile while this run holds its lock; otherwise a one-off
+    profile under work; ([], ...) keeps the normal profile when the font link cannot be made."""
+    fonts = libreoffice_font_folder()
+    lock = None
+    try:
+        import fcntl
+
+        home = profile_home()
+        home.mkdir(parents=True, exist_ok=True)
+        lock = open(home / "lock", "w")
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except (ImportError, OSError):  # no fcntl (Windows), not writable, or another run holds it
+        if lock is not None:
+            lock.close()
+        lock = None
+    try:
+        shared = profile_home() / "lo-profile"
+        if lock is not None and prepare_profile(shared, fonts):
+            yield ["-env:UserInstallation=" + shared.resolve().as_uri()], f"（還是不行就刪掉 {shared} 再試，下次會重建）"
+        elif prepare_profile(work / "lo-profile", fonts):
+            yield ["-env:UserInstallation=" + (work / "lo-profile").resolve().as_uri()], ""
+        else:
+            yield [], "（用的是平常的設定檔，開著 LibreOffice 視窗時會這樣；先關掉再試）"
+    finally:
+        if lock is not None:
+            lock.close()
+
+
 def to_pdf(pptx: Path, work: Path) -> Path:
     soffice = find_soffice()
     if not soffice:
         raise RuntimeError("找不到 LibreOffice（soffice）；先安裝，或在 PowerPoint／Keynote 匯出 PDF 後用 --pdf 給它")
-    try:
-        done = subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", str(work), str(pptx)],
-                              capture_output=True, text=True, timeout=600)
-    except subprocess.TimeoutExpired:
-        raise RuntimeError("LibreOffice 10 分鐘內沒轉完；先關掉開著的 LibreOffice 視窗再試")
+    with libreoffice_profile(work) as (profile, hint):
+        try:
+            done = subprocess.run([soffice, *profile, "--headless", "--convert-to", "pdf", "--outdir", str(work), str(pptx)],
+                                  capture_output=True, text=True, timeout=600)
+        except subprocess.TimeoutExpired:
+            raise RuntimeError("LibreOffice 10 分鐘內沒轉完" + hint)
     pdf = work / (pptx.stem + ".pdf")
     if done.returncode != 0 or not pdf.is_file():
-        raise RuntimeError("LibreOffice 轉 PDF 失敗（開著 LibreOffice 視窗時會這樣）：" + (done.stderr or done.stdout)[-300:])
+        raise RuntimeError("LibreOffice 轉 PDF 失敗" + hint + "：" + (done.stderr or done.stdout)[-300:])
     return pdf
 
 
@@ -4214,6 +4289,135 @@ class RenderTests(DeckCase):
             self.assertIn(re.sub(r"[^0-9a-z]", "", name.casefold()), allowed, name)
         self.assertNotIn("UNVERIFIED", text)
         self.assertIn("exit=0", (self.root / "render" / "render_check.txt").read_text(encoding="utf-8"))
+
+
+
+@unittest.skipIf(RENDER is None, "python-pptx is not installed")
+class LibreOfficeProfileTests(unittest.TestCase):
+    """12-21 acceptance: a running LibreOffice holds the normal profile, so convert with an own profile whose user/fonts
+    links to the normal font folder (headless LibreOffice reads no other user fonts). Review: keep that profile at a
+    fixed path, because fontconfig keys its cache by folder path and a new path per run left ~8 MB behind each time."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.fonts = self.root / "fonts"
+        self.fonts.mkdir()
+        self.work = self.root / "work"
+        self.work.mkdir()
+        self.home = self.root / "data" / "render-check"
+        self.original_profile_home = RENDER.profile_home
+        patcher = mock.patch.object(RENDER, "profile_home", return_value=self.home)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def convert(self, fonts, returncode=0):
+        seen = {}
+
+        def fake_run(argv, **_kwargs):
+            seen["argv"] = list(argv)
+            if returncode == 0:
+                (self.work / "deck.pdf").write_bytes(b"%PDF-1.4\n")
+            return subprocess.CompletedProcess(argv, returncode, "", "locked")
+
+        with mock.patch.object(RENDER, "find_soffice", return_value="soffice"), \
+                mock.patch.object(RENDER, "libreoffice_font_folder", return_value=fonts), \
+                mock.patch.object(RENDER.subprocess, "run", side_effect=fake_run):
+            try:
+                return RENDER.to_pdf(self.root / "deck.pptx", self.work), seen["argv"]
+            except RuntimeError as error:
+                return error, seen["argv"]
+
+    def profile_of(self, argv):
+        import urllib.parse
+        import urllib.request
+
+        option = [item for item in argv if item.startswith("-env:UserInstallation=")]
+        self.assertEqual(len(option), 1, argv)
+        self.assertEqual(argv.index(option[0]), 1, argv)
+        return Path(urllib.request.url2pathname(urllib.parse.urlparse(option[0].split("=", 1)[1]).path))
+
+    def test_shared_profile_at_a_fixed_path_links_the_font_folder(self):
+        pdf, argv = self.convert(self.fonts)
+        self.assertEqual(pdf, self.work / "deck.pdf")
+        profile = self.profile_of(argv)
+        self.assertEqual(profile, (self.home / "lo-profile").resolve())
+        link = profile / "user" / "fonts"
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(link.resolve(), self.fonts.resolve())
+        _, again = self.convert(self.fonts)
+        self.assertEqual(self.profile_of(again), profile)  # same path every run, so fontconfig reuses its cache
+
+    def test_a_run_that_finds_the_profile_busy_uses_a_one_off_profile(self):
+        import fcntl
+
+        self.home.mkdir(parents=True)
+        with open(self.home / "lock", "w") as holder:
+            fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            _, argv = self.convert(self.fonts)
+        profile = self.profile_of(argv)
+        self.assertEqual(profile.parent, self.work.resolve())
+        self.assertEqual((profile / "user" / "fonts").resolve(), self.fonts.resolve())
+
+    def test_an_unwritable_data_folder_uses_a_one_off_profile(self):
+        self.home.parent.mkdir(parents=True)
+        self.home.write_text("a file where the folder should be", encoding="utf-8")
+        _, argv = self.convert(self.fonts)
+        self.assertEqual(self.profile_of(argv).parent, self.work.resolve())
+
+    def test_moved_font_folder_is_relinked_and_stale_lock_removed(self):
+        self.convert(self.fonts)
+        moved = self.root / "fonts2"
+        moved.mkdir()
+        lock = self.home / "lo-profile" / ".lock"
+        lock.write_text("killed run", encoding="utf-8")
+        _, argv = self.convert(moved)
+        self.assertEqual((self.profile_of(argv) / "user" / "fonts").resolve(), moved.resolve())
+        self.assertFalse(lock.exists())
+
+    def test_without_a_font_folder_the_profile_is_still_separate(self):
+        _, argv = self.convert(None)
+        profile = self.profile_of(argv)
+        self.assertTrue((profile / "user").is_dir())
+        self.assertFalse((profile / "user" / "fonts").exists())
+
+    def test_without_the_right_to_link_the_normal_profile_is_kept(self):
+        with mock.patch.object(RENDER.os, "symlink", side_effect=OSError("no rights")):
+            error, argv = self.convert(self.fonts, returncode=1)
+        self.assertFalse(any(item.startswith("-env:") for item in argv), argv)
+        self.assertIn("平常的設定檔", str(error))
+
+    def test_a_failed_conversion_with_the_shared_profile_says_how_to_reset_it(self):
+        error, argv = self.convert(self.fonts, returncode=1)
+        self.assertIsInstance(error, RuntimeError)
+        self.assertNotIn("視窗", str(error))
+        self.assertIn(str(self.home / "lo-profile"), str(error))
+
+    def test_lock_is_released_after_the_run(self):
+        import fcntl
+
+        self.convert(self.fonts)
+        with open(self.home / "lock", "w") as other:
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)  # raises if the run kept it
+
+    def test_font_folder_candidates(self):
+        home = self.root / "home"
+        mac = home / "Library" / "Application Support" / "LibreOffice" / "4" / "user" / "fonts"
+        with mock.patch.object(RENDER.Path, "home", return_value=home), mock.patch.dict(os.environ, {"APPDATA": ""}):
+            self.assertIsNone(RENDER.libreoffice_font_folder())
+            mac.mkdir(parents=True)
+            self.assertEqual(RENDER.libreoffice_font_folder(), mac)
+
+    def test_profile_home_follows_agent_data_home(self):
+        with mock.patch.dict(os.environ, {"AGENT_DATA_HOME": str(self.root / "agent")}):
+            self.assertEqual(self.original_profile_home(), self.root / "agent" / "render-check")
+        with mock.patch.dict(os.environ), mock.patch.object(RENDER.Path, "home", return_value=self.root / "home"):
+            os.environ.pop("AGENT_DATA_HOME", None)
+            self.assertEqual(self.original_profile_home(),
+                             self.root / "home" / ".local" / "share" / "agent-tools" / "render-check")
 
 
 if __name__ == "__main__":

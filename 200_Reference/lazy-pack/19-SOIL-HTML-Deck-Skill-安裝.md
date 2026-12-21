@@ -1368,7 +1368,7 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/references/interactive-workflow.md" <
    python3 scripts/validate_interactive_spec.py --spec spec.yaml --final
    ```
 
-8. 靜態驗證成品。它只回報 **STATIC VALID**：檢查頁數、互動宣告、控制項種類、標籤、fallback、備註、id、打包資源，以及**任何用 onclick 這類屬性接點擊卻不能用 Tab 到達的元素**（不管規格有沒有宣告互動；原生控制項加 `tabindex="-1"` 也算，roving tabindex 的一組裡有一個 `tabindex="0"` 就算可達）；`--strict-offline` 時凡不是 `data:` 或 `#` 開頭的資源都報錯（含 SVG `<image>`／`<use>`／`<script>` 的 `href`、SVG `fill`／`stroke`／`filter`／`clip-path`／`mask`／`marker-*` 裡不是 `#` 開頭的 `url(…)`、`body`／`table`／`tr`／`td`／`th` 等表格元素的舊式 `background` 屬性、`data-background-*`、CSS `url()` 與 `image-set()` 第一層的每一個字串（data URI 裡面不再往下掃，`type(…)` 的參數不算）、module script 寫死的 `import`／`export … from`，以及 `<iframe srcdoc>` 裡的內容（最多三層，更深會報錯請你手動檢查）；JavaScript 執行時才組出的網址、`fetch`／`XMLHttpRequest`、動態建立的 script 或圖片、用變數的 `import()` 與 `new Worker` 掃不到，要關網路重新載入實測）；Reveal.js 的 `.reveal .slides > section` 也算投影片；互動頁的控制項也認 `summary` 與鍵盤到得了的 widget role（連結 `a[href]` 不算）。W3C APG 的三種寫法算鍵盤到得了，而且只算對應 role 的項目（listbox 只認 option、menu 只認 menuitem 類、tree 只認 treeitem、grid 只認 gridcell／row／表頭）：可聚焦（`tabindex="0"`）的 listbox／tree／grid／treegrid／menu／menubar，容器上有 `aria-activedescendant`，或頁內 script 會設它（`aria-activedescendant`／`ariaActiveDescendantElement`）；`role="combobox"` 的輸入框用 `aria-controls`／`aria-owns` 指到的 listbox 或 menu；帶 `aria-haspopup` 的按鈕指到的 menu 或 listbox（項目全是 `tabindex="-1"` 也可以）。入口要鍵盤到得了、不能 `disabled` 或在 `hidden`／`inert` 裡；沒寫 `aria-haspopup` 的按鈕、沒有 role 的 `div`、指到自己祖先的入口都不算；tablist、toolbar、radiogroup 照 APG 用 roving tabindex；`--assets` 會比對每張內嵌圖都登記在圖片清單，再把 `source: ai` 的圖交給 `../image-generator/scripts/ai_image_record.py check`（`commercial_use: true` 時加 `--commercial`），沒有 `.ai.json`、sha256 對不上、沒記 prompt、收費用途用了 Qwen 或授權不明的圖都會報錯；印出的 `AI 圖紀錄` 那一行照抄進交付回報。用 JavaScript `addEventListener` 綁的點擊看不到，靠下一步實測。
+8. 靜態驗證成品。它只回報 **STATIC VALID**：檢查頁數、互動宣告、控制項種類、標籤、fallback、備註、id、打包資源，以及**任何用 onclick 這類屬性接點擊卻不能用 Tab 到達的元素**（不管規格有沒有宣告互動；原生控制項加 `tabindex="-1"` 也算，roving tabindex 的一組裡有一個 `tabindex="0"` 就算可達，但其他成員自己要寫 `tabindex="-1"`，完全沒寫 tabindex 的 `div`／`span` 方向鍵移不過去，不算）；`--strict-offline` 時凡不是 `data:` 或 `#` 開頭的資源都報錯（含 SVG `<image>`／`<use>`／`<script>` 的 `href`、SVG `fill`／`stroke`／`filter`／`clip-path`／`mask`／`marker-*` 裡不是 `#` 開頭的 `url(…)`、`body`／`table`／`tr`／`td`／`th` 等表格元素的舊式 `background` 屬性、`data-background-*`、CSS `url()` 與 `image-set()` 第一層的每一個字串（data URI 裡面不再往下掃，`type(…)` 的參數不算）、module script 寫死的 `import`／`export … from`，以及 `<iframe srcdoc>` 裡的內容（最多三層，更深會報錯請你手動檢查）；JavaScript 執行時才組出的網址、`fetch`／`XMLHttpRequest`、動態建立的 script 或圖片、用變數的 `import()` 與 `new Worker` 掃不到，要關網路重新載入實測）；Reveal.js 的 `.reveal .slides > section` 也算投影片；互動頁的控制項也認 `summary` 與鍵盤到得了的 widget role（連結 `a[href]` 不算）。W3C APG 的三種寫法算鍵盤到得了，而且只算對應 role 的項目（listbox 只認 option、menu 只認 menuitem 類、tree 只認 treeitem、grid 只認 gridcell／row／表頭）：可聚焦（`tabindex="0"`）的 listbox／tree／grid／treegrid／menu／menubar，容器上有 `aria-activedescendant`，或頁內 script 會設它（`aria-activedescendant`／`ariaActiveDescendantElement`）；`role="combobox"` 的輸入框用 `aria-controls`／`aria-owns` 指到的 listbox 或 menu；帶 `aria-haspopup` 的按鈕指到的 menu 或 listbox（項目全是 `tabindex="-1"` 也可以）。入口要鍵盤到得了、不能 `disabled` 或在 `hidden`／`inert` 裡；沒寫 `aria-haspopup` 的按鈕、沒有 role 的 `div`、指到自己祖先的入口都不算；tablist、toolbar、radiogroup 照 APG 用 roving tabindex；`--assets` 會比對每張內嵌圖都登記在圖片清單，再把 `source: ai` 的圖交給 `../image-generator/scripts/ai_image_record.py check`（`commercial_use: true` 時加 `--commercial`），沒有 `.ai.json`、sha256 對不上、沒記 prompt、收費用途用了 Qwen 或授權不明的圖都會報錯；印出的 `AI 圖紀錄` 那一行照抄進交付回報。用 JavaScript `addEventListener` 綁的點擊看不到，靠下一步實測。
 
    ```bash
    python3 scripts/verify_html.py --html deck.html --spec spec.yaml --strict-offline --assets assets.yaml --final
@@ -2679,7 +2679,8 @@ cat > "{{SYNC_ROOT}}/skills/soil-html-deck/scripts/verify_html.py" <<'AGENT_LAZY
   python3 scripts/verify_html.py --html <deck.html> --spec <spec.yaml> --strict-offline [--assets assets.yaml] [--final]
 
 不論規格有沒有宣告互動，用 onclick 這類屬性接點擊、卻無法用 Tab 到達的元素一律報錯（原生控制項加 tabindex="-1"
-也算；同一組 tab／menuitem／option 用 roving tabindex、有一個 tabindex="0" 時算可達）。
+也算；同一組 tab／menuitem／option 用 roving tabindex、有一個 tabindex="0" 時算可達，但成員自己要寫 tabindex（通常是 -1）
+或本來就能聚焦；完全沒寫 tabindex 的 div／span 不算，錯誤訊息會提示補 tabindex="-1"，沒有 role 的連 role 一起補）。
 內嵌 script 或 on… 屬性用 HTML 字串寫內容（innerHTML、outerHTML、insertAdjacentHTML、document.write、setHTMLUnsafe、
 createContextualFragment、jQuery .html()）時印 WARN；只是清空（= ''）不算。
 --strict-offline：凡不是 data: 或 # 開頭的資源都報錯：src、srcset、poster、object data、input type=image、
@@ -2861,7 +2862,11 @@ def _descendants(node: dict):
 
 
 def roving_reachable(node: dict) -> bool:
-    """roving tabindex：同一組（最近的 tablist／menu／listbox／toolbar…，沒有就同一個父元素）裡有成員走得到。"""
+    """roving tabindex：同一組（最近的 tablist／menu／listbox／toolbar…，沒有就同一個父元素）裡有成員走得到。
+    成員自己要寫 tabindex（通常是 -1），或本來就是可聚焦的元素：沒寫 tabindex 的 div／span 直接 focus() 不會動，
+    APG 的方向鍵寫法也只在帶 tabindex 的成員之間移動，所以不算（script 執行時才補 tabindex 的頁面看不出來，會被判錯）。"""
+    if tab_index(node) is None and not natively_focusable(node):
+        return False
     role = node["attrs"].get("role", "").strip().lower()
     group = node["parent"]
     ancestor = node["parent"]
@@ -2954,6 +2959,17 @@ def mark_managed_items(document: DocumentParser) -> None:
 
 def reachable(node: dict) -> bool:
     return focusable(node) or roving_reachable(node) or bool(node.get("managed"))
+
+
+def roving_fix(node: dict) -> str:
+    """沒寫 tabindex、但同一組已經有 tabindex="0" 的成員：回傳補上就會通過的屬性（roving tabindex 寫法），
+    沒有控制項 role 的另補 role="button"；補了也過不了（例如同組其他成員是原生按鈕）就回傳空字串。"""
+    if tab_index(node) is not None or natively_focusable(node):
+        return ""
+    extra = {"tabindex": "-1"} if _role(node) in WIDGET_ROLES else {"role": "button", "tabindex": "-1"}
+    if not roving_reachable(dict(node, attrs=dict(node["attrs"], **extra))):
+        return ""
+    return " ".join(f'{name}="{value}"' for name, value in extra.items())
 
 
 def is_control(node: dict) -> bool:
@@ -3051,7 +3067,12 @@ def keyboard_problems(document: DocumentParser) -> tuple[list[str], list[str]]:
         role = attributes.get("role", "").strip().lower()
         if handler and node["tag"] not in HANDLER_EXEMPT:
             if not reachable(node):
-                hint = "表頭改成 <th><button>" if node["tag"] in {"th", "td"} else "改用 <button> 或 <a href>，不要加 tabindex=\"-1\""
+                if roving_fix(node):
+                    hint = f"同一組已有 tabindex=\"0\" 的成員，這個要補 {roving_fix(node)}（roving tabindex，方向鍵才移得過來），或改用 <button>"
+                elif node["tag"] in {"th", "td"}:
+                    hint = "表頭改成 <th><button>"
+                else:
+                    hint = "改用 <button> 或 <a href>，不要加 tabindex=\"-1\""
                 errors.append(f"{describe(node)} 用 {handler} 接點擊，鍵盤卻無法聚焦；{hint}。")
             elif node.get("managed") and not focusable(node) and not roving_reachable(node):
                 warnings.append(f"{describe(node)} 不在 Tab 順序裡，由{node['managed']}帶著操作：{handler} 的動作也要接到"
@@ -3062,7 +3083,11 @@ def keyboard_problems(document: DocumentParser) -> tuple[list[str], list[str]]:
                 else:
                     warnings.append(f"{describe(node)} 是自製 role={role} 控制項，要另寫 Enter／Space 鍵處理並在瀏覽器實測；能改 <button> 就改。")
         elif role in WIDGET_ROLES and not reachable(node):
-            errors.append(f"{describe(node)} 宣告 role={role}，鍵盤卻無法聚焦；改用原生控制項或加 tabindex=\"0\"（roving tabindex 要有一個成員是 0）。")
+            if roving_fix(node):
+                errors.append(f"{describe(node)} 宣告 role={role}，鍵盤卻無法聚焦：同一組已有 tabindex=\"0\" 的成員，"
+                              "其他成員要補 tabindex=\"-1\"（roving tabindex），方向鍵才移得過來。")
+            else:
+                errors.append(f"{describe(node)} 宣告 role={role}，鍵盤卻無法聚焦；改用原生控制項或加 tabindex=\"0\"（roving tabindex 要有一個成員是 0）。")
         elif (natively_focusable(node) and node["tag"] != "iframe" and (tab_index(node) or 0) < 0 and not reachable(node)
               and "disabled" not in node["attrs"] and not hidden_from_user(node)):
             errors.append(f"{describe(node)} 的 tabindex=\"-1\" 讓它沒辦法用 Tab 到達，也不在 roving tabindex 的一組裡；拿掉 tabindex 或補可達的入口。")
@@ -4367,6 +4392,44 @@ class KeyboardTests(unittest.TestCase):
         self.assertTrue(any("看答案" in error for error in errors), errors)
         errors, _ = self.errors_for('<button type="button" tabindex="-1">看答案</button>')
         self.assertTrue(any("tabindex=\"-1\"" in error for error in errors), errors)
+
+    def test_roving_member_without_tabindex_is_not_reachable(self):
+        # 12-21 驗收：toolbar 裡一個 role=button 帶 tabindex=0，另一個完全沒寫 tabindex；後者 focus() 不會動，方向鍵移不過去
+        errors, _ = self.errors_for('<div role="toolbar" aria-label="工具"><div role="button" tabindex="0" onclick="b()">粗體</div>'
+                                    '<div role="button" class="italic" onclick="i()">斜體</div></div>')
+        self.assertTrue(any("斜體" in error and "onclick" in error for error in errors), errors)
+        self.assertFalse(any("粗體" in error for error in errors), errors)
+        self.assertTrue(any("斜體" in error and 'tabindex="-1"（roving' in error for error in errors), errors)  # 審查：提示要和修法一致
+        self.assertFalse(any("不要加 tabindex" in error for error in errors), errors)
+        errors, _ = self.errors_for('<ul role="tablist"><li role="tab" tabindex="0">甲</li><li role="tab">乙</li></ul>')
+        self.assertTrue(any("乙" in error and "role=tab" in error and '補 tabindex="-1"' in error for error in errors), errors)
+        fixed, _ = self.errors_for('<div role="toolbar" aria-label="工具"><div role="button" tabindex="0" onclick="b()">粗體</div>'
+                                   '<div role="button" tabindex="-1" onclick="i()">斜體</div></div>')
+        self.assertEqual(fixed, [])  # 照提示補上就通過
+
+    def test_roleless_member_hint_adds_a_role_and_then_passes(self):
+        # 12-21 驗收：沒有 role 的 div 只補 tabindex 會改報「沒有控制項 role」，提示要連 role 一起補
+        group = '<div role="toolbar" aria-label="工具"><div role="button" tabindex="0" onclick="b()">粗體</div>{}</div>'
+        errors, _ = self.errors_for(group.format('<div class="u" onclick="u()">底線</div>'))
+        self.assertTrue(any("底線" in error and 'role="button" tabindex="-1"' in error for error in errors), errors)
+        fixed, _ = self.errors_for(group.format('<div class="u" role="button" tabindex="-1" onclick="u()">底線</div>'))
+        self.assertEqual(fixed, [])
+
+    def test_no_roving_hint_when_it_would_not_pass(self):
+        # 同組其他成員是原生按鈕：補 role 與 tabindex 也不算同一種，提示照舊叫人改用 <button>
+        errors, _ = self.errors_for('<div role="toolbar" aria-label="工具"><button type="button" tabindex="0">甲</button>'
+                                    '<div class="u" onclick="u()">底線</div></div>')
+        self.assertTrue(any("底線" in error and "不要加 tabindex" in error for error in errors), errors)
+
+    def test_lone_div_hint_is_unchanged(self):
+        errors, _ = self.errors_for('<div class="card" onclick="go()">卡片</div><span role="tab">乙</span>')
+        self.assertTrue(any("不要加 tabindex" in error for error in errors), errors)
+        self.assertTrue(any('加 tabindex="0"' in error for error in errors), errors)
+
+    def test_native_member_without_tabindex_stays_reachable(self):
+        errors, _ = self.errors_for('<div role="toolbar" aria-label="工具"><button type="button" tabindex="0">甲</button>'
+                                    '<button type="button">乙</button></div>')
+        self.assertEqual(errors, [])
 
     def test_native_roving_toolbar_is_reachable(self):
         errors, _ = self.errors_for('<div role="toolbar" aria-label="工具"><button type="button" tabindex="0">甲</button>'
