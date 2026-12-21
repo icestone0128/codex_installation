@@ -143,8 +143,8 @@ name: deid
 description: 觸發：去識別化、遮個資、匿名化，或要把含個資的檔案交給 AI 前。先在本機換成代號，Agent 不讀原檔。
 metadata:
   short-description: 本機去識別化：先遮個資再交給 AI
-  version: "0.8.4"
-  last-updated: 2026-12-19
+  version: "0.8.5"
+  last-updated: 2026-12-21
 ---
 
 # 本機去識別化（deid）
@@ -254,7 +254,7 @@ metadata:
 
 ## 停止條件
 
-- 輸出出現 `REFUSED=`（例如 `RESIDUAL` 驗證後仍有殘留、`UNSUPPORTED` 格式不支援、`FILE_NOT_FOUND`、`ENCODING` 編碼認不出、`NEED_CONVERTER` 缺 LibreOffice）：不要繞過、不要改用原檔。把畫面上的原因轉告使用者，常見解法是補名冊、另存成支援的格式後再跑。表格靠其他欄位仍認得出是誰時，這支工具不會拒絕，只在報告最後寫「表格提醒」，所以流程第 4 步一定要轉告。
+- 輸出出現 `REFUSED=`（例如 `RESIDUAL` 驗證後仍有殘留、`UNSUPPORTED` 格式不支援、`FILE_NOT_FOUND`、`ENCODING` 編碼認不出、`NEED_CONVERTER` 缺 LibreOffice）：不要繞過、不要改用原檔。把畫面上的原因轉告使用者，常見解法是補名冊、另存成支援的格式後再跑。表格姓名欄填了學號、「已離職」這類不是名字的值，又夾在別格的句子裡時也會拒絕（2026-12-21 起），訊息會列出格子位置：照訊息的三種情況轉告，其實是人名就補名冊，是學號這類要遮的資料就請使用者連別格那幾處一起改，不要只叫他清空姓名欄。表格靠其他欄位仍認得出是誰時，這支工具不會拒絕，只在報告最後寫「表格提醒」，所以流程第 4 步一定要轉告。
 - 一次處理多個檔時，同一批共用一份對照表（2026-12-19 起）：某個值在任何一個檔被認成個資，其他文字類檔（不含圖片）裡逐字相同的那一串也會換成同一個代號，列在那個檔報告的「請你看一眼」；後面的檔才認出的值，會讓前面的檔「重新處理」。人名、地址這類值要先像該類別才會往別的檔推（「同上」「不詳」「已離職」不推，那些檔照舊由閘門拒絕）。看到「請不要使用這個檔案」，或之前中斷留下的 `….deid-pending` 暫存檔提醒時，原樣轉告使用者，Agent 不打開也不刪那些檔；工具不會自動刪。`CANNOT_WRITE` 是結果寫不進輸出資料夾（檔案開在別的程式、資料夾唯讀）。細節見 `assets/deid-installer/USAGE.md`。
 - `check_residual.py` 結束碼 1：不要讀那份乾淨版，把印出的檔名、位置、種類轉告使用者，請他本人在乾淨版改掉（或補名冊後重跑），改完再跑一次檢查。位置：純文字是 `line=` 第幾行；Office 檔是 `part=` 哪個部分加 `para=` 該部分的第幾段（工作表是有資料的第幾列，`xl/sharedStrings.xml` 是第幾個共用字串）；Excel 的命中在儲存格裡時，前面另有 `sheet=第幾張工作表（由左數，隱藏的也算） cell=儲存格`，同一字串用在好幾格時列第一格。結束碼 3：沒檢查到的檔案（`SKIPPED`）或部分（`UNCHECKED_PART`）要使用者本人看過才讀，不要當成通過。結束碼 2：檔名不是 `_去識別化` 乾淨版（可能拿到原檔、對照表或還原版）、名冊路徑錯或給了空值（`REFUSED=ROSTER_EMPTY`）、`REFUSED=ENCODING`（也包含沒有 BOM 的 UTF-16）（不是 UTF-8 也不是 Big5，請使用者另存成 UTF-8）或 `REFUSED=UNREADABLE`（Office 檔壞了，請重新產生乾淨版）；改用正確的檔案，不要改成直接讀。
 - 工具沒安裝且使用者不同意安裝：停下來說明，不要改用 Agent 自己遮（那等於先把原文送出去）。
@@ -611,9 +611,14 @@ cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/USAGE.md" <<'AGENT_LAZYPA
 圖片（截圖、照片）不在這個範圍內：圖片裡的字只照圖片本身讀到的內容判斷要不要塗黑，不會因為別的檔認出而塗掉。截圖裡寫成版本號樣子的號碼，請自己看一眼。
 
 下面這幾種不會被推到別的檔，而是照原本的做法：別的檔裡若出現一模一樣的字，那個檔不輸出，請你看一眼再處理。
-- 表格欄裡不像該類個資的值：人名欄填的「同上」「不詳」「已離職」「見附件」「Guest」、學員編號 `01`、只填了一個字的姓，地址欄只寫了「某某市」。人名要像人名才會往外推：中文名是常見姓氏開頭的 2～4 個字（含「歐陽」這類複姓），英文名要像「名＋姓」（例如 John Smith）或是常見的英文名。少見姓氏的名字也因此不會往外推，遇到時那個檔會被拒絕，請把名字加進名冊。
+- 表格欄裡不像該類個資的值：人名欄填的「同上」「不詳」「已離職」「見附件」「Guest」、學號，只填了一個字的姓，地址欄只寫了「某某市」。人名要像人名才會往外推：中文名是常見姓氏開頭的 2～4 個字（含「歐陽」這類複姓），英文名要像「名＋姓」（例如 John Smith）或是常見的英文名。少見姓氏的名字也因此不會往外推，遇到時那個檔會被拒絕，請把名字加進名冊。
 - 同一支電話的另一種寫法：對照表一個代號只記先拿到代號的那種寫法，換掉另一種寫法的話，還原出來就不是原本的字了。
 - 金額、病名、機構名稱這類不是用來認人的內容（就算表格裡那一整欄被換掉了也一樣）。
+
+同一張表裡（2026-12-21 起）：姓名欄的值，表格其他格子出現一樣的字時會一起換成同一個代號。中文、日文、韓文名字的字之間多了空白、寫成全形也認得；換行只有三個字以上的名字，或兩個字的名字前後是空白、標點時才認得；全是英文字母（不含 é、ü 這類字母）的名字大小寫不同也認得；英文字母或數字中間多了空白則認不出。這些以前就是這樣。姓名欄填的不是名字時這樣處理：
+- 整格只有數字、標點、空白，而且數字最多 3 個（座號 `12`、`01`、`-`、`?`），或是 `n/a`、`none`：姓名欄那一格照樣換成代號，但認不出是誰，所以不拿去換別的格子，分數欄的 `12`、備註的「第12組」不會被換掉，同一批別的檔寫到 `12` 也不受影響。報告第二段會列出是哪幾格。有任何其他字的（漢字、假名、英文字母、從 PDF 複製來的部首字、圈字、emoji、看不見的格式字元）都不算這一種。
+- 確定不是名字的值：清單上的佔位字與狀態詞（「同上」「保密」「已離職」「高三」「失聯」）；「已」「見」「轉」「不」這類字開頭的；含數字、去掉數字後又不像人名的（學號、「第3組」「B2」「Lee2」「畢小華2」）；整格都是英文欄名的（Name、Note、Score）。姓名欄那一格照樣換成代號。別的格子整格就是這個值時（部門欄也填「保密」）一起換掉，報告第二段會列出是哪幾格；夾在一段話裡時（備註寫「已離職人員資料另存」），換了會把句子切爛，所以那個檔不輸出，訊息會寫出姓名欄是哪幾格、別處是哪幾格（只有位置，例如 A3、C2；Excel 寫成「第1張工作表!A3」，不寫工作表名稱）。那幾格其實是人名（例如名字欄只填了名「新生」）時，把它們加進名冊再處理一次，名冊上有的值一律當人名；是學號這類也要遮的資料時，別處那幾格也要自己刪掉或改掉，只改姓名欄的話，別處那串字就不會被換掉；都不是時，把姓名欄那幾格清空或改成該填的名字。規則層本來就認得的身分證、電話填在姓名欄，不算這一種，照常換掉。
+- 其他值照以前的做法在別的格子一起換掉，不會拒絕。開頭是常見姓氏的（名字裡有「中」「同」的「陳中和」也算）和長得像英文姓名的（Mary Wang）不列出；其餘的（例如「出差中」、少見姓氏的名字、日文名字、英文亂填的 zz）報告第二段會列出那幾格，請你看一眼句子有沒有被換得不通順。
 
 同一個名字中間多了空白、或寫成全形字，也一樣視為同一個。還原時一律換回第一次出現的那種寫法：號碼與名字本身不變，只是格式統一。名字被拆成兩行也認得出來，還原後是完整的名字，後面接著原本的換行。
 
@@ -2594,6 +2599,38 @@ def _residual_refusal(shown: str, count: int) -> LauncherRefusal:
     return LauncherRefusal(zh.REFUSED_RESIDUAL.format(n=count, name=shown), "RESIDUAL")
 
 
+def _listed_cells(cells, sheet_label: str = "") -> str:
+    """格子位置清單，最多列 10 格。"""
+    text = _cell_refs(cells[:10], sheet_label)
+    return text + (f" 等 {len(cells)} 格" if len(cells) > 10 else "")
+
+
+def _check_name_spill(shown: str, layout, found_cols, body, rows_out, detectors,
+                      sheet_label: str = "") -> dict:
+    """姓名欄確定不是人名的值夾在別格的一段話裡就整份拒絕（見 tabular.name_value_spill）；
+    其他情形回傳 name_value_spill 的結果，報告用 _spill_lines 列出。訊息只有格子位置，
+    沒有原值。"""
+    spill = tabular.name_value_spill(layout, found_cols, body, rows_out, detectors)
+    if spill["split"]:
+        raise LauncherRefusal(zh.REFUSED_NAME_COLUMN_SPILL.format(
+            name=shown, names=_listed_cells(spill["names"], sheet_label),
+            cells=_listed_cells(spill["split"], sheet_label)), "RESIDUAL")
+    return spill
+
+
+def _spill_lines(parts) -> list[str]:
+    """報告第二段交代姓名欄的幾種情形。parts：[(格子前面加的工作表標示, name_value_spill 結果)]。
+    工作表一律寫「第幾張工作表」：有的名稱沒被改掉，報告不另外寫出來（2026-12-21 驗收）。"""
+    lines = []
+    for key, text in (("whole", zh.REPORT_TABLE_NAME_SPILL_CELLS),
+                      ("unsure", zh.REPORT_TABLE_NAME_UNSURE_CELLS),
+                      ("kept", zh.REPORT_TABLE_NAME_KEPT_CELLS)):
+        cells = [_listed_cells(spill[key], label) for label, spill in parts if spill[key]]
+        if cells:
+            lines.append(text.format(cells="；".join(cells)))
+    return lines
+
+
 @contextmanager
 def _read_guard(shown: str):
     """讀檔時已知的失敗都改成「這個檔案不輸出」，不讓它中斷整批。"""
@@ -2860,7 +2897,7 @@ def _cell_refs(cells, sheet_label: str = "") -> str:
 
 
 def _table_notes(name_cols: list[str], late_cells: list[str],
-                 known_cells: list[str] = ()) -> list[str]:
+                 known_cells: list[str] = (), extra: list[str] = ()) -> list[str]:
     found = []
     if name_cols:
         found.append(zh.REPORT_TABLE_RECLASSIFIED_COLS.format(cols="、".join(name_cols)))
@@ -2868,7 +2905,7 @@ def _table_notes(name_cols: list[str], late_cells: list[str],
         found.append(zh.REPORT_TABLE_LATE_NAMES.format(cells="；".join(late_cells)))
     if known_cells:
         found.append(zh.REPORT_TABLE_KNOWN_CELLS.format(cells="；".join(known_cells)))
-    return found
+    return found + list(extra)
 
 
 def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
@@ -2904,6 +2941,9 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
             per_sheet.append(None)
             continue
         heads, layout, rows_out, changes, found_cols = _deid_table(sheet.headers, sheet.rows, job)
+        # 位置寫「第幾張工作表」：工作表名稱可能就是人名，改名那一輪在後面才跑
+        spill = _check_name_spill(shown, layout, found_cols, sheet.rows, rows_out, job.detectors,
+                                  f"第{number}張工作表!")
         heads, rows_out, touched, remaining = _patch_context_names(heads, rows_out, job)
         if remaining:
             raise _residual_refusal(shown, len(remaining))
@@ -2911,7 +2951,7 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
         all_heads.append(heads)
         all_rows.append(rows_out)
         per_sheet.append({"layout": layout, "found": found_cols, "touched": touched,
-                          "known": tabular.known_value_cells(changes),
+                          "known": tabular.known_value_cells(changes), "spill": spill,
                           "mark": job.codebook.last_id()})
 
     # 後面的工作表才建立的紀錄，前面的工作表過閘門時還沒檢查過。每張表都對最後的
@@ -2957,7 +2997,8 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
     late_cells: list[str] = []
     name_cols: list[str] = []
     known_cells: list[str] = []
-    for sheet, info in zip(sheets, per_sheet):
+    spill_parts: list = []
+    for number, (sheet, info) in enumerate(zip(sheets, per_sheet), start=1):
         if info is None:
             continue
         where = f"{sheet.title} 的 "
@@ -2965,6 +3006,7 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
             late_cells.append(_cell_refs(info["touched"], where))
         if info["known"]:
             known_cells.append(_cell_refs(info["known"], where))
+        spill_parts.append((f"第{number}張工作表!", info["spill"]))
         name_cols.extend(_column_title(where, item["index"], item["column"])
                          for item in info["found"])
 
@@ -2973,7 +3015,7 @@ def _handle_workbook(src: str, job: _Job) -> tuple[str, str]:
         notes.append(zh.REPORT_SHEET_TITLE_RENAMED)
     _write_text(report_file, _compose_report(
         tally, job.detectors, notes=notes,
-        review_extra=_table_notes(name_cols, late_cells, known_cells)))
+        review_extra=_table_notes(name_cols, late_cells, known_cells, _spill_lines(spill_parts))))
     cryptobox.atomic_write(clean_path, tabular.write_xlsx(sheets, all_heads, all_rows))
     return clean_path, report_file
 
@@ -2987,6 +3029,7 @@ def _handle_table(src: str, job: _Job) -> tuple[str, str]:
         heads, body, notes = tabular.load_table(src)
 
     heads, layout, rows_out, changes, found_cols = _deid_table(heads, body, job)
+    spill = _check_name_spill(shown, layout, found_cols, body, rows_out, job.detectors)
     # 不再因為 k-匿名拒絕輸出：姓名欄整欄都會換成代號，拿它算唯一性等於「名字各不相同就拒絕」，
     # 有姓名欄的問卷幾乎全被擋。部門、職稱、年齡這類欄位本來就不動，要不要改粗只有學員判斷得了，
     # 所以每份表格報告固定提醒一句。
@@ -3005,7 +3048,8 @@ def _handle_table(src: str, job: _Job) -> tuple[str, str]:
     # 表格不分信心高低（命中就換），所以第二段只列欄與格。
     _write_text(report_file, _compose_report(
         tally, job.detectors, notes=notes,
-        review_extra=_table_notes(name_cols, late_cells, [_cell_refs(known)] if known else [])))
+        review_extra=_table_notes(name_cols, late_cells, [_cell_refs(known)] if known else [],
+                                  _spill_lines([("", spill)]))))
     cryptobox.atomic_write(clean_path, payload)
     return clean_path, report_file
 
@@ -5351,15 +5395,22 @@ def scan(text: str, roster: Roster) -> list[Span]:
 
     先收集每個名字的全部出現位置，再去掉被包住的（「王小明」和其中的
     「小明」不會在同一處各算一次）。"""
+    return [span for span, _name in scan_named(text, roster)]
+
+
+def scan_named(text: str, roster: Roster) -> list[tuple[Span, str]]:
+    """跟 scan 同一套比對，另外附上每個命中是名冊裡哪一個名字配到的。同一處有好幾個
+    名字配到時，留下的是名冊順序在前的那一個（跟 scan 留下的是同一處）。
+    同一張表的姓名欄檢查要知道命中的是哪個值（readers.tabular.name_value_spill）。"""
     folded = fold_width(text)
-    found: list[Span] = []
+    found: list[tuple[Span, str]] = []
     for name in roster.names:
         for m in _name_pattern(name).finditer(folded):
             a, b = m.start(), m.end()
             if "\n" in m.group(0) and not _line_break_ok(name, folded, a, b):
                 continue
-            found.append(Span(a, b, text[a:b], "person_name", 1.0, "roster"))
-    return _drop_contained(found)
+            found.append((Span(a, b, text[a:b], "person_name", 1.0, "roster"), name))
+    return _drop_contained_named(found)
 
 
 # 欄位或句子的邊界字元：空白、換行與常見的中英文標點、括號、分隔線。
@@ -5397,11 +5448,16 @@ def _name_pattern(name: str) -> "re.Pattern[str]":
 
 def _drop_contained(spans: list[Span]) -> list[Span]:
     """依起點排序（同起點長的優先），完全落在已收命中範圍內的丟掉。"""
-    kept: list[Span] = []
-    for sp in sorted(spans, key=lambda s: (s.start, s.start - s.end)):
-        inside = any(k.start <= sp.start and sp.end <= k.end for k in kept)
+    return [span for span, _name in _drop_contained_named([(sp, "") for sp in spans])]
+
+
+def _drop_contained_named(pairs: list[tuple[Span, str]]) -> list[tuple[Span, str]]:
+    """_drop_contained 帶著名字一起排：排序是穩定的，同一處留下的是原本排在前面的那個。"""
+    kept: list[tuple[Span, str]] = []
+    for sp, name in sorted(pairs, key=lambda pair: (pair[0].start, pair[0].start - pair[0].end)):
+        inside = any(k.start <= sp.start and sp.end <= k.end for k, _ in kept)
         if not inside:
-            kept.append(sp)
+            kept.append((sp, name))
     return kept
 
 
@@ -7677,6 +7733,22 @@ REPORT_TABLE_KNOWN_CELLS = (
     "以下幾格裡的值，在別的地方（同一批的其他檔案，或這個檔案的其他欄、其他工作表）已經被認成個資，"
     "所以這幾格裡一模一樣的字也一併換成同一個代號：{cells}。請打開乾淨版確認換掉之後不影響閱讀。"
 )
+# 姓名欄填了不像人名的值（同上、保密），別欄有整格一模一樣的字，一起換成同一個代號（2026-12-21）
+REPORT_TABLE_NAME_SPILL_CELLS = (
+    "姓名欄有幾格填的看起來不是人名（例如「同上」「保密」），表格別的格子整格是一樣的字，"
+    "也一併換成同一個代號：{cells}。請打開乾淨版確認換掉之後不影響閱讀。"
+)
+# 姓名欄的值工具不確定是不是人名（少見姓氏、出差中），別格寫到一樣的字也一起換掉（2026-12-21）
+REPORT_TABLE_NAME_UNSURE_CELLS = (
+    "姓名欄有幾個值，工具不確定是不是人名（例如少見的姓氏，或「出差中」這類字），"
+    "別的格子寫到一樣的字也一併換成同一個代號：{cells}。請打開乾淨版看一眼："
+    "如果那其實不是人名，句子可能被換得不通順，可以自行改回原本的字。"
+)
+# 姓名欄只填了編號或符號（12、-、n/a）的格子只換它自己（2026-12-21）
+REPORT_TABLE_NAME_KEPT_CELLS = (
+    "姓名欄有幾格只填了編號或符號（例如 12、-、n/a），這幾格照樣換成代號，"
+    "但認不出是誰，所以不會拿去換別的格子（分數欄的 12、備註的「第12組」維持原樣）：{cells}。"
+)
 REPORT_SECTION_KEPT = "三、刻意沒有動的內容"
 REPORT_KEPT_ON_PURPOSE = (
     "健康狀況、家庭互動、事件經過、金額數字和機構名稱都刻意保留原樣，因為後續 AI 分析需要用到。"
@@ -7743,6 +7815,17 @@ REFUSED_RESIDUAL = _NOT_OUTPUT_HEAD + (
     "換完之後工具又檢查了一遍，發現還有 {n} 處個資沒有換掉。\n"
     "為了避免沒遮乾淨的檔案被交出去，遇到這種情形一律不輸出。\n"
     "可以這樣做：把名冊補完整再處理一次，或把檔案拆成幾個小檔分開處理。"
+)
+# 姓名欄填了不像人名的值（編號、已離職），又夾在別的格子的一段話裡（2026-12-21）：只列格子位置
+REFUSED_NAME_COLUMN_SPILL = _NOT_OUTPUT_HEAD + (
+    "姓名欄有幾格填的看起來不是人名（例如學號，或「已離職」這類狀態）：{names}。\n"
+    "表格別的格子裡也寫到一樣的字（{cells}）。姓名欄的字一律要換成代號，"
+    "照樣換的話，那幾格的句子會被切爛，所以這次不輸出。\n"
+    "可以這樣做：\n"
+    "- 那幾格其實是人名（例如名字欄只填了名）：把它們加進名冊，再處理一次。\n"
+    "- 是學號這類也要遮的資料：別的格子那幾處也請一併刪掉或改掉，再處理一次；"
+    "只改姓名欄的話，別處那串字就不會被換掉。\n"
+    "- 都不是（例如狀態、備註）：把姓名欄那幾格清空，或改成該填的名字，再處理一次。"
 )
 REFUSED_OCR_NOT_INSTALLED = _NOT_OUTPUT_HEAD + (
     "處理圖片或掃描檔需要「圖片辨識」功能，可是這台電腦當初安裝時，這一項沒有裝好。\n"
@@ -8434,6 +8517,13 @@ def _deid_table(args, ws, pol, model, tier, dets, dkey, book, finished, src, sho
     head, cleaned, swept = tables.sweep_known_values(
         head, cleaned, KnownValues(book, keep), plans=plans, summaries=(col_report, moved))
     col_report += swept
+    # 姓名欄不像人名的值（已離職、學號）夾在別格的一段話裡：照樣換會把句子切爛，整份拒絕
+    spill = tables.name_value_spill(plans, moved, body, cleaned, dets)
+    if spill["split"]:
+        why = msgs.REFUSED_NAME_COLUMN_SPILL.format(
+            name=shown, names=_listed_cells(spill["names"]), cells=_listed_cells(spill["split"]))
+        _refuse_tagged(shown, "RESIDUAL", why)
+        return True
     # k-匿名要在欄位重新分類之後才算：重分類會把藏人名的自由文字欄升格為
     # 準識別欄，很多唯一列風險是那之後才出現的。transform_table 會就地更新
     # plans，所以這裡用的是最終分類，而且只算這一次。
@@ -8449,6 +8539,15 @@ def _deid_table(args, ws, pol, model, tier, dets, dkey, book, finished, src, sho
     if known_cells:
         # 同一批別的檔（或別欄）認出、這幾格一起換掉的地方，請人看一眼
         notes = notes + [_known_cells_note(known_cells)]
+    if spill["whole"]:
+        # 姓名欄的「同上」「保密」在別格整格出現、一起換掉的地方，也請人看一眼
+        notes = notes + [msgs.REPORT_TABLE_NAME_SPILL_CELLS.format(cells=_listed_cells(spill["whole"]))]
+    if spill["unsure"]:
+        # 姓名欄不確定是不是人名的值（失聯、少見姓氏）在別格也換掉的地方
+        notes = notes + [msgs.REPORT_TABLE_NAME_UNSURE_CELLS.format(cells=_listed_cells(spill["unsure"]))]
+    if spill["kept"]:
+        # 姓名欄只填了 12、-、n/a 的格子只換那一格、不拿去換別格
+        notes = notes + [msgs.REPORT_TABLE_NAME_KEPT_CELLS.format(cells=_listed_cells(spill["kept"]))]
     csv_bytes = tables.write_csv(head, cleaned)
     checked = csv_bytes.decode()
     leftovers = checker.residual_scan(checked, book, tuple(dets), keep_entities=keep)
@@ -8476,6 +8575,13 @@ def _known_cells_note(cells) -> str:
     from openpyxl.utils import get_column_letter as col_letter
     refs = "、".join(col_letter(col + 1) + str(row + 1) for row, col in cells)
     return msgs.REPORT_TABLE_KNOWN_CELLS.format(cells=refs)
+
+
+def _listed_cells(cells) -> str:
+    """格子位置（A3、C2…），最多列 10 格；第 0 列是表頭。"""
+    from openpyxl.utils import get_column_letter as col_letter
+    text = "、".join(col_letter(col + 1) + str(row + 1) for row, col in cells[:10])
+    return text + (f" 等 {len(cells)} 格" if len(cells) > 10 else "")
 
 
 def _refuse_residual(shown: str, leftovers: list) -> None:
@@ -9958,6 +10064,119 @@ def spreadable(entity: str, value: str) -> bool:
     return False
 
 
+# ---- 同一張表的姓名欄：哪些值不是人名（2026-12-21） ------------------------------------
+#
+# 姓名欄的值會拿去掃同一張表的其他欄（readers.tabular._TableRosterScanner）。欄裡填了
+# 編號（12）或狀態字（已離職）時，分數欄的 12、備註的「已離職人員」就被換成人名代號。
+# 分兩種處理：
+# - name_cell_blank：整格沒有任何文字、數字最多 3 個（12、01、-、?），或是 n/a、none。
+#   不可能是人名或識別碼：姓名欄那一格照樣換成代號（跟以前一樣），但不拿去掃別欄，
+#   對照紀錄標成 span_only（見 _is_span_only），殘留閘門與整批推送也不找它。
+# - table_roster_name 為否的其他值（已離職、同上、學號、第3組…）：姓名欄照樣換成代號、
+#   照樣拿去掃別欄（跟以前一樣，所以不會有以前換得掉、現在漏掉的地方）；別欄的格子裡
+#   夾在一段話中的，整份拒絕並說明是哪幾格，整格就是這個值的，報告列出來請人看。
+#   上一版（2026-12-19，沒發布）把一串狀態詞原樣保留，可是「畢業」「國中」「新生」也可能
+#   是名字，所以這一版有文字的值一律照常換掉。
+
+# 沒有文字也不可能是人名的英文佔位字。Na、Nil、Null、X 可能是名字，不在這裡。
+_BLANK_WORDS = frozenset({"n/a", "none"})
+# 「沒有文字」用允許清單判斷（2026-12-21 審查：康熙部首 ⿈⽟⿓、圈字 ⒿⓄⒽⓃ ㊎、emoji 暱稱
+# 的 Unicode 類別都是「符號」，只排除字母類別會把它們當成沒有文字）。NFKC 之後每個字都要是
+# ASCII 的非字母（數字、標點、空白、符號），或十進位數字、標點、空白。看不見的格式字元
+# （Unicode 類別 Cf，例如 U+E0041 起的標籤字元可以拼出看不見的英文）不算。
+_BLANK_CATEGORIES = ("Nd", "P", "Z")
+# 第一個中文字是這些字的不當名字（已離職、見附件、休學中、請假、缺考、待補、未到、轉班、
+# 不清楚…）。常見姓氏（detect_rules._SURNAMES）沒有這些字。
+_STATUS_FIRST = frozenset("已見休請缺待未停退免空暫另略詳補假附離無轉不")
+# 姓名欄常見、不是名字的狀態詞（整格就是這些詞時才算，字中間的空白不算）
+_STATUS_WORDS = frozenset({
+    "轉學", "轉出", "轉入", "保密", "其他", "其它", "畢業", "結業", "旁聽", "退學", "休學", "離職",
+    "退休", "出國", "出差", "出缺", "病假", "事假", "公假", "缺席", "出席", "已到", "未到", "在職",
+    "新生", "高中", "國中", "國小", "大學", "研究所", "已離職", "已轉學", "已畢業", "已退學",
+    "已退休", "見附件", "見備註", "休學中", "請假", "請假中", "缺考", "待定", "未定", "未填",
+    "不公開", "不願透露", "旁聽生", "轉學生", "畢業生", "交換生", "延畢", "職缺", "從缺",
+    # 開頭剛好是常見姓氏、長得像名字的（2026-12-21 複驗：高三、簡任、曾任、連任、周末、方案）
+    "高一", "高二", "高三", "國一", "國二", "國三", "大一", "大二", "大三", "大四", "小一", "小二",
+    "小三", "小四", "小五", "小六", "簡任", "薦任", "委任", "曾任", "連任", "留任", "周末", "週末",
+    "方案", "失聯", "過世", "調職", "留職停薪", "刪除", "測試",
+})
+# 姓名欄常見、不是名字的英文字（小寫比對）。Guest、TBA 以前就當人名處理，維持不變。
+_STATUS_WORDS_EN = frozenset({"vacant", "staff", "tbc", "pending", "withdrawn", "absent", "resigned",
+                              "left", "deleted", "test"})
+_TABLE_GAPS = re.compile(r"[\s·・‧．•]+")
+_ANY_CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\U00020000-\U0003134f]")
+_NOT_LETTERS = re.compile(r"[\d\W_]+")
+
+
+def name_cell_blank(value: str) -> bool:
+    """姓名欄這一格只換它自己、不拿去掃別欄嗎（2026-12-21）：整格只有數字、
+    標點、空白這類字（見 _BLANK_CATEGORIES），而且數字最多 3 個（12、01、-、?、#3），或整格
+    是 n/a、none。三位數以內的編號認不出是誰；更長的數字可能是學號，照常換掉。其他任何字
+    （漢字、假名、字母、部首、圈字、emoji、私用區的造字）都當成可能是名字，照常換掉。"""
+    import unicodedata
+    flat = unicodedata.normalize("NFKC", fold_width(str(value))).strip()
+    if not flat:
+        return False
+    if _TABLE_GAPS.sub("", flat).casefold() in _BLANK_WORDS:
+        return True
+    for ch in flat:
+        if ch.isascii():
+            if ch.isalpha():
+                return False
+        elif not unicodedata.category(ch).startswith(_BLANK_CATEGORIES):
+            return False
+    return sum(unicodedata.category(ch) == "Nd" for ch in flat) <= 3
+
+
+def surname_led(value: str) -> bool:
+    """2～4 個漢字、第一個字是常見單姓或開頭是複姓（不管名字裡有沒有「中」「同」這類字：
+    陳中和、王同安）。報告列「不確定是不是人名」的值時，這種不列（2026-12-21 複驗）。"""
+    from .detect_rules import _SURNAMES
+    core = _NAME_GAPS.sub("", fold_width(str(value)).strip())
+    if not 2 <= len(core) <= 4 or len(_CJK_CHAR_RE.findall(core)) != len(core):
+        return False
+    return core[0] in _SURNAMES or core.startswith(_COMPOUND_SURNAMES)
+
+
+def table_roster_name(value: str) -> bool:
+    """同一張表姓名欄的值像不像人名（2026-12-21）。只用來決定「別欄的格子夾帶這個值時
+    要不要整份拒絕」：像人名的照以前換掉；不像的（下面幾種）也照以前換掉，但夾在一段話
+    裡的由 readers.tabular.name_value_spill 找出來、整份拒絕，免得把內容切爛。
+    - 長得像人名的（spreadable）一律算人名；
+    - 佔位字（_PLACEHOLDERS）與狀態詞（_STATUS_WORDS）不算；
+    - 含數字的：去掉數字與符號後，中文要是常見姓氏開頭（王小明2 算，第3組、3號不算），
+      其他文字要像人名（Amy2 算，A12、No.12 不算）；
+    - 第一個中文字是 _STATUS_FIRST 的不算（已離職人員、見附件說明）；
+    - 英文每個字都是欄名字的不算（Name、Note、Score）；英文亂填（zz）照樣算人名。
+    清單比長相先看（「高三」開頭是常見姓氏）。判斷錯了只會多拒絕或少拒絕一份檔，或報告
+    多列少列幾格，不會讓任何值少換一處。"""
+    from .detect_rules import _SURNAMES
+    flat = fold_width(str(value)).strip()
+    if not flat:
+        return False
+    compact = _TABLE_GAPS.sub("", flat)
+    # 清單先看：「高三」「簡任」開頭是常見姓氏，長相檢查會當成人名
+    if (flat.casefold() in _PLACEHOLDERS or compact.casefold() in _PLACEHOLDERS
+            or compact in _STATUS_WORDS or compact.casefold() in _STATUS_WORDS_EN):
+        return False
+    if spreadable("person_name", flat):
+        return True
+    cjk = _ANY_CJK.findall(compact)
+    if any(ch.isdigit() for ch in compact):
+        letters = _NOT_LETTERS.sub(" ", flat).strip()
+        if not letters:
+            return False
+        if cjk:
+            head = _NOT_LETTERS.sub("", compact)
+            return head[0] in _SURNAMES or head.startswith(_COMPOUND_SURNAMES)
+        return _name_like(letters)
+    if cjk:
+        return cjk[0] not in _STATUS_FIRST
+    from . import en_names
+    fields = {w.capitalize() for w in en_names.FIELD_WORDS}
+    return not all(w.strip(".:：,").capitalize() in fields for w in flat.split())
+
+
 # 多短的文字用「逐段查表」找已知值（表格的一格）；更長的（整份文件）改用開頭兩字篩選
 _SHORT_TEXT = 400
 
@@ -10162,9 +10381,19 @@ def _shared_label(kind: str, value: str, store: MapStore) -> str | None:
     return by_key.get(_alias_key(kind, value))
 
 
+# 表格姓名欄裡只填了編號或符號的格子（name_cell_blank）交給 apply 時用的來源標記
+NAME_CELL_ONLY = "name-cell"
+
+
 def _is_span_only(value: str, members: list[Span]) -> bool:
-    """只換偵測到的位置的特例（工單 5-pre #1）：原文值剛好 2 個字，而且每一筆
-    命中都來自 NER。名冊或規則層找到的 2 字姓名不算，它們本來就要全文一致。"""
+    """只換偵測到的位置的特例：
+    - 工單 5-pre #1：原文值剛好 2 個字，而且每一筆命中都來自 NER。名冊或規則層找到的
+      2 字姓名不算，它們本來就要全文一致。
+    - 2026-12-21：表格姓名欄的 12、-、n/a（來源 NAME_CELL_ONLY）。姓名欄那一格照樣換成
+      代號，但別處的 12 不是同一個人：不全文替換、不往別的檔推（KnownValues），殘留閘門
+      ②③也不逐字找它（verify._mapped_hits），都跟兩字 NER 人名一樣跳過 span_only 紀錄。"""
+    if members and all(hit.source == NAME_CELL_ONLY for hit in members):
+        return True
     if len(value) != 2:
         return False
     return all(hit.source == "ner" for hit in members)
@@ -11874,9 +12103,11 @@ class _TableRosterScanner:
         return roster_mod.scan(text, self._table_roster)
 
 
-def _roster_from_name_columns(plans, rows) -> list:
-    """收集人名欄裡的名字（去頭尾空白；NFKC 之後至少 2 個字才收）。"""
+def _name_column_values(plans, rows) -> set[str]:
+    """人名欄裡拿去掃別欄的值：去頭尾空白；NFKC 之後至少 2 個字；只換那一格的
+    （transform.name_cell_blank：12、--、n/a）不收（2026-12-21）。"""
     import unicodedata
+    from ..transform import name_cell_blank
     collected: set[str] = set()
     for plan in plans:
         if plan.entity != "person_name":
@@ -11885,11 +12116,106 @@ def _roster_from_name_columns(plans, rows) -> list:
         for line in rows:
             if col >= len(line):
                 continue
-            if len(unicodedata.normalize("NFKC", line[col]).strip()) >= 2:
-                collected.add(line[col].strip())
+            value = line[col].strip()
+            if len(unicodedata.normalize("NFKC", value)) >= 2 and not name_cell_blank(value):
+                collected.add(value)
+    return collected
+
+
+def _roster_from_name_columns(plans, rows) -> list:
+    """把人名欄裡的值（_name_column_values）當成這張表專屬的名冊。"""
+    collected = _name_column_values(plans, rows)
     if not collected:
         return []
     return [_TableRosterScanner(list(collected))]
+
+
+def name_value_spill(plans, upgraded, rows, rows_out, scanners=()) -> dict:
+    """姓名欄的值在這張表的自由文字欄被名冊配到、換成代號的地方，依那個值像不像人名分開
+    交代（2026-12-21）。transform_table 照樣全部換掉，跟以前一樣；這裡只找出來，讓呼叫端決定：
+
+    - "split"：確定不是人名的值（transform.table_roster_name 為否：已離職、同上、學號…）夾在
+      一段話裡（「已離職人員資料另存」），換了會把句子切爛，呼叫端整份拒絕輸出；
+    - "whole"：確定不是人名的值整格出現（部門欄也填「保密」），換掉沒有切爛別的字，報告列出；
+    - "unsure"：沒那麼確定的值（不在清單裡、開頭也不是常見姓氏：出差中、少見姓氏的名字）
+      在別格出現的地方，照樣換掉，報告列出請人看一眼，免得悄悄把句子切爛；
+    - "names"：姓名欄裡害 split 的那幾格（同一個值寫法不同的格子也算，例如「已 離職」）；
+    - "kept"：姓名欄只換那一格、不拿去換別格的格子（transform.name_cell_blank：12、-、n/a），
+      報告列出。
+    使用者名冊（scanners 裡 name 為 "roster" 的）整格配得到的值一律當人名；規則層（name 為
+    "rule"）整格認得的身分證、電話這類值本來就要換，也不算前兩種（2026-12-21 複驗）。
+
+    格子都是 (列, 欄)，第 0 列是表頭，只有位置、沒有原值。名冊、比對方式和
+    transform_table 用的完全相同（同一份值、detect_roster.scan_named），所以找到的就是
+    transform_table 實際換掉的地方；被更長的名字包住的不算（那裡換的是那個名字）。
+    rows 是 transform_table 收到的原始資料列，rows_out 是換完的（之後再補換的也可以）：
+    沒被換過的格子不可能有名冊命中，不必再比；upgraded 是改判欄（不算姓名欄）。"""
+    import re
+    from .. import detect_roster
+    from ..detect_rules import fold_width
+    from ..transform import table_roster_name, name_cell_blank, spreadable, surname_led
+    moved = {item["index"] for item in upgraded}
+    name_plans = [p for p in plans if p.entity == "person_name" and p.index not in moved]
+    name_cols = {p.index for p in name_plans}
+    kept = sorted((r, c) for r, line in enumerate(rows, start=1) for c in name_cols
+                  if c < len(line) and line[c].strip() and name_cell_blank(line[c]))
+    values = _name_column_values(name_plans, rows)
+    confirm = [s for s in scanners if getattr(s, "name", "") in ("roster", "rule")]
+
+    def confirmed(value: str) -> bool:
+        """使用者名冊整格配得到，或規則層整格認成人名以外的個資（電話、證號…）。"""
+        return any(sp.start == 0 and sp.end == len(value)
+                   and (scanner.name == "roster" or sp.entity != "person_name")
+                   for scanner in confirm for sp in scanner.scan(value))
+
+    odd: set[str] = set()
+    unsure: set[str] = set()
+    for value in values:
+        if confirmed(value):
+            continue
+        if not table_roster_name(value):
+            odd.add(value)
+        elif not spreadable("person_name", value) and not surname_led(value):
+            unsure.add(value)
+    empty = {"split": [], "whole": [], "unsure": [], "names": [], "kept": kept}
+    if not odd and not unsure:
+        return empty
+    roster = detect_roster.Roster(names=sorted(values, key=len, reverse=True))
+    free_cols = {p.index for p in plans if p.entity is None} | moved
+    split: list = []
+    whole: list = []
+    doubtful: list = []
+    hit_values: set[str] = set()
+    for r, (line, line_out) in enumerate(zip(rows, rows_out), start=1):
+        for c in sorted(free_cols):
+            if c >= len(line) or not line[c].strip():
+                continue
+            text = line[c]
+            if c < len(line_out) and line_out[c] == text:
+                continue   # 這一格什麼都沒換：名冊沒有配到任何值
+            found = detect_roster.scan_named(text, roster)
+            if any(name in unsure for _sp, name in found):
+                doubtful.append((r, c))
+            mine = [(sp, name) for sp, name in found if name in odd]
+            if not mine:
+                continue
+            hit_values.update(name for _sp, name in mine)
+            lo = len(text) - len(text.lstrip())
+            hi = len(text.rstrip())
+            span = mine[0][0]
+            if len(mine) == 1 and span.start <= lo and hi <= span.end:
+                whole.append((r, c))
+            else:
+                split.append((r, c))
+
+    def same(value: str) -> str:   # 名冊比對不分空白、全形、英文大小寫
+        return re.sub(r"\s+", "", fold_width(value)).casefold()
+
+    hit_keys = {same(value) for value in hit_values}
+    names = sorted((r, c) for r, line in enumerate(rows, start=1) for c in name_cols
+                   if c < len(line) and line[c].strip() in odd and same(line[c]) in hit_keys)
+    doubtful = [cell for cell in doubtful if cell not in split and cell not in whole]
+    return {"split": split, "whole": whole, "unsure": doubtful, "names": names, "kept": kept}
 
 
 def transform_table(
@@ -11911,6 +12237,7 @@ def transform_table(
     沒給 scanners 就不跑自由文字欄，舊的呼叫方式（只處理已判定的欄）照樣能用。
     """
     from ..detect_rules import Span
+    from ..transform import name_cell_blank, NAME_CELL_ONLY
     # 姓名欄出現過的名字也拿去掃其他欄。同一個人若在別欄又出現（備註提到同事，
     # 或部門欄誤填了名字），姓名欄已經換成代號、別欄卻還是原文，殘留閘門就會
     # 把整份表擋下來（實測過：課前問卷有一列的姓名欄和部門欄填了一樣的字）。
@@ -11949,7 +12276,9 @@ def transform_table(
                 # 依號碼本身判斷是手機還是市話，報告才不會把市話算成手機；
                 # 代號與內文同一支電話共用（見 transform 的別名處理）。
                 label = detect_rules.phone_entity(cell)
-            whole = [Span(0, len(cell), cell, label, 1.0, "rule")]
+            # 「12」「-」「n/a」：照樣換成代號，但只換這一格（2026-12-21，見 transform._is_span_only）
+            source = NAME_CELL_ONLY if label == "person_name" and name_cell_blank(cell) else "rule"
+            whole = [Span(0, len(cell), cell, label, 1.0, source)]
             line[col] = transform_apply(cell, whole, *shared, path="tabular", mode=mode).text
         summary.append({"column": plan.header, "entity": plan.entity,
                         "action": plan.action, "scope": "column"})
@@ -12627,7 +12956,13 @@ def test_column_placeholders_not_spread():
             other = write_text(os.path.join(base, "n.txt"), note)
             for order, (proc, out) in _both_orders(base, table, other).items():
                 written = slurp(clean_of(out, "n"))
-                check(f"placeholder-{label}-{order}:note-refused", written == "" and "REFUSED=RESIDUAL" in proc.stdout)
+                if label == "numbers":
+                    # 2026-12-21 起姓名欄的 01～12（三位數以內、沒有文字）原樣保留、不記成人名，
+                    # 別的檔寫到「第12週」也不再被拒絕；內容一字不動
+                    check(f"placeholder-{label}-{order}:note-written-unchanged", written == note)
+                else:
+                    check(f"placeholder-{label}-{order}:note-refused",
+                          written == "" and "REFUSED=RESIDUAL" in proc.stdout)
                 check(f"placeholder-{label}-{order}:no-code-in-note", "[人名" not in written and "[地址" not in written)
     with TemporaryDirectory() as base:   # 單一表格：備註裡的「同上」不被換成地址代號
         table = _write_csv(os.path.join(base, "f.csv"),
@@ -18475,6 +18810,448 @@ def main() -> int:
 if __name__ == "__main__":
     sys.exit(main())
 AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_STUDENT_PY_23DDEC18F0
+
+# deid/assets/deid-installer/app/scripts/tests/test_table_roster.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_table_roster.py")"
+cat > "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_table_roster.py" <<'AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_TABLE_ROSTER_PY_D47CB233C3'
+"""同一張表的姓名欄填了不是名字的值（2026-12-21，全部是捏造的假資料）。執行：
+    python3 tests/test_table_roster.py
+
+問題：姓名欄每個兩個字以上的值都拿去掃同一張表的其他欄。欄裡的編號（12）、狀態字（已離職）
+就把分數欄的 12、備註的「第12組」「已離職人員」換成人名代號，而且檔案照樣輸出。
+
+現在的做法：
+- 整格沒有文字、數字最多 3 個（12、01、-）或 n/a、none：姓名欄照樣換成代號，但只換那一格，
+  不拿去掃別欄，殘留閘門與整批推送也不找它。
+- 其他不像名字的值（已離職、同上、學號）照以前換掉、照以前拿去掃別欄（以前換得掉的地方
+  現在一樣換得掉）；別欄夾在一段話裡的，整份拒絕並說明位置；整格相同的，報告列出來。
+- 拖檔版（CSV、Excel）與 airlock（pipeline）兩條路線都一樣。
+2026-12-19 那一版（沒發布）四輪驗收找到的寫法都在這裡當必測項目。
+"""
+from __future__ import annotations
+
+import contextlib
+import csv
+import importlib
+import io
+import os
+import subprocess
+import sys
+import types
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+for _stream in (sys.stdout, sys.stderr):
+    try:  # Windows 主控台未必是 UTF-8；印不出的字以問號代替
+        _stream.reconfigure(errors="replace", encoding="utf-8")
+    except Exception:  # 沒有 reconfigure 的串流維持原狀
+        pass
+
+SCRIPTS_DIR = str(Path(os.path.abspath(__file__)).parents[1])
+sys.path.insert(0, SCRIPTS_DIR)
+
+# 單獨執行時也不碰本機的資料夾、鑰匙圈與輸出設定（verify_project.sh 已經設好就沿用）
+_ISOLATION = TemporaryDirectory()
+os.environ.setdefault("AIRLOCK_HOME", os.path.join(_ISOLATION.name, "home"))
+os.environ.setdefault("AIRLOCK_KEY_BACKEND", "file")
+os.environ.setdefault("DEID_SETTINGS_FILE", os.path.join(_ISOLATION.name, "settings.json"))
+
+LAUNCHER = os.path.join(SCRIPTS_DIR, "deid_launcher.py")
+FAILED: list[str] = []
+SPILL = "看起來不是人名"   # 拒絕訊息與報告共用的字樣
+
+# 姓名欄混了座號 12 與「已離職」，分數欄有 12，備註寫了「第12組」「已離職人員」
+ODD_ROWS = [["姓名", "座號", "分數", "備註"],
+            ["王測試", "01", "12", "第12組報告"],
+            ["12", "02", "88", "第3組"],
+            ["陳中和", "03", "90", "陳中和請假"],
+            ["已離職", "04", "75", "已離職人員資料另存"],
+            ["鍾範例", "05", "60", "鍾範例代理"]]
+# 同一張表去掉「已離職」那列：可以輸出，12 與第12組都不動，名字照樣換掉
+NUMBER_ROWS = [row for row in ODD_ROWS if row[0] != "已離職"]
+
+
+def check(label, ok):
+    """一筆檢查印一行 PASS／FAIL；失敗的標籤最後統計。"""
+    print(("PASS " if ok else "FAIL ") + label)
+    if not ok:
+        FAILED.append(label)
+
+
+def mod(name: str):
+    return importlib.import_module(name)
+
+
+def write_csv(path: str, rows) -> str:
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        csv.writer(handle).writerows(rows)
+    return path
+
+
+def write_xlsx(path: str, rows, title: str = "名單") -> str:
+    from openpyxl import Workbook
+    book = Workbook()
+    sheet = book.active
+    sheet.title = title
+    for line in rows:
+        sheet.append(line)
+    book.save(path)
+    return path
+
+
+def write_text(path: str, text: str) -> str:
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    return path
+
+
+def slurp(path: str, enc: str = "utf-8") -> str:
+    if not os.path.exists(path):
+        return ""
+    with open(path, encoding=enc) as handle:
+        return handle.read()
+
+
+def read_rows(text: str) -> list[list[str]]:
+    return list(csv.reader(io.StringIO(text.lstrip("\ufeff"))))
+
+
+def run_launcher(base: str, files: list[str]):
+    out = os.path.join(base, "out")
+    env = dict(os.environ)
+    env.update(AIRLOCK_HOME=os.path.join(base, "home"), AIRLOCK_KEY_BACKEND="file",
+               DEID_SETTINGS_FILE=os.path.join(base, "settings.json"), HOME=os.path.join(base, "user"))
+    os.makedirs(env["HOME"], exist_ok=True)
+    proc = subprocess.run([sys.executable, LAUNCHER, "-o", out, *files], capture_output=True, text=True,
+                          env=env, timeout=600, stdin=subprocess.DEVNULL)
+    return types.SimpleNamespace(stdout=proc.stdout + proc.stderr), out   # 說明句印在 stderr
+
+
+def one_csv(rows, name: str = "t"):
+    """處理一份 CSV，回傳 (畫面輸出, 乾淨版文字, 報告文字)。"""
+    with TemporaryDirectory() as base:
+        proc, out = run_launcher(base, [write_csv(os.path.join(base, name + ".csv"), rows)])
+        written = slurp(os.path.join(out, name + "_去識別化.csv"), enc="utf-8-sig")
+        report = slurp(os.path.join(out, name + "_去識別化_報告.txt"))
+        return proc.stdout, written, report
+
+
+def refused(said: str, written: str) -> bool:
+    return written == "" and "REFUSED=RESIDUAL" in said
+
+
+# ---------------- 1. 判斷規則 ----------------
+
+def test_rules():
+    blank = mod("lib.transform").name_cell_blank
+    for value in ("12", "01", "-", "--", "?", "#3", "1-2", "(1)", "１２", " 12 ", "…", "n/a", "N/A",
+                  "N / A", "none", "None", "NONE"):
+        check(f"blank:{value!r}", blank(value))
+    # 有任何可能是名字的字，或數字超過 3 個：照常換掉（2026-12-19 第四輪：畢業、國中、新生、大學）
+    for value in ("", "  ", "1234", "410512345", "410·512·345", "Na", "NA", "nil", "Null", "x", "X",
+                  "高中", "畢業", "國中", "新生", "大學", "同上", "保密", "已離職", "王小明", "王〇〇",
+                  "12號", "第3組", "A12", "Amy2", "王", "\ue000\ue001", "12\ue000", "zz", "tbd"):
+        check(f"not-blank:{value!r}", not blank(value))
+    name = mod("lib.transform").table_roster_name
+    for value in ("王小明", "陳中和", "鍾範例", "程建中", "程建中 ", "瓦歷斯‧諾幹", "Mary Wang", "John",
+                  "王小明2", "Amy2", "zz", "Guest", "Lin Mei-Hua", "\ue000\ue001"):
+        check(f"name:{value!r}", name(value))
+    for value in ("已離職", "見附件", "休學中", "同上", "保密", "畢業", "高中", "國中", "新生",
+                  "410512345", "第3組", "A12", "No.12", "Name", "Note:", "程建中2", "さくら2"):
+        check(f"not-name:{value!r}", not name(value))
+
+
+# ---------------- 2. 原本的問題：12 與已離職 ----------------
+
+def test_original_example():
+    said, written, _report = one_csv(ODD_ROWS)
+    check("odd:refused", refused(said, written))
+    # 12 只換姓名欄那一格、不算；「已離職」（A5）夾在 D5 的句子裡
+    check("odd:reason-cells", "：A5。" in said and "（D5）" in said)
+    check("odd:no-values-in-message", "已離職人員" not in said and "第12組" not in said)
+
+    said, written, report = one_csv(NUMBER_ROWS)
+    rows = read_rows(written)
+    check("number:written", written != "" and "DONE=1" in said)
+    check("number:name-cell-coded", len(rows) > 2 and rows[2][0].startswith("[人名"))
+    check("number:score-and-group-kept", len(rows) > 1 and rows[1][2] == "12" and rows[1][3] == "第12組報告")
+    for raw in ("王測試", "陳中和", "鍾範例"):
+        check(f"number:no-raw:{raw}", raw not in written)
+    check("number:note-name-replaced", any(r[3].endswith("請假") and r[3].startswith("[人名") for r in rows[1:]))
+    check("number:no-spill-note", SPILL not in report)
+
+
+def test_number_does_not_hit_other_numbers():
+    said, written, _report = one_csv([["姓名", "備註"], ["12", "2012年入學"], ["王測試", "第12週"]])
+    check("2012:written", "2012年入學" in written and "第12週" in written)
+    check("2012:no-hint", SPILL not in said)
+
+
+def test_number_kept_across_batch():
+    """姓名欄的 12 不再記成人名：同一批的文字檔寫到「第12週」不會因此被拒絕。"""
+    with TemporaryDirectory() as base:
+        table = write_csv(os.path.join(base, "t.csv"), [["姓名", "備註"], ["12", "已到"], ["王測試", "已到"]])
+        memo = write_text(os.path.join(base, "m.txt"), "第12週由王測試報告。\n")
+        proc, out = run_launcher(base, [table, memo])
+        got = slurp(os.path.join(out, "m_去識別化.txt"))
+        check("batch-12:memo-written", "第12週" in got and "王測試" not in got)
+
+
+# ---------------- 3. 不像名字的值：整格相同照換並列出，夾在句子裡就拒絕 ----------------
+
+def test_placeholder_whole_cell():
+    rows = [["姓名", "部門", "備註"], ["王測試", "業務", "家長聯絡方式同上"], ["保密", "保密", "無"],
+            ["N/A", "N/A", "轉學手續已辦"], ["-", "研發", "已到"]]
+    said, written, report = one_csv(rows)
+    out = read_rows(written)
+    check("placeholder:written", written != "" and "DONE=1" in said)
+    check("placeholder:secret-same-code", len(out) > 2 and out[2][0] == out[2][1] and out[2][0].startswith("[人名"))
+    check("placeholder:blank-only-name-cell", len(out) > 4 and out[3][0].startswith("[人名")
+          and out[3][1] == "N/A" and out[4][0].startswith("[人名"))
+    check("placeholder:sentences-kept", "家長聯絡方式同上" in written and "轉學手續已辦" in written)
+    check("placeholder:report-lists-cell", SPILL in report and "B3" in report)
+
+
+def test_status_words_never_kept():
+    """2026-12-19 第四輪：畢業、國中、新生、大學可能是名字，姓名欄一律換掉。"""
+    for word in ("畢業", "國中", "新生", "大學", "保密", "同上"):
+        said, written, _report = one_csv([["名字", "備註"], [word, "已到"], ["王測試", "已到"]])
+        out = read_rows(written)
+        check(f"never-kept:{word}:written", written != "")
+        check(f"never-kept:{word}:replaced", len(out) > 1 and out[1][0].startswith("[人名") and word not in written)
+        said, written, _report = one_csv([["名字", "備註"], [word, "已到"], ["王測試", f"{word}請假中"]])
+        check(f"never-kept:{word}:split-refused", refused(said, written) and "（B3）" in said)
+        said, written, report = one_csv([["名字", "備註"], [word, "已到"], ["王測試", word]])
+        check(f"never-kept:{word}:whole-replaced", written != "" and word not in written and "B3" in report)
+
+
+def test_status_first_and_line_break():
+    said, written, _report = one_csv([["姓名", "備註"], ["王測試", "已離開人員另存"], ["已離開", "已到"]])
+    check("status-first:refused", refused(said, written) and "：A3。" in said and "（B2）" in said)
+    # 名冊比對允許的換行：3 個字以上的值跨行也算命中
+    said, written, _report = one_csv([["姓名", "備註"], ["休學中", "已到"], ["王測試", "休學\n中的同學另存"]])
+    check("line-break:refused", refused(said, written) and "（B3）" in said)
+
+
+# ---------------- 4. 以前換得掉的寫法，現在也不會留在輸出 ----------------
+
+def test_variants_replaced_or_refused():
+    """2026-12-19 四輪驗收的寫法：要嘛照以前換掉，要嘛整份拒絕，原文不會留在乾淨版。"""
+    cases = [
+        # (標籤, 資料列, 不可以出現在乾淨版的字)
+        ("trailing-space", [["姓名", "備註"], ["程建中 ", "程建中請假"], ["王測試", "程 建 中代理"]],
+         ("程建中", "程 建 中")),
+        ("odd-spacing", [["姓名", "備註"], ["程建中2", "已到"], ["王測試", "程建中 2 請假"]], ("程建中",)),
+        ("latin-case", [["姓名", "備註"], ["Amy2", "已到"], ["王測試", "amy2 absent"]], ("amy2", "Amy2")),
+        ("latin-upper", [["姓名", "備註"], ["April", "已到"], ["王測試", "APRIL late"]], ("APRIL", "April")),
+        ("kana-width", [["姓名", "備註"], ["さくら2", "出席"], ["王測試", "さくら２ 欠席"]], ("さくら",)),
+        ("hangul", [["姓名", "備註"], ["김민수2", "출석"], ["王測試", "김민수 2 결석"]], ("김민수",)),
+        ("na", [["姓名", "備註"], ["Na", "已到"], ["王測試", "Na late"]], ("Na",)),
+        ("null", [["姓名", "備註"], ["NULL", "已到"], ["王測試", "null 未到"]], ("NULL", "null")),
+        ("gaozhong", [["姓名", "備註"], ["高中", "已到"], ["王測試", "高中請假"]], ("高中",)),
+        ("id-fullwidth", [["姓名", "備註"], ["410512345", "已到"], ["王測試", "學號４１０５１２３４５"]],
+         ("410512345", "４１０５１２３４５")),
+        ("id-spaces", [["姓名", "備註"], ["410 512 345", "已到"], ["王測試", "學號 410  512 345"]],
+         ("410 512 345", "410  512 345")),
+        # 第四輪：學號用 ·、‧、–、NBSP 分隔，別欄多了空白或換行
+        ("id-middot", [["姓名", "備註"], ["410·512·345", "已到"], ["王測試", "學號 410 · 512 · 345"]],
+         ("410 · 512 · 345",)),
+        ("id-bullet", [["姓名", "備註"], ["410‧512‧345", "已到"], ["王測試", "學號410‧512\n‧345"]],
+         ("410‧512\n‧345",)),
+        ("id-dash", [["姓名", "備註"], ["410–512–345", "已到"], ["王測試", "學號 410 – 512 – 345"]],
+         ("410 – 512 – 345",)),
+        # 姓名欄用 NBSP 分隔、別欄用一般空白（名冊比對允許最多兩個空白）。別欄也寫 NBSP 加空白的
+        # 寫法，2026-12-21 以前同樣比對不到，不在這次的範圍。
+        ("id-nbsp", [["姓名", "備註"], ["410\u00a0512\u00a0345", "已到"], ["王測試", "學號 410 512  345"]],
+         ("410 512  345",)),
+        ("id-nbsp-whole", [["姓名", "備註"], ["410\u00a0512\u00a0345", "已到"], ["王測試", "410  512 345"]],
+         ("410  512 345",)),
+    ]
+    for label, rows, raws in cases:
+        said, written, _report = one_csv(rows)
+        check(f"variant:{label}:no-raw", not any(raw in written for raw in raws))
+        check(f"variant:{label}:handled", refused(said, written) or (written != "" and "DONE=1" in said))
+
+
+def test_survey_junk_not_refused():
+    """問卷姓名欄與部門欄都填 zz：照以前換掉，不整份拒絕。"""
+    said, written, _report = one_csv([["姓名", "部門"], ["zz", "zz"], ["王測試", "業務"]])
+    out = read_rows(written)
+    check("zz:written", written != "" and len(out) > 1 and out[1][0] == out[1][1] and "zz" not in written)
+
+
+# ---------------- 4b. 2026-12-21 全新審查找到的 ----------------
+
+def test_review_findings():
+    blank = mod("lib.transform").name_cell_blank
+    # 高：部首字、圈字、emoji 的類別是「符號」，不可以當成沒有文字（原樣留下就外洩）
+    for value in ("⿈⽟⿓", "⼭⽥", "ⒿⓄⒽⓃ", "㊎㊍", "🐻🐻", "〇〇", "Ⅻ", "①②③④"):
+        check(f"review-blank:not:{value}", not blank(value))
+    for value in ("①", "⑫", "—", "－－", "1/2"):
+        check(f"review-blank:yes:{value}", blank(value))
+    said, written, _report = one_csv([["姓名", "備註"], ["⿈⽟⿓", "⿈⽟⿓請假"], ["王測試", "已到"]])
+    check("review-radicals:not-left", "⿈⽟⿓" not in written and (written == "" or "[人名" in written))
+    # 中：字中間有空白的佔位字、清單補的狀態詞，夾在句子裡要拒絕，不悄悄切爛
+    for value, note in (("同　上", "家長聯絡方式同上"), ("同 上", "家長聯絡方式同上"), ("轉班", "轉班手續已辦"),
+                        ("不清楚", "不清楚的部分再補"), ("Vacant", "Vacant seat"), ("Staff", "Staff meeting")):
+        said, written, _report = one_csv([["姓名", "備註"], [value, "已到"], ["王測試", note]])
+        check(f"review-status:{value}:refused", refused(said, written) and "（B3）" in said)
+    surnames = __import__("lib.detect_rules", fromlist=["_SURNAMES"])._SURNAMES
+    status_first = mod("lib.transform")._STATUS_FIRST
+    check("review-status-first:no-common-surname", not (set(surnames) & set(status_first)))
+    # 中：拒絕訊息不可以只叫人清空姓名欄（學號會因此留在別格）
+    said, written, _report = one_csv([["姓名", "備註"], ["410512345", "已到"], ["王測試", "學號410512345請假"]])
+    check("review-advice:refused", refused(said, written))
+    check("review-advice:no-clear-only", "改成名字或清空" not in said and "別的格子那幾處也請一併刪掉或改掉" in said)
+    check("review-advice:roster-first", "加進名冊" in said)
+    # 低：只換姓名欄那一格的格子，報告另外列出是哪幾格
+    rows = [["姓名", "備註"], ["王測試", "已到"], ["陳中和", "已到"], ["12", "已到"], ["-", "已到"],
+            ["?", "已到"], ["01", "已到"], ["7", "已到"]]
+    said, written, report = one_csv(rows)
+    check("review-count:same-as-before", "人名：7 處" in report)   # 那幾格照樣換成代號，跟以前一樣算
+    check("review-count:kept-listed", "不會拿去換別的格子" in report and "A4、A5、A6、A7、A8" in report)
+    # 低：同一個值寫法不同的格子，拒絕訊息都要列出
+    rows = [["姓名", "備註"], ["已離職", "已到"], ["已 離職", "已到"], ["王測試", "已離職人員資料另存"]]
+    said, written, _report = one_csv(rows)
+    check("review-names:both-listed", refused(said, written) and "A2、A3" in said)
+
+
+# ---------------- 4c. 2026-12-21 全新驗收找到的 ----------------
+
+def one_csv_with_roster(rows, names):
+    """跟 one_csv 一樣，但輸入檔旁邊放一份名冊.txt（工具會自動找到）。"""
+    with TemporaryDirectory() as base:
+        write_text(os.path.join(base, "名冊.txt"), "\n".join(names) + "\n")
+        proc, out = run_launcher(base, [write_csv(os.path.join(base, "t.csv"), rows)])
+        written = slurp(os.path.join(out, "t_去識別化.csv"), enc="utf-8-sig")
+        return proc.stdout, written, slurp(os.path.join(out, "t_去識別化_報告.txt"))
+
+
+def test_acceptance_findings():
+    unsure = "工具不確定是不是人名"
+    # 中：驗收找到的狀態詞補進清單：夾在句子裡就拒絕（複驗：高三、簡任開頭是常見姓氏也一樣）
+    for value, note in (("失聯", "失聯個案需追蹤"), ("調職", "調職手續已辦"), ("Resigned", "Resigned last May"),
+                        ("高三", "高三請假"), ("簡任", "簡任官等"), ("周末", "周末補課")):
+        said, written, report = one_csv([["姓名", "備註"], [value, "已到"], ["王測試", note]])
+        check(f"accept-listed:{value}:refused", refused(said, written) and "（B3）" in said)
+    # 清單外、又不像常見人名的值：照樣換掉，報告要列出，不可以悄悄切爛
+    for value, note in (("出差中", "出差中的同仁"), ("Gone", "Gone fishing"), ("畢小華", "畢小華代理組長")):
+        said, written, report = one_csv([["姓名", "備註"], [value, "已到"], ["王測試", note]])
+        check(f"accept-unsure:{value}:written", written != "" and value not in written)
+        check(f"accept-unsure:{value}:listed", unsure in report and "B3" in report)
+    # 常見姓氏開頭的名字不列（跟以前一樣直接換），名字裡有「中」「同」也一樣（複驗：陳中和、王同安）
+    for value in ("陳測試", "陳中和", "王同安", "歐陽中"):
+        said, written, report = one_csv([["姓名", "備註"], [value, "已到"], ["王測試", value + "代理"]])
+        check(f"accept-unsure:common-name-not-listed:{value}", written != "" and unsure not in report)
+    # 中：名字欄只填名，加進名冊就當人名：別格照樣換掉、不拒絕
+    rows = [["名字", "備註"], ["新生", "已到"], ["王測試", "新生請假"]]
+    said, written, report = one_csv_with_roster(rows, ["新生", "王測試"])
+    check("accept-roster:written", written != "" and "DONE=1" in said)
+    check("accept-roster:replaced", "新生" not in written and SPILL not in said)
+    # 低：看不見的標籤字元（U+E0041 起）可以拼出英文，不算「沒有文字」
+    blank = mod("lib.transform").name_cell_blank
+    tagged = "".join(chr(0xE0000 + ord(ch)) for ch in "Amy")
+    for value in (tagged, "12" + tagged, "12\u200b", "\u00ad"):
+        check(f"accept-tag:not-blank:{value.encode('unicode_escape').decode()}", not blank(value))
+    said, written, _report = one_csv([["姓名", "備註"], [tagged, "已到"], ["王測試", "已到"]])
+    check("accept-tag:replaced", written != "" and tagged not in written)
+    # 低（複驗）：姓名欄填了規則層本來就認得的證號、電話，別格寫到也照樣換掉，不多擋
+    for value, note in (("A123456789", "證號A123456789已核"), ("0912345678", "請回電0912345678")):
+        said, written, _report = one_csv([["姓名", "備註"], [value, "已到"], ["王測試", note]])
+        check(f"accept-rule:{value}:written", written != "" and value not in written)
+    # 低：報告不寫沒被改名的工作表名稱
+    with TemporaryDirectory() as base:
+        proc, out = run_launcher(base, [write_xlsx(os.path.join(base, "w.xlsx"),
+                                                   [["姓名", "備註"], ["王測試", "已到"], ["-", "已到"]],
+                                                   title="阿美")])
+        report = slurp(os.path.join(out, "w_去識別化_報告.txt"))
+        check("accept-sheet:report-no-title", report != "" and "阿美 的" not in report
+              and "第1張工作表!A3" in report)
+
+
+# ---------------- 5. Excel：位置用第幾張工作表（名稱可能就是人名） ----------------
+
+def test_workbook():
+    with TemporaryDirectory() as base:
+        proc, out = run_launcher(base, [write_xlsx(os.path.join(base, "w.xlsx"), ODD_ROWS, title="王測試")])
+        check("xlsx-odd:refused", "REFUSED=RESIDUAL" in proc.stdout
+              and not os.path.exists(os.path.join(out, "w_去識別化.xlsx")))
+        check("xlsx-odd:sheet-number", "第1張工作表!A5" in proc.stdout and "第1張工作表!D5" in proc.stdout)
+        check("xlsx-odd:no-sheet-title", "王測試" not in proc.stdout)
+    rows = [["姓名", "部門", "分數"], ["王測試", "業務", 12], ["保密", "保密", 88], [12, "研發", 75]]
+    with TemporaryDirectory() as base:
+        proc, out = run_launcher(base, [write_xlsx(os.path.join(base, "w.xlsx"), rows)])
+        target = os.path.join(out, "w_去識別化.xlsx")
+        check("xlsx-whole:written", "DONE=1" in proc.stdout and os.path.exists(target))
+        if os.path.exists(target):
+            from openpyxl import load_workbook
+            cells = [[c.value for c in line] for line in load_workbook(target).active.iter_rows()]
+            check("xlsx-whole:same-code", cells[2][0] == cells[2][1] and str(cells[2][0]).startswith("[人名"))
+            check("xlsx-whole:numbers-kept", cells[1][2] == 12 and str(cells[3][0]).startswith("[人名"))
+        report = slurp(os.path.join(out, "w_去識別化_報告.txt"))
+        check("xlsx-whole:report", SPILL in report and "B3" in report)
+
+
+# ---------------- 6. airlock（pipeline）路線 ----------------
+
+def _pipeline_run(files: list[str]):
+    pipeline, session = mod("lib.pipeline"), mod("lib.session")
+    made = session.create(ttl_days=1)
+    try:
+        ns = types.SimpleNamespace(session=made.id, files=list(files), roster=None, engine=None,
+                                   k_anon_warn_only=True, accept_image_risk=False,
+                                   intake_profile=None)
+        out_sink, err_sink = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out_sink), contextlib.redirect_stderr(err_sink):
+            code = pipeline.run_deid(ns)
+        texts = {name: slurp(made.path("deid", name)) for name in os.listdir(made.path("deid"))}
+        return code, out_sink.getvalue() + err_sink.getvalue(), texts
+    finally:
+        session.purge(made.id)
+
+
+def test_pipeline():
+    with TemporaryDirectory() as base:
+        _code, said, texts = _pipeline_run([write_csv(os.path.join(base, "odd.csv"), ODD_ROWS)])
+        check("pipeline-odd:refused", "odd_deid.csv" not in texts and "REFUSED=RESIDUAL" in said)
+        check("pipeline-odd:reason", "：A5。" in said and "（D5）" in said)
+    with TemporaryDirectory() as base:
+        _code, said, texts = _pipeline_run([write_csv(os.path.join(base, "num.csv"), NUMBER_ROWS)])
+        got = texts.get("num_deid.csv", "")
+        check("pipeline-number:written", got != "" and "第12組報告" in got and "陳中和" not in got)
+    rows = [["姓名", "部門"], ["保密", "保密"], ["王測試", "業務"]]
+    with TemporaryDirectory() as base:
+        _code, said, texts = _pipeline_run([write_csv(os.path.join(base, "p.csv"), rows)])
+        got = texts.get("p_deid.csv", "")
+        check("pipeline-whole:written", got != "" and "保密" not in got)
+        check("pipeline-whole:note", SPILL in said or any(SPILL in text for text in texts.values()))
+
+
+if __name__ == "__main__":
+    tests = [
+        test_rules,
+        test_original_example,
+        test_number_does_not_hit_other_numbers,
+        test_number_kept_across_batch,
+        test_placeholder_whole_cell,
+        test_status_words_never_kept,
+        test_status_first_and_line_break,
+        test_variants_replaced_or_refused,
+        test_survey_junk_not_refused,
+        test_review_findings,
+        test_acceptance_findings,
+        test_workbook,
+        test_pipeline,
+    ]
+    for test in tests:
+        try:
+            test()
+        except Exception as err:  # noqa: BLE001 — 修正前的版本沒有新介面，算失敗、繼續跑下一個
+            check(f"{test.__name__}:raised-{type(err).__name__}", False)
+    print()
+    print("ALL GREEN" if not FAILED else f"FAILED: {len(FAILED)}")
+    sys.exit(1 if FAILED else 0)
+AGENT_LAZYPACK_DEID_ASSETS_DEID_INSTALLER_APP_SCRIPTS_TESTS_TEST_TABLE_ROSTER_PY_D47CB233C3
 
 # deid/assets/deid-installer/app/scripts/tests/test_variants.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/deid/assets/deid-installer/app/scripts/tests/test_variants.py")"
