@@ -9,7 +9,7 @@
 - **12-21～22 互動（Claude，Mac mini，Arry 在場）**：12-21 排程剩下、不需要 Windows 或 PowerPoint 的問題與驗收另外找到的三個小問題都修完（細節在 `knowledge/upstream-sources.md`〈2026-12-21 上午〉〈2026-12-21 下午〉；`work_note_organization` 的 `font_check.py`、`rerender_build.py` 修正只在那個專案本機 commit）。deid 0.8.5（名冊）→ 0.8.6（表頭不在第一列）→ 0.8.7（表格讀取改進），每版都重嵌 LazyPack 49、重裝 `~/.deid`；第 9 項限制（以前整份拒絕的表現在輸出時，兩版都認不出的內容會跟著出現）減少但無法根除，剩下的在 deid_program `HANDOFF.md` 與 `100_Todo/backlog.md`〈表格讀取〉。
 - **Repo 與 LazyPack**：main，GitHub Public（12-13 起；12-13 改寫全部歷史，那之前文件裡的 SHA 都是舊的）。LazyPack 68 份序號文件，內嵌 `0 to change`、版本寫死 0、knowledge 內嵌 12 個一致、懶人包鏡像一致。全域技能 102 個（含必裝 `pdf`、`playwright`），Obsidian〈全域 Skills 同步〉技能表 100 列已對齊。
 - **Claude 模型**：12-23 起 Opus 5.5 全部換成 Opus 5.6，思考強度不變（互動 high、`claude -p` 與排程 xhigh；Arry 指示）。已改 core-rules〈跨環境與腳本執行一致性規範〉第 4 點、Mac mini 的 `~/.claude/settings.json`、5 個排程、`math-practice-kit` 0.7.6，以及 7 個專案 repo 的程式、測試與說明；MacBook Air 還沒改，見 Next action。CLI 2.1.352 用 5.6 時 stderr 會多一行 `unrecognized_model`，不影響結果。
-- **排程**（都在 Claude，每個排程自己設 Opus 5.6、effort xhigh，不吃互動預設）：週一 mathruffian、週三外部教材、週五 Engineering Methods、週六 06:00 技能自我檢查、週日 04:30 每週更新接 vendor／extra 上游核對。每次都深度核對、有變更就 commit 並推送；提案、未實跑與低度問題當輪做完，只有 `upstream-refresh/references/auto-execute.md` 第 4 節的留給 Arry。
+- **排程**（都在 Claude，每個排程自己設 Opus 5.6、effort xhigh，不吃互動預設）：週一 mathruffian、週三外部教材、週五 Engineering Methods、週六技能自我檢查、週日每週更新接 vendor／extra 上游核對，五個都在清晨 4:00～4:11 之間開始（12-23 查 App 實際設定）。每次都深度核對、有變更就 commit 並推送；提案、未實跑與低度問題當輪做完，只有 `upstream-refresh/references/auto-execute.md` 第 4 節的留給 Arry。
 - **收工流程**：`shutdown-sync` 有第 10a 步清理與第 10b 步接手其他 Agent 已完成的工作（12-13 起）。
 - **安全防線**：Claude 與 Codex 的第二層危險指令 hook 都管清空檔案、`git clean` 與改寫歷史，兩台都已信任（`GUARDRAILS_RESULT=ok`）；AntiGravity 用共用 hook `arry-guardrails`；deid 讀檔 hook 三個 Agent 都已註冊（含 Claude、AntiGravity 的 MCP）；機密掃描 `commit_secret_scan.py` 是共用 commit hook。
 - **Drive 上的 git**：`startup-sync/scripts/git_index_guard.py` 會處理停在 `.lock` 檔名的 git 檔與雲端硬碟副本（`X N`、`X (N)`，`FETCH_HEAD` 副本移到隔離區）。兩台不要同時在同一個 repo 跑 git（12-19 晚上同時提交，`.git` 三度出現副本；12-20 Air 10:11 跑 `git status` 留下的舊 index 晚兩個多小時才同步到 Mac mini，蓋掉 10:22 的修正，12:47 再用 `git read-tree HEAD` 重建）。
@@ -23,6 +23,8 @@
 
 ## Next action
 
+- **排程時間的說明要改（等 Arry 同意）**：`AGENTS.md`〈每週更新檢查〉寫週日 04:30、全域技能 `upstream-refresh/SKILL.md` 寫週六 6:00，App 實際是週日 04:08、週六 04:11。第一步：給 Arry 看這兩處的差異，同意後備份再改。
+- **「換模型」要不要做成一支腳本（等 Arry 決定）**：11-29、12-03、12-20、12-23 都手動改過一輪。要改的位置與驗法在 ad_hoc note `20261223-002556-換claude模型要改的地方與驗證思考強度.md`；同意後從那份清單做起。
 - **12-21 mathruffian 留給 Arry 的**：沒有要你提供或決定的。① 驗收查到一筆舊的出處字樣（`video-creation-automation` 的課堂操作卡寫了工作坊與學校名稱，12-21 前就已推上公開 repo）：本輪已改成「外部教材」並重嵌 LazyPack 30；git 歷史裡的舊版要清得改寫歷史，屬 A 級，排程不做，你若想清再自己決定。② 略過 4 項要真實環境才能驗的測試，已加進 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
 - **12-21 mathruffian 已自動決定**（要改請說，下一輪不重問）：
   - `math-classroom-kit` 上游 404：保留追蹤與 baseline，每週列 `error`、教材檢查照跑（另一個選項：移出追蹤清單）。`math-concept-page` 的 `sync`：一次刪超過 20 個且超過 5% 的檔要加 `--allow-deletions`（另一個選項：不設門檻）；沒有終端機時呼叫端自己設的 askpass 照用（另一個選項：一律關掉）；單步逾時 240 秒。
@@ -36,7 +38,7 @@
   - 影片：MiniMax 送出結果不明改用結束碼 7（還在跑維持 5），送出前先記 `submitting`；本機 h3local 失敗留下的片也改名 `clip.failed-…`。
   - 數學 sync：拿掉第一版的「同程序群組孤兒清理」（會誤殺不相干程序；另一個選項：保留但只限看過的程序）；`--state` 指定別的登錄表時也照樣守預設登錄表的副本。
   - `work_note_organization` 的字型檢查：`ALLOW_EA_MISMATCH=1` 只放行已報出不一致的簡報，完全沒寫字型、佈景主題又空白的中文簡報照舊 FAIL；`rerender_build.py` 預設照轉並把換字的檔列進報告（另一個選項：遇到就停，加 `--stop-on-ea-mismatch`）。
-- **12-20 週日每週更新要 Arry 本人的**：① ~~`nlm login --check`~~ 08:20 已跑，登入有效、讀得到 5 本筆記本，鑰匙圈這關已過，不用重登。② Edge-TTS 男聲 `zh-TW-YunJheNeural` 從 12-19 起每次都被微軟端斷線（女聲正常），男聲回覆會落到 Apple 神經語音或 `say`；這輪不動路由，下週仍失敗就請你回一句「男聲改用 X」或「維持」。③ 略過 2 項要真實素材才能驗的測試，已加進 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
+- **12-20 週日每週更新要 Arry 本人的**：① Edge-TTS 男聲 `zh-TW-YunJheNeural` 從 12-19 起每次都被微軟端斷線（女聲正常），男聲回覆會落到 Apple 神經語音或 `say`；這輪不動路由，下週仍失敗就請你回一句「男聲改用 X」或「維持」。② 略過 2 項要真實素材才能驗的測試，已加進 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
 - **12-20 已自動決定**（要改請說，下一輪不重問）：
   - 收 HyperFrames 社群技能 `agent-wrapped` 成全域技能（另一個選項：不收，只列在 `video-tool-evaluation`）；不加必評 route（加了舊評估檔會過不了）。
   - agent-wrapped：點名哪個 App 或原版外觀就算〈個人風格優先序〉第 ① 順位、沒點名先問（另一個選項：在 core-rules 的「不適用」清單加 agent-wrapped，要你同意）；主題沒有的中文字型照第 ② 順位用個人風格檔的內文字型；在專案裡做時成品放 `100_Todo/projects/`，不在專案才放 `~/Movies/Agent-Wrapped/`（另一個選項：一律放 Movies）；`sdk-` 開頭的對話與非 human 訊息不算提示；Codex 資料庫沒開著時用 `immutable=1`、只剩 `-wal` 時 256 MB 以下先複製到暫存讀（另一個選項：一律就地讀，會留邊檔）；`--source` 指到 `~/.claude` 時請改指 `projects`，不自動往下讀。
@@ -102,4 +104,4 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
-- 2026-12-22 06:10，Claude Code（Opus 5.5），device=Mac-mini；收工：deid 0.8.7 發布後 `verify_project.sh` 22 OK、1682 PASS、0 FAIL、1 SKIP（OCR），`test_table_header_row` 64 PASS（裝好的 `~/.deid` 也是）；LazyPack 49 IDENTICAL=81、`63 identical, 0 to change`、版本寫死 0；deid_program `ba76b8e`、本 repo `c4ff8f3` 都 `PUSHED ok`。
+- 2026-12-23 00:28，Claude Code（Opus 5.6），device=Mac-mini；Opus 5.5 換 5.6：`claude -p` 不指定模型時實際用 `claude-opus-5-6`，本機假伺服器讀到 effort 是 `xhigh`（指定）與 `high`（設定檔）；7 個專案的測試或檢查都通過；LazyPack `63 identical, 0 to change`、knowledge 內嵌 12 個一致、版本寫死 0；8 個 repo 都 `PUSHED ok`（本 repo `155156b`）。
