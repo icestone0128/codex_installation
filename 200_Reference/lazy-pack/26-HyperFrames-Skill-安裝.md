@@ -1355,6 +1355,8 @@ from `runtimes.md`.
   〈Keep it editable〉 gains a 本機 bullet on unique ids (a duplicate is not reported by
   `lint` or `check`); `references/remove-background.md` gains a 本機 section: cartoons are
   keyed by colour instead, and background left above a real person's head is cleared.
+- 2026-12-23：`references/types/vertical.md`〈The platform's own UI〉後加一段本機說明：`--safe-zone reels` 不含右側按鈕欄、
+  `outside_safe_zone` 只是警告（CLI 0.10.52 實測），只發 Reels 時用預設範圍驗並讀 JSON 判斷。
 - 2026-12-14 晚上（使用者指示修完當天所有問題）：`references/format.md`〈Adding media〉加一段本機說明：場景檔裡
   `data-start` 大於 0 的 `<video>`／`<audio>` 會被 lint 報 `nested_media_start_basis_ambiguous`，加
   `data-hf-media-start-basis="local"` 講明是場景內時間（`"global"` 只給舊專案寫的整支影片時間）。兩個名稱先在
@@ -56663,6 +56665,8 @@ Made at 1080×1920 when the request or the platform says vertical; a landscape f
 
 The app draws over the frame. On 1080×1920 every word and the product stay inside the area TikTok, Instagram Reels and YouTube Shorts all leave clear, the one `npx hyperframes check` warns about (`outside_safe_zone`): from 288 to 1248 px down and 120 to 888 px across, narrowing to 780 px below 840 px where TikTok's action rail widens. Outside it (status and search bar above, caption, handle and buttons below, the action rail on the right) only texture or decoration. Ads and some apps reserve more at the bottom; for a clip made for one platform, `--safe-zone tiktok`, `reels` or `shorts` checks only that one. Burned-in captions sit at the bottom of the band (`../captions.md`).
 
+本機：`--safe-zone reels` 的範圍沒有右側按鈕欄（2026-12-23 用 CLI 0.10.52 實測，壓在按鈕上的字不會報），單用 `shorts` 又會漏掉左緣（48 px，Reels 是 65 px）。只發 Reels 時不加 `--safe-zone`，用預設範圍驗；字放不進預設範圍時，再用 `video-creation-automation/scripts/overlay_check.py --hf-check check.json --zone reels` 讀同一份 `check --json`。`outside_safe_zone` 只是警告，`check` 照樣以 0 結束，要讀 JSON 確認沒有這一項才算過（用那支 `--hf-check` 讀時，只在一格出現的多半是進出場，會列成 WARN）；一定要加 `--samples <片長秒數×4，整數>`，預設整支只看 9 格左右，短字幕會漏掉（`--strict` 會連不相干的警告一起擋）。
+
 ## The first second
 
 - Frame 0 is the thumbnail and the hook: a face, the result, or one bold line already on screen. Never black, never a logo.
@@ -61092,12 +61096,18 @@ test("the installed CLI still knows the names the docs use", (t) => {
       assert.ok(source.includes(name), `CLI ${cli.version} still has ${name}`);
     }
   }
-  // cloud.md's 本機 note says the direct-upload limit is 2 GiB, not upstream's 200 MB
+  // cloud.md's 本機 note names the direct-upload limit per CLI version (upstream's text still says 200 MB)
   const limit = /DIRECT_UPLOAD_LIMIT_BYTES\s*=\s*([^;,\n]+)/.exec(source)?.[1]?.trim();
   if (limit !== undefined) {
-    const power = /^(\d+)\s*\*\*\s*(\d+)$/.exec(limit);
-    const bytes = power ? Number(power[1]) ** Number(power[2]) : /^\d+$/.test(limit) ? Number(limit) : NaN;
-    assert.equal(bytes, 2 ** 31, `CLI limit is ${limit}`);
+    // only products and powers of plain integers, e.g. `2 ** 31`, `3 * 2 ** 30`, `2 * 1024 * 1024 * 1024`
+    const bytes = limit
+      .split(/(?<!\*)\*(?!\*)/)
+      .map((part) => part.split("**").map((n) => (/^\s*\d+\s*$/.test(n) ? Number(n) : NaN)).reduceRight((exp, base) => base ** exp))
+      .reduce((a, b) => a * b, 1);
+    const gib = bytes / 2 ** 30;
+    assert.ok(Number.isInteger(gib), `CLI ${cli.version} limit is ${limit}`);
+    const cloud = read("../../hyperframes-cli/references/cloud.md");
+    assert.ok(cloud.includes(`是 ${gib} GiB`), `cloud.md names the ${gib} GiB limit of CLI ${cli.version}`);
   }
 });
 AGENT_LAZYPACK_HYPERFRAMES_SCRIPTS_LOCAL_ADAPTATIONS_TEST_MJS_6DD6C9ECA6
@@ -64528,7 +64538,7 @@ release the launcher resolved on 2026-12-20.
   〈本機設定〉says the consent question is not a video step and `--allow` is never passed on your own;
   `SKILL.md`〈The loop〉step 5 says what the outside-files stderr line means after a render.
   `references/cloud.md` gains a 本機 paragraph: the limit is the dry run's `upload_limit_bytes`, 2 GiB
-  since upstream `dadf751cd` (2026-12-17), while upstream's skill text still says 200 MB; `size_basis`
+  since upstream `dadf751cd` (2026-12-17) and 3 GiB in CLI 0.10.63 (read 2026-12-23), while upstream's skill text still says 200 MB; `size_basis`
   can also be `partial_zip`; the other `archive` fields. Both the CLI source and a `--dry-run --json`
   run that day agree. `references/init-and-scaffold.md`: the generated `AGENTS.md` now lists
   `/agent-wrapped` too, and the short local replacement points Wrapped films to the shared skill.
@@ -64765,7 +64775,7 @@ npx hyperframes cloud render <project> --dry-run --json
 
 The result reports `size_bytes` with `size_basis` (`zip`: the zip's measured size; `projected_zip`: an estimate, since media would move to HeyGen assets; `staged_media`: the large files on disk alone pass the limit, so no zip was built), `file_count`, the 200 MB limit, and the ten largest included files.
 
-本機（2026-12-20 讀 CLI 原始碼並跑 `--dry-run --json`）：上限以 dry-run 回報的 `upload_limit_bytes` 為準。上游 `dadf751cd`（2026-12-17）起直接上傳上限是 2 GiB（`2147483648`），上面兩處「200 MB」是上游技能還沒改的舊值。`size_basis` 另有 `partial_zip`（壓到上限就停下，數字只是下限）。結果在 `archive` 底下，也列 `exceeds_upload_limit`、`offloaded_media`、`swapped_fonts`、`left_out`、`outside_files`。dry-run 本身不登入、不上傳；真的上傳仍照本檔開頭的同意規則。
+本機（2026-12-20 讀 CLI 原始碼並跑 `--dry-run --json`）：上限以 dry-run 回報的 `upload_limit_bytes` 為準。這個上限每版會變：CLI 0.10.52 是 2 GiB，0.10.63 起是 3 GiB（12-23 讀原始碼）；上面兩處「200 MB」是上游技能還沒改的舊值。`size_basis` 另有 `partial_zip`（壓到上限就停下，數字只是下限）。結果在 `archive` 底下，也列 `exceeds_upload_limit`、`offloaded_media`、`swapped_fonts`、`left_out`、`outside_files`。dry-run 本身不登入、不上傳；真的上傳仍照本檔開頭的同意規則。
 
 When a cloud upload reports a size-limit error, agents must use this workflow:
 

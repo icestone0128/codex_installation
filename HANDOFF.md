@@ -2,11 +2,12 @@
 
 ## Current state
 
-快照（2026-12-22 收工改寫；各次經過在 Obsidian 駕駛艙與 `knowledge/upstream-sources.md`，舊版本文在 git）。
+快照（2026-12-22 收工改寫，12-23 外部教材排程補一則；各次經過在 Obsidian 駕駛艙與 `knowledge/upstream-sources.md`，舊版本文在 git）。
 
 - **最近一輪（12-20 週日，Claude 排程，Mac mini）**：每週更新 `--apply` 失敗 0、警告 3（Edge 男聲、nlm 鑰匙圈〔08:20 已跑 `nlm login --check`，有效〕、HyperFrames 技能上游新版〔已整合〕）；跨大版本 6 項都沒影響本機。新收全域技能 `agent-wrapped`（LazyPack 26）；HyperFrames 四技能照上游整合（baseline `7733ec5`）；`code-animation-video` 0.10.8、`doc-to-md` 1.10.4（`~/.codex/doc-to-md/` 已重新部署）、`speak-human-tw`、`video-creation-automation`、`weekly-update-check` 0.6.3、LazyPack 07／08 與版本檢查器。
 - **12-21 週一 mathruffian（Claude 排程，Mac mini）**：53 個上游沒變；`mathruffian-dot/math-classroom-kit` 回 404，本機副本與 straight-a 的雲端共用副本停在 `0323847`、照舊可查，兩份可能是僅存的，不要刪（watch 檔、`knowledge/REPOS.md` 已註記）。深度核對 8 個單位、改了 11 個技能（數學教材查詢、上游排程、SOIL 簡報四個、圖像簡報兩個、影片三個），每組經四輪全新審查與一次全新驗收；細節在 `knowledge/upstream-sources.md`〈2026-12-21〉。
 - **12-21～22 互動（Claude，Mac mini，Arry 在場）**：12-21 排程剩下、不需要 Windows 或 PowerPoint 的問題與驗收另外找到的三個小問題都修完（細節在 `knowledge/upstream-sources.md`〈2026-12-21 上午〉〈2026-12-21 下午〉；`work_note_organization` 的 `font_check.py`、`rerender_build.py` 修正只在那個專案本機 commit）。deid 0.8.5（名冊）→ 0.8.6（表頭不在第一列）→ 0.8.7（表格讀取改進），每版都重嵌 LazyPack 49、重裝 `~/.deid`；第 9 項限制（以前整份拒絕的表現在輸出時，兩版都認不出的內容會跟著出現）減少但無法根除，剩下的在 deid_program `HANDOFF.md` 與 `100_Todo/backlog.md`〈表格讀取〉。
+- **12-23 週三外部教材（Claude 排程，Mac mini）**：上游把舊的剪輯技能換成一套新的，另加字幕技能；只取想法、程式自己寫。`code-animation-video` 0.11.0 的 `check_render.py` 會擋下畫面或聲音提早停、缺畫格、閃白閃黑、整支沒聲音，兩個影片技能交片前都要過；`video-processing-automation` 1.3.4 修正配樂剪掉片尾、剪段字幕漂移、斷句早切一個字，字幕驗證會比對文字；`video-creation-automation` 新增多支生活片段路線、真人片人名確認關卡；`agent-weekly-review` 0.4.0 會列出沒照週期跑的排程（這台 16 個都正常）。細節在 `knowledge/upstream-sources.md`〈2026-12-23〉。上游預告 12-24 後再出正式版，下週多半又有大改。
 - **Repo 與 LazyPack**：main，GitHub Public（12-13 起；12-13 改寫全部歷史，那之前文件裡的 SHA 都是舊的）。LazyPack 68 份序號文件，內嵌 `0 to change`、版本寫死 0、knowledge 內嵌 12 個一致、懶人包鏡像一致。全域技能 102 個（含必裝 `pdf`、`playwright`），Obsidian〈全域 Skills 同步〉技能表 100 列已對齊。
 - **Claude 模型**：12-23 起 Opus 5.5 全部換成 Opus 5.6，思考強度不變（互動 high、`claude -p` 與排程 xhigh；Arry 指示）。已改 core-rules〈跨環境與腳本執行一致性規範〉第 4 點、Mac mini 的 `~/.claude/settings.json`、5 個排程、`math-practice-kit` 0.7.6，以及 7 個專案 repo 的程式、測試與說明；MacBook Air 還沒改，見 Next action。CLI 2.1.352 用 5.6 時 stderr 會多一行 `unrecognized_model`，不影響結果。
 - **排程**（都在 Claude，每個排程自己設 Opus 5.6、effort xhigh，不吃互動預設）：週一 mathruffian、週三外部教材、週五 Engineering Methods、週六技能自我檢查、週日每週更新接 vendor／extra 上游核對，五個都在清晨 4:00～4:11 之間開始（12-23 查 App 實際設定）。每次都深度核對、有變更就 commit 並推送；提案、未實跑與低度問題當輪做完，只有 `upstream-refresh/references/auto-execute.md` 第 4 節的留給 Arry。
@@ -23,6 +24,16 @@
 
 ## Next action
 
+- **12-23 外部教材下輪接著做**（週三排程）：
+  - `video-creation-automation/scripts/overlay_check.py` 量「自己會播放的疊層頁」三次複驗都還會漏量，已降級成輔助工具、關卡退回抽格看。第一步：改成直接量截好的 PNG 序列（看有字的像素落在哪裡），不再從網頁推算。
+  - 聽寫雜訊的標記（罐頭句、同字連續重複）還沒和 `audio-to-md` 共用。第一步：看 `review_subtitle_terms.py` 的判斷能不能直接呼叫。
+- **12-23 外部教材留給 Arry 的**：① OpenUsage 裡 Claude 的用量從 12-22 21:21 起沒更新（Codex 正常），請打開 App 看是不是要重新登入。② AntiGravity App 的手機遠端設定目前是開的；不是你要的就到 Settings → System → Environments 關掉。
+- **12-23 外部教材已自動決定**（要改請說，下一輪不重問）：
+  - 成片量測：畫面和聲音差超過 0.5 秒、缺畫格 0.5 秒以上、不到 0.09 秒的全黑全白都擋；轉場旁的閃白、來源本來就缺的只警告（另一個選項：一律擋）。`explainer_build.py` 沒寫 `reads` 只警告（另一個選項：擋下，舊專案會不能重跑）。
+  - 字幕：連續 3 段更像隔壁段、或一成以上改到認不出來就擋；真人校稿 183 份裡會誤擋 3 份，用 `--no-text-check` 放行（另一個選項：只警告）。Groq 逐字時間重疊 1 秒內自動夾齊，超過才擋（另一個選項：一律擋，Groq 全部過不了）。確認表重跑時內容不同就改名保留舊檔（另一個選項：停下來問）。
+  - 混音：配樂預設淡出 1 秒；人聲比畫面長時保留到講完、只警告；響度目標不在 −70 到 −5 就停。長片沒有配樂也先調到 −14 LUFS 再往下做。
+  - 影片製作：臉高超過畫面三分之一不再推近（暫定值）；安全區沿用三平台交集，不採上游較寬的數字；風格 B、C 的配樂差距取原本範圍內的 21、23 dB。
+  - 外掛與遠端：AntiGravity 的常駐遠端與外掛匯入，Agent 一律不代開、不代裝。
 - **排程時間的說明要改（等 Arry 同意）**：`AGENTS.md`〈每週更新檢查〉寫週日 04:30、全域技能 `upstream-refresh/SKILL.md` 寫週六 6:00，App 實際是週日 04:08、週六 04:11。第一步：給 Arry 看這兩處的差異，同意後備份再改。
 - **「換模型」要不要做成一支腳本（等 Arry 決定）**：11-29、12-03、12-20、12-23 都手動改過一輪。要改的位置與驗法在 ad_hoc note `20261223-002556-換claude模型要改的地方與驗證思考強度.md`；同意後從那份清單做起。
 - **12-21 mathruffian 留給 Arry 的**：沒有要你提供或決定的。① 驗收查到一筆舊的出處字樣（`video-creation-automation` 的課堂操作卡寫了工作坊與學校名稱，12-21 前就已推上公開 repo）：本輪已改成「外部教材」並重嵌 LazyPack 30；git 歷史裡的舊版要清得改寫歷史，屬 A 級，排程不做，你若想清再自己決定。② 略過 4 項要真實環境才能驗的測試，已加進 `100_Todo/backlog.md`〈略過的測試驗證（12-18）〉。
@@ -104,4 +115,5 @@ Colab 免費單元一直是 0，相關測試 12-18 起略過（見 `100_Todo/bac
 
 ## Last verified
 
+- 2026-12-23 週三外部教材排程，Claude Code（Opus 5.6），device=Mac-mini：測試 `video-processing-automation` 629、`video-creation-automation` 79、`code-animation-video` 410、`agent-weekly-review` 73、`cross-device-sync` 258、`upstream-refresh` 91 全過；LazyPack `63 identical, 0 to change`、knowledge 內嵌 12 個一致、版本寫死 0；技能衛生掃描 102 個 0 error。
 - 2026-12-23 00:28，Claude Code（Opus 5.6），device=Mac-mini；Opus 5.5 換 5.6：`claude -p` 不指定模型時實際用 `claude-opus-5-6`，本機假伺服器讀到 effort 是 `xhigh`（指定）與 `high`（設定檔）；7 個專案的測試或檢查都通過；LazyPack `63 identical, 0 to change`、knowledge 內嵌 12 個一致、版本寫死 0；8 個 repo 都 `PUSHED ok`（本 repo `155156b`）。

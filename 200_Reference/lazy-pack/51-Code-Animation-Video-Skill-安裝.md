@@ -1154,8 +1154,8 @@ name: code-animation-video
 description: "觸發：做解說動畫、科普或原理動畫、歌詞 MV、祝福動畫；程式畫面配旁白字幕與三色主題，渲染 MP4 並自我審查。"
 metadata:
   short-description: "用程式畫面做旁白解說動畫或歌詞 MV，渲染 MP4 並自我審查"
-  version: "0.10.14"
-  last-updated: "2026-12-21"
+  version: "0.11.0"
+  last-updated: "2026-12-23"
 ---
 
 # 程式動畫影片
@@ -1193,7 +1193,7 @@ metadata:
 - 想逐關審核腳本與設計、以圖庫素材或實拍為主的影片：用 `video-creation-automation`。
 - 整支片都是 AI 生成的寫實畫面（人物演戲、短劇）：用 `local-ai-short-film`。這裡的 AI 影片只當解說片的 2–4 段素材。
 - 只要分鏡或企劃、不要成片：用 `video-spec-builder`。
-- 要直式 9:16：只有使用者明確指定才做，不自動裁切或改構圖。
+- 要直式 9:16：只有使用者明確指定才做，不自動裁切或改構圖；成品用 `check_render.py --portrait` 量。
 
 ## 需要的輸入
 
@@ -1234,7 +1234,7 @@ metadata:
 指令、檔案格式與每一步的關卡都在 [references/explainer-workflow.md](references/explainer-workflow.md)；HyperFrames 本身的規則與手藝以共用 `hyperframes` skill 的 references 為準（解說片 `types/explainer.md`、故事 `story.md`、分鏡格式 `storyboard-format.md`、動作 `motion.md`、字幕 `captions.md`、審查 `review.md`）。
 
 2. **建專案**：`explainer_build.py new "$V/project"` 開專案，寫 `BRIEF.md`（原文放 Source，三條故事線選一條）。`explainer_build.py preset --name <名稱>` 從共用 `hyperframes` skill 複製一個線稿清楚的 preset（例如 `cobalt-grid`）成 `frame.md` 與字幕皮膚，接上 `assets/explainer/frame-override.zh-TW.md` 覆寫 preset 和本 skill 衝突的規則。`fetch_fonts.py` 把字型放進 `assets/fonts/`（印出的 SHA-256 抄進 `ASSETS.md`），從 `assets/explainer/theme.example.json` 起手寫 `theme.json`；它要在建字幕之前寫好。
-3. **分鏡與旁白稿**：寫 `STORYBOARD.md`（`Video direction` 照 `spec.md` 寫成數字）與 `SCRIPT.md`（一格一句）。旁白照「子句」切，每個逗號就是一個畫面揭示點；數字在旁白寫成國字，畫面上照常寫阿拉伯數字。會在多格出現的主角先畫成一個共用 SVG（`assets/explainer/shared-asset.example.svg`）。
+3. **分鏡與旁白稿**：寫 `STORYBOARD.md`（`Video direction` 照 `spec.md` 寫成數字）與 `SCRIPT.md`（一格一句）；每格先寫 `reads`（觀眾要依序看懂什麼），再想畫面。旁白照「子句」切，每個逗號就是一個畫面揭示點；數字在旁白寫成國字，畫面上照常寫阿拉伯數字。會在多格出現的主角先畫成一個共用 SVG（`assets/explainer/shared-asset.example.svg`）。
 4. **旁白**：`narrate_lines.py` 逐句產生 `assets/voice/raw/NN.wav`，先產前兩句。協作模式請使用者試聽，口音與情緒由人耳決定；自主模式繼續做，交付說明寫「旁白未經人耳試聽」（上游一律先請人試聽前兩句；Arry 2026-11-28 確認維持）。全片只用一個引擎，腳本看到混用或落到 macOS 本機聲音會警告。`voice_meta.py` 去頭尾靜音、用原稿子句加停頓偵測對時間（字幕不用聽寫），`voice_check.py` 轉錄一次比對原稿、標出可能漏字或念錯數字名字的句子，再跑 `explainer_build.py sync-durations`。
 5. **鏡頭**：`shots.json` 寫「第幾個子句 → 畫面出現什麼」與每格的 `device`（`types/explainer.md` 的解釋裝置）、`motion`，`apply_shots.py` 換算成秒數寫回 `STORYBOARD.md`。先用 `hf catalog --query` 找現成元件。地形、分子、天體、立體圖形這類 2D 講不清楚的內容，直接排成 three.js 格（`note` 寫 `3D`），不用先問；派工前先把 `three.min.js` 放進專案。
 6. **逐格製作**：`explainer_build.py packets` 產生每格的工作包，填好 `_dispatch_context.md`（從 `assets/explainer/dispatch_context.md` 複製；它是 worker 唯一的工作契約）。每格只讀自己的工作包，只寫自己的 `compositions/frames/NN-*.html`，做完用 `preview_frames.py --frame <id>` 看自己套色後的畫面才交；相鄰格要接同一個畫面時，先做完的那格把精確幾何轉給下一格。做完跑 `unify_frames.py`。
@@ -1245,7 +1245,7 @@ metadata:
 
 完整細節在 [references/production-workflow.md](references/production-workflow.md)，歌詞 MV 另讀 [references/music-video-mode.md](references/music-video-mode.md)。
 
-2. **核心訊息與逐鏡表**：`planning/SCRIPT.md` 寫一句核心訊息，`planning/SHOTS.md` 每一鏡都寫「正在發生的動作」和「怎麼帶到下一鏡」。不准有只換靜態圖的鏡頭。
+2. **核心訊息與逐鏡表**：`planning/SCRIPT.md` 寫一句核心訊息，`planning/SHOTS.md` 每一鏡都寫「觀眾要懂」「正在發生的動作」和「怎麼帶到下一鏡」。不准有只換靜態圖的鏡頭。
 3. **聲音先行**：有歌或旁白錄音時，`audio_probe.py` 量長度，片長就是音檔長度；要對拍時看它估的強拍（每小節第一拍）與 drop（能量突然拉高並維持的那一小節），大轉場放在 drop；歌詞用 `lyrics_timeline.py` 建逐句時間表，聽寫跑主要結果（共用正式路線）加本機整首第二意見（`stt_words.py`），只取時間、字永遠用原稿。沒有音訊時配樂 MiniMax Music 3 優先（Apple Silicon Mac 用 `media-asset-kit` 的 `media_kit.py score`，NVIDIA 電腦用 `local-ai-short-film` 上游 runtime），不能用時才用 `synth_score.py` 生成原創配樂（2026-11-26 決定）；使用者要現成、不是生成的曲子時改用 `media_kit.py music` 從 Openverse 找 CC0／CC BY 曲（`asset-music-library`，下載前先問），做法見 production-workflow.md〈沒有任何音訊〉。不改原曲速度、音高與演唱。
 4. **做動畫**：複製 `assets/starter/` 成 `project/`，所有動作、鏡頭、Canvas、字幕掛在同一條 seek 驅動的時間軸上。字幕只從 `timeline.js` 產生，指定文字逐字照抄 `BRIEF.md`。
 5. **試片**：`make_pilot.py` 算 10–15 秒試片（有歌詞時延到第一句之後），跑 `check_render.py`，逐張看抽查畫面。
@@ -1270,7 +1270,7 @@ metadata:
 ## 驗收標準
 
 - `planning/TOOL_EVALUATION.md` 通過 `video-tool-evaluation` 的 validator。
-- 全片 `check_render.py` 結果是 `PASS`：尺寸、fps、編碼、音軌正確，沒有 1 秒以上的黑畫面；B 模式長度與原音檔一致、聲音沒被截斷；A 模式響度在目標 ±1 LU 內、true peak ≤ −1 dBFS，或在交付說明寫明理由。「畫面靜止」「近乎空白」警告都已修掉或寫明理由。
+- 全片 `check_render.py` 結果是 `PASS`：尺寸、fps、編碼、音軌正確，整支能解碼，畫面和聲音一起結束，沒有 1 秒以上的黑畫面或一閃而過的黑白格；B 模式的畫面與聲音都不比原音檔短；A 模式響度在目標 ±1 LU 內、true peak ≤ −1 dBFS，或在交付說明寫明理由。「畫面靜止」「近乎空白」警告都已修掉或寫明理由。
 - 最後一版的 contact sheet 每一張都親眼看過：A 是每個子句落定的畫面，B 是開頭、中段、每個轉場、每段副歌與結尾。指定文字逐字正確，沒有簡體、缺字或豆腐字。
 - A：每個數字在畫面上標了宣稱或估算；照片的作者與授權、AI 生成的標示都在畫面上；字型只有一種且已瘦身。
 - 有數學（兩種模式都算）：最後一版的 `math_check.py verify` 是 `RESULT PASS`，`DELIVERY.md` 的「已渲染並檢查」抄了它的最後一行。
@@ -1289,9 +1289,9 @@ metadata:
 
 ## 檔案
 
-- 共用：`hf_cli.py`（文件裡的 `hf`：HyperFrames CLI 經共用 launcher，擋掉會上傳或改 skills 的指令）、`check_render.py`（成品量測與抽查畫面，`--loudness` 量響度；有音軌時畫 `waveform.png`，`--transitions`／`--beats` 的時間畫成橘線，看音效是否踩點）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）、`sfx_synth.py`（離線合成點擊、彈出、whoosh、漸強與撞擊音效，單一音效或 JSON cue sheet，引擎在 `scripts/sfx_engine/`）、`math_check.py`（必過的數學檢查紀錄：`init`、`stamp`、`verify`）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）、`sfx_timing.py`（音效離下一個子句夠不夠遠、蓋到旁白時有沒有壓低）、`subset_fonts.py --check`（列出字型沒有的字）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
+- 共用：`hf_cli.py`（文件裡的 `hf`：HyperFrames CLI 經共用 launcher，擋掉會上傳或改 skills 的指令）、`check_render.py`（成品量測與抽查畫面，擋哪些錯見 review-loop.md；剪接或燒字幕的片用 `--source <來源檔>`、直式用 `--portrait`；`--loudness` 量響度；有音軌時畫 `waveform.png`，`--transitions`／`--beats` 的時間畫成橘線，看音效是否踩點）、`preview_frames.py`（不渲染、不上傳，抓任意時間點；`--frame` 在組裝前單獨看一格）、`sheet.py`（contact sheet）、`hw_check.py`（依硬體給建議）、`sfx_synth.py`（離線合成點擊、彈出、whoosh、漸強與撞擊音效，單一音效或 JSON cue sheet，引擎在 `scripts/sfx_engine/`）、`math_check.py`（必過的數學檢查紀錄：`init`、`stamp`、`verify`）；A 模式另有 `review_times.py`（每個子句結束前 0.15 秒的截圖時間）、`sfx_timing.py`（音效離下一個子句夠不夠遠、蓋到旁白時有沒有壓低）、`subset_fonts.py --check`（列出字型沒有的字）與 `h3_runner.py`（ComfyUI 的 H3 參考 runner）。
 - A 模式：`explainer_build.py`（開專案、preset、長度同步、工作包、字幕、組裝、轉場；`build` 一次跑完組裝鏈）、`fetch_fonts.py`、`narrate_lines.py`、`voice_meta.py`、`voice_check.py`（轉錄比對原稿的念錯初篩）、`fix_voice.py`、`apply_shots.py`、`unify_frames.py`、`theme.py`、`subset_fonts.py`、`meta_srt.py`；舊專案才用的 `patch_captions.py`，以及已退役、執行只會印出新路線的 `hf_official.py`；媒體層 `find_images.py`、`codex_images.py`、`treat_images.py`、`place_media.py`、`ai_video.py`。範本在 `assets/explainer/`（派工說明 `dispatch_context.md`、preset 覆寫 `frame-override.zh-TW.md`、`theme.json`、鏡頭、媒體、共用 SVG、3D 格 `three_scene.example.html`、數學元件庫 `math-kit.js` 與數學格 `math_frame.example.html`）。
-- B 模式：`audio_probe.py`（長度、靜音、能量段、拍點，以及強拍與 drop；`--print-beats` 直接產出 `--beats` 用的時間）、`lyrics_timeline.py`、`stt_words.py`、`synth_score.py`、`make_pilot.py`；起始專案 `assets/starter/`。
+- B 模式：`audio_probe.py`（長度、靜音、能量段、拍點，以及強拍與 drop；`--print-beats` 直接產出 `--beats` 用的時間）、`lyrics_timeline.py`（歌詞或講稿對時間，字永遠用原稿）、`stt_words.py`、`synth_score.py`、`make_pilot.py`；起始專案 `assets/starter/`。
 - `references/`：兩種模式的流程、品味規則、審查循環、媒體層、旁白、硬體、踩坑紀錄、填空範本，以及第三方授權 [references/third-party-licenses.md](references/third-party-licenses.md)。
 - `references/local-examples/`：只在作者的 skills 主版本裡，不隨 LazyPack 發布。想看一支完整的 B 模式片實際怎麼做時，先讀它的 `INDEX.md`；資料夾不存在就略過。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_SKILL_MD_0E95F5A366
@@ -4052,6 +4052,11 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/explainer-lessons.md
 97. **最終審查（同日）**：①收下手改版之後 `prompt --force` 不重寫；現在 `--force` 永遠優先。②沒有 `prompt.meta.json` 的舊專案，不加 `--only` 的 `--keep-edits` 會把過期提示詞也收下；現在沒有紀錄的檔要點名才收，否則列出差異。③照片 `src` 在專案外或經過 symlink 的資料夾時署名檢查被略過；改回連寫法也比對、路徑段裡出現 `assets/images/web` 就要署名。另外切換時間改回照 spec 的秒數查、讀不到報價算估價失敗、缺片時也先把舊的 `check-*.png` 移走，`sheet.py` 失敗照它自己的原因說。
 98. **剩餘項目補完（同日，Arry 指示：不需要 Windows 或 PowerPoint 的都修）**：①雲端 spec 長於 15 秒原本靜靜截成 15 秒，現在和短於 4 秒一樣擋下，請你拆成兩個 spec；本機 runner 只警告。②`--yes` 原本不管估價後 spec 有沒有改，現在估價寫 `estimate.json`（秒數、報價、提示詞雜湊），`--yes` 重新估一次、三項全同才送，送出就用掉那份估價。③自己的 runner 以非 0 結束卻留下 `clip.mp4`，原本當成功；現在改名 `clip.failed-<時間>.mp4` 留著、算失敗（`h3local` 同）。④片子和提示詞脫鉤：成功時寫 `clip.meta.json`，提示詞變了 `run`、`check` 會警告，`run --force-clip` 只重做那幾段。⑤`place_media.py` 卡片的 `at` 超過格長原本照放（永遠看不到），現在停下，背景只警告。⑥影片長度原本量整個檔，聲音比畫面長的片會漏掉「畫面停住」的警告，現在量第一條影像軌。⑦`minimax_h3.py` 送出時逾時或斷線原本直接噴錯、沒有紀錄，`run` 可能再送一次（再扣一次款）；現在記 `submit-unknown`、回 5，`run --yes` 與 `ai_video.py` 都不再自動重送，要人先查任務清單。⑧`references/local-examples/` 4 個 JSON 裡的家目錄路徑換成 `{{DRIVE}}`。
 99. **第五次獨立審查（同日）**：①`minimax_h3.py` 送出時回 HTTP 408／5xx 原本當成確定失敗、沒有標記，可能重複付費；現在和逾時一樣記 `submit-unknown`。②回 2xx 卻不是 JSON 或沒有 task_id 也算結果不明。③「結果不明」改成反過來判斷：只有連線被拒、網域查不到、憑證驗證失敗算確定沒送出，其他網路錯誤（含 TLS）都算不明。④`status --download` 只在片子取回或任務失敗、取消時清標記；`run`／`regen --yes` 遇到已送出卻還沒取回的任務也拒送。⑤`--yes` 時 `minimax_h3.py` 在送出前就停下，`estimate.json` 與移走的舊片放回原位。⑥送出前先記 `submitting`（中途被砍也留下標記），結果不明改用結束碼 7，5 只表示任務還在跑；`clip.meta.json` 的雜湊在生成前算好；`--force-clip` 連 `h3_meta.json` 一起移走。
+
+## 排程深度核對（2026-12-23，對外部教材）
+
+100. **`check_render.py` 對壞片報 PASS**：它拿整個檔的長度當畫面長度、不看解碼錯誤、每秒只看 5 格，所以畫面 10 秒聲音 18 秒、檔案中段壞掉、閃一格全白、整支沒聲音都通過；超過畫面結尾的抽查畫面沒產生也不提。現在都會 `FAIL`（規則見 [review-loop.md](review-loop.md)〈量測〉）。閃屏門檻用 3,517 段合成片測過（各種轉場、密集動畫、快速剪接，以及白底、紙色、黑底頁面互切），只有一鏡不到 0.09 秒的全黑、全白畫面會被擋；切到白底或黑底頁面而字晚一兩格出現的只警告。8 支真實成片都通過。
+101. **`lyrics_timeline.py` 沒有測試、提早秒數寫死**：補上講稿對時間的測試與 `align --lead`；不給 `--lead` 的結果和舊版逐位元相同（12 份隨機時間表比對）。
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_REFERENCES_EXPLAINER_LESSONS_MD_68619CAD57
 
 # code-animation-video/references/explainer-workflow.md
@@ -4188,7 +4193,7 @@ python3 "$SKILL/explainer_build.py" preset --project "$P" --name cobalt-grid
 先讀 `HF/references/types/explainer.md`（解說片的骨架：從觀眾熟悉的場景問起、一個具體例子走到底、用來解釋的裝置）與 `HF/references/story.md`。A 模式的做法：
 
 - **三條故事線**：照 `story.md` 寫三條真的不同的故事線，各一句，放進 `BRIEF.md` 的 Storylines。自主模式選自己推薦的那條、寫一句理由就往下做；協作模式請使用者挑（上游預設請人挑；自主模式不等人是 Arry 2026-11-28 確認的本機做法）。
-- **`STORYBOARD.md`**：格式照 `HF/references/storyboard-format.md`。frontmatter 有 `format`（`1920x1080` 這種寬x高，或 `16:9`、`9:16`、`1:1`、`4:5`、`landscape`、`portrait`、`square`、`landscape-4k`、`portrait-4k`、`square-4k`；寫了別的會停下，不會默默變成橫式）、`duration`（預期秒數）、`message`、`arc`、`audience`、`mode: autonomous`（或 collaborative）、沒有配樂時 `music: none`。接著一個 `## Video direction` 區塊：照 `HF/references/spec.md` 把形容詞換成數字（底色與線稿色、強調色給誰、字級、主要緩動、轉場種類），最後一行列出這支片禁止的預設樣子（BANNED）。然後每格一個 `## Frame N — 標題`，下面用 `- key: value` 寫 `type`、`duration`、`transition_in`（第一格 `cut`，其餘多半 `crossfade`；能用的種類見 §8）、`status: outline`、**`src: compositions/frames/NN-<名稱>.html`**（必填，工作包與組裝都靠它）、`scene`、`voiceover`，選填上游的 `reads`（觀眾在這格要依序看懂什麼、各在哪段時間）與 `sound`，再一段敘述。
+- **`STORYBOARD.md`**：格式照 `HF/references/storyboard-format.md`。frontmatter 有 `format`（`1920x1080` 這種寬x高，或 `16:9`、`9:16`、`1:1`、`4:5`、`landscape`、`portrait`、`square`、`landscape-4k`、`portrait-4k`、`square-4k`；寫了別的會停下，不會默默變成橫式）、`duration`（預期秒數）、`message`、`arc`、`audience`、`mode: autonomous`（或 collaborative）、沒有配樂時 `music: none`。接著一個 `## Video direction` 區塊：照 `HF/references/spec.md` 把形容詞換成數字（底色與線稿色、強調色給誰、字級、主要緩動、轉場種類），最後一行列出這支片禁止的預設樣子（BANNED）。然後每格一個 `## Frame N — 標題`，下面用 `- key: value` 寫 `type`、`duration`、`transition_in`（第一格 `cut`，其餘多半 `crossfade`；能用的種類見 §8）、`status: outline`、**`src: compositions/frames/NN-<名稱>.html`**（必填，工作包與組裝都靠它）、`scene`、`voiceover`、**`reads`**（必填：觀眾在這格要依序看懂什麼、各在哪段時間，例如 `分母減四變十二 (0.3-3.1s)；十二是十六的四分之三 (3.1-6.0s)`；先寫這行再想畫面；一行寫不完就縮排成下層清單，也可以寫在 `shots.json`），選填 `sound`，再一段敘述。
 - **`SCRIPT.md`**：每句一節 `## Line N — <標籤> (Frame N)`，`**Time:**`、`**Delivery:**` 之後，**縮排 4 格或一個 Tab** 寫要唸的句子（腳本只抓縮排那一行）。一格一句，一節只能有一行縮排句；沒縮排、縮排不足、一節兩行或同一個號碼出現兩次，`narrate_lines.py`、`voice_meta.py`、`voice_check.py` 都會停下說是哪一節（舊版會把下一節吞掉，第 1 格念成第 2 句還全部通過）。
 - 旁白照「子句」切，每個逗號、句號、問號就是一個畫面揭示點（上游的說法是「旁白就是時鐘」，見 `HF/references/sound.md` §2）；數字寫成國字（「零點八一秒」），畫面上照常寫阿拉伯數字。長度用每秒 4–4.5 個中文字估：上游的英文數字（每格約 19 個字、每秒 2.2 個字）不適用中文。
 - 畫面上的字是短的動態文字（關鍵詞、數字、標籤），**不要把旁白整句印在畫面上**：字幕軌已經有了。
@@ -4239,6 +4244,7 @@ python3 "$SKILL/apply_shots.py" --project "$P"
 python3 "$SKILL/explainer_build.py" packets --project "$P"
 ```
 
+- `packets` 警告有格沒寫 `reads` 時，先補好再重跑，才派工（只警告、不停下，因為舊專案的分鏡沒有這一行）。
 - `packets` 為每格寫 `.hyperframes/frame-packets/<frame_id>.md`：要寫的檔案、composition id、長度、畫布、字幕帶上限、這一格的子句時間表，以及 `STORYBOARD.md` 裡這一格的整段原文。第一次跑會把 `assets/explainer/dispatch_context.md` 複製成同資料夾的 `_dispatch_context.md`。舊工作流的工作包還會內嵌上游的 blueprint 與動作配方，那些檔案已經刪了；現在動作照每格的 Scene 行與 `HF/references/motion.md`。
 - 填好 `_dispatch_context.md` 的每個 `<…>`：專案路徑、畫布、字幕帶上限（1080 高時 y ≤ 896；髮絲線 880 是畫出來的線，不是第二個上限）、`## Video direction` 原文、內容色、共用素材（哪些部件不能變形、哪些線段可以延長）、相鄰格要接的幾何。它是 worker 唯一的工作契約（舊版另有官方 `_role.md`，已隨工作流退役），最後一節講定 A 模式自己的規則（自己預覽、id 寫法、0.5 秒主角、可讀檔案、字幕帶、回報），不要刪。
 - `theme.json` 在派工前就要寫好（至少三色、`source` 與 `font`）：worker 的單格預覽靠它套色。
@@ -4949,6 +4955,22 @@ $LT "$SKILL/lyrics_timeline.py" check "$V/planning/timeline.json" --audio "$A"
 - `check` 會擋下：文字跟原稿不同、句數不同、時間重疊、超出音檔長度、放不進兩行。`sync_status=verified` 才可以說「逐句對拍」；`needs-review` 時要在 `DELIVERY.md` 列出句號與原因。
 - 沒有任何聽寫可用時，整份時間表都是估計，交付時要明說「未完成音畫同步驗證」。
 
+### 旁白：講稿對時間
+
+已經有講稿的旁白或口播，用同一支工具把講稿對到錄音上，字幕就是講稿的字，不會出現聽寫錯字。講稿存成純文字，一行就是一條字幕：
+
+```bash
+$LT "$SKILL/lyrics_timeline.py" init <講稿.txt> --kind narration --audio <旁白或成片> --out <timeline.json>
+$LT "$SKILL/lyrics_timeline.py" align <timeline.json> --stt <逐字時間.words.json> --lead 0.1
+$LT "$SKILL/lyrics_timeline.py" check <timeline.json> --max-width 40          # 字和講稿不同就以 1 結束
+$LT "$SKILL/lyrics_timeline.py" srt <timeline.json> --max-width 40 --out <字幕.srt>
+```
+
+- `--stt` 用第 2 節第 1 步產生的逐字 JSON，旁白通常一個檔就夠；還有 `needs_review` 才照上面用 `gaps` 補聽。JSON 裡有字沒有時間就會停下並說是第幾個字，改用有逐字時間的檔或同一段錄音的 `.srt`。
+- `--max-width 40` 讓每條維持一行；預設 16 會把長句折成兩行。`check` 與 `srt` 用同一個值。
+- `--lead` 是字幕最多比聲音早幾秒出現，不給就是 0.15；`0` 是和聲音同時。上一句結束不到 1 秒就接著講的句子，最多只早 0.05 秒，因為上一句要留到那時。給過的值記在 `timeline.json`，`set` 之後重跑 `align` 會沿用。
+- 錄音時臨時改口的地方，字幕仍是講稿的字：抽聽 `needs_review` 的句子，說法真的不同就先改講稿，再從 `init` 重來。
+
 ## 4. 輸出給畫面與字幕
 
 ```bash
@@ -5121,7 +5143,8 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/pitfalls.md" <<'AGEN
 - **聽寫文字不能上畫面**：唱歌的聽寫錯字很多，繁簡也會混在一起。`lyrics_timeline.py` 只拿聽寫的時間；`check` 會擋下任何跟原稿不同的字。
 - **只對上一個字不可信**：`align` 只採用連續兩字以上的相符片段，對上太少的句子會標成 `interpolated`，交付時要列出來。
 - **速度估計常差一倍**：`audio_probe.py` 的 BPM 常常是實際速度的一半或兩倍，只拿來對轉場。
-- **長度要三處一致**：root `data-duration`、`<audio data-duration>` 與時間軸的 `DURATION`。只改一處，片尾不是聲音被切掉，就是多出一段。`check_render.py --audio` 會抓到。
+- **長度要三處一致**：root `data-duration`、`<audio data-duration>` 與時間軸的 `DURATION`。只改一處，片尾不是聲音被切掉，就是多出一段。`check_render.py` 分開量畫面與聲音各停在第幾秒，差超過 0.5 秒就 `FAIL`；加 `--audio` 時兩者各自和原音檔比，任何一個短超過 0.1 秒也 `FAIL`。
+- **整個檔的長度不能代表畫面長度**：容器長度取的是最長的那條串流，畫面 10 秒、聲音 18 秒的檔會寫 18 秒；自己用 ffprobe 查時要看每條串流的 `duration`，mkv、webm 沒有這一欄，要數封包時間。
 - **AAC 有約 20 毫秒的固定延遲**：MP4 裡的聲音比原檔晚約 21 毫秒，從頭到尾不變，不是越拉越大的不同步，不用修。
 
 ## 旁白（voice-reply）
@@ -5238,13 +5261,14 @@ python3 "{{SYNC_ROOT}}/skills/video-tool-evaluation/scripts/validate_tool_evalua
 `SCRIPT.md` 第一行寫核心訊息（一句話），接著寫精簡腳本。`SHOTS.md` 用這個表：
 
 ```markdown
-| 鏡 | 時間 | 段落 | 正在發生的動作 | 畫面文字／歌詞 | 怎麼帶到下一鏡 | 聲音 |
-|---|---|---|---|---|---|---|
-| 1 | 0.0–6.0 | 前奏 | 粉筆一筆畫出課本，標題逐字寫出 | 標題（BRIEF 指定文字） | 鏡頭推進書脊，書脊長成樹幹 | 配樂淡入、鈴聲一下 |
+| 鏡 | 時間 | 段落 | 觀眾要懂 | 正在發生的動作 | 畫面文字／歌詞 | 怎麼帶到下一鏡 | 聲音 |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.0–6.0 | 前奏 | 這是一首送給老師的歌 | 粉筆一筆畫出課本，標題逐字寫出 | 標題（BRIEF 指定文字） | 鏡頭推進書脊，書脊長成樹幹 | 配樂淡入、鈴聲一下 |
 ```
 
 規則：
 
+- 先填「觀眾要懂」再想畫面：一鏡只寫一件事，用觀眾的話寫；寫不出來的鏡就刪掉或併進別鏡。歌詞 MV 寫這一鏡要讓人感受到什麼。
 - 每一鏡都要有持續中的動作（畫線、移動、生長、鏡頭推移）。只有結尾停格可以超過 2 秒不動，而且要寫理由。
 - 第 0 格就是縮圖：片子一開始就要看得到主題或主視覺，不從空畫面淡入。
 - 說明文字的停留時間至少「字數 × 0.3 秒 + 1 秒」；同一時間只讓一個地方有變化，觀眾才知道要看哪裡。歌詞依歌曲時間，不套這條。
@@ -5495,11 +5519,29 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/references/review-loop.md" <<'A
 
 ```bash
 python3 "$SKILL/check_render.py" <成片.mp4> [--loudness] [--audio <原音檔>] [--silent] \
+  [--portrait] [--source <來源檔>] [--flash-ok <刻意閃屏的時間,...>] \
   --transitions <轉場時間,...> --times <要抽查的時間,...> [--beats <音效或拍點時間,...>] --out-dir <checks>/final
 ```
 
-- 硬性錯誤（結果 `FAIL`，不能交付）：沒有影像、尺寸／fps／編碼不對、沒有音軌（除非宣告無聲 `--silent`）、比原音檔短、聲音在原音結束前被截斷、1 秒以上的黑畫面。
-- 要處理的警告：較短的黑畫面、2 秒以上完全不動、字幕帶以上「近乎空白」（多半是轉場蓋住段落開頭）、2 秒以上靜音、破音、`--loudness` 時響度不在目標 ±1 LU 或 true peak 高於 −1 dBFS。每條要修掉，或在 `DELIVERY.md` 寫理由（例如結尾停格）。
+結束碼 0 是沒有 `FAIL`；1 是有 `FAIL`，或參數、檔案有問題而印出 `STOP`、沒有量完（這時資料夾裡不會留著上一次的 `render_check.json`）。
+
+| 硬性錯誤（`FAIL`，不能交付） | 刻意這樣做時 |
+| :-- | :-- |
+| 沒有影像；尺寸、fps、編碼和預期不同 | 照下面〈預期的尺寸與幀率〉給參數；`--codec ""` 不查編碼 |
+| 整支解碼一次，有任何錯誤行或結束碼不是 0（檔案壞了、沒下載完，或用 `-c copy` 從影格中間剪開，開頭少了參考畫面） | 沒有放行參數，重新輸出（剪接要重新編碼） |
+| 畫面和聲音停下的時間差超過 0.5 秒（0.1–0.5 秒是警告） | `--max-av-gap <秒>` |
+| 加了 `--audio` 時，畫面或聲音比原音檔短超過 0.1 秒 | 試片不加 `--audio` |
+| 片中或片尾連續缺 0.5 秒以上的畫格（片中 0.1–0.5 秒是警告）。成片是可變幀率時不判缺格；片中的缺口，`--source` 的來源是可變幀率或本來就缺同樣長的一段時只警告 | 刻意停格用固定幀率輸出，讓同一格重複寫出來就不算缺 |
+| 沒有音軌，或整支平均音量在 −60 dB 以下 | `--silent` |
+| 1 秒以上的黑畫面 | `--max-black <秒>` |
+| 一閃而過（不到 0.09 秒：24–30 fps 是 1–2 格，60 fps 是 5 格以內）的全黑或全白，前後 0.5 秒內沒有 `--transitions` 的時間；硬切中間夾的那一格、片頭第一格和片尾最後一格也算 | `--flash-ok <秒,...>`（寫它印出的時間，前後 0.1 秒內才算）；素材裡本來就有的閃光燈也用它放行 |
+| 抽查畫面或 `contact_sheet.jpg` 有一張沒產生（會寫出是哪一秒） | 沒有放行參數 |
+
+- 要處理的警告：轉場旁邊的閃黑閃白、切到白底或黑底頁面時字晚一兩格才出現（那一瞬間是空頁）、其他亮度突然跳開又跳回同一個畫面的格、較短的黑畫面、2 秒以上完全不動、字幕帶以上「近乎空白」（多半是轉場蓋住段落開頭）、幀率忽快忽慢、2 秒以上靜音、破音、`--loudness` 時響度不在目標 ±1 LU 或 true peak 高於 −1 dBFS。每條要修掉，或在 `DELIVERY.md` 寫理由（例如結尾停格）。
+- **預期的尺寸與幀率**，由上往下取第一個有的：`--width`／`--height`／`--fps` → `--portrait`（1080×1920）→ `--source <剪接前或燒字幕前的檔>`（照來源，尺寸已算進手機直拍的旋轉與非正方形像素）→ 1920×1080、30 fps。只剪接、燒字幕、混音的片給 `--source` 就好；橫片轉直式給 `--source <來源檔> --portrait`，尺寸查 1080×1920、幀率仍照來源查。來源是可變幀率、或平均被缺格與停久的最後一格拉低時，沒有單一數字可比，只列出數字，並檢查成片自己的幀率穩不穩。來源本來就沒有聲音時，成片沒有音軌只警告。
+- 尺寸看的是**播放出來的樣子**：ffmpeg 只寫 `scale=1080:1920` 會留下像素比例標記，檔案存成 1080×1920、播出來卻還是橫的，這種會 `FAIL`，在 `scale` 後面加 `setsar=1` 重新輸出。有好幾條音軌時，量播放器預設開的那一條。
+- 閃屏檢查看的是整格平均亮度，深色底的片裡元素消失一格、只剩底色時亮度變化太小，抓不到；轉場前後的抽查畫面仍要自己看。
+- 量不準的兩種檔案：直接用 `cat` 把幾段 TS 接起來的檔，時間會跳回去，先用 ffmpeg 重新封裝成 MP4 再量；很舊的 ffmpeg 只印 6 位數時間，超過 1000 秒的片算格數會有誤差，用現行版本。
 - 暗色設計被誤判成黑畫面時，先看畫面確認，再用 `--black-pix 0.05` 重跑並寫明原因。
 - `PASS` 只代表量測，不代表文字和設計正確；抽查畫面一定要自己看。
 - 有音軌時一定會產生 `waveform.png`（畫不出來會列成警告）；`render_check.json` 的 `waveform_marks` 是實際畫上去的橘線數（落在同一像素欄的時間只畫一條），`waveform_grid_s` 是灰格線間距（平常 1 秒，長片每秒不到 6 px 時改 5 或 10 秒）；聲音比畫面短或長時，波形會先補靜音或截到影片長度再畫，尖峰和橘線用同一把尺。0 條橘線代表沒給 `--transitions`／`--beats`，那張圖就只能看配樂有沒有退到旁白下面。
@@ -7332,13 +7374,29 @@ cat > "{{SYNC_ROOT}}/skills/code-animation-video/scripts/check_render.py" <<'AGE
 #!/usr/bin/env python3
 """Check a rendered MP4 with measurements instead of impressions.
 
-Hard checks (exit 1): playable video stream, expected size/fps/codec, an audio
-stream unless --silent, picture length matching the source audio, no audio cut
-before the source ends, and no long black stretch.
-Reported for review: shorter black frames, static stretches where nothing
-moves, near-blank pictures above the caption band (a transition covering a
-section start), long silences, clipping, and a spot-check contact sheet of the
-opening, quarter points, transitions and ending.
+Hard checks (exit 1):
+  - playable video stream, expected size/fps/codec, an audio stream unless --silent
+  - the whole file decodes: no decoder error line, exit code 0
+  - picture and sound stop together: over 0.1 s apart warns, over --max-av-gap (0.5 s) fails
+  - with --audio, neither the picture nor the sound is over 0.1 s shorter than that file
+  - no stretch of 0.5 s or more whose frames were lost, in the middle (0.1-0.5 s warns) or at the end;
+    a hold written as repeated frames has its frames, and a variable frame rate is not judged
+  - a soundtrack that can be heard: mean volume above -60 dB unless --silent
+  - no black stretch of --max-black (1 s) or longer
+  - no stray black or white frames (under 0.09 s: 1-2 frames at 24-30 fps, up to 5 at 60 fps)
+    away from --transitions, the first and last frames included; list a deliberate flash with --flash-ok
+  - every spot frame and the contact sheet were really written
+Reported for review: other sudden brightness flickers, shorter black stretches, static
+stretches where nothing moves, near-blank pictures above the caption band (a transition
+covering a section start), a variable frame rate, long silences, clipping, and a spot-check
+contact sheet of the opening, quarter points, transitions, flashes and ending.
+
+What size and frame rate to expect, first match wins: --width / --height / --fps, then
+--portrait (1080x1920), then --source (the clip this film was cut or captioned from, its
+rotation and pixel shape applied), then 1920x1080 at 30 fps. So `--source clip.mov` alone checks an edit that
+keeps the source's shape, and `--source clip.mov --portrait` checks a vertical re-crop whose
+frame rate should still match. A source with a variable frame rate has no single rate to
+match: the numbers are printed and only the film's own steadiness is reported.
 
 freezedetect looks at the whole picture, so a stretch where only small elements
 move (a few 8 px dots flying out) also counts as frozen. Each such stretch is
@@ -7370,6 +7428,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 sys.stdout.reconfigure(errors="replace")  # never crash printing Chinese or accented names on a non-UTF-8 console
 
 
@@ -7380,10 +7439,15 @@ def tool(name: str) -> str:
     return path
 
 
+def call(cmd: list[str], cwd: str | None = None) -> subprocess.CompletedProcess:
+    """Run a tool and hand back its text output; the caller judges the exit code."""
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, errors="replace", check=False)
+
+
 def probe(path: Path) -> dict:
-    out = subprocess.run(
+    out = subprocess.run(  # full path: ffmpeg reads a bare "v1:cut.mp4" as a protocol name
         [tool("ffprobe"), "-v", "error", "-print_format", "json",
-         "-show_format", "-show_streams", str(path)],
+         "-show_format", "-show_streams", str(path.resolve())],
         capture_output=True, text=True, check=False,
     )
     if out.returncode:
@@ -7391,10 +7455,8 @@ def probe(path: Path) -> dict:
     return json.loads(out.stdout)
 
 
-def ffmpeg_log(args: list[str]) -> str:
-    out = subprocess.run([tool("ffmpeg"), "-hide_banner", "-nostats", *args],
-                         capture_output=True, text=True, check=False)
-    return out.stderr
+def ffmpeg_log(args: list[str], cwd: str | None = None) -> str:
+    return call([tool("ffmpeg"), "-hide_banner", "-nostats", *args], cwd).stderr
 
 
 def ratio(value: str | None) -> float:
@@ -7410,11 +7472,12 @@ def intervals(log: str, start_key: str, end_key: str) -> list[tuple[float, float
     return list(zip(starts, ends + [None] * (len(starts) - len(ends))))
 
 
-def motion_step(video: Path, start: float, end: float, keep: float, stats_file: Path) -> float:
+def motion_step(video: Path, index: int, start: float, end: float, keep: float, work: Path) -> float:
     """Median of the largest frame-to-frame luma difference above the caption band, 10 fps."""
-    ffmpeg_log(["-ss", f"{start:.3f}", "-to", f"{end:.3f}", "-i", str(video), "-an", "-vf",
-                f"crop=iw:ih*{keep:.3f}:0:0,fps=10,tblend=all_mode=difference,signalstats,"
-                f"metadata=print:file={stats_file}", "-f", "null", "-"])
+    stats_file = work / "motion.txt"
+    ffmpeg_log(["-ss", f"{start:.3f}", "-to", f"{end:.3f}", "-i", str(video.resolve()), "-map", f"0:{index}", "-vf",
+                f"crop=iw:ih*{keep:.3f}:0:0,fps=10,{EIGHT_BIT},tblend=all_mode=difference,signalstats,"
+                "metadata=print:file=motion.txt", "-f", "null", "-"], cwd=str(work))
     if not stats_file.is_file():
         return 0.0
     steps = [float(x) for x in re.findall(r"lavfi\.signalstats\.YMAX=([\d.]+)",
@@ -7422,6 +7485,333 @@ def motion_step(video: Path, start: float, end: float, keep: float, stats_file: 
     stats_file.unlink()
     steps = sorted(steps[1:]) or [0.0]  # the first difference can straddle the cut into the stretch
     return steps[len(steps) // 2]
+
+
+def number(value) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def pick_stream(meta: dict, kind: str) -> dict | None:
+    """The stream of a kind that players open: the first one marked default, else the first one.
+    Cover art stored as a one-picture video stream does not count."""
+    found = [s for s in meta.get("streams", []) if s.get("codec_type") == kind
+             and not (s.get("disposition") or {}).get("attached_pic")]
+    return next((s for s in found if (s.get("disposition") or {}).get("default")), found[0] if found else None)
+
+
+def pixel_shape(stream: dict) -> float:
+    """Width of one pixel over its height; 1.0 when square, unknown, or off by rounding only."""
+    sides = re.fullmatch(r"([1-9]\d*):([1-9]\d*)", str(stream.get("sample_aspect_ratio")))
+    shape = int(sides.group(1)) / int(sides.group(2)) if sides else 1.0
+    return shape if abs(shape - 1) > 0.005 else 1.0
+
+
+def shown_size(stream: dict) -> tuple[int, int]:
+    """(width, height) as played: phones store upright video sideways plus a rotation mark, and players
+    stretch pixels marked as not square (ffmpeg's scale filter writes that mark when it changes the shape)."""
+    turn = next((d["rotation"] for d in stream.get("side_data_list") or [] if "rotation" in d),
+                (stream.get("tags") or {}).get("rotate"))
+    w, h = round(int(stream.get("width") or 0) * pixel_shape(stream)), int(stream.get("height") or 0)
+    return (h, w) if round(number(turn) or 0) % 180 else (w, h)
+
+
+def packet_times(path: Path, index: int, first_seconds: float | None = None) -> list[tuple[float, float]]:
+    """Sorted (start, end) of a stream's packets, read from the file without decoding."""
+    window = ["-read_intervals", f"%+{first_seconds:g}"] if first_seconds else []
+    out = call([tool("ffprobe"), "-v", "error", "-of", "csv=p=0", "-select_streams", str(index), *window,
+                "-show_entries", "packet=pts_time,duration_time", str(path.resolve())])
+    times = []
+    for row in out.stdout.splitlines():
+        cells = row.split(",")
+        start = number(cells[0])
+        if start is not None:
+            times.append((start, start + ((number(cells[1]) or 0.0) if len(cells) > 1 else 0.0)))
+    return sorted(times)
+
+
+def stream_span(path: Path, meta: dict, stream: dict) -> tuple[float, float, str] | None:
+    """(start, end, how) of one stream in seconds on the film's own clock.
+
+    MP4/MOV keep an exact length per stream. Other containers keep none (MKV, WebM) or an
+    estimate (TS, ADTS, MP3 without an index), so there the packet time stamps are counted and a
+    header value is believed only when it agrees with them.
+    """
+    base = number(meta["format"].get("start_time")) or 0.0
+    begin = max(0.0, (number(stream.get("start_time")) or base) - base)
+    header = number(stream.get("duration"))
+    if header and {"mp4", "mov"} & set(meta["format"].get("format_name", "").split(",")):
+        return begin, begin + header, "header"
+    times = packet_times(path, stream["index"])
+    if times:
+        first, last = max(0.0, times[0][0] - base), max(e for _, e in times) - base
+        if header and abs(header - (last - first)) <= 0.1:
+            return begin, begin + header, "header"
+        return first, last, "packets"
+    return (begin, begin + header, "header") if header else None
+
+
+def frame_steps(times: list[float]) -> dict:
+    """Is the frame rate steady? `usual` is the median gap; a few odd gaps do not make it variable.
+    `holes` are the (last frame, next frame) times with at least HOLE_WARN seconds of frames missing."""
+    gaps = [b - a for a, b in zip(times, times[1:])]
+    if not gaps:
+        return {"usual": None, "variable": False, "holes": []}
+    usual = sorted(gaps)[len(gaps) // 2]
+    odd = sum(abs(g - usual) > max(0.002, usual * 0.2) for g in gaps)
+    return {"usual": usual, "variable": odd > max(2, len(gaps) * 0.01),
+            "holes": [(a, b) for a, b in zip(times, times[1:]) if missing_time(a, b, usual) >= HOLE_WARN - ROUNDING]}
+
+
+def missing_time(before: float, after: float, usual: float) -> float:
+    """Seconds of picture lost between two frames."""
+    return after - before - usual
+
+
+def lost_frames(steps: dict, source: Path | None, wanted: dict | None) -> tuple[list[str], list[str]]:
+    """(errors, warnings) for the holes of a steady film. A hole the source clip has as well, or a source
+    whose frame rate varies, is how the material was recorded and only warns. The source's time stamps say
+    which: one hole or a held last picture lowers its average rate without making it a variable one."""
+    bad, small = [], []
+    for hole in steps["holes"]:
+        (bad if missing_time(*hole, steps["usual"]) >= HOLE - ROUNDING else small).append(hole)
+
+    def told(hole: tuple[float, float]) -> str:
+        return f"{hole[0]:.2f}s and {hole[1]:.2f}s ({missing_time(*hole, steps['usual']):.2f}s missing)"
+
+    errors, warnings = [], []
+    recorded, uneven = [], bool(source) and wanted["variable"]
+    if bad and source and not uneven:
+        theirs = frame_steps([s for s, _ in packet_times(source, wanted["index"])])
+        recorded, uneven = [missing_time(*h, theirs["usual"]) for h in theirs["holes"]], theirs["variable"]
+    for hole in bad:
+        length = missing_time(*hole, steps["usual"])
+        if uneven or any(abs(r - length) <= 0.1 for r in recorded):
+            warnings.append(f"no picture frame between {told(hole)}; the source was recorded that way")
+        else:
+            errors.append(f"no picture frame between {told(hole)}; render again, and write a deliberate "
+                          "hold as repeated frames (constant frame rate)")
+    if small:
+        warnings.append(f"frames missing in {len(small)} place{'s' if len(small) > 1 else ''}, between "
+                        + ", ".join(told(h) for h in small[:3]) + (" ..." if len(small) > 3 else ""))
+    return errors, warnings
+
+
+def source_expectation(path: Path) -> dict:
+    """Size and frame rate a film made from this clip should have (fps None = nothing to compare;
+    `variable` = its first minute is uneven, not just its average off)."""
+    if not path.is_file():
+        sys.exit(f"STOP: source not found: {path}")
+    meta = probe(path)
+    v = pick_stream(meta, "video")
+    if not v:
+        sys.exit(f"STOP: no video stream in the source {path}")
+    average, nominal = ratio(v.get("avg_frame_rate")), ratio(v.get("r_frame_rate"))
+    # the first minute is enough to see phone / screen-recording jitter without reading gigabytes
+    jitter = frame_steps([s for s, _ in packet_times(path, v["index"], 60)])["variable"]
+    variable = jitter or not average or (nominal > 0 and abs(average - nominal) > nominal * 0.005)
+    return {"size": shown_size(v), "fps": None if variable else average, "average": average,
+            "nominal": nominal, "has_audio": pick_stream(meta, "audio") is not None, "index": v["index"],
+            "variable": jitter}
+
+
+EIGHT_BIT = "format=yuv420p"  # signalstats counts 10-bit luma to 1023; every limit here is on the 8-bit scale
+HOLE = 0.5              # a steady film with no picture frame for this long has lost frames
+HOLE_WARN = 0.1         # shorter than this is a skipped frame or two nobody sees
+ROUNDING = 0.002        # MKV and WebM round time stamps to 1 ms
+AV_GAP_WARN = 0.1       # AAC padding stays under 0.03 s
+QUIET_FILM = -60.0      # mean volume (dB) at or below which nobody hears a soundtrack
+FLASH_MAX = 0.09        # shorter than this is a stray flash; a flash meant to be seen lasts 0.1 s or more
+FLASH_JUMP = 35.0       # mean luma step into and out of a flash
+FLASH_SAME = 15.0       # the picture counts as unchanged within this
+FLASH_STILL = 5.0       # beside a blank frame that stands out less than FLASH_JUMP, the shot must be this steady
+FLASH_BLINK = 3.0       # the very same picture a frame or two later, not another page that looks alike
+FLASH_OK_REACH = 0.1    # a --flash-ok time clears the flash it points at, not the next one
+FLASH_LINES = 8         # flashes printed one by one; the report file keeps all of them
+NEARLY_BLACK, NEARLY_WHITE = 32.0, 222.0  # limited-range luma: #121212 is 31, #FFFFFF is 235
+# Printed at error level by files that still show every frame: reference bookkeeping after a
+# stream copy, and QuickTime side tracks. Listed as a warning instead of failing the film.
+HARMLESS = ("mmco: unref short failure", "co located pocs unavailable", "referenced qt chapter track not found",
+            "timescale not set", "non monotonically increasing dts")
+
+
+def find_flashes(frames: list[dict], film_end: float = 0.0) -> list[dict]:
+    """Stray frames: the picture jumps away and back within FLASH_MAX seconds. `film_end` is when the last
+    picture leaves the screen, for a film that holds it longer than the others.
+
+    `frames` has t, avg, min, max, low, high (10th / 90th percentile luma), u, v and the shares of nearly
+    white and nearly black pixels per decoded frame. Time, not a frame count, sets the limit, so 4 frames
+    at 60 fps count the same as 2 at 30 fps.
+      black / white  90% of the picture is nearly black or white, with a step of FLASH_JUMP on both
+                     sides. The pictures before and after may differ (a gap between two clips).
+      jump           any other level, only when the same picture comes back: a run of very short
+                     shots goes on to other pictures and is not reported.
+    blank_between() adds the blank frames that stand out on one side only.
+    A fast fade or dip is still moving toward the flash level before it, or away from it after it,
+    so it is not reported either. A black or white run that opens or closes the film has a picture on
+    one side only: a step of FLASH_JUMP there is enough. `soft` says why a flash only deserves a look.
+    """
+    def extreme(f: dict) -> str | None:
+        return "black" if f["high"] <= NEARLY_BLACK else "white" if f["low"] >= NEARLY_WHITE else None
+
+    found, i, back = [], 1, 0  # back: the frame where the picture returned from the last flash
+    while i < len(frames) - 1:
+        before, first = frames[i - 1], frames[i]
+        side = 1 if first["avg"] > before["avg"] else -1
+        if abs(first["avg"] - before["avg"]) < FLASH_JUMP:
+            i += 1
+            continue
+        hit = None
+        for j in range(i, len(frames) - 1):
+            last, after = frames[j], frames[j + 1]
+            if (last["avg"] - before["avg"]) * side < FLASH_JUMP or after["t"] - first["t"] >= FLASH_MAX:
+                break
+            if (last["avg"] - after["avg"]) * side < FLASH_JUMP:
+                continue
+            kinds = {extreme(f) for f in frames[i:j + 1]}
+            kind = kinds.pop() if len(kinds) == 1 else None
+            same = all(abs(after[k] - before[k]) <= FLASH_SAME for k in ("avg", "low", "high", "u", "v"))
+            ramp_in = i > 1 and (before["avg"] - frames[i - 2]["avg"]) * side > FLASH_SAME
+            ramp_out = j + 2 < len(frames) and (after["avg"] - frames[j + 2]["avg"]) * side > FLASH_SAME
+            between = back == i and not kind  # the ordinary picture between two flashes of a strobe
+            if (kind or same) and not (ramp_in or ramp_out or between):
+                hit = {"start": first["t"], "end": after["t"], "frames": j - i + 1, "kind": kind or "jump",
+                       "luma": [round(before["avg"]), round(first["avg"]), round(after["avg"])],
+                       "soft": late_drawing(kind, before, after)}
+            break
+        if hit:
+            found.append(hit)
+            i += hit["frames"]
+            back = i
+        else:
+            i += 1
+    seen = {f["start"] for f in found}
+    found += [f for f in blank_between(frames, extreme) if f["start"] not in seen]
+    found.sort(key=lambda f: f["start"])
+    return edge_flash(frames, extreme) + found + edge_flash(frames[::-1], extreme, film_end)
+
+
+def late_drawing(kind: str | None, before: dict | None, after: dict | None) -> str | None:
+    """A cut to a page whose own ground is this black or white, its text drawn a frame or two later, shows
+    the empty page first. That is not a stray frame, unless the very same picture comes back."""
+    share = {"white": "whites", "black": "blacks"}.get(kind)
+    if not share or not any(f and f[share] >= 0.5 for f in (before, after)):
+        return None
+    if before and after and all(abs(after[k] - before[k]) <= FLASH_BLINK for k in ("avg", "low", "high", "u", "v")):
+        return None
+    return f"a picture beside it has a {kind} ground, so its drawing may only arrive late or leave early"
+
+
+def blank_between(frames: list[dict], extreme) -> list[dict]:
+    """Purely black or white frames (no other pixel) for under FLASH_MAX between two shots that are not.
+
+    At a hard cut the shots differ, so one of them can be nearly as bright as the flash: white between
+    a paper-coloured page and a dark shot. One that stands out by less than FLASH_JUMP on both sides, like
+    an empty page between two pages of text, is `soft`. A side that is mostly the same black or white
+    already (thin text on white, light lines on black) only lost its drawing, which is no flash.
+    """
+    def pure(f: dict) -> str | None:
+        return "black" if f["max"] <= NEARLY_BLACK else "white" if f["min"] >= NEARLY_WHITE else None
+
+    found, i = [], 1
+    while i < len(frames) - 1:
+        kind, j = pure(frames[i]), i
+        while kind and j + 1 < len(frames) and pure(frames[j + 1]) == kind:
+            j += 1
+        if kind and j + 1 < len(frames) and frames[j + 1]["t"] - frames[i]["t"] < FLASH_MAX:
+            side, steady, steps = 1 if kind == "white" else -1, True, []
+            for near, flash, beyond in ((i - 1, i, i - 2), (j + 1, j, j + 2)):
+                step = (frames[flash]["avg"] - frames[near]["avg"]) * side
+                further = frames[beyond] if 0 <= beyond < len(frames) else frames[near]
+                moving = (frames[near]["avg"] - further["avg"]) * side  # a fade is on its way to or from the blank
+                steady &= moving <= (FLASH_SAME if step >= FLASH_JUMP else FLASH_STILL)
+                steps.append(0.0 if extreme(frames[near]) == kind else step)
+            if steady and min(steps) >= FLASH_SAME:
+                found.append({"start": frames[i]["t"], "end": frames[j + 1]["t"], "frames": j - i + 1, "kind": kind,
+                              "luma": [round(frames[k]["avg"]) for k in (i - 1, i, j + 1)],
+                              "soft": "hardly stands out from the pictures beside it" if max(steps) < FLASH_JUMP
+                              else late_drawing(kind, frames[i - 1], frames[j + 1])})
+        i = j + 1
+    return found
+
+
+def edge_flash(run: list[dict], extreme, film_end: float = 0.0) -> list[dict]:
+    """The stray black or white frames a film opens with; pass the frames backwards for the ones it ends on."""
+    kind = extreme(run[0]) if run else None
+    n = next((k for k, f in enumerate(run) if extreme(f) != kind), 0) if kind else 0
+    if not n:
+        return []
+    flash, picture = run[n - 1], run[n]
+    beyond = run[n + 1] if n + 1 < len(run) else picture
+    side = 1 if kind == "white" else -1
+    if (flash["avg"] - picture["avg"]) * side < FLASH_JUMP or (picture["avg"] - beyond["avg"]) * side > FLASH_SAME:
+        return []  # no jump, or a fade that is still moving
+    start, end, luma = run[0]["t"], picture["t"], [round(flash["avg"]), round(picture["avg"])]
+    if start > end:  # backwards; the last frame stays at least as long as the step before the run
+        start, end, luma = flash["t"], max(film_end, start + flash["t"] - end), luma[::-1]
+    return [{"start": start, "end": end, "frames": n, "kind": kind, "luma": luma,
+             "soft": late_drawing(kind, None, picture)}] if end - start < FLASH_MAX else []
+
+
+def read_stats(path: Path) -> list[dict]:
+    """signalstats rows printed by the metadata filter: one dict per frame, `t` plus the values."""
+    rows: list[dict] = []
+    if not path.is_file():
+        return rows
+    with path.open(encoding="utf-8", errors="replace") as lines:
+        for line in lines:
+            if line.startswith("frame:"):
+                head = re.search(r"pts_time:(\S+)", line)
+                rows.append({"t": number(head.group(1)) if head else None})
+            elif rows:
+                key, _, value = line.strip().partition("=")
+                rows[-1][key.rsplit(".", 1)[-1]] = number(value)
+    return [r for r in rows if r["t"] is not None]
+
+
+def scan(video: Path, v: dict | None, a: dict | None, args, work: Path) -> dict:
+    """Decode the film once and take every picture and sound measurement from that one pass."""
+    chains, maps = [], []
+    if v:
+        keep = 1 - args.caption_band
+        chains += [
+            f"[0:{v['index']}]split=3[whole][upper][small]",
+            f"[whole]blackdetect=d=0.1:pix_th={args.black_pix},freezedetect=n=0.001:d={args.min_freeze},nullsink",
+            f"[upper]crop=iw:ih*{keep:.3f}:0:0,fps=5,{EIGHT_BIT},signalstats,metadata=print:file=upper.txt,nullsink",
+            "[small]scale=64:64:flags=area,format=yuv420p,split=3[picked][light][dark]",
+            "[picked]signalstats,metadata=print:file=frames.txt[picture]"]
+        for name, test in (("light", f"gte(val,{NEARLY_WHITE:g})"), ("dark", f"lte(val,{NEARLY_BLACK:g})")):
+            chains.append(f"[{name}]lutyuv=y='if({test},235,16)',signalstats,"
+                          f"metadata=mode=print:file={name}.txt:key=lavfi.signalstats.YAVG,nullsink")
+        maps += ["-map", "[picture]"]
+    if a:
+        measure = "silencedetect=n=-50dB:d=2,volumedetect"
+        if args.loudness:
+            chains += [f"[0:{a['index']}]asplit=2[level][r128]", "[r128]ebur128=peak=true,anullsink",
+                       f"[level]{measure}[sound]"]
+        else:
+            chains.append(f"[0:{a['index']}]{measure}[sound]")
+        maps += ["-map", "[sound]"]
+    done = call([tool("ffmpeg"), "-hide_banner", "-nostats", "-loglevel", "repeat+level+info",
+                 "-i", str(video.resolve()), "-filter_complex", ";".join(chains), *maps,
+                 "-f", "null", "-"], str(work))
+    bad, harmless = [], []
+    for line in done.stderr.splitlines():
+        row = re.match(r"((?:\[[^\]]* @ [^\]]*\] )*)\[(?:error|fatal|panic)\] (.*)", line)
+        if not row or "null @" in row.group(1):  # the null output is ours, not the film's
+            continue
+        text = re.sub(r" @ [^\]]*", "", row.group(1)) + row.group(2).strip()
+        (harmless if any(h in text.lower() for h in HARMLESS) else bad).append(text)
+    frames = [{"t": r["t"], "avg": r["YAVG"], "low": r["YLOW"], "high": r["YHIGH"], "min": r["YMIN"],
+               "max": r["YMAX"], "u": r["UAVG"], "v": r["VAVG"], "whites": 0.0, "blacks": 0.0}
+              for r in read_stats(work / "frames.txt") if "VAVG" in r]
+    for name, share in (("light", "whites"), ("dark", "blacks")):
+        for f, r in zip(frames, read_stats(work / f"{name}.txt")):
+            f[share] = ((r.get("YAVG") or 16.0) - 16) / 219
+    return {"log": done.stderr, "exit": done.returncode, "bad": bad, "harmless": harmless,
+            "upper": read_stats(work / "upper.txt"), "frames": frames}
 
 
 WAVE_W, WAVE_H = 1800, 280
@@ -7445,12 +7835,14 @@ def wave_layout(marks: list[float], duration: float, width: int = WAVE_W) -> tup
     return xs, grid, step
 
 
-def wave_filter(marks: list[float], duration: float, width: int = WAVE_W, height: int = WAVE_H) -> str:
+def wave_filter(marks: list[float], duration: float, width: int = WAVE_W, height: int = WAVE_H,
+                track: str = "a") -> str:
     """filter_complex for waveform.png: dark strip, grey waveform, time grid, coral mark lines.
 
     The soundtrack is padded with silence and trimmed to the picture's length before
     showwavespic stretches it over the width; otherwise a soundtrack shorter (or longer) than
-    the picture is drawn on its own time scale and every line sits off its sound.
+    the picture is drawn on its own time scale and every line sits off its sound. aresample puts
+    silence where the track starts late or skips; showwavespic only counts samples.
     """
     dur = max(duration, 0.001)
     xs, grid, _ = wave_layout(marks, duration, width)
@@ -7458,21 +7850,78 @@ def wave_filter(marks: list[float], duration: float, width: int = WAVE_W, height
     boxes += [f"drawbox=x={x}:y=0:w=2:h=ih:color=0xD97757@0.9:t=fill" for x in xs]
     chain = "".join("," + b for b in boxes)
     return (f"color=c=0x141413:s={width}x{height}:d=1[bg];"
-            f"[0:a]aformat=channel_layouts=mono,apad,atrim=end={dur:.6f},"
+            f"[0:{track}]aresample=async=1:first_pts=0,aformat=channel_layouts=mono,apad,atrim=end={dur:.6f},"
             f"showwavespic=s={width}x{height}:scale=sqrt:colors=0x8A877F[w];"
             f"[bg][w]overlay=format=auto{chain}")
+
+
+def parse_times(text: str, option: str) -> list[float]:
+    try:
+        return [float(t) for t in text.split(",") if t.strip()]
+    except ValueError:
+        sys.exit(f"STOP: {option} takes seconds separated by commas, like 1.5,3; got {text!r}")
+
+
+def take_frame(video: Path, index: int, at: float, target: Path) -> bool:
+    """Save one picture. A jump straight to the time is fast but finds nothing in files with few
+    seek points (TS), so a miss is tried again by decoding from the start."""
+    seek, source = ["-ss", f"{at:.3f}"], ["-i", str(video.resolve())]
+    for order in (seek + source, source + seek):
+        call([tool("ffmpeg"), "-v", "error", "-y", *order, "-map", f"0:{index}", "-frames:v", "1",
+              "-q:v", "3", target.name], str(target.parent))  # by name: a % in the folder is not a number pattern
+        if target.is_file() and target.stat().st_size:
+            return True
+    return False
+
+
+def clean_old_output(out_dir: Path) -> None:
+    """Drop this script's own files from an earlier run, so neither an old picture nor an old PASS in
+    render_check.json stands in for a run that stopped half way."""
+    ours = re.compile(r"spot_\d{2,}\.jpg|contact_sheet\.jpg|waveform\.png|render_check\.json")
+    for old in out_dir.iterdir() if out_dir.is_dir() else ():
+        if ours.fullmatch(old.name) and old.is_file():
+            old.unlink()
+
+
+def check_flashes(flashes: list[dict], transitions: list[float], allowed: list[float],
+                  errors: list[str], warnings: list[str]) -> None:
+    """Black or white flashes away from a transition fail; the rest are listed for a look."""
+    failing, noted = [], []
+    for f in flashes:
+        what = {"black": "goes black", "white": "goes white", "jump": "jumps in brightness"}[f["kind"]]
+        text = (f"picture {what} for {f['frames']} frame{'s' if f['frames'] > 1 else ''} at {f['start']:.3f}s "
+                f"({(f['end'] - f['start']) * 1000:.0f} ms, luma {' -> '.join(map(str, f['luma']))})")
+        f["allowed"] = any(f["start"] - FLASH_OK_REACH <= m <= f["end"] + FLASH_OK_REACH for m in allowed)
+        near = [m for m in transitions if f["start"] - 0.5 <= m <= f["end"] + 0.5]
+        if f["allowed"]:
+            continue
+        if f["kind"] == "jump" or near or f["soft"]:
+            why = f"beside the transition at {near[0]:g}s" if near else f["soft"]
+            noted.append(text + (f"; {why}" if why else ""))
+        else:
+            failing.append(text + f"; remove the stray frame, or pass --flash-ok {f['start']:.2f} if it is meant")
+    for bucket, texts in ((errors, failing), (warnings, noted)):
+        bucket += texts[:FLASH_LINES]
+        if len(texts) > FLASH_LINES:
+            bucket.append(f"{len(texts) - FLASH_LINES} more flashes like these; all are in render_check.json")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("video", type=Path)
     parser.add_argument("--audio", type=Path, help="source song/narration the picture must cover")
-    parser.add_argument("--width", type=int, default=1920)
-    parser.add_argument("--height", type=int, default=1080)
-    parser.add_argument("--fps", type=float, default=30.0)
+    parser.add_argument("--source", type=Path,
+                        help="the clip this film was cut or captioned from: expect its size (as played) and frame rate")
+    parser.add_argument("--portrait", action="store_true", help="expect 1080x1920")
+    parser.add_argument("--width", type=int, help="expected width (default 1920, or from --portrait / --source)")
+    parser.add_argument("--height", type=int, help="expected height (default 1080, or from --portrait / --source)")
+    parser.add_argument("--fps", type=float, help="expected frame rate (default 30, or from --source)")
     parser.add_argument("--codec", default="h264")
     parser.add_argument("--silent", action="store_true", help="a silent cut was declared on purpose")
+    parser.add_argument("--max-av-gap", type=float, default=0.5,
+                        help="seconds between the end of the picture and of the sound that fails")
     parser.add_argument("--transitions", default="", help="comma-separated transition times (s)")
+    parser.add_argument("--flash-ok", default="", help="comma-separated times (s) of flashes that are meant")
     parser.add_argument("--times", default="", help="extra comma-separated spot-check times (s)")
     parser.add_argument("--beats", default="",
                         help="comma-separated times a sound should land on (cue / beat / bar times); "
@@ -7493,16 +7942,28 @@ def main() -> int:
     parser.add_argument("--max-true-peak", type=float, default=-1.0, help="true-peak ceiling (dBFS)")
     parser.add_argument("--out-dir", type=Path, help="where frames, sheet and report go")
     args = parser.parse_args()
-    if not args.video.is_file():
-        sys.exit(f"STOP: video not found: {args.video}")
     out_dir = args.out_dir or args.video.with_name(args.video.stem + "_checks")
-    out_dir.mkdir(parents=True, exist_ok=True)
+    clean_old_output(out_dir)
+    for kind, path in (("video", args.video), ("audio", args.audio)):
+        if path and not path.is_file():
+            sys.exit(f"STOP: {kind} not found: {path}")
+    transitions, beats, asked, flash_ok = (parse_times(getattr(args, x), "--" + x.replace("_", "-"))
+                                           for x in ("transitions", "beats", "times", "flash_ok"))
+    source = source_expectation(args.source) if args.source else None
+    size = (1080, 1920) if args.portrait else source["size"] if source else (1920, 1080)
+    size = (args.width or size[0], args.height or size[1])
+    # a source with an odd side loses one pixel to yuv420p; an exact request stays exact
+    slack = 1 if source and not (args.portrait or args.width or args.height) else 0
+    try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        sys.exit(f"STOP: cannot create the output folder {out_dir}: {exc.strerror}")
 
     errors: list[str] = []
     warnings: list[str] = []
+    notes: list[str] = []
     meta = probe(args.video)
-    v = next((s for s in meta["streams"] if s.get("codec_type") == "video"), None)
-    a = next((s for s in meta["streams"] if s.get("codec_type") == "audio"), None)
+    v, a = pick_stream(meta, "video"), pick_stream(meta, "audio")
     duration = float(meta["format"].get("duration", 0))
     report: dict = {"video": str(args.video), "duration_s": round(duration, 3)}
 
@@ -7510,98 +7971,163 @@ def main() -> int:
         errors.append("no video stream")
     else:
         fps = ratio(v.get("avg_frame_rate")) or ratio(v.get("r_frame_rate"))
+        width, height = shown_size(v)
         report.update({
-            "codec": v.get("codec_name"), "width": v.get("width"), "height": v.get("height"),
+            "codec": v.get("codec_name"), "width": width, "height": height,
             "fps": round(fps, 3), "pix_fmt": v.get("pix_fmt"),
         })
-        if (v.get("width"), v.get("height")) != (args.width, args.height):
-            errors.append(f"size {v.get('width')}x{v.get('height')} != {args.width}x{args.height}")
-        if abs(fps - args.fps) > 0.05:
-            errors.append(f"fps {fps:.3f} != {args.fps}")
+        origin = " (source)" if source and size == source["size"] else ""
+        if abs(width - size[0]) > slack or abs(height - size[1]) > slack:
+            errors.append(f"size {width}x{height} != {size[0]}x{size[1]}{origin}")
+        if pixel_shape(v) != 1:
+            warnings.append(f"stored as {v['width']}x{v['height']} with pixels marked {v['sample_aspect_ratio']}, so "
+                            f"players show {width}x{height}; end the scale filter with setsar=1")
+        if source and not source["fps"] and not args.fps:
+            why = "the source frame rate varies" if source["variable"] else "frames missing from the source or a held " \
+                  "last picture pull its average off"
+            notes.append(f"{why} (average {source['average']:.3f}, nominal {source['nominal']:.3f}), so it is not "
+                         f"compared; this film averages {fps:.3f}")
+        if source:
+            report["source"] = {"file": str(args.source), "width": source["size"][0], "height": source["size"][1],
+                                "fps": round(source["average"], 3), "variable_frame_rate": source["fps"] is None}
         if args.codec and v.get("codec_name") != args.codec:
             errors.append(f"codec {v.get('codec_name')} != {args.codec}")
         if v.get("pix_fmt") != "yuv420p":
             warnings.append(f"pix_fmt {v.get('pix_fmt')}; yuv420p plays everywhere")
 
+    if not a and not args.silent:
+        if source and not source["has_audio"]:
+            warnings.append("no audio stream; the source has none either")
+        else:
+            errors.append("no audio stream (pass --silent only for a declared silent cut)")
+
+    with tempfile.TemporaryDirectory(prefix="check_render_") as tmp:
+        work = Path(tmp)
+        seen = scan(args.video, v, a, args, work) if v or a else {
+            "log": "", "exit": 0, "bad": [], "harmless": [], "upper": [], "frames": []}
+        log, frames = seen["log"], seen["frames"]
+        report["decode"] = {"exit_code": seen["exit"], "error_lines": len(seen["bad"]), "first": seen["bad"][:5]}
+        if seen["exit"] or seen["bad"]:
+            errors.append(f"the file does not decode cleanly: ffmpeg exit {seen['exit']}, "
+                          f"{len(seen['bad'])} error lines" + "".join(f"\n        {x}" for x in seen["bad"][:3]))
+        if seen["harmless"]:
+            warnings.append(f"{len(seen['harmless'])} decoder notes that lose no frame, first: {seen['harmless'][0]}")
+
+        # How long the picture and the sound really run. A steady film whose last picture is held far
+        # past one frame has lost its tail, whatever length the header states.
+        picture = stream_span(args.video, meta, v) if v else None
+        sound = stream_span(args.video, meta, a) if a else None
+        ends = [span[1] for span in (picture, sound) if span]
+        if ends and abs(duration - max(ends)) > AV_GAP_WARN:
+            # a recording whose clock starts at 100 s states 103 s for 3 s of film; a live WebM states nothing
+            duration = max(ends)
+            report["duration_s"] = round(duration, 3)
+        steps = frame_steps([f["t"] for f in frames])
+        lost, noted = lost_frames(steps, args.source, source) if not steps["variable"] else ([], [])
+        from_source = source is not None and not args.fps
+        want = source["fps"] if from_source else args.fps or 30.0
+        if v and want:
+            # A held last picture or a start offset (fragmented MP4) lowers the average, so the steady step
+            # between frames may answer too, unless frames are missing in the middle that the source has.
+            step_known = steps["usual"] and not steps["variable"] and not (lost if from_source else any(
+                missing_time(*hole, steps["usual"]) >= HOLE - ROUNDING for hole in steps["holes"]))
+            rates = [fps] + ([1 / steps["usual"]] if step_known else [])
+            if min(abs(r - want) for r in rates) > (max(0.05, want * 0.005) if from_source else 0.05):
+                errors.append(f"fps {fps:.3f} != " + (f"{want:.3f} (source)" if from_source else f"{want}"))
+        if picture and frames and not steps["variable"]:
+            real_end = frames[-1]["t"] + (steps["usual"] or 0.0)
+            if picture[1] - real_end >= HOLE - ROUNDING:
+                errors.append(f"the last picture frame is at {frames[-1]['t']:.2f}s but the file states "
+                              f"{picture[1]:.2f}s of picture; frames are missing")
+                picture = (picture[0], real_end, "frames")
+        for name, span in (("picture", picture), ("sound", sound)):
+            if span:
+                report[f"{name}_s"] = round(span[1] - span[0], 3)
+                report[f"{name}_span"] = {"start": round(span[0], 3), "end": round(span[1], 3), "from": span[2]}
+        if a:
+            report.update({"audio_codec": a.get("codec_name"), "audio_duration_s": report.get("sound_s")})
+        for name, stream, span in (("picture", v, picture), ("sound", a, sound)):
+            if stream and not span:
+                errors.append(f"cannot tell how long the {name} runs: no stream length and no packet times")
+        if picture and sound:
+            gap = picture[1] - sound[1]
+            if abs(gap) > AV_GAP_WARN and not (args.silent and gap > 0):
+                first, second = ("sound", "picture") if gap > 0 else ("picture", "sound")
+                text = (f"{first} stops at {min(picture[1], sound[1]):.2f}s, {abs(gap):.2f}s before the {second} "
+                        f"({max(picture[1], sound[1]):.2f}s)")
+                (errors if abs(gap) > args.max_av_gap else warnings).append(text)
+            late = picture[0] - sound[0]
+            if abs(late) > AV_GAP_WARN and not args.silent:
+                warnings.append(f"{'picture' if late > 0 else 'sound'} starts {abs(late):.2f}s late")
+        if args.audio:
+            src = probe(args.audio)
+            heard = pick_stream(src, "audio")
+            span = stream_span(args.audio, src, heard) if heard else None
+            if not span:
+                sys.exit(f"STOP: no audio length readable in {args.audio}")
+            src_dur = span[1] - span[0]
+            report["source_audio_duration_s"] = round(src_dur, 3)
+            if picture and picture[1] - picture[0] < src_dur - 0.1:
+                errors.append(f"picture {picture[1] - picture[0]:.2f}s is shorter than the source audio {src_dur:.2f}s")
+            if sound and sound[1] - sound[0] < src_dur - 0.1:
+                errors.append(f"audio stream {sound[1] - sound[0]:.2f}s cuts off before the source "
+                              f"ends ({src_dur:.2f}s)")
+            if duration > src_dur + 1.5:
+                warnings.append(f"video runs {duration - src_dur:.2f}s past the source audio")
+
+        if v:
+            report["variable_frame_rate"] = steps["variable"]
+            if steps["variable"]:
+                held = max(((b - a, a) for a, b in zip([f["t"] for f in frames], [f["t"] for f in frames][1:])), default=(0, 0))
+                warnings.append("the film's frame rate varies; editors and platforms may drift, export at a constant rate"
+                                + (f"; the longest wait for a new picture is {held[0]:.2f}s, from {held[1]:.2f}s: "
+                                   "look there for lost frames" if held[0] >= HOLE_WARN - ROUNDING else ""))
+            else:
+                report["frame_gaps"] = [[round(s, 3), round(e, 3)] for s, e in steps["holes"]]
+                errors += lost
+                warnings += noted
+            blacks = [(s, e if e is not None else duration) for s, e in intervals(log, "black_start", "black_end")]
+            if blacks and picture and frames and blacks[-1][1] >= frames[-1]["t"] - 0.001:
+                # at the end of the film blackdetect stops at the last frame's start, one frame short
+                blacks[-1] = (blacks[-1][0], max(blacks[-1][1], picture[1]))
+            freezes = [(s, e if e is not None else duration)
+                       for s, e in intervals(log, "lavfi.freezedetect.freeze_start",
+                                             "lavfi.freezedetect.freeze_end")]
+            report["black_intervals"] = [[round(s, 2), round(e, 2)] for s, e in blacks]
+            keep = 1 - args.caption_band
+            small, still = [], []
+            for s, e in freezes:
+                step = motion_step(args.video, v["index"], s, e, keep, work)
+                (small if step >= args.motion_step else still).append((s, e, step))
+            report["static_intervals"] = [[round(s, 2), round(e, 2)] for s, e, _ in still]
+            report["small_motion_intervals"] = [[round(s, 2), round(e, 2), round(m)] for s, e, m in small]
+            for s, e in blacks:
+                msg = f"black {s:.2f}-{e:.2f}s ({e - s:.2f}s)"
+                (errors if round(e - s, 3) >= args.max_black else warnings).append(msg)
+            for s, e, _ in still:
+                warnings.append(f"nothing moves {s:.2f}-{e:.2f}s ({e - s:.2f}s); justify the hold or add motion")
+
+            # Near-blank picture: luma range above the caption band collapses, e.g. a
+            # full-screen paper or flash transition. Sampled at 5 fps.
+            flats, begin = [], None
+            for sample in seen["upper"] + [None]:
+                flat = sample is not None and sample.get("YMAX", 255) - sample.get("YMIN", 0) < args.flat_range
+                if flat and begin is None:
+                    begin = sample["t"]
+                elif not flat and begin is not None:
+                    flats.append((begin, sample["t"] if sample else duration))
+                    begin = None
+            report["near_blank_intervals"] = [[round(s, 2), round(e, 2)] for s, e in flats]
+            for s, e in flats:
+                near = [m for m in transitions + asked if s - 0.5 <= m <= e + 0.5]
+                where = f"; covers the moment at {near[0]:g}s you asked to check" if near else ""
+                warnings.append(f"picture nearly blank above the captions {s:.2f}-{e:.2f}s{where}; "
+                                "finish the transition before the section's first line")
+
+            report["flashes"] = find_flashes(frames, picture[1] if picture else 0.0)
+            check_flashes(report["flashes"], transitions, flash_ok, errors, warnings)
+
     if a:
-        a_dur = float(a.get("duration") or duration)
-        report.update({"audio_codec": a.get("codec_name"), "audio_duration_s": round(a_dur, 3)})
-    elif not args.silent:
-        errors.append("no audio stream (pass --silent only for a declared silent cut)")
-
-    if args.audio:
-        src = probe(args.audio)
-        src_dur = float(src["format"].get("duration", 0))
-        report["source_audio_duration_s"] = round(src_dur, 3)
-        if duration < src_dur - 0.1:
-            errors.append(f"video {duration:.2f}s is shorter than the source audio {src_dur:.2f}s")
-        elif duration > src_dur + 1.5:
-            warnings.append(f"video runs {duration - src_dur:.2f}s past the source audio")
-        if a and float(a.get("duration") or duration) < src_dur - 0.1:
-            errors.append(f"audio stream {float(a.get('duration')):.2f}s cuts off before the source "
-                          f"ends ({src_dur:.2f}s)")
-
-    if v:
-        log = ffmpeg_log(["-i", str(args.video), "-an", "-vf",
-                          f"blackdetect=d=0.1:pix_th={args.black_pix},freezedetect=n=0.001:d={args.min_freeze}",
-                          "-f", "null", "-"])
-        blacks = [(s, e if e is not None else duration) for s, e in intervals(log, "black_start", "black_end")]
-        freezes = [(s, e if e is not None else duration)
-                   for s, e in intervals(log, "lavfi.freezedetect.freeze_start",
-                                         "lavfi.freezedetect.freeze_end")]
-        report["black_intervals"] = [[round(s, 2), round(e, 2)] for s, e in blacks]
-        keep = 1 - args.caption_band
-        small, still = [], []
-        for s, e in freezes:
-            step = motion_step(args.video, s, e, keep, out_dir / "motion.txt")
-            (small if step >= args.motion_step else still).append((s, e, step))
-        report["static_intervals"] = [[round(s, 2), round(e, 2)] for s, e, _ in still]
-        report["small_motion_intervals"] = [[round(s, 2), round(e, 2), round(m)] for s, e, m in small]
-        for s, e in blacks:
-            msg = f"black {s:.2f}-{e:.2f}s ({e - s:.2f}s)"
-            (errors if e - s >= args.max_black else warnings).append(msg)
-        for s, e, _ in still:
-            warnings.append(f"nothing moves {s:.2f}-{e:.2f}s ({e - s:.2f}s); justify the hold or add motion")
-
-        # Near-blank picture: luma range above the caption band collapses, e.g. a
-        # full-screen paper or flash transition. Sampled at 5 fps.
-        stats_file = out_dir / "signalstats.txt"
-        keep = 1 - args.caption_band
-        ffmpeg_log(["-i", str(args.video), "-an", "-vf",
-                    f"crop=iw:ih*{keep:.3f}:0:0,fps=5,signalstats,metadata=print:file={stats_file}",
-                    "-f", "null", "-"])
-        samples, current = [], None
-        if stats_file.is_file():
-            for line in stats_file.read_text(encoding="utf-8", errors="replace").splitlines():
-                head = re.match(r"frame:\d+\s+pts:\d+\s+pts_time:([\d.]+)", line)
-                if head:
-                    current = {"t": float(head.group(1))}
-                    samples.append(current)
-                    continue
-                kv = re.match(r"lavfi\.signalstats\.(YMIN|YMAX)=([\d.]+)", line)
-                if kv and current is not None:
-                    current[kv.group(1)] = float(kv.group(2))
-            stats_file.unlink()
-        flats, begin = [], None
-        for sample in samples + [None]:
-            flat = sample is not None and sample.get("YMAX", 255) - sample.get("YMIN", 0) < args.flat_range
-            if flat and begin is None:
-                begin = sample["t"]
-            elif not flat and begin is not None:
-                end_t = sample["t"] if sample else duration
-                flats.append((begin, end_t))
-                begin = None
-        report["near_blank_intervals"] = [[round(s, 2), round(e, 2)] for s, e in flats]
-        marks = [float(t) for t in (args.transitions + "," + args.times).split(",") if t.strip()]
-        for s, e in flats:
-            near = [m for m in marks if s - 0.5 <= m <= e + 0.5]
-            where = f"; covers the moment at {near[0]:g}s you asked to check" if near else ""
-            warnings.append(f"picture nearly blank above the captions {s:.2f}-{e:.2f}s{where}; "
-                            "finish the transition before the section's first line")
-
-    if a:
-        log = ffmpeg_log(["-i", str(args.video), "-vn", "-af",
-                          "silencedetect=n=-50dB:d=2,volumedetect", "-f", "null", "-"])
         quiet = [(s, e if e is not None else duration)
                  for s, e in intervals(log, "silence_start", "silence_end")]
         report["silent_intervals"] = [[round(s, 2), round(e, 2)] for s, e in quiet]
@@ -7615,9 +8141,11 @@ def main() -> int:
                 warnings.append(f"audio peaks at {peak.group(1)} dB; check for clipping")
         if mean:
             report["mean_volume_db"] = float(mean.group(1))
+        if not args.silent and (not mean or float(mean.group(1)) <= QUIET_FILM):
+            errors.append((f"the whole soundtrack is silent (mean {mean.group(1)} dB)" if mean else
+                           "no sound could be decoded") + "; pass --silent only for a declared silent cut")
         if args.loudness:
-            r128 = ffmpeg_log(["-i", str(args.video), "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"])
-            summary = r128[r128.rfind("Summary:"):] if "Summary:" in r128 else ""
+            summary = log[log.rfind("Summary:"):] if "Summary:" in log else ""
             lufs = re.search(r"I:\s*(-?[\d.]+) LUFS", summary)
             tp = re.search(r"Peak:\s*(-?[\d.]+|-inf) dBFS", summary)
             if lufs:
@@ -7632,16 +8160,11 @@ def main() -> int:
                 if float(tp.group(1)) > args.max_true_peak:
                     warnings.append(f"true peak {tp.group(1)} dBFS above {args.max_true_peak:g}")
 
-    def parse_times(text: str) -> list[float]:
-        return [float(t) for t in text.split(",") if t.strip()]
-
-    if a:
         wave = out_dir / "waveform.png"
-        marks = parse_times(args.transitions) + parse_times(args.beats)
+        marks = transitions + beats
         mark_xs, _, grid_step = wave_layout(marks, duration)
-        done = subprocess.run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(args.video),
-                               "-filter_complex", wave_filter(marks, duration),
-                               "-frames:v", "1", str(wave)], capture_output=True, text=True, check=False)
+        done = call([tool("ffmpeg"), "-v", "error", "-y", "-i", str(args.video.resolve()), "-filter_complex",
+                     wave_filter(marks, duration, track=a["index"]), "-frames:v", "1", wave.name], str(out_dir))
         if done.returncode == 0 and wave.is_file():
             report["waveform"] = wave.name
             report["waveform_marks"] = len(mark_xs)  # lines actually drawn (marks on one column merge)
@@ -7649,46 +8172,62 @@ def main() -> int:
         else:
             warnings.append("waveform.png not drawn: " + (done.stderr.strip().splitlines() or ["ffmpeg failed"])[-1])
 
-    transitions = parse_times(args.transitions)
-    spots = {0.2, duration * 0.25, duration * 0.5, duration * 0.75, max(0.0, duration - 0.2)}
-    for t in transitions:
-        spots.update({t - 0.25, t + 0.25})
-    spots.update(parse_times(args.times))
-    spots.update((s + e) / 2 for s, e, *_ in report.get("small_motion_intervals", []))
-    spots = sorted(round(t, 2) for t in spots if 0 <= t < duration)
-    frames = []
-    for n, t in enumerate(spots, 1):
-        frame = out_dir / f"spot_{n:02d}.jpg"
-        subprocess.run([tool("ffmpeg"), "-v", "error", "-y", "-ss", f"{t}", "-i", str(args.video),
-                        "-frames:v", "1", "-q:v", "3", str(frame)], check=False)
-        if frame.is_file():
-            frames.append({"file": frame.name, "time_s": t})
-    report["spot_frames"] = frames
-    if frames:
+    spots = []
+    if v:
+        # Spots follow the picture, not the file: a longer soundtrack must not ask for frames past the end.
+        end = picture[1] if picture else duration
+        last = frames[-1]["t"] if frames else max(0.0, end - 0.2)
+        wanted = {0.2, end * 0.25, end * 0.5, end * 0.75, max(0.0, end - 0.2)}
+        for t in transitions:
+            wanted.update({t - 0.25, t + 0.25})
+        wanted.update(asked)
+        wanted.update((s + e) / 2 for s, e, *_ in report.get("small_motion_intervals", []))
+        wanted.update(int(f["start"] * 100) / 100 for f in report.get("flashes", [])[:FLASH_LINES])
+        spots = sorted({round(t, 2) for t in wanted if 0 <= t < end})
+        for t in sorted(t for t in set(transitions + asked) if t >= end):
+            warnings.append(f"asked to check {t:g}s, but the picture ends at {end:.2f}s")
+    shots, missing = [], []
+    for t in spots:
+        frame = out_dir / f"spot_{len(shots) + 1:02d}.jpg"
+        if take_frame(args.video, v["index"], max(0.0, min(t, last - 0.002)), frame):
+            shots.append({"file": frame.name, "time_s": t})
+        else:
+            missing.append(t)
+    report["spot_frames"], report["missing_spot_times"] = shots, missing
+    if missing:
+        errors.append("no picture could be taken at " + ", ".join(f"{t:g}s" for t in missing))
+    if shots:
         cols = 4
-        rows = (len(frames) + cols - 1) // cols
+        rows = (len(shots) + cols - 1) // cols
         sheet = out_dir / "contact_sheet.jpg"
-        subprocess.run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(out_dir / "spot_%02d.jpg"),
-                        "-vf", f"scale=480:-1,tile={cols}x{rows}:padding=6:color=white",
-                        "-frames:v", "1", str(sheet)], check=False)
-        if sheet.is_file():
+        call([tool("ffmpeg"), "-v", "error", "-y", "-i", "spot_%02d.jpg", "-vf",
+              f"scale=480:-1,tile={cols}x{rows}:padding=6:color=white", "-frames:v", "1", sheet.name], str(out_dir))
+        if sheet.is_file() and sheet.stat().st_size:
             report["contact_sheet"] = sheet.name
+        else:
+            errors.append("contact_sheet.jpg was not drawn")
 
-    report["errors"], report["warnings"] = errors, warnings
-    (out_dir / "render_check.json").write_text(json.dumps(report, ensure_ascii=False, indent=2),
-                                               encoding="utf-8")
+    report["errors"], report["warnings"], report["notes"] = errors, warnings, notes
+    report_text = json.dumps(report, indent=2, ensure_ascii=False)
+    (out_dir / "render_check.json").write_text(report_text, encoding="utf-8")
     print(f"video={args.video.name} duration_s={report['duration_s']} "
           f"{report.get('width')}x{report.get('height')}@{report.get('fps')} "
           f"codec={report.get('codec')} audio={'yes' if a else 'no'}"
           + (f" lufs={report.get('integrated_lufs')} true_peak={report.get('true_peak_dbfs')}"
-             if args.loudness else ""))
+             if args.loudness else "")
+          + f" picture_s={report.get('picture_s')} sound_s={report.get('sound_s')}")
     for e in errors:
         print(f"ERROR {e}")
     for w in warnings:
         print(f"WARN  {w}")
+    for n in notes:
+        print(f"INFO  {n}")
     for s, e, m in report.get("small_motion_intervals", []):
         print(f"INFO  only small elements move {s:.2f}-{e:.2f}s (step {m}); confirm on the spot frame")
-    for f in frames:
+    for f in report.get("flashes", []):
+        if f["allowed"]:
+            print(f"INFO  flash at {f['start']:.3f}s is on the --flash-ok list")
+    for f in shots:
         print(f"frame {f['file']} at {f['time_s']}s")
     if report.get("waveform"):
         print(f"waveform {report['waveform']} ({report['waveform_marks']} coral marks, grid = {report['waveform_grid_s']} s)")
@@ -7870,6 +8409,7 @@ workflow; the frame presets come from the local `hyperframes` skill (assets/fram
                                           .hyperframes/caption-skin.html (--list prints the names)
   sync-durations --project P              each frame's `- duration:` from audio_meta.json duration_s
   packets --project P                     one work packet per frame in .hyperframes/frame-packets/
+                                          (warns about frames whose `- reads:` is missing)
   captions --project P                    caption_groups.json + compositions/captions.html
   assemble --project P                    index.html: frame hosts, voice, captions, music, effects
   transitions inject|verify --project P   overlap neighbouring frames for each `transition_in`
@@ -8232,6 +8772,29 @@ def cmd_sync(a) -> int:
 
 # ---------- packets ----------
 
+TIME_SPAN = re.compile(r"\d+(?:\.\d+)?\s*s?\s*[-–—~～]\s*\d+(?:\.\d+)?\s*(?:s\b|秒)", re.I)
+
+
+def viewer_reads(block: str) -> str:
+    """What a frame's `reads` line says, however it is laid out: after a half- or full-width colon, or as
+    an indented list under it. A comment, an unfilled <…> placeholder (its times may be there already) and
+    marks without a word or number (quotes, …, YAML's >-) count as nothing."""
+    said, under = [], None
+    for line in re.sub(r"<!--.*?-->", "", block, flags=re.S).splitlines():
+        indent = len(line) - len(line.lstrip())
+        head = re.match(r"\s*[-*]\s+[*`]*reads[*`]*\s*[:：][*`]*(.*)$", line, re.I)
+        if head:
+            under = indent
+            said.append(head.group(1))
+        elif under is not None and line.strip():
+            if indent > under:
+                said.append(re.sub(r"^(?:[-*+]|\d+[.)、])\s*", "", line.strip()))
+            else:
+                under = None
+    text = " ".join(x for x in (re.sub(r"<.*?>", "", s).strip(" \t\"'|>") for s in said) if x)
+    return text if re.search(r"\w", TIME_SPAN.sub("", text)) else ""
+
+
 def cmd_packets(a) -> int:
     project = Path(a.project).resolve()
     front, frames = load_storyboard(project)
@@ -8259,6 +8822,11 @@ def cmd_packets(a) -> int:
     if not ctx.exists():
         shutil.copyfile(DISPATCH_TEMPLATE, ctx)
         print("copied the dispatch template to _dispatch_context.md: fill every <…> before dispatch")
+    # A warning, not a stop: storyboards written before 2026-12-23 have no `reads` and must still build.
+    silent = [str(f["number"]) for f in frames if not viewer_reads(f["block"])]
+    if silent:
+        print(f"WARN frame {', '.join(silent)}: no `- reads:` line; write what the viewer must understand there, "
+              "in order, with times, then run packets again before dispatch")
     return 0
 
 
@@ -10540,7 +11108,8 @@ Section labels may be Chinese or English ([副歌], [Chorus], [Pre-Chorus],
 Subcommands:
     init      create timeline.json with every cue untimed
     align     fill cue times from one or more STT files (.srt, Groq verbose
-              .json, or stt_words.py .json); re-run with no --stt to reuse them
+              .json, or stt_words.py .json); re-run with no --stt to reuse them.
+              --lead sets how early a cue may appear (default 0.15 s, kept for re-runs)
     gaps      list the time windows of cues that still need review, with the
               stt_words.py command that re-listens to each window
     set       fix one cue's start and/or end (manual, or --estimated)
@@ -10558,6 +11127,7 @@ import argparse
 from difflib import SequenceMatcher
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 import shutil
@@ -10571,7 +11141,7 @@ SRT_TIME = re.compile(
     r"(\d+):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d+):(\d{2}):(\d{2})[,.](\d{1,3})"
 )
 BREAK_AFTER = set("，、。！？；：,.!?;: 　")
-LEAD_IN = 0.15        # show a cue slightly before the voice starts
+LEAD_IN = 0.15        # show a cue at most this long before the voice starts (align --lead)
 TAIL = 0.4            # hold after the voice ends when the next cue is far away
 MIN_CONFIDENCE = 0.6  # below this a cue needs a human/listening check
 KEPT = ("manual", "estimated")  # sources that align never overwrites
@@ -10590,7 +11160,7 @@ SECTION_KINDS = (  # order matters: pre-chorus before chorus
 
 def read_text_file(path: Path) -> list[dict]:
     cues, section = [], None
-    for raw in path.read_text(encoding="utf-8-sig").splitlines():
+    for raw in read_file(path, "text file", str.splitlines):
         line = raw.rstrip("\r\n")
         if not line.strip():
             continue
@@ -10625,18 +11195,56 @@ def audio_duration(path: Path) -> float:
          "-of", "default=nw=1:nk=1", str(path)],
         capture_output=True, text=True, check=False,
     )
-    if out.returncode or not out.stdout.strip():
+    seconds = finite(out.stdout.strip())  # a live recording states "N/A"
+    if out.returncode or seconds is None:
         sys.exit(f"STOP: cannot read duration of {path}")
-    return round(float(out.stdout.strip()), 3)
+    return round(seconds, 3)
+
+
+def finite(value) -> float | None:
+    """A usable number of seconds; None for missing, text, NaN and infinity."""
+    try:
+        seconds = float(value)
+    except (TypeError, ValueError):
+        return None
+    return seconds if math.isfinite(seconds) else None
+
+
+def read_file(path: Path, what: str, parse):
+    """parse(text of the file), or one plain sentence and exit 1 when it is missing or unreadable."""
+    try:
+        return parse(path.read_text(encoding="utf-8-sig"))
+    except FileNotFoundError:
+        sys.exit(f"STOP: {what} not found: {path}")
+    except (OSError, ValueError) as exc:  # ValueError covers broken JSON and text that is not UTF-8
+        sys.exit(f"STOP: cannot read {what} {path}: {exc}")
 
 
 def load(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
+    data = read_file(path, "timeline", json.loads)
+    if not isinstance(data, dict) or not isinstance(data.get("cues"), list):
+        sys.exit(f"STOP: {path} is not a timeline made by `lyrics_timeline.py init` (no cues in it)")
+    for n, cue in enumerate(data["cues"], 1):  # people edit this file by hand
+        if not isinstance(cue, dict) or not isinstance(cue.get("text"), str) or not isinstance(cue.get("id"), int):
+            sys.exit(f"STOP: cue {n} in {path} needs a whole-number \"id\" and a \"text\"")
+        for key, empty in (("start", None), ("end", None), ("source", "unset"), ("section", None)):
+            cue.setdefault(key, empty)
+        for key in ("start", "end"):
+            if cue[key] is not None and (isinstance(cue[key], str) or finite(cue[key]) is None):
+                sys.exit(f"STOP: cue {n} in {path} has {key} {cue[key]!r}; it needs seconds as a plain number, or null")
+    return data
 
 
 def save(path: Path, data: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_file(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+
+
+def write_file(path: Path, text: str) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        sys.exit(f"STOP: cannot write {path}: {exc.strerror}")
 
 
 def width(text: str) -> float:
@@ -10694,18 +11302,38 @@ def fmt_srt(seconds: float) -> str:
 
 # ---------- STT parsing ----------
 
+def timed(path: Path, kind: str, items: list) -> list[tuple[str, float, float]]:
+    """(text, start, end) of every word or segment; stops when any of them has no usable time."""
+    units, untimed = [], []
+    for n, item in enumerate(items, 1):
+        text = item.get("word", item.get("text", "")) if isinstance(item, dict) else item
+        start, end = (finite(item.get(k)) if isinstance(item, dict) else None for k in ("start", "end"))
+        if start is None or end is None:
+            untimed.append(f"{kind} {n} {text!r}")
+        else:
+            units.append(("" if text is None else str(text), start, end))
+    if untimed:
+        sys.exit(f"STOP: {len(untimed)} of {len(items)} {kind}s in {path} have no start or end time, first: "
+                 f"{untimed[0]}; transcribe again with word times, or give the .srt of the same recording")
+    return units
+
+
 def stt_units(path: Path) -> list[tuple[str, float, float]]:
     """Return (text, start, end) units, word-level when the JSON has words."""
     if path.suffix.lower() == ".json":
-        data = json.loads(path.read_text(encoding="utf-8"))
-        words = data.get("words") or [
-            w for seg in data.get("segments", []) for w in (seg.get("words") or [])
-        ]
-        if words:
-            return [(w.get("word", w.get("text", "")), float(w["start"]), float(w["end"])) for w in words]
-        return [(s.get("text", ""), float(s["start"]), float(s["end"])) for s in data.get("segments", [])]
+        data = read_file(path, "STT file", json.loads)
+        known = isinstance(data, dict) and ("words" in data or "segments" in data)  # both empty: nothing was heard
+        segments, words = (data.get("segments") or [], data.get("words") or []) if known else (None, None)
+        if not (isinstance(segments, list) and isinstance(words, list) and all(
+                isinstance(s, dict) and isinstance(s.get("words") or [], list) for s in segments)):
+            sys.exit(f"STOP: {path} is not a transcription JSON with times (it needs \"words\" or \"segments\")")
+        words = words or [w for seg in segments for w in (seg.get("words") or [])]
+        return timed(path, "word", words) if words else timed(path, "segment", segments)
     units, block = [], []
-    for line in path.read_text(encoding="utf-8-sig").splitlines() + [""]:
+    lines = read_file(path, "STT file", str.splitlines)
+    if any(x.strip() for x in lines) and not any(SRT_TIME.search(x) for x in lines):
+        sys.exit(f"STOP: no SRT times (00:00:01,000 --> 00:00:03,000) in {path}; give an .srt or a transcription .json")
+    for line in lines + [""]:
         if line.strip():
             block.append(line)
             continue
@@ -10765,12 +11393,13 @@ def file_window(path: Path):
     """The (start, end) window a stt_words.py file covers, or None for a whole-song file."""
     if path.suffix.lower() != ".json":
         return None
-    window = json.loads(path.read_text(encoding="utf-8")).get("window")
+    window = read_file(path, "STT file", json.loads).get("window")
     if not window:
         return None
-    lo = float(window[0] or 0.0)
-    hi = float(window[1]) if window[1] is not None else float("inf")
-    return lo, hi
+    ends = [finite(x) for x in window] if isinstance(window, list) and len(window) == 2 else []
+    if not ends or any(x is not None and e is None for x, e in zip(window, ends)):
+        sys.exit(f"STOP: {path} has window {window!r}; it needs [start, end] in seconds")
+    return ends[0] or 0.0, float("inf") if ends[1] is None else ends[1]
 
 
 def cue_candidates(cues: list[dict], units, to_simplified, window=None) -> list[tuple[float, float | None, float | None]]:
@@ -10877,8 +11506,11 @@ def cmd_align(args) -> int:
             cue["start"] = cue["end"] = None
             cue["source"] = "interpolated"
             cue.pop("stt", None)
+    if args.lead is not None:
+        data["lead_s"] = args.lead  # remembered, so re-flowing after `set` keeps it
+    lead = data.get("lead_s", LEAD_IN)
     fill_gaps(cues, data.get("audio_duration_s"))
-    polish(cues, data.get("audio_duration_s"))
+    polish(cues, data.get("audio_duration_s"), lead)
     for cue in cues:
         cue.setdefault("section_kind", section_kind(cue.get("section")))
     data["stt_files"] = [str(p) for p in paths]
@@ -10887,7 +11519,7 @@ def cmd_align(args) -> int:
     save(args.timeline, data)
     review = [c["id"] for c in cues if needs_review(c)]
     print(f"aligned={sum(c['source'] == 'stt-aligned' for c in cues)}/{len(cues)} "
-          f"needs_review={len(review)} opencc={'yes' if to_simplified else 'no'}")
+          f"needs_review={len(review)} opencc={'yes' if to_simplified else 'no'} lead={lead:g}")
     for path, count in zip(paths, used):
         print(f"  cues_from {path.name}={count}")
     if review:
@@ -10944,13 +11576,16 @@ def fill_gaps(cues: list[dict], duration) -> None:
         i = j
 
 
-def polish(cues: list[dict], duration) -> None:
-    """Lead in, hold through short gaps, and remove overlaps."""
+def polish(cues: list[dict], duration, lead: float = LEAD_IN) -> None:
+    """Lead in, hold through short gaps, and remove overlaps.
+
+    A cue that follows within a second starts at most 0.05 s early whatever the lead,
+    because the cue before it stays up until then."""
     for i, cue in enumerate(cues):
         if cue["source"] in KEPT:
             continue
         prev_end = cues[i - 1]["end"] if i else 0.0
-        cue["start"] = round(max(prev_end, cue["start"] - LEAD_IN, 0.0), 3)
+        cue["start"] = round(max(prev_end, cue["start"] - lead, 0.0), 3)
         nxt = cues[i + 1]["start"] if i + 1 < len(cues) else None
         if nxt is not None:
             gap = nxt - cue["end"]
@@ -11060,7 +11695,7 @@ def cmd_check(args) -> int:
     data = load(args.timeline)
     errors, warnings = [], []
     cues = data["cues"]
-    text_path = args.text or Path(data["source_text"])
+    text_path = args.text or Path(data.get("source_text") or "(not recorded; give --text)")
     if not text_path.is_file():
         errors.append(f"source text not found: {text_path}")
     else:
@@ -11114,8 +11749,7 @@ def cmd_srt(args) -> int:
             sys.exit(f"STOP: cue {cue['id']} has no time; run align or set first")
         text = "\n".join(wrap(cue["text"], args.max_width))
         blocks.append(f"{n}\n{fmt_srt(cue['start'])} --> {fmt_srt(cue['end'])}\n{text}\n")
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text("\n".join(blocks), encoding="utf-8")
+    write_file(args.out, "\n".join(blocks))
     print(f"srt={args.out} cues={len(blocks)}")
     return 0
 
@@ -11132,14 +11766,17 @@ def cmd_js(args) -> int:
             for c in data["cues"]
         ],
     }
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(
-        "// Generated by lyrics_timeline.py from timeline.json; edit the JSON, not this file.\n"
-        "window.CUE_TIMELINE = " + json.dumps(payload, ensure_ascii=False, indent=2) + ";\n",
-        encoding="utf-8",
-    )
+    write_file(args.out, "// Generated by lyrics_timeline.py from timeline.json; edit the JSON, not this file.\n"
+               "window.CUE_TIMELINE = " + json.dumps(payload, ensure_ascii=False, indent=2) + ";\n")
     print(f"js={args.out} cues={len(payload['cues'])}")
     return 0
+
+
+def lead_seconds(text: str) -> float:
+    value = float(text)
+    if not 0 <= value <= 2:
+        raise argparse.ArgumentTypeError("give seconds between 0 and 2")
+    return value
 
 
 def main() -> int:
@@ -11158,6 +11795,9 @@ def main() -> int:
     p.add_argument("--stt", type=Path, action="append",
                    help="STT file, repeatable: primary first, then stt_words.py gap files")
     p.add_argument("--overwrite-manual", action="store_true", help="also re-time manual/estimated cues")
+    p.add_argument("--lead", type=lead_seconds,
+                   help=f"show each cue up to this many seconds before the voice (default {LEAD_IN}, or the "
+                        "value given last time); 0.05 at most when the previous cue ended under a second ago")
     p.set_defaults(func=cmd_align)
 
     p = sub.add_parser("gaps")
@@ -17025,18 +17665,22 @@ class WaveformRunTests(unittest.TestCase):
             self.assertTrue((out / "waveform.png").stat().st_size > 0)
             self.assertIn("waveform waveform.png (3 coral marks", r.stdout)
 
-    def test_short_soundtrack_peak_meets_its_line(self):
+    def test_late_soundtrack_peak_meets_its_line(self):
+        """The track starts at 0.5 s and clicks 0.5 s later: still at 1.0 s of the film."""
+        self.test_short_soundtrack_peak_meets_its_line(late=0.5)
+
+    def test_short_soundtrack_peak_meets_its_line(self, late=0.0):
         """4 s picture, 2 s soundtrack with a click at 1.0 s, --transitions 1.0: same column."""
         with tempfile.TemporaryDirectory() as d:
             video = Path(d) / "short_audio.mp4"
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=4",
-                            "-f", "lavfi", "-i",
-                            "aevalsrc='if(between(t,1.0,1.02),0.9*sin(2*PI*1000*t),0)':s=48000:d=2",
+                            "-itsoffset", str(late), "-f", "lavfi", "-i",
+                            f"aevalsrc='if(between(t,{1 - late},{1.02 - late}),0.9*sin(2*PI*1000*t),0)':s=48000:d=2",
                             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(video)], check=True)
             out = Path(d) / "checks"
             r = subprocess.run([sys.executable, str(SKILL / "scripts" / "check_render.py"), str(video),
                                 "--width", "320", "--height", "180", "--transitions", "1.0",
-                                "--beats", "1.0004", "--out-dir", str(out)],
+                                "--beats", "1.0004", "--max-av-gap", "3", "--out-dir", str(out)],
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             report = json.loads((out / "render_check.json").read_text(encoding="utf-8"))
@@ -17063,6 +17707,670 @@ class WaveformRunTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CHECK_RENDER_PY_20E2C0886E
+
+# code-animation-video/tests/test_check_render_films.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_check_render_films.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_check_render_films.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CHECK_RENDER_FILMS_PY_1E994659ED'
+"""check_render.py on small synthetic films: every hard check has a good film that passes and a bad one that fails."""
+import argparse
+import io
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+SKILL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SKILL / "scripts"))
+import check_render  # noqa: E402
+
+
+def frame(t, avg, low=None, high=None, u=128.0, v=128.0, dark=None, light=None, whites=None, blacks=None):
+    """One row the way scan() returns it; flat pictures have low = high = avg. dark / light are the
+    extreme pixels when they lie outside the 10th / 90th percentile (thin text on a plain page);
+    whites / blacks are the shares of nearly white and nearly black pixels."""
+    low, high = float(avg if low is None else low), float(avg if high is None else high)
+    return {"t": t, "avg": float(avg), "low": low, "high": high, "u": float(u), "v": float(v),
+            "min": low if dark is None else float(dark), "max": high if light is None else float(light),
+            "whites": float(low >= 222) if whites is None else whites,
+            "blacks": float(high <= 32) if blacks is None else blacks}
+
+
+def clip(levels, fps=30.0):
+    """Frames from a list of numbers (busy picture of that mean) or ready-made dicts without a time."""
+    out = []
+    for n, x in enumerate(levels):
+        row = dict(x) if isinstance(x, dict) else frame(0, x, max(16, x - 60), min(235, x + 60))
+        out.append(dict(row, t=n / fps))
+    return out
+
+
+BLACK, WHITE = frame(0, 16), frame(0, 235)
+
+
+class FlashRuleTests(unittest.TestCase):
+    def kinds(self, levels, fps=30.0):
+        return [(f["kind"], f["frames"]) for f in check_render.find_flashes(clip(levels, fps))]
+
+    def test_one_and_two_stray_frames_are_found(self):
+        self.assertEqual(self.kinds([120] * 9 + [WHITE] + [120] * 9), [("white", 1)])
+        self.assertEqual(self.kinds([120] * 9 + [BLACK] * 2 + [120] * 9), [("black", 2)])
+
+    def test_a_gap_between_two_different_shots_is_found(self):
+        self.assertEqual(self.kinds([90] * 9 + [BLACK] + [180] * 9), [("black", 1)])
+
+    def test_the_limit_is_time_not_a_frame_count(self):
+        self.assertEqual(self.kinds([120] * 9 + [WHITE] * 5 + [120] * 9, 60), [("white", 5)])   # 83 ms
+        self.assertEqual(self.kinds([120] * 9 + [WHITE] * 6 + [120] * 9, 60), [])               # 100 ms
+        self.assertEqual(self.kinds([120] * 9 + [WHITE] * 2 + [120] * 9, 24), [("white", 2)])   # 83 ms
+        self.assertEqual(self.kinds([120] * 9 + [WHITE] * 3 + [120] * 9, 30), [])               # 100 ms, deliberate
+
+    def test_a_half_bright_flicker_needs_the_same_picture_back(self):
+        self.assertEqual(self.kinds([100] * 9 + [170] + [100] * 9), [("jump", 1)])
+        other = frame(0, 100, 20, 235, 90, 170)  # same mean, another picture: a very short shot
+        self.assertEqual(self.kinds([100] * 9 + [170] + [other] * 9), [])
+
+    def test_fades_dips_and_flash_transitions_are_left_alone(self):
+        dip = [120] * 9 + [94, 68, 42, 16, 42, 68, 94] + [120] * 9
+        quick_dip = [200] * 9 + [154, 108, 62, BLACK, 62, 108, 154] + [200] * 9
+        fade_from_black = [120] * 9 + [BLACK, 60, 104, 148] + [150] * 9
+        white_decay = [100] * 9 + [WHITE, 190, 150, 115] + [100] * 9
+        for levels in (dip, quick_dip, fade_from_black, white_decay):
+            self.assertEqual(self.kinds(levels), [], levels)
+            self.assertEqual(self.kinds(levels, 60), [], levels)
+
+    def test_hard_cuts_and_a_short_montage_are_left_alone(self):
+        self.assertEqual(self.kinds([60] * 9 + [150] * 9 + [40] * 9), [])
+        shots = [frame(0, 60, 20, 110, 120, 140), frame(0, 150, 90, 220, 110, 135), frame(0, 70, 16, 200, 140, 120),
+                 frame(0, 190, 140, 230, 128, 128), frame(0, 50, 16, 90, 100, 150)]
+        self.assertEqual(self.kinds([s for s in shots for _ in range(2)] * 3), [])
+
+    def test_a_strobe_is_listed_flash_by_flash(self):
+        self.assertEqual(self.kinds([120] * 5 + [WHITE, 120] * 3 + [120] * 5), [("white", 1)] * 3)
+
+    def test_the_first_and_last_frames_count_too(self):
+        self.assertEqual(self.kinds([BLACK] + [120] * 9), [("black", 1)])
+        self.assertEqual(self.kinds([120] * 9 + [WHITE] * 2), [("white", 2)])
+        self.assertEqual(self.kinds([WHITE] * 3 + [120] * 9 + [BLACK] * 3), [])                 # 100 ms, deliberate
+        self.assertEqual(self.kinds([BLACK, 60, 104, 148] + [150] * 9 + [104, 60, BLACK]), [])  # quick fades
+        self.assertEqual(self.kinds([BLACK] * 9), [])                                          # black all through
+        found = check_render.find_flashes(clip([BLACK] + [120] * 9 + [BLACK]))
+        self.assertEqual([(round(f["start"], 3), round(f["end"], 3), f["luma"]) for f in found],
+                         [(0, 0.033, [16, 120]), (0.333, 0.367, [120, 16])])
+
+    def test_a_long_held_frame_is_not_a_flash(self):  # screen recordings hold one frame for seconds
+        rows = [dict(frame(0, 120, 60, 180), t=0.0), dict(WHITE, t=3.0), dict(frame(0, 120, 60, 180), t=6.0),
+                dict(frame(0, 120, 60, 180), t=9.0)]
+        self.assertEqual(check_render.find_flashes(rows), [])
+        self.assertEqual(check_render.find_flashes(rows[:2]), [])
+        ending = clip([120] * 9 + [BLACK])  # the last picture stays on screen until the film ends
+        for film_end, kinds in ((0.0, ["black"]), (0.333, ["black"]), (0.38, ["black"]), (0.7, [])):
+            self.assertEqual([f["kind"] for f in check_render.find_flashes(ending, film_end)], kinds, film_end)
+
+    def verdict(self, levels, transitions=(), allowed=()):
+        errors, warnings = [], []
+        check_render.check_flashes(check_render.find_flashes(clip(levels)), list(transitions), list(allowed),
+                                   errors, warnings)
+        return len(errors), len(warnings)
+
+    PAPER, DARK = frame(0, 208, 180, 226), frame(0, 40, 18, 90)  # 27 below white, 24 above black
+
+    def test_a_blank_frame_at_a_hard_cut_is_found_when_one_shot_is_nearly_as_bright(self):
+        for blank, kind, one, other in ((WHITE, "white", self.PAPER, 60), (BLACK, "black", self.DARK, 170)):
+            for n in (1, 2):
+                for cut in ([one] * 9 + [blank] * n + [other] * 9, [other] * 9 + [blank] * n + [one] * 9):
+                    self.assertEqual(self.kinds(cut), [(kind, n)])
+                    self.assertEqual(self.verdict(cut), (1, 0))
+            cut = [one] * 9 + [blank] + [other] * 9
+            self.assertEqual(self.verdict(cut, transitions=[0.3]), (0, 1))
+            self.assertEqual(self.verdict(cut, allowed=[0.3]), (0, 0))
+            self.assertEqual(self.kinds([one] * 9 + [blank] * 3 + [other] * 9), [])  # 100 ms, deliberate
+
+    def test_pages_that_are_white_or_black_anyway_are_left_alone(self):
+        text_page = frame(0, 228, 235, 235, dark=60)            # thin dark text on white
+        bold_page = frame(0, 215, 235, 235, dark=16)            # bold text on 9% of a white page
+        line_art = frame(0, 36, 31, 31, light=230)              # light lines on #121212
+        for page, blank, other in ((text_page, WHITE, 60), (bold_page, WHITE, 60), (line_art, frame(0, 31), 170)):
+            self.assertEqual(self.kinds([page] * 9 + [blank] + [other] * 9), [])
+            self.assertEqual(self.kinds([other] * 9 + [blank] * 2 + [page] * 9), [])  # drawing arrives two frames later
+            self.assertEqual(self.kinds([page] * 9 + [blank] + [page] * 9), [])
+        self.assertEqual(self.kinds([WHITE] * 9 + [BLACK] * 9), [])                   # white to black, hard cut
+        self.assertEqual(self.kinds([text_page] * 9 + [line_art] * 9 + [text_page] * 9), [])
+
+    def test_a_page_whose_drawing_arrives_late_only_warns(self):
+        page, next_page = (frame(0, 185 + n, 90, 235, whites=0.6) for n in (0, 5))
+        panel, next_panel = (frame(0, 95 + n, 31, 222, blacks=0.6) for n in (0, 5))
+        for shots, blank in ((([page] * 9, [next_page] * 9), WHITE), (([panel] * 9, [next_panel] * 9), frame(0, 31))):
+            for one, other in (shots, ([60] * 9, shots[0]), (shots[0], [150] * 9)):
+                self.assertEqual(self.verdict(one + [blank] * 2 + other), (0, 1), (one[0], other[0]))
+            self.assertEqual(self.verdict([blank] + shots[0]), (0, 1))            # an empty first frame
+            self.assertEqual(self.verdict(shots[0] + [blank] + shots[0]), (1, 0))  # the same page blinks out
+
+    def test_an_empty_page_between_two_dense_pages_only_warns(self):
+        self.assertEqual(self.kinds([self.PAPER] * 9 + [WHITE] + [self.PAPER] * 9), [("white", 1)])
+        self.assertEqual(self.verdict([self.PAPER] * 9 + [WHITE] + [self.PAPER] * 9), (0, 1))
+
+    def test_a_fade_that_ends_in_one_black_frame_before_a_cut_is_left_alone(self):
+        for step in (8, 14, 20, 40):
+            fade = [frame(0, x, 16, min(235, x * 2)) for x in range(136, 33, -step)]
+            self.assertEqual(self.kinds([136] * 9 + fade + [BLACK] + [150] * 9), [], step)
+            self.assertEqual(self.kinds([150] * 9 + [BLACK] + fade[::-1] + [136] * 9), [], step)
+
+    def test_transition_and_flash_ok_soften_the_verdict(self):
+        def verdict(transitions=(), allowed=()):
+            errors, warnings = [], []
+            found = check_render.find_flashes(clip([120] * 30 + [WHITE] + [120] * 30))
+            check_render.check_flashes(found, list(transitions), list(allowed), errors, warnings)
+            return len(errors), len(warnings), found[0]["allowed"]
+        self.assertEqual(verdict(), (1, 0, False))
+        self.assertEqual(verdict(transitions=[1.2]), (0, 1, False))
+        self.assertEqual(verdict(transitions=[2.0]), (1, 0, False))
+        self.assertEqual(verdict(allowed=[1.0]), (0, 0, True))
+        self.assertEqual(verdict(allowed=[0.92]), (0, 0, True))
+        self.assertEqual(verdict(allowed=[0.75]), (1, 0, False), "a time meant for another flash")
+
+
+class FrameStepTests(unittest.TestCase):
+    def test_steady_jittery_and_holed(self):
+        steady = [n / 30 for n in range(90)]
+        self.assertFalse(check_render.frame_steps(steady)["variable"])
+        self.assertFalse(check_render.frame_steps([round(t, 3) for t in steady])["variable"])  # MKV rounds to 1 ms
+        jitter = [0.0]
+        for n in range(90):
+            jitter.append(jitter[-1] + (0.033 if n % 5 else 0.08))
+        self.assertTrue(check_render.frame_steps(jitter)["variable"])
+        holed = steady[:30] + [t + 1.0 for t in steady[30:]]
+        got = check_render.frame_steps(holed)
+        self.assertFalse(got["variable"])
+        self.assertEqual([(round(a, 2), round(b, 2)) for a, b in got["holes"]], [(0.97, 2.0)])
+        for lost, listed in ((2, 0), (3, 1), (15, 1)):  # 67 ms is quiet, 0.1 s is listed
+            self.assertEqual(len(check_render.frame_steps(steady[:30] + steady[30 + lost:])["holes"]), listed, lost)
+        self.assertEqual(check_render.frame_steps([0.0])["holes"], [])
+
+
+class LostFrameRuleTests(unittest.TestCase):
+    def judge(self, lost, source=None, wanted=None, theirs=()):
+        times = [n / 30 for n in range(900) if not 300 <= n < 300 + lost]
+        with mock.patch.object(check_render, "packet_times", return_value=[(t, t) for t in theirs]):
+            errors, warnings = check_render.lost_frames(check_render.frame_steps(times), source, wanted)
+        return len(errors), len(warnings)
+
+    def test_half_a_second_fails_and_less_warns(self):
+        self.assertEqual([self.judge(n) for n in (0, 2, 3, 14, 15, 18)],
+                         [(0, 0), (0, 0), (0, 1), (0, 1), (1, 0), (1, 0)])
+
+    def test_a_source_recorded_with_the_hole_only_warns(self):
+        clip, steady = Path("clip.mov"), [n / 30 for n in range(3000)]
+        same = [t for n, t in enumerate(steady) if not 2000 <= n < 2018]
+        late = steady[:2000] + [steady[2000] + n * 0.045 + n % 2 * 0.01 for n in range(900)]
+        self.assertEqual(self.judge(18, clip, {"fps": None, "variable": True, "index": 0}), (0, 1))
+        # fps None alone says no more than "the average is off": one hole or a held last picture does that too
+        for wanted in ({"fps": 30.0, "variable": False, "index": 0}, {"fps": None, "variable": False, "index": 0}):
+            self.assertEqual(self.judge(18, clip, wanted, same), (0, 1))    # the same hole
+            self.assertEqual(self.judge(60, clip, wanted, same), (1, 0))    # a longer one is new
+            self.assertEqual(self.judge(18, clip, wanted, steady), (1, 0))
+            self.assertEqual(self.judge(18, clip, wanted, late), (0, 1))    # uneven after its first minute
+
+
+X264 = ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"]
+TONE = "sine=f=440:r=48000"
+
+
+def make(out, *args):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *args, str(out)], check=True)
+    return out
+
+
+def film(out, seconds=3.0, sound=None, size="320x180", rate="30", look="", tone=TONE, codec=X264, sound_codec="aac"):
+    """A moving test picture plus a tone. `look` is an extra video filter."""
+    vf = ["-vf", look] if look else []
+    return make(out, "-f", "lavfi", "-i", f"testsrc2=s={size}:r={rate}:d={seconds}", "-f", "lavfi", "-i",
+                f"{tone}:d={seconds if sound is None else sound}", *codec, *vf, "-c:a", sound_codec)
+
+
+def run_check(video, *args, size=(320, 180), cwd=None):
+    """(exit code, stdout, report) of the real command line."""
+    out = Path(cwd or "", str(video) + "_checks")
+    want = ["--width", str(size[0]), "--height", str(size[1])] if size else []
+    r = subprocess.run([sys.executable, str(SKILL / "scripts" / "check_render.py"), str(video), *want,
+                        *map(str, args), "--out-dir", str(out)], capture_output=True, text=True, cwd=cwd)
+    path = out / "render_check.json"
+    return r.returncode, r.stdout + r.stderr, json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+class FilmCase(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="films_")
+        self.addCleanup(folder.cleanup)
+        self.d = Path(folder.name)
+
+    def passes(self, video, *args, size=(320, 180), warnings=0):
+        code, out, report = run_check(video, *args, size=size)
+        self.assertEqual((code, report.get("errors")), (0, []), out)
+        self.assertEqual(len(report["warnings"]), warnings, out)
+        return report
+
+    def fails(self, video, *args, size=(320, 180), saying=""):
+        code, out, report = run_check(video, *args, size=size)
+        self.assertEqual(code, 1, out)
+        self.assertTrue(any(saying in e for e in report["errors"]), out)
+        self.assertIn("result=FAIL", out)
+        return report
+
+
+class LengthTests(FilmCase):
+    def test_good_film_passes_with_every_kind_of_source_audio(self):
+        v = film(self.d / "ok.mp4", 4)
+        for name, codec in (("s.wav", []), ("s.mp3", ["-c:a", "libmp3lame"]), ("s.m4a", ["-c:a", "aac"]),
+                            ("no_index.mp3", ["-c:a", "libmp3lame", "-q:a", "4", "-write_xing", "0"]),
+                            ("s.aac", ["-c:a", "aac"])):
+            song = make(self.d / name, "-f", "lavfi", "-i", TONE + ":d=4", *codec)
+            report = self.passes(v, "--audio", song)
+            self.assertAlmostEqual(report["source_audio_duration_s"], 4.0, delta=0.06, msg=name)
+
+    def test_containers_without_a_stream_length_are_measured_from_packets(self):
+        v = film(self.d / "ok.mp4", 3)
+        short = film(self.d / "short.mp4", 1.5, sound=3)
+        for ext in ("mkv", "ts"):
+            good = make(self.d / f"ok.{ext}", "-i", str(v), "-c", "copy")
+            report = self.passes(good)  # TS also needs the slow way to take spot frames
+            self.assertEqual(len(report["spot_frames"]), 5)
+            self.assertAlmostEqual(report["sound_s"], 3.0, delta=0.05)
+            bad = make(self.d / f"short.{ext}", "-i", str(short), "-c", "copy")
+            self.assertAlmostEqual(self.fails(bad, saying="picture stops at 1.5")["picture_s"], 1.5, delta=0.03)
+
+    def test_picture_that_stops_early_fails_and_spots_stay_on_the_picture(self):
+        v = film(self.d / "pic.mp4", 2, sound=4)
+        song = make(self.d / "song.wav", "-f", "lavfi", "-i", TONE + ":d=4")
+        report = self.fails(v, saying="picture stops at 2.00s, 2.00s before the sound")
+        self.assertEqual(report["missing_spot_times"], [])
+        self.assertTrue(all(f["time_s"] < 2 for f in report["spot_frames"]))
+        self.fails(v, "--audio", song, "--max-av-gap", "9", saying="picture 2.00s is shorter than the source audio 4.00s")
+
+    def test_sound_that_stops_early_fails_and_the_limit_can_be_raised(self):
+        v = film(self.d / "snd.mp4", 4, sound=2)
+        self.fails(v, saying="sound stops at 2.00s, 2.00s before the picture")
+        self.passes(v, "--max-av-gap", "3", warnings=1)
+        self.passes(v, "--silent")  # a declared silent cut does not need sound to the end
+
+    def test_a_small_gap_warns_and_a_tiny_one_is_quiet(self):
+        self.passes(film(self.d / "warn.mp4", 3, sound=3.3), warnings=1)
+        self.passes(film(self.d / "fine.mp4", 3, sound=3.05))
+
+    def test_audio_shorter_than_its_source_by_a_little_still_fails(self):
+        v = film(self.d / "v.mp4", 3)
+        song = make(self.d / "song.wav", "-f", "lavfi", "-i", TONE + ":d=3.25")
+        report = self.fails(v, "--audio", song, saying="audio stream 3.00s cuts off")
+        self.assertTrue(any(e.startswith("picture 3.00s") for e in report["errors"]))
+
+    def test_header_that_hides_a_missing_tail(self):
+        # 2 s of pictures, but the last packet claims 2 s: the header agrees with the 4 s of sound
+        v = film(self.d / "two.mp4", 2, sound=4, codec=[*X264, "-bf", "0"])
+        held = make(self.d / "held.mp4", "-i", str(v), "-c", "copy", "-bsf:v",
+                    "setts=duration=if(eq(N\\,59)\\,2/TB\\,DURATION)")
+        report = self.fails(held, saying="frames are missing")
+        self.assertAlmostEqual(report["picture_s"], 2.0, delta=0.05)
+        self.assertTrue(any(e.startswith("picture stops at 2.00s") for e in report["errors"]))
+
+    def test_frames_lost_in_the_middle(self):
+        def without(name, first, last, *more):
+            return film(self.d / name, 6, look=",".join([f"select='not(between(n,{first},{last}))'", *more]),
+                        codec=[*X264, "-fps_mode", "vfr"])
+        lost = without("lost.mp4", 60, 77)  # 0.6 s gone; 27 fps is this film's average, so only the hole is wrong
+        report = self.fails(lost, "--fps", "27", saying="no picture frame between 1.97s and 2.60s (0.60s missing)")
+        self.assertEqual((len(report["errors"]), report["variable_frame_rate"]), (1, False))
+        few = self.passes(without("few.mp4", 60, 65), warnings=1)
+        self.assertIn("frames missing in 1 place, between 1.97s and 2.20s (0.20s missing)", few["warnings"][0])
+        held = self.passes(without("held.mp4", 60, 104, "fps=30"))  # the same picture for 1.5 s, frame by frame
+        self.assertEqual(held["frame_gaps"], [])
+        vfr = film(self.d / "phone.mp4", 6, look="select='lt(n,90)+not(mod(n,3))'", codec=[*X264, "-fps_mode", "vfr"])
+        self.passes(lost, "--source", vfr, size=None, warnings=1)
+        self.passes(vfr, "--source", vfr, size=None, warnings=1)  # says the rate varies, blames no hole
+
+    def test_a_tail_of_exactly_half_a_second_is_lost_too(self):
+        v = film(self.d / "v.mp4", 2, sound=2.5, codec=[*X264, "-bf", "0"])
+        for held, lost in ((0.5 + 1 / 30, True), (0.4, False)):
+            tail = make(self.d / f"tail{lost}.mp4", "-i", str(v), "-c", "copy", "-bsf:v",
+                        f"setts=duration=if(eq(N\\,59)\\,{held}/TB\\,DURATION)")
+            code, out, report = run_check(tail, "--max-av-gap", "1")
+            self.assertEqual((code, any("frames are missing" in e for e in report["errors"])), (int(lost), lost), out)
+
+    def test_a_black_last_picture_held_on_purpose_is_no_flash(self):
+        v = film(self.d / "v.mp4", 2, sound=2.4, codec=[*X264, "-bf", "0"], look="drawbox=t=fill:color=black:enable='eq(n,59)'")
+        self.fails(v, saying="goes black for 1 frame at 1.967s")
+        held = make(self.d / "held.mp4", "-i", str(v), "-c", "copy", "-bsf:v",
+                    "setts=duration=if(eq(N\\,59)\\,0.4/TB\\,DURATION)")
+        code, out, report = run_check(held)
+        self.assertEqual((code, report["flashes"]), (0, []), out)
+
+    def test_a_clock_that_does_not_start_at_zero(self):  # live recordings; the header states the end time, 103 s
+        v = make(self.d / "live.mkv", "-i", str(film(self.d / "v.mp4", 3)), "-c", "copy", "-output_ts_offset", "100")
+        song = make(self.d / "song.wav", "-f", "lavfi", "-i", TONE + ":d=3")
+        report = self.passes(v, "--audio", song, "--transitions", "1,2")
+        self.assertAlmostEqual(report["duration_s"], 3.0, delta=0.05)
+        self.assertEqual((report["waveform_marks"], report["waveform_grid_s"]), (2, 1))
+
+    def test_a_live_webm_states_no_length(self):
+        v = film(self.d / "live.webm", 2, codec=["-c:v", "libvpx", "-deadline", "realtime", "-cpu-used", "8",
+                                                 "-live", "1"], sound_codec="libopus")
+        self.assertAlmostEqual(self.passes(v, "--codec", "vp8")["duration_s"], 2.0, delta=0.05)
+
+
+class NameTests(FilmCase):
+    def test_percent_signs_and_colons_in_names(self):
+        v = film(self.d / "100%完成.mp4", 1)
+        self.assertEqual(len(self.passes(v)["spot_frames"]), 5)
+        shutil.copy(v, self.d / "clip%03d.mp4")
+        self.passes(self.d / "clip%03d.mp4")
+        # a bare name with a colon looks like a protocol to ffmpeg; MKV also needs the packet times
+        make(self.d / "v.mkv", "-i", str(v), "-c", "copy").rename(self.d / "v1:cut.mkv")
+        code, out, report = run_check("v1:cut.mkv", "--source", "v1:cut.mkv", cwd=self.d)
+        self.assertEqual((code, report.get("errors")), (0, []), out)
+
+    def test_an_old_pass_does_not_outlive_a_run_that_stops(self):
+        v = film(self.d / "v.mp4", 1)
+        self.passes(v)
+        for args in (("--audio", self.d / "gone.wav"), ("--source", self.d / "gone.mov"), ("--times", "1，2"),
+                     ("--flash-ok", "1;2")):
+            self.passes(v)
+            code, out, report = run_check(v, *args)
+            self.assertEqual((code, report), (1, {}), out)
+            self.assertRegex(out, r"^STOP: ")
+        self.passes(v)
+        v.write_bytes(b"broken")
+        code, out, report = run_check(v)
+        self.assertEqual((code, report), (1, {}), out)
+
+    def test_an_output_folder_that_is_a_file_stops(self):
+        v = film(self.d / "v.mp4", 1)
+        Path(str(v) + "_checks").write_text("mine")
+        code, out, _ = run_check(v)
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r"^STOP: cannot create the output folder")
+
+
+class PictureTests(FilmCase):
+    def test_ten_bit_film_gets_the_same_warnings(self):
+        for depth in ("yuv420p", "yuv420p10le"):
+            codec = [*X264[:4], "-qp", "10", "-pix_fmt", depth]
+            box = "drawbox=x=40:y=40:w=8:h=8:t=fill:color="
+            still = film(self.d / f"still_{depth}.mp4", 3, codec=codec, look="trim=end_frame=1,tpad=stop_mode=clone:"
+                         f"stop_duration=3,format=yuv420p,{box}0x808080,{box}0x909090:enable='lt(mod(t,0.2),0.1)'")
+            blank = film(self.d / f"blank_{depth}.mp4", 3, codec=codec, look="drawbox=t=fill:color=0x8A8A8A:enable="
+                         "'between(t,1,2)',drawbox=x=100:y=20:w=60:h=60:t=fill:color=0xA8A8A8:enable='between(t,1,2)'")
+            self.assertTrue(run_check(still)[2]["static_intervals"], depth)  # a faint blink is no motion
+            self.assertTrue(run_check(blank)[2]["near_blank_intervals"], depth)
+
+    def test_exactly_one_second_of_black_fails(self):
+        self.fails(film(self.d / "end.mp4", 3, look="drawbox=t=fill:color=black:enable='gte(n,60)'"), saying="(1.00s)")
+        # 1.033333 -> 2.033333 s subtracts to 0.9999999999999998
+        self.fails(film(self.d / "middle.mp4", 3, look="drawbox=t=fill:color=black:enable='between(n,31,60)'"), saying="(1.00s)")
+        self.passes(film(self.d / "less.mp4", 3, look="drawbox=t=fill:color=black:enable='gte(n,63)'"), warnings=2)
+
+    def test_first_and_last_stray_frames_fail(self):
+        for name, look in (("first", "black:enable='eq(n,0)'"), ("last", "white:enable='eq(n,59)'")):
+            v = film(self.d / f"{name}.mp4", 2, look="drawbox=t=fill:color=" + look)
+            self.fails(v, saying="for 1 frame at " + ("0.000s" if name == "first" else "1.967s"))
+        self.passes(v, "--flash-ok", "1.97")
+
+
+class DecodeTests(FilmCase):
+    def test_damaged_middle_fails_with_the_first_lines(self):
+        v = film(self.d / "bad.mp4", 4)
+        data = bytearray(v.read_bytes())
+        mid = len(data) // 2
+        data[mid:mid + len(data) // 20] = bytes((n * 37 + 11) % 256 for n in range(len(data) // 20))
+        v.write_bytes(data)
+        report = self.fails(v, saying="does not decode cleanly")
+        self.assertGreater(report["decode"]["error_lines"], 0)
+        self.assertTrue(report["decode"]["first"])
+
+    def test_cut_off_download_fails(self):
+        v = make(self.d / "whole.mp4", "-i", str(film(self.d / "x.mp4", 4)), "-c", "copy", "-movflags", "+faststart")
+        data = v.read_bytes()
+        v.write_bytes(data[:len(data) * 6 // 10])
+        self.fails(v, saying="does not decode cleanly")
+
+    def test_harmless_notes_and_our_own_output_do_not_fail(self):
+        log = ("[h264 @ 0x1] [error] mmco: unref short failure\n"
+               "[null @ 0x2] [error] Application provided invalid, non monotonically increasing dts to muxer\n"
+               "[vist#0:0/h264 @ 0x3] [dec:h264 @ 0x4] [warning] something\n")
+        bad = log + "[vist#0:0/h264 @ 0x3] [dec:h264 @ 0x4] [error] Error submitting packet to decoder\n"
+        args = argparse.Namespace(caption_band=0.26, black_pix=0.1, min_freeze=2.0, loudness=False)
+        for text, count in ((log, 0), (bad, 1)):
+            with mock.patch.object(check_render.subprocess, "run",
+                                   return_value=subprocess.CompletedProcess([], 0, "", text)):
+                got = check_render.scan(self.d / "x.mp4", {"index": 0}, None, args, self.d)
+            self.assertEqual((len(got["bad"]), len(got["harmless"])), (count, 1))
+        self.assertEqual(got["bad"], ["[vist#0:0/h264] [dec:h264] Error submitting packet to decoder"])
+
+    def test_cover_art_is_not_a_picture_track(self):
+        art = make(self.d / "art.png", "-f", "lavfi", "-i", "color=red:s=64x64", "-frames:v", "1")
+        song = make(self.d / "song.mp3", "-f", "lavfi", "-i", TONE + ":d=2", "-i", str(art), "-map", "0:a", "-map", "1:v",
+                    "-c:a", "libmp3lame", "-c:v", "copy", "-disposition:v:0", "attached_pic")
+        report = self.fails(song, saying="no video stream")
+        self.assertEqual((report["spot_frames"], report.get("width")), ([], None))
+        code, out, _ = run_check(film(self.d / "v.mp4", 2), "--source", song)
+        self.assertEqual(code, 1)
+        self.assertIn("STOP: no video stream in the source", out)
+
+
+class FlashFilmTests(FilmCase):
+    @staticmethod
+    def paint(colour, first, last):
+        return f"drawbox=t=fill:color={colour}:enable='between(n,{first},{last})'"
+
+    def test_stray_black_and_white_frames_fail(self):
+        v = film(self.d / "f.mp4", 4, look=",".join([self.paint("white", 40, 40), self.paint("black", 70, 71)]))
+        report = self.fails(v, saying="picture goes white for 1 frame at 1.333s")
+        self.assertEqual([f["kind"] for f in report["flashes"]], ["white", "black"])
+        self.assertTrue(any(s["time_s"] == 1.33 for s in report["spot_frames"]))  # on the contact sheet too
+        self.passes(v, "--flash-ok", "1.33,2.33")
+        self.passes(v, "--transitions", "1.4,2.4", warnings=2)
+
+    def test_a_blank_frame_between_a_light_page_and_a_dark_shot(self):
+        page = "color=0xE8E4DC:s=320x180:r=30:d={},drawbox=x=40:y=40:w=120:h=60:t=fill:color=0xA0A0A0,format=yuv420p[a];"
+        dark = "color=0x303030:s=320x180:r=30:d=1,drawbox=x=40:y=40:w=120:h=60:t=fill:color=0x808080,format=yuv420p[c];"
+
+        def cut(name, blank):
+            graph = (page.format(1) + (f"color=white:s=320x180:r=30:d={blank / 30:.4f},format=yuv420p[b];" if blank else "") + dark
+                     + ("[a][b][c]concat=n=3" if blank else "[a][c]concat=n=2") + ":v=1[v]")
+            return make(self.d / name, "-f", "lavfi", "-i", TONE + f":d={2 + blank / 30}", "-filter_complex", graph,
+                        "-map", "[v]", "-map", "0:a", *X264, "-c:a", "aac")
+        self.passes(cut("clean.mp4", 0))
+        flash = cut("flash.mp4", 1)
+        self.fails(flash, saying="picture goes white for 1 frame at 1.000s")
+        self.passes(flash, "--flash-ok", "1.0")
+        # the dark shot is followed by a white page whose big text is drawn two frames after the cut
+        late = film(self.d / "late.mp4", 2, look="drawbox=t=fill:color=0x303030:enable='lt(n,30)',"
+                    "drawbox=t=fill:color=white:enable='gte(n,30)',drawbox=x=40:y=40:w=200:h=80:t=fill:"
+                    "color=0x404040:enable='gte(n,32)'")
+        report = self.passes(late, warnings=2)  # the other one is the plain dark shot itself
+        self.assertIn("a picture beside it has a white ground", report["warnings"][1])
+        self.assertAlmostEqual(report["flashes"][0]["end"], 32 / 30, delta=0.001)
+
+    def test_60_fps_flash_is_judged_by_time(self):
+        self.fails(film(self.d / "a.mp4", 2, rate="60", look=self.paint("white", 60, 63)), "--fps", "60",
+                   saying="for 4 frames")
+        code, out, report = run_check(film(self.d / "b.mp4", 2, rate="60", look=self.paint("white", 60, 66)),
+                                      "--fps", "60")
+        self.assertEqual((code, report["flashes"]), (0, []), out)
+
+    def test_montage_busy_animation_and_fades_do_not_trip_it(self):
+        s = "s=320x180:r=30"
+        shots = ";".join(f"{src},format=yuv420p,setsar=1[s{n}]" for n, src in enumerate((
+            f"testsrc2={s}:d=1", f"smptebars={s}:d=0.1", f"mandelbrot={s},trim=end_frame=3", f"rgbtestsrc={s}:d=0.1",
+            f"color=white:{s}:d=0.1", f"testsrc={s}:d=0.1", f"yuvtestsrc={s}:d=1")))
+        montage = make(self.d / "cuts.mp4", "-f", "lavfi", "-i", TONE + ":d=2.5", "-filter_complex",
+                       shots + ";" + "".join(f"[s{n}]" for n in range(7)) + "concat=n=7:v=1[v]",
+                       "-map", "[v]", "-map", "0:a", *X264, "-c:a", "aac", "-shortest")
+        busy = make(self.d / "busy.mp4", "-f", "lavfi", "-i", f"life={s}:ratio=0.3:mold=10:life_color=white", "-f",
+                    "lavfi", "-i", TONE, "-t", "3", *X264, "-c:a", "aac")
+        fades = make(self.d / "fades.mp4", "-f", "lavfi", "-i", TONE + ":d=3", "-filter_complex",
+                     f"testsrc2={s}:d=1,fade=in:0:9,fade=out:26:4[a];testsrc2={s}:d=1,fade=in:0:4,"
+                     f"fade=out:27:3:color=white[b];testsrc2={s}:d=1,fade=in:0:3:color=white,setsar=1[c];"
+                     "[a][b][c]concat=n=3:v=1[v]", "-map", "[v]", "-map", "0:a", *X264, "-c:a", "aac")
+        for v in (montage, busy, fades):
+            code, out, report = run_check(v)
+            self.assertEqual((code, report["flashes"]), (0, []), out)
+
+
+class SoundTests(FilmCase):
+    def test_silent_track_fails_unless_declared(self):
+        v = film(self.d / "mute.mp4", 3, tone="anullsrc=r=48000:cl=stereo")
+        self.fails(v, saying="the whole soundtrack is silent (mean -91")
+        self.passes(v, "--silent", warnings=1)
+
+    def test_a_quiet_but_audible_film_passes(self):
+        self.passes(film(self.d / "quiet.mp4", 3, tone="aevalsrc='0.004*sin(2*PI*440*t)':s=48000"))  # about -51 dB
+
+    def test_the_track_players_open_is_the_one_measured(self):
+        v = film(self.d / "v.mp4", 2)
+        both = ["-i", str(v), "-f", "lavfi", "-i", "anullsrc=r=48000:d=2", "-map", "0", "-map", "1", "-c:v", "copy", "-c:a", "aac"]
+        self.passes(make(self.d / "first.mp4", *both))
+        self.fails(make(self.d / "second.mp4", *both, "-disposition:a:0", "0", "-disposition:a:1", "default"),
+                   saying="the whole soundtrack is silent")
+
+
+class SourceTests(FilmCase):
+    def rotated(self, video):
+        out = self.d / "phone.mp4"
+        try:
+            make(out, "-display_rotation", "90", "-i", str(video), "-c", "copy")
+        except subprocess.CalledProcessError:
+            self.skipTest("this ffmpeg cannot write a rotation mark")
+        return out
+
+    def test_upright_film_from_a_sideways_stored_phone_clip(self):
+        phone = self.rotated(film(self.d / "raw.mp4", 2))
+        upright = make(self.d / "cut.mp4", "-i", str(phone), *X264, "-c:a", "copy")
+        report = self.passes(upright, "--source", phone, size=None)
+        self.assertEqual((report["width"], report["height"]), (180, 320))
+        self.passes(phone, "--source", phone, size=None)  # a film that keeps the mark is upright as well
+        self.fails(self.d / "raw.mp4", "--source", phone, size=None, saying="size 320x180 != 180x320 (source)")
+
+    def test_source_frame_rate_is_expected(self):
+        src = film(self.d / "ntsc.mp4", 2, rate="30000/1001")
+        self.passes(make(self.d / "a.mp4", "-i", str(src), *X264, "-c:a", "copy"), "--source", src, size=None)
+        slow = make(self.d / "b.mp4", "-i", str(src), "-r", "25", *X264, "-c:a", "copy")
+        self.fails(slow, "--source", src, size=None, saying="fps 25.000 != 29.970 (source)")
+        self.passes(slow, "--source", src, "--fps", "25", size=None)
+
+    def test_recrop_keeps_only_the_frame_rate_from_the_source(self):
+        src = film(self.d / "wide.mp4", 2, rate="25")
+        tall = make(self.d / "tall.mp4", "-i", str(src), "-vf", "scale=1080:1920,setsar=1", *X264, "-c:a", "copy")
+        self.passes(tall, "--source", src, "--portrait", size=None)
+        self.fails(tall, "--source", src, size=None, saying="size 1080x1920 != 320x180 (source)")
+        self.fails(tall, "--portrait", size=None, saying="fps 25.000 != 30.0")
+        self.passes(tall, "--portrait", "--fps", "25", size=None)
+
+    def test_pixels_that_are_not_square(self):
+        src = film(self.d / "wide.mp4", 1)
+        squeezed = make(self.d / "tall.mp4", "-i", str(src), "-vf", "scale=180:320", *X264, "-c:a", "copy")
+        report = self.fails(squeezed, size=(180, 320), saying="size 569x320 != 180x320")  # plays as a wide film
+        self.assertIn("setsar=1", report["warnings"][0])
+        old = make(self.d / "dv.mp4", "-i", str(src), "-vf", "setsar=4/3", *X264, "-c:a", "copy")
+        cut = make(self.d / "cut.mp4", "-i", str(old), "-vf", "scale=426:180,setsar=1", *X264, "-c:a", "copy")
+        self.passes(cut, "--source", old, size=None)
+        self.passes(old, "--source", old, size=None, warnings=1)
+        self.fails(src, "--source", old, size=None, saying="size 320x180 != 427x180 (source)")
+
+    def test_the_step_between_frames_answers_for_a_lowered_average(self):
+        src = film(self.d / "v.mp4", 3, codec=[*X264, "-bf", "0"])
+        parts = make(self.d / "parts.mp4", "-i", str(film(self.d / "b.mp4", 3)), "-c", "copy", "-movflags",
+                     "frag_keyframe+empty_moov")
+        held = make(self.d / "held.mp4", "-i", str(src), "-c", "copy", "-bsf:v",
+                    "setts=duration=if(eq(N\\,89)\\,0.4/TB\\,DURATION)")
+        for args, size in (((), (320, 180)), (("--source", src), None)):
+            self.passes(parts, *args, size=size)
+            self.passes(held, *args, size=size, warnings=1)
+        holed = make(self.d / "holed.mp4", "-i", str(src), "-vf", "select='not(between(n,30,60))'", "-fps_mode", "vfr",
+                     *X264, "-c:a", "copy")
+        self.fails(holed, saying="!= 30.0")
+        self.fails(holed, "--source", src, size=None, saying="!= 30.000 (source)")
+
+    def test_a_steady_source_only_excuses_the_hole_it_has(self):
+        def clip_of(name, seconds, first=0, last=-1, size="320x180"):
+            return film(self.d / name, seconds, size=size, codec=[*X264, "-bf", "0", "-g", "30", "-fps_mode", "vfr"],
+                        look=f"select='not(between(n,{first},{last}))'")
+        same, longer = clip_of("same.mp4", 6, 90, 107), clip_of("longer.mp4", 6, 90, 149)
+        # one hole, or a held last picture, lowers the average of a short clip; its frame rate does not vary
+        held = make(self.d / "held.mp4", "-i", str(clip_of("whole.mp4", 6)), "-c", "copy", "-bsf:v",
+                    "setts=duration=if(eq(N\\,179)\\,0.3/TB\\,DURATION)")
+        report = self.passes(same, "--source", same, size=None, warnings=1)
+        self.assertNotIn("varies", report["notes"][0])
+        self.fails(longer, "--source", same, size=None, saying="between 2.97s and 5.00s (2.00s missing)")
+        self.fails(same, "--source", held, size=None, saying="between 2.97s and 3.60s (0.60s missing)")
+        # in a long clip the hole hardly moves the average, so a short cut that holds it runs below the source's rate
+        long = clip_of("long.mp4", 130, 3000, 3017, size="64x36")
+        cut = make(self.d / "cut.mp4", "-ss", "95", "-t", "12", "-i", str(long), "-c", "copy")
+        report = self.passes(cut, "--source", long, size=None, warnings=1)
+        self.assertIn("the source was recorded that way", report["warnings"][0])
+        self.fails(cut, "--source", clip_of("other.mp4", 13, size="64x36"), size=None, saying="!= 30.000 (source)")
+
+    def test_variable_rate_source_is_reported_not_compared(self):
+        src = make(self.d / "vfr.mp4", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=4", "-f", "lavfi", "-i",
+                   TONE + ":d=4", "-vf", "select='lt(n,60)+not(mod(n,3))'", "-fps_mode", "vfr", *X264, "-c:a", "aac")
+        steady = make(self.d / "steady.mp4", "-i", str(src), "-r", "30", *X264, "-c:a", "copy")
+        code, out, report = run_check(steady, "--source", src, size=None)
+        self.assertEqual(code, 0, out)
+        self.assertIn("the source frame rate varies", report["notes"][0])
+        self.assertFalse(report["variable_frame_rate"])
+        code, out, report = run_check(src, "--source", src, size=None)  # the film itself is still uneven
+        self.assertEqual(code, 0, out)
+        self.assertTrue(any("frame rate varies" in w for w in report["warnings"]), out)
+        self.assertTrue(any("longest wait for a new picture is" in w for w in report["warnings"]), out)
+
+    def test_a_source_without_sound_does_not_demand_sound(self):
+        src = make(self.d / "screen.mp4", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=2", *X264)
+        self.passes(src, "--source", src, size=None, warnings=1)
+        self.fails(src, saying="no audio stream")
+
+    def test_an_unreadable_source_stops(self):
+        v = film(self.d / "v.mp4", 1)
+        code, out, _ = run_check(v, "--source", self.d / "nope.mov")
+        self.assertEqual(code, 1)
+        self.assertIn("STOP: source not found", out)
+
+
+class SpotTests(FilmCase):
+    def test_times_past_the_end_are_named_and_old_pictures_go_away(self):
+        v = film(self.d / "v.mp4", 2)
+        first = self.passes(v, "--times", "0.4,0.8,1.2,1.6")
+        out = Path(str(v) + "_checks")
+        (out / "mine.jpg").write_bytes(b"keep")
+        second = self.passes(v, "--times", "1.99,9", warnings=1)  # 1.99 s is past the last frame's start: still a picture
+        self.assertIn("asked to check 9s", second["warnings"][0])
+        self.assertLess(len(second["spot_frames"]), len(first["spot_frames"]))
+        self.assertEqual(len(list(out.glob("spot_*.jpg"))), len(second["spot_frames"]))
+        self.assertTrue((out / "mine.jpg").is_file())
+
+    def test_a_spot_or_sheet_that_was_not_written_fails(self):
+        v = film(self.d / "v.mp4", 2)
+        real = subprocess.run
+
+        for skip, saying in (("1.000", "no picture could be taken at 1s"), ("contact_sheet.jpg", "contact_sheet")):
+            def broken(cmd, *a, skip=skip, **k):
+                if skip in cmd or str(cmd[-1]).endswith(skip):
+                    return subprocess.CompletedProcess(cmd, 1, "", "boom")
+                return real(cmd, *a, **k)
+
+            argv = ["check_render.py", str(v), "--width", "320", "--height", "180", "--out-dir", str(self.d / "o")]
+            with mock.patch.object(check_render.subprocess, "run", side_effect=broken), \
+                    mock.patch.object(sys, "argv", argv), redirect_stdout(io.StringIO()) as out:
+                code = check_render.main()
+            self.assertEqual(code, 1, out.getvalue())
+            self.assertIn(saying, out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_CHECK_RENDER_FILMS_PY_1E994659ED
 
 # code-animation-video/tests/test_dispatch_context.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_dispatch_context.py")"
@@ -17495,6 +18803,47 @@ class PacketAndPresetTests(unittest.TestCase):
         self.assertIn("y <= 896 px", packet)
         self.assertTrue(ctx)
         self.assertEqual(dur, "7.0")
+
+    def test_packets_name_the_frames_without_reads(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = project(tmp)
+            code, out = run("packets", "--project", str(p))
+            self.assertEqual(code, 0, out)  # older storyboards still build
+            self.assertIn("WARN frame 1, 2: no `- reads:` line", out)
+            board = p / "STORYBOARD.md"
+            text = board.read_text(encoding="utf-8")
+            board.write_text(text.replace("- transition_in: cut", "- transition_in: cut\n- reads: 天空是藍的 (0.1-1.6s)")
+                             .replace("- transition_in: crossfade", "- transition_in: crossfade\n- reads:  "),
+                             encoding="utf-8")
+            self.assertIn("WARN frame 2: no `- reads:` line", run("packets", "--project", str(p))[1])
+            for empty in ('""', "<觀眾要依序看懂什麼>", "<!-- 待補 -->"):
+                text = board.read_text(encoding="utf-8")
+                board.write_text(text.replace("- reads:  ", f"- reads: {empty}"), encoding="utf-8")
+                self.assertIn("WARN frame 2: no `- reads:` line", run("packets", "--project", str(p))[1], empty)
+                board.write_text(text, encoding="utf-8")
+            board.write_text(board.read_text(encoding="utf-8").replace("- reads:  ", "- reads: 藍光散射最多 (0.0-2.4s)"),
+                             encoding="utf-8")
+            code, out = run("packets", "--project", str(p))
+            packet = (p / ".hyperframes" / "frame-packets" / "02-why.md").read_text(encoding="utf-8")
+        self.assertNotIn("WARN", out)
+        self.assertIn("- reads: 藍光散射最多 (0.0-2.4s)", packet)
+
+    def test_reads_is_found_however_it_is_written(self):
+        said = ("- reads: 藍光 (0-1s)", "- reads：藍光 (0-1s)", "- Reads ： 藍光", "* **reads**：藍光", "- **reads:** 藍光",
+                "- reads:\n  - 藍光 (0-1s)\n  - 紅光 (1-2s)", "- reads：\n\t1. 藍光", "- reads:\n\n  藍光最多", "- reads: |\n    藍光",
+                "- reads: >-\n    藍光", "- reads: 3/4 = 12/16 (0.3-3.1s)", "- reads: 12-4", "- reads: <!-- 先寫\n  這行 --> 藍光")
+        unsaid = ("- reads:", "- reads：", '- reads: ""', "- reads: <看懂什麼>", "- reads:\n  - <看懂什麼>\n- scene: 藍光",
+                  "- reads:\n\n藍光是下一段敘述", "- readsmore: 藍光", "這格 reads: 藍光",
+                  "- reads: <看懂什麼> (0.3-3.1s)；<再看懂什麼> (3.1–6.0 s)", "- reads: <!-- 看懂\n  什麼 -->",
+                  "<!--\n- reads: 藍光\n-->", "- reads: >-", "- reads: …", "- reads: 「」")
+        for text in said + unsaid:
+            with tempfile.TemporaryDirectory() as tmp:
+                p = project(tmp)
+                board = p / "STORYBOARD.md"
+                board.write_text(board.read_text(encoding="utf-8").replace("- status: animated", "- status: animated\n" + text),
+                                 encoding="utf-8")
+                code, out = run("packets", "--project", str(p))
+            self.assertEqual((code, "WARN frame 1, 2: no `- reads:`" in out), (0, text in unsaid), text + "\n" + out)
 
     def test_preset_copies_frame_and_skin_and_refuses_to_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -18104,6 +19453,8 @@ AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_FIND_IMAGES_PY_71759DC856
 # code-animation-video/tests/test_hf_cli.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_hf_cli.py")"
 cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_hf_cli.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_HF_CLI_PY_92D2D8B5BB'
+from __future__ import annotations  # `str | None` in a signature needs it on Python 3.9
+
 import glob
 import json
 import os
@@ -18657,6 +20008,246 @@ class UnknownRamTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_HW_CHECK_PY_637811D7E6
+
+# code-animation-video/tests/test_lyrics_timeline.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_lyrics_timeline.py")"
+cat > "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_lyrics_timeline.py" <<'AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_LYRICS_TIMELINE_PY_CACD2E29E2'
+"""lyrics_timeline.py: the script owns the wording, speech-to-text only supplies the times."""
+import importlib.util
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1]
+TOOL = SKILL / "scripts" / "lyrics_timeline.py"
+SCRIPT = """[開場]
+今天要整理的是一整週的筆記
+讓 Claude Code 把它整理成一份清單
+[重點]
+第一步，先把檔案放進同一個資料夾裡面
+最後再檢查一次有沒有漏掉
+"""
+LINES = [x for x in SCRIPT.splitlines() if x and not x.startswith("[")]
+# (what the recogniser heard, start, end): wrong product name, wrong characters, no punctuation
+HEARD = [("今天要整理的是一整週的筆記", 1.0, 3.6), ("讓CloudCode把他整理成一分清單", 3.9, 6.9),
+         ("第一步先把檔案放進同一個資料夾裡面", 8.6, 12.0), ("最後在檢查一次有沒有漏掉", 12.3, 14.6)]
+SIMPLIFIED = [("今天要整理的是一整周的笔记", 1.0, 3.6), ("让ClaudeCode把它整理成一份清单", 3.9, 6.9),
+              ("第一步先把档案放进同一个资料夹里面", 8.6, 12.0), ("最后再检查一次有没有漏掉", 12.3, 14.6)]
+
+
+def words(heard):
+    """Character-level times, the shape the shared transcription route writes with --raw-json."""
+    out = []
+    for text, start, end in heard:
+        step = (end - start) / len(text)
+        out += [{"word": c, "start": round(start + i * step, 3), "end": round(start + (i + 1) * step, 3)}
+                for i, c in enumerate(text)]
+    return {"words": out}
+
+
+class TimelineCase(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="timeline_")
+        self.addCleanup(folder.cleanup)
+        self.d = Path(folder.name)
+        self.text, self.line = self.d / "script.txt", self.d / "timeline.json"
+        self.text.write_text(SCRIPT, encoding="utf-8")
+
+    def run_tool(self, *args):
+        r = subprocess.run([sys.executable, str(TOOL), *map(str, args)], text=True, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT)
+        return r.returncode, r.stdout
+
+    def ok(self, *args):
+        code, out = self.run_tool(*args)
+        self.assertEqual(code, 0, out)
+        return out
+
+    def aligned(self, heard=HEARD, *extra):
+        stt = self.d / "stt.words.json"
+        stt.write_text(json.dumps(words(heard), ensure_ascii=False), encoding="utf-8")
+        self.ok("init", self.text, "--kind", "narration", "--out", self.line)
+        self.out = self.ok("align", self.line, "--stt", stt, *extra)
+        return self.cues()
+
+    def cues(self):
+        return json.loads(self.line.read_text(encoding="utf-8"))["cues"]
+
+
+class NarrationTests(TimelineCase):
+    def test_script_lines_get_the_spoken_times(self):
+        cues = self.aligned()
+        self.assertIn("aligned=4/4 needs_review=0", self.out)
+        self.assertEqual(json.loads(self.line.read_text(encoding="utf-8"))["kind"], "narration")
+        for cue, (_, start, end) in zip(cues, HEARD):
+            self.assertLessEqual(cue["start"], start + 0.01, cue)
+            self.assertGreaterEqual(cue["start"], start - 0.16, cue)
+            self.assertGreaterEqual(cue["end"], end - 0.05, cue)
+        self.assertIn("errors=0", self.ok("check", self.line, "--max-width", "40"))
+
+    def test_misheard_words_never_reach_the_output(self):
+        self.assertEqual([c["text"] for c in self.aligned()], LINES)
+        srt = self.d / "out.srt"
+        self.ok("srt", self.line, "--max-width", "40", "--out", srt)
+        text = srt.read_text(encoding="utf-8")
+        self.assertIn("讓 Claude Code 把它整理成一份清單", text)
+        for wrong in ("Cloud", "一分清單", "最後在檢查"):
+            self.assertNotIn(wrong, text)
+
+    def test_wording_that_differs_from_the_script_fails_the_check(self):
+        self.aligned()
+        data = json.loads(self.line.read_text(encoding="utf-8"))
+        data["cues"][1]["text"] = "讓 Cloud Code 把它整理成一份清單"
+        self.line.write_text(json.dumps(data), encoding="utf-8")
+        code, out = self.run_tool("check", self.line, "--max-width", "40")
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR cue 2 text differs from the source", out)
+
+    def test_a_script_line_added_later_fails_the_check(self):
+        self.aligned()
+        self.text.write_text(SCRIPT + "多出來的一句\n", encoding="utf-8")
+        code, out = self.run_tool("check", self.line, "--max-width", "40")
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR cue count 4 != source line count 5", out)
+
+    def test_wide_limit_keeps_every_caption_on_one_line(self):
+        self.aligned()
+        one, two = self.d / "one.srt", self.d / "two.srt"
+        self.ok("srt", self.line, "--max-width", "40", "--out", one)
+        self.ok("srt", self.line, "--out", two)
+        blocks = [b.splitlines()[2:] for b in one.read_text(encoding="utf-8").strip().split("\n\n")]
+        self.assertEqual(blocks, [[x] for x in LINES])
+        self.assertTrue(any(len(b.splitlines()) == 4 for b in two.read_text(encoding="utf-8").strip().split("\n\n")))
+        self.assertTrue(re.match(r"1\n00:00:00,850 --> ", one.read_text(encoding="utf-8")))
+
+    @unittest.skipUnless(importlib.util.find_spec("opencc"), "needs OpenCC (python-tools-python has it)")
+    def test_simplified_recognition_still_matches_a_traditional_script(self):
+        cues = self.aligned(SIMPLIFIED)
+        self.assertIn("aligned=4/4 needs_review=0 opencc=yes", self.out)
+        self.assertEqual([c["text"] for c in cues], LINES)
+        self.assertTrue(all(c["confidence"] >= 0.9 for c in cues), cues)
+
+
+class BadInputTests(TimelineCase):
+    def stops(self, saying, *args):
+        code, out = self.run_tool(*args)
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^STOP: ")  # a warning about OpenCC may come first
+        self.assertNotIn("Traceback", out)
+        self.assertIn(saying, out)
+
+    def test_recognition_without_times(self):
+        self.ok("init", self.text, "--kind", "narration", "--out", self.line)
+        before = self.line.read_bytes()
+        good, stt = words(HEARD)["words"], self.d / "stt.json"
+        no_start = [dict(w) for w in good]
+        del no_start[2]["start"]
+        cases = (({"words": no_start}, f"1 of {len(good)} words in"),
+                 ({"words": [{"word": w["word"], "start": None, "end": None} for w in good]}, "have no start or end time"),
+                 ({"segments": [{"text": "今天要整理"}]}, "1 of 1 segments in"),
+                 ({"segments": [{"text": "今天", "words": [{"word": "今"}]}]}, "first: word 1 '今'"),
+                 ({"words": [{**good[0], "start": float("nan")}, *good[1:]]}, f"1 of {len(good)} words in"),
+                 ({"words": good, "window": ["a", None]}, "it needs [start, end] in seconds"),
+                 ({"words": good, "window": 5}, "it needs [start, end] in seconds"),
+                 *((data, "is not a transcription JSON") for data in (
+                     ["今天"], {"segments": ["今天"]}, {}, {"text": "今天要整理"}, {"words": 128},
+                     {"segments": [{"text": "今天", "words": 5}]})))
+        for data, saying in cases:
+            stt.write_text(json.dumps(data), encoding="utf-8")
+            self.stops(saying, "align", self.line, "--stt", stt)
+        stt.write_text("{broken", encoding="utf-8")
+        self.stops("cannot read STT file", "align", self.line, "--stt", stt)
+        stt.write_bytes("今天".encode("big5"))
+        self.stops("cannot read STT file", "align", self.line, "--stt", stt)
+        srt = self.d / "stt.srt"
+        for text in ("今天要整理\n", "WEBVTT\n\n00:01.000 --> 00:03.000\n今天要整理\n"):
+            srt.write_text(text, encoding="utf-8")
+            self.stops("no SRT times", "align", self.line, "--stt", srt)
+        self.assertEqual(self.line.read_bytes(), before)  # a stop changes nothing
+        # a stretch where nothing was heard, and a word whose text is missing or a number, are no bad files
+        for data in ({"words": []}, {"segments": []}, {"words": [{"word": None, "start": 0, "end": 1},
+                                                                 {"word": 7, "start": 1, "end": 2}]}):
+            stt.write_text(json.dumps(data), encoding="utf-8")
+            self.ok("align", self.line, "--stt", stt)
+
+    def test_a_timeline_edited_by_hand(self):
+        self.aligned()
+        whole = json.loads(self.line.read_text(encoding="utf-8"))
+        out, commands = self.d / "o.srt", ("align", "gaps", "sections", "check", "set", "srt", "js")
+
+        def edited(change):
+            data = json.loads(json.dumps(whole))
+            change(data)
+            self.line.write_text(json.dumps(data), encoding="utf-8")
+        more = {"set": ("1", "--start", "1"), "srt": ("--out", out), "js": ("--out", out)}
+        for change, saying in ((lambda d: d["cues"].insert(1, 5), 'cue 2 in'), (lambda d: d["cues"][1].pop("text"), 'and a "text"'),
+                               (lambda d: d["cues"][1].pop("id"), 'whole-number "id"'),
+                               (lambda d: d["cues"][1].update(start="3.9"), "has start '3.9'"),
+                               (lambda d: d["cues"][1].update(end=float("nan")), "has end nan")):
+            for command in commands:
+                edited(change)
+                self.stops(saying, command, self.line, *more.get(command, ()))
+        edited(lambda d: [d["cues"][1].pop(k) for k in ("start", "end", "source", "section")])  # same as not timed yet
+        self.assertIn("ERROR cue 2 has no time", self.run_tool("check", self.line)[1])
+        self.assertIn("cues 2 ", self.ok("gaps", self.line))
+        self.ok("sections", self.line)
+        self.ok("js", self.line, "--out", out)
+        edited(lambda d: d.pop("source_text"))
+        self.assertIn("ERROR source text not found", self.run_tool("check", self.line)[1])
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+    def test_sound_without_a_stated_length(self):
+        live = self.d / "live.webm"  # the header says N/A
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=1", "-c:a", "libopus", "-live", "1",
+                        str(live)], check=True)
+        self.stops("cannot read duration", "init", self.text, "--audio", live, "--out", self.line)
+        self.stops("cannot write", "init", self.text, "--out", self.d)
+
+    def test_missing_or_foreign_timeline(self):
+        srt = self.d / "o.srt"
+        for args in (("align",), ("gaps",), ("sections",), ("check",), ("set",), ("srt",), ("js",)):
+            more = {"set": ("1", "--start", "1"), "srt": ("--out", srt), "js": ("--out", srt)}.get(args[0], ())
+            self.stops("timeline not found", args[0], self.d / "nope.json", *more)
+        for text, saying in (("[]", "is not a timeline"), ('{"words": []}', "is not a timeline"), ("oops", "cannot read timeline")):
+            self.line.write_text(text, encoding="utf-8")
+            self.stops(saying, "check", self.line)
+        self.stops("text file not found", "init", self.d / "nope.txt", "--out", self.line)
+
+
+class LeadTests(TimelineCase):
+    def starts(self, *extra):
+        return [c["start"] for c in self.aligned(HEARD, *extra)]
+
+    def test_default_is_unchanged(self):
+        self.assertEqual(self.starts(), [0.85, 3.85, 8.45, 12.25])  # 0.15 after a pause, 0.05 when lines touch
+        self.assertNotIn("lead_s", json.loads(self.line.read_text(encoding="utf-8")))
+        self.assertIn("lead=0.15", self.out)
+
+    def test_lead_moves_the_start(self):
+        self.assertEqual(self.starts("--lead", "0"), [1.0, 3.9, 8.6, 12.3])
+        self.assertEqual(self.starts("--lead", "0.08"), [0.92, 3.85, 8.52, 12.25])
+        self.assertEqual(self.starts("--lead", "0.4"), [0.6, 3.85, 8.2, 12.25])
+
+    def test_reflow_after_set_keeps_the_lead(self):
+        self.starts("--lead", "0")
+        self.ok("set", self.line, "2", "--start", "3.95")
+        self.ok("align", self.line)
+        self.assertEqual([c["start"] for c in self.cues()], [1.0, 3.95, 8.6, 12.3])
+
+    def test_nonsense_lead_is_refused(self):
+        self.aligned()
+        for value in ("-0.1", "9", "soon"):
+            self.assertEqual(self.run_tool("align", self.line, "--lead", value)[0], 2, value)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CODE_ANIMATION_VIDEO_TESTS_TEST_LYRICS_TIMELINE_PY_CACD2E29E2
 
 # code-animation-video/tests/test_math_check.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/code-animation-video/tests/test_math_check.py")"

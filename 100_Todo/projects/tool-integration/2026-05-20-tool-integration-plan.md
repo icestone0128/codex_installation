@@ -32,7 +32,7 @@ adapted_for: Codex + Claude + AntiGravity
 
 每個工具的「建議路線」只是目前初判；真正執行前要查官方文件或當前 Agent 工具狀態，再確認是否仍是最佳做法。
 
-Context 預算提醒：目前活躍 MCP server 已超過 `context-management-strategy.md` 建議的 10 個上限，Google 三項在 MCP 與 connector 之間有功能重疊。新增任何整合前先評估是否會再推高 context 成本。
+Context 預算提醒：MCP 數量上限以 `context-management-strategy.md` 為準。寫這份計劃時（2026-05）活躍的 MCP server 已超過當時的上限，Google 三項在 MCP 與 connector 之間有功能重疊。新增任何整合前先評估是否會再推高 context 成本。
 
 ## 工具清單
 

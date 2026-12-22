@@ -26,7 +26,8 @@
 
 > 你是否已經有現成影片檔要處理？
 
-- 若有，改用 `video-processing-automation`。
+- 若有，改用 `video-processing-automation`；自己錄的講話影片要做成有固定風格的直式短片（Type 04）或橫式講者片（Type 05），
+  以及一個資料夾的生活片段要合成一支（Type 01），留在這裡做。
 - 若沒有，才繼續 `video-creation-automation`。
 
 ## 三 Agent 相容化調整
@@ -37,14 +38,16 @@
 - 不內嵌 API key、OAuth token、素材檔、成品影片或個人品牌資產。
 - 共用核心以 HyperFrames、共用 script／CLI、Playwright／ffmpeg 與可驗證渲染契約為準；影像生成依當前 Agent 原生能力或已核准 fallback 執行。
 - Pexels 只下載使用者選定的原始素材並保留來源頁／作者。旁白一律只經
-  `voice-reply --voice-gender female|male`，先確認女聲或男聲，不直接呼叫
-  ElevenLabs 或 Edge-TTS：女聲 Anna Su → HsiaoChen → Apple Shufen → macOS `say`；
-  男聲跳過 ElevenLabs → YunJhe → Apple Chenghan → 停止報錯。機密內容用
+  `voice-reply --use narration --voice-gender female|male`，先確認女聲或男聲，不直接呼叫
+  任何聲音引擎；引擎順序以 Item 37 與個人助手資料層的 `knowledge/聲音生成路由.md` 為準。機密內容用
   `voice-reply --engine say --voice-gender female|male`（只用本機聲音）。
 
 ## 前置條件
 
 - 當前 Agent 已取得目標專案資料夾的讀寫權限；三 Agent 要各自驗證。
+- LazyPack Item 51 `code-animation-video`（必裝）：交片前的成片量測 `check_render.py`、總覽圖 `sheet.py`、
+  講稿對時間 `lyrics_timeline.py` 都在那裡。
+- 素材是自己錄的影片時，另裝 Item 29 `video-processing-automation`（去靜音、聽寫、字幕檢查、混音）。
 - 需要渲染影片時，建議準備 Node.js、ffmpeg / ffprobe。
 - 若使用 HyperFrames，依 `26-HyperFrames-Skill-安裝.md` 安裝與驗證。
 - 若使用 ImageMagick／Pexels adapters，先安裝 Item 34；ElevenLabs 只經由 `voice-reply`（Item 37）呼叫；
@@ -63,15 +66,15 @@
 
 ## 踩坑
 
-- 不要跳過第一個 routing question；如果使用者已有影片，應改用 `video-processing-automation`。
+- 不要跳過第一個 routing question；使用者已有影片時多半改用 `video-processing-automation`（例外見上一節）。
 - 不要跳過 `SCRIPT.md` 和 `DESIGN.md` 的使用者確認。
 - 不要假設照片、logo、音樂或品牌素材存在；要先列出素材缺口。
 - 不要把 Pexels 誤寫成付費 API；它免費但有 request limits。不要把
   ElevenLabs 免費 credits 誤寫成完全免費無上限。
 - 不要自動新增 vertical-short 或 9:16 crop；來源素材 framing 預設保留。
 - 渲染時不要依賴遠端圖片 URL、Google Fonts、favicon 或裝飾性 texture 服務；需要用的素材應放進專案既有素材路徑，或改成 CSS-only / local asset。
-- HyperFrames 成品至少跑 `lint`、`validate`、`inspect`；Google Drive / 慢速媒體可加 `--timeout 30000`。
-- 若 sandbox 內 Chrome 無法啟動，改用允許啟動本機瀏覽器的執行路線重跑 `validate` / `inspect`，並記錄這是環境限制，不是 composition 失敗。
+- HyperFrames 成品至少跑 `lint`、`check`；Google Drive / 慢速媒體可加 `--timeout 30000`。
+- 若 sandbox 內 Chrome 無法啟動，改用允許啟動本機瀏覽器的執行路線重跑 `check`，並記錄這是環境限制，不是 composition 失敗。
 - 低記憶體 Mac 上 render 優先單 worker，完成後用 `ffprobe` 驗證 MP4 影音 stream。
 - 影片素材與輸出成品通常不進 git。
 
@@ -83,11 +86,10 @@
 - [ ] `references/optional-tools.md`、`references/planning-tool-evaluation.md` 與 creation adapter scripts 存在。
 - [ ] `TOOL_EVALUATION.md` 已包含 catalog 的全部共享 route IDs（數量以 `validate_tool_evaluation.py --self-test` 為準），且通過 `video-tool-evaluation/scripts/validate_tool_evaluation.py`。
 - [ ] 啟動時會先詢問是否有現成影片。
-- [ ] 已有影片時會路由到 `video-processing-automation`，沒有影片時才繼續生成影片流程。
-- [ ] HTML / CSS / JS 已通過 HyperFrames lint / validate / inspect；最終 MP4 已用 `ffprobe` 驗證。
+- [ ] 已有影片時會路由到 `video-processing-automation`（Type 01 片段版、Type 04、Type 05 例外），沒有影片時才繼續生成影片流程。
+- [ ] HTML / CSS / JS 已通過 HyperFrames `lint` 與 `check`；最終 MP4 已通過 Item 51 的 `check_render.py`。
 - [ ] 沒有外部字型、遠端 texture、favicon 或不可重現 URL 依賴。
-- [ ] 使用 Pexels 時有來源頁／作者紀錄；旁白已記錄實際使用
-  `elevenlabs-file`、`edge-file`、`macos-neural` 或 `say`。`say` 只會出現在女聲路線（Shufen 缺少時退到 Meijia）；男聲不論一般或機密路線都只會是 `edge-file` 或 `macos-neural`，否則停止報錯；使用者點名 Breeze 公開聲音或 Fish Audio Drama 3 時，才會出現 `breeze-file`、`drama3-file` 或 `drama3-local-file`。用已授權的克隆聲音時另見 `breeze-file`／`voxcpm2-local-clone`。敏感內容只走離線 route。
+- [ ] 使用 Pexels 時有來源頁／作者紀錄；旁白已記錄 `voice-reply` 印出的實際引擎與聲音，敏感內容只走離線 route。
 - [ ] 沒有把 API key、OAuth token、影片素材、個人照片或成品影片寫進 repo。
 - [ ] Codex、Claude、AntiGravity 重載後，都可用 `video-creation-automation` 或「沒有影片、從零做影片」相關語句觸發。
 
@@ -1073,9 +1075,10 @@ assets, narration, HTML composition, and render plan.
 Optional local/provider adapters add ImageMagick title cards, Pexels stock
 assets, the shared Groq-first STT route, and FFmpeg BGM ducking. Narration
 first resolves a female/male gate, then uses the shared conditional TTS route. These tools
-expand tool choice without introducing automatic 9:16 cropping; the only vertical
-type, Type 04 (mobile short), is chosen only when the user asks for a phone or
-vertical-platform video, whether it promotes something or gets an idea across.
+expand tool choice without introducing automatic 9:16 cropping; a film is
+vertical only when the user asks for a phone or vertical-platform video (Type 04,
+mobile short, whether it promotes something or gets an idea across) or picks
+vertical for a Type 01 whose clips are all or partly upright.
 Type 05 (landscape talk) is the 16:9 type carried by a presenter: the user on
 camera or the user's own AI host.
 
@@ -1127,6 +1130,8 @@ Inside the draft folder, produce or prepare:
    - the same goes for the user's own talk or screen recording that should
      become a styled landscape video with a chosen look (corner webcam,
      chapter cards, a named style): a live-action Type 05;
+   - a folder of the user's own trip or event clips that should become one film
+     stays here too: Type 01, `references/type-defaults.md`〈影片片段版〉;
    - otherwise, when a finished video exists that needs editing or packaging,
      stop this workflow and use `video-processing-automation`;
    - screen recordings, product demos or clips that will be placed inside a new
@@ -1181,7 +1186,9 @@ Inside the draft folder, produce or prepare:
    - 使用者沒說成品放哪個專案、目前的資料夾又和這支片無關時，問要放哪個專案；
    - voiceover preference: human recording or the shared TTS route;
    - for TTS, ask female or male unless the user already specified it;
-   - brand or style constraints.
+   - brand or style constraints;
+   - 有真人講話的片：片中的人名、頭銜、品牌怎麼寫（聽寫常聽錯）。素材已經錄好時，
+     先看過素材再問，照 `references/type-defaults.md`〈真人出鏡版〉。
    - 一定要講到的、不能出現的（內容、字眼、畫面、人物或品牌）：分成兩題問，
      預設都是「沒有」，使用者跳過就照預設記。問法、記法與後續檢查見
      `references/type-defaults.md`〈必講與禁出〉。
@@ -1267,8 +1274,7 @@ Inside the draft folder, produce or prepare:
      `references/gotchas.md`〈Playwright 擷取〉；
    - 訪談時使用者說只要預覽的，交 `index.html` 預覽就停在這裡，不錄製也不
      算圖；之後要 MP4 再接著做；
-   - verify output duration, audio presence, subtitle readability, and first /
-     last frames；另跑 Verification 的編碼與 `pix_fmt` 檢查；
+   - 算好之後先跑 Verification 的成片量測與總覽圖，過了才給使用者看；
    - 第一版預覽之後的修改照 `references/gotchas.md`〈修改回合〉：一輪只動一層，
      每輪回報版本、做了哪些決定、還要使用者選什麼；
    - 畫面有算式、數字推導、幾何圖或函數圖（Type 02 幾乎都有）：用這一版的
@@ -1310,7 +1316,8 @@ Inside the draft folder, produce or prepare:
   requires a local key, source tracking, and an approved asset route.
 - Do not introduce vertical reframing or crop source media unless the user
   explicitly requests it. Type 04 is 9:16 only because the user asked for a
-  phone or vertical-platform short; otherwise ask. Inside Type 04, punching into a
+  phone or vertical-platform short; otherwise ask (a Type 01 whose clips are all or
+  partly upright included: `references/type-defaults.md`〈影片片段版〉). Inside Type 04, punching into a
   landscape screen recording to show the action is part of that request, and so is
   zooming or cropping a Type 05 screen recording to the area being operated (no
   stretching, noted in the asset map); cropping photos or people still needs a
@@ -1358,8 +1365,29 @@ Inside the draft folder, produce or prepare:
   `SCRIPT.md` approval.
 - `SCRIPT.md` and `DESIGN.md` are present before any implementation output.
 - Referenced local assets exist before rendering.
-- Rendered video has audio, readable captions, correct duration, and no
-  accidental click overlay in frame 0.
+- 成片量測（必過，五類都做；影片一改就重跑）：
+
+  ```bash
+  S="{{SYNC_ROOT}}/skills/code-animation-video/scripts"
+  python3 "$S/check_render.py" "<成片>.mp4" --portrait --loudness --max-true-peak -1.5 \
+    --out-dir <草稿資料夾>/checks/render
+  python-tools-python "$S/sheet.py" --video "<成片>.mp4" --from 0 --to <片長秒數> --every 2 \
+    --out <草稿資料夾>/checks/sheets
+  ```
+
+  橫式片拿掉 `--portrait`，不是 30 fps 就加 `--fps`；由一支錄影剪出來的片加
+  `--source <剪接前的檔>`（橫片轉直式和 `--portrait` 一起給；素材不是 30 fps、成片是
+  30 fps 時再加 `--fps 30`，不然會拿素材的幀率來比；橫式成片和素材尺寸不同時再加
+  `--width 1920 --height 1080`）；刻意的閃白用
+  `--flash-ok <秒>` 列出來；有旁白檔再加 `--audio <旁白檔>`，驗片子沒有比旁白短。
+  結束碼不是 0 就不交付；每一條 WARN 在交付說明寫一句為什麼可以留；響度的
+  WARN 不留，用 `video-processing-automation/scripts/mix_audio.py <片> --normalize-only --target-lufs -14 --out <成品>`
+  補好再量（不用它提示的 `voice_meta.py`）；它報「仍差超過 1 LU」不寫檔時，是忽大忽小或有尖峰，先壓平
+  （ffmpeg `-c:v copy -af acompressor=threshold=-24dB:ratio=4:attack=5:release=120`）再跑一次。總覽圖逐張打開看：
+  字幕讀得到、第 0 格沒有點擊播放遮罩（片長超過 3 分鐘改 `--every 5`）。
+- 有真人入鏡時，成片每一種版面至少抽一格：字、卡片、橫條沒有蓋到臉。疊層與整頁擷取路線每 0.5 秒
+  抽一格逐格看；`scripts/overlay_check.py` 回 0 不能代替（見 `references/gotchas.md`〈疊層檢查〉）。
+- 真人講話的片：專有名詞確認表已由使用者確認，`review_subtitle_terms.py --check` 結束碼 0。
 - 成品 MP4 必須是 H.264 視訊＋AAC 音訊，而且 `pix_fmt` 是 `yuv420p`。
   `yuv444p`（profile 會顯示 `High 4:4:4 Predictive`）在 Mac 的 QuickTime
   開不起來。檢查指令：
@@ -1370,8 +1398,8 @@ Inside the draft folder, produce or prepare:
   ```
 
   要看到視訊列 `codec_name=h264` 與 `pix_fmt=yuv420p`、音訊列
-  `codec_name=aac`。不符就重新編碼（`-c:v libx264 -pix_fmt yuv420p -c:a aac
-  -movflags +faststart`），再檢查一次並用 QuickTime 實際打開（非互動執行或沒有桌面時改用 `ffprobe` 複查）。
+  `codec_name=aac`。不符就重新編碼（`-vf scale=out_range=tv -c:v libx264
+  -pix_fmt yuv420p -color_range tv -c:a aac -movflags +faststart`），再檢查一次並用 QuickTime 實際打開（非互動執行或沒有桌面時改用 `ffprobe` 複查）。
 - 交付說明有「AI 參與」一段：旁白引擎、生成圖片／影片、音樂來源。
 - 有人聲的檔案（預覽也算）傳給使用者前，照 `voice-reply`〈Verify Before Delivery〉跑完驗證，`RESULT PASS` 才傳；交付說明附它的 RESULT 行與要人聽的句子。真人錄音不帶 `--engine`，指令照 `references/type-defaults.md`〈真人出鏡版〉「工具評估與驗證」。
 - 數學正確性（必過；畫面有算式、數字推導、幾何圖或函數圖時，Type 02 幾乎
@@ -1451,6 +1479,8 @@ Read before implementing any generated video.
 - 「久一點」「快一點」沒有刻度：請他指一段已經滿意的片段當尺，或直接提出具體秒數讓他選。
 - 每一幕用名字溝通；使用者說「第二張」「後面那個」時，先確認是哪一幕再改。
 - 使用者放寬設計（「可以不照我原本的樣子，但要保留 X」）時，守住 X，其餘可以重新設計。
+- 使用者親手改過的字幕是定案：重出之前先把他改的地方寫回 `SCRIPT.md`，出完逐條比對新舊兩份字幕，他改過的字一個都不能變回去。
+- 同一個元素被退兩次，就不再換第三種樣子，先問它在畫面上要負責什麼（提醒、裝飾，還是證據），答不出來就拿掉。
 
 ## Captions
 
@@ -1556,7 +1586,50 @@ python-tools-python "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/reco
   資料夾，畫面越複雜檔案越大，長片要留意磁碟空間。
 - 轉完照 SKILL〈Verification〉跑 ffprobe，並抽看開頭、結尾與幾個轉場，確認
   動畫有跟上、沒有殘留遮罩。
-- 底片是真人錄影時（`<video>` 不受假時鐘控制）：字幕、圖卡這些疊加層另做一頁透明底的 HTML，畫面狀態寫成只由時間決定的 `draw(t)`，用 Playwright 逐格呼叫 `draw(t)` 後 `screenshot(omit_background=True)` 存成 PNG 序列，再用 ffmpeg `overlay=format=auto` 疊到底片上（2026-12-11 實測三支；直式 390 格約 1 分鐘）。
+- 底片是真人錄影時（`<video>` 不受假時鐘控制）：字幕、圖卡這些疊加層另做一頁透明底的 HTML，畫面狀態寫成只由時間決定的 `draw(t)`，用 Playwright 逐格呼叫 `draw(t)` 後 `screenshot(omit_background=True)` 存成 PNG 序列，再用 ffmpeg 疊到底片上（2026-12-11 實測三支；直式 390 格約 1 分鐘）。截圖之前先過〈疊層檢查〉，疊的時候照〈疊層合成〉。
+
+### 疊層檢查
+
+疊層頁跑不了 HyperFrames `check`，改跑 `scripts/overlay_check.py`：每 0.1 秒量一次每段字的實際外框，查安全區、重疊、最小字級、停留秒數、和底片同一格的對比、有沒有蓋到臉。有 FAIL 就先修再截圖；改過任何位置就重跑。
+**它是幫忙抓錯的工具，不是過關證明**：畫面不是全部由 `draw(t)` 決定的頁面，它可能量不到字也不提醒，照樣回 0（2026-12-23 實測）。
+所以疊好之後一定再抽格，每一格對著 `short-video-styles.md`〈安全區與位置〉的範圍看字的位置、有沒有壓到臉、讀不讀得到，看完才給使用者：
+
+```bash
+python-tools-python "{{SYNC_ROOT}}/skills/code-animation-video/scripts/sheet.py" --video <疊好的片>.mp4 \
+  --from 0 --to <片長秒數> --every 0.5 --out <草稿資料夾>/checks/overlay-sheets
+```
+
+疊層檢查的指令：
+
+```bash
+npx hyperframes measure face <剪好的片> --samples <片長秒數×2> > face.json
+python-tools-python "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/overlay_check.py" \
+  <疊層頁>.html --base <剪好的片> --face-json face.json --zone all
+```
+
+- 頁面要有 `draw(t)`，`t` 的單位是秒，畫面全部由它決定；CSS 動畫、transition 會對到 `t` 再量，GSAP 要在 `draw(t)` 裡 `seek(t)`。
+- 這些寫法會漏量：頁面自己的 `requestAnimationFrame`／計時器直接改畫面、自己播放的 GSAP、輪詢等資料、`element.animate()` 沒先 `pause()` 就自己設時間、Worker、iframe、自訂元件（shadow DOM）。寫疊層頁時不要用；用了就只能靠抽格。
+- 印「這頁會自己播放，量不準」並以 2 結束，或跑超過兩分鐘沒結束（中斷它）時，改成 `draw(t)` 控制，或只靠抽格。
+- `body` 與 `html` 不能有不透明的底色（會蓋掉整支底片，檢查以 2 停下）；`--base` 給真的要疊上去的那支，比例要和疊層相同。
+- `--zone` 照 `short-video-styles.md`〈安全區與位置〉選投放平台；明確不發佈的片用 `off`（只擋被畫面切掉的字）。橫式的片加 `--width 1920 --height 1080 --zone off`；整頁擷取的頁面不給 `--base`、也不給 `--face-json`。
+- `measure face` 的 `frames_with_face` 是 0、或臉認錯時，改用 `--keep-clear x,y,寬,高@起-訖` 手動框出臉或主體。它一格只記最大的一張臉，兩人同框時另一位也用 `--keep-clear` 框。
+- 只有標誌這類裝飾字才加 `data-layout-ignore`；不要為了過關把字幕標成不量。
+- 還有這些量不到，抽格時特別看：canvas 裡的字、CSS `::before` 的字與底框、沒有字的貼紙與圖片、被卡片蓋住一半的字。
+
+### 疊層合成
+
+```bash
+ffmpeg -i <剪好的片>.mp4 -framerate 30 -i png/%04d.png -filter_complex \
+  "[0:v]fps=30[base];[base][1:v]overlay=format=auto,tpad=stop_mode=clone:stop_duration=1,scale=in_range=auto:out_range=tv,format=yuv420p[v]" \
+  -map "[v]" -map 0:a:0 -t <總長秒數> -r 30 -c:v libx264 -crf 18 -c:a aac -ac 2 \
+  -color_range tv -colorspace bt709 -color_trc bt709 -color_primaries bt709 -movflags +faststart <成片>.mp4
+```
+
+- 三個 30 都要寫（2026-12-23 用掉了 11 格的底片實測）：
+  - 底片先過 `fps=30`：手機錄影和剪過的片常缺格，不補的話成片只有 27–29.8 fps，`check_render.py` 會擋；只在輸出加 `-r 30`，格數對了，疊層動畫卻在缺格的地方跳格。
+  - PNG 前面的 `-framerate 30`：漏掉會被當成 25 fps，字幕越到後面越慢，而且成片檢查照樣通過。
+- `tpad` 加 `-t` 讓最後一格停到聲音結束，不用 `shortest=1`（畫面會比聲音早 0.2–0.3 秒停）。`scale…out_range=tv` 與 `-color_range tv` 避免 PNG 讓成片變成全範圍的 `yuvj420p`。
+- 聲音另外混好時多給一個輸入，把 `-map 0:a:0` 換成那一條。
 
 ## FFmpeg
 
@@ -1567,15 +1640,36 @@ python-tools-python "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/reco
 - `drawtext` 直接寫中文字串容易因跳脫字元報錯：把字寫進檔案用 `textfile=`。`drawbox` 的座標式不能用時間 `t`：要隨時間出現的色塊改用一張色塊圖加 `overlay=enable='between(t,a,b)'`。要無損中繼檔用 `-c:v ffv1`（這版 libx264 的 `-qp 0` 會失敗）。
 - 單聲道音訊用內建 `aac` 編 192k 會卡住不結束（ffmpeg 9.1，2026-12-11 實測：CPU 單核滿載、輸出檔停在 48 位元組；TTS 旁白多半是單聲道）。合音時一律加 `-ac 2`，或把單聲道的位元率降到 96k。`record_html.py --audio` 與 `video-processing-automation` 的 `clip_cut.py`、`smart_cut.py`、`mix_audio.py`、`make_vertical.py` 都已內建 `-ac 2`（2026-12-11）。卡住的 ffmpeg 不理一般的 `kill`，要 `kill -9`；沒清掉會一直占滿一顆核心。
 - For background music under speech, use the processing skill's
-  `mix_audio.py`; its default route ducks music and copies the video stream
-  without changing framing.
+  `mix_audio.py --below-voice <dB>` (gap from the style file; how to choose the
+  other switches: `type-defaults.md` Type 04〈節奏與聲音〉). It copies the video
+  stream without changing framing.
+
+### 多支片段接成一支
+
+尺寸、幀率、有沒有音軌都不同的片段，先各自轉成同一種規格，再依序接（實測過 60、30、24 fps 與缺格、直拍轉正、無音軌、全範圍色彩混在一起）：
+
+```bash
+ffmpeg -ss <起點秒> -t <秒數> -i <片段> -f lavfi -i anullsrc=r=48000:cl=stereo -filter_complex \
+  "[0:v:0]fps=30:start_time=0,scale=1920:1080:force_original_aspect_ratio=decrease:out_range=tv,pad=1920:1080:-1:-1,setsar=1,tpad=stop_mode=clone:stop_duration=1,format=yuv420p[v];[0:a:0]aresample=48000,apad[a]" \
+  -map "[v]" -map "[a]" -t <秒數> -c:v libx264 -crf 16 -color_range tv -c:a pcm_s16le -ac 2 seg/<序號>.mov
+```
+
+```bash
+printf "file '%s'\n" seg/*.mov > list.txt
+ffmpeg -xerror -f concat -safe 0 -i list.txt -c:v copy -c:a aac -b:a 192k -movflags +faststart <接好的片>.mp4
+```
+
+- 沒有音軌或要消音的片段，把 `[0:a:0]` 換成 `[1:a:0]`（靜音）。
+- `<序號>` 用 01、02…，照成片的順序編；直式成片把兩處 `1920:1080` 換成 `1080:1920`。
+- `out_range=tv` 與 `-color_range tv` 不能省：螢幕錄影和部分手機片是全範圍色彩，直接接會讓黑白跑掉。`-xerror` 讓片段檔壞掉時停下，不加的話少了一段仍回 0。
+- 比例不同的片段會補黑邊，不裁切。HDR 片段先照 `type-defaults.md`〈真人出鏡版〉轉 SDR。
 
 ## Narration, Real Recordings And Music
 
 - 旁白一句一句依序產生（`voice-reply`、`narrate_lines.py`），不要平行送，也不要讓多個子代理同時打 Edge-TTS：服務會斷線或回傳不完整的音檔。
 - Edge-TTS 一天送到一百多句後會被限流：隨機在送出聲音前斷線（`ConnectionClosedBeforeAudio`），重試也不穩（2026-12-11 實測）。這時整組改用同一個退路引擎重產（例如 `--engine say`），不要一半 Edge 一半別的；本機 Apple 語音不吃 `--rate`，要調語速在接音時用 ffmpeg `atempo`（1.25 倍聽感還自然，1.5 倍明顯趕）。Apple 男聲原速約每秒 4 字，量測腳本把 0.25 秒內的句間空白也算進說話時間，所以要到每秒 5.2 字用 1.4 倍、6.2–6.4 字要 1.76 倍並把句間縮到 0.15 秒（2026-12-11 實測；這麼快沒有人試聽過，正式片要這個語速改用能調語速的引擎或真人錄音）。
 - 交片前的聲音驗證（`verify_voice_delivery.py`）停在 `RESULT CHECK` 時照這個順序判斷（2026-12-11 九支片實測）。語助詞（呢、啦、欸、嗯…）被聽寫漏掉、多出或寫成別的語助詞時，腳本另列成 `filler, not counted`，不擋 PASS，不必處理（2026-12-19 起）。① 差異是同音字（加快的合成聲音特別多，例如「交片」寫成「膠片」）：確認讀音相同後用 `--same-sound 聽到=稿子` 重跑；② 差異是漏字或多字，而且那一句底下有配樂：把那一句的原始旁白檔單獨拿去轉錄，單獨聽得到就是聽寫被配樂干擾，不是念錯；③ 單獨轉錄也不對，才是真的念錯，重產那一句。真人原音（訪談、vlog）的專有名詞常被聽寫錯，這一步只用來確認字幕稿，不要求 PASS；要判斷剪輯有沒有把人聲弄壞，照 `voice-reply`〈Verify Before Delivery〉第 3 點用乾淨人聲對照。
-- 短旁白（一分鐘內）用單次 `loudnorm=I=-14` 常落在 −16 LUFS 上下：混音或合成之後量成片，差超過 0.5 LU 再補一道 `loudnorm`。
+- 短旁白（一分鐘內）用單次 `loudnorm=I=-14` 常落在 −16 LUFS 上下：混音或合成之後量成片，差超過 0.5 LU 再補一道。`mix_audio.py` 會自己量、自己補；沒有配樂時用它的 `--normalize-only`。
 
 - Place audio parts by measured speech, not by file edges. Measure where speech
   starts and ends inside each narration and recording file, then position the
@@ -1635,8 +1729,8 @@ python-tools-python "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/reco
 
 ## HyperFrames Rendering
 
-- 本技能各檔寫成 `npx hyperframes <指令>` 的地方（風格檔裡的 `remove-background`、
-  `check --safe-zone` 也算），一律照共用 `hyperframes` 技能〈Running the CLI（本機）〉
+- 本技能各檔寫成 `npx hyperframes <指令>` 的地方（`remove-background`、`measure face`、
+  `check --json` 都算），一律照共用 `hyperframes` 技能〈Running the CLI（本機）〉
   經它的 launcher 跑：`node "{{SYNC_ROOT}}/skills/hyperframes/scripts/plugin-cli.mjs" <指令>`。
   不在專案資料夾直接打 `npx --yes hyperframes@latest`：專案自己的 `package.json`
   或 `.npmrc` 會換掉 CLI 版本，`--yes` 也會在沒問過的情況下下載新版。
@@ -1674,13 +1768,16 @@ python-tools-python "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/reco
 
 ## Type 04 真人短片與全螢幕動畫混剪（2026-12-16 實測踩坑）
 
+這一節的欄位與參數（`cover_title.y`、`banners[].y`、`cutaway.start`／`end`、`chips[].at`、`shots[].blur_inset`、`bgm_drops`、`head_mute`、`sig_js`、`VIDEO2SHORT_CHROMIUM`）都屬於獨立專案 `video2shortkit`（位置查使用者的 `knowledge/REPOS.md`），本技能的腳本不收。在那個專案裡做片時照欄位填；用本技能做片時只取做法，自己寫進疊層頁或 ffmpeg 指令。
+
 - **第 0 格大標題與滿版滑動橫條防爆框／防滑出螢幕／防遮臉**：依字數動態縮放字級（封面 `min(104, floor(940/字數))` 放進 `1000px` 框內；滿版橫條 `min(124, floor(980/字數))` 保持約字幕 2 倍大，採小幅居中緩滑 `+65 → -24px` 全程留在畫面內，且橫條出現時暫收原字幕）。不可縮到 `80px` 以下失去大字張力，也不可寫死超大字級衝出框外。人物頭部偏高時，支援透過 `cover_title.y`、`banners[].y` 下移至下巴以下避免碰到額頭或下半臉；封面結束加 `0.12s` 淡出避免硬消失。
 - **圖卡與全螢幕動畫插卡時序（防 `<1s` 閃現）**：不要讓新圖卡只出現不到 1 秒就被全螢幕動畫蓋掉、動畫結束後又切回同一張。前一張圖卡應延續到 `cutaway.start`（`prev_card.end = cutaway.start`），新圖卡從 `cutaway.end` 才切入，`chips[].at` 同步落在圖卡實際可見期間。
 - **「影片縮小＋外圍霧化背景」必須逐鏡頭按需啟用**：只在該段有大標題或密集圖卡、原片人臉過大易被遮擋的特定鏡頭啟用（`shots[].blur_inset: true`，縮放約 `0.78`＋柔邊羽化接高斯霧化背景），其餘鏡頭維持正常滿版口播，**不可整支片從頭縮到尾**。
 - **無外框去背人像 PiP 防頭頂缺角、時間軸偏移與沙盒相容**：切進全螢幕動畫時不畫人工方框，改以無外框去背人像放右下角；不要用 250KB 二元去背模型或對「已霧化縮小的片」取樣（深色頭髮貼近深色背景或門框會缺角）。改用 MediaPipe 多類別人像分割（`selfie_multiclass_256x256.tflite`）直接對**原始未霧化影片**取樣（預覽圖同樣取原片），起點 `y0 = 0` 保留完整頭頂空間，並對頭髮類別（`class 1`）做膨脹＋`35×35` 形態學閉運算補洞、底部 10% 柔邊淡出。取樣時間必須依輸出 `30fps` 時間軸映射回原片幀（避免原片非整數幀率如 `29.87fps` 造成提早出現與嘴型偏移），並與插卡同步做 `0.14s` alpha 淡入淡出。若在無 `libEGL/libGLESv2` 的沙盒環境 MediaPipe 無法載入，自動降級為 LiteRT CPU（`ai-edge-litert`）執行同一顆 `selfie_multiclass_256x256.tflite` 模型。
 - **HTML 逐格渲染快取漏圖層會變靜態圖**：若用 Playwright 去重快取（`sig_js`），雜湊必須同時包含動畫層、字卡層、字幕層與特效層（速度線／橫條／貼紙／封面），否則全螢幕動畫與特效會停在同一格不動。無網路下載 Playwright Chromium 時，可由環境變數 `VIDEO2SHORT_CHROMIUM` 指定系統既有 Chromium 路徑。
-- **開頭／結尾自然留白、尾段雜訊與開頭殘音消音**：`smart_cut` 去停頓預設開頭留 `0.30s`、結尾留 `0.60s` 自然氣口；若原片在長靜音（`> 1.0s`）後殘留 `0.1–0.3s` 微小雜訊，必須先丟棄該尾段雜訊段，否則 `--tail-pad 0.60` 會被片尾上限吃掉、結尾停頓縮水。若從中段裁切開頭夾進前句尾音，不要猜秒數，先以 20ms 視窗量測開頭 RMS 能量包絡抓出靜音氣口，再用 `head_mute`（只消人聲軌＋60ms 淡入、配樂照常進場）精準消乾淨。
-- **最終合成防尾幀早停、強制 limited-range 色彩與 PyAV 依賴**：PNG 序列疊加易使輸出變成全範圍 `yuvj420p`，且 `shortest=1` 可能讓畫面比音訊早約 `0.2–0.3s` 結束；最終合成需加 `tpad=stop_mode=clone:stop_duration=1` 與 `-t <總長>` 鎖定尾幀與片長，並加 `scale=in_range=auto:out_range=tv,format=yuv420p` 及 `-color_range tv -colorspace bt709 -color_trc bt709 -color_primaries bt709`。另 `faster-whisper 1.2.1` 會呼叫 PyAV 19 已移除的 `av.open(metadata_errors=...)`，離線依賴需鎖定 `av<19`。
+- **開頭／結尾自然留白、尾段雜訊與開頭殘音消音**：秒數與本技能的指令見 `type-defaults.md`〈真人出鏡版〉「開頭與結尾保留自然留白」（`video2shortkit` 的 `smart_cut` 預設就留，`video-processing-automation` 的要自己給參數）。若原片在長靜音（`> 1.0s`）後殘留 `0.1–0.3s` 微小雜訊，必須先丟棄該尾段雜訊段，否則 `--tail-pad` 會被片尾上限吃掉、結尾停頓縮水。若從中段裁切開頭夾進前句尾音，不要猜秒數，先以 20ms 視窗量測開頭 RMS 能量包絡抓出靜音氣口，再用 `head_mute`（只消人聲軌＋60ms 淡入、配樂照常進場）精準消乾淨。
+- **最終合成**（固定幀率、尾幀、limited-range 色彩）：照〈疊層合成〉的指令。
+- **PyAV 依賴**：`faster-whisper 1.2.1` 會呼叫 PyAV 19 已移除的 `av.open(metadata_errors=...)`，離線依賴需鎖定 `av<19`。
 - **叮聲音效響度**：`-24 LUFS` 在 `-14 LUFS` 人聲與配樂下幾乎聽不見，預設應設在 `-16.0 LUFS`（柔和版 `-20.0 LUFS`）；關鍵轉折句搭配 `bgm_drops` 抽空配樂 `0.35–0.5s` 效果最佳。
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_GOTCHAS_MD_DE4E8B5CD6
 
@@ -1795,7 +1892,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/knowledge-style
 - 字幕分組：旁白照短組合成（一組兩到三段、20–31 字），顯示時另外把同一頁的段重新分成三到四段一組（不超過約 45 字，第一行不超過約 34 字）。
 - 字幕掛在畫面上的時間已對上：量測腳本靠 OCR，報的「參考片 63–71%、驗證片 87%」都偏低；2026-12-11 改用逐格數字幕帶亮色與橘紅像素重量，參考片上集 97.9%、驗證片第三版 96.9%，兩邊都只在換頁時空約 0.5 秒。所以字幕幾乎全程都在，不用另外留空檔。量測腳本的 OCR 一次只讀一行，讀到約 21 字（參考片 23.5–30 字），所以先前寫的「一組 23–30 字」是低估，已照參考片畫格改成 35–45 字。
 
-畫面狀態只由時間決定（每一格用 `performance.now()` 算出該顯示什麼，不用 CSS 轉場）時，逐格擷取最穩；4,440 格連編碼約 3 分鐘。`resegment.py`、`mix_audio.py`、`transcribe_preferred.py` 在 `video-processing-automation/scripts/`，`verify_voice_delivery.py` 在 `voice-reply/scripts/`。
+畫面狀態只由時間決定（每一格用 `performance.now()` 算出該顯示什麼，不用 CSS 轉場）時，逐格擷取最穩；4,440 格連編碼約 3 分鐘。`mix_audio.py`、`transcribe_preferred.py` 在 `video-processing-automation/scripts/`，`verify_voice_delivery.py` 在 `voice-reply/scripts/`。
 
 | 效果 | 用什麼做 | 參數與注意 |
 | :-- | :-- | :-- |
@@ -1803,8 +1900,8 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/knowledge-style
 | 頁框、卡片、表格、橫條圖 | 手寫 HTML／SVG，一頁一個場景，`record_html.py` 逐格擷取（已實測） | 頁框做成共用元件，全片只換標籤、標題與頁碼 |
 | 實測圖 | 使用者真的跑出來的圖與數字 | 不補假的結果；示意圖在圖上標「示意」 |
 | 燒錄字幕與橘紅底塊 | 手寫 HTML：依字幕檔每段的起訖時間切換底塊 | 分組照〈字幕〉；字時間用 `transcribe_preferred.py --raw-json` |
-| 字幕檔 | 講稿切段：`resegment.py`（`--max-chars 19 --soft-chars 12 --max-dur 4.2`） | 半形空格代替逗號 |
-| 響度 | 不放配樂時不用 `mix_audio.py`（它一定要配樂檔）：旁白接成一條後用 ffmpeg `loudnorm=I=-14:TP=-2`，成片再量一次，差超過 0.5 LU 補一道（已實測） | 要放配樂才用 `mix_audio.py`，照 Type 02〈聲音〉 |
+| 字幕檔 | 照 `type-defaults.md`〈Type 05〉〈字幕〉「旁白照講稿合成時」 | 一行約 12 字、最多 19 字，最長 4.2 秒；半形空格代替逗號 |
+| 響度 | 不放配樂：`mix_audio.py <片> --normalize-only --target-lufs -14 --out <成品>`（只調響度，量完差超過 0.5 LU 自己補） | 要放配樂：給配樂檔、拿掉 `--normalize-only`，份量照 Type 02〈聲音〉 |
 | 驗證 | `verify_voice_delivery.py --engine <實際引擎> --loudness -14`（已實測） | 照 `voice-reply`〈Verify Before Delivery〉。旁白裡的小數（零點八六四）本機聽寫會寫成阿拉伯數字；2026-12-11 起驗證腳本會把小數、百分比換成念法再比，不再因此停在 `RESULT CHECK`。剩下的差異多半是同音字，逐條看過後放進 `--same-sound`（做法見 `gotchas.md`〈Narration, Real Recordings And Music〉） |
 
 ## 交片前檢查
@@ -1915,7 +2012,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-a1-s
 | 章節進度列 | 手寫 HTML（依章節時間碼分段、目前章亮起） | 時間碼和說明欄同一份 |
 | 章節圖卡、重點卡 | 手寫 HTML；重點卡用同一段畫面 `filter: blur()` 當底 | 一張卡一個重點 |
 | 手繪圈與箭頭 | registry `marker-highlight`，或手寫 SVG 筆畫動畫 | 紅色、畫出來約 0.3–0.5 秒 |
-| 配樂與混音 | 有授權音樂就用；沒有時用 `code-animation-video/scripts/synth_score.py --mood playful --bpm 140`（還沒實測這個速度），或整支不放配樂（驗證片就是不放）；`mix_audio.py --no-duck --target-lufs -14` | 先把配樂固定調到比人聲低約 17 LU |
+| 配樂與混音 | 有授權音樂就用；沒有時用 `code-animation-video/scripts/synth_score.py --mood playful --bpm 140`（還沒實測這個速度），或整支不放配樂（驗證片就是不放）；`mix_audio.py --no-duck --below-voice 17 --target-lufs -14`；不放配樂用 `mix_audio.py --normalize-only --target-lufs -14` | 配樂固定比人聲低約 17 LU |
 | 驗證 | `voice-reply/scripts/verify_voice_delivery.py --loudness -14` | 真峰值不超過 −1.5 dB |
 
 ## 交片前檢查
@@ -1989,8 +2086,8 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-a2-l
 - `smart_cut.py` 靠音量找停頓：素材有現場環境音或原本的配樂時幾乎剪不到（實測只剪掉 1.4%，超過 0.6 秒的停頓還有每分鐘 1.9 次）。這種素材先分離人聲（`media-asset-kit` 的人聲／伴奏分離），在人聲軌上跑 `silencedetect=noise=-35dB:d=0.35` 找停頓，再照同一組時間剪影片與字幕檔（已實測：混音上只找到 1 段、人聲軌上找到 8 段；每段只留 0.15 秒後，60.1 秒剪成 55.5 秒，超過 0.25 秒的停頓從每分鐘 8.0 次降到 4.3 次、超過 0.6 秒的從 2.0 次降到 0 次）。分離不了時才照逐字時間手動挑剪點，或請使用者在安靜的地方重錄。
 - `resegment.py` 切出來的字幕要人看過再用：實測 50 段裡有多處把詞切斷（地名、「盛裝」被拆到兩段），專有名詞也會聽錯。先給 `--prompt-file` 專有名詞表，切完逐段對一次，斷在詞中間的照逐字時間重切。
 - 素材本來就燒了字幕或名條時，新字幕會疊在同一帶：先問使用者要原始檔；沒有的話要放大裁掉（要使用者同意改構圖）或照 Type 04〈真人出鏡版〉的補色做法處理，名條裁不乾淨就如實告知。
-- `mix_audio.py --target-lufs -14` 實測成品是 −15.1 LUFS：混完再量一次，差超過 0.5 就補一道 `loudnorm=I=-14:TP=-2`。
-- 素材自己帶環境音樂時，量測腳本量不出「配樂比人聲低 16 dB」。改成自己算（已實測）：成片分離出的人聲軌響度，減去「配樂檔響度 + 20·log10(`--music-volume`) + 混音與正規化加的增益（成片響度 − 混音前原片響度，扣掉配樂的貢獻可忽略）」；驗證片算到 15.4 dB。`--music-volume` 要以人聲軌的響度為基準算，不要用含環境音的原片響度。
+- 響度不必再手動補：`mix_audio.py` 混完自己量，和目標差超過 0.5 LU 會補一次（以前那一版實測只到 −15.1 LUFS）。
+- 素材自己帶環境音樂時，`mix_audio.py` 量到的「人聲」含環境音，配樂會鋪得太大聲：先分離出人聲軌，量原片比人聲軌響幾 LU，`--below-voice` 就多加幾（例如響 2 LU 就給 18）。量測腳本也量不出這種片的差距，驗證片那次是自己算的，得到 15.4 dB。
 - 有現場環境音的素材，成片用原本的聲音（分離出的人聲軌只拿來找停頓）；每個剪點前後各做 0.02 秒的淡出淡入，環境音才不會有爆點。使用者要求去掉環境音時才改用人聲軌。
 
 | 效果 | 用什麼做 | 參數與注意 |
@@ -2002,7 +2099,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-a2-l
 | 章節卡 | 手寫 HTML（深底斜線紋理＋發光 SVG 圓框＋大號數字） | 圓框可以慢慢轉或呼吸 |
 | 圓角／圓形鏡頭 | HyperFrames `<video>` 外層 `border-radius`；或 ffmpeg（已實測）：章節卡做成整頁 PNG 用 `overlay=enable='between(t,起,迄)'` 疊在照常進行的畫面上，同一段畫面 `scale=384:216` 後和一張圓角白塊遮罩 `alphamerge`，再疊到卡片右下角 | 章節卡上用圓角矩形、教學段落用圓形；卡片疊在畫面上（不另外插一段靜音）時旁白不會斷 |
 | 實景素材 | 使用者自己的實拍；空景只用授權清楚的（tool catalog 的圖庫路線） | 不能當證據 |
-| 配樂與混音 | `mix_audio.py --no-duck --target-lufs -14` | 先把配樂調到比人聲低約 16 dB。沒有授權音樂時用 `code-animation-video/scripts/synth_score.py` 合成純器樂；素材自己已經有背景音樂時不再鋪配樂 |
+| 配樂與混音 | `mix_audio.py --no-duck --below-voice 16 --target-lufs -14` | 配樂固定比人聲低約 16 dB。沒有授權音樂時用 `code-animation-video/scripts/synth_score.py` 合成純器樂；素材自己已經有背景音樂時不再鋪配樂 |
 | 驗證 | `verify_voice_delivery.py --loudness -14` | 真峰值不超過 −1.5 dB |
 
 ## 交片前檢查
@@ -2091,7 +2188,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-b-av
 
 - 章節標記與進度線：最上方一條 8 px 高、依章節長度分段的線，目前章節用強調色；左上角「01 / 04 · 章名」。
 - Q 版定裝照是米白底：疊在淺色底上用 `mix-blend-mode: multiply` 還是看得出一塊方形底。改成先去背（已實測）：OpenCV `floodFill` 從四個角與邊的中點往內填（容許值 7、固定範圍），把填到的區域當透明、邊緣高斯模糊 1.2 px，存成 PNG；人物的白色衣服與眼白沒有被吃掉。
-- 配樂（已實測）：拿掉 `--no-duck`，`--music-volume` 設成 10^((旁白 − 4 − 配樂)/20)，量到說話時比旁白低 22.6 dB、壓低 4.8 dB；用 `--no-duck` 固定音量時壓低只有 0.2 dB。
+- 配樂（已實測）：不加 `--no-duck` 時量到說話時比旁白低 22.6 dB、壓低 4.8 dB；加了固定音量時壓低只有 0.2 dB。
 - 語速（已實測）：本機合成聲音 `atempo` 1.48 倍、句間 0.28 秒只量到每秒 5.2 字；1.76 倍、句間 0.15 秒、換頁停 0.85 秒量到 6.17 字，停頓次數也在範圍附近。換頁停頓縮到 0.45 秒時，超過 0.6 秒的停頓會變成 0 次。這麼快的合成聲音沒有人試聽過，正式片改用能調語速的引擎或真人錄音。
 - 沒驗到的：3D 分身的動作圖或影片、使用者點名的克隆聲音、英文字幕軌。
 
@@ -2102,8 +2199,8 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-b-av
 | 扁平圖示與插圖 | 手寫 HTML／SVG，或 `image-generator` 生同一套畫風的去背圖示 | 全片同一種線條與顏色 |
 | 引言卡、去背剪影 | `npx hyperframes remove-background` 或 tool catalog 的去背路線；外框用 CSS 偏移的青色描邊 | 只用授權清楚的照片，標出處 |
 | 章節標記與進度線 | 手寫 HTML | 時間碼和說明欄同一份 |
-| 字幕檔 | 講稿切段：`resegment.py`（`--max-chars 17 --soft-chars 12 --max-dur 2.9`），對時用 `transcribe_preferred.py --raw-json` 的字時間 | 半形空格代替逗號 |
-| 配樂與混音 | `mix_audio.py --no-duck --target-lufs -14` | 先把配樂固定調到比旁白低約 20 LU（量到說話時低約 22 dB、空檔時低約 17 dB；`mix_audio.py` 的壓低模式約壓 8 dB，比量到的 4–5 dB 多） |
+| 字幕檔 | 照 `type-defaults.md`〈Type 05〉〈字幕〉「旁白照講稿合成時」 | 一行約 12 字、最多 17 字，約 2 秒（最長 2.9 秒）；半形空格代替逗號 |
+| 配樂與混音 | `mix_audio.py --no-duck --below-voice 20 --target-lufs -14` | 配樂固定比旁白低約 20 LU（量到說話時低約 22 dB、空檔時低約 17 dB；`mix_audio.py` 的壓低模式約壓 8 dB，比量到的 4–5 dB 多） |
 | 驗證 | `verify_voice_delivery.py --engine <實際引擎> --loudness -14` | 照 `voice-reply`〈Verify Before Delivery〉 |
 
 ## 交片前檢查
@@ -2190,7 +2287,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-c-ca
 照做時要知道的事（已實測）：
 
 - 字幕字級：CSS `font-size: 71px; line-height: 88px`、字幕列 `top: 952px`，量到字高 57 px、中心 92.5%（65 px 只量到 51 px）；置中在鏡頭左邊的區域。
-- 配樂：先量旁白與配樂各自的 LUFS，`--music-volume` 設成 10^((旁白 − 25 − 配樂)/20)，配樂只做片長的六成、後面補靜音；量到比人聲低 26.2 dB。
+- 配樂：設定比旁白低 25 LU，配樂只做片長的六成、後面補靜音；量到比人聲低 26.2 dB。
 - 方形鏡頭 `width: 380px; height: 300px; right: 38px; bottom: 22px`；全畫面口播用硬切，不加淡入淡出。
 - 片子很短時剪點會偏多（42 秒量到每分鐘 5.7 個）；正式片照 6–8 章、每章約 1.5 分鐘排，口播切換就不會這麼密。
 - 沒驗到的：真人錄影的去停頓與轉字幕（`smart_cut.py`、`resegment.py` 的坑見 `long-style-a2-live-talk.md`）、本集精華快剪、章節卡。
@@ -2204,7 +2301,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-c-ca
 | 方形角落鏡頭 | HyperFrames `<video>` 外層固定框（不加圓角） | 約 20% 寬、右下角 |
 | 本集精華快剪 | `video-processing-automation/scripts/clip_cut.py` 剪出金句，再接在片頭 | 十幾秒內、三到五句；接上之後正片字幕要整段往後移精華的長度（見上面〈字幕對片檢查〉） |
 | 圖卡、章節卡、進度條 | 手寫 HTML（深藍底、藍色元件） | 一頁一組東西 |
-| 配樂與混音 | `mix_audio.py --no-duck --target-lufs -14` | 先把配樂固定調到比人聲低約 25 LU（量到說話時低約 27 dB、空檔時低約 23 dB；`mix_audio.py` 的壓低模式約壓 8 dB，比量到的 4 dB 多） |
+| 配樂與混音 | `mix_audio.py --no-duck --below-voice 25 --target-lufs -14` | 配樂固定比人聲低約 25 LU（量到說話時低約 27 dB、空檔時低約 23 dB；`mix_audio.py` 的壓低模式約壓 8 dB，比量到的 4 dB 多） |
 | 驗證 | `verify_voice_delivery.py --loudness -14` | 真峰值不超過 −1.5 dB |
 
 ## 交片前檢查
@@ -2293,7 +2390,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-d-ai
 - 字幕字級：CSS `font-size: 42px; line-height: 54px`（字重 500）、字幕列 `top: 988px`，量到字高 30 px、中心 94.2%。
 - 一拍長度：超過約 18 字的句子在逗號處拆成兩拍（標點留在前一拍），量到一拍 4.0 秒；不拆時 20 字以上的句子會停到 5 秒。
 - 旁白間隔：句與句隔 0.4 秒、頁與頁隔 0.9 秒，量到的停頓次數落在參考片範圍。
-- 配樂：`--music-volume` 設成 10^((旁白 − 21 − 配樂)/20)、`--no-duck`，配樂做片長的八成；量到比旁白低 21.2 dB。
+- 配樂：設定比旁白低 21 LU、`--no-duck`，配樂做片長的八成；量到比旁白低 21.2 dB。
 - 會講話的頭像（已實測）：`media-asset-kit/scripts/h3_local.py --first-frame <本人定裝照 768×768> --prompt <看著鏡頭自然說話、嘴巴開合、偶爾眨眼、鏡頭固定> --secs 6 --size 768 768`，本機生成一段 6.6 秒的說話片（這台 64 GB 的 Mac 約 23 分鐘，不上雲、不花點數），長相有維持住。成片先照常擷取，再用 ffmpeg 把這段循環、裁成臉部、套圓形遮罩疊到頭像位置（`-stream_loop -1`、`crop`、`scale=150:150`、`geq` 做圓形 alpha、`overlay=x=1710:y=834:shortest=1`）；量到全片每一格都偵測得到頭像。嘴型沒有對上旁白，頭像這麼小看不出來。
 - 圓形頭像 `width: 150px; right: 60px; bottom: 96px`，名牌在正下方；改用靜態表情圖輪替時，人臉偵測只在約七成的畫格認得出來。
 - 沒驗到的：使用者點名的克隆聲音、整條一次合成的旁白、逐字對嘴。
@@ -2305,8 +2402,8 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/long-style-d-ai
 | 圓形頭像與名牌 | HyperFrames `<video>` 外層 `border-radius: 50%`＋名牌 HTML | 約 8% 寬、右下角 |
 | 頁面、金框圖片卡、對錯徽章 | 手寫 HTML（深藍黑底、金黃標題） | 元素照講到的順序出現 |
 | 燒錄字幕 | HyperFrames 字幕改成本風格樣式，或 `burn_subtitles_ffmpeg.py` | 淺灰小字、中心約 94%、一拍一整句 |
-| 字幕檔 | 講稿依句切段：`resegment.py`（`--max-chars 21 --soft-chars 17 --max-dur 5.2`），保留標點 | 數字寫國字 |
-| 配樂與混音 | `mix_audio.py --no-duck --target-lufs -14` | 先把配樂調到比旁白低約 21 LU |
+| 字幕檔 | 照 `type-defaults.md`〈Type 05〉〈字幕〉「旁白照講稿合成時」 | 一整句一行，約 17 字、最多 21 字，最長 5.2 秒；保留標點，數字寫國字 |
+| 配樂與混音 | `mix_audio.py --no-duck --below-voice 21 --target-lufs -14` | 配樂固定比旁白低約 21 LU |
 | 驗證 | `verify_voice_delivery.py --engine <實際引擎> --loudness -14` | 照 `voice-reply`〈Verify Before Delivery〉 |
 
 ## 交片前檢查
@@ -2358,7 +2455,7 @@ Type 05 橫式講者影片可以指名一套風格，從頭到尾照它做。這
 
 ## 安全區與位置
 
-HyperFrames 的 `check --safe-zone` 是直式平台用的，橫式 YouTube 沒有對應的檢查；交片前照下面的範圍抽格看（以下是建議值，沒有逐格量）：
+HyperFrames 的 `check --safe-zone standard` 只驗一般邊界（四周各留 10%），不是 YouTube 播放器的控制列，也會把放在最下方的字幕列出來；播放器這部分沒有工具可驗，交片前照下面的範圍抽格看（以下是建議值，沒有逐格量）：
 
 - 下方約 10%：滑鼠移入或暫停時會蓋上播放控制列。燒錄字幕可以放在這一帶（量到的參考片字幕中心在 88–94%），但按鈕、價格、網址這類要看清楚的字不放在最下方 8%。
 - 上方約 8%：暫停時會蓋上標題列。章節進度列放在這裡沒關係（參考片就是），重要標題往下放。
@@ -2414,6 +2511,8 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/motion-resource
 - 讀網頁或 repo 需要連外；使用者說這支片的素材不能外流時，只讀公開頁面，不把腳本、畫面或逐字稿貼到任何外部服務。
 
 ## 清單（2026-12-12 用 `gh api` 唯讀查過授權與是否仍在維護）
+
+有 `{{SYNC_ROOT}}/knowledge/reference-repos.md` 時先讀它：`video-shotcraft`、`skillry-skills`、`motion-design-skill`、`anatomy` 四個已有本機副本，位置與版本寫在那裡，直接讀本機。
 
 | 來源 | 是什麼 | 授權 | 適合用在 |
 | :-- | :-- | :-- | :-- |
@@ -2612,7 +2711,13 @@ Type 04 手機短片可以指名一套風格，從頭到尾照它做，不在每
 
 ## 安全區與位置
 
-- 風格檔裡的位置數字是從參考片量到的。燒在畫面上的字、標題與帶字的卡片，交片前一律驗安全區：HyperFrames 專案跑 `npx hyperframes check`，用 PNG 序列疊到真人底片的做法改用瀏覽器實量（`style-c-fast-cut.md`〈實測紀錄〉）（直式 1080×1920：由上往下 288–1248 px、左右 120–888 px，y 840 以下右緣縮到 780，見 `hyperframes/references/types/vertical.md`）。只發一個平台時用 `--safe-zone reels|shorts|tiktok` 只驗那一個；平台還沒定，或要多平台，就用預設。
+- 風格檔裡的位置數字是從參考片量到的。燒在畫面上的字、標題與帶字的卡片，給使用者看候選畫面之前和交片之前各驗一次。直式 1080×1920 的範圍：由上往下 288–1248 px、左右 120–888 px，y 840 以下右緣縮到 780（`hyperframes/references/types/vertical.md`）。
+- 這組數字是 HyperFrames 內建的 TikTok、Reels、Shorts 三個範圍的交集，屬保守值；單一平台的實機可能比較寬，沒有自己手機的播放截圖之前不放寬。
+- 驗法照算圖路線選一條；HyperFrames 那條結束碼 0 才算過，另外兩條結束碼 0 之後還要抽格看過：
+  - HyperFrames 專案：`npx hyperframes check --json --samples <片長秒數×4，整數> > check.json`（預設整支只量 9 格，中間的字幕會漏掉；不加 `--safe-zone`，三個平台一次量完），再跑 `python3 {{SYNC_ROOT}}/skills/video-creation-automation/scripts/overlay_check.py --hf-check check.json --zone <平台>`。`outside_safe_zone` 只是警告，`check` 自己照樣以 0 結束；也不要改加 `--strict`，它會把不相干的警告一起變成失敗。連續兩格在外面才算 FAIL；只有一格的列 WARN 與秒數，抽那一格確認是進出場。
+  - 透明底 HTML 疊到真人底片：`overlay_check.py` 沒有 FAIL，再每 0.5 秒抽一格看（`gotchas.md`〈疊層檢查〉）。
+  - 整頁 HTML 用 `record_html.py` 擷取：畫面寫成 `draw(t)`（自動播放只負責一直呼叫它），跑 `overlay_check.py <頁面>.html --duration <秒> --zone <平台>`，不給 `--base`；錄完一樣照〈疊層檢查〉的 `sheet.py` 指令每 0.5 秒抽一格，對著上面的範圍逐格看。只靠計時器、沒有 `draw(t)` 的頁面它量不到，只能抽格看。
+- `--zone` 照投放平台，三條路線同一組：只發 Reels，或 Reels 加 Shorts 用 `reels`（左右 65–888 px）；只發 Shorts 用 `shorts`；只發 TikTok 用 `tiktok`；多平台或還沒定用 `all`（預設）；明確不發佈的片用 `off`，只擋被畫面切掉的字。`reels` 是 CLI 的 Reels 與 Shorts 兩個範圍的交集：CLI 的 Reels 範圍沒有右側按鈕欄，Shorts 範圍左邊只留 48 px，單用一個都會有一邊假通過。
 - 字幕位置的百分比指整條字幕（含底框）的中心。驗不過就往安全區裡移，或少放幾個字拆成兩拍，不縮小字。
 - 置中的字條右緣超出允許範圍時，整條往左移，左緣不小於 x 120。
 - 角落標誌是裝飾，可以放在安全區外，但會被平台上方的介面部分蓋住；要確定看得到，就放到 y 288 以下。
@@ -2717,6 +2822,15 @@ Type 02 在 `SCRIPT.md` 開頭先寫 SOIL 引擎一到三的三份產出，指�
 `gotchas.md` 的 HyperFrames 指令一律經共用 launcher。刻意不照收（本輪記錄）：
 Type 03 字幕加 emoji。同日兩輪獨立審查後：`record_html.py` 音訊比錄影長時在錄影前警告、沒有音軌或不到 1 格時錄影前就停下。
 
+2026-12-23 排程深度核對（外部教材的剪輯流程，只取想法、文字與程式自己寫）：新增
+`scripts/overlay_check.py`（疊層路線的輔助檢查：三次複驗都還有自己播放的頁面會漏量，所以不當關卡，疊好仍要抽格看；下次改成直接量截出來的 PNG）與 `scripts/clip_inventory.py`（多支片段盤點）；
+安全區改用擋得住的驗法；成片量測接進 Verification；Type 01 加影片片段版；Type 04 真人版補
+先看素材、名字確認表、剪除規則、推近門檻；配樂份量改用 `mix_audio.py --below-voice`；三個旁白照講稿的風格改用 `lyrics_timeline.py`
+做字幕檔。安全區與頭尾留白兩處是修正自己寫錯的地方；`record_html.py` 改成只用
+`pause_at` 停住假時鐘，機器忙時不再差一次 rAF；它的動畫對時加上 SVG `<animate>`，和
+`overlay_check.py` 共用同一份。刻意不照收：它的單一手機實測安全區
+（比三平台交集寬，沒有 TikTok）、四個風格包的外觀數值、本機校對台網頁、橫片置中裁成直式。
+
 ## Relationship To Video Processing Automation
 
 `video-processing-automation` starts from an existing raw or finished video file and creates
@@ -2757,7 +2871,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-a-fast-cu
 ## 剪接節奏
 
 - 去掉停頓與口誤，用跳剪。口播每分鐘約 11–20 個鏡頭剪點、鏡頭長度中位數約 2.5–4.5 秒，子母畫面裡的圖卡另外每 2–3 秒換一次；對談剪得更快，每分鐘約 28–38 刀、中位數約 1.2–1.7 秒，多半是同一個機位裡的推近與跳剪。句與句之間幾乎不留空白：量到的片超過 0.25 秒的空白一支只有 0–1 次（去停頓與剪口誤的做法見 `type-defaults.md`〈真人出鏡版〉）。
-- 每兩到四句換一次景別（近景、特寫）。沒有第二台機器就從 4K 素材裁切推近，這會裁到人像，要先取得使用者同意（在 `type-defaults.md`〈真人出鏡版〉的拍攝清單裡問一次，同意就整支適用）。特寫約是近景的 1.3 倍，在剪點上直接切換，不做推近動畫（這個倍率是建議值，沒有逐格量）。使用者不同意裁切時，整支維持同一個景別，改靠全螢幕操作畫面與子母畫面換畫面。
+- 每兩到四句換一次景別（近景、特寫）。沒有第二台機器就從 4K 素材裁切推近（臉已經很大的鏡頭不推近，門檻見 `type-defaults.md`〈真人出鏡版〉的剪接與組裝），這會裁到人像，要先取得使用者同意（在 `type-defaults.md`〈真人出鏡版〉的拍攝清單裡問一次，同意就整支適用）。特寫約是近景的 1.3 倍，在剪點上直接切換，不做推近動畫（這個倍率是建議值，沒有逐格量）。使用者不同意裁切時，整支維持同一個景別，改靠全螢幕操作畫面與子母畫面換畫面。
 - 語速參考：單人口播每秒約 5.8–6.2 字、對談約 6.4–7.1 字。
 
 ## 版面
@@ -2826,7 +2940,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-a-fast-cu
 | 逐字稿與 SRT | `video-processing-automation/scripts/transcribe_preferred.py --traditional --raw-json`（使用者自己的口播走預設路線；已實測本機 `--engine faster-whisper`） | 字幕一拍 0.7–0.9 秒、6–7 字，照〈字幕〉切 |
 | 去停頓、跳剪 | `video-processing-automation/scripts/smart_cut.py`（`--margin 0.1s` 起，要帶單位 s） | 剪完句間超過 0.25 秒的空白一支最多 1 次（參考片量到 0–1 次） |
 | 字幕對片檢查 | `video-processing-automation/scripts/validate_srt.py --raw <切段後、改字前的 SRT> --clean <要交的 SRT> --video <剪好的片>` | 剪之前轉的逐字稿只拿來挑句子，SRT 要對剪好的那支重轉；結束代碼 0 才交，最後一段超出片長（以 1 停下）就是拿了剪之前的字幕。它只看片尾，中間錯位仍要抽看 |
-| 換景別（近景↔特寫） | HyperFrames 外層容器 `scale`，或 registry 的 `yt-camera-move` | 剪點上直接跳到約 1.3 倍、不做推近動畫 |
+| 換景別（近景↔特寫） | HyperFrames 外層容器 `scale`，或 registry 的 `yt-camera-move` | 剪點上直接跳到約 1.3 倍、不做推近動畫；臉太大的鏡頭跳過（〈剪接節奏〉） |
 | 子母畫面的去背人像 | `npx hyperframes remove-background <片段>.mp4 -o person.webm`（已實測：CoreML 每格約 0.11 秒，一分鐘素材約 3–4 分鐘；輸出透明 VP9） | 只對要用子母畫面的片段做；疊在 `#FDFEFD`→`#EBF7F5` 漸層底，人像高約四成、偏右下；去背後看頭頂上方有沒有留下背景物件（例如頭後的架子），清法見 `hyperframes/references/remove-background.md`〈Cartoons and leftovers（本機）〉 |
 | 手機外框、介面卡 | registry `device-frame-stage`、`scroll-feed`，或手寫 HTML 卡片 | 介面要會動：捲動、進度條長出來、卡片浮出 |
 | 深色滿版圖卡 | 手寫 HTML（`#133243`→`#0D2433` 漸層底、白色標籤） | 和動畫版同一套畫法 |
@@ -2840,10 +2954,10 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-a-fast-cu
 | 開場名片卡 | registry `lt-dark-card` 改成名片卡 | 停不到半秒；內容照品牌欄 |
 | 對談開場報導卡 | 手寫 HTML 卡片，外層容器 `scale` 輕微推近 | 第 0 格就清楚（縮圖），停約 1 秒；registry `soft-blur-in` 不用在第 0 格 |
 | 片尾留言 | 兩行字幕；要演留言框打字可用 registry `yt-comment-card` | 只在真的會送東西時用 |
-| 配樂 | `audio-score-generation`：照使用者的配樂選路清單（個人助手資料層 `knowledge/music-generation-options.md`，有的話）先列選項；本機器樂用 `media_kit.py score`，備案 `code-animation-video/scripts/synth_score.py` | 份量照〈聲音〉：從頭到尾、固定音量、比人聲低約 8–10 dB，混音用 `mix_audio.py --no-duck --target-lufs -14`：混之前先用 ffmpeg `ebur128` 把配樂調到比旁白低約 9 LU，再用 `--music-volume 1`（預設 0.16 會讓配樂低到約 −34 dB）。本機合成做法（2026-12-06 實測，速度約 117 BPM、音色重心約 2.5 kHz，和參考片一致）：`synth_score.py --mood bright --bpm 120`（口播用 `--bpm 105`）→ ffmpeg `treble=g=12:f=3500:t=s,highpass=f=60` → 用 `sfx_synth.py cues` 每十六分音符放一個高頻 `whoosh`（`dur 0.07、f0 7000、f1 9000、peak 0.1`，每四個裡第三個 `gain 0.35`、其餘 `0.18`，cue sheet `target_lufs -25`）當沙鈴疊上去。用 `score` 時 caption 寫明「明亮的輕節奏、清脆的 hi-hat、不要主旋律」並做 3 版挑人聲殘留最低的；2026-12-06 三套風格各試 1 版，速度沒照指定、音量起伏 16–22 dB、有一版人聲殘留偏高，要貼近參考片時先用上面的合成做法 |
+| 配樂 | `audio-score-generation`：照使用者的配樂選路清單（個人助手資料層 `knowledge/music-generation-options.md`，有的話）先列選項；本機器樂用 `media_kit.py score`，備案 `code-animation-video/scripts/synth_score.py` | 份量照〈聲音〉：從頭到尾、固定音量、比人聲低約 8–10 dB，混音用 `mix_audio.py --no-duck --below-voice 9 --fade-out 0 --target-lufs -14`（配樂和最後一個字同時收完，不淡出）。本機合成做法（2026-12-06 實測，速度約 117 BPM、音色重心約 2.5 kHz，和參考片一致）：`synth_score.py --mood bright --bpm 120`（口播用 `--bpm 105`）→ ffmpeg `treble=g=12:f=3500:t=s,highpass=f=60` → 用 `sfx_synth.py cues` 每十六分音符放一個高頻 `whoosh`（`dur 0.07、f0 7000、f1 9000、peak 0.1`，每四個裡第三個 `gain 0.35`、其餘 `0.18`，cue sheet `target_lufs -25`）當沙鈴疊上去。用 `score` 時 caption 寫明「明亮的輕節奏、清脆的 hi-hat、不要主旋律」並做 3 版挑人聲殘留最低的；2026-12-06 三套風格各試 1 版，速度沒照指定、音量起伏 16–22 dB、有一版人聲殘留偏高，要貼近參考片時先用上面的合成做法 |
 | 音效 | `audio-sfx-synth`：`code-animation-video/scripts/sfx_synth.py cues <cues.json>`（已實測可產出 `whoosh`、`pop`、`click`、`blip`、`riser`、`impact`）；強調手法的 pop、whoosh 用合成的，真實聲音（快門、打字、通知、笑聲…）先照 `media-asset-kit`〈判斷與規則〉的素材取用順序找 | 只在貼紙、滿版橫條、速度線出現的那一格放（〈聲音〉）；把時間寫成 cue sheet 一次合成，再和人聲、配樂混。起點：貼紙 `{"sound": "pop", "args": {"f0": 700, "f1": 1300}}`（實測 0.09 秒、重心約 1 kHz），橫條與速度線 `{"sound": "whoosh", "args": {"dur": 0.5, "f0": 400, "f1": 3000}}`；峰值要和人聲差不多大，音量照 `type-defaults.md` Type 04〈節奏與聲音〉的音效音量換算（一支只有兩到四個，`target_lufs` 約 −14 起，混完再量） |
 | 混音、響度 | HyperFrames 音軌，或 `video-processing-automation/scripts/mix_audio.py`；`voice-reply/scripts/verify_voice_delivery.py --loudness -14` 驗 | −14 LUFS、真峰值不超過 −1.5 dB（`mix_audio.py` 的 loudnorm 已設 `TP=-2`） |
-| 安全區與成片檢查 | `npx hyperframes check --safe-zone reels`（多平台用預設） | 沒有 `outside_safe_zone`；字幕高度照〈字幕〉 |
+| 安全區、遮臉、對比 | 照 `short-video-styles.md`〈安全區與位置〉選 `check` 或 `overlay_check.py` | 沒有 FAIL，疊層路線另外抽格看過；字幕高度照〈字幕〉 |
 
 2026-12-11 重排風格檔後，用一支授權清楚的橫式自拍口播（兩位講者）裁成直式，做過一支 12.9 秒的真人版驗證片：字幕一拍 0.86 秒、底框整條以 x 450 為中心、中心在畫面高 61.6%、鏡頭長度中位數 2.2 秒、−13.9 LUFS，安全區逐段量 0 個出界。做法：講者換人時換裁切位置、其中兩句用約 1.3 倍特寫當跳剪；字幕、封面標題與滿版橫條用透明底的 HTML 逐格截圖成 PNG 序列，再用 ffmpeg 疊到底片上（`gotchas.md`〈Playwright 擷取〉）。照做前要知道：
 
@@ -2852,14 +2966,14 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-a-fast-cu
 - 字幕拍照逐字時間對，一拍中位數只有 4 字（參考 6–7 字）：短句不要再拆。
 - 素材自帶環境音時，配樂比人聲低幾 dB 量不準（量到 6.6 dB，目標 8–10 dB）。
 
-2026-12-11 第三輪改用真正直拍的授權訪談片（1080×1920）重做一支 14.4 秒的驗證片：構圖留得出頭頂與胸口，原片燒的字幕只用一條 130 px 高的柔化帶蓋掉。量到字幕一拍 0.83 秒約 5 字、鏡頭長度中位數 2.9 秒（每兩拍在全景與 1.3 倍特寫之間換一次，`crop=830:1476:125:40` 再放大回 1080×1920）、配樂比人聲低 9.7 dB（目標 8–10 dB）、−14.1 LUFS。安全區用瀏覽器實量 141 個框 0 個出界（量法見 `style-c-fast-cut.md`〈實測紀錄〉）。滿版橫條的大字改成滑進來後停在安全區內：5 個字用 124 px、左緣停在 x 140，原本 180 px 的字會一路滑出畫面右緣。
+2026-12-11 第三輪改用真正直拍的授權訪談片（1080×1920）重做一支 14.4 秒的驗證片：構圖留得出頭頂與胸口，原片燒的字幕只用一條 130 px 高的柔化帶蓋掉。量到字幕一拍 0.83 秒約 5 字、鏡頭長度中位數 2.9 秒（每兩拍在全景與 1.3 倍特寫之間換一次，`crop=830:1476:125:40` 再放大回 1080×1920）、配樂比人聲低 9.7 dB（目標 8–10 dB）、−14.1 LUFS。安全區用瀏覽器實量 141 個框 0 個出界（現在用 `overlay_check.py`，見 `gotchas.md`〈疊層檢查〉）。滿版橫條的大字改成滑進來後停在安全區內：5 個字用 124 px、左緣停在 x 140，原本 180 px 的字會一路滑出畫面右緣。
 
 ## 交片前檢查
 
 - 上傳的 SRT 是最後一次 `validate_srt.py --video <剪好的片>` 通過的那份。
 - 交片說明列出這次〈品牌欄〉的值，以及還是 TBD 的項目。
 - 關掉聲音看一遍：每拍字幕讀得完、沒被平台按鈕蓋住，強調拍不超過三成。
-- 字幕高度有跟著構圖換（近景與特寫底框下緣不低於 y 1248、上下分割約 50%、子母畫面中心約 y 1050），`npx hyperframes check` 沒有 `outside_safe_zone`。
+- 字幕高度有跟著構圖換（近景與特寫底框下緣不低於 y 1248、上下分割約 50%、子母畫面中心約 y 1050），安全區照 `short-video-styles.md` 驗過（疊層與整頁擷取路線要抽格看），滿版橫條與貼紙沒有蓋到臉。
 - 一般拍不超過約 9 字（有 TikTok 或多平台時約 8 字）、強調拍不超過約 6 字（字級 72 px）；第 0 格的畫面已經在定位。
 - 強調色、字型、角落標誌整支一致；真峰值不超過 −1.5 dB。
 - 配樂從頭到尾、音量固定、比人聲低約 8–10 dB；音效只配在強調手法上，一支不超過四個。
@@ -2911,7 +3025,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-b-fast-cu
 
 ## 聲音
 
-- 配樂從第一格鋪到最後一句（量到占片長 75–100%），約 100–115 BPM 的輕快器樂：柔的鍵盤或合成墊底，加撥弦、鐘琴這類短促的點綴音（點綴多半落在拍點上）；講話時壓低約 5–9 dB，講話時比旁白低約 16–25 dB（2026-12-06 把半年內 10 支動畫短片的人聲與伴奏分開量）。本機合成做法（實測音色重心約 790 Hz、低頻占比約 0.21，落在參考範圍）：`code-animation-video/scripts/synth_score.py --mood playful --bpm 105` → ffmpeg `bass=g=6:f=110`；混音用 `video-processing-automation/scripts/mix_audio.py --target-lufs -14`（預設會在說話時壓低配樂）；混之前先把配樂調到比旁白低約 3 LU，再用 `--music-volume 1`（實測值，見〈用現有工具做出這套效果〉）（見 `type-defaults.md` Type 04〈節奏與聲音〉的交片響度）。
+- 配樂從第一格鋪到最後一句（量到占片長 75–100%），約 100–115 BPM 的輕快器樂：柔的鍵盤或合成墊底，加撥弦、鐘琴這類短促的點綴音（點綴多半落在拍點上）；講話時壓低約 5–9 dB，講話時比旁白低約 16–25 dB（2026-12-06 把半年內 10 支動畫短片的人聲與伴奏分開量）。本機合成做法（實測音色重心約 790 Hz、低頻占比約 0.21，落在參考範圍）：`code-animation-video/scripts/synth_score.py --mood playful --bpm 105` → ffmpeg `bass=g=6:f=110`；混音用 `video-processing-automation/scripts/mix_audio.py --below-voice 21 --target-lufs -14`（預設會在說話時壓低配樂；見 `type-defaults.md` Type 04〈節奏與聲音〉的交片響度）。
 - 音效：元素彈出、卡片滑入、數字跳動的那一格配短音效，大約每 3–10 秒一個。以有音高的叮聲為主（量到 0.35–1 秒、重心約 1.2–2 kHz；用 `chime` 縮短或 `blip`，音高照配樂的調），小元素用 `pop`，噪音式的 `whoosh` 很少用，最重要的一刻才用 `impact`；音效峰值比旁白低約 3–11 dB（多半約 7 dB）、比配樂高約 12 dB；cue sheet 起點（2026-12-06 實測音色 0.40 秒、重心約 1.8 kHz，落在參考範圍）：元素出現 `{"sound": "chime", "args": {"freqs": [1046.5, 1318.51, 1567.98], "dur": 0.6, "tau": 0.25}}`（音高換成配樂調的三和弦），一般提示 `{"sound": "blip", "args": {"freq": 1318.5, "dur": 0.25}}`，小元素 `{"sound": "pop", "args": {"f0": 900, "f1": 1400}}`；用 `code-animation-video/scripts/sfx_synth.py` 的 cue sheet 一次合成，照 `sfx_timing.py` 的規則避開句子開頭、說話時再低約 6 dB。配樂本身的撥弦點綴不算音效，不要一個個另外加。
 - 轉折句（「可是」「但是」「就像」）或大數字講完的地方，把配樂的低音抽掉 0.3–0.5 秒再回來，一支片一到三次；最重要的那一句也可以整段抽掉、留一拍空白。
 - 響度照 `type-defaults.md` Type 04〈節奏與聲音〉的交片標準：約 −14 LUFS、真峰值不超過 −1.5 dB。
@@ -2924,12 +3038,12 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-b-fast-cu
 | :-- | :-- | :-- |
 | 配樂 | `code-animation-video/scripts/synth_score.py --mood playful --bpm 105` → ffmpeg `bass=g=6:f=110`（已實測） | 份量照〈聲音〉 |
 | 音效 | `code-animation-video/scripts/sfx_synth.py cues <cues.json>`（已實測） | cue 起點照〈聲音〉，音量照 `type-defaults.md` Type 04〈節奏與聲音〉的音效音量換算 |
-| 混音、響度 | `video-processing-automation/scripts/mix_audio.py --target-lufs -14`；`voice-reply/scripts/verify_voice_delivery.py --loudness -14` 驗 | 配樂先調到比旁白低約 3 LU，再 `--music-volume 1`（2026-12-11 實測：調到低 13 LU 時成品配樂比旁白低 31.5 dB、幾乎聽不到；調到低 3 LU 時低 21.3 dB、說話時壓低 6.5 dB，落在本風格的 16–25 dB） |
+| 混音、響度 | `video-processing-automation/scripts/mix_audio.py --below-voice 21 --target-lufs -14`；`voice-reply/scripts/verify_voice_delivery.py --loudness -14` 驗 | 2026-12-11 實測：成品配樂在說話時低 21.3 dB、壓低 6.5 dB，落在本風格的 16–25 dB |
 | 字幕底框 | HyperFrames 字幕（`caption-hyperframes-dynamic`）改成本風格的樣式 | 白字、深色半透明圓角底框、`skewX(-6deg)`、每拍一個關鍵詞換強調色 |
 | 截圖卡片模糊放大進場 | registry `soft-blur-in` | 不用在第 0 格 |
 | 螢光筆掃過截圖 | registry `marker-highlight`／`inline-highlight` | |
 | 使用者給的角色圖做動作 | `image-generator` 從那張角色圖生動作圖，指定整面單色底；去背用顏色去背，不用 `remove-background`（做法見 `hyperframes/references/remove-background.md`〈Cartoons and leftovers（本機）〉；2026-12-06 試作） | 沒有使用者自己的角色就不另外生成人物（`type-defaults.md` Type 04〈畫面〉） |
-| 安全區與成片檢查 | `npx hyperframes check`（只發一個平台時加 `--safe-zone`） | 沒有 `outside_safe_zone` |
+| 安全區 | 照 `short-video-styles.md`〈安全區與位置〉 | HyperFrames 路線結束碼 0；整頁擷取路線沒有 FAIL，再抽格看過 |
 
 2026-12-11 重排風格檔後再做過一支 18.6 秒的動畫版驗證片（主角是使用者自己的 Q 版角色、本機合成男聲、`record_html.py` 擷取 1080×1920）：字幕一拍 0.84 秒約 5 字、整條中心在畫面高 61.6%、配樂鋪 99.5%、比旁白低 21.3 dB、說話時壓低 6.5 dB、約 105 BPM、叮聲約每 9 秒一個、−14.1 LUFS。那支不是 HyperFrames 專案，安全區改用程式逐拍量每段文字的外框（51 個外框、0 個出界）；置中的字幕第一次量到右緣 878 px，超過 y 840 以下的上限 780，整條改成以 x 450 為中心、字級 66 px 才過。
 
@@ -2938,7 +3052,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-b-fast-cu
 ## 交片前檢查
 
 - 字幕換句時畫面也有變化，動的時間約三到四成；要讀的結果停 1.5 秒以上。
-- 字幕是白字加深色圓角底框、每拍一個關鍵詞換金黃，下緣不低於 y 1248；`npx hyperframes check` 沒有 `outside_safe_zone`；第 0 格的畫面已經在定位。
+- 字幕是白字加深色圓角底框、每拍一個關鍵詞換金黃，下緣不低於 y 1248，安全區照 `short-video-styles.md` 驗過（整頁擷取路線要抽格看）；第 0 格的畫面已經在定位。
 - 配樂從第一格鋪到最後一句、說話時壓低；音效峰值多半比旁白低約 7 dB，不壓在關鍵句的字上；真峰值不超過 −1.5 dB。
 - 交片說明列出選了風格 B、品牌欄的值，以及還是 TBD 的項目。
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_STYLE_B_FAST_CUT_MD_ABE5841D30
@@ -2996,7 +3110,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-c-fast-cu
 
 - 片長約六到七成五的時間掛著字幕（量到的參考值，不是門檻）；圖卡上已經寫了同一句的地方就不放。
 - 位置（百分比是字的中心；交片前照 `short-video-styles.md`〈安全區與位置〉驗）：
-  - 講者近景與深藍圖卡：量到約 68–70%；多平台交片時上移到下緣不低於 y 1248（中心約 63%），只發 Reels 而且 `--safe-zone reels` 驗過，才照量到的位置；
+  - 講者近景與深藍圖卡：交片時下緣不低於 y 1248（中心約 63%），每個平台都一樣。參考片量到約 68–70%，三個平台的安全區都驗不過，只留作紀錄（明確不發佈的片另見 `type-defaults.md`〈真人出鏡版〉的「不發佈版位置」）；
   - 講者下移加卡片：約 45%，夾在卡片和頭頂之間；
   - 開場標題在下方時：見〈開場〉。
 - 字高約畫面寬的 6%；字型與樣式照品牌欄：白字，往右下帶一點模糊的深色投影，不加底框。
@@ -3027,7 +3141,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-c-fast-cu
 
 ## 聲音
 
-- 人聲為主。配樂是很淡的低沉氛圍墊底（音色偏暗，約 100–108 BPM、拍子不明顯），開場後 0.5–2 秒才進來，占片長約 65–75%；講話時壓低約 5–10 dB（多半約 6–7 dB），講話時比人聲低約 22–24 dB（2026-12-06 把 5 支 Reels 的人聲與伴奏分開量）。沒有授權音樂時用 `media_kit.py score` 做純器樂，或本機合成（2026-12-06 實測音色重心約 405 Hz、低頻占比約 0.30，接近參考片）：`code-animation-video/scripts/synth_score.py --mood calm --bpm 100` → ffmpeg `lowpass=f=700,bass=g=12:f=110`；混音用 `video-processing-automation/scripts/mix_audio.py --target-lufs -14`（預設會在說話時壓低配樂）：壓低模式下成品會比預調的差距再低約 18 dB（`type-defaults.md`〈節奏與聲音〉的實測），所以混之前只把配樂調到比旁白低約 4–5 LU（`--music-volume` = 10^((旁白 LUFS − 4.5 − 配樂 LUFS)/20)），成品才落在低 22–24 dB；調到低 15 LU 會幾乎聽不到。
+- 人聲為主。配樂是很淡的低沉氛圍墊底（音色偏暗，約 100–108 BPM、拍子不明顯），開場後 0.5–2 秒才進來，占片長約 65–75%；講話時壓低約 5–10 dB（多半約 6–7 dB），講話時比人聲低約 22–24 dB（2026-12-06 把 5 支 Reels 的人聲與伴奏分開量）。沒有授權音樂時用 `media_kit.py score` 做純器樂，或本機合成（2026-12-06 實測音色重心約 405 Hz、低頻占比約 0.30，接近參考片）：`code-animation-video/scripts/synth_score.py --mood calm --bpm 100` → ffmpeg `lowpass=f=700,bass=g=12:f=110`；混音用 `video-processing-automation/scripts/mix_audio.py --below-voice 23 --target-lufs -14`（預設會在說話時壓低配樂）。
 - 幾乎沒有音效（量到每分鐘不到 5 個，出現時峰值比人聲低約 9–15 dB）；圖卡出現最多配一個很輕的 `pop`（`"f0": 600, "f1": 900`）或 `click`（`"freq": 1800`），峰值比人聲低約 12 dB，音量照 `type-defaults.md` Type 04〈節奏與聲音〉的音效音量換算；可以完全不放。
 - 響度約 −14 LUFS；量到的片真峰值在 −3～−4 dB，照做即可，至少不超過 −1.5 dB（驗證器的上限）。
 
@@ -3042,8 +3156,8 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-c-fast-cu
 2026-12-11 第三輪改用真正直拍的授權訪談片（1080×1920）重做一支 14.4 秒的驗證片（講者近景 → 深藍圖卡 → 回到講者），上面那支橫式裁切版的臉占滿畫面，不能當範例。量到：字幕一拍 1.28 秒約 6 字、剪點每分鐘 12.5 個、鏡頭長度中位數 2.9 秒、配樂比人聲低 22 dB、−14.2 LUFS。這一版補上的做法：
 
 - 字詞一個一個淡入（已實測）：一行裡每個詞包一個 `span`、各帶開始時間（逐字時間對出來的），每格依時間把不透明度 0→1、顏色由灰（150）轉白，各 0.1 秒；整行先排好位置，所以已出現的字不會移動。第一行第一個詞在第 0 格就設成白色。新的一行用 0.15 秒、6 px 的模糊淡入。
-- 安全區改用瀏覽器實量（已實測）：每 0.1 秒呼叫一次 `draw(t)`，取每個看得見的帶字元素的實際範圍（有底色的量整個框、純文字用 `Range.getBoundingClientRect()`），和 x 120–888、y 288–1248、y 840 以下右緣 780 比。第一次量到兩種出界：紅底標題 8 個字用 80 px 時右緣 804（改 70 px）、字幕行高 84 px 放在 `top: 1160px` 時下緣 1250（改 `top: 1150px`）；改完 381 個框 0 個出界。上一版寫的「0 個出界」是改 `left` 之前量的，改完沒有重量。
-- 算圖路線：字詞逐一淡入用 ASS 很難做，這套風格有真人底片時用「透明底 HTML 逐格截圖成 PNG 序列再用 ffmpeg 疊」這條（`gotchas.md`〈Playwright 擷取〉）；這條路線跑不了 `npx hyperframes check`，安全區改用上一條的瀏覽器實量，兩種檢查擇一有做就算。
+- 安全區用瀏覽器實量，現在先跑 `overlay_check.py`，疊好再抽格看（`gotchas.md`〈疊層檢查〉）。那次先量到兩種出界：紅底標題 8 個字用 80 px 時右緣 804（改 70 px）、字幕行高 84 px 放在 `top: 1160px` 時下緣 1250（改 `top: 1150px`）；改完 381 個框 0 個出界。改過任何位置就重量一次：上一版寫的「0 個出界」是改 `left` 之前量的。
+- 算圖路線：字詞逐一淡入用 ASS 很難做，這套風格有真人底片時用「透明底 HTML 逐格截圖成 PNG 序列再用 ffmpeg 疊」這條（`gotchas.md`〈Playwright 擷取〉）；這條路線跑不了 `npx hyperframes check`，改跑上一條的 `overlay_check.py`。
 - 大關鍵詞不要壓在臉上：近景或特寫時放到胸口高度（這次 `top: 900px`），放在左上會蓋到額頭。
 - 原片自己燒了字幕時，只蓋那一行：這次在原片 y 1438–1568 疊一條 130 px 高的柔化帶（`boxblur=30:3`），來源標示那一行留著。
 - 這支素材只有 14 秒、圖卡只占四成（參考約 55%），說話幾乎沒有停頓，所以「說話時壓低配樂」量不出來。
@@ -3052,7 +3166,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/style-c-fast-cu
 
 - 開場標題第一格就有、3–5 秒內收掉，沒有擋到眼睛。
 - 深藍圖卡占片長的三到六成，每張圖卡只有一個主角。
-- 字幕高度跟著版面換（近景與圖卡下緣不低於 y 1248、講者下移時約 45%），整句不左右跳；大關鍵詞一次只有一個詞；安全區檢查 0 個出界（HyperFrames 專案跑 `npx hyperframes check`，PNG 序列路線用瀏覽器實量；只發 Reels 而且照量到的 68–70% 放時用 `--safe-zone reels` 或把下緣上限換成該平台的值）。
+- 字幕高度跟著版面換（近景與圖卡下緣不低於 y 1248、講者下移時約 45%），整句不左右跳；大關鍵詞一次只有一個詞；安全區照 `short-video-styles.md`〈安全區與位置〉驗過（疊層路線要抽格看）；疊層路線連白字對淺色牆的對比、有沒有蓋到臉一起量。
 - 停頓剪乾淨（沒有超過約 0.35 秒的空白），真峰值不超過 −1.5 dB。
 - 交片說明列出選了風格 C、品牌欄的值，以及還是 TBD 的項目。
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_STYLE_C_FAST_CUT_MD_8E35ADE46F
@@ -3173,6 +3287,20 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 寫成散文句，不條列；押韻或對仗加分。結尾留白，不要從頭講到尾。
 - 不做行動呼籲：這是紀錄，不是廣告。
 
+### 影片片段版
+
+素材是一個資料夾的旅行、生活或活動影片，要剪成一支時用這一節；段落、字卡與聲音照上面，照片的停留上限與慢慢推近不適用。
+
+1. 盤點：`python3 {{SYNC_ROOT}}/skills/video-creation-automation/scripts/clip_inventory.py <素材資料夾> --out <草稿資料夾>/clips`。逐張打開總覽圖，每支都看過，在 `clips.md` 填畫面描述、有人講話與去留；`--check <草稿資料夾>/clips/clips.md` 結束碼 0 才寫 `SCRIPT.md`。
+2. 只轉錄選上而且有人講話的那幾支。
+3. 照拍攝時間與地點排：最好看的一段先放到最前面當開場，再依序是經過、最高點、收尾。
+4. 片段之間直接切；淡到黑只留給段落之間。
+5. 標註只補關掉聲音就會漏掉的資訊（地點、人物關係、這一刻為什麼好笑），看畫面就懂的不標；先列清單給使用者確認再上。
+6. 30 fps 以下的片段維持原速；要放慢先補幀（ffmpeg `minterpolate`，補完抽看殘影），或換用 60 fps 以上拍的那幾支。
+7. 要留的講話保留原聲、配樂讓開；其他片段的風聲與雜音拿掉，只留配樂（整支都沒有人聲時用 `mix_audio.py --music-only`）。
+8. 比例預設 16:9。片段全部直拍、或直橫混著拍時，先問要直式還是橫式，不自己裁；選直式時，字幕切法與位置照〈Type 04〉，安全區照 `short-video-styles.md`〈安全區與位置〉。
+9. 接成一支：每支先統一尺寸、幀率與音軌再接，指令照 `gotchas.md`〈多支片段接成一支〉。
+
 ## Type 02 教學影片
 
 ### 結構
@@ -3209,7 +3337,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 - 量自上游作者半年內的教學影片（2026-11，3 集，人聲與伴奏分開量）：配樂全程鋪底（占 89–98%），比旁白低約 19–20 dB，說話時只壓低 2–3 dB，幾乎是固定音量；音色溫暖柔和（重心約 1 kHz）、拍子不明顯。
 - 音效很少：每分鐘 1–2 個，只放在段落轉換，出現時比旁白還響約 7–9 dB；其他時間不加。用 `sfx_synth.py`：小段落 `chime`（`"freqs": [1046.5, 1318.51, 1567.98], "dur": 0.6, "tau": 0.25`），大段落 `impact`（`"dur": 0.9`）；音量照 Type 04〈節奏與聲音〉的音效音量換算。
-- 本機合成做法（2026-12-06 實測重心約 840 Hz、低頻占比約 0.23，三種配方裡最接近；合成的拍子比參考片規律）：`code-animation-video/scripts/synth_score.py --mood bright --bpm 86` → ffmpeg `treble=g=5:f=2500:t=s`；照 Type 04〈節奏與聲音〉先量再混，配樂調到比旁白低約 20 LU，用 `video-processing-automation/scripts/mix_audio.py --no-duck --music-volume 1 --target-lufs -14`。
+- 本機合成做法（2026-12-06 實測重心約 840 Hz、低頻占比約 0.23，三種配方裡最接近；合成的拍子比參考片規律）：`code-animation-video/scripts/synth_score.py --mood bright --bpm 86` → ffmpeg `treble=g=5:f=2500:t=s`；混音照 Type 04〈節奏與聲音〉，用 `video-processing-automation/scripts/mix_audio.py --no-duck --below-voice 20 --target-lufs -14`。
 
 ### 旁白文案
 
@@ -3287,7 +3415,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 色票與字型：不沿用 Type 01–03，照使用者的品牌色與既有視覺規範，這不算偏離預設；沒有規範時自己提的那一組，才寫進「與類型預設不同的地方」。品牌欄的欄位照 `short-video-styles.md`〈品牌欄〉，預設值照選定的風格檔；動畫版和真人版用同一組。
 - 使用者的螢幕錄影、操作錄影是這支片的素材，仍然走本技能；要剪的是一支已經完成的影片，才轉 `video-processing-automation`。
 - 橫式螢幕錄影放進直式畫面時，局部放大到正在操作的那一塊（`launch.md` 的「把動作拉出來」），屬於「要做手機短片」這個要求的一部分，不必另外問；不拉伸、不切掉游標正在用的地方，並在素材對應表註明哪幾幕放大了哪一塊。照片與人像的裁切仍照 `SKILL.md` Guardrails 先問。
-- 字幕切法（每套風格共用）：各類共通的「一拍約 25 字」是橫式的數字；直式一拍約 1 秒（0.6–1.6 秒）、5–7 字最常見、上限約 11 字，畫面上的主張句約 8 字（`vertical.md`）。一句話照語意切成兩三拍（例如「每天多出的／半小時／其實來自這一步」），不把一整句塞進一拍；第一行字在 0.3 秒內出現，畫面上的大字卡可以代替這一拍字幕，停留也可以超過 1.6 秒。旁白語速約每秒 5.5–6 字。風格檔有自己的拍長、字數或出現方式時照風格檔。燒在畫面上的字幕之外，另交一份字幕檔（SRT），讓使用者上傳成平台字幕（給搜尋與無障礙用）；平台會自動顯示字幕時，提醒使用者預設關掉，免得和燒錄字幕疊成兩份。
+- 字幕切法（每套風格共用）：各類共通的「一拍約 25 字」是橫式的數字；直式一拍約 1 秒（0.6–1.6 秒）、5–7 字最常見、上限約 11 字，畫面上的主張句約 8 字（`vertical.md`）。一句話照語意切成兩三拍（例如「每天多出的／半小時／其實來自這一步」），不把一整句塞進一拍；第一行字在 0.3 秒內出現，畫面上的大字卡可以代替這一拍字幕，停留也可以超過 1.6 秒。燒在畫面上的字幕不放逗號、句號，停頓的地方就換拍（檢查：`video-processing-automation/scripts/subtitle_lint.py <燒錄用的 SRT> --punct none --single-line`；風格 A 的片尾行動排兩行時，SRT 那一段寫成一行、中間空一格，換行只寫在畫面上）；另外交的 SRT 照那邊的清字規則補標點。旁白語速約每秒 5.5–6 字。風格檔有自己的拍長、字數或出現方式時照風格檔。燒在畫面上的字幕之外，另交一份字幕檔（SRT），讓使用者上傳成平台字幕（給搜尋與無障礙用）；平台會自動顯示字幕時，提醒使用者預設關掉，免得和燒錄字幕疊成兩份。
 - 字幕的樣式與位置照選定的風格檔。
 - 不用 AI 生成的人物、辦公室場景或抽象人物插畫，冒充真實使用者或真實場面。
 
@@ -3320,6 +3448,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 | 片尾 | 約 15% | 見下方〈片尾〉 |
 
 - 傳達知識時，「信任」段改成「例子與證據」：一個實際的例子、一次實測，或有出處的資料。
+- 目的是讓觀眾認識講者（個人故事、觀點）時：開頭放一個觀點，或一個有時間地點的片刻；中段講為什麼這樣想、經歷過什麼，用真實的照片與畫面撐；最後用一句記得住的話收，CTA 可以省略。
 
 - 分鏡每一幕都寫到動作：畫面上是什麼東西、它怎麼動、動完停在哪。只寫「出現書封」不夠。每一幕取一個名字（例如「卡關瞬間」「贈品登場」），之後的節奏表、候選畫面與修改都用這個名字指稱；HyperFrames 的 `STORYBOARD.md` 標題本來就是「名稱＋秒數區間」，照它寫即可。
 
@@ -3338,6 +3467,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 - 每一幕先做一到三個候選畫面，加上編號排成一張總覽圖（`code-animation-video/scripts/sheet.py`，或 HyperFrames `snapshot --review`），讓使用者勾選；沒被選到的不做成片段。
 - 總覽圖照手機上的實際大小看，每格約 360 px 寬。
+- 總覽圖與樣片交出去之前自己先逐格看過，並照 `short-video-styles.md`〈安全區與位置〉跑檢查：字與卡片在安全區內、沒有蓋到臉、手機大小讀得到。不過的先修，不留給使用者抓；修不掉的，在同一則訊息寫明是哪一格、為什麼。橫式片沒有平台安全區：`--zone off` 查字有沒有被畫面切掉，播放器控制列蓋到的範圍照 `long-video-styles.md`〈安全區與位置〉抽格看。
 - 風格還沒定（畫法、明暗、角色長相）而使用者想比較時，先做兩三種風格各約 10 秒的小樣讓他選，選定了整支沿用。使用者說「你決定」時，直接提一組寫進 `DESIGN.md`，到候選畫面再調，不必先做小樣。
 - 勾完候選畫面，先做一段樣片（前兩三幕、約 8–15 秒，有配樂就連配樂一起）給使用者看，方向對了才做整支。樣片收到的意見寫成全片規則記進 `DESIGN.md`，後面每一幕照做，不要只修樣片那幾秒。
 
@@ -3364,7 +3494,7 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 - 先照旁白與字幕排時間，再對音樂。以旁白為主的短片，配樂用持續墊底、沒有強節拍的氛圍音樂就夠了，節奏跟著旁白走，不必卡拍；改成強節拍配樂時，重要的出現與切換才落在拍點上（`npx hyperframes audio <檔> --json` 輸出的 `beats`）。
 - 要用強節拍配樂卡拍、但還沒選曲時，先用 120 BPM（一拍 0.5 秒）排，曲子定了再照實際拍點重排；墊底的氛圍音樂不需要這一步。
-- 交片響度：整體約 −14 LUFS、真峰值不超過 −1.5 dB（`verify_voice_delivery.py` 的上限；AAC 編碼會把真峰值推高約 0.2 dB，自己跑 loudnorm 時 `TP` 設 −2，`mix_audio.py` 已是 −2）<!-- 2026-12-08 改寫，原為「真峰值不超過 −1 dB」 -->，配樂固定比旁白低約 20–26 dB（`gotchas.md`〈Narration, Real Recordings And Music〉；選了風格時配樂份量照風格檔，例如風格 A 只低約 8–10 dB）；用 `npx hyperframes audio <檔> --json` 量完寫進交付說明；用 HyperFrames 調音量時，`normalize-audio` 要帶 `--lufs=-14`（它的預設是 −16）。用 `mix_audio.py` 混時，它的 `--music-volume` 預設 0.16 實測會讓配樂比旁白低約 34 dB（壓低模式說話時再低約 8 dB），比任何一套風格都小聲：混之前先用 ffmpeg `ebur128` 量旁白與配樂各自的 LUFS，把配樂調到風格要的差距，再用 `--music-volume 1` 混，混完再量一次。壓低模式（沒加 `--no-duck`）時成品會比調好的差距再低約 18 dB：2026-12-11 兩次實測，先調到低 3 LU 得到說話時低 21.3 dB、先調到低 4 LU 得到低 22.6 dB（壓低量 4.8–6.5 dB）；先調到低 13 LU 會變成低 31.5 dB、幾乎聽不到。加 `--no-duck` 時成品和調好的差距只差約 1 dB。<!-- 2026-12-11 改寫，原為「壓低模式要多留約 8 dB，例如說話時要低 21 dB 就先調到低 13 LU」 -->音效音量換算（2026-12-06 用 −14 LUFS 的旁白實測）：`sfx_synth.py cues` 會把整條音效軌調到 `target_lufs`，所以音效越稀疏每個越響——每 4 秒一個時 `target_lufs -14` 的峰值約比旁白平均低 10 dB，`target_lufs` 每加 6 峰值就加 6 dB，同一個 target 下音效數量減半峰值約高 3 dB；照風格要的峰值（風格 B 約 −7 dB、風格 A 約 0 dB、風格 C −9～−15 dB、Type 02 段落轉換約 +7 dB）算出起點，混完聽一遍不蓋過字。
+- 交片響度：整體約 −14 LUFS、真峰值不超過 −1.5 dB（`verify_voice_delivery.py` 的上限；AAC 編碼會把真峰值推高約 0.2 dB，自己跑 loudnorm 時 `TP` 設 −2，`mix_audio.py` 已是 −2）<!-- 2026-12-08 改寫，原為「真峰值不超過 −1 dB」 -->，配樂固定比旁白低約 20–26 dB（`gotchas.md`〈Narration, Real Recordings And Music〉；選了風格時配樂份量照風格檔，例如風格 A 只低約 8–10 dB）；用 `npx hyperframes audio <檔> --json` 量完寫進交付說明；用 HyperFrames 調音量時，`normalize-audio` 要帶 `--lufs=-14`（它的預設是 −16）。用 `mix_audio.py` 混時一律給 `--below-voice <dB>`：有人講話時配樂要比人聲低幾 dB，照風格檔寫的差距填，腳本自己量兩邊的響度再換算（壓低模式也算進去），混完把整體補到 `--target-lufs`；不用先調配樂檔，也不要用 `--music-volume` 自己換算（它的預設 0.16 幾乎聽不到）。加 `--no-duck` 是整支固定音量，不加是講話時再壓低。配樂結尾預設淡出 1 秒，風格寫不淡出就加 `--fade-out 0`。沒有配樂、只調響度用 `--normalize-only`；整支沒有人聲用 `--music-only`。音效音量換算（2026-12-06 用 −14 LUFS 的旁白實測）：`sfx_synth.py cues` 會把整條音效軌調到 `target_lufs`，所以音效越稀疏每個越響——每 4 秒一個時 `target_lufs -14` 的峰值約比旁白平均低 10 dB，`target_lufs` 每加 6 峰值就加 6 dB，同一個 target 下音效數量減半峰值約高 3 dB；照風格要的峰值（風格 B 約 −7 dB、風格 A 約 0 dB、風格 C −9～−15 dB、Type 02 段落轉換約 +7 dB）算出起點，混完聽一遍不蓋過字。
 - 音效從哪裡來照 `media-asset-kit`〈判斷與規則〉的素材取用順序：先 `media_kit.py sfx` 找常用音效庫與 CC0 錄音，介面與轉場類用 `sfx_synth.py` 合成，都沒有才上 Freesound 找 CC0 收進常用音效庫。現成配樂與穿插畫面（B-roll）同樣先找自己的庫：`media_kit.py bgmlib list <關鍵字>`、`brolllib list <關鍵字>`，順序見同一條；CC BY 配樂的署名句用 `bgmlib credits <id>` 印出放進說明欄。
 - 強調音效不壓在關鍵句的字上（每套風格都照）：峰值接近人聲的音效（例如風格 A 橫條與速度線的 `whoosh`）放在那句開口前的空隙，畫面上的強調手法跟著提早一點進場；空隙不夠就拿掉音效。2026-12-06 試作時，一個和人聲一樣大的 `whoosh` 正好蓋在全片最重要的那個詞上，把成片人聲分出來再聽寫，那個詞被聽成別的字。混完用 `media_kit.py stems` 分出成片的人聲聽寫一次，被蓋住的字會在這一步現形。
 - 使用者用感覺描述配樂（「不要太可愛，要像在講知識」）時，自己換算成具體配器並回報換了什麼（例如拿掉木琴、撥弦，改柔音鋼琴加低音），不要反問他要哪種樂器。
@@ -3397,17 +3527,27 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
   - 衣服或背景的顏色會撞到品牌色、或已知不要的顏色時，在清單裡先提醒；疊在身上的元素也算，例如風格 C 的紅色開場標題疊在胸口，就請他避開紅色上衣。
 - 什麼時候開拍：`SCRIPT.md` 核准後就可以開拍，不必等 `DESIGN.md`；界線清單趁使用者拍攝的空檔問。關卡三的候選畫面用實拍素材做，素材到齊才開始。
 - 素材已經錄好時（使用者第一句就說錄好了）：
-  - 第一輪就問上面清單裡還沒問過的同意（裁切、移位或去背），以及能不能上傳轉字幕（見下一條）；拍攝清單改成「下次拍攝參考」附在交付說明，不擋流程。
+  - 請使用者貼檔案或資料夾的路徑，不要把大檔拖進對話框。
+  - 第一則訊息先看素材再提問：用 `sheet.py` 每 2–3 秒一格出總覽圖並打開看，用一兩句寫具體看到什麼（誰、在哪、怎麼構圖、最強的一刻）；看得出來的事不問。
+  - 第一輪就問上面清單裡還沒問過的同意（裁切、移位或去背）、能不能上傳轉字幕（見下一條），以及片中的人名、頭銜、品牌怎麼寫；拍攝清單改成「下次拍攝參考」附在交付說明，不擋流程。
   - `TOOL_EVALUATION.md` 驗證通過後，先轉逐字稿、試剪去停頓：這兩步是讀素材，可以在 `SCRIPT.md` 之前做。
+  - 讀完逐字稿先判斷這些話撐不撐得起一支片，把判斷寫進給使用者確認的那段話：
+    - 單獨讀就懂：用話當主線。
+    - 只有幾句亮點：用畫面當主線，亮點當金句；缺的交代直接問使用者一兩句。
+    - 撐不起來：手上有多支片段就走〈Type 01〉的影片片段版，沒有就請他補錄。
   - 切角改成從逐字稿挑：第一秒放哪一句、強調哪幾句、刪哪幾句。
   - `SCRIPT.md` 寫成剪輯腳本：保留的句子與順序、剪點、要補的畫面（操作錄影、圖卡），字幕照實際講的話。
   - 錄好的話裡有沒有證據的主張（成果、數字、「大家都說」）：在剪輯腳本標出來，請使用者選剪掉、補素材，或重錄成清楚標明的個人經驗；字幕不改寫成和口播不一樣的意思。
 - 轉字幕：使用者為了公開這支短片自己錄的口播，照 `transcribe_preferred.py` 的預設路線走，交付時寫明實際用了哪個引擎。錄音裡有其他人（來賓、學員）或講到還沒公開的資料時，先問能不能上傳雲端，不行就加 `--local-only` 只走本機（WhisperX，再不行 faster-whisper）；有來賓對談、要分出誰在說話時加 `--speakers on`（不經 Groq，WhisperX 標說話者；燒進畫面的字幕通常不要說話者前綴）。轉字幕算讀素材，可以在 `SCRIPT.md` 之前做。
+  - 名字不能靠聽寫：第一輪問到的人名、頭銜、品牌寫成名詞檔，轉錄時給 `transcribe_preferred.py --prompt-file`。對剪好的片重轉、切好拍之後，照 `video-processing-automation/SKILL.md` 第 5 步的專有名詞確認表走，使用者確認、`review_subtitle_terms.py --check` 結束碼 0 才燒字幕；改過的字同時改進疊層頁與要交的 SRT。`validate_srt.py` 與人聲驗證都擋不到聽錯的名字。
   - 剪之前轉的逐字稿只拿來挑句子；要交的 SRT 對剪好的那支重轉（或照剪點把時間整段換算過），交之前跑 `video-processing-automation/scripts/validate_srt.py --raw <切段後、改字前的 SRT> --clean <要交的 SRT> --video <剪好的片>`，結束代碼 0 才交。最後一段超出片長（以 1 停下）就是拿了剪之前的字幕；它只看片尾，中間錯位仍要抽看畫面對字幕。
 - 剪接與組裝：
   - 先用 ffprobe 看素材的 `color_transfer`、`pix_fmt` 與幀率：`arib-std-b67`（HLG）或 `smpte2084`（PQ）是 HDR，10-bit 也要處理。先轉成 BT.709 SDR、`yuv420p`、固定 30 fps 的 H.264 代理檔再剪，例如 `-vf zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p -r 30 -c:v libx264 -crf 18 -g 30`。這台的 ffmpeg 有 `zscale` 與 `tonemap`，但還沒用 HDR 樣本實測，先抽一格和原檔比顏色。要裁切推近時，代理檔保留 1440×2560 以上。
-  - 去停頓用 `smart_cut.py`，`--margin` 從 0.1s 試起；片長不到約 70 秒可以直接剪全片，不必另外試剪。剪完用 ffmpeg `silencedetect` 或逐字稿的詞間空白檢查，空白不超過風格檔的上限。
-  - 同一句的多個版本、口誤與重講：照逐字稿找出要留的那一次，用 `clip_cut.py`（tool catalog 的 `edit-ffmpeg-clip`）剪。
+  - 去停頓用 `smart_cut.py --margin 0.1s --head-pad 0.3 --tail-pad 0.6`，`--margin` 再依結果調；指名的風格寫「講完就結束」時頭尾照風格檔；片長不到約 70 秒可以直接剪全片，不必另外試剪。剪完用 ffmpeg `silencedetect` 或逐字稿的詞間空白檢查，空白不超過風格檔的上限。
+  - 照逐字稿用 `clip_cut.py`（tool catalog 的 `edit-ffmpeg-clip`）剪掉重講與口誤（只留最後一次完整的）、旁人插話，以及念出電話、地址、信箱的段落。
+  - 整句看似重複、不確定是不是重講時不自己剪：列出「開頭幾個字＋為什麼懷疑」請使用者決定。
+  - 講者看稿或看旁邊的段落：聲音留著，用操作畫面、圖卡或照片蓋住。
+  - 推近之前先量臉：`npx hyperframes measure face <剪好的片> --start <秒> --end <秒>`，每個鏡頭一次。`face_height` 超過 0.33（臉高占畫面三分之一，暫定值）的鏡頭不再推近；那一段要放大標題或密集圖卡時，改用下面的「影片縮小＋外圍霧化」。`frames_with_face` 是 0 就抽格自己看。
   - 剪好的整條影片當 HyperFrames 的底（一個 `<video>`，關鍵格間距在一秒內），推近、下移用外層容器做，字幕與圖卡疊在上面，本機算圖。HyperFrames 不能用，或字幕要逐詞淡入、圖卡要動時，把字幕與圖卡做成透明底 HTML 逐格截圖的 PNG 序列再用 ffmpeg 疊（`gotchas.md`〈Playwright 擷取〉，風格 A、C 已實測）；只有整行字幕時才用 ffmpeg 疊 ASS；不要用 `record_html.py`，它的假時鐘管不到 `<video>`。
   - 代理檔與中間檔放 `$AGENT_DATA_HOME/project-runtimes/<專案名>/`，成品才放回專案資料夾。
   - 螢幕錄影裡有別人的姓名或私人資料：進 HyperFrames 前先用 ffmpeg 對固定區域打馬賽克（`edit-ffmpeg-clip`）。使用者把那段列為「不能碰」時兩條規則衝突，先問他，或請他用假資料重錄。
@@ -3419,8 +3559,8 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 - 成片的樣子（剪接節奏、版面、字幕、強調手法、開場與片尾畫面、聲音、品牌欄）全部照選定的風格檔（目錄在 `short-video-styles.md`），從頭到尾套用；每個效果用哪個工具、什麼參數，照風格檔的〈用現有工具做出這套效果〉（風格 A 已寫）；`DESIGN.md` 的寫法見 `short-video-styles.md`〈品牌欄〉最後一條。
 - 真人出鏡套用個人風格（風格 B 基底）與不發佈版實測規則（2026-12-16 實作定案）：
   - **高密度連續概念圖解小卡＋全螢幕程式動畫插卡（無外框去背人像 PiP）**：不要只在全片放一兩張小卡讓畫面單調，應比照風格 B 依口播段落設計連續的動態概念圖解小卡（含 SVG 圖解與隨口播逐步打勾／亮起的元件），並在講到核心觀念、流程或對比的 2.5–4 秒直接**切進全螢幕 1080×1920 宣紙白／深焙程式動畫插卡**（`flow`／`compare`／`mindmap`／`bars`），講者改以**去背無外框人像**放於右下角（不另畫人工外框，依 30fps 輸出時間軸同步取樣並做 0.14s 淡入淡出），講完再切回真人畫面。圖卡與動畫插卡交接時，前一張圖卡延續至 `cutaway.start`，新圖卡於 `cutaway.end` 才切入，避免圖卡閃現不到 1 秒就被蓋掉。
-  - **按需啟用的「影片縮小＋外圍霧化」構圖法（2026-12-16 Arry 指定）**：**只在特定段落有版面配置需求**（例如該段有大標題、密集圖卡或動畫元素，而原片人臉偏大容易被遮住）時，**針對該段鏡頭**把原影片縮放到適當比例（約 `0.76–0.82`）置於畫面中段、邊緣做柔邊羽化，外圍鋪同支影片的高斯模糊霧化背景；其餘沒有額外版面壓力的口播段維持正常滿版，**不要整支片從頭縮到尾**。所有標題與滑動橫條須依字數縮放且絕不超出外框或滑出螢幕外；人物頭部偏高時支援以 `cover_title.y`、`banners[].y` 下移避開臉部。
-  - **開頭與結尾保留自然留白（2026-12-16 Arry 指定）**：去停頓跳剪時只壓縮中段氣口，**開頭保留約 0.3 秒、結尾保留約 0.6 秒自然呼吸留白**（濾除長靜音後的微小尾段雜訊以免吃掉 tail-pad，並讓配樂於尾段平滑淡出、尾幀停留至音訊結束），避免一進場或收尾切得太死太突兀。
+  - **按需啟用的「影片縮小＋外圍霧化」構圖法（2026-12-16 Arry 指定）**：**只在特定段落有版面配置需求**（例如該段有大標題、密集圖卡或動畫元素，而原片人臉偏大容易被遮住；臉高超過「剪接與組裝」那條的門檻就算偏大）時，**針對該段鏡頭**把原影片縮放到適當比例（約 `0.76–0.82`）置於畫面中段、邊緣做柔邊羽化，外圍鋪同支影片的高斯模糊霧化背景；其餘沒有額外版面壓力的口播段維持正常滿版，**不要整支片從頭縮到尾**。所有標題與滑動橫條須依字數縮放且絕不超出外框或滑出螢幕外；人物頭部偏高時把標題與橫條往下移，避開臉部（欄位名見 `gotchas.md` 的 `video2shortkit` 那一節）。
+  - **開頭與結尾保留自然留白（2026-12-16 Arry 指定）**：去停頓跳剪時只壓縮中段氣口，**開頭保留約 0.3 秒、結尾保留約 0.6 秒自然呼吸留白**（`smart_cut.py --head-pad 0.3 --tail-pad 0.6`；濾除長靜音後的微小尾段雜訊以免吃掉 tail-pad，並讓配樂於尾段平滑淡出、尾幀停留至音訊結束），避免一進場或收尾切得太死太突兀。
   - **不發佈版位置**：明確不發佈、無社群平台底部與上方按鈕遮擋時，字幕可下移至畫面高度約 68–70%（`y ≈ 1320`、水平置中 `x = 540`）避開下巴與人臉，上方概念小卡可上移至 `top ≈ 120–155 px` 避開頭頂與頭髮。
   - **配樂與音效**：預設配置純器樂配樂（依 `knowledge/music-generation-options.md` 選路，說話時自動壓低）與對齊小卡切換／重點打勾瞬間的叮聲音效（`sfx_synth.py`，`target_lufs` 建議從 `-16 LUFS` 起，真峰值約 `-3.6 dBFS`；`-24 LUFS` 實測在配樂下偏小聲）。
 - 開場句型：
@@ -3435,6 +3575,8 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 - 附一張節奏表：每一段的秒數區間、這段放什麼、對應的幕名（例如「0–4 秒　卡關瞬間：問句淡入淡出」）。使用者看表就能指著某一秒說要改。
 - 逐條回報這一版改了什麼，對應到使用者上一輪的哪一句話。
+- 片中提到別人（名字、公司、學員的事）時，提醒使用者發布前先問過對方，列出是哪幾句。
+- 定稿時問一次要不要另外交一支沒燒字幕的版本；要才算圖。
 - 要同時交 16:9 與 9:16 時，先把一個比例修到定案，再做另一個；之後的修改兩個比例同步改。在直式想到的好做法（例如一次只亮一個重點），回頭也套到橫式。第二個比例沿用同一份 `SCRIPT.md` 與素材對應表，兩種版面都寫在同一份 `DESIGN.md`；候選畫面只補版面有變的幕。
 
 - 交片的最後一步：給成片的完整絕對路徑，並替使用者打開它（macOS `open "<路徑>"`；Windows 在 cmd 用 `start "" "<路徑>"`、在 PowerShell 用 `Start-Process "<路徑>"`；Linux 桌面用 `xdg-open "<路徑>"`）。非互動執行（排程、`claude -p`、`codex exec`、`agy -p`）、沒有桌面或指令失敗時不打開，只給路徑並說明沒有打開。打開的是通過 `SKILL.md` Verification 的那一個檔，不是中間產物。
@@ -3481,19 +3623,22 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/references/type-defaults.m
 
 - 每支都交一份上傳用的中文字幕檔（SRT）；要不要另外燒在畫面上照風格檔（A2〔有字幕版〕、C、D 燒錄；A1、B 不燒錄）。燒錄＋上傳同一份時，提醒使用者觀眾可以自己關掉 CC。
 - 字幕檔的切法照風格檔（每段秒數、字數、標點、空格）；各風格共通：一段一行、時間貼著講話（前後 0.1 秒內）、段與段無縫接、中文與英數之間空一個半形空格、數字照風格檔寫阿拉伯數字或國字。
-- 真人講者：字幕是整理過的稿，刪掉口語贅字（然後、那個、就是）與講錯重來的部分，約保留講話字數的八到九成，但不改寫意思；AI 旁白照講稿上字。
-- 英文字幕：風格檔標「另附英文軌」時問一次要不要做；要做就和中文用同一組時間碼逐段翻，每段約 6–8 個英文字，交片前請使用者或懂英文的人抽看。
+- 真人講者：字幕是整理過的稿，刪掉口語贅字（然後、那個、就是）與講錯重來的部分，約保留講話字數的八到九成，但不改寫意思。
+- 旁白照講稿合成時（風格 B、D，以及 Type 03 的風格 D），字幕檔用講稿的字，聽寫只拿來對時間，不從聽寫結果切字幕：
+  - 從核准的 `SCRIPT.md` 複製旁白存成純文字，一行一條，照風格檔斷行、換標點與數字寫法，其他字不動；旁白檔用 `transcribe_preferred.py --raw-json` 轉出逐字 JSON。
+  - 照 `code-animation-video/references/music-video-mode.md`〈旁白：講稿對時間〉跑 `lyrics_timeline.py`，`--lead` 給 0.05（上面要求前後 0.1 秒內）。`check` 結束碼 0 才往下；列在 `REVIEW` 的幾條抽聽。
+- 英文字幕：風格檔標「另附英文軌」時問一次要不要做；要做照 `video-processing-automation/references/audio-subtitle.md` 的英文字幕一節（每段約 6–8 個英文字），`video-processing-automation/scripts/subtitle_lint.py <英文.srt> --pair <中文定稿.srt>` 結束碼 0 才交。
 
 ### 聲音
 
 - 品牌欄的配樂是 TBD 時，第一版只有人聲（`short-video-styles.md`〈品牌欄〉）；定了配樂才照風格檔的份量。
-- 配樂份量照風格檔。量到的共通做法和 Type 04 短片不同：配樂幾乎從頭鋪到尾（五到八成五的片長），比人聲低約 16–27 dB，說話時只壓低 1–5 dB。混音照 Type 04〈節奏與聲音〉的做法（先用 `ebur128` 量、把配樂調到風格要的差距，再用 `mix_audio.py --music-volume 1`；也可以不改配樂檔，直接把 `--music-volume` 設成 10^((旁白 LUFS − 差距 − 配樂 LUFS)/20)，兩種做法結果一樣。算出來大於 1 時 `mix_audio.py` 不收，改用 ffmpeg `volume` 先把配樂檔放大再用 `--music-volume 1`）。`mix_audio.py` 的壓低模式說話時約壓 8 dB，比五套量到的都多，所以 Type 05 一律加 `--no-duck`，把配樂固定在風格檔寫的差距。
+- 配樂份量照風格檔。量到的共通做法和 Type 04 短片不同：配樂幾乎從頭鋪到尾（五到八成五的片長），比人聲低約 16–27 dB，說話時只壓低 1–5 dB。混音照 Type 04〈節奏與聲音〉，`--below-voice` 填風格檔寫的差距。`mix_audio.py` 的壓低模式說話時約壓 8 dB，比五套量到的都多，所以 Type 05 一律加 `--no-duck`，把配樂固定在風格檔寫的差距。
 - 片長超過配樂長度時，在章節卡的地方換下一段或淡出重起，不在講話中間硬接（建議值）。
 - 交片響度約 −14 LUFS、真峰值不超過 −1.5 dB。參考片有的真峰值頂到 0 dB，不照抄。
 
 ### 真人出鏡版（橫式）
 
-拍攝清單、轉字幕、去停頓、剪接與組裝、人聲驗證照 Type 04〈真人出鏡版〉，改的地方：
+拍攝清單、素材已錄好時的做法、轉字幕（含名字的確認表）、去停頓、剪接與組裝、人聲驗證照 Type 04〈真人出鏡版〉，改的地方：
 
 - 橫式 1920×1080、30 fps；能錄 4K 就錄 4K，之後才有裁切推近與做角落鏡頭的空間。
 - 構圖：胸上近景，眼睛約在畫面上三分之一，頭部偏畫面中線一側，另一側留給標題或圖卡（風格檔另有構圖時照風格檔）。
@@ -3549,6 +3694,8 @@ Use for a completed activity or event that should become a short emotional recap
   12 個字以內，放不下就拆成兩張字卡。
 - Asset preference: real event photos first, generated fill-in images only when
   gaps are clear and approved.
+- A folder of trip, everyday or event clips that should become one film is also
+  Type 01: inventory every clip first, then follow `type-defaults.md`〈影片片段版〉.
 
 ## Type 02: Teaching Video
 
@@ -3667,6 +3814,502 @@ should be able to do something afterwards (steps, worked examples, practice);
 choose Type 03 when they should know and remember one thing (hook, analogy,
 reversal). When the request fits both, ask in the first interview round.
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_REFERENCES_VIDEO_TYPES_MD_E030221008
+
+# video-creation-automation/scripts/clip_inventory.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/clip_inventory.py")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/clip_inventory.py" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SCRIPTS_CLIP_INVENTORY_PY_E0F4CC328E'
+#!/usr/bin/env python3
+"""clip_inventory.py：把一個資料夾的旅行、活動影片盤點成一張要填的清單。
+
+  python3 clip_inventory.py <素材資料夾> --out <草稿資料夾>/clips
+  python3 clip_inventory.py --check <草稿資料夾>/clips/clips.md
+
+第一行做三件事：每支各抽 4 格排成總覽圖（sheet-1.jpg…，每列一支、左上角是編號）；量片長、
+播放時的寬高（已算進旋轉）、幀率、亮暗、有聲比例與晃動；寫出 clips.md 與 clips.json。
+看完總覽圖，把 clips.md 每一列的「畫面描述」「有人講話」「去留」填好，再跑第二行。
+
+只讀素材：不改名、不搬、不刪，輸出也不能放在素材資料夾裡。之後多拍了幾支，用 --refresh 重跑，
+填過的欄位照檔名保留，舊的 clips.md 與 clips.json 先收進 _prev/<時間>/。
+沒收的影片格式（.mpg、.wmv、.ts…）會列出來，要用就先轉成 mp4 再重跑。
+
+晃動用 ffmpeg 的 vidstabdetect 逐格算鏡頭位移，再扣掉一秒內的平均走向，所以平順的搖鏡、
+走動推進不算晃；背景單調、主角動得很大時會偏高。ffmpeg 沒有這個濾鏡時只在該欄寫「量不到」。
+亮暗、有聲、晃動都是參考，不擋；去留由人看畫面決定。
+
+結束碼：0 完成或填好了；1 清單有沒填、填錯、選了的檔案不見了，或資料夾多了沒列進來的影片；2 沒辦法做。
+只用標準函式庫與 ffmpeg／ffprobe，macOS 內建的 python3 也能跑。
+"""
+
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+import json
+import math
+from pathlib import Path
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+import unicodedata
+
+VIDEO_TYPES = {".mp4", ".mov", ".m4v", ".mkv", ".avi", ".webm", ".mts", ".m2ts", ".3gp"}
+# 認得出是影片、但這支不盤點的格式：講出來，才不會以為整個資料夾都看過了
+OTHER_VIDEO = {".mpg", ".mpeg", ".m2v", ".wmv", ".asf", ".ts", ".flv", ".f4v", ".vob", ".ogv", ".mxf", ".dv", ".3g2",
+               ".rm", ".rmvb", ".divx", ".insv", ".360", ".braw", ".r3d"}
+COLUMNS = ("編號", "檔名", "片長", "寬高", "幀率", "亮暗", "有聲", "晃動", "拍攝時間",
+           "畫面描述", "有人講話", "時間地點", "去留")
+KEEP = ("開場", "要用", "備用", "不用")
+SPEECH = ("有", "沒有")
+CARRIED = ("畫面描述", "有人講話", "時間地點", "去留")
+UNFILLED = re.compile(r"^(待填|待補|待看|未填|tbd|todo|n/?a|無|[-—–_.?？…、\s]*)$", re.IGNORECASE)
+FRAMES = 4
+CELL = 300                    # 總覽圖每格的邊長
+ROWS = 6                      # 一張總覽圖放幾支
+SHAKE_SECONDS = 12            # 晃動只量中段這麼長，長片不必整支算
+SHAKE_FPS = 15
+DARK, BRIGHT = 45, 210        # 平均亮度 0–255
+SHAKE_SOME, SHAKE_LOT = 0.8, 2.0   # 位置抖動占畫面短邊的百分比（抽量 90 支素材庫影片：九成在 0.8 以下）
+
+
+class Stop(Exception):
+    """沒辦法做；main 會印出原因並以 2 結束。"""
+
+
+def run(command, **options):
+    return subprocess.run([str(c) for c in command], stdin=subprocess.DEVNULL, capture_output=True, **options)
+
+
+# ---------- 量一支片 ----------
+
+def rotation(stream: dict) -> int:
+    values = [d["rotation"] for d in stream.get("side_data_list") or [] if "rotation" in d]
+    values.append((stream.get("tags") or {}).get("rotate") or 0)
+    try:
+        return int(round(float(values[0]))) % 360
+    except (TypeError, ValueError):
+        return 0
+
+
+def facts(path: Path) -> dict:
+    out = run(["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path], text=True)
+    try:
+        data = json.loads(out.stdout or "{}")
+        video = next(s for s in data["streams"] if s.get("codec_type") == "video"
+                     and not (s.get("disposition") or {}).get("attached_pic"))
+        seconds = float(video.get("duration") or data["format"]["duration"])
+        width, height = int(video["width"]), int(video["height"])
+    except (KeyError, StopIteration, TypeError, ValueError):
+        raise Stop("ffprobe 讀不出畫面")
+    if rotation(video) in (90, 270):
+        width, height = height, width
+    top, _, bottom = (video.get("avg_frame_rate") or "0/1").partition("/")
+    fps = float(top) / float(bottom or 1) if float(bottom or 1) else 0.0
+    tags = {**(video.get("tags") or {}), **((data.get("format") or {}).get("tags") or {})}
+    return {"seconds": round(seconds, 2), "width": width, "height": height, "fps": round(fps, 2),
+            "sound": any(s.get("codec_type") == "audio" for s in data["streams"]),
+            "shot_at": local_time(tags.get("com.apple.quicktime.creationdate") or tags.get("creation_time") or "")}
+
+
+def local_time(text: str) -> str:
+    """拍攝時間換成本機時區；讀不懂就留空。"""
+    clean = re.sub(r"(\.\d+)?Z$", "+00:00", text.strip())
+    clean = re.sub(r"([+-]\d{2})(\d{2})$", r"\1:\2", clean)
+    try:
+        moment = datetime.fromisoformat(clean)
+    except ValueError:
+        return ""
+    if moment.year < 1990:  # 相機沒設時間時會寫成 1904 或 1970
+        return ""
+    return (moment.astimezone() if moment.tzinfo else moment).strftime("%Y-%m-%d %H:%M")
+
+
+def grab(path: Path, moment: float, label: str, target: Path, drawtext: bool, final: bool = False) -> float | None:
+    """存一格總覽圖用的小圖，回傳這一格的平均亮度（0–255）；抽不到回傳 None。
+
+    final 為真時從 moment 解到片尾、留最後一格；中途有解碼錯誤（檔案沒傳完）也算抽不到。
+    """
+    look = f"scale=w={CELL}:h={CELL}:force_original_aspect_ratio=decrease,pad=w={CELL}:h={CELL}:x=-1:y=-1:color=0x202020"
+    if drawtext:
+        look += f",drawtext=text='{label}':x=8:y=8:fontsize=26:fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=6"
+    keep = ["-fps_mode", "passthrough"] if final else ["-frames:v", "1"]  # passthrough：停很久的那一格不要補成幾千格
+    out = run(["ffmpeg", "-v", "error", "-y", "-ss", f"{moment:.3f}", "-i", path, "-filter_complex",
+               f"[0:v:0]split[a][b];[a]{look}[pic];[b]scale=64:64:out_range=full,format=gray[tone]",
+               "-map", "[pic]", *keep, "-update", "1", target, "-map", "[tone]", *keep, "-f", "rawvideo", "-"])
+    pixels = out.stdout[-64 * 64:]
+    if not pixels or not target.is_file() or (final and out.stderr.strip()):
+        return None
+    return sum(pixels) / len(pixels)
+
+
+def sounding(path: Path, seconds: float) -> float:
+    """聽得到聲音的時間占幾成（−40 dB 以上）；講話、環境音、風聲都算。"""
+    log = run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-map", "0:a:0", "-vn",
+               "-af", "silencedetect=noise=-40dB:d=0.3", "-f", "null", "-"], text=True, errors="replace").stderr
+    starts = [float(x) for x in re.findall(r"silence_start: (-?[\d.]+)", log)]
+    ends = [float(x) for x in re.findall(r"silence_end: (-?[\d.]+)", log)]
+    ends += [seconds] * (len(starts) - len(ends))
+    quiet = sum(max(0.0, min(e, seconds) - max(0.0, s)) for s, e in zip(starts, ends))
+    return max(0.0, min(1.0, 1 - quiet / seconds)) if seconds else 0.0
+
+
+def shake(path: Path, seconds: float, width: int, height: int) -> float | None:
+    """鏡頭位置抖動的大小，占畫面短邊的百分比；量不到回傳 None。"""
+    span = min(SHAKE_SECONDS, seconds)
+    with tempfile.TemporaryDirectory(prefix="clip_inventory_") as temp:
+        out = run(["ffmpeg", "-v", "error", "-ss", f"{(seconds - span) / 2:.3f}", "-t", f"{span:.3f}", "-i", path.resolve(),
+                   "-map", "0:v:0", "-vf", f"fps={SHAKE_FPS},scale=480:480:force_original_aspect_ratio=decrease:force_divisible_by=2,"
+                   "vidstabdetect=shakiness=6:accuracy=9:result=motion.trf:fileformat=ascii", "-f", "null", "-"], cwd=temp)
+        record = Path(temp) / "motion.trf"
+        if out.returncode or not record.is_file():
+            return None
+        lines = [ln for ln in record.read_text(errors="replace").splitlines() if ln.startswith("Frame ")]
+    x = y = 0.0
+    trail = []
+    for line in lines:
+        moves = re.findall(r"\(LM (-?\d+) (-?\d+) ", line)
+        if moves:  # 大部分區塊一起動才是鏡頭在動，取中位數不受畫面裡走動的人影響
+            x += statistics.median(int(m[0]) for m in moves)
+            y += statistics.median(int(m[1]) for m in moves)
+        trail.append((x, y))
+    if len(trail) < SHAKE_FPS:
+        return None
+    reach = SHAKE_FPS // 2
+    off = []
+    for i in range(reach, len(trail) - reach):
+        near = trail[i - reach:i + reach + 1]
+        off.append((trail[i][0] - statistics.fmean(p[0] for p in near)) ** 2
+                   + (trail[i][1] - statistics.fmean(p[1] for p in near)) ** 2)
+    short = 480 * min(width, height) / max(width, height)
+    return math.sqrt(statistics.fmean(off)) / short * 100
+
+
+def probe(path: Path, folder: Path) -> dict:
+    clip = {"file": path.relative_to(folder).as_posix(), "bytes": path.stat().st_size}
+    try:
+        clip.update(facts(path))
+    except Stop as error:
+        clip["error"] = str(error)
+    return clip
+
+
+def measure(job) -> dict:
+    clip, path, temp, able = job
+    number, seconds = clip["id"], clip["seconds"]
+    try:
+        tones, reached = [], 0.0
+        for k in range(FRAMES):
+            moment, picture = seconds * (2 * k + 1) / (2 * FRAMES), temp / f"{number:04d}-{k}.png"
+            tone = grab(path, moment, f"{number:02d}  {moment:.1f}s", picture, able["drawtext"])
+            if tone is None:  # 很短、幀率很低，或最後一格停很久：這個時間之後沒有新畫面，用最後一格
+                tone = grab(path, reached, f"{number:02d}  {moment:.1f}s", picture, able["drawtext"], final=True)
+            else:
+                reached = moment
+            if tone is None:
+                raise Stop("抽不到畫面")
+            tones.append(tone)
+        clip["tone"] = round(statistics.fmean(tones), 1)
+        clip["sounding"] = round(sounding(path, seconds), 2) if clip["sound"] else None
+        moving = shake(path, seconds, clip["width"], clip["height"]) if able["vidstabdetect"] else None
+        clip["shake"] = round(moving, 2) if moving is not None else None
+    except Stop as error:
+        clip["error"] = str(error)
+    return clip
+
+
+# ---------- 清單 ----------
+
+def tone_word(tone: float) -> str:
+    return "偏暗" if tone < DARK else "偏亮" if tone > BRIGHT else "正常"
+
+
+def shake_word(value) -> str:
+    if value is None:
+        return "量不到"
+    return ("晃" if value >= SHAKE_LOT else "微晃" if value >= SHAKE_SOME else "穩") + f"（{value:.1f}%）"
+
+
+def one_line(text) -> str:
+    return re.sub(r"\s+", " ", str(text)).strip()
+
+
+def cell(text) -> str:
+    return one_line(text).replace("|", "\\|")
+
+
+def name_key(name: str) -> str:
+    """比對檔名用。表格留不住連續空白、頭尾空白和 macOS 螢幕錄影檔名裡的窄空格，兩邊都先收成一樣。"""
+    return unicodedata.normalize("NFC", one_line(name))
+
+
+def attach(rows: list[dict], clips: list[dict]) -> None:
+    """每一列接回盤點結果，放在 row["clip"]；接不到是 None。收成一樣的檔名不只一支時看編號。"""
+    for row in rows:
+        same = [c for c in clips if name_key(c["file"]) == name_key(row["檔名"])]
+        row["clip"] = next((c for c in same if c["id"] == int(row["編號"])), same[0] if same else None)
+
+
+def read_record(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return {"folder": data["folder"], "clips": data["clips"], "unreadable": data["unreadable"]}
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise Stop(f"讀不懂盤點紀錄，用 --refresh 重跑一次：{path}（{error}）")
+
+
+def table_row(clip: dict, filled: dict) -> str:
+    speech = filled.get("有人講話") or ("" if clip["sound"] else "沒有")
+    values = (f"{clip['id']:02d}", clip["file"], f"{clip['seconds']:.1f} 秒", f"{clip['width']}×{clip['height']}",
+              f"{clip['fps']:g}", f"{tone_word(clip['tone'])}（{clip['tone']:.0f}）",
+              "沒有音軌" if clip["sounding"] is None else f"{clip['sounding']:.0%}", shake_word(clip["shake"]),
+              clip["shot_at"] or "讀不到", filled.get("畫面描述", ""), speech, filled.get("時間地點", ""), filled.get("去留", ""))
+    return "| " + " | ".join(cell(v) for v in values) + " |"
+
+
+def write_list(target: Path, folder: Path, clips, broken, passed, sheets, filled) -> None:
+    lines = ["# 影片片段清單", "",
+             f"素材資料夾：{folder}", "", f"總覽圖：{'、'.join(s.name for s in sheets)}（每列一支，左上角是編號）", "",
+             "每一列都要填，填完跑 `clip_inventory.py --check`：", "",
+             "- 畫面描述：看總覽圖寫具體看到什麼（誰、在哪、正在做什麼），不寫「風景」「待填」。",
+             f"- 有人講話：{'／'.join(SPEECH)}。只轉錄填「有」的那幾支。",
+             f"- 去留：{'／'.join(KEEP)}。「開場」只選一支，給最好看的那一段。",
+             "- 時間地點：選填，排順序用；拍攝時間讀不到或不對時在這裡更正。", "",
+             "| " + " | ".join(COLUMNS) + " |", "|" + " :-- |" * len(COLUMNS)]
+    lines += [table_row(c, filled.get(c["file"], {})) for c in clips]
+    if broken:
+        lines += ["", "讀不出畫面，沒有列進來：", ""] + [f"- {c['file']}：{c['error']}" for c in broken]
+    if passed:
+        lines += ["", "這些格式沒有盤點，要用先轉成 mp4 再加 --refresh：", ""] + [f"- {name}" for name in passed]
+    target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def read_list(path: Path) -> list[dict]:
+    rows = []
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as error:
+        raise Stop(f"讀不了清單（要 UTF-8 純文字）：{path}（{error}）")
+    for line in text.splitlines():
+        if not re.match(r"^\|\s*\d+\s*\|", line):
+            continue
+        cells = [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line.strip())[1:-1]]
+        if len(cells) != len(COLUMNS):
+            raise Stop(f"這一列的欄數不對（要 {len(COLUMNS)} 欄，有 {len(cells)} 欄）；內文的直線要寫成 \\|：{line[:80]}")
+        rows.append(dict(zip(COLUMNS, cells)))
+    return rows
+
+
+def find_videos(folder: Path, types=VIDEO_TYPES) -> list[Path]:
+    return sorted(p for p in folder.rglob("*") if p.suffix.lower() in types and p.is_file()
+                  and not any(part.startswith(".") for part in p.relative_to(folder).parts))
+
+
+def keep_previous(out: Path) -> Path | None:
+    """覆寫之前把現在的清單與紀錄複製到 _prev/<時間>/；同一秒內重跑就加序號，不蓋掉前一份。"""
+    old = [p for p in (out / "clips.md", out / "clips.json") if p.is_file()]
+    if not old:
+        return None
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    names = [stamp] + [f"{stamp}-{n}" for n in range(2, 100)]
+    shelf = next(out / "_prev" / name for name in names if not (out / "_prev" / name).exists())
+    try:
+        shelf.mkdir(parents=True)
+        for path in old:
+            shutil.copyfile(path, shelf / path.name)
+    except OSError as error:
+        raise Stop(f"舊清單備份不了，先不覆寫：{shelf}（{error.strerror}）")
+    return shelf
+
+
+def dead_links(folder: Path) -> list[str]:
+    """捷徑資料夾不會走進去，斷掉的影片捷徑也讀不到；講出來，才不會以為都看過了。"""
+    return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_symlink()
+                  and not p.name.startswith(".") and (p.is_dir() or (p.suffix.lower() in VIDEO_TYPES and not p.exists())))
+
+
+def sheet_pages(out: Path) -> list[Path]:
+    return sorted((p for p in out.glob("sheet-*.jpg") if re.fullmatch(r"sheet-\d+\.jpg", p.name)),
+                  key=lambda p: int(re.sub(r"\D", "", p.stem)))
+
+
+def make_sheets(clips, temp: Path, out: Path) -> list[Path]:
+    for old in sheet_pages(out):  # 自己上一次產生的，舊頁留著會被當成這次的
+        old.unlink()
+    order = [temp / f"{c['id']:04d}-{k}.png" for c in clips for k in range(FRAMES)]
+    for n, picture in enumerate(order):
+        picture.rename(temp / f"tile-{n:05d}.png")
+    result = run(["ffmpeg", "-v", "error", "-y", "-framerate", "1", "-i", temp / "tile-%05d.png",
+                  "-vf", f"tile={FRAMES}x{ROWS}:margin=8:padding=8:color=0x101010", "-fps_mode", "passthrough",
+                  "-q:v", "3", "sheet-%d.jpg"], text=True, cwd=out)  # 資料夾名可能有 %，不放進檔名樣式
+    sheets = sheet_pages(out)
+    if result.returncode or not sheets:
+        raise Stop(f"總覽圖沒做出來：{result.stderr.strip()[-300:]}")
+    return sheets
+
+
+def build(folder: Path, out: Path, refresh: bool, jobs: int) -> int:
+    for name in ("ffmpeg", "ffprobe"):
+        if not shutil.which(name):
+            raise Stop(f"找不到 {name}")
+    if not folder.is_dir():
+        raise Stop(f"找不到素材資料夾：{folder}")
+    folder, out = folder.resolve(), out.resolve()
+    if any(p.exists() and p.samefile(folder) for p in (out, *out.parents)):  # macOS 不分大小寫，不能只比字串
+        raise Stop("--out 不能放在素材資料夾裡；放到這支片的草稿資料夾")
+    target = out / "clips.md"
+    filled = {}
+    if target.exists():
+        if not refresh:
+            raise Stop(f"已經有清單：{target}。要加新片段就加 --refresh，填過的會保留")
+        rows = read_list(target)
+        try:
+            attach(rows, read_record(target.with_name("clips.json"))["clips"])
+        except Stop:  # 紀錄不見了：只靠清單上的檔名
+            attach(rows, [])
+        filled = {row["clip"]["file"] if row["clip"] else name_key(row["檔名"]): {k: row[k] for k in CARRIED} for row in rows}
+    videos = find_videos(folder)
+    passed = [p.relative_to(folder).as_posix() for p in find_videos(folder, OTHER_VIDEO)]
+    if not videos:
+        raise Stop(f"資料夾裡沒有影片：{folder}"
+                   + (f"；有 {len(passed)} 支是沒收的格式，先轉成 mp4：{'、'.join(passed)}" if passed else ""))
+    filters = run(["ffmpeg", "-hide_banner", "-filters"], text=True).stdout
+    able = {name: f" {name} " in filters for name in ("drawtext", "vidstabdetect")}
+    try:
+        out.mkdir(exist_ok=True, parents=True)
+    except OSError as error:
+        raise Stop(f"--out 建不了資料夾：{out}（{error.strerror}）")
+    with tempfile.TemporaryDirectory(prefix="clip_inventory_") as temp:
+        with ThreadPoolExecutor(jobs) as pool:
+            probed = list(pool.map(lambda p: probe(p, folder), videos))
+            work = []
+            for clip, path in zip(probed, videos):  # 讀得出畫面的才編號，總覽圖和清單的號碼才連續
+                if "error" not in clip:
+                    work.append(({"id": len(work) + 1, **clip}, path, Path(temp), able))
+            measured = list(pool.map(measure, work))
+        clips = [c for c in measured if "error" not in c]
+        broken = [c for c in probed + measured if "error" in c]
+        if not clips:
+            raise Stop("每一支都讀不出畫面：" + "；".join(f"{c['file']}（{c['error']}）" for c in broken))
+        shelf = keep_previous(out)
+        sheets = make_sheets(clips, Path(temp), out)
+    filled = {c["file"]: filled.pop(c["file"], None) or filled.pop(name_key(c["file"]), {}) for c in clips} | filled
+    write_list(target, folder, clips, broken, passed, sheets, filled)
+    (out / "clips.json").write_text(json.dumps(
+        {"folder": str(folder), "sheets": [s.name for s in sheets], "clips": clips, "unreadable": broken},
+        ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    for name, lost in (("drawtext", "總覽圖沒有編號，照清單順序一列一支"), ("vidstabdetect", "晃動量不到，看畫面判斷")):
+        if not able[name]:
+            print(f"[WARN] 這台的 ffmpeg 沒有 {name}：{lost}")
+    for clip in broken:
+        print(f"[WARN] {clip['file']}：{clip['error']}，沒有列進清單")
+    gone = sorted(set(filled) - {c["file"] for c in clips})
+    if gone:
+        print(f"[WARN] 上次有、這次找不到的片段：{'、'.join(gone)}")
+    if passed:
+        print(f"[WARN] 沒有盤點的影片格式，要用先轉成 mp4 再加 --refresh：{'、'.join(passed)}")
+    if shelf:
+        print(f"舊清單收在 {shelf}")
+    links = dead_links(folder)
+    if links:
+        print(f"[WARN] 捷徑沒有跟進去，裡面的影片沒列進來：{'、'.join(links)}")
+    print(f"clips={len(clips)} total={sum(c['seconds'] for c in clips):.0f}s sheets={len(sheets)}")
+    for sheet in sheets:
+        print(sheet)
+    print(target)
+    print("下一步：逐張打開總覽圖，填好 clips.md，再跑 --check")
+    return 0
+
+
+def check(path: Path) -> int:
+    record = path.with_name("clips.json")
+    if not path.is_file() or not record.is_file():
+        raise Stop(f"找不到清單或同資料夾的 clips.json：{path}")
+    data = read_record(record)
+    known = {c["file"]: c for c in data["clips"]}
+    rows = read_list(path)
+    attach(rows, data["clips"])
+    wrong, notes = [], []
+    names = [r["clip"]["file"] for r in rows if r["clip"]]
+    wrong += [f"{n}：清單裡少了這一列" for n in known if n not in names]
+    wrong += [f"{r['檔名']}：不在盤點結果裡，檔名被改過" for r in rows if not r["clip"]]
+    wrong += [f"{n}：重複列了" for n in sorted({n for n in names if names.count(n) > 1})]
+    for row in rows:
+        where = f"{row['編號']} {row['檔名']}"
+        text = row["畫面描述"]
+        if UNFILLED.match(text) or UNFILLED.match(re.sub(r"[\W_]+", "", text)):  # 「（待填）」也算沒填
+            wrong.append(f"{where}：畫面描述還沒填")
+        elif len(re.sub(r"\s", "", text)) < 4:
+            wrong.append(f"{where}：畫面描述太短，寫出誰、在哪、做什麼（現在是「{text}」）")
+        for column, allowed in (("有人講話", SPEECH), ("去留", KEEP)):
+            if row[column] not in allowed:
+                state = f"填了「{row[column]}」" if row[column] else "還沒填"
+                wrong.append(f"{where}：{column}{state}，只能是 {'／'.join(allowed)}")
+        clip = row["clip"]
+        if clip and not clip["sound"] and row["有人講話"] == "有":
+            wrong.append(f"{where}：這支沒有音軌，有人講話不能填「有」")
+    opening = [r for r in rows if r["去留"] == "開場"]
+    chosen = opening + [r for r in rows if r["去留"] == "要用"]
+    if len(opening) > 1:
+        wrong.append("開場只能選一支，現在有 " + "、".join(r["編號"] for r in opening))
+    folder = Path(data["folder"])
+    if folder.is_dir():
+        listed = set(known) | {c["file"] for c in data["unreadable"]}
+        wrong += [f"{p.relative_to(folder).as_posix()}：資料夾裡新增的影片，用 --refresh 重跑"
+                  for p in find_videos(folder) if p.relative_to(folder).as_posix() not in listed]
+        wrong += [f"{r['編號']} {r['檔名']}：選了這支，但素材資料夾裡找不到" for r in chosen
+                  if r["clip"] and not (folder / r["clip"]["file"]).is_file()]
+    else:
+        notes.append(f"素材資料夾現在讀不到，沒比對有沒有新片段：{folder}")
+    if not wrong and not chosen:
+        wrong.append("沒有任何一支是「開場」或「要用」")
+    unread = [c["file"] for c in data["unreadable"] if not folder.is_dir() or (folder / c["file"]).is_file()]
+    if unread:
+        notes.append(f"有 {len(unread)} 支讀不出畫面、不在清單裡：{'、'.join(unread)}；要用就重傳或轉檔，再 --refresh")
+    if not opening:
+        notes.append("還沒選開場；最好看的那一段填「開場」")
+    texts = [r["畫面描述"] for r in rows if r["畫面描述"]]
+    if len(texts) > len(set(texts)):
+        notes.append("有幾支的畫面描述一模一樣，確認真的都看過")
+    slow = [r["編號"] for r in chosen if (r["clip"] or {}).get("fps", 60) <= 31]
+    if slow:
+        notes.append(f"{'、'.join(slow)} 是 30 fps 以下：維持原速；要放慢先補幀")
+    for text in wrong:
+        print(f"[FAIL] {text}")
+    for text in notes:
+        print(f"[WARN] {text}")
+    talking = [r["clip"]["file"] if r["clip"] else r["檔名"] for r in chosen if r["有人講話"] == "有"]
+    total = sum(r["clip"]["seconds"] for r in chosen if r["clip"])
+    print(f"clips={len(rows)} chosen={len(chosen)} chosen_total={total:.0f}s wrong={len(wrong)}")
+    if not wrong:
+        print("要轉錄的：" + ("、".join(talking) if talking else "沒有"))
+    return 1 if wrong else 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("folder", nargs="?", type=Path, help="素材資料夾（會連子資料夾一起找）")
+    parser.add_argument("--out", type=Path, help="清單與總覽圖放哪裡（草稿資料夾底下）")
+    parser.add_argument("--refresh", action="store_true", help="已經有清單時重新盤點，填過的欄位照檔名保留，舊清單收進 _prev/")
+    parser.add_argument("--jobs", type=int, default=4, help="同時量幾支（預設 4）")
+    parser.add_argument("--check", type=Path, metavar="CLIPS_MD", help="檢查清單填好了沒")
+    args = parser.parse_args()
+    if bool(args.folder) == bool(args.check):
+        parser.error("給素材資料夾做盤點，或用 --check 檢查填好的清單，擇一")
+    if args.folder and not args.out:
+        parser.error("盤點要給 --out")
+    try:
+        return check(args.check) if args.check else build(args.folder, args.out, args.refresh, max(1, args.jobs))
+    except Stop as error:
+        print(f"[STOP] {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SCRIPTS_CLIP_INVENTORY_PY_E0F4CC328E
 
 # video-creation-automation/scripts/make_title_card.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/make_title_card.py")"
@@ -3808,6 +4451,1266 @@ if __name__ == "__main__":
     raise SystemExit(main())
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SCRIPTS_MAKE_TITLE_CARD_PY_4BEC9670FC
 chmod +x "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/make_title_card.py"
+
+# video-creation-automation/scripts/overlay_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/overlay_check.py")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/overlay_check.py" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SCRIPTS_OVERLAY_CHECK_PY_227F16CB70'
+#!/usr/bin/env python3
+"""overlay_check.py：量「透明底 HTML 疊到真人底片」這條路線的疊層頁，幫忙抓錯。
+
+疊層頁回 0 不等於過關：頁面自己的計時器、自己播放的 GSAP、輪詢等資料、Worker、iframe、shadow DOM
+可能讓它漏量又不提醒。疊好之後一定要再抽格看（gotchas.md〈疊層檢查〉）。--hf-check 沒有這個限制。
+
+這條路線的頁面把畫面寫成只由時間決定的 draw(t)（t 的單位是秒），跑不了 HyperFrames check。
+這支每 0.1 秒呼叫一次 draw(t)，讀每段看得見的字實際占的範圍，檢查（CSS 動畫、transition、Web Animations
+會對到 t 再量；頁面自己照真實時間播、停不住的，以 2 停下）：
+
+  安全區    字（和貼著字的底框）停在平台介面底下
+  重疊      兩段字疊在一起
+  字級      從頭到尾都太小（已算進 transform 的縮放）；頁碼、小標這類只提醒
+  停留      短到讀不完
+  對比      從頭到尾都和背後的畫面分不開（要給 --base 底片）；先淡後亮的項目只提醒
+  遮臉      字、卡片或橫條蓋住臉或指定的範圍（要給 --face-json 或 --keep-clear）
+
+  python-tools-python overlay_check.py overlay.html --base cut.mp4 --face-json face.json
+
+HyperFrames 專案的安全區只是警告，check 照樣以 0 結束。先跑
+`check --json --samples <片長秒數×4，整數> > check.json`（不加 --safe-zone，三個平台一次量完），再用
+--hf-check 只看安全區那一項，投放平台用 --zone 選（check 預設整支只量 9 格，中間的字幕會漏掉）。
+check 只在 9:16 的畫布量平台範圍，其他比例會以 2 停下；橫式片和不發佈的片用 --zone off，只查字有沒有被畫面切掉：
+
+  python3 overlay_check.py --hf-check check.json --zone reels
+
+進出場途中短暫超出、重疊或蓋到（不到 0.3 秒）只列 WARN。刻意的裝飾字在 HTML 加
+data-layout-ignore（整段不量）、data-layout-allow-safe-zone、data-layout-allow-overlap，
+和 HyperFrames 同一組屬性；或用 --ignore 給 CSS 選擇器。
+
+結束碼：0 沒有 FAIL；1 有 FAIL；2 沒辦法量（缺 Playwright、沒有 draw(t)、頁面會自己播放、頁面有不透明的底色、整支沒有字…），不等於通過。
+量不到：畫在 canvas 裡的字、CSS ::before／::after 的字與底框、自訂元件（shadow DOM）裡的字、沒有字的貼紙與圖片，
+以及字被卡片蓋住一半；measure face 一格只記最大的一張臉，第二個人用 --keep-clear 補。這些自己抽格看。
+"""
+
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import io
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import unicodedata
+
+sys.dont_write_bytecode = True  # 不在雲端技能資料夾留 __pycache__
+from record_html import INSTALL_HINT, SYNC_ANIMATIONS_JS, resolve_url  # noqa: E402
+
+# 1080×1920 的安全範圍：左、上、右、下，以及「y 幾以下右緣再縮到幾」（TikTok 的按鈕欄）。
+# all 是 TikTok、Reels、Shorts 三個平台的交集，和 video-processing-automation 的
+# subtitle_layout.py（SAFE_*）、hyperframes 的 references/types/vertical.md 同一組數字（測試會比對）。
+# reels 是 HyperFrames 的 Reels 與 Shorts 兩個範圍的交集：它的 Reels 範圍左右留 6%（65 px），但沒有右側按鈕欄；
+# Shorts 範圍有按鈕欄，左邊卻只留 48 px。單用哪一個，都有一邊會假通過。
+ZONES = {
+    "all": (120, 288, 888, 1248, 840, 780),
+    "reels": (65, 288, 888, 1248, None, None),
+    "shorts": (48, 288, 888, 1248, None, None),
+    "tiktok": (120, 240, 960, 1260, 840, 780),
+}
+# --hf-check：check 的安全區訊息會逐一寫出超出哪個平台，--zone 選了平台就只看這幾個名字
+HF_NAMES = {"tiktok": "TikTok", "reels": "Instagram Reels", "shorts": "YouTube Shorts"}
+HF_ZONES = {"off": (), "all": ("tiktok", "reels", "shorts"), "reels": ("reels", "shorts"), "shorts": ("shorts",), "tiktok": ("tiktok",)}
+SLACK = 2.0           # 容許的像素誤差（和 HyperFrames check 的 --tolerance 預設相同）
+HELD = 0.3            # 持續這麼久才算 FAIL，更短的當進出場
+OVERLAP_SHARE = 0.10  # 兩段字相疊的面積占較小那段的比例
+FLOOR_FONT = 28       # 短邊 1080 時建議的最小字級（HyperFrames text_below_floor 同一個數字，那邊也只是警告）
+TINY_SHARE = 2 / 3     # 小到建議值的三分之二以下才算 FAIL：頁碼、圖示裡的字常在 20–27 px
+FAIL_HOLD, FAIL_PACE = 0.4, 15.0   # 停留不到 0.4 秒，或每秒要讀超過 15 個全形字
+WARN_HOLD, WARN_PACE = 0.6, 12.0   # 直式字幕一拍最短約 0.6 秒（type-defaults.md〈字幕切法〉）
+FAIL_CONTRAST, WARN_CONTRAST = 2.0, 3.0   # 3.0 是 WCAG AA 的大字標準；2.0 是保守的起點
+BROW, NOSE = 0.20, 0.60            # 眉眼到鼻子在臉框裡的高度範圍
+FAIL_EYES, FAIL_FACE, WARN_FACE = 0.15, 0.30, 0.05
+FAIL_CLEAR = 0.10                  # --keep-clear 的範圍被蓋住的比例
+STEADY_WAIT = 150                  # 穩定性關卡：同一個 t 隔幾毫秒再看一次
+STEADY_LONG = 600                  # 停住之後還有東西在改畫面時，改等這麼久（影片的 timeupdate 約每 250 毫秒一次）
+QUIET, PATIENCE = 100, 5000        # 載入後先靜置幾毫秒；載入時排的計時器最多等幾毫秒
+WRONG_FACE = 0.5                   # 找到的「臉」比半個畫面高，當成認錯
+HF_GAP = 0.3                       # HyperFrames 兩個取樣點最多隔幾秒（--samples 給片長秒數×4 時是 0.25）；直式字幕一拍常只有 0.6 秒
+
+# 背景圖解碼要等，所以在量之前做；有新圖才回傳 Promise，沒有就回傳 false，量測中間不讓出執行權
+MEDIA_JS = r"""
+() => {
+  // 圖片與畫布要真的不透明才擋得住後面：整面的粒子畫布、去背圖、PNG 外框大半是透明的
+  const solidPixels = (source) => {
+    const small = document.createElement('canvas');
+    small.width = small.height = 32;
+    const pen = small.getContext('2d', { willReadFrequently: true });
+    try {
+      pen.drawImage(source, 0, 0, 32, 32);
+      const data = pen.getImageData(0, 0, 32, 32).data;
+      let full = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i] >= 230) full += 1;
+      return full >= 0.9 * 32 * 32;
+    } catch { return false; }
+  };
+  const { media } = window.__overlayCheckMedia || (window.__overlayCheckMedia = { media: new Map() });
+  const links = (s) => [...(s.backgroundImage || '').matchAll(/url\("([^"]*)"\)/g)].map((m) => m[1]);
+  Object.assign(window.__overlayCheckMedia, { links, solidPixels });
+  const loads = [];
+  for (const e of document.querySelectorAll('*')) for (const link of links(getComputedStyle(e))) {
+    if (media.has(link)) continue;
+    media.set(link, false);
+    const picture = new Image();
+    picture.src = link;
+    loads.push(picture.decode().then(() => media.set(link, solidPixels(picture)), () => {}));
+  }
+  return loads.length ? Promise.all(loads).then(() => true) : false;
+}
+"""
+
+MEASURE_JS = r"""
+(ignore) => {
+  const W = innerWidth, H = innerHeight;
+  const alpha = (c) => {
+    if (!c || c === 'transparent') return 0;
+    const m = c.match(/^rgba?\(([^)]*)\)$/);
+    if (m) { const p = m[1].split(/[\s,\/]+/).filter(Boolean); return p.length > 3 ? parseFloat(p[3]) : 1; }
+    const s = c.match(/\/\s*([\d.]+)(%?)\s*\)$/);
+    return s ? parseFloat(s[1]) / (s[2] ? 100 : 1) : 1;
+  };
+  const styles = new Map(), css = (e) => { if (!styles.has(e)) styles.set(e, getComputedStyle(e)); return styles.get(e); };
+  const seen = new Map();
+  const opacity = (e) => {
+    if (!e || e.nodeType !== 1) return 1;
+    if (!seen.has(e)) seen.set(e, parseFloat(css(e).opacity) * opacity(e.parentElement));
+    return seen.get(e);
+  };
+  const clipText = (s) => (s.backgroundClip || '').includes('text') || (s.webkitBackgroundClip || '').includes('text');
+  const { media, links, solidPixels } = window.__overlayCheckMedia;
+  const canvases = new Map();  // 畫布每一格都會重畫，只記在這一次
+  const opaque = (e) => {
+    if (e.tagName === 'VIDEO') return true;
+    if (e.tagName === 'IMG' && !e.naturalWidth) return false;
+    const [known, key] = e.tagName === 'IMG' ? [media, e.currentSrc] : [canvases, e];
+    if (!known.has(key)) known.set(key, solidPixels(e));
+    return known.get(key);
+  };
+  // 這個元素自己畫的底有多實（0 沒有底，1 完全不透明）；hides 為真時問的是「擋不擋得住後面」
+  const backing = (e, hides) => {
+    const s = css(e);
+    if (clipText(s)) return 0;
+    let a = alpha(s.backgroundColor);
+    const shades = (s.backgroundImage || '').replace(/url\("[^"]*"\)/g, '');
+    if (shades.includes('gradient(')) {
+      const stops = [...shades.matchAll(/rgba\([^)]*\)|transparent/g)].map((m) => alpha(m[0]));
+      a = Math.max(a, stops.length ? Math.min(...stops) : 1);
+    }
+    if (links(s).some((link) => !hides || media.get(link))) a = 1;
+    if (/^(IMG|VIDEO|CANVAS)$/.test(e.tagName)) a = Math.max(a, !hides || opaque(e) ? 1 : 0);
+    if (e instanceof SVGGeometryElement) a = s.fill === 'none' ? 0 : alpha(s.fill) * parseFloat(s.fillOpacity);
+    return a * opacity(e);
+  };
+  const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+  const size = (r) => Math.max(0, r[2] - r[0]) * Math.max(0, r[3] - r[1]);
+  const empty = (r) => r[2] - r[0] < 1 || r[3] - r[1] < 1;
+  // 字的縮放倍率，和這行字在畫面上是不是直的走（直排，或轉了 90 度左右）
+  const stretch = (e) => {
+    const upright = /^(vertical|sideways)/.test(css(e).writingMode);
+    const read = (m, zoom) => [Math.abs(m.a * m.d - m.b * m.c) / (Math.hypot(m.a, m.b) || 1) * zoom, upright !== Math.abs(m.b) > Math.abs(m.a)];
+    const svg = e.closest('svg');
+    if (svg && e.getScreenCTM) { const m = e.getScreenCTM(); if (m) return read(m, 1); }
+    let total = new DOMMatrix();
+    for (let n = e; n && n.nodeType === 1; n = n.parentElement) {
+      const s = css(n);
+      let m = new DOMMatrix();
+      if (s.scale && s.scale !== 'none') { const p = s.scale.split(' ').map(parseFloat); m = m.scale(p[0], p.length > 1 ? p[1] : p[0]); }
+      if (s.transform && s.transform !== 'none') m = m.multiply(new DOMMatrix(s.transform));
+      total = m.multiply(total);
+    }
+    return read(total, e.currentCSSZoom || 1);  // 算出來的字級不含 CSS zoom
+  };
+  const where = (e) => {
+    const parts = [];
+    for (let n = e; n && n !== document.body && n.nodeType === 1; n = n.parentElement) {
+      if (n.id) { parts.unshift('#' + n.id); break; }
+      const same = n.parentElement ? [...n.parentElement.children].filter((c) => c.tagName === n.tagName) : [n];
+      const cls = n.classList.length ? '.' + n.classList[0] : '';
+      parts.unshift(n.tagName.toLowerCase() + cls + (same.length > 1 ? `:nth-of-type(${same.indexOf(n) + 1})` : ''));
+    }
+    return parts.join('>') || 'body';
+  };
+  // 一行裡一詞一個 span 的字幕算同一段：往上找到第一個不是行內的元素
+  const holder = (e) => {
+    const t = e.closest('text');
+    if (t) return t;
+    let n = e;
+    while (n.parentElement && n !== document.body && /^(inline|contents)/.test(css(n).display)) n = n.parentElement;
+    return n;
+  };
+  // 這個點上看不看得到這段字：seen 看得到、covered 被別的東西蓋住、missed 點不到（被 overflow 或 clip-path 裁掉）
+  const look = (host, x, y) => {
+    const own = (n) => n === host || host.contains(n), hides = (n) => backing(n, true) >= 0.9;
+    const pile = document.elementsFromPoint(x, y), mine = pile.findIndex(own);
+    if (mine >= 0) return pile.slice(0, mine).some(hides) ? 'covered' : 'seen';
+    // 字比自己的框長時，elementsFromPoint 點不到超出的部分，elementFromPoint 才行；疊在上面的透明元素先讓開
+    const moved = [];
+    let view = 'missed';
+    for (let n = document.elementFromPoint(x, y); n && (own(n) || !n.contains(host)); n = document.elementFromPoint(x, y)) {
+      if (own(n)) view = 'seen'; else if (hides(n)) view = 'covered';
+      if (view !== 'missed') break;
+      moved.push([n, n.getAttribute('style')]);
+      n.style.setProperty('pointer-events', 'none', 'important');
+    }
+    for (const [n, style] of moved.reverse()) if (style === null) n.removeAttribute('style'); else n.setAttribute('style', style);
+    return view;
+  };
+  const inside = ([x, y]) => x >= 0 && y >= 0 && x < W && y < H;
+  const visible = (e, r, middle) => {
+    let host = e;
+    while (css(host).display === 'contents' && host.parentElement) host = host.parentElement;
+    const points = middle.filter(inside);
+    if (!points.length || css(host).pointerEvents === 'none') return true;
+    const views = points.map(([x, y]) => look(host, x, y));
+    if (views.includes('seen')) return true;
+    if (views.includes('covered') || !e.closest('svg')) return false;
+    // SVG 的字可能沿著曲線走，中線上剛好沒有字
+    return [0.1, 0.3, 0.5, 0.7, 0.9].some((u) => [0.1, 0.3, 0.5, 0.7, 0.9].some((v) => {
+      const at = [r[0] + (r[2] - r[0]) * u, r[1] + (r[3] - r[1]) * v];
+      return inside(at) && look(host, ...at) === 'seen';
+    }));
+  };
+  const items = new Map();
+  let skipped = 0;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode, e = node.parentElement;
+    if (!e || !node.data.trim() || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|TITLE|DESC)$/i.test(e.tagName)) continue;
+    const s = css(e);
+    if (s.visibility !== 'visible' || opacity(e) < 0.35) continue;
+    const ink = e.closest('svg') ? Math.max(s.fill === 'none' ? 0 : alpha(s.fill), s.stroke === 'none' ? 0 : alpha(s.stroke))
+      : Math.max(alpha(s.webkitTextFillColor || s.color), clipText(s) ? 1 : 0, parseFloat(s.webkitTextStrokeWidth) > 0 ? alpha(s.webkitTextStrokeColor) : 0);
+    if (ink * opacity(e) < 0.35) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const [scale, sideways] = stretch(e), px = parseFloat(s.fontSize) * scale;
+    const lines = [], core = [], centers = [];
+    for (const r of range.getClientRects()) {
+      const full = [r.left, r.top, r.right, r.bottom];
+      if (empty(full) || r.right < 1 || r.bottom < 1 || r.left > W - 1 || r.top > H - 1) continue;
+      const midX = (r.left + r.right) / 2, midY = (r.top + r.bottom) / 2, half = Math.min(px, sideways ? r.width : r.height) / 2;
+      const middle = [0.2, 0.5, 0.8].map((k) => sideways ? [midX, r.top + r.height * k] : [r.left + r.width * k, midY]);
+      if (!visible(e, full, middle)) continue;
+      lines.push(full);
+      core.push(sideways ? [midX - half, r.top, midX + half, r.bottom] : [r.left, midY - half, r.right, midY + half]);
+      centers.push([midX, midY]);
+    }
+    if (!lines.length) continue;
+    if (e.closest('[data-layout-ignore]') || (ignore && e.closest(ignore))) { skipped += 1; continue; }
+    // 字後面的底：labels 是包著字的框（不含整條、整面的底板），band 連整條橫幅也算，取最大的那個
+    const labels = [];
+    let band = null;
+    const board = (b) => (b[2] - b[0]) / W >= 0.9 && (b[3] - b[1]) / H >= 0.6;
+    const add = (b) => {
+      if (!band || size(b) > size(band)) band = b;
+      if ((b[2] - b[0]) / W < 0.9) labels.push(b);
+    };
+    for (let n = e; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+      if (backing(n) < 0.1) continue;
+      if (board(box(n))) break;
+      add(box(n));
+    }
+    for (const at of centers.filter(inside)) {  // 底框和字是兄弟元素，或 SVG 裡先畫的方塊
+      const pile = document.elementsFromPoint(...at), mine = pile.findIndex((n) => n === e || e.contains(n));
+      for (const n of mine < 0 ? [] : pile.slice(mine + 1)) {
+        if (n === document.body || n === document.documentElement || backing(n, true) < 0.35) continue;
+        if (board(box(n))) break;
+        if (!n.contains(e)) add(box(n));
+      }
+    }
+    const block = holder(e);
+    const item = items.get(block) || { key: where(block), text: '', lines: [], core: [], parts: [], font: 0, small: 1e9,
+      labels: [], band: null, freeZone: true, freeOverlap: true };
+    item.text += node.data.replace(/\s+/g, ' ');
+    item.lines.push(...lines); item.core.push(...core);
+    item.parts.push({ text: node.data.replace(/\s+/g, ''), core, tint: s.color + s.fill + opacity(e).toFixed(1) });
+    item.font = Math.max(item.font, px); item.small = Math.min(item.small, px);
+    item.labels.push(...labels);
+    if (band && (!item.band || size(band) > size(item.band))) item.band = band;
+    item.freeZone = item.freeZone && !!e.closest('[data-layout-allow-safe-zone]');
+    item.freeOverlap = item.freeOverlap && !!e.closest('[data-layout-allow-overlap]');
+    items.set(block, item);
+  }
+  // 有不透明的整面底板時，底片（和裡面的臉）看不到
+  const paper = [document.body, document.documentElement].some((n) => backing(n, true) >= 0.9);  // 頁面自己有底色
+  let covered = paper;
+  for (const n of document.elementsFromPoint(W / 2, H / 2)) {
+    if (n === document.body || n === document.documentElement) continue;
+    const b = box(n);
+    if (backing(n, true) >= 0.9 && b[0] <= 2 && b[1] <= 2 && b[2] >= W - 2 && b[3] >= H - 2) covered = true;
+  }
+  return { items: [...items.values()].map((i) => ({ ...i, text: i.text.trim() })), covered, paper, skipped,
+    canvas: document.querySelectorAll('canvas').length };
+}
+"""
+
+# 有些頁面會自己播放（整頁擷取用的、GSAP 時間軸、CSS 動畫）。畫面要只由 draw(t) 決定才量得準，做法分三層：
+# 1. 在頁面程式之前接管 rAF、setTimeout、setInterval：載入期間照常放行，開始量就停住，只放行 draw(t) 自己等的那幾個；
+# 2. 每個取樣點在同一次 evaluate 裡 draw(t) → 把瀏覽器自己跑的動畫對到 t（和 record_html.py 同一份程式）→ 立刻量；
+# 3. 穩定性關卡（check_steady）：同一個 t 隔一下再量，不一樣就停下。沒想到的播放方式靠這一層擋。
+TAKEOVER_JS = r"""
+(() => {
+  const bind = (name) => window[name].bind(window);
+  const native = { frame: bind('requestAnimationFrame'), unframe: bind('cancelAnimationFrame'), later: bind('setTimeout'),
+    every: bind('setInterval'), clear: bind('clearTimeout') };
+  const box = { native, held: false, drawing: false, settling: false, jobs: new Map(), fromDraw: [], late: 0, strays: 0, ahead: 0 };
+  Object.defineProperty(window, '__overlayCheck', { value: box });
+  // 頁面看到的時鐘可以往前撥（ahead 毫秒）：第二遍走到 t 就撥 t 秒，draw 偷看真實時間的頁面兩遍會對不上
+  const tick = performance.now.bind(performance), today = Date.now;
+  performance.now = () => tick() + box.ahead;
+  window.Date = new Proxy(Date, { construct: (Real, given, target) => Reflect.construct(Real, given.length ? given : [today() + box.ahead], target),
+    get: (Real, name) => (name === 'now' ? () => today() + box.ahead : Reflect.get(Real, name)) });
+  const book = (kind, start, work, delay, extra) => {
+    if (box.held && !box.drawing) return 0;
+    const job = { kind, delay, due: tick() + delay };
+    const run = typeof work === 'function' ? work : () => (0, eval)(String(work));
+    const id = start((...given) => {
+      if (kind !== 'every') box.jobs.delete(job.key);
+      run.apply(window, kind === 'frame' ? given : extra);
+    });
+    job.key = (kind === 'frame' ? 'f' : 't') + id;
+    job.stop = () => { (kind === 'frame' ? native.unframe : native.clear)(id); box.jobs.delete(job.key); };
+    box.jobs.set(job.key, job);
+    if (box.drawing) box.fromDraw.push(job);
+    return id;
+  };
+  window.requestAnimationFrame = (work) => book('frame', (run) => native.frame(run), work, 0, []);
+  window.setTimeout = (work, delay, ...extra) => book('later', (run) => native.later(run, delay), work, +delay || 0, extra);
+  window.setInterval = (work, delay, ...extra) => book('every', (run) => native.every(run, delay), work, +delay || 0, extra);
+  window.cancelAnimationFrame = (id) => { native.unframe(id); box.jobs.delete('f' + id); };
+  window.clearTimeout = window.clearInterval = (id) => { native.clear(id); box.jobs.delete('t' + id); };
+  box.hold = () => {
+    box.held = true;
+    for (const job of [...box.jobs.values()]) job.stop();
+    // 停住之後還有人改畫面，就是這三個之外的東西在播（MessageChannel、影片事件…）
+    box.watch = new MutationObserver((records) => { if (!box.drawing && !box.settling) box.strays += records.length; });
+    box.watch.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  };
+})()
+"""
+
+# 等頁面載入後用計時器準備資料的那幾步做完：現在排著的跑完算一輪，最多五輪（一直接力的是播放迴圈，不等）。
+# 回傳還要等超過 patience 毫秒的計時器有幾個：那些做的事這次看不到
+SETTLE_JS = r"""
+async ([quiet, patience]) => {
+  const box = window.__overlayCheck, wait = (ms) => new Promise((done) => box.native.later(done, ms));
+  const end = performance.now() + patience;
+  await wait(quiet);
+  for (let round = 0; round < 5; round += 1) {
+    if (document.fonts.status === 'loading') { await document.fonts.ready; await wait(quiet); }
+    const waiting = [...box.jobs.values()].filter((job) => job.kind === 'later');
+    if (!waiting.length) break;
+    const pending = () => waiting.filter((job) => box.jobs.get(job.key) === job);
+    while (pending().some((job) => job.due <= end)) await wait(10);
+    if (pending().length) return pending().length;
+    await wait(20);
+  }
+  return 0;
+}
+"""
+
+# 一個取樣點。draw(t) 之後到量完之間不讓出執行權，別的程式插不進來。draw 若還排了自己的下一格，量完再讓它跑、再量一次，
+# 兩次不同（moved）就是 draw(t) 沒有當下畫完
+SAMPLE_JS = "async ([t, ignore, look, ahead]) => {" + r"""
+  const box = window.__overlayCheck, wait = (ms) => new Promise((done) => box.native.later(done, ms));
+  box.strays += box.watch.takeRecords().length;
+  box.ahead = ahead;
+  for (let round = 0; ; round += 1) {
+    box.fromDraw = [];
+    box.drawing = true;
+    try { const going = draw(t); if (going && typeof going.then === 'function') await going; } finally { box.drawing = false; }
+    // 字型或背景圖剛開始載入：等它好、重畫一次再量
+    const loading = document.fonts.status === 'loading' ? document.fonts.ready.then(() => true) : (__MEDIA__)();
+    if (!loading || round >= 4) break;
+    await loading;
+  }
+  (__SYNC__)(t * 1000);
+  const seen = look ? (__MEASURE__)(ignore) : null;
+  let moved = false;
+  const left = box.fromDraw.filter((job) => box.jobs.get(job.key) === job);
+  if (left.length) {
+    box.settling = true;
+    const slow = left.filter((job) => job.kind === 'every' || job.delay > 100);
+    box.late += slow.length;
+    for (const job of slow) job.stop();
+    for (let n = 0; n < 30 && left.some((job) => box.jobs.get(job.key) === job); n += 1) await wait(10);
+    for (const job of left) job.stop();
+    (__SYNC__)(t * 1000);
+    moved = look && JSON.stringify((__MEASURE__)(ignore)) !== JSON.stringify(seen);
+  }
+  box.watch.takeRecords();
+  box.settling = false;
+  return { seen, moved };
+}
+""".replace("__MEDIA__", MEDIA_JS).replace("__SYNC__", SYNC_ANIMATIONS_JS).replace("__MEASURE__", MEASURE_JS)
+
+# 不畫、不對時，只看現在的樣子：穩定性關卡的第二次
+PEEK_JS = "(ignore) => { const box = window.__overlayCheck; box.strays += box.watch.takeRecords().length; return (" + MEASURE_JS + ")(ignore); }"
+
+# 量對比時把字的填色拿掉、留下陰影與描邊，剩下的就是字背後的畫面；只有描邊的空心字，描邊就是字
+HIDE_TEXT_JS = r"""
+(on) => {
+  const id = '__overlay_check_hide', before = new Set(document.getAnimations());
+  // 改顏色會觸發頁面自己的 transition，直接跳到底；原本對好時間的那些不能動
+  const settle = () => { for (const a of document.getAnimations()) if (!before.has(a)) try { a.finish(); } catch { a.cancel(); } };
+  document.getElementById(id)?.remove();
+  for (const name of ['data-overlay-check-grad', 'data-overlay-check-line'])
+    document.querySelectorAll(`[${name}]`).forEach((e) => e.removeAttribute(name));
+  if (!on) { settle(); return; }
+  const clear = (c) => c === 'none' || c === 'transparent' || /^rgba\(.*,\s*0\)$|\/\s*0%?\)$/.test(c);
+  for (const e of document.querySelectorAll('*')) {
+    const s = getComputedStyle(e);
+    if ((s.backgroundClip || '').includes('text') || (s.webkitBackgroundClip || '').includes('text')) e.setAttribute('data-overlay-check-grad', '');
+    else if (clear(e.closest('svg text') ? s.fill : s.webkitTextFillColor)) e.setAttribute('data-overlay-check-line', '');
+  }
+  const style = document.createElement('style');
+  style.id = id;
+  style.textContent = '*{color:transparent!important;-webkit-text-fill-color:transparent!important}'
+    + 'svg text,svg tspan{fill:transparent!important}[data-overlay-check-grad]{background:none!important}'
+    + '[data-overlay-check-line]{-webkit-text-stroke-color:transparent!important}'
+    + 'svg text[data-overlay-check-line],svg tspan[data-overlay-check-line]{stroke:transparent!important}';
+  document.head.appendChild(style);
+  settle();
+}
+"""
+
+
+class Stop(Exception):
+    """沒辦法量；main 會印出原因並以 2 結束。"""
+
+
+# ---------- 小工具 ----------
+
+def area(rect) -> float:
+    return max(0.0, rect[2] - rect[0]) * max(0.0, rect[3] - rect[1])
+
+
+def meet(a, b):
+    return (max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3]))
+
+
+def shared(rects_a, rects_b) -> float:
+    return sum(area(meet(a, b)) for a in rects_a for b in rects_b)
+
+
+def reading_units(text: str) -> float:
+    """讀這段字要花的份量：全形字算 1，連在一起的英數字最多算 3。"""
+    wide = sum(1 for ch in text if unicodedata.east_asian_width(ch) in "WF" and unicodedata.category(ch)[0] == "L")
+    return wide + sum(min(3.0, len(run) * 0.5) for run in re.findall(r"[0-9A-Za-z]+", text))
+
+
+def same_words(a: str, b: str) -> bool:
+    """完全一樣的字（不看空白）；數字不同就不是同一句。"""
+    return re.sub(r"\s+", "", a) == re.sub(r"\s+", "", b)
+
+
+def plain(text: str) -> str:
+    """比對是不是同一段字：不看空白，跳動的數字視為同一個。"""
+    return re.sub(r"\d+", "#", re.sub(r"\s+", "", text))
+
+
+def held_need(step: float) -> int:
+    """要連續幾個取樣點才算停住，而不是進出場途中。"""
+    return max(2, math.ceil(HELD / step - 1e-9) + 1)
+
+
+def held_runs(marks, step: float):
+    """marks 是 [(時間, 值), ...]；把相鄰取樣點連成一段，回傳 [(起, 訖, 最嚴重的值, 是否夠久), ...]。"""
+    need = held_need(step)
+    runs, current = [], []
+    for moment, value in marks:
+        if current and moment - current[-1][0] > step * 1.5:
+            runs.append(current)
+            current = []
+        current.append((moment, value))
+    if current:
+        runs.append(current)
+    return [(run[0][0], run[-1][0], max(v for _, v in run), len(run) >= need) for run in runs]
+
+
+def parse_zone(text: str, width: int, height: int):
+    """回傳換算到這張畫布的安全範圍；off 回傳整個畫面（字被切掉仍然會擋）。"""
+    if text == "off":
+        return (0.0, 0.0, float(width), float(height), None, None)
+    if text in ZONES:
+        sx, sy = width / 1080, height / 1920
+        left, top, right, bottom, below, narrow = ZONES[text]
+        return (left * sx, top * sy, right * sx, bottom * sy,
+                below * sy if below else None, narrow * sx if narrow else None)
+    try:
+        left, top, right, bottom = (float(x) for x in text.split(","))
+    except ValueError:
+        raise Stop(f"--zone 只收 {'、'.join(ZONES)}、off，或「左,上,右,下」四個像素值：{text}")
+    if left >= right or top >= bottom:
+        raise Stop(f"--zone 的範圍是空的：{text}")
+    return (left, top, right, bottom, None, None)
+
+
+def spill(rect, zone) -> dict[str, float]:
+    """rect 超出安全範圍的邊與像素數。"""
+    left, top, right, bottom, below, narrow = zone
+    limit = narrow if below is not None and rect[3] > below + SLACK else right
+    over = {"左緣": left - rect[0], "上緣": top - rect[1], "右緣": rect[2] - limit, "下緣": rect[3] - bottom}
+    return {side: px for side, px in over.items() if px > SLACK}
+
+
+# ---------- 把每個取樣點的字串成「一段字從出現到消失」 ----------
+
+class Track:
+    def __init__(self, moment: float, item: dict):
+        self.key, self.text = item["key"], item["text"]
+        self.frames = [(moment, item)]
+
+    def follows(self, item: dict) -> bool:
+        """同一個位置上，字一樣、只差數字，或是一個詞一個詞長出來，都算同一段。"""
+        old, new = plain(self.text), plain(item["text"])
+        return item["key"] == self.key and (old == new or new.startswith(old))
+
+    def add(self, moment: float, item: dict) -> None:
+        self.frames.append((moment, item))
+        self.key, self.text = item["key"], item["text"]
+
+    @property
+    def start(self) -> float:
+        return self.frames[0][0]
+
+    @property
+    def end(self) -> float:
+        return self.frames[-1][0]
+
+    def name(self) -> str:
+        text = self.text if len(self.text) <= 16 else self.text[:15] + "…"
+        steps = self.key.split(">")
+        spot = self.key if len(steps) < 3 else f"{steps[0]} … {steps[-1]}"
+        return f"「{text}」({spot})"
+
+
+def build_tracks(samples) -> list[Track]:
+    done, active = [], []
+    for moment, frame in samples:
+        waiting, still = list(frame["items"]), []
+        # 先對同位置，再對同文字（頁面每格重建 DOM、順序變了，仍是同一段字）
+        for test in (lambda tr, it: tr.follows(it), lambda tr, it: plain(tr.text) == plain(it["text"])):
+            for track in [t for t in active if t not in still]:
+                hit = next((it for it in waiting if test(track, it)), None)
+                if hit is not None:
+                    waiting.remove(hit)
+                    track.add(moment, hit)
+                    still.append(track)
+        done += [t for t in active if t not in still]
+        active = still + [Track(moment, item) for item in waiting]
+    return sorted(done + active, key=lambda t: (t.start, t.key))
+
+
+# ---------- 各項檢查：每一項回傳 [(等級, 項目, 起, 訖, 說明), ...] ----------
+
+def check_zone(tracks, zone, step):
+    found, whole = [], {}
+    for track in tracks:
+        hard, soft = [], []
+        for moment, item in track.frames:
+            if item["freeZone"]:
+                continue
+            worst = max((spill(r, zone) for r in item["lines"]), key=lambda s: max(s.values(), default=0), default={})
+            if not worst:
+                # 貼著字的底框（字幕、標籤）要整條在裡面；大卡片只露出空白的邊，提醒就好
+                tall = max(r[3] for r in item["lines"]) - min(r[1] for r in item["lines"])
+                over = [(label[3] - label[1] > tall * 2.6, spill(label, zone)) for label in item["labels"]]
+                worst = next((sides for card, sides in over if sides and not card), {})
+                edge = next((sides for card, sides in over if sides and card), {})
+                if edge and not worst:
+                    soft.append((moment, edge))
+            if worst:
+                hard.append((moment, worst))
+        if len(hard) == len(track.frames):
+            whole.setdefault(track.key, []).append(track)
+        for level, marks in (("FAIL", hard), ("WARN", soft)):
+            size = {m: max(s.values()) for m, s in marks}
+            for start, end, px, held in held_runs([(m, size[m]) for m, _ in marks], step):
+                sides = next(s for m, s in marks if start <= m <= end and size[m] == px)
+                text = "、".join(f"{side}超出 {v:.0f} px" for side, v in sides.items())
+                note = "" if level == "FAIL" else "（卡片的空白邊，字還在裡面）"
+                found.append((level if held else "WARN", "安全區", start, end,
+                              f"{track.name()} {text}{note if held else '（進出場途中）'}"))
+    # 一拍一個詞的字幕，每個詞都不到 0.3 秒，但同一個位置接連都在外面：不是進出場
+    for chain in whole.values():
+        run = []
+        for track in [*chain, None]:
+            if track and (not run or track.start - run[-1].end <= step * 1.5):
+                run.append(track)
+                continue
+            if len(run) > 1 and run[-1].end - run[0].start >= HELD - 1e-9 and all(t.end - t.start < HELD - 1e-9 for t in run):
+                found.append(("FAIL", "安全區", run[0].start, run[-1].end,
+                              f"{run[0].name()} 起連續 {len(run)} 段字，每一段都整段在安全範圍外"))
+            run = [track] if track else []
+    return found
+
+
+def check_overlap(samples, tracks, step):
+    owner = {(moment, id(item)): track for track in tracks for moment, item in track.frames}
+    pairs: dict[tuple[int, int], list] = {}
+    for moment, frame in samples:
+        items = [i for i in frame["items"] if not i["freeOverlap"]]
+        for n, a in enumerate(items):
+            for b in items[n + 1:]:
+                smaller = min(sum(map(area, a["core"])), sum(map(area, b["core"])))
+                share = shared(a["core"], b["core"]) / smaller if smaller else 0
+                if share < OVERLAP_SHARE:
+                    continue
+                if same_words(a["text"], b["text"]) and share > 0.8:
+                    continue  # 同一句疊兩層做描邊或發光；舊的「1」沒拿掉、新的「2」又疊上去不算
+                one, two = owner[(moment, id(a))], owner[(moment, id(b))]
+                pairs.setdefault((tracks.index(one), tracks.index(two)), []).append((moment, share))
+    found = []
+    for (one, two), marks in pairs.items():
+        for start, end, share, held in held_runs(marks, step):
+            found.append(("FAIL" if held else "WARN", "重疊", start, end,
+                          f"{tracks[one].name()} 和 {tracks[two].name()} 疊了 {share:.0%}"
+                          + ("" if held else "（換場途中）")))
+    return found
+
+
+def check_font(tracks, floor, step):
+    found = []
+    for track in tracks:
+        biggest = max(item["small"] for _, item in track.frames)
+        if biggest < floor - 0.5 and track.end - track.start + step >= 0.5:
+            tiny = biggest < floor * TINY_SHARE
+            found.append(("FAIL" if tiny else "WARN", "字級", track.start, track.end,
+                          f"{track.name()} 最大只有 {biggest:.0f} px，"
+                          + (f"低於 {floor * TINY_SHARE:.0f} px 不過" if tiny else f"建議 {floor:.0f} px 以上；要讀的字就放大")))
+    return found
+
+
+def check_hold(tracks, step, first, last, whole):
+    found = []
+    for track in tracks:
+        units = reading_units(track.text)
+        if not units:
+            continue
+        cut = track.start <= first + 1e-6 or track.end >= last - 1e-6
+        if cut and not whole:
+            continue  # 只量一段時間時，跨在頭尾的字不知道實際停多久
+        shown = track.end - track.start + step
+        floor, comfy = max(FAIL_HOLD, units / FAIL_PACE), max(WARN_HOLD, units / WARN_PACE)
+        if shown + step < floor - 1e-6:
+            cover = track.start <= first + 1e-6  # 第 0 格的封面字是縮圖，本來就可以一閃而過
+            found.append(("WARN" if cover else "FAIL", "停留", track.start, track.end,
+                          f"{track.name()} 只停約 {shown:.1f} 秒，至少要 {floor:.1f} 秒"
+                          + ("（開頭的封面字，確認是刻意的）" if cover else "")))
+        elif shown + step < comfy - 1e-6:
+            found.append(("WARN", "停留", track.start, track.end,
+                          f"{track.name()} 停約 {shown:.1f} 秒，偏短（建議 {comfy:.1f} 秒以上）"))
+    return found
+
+
+def check_cover(tracks, samples, faces, clears, step):
+    """faces(t) 回傳那一刻的臉框（像素）；clears 是 [(框, 起, 訖), ...]。"""
+    hidden = {moment: frame["covered"] for moment, frame in samples}
+    found = []
+    for track in tracks:
+        on_face, on_clear = [], []
+        for moment, item in track.frames:
+            solid = [item["band"]] if item["band"] else item["core"]
+            if not hidden[moment]:
+                for face in faces(moment):
+                    tall = face[3] - face[1]
+                    eyes = (face[0], face[1] + tall * BROW, face[2], face[1] + tall * NOSE)
+                    on_eyes, on_all = shared(solid, [eyes]) / area(eyes), shared(solid, [face]) / area(face)
+                    if on_all >= WARN_FACE:
+                        on_face.append((moment, (on_eyes >= FAIL_EYES or on_all >= FAIL_FACE, on_eyes, on_all)))
+            for rect, start, end in clears:
+                share = shared(solid, [rect]) / area(rect)
+                if start - 1e-6 <= moment <= end + 1e-6 and share >= FAIL_CLEAR:
+                    on_clear.append((moment, share))
+        for start, end, (_, eyes, total), held in held_runs([m for m in on_face if m[1][0]], step):
+            found.append(("FAIL" if held else "WARN", "遮臉", start, end,
+                          f"{track.name()} 蓋住眉眼到鼻子 {eyes:.0%}、整張臉 {total:.0%}" + ("" if held else "（進出場途中）")))
+        for start, end, (_, _, total), held in held_runs([m for m in on_face if not m[1][0]], step):
+            if held:
+                found.append(("WARN", "遮臉", start, end, f"{track.name()} 碰到臉的邊緣（{total:.0%}），抽格看一眼"))
+        for start, end, share, held in held_runs(on_clear, step):
+            found.append(("FAIL" if held else "WARN", "遮臉", start, end,
+                          f"{track.name()} 蓋住 --keep-clear 範圍的 {share:.0%}" + ("" if held else "（進出場途中）")))
+    return found
+
+
+# ---------- 對比 ----------
+
+def luminance(rgb):
+    import numpy as np
+    c = np.asarray(rgb, dtype="float64") / 255
+    c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    return c @ np.array([0.2126, 0.7152, 0.0722])
+
+
+def text_contrast(shown, bare, rects) -> float | None:
+    """shown 是有字的合成畫面、bare 是同一格拿掉字的畫面；回傳 rects 裡的字和周圍背景的對比（1 以上）。
+
+    只看 rects 裡面的字，不讓旁邊清楚的字代替看不見的這段。背景取字邊緣往外三圈，用最好的那一圈：
+    有描邊時近的兩圈是描邊（細描邊只有一兩個像素寬），描邊和字同色時遠的那圈才是背景。
+    """
+    from PIL import Image, ImageFilter
+    import numpy as np
+    height, width = shown.shape[:2]
+    pad = 14
+    left = int(max(0, min(r[0] for r in rects) - pad))
+    top = int(max(0, min(r[1] for r in rects) - pad))
+    right = int(min(width, max(r[2] for r in rects) + pad))
+    bottom = int(min(height, max(r[3] for r in rects) + pad))
+    if right - left < 4 or bottom - top < 4:
+        return None
+    a = shown[top:bottom, left:right].astype("int16")
+    b = bare[top:bottom, left:right].astype("int16")
+    mine = np.zeros(a.shape[:2], dtype=bool)
+    for r in rects:
+        mine[max(0, int(r[1]) - top):max(0, math.ceil(r[3]) - top), max(0, int(r[0]) - left):max(0, math.ceil(r[2]) - left)] = True
+    if not mine.any():
+        return None  # 整段在畫面外，安全區會擋
+    change = np.abs(a - b).max(axis=2) * mine
+    peak = int(change.max())
+    if peak < 6:
+        return 1.0  # 拿掉字畫面沒有變：字和背景同色
+    solid = change >= peak * 0.6
+    touched = Image.fromarray(((change >= max(4, peak * 0.1)) * 255).astype("uint8"))
+
+    def grown(px: int):
+        return np.asarray(touched.filter(ImageFilter.MaxFilter(2 * px + 1))) > 0
+
+    ink = float(np.median(luminance(a[solid])))
+    # 白字黑邊疊在白牆上時，筆畫中間拿掉字也幾乎沒變，會被當成周圍；和字同色的點另外剔掉再比一次
+    differs = np.abs(a - np.median(a[solid], axis=0)).max(axis=2) > max(4, peak * 0.1)
+    rings = [grown(near) & ~grown(skip) for near, skip in ((1, 0), (3, 0), (12, 7))]
+    best = 1.0
+    for ring in (*rings, *(ring & differs for ring in rings)):
+        if ring.any():
+            back = float(np.median(luminance(b[ring])))
+            best = max(best, (max(ink, back) + 0.05) / (min(ink, back) + 0.05))
+    return best
+
+
+def contrast_moments(track: Track) -> list[float]:
+    """一段字抽哪幾格：中間一格，停得久的大約每 1.5 秒一格，再加消失前一格（講到才亮起的項目看得到亮的樣子）。"""
+    moments = [m for m, _ in track.frames]
+    count = max(1, round((track.end - track.start) / 1.5))
+    picks = {moments[min(len(moments) - 1, int(len(moments) * (k + 0.5) / count))] for k in range(count)}
+    if count > 1:
+        picks.add(moments[-min(3, len(moments))])
+    return sorted(picks)
+
+
+def base_frame(ffmpeg: str, base: Path, moment: float, size=None):
+    from PIL import Image
+
+    def grab(start: float, *extra: str) -> bytes:
+        return subprocess.run([ffmpeg, "-v", "error", "-ss", f"{start:.3f}", "-i", str(base), *extra, "-frames:v", "1",
+                               "-f", "image2pipe", "-c:v", "png", "-"], capture_output=True, stdin=subprocess.DEVNULL).stdout
+    # 畫面常比聲音早零點幾秒結束，合成時最後一格會停住（gotchas.md〈疊層合成〉的 tpad 補 1 秒），對比就照那一格量
+    data = grab(moment) or grab(max(0.0, moment - 1), "-vf", "reverse")
+    if not data:
+        return None
+    image = Image.open(io.BytesIO(data)).convert("RGBA")
+    return image.resize(size) if size and image.size != size else image
+
+
+def named_parts(item: dict) -> dict[tuple[str, int], dict]:
+    """一段字裡各自上色的部分：(字, 第幾次出現) → 部分。只有標點或符號的不單獨看。"""
+    parts = [p for p in item["parts"] if reading_units(p["text"])] or item["parts"]
+    named: dict[tuple[str, int], dict] = {}
+    for part in parts:
+        word = plain(part["text"])
+        named[word, sum(1 for known, _ in named if known == word)] = part
+    return named
+
+
+def check_contrast(stage, tracks, base: Path, ffmpeg: str, size):
+    from PIL import Image
+    import numpy as np
+    ratios: dict[int, dict[tuple[str, int], list[tuple[float, float]]]] = {}
+
+    def measure(wanted: dict[float, list[int]]) -> None:
+        if not wanted:
+            return
+        with ThreadPoolExecutor(4) as pool:
+            frames = dict(zip(wanted, pool.map(lambda m: base_frame(ffmpeg, base, m, size), wanted)))
+        page = stage.open()  # 從頭一格一格走到要截圖的時間，動畫與轉場的進度才和量外框時一樣
+        for moment in [*stage.lead, *(m for m in stage.times if m <= max(wanted))]:
+            stage.sample(page, moment, look=False)
+            if moment not in wanted:
+                continue
+            if frames[moment] is None:
+                raise Stop(f"底片在 {moment:.1f} 秒抽不到畫面；底片比疊層短，或檔案壞了")
+            shots = []
+            for hide in (False, True):
+                page.evaluate(HIDE_TEXT_JS, hide)
+                layer = Image.open(io.BytesIO(page.screenshot(omit_background=True))).convert("RGBA")
+                shots.append(np.asarray(Image.alpha_composite(frames[moment], layer).convert("RGB")))
+            page.evaluate(HIDE_TEXT_JS, False)
+            for index in wanted[moment]:
+                item = next(i for m, i in tracks[index].frames if m == moment)
+                for name, part in named_parts(item).items():
+                    ratio = text_contrast(shots[0], shots[1], part["core"])
+                    if ratio is not None:
+                        ratios.setdefault(index, {}).setdefault(name, []).append((moment, ratio))
+        page.close()
+
+    wanted: dict[float, list[int]] = {}
+    for index, track in enumerate(tracks):
+        for moment in contrast_moments(track):
+            wanted.setdefault(moment, []).append(index)
+    measure(wanted)
+    # 分不開的部分，換過顏色或濃淡的那幾格再量一次：逐詞亮起的字，亮的那一下可能剛好沒抽到
+    again: dict[float, list[int]] = {}
+    for index, parts in ratios.items():
+        drawn = {m: named_parts(item) for m, item in tracks[index].frames}
+        for name, values in parts.items():
+            if max(ratio for _, ratio in values) >= FAIL_CONTRAST:
+                continue
+            done = {drawn[m][name]["tint"] for m, _ in values}
+            other = [m for m, named in drawn.items() if name in named and named[name]["tint"] not in done]
+            for moment in {other[int(len(other) * (k + 0.5) / 6)] for k in range(6)} if other else ():
+                if index not in again.setdefault(moment, []):
+                    again[moment].append(index)
+    measure(again)
+    found = []
+    for index, parts in ratios.items():
+        # 抽到的每一格都分不開才擋；還沒講到先淡著的項目、底片剛好有亮的東西經過，只提醒
+        lost = [name for name, values in parts.items() if max(ratio for _, ratio in values) < FAIL_CONTRAST]
+        name, worst_at, worst = min(((n, m, r) for n in (lost or parts) for m, r in parts[n]), key=lambda v: v[2])
+        if not lost and worst >= WARN_CONTRAST:
+            continue
+        reason = "拿掉字畫面沒有變，字和背景同色" if worst <= 1.001 else f"對比最低 {worst:.1f}:1"
+        found.append(("FAIL" if lost else "WARN", "對比", worst_at, worst_at,
+                      f"{tracks[index].name()} {'' if len(parts) == 1 else f'裡的「{name[0]}」'}{reason}（建議 {WARN_CONTRAST:.0f}:1 以上，"
+                      f"低於 {FAIL_CONTRAST:.0f}:1 不過）；加陰影、底框或換色"))
+    return found
+
+
+# ---------- 臉與要避開的範圍 ----------
+
+NUMBER = r"(\d+(?:\.\d*)?|\.\d+)"
+
+
+def parse_clear(text: str, width: int, height: int):
+    """「x,y,寬,高」可接「@起-訖」秒；四個數都不大於 1 時當成占畫面的比例。"""
+    match = re.fullmatch(rf"{NUMBER},{NUMBER},{NUMBER},{NUMBER}(?:@{NUMBER}-{NUMBER})?", text.replace(" ", ""))
+    if not match:
+        raise Stop(f"--keep-clear 要寫成 x,y,寬,高 或 x,y,寬,高@起-訖：{text}")
+    x, y, w, h = (float(v) for v in match.groups()[:4])
+    if max(x, y, w, h) <= 1:
+        x, y, w, h = x * width, y * height, w * width, h * height
+    if w <= 0 or h <= 0:
+        raise Stop(f"--keep-clear 的寬高要大於 0：{text}")
+    start, end = (float(match.group(5)), float(match.group(6))) if match.group(5) else (0.0, math.inf)
+    if start >= end:
+        raise Stop(f"--keep-clear 的時間要寫成 起-訖，起要比訖早：{text}")
+    return (x, y, x + w, y + h), start, end
+
+
+def load_faces(path: Path, width: int, height: int):
+    """讀 `hyperframes measure face` 的 JSON。回傳 (faces(t)，沒有可用的臉時是 None, 說明, 要不要提醒)。"""
+    try:
+        text = path.read_text(encoding="utf-8")
+        data = json.loads(text[text.index("{"):])
+        boxes = [(float(b["t"]), [float(v) for v in b["box"]]) for b in data["boxes"]]
+        sampled, start, end = int(data["frames_sampled"]), float(data["start"]), float(data["end"])
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise Stop(f"讀不懂 --face-json（要 measure face 的輸出）：{path}（{error}）")
+    good = [(t, b) for t, b in boxes if b[3] <= WRONG_FACE]
+    dropped = len(boxes) - len(good)
+    gap = (end - start) / max(1, sampled - 1)
+    note = f"臉：{sampled} 格裡找到 {len(good)} 格"
+    if dropped:
+        note += f"，另有 {dropped} 格的框比半個畫面高，當成認錯不用"
+    if not good:
+        return None, note + "；改用 --keep-clear 手動給範圍", True
+    if gap > 1.05:
+        note += f"；取樣間隔 {gap:.1f} 秒太疏，--samples 給到秒數的兩倍"
+
+    def faces(moment: float):
+        near = min(good, key=lambda g: abs(g[0] - moment))
+        if abs(near[0] - moment) > gap * 0.6 + 0.05:
+            return []
+        x, y, w, h = near[1]
+        return [(x * width, y * height, (x + w) * width, (y + h) * height)]
+
+    return faces, note, gap > 1.05
+
+
+# ---------- HyperFrames check 的 JSON ----------
+
+def hf_canvas(report: Path, data: dict) -> tuple[float, float] | None:
+    """check 的 JSON 沒有畫布尺寸：從它記的存檔位置找回專案的 index.html 來讀；沒記位置才看 JSON 旁邊那一份。"""
+    saved = (data.get("saved") or {}).get("report")
+    home = Path(saved).parents[3] if saved and len(Path(saved).parents) > 3 else report.resolve().parent
+    try:
+        page = re.sub(r"<!--.*?-->", "", (home / "index.html").read_text(encoding="utf-8"), flags=re.S)
+    except (OSError, UnicodeDecodeError):
+        return None  # 專案搬走了：旁邊就算有別的 index.html 也不是這份報告量的那一個
+    for tag in re.findall(r"<[^>]*\bdata-composition-id\b[^>]*>", page):
+        sides = [re.search(rf"""\bdata-{side}\s*=\s*["']?([\d.]+)""", tag) for side in ("width", "height")]
+        if all(sides):
+            return float(sides[0].group(1)), float(sides[1].group(1))
+    return None
+
+
+def hf_stale(report: Path, data: dict) -> str | None:
+    """量完之後又改過的頁面；有就代表這份報告是舊的。"""
+    saved = (data.get("saved") or {}).get("report")
+    home = Path(saved).parents[3] if saved and len(Path(saved).parents) > 3 else report.resolve().parent
+    # 報告被複製過時間會變新，CLI 自己存的那一份才是量的時間
+    measured = min(f.stat().st_mtime for f in (report, Path(saved or report)) if f.is_file())
+    newer = []
+    for folder, inside, names in os.walk(home):
+        inside[:] = [d for d in inside if not d.startswith(".") and d not in ("node_modules", "renders", "snapshots", "dist", "out")]
+        files = [Path(folder) / n for n in names if n.lower().endswith((".html", ".css", ".js"))]
+        newer += [f for f in files if f.is_file() and f.stat().st_mtime > measured + 1]
+    return str(max(newer, key=lambda p: p.stat().st_mtime).relative_to(home)) if newer else None
+
+
+def hf_runs(findings, samples: list[float]):
+    """同一個元素在哪幾格出界，連著的併成一段；回傳 [(起, 訖, 幾格, 那一筆), ...]。
+
+    照元素分，不照文字分：同一個元素一直換字、每一句都在外面，也是一直在外面。
+    """
+    seen: dict[str, dict[int, dict]] = {}
+    for f in findings:
+        for moment in f.get("times") or [f.get("time", f.get("firstSeen", samples[0]))]:
+            index = min(range(len(samples)), key=lambda i: abs(samples[i] - moment))
+            seen.setdefault(f.get("selector", ""), {})[index] = f
+    runs = []
+    for marks in seen.values():
+        order = sorted(marks)
+        start = 0
+        for n in range(1, len(order) + 1):
+            if n == len(order) or order[n] != order[n - 1] + 1:
+                runs.append((samples[order[start]], samples[order[n - 1]], n - start, marks[order[start]]))
+                start = n
+    return sorted(runs, key=lambda r: r[0])
+
+
+def read_hf_check(path: Path, zone: str) -> int:
+    if zone not in HF_ZONES:
+        raise Stop(f"--hf-check 的 --zone 只收 {'、'.join(HF_ZONES)}：{zone}")
+    try:
+        text = path.read_text(encoding="utf-8")
+        data = json.loads(text[text.index("{"):])
+        layout = data["layout"]
+        findings = layout["findings"]
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise Stop(f"讀不懂 check --json 的輸出：{path}（{error}）")
+    if data.get("browserSkipped") or not layout.get("samples"):
+        raise Stop("check 沒有開瀏覽器量版面（lint 就停了，或瀏覽器打不開），安全區等於沒驗")
+    changed = hf_stale(path, data)
+    if changed:
+        raise Stop(f"這份報告比頁面舊（{changed} 在量完之後改過），回專案重跑 check 再讀")
+    names = [HF_NAMES[n] for n in HF_ZONES[zone]]
+
+    def counts(message: str) -> bool:  # 一個平台名字都認不出來（CLI 改了寫法）就照算，不放行
+        return any(n in message for n in names) or not any(n in message for n in HF_NAMES.values())
+
+    if zone == "off":  # 沒有平台介面要避：只擋停在畫面外、被切掉的字
+        hits = [f for f in findings if f.get("code") == "canvas_overflow"
+                and max(map(float, (f.get("overflow") or {"?": SLACK + 1}).values())) > SLACK]
+    else:
+        hits = [f for f in findings if f.get("code") == "outside_safe_zone" and counts(str(f.get("message", "")))]
+    runs = hf_runs(hits, layout["samples"])
+    out = [r for r in runs if r[2] >= 2]  # 連續兩格才算停在外面；只有一格的多半是進出場，列出來自己看
+    for start, end, count, f in sorted(runs, key=lambda r: r[2] < 2):
+        print(f"[{'FAIL' if count >= 2 else 'WARN'}] 安全區 {f'{start:g}–{end:g}' if count >= 2 else f'{start:g}'} 秒 "
+              f"「{f.get('text', '')}」({f.get('selector', '')}) {f.get('message', '')}" + ("" if count >= 2 else "（只有這一格，抽這一格確認是進出場）"))
+    if not out and layout.get("truncated"):
+        raise Stop("版面問題太多，清單被截斷；加 --max-issues 重跑 check 再讀")
+    end = layout.get("duration") or layout["samples"][-1]
+    points = [0.0, *layout["samples"], end]
+    gap = max(b - a for a, b in zip(points, points[1:]))
+    if not out and gap > HF_GAP:
+        raise Stop(f"check 有 {gap:.1f} 秒沒取樣，那段的字幕等於沒驗；加 --samples {math.ceil(end * 4)} 重跑 check 再讀")
+    canvas = hf_canvas(path, data)
+    if not out and zone != "off" and (not canvas or abs(canvas[0] / canvas[1] - 9 / 16) >= 0.01):  # 和 CLI 同一個判準
+        raise Stop((f"畫布是 {canvas[0]:g}×{canvas[1]:g}，不是 9:16，" if canvas else "找不到這份報告量的那個專案（搬走或改名了），不知道畫布是不是 9:16，回專案重跑 check；")
+                   + "check 只在 9:16 量平台安全區，等於沒驗。橫式改用 --zone off 查字有沒有被切掉，"
+                   "播放器控制列蓋到的範圍抽格看（long-video-styles.md〈安全區與位置〉）")
+    print(f"overlay_check: HyperFrames 版面取樣 {len(layout['samples'])} 格，"
+          + (f"{'、'.join(names)} 安全區外" if names else "被畫面切掉") + f" {len(out)} 處，只有一格的 {len(runs) - len(out)} 處（其他錯誤以 check 自己的結束碼為準）")
+    return 1 if out else 0
+
+
+# ---------- 主流程 ----------
+
+def media_seconds(path: Path) -> float:
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        raise Stop("找不到 ffprobe；請改給 --duration")
+    asked = [ffprobe, "-loglevel", "error", "-print_format", "json", "-show_format", str(path)]
+    answer = subprocess.run(asked, text=True, capture_output=True).stdout
+    try:
+        return float(json.loads(answer)["format"]["duration"])
+    except (ValueError, KeyError):
+        raise Stop(f"讀不到底片長度：{path}")
+
+
+def sample_times(start: float, end: float, step: float) -> list[float]:
+    count = max(1, math.ceil((end - start) / step - 1e-6))
+    return [round(start + i * step, 3) for i in range(count)]
+
+
+class Stage:
+    """一個準備好可以量的頁面：開頁、等它載入完、停住自動播放，之後照順序一格一格 draw(t)。"""
+
+    def __init__(self, context, url: str, lead: list[float], times: list[float], ignore, notes: list[str]):
+        self.context, self.url, self.lead, self.times, self.ignore, self.notes = context, url, lead, times, ignore, notes
+
+    def open(self):
+        page = self.context.new_page()
+        page.on("pageerror", lambda e: self.notes.append(f"頁面有錯誤：{str(e).splitlines()[0]}"))
+        page.on("requestfailed", lambda r: self.notes.append(f"讀不到 {r.url[:120]}，字型或圖片缺了，量到的範圍可能不準"))
+        page.goto(self.url, wait_until="load", timeout=60_000)
+        page.evaluate(SYNC_ANIMATIONS_JS, 0)  # 載入就開始跑的動畫先停在 0 秒，等資料的時候不會跑掉
+        late = page.evaluate(SETTLE_JS, [QUIET, PATIENCE])
+        if not page.evaluate("typeof draw === 'function'"):
+            raise Stop("頁面沒有 draw(t)。這支只量「畫面只由 draw(t) 決定」的頁面；"
+                       "HyperFrames 專案改用 check 加 --hf-check")
+        if late:
+            raise Stop(f"頁面載入 {PATIENCE / 1000:g} 秒後還有計時器沒跑，那之後才出現的東西量不到；"
+                       "把準備工作放在載入當下做完，畫面全部由 draw(t) 控制")
+        page.add_style_tag(content="*{pointer-events:auto!important}")
+        page.evaluate("() => window.__overlayCheck.hold()")
+        self.sample(page, 0, look=False)
+        return page
+
+    def sample(self, page, moment: float, look: bool = True, ahead: float = 0):
+        from playwright.sync_api import Error as PlaywrightError
+        try:
+            got = page.evaluate(SAMPLE_JS, [moment, self.ignore, look, ahead])
+        except PlaywrightError as error:
+            raise Stop(f"draw({moment}) 出錯：{str(error).splitlines()[0]}")
+        if got["moved"]:
+            raise unsteady(moment, "draw(t) 把一部分畫面延後到下一格才畫")
+        return got["seen"]
+
+    def sweep(self, page, gates=()):
+        """從頭走到尾量一遍。給了 gates 是第二遍：頁面看到的時鐘跟著 t 走，走到那幾個時間點就隔一下再看一次。"""
+        for moment in self.lead:
+            self.sample(page, moment, look=False)
+        samples = []
+        for moment in self.times:
+            samples.append((moment, self.sample(page, moment, ahead=moment * 1000 if gates else 0)))
+            if moment in gates:
+                self.look_again(page, moment, samples[-1][1], STEADY_WAIT)
+        if page.evaluate("() => window.__overlayCheck.late"):
+            raise Stop("draw(t) 裡面用計時器延後改畫面，那一段量不到；改成 draw(t) 直接畫出 t 那一刻的樣子")
+        return samples
+
+    def look_again(self, page, moment: float, seen: dict, wait: int) -> None:
+        page.wait_for_timeout(wait)
+        if not alike(seen, page.evaluate(PEEK_JS, self.ignore)):
+            raise unsteady(moment, "同一個時間隔一下再看就不一樣")
+
+
+def unsteady(moment: float, why: str) -> Stop:
+    return Stop(f"這頁會自己播放，量不準（{moment:.1f} 秒：{why}）；改成 draw(t) 控制全部畫面，或改抽格看")
+
+
+def alike(a, b) -> bool:
+    """兩次量到的是不是同一個畫面；位置與字級差 1 px 以內算一樣。"""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(alike(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(map(alike, a, b))
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool):
+        return abs(a - b) <= 1
+    return a == b
+
+
+def gate_times(times: list[float], tracks) -> set[float]:
+    """穩定性關卡看哪幾格：頭、中、尾，加上文字出現與消失的前後；太多就平均挑，總共最多 10 格。"""
+    ends = {times[0], times[len(times) // 2], times[-1]}
+    edges = set()
+    for track in tracks:
+        for index in (times.index(track.start), times.index(track.end)):
+            edges |= {times[max(0, index - 1)], times[index], times[min(len(times) - 1, index + 1)]}
+    rest = sorted(edges - ends)
+    room = 10 - len(ends)
+    return ends | (set(rest) if len(rest) <= room else {rest[int(len(rest) * (k + 0.5) / room)] for k in range(room)})
+
+
+def check_steady(stage: Stage, first_pass, gates: set[float]) -> None:
+    """重開一頁、同樣從頭走一遍，要和第一遍逐格相同，關卡那幾格隔一下再看也不能變。
+
+    第二遍頁面看到的時鐘跟著 t 走，照真實時間畫的東西兩遍會對不上。
+    """
+    page = stage.open()
+    for (moment, one), (_, two) in zip(first_pass, stage.sweep(page, gates)):
+        if not alike(one, two):
+            raise unsteady(moment, "從頭再走一遍，同一個時間的畫面不一樣")
+    if page.evaluate("() => window.__overlayCheck.strays"):  # 還有別的東西在改畫面，只是剛好沒撞上：看久一點
+        for moment in sorted(gates):
+            stage.look_again(page, moment, stage.sample(page, moment), STEADY_LONG)
+    page.close()
+
+
+def inspect(args) -> int:
+    base = args.base
+    if base and not base.is_file():
+        raise Stop(f"找不到底片：{base}")
+    ffmpeg = shutil.which("ffmpeg")
+    if base and not ffmpeg:
+        raise Stop("找不到 ffmpeg，沒辦法從底片抽格量對比")
+    duration = args.duration if args.duration else (media_seconds(base) if base else None)
+    if not duration or not 0 < duration < math.inf:
+        raise Stop("請給 --duration <秒數>，或用 --base 給底片（照底片長度量）")
+    first, last = 0.0, duration
+    if args.range:
+        match = re.fullmatch(rf"{NUMBER}-{NUMBER}", args.range)
+        if not match or float(match.group(1)) >= float(match.group(2)):
+            raise Stop(f"--range 要寫成 起-訖（秒）：{args.range}")
+        first, last = float(match.group(1)), min(duration, float(match.group(2)))
+        if first >= last:
+            raise Stop(f"--range 從 {first:g} 秒開始，已經超過總長 {duration:g} 秒")
+    times = sample_times(first, last, args.step)
+    if len(times) < held_need(args.step):
+        raise Stop(f"只量得到 {len(times)} 個取樣點，分不出字是停住還是進出場途中；量的時間至少要 {HELD + args.step:g} 秒，"
+                   "把 --range 拉長或 --step 調小")
+    try:
+        from playwright.sync_api import Error as PlaywrightError, sync_playwright
+        if base:
+            import numpy, PIL  # noqa: E401,F401
+    except ImportError as error:
+        raise Stop(f"這個 Python 沒有 {error.name or 'playwright'}，請改用共用環境執行："
+                   f"python-tools-python {Path(__file__).name} …")
+    size = (args.width, args.height)
+    zone = parse_zone(args.zone, *size)
+    clears = [parse_clear(text, *size) for text in args.keep_clear]
+    faces, face_note, face_warn = load_faces(args.face_json, *size) if args.face_json else (None, "", False)
+    if base:
+        opening = base_frame(ffmpeg, base, 0)
+        if opening is None:
+            raise Stop(f"底片抽不到第一格：{base}")
+        if abs(opening.width / opening.height - args.width / args.height) > 0.01:
+            raise Stop(f"底片是 {opening.width}×{opening.height}，疊層是 {args.width}×{args.height}，比例不同；"
+                       "請給剪好、裁好，真的要疊上去的那支")
+    try:
+        url = resolve_url(args.page)
+    except SystemExit as error:
+        raise Stop(str(error.code).replace("[STOP] ", ""))
+    notes, samples = [], []
+    with sync_playwright() as playwright:
+        try:
+            # 這個參數讓頁面讀得到自己同資料夾圖片的像素，才分得出 PNG 是不是透明的
+            # 第二個同 record_html.py：動畫在主執行緒算，暫停後截圖才會停在對的位置
+            browser = playwright.chromium.launch(headless=True, args=["--allow-file-access-from-files", "--disable-threaded-animation"])
+        except PlaywrightError as error:
+            if "Executable doesn't exist" in str(error):
+                raise Stop(f"找不到 Playwright 的無頭 Chromium。確認要下載後自己執行：{INSTALL_HINT}")
+            raise Stop(f"無頭 Chromium 打不開：{str(error).splitlines()[0]}")
+        try:
+            context = browser.new_context(viewport={"width": args.width, "height": args.height}, offline=True)
+            context.add_init_script(TAKEOVER_JS)
+            stage = Stage(context, url, [m for m in sample_times(0, first, args.step) if 0 < m < first] if first else [], times,
+                          args.ignore, notes)
+            page = stage.open()
+            samples = stage.sweep(page)
+            page.close()
+            if (base or args.face_json) and all(frame["paper"] for _, frame in samples):
+                raise Stop("頁面的 body 或 html 有不透明的底色，疊上去整支底片都看不到；預覽用的底色拿掉再量")
+            tracks = build_tracks(samples)
+            check_steady(stage, samples, gate_times(times, tracks))
+            if not tracks:
+                raise Stop("整段時間一個字都沒量到；確認 draw(t) 的單位是秒、頁面真的有畫出來")
+            found = (check_zone(tracks, zone, args.step) + check_overlap(samples, tracks, args.step)
+                     + check_font(tracks, args.min_font * min(size) / 1080, args.step)
+                     + check_hold(tracks, args.step, times[0], times[-1], not args.range)
+                     + check_cover(tracks, samples, faces or (lambda moment: []), clears, args.step))
+            if base:
+                found += check_contrast(stage, tracks, base, ffmpeg, size)
+        except PlaywrightError as error:  # 頁面打不開、載入逾時、截圖失敗：都是沒量到，不是有 FAIL
+            raise Stop(f"頁面打不開或中途出錯：{str(error).splitlines()[0]}")
+        finally:
+            browser.close()
+    if any(frame["canvas"] for _, frame in samples):
+        notes.append("頁面有 canvas，畫在裡面的字量不到，抽格自己看")
+    if face_note and face_warn:
+        notes.append(face_note)
+    elif face_note:
+        print(f"[INFO] {face_note}")
+    skipped_checks = []
+    if not base:
+        skipped_checks.append("對比（沒給 --base）")
+    if not faces and not clears:
+        skipped_checks.append("遮臉（--face-json 裡沒有可用的臉）" if args.face_json else "遮臉（沒給 --face-json 或 --keep-clear）")
+    found.sort(key=lambda f: (f[0] != "FAIL", f[2]))
+    for level, kind, start, end, text in found:
+        span = f"{start:.1f} 秒" if end - start < args.step / 2 else f"{start:.1f}–{end:.1f} 秒"
+        print(f"[{level}] {kind} {span} {text}")
+    for note in dict.fromkeys(notes):
+        print(f"[WARN] {note}")
+    fails = sum(f[0] == "FAIL" for f in found)
+    ignored = max((frame["skipped"] for _, frame in samples), default=0)
+    print(f"overlay_check: {len(tracks)} 段字、{len(times)} 個取樣點，FAIL {fails}，WARN {len(found) - fails + len(set(notes))}"
+          + (f"；標成不量的字 {ignored} 處" if ignored else "")
+          + (f"；沒檢查：{'、'.join(skipped_checks)}" if skipped_checks else ""))
+    print("[NOTE] 沒有 FAIL 不等於過關：疊好之後每 0.5 秒抽一格，看字的位置、有沒有壓到臉、讀不讀得到")
+    if args.json:
+        record = json.dumps({
+            "zone": args.zone, "samples": len(times), "texts": len(tracks), "fail": fails, "not_checked": skipped_checks,
+            "findings": [dict(zip(("level", "check", "start", "end", "detail"), f)) for f in found],
+            "notes": list(dict.fromkeys(notes)),
+        }, ensure_ascii=False, indent=2) + "\n"
+        try:
+            args.json.parent.mkdir(parents=True, exist_ok=True)
+            args.json.write_text(record, encoding="utf-8")
+        except OSError as error:
+            raise Stop(f"量完了，但 --json 寫不進去：{args.json}（{error.strerror}）")
+    return 1 if fails else 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("page", nargs="?", help="疊層頁 HTML（可帶 ?query），要有 draw(t)")
+    parser.add_argument("--duration", type=float, help="疊層總長（秒）；給了 --base 可省略")
+    parser.add_argument("--base", type=Path, help="要疊上去的底片（剪好、裁好的那支）；給了才量對比")
+    parser.add_argument("--width", type=int, default=1080)
+    parser.add_argument("--height", type=int, default=1920)
+    parser.add_argument("--zone", default="all",
+                        help="安全區：all（三平台交集，預設）、reels（只發 Reels，或 Reels 加 Shorts）、shorts、tiktok、"
+                             "off（不發佈版，只擋被畫面切掉的字），或「左,上,右,下」像素")
+    parser.add_argument("--min-font", type=float, default=FLOOR_FONT, help="建議的最小字級，以短邊 1080 計（預設 28）；小到三分之二以下才擋")
+    parser.add_argument("--face-json", type=Path, help="hyperframes measure face <底片> 的 JSON 輸出")
+    parser.add_argument("--keep-clear", action="append", default=[], metavar="X,Y,W,H[@起-訖]",
+                        help="不能被蓋住的範圍（臉或主體），像素或 0–1 的比例，可重複")
+    parser.add_argument("--ignore", metavar="CSS", help="不量的裝飾字（角落標誌之類）")
+    parser.add_argument("--range", metavar="起-訖", help="只量這段時間（秒），改完重看時用；交片前要量整支")
+    parser.add_argument("--step", type=float, default=0.1, help="取樣間隔秒數（預設 0.1）")
+    parser.add_argument("--json", type=Path, help="另外把結果寫成 JSON")
+    parser.add_argument("--hf-check", type=Path, metavar="CHECK_JSON",
+                        help="改讀 HyperFrames check --json（不加 --safe-zone）的輸出，照 --zone 只看安全區")
+    args = parser.parse_args()
+    if bool(args.page) == bool(args.hf_check):
+        parser.error("給疊層頁，或用 --hf-check 給 check.json，擇一")
+    if not 0 < args.step < math.inf or args.width <= 0 or args.height <= 0:
+        parser.error("--step、--width、--height 必須大於 0")
+    try:
+        return read_hf_check(args.hf_check, args.zone) if args.hf_check else inspect(args)
+    except Stop as error:
+        print(f"[STOP] {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SCRIPTS_OVERLAY_CHECK_PY_227F16CB70
 
 # video-creation-automation/scripts/pexels_media.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/scripts/pexels_media.py")"
@@ -4008,6 +5911,7 @@ FAKE_EPOCH = 1_767_225_600  # 2026-01-01T00:00:00Z
 # 每一格呼叫一次。載入時就有的動畫第一次被看到是在 t=0，等於直接設 currentTime=t；
 # 之後才出現的動畫（例如計時器加 class 觸發）從被看到的那一格起算，避免一出現就跳到中段。
 # 頁面自己暫停的動畫（playState 為 paused）不接管，留給頁面自己控制，等它開始播放才接手。
+# SVG 的 <animate> 這類不在 getAnimations() 裡，照同樣的規則另外對時。overlay_check.py 也用這一份。
 SYNC_ANIMATIONS_JS = """
 (t) => {
   const state = window.__recordHtmlState || (window.__recordHtmlState = new WeakMap());
@@ -4021,6 +5925,14 @@ SYNC_ANIMATIONS_JS = """
     }
     a.pause();
     a.currentTime = Math.max(0, (t - s.base) * (a.playbackRate || 1));
+    count += 1;
+  }
+  for (const svg of document.querySelectorAll('svg')) {
+    // Chromium 裡巢狀的 svg 也有自己的時鐘，所以每一個都要對
+    if (!svg.querySelector('animate, animateTransform, animateMotion, set')) continue;
+    if (!state.has(svg)) { if (svg.animationsPaused()) continue; state.set(svg, t); }
+    svg.pauseAnimations();
+    svg.setCurrentTime(Math.max(0, t - state.get(svg)) / 1000);
     count += 1;
   }
   return count;
@@ -4075,7 +5987,8 @@ def capture_frames(url: str, args: argparse.Namespace, frames_dir: Path) -> int:
             )
             page = context.new_page()
             # 載入前裝好假時鐘並停住：頁面的計時器與 rAF 只會在 run_for 時前進。
-            page.clock.install(time=FAKE_EPOCH)
+            # 只用 pause_at，不先 install：install 之後時鐘照真實時間走，到停住為止花了幾毫秒，頁面的
+            # performance.now() 就從幾開始，機器一忙，rAF 的次數就差一次，兩次錄出來不一樣（2026-12-23 查到）。
             page.clock.pause_at(FAKE_EPOCH)
             page.goto(url, wait_until="load", timeout=args.timeout * 1000)
             page.evaluate("document.fonts.ready.then(() => true)")
@@ -4234,6 +6147,905 @@ if __name__ == "__main__":
     main()
 AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_SCRIPTS_VALIDATE_TOOL_EVALUATION_PY_4DEA47693E
 
+# video-creation-automation/tests/test_clip_inventory.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_clip_inventory.py")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_clip_inventory.py" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_CLIP_INVENTORY_PY_F615E270E8'
+"""clip_inventory.py：盤點、填表檢查、不動素材。
+
+在技能資料夾執行：python3 -m unittest discover -s tests（沒有 ffmpeg 時整組跳過）
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "clip_inventory.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SCRIPT.parent))
+import clip_inventory  # noqa: E402
+FF = ["ffmpeg", "-v", "error", "-y"]
+X264 = ["-preset", "ultrafast", "-c:v", "libx264", "-pix_fmt", "yuv420p"]
+
+
+def run(*args) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
+
+
+def shot(target: Path, *source, crop: str | None = None, extra=()) -> None:
+    subprocess.run([*FF, *source, *(["-vf", crop] if crop else []), *X264, *extra, str(target)], check=True)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "沒有 ffmpeg／ffprobe")
+class ClipInventory(unittest.TestCase):
+    """四支小片：手震、平順搖鏡、偏暗、直拍帶聲音；另有一支壞檔和一個隱藏檔。"""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory()
+        root = Path(cls.temp.name)
+        cls.src, cls.out = root / "素材", root / "草稿" / "clips"
+        (cls.src / "第二天").mkdir(parents=True)
+        board = root / "board.png"
+        subprocess.run([*FF, "-f", "lavfi", "-i", "testsrc2=s=900x620:r=30", "-frames:v", "1", str(board)], check=True)
+        still = ("-loop", "1", "-t", "2.4", "-r", "30", "-i", str(board))
+        shot(cls.src / "手震|一.mp4", *still, crop="crop=480:320:'200+9*sin(2*PI*t*3.7)':'140+9*sin(2*PI*t*4.6+1)'")
+        shot(cls.src / "搖鏡.mp4", *still, crop="crop=480:320:'60+100*t':140")
+        shot(cls.src / "第二天" / "暗.mp4", "-f", "lavfi", "-i", "color=c=0x040404:s=320x240:r=60:d=1.2")
+        plain = root / "plain.mp4"  # 前半有聲、後半安靜
+        shot(plain, "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=2", "-f", "lavfi",
+             "-i", "aevalsrc='if(lt(t,1),0.4*sin(2*PI*300*t),0)':s=44100:d=2:c=stereo", extra=("-c:a", "aac"))
+        subprocess.run([*FF, "-display_rotation", "90", "-i", str(plain), "-c", "copy",
+                        "-metadata", "creation_time=2026-05-01T02:03:04Z", str(cls.src / "直拍.mov")], check=True)
+        (cls.src / "壞掉.mp4").write_text("not a video", encoding="utf-8")
+        (cls.src / "._影子.mp4").write_text("x", encoding="utf-8")
+        for name in ("老相機.MPG", "第二天/錄影機.ts", "._老相機.mpg"):
+            (cls.src / name).write_text("x", encoding="utf-8")
+        cls.before = cls.snapshot()
+        cls.first = run(cls.src, "--out", cls.out)
+        cls.data = json.loads((cls.out / "clips.json").read_text(encoding="utf-8")) if cls.first.returncode == 0 else {}
+        cls.clips = {c["file"]: c for c in cls.data.get("clips", [])}
+        cls.blank = (cls.out / "clips.md").read_text(encoding="utf-8") if cls.clips else ""
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temp.cleanup()
+
+    @classmethod
+    def snapshot(cls):
+        return sorted((p.relative_to(cls.src).as_posix(), p.stat().st_size, p.stat().st_mtime_ns)
+                      for p in cls.src.rglob("*"))
+
+    def fill(self, **changes) -> Path:
+        """把空白清單填好；changes 用檔名改某一列的欄位，值是（描述, 有人講話, 去留）。"""
+        rows = {"手震|一.mp4": ("小孩在沙灘上追浪花", "", "要用"), "搖鏡.mp4": ("從碼頭一路拍到燈塔", "", "開場"),
+                "第二天/暗.mp4": ("晚上營火旁看不清楚臉", "", "不用"), "直拍.mov": ("爸爸對鏡頭介紹午餐", "有", "備用")}
+        rows.update(changes)
+        lines = []
+        for line in self.blank.splitlines():
+            for name, (text, speech, keep) in rows.items():
+                if line.startswith("| 0") and f"| {name.replace('|', chr(92) + '|')} |" in line:
+                    cells = line.split(" | ")
+                    cells[-4], cells[-1] = text, keep + " |"
+                    cells[-3] = speech or cells[-3]
+                    line = " | ".join(cells)
+            lines.append(line)
+        target = Path(tempfile.mkdtemp(dir=self.temp.name)) / "clips.md"
+        target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        shutil.copy(self.out / "clips.json", target.with_name("clips.json"))
+        return target
+
+    def test_measures_every_clip_and_leaves_the_material_alone(self) -> None:
+        self.assertEqual(self.first.returncode, 0, self.first.stderr)
+        self.assertEqual(set(self.clips), {"手震|一.mp4", "搖鏡.mp4", "第二天/暗.mp4", "直拍.mov"})
+        self.assertEqual([c["id"] for c in self.data["clips"]], [1, 2, 3, 4])  # 壞檔不占號碼
+        self.assertIn("壞掉.mp4", self.first.stdout)
+        self.assertNotIn("影子", self.blank)
+        self.assertTrue((self.out / "sheet-1.jpg").is_file())
+        self.assertEqual(self.snapshot(), self.before)
+
+    def test_rotation_sound_brightness_and_time(self) -> None:
+        upright = self.clips["直拍.mov"]
+        self.assertEqual((upright["width"], upright["height"]), (180, 320))
+        self.assertAlmostEqual(upright["sounding"], 0.5, delta=0.1)
+        self.assertTrue(upright["shot_at"].startswith("2026-05-0"), upright["shot_at"])
+        self.assertIsNone(self.clips["搖鏡.mp4"]["sounding"])
+        self.assertIn("偏暗", next(line for line in self.blank.splitlines() if "暗.mp4" in line))
+
+    def test_a_smooth_pan_is_not_called_shaky(self) -> None:
+        if self.clips["手震|一.mp4"]["shake"] is None:
+            self.skipTest("這台的 ffmpeg 沒有 vidstabdetect")
+        self.assertGreater(self.clips["手震|一.mp4"]["shake"], 2.0)
+        self.assertLess(self.clips["搖鏡.mp4"]["shake"], 0.8)
+
+    def test_output_inside_the_material_folder_is_refused(self) -> None:
+        result = run(self.src, "--out", self.src / "clips")
+        self.assertEqual(result.returncode, 2)
+        self.assertFalse((self.src / "clips").exists())
+
+    def test_blank_list_fails_and_filled_list_passes(self) -> None:
+        self.assertEqual(run("--check", self.out / "clips.md").returncode, 1)
+        result = run("--check", self.fill())
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("要轉錄的：沒有", result.stdout)  # 有人講話的那支沒選上
+        self.assertIn("30 fps", result.stdout)
+        self.assertRegex(result.stdout, r"\[WARN\] 有 1 支讀不出畫面、不在清單裡：壞掉\.mp4")
+
+    def test_formats_it_does_not_take_are_named(self) -> None:
+        for text in (self.first.stdout, self.blank):
+            self.assertRegex(text, r"沒有盤點")
+            self.assertIn("老相機.MPG", text)
+            self.assertIn("第二天/錄影機.ts", text)
+            self.assertNotIn("._老相機", text)
+        only = Path(tempfile.mkdtemp(dir=self.temp.name))
+        (only / "a.wmv").write_text("x", encoding="utf-8")
+        result = run(only, "--out", Path(self.temp.name) / "空的")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("a.wmv", result.stderr)
+
+    def test_wrong_or_missing_answers_fail(self) -> None:
+        cases = {"描述沒填": ("", "有", "要用"), "描述是佔位字": ("待填", "有", "要用"), "描述太短": ("海", "有", "要用"),
+                 "描述是符號": ("------", "有", "要用"),
+                 "去留填錯": ("爸爸介紹午餐", "有", "精選"), "去留沒填": ("爸爸介紹午餐", "有", ""),
+                 "講話填錯": ("爸爸介紹午餐", "好像有", "要用"), "兩支開場": ("爸爸介紹午餐", "有", "開場")}
+        for name, row in cases.items():
+            with self.subTest(name):
+                self.assertEqual(run("--check", self.fill(**{"直拍.mov": row})).returncode, 1)
+        silent = self.fill(**{"搖鏡.mp4": ("從碼頭一路拍到燈塔", "有", "開場")})
+        self.assertIn("沒有音軌", run("--check", silent).stdout)
+
+    def test_missing_row_and_new_footage_fail(self) -> None:
+        target = self.fill()
+        lines = [ln for ln in target.read_text(encoding="utf-8").splitlines() if "搖鏡" not in ln]
+        target.write_text("\n".join(lines), encoding="utf-8")
+        self.assertIn("少了這一列", run("--check", target).stdout)
+        extra = self.src / "後來拍的.mp4"
+        shutil.copy(self.src / "第二天" / "暗.mp4", extra)
+        try:
+            result = run("--check", self.fill())
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("後來拍的.mp4", result.stdout)
+        finally:
+            extra.unlink()
+
+    def test_refresh_keeps_what_was_filled_and_never_overwrites_silently(self) -> None:
+        target = self.fill()
+        self.assertEqual(run(self.src, "--out", target.parent).returncode, 2)
+        self.assertIn("爸爸對鏡頭介紹午餐", target.read_text(encoding="utf-8"))
+        self.assertFalse((target.parent / "_prev").exists())
+        old = target.read_bytes(), target.with_name("clips.json").read_bytes()
+        self.assertEqual(run(self.src, "--out", target.parent, "--refresh").returncode, 0)
+        self.assertEqual(run("--check", target).returncode, 0)
+        kept = list((target.parent / "_prev").iterdir())
+        self.assertEqual([((k / "clips.md").read_bytes(), (k / "clips.json").read_bytes()) for k in kept], [old])
+        run(self.src, "--out", target.parent, "--refresh")  # 再跑一次，前一份備份不能被蓋掉
+        self.assertEqual(len(list((target.parent / "_prev").iterdir())), 2)
+        self.assertEqual((kept[0] / "clips.md").read_bytes(), old[0])
+
+
+class KeepPrevious(unittest.TestCase):
+    def test_backups_made_in_the_same_second_do_not_replace_each_other(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp)
+            self.assertIsNone(clip_inventory.keep_previous(out))  # 第一次盤點沒有舊清單
+            shelves = []
+            for text in ("第一版", "第二版", "第三版"):
+                (out / "clips.md").write_text(text, encoding="utf-8")
+                shelves.append(clip_inventory.keep_previous(out))
+            self.assertEqual([(s / "clips.md").read_text(encoding="utf-8") for s in shelves], ["第一版", "第二版", "第三版"])
+
+
+NARROW = "Screen Recording 2026-05-01 at 3.04.05\u202fPM.mov"  # macOS 英文介面的螢幕錄影檔名，AM／PM 前面是窄空格
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "沒有 ffmpeg／ffprobe")
+class AwkwardMaterial(unittest.TestCase):
+    """難纏的檔名、很短或幀率很低的片、沒傳完的檔、捷徑資料夾。"""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.root = Path(cls.temp.name)
+        cls.src, cls.out = cls.root / "Src", cls.root / "100%d 草稿" / "clips"
+        cls.src.mkdir()
+        one = cls.src / NARROW
+        shot(one, "-f", "lavfi", "-i", "testsrc2=s=160x90:r=30:d=0.6")
+        for name in ("兩個  空格.mp4", "兩個 空格.mp4", " 開頭空格.mp4"):
+            shutil.copy(one, cls.src / name)
+        shot(cls.src / "一格.mp4", "-f", "lavfi", "-i", "testsrc2=s=160x90:r=30:d=0.03")
+        shot(cls.src / "縮時.mp4", "-f", "lavfi", "-i", "testsrc2=s=160x90:r=1:d=4")
+        whole = cls.root / "whole.mp4"
+        shot(whole, "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=4", extra=("-movflags", "+faststart"))
+        (cls.src / "沒傳完.mp4").write_bytes(whole.read_bytes()[:whole.stat().st_size * 6 // 10])
+        (cls.root / "別處").mkdir()
+        (cls.src / "捷徑").symlink_to(cls.root / "別處")
+        cls.first = run(cls.src, "--out", cls.out)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temp.cleanup()
+
+    def filled(self, text: str = "小孩在沙灘上追浪花", keep: str = "要用") -> Path:
+        target = Path(tempfile.mkdtemp(dir=self.root)) / "clips.md"
+        lines = []
+        for line in (self.out / "clips.md").read_text(encoding="utf-8").splitlines():
+            if line.startswith("| 0"):
+                cells = line.split(" | ")
+                cells[-4], cells[-1] = text + cells[0].strip("| "), keep + " |"
+                line = " | ".join(cells)
+            lines.append(line)
+        target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        shutil.copy(self.out / "clips.json", target.with_name("clips.json"))
+        return target
+
+    def test_very_short_and_very_slow_clips_are_listed_and_a_cut_off_file_is_not(self) -> None:
+        self.assertEqual(self.first.returncode, 0, self.first.stderr)
+        data = json.loads((self.out / "clips.json").read_text(encoding="utf-8"))
+        listed = {c["file"] for c in data["clips"]}
+        self.assertLessEqual({"一格.mp4", "縮時.mp4"}, listed)
+        self.assertEqual([c["file"] for c in data["unreadable"]], ["沒傳完.mp4"])
+        self.assertRegex(self.first.stdout, r"捷徑沒有跟進去.*捷徑")
+        self.assertTrue((self.out / "sheet-1.jpg").is_file())  # 資料夾名有 %
+
+    def test_file_names_a_table_cannot_hold_still_match_and_survive_a_refresh(self) -> None:
+        target = self.filled()
+        checked = run("--check", target)
+        self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+        for drop_record in (False, True):
+            with self.subTest(drop_record=drop_record):
+                if drop_record:
+                    target.with_name("clips.json").unlink()
+                before = [ln for ln in target.read_text(encoding="utf-8").splitlines() if ln.startswith("| 0")]
+                again = run(self.src, "--out", target.parent, "--refresh")
+                self.assertNotIn("這次找不到", again.stdout)
+                after = [ln for ln in target.read_text(encoding="utf-8").splitlines() if ln.startswith("| 0")]
+                if drop_record:  # 沒有紀錄時，收成一樣的那兩支分不出來，其他的要留著
+                    before, after = ([ln for ln in lines if "兩個 空格" not in ln] for lines in (before, after))
+                self.assertEqual(after, before)
+
+    def test_a_chosen_clip_that_disappeared_fails(self) -> None:
+        target, clip = self.filled(), self.src / "縮時.mp4"
+        clip.rename(self.root / "縮時.mp4")
+        try:
+            result = run("--check", target)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("縮時.mp4：選了這支，但素材資料夾裡找不到", result.stdout)
+        finally:
+            (self.root / "縮時.mp4").rename(clip)
+
+    def test_a_placeholder_in_brackets_is_still_unfilled(self) -> None:
+        target = self.filled()
+        target.write_text(target.read_text(encoding="utf-8").replace("小孩在沙灘上追浪花01", "（待填）"), encoding="utf-8")
+        self.assertIn("畫面描述還沒填", run("--check", target).stdout)
+
+    def test_the_material_folder_spelled_in_another_case_is_still_refused(self) -> None:
+        other = self.root / "SRC"
+        if not other.exists():
+            self.skipTest("這個磁碟分大小寫")
+        self.assertEqual(run(self.src, "--out", other / "clips").returncode, 2)
+        self.assertFalse((self.src / "clips").exists())
+
+    def test_what_cannot_be_read_stops_with_two(self) -> None:
+        target = self.filled()
+        target.with_name("clips.json").write_text("{", encoding="utf-8")
+        self.assertEqual(run("--check", target).returncode, 2)
+        blocker = self.root / "是檔案"
+        blocker.write_text("x", encoding="utf-8")
+        self.assertEqual(run(self.src, "--out", blocker).returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_CLIP_INVENTORY_PY_F615E270E8
+
+# video-creation-automation/tests/test_overlay_check.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_overlay_check.py")"
+cat > "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_overlay_check.py" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_OVERLAY_CHECK_PY_5BF215A470'
+"""overlay_check.py：正常的疊層不被擋、每一種毛病各自會被擋。
+
+在技能資料夾執行：python-tools-python -m unittest discover -s tests
+沒有 playwright 或 Playwright 的無頭 Chromium 時，要開瀏覽器的部分跳過。
+"""
+
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SKILL = Path(__file__).resolve().parents[1]
+SCRIPT = SKILL / "scripts" / "overlay_check.py"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SKILL / "scripts"))
+import overlay_check  # noqa: E402
+
+HEAD = """<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;background:transparent;font-family:"PingFang TC","Noto Sans TC",sans-serif;font-weight:900;color:#fff}
+#stage>*{position:absolute;white-space:nowrap}
+.pill{left:450px;top:1128px;height:110px;padding:0 44px;border-radius:26px;background:rgba(4,22,36,.82);
+ transform:translateX(-50%) skewX(-6deg);font-size:66px;line-height:110px}
+.shadow{text-shadow:0 3px 14px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.9)}
+.plate{left:0;top:0;width:1080px;height:1920px;background:#11213D}
+</style></head><body><div id="stage"></div><script>
+const stage=document.getElementById('stage');
+const el=(css,text,cls='',attr='')=>`<div class="${cls}" ${attr} style="${css}">${text}</div>`;
+"""
+TAIL = "\ndraw(0);</script></body></html>"
+
+# 每格都重建 DOM：標誌、開頭的封面字、換句的字幕、一詞一詞出現、滑進來的橫條、數字跳動、雙層發光字、淺牆上的陰影字
+GOOD = """
+const caps=[[.3,1.1,'每天多出的'],[1.1,1.9,'半小時'],[1.9,2.7,'來自這一步']];
+function draw(t){
+  let h=el('left:940px;top:60px;font-size:24px','LOGO','','data-layout-ignore');
+  if(t<.3) h+=el('left:200px;top:500px;font-size:110px','為什麼對不起來','shadow');
+  const c=caps.find(c=>t>=c[0]&&t<c[1]); if(c) h+=el('',c[2],'pill');
+  if(t>=2.7&&t<4) h+=el('left:200px;top:1140px;font-size:66px;line-height:84px',
+    ['先寫','問題','再找'].map((w,i)=>`<span style="opacity:${Math.min(1,Math.max(0,(t-2.7-i*.2)/.1+(i?0:1)))}">${w}</span>`).join(' '),'shadow');
+  if(t>=2.7&&t<4) h+=el('left:200px;top:620px;font-size:90px;color:#ffe14a','關鍵詞','shadow')+el('left:200px;top:620px;font-size:90px','關鍵詞','shadow');
+  if(t>=4&&t<5) h+=`<div style="left:0;top:900px;width:1080px;height:200px;background:rgba(0,0,0,.85)"></div>`
+    +el(`left:${140+Math.max(0,1-(t-4)/.2)*900}px;top:930px;font-size:120px;line-height:130px`,'滿版大字','shadow');
+  if(t>=5) h+=el('left:160px;top:300px;width:660px;height:420px;background:#F3EEE3;color:#1b2430;border-radius:24px',
+    `<h2 style="margin:40px;font-size:56px">三個步驟</h2><p style="margin:40px;font-size:40px">用時 ${Math.round((t-5)*10)} 秒</p>`);
+  stage.innerHTML=h;
+}"""
+
+
+def always(html: str) -> str:
+    return f"function draw(t){{ stage.innerHTML={html}; }}"
+
+
+def static(body: str, css: str = "") -> str:
+    """畫面寫死在 HTML 裡的頁面（draw 什麼都不做），#stage 的樣式自己給。"""
+    return HEAD.split("</style>")[0] + css + f'</style></head><body><div id="stage">{body}</div><script>function draw(t){{}}</script></body></html>'
+
+
+FULL = "left:0;top:0;width:1080px;height:1920px"
+STAGE = "#stage{position:relative;width:1080px;height:1920px;overflow:hidden}"
+LOW = '<div class="shadow" style="left:200px;top:1400px;font-size:60px">太低的字</div>'
+LOW_JS = "el('left:200px;top:1400px;font-size:60px','太低的字','shadow')"
+BAR = "el('left:0;top:560px;width:1080px;height:200px;background:rgba(0,0,0,.85);text-align:center;font-size:120px','橫條')"
+STROKE = "el('left:200px;top:560px;font-size:80px;%s','白字黑邊')"
+OK_CAPTION = "el('','字幕在帶內','pill')"
+TICKER = ("const raf=window.requestAnimationFrame,from=performance.now();let clock=0;const paint=(t)=>{stage.innerHTML=el(`left:200px;top:${%s}px;font-size:60px`,t<1?'前半句':'後半句','shadow')};"
+          "function draw(t){ clock=t; paint(clock); }(function tick(){ clock=(performance.now()-from)/1000; paint(clock); raf(tick); })();")
+RELAY = ("function draw(t){ stage.innerHTML=el(`left:200px;top:${%s}px;font-size:60px`,t<1?'前半句':'後半句','shadow'); }"
+         "const wire=new MessageChannel();wire.port1.onmessage=()=>{draw(0);wire.port2.postMessage(0)};wire.port2.postMessage(0);")
+PAGES = {
+    "good": GOOD,
+    "rail": always("el('left:700px;top:1000px;font-size:60px','右側按鈕','shadow')"),   # 右緣 940
+    "narrow": always("el('left:620px;top:1000px;font-size:60px','右側按鈕','shadow')"),  # 右緣 860，只有 TikTok 的按鈕欄擋到
+    "edge": always("el('left:55px;top:700px;font-size:60px','左邊界','shadow')"),   # 48 和 65 之間：CLI 的 Shorts 範圍會放過
+    "low": always("el('left:200px;top:1300px;font-size:60px','太低的字幕','shadow')"),
+    "pill": always("el('top:1145px','底框超出去','pill')"),                              # 字在裡面，底框下緣 1255
+    "overlap": always("el('left:200px;top:400px;font-size:80px','第一段字','shadow')"
+                      "+el('left:260px;top:430px;font-size:80px','第二段話','shadow')"),
+    "tiny": always("el('left:200px;top:700px;font-size:40px;transform:scale(.4);transform-origin:0 0','縮成十六像素','shadow')"),
+    "pager": always("el('left:200px;top:700px;font-size:26px','01 / 03','shadow')"),
+    # 三個項目先淡著，講到才亮起
+    "chips": "function draw(t){ stage.innerHTML='<div class=\"\" style=\"left:160px;top:300px;width:660px;height:300px;background:#F6F3EE\"></div>'"
+             "+[0,1,2].map(i=>el(`left:200px;top:${340+i*80}px;font-size:40px;color:${t>=1+i*.9?'#8a2433':'#c8c4be'}`,'第'+'一二三'[i]+'個項目')).join(''); }",
+    "flash": f"function draw(t){{ stage.innerHTML={OK_CAPTION}+(t>=.5&&t<.7?el('left:140px;top:500px;font-size:50px','一閃而過讀不完的長句子','shadow'):''); }}",
+    "pale": always("el('left:200px;top:560px;font-size:70px','白字白牆')"),
+    "shadow": always("el('left:200px;top:560px;font-size:70px','白字白牆','shadow')"),
+    "banner": always("el('left:0;top:560px;width:1080px;height:200px;background:rgba(0,0,0,.85);text-align:center;font-size:120px','橫條')"),
+    "plate": always("el('left:300px;top:1500px;font-size:60px','被蓋住的字','shadow')+'<div class=\"plate\"></div>'"
+                    "+el('left:200px;top:560px;font-size:70px','圖卡上的字')"),
+    # 透明的特效畫布、去背圖疊在上面：擋不住底下的字，也擋不住底片裡的臉
+    "canvas_top": always(LOW_JS + f"+'<canvas width=1080 height=1920 style=\"{FULL}\"></canvas>'"),
+    "png_face": always(f"'<img src=\"clear.png\" style=\"{FULL}\">'+" + BAR),
+    # 不透明的整面照片（上面還有一層漸層）、整面 SVG：後面的字和臉都看不到
+    "photo_plate": always(LOW_JS + f"+'<div style=\"{FULL};background:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.5)),url(solid.png)\"></div>'"
+                          "+el('left:200px;top:560px;font-size:70px','圖卡上的字')"),
+    "svg_plate": always(LOW_JS + f"+'<svg style=\"{FULL}\" width=1080 height=1920><rect width=1080 height=1920 fill=\"#11213D\"/>"
+                        "<text x=200 y=700 font-size=60 fill=\"#fff\">圖卡上的字</text></svg>'"),
+    "sibling_bar": always("'<div style=\"left:0;top:560px;width:1080px;height:200px;background:rgba(0,0,0,.85)\"></div>'+el('left:480px;top:590px;font-size:60px','橫條','shadow')"),
+    "sibling_pill": always("'<div style=\"left:180px;top:1150px;width:560px;height:110px;background:rgba(4,22,36,.82)\"></div>'+el('left:220px;top:1155px;font-size:66px;line-height:84px','底框另外畫')"),
+    "steps": always("['第 1 步','第 2 步'].map(w=>el('left:200px;top:500px;font-size:80px',w,'shadow')).join('')"),   # 舊的沒拿掉
+    "upright": always("el('left:300px;top:400px;font-size:60px;writing-mode:vertical-rl','直排的八個字在這')+el('left:200px;top:410px;font-size:60px','橫排壓到直排','shadow')"),
+    "keyword": always("el('left:200px;top:560px;font-size:70px','白字<span style=\"color:#b00020\">關鍵詞</span>白字')"),   # 只有關鍵詞看得到
+    "neighbor": always("el('left:200px;top:560px;font-size:70px;line-height:70px','白字看不到')+el('left:200px;top:632px;font-size:70px;line-height:70px;color:#000','黑字很清楚')"),
+    # 一個詞一個詞輪流變黑，其他時候幾乎看不到
+    "karaoke": "const w=['先寫','問題','再找','答案'];function draw(t){ stage.innerHTML=el('left:160px;top:1100px;font-size:60px',"
+               "w.map((x,i)=>`<span style=\"color:${Math.floor(t/.5)===i?'#111':'#e8e6e2'}\">${x}</span>`).join('')); }",
+    "stroke": always(STROKE % "-webkit-text-stroke:4px #000;paint-order:stroke fill"),
+    "outline": always(STROKE % "-webkit-text-stroke:4px #000;color:transparent"),
+    "zoomed": always("el('left:80px;top:200px;font-size:16px;zoom:3','放大三倍','shadow')"),
+    "words": "const w=['每一','個詞','只停','三格'];function draw(t){ stage.innerHTML=el('left:300px;top:1400px;font-size:90px',w[Math.floor(t/.3+1e-6)]||'完','shadow'); }",
+    "roller": always("'<div style=\"left:200px;top:600px;height:100px;overflow:hidden;font-size:80px;line-height:100px\"><div style=\"transform:translateY(-300px)\">'"
+                     "+[0,1,2,3,4,5].map(i=>`<div>${i} 樓</div>`).join('')+'</div></div>'+el('left:200px;top:720px;font-size:60px','下面的說明','shadow')"),
+    "paper": "document.body.style.background='#000';" + always(OK_CAPTION),
+    # 整頁擷取的頁面會自己一直播：播放迴圈畫的是別的時間（這裡是出界的字），量測時要停住
+    "autoplay": "function draw(t){ stage.innerHTML=t>50?el('left:200px;top:1500px;font-size:60px','播放中的字','shadow'):" + OK_CAPTION + "; }"
+                "(function loop(){ draw(99); requestAnimationFrame(loop); })();setInterval(()=>draw(99),1);"
+                "document.fonts.ready.then(()=>setInterval(()=>draw(99),1));",
+    "waits_a_frame": "async function draw(t){ await new Promise((done)=>requestAnimationFrame(done)); stage.innerHTML=" + OK_CAPTION + "; }",
+    # 迷你版的 GSAP：先握住原版 rAF，照真實時間播，每一格呼叫 draw；draw 自己把時間軸撥到 t
+    "ticker_bad": TICKER % "t>=1&&t<1.6?1500:600", "ticker_good": TICKER % "600",
+    # draw 每次都叫醒播放迴圈（GSAP 就是這樣），第一下還沒動、之後才照真實時間畫：叫醒的迴圈不能接著跑下去
+    "ticker_woken": "const from=performance.now();let ticks=0;const paint=(t)=>{stage.innerHTML=el('left:200px;top:600px;font-size:60px',t<1?'前半句':'後半句','shadow')};"
+                    "function tick(){ if(ticks++) paint((performance.now()-from)/1e6); requestAnimationFrame(tick); }"
+                    "function draw(t){ paint(t); ticks=0; requestAnimationFrame(tick); }",
+    # MessageChannel 接力：接管不到，靠穩定性關卡擋
+    "relay_bad": RELAY % "t>=1&&t<1.6?1500:600", "relay_good": RELAY % "t<1?600:700",
+    # 另一條執行緒每 0.4 秒來改一次畫面；draw 不看 t、只看真實時間
+    "slow_relay": "function draw(t){ stage.innerHTML=el('left:200px;top:600px;font-size:60px',t<.05?'第一格':'後面的字','shadow'); }"
+                  "const far=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),400)'])));far.onmessage=()=>draw(0);",
+    "wall_clock": "const from=Date.now();function draw(t){ stage.innerHTML=el('left:200px;top:600px;font-size:60px',"
+                  "new Date()-from<1500?'前一秒的字':'後一秒的字','shadow'); }",
+    "late_data": "let cues=null;addEventListener('load',()=>setTimeout(()=>{setTimeout(()=>{cues=[[1,1.6]]},300)},150));"
+                 "function draw(t){ stage.innerHTML=" + OK_CAPTION + "+(cues&&cues.some(c=>t>=c[0]&&t<c[1])?" + LOW_JS + ":''); }",
+    "very_late_data": "setTimeout(()=>{},60000);" + always(OK_CAPTION),
+    "next_frame": "function draw(t){ requestAnimationFrame(()=>{ stage.innerHTML=t>=1&&t<1.6?" + LOW_JS + ":" + OK_CAPTION + "; }); }",
+    "timer_in_draw": "function draw(t){ stage.innerHTML=" + OK_CAPTION + "; if(t===1) setTimeout(()=>{stage.innerHTML=" + LOW_JS + "},400); }",
+    "nodraw": "stage.innerHTML='x';",
+    "notext": always("'<div style=\"width:20px;height:20px;background:red\"></div>'"),
+    "broken": "let n=0;function draw(t){ if(n++>3) throw new Error('壞了'); stage.innerHTML=" + OK_CAPTION + "; }",
+}
+RAW_PAGES = {
+    "bare_stage": static(LOW, "#stage{overflow:hidden}"),  # 沒寫 position 的外層裁不到絕對定位的字
+    "wiped": static(''.join(f'<div class="shadow" style="left:200px;top:500px;font-size:80px;{css}">{text}</div>'
+                            for text, css in (("第一個標題", ""), ("第二個標題", "clip-path:inset(0 100% 0 0)"))), STAGE),
+    "spilling": static('<div style="left:200px;top:1400px;width:100px"><p class="shadow" style="margin:0;font-size:60px">超出自己框的一行字</p></div>', STAGE),
+    "cut_off": static('<div class="shadow" style="left:800px;top:600px;font-size:90px">被右邊切掉的字</div>', STAGE),
+    "same_id": static(''.join(f'<div id="cap" class="shadow" style="left:200px;top:{top}px;font-size:80px">{text}</div>'
+                              for text, top in (("第一段字", 500), ("第二段話", 520))), STAGE),
+}
+# 瀏覽器自己照時間跑的動畫：壞的那種字停在 y 1400，好的停在 y 700，兩種都是 1 秒左右才出現
+MOTION = {
+    "fade": (".on{opacity:1!important}#m{opacity:0;transition:opacity .3s}", "function draw(t){m.classList.toggle('on',t>=1&&t<1.8)}"),
+    "slide": (".on{transform:none!important}#m{transform:translateX(-900px);transition:transform .3s}", "function draw(t){m.classList.toggle('on',t>=1&&t<1.8)}"),
+    "keyframes": ("@keyframes k{from{opacity:0}}#m{animation:k .3s 1s both}", "function draw(t){}"),
+    "at_the_start": ("@keyframes k{from,to{transform:translateY(0)}}#m{transform:translateY(-700px);animation:k .5s}", "function draw(t){}"),
+    "animate": ("", "m.animate([{opacity:0},{opacity:1}],{duration:300,delay:1000,fill:'both'});function draw(t){}"),
+}
+for motion, (css, script) in MOTION.items():
+    for kind, top in (("bad", 1400), ("good", 700)):
+        RAW_PAGES[f"{motion}_{kind}"] = static(f'<div id="m" class="shadow" style="left:200px;top:{top}px;font-size:60px">會動的字幕</div>'
+                                               '<div class="shadow" style="left:200px;top:400px;font-size:60px">一直在的標題</div>',
+                                               STAGE + css).replace("function draw(t){}", script)
+for kind, top in (("bad", 1400), ("good", 700)):
+    RAW_PAGES[f"smil_{kind}"] = static(f'<svg width="1080" height="1920" style="left:0;top:0"><text x="200" y="{top}" font-size="60" fill="#fff" opacity="0">'
+                                       '會動的字幕<set attributeName="opacity" to="1" begin="1s" dur="0.8s"/></text></svg>'
+                                       '<div class="shadow" style="left:200px;top:400px;font-size:60px">一直在的標題</div>', STAGE)
+# 名稱 → (頁面, 參數)；wall 是淺色牆、mid 是中灰底片，face 的臉框在 y 480–864
+RUNS = {
+    "good": ("good", ["--base", "mid.mp4", "--face-json", "top.json"]),
+    "good_wall": ("good", ["--base", "wall.mp4"]),
+    "rail": ("rail", []), "rail_shorts": ("rail", ["--zone", "shorts"]), "low": ("low", []), "pill": ("pill", []),
+    "narrow": ("narrow", []), "narrow_shorts": ("narrow", ["--zone", "shorts"]),
+    "edge_reels": ("edge", ["--zone", "reels"]), "edge_shorts": ("edge", ["--zone", "shorts"]), "rail_reels": ("rail", ["--zone", "reels"]),
+    "narrow_reels": ("narrow", ["--zone", "reels"]),
+    "low_private": ("low", ["--zone", "off"]),
+    "overlap": ("overlap", []), "tiny": ("tiny", []), "pager": ("pager", []), "chips": ("chips", ["--base", "dark.mp4"]), "flash": ("flash", []),
+    "pale": ("pale", ["--base", "wall.mp4"]), "pale_mid": ("pale", ["--base", "dark.mp4"]),
+    "shadow": ("shadow", ["--base", "wall.mp4"]),
+    "banner_face": ("banner", ["--face-json", "face.json"]), "banner_noface": ("banner", ["--face-json", "top.json"]),
+    "banner_wrongface": ("banner", ["--face-json", "huge.json"]),
+    "clear": ("banner", ["--keep-clear", "0.3,0.28,0.3,0.1"]),
+    "clear_later": ("banner", ["--keep-clear", "0.3,0.28,0.3,0.1@5-6"]),
+    "plate": ("plate", ["--base", "wall.mp4", "--face-json", "face.json"]),
+    "nodraw": ("nodraw", []), "notext": ("notext", []), "broken": ("broken", []),
+    "wide_base": ("pale", ["--base", "wide.mp4"]),
+    **{name: (name, []) for name in ("canvas_top", "sibling_pill", "steps", "upright", "zoomed", "words", "roller", "bare_stage",
+                                     "wiped", "spilling", "same_id")},
+    **{name: (name, ["--face-json", "face.json"]) for name in ("png_face", "sibling_bar")},
+    **{name: (name, ["--base", "wall.mp4"]) for name in ("keyword", "neighbor", "karaoke", "stroke", "outline")},
+    **{name: (name, ["--base", "wall.mp4", "--face-json", "face.json"]) for name in ("photo_plate", "svg_plate", "paper")},
+    **{name: (name, []) for name in RAW_PAGES if name.endswith(("_bad", "_good"))},
+    **{name: (name, []) for name in ("ticker_bad", "ticker_good", "ticker_woken", "relay_bad", "relay_good", "slow_relay", "wall_clock", "late_data", "very_late_data",
+                                     "next_frame", "timer_in_draw")},
+    "autoplay": ("autoplay", []), "waits_a_frame": ("waits_a_frame", []),
+    "cut_off": ("cut_off", ["--zone", "off"]),
+    "range_late": ("low", ["--range", "8-9"]), "range_short": ("low", ["--range", "0.5-0.8"]), "range_ok": ("low", ["--range", "0.5-1.1"]),
+    "clear_backwards": ("banner", ["--keep-clear", "0.3,0.28,0.3,0.1@6-5"]), "clear_typo": ("banner", ["--keep-clear", "0..3,0.28,0.3,0.1"]),
+    "ends_early": ("shadow", ["--base", "ends_early.mp4", "--duration", "6"]),
+    "half_gone": ("shadow", ["--base", "half_gone.mp4", "--duration", "6"]),
+    "json_blocked": ("good", ["--json", "mid.mp4/x.json"]),
+}
+
+
+def browser_ready() -> str | None:
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        return "缺少 ffmpeg／ffprobe"
+    try:
+        from playwright.sync_api import Error, sync_playwright
+        import numpy  # noqa: F401
+        import PIL  # noqa: F401
+    except ImportError as error:
+        return f"缺少套件（請用 python-tools-python 執行）：{error}"
+    try:
+        with sync_playwright() as playwright:
+            playwright.chromium.launch(headless=True).close()
+    except Error as error:
+        return f"Playwright 無頭 Chromium 無法啟動：{str(error).splitlines()[0]}"
+    return None
+
+
+SKIP_REASON = browser_ready()
+
+
+def face_json(path: Path, box) -> None:
+    path.write_text(json.dumps({"start": 0, "end": 6, "frames_sampled": 13, "frames_with_face": 13,
+                                "boxes": [{"t": i / 2, "box": box} for i in range(13)]}), encoding="utf-8")
+
+
+@unittest.skipIf(SKIP_REASON, SKIP_REASON or "")
+class OverlayPages(unittest.TestCase):
+    """每個測試開始前，把它用到的那幾次 RUNS 同時跑完；拆成幾份平行跑時不會每一份都整組重跑。"""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory()
+        root = Path(cls.temp.name)
+        for name, script in PAGES.items():
+            (root / f"{name}.html").write_text(HEAD + script + TAIL, encoding="utf-8")
+        for name, page in RAW_PAGES.items():
+            (root / f"{name}.html").write_text(page, encoding="utf-8")
+        for name, color in (("clear", "black@0"), ("solid", "0x205060")):
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color=c={color}:s=54x96,format=rgba",
+                            "-frames:v", "1", str(root / f"{name}.png")], check=True)
+        for name, color, size in (("mid", "0x5a6470", "270x480"), ("wall", "0xf4f2ee", "270x480"),
+                                  ("dark", "0x202830", "270x480"), ("wide", "0x202830", "480x270")):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={color}:s={size}:r=10:d=6",
+                            "-preset", "ultrafast", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(root / f"{name}.mp4")], check=True)
+        for name, seconds in (("ends_early", "5.7"), ("half_gone", "4")):  # 聲音都是 6 秒
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=0x5a6470:s=270x480:r=30:d={seconds}",
+                            "-f", "lavfi", "-i", "sine=d=6", "-preset", "ultrafast", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                            "-c:a", "aac", str(root / f"{name}.mp4")], check=True)
+        face_json(root / "face.json", [0.3, 0.25, 0.35, 0.2])
+        face_json(root / "top.json", [0.35, 0.02, 0.3, 0.12])
+        face_json(root / "huge.json", [0.1, 0.1, 0.8, 0.7])
+
+        cls.results: dict[str, subprocess.CompletedProcess] = {}
+
+    def setUp(self) -> None:
+        written = getattr(self, self._testMethodName).__code__.co_consts  # 測試裡寫到的名稱
+        words = {w for c in written for w in (c if isinstance(c, tuple) else (c,)) if isinstance(w, str)}
+        names = [name for name in RUNS if name in words and name not in self.results]
+        with ThreadPoolExecutor(6) as pool:
+            self.results.update(zip(names, pool.map(self.measure, names)))
+
+    def measure(self, name: str) -> subprocess.CompletedProcess:
+        page, extra = RUNS[name]
+        seconds = {"good": "6", "chips": "3.6", "karaoke": "2"}.get(page, "2" if page.endswith(("_bad", "_good", "_data", "_draw", "_frame", "_relay", "_clock", "_woken")) else "1.2")
+        return subprocess.run([sys.executable, str(SCRIPT), f"{page}.html", "--duration", seconds, *extra],
+                              capture_output=True, text=True, cwd=self.temp.name)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temp.cleanup()
+
+    def kinds(self, name: str) -> set[str]:
+        """這次執行裡 FAIL 的項目名稱。"""
+        return set(re.findall(r"^\[FAIL\] (\S+)", self.results[name].stdout, re.M))
+
+    def expect(self, name: str, *kinds: str) -> None:
+        result = self.results[name]
+        self.assertEqual((self.kinds(name), result.returncode), (set(kinds), 1 if kinds else 0), result.stdout + result.stderr)
+
+    def test_a_normal_overlay_passes_on_grey_and_on_a_pale_wall(self) -> None:
+        for name in ("good", "good_wall"):
+            with self.subTest(name):
+                self.expect(name)
+        self.assertIn("進出場途中", self.results["good"].stdout)  # 橫條滑進來只提醒
+        self.assertIn("[NOTE] 沒有 FAIL 不等於過關", self.results["good"].stdout)
+
+    def test_safe_zone(self) -> None:
+        for name in ("rail", "rail_shorts", "low", "pill", "narrow"):
+            with self.subTest(name):
+                self.expect(name, "安全區")
+        self.expect("narrow_shorts")
+        for name in ("edge_reels", "rail_reels"):  # Reels 左右兩邊都要擋得住
+            with self.subTest(name):
+                self.expect(name, "安全區")
+        self.expect("edge_shorts")
+        self.expect("narrow_reels")
+        self.expect("low_private")  # 不發佈版可以放在 68–70%
+
+    def test_overlap_size_and_hold(self) -> None:
+        self.expect("overlap", "重疊")
+        self.expect("tiny", "字級")
+        self.expect("pager")
+        self.expect("flash", "停留")
+
+    def test_contrast_against_the_footage(self) -> None:
+        self.expect("pale", "對比")
+        self.expect("pale_mid")
+        self.expect("shadow")
+        self.expect("chips")
+        self.assertIn("[WARN] 對比", self.results["chips"].stdout)
+
+    def test_footage_that_ends_just_before_its_sound_is_measured_on_the_frozen_frame(self) -> None:
+        self.expect("ends_early")
+        self.assertEqual(self.results["half_gone"].returncode, 2)
+
+    def test_face_and_keep_clear(self) -> None:
+        self.expect("banner_face", "遮臉")
+        self.expect("banner_noface")
+        self.expect("clear", "遮臉")
+        self.expect("clear_later")
+
+    def test_a_face_taller_than_half_the_frame_is_not_trusted(self) -> None:
+        self.expect("banner_wrongface")
+        self.assertIn("認錯", self.results["banner_wrongface"].stdout)
+        self.assertIn("沒檢查：對比（沒給 --base）、遮臉", self.results["banner_wrongface"].stdout)
+
+    def test_text_under_an_opaque_plate_and_the_face_behind_it_do_not_count(self) -> None:
+        self.expect("plate")
+
+    def test_a_see_through_layer_on_top_hides_nothing(self) -> None:
+        self.expect("canvas_top", "安全區")
+        self.expect("png_face", "遮臉")
+
+    def test_a_full_photo_or_svg_plate_hides_what_is_behind_it(self) -> None:
+        self.expect("photo_plate")
+        self.expect("svg_plate")
+
+    def test_a_backing_drawn_as_a_separate_element_counts(self) -> None:
+        self.expect("sibling_bar", "遮臉")
+        self.expect("sibling_pill", "安全區")
+
+    def test_overlap_of_two_numbers_and_of_vertical_text(self) -> None:
+        for name in ("steps", "upright", "same_id"):
+            with self.subTest(name):
+                self.expect(name, "重疊")
+
+    def test_only_what_is_really_clipped_is_left_out(self) -> None:
+        for name in ("bare_stage", "spilling", "cut_off"):
+            with self.subTest(name):
+                self.expect(name, "安全區")
+        for name in ("wiped", "roller"):
+            with self.subTest(name):
+                self.expect(name)
+
+    def test_contrast_is_judged_for_each_colour_and_each_text(self) -> None:
+        for name in ("keyword", "neighbor"):
+            with self.subTest(name):
+                self.expect(name, "對比")
+        self.expect("karaoke")
+        self.assertIn("[WARN] 對比", self.results["karaoke"].stdout)
+
+    def test_thin_outlines_and_hollow_text_are_readable(self) -> None:
+        self.expect("stroke")
+        self.expect("outline")
+
+    def test_css_zoom_counts_in_the_size(self) -> None:
+        self.expect("zoomed")
+
+    def test_one_word_captions_that_all_sit_outside_are_not_transitions(self) -> None:
+        self.expect("words", "安全區")
+
+    def test_a_range_or_argument_that_measures_nothing_is_not_a_pass(self) -> None:
+        self.expect("range_ok", "安全區")
+        for name in ("range_late", "range_short", "clear_backwards", "clear_typo", "paper", "json_blocked"):
+            with self.subTest(name):
+                self.assertEqual(self.results[name].returncode, 2, self.results[name].stdout + self.results[name].stderr)
+                self.assertIn("[STOP]", self.results[name].stderr)
+
+    def test_a_page_that_does_not_open_is_not_a_fail(self) -> None:
+        result = subprocess.run([sys.executable, str(SCRIPT), "file:///nope/nope.html", "--duration", "1"], text=True, capture_output=True)
+        self.assertEqual(result.returncode, 2, result.stderr)
+
+    def test_a_page_that_plays_by_itself_is_held_still(self) -> None:
+        self.expect("autoplay")
+        self.assertIn(" 1 段字", self.results["autoplay"].stdout)
+        self.expect("waits_a_frame")  # draw 自己等一格 rAF 的頁面不能因此卡住
+
+    def test_motion_the_browser_runs_by_itself_is_put_at_t(self) -> None:
+        self.expect("fade_bad", "安全區")
+        self.expect("slide_bad", "安全區")
+        self.expect("keyframes_bad", "安全區")
+        self.expect("animate_bad", "安全區")
+        self.expect("at_the_start_bad", "安全區")  # 開頭 0.5 秒就播完的動畫，等頁面載入時不能讓它先跑掉
+        self.expect("smil_bad", "安全區")
+        self.expect("ticker_bad", "安全區")
+        for name in ("fade_good", "slide_good", "keyframes_good", "animate_good", "smil_good", "ticker_good", "ticker_woken"):
+            with self.subTest(name):
+                self.expect(name)
+                self.assertIn(" 2 段字", self.results[name].stdout)  # 晚出現的那段也量到了
+
+    def test_what_cannot_be_held_still_stops_instead_of_passing(self) -> None:
+        for name in ("relay_bad", "relay_good", "slow_relay", "wall_clock", "next_frame", "timer_in_draw", "very_late_data"):
+            with self.subTest(name):
+                self.assertEqual(self.results[name].returncode, 2, self.results[name].stdout)
+                self.assertIn("draw(t)", self.results[name].stderr)
+        self.assertIn("這頁會自己播放，量不準", self.results["relay_bad"].stderr)
+        self.assertIn("延後到下一格", self.results["next_frame"].stderr)
+
+    def test_data_that_arrives_after_load_is_waited_for(self) -> None:
+        self.expect("late_data", "安全區")
+
+    def test_the_same_page_measured_six_times_at_once_says_the_same(self) -> None:
+        for name in ("ticker_good", "fade_bad", "relay_bad"):
+            with ThreadPoolExecutor(6) as pool:
+                runs = list(pool.map(self.measure, [name] * 6))
+            with self.subTest(name):
+                self.assertEqual(len({(r.returncode, r.stdout) for r in runs}), 1, [(r.returncode, r.stdout, r.stderr) for r in runs])
+
+    def test_says_what_was_not_checked(self) -> None:
+        self.assertIn("沒檢查：對比", self.results["rail"].stdout)
+        self.assertNotIn("沒檢查", self.results["good"].stdout)
+
+    def test_cannot_measure_is_not_a_pass(self) -> None:
+        for name in ("nodraw", "notext", "broken", "wide_base"):
+            with self.subTest(name):
+                self.assertEqual(self.results[name].returncode, 2, self.results[name].stdout)
+                self.assertIn("[STOP]", self.results[name].stderr)
+        self.assertIn("沒有 draw(t)", self.results["nodraw"].stderr)
+
+
+QUARTERS = [0.125, 0.375, 0.625, 0.875]  # --samples 給片長秒數×4 時的取樣點
+
+
+class WithoutBrowser(unittest.TestCase):
+    def hf(self, data, zone: str = "all", canvas=(1080, 1920), beside: bool = True) -> int:
+        """canvas 是專案畫布；beside 為假時 check.json 放別處，靠 JSON 記的存檔位置找回專案。"""
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp) / "film"
+            home.mkdir()
+            path = (home if beside else Path(temp)) / "check.json"
+            if canvas:
+                (home / "index.html").write_text('<!-- <div data-composition-id="x" data-width="1" data-height="9"> -->\n<div id="root" '
+                                                 f'data-composition-id="main"\n data-width="{canvas[0]}" data-height="{canvas[1]}">', encoding="utf-8")
+            if not beside:
+                data = {**data, "saved": {"report": str(home / ".hyperframes" / "artifacts" / "checks" / "1.json")}}
+            path.write_text(data if isinstance(data, str) else "npm notice\n" + json.dumps(data), encoding="utf-8")
+            done = subprocess.run([sys.executable, str(SCRIPT), "--hf-check", str(path), "--zone", zone], capture_output=True, text=True)
+            self.said = done.stdout
+            return done.returncode
+
+    def test_hf_check_looks_only_at_the_safe_zone(self) -> None:
+        other = {"code": "sweep_static", "severity": "warning"}
+        out = {"code": "outside_safe_zone", "severity": "warning", "text": "按鈕", "selector": "#rail", "times": [0.125, 0.375]}
+        layout = {"ok": True, "samples": QUARTERS, "truncated": False}
+        self.assertEqual(self.hf({"browserSkipped": False, "layout": {**layout, "findings": [other]}}), 0)
+        self.assertEqual(self.hf({"browserSkipped": False, "layout": {**layout, "findings": [other, out]}}), 1)
+
+    def test_hf_check_reads_one_report_for_the_platform_it_ships_to(self) -> None:
+        # 訊息照 CLI 0.10.52 實際印的寫法；四段字各超出不同平台
+        said = {"left": "TikTok (left edge), Instagram Reels (left edge)", "rail": "TikTok (right edge), YouTube Shorts (right edge)",
+                "tiktok_only": "TikTok (right edge)", "renamed": "Some New Label (right edge)"}
+        caught = {"left": {"all", "reels", "tiktok"}, "rail": {"all", "reels", "shorts", "tiktok"},
+                  "tiktok_only": {"all", "tiktok"}, "renamed": {"all", "reels", "shorts", "tiktok"}}
+        for name, words in said.items():
+            finding = {"code": "outside_safe_zone", "times": [0.125, 0.375], "message": f'<div> "字" is outside the safe area: {words}.'}
+            data = {"browserSkipped": False, "layout": {"samples": QUARTERS, "truncated": False, "findings": [finding]}}
+            for zone in ("all", "reels", "shorts", "tiktok"):
+                with self.subTest(name=name, zone=zone):
+                    self.assertEqual(self.hf(data, zone), 1 if zone in caught[name] else 0)
+
+    def test_hf_check_on_a_canvas_the_cli_does_not_measure_is_not_a_pass(self) -> None:
+        clean = {"browserSkipped": False, "layout": {"samples": QUARTERS, "truncated": False, "findings": []}}
+        for beside in (True, False):
+            with self.subTest(beside=beside):
+                self.assertEqual(self.hf(clean, "reels", (1080, 1920), beside), 0)
+                self.assertEqual(self.hf(clean, "all", (720, 1280), beside), 0)
+                self.assertEqual(self.hf(clean, "all", (1920, 1080), beside), 2)   # 橫式
+                self.assertEqual(self.hf(clean, "reels", (1080, 1350), beside), 2)  # 4:5
+                self.assertEqual(self.hf(clean, "all", None, beside), 2)            # 找不到專案
+                self.assertEqual(self.hf(clean, "off", (1920, 1080), beside), 0)
+        # 專案搬走了，check.json 旁邊剛好是另一個 9:16 的專案：不能拿那一份的尺寸來用
+        lost = {**clean, "saved": {"report": "/no/such/film/.hyperframes/artifacts/checks/1.json"}}
+        self.assertEqual(self.hf(lost, "all", (1080, 1920)), 2)
+
+    def test_hf_check_wants_two_samples_in_a_row_and_names_the_single_ones(self) -> None:
+        def report(*findings):
+            return {"browserSkipped": False, "layout": {"samples": QUARTERS, "truncated": False, "findings": list(findings)}}
+        for zone, base in (("off", {"code": "canvas_overflow", "overflow": {"left": 40}}),
+                           ("all", {"code": "outside_safe_zone", "message": "is outside the safe area: TikTok (bottom edge)."})):
+            with self.subTest(zone):
+                one = {**base, "text": "字幕", "selector": "#cap"}
+                self.assertEqual(self.hf(report({**one, "times": [0.375, 0.625]}), zone), 1)
+                self.assertEqual(self.hf(report({**one, "time": 0.375}, {**one, "time": 0.625, "text": "下一句"}), zone), 1)  # 同一個元素換了字
+                for times in ([0.375], [0.125, 0.625]):  # 進場、退場各碰到一格
+                    self.assertEqual(self.hf(report({**one, "times": times}), zone), 0)
+                    self.assertEqual(self.said.count("[WARN]"), len(times))
+                    self.assertIn(f"{times[-1]:g} 秒", self.said)
+        cut = {"code": "canvas_overflow", "text": "字", "selector": "#a", "times": [0.125, 0.375], "overflow": {"left": 1.5}}
+        self.assertEqual(self.hf(report(cut), "off"), 0)
+        low = {"code": "outside_safe_zone", "times": [0.125, 0.375], "message": "is outside the safe area: TikTok (bottom edge)."}
+        self.assertEqual(self.hf(report(low), "off"), 0)  # 不發佈的片字可以放低
+
+    def test_hf_check_older_than_the_page_is_not_a_pass(self) -> None:
+        clean = {"browserSkipped": False, "layout": {"ok": True, "samples": QUARTERS, "truncated": False, "findings": []}}
+        with tempfile.TemporaryDirectory() as temp:
+            home, copy = Path(temp) / "film", Path(temp) / "copied.json"
+            saved = home / ".hyperframes" / "artifacts" / "checks" / "1.json"
+            saved.parent.mkdir(parents=True)
+            (home / "compositions").mkdir()
+            page, scene = home / "index.html", home / "compositions" / "s1.html"
+            page.write_text('<div data-composition-id="main" data-width="1080" data-height="1920">', encoding="utf-8")
+            scene.write_text("<p>場景</p>", encoding="utf-8")
+            for f in (saved, copy):
+                f.write_text(json.dumps({**clean, "saved": {"report": str(saved)}}), encoding="utf-8")
+            for f, stamp in ((page, 1000), (scene, 1000), (saved, 2000), (copy, 9000)):
+                os.utime(f, (stamp, stamp))
+            read = lambda f: subprocess.run([sys.executable, str(SCRIPT), "--hf-check", str(f)], capture_output=True, text=True)  # noqa: E731
+            self.assertEqual(read(saved).returncode, 0)
+            self.assertEqual(read(copy).returncode, 0)
+            made = home / "renders" / "preview.html"  # 產出的檔不算改過頁面
+            made.parent.mkdir()
+            made.write_text("x", encoding="utf-8")
+            self.assertEqual(read(saved).returncode, 0)
+            style = home / "css" / "site.css"
+            style.parent.mkdir()
+            style.write_text("p{top:1700px}", encoding="utf-8")
+            os.utime(style, (1000, 1000))
+            self.assertEqual(read(saved).returncode, 0)
+            for late in (scene, style):
+                os.utime(late, (3000, 3000))
+                for f in (saved, copy):
+                    done = read(f)
+                    self.assertEqual(done.returncode, 2, done.stdout)
+                    self.assertIn(late.name, done.stderr)
+                os.utime(late, (1000, 1000))
+
+    def test_hf_check_that_never_measured_is_not_a_pass(self) -> None:
+        layout = {"ok": True, "samples": QUARTERS, "truncated": False, "findings": []}
+        self.assertEqual(self.hf({"browserSkipped": True, "layout": layout}), 2)
+        self.assertEqual(self.hf({"browserSkipped": False, "layout": {**layout, "samples": []}}), 2)
+        self.assertEqual(self.hf({"browserSkipped": False, "layout": {**layout, "truncated": True}}), 2)
+        self.assertEqual(self.hf("沒有 JSON"), 2)
+
+    def test_hf_check_that_sampled_too_far_apart_is_not_a_pass(self) -> None:
+        # check 預設整支 9 格：30 秒的片每 3.3 秒才看一次，中間那幾句字幕沒量到
+        out = {"code": "outside_safe_zone", "severity": "warning", "text": "按鈕", "selector": "#rail"}
+        sparse = {"samples": [5 / 3 + i * 10 / 3 for i in range(9)], "duration": 30, "truncated": False, "findings": []}
+        half = {**sparse, "samples": [0.25 + i / 2 for i in range(60)]}  # 秒數×2：0.7 秒的一句可能只碰到一格
+        dense = {**sparse, "samples": [0.125 + i / 4 for i in range(120)]}
+        self.assertEqual(self.hf({"browserSkipped": False, "layout": half}), 2)
+        self.assertEqual(self.hf({"browserSkipped": False, "layout": sparse}), 2)
+        self.assertEqual(self.hf({"browserSkipped": False, "layout": {**sparse, "findings": [{**out, "times": sparse["samples"][:2]}]}}), 1)
+        self.assertEqual(self.hf({"browserSkipped": False, "layout": dense}), 0)
+
+    def test_python_without_playwright_stops_with_the_right_command(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp) / "playwright.py").write_text("raise ImportError('x')", encoding="utf-8")
+            page = Path(temp) / "a.html"
+            page.write_text("<p>x</p>", encoding="utf-8")
+            result = subprocess.run([sys.executable, str(SCRIPT), str(page), "--duration", "1"], capture_output=True, text=True,
+                                    env={"PYTHONPATH": temp, "PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1"})
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("python-tools-python", result.stderr)
+
+    def test_safe_zone_numbers_match_the_subtitle_layout_script(self) -> None:
+        sibling = SKILL.parent / "video-processing-automation" / "scripts" / "subtitle_layout.py"
+        if not sibling.is_file():
+            self.skipTest("沒有同層的 video-processing-automation")
+        text = sibling.read_text(encoding="utf-8")
+        line = next(ln for ln in text.splitlines() if ln.startswith("SAFE_LEFT, SAFE_TOP, SAFE_RIGHT, SAFE_BOTTOM"))
+        left, _, top, _, right, _, bottom, _ = (int(n) for n in re.findall(r"\d+", line))
+        line = next(ln for ln in text.splitlines() if ln.startswith("SAFE_NARROW_FROM, SAFE_NARROW_RIGHT"))
+        below, _, narrow, _ = (int(n) for n in re.findall(r"\d+", line))
+        self.assertEqual(overlay_check.ZONES["all"], (left, top, right, bottom, below, narrow))
+
+    def test_the_reels_zone_keeps_both_sides(self) -> None:
+        reels, shorts = overlay_check.ZONES["reels"], overlay_check.ZONES["shorts"]
+        self.assertGreaterEqual(reels[0], 0.06 * 1080)          # CLI 的 Reels 範圍左右各留 6%
+        self.assertLessEqual(reels[2], min(0.94 * 1080, shorts[2]))   # 右緣照 Shorts 的按鈕欄
+        self.assertEqual(reels[1::2][:2], shorts[1::2][:2])
+
+    def test_short_moments_are_transitions(self) -> None:
+        runs = overlay_check.held_runs([(0.0, 5), (0.1, 6), (1.0, 7), (1.1, 7), (1.2, 7), (1.3, 9)], 0.1)
+        self.assertEqual([(r[2], r[3]) for r in runs], [(6, False), (9, True)])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_OVERLAY_CHECK_PY_5BF215A470
+
 # video-creation-automation/tests/test_record_html.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_record_html.py")"
 cat > "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_record_html.py" <<'AGENT_LAZYPACK_VIDEO_CREATION_AUTOMATION_TESTS_TEST_RECORD_HTML_PY_DE738027C2'
@@ -4381,6 +7193,43 @@ class RecordHtmlTest(unittest.TestCase):
         record(self.html, second)
         self.assertEqual(framemd5(self.video), framemd5(second), "兩次錄製的解碼畫面不一致")
 
+    def test_svg_animation_follows_frame_time(self) -> None:
+        # <animate> 不在 getAnimations() 裡，沒對時就照真實時間跑：1 秒從 x=0 到 240，第 5 格要在 120
+        from PIL import Image
+
+        moving = ("<svg width=320 height=180><rect width=40 height=40 fill='#f00'>"
+                  "<animate attributeName='x' from='0' to='240' dur='1s' fill='freeze'/></rect></svg>")
+        for name, body in (("smil", moving), ("nested", f"<svg width=320 height=180>{moving}</svg>")):  # 巢狀的有自己的時鐘
+            page, out = self.root / f"{name}.html", self.root / f"{name}.mp4"
+            page.write_text(f"<!doctype html><style>body{{margin:0;background:#fff}}</style>{body}", encoding="utf-8")
+            record(page, out)
+            for index, expected in ((0, 0), (5, 120), (9, 216)):
+                image = Image.open(frame_png(out, index, self.root / f"{name}{index}.png")).convert("RGB")
+                reds = [x for x in range(WIDTH) if image.getpixel((x, 20))[1] < 150]
+                self.assertTrue(reds and abs(reds[0] - expected) <= 2, f"{name} 第 {index} 格左緣 {reds[:1]}，預期約 {expected}")
+
+    def test_page_clock_starts_at_zero_on_a_slow_machine(self) -> None:
+        # 紅條寬度＝頁面載入時的 performance.now()×8 px。停住時鐘之前先等 12 毫秒，模擬機器忙：
+        # 時鐘若在停住前照真實時間走，紅條就會出現，每次錄到的 rAF 次數也會跟著差一次
+        page = self.root / "clock.html"
+        page.write_text("<!doctype html><style>body{margin:0;background:#fff}#b{height:40px;background:#f00}</style>"
+                        "<div id=b></div><script>b.style.width=performance.now()*8+'px'</script>", encoding="utf-8")
+        slow = self.root / "slow.py"
+        slow.write_text("import runpy, sys, time\n"
+                        "from playwright.sync_api._generated import Clock\n"
+                        "pause = Clock.pause_at\n"
+                        "Clock.pause_at = lambda self, moment: (time.sleep(0.012), pause(self, moment))[1]\n"
+                        "sys.argv = sys.argv[1:]\n"
+                        "runpy.run_path(sys.argv[0], run_name='__main__')\n", encoding="utf-8")
+        out = self.root / "clock.mp4"
+        subprocess.run([sys.executable, str(slow), str(SCRIPT), str(page), "--out", str(out), "--duration", "0.2",
+                        "--fps", str(FPS), "--width", str(WIDTH), "--height", str(HEIGHT)], check=True, capture_output=True)
+        from PIL import Image
+
+        image = Image.open(frame_png(out, 0, self.root / "clock.png")).convert("RGB")
+        reds = [x for x in range(WIDTH) if image.getpixel((x, 20))[1] < 150]
+        self.assertEqual(reds, [], f"頁面時鐘不是從 0 開始，紅條寬 {len(reds)} px")
+
 
 
 def media_seconds(video: Path, stream: str) -> float:
@@ -4521,10 +7370,14 @@ cat > "{{SYNC_ROOT}}/skills/video-creation-automation/tests/test_reference_comma
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import re
+import shlex
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
 SKILL = Path(__file__).resolve().parents[1]
@@ -4631,6 +7484,152 @@ class BorrowedScriptsMatch(unittest.TestCase):
                     for flag in sorted(set(re.findall(r"(--[a-z][a-z-]*)", span))):
                         with self.subTest(script=script, flag=flag):
                             self.assertIn(flag, shown)
+
+
+# 文件裡會叫到的腳本：這個技能自己的，以及同層技能的
+CALLED = {
+    "overlay_check.py": SKILL / "scripts", "clip_inventory.py": SKILL / "scripts",
+    "check_render.py": SKILL.parent / "code-animation-video" / "scripts",
+    "sheet.py": SKILL.parent / "code-animation-video" / "scripts",
+    "lyrics_timeline.py": SKILL.parent / "code-animation-video" / "scripts",
+    "mix_audio.py": SIBLING / "scripts", "smart_cut.py": SIBLING / "scripts", "subtitle_lint.py": SIBLING / "scripts",
+    "review_subtitle_terms.py": SIBLING / "scripts", "transcribe_preferred.py": SIBLING / "scripts",
+}
+DOCS = [SKILL / "SKILL.md", *sorted(REFERENCES.glob("*.md"))]
+
+
+def calls(text: str) -> list[tuple[str, str]]:
+    """文件裡每一段寫了上面腳本的指令：code span 和 code block（接續行併成一行）都算。"""
+    blocks = re.findall(r"^ *```bash\n(.*?)^ *```", text, re.S | re.M)
+    lines = [ln for block in blocks for ln in re.sub(r"\\\n\s*", " ", block).splitlines()]
+    spans = re.findall(r"`([^`\n]+)`", re.sub(r"^ *```.*?^ *```", "", text, flags=re.S | re.M))
+    return [(name, piece) for piece in lines + spans for name in CALLED if re.search(rf"(?<![\w-]){re.escape(name)}", piece)]
+
+
+class DocumentedCommands(unittest.TestCase):
+    def test_every_flag_in_the_docs_is_one_the_script_takes(self) -> None:
+        helps: dict[tuple[str, str], str] = {}
+        for doc in DOCS:
+            for name, piece in calls(doc.read_text(encoding="utf-8")):
+                script = CALLED[name] / name
+                if not script.parent.is_dir():
+                    continue  # 只裝了這個技能
+                after = piece.split(name, 1)[1]
+                word = after.strip('" ').split(" ", 1)[0] if name == "lyrics_timeline.py" else ""
+                if (name, word) not in helps:
+                    command = [sys.executable, str(script), *([word] if word else []), "--help"]
+                    done = subprocess.run(command, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+                    helps[name, word] = done.stdout
+                for flag in sorted(set(re.findall(r"(?<![\w-])(--[a-z][a-z-]*)", after))):
+                    with self.subTest(doc=doc.name, script=name, flag=flag):
+                        self.assertRegex(helps[name, word], rf"{re.escape(flag)}(?![\w-])")
+
+    def test_new_scripts_are_reachable_from_the_docs(self) -> None:
+        named = {name for doc in DOCS for name, _ in calls(doc.read_text(encoding="utf-8"))}
+        self.assertLessEqual(set(CALLED), named)
+
+    def test_the_cli_safe_zone_is_read_for_all_platforms_at_once(self) -> None:
+        # check 只選一個平台時，沒選的那幾個不會出現在 JSON 裡，overlay_check.py --hf-check 就會假通過
+        for doc in DOCS:
+            with self.subTest(doc=doc.name):
+                self.assertNotRegex(doc.read_text(encoding="utf-8"), r"--safe-zone[ =](reels|shorts|tiktok|<)")
+
+    def test_music_level_is_asked_for_in_decibels_below_the_voice(self) -> None:
+        for doc in DOCS:
+            text = doc.read_text(encoding="utf-8")
+            with self.subTest(doc=doc.name):
+                self.assertNotRegex(text, r"10\^\(|--music-volume` 設|--music-volume 1\b")  # 舊的手動換算
+            for name, piece in calls(text):
+                if name == "mix_audio.py" and "--target-lufs" in piece:
+                    with self.subTest(doc=doc.name, piece=piece):
+                        self.assertRegex(piece, r"--below-voice \d+|--normalize-only|--music-only")
+
+    def test_scripted_narration_never_takes_its_wording_from_the_transcript(self) -> None:
+        # 旁白照講稿合成的三個風格：resegment.py 只吃聽寫結果，拿來切講稿會變成聽錯的字
+        for name in ("long-style-b-avatar-cards.md", "long-style-d-ai-host.md", "knowledge-style-d-dark-review.md"):
+            with self.subTest(doc=name):
+                text = (REFERENCES / name).read_text(encoding="utf-8")
+                self.assertNotIn("resegment.py", text)
+                self.assertRegex(text, r"\| 字幕檔 \| 照 `type-defaults\.md`〈Type 05〉〈字幕〉")
+        part = section(TYPE_DEFAULTS.read_text(encoding="utf-8").split("## Type 05 ", 1)[1], "### 字幕")
+        doc, heading = re.search(r"`(code-animation-video/references/[^`]+)`〈([^〉]+)〉", part).groups()
+        target = SKILL.parent / doc
+        if target.parent.is_dir():  # 指過去的那一節要真的在
+            self.assertIn(f"### {heading}\n", target.read_text(encoding="utf-8"))
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "沒有 ffmpeg／ffprobe")
+    def test_overlay_composite_keeps_thirty_frames_a_second_on_footage_with_gaps(self) -> None:
+        part = section((REFERENCES / "gotchas.md").read_text(encoding="utf-8"), "### 疊層合成")
+        command = re.search(r"```bash\n(.*?)```", part, re.S).group(1)
+        for name, value in (("<剪好的片>", "base"), ("<總長秒數>", "2"), ("<成片>", "film")):
+            command = command.replace(name, value)
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp) / "png").mkdir()
+            quick = ["-preset", "ultrafast", "-c:v", "libx264", "-pix_fmt", "yuv420p"]
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=120x160:r=30:d=2", "-f", "lavfi",
+                            "-i", "sine=d=2", "-vf", "select='not(between(n,20,26))'", "-fps_mode", "vfr", *quick,
+                            "-c:a", "aac", "-ac", "2", "base.mp4"], cwd=temp, check=True)
+            # 白塊每格往右 1 px：成片每一格的位置都要不同，跳格或放慢都看得出來
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=black@0:s=120x160:r=30:d=2,format=rgba",
+                            "-f", "lavfi", "-i", "color=c=white:s=20x20:r=30:d=2", "-filter_complex",
+                            "[0][1]overlay=x=n:y=60:format=auto", "-frames:v", "60", "png/%04d.png"], cwd=temp, check=True)
+            subprocess.run([*shlex.split(command.replace("\\\n", " ")), "-v", "error"], cwd=temp, check=True)
+            shown = subprocess.run(["ffprobe", "-loglevel", "error", "-print_format", "json", "-show_streams", "film.mp4"],
+                                   cwd=temp, capture_output=True, text=True)
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-i", "film.mp4", "-fps_mode", "passthrough", "-vf",
+                                  "crop=120:2:0:70,scale=120:1,format=gray", "-f", "rawvideo", "-"], cwd=temp, capture_output=True).stdout
+        stream = next(s for s in json.loads(shown.stdout)["streams"] if s["codec_type"] == "video")
+        self.assertEqual((stream["avg_frame_rate"], stream["pix_fmt"]), ("30/1", "yuv420p"))
+        rows = [raw[i:i + 120] for i in range(0, len(raw), 120)]
+        left = [next((x for x, level in enumerate(row) if level > 200), -1) for row in rows]
+        self.assertEqual(len(left), 60)
+        self.assertGreaterEqual(len(set(left)), 58, left)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "沒有 ffmpeg／ffprobe")
+    def test_clips_of_different_kinds_join_into_one_even_film(self) -> None:
+        part = section((REFERENCES / "gotchas.md").read_text(encoding="utf-8"), "### 多支片段接成一支")
+        each, join = re.findall(r"```bash\n(.*?)```", part, re.S)
+        with tempfile.TemporaryDirectory() as temp:
+            def ff(*args) -> None:
+                subprocess.run(["ffmpeg", "-v", "error", *args], cwd=temp, check=True)
+            quick = ["-preset", "ultrafast", "-c:v", "libx264", "-pix_fmt", "yuv420p"]
+            (Path(temp) / "seg").mkdir()
+            ff("-f", "lavfi", "-i", "testsrc2=s=320x180:r=60:d=1.4", "-f", "lavfi", "-i", "sine=d=1.4:r=44100", *quick, "-c:a", "aac", "-ac", "1", "a.mp4")
+            ff("-f", "lavfi", "-i", "testsrc=s=240x160:r=30:d=1.4", "-vf", "select='not(between(n,12,18))'", "-fps_mode", "vfr", *quick, "b.mp4")
+            ff("-f", "lavfi", "-i", "testsrc2=s=180x320:r=24:d=1.1", "-f", "lavfi", "-i", "sine=d=0.6", *quick, "-c:a", "aac", "c0.mp4")
+            # 全範圍色彩（黑 0、白 255），螢幕錄影常見；接起來要和別段一樣黑、一樣白
+            ff("-f", "lavfi", "-i", "color=black:s=320x180:r=30:d=1.4,drawbox=x=160:w=160:h=180:color=white:t=fill",
+               "-vf", "scale=in_range=tv:out_range=pc,format=yuvj420p", *quick[:-2], "-color_range", "pc", "d.mp4")
+            ff("-display_rotation", "90", "-i", "c0.mp4", "-c", "copy", "c.mov")  # 旋轉旗標；從 0.2 秒取 1 秒，畫面和聲音都差一點不夠
+            for number, (clip, sound) in enumerate((("d.mp4", "[1:a:0]"), ("a.mp4", "[0:a:0]"), ("b.mp4", "[1:a:0]"), ("c.mov", "[0:a:0]")), 1):
+                command = each.replace("\\\n", " ").replace("[0:a:0]", sound).replace("1920:1080", "320:180")
+                for name, value in (("<起點秒>", "0.2"), ("<秒數>", "1"), ("<片段>", clip), ("<序號>", f"{number:02d}")):
+                    command = command.replace(name, value)
+                subprocess.run([*shlex.split(command), "-v", "error"], cwd=temp, check=True)
+            subprocess.run(["bash", "-ec", join.replace("<接好的片>", "film")], cwd=temp, check=True, capture_output=True)
+            shown = {}
+            grey = subprocess.run(["ffmpeg", "-v", "error", "-i", "film.mp4", "-frames:v", "1", "-pix_fmt", "yuv420p", "-f", "rawvideo", "-"],
+                                  cwd=temp, capture_output=True).stdout[320 * 90:320 * 91]
+            broken = Path(temp) / "seg" / "03.mov"
+            broken.write_bytes(broken.read_bytes()[:2000])  # 片段檔壞了要停下，不能少一段還說成功
+            again = subprocess.run(["bash", "-ec", join.replace("<接好的片>", "again")], cwd=temp, capture_output=True)
+            for name in ("seg/01.mov", "seg/02.mov", "seg/04.mov", "film.mp4"):
+                asked = ["ffprobe", "-loglevel", "error", "-count_frames", "-print_format", "json", "-show_streams", name]
+                streams = json.loads(subprocess.run(asked, cwd=temp, text=True, capture_output=True).stdout)["streams"]
+                video = next(s for s in streams if s["codec_type"] == "video")
+                sound = next(s for s in streams if s["codec_type"] == "audio")
+                shown[name] = (int(video["nb_read_frames"]), video["avg_frame_rate"], video["width"], video["height"], round(float(sound["duration"]), 1))
+        self.assertEqual(shown, {**{f"seg/0{n}.mov": (30, "30/1", 320, 180, 1.0) for n in (1, 2, 4)}, "film.mp4": (120, "30/1", 320, 180, 4.0)})
+        self.assertAlmostEqual(grey[40], 16, delta=2)    # 一般範圍的黑
+        self.assertAlmostEqual(grey[280], 235, delta=2)  # 一般範圍的白
+        self.assertNotEqual(again.returncode, 0)
+
+    def test_live_action_captions_need_confirmed_names(self) -> None:
+        part = section(TYPE_DEFAULTS.read_text(encoding="utf-8"), "### 真人出鏡版")
+        for need in ("--prompt-file", "review_subtitle_terms.py --check", "--head-pad 0.3 --tail-pad 0.6"):
+            self.assertIn(need, part)
+        verification = section(DOCS[0].read_text(encoding="utf-8"), "## Verification")
+        self.assertIn("review_subtitle_terms.py --check", verification)
 
 
 if __name__ == "__main__":

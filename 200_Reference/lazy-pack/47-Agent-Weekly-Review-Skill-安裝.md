@@ -1,5 +1,6 @@
 # 47-Agent Weekly Review Skill 安裝
 
+> 2026-12-23 升到 0.4.0：週報會列出這台電腦上 Codex、Claude、AntiGravity 的本機排程有沒有照週期跑（`scripts/schedule_health.py`，唯讀，也可以單獨執行）。
 > 2026-10-17 升到 0.2.0：補上資料層健檢、追上週、修剪、本機 session 紀錄來源，以及選配的一頁 HTML 版（用 Item 55 `report-page`）。
 > 2026-09-18 建立。來源是外部教材的「每週復盤」流程，改寫為 Codex／Claude／AntiGravity 三 Agent 共用版本：
 > 資料來源改為多 repo 的 git 紀錄、`HANDOFF.md`、踩坑筆記與 skills 預算，分區改用全域規則既有的 A～D 級，
@@ -115,8 +116,8 @@ name: agent-weekly-review
 description: "觸發：跑週報、每週復盤、這週做了什麼、盤點 AI 協作。數數字、分區，最多 3 件待拍板。"
 metadata:
   short-description: Weekly agent collaboration review
-  version: 0.3.9
-  last-updated: 2026-12-16
+  version: 0.4.0
+  last-updated: 2026-12-23
 ---
 
 # Agent Weekly Review
@@ -168,7 +169,7 @@ metadata:
      --transcripts
    ```
 
-   它輸出：活躍 repo、commit 數、有紀錄天數、skill 數與超標 description 數、新增踩坑筆記數、常駐層行數（`core-rules.md`＋`MEMORY.md`）；各 repo 的 commit 主旨與 `HANDOFF.md` 日期、重複踩坑標記、被動到的駕駛艙；上週那一列趨勢與上週週報的待拍板和三件事；`SECURITY_CHECKUP` 說本月有沒有體檢紀錄（`due=yes` 就照〈每月資安體檢〉做）。`AUTO_MEMORY` 列出 Claude Code 原生自動記憶資料夾（`~/.claude/projects/*/memory/`；`~/.claude/settings.json` 有設 `autoMemoryDirectory` 時，也掃那個資料夾，標成 `autoMemoryDirectory`，只認絕對路徑或 `~/` 開頭）裡的筆記數、窗內新增或改過的檔、`MEMORY.md` 行數與大小（位元組照檔案實際大小算），以及 `autoMemoryEnabled`／`autoMemoryDirectory` 的設定值。`AGY_MEMORY` 只數 AntiGravity 原生記憶的兩個位置有沒有東西：`~/.gemini/config/memory.txt` 的非空行數，以及 `~/.gemini/antigravity/knowledge/` 底下的檔數（不算 `.lock`），不印內容。`--transcripts` 另外讀本機的 Claude Code、Codex 與 AntiGravity session 紀錄，列出每天的使用者訊息數與疑似糾正的句子；資料夾不存在就跳過。AntiGravity 的對話存在 `~/.gemini/antigravity/conversations/*.db`（桌面）與 `~/.gemini/antigravity-cli/conversations/*.db`（CLI），是 sqlite 包 protobuf，腳本直接借用 `ai-level-check` 的 `scripts/collect.py` 讀法（2026-09 本機實測：步驟類型 14 是本人發言；有父對話參照的算子代理，不計入），不另寫一份；找不到 `ai-level-check` 時會印 `skipped: antigravity`，週報照實寫「沒讀到 AntiGravity」。
+   它輸出：活躍 repo、commit 數、有紀錄天數、skill 數與超標 description 數、新增踩坑筆記數、常駐層行數（`core-rules.md`＋`MEMORY.md`）；各 repo 的 commit 主旨與 `HANDOFF.md` 日期、重複踩坑標記、被動到的駕駛艙；上週那一列趨勢與上週週報的待拍板和三件事；`SECURITY_CHECKUP` 說本月有沒有體檢紀錄（`due=yes` 就照〈每月資安體檢〉做）。`AUTO_MEMORY` 列出 Claude Code 原生自動記憶資料夾（`~/.claude/projects/*/memory/`；`~/.claude/settings.json` 有設 `autoMemoryDirectory` 時，也掃那個資料夾，標成 `autoMemoryDirectory`，只認絕對路徑或 `~/` 開頭）裡的筆記數、窗內新增或改過的檔、`MEMORY.md` 行數與大小（位元組照檔案實際大小算），以及 `autoMemoryEnabled`／`autoMemoryDirectory` 的設定值。`AGY_MEMORY` 只數 AntiGravity 原生記憶的兩個位置有沒有東西：`~/.gemini/config/memory.txt` 的非空行數，以及 `~/.gemini/antigravity/knowledge/` 底下的檔數（不算 `.lock`），不印內容。`SCHEDULES` 是這台電腦上三個 Agent 的排程有沒有照週期開始（`schedule_health.py`，唯讀）。`--transcripts` 另外讀本機的 Claude Code、Codex 與 AntiGravity session 紀錄，列出每天的使用者訊息數與疑似糾正的句子；資料夾不存在就跳過。AntiGravity 的對話存在 `~/.gemini/antigravity/conversations/*.db`（桌面）與 `~/.gemini/antigravity-cli/conversations/*.db`（CLI），是 sqlite 包 protobuf，腳本直接借用 `ai-level-check` 的 `scripts/collect.py` 讀法（2026-09 本機實測：步驟類型 14 是本人發言；有父對話參照的算子代理，不計入），不另寫一份；找不到 `ai-level-check` 時會印 `skipped: antigravity`，週報照實寫「沒讀到 AntiGravity」。
 3. **補人看得到、腳本看不到的部分**：使用者這週重複糾正了什麼、哪個流程每次都要重講。先看 `TRANSCRIPTS` 列出的疑似糾正句，回到該 session 讀前後文確認真的是糾正，再歸類；沒有 `--transcripts` 或讀不到時寫「沒有資料」。週報裡只引幾個字，不貼整段對話。
 4. **誠實回報缺口**：先數「7 天裡有幾天真的留下紀錄」，缺的日子直接寫出來。**絕對不要用推測補滿沒有紀錄的日子。**
 5. **找出該沉澱的東西**，每條都要附證據（哪一天、哪個檔案、哪個 commit）：
@@ -203,9 +204,10 @@ metadata:
    - 該進共享層的，提案合併到 `{{SYNC_ROOT}}/memories/extensions/ad_hoc/notes/` 並在同層 `INDEX.md` 加一行；只有協作偏好才進 `MEMORY.md`。已經在共享層有同義內容的，提案刪除重複的那則。合併、刪除與要不要改 `autoMemoryEnabled`／`autoMemoryDirectory` 都會動到記憶路由，一律是待拍板，不自己做。
    - `AGY_MEMORY` 顯示 `memory.txt` 有行數或 `knowledge` 有檔案時，照上面同樣的方式讀過判斷，該進共享層的列成待拍板；兩處都是 `missing` 或 0 就寫「AntiGravity 原生記憶沒有內容」。
    - `MEMORY.md` 標了「超過載入上限」：Claude Code 開場只讀前 200 行或 25KB，後面的條目等於不存在；標記會寫出從第幾行起讀不到，提案精簡或把那幾行之後的條目搬進個別筆記。標了「接近載入上限」（超過 160 行或 20KB）：還讀得到，但再加幾條就會被截掉，提案先整理。這兩個標記只看 Claude 自動記憶資料夾裡的 `MEMORY.md`，不套用到共享層的 `{{SYNC_ROOT}}/memories/MEMORY.md`。
-5. **既有的機器檢查**：`MEMORY.md` 是否仍只有協作偏好與指標（看內容不看長度，照 `knowledge/memory-tiering.md`：出現任務紀錄、日期流水帳，或只有某個主題才用得到的細節，就提案移到 `memories/archive/` 或 T2 note、原處只留一行指標）、`knowledge/` 是否有檔案沒被索引、skill `description` 是否超過 100 字元，再看兩支檢查的輸出：
+5. **既有的機器檢查**：`MEMORY.md` 是否仍只有協作偏好與指標（看內容不看長度，照 `knowledge/memory-tiering.md`：出現任務紀錄、日期流水帳，或只有某個主題才用得到的細節，就提案移到 `memories/archive/` 或 T2 note、原處只留一行指標）、`knowledge/` 是否有檔案沒被索引、skill `description` 是否超過 100 字元，再看三項檢查的輸出：
    - 開工 checkpoint 印的每一行（`MCP_PARITY` 到 `ENDPOINT_OVERRIDE`，加上 `GUARDRAILS`）：哪些值算正常以 `startup-sync` 第 3 步的清單為準，這裡不另列。
    - `python3 "{{SYNC_ROOT}}/skills/shutdown-sync/scripts/check_context_budget.py" --project-root "<專案>"`（唯讀，這週有動的專案各跑一次）：`CONTEXT_FILE file=handoff`（交接檔形狀）、`CLAUDE_IMPORT`（`CLAUDE.md` 有沒有接到 `AGENTS.md`）、`DUPLICATES`（規則檔之間的重複行）、`NOTE_DUPLICATES`（踩坑筆記和規則檔重複）任何一行帶 `WARN`，或 `CONTEXT_CHECK_SUMMARY warnings=` 不是 0，就列出來。其他 `CONTEXT_FILE` 行的 `status=missing` 是找不到那個檔，也要看。
+   - `SCHEDULES`：`OVERDUE` 的每一個都列出來，照 `cross-device-sync/references/shared-agent-helpers.md` 第 4 節接手補跑或修好；`unknown` 是讀不到或看不懂，不能寫成正常，要打開那個 App 看執行紀錄；`missing` 列到這台明明有排程的 Agent，代表 App 換了存放位置，要修這支腳本。`ok` 只代表有開始跑，不代表做完。另一台電腦的排程要在那台跑 `schedule_health.py` 才看得到。
 
 ## 每月資安體檢
 
@@ -415,8 +417,8 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/collect_weekly_signals.p
 
 Counts what can be counted so the review spends its judgement on what cannot: repository
 activity, handoff freshness, cockpit updates, new pitfall notes, repeated pitfalls, the
-skills description budget and the size of the always-loaded rules. It never writes, moves
-or deletes anything.
+skills description budget, the size of the always-loaded rules, and scheduled jobs on this
+computer that are overdue (schedule_health.py). It never writes, moves or deletes anything.
 
 Usage:
   collect_weekly_signals.py --projects-root DIR --sync-root DIR [--vault DIR]
@@ -457,6 +459,10 @@ AntiGravity's native memory spots (~/.gemini/config/memory.txt and
 from __future__ import annotations
 import csv, argparse, datetime as dt, importlib.util, json, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
+
+sys.dont_write_bytecode = True  # importing a neighbour would leave __pycache__/ in this cloud-synced folder
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import schedule_health  # noqa: E402
 
 WINDOW_FMT = "%Y-%m-%d"
 TREND_HEADER = ("week,active_repos,commits,active_days,skills,desc_over_budget,"
@@ -1204,7 +1210,7 @@ def main() -> int:
                     help="stop the key scan after this many seconds; the rest is listed as skipped")
     ap.add_argument("--key-scan-max-mb", type=positive_days, default=KEY_SCAN_MAX_BYTES // 1024 ** 2,
                     help="skip a single file larger than this")
-    ap.add_argument("--home", help="read agent files for --security-checkup from this folder instead of the home folder (tests)")
+    ap.add_argument("--home", help="read schedules and the --security-checkup files from this folder instead of the home folder (tests)")
     args = ap.parse_args()
 
     today = dt.date.today()
@@ -1232,6 +1238,7 @@ def main() -> int:
         "t0_lines": t0_lines(sync_root),
         "auto_memory": auto_memory(since_date),
         "antigravity_memory": antigravity_memory(),
+        "schedules": schedule_health.schedule_health(home),
         "transcripts": transcripts(since_date) if args.transcripts else None,
         "security_checkup": security_checkup(trend.parent if trend else None, today),
         "key_scan": (key_exposure(today - dt.timedelta(days=args.key_scan_days - 1),
@@ -1295,6 +1302,7 @@ def main() -> int:
           f"memory.txt={'missing' if mt is None else str(mt['lines']) + 'L/' + str(mt['bytes']) + 'B'} "
           f"knowledge={'missing' if kn is None else str(kn['files']) + ' files/' + str(kn['bytes']) + 'B'}"
           "  (AntiGravity 原生記憶，只數筆數；有內容才讀過判斷要不要進共享層)")
+    print("\n".join(schedule_health.report_lines(result["schedules"])))
     if result["previous_trend"]:
         print("PREVIOUS " + "  ".join(f"{k}={v}" for k, v in result["previous_trend"].items()))
     prev = result["previous_report"]
@@ -1321,6 +1329,340 @@ if __name__ == "__main__":
 AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_COLLECT_WEEKLY_SIGNALS_PY_4A3A8D8C2F
 chmod +x "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/collect_weekly_signals.py"
 
+# agent-weekly-review/scripts/schedule_health.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/schedule_health.py")"
+cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/scripts/schedule_health.py" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_SCHEDULE_HEALTH_PY_F4940F64F9'
+#!/usr/bin/env python3
+"""看這台電腦上三個 Agent 的本機排程，有沒有哪個超過自己的週期還沒跑。
+
+只讀、不啟動也不修改任何排程。資料來源是各 App 自己的內部檔案，沒有公開格式，
+所以讀不到或看不懂時印 unknown，不當成正常：
+
+  Codex        ~/.codex/sqlite/codex.db 的 automations 表（唯讀開啟）
+  Claude       ~/Library/Application Support/Claude/ 底下 claude-code-sessions 與
+               local-agent-mode-sessions 的 */*/scheduled-tasks.json
+  AntiGravity  ~/.gemini/config/sidecars/*/sidecar.json 是設定（停用記在 ~/.gemini/config/config.json），
+               每次執行（含手動）在
+               ~/.gemini/antigravity/sidecar_data/<名稱>/events/*.json 留一筆
+
+判斷方式：距離上次開始執行的時間，超過「這個排程兩次之間最長會隔多久」再加 24 小時就列為 OVERDUE。
+從沒跑過的，從建立時間開始算；停用後再打開或改過週期的，從那次改設定開始算，因為停用那段本來就不會跑
+（Codex 只記最後一次改設定的時間，改別的欄位也會重新起算）。
+「有開始」不等於「有做完」，結果要看那次執行的紀錄。
+只看得到這台電腦；另一台電腦與雲端排程要在那邊看。
+
+用法：schedule_health.py [--home DIR] [--json]
+結束代碼：0 都沒有過期；1 有過期；3 沒有過期但有看不懂的，或三個 Agent 的排程檔都找不到。
+"""
+from __future__ import annotations
+import argparse, calendar, datetime as dt, json, re, sqlite3, sys
+from pathlib import Path
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(errors="replace")  # 終端機不是 UTF-8 時不因中文當掉
+
+GRACE = dt.timedelta(hours=24)
+DAY = dt.timedelta(days=1)
+WEEKDAYS = {"SU": 0, "MO": 1, "TU": 2, "WE": 3, "TH": 4, "FR": 5, "SA": 6}
+CRON_NAMES = {"SUN": 0, "MON": 1, "TUE": 2, "WED": 3, "THU": 4, "FRI": 5, "SAT": 6}
+
+
+def weekday_gap(days: set[int], interval: int = 1) -> dt.timedelta | None:
+    """一週裡固定跑這幾天時，兩次之間最多隔幾天。interval 是隔幾週一輪。"""
+    if not days:
+        return None
+    ordered = sorted(days)
+    inside = [b - a for a, b in zip(ordered, ordered[1:])]
+    wrap = 7 * interval - (ordered[-1] - ordered[0])
+    return max(inside + [wrap]) * DAY
+
+
+def monthday_gap(days: list[int], interval: int = 1) -> dt.timedelta | None:
+    """每月固定跑這幾號時，兩次之間最多隔幾天；負數從月底倒數，沒有那一天的月份跳過。
+    照真的月曆數 28 年；隔幾個月跑一次時不知道從哪個月起算，取最長的。"""
+    if not days or any(d == 0 or abs(d) > 31 for d in days):
+        return None
+    gaps = []
+    for first in range(min(interval, 12)):
+        dates = []
+        for n in range(first, 28 * 12, interval):
+            year, month = 2001 + n // 12, n % 12 + 1
+            size = calendar.monthrange(year, month)[1]
+            dates += sorted({dt.date(year, month, d if d > 0 else size + 1 + d) for d in days if abs(d) <= size})
+        gaps += [b - a for a, b in zip(dates, dates[1:])]
+    return max(gaps, default=None)
+
+
+def rrule_gap(rule: str) -> dt.timedelta | None:
+    """RRULE 兩次之間最長的間隔；看不懂的寫法回 None。"""
+    body = rule.strip().upper()
+    body = body[6:] if body.startswith("RRULE:") else body
+    parts = dict(p.split("=", 1) for p in body.split(";") if "=" in p)
+    if set(parts) - {"FREQ", "INTERVAL", "BYDAY", "BYHOUR", "BYMINUTE", "BYSECOND", "BYMONTHDAY", "WKST"}:
+        return None
+    try:
+        interval = int(parts.get("INTERVAL", "1"))
+    except ValueError:
+        return None
+    if interval < 1:
+        return None
+    freq = parts.get("FREQ")
+    byday = {WEEKDAYS.get(d) for d in parts["BYDAY"].split(",")} if parts.get("BYDAY") else set()
+    if None in byday:  # 例如 1MO（每月第一個週一）
+        return None
+    if freq == "WEEKLY" and "BYMONTHDAY" not in parts:
+        first = WEEKDAYS.get(parts.get("WKST", "MO"))  # 隔幾週跑一次時，一週從哪天算起會影響間隔
+        if first is None:
+            return None
+        byday = {(d - first) % 7 for d in byday}
+        return weekday_gap(byday, interval) if byday else 7 * interval * DAY
+    if freq in ("MINUTELY", "HOURLY", "DAILY") and "BYMONTHDAY" not in parts:
+        if byday:
+            return weekday_gap(byday) if interval == 1 else None
+        if parts.get("BYHOUR") and freq != "DAILY":
+            return DAY if interval == 1 else None
+        unit = {"MINUTELY": dt.timedelta(minutes=1), "HOURLY": dt.timedelta(hours=1), "DAILY": DAY}[freq]
+        return interval * unit
+    if freq == "MONTHLY" and not byday:
+        if "BYMONTHDAY" not in parts:
+            return 31 * interval * DAY
+        try:
+            return monthday_gap([int(d) for d in parts["BYMONTHDAY"].split(",")], interval)
+        except ValueError:
+            return None
+    return None
+
+
+def cron_gap(expr: str) -> dt.timedelta | None:
+    """五欄 cron 兩次之間最長的間隔；只算到「天」，看不懂的寫法回 None。"""
+    fields = [f for f in expr.split() if not f.startswith(("CRON_TZ=", "TZ="))]
+    if len(fields) != 5:
+        return None
+    minute, hour, dom, month, dow = fields
+    if month != "*" or (dom != "*" and dow != "*"):
+        return None
+    if dom != "*":
+        if not re.fullmatch(r"\d+(,\d+)*", dom):
+            return None
+        return monthday_gap([int(d) for d in dom.split(",")])
+    if dow == "*":
+        return dt.timedelta(hours=1) if hour == "*" else DAY
+    days: set[int] = set()
+    for item in dow.upper().split(","):
+        m = re.fullmatch(r"([A-Z]{3}|\d)(?:-([A-Z]{3}|\d))?", item)
+        if not m:
+            return None
+        ends = [CRON_NAMES.get(x, int(x) if x.isdigit() else None) for x in m.groups() if x]
+        if any(e is None or e > 7 for e in ends):
+            return None
+        lo, hi = ends[0], ends[-1]
+        if hi < lo:
+            return None
+        days |= {d % 7 for d in range(lo, hi + 1)}
+    return weekday_gap(days)
+
+
+def from_epoch(value) -> dt.datetime | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+        return None
+    try:
+        return dt.datetime.fromtimestamp(value / 1000 if value > 1e11 else value, dt.timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def from_iso(value) -> dt.datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=dt.timezone.utc)
+
+
+def when(value) -> dt.datetime | None:
+    """時間欄位可能是數字（秒或毫秒）或 ISO 文字；看不懂回 None。"""
+    return from_iso(value) if isinstance(value, str) else from_epoch(value)
+
+
+def judge(name: str, rule: str, gap: dt.timedelta | None, last, created, changed, now: dt.datetime) -> dict:
+    """last、created、changed 是檔案裡的原始值：上次開始、建立、上次改設定（含停用後再打開）。"""
+    ran, made, edited = when(last), when(created), when(changed)
+    job = {"name": name, "rule": rule, "last": ran.isoformat() if ran else None}
+    if gap is None:
+        return {**job, "state": "unknown", "why": "看不懂這個週期寫法"}
+    if last is not None and ran is None:
+        return {**job, "state": "unknown", "why": "看不懂上次執行時間的格式"}
+    since = ran or made
+    if since is None:
+        return {**job, "state": "unknown", "why": "沒有上次執行時間，也沒有建立時間"}
+    what = "上次開始執行" if ran else "建立後從沒跑過，建立"
+    if edited and edited - since > dt.timedelta(minutes=1):  # 建立當下也會蓋這個時間，只差一點點
+        since, what = edited, "上次改設定之後沒有跑過，改設定"
+    if now - since > gap + GRACE:
+        return {**job, "state": "overdue", "why": f"{what}是 {(now - since).days} 天前，最長應該隔 {gap.total_seconds() / 86400:g} 天"}
+    return {**job, "state": "ok", "why": "" if ran else "還沒到第一次執行的期限"}
+
+
+def reach(path: Path) -> str | None:
+    """None 是讀得到，"missing" 是沒有這個檔或資料夾，其他是讀不到的原因（例如沒有權限）。"""
+    try:
+        path.stat()
+        if path.is_dir():
+            next(path.iterdir(), None)
+    except (FileNotFoundError, NotADirectoryError):
+        return "missing"
+    except OSError as exc:
+        return f"{type(exc).__name__}: {exc.strerror}"
+    return None
+
+
+def blocked(folder: Path, depth: int, name: str) -> str | None:
+    """同 reach，但往下看 depth 層資料夾，一直看到裡面的 name：glob 會跳過沒有權限的子資料夾，看起來就像
+    那裡沒有排程。"""
+    problem = reach(folder)
+    if problem or not folder.is_dir():
+        return problem
+    below = [blocked(d, depth - 1, name) for d in sorted(folder.iterdir())] if depth else [reach(folder / name)]
+    return next((p for p in below if p not in (None, "missing")), None)
+
+
+def read_only(db: Path) -> str:
+    """唯讀開啟用的網址。App 沒開時 WAL 資料庫旁邊沒有 -wal 檔，這時一般的唯讀開啟會自己在旁邊
+    建立 -shm、-wal，資料夾不能寫就失敗；沒有未寫回的內容，所以當成不會變的檔案來讀。"""
+    with db.open("rb") as f:
+        wal_mode = f.read(20)[18:20] == b"\x02\x02"
+    idle = wal_mode and not db.with_name(db.name + "-wal").exists()
+    return db.resolve().as_uri() + ("?mode=ro&immutable=1" if idle else "?mode=ro")
+
+
+def codex_jobs(home: Path, now: dt.datetime) -> dict:
+    db = home / ".codex" / "sqlite" / "codex.db"
+    problem = reach(db)
+    if problem:
+        return {"status": "missing", "jobs": []} if problem == "missing" else {"status": "unknown", "why": problem, "jobs": []}
+    try:
+        con = sqlite3.connect(read_only(db), uri=True, timeout=3)
+        try:
+            rows = con.execute("SELECT name, status, rrule, last_run_at, created_at, updated_at FROM automations").fetchall()
+        finally:
+            con.close()
+    except (sqlite3.Error, OSError) as exc:
+        return {"status": "unknown", "why": f"{type(exc).__name__}: {exc}", "jobs": []}
+    jobs = []
+    for name, status, rule, last, made, edited in rows:
+        state = str(status).upper()
+        if state == "ACTIVE":
+            jobs.append(judge(str(name), str(rule), rrule_gap(str(rule)), last, made, edited, now))
+        elif state not in ("PAUSED", "DELETED"):
+            jobs.append({"name": str(name), "rule": str(rule), "last": None, "state": "unknown", "why": f"沒看過的狀態 {status}"})
+    return {"status": "read", "jobs": jobs}
+
+
+def claude_jobs(home: Path, now: dt.datetime) -> dict:
+    base = home / "Library" / "Application Support" / "Claude"
+    problem, files = None, []
+    for folder in (base / "claude-code-sessions", base / "local-agent-mode-sessions"):
+        trouble = blocked(folder, 2, "scheduled-tasks.json")
+        problem = trouble if trouble not in (None, "missing") else problem
+        files += sorted(folder.glob("*/*/scheduled-tasks.json")) if reach(folder) is None else []
+    if not files:
+        return {"status": "unknown", "why": problem, "jobs": []} if problem else {"status": "missing", "jobs": []}
+    jobs, broken = [], []
+    for f in files:
+        try:
+            tasks = json.loads(f.read_text(encoding="utf-8"))["scheduledTasks"]
+            for t in tasks:
+                rule = t.get("cronExpression")
+                if t.get("enabled") is False or (t.get("enabled") is True and not rule and t.get("fireAt")):
+                    continue  # 停用的，和只跑一次的
+                if t.get("enabled") is not True or not rule:
+                    jobs.append({"name": str(t.get("id")), "rule": str(rule), "last": None, "state": "unknown",
+                                 "why": "看不出有沒有啟用" if rule else "找不到週期"})
+                    continue
+                jobs.append(judge(str(t.get("id")), str(rule), cron_gap(str(rule)), t.get("lastRunAt"),
+                                  t.get("createdAt"), t.get("missedRunScanFloor"), now))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            broken.append(f"{type(exc).__name__}")
+    if broken:
+        return {"status": "unknown", "why": f"{len(broken)} 個排程檔讀不懂（{broken[0]}）", "jobs": jobs}
+    return {"status": "unknown", "why": problem, "jobs": jobs} if problem else {"status": "read", "jobs": jobs}
+
+
+def last_event(folder: Path) -> int | None:
+    """AntiGravity 最近一次執行的時間（毫秒）；檔名以時間開頭，取最後一個。沒有紀錄回 None。"""
+    names = sorted(folder.glob("*.json"), key=lambda f: f.name) if reach(folder) is None else []
+    if reach(folder) not in (None, "missing"):
+        raise PermissionError(str(folder))
+    return int(json.loads(names[-1].read_text(encoding="utf-8"))["timestampMs"]) if names else None
+
+
+def antigravity_jobs(home: Path, now: dt.datetime) -> dict:
+    base = home / ".gemini" / "config" / "sidecars"
+    problem, jobs = blocked(base, 1, "sidecar.json"), []
+    try:
+        switches = json.loads((home / ".gemini" / "config" / "config.json").read_text(encoding="utf-8"))["sidecars"]
+        off = {name for name, s in switches.items() if isinstance(s, dict) and s.get("enabled") is False}
+    except (OSError, ValueError, AttributeError, TypeError, KeyError):
+        off = set()  # 看不出有沒有停用時照樣判斷，寧可多列
+    for f in sorted(base.glob("*/sidecar.json")) if reach(base) is None else []:
+        if f.parent.name in off:
+            continue
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+            if data.get("builtin") != "schedule":
+                continue
+            rule, edited = str((data.get("args") or [""])[0]), f.stat().st_mtime
+            last = last_event(home / ".gemini" / "antigravity" / "sidecar_data" / f.parent.name / "events")
+        except (OSError, ValueError, AttributeError, TypeError, IndexError, KeyError) as exc:
+            jobs.append({"name": f.parent.name, "rule": "?", "last": None, "state": "unknown",
+                         "why": f"設定或執行紀錄讀不懂（{type(exc).__name__}）"})
+            continue
+        # 設定檔沒有建立時間，用檔案的修改時間當成「上次改設定」
+        jobs.append(judge(f.parent.name, rule, cron_gap(rule), last, edited, edited, now))
+    if problem not in (None, "missing"):
+        return {"status": "unknown", "why": problem, "jobs": jobs}
+    return {"status": "read" if jobs else "missing", "jobs": jobs}
+
+
+def schedule_health(home: Path | None = None, now: dt.datetime | None = None) -> dict:
+    home, now = home or Path.home(), now or dt.datetime.now(dt.timezone.utc)
+    return {"codex": codex_jobs(home, now), "claude": claude_jobs(home, now),
+            "antigravity": antigravity_jobs(home, now)}
+
+
+def report_lines(result: dict) -> list[str]:
+    jobs = [(agent, j) for agent, part in result.items() for j in part["jobs"]]
+    count = {s: sum(j["state"] == s for _, j in jobs) for s in ("ok", "overdue", "unknown")}
+    unread = [a for a, part in result.items() if part["status"] == "unknown"]
+    missing = [a for a, part in result.items() if part["status"] == "missing"]
+    lines = [f"SCHEDULES ok={count['ok']} overdue={count['overdue']} unknown={count['unknown']} "
+             f"unreadable={','.join(unread) or 'none'} missing={','.join(missing) or 'none'}  (missing 是找不到排程檔：沒裝、沒排程，或 App 換了位置；只看這台電腦；ok 是有照週期開始，不代表做完)"]
+    lines += [f"      ! {agent} 讀不到排程：{result[agent].get('why', '')}" for agent in unread]
+    for state, mark in (("overdue", "! OVERDUE"), ("unknown", "? unknown")):
+        lines += [f"      {mark} {agent}: {j['name']}（{j['rule']}）{j['why']}" for agent, j in jobs if j["state"] == state]
+    return lines
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--home", help="改讀這個資料夾裡的 Agent 檔案（測試用）")
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args()
+    result = schedule_health(Path(args.home).expanduser() if args.home else None)
+    print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else "\n".join(report_lines(result)))
+    states = {j["state"] for part in result.values() for j in part["jobs"]}
+    if "overdue" in states:
+        return 1
+    statuses = [p["status"] for p in result.values()]
+    # 三個都找不到，多半是 --home 給錯或 App 都換了位置，不能當成沒事
+    return 3 if "unknown" in states or "unknown" in statuses or set(statuses) == {"missing"} else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_SCRIPTS_SCHEDULE_HEALTH_PY_F4940F64F9
+
 # agent-weekly-review/tests/test_collect_weekly_signals.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_collect_weekly_signals.py")"
 cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_collect_weekly_signals.py" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_COLLECT_WEEKLY_SIGNALS_PY_98F2969BD6'
@@ -1329,6 +1671,8 @@ cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_collect_weekly_signal
 執行：cd skills/agent-weekly-review && python3 -m unittest discover -s tests
 全部用暫存的假家目錄，不讀真正的 ~/.gemini。
 """
+from __future__ import annotations
+
 import datetime as dt
 import os
 import sqlite3
@@ -2054,6 +2398,286 @@ class EndpointReportTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_COLLECT_WEEKLY_SIGNALS_PY_98F2969BD6
+
+# agent-weekly-review/tests/test_schedule_health.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_schedule_health.py")"
+cat > "{{SYNC_ROOT}}/skills/agent-weekly-review/tests/test_schedule_health.py" <<'AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_SCHEDULE_HEALTH_PY_4C4112F88F'
+"""schedule_health.py 的測試：全部用暫存的假家目錄，不讀真正的排程。"""
+import datetime as dt
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "schedule_health.py"
+sys.path.insert(0, str(SCRIPT.parent))
+import schedule_health as sh  # noqa: E402
+
+NOW = dt.datetime(2026, 12, 23, 4, 0, tzinfo=dt.timezone.utc)
+DAY = dt.timedelta(days=1)
+
+
+def ms(days_ago: float) -> int:
+    return int((NOW - days_ago * DAY).timestamp() * 1000)
+
+
+class GapTests(unittest.TestCase):
+    def test_rrule(self):
+        cases = {
+            "RRULE:FREQ=WEEKLY;BYHOUR=6;BYMINUTE=0;BYDAY=WE": 7,
+            "FREQ=WEEKLY": 7,
+            "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO": 14,
+            "FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH,FR,SA": 1,
+            "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR": 3,
+            "FREQ=HOURLY;INTERVAL=24;BYMINUTE=0": 1,
+            "FREQ=DAILY;INTERVAL=3": 3,
+            "FREQ=DAILY;BYDAY=MO,FR": 4,
+            "FREQ=MONTHLY;BYMONTHDAY=1": 31,
+            "FREQ=MONTHLY;BYMONTHDAY=31": 61,          # 8/31 之後是 10/31
+            "FREQ=MONTHLY;BYMONTHDAY=1,15": 17,        # 以前當成 31 天，15 號沒跑要等到下個月 1 號跑過就再也看不到
+            "FREQ=MONTHLY;BYMONTHDAY=1,31": 30,
+            "FREQ=MONTHLY;BYMONTHDAY=-1": 31,
+            "FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=31": 244,  # 從雙數月起算：12/31 之後是 8/31（閏年）
+            "FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO": 8,   # 一週預設從週一算起：週日之後隔 8 天才是週一
+            "FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO;WKST=SU": 13,
+        }
+        for rule, days in cases.items():
+            self.assertEqual(sh.rrule_gap(rule), days * DAY, rule)
+
+    def test_rrule_not_understood(self):
+        for rule in ("", "nonsense", "FREQ=YEARLY", "FREQ=WEEKLY;INTERVAL=0", "FREQ=WEEKLY;INTERVAL=x",
+                     "FREQ=MONTHLY;BYDAY=1MO", "FREQ=DAILY;UNTIL=20261201T000000Z", "FREQ=DAILY;COUNT=1",
+                     "FREQ=MONTHLY;BYMONTHDAY=0", "FREQ=MONTHLY;BYMONTHDAY=x", "FREQ=WEEKLY;WKST=XX"):
+            self.assertIsNone(sh.rrule_gap(rule), rule)
+
+    def test_cron(self):
+        cases = {"0 4 * * 3": 7, "0 4 * * 1-5": 3, "0 4 * * MON,FRI": 4, "0 20 * * *": 1, "0 4 * * 0,7": 7,
+                 "CRON_TZ=Asia/Taipei 0 12 * * 0": 7, "0 9 1 * *": 31, "0 9 31 * *": 61, "0 9 1,15 * *": 17, "0 9 32 * *": None, "0 9 5-7 * *": None,
+                 "0 4 1 * 1": None, "0 4 * 6 *": None, "0 4 * * 9": None, "0 4 * * FRI-MON": None, "bad": None}
+        for expr, days in cases.items():
+            self.assertEqual(sh.cron_gap(expr), None if days is None else days * DAY, expr)
+        self.assertEqual(sh.cron_gap("*/10 * * * *"), dt.timedelta(hours=1))
+
+
+class HomeTests(unittest.TestCase):
+    def setUp(self):
+        fake = tempfile.TemporaryDirectory(prefix="schedule-home-")
+        self.home = Path(fake.name)
+        self.addCleanup(fake.cleanup)
+
+    def codex(self, rows):
+        db = self.home / ".codex" / "sqlite" / "codex.db"
+        db.parent.mkdir(parents=True)
+        con = sqlite3.connect(db)
+        con.execute("CREATE TABLE automations (name, status, rrule, last_run_at, created_at, updated_at)")
+        con.executemany("INSERT INTO automations VALUES (?,?,?,?,?,?)", [r if len(r) == 6 else (*r, r[4]) for r in rows])
+        con.commit()
+        con.close()
+        return db
+
+    def claude(self, text):
+        f = self.home / "Library" / "Application Support" / "Claude" / "claude-code-sessions" / "a" / "b" / "scheduled-tasks.json"
+        f.parent.mkdir(parents=True)
+        f.write_text(text if isinstance(text, str) else json.dumps({"scheduledTasks": text}), encoding="utf-8")
+
+    def states(self, agent):
+        return {j["name"]: j["state"] for j in sh.schedule_health(self.home, NOW)[agent]["jobs"]}
+
+    def test_codex(self):
+        weekly = "RRULE:FREQ=WEEKLY;BYDAY=WE"
+        db = self.codex([("fresh", "ACTIVE", weekly, ms(6.9), ms(90)), ("grace", "ACTIVE", weekly, ms(7.9), ms(90)),
+                         ("late", "ACTIVE", weekly, ms(8.1), ms(90)), ("new", "ACTIVE", weekly, None, ms(6)),
+                         ("never", "ACTIVE", weekly, None, ms(20)), ("paused", "PAUSED", weekly, ms(60), ms(90)),
+                         ("odd", "ACTIVE", "FREQ=YEARLY", ms(1), ms(90))])
+        before = db.read_bytes()
+        self.assertEqual(self.states("codex"), {"fresh": "ok", "grace": "ok", "late": "overdue", "new": "ok",
+                                                "never": "overdue", "odd": "unknown"})
+        self.assertEqual(db.read_bytes(), before)
+
+    def test_a_job_switched_on_again_starts_a_new_clock(self):
+        weekly, cron = "FREQ=WEEKLY;BYDAY=WE", "0 4 * * 3"
+        self.codex([("resumed", "ACTIVE", weekly, ms(60), ms(90), ms(1)), ("silent", "ACTIVE", weekly, ms(60), ms(90), ms(20)),
+                    ("ran since", "ACTIVE", weekly, ms(2), ms(90), ms(30)), ("late", "ACTIVE", weekly, ms(9), ms(90), ms(30))])
+        iso = lambda d: (NOW - d * DAY).isoformat().replace("+00:00", "Z")  # noqa: E731
+        base = {"enabled": True, "cronExpression": cron, "createdAt": ms(90)}
+        self.claude([{**base, "id": "resumed", "lastRunAt": iso(60), "missedRunScanFloor": iso(1)},
+                     {**base, "id": "silent", "lastRunAt": iso(60), "missedRunScanFloor": iso(20)},
+                     {**base, "id": "never", "missedRunScanFloor": iso(89.99999)}])
+        self.assertEqual(self.states("codex"), {"resumed": "ok", "silent": "overdue", "ran since": "ok", "late": "overdue"})
+        self.assertEqual(self.states("claude"), {"resumed": "ok", "silent": "overdue", "never": "overdue"})
+        text = "\n".join(sh.report_lines(sh.schedule_health(self.home, NOW)))
+        self.assertIn("claude: silent（0 4 * * 3）上次改設定之後沒有跑過，改設定是 20 天前", text)
+        self.assertIn("claude: never（0 4 * * 3）建立後從沒跑過，建立是 90 天前", text)
+
+    def test_fields_that_cannot_be_read_are_unknown(self):
+        weekly, cron = "FREQ=WEEKLY;BYDAY=WE", "0 4 * * 3"
+        self.codex([("last as text", "ACTIVE", weekly, "last week", ms(2)), ("new status", "ENABLED", weekly, ms(60), ms(90)),
+                    ("no status", None, weekly, ms(60), ms(90)), ("no rule", "ACTIVE", None, ms(1), ms(90)),
+                    ("gone", "DELETED", weekly, ms(60), ms(90))])
+        self.assertEqual(self.states("codex"), dict.fromkeys(("last as text", "new status", "no status", "no rule"), "unknown"))
+        self.claude([{"id": "no switch", "cronExpression": cron, "lastRunAt": "2026-01-01T00:00:00Z", "createdAt": ms(90)},
+                     {"id": "no rule", "enabled": True, "cron": cron, "createdAt": ms(90)},
+                     {"id": "last as text", "enabled": True, "cronExpression": cron, "lastRunAt": "soon", "createdAt": ms(2)},
+                     {"id": "last as number", "enabled": True, "cronExpression": cron, "lastRunAt": ms(1), "createdAt": ms(90)}])
+        self.assertEqual(self.states("claude"), {"no switch": "unknown", "no rule": "unknown", "last as text": "unknown",
+                                                 "last as number": "ok"})
+
+    def test_codex_database_in_use_and_at_rest(self):
+        db = self.codex([("job", "ACTIVE", "FREQ=WEEKLY", ms(1), ms(90))])
+        con = sqlite3.connect(db, isolation_level=None)
+        self.addCleanup(con.close)
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("BEGIN IMMEDIATE")
+        con.execute("UPDATE automations SET last_run_at = ?", (ms(30),))
+        self.assertEqual(self.states("codex"), {"job": "ok"})       # 別人還沒寫完，看到的是寫之前的內容
+        con.execute("COMMIT")
+        self.assertEqual(self.states("codex"), {"job": "overdue"})  # 已寫入、還在 -wal 裡的也要看到
+        con.close()
+        before = sorted(f.name for f in db.parent.iterdir())  # macOS 內建的 sqlite 關閉後會留著 -shm、-wal
+        self.assertEqual(self.states("codex"), {"job": "overdue"})
+        self.assertEqual(sorted(f.name for f in db.parent.iterdir()), before)  # 唯讀：不在旁邊多留檔案
+
+    @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "needs folder permissions")
+    def test_folders_without_permission_are_unknown(self):
+        self.codex([])
+        self.claude([])
+        (self.home / ".gemini" / "config" / "sidecars").mkdir(parents=True)
+        for folder in (".codex/sqlite", "Library/Application Support/Claude/claude-code-sessions", ".gemini/config/sidecars"):
+            (self.home / folder).chmod(0)
+            self.addCleanup((self.home / folder).chmod, 0o755)
+        result = sh.schedule_health(self.home, NOW)
+        self.assertEqual({a: p["status"] for a, p in result.items()}, dict.fromkeys(result, "unknown"))
+
+    @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "needs folder permissions")
+    def test_an_inner_folder_without_permission_is_not_a_missing_schedule(self):
+        base = self.home / "Library" / "Application Support" / "Claude" / "claude-code-sessions"
+        self.codex([])
+        self.claude([{"id": "late", "enabled": True, "cronExpression": "0 4 * * 3", "createdAt": ms(90)}])
+        side = self.home / ".gemini" / "config" / "sidecars" / "weekly"
+        side.mkdir(parents=True)
+        (side / "sidecar.json").write_text('{"builtin": "schedule", "args": ["0 12 * * 0"]}', encoding="utf-8")
+        for folder, agent in ((base / "a", "claude"), (base / "a" / "b", "claude"), (side, "antigravity")):
+            for mode in (0, 0o600):  # 0o600 列得出檔名，但打不開
+                folder.chmod(mode)
+                part = sh.schedule_health(self.home, NOW)[agent]
+                folder.chmod(0o755)
+                self.assertEqual(part["status"], "unknown", (folder.name, oct(mode)))
+        (base / "c" / "d").mkdir(parents=True)  # 另一個帳號讀不到時，讀得到的那個照樣判斷
+        (base / "c").chmod(0)
+        self.addCleanup((base / "c").chmod, 0o755)
+        r = self.run_cli()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("unreadable=claude ", r.stdout)
+        self.assertIn("! OVERDUE claude: late", r.stdout)
+
+    def test_codex_schema_changed_is_unknown_not_ok(self):
+        db = self.codex([])
+        con = sqlite3.connect(db)
+        con.execute("DROP TABLE automations")
+        con.commit()
+        con.close()
+        part = sh.schedule_health(self.home, NOW)["codex"]
+        self.assertEqual(part["status"], "unknown")
+        self.assertIn("unreadable=codex", sh.report_lines(sh.schedule_health(self.home, NOW))[0])
+
+    def test_claude(self):
+        iso = lambda d: (NOW - d * DAY).isoformat().replace("+00:00", "Z")  # noqa: E731
+        self.claude([{"id": "ok", "enabled": True, "cronExpression": "0 4 * * 3", "lastRunAt": iso(1), "createdAt": ms(90)},
+                     {"id": "late", "enabled": True, "cronExpression": "0 4 * * 3", "lastRunAt": iso(9), "createdAt": ms(90)},
+                     {"id": "off", "enabled": False, "cronExpression": "0 4 * * 3", "lastRunAt": iso(90)},
+                     {"id": "once", "enabled": True, "fireAt": ms(30)},
+                     {"id": "nodate", "enabled": True, "cronExpression": "0 4 * * 3"}])
+        self.assertEqual(self.states("claude"), {"ok": "ok", "late": "overdue", "nodate": "unknown"})
+
+    def test_claude_broken_file_is_unknown(self):
+        for text in ("{not json", "[]", '{"scheduledTasks": [1]}', '{"tasks": []}'):
+            with self.subTest(text), tempfile.TemporaryDirectory() as t:
+                self.home = Path(t)
+                self.claude(text)
+                self.assertEqual(sh.schedule_health(self.home, NOW)["claude"]["status"], "unknown")
+
+    def sidecar(self, name, body, edited=30, events=None):
+        f = self.home / ".gemini" / "config" / "sidecars" / name / "sidecar.json"
+        f.parent.mkdir(parents=True)
+        f.write_text(body if isinstance(body, str) else json.dumps(body), encoding="utf-8")
+        os.utime(f, (ms(edited) / 1000,) * 2)
+        folder = self.home / ".gemini" / "antigravity" / "sidecar_data" / name / "events"
+        for stamp, text in (events or {}).items():
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / f"{stamp}.json").write_text(text, encoding="utf-8")
+
+    def test_antigravity(self):
+        weekly = {"builtin": "schedule", "args": ["CRON_TZ=Asia/Taipei 0 12 * * 0", "x"]}
+        ran = lambda days: json.dumps({"timestampMs": str(ms(days))})  # noqa: E731
+        self.sidecar("fresh", weekly, events={"20261201_a": ran(22), "20261221_b": ran(2)})
+        self.sidecar("late", weekly, events={"20261201_a": ran(22)})
+        self.sidecar("new", weekly, edited=2)
+        self.sidecar("never", weekly, edited=30)
+        self.sidecar("changed", weekly, edited=1, events={"20261201_a": ran(22)})
+        self.sidecar("viewer", {"command": "x"})
+        self.sidecar("off", weekly, events={"20261101_a": ran(50)})
+        (self.home / ".gemini" / "config" / "config.json").write_text(json.dumps(
+            {"sidecars": {"off": {"enabled": False}, "late": {"enabled": True}, "new": {}}}), encoding="utf-8")
+        self.sidecar("broken", "{")
+        self.sidecar("odd", weekly, events={"20261221_b": "{}"})
+        self.assertEqual(self.states("antigravity"), {"fresh": "ok", "late": "overdue", "new": "ok", "never": "overdue",
+                                                      "changed": "ok", "broken": "unknown", "odd": "unknown"})
+
+    def test_claude_reads_both_schedule_files(self):
+        self.claude([])
+        other = self.home / "Library" / "Application Support" / "Claude" / "local-agent-mode-sessions" / "a" / "b"
+        other.mkdir(parents=True)
+        (other / "scheduled-tasks.json").write_text(json.dumps({"scheduledTasks": [
+            {"id": "old", "enabled": True, "cronExpression": "0 4 * * 3", "createdAt": ms(40)}]}), encoding="utf-8")
+        self.assertEqual(self.states("claude"), {"old": "overdue"})
+
+    def test_empty_home(self):
+        result = sh.schedule_health(self.home, NOW)
+        self.assertEqual({p["status"] for p in result.values()}, {"missing"})
+        self.assertIn("ok=0 overdue=0 unknown=0 unreadable=none missing=codex,claude,antigravity ", sh.report_lines(result)[0])
+
+    def run_cli(self, home=None, **env):
+        return subprocess.run([sys.executable, str(SCRIPT), "--home", str(home or self.home)], capture_output=True, text=True,
+                              cwd=self.home.parent, env={**os.environ, **env})
+
+    def test_relative_home_and_a_console_without_chinese(self):
+        self.codex([("job", "ACTIVE", "FREQ=DAILY", 1_700_000_000_000, 1_700_000_000_000)])
+        for r in (self.run_cli(self.home.name), self.run_cli(PYTHONIOENCODING="ascii")):
+            self.assertEqual((r.returncode, r.stderr), (1, ""))
+            self.assertIn("overdue=1", r.stdout)
+
+    def test_weekly_script_leaves_no_bytecode_beside_itself(self):
+        scripts = self.home / "scripts"
+        shutil.copytree(SCRIPT.parent, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+        env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+        r = subprocess.run([sys.executable, str(scripts / "collect_weekly_signals.py"), "--help"],
+                           env=env, text=True, capture_output=True)
+        self.assertFalse(r.returncode, r.stderr)
+        self.assertFalse((scripts / "__pycache__").exists())
+
+    def test_exit_codes(self):
+        self.assertEqual(self.run_cli().returncode, 3, "三個都找不到不能當成沒事")
+        self.claude([])
+        r = self.run_cli()
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("missing=codex,antigravity ", r.stdout)
+        (self.home / "Library").rename(self.home / "old")
+        self.claude("{")
+        self.assertEqual(self.run_cli().returncode, 3)
+        self.codex([("late", "ACTIVE", "FREQ=DAILY", 1_700_000_000_000, 1_700_000_000_000)])
+        r = self.run_cli()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("! OVERDUE codex: late", r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_AGENT_WEEKLY_REVIEW_TESTS_TEST_SCHEDULE_HEALTH_PY_4C4112F88F
 
 test -f "{{SYNC_ROOT}}/skills/agent-weekly-review/SKILL.md" && echo "agent-weekly-review installed for Codex, Claude, and AntiGravity"
 ````
