@@ -175,8 +175,8 @@ name: math-practice-kit
 description: "觸發：段考或小考出題（各科，數學可驗算）、雙向細目表、證明題、情境題、熟練練習、把教材做成練習小遊戲、拖拉解題遊戲。"
 metadata:
   short-description: "各科出題（Word 題目卷＋答案卷＋雙向細目表）、照題型卡出題與盲測、練習小遊戲、分類進框與熟練練習；數學另有 SymPy 驗答案、證明題與拖拉解題等理解型遊戲"
-  version: "0.7.5"
-  last-updated: "2026-12-16"
+  version: "0.7.6"
+  last-updated: "2026-12-23"
 ---
 
 # 出題與單人練習遊戲（math-practice-kit）
@@ -20069,7 +20069,7 @@ python-tools-python scripts/make_exam_docx.py <工作資料夾>/spec.json --chec
 
 - **共用步驟**：把盲測資料夾的路徑交給另一個 Agent，提示寫明「只讀寫這個資料夾，不要開其他檔案；每題選一個答案寫進作答.json 的 answers；兩個都對、條件不足、題意不清、看長短或句型就猜得到，寫進 notes」。它寫完後跑 `compare`。
 - **Codex adapter**：`codex exec -m gpt-6.2-sol -c model_reasoning_effort=high -s workspace-write -C <盲測資料夾> "<提示>"`（`-C` 讓它只在盲測資料夾裡工作）。
-- **Claude adapter**：開一個子代理（Agent／Task 工具），提示裡只給盲測資料夾的路徑，不給規格檔；或在盲測資料夾裡跑 `claude -p --model claude-opus-5-5 --effort xhigh "<提示>"`。
+- **Claude adapter**：開一個子代理（Agent／Task 工具），提示裡只給盲測資料夾的路徑，不給規格檔；或在盲測資料夾裡跑 `claude -p --model claude-opus-5-6 --effort xhigh "<提示>"`。
 - **AntiGravity adapter**：在盲測資料夾裡跑 `agy -p "<提示>" --model gemini-4-neon-high`。
 - **Fallback**：三個都不能用時，把 `題本.md` 交給使用者或另一個人作答，答案照 `作答.json` 的格式填；回報寫明盲測是誰做的。
 - **Verification**：`compare` 印出每題 `MISMATCH`（答案不同）、空白、作答者的註記，最後一行 `BLIND 一致 x/y`。不一致或空白時結束碼 1：先檢查題目有沒有歧義、兩個都對或條件不足，修題後重做盲測包、換一個沒看過的 Agent 再答。加 `--packet <盲測資料夾>` 時，做盲測包之後改過的題目標 `STALE`，那一題不算數（結束碼 1）。答對但有註記的題目要看一遍：2026-12-05 實測，答對的題目註記抓到三個真問題（換算成每 100 mL 後其實看得出趨勢、兩個選項只差一個詞、「聞」的甲骨文有會意的說法）。
