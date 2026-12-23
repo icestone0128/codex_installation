@@ -3,6 +3,8 @@
 > 2026-07-21 更新：chezmoi 維持必要安裝；除三 Agent 規則／skills 入口外，新增三 Agent 共用 Python-tools 中立 bridge、env loader、保留既有內容的 shell profile modifier，以及開工／收工 checkpoint。請使用文末自含式 Skill 安裝內容。
 
 
+> 2026-12-23 更新：新增換模型腳本 `scripts/switch-agent-model.py`。新模型出來時，一次列出共用規則、各專案、本機設定與 App 排程裡寫到舊模型的地方，試問新模型、備份、修改、核對，也能還原；三個 Agent 都能用。步驟見套件內的 `references/switch-agent-model.md`。
+
 > 版本：2026-07-21 Cross-Agent Shared Runtime Bridge 版
 > 用途：用「雲端內容主版本 + chezmoi 原生入口 + 每機重建的本機 runtime」讓 Codex、Claude、AntiGravity 在新電腦或既有電腦共用專案、全域規則、skills 與 Python wrapper 指令。
 > 成品：下載者可安裝 `cross-device-sync`，再用內建 `bootstrap-agent-sync.sh` 安裝 chezmoi、預覽、備份、建立 Agent 入口與 Python bridge，並驗證 fresh shell。
@@ -688,7 +690,7 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/SKILL.md")"
 cat > "{{SYNC_ROOT}}/skills/cross-device-sync/SKILL.md" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_SKILL_MD_0E95F5A366'
 ---
 name: cross-device-sync
-description: "觸發：跨裝置同步、換新電腦、chezmoi、全域 skills、core-rules、助手資料或 GitHub 備份的安裝與稽核。"
+description: "觸發：跨裝置同步、換新電腦、換模型（全部換成新版）、chezmoi、全域 skills、core-rules、助手資料或 GitHub 備份的安裝與稽核。"
 metadata:
   short-description: Bootstrap and verify cross-agent portability
   last-updated: "2026-12-23"
@@ -951,6 +953,7 @@ When more detail is needed:
 - Read `references/agent-execution-compatibility.md` before adding or reviewing an Agent-specific connector, plugin, MCP, image tool, sandbox, model, or script branch, or Codex `writable_roots`.
 - Read `references/agent-guardrails.md` before changing `assets/agent-guardrails.json`, running `scripts/apply-agent-guardrails.py`, changing the AntiGravity hook `scripts/agent-guardrails-hook.py` (registered as `arry-guardrails` in `~/.gemini/config/hooks.json` by the apply script, never by hand), editing Claude `permissions.deny` or Codex `default.rules`, or explaining why commit and push no longer prompt.
 - Read `references/shared-agent-helpers.md` when the user wants the device-and-time hook or the session-start hook that brings in the `HANDOFF.md`〈Next action〉excerpt and the Sunday review reminder (both `scripts/agent-context-hook.py`), a quota monitor across the three agents, to steer an agent from a phone, or to set up a scheduled run in any of the three agents.
+- Read `references/switch-agent-model.md` before replacing one Agent's model with another everywhere (「換模型」): `scripts/switch-agent-model.py` lists, probes, backs up, changes and verifies; app schedules, regenerated copies and commits stay separate steps.
 - Run `python3 scripts/audit-agent-compatibility.py --root <path> [...]` to catch exclusionary or single-agent-default wording before syncing LazyPack and Obsidian mirrors.
 - Run `scripts/bootstrap-agent-sync.sh --help` before a real first-install/bootstrap execution. Always audit with `--dry-run` before `--apply`.
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_SKILL_MD_0E95F5A366
@@ -3264,6 +3267,136 @@ Integrated from `mathruffian-dot/cross-device-agent-skills` at the architectural
 
 Do not copy the upstream lowercase paths, `git add .`, Claude-only home assumptions, or commit/push behavior literally.
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_REFERENCES_SOURCE_ADAPTATION_MD_6047167E40
+
+# cross-device-sync/references/switch-agent-model.md
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/references/switch-agent-model.md")"
+cat > "{{SYNC_ROOT}}/skills/cross-device-sync/references/switch-agent-model.md" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_REFERENCES_SWITCH_AGENT_MODEL_MD_A5D99F8023'
+# 換模型：把某個 Agent 的模型從舊的換成新的
+
+新模型出來時，要改的地方散在共用規則、各專案的程式與文件、本機設定和 App 排程。`scripts/switch-agent-model.py` 負責找齊、備份、修改、核對；它不提交、不推送、不改 App 排程。Codex、Claude、AntiGravity 的模型都用同一支。
+
+原則：字句明確是現行設定才自動改；靠近日期、紀錄或寫法特別的，一律列出來等人決定。
+
+## 什麼時候用、什麼時候不用
+
+- 用：使用者說「換模型」「把 X 換成 Y」「某某出新版了，全部換過去」。
+- 只問「換了會動到哪裡」：只跑 `plan`，回報清單就停。
+- 不用：只想在這次對話換模型（用 App 的模型選單）；只改推理強度（直接改設定）。
+- 新舊代號都要使用者講明，或你查到正確代號後請使用者確認。不自己決定換成哪個模型。
+
+## 步驟
+
+以下 `S` 是 `{{SYNC_ROOT}}/skills/cross-device-sync/scripts/switch-agent-model.py`。每一步單獨執行，看過輸出再跑下一步。
+
+```bash
+python3 "$S" plan --from <舊模型> --to <新模型>
+```
+
+最後一行 `PLAN <資料夾>` 是這次的計畫，後面每一步都用 `--plan <資料夾>` 指到它。計畫、試問結果和測試紀錄都在這個本機資料夾，整套步驟要在同一台電腦跑完。
+
+1. **看清單。** 分成幾組：
+   - `CHANGE`：會自動改，每一筆都附原文，逐筆看過。同一句寫著「某日換成 X」「X（某日由 W 換成）」時，日期和前一個模型會一起更新。
+   - `REVIEW`：讀過那一行再決定，下一節有判準。
+   - `GENERATED`：由腳本產生的複本，改完主版本後重新產生，不手改。
+   - `KEEP`：歷史紀錄，不改。掃一眼，確認沒有把現行設定歸到這裡；靠字句判斷的會附原文。
+   - `SCHEDULES`：App 排程自己存模型，用 App 的排程工具改。標 `(in its instructions)` 的是排程的指示文字裡寫到舊模型。
+   - `ALSO NAMED IN WORDS`：用口語或函式名稱提到的，自己看要不要手改。
+   - `NOT LOOKED AT`：這次沒掃的位置，自己確認。
+   - `DIRTY`、`REPO`：檔案有還沒提交的修改，或 git 狀態不對。先處理好再重新 `plan`；這次不處理的專案，在第 3 步用 `--skip-repo <專案名>` 留到下次。
+2. **試新模型、記下現在的測試結果**（兩件事可以同時跑）。`probe` 會真的問新模型一句話，用掉一點點額度；`tests` 記住換之前就不過的測試，之後才不會怪到換模型。
+
+   ```bash
+   python3 "$S" probe --plan <資料夾>
+   python3 "$S" tests --plan <資料夾>
+   ```
+
+   `probe` 失敗就停：代號打錯、命令列太舊或帳號還沒開放。先更新命令列再試，不要跳過。
+3. **決定 REVIEW 並備份。**
+
+   ```bash
+   python3 "$S" backup --plan <資料夾> --change M3,M8 --keep M5
+   ```
+
+   核對印出的檔案清單和「N of N files」。共用檔與專案檔備份在 `{{SYNC_ROOT}}/backups/`；可能有金鑰的（家目錄設定、`.env*`、`*.local.*`、還沒加進 git 或有未提交修改的檔）不顯示原文，也只備份在本機的計畫資料夾。檔案有還沒提交的修改時會擋下；確定要一起改才加 `--allow-dirty <標籤>`，提交時只收自己改的那幾行。
+4. **修改。** 開始前若有檔案在備份後變了，整批不動。
+
+   ```bash
+   python3 "$S" apply --plan <資料夾>
+   ```
+
+5. **補做腳本不做的事**：
+   - `SCHEDULES` 列出的排程逐個換模型，推理強度和權限模式保持原樣。
+   - 重新產生公開複本與鏡像（`shutdown-sync` 的同步步驟）。
+   - `ALSO NAMED IN WORDS` 裡仍有效的說法、函式名稱；測試裡有「已退役模型」清單（`retired`）的，把舊模型加進去。
+6. **核對。**
+
+   ```bash
+   python3 "$S" verify --plan <資料夾>
+   ```
+
+   要看到 `VERIFY ok`。它會重新掃一遍，查剩下的舊名稱、檔案還讀不讀得懂、排程，並跑各專案的測試。
+   - `LEFT`：還有舊名稱。改掉；讀過確定該留的，加 `--accept <標籤>`。
+   - `failed before too, but the output differs`：換之前就不過，但這次結果不一樣。比對 `logs/before` 與 `logs/after` 兩份紀錄，確定無關才加 `--accept <專案名>`。
+   - `NOTE … regenerated`：重新產生過的複本裡還有舊名稱，看那幾行是不是紀錄。
+7. **逐個專案提交**：`STILL TO DO` 列了每個專案改了哪些檔。照使用者的提交規則檢查後再提交、推送，只加清單上的檔。
+8. **其他電腦**：本機設定每台各自一份，在每台重跑整套；已經同步過來的共用檔與專案檔會是新名稱，只剩那台的本機設定要改（上次決定保留的行會再問一次）。
+
+## REVIEW 怎麼決定
+
+| 看到的 | 決定 |
+| :-- | :-- |
+| 交接檔裡「目前用 X」「下次在某台改成 X」 | `--change` |
+| 交接檔、筆記、表格裡「某日用 X 跑過、測過、換過」 | `--keep` |
+| 同一行有日期、日期標題底下、檔名有日期：內容是現行規則 | `--change` |
+| 同上，內容是當時的紀錄 | `--keep` |
+| 一串沿革（「先換成 W，再換成 X」） | 要留沿革就 `--keep`，再自己補上這次 |
+| 測試裡「已退役模型」清單 | `--keep` |
+| 這個檔已經有新模型的名稱 | 先讀：重複的設定鍵要手改；只是說明就照內容決定 |
+| 像檔名或連結 | 檔案真的要改名才手改，否則 `--keep` |
+| 雲端廠商寫法、帶日期尾碼、別的分隔符號（`another spelling`） | 腳本不改。要改就手改，改完重新 `plan`；不用改就 `--keep` |
+| 本機設定的其他位置，或排版不是 App 寫出來的樣子 | 同上 |
+| 讀不了的檔（不是 UTF-8、沒有權限、超過 50 MB） | 自己打開看，再照同樣方式處理 |
+
+每次都要選同一個答案的檔案，寫進設定檔的 `keep` 或 `change`，下次就不再問。
+
+## 設定檔（選用）
+
+`{{SYNC_ROOT}}/knowledge/model-switch.json`。沒有這個檔也能跑，只是沒有專案測試、每次都要重新判斷。
+
+```json
+{
+  "keep": ["SYNC/knowledge/<紀錄檔>.md", "*/100_Todo/projects/*"],
+  "change": ["<專案名>/<一定要改的檔>"],
+  "generated": ["<專案名>/<由腳本產生的資料夾>/*"],
+  "tests": {"<專案名>": [{"cwd": "<子資料夾，可省略>", "cmd": ["python3", "-m", "unittest"], "timeout": 300}]}
+}
+```
+
+- 標籤寫法和清單印出的一樣：`SYNC/…` 是共用根目錄，`<專案名>/…` 是各專案，`~/…` 是家目錄。`*` 也會跨資料夾。
+- 新專案開始用某個模型時，把它的測試指令加進 `tests`。
+
+## 出錯時
+
+- 印 `STOP`：照訊息處理。除了 `apply` 之外，`STOP` 都沒有改任何檔。
+- `apply` 中途停下（訊息會說寫了幾個檔），或核對後決定不換：跑 `python3 "$S" restore --plan <資料夾>`，再重新 `plan`。換過之後又被改的檔不會覆蓋，會列出來給你比對。
+- 結束碼：0 是正常；1 是試問、測試、核對或還原沒有全過；2 是停下來沒做，或沒有任何地方用到舊模型；3 是清單裡還有要決定或先處理的項目。
+
+## 查不到的地方
+
+- git 忽略的檔（專案根目錄的 `.claude/settings*.json`、`.codex/config.toml`、`.env` 會看）、媒體檔與 Office 檔；`NOT LOOKED AT` 列出的位置。
+- 日期寫在前面另一段普通文字裡的紀錄會被當成現行設定，所以 `CHANGE` 要逐筆看。
+- AntiGravity App 自己選的互動模型：在 App 裡改。
+- 其他電腦的設定與排程。
+
+## Agent execution notes
+
+- 共用步驟：三個 Agent 執行同一支腳本、同一份設定檔、同一套核對。
+- Codex adapter：在終端機執行。沙盒要能寫共用根目錄、各專案、`~/.codex/config.toml` 與 `~/.local/share/agent-tools/model-switch`；排程用 Codex App 的 automation 工具改。
+- Claude adapter：在終端機執行；排程用 `scheduled-tasks` 的更新工具改。
+- AntiGravity adapter：在終端機執行；互動模型在 App 裡改。
+- Fallback：某個 Agent 的命令列沒裝在這台時，整套步驟改到有裝的電腦跑。
+- 驗證：`verify` 印 `VERIFY ok`，並且每個有改的專案都已推送。
+AGENT_LAZYPACK_CROSS_DEVICE_SYNC_REFERENCES_SWITCH_AGENT_MODEL_MD_A5D99F8023
 
 # cross-device-sync/scripts/agent-context-hook.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/agent-context-hook.py")"
@@ -9800,6 +9933,1233 @@ exit 1
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_SCRIPTS_SNAPSHOT_DATA_LAYER_SH_C49BE6EA3A
 chmod +x "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/snapshot-data-layer.sh"
 
+# cross-device-sync/scripts/switch-agent-model.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/switch-agent-model.py")"
+cat > "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/switch-agent-model.py" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_SCRIPTS_SWITCH_AGENT_MODEL_PY_4A41501282'
+#!/usr/bin/env python3
+"""Move one agent's model from OLD to NEW everywhere this setup names it.
+
+  plan     list every place that names OLD and what would happen to it (read-only)
+  probe    ask the agent's own command line one tiny question with NEW
+  tests    run the registered tests of the repositories in the plan
+           (before apply: remembers what already fails)
+  backup   settle the undecided places and copy every file that will change
+  apply    write the changes (needs a passed probe and a complete backup)
+  verify   check nothing live still names OLD, files still parse, tests pass
+  restore  put the backed-up files back (only files nobody touched since)
+
+It changes a place on its own only when the wording is clearly live; anything
+near a date, a record or an odd spelling waits for a decision. It never commits,
+pushes, edits an app's schedules or edits generated copies: it lists those as
+steps for the agent. See references/switch-agent-model.md.
+"""
+from __future__ import annotations
+
+import argparse
+import bisect
+import concurrent.futures as cf
+import datetime as dt
+import fnmatch
+import hashlib
+import json
+import os
+import re
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from collections import Counter
+from pathlib import Path
+
+DATE = r"\d{4}-\d{2}-\d{2}"
+MONTHS = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?"
+FULL_DATE = r"(?<!\d)(?:19|20)\d{2}(?:[-/.]\d{1,2}[-/.]\d{1,2}|(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))(?!\d)"
+ANY_DATE = re.compile(FULL_DATE + r"|(?<!\d)(?:19|20)\d{2}(?:[-/.](?:0[1-9]|1[0-2])(?!\d)|\s*年)|\d{1,2}\s*月\s*\d{1,2}\s*日"
+                      rf"|\b{MONTHS} \d{{1,2}},? \d{{4}}|\b\d{{1,2}} {MONTHS} \d{{4}}"
+                      # 12-23 or 12/23, but not a range or a score such as "5-10 次"
+                      r"|(?<![\w./-])(?:0?[1-9]|1[0-2])(?:[-/](?:0[1-9]|[12]\d|3[01])|/[1-9])(?![\w./-]|\s*[次分頁句個字秒歲倍項行章集組人天週年月格張點題步段種件篇則%％])")
+ID = r"(?:claude-[a-z0-9]+(?:-[a-z0-9]+)*|(?:gpt|gemini)-[a-z0-9]+(?:[.-][a-z0-9]+)*)"  # Claude ids never hold a dot
+SWITCHED = r"(?:換成|改成|改用)"
+SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", "synced", ".system", "backups"}
+MEDIA = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic", ".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".opus",
+         ".mp4", ".mov", ".webm", ".mkv", ".pdf", ".pptx", ".docx", ".xlsx", ".zip", ".gz", ".ttf", ".otf", ".woff",
+         ".woff2", ".pyc", ".onnx", ".sqlite", ".db", ".blend"}
+MAX_BYTES = 50_000_000
+SYNC_PARTS = ("core-rules.md", "skills", "knowledge", "workflows", "memories/MEMORY.md")
+HOME_PARTS = (".zshenv", ".zshrc", ".zprofile", ".profile", ".bash_profile", ".config/agent-tools", ".claude/agents",
+              ".claude/commands", ".claude/scheduled-tasks", ".claude/hooks", ".claude/settings.local.json", ".codex/agents", ".codex/prompts", ".gemini/settings.json", "Library/LaunchAgents")
+IGNORED_BUT_LIVE = (".claude/settings.local.json", ".claude/settings.json", ".codex/config.toml", ".env", ".env.local")
+RECORD_DIRS = {"archive", "archived", "backups", "evidence", "local-examples"}
+RECORD_NAMES = ("*changelog*", "*report.md", "results-*", "history.*", "*[-_]history.*")
+CODE = {".py", ".sh", ".zsh", ".bash", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".rb", ".go", ".rs", ".swift", ".pl", ".ps1"}
+EFFORT = r"(?:none|minimal|low|medium|high|xhigh|max)"
+GENERATED = ("*/lazy-pack/*",)
+CLAUDE_SETTINGS, CODEX_CONFIG = "~/.claude/settings.json", "~/.codex/config.toml"
+STALE_HOURS = 24
+RETIRED = "in a line about retired models"
+
+
+class Stop(Exception):
+    """A problem the person or agent has to settle first."""
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def line_hash(line: str) -> str:
+    return sha(line.strip().encode("utf-8"))[:16]
+
+
+# ---------------------------------------------------------------- ways to write a model
+
+def agent_of(model: str) -> str:
+    for prefix, agent in (("claude-", "claude"), ("gpt-", "codex"), ("gemini-", "antigravity")):
+        if model.startswith(prefix):
+            return agent
+    raise Stop(f"cannot tell which agent uses {model!r}: expected claude-…, gpt-… or gemini-…")
+
+
+def check_ids(old: str, new: str) -> str:
+    for m in (old, new):
+        if not re.fullmatch(ID, m):
+            raise Stop(f"not a model id: {m!r} (write it the way the command line takes it, lower case, no brackets)")
+    if old == new:
+        raise Stop("--from and --to are the same model")
+    if agent_of(old) != agent_of(new):
+        raise Stop(f"{old} and {new} belong to different agents")
+    return agent_of(old)
+
+
+def strict(model: str) -> str:
+    """The id as a whole word, ${VAR:-id} included: the only spelling this script replaces."""
+    return rf"(?:(?<![A-Za-z0-9_\-/\\])(?<!anthropic\.)|(?<=:-)){re.escape(model)}(?![A-Za-z0-9_\-@]|\.[0-9])"
+
+
+def loose(model: str) -> str:
+    """The id with any separators, a vendor prefix, a date or version tail, or glued to other text.
+
+    Not a longer version number (…-5 is not …-5-6) and not a longer name (…-sol is not …-sol-mini).
+    """
+    tail = "latest|v[0-9]" if model.startswith("gemini-") else rf"latest|v[0-9]|{EFFORT}\b"  # in Gemini ids the effort is part of the name
+    return "[-_.]".join(re.split("[-.]", model)) + rf"(?![A-Za-z0-9]|[-_.][0-9]{{1,2}}(?![0-9])|-(?!{tail})[A-Za-z])"
+
+
+def spoken(model: str) -> tuple[str, str]:
+    """How people write the model in prose and in a function name, as two plain patterns."""
+    kind, rest = model.split("-", 1)
+    if kind == "claude":
+        parts = rest.split("-")
+        words, nums = [x for x in parts if not x.isdigit()], [x for x in parts if x.isdigit()]
+        return "[- ]?".join(words + ([r"\.".join(nums)] if nums else [])), "_".join(parts)
+    rest = re.sub(r"-(?:low|medium|high|xhigh)$", "", rest)
+    return f"{kind}[- ]?" + rest.replace(".", r"\.").replace("-", "[- ]?"), re.sub(r"[.-]", "_", f"{kind}_{rest}")
+
+
+class Names:
+    """Every pattern for one model, compiled once."""
+
+    def __init__(self, model: str):
+        prose, snake = spoken(model)
+        self.model = model
+        self.strict = re.compile(strict(model))
+        self.loose = re.compile(loose(model), re.I)
+        self.words = re.compile(rf"(?<![A-Za-z0-9])(?:(?:{prose})(?![0-9A-Za-z-]|\.[0-9])|(?:{snake})(?![0-9A-Za-z]|_[0-9]))", re.I)
+        # for a first pass over bytes and for git grep: wide, no look-around
+        self.needle = "|".join(["[-_.]".join(re.split("[-.]", model)), prose, snake])
+        self.bytes = re.compile(self.needle.encode(), re.I)
+
+
+# ---------------------------------------------------------------- places
+
+class Setup:
+    def __init__(self, args):
+        self.home = (Path(args.home).expanduser() if args.home else Path.home()).resolve()
+        given = args.sync_root or os.environ.get("SYNC_ROOT")
+        self.sync = (Path(given).expanduser() if given else Path(__file__).resolve().parents[3]).resolve()
+        if not (self.sync / "skills").is_dir():
+            raise Stop(f"no skills folder under the sync root {self.sync}; pass --sync-root")
+        given = args.projects_root or os.environ.get("PROJECTS_ROOT")
+        self.projects = (Path(given).expanduser() if given else self.sync.parent / "agentic_projects").resolve()
+        if not self.projects.is_dir():
+            raise Stop(f"no projects folder at {self.projects}; pass --projects-root")
+        self.data = Path(os.environ.get("AGENT_DATA_HOME") or self.home / ".local/share/agent-tools") / "model-switch"
+        path = Path(args.config).expanduser() if args.config else self.sync / "knowledge/model-switch.json"
+        self.config = {}
+        if path.is_file():
+            try:
+                self.config = json.loads(path.read_text(encoding="utf-8"))
+            except ValueError as e:
+                raise Stop(f"cannot read {path.name}: {e}")
+        elif args.config:
+            raise Stop(f"no config file at {path}")
+
+    def path(self, label: str) -> Path:
+        top, _, rest = label.partition("/")
+        return {"SYNC": self.sync, "~": self.home}.get(top, self.projects / top) / rest
+
+    def matches(self, label: str, key: str) -> bool:
+        return any(fnmatch.fnmatchcase(label, g) for g in self.config.get(key, []))
+
+
+def is_media(path) -> bool:
+    return os.path.splitext(str(path))[1].lower() in MEDIA
+
+
+def walk(root: Path, unseen: list[Path]):
+    """Files under root; folders that are links lead elsewhere, so they are only reported."""
+    if root.is_file():
+        yield root
+        return
+    for d, dirs, files in os.walk(root, onerror=lambda e: isinstance(e, FileNotFoundError) or unseen.append(Path(e.filename))):
+        dirs[:] = [x for x in dirs if x not in SKIP_DIRS]
+        unseen += [Path(d) / x for x in dirs if os.path.islink(os.path.join(d, x))]
+        for f in files:
+            if not is_media(f):
+                yield Path(d) / f
+
+
+def git(repo: Path, *cmd: str, timeout: int = 60) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "--no-optional-locks", "--literal-pathspecs", "-C", str(repo), *cmd],
+                          capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL,
+                          env={**os.environ, "LC_ALL": "C"})  # bytes, so grep also sees lines that are not UTF-8
+
+
+def names_of(raw: bytes) -> list[str]:
+    return [x for x in os.fsdecode(raw).split("\0") if x]
+
+
+def scan_repo(repo: Path, needle: str) -> dict:
+    """Files of one repository that may name the model (tracked and new ones, not ignored ones)."""
+    out = {"name": repo.name, "files": [], "dirty": [], "new": [], "ignored": [], "problem": "", "head": "", "unseen": []}
+    try:
+        where = Path(os.fsdecode(git(repo, "rev-parse", "--absolute-git-dir").stdout).strip() or repo / ".git")
+        locks = [p.name for p in [*where.glob("*.lock"), *where.glob("refs/heads/*.lock")]]
+        head = git(repo, "rev-parse", "--verify", "-q", "HEAD")
+        out["head"] = head.stdout.decode().strip()
+        listed = names_of(git(repo, "ls-files", "-s", "-z").stdout)
+        behind = git(repo, "rev-list", "--count", "HEAD..@{upstream}")
+        if locks or head.returncode or not listed:
+            out["problem"] = f"git state looks broken ({', '.join(locks) or 'no HEAD or empty index'}); run git_index_guard.py first"
+        elif git(repo, "symbolic-ref", "-q", "HEAD").returncode:
+            out["problem"] = "not on a branch"
+        elif behind.returncode == 0 and behind.stdout.strip() not in (b"", b"0"):
+            out["problem"] = f"the local history is {behind.stdout.decode().strip()} commits behind its remote; bring it up to date first"
+        others = names_of(git(repo, "ls-files", "--others", "--exclude-standard", "-z").stdout)
+        out["unseen"] = [x.split("\t", 1)[1] for x in listed if x.startswith("160000 ")] + [x.rstrip("/") for x in others if x.endswith("/")]
+        r = git(repo, "grep", "--untracked", "-l", "-z", "-i", "-E", needle)
+        if r.returncode not in (0, 1):
+            out["problem"] = "git grep failed: " + r.stderr.decode(errors="replace").strip()[:160]
+            return out
+        out["files"] = [f for f in names_of(r.stdout) if not is_media(f)]
+        out["new"] = sorted(set(others) & set(out["files"]))
+        if out["files"]:
+            s = git(repo, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", *out["files"])
+            out["dirty"] = [x[3:] for x in names_of(s.stdout)] if s.returncode == 0 else list(out["files"])
+        find = re.compile(needle.encode(), re.I)
+        for f in IGNORED_BUT_LIVE:  # settings git does not know about, but the agents read them
+            if f not in out["files"] and (repo / f).is_file() and find.search((repo / f).read_bytes()):
+                out["files"].append(f)
+                out["ignored"].append(f)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        out["problem"] = f"git did not answer: {type(e).__name__}"
+    return out
+
+
+def collect(setup: Setup, names: Names):
+    """({label: text}, {label: why it cannot be read}, repositories, places not looked at)."""
+    texts, unreadable, unseen = {}, {}, []
+    local = []
+    for part in SYNC_PARTS:
+        local += [("SYNC/" + p.relative_to(setup.sync).as_posix(), p) for p in walk(setup.sync / part, unseen)
+                  if not (p.is_symlink() and setup.projects in p.resolve().parents)]  # that repository lists it
+    for part in HOME_PARTS:
+        for p in walk(setup.home / part, unseen):
+            real = p.resolve()
+            if not any(root in real.parents for root in (setup.sync, setup.projects)):
+                local.append(("~/" + p.relative_to(setup.home).as_posix(), p))
+    unseen = [p for p in unseen if not any(root in p.resolve().parents or root == p.resolve() for root in (setup.sync, setup.projects))]
+    hidden = [str(p).replace(str(setup.sync), "SYNC", 1).replace(str(setup.home), "~", 1) for p in unseen]
+
+    def one(item):
+        label, path = item
+        try:
+            if path.stat().st_size > MAX_BYTES:
+                return label, None, "too large to look at"
+            data = path.read_bytes()
+        except FileNotFoundError:
+            return None
+        except OSError as e:
+            return label, None, f"cannot be opened ({type(e).__name__})"
+        if not names.bytes.search(data):
+            return None
+        try:
+            return (label, None, "not a text file") if b"\0" in data else (label, data.decode("utf-8"), "")
+        except UnicodeDecodeError:
+            return label, None, "not UTF-8 text"
+
+    with cf.ThreadPoolExecutor(12) as ex:
+        folders = sorted(p for p in setup.projects.iterdir() if p.is_dir())
+        hidden += [f"{p.name} (not a git repository)" for p in folders if not (p / ".git").exists() and not p.name.startswith(".")]
+        repos = list(ex.map(lambda r: scan_repo(r, names.needle), [p for p in folders if (p / ".git").exists()]))
+        for r in repos:
+            local += [(f"{r['name']}/{f}", setup.projects / r["name"] / f) for f in r["files"]]
+            hidden += [f"{r['name']}/{x} (another repository inside this one)" for x in r["unseen"]]
+        real: dict[str, tuple] = {}
+        for item in local:  # a link to a file that is listed anyway must not become a second copy of it
+            real.setdefault(os.path.realpath(item[1]), item)
+        for hit in ex.map(one, real.values()):
+            if hit and hit[1] is not None:
+                texts[hit[0]] = hit[1]
+            elif hit:
+                unreadable[hit[0]] = hit[2]
+    return texts, unreadable, repos, hidden
+
+
+def schedules(setup: Setup, old: str) -> list[dict]:
+    """App schedules that still name OLD. Read-only: each app owns its own schedule store."""
+    rows, seen = [], set()
+
+    def add(app, name, enabled):
+        if (app, name) not in seen:
+            seen.add((app, name))
+            rows.append({"app": app, "id": name, "enabled": enabled})
+    if agent_of(old) == "claude":
+        bases = [setup.home / x for x in ("Library/Application Support/Claude", ".config/Claude", "AppData/Roaming/Claude")]
+        for f in [f for b in bases if b.is_dir() for f in sorted(b.glob("*/*/*/scheduled-tasks.json"))]:
+            try:
+                tasks = json.loads(f.read_text(encoding="utf-8"))
+                tasks = tasks.get("scheduledTasks", []) if isinstance(tasks, dict) else tasks
+                tasks = [t for t in tasks if isinstance(t, dict)]
+            except (OSError, ValueError, TypeError):
+                add("Claude", "(a schedule store that cannot be read: check in the app)", True)
+                continue
+            for t in tasks:
+                if re.fullmatch(re.escape(old) + r"(\[\w+\])?", str(t.get("model", ""))):
+                    add("Claude", str(t.get("id")), bool(t.get("enabled")))
+    if agent_of(old) == "codex":
+        for where, base in (("Codex", setup.home / ".codex/automations"), ("shared copy", setup.sync / "automations")):
+            for f in sorted(base.glob("*/automation.toml")):
+                try:
+                    text = f.read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError):
+                    add(where, f"{f.parent.name} (cannot be read: check in the app)", True)
+                    continue
+                own = re.search(rf"""^\s*model\s*=\s*["']{re.escape(old)}["']""", text, re.M)
+                if own or re.search(loose(old), text, re.I):
+                    add(where, f.parent.name + ("" if own else " (in its instructions)"), re.search(r"""^status\s*=\s*["']ACTIVE["']""", text, re.M) is not None)
+    return rows
+
+
+# ---------------------------------------------------------------- what to do with each mention
+
+class Page:
+    """One text file: where its lines are, and which of them sit under something with a date."""
+
+    def __init__(self, label: str, text: str):
+        self.label, self.text, self.name = label, text, label.rsplit("/", 1)[-1]
+        self.prose = self.name.lower().endswith((".md", ".txt", ".mdx", ".rst"))
+        self.starts = [0] + [m.end() for m in re.finditer("\n", text)]
+        self.facts: dict[tuple, object] = {}
+        part = re.search(rf"{FULL_DATE}|(?<!\d)20\d{{2}}-(?:0[1-9]|1[0-2])(?!\d)", label)
+        stamp = r"""["']?(?:\w*_at|\w*date|\w*timestamp|created|generated|updated)["']?\s*[:=]\s*["']?(?:19|20)\d{2}-?\d{2}"""
+        data = self.name.lower().endswith((".json", ".jsonl", ".yaml", ".yml", ".csv", ".toml"))
+        self.whole = "in a file or folder with a date in its name" if part else \
+            "in a data file with a date" if data and re.search(stamp, text, re.I) else ""
+        self.under: list[str] = self.outline() if self.prose else [self.whole] * len(self.starts)
+
+    def outline(self) -> list[str]:
+        """For each line the reason it belongs to a date: its heading, its list parent or the line that leads a code block."""
+        front = re.match(r"---\r?\n(.*?)\n---", self.text, re.S)
+        whole = self.whole or ("in a file with a date" if front and re.search(r"^date\s*:", front[1], re.M) else "")
+        out, heads, parents, fence, lead = [], {}, [], "", ""
+        for n in range(len(self.starts)):
+            line = self.line(n)
+            if fence:
+                out.append(whole or lead)
+                if re.match(rf"\s*{re.escape(fence)}", line):
+                    fence = ""
+                continue
+            head = re.match(r"(#{1,6})\s", line)
+            if head:
+                heads = {k: v for k, v in heads.items() if k < len(head[1])}
+                heads[len(head[1])], parents = self.dated(n), []
+            above = "under a dated heading" if any(heads.values()) else ""
+            mark = re.match(r"\s*(`{3,}(?=[^`]*$)|~{3,})", line)
+            if mark:
+                fence = mark[1]
+                last = next((k for k in range(n - 1, -1, -1) if self.line(k).strip()), None)
+                lead = above or (last is not None and (out[last] or (self.dated(last) and "under a line with a date"))) or ""
+                out.append(whole or lead)
+                continue
+            if line.strip():
+                depth = len(line) - len(line.lstrip())
+                parents = [(d, x) for d, x in parents if d < depth]
+                above = above or ("under a line with a date" if any(x for _, x in parents) else "")
+                parents.append((depth, self.dated(n)))
+            out.append(whole or above)
+        return out
+
+    def line_no(self, pos: int) -> int:
+        return bisect.bisect_right(self.starts, pos) - 1
+
+    def span(self, n: int) -> tuple[int, int]:
+        return self.starts[n], self.starts[n + 1] if n + 1 < len(self.starts) else len(self.text)
+
+    def line(self, n: int) -> str:
+        a, b = self.span(n)
+        return self.text[a:b].rstrip("\r\n")
+
+    def near(self, start: int, end: int, reach: int = 300) -> tuple[str, str]:
+        """The text before and after a place, inside its line (lines can be megabytes long)."""
+        a, b = self.span(self.line_no(start))
+        return self.text[max(a, start - reach):start], self.text[end:min(b, end + reach)].rstrip("\r\n")
+
+    def once(self, what: str, n: int, work):
+        if (what, n) not in self.facts:
+            self.facts[what, n] = work(self.line(n))
+        return self.facts[what, n]
+
+    def in_dated_comment(self, n: int) -> bool:
+        """A comment line whose neighbouring comment lines hold a date."""
+        def comment(k):
+            return 0 <= k < len(self.starts) and self.once("comment", k, lambda x: re.match(r"\s*(?:#|//|--|\*|/\*)", x[:200]) is not None)
+        if self.prose or not comment(n):
+            return False
+        a, b = n, n
+        while comment(a - 1) and n - a < 12:
+            a -= 1
+        while comment(b + 1) and b - n < 12:
+            b += 1
+        return any(self.dated(k) for k in range(a, b + 1))
+
+    def dated(self, n: int) -> bool:
+        return self.once("date", n, has_date)
+
+    def hash(self, n: int) -> str:
+        return self.once("hash", n, line_hash)
+
+
+def has_date(line: str) -> bool:
+    return ANY_DATE.search(re.sub(ID, "model", line)) is not None
+
+
+def note_edits(page: Page, start: int, old: str, today: str):
+    """Edits for "DATE switched to OLD" and "OLD (DATE, from PREV)": the date and PREV move along. None if it is no such note."""
+    before, after = page.near(start, start + len(old))
+    base, tail = start - len(before), start + len(old)
+    family = old.split("-", 1)[0] + "-"
+    no_date = rf"(?:(?!{DATE})[^。\n])"
+
+    def moved(m, offset, prev=False):
+        rows = [[offset + m.start("d"), offset + m.end("d"), m["d"], today]]
+        return rows + ([[offset + m.start("prev"), offset + m.end("prev"), m["prev"], old]] if prev else [])
+    m = re.search(rf"(?P<d>{DATE}){no_date}{{0,24}}?[由從]\s*`?(?P<prev>{ID})`?\s*{SWITCHED}\s*[`「]?$", before)
+    if m and m["prev"].startswith(family) and m["prev"] != old:
+        return moved(m, base, True)
+    m = re.search(rf"(?P<d>{DATE})(?P<mid>(?:(?!{DATE})[^`。；，、：（）()\n]){{0,24}}?){SWITCHED}\s*[`「]?$", before)
+    if m and not re.search(rf"[由從]|{ID}", m["mid"]):
+        return moved(m, base)
+    m = re.match(rf"(?P<gap>[^。\n]{{0,80}}?)(?P<d>{DATE})\s*[由從]\s*`?(?P<prev>{ID})`?\s*{SWITCHED}(?!\s*[`「]?{ID})", after) or \
+        re.match(rf"(?P<gap>`?\s*\()(?P<d>{DATE})[^)\n]{{0,30}}?replac(?:ing|ed)\s+`?(?P<prev>{ID})", after)
+    if m and m["prev"].startswith(family) and m["prev"] != old and family not in m["gap"]:
+        return moved(m, tail, True)
+    return None
+
+
+def is_record(label: str) -> bool:
+    parts = label.lower().split("/")
+    named = os.path.splitext(parts[-1])[1] not in CODE  # history_sync.py is a program, not a record
+    return bool(RECORD_DIRS & set(parts[:-1])) or named and any(fnmatch.fnmatchcase(parts[-1], g) for g in RECORD_NAMES)
+
+
+def by_place(setup: Setup, label: str):
+    """What the file's place alone decides."""
+    if setup.matches(label, "generated") or any(fnmatch.fnmatchcase(label, g) for g in GENERATED):
+        return "generated", "copy made by a script"
+    if setup.matches(label, "change"):
+        return "change", "listed in the config"
+    if setup.matches(label, "keep"):
+        return "keep", "listed in the config"
+    return ("keep", "record") if is_record(label) else None
+
+
+def judge(setup: Setup, page: Page, start: int, end: int, note, sibling: bool, names_new: bool) -> tuple[str, str]:
+    """(action, reason). Certain records stay, certain live text changes, everything else is for a person."""
+    place = by_place(setup, page.label)
+    if place:
+        return place
+    n = page.line_no(start)
+    before, after = page.near(start, end)
+    if note is None and (re.search(r"replac(?:ing|ed)\s+`?$", before) or
+                         (re.search(r"[由從]\s*`?$", before) and re.match(rf"`?\s*{SWITCHED}", after))):
+        return "keep", "names the model that was replaced"
+    if page.prose:
+        if page.once("generated", n, lambda x: re.match(r"\s*generated_by\s*:", x) is not None):
+            return "keep", "says which model wrote this file"
+        first = page.once("first", n, lambda x: re.sub(r"^\s*(?:[-*+]|\d+[.)]|\|)?[\s*`]*", "", x[:200]))
+        if ANY_DATE.match(first):
+            return ("keep", "dated entry") if page.name == "HANDOFF.md" and re.match(FULL_DATE, first) else ("review", "dated entry")
+        if page.name == "HANDOFF.md":
+            return "review", "handoff line"
+    elif page.once("retired", n, lambda x: re.search(r"retired|deprecated|legacy|obsolete", x, re.I) is not None):
+        return "review", RETIRED
+    if page.under[n]:
+        return "review", page.under[n]
+    if names_new:
+        return "review", "this file already names the new model"
+    if re.match(r"\.(?:md|json|ya?ml|toml|txt|py|sh|js|html|log|csv)\b", after):
+        return "review", "looks like a file name"
+    if note is not None:
+        others = {x for x in re.findall(ID, before) if x.split("-", 1)[0] == page.text[start:end].split("-", 1)[0]} - {page.text[start:end]}
+        if len(note) == 1 and others:
+            return "review", "in a list of earlier switches"
+        return "change", "dated note: date and previous model move along"
+    if sibling and not has_date(re.split(r"[。；;（）()]", before)[-1] + "model" + re.split(r"[。；;（）()]", after)[0]):
+        return "change", "same line as a dated note"
+    if page.dated(n) or page.in_dated_comment(n):
+        return "review", "in a line with a date" if page.dated(n) else "in a comment with a date"
+    return "change", "live"
+
+
+def is_private(label: str, unsaved: set[str]) -> bool:
+    """Files that can hold secrets: their lines are never shown and their backup stays on this machine."""
+    name = label.rsplit("/", 1)[-1]
+    return label.startswith("~/") or name.startswith(".env") or ".local." in name or label in unsaved
+
+
+def entry(page: Page, start: int, end: int, action: str, reason: str, edits: list, private: bool) -> dict:
+    n = page.line_no(start)
+    before, after = page.near(start, end)
+    around = "" if private else (before[-45:] + page.text[start:end] + after[:35]).strip()
+    return {"label": page.label, "line": n + 1, "action": action, "reason": reason, "around": around, "edits": edits,
+            "hash": page.hash(n)}
+
+
+def bare(label: str, line: int, action: str, reason: str, **more) -> dict:
+    return {"label": label, "line": line, "action": action, "reason": reason, "around": "", "edits": [],
+            "hash": line_hash(f"{label}:{reason}"), **more}
+
+
+def build_items(setup: Setup, texts: dict[str, str], names: Names, new: str, today: str, unsaved: set[str]):
+    items, hints = [], []
+    old, names_new = names.model, Names(new).strict
+    for label, text in texts.items():
+        page, private = Page(label, text), is_private(label, unsaved)
+        ids = list(names.strict.finditer(text))
+        notes = {m.start(): note_edits(page, m.start(), old, today) for m in ids}
+        def sentence(pos):
+            n = page.line_no(pos)
+            a, b = page.span(n)
+            return n, text.count("。", max(a, pos - 2000), pos)
+        noted = {sentence(k) for k, v in notes.items() if v is not None}
+        has_new = names_new.search(text) is not None
+        consent = re.search(rf'"consent_version"\s*:\s*"(?P<d>{DATE})"', text) if label.endswith(".json") else None
+        for m in ids:
+            note = notes[m.start()]
+            action, reason = judge(setup, page, m.start(), m.end(), note, sentence(m.start()) in noted, has_new)
+            edits = [[m.start(), m.end(), old, new], *(note or [])]
+            if consent and action in ("change", "review"):
+                edits.append([consent.start("d"), consent.end("d"), consent["d"], today])
+                reason += "; consent list: its version date moves along"
+            items.append(entry(page, m.start(), m.end(), action, reason, edits, private))
+        whole = {m.start() for m in ids}
+        odd = [m for m in names.loose.finditer(text) if m.start() not in whole]
+        for m in odd:
+            action, reason = by_place(setup, label) or ("review", "")
+            if action in ("change", "review"):
+                action, reason = "review", "another spelling of the id: change it by hand if it is live"
+            items.append(entry(page, m.start(), m.end(), action, reason, [], private))
+        taken = sorted(m.span() for m in [*ids, *odd])
+        for m in names.words.finditer(text):
+            k = bisect.bisect_left(taken, (m.end(),)) - 1
+            if k >= 0 and taken[k][1] > m.start():
+                continue
+            if (by_place(setup, label) or ("review",))[0] in ("change", "review"):
+                hints.append({"label": label, "line": page.line_no(m.start()) + 1, "text": m.group()})
+    # A generated copy of a record keeps the old name for good, exactly like the record itself.
+    records = {i["hash"] for i in items if i["action"] == "keep"} - {i["hash"] for i in items if i["action"] in ("change", "review")}
+    for i in items:
+        if i["action"] == "generated" and i["hash"] in records:
+            i["action"], i["reason"] = "keep", "copy of a record"
+    return items, hints
+
+
+# ---------------------------------------------------------------- the two settings files
+
+def edit_claude_settings(text: str, old: str, new: str) -> tuple[str, list[str], list[str]]:
+    """(new text, what changes, other places that name OLD).
+
+    Default model plus its per-model block; a model without a block falls back to its own default effort.
+    """
+    data = json.loads(text)
+    if not isinstance(data, dict):
+        raise Stop("it is not a settings object")
+    done, model = [], re.fullmatch(re.escape(old) + r"(\[\w+\])?", str(data.get("model", "")))
+    blocks = data.get("modelSettings") if isinstance(data.get("modelSettings"), dict) else {}
+    others = []
+
+    def look(value, where):
+        if isinstance(value, dict):
+            for k, v in value.items():
+                if re.search(loose(old), str(k), re.I) and where != "modelSettings":
+                    others.append(f"{where}.<key>".lstrip("."))
+                look(v, f"{where}.{k}".lstrip("."))
+        elif isinstance(value, list):
+            for v in value:
+                look(v, where + "[]")
+        elif isinstance(value, str) and re.search(loose(old), value, re.I) and where != "model":
+            others.append(where)
+    look(data, "")
+    if data.get("model") and not model and re.search(loose(old), str(data["model"]), re.I):
+        others.append("model")
+    if not model:
+        return text, [], others
+    if json.dumps(data, ensure_ascii=False, indent=2) != text.rstrip("\n"):
+        raise Stop("its layout is not the one the app writes")
+    data["model"] = new + (model[1] or "")
+    done.append("model")
+    if isinstance(blocks.get(old), dict) and isinstance(blocks.get(new, {}), dict):
+        merged = {**blocks[old], **blocks.get(new, {})}
+        if merged != blocks.get(new):
+            data["modelSettings"] = {new: merged, **{k: v for k, v in blocks.items() if k != new}}
+            done.append("modelSettings (" + ", ".join(merged) + ")")
+    return json.dumps(data, ensure_ascii=False, indent=2) + text[len(text.rstrip("\n")):], done, others
+
+
+def edit_codex_config(text: str, old: str, new: str) -> tuple[str, list[str], list[str]]:
+    out, n = re.subn(rf"""^(\s*(?:[\w."'-]+\.)?(?:review_)?model\s*=\s*(["'])){re.escape(old)}(?=\2)""", rf"\g<1>{new}", text, flags=re.M)
+    counter = rf"""\s*["']{re.escape(old)}["']\s*=\s*\d+\s*"""  # how often the app showed a notice about it
+    others = []
+    for line in out.splitlines():
+        if re.search(loose(old), line, re.I) and not re.fullmatch(counter, line):
+            key = re.match(r"""\s*([\w."'-]{1,60})\s*=""", line)
+            others.append(f"key {key[1]}" if key else "a comment or section")
+    return out, [f"model ({n} place{'s' if n > 1 else ''})"] if n else [], others
+
+
+HANDLERS = {CLAUDE_SETTINGS: ("claude", edit_claude_settings), CODEX_CONFIG: ("codex", edit_codex_config)}
+
+
+def settings_items(setup: Setup, old: str, new: str) -> list[dict]:
+    out = []
+    for label, (agent, edit) in HANDLERS.items():
+        if agent != agent_of(old) or not setup.path(label).is_file():
+            continue
+        try:
+            _, done, others = edit(setup.path(label).read_text(encoding="utf-8"), old, new)
+        except Stop as e:
+            out.append(bare(label, 0, "review", f"cannot edit it safely: {e}"))
+            continue
+        except (OSError, ValueError):  # the message could quote the file
+            out.append(bare(label, 0, "review", "cannot edit it safely: it cannot be read"))
+            continue
+        if done:
+            out.append(bare(label, 0, "change", "interactive default: " + "; ".join(done), handler=True))
+        out += [bare(label, 0, "review", f"also named at {where}: change it by hand if it is live") for where in others]
+    return out
+
+
+# ---------------------------------------------------------------- plan
+
+def make_plan(setup: Setup, old: str, new: str, today: str) -> dict:
+    agent = check_ids(old, new)
+    names = Names(old)
+    texts, unreadable, repos, unseen = collect(setup, names)
+    unsaved = {f"{r['name']}/{f}" for r in repos for f in [*r["new"], *r["dirty"], *r["ignored"]]}
+    items, hints = build_items(setup, texts, names, new, today, unsaved)
+    items = settings_items(setup, old, new) + items
+    for label, why in unreadable.items():
+        action, reason = by_place(setup, label) or ("review", "")
+        items.append(bare(label, 0, "keep" if action == "keep" else "review",
+                          reason if action == "keep" else f"{why}: look at it yourself"))
+    for i, item in enumerate(items, 1):
+        item["id"] = f"M{i}"
+    return {"agent": agent, "old": old, "new": new, "today": today, "made": time.time(), "state": "planned", "items": items,
+            "hints": hints, "unseen": unseen, "dirty": sorted(f"{r['name']}/{f}" for r in repos for f in r["dirty"]),
+            "unsaved": sorted(unsaved), "ignored": sorted(f"{r['name']}/{f}" for r in repos for f in r["ignored"]), "repos": {r["name"]: {"head": r["head"], "problem": r["problem"]} for r in repos},
+            "schedules": schedules(setup, old), "sha": {k: sha(v.encode("utf-8")) for k, v in texts.items()}}
+
+
+def other_ids(setup: Setup, old: str) -> list[str]:
+    family = old.split("-", 1)[0]
+    try:
+        text = (setup.sync / "core-rules.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return []
+    return sorted(set(re.findall(rf"(?<![A-Za-z0-9-])(?={family}-){ID}", text)))
+
+
+def show_rest(plan: dict) -> None:
+    if plan["hints"]:
+        print("\nALSO NAMED IN WORDS (look, change by hand if it is live)")
+        for h in plan["hints"]:
+            print(f"  {h['label']}:{h['line']}  {h['text']}")
+    if plan["unseen"]:
+        print("\nNOT LOOKED AT")
+        for x in plan["unseen"]:
+            print(f"  {x}")
+
+
+def show_plan(plan: dict) -> int:
+    """Print the plan; the number of things that still need a decision."""
+    groups = {a: [i for i in plan["items"] if i["action"] == a] for a in ("review", "change", "generated", "keep")}
+    print(f"{plan['agent']}: {plan['old']} -> {plan['new']}")
+    print("SUMMARY " + " ".join(f"{a}={len(g)}" for a, g in groups.items()) +
+          f" schedules={len(plan['schedules'])} repos={len(plan['repos'])}")
+    for title, group in (("REVIEW (read the line, then --change or --keep)", groups["review"]), ("CHANGE", groups["change"])):
+        if group:
+            print(f"\n{title}")
+        for i in group:
+            place = i["label"] + (f":{i['line']}" if i["line"] else "")
+            print(f"  {i['id']:<5}{place}  [{i['reason']}]" + (f"\n       {i['around']}" if i["around"] else ""))
+    for title, group in (("GENERATED (regenerate, do not edit)", groups["generated"]), ("KEEP", groups["keep"])):
+        if group:
+            print(f"\n{title}")
+        for label, reason in dict.fromkeys((i["label"], i["reason"]) for i in group):
+            same = [i for i in group if (i["label"], i["reason"]) == (label, reason)]
+            print(f"  {label}  x{len(same)}  [{reason}]  {' '.join(i['id'] for i in same)}")
+            if reason in ("dated entry", "names the model that was replaced", "record"):  # this script's own judgement: show the wording
+                for text in list(dict.fromkeys(i["around"] for i in same if i["around"]))[:3]:
+                    print(f"       {text}")
+    if plan["schedules"]:
+        print("\nSCHEDULES (change them with the app's own schedule tool)")
+        for s in plan["schedules"]:
+            print(f"  {s['app']}: {s['id']}{'' if s['enabled'] else '  (off)'}")
+    show_rest(plan)
+    blocked = 0
+    touched = {i["label"] for i in plan["items"] if i["action"] in ("change", "review")}
+    for label in plan["dirty"]:
+        if label in touched and not plan["repos"].get(label.split("/", 1)[0], {}).get("problem"):
+            blocked += 1
+            print(f"DIRTY {label}: has changes that are not committed; settle them or pass --allow-dirty {shlex.quote(label)}")
+    for name, r in plan["repos"].items():
+        if r["problem"]:
+            blocked += 1
+            print(f"REPO {name}: {r['problem']}")
+    return blocked + len(groups["review"])
+
+
+def save(folder: Path, plan: dict) -> None:
+    tmp = folder / "plan.json.tmp"
+    tmp.write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, folder / "plan.json")
+
+
+def load(args) -> tuple[Path, dict]:
+    folder = Path(args.plan).expanduser()
+    folder = (folder.parent if folder.name == "plan.json" else folder).resolve()
+    try:
+        return folder, json.loads((folder / "plan.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise Stop(f"cannot read the plan in {folder}: {e}")
+
+
+def cmd_plan(setup, args) -> int:
+    plan = make_plan(setup, args.old, args.new, args.today)
+    if not (any(i["action"] != "keep" for i in plan["items"]) or plan["schedules"] or plan["hints"] or
+            any(r["problem"] for r in plan["repos"].values())):
+        print(f"nothing live names {args.old}. Ids of that agent in core-rules.md: {', '.join(other_ids(setup, args.old)) or 'none'}")
+        for label in dict.fromkeys(i["label"] for i in plan["items"]):
+            print(f"  kept as a record: {label}")
+        show_rest(plan)
+        return 2
+    folder = Path(args.out).expanduser() if args.out else setup.data / f"{time.strftime('%Y%m%d-%H%M%S')}-{args.new}"
+    if (folder / "plan.json").exists():
+        raise Stop(f"{folder} already holds a plan and maybe its backup; choose another --out")
+    folder.mkdir(parents=True, exist_ok=True)
+    folder.chmod(0o700)
+    save(folder, plan)
+    left = show_plan(plan)
+    print(f"\nPLAN {folder.resolve()}")
+    return 3 if left else 0
+
+
+# ---------------------------------------------------------------- probe
+
+def probe_command(agent: str, model: str, effort: str) -> list[str]:
+    ask = "Reply with exactly: OK"
+    if agent == "claude":
+        return ["claude", "-p", "--model", model, "--effort", effort or "xhigh", "--output-format", "json",
+                "--safe-mode", "--tools", "", "--no-session-persistence", ask]
+    if agent == "codex":
+        return ["codex", "exec", "-m", model, "-c", f"model_reasoning_effort={effort or 'high'}", "-s", "read-only",
+                "--skip-git-repo-check", "--ephemeral", ask]
+    return ["agy", "--model", model, "-p", ask]
+
+
+def probe(agent: str, model: str, effort: str, run=subprocess.run) -> tuple[bool, str]:
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            r = run(probe_command(agent, model, effort), cwd=tmp, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                    encoding="utf-8", errors="replace", timeout=180)
+        except FileNotFoundError:
+            return False, "the command line is not installed on this machine"
+        except subprocess.TimeoutExpired:
+            return False, "no answer in 180 seconds"
+    if agent == "claude":
+        # The CLI prints unrecognized_model for good new ids too, so only the answer itself counts.
+        try:
+            data = json.loads(r.stdout)
+        except ValueError:
+            data = {}
+        data = data if isinstance(data, dict) else {}
+        used = [k for k in data.get("modelUsage", {}) if k.split("[")[0] == model]
+        ok = r.returncode == 0 and not data.get("is_error") and bool(used)
+        return ok, "answered" if ok else str(data.get("result") or r.stderr.strip() or f"exit {r.returncode}")[:300]
+    ok = r.returncode == 0 and re.search(r"\bOK\b", r.stdout) is not None
+    if agent == "codex":
+        shown = re.search(r"^model: (\S+)", r.stderr, re.M)
+        ok = ok and (shown is None or shown[1] == model)
+    return ok, "answered" if ok else (r.stderr.strip() or r.stdout.strip() or f"exit {r.returncode}")[-300:]
+
+
+def cmd_probe(setup, args) -> int:
+    folder, plan = load(args)
+    ok, why = probe(plan["agent"], plan["new"], args.effort)
+    (folder / "probe.json").write_text(json.dumps({"ok": ok, "why": why, "model": plan["new"]}), encoding="utf-8")
+    print(f"PROBE {'ok' if ok else 'FAILED'} {plan['new']}: {why}")
+    return 0 if ok else 1
+
+
+# ---------------------------------------------------------------- backup, apply, restore
+
+def pick(plan: dict, ids: str) -> list[dict]:
+    want = [x for x in re.split(r"[,\s]+", ids or "") if x]
+    by_id = {i["id"]: i for i in plan["items"]}
+    unknown = [x for x in want if x not in by_id]
+    if unknown:
+        raise Stop(f"no such item: {', '.join(unknown)}")
+    return [by_id[x] for x in want]
+
+
+def private_copy(folder: Path, kind: str, label: str, data: bytes) -> Path:
+    """A copy inside the plan folder, which only this user can open."""
+    dst = folder / kind / label.replace("~", "home", 1)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_bytes(data)
+    dst.chmod(0o600)
+    return dst
+
+
+def cmd_backup(setup, args) -> int:
+    folder, plan = load(args)
+    if plan["state"] not in ("planned", "backed up"):
+        raise Stop(f"this plan is already {plan['state']}; make a new one")
+    change, keep = pick(plan, args.change), pick(plan, args.keep)
+    if {i["id"] for i in change} & {i["id"] for i in keep}:
+        raise Stop("the same item is in --change and --keep")
+    for i in change:
+        if i["action"] == "generated" or not (i["edits"] or i.get("handler")):
+            raise Stop(f"{i['id']} {i['label']}: this tool cannot change it; edit or regenerate it, then --keep {i['id']}")
+        i["action"] = "change"
+        i.pop("decided", None)
+    for i in keep:
+        i["action"], i["decided"] = "keep", True
+    skipped = set(args.skip_repo or [])
+    if skipped - set(plan["repos"]):
+        raise Stop(f"no such repository: {', '.join(sorted(skipped - set(plan['repos'])))}")
+    for i in plan["items"]:
+        if i["label"].split("/", 1)[0] in skipped:
+            i["action"], i["reason"] = "keep", "repository left out"
+    plan["skipped"] = sorted(skipped)
+    open_items = [i["id"] for i in plan["items"] if i["action"] == "review"]
+    if open_items:
+        raise Stop(f"still undecided: {', '.join(open_items)}")
+    broken = [n for n, r in plan["repos"].items() if r["problem"] and n not in skipped]
+    if broken:
+        raise Stop(f"repair these repositories and plan again, or --skip-repo: {', '.join(broken)}")
+    labels = list(dict.fromkeys(i["label"] for i in plan["items"] if i["action"] == "change"))
+    dirty = [x for x in labels if x in plan["dirty"] and x not in (args.allow_dirty or [])]
+    if dirty:
+        raise Stop("uncommitted changes in: " + ", ".join(dirty))
+    shared = setup.sync / "backups" / f"switch-agent-model.bak.{time.strftime('%Y%m%d-%H%M%S')}"
+    copies, unsaved = {}, set(plan["unsaved"])
+    for label in labels:
+        try:
+            data = setup.path(label).read_bytes()
+        except OSError as e:
+            raise Stop(f"cannot read {label} ({type(e).__name__}); plan again")
+        if label not in HANDLERS and sha(data) != plan["sha"][label]:
+            raise Stop(f"{label} changed since the plan; plan again")
+        if is_private(label, unsaved):
+            dst = private_copy(folder, "backup", label, data)
+        else:
+            dst = shared / label
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(data)
+        if sha(dst.read_bytes()) != sha(data):
+            raise Stop(f"the copy of {label} does not match")
+        copies[label] = {"copy": str(dst), "sha": sha(data)}
+        print(f"  {label}")
+    plan["backup"], plan["state"] = copies, "backed up"
+    save(folder, plan)
+    print(f"BACKUP {len(copies)} of {len(labels)} files; shared copies in {shared.relative_to(setup.sync.parent)}, "
+          f"files that can hold secrets in {folder / 'backup'}")
+    return 0
+
+
+def rewrite(text: str, items: list[dict]) -> str:
+    edits = sorted({tuple(e) for i in items for e in i["edits"]}, reverse=True)
+    limit = len(text) + 1
+    for start, end, was, becomes in edits:
+        if end > limit or text[start:end] != was:
+            raise Stop("the planned edits do not fit the file")
+        text, limit = text[:start] + becomes + text[end:], start
+    return text
+
+
+def write_in_place(path: Path, data: bytes) -> None:
+    """Keeps the mode, a symlink and the cloud drive's own identity of the file."""
+    with open(path, "r+b") as f:
+        f.write(data)
+        f.truncate()
+
+
+def cmd_apply(setup, args) -> int:
+    folder, plan = load(args)
+    if plan["state"] == "applying":
+        raise Stop("an earlier apply stopped half way; run restore, then plan again")
+    if plan["state"] != "backed up":
+        raise Stop("run backup first" if plan["state"] == "planned" else f"this plan is already {plan['state']}")
+    if time.time() - plan["made"] > STALE_HOURS * 3600:
+        raise Stop("the plan is more than a day old; plan again")
+    try:
+        answered = json.loads((folder / "probe.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        answered = {}
+    if not answered.get("ok") or answered.get("model") != plan["new"]:
+        raise Stop("the new model has not answered yet; run probe first")
+    todo: dict[str, list] = {}
+    for i in plan["items"]:
+        if i["action"] == "change":
+            todo.setdefault(i["label"], []).append(i)
+    names, left_ok, ready = Names(plan["old"]), {}, {}
+    for label, items in todo.items():  # work everything out before the first write
+        saved = plan["backup"][label]
+        data = Path(saved["copy"]).read_bytes()
+        if sha(data) != saved["sha"]:
+            raise Stop(f"the backup of {label} is damaged")
+        text = data.decode("utf-8")
+        text = HANDLERS[label][1](text, plan["old"], plan["new"])[0] if label in HANDLERS else rewrite(text, items)
+        ready[label] = text.encode("utf-8")
+        private_copy(folder, "new", label, ready[label])
+        page = Page(label, text)
+        left_ok[label] = [line_hash(page.line(page.line_no(m.start()))) for m in names.loose.finditer(text)]
+
+    def unchanged(label):
+        try:
+            return sha(setup.path(label).read_bytes()) == plan["backup"][label]["sha"]
+        except OSError:
+            return False
+    moved = [x for x in ready if not unchanged(x)]
+    if moved:
+        raise Stop(f"changed since the backup, plan again: {', '.join(moved)}")
+    plan["left_ok"], plan["planned"] = left_ok, {k: sha(v) for k, v in ready.items()}
+    plan["state"] = "applying"
+    save(folder, plan)
+    for n, label in enumerate(sorted(ready, key=lambda x: x in HANDLERS), 1):  # the interactive default goes last
+        path = setup.path(label)
+        try:
+            if not unchanged(label):  # again, right before writing: somebody may have saved it meanwhile
+                raise Stop(f"{label} was changed by somebody else just now")
+            write_in_place(path, ready[label])
+            if path.read_bytes() != ready[label]:
+                raise Stop(f"{label} does not read back as written")
+        except (OSError, Stop) as e:
+            raise Stop(f"{e if isinstance(e, Stop) else f'cannot write {label} ({type(e).__name__})'}; "
+                       f"{n - 1} of {len(ready)} files were written. Run restore, then plan again")
+        print(f"  wrote {label}")
+    plan["state"] = "applied"
+    save(folder, plan)
+    print(f"APPLIED {len(ready)} files")
+    return 0
+
+
+def half_written(now: bytes, old: bytes, new: bytes) -> bool:
+    """The start of the new content over the rest of the old one: what a killed write leaves."""
+    k = next((n for n, (a, b) in enumerate(zip(now, new)) if a != b), min(len(now), len(new)))
+    return now[k:] == old[k:]
+
+
+def cmd_restore(setup, args) -> int:
+    folder, plan = load(args)
+    if plan["state"] not in ("applying", "applied"):
+        raise Stop("nothing was applied with this plan")
+    left = 0
+    for label, saved in plan["backup"].items():
+        try:
+            path, old = setup.path(label), Path(saved["copy"]).read_bytes()
+            new = (folder / "new" / label.replace("~", "home", 1)).read_bytes()
+            now = path.read_bytes()
+            if sha(old) != saved["sha"]:
+                raise Stop("the backup is damaged")
+            if now == old:
+                print(f"  same {label}")
+            elif now == new or (plan["state"] == "applying" and half_written(now, old, new)):
+                write_in_place(path, old)
+                print(f"  restored {label}")
+            else:
+                raise Stop(f"changed after the switch; compare it with {saved['copy']}")
+        except FileNotFoundError:
+            left += 1
+            print(f"  SKIP {label}: the file or its copy is gone; its backup is {saved['copy']}")
+        except (OSError, Stop) as e:
+            left += 1
+            print(f"  SKIP {label}: {e if isinstance(e, Stop) else type(e).__name__}")
+    if not left:
+        plan["state"] = "restored"
+        save(folder, plan)
+    print("RESTORED" if not left else f"RESTORE left {left} files")
+    return 1 if left else 0
+
+
+# ---------------------------------------------------------------- tests and verify
+
+def parse_problem(name: str, data: bytes) -> str:
+    """Where a file stops making sense, without quoting it (the line could hold a secret)."""
+    suffix = os.path.splitext(name)[1].lower()
+    try:
+        if suffix == ".json":
+            json.loads(data.decode("utf-8-sig"))
+        elif suffix == ".py":
+            compile(data, "file", "exec", dont_inherit=True)
+        elif suffix == ".toml":
+            try:
+                import tomllib
+            except ImportError:
+                return ""
+            tomllib.loads(data.decode("utf-8"))
+        elif suffix in (".sh", ".zsh", ".bash"):
+            shell = "zsh" if suffix == ".zsh" or b"zsh" in data.split(b"\n", 1)[0] else "bash"
+            if shutil.which(shell):
+                r = subprocess.run([shell, "-n"], input=data, capture_output=True, timeout=30)
+                if r.returncode:
+                    where = re.search(rb"(?:line |zsh:)(\d+)", r.stderr)
+                    return f"syntax error near line {where[1].decode()}" if where else "syntax error"
+    except (ValueError, SyntaxError) as e:
+        n = getattr(e, "lineno", None)
+        return f"syntax error near line {n}" if n else "syntax error"
+    except subprocess.TimeoutExpired:
+        return ""
+    return ""
+
+
+def alike(a: Path, b: Path) -> bool:
+    """The same output apart from times, addresses and temporary paths."""
+    def calm(p):
+        text = re.sub(r"\S*/(?:T|tmp)/\S+", "TMP", p.read_text(encoding="utf-8", errors="replace"))
+        text = re.sub(r"0x[0-9a-fA-F]+|\b1\d{9}(?:\.\d+)?\b|\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d)?(?:[.,]\d+)?|\b\d\d?:\d\d(?::\d\d)?(?:[.,]\d+)?\b", "TIME", text)
+        return re.sub(r"\b\d+(?:\.\d+)?\s*(?:ms|s|sec|secs|seconds?|秒|毫秒)(?![A-Za-z])", "TIME", text)
+    return a.is_file() and b.is_file() and calm(a) == calm(b)
+
+
+def run_one(cmd: list, cwd: Path, log: Path, timeout: float) -> str:
+    try:
+        with open(log, "wb") as f:
+            p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, start_new_session=True,
+                                 env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+            try:
+                return str(p.wait(timeout=timeout))
+            except subprocess.TimeoutExpired:
+                if hasattr(os, "killpg"):
+                    os.killpg(p.pid, signal.SIGKILL)  # the shell and everything it started
+                else:
+                    p.kill()
+                p.wait()
+                return "timeout"
+    except OSError as e:
+        return type(e).__name__
+
+
+def run_tests(setup: Setup, folder: Path, plan: dict, accept=()) -> tuple[int, list[str]]:
+    """(failures the switch may have caused, repositories without tests).
+
+    Repositories run side by side, one repository's tests in order. The run before
+    apply is kept, so an old failure can be told from a new one.
+    """
+    if plan["state"] not in ("planned", "backed up", "applied"):
+        raise Stop(f"this plan is {plan['state']}; tests belong before backup or after apply")
+    after = plan["state"] == "applied"
+    wanted = ("change",) if after else ("change", "review")
+    touched = sorted({i["label"].split("/", 1)[0] for i in plan["items"] if i["action"] in wanted} & set(plan["repos"]))
+    table = setup.config.get("tests", {})
+    logs, first = folder / "logs" / ("after" if after else "before"), folder / "logs/before"
+    logs.mkdir(parents=True, exist_ok=True)
+    results = first / "results.json"
+    before = json.loads(results.read_text(encoding="utf-8")) if after and results.is_file() else {}
+
+    def one(repo):
+        rows = []
+        for n, t in enumerate(table[repo], 1):
+            log, began = logs / f"{repo}-{n}.log", time.time()
+            code = run_one(t["cmd"], setup.projects / repo / t.get("cwd", "."), log, t.get("timeout", 300))
+            rows.append((repo, code, round(time.time() - began), log))
+        return rows
+    failed, codes = 0, {}
+    with cf.ThreadPoolExecutor(4) as ex:
+        for repo, code, secs, log in [row for rows in ex.map(one, [r for r in touched if table.get(r)]) for row in rows]:
+            codes[log.stem], note = code, ""
+            if code != "0":
+                if before.get(log.stem, "0") == "0":
+                    failed += 1
+                elif repo in accept or (before[log.stem] == code and alike(first / log.name, log)):
+                    note = "  [failed the same way before the switch]"
+                else:
+                    failed += 1
+                    note = f"  [failed before too, but the output differs: compare with {first / log.name}, then --accept {repo}]"
+            print(f"  TEST {'ok' if code == '0' else f'FAIL ({code})'} {repo} {secs}s  {log}{note}")
+    if not after:
+        results.write_text(json.dumps(codes), encoding="utf-8")
+    return failed, [r for r in touched if not table.get(r)]
+
+
+def cmd_tests(setup, args) -> int:
+    folder, plan = load(args)
+    failed, missing = run_tests(setup, folder, plan)
+    if missing:
+        print("  no tests registered: " + ", ".join(missing))
+    print(f"TESTS failed={failed} unregistered={len(missing)}")
+    return 1 if failed else 0
+
+
+def cmd_verify(setup, args) -> int:
+    folder, plan = load(args)
+    if plan["state"] != "applied":
+        raise Stop("an earlier apply stopped half way; run restore" if plan["state"] == "applying" else "this plan is not applied yet")
+    old, new, bad, accept = plan["old"], plan["new"], 0, set(args.accept or ())
+    now = make_plan(setup, old, new, plan["today"])
+    skipped = set(plan.get("skipped", []))
+    # Lines that were read and left on purpose; a line that names the model without a line number is known by its reason.
+    settled = Counter((label, h) for label, hashes in plan["left_ok"].items() for h in hashes)
+    settled.update((i["label"], i["hash"]) for i in plan["items"] if i.get("decided") and (not i["line"] or i["label"] not in plan["left_ok"]))
+    changed = {i["hash"] for i in plan["items"] if i["action"] == "change"}
+    sources = {i["hash"] for i in now["items"] if i["action"] != "generated"}
+    known = {i["label"] for i in plan["items"]}
+    left: dict[str, list] = {}
+    remade: dict[str, list] = {}
+    for i in now["items"]:
+        copy = i["action"] == "generated" or i["reason"] == "copy of a record"
+        if i["label"].split("/", 1)[0] in skipped or i["label"] in accept or (i["reason"] == RETIRED and i["label"] in known) or (i["action"] == "keep" and not copy):
+            continue
+        if copy and now["sha"].get(i["label"]) != plan["sha"].get(i["label"]):
+            remade.setdefault(i["label"], []).append(i)  # regenerated since the plan: what is left came from its source
+            continue
+        if copy and i["hash"] in sources and i["hash"] not in changed:
+            continue  # its source still says so
+        if settled[i["label"], i["hash"]] > 0:
+            settled[i["label"], i["hash"]] -= 1
+        else:
+            left.setdefault(i["label"], []).append(i)
+    for label, items in left.items():
+        bad += 1
+        if by_place(setup, label) == ("generated", "copy made by a script"):
+            print(f"  LEFT {label} x{len(items)}: regenerate it")
+        else:
+            rows = ", ".join(dict.fromkeys(str(i["line"]) if i["line"] else i["reason"] for i in items))
+            print(f"  LEFT {label}: {rows}")
+    for label, items in remade.items():
+        items = [i for i in items if i["hash"] in changed or i["hash"] not in sources]
+        if items:
+            print(f"  NOTE {label}: regenerated, still names {old} in line {', '.join(str(i['line']) for i in items)}; fine if those are records")
+    for name, r in now["repos"].items():
+        if r["problem"] and name not in skipped:
+            bad += 1
+            print(f"  REPO {name}: {r['problem']}")
+    for name in sorted(skipped):
+        print(f"  LEFT OUT {name}: plan again when it is ready")
+    for label, saved in plan["backup"].items():
+        try:
+            data = setup.path(label).read_bytes()
+        except OSError:
+            data = None
+        if data is None:
+            problem = "the file is gone"
+        elif new.encode() not in data:
+            problem = f"does not name {new}"
+        else:
+            problem = parse_problem(label, data)
+            if problem and parse_problem(label, Path(saved["copy"]).read_bytes()):
+                problem = ""  # it did not parse before either
+        if problem:
+            bad += 1
+            print(f"  BROKEN {label}: {problem}")
+    for s in now["schedules"]:
+        bad += 1
+        print(f"  SCHEDULE {s['app']}: {s['id']} still uses {old}")
+    if args.skip_tests:
+        print("  tests skipped")
+    else:
+        failed, missing = run_tests(setup, folder, plan, accept)
+        bad += failed
+        if missing:
+            print("  no tests registered: " + ", ".join(missing))
+    print(f"VERIFY {'ok' if not bad else f'problems={bad}'}")
+    show_rest(now)
+    next_steps(plan)
+    return 1 if bad else 0
+
+
+def next_steps(plan: dict) -> None:
+    groups: dict[str, list] = {}
+    for label in plan["backup"]:
+        top, _, rest = label.partition("/")
+        if label not in plan["ignored"]:
+            groups.setdefault(top, []).append(rest)
+    print("\nSTILL TO DO")
+    if "SYNC" in groups:
+        print("  shared files changed: regenerate the LazyPack copies and the Obsidian mirror")
+        skills = sorted({f.split("/")[1] for f in groups["SYNC"] if f.startswith("skills/")})
+        if skills:
+            print("  run these skills' own tests: " + ", ".join(skills))
+    for repo in sorted(set(groups) - {"SYNC", "~"}):
+        print(f"  commit {repo} (was {plan['repos'][repo]['head'][:9]}): " + " ".join(shlex.quote(f) for f in sorted(groups[repo])))
+    if "~" in groups or plan["ignored"]:
+        print("  local settings are per machine: repeat on every other computer")
+    if plan["agent"] == "antigravity":
+        print("  AntiGravity app: pick the interactive model in the app itself")
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    for name in ("--sync-root", "--projects-root", "--config", "--home"):
+        p.add_argument(name)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("plan")
+    c.add_argument("--from", dest="old", required=True)
+    c.add_argument("--to", dest="new", required=True)
+    c.add_argument("--out", help="new folder for the plan (default: one under the local data folder)")
+    c.add_argument("--today", default=dt.date.today().isoformat(), help=argparse.SUPPRESS)
+    for name in ("probe", "tests", "backup", "apply", "verify", "restore"):
+        c = sub.add_parser(name)
+        c.add_argument("--plan", required=True, metavar="FOLDER")
+        if name == "probe":
+            c.add_argument("--effort", default="", help="reasoning effort to ask for (default: claude xhigh, codex high)")
+        if name == "backup":
+            c.add_argument("--change", default="", metavar="M1,M2")
+            c.add_argument("--keep", default="", metavar="M3,M4")
+            c.add_argument("--allow-dirty", action="append", metavar="LABEL")
+            c.add_argument("--skip-repo", action="append", metavar="NAME", help="leave this repository for later")
+        if name == "verify":
+            c.add_argument("--skip-tests", action="store_true")
+            c.add_argument("--accept", action="append", metavar="REPO_OR_LABEL",
+                           help="a repository whose old test failure you compared, or a file whose left-over lines you read")
+    args = p.parse_args(argv)
+    try:
+        return globals()[f"cmd_{args.cmd}"](Setup(args), args)
+    except Stop as e:
+        print(f"STOP {e}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+AGENT_LAZYPACK_CROSS_DEVICE_SYNC_SCRIPTS_SWITCH_AGENT_MODEL_PY_4A41501282
+chmod +x "{{SYNC_ROOT}}/skills/cross-device-sync/scripts/switch-agent-model.py"
+
 # cross-device-sync/tests/test_agent_context_hook.py
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_agent_context_hook.py")"
 cat > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_agent_context_hook.py" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_AGENT_CONTEXT_HOOK_PY_761CD52BAE'
@@ -13745,6 +15105,827 @@ class SnapshotTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_SNAPSHOT_DATA_LAYER_PY_0072E39C16
+
+# cross-device-sync/tests/test_switch_agent_model.py
+mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_switch_agent_model.py")"
+cat > "{{SYNC_ROOT}}/skills/cross-device-sync/tests/test_switch_agent_model.py" <<'AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_SWITCH_AGENT_MODEL_PY_F454EDE1AA'
+"""switch-agent-model.py on made-up models, a made-up home and small real git repositories."""
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "switch-agent-model.py"
+spec = importlib.util.spec_from_file_location("switch_agent_model", SCRIPT)
+M = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(M)
+
+OLD, NEW, PREV, DAY = "claude-demo-1-1", "claude-demo-1-2", "claude-demo-1-0", "2030-05-06"
+SECRET = "s3cret-value"
+SETTINGS = "~/.claude/settings.json"
+GIT_ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+           "GIT_COMMITTER_EMAIL": "t@example.com", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+
+
+def git(repo, *cmd):
+    subprocess.run(["git", "-C", str(repo), *cmd], check=True, capture_output=True, env=GIT_ENV)
+
+
+def dump(data):
+    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve() / "有 空格"
+        self.sync, self.projects, self.home = (self.root / x for x in ("sync", "projects", "home"))
+        for d in (self.sync / "skills", self.sync / "knowledge", self.projects, self.home / ".claude"):
+            d.mkdir(parents=True)
+        self.write(self.sync / "core-rules.md", f"用 `{OLD}`，設定在 `modelSettings.{OLD}.effortLevel`。\n")
+        self.settings = {"env": {"TOKEN": SECRET}, "model": OLD,
+                         "modelSettings": {OLD: {"window": 5, "effortLevel": "high"}, PREV: {"window": 5}}}
+        self.write(self.home / ".claude/settings.json", dump(self.settings))
+        env = mock.patch.dict(os.environ, {"AGENT_DATA_HOME": str(self.root / "data")})
+        env.start()
+        self.addCleanup(env.stop)
+        self.plans = 0
+
+    def write(self, path, text):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))
+        return path
+
+    def text(self, path):
+        return path.read_bytes().decode("utf-8")
+
+    def repo(self, name, files, commit=True):
+        repo = self.projects / name
+        repo.mkdir()
+        git(repo, "init", "-q", "-b", "main")
+        for f, text in files.items():
+            self.write(repo / f, text)
+        if commit:
+            git(repo, "add", ".")
+            git(repo, "commit", "-qm", "one")
+        return repo
+
+    def config(self, **data):
+        self.write(self.sync / "knowledge/model-switch.json", json.dumps(data))
+
+    def run_it(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = M.main(["--sync-root", str(self.sync), "--projects-root", str(self.projects), "--home", str(self.home), *args])
+        self.out = out.getvalue()
+        return code
+
+    def plan(self, old=OLD, new=NEW):
+        self.plans += 1
+        self.plan_dir = self.root / f"plan{self.plans}"
+        code = self.run_it("plan", "--from", old, "--to", new, "--out", str(self.plan_dir), "--today", DAY)
+        self.data = self.saved() if (self.plan_dir / "plan.json").is_file() else None
+        return code
+
+    def saved(self):
+        return json.loads(self.text(self.plan_dir / "plan.json"))
+
+    def step(self, name, *args):
+        return self.run_it(name, "--plan", str(self.plan_dir), *args)
+
+    def ok(self, name, *args):
+        self.assertEqual(self.step(name, *args), 0, self.out)
+
+    def pass_probe(self):
+        with mock.patch.object(M, "probe", return_value=(True, "answered")):
+            self.ok("probe")
+
+    def switch(self, *backup_args):
+        self.pass_probe()
+        self.ok("backup", *backup_args)
+        self.ok("apply")
+
+    def actions(self, label):
+        return [i["action"] for i in self.data["items"] if i["label"] == label]
+
+    def ids(self, label):
+        return [i["id"] for i in self.data["items"] if i["label"] == label]
+
+    def one(self, text, name="skills/a/note.md"):
+        """The actions a single shared file gets."""
+        self.write(self.sync / name, text)
+        self.plan()
+        return self.actions("SYNC/" + name)
+
+
+class Matching(unittest.TestCase):
+    def hits(self, text, old=OLD):
+        n = M.Names(old)
+        whole = [m.span() for m in n.strict.finditer(text)]
+        return len(whole), len([m for m in n.loose.finditer(text) if m.span() not in whole])
+
+    def test_whole_ids_only(self):
+        for text in (f"`{OLD}`", f"換成{OLD}後", f"{OLD}[1m]", f"modelSettings.{OLD}.effortLevel", f"claude:{OLD}:xhigh", f"用 {OLD}.",
+                     "${MODEL:-" + OLD + "}"):
+            self.assertEqual(self.hits(text), (1, 0), text)
+
+    def test_other_spellings_are_found_but_not_replaced(self):
+        for text in (f"anthropic/{OLD}", f"us.anthropic.{OLD}-v1:0", f"{OLD}-20300101", f"{OLD}-2030-01-02", f"{OLD}@20300101", f"{OLD}-latest",
+                     f"{OLD}-xhigh", f"_{OLD}_", f'"a\\n{OLD}"', "anthropic/claude-demo-1.1", "Claude-Demo-1-1", "claude_demo_1_1", f"x-{OLD}"):
+            self.assertEqual(self.hits(text), (0, 1), text)
+
+    def test_a_longer_model_is_a_different_model(self):
+        for text, old in ((f"claude/{OLD}", "claude-demo-1"), ("gemini-4-demo-high", "gemini-4-demo"), (f"{OLD}-7", OLD), (f"{OLD}5", OLD),
+                          (f"{OLD}.5", OLD), ("gpt-9.1-demo-mini", "gpt-9.1-demo")):
+            self.assertEqual(self.hits(text, old), (0, 0), text)
+
+    def test_names_in_words(self):
+        for text in ("用 Demo 1.1 寫", "`Demo 1.1`", "Demo1.1", "Demo-1.1", "def test_uses_demo_1_1_with"):
+            self.assertTrue(M.Names(OLD).words.search(text), text)
+        for text in ("Demo 1.15", "Demo 1.1.2", "demo_1_12"):
+            self.assertIsNone(M.Names(OLD).words.search(text), text)
+        self.assertTrue(M.Names("gpt-9.1-demo").words.search("GPT-9.1 Demo"))
+        self.assertTrue(M.Names("gemini-9-demo-high").words.search("Gemini 9 Demo"))
+
+    def test_bad_ids(self):
+        for old, new in ((OLD, OLD), ("claude-demo-1.1", NEW), (OLD, "gpt-9-demo"), (OLD, "Claude-Demo-2"), (OLD, NEW + "[1m]"), ("demo", NEW)):
+            with self.assertRaises(M.Stop, msg=(old, new)):
+                M.check_ids(old, new)
+
+
+class Notes(unittest.TestCase):
+    """Sentences that say when the model was switched."""
+
+    def after(self, text, old=OLD, new=NEW):
+        page = M.Page("SYNC/a.md", text)
+        items = [{"edits": [[m.start(), m.end(), old, new], *(M.note_edits(page, m.start(), old, DAY) or [])]}
+                 for m in re.finditer(M.strict(old), text)]
+        return M.rewrite(text, items)
+
+    def test_switched_to(self):
+        for text in (f"Claude 模型 2029-01-02 換成 `{OLD}`）", f"2029-01-02 Claude 模型換成 `{OLD}`：", f"2029-01-02 改用{OLD}"):
+            self.assertEqual(self.after(text), text.replace("2029-01-02", DAY).replace(OLD, NEW))
+
+    def test_switched_from_keeps_the_chain(self):
+        for word in "由從":
+            self.assertEqual(self.after(f"用 `claude -p --model {OLD} --effort xhigh`（2029-01-02 {word} `{PREV}` 換成）。"),
+                             f"用 `claude -p --model {NEW} --effort xhigh`（{DAY} {word} `{OLD}` 換成）。")
+            self.assertEqual(self.after(f"規則：2029-01-02 {word} `{PREV}` 換成 `{OLD}`"), f"規則：{DAY} {word} `{OLD}` 換成 `{NEW}`")
+            self.assertEqual(self.after(f"規則：2029-01-02 {word} {PREV} 換成 {OLD}"), f"規則：{DAY} {word} {OLD} 換成 {NEW}")
+        self.assertEqual(self.after(f"# {OLD} (2029-01-02 ruling, replacing {PREV}), and"),
+                         f"# {NEW} ({DAY} ruling, replacing {OLD}), and")
+
+    def test_the_nearest_date_moves(self):
+        for tail in (f"由 `{PREV}` 換成 `{OLD}`", f"換成 `{OLD}`"):
+            self.assertEqual(self.after(f"規則（2029-01-02 定）：2029-03-04 {tail}"),
+                             f"規則（2029-01-02 定）：{DAY} {tail}".replace(OLD, NEW).replace(PREV, OLD))
+        self.assertEqual(self.after(f"2029-01-02 定 2029-03-04 換成 {OLD}"), f"2029-01-02 定 {DAY} 換成 {NEW}")
+        self.assertEqual(self.after(f"`{OLD}`（2029-01-02 定；2029-03-04 由 `{PREV}` 換成）"), f"`{NEW}`（2029-01-02 定；{DAY} 由 `{OLD}` 換成）")
+
+    def test_two_mentions_share_one_note(self):
+        self.assertEqual(self.after(f"`{OLD}` 與 `{OLD}`（2029-01-02 由 `{PREV}` 換成）"), f"`{NEW}` 與 `{NEW}`（{DAY} 由 `{OLD}` 換成）")
+
+    def test_other_agents_dates_stay(self):
+        line = f"CLI 用 `gpt-9.1-demo`（2029-01-02 由 `gpt-9.0-demo` 換成）。Claude 用 `{OLD}`（2029-03-04 由 `{PREV}` 換成）。"
+        self.assertEqual(self.after(line), f"CLI 用 `gpt-9.1-demo`（2029-01-02 由 `gpt-9.0-demo` 換成）。Claude 用 `{NEW}`（{DAY} 由 `{OLD}` 換成）。")
+        self.assertEqual(self.after(line, "gpt-9.1-demo", "gpt-9.2-demo"),
+                         f"CLI 用 `gpt-9.2-demo`（{DAY} 由 `gpt-9.1-demo` 換成）。Claude 用 `{OLD}`（2029-03-04 由 `{PREV}` 換成）。")
+
+
+class Judging(Case):
+    def test_what_is_live_and_what_is_a_record(self):
+        self.write(self.sync / "skills/a/SKILL.md", f"用 {OLD}\n")
+        self.write(self.sync / "skills/a/evals/results-1.md", f"判分 {OLD}\n")
+        self.write(self.sync / "skills/synced/x.md", OLD)
+        self.repo("p", {"HANDOFF.md": f"- 2029-01-02，用 {OLD}\n- 目前用 {OLD}\n", "archive/x.md": OLD, "run.py": f'M = "{OLD}"\n',
+                        "doc.md": f"---\ngenerated_by: claude:{OLD}:high\n---\n", "CHANGELOG.md": OLD,
+                        "test_a.py": f'for retired in ("{OLD}",): pass\n', "lazy-pack/a.md": f"判分 {OLD}\n用 {OLD}\n"})
+        self.assertEqual(self.plan(), 3)
+        expect = {"SYNC/core-rules.md": ["change", "change"], "SYNC/skills/a/SKILL.md": ["change"],
+                  "SYNC/skills/a/evals/results-1.md": ["keep"], "SYNC/skills/synced/x.md": [],
+                  "p/HANDOFF.md": ["keep", "review"], "p/archive/x.md": ["keep"], "p/run.py": ["change"], "p/doc.md": ["keep"],
+                  "p/CHANGELOG.md": ["keep"], "p/test_a.py": ["review"], "p/lazy-pack/a.md": ["keep", "generated"], SETTINGS: ["change"]}
+        self.assertEqual({k: self.actions(k) for k in expect}, expect)
+
+    def test_anything_near_a_date_waits_for_a_person(self):
+        lines = (f"- 2029-01-02 實測：`claude -p --model {OLD}` 花 12 秒", f"`{OLD}`（2029-01-02 起）", f"from {PREV} to {OLD} on 2029-01-02",
+                 f"2029/01/02 用 {OLD}", f"- 2029-01-02 換成 {OLD}", f"| 2029-01-02 | 換成 `{OLD}` |", f"1. **2029-01-02** 換成 {OLD}",
+                 f"12-23 用 {OLD} 測過", f"12 月 23 日用 {OLD}", f"## 2029-01-02 紀錄\n### 細節\n用 {OLD}",
+                 f"## 2029-01-02 紀錄\n```bash\n# 註解\n```\n用 {OLD}")
+        for line in lines:
+            self.assertEqual(self.one(line + "\n"), ["review"], line)
+
+    def test_a_date_somewhere_above_counts(self):
+        for text in (f"- 2029-01-02 實測：\n  - 用 {OLD}", f"- 2029-01-02 實測：\n  - 細節\n    續行 {OLD}", f"2029-01-02 實測：\n\n```bash\nclaude --model {OLD}\n```",
+                     f"- 2029-01-02 實測：\n\n  ```\n  claude --model {OLD}\n  ```", f"---\ndate: 2029-01-02\n---\n用 {OLD}", f"## 2029-01 紀錄\n用 {OLD}",
+                     f"20290102 實測 {OLD}", f"Jan 2, 2029: {OLD}", f"2 January 2029 {OLD}", f"## 2029-01-02\n```說明```\n用 {OLD}"):
+            self.assertEqual(self.one(text + "\n"), ["review"], text)
+        for name in ("knowledge/2029-01-02-實測.md", "knowledge/20290102-note.md"):
+            self.assertEqual(self.one(f"用 {OLD}\n", name), ["review"], name)
+
+    def test_dates_around_other_kinds_of_files(self):
+        for name, text in (("skills/a/runs/2029-01-02.json", dump({"m": OLD})), ("skills/a/r.json", dump({"judged_at": "2029-01-02", "m": OLD})),
+                           ("skills/a/drafts/2029-01-02-實測/notes.md", f"用 {OLD}\n"), ("skills/a/x.py", f"# 2029-01-02 量測\n# 用 {OLD}\n"),
+                           ("skills/a/note.md", f"- 12/5 實測 {OLD}\n")):
+            self.assertEqual(self.one(text, name), ["review"], name)
+        self.assertEqual(self.one(f"# 2029-01-02 量測\nx = 1\nM = '{OLD}'\n", "skills/a/x.py"), ["change"])
+
+    def test_a_history_of_switches(self):
+        self.assertEqual(self.one(f"沿革：2028-01-01 換成 {PREV}，2029-01-02 換成 {OLD}\n"), ["review"])
+        self.assertEqual(self.one(f"規則：2029-01-02 換成 `{OLD}`。2029-02-03 實測 12 秒（{OLD}）\n"), ["change", "review"])
+
+    def test_programs_with_a_record_like_name(self):
+        self.assertEqual(self.one(f'M = "{OLD}"\n', "skills/a/history_sync.py"), ["change"])
+        self.assertEqual(self.one(f"用 {OLD}\n", "skills/a/report-format.md"), ["change"])
+        self.assertEqual(self.one(f"用 {OLD} 測\n", "skills/a/TEST_REPORT.md"), ["keep"])
+        self.assertIn(f"用 {OLD} 測", self.out)
+
+    def test_a_date_beside_or_after_does_not_count(self):
+        for text in (f"- 2029-01-02 實測\n- 用 {OLD}", f"---\nlast-updated: 2029-01-02\n---\n用 {OLD}", f"5-10 次都用 {OLD}", f"得 3/10 分，用 {OLD}",
+                     f"第 2-14 頁用 {OLD}", f"```\n2029-01-02\n```\n用 {OLD}"):
+            self.assertEqual(self.one(text + "\n"), ["change"], text)
+
+    def test_another_record_on_the_line_of_a_note(self):
+        self.assertEqual(self.one(f"`{OLD}`（2029-01-02 由 `{PREV}` 換成；2029-02-03 用 {OLD} 實測 12 秒）\n"), ["change", "review"])
+
+    def test_handoff_entries_are_kept_only_with_a_full_date_and_are_shown(self):
+        self.repo("p", {"HANDOFF.md": f"- 2029-01-02 用 {OLD} 跑過\n- 5-10 次重試都用 {OLD}\n- 12-23 用 {OLD}\n"})
+        self.plan()
+        self.assertEqual(self.actions("p/HANDOFF.md"), ["keep", "review", "review"])
+        self.assertIn(f"用 {OLD} 跑過", self.out)
+
+    def test_live_wording_changes_by_itself(self):
+        for line in (f"## 模型\n用 {OLD}", f"## 2029-01-02 紀錄\n內容\n## 模型\n用 {OLD}", f"規則：2029-01-02 換成 `{OLD}`", f"M=${{MODEL:-{OLD}}}"):
+            self.assertEqual(self.one(line + "\n"), ["change"], line)
+        self.assertEqual(self.one(f"2029-01-02 規定，2029-02-03 換成 `{OLD}`：`claude --model {OLD}`\n"), ["review"] * 2)
+        self.assertEqual(self.one(f"依 2029-01-02 規定，2029-02-03 換成 `{OLD}`）；用 `claude --model {OLD}`\n"), ["change"] * 2)
+
+    def test_the_replaced_model_is_history(self):
+        for line in (f"已從 `{OLD}` 換成 X", f"由 {OLD} 改成 X", f"X, replacing {OLD}"):
+            self.assertEqual(self.one(line + "\n"), ["keep"], line)
+
+    def test_a_file_that_already_names_the_new_model(self):
+        self.assertEqual(self.one(json.dumps({NEW: 6, OLD: 5}), "skills/a/limits.json"), ["review"])
+
+    def test_file_names_and_odd_spellings(self):
+        for line in (f"[設定]({OLD}.md)", f"_{OLD}_", "anthropic/claude-demo-1.1", f"{OLD}-2030-01-02"):
+            self.assertEqual(self.one(line + "\n"), ["review"], line)
+        self.assertEqual(self.step("backup", "--change", self.ids("SYNC/skills/a/note.md")[0]), 2)
+
+    def test_a_stale_copy_is_not_a_record(self):
+        line = f"用 {OLD}\n"
+        self.write(self.sync / "skills/a/SKILL.md", line)
+        self.repo("p", {"CHANGELOG.md": line, "lazy-pack/a.md": line})
+        self.plan()
+        self.assertEqual(self.actions("p/lazy-pack/a.md"), ["generated"])
+        self.switch()
+        self.assertEqual(self.step("verify"), 1)
+        self.assertIn("LEFT p/lazy-pack/a.md", self.out)
+
+    def test_a_regenerated_copy_only_gets_a_note(self):
+        line = f"用 {OLD}\n"
+        self.write(self.sync / "skills/a/SKILL.md", line)
+        self.write(self.sync / "skills/a/CHANGELOG.md", line)
+        self.repo("p", {"lazy-pack/a.md": line + line})
+        self.plan()
+        self.switch()
+        self.assertEqual(self.step("verify"), 1)
+        self.write(self.projects / "p/lazy-pack/a.md", f"用 {NEW}\n" + line)
+        self.ok("verify")
+        self.assertIn("NOTE p/lazy-pack/a.md: regenerated", self.out)
+
+    def test_config_wins(self):
+        self.write(self.sync / "knowledge/log.md", f"用 {OLD}\n")
+        self.repo("p", {"archive/live.md": OLD})
+        self.config(keep=["SYNC/knowledge/log.md"], change=["p/archive/live.md"])
+        self.plan()
+        self.assertEqual((self.actions("SYNC/knowledge/log.md"), self.actions("p/archive/live.md")), (["keep"], ["change"]))
+
+
+class Looking(Case):
+    def test_plan_is_read_only_and_shows_no_secrets(self):
+        self.write(self.home / ".zshenv", f"export TOKEN={SECRET} MODEL={OLD}\n")
+        repo = self.repo("p", {"run.py": OLD, ".env": f"TOKEN={SECRET} MODEL={OLD}\n", "a.local.json": f'["{SECRET}", "{OLD}"]'})
+        self.write(repo / "new.txt", f"{SECRET} {OLD}\n")
+        before = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.root.rglob("*") if p.is_file()}
+        self.plan()
+        self.assertEqual({p: (p.read_bytes(), p.stat().st_mtime_ns) for p in before}, before)
+        self.assertNotIn(SECRET, self.text(self.plan_dir / "plan.json") + self.out)
+        self.assertEqual([self.actions(x) for x in ("~/.zshenv", "p/.env", "p/a.local.json", "p/new.txt")], [["change"]] * 4)
+
+    def test_secrets_stay_on_this_machine(self):
+        repo = self.repo("p", {".env": f"TOKEN={SECRET} MODEL={OLD}\n"})
+        self.write(repo / "new.json", f'["{SECRET}", "{OLD}"]')
+        self.write(self.home / ".config/agent-tools/x.sh", f"M={OLD}\nif 'TOKEN={SECRET}\n")
+        self.plan()
+        self.switch("--allow-dirty", "p/new.json")
+        self.step("verify")
+        self.assertNotIn(SECRET, self.out)
+        shared = "".join(self.text(p) for p in (self.sync / "backups").rglob("*") if p.is_file())
+        self.assertIn(OLD, shared)
+        self.assertNotIn(SECRET, shared)
+        mine = self.plan_dir / "backup/home/.claude/settings.json"
+        self.assertIn(SECRET, self.text(mine))
+        self.assertEqual((mine.stat().st_mode & 0o777, self.plan_dir.stat().st_mode & 0o777), (0o600, 0o700))
+
+    def test_new_files_stay_private_in_a_broken_repository_too(self):
+        repo = self.repo("p", {"a.py": "1\n"})
+        self.write(repo / "conf.json", f'["{SECRET}", "{OLD}"]')
+        git(repo, "checkout", "-q", "--detach")
+        self.plan()
+        self.assertEqual(self.actions("p/conf.json"), ["change"])
+        self.assertNotIn(SECRET, self.text(self.plan_dir / "plan.json") + self.out)
+
+    def test_uncommitted_changes_are_private(self):
+        repo = self.repo("p", {"config.json": f'["", "{OLD}"]'})
+        self.write(repo / "config.json", f'["{SECRET}", "{OLD}"]')
+        self.plan()
+        self.ok("backup", "--allow-dirty", "p/config.json")
+        shared = "".join(self.text(p) for p in (self.sync / "backups").rglob("*") if p.is_file())
+        self.assertNotIn(SECRET, self.text(self.plan_dir / "plan.json") + self.out + shared)
+
+    def test_ignored_agent_settings_are_found(self):
+        repo = self.repo("p", {".gitignore": ".claude/\n"})
+        self.write(repo / ".claude/settings.local.json", dump({"model": OLD, "k": SECRET}))
+        self.write(self.home / ".gemini/settings.json", dump({"m": OLD}))
+        self.plan()
+        self.assertNotIn(SECRET, self.text(self.plan_dir / "plan.json") + self.out)
+        self.switch()
+        self.assertIn(NEW, self.text(repo / ".claude/settings.local.json"))
+        self.assertIn(NEW, self.text(self.home / ".gemini/settings.json"))
+        self.ok("verify")
+        self.assertNotIn("commit p", self.out)
+
+    def test_a_link_to_a_project_file_belongs_to_the_project(self):
+        repo = self.repo("p", {"a.md": f"用 {OLD}\n"})
+        (self.sync / "skills/a").mkdir()
+        (self.sync / "skills/a/link.md").symlink_to(repo / "a.md")
+        self.plan()
+        self.assertEqual((self.actions("SYNC/skills/a/link.md"), self.actions("p/a.md")), ([], ["change"]))
+        self.switch("--skip-repo", "p")
+        self.assertEqual(self.text(repo / "a.md"), f"用 {OLD}\n")
+
+    def test_one_file_with_two_paths(self):
+        self.write(self.sync / "skills/a/a.md", f"用 {OLD}\n")
+        (self.sync / "skills/a/b.md").symlink_to("a.md")
+        self.write(self.home / ".profile", f"M={OLD}\n")
+        (self.home / ".zprofile").symlink_to(".profile")
+        self.plan()
+        self.assertEqual(sum(self.actions(x) != [] for x in ("SYNC/skills/a/a.md", "SYNC/skills/a/b.md")), 1)
+        self.switch()
+        self.ok("verify")
+        self.assertEqual((self.text(self.sync / "skills/a/a.md"), self.text(self.home / ".profile")), (f"用 {NEW}\n", f"M={NEW}\n"))
+
+    def test_long_lines_do_not_take_forever(self):
+        self.write(self.sync / "skills/a/big.json", "[" + ", ".join(f'{{"m": "{OLD}", "n": "{"x" * 200}"}}' for _ in range(2000)) + "]")
+        self.write(self.sync / "skills/a/big.md", " ".join([OLD, "Demo 1.1", "字" * 80] * 1000))
+        began = time.monotonic()
+        self.plan()
+        self.assertLess(time.monotonic() - began, 6)
+        self.assertEqual(set(self.actions("SYNC/skills/a/big.json") + self.actions("SYNC/skills/a/big.md")), {"change"})
+
+    def test_new_files_count_and_ignored_files_do_not(self):
+        repo = self.repo("p", {"a.py": "x = 1\n", ".gitignore": "ignored.py\n", ":odd'名.py": "1\n"})
+        for f in ("新檔.py", "ignored.py", ":odd'名.py"):
+            self.write(repo / f, f'M = "{OLD}"\n')
+        self.plan()
+        self.assertEqual((self.actions("p/新檔.py"), self.actions("p/ignored.py")), (["change"], []))
+        self.assertEqual(self.data["dirty"], ["p/:odd'名.py", "p/新檔.py"])
+
+    def test_files_that_cannot_be_read_are_reported(self):
+        self.write(self.sync / "skills/a/big5.md", f"模型 {OLD}".encode("big5"))
+        self.write(self.sync / "skills/a/data.bin", b"\0" + OLD.encode())
+        self.repo("p", {"x.dat": f"模型 {OLD}".encode("big5"), "b.txt": OLD, ".gitattributes": "b.txt binary\n"})
+        self.plan()
+        self.assertEqual([self.actions(x) for x in ("SYNC/skills/a/big5.md", "SYNC/skills/a/data.bin", "p/x.dat", "p/b.txt")],
+                         [["review"], ["review"], ["review"], ["change"]])
+        keep = [i["id"] for i in self.data["items"] if i["action"] == "review"]
+        self.switch("--keep", ",".join(keep))
+        self.ok("verify")
+
+    @unittest.skipIf(os.name == "nt" or not hasattr(os, "geteuid") or os.geteuid() == 0, "needs file permissions")
+    def test_a_file_without_permission_is_reported(self):
+        path = self.write(self.sync / "skills/a/x.md", OLD)
+        path.chmod(0)
+        self.addCleanup(path.chmod, 0o600)
+        self.plan()
+        self.assertEqual(self.actions("SYNC/skills/a/x.md"), ["review"])
+
+    def test_places_it_does_not_look_at_are_named(self):
+        outside = self.root / "outside"
+        self.write(outside / "SKILL.md", OLD)
+        (self.sync / "skills/linked").symlink_to(outside, target_is_directory=True)
+        self.write(self.projects / "loose/a.py", OLD)
+        self.write(self.home / ".zshrc", "x=1\n")
+        self.plan()
+        self.assertIn("NOT LOOKED AT", self.out)
+        self.assertEqual(sorted(self.data["unseen"]), ["SYNC/skills/linked", "loose (not a git repository)"])
+        self.assertEqual(self.plan(old="claude-demo-7-7"), 2)
+        self.assertIn("loose (not a git repository)", self.out)
+
+    def test_repositories_inside_and_with_a_dot(self):
+        self.repo("p", {"a.py": "1\n"})
+        self.repo("p/inner", {"b.py": OLD})
+        self.repo(".hidden", {"c.py": OLD})
+        self.plan()
+        self.assertIn("p/inner (another repository inside this one)", self.data["unseen"])
+        self.assertEqual(self.actions(".hidden/c.py"), ["change"])
+
+    def test_nothing_found(self):
+        self.assertEqual(self.plan(old="claude-demo-7-7"), 2)
+        self.assertIn(OLD, self.out)
+
+    def test_only_records_left(self):
+        self.repo("p", {"CHANGELOG.md": "claude-demo-7-7\n"})
+        self.assertEqual(self.plan(old="claude-demo-7-7"), 2)
+        self.assertIn("kept as a record: p/CHANGELOG.md", self.out)
+
+    def test_only_words_or_a_broken_repository_is_not_nothing(self):
+        self.repo("p", {"a.md": "用 Demo 7.7\n"})
+        self.assertEqual(self.plan(old="claude-demo-7-7"), 0)
+        self.assertIn("ALSO NAMED IN WORDS", self.out)
+        self.write(self.projects / "p/a.md", "x\n")
+        self.write(self.projects / "p/.git/index.lock", "")
+        self.assertEqual(self.plan(old="claude-demo-7-7"), 3)
+
+    def test_an_earlier_plan_is_not_overwritten(self):
+        self.plan()
+        self.assertEqual(self.run_it("plan", "--from", OLD, "--to", NEW, "--out", str(self.plan_dir)), 2)
+
+    def test_schedules(self):
+        store = {"scheduledTasks": [{"id": "weekly", "model": OLD, "enabled": True}, {"id": "off", "model": OLD + "[1m]", "enabled": False},
+                                    {"id": "other", "model": PREV, "enabled": True}]}
+        for box, text in (("a", json.dumps(store)), ("b", json.dumps(store["scheduledTasks"])), ("c", "{broken")):
+            self.write(self.home / f"Library/Application Support/Claude/{box}/1/2/scheduled-tasks.json", text)
+        self.plan()
+        self.assertEqual([(s["id"], s["enabled"]) for s in self.data["schedules"]][:2], [("weekly", True), ("off", False)])
+        self.assertIn("cannot be read", self.data["schedules"][2]["id"])
+
+
+class Repositories(Case):
+    def test_states_that_block(self):
+        self.repo("locked", {"a.py": OLD})
+        self.write(self.projects / "locked/.git/refs/heads/main.lock", "")
+        self.repo("empty", {"a.py": OLD}, commit=False)
+        origin = self.repo("origin", {"a.py": OLD})
+        git(self.root, "clone", "-q", str(origin), str(self.projects / "behind"))
+        self.write(origin / "b.py", "1\n")
+        git(origin, "add", "b.py")
+        git(origin, "commit", "-qm", "two")
+        git(self.projects / "behind", "fetch", "-q")
+        self.repo("loose", {"a.py": OLD})
+        git(self.projects / "loose", "checkout", "-q", "--detach")
+        self.assertEqual(self.plan(), 3)
+        problems = {k: v["problem"] for k, v in self.data["repos"].items()}
+        for name, text in (("locked", "main.lock"), ("empty", "empty index"), ("behind", "1 commits behind"), ("loose", "not on a branch")):
+            self.assertIn(text, problems[name])
+        self.assertEqual(problems["origin"], "")
+        self.assertEqual(self.step("backup"), 2)
+        self.assertIn("repair these", self.out)
+        self.switch(*[x for n in ("locked", "empty", "behind", "loose") for x in ("--skip-repo", n)])
+        self.assertEqual(self.text(self.projects / "behind/a.py"), OLD)
+        self.ok("verify")
+        self.assertIn("LEFT OUT behind", self.out)
+
+    def test_a_worktree(self):
+        main = self.repo("p", {"run.py": f'M = "{OLD}"\n'})
+        git(main, "worktree", "add", "-q", str(self.projects / "tree"), "-b", "side")
+        self.plan()
+        self.assertEqual((self.actions("tree/run.py"), self.data["repos"]["tree"]["problem"]), (["change"], ""))
+
+    def test_uncommitted_changes_block_that_file(self):
+        repo = self.repo("p", {"run.py": f'M = "{OLD}"\n'})
+        self.write(repo / "run.py", f'M = "{OLD}"\nX = 1\n')
+        self.assertEqual(self.plan(), 3)
+        self.assertEqual(self.step("backup"), 2)
+        self.assertIn("p/run.py", self.out)
+        self.ok("backup", "--allow-dirty", "p/run.py")
+
+
+class Switching(Case):
+    def ready(self, **files):
+        self.repo("p", {"run.py": f'M = "{OLD}"\n', **files})
+        self.plan()
+
+    def test_whole_run(self):
+        self.write(self.sync / "skills/a/SKILL.md", f"用 {OLD}\r\n最後一行 {OLD}")
+        script = self.write(self.sync / "skills/a/go.sh", f"claude --model {OLD}\n")
+        script.chmod(0o755)
+        real = self.write(self.home / "real.sh", f"M={OLD}\n")
+        (self.home / ".config/agent-tools").mkdir(parents=True)
+        (self.home / ".config/agent-tools/link.sh").symlink_to(real)
+        self.config(tests={"p": [{"cmd": [sys.executable, "run.py"]}]})
+        self.ready(**{"README.md": f"用 `{OLD}`（2029-01-02 由 `{PREV}` 換成）。\n", "b.py": f"# {OLD} (2029-01-02 ruling, replacing {PREV})\n",
+                      "it's 名.py": f'M = "{OLD}"\n', "000/consent.json": dump({"consent_version": "2029-01-02", "models": [OLD], "m": OLD})})
+        self.ok("backup")
+        self.assertEqual(self.step("apply"), 2)
+        self.assertIn("run probe first", self.out)
+        self.pass_probe()
+        self.ok("apply")
+        self.assertEqual(self.text(self.sync / "skills/a/SKILL.md"), f"用 {NEW}\r\n最後一行 {NEW}")
+        self.assertEqual(script.stat().st_mode & 0o777, 0o755)
+        self.assertTrue((self.home / ".config/agent-tools/link.sh").is_symlink())
+        self.assertEqual(self.text(real), f"M={NEW}\n")
+        self.assertEqual(json.loads(self.text(self.projects / "p/000/consent.json")), {"consent_version": DAY, "models": [NEW], "m": NEW})
+        self.assertEqual(self.text(self.projects / "p/README.md"), f"用 `{NEW}`（{DAY} 由 `{OLD}` 換成）。\n")
+        after = json.loads(self.text(self.home / ".claude/settings.json"))
+        self.assertEqual((after["model"], after["env"]), (NEW, self.settings["env"]))
+        self.assertEqual(after["modelSettings"], {NEW: {"window": 5, "effortLevel": "high"}, **self.settings["modelSettings"]})
+        self.ok("verify")
+        self.assertIn("TEST ok p", self.out)
+        self.assertIn("""'it'"'"'s 名.py'""", self.out)
+        self.assertEqual(self.step("apply"), 2)
+        self.ok("restore")
+        self.assertEqual(self.text(self.sync / "skills/a/SKILL.md"), f"用 {OLD}\r\n最後一行 {OLD}")
+        self.assertEqual(json.loads(self.text(self.home / ".claude/settings.json")), self.settings)
+
+    def test_undecided_lines_block(self):
+        self.ready(**{"HANDOFF.md": f"目前用 {OLD}\n下一步 {OLD}\n"})
+        a, b = self.ids("p/HANDOFF.md")
+        self.assertEqual(self.step("backup"), 2)
+        self.assertIn(a, self.out)
+        self.assertEqual(self.step("backup", "--change", "M99"), 2)
+        self.assertEqual(self.step("backup", "--change", a, "--keep", f"{a},{b}"), 2)
+        self.switch("--change", a, "--keep", b)
+        self.assertEqual(self.text(self.projects / "p/HANDOFF.md"), f"目前用 {NEW}\n下一步 {OLD}\n")
+        self.ok("verify")
+
+    def test_verify_knows_which_line_was_kept(self):
+        self.ready(**{"HANDOFF.md": f"目前用 {OLD}\n舊的 {OLD}\n"})
+        a, b = self.ids("p/HANDOFF.md")
+        self.switch("--change", a, "--keep", b)
+        self.write(self.projects / "p/HANDOFF.md", f"目前用 {NEW}\n別的 {OLD}\n")
+        self.assertEqual(self.step("verify"), 1)
+        self.assertIn("LEFT p/HANDOFF.md: 2", self.out)
+
+    def test_a_kept_and_a_changed_mention_on_one_line(self):
+        self.ready(**{"HANDOFF.md": f"目前用 {OLD}，舊的是 {OLD}\n"})
+        a, b = self.ids("p/HANDOFF.md")
+        self.switch("--change", a, "--keep", b)
+        self.assertEqual(self.text(self.projects / "p/HANDOFF.md"), f"目前用 {NEW}，舊的是 {OLD}\n")
+        self.ok("verify")
+
+    def test_newer_work_is_never_overwritten(self):
+        self.ready()
+        self.write(self.projects / "p/run.py", f'M = "{OLD}"  # newer\n')
+        self.assertEqual(self.step("backup"), 2)
+        self.plan()
+        self.pass_probe()
+        self.ok("backup", "--allow-dirty", "p/run.py")
+        self.write(self.projects / "p/run.py", "someone else\n")
+        self.assertEqual(self.step("apply"), 2)
+        self.assertIn(OLD, self.text(self.sync / "core-rules.md"))
+
+    def test_work_saved_while_apply_runs_is_kept(self):
+        self.ready()
+        self.pass_probe()
+        self.ok("backup")
+        other, real = self.projects / "p/run.py", M.write_in_place
+
+        def slow(path, data):
+            real(path, data)
+            self.write(other, "saved just now\n")
+        with mock.patch.object(M, "write_in_place", slow):
+            self.assertEqual(self.step("apply"), 2)
+        self.assertEqual(self.text(other), "saved just now\n")
+        self.assertIn("Run restore", self.out)
+        self.assertEqual(self.step("verify"), 2)
+        self.assertEqual(self.step("restore"), 1)
+        self.assertEqual(self.text(other), "saved just now\n")
+        self.assertIn(OLD, self.text(self.sync / "core-rules.md"))
+
+    def test_a_killed_apply_can_be_undone(self):
+        for cut in (0, 9, 10_000):
+            self.setUp()
+            self.write(self.sync / "skills/a/SKILL.md", f"{OLD} 開頭\n" + "內容\n" * 50 + f"{OLD}\n")
+            self.ready()
+            before = self.text(self.sync / "skills/a/SKILL.md")
+            self.pass_probe()
+            self.ok("backup")
+
+            def killed(path, data):
+                with open(path, "r+b") as f:
+                    f.write(data[:cut])
+                raise KeyboardInterrupt
+            with mock.patch.object(M, "write_in_place", killed), self.assertRaises(KeyboardInterrupt):
+                self.step("apply")
+            self.assertEqual(self.step("apply"), 2)
+            self.assertIn("run restore", self.out)
+            self.ok("restore")
+            self.assertEqual(self.text(self.sync / "skills/a/SKILL.md"), before)
+            self.assertIn(OLD, self.text(self.sync / "core-rules.md"))
+
+    def test_a_file_that_cannot_be_written(self):
+        self.ready()
+        self.pass_probe()
+        self.ok("backup")
+        with mock.patch.object(M, "write_in_place", side_effect=PermissionError):
+            self.assertEqual(self.step("apply"), 2)
+        self.assertIn("0 of", self.out)
+        self.ok("restore")
+
+    def test_restore_leaves_later_work_alone_and_goes_on(self):
+        self.ready(**{"gone.py": f'M = "{OLD}"\n'})
+        self.switch()
+        self.write(self.projects / "p/run.py", "later work\n")
+        (self.projects / "p/gone.py").unlink()
+        self.assertEqual(self.step("restore"), 1)
+        self.assertEqual(self.text(self.projects / "p/run.py"), "later work\n")
+        self.assertIn(OLD, self.text(self.sync / "core-rules.md"))
+        self.assertIn(OLD, self.text(self.home / ".claude/settings.json"))
+
+    def test_verify_reports_what_is_left(self):
+        self.config(tests={"p": [{"cmd": [sys.executable, "-c", "raise SystemExit(4)"]}]})
+        self.write(self.sync / "skills/a/SKILL.md", f"用 {OLD}\n")
+        self.write(self.home / "Library/Application Support/Claude/a/1/2/scheduled-tasks.json",
+                   json.dumps({"scheduledTasks": [{"id": "weekly", "model": OLD, "enabled": True}]}))
+        self.ready(**{"lazy-pack/a.md": f"用 {OLD}\n"})
+        self.switch()
+        self.write(self.sync / "knowledge/new.md", f"新寫的 {OLD}\n")
+        self.write(self.projects / "p/run.py", f'M = "{NEW}\n')
+        self.assertEqual(self.step("verify"), 1)
+        for text in ("LEFT p/lazy-pack/a.md x1: regenerate", "LEFT SYNC/knowledge/new.md: 1", "BROKEN p/run.py: syntax error near line 1",
+                     "SCHEDULE Claude: weekly", "FAIL (4) p", "problems=5"):
+            self.assertIn(text, self.out)
+
+    def test_verify_does_not_cry_wolf(self):
+        self.ready(**{"test_a.py": f'M = "{OLD}"\nretired = []\n', "notes.md": f"一律用 Demo 1.1，程式 {OLD}\n"})
+        self.switch()
+        self.write(self.projects / "p/test_a.py", f'M = "{NEW}"\nretired = ["{OLD}"]\n')
+        self.ok("verify")
+        self.assertIn("p/notes.md:1  Demo 1.1", self.out)
+        self.write(self.projects / "p/notes.md", f"{NEW}\n看過了：{OLD}\n")
+        self.assertEqual(self.step("verify"), 1)
+        self.ok("verify", "--accept", "p/notes.md")
+        self.write(self.sync / "skills/a/new.py", f'M = "{OLD}"  # legacy\n')
+        self.assertEqual(self.step("verify", "--accept", "p/notes.md"), 1)
+        self.assertIn("LEFT SYNC/skills/a/new.py", self.out)
+
+    def test_files_that_never_parsed_are_not_called_broken(self):
+        self.ready(**{"tsconfig.json": f'// note\n{{"m": "{OLD}"}}\n', "bom.py": b"\xef\xbb\xbf" + f'M = "{OLD}"\n'.encode(),
+                      "tpl.py": f"{{{{x}}}} {OLD}\n", "z.sh": f"#!/bin/zsh\nfor x (a b) echo {OLD}\n"})
+        self.switch()
+        self.ok("verify")
+
+    def test_only_schedules_to_change(self):
+        self.write(self.sync / "core-rules.md", "x\n")
+        self.write(self.home / ".claude/settings.json", dump({"model": PREV}))
+        store = self.home / "Library/Application Support/Claude/a/1/2/scheduled-tasks.json"
+        self.write(store, json.dumps([{"id": "weekly", "model": OLD, "enabled": True}]))
+        self.assertEqual(self.plan(), 0)
+        self.switch()
+        self.assertEqual(self.step("verify"), 1)
+        self.write(store, json.dumps([{"id": "weekly", "model": NEW, "enabled": True}]))
+        self.ok("verify")
+
+
+class Testing(Case):
+    def ready(self, *cmds, handoff=False):
+        self.config(tests={"p": [{"cmd": [sys.executable, "-c", c], "timeout": 2} for c in cmds]})
+        self.repo("p", {"HANDOFF.md": f"目前用 {OLD}\n"} if handoff else {"run.py": f'M = "{OLD}"\n'})
+        self.plan()
+
+    def test_old_and_new_failures(self):
+        self.ready("import time; print(time.time()); raise SystemExit(3)", f"raise SystemExit('{NEW}' in open('run.py').read())")
+        self.assertEqual(self.step("tests"), 1)
+        self.switch()
+        self.assertEqual(self.step("verify"), 1)
+        self.assertIn("failed the same way before the switch", self.out)
+        self.assertIn("problems=1", self.out)
+
+    def test_an_old_failure_that_got_worse(self):
+        self.ready(f"print('one'); print('two' if '{NEW}' in open('run.py').read() else ''); raise SystemExit(1)")
+        self.step("tests")
+        self.switch()
+        self.assertEqual(self.step("verify"), 1)
+        self.assertIn("the output differs", self.out)
+        self.assertEqual(self.text(self.plan_dir / "logs/before/p-1.log"), "one\n\n")
+        self.ok("verify", "--accept", "p")
+
+    def test_a_failure_with_other_numbers_is_another_failure(self):
+        self.ready(f"n = 7 if '{NEW}' in open('run.py').read() else 1; print(n, 'of 9 checks failed'); raise SystemExit(1)")
+        self.step("tests")
+        self.switch()
+        self.assertEqual(self.step("verify"), 1)
+        with mock.patch.object(M, "alike", return_value=True):
+            self.ok("verify")
+            before = self.plan_dir / "logs/before/results.json"
+            self.write(before, json.dumps({"p-1": "2"}))
+            self.assertEqual(self.step("verify"), 1)
+
+    def test_tests_do_not_run_on_a_half_applied_plan(self):
+        self.ready("pass")
+        self.step("tests")
+        self.write(self.plan_dir / "plan.json", json.dumps({**self.saved(), "state": "applying"}))
+        self.assertEqual(self.step("tests"), 2)
+
+    def test_repositories_that_wait_for_a_decision_are_tested_too(self):
+        self.ready("raise SystemExit(3)", handoff=True)
+        self.assertEqual(self.step("tests"), 1)
+        self.switch("--change", self.ids("p/HANDOFF.md")[0])
+        self.ok("verify")
+
+    @unittest.skipUnless(hasattr(os, "killpg"), "needs process groups")
+    def test_a_test_that_hangs_is_stopped_with_its_children(self):
+        flag = self.root / "still-running"
+        child = f"import time; time.sleep(3); open({str(flag)!r}, 'w')"
+        self.ready(f"import subprocess, sys, time; print('started', flush=True); subprocess.Popen([sys.executable, '-c', {child!r}]); time.sleep(60)")
+        self.assertEqual(self.step("tests"), 1)
+        self.assertIn("FAIL (timeout)", self.out)
+        self.assertEqual(self.text(self.plan_dir / "logs/before/p-1.log"), "started\n")
+        time.sleep(1.5)
+        self.assertFalse(flag.exists())
+
+
+class SettingsFiles(Case):
+    def test_in_another_layout_they_are_left_to_a_person(self):
+        self.write(self.home / ".claude/settings.json", json.dumps(self.settings))
+        self.plan()
+        self.assertEqual(self.actions(SETTINGS), ["review"])
+        item = self.ids(SETTINGS)[0]
+        self.assertEqual(self.step("backup", "--change", item), 2)
+        self.switch("--keep", item)
+        self.ok("verify")
+
+    def test_broken_settings_do_not_leak(self):
+        self.write(self.home / ".claude/settings.json", f'{{"env": "{SECRET}" oops "{OLD}"}}')
+        self.plan()
+        self.assertEqual(self.actions(SETTINGS), ["review"])
+        self.assertNotIn(SECRET, self.out)
+
+    def test_other_places_that_name_the_model(self):
+        self.settings["env"]["ANTHROPIC_MODEL"] = OLD
+        self.write(self.home / ".claude/settings.json", dump(self.settings))
+        self.plan()
+        self.assertEqual(self.actions(SETTINGS), ["change", "review"])
+        self.assertIn("env.ANTHROPIC_MODEL", self.out)
+        self.switch("--keep", self.ids(SETTINGS)[1])
+        self.ok("verify")
+
+    def test_claude_details(self):
+        edit = lambda d: M.edit_claude_settings(dump(d), OLD, NEW)
+        out = json.loads(edit({"model": OLD + "[1m]", "modelSettings": {OLD: {"effortLevel": "high"}, NEW: {"effortLevel": "low"}}})[0])
+        self.assertEqual((out["model"], out["modelSettings"][NEW]), (NEW + "[1m]", {"effortLevel": "low"}))
+        self.assertEqual(edit({"model": PREV, "modelSettings": {OLD: {}}})[1:], ([], []))
+        self.assertEqual(json.loads(edit({"model": OLD})[0]), {"model": NEW})
+        self.assertEqual(json.loads(edit({"model": OLD, "modelSettings": {OLD: {}, NEW: "odd"}})[0])["modelSettings"], {OLD: {}, NEW: "odd"})
+
+    def test_codex(self):
+        a, b = "gpt-9.1-demo", "gpt-9.2-demo"
+        text = f"model = \"{a}\"\n[seen]\n\"{a}\" = 4\n[profiles.x]\nmodel = '{a}'\nprofiles.y.model = \"{a}\"\nz = {{ model = \"{a}\" }}\n"
+        self.write(self.home / ".codex/config.toml", text)
+        self.write(self.home / ".codex/automations/w/automation.toml", f"status = \"ACTIVE\"\nmodel = '{a}'\n")
+        self.write(self.home / ".codex/automations/x/automation.toml", f"model = \"other\"\nprompt = \"codex exec -m {a}\"\n")
+        self.plan(a, b)
+        self.assertEqual([s["id"] for s in self.data["schedules"]], ["w", "x (in its instructions)"])
+        self.assertEqual(self.actions("~/.codex/config.toml"), ["change", "review"])
+        self.assertIn("key z", self.out)
+        self.assertNotIn("[seen]", self.out)
+        self.switch("--keep", self.ids("~/.codex/config.toml")[1])
+        self.assertEqual(self.text(self.home / ".codex/config.toml"),
+                         f"model = \"{b}\"\n[seen]\n\"{a}\" = 4\n[profiles.x]\nmodel = '{b}'\nprofiles.y.model = \"{b}\"\nz = {{ model = \"{a}\" }}\n")
+
+
+class Probing(unittest.TestCase):
+    def ask(self, agent, model, **result):
+        answer = SimpleNamespace(**{"returncode": 0, "stdout": "", "stderr": "", **result})
+        return M.probe(agent, model, "", run=lambda *a, **k: answer)[0]
+
+    def test_claude(self):
+        good = json.dumps({"is_error": False, "result": "OK", "modelUsage": {NEW: {}}})
+        self.assertTrue(self.ask("claude", NEW, stdout=good, stderr="unrecognized_model"))
+        self.assertTrue(self.ask("claude", NEW, stdout=good.replace(NEW, NEW + "[1m]")))
+        self.assertFalse(self.ask("claude", NEW, stdout=good.replace(NEW, OLD)))
+        self.assertFalse(self.ask("claude", NEW, stdout=json.dumps({"is_error": True, "modelUsage": {}}), returncode=1))
+        for odd in ("not json", "[]"):
+            self.assertFalse(self.ask("claude", NEW, stdout=odd))
+
+    def test_the_other_two(self):
+        self.assertTrue(self.ask("codex", "gpt-9-demo", stdout="OK\n", stderr="model: gpt-9-demo\n"))
+        self.assertFalse(self.ask("codex", "gpt-9-demo", stdout="OK\n", stderr="model: gpt-8-demo\n"))
+        self.assertFalse(self.ask("codex", "gpt-9-demo", returncode=1, stderr="model: gpt-9-demo\n"))
+        self.assertTrue(self.ask("antigravity", "gemini-9-demo", stdout="OK"))
+        self.assertFalse(self.ask("antigravity", "gemini-9-demo", stdout="OK", returncode=1))
+
+    def test_a_missing_command_or_no_answer(self):
+        for error in (FileNotFoundError(), subprocess.TimeoutExpired("x", 1)):
+            self.assertFalse(M.probe("claude", NEW, "", run=mock.Mock(side_effect=error))[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
+AGENT_LAZYPACK_CROSS_DEVICE_SYNC_TESTS_TEST_SWITCH_AGENT_MODEL_PY_F454EDE1AA
 
 test -f "{{SYNC_ROOT}}/skills/cross-device-sync/SKILL.md" && echo "cross-device-sync installed for Codex, Claude, and AntiGravity"
 ````
