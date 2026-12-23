@@ -1186,7 +1186,7 @@ name: video-processing-automation
 description: "已有影片檔要處理成可上架影片包時使用：剪接、去靜音、字幕、BGM、封面、精華短片、打包。"
 metadata:
   short-description: YouTube/video processing automation workflow
-  version: "1.3.4"
+  version: "1.3.7"
   last-updated: "2026-12-23"
 ---
 
@@ -1453,7 +1453,8 @@ draft and final folders and document the route before writing files.
      再拿 `mixed.mp4` 燒字幕。`cut.mp4` 只留給轉錄與對字幕；
    - copy/rename the finished video (`mixed.mp4` when BGM was mixed in, otherwise
      `leveled.mp4`), clean SRT, and TXT into `100_Todo/projects/<video-id>/`
-     when `100_Todo/` exists.
+     when `100_Todo/` exists. 有燒字幕時成品就是燒錄指令的輸出，已經在那裡，不再複製影片，
+     否則會用沒字幕的檔蓋掉它。
 8. 交付自檢（逐項實際確認，不憑印象打勾；有一項不過就照實回報，不說「做完了」）：
    影片、SRT、TXT 進交付資料夾後先勾長片清單第 2 到 5 項；封面與 metadata（第 9、10
    步）做完再勾其餘項目與 metadata 清單；做了精華短片（第 12 步）就再跑短片清單。
@@ -1973,8 +1974,10 @@ a new raw baseline; it is never applied to an already approved clean SRT.
 
 WhisperX 的標點沒有自己的時間，會併進旁邊的字（左括號、左引號跟著後面的字），切點不能落在它們之間。
 Groq 的逐字時間常互相重疊：1 秒以內照用，切點落在重疊處時，後一段等前一段結束才開始（和 `resegment.py` 同一套），
-並印 `[WARN]` 說有幾處、最多晚幾秒，抽幾段對聲音。重疊超過 1 秒才以 2 停下，這時對同一支片用
+並印 `[WARN]` 說有幾處、最多晚幾秒，抽幾段對聲音。這個「晚」是和聽寫給的時間比，不是和聲音比：Groq 的開始時間本來就偏早，
+重疊處早約 0.5 秒，往後延之後仍比開口早約 0.25 秒，不用為它把字幕往前移或縮短前一段。重疊超過 1 秒才以 2 停下，這時對同一支片用
 `transcribe_preferred.py --engine whisperx --local-only` 重聽一次，拿它的逐字 JSON 來切。
+`resegment.py` 遇到同樣的情況不會停，改印 `[CHECK]` 列出被往後推超過 1.5 秒的段，去聽那幾秒。
 
 寫出 SRT 前會補顯示時間：字幕顯示太短讀不完時，依字數給最短顯示時間（預設每秒
 7 字，英數字一個算半字，至少 0.8 秒；`--rate`、`--min-display` 可調），只延長到
@@ -3614,6 +3617,10 @@ TikTok 在 y 840 以下較窄的右緣，改成上下兩段；`make_vertical.py`
 同日照文件從頭走過一次之後（1.3.2）：`semantic_subtitles.py` 吃得下 WhisperX 的零長度標點、確認表內容不同就留舊檔、
 罐頭句的主題判斷按關鍵字分開、出片步驟統一從 `leveled.mp4` 開始、純文字稿中英之間補空格。
 1.3.3：`semantic_subtitles.py` 也吃 Groq 互相重疊 1 秒以內的逐字時間，排法和 `resegment.py` 共用同一個函式。
+1.3.5：重疊時往後延的做法量過後維持不變。8 集真實節目 80 分鐘、156 處重疊對本機強制對齊（對已知時間的合成語音誤差 0.07 秒內），
+下一段開始的絕對誤差中位數：往後延 0.28、取中間 0.42、縮短前一段 0.55 秒；晚超過 0.3 秒的 4 處，早超過 0.3 秒的依序 70、101、125 處。
+1.3.6–1.3.7：聽寫時間倒退超過 1.5 秒會列 `[CHECK]`（116 集裡 5 集 11 段）；日文片裡單純的道謝不標成編的；確認表照表頭找「確認後文字」那一欄；
+短片與長片的純文字稿用同一套接字規則。
 
 ## Codex Adaptation
 
@@ -4796,7 +4803,7 @@ from pathlib import Path
 import edit_plan
 import probe_media
 from resegment import ms_tc
-from srt_to_txt import glue
+from srt_to_txt import paragraphs as join_paragraphs
 
 SHORTEST_SEGMENT = edit_plan.SHORTEST_CLIP
 DEFAULT_RATE = Fraction(30)
@@ -5096,19 +5103,7 @@ def cut_srt(input_srt: Path, segments, out_srt: Path, rate: Fraction = DEFAULT_R
 
 def srt_to_txt(srt_path: Path, txt_path: Path):
     entries = parse_srt(srt_path)
-    paragraphs = []
-    cur = []
-    for (_, _, _, txt) in entries:
-        for line in txt:
-            line = line.strip()
-            if not line:
-                continue
-            cur.append(glue(cur[-1] if cur else "", line) + line)
-            if line.endswith(('。', '！', '？', '.', '!', '?')):
-                paragraphs.append(''.join(cur))
-                cur = []
-    if cur:
-        paragraphs.append(''.join(cur))
+    paragraphs = join_paragraphs((line.strip() for (_, _, _, txt) in entries for line in txt if line.strip()), '。！？.!?')
     txt_path.write_text('\n\n'.join(paragraphs), encoding='utf-8')
     print(f"[OK] {txt_path}（{len(paragraphs)} 段、{sum(len(p) for p in paragraphs)} 字）")
 
@@ -8213,7 +8208,7 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/resegment.py" <<
      段落文字和逐字對得上就照文字找最後一個字，對不上才取結尾時間最接近的那個字。
   3. 切點優先序：強標點 > 段落結尾 > 弱標點 > 硬切（往回找標點）。硬切不切開中文句子裡的英文詞組，
      也不切在還沒關閉的括號、書名號裡；長到極端才切，並盡量退到那個詞組或括號的前面。
-     硬切可能切斷詞的地方、整段落在靜音裡的字幕，會印 [CHECK] 列出段號，不自動改。
+     硬切可能切斷詞的地方、整段落在靜音裡的字幕、聽寫時間倒退太多的地方，會印 [CHECK] 列出段號，不自動改。
   4. 給 --audio（同一條時間軸的音訊或影片）時用 ffmpeg silencedetect 做靜音留白：
      一段講完後的真實停頓裡不顯示下一段，等聲音回來才出現；每段的結束時間不往前縮。
      沒有逐字時間（只有 segment）時不做，避免把下一段挪到幾乎消失。
@@ -8762,7 +8757,8 @@ def with_speaker_prefix(text: str, name) -> str:
 
 def one_after_another(entries):
     """讓每段字幕排在前一段之後：開始得比前一段的結束還早，就改成前一段結束才開始；每段至少 0.3 秒。
-    聽寫的逐字時間常互相重疊（Groq 每集一百多處），semantic_subtitles.py 也用這一個，兩支的時間才會一致。"""
+    聽寫的逐字時間常互相重疊（Groq 每集一百多處），semantic_subtitles.py 也用這一個，兩支的時間才會一致。
+    不改成縮短前一段或取中間點：Groq 給的開始時間比真正開口還早，往後延才貼近聲音（量測見 references/source-adaptation.md）。"""
     placed, prev_end = [], 0.0
     for start, end, text in entries:
         start = max(start, prev_end)
@@ -8771,6 +8767,15 @@ def one_after_another(entries):
         placed.append((start, end, text))
         prev_end = end
     return placed
+
+
+PUSHED_LATE = 1.5   # 一般重疊不到 1 秒；推這麼多是聽寫的時間倒退了，常連著重複或編出來的句子
+
+
+def pushed_late(entries) -> list[tuple[int, float]]:
+    """被往後推太多的段：(段號, 推了幾秒)。"""
+    return [(i, placed[0] - given[0]) for i, (given, placed) in enumerate(zip(entries, one_after_another(entries)), start=1)
+            if placed[0] - given[0] > PUSHED_LATE]
 
 
 def write_srt(entries, out: Path) -> None:
@@ -8850,6 +8855,11 @@ def main() -> int:
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     write_srt(entries, args.out)
+    late = pushed_late(entries)
+    if late:
+        print(f"[CHECK] {len(late)} 段的聽寫時間倒退，被往後推超過 {PUSHED_LATE:g} 秒：段 {number_list([i for i, _ in late])}"
+              f"（最多 {max(d for _, d in late):.1f} 秒）。去聽那幾秒：常是重複或編出來的句子；真的有講但字幕太晚的，"
+              "用 transcribe_preferred.py --engine whisperx --local-only 重聽")
     durs = [e - s for s, e, _ in entries]
     avg = sum(durs) / len(durs) if durs else 0
     max_d = max(durs) if durs else 0
@@ -8883,7 +8893,7 @@ cat > "{{SYNC_ROOT}}/skills/video-processing-automation/scripts/review_subtitle_
 另外標出聽寫編出來的字與念出來的個資，都只列出、不刪字、不擋：
 - 雜訊：沒人講話時常冒出來的整句（求訂閱、感謝觀看、字幕製作者），要整句相同才算。整支片真的一直在講字幕時，
   「字幕」「字幕提供」這種句子不標；真的一直在講訂閱數、觀看次數時，「感謝觀看」不標（片尾請人按讚訂閱不算）；
-  帶固定人名、節目名或日文的，任何片都標。同一段裡同一個詞連講四次以上；聽寫提示詞漏進字幕
+  帶固定人名、節目名或日文的，任何片都標（日文片裡單純的道謝例外）。同一段裡同一個詞連講四次以上；聽寫提示詞漏進字幕
   （--prompt-file 給聽寫時用的那份）。
 - 把握低：給 --words-json <逐字 JSON> 時，標出聽寫自己沒把握（平均對數機率低於 -1.0）或內容一直重複
   （壓縮比高於 2.4）的地方，每一處只標第一段。這兩個門檻是 Whisper 自己的。
@@ -8923,13 +8933,15 @@ REPEAT_WINDOW = 6      # 重複段往前比對幾段
 REPEAT_MIN_CHARS_APART = 4   # 不相鄰的重複至少要這麼多字才算，免得「對啊」這種短句一直被標
 SPOKEN = re.compile(r"[\w]", re.UNICODE)
 # 聽寫在音樂或靜音裡常編出來的整句。比對前去掉標點空白，而且要從頭到尾都符合。
-# SIGNATURE_LINES 帶固定的人名、節目名或日文，正常講話不會整句出現，任何片都標；
+# SIGNATURE_LINES 帶固定的人名、節目名或日文，正常講話不會整句出現，任何片都標（PLAIN_THANKS 在日文片裡例外）；
 # SUBTITLE_LINES、VIEWER_LINES 平常也有人講，整支片真的一直在講那件事時不標（各看各的關鍵字）。
 SIGNATURE_LINES = [re.compile(pattern) for pattern in (
     r"請?不吝[點点][贊讚赞].{0,30}", r"(?:打[賞赏])?支持明[鏡镜][與与和][點点][點点][欄栏]目",
     r"(?:中文)?字幕由amaraorg.{0,20}", r"(?:中文)?字幕志[願愿]者.{0,12}", r"(?:中?文)?字?幕[視视]聴",
     r"(?:(?:字?幕|ご|御)?視聴)?ありがとうございま(?:した|す)",
     r"(?:中?文)?字?幕?(?:提供者?|作成者|[作編编]?[詞词曲])*李宗盛", r"subtitlesby.{2,40}")]
+PLAIN_THANKS = re.compile(r"ありがとうございま(?:した|す)")   # 中文片裡冒出來是編的；日文片裡是真的有人在道謝
+KANA = re.compile(r"[\u3041-\u3096\u30a1-\u30fa]")
 SUBTITLE_LINES = [re.compile(pattern) for pattern in (
     r"(?:中文)?字幕由.{2,24}(?:提供|[製制]作)",
     r"(?:中?文)?字?幕(?:[視视][聽听])?(?:提供(?:者|的(?:字幕|[資资]料|名[稱称]))?)?",
@@ -9031,6 +9043,10 @@ def canned_cues(spoken: list[str]) -> set[int]:
         return joined_cues(spoken, lambda text: any(line.fullmatch(text) for line in patterns))
 
     made_up, about_subtitles, about_viewers = lines_in(SIGNATURE_LINES), lines_in(SUBTITLE_LINES), lines_in(VIEWER_LINES)
+    others = [text for index, text in enumerate(spoken) if text and index not in made_up]
+    if sum(bool(KANA.search(text)) for text in others) * 2 > len(others):   # 其餘的段過半有假名：日文片
+        longer = joined_cues(spoken, lambda text: not PLAIN_THANKS.fullmatch(text) and any(line.fullmatch(text) for line in SIGNATURE_LINES))
+        made_up -= joined_cues(spoken, PLAIN_THANKS.fullmatch) - longer   # 「ご視聴」斷在前一段的整句照標
     aside = made_up | about_subtitles | about_viewers
     outro = len(spoken) - max(OUTRO_CUES, round(OUTRO_SHARE * len(spoken)))
     for lines, talk, until in ((about_subtitles, SUBTITLE_TALK, len(spoken)), (about_viewers, VIEWER_TALK, outro)):
@@ -9196,24 +9212,39 @@ def markdown_cell(text: str) -> str:
     return text.replace("|", "\\|").replace("\n", " ")
 
 
+ANSWER = "確認後文字"
 COLUMNS = 5   # 段號、時間碼、原文、命中詞、確認後文字
 
 
+def split_cells(line: str) -> list[str]:
+    """一列表格的儲存格（沒去空白）；有沒有外框直線、行尾漏打直線都可以。跳脫過的「\\|」不算分隔。"""
+    parts = re.split(r"(?<!\\)\|", line)
+    if line.startswith("|"):
+        parts = parts[1:]
+    if len(parts) > 1 and not parts[-1].strip():
+        parts.pop()
+    return parts
+
+
 def table_rows(report: str) -> list[list[str]]:
-    """讀回報表的資料列（略過表頭與分隔列），每列是去掉前後空白的儲存格。"""
-    rows = []
-    for line in report.splitlines():
-        if not line.startswith("|") or set(line) <= set("|-: "):
+    """讀回報表的資料列，每列五格、最後一格是「確認後文字」。答案在哪一欄看表頭，所以多了備註欄、換了順序也讀得到；
+    表頭之後有三個以上直線的列都算，段號寫成「12-13」或「第 12 段」的補列也不會漏。"""
+    rows, width, answer = [], 0, COLUMNS - 1
+    for line in map(str.strip, report.splitlines()):
+        raw = split_cells(line)
+        if set(line) <= set("|-: ") or len(raw) < COLUMNS - 1:
             continue
-        parts = re.split(r"(?<!\\)\|", line.rstrip())[1:]
-        if parts and not parts[-1].strip():      # 行尾有「|」就會多切出一格空的；使用者漏打時最後一格是他填的字
-            parts.pop()
-        cells = [cell.strip().replace("\\|", "|") for cell in parts]
-        if not cells or cells[0] == "段號":
+        cells = [cell.strip().replace("\\|", "|") for cell in raw]
+        named = [index for index, cell in enumerate(cells) if cell.strip("*_ ") == ANSWER]
+        if named:
+            width, answer = len(cells), named[0]
             continue
-        if len(cells) > COLUMNS:                 # 修正文字裡沒跳脫的「|」：多出來的都屬於最後一欄
-            cells = cells[:COLUMNS - 1] + ["|".join(filter(None, cells[COLUMNS - 1:]))]
-        rows.append(cells)
+        if not width and not line.startswith("|"):    # 還沒看到表頭：只收明顯是表格的列
+            continue
+        extra = max(0, len(cells) - (width or COLUMNS))   # 答案裡沒跳脫的「|」把它切成好幾格，照原樣接回去
+        said = "|".join(raw[answer:answer + extra + 1]).strip("| ").replace("\\|", "|")
+        others = cells[:answer] + cells[answer + extra + 1:]
+        rows.append((others + [""] * COLUMNS)[:COLUMNS - 1] + [said])
     return rows
 
 
@@ -10206,19 +10237,25 @@ def long_paragraphs(text: str, limit: int = LONG_PARAGRAPH) -> list[int]:
     return [size for size in sizes if size > limit]
 
 
-# 網址、檔名、版本號、千分位被拆在兩行時，接回去不能多出空格。只認看得出來是同一個詞的寫法；
-# 分不出來的（「5 p.m.」換行「today」、「In 2024,」換行「300 people」）照兩個詞處理，空一格。
-SUFFIX = (r"(?:com|org|net|io|tw|ai|dev|app|gov|edu|html?|md|py|js|ts|css|json|txt|csv|srt|vtt|pdf|docx?|pptx?|xlsx?|"
-          r"png|jpe?g|webp|gif|mp3|mp4|m4a|wav|mov|zip)(?![A-Za-z0-9])")
+# 網址、檔名、版本號、千分位被拆在兩行時，接回去不能多出空格。只認看得出來是同一個詞的寫法；分不出來的
+# （「5 p.m.」換行「today」、「On May 5,」換行「200,000 people」）照兩個詞處理：多一個空格只是不好看，黏錯會改掉意思或數字。
+SITE = r"(?:com|org|net|io|tw|ai|dev|app|gov|edu)"
+# 後面這組副檔名與網域（app、dev、zip…）也是普通英文字，後面緊接結尾、中文或網址符號才算
+SUFFIX = (r"(?:(?:com|org|io|tw|html?|md|py|js|ts|css|json|txt|csv|srt|vtt|pdf|docx?|pptx?|xlsx?|png|jpe?g|webp|gif|svg|"
+          r"mp3|mp4|m4a|wav|ya?ml|toml|xml|sh)(?![A-Za-z0-9])|(?:net|ai|dev|app|gov|edu|zip|mov)(?=$|[/:?\u3400-\u9fff]))")
+URL = r"(?:https?://|www\.)\S*"
 SAME_TOKEN = [(re.compile(before + "$"), re.compile(after)) for before, after in (
     (r"https?:", r"//"), (r"https?://", r"[A-Za-z0-9]"),
-    (r"(?:https?://|www\.)\S*[/?=&#%_.:-]", r"[A-Za-z0-9%]"), (r"(?:https?://|www\.)\S*[A-Za-z0-9/]", r"[/?=&#%_]|[.-][a-z0-9]"),
-    (r"[A-Za-z0-9]_", r"[A-Za-z0-9]"), (r"[A-Za-z0-9]", r"_[A-Za-z0-9]"), (r"[A-Za-z0-9]-", r"[A-Za-z0-9]"),
-    (r"[A-Za-z0-9]\.", SUFFIX), (r"[A-Za-z0-9]", r"\." + SUFFIX), (r"[a-z0-9]\.", r"[a-z0-9-]+\." + SUFFIX),
-    (r"\b[vV]\d+(?:\.\d+)*\.", r"\d"), (r"\b\d+\.\d+\.", r"\d"), (r"\b[A-Z][A-Z0-9]*", r"-\d"),
-    (r"(?<![\d,])\d{1,3}(?:,\d{3})+,", r"\d{3}(?!\d)"), (r"(?<![\d,])\d{1,3},", r"\d{3},\d{3}(?!\d)"),
-    (r"(?<![\d,])\d{1,3}(?:,\d{3})*", r",\d{3}(?!\d)"), (r"\d", r"%"),
-    (r"[A-Za-z0-9]", r"@[A-Za-z0-9-]+\."), (r"[A-Za-z0-9]@", r"[A-Za-z0-9]"), (r"localhost:", r"\d"))]
+    (URL + r"[/=&#%_]", r"[A-Za-z0-9%]"), (URL + r"\?", r"[\w%-]+="), (URL + r"[:-]", r"[a-z0-9]"),
+    (URL + r"\.", r"[a-z0-9-]+[./]|" + SUFFIX), (URL + r"[A-Za-z0-9/]", r"[/?=&#%_]|[.-][a-z0-9]"),
+    (r"[A-Za-z0-9]\." + SITE + r"/(?:\S*[/_-])?", r"[A-Za-z0-9]"), (r"[A-Za-z0-9]\." + SITE, r"/[A-Za-z0-9]"),
+    (r"localhost:", r"\d"), (r"localhost", r":\d"), (r"localhost(?::\d+)?", r"/[A-Za-z0-9]"),
+    (r"[A-Za-z0-9]_", r"[A-Za-z0-9]"), (r"[A-Za-z0-9]", r"_[A-Za-z0-9]"), (r"[A-Za-z0-9]-", r"[a-z0-9]"),
+    (r"[A-Za-z0-9]\.", SUFFIX), (r"[A-Za-z0-9]", r"\." + SUFFIX), (r"[a-z0-9]\.", r"[a-z0-9-]+\." + SITE + r"(?![A-Za-z0-9])"),
+    (r"README\.", r"(?:MD|TXT)(?![A-Za-z0-9])"), (r"\b[A-Z][A-Z0-9]*", r"-\d"),
+    (r"\b[vV]\d+(?:\.\d+)*\.", r"\d"), (r"\b\d+(?:\.\d+)*\.", r"\d+\s*版"), (r"\d", r"%|\.\d"),
+    (r"(?<![\d,])\d{1,3}(?:,\d{3})+,", r"\d{3}(?!\d)"), (r"(?<![\d,])\d{1,3},", r"000(?!\d)"), (r"(?<![\d,])\d{1,3}(?:,\d{3})*", r",\d{3}(?!\d)"),
+    (r"[A-Za-z0-9]", r"@[A-Za-z0-9.-]+\." + SITE + r"(?![A-Za-z0-9])"), (r"[A-Za-z0-9]@", r"[A-Za-z0-9]"))]
 
 
 def inside_one_token(left: str, right: str) -> bool:
@@ -10237,35 +10274,23 @@ def glue(left: str, right: str) -> str:
     return " " if (latin[0] and chinese[1]) or (chinese[0] and latin[1]) else ""
 
 
-def parse_srt(path: Path):
-    content = path.read_text(encoding="utf-8-sig")
-    blocks = re.split(r"\r?\n\s*\n", content.strip())
-    texts = []
-    for b in blocks:
-        lines = b.strip().splitlines()
-        if len(lines) < 3:
-            continue
-        # lines[0]=段號, lines[1]=時間碼, lines[2:]=文字
-        text = ""
-        for line in filter(None, (l.strip() for l in lines[2:])):
-            text += glue(text, line) + line
-        if text:
-            texts.append(text)
-    return texts
+def srt_lines(path: Path) -> list[str]:
+    """字幕裡每一行的文字，照順序；不管分在同一段還是兩段。"""
+    blocks = re.split(r"\r?\n\s*\n", path.read_text(encoding="utf-8-sig").strip())
+    # 每段的第 1 行是段號、第 2 行是時間碼
+    return [line.strip() for block in blocks for line in block.strip().splitlines()[2:] if line.strip()]
 
 
-def join_to_paragraphs(segments) -> str:
-    """把片段串成段落，遇強標點才換行。"""
-    out = []
-    buf = ""
-    for seg in segments:
-        buf += glue(buf, seg) + seg
-        if buf and buf[-1] in STRONG_PUNCT:
-            out.append(buf)
-            buf = ""
-    if buf:
-        out.append(buf)
-    return "\n\n".join(out)
+def paragraphs(lines, ends) -> list[str]:
+    """把一行行字接成段落，遇到句尾標點就換段。看到下一行才決定：「report.」換行「md」是檔名，不是句尾。
+    clip_cut.py 的短片文字稿也用這一個，兩邊才會接得一樣。"""
+    done, current = [], ""
+    for line in lines:
+        if current and current[-1] in ends and not inside_one_token(current, line):
+            done.append(current)
+            current = ""
+        current += glue(current, line) + line
+    return done + [current] if current else done
 
 
 def main() -> int:
@@ -10274,8 +10299,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
 
-    segs = parse_srt(args.src)
-    text = join_to_paragraphs(segs)
+    text = "\n\n".join(paragraphs(srt_lines(args.src), STRONG_PUNCT))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(text + "\n", encoding="utf-8")
 
@@ -14278,8 +14302,11 @@ AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_SCRIPTS_WHISPERX_WORKER_PY_CC0C4BCAFB
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_acceptance_1223.py")"
 cat > "{{SYNC_ROOT}}/skills/video-processing-automation/tests/test_acceptance_1223.py" <<'AGENT_LAZYPACK_VIDEO_PROCESSING_AUTOMATION_TESTS_TEST_ACCEPTANCE_1223_PY_6E3B143DB4'
 """2026-12-23 複驗找到的小問題：接字的空格、確認表格式、片頭片中的訂閱呼籲。"""
+import json
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -14287,6 +14314,7 @@ os.environ["MACWHISPER_DISABLE"] = "1"
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
+import resegment  # noqa: E402
 import review_subtitle_terms as terms  # noqa: E402
 from srt_to_txt import glue  # noqa: E402
 
@@ -14296,14 +14324,19 @@ class GlueTests(unittest.TestCase):
         for left, right in (("https://docs.example.com/", "guide/start.html"), ("https://docs.example.com", "/guide"),
                             ("https://", "example.com"), ("docs.", "example.com"), ("example", ".com"), ("https:", "//example.com"),
                             ("https://a.tw/s?q", "=1&b=2"), ("https://a.tw/s?q=", "1"), ("www.a.tw", "/b"), ("report.", "md"),
-                            ("GPT", "-5.6"), ("50", "%"), ("name", "@example.com"), ("localhost:", "3000"), ("1,234,", "567"),
+                            ("GPT", "-5.6"), ("Opus 5", ".6"), ("localhost", ":8000"), ("github.com/", "abc"), ("3,", "000多人"),
+                            ("https://docs.", "example.com/guide"), ("50", "%"), ("name", "@example.com"), ("localhost:", "3000"), ("1,234,", "567"),
                             ("weekly_", "report.md"), ("weekly", "_report.md"), ("state-of-", "the-art"),
-                            ("1,", "234,567"), ("1", ",234,567"), ("版本 v1.", "2")):
+                            ("1", ",234,567"), ("github.com", "/abc"), ("localhost:8000", "/docs"), ("Opus 5.", "6 版"),
+                            ("config.", "yaml"), ("README.", "MD"), ("setup.", "sh"), ("https://a.tw/watch?", "v=abc"), ("版本 v1.", "2")):
             self.assertEqual(glue(left, right), "", (left, right))
 
     def test_real_word_boundaries_keep_the_space(self):
         for left, right in (("Claude", "Code"), ("OK.", "Next one"), ("Hello,", "world"), ("in 2024,", "2025 and 2026"), ("5 p.m.", "today"), ("the U.S.", "market"),
-                            ("In 2024,", "300 people"), ("On March 24,", "300 people"), ("the end.", "5 minutes"), ("it was", "-5 degrees"),
+                            ("In 2024,", "300 people"), ("On March 24,", "300 people"), ("the end.", "5 minutes"), ("it was", "-5 degrees"), ("Visit https://a.com.", "Then click"), ("Visit https://a.com.", "then click it"),
+                            ("On May 5,", "200,000 people"), ("Edit the file.", "index.html is here"), ("It costs 3.5.", "7 people"),
+                            ("I was going to-", "No, wait."), ("我的 IG", "@arry.wu"), ("Instagram", "@openai. See you"),
+                            ("I love it.", "app design"), ("Is it https://a.com?", "Yes, it is."),
                             ("A -", "B"), ("Claude Code", "把這件事"), ("這個", "API"), ("100%", "完成")):
             self.assertEqual(glue(left, right), " ", (left, right))
 
@@ -14329,6 +14362,19 @@ class TableTests(unittest.TestCase):
         rows = self.decide("| 段號 | 時間碼 | 原文 | 命中詞 | 確認後文字 |", "| --- | --- | --- | --- | --- |", "A|B 測試")[1]
         self.assertEqual(rows[0][4], "A|B 測試")
 
+    def test_rows_the_agent_added_are_read_whatever_the_number_looks_like(self):
+        head = ["| 段號 | 時間碼 | 原文 | 命中詞 | 確認後文字 |", "| --- | --- | --- | --- | --- |"]
+        for number in ("12-13", "12、13", "#12", "第 12 段"):
+            text = "\n".join(["- [x] 全部無誤（no_changes）", *head, f"| {number} | 00:01:05 | 克勞德 | 人名 | Claude |"])
+            state, rows = terms.review_decision(text)
+            self.assertEqual((state, rows[0][0], rows[0][4]), ("conflict", number, "Claude"))
+
+    def test_a_note_column_in_front_of_the_answer(self):
+        head = "| 段號 | 時間碼 | 原文 | 命中詞 | 備註 | 確認後文字 |"
+        for answer, state in (("", "unfilled"), ("Claude", "has_changes"), ("a || b", "has_changes"), ("cat a | grep b", "has_changes")):
+            got, rows = terms.review_decision("\n".join([head, "|" + " :-- |" * 6, f"| 3 | 00:01:05 | 克勞德 | 人名 | 聽過了沒問題 | {answer} |"]))
+            self.assertEqual((got, [r[4] for r in rows]), (state, [answer] if answer else []))
+
     def test_stray_cells_do_not_become_an_answer(self):
         head, line = "| 段號 | 時間碼 | 原文 | 命中詞 | 確認後文字 |", "| --- | --- | --- | --- | --- |"
         self.assertEqual(self.decide(head, line, " | ")[0], "unfilled")
@@ -14341,6 +14387,82 @@ class CallToActionTests(unittest.TestCase):
             self.assertTrue(terms.CALL_TO_ACTION.search(line), line)
         for line in ("訂閱制的軟體越來越多", "觀看次數代表什麼"):
             self.assertFalse(terms.CALL_TO_ACTION.search(line), line)
+
+
+    def test_header_and_extra_columns_never_become_answers(self):
+        header = "| **段號** | **時間碼** | **原文** | **命中詞** | **確認後文字** | 備註 |"
+        row = "| 3 | 00:00:01,000 --> 00:00:02,000 | 克勞德 | 克勞德 | {} | 再聽一次 |"
+        for answer, state in (("", "unfilled"), ("Claude", "has_changes")):
+            got, rows = terms.review_decision("\n".join(["- [ ] 全部無誤（no_changes）", header, "|" + " --- |" * 6, row.format(answer)]))
+            self.assertEqual((got, [r[4] for r in rows]), (state, ["Claude"] if answer else []))
+
+    def test_indented_or_borderless_answers_are_not_lost(self):
+        plain = "3 | 00:00:01,000 --> 00:00:02,000 | 克勞德 | 克勞德 | Claude"
+        for table in ("    | " + plain + " |", plain):
+            text = "\n".join(["- [x] 全部無誤（no_changes）", "段號 | 時間碼 | 原文 | 命中詞 | 確認後文字", "--- | --- | --- | --- | ---", table])
+            self.assertEqual(terms.review_decision(text)[0], "conflict", table)
+
+
+class ShortTranscriptTests(unittest.TestCase):
+    def test_same_joining_as_the_long_film(self):
+        """clip_cut 的純文字稿：網址、檔名拆在兩行時不換段、不多空格；真的句尾照樣換段。"""
+        import clip_cut
+
+        lines = ["網址是 https://docs.", "example.com/", "guide", "檔名是 report.", "md", "It works.", "Next one"]
+        with tempfile.TemporaryDirectory() as folder:
+            srt, txt = Path(folder) / "a.srt", Path(folder) / "a.txt"
+            srt.write_text("\n\n".join(f"{i}\n00:00:{i:02d},000 --> 00:00:{i + 1:02d},000\n{line}" for i, line in enumerate(lines, 1)) + "\n", encoding="utf-8")
+            clip_cut.srt_to_txt(srt, txt)
+            self.assertEqual(txt.read_text(encoding="utf-8"), "網址是 https://docs.example.com/guide 檔名是 report.md It works.\n\nNext one")
+
+    def test_long_and_short_films_join_the_same_way(self):
+        import clip_cut
+        import srt_to_txt
+
+        cues = ["請看 https://www.youtube.com/watch?", "v=abc123", "https://example.com/docs", "/intro\n?x=1", "Is it https://a.com?", "Yes, it is."]
+        with tempfile.TemporaryDirectory() as folder:
+            srt, txt = Path(folder) / "a.srt", Path(folder) / "a.txt"
+            srt.write_text("\n\n".join(f"{i}\n00:00:{i:02d},000 --> 00:00:{i + 1:02d},000\n{text}" for i, text in enumerate(cues, 1)) + "\n", encoding="utf-8")
+            clip_cut.srt_to_txt(srt, txt)
+            wanted = ["請看 https://www.youtube.com/watch?v=abc123 https://example.com/docs/intro?x=1 Is it https://a.com?", "Yes, it is."]
+            self.assertEqual(txt.read_text(encoding="utf-8").split("\n\n"), wanted)
+            self.assertEqual(srt_to_txt.paragraphs(srt_to_txt.srt_lines(srt), srt_to_txt.STRONG_PUNCT), wanted)
+
+
+class JapaneseThanksTests(unittest.TestCase):
+    def test_thanks_is_real_in_a_japanese_film_and_made_up_in_a_chinese_one(self):
+        japanese = ["今日は新しい機能を紹介します", "まず画面を開いてください", "ありがとうございました", "次に進みましょう", "ご視聴ありがとうございました"]
+        self.assertEqual(terms.canned_cues(japanese), {4})
+        chinese = ["今天介紹新功能", "先打開這個畫面", "ありがとうございました", "接著往下一步", "最後按存檔"]
+        self.assertEqual(terms.canned_cues(chinese), {2})
+        self.assertEqual(terms.canned_cues(["ありがとうございました"]), {0})   # 整支只有這一句：沒有別的日文可以佐證
+        self.assertEqual(terms.canned_cues(japanese[:2] + ["ありがとう", "ございました", "次に進みましょう"]), set())
+        self.assertEqual(terms.canned_cues(japanese[:2] + ["ご視聴", "ありがとうございました", "次に進みましょう"]), {2, 3})
+
+
+class ClockRunsBackTests(unittest.TestCase):
+    def report(self, second_start):
+        first = [{"word": w, "start": i, "end": i + 1} for i, w in enumerate("今天來談談這件事。")]
+        second = [{"word": w, "start": second_start + i, "end": second_start + i + 1} for i, w in enumerate("接著說下一件。")]
+        data = {"text": "", "words": first + second, "segments": [
+            {"start": 0, "end": 9, "text": "今天來談談這件事。"}, {"start": second_start, "end": second_start + 7, "text": "接著說下一件。"}]}
+        with tempfile.TemporaryDirectory() as folder:
+            source, out = Path(folder) / "w.json", Path(folder) / "o.srt"
+            with source.open("w", encoding="utf-8") as handle:
+                json.dump(data, handle, ensure_ascii=False)
+            command = [sys.executable, str(SCRIPTS / "resegment.py"), str(source), "--out", str(out)]
+            done = subprocess.run(command, text=True, capture_output=True)
+            self.assertFalse(done.returncode, done.stderr)
+            return done.stdout, out.read_text(encoding="utf-8").count("-->")
+
+    def test_a_clock_that_jumps_back_is_listed(self):
+        said, cues = self.report(second_start=4)
+        self.assertIn("段的聽寫時間倒退，被往後推超過 1.5 秒", said)
+        self.assertGreaterEqual(cues, 2)
+
+    def test_an_ordinary_overlap_is_not(self):
+        for start in (9, 8.2):
+            self.assertNotIn("倒退", self.report(second_start=start)[0], start)
 
 
 if __name__ == "__main__":
@@ -14426,14 +14548,14 @@ class FrameArithmetic(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 clip_cut.srt_to_txt(source, out)
             self.assertEqual(out.read_text(encoding="utf-8"), "用 Claude Code 把這件事做完一共 3 個步驟，Codex 也行，省下 50% 的時間")
-            self.assertEqual(srt_to_txt.join_to_paragraphs(srt_to_txt.parse_srt(source)), out.read_text(encoding="utf-8"))
+            self.assertEqual("\n\n".join(srt_to_txt.paragraphs(srt_to_txt.srt_lines(source), "。！？.!?")), out.read_text(encoding="utf-8"))
 
     def test_line_break_inside_a_cue_is_not_a_space_between_chinese_words(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "s.srt"
             source.write_text("1\n00:00:01,000 --> 00:00:02,000\n大概一天\n可以省下半小時\n\n"
                               "2\n00:00:02,000 --> 00:00:03,000\nopen the\nfolder\n", encoding="utf-8")
-            self.assertEqual(srt_to_txt.parse_srt(source), ["大概一天可以省下半小時", "open the folder"])
+            self.assertEqual(srt_to_txt.paragraphs(srt_to_txt.srt_lines(source), "。"), ["大概一天可以省下半小時 open the folder"])
 
     def test_two_english_cues_keep_a_space_in_the_plain_text(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -20563,6 +20685,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -20766,10 +20889,11 @@ class CheckLooksAtTheWrappers(unittest.TestCase):
 
     def test_program_that_forks_is_stopped_with_its_children(self) -> None:
         wrapper = self.tools_bin / "ffmpeg"
+        nap = f"sleep 37.{os.getpid()}"   # 秒數帶自己的 PID：同一套測試同時跑兩份時，才不會抓到對方開的
         cases = {
-            "a child keeps running": "sleep 37\necho late\n",
+            "a child keeps running": f"{nap}\necho late\n",
             "calls the wrapper again without exec": (f'n=${{DEPTH:-0}}\nif [ "$n" -lt 20 ]; then DEPTH=$((n+1)) "{wrapper}" "$@"; fi\n'
-                                                     "sleep 37\n"),
+                                                     f"{nap}\n"),
         }
         self.env["VIDEO_TOOLS_CHECK_TIMEOUT"] = "2"
         for name, body in cases.items():
@@ -20778,7 +20902,7 @@ class CheckLooksAtTheWrappers(unittest.TestCase):
                 result = self.check(timeout=15)
                 self.assertEqual(result.returncode, 1, result.stdout)
                 self.assertIn("broken   ffmpeg gave no filter list within 2 s", result.stdout)
-                left = subprocess.run(["pgrep", "-f", "^sleep 37$"], capture_output=True, text=True, check=False)
+                left = subprocess.run(["pgrep", "-f", f"^{re.escape(nap)}$"], capture_output=True, text=True, check=False)
                 self.assertEqual(left.stdout.strip(), "", "children of the timed-out ffmpeg are still running")
 
     def test_bad_timeout_values_fall_back_to_20_with_a_warning(self) -> None:
@@ -21591,6 +21715,14 @@ class OverlappingWordTimes(unittest.TestCase):
         self.assertIn("[WARN] 逐字時間有 3 處互相重疊（最多 0.60 秒）；其中 3 處在切點上", said)
         self.assertIn("最多晚 0.70 秒", said)
 
+    def test_the_next_cue_waits_and_the_previous_one_keeps_its_full_time(self):
+        """量過的結果（references/source-adaptation.md 1.3.5）：不論重疊多少，縮短前一段或取中間都離聲音更遠。"""
+        for overlap in (0.1, 0.4, 0.7, 1.0):
+            with self.subTest(overlap=overlap):
+                entries = [(0.0, 2.0, "前一段"), (2.0 - overlap, 4.0, "後一段"), (4.5, 5.0, "沒有重疊")]
+                self.assertEqual(resegment.one_after_another(entries),
+                                 [(0.0, 2.0, "前一段"), (2.0, 4.0, "後一段"), (4.5, 5.0, "沒有重疊")])
+
     def test_every_cue_is_in_order_and_visible_after_extending(self):
         ours, _, _ = self.run_both()
         spans = [tuple(map(validate_srt.tc_to_ms, validate_srt.TIMECODE_RE.match(line).groups())) for line in ours]
@@ -22057,7 +22189,7 @@ class TextStaysInItsCue(Folder):
         self.assertIn("共 12 段", said)                       # 以前黏成一段，後面十一段沒驗就說通過
         self.assertEqual(self.validate(spaced, srt(OTHER).replace("\n\n", "\n \n"))[0], 1)
         path = self.write("spaced.srt", spaced)
-        self.assertEqual(len(srt_to_txt.parse_srt(path)), 12)
+        self.assertEqual(len(srt_to_txt.srt_lines(path)), 12)
         with contextlib.redirect_stdout(io.StringIO()):
             apply_vocab.process_srt(path, self.folder / "v.srt", self.write("v.md", "資料夾=>檔案夾\n"), [("12", "下次", "下回")])
         self.assertIn("我們下回見", (self.folder / "v.srt").read_text(encoding="utf-8"))

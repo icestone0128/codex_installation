@@ -153,7 +153,7 @@ description: "要把錄音、podcast、會議、訪談、演講或課程錄影�
 | Phase 1A：Groq（優先） | `audio_to_md_groq.py` | 用 Groq `whisper-large-v3-turbo` 產出 Markdown 骨架、原始 JSON 與 manifest；長稿分檔與 🔸 低信心標記跟本機路線一模一樣。使用者或專案已經同意雲端上傳，而且 `GROQ_API_KEY` 或 `~/.codex/secrets/groq_api_key` 可用時，直接使用，不必每次再問。 |
 | Phase 1B：本機 WhisperX（第一備援；多人講者直接用） | `audio_to_md_whisperx.py` | 用共用 runtime `whisperx-python` 跑 video-processing-automation 的 `transcribe_whisperx.py`（`large-v3-turbo`，Apple 晶片 MPS），產出同樣格式的骨架；`--speakers on` 時每行前加「**說話者 A**：」。Groq 用不了或加了 `--local-only` 時先走這條。不上傳；只有分辨說話者要 Hugging Face token。 |
 | Phase 1C：本機 faster-whisper（第二備援） | `audio_to_md.py` | 用 faster-whisper `large-v3-turbo` 產出同樣格式的骨架。WhisperX 沒裝或失敗時走這條。完全免費、不花 token、不需要任何 API key、不上傳。 |
-| Phase 1D：本機 MacWhisper（最後備援） | `audio_to_md_macwhisper.py` | 前三個都不能用時，經 video-processing-automation 的 `transcribe_macwhisper.py` 呼叫 MacWhisper 的 `mw` 指令轉成字幕檔，再整理成同格式骨架（檔名帶 `_macwhisper`）。只在裝了 MacWhisper 的 Mac 上有效；沒有信心分數，不標 🔸；時間碼偶爾偏移幾秒，校稿時對照原檔。 |
+| Phase 1D：本機 MacWhisper（最後備援） | `audio_to_md_macwhisper.py` | 前三個都不能用時，經 video-processing-automation 的 `transcribe_macwhisper.py` 呼叫 MacWhisper 的 `mw` 指令轉成字幕檔，再整理成同格式骨架（檔名帶 `_macwhisper`）。只在裝了 MacWhisper 的 Mac 上有效；沒有信心分數，🔸 只有看文字標的那種；時間碼偶爾偏移幾秒，校稿時對照原檔。 |
 | Phase 2 | 當前 Agent | 校稿（簡體轉繁體、錯字、標點、斷句），填每段摘要，再寫全篇重點／待辦／金句。Codex、Claude、AntiGravity 照同一套驗收規則做；**不需要付費語音辨識，也不需要 API key。** |
 
 **素材不能上傳時，一律加 `--local-only`**（說明見〈不能上傳的素材〉）。
@@ -403,7 +403,7 @@ python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_auto.py" \
 > 4. **不准跨行搬字**：斷句和加標點都只能在同一行 `**[時間戳]**` 裡進行，不能把一行的字搬到另一個時間戳下面。
 > 5. **🔸 不是可以刪改的許可**：🔸 只表示這一行可能有聽錯的字，要先檢查用字，處理權限跟一般行完全一樣——不能因為「把握低」就刪掉、縮短或改寫整行。真的聽不清楚才標「（聽不清）」，不能自己補寫。
 > 6. **一段一段處理，一次只輸出一段**：用 Edit 逐段填，**一次 Edit、一次回覆只能涵蓋一個 `## ⏱ 時間段`**。就算覺得一次做完比較快，也絕不在同一次輸出裡放兩個以上時間段的逐字內容——放多段就會撞到長度上限、被截成摘要，這正是這個問題的根源。做完一段就停，等下一輪再繼續。某一段一次放不下時，直接說「本段過長，拆 a/b 續做」，絕不默默縮短帶過。
-> 7. **用腳本自檢，不要自己數**：執行 `scripts/check_proofread.py <原稿> <_校稿.md>`。它會檢查：(a) 校稿裡 `**[` 開頭的行數**不少於原稿**，也**不少於原稿開頭 YAML 的 `segments`**（拆檔時就是那個 part 的段數，不要拿 manifest.json 裡整支錄音的總數去比 part 檔），而且每個時間戳都還在；(b) 逐字內容的字數**至少是原稿的 0.95 倍**，任何一個 `## ⏱ 時間段` 少了一成以上（超過 10%）就判 FAIL，那一段要重做。字數＝漢字、日文假名、韓文字各算一個，英文等其他文字一個單字算一個，所以英文、日文逐字稿被刪短一樣抓得到；原稿逐字一個字都沒有時判 FAIL（無法驗證），不會當成 100%。講者標示、查證紀錄和 `⚠️ 專名待查證` 不算進字數；校稿裡原稿沒有的時間戳行也不算（照樣列成 DIFF），而且每個時間戳最多只算到原稿那一行的字數——新增的行、同一行複製兩份，都補不回別行被刪的字。原稿一定要是 Phase 1 骨架（`*_逐字稿知識庫.md` 或它的 part 檔）：拿 manifest、`_長稿校稿說明.txt` 當原稿時腳本會以結束碼 2 拒絕比對。看到 `RESULT=PASS` 才算過關。有共用的 `python-tools-python` 就用它跑（內含 OpenCC，會先統一簡繁再列逐字差異），沒有就用 `python3`。
+> 7. **用腳本自檢，不要自己數**：執行 `scripts/check_proofread.py <原稿> <_校稿.md>`。它會檢查：(a) 校稿裡 `**[` 開頭的行數**不少於原稿**，也**不少於原稿開頭 YAML 的 `segments`**（拆檔時就是那個 part 的段數，不要拿 manifest.json 裡整支錄音的總數去比 part 檔），而且每個時間戳都還在；(b) 逐字內容的字數**至少是原稿的 0.95 倍**，任何一個 `## ⏱ 時間段` 少了一成以上（超過 10%）就判 FAIL，那一段要重做。字數＝漢字、日文假名、韓文字各算一個，英文等其他文字一個單字算一個，所以英文、日文逐字稿被刪短一樣抓得到；原稿逐字一個字都沒有時判 FAIL（無法驗證），不會當成 100%。講者標示、查證紀錄、HTML 註解和 `⚠️ 專名待查證` 不算進字數；校稿裡原稿沒有的時間戳行也不算（照樣列成 DIFF），而且每個時間戳最多只算到原稿那一行的字數——新增的行、同一行複製兩份，都補不回別行被刪的字。原稿一定要是 Phase 1 骨架（`*_逐字稿知識庫.md` 或它的 part 檔）：拿 manifest、`_長稿校稿說明.txt` 當原稿時腳本會以結束碼 2 拒絕比對。看到 `RESULT=PASS` 才算過關。有共用的 `python-tools-python` 就用它跑（內含 OpenCC，會先統一簡繁再列逐字差異），沒有就用 `python3`。
 > 8. **每段回報四個數字**：每做完一段就跑一次腳本，把那一段的「原稿行數／校稿行數／原稿字數／校稿字數」回報給使用者，那段 OK 才進下一段。腳本列出的每一個 `DIFF`（多出來的字、少掉的字、長度不同的替換）都要確認是確定的錯字或查證過的專名，而且留有紀錄；不是的話就改回原字。
 > 9. **交付順序鎖死**：驗收只看「逐字內容」，不看摘要欄。一定要先把所有時間段的逐字校稿做完並通過上面的自檢，**最後**才填段落摘要和全篇重點，再加 `--final` 跑一次（佔位文字全部換掉才會 PASS）。逐字內容還沒全部通過就先填摘要欄，一律視為拿摘要頂替逐字，等於沒完成。
 
@@ -430,6 +430,8 @@ python3 "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_auto.py" \
 只替換佔位文字；時間戳和時間段標題都不動。**長逐字稿一定分段處理（見上面的規則），不准一次把全文重寫。**
 
 🔸 表示 Phase 1 的模型對這一句比較沒把握，請先檢查（可能有聽錯的字）。但把握低**不是**刪減的理由：🔸 行一樣要逐字保留，只能改同音錯字或查證過的專名（並留紀錄），內容一個字都不能少。
+
+🔸 的上一行有 `<!-- 🔸 理由 -->` 時，這一句可能沒人講、是聽寫編的（罐頭句、一直重複、提示詞外漏、夾雜其他文字、壓縮比高）；重複的也可能真的有人連講。剪出那幾秒換一個引擎重聽寫（加 `--local-only`），或列給使用者聽；確定沒人講也不刪字，句尾加 `（查證：原音沒有這一句）`，沒確認的留著 🔸 並在回報列出。判斷借用 `video-processing-automation/scripts/review_subtitle_terms.py`，沒裝那個技能時會印一行說明、只剩把握低的 🔸。
 
 ---
 
@@ -553,6 +555,8 @@ LazyPack 可攜化文件：
 - 測試一律設 `MACWHISPER_DISABLE=1`（或把 `MACWHISPER_APP_BINARY` 指到假的 CLI），碰不到真的 MacWhisper；`MACWHISPER_APP_BINARY` 有設時只用那個路徑。
 - 同一次 Groq 失敗不要無限重試；fallback 後回報實際引擎與每一段的原因（`fallback=`、`engine_used=`、`engine_failed=` 那幾行）。
 - 四種引擎只影響「文字從哪裡來」；Markdown 產出後，Phase 2 完全相同。
+- 「可能是聽寫編的」記號（2026-12-23 加）：`audio_to_md_split.py` 的 `mark_doubtful` 把整支逐字行交給 `video-processing-automation/scripts/review_subtitle_terms.py` 的 `review_rows` 判斷，句型與門檻的主版本只有那一支，要改就改那裡。四條路線都在拆檔與加說話者代號之前呼叫它；Groq 與 faster-whisper 另帶壓縮比，WhisperX 與 MacWhisper 只看文字；WhisperX 有分辨說話者時，不同人講的相同短句（8 個字以內，兩人都說「對啊」）算附和、不標重複；同一人重複，或輪流講到第四次以上，照標。只收雜訊、重複句、壓縮比高三類；個資不標，把握低沿用 `--lowconf-threshold`。借不到或出錯時逐字稿照常產出，四條路線的 manifest 都有 `lowconf_segments` 與 `doubtful_segments`，後者是 `null` 時代表沒檢查，不是零處。
+- 理由寫成逐字行上一行的 HTML 註解：`check_proofread.py` 不算字數（改寫、折成幾行、搬到行內都一樣；整行時間戳包進註解算少一行），讀 `**[時間戳]**` 行的程式與閱讀畫面都不受影響。用 658 份既有聽寫（134 小時）量過：每小時多標 2.3 處，整份聽寫壞掉的那一集 19.8 處；罐頭句幾乎都標對，重複類有一部分是真人連講，所以只提醒回聽。
 
 ## 目前的安裝方式（install.sh v1.5.3）
 
@@ -892,7 +896,7 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/references/usage-guide.md" <<'AGENT_LAZY
 
 **每一處修改都要有外部依據，而且留下紀錄。** 這是把規則講得更精確，不是放寬：使用者隨時看得到改了什麼、為什麼改。
 
-🔸 代表 Phase 1 對這一段比較沒把握（avg_logprob 偏低），請先檢查。
+🔸 代表 Phase 1 對這一段比較沒把握（avg_logprob 偏低），請先檢查。上一行有 `<!-- 🔸 理由 -->` 的是另一種：可能沒人講、是聽寫編的，照 `SKILL.md`〈Step 3〉的做法回聽，不刪字。
 
 ## 二、段落摘要
 
@@ -1634,8 +1638,8 @@ from datetime import datetime
 from typing import Sequence
 
 from audio_to_md_split import (DEFAULT_PART_MIN, DEFAULT_SPLIT_MIN, LOW_LOGPROB, MEDIA_AUDIO, MEDIA_VIDEO,
-                               SEGMENT_MINUTES, announce_done, fmt_ts, is_shaky, log, render_scaffold,
-                               safe_stem, utf8_console, write_transcripts)
+                               SEGMENT_MINUTES, announce_done, fmt_ts, is_shaky, log, mark_doubtful,
+                               render_scaffold, safe_stem, utf8_console, write_transcripts)
 
 utf8_console()
 
@@ -1676,7 +1680,8 @@ def transcribe(media, *, model_name, lang, device, compute, beam):
     found = []
     for seg in stream:
         score = getattr(seg, "avg_logprob", None)
-        found.append({"text": seg.text, "start": seg.start, "end": seg.end, "avg_logprob": score})
+        found.append({"text": seg.text, "start": seg.start, "end": seg.end, "avg_logprob": score,
+                      "compression_ratio": getattr(seg, "compression_ratio", None)})
         if len(found) % 25 == 0:
             log(f"   …目前轉到 {fmt_ts(seg.end, info.duration >= 3600)}")
     return found, info
@@ -1714,6 +1719,7 @@ def process(input_path, out_dir, model, language, device, compute_type, beam_siz
     shaky = sum(1 for seg in pieces if is_shaky(seg, lowconf_threshold))
     hourly = total >= 3600
     shown_source = os.path.basename(input_path)
+    doubtful = mark_doubtful(pieces, total)
 
     # 長稿在 Phase 1 就拆成小檔：每個小檔都能在一次校稿裡完整輸出，不會碰到輸出上限而被縮成摘要。
     # 拆檔規則在 audio_to_md_split.py，Groq 路線用的是同一份。
@@ -1733,6 +1739,8 @@ def process(input_path, out_dir, model, language, device, compute_type, beam_siz
         "language": lang_code,
         "duration_sec": round(total, 1),
         "segments": len(pieces),
+        "lowconf_segments": shaky,
+        "doubtful_segments": doubtful,
         "split": outcome["split"],
         "parts": [row[0] for row in outcome["written"]],
         "generated_at": datetime.now().isoformat(),
@@ -1742,7 +1750,7 @@ def process(input_path, out_dir, model, language, device, compute_type, beam_siz
         json.dump(manifest, fh, ensure_ascii=False, indent=2)
 
     announce_done("✅ 本機 Phase 1 做完了（沒有上傳、沒花 token）", fmt_ts(total, hourly), lang_code,
-                  len(pieces), shaky, outcome, out_dir)
+                  len(pieces), shaky, outcome, out_dir, doubtful=doubtful)
     return 0
 
 
@@ -2407,8 +2415,8 @@ from datetime import datetime
 from pathlib import Path
 
 from audio_to_md_split import (DEFAULT_PART_MIN, DEFAULT_SPLIT_MIN, LOW_LOGPROB, MEDIA_AUDIO, MEDIA_VIDEO,
-                               SEGMENT_MINUTES, announce_done, fmt_ts, is_shaky, log, render_scaffold,
-                               safe_stem, utf8_console, write_transcripts)
+                               SEGMENT_MINUTES, announce_done, fmt_ts, is_shaky, log, mark_doubtful,
+                               render_scaffold, safe_stem, utf8_console, write_transcripts)
 
 GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
 DEFAULT_MODEL = "whisper-large-v3-turbo"
@@ -2562,6 +2570,7 @@ def normalize_segments(data: dict) -> list[dict]:
                 "end": float(s.get("end", 0)),
                 "text": text,
                 "avg_logprob": float(logprob) if isinstance(logprob, (int, float)) else None,
+                "compression_ratio": s.get("compression_ratio"),
             })
         return normalized
     text = str(data.get("text", "")).strip()
@@ -2598,6 +2607,7 @@ def process(args: argparse.Namespace) -> int:
     lang_code = reply.get("language", "auto") if args.language == "auto" else args.language
     hourly = total >= 3600
     shaky = sum(1 for seg in pieces if is_shaky(seg, args.lowconf_threshold))
+    doubtful = mark_doubtful(pieces, total, args.prompt)
 
     def render(part_segments: list, part_meta: dict | None) -> str:
         return build_scaffold(slug, media.name, args.model, lang_code, total, part_segments,
@@ -2621,6 +2631,7 @@ def process(args: argparse.Namespace) -> int:
         "duration_sec": round(total, 1),
         "segments": len(pieces),
         "lowconf_segments": shaky,
+        "doubtful_segments": doubtful,
         "words": len(reply.get("words") or []),
         "split": outcome["split"],
         "parts": part_names,
@@ -2631,7 +2642,8 @@ def process(args: argparse.Namespace) -> int:
         json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 
     announce_done("✅ Groq 雲端轉錄的 Phase 1 做完了", fmt_ts(total, hourly), lang_code,
-                  len(pieces), shaky, outcome, target, extras=(f"   • Groq 原始 JSON：{raw_json}",))
+                  len(pieces), shaky, outcome, target, extras=(f"   • Groq 原始 JSON：{raw_json}",),
+                  doubtful=doubtful)
     return 0
 
 
@@ -2682,7 +2694,7 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_macwhisper.py" <<'AG
 轉錄交給 video-processing-automation 的共用腳本 transcribe_macwhisper.py（MacWhisper 的 `mw` 指令、
 WhisperKit 本機模型），只在裝了 MacWhisper、而且指令列能用的 Mac 上有效。不上傳任何東西。
 MacWhisper 的時間碼曾經偏移幾秒，共用腳本會把超過 2 秒的空隙印成警告，校稿時對照原檔。
-字幕檔沒有信心分數，所以這條路線不會標 🔸。
+字幕檔沒有信心分數，所以這條路線的 🔸 只有 mark_doubtful 看文字標出來的那種。
 
   python3 audio_to_md_macwhisper.py talk.m4a [-o 輸出資料夾] [--language zh]
 
@@ -2703,8 +2715,8 @@ from datetime import datetime
 from pathlib import Path
 
 from audio_to_md_split import (DEFAULT_PART_MIN, DEFAULT_SPLIT_MIN, MEDIA_AUDIO, MEDIA_VIDEO, SEGMENT_MINUTES,
-                               announce_done, fmt_ts, log, render_scaffold, safe_stem, utf8_console,
-                               write_transcripts)
+                               announce_done, fmt_ts, log, mark_doubtful, render_scaffold, safe_stem,
+                               utf8_console, write_transcripts)
 
 utf8_console()
 
@@ -2836,6 +2848,7 @@ def process(args: argparse.Namespace) -> int:
     model = getattr(shared, "DEFAULT_MODEL", "macwhisper")
     total = max(p["end"] for p in pieces)
     hourly = total >= 3600
+    doubtful = mark_doubtful(pieces, total)
 
     def render(part_segments: list, part_meta: dict | None = None) -> str:
         return render_scaffold("macwhisper", slug, media.name, model, args.language, total, part_segments,
@@ -2854,6 +2867,7 @@ def process(args: argparse.Namespace) -> int:
         "duration_sec": round(total, 1),
         "segments": len(pieces),
         "lowconf_segments": 0,
+        "doubtful_segments": doubtful,
         "split": outcome["split"],
         "parts": part_names,
         "generated_at": datetime.now().isoformat(),
@@ -2863,7 +2877,8 @@ def process(args: argparse.Namespace) -> int:
         json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     announce_done("✅ MacWhisper 本機 Phase 1 做完了（沒有上傳、沒花 token）", fmt_ts(total, hourly), args.language,
                   len(pieces), 0, outcome, target,
-                  extras=(f"   • MacWhisper 字幕檔：{srt_path}", "   • MacWhisper 的時間碼偶爾偏移幾秒，校稿時對照原檔。"))
+                  extras=(f"   • MacWhisper 字幕檔：{srt_path}", "   • MacWhisper 的時間碼偶爾偏移幾秒，校稿時對照原檔。"),
+                  doubtful=doubtful)
     return 0
 
 
@@ -2881,12 +2896,13 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_split.py" <<'AGENT_L
 #!/usr/bin/env python3
 """audio-to-md 的共用模組：四條 Phase 1 路線（Groq 雲端、本機 WhisperX、faster-whisper、MacWhisper）都從這裡取同一套規則。
 
-內容分四塊：
+內容分五塊：
   1. 小工具：主控台改用 UTF-8、印訊息、檔名清理、時間戳格式、支援的副檔名。
   2. 長稿分檔：錄音超過 split_min 分鐘就照 part_min 拆成幾個小檔（part_min 會湊成 chunk_min 的整數倍），
      另外寫一份給人看的「長稿校稿說明」；split_min 設 0 代表永遠不拆。
   3. 骨架開頭的校稿規則（proofread_header）：各路線共用，只有「Phase 1 的文字從哪裡來」那幾句看引擎而定。
   4. 骨架本體（render_scaffold）：frontmatter、時間段標題、逐字行與文末重點欄的格式。
+  5. 聽寫可能編出來的句子（mark_doubtful）：借用字幕路線的判斷，這裡只負責把結果標回逐字行。
 
 只依賴標準函式庫。audio_to_md.py、audio_to_md_groq.py、audio_to_md_whisperx.py 與 audio_to_md_macwhisper.py 都會 import
 這個檔，安裝時要放在同一個資料夾。
@@ -2894,12 +2910,14 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/audio_to_md_split.py" <<'AGENT_L
 """
 from __future__ import annotations
 
+import importlib.util
 import os
 import re
 import sys
 from collections import defaultdict
 from datetime import datetime
 from itertools import groupby
+from pathlib import Path
 from typing import Callable
 
 # ── 1. 小工具 ──────────────────────────────────────────────────────────────
@@ -3064,12 +3082,13 @@ def write_transcripts(
 
 
 def announce_done(headline: str, length_text: str, lang: str, count: int, shaky: int,
-                  outcome: dict, out_dir, extras: tuple = ()) -> None:
+                  outcome: dict, out_dir, extras: tuple = (), doubtful: int | None = None) -> None:
     """Phase 1 結束時的報告：寫了哪些檔、下一步怎麼做；最後一行固定是 [DONE] 行，給啟動器與 Agent 辨識。"""
     files = outcome["written"]
     log("")
     log(headline)
-    log(f"   • 長度 {length_text}｜語言 {lang}｜片段 {count} 個｜🔸 低信心 {shaky} 個")
+    made_up = "" if doubtful is None else f"｜🔸 可能是聽寫編的 {doubtful} 個"
+    log(f"   • 長度 {length_text}｜語言 {lang}｜片段 {count} 個｜🔸 低信心 {shaky} 個{made_up}")
     if outcome["split"]:
         log(f"   • 稿子較長，已拆成 {len(files)} 個小檔（每檔約 {outcome['part_minutes']} 分鐘），免得被 AI 縮成摘要：")
         for fname, n_seg, first, last in files:
@@ -3155,18 +3174,24 @@ _TWO_LAYERS = (
 )
 
 _LOWCONF = {
-    "local": "> 🔸 表示 Whisper 對這一句把握較低（avg_logprob 偏低），先看這些句子。\n\n",
-    "groq": "> 🔸 表示 Groq 回傳的 avg_logprob 偏低，先看這些句子；把握低不代表可以刪改。\n\n",
-    "whisperx": "> 🔸 表示 WhisperX 對這一句所在的片段把握較低（avg_logprob 偏低），先看這些句子。\n\n",
-    "macwhisper": "> MacWhisper 的字幕檔沒有信心分數，這份不會出現 🔸；專有名詞一樣照第二層逐一查。\n\n",
+    "local": "> 🔸 表示 Whisper 對這一句把握較低（avg_logprob 偏低），先看這些句子。\n",
+    "groq": "> 🔸 表示 Groq 回傳的 avg_logprob 偏低，先看這些句子；把握低不代表可以刪改。\n",
+    "whisperx": "> 🔸 表示 WhisperX 對這一句所在的片段把握較低（avg_logprob 偏低），先看這些句子。\n",
+    "macwhisper": "> MacWhisper 的字幕檔沒有信心分數，這份的 🔸 都是下面這一種；專有名詞一樣照第二層逐一查。\n",
 }
+
+_DOUBTFUL = (
+    "> 🔸 的上一行有 `<!-- 🔸 理由 -->` 時，這一句可能沒人講、是聽寫編的（重複的也可能真的有人連講）："
+    "回聽那幾秒再決定。有人講就照一般規則校；確定沒人講也不刪字，句尾加 `（查證：原音沒有這一句）`；"
+    "沒辦法回聽就留著 🔸，列給使用者。\n\n"
+)
 
 
 def proofread_header(engine: str) -> str:
     """骨架開頭的校稿規則；engine 是 "local"（faster-whisper）、"whisperx"、"macwhisper" 或 "groq"。"""
     if engine not in _SOURCE:
         raise ValueError(f"unknown engine: {engine}")
-    return _RULES + _SOURCE[engine] + _TODO + _TWO_LAYERS + _LOWCONF[engine]
+    return _RULES + _SOURCE[engine] + _TODO + _TWO_LAYERS + _LOWCONF[engine] + _DOUBTFUL
 
 
 # ── 4. 骨架本體 ────────────────────────────────────────────────────────────
@@ -3249,11 +3274,110 @@ def render_scaffold(route: str, slug: str, origin: str, asr_model: str, lang: st
         out.append(f"\n## ⏱ {opens}–{closes}\n\n{_SECTION_BOX}\n\n<!-- {html_note} -->\n\n")
         for seg in members:
             said = seg["text"].strip() if trim else seg["text"]
-            badge = "🔸" if is_shaky(seg, shaky_below) else ""
+            doubts = seg.get("doubts")
+            if doubts:
+                out.append(f"<!-- 🔸 {'；'.join(doubts)} -->\n")
+            badge = "🔸" if doubts or is_shaky(seg, shaky_below) else ""
             out.append(f"**[{fmt_ts(seg['start'], hourly)}]** {badge}{said}\n\n")
 
     out.append(_CLOSING_BOX)
     return "".join(out)
+
+
+# ── 5. 聽寫可能編出來的句子 ─────────────────────────────────────────────────
+# 判斷的唯一主版本是 video-processing-automation 的 review_subtitle_terms.py（字幕確認表也用它）：句型與門檻
+# 要改就改那一支，這裡不另寫。找法和 WhisperX、MacWhisper 路線一樣：先看旁邊的技能，腳本被複製到安裝資料夾時
+# 改找三個 Agent 的 skills 入口。
+
+_JUDGE = Path("video-processing-automation") / "scripts" / "review_subtitle_terms.py"
+JUDGE_CANDIDATES = (
+    *(folder / _JUDGE for folder in list(Path(__file__).resolve().parents)[2:3]),
+    Path.home() / ".codex" / "skills" / _JUDGE,
+    Path.home() / ".claude" / "skills" / _JUDGE,
+    Path.home() / ".gemini" / "config" / "skills" / _JUDGE,
+)
+# 只收這三類。英文、數字、稀疏段是字幕確認表才要的；個資不標（逐字稿不是要公開的成品）；把握低由 is_shaky 管
+DOUBT_LABELS = ("雜訊:", "重複:", "內容一直重複:")
+# 字幕沒有說話者，對方分不出附和，所以這一條由這裡看：兩個人講同一句，這麼多字以內（英文一個單字算一個）算附和；
+# 更長還一字不差的，多半是同一句被聽寫抄了好幾次、又被分給不同人，照標
+ECHO_MAX_WORDS = 8
+ECHO_MAX_TIMES = 3   # 同一句在附近已經出現這麼多次，就算輪流講也不像附和，照標
+ECHO_NEARBY = 6      # 「附近」是往前幾行，和對方比對重複的範圍相同
+
+
+def load_judge() -> Callable:
+    """載入字幕路線的 review_rows；沒裝那個技能就丟 FileNotFoundError。"""
+    script = next((path for path in JUDGE_CANDIDATES if path.is_file()), None)
+    if script is None:
+        raise FileNotFoundError("找不到 video-processing-automation 技能")
+    spec = importlib.util.spec_from_file_location("audio_to_md_judge", script)
+    module = importlib.util.module_from_spec(spec)
+    keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True   # 不在對方的技能資料夾留 __pycache__
+    sys.path.insert(0, str(script.parent))                           # 它會 import 同資料夾的模組
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(script.parent))
+        sys.dont_write_bytecode = keep
+    return module.review_rows
+
+
+def _srt_clock(sec: float) -> str:
+    millis = max(0, round(sec * 1000))
+    return f"{fmt_ts(millis // 1000, True)},{millis % 1000:03d}"
+
+
+def find_doubts(pieces: list, hourly: bool, prompt: str) -> dict[int, list[str]]:
+    """把逐字行排成字幕交給 review_rows，回傳 {第幾行（從 0）: [理由]}；理由裡的段號換成時間戳。"""
+    spoken = [index for index, seg in enumerate(pieces) if seg["text"].strip()]
+    lines = [pieces[index] for index in spoken]
+    cues = "\n\n".join(
+        f"{number}\n{_srt_clock(seg['start'])} --> {_srt_clock(seg['end'])}\n{' '.join(seg['text'].split())}"
+        for number, seg in enumerate(lines, 1))
+    # 對方看「字幕的中點落在哪個聽寫段落」；這裡一行就是一段，只給中點前後 1 毫秒，零長度或重疊的片段才不會標到隔壁行
+    scores = {"segments": [{"start": middle - 0.001, "end": middle + 0.001,
+                            "compression_ratio": seg.get("compression_ratio")}
+                           for seg in lines for middle in [(seg["start"] + seg["end"]) / 2]]}
+
+    def is_echo(seg: dict, label: str) -> bool:
+        """這個「重複」其實是另一個人的附和（兩人都說「對啊」）；有一邊不知道是誰講的就不算。"""
+        found = re.match(r"重複:和第 (\d+) 段", label)
+        if not found or len(re.findall(r"[A-Za-z'’]+|\w", seg["text"])) > ECHO_MAX_WORDS:
+            return False
+        here = next(index for index, line in enumerate(lines) if line is seg)
+        words = [re.sub(r"[\W_]+", "", line["text"]).casefold() for line in lines[max(0, here - ECHO_NEARBY):here + 1]]
+        same = words[:-1].count(words[-1])   # 和對方一樣不看標點、大小寫
+        if same >= ECHO_MAX_TIMES:
+            return False
+        speakers = {seg.get("speaker"), lines[int(found[1]) - 1].get("speaker")}
+        return len(speakers) == 2 and None not in speakers
+
+    def timestamp(found: re.Match) -> str:
+        return f" [{fmt_ts(lines[int(found[1]) - 1]['start'], hourly)}] 那一句"
+
+    doubts = {}
+    for number, _timecode, _body, labels in load_judge()(cues, [], True, [prompt], scores):
+        reasons = [re.sub(r"第 (\d+) 段", timestamp, label.replace("雜訊:", "", 1))
+                   for label in labels
+                   if label.startswith(DOUBT_LABELS) and not is_echo(lines[int(number) - 1], label)]
+        if reasons:
+            doubts[spoken[int(number) - 1]] = reasons
+    return doubts
+
+
+def mark_doubtful(pieces: list, total_sec: float, prompt: str = "") -> int | None:
+    """在可能是聽寫編出來的片段加上 doubts（理由清單），回傳標了幾個；文字與時間都不動。
+
+    要在加說話者代號、拆檔之前呼叫：判斷會看整支錄音是不是一直在講那件事。prompt 是這次聽寫用的提示詞。
+    借不到判斷或它出錯時印一行說明、回傳 None，逐字稿照常產出。"""
+    try:
+        doubts = find_doubts(pieces, total_sec >= 3600, prompt)
+    except (Exception, SystemExit) as exc:  # noqa: BLE001 - 轉錄已經做完，借來的判斷出錯或自己結束，都不能讓逐字稿消失
+        log(f"[INFO] 略過「可能是聽寫編的」標記（罐頭句、一直重複、提示詞外漏、夾雜其他文字）：{exc}；逐字稿照常產出")
+        return None
+    for index, reasons in doubts.items():
+        pieces[index]["doubts"] = reasons
+    return len(doubts)
 AGENT_LAZYPACK_AUDIO_TO_MD_SCRIPTS_AUDIO_TO_MD_SPLIT_PY_8E40B69ABA
 
 # audio-to-md/scripts/audio_to_md_whisperx.py
@@ -3293,8 +3417,8 @@ import sys
 import tempfile
 
 from audio_to_md_split import (DEFAULT_PART_MIN, DEFAULT_SPLIT_MIN, LOW_LOGPROB, MEDIA_AUDIO, MEDIA_VIDEO,
-                               SEGMENT_MINUTES, announce_done, fmt_ts, is_shaky, log, render_scaffold,
-                               safe_stem, utf8_console, write_transcripts)
+                               SEGMENT_MINUTES, announce_done, fmt_ts, is_shaky, log, mark_doubtful,
+                               render_scaffold, safe_stem, utf8_console, write_transcripts)
 
 utf8_console()
 
@@ -3561,7 +3685,7 @@ def write_scaffold(args: argparse.Namespace, media: Path, target: Path, slug: st
     """把 WhisperX 的逐字 JSON 寫成 Markdown 骨架與 manifest；回傳結束代碼。"""
     suffix = media.suffix.lower()
     data = json.loads(raw_json.read_text(encoding="utf-8"))
-    pieces = label_lines(lines_from_words(data), data.get("speaker_labels") or {})
+    pieces = lines_from_words(data)
     if not pieces:
         log("❌ 一句也沒有轉出來（檔案裡可能沒有人聲，或整段都是靜音）。")
         return EXIT_NO_TEXT
@@ -3569,6 +3693,8 @@ def write_scaffold(args: argparse.Namespace, media: Path, target: Path, slug: st
     total = max(p["end"] for p in pieces)
     hourly = total >= 3600
     shaky = sum(1 for seg in pieces if is_shaky(seg, args.lowconf_threshold))
+    doubtful = mark_doubtful(pieces, total, args.prompt)
+    label_lines(pieces, data.get("speaker_labels") or {})
 
     def render(part_segments: list, part_meta: dict | None = None) -> str:
         return render_scaffold("whisperx", slug, media.name, args.model, lang_code, total, part_segments,
@@ -3589,6 +3715,7 @@ def write_scaffold(args: argparse.Namespace, media: Path, target: Path, slug: st
         "duration_sec": round(total, 1),
         "segments": len(pieces),
         "lowconf_segments": shaky,
+        "doubtful_segments": doubtful,
         "speakers": list(labels.values()),
         "split": outcome["split"],
         "parts": part_names,
@@ -3601,7 +3728,7 @@ def write_scaffold(args: argparse.Namespace, media: Path, target: Path, slug: st
     extras = (f"   • WhisperX 逐字 JSON：{raw_json}",) + (
         (f"   • 說話者：{'、'.join(labels.values())}（時間段在 {speakers_json.name}）",) if labels else ())
     announce_done("✅ WhisperX 本機 Phase 1 做完了（沒有上傳、沒花 token）", fmt_ts(total, hourly), lang_code,
-                  len(pieces), shaky, outcome, target, extras=extras)
+                  len(pieces), shaky, outcome, target, extras=extras, doubtful=doubtful)
     return 0
 
 
@@ -3641,7 +3768,8 @@ cat > "{{SYNC_ROOT}}/skills/audio-to-md/scripts/check_proofread.py" <<'AGENT_LAZ
 或其他檔當原稿時，結束碼 2，不比對（否則比例會算成 100% 而 PASS）。
 字數只算時間戳行（含同一行內斷句換行）的文字，不算摘要欄；講者標示（校稿加的 `**講者A：**`、
 WhisperX 骨架原有的 `**說話者 A**：` 與換成真名後的 `**阿明**：`）、`（查證：…）`、`⚠️ 專名待查證`、
-`（聽不清）` 不計入，避免用加註掩蓋刪字，也讓換講者名字不被當成刪字。
+`（聽不清）`、HTML 註解（Phase 1 的 `<!-- 🔸 理由 -->`，改寫、折成幾行或搬到行內都一樣）不計入，避免用加註
+掩蓋刪字，也讓換講者名字不被當成刪字；整行時間戳被包進註解裡，等於那一行不見了。
 逐字差異：去掉標點、空白與上述標註後逐段比對；有 OpenCC 時先把簡繁統一再比。
 同長度的換字（確證錯字、查證專名）不列，加 `--show-replacements` 才列。
 """
@@ -3676,6 +3804,7 @@ PLACEHOLDER = "（當前 Agent 將填入"
 FIELD_LINE = re.compile(r"^>\s*\*\*([^*\n]{1,20})\*\*[:：]\s*(.*?)\s*$")
 FIELD_PLACEHOLDERS = ("（若有）", "（1-3 句）")
 ANNOTATIONS = (
+    re.compile(r"<!--.*?-->"),   # 行內的 HTML 註解看不到，不能拿來補被刪掉的字；行首的註解在 Doc 就略過了
     # WhisperX 分辨說話者時每行開頭的「**說話者 A**：」（換成真名也一樣）：是標示，不是講者說的話，
     # 算進字數會讓改名變成「刪字」，也會稀釋真正被刪掉的內容。放第一個，先拿掉才不會和下一條混在一起。
     re.compile(r"\*\*[^*\n]{1,12}\*\*\s*[：:]"),
@@ -3725,7 +3854,7 @@ _FIELD_PLACEHOLDER_KEYS = {_squash(p) for p in FIELD_PLACEHOLDERS}
 
 
 def is_placeholder_value(value: str) -> bool:
-    key = _squash(value)
+    key = _squash(re.sub(r"<!--.*?(?:-->|$)", "", value))   # 只寫在註解裡的等於沒填，畫面上看不到
     return not key or key.startswith(_PLACEHOLDER_KEY) or key in _FIELD_PLACEHOLDER_KEYS
 
 
@@ -3785,8 +3914,18 @@ class Doc:
         self.sections: "OrderedDict[str, list[list[str]]]" = OrderedDict()
         self.ts_lines = 0
         current = None
+        hidden = False   # `<!--` 到 `-->` 之間（可以跨行、從行中間開始）畫面上看不到：不算逐字，也不算時間戳行
         for raw_line in body.splitlines():
-            line = raw_line.strip()
+            line = raw_line
+            if hidden:
+                if "-->" not in line:
+                    continue
+                line = line.split("-->", 1)[1]
+            line, opened, _ = re.sub(r"<!--.*?-->", "", line).partition("<!--")
+            hidden = bool(opened)
+            line = line.strip()
+            if not line:
+                continue
             section = SECTION.match(line)
             if section:
                 current = self.sections.setdefault(section.group(1), [])
@@ -3801,7 +3940,7 @@ class Doc:
                     current = self.sections.setdefault(OUTSIDE, [])
                 current.append([ts.group(1), line[ts.end():].strip()])
                 continue
-            if (not line or line.startswith((">", "<!--", "---")) or current is None or not current):
+            if (not line or line.startswith((">", "---")) or current is None or not current):
                 continue
             current[-1][1] += line   # 同一時間戳內的斷句換行
 
@@ -5108,6 +5247,9 @@ class ProofreadCheckTests(unittest.TestCase):
         self.assertFalse(ok, "\n".join(lines))
         self.assertTrue(any("待辦或行動項" in l and "可摘金句" in l for l in lines if l.startswith("FAIL")))
         self.assertTrue(proof.check(raw, left)[0], "沒加 --final 時不擋")
+        hidden = left.replace("**待辦或行動項**：（若有）", "**待辦或行動項**：無").replace("（1-3 句）", "<!-- 還沒挑 -->")
+        ok, lines = proof.check(raw, hidden, final=True)
+        self.assertFalse(ok, "只寫在註解裡的等於沒填")
         filled = left.replace("**待辦或行動項**：（若有）", "**待辦或行動項**：無").replace(
             "**可摘金句**：（1-3 句）", "**可摘金句**：先講結論再講理由。")
         self.assertTrue(proof.check(raw, filled, final=True)[0])
@@ -5491,7 +5633,8 @@ class LocalProcessTests(unittest.TestCase):
                                            "cpu", "int8", 5, 6), 0)
         manifest = json.loads((tmp / "out" / "Talk_One_manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(list(manifest), ["source", "kind", "engine", "model", "language", "duration_sec",
-                                          "segments", "split", "parts", "generated_at"])
+                                          "segments", "lowconf_segments", "doubtful_segments", "split", "parts",
+                                          "generated_at"])
         self.assertEqual((manifest["kind"], manifest["engine"], manifest["split"]), ("影片", "faster-whisper", True))
         self.assertTrue((tmp / "out" / "Talk_One_長稿校稿說明.txt").is_file())
         self.assertTrue(buf.getvalue().strip().splitlines()[-1].startswith("[DONE] Phase 1 done. output dir:"))
@@ -7032,6 +7175,290 @@ class MacWhisperIsolationTests(unittest.TestCase):
             self.assertFalse(mw.availability()[0])   # HOME 裡的 macwhisper-cli 不再被找
         with mock.patch.dict(os.environ, {**base, "MACWHISPER_APP_BINARY": str(cli)}, clear=True):
             self.assertEqual(mw.availability()[:2], (True, str(cli)))
+
+
+CANNED = "字幕視聴ありがとうございました。"   # 聽寫在沒人講話時常編的一句
+
+
+class ProofreadCommentTests(unittest.TestCase):
+    """校稿時 `<!-- 🔸 理由 -->` 會被刪掉、改寫、折成幾行或搬到行內：都不算逐字，也不能拿來補被刪掉的字。"""
+
+    NOTE = "<!-- 🔸 聽寫常編的句子 -->"
+    LINE = f"**[00:04]** 🔸{CANNED}"
+    LONG = "聽寫常編的句子，回聽過那幾秒，確定原音沒有人講這一句"
+    RAW = ("---\nsegments: 3\n---\n\n## ⏱ 00:00–00:12\n\n**[00:00]** 今天先講排程怎麼設定。\n\n"
+           f"{NOTE}\n{LINE}\n\n**[00:08]** 最後回到一開始的問題。\n")
+
+    def result(self, *changes) -> tuple:
+        text = self.RAW
+        for old, new in changes:
+            self.assertIn(old, text)
+            text = text.replace(old, new)
+        ok, lines = proof.check(self.RAW, text)
+        return ok, "\n".join(lines)
+
+    def test_editing_the_note_changes_nothing(self):
+        for name, new in (("刪掉", ""), ("改寫", f"<!-- {self.LONG} -->"), ("折成幾行", f"<!-- 🔸 聽寫常編的句子\n{self.LONG}\n-->")):
+            with self.subTest(name):
+                ok, said = self.result((self.NOTE + "\n", new + "\n"))
+                self.assertTrue(ok, said)
+                self.assertNotIn("DIFF", said)
+        ok, said = self.result((f"{self.NOTE}\n{self.LINE}", f"{self.LINE} {self.NOTE}"))
+        self.assertTrue(ok, said)
+        self.assertNotIn("DIFF", said)
+
+    def test_a_note_cannot_stand_in_for_deleted_words(self):
+        ok, said = self.result((f"{self.NOTE}\n{self.LINE}", f"**[00:04]** <!-- 🔸 {self.LONG} -->"))
+        self.assertFalse(ok, said)
+        ok, said = self.result(("今天先講排程怎麼設定。", "今天。"), (self.NOTE, f"<!-- 🔸\n{self.LONG}\n-->"))
+        self.assertFalse(ok, said)
+
+    def test_a_line_wrapped_in_a_comment_is_missing(self):
+        ok, said = self.result((f"{self.NOTE}\n{self.LINE}", f"<!-- 🔸 聽寫常編的句子\n{self.LINE}\n-->"))
+        self.assertFalse(ok, said)
+        self.assertIn("少了時間戳：00:04", said)
+
+    def test_a_comment_opened_behind_a_line_hides_the_next_one(self):
+        ok, said = self.result((self.NOTE + "\n", ""), ("排程怎麼設定。", "排程怎麼設定。 <!-- 先放著"), (self.LINE, f"{self.LINE}\n-->"))
+        self.assertFalse(ok, said)
+        self.assertIn("少了時間戳：00:04", said)
+
+    def test_a_comment_in_front_of_the_timestamp_is_fine(self):
+        ok, said = self.result((f"{self.NOTE}\n{self.LINE}", f"{self.NOTE} {self.LINE}"))
+        self.assertTrue(ok, said)
+
+
+class DoubtfulLineTests(unittest.TestCase):
+    """可能是聽寫編出來的句子：判斷借 video-processing-automation 的 review_subtitle_terms.py，這裡只標記。"""
+
+    SEGMENTS = [
+        {"start": 0.0, "end": 4.0, "text": "今天先講排程怎麼設定。", "avg_logprob": -0.2, "compression_ratio": 1.1},
+        {"start": 4.0, "end": 9.0, "text": CANNED, "avg_logprob": -0.2, "compression_ratio": 1.0},
+        {"start": 9.0, "end": 14.0, "text": "我的電話是 0912-345-678，寫信也可以。", "avg_logprob": -1.3, "compression_ratio": 1.2},
+        {"start": 14.0, "end": 20.0, "text": "接著看 Python 3.12 的 24 個步驟。", "avg_logprob": -0.2, "compression_ratio": 2.9},
+        {"start": 20.0, "end": 24.0, "text": "最後回到一開始的問題。", "avg_logprob": -0.2, "compression_ratio": 1.1},
+    ]
+
+    def setUp(self):
+        if not any(path.is_file() for path in split.JUDGE_CANDIDATES):
+            self.skipTest("沒有 video-processing-automation 技能")
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.media = self.tmp / "talk.m4a"
+        self.media.write_bytes(b"x")
+        self.out = self.tmp / "out"
+
+    def segments(self):
+        return [dict(seg) for seg in self.SEGMENTS]
+
+    def run_groq(self, segments=None, duration=24.0, extra=()):
+        args = groq.build_parser().parse_args([str(self.media), "-o", str(self.out), *extra])
+        reply = {"duration": duration, "segments": segments or self.segments()}
+        with mock.patch.object(groq, "transcribe_groq", return_value=reply), redirect_stdout(io.StringIO()) as buf:
+            self.assertEqual(groq.process(args), 0)
+        md = "".join(p.read_text(encoding="utf-8") for p in sorted(self.out.glob("*_groq_逐字稿知識庫*.md")))
+        return md, json.loads((self.out / "talk_groq_manifest.json").read_text(encoding="utf-8")), buf.getvalue()
+
+    def assert_only_canned_is_marked(self, md, line=f"**[00:04]** 🔸{CANNED}"):
+        self.assertIn(f"<!-- 🔸 聽寫常編的句子 -->\n{line}\n", md)
+        self.assertIn("今天先講排程怎麼設定。", md)
+        self.assertNotIn("🔸今天先講", md)
+        self.assertNotIn("🔸最後回到", md)
+
+    def test_groq_marks_text_and_compression_but_not_personal_details(self):
+        md, manifest, said = self.run_groq()
+        self.assert_only_canned_is_marked(md)
+        self.assertIn("<!-- 🔸 內容一直重複:壓縮比 2.9 -->\n**[00:14]** 🔸接著看 Python 3.12", md)
+        self.assertIn("\n\n**[00:09]** 🔸我的電話是", md)     # 只有原本的把握低，上一行沒有理由
+        self.assertNotIn("個資", md)
+        self.assertEqual((manifest["lowconf_segments"], manifest["doubtful_segments"]), (1, 2))
+        self.assertIn("🔸 低信心 1 個｜🔸 可能是聽寫編的 2 個", said)
+
+    def test_faster_whisper_route_passes_its_compression_ratio(self):
+        try:
+            import audio_to_md as local
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"audio_to_md 匯入失敗：{exc}")
+        info = SimpleNamespace(language="zh", duration=24.0)
+        model = mock.Mock(return_value=SimpleNamespace(
+            transcribe=lambda *a, **k: (iter(SimpleNamespace(**seg) for seg in self.segments()), info)))
+        with mock.patch.object(local, "HAS_FW", True), mock.patch.object(local, "WhisperModel", model), \
+                redirect_stdout(io.StringIO()):
+            self.assertEqual(local.process(str(self.media), str(self.out), "large-v3-turbo", "zh", "cpu", "int8", 5, 6), 0)
+        md = (self.out / "talk_逐字稿知識庫.md").read_text(encoding="utf-8")
+        self.assert_only_canned_is_marked(md)
+        self.assertIn("<!-- 🔸 內容一直重複:壓縮比 2.9 -->", md)
+        manifest = json.loads((self.out / "talk_manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual((manifest["lowconf_segments"], manifest["doubtful_segments"]), (1, 2))
+        with mock.patch.object(local, "HAS_FW", True), mock.patch.object(local, "WhisperModel", model), \
+                mock.patch.object(split, "JUDGE_CANDIDATES", ()), redirect_stdout(io.StringIO()):
+            self.assertEqual(local.process(str(self.media), str(self.out), "large-v3-turbo", "zh", "cpu", "int8", 5, 6), 0)
+        manifest = json.loads((self.out / "talk_manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual((manifest["lowconf_segments"], manifest["doubtful_segments"]), (1, None))   # 沒檢查不是零處
+
+    def doubts_of(self, *said) -> list:
+        """said 是 (說話者, 文字)；回傳每一行的理由。"""
+        rows = [{"start": 5.0 * i, "end": 5.0 * i + 2, "text": text, "speaker": who} for i, (who, text) in enumerate(said)]
+        split.mark_doubtful(rows, 600.0)
+        return [row.get("doubts") for row in rows]
+
+    def test_two_speakers_agreeing_is_not_a_repeat(self):
+        for text in ("對啊。", "真的假的？", "我也是這樣覺得。", "Yeah, that's right."):
+            with self.subTest(text):
+                mark = ["重複:和 [00:00] 那一句相同"]
+                self.assertEqual(self.doubts_of(("S0", text), ("S1", text)), [None, None])
+                self.assertEqual(self.doubts_of(("S0", text), ("S0", text)), [None, mark])          # 同一人連講照標
+                self.assertEqual(self.doubts_of((None, text), (None, text)), [None, mark])          # 沒有說話者資訊
+                self.assertEqual(self.doubts_of(("S0", text), (None, text)), [None, mark])          # 只知道一邊是誰
+        # 看的是被指到的那一句：B 附和之後自己又講一次，第三句照標；中間隔了別句的附和也不標
+        self.assertEqual(self.doubts_of(("S0", "對啊。"), ("S1", "對啊。"), ("S1", "對啊。")),
+                         [None, None, ["重複:和 [00:05] 那一句相同"]])
+        self.assertEqual(self.doubts_of(("S0", "真的假的？"), ("S0", "昨天才發生的事。"), ("S1", "真的假的？")), [None] * 3)
+
+    def test_the_same_words_passed_back_and_forth_are_marked_after_a_while(self):
+        doubts = self.doubts_of(*(("S0" if i % 2 else "S1", "對啊。") for i in range(6)))
+        self.assertEqual([bool(d) for d in doubts], [False, False, False, True, True, True])
+        doubts = self.doubts_of(*(("S0" if i % 2 else "S1", text) for i, text in enumerate(("OK。", "ok", "Ok，", "OK", "ok。", "OK！"))))
+        self.assertEqual([bool(d) for d in doubts], [False, False, False, True, True, True])
+
+    def test_echo_only_excuses_the_repeat_and_only_when_short(self):
+        long_line = "這一步要先存檔再關掉視窗。"
+        self.assertEqual(self.doubts_of(("S0", long_line), ("S1", long_line)), [None, ["重複:和 [00:00] 那一句相同"]])
+        self.assertEqual(self.doubts_of(("S0", "褲子褲子褲子褲子"), ("S1", "褲子褲子褲子褲子")), [["同一個詞一直重複"]] * 2)
+
+    def test_whisperx_scaffold_leaves_agreement_unmarked(self):
+        said = [("S0", "今天先講到這裡好嗎？"), ("S0", "對啊。"), ("S1", "對啊。"), ("S1", "沒問題。"), ("S1", "沒問題。")]
+        words = [{"word": text, "start": 3.0 * i, "end": 3.0 * i + 2, "speaker": who} for i, (who, text) in enumerate(said)]
+        raw = self.tmp / "raw.json"
+        raw.write_text(json.dumps({"language": "zh", "speaker_labels": {"S0": "說話者 A", "S1": "說話者 B"},
+                                   "segments": [], "words": words}), encoding="utf-8")
+        self.out.mkdir()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(wx.write_scaffold(wx.build_parser().parse_args([str(self.media)]), self.media, self.out,
+                                               "talk", raw, self.tmp / "s.json"), 0)
+        md = (self.out / "talk_whisperx_逐字稿知識庫.md").read_text(encoding="utf-8")
+        self.assertIn("\n\n**[00:06]** **說話者 B**：對啊。", md)
+        self.assertIn("<!-- 🔸 重複:和 [00:09] 那一句相同 -->\n**[00:12]** 🔸**說話者 B**：沒問題。", md)
+        self.assertEqual(json.loads((self.out / "talk_whisperx_manifest.json").read_text(encoding="utf-8"))["doubtful_segments"], 1)
+
+    def test_compression_mark_stays_on_its_own_line(self):
+        """零長度、時間重疊的片段：壓縮比要標在自己那一行，不能標到隔壁正常的那一行。"""
+        for name, times in (("零長度", [(0, 10), (10, 10), (10, 20)]), ("重疊", [(0, 10), (12, 20), (4, 8)]),
+                            ("零長度又有小數", [(0, 10), (12, 20), (29.9804, 29.9804)])):
+            with self.subTest(name):
+                rows = [{"start": float(start), "end": float(end), "text": text, "compression_ratio": ratio}
+                        for (start, end), text, ratio in zip(times, ("正常的第一句。", "正常的第二句。", "卡住的那一句。"), (1.0, 1.0, 2.9))]
+                self.assertEqual(split.mark_doubtful(rows, 40.0), 1)
+                self.assertEqual([row.get("doubts") for row in rows], [None, None, ["內容一直重複:壓縮比 2.9"]])
+
+    PROMPT = "這堂課會提到潮汐發電、離岸風機與儲能系統。"   # 字幕路線內建的提示詞裡沒有這句，要真的傳過去才抓得到
+
+    def test_whisperx_route_judges_before_adding_speakers(self):
+        rows = [*self.SEGMENTS, {"start": 24.0, "end": 28.0, "text": "提到潮汐發電、離岸風機與儲能。"}]
+        words = [{"word": seg["text"], "start": seg["start"], "end": seg["end"], "speaker": "S0"} for seg in rows]
+        raw = self.tmp / "raw.json"
+        raw.write_text(json.dumps({"language": "zh", "speaker_labels": {"S0": "說話者 A"}, "segments": [],
+                                   "words": words}), encoding="utf-8")
+        args = wx.build_parser().parse_args([str(self.media), "--prompt", self.PROMPT])
+        self.out.mkdir()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(wx.write_scaffold(args, self.media, self.out, "talk", raw, self.tmp / "s.json"), 0)
+        md = (self.out / "talk_whisperx_逐字稿知識庫.md").read_text(encoding="utf-8")
+        self.assert_only_canned_is_marked(md, f"**[00:04]** 🔸**說話者 A**：{CANNED}")
+        self.assertIn("<!-- 🔸 聽寫提示詞漏進來 -->\n**[00:24]** 🔸**說話者 A**：提到潮汐", md)
+
+    def test_macwhisper_route_marks_from_text_alone(self):
+        import audio_to_md_macwhisper as mw
+        srt = "\n\n".join(f"{i}\n00:00:{int(s['start']):02d},000 --> 00:00:{int(s['end']):02d},000\n{s['text']}"
+                          for i, s in enumerate(self.SEGMENTS, 1))
+
+        def fake_run(command, **kwargs):
+            Path(command[command.index("--out") + 1]).write_text(srt, encoding="utf-8")
+            return SimpleNamespace(returncode=0)
+
+        args = mw.build_parser().parse_args([str(self.media), "-o", str(self.out)])
+        with mock.patch.object(mw, "availability", return_value=(True, "", SimpleNamespace(), "mw")), \
+                mock.patch.object(mw.subprocess, "run", side_effect=fake_run), redirect_stdout(io.StringIO()):
+            self.assertEqual(mw.process(args), 0)
+        self.assert_only_canned_is_marked((self.out / "talk_macwhisper_逐字稿知識庫.md").read_text(encoding="utf-8"))
+
+    def test_leaked_prompt_and_repeats_point_at_timestamps(self):
+        texts = ["今天先講排程怎麼設定。", "提到潮汐發電、離岸風機與儲能。", "這一步要先存檔再關掉。", "這一步要先存檔再關掉。",
+                 "褲子褲子褲子褲子褲子。", "最後回到一開始的問題。"]
+        rows = [{"start": 3000.0 + 5 * i, "end": 3004.0 + 5 * i, "text": text} for i, text in enumerate(texts)]
+        md, manifest, _ = self.run_groq(rows, duration=3700.0, extra=["--prompt", self.PROMPT])   # 會拆檔，也會用 hh:mm:ss
+        self.assertIn("<!-- 🔸 聽寫提示詞漏進來 -->\n**[00:50:05]** 🔸提到潮汐", md)
+        self.assertIn("<!-- 🔸 重複:和 [00:50:10] 那一句相同 -->\n**[00:50:15]** 🔸這一步", md)
+        self.assertIn("<!-- 🔸 同一個詞一直重複 -->\n**[00:50:20]** 🔸褲子", md)
+        self.assertEqual(manifest["doubtful_segments"], 3)
+
+    def test_ordinary_talk_is_not_marked(self):
+        texts = ["大家好，歡迎收聽這一集。", "對對對，我也是這樣想。", "對啊。", "好。", "好。", "哈哈哈哈哈哈哈哈。", "慢慢來，慢慢來就好。",
+                 "Python 3.12 出了。", "字幕要不要開？", "我們的字幕是自己做的。", "字幕的字級要大一點。", "謝謝。"]
+        rows = [{"start": 5.0 * i, "end": 5.0 * i + 4, "text": text} for i, text in enumerate(texts)]
+        self.assertEqual(split.mark_doubtful(rows, 60.0), 0)
+        self.assertFalse([row for row in rows if "doubts" in row])
+
+    def test_text_and_times_stay_and_the_proofread_check_still_passes(self):
+        rows = self.segments()
+        split.mark_doubtful(rows, 24.0)
+        self.assertEqual([{k: v for k, v in row.items() if k != "doubts"} for row in rows], self.SEGMENTS)
+        md, _, _ = self.run_groq()
+        clean = re.sub(r"<!-- 🔸 .*? -->\n", "", md).replace("🔸", "").replace(CANNED, CANNED + "（查證：原音沒有這一句）")
+        for proofread in (md, clean):
+            ok, lines = proof.check(md, proofread, strict=True)
+            self.assertTrue(ok, "\n".join(lines))
+        self.assertEqual(proof.Doc(md).ts_lines, len(self.SEGMENTS))
+
+    def test_missing_or_broken_judge_only_skips_the_marks(self):
+        broken = self.tmp / "review_subtitle_terms.py"
+        broken.write_text("raise RuntimeError('壞掉的判斷')\n", encoding="utf-8")
+        quits = self.tmp / "quits.py"      # 對方自己 sys.exit：也不能連逐字稿一起帶走
+        quits.write_text("import sys\ndef review_rows(*args):\n    sys.exit('缺少套件')\n", encoding="utf-8")
+        for candidates, why in (((self.tmp / "none.py",), "找不到 video-processing-automation 技能"),
+                                ((broken,), "壞掉的判斷"), ((quits,), "缺少套件")):
+            before = list(sys.path), sys.dont_write_bytecode
+            with self.subTest(why), mock.patch.object(split, "JUDGE_CANDIDATES", candidates):
+                md, manifest, said = self.run_groq()
+                self.assertEqual(said.count("略過「可能是聽寫編的」標記"), 1)
+                self.assertIn(why, said)
+                self.assertNotIn("可能是聽寫編的 ", said)
+                self.assertIsNone(re.search(r"^<!-- 🔸", md, re.M))
+                self.assertIn(f"**[00:04]** {CANNED}", md)
+                self.assertIn("**[00:09]** 🔸我的電話是", md)
+                self.assertIsNone(manifest["doubtful_segments"])
+                self.assertEqual((sys.path, sys.dont_write_bytecode), before)
+
+    def test_copied_install_finds_the_judge_through_the_agent_entry(self):
+        """zip 與 Windows 安裝把腳本複製到家目錄下：旁邊沒有技能，要從三個 Agent 的 skills 入口找。"""
+        judge = next(path for path in split.JUDGE_CANDIDATES if path.is_file())
+        home, install = self.tmp / "home", self.tmp / "home" / ".audio-to-md"
+        install.mkdir(parents=True)
+        shutil.copy(SCRIPTS / "audio_to_md_split.py", install)
+        code = ("import audio_to_md_split as s; rows = [{'start': 0.0, 'end': 4.0, 'text': '%s'}]; "
+                "print('marked', s.mark_doubtful(rows, 4.0))" % CANNED)
+
+        def run():
+            env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "PYTHONDONTWRITEBYTECODE": "1",
+                   "PYTHONPATH": str(install)}
+            return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8",
+                                  env=env, cwd=self.tmp, check=True).stdout
+
+        self.assertIn("略過「可能是聽寫編的」標記", run())
+        for entry in (".codex/skills", ".claude/skills", ".gemini/config/skills"):
+            link = home / entry
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(judge.parents[2], target_is_directory=True)
+            with self.subTest(entry):
+                self.assertEqual(run().strip(), "marked 1")
+            link.unlink()
+
+    def test_every_scaffold_explains_the_mark(self):
+        for engine in ("local", "whisperx", "macwhisper", "groq"):
+            header = split.proofread_header(engine)
+            self.assertIn("`<!-- 🔸 理由 -->`", header)
+            self.assertTrue(header.endswith("列給使用者。\n\n"))
+            self.assertNotIn("不會出現 🔸", header)
 
 
 if __name__ == "__main__":
