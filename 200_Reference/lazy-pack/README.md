@@ -4,6 +4,8 @@
 > 用途：讓下載者從零開始設定 Codex、Claude、AntiGravity 共用的全域規則與 skills，以及 plugins、MCP、Obsidian、GitHub、Firebase、NotebookLM 與專案初始化流程。
 > 原則：文件中的 `{{...}}` 都是下載者必須替換的值；公開懶人包、內嵌安裝腳本與 templates 不展示作者本機實體安裝目錄。
 
+2026-12-23 更新：新增 [[69-Muse-Video-Skill-安裝]]（`muse-video` 0.1.0；用 Meta 的 Muse 拍短片）：首幀用 Muse Image 2、影片與原生聲音用 Muse Video 2（4–30 秒、720p），Agent 操作製片專用的 Chrome 視窗，一鏡一鏡先說明再送；`muse_stage.py` 檢查分鏡並產生每一步要送出的文字，收檔時擋下比例不對或沒聲音的檔案。瀏覽器視窗、收檔與組片和 Google Flow 共用，所以 [[68-Google-Flow-Video-Skill-安裝]] 一起更新到 0.3.0：`assemble_flow.py` 可混用兩種來源、只取原檔的一段、換成固定旁白並保留一點原聲、輸出 1:1；`flow_stage.py collect` 可檢查比例。共用的 `video-tool-evaluation` 0.4.2 新增選填列 `paid-muse-video`（舊評估檔不用改），Items 26、27、29、30、50、51、53 的內嵌同步更新。
+
 2026-12-23 更新：影片交付前多一道量測，字幕與剪接修正。[[51-Code-Animation-Video-Skill-安裝]] 的 `check_render.py` 會擋下畫面或聲音提早停、檔案中段壞掉、缺畫格、一兩格的閃白閃黑、整支沒聲音與像素比例錯誤，並可用 `--source` 對照來源檔、`--portrait` 查直式；`lyrics_timeline.py` 可把旁白講稿對上時間。[[29-Video-Processing-Automation-Skill-安裝]] 修正配樂剪掉片尾、剪段字幕漂移、斷句早切一個字，字幕驗證會比對文字，新增 `subtitle_lint.py` 與英文字幕路線（要先裝 Item 51）。[[30-Video-Creation-Automation-Skill-安裝]] 新增疊層字卡的關卡 `frame_check.py`（直接量截出來的畫面，出界、壓臉就擋；`record_html.py --png` 截對時的透明圖）與事前抓錯的 `overlay_check.py`、多支生活片段盤點 `clip_inventory.py`、真人片的人名確認關卡。[[33-Audio-to-Markdown-Skill-安裝]] 逐字稿會標出可能是聽寫編的句子（要一起裝 Item 29）。[[47-Agent-Weekly-Review-Skill-安裝]] 會列出沒照週期跑的本機排程。
 
 2026-12-18 更新：影片技能擴充。[[53-Media-Asset-Kit-Skill-安裝]] 新增 `media_kit.py music`：Agent 從 Openverse 彙整的 Jamendo、Freesound、Wikimedia Commons 搜尋免費授權配樂，預設只收 CC0、公眾領域標示、CC BY，下載前先列出檔名、來源主機、大小讓使用者同意，署名自動寫進 `music_credits.json`。共用的 `video-tool-evaluation` 0.4.0 新增必填列 `asset-music-library`（必填 78 列；舊的評估檔要補這一列才會通過），Items 26、27、29、30、50、51、53、68 的內嵌同步更新。[[27-Video-Spec-Builder-Skill-安裝]] 新增 `media` 分類的照片與實拍元件（共 80 個元件、12 個分類），旁白語速改用實測值，`check_video_spec.py` 逐鏡核對旁白念不念得完（有旁白的規格要寫一行「旁白語速」，舊規格補上才會通過）；[[26-HyperFrames-Skill-安裝]] 的規格交接補上這些元件與語速回填的做法。[[51-Code-Animation-Video-Skill-安裝]] 沒有任何音訊時多一個「現成免費授權曲」選項。
@@ -510,6 +512,7 @@ Coach Skill 的五個成員都屬擁有者的私人 Skill：`future-coach` 含�
 | 65 | `mock-exam-builder` | [[66-Mock-Exam-Builder-Skill-安裝]] | 建議先安裝 Item 65（官方課綱、題庫、指紋與基準）；各科整份卷（國小到高中）：會考、學測、段考卷型排藍圖（可指定範圍，段考卷範圍外判錯誤）、可接續的出卷流程（`NEXT.md`）、分學習階段品質關卡、樣卷盲改、正式卷與段考版面 HTML／PDF＋QR＋版面檢查與出處標記、圖表地圖照片、考完換算會考參考等級；數學卷可交 Item 62 產生 Word；PDF 與照片需要 Item 34 的 playwright、PyMuPDF、Pillow 或本機 Chrome |
 | 66 | `learning-diagnosis` | [[67-Learning-Diagnosis-Skill-安裝]] | 建議搭配 Items 64、66；學習紀錄診斷：彙整批改結果、卷子、練習遊戲與錯題總表，依學習內容代碼（英語國文分細項、社會自然合併主題、探究題看學習表現）找弱點、持續的誤解與走勢，產出補強卷代碼、建議交給哪個技能與複習日；只用 Python 標準函式庫；不需要 API key（先行建置，待真實紀錄校準） |
 | 67 | `google-flow-video` | [[68-Google-Flow-Video-Skill-安裝]] | 可直接安裝 skill（同時內嵌 `video-tool-evaluation`）；`flow_setup.py install` 註冊三個 Agent 的 chrome-devtools MCP 並 clone 上游參考副本，`flow_setup.py chrome` 開 Flow 專用 Chrome 視窗，使用者在裡面自己登入 Google；外部依賴：Google AI Pro 或 Ultra（影片扣 Flow 點數）、Chrome 144 以上、Node.js 20 以上、ffmpeg；台詞交付前驗證選用 Item 37，上游審查工具選用 Item 34 的 numpy；說明文字為 CC BY-NC 4.0 衍生，非商業 |
+| 68 | `muse-video` | [[69-Muse-Video-Skill-安裝]] | 可直接安裝 skill（同時內嵌共用的 `google-flow-video` 與 `video-tool-evaluation`，已裝 Item 68 的會更新到同一版）；`flow_setup.py install --skip-upstream` 註冊三個 Agent 的 chrome-devtools MCP，`flow_setup.py chrome --url https://muse.ai/` 開製片專用 Chrome 視窗，使用者在裡面自己登入 Muse；外部依賴：Muse 帳號（年滿 18 歲，用每週用量）、Chrome 144 以上、Node.js 20 以上、ffmpeg；固定中文旁白選用 Item 37，長鏡上字幕選用 Item 29，成片量測選用 Item 51；部分說明文字為 CC BY-NC 4.0 衍生，非商業 |
 
 ## 共用前置條件
 

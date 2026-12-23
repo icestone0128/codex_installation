@@ -1,6 +1,6 @@
 # 68-Google Flow Video Skill 安裝
 
-> 2026-12-07 建立。同日晚上 0.2.0：作者帳號實拍兩鏡（素材模式講話鏡＋影格模式特寫，Omni 1.2 Flash、720p、4 秒，各 12 點），依實測改寫 `references/flow-ui.md`（設定面板位置、點數規則、確認框不一定出現、@ 標記只是文字、素材切換會被帶走、下載選單與檔名規則），組裝改成以講話鏡為響度基準。2026-12-08 0.2.1：登入說明補上原理（登入資料加密存在專用設定檔，macOS 的金鑰在鑰匙圈「Chrome Safe Storage」）與做法（第一次登入時讓 Chrome 儲存密碼，過期時點一下帳號；Agent 不讀鑰匙圈、不代填密碼）。
+> 2026-12-07 建立。同日晚上 0.2.0：作者帳號實拍兩鏡（素材模式講話鏡＋影格模式特寫，Omni 1.2 Flash、720p、4 秒，各 12 點），依實測改寫 `references/flow-ui.md`（設定面板位置、點數規則、確認框不一定出現、@ 標記只是文字、素材切換會被帶走、下載選單與檔名規則），組裝改成以講話鏡為響度基準。2026-12-08 0.2.1：登入說明補上原理（登入資料加密存在專用設定檔，macOS 的金鑰在鑰匙圈「Chrome Safe Storage」）與做法（第一次登入時讓 Chrome 儲存密碼，過期時點一下帳號；Agent 不讀鑰匙圈、不代填密碼）。2026-12-23 0.3.0：三支腳本和 [[69-Muse-Video-Skill-安裝]] 共用；`assemble_flow.py` 可混用 Flow 與 Muse 的鏡頭，新增選填欄位 `trim_start_s`、`trim_s`、`voice_wav`、`clip_sound_db`、`audio_mode: silent` 與 1:1 輸出；`flow_stage.py collect` 新增 `--expect-aspect`、`gate` 新增 `--route`。既有分鏡檔不用改。
 >
 > 把一套公開的「純雲端 Google Flow 製片」流程接進 Codex、Claude、AntiGravity：定妝照、首幀、影片與角色聲音都在 Google Flow（`flow.google.com`）生成，Agent 經官方 chrome-devtools MCP 操作一個 Flow 專用的 Chrome 視窗，一鏡一鏡送出與下載，最後在本機用 ffmpeg 組成 16:9 或 9:16 的成片。不需要顯卡、不下載模型。
 
@@ -97,8 +97,8 @@ cat > "{{SYNC_ROOT}}/skills/video-tool-evaluation/SKILL.md" <<'AGENT_LAZYPACK_VI
 name: video-tool-evaluation
 description: "規劃影片工作流、選影片工具或 provider、寫 VideoSpec 或 storyboard 時使用。先驗證 TOOL_EVALUATION.md。"
 metadata:
-  version: "0.4.1"
-  last-updated: "2026-12-19"
+  version: "0.4.2"
+  last-updated: "2026-12-23"
 ---
 
 # Video Tool Evaluation
@@ -199,9 +199,9 @@ A rejected cell is reported with its line, route ID, column and the reason, for
 example `Line 74 caption-hyperframes-dynamic … boundary_and_fallback is too
 short: at least 12 characters, found 6`.
 
-Four catalog rows are optional (`OPTIONAL_ROUTE_IDS` in the validator):
-`paid-seedance-kie`, `paid-magi2-kie` and `paid-google-flow`, marked 需付費、需帳號
-or 需訂閱、需帳號, and `stt-whisperx` (added 2026-12-15 as the second formal STT
+Five catalog rows are optional (`OPTIONAL_ROUTE_IDS` in the validator):
+`paid-seedance-kie`, `paid-magi2-kie`, `paid-google-flow` and `paid-muse-video`,
+marked 需付費、需帳號, 需訂閱、需帳號 or 需帳號, and `stt-whisperx` (added 2026-12-15 as the second formal STT
 route). A missing row
 counts as `excluded`, so evaluations written before they existed stay valid;
 a present row is validated like any other. Write the ID exactly (lower case, no
@@ -210,7 +210,8 @@ read as missing. `media-asset-kit`'s
 `kie_video.py submit --yes` runs only when the project's evaluation has the
 row written as `selected` (missing or `excluded` stops with exit 6 and prints
 the row to add); `google-flow-video`'s `flow_stage.py gate` checks
-`paid-google-flow` before the first Flow video that spends credits and lets
+`paid-google-flow` before the first Flow video that spends credits (and, with
+`--route paid-muse-video`, that row before the first Muse video) and lets
 `selected` or `fallback` through. Write a
 row as `selected` only after the user has the account (and key) and has agreed
 to the quoted price or credits. The HyperFrames cloud and Pro
@@ -587,14 +588,16 @@ that only resembles one is rejected instead of being read as missing.
 A paid command that uses one (`kie_video.py submit --yes`) runs only when the
 row is present and written as `selected`; a missing or `excluded` row stops it
 with exit 6. `google-flow-video` checks its row the same way with
-`flow_stage.py gate` before the first video that spends Flow credits
-(`selected` or `fallback` passes).
+`flow_stage.py gate` before the first video that spends Flow credits, and
+`muse-video` with `flow_stage.py gate --route paid-muse-video` before its first
+video (`selected` or `fallback` passes).
 
 | route_id | Tool or decision to assess |
 |---|---|
 | `paid-seedance-kie` | 需付費、需帳號（Kie.ai）. Seedance 2.5 (`bytedance/seedance-2-5`) through `media-asset-kit/scripts/kie_video.py` for the complex-action shots local H3 renders badly (catching or throwing, prying, carrying while walking, fighting), as upstream's drama workflow allows after the user agrees: one take per shot, split into shorter shots (4 s or more) instead of resending, a dialogue shot needs the speaker's reference voice and the line is re-spoken (transcribe again), no locked last frame, one speaker per shot. Needs a Kie.ai account with credits and an API key in `{{CODEX_HOME}}/secrets/kie_api_key`; the first frame and reference voice are uploaded to Kie.ai. Optional row: left out it counts as `excluded`. To use it show `kie_video.py estimate` (seconds, credits, US$; check https://kie.ai/seedance-2-5 and https://kie.ai/pricing first), get a yes, then add this row as `selected` before `submit --yes` (missing, `excluded` or `fallback` stop with exit 6). `submit --dry-run` prints the requests with no key and no network. |
 | `paid-magi2-kie` | 需付費、需帳號（Kie.ai）. MAGI-2 (1080p 25 fps only) as upstream's cloud fallback for shots H3 cannot fix: upstream measured weaker voice likeness and drifting faces while talking, clearer dance and fast chases, and poor two-person prop fights. No adapter: upstream ships no code, and on 2026-12-07 Kie.ai's MAGI-2 documentation pages returned 404 and kie.ai/pricing listed no price, so `kie_video.py submit --route magi2` stops. Optional row: left out it counts as `excluded`; record `unavailable` when it would help, and re-check the official docs and price before anyone writes an adapter. Output would need converting to 24 fps and a width that is a multiple of 16. |
 | `paid-google-flow` | 需訂閱、需帳號（Google AI Pro 或 Ultra）. Google Flow (flow.google.com) driven by `google-flow-video` in a dedicated Chrome profile the user signs in to once (`flow_setup.py chrome`, fixed loopback port, the official chrome-devtools MCP with `--browserUrl`; `--autoConnect` to the everyday Chrome is only an option and macOS blocks it; Claude in Chrome is a last resort with the user's consent): character sheets, first and last frames and the cover as Flow images (Nano Banana Pro, 0 credits at the time of writing, count locked to x 1), then each shot as a Flow video (Omni 1.2 Flash Ingredients with `@character` + `@Voice` for on-screen speech and off-screen narration; Frames with start or start+end frames for composition and transitions, no voice possible there; Veo 3.1 Lite only for Frames), one shot at a time, 4 s and at most about 12 Chinese characters per line, assembled with ffmpeg by `assemble_flow.py` (16:9 or 9:16). Spends Flow credits per video and uploads prompts and reference images to Google; the user picks each character's voice by ear and approves the credits Flow shows before every video; reCAPTCHA or unusual-activity prompts stop the run for the user. Optional row: left out it counts as `excluded`; `flow_stage.py gate` needs it `selected` (or `fallback`). Not for local or Colab H3 films (`gen-local-ai-film`, `gen-colab-ai-film`). |
+| `paid-muse-video` | 需帳號（Meta；每週有免費用量，超過要等重置、訂閱或加購）. Muse Video 2 and Muse Image 2 inside the Muse agent (muse.ai), driven by `muse-video` in the same dedicated Chrome window as Google Flow (`flow_setup.py chrome --url https://muse.ai/`; the user signs in once): 4–30 s clips at 720p, 24 fps with native sound, first frame, reference images, voices and videos, and continuation of a clip. Chosen for multi-beat cinematic shots with their own sound, clips longer than Flow's 15 s, and work without a Google AI plan. Weak at exact on-screen lettering and at an unchanged voice across clips; a fixed Mandarin narrator comes from `voice-reply`. Sending a message starts the job at once with no price or confirmation box, so the user approves every shot first, one at a time. Prompts and reference files go to Meta; adults only; celebrities are refused. The clips carry an AI mark that must stay, so the film is labelled as AI-made. Assembled with `assemble_flow.py`, which can mix Muse and Flow shots. Optional row: left out it counts as `excluded`; `flow_stage.py gate --route paid-muse-video` needs it `selected` (or `fallback`). |
 
 ### Explicit exclusions and format boundary
 
@@ -732,6 +735,7 @@ OPTIONAL_ROUTE_IDS = (
     "paid-seedance-kie",
     "paid-magi2-kie",
     "paid-google-flow",
+    "paid-muse-video",
     "stt-whisperx",   # 2026-12-15: second formal STT route; optional so earlier evaluations stay valid
 )
 ALLOWED_STATUSES = {
@@ -1038,8 +1042,8 @@ name: google-flow-video
 description: "觸發：用 Google Flow 做片、flow.google.com、Omni Flash 或 Veo 生片、Flow 生圖配音後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Google Flow 生成定妝照、首幀、影片與角色聲音，再用 ffmpeg 組成 16:9 或 9:16 短片"
-  version: "0.2.2"
-  last-updated: "2026-12-12"
+  version: "0.3.0"
+  last-updated: "2026-12-23"
 ---
 
 # Google Flow 雲端拍片
@@ -1056,6 +1060,7 @@ metadata:
 
 - 要在本機或 Colab 跑 MiniMax H3 的 AI 短劇：用 `local-ai-short-film`。只要幾個雲端 API 鏡頭（MiniMax、Kie.ai）：用 `media-asset-kit`。
 - 動態圖文、HTML 動畫、程式動畫：用 `video-creation-automation`、`code-animation-video`。已經有拍好的影片要剪：用 `video-processing-automation`。
+- 指名 Muse（muse.ai）或要單鏡超過 15 秒：用 `muse-video`。它共用本技能的專用視窗、`flow_stage.py` 與 `assemble_flow.py`，改這三支時兩個技能的測試都要跑；兩邊的鏡頭可以混在同一支片。
 - 使用者沒有 Flow 可用的 Google 帳號，或不願意讓提示詞與參考圖上傳到 Google。
 - 要讓真實人物（含學生、同事）出現在片裡卻沒有本人同意；要把別人的聲音做進片裡。
 
@@ -1392,7 +1397,7 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/production-flow.md" <<'
 
 | 欄位 | 說明 |
 | :-- | :-- |
-| `aspect_ratio` | `16:9` 或 `9:16`；`assemble_flow.py` 依它輸出 1920×1080 或 1080×1920 |
+| `aspect_ratio` | `16:9` 或 `9:16`；`assemble_flow.py` 依它輸出 1920×1080 或 1080×1920（它另外支援 `1:1`，給 Muse 片用） |
 | `model` | 預設模型；單鏡可另寫 `model` |
 | `outputs` | 一定是 1 |
 | `shot_id` | 單一安全名稱（會變成資料夾名） |
@@ -1401,6 +1406,8 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/production-flow.md" <<'
 | `dialogue` | 這鏡要念的話；會燒成字幕、寫進 `.srt`，也要一字不差寫進 `prompt` |
 | `audio_mode` | 記錄用：`flow_voice_ingredients`（角色開口）、`flow_voice_offscreen_ingredients`（畫外旁白）、`flow_ambient_only` |
 | `first_frame`、`first_frame_prompt` | 首幀檔與生成首幀的提示詞 |
+| `trim_start_s`、`trim_s`、`voice_wav`、`clip_sound_db` | 選填，只影響 `assemble_flow.py`：用原檔的哪一段、換成外接旁白（檔案放鏡頭資料夾）、旁白底下留多少原聲（-14 是比旁白低 14 LU）。有 `voice_wav` 的鏡，`plan` 不要求台詞寫進 `prompt` |
+| `source` | 和 Muse 混用時，每一鏡都寫 `flow` 或 `muse`；`plan` 會略過 Muse 鏡 |
 
 `flow_stage.py plan` 檢查的錯誤：模式不對、影格鏡有台詞或沒首幀、Veo 掛台詞、多個結果、shot_id 重複或不安全。WARN：台詞沒寫進 prompt、講話鏡沒掛 @Voice、影格鏡沒寫沒有人說話、台詞超過字數。
 
@@ -1453,15 +1460,23 @@ AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_REFERENCES_PRODUCTION_FLOW_MD_88063F63FE
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/google-flow-video/scripts/assemble_flow.py")"
 cat > "{{SYNC_ROOT}}/skills/google-flow-video/scripts/assemble_flow.py" <<'AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_SCRIPTS_ASSEMBLE_FLOW_PY_F35DE91B38'
 #!/usr/bin/env python3
-"""把 Google Flow 下載的各鏡影片（<work-dir>/<shot_id>/flow_raw.mp4）組成成片，只用 ffmpeg／ffprobe。
+"""把 Google Flow 或 Muse 下載的各鏡影片（<work-dir>/<shot_id>/flow_raw.mp4 或 muse_raw.mp4）組成成片，只用
+ffmpeg／ffprobe。兩種來源可以混在同一支片。
 
 做的事：
-  - 每鏡統一畫面：16:9 → 1920x1080，9:16 → 1080x1920（比例不同就補黑邊，不裁切）、24 fps、yuv420p
+  - 每鏡統一畫面：16:9 → 1920x1080，9:16 → 1080x1920，1:1 → 1080x1080（比例不同就補黑邊，不裁切）、24 fps、yuv420p
   - 台詞燒成字幕（自動換行；字型、字色、底框可用參數換成個人風格）
   - 響度：先量每鏡的整合響度，用固定增益拉到目標（有台詞的鏡 -16 LUFS、只有環境音的鏡 -24 LUFS）。
     有台詞的片以講話鏡為準，接完只用限制器壓峰值，不再整片加增益（環境音鏡會把整片平均拉低，硬推回 -16
     會讓限制器壓扁講話）；沒有台詞的片才把整片補到目標。不用 loudnorm 的動態模式，鏡與鏡之間的相對大小不變
   - 沒有音軌的鏡補上靜音軌，接片時不會錯位
+  - 每鏡選填欄位：`trim_start_s`、`trim_s`（只用原檔的一段）；`voice_wav`（鏡頭資料夾裡的旁白檔，換掉原聲；旁白比
+    畫面長時先多用原檔，不夠才把最後一格停住）；`clip_sound_db`（有旁白時保留原聲當底，例如 -14 表示比旁白低
+    14 LU）；`audio_mode: "silent"`（不要原聲）；`caption`（只上字幕、沒有人念，和 `dialogue` 二選一）；
+    `target_lufs`（這一鏡自己的響度）
+  - `continue_from` 接起來的幾鏡，環境音用同一個增益：有人講話就跟第一個講話的鏡，
+    沒有就跟旁白底下的原聲，再沒有就跟第一鏡；接點不會忽大忽小
+  - 輸出資料夾已經有成片時，上一版整組移到 <out-dir>/prev-<時間>/
   - 輸出 <片名>_1080p.mp4、<片名>_720p.mp4、<片名>.srt（有台詞時；上架包用）、review_1fps*.jpg（每秒一格的審查總表）、
     assemble_report.json
   - 直式字幕預設離底部 20%，避開 Reels／Shorts 下方的說明文字與按鈕（--sub-bottom 可改）
@@ -1472,9 +1487,17 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/scripts/assemble_flow.py" <<'AGENT
 """
 from __future__ import annotations
 from pathlib import Path
-import argparse, json, math, os, re, shutil, subprocess, sys, tempfile
+import argparse, json, math, os, re, shutil, subprocess, sys, tempfile, time
 
-SIZES = {"16:9": ((1920, 1080), (1280, 720)), "9:16": ((1080, 1920), (720, 1280))}
+SOURCES = {"flow": "flow_raw.mp4", "muse": "muse_raw.mp4"}
+SIZES = {"16:9": ((1920, 1080), (1280, 720)), "9:16": ((1080, 1920), (720, 1280)), "1:1": ((1080, 1080), (720, 720))}
+CLOSING = "，、；：。！？」』）》〉…,.!?;:)"       # never at the start of a subtitle line
+LOUD_ENOUGH = 2.0        # LU a talking shot may sit away from the target before it is worth a warning
+ROOM_TOO_LOW = -35.0     # LUFS a wordless shot can fall to before its sound is as good as gone
+BED_TOO_LOW = 10.0       # LU a bed may end up below what was asked for
+BED_TOO_LOUD = -8.0      # dB under the narrator; above this the clip competes with the voice
+JOINT_STEP = 3.0          # dB between two clips that continue each other; the room tone audibly jumps above this
+LONG_FREEZE = 1.0         # seconds of held last frame that already looks like a stall
 DEVICE_NAMES = frozenset("CON PRN AUX NUL".split()) | {f"{kind}{n}" for kind in ("COM", "LPT") for n in range(1, 10)}
 SILENCE_FLOOR = -60.0     # integrated loudness at or below this counts as silent
 FONT_CANDIDATES = (
@@ -1493,17 +1516,17 @@ class AssembleError(Exception):
     pass
 
 
-def run(cmd: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess:
-    done = subprocess.run(cmd, cwd=None if cwd is None else str(cwd), text=True, capture_output=True)
+def run(command: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess:
+    done = subprocess.run(command, cwd=None if cwd is None else str(cwd), capture_output=True, encoding="utf-8", errors="replace")
     if done.returncode:
         tail = "\n".join(done.stderr.strip().splitlines()[-12:])
-        raise AssembleError(f"指令失敗（{done.returncode}）：{' '.join(cmd[:6])} …\n{tail}")
+        raise AssembleError(f"指令失敗（{done.returncode}）：{' '.join(command[:6])} …\n{tail}")
     return done
 
 
 def probe(path: Path) -> dict:
     res = run(["ffprobe", "-v", "error", "-print_format", "json", "-show_format",
-               "-show_entries", "stream=codec_type,width,height", str(path)])
+               "-show_entries", "stream=codec_type,width,height,r_frame_rate", str(path)])
     return json.loads(res.stdout or "{}")
 
 
@@ -1533,19 +1556,29 @@ def dialogue_text(shot: dict) -> str:
     if value is None:
         return ""
     if not isinstance(value, str):
-        raise AssembleError("台詞要寫成一句字串（一鏡一人說話）；先跑 flow_stage.py plan 修好分鏡")
-    return value.strip()
+        raise AssembleError("台詞要寫成字串，多句用換行分開；先跑分鏡檢查（plan）")
+    return re.sub(r"\s*\n\s*", "\n", value.strip())      # a blank line would end the .srt cue early
+
+
+def picture_size(path: Path) -> tuple[int, int]:
+    """(width, height) as stored; (0, 0) when there is no picture."""
+    for track in probe(path).get("streams", []):
+        if track.get("codec_type") == "video":
+            return int(track.get("width") or 0), int(track.get("height") or 0)
+    return 0, 0
 
 
 def has_audio(path: Path) -> bool:
     return any(s.get("codec_type") == "audio" for s in probe(path).get("streams", []))
 
 
-def measure_lufs(path: Path) -> tuple[float, float]:
-    """(integrated LUFS, true peak dBTP) of the first audio stream; (-inf, -inf) when silent or unmeasurable."""
-    cmd = ["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-map", "0:a:0",
+def measure_lufs(path: Path, start: float = 0.0, length: float | None = None) -> tuple[float, float]:
+    """(integrated LUFS, true peak dBTP) of the first audio stream, or of one stretch of it; (-inf, -inf) when silent
+    or unmeasurable."""
+    part = (["-ss", f"{start:.3f}"] if start else []) + (["-t", f"{length:.3f}"] if length else [])
+    cmd = ["ffmpeg", "-hide_banner", "-nostats", *part, "-i", str(path), "-map", "0:a:0",
            "-af", "loudnorm=print_format=json", "-f", "null", "-"]
-    log = subprocess.run(cmd, text=True, capture_output=True).stderr
+    log = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace").stderr
     found = re.findall(r"\{[^{}]*\"input_i\"[^{}]*\}", log, re.S)
     if not found:
         return float("-inf"), float("-inf")
@@ -1565,6 +1598,30 @@ def safe_name(name: str, label: str) -> str:
     return name
 
 
+def raw_clip(folder: Path, sid: str, source: object = None) -> Path:
+    """The one downloaded clip of this shot. Two sources in one folder is for the shot list to settle, not to guess."""
+    if source is not None and source not in SOURCES:
+        raise AssembleError(f"{sid}：source 要是 {' 或 '.join(SOURCES)}（現在是 {source!r}）")
+    names = [SOURCES[source]] if source else list(SOURCES.values())
+    found = [folder / n for n in names if (folder / n).is_file()]
+    if not found:
+        raise AssembleError(f"{sid}：{folder} 裡找不到 {' 或 '.join(names)}（先用 flow_stage.py collect 收進來）")
+    if len(found) > 1:
+        raise AssembleError(f"{sid}：{folder} 同時有 {' 和 '.join(p.name for p in found)}，在分鏡寫 source: flow 或 muse")
+    return found[0]
+
+
+def number(shot: dict, key: str, sid: str, *, positive: bool) -> float | None:
+    value = shot.get(key)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise AssembleError(f"{sid}：{key} 要是數字（現在是 {value!r}）")
+    if positive and value <= 0:
+        raise AssembleError(f"{sid}：{key} 要大於 0（現在是 {value}）")
+    return float(value)
+
+
 def find_font(given: str | None) -> Path | None:
     if given:
         p = Path(given).expanduser()
@@ -1579,67 +1636,191 @@ def find_font(given: str | None) -> Path | None:
     return None
 
 
+def units(text: str) -> float:
+    return sum(0.55 if ord(ch) < 0x2E80 else 1.0 for ch in text)
+
+
+def break_at(line: str, coming: str) -> int:
+    """Where to cut a full line: after punctuation in its second half when there is some, and never so that the next
+    line starts with a closing mark."""
+    cut = max(line.rfind(p) for p in "，、；：。！？,;:!? ")
+    if cut >= len(line) // 2:
+        while cut < len(line) - 1 and line[cut + 1] in CLOSING:
+            cut += 1
+        if cut < len(line) - 1 or coming not in CLOSING:
+            return cut + 1
+    if coming not in CLOSING:
+        return len(line)
+    keep = len(line)
+    while keep and line[keep - 1] in CLOSING:
+        keep -= 1
+    return keep - 1 if keep > 1 else len(line)       # carry the last character over together with the mark
+
+
 def wrap(text: str, max_units: float) -> str:
-    """Break a subtitle line by display width (CJK = 1, Latin = 0.55), preferring punctuation breaks; max two lines
-    is advice, not enforced: long lines get as many lines as they need and the report flags them."""
-    lines, cur, width = [], "", 0.0
-    for ch in text:
-        w = 0.55 if ord(ch) < 0x2E80 else 1.0
-        if width + w > max_units and cur:
-            cut = max(cur.rfind(p) for p in "，、；：。！？,;:!? ")
-            if cut >= len(cur) // 2:
-                lines.append(cur[: cut + 1].rstrip())
-                cur = cur[cut + 1:].lstrip()
-            else:
-                lines.append(cur)
-                cur = ""
-            width = sum(0.55 if ord(c) < 0x2E80 else 1.0 for c in cur)
-        cur += ch
-        width += w
-    if cur.strip():
-        lines.append(cur.strip())
+    """Break a subtitle by display width (CJK = 1, Latin = 0.55). One closing mark may hang past the limit; two lines
+    are advice, not enforced: long text gets as many lines as it needs and the report flags them."""
+    lines = []
+    for part in text.split("\n"):
+        cur = ""
+        for ch in part:
+            if cur and units(cur + ch) > max_units + (1.0 if ch in CLOSING else 0.0):
+                at = break_at(cur, ch)
+                lines.append(cur[:at].rstrip())
+                cur = cur[at:].lstrip()
+            cur += ch
+        if cur.strip():
+            lines.append(cur.strip())
     return "\n".join(lines)
 
 
+def subtitle_size(size: tuple[int, int], given: int | None = None) -> tuple[int, float]:
+    """(font size, line width in units) for this canvas."""
+    w, h = size
+    fontsize = given or (round(h * 0.040) if h > w else round(h * 0.048))
+    return fontsize, (w * 0.86) / fontsize
+
+
 def drawtext_supports_align() -> bool:
-    help_text = subprocess.run(["ffmpeg", "-hide_banner", "-h", "filter=drawtext"], text=True, capture_output=True).stdout
+    help_text = subprocess.run(["ffmpeg", "-hide_banner", "-h", "filter=drawtext"], capture_output=True,
+                               encoding="utf-8", errors="replace").stdout
     return "text_align" in help_text
 
 
+def shot_name(shot: dict, idx: int) -> str:
+    return safe_name(str(shot.get("shot_id") or shot.get("id") or "S%02d" % idx), "shot_id")
+
+
+def screen_text(shot: dict) -> str:
+    """What the subtitle shows: the spoken line, or a caption nobody says."""
+    line, caption = dialogue_text(shot), dialogue_text({"dialogue": shot.get("caption")})
+    if line and caption:
+        raise AssembleError("dialogue（有人念）和 caption（只上字幕）只能寫一個")
+    return line or caption
+
+
+def kept_window(shot: dict, sid: str, raw: Path) -> tuple[float, float, float | None, float]:
+    """(start, seconds left from there, seconds asked for, seconds kept) of the clip."""
+    picture, _sound = stream_seconds(raw)
+    total = picture or duration(raw)        # the shot lasts as long as its picture: longer sound is cut, shorter padded
+    if total <= 0:
+        raise AssembleError(f"{sid}：{raw} 讀不出長度")
+    begin = number(shot, "trim_start_s", sid, positive=False) or 0.0
+    if not 0 <= begin < total:
+        raise AssembleError(f"{sid}：trim_start_s 是 {begin:g}，原檔只有 {total:.2f} 秒")
+    wanted = number(shot, "trim_s", sid, positive=True)
+    return begin, total - begin, wanted, min(total - begin, wanted or total)
+
+
+def uses_clip_sound(shot: dict) -> bool:
+    return not shot.get("voice_wav") and str(shot.get("audio_mode") or "").strip().lower() != "silent"
+
+
+def level_gain(target: float, measured: float) -> float:
+    return max(-30.0, min(30.0, target - measured))
+
+
+def joined_gains(shots: list[dict], args) -> dict[str, tuple[float, str]]:
+    """{shot_id: (gain, the narrated shot that set it, or "")} for the room tone in each run of clips that grow out of each other. It is one sound all the way
+    through, so the whole run gets one gain, set by the first of these the run has: a talking shot's own gain, the
+    quietest bed asked for under a narrator, the first wordless shot's gain."""
+    runs: list[list[tuple[str, dict]]] = []
+    home: dict[str, list] = {}
+    for idx, shot in enumerate(shots, 1):
+        sid = shot_name(shot, idx)
+        run_of = home.get(str(shot.get("continue_from") or ""))
+        if run_of is None:
+            run_of = []
+            runs.append(run_of)
+        run_of.append((sid, shot))
+        home[sid] = run_of
+    shared: dict[str, tuple[float, str]] = {}
+    for members in (r for r in runs if len(r) > 1):
+        talking, beds, wordless, follow = [], [], [], []
+        for sid, shot in members:
+            raw = raw_clip(args.work_dir / sid, sid, shot.get("source"))
+            muted = str(shot.get("audio_mode") or "").strip().lower() == "silent"
+            under = number(shot, "clip_sound_db", sid, positive=False) if shot.get("voice_wav") and not muted else None
+            if not (uses_clip_sound(shot) or under is not None) or not has_audio(raw):
+                continue
+            begin, _left, _wanted, secs = kept_window(shot, sid, raw)
+            loud = measure_lufs(raw, begin, secs)[0]
+            if loud <= SILENCE_FLOOR:
+                continue
+            own = number(shot, "target_lufs", sid, positive=False)
+            if under is not None:
+                beds.append((level_gain((args.lufs if own is None else own) + under, loud), sid))
+                follow.append(sid)
+            elif dialogue_text(shot):
+                talking.append((level_gain(args.lufs if own is None else own, loud), ""))      # the room behind speech is right as it is
+            else:
+                wordless.append((level_gain(args.ambient_lufs if own is None else own, loud), ""))
+                if own is None:
+                    follow.append(sid)
+        pick = talking[:1] or ([min(beds)] if beds else []) or wordless[:1]
+        shared.update({sid: pick[0] for sid in follow if pick})
+    return shared
+
+
+def blame(sid: str) -> str:
+    return f"先看 {sid} 的 clip_sound_db 是不是寫得太低（通常 -14），是就調高；不是的話，是它的原聲太大，換掉它或不要接續"
+
+
 def build_shot(idx: int, shot: dict, args, size: tuple[int, int], tmp: Path, font_name: str | None,
-               align_ok: bool) -> tuple[Path, dict]:
-    label = shot.get("shot_id") or shot.get("id") or "S%02d" % idx
-    sid = safe_name(str(label), "shot_id")
-    raw = args.work_dir / sid / "flow_raw.mp4"
-    if not raw.is_file():
-        raise AssembleError(f"{sid}：找不到 {raw}（先用 flow_stage.py collect 收進來）")
+               align_ok: bool, shared: dict[str, tuple[float, str]]) -> tuple[Path, dict]:
+    sid = shot_name(shot, idx)
+    raw = raw_clip(args.work_dir / sid, sid, shot.get("source"))
     try:
-        line = dialogue_text(shot)
+        line, shown = dialogue_text(shot), screen_text(shot)
     except AssembleError as exc:
         raise AssembleError(f"{sid}：{exc}")
     w, h = size
-    picture, _sound = stream_seconds(raw)
-    secs = picture or duration(raw)        # the shot lasts as long as its picture: longer sound is cut, shorter padded
-    if secs <= 0:
-        raise AssembleError(f"{sid}：{raw} 讀不出長度")
+    begin, usable, wanted, secs = kept_window(shot, sid, raw)
+    own_target = number(shot, "target_lufs", sid, positive=False)
+    notes = []
+    if wanted and wanted > usable + 1 / args.fps:
+        notes.append(f"trim_s 要 {wanted:g} 秒，原檔從 {begin:g} 秒起只剩 {usable:.2f} 秒")
+    voice = None
+    freeze = 0.0
+    if shot.get("voice_wav"):
+        voice = args.work_dir / sid / safe_name(str(shot["voice_wav"]), f"{sid} 的 voice_wav")
+        voice_secs = (stream_seconds(voice)[1] or duration(voice)) if voice.is_file() else 0.0   # packets: MP3 headers lie
+        if voice_secs <= 0:
+            raise AssembleError(f"{sid}：旁白檔 {voice} 不存在或讀不出長度")
+        if voice_secs > secs:                  # more of the clip first, a held last frame only for what is still missing
+            longer = min(usable, voice_secs)
+            if wanted and longer > wanted + 1 / args.fps:
+                notes.append(f"旁白比 trim_s 長，多用了 {longer - secs:.1f} 秒原檔；看一下多出來的畫面能不能用")
+            freeze = voice_secs - longer
+            secs = longer + freeze
+    # Whole frames, so sound and picture end together at every joint; rounded up when a voice sets the length.
+    frames = max(1, math.ceil(secs * args.fps - 1e-3) if voice and voice_secs >= secs - 1e-6 else round(secs * args.fps))
+    secs = frames / args.fps
+    clip_db = number(shot, "clip_sound_db", sid, positive=False)
+    keep_clip_sound = str(shot.get("audio_mode") or "").strip().lower() != "silent" and (voice is None or clip_db is not None)
     vf = [f"scale={w}:{h}:force_original_aspect_ratio=decrease", f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black",
           f"fps={args.fps}", "setsar=1", "format=yuv420p"]
-    info = {"shot_id": sid, "seconds": round(secs, 3), "dialogue": line}
-    vstream = next((s for s in probe(raw).get("streams", []) if s.get("codec_type") == "video"), {})
-    sw, sh = int(vstream.get("width") or 0), int(vstream.get("height") or 0)
+    vf.append(f"tpad=stop_mode=clone:stop_duration={freeze + 0.2:.3f}")         # -frames:v below cuts it to length
+    info = {"shot_id": sid, "seconds": round(secs, 3), "dialogue": line, "source": raw.name, "notes": notes}
+    if shown and not line:
+        info["caption"] = shown
+    if voice:
+        info["voice_wav"] = voice.name
+    if freeze > 0:
+        info["frozen_tail_s"] = round(freeze, 2)
+    sw, sh = picture_size(raw)
     if sw and sh:
         info["source_size"] = f"{sw}x{sh}"
         if abs((sw / sh) / (w / h) - 1) > 0.02:
             info["aspect_mismatch"] = True
-    if line and font_name and not args.no_subs:
+    if shown and font_name and not args.no_subs:
         portrait = h > w
-        fontsize = args.sub_size or (round(h * 0.040) if portrait else round(h * 0.048))
-        max_units = (w * 0.86) / fontsize
-        text = wrap(line, max_units)
-        (tmp / f"{sid}_sub.txt").write_text(text, encoding="utf-8")
+        fontsize, line_units = subtitle_size(size, args.sub_size)
+        text = wrap(shown, line_units)
+        (tmp / f"{sid}_sub.txt").write_bytes(text.encode("utf-8"))      # Windows text mode would double each line break
         bottom = args.sub_bottom if args.sub_bottom is not None else (0.20 if portrait else 0.06)
         margin = round(h * bottom)
-        opts = [f"fontfile='{font_name}'", f"textfile='{sid}_sub.txt'", f"fontsize={fontsize}",
+        opts = [f"fontfile='{font_name}'", f"textfile='{sid}_sub.txt'", "expansion=none", f"fontsize={fontsize}",
                 f"fontcolor={args.sub_color}", f"borderw={max(2, fontsize // 14)}", f"bordercolor={args.sub_border_color}",
                 "box=1", f"boxcolor={args.sub_box_color}", f"boxborderw={max(8, fontsize // 4)}",
                 f"line_spacing={fontsize // 5}", "x=(w-text_w)/2", f"y=h-text_h-{margin}"]
@@ -1647,28 +1828,65 @@ def build_shot(idx: int, shot: dict, args, size: tuple[int, int], tmp: Path, fon
             opts.append("text_align=C")
         vf.append("drawtext=" + ":".join(opts))
         info["subtitle_lines"] = text.count("\n") + 1
-    seg = tmp / f"{idx:03d}_{sid}.mp4"
+    seg = tmp / f"{idx:03d}_{sid}.mov"
+    cut = ["-frames:v", str(frames), "-t", f"{secs + 0.5 / args.fps:.6f}", seg.name]     # the sound is trimmed exactly in its filter
     common_v = ["-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-r", str(args.fps)]
-    common_a = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]
-    if has_audio(raw):
-        lufs, _tp = measure_lufs(raw)
+    common_a = ["-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2"]     # AAC per shot adds a few ms at each joint
+    fill = f"apad,atrim=end={secs:.6f}"
+    seek = ["-ss", f"{begin:.3f}"] if begin else []
+    to_stereo = "aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo"
+    if voice:
+        said, _tp = measure_lufs(voice)
+        if said <= SILENCE_FLOOR:
+            raise AssembleError(f"{sid}：旁白檔 {voice.name} 沒有聲音")
+        target = args.lufs if own_target is None else own_target
+        gain = level_gain(target, said)
+        info.update(measured_lufs=round(said, 2), gain_db=round(gain, 2), target_lufs=target)
+        graph = f"[0:v:0]{','.join(vf)}[v];[1:a:0]{to_stereo},volume={gain:.2f}dB,{fill}[say]"
+        under = measure_lufs(raw, begin, secs)[0] if keep_clip_sound and has_audio(raw) else float("-inf")
+        if under > SILENCE_FLOOR:
+            asked = level_gain(target + clip_db, under)
+            run_gain, setter = shared.get(sid, (asked, ""))
+            bed = min(asked, run_gain)
+            info["clip_sound_db"] = clip_db
+            if setter and asked - bed > BED_TOO_LOW:
+                notes.append(f"原聲比要求的再小 {asked - bed:.0f} LU，因為接續的一整串跟著 {setter} 壓低。{blame(setter)}")
+            info["clip_sound_gain_db"] = round(bed, 2)
+            graph += (f";[0:a:0]{to_stereo},volume={bed:.2f}dB,{fill}[bed]"
+                      ";[say][bed]amix=inputs=2:duration=longest:normalize=0[a]")
+        else:
+            graph += ";[say]anull[a]"
+        run(["ffmpeg", "-y", "-hide_banner", *seek, "-i", str(raw), "-i", str(voice), "-filter_complex", graph,
+             "-map", "[v]", "-map", "[a]", *common_v, *common_a, *cut], cwd=tmp)
+    elif keep_clip_sound and has_audio(raw):
+        lufs, _tp = measure_lufs(raw, begin, secs)       # only the stretch that is kept
         info["measured_lufs"] = None if lufs == float("-inf") else round(lufs, 2)
         if lufs <= SILENCE_FLOOR:
-            af = "aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo,apad"
+            af = f"{to_stereo},{fill}"
             info["gain_db"] = 0.0
         else:
-            target = args.lufs if line else args.ambient_lufs
-            gain = max(-30.0, min(30.0, target - lufs))
-            af = f"aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo,volume={gain:.2f}dB,apad"
+            target = own_target if own_target is not None else args.lufs if line else args.ambient_lufs
+            gain = level_gain(target, lufs)
+            if sid in shared:
+                gain, setter = shared[sid]
+                target = round(lufs + gain, 2)
+                info["gain_shared_in_run"] = True
+                if setter and target < ROOM_TOO_LOW:
+                    notes.append(f"環境音只剩 {target} LUFS，幾乎聽不見，因為接續的一整串跟著 {setter} 壓低。{blame(setter)}，或給這一鏡 target_lufs")
+                if target > args.lufs + 1:
+                    notes.append(f"接續鏡的聲音 {target} LUFS，比講話還大；用 target_lufs 壓低，或在這裡換鏡")
+            af = f"{to_stereo},volume={gain:.2f}dB,{fill}"
             info["gain_db"] = round(gain, 2)
             info["target_lufs"] = target
-        run(["ffmpeg", "-y", "-hide_banner", "-i", str(raw), "-map", "0:v:0", "-map", "0:a:0",
-             "-vf", ",".join(vf), "-af", af, *common_v, *common_a, "-t", f"{secs:.3f}", seg.name], cwd=tmp)
+        run(["ffmpeg", "-y", "-hide_banner", *seek, "-i", str(raw), "-map", "0:v:0", "-map", "0:a:0",
+             "-vf", ",".join(vf), "-af", af, *common_v, *common_a, *cut], cwd=tmp)
     else:
         info["audio"] = "none (silence added)"
-        run(["ffmpeg", "-y", "-hide_banner", "-i", str(raw), "-f", "lavfi", "-t", f"{secs:.3f}",
-             "-i", "anullsrc=r=48000:cl=stereo", "-map", "0:v:0", "-map", "1:a:0",
-             "-vf", ",".join(vf), *common_v, *common_a, "-t", f"{secs:.3f}", seg.name], cwd=tmp)
+        if line and str(shot.get("audio_mode") or "").strip().lower() != "silent":
+            notes.append("有台詞，但原檔沒有聲音；重新下載、重抽，或配旁白")
+        run(["ffmpeg", "-y", "-hide_banner", *seek, "-i", str(raw), "-f", "lavfi",
+             "-i", "anullsrc=r=48000:cl=stereo", "-map", "0:v:0", "-map", "1:a:0", "-vf", ",".join(vf),
+             "-af", f"atrim=end={secs:.6f}", *common_v, *common_a, *cut], cwd=tmp)
     return seg, info
 
 
@@ -1682,8 +1900,9 @@ def write_srt(shots: list[dict], path: Path) -> str | None:
     cues, clock = [], 0.0
     for info in shots:
         start, clock = clock, clock + float(info.get("seconds") or 0)
-        if info.get("dialogue"):
-            cues.append(f"{len(cues) + 1}\n{srt_time(start)} --> {srt_time(max(start, clock - 0.05))}\n{info['dialogue']}\n")
+        words = info.get("dialogue") or info.get("caption")
+        if words:
+            cues.append(f"{len(cues) + 1}\n{srt_time(start)} --> {srt_time(max(start, clock - 0.05))}\n{words}\n")
     if not cues:
         return None
     path.write_text("\n".join(cues), encoding="utf-8")
@@ -1691,7 +1910,7 @@ def write_srt(shots: list[dict], path: Path) -> str | None:
 
 
 def review_sheets(film: Path, out_dir: Path, portrait: bool) -> list[str]:
-    total = max(1, math.ceil(duration(film) - 0.05))   # fps=1 yields one frame per whole second
+    total = max(1, int(duration(film) + 0.5))          # what fps=1 yields; one more would add a black tile
     cols, per_page, thumb = (6, 48, 180) if portrait else (4, 48, 384)
     for old in out_dir.glob("review_1fps*.jpg"):
         old.unlink()
@@ -1708,19 +1927,54 @@ def review_sheets(film: Path, out_dir: Path, portrait: bool) -> list[str]:
     return names
 
 
+def keep_previous(out_dir: Path, title: str) -> None:
+    """Move the last version of this film aside as a set, so a new cut never overwrites the one the user approved."""
+    names = {f"{title}_1080p.mp4", f"{title}_720p.mp4", f"{title}.srt", "assemble_report.json"}
+    try:                                          # the last film here may have had another title
+        names |= {str(n) for n in json.loads((out_dir / "assemble_report.json").read_text(encoding="utf-8"))["outputs"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    old = sorted({out_dir / Path(n).name for n in names if (out_dir / Path(n).name).is_file()} | set(out_dir.glob("review_1fps*.jpg")))
+    if not old:
+        return
+    stamp = time.strftime("prev-%Y%m%d-%H%M%S")
+    folder, n = out_dir / stamp, 1
+    while folder.exists():
+        n += 1
+        folder = out_dir / f"{stamp}-{n}"
+    folder.mkdir(parents=True)
+    for p in old:
+        p.replace(folder / p.name)
+    print(f"[note] 上一版移到 {folder}")
+
+
+def joint_advice(before: dict, here: dict, room: list[float]) -> str:
+    """What to change so the room tone meets at the joint, or that nothing in the shot list can do it."""
+    cover = "加配樂蓋過，或不要用接續"
+    for shot, own, other in ((here, room[1], room[0]), (before, room[0], room[1])):
+        if shot.get("voice_wav"):
+            value = round(shot["clip_sound_db"] + other - own)
+            return (f"把 {shot['shot_id']} 的 clip_sound_db 改成 {value}" if value <= BED_TOO_LOUD
+                    else f"{shot['shot_id']} 的原聲本來就大，調到一樣會蓋過旁白，所以{cover}")
+    if before.get("dialogue") and here.get("dialogue"):
+        return f"兩鏡都在講話，音量要照講話調，所以{cover}"
+    return "拿掉或調近 target_lufs，或" + cover
+
+
 def assemble(args) -> dict:
-    raw_spec = args.shots_json.read_text(encoding="utf-8")
+    raw_spec = args.shots_json.read_text(encoding="utf-8-sig")
     spec = json.loads(raw_spec)
     shots = spec.get("shots") if isinstance(spec, dict) else spec
     if not shots:
         raise AssembleError("分鏡檔沒有任何鏡頭")
     aspect = args.aspect or (spec.get("aspect_ratio") if isinstance(spec, dict) else None) or "16:9"
     if aspect not in SIZES:
-        raise AssembleError(f"比例只能是 16:9 或 9:16（現在是 {aspect}）")
+        raise AssembleError(f"比例只能是 {'、'.join(SIZES)}（現在是 {aspect}）")
     title = safe_name(str(args.title or (spec.get("project") if isinstance(spec, dict) else "") or args.shots_json.stem),
                       "片名（--title 或 project）")
     (big, small) = SIZES[aspect]
-    needs_subs = any(dialogue_text(s) for s in shots) and not args.no_subs
+    needs_subs = any(screen_text(s) for s in shots) and not args.no_subs
+    shared = joined_gains(shots, args)
     font = find_font(args.font)
     if needs_subs and not font:
         raise AssembleError("找不到中文字型；用 --font 指定字型檔，或確定不要字幕時加 --no-subs")
@@ -1737,19 +1991,20 @@ def assemble(args) -> dict:
         segs = []
         spoken: list[tuple[float, float]] = []      # (seconds, LUFS) of each finished dialogue segment
         for idx, shot in enumerate(shots, 1):
-            seg, info = build_shot(idx, shot, args, big, tmp, font_name, align_ok)
+            seg, info = build_shot(idx, shot, args, big, tmp, font_name, align_ok, shared)
             segs.append(seg)
-            if info.get("dialogue"):
+            if info.get("dialogue") or info.get("voice_wav"):
                 seg_lufs, _ = measure_lufs(seg)
                 if seg_lufs > SILENCE_FLOOR:
                     info["out_lufs"] = round(seg_lufs, 2)
                     spoken.append((info["seconds"], seg_lufs))
             report["shots"].append(info)
-        (tmp / "list.txt").write_text("".join(f"file '{s.name}'\n" for s in segs), encoding="utf-8")
-        joined = tmp / "joined.mp4"
+        (tmp / "list.txt").write_bytes("".join(f"file '{s.name}'\n" for s in segs).encode("utf-8"))
+        joined = tmp / "joined.mov"
         run(["ffmpeg", "-y", "-hide_banner", "-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", joined.name],
             cwd=tmp)
         lufs, _tp = measure_lufs(joined)
+        keep_previous(args.out_dir, title)
         out_big = args.out_dir / f"{title}_1080p.mp4"
         limit = 10 ** (args.true_peak / 20)
         limiter = f"alimiter=limit={limit:.4f}:level=0:attack=5:release=50"
@@ -1782,11 +2037,29 @@ def assemble(args) -> dict:
                           for s in report["shots"] if s.get("subtitle_lines", 0) > 2]
     report["warnings"] += [f"{s['shot_id']}：來源 {s['source_size']} 和成片比例 {aspect} 不同，補了黑邊；確認是不是下載錯比例"
                            for s in report["shots"] if s.get("aspect_mismatch")]
+    report["warnings"] += [f"{s['shot_id']}：{n}" for s in report["shots"] for n in s.pop("notes")]
+    report["warnings"] += [f"{s['shot_id']}：講話響度 {s['out_lufs']} LUFS，離目標 {s.get('target_lufs', args.lufs):g} 超過 {LOUD_ENOUGH:g} LU，聽一下這一鏡"
+                           for s in report["shots"] if "out_lufs" in s and abs(s["out_lufs"] - s.get("target_lufs", args.lufs)) > LOUD_ENOUGH]
+    by_id = {s["shot_id"]: s for s in report["shots"]}
+    order = [shot_name(shot, idx) for idx, shot in enumerate(shots, 1)]
+    for idx in range(1, len(shots)):
+        here, before = by_id[order[idx]], by_id[order[idx - 1]]
+        if shots[idx].get("continue_from") != order[idx - 1]:      # not joined on screen, so nothing to hear
+            continue
+        room = [s.get("clip_sound_gain_db") if s.get("voice_wav") else s.get("gain_db") for s in (before, here)]
+        joint = f"{before['shot_id']}→{here['shot_id']}：接續的兩鏡"
+        chosen = any(str(shots[k].get("audio_mode") or "").strip().lower() == "silent" for k in (idx - 1, idx))
+        if (room[0] is None) != (room[1] is None) and not chosen:
+            report["warnings"].append(joint + "只有一邊留原聲，底噪會突然出現或消失；旁白鏡加 clip_sound_db，或加配樂蓋過")
+        if None not in room and abs(room[1] - room[0]) > JOINT_STEP:
+            report["warnings"].append(f"{joint}原聲各調了 {room[0]} 和 {room[1]} dB，接點的環境音會跳一下；" + joint_advice(before, here, room))
+    report["warnings"] += [f"{s['shot_id']}：旁白比畫面長，最後一格停了 {s['frozen_tail_s']} 秒；縮短旁白或換長一點的鏡"
+                           for s in report["shots"] if s.get("frozen_tail_s", 0) > LONG_FREEZE]
     v_len, a_len = stream_seconds(out_big)
     if v_len and a_len and abs(v_len - a_len) > 0.1:
         report["warnings"].append(f"成片聲音 {a_len:.2f} 秒和畫面 {v_len:.2f} 秒差超過 0.1 秒，聲音可能錯位")
     if "dialogue_lufs" in report:
-        if abs(report["dialogue_lufs"] - args.lufs) > 1.0:
+        if not any(s.get("target_lufs") is not None for s in shots) and abs(report["dialogue_lufs"] - args.lufs) > 1.0:
             report["warnings"].append(f"講話鏡響度 {report['dialogue_lufs']} LUFS，離目標 {args.lufs} 超過 1 LU，先聽再決定")
     elif report["final_lufs"] is not None and abs(report["final_lufs"] - args.lufs) > 1.0:
         report["warnings"].append(f"全片響度 {report['final_lufs']} LUFS，離目標 {args.lufs} 超過 1 LU（限制器壓了很多峰值時會這樣，先聽再決定）")
@@ -1796,9 +2069,12 @@ def assemble(args) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="assemble_flow.py", description="把 Google Flow 各鏡影片接成成片，只用 ffmpeg")
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    p = argparse.ArgumentParser(prog="assemble_flow.py", description="把 Google Flow 或 Muse 的各鏡影片接成成片，只用 ffmpeg")
     p.add_argument("shots_json", type=Path)
-    p.add_argument("--work-dir", required=True, type=Path, help="放 <shot_id>/flow_raw.mp4 的資料夾")
+    p.add_argument("--work-dir", required=True, type=Path, help="放 <shot_id>/flow_raw.mp4 或 muse_raw.mp4 的資料夾")
     p.add_argument("--out-dir", type=Path, required=True)
     p.add_argument("--title", help="片名（預設 shots.json 的 project）")
     p.add_argument("--aspect", choices=sorted(SIZES), help="覆寫 shots.json 的 aspect_ratio")
@@ -1850,11 +2126,14 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/scripts/flow_setup.py" <<'AGENT_LA
 """google-flow-video 的安裝與檢查（只用 Python 標準函式庫；Windows、macOS、Linux 共用）。
 
 子指令：
-  check [--connect port|auto]   唯讀：前置軟體、Chrome、三個 Agent 的 chrome-devtools MCP、上游參考副本
+  check [--connect port|auto] [--skip-upstream]
+                                唯讀：前置軟體、Chrome、三個 Agent 的 chrome-devtools MCP、上游參考副本（只用 Muse 的人
+                                不需要副本，加 --skip-upstream 就不算進 ready）
   status                        check 再多查上游有沒有新 commit
   install [--dry-run]           clone／更新上游參考副本，幫還沒有的 Agent 註冊 chrome-devtools MCP
           [--agent A] [--connect port|auto] [--fix-connect] [--skip-mcp] [--skip-upstream]
-  chrome [--url U]              開 Flow 專用的 Chrome 視窗（已開就不重開），再看是否停在登入頁
+  chrome [--url U]              開 Flow 專用的 Chrome 視窗（已開就不重開，只補開 U 的分頁），再看是否停在登入頁
+                                `muse-video` 共用這個視窗：--url https://muse.ai/（登入狀態要看畫面）
   chrome --check | --stop       只看狀態（埠、是不是本工具的設定檔、登入）／關掉專用視窗
 
 連線方式（--connect）：
@@ -1875,6 +2154,7 @@ from __future__ import annotations
 from pathlib import Path
 import argparse, json, os, re, shutil, signal, subprocess, sys, time
 import datetime as _dt
+import urllib.parse
 import urllib.request
 
 UPSTREAM_REPO = "mathruffian-dot/shanshiba-workflow-pure-flow"
@@ -1901,7 +2181,8 @@ def say(msg: str) -> None:
 
 def run(cmd: list[str], timeout: int = 60, cwd: Path | None = None) -> subprocess.CompletedProcess:
     folder = None if cwd is None else str(cwd)
-    return subprocess.run(cmd, cwd=folder, timeout=timeout, text=True, capture_output=True)
+    cmd = [shutil.which(cmd[0]) or cmd[0], *cmd[1:]]      # npm installs codex and claude as .cmd files on Windows
+    return subprocess.run(cmd, cwd=folder, timeout=timeout, capture_output=True, encoding="utf-8", errors="replace")
 
 
 # ---------------------------------------------------------------- paths and connection
@@ -1956,6 +2237,11 @@ def codex_config() -> Path:
 
 def connect_args(mode: str) -> list[str]:
     return ["--browserUrl", browser_url()] if mode == "port" else ["--autoConnect"]
+
+
+def npx_command() -> list[str]:
+    """How an agent starts npx. On Windows npx is a .cmd file, which most launchers can only run through cmd."""
+    return ["cmd", "/c", "npx"] if os.name == "nt" else ["npx"]
 
 
 def mcp_args(mode: str) -> list[str]:
@@ -2064,6 +2350,24 @@ def list_targets(port: int | None = None) -> list[dict]:
     except (OSError, ValueError):
         return []
     return [d for d in data if isinstance(d, dict) and d.get("type") == "page"]
+
+
+def site_of(url: str) -> str:
+    host = urllib.parse.urlsplit(url).netloc.lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+def open_tab(url: str) -> bool:
+    """Open `url` in the running window unless a tab of that site (or, for Flow, its Google sign-in) is already there."""
+    urls = [str(p.get("url") or "") for p in list_targets()]
+    if any(site_of(u) == site_of(url) for u in urls) or (site_of(url) == site_of(FLOW_URL) and any(map(SIGN_IN.search, urls))):
+        return True
+    ask = urllib.request.Request(f"{browser_url()}/json/new?{urllib.parse.quote(url, safe=':/')}", method="PUT")
+    try:
+        with _LOOPBACK.open(ask, timeout=5):
+            return True
+    except OSError:
+        return False
 
 
 def login_state(pages: list[dict]) -> str:
@@ -2210,7 +2514,19 @@ def claude_state(want: str) -> tuple[str, str | None, list[str]]:
     return classify(args, want), (scope.group(1) if scope else None), args
 
 
+def antigravity_installed() -> bool:
+    if gemini_mcp_config().exists() or shutil.which("agy") or shutil.which("antigravity"):
+        return True
+    apps = [Path("/Applications"), Path.home() / "Applications"]
+    if os.name == "nt":
+        apps = [Path(os.environ[k]) / "Programs" for k in ("LOCALAPPDATA",) if os.environ.get(k)]
+        apps += [Path(os.environ[k]) for k in ("PROGRAMFILES",) if os.environ.get(k)]
+    return any(a.is_dir() and any(a.glob("[Aa]ntigravity*")) for a in apps)
+
+
 def antigravity_state(want: str) -> tuple[str, str | None, list[str]]:
+    if not antigravity_installed():
+        return "cli-missing", None, []
     cfg = gemini_mcp_config()
     if not cfg.exists():
         return "missing", None, []
@@ -2260,7 +2576,7 @@ def patch_codex_toml(text: str, name: str, want: str) -> str:
 
 def install_codex(state: str, name: str | None, want: str, fix: bool, dry: bool) -> str:
     if state == "missing":
-        cmd = ["codex", "mcp", "add", MCP_NAME, "--", "npx", *mcp_args(want)]
+        cmd = ["codex", "mcp", "add", MCP_NAME, "--", *npx_command(), *mcp_args(want)]
         if dry:
             return "would-add: " + " ".join(cmd)
         out = run(cmd, timeout=60)
@@ -2277,7 +2593,7 @@ def install_codex(state: str, name: str | None, want: str, fix: bool, dry: bool)
 
 
 def install_claude(state: str, scope: str | None, want: str, fix: bool, dry: bool) -> str:
-    add = ["claude", "mcp", "add", "--scope", "user", MCP_NAME, "--", "npx", *mcp_args(want)]
+    add = ["claude", "mcp", "add", "--scope", "user", MCP_NAME, "--", *npx_command(), *mcp_args(want)]
     if state == "missing":
         if dry:
             return "would-add: " + " ".join(add)
@@ -2314,8 +2630,8 @@ def install_antigravity(state: str, want: str, fix: bool, dry: bool) -> str:
     data = json.loads(cfg.read_text(encoding="utf-8") or "{}") if cfg.exists() else {}
     servers = data.setdefault("mcpServers", {})
     if state == "missing":
-        npx = shutil.which("npx") or shutil.which("npx.cmd") or "npx"
-        servers[MCP_NAME] = {"command": npx, "args": mcp_args(want)}
+        first, *rest = npx_command()
+        servers[MCP_NAME] = {"command": shutil.which(first) or first, "args": [*rest, *mcp_args(want)]}
     else:
         servers[MCP_NAME]["args"] = rewrite_args(list(servers[MCP_NAME].get("args") or []), want)
     if dry:
@@ -2445,19 +2761,20 @@ def connection_line(want: str) -> str:
 def cmd_check(ns: argparse.Namespace, remote: bool = False) -> int:
     info, pre_ok = prereqs()
     say("PREREQ " + " ".join(f"{k}={v}" for k, v in info.items()))
-    states, mcp_ok = {}, True
+    states: dict[str, str] = {}
     for agent in selected_agents(ns):
         try:
             state = STATE_FUNCS[agent](ns.connect)[0]
         except (OSError, subprocess.TimeoutExpired) as exc:
             state = f"unknown({type(exc).__name__})"
         states[agent] = state
-        mcp_ok &= state == "ready"
+    # An agent that is not on this machine is not something to fix; one that is there has to be ready.
+    mcp_ok = "ready" in states.values() and all(s in ("ready", "cli-missing") for s in states.values())
     say("MCP " + " ".join(f"{a}={s}" for a, s in states.items()) + f" (connect={ns.connect})")
     line = connection_line(ns.connect)
     say(line)
     if "state=down" in line:
-        say("[note] Flow 專用 Chrome 沒開：要拍片時跑 flow_setup.py chrome（第一次要在那個視窗登入 Google）")
+        say("[note] Flow 專用 Chrome 沒開：要拍片時跑 flow_setup.py chrome（第一次要在那個視窗登入：用 Flow 登入 Google，用 Muse 加 --url https://muse.ai/ 登入 Muse）")
     if "owner=other" in line:
         say(f"[note] 埠 {flow_port()} 上是別的 Chrome 設定檔，MCP 會連錯視窗：關掉它，或換 GOOGLE_FLOW_CHROME_PORT")
     if "login=required" in line:
@@ -2468,7 +2785,7 @@ def cmd_check(ns: argparse.Namespace, remote: bool = False) -> int:
     up = upstream_state(remote=remote)
     say(f"UPSTREAM state={up['state']} commit={(up['commit'] or '-')[:12]} path={up['path']}"
         + (f" remote_head={(up.get('remote_head') or '-')[:12]}" if remote else ""))
-    ready = pre_ok and mcp_ok and up["state"] in ("ok", "behind")
+    ready = pre_ok and mcp_ok and (ns.skip_upstream or up["state"] in ("ok", "behind"))
     say(f"RESULT ready={'yes' if ready else 'no'} prereq={'ok' if pre_ok else 'missing'} "
         f"mcp={'ok' if mcp_ok else 'not-ready'} upstream={up['state']}")
     return 0 if ready else 1
@@ -2487,8 +2804,8 @@ def cmd_install(ns: argparse.Namespace) -> int:
             state = "unknown"
             try:
                 state, name, _a = STATE_FUNCS[agent](ns.connect)
-                if state == "cli-missing" and agent != "antigravity":
-                    res = "skipped: CLI 沒裝"
+                if state == "cli-missing":
+                    res = "skipped: 這台電腦沒裝"
                 elif agent == "codex":
                     res = install_codex(state, name, ns.connect, ns.fix_connect, ns.dry_run)
                 elif agent == "claude":
@@ -2504,7 +2821,7 @@ def cmd_install(ns: argparse.Namespace) -> int:
     if not pre_ok:
         say("[note] 前置軟體不齊：Node.js 20 以上（含 npx）、ffmpeg、Chrome 144 以上")
     if not ns.dry_run:
-        nxt = ("跑 flow_setup.py chrome 開 Flow 專用視窗，在裡面登入 Google" if ns.connect == "port"
+        nxt = ("跑 flow_setup.py chrome 開專用視窗登入 Google（只用 Muse 就加 --url https://muse.ai/，登入 Muse）" if ns.connect == "port"
                else "在 Chrome 開 chrome://inspect/#remote-debugging 勾允許，登入 flow.google.com")
         say(f"[next] 重開 Agent（或開新對話）讓 MCP 生效；{nxt}")
     say(f"RESULT install={'dry-run' if ns.dry_run else ('failed' if failed else 'done')} prereq={'ok' if pre_ok else 'missing'}")
@@ -2527,7 +2844,9 @@ def cmd_chrome(ns: argparse.Namespace) -> int:
     if res.startswith(("failed", "would-start")):
         say(res)
     login = "unknown"
-    if res in ("started", "running"):
+    if res == "running" and not ns.dry_run and not open_tab(ns.url):
+        say(f"[note] 視窗開著，但開不了 {ns.url} 的分頁；請 Agent 用 new_page 開")
+    if res in ("started", "running") and site_of(ns.url) == site_of(FLOW_URL):     # a Google sign-in tab says nothing about other sites
         for _ in range(12):
             login = login_state(list_targets())
             if login != "unknown":
@@ -2549,10 +2868,10 @@ def main(argv: list[str] | None = None) -> int:
         s.add_argument("--agent", choices=("all", *AGENTS), default="all")
         s.add_argument("--connect", choices=("port", "auto"), default="port",
                        help="port：Flow 專用 Chrome＋固定本機埠（預設）；auto：連平常的 Chrome（--autoConnect）")
+        s.add_argument("--skip-upstream", action="store_true", help="不管 Flow 的上游參考副本（只用 muse-video 時）")
         if name == "install":
             s.add_argument("--dry-run", action="store_true")
             s.add_argument("--skip-mcp", action="store_true")
-            s.add_argument("--skip-upstream", action="store_true")
             s.add_argument("--fix-connect", action="store_true", help="既有 chrome-devtools 設定改成 --connect 的方式（先備份）")
     s = sub.add_parser("chrome", help="開 Flow 專用的 Chrome 視窗（已開就不重開）")
     s.add_argument("--check", action="store_true", help="只看狀態：埠、是不是本工具的設定檔、登入")
@@ -2575,15 +2894,19 @@ AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_SCRIPTS_FLOW_SETUP_PY_7C28FECA18
 mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/google-flow-video/scripts/flow_stage.py")"
 cat > "{{SYNC_ROOT}}/skills/google-flow-video/scripts/flow_stage.py" <<'AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_SCRIPTS_FLOW_STAGE_PY_BEEB1AF197'
 #!/usr/bin/env python3
-"""Google Flow 拍片的本機輔助指令（只用 Python 標準函式庫與 ffprobe）。
+"""Google Flow 拍片的本機輔助指令（只用 Python 標準函式庫與 ffprobe）。`plan` 與 `check-lines` 是 Flow 專用；
+其他子指令 `muse-video` 也共用（gate 要加 --route paid-muse-video）。
 
 子指令：
   plan <shots.json>          檢查分鏡檔，逐鏡印出要在 Flow 設定的模式、模型、片長與檢查項目
   check-lines <shots.json|txt>  只檢查台詞字數（約每秒 3 字；4 秒鏡 12 字）
-  gate [--tool-evaluation P]  送出會扣點的影片前，確認 TOOL_EVALUATION.md 通過驗證且 paid-google-flow 可用
-  stage <圖片> [--name N]     把本機圖片複製到系統暫存資料夾，給瀏覽器工具上傳（chrome-devtools-mcp 預設只收暫存資料夾）
+  gate [--route R] [--tool-evaluation P]
+                             送出會扣點或扣用量的影片前，確認 TOOL_EVALUATION.md 通過驗證，且這條路線（預設
+                             paid-google-flow）是 selected 或 fallback
+  stage <檔案> [--name N]     把要上傳的圖片（Muse 還可以有聲音、影片）複製到系統暫存資料夾，給瀏覽器工具上傳
+                              （chrome-devtools-mcp 預設只收暫存資料夾）；同名但內容不同會停下，--replace 才換掉
   clean                       清掉 stage 建的暫存資料夾
-  latest-download             列出下載資料夾裡最近完成的影片（唯讀）
+  latest-download [--images]  列出下載資料夾裡最近完成的影片或圖片（唯讀）
   collect --file F --out O    驗證下載的影片後搬進鏡頭資料夾；預設不覆寫，--replace 會把舊檔改名保留
 
 結束代碼：0 通過，1 錯誤，2 用法錯，6 是 gate 的工具評估沒過
@@ -2597,6 +2920,12 @@ import importlib.util
 HERE = Path(__file__).resolve().parent
 STAGE_DIR = Path(tempfile.gettempdir()) / "google_flow_upload"
 ROUTE_ID = "paid-google-flow"
+ROUTES = {      # route -> (tool cell, project_reason template, boundary cell) of the row the user has to fill in
+    ROUTE_ID: ("Google Flow（flow.google.com）經瀏覽器操作", "<為什麼這支片用 Flow：哪幾鏡、使用者的方案>",
+               "每鏡送出前回報 Flow 顯示的點數並取得同意；循序送件、x 1；遇驗證碼交給使用者"),
+    "paid-muse-video": ("Muse（muse.ai）的 Muse Video 2 經瀏覽器操作", "<為什麼這支片用 Muse：哪幾鏡、使用者的方案>",
+                        "每鏡送出前說明內容並取得同意；一次一鏡、不自動重抽；遇登入或驗證交給使用者"),
+}
 EVAL_NAME = "TOOL_EVALUATION.md"
 EXIT_GATE = 6
 CHARS_PER_SECOND = 3.0          # 4 s -> 12 characters, the upstream rule of thumb
@@ -2604,6 +2933,7 @@ DEFAULT_SECONDS = 4.0
 MIN_VIDEO_BYTES = 50_000
 PARTIAL_SUFFIXES = (".crdownload", ".part", ".download", ".tmp")
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
+UPLOAD_SUFFIXES = IMAGE_SUFFIXES | {".wav", ".mp3", ".mp4", ".mov"}
 VIDEO_MODES = {"ingredients", "frames"}
 DEVICE_NAMES = frozenset("CON PRN AUX NUL".split()) | {f"{kind}{n}" for kind in ("COM", "LPT") for n in range(1, 10)}
 NO_SPEECH_HINTS = ("nobody speaks", "no spoken dialogue", "no dialogue", "沒有人說話", "無對白")
@@ -2638,7 +2968,7 @@ def char_limit(seconds: float, max_chars_4s: int) -> int:
 # ---------------------------------------------------------------- shots.json
 
 def load_shots(path: Path) -> tuple[dict, list[dict]]:
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
     if isinstance(data, list):
         return {}, data
     if not isinstance(data, dict):
@@ -2737,6 +3067,9 @@ def cmd_plan(args: argparse.Namespace) -> int:
         if sid in seen:
             errors.append(tag + "shot_id 重複")
         seen.add(sid)
+        if shot.get("source") == "muse":
+            say(f"  {sid}｜Muse 鏡，這裡不檢查（用 muse-video 的 muse_stage.py plan）")
+            continue
         mode = str(shot.get("video_mode") or "").lower()
         model = str(shot.get("model") or default_model)
         try:
@@ -2744,6 +3077,8 @@ def cmd_plan(args: argparse.Namespace) -> int:
         except DialogueError as exc:
             errors.append(tag + str(exc))
             line = ""
+        narrated = bool(shot.get("voice_wav"))      # an outside voice reads the line: Flow itself has nothing to say
+        said, line = line, "" if narrated else line
         secs = shot_seconds(shot, spec)
         prompt = str(shot.get("prompt") or "")
         low = prompt.lower()
@@ -2769,7 +3104,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
             if line not in prompt:
                 warns.append(tag + "台詞沒有一字不差寫進 prompt")
         limit = char_limit(secs, args.max_chars)
-        n = spoken_chars(line)
+        n = spoken_chars(said)
         if n > limit:
             warns.append(tag + f"台詞 {n} 字超過 {secs:g} 秒鏡的上限 {limit} 字，容易被切掉；縮短或拆鏡")
         frame = shot.get("first_frame")
@@ -2782,12 +3117,14 @@ def cmd_plan(args: argparse.Namespace) -> int:
         elif mode == "frames":
             errors.append(tag + "影格模式要有 first_frame（開始畫格）")
         offscreen = "offscreen" in str(shot.get("audio_mode") or "").lower()
-        if mode == "ingredients" and line:
+        if narrated:
+            voice = "後製旁白（voice_wav），Flow 不出人聲"
+        elif mode == "ingredients" and line:
             voice = "掛場景參考圖＋@語音（畫外旁白）" if offscreen else "掛 @角色＋@語音（說話）"
         else:
             voice = "無人聲，只有環境音" if mode == "frames" else "素材模式、無台詞"
         say(f"  {sid}｜{ {'ingredients': '影片→素材', 'frames': '影片→影格'}.get(mode, mode) }｜{model}｜{secs:g} 秒｜x 1｜{voice}｜{frame_note}"
-            + (f"｜台詞 {n}/{limit} 字" if line else ""))
+            + (f"｜台詞 {n}/{limit} 字" if said else ""))
     for w in warns:
         say(f"[WARN] {w}")
     for e in errors:
@@ -2830,10 +3167,11 @@ def cmd_gate(args: argparse.Namespace) -> int:
         [Path(p) for p in (args.start or [os.getcwd()])])
     if path and path.is_dir():
         path = path / EVAL_NAME
-    row = (f"| {ROUTE_ID} | Google Flow（flow.google.com）經瀏覽器操作 | selected | <為什麼這支片用 Flow：哪幾鏡、使用者的方案> |"
-           " 每鏡送出前回報 Flow 顯示的點數並取得同意；循序送件、x 1；遇驗證碼交給使用者 |")
+    route = args.route
+    tool, why, boundary = ROUTES[route]
+    row = f"| {route} | {tool} | selected | {why} | {boundary} |"
     if not path or not path.is_file():
-        say(f"STOP：找不到 {EVAL_NAME}。送出會扣點的 Flow 影片前，先照 video-tool-evaluation 寫好並通過驗證；"
+        say(f"STOP：找不到 {EVAL_NAME}。送出會扣點或扣用量的影片前，先照 video-tool-evaluation 寫好並通過驗證；"
             f"表格要有這一列（理由改成這支片的實際情況）：\n{row}")
         return EXIT_GATE
     vpath = validator_path()
@@ -2853,15 +3191,15 @@ def cmd_gate(args: argparse.Namespace) -> int:
     if problems:
         say(f"STOP：{path} 驗證沒過：" + "；".join(problems[:5]))
         return EXIT_GATE
-    if ROUTE_ID not in getattr(mod, "REQUIRED_ROUTE_IDS", ()) and ROUTE_ID not in getattr(mod, "OPTIONAL_ROUTE_IDS", ()):
-        say(f"STOP：這版 video-tool-evaluation 還不認得 `{ROUTE_ID}`，先更新共用技能。")
+    if route not in getattr(mod, "REQUIRED_ROUTE_IDS", ()) and route not in getattr(mod, "OPTIONAL_ROUTE_IDS", ()):
+        say(f"STOP：這版 video-tool-evaluation 還不認得 `{route}`，先更新共用技能。")
         return EXIT_GATE
-    status = rows.get(ROUTE_ID, ("", "excluded"))[1]
+    status = rows.get(route, ("", "excluded"))[1]
     if status not in ("selected", "fallback"):
-        say(f"STOP：{path} 的 `{ROUTE_ID}` 是 `{status}`（選填列沒寫就算 excluded）。使用者同意用 Flow 後，"
+        say(f"STOP：{path} 的 `{route}` 是 `{status}`（選填列沒寫就算 excluded）。使用者同意用這條路線後，"
             f"把那一列加上或改成 selected 再驗證：\n{row}")
         return EXIT_GATE
-    say(f"[ok] 工具評估 {path} 通過驗證，`{ROUTE_ID}` 是 {status}。")
+    say(f"[ok] 工具評估 {path} 通過驗證，`{route}` 是 {status}。")
     return 0
 
 
@@ -2870,17 +3208,20 @@ def cmd_gate(args: argparse.Namespace) -> int:
 def cmd_stage(ns: argparse.Namespace) -> int:
     picture = Path(ns.image).expanduser().resolve()
     if not picture.is_file():
-        err(f"[error] 找不到圖片：{picture}")
+        err(f"[error] 找不到檔案：{picture}")
         return 1
     ext = picture.suffix.lower()
-    if ext not in IMAGE_SUFFIXES:
-        err(f"[error] 只收 png／jpg／webp：{picture.name}")
+    if ext not in UPLOAD_SUFFIXES:
+        err(f"[error] 只收 png／jpg／webp 圖片，和 wav／mp3／mp4／mov：{picture.name}")
         return 1
     staged_name = safe_name(ns.name or picture.name, "--name")
     if Path(staged_name).suffix.lower() != ext:
         staged_name += ext
     STAGE_DIR.mkdir(parents=True, exist_ok=True)
     staged = STAGE_DIR / staged_name
+    if staged.exists() and not ns.replace and staged.read_bytes() != picture.read_bytes():
+        err(f"[error] 暫存資料夾已經有另一個 {staged_name}；兩個都要用就加 --name 取不同名字，要換掉就加 --replace")
+        return 1
     shutil.copyfile(picture, staged)
     say(str(staged))
     return 0
@@ -2916,9 +3257,10 @@ def cmd_latest_download(args: argparse.Namespace) -> int:
         err(f"[error] 找不到下載資料夾：{folder}")
         return 1
     cutoff = _dt.datetime.now().timestamp() - args.minutes * 60
+    wanted = IMAGE_SUFFIXES if args.images else {".mp4"}
     found = []
     for p in folder.iterdir():
-        if p.is_file() and p.suffix.lower() == ".mp4" and p.stat().st_mtime >= cutoff and not partial_exists(p):
+        if p.is_file() and p.suffix.lower() in wanted and p.stat().st_mtime >= cutoff and not partial_exists(p):
             found.append(p)
     found.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     for p in found[: args.limit]:
@@ -2932,7 +3274,7 @@ def cmd_latest_download(args: argparse.Namespace) -> int:
 def ffprobe(path: Path) -> dict:
     fields = "stream=codec_type,width,height,codec_name,r_frame_rate"
     cmd = ["ffprobe", "-v", "error", "-show_format", "-show_entries", fields, "-print_format", "json", str(path)]
-    out = subprocess.run(cmd, text=True, capture_output=True)
+    out = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
     if out.returncode:
         raise RuntimeError(out.stderr.strip() or "ffprobe 失敗")
     return json.loads(out.stdout or "{}")
@@ -3007,9 +3349,15 @@ def cmd_collect(ns: argparse.Namespace) -> int:
         err(f"[error] 這鏡應該有聲音，但檔案沒有音軌，沒搬（重新下載或重抽）：{src}")
         return 1
     expect = ns.expect_seconds
-    if expect and abs(secs - expect) > max(1.0, expect * 0.25):
+    if expect and abs(secs - expect) > max(1.0, expect * 0.1):
         err(f"[error] 長度 {secs:.2f} 秒，和預期的 {expect:g} 秒差太多，沒搬（是不是下載到別鏡？）")
         return 1
+    if ns.expect_aspect:
+        want_w, want_h = (int(x) for x in ns.expect_aspect.split(":"))
+        w, h = int(video[0].get("width") or 0), int(video[0].get("height") or 0)
+        if not w or not h or abs((w / h) / (want_w / want_h) - 1) > 0.03:
+            err(f"[error] 畫面是 {w}x{h}，不是要的 {ns.expect_aspect}，沒搬（比例跑掉就重抽；確定要用才拿掉 --expect-aspect）")
+            return 1
     dst.parent.mkdir(parents=True, exist_ok=True)
     kept = ""
     if dst.exists():
@@ -3029,7 +3377,7 @@ def cmd_collect(ns: argparse.Namespace) -> int:
     say(f"[ok] {dst}｜{size} bytes｜{v.get('width')}x{v.get('height')} @ {v.get('r_frame_rate')}｜{secs:.2f} 秒"
         f"｜audio_streams={len(audio)}{kept}")
     if not audio:
-        say("[note] 沒有音軌：這鏡如果應該有對白或環境音，回 Flow 重新下載或重抽")
+        say("[note] 沒有音軌：這鏡如果應該有對白或環境音，回原網站重新下載或重抽")
     return 0
 
 
@@ -3052,6 +3400,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_check_lines)
 
     s = sub.add_parser("gate", help="送出扣點影片前的工具評估檢查")
+    s.add_argument("--route", choices=sorted(ROUTES), default=ROUTE_ID, help="要檢查的路線（預設 paid-google-flow）")
     s.add_argument("--tool-evaluation", help="TOOL_EVALUATION.md 路徑；不給就從 --start（預設目前資料夾）往上找")
     s.add_argument("--start", action="append", help="往上找的起點（可給多個，例如片資料夾）")
     s.set_defaults(func=cmd_gate)
@@ -3059,6 +3408,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("stage", help="把本機圖片放進系統暫存資料夾供上傳")
     s.add_argument("image")
     s.add_argument("--name")
+    s.add_argument("--replace", action="store_true", help="同名但內容不同時換成這一個")
     s.set_defaults(func=cmd_stage)
 
     s = sub.add_parser("clean", help="清掉上傳暫存資料夾")
@@ -3068,19 +3418,24 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--dir", help="下載資料夾（預設 ~/Downloads）")
     s.add_argument("--minutes", type=float, default=30, help="只看最近幾分鐘（預設 30）")
     s.add_argument("--limit", type=int, default=5)
+    s.add_argument("--images", action="store_true", help="改找圖片（png、jpg、webp）")
     s.set_defaults(func=cmd_latest_download)
 
     s = sub.add_parser("collect", help="驗證下載的影片並搬進鏡頭資料夾")
     s.add_argument("--file", required=True, help="下載好的 mp4")
-    s.add_argument("--out", required=True, help="目的檔，例如 work/S01/flow_raw.mp4")
+    s.add_argument("--out", required=True, help="目的檔，例如 work/S01/flow_raw.mp4 或 work/S01/muse_raw.mp4")
     s.add_argument("--replace", action="store_true", help="目的檔已存在時換成新的一版，舊檔改名保留")
     s.add_argument("--expect-audio", action="store_true", help="這鏡應該有聲音；沒有音軌就不搬")
     s.add_argument("--expect-seconds", type=float, help="預期長度；差太多就不搬")
+    s.add_argument("--expect-aspect", choices=("16:9", "9:16", "1:1", "4:3", "3:4", "21:9"), help="預期比例；不符就不搬")
     s.set_defaults(func=cmd_collect)
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     ns = build_parser().parse_args(argv)
     return ns.func(ns)
 
@@ -3096,7 +3451,7 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/tests/test_assemble_flow.py" <<'AG
 from __future__ import annotations
 
 from pathlib import Path
-import json, shutil, subprocess, sys, tempfile, unittest
+import array, json, shutil, subprocess, sys, tempfile, unittest
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
@@ -3156,7 +3511,7 @@ class AssembleTests(unittest.TestCase):
         self.assertAlmostEqual(report["dialogue_lufs"], -16.0, delta=1.0)   # speech is the anchor
         self.assertEqual(report["final_gain_db"], 0.0)                     # no whole-film push when lines exist
         self.assertLessEqual(report["final_true_peak"], -1.0)
-        self.assertEqual(report["warnings"], [])
+        self.assertEqual([w[:3] for w in report["warnings"]], ["S03"])     # it has a line but its clip has no sound
         by_id = {s["shot_id"]: s for s in report["shots"]}
         self.assertEqual(by_id["S02"]["target_lufs"], -24.0)      # ambient-only shot stays quieter
         self.assertIn("silence", by_id["S03"]["audio"])
@@ -3305,6 +3660,266 @@ class WrapTests(unittest.TestCase):
         self.assertEqual(assemble_flow.wrap("大家好", 12), "大家好")
 
 
+def level(path: Path, start: float, length: float, freq: int) -> float:
+    """Mean level in dB of a narrow band around `freq` in one stretch of the film."""
+    cmd = ["ffmpeg", "-hide_banner", "-ss", str(start), "-t", str(length), "-i", str(path), "-vn",
+           "-af", f"bandpass=f={freq}:width_type=h:w=40,volumedetect", "-f", "null", "-"]
+    log = subprocess.run(cmd, text=True, capture_output=True).stderr
+    return float(log.split("mean_volume:")[1].split("dB")[0])
+
+
+class WrapTests(unittest.TestCase):
+    def test_closing_punctuation_stays_with_its_line(self):
+        for text in ("一二三四五六七八九十，甲乙丙", "一二三四五六七八九十？」甲乙丙", "為什麼要顛倒相乘呢？切披薩就知道！"):
+            lines = assemble_flow.wrap(text, 10).split("\n")
+            self.assertGreater(len(lines), 1)
+            self.assertFalse([l for l in lines if l[0] in assemble_flow.CLOSING], lines)
+            self.assertEqual("".join(lines), text)
+
+    def test_no_line_outgrows_the_frame(self):
+        for text in ("我真的不知道該怎麼說才好……！", "好！！！！！！！！！！！！！！！！", "一二三四五六七八九十甲乙……？！」』", "a" * 90 + "."):
+            for line in assemble_flow.wrap(text, 12).split("\n"):
+                self.assertLessEqual(assemble_flow.units(line), 13.01, (text, line))
+
+
+@unittest.skipUnless(HAVE_FFMPEG, "ffmpeg not installed")
+class MuseClipTests(unittest.TestCase):
+    """Fields added for Muse clips: another source name, trimming, an outside voice, square films."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.work = self.tmp / "work"
+
+    def tone(self, sid: str, secs: float, freq: int = 880):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"sine=f={freq}:d={secs}",
+                        str(self.work / sid / "voice.wav")], check=True)
+
+    def build(self, *shots, aspect="16:9"):
+        spec = self.tmp / "s.json"
+        spec.write_text(json.dumps({"project": "m", "aspect_ratio": aspect, "shots": list(shots)}), encoding="utf-8")
+        out = self.tmp / "cut"
+        code = assemble_flow.main([str(spec), "--work-dir", str(self.work), "--out-dir", str(out), "--no-subs"])
+        report = json.loads((out / "assemble_report.json").read_text(encoding="utf-8")) if code == 0 else None
+        return code, report, out / "m_1080p.mp4"
+
+    def test_both_sources_in_one_film(self):
+        clip(self.work / "S01" / "flow_raw.mp4", "640x360", "sine=f=220:d=2", 2)
+        clip(self.work / "S02" / "muse_raw.mp4", "640x360", "sine=f=220:d=2", 2)
+        code, report, _ = self.build({"shot_id": "S01"}, {"shot_id": "S02"})
+        self.assertEqual(code, 0)
+        self.assertEqual([s["source"] for s in report["shots"]], ["flow_raw.mp4", "muse_raw.mp4"])
+        clip(self.work / "S01" / "muse_raw.mp4", "640x360", None, 2)
+        self.assertEqual(self.build({"shot_id": "S01"})[0], 1)          # two candidates: stop, do not pick one
+        self.assertEqual(self.build({"shot_id": "S01", "source": "muse"})[1]["shots"][0]["source"], "muse_raw.mp4")
+        self.assertEqual(self.build({"shot_id": "S02", "source": "flow"})[0], 1)
+
+    def test_trim_keeps_the_asked_stretch_of_picture_and_sound(self):
+        clip(self.work / "S01" / "muse_raw.mp4", "640x360",
+             "aevalsrc='sin(2*PI*if(lt(t\\,3)\\,220\\,1760)*t)*0.3':d=6", 6)
+        code, report, film = self.build({"shot_id": "S01", "trim_start_s": 3.5, "trim_s": 2})
+        self.assertEqual(code, 0)
+        self.assertAlmostEqual(report["seconds"], 2.0, delta=0.1)
+        self.assertGreater(level(film, 0.2, 1.5, 1760), level(film, 0.2, 1.5, 220) + 20)
+        for bad in ({"trim_start_s": 6}, {"trim_start_s": -1}, {"trim_s": 0}, {"trim_s": "2"}, {"trim_s": True}):
+            self.assertEqual(self.build({"shot_id": "S01", **bad})[0], 1, bad)
+
+    def test_loudness_follows_the_kept_stretch_not_the_whole_file(self):
+        clip(self.work / "S01" / "muse_raw.mp4", "320x180", "aevalsrc='sin(2*PI*220*t)*if(lt(t\\,4)\\,0.01\\,0.5)':d=8", 8)
+        code, report, _ = self.build({"shot_id": "S01", "trim_s": 3, "dialogue": "小聲的那一段"})
+        self.assertEqual(code, 0)
+        self.assertAlmostEqual(report["shots"][0]["out_lufs"], -16.0, delta=1.0)
+        self.tone("S01", 2)
+        code, report, film = self.build({"shot_id": "S01", "trim_s": 3, "voice_wav": "voice.wav", "clip_sound_db": -6})
+        self.assertEqual(code, 0)
+        self.assertGreater(level(film, 2.2, 0.7, 220), -40)            # the quiet stretch is lifted to its place as a bed
+
+    def test_room_tone_does_not_jump_where_one_clip_continues_another(self):
+        hum = "aevalsrc='0.004*sin(2*PI*220*t)+{}*sin(2*PI*880*t)':d=3"
+        clip(self.work / "S01" / "muse_raw.mp4", "320x180", hum.format("0.3*lt(t\\,2)"), 3)       # talks, then only the room
+        clip(self.work / "S02" / "muse_raw.mp4", "320x180", hum.format("0"), 3)
+        chain = [{"shot_id": "S01", "dialogue": "講話"}, {"shot_id": "S02", "continue_from": "S01"}]
+        code, report, film = self.build(*chain)
+        self.assertEqual(code, 0)
+        self.assertEqual(report["shots"][0]["gain_db"], report["shots"][1]["gain_db"])
+        self.assertAlmostEqual(level(film, 2.2, 0.6, 220), level(film, 3.2, 0.6, 220), delta=1.5)
+        self.assertEqual(report["warnings"], [])
+        self.tone("S02", 2.5, 1760)
+        code, report, film = self.build(chain[0], {**chain[1], "voice_wav": "voice.wav", "clip_sound_db": -14})
+        self.assertEqual(report["shots"][1]["clip_sound_gain_db"], report["shots"][0]["gain_db"])
+        self.assertAlmostEqual(level(film, 2.2, 0.35, 220), level(film, 5.6, 0.35, 220), delta=1.5)     # measured after the voice
+        self.assertEqual(report["warnings"], [])
+        code, report, _ = self.build({"shot_id": "S01", "dialogue": "講話", "target_lufs": -20}, chain[1])
+        self.assertEqual(report["warnings"], [])                          # an asked-for level is not a mistake
+        self.assertEqual(report["shots"][0]["gain_db"], report["shots"][1]["gain_db"])
+        code, report, _ = self.build(chain[0], {**chain[1], "target_lufs": -24})
+        self.assertTrue(any("接點的環境音會跳" in w for w in report["warnings"]))
+        code, report, _ = self.build(chain[0], {"shot_id": "S02"})                              # not joined: the usual level
+        self.assertEqual(report["shots"][1]["target_lufs"], -24.0)
+        self.assertEqual(report["warnings"], [])
+
+    def test_one_room_gain_for_every_kind_of_run(self):
+        for sid in ("S01", "S02", "S03"):
+            clip(self.work / sid / "muse_raw.mp4", "160x90", "aevalsrc='0.01*sin(2*PI*220*t)':d=2", 2)
+            self.tone(sid, 1.5, 1760)
+        said = {"voice_wav": "voice.wav", "clip_sound_db": -14}
+        for kinds in (("said", ""), ("", "said"), ("said", "said", ""), ("", "", "said")):
+            shots = [{"shot_id": f"S0{i}", **(said if k else {}), **({"continue_from": f"S0{i - 1}"} if i > 1 else {})}
+                     for i, k in enumerate(kinds, 1)]
+            code, report, _ = self.build(*shots)
+            self.assertEqual(code, 0)
+            gains = {s.get("clip_sound_gain_db", s["gain_db"]) for s in report["shots"]}
+            self.assertEqual(len(gains), 1, (kinds, gains))
+            self.assertEqual(report["warnings"], [], kinds)
+
+    def test_joint_warning_names_the_field_that_helps(self):
+        for sid in ("S01", "S02", "S03"):
+            clip(self.work / sid / "muse_raw.mp4", "160x90", "aevalsrc='0.01*sin(2*PI*220*t)':d=2", 2)
+        self.tone("S02", 1.5, 1760)
+        first = {"shot_id": "S01", "target_lufs": -40}
+        nxt = {"shot_id": "S02", "continue_from": "S01"}
+        found = self.build(first, {**nxt, "voice_wav": "voice.wav", "clip_sound_db": -14})[1]["warnings"]
+        self.assertTrue(any("的 clip_sound_db 改成 -" in w and "target_lufs" not in w for w in found), found)
+        found = self.build(first, {**nxt, "target_lufs": -24})[1]["warnings"]
+        self.assertTrue(any("target_lufs" in w for w in found), found)
+        far = {"shot_id": "S03", "continue_from": "S01", "target_lufs": -24}
+        self.assertFalse(any("接點" in w for w in self.build(first, {"shot_id": "S02"}, far)[1]["warnings"]))      # S02 sits between them
+
+    def test_a_loud_clip_under_the_narrator(self):
+        def room(sid, loud):
+            clip(self.work / sid / "muse_raw.mp4", "160x90", f"aevalsrc='{loud}*sin(2*PI*220*t)':d=2", 2)
+        for sid, loud in (("S01", 0.01), ("S02", 0.1)):
+            room(sid, loud)
+        self.tone("S02", 1.5, 1760)
+        said = {"shot_id": "S02", "continue_from": "S01", "voice_wav": "voice.wav", "clip_sound_db": -14}
+        # Nobody talks on screen: the whole run follows the loud clip down, and the film says which one did it.
+        found = self.build({"shot_id": "S01"}, said)[1]["warnings"]
+        self.assertTrue(any("S01：環境音只剩" in w and "跟著 S02" in w for w in found), found)
+        # The first shot talks: matching the joint would drown the narrator, so that is not what gets advised.
+        clip(self.work / "S01" / "muse_raw.mp4", "160x90", "aevalsrc='0.01*sin(2*PI*220*t)+0.15*sin(2*PI*880*t)':d=2", 2)
+        found = self.build({"shot_id": "S01", "dialogue": "講話"}, said)[1]["warnings"]
+        self.assertTrue(any("會蓋過旁白" in w for w in found), found)
+        found = self.build({"shot_id": "S01", "dialogue": "講話"}, {**said, "clip_sound_db": None})[1]["warnings"]
+        self.assertTrue(any("只有一邊留原聲" in w for w in found), found)
+        found = self.build({"shot_id": "S01", "dialogue": "講話"}, {"shot_id": "S02", "continue_from": "S01", "audio_mode": "silent"})[1]["warnings"]
+        self.assertEqual(found, [])                                      # silence that was asked for
+
+    def test_caption_is_drawn_but_does_not_count_as_speech(self):
+        clip(self.work / "S01" / "muse_raw.mp4", "320x180", "anoisesrc=d=2:c=pink:a=0.2", 2)
+        code, report, _ = self.build({"shot_id": "S01", "caption": "只有字幕"})
+        self.assertEqual(code, 0)
+        self.assertEqual(report["shots"][0]["target_lufs"], -24.0)
+        self.assertIn("只有字幕", (self.tmp / "cut" / "m.srt").read_text(encoding="utf-8"))
+        self.assertEqual(self.build({"shot_id": "S01", "caption": "一", "dialogue": "二"})[0], 1)
+
+    def test_a_new_cut_keeps_the_last_one(self):
+        clip(self.work / "S01" / "muse_raw.mp4", "320x180", None, 2)
+        _, _, film = self.build({"shot_id": "S01"})
+        first = film.read_bytes()
+        self.build({"shot_id": "S01", "trim_s": 1})
+        kept = list((self.tmp / "cut").glob("prev-*/m_1080p.mp4"))
+        self.assertEqual([p.read_bytes() for p in kept], [first])
+        self.assertTrue((kept[0].parent / "review_1fps.jpg").is_file())
+        spec = self.tmp / "s.json"
+        code = assemble_flow.main([str(spec), "--work-dir", str(self.work), "--out-dir", str(self.tmp / "cut"), "--no-subs", "--title", "other"])
+        self.assertEqual(code, 0)
+        self.assertFalse((self.tmp / "cut" / "m_1080p.mp4").exists())     # moved aside with its own report and sheet
+        self.assertEqual(len(list((self.tmp / "cut").glob("prev-*/assemble_report.json"))), 2)
+
+    def test_review_sheet_has_no_empty_row(self):
+        clip(self.work / "S01" / "muse_raw.mp4", "320x180", None, 5)
+        self.build({"shot_id": "S01", "trim_s": 4.2})
+        self.assertEqual(dims(self.tmp / "cut" / "review_1fps.jpg"), (4 * 384, 216))
+
+    def test_shortfalls_are_reported(self):
+        clip(self.work / "S01" / "muse_raw.mp4", "320x180", None, 3)
+        code, report, _ = self.build({"shot_id": "S01", "trim_s": 8, "dialogue": "有台詞"})
+        self.assertEqual(code, 0)
+        self.assertTrue(any("只剩 3.00 秒" in w for w in report["warnings"]))
+        self.assertTrue(any("原檔沒有聲音" in w for w in report["warnings"]))
+        self.tone("S01", 2.5)
+        code, report, _ = self.build({"shot_id": "S01", "trim_s": 1, "voice_wav": "voice.wav"})
+        self.assertTrue(any("多用了 1.5 秒原檔" in w for w in report["warnings"]))
+
+    @unittest.skipUnless(FONT, "no CJK font found")
+    def test_percent_and_backslash_in_a_line(self):
+        clip(self.work / "S01" / "muse_raw.mp4", "320x180", "sine=f=220:d=1", 1)
+        spec = self.tmp / "s.json"
+        spec.write_text("\ufeff" + json.dumps({"project": "m", "shots": [{"shot_id": "S01", "dialogue": "進步 20% \\n\n\n第二行"}]}), encoding="utf-8")
+        out = self.tmp / "cut"
+        self.assertEqual(assemble_flow.main([str(spec), "--work-dir", str(self.work), "--out-dir", str(out)]), 0)
+        self.assertIn("進步 20% \\n\n第二行\n", (out / "m.srt").read_text(encoding="utf-8"))
+
+    def test_voice_replaces_the_clip_sound_unless_a_bed_is_asked_for(self):
+        clip(self.work / "S01" / "muse_raw.mp4", "640x360", "sine=f=220:d=4", 4)
+        self.tone("S01", 3)
+        base = {"shot_id": "S01", "voice_wav": "voice.wav"}
+        code, report, film = self.build(base)
+        self.assertEqual(code, 0)
+        self.assertAlmostEqual(report["dialogue_lufs"], -16.0, delta=1.0)
+        alone = level(film, 0.5, 2, 880) - level(film, 0.5, 2, 220)
+        code, report, film = self.build({**base, "clip_sound_db": -14})
+        self.assertEqual(code, 0)
+        self.assertAlmostEqual(report["seconds"], 4.0, delta=0.1)       # the picture is not cut to the voice
+        mixed = level(film, 0.5, 2, 880) - level(film, 0.5, 2, 220)
+        self.assertGreater(alone, mixed + 10)                           # the band filter itself leaks at about -26 dB
+        self.assertGreater(mixed, 6)                                    # the voice still leads
+
+    def test_long_voice_uses_more_clip_first_then_holds_the_last_frame(self):
+        clip(self.work / "S01" / "muse_raw.mp4", "640x360", None, 4)
+        self.tone("S01", 3.5)
+        code, report, _ = self.build({"shot_id": "S01", "trim_s": 2, "voice_wav": "voice.wav"})
+        self.assertEqual(code, 0)
+        self.assertAlmostEqual(report["seconds"], 3.5, delta=0.1)
+        self.assertNotIn("frozen_tail_s", report["shots"][0])
+        self.tone("S01", 6)
+        code, report, film = self.build({"shot_id": "S01", "voice_wav": "voice.wav"})
+        self.assertEqual(code, 0)
+        self.assertAlmostEqual(report["shots"][0]["frozen_tail_s"], 2.0, delta=0.1)
+        self.assertTrue(any("最後一格停了" in w for w in report["warnings"]))
+        v_len, a_len = assemble_flow.stream_seconds(film)
+        self.assertAlmostEqual(v_len, 6.0, delta=0.1)
+        self.assertAlmostEqual(a_len, 6.0, delta=0.1)
+
+    def test_sound_does_not_slip_a_little_more_at_every_joint(self):
+        # Real case: each joint added a few ms, so sound pulled out of the film ran 0.1 s late by the fourth shot.
+        shots = []
+        for i in range(1, 9):
+            sid = f"S{i:02d}"
+            clip(self.work / sid / "muse_raw.mp4", "320x180", "sine=f=220:d=2", 2)
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=880:d=0.2", "-af", "apad=whole_dur=1",
+                            str(self.work / sid / "voice.wav")], check=True)
+            shots.append({"shot_id": sid, "voice_wav": "voice.wav", "trim_s": 1.53})        # not a whole number of frames
+        code, report, film = self.build(*shots)
+        self.assertEqual(code, 0)
+        self.assertAlmostEqual(report["shots"][0]["seconds"], 37 / 24, places=3)
+        wav = self.tmp / "film.wav"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(film), "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le",
+                        str(wav)], check=True)
+        pcm = array.array("h", wav.read_bytes())
+        loud = [i / 8000 for i in range(1, len(pcm)) if abs(pcm[i]) > 1500 and max(map(abs, pcm[max(0, i - 800):i])) <= 1500]
+        self.assertEqual(len(loud), 8)
+        late = [t - i * 37 / 24 for i, t in enumerate(loud)]
+        self.assertLess(max(late) - min(late), 0.01, late)
+
+    def test_missing_or_silent_voice_stops(self):
+        clip(self.work / "S01" / "muse_raw.mp4", "640x360", None, 2)
+        shot = {"shot_id": "S01", "voice_wav": "voice.wav"}
+        self.assertEqual(self.build(shot)[0], 1)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=d=2",
+                        str(self.work / "S01" / "voice.wav")], check=True)
+        self.assertEqual(self.build(shot)[0], 1)
+        self.assertEqual(self.build({"shot_id": "S01", "voice_wav": "../S01/voice.wav"})[0], 1)
+
+    def test_silent_shot_and_square_film(self):
+        clip(self.work / "S01" / "muse_raw.mp4", "480x480", "sine=f=220:d=2", 2)
+        code, report, film = self.build({"shot_id": "S01", "audio_mode": "silent"}, aspect="1:1")
+        self.assertEqual(code, 0)
+        self.assertEqual(dims(film), (1080, 1080))
+        self.assertIsNone(report["final_lufs"])
+        self.assertEqual(report["warnings"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
 AGENT_LAZYPACK_GOOGLE_FLOW_VIDEO_TESTS_TEST_ASSEMBLE_FLOW_PY_0CF1C8460B
@@ -3434,8 +4049,91 @@ class _FakeChrome(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body.encode())
 
+    def do_PUT(self):
+        self.server.opened.append(self.path)
+        self.send_response(200)
+        self.end_headers()
+
     def log_message(self, *args):
         pass
+
+
+class PartialMachineTests(unittest.TestCase):
+    def check(self, **states):
+        funcs = {a: (lambda want, s=s: (s, a, [])) for a, s in states.items()}
+        with mock.patch.object(flow_setup, "prereqs", return_value=({}, True)), mock.patch.object(flow_setup, "STATE_FUNCS", funcs), \
+                mock.patch.object(flow_setup, "probe_port", return_value=None):
+            return flow_setup.main(["check", "--skip-upstream"])
+
+    def test_agents_that_are_not_installed_do_not_block(self):
+        self.assertEqual(self.check(codex="cli-missing", claude="ready", antigravity="ready"), 0)
+        self.assertEqual(self.check(codex="cli-missing", claude="missing", antigravity="ready"), 1)
+        self.assertEqual(self.check(codex="cli-missing", claude="cli-missing", antigravity="missing"), 1)
+
+    def test_a_machine_without_antigravity(self):
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home, True)
+        env = {k: v for k, v in os.environ.items() if k != "GEMINI_CONFIG"}
+        real = Path.is_dir
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(flow_setup.Path, "home", return_value=home), \
+                mock.patch.object(flow_setup.shutil, "which", return_value=None), \
+                mock.patch.object(flow_setup.Path, "is_dir", lambda p: False if str(p) == "/Applications" else real(p)):
+            self.assertEqual(flow_setup.antigravity_state("port")[0], "cli-missing")
+            (home / "Applications" / "Antigravity.app").mkdir(parents=True)
+            self.assertEqual(flow_setup.antigravity_state("port")[0], "missing")
+
+    def test_commands_run_by_their_full_path(self):
+        with mock.patch.object(flow_setup.shutil, "which", return_value="C:/npm/codex.cmd"), \
+                mock.patch.object(flow_setup.subprocess, "run") as ran:
+            flow_setup.run(["codex", "mcp", "list"])
+        self.assertEqual(ran.call_args.args[0], ["C:/npm/codex.cmd", "mcp", "list"])
+
+    def test_npx_goes_through_cmd_on_windows(self):
+        with mock.patch.object(flow_setup.os, "name", "nt"):
+            self.assertEqual(flow_setup.npx_command(), ["cmd", "/c", "npx"])
+        with mock.patch.object(flow_setup.os, "name", "posix"):
+            self.assertEqual(flow_setup.npx_command(), ["npx"])
+
+
+class SkipUpstreamTests(unittest.TestCase):
+    def test_check_can_ignore_the_reference_copy(self):
+        missing = {"state": "missing", "commit": None, "path": "x"}
+        ready = {a: (lambda want: ("ready", a, [])) for a in flow_setup.AGENTS}
+        with mock.patch.object(flow_setup, "prereqs", return_value=({}, True)), mock.patch.object(flow_setup, "STATE_FUNCS", ready), \
+                mock.patch.object(flow_setup, "probe_port", return_value=None), \
+                mock.patch.object(flow_setup, "upstream_state", return_value=missing):
+            self.assertEqual(flow_setup.main(["check"]), 1)
+            self.assertEqual(flow_setup.main(["check", "--skip-upstream"]), 0)
+
+
+class SecondSiteTests(unittest.TestCase):
+    """muse-video shares the window: its tab is opened in the running Chrome, and Google's login says nothing about it."""
+
+    def setUp(self):
+        self.server = HTTPServer(("127.0.0.1", 0), _FakeChrome)
+        self.server.opened = []
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        patch = mock.patch.dict(os.environ, {"GOOGLE_FLOW_CHROME_PORT": str(self.server.server_port)})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_opens_a_tab_only_when_that_site_has_none(self):
+        self.assertTrue(flow_setup.open_tab("https://flow.google.com/project/x"))
+        self.assertEqual(self.server.opened, [])
+        self.assertTrue(flow_setup.open_tab("https://muse.ai/"))
+        self.assertEqual(self.server.opened, ["/json/new?https://muse.ai/"])
+
+    def test_google_sign_in_tab_does_not_block_another_site(self):
+        sign_in = [{"url": "https://accounts.google.com/v3/signin/identifier?continue=x"}]
+        with mock.patch.object(flow_setup, "start_flow_chrome", return_value="running"), \
+                mock.patch.object(flow_setup, "list_targets", return_value=sign_in):
+            self.assertEqual(flow_setup.main(["chrome", "--url", "https://muse.ai/"]), 0)
+            self.assertEqual(flow_setup.main(["chrome"]), 3)
+            self.assertEqual(self.server.opened, ["/json/new?https://muse.ai/"])     # the sign-in tab is the Flow tab
+            self.assertEqual(flow_setup.main(["chrome", "--url", "https://muse.ai/", "--dry-run"]), 0)
+            self.assertEqual(len(self.server.opened), 1)
 
 
 class ChromeProbeTests(unittest.TestCase):
@@ -3681,6 +4379,20 @@ class PlanTests(unittest.TestCase):
         self.assertIn("errors=0 warnings=0", out)
 
 
+class MixedFilmTests(unittest.TestCase):
+    def test_muse_shots_and_outside_narration(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        spec = {"shots": [{"shot_id": "S01", "source": "muse", "duration_s": 12, "prompt": "x"},
+                          {"shot_id": "S02", "video_mode": "frames", "first_frame": "a.png", "dialogue": "旁白在後製配", "voice_wav": "voice.wav",
+                           "prompt": "nobody speaks, no spoken dialogue"}]}
+        (tmp / "s.json").write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+        code, out, _ = call("plan", str(tmp / "s.json"))
+        self.assertEqual(code, 0, out)
+        self.assertIn("S01｜Muse 鏡", out)
+        self.assertIn("後製旁白", out)
+
+
 class GateTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -3727,6 +4439,19 @@ class GateTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
 
 
+    @unittest.skipUnless(flow_stage.validator_path().is_file(), "shared validator not installed")
+    def test_each_route_needs_its_own_row(self):
+        self.evaluation("| paid-google-flow | Google Flow via browser | selected | teacher clip needs Flow voices |"
+                        " approve each shot's points, sequential, x 1 |")
+        code, out, _ = call("gate", "--route", "paid-muse-video", "--start", str(self.tmp))
+        self.assertEqual(code, 6)
+        self.assertIn("| paid-muse-video |", out)
+        self.evaluation("| paid-muse-video | Muse via browser | selected | the desk shots need Muse sound |"
+                        " approve each shot first, one at a time |")
+        self.assertEqual(call("gate", "--route", "paid-muse-video", "--start", str(self.tmp))[0], 0)
+        self.assertEqual(call("gate", "--start", str(self.tmp))[0], 6)
+
+
 class StageTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -3748,6 +4473,21 @@ class StageTests(unittest.TestCase):
         self.assertTrue(staged.is_file())
         self.assertEqual(call("clean")[0], 0)
         self.assertFalse(flow_stage.STAGE_DIR.exists())
+
+    def test_stage_never_swaps_one_file_for_another_silently(self):
+        for who in ("lin", "bo"):
+            (self.tmp / who).mkdir()
+            (self.tmp / who / "sheet.png").write_bytes(who.encode())
+        lin, bo = (str(self.tmp / who / "sheet.png") for who in ("lin", "bo"))
+        self.assertEqual(call("stage", lin)[0], 0)
+        self.assertEqual(call("stage", lin)[0], 0)              # the same file again is fine
+        self.assertEqual(call("stage", bo)[0], 1)
+        self.assertEqual((flow_stage.STAGE_DIR / "sheet.png").read_bytes(), b"lin")
+        self.assertEqual(call("stage", bo, "--name", "bo")[0], 0)
+        self.assertEqual(call("stage", bo, "--replace")[0], 0)
+        voice = self.tmp / "v.wav"
+        voice.write_bytes(b"x")
+        self.assertEqual(call("stage", str(voice))[0], 0)       # Muse takes voice samples too
 
     def test_stage_rejects_paths_and_non_images(self):
         img = self.tmp / "first.png"
@@ -3788,6 +4528,9 @@ class CollectTests(unittest.TestCase):
         out = self.tmp / "S02" / "flow_raw.mp4"
         self.assertEqual(call("collect", "--file", str(silent), "--out", str(out), "--expect-audio")[0], 1)
         self.assertEqual(call("collect", "--file", str(silent), "--out", str(out), "--expect-seconds", "8")[0], 1)
+        for wrong in ("1:1", "9:16", "4:3"):
+            self.assertEqual(call("collect", "--file", str(silent), "--out", str(out), "--expect-aspect", wrong)[0], 1, wrong)
+        self.assertTrue(silent.exists())
         Path(str(silent) + ".crdownload").write_bytes(b"x")
         self.assertEqual(call("collect", "--file", str(silent), "--out", str(out))[0], 1)
         self.assertTrue(silent.exists())

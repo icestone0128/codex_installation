@@ -393,6 +393,9 @@ SECTIONS = {
     "68-Google-Flow-Video-Skill-安裝.md": [
         "video-tool-evaluation", "google-flow-video",
     ],
+    "69-Muse-Video-Skill-安裝.md": [
+        "video-tool-evaluation", "google-flow-video", "muse-video",
+    ],
 }
 
 SINGLE_BLOCKS = {
