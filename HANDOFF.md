@@ -8,7 +8,7 @@
 - **12-21 週一 mathruffian（Claude 排程，Mac mini）**：53 個上游沒變；`mathruffian-dot/math-classroom-kit` 回 404，本機副本與 straight-a 的雲端共用副本停在 `0323847`、照舊可查，兩份可能是僅存的，不要刪（watch 檔、`knowledge/REPOS.md` 已註記）。深度核對 8 個單位、改了 11 個技能（數學教材查詢、上游排程、SOIL 簡報四個、圖像簡報兩個、影片三個），每組經四輪全新審查與一次全新驗收；細節在 `knowledge/upstream-sources.md`〈2026-12-21〉。
 - **12-21～22 互動（Claude，Mac mini，Arry 在場）**：12-21 排程剩下、不需要 Windows 或 PowerPoint 的問題與驗收另外找到的三個小問題都修完（細節在 `knowledge/upstream-sources.md`〈2026-12-21 上午〉〈2026-12-21 下午〉；`work_note_organization` 的 `font_check.py`、`rerender_build.py` 修正只在那個專案本機 commit）。deid 0.8.5（名冊）→ 0.8.6（表頭不在第一列）→ 0.8.7（表格讀取改進），每版都重嵌 LazyPack 49、重裝 `~/.deid`；第 9 項限制（以前整份拒絕的表現在輸出時，兩版都認不出的內容會跟著出現）減少但無法根除，剩下的在 deid_program `HANDOFF.md` 與 `100_Todo/backlog.md`〈表格讀取〉。
 - **12-23 週三外部教材（Claude 排程，Mac mini）**：上游把舊的剪輯技能換成一套新的，另加字幕技能；只取想法、程式自己寫。`code-animation-video` 0.11.0 的 `check_render.py` 會擋下畫面或聲音提早停、缺畫格、閃白閃黑、整支沒聲音，兩個影片技能交片前都要過；`video-processing-automation` 1.3.7 修正配樂剪掉片尾、剪段字幕漂移、斷句早切一個字，字幕驗證會比對文字；`video-creation-automation` 新增多支生活片段路線、真人片人名確認關卡；`agent-weekly-review` 0.4.0 會列出沒照週期跑的排程（這台 16 個都正常）。同日上午 Arry 指示「請修復完所有問題」後補完：疊層字卡改用 `frame_check.py` 直接量截出來的畫面（關卡），`record_html.py --png` 截對時的透明圖；`audio-to-md` 逐字稿會標出可能是聽寫編的句子；字幕時間對 8 集真實聲音量過，現行排法最準、不改。細節在 `knowledge/upstream-sources.md`〈2026-12-23〉。上游預告 12-24 後再出正式版，下週多半又有大改。
-- **12-23 中午（Claude，Mac mini，Arry 在場）**：新增全域技能 `muse-video` 0.1.0（用 Muse 的 Muse Video 2 拍短片，LazyPack Item 69），共用 `google-flow-video`（升 0.3.0）的專用視窗、收檔與組片；上游 `shanshiba-workflow-muse` 已排進週一核對。離線流程驗收通過，**還沒登入 Muse、沒有實際生過一鏡**。同日也修好公開專案 `video2shortkit` 的掉格。
+- **12-23 中午（Claude，Mac mini，Arry 在場）**：新增全域技能 `muse-video`（0.2.0）（用 Muse 的 Muse Video 2 拍短片，LazyPack Item 69），共用 `google-flow-video`（升 0.3.1）的專用視窗、收檔與組片；上游 `shanshiba-workflow-muse` 已排進週一核對。離線流程驗收通過，傍晚 Arry 登入後實拍一鏡成功（中文念對，用掉每週用量約 4 個百分點）。登入的是 Arry 平常用的 Muse，拍片一律開副聊天室。同日也修好公開專案 `video2shortkit` 的掉格。
 - **Repo 與 LazyPack**：main，GitHub Public（12-13 起；12-13 改寫全部歷史，那之前文件裡的 SHA 都是舊的）。LazyPack 69 份序號文件，內嵌 `0 to change`、版本寫死 0、knowledge 內嵌 12 個一致、懶人包鏡像一致。全域技能 103 個（含必裝 `pdf`、`playwright`），Obsidian〈全域 Skills 同步〉技能表 100 列已對齊。
 - **Claude 模型**：12-23 起 Opus 5.5 全部換成 Opus 5.6，思考強度不變（互動 high、`claude -p` 與排程 xhigh；Arry 指示）。已改 core-rules〈跨環境與腳本執行一致性規範〉第 4 點、Mac mini 的 `~/.claude/settings.json`、5 個排程、`math-practice-kit` 0.7.6，以及 7 個專案 repo 的程式、測試與說明；MacBook Air 還沒改，見 Next action。CLI 2.1.352 用 5.6 時 stderr 會多一行 `unrecognized_model`，不影響結果。
 - **排程**（都在 Claude，每個排程自己設 Opus 5.6、effort xhigh，不吃互動預設）：週一 mathruffian、週三外部教材、週五 Engineering Methods、週六技能自我檢查、週日每週更新接 vendor／extra 上游核對，五個都在清晨 4:00～4:11 之間開始（12-23 查 App 實際設定）。每次都深度核對、有變更就 commit 並推送；提案、未實跑與低度問題當輪做完，只有 `upstream-refresh/references/auto-execute.md` 第 4 節的留給 Arry。
@@ -25,7 +25,7 @@
 
 ## Next action
 
-- **`muse-video` 第一次試片（等 Arry 登入 Muse）**：在製片專用 Chrome 視窗登入（`flow_setup.py chrome --url https://muse.ai/`），之後 Agent 先送 `muse_stage.py ask-tools` 問規格，再經同意生一鏡中文開口的試片。要確認：按鈕名稱、長度與比例有沒有欄位、素材編號、中文念得如何、環境音門檻（−8、−35 LUFS、10 LU 是估計值）。結果寫回 `references/muse-ui.md`、`prompting.md` 與 Item 69〈驗證〉。
+- **`muse-video` 還沒試過的功能**：接續前一支、多張參考圖（角色設定圖）、聲音樣本、直式、長句與多人對白、用影片編號修改；環境音門檻（−8、−35 LUFS、10 LU）也要用真素材校。等 Arry 有真的片要做時，第一次用到就先做一鏡，結果寫回 `references/prompting.md`。每一鏡都要先問。
 - **12-23 外部教材留給 Arry 的**：① OpenUsage 裡 Claude 的用量從 12-22 21:21 起沒更新（Codex 正常），請打開 App 看是不是要重新登入。② AntiGravity App 的手機遠端設定目前是開的；不是你要的就到 Settings → System → Environments 關掉。
 - **12-23 外部教材已自動決定**（要改請說，下一輪不重問）：
   - 成片量測：畫面和聲音差超過 0.5 秒、缺畫格 0.5 秒以上、不到 0.09 秒的全黑全白都擋；轉場旁的閃白、來源本來就缺的只警告（另一個選項：一律擋）。`explainer_build.py` 沒寫 `reads` 只警告（另一個選項：擋下，舊專案會不能重跑）。

@@ -1,6 +1,6 @@
 # 68-Google Flow Video Skill 安裝
 
-> 2026-12-07 建立。同日晚上 0.2.0：作者帳號實拍兩鏡（素材模式講話鏡＋影格模式特寫，Omni 1.2 Flash、720p、4 秒，各 12 點），依實測改寫 `references/flow-ui.md`（設定面板位置、點數規則、確認框不一定出現、@ 標記只是文字、素材切換會被帶走、下載選單與檔名規則），組裝改成以講話鏡為響度基準。2026-12-08 0.2.1：登入說明補上原理（登入資料加密存在專用設定檔，macOS 的金鑰在鑰匙圈「Chrome Safe Storage」）與做法（第一次登入時讓 Chrome 儲存密碼，過期時點一下帳號；Agent 不讀鑰匙圈、不代填密碼）。2026-12-23 0.3.0：三支腳本和 [[69-Muse-Video-Skill-安裝]] 共用；`assemble_flow.py` 可混用 Flow 與 Muse 的鏡頭，新增選填欄位 `trim_start_s`、`trim_s`、`voice_wav`、`clip_sound_db`、`audio_mode: silent` 與 1:1 輸出；`flow_stage.py collect` 新增 `--expect-aspect`、`gate` 新增 `--route`。既有分鏡檔不用改。
+> 2026-12-07 建立。同日晚上 0.2.0：作者帳號實拍兩鏡（素材模式講話鏡＋影格模式特寫，Omni 1.2 Flash、720p、4 秒，各 12 點），依實測改寫 `references/flow-ui.md`（設定面板位置、點數規則、確認框不一定出現、@ 標記只是文字、素材切換會被帶走、下載選單與檔名規則），組裝改成以講話鏡為響度基準。2026-12-08 0.2.1：登入說明補上原理（登入資料加密存在專用設定檔，macOS 的金鑰在鑰匙圈「Chrome Safe Storage」）與做法（第一次登入時讓 Chrome 儲存密碼，過期時點一下帳號；Agent 不讀鑰匙圈、不代填密碼）。2026-12-23 0.3.0：三支腳本和 [[69-Muse-Video-Skill-安裝]] 共用；`assemble_flow.py` 可混用 Flow 與 Muse 的鏡頭，新增選填欄位 `trim_start_s`、`trim_s`、`voice_wav`、`clip_sound_db`、`audio_mode: silent` 與 1:1 輸出；`flow_stage.py collect` 新增 `--expect-aspect`、`gate` 新增 `--route`。既有分鏡檔不用改。0.3.1：專用視窗的檔案存到自己的 `downloads` 資料夾（macOS 會擋 Agent 讀 `~/Downloads`），已經開著的視窗要 `chrome --stop` 後重開。
 >
 > 把一套公開的「純雲端 Google Flow 製片」流程接進 Codex、Claude、AntiGravity：定妝照、首幀、影片與角色聲音都在 Google Flow（`flow.google.com`）生成，Agent 經官方 chrome-devtools MCP 操作一個 Flow 專用的 Chrome 視窗，一鏡一鏡送出與下載，最後在本機用 ffmpeg 組成 16:9 或 9:16 的成片。不需要顯卡、不下載模型。
 
@@ -1042,7 +1042,7 @@ name: google-flow-video
 description: "觸發：用 Google Flow 做片、flow.google.com、Omni Flash 或 Veo 生片、Flow 生圖配音後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Google Flow 生成定妝照、首幀、影片與角色聲音，再用 ffmpeg 組成 16:9 或 9:16 短片"
-  version: "0.3.0"
+  version: "0.3.1"
   last-updated: "2026-12-23"
 ---
 
@@ -1146,7 +1146,7 @@ python3 "$S/flow_setup.py" chrome --stop          # 做完關掉專用視窗（�
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 都用同一支 `flow_setup.py`、`flow_stage.py`、`assemble_flow.py`，同一份 `shots.json` 與 `TOOL_EVALUATION.md`；瀏覽器操作一律是 Flow 專用的 Chrome 視窗（`flow_setup.py chrome` 開），經 chrome-devtools MCP（`list_pages`、`new_page`、`take_snapshot`、`click`、`fill`、`upload_file`、`press_key`、`list_network_requests`）。
-- Codex adapter：MCP 名稱沿用既有的 `chrome_devtools` 或新註冊的 `chrome-devtools`（`install --fix-connect` 把連線改好）。Codex 另有自己的瀏覽器工具，呼叫時要指名這個 MCP，否則它可能去用別的瀏覽器（2026-12-07 實測）。sandbox 要能連 `127.0.0.1:9334`、寫片資料夾、`~/Downloads`（`collect` 會把檔案搬走）與系統暫存資料夾。等生成時隔 30–45 秒看一次畫面，不寫忙等迴圈。
+- Codex adapter：MCP 名稱沿用既有的 `chrome_devtools` 或新註冊的 `chrome-devtools`（`install --fix-connect` 把連線改好）。Codex 另有自己的瀏覽器工具，呼叫時要指名這個 MCP，否則它可能去用別的瀏覽器（2026-12-07 實測）。sandbox 要能連 `127.0.0.1:9334`、寫片資料夾、專用視窗的下載資料夾（`chrome` 印的 `downloads=`；`collect` 會把檔案搬走）與系統暫存資料夾。等生成時隔 30–45 秒看一次畫面，不寫忙等迴圈。
 - Claude adapter：用 chrome-devtools MCP（`claude mcp add --scope user`，由 `install` 處理）。chrome-devtools MCP 不能用時才改用 Claude in Chrome：它操作的是使用者平常的 Chrome，違背專用視窗的用意，所以要先講清楚並得到使用者同意，只動 Flow 分頁；上傳用它的檔案上傳工具。等待：隔 30–45 秒再 `take_snapshot`，中間不在前景跑 `sleep`（Claude Code 會擋），要等更久用背景指令或 Monitor。
 - AntiGravity adapter：MCP 寫在 `{{GEMINI_CONFIG}}/mcp_config.json`（`install` 處理），改完到 Settings 的 Customizations，在已安裝的 MCP 清單按 Refresh。無人值守的 `agy -p` 不能回答 MCP 權限詢問，Flow 操作只在互動模式做。互動模式的自動執行設定是 EAGER 時，chrome-devtools 的呼叫不會跳允許，直接執行（2026-12-12 實測）。AntiGravity 的終端機會設 `HTTP_PROXY`；`flow_setup.py` 0.2.2 起連本機偵錯埠不走代理，自己用 `curl` 檢查時要加 `--noproxy '*'`。
 - Fallback：Agent 沒有可用的瀏覽器工具時，使用者照 `flow_stage.py plan` 印的逐鏡設定自己在 Flow 操作、下載，Agent 只負責 `collect`、組裝與自審。
@@ -1250,7 +1250,7 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/flow-ui.md" <<'AGENT_LA
 
 - 影片頁「下載媒體」選單（實測）：「270p GIF 動畫」「720p 原始大小」「1080p 已提升畫質」「4K 已提升畫質」（4K 停用、旁邊有「升級」）。
 - 選「1080p 已提升畫質」會先升畫質再自動下載（實測不到 1 分鐘、沒有標示扣點），提示寫「請勿同時進行多項畫質提升」：一次一支。
-- 檔名規則：`<Flow 自動取的英文標題，空白改底線>_<影片 ID 前 8 碼>_1080p.mp4`，存到 `~/Downloads`。16:9 的 1080p 實測是 1920×1080、24fps；設 4 秒的影片實際 3.92 秒（`collect --expect-seconds 4` 照樣通過）。直式 1080p 的實際尺寸還沒測，`collect` 會印出寬高。
+- 檔名規則：`<Flow 自動取的英文標題，空白改底線>_<影片 ID 前 8 碼>_1080p.mp4`，存到專用視窗自己的下載資料夾（0.3.1 起；`flow_setup.py chrome` 印的 `downloads=`，舊視窗要關掉重開才生效）。16:9 的 1080p 實測是 1920×1080、24fps；設 4 秒的影片實際 3.92 秒（`collect --expect-seconds 4` 照樣通過）。直式 1080p 的實際尺寸還沒測，`collect` 會印出寬高。
 - Veo 3.1 Lite 是原生 720p（上游）。按了沒反應時用 `list_network_requests`（media 類型）看有沒有在傳。
 - 下載完用 `flow_stage.py latest-download` 找檔，再 `collect` 搬進鏡頭資料夾。
 
@@ -1335,6 +1335,7 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/pitfalls.md" <<'AGENT_L
 
 | 坑 | 怎麼避開 | 出處 |
 | :-- | :-- | :-- |
+| macOS 不讓 Agent 讀 `~/Downloads`，`latest-download` 卡住後報 `Interrupted system call` | 專用視窗改存到自己的下載資料夾，不必開放整個下載資料夾給 Agent | 本技能（2026-12-23） |
 | 沒音軌的鏡也被收進來 | 應有聲的鏡 `collect` 加 `--expect-audio` | 上游（本技能加了這個參數） |
 | 下載到別鏡的檔案 | `collect --expect-seconds` 檢查長度 | 本技能 |
 | 重抽後的新檔蓋掉舊版 | `collect` 預設不覆寫；`--replace` 把舊檔改名 `flow_raw.prev-*.mp4` 留著 | 本技能 |
@@ -2207,6 +2208,33 @@ def profile_dir() -> Path:
     return Path(os.environ.get("GOOGLE_FLOW_CHROME_PROFILE") or flow_home() / "chrome-profile").expanduser()
 
 
+def download_dir() -> Path:
+    """Where the dedicated window saves files. Its own folder, because macOS keeps agents out of ~/Downloads until the
+    user allows it, and because an agent has no business seeing what else is in there (2026-12-23)."""
+    return Path(os.environ.get("GOOGLE_FLOW_DOWNLOADS") or flow_home() / "downloads").expanduser()
+
+
+def set_download_dir(prof: Path) -> str:
+    """Point the closed profile at download_dir(); Chrome rewrites this file while it runs, so never call it then."""
+    target = download_dir()
+    target.mkdir(parents=True, exist_ok=True)
+    prefs = prof / "Default" / "Preferences"
+    try:
+        data = json.loads(prefs.read_text(encoding="utf-8")) if prefs.is_file() else {}
+    except (OSError, ValueError):
+        return "unreadable"             # leave a file we cannot parse alone
+    want = {"default_directory": str(target), "prompt_for_download": False}
+    if all((data.get("download") or {}).get(k) == v for k, v in want.items()):
+        return "unchanged"
+    data["download"] = {**(data.get("download") or {}), **want, "directory_upgrade": True}
+    data["savefile"] = {**(data.get("savefile") or {}), "default_directory": str(target)}
+    prefs.parent.mkdir(parents=True, exist_ok=True)
+    fresh = prefs.with_name("Preferences.new")
+    fresh.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    fresh.replace(prefs)
+    return "set"
+
+
 def profile_problem(prof: Path) -> str | None:
     """The profile holds the Google login: refuse folders that sync to the cloud or sit in a repo."""
     text = str(prof.resolve())
@@ -2667,6 +2695,8 @@ def start_flow_chrome(url: str, dry: bool) -> str:
     prof.mkdir(parents=True, exist_ok=True, mode=0o700)
     if os.name != "nt":
         os.chmod(prof, 0o700)   # mkdir's mode does nothing for a folder that already exists
+    if set_download_dir(prof) == "unreadable":
+        say(f"[note] 讀不懂專用視窗的設定，下載位置沒有改；檔案會存到平常的下載資料夾")
     if launcher[0] == "open":
         run(cmd, timeout=30)
     else:
@@ -2854,7 +2884,7 @@ def cmd_chrome(ns: argparse.Namespace) -> int:
             time.sleep(0.5)
         if login == "required":
             say("flow_login=required：Flow 專用視窗停在 Google 登入頁。請使用者在那個視窗自己登入（Agent 不輸入密碼），再重跑這個指令")
-    say(f"RESULT chrome={res.split(':')[0]} login={login} url={browser_url()} profile={profile_dir()}")
+    say(f"RESULT chrome={res.split(':')[0]} login={login} url={browser_url()} profile={profile_dir()} downloads={download_dir()}")
     if res.startswith("failed"):
         return 1
     return EXIT_LOGIN if login == "required" else 0
@@ -2906,7 +2936,8 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/scripts/flow_stage.py" <<'AGENT_LA
   stage <檔案> [--name N]     把要上傳的圖片（Muse 還可以有聲音、影片）複製到系統暫存資料夾，給瀏覽器工具上傳
                               （chrome-devtools-mcp 預設只收暫存資料夾）；同名但內容不同會停下，--replace 才換掉
   clean                       清掉 stage 建的暫存資料夾
-  latest-download [--images]  列出下載資料夾裡最近完成的影片或圖片（唯讀）
+  latest-download [--images]  列出專用視窗的下載資料夾裡最近完成的影片或圖片（唯讀）；視窗是舊版開的、檔案跑到
+                              ~/Downloads 時加 --dir
   collect --file F --out O    驗證下載的影片後搬進鏡頭資料夾；預設不覆寫，--replace 會把舊檔改名保留
 
 結束代碼：0 通過，1 錯誤，2 用法錯，6 是 gate 的工具評估沒過
@@ -3244,7 +3275,8 @@ def cmd_clean(_ns: argparse.Namespace) -> int:
 def downloads_dir(given: str | None) -> Path:
     if given:
         return Path(given).expanduser()
-    return Path.home() / "Downloads"
+    import flow_setup          # same folder; it decides where the dedicated window saves
+    return flow_setup.download_dir()
 
 
 def partial_exists(path: Path) -> bool:
@@ -3254,12 +3286,17 @@ def partial_exists(path: Path) -> bool:
 def cmd_latest_download(args: argparse.Namespace) -> int:
     folder = downloads_dir(args.dir)
     if not folder.is_dir():
-        err(f"[error] 找不到下載資料夾：{folder}")
+        err(f"[error] 找不到下載資料夾：{folder}（先用 flow_setup.py chrome 開專用視窗）")
+        return 1
+    try:
+        listing = list(folder.iterdir())
+    except OSError as exc:
+        err(f"[error] 作業系統不讓這個程式讀 {folder}（{exc.strerror}）；關掉專用視窗再用 flow_setup.py chrome 重開，之後會存到 {downloads_dir(None)}")
         return 1
     cutoff = _dt.datetime.now().timestamp() - args.minutes * 60
     wanted = IMAGE_SUFFIXES if args.images else {".mp4"}
     found = []
-    for p in folder.iterdir():
+    for p in listing:
         if p.is_file() and p.suffix.lower() in wanted and p.stat().st_mtime >= cutoff and not partial_exists(p):
             found.append(p)
     found.sort(key=lambda p: p.stat().st_mtime, reverse=True)
@@ -3415,7 +3452,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_clean)
 
     s = sub.add_parser("latest-download", help="列出下載資料夾最近完成的 mp4（唯讀）")
-    s.add_argument("--dir", help="下載資料夾（預設 ~/Downloads）")
+    s.add_argument("--dir", help="下載資料夾（預設是專用視窗自己的那個）")
     s.add_argument("--minutes", type=float, default=30, help="只看最近幾分鐘（預設 30）")
     s.add_argument("--limit", type=int, default=5)
     s.add_argument("--images", action="store_true", help="改找圖片（png、jpg、webp）")
@@ -4093,6 +4130,27 @@ class PartialMachineTests(unittest.TestCase):
             self.assertEqual(flow_setup.npx_command(), ["cmd", "/c", "npx"])
         with mock.patch.object(flow_setup.os, "name", "posix"):
             self.assertEqual(flow_setup.npx_command(), ["npx"])
+
+
+class DownloadFolderTests(unittest.TestCase):
+    def test_the_window_saves_into_its_own_folder_and_keeps_other_settings(self):
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home, True)
+        prof = home / "chrome-profile"
+        prefs = prof / "Default" / "Preferences"
+        prefs.parent.mkdir(parents=True)
+        prefs.write_text(json.dumps({"profile": {"name": "x"}, "download": {"extensions_to_open": "pdf"}}), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"GOOGLE_FLOW_VIDEO_HOME": str(home)}):
+            self.assertEqual(flow_setup.set_download_dir(prof), "set")
+            self.assertEqual(flow_setup.set_download_dir(prof), "unchanged")
+            data = json.loads(prefs.read_text(encoding="utf-8"))
+            self.assertEqual(data["download"]["default_directory"], str(home / "downloads"))
+            self.assertEqual((data["profile"], data["download"]["extensions_to_open"]), ({"name": "x"}, "pdf"))
+            self.assertTrue((home / "downloads").is_dir())
+            prefs.write_text("{broken", encoding="utf-8")
+            self.assertEqual(flow_setup.set_download_dir(prof), "unreadable")
+            self.assertEqual(prefs.read_text(encoding="utf-8"), "{broken")
+            self.assertEqual(flow_setup.set_download_dir(home / "new-profile"), "set")
 
 
 class SkipUpstreamTests(unittest.TestCase):

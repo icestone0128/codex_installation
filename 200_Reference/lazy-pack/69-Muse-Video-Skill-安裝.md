@@ -1,6 +1,6 @@
 # 69-Muse Video Skill 安裝
 
-> 2026-12-23 建立（`muse-video` 0.1.0）。
+> 2026-12-23 建立；同日 0.2.0：作者帳號實際拍過一鏡，介面操作、工具欄位與下載方式照實測改寫。
 >
 > 用 Meta 的 Muse（`muse.ai`）拍短片：首幀用 Muse Image 2，影片與原生聲音用 Muse Video 2。Codex、Claude、AntiGravity 經官方 chrome-devtools MCP 操作一個製片專用的 Chrome 視窗，一鏡一鏡送出與下載，最後在本機用 ffmpeg 組成 16:9、9:16 或 1:1 的成片。不需要顯卡、不下載模型、不需要 API key。
 
@@ -11,11 +11,12 @@ Muse 沒有生片用的表單，長度、比例、首幀、數量都要用一段
 - 分鏡檢查：長度 4–30 秒、台詞念不念得完、素材標籤對不對、接續的順序、會讓模型亂開口或亂加東西的寫法（`muse_stage.py plan`）。
 - 產生每一步要送給 Muse 的完整文字：角色設定圖 → 首幀 → 影片，使用者看過首幀才給影片那一步；素材編號寫成對照表，同一個人每鏡都附同一張設定圖（`muse_stage.py message`）。
 - 開工先問 Muse 目前的工具規格，不寫死會過期的數字（`muse_stage.py ask-tools`）。
+- 在獨立的副聊天室拍片，只讀需要的畫面，不碰使用者主對話裡的私人內容。
 - 收檔時檢查比例、長度與音軌，跑成方形或沒聲音就擋下。
 - 組片：只取原檔的一段、換成固定的中文旁白並保留一點原聲、響度、字幕、每秒一格的審查圖。Google Flow 和 Muse 的鏡頭可以混在同一支片。
 - 每鏡先說明再送、遇登入或驗證就停手、成片標示 AI 生成。
 
-專用視窗、上傳暫存、收檔與組片的程式和 Google Flow 那套共用，所以本 Item 也會裝 `google-flow-video` 0.3.0 與 `video-tool-evaluation` 0.4.2；已經裝過 [[68-Google-Flow-Video-Skill-安裝]] 的人會更新到這一版，設定與登入狀態不受影響。
+專用視窗、上傳暫存、收檔與組片的程式和 Google Flow 那套共用，所以本 Item 也會裝 `google-flow-video` 0.3.1 與 `video-tool-evaluation` 0.4.2；已經裝過 [[68-Google-Flow-Video-Skill-安裝]] 的人會更新到這一版，設定與登入狀態不受影響。
 
 ## 必要相依
 
@@ -55,7 +56,7 @@ Muse 沒有生片用的表單，長度、比例、首幀、數量都要用一段
    python3 "$F/flow_setup.py" chrome --url https://muse.ai/
    ```
 
-   視窗的設定檔放在 `$AGENT_DATA_HOME/google-flow-video/chrome-profile`，含登入狀態，腳本拒絕放在雲端同步或 git 資料夾。用完 `python3 "$F/flow_setup.py" chrome --stop`。
+   視窗的設定檔放在 `$AGENT_DATA_HOME/google-flow-video/chrome-profile`，含登入狀態，腳本拒絕放在雲端同步或 git 資料夾。下載的檔案存到旁邊的 `downloads`，不進你平常的下載資料夾；升級前就開著的視窗要先 `--stop` 再開一次才會生效。用完 `python3 "$F/flow_setup.py" chrome --stop`。
 
 5. 重開 Agent（或開新對話）讓 MCP 出現；AntiGravity 到 Settings 的 Customizations 在已安裝的 MCP 清單按 Refresh。
 
@@ -81,7 +82,7 @@ Muse 沒有生片用的表單，長度、比例、首幀、數量都要用一段
   python3 "{{SYNC_ROOT}}/skills/video-tool-evaluation/scripts/validate_tool_evaluation.py" --self-test
   ```
 
-作者電腦 2026-12-23 實測：三個 Agent 的 MCP 都是 `ready`，專用視窗開得到 `muse.ai`；離線測試在 Python 3.9 與 3.15 都通過；用合成素材走完分鏡檢查、送出文字、收檔（方形片被擋下）、旁白與組片。**還沒用登入後的帳號實際生過一鏡**：Muse 對話介面的按鈕名稱來自上游紀錄，中文對白品質未知，第一次使用請先做一鏡試片。
+作者電腦 2026-12-23 實測：三個 Agent 的 MCP 都是 `ready`，專用視窗開得到 `muse.ai`；離線測試在 Python 3.9 與 3.15 都通過；用合成素材走完分鏡檢查、送出文字、收檔（方形片被擋下）、旁白與組片。登入後（免費方案）實際拍了一鏡：一張首幀約 40 秒、一支 8 秒影片約 100 秒，拿到 1280×720、24 fps、8.00 秒、立體聲，一句 13 字的中文念對、嘴型對得上，連同問規格共用掉每週用量約 4 個百分點。還沒試過：接續、多張參考圖、聲音樣本、直式、長句與多人對白，第一次用到時先做一鏡看結果。
 
 ## 使用方式
 
@@ -1060,7 +1061,7 @@ name: google-flow-video
 description: "觸發：用 Google Flow 做片、flow.google.com、Omni Flash 或 Veo 生片、Flow 生圖配音後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Google Flow 生成定妝照、首幀、影片與角色聲音，再用 ffmpeg 組成 16:9 或 9:16 短片"
-  version: "0.3.0"
+  version: "0.3.1"
   last-updated: "2026-12-23"
 ---
 
@@ -1164,7 +1165,7 @@ python3 "$S/flow_setup.py" chrome --stop          # 做完關掉專用視窗（�
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 都用同一支 `flow_setup.py`、`flow_stage.py`、`assemble_flow.py`，同一份 `shots.json` 與 `TOOL_EVALUATION.md`；瀏覽器操作一律是 Flow 專用的 Chrome 視窗（`flow_setup.py chrome` 開），經 chrome-devtools MCP（`list_pages`、`new_page`、`take_snapshot`、`click`、`fill`、`upload_file`、`press_key`、`list_network_requests`）。
-- Codex adapter：MCP 名稱沿用既有的 `chrome_devtools` 或新註冊的 `chrome-devtools`（`install --fix-connect` 把連線改好）。Codex 另有自己的瀏覽器工具，呼叫時要指名這個 MCP，否則它可能去用別的瀏覽器（2026-12-07 實測）。sandbox 要能連 `127.0.0.1:9334`、寫片資料夾、`~/Downloads`（`collect` 會把檔案搬走）與系統暫存資料夾。等生成時隔 30–45 秒看一次畫面，不寫忙等迴圈。
+- Codex adapter：MCP 名稱沿用既有的 `chrome_devtools` 或新註冊的 `chrome-devtools`（`install --fix-connect` 把連線改好）。Codex 另有自己的瀏覽器工具，呼叫時要指名這個 MCP，否則它可能去用別的瀏覽器（2026-12-07 實測）。sandbox 要能連 `127.0.0.1:9334`、寫片資料夾、專用視窗的下載資料夾（`chrome` 印的 `downloads=`；`collect` 會把檔案搬走）與系統暫存資料夾。等生成時隔 30–45 秒看一次畫面，不寫忙等迴圈。
 - Claude adapter：用 chrome-devtools MCP（`claude mcp add --scope user`，由 `install` 處理）。chrome-devtools MCP 不能用時才改用 Claude in Chrome：它操作的是使用者平常的 Chrome，違背專用視窗的用意，所以要先講清楚並得到使用者同意，只動 Flow 分頁；上傳用它的檔案上傳工具。等待：隔 30–45 秒再 `take_snapshot`，中間不在前景跑 `sleep`（Claude Code 會擋），要等更久用背景指令或 Monitor。
 - AntiGravity adapter：MCP 寫在 `{{GEMINI_CONFIG}}/mcp_config.json`（`install` 處理），改完到 Settings 的 Customizations，在已安裝的 MCP 清單按 Refresh。無人值守的 `agy -p` 不能回答 MCP 權限詢問，Flow 操作只在互動模式做。互動模式的自動執行設定是 EAGER 時，chrome-devtools 的呼叫不會跳允許，直接執行（2026-12-12 實測）。AntiGravity 的終端機會設 `HTTP_PROXY`；`flow_setup.py` 0.2.2 起連本機偵錯埠不走代理，自己用 `curl` 檢查時要加 `--noproxy '*'`。
 - Fallback：Agent 沒有可用的瀏覽器工具時，使用者照 `flow_stage.py plan` 印的逐鏡設定自己在 Flow 操作、下載，Agent 只負責 `collect`、組裝與自審。
@@ -1268,7 +1269,7 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/flow-ui.md" <<'AGENT_LA
 
 - 影片頁「下載媒體」選單（實測）：「270p GIF 動畫」「720p 原始大小」「1080p 已提升畫質」「4K 已提升畫質」（4K 停用、旁邊有「升級」）。
 - 選「1080p 已提升畫質」會先升畫質再自動下載（實測不到 1 分鐘、沒有標示扣點），提示寫「請勿同時進行多項畫質提升」：一次一支。
-- 檔名規則：`<Flow 自動取的英文標題，空白改底線>_<影片 ID 前 8 碼>_1080p.mp4`，存到 `~/Downloads`。16:9 的 1080p 實測是 1920×1080、24fps；設 4 秒的影片實際 3.92 秒（`collect --expect-seconds 4` 照樣通過）。直式 1080p 的實際尺寸還沒測，`collect` 會印出寬高。
+- 檔名規則：`<Flow 自動取的英文標題，空白改底線>_<影片 ID 前 8 碼>_1080p.mp4`，存到專用視窗自己的下載資料夾（0.3.1 起；`flow_setup.py chrome` 印的 `downloads=`，舊視窗要關掉重開才生效）。16:9 的 1080p 實測是 1920×1080、24fps；設 4 秒的影片實際 3.92 秒（`collect --expect-seconds 4` 照樣通過）。直式 1080p 的實際尺寸還沒測，`collect` 會印出寬高。
 - Veo 3.1 Lite 是原生 720p（上游）。按了沒反應時用 `list_network_requests`（media 類型）看有沒有在傳。
 - 下載完用 `flow_stage.py latest-download` 找檔，再 `collect` 搬進鏡頭資料夾。
 
@@ -1353,6 +1354,7 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/references/pitfalls.md" <<'AGENT_L
 
 | 坑 | 怎麼避開 | 出處 |
 | :-- | :-- | :-- |
+| macOS 不讓 Agent 讀 `~/Downloads`，`latest-download` 卡住後報 `Interrupted system call` | 專用視窗改存到自己的下載資料夾，不必開放整個下載資料夾給 Agent | 本技能（2026-12-23） |
 | 沒音軌的鏡也被收進來 | 應有聲的鏡 `collect` 加 `--expect-audio` | 上游（本技能加了這個參數） |
 | 下載到別鏡的檔案 | `collect --expect-seconds` 檢查長度 | 本技能 |
 | 重抽後的新檔蓋掉舊版 | `collect` 預設不覆寫；`--replace` 把舊檔改名 `flow_raw.prev-*.mp4` 留著 | 本技能 |
@@ -2225,6 +2227,33 @@ def profile_dir() -> Path:
     return Path(os.environ.get("GOOGLE_FLOW_CHROME_PROFILE") or flow_home() / "chrome-profile").expanduser()
 
 
+def download_dir() -> Path:
+    """Where the dedicated window saves files. Its own folder, because macOS keeps agents out of ~/Downloads until the
+    user allows it, and because an agent has no business seeing what else is in there (2026-12-23)."""
+    return Path(os.environ.get("GOOGLE_FLOW_DOWNLOADS") or flow_home() / "downloads").expanduser()
+
+
+def set_download_dir(prof: Path) -> str:
+    """Point the closed profile at download_dir(); Chrome rewrites this file while it runs, so never call it then."""
+    target = download_dir()
+    target.mkdir(parents=True, exist_ok=True)
+    prefs = prof / "Default" / "Preferences"
+    try:
+        data = json.loads(prefs.read_text(encoding="utf-8")) if prefs.is_file() else {}
+    except (OSError, ValueError):
+        return "unreadable"             # leave a file we cannot parse alone
+    want = {"default_directory": str(target), "prompt_for_download": False}
+    if all((data.get("download") or {}).get(k) == v for k, v in want.items()):
+        return "unchanged"
+    data["download"] = {**(data.get("download") or {}), **want, "directory_upgrade": True}
+    data["savefile"] = {**(data.get("savefile") or {}), "default_directory": str(target)}
+    prefs.parent.mkdir(parents=True, exist_ok=True)
+    fresh = prefs.with_name("Preferences.new")
+    fresh.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    fresh.replace(prefs)
+    return "set"
+
+
 def profile_problem(prof: Path) -> str | None:
     """The profile holds the Google login: refuse folders that sync to the cloud or sit in a repo."""
     text = str(prof.resolve())
@@ -2685,6 +2714,8 @@ def start_flow_chrome(url: str, dry: bool) -> str:
     prof.mkdir(parents=True, exist_ok=True, mode=0o700)
     if os.name != "nt":
         os.chmod(prof, 0o700)   # mkdir's mode does nothing for a folder that already exists
+    if set_download_dir(prof) == "unreadable":
+        say(f"[note] 讀不懂專用視窗的設定，下載位置沒有改；檔案會存到平常的下載資料夾")
     if launcher[0] == "open":
         run(cmd, timeout=30)
     else:
@@ -2872,7 +2903,7 @@ def cmd_chrome(ns: argparse.Namespace) -> int:
             time.sleep(0.5)
         if login == "required":
             say("flow_login=required：Flow 專用視窗停在 Google 登入頁。請使用者在那個視窗自己登入（Agent 不輸入密碼），再重跑這個指令")
-    say(f"RESULT chrome={res.split(':')[0]} login={login} url={browser_url()} profile={profile_dir()}")
+    say(f"RESULT chrome={res.split(':')[0]} login={login} url={browser_url()} profile={profile_dir()} downloads={download_dir()}")
     if res.startswith("failed"):
         return 1
     return EXIT_LOGIN if login == "required" else 0
@@ -2924,7 +2955,8 @@ cat > "{{SYNC_ROOT}}/skills/google-flow-video/scripts/flow_stage.py" <<'AGENT_LA
   stage <檔案> [--name N]     把要上傳的圖片（Muse 還可以有聲音、影片）複製到系統暫存資料夾，給瀏覽器工具上傳
                               （chrome-devtools-mcp 預設只收暫存資料夾）；同名但內容不同會停下，--replace 才換掉
   clean                       清掉 stage 建的暫存資料夾
-  latest-download [--images]  列出下載資料夾裡最近完成的影片或圖片（唯讀）
+  latest-download [--images]  列出專用視窗的下載資料夾裡最近完成的影片或圖片（唯讀）；視窗是舊版開的、檔案跑到
+                              ~/Downloads 時加 --dir
   collect --file F --out O    驗證下載的影片後搬進鏡頭資料夾；預設不覆寫，--replace 會把舊檔改名保留
 
 結束代碼：0 通過，1 錯誤，2 用法錯，6 是 gate 的工具評估沒過
@@ -3262,7 +3294,8 @@ def cmd_clean(_ns: argparse.Namespace) -> int:
 def downloads_dir(given: str | None) -> Path:
     if given:
         return Path(given).expanduser()
-    return Path.home() / "Downloads"
+    import flow_setup          # same folder; it decides where the dedicated window saves
+    return flow_setup.download_dir()
 
 
 def partial_exists(path: Path) -> bool:
@@ -3272,12 +3305,17 @@ def partial_exists(path: Path) -> bool:
 def cmd_latest_download(args: argparse.Namespace) -> int:
     folder = downloads_dir(args.dir)
     if not folder.is_dir():
-        err(f"[error] 找不到下載資料夾：{folder}")
+        err(f"[error] 找不到下載資料夾：{folder}（先用 flow_setup.py chrome 開專用視窗）")
+        return 1
+    try:
+        listing = list(folder.iterdir())
+    except OSError as exc:
+        err(f"[error] 作業系統不讓這個程式讀 {folder}（{exc.strerror}）；關掉專用視窗再用 flow_setup.py chrome 重開，之後會存到 {downloads_dir(None)}")
         return 1
     cutoff = _dt.datetime.now().timestamp() - args.minutes * 60
     wanted = IMAGE_SUFFIXES if args.images else {".mp4"}
     found = []
-    for p in folder.iterdir():
+    for p in listing:
         if p.is_file() and p.suffix.lower() in wanted and p.stat().st_mtime >= cutoff and not partial_exists(p):
             found.append(p)
     found.sort(key=lambda p: p.stat().st_mtime, reverse=True)
@@ -3433,7 +3471,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_clean)
 
     s = sub.add_parser("latest-download", help="列出下載資料夾最近完成的 mp4（唯讀）")
-    s.add_argument("--dir", help="下載資料夾（預設 ~/Downloads）")
+    s.add_argument("--dir", help="下載資料夾（預設是專用視窗自己的那個）")
     s.add_argument("--minutes", type=float, default=30, help="只看最近幾分鐘（預設 30）")
     s.add_argument("--limit", type=int, default=5)
     s.add_argument("--images", action="store_true", help="改找圖片（png、jpg、webp）")
@@ -4113,6 +4151,27 @@ class PartialMachineTests(unittest.TestCase):
             self.assertEqual(flow_setup.npx_command(), ["npx"])
 
 
+class DownloadFolderTests(unittest.TestCase):
+    def test_the_window_saves_into_its_own_folder_and_keeps_other_settings(self):
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home, True)
+        prof = home / "chrome-profile"
+        prefs = prof / "Default" / "Preferences"
+        prefs.parent.mkdir(parents=True)
+        prefs.write_text(json.dumps({"profile": {"name": "x"}, "download": {"extensions_to_open": "pdf"}}), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"GOOGLE_FLOW_VIDEO_HOME": str(home)}):
+            self.assertEqual(flow_setup.set_download_dir(prof), "set")
+            self.assertEqual(flow_setup.set_download_dir(prof), "unchanged")
+            data = json.loads(prefs.read_text(encoding="utf-8"))
+            self.assertEqual(data["download"]["default_directory"], str(home / "downloads"))
+            self.assertEqual((data["profile"], data["download"]["extensions_to_open"]), ({"name": "x"}, "pdf"))
+            self.assertTrue((home / "downloads").is_dir())
+            prefs.write_text("{broken", encoding="utf-8")
+            self.assertEqual(flow_setup.set_download_dir(prof), "unreadable")
+            self.assertEqual(prefs.read_text(encoding="utf-8"), "{broken")
+            self.assertEqual(flow_setup.set_download_dir(home / "new-profile"), "set")
+
+
 class SkipUpstreamTests(unittest.TestCase):
     def test_check_can_ignore_the_reference_copy(self):
         missing = {"state": "missing", "commit": None, "path": "x"}
@@ -4586,7 +4645,7 @@ name: muse-video
 description: "觸發：用 Muse 做片、muse.ai、Muse Video 2 生片、Meta Muse 生首幀與影片後剪成片。"
 metadata:
   short-description: "在使用者已登入的 Chrome 操作 Muse（muse.ai），用 Muse Image 2 與 Muse Video 2 一鏡一鏡生成，再用 ffmpeg 組成短片"
-  version: "0.1.0"
+  version: "0.2.0"
   last-updated: "2026-12-23"
 ---
 
@@ -4605,7 +4664,7 @@ metadata:
 
 ## 什麼時候不要用
 
-- 要固定的中文角色聲音而且要對嘴：先考慮 `google-flow-video`（有可試聽的聲音清單）。Muse 的中文對白品質還沒有可靠紀錄，要先試一鏡再決定。
+- 要固定的中文角色聲音而且要對嘴：先考慮 `google-flow-video`（有可試聽的聲音清單）。Muse 的中文對白 2026-12-23 只試過一句（女聲、13 字、念對、嘴型對得上），長句與多人還沒試，也不能指定固定聲音。
 - 畫面上要有一字不差的中文字：用字幕或後製字卡，不交給影片模型寫。
 - 動態圖文、程式動畫：`video-creation-automation`、`code-animation-video`。已經拍好的影片要剪：`video-processing-automation`。本機或 Colab 生片：`local-ai-short-film`。
 - 用官方 API（`dev.meta.ai`）生片：那是另外付費、要金鑰的路線，本技能不包含；要用先問使用者。
@@ -4633,7 +4692,9 @@ python3 "$F/flow_setup.py" chrome --url https://muse.ai/   # 開專用視窗；�
 python3 "$F/flow_setup.py" chrome --stop                   # 做完關掉
 ```
 
-- 第一次由使用者在那個視窗自己登入 Muse，設定檔會記住。Agent 不輸入帳號、密碼或驗證碼。這支指令看不出 Muse 有沒有登入（印 `login=unknown` 是正常的），要用 `take_snapshot` 看畫面，判讀法見 [references/muse-ui.md](references/muse-ui.md)。
+- 第一次由使用者在那個視窗自己登入 Muse，設定檔會記住。Agent 不輸入帳號、密碼或驗證碼。這支指令看不出 Muse 有沒有登入（印 `login=unknown` 是正常的），要看畫面，判讀法見 [references/muse-ui.md](references/muse-ui.md)。
+- **Muse 帳號多半是使用者平常用的那一個**，主對話裡有行事曆、信件、個人資料。一律開「新副聊天室」拍片，讀畫面時只取需要的部分，讀到的私人內容不使用、不記錄、不寫進任何檔案（做法見 muse-ui.md〈只看需要的〉）。
+- 專用視窗把檔案存到自己的下載資料夾（`flow_setup.py chrome` 印的 `downloads=`），不進 `~/Downloads`：macOS 會擋 Agent 讀那裡，Agent 也不該看到裡面的其他檔案。
 - 只用 Muse、不用 Google Flow 的人，`check` 與 `install` 都加 `--skip-upstream`，就不需要 Flow 的參考副本。
 - 沒有安裝的 Agent（`cli-missing`）不影響 `ready=yes`；只想看其中一個就加 `--agent claude|codex|antigravity`。
 - MCP 的連線方式、固定埠與隱私設定見 `google-flow-video`〈安裝與檢查〉。
@@ -4644,7 +4705,7 @@ python3 "$F/flow_setup.py" chrome --stop                   # 做完關掉
 1. **工具評估**：照 `video-tool-evaluation` 在片資料夾寫 `TOOL_EVALUATION.md`。使用者同意用 Muse 之後，選填列 `paid-muse-video` 才寫 `selected`。
 2. **分鏡**：寫 `shots.json`（欄位見下節），提示詞照 [references/prompting.md](references/prompting.md)。同一個人或同一樣重要道具出現在兩鏡以上，就在 `sheets` 寫一張設定圖，並放進每一個看得到它的鏡的 `references`。在片資料夾跑 `python3 "$M/muse_stage.py" plan shots.json`，要 `errors=0`，WARN 逐條處理或說明。**人工關卡：使用者確認分鏡與總生成秒數。**
 3. **旁白先做**（有 `voiceover` 鏡才做）：走 `voice-reply --use narration`，先問男聲或女聲，存成 `work/<shot_id>/voice.wav`；要晚一點開口就在檔案前面留靜音。再跑 `plan shots.json --work-dir work`，旁白比鏡頭長就先改 `duration_s`，不要等影片生完才發現。
-4. **送出前檢查**：`python3 "$F/flow_stage.py" gate --route paid-muse-video --start .` 要通過。開專用視窗、確認已登入、看一次剩餘用量並告訴使用者。接著送出 `muse_stage.py ask-tools` 印的文字：只問工具規格、不生成，但也會用掉一點用量，所以和下一步一起取得同意。回答和 prompting.md 不同時以回答為準並回報；沒有長度或比例欄位時靠描述寫明，收檔時一定檢查。
+4. **送出前檢查**：`python3 "$F/flow_stage.py" gate --route paid-muse-video --start .` 要通過。開專用視窗、確認已登入、看一次剩餘用量並告訴使用者。接著送出 `muse_stage.py ask-tools` 印的文字：只問工具規格、不生成，但也會用掉一點用量，所以和下一步一起取得同意。回答和 prompting.md 不同時以回答為準並回報。2026-12-23 問到的是「外層工具沒有長度與比例欄位、內層有」，`message` 的寫法兩種都適用；收檔時一定檢查。
 5. **角色設定圖**（有 `sheets` 才做）：`muse_stage.py message shots.json --sheet <id>` 印出要送的文字。做好後下載，`flow_stage.py latest-download --images` 找檔，存到 `sheets` 寫的 `file`。使用者自備照片或圖也可以，直接放到那個位置。**人工關卡：使用者看過設定圖**，後面每一鏡的長相都照它。
 6. **首幀**：`muse_stage.py message shots.json --shot S01 --step image`，文字裡列出的設定圖要一起附上。做好先自己檢查：手指與手臂數量、臉和設定圖像不像、道具數量、有沒有亂碼字或分割畫面、比例對不對，再給使用者看。只差一點就用 `--fix "<只寫一個要改的地方>"` 以這張為底修改，新圖通過後才把分鏡的 `frame_take` 加 1（照指令印的 `[note]`）；整張不對才重做，重做前先把 `frame_take` 加 1，兩張才不會同名。**按「傳送」前先告訴使用者要做哪一鏡、生什麼，得到同意才按**：Muse 沒有確認框也不顯示價格，按下就開始用掉用量。**人工關卡：使用者看過首幀。**
 7. **影片**：首幀通過後，`muse_stage.py message shots.json --shot S01 --step video --frame-ok`。同樣先取得同意再送，**一次一鏡、一次一支**；可以一次說明好幾鏡、一次取得同意，但仍一鏡一鏡送。中文開口的片先只做一鏡給使用者聽，可以才做其他鏡。附檔、送出、等待與下載見 [references/muse-ui.md](references/muse-ui.md)。
@@ -4680,7 +4741,7 @@ python3 "$F/flow_setup.py" chrome --stop                   # 做完關掉
 | `continue_from` | 從前面某一鏡的結尾接著生；和首幀只能選一個，輸出只有新的那一段。接點兩邊都不要裁 |
 | `references` | `[{"kind": "image|video|audio", "file": "…", "role": "拿來做什麼"}]`，路徑從 `shots.json` 所在資料夾算起；`plan` 會印出每份素材的標籤（有首幀時圖片從 `@Image2` 起算）。做首幀時會附上全部圖片；只給影片用的（例如結尾畫面）加 `"only": "video"` |
 | `take`、`frame_take` | 影片與首幀現在用第幾版（預設 1）。同一個對話裡有好幾版時，`message` 靠它指名用哪一版 |
-| `snapshot_ids`、`frame_snapshot_ids` | 選填，照版本記 Muse 回報的 Snapshot ID：`{"1": "…", "2": "…"}`；只會用到 `take`／`frame_take` 指的那一版，所以也能改回舊版 |
+| `video_ids` | 選填，照版本記 Muse 回報的影片編號（video_id）：`{"1": "…", "2": "…"}`；只會用到 `take` 指的那一版，所以也能改回舊版。圖片沒有編號，靠檔名分辨 |
 | `dialogue` | 念出來的話；會燒成字幕。片中開口時要加引號、一字不差、在 `prompt` 只寫一次；多句用換行（`\n`）分開 |
 | `caption` | 只上字幕、沒有人念的文字，和 `dialogue` 二選一 |
 | `audio_mode` | `native`（預設，用 Muse 的聲音）、`voiceover`（換成 `voice_wav`）、`silent` |
@@ -4692,7 +4753,7 @@ python3 "$F/flow_setup.py" chrome --stop                   # 做完關掉
 ## Gotchas
 
 - **上游範例的規格是舊的**：它在 2026-12-11 實測「固定 10 秒、沒有尾幀」，Muse Video 2 是 12-16 才推出。規格以 Meta 官方文件與第 4 步問到的為準。
-- **只用 `fill` 填字，「傳送」按鈕不會出現**：填完再用 `type_text` 補一個空白，重新 `take_snapshot` 才找得到按鈕（上游實測）。
+- **只用 `fill` 填字，「傳送」按鈕不會出現**：填完再用 `type_text` 補一個空白，重新讀畫面才找得到按鈕（2026-12-23 複測仍是這樣）。
 - **Muse 會主動多做事**：不限制的話可能多抽幾支、自己拼接或加字幕。`message` 印的文字已經寫死只做一支，不要另外改寫成客氣的問句。
 - **Muse 看不到自己生的影片**：它回報「完成、品質很好」不算數，要靠 `collect` 與親眼看。
 - **沒寫 `no speech`，人物可能自己開口**；寫了 `no music` 有時仍有音樂，要絕對安靜就用 `audio_mode: "silent"`。
@@ -4723,8 +4784,8 @@ python3 "$F/flow_setup.py" chrome --stop                   # 做完關掉
 ## 三 Agent adapter
 
 - 共用步驟：三個 Agent 用同一支 `muse_stage.py`、同一套 `google-flow-video` 腳本、同一份 `shots.json`；瀏覽器操作都是製片專用 Chrome 視窗，經 chrome-devtools MCP。
-- Codex adapter：呼叫時指名 MCP 伺服器 `chrome_devtools`（或 `chrome-devtools`），不要用它自己的瀏覽器。沙盒要能連 `127.0.0.1:9334`、寫片資料夾、`~/Downloads` 與系統暫存資料夾。
-- Claude adapter：用 chrome-devtools MCP。等待生成時隔 45–60 秒用 `wait_for` 或 `take_snapshot` 看一次，不在前景跑 `sleep`。
+- Codex adapter：呼叫時指名 MCP 伺服器 `chrome_devtools`（或 `chrome-devtools`），不要用它自己的瀏覽器。沙盒要能連 `127.0.0.1:9334`、寫片資料夾、專用視窗的下載資料夾與系統暫存資料夾。
+- Claude adapter：用 chrome-devtools MCP。等待生成時隔 45–60 秒看一次，不在前景跑 `sleep`。
 - AntiGravity adapter：只在互動模式做；`agy -p` 不能回答 MCP 權限詢問。終端機有代理時照 `google-flow-video` 的說明。
 - Fallback：沒有瀏覽器工具時，使用者把 `muse_stage.py message` 印的文字自己貼進 Muse 並下載，Agent 只做 `collect`、組裝與自審。
 - 驗證：`flow_setup.py check` 的 `MCP` 行，有裝的 Agent 都是 `ready`；`list_pages` 列得出 `muse.ai` 分頁。
@@ -4748,44 +4809,55 @@ mkdir -p "$(dirname "{{SYNC_ROOT}}/skills/muse-video/references/muse-ui.md")"
 cat > "{{SYNC_ROOT}}/skills/muse-video/references/muse-ui.md" <<'AGENT_LAZYPACK_MUSE_VIDEO_REFERENCES_MUSE_UI_MD_F151890F59'
 # Muse 介面操作
 
-按鈕名稱照繁體中文介面寫。介面會改版：對不上時以當下的 `take_snapshot` 為準，不照本檔硬按。
-
-來源標記：「本技能」是作者電腦實測；「上游」是 `shanshiba-workflow-muse` 在 2026-12-11 的紀錄，那時還沒有 Muse Video 2，本技能尚未用登入後的帳號複測。
+按鈕名稱照繁體中文介面寫，2026-12-23 用登入後的帳號（免費方案）實際拍過一鏡。介面會改版：對不上時以當下畫面為準，不照本檔硬按。標「沒試過」的是文件或上游的說法。
 
 ## 視窗與登入
 
-| 項目 | 內容 | 來源 |
-| :-- | :-- | :-- |
-| 開視窗 | `flow_setup.py chrome --url https://muse.ai/`；`list_pages` 要看得到 `muse.ai` 分頁 | 本技能 2026-12-23 |
-| 還沒登入 | 畫面有標題「登入或建立帳號」、「手機號碼或電子郵件地址」輸入框、「繼續」與「登入」按鈕 | 本技能 2026-12-23 |
-| 已登入 | 有輸入框「傳送訊息」和「附加檔案」按鈕 | 上游 |
-| 剩餘用量 | 右上角「設定 → 一般 → 使用量」；開工前與收工後各看一次 | 上游 |
+- 開視窗：`flow_setup.py chrome --url https://muse.ai/`；`list_pages` 要看得到 `muse.ai` 分頁。
+- 還沒登入：有「登入或建立帳號」與「手機號碼或電子郵件地址」輸入框。已登入：頁面標題是「聊天室 — Muse」，下方有輸入框「傳送訊息」。
+- 登入、驗證碼、年齡驗證都由使用者在這個視窗自己做。
 
-登入、驗證碼、年齡驗證都由使用者在這個視窗自己做。
+## 只看需要的
+
+登入的通常是使用者平常用的 Muse，主對話有行事曆、信件、個人資料，右側還有最近活動。
+
+- **不在主對話拍片**：按「聊天室 開啟聊天室和副聊天室」→「新副聊天室」，網址會變成 `muse.ai/thread/…`。每支片一間，同一支片的鏡頭都在裡面。
+- **不把整頁快照讀進對話**：`take_snapshot` 給 `filePath`，存到系統暫存資料夾（瀏覽器工具只能寫那裡），再用 `grep` 挑出「傳送訊息」「傳送」這幾行，看完就刪掉那個檔。讀回覆用 `evaluate_script`，只取副聊天室裡自己那則訊息之後的文字。
+- 不小心讀到的私人內容：不使用、不引用、不寫進筆記、分鏡、技能或 repo。
+- 不按主對話裡的任何按鈕（那裡會有「寄出」「幫我處理」這類動作），不動連接器、權限與排定任務。
+
+## 剩餘用量
+
+左下「設定」→ 選單「設定」→「一般」：有方案、本週已使用百分比、重設日期、額外符元。開工與收工各看一次。
+
+實測：問一次規格＋一張首幀＋一支 8 秒影片，免費方案從 43% 變 47%。
 
 ## 送出一則訊息
 
-1. 每支片開一個新對話，同一支片的鏡頭都在裡面（接續與沿用首幀才找得到前一支）。
-2. 把 `muse_stage.py message` 印的整段文字用 `fill` 填進「傳送訊息」。
-3. 用 `type_text` 補一個空白。輸入框要收到真的鍵盤輸入，「傳送」才會出現；只用 `fill` 時按 Enter 也沒有反應（上游）。
-4. 重新 `take_snapshot`，核對輸入框裡的文字完整，再找「傳送」。
-5. 使用者已經同意這一鏡，才按「傳送」。按下就開始，沒有價格也沒有確認框（上游）。
+1. 用 `fill` 把 `muse_stage.py message` 印的整段文字填進「傳送訊息」。
+2. 用 `type_text` 補一個空白。只用 `fill` 時，旁邊只有「附加檔案」「聽寫訊息」，沒有「傳送」。
+3. 核對輸入框裡的文字完整，再找「傳送」。
+4. 使用者已經同意這一鏡，才按「傳送」。按下就開始，沒有價格也沒有確認框。
 
-有本機素材時，先 `flow_stage.py stage <檔案>`（圖片、聲音、影片都可以）複製到系統暫存資料夾，瀏覽器工具只收那裡的檔案，再對「附加檔案」用 `upload_file`。要附哪些：`message` 印的文字裡寫「我附上的 …」的每一個檔案都附，順序照文字；寫「你剛才做好、我確認過的」首幀已經在對話裡，不用再附。上傳完看一次畫面，數量對了才填文字。
+有本機素材時，先 `flow_stage.py stage <檔案>`（圖片、聲音、影片都可以）複製到系統暫存資料夾，再對「附加檔案」用 `upload_file`（沒試過）。
 
-標籤（`@Image1`…）是影片工具收到素材的順序，不是附加的順序；`message` 會把對照表寫給 Muse。第一次用到兩張以上圖片時，看它回報的參數，確認首幀是第一張、設定圖沒有被當成首幀。
+要附哪些：文字裡寫「我附上的 …」的每一個檔案都附，順序照文字；寫「你剛才做好、我確認過的」首幀已經在對話裡，不用再附。
+
+標籤（`@Image1`…）是我們和 Muse 的對照表。它交給影片工具時會改稱「第一張圖」，並把首幀指定成 0 秒的起始畫面。第一次用到兩張以上圖片時，看它回報的參數，確認首幀是第一張。
 
 ## 等待
 
-- 隔 45–60 秒看一次，直到輸入框旁的「停止」消失、影片卡片出現（上游）。
-- 超過 10 分鐘沒動靜：看一次畫面、告訴使用者，不要重送。重送會再用掉一次用量。
-- Muse 停下來問問題時，照分鏡回答；它提議多做、換做法或加東西時回「不用，照原本的」。
+- 做事時輸入框旁有「停止」，影片在背景生成時是「停止任務」；兩個都消失而且回覆不再變長才算完成。影片會先回一則「已送出、處理中」，不要當成做完。
+- 實測：首幀約 40 秒，8 秒影片約 100 秒。隔 45–60 秒看一次。
+- 超過 10 分鐘沒動靜：看一次畫面、告訴使用者，不要重送。
+- Muse 停下來問問題時照分鏡回答；它提議多做、換做法時回「不用，照原本的」。
 
 ## 下載
 
-- 影片或圖片卡片右上「更多選項 → 下載」；或左側「影音內容庫 → 影片」，打開後「更多選項 → 儲存」（上游）。
-- 檔案進 `~/Downloads`。有照指定檔名時會看到 `s01` 這類名字，沒有就用 `flow_stage.py latest-download` 看時間。
-- 影片下載完立刻 `collect`，再送下一鏡。設定圖用 `flow_stage.py latest-download --images` 找，複製到 `shots.json` 寫的位置；首幀留在對話裡就能用，不必下載。
+- 圖片：圖片卡下方「更多選項」→「儲存」。影片：點影片卡「開啟動畫影片「s01.mp4」」→ 視窗右上「更多選項」→「儲存」。選單裡沒有「下載」。
+- 對話裡有好幾張卡時，先用卡片名稱找對那一張，再開它的選單。
+- 檔名照 `message` 指定的（`s01_frame.png`、`s01.mp4`），存到專用視窗自己的下載資料夾，用 `flow_stage.py latest-download` 找（圖片加 `--images`）。
+- 影片下載完立刻 `collect`，再送下一鏡。首幀留在對話裡就能用；要給使用者看，用 `latest-download --images` 找到檔案傳給他。設定圖複製到 `shots.json` 寫的位置。
 
 ## 收工
 
@@ -4816,7 +4888,7 @@ cat > "{{SYNC_ROOT}}/skills/muse-video/references/pitfalls.md" <<'AGENT_LAZYPACK
 | 名人或知名角色被拒絕，或生成後才被擋 | 換成原創人物 | 官方 |
 | 內容沒問題卻被拒 | 官方說每次判斷會不同，原樣再送可能會過；先問使用者，只試一次 | 官方（次數是本技能定的） |
 | 重抽之後，下一鏡接到舊的那一支 | 分鏡的 `take` 加 1，文字就會寫 `s01_v2` | 本技能 |
-| 首幀只有一隻手怪，整張重做後別的地方也變了 | `--fix` 以同一張為底只改一處（上游用 Snapshot ID 續修） | 上游 |
+| 首幀只有一隻手怪，整張重做後別的地方也變了 | `--fix` 以同一張為底只改一處（圖片工具可以附上舊圖再改） | 上游＋本技能 |
 | 講話鏡接到沒人講話的鏡，環境音突然變大 | `assemble_flow.py` 讓接續的一整串共用一個增益；差超過 3 dB 會 WARN，並寫出該改成多少或改用配樂蓋過。它只比調整量，原檔本身底噪就不同時要自己聽 | 本技能 |
 | 兩個人的設定圖都叫 `sheet.png`，上傳時後面蓋掉前面 | 每張取不同檔名；`stage` 與 `plan` 都會擋 | 本技能 |
 | 上傳的人臉與聲音被拿去改善 Meta 的 AI | 先告訴使用者，可在 Muse「設定 → 資料控制項」關閉 | 官方條款第 2 節 |
@@ -4824,6 +4896,10 @@ cat > "{{SYNC_ROOT}}/skills/muse-video/references/pitfalls.md" <<'AGENT_LAZYPACK
 | 組片時順手清掉檔案裡的 AI 標記 | 條款禁止移除或竄改；原檔不動，成片明白標示 AI 生成 | 官方條款第 4 節 |
 | 無人看管、大量自動送件 | 條款要求使用者監督代理的行為，也禁止大量自動化擷取；只操作使用者自己的帳號、一鏡一鏡經同意 | 官方條款第 4、7 節 |
 | 旁白比影片長，最後一格停住 | `assemble_flow.py` 會先多用原片，不夠才停格，超過 1 秒會 WARN：縮短旁白或加長這一鏡 | 本技能 |
+| 讀整頁畫面時，把使用者主對話裡的行事曆、信件、個人資料全讀進來 | 一律開新副聊天室；讀畫面只取輸入框、按鈕和自己那則回覆 | 本技能 2026-12-23（第一次試片時犯的） |
+| 上游記的工具欄位（`name`、`output_dir`、`resume_from_snapshot_id`）已經不存在 | 開工先 `ask-tools`；12-23 是 `media.image_gen` 與 `media.generate_video`，見 prompting.md | 本技能 2026-12-23 |
+| macOS 不讓 Agent 讀 `~/Downloads`，指令卡住約 10 秒後報 `Interrupted system call` | 專用視窗存到自己的下載資料夾；舊視窗關掉再用 `flow_setup.py chrome` 重開 | 本技能 2026-12-23 |
+| 聽寫把台詞寫成同音字（「比背」變「筆備」），看起來像念錯 | 先比讀音再決定要不要重抽 | 本技能 2026-12-23 |
 | 正在登入頁就開始填字 | 先確認看得到「傳送訊息」；看到「登入或建立帳號」就停 | 本技能 2026-12-23 |
 AGENT_LAZYPACK_MUSE_VIDEO_REFERENCES_PITFALLS_MD_5871A3759E
 
@@ -4847,6 +4923,19 @@ cat > "{{SYNC_ROOT}}/skills/muse-video/references/prompting.md" <<'AGENT_LAZYPAC
 | 接續 | 從前一支影片的結尾往下生，只輸出新的那一段 |
 | 首幀、尾幀 | 沒有專用欄位：把圖附上，在描述裡說從哪張開始、停在哪張 |
 | 中文對白 | 官方沒有列出支援的語言；第一次用中文台詞先做一鏡試聽 |
+
+## Muse 對話裡實際的工具（2026-12-23 問到並用過）
+
+| 工具 | 欄位 |
+| :-- | :-- |
+| `media.image_gen`（做圖、改圖） | `prompt`、`images`（最多 10 張參考圖）、`size`（寬x高，長邊最多是短邊的 4 倍）、`output_dir`。沒有版本編號 |
+| `media.generate_video`（外層） | `video_id`（新片填 `new`，改既有的填舊編號）、`task`（一段描述）、`files`（圖片、影片、聲音）、`answer_to`。沒有長度、比例、解析度、檔名、接續的欄位 |
+| 影片的內層工具（Muse 事後回報） | 有 `duration`、`aspect_ratio`、`images`、`name`、`output_dir`；照 `message` 的寫法，它會自己填進去 |
+
+- 實測一鏡：要求 8 秒、16:9，拿到 1280×720、24 fps、8.00 秒、48 kHz 立體聲；第一格就是確認過的首幀，照順序講完、閉嘴、低頭點筆記本，沒有跳剪。
+- 講話約每秒 4 個字，響度 −19.7 LUFS（組片會拉到 −16）。
+- Muse 說不出自己用的是哪個模型版本，所以看規格與畫面，不看它自稱什麼。
+- 還沒試過：接續前一支（官方模型支援，但外層沒有欄位，Muse 自己說不保證無縫）、多張參考圖、聲音樣本、用 `video_id` 修改既有影片、直式。第一次用到時先做一鏡看結果。
 
 ## 一鏡怎麼寫
 
@@ -4919,7 +5008,7 @@ cat > "{{SYNC_ROOT}}/skills/muse-video/scripts/muse_stage.py" <<'AGENT_LAZYPACK_
   message <shots.json> --shot S01 --step image|video [--frame-ok]
                                     印出這一鏡做首幀或影片要送的文字
   message <shots.json> --shot S01 --step image --fix "左手改成五根手指" [--new-take 3]
-                                    以現在這張首幀為底，只改一個地方；新圖的版本號預設是記錄裡最新的加 1
+                                    以現在這張首幀為底，只改一個地方；新圖的版本號預設是現在的加 1
   ask-tools                         印出「只列工具規格、不生成」的詢問文字，介面或模型改版時先用它
 
 規格（Meta 官方 Muse Video 2 文件，2026-12-23 查）：長度 4–30 秒整數、720p、24 fps、有聲音；參考圖最多 20、參考影片 5、
@@ -4946,7 +5035,7 @@ TOP_FIELDS = frozenset("project aspect_ratio sheets shots note".split())
 FLOW_TOP_FIELDS = frozenset("model outputs duration_s".split())      # fine in a mixed film, without effect on Muse shots
 REF_FIELDS = frozenset("kind file role only note".split())
 FIELDS = frozenset("""shot_id id source duration_s prompt first_frame first_frame_prompt continue_from references dialogue line caption
-    audio_mode voice_wav clip_sound_db target_lufs trim_start_s trim_s take frame_take snapshot_ids frame_snapshot_ids note""".split())
+    audio_mode voice_wav clip_sound_db target_lufs trim_start_s trim_s take frame_take video_ids note""".split())
 EXIT_FRAME = 3
 TAG = re.compile(r"@(Image|Video|Audio)(\d+)")
 LOOSE_TAG = re.compile(r"@\s*(?:image|video|audio)s?\s*\d+", re.I)      # what people type; Muse only knows @Image1
@@ -5012,13 +5101,13 @@ def cloud_name(base: str, take: int) -> str:
     return base if take == 1 else f"{base}_v{take}"
 
 
-def snapshot(shot: dict, key: str, take: int) -> tuple[str, int]:
-    """(the Snapshot ID Muse gave this very version, the newest version on record). An ID of an older version must never be sent with a newer name."""
-    given = shot.get(key)
+def video_id(shot: dict, take: int) -> tuple[str, int]:
+    """(the video_id Muse gave this very version, the newest version on record). An ID of an older version must never be sent with a newer name."""
+    given = shot.get("video_ids")
     if given is None:
         return "", take
     if not isinstance(given, dict) or not all(str(k).isdigit() and isinstance(v, str) and v.strip() for k, v in given.items()):
-        raise PlanError(f'{key} 要照版本寫，例如 {{"1": "第一版的 ID", "2": "第二版的 ID"}}')
+        raise PlanError('video_ids 要照版本寫，例如 {"1": "第一版的編號", "2": "第二版的編號"}')
     return given.get(str(take), "").strip(), max([take, *map(int, given)])
 
 
@@ -5028,8 +5117,8 @@ def in_quotes(prompt: str, sentence: str) -> bool:
     return paired or ahead.count('"') % 2 == 1 or ahead.rstrip().endswith("'")
 
 
-def named(name: str, snapshot: str) -> str:
-    return f"{name}（Snapshot ID {snapshot}）" if snapshot else name
+def named(name: str, number: str) -> str:
+    return f"{name}（影片編號 {number}）" if number else name
 
 
 def kept_part(shot: dict, sid: str, secs: int) -> tuple[float, float, float | None]:
@@ -5145,11 +5234,9 @@ def check_shot(shot: dict, sid: str, earlier: set[str], base: Path, aspect: str,
     mode = (text_of(shot, "audio_mode") or "native").lower()
     quiet = bool(HEARD_QUIET.search(prompt))
     take, frame_take = version(shot, "take"), version(shot, "frame_take")
-    clip_id, newest_clip = snapshot(shot, "snapshot_ids", take)
-    frame_id, newest_frame = snapshot(shot, "frame_snapshot_ids", frame_take)
-    for what, key, now, newest in (("影片", "take", take, newest_clip), ("首幀", "frame_take", frame_take, newest_frame)):
-        if newest > now:
-            warns.append(f"{what}現在用第 {now} 版，但記錄裡有第 {newest} 版；要用新的就把 {key} 改成 {newest}，要用舊的就不用動")
+    clip_id, newest_clip = video_id(shot, take)
+    if newest_clip > take:
+        warns.append(f"影片現在用第 {take} 版，但記錄裡有第 {newest_clip} 版；要用新的就把 take 改成 {newest_clip}，要用舊的就不用動")
     if not prompt:
         raise PlanError("prompt 是空的")
     if mode not in AUDIO_MODES:
@@ -5248,7 +5335,7 @@ def check_shot(shot: dict, sid: str, earlier: set[str], base: Path, aspect: str,
             "prompt": prompt, "frame": frame, "frame_prompt": frame_prompt, "follow": follow,
             "start": start, "missing": missing, "name": cloud_name(sid.lower(), take),
             "frame_name": cloud_name(f"{sid.lower()}_frame", frame_take), "frame_take": frame_take,
-            "snapshot": clip_id, "frame_snapshot": frame_id, "newest_frame": newest_frame,
+            "video_id": clip_id,
             "ref_video_s": sum(media_seconds_of_picture((base / r["file"]).expanduser()) for r in refs
                                if r["kind"] == "video" and not absent(r["file"]))}, warns
 
@@ -5343,7 +5430,7 @@ def picture_message(name: str, aspect: str, prompt: str, pictures: list[dict]) -
              f"檔名：{name}，PNG，比例 {aspect}。"]
     lines += [f"參考我附上的 {Path(r['file']).name}：{r['role']}。人物與物件要和它一致。" for r in pictures]
     return "\n".join(lines + ["畫面描述（照原文用，不要改寫或加東西）：", prompt,
-                              "做好後回覆檔案路徑、Snapshot ID、實際寬高，然後停下來等我看圖。"])
+                              "做好後回覆檔案路徑、實際寬高，然後停下來等我看圖。"])
 
 
 def image_message(f: dict, aspect: str) -> str:
@@ -5353,10 +5440,10 @@ def image_message(f: dict, aspect: str) -> str:
 
 def fix_message(f: dict, change: str, take: int) -> str:
     return "\n".join([
-        f"請用 Muse Image 2 修改圖片 {named(f['frame_name'], f['frame_snapshot'])}：以它為底，只改下面這一點，其他都不要變。只做 1 張，不要做影片。",
+        f"請用 Muse Image 2 修改圖片 {f['frame_name']}：以它為底，只改下面這一點，其他都不要變。只做 1 張，不要做影片。",
         f"檔名：{cloud_name(f['sid'].lower() + '_frame', take)}，PNG，比例不變。",
         f"要改的地方：{change}",
-        "做好後回覆檔案路徑、Snapshot ID、實際寬高，然後停下來等我看圖。"])
+        "做好後回覆檔案路徑、實際寬高，然後停下來等我看圖。"])
 
 
 def video_message(f: dict, aspect: str, before: dict | None) -> str:
@@ -5365,18 +5452,18 @@ def video_message(f: dict, aspect: str, before: dict | None) -> str:
              f"檔名：{name}；長度 {f['secs']} 秒；比例 {aspect}；720p。",
              f"影片工具有長度或比例的欄位就直接設定；沒有的話，只在描述最前面加一行「{f['secs']} seconds, {aspect}」，並告訴我。"]
     if before:
-        lines.append(f"接續影片 {named(before['name'], before['snapshot'])}：用影片工具的接續功能，從它的結尾繼續生，只輸出新的這一段。"
-                     "不要改成拿它的最後一格當首幀。")
+        lines.append(f"接續影片 {named(before['name'], before['video_id'])}：把整支交給影片工具當前一支影片，從它的結尾繼續生，只輸出新的這一段。"
+                     "做不到就先告訴我，不要改成拿它的最後一格當首幀。")
     given = []
     if f["frame_prompt"]:
-        given.append(f"@Image1 = 你剛才做好、我確認過的 {named(f['frame_name'], f['frame_snapshot'])}，影片直接從這個畫面開始")
+        given.append(f"@Image1 = 你剛才做好、我確認過的 {f['frame_name']}，影片直接從這個畫面開始")
     elif f["frame"]:
         given.append(f"@Image1 = 我附上的 {Path(f['frame']).name}，影片直接從這個畫面開始")
     given += [f"{r['tag']} = 我附上的 {Path(r['file']).name}，{r['role']}" for r in f["refs"]]
     if given:
         lines += ["素材照這份清單的順序交給影片工具，編號以清單為準：", *given]
     lines += ["影片描述（除了上面說的那一行，照原文用，不要改寫）：", f["prompt"],
-              f"做好後回覆檔案路徑、Snapshot ID、你實際用的模型與參數，並執行 `{PROBE}` 貼上結果。",
+              f"做好後回覆檔案路徑、影片編號（video_id）、你實際用的參數，並執行 `{PROBE}` 貼上結果。",
               "其他做不到的設定就直接說，不要自己換別的做法。"]
     return "\n".join(lines)
 
@@ -5430,12 +5517,12 @@ def cmd_message(ns: argparse.Namespace) -> int:
         if not facts["frame_prompt"]:
             print(f"[error] {ns.shot} 沒有 first_frame_prompt，不用生首幀；直接 --step video", file=sys.stderr)
             return 2
-        take = facts["newest_frame"] + 1 if ns.new_take is None else ns.new_take
-        if take <= facts["newest_frame"]:
-            print(f"[error] --new-take 要大於已經有的第 {facts['newest_frame']} 版", file=sys.stderr)
+        take = facts["frame_take"] + 1 if ns.new_take is None else ns.new_take
+        if take <= facts["frame_take"]:
+            print(f"[error] --new-take 要大於現在的第 {facts['frame_take']} 版", file=sys.stderr)
             return 2
         if ns.fix:
-            print(f"[note] 新圖通過後，在 {ns.shot} 寫 \"frame_take\": {take}（有記 frame_snapshot_ids 就加上這一版的 ID），影片那一步才會用新的這張。"
+            print(f"[note] 新圖通過後，在 {ns.shot} 寫 \"frame_take\": {take}，影片那一步才會用新的這張。"
                   f"不滿意、還要從原圖再改一次，就加 --new-take {take + 1}，兩張才不會同名", file=sys.stderr)
         print(fix_message(facts, ns.fix.strip(), take) if ns.fix else image_message(facts, aspect))
         return 0
@@ -5472,7 +5559,7 @@ def main(argv: list[str] | None = None) -> int:
     what.add_argument("--sheet", help="sheets 裡的 id：做角色設定圖")
     s.add_argument("--step", choices=("image", "video"))
     s.add_argument("--fix", help="首幀只差一點時：以現在這張為底，只改這一個地方")
-    s.add_argument("--new-take", type=int, help="和 --fix 一起用：新圖的版本號（預設最新的加 1）")
+    s.add_argument("--new-take", type=int, help="和 --fix 一起用：新圖的版本號（預設現在的加 1）")
     s.add_argument("--frame-ok", action="store_true", help="使用者已經看過並同意這一鏡的首幀")
     s.set_defaults(func=cmd_message)
     s = sub.add_parser("ask-tools", help="印出只問工具規格的文字")
@@ -5733,46 +5820,40 @@ class MessageTests(Base):
         self.assertIn("--frame-ok", err)
         code, out, _ = call("message", shots, "--shot", "S01", "--step", "video", "--frame-ok")
         self.assertEqual(code, 0)
-        for part in (QUIET, "長度 10 秒", "比例 16:9", "@Image1", "s01_frame", "Snapshot ID", "ffprobe"):
+        for part in (QUIET, "長度 10 秒", "比例 16:9", "@Image1", "s01_frame", "video_id", "ffprobe"):
             self.assertIn(part, out)
 
     def test_retakes_are_told_apart(self):
-        shots = self.spec({"shot_id": "S01", "first_frame_prompt": "Mia sits.", "frame_take": 2, "frame_snapshot_ids": {"1": "f8", "2": "f9"}, "take": 3,
-                           "snapshot_ids": {"3": "abc"}, "prompt": QUIET},
-                          {"shot_id": "S02", "continue_from": "S01", "prompt": QUIET})
+        nxt = {"shot_id": "S02", "continue_from": "S01", "prompt": QUIET}
+        shots = self.spec({"shot_id": "S01", "first_frame_prompt": "Mia sits.", "frame_take": 2, "take": 3, "video_ids": {"3": "abc"},
+                           "prompt": QUIET}, nxt)
         first = call("message", shots, "--shot", "S01", "--step", "video", "--frame-ok")[1]
         self.assertIn("檔名：s01_v3；", first)
-        self.assertIn("s01_frame_v2（Snapshot ID f9）", first)
-        self.assertIn("接續影片 s01_v3（Snapshot ID abc）", call("message", shots, "--shot", "S02", "--step", "video")[1])
+        self.assertIn("我確認過的 s01_frame_v2，", first)
+        self.assertIn("接續影片 s01_v3（影片編號 abc）", call("message", shots, "--shot", "S02", "--step", "video")[1])
         self.assertEqual(call("plan", self.spec(self.shot(take=0)))[0], 1)
-        # A newer version never travels with an older version's ID.
-        old = self.spec({"shot_id": "S01", "first_frame_prompt": "Mia sits.", "frame_take": 2, "frame_snapshot_ids": {"1": "f8"}, "take": 2,
-                         "snapshot_ids": {"1": "abc"}, "prompt": QUIET}, {"shot_id": "S02", "continue_from": "S01", "prompt": QUIET})
-        self.assertNotIn("Snapshot ID f8", call("message", old, "--shot", "S01", "--step", "video", "--frame-ok")[1])
-        self.assertNotIn("Snapshot ID abc", call("message", old, "--shot", "S02", "--step", "video")[1])
-        self.assertEqual(call("plan", self.spec(self.shot(snapshot_ids="abc")))[0], 1)
+        self.assertEqual(call("plan", self.spec(self.shot(video_ids="abc")))[0], 1)
+        # A newer version never travels with an older version's number.
+        old = self.spec(self.shot(take=2, video_ids={"1": "abc"}), nxt)
+        self.assertNotIn("abc", call("message", old, "--shot", "S02", "--step", "video")[1])
         # Going back to an older version is allowed: it is only pointed out.
-        back = self.spec(self.shot(snapshot_ids={"1": "a", "2": "b"}), {"shot_id": "S02", "continue_from": "S01", "prompt": QUIET})
+        back = self.spec(self.shot(video_ids={"1": "a1", "2": "b2"}), nxt)
         code, out, _ = call("plan", back)
         self.assertEqual(code, 0)
         self.assertIn("現在用第 1 版，但記錄裡有第 2 版", out)
-        self.assertIn("接續影片 s01（Snapshot ID a）", call("message", back, "--shot", "S02", "--step", "video")[1])
-        frames = self.spec({"shot_id": "S01", "first_frame_prompt": "Mia.", "frame_snapshot_ids": {"1": "a", "2": "b"}, "prompt": QUIET})
-        out = call("message", frames, "--shot", "S01", "--step", "image", "--fix", "手")[1]
-        self.assertIn("s01_frame（Snapshot ID a）", out)
-        self.assertIn("檔名：s01_frame_v3，", out)
-        self.assertEqual(call("message", frames, "--shot", "S01", "--step", "image", "--new-take", "3")[0], 2)
-        self.assertEqual(call("message", frames, "--shot", "S01", "--step", "image", "--fix", "手", "--new-take", "2")[0], 2)
+        self.assertIn("接續影片 s01（影片編號 a1）", call("message", back, "--shot", "S02", "--step", "video")[1])
 
     def test_fixing_one_thing_in_the_first_frame(self):
-        shots = self.spec({"shot_id": "S01", "first_frame_prompt": "Mia sits.", "frame_snapshot_ids": {"1": "f1"}, "prompt": QUIET})
-        code, out, err = call("message", shots, "--shot", "S01", "--step", "image", "--fix", "左手改成五根手指")
+        shots = self.spec({"shot_id": "S01", "first_frame_prompt": "Mia sits.", "frame_take": 2, "prompt": QUIET})
+        fix = ("message", shots, "--shot", "S01", "--step", "image")
+        code, out, err = call(*fix, "--fix", "左手改成五根手指")
         self.assertEqual(code, 0)
-        for part in ("s01_frame（Snapshot ID f1）", "s01_frame_v2", "左手改成五根手指"):
+        for part in ("修改圖片 s01_frame_v2：", "檔名：s01_frame_v3，", "左手改成五根手指"):
             self.assertIn(part, out)
-        self.assertIn('"frame_take": 2', err)
-        self.assertIn("s01_frame_v3，", call("message", shots, "--shot", "S01", "--step", "image", "--fix", "x", "--new-take", "3")[1])
-        self.assertEqual(call("message", shots, "--shot", "S01", "--step", "image", "--fix", "x", "--new-take", "1")[0], 2)
+        self.assertIn('"frame_take": 3', err)
+        self.assertIn("檔名：s01_frame_v4，", call(*fix, "--fix", "x", "--new-take", "4")[1])
+        self.assertEqual(call(*fix, "--fix", "x", "--new-take", "2")[0], 2)
+        self.assertEqual(call(*fix, "--new-take", "4")[0], 2)
         self.assertEqual(call("message", shots, "--shot", "S01", "--step", "video", "--frame-ok", "--fix", "x")[0], 2)
 
     def test_end_frame_is_kept_out_of_the_first_frame_step(self):
